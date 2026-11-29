@@ -8,369 +8,592 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
 <style>
-/* VOICE everyday lab instrument: calm, exact, dense
-   IDEA a microscope slide with a lab journal beside it: the world is the slide, the chronicle is the observer's log
-   PICTURE the live world: agents as dots, hierarchy as threads, territories whose edges tremble with entropy
-   COLOUR white ground, ink #121212, pale slide #e3ecf0, red #e3120b for conflict, slate #2e6f8e for alliances and controls; groups take their own hues; night #10191e
-   TYPE Source Serif 4 600 display + Inter
-   LAYOUT laptop: slide left, figures and journal right, inputs in a band below; phone: title, slide, controls, agent card, figures, journal, inputs */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10191e);--ink:light-dark(#121212,#e8eef1);--muted:light-dark(#5a6670,#93a4ad);--plate:light-dark(#e3ecf0,#0a1216);--rule:light-dark(#cbd8de,#223239);--red:light-dark(#e3120b,#ff5c50);--slate:light-dark(#2e6f8e,#86bcd6);--panel:light-dark(#f2f6f8,#16232a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* VOICE royal cartographic atlas: calm, atmospheric, exact (docs/UI_VISION.md)
+   COLOUR deep obsidian #0d1521, sapphire ocean #0d1f30, warm ivory #f5eee2, brushed brass #deb366, crimson #e56156
+   TYPE Source Serif 4 600 display + Inter tabular-nums
+   LAYOUT desktop solo: 100vh full-bleed world stage with floating obsidian-brass HUD; mobile: stacked adaptive */
+:root{
+  color-scheme:dark;
+  --bg:#0d1521;--ink:#f5eee2;--muted:#9eb0c4;--plate:#0d1f30;--rule:#2b3a4b;--red:#e56156;--slate:#deb366;--panel:#142133;
+  --teal:#59b3cf;--sage:#7ac087;
+  --brass:#deb366;--brass-hi:#f4d28b;--brass-ink:#111a26;
+  --brass-line:rgba(218,178,106,.30);--brass-line-hi:rgba(218,178,106,.64);
+  --glass:rgba(13,21,33,.86);--card-bg:rgba(16,26,40,.94);--soft:rgba(27,42,62,.74);--hover:rgba(40,60,86,.86);
+  --shadow:0 16px 40px rgba(3,8,16,.58);
+  --frame-inset:inset 0 0 0 3px rgba(13,21,33,.55),inset 0 0 0 4px rgba(218,178,106,.13);
+}
 *{box-sizing:border-box;min-width:0}
 html{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif;overflow-x:clip}
-.band{padding-block:clamp(18px,3vw,40px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
-.wrap{max-width:1240px;margin:0 auto}
-.top{padding-bottom:0}
-.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px}
-.tab{display:block;width:44px;height:6px;background:var(--red);margin-bottom:14px}
-h1{font:600 clamp(32px,4.4vw,48px)/1.05 "Source Serif 4",Georgia,serif;letter-spacing:-.02em;margin:0;text-wrap:balance}
-.sub{margin:8px 0 0;color:var(--muted);max-width:62ch}
-.clock{display:flex;align-items:baseline;gap:10px;white-space:nowrap}
-.clock b{font:600 clamp(32px,4.4vw,48px)/1 "Source Serif 4",Georgia,serif;font-variant-numeric:tabular-nums}
-.clock span{color:var(--muted)}
-.lab{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:28px;align-items:start}
-.plate{position:relative;width:100%;aspect-ratio:1;max-width:calc(100svh - 150px);min-width:min(100%,320px);background:var(--plate);border-radius:4px;overflow:hidden;touch-action:manipulation;cursor:crosshair}
-.plate canvas{position:absolute;inset:0;width:100%;height:100%}
-#nightShade{position:absolute;z-index:1;inset:0;background:#0c1733;pointer-events:none}
-.hud.tl #dayClock{font-variant-numeric:tabular-nums;white-space:nowrap}
-#directorMode:empty{display:none}
-#directorMode{font-size:13px;color:var(--slate);align-self:center}
-@media(max-width:700px){.hud.tl:has(#dayClock:not([hidden])){flex-wrap:wrap;max-width:calc(100% - 145px);column-gap:6px;row-gap:4px}}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
-button,.seg label{font:500 15px/1 Inter,system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:4px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
-button:hover{border-color:var(--slate)}
-button:focus-visible,.seg input:focus-visible+label,input[type=range]:focus-visible{outline:2px solid var(--slate);outline-offset:2px}
-button:disabled{opacity:.45;cursor:default}
-button.main{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:104px}
-.seg{display:flex;border:1px solid var(--rule);border-radius:4px;overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--brass-line);border-radius:99px}
+
+/* Base controls */
+button,.seg label{
+  font:500 13px/1 Inter,system-ui,sans-serif;min-height:36px;padding:0 12px;border-radius:8px;
+  border:1px solid var(--brass-line);background:var(--soft);color:var(--ink);cursor:pointer;
+  transition:background .15s,border-color .15s,color .15s,box-shadow .15s;
+}
+button:hover,.seg label:hover{border-color:var(--brass-line-hi);background:var(--hover)}
+button:focus-visible,.seg input:focus-visible+label,input[type=range]:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.main{background:var(--brass);color:var(--brass-ink);border-color:var(--brass);font-weight:600;min-width:92px}
+button.main:hover{background:var(--brass-hi);border-color:var(--brass-hi)}
+.seg{display:inline-flex;border:1px solid var(--brass-line);border-radius:999px;background:var(--soft);padding:2px;gap:2px;overflow:hidden}
 .seg input{position:absolute;opacity:0;pointer-events:none}
-.seg label{display:flex;align-items:center;border:0;border-radius:0;padding:0 12px;font-variant-numeric:tabular-nums}
-.seg input:checked+label{background:var(--slate);color:#fff}
-.chk{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;color:var(--muted)}
-.chk input{width:18px;height:18px;accent-color:var(--slate)}
-.legend{font-size:13px;color:var(--muted);margin:10px 0 0;max-width:72ch}
-.card{margin-top:14px;background:var(--panel);border-radius:4px;padding:14px 16px;font-size:15px}
-.card h3{font:600 20px/1.2 "Source Serif 4",Georgia,serif;margin:0 0 2px}
-.card .role{color:var(--muted);margin:0 0 10px}
-.traits{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 18px}
-.tr{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2.6em;align-items:center;gap:8px;font-size:13px}
-.trw{display:grid;grid-template-columns:9.5em minmax(0,1fr) 3em;align-items:center;gap:8px;font-size:13px;cursor:help}
-.trw em{font-style:normal;color:var(--muted)}
-.trw .meter{height:4px}
-.why1{margin:2px 0 0;font-size:12.5px;color:var(--muted)}
-.vstat{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:2px 14px;margin-top:4px}
-.tr em{font-style:normal;color:var(--muted)}
-.tr b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
-.meter{height:6px;background:var(--rule);border-radius:3px;overflow:hidden}
-.meter span{display:block;height:100%;background:var(--slate)}
-.meter.neg span{background:var(--red)}
-.rel{margin:10px 0 0;font-size:13px;color:var(--muted)}
-.empty{color:var(--muted);margin:0}
-.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:4px;overflow:hidden}
-.tile{background:var(--bg);padding:10px 12px 8px}
-.tile em{font-style:normal;font-size:13px;color:var(--muted)}
-.tile b{display:block;font:600 26px/1.1 "Source Serif 4",Georgia,serif;font-variant-numeric:tabular-nums;margin:2px 0 4px}
-.tile canvas{display:block;width:100%;height:34px}
-.tally{font-size:13px;color:var(--muted);margin:10px 0 0}
-h2{font:600 22px/1.2 "Source Serif 4",Georgia,serif;margin:22px 0 8px}
-.log{list-style:none;margin:0;padding:0;max-height:min(52svh,520px);overflow-y:auto;border-top:1px solid var(--rule)}
-.lower{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px 36px;align-items:start}
-.lower h2{margin-top:6px}
-.grp{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:2px 10px;align-items:center;width:100%;text-align:left;padding:8px 0;min-height:44px;border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none}
-.grp:hover{border-color:var(--rule);background:var(--panel)}
-.grp i{width:12px;height:12px;border-radius:50%}
-.grp strong{font-weight:600;font-size:15px}
-.grp small{grid-column:2/4;font-size:13px;color:var(--muted)}
-.grp .n{font-variant-numeric:tabular-nums;font-size:15px}
-.grp .meter{grid-column:2/4;margin:4px 0 2px}
-.grp .meter span{background:var(--red)}
-.ctl{margin:0 0 14px}
-.ctl label{display:flex;justify-content:space-between;gap:12px;font-weight:500;font-size:15px}
-.ctl label output{font-variant-numeric:tabular-nums;color:var(--slate)}
-.ctl p{margin:2px 0 4px;font-size:13px;color:var(--muted)}
-input[type=range]{width:100%;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none}
+.seg label{display:flex;align-items:center;min-height:30px;border:0;border-radius:999px;padding:0 10px;background:transparent;font-variant-numeric:tabular-nums;white-space:nowrap}
+.seg input:checked+label{background:var(--brass);color:var(--brass-ink);font-weight:600}
+.chk{display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:12.5px;color:var(--muted);cursor:pointer;white-space:nowrap}
+.chk input{width:15px;height:15px;accent-color:var(--brass);cursor:pointer;margin:0}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;font-weight:600;margin:0}
+h2{font-size:20px;line-height:1.2;margin:14px 0 8px}
+select{font:14px Inter,system-ui,sans-serif;min-height:38px;width:100%;padding:0 10px;border:1px solid var(--brass-line);border-radius:8px;background:var(--bg);color:var(--ink);margin-top:4px}
+input[type=range]{width:100%;height:32px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer}
 input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--rule);border-radius:2px}
 input[type=range]::-moz-range-track{height:4px;background:var(--rule);border-radius:2px}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:var(--slate);border:3px solid var(--bg);box-shadow:0 0 0 1px var(--slate)}
-input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--slate);border:3px solid var(--bg)}
-.shocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
-.shocks button{text-align:left;line-height:1.25;padding:10px 12px}
-.shocks button small{display:block;font-size:13px;color:var(--muted);font-weight:400;margin-top:3px}
-.note{font-size:13px;color:var(--muted);margin:12px 0 0}
-.foot{color:var(--muted);font-size:13px;padding-top:0}
-.v3c{position:absolute;inset:0;cursor:grab}
-.v3lab{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.v3lab[hidden]{display:none}
-.v3lab span{position:absolute;transform:translate(-50%,-100%);font:600 13px/1.2 Inter,system-ui,sans-serif;color:var(--ink);text-shadow:0 0 3px var(--plate),0 0 3px var(--plate),0 0 6px var(--plate);white-space:nowrap;text-align:center}
-.v3lab span small{display:block;font-weight:400;color:var(--muted);font-size:13px}
-.v3lab .l3landing{background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:3px 7px;text-shadow:none}
-.v3lab .l3s{font:600 18px/1.1 "Source Serif 4",Georgia,serif;color:var(--slate)}
-.v3msg{position:absolute;left:12px;top:12px;margin:0;background:var(--bg);padding:8px 12px;border-radius:4px;font-size:14px;max-width:calc(100% - 24px)}
-.v3msg[hidden]{display:none}
-.vt{display:flex;border:1px solid var(--rule);border-radius:4px;overflow:hidden}
-.vt button{border:0;border-radius:0;min-width:54px}
-.vt button.on{background:var(--slate);color:#fff}
-.camera-tools{display:flex;align-items:center;gap:8px}
-.camera-tools label{display:flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap}
-.camera-tools input{width:clamp(64px,14vw,140px);accent-color:var(--slate)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;margin-top:-6px;border-radius:50%;background:var(--brass);border:2px solid var(--bg);box-shadow:0 0 0 1px var(--brass)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--brass);border:2px solid var(--bg)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+
+/* Top Ribbon */
+.top{
+  position:sticky;top:0;z-index:40;height:52px;padding:0 16px;
+  background:var(--glass);border-bottom:1.5px solid var(--brass-line-hi);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  box-shadow:0 6px 24px rgba(3,8,16,.42);
+}
+.top-in{height:100%;max-width:1920px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top-left,.top-mid,.top-right{display:flex;align-items:center;gap:8px}
+.brand{display:flex;align-items:center;gap:9px}
+.brand-mark{
+  width:26px;height:26px;border-radius:50%;flex-shrink:0;
+  background:radial-gradient(circle at 35% 30%,#f5d896,#c4923e);color:var(--brass-ink);
+  display:grid;place-items:center;font-size:12px;font-weight:700;
+  box-shadow:0 0 14px rgba(222,179,102,.38);
+}
+.top h1{font-size:16px;line-height:1.1;letter-spacing:.01em;white-space:nowrap}
+.ver{font-size:11px;color:var(--muted);white-space:nowrap;display:block}
+.tsep{width:1px;height:20px;background:var(--brass-line);flex-shrink:0}
+.tabs{display:flex;gap:3px;padding:2px;border-radius:9px;background:var(--soft);border:1px solid var(--brass-line)}
+.tabs button{min-height:30px;padding:0 10px;border:0;background:transparent;font-size:12.5px;border-radius:7px}
+.tabs button:hover{background:var(--hover)}
+.tabs button.on{background:var(--brass);color:var(--brass-ink);font-weight:600}
+
+/* Centered scale switcher & 2D/3D toggle */
+.scale-seg{display:flex;gap:2px;padding:2px;border-radius:999px;background:var(--soft);border:1px solid var(--brass-line)}
+.scale-seg button{min-height:29px;padding:0 12px;border:0;border-radius:999px;background:transparent;font-size:12px}
+.scale-seg button.on{background:var(--brass);color:var(--brass-ink);font-weight:600}
+.vt{display:flex;gap:2px;padding:2px;border-radius:999px;background:var(--soft);border:1px solid var(--brass-line)}
+.vt button{min-height:29px;padding:0 10px;border:0;border-radius:999px;background:transparent;font-size:12px;min-width:46px}
+.vt button.on{background:var(--brass);color:var(--brass-ink);font-weight:600}
+
+/* Top-right status pills */
+.top-pill{
+  display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 11px;border-radius:9px;
+  background:var(--soft);border:1px solid var(--brass-line);font-size:12.5px;white-space:nowrap;
+}
+.top-pill b{font-family:"Source Serif 4",Georgia,serif;font-size:14px;color:var(--brass-hi);font-variant-numeric:tabular-nums}
+.top-pill span{color:var(--muted)}
+#dayClock{font-variant-numeric:tabular-nums;color:var(--ink);font-weight:500}
+#dayClock[hidden]{display:none}
+.top .clock{display:none;align-items:baseline;gap:8px;white-space:nowrap}
+.top .clock b{font:600 20px/1 "Source Serif 4",Georgia,serif;color:var(--brass-hi);font-variant-numeric:tabular-nums}
+.top .clock span{color:var(--muted);font-size:13px}
+body.exp .top .clock{display:flex}
+body.exp .solo-only,body.atl .solo-only{display:none !important}
+#cleanBtn{min-height:32px;padding:0 9px;font-size:12px;border-radius:9px}
+#exitClean{
+  display:none;position:fixed;top:14px;right:16px;z-index:80;
+  min-height:34px;padding:0 14px;border-radius:999px;font-size:12px;
+  background:var(--glass);border:1px solid var(--brass-line-hi);backdrop-filter:blur(14px);
+  box-shadow:var(--shadow);
+}
+body.clean-hud #exitClean{display:inline-flex;align-items:center}
+body.clean-hud .top,body.clean-hud .panes,body.clean-hud .hud-chrome,body.clean-hud .cardbox,body.clean-hud .hud.tick{
+  opacity:0 !important;pointer-events:none !important;transition:opacity .25s ease;
+}
+
+/* Full-bleed solo stage */
+.stageband{position:relative}
+.view{position:relative;width:100%;height:100%}
+.plate{position:relative;width:100%;height:100%;background:var(--plate);overflow:hidden;touch-action:manipulation;cursor:crosshair}
+.plate canvas{position:absolute;inset:0;width:100%;height:100%}
+#nightShade{position:absolute;z-index:1;inset:0;background:#09132b;pointer-events:none}
+.plate::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:radial-gradient(ellipse at center,transparent 56%,rgba(4,9,18,.42) 100%)}
 body.flat #cv{touch-action:none;cursor:grab}
 body.flat #cv:active{cursor:grabbing}
-.view{position:relative;max-width:calc(100svh - 150px)}
-.focus{position:absolute;z-index:4;left:10px;right:10px;bottom:10px;max-height:64%;overflow:auto;background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-left:5px solid var(--c,var(--ink));border-radius:4px;padding:12px 14px;font-size:15px;line-height:1.45;cursor:default}
-.focus[hidden]{display:none}
-.vhist{position:fixed;z-index:20;top:12px;right:12px;bottom:12px;width:min(560px,calc(100vw - 24px));background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.18)}
-.vhist[hidden]{display:none}
-.lore{display:grid;gap:18px}
-.lore section h3{margin:0 0 8px;font:600 18px/1.3 "Source Serif 4",Georgia,serif}
-.lore-card{border-top:1px solid var(--rule);padding:8px 0}
-.lore-card h4{margin:0 0 4px;font-size:15px}
-.lore-sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
-.lore-cmp{margin:10px 0}
-.lore-cmp select{min-height:36px;margin:0 6px 8px 4px}
-.lore-diff td{background:var(--panel);font-weight:600}
-@media (min-width:980px){.lore{grid-template-columns:1fr 1fr}.lore section:first-child{grid-column:1/-1}}
-.yard{margin:8px 0 10px;padding:8px 10px;background:var(--panel);border-radius:4px;font-size:14px}
-.yard ul{margin:0 0 6px;padding-left:18px}
+.v3c{position:absolute;inset:0;cursor:grab}
+.v3lab{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+.v3lab[hidden]{display:none}
+.v3lab span{position:absolute;transform:translate(-50%,-100%);font:600 12.5px/1.2 "Source Serif 4",Georgia,serif;color:var(--ink);text-shadow:0 1px 4px #060d16,0 0 6px #060d16;white-space:nowrap;text-align:center}
+.v3lab span small{display:block;font:400 11.5px Inter,system-ui,sans-serif;color:var(--muted)}
+.v3lab .l3landing{background:var(--card-bg);border:1px solid var(--brass-line-hi);border-radius:8px;padding:3px 8px;text-shadow:none}
+.v3lab .l3s{font:600 18px/1.1 "Source Serif 4",Georgia,serif;color:var(--brass-hi)}
+.v3lab .l3 small.sick{color:#98c47a;font-weight:600}
+.v3msg{position:absolute;left:50%;top:16px;transform:translateX(-50%);z-index:4;margin:0;background:var(--card-bg);border:1px solid var(--brass-line);padding:7px 14px;border-radius:10px;font-size:13px;max-width:calc(100% - 24px);box-shadow:var(--shadow)}
+.v3msg[hidden]{display:none}
+
+/* Breaking event ticker */
+.hud.tick{
+  position:absolute;z-index:12;left:50%;bottom:16px;transform:translateX(-50%);
+  max-width:min(500px,calc(100% - 540px));min-height:36px;padding:6px 14px;border-radius:999px;
+  background:var(--glass);border:1px solid var(--brass-line);color:var(--ink);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--shadow);
+  text-align:left;font:400 12.5px/1.35 Inter,system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.hud.tick:hover{border-color:var(--brass-line-hi);background:var(--card-bg)}
+.hud.tick time{color:var(--brass);margin-right:7px;font-variant-numeric:tabular-nums;font-weight:600}
+.hud.tick[hidden]{display:none}
+
+/* Right Inspector Card (#cardbox) */
+.cardbox{
+  position:absolute;z-index:26;right:16px;top:16px;width:min(346px,calc(100% - 32px));
+  max-height:calc(100% - 140px);overflow:auto;border-radius:14px;
+  background:var(--card-bg);border:1px solid var(--brass-line-hi);
+  box-shadow:var(--shadow),var(--frame-inset);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+}
+.cardbox:has(.empty){display:none}
+.cardbox .card{margin:0;background:transparent;border:0;padding:16px 16px 18px;font-size:13.5px}
+.cx{
+  position:absolute;right:8px;top:8px;min-height:30px;width:30px;padding:0;border:1px solid transparent;
+  border-radius:8px;background:transparent;font-size:20px;line-height:1;color:var(--muted);z-index:2;
+}
+.cx:hover{background:var(--hover);border-color:var(--brass-line);color:var(--ink)}
+.card h3{font:600 20px/1.18 "Source Serif 4",Georgia,serif;margin:0 28px 3px 0;color:var(--ink)}
+.card .role{color:var(--muted);margin:0 0 10px;font-size:12.5px}
+.traits{display:grid;grid-template-columns:1fr;gap:6px;margin:8px 0}
+.tr{display:grid;grid-template-columns:7.5em minmax(0,1fr) 2.6em;align-items:center;gap:8px;font-size:12px}
+.trw{display:grid;grid-template-columns:9em minmax(0,1fr) 3.2em;align-items:center;gap:8px;font-size:12px;cursor:help}
+.trw em,.tr em{font-style:normal;color:var(--muted)}
+.trw .meter{height:4px}
+.tr b{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.why1{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
+.vstat{display:grid;grid-template-columns:1fr;gap:3px;margin-top:6px}
+.meter{height:5px;background:var(--soft);border-radius:99px;overflow:hidden}
+.meter span{display:block;height:100%;background:var(--teal);border-radius:99px}
+.meter.neg span{background:var(--red)}
+.rel{margin:9px 0 0;font-size:12.5px;color:var(--muted);line-height:1.48}
+.rel b{color:var(--ink)}
+.empty{color:var(--muted);margin:0;font-size:13px}
+.yard{margin:9px 0 10px;padding:10px 12px;background:var(--soft);border:1px solid var(--brass-line);border-radius:10px;font-size:12.5px}
+.yard ul{margin:0 0 6px;padding-left:16px}
 .yard li{margin:2px 0}
-.yard-q{margin:6px 0 2px;color:var(--muted);font-size:13px}
-.vh-body{height:100%;overflow:auto;padding:16px 18px 20px;font-size:15px;line-height:1.5}
-.vh-body h3{font:600 20px/1.25 "Source Serif 4",Georgia,serif;margin:0 30px 4px 0}
-.vh-body h4{margin:14px 0 6px;font-size:15px}
-.vh-body p{margin:0 0 10px}
-.vh-body small,.vh-body .who{color:var(--muted)}
-.vh-turns{list-style:none;margin:0;padding:0}
-.vh-turns li{padding:6px 0;border-bottom:1px solid var(--rule)}
-.vh-turns time{color:var(--muted);font-size:13px;margin-right:4px}
-.vh-turns .evlink,.vh-path .evlink{text-align:left}
-.vh-table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}
-.vh-table th,.vh-table td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--rule);vertical-align:top}
-.vh-more summary,.vh-open{cursor:pointer}
-.vh-open{margin:4px 0 12px;min-height:36px}
-.focus em{display:block;font-style:normal;font-size:13px;color:var(--muted)}
-.focus strong{display:block;font:600 19px/1.25 "Source Serif 4",Georgia,serif;margin:2px 0 6px;text-wrap:balance}
+.yard-q{margin:6px 0 2px;color:var(--brass);font-size:11.5px;font-weight:600}
+
+/* Focus / Intro / Cause Map dialog */
+.focus{
+  position:absolute;z-index:32;left:50%;bottom:112px;transform:translateX(-50%);
+  width:min(620px,calc(100% - 40px));max-height:min(64vh,520px);overflow:auto;
+  background:var(--card-bg);color:var(--ink);
+  border:1px solid var(--brass-line-hi);border-left:4px solid var(--c,var(--brass));
+  border-radius:14px;padding:16px 18px;font-size:13.5px;line-height:1.5;
+  box-shadow:var(--shadow),var(--frame-inset);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+}
+.focus[hidden]{display:none}
+.focus em{display:block;font-style:normal;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--brass);font-weight:600}
+.focus strong{display:block;font:600 20px/1.22 "Source Serif 4",Georgia,serif;margin:3px 0 7px;text-wrap:balance}
 .focus p{margin:0 0 8px}
-.focus p b{font-weight:600}
-.focus .who{font-size:13px;color:var(--muted)}
-.focus .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
-.evlink{min-height:0;padding:1px 7px;margin:2px 0 2px 4px;border:1px solid var(--rule);border-radius:4px;background:var(--panel);color:var(--slate);font:500 13px/1.35 Inter,system-ui,sans-serif;text-align:left;cursor:pointer}.evlink:hover{border-color:var(--slate)}.causes .evlink{display:block;margin:4px 0 0}
-.event-people{margin:4px 0 10px}
-.event-people .evlink{margin-left:0;margin-right:5px}
+.focus p b{font-weight:600;color:var(--ink)}
+.focus .who{font-size:12.5px;color:var(--muted)}
+.focus .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+/* Event links & Dagre Cause Map */
+.evlink{
+  min-height:0;padding:2px 8px;margin:2px 4px 2px 0;
+  border:1px solid var(--brass-line);border-radius:7px;background:var(--soft);color:var(--brass-hi);
+  font:500 12px/1.4 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;
+}
+.evlink:hover{border-color:var(--brass);background:var(--hover)}
+.causes .evlink{display:block;margin:4px 0 0}
+.event-people{margin:5px 0 10px}
 .event-people small{color:var(--muted)}
-.event-fate summary,.cause-map summary{cursor:pointer;color:var(--slate)}
-.event-fate{margin:3px 0;font-size:13px}
+.event-fate summary,.cause-map summary{cursor:pointer;color:var(--brass-hi);font-size:12.5px}
+.event-fate{margin:3px 0;font-size:12.5px}
 .cause-map{margin:8px 0 10px}
 .cause-map summary{font-weight:600}
-.cause-viewport{max-height:280px;overflow:auto;margin:6px 0;border:1px solid var(--rule);border-radius:4px;background:var(--panel)}
+.cause-viewport{max-height:260px;overflow:auto;margin:6px 0;border:1px solid var(--brass-line);border-radius:10px;background:rgba(9,16,26,.78)}
 .cause-diagram{position:relative;margin-inline:auto}
 .cause-diagram svg{position:absolute;inset:0;pointer-events:none}
 .cause-diagram polyline{fill:none;stroke:var(--muted);stroke-width:1.5}
 .cause-diagram marker path{fill:var(--muted)}
-.cause-diagram .cause-node{position:absolute;display:block;min-width:0;padding:6px 8px;background:var(--bg);text-align:left;font:inherit;font-size:12px;line-height:1.25}
-.cause-node[aria-current]{border-color:var(--slate);box-shadow:inset 0 0 0 1px var(--slate)}
-.cause-node time{display:block;margin-bottom:3px;color:var(--muted);white-space:nowrap}
+.cause-diagram .cause-node{position:absolute;display:block;min-width:0;min-height:0;padding:6px 8px;background:var(--card-bg);border:1px solid var(--brass-line);border-radius:8px;text-align:left;font:inherit;font-size:11.5px;line-height:1.25}
+.cause-node[aria-current]{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
+.cause-node time{display:block;margin-bottom:2px;color:var(--brass);white-space:nowrap;font-size:10.5px}
 .cause-node span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-.ev{display:grid;grid-template-columns:10px minmax(0,1fr);gap:4px 10px;width:100%;text-align:left;padding:9px 0;border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none;font:400 15px/1.4 Inter,system-ui,sans-serif;min-height:44px}
-.ev:hover{background:var(--panel)}
-.ev i{width:8px;height:8px;border-radius:50%;margin-top:6px}
-.ev.big i{width:10px;height:10px;margin-top:5px}
-.ev time{display:block;font-size:13px;color:var(--muted)}
-.ev small{display:block;font-size:13px;color:var(--muted);margin-top:3px}
-.soc{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:12px}
-.socbox{position:relative;aspect-ratio:1/0.82;background:var(--panel);border-radius:4px;overflow:hidden;cursor:pointer}
-.socbox canvas{position:absolute;inset:0;width:100%;height:100%}
-.sts{margin-bottom:14px}
-.sts h3{font:600 20px/1.2 "Source Serif 4",Georgia,serif;margin:0 0 6px}
-.st{display:block;width:100%;text-align:left;padding:8px 0;border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none;font:400 14px/1.45 Inter,system-ui,sans-serif;min-height:44px}
-.st .ph{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
-.st .ph i{width:12px;height:12px;border-radius:3px;align-self:center}
-.st .ph strong{font:600 17px/1.2 "Source Serif 4",Georgia,serif}
-.st .ph em{font-style:normal;color:var(--slate);font-weight:600}
-.st .pl{display:block;color:var(--muted)}
-.por{display:block;width:100%;text-align:left;padding:12px 0;border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none;font:400 14px/1.45 Inter,system-ui,sans-serif;min-height:44px}
-.por:first-child{padding-top:0}
-.por:hover{background:var(--panel)}
-.por .ph{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:4px}
-.por .ph i{width:12px;height:12px;border-radius:50%;align-self:center}
-.por .ph strong{font:600 18px/1.2 "Source Serif 4",Georgia,serif}
-.por .ph em{font-style:normal;color:var(--slate);font-weight:600;font-size:14px}
-.por .pl{display:block;color:var(--muted)}
-.por .pl:nth-child(2){color:var(--ink)}
-.lf{display:flex;gap:6px;margin:0 0 8px}
-.lf button{min-height:36px;padding:0 12px;font-size:14px}
-.lf button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-#archive-query{box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;margin:0 0 6px;font:inherit;border:1px solid var(--rule);border-radius:4px;background:var(--bg);color:var(--ink)}
-.archive-status{font-size:14px;color:var(--slate);margin:0}.archive-status:not(:empty){margin-bottom:6px}
-.ev.era{background:var(--panel);padding-left:8px;padding-right:8px}
-.ev.era span{font-weight:600}
-.ev.era small{font-weight:400}
-@media(max-width:900px){.soc{grid-template-columns:minmax(0,1fr)}}
-.tabs{display:flex;gap:8px;margin-top:18px}
-.tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.expo{display:none}
-body.exp .expo{display:block}
-body.exp .solo{display:none}
-.exctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px 32px;align-items:start}
-.exctl .bar,.exctl .note{grid-column:1/-1}
-.xab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
-select{font:16px Inter,system-ui,sans-serif;min-height:44px;width:100%;padding:0 10px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);color:var(--ink);margin-top:6px}
-.xsum{font:600 clamp(19px,2.2vw,24px)/1.35 "Source Serif 4",Georgia,serif;margin:22px 0 14px;max-width:70ch;text-wrap:pretty}
-.twin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-.twin figure{margin:0}
-.twin figcaption{font-size:14px;color:var(--muted);margin-bottom:6px}
-.twin figcaption b{font-weight:600}
-.mini{position:relative;aspect-ratio:1;background:var(--plate);border-radius:4px;overflow:hidden}
-.mini canvas{position:absolute;inset:0;width:100%;height:100%}
-.xrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px;margin-top:20px;align-items:start}
-#xstats table{width:100%;border-collapse:collapse;font-size:14px}
-#xstats th,#xstats td{padding:6px 8px;border-bottom:1px solid var(--rule);text-align:right;font-variant-numeric:tabular-nums}
-#xstats th:first-child,#xstats td:first-child{text-align:left;color:var(--muted)}
-.xcharts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.xc{background:var(--panel);border-radius:4px;padding:8px 10px}
-.xc em{font-style:normal;font-size:13px;color:var(--muted)}
-.xc .la{color:var(--slate)}
-.xc .lb{color:light-dark(#b5523b,#e08a6e)}
-.xc canvas{display:block;width:100%;height:80px;margin-top:4px}
-@media(max-width:700px){.exctl,.xrow{grid-template-columns:minmax(0,1fr)}.twin{gap:10px}}
-@media(max-width:480px){.twin{grid-template-columns:minmax(0,1fr)}}
-.rhead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 24px}
-.rhead h2{margin:0}
-.rhead p{margin:0;font-size:13px;color:var(--muted);max-width:80ch}
-.river{position:relative;height:300px;margin-top:12px;background:var(--panel);border-radius:4px;overflow:hidden;cursor:pointer}
-.river canvas{position:absolute;inset:0;width:100%;height:100%}
-.rtip{font-size:13px;color:var(--muted);margin:8px 0 0;min-height:1.5em}
-@media(max-width:900px){.lab{grid-template-columns:minmax(0,1fr)}.plate,.view{max-width:none}.log{max-height:420px}}
-@media(max-width:600px){.river{height:230px}.focus{position:static;margin-top:10px;max-height:none;padding:10px 12px}.focus strong{font-size:17px}.clock b{font-size:30px}.bar button{padding:0 11px}.metrics .tile b{font-size:22px}}
 
-.wrap.wide{max-width:1600px}
-.stageband{padding-top:12px}
-.view{position:relative;max-width:none}
-.plate{aspect-ratio:auto;max-width:none;height:clamp(380px,calc(100svh - 130px),960px)}
-.hud{position:absolute;z-index:2;background:color-mix(in srgb,var(--bg) 86%,transparent);border:1px solid var(--rule);border-radius:4px;pointer-events:none}
-.hud.tl{left:10px;top:10px;padding:6px 12px;display:flex;align-items:baseline;gap:8px}
-.hud.tl b{font:600 24px/1 "Source Serif 4",Georgia,serif;font-variant-numeric:tabular-nums}
-.hud.tl span{color:var(--muted);font-size:14px}
-.hud.tr{right:10px;top:10px;display:flex;gap:0;overflow:hidden}
-.hud.tr span{padding:5px 12px;border-left:1px solid var(--rule);display:flex;flex-direction:column}
-.hud.tr span:first-child{border-left:0}
-.hud.tr em{font-style:normal;font-size:12px;color:var(--muted)}
-.hud.tr b{font:600 18px/1.1 "Source Serif 4",Georgia,serif;font-variant-numeric:tabular-nums}
-.hud.tick{left:10px;bottom:10px;max-width:min(560px,calc(100% - 20px));pointer-events:auto;text-align:left;font:400 14px/1.35 Inter,system-ui,sans-serif;padding:8px 12px;min-height:40px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hud.tick time{color:var(--muted);margin-right:6px}
-.hud.tick[hidden]{display:none}
-.v3msg{top:62px;left:50%;transform:translateX(-50%)}
-.cardbox{position:absolute;z-index:3;right:10px;top:66px;width:min(340px,calc(100% - 20px));max-height:calc(100% - 140px);overflow:auto;border-radius:4px;box-shadow:0 2px 12px rgb(0 0 0 / .14)}
-.cardbox:has(.empty){display:none}
-.cardbox .card{margin:0;background:var(--bg);border:1px solid var(--rule)}
-.cx{position:absolute;right:4px;top:4px;min-height:36px;width:36px;padding:0;border:0;background:none;font-size:22px;color:var(--muted);z-index:1}
-.bar{margin-top:10px}
-.world-start{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:12px}
-.world-start #islandIdentity{font-size:14px;color:var(--muted)}
-.world-start a{color:var(--ink);padding:8px 0}
-.world-setup{margin-top:8px}
-.world-setup summary{width:fit-content;min-height:36px;line-height:36px;cursor:pointer}
-.world-setup form{display:flex;align-items:end;flex-wrap:wrap;gap:10px;padding:10px 0}
-.world-setup label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
-.world-setup select{font:inherit;color:var(--ink);background:var(--plate);border:1px solid var(--rule);border-radius:6px;min-height:36px;padding:4px 6px}
-.howto{margin-top:8px;font-size:14px;color:var(--muted);max-width:90ch}
-.howto summary{cursor:pointer;min-height:36px;display:flex;align-items:center;color:var(--ink);font-weight:500}
-.howto p{margin:6px 0 0}
-.top .clock{display:none}
-body.exp .top .clock{display:flex}
-.panes{padding-top:8px}
-.ptabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--rule);padding-bottom:10px;margin-bottom:6px}
-.ptabs button{min-height:40px}
-.ptabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+/* Village History Dialog (#vhist) */
+.vhist{
+  position:fixed;z-index:55;top:64px;right:16px;bottom:16px;width:min(540px,calc(100vw - 32px));
+  background:var(--card-bg);color:var(--ink);border:1px solid var(--brass-line-hi);border-radius:16px;
+  box-shadow:var(--shadow),var(--frame-inset);backdrop-filter:blur(18px);
+}
+.vhist[hidden]{display:none}
+.vh-body{height:100%;overflow:auto;padding:18px 20px 22px;font-size:13.5px;line-height:1.52}
+.vh-body h3{font:600 22px/1.2 "Source Serif 4",Georgia,serif;margin:0 32px 6px 0;color:var(--brass-hi)}
+.vh-body h4{margin:14px 0 6px;font-size:14px;color:var(--brass)}
+.vh-body p{margin:0 0 10px}
+.vh-body small,.vh-body .who{color:var(--muted)}
+.vh-turns{list-style:none;margin:0;padding:0}
+.vh-turns li{padding:7px 0;border-bottom:1px solid var(--brass-line)}
+.vh-turns time{color:var(--muted);font-size:12px;margin-right:5px}
+.vh-table{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0}
+.vh-table th,.vh-table td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--brass-line);vertical-align:top}
+.vh-more summary,.vh-open{cursor:pointer}
+.vh-open{margin:6px 0 10px;min-height:34px}
+
+/* Bottom Controls: Left Camera/Toggles & Right 4-Season Brass Medallion */
+.cam-dock{
+  position:fixed;left:16px;bottom:16px;z-index:28;
+  display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:12px;
+  background:var(--glass);border:1px solid var(--brass-line);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--shadow);
+}
+.camera-tools{display:flex;align-items:center;gap:7px}
+.camera-tools button{min-height:28px;padding:0 9px;font-size:12px;border-radius:7px}
+.camera-tools label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap}
+.camera-tools input{width:84px;height:24px}
+.dock-toggles{display:flex;align-items:center;gap:10px;padding-left:6px;border-left:1px solid var(--brass-line)}
+#directorMode:empty{display:none}
+#directorMode{font-size:11.5px;color:var(--brass-hi);white-space:nowrap}
+
+.time-dock{
+  position:fixed;right:18px;bottom:14px;z-index:28;
+  display:flex;align-items:flex-end;gap:12px;
+}
+.time-strip{
+  margin-bottom:10px;display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:999px;
+  background:var(--glass);border:1px solid var(--brass-line);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--shadow);
+}
+.time-strip .seg{border:0;background:transparent;padding:0}
+.time-strip .fork-btn{min-height:30px;padding:0 10px;border-radius:999px;font-size:12px;border-color:transparent;background:transparent}
+.time-strip .fork-btn:hover{background:var(--hover);border-color:var(--brass-line)}
+#back:disabled{display:none}
+
+/* Signature 4-Season Brass Time Medallion wrapping #play */
+.medallion-wrap{position:relative;width:84px;height:84px;flex-shrink:0}
+.medallion-ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none;z-index:2}
+#play.medallion-btn{
+  position:relative;z-index:1;width:84px;height:84px;min-width:0;min-height:0;padding:0;border-radius:50%;
+  background:radial-gradient(circle at 32% 26%,#283f59 0%,#101b29 74%);
+  color:var(--brass-hi);border:2px solid var(--brass-line-hi);
+  box-shadow:0 0 0 4px var(--glass),var(--shadow),inset 0 0 22px rgba(222,179,102,.18);
+  font:600 11.5px/1.1 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;
+}
+#play.medallion-btn:hover{
+  border-color:var(--brass-hi);background:radial-gradient(circle at 32% 26%,#314d6d 0%,#142336 74%);
+  box-shadow:0 0 0 4px var(--glass),0 0 28px rgba(222,179,102,.38),inset 0 0 24px rgba(222,179,102,.26);
+}
+.medallion-wrap[data-playing="false"] #play.medallion-btn{
+  border-color:var(--brass-hi);box-shadow:0 0 0 4px var(--glass),0 0 24px rgba(222,179,102,.32);
+}
+
+/* Desktop 100vh Solo Stage + Left Rail & Collapsible Drawer */
+@media(min-width:901px){
+  body:not(.exp):not(.atl){height:100vh;overflow:hidden}
+  body:not(.exp):not(.atl) .stageband{position:fixed;inset:52px 0 0 0;padding:0;margin:0}
+  body:not(.exp):not(.atl) .stageband .wrap{max-width:none;height:100%;margin:0}
+  body:not(.exp):not(.atl) .panes{
+    position:fixed;left:14px;top:66px;bottom:68px;z-index:24;
+    padding:0;pointer-events:none;display:flex;align-items:flex-start;gap:10px;
+  }
+  body:not(.exp):not(.atl) .panes>.wrap{display:flex;align-items:flex-start;gap:10px;max-width:none;height:100%;margin:0}
+  .ptabs{
+    pointer-events:auto;display:flex;flex-direction:column;gap:5px;padding:6px;border-radius:14px;
+    background:var(--glass);border:1px solid var(--brass-line);
+    backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:var(--shadow);
+  }
+  .ptabs button{
+    width:40px;height:40px;min-height:40px;padding:0;border-radius:10px;border:1px solid transparent;
+    background:transparent;color:var(--muted);display:grid;place-items:center;position:relative;
+  }
+  .ptabs button:hover{background:var(--hover);border-color:var(--brass-line);color:var(--ink)}
+  .ptabs button.on{background:var(--brass);color:var(--brass-ink);border-color:var(--brass)}
+  .ptabs button .pt-lbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+  .ptabs button svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+
+  .drawer-shell{
+    pointer-events:auto;width:332px;max-height:100%;display:flex;flex-direction:column;
+    border-radius:16px;background:var(--card-bg);border:1px solid var(--brass-line-hi);
+    box-shadow:var(--shadow),var(--frame-inset);
+    backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);overflow:hidden;
+    transition:width .2s ease;
+  }
+  body.drawer-wide .drawer-shell{width:min(660px,calc(100vw - 440px))}
+  body.drawer-closed .drawer-shell{display:none}
+  .drawer-top{
+    padding:11px 14px;border-bottom:1px solid var(--brass-line);
+    display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;
+  }
+  .drawer-top h2{margin:0;font-size:17px;color:var(--brass-hi)}
+  .drawer-scroll{padding:12px 14px 16px;overflow-y:auto;flex:1;min-height:0}
+  .chron{display:grid;grid-template-columns:1fr;gap:14px;margin-top:0}
+  .log{max-height:min(48vh,460px)}
+  .lower{grid-template-columns:1fr;gap:14px}
+  .soc{grid-template-columns:minmax(0,1fr);gap:14px}
+}
+
+/* Panes inner styles */
 .pane[hidden]{display:none}
-.pane>.rhead:first-child h2,.pane .lower h2{margin-top:10px}
-.chron{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:12px}
-.pane.lower{margin-top:8px}
-@media(max-width:900px){.chron{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:700px){.plate{height:min(72svh,560px);min-height:340px}.cardbox{position:static;width:auto;max-height:none;margin-top:10px;box-shadow:none}.hud.tr .wide2{display:none}.hud.tl b{font-size:20px}.hud.tick{font-size:13px}}
+.rhead{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.rhead h2{margin:0;font-size:18px}
+.rhead p{margin:0;font-size:12px;color:var(--muted)}
+.lf{display:flex;gap:4px;margin:0 0 8px;flex-wrap:wrap}
+.lf button{min-height:30px;padding:0 10px;font-size:12px;border-radius:7px}
+.lf button.on{background:var(--brass);color:var(--brass-ink);border-color:var(--brass);font-weight:600}
+#archive-query{
+  width:100%;min-height:36px;padding:6px 10px;margin:0 0 6px;font:13px Inter,system-ui,sans-serif;
+  border:1px solid var(--brass-line);border-radius:8px;background:var(--bg);color:var(--ink);
+}
+#archive-query:focus{outline:none;border-color:var(--brass)}
+.archive-status{font-size:12px;color:var(--brass);margin:0}.archive-status:not(:empty){margin-bottom:6px}
+.log{list-style:none;margin:0;padding:0;overflow-y:auto;border-top:1px solid var(--brass-line)}
+.ev{
+  display:grid;grid-template-columns:10px minmax(0,1fr);gap:3px 9px;width:100%;text-align:left;
+  padding:8px 4px;border:0;border-bottom:1px solid var(--brass-line);border-radius:0;background:none;
+  font:400 13px/1.42 Inter,system-ui,sans-serif;min-height:38px;
+}
+.ev:hover{background:var(--soft)}
+.ev i{width:7px;height:7px;border-radius:50%;margin-top:6px}
+.ev.big i{width:9px;height:9px;margin-top:5px}
+.ev time{display:block;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ev small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.ev.era{background:var(--soft);padding:8px 8px;border-radius:8px;margin:4px 0}
+.ev.era span{font-weight:600;color:var(--brass-hi)}
+.ev.era small{font-weight:400;color:var(--muted)}
+.story-tag{color:var(--brass)}
 
-.top{padding-top:14px}
-.top .wrap{max-width:1600px}
-.top .tab{width:32px;height:4px;margin-bottom:8px}
-.top h1{font-size:clamp(24px,2.6vw,32px)}
-.top .head{display:inline-flex;vertical-align:bottom;margin-right:20px}
-.ver{margin-top:4px;font-size:13px;line-height:1.3;color:var(--muted)}
-.top .tabs{display:inline-flex;margin-top:10px;vertical-align:bottom}
-.top .tabs button{min-height:38px;font-size:14px}
-@media(max-width:700px){.bar{gap:6px}.bar button,.bar .seg label{min-height:40px;padding:0 10px;font-size:14px}.bar button.main{min-width:76px}.bar .chk{min-height:36px;font-size:14px}.ptabs button{min-height:38px;padding:0 11px;font-size:14px}}
-@media(max-width:700px){.cardbox{position:relative;top:auto;right:auto}body.flat .plate{height:auto;aspect-ratio:1;min-height:0}}
+/* Metrics tiles inside Chronicle/Lab */
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}
+.tile{background:var(--soft);border:1px solid var(--brass-line);border-radius:10px;padding:8px 10px}
+.tile em{font-style:normal;font-size:11px;color:var(--muted)}
+.tile b{display:block;font:600 20px/1.1 "Source Serif 4",Georgia,serif;color:var(--ink);font-variant-numeric:tabular-nums;margin:2px 0 4px}
+.tile canvas{display:block;width:100%;height:28px}
+.tally{font-size:11.5px;color:var(--muted);margin:10px 0 0;line-height:1.48}
 
-.atlas{display:none}
-body.atl .atlas{display:block}
-body.atl .solo,body.atl .expo{display:none}
-body.atl .top .clock{display:none}
-.atlgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:14px}
-.atlbox{height:min(68svh,620px);min-height:340px;margin-top:10px}
-.atlbox canvas{width:100%;height:100%;display:block;cursor:pointer}
-.atlleg{display:flex;flex-wrap:wrap;gap:6px}
-.atlleg button{min-height:36px;font-size:13px;display:inline-flex;align-items:center;gap:7px;padding:0 10px}
-.atlleg button i{width:10px;height:10px;border-radius:50%;display:inline-block}
-.atlleg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-#atlRand{margin-top:10px}
-.atlcard{border:1px solid var(--rule);border-radius:4px;padding:18px 20px}
-.atlcard .kick{margin:0;font-size:13px;font-weight:600;text-transform:none}
-.atlcard h3{margin:4px 0 6px;font:600 26px/1.15 "Source Serif 4",Georgia,serif}
-.atlcard .lead2{margin:0 0 12px;font-size:15px}
-.decs{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:4px}
-.decs li{display:grid;grid-template-columns:4.2em 1fr;gap:2px 10px;font-size:14px;border-top:1px solid var(--rule);padding-top:5px}
-.decs li span{color:var(--muted);font-variant-numeric:tabular-nums;grid-row:span 2}
-.decs li em{font-style:normal;color:var(--muted);font-size:13px}
-.psp{display:flex;align-items:flex-end;gap:4px;height:44px;margin:6px 0 10px}
-.psp i{flex:1;background:var(--slate);opacity:.55;border-radius:2px 2px 0 0}
-.atlcard .nums{font-size:13px;color:var(--muted);margin:0 0 14px}
-.atlnotes{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:28px}
-.atlnotes h3{font:600 20px/1.2 "Source Serif 4",Georgia,serif;margin:0 0 8px}
-.atlnotes ul{margin:0;padding-left:18px;display:grid;gap:8px;font-size:15px;max-width:68ch}
-@media(max-width:900px){.atlgrid,.atlnotes{grid-template-columns:minmax(0,1fr)}.atlbox{height:min(60svh,440px)}}
-.cmph{font:600 20px/1.2 "Source Serif 4",Georgia,serif;margin:28px 0 10px}
-.cmpwrap{overflow-x:auto}
-.cmp{border-collapse:collapse;font-size:14px;min-width:520px;width:100%;max-width:900px}
-.cmp th,.cmp td{text-align:left;padding:8px 12px 8px 0;border-top:1px solid var(--rule);vertical-align:top;font-variant-numeric:tabular-nums}
-.cmp thead th{font-weight:600;border-top:0}
-.cmp thead small{font-weight:400;color:var(--muted)}
-.cmp tbody th{font-weight:400;color:var(--muted)}
-.v3lab .l3 small.sick{color:#5a7a3a;font-weight:600}
-.atlrun{margin-top:16px;border-top:1px solid var(--rule);padding-top:12px}
-.atlrun-h{margin:0 0 8px;font-weight:600;font-size:15px}
-.atlrun-row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px;font-size:14px}
-.atlrun-row select{min-height:40px;font:inherit;margin-left:6px;padding:0 8px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);color:var(--ink)}
-.atlrun-row button{min-height:40px}
-.atlbar{height:4px;background:var(--rule);border-radius:2px;overflow:hidden;margin:4px 0 6px}
-.atlbar i{display:block;height:100%;width:0;background:var(--slate);transition:width .4s}
-.atlprog{margin:0;font-size:13px;color:var(--muted);min-height:1.3em}
-.fates{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-top:12px}
-.fate{border:1px solid var(--rule);border-radius:4px;padding:14px 16px}
-.fate.gone{background:var(--panel)}
-.fate .kick{margin:0;font-size:12px;font-weight:600;color:var(--slate);text-transform:uppercase;letter-spacing:.04em}
-.fate h3{margin:4px 0 8px;font:600 21px/1.2 "Source Serif 4",Georgia,serif}
-.fate h3 small{font:400 14px Inter,system-ui,sans-serif;color:var(--muted)}
-ol.life{list-style:none;margin:0;padding:0;display:grid;gap:5px}
-ol.life li{display:grid;grid-template-columns:2.6em 1fr;gap:8px;font-size:14px;line-height:1.4}
+/* Groups, Controls, Shocks, Start Setup */
+.grp{
+  display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:2px 9px;align-items:center;
+  width:100%;text-align:left;padding:8px 4px;min-height:40px;border:0;border-bottom:1px solid var(--brass-line);
+  border-radius:0;background:none;
+}
+.grp:hover{background:var(--soft)}
+.grp i{width:10px;height:10px;border-radius:50%}
+.grp strong{font-weight:600;font-size:13.5px}
+.grp small{grid-column:2/4;font-size:11.5px;color:var(--muted)}
+.grp .n{font-variant-numeric:tabular-nums;font-size:13.5px;font-weight:600;color:var(--brass-hi)}
+.grp .meter{grid-column:2/4;margin:4px 0 2px}
+.grp .meter span{background:var(--red)}
+.ctl{margin:0 0 12px}
+.ctl label{display:flex;justify-content:space-between;gap:10px;font-weight:500;font-size:13px}
+.ctl label output{font-variant-numeric:tabular-nums;color:var(--brass-hi)}
+.ctl p{margin:2px 0 3px;font-size:11.5px;color:var(--muted)}
+.shocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:7px}
+.shocks button{text-align:left;line-height:1.25;padding:9px 10px;border-radius:10px}
+.shocks button small{display:block;font-size:11px;color:var(--muted);font-weight:400;margin-top:2px}
+.note{font-size:11.5px;color:var(--muted);margin:10px 0 0}
+.world-start{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:10px 0;padding:9px 10px;border-radius:10px;background:var(--soft);border:1px solid var(--brass-line)}
+.world-start #islandIdentity{font-size:12px;color:var(--brass-hi);width:100%;font-weight:500}
+.world-start a{color:var(--brass);font-size:12.5px;text-decoration:none;padding:4px 2px}
+.world-start a:hover{text-decoration:underline}
+.world-setup,.howto{margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--soft);border:1px solid var(--brass-line)}
+.world-setup summary,.howto summary{cursor:pointer;font-size:13px;font-weight:500;color:var(--ink)}
+.world-setup form{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:10px}
+.world-setup form button{grid-column:1/-1}
+.world-setup label{display:grid;gap:3px;font-size:11.5px;color:var(--muted)}
+.howto p{margin:7px 0 0;font-size:12px;color:var(--muted);line-height:1.5}
+.foot{color:var(--muted);font-size:11.5px;margin:12px 0 0}
+
+/* Fates, Societies, Lore, River, Market */
+.fates{display:grid;grid-template-columns:1fr;gap:10px;margin-top:8px}
+.fate{border:1px solid var(--brass-line);border-radius:11px;padding:12px 13px;background:var(--soft)}
+.fate.gone{opacity:.88}
+.fate .kick{margin:0;font-size:10.5px;font-weight:600;color:var(--brass);text-transform:uppercase;letter-spacing:.06em}
+.fate h3{margin:3px 0 7px;font:600 18px/1.2 "Source Serif 4",Georgia,serif}
+.fate h3 small{font:400 12px Inter,system-ui,sans-serif;color:var(--muted)}
+ol.life{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+ol.life li{display:grid;grid-template-columns:2.4em 1fr;gap:7px;font-size:12.5px;line-height:1.4}
 ol.life time{color:var(--muted);font-variant-numeric:tabular-nums}
-.famline{margin:8px 0 0;font-size:13px;color:var(--muted)}
-ul.arcs{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:6px}
-ul.arcs li{font-size:13.5px;line-height:1.45;border-left:2px solid var(--rule);padding-left:8px}
+.famline{margin:7px 0 0;font-size:12px;color:var(--muted)}
+ul.arcs{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:5px}
+ul.arcs li{font-size:12.5px;line-height:1.42;border-left:2px solid var(--brass-line);padding-left:8px}
 ul.arcs time{color:var(--muted);font-variant-numeric:tabular-nums}
-ul.arcs em{font-style:normal;font-size:12px;color:var(--slate)}
-ul.arcs em.out-done{color:var(--slate);font-weight:600}ul.arcs em.out-failed,ul.arcs em.out-died{color:var(--red)}
-.fbtn{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.fbtn button{min-height:38px;font-size:14px}
-.chron1{margin-top:10px;font-size:14px}
-.chron1 summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-weight:500}
-.chron1 ol.life{max-height:260px;overflow:auto;margin-top:6px}
+ul.arcs em{font-style:normal;font-size:11.5px;color:var(--brass)}
+ul.arcs em.out-done{color:var(--sage);font-weight:600}
+ul.arcs em.out-failed,ul.arcs em.out-died{color:var(--red)}
+.fbtn{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.fbtn button{min-height:32px;font-size:12px}
+.chron1{margin-top:9px;font-size:12.5px}
+.chron1 summary{cursor:pointer;min-height:30px;display:flex;align-items:center;font-weight:500;color:var(--brass-hi)}
+.chron1 ol.life{max-height:220px;overflow:auto;margin-top:6px}
+
+.socbox{position:relative;aspect-ratio:1/0.82;background:rgba(9,16,26,.78);border:1px solid var(--brass-line);border-radius:10px;overflow:hidden;cursor:pointer}
+.socbox canvas{position:absolute;inset:0;width:100%;height:100%}
+.sts{margin-bottom:12px}
+.sts h3{font:600 17px/1.2 "Source Serif 4",Georgia,serif;margin:0 0 6px}
+.st,.por{display:block;width:100%;text-align:left;padding:9px 4px;border:0;border-bottom:1px solid var(--brass-line);border-radius:0;background:none;font:400 12.5px/1.45 Inter,system-ui,sans-serif}
+.por:hover,.st:hover{background:var(--soft)}
+.por .ph,.st .ph{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-bottom:3px}
+.por .ph i,.st .ph i{width:10px;height:10px;border-radius:50%;align-self:center}
+.st .ph i{border-radius:3px}
+.por .ph strong,.st .ph strong{font:600 16px/1.2 "Source Serif 4",Georgia,serif}
+.por .ph em,.st .ph em{font-style:normal;color:var(--brass);font-weight:600;font-size:12.5px}
+.por .pl,.st .pl{display:block;color:var(--muted)}
+.por .pl:nth-child(2){color:var(--ink)}
+
+.lore{display:grid;gap:14px}
+.lore section h3{margin:0 0 6px;font:600 17px/1.25 "Source Serif 4",Georgia,serif;color:var(--brass-hi)}
+.lore-card{border-top:1px solid var(--brass-line);padding:8px 0}
+.lore-card h4{margin:0 0 4px;font-size:14px}
+.lore-sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.lore-cmp{margin:8px 0}
+.lore-cmp select{min-height:34px;width:auto;margin:0 6px 6px 4px}
+.lore-diff td{background:var(--soft);font-weight:600}
+
+.river{position:relative;height:260px;margin-top:8px;background:rgba(9,16,26,.78);border:1px solid var(--brass-line);border-radius:10px;overflow:hidden;cursor:pointer}
+.river canvas{position:absolute;inset:0;width:100%;height:100%}
+.rtip{font-size:12px;color:var(--muted);margin:8px 0 0;min-height:1.4em}
+
+/* Experiment ("Два мира") & Atlas ("Атлас ста миров") full pages */
+.band{padding:24px max(4vw,16px)}
+.wrap{max-width:1280px;margin:0 auto}
+.wrap.wide{max-width:1520px}
+.expo,.atlas{display:none}
+body.exp .expo,body.atl .atlas{display:block}
+body.exp .solo,body.atl .solo{display:none !important}
+.exctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px 28px;align-items:start}
+.exctl .bar,.exctl .note{grid-column:1/-1}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.xab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px}
+.xsum{font:600 clamp(18px,2.2vw,23px)/1.35 "Source Serif 4",Georgia,serif;margin:18px 0 12px;max-width:70ch}
+.twin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.twin figure{margin:0}
+.twin figcaption{font-size:13px;color:var(--muted);margin-bottom:6px}
+.mini{position:relative;aspect-ratio:1;background:var(--plate);border:1px solid var(--brass-line);border-radius:10px;overflow:hidden}
+.mini canvas{position:absolute;inset:0;width:100%;height:100%}
+.xrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:22px;margin-top:18px;align-items:start}
+#xstats table,.cmp{width:100%;border-collapse:collapse;font-size:13px}
+#xstats th,#xstats td,.cmp th,.cmp td{padding:7px 8px;border-bottom:1px solid var(--brass-line);text-align:right;font-variant-numeric:tabular-nums}
+#xstats th:first-child,#xstats td:first-child,.cmp th,.cmp td{text-align:left}
+#xstats th:first-child,#xstats td:first-child,.cmp tbody th{color:var(--muted)}
+.xcharts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.xc{background:var(--panel);border:1px solid var(--brass-line);border-radius:10px;padding:8px 10px}
+.xc em{font-style:normal;font-size:12px;color:var(--muted)}
+.xc .la{color:var(--brass-hi)}.xc .lb{color:var(--teal)}
+.xc canvas{display:block;width:100%;height:76px;margin-top:4px}
+
+.atlgrid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:start;margin-top:12px}
+.atlbox{height:min(64svh,580px);min-height:320px;margin-top:10px}
+.atlleg{display:flex;flex-wrap:wrap;gap:6px}
+.atlleg button{min-height:32px;font-size:12px;display:inline-flex;align-items:center;gap:6px;padding:0 10px}
+.atlleg button i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.atlleg button[aria-pressed=true]{background:var(--brass);color:var(--brass-ink);border-color:var(--brass);font-weight:600}
+#atlRand{margin-top:10px}
+.atlcard{background:var(--card-bg);border:1px solid var(--brass-line-hi);border-radius:14px;padding:18px 20px;box-shadow:var(--shadow),var(--frame-inset)}
+.atlcard .kick{margin:0;font-size:11.5px;font-weight:600;color:var(--brass);text-transform:uppercase;letter-spacing:.06em}
+.atlcard h3{margin:4px 0 6px;font:600 24px/1.15 "Source Serif 4",Georgia,serif}
+.atlcard .lead2{margin:0 0 12px;font-size:14px}
+.decs{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:4px}
+.decs li{display:grid;grid-template-columns:4em 1fr;gap:2px 10px;font-size:13px;border-top:1px solid var(--brass-line);padding-top:5px}
+.decs li span{color:var(--muted);font-variant-numeric:tabular-nums;grid-row:span 2}
+.decs li em{font-style:normal;color:var(--muted);font-size:12px}
+.psp{display:flex;align-items:flex-end;gap:4px;height:40px;margin:6px 0 10px}
+.psp i{flex:1;background:var(--brass);opacity:.6;border-radius:2px 2px 0 0}
+.atlcard .nums{font-size:12px;color:var(--muted);margin:0 0 14px}
+.atlnotes{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:24px}
+.atlnotes ul{margin:8px 0 0;padding-left:18px;display:grid;gap:6px;font-size:13.5px}
+.cmph{font:600 19px/1.2 "Source Serif 4",Georgia,serif;margin:24px 0 8px}
+.cmpwrap{overflow-x:auto}
+.atlrun{margin-top:14px;border-top:1px solid var(--brass-line);padding-top:12px}
+.atlrun-h{margin:0 0 8px;font-weight:600;font-size:14px}
+.atlrun-row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:8px;font-size:13px}
+.atlrun-row select{min-height:34px;width:auto;margin:0 0 0 6px}
+.atlbar{height:4px;background:var(--rule);border-radius:2px;overflow:hidden;margin:4px 0 6px}
+.atlbar i{display:block;height:100%;width:0;background:var(--brass);transition:width .4s}
+.atlprog{margin:0;font-size:12px;color:var(--muted);min-height:1.3em}
+
+/* Mobile / Narrow Responsive Fallback (<= 900px) */
+@media(max-width:900px){
+  html,body{max-width:100vw;overflow-x:hidden}
+  .top{height:auto;padding:8px 10px}
+  .top-in{flex-wrap:wrap;gap:6px 8px;justify-content:space-between}
+  .top-left{flex-wrap:wrap;gap:6px;width:100%}
+  .brand{width:100%}
+  .top h1{font-size:15px}
+  .tabs{width:100%;justify-content:space-between}
+  .tabs button{flex:1;padding:0 6px;font-size:12px}
+  .ver,.tsep,.scale-seg,#cleanBtn,.top-pop-pill{display:none}
+  .stageband{padding:0}
+  .plate{height:min(54svh,440px);min-height:280px}
+  body.flat .plate{height:auto;aspect-ratio:1;min-height:260px}
+  .cardbox{position:relative;top:auto;right:auto;width:auto;max-height:none;margin:10px 10px 0;box-shadow:none}
+  .focus{position:relative;left:auto;bottom:auto;transform:none;width:auto;max-width:calc(100% - 20px);max-height:none;margin:10px 10px 0}
+  .hud.tick{position:static;transform:none;max-width:none;margin:8px 10px 0;border-radius:10px;display:block;width:calc(100% - 20px)}
+  .cam-dock,.time-dock{position:static;width:calc(100% - 20px);margin:8px 10px 0;flex-wrap:wrap;justify-content:space-between;gap:8px}
+  .time-strip{margin-bottom:0;flex:1;min-width:0;flex-wrap:wrap;border-radius:12px}
+  .time-strip .seg{flex-wrap:wrap;border-radius:10px}
+  .medallion-wrap{width:64px;height:64px}
+  #play.medallion-btn{width:64px;height:64px;font-size:10.5px}
+  .dock-toggles{border-left:0;padding-left:0;flex-wrap:wrap}
+  .panes{padding:10px}
+  .ptabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+  .ptabs button{display:inline-flex;align-items:center;gap:5px;padding:0 10px;min-height:34px;font-size:12px}
+  .ptabs button svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.7}
+  .ptabs button.on{background:var(--brass);color:var(--brass-ink);border-color:var(--brass);font-weight:600}
+  .drawer-top{display:none}
+  .log{max-height:360px}
+  .exctl,.xrow,.atlgrid,.atlnotes,.twin{grid-template-columns:1fr}
+}
+@media(max-width:1180px) and (min-width:901px){
+  .top h1,.ver,.top-pop-pill{display:none}
+  .hud.tick{display:none}
+}
 </style>
 </head>
 <body>
-<header class="band top"><div class="wrap"><div class="head">
-  <div><span class="tab"></span><h1>Лаборатория обществ</h1><div class="ver" id="ver"></div></div>
-  <div class="clock" aria-live="off"><b id="year">Год 0</b><span id="season">зима</span></div>
-</div>
-<div class="tabs" role="group" aria-label="Режим"><button id="t1" class="on" aria-pressed="true">Один мир</button><button id="t2" aria-pressed="false">Два мира: эксперимент</button><button id="t3" aria-pressed="false">Атлас ста миров</button></div></div>
-</header>
+<button id="exitClean" type="button">Вернуть интерфейс (H)</button>
+
+<header class="top"><div class="top-in">
+  <div class="top-left">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">◈</span>
+      <div><h1>Лаборатория обществ</h1><span class="ver" id="ver"></span></div>
+    </div>
+    <span class="tsep"></span>
+    <div class="tabs" role="group" aria-label="Режим">
+      <button id="t1" class="on" aria-pressed="true">Один мир</button>
+      <button id="t2" aria-pressed="false">Два мира</button>
+      <button id="t3" aria-pressed="false">Атлас</button>
+    </div>
+  </div>
+
+  <div class="top-mid solo-only">
+    <div class="scale-seg" role="group" aria-label="Масштаб камеры">
+      <button type="button" data-scale="island" class="on">Остров</button>
+      <button type="button" data-scale="village">Деревня</button>
+      <button type="button" data-scale="yard">Двор</button>
+    </div>
+    <div class="vt" role="group" aria-label="Вид">
+      <button id="v2d" class="on" aria-pressed="true">2D</button>
+      <button id="v3d" aria-pressed="false">3D</button>
+    </div>
+  </div>
+
+  <div class="top-right">
+    <div class="clock" aria-live="off"><b id="year">Год 0</b><span id="season">зима</span></div>
+    <div class="top-pill solo-only" aria-live="off">
+      <b id="hYear">Год 0</b><span id="hSeason">зима</span><span id="dayClock" hidden></span>
+    </div>
+    <div class="top-pill top-pop-pill solo-only" title="Жители и общины острова">
+      <b id="hPop">0</b><span>людей</span><span>·</span><b id="hGroups">0</b><span>общин</span>
+      <span class="sr-only"><b id="hEnt">0</b><b id="hGini">0</b></span>
+    </div>
+    <button type="button" id="cleanBtn" class="solo-only" title="Чистый вид без интерфейса (клавиша H)">H</button>
+  </div>
+</div></header>
 
 <section class="band atlas" id="atlas"><div class="wrap wide">
   <div class="rhead"><h2>Атлас ста миров</h2><p>Сто миров с одинаковыми правилами и одинаковым стартом: остров, первые лодки с семьями, река, родники, лес и холмы. Различаются только случайность и расклад местности. Каждый мир прожил сто лет. Точка — мир в конце, её размер — население, цвет — строй, который в нём победил. Нажмите на точку, чтобы увидеть путь мира по десятилетиям и открыть его с нулевого года.</p></div>
@@ -400,6 +623,7 @@ ul.arcs em.out-done{color:var(--slate);font-weight:600}ul.arcs em.out-failed,ul.
   <h3 class="cmph">До и после: что изменили семьи, уход от правителя, слава, подражание и мор</h3>
   <div class="cmpwrap"><table class="cmp" id="atlCmp"></table></div>
 </div></section>
+
 <section class="band expo" id="exp"><div class="wrap">
   <div class="exctl">
     <div class="ctl"><label for="xk">Что отличается у мира B</label>
@@ -441,118 +665,201 @@ ul.arcs em.out-done{color:var(--slate);font-weight:600}ul.arcs em.out-failed,ul.
   </div>
 </div></section>
 
-<main class="band solo stageband"><div class="wrap wide">
+<main class="solo stageband"><div class="wrap wide">
   <div class="view" id="view">
-    <div class="plate" id="plate"><canvas id="cv" aria-label="Мир симуляции"></canvas><div id="v3lab" class="v3lab" hidden></div><p id="v3msg" class="v3msg" hidden></p><div id="nightShade" hidden aria-hidden="true"></div>
-      <div class="hud tl" aria-live="off"><b id="hYear">Год 0</b><span id="hSeason">зима</span><span id="dayClock" hidden></span></div>
-      <div class="hud tr"><span><em>люди</em><b id="hPop">0</b></span><span><em>общин</em><b id="hGroups">0</b></span><span class="wide2"><em>энтропия</em><b id="hEnt">0</b></span><span class="wide2"><em>Джини</em><b id="hGini">0</b></span></div>
+    <div class="plate" id="plate">
+      <canvas id="cv" aria-label="Мир симуляции"></canvas>
+      <div id="v3lab" class="v3lab" hidden></div>
+      <p id="v3msg" class="v3msg" hidden></p>
+      <div id="nightShade" hidden aria-hidden="true"></div>
       <button class="hud tick" id="ticker" hidden></button>
     </div>
-    <div class="cardbox" id="cardbox"><button class="cx" id="cardx" aria-label="Закрыть карточку">×</button><div class="card" id="card"><p class="empty">Нажмите на человека на карте, чтобы проследить за ним: роль, начальник, доверие к лидеру, груз и обиды.</p></div></div>
+    <div class="cardbox" id="cardbox">
+      <button class="cx" id="cardx" aria-label="Закрыть карточку">×</button>
+      <div class="card" id="card"><p class="empty">Нажмите на человека на карте, чтобы проследить за ним: двор, связи, вера и летопись жизни.</p></div>
+    </div>
     <div class="focus" id="focus" hidden aria-live="polite"></div>
   </div>
-    <div class="bar">
-      <div class="vt" role="group" aria-label="Вид"><button id="v2d" class="on" aria-pressed="true">Карта</button><button id="v3d" aria-pressed="false">3D</button></div>
-      <div class="camera-tools" role="group" aria-label="Камера">
-        <button type="button" id="camIsland">Весь остров</button>
-        <label for="camZoom">Зум <input id="camZoom" type="range" min="0" max="100" value="0"></label>
-      </div>
-      <button class="main" id="play">Пауза</button>
+
+  <!-- Bottom-Left Camera & Observer Toggles -->
+  <div class="cam-dock hud-chrome">
+    <div class="camera-tools" role="group" aria-label="Камера">
+      <button type="button" id="camIsland">Весь остров</button>
+      <label for="camZoom">Зум <input id="camZoom" type="range" min="0" max="100" value="0"></label>
+    </div>
+    <div class="dock-toggles">
+      <label class="chk" title="Замедлять время при важном событии у выбранного человека или деревни"><input type="checkbox" id="director" checked>режиссёр</label>
+      <span id="directorMode" aria-live="polite"></span>
+      <label class="chk"><input type="checkbox" id="stops" checked>стоп-кадры</label>
+      <label class="chk"><input type="checkbox" id="fly" checked>бабочка</label>
+    </div>
+  </div>
+
+  <!-- Bottom-Right Speed Modes & Signature 4-Season Brass Medallion -->
+  <div class="time-dock hud-chrome">
+    <div class="time-strip">
       <div class="seg" role="radiogroup" aria-label="Скорость">
         <input type="radio" name="sp" id="spScene" value="scene"><label for="spScene" title="Сутки около десяти минут">Сцена</label>
         <input type="radio" name="sp" id="spDays" value="days"><label for="spDays" title="Сутки около секунды">Дни</label>
         <input type="radio" name="sp" id="spYears" value="years" checked><label for="spYears" title="Год около тридцати секунд">Годы</label>
         <input type="radio" name="sp" id="spCenturies" value="centuries"><label for="spCenturies" title="Год около полутора секунд">Века</label>
       </div>
-      <label class="chk"><input type="checkbox" id="director" checked>режиссёр</label>
-      <span id="directorMode" aria-live="polite"></span>
-      <button id="fork">Развилка</button>
-      <button id="back" disabled>Вернуться</button>
-      <label class="chk"><input type="checkbox" id="stops" checked>стоп-кадры</label>
-      <label class="chk"><input type="checkbox" id="fly" checked>эффект бабочки</label>
-      <button id="reset">Случайный остров</button>
+      <span class="tsep" style="height:16px"></span>
+      <button id="fork" class="fork-btn" title="Запомнить развилку мира">Развилка</button>
+      <button id="back" class="fork-btn" disabled>Вернуться</button>
     </div>
-  <div class="world-start">
-    <span id="islandIdentity" aria-live="polite"></span>
-    <button id="repeatIsland">Повторить этот остров</button>
-    <a id="shareIsland">Ссылка на остров</a>
+    <div class="medallion-wrap" id="medallionWrap" data-playing="true">
+      <svg class="medallion-ring" viewBox="0 0 84 84" aria-hidden="true">
+        <circle cx="42" cy="42" r="36" fill="none" stroke="rgba(165,205,228,0.22)" stroke-width="3.2" stroke-dasharray="54 172" stroke-dashoffset="0"/>
+        <circle cx="42" cy="42" r="36" fill="none" stroke="rgba(122,192,135,0.24)" stroke-width="3.2" stroke-dasharray="54 172" stroke-dashoffset="-56.5"/>
+        <circle cx="42" cy="42" r="36" fill="none" stroke="rgba(222,179,102,0.26)" stroke-width="3.2" stroke-dasharray="54 172" stroke-dashoffset="-113"/>
+        <circle cx="42" cy="42" r="36" fill="none" stroke="rgba(217,138,78,0.24)" stroke-width="3.2" stroke-dasharray="54 172" stroke-dashoffset="-169.5"/>
+        <circle id="yearRing" cx="42" cy="42" r="36" fill="none" stroke="#deb366" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="226.2" stroke-dashoffset="226.2"/>
+      </svg>
+      <button class="main medallion-btn" id="play" title="Пауза / Пуск (Пробел)">Пауза</button>
+    </div>
   </div>
-  <details class="world-setup" id="worldSetup">
-    <summary>Настроить начало</summary>
-    <form id="startForm">
-      <label>Тип острова <select name="island"></select></label>
-      <label>Климат <select name="climate"></select></label>
-      <label>Кто приплыл <select name="settlers"></select></label>
-      <label>Сколько родин <select name="homelands"></select></label>
-      <button class="main" type="submit">Начать с этими настройками</button>
-    </form>
-  </details>
-  <details class="howto"><summary>Как читать мир</summary><p><b>Остров.</b> Мир — остров посреди моря. Первые люди приплывают на лодках в год 0, за ними ещё несколько лодок в первые десятилетия, а потом изредка новые переселенцы. У берега есть рыбные места (рыбки на карте): их ловят, как собирают ягоды, и их можно выловить. Когда рыба у берега кончается, деревни строят рыбацкие лодки и уходят в море: там рыбы больше, но в шторм лодки не возвращаются. При каждом доме есть огород, его кормят женщины, дети и старики. Ремесленники делают орудия (в мастерской), горшки и ткань из козьей шерсти (прямо дома): с посудой запасы хранятся дольше и воду носить легче, в тёплой одежде зимой болеют реже, а в деревне с мастерской дома и лодки обходятся дешевле. Первые лодки привезли коз: стада пасутся у деревень, дают молоко, в голод их режут, а при набеге угоняют. Уйти с острова можно только морем: когда в деревне тесно, голодно или нет воды, семья строит лодку и уплывает навсегда. В центре острова холмы, оттуда течёт река к морю.</p><p><b>Питьевая вода.</b> Людям нужно пить. Вода есть в реке, в родниках у подножия холмов (голубые круги) и в колодцах, которые деревни копают сами. Чем дальше вода, тем больше людей весь день носят её вёдрами (синие вёдра в руках) и не работают в поле. Колодец в низине у реки докапывается легко, на возвышенности часто впустую. В засушливый год малые родники и мелкие колодцы пересыхают, урожай падает, а деревни у одного родника ссорятся. В тесной деревне колодец загрязняется, а ниже по реке от большой деревни вода грязная: там чаще болеют, и оттуда чаще начинается мор. Где воды нет совсем, люди слабеют от жажды и уходят.</p><p><b>Земля и вода.</b> Люди ходят по рельефу: в обход холмов, медленнее через лес, быстрее по дорогам. Дороги не рисуются заранее: тропа появляется там, где часто ходят, а наезженная тропа становится дорогой. Реку можно перейти только по мосту, вброд (серые камни на воде) или зимой по льду. Брод и лёд опасны, особенно в весеннее половодье: люди тонут. Деревня, жители которой часто ходят на тот берег, строит мост. Новую деревню закладывают по плану: дома встают вдоль улицы, поля примыкают друг к другу. Брошенная деревня остаётся на земле руинами, и кочевники могут занять её и починить дома.</p><p><b>Судьбы.</b> Каждый житель помнит свою жизнь. За убитого в бою родича дети и супруг клянутся отомстить: давят на вождя, рвутся в поход и ликуют, когда обидчик падёт. Дети свергнутого вождя затаивают обиду на того, кто сверг отца, и иногда убивают его. Влюблённые из враждующих деревень бегут и заводят свой дом. Изгнанники возвращаются с чужим войском, ученики перенимают ремесло у мастеров. Всё это записывается в летопись жизни, а самые драматичные судьбы собраны во вкладке «Судьбы».</p><p><b>Люди.</b> У каждого есть пол, семья и слава. Взрослые женятся, чаще внутри своей деревни, а брак детей вождей мирит соседей и скрепляет союз. Дети растут 15 лет и едят из общих запасов; в голод и мор они умирают первыми. Наследство уходит детям, поэтому богатство и власть копятся в семьях. О человеке судят по слухам: щедрого и храброго встречают с доверием, лентяя и обманщика могут выгнать. В голодную зиму богатый кормит бедного и делает его своим клиентом, а богатый вождь держит дружину, и её почти невозможно свергнуть. Уйти от плохого вождя можно, только если вокруг есть свободная земля: в тесной долине вождь забирает себе всё больше. Новшества вроде монеты и веча редко изобретают, чаще перенимают у богатых соседей. Чем теснее живут и чем больше торгуют, тем вероятнее мор; после него рабочих рук мало, и простые люди требуют больших долей. Вожди ошибаются в оценке врага и иногда начинают войны, которые нельзя выиграть.</p><p>Шестьдесят кочевников на земле с рекой, лесом и холмами. Они сами решают, где осесть, что строить и производить, с кем торговать и воевать, во что верить, как делить урожай и кому подчиняться. Вы только меняете вводные.</p><p>В 3D видна вся жизнь: лесорубы несут брёвна, каменотёсы — глыбы, земледельцы — мешки с зерном к амбару; дома растут из лесов, поля зеленеют весной и желтеют осенью, на вырубке остаются пни, зимой из труб идёт дым, у угодий пасутся олени. Нажмите на деревню в списке или портрете, и камера полетит к ней. На карте: точка — человек, размер — вес в деревне, кольцо — вождь. Домики и поля окрашены в цвет деревни. Широкий дом с трубой — мастерская (дымит, когда делает орудия), домик с острой крышей — амбар, груда камней у холмов — каменоломня. Серые постройки — руины. Телега рядом с человеком — купец с грузом, светло-коричневые линии — дороги: чем чаще ходят караваны, тем дорога шире. <span style="color:var(--red)">Красная стрелка — поход</span>, флаг — войско, копьё у точки — воин или стража, прямые коричневые участки — частокол, пунктир — стройка, пунктир цвета хозяина — дорога дани. Острая башенка — святилище, корона у имени — династия, под именем деревни — её строй. Цветные клетки — владения деревни, сплошная линия — граница, <span style="color:var(--red)">красный пунктир — спорная межа</span>, где земли соседей соприкасаются. Толстая линия — рубеж государства, крупная надпись — его имя. Стража с копьями ходит вдоль границы. Золотой кружок у имени — у деревни есть монета, квадратик вокруг точки — человек в долговой кабале. <span style="color:var(--slate)">Пунктир — союз</span>, <span style="color:var(--red)">красное — вражда</span>, дрожащая граница — неурядица в деревне (чем сильнее дрожит, тем труднее ей договориться), кусты с ягодами в пунктирном круге — дикие угодья, где собирают и охотятся (процент показывает, сколько там осталось еды; выбранные угодья зарастают заново). Зимой карта белеет. В 3D вращайте камеру мышью или пальцем. Масштаб регулируется ползунком, колёсиком или щипком. Кнопка «Весь остров» возвращает общий вид. Нажатие на человека открывает его карточку. При 1× год идёт полминуты, при 64× век проходит за минуту. Стоп-кадры останавливают мир на крупных событиях и объясняют их причину.</p></details>
 </div></main>
 
-<section class="band solo panes"><div class="wrap wide">
+<!-- Left Icon Rail + Collapsible Obsidian-Brass Drawer -->
+<section class="solo panes"><div class="wrap wide">
   <div class="ptabs" role="tablist" aria-label="Панели">
-    <button role="tab" data-p="chron" class="on" aria-selected="true">Хроника</button><button role="tab" data-p="fates" aria-selected="false">Судьбы</button><button role="tab" data-p="soc" aria-selected="false">Общества</button><button role="tab" data-p="lore" aria-selected="false">Предания</button><button role="tab" data-p="river" aria-selected="false">Река истории</button><button role="tab" data-p="market" aria-selected="false">Рынок</button><button role="tab" data-p="ctl" aria-selected="false">Группы и вводные</button>
+    <button role="tab" data-p="chron" class="on" aria-selected="true" title="Хроника и поиск">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h11M8 12h11M8 18h7M4 6h.01M4 12h.01M4 18h.01"/></svg>
+      <span class="pt-lbl">Хроника</span>
+    </button>
+    <button role="tab" data-p="fates" aria-selected="false" title="Судьбы и легенды">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9-4.3-4.1 5.9-.9z"/></svg>
+      <span class="pt-lbl">Судьбы</span>
+    </button>
+    <button role="tab" data-p="soc" aria-selected="false" title="Общества и строи">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/><circle cx="15" cy="9" r="2" fill="currentColor"/></svg>
+      <span class="pt-lbl">Общества</span>
+    </button>
+    <button role="tab" data-p="lore" aria-selected="false" title="Предания, вера и народы">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <span class="pt-lbl">Предания</span>
+    </button>
+    <button role="tab" data-p="river" aria-selected="false" title="Река истории">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16c3-4 6 4 9 0s6-4 9 0M3 9c3-3 6 3 9 0s6-3 9 0"/></svg>
+      <span class="pt-lbl">Река истории</span>
+    </button>
+    <button role="tab" data-p="market" aria-selected="false" title="Рынок и цены">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M5 8l7-3 7 3M5 8l-2 6h4l-2-6zm14 0l-2 6h4l-2-6z"/></svg>
+      <span class="pt-lbl">Рынок</span>
+    </button>
+    <button role="tab" data-p="ctl" aria-selected="false" title="Деревни, вводные и настройка мира">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+      <span class="pt-lbl">Деревни и вводные</span>
+    </button>
   </div>
-  <div class="pane" id="p-chron">
-    <div class="chron">
-      <div><div class="lf" role="group" aria-label="Фильтр хроники"><button id="lf1" class="on" aria-pressed="true">Главное</button><button id="lf2" aria-pressed="false">Все события</button><button id="lf3" aria-pressed="false" title="События того, за кем вы следите, его семьи, рода и деревни">Моя история</button></div>
-      <input type="search" id="archive-query" aria-label="Поиск по хронике" placeholder="Поиск по хронике и архиву" aria-controls="log" autocomplete="off" maxlength="120">
-      <p class="archive-status" id="archive-status" role="status"></p>
-      <ol class="log" id="log"></ol></div>
-      <div>
-    <div class="metrics">
-      <div class="tile"><em>Население</em><b id="mPop">0</b><canvas id="sPop"></canvas></div>
-      <div class="tile"><em>Групп</em><b id="mGroups">0</b><canvas id="sGroups"></canvas></div>
-      <div class="tile"><em>Энтропия</em><b id="mEnt">0</b><canvas id="sEnt"></canvas></div>
-      <div class="tile"><em>Неравенство, Джини</em><b id="mGini">0</b><canvas id="sGini"></canvas></div>
+
+  <div class="drawer-shell" id="drawerShell">
+    <div class="drawer-top">
+      <h2 id="drawerTitle">Хроника</h2>
+      <button type="button" class="cx" id="drawerClose" style="position:static" aria-label="Свернуть панель">×</button>
     </div>
-      <p class="tally" id="tally"></p></div>
+    <div class="drawer-scroll">
+      <div class="pane" id="p-chron">
+        <div class="chron">
+          <div>
+            <div class="lf" role="group" aria-label="Фильтр хроники">
+              <button id="lf1" class="on" aria-pressed="true">Главное</button>
+              <button id="lf2" aria-pressed="false">Все события</button>
+              <button id="lf3" aria-pressed="false" title="События того, за кем вы следите, его семьи, рода и деревни">Моя история</button>
+            </div>
+            <input type="search" id="archive-query" aria-label="Поиск по хронике" placeholder="Поиск по хронике и архиву" aria-controls="log" autocomplete="off" maxlength="120">
+            <p class="archive-status" id="archive-status" role="status"></p>
+            <ol class="log" id="log"></ol>
+          </div>
+          <details class="howto" style="margin-top:4px">
+            <summary>Сводка и графики острова</summary>
+            <div class="metrics" style="margin-top:8px">
+              <div class="tile"><em>Население</em><b id="mPop">0</b><canvas id="sPop"></canvas></div>
+              <div class="tile"><em>Общин</em><b id="mGroups">0</b><canvas id="sGroups"></canvas></div>
+              <div class="tile"><em>Неурядица</em><b id="mEnt">0</b><canvas id="sEnt"></canvas></div>
+              <div class="tile"><em>Неравенство, Джини</em><b id="mGini">0</b><canvas id="sGini"></canvas></div>
+            </div>
+            <p class="tally" id="tally"></p>
+          </details>
+        </div>
+      </div>
+
+      <div class="pane" id="p-lore" hidden>
+        <div class="rhead"><h2>Предания и народы</h2><p>Что люди острова помнят и рассказывают о прошлом, рядом с тем, как было на самом деле; какие народы сложились и чем они различаются; места, у которых есть имена.</p></div>
+        <div class="lore" id="lore"></div>
+      </div>
+
+      <div class="pane" id="p-soc" hidden>
+        <div class="rhead"><h2>Какие общества сложились</h2><p>Каждый кружок — деревня, размер — население, хвост — куда её строй дрейфовал за последние годы. Пунктирное кольцо — у деревни есть вера.</p></div>
+        <div class="soc">
+          <div class="socbox" id="socbox"><canvas id="soc" aria-label="Карта обществ"></canvas></div>
+          <div id="portraits"></div>
+        </div>
+      </div>
+
+      <div class="pane" id="p-river" hidden>
+        <div class="rhead"><h2>Река истории</h2><p>Каждая полоса — община, её толщина — число людей. Ответвление означает раскол или переворот, изгиб в чужую полосу — слияние. Точки — крупные события.</p></div>
+        <div class="river" id="river"><canvas id="rv" aria-label="Река истории групп"></canvas></div>
+        <p class="rtip" id="rtip"></p>
+      </div>
+
+      <div class="pane" id="p-market" hidden>
+        <div class="rhead"><h2>Рынок</h2><p>Цены в мерах еды складываются из настоящих сделок между деревнями.</p></div>
+        <div class="river" id="market" style="height:220px;cursor:default"><canvas id="mk" aria-label="Цены на рынке"></canvas></div>
+        <p class="rtip" id="mtxt"></p>
+      </div>
+
+      <div class="pane" id="p-fates" hidden>
+        <div class="rhead"><h2>Судьбы</h2><p>Самые драматичные жизни мира, живые и умершие. Нажмите «Следить», и камера пойдёт за человеком.</p></div>
+        <div class="fates" id="fates"></div>
+      </div>
+
+      <div class="pane lower" id="p-ctl" hidden>
+        <div>
+          <h2>Деревни и ватаги</h2>
+          <div id="groups"></div>
+        </div>
+        <div>
+          <h2>Новый остров</h2>
+          <div class="world-start">
+            <span id="islandIdentity" aria-live="polite"></span>
+            <button id="reset" class="main">Случайный остров</button>
+            <button id="repeatIsland">Повторить этот остров</button>
+            <a id="shareIsland">Ссылка на остров</a>
+          </div>
+          <details class="world-setup" id="worldSetup">
+            <summary>Настроить начало</summary>
+            <form id="startForm">
+              <label>Тип острова <select name="island"></select></label>
+              <label>Климат <select name="climate"></select></label>
+              <label>Кто приплыл <select name="settlers"></select></label>
+              <label>Сколько родин <select name="homelands"></select></label>
+              <button class="main" type="submit">Начать с этими настройками</button>
+            </form>
+          </details>
+        </div>
+        <div>
+          <h2>Вводные</h2>
+          <div id="ctls"></div>
+        </div>
+        <div>
+          <h2>Шоки</h2>
+          <div class="shocks">
+            <button data-shock="drought">Засуха<small>источники на год слабеют втрое</small></button>
+            <button data-shock="land">Новый источник<small>богатая земля в свободном месте</small></button>
+            <button data-shock="strangers">Волна чужаков<small>15 пришельцев с чужим понятием справедливости</small></button>
+            <button data-shock="decap">Убрать вождя<small>у крупнейшей деревни</small></button>
+            <button data-shock="rumor">Слух о войне<small>между двумя крупнейшими</small></button>
+          </div>
+          <p class="note">Развилка запоминает мир целиком. Вернитесь к ней с эффектом бабочки, и та же история пойдёт иначе от одного лишь нового шума.</p>
+          <details class="howto"><summary>Как читать мир</summary><p><b>Остров.</b> Первые люди приплывают на лодках в год 0, строят дома, поля, колодцы, мастерские и рыбацкие лодки. В центре острова холмы, оттуда течёт река к морю.</p><p><b>Вода и дороги.</b> Люди ходят по рельефу, протаптывают дороги, строят мосты через реку. В засуху малые родники пересыхают, а в тесной деревне вода портится.</p><p><b>Люди и судьбы.</b> У каждого есть семья, двор, вера, личные связи и летопись жизни. Нажмите на человека на карте, чтобы открыть его карточку и перейти по цепочке причин.</p></details>
+          <p class="foot" id="seedline"></p>
+        </div>
+      </div>
     </div>
   </div>
-  <div class="pane" id="p-lore" hidden>
-    <div class="rhead"><h2>Предания и народы</h2><p>Что люди острова помнят и рассказывают о прошлом, рядом с тем, как было на самом деле; какие народы сложились и чем они различаются; места, у которых есть имена.</p></div>
-    <div class="lore" id="lore"></div>
-  </div>
-  <div class="pane" id="p-soc" hidden>
-  <div class="rhead"><h2>Какие общества сложились</h2><p>Каждый кружок — деревня, размер — население, хвост — куда её строй дрейфовал за последние годы. Пунктирное кольцо — у деревни есть вера. Тип строя движок определяет сам: по тому, у кого власть и на чём держится общество. Чтобы сравнить, как одна вводная меняет судьбу обществ, переключитесь наверху на «Два мира».</p></div>
-  <div class="soc">
-    <div class="socbox" id="socbox"><canvas id="soc" aria-label="Карта обществ"></canvas></div>
-    <div id="portraits"></div>
-  </div>
-</div>
-  <div class="pane" id="p-river" hidden>
-  <div class="rhead"><h2>Река истории</h2><p>Каждая полоса — группа, её толщина — число людей. Ответвление означает раскол или переворот, изгиб в чужую полосу — слияние. Серый поток — одиночки, точки — крупные события.</p></div>
-  <div class="river" id="river"><canvas id="rv" aria-label="Река истории групп"></canvas></div>
-  <p class="rtip" id="rtip"></p>
-</div>
-  <div class="pane" id="p-market" hidden>  <div class="rhead"><h2>Рынок</h2><p>Цены в мерах еды. Они складываются из настоящих сделок: чем сильнее нужда покупателя и избыток продавца, тем дальше цена уходит от обычной.</p></div>
-  <div class="river" id="market" style="height:220px;cursor:default"><canvas id="mk" aria-label="Цены на рынке"></canvas></div>
-  <p class="rtip" id="mtxt"></p>
-</div>
-  <div class="pane" id="p-fates" hidden>
-    <div class="rhead"><h2>Судьбы</h2><p>Каждый житель ведёт летопись своей жизни: рождение, брак, дети, клятвы мести, переходы, власть, изгнание, смерть. Здесь собраны самые драматичные жизни мира, живые и умершие. Их никто не писал: они сложились сами из законов мира. Нажмите «Следить», и камера пойдёт за человеком.</p></div>
-    <div class="fates" id="fates"></div>
-  </div>
-  <div class="pane lower" id="p-ctl" hidden>
-  <div><h2>Деревни и ватаги</h2><div id="groups"></div></div>
-  <div><h2>Вводные</h2><div id="ctls"></div></div>
-  <div><h2>Шоки</h2>
-    <div class="shocks">
-      <button data-shock="drought">Засуха<small>источники на год слабеют втрое</small></button>
-      <button data-shock="land">Новый источник<small>богатая земля в свободном месте</small></button>
-      <button data-shock="strangers">Волна чужаков<small>15 пришельцев с чужим понятием справедливости</small></button>
-      <button data-shock="decap">Убрать вождя<small>у крупнейшей деревни</small></button>
-      <button data-shock="rumor">Слух о войне<small>между двумя крупнейшими</small></button>
-    </div>
-    <p class="note">Развилка запоминает мир целиком. Вернитесь к ней с эффектом бабочки, и та же история пойдёт иначе от одного лишь нового шума. Без него она повторится точь-в-точь, пока вы не тронете вводные или шоки.</p>
-  </div>
-</div>
 </div></section>
-
-
-
-<p class="band foot wrap solo" id="seedline"></p>
 
 <script id="sim-source">
 const SIM = (() => {
@@ -11243,6 +11550,78 @@ window.__labAdvance = async days => {
   ui(true);
 };
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+/* ---------- И1: Atlas of Epochs HUD controller (scale pills, collapsible drawer, 4-season medallion, clean view) ---------- */
+(() => {
+  const TITLES = { chron: 'Хроника', fates: 'Судьбы', soc: 'Общества', lore: 'Предания и народы', river: 'Река истории', market: 'Рынок', ctl: 'Деревни и вводные' };
+  const WIDE = new Set(['soc', 'lore', 'river', 'market']);
+  let activePane = 'chron';
+
+  const setDrawer = (pane, toggleSame) => {
+    if (toggleSame && pane === activePane && !document.body.classList.contains('drawer-closed')) {
+      document.body.classList.add('drawer-closed');
+      return;
+    }
+    activePane = pane;
+    document.body.classList.remove('drawer-closed');
+    document.body.classList.toggle('drawer-wide', WIDE.has(pane));
+    const title = $('drawerTitle');
+    if (title) title.textContent = TITLES[pane] || '';
+  };
+
+  document.querySelectorAll('.ptabs [data-p]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setDrawer(btn.dataset.p, true);
+      sizeCanvas();
+    });
+  });
+  $('drawerClose')?.addEventListener('click', () => document.body.classList.add('drawer-closed'));
+
+  // Scale switcher («Остров / Деревня / Двор») wired to existing zoomCamera + #camZoom
+  const SCALE_ZOOM = { island: 0, village: 44, yard: 82 };
+  const scaleBtns = [...document.querySelectorAll('.scale-seg [data-scale]')];
+  const syncScaleBtns = () => {
+    const z = +(zoom?.value || 0);
+    const cur = z >= 66 ? 'yard' : z >= 22 ? 'village' : 'island';
+    for (const b of scaleBtns) b.classList.toggle('on', b.dataset.scale === cur);
+  };
+  for (const b of scaleBtns) {
+    b.addEventListener('click', () => {
+      zoomCamera(SCALE_ZOOM[b.dataset.scale] ?? 0);
+      syncScaleBtns();
+    });
+  }
+  zoom?.addEventListener('input', syncScaleBtns);
+  $('camIsland')?.addEventListener('click', syncScaleBtns);
+
+  // Clean HUD toggle (key H)
+  const toggleClean = () => document.body.classList.toggle('clean-hud');
+  $('cleanBtn')?.addEventListener('click', toggleClean);
+  $('exitClean')?.addEventListener('click', toggleClean);
+
+  window.addEventListener('keydown', e => {
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (e.code === 'Space') { e.preventDefault(); $('play')?.click(); }
+    else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') toggleClean();
+    else if (e.key === 'Escape') {
+      if (document.body.classList.contains('clean-hud')) toggleClean();
+      else if (!$('vhist').hidden) $('vhistx')?.click();
+      else if (!$('focus').hidden) closeFocus();
+      else if (sel != null) $('cardx')?.click();
+      else document.body.classList.add('drawer-closed');
+    }
+  });
+
+  // Update 4-season year ring & scale highlight gently on interval (zero cost per frame)
+  const ring = $('yearRing'), medWrap = $('medallionWrap');
+  setInterval(() => {
+    if (ring && S) {
+      const prog = ((S.tick % 360) + (S.minute || 0) / 1440) / 360;
+      ring.setAttribute('stroke-dashoffset', (226.2 * (1 - prog)).toFixed(1));
+    }
+    if (medWrap) medWrap.dataset.playing = String(!!playing);
+    syncScaleBtns();
+  }, 250);
+})();
 }
 
 </script>
