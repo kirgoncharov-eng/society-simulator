@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm35', date: '2026-11-28', note: 'культуры и народы: черты деревни, наследование, заимствование, пришлые, народы, свои и чужие' };
+const MODEL = { v: 'm36', date: '2026-11-29', note: 'разное начало: пришельцы с родиной и историей, стоянка, разведка и выбор места по желаниям поселенцев' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -332,10 +332,12 @@ function beachSpot(S, avoid) {
   for (let t = 0; t < 30 && B.length; t++) { const c = B[Math.floor(rnd(S) * B.length)], x = (c % N) * CS + 10, y = ((c / N) | 0) * CS + 10; let v = rnd(S) * 50; if (avoid) for (const g of S.groups) if (g.home) v += Math.min(200, Math.hypot(g.home.x - x, g.home.y - y)) / 4; if (v > bv) { bv = v; best = { c, x, y }; } }
   return best;
 }
-function landBoat(S, size, first) {
+function landBoat(S, size, first, home) {
   const b = beachSpot(S, first); if (!b) return;
+  home = home || laterHomeland(S); const o = ORIGINS[home.origin];
+  if (!size) size = o.size[0] + Math.floor(rnd(S) * (o.size[1] - o.size[0] + 1));
   const ix = S.isle ? S.isle.x : 500, iy = S.isle ? S.isle.y : 500, d = Math.hypot(b.x - ix, b.y - iy) || 1, ux = (b.x - ix) / d, uy = (b.y - iy) / d;
-  const band = spawnBand(S, size, b.x - ux * 10, b.y - uy * 10, first ? 12 : 8);
+  const band = spawnBand(S, size, b.x - ux * 10, b.y - uy * 10, first ? 12 : 8, o);
   const g = band.length && S._g.get(band[0].group); if (g) { g.treasury = band.length * 9; g.goats = 2 + Math.floor(rnd(S) * 3); }
   for (const a of band) { a.bio = [[S.tick, 'born', first ? 'Среди первых приплывает на остров' : 'Приплывает на остров из-за моря']]; a.drama = 1; }
   const from = { x: b.x + ux * 140, y: b.y + uy * 140 }, to = { x: b.x + ux * 8, y: b.y + uy * 8 };
@@ -343,7 +345,9 @@ function landBoat(S, size, first) {
   if (S.boats.length > 30) S.boats.shift();
   S.stats.arrived = (S.stats.arrived || 0) + band.length;
   const firstEver = !S.firstBoat; S.firstBoat = true;
-  log(S, 'boat', firstEver ? `Первая лодка пристаёт к острову: ${band.length} ${pl(band.length, 'человек', 'человека', 'человек')}` : `К берегу пристаёт лодка: ${band.length} ${pl(band.length, 'человек', 'человека', 'человек')} из-за моря`, b.x, b.y, g ? g.hue : 200, { first: firstEver, why: sent([first ? 'остров пуст: ни домов, ни троп' : `на острове уже ${popOf(S) - band.length} ${pl(popOf(S) - band.length, 'человек', 'человека', 'человек')}`, 'в лодке одна семья или род: родители, дети, братья и сёстры', 'с собой немного зерна на первое время, а дальше — как сложится', !first ? 'новички будут искать свободную землю у воды или проситься к соседям' : '']), who: band.map(a => a.id), gs: g ? [g.id] : [] });
+  const bev = log(S, 'boat', `${firstEver ? 'Первая лодка пристаёт к острову' : 'К берегу пристаёт лодка'}: ${band.length} ${pl(band.length, 'человек', 'человека', 'человек')}, ${o.name} с родины ${home.name}`, b.x, b.y, g ? g.hue : 200, { first: firstEver, why: sent([o.story, first ? 'остров пуст: ни домов, ни троп' : `на острове уже ${popOf(S) - band.length} ${pl(popOf(S) - band.length, 'человек', 'человека', 'человек')}`, 'в лодке одна семья или род: родители, дети, братья и сёстры', 'с собой немного зерна на первое время, а дальше — как сложится', !first ? 'новички будут искать свободную землю у воды или проситься к соседям' : '']), who: band.map(a => a.id), gs: g ? [g.id] : [] });
+  settleBoat(S, g, band, home, bev);
+  makeCamp(S, g, b.x - ux * 10, b.y - uy * 10);
 }
 function sectorOf(S, x, y) { return ((Math.round((Math.atan2(y - S.isle.y, x - S.isle.x) + Math.PI) / (2 * Math.PI) * 12)) % 12 + 12) % 12; }
 function homeEconomy(S, g, mem) {
@@ -422,17 +426,181 @@ function seaMonth(S) {
   }
 }
 function beachNear(S, x, y, R0) { let best = null, bd = R0; const ci = Math.floor(x / CS), cj = Math.floor(y / CS), r = Math.ceil(R0 / CS); for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (i < 0 || j < 0 || i >= N || j >= N) continue; const c = j * N + i; if (S.ter[c] !== 'b') continue; const bx = i * CS + 10, by = j * CS + 10, d = Math.hypot(bx - x, by - y); if (d < bd && reach(S, x, y, bx, by)) { bd = d; best = { x: bx, y: by }; } } return best; }
-function spawnBand(S, size, bx, by, kidsMax) {
+function spawnBand(S, size, bx, by, kidsMax, o) {
   let made = 0; const band = [];
-  for (let i = 0; i < size; i++) { const a = spawn(S, 'start'); a.x = clamp(bx + gauss(S) * 18, 10, 990); a.y = clamp(by + gauss(S) * 18, 10, 990); band.push(a); made++; }
+  for (let i = 0; i < size; i++) { const a = spawn(S, 'start'); if (o) a.sex = rnd(S) < o.fem ? 'f' : 'm'; a.x = clamp(bx + gauss(S) * 18, 10, 990); a.y = clamp(by + gauss(S) * 18, 10, 990); band.push(a); made++; }
   for (const a of band) for (const b of band) if (a !== b) a.trust[b.id] = 0.3 + rnd(S) * 0.15;
   const fs = band.filter(a => a.sex === 'f'), ms = band.filter(a => a.sex === 'm');
   for (let i = 0; i < Math.min(fs.length, ms.length); i++) if (rnd(S) < 0.75) { fs[i].spouse = ms[i].id; ms[i].spouse = fs[i].id; fs[i].trust[ms[i].id] = 0.8; ms[i].trust[fs[i].id] = 0.8; }
   if (band.length >= 3) { const L = band.slice().sort((p, q) => (q.ambition * 0.7 + q.skill * 0.3) - (p.ambition * 0.7 + p.skill * 0.3))[0]; const g = createGroup(S, L, band.filter(a => a !== L)); g.treasury = band.length * 7; }
-  for (const a of band) if (a.spouse && a.sex === 'f' && rnd(S) < 0.6) { const n = 1 + Math.floor(rnd(S) * 3); for (let c = 0; c < n; c++) S.kids.push({ t: -Math.floor(rnd(S) * 360 * 12), mo: a.id, fa: a.spouse, lin: linOf(S, S._a.get(a.spouse)), g: null, sex: rnd(S) < 0.5 ? 'f' : 'm', x: a.x, y: a.y }); }
+  for (const a of band) if (a.spouse && a.sex === 'f' && rnd(S) < (o ? o.kids : 0.6)) { const n = 1 + Math.floor(rnd(S) * 3); for (let c = 0; c < n; c++) S.kids.push({ t: -Math.floor(rnd(S) * 360 * 12), mo: a.id, fa: a.spouse, lin: linOf(S, S._a.get(a.spouse)), g: null, sex: rnd(S) < 0.5 ? 'f' : 'm', x: a.x, y: a.y }); }
   return band;
 }
-function newWorld(seed, params) {
+/* ---------- who came and why (С2): settlers with a homeland, a story, goods, a culture and a memory ---------- */
+// Each boat has a homeland and a reason to sail. The reason shapes who is aboard (warriors, families, fishers), what they
+// bring (grain, goats, tools, boats), their traits, their culture (К3) and the first memory of the community — the
+// crossing (К1), the seed of the first legend (К2). The first boats come from one homeland, or from two or three: then
+// the island starts with two or three peoples. Each homeland has its own sound of names.
+// setup (newWorld's third argument): { settlers: 'auto' | an ORIGINS key, homelands: 'auto' | 1 | 2 | 3, island: … }
+const ORIGINS = {
+  refugees: { name: 'беглецы от войны', story: 'бегут от войны за морем', size: [8, 12], fem: 0.4, kids: 0.3, food: 4, goats: 0, tools: 1,
+    traits: { ambition: 0.1, coop: -0.1, norm: -0.05, skill: 0 }, xp: { guard: 0.6 }, cult: { pride: 'honor', day: 'fallen' },
+    prefs: { shore: 0, fert: 0.8, hill: 1.2, far: 1, near: -0.5 }, memory: { tone: 'loss', w: 1.2, what: 'войну за морем, от которой бежали' } },
+  colonists: { name: 'колонисты', story: 'ищут новую землю для своих семей', size: [10, 14], fem: 0.5, kids: 0.8, food: 12, goats: 4, tools: 3,
+    traits: { ambition: 0, coop: 0.1, norm: 0.05, skill: 0.08 }, xp: { farm: 0.6, build: 0.4 }, cult: { day: 'founding', names: 'ancestors' },
+    prefs: { shore: 0.3, fert: 1.6, hill: 0, far: 0, near: 0 }, memory: { tone: 'pride', w: 1, what: 'переход через море на новую землю' } },
+  fishers: { name: 'рыбаки, унесённые штормом', story: 'шторм унёс их лодки от родного берега', size: [6, 9], fem: 0.3, kids: 0.2, food: 5, goats: 0, tools: 1, fboats: 1,
+    traits: { ambition: -0.05, coop: 0.05, norm: 0.05, skill: 0 }, xp: { fish: 0.8 }, cult: { burial: 'sea' },
+    prefs: { shore: 2, fert: 0.6, hill: 0, far: 0, near: 0.3 }, memory: { tone: 'grief', w: 1, what: 'шторм, что унёс их от родного берега' } },
+  exiles: { name: 'изгнанники за веру', story: 'изгнаны с родины за свою веру', size: [9, 13], fem: 0.5, kids: 0.6, food: 7, goats: 2, tools: 1,
+    traits: { ambition: -0.1, coop: 0.2, norm: 0.15, skill: 0 }, xp: { pray: 0.5, farm: 0.3 }, cult: { pride: 'peace', names: 'ancestors' }, faith: true,
+    prefs: { shore: 0, fert: 1, hill: 0.4, far: 1.2, near: -0.6 }, memory: { tone: 'pride', w: 1.3, what: 'изгнание за веру и переход через море' } },
+  traders: { name: 'торговцы', story: 'торговое судно разбилось у берега', size: [6, 9], fem: 0.35, kids: 0.3, food: 8, goats: 0, tools: 4, cloth: 6,
+    traits: { ambition: 0.15, coop: 0, norm: -0.1, skill: 0.1 }, xp: { craft: 0.6 }, cult: { names: 'new' },
+    prefs: { shore: 1.2, fert: 0.8, hill: 0, far: -0.5, near: 0.8 }, memory: { tone: 'grief', w: 0.9, what: 'гибель торгового судна у берега' } }
+};
+const ORIGIN_KEYS = Object.keys(ORIGINS);
+// a homeland: a name, the sound of its names (a share of the syllables), a culture template
+function makeHomeland(S, origin) {
+  const k = (S.homelands || (S.homelands = [])).length, h = (S.seed | 0) * 7 + k * 131 + 17;
+  const syl = SYL.map((s, i) => i).filter(i => hash01(h + i * 3) < 0.55);
+  const nm = SYL[syl[Math.floor(hash01(h + 1) * syl.length) % syl.length]] + SYL[syl[Math.floor(hash01(h + 2) * syl.length) % syl.length]];
+  const home = { id: k + 1, name: nm.charAt(0).toUpperCase() + nm.slice(1), origin, syl, cult: null };
+  S.homelands.push(home);
+  return home;
+}
+// a name in the sound of a homeland (falls back to all syllables)
+function mkNameIn(S, syl) {
+  if (!syl || syl.length < 6) return mkName(S);
+  const s1 = SYL[syl[Math.floor(rnd(S) * syl.length)]]; let s2 = SYL[syl[Math.floor(rnd(S) * syl.length)]]; if (s2 === s1) s2 = SYL[syl[(syl.indexOf(SYL.indexOf(s1)) + 3) % syl.length]];
+  let n = s1 + s2; if (rnd(S) < 0.2) n += SYL[syl[Math.floor(rnd(S) * syl.length)]];
+  return n[0].toUpperCase() + n.slice(1);
+}
+// choose the first boats: their origin stories and homelands
+function firstBoats(S, setup) {
+  const pick = () => setup && setup.settlers && ORIGINS[setup.settlers] ? setup.settlers : ORIGIN_KEYS[Math.floor(rnd(S) * ORIGIN_KEYS.length)];
+  const nh = setup && [1, 2, 3].includes(+setup.homelands) ? +setup.homelands : rnd(S) < 0.4 ? 1 : rnd(S) < 0.7 ? 2 : 3;
+  // different homelands come for different reasons (unless the setup fixes the story)
+  const homes = [], used = new Set();
+  for (let i = 0; i < nh; i++) { let o = pick(); for (let t = 0; t < 6 && used.has(o) && !(setup && ORIGINS[setup.settlers]); t++) o = pick(); used.add(o); homes.push(makeHomeland(S, o)); }
+  S.setupUsed = { settlers: setup && setup.settlers || 'auto', homelands: nh };
+  const boats = []; for (let k = 0; k < 5; k++) boats.push(homes[k % nh]);
+  return boats;
+}
+// a boat lands: who is aboard, what they bring, their culture and their first memory
+function settleBoat(S, g, band, home, ev) {
+  const o = ORIGINS[home.origin];
+  for (const a of band) {
+    a.name = mkNameIn(S, home.syl);
+    for (const t in o.traits) a[t] = clamp(a[t] + o.traits[t], t === 'skill' ? 0.15 : 0, 1);
+    for (const j in o.xp) if (rnd(S) < 0.6) a.xp[j] = (a.xp[j] || 0) + o.xp[j];
+    a.bio[0][2] = `Приплывает на остров: ${o.story}, с родины ${home.name}`;
+    a.homeland = home.id;
+  }
+  if (!g) return;
+  const n = band.length;
+  g.treasury = n * o.food; g.goats = o.goats; g.tools = (g.tools || 0) + o.tools * n / 4; if (o.cloth) g.cloth = (g.cloth || 0) + o.cloth; if (o.fboats) g.fboats = (g.fboats || 0) + o.fboats;
+  g.origin = home.origin; g.homeland = home.id;
+  // the homeland's culture: the first boat from it sets the template, the rest share it
+  if (!home.cult) { const c = newCulture(S, g); Object.assign(c, o.cult); c.syl = home.syl; for (const k in o.cult) c.from[k] = { how: 'homeland', from: home.name, t: S.tick }; home.cult = c; }
+  g.cult = Object.assign({}, home.cult, { from: Object.assign({}, home.cult.from) });
+  for (const k of CULT_KEYS) if (!g.cult.from[k] || g.cult.from[k].how === 'own') g.cult.from[k] = { how: 'homeland', from: home.name, t: S.tick };
+  // exiles bring their faith; it has no shrine yet
+  if (o.faith && !home.faith) { S.faiths = S.faiths || {}; const id = 'f' + (Object.keys(S.faiths).length + 1); S.faiths[id] = { name: `вера родины ${home.name}`, base: 'культ Предков', hue: (g.hue + 180) % 360, founded: S.tick, by: g.id, usury: 'ban' }; home.faith = id; }
+  if (home.faith) g.faith = home.faith;
+  remember(S, g, { ev: ev.id, kind: 'origin', tone: o.memory.tone, w: o.memory.w, what: o.memory.what, hero: g.leader, how: 'landing', from: home.name, sub: 'crossing' });
+  S.stats['origin_' + home.origin] = (S.stats['origin_' + home.origin] || 0) + 1;
+}
+// a later boat: refugees and traders keep coming, and sometimes kin of the first settlers follow them
+function laterHomeland(S) {
+  const hs = S.homelands || [];
+  if (hs.length && rnd(S) < 0.4) return hs[Math.floor(rnd(S) * hs.length)];
+  return makeHomeland(S, rnd(S) < 0.5 ? 'refugees' : rnd(S) < 0.5 ? 'traders' : ORIGIN_KEYS[Math.floor(rnd(S) * ORIGIN_KEYS.length)]);
+}
+
+/* ---------- the camp, the scouts and the choice of a place (С3) ---------- */
+// After landing the band camps on the shore. Its most able young people go inland for a few days, look around and come
+// back with what they found; then the band chooses. Fishers want the sea, farmers fertile land by water, refugees a hill
+// they can hold, a cautious leader neighbours, an ambitious one room. Unskilled scouts misjudge: the error is kept, and if
+// the village fails later, the chronicle remembers who praised the place.
+const NEUTRAL_PREFS = { shore: 0, fert: 1, hill: 0, far: 0, near: 0 };
+function sitePrefs(S, g) { return (g && g.origin && ORIGINS[g.origin] && ORIGINS[g.origin].prefs) || NEUTRAL_PREFS; }
+// the worth of a site for this band: the old reckoning (fertile land, forest, water, neighbours, distance) and what these
+// people want; returns the parts too, for the chronicle
+function siteWorth(S, g, x, y, o) {
+  const c = cellAt(x, y), tt = S.ter[c];
+  if (tt === 'w' || tt === 'h' || tt === 's' || tt === 'b' || riverDist(S, x, y) < 45) return null;
+  let fert = 0, forest = 0, water = 0, coast = 0, hill = 0;
+  const ci = c % N, cj = Math.floor(c / N);
+  for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) {
+    const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue;
+    const q = S.ter[j * N + i], dd = di * di + dj * dj;
+    if (dd <= 25 && q === 'r' && !S.occ[j * N + i]) fert++; if (dd <= 36 && q === 'f') forest++; if (dd <= 9 && q === 'w') water++;
+    if (dd <= 16 && (q === 'b' || q === 's')) coast = 1; if (dd <= 9 && q === 'h') hill = 1;
+  }
+  let near = 1e9; for (const h of S.groups) if (h !== g && h.home) near = Math.min(near, Math.hypot(h.home.x - x, h.home.y - y));
+  let wd = riverDist(S, x, y) - 22; for (const sp of S.springs || []) wd = Math.min(wd, Math.hypot(sp.x - x, sp.y - y));
+  const P = sitePrefs(S, g), L = g && S._a.get(g.leader);
+  const base = (dreadAt(S, x, y, 110) ? -60 : 0) + fert * 1.6 + Math.min(forest, 20) * 0.8 + (water ? 8 : 0) - (near < 170 ? 40 : near < 260 ? 10 : 0) - Math.hypot(x - o.x, y - o.y) / 40 - Math.max(0, wd - 60) / 12;
+  const want = (P.fert - 1) * fert * 1.6 + P.shore * 10 * coast + P.hill * 8 * hill + P.far * clamp((near - 260) / 100, 0, 2) * 4 + P.near * (near < 320 ? 6 : 0)
+    + (L && L.ambition > 0.6 ? clamp((near - 260) / 100, 0, 2) * 2 : 0) + (L && L.coop > 0.6 && near < 320 ? 2 : 0);
+  return { v: base + want, fert, forest, water, near, coast, hill, wd };
+}
+// the camp on the shore, set when a band lands
+function makeCamp(S, g, x, y) { if (g && !g.home) g.camp = { x, y, t: S.tick }; }
+// every day: send the scouts, take their reports, choose
+function campDay(S) {
+  for (const g of S.groups) {
+    if (!g.camp || g.home || g.dead) continue;
+    const C = g.camp;
+    if (!g.scouts && S.tick - C.t >= 1) {
+      const mem = g.members.map(id => S._a.get(id)).filter(a => a && a.age >= 16 && a.age < 45 && a.id !== g.leader);
+      const scouts = topBy(mem, a => a.skill + 0.5 * a.energy, Math.min(3, Math.max(1, Math.floor(mem.length / 3))));
+      // where to look: a few promising directions inland, told apart
+      const cand = [];
+      for (let t = 0; t < 40 && cand.length < 12; t++) { const x = clamp(C.x + gauss(S) * 280, 40, 960), y = clamp(C.y + gauss(S) * 280, 40, 960), w = siteWorth(S, g, x, y, C); if (w && reach(S, C.x, C.y, x, y)) cand.push({ x, y, v: w.v + gauss(S) * 15 }); }
+      cand.sort((a, b) => b.v - a.v);
+      const picks = []; for (const p of cand) if (picks.every(q => Math.hypot(q.x - p.x, q.y - p.y) > 120)) picks.push(p);
+      g.scouts = []; g.finds = [];
+      scouts.forEach((a, i) => { const p = picks[i]; if (!p) return; a.scout = { x: p.x, y: p.y, t0: S.tick, look: 0, back: false }; g.scouts.push(a.id); });
+      if (g.scouts.length) { const first = !S.firstScout; S.firstScout = true; (first ? log : note)(S, 'scout', `${first ? 'Первые разведчики на острове: ' : ''}${scouts.filter(a => a.scout).map(a => a.name).join(', ')} уходят от стоянки «${g.name}» искать место для деревни`, C.x, C.y, g.hue, { first, who: scouts.filter(a => a.scout).map(a => a.id), gs: [g.id] }); }
+      continue;
+    }
+    if (!g.scouts) continue;
+    for (const id of g.scouts.slice()) {
+      const a = S._a.get(id); if (!a || !a.scout) { g.scouts = g.scouts.filter(x => x !== id); continue; }
+      const s = a.scout;
+      if (!s.back) {
+        if (Math.hypot(a.x - s.x, a.y - s.y) < 30 && !s.look) s.look = S.tick + 2;
+        if ((s.look && S.tick >= s.look) || S.tick - s.t0 > 12) {
+          const w = siteWorth(S, g, s.x, s.y, C) || { v: -99 };
+          s.trueV = w.v; s.est = w.v + gauss(S) * (4 + 30 * (1 - a.skill)); s.parts = w; s.back = true; // the less able, the wider the error
+        }
+      } else if (Math.hypot(a.x - C.x, a.y - C.y) < 30 || S.tick - s.t0 > 25) {
+        g.finds.push({ x: s.x, y: s.y, est: s.est, trueV: s.trueV, parts: s.parts, by: a.id, name: a.name, sex: a.sex });
+        delete a.scout; g.scouts = g.scouts.filter(x => x !== id);
+      }
+    }
+    if (!g.chosen && g.finds.length && (!g.scouts.length || S.tick - C.t > 30)) chooseSite(S, g);
+  }
+}
+// the band weighs the scouts' reports; the leader's word and the band's wishes decide
+function chooseSite(S, g) {
+  const best = g.finds.slice().sort((a, b) => b.est - a.est)[0]; if (!best || best.est < -40) return;
+  const o = g.origin && ORIGINS[g.origin], P = sitePrefs(S, g), w = best.parts || {};
+  const why = [
+    `${best.name}${g.finds.length > 1 ? `, ${best.sex === 'f' ? 'одна' : 'один'} из ${['', '', 'двух', 'трёх'][g.finds.length] || g.finds.length} разведчиков,` : ''} хвалит это место`,
+    P.shore > 1 && w.coast ? (g.origin === 'fishers' ? 'рядом море: это рыбаки, без моря им не прожить' : 'рядом море и берег для лодок: торговцам нужна дорога по воде') : '',
+    P.hill > 1 && w.hill ? 'рядом холм, с которого видно врага: это беглецы от войны' : '',
+    P.fert > 1.2 && w.fert > 6 ? `много плодородной земли: колонисты привезли зерно` : '',
+    P.far > 0.8 && w.near > 300 ? 'подальше от соседей: им нужен покой' : '',
+    P.near > 0.5 && w.near < 320 ? 'поближе к соседям, с кем можно торговать' : ''
+  ];
+  g.chosen = { x: best.x, y: best.y }; g.chosenWhy = sent(why); g.scoutErr = best.est - best.trueV; g.scoutBy = best.name;
+  S.stats.sitesChosen = (S.stats.sitesChosen || 0) + 1; if (g.scoutErr > 8) S.stats.scoutErrors = (S.stats.scoutErrors || 0) + 1;
+  if (o) S.stats['site_' + g.origin] = (S.stats['site_' + g.origin] || 0) + 1;
+}
+function newWorld(seed, params, setup) {
   const S = {
     seed, rng: seed | 0, tick: 0, minute: 0, nextId: 1, flashId: 1, hueI: 0,
     agents: [], groups: [], nodes: [], hostility: {}, alliances: [],
@@ -458,7 +626,9 @@ function newWorld(seed, params) {
   log(S, 'genesis', `Остров: ${S.nodes.filter(n => n.kind !== 'fish').length} диких угодий, ${S.nodes.filter(n => n.kind === 'fish').length} рыбных мест у берега, река, родники, лес и холмы. Людей пока нет`);
   // the first boats land on the island; more arrive over the first decades
   S.boats = []; S.waves = [];
-  for (let k = 0; k < 5; k++) landBoat(S, 8 + Math.floor(rnd(S) * 4), true);
+  // С2: the first boats, each with its homeland and its story (setup chooses them, or chance does)
+  S.setup = setup || {};
+  for (const home of firstBoats(S, S.setup)) landBoat(S, null, true, home);
   for (let k = 0; k < 8; k++) S.waves.push(Math.floor(360 * (1 + rnd(S) * 34)));
   S.waves.sort((a, b) => a - b);
   return S;
@@ -486,6 +656,7 @@ function spawn(S, kind, o = {}) {
     a.x = (o.x !== undefined ? o.x : p.x) + gauss(S) * 20; a.y = (o.y !== undefined ? o.y : p.y) + gauss(S) * 20;
     a.mother = o.mother ? o.mother.id : null; a.father = o.father ? o.father.id : null; a.parent = p ? p.id : null;
     for (const par of [o.mother, o.father]) if (par) { a.trust[par.id] = 0.6; par.trust[a.id] = 0.5; }
+    if (g && g.cult && g.cult.syl) a.name = mkNameIn(S, g.cult.syl); // С2: names in the sound of the homeland
   } else {
     const side = Math.floor(rnd(S) * 4), t = 40 + rnd(S) * 920;
     if (o.side !== undefined) { a.x = o.side === 0 ? 980 : 20; a.y = 300 + rnd(S) * 400; }
@@ -977,28 +1148,21 @@ function settle(S, g) {
     return;
   }
   best = null; bv = -1e9;
-  for (let t = 0; t < 140; t++) {
+  // С3: a band that scouted settles where it chose; otherwise it looks around itself, by its own wishes
+  if (g.chosen) { const w = siteWorth(S, g, g.chosen.x, g.chosen.y, o); if (w) { best = { x: g.chosen.x, y: g.chosen.y }; info = w; } }
+  if (!best) for (let t = 0; t < 140; t++) {
     const x = clamp(o.x + gauss(S) * 260, 40, 960), y = clamp(o.y + gauss(S) * 260, 40, 960);
-    const c = cellAt(x, y), tt = S.ter[c]; if (tt === 'w' || tt === 'h' || tt === 's' || tt === 'b' || riverDist(S, x, y) < 45) continue;
-    let fert = 0, forest = 0, water = 0;
-    const ci = c % N, cj = Math.floor(c / N);
-    for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) {
-      const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue;
-      const q = S.ter[j * N + i], dd = di * di + dj * dj;
-      if (dd <= 25 && q === 'r' && !S.occ[j * N + i]) fert++; if (dd <= 36 && q === 'f') forest++; if (dd <= 9 && q === 'w') water++;
-    }
-    let near = 1e9; for (const h of S.groups) if (h !== g && h.home) near = Math.min(near, Math.hypot(h.home.x - x, h.home.y - y));
-    let wd = riverDist(S, x, y) - 22; for (const sp of S.springs || []) wd = Math.min(wd, Math.hypot(sp.x - x, sp.y - y));
-    const v = (dreadAt(S, x, y, 110) ? -60 : 0) + fert * 1.6 + Math.min(forest, 20) * 0.8 + (water ? 8 : 0) - (near < 170 ? 40 : near < 260 ? 10 : 0) - Math.hypot(x - o.x, y - o.y) / 40 - Math.max(0, wd - 60) / 12;
-    if (v > bv) { bv = v; best = { x, y }; info = { fert, forest, water, near }; }
+    const w = siteWorth(S, g, x, y, o); if (!w) continue;
+    if (w.v > bv) { bv = w.v; best = { x, y }; info = w; }
   }
   if (!best || !reach(S, o.x, o.y, best.x, best.y)) return;
-  g.home = best; g.cx = best.x; g.cy = best.y; planOf(S, g);
+  g.home = best; g.cx = best.x; g.cy = best.y; planOf(S, g); g.camp = null;
+  if (g.origin && info) { const ss = S.stats.siteBy || (S.stats.siteBy = {}), x = ss[g.origin] || (ss[g.origin] = [0, 0, 0]); x[0]++; x[1] += info.coast ? 1 : 0; x[2] += info.fert || 0; } // С3: where each kind of settlers settled
   originStone(S, g);
   claim(S, g, 20, 20);
   pickTarget(S, g);
   const first = !S.settledOnce; S.settledOnce = true;
-  log(S, 'settle', first ? `Первое поселение в мире: «${g.name}» перестаёт кочевать${info.water ? ' и оседает у реки' : ''}` : `«${g.name}» основывает поселение${info.water ? ' у реки' : ''}`, best.x, best.y, g.hue, { first, why: sent([info.fert ? `рядом ${info.fert} клеток плодородной земли под поля` : 'плодородной земли мало, придётся жить собирательством', info.forest ? `лес в шаге: ${info.forest} клеток на брёвна` : 'леса рядом нет, брёвна носить издалека', info.water ? 'вода под боком' : '', g.plan.toward ? `первая улица идёт к ${g.plan.toward}` : '', info.near < 1e8 ? `ближайшие соседи в ${cells(info.near)}` : 'соседей поблизости нет']), who: [L.id], gs: [g.id] }); if (!g.powerEv) powerEvent(S, g, S.events[0].id);
+  log(S, 'settle', first ? `Первое поселение в мире: «${g.name}» перестаёт кочевать${info.water ? ' и оседает у реки' : ''}` : `«${g.name}» основывает поселение${info.water ? ' у реки' : ''}`, best.x, best.y, g.hue, { first, why: sent([g.chosenWhy || '', info.fert ? `рядом ${info.fert} клеток плодородной земли под поля` : 'плодородной земли мало, придётся жить собирательством', info.forest ? `лес в шаге: ${info.forest} клеток на брёвна` : 'леса рядом нет, брёвна носить издалека', info.water ? 'вода под боком' : '', g.plan.toward ? `первая улица идёт к ${g.plan.toward}` : '', info.near < 1e8 ? `ближайшие соседи в ${cells(info.near)}` : 'соседей поблизости нет']), who: [L.id], gs: [g.id] }); if (!g.powerEv) powerEvent(S, g, S.events[0].id);
 }
 function houseSpot(S, g) {
   const plan = planOf(S, g);
@@ -3336,7 +3500,7 @@ const EVENT_HOUR = {
   // family: weddings before sunset, flight at night
   marriage: ['s', -1, 1], elope: ['s', 3, 1.5], break: ['s', 1, 1.5],
   // talk, plans and secrets: the evening by the fire
-  arc: ['s', 2, 1.5], myth: ['s', 2.5, 1.5], culture: ['h', 12, 3], secret: ['s', 2.5, 1.5], rumor: ['s', 2, 1.5],
+  arc: ['s', 2, 1.5], scout: ['r', 0.5, 1], myth: ['s', 2.5, 1.5], culture: ['h', 12, 3], secret: ['s', 2.5, 1.5], rumor: ['s', 2, 1.5],
   // work done: in the working hours
   tech: ['h', 14, 3], well: ['h', 15, 2], bridge: ['h', 15, 2], milestone: ['h', 15, 3], trade: ['h', 11, 2], route: ['h', 11, 2], market: ['h', 10, 2],
   // hardship: found out in the morning; the sea and the heat take people by day
@@ -3681,7 +3845,9 @@ function peoplesYear(S, vs) {
   for (const gs of groups.values()) {
     const pop = gs.reduce((s, g) => s + g.members.length, 0);
     // a people is two villages or more, or one big village (40 people and more) that keeps to itself
-    if (gs.length < 2 && pop < 40) { for (const g of gs) g.people = null; continue; }
+    // С2: a village that still wears its homeland's sign is a people of its own from the first year
+    const homelandSign = gs.length === 1 && gs[0].cult && gs[0].cult.from && gs[0].cult.from.color && gs[0].cult.from.color.how === 'homeland';
+    if (gs.length < 2 && pop < 40 && !homelandSign) { for (const g of gs) g.people = null; continue; }
     const ids = gs.map(g => g.id);
     let best = null, bv = 0;
     for (const p of old) { if (used.has(p.id)) continue; const v = p.villages.filter(id => ids.includes(id)).length; if (v > bv) { bv = v; best = p; } }
@@ -4734,6 +4900,7 @@ function step(S, plans) {
   births(S);
   if (S.tick % 30 === 0) monthly(S);
   monthDays(S);
+  campDay(S);
   inflow(S);
 }
 
@@ -4798,9 +4965,13 @@ function move(S, plans) {
       const spread = a.job === 'gather' ? 3 : a.job === 'build' ? 0.45 : 1.2;
       tx = p.x + j * spread; ty = p.y + j2 * spread;
       if (a.job === 'home' || !costs[cellAt(tx, ty)]) { tx = p.x; ty = p.y; }
+    } else if (a.group && a.scout && S._groupsById[a.group].camp) {
+      // С3: a scout walks to the place he is to look at, looks around, and walks back to the camp
+      const C = S._groupsById[a.group].camp; tx = a.scout.back ? C.x : a.scout.x; ty = a.scout.back ? C.y : a.scout.y;
     } else if (a.group) {
       const g = S._groupsById[a.group];
-      if (a.role === 'leader') {
+      if (a.role === 'leader' && g.camp) { tx = g.camp.x + Math.sin(tick / 47 + a.id) * 8; ty = g.camp.y + Math.cos(tick / 53 + a.id) * 8; }
+      else if (a.role === 'leader') {
         const n = nodeOf(S, g.target);
         const ga = g.id * 2.39996;
         tx = n ? n.x + Math.cos(ga) * 40 : g.cx; ty = n ? n.y + Math.sin(ga) * 40 : g.cy;
@@ -4824,7 +4995,7 @@ function move(S, plans) {
     tx = clamp(tx, 6, 994);
     ty = clamp(ty, 6, 994);
     if (!costs[cellAt(tx, ty)] && (wp || cp)) { tx = (wp || cp).x; ty = (wp || cp).y; }
-    const trip = wp ? 'war' : cp ? 'caravan' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
+    const trip = wp ? 'war' : cp ? 'caravan' : a.scout ? 'scout' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
     const home = !trip && gH?.home ? houseOf(gH, a.house) : null;
     const shelter = !trip && gH?.home && (home && !home.ruined ? home : gH.home);
     planMovement(S, a, tx, ty, trip, shelter, home, light, fordRisk, plans);
@@ -5312,14 +5483,15 @@ function groupMonth(S, g) {
     for (const o of S.groups) { if (o === g || !o.home || o.dead) continue; const d = Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y), h = S.hostility[key(o.id, g.id)] || 0; if (d > 450 || h > 0.6 || (dry0 && o.thirst) || !reach(S, g.home.x, g.home.y, o.home.x, o.home.y)) continue; const v = o.members.length * 0.3 + o.treasury / Math.max(1, o.members.length) - d / 40 - h * 10 + ((S.kinTies || {})[key(o.id, g.id)] ? 4 : 0); if (v > bv) { bv = v; best = o; } }
     if (best) {
       const all = g.members.map(id => S._a.get(id)).filter(Boolean), nm = g.name;
-      log(S, 'abandon', `Жители «${nm}» бросают ${dry0 ? 'деревню без воды' : 'голодную деревню'} и уходят в «${best.name}»`, g.home.x, g.home.y, g.hue, { why: sent(dry0 ? [`в «${nm}» ${g.thirst} ${pl(g.thirst, 'месяц', 'месяца', 'месяцев')} нет воды поблизости`, 'носить воду издалека больше нет сил', `у «${best.name}» вода есть, туда и уходят`] : [`в «${nm}» осталось ${all.length} ${pl(all.length, 'человек', 'человека', 'человек')}, запасов нет`, 'маленькой деревне не прокормиться: некому одновременно пахать, строить и рубить лес', `«${best.name}» рядом, ${best.members.length} ${pl(best.members.length, 'человек', 'человека', 'человек')} и есть еда`]), gs: [g.id, best.id] });
+      if (g.scoutErr > 8) S.stats.scoutAbandon = (S.stats.scoutAbandon || 0) + 1;
+      log(S, 'abandon', `Жители «${nm}» бросают ${dry0 ? 'деревню без воды' : 'голодную деревню'} и уходят в «${best.name}»`, g.home.x, g.home.y, g.hue, { why: (g.scoutErr > 8 && g.scoutBy ? `Когда-то разведчик ${g.scoutBy} хвалил это место больше, чем оно того стоило. ` : '') + sent(dry0 ? [`в «${nm}» ${g.thirst} ${pl(g.thirst, 'месяц', 'месяца', 'месяцев')} нет воды поблизости`, 'носить воду издалека больше нет сил', `у «${best.name}» вода есть, туда и уходят`] : [`в «${nm}» осталось ${all.length} ${pl(all.length, 'человек', 'человека', 'человек')}, запасов нет`, 'маленькой деревне не прокормиться: некому одновременно пахать, строить и рубить лес', `«${best.name}» рядом, ${best.members.length} ${pl(best.members.length, 'человек', 'человека', 'человек')} и есть еда`]), gs: [g.id, best.id] });
       for (const m of all) join(S, m, best, best.leader);
       if (!g.dead) dissolve(S, g, true);
       return;
     }
   }
   restructure(S, g);
-  if (!g.home && (n >= 6 || (n >= 5 && S.tick - g.founded > 720))) settle(S, g);
+  if (!g.home && (n >= 6 || (n >= 5 && S.tick - g.founded > 720)) && (!g.camp || g.chosen || S.tick - g.camp.t > 60)) settle(S, g);
   jobs(S, g);
   // entropy
   let res = 0, fact = 0; for (const m of mem) { res += m.res; if ((m.trust[L.id] || 0) < 0) fact++; }
@@ -5816,7 +5988,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

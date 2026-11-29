@@ -1,4 +1,4 @@
-function newWorld(seed, params) {
+function newWorld(seed, params, setup) {
   const S = {
     seed, rng: seed | 0, tick: 0, minute: 0, nextId: 1, flashId: 1, hueI: 0,
     agents: [], groups: [], nodes: [], hostility: {}, alliances: [],
@@ -24,7 +24,9 @@ function newWorld(seed, params) {
   log(S, 'genesis', `Остров: ${S.nodes.filter(n => n.kind !== 'fish').length} диких угодий, ${S.nodes.filter(n => n.kind === 'fish').length} рыбных мест у берега, река, родники, лес и холмы. Людей пока нет`);
   // the first boats land on the island; more arrive over the first decades
   S.boats = []; S.waves = [];
-  for (let k = 0; k < 5; k++) landBoat(S, 8 + Math.floor(rnd(S) * 4), true);
+  // С2: the first boats, each with its homeland and its story (setup chooses them, or chance does)
+  S.setup = setup || {};
+  for (const home of firstBoats(S, S.setup)) landBoat(S, null, true, home);
   for (let k = 0; k < 8; k++) S.waves.push(Math.floor(360 * (1 + rnd(S) * 34)));
   S.waves.sort((a, b) => a - b);
   return S;
@@ -52,6 +54,7 @@ function spawn(S, kind, o = {}) {
     a.x = (o.x !== undefined ? o.x : p.x) + gauss(S) * 20; a.y = (o.y !== undefined ? o.y : p.y) + gauss(S) * 20;
     a.mother = o.mother ? o.mother.id : null; a.father = o.father ? o.father.id : null; a.parent = p ? p.id : null;
     for (const par of [o.mother, o.father]) if (par) { a.trust[par.id] = 0.6; par.trust[a.id] = 0.5; }
+    if (g && g.cult && g.cult.syl) a.name = mkNameIn(S, g.cult.syl); // С2: names in the sound of the homeland
   } else {
     const side = Math.floor(rnd(S) * 4), t = 40 + rnd(S) * 920;
     if (o.side !== undefined) { a.x = o.side === 0 ? 980 : 20; a.y = 300 + rnd(S) * 400; }

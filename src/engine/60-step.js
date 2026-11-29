@@ -26,6 +26,7 @@ function step(S, plans) {
   births(S);
   if (S.tick % 30 === 0) monthly(S);
   monthDays(S);
+  campDay(S);
   inflow(S);
 }
 
@@ -90,9 +91,13 @@ function move(S, plans) {
       const spread = a.job === 'gather' ? 3 : a.job === 'build' ? 0.45 : 1.2;
       tx = p.x + j * spread; ty = p.y + j2 * spread;
       if (a.job === 'home' || !costs[cellAt(tx, ty)]) { tx = p.x; ty = p.y; }
+    } else if (a.group && a.scout && S._groupsById[a.group].camp) {
+      // С3: a scout walks to the place he is to look at, looks around, and walks back to the camp
+      const C = S._groupsById[a.group].camp; tx = a.scout.back ? C.x : a.scout.x; ty = a.scout.back ? C.y : a.scout.y;
     } else if (a.group) {
       const g = S._groupsById[a.group];
-      if (a.role === 'leader') {
+      if (a.role === 'leader' && g.camp) { tx = g.camp.x + Math.sin(tick / 47 + a.id) * 8; ty = g.camp.y + Math.cos(tick / 53 + a.id) * 8; }
+      else if (a.role === 'leader') {
         const n = nodeOf(S, g.target);
         const ga = g.id * 2.39996;
         tx = n ? n.x + Math.cos(ga) * 40 : g.cx; ty = n ? n.y + Math.sin(ga) * 40 : g.cy;
@@ -116,7 +121,7 @@ function move(S, plans) {
     tx = clamp(tx, 6, 994);
     ty = clamp(ty, 6, 994);
     if (!costs[cellAt(tx, ty)] && (wp || cp)) { tx = (wp || cp).x; ty = (wp || cp).y; }
-    const trip = wp ? 'war' : cp ? 'caravan' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
+    const trip = wp ? 'war' : cp ? 'caravan' : a.scout ? 'scout' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
     const home = !trip && gH?.home ? houseOf(gH, a.house) : null;
     const shelter = !trip && gH?.home && (home && !home.ruined ? home : gH.home);
     planMovement(S, a, tx, ty, trip, shelter, home, light, fordRisk, plans);
