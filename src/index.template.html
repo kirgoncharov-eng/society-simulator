@@ -121,6 +121,15 @@ body.flat #cv:active{cursor:grabbing}
 .focus[hidden]{display:none}
 .vhist{position:fixed;z-index:20;top:12px;right:12px;bottom:12px;width:min(560px,calc(100vw - 24px));background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.18)}
 .vhist[hidden]{display:none}
+.lore{display:grid;gap:18px}
+.lore section h3{margin:0 0 8px;font:600 18px/1.3 "Source Serif 4",Georgia,serif}
+.lore-card{border-top:1px solid var(--rule);padding:8px 0}
+.lore-card h4{margin:0 0 4px;font-size:15px}
+.lore-sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.lore-cmp{margin:10px 0}
+.lore-cmp select{min-height:36px;margin:0 6px 8px 4px}
+.lore-diff td{background:var(--panel);font-weight:600}
+@media (min-width:980px){.lore{grid-template-columns:1fr 1fr}.lore section:first-child{grid-column:1/-1}}
 .yard{margin:8px 0 10px;padding:8px 10px;background:var(--panel);border-radius:4px;font-size:14px}
 .yard ul{margin:0 0 6px;padding-left:18px}
 .yard li{margin:2px 0}
@@ -460,7 +469,7 @@ ul.arcs em.out-done{color:var(--slate);font-weight:600}ul.arcs em.out-failed,ul.
 
 <section class="band solo panes"><div class="wrap wide">
   <div class="ptabs" role="tablist" aria-label="Панели">
-    <button role="tab" data-p="chron" class="on" aria-selected="true">Хроника</button><button role="tab" data-p="fates" aria-selected="false">Судьбы</button><button role="tab" data-p="soc" aria-selected="false">Общества</button><button role="tab" data-p="river" aria-selected="false">Река истории</button><button role="tab" data-p="market" aria-selected="false">Рынок</button><button role="tab" data-p="ctl" aria-selected="false">Группы и вводные</button>
+    <button role="tab" data-p="chron" class="on" aria-selected="true">Хроника</button><button role="tab" data-p="fates" aria-selected="false">Судьбы</button><button role="tab" data-p="soc" aria-selected="false">Общества</button><button role="tab" data-p="lore" aria-selected="false">Предания</button><button role="tab" data-p="river" aria-selected="false">Река истории</button><button role="tab" data-p="market" aria-selected="false">Рынок</button><button role="tab" data-p="ctl" aria-selected="false">Группы и вводные</button>
   </div>
   <div class="pane" id="p-chron">
     <div class="chron">
@@ -477,6 +486,10 @@ ul.arcs em.out-done{color:var(--slate);font-weight:600}ul.arcs em.out-failed,ul.
     </div>
       <p class="tally" id="tally"></p></div>
     </div>
+  </div>
+  <div class="pane" id="p-lore" hidden>
+    <div class="rhead"><h2>Предания и народы</h2><p>Что люди острова помнят и рассказывают о прошлом, рядом с тем, как было на самом деле; какие народы сложились и чем они различаются; места, у которых есть имена.</p></div>
+    <div class="lore" id="lore"></div>
   </div>
   <div class="pane" id="p-soc" hidden>
   <div class="rhead"><h2>Какие общества сложились</h2><p>Каждый кружок — деревня, размер — население, хвост — куда её строй дрейфовал за последние годы. Пунктирное кольцо — у деревни есть вера. Тип строя движок определяет сам: по тому, у кого власть и на чём держится общество. Чтобы сравнить, как одна вводная меняет судьбу обществ, переключитесь наверху на «Два мира».</p></div>

@@ -50,6 +50,7 @@ function ui(force) {
   drawMarket();
   drawSoc();
   portraits(force);
+  lore(force);
   card();
 }
 // Н2: the story of the one you follow — why an event is in it: their own, a relative's, their lineage's, their village's
