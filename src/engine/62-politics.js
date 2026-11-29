@@ -36,7 +36,7 @@ function relations(S) {
         if (A.lord === B.id || B.lord === A.id) h += 0.03;
         const bl = (S.borders || {})[k] || 0;
         if (bl) h += Math.min(1, bl / 15) * (0.015 + 0.05 * P.scarcity) * (A.faith && A.faith === B.faith ? 0.5 : 1);
-        if (A.faith && B.faith) { if (A.faith === B.faith) { h *= 0.96; bump(LA, LB, 0.01); bump(LB, LA, 0.01); } else h += 0.02; }
+        if (A.faith && B.faith) { if (A.faith === B.faith) { h *= 0.96; bump(LA, LB, 0.01); bump(LB, LA, 0.01); } else h += faithFriction(S, A, B); } // В1: by the stance of the faiths
       }
     } else if (h > 1 && rnd(S) < 0.12) { conflict(S, A, B); h = 0.3; }
     if (A.dead || B.dead) continue;

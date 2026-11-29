@@ -57,6 +57,7 @@ function harvestFeast(S, g) {
     for (let i = 0; i < mem.length; i++) { const a = mem[i], b = mem[(i + 1) % mem.length]; bump(a, b, 0.03); bump(b, a, 0.03); if (host && a !== L) bump(a, L, 0.04); }
     gathering(S, 'feast', g.home.x, g.home.y, 3, g.id);
     S.stats.festivals = (S.stats.festivals || 0) + 1;
+    offerings(S, g); // В1: the faith takes its share of the feast
     // К1: at the feast the old tell the heaviest memory again
     const told = (g.mem || []).slice().sort((p, q) => q.w - p.w)[0]; if (told) told.w = Math.min(told.w0, told.w + (g.cult && g.cult.day === 'harvest' ? 0.04 : 0.02));
     g.fests = (g.fests || 0) + 1;

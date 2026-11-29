@@ -198,7 +198,8 @@ function groupMonth(S, g) {
     if (g.scarce > S.tick) unfair += 0.08;
     if (kin(m, L) && g.norm < 0.55) { m.wealth += 0.25 * (1 - g.norm); g.treasury -= 0.25 * (1 - g.norm); }
     if (m.wealth < 0) unfair += 0.25;
-    if (g.faith) unfair *= 0.7;
+    if (g.faith && g.shrine) unfair *= 0.7;
+    unfair *= faithBind(S, m, g); // В1: a strict faith binds its believers (Sosis 2000)
     if (g.gov === 'assembly') unfair *= 0.85;
     if (g.land === 'private' && m.hired && S.tick - m.hired < 60 && !g.fields.some(f => f.owner === m.id)) unfair += 0.06;
     if (g.code) unfair *= (g.code === 'egal') === (m.norm > 0.5) ? 0.75 : 1.15;
@@ -329,7 +330,8 @@ function groupMonth(S, g) {
   let exits = 0; const gone = [];
   for (const m of g.members.map(id => S._a.get(id))) {
     if (m.id === g.leader) continue;
-    if (m.res > 0.7 && (m.trust[g.leader] || 0) < -0.15 && rnd(S) < 0.25 * (0.25 + 0.75 * room) * exitCost(S, m, g)) {
+    if (m.res > 0.7 && (m.trust[g.leader] || 0) < -0.15 && rnd(S) < 0.25 * (0.25 + 0.75 * room) * exitCost(S, m, g) * faithExit(S, m, g)) {
+      if (!g.faith || m.faith === g.faith) { const fz = faithOf(S, g.faith); const k = 'quitZ_' + ((fz && fz.zeal) || 'none'); S.stats[k] = (S.stats[k] || 0) + 1; } // В1: exits of believers by the zeal of their faith
       const qev = note(S, 'quit', `${m.name} уходит из «${g.name}»: не ладит с вождём ${nameCase(L, 'instrumental')}`, m.x, m.y, g.hue, { who: [m.id, L.id], gs: [g.id] }).id;
       bio(S, m, 'quit', `Уходит из «${g.name}»: не ладит с вождём ${nameCase(L, 'instrumental')}`, qev); bond(S, m, L, 'rival', `не поладили в «${g.name}»`, 0.4, false, qev); (m.quit = m.quit || {})[g.id] = S.tick;
       if (kinLeftIn(S, m, g)) returnGoal(S, m, g, L, qev, 'quit');
@@ -339,9 +341,10 @@ function groupMonth(S, g) {
   }
   if (exits >= 3) log(S, 'exodus', `Из «${g.name}» разом уходят ${exits} недовольных`, g.cx, g.cy, g.hue, { why: `Все они кипят от обиды и не верят вождю ${nameCase(L, 'dative')}, но вожака среди них нет, поэтому они расходятся поодиночке. ${L.name} забирает себе ${P0(g.take)} общего урожая.`, who: gone, gs: [g.id] });
   if (g.shrine) g.treasury *= 0.99;
-  if (g.faith && g.legit < 0.9) g.legit += 0.01;
+  if (g.faith && g.shrine && g.legit < 0.9) g.legit += 0.01;
   const L2 = S._a.get(g.leader);
   institutions(S, g, L2);
+  priestMonth(S, g, L2);
   money(S, g, L2);
   // a long, trusted rule turns hereditary only when the ruler's line is a real force in the village
   if (L2 && !g.dynasty && g.gov !== 'assembly' && g.home && S.tick - (g.since || 0) > 360 * 8 && g.legit > 0.55 && g.members.length >= 8 && (linStrong(S, g, linOf(S, L2)) || g.members.some(id => { const k = S._a.get(id); return k && (k.father === L2.id || k.mother === L2.id) && k.age >= 15; })) && rnd(S) < 0.05) {
