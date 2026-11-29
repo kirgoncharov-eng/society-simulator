@@ -61,13 +61,14 @@ function yardHtml(a) {
 }
 
 // К1: what an old person saw with their own eyes and the village still remembers
-// В1: the person's faith and devotion; an unbeliever in this village is told so
+// В1 & В4: the person's faith, character, devotion in words, unbeliever status and priest role
 function faithTxt(a, g) {
   const f = a.faith && S.faiths && S.faiths[a.faith]; if (!f) return '';
-  const ch = f.zeal ? ` (${SIM.FAITH_CHAR.zeal.words[f.zeal]}, ${SIM.FAITH_CHAR.stance.words[f.stance]})` : '';
-  const pi = a.piety === undefined ? '' : a.piety > 0.75 ? `, ${a.sex === 'f' ? 'верует горячо' : 'верует горячо'}` : a.piety > 0.4 ? ', верует' : ', верует по привычке';
-  const odd = g && g.faith && a.faith !== g.faith ? `; в «${esc(g.name)}» ${a.sex === 'f' ? 'иноверка' : 'иноверец'}` : '';
-  return `<p class="rel">Вера: ${esc(f.name)}${esc(ch)}${pi}${a.job === 'pray' ? ' — жрец' : ''}${odd}.</p>`;
+  const parts = [esc(f.name)];
+  if (f.zeal) parts.push(esc(`${SIM.FAITH_CHAR.zeal.words[f.zeal]}, ${SIM.FAITH_CHAR.stance.words[f.stance]}`));
+  if (a.piety !== undefined) parts.push(a.piety > 0.75 ? 'верует горячо' : a.piety > 0.4 ? 'верует' : 'по привычке');
+  if (g && g.faith && a.faith !== g.faith) parts.push(`${a.sex === 'f' ? 'иноверка' : 'иноверец'} в «${esc(g.name)}»`);
+  return `<p class="rel">Вера: <i class="lore-sw" style="background:${hueC(f.hue)}"></i>${parts.join(', ')}${a.job === 'pray' ? ' — жрец' : ''}.</p>`;
 }
 function homeTxt(a, g) {
   if (!a.home0 || !g || a.home0.g === g.id) return '';
