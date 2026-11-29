@@ -27,7 +27,7 @@ function set3D(on) {
     }
   })();
 }
-function cellH(t) { return t === 's' ? -16 : t === 'b' ? 0.2 : t === 'h' ? 26 : t === 'f' ? 3 : t === 'w' ? -9 : t === 'r' ? 0.5 : 1.5; }
+function cellH(t) { return t === 's' ? -16 : t === 'b' ? 0.2 : t === 'h' ? 26 : t === 'f' ? 3 : t === 'w' ? -9 : t === 'r' || t === 'm' ? 0.5 : 1.5; }
 function buildHeights(W0) {
   const n = 101, H = new Float32Array(n * n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -159,7 +159,7 @@ function size3D() {
 function hexOf(css) { V3.col.setStyle(css); return V3.col; }
 function hsl3(h, dl = 0) { return new THREE.Color().setHSL(((h % 360) + 360) % 360 / 360, 0.62, ((C.dark ? 62 : 42) + dl) / 100); }
 function paint3DTexture(W0) {
-  const res = 2048, t = V3.texCv.getContext('2d'), winter = Math.floor((W0.tick % 360) / 90) === 0;
+  const res = 2048, t = V3.texCv.getContext('2d'), winter = SIM.seasonOf(W0.tick, W0.climate) === 0;
   paintTerrain(1400, W0, V3.terrCv); paintOwn(W0, V3.ownCv, 1400);
   t.setTransform(1, 0, 0, 1, 0, 0); t.drawImage(V3.terrCv, 0, 0, res, res); t.drawImage(V3.ownCv, 0, 0, res, res);
   const q = res / 1000; t.setTransform(q, 0, 0, q, 0, 0);
@@ -183,7 +183,7 @@ function rebuildStatic(W0, now) {
     V3.hills.count = hi; V3.hills.instanceMatrix.needsUpdate = true;
     V3.texKey = ''; V3.treeKey = '';
   }
-  const winter = Math.floor((W0.tick % 360) / 90) === 0;
+  const winter = SIM.seasonOf(W0.tick, W0.climate) === 0;
   const tk = `${Math.floor(W0.tick / 360)}|${winter}|${C.dark}`;
   if (tk !== V3.treeKey) {
     V3.treeKey = tk; let n = 0, st0 = 0;
@@ -221,7 +221,7 @@ function rebuildStatic(W0, now) {
     const o = V3.dummy; o.position.set(x, y, z); o.rotation.set(0, -yaw, 0); o.scale.set(w, h, d); o.updateMatrix();
     V3.sites.setMatrixAt(si++, o.matrix);
   };
-  const season = Math.floor((W0.tick % 360) / 90), sh = [0, 0.35, 0.85, 1.1][season], ccol = season === 3 ? hexOf(C.dark ? '#b9963c' : '#d9b04a').clone() : hexOf(C.dark ? '#4f7a36' : '#7eae4e').clone();
+  const season = SIM.seasonOf(W0.tick, W0.climate), sh = [0, 0.35, 0.85, 1.1][season], ccol = season === 3 ? hexOf(C.dark ? '#b9963c' : '#d9b04a').clone() : hexOf(C.dark ? '#4f7a36' : '#7eae4e').clone();
   for (const g of W0.groups) {
     if (!g.home) continue;
     const st = g.site;
@@ -336,7 +336,7 @@ function render3D(now) {
     if (cargo) { const m = cargo === 'wood' ? V3.cargoW : cargo === 'stone' ? V3.cargoS : V3.cargoF, k = m === V3.cargoW ? cw++ : m === V3.cargoS ? cs++ : cf++; if (k < 600) setInst(m, k, d.x, y + 12.5 * s, d.y, 1, a.id); }
   }
   let sm = 0;
-  const winter = Math.floor((W0.tick % 360) / 90) === 0, tt = reduce ? 0 : now / 1600;
+  const winter = SIM.seasonOf(W0.tick, W0.climate) === 0, tt = reduce ? 0 : now / 1600;
   for (const g of W0.groups) {
     if (!g.home) continue;
     const chimneys = [];
@@ -358,7 +358,8 @@ function render3D(now) {
     V3.hull.count = hb; V3.sail.count = sl; V3.hull.instanceMatrix.needsUpdate = true; V3.sail.instanceMatrix.needsUpdate = true; }
   const landing = firstLanding(W0);
   let wreckCount = 0;
-  if (landing) for (const plank of wreckTimbers(landing)) {
+  const wreck = firstWreck(W0);
+  if (wreck) for (const plank of wreckTimbers(wreck)) {
     setInst(V3.wreckWood, wreckCount++, plank.x, Math.max(-2, gh(plank.x, plank.y)) + 1, plank.y, 1, -plank.angle);
   }
   V3.wreckWood.count = wreckCount; V3.wreckWood.instanceMatrix.needsUpdate = true;

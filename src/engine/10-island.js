@@ -23,7 +23,7 @@ function landBoat(S, size, first, home) {
 }
 function sectorOf(S, x, y) { return ((Math.round((Math.atan2(y - S.isle.y, x - S.isle.x) + Math.PI) / (2 * Math.PI) * 12)) % 12 + 12) % 12; }
 function homeEconomy(S, g, mem) {
-  const seas = seasonOf(S.tick), dry = S.tick < (S.drought || 0), n = mem.length;
+  const seas = seasonOf(S.tick, S.climate), dry = S.tick < (S.drought || 0), n = mem.length;
   if (S.tick % 360 === 30 || g.landing === undefined) { const b = beachNear(S, g.home.x, g.home.y, 170); g.landing = b || null; }
   if (!g.pasture || S.tick % 1800 === 0) { let best = null, bv = -1e9; for (let t = 0; t < 14; t++) { const a = t * 0.45 + g.id, r = 50 + (t % 3) * 25, x = g.home.x + Math.cos(a) * r, y = g.home.y + Math.sin(a) * r, c = cellAt(x, y), tt = S.ter[c]; if (tt !== 'g' && tt !== 'r' && tt !== 'h') continue; if (S.occ[c]) continue; const v = (tt === 'g' ? 2 : 1) - r / 100; if (v > bv) { bv = v; best = { x, y }; } } g.pasture = best; }
   // gardens behind the houses: women, children and the old tend them

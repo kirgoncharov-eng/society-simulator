@@ -7,7 +7,9 @@ function newWorld(seed, params, setup) {
     stats: { coups: 0, schisms: 0, conflicts: 0, merges: 0, reforms: 0, founded: 0, trades: 0, wars: 0, battles: 0, conquests: 0, revolts: 0, raids: 0 }, wars: [], truce: {}, warId: 1, price: { food: 1, wood: 1.5, stone: 2.5, tools: 6 }, routes: {},
     params: Object.assign({ scarcity: 0.5, inflow: 0.5, synergy: 0.5, memory: 0.5, ambition: 0.5, landPriv: 1, assembly: 1, coin: 1, usury: 1 }, params || {}), own: null, borders: {}
   };
+  S.startParams = { ...S.params };
   index(S);
+  chooseGeography(S, setup);
   genTerrain(S);
   navInit(S);
   springsInit(S);
@@ -21,7 +23,24 @@ function newWorld(seed, params, setup) {
     const c = Math.floor(rnd(S) * N * N); if (S.ter[c] !== 'b') continue; const x = (c % N) * CS + 10, y = ((c / N) | 0) * CS + 10;
     if (S.nodes.every(n => Math.hypot(n.x - x, n.y - y) > (n.kind === 'fish' ? 110 : 50))) S.nodes.push({ id: S.nextId++, x, y, amt: 50, cap: 60 + rnd(S) * 40, kind: 'fish' });
   }
-  log(S, 'genesis', `Остров: ${S.nodes.filter(n => n.kind !== 'fish').length} диких угодий, ${S.nodes.filter(n => n.kind === 'fish').length} рыбных мест у берега, река, родники, лес и холмы. Людей пока нет`);
+  // Preserve the usual supply on long narrow coasts where random spots run out early.
+  for (const [limit, terrain, kind] of [[16, 'gfrm', null], [11, 'b', 'fish']]) {
+    let count = S.nodes.filter(n => kind ? n.kind === kind : !n.kind).length;
+    for (; count < limit; count++) {
+      let best = 0, site = null;
+      for (let c = 0; c < N * N; c++) {
+        if (!terrain.includes(S.ter[c])) continue;
+        const x = (c % N) * CS + 10, y = ((c / N) | 0) * CS + 10;
+        const spacing = Math.min(...S.nodes.map(n => Math.hypot(n.x - x, n.y - y)));
+        if (spacing > best) { best = spacing; site = { x, y }; }
+      }
+      if (!site) break;
+      S.nodes.push(kind ? { id: S.nextId++, ...site, amt: 50, cap: 60 + rnd(S) * 40, kind }
+        : { id: S.nextId++, ...site, amt: 40, cap: 55 + rnd(S) * 40 });
+    }
+  }
+  const water = S.river ? 'есть река и родники' : 'пресная вода из родников';
+  log(S, 'genesis', `${ISLANDS[S.islandType]}. Дикие угодья: ${S.nodes.filter(n => n.kind !== 'fish').length}, рыбные места: ${S.nodes.filter(n => n.kind === 'fish').length}. На острове ${water}.`);
   // the first boats land on the island; more arrive over the first decades
   S.boats = []; S.waves = [];
   // С2: the first boats, each with its homeland and its story (setup chooses them, or chance does)

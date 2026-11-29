@@ -14,7 +14,7 @@ function clockTime(minute) {
 
 function eventDate(event) {
   const time = SIM.eventTime(event);
-  return SIM.date(Math.floor(time / SIM.DAY_MINUTES)) +
+  return SIM.date(Math.floor(time / SIM.DAY_MINUTES), S.climate) +
     (Number.isInteger(event.minute) ? ' · ' + clockTime(time % SIM.DAY_MINUTES) : '');
 }
 

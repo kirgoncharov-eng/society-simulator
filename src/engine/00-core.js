@@ -2,7 +2,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm36', date: '2026-11-29', note: 'разное начало: пришельцы с родиной и историей, стоянка, разведка и выбор места по желаниям поселенцев' };
+const MODEL = { v: 'm37', date: '2026-11-29', note: 'семь типов острова, три климата и выбор начала' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -37,7 +37,7 @@ const P0 = v => Math.round(v * 100) + '%';
 const avg = (arr, f) => arr.length ? arr.reduce((s, m) => s + f(m), 0) / arr.length : 0;
 const sent = parts => { const t = parts.filter(Boolean).join('; '); return t ? t[0].toUpperCase() + t.slice(1) + '.' : ''; };
 const key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
-const date = t => `г.${Math.floor(t / 360)} · ${SEASON[Math.floor((t % 360) / 90)]}`;
+const date = (t, climate) => `г.${Math.floor(t / 360)} · ${SEASON[seasonOf(t, climate)]}`;
 
 function index(S) {
   S._a = new Map(S.agents.map(a => [a.id, a]));

@@ -172,7 +172,7 @@ const HAUL = 2.5, CAP = { food: 4, wood: 3, stone: 2 };
 function load(m, k, v) { if (m.lk && m.lk !== k && m.load > 0) return; m.lk = k; m.load = (m.load || 0) + v; if (m.load >= CAP[k]) m.haul = true; }
 function storeOf(g, k) { return k === 'food' && g.granary ? g.granary : k === 'stone' && g.workshop ? g.workshop : g.home; }
 function deliver(S) {
-  const winter = seasonOf(S.tick) === 0;
+  const winter = seasonOf(S.tick, S.climate) === 0;
   for (const a of S.agents) {
     if (!a.load) continue;
     const g = a.group && S._groupsById[a.group];

@@ -19,6 +19,10 @@ function paintTerrain(res, W0 = S, out = terr) {
     } else if (k === 'h') {
       t.strokeStyle = C.dark ? '#3c3c31' : '#c9bfa8'; t.lineWidth = 1.2;
       t.beginPath(); const px = x + 4 + rr() * 8, py = y + 12 + rr() * 4; t.moveTo(px, py); t.quadraticCurveTo(px + 5, py - 8, px + 10, py); t.stroke();
+    } else if (k === 'm') {
+      const px = x + 4 + rr() * 8, py = y + 7 + rr() * 7;
+      t.strokeStyle = C.dark ? '#426052' : '#768d78'; t.lineWidth = 1;
+      t.beginPath(); t.moveTo(px - 3, py - 5); t.lineTo(px, py); t.lineTo(px + 2, py - 7); t.stroke();
     } else if (k === 's' && rr() < .35) {
       t.strokeStyle = C.dark ? 'rgba(120,170,200,.25)' : 'rgba(255,255,255,.55)'; t.lineWidth = 1; t.beginPath(); const px = x + rr() * 12, py = y + 6 + rr() * 8; t.moveTo(px, py); t.quadraticCurveTo(px + 3, py - 3, px + 6, py); t.quadraticCurveTo(px + 9, py + 3, px + 12, py); t.stroke();
     } else if (k === 'r' && rr() < .25) {
@@ -81,6 +85,10 @@ function firstLanding(W0) {
   const boat = W0.boats?.[0];
   return W0.tick < 360 && boat?.t === 0 && !boat.out ? boat : null;
 }
+function firstWreck(W0) {
+  const origin = W0.homelands?.[0]?.origin;
+  return !origin || origin === 'traders' || origin === 'fishers' ? firstLanding(W0) : null;
+}
 function wreckTimbers(boat) {
   const angle = Math.atan2(boat.y1 - boat.y0, boat.x1 - boat.x0);
   const cos = Math.cos(angle), sin = Math.sin(angle);
@@ -119,7 +127,7 @@ function drawLife(c, W0, now) {
   for (const b of fishBoats(W0, now)) { c.save(); c.translate(b.x, b.y); c.rotate(b.a); c.fillStyle = C.dark ? '#a07a50' : '#7a5530'; c.beginPath(); c.moveTo(-9, -3); c.lineTo(7, -3); c.lineTo(11, 0); c.lineTo(7, 3); c.lineTo(-9, 3); c.closePath(); c.fill(); c.restore(); }
 }
 function drawBoats(c, W0) {
-  const landing = firstLanding(W0);
+  const landing = firstWreck(W0);
   if (landing) {
     c.fillStyle = C.dark ? '#b78b60' : '#805537';
     for (const plank of wreckTimbers(landing)) {
@@ -294,10 +302,11 @@ function draw(now) {
   if (S.ter && (tk !== terrKey || now - terrAt > 4000)) { paintTerrain(res); terrKey = tk; terrAt = now; }
   ctx.setTransform(k, 0, 0, k, ox, oy);
   if (S.ter) ctx.drawImage(terr, 0, 0, 1000, 1000);
-  const season = Math.floor((S.tick % 360) / 90), winter = season === 0;
+  const season = SIM.seasonOf(S.tick, S.climate), winter = season === 0;
   if (winter) {
-    const day = S.tick % 360 + S.minute / SIM.DAY_MINUTES;
-    const cover = Math.max(0, Math.min(1, day / 8, (90 - day) / 8));
+    const north = S.climate === 'north';
+    const day = (S.tick + S.minute / SIM.DAY_MINUTES + (north ? 12 : 0)) % 360;
+    const cover = Math.max(0, Math.min(1, day / 8, ((north ? 126 : 90) - day) / 8));
     ctx.fillStyle = C.dark ? `rgba(190,215,240,${0.07 * cover})` : `rgba(255,255,255,${0.38 * cover})`;
     ctx.fillRect(0, 0, 1000, 1000);
   }

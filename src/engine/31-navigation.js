@@ -6,12 +6,23 @@ function navInit(S) {
     for (let t = 0; t < 12; t++) { const j = Math.floor((lo + (hi - lo) * rnd(S)) * N); let w = 0; for (let i = 0; i < N; i++) if (S.ter[j * N + i] === 'w') w++; if (w > 0 && w < bw) { bw = w; best = j; } }
     if (best >= 0) for (let i = 0; i < N; i++) if (S.ter[best * N + i] === 'w') S.ford[best * N + i] = 1;
   }
+  // Short streams can fall between the three usual sampling bands.
+  if (S.river && !Object.keys(S.ford).length) {
+    const banks = /[bgfhrm]w{1,2}[bgfhrm]/g;
+    for (let j = 0; j < N; j++) {
+      const row = S.ter.slice(j * N, (j + 1) * N);
+      const crossing = [...row.matchAll(banks)][0];
+      if (!crossing) continue;
+      for (let i = 1; i < crossing[0].length - 1; i++) S.ford[j * N + crossing.index + i] = 1;
+      break;
+    }
+  }
 }
 function passCost(S, c) {
   const t = S.ter[c];
   if (t === 's') return 0;
   if (t === 'w') { if (S.bridge[c]) return 0.9; if (S.frozen) return 2.4; if (S.ford[c]) return 3.6; return 0; }
-  let k = t === 'h' ? 3 : t === 'f' ? 1.8 : t === 'b' ? 1.2 : 1;
+  let k = t === 'h' ? 3 : t === 'f' ? 1.8 : t === 'b' ? 1.2 : t === 'm' ? 1.65 : 1;
   const r = S.road[c]; if (r === 2) k *= 0.5; else if (r === 1) k *= 0.72;
   return k;
 }
@@ -127,7 +138,7 @@ function blocked(S, x0, y0, x1, y1) {
 }
 function drown(S, a) {
   if (!S._a.has(a.id)) return;
-  const g = a.group && S._g.get(a.group), ice = S.frozen, spring = seasonOf(S.tick) === 1;
+  const g = a.group && S._g.get(a.group), ice = S.frozen, spring = seasonOf(S.tick, S.climate) === 1;
   if (g) g.drowned = (g.drowned || 0) + 1;
   S.stats.drowned = (S.stats.drowned || 0) + 1;
   const first = !S.firstDrown, yr = Math.floor(S.tick / 360);

@@ -230,8 +230,8 @@ rv.addEventListener('pointerdown', ev => {
       const info = (S.arch || {})[b.id] || {};
       const row = S.hist.gs[i]; let cnt = 0; for (let j = 0; j < row.length; j += 2) if (row[j] === b.id) cnt = row[j + 1];
       const par = info.parent && S.arch[info.parent] ? `, отделилась от «${S.arch[info.parent].name}»` : '';
-      const fate = info.end !== null && info.end !== undefined ? (info.into && S.arch[info.into] ? `; влилась в «${S.arch[info.into].name}»` : `; распалась в ${SIM.date(info.end)}`) : '; жива';
-      $('rtip').textContent = `«${info.name}» в ${SIM.date(riverHit.t0 + i * 30)}: ${cnt} чел. Основана в ${SIM.date(info.founded)}${par}${fate}.`;
+      const fate = info.end !== null && info.end !== undefined ? (info.into && S.arch[info.into] ? `; влилась в «${S.arch[info.into].name}»` : `; распалась в ${SIM.date(info.end, S.climate)}`) : '; жива';
+      $('rtip').textContent = `«${info.name}» в ${SIM.date(riverHit.t0 + i * 30, S.climate)}: ${cnt} чел. Основана в ${SIM.date(info.founded, S.climate)}${par}${fate}.`;
       const g = S._g.get(b.id); if (g) { sel = g.leader; card(); }
       return;
     }

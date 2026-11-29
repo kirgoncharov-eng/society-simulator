@@ -11,10 +11,27 @@ function springsInit(S) {
   for (let t = 0; t < 400 && S.springs.length < 9 && cand.length; t++) {
     const c = cand[Math.floor(rnd(S) * cand.length)], x = (c % N) * CS + 10, y = ((c / N) | 0) * CS + 10;
     if (S.springs.some(p => Math.hypot(p.x - x, p.y - y) < 140) || riverDist(S, x, y) < 120) continue;
-    S.springs.push({ id: S.nextId++, c, x, y, big: rnd(S) < 0.35, dry: false });
+    const big = rnd(S) < 0.35;
+    const perennial = !S.river && S.springs.length < 3;
+    S.springs.push({ id: S.nextId++, c, x, y, big: big || perennial, perennial, dry: false });
+  }
+  // Lowland aquifers can feed springs where the coarse grid has few hillside cells.
+  const min = S.river ? 2 : 3;
+  while (S.springs.length < min) {
+    let c = -1, x, y, best = -Infinity;
+    for (let i = 0; i < N * N; i++) {
+      if (!'rfgm'.includes(S.ter[i])) continue;
+      const px = (i % N) * CS + 10, py = ((i / N) | 0) * CS + 10;
+      const spacing = Math.min(riverDist(S, px, py), ...S.springs.map(p => Math.hypot(p.x - px, p.y - py)));
+      const score = Math.min(spacing, 350) - Math.hypot(px - S.isle.x, py - S.isle.y) * 0.3 + (S.ter[i] === 'r' ? 30 : 0);
+      if (score <= best || spacing < 140) continue;
+      best = score; c = i; x = px; y = py;
+    }
+    if (c < 0) break;
+    S.springs.push({ id: S.nextId++, c, x, y, big: true, perennial: !S.river, dry: false });
   }
 }
-function wellOk(S, x, y) { const t = S.ter[cellAt(x, y)], rd = riverDist(S, x, y); return t === 'r' || rd < 160 ? 0.95 : t === 'g' ? 0.6 : t === 'f' ? 0.55 : 0.25; }
+function wellOk(S, x, y) { const t = S.ter[cellAt(x, y)], rd = riverDist(S, x, y); return t === 'r' || t === 'm' || rd < 160 ? 0.95 : t === 'g' ? 0.6 : t === 'f' ? 0.55 : 0.25; }
 function waterSrc(S, g) {
   const o = g.home; let best = null, bd = 1e9;
   if (g.well && !g.well.dry) { best = { x: g.well.x, y: g.well.y, kind: 'well' }; bd = Math.hypot(g.well.x - o.x, g.well.y - o.y); }
@@ -24,8 +41,8 @@ function waterSrc(S, g) {
   return best;
 }
 function waterMonth(S) {
-  const yr = Math.floor(S.tick / 360), dr = S.tick < (S.drought || 0) && seasonOf(S.tick) >= 1;
-  for (const sp of S.springs || []) { const was = sp.dry; sp.dry = dr && !sp.big ? true : dr && sp.big ? sp.dry || rnd(S) < 0.08 : false; if (!dr) sp.dry = false; sp.justDried = !was && sp.dry; }
+  const yr = Math.floor(S.tick / 360), dr = S.tick < (S.drought || 0) && seasonOf(S.tick, S.climate) >= 1;
+  for (const sp of S.springs || []) { const was = sp.dry; sp.dry = dr && !sp.perennial && (!sp.big || sp.dry || rnd(S) < 0.08); if (!dr) sp.dry = false; sp.justDried = !was && sp.dry; }
   for (const g of S.groups) {
     if (!g.home || g.dead) continue;
     if (g.well) g.well.dry = dr && g.well.depth < 1 && (g.well.dryRoll = (g.well.dryRoll === undefined ? rnd(S) : g.well.dryRoll)) < 0.45;
@@ -41,7 +58,7 @@ function waterMonth(S) {
     if (g.wNeed > 0 && (g.wGot || 0) < g.wNeed) g.wShort = (g.wShort || 0) + 1; else g.wShort = 0;
     // wells
     const L = S._a.get(g.leader);
-    if (!g.site && !g.well && L && n >= 5 && g.wd > 110 && g.wood >= 4 && (g.wTry || 0) < S.tick && seasonOf(S.tick) !== 0) {
+    if (!g.site && !g.well && L && n >= 5 && g.wd > 110 && g.wood >= 4 && (g.wTry || 0) < S.tick && seasonOf(S.tick, S.climate) !== 0) {
       const site = specialSpot(S, g, 'well');
       if (beginSite(S, g, site, 4)) g.wTry = S.tick + 360 * 4;
     }
@@ -51,9 +68,13 @@ function waterMonth(S) {
 }
 function droughtYear(S) {
   if (S.tick < (S.drought || 0)) return;
-  if (rnd(S) < 0.07) {
+  if (rnd(S) < (S.climate === 'south' ? 0.17 : 0.07)) {
     S.drought = S.tick + 360; S.stats.droughts = (S.stats.droughts || 0) + 1;
-    log(S, 'drought', 'Засушливый год: дождей нет, родники пересыхают', undefined, undefined, 30, { why: 'Малые родники уйдут до осени, мелкие колодцы тоже. Река обмелеет, броды станут безопаснее. Урожай упадёт втрое, а деревни у одного родника начнут ссориться из-за воды.' });
+    log(S, 'drought', 'Засушливый год: дождей нет, родники пересыхают', undefined, undefined, 30, { why: sent([
+      'Малые родники уйдут до осени, мелкие колодцы тоже',
+      S.river ? 'река обмелеет, броды станут безопаснее' : 'воду придётся носить от постоянных родников',
+      'урожай упадёт, а деревни у одного родника могут ссориться из-за воды'
+    ]) });
   }
 }
 

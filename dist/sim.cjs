@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm36', date: '2026-11-29', note: 'разное начало: пришельцы с родиной и историей, стоянка, разведка и выбор места по желаниям поселенцев' };
+const MODEL = { v: 'm37', date: '2026-11-29', note: 'семь типов острова, три климата и выбор начала' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -38,7 +38,7 @@ const P0 = v => Math.round(v * 100) + '%';
 const avg = (arr, f) => arr.length ? arr.reduce((s, m) => s + f(m), 0) / arr.length : 0;
 const sent = parts => { const t = parts.filter(Boolean).join('; '); return t ? t[0].toUpperCase() + t.slice(1) + '.' : ''; };
 const key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
-const date = t => `г.${Math.floor(t / 360)} · ${SEASON[Math.floor((t % 360) / 90)]}`;
+const date = (t, climate) => `г.${Math.floor(t / 360)} · ${SEASON[seasonOf(t, climate)]}`;
 
 function index(S) {
   S._a = new Map(S.agents.map(a => [a.id, a]));
@@ -351,7 +351,7 @@ function landBoat(S, size, first, home) {
 }
 function sectorOf(S, x, y) { return ((Math.round((Math.atan2(y - S.isle.y, x - S.isle.x) + Math.PI) / (2 * Math.PI) * 12)) % 12 + 12) % 12; }
 function homeEconomy(S, g, mem) {
-  const seas = seasonOf(S.tick), dry = S.tick < (S.drought || 0), n = mem.length;
+  const seas = seasonOf(S.tick, S.climate), dry = S.tick < (S.drought || 0), n = mem.length;
   if (S.tick % 360 === 30 || g.landing === undefined) { const b = beachNear(S, g.home.x, g.home.y, 170); g.landing = b || null; }
   if (!g.pasture || S.tick % 1800 === 0) { let best = null, bv = -1e9; for (let t = 0; t < 14; t++) { const a = t * 0.45 + g.id, r = 50 + (t % 3) * 25, x = g.home.x + Math.cos(a) * r, y = g.home.y + Math.sin(a) * r, c = cellAt(x, y), tt = S.ter[c]; if (tt !== 'g' && tt !== 'r' && tt !== 'h') continue; if (S.occ[c]) continue; const v = (tt === 'g' ? 2 : 1) - r / 100; if (v > bv) { bv = v; best = { x, y }; } } g.pasture = best; }
   // gardens behind the houses: women, children and the old tend them
@@ -609,7 +609,9 @@ function newWorld(seed, params, setup) {
     stats: { coups: 0, schisms: 0, conflicts: 0, merges: 0, reforms: 0, founded: 0, trades: 0, wars: 0, battles: 0, conquests: 0, revolts: 0, raids: 0 }, wars: [], truce: {}, warId: 1, price: { food: 1, wood: 1.5, stone: 2.5, tools: 6 }, routes: {},
     params: Object.assign({ scarcity: 0.5, inflow: 0.5, synergy: 0.5, memory: 0.5, ambition: 0.5, landPriv: 1, assembly: 1, coin: 1, usury: 1 }, params || {}), own: null, borders: {}
   };
+  S.startParams = { ...S.params };
   index(S);
+  chooseGeography(S, setup);
   genTerrain(S);
   navInit(S);
   springsInit(S);
@@ -623,7 +625,24 @@ function newWorld(seed, params, setup) {
     const c = Math.floor(rnd(S) * N * N); if (S.ter[c] !== 'b') continue; const x = (c % N) * CS + 10, y = ((c / N) | 0) * CS + 10;
     if (S.nodes.every(n => Math.hypot(n.x - x, n.y - y) > (n.kind === 'fish' ? 110 : 50))) S.nodes.push({ id: S.nextId++, x, y, amt: 50, cap: 60 + rnd(S) * 40, kind: 'fish' });
   }
-  log(S, 'genesis', `Остров: ${S.nodes.filter(n => n.kind !== 'fish').length} диких угодий, ${S.nodes.filter(n => n.kind === 'fish').length} рыбных мест у берега, река, родники, лес и холмы. Людей пока нет`);
+  // Preserve the usual supply on long narrow coasts where random spots run out early.
+  for (const [limit, terrain, kind] of [[16, 'gfrm', null], [11, 'b', 'fish']]) {
+    let count = S.nodes.filter(n => kind ? n.kind === kind : !n.kind).length;
+    for (; count < limit; count++) {
+      let best = 0, site = null;
+      for (let c = 0; c < N * N; c++) {
+        if (!terrain.includes(S.ter[c])) continue;
+        const x = (c % N) * CS + 10, y = ((c / N) | 0) * CS + 10;
+        const spacing = Math.min(...S.nodes.map(n => Math.hypot(n.x - x, n.y - y)));
+        if (spacing > best) { best = spacing; site = { x, y }; }
+      }
+      if (!site) break;
+      S.nodes.push(kind ? { id: S.nextId++, ...site, amt: 50, cap: 60 + rnd(S) * 40, kind }
+        : { id: S.nextId++, ...site, amt: 40, cap: 55 + rnd(S) * 40 });
+    }
+  }
+  const water = S.river ? 'есть река и родники' : 'пресная вода из родников';
+  log(S, 'genesis', `${ISLANDS[S.islandType]}. Дикие угодья: ${S.nodes.filter(n => n.kind !== 'fish').length}, рыбные места: ${S.nodes.filter(n => n.kind === 'fish').length}. На острове ${water}.`);
   // the first boats land on the island; more arrive over the first decades
   S.boats = []; S.waves = [];
   // С2: the first boats, each with its homeland and its story (setup chooses them, or chance does)
@@ -852,41 +871,136 @@ function pickTarget(S, g) {
 }
 
 const N = 50, CS = 20;
-const seasonOf = t => Math.floor((t % 360) / 90);
+const ISLANDS = Object.freeze({
+  large: 'Большой остров', isthmus: 'Два холма с перешейком', ridge: 'Длинный хребет',
+  springs: 'Остров на родниках', wooded: 'Лесистый остров', rocky: 'Каменистый остров',
+  marsh: 'Болотистый остров'
+});
+const CLIMATES = Object.freeze({
+  temperate: 'Обычный климат', north: 'Северный климат', south: 'Сухой южный климат'
+});
 const cellAt = (x, y) => clamp(y / CS | 0, 0, N - 1) * N + clamp(x / CS | 0, 0, N - 1);
+
+function seasonOf(t, climate) {
+  const day = t % 360;
+  if (climate === 'north') {
+    if (day < 114 || day >= 348) return 0;
+    return day < 181 ? 1 : day < 260 ? 2 : 3;
+  }
+  return Math.floor(day / 90);
+}
+
+function chooseGeography(S, setup) {
+  // Draw both defaults even when the user supplies both settings.
+  const geography = { rng: (S.seed ^ 0x47cd83f1) | 0 };
+  const island = pick(geography, Object.keys(ISLANDS));
+  const climate = pick(geography, Object.keys(CLIMATES));
+  S.islandType = Object.hasOwn(ISLANDS, setup?.island) ? setup.island : island;
+  S.climate = Object.hasOwn(CLIMATES, setup?.climate) ? setup.climate : climate;
+}
+
 function genTerrain(S) {
-  const grid = () => { const a = []; for (let i = 0; i < 64; i++) a.push(rnd(S)); return a; };
+  const grid = () => Array.from({ length: 64 }, () => rnd(S));
   const E1 = grid(), E2 = grid(), M1 = grid();
   const sm = t => t * t * (3 - 2 * t);
-  const vn = (A, u, v, f) => { const gx = u * f, gy = v * f, ix = Math.floor(gx), iy = Math.floor(gy), fx = sm(gx - ix), fy = sm(gy - iy), at = (i, j) => A[(j % 8) * 8 + (i % 8)]; const a = at(ix, iy), b = at(ix + 1, iy), c = at(ix, iy + 1), d = at(ix + 1, iy + 1); return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
-  // island: coastline radius varies with angle
-  const ph = [rnd(S) * 6.28, rnd(S) * 6.28, rnd(S) * 6.28], amp = [40 + rnd(S) * 40, 25 + rnd(S) * 30, 15 + rnd(S) * 20], cx0 = 500 + gauss(S) * 15, cy0 = 500 + gauss(S) * 15;
-  const RAD = (x, y) => { const a = Math.atan2(y - cy0, x - cx0); return 430 + amp[0] * Math.sin(2 * a + ph[0]) + amp[1] * Math.sin(3 * a + ph[1]) + amp[2] * Math.sin(5 * a + ph[2]); };
-  S.isle = { x: cx0, y: cy0 };
-  const sea = (x, y) => Math.hypot(x - cx0, y - cy0) > RAD(x, y) + (vn(E2, x / 1000, y / 1000, 6) - 0.5) * 50;
-  // river: from the highlands near the centre down to the sea
-  const pts = []; let x = cx0 + gauss(S) * 90, dx = 0, src = cy0 - 140 - rnd(S) * 80, mouth = null;
-  for (let y = -20; y <= 1020; y += 20) {
-    if (y < src || mouth !== null) { pts.push([-10000, y]); continue; }
-    dx = dx * 0.82 + gauss(S) * 10; x = clamp(x + dx, 160, 840); pts.push([Math.round(x), y]);
-    if (sea(x, y + 20)) mouth = y;
+  const vn = (A, u, v, f) => {
+    const gx = u * f, gy = v * f, ix = Math.floor(gx), iy = Math.floor(gy);
+    const fx = sm(gx - ix), fy = sm(gy - iy);
+    const at = (i, j) => A[(j % 8) * 8 + (i % 8)];
+    const a = at(ix, iy), b = at(ix + 1, iy), c = at(ix, iy + 1), d = at(ix + 1, iy + 1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  };
+  const phase = [rnd(S) * 6.28, rnd(S) * 6.28, rnd(S) * 6.28];
+  const amplitude = [24 + rnd(S) * 27, 15 + rnd(S) * 18, 9 + rnd(S) * 12];
+  const cx = 500 + gauss(S) * 15, cy = 500 + gauss(S) * 15;
+  const angle = rnd(S) * Math.PI, cos = Math.cos(angle), sin = Math.sin(angle);
+  const type = S.islandType;
+  S.isle = { x: cx, y: cy };
+
+  function coast(x, y) {
+    if (Math.min(x, y, 1000 - x, 1000 - y) < 40) return -100;
+    const dx = x - cx, dy = y - cy, a = Math.atan2(dy, dx);
+    const u = dx * cos + dy * sin, v = dy * cos - dx * sin;
+    let land, neck = -Infinity;
+    if (type === 'isthmus') {
+      const left = 238 * (1 - Math.hypot((u + 206) / 238, v / 256));
+      const right = 238 * (1 - Math.hypot((u - 206) / 238, v / 226));
+      neck = Math.min(45 - Math.abs(v), 135 - Math.abs(u));
+      land = Math.max(left, right);
+    } else if (type === 'ridge') {
+      land = 290 * (1 - Math.hypot(u / 444, v / 286));
+    } else {
+      land = 428 - Math.hypot(dx, dy);
+    }
+    const coastNoise = amplitude[0] * Math.sin(2 * a + phase[0]) * (type === 'isthmus' ? 0.35 : 1)
+      + amplitude[1] * Math.sin(3 * a + phase[1]) + amplitude[2] * Math.sin(5 * a + phase[2])
+      + (vn(E2, x / 1000, y / 1000, 6) - 0.5) * 34;
+    return Math.max(land + coastNoise, neck);
   }
-  S.river = pts; S.riverSrc = src;
-  let ter = ''; const wood = [];
+
+  const pts = type === 'springs' ? null : [];
+  let source = cy - 110 - rnd(S) * 55;
+  if (pts) {
+    let x = cx + gauss(S) * 45, dx = 0, ended = false;
+    // A bay can reach inland beside the isthmus. Start the stream away from the shoreline.
+    const inlandStart = (xx, y) => [0, 20, 40, 60, 80, 100].every(d => coast(xx, y + d) >= 30);
+    if (!inlandStart(x, source)) {
+      let best = Infinity, bestX = x, bestY = source;
+      for (let y = Math.ceil(source / CS) * CS; y < cy + 80; y += CS) {
+        for (let xx = 80; xx <= 920; xx += CS) {
+          const distance = Math.hypot(xx - x, y - source);
+          if (distance >= best || !inlandStart(xx, y)) continue;
+          best = distance; bestX = xx; bestY = y;
+        }
+      }
+      x = bestX; source = bestY;
+    }
+    for (let y = -20; y <= 1020; y += CS) {
+      if (ended || y < source) { pts.push([-10000, y]); continue; }
+      dx = clamp(dx * 0.78 + gauss(S) * 14, -10, 10);
+      if (y < source + 80 && coast(x + dx, y + CS) < 20) dx = 0;
+      x += dx;
+      pts.push([Math.round(x), y]);
+      ended = coast(x, y + CS) < 0;
+    }
+  }
+  S.river = pts;
+  S.riverSrc = pts ? source : null;
+
+  const tiles = [], wood = [];
+  const hillLevel = type === 'rocky' ? 0.59 : 0.66;
+  const forestLevel = type === 'wooded' ? 0.45 : type === 'rocky' ? 0.61 : 0.57;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const cx = i * CS + 10, cy = j * CS + 10, u = i / N, v = j / N;
-    const rr = Math.hypot(cx - cx0, cy - cy0) / RAD(cx, cy), inl = clamp(1 - rr, 0, 1);
-    const el = vn(E1, u, v, 3) * 0.6 + vn(E2, u, v, 7) * 0.32 + inl * 0.14, mo = vn(M1, u, v, 4);
-    const rx = pts[clamp(Math.round((cy + 20) / 20), 0, pts.length - 1)][0], dr = Math.abs(cx - rx);
-    let t = 'g';
-    if (sea(cx, cy)) t = 's';
-    else if (dr < 15) t = 'w'; else if (el > 0.66 && dr > 50) t = 'h'; else if (mo > 0.57 && dr > 45) t = 'f'; else if ((dr < 110 && el < 0.62) || el < 0.36) t = 'r';
-    ter += t; wood.push(t === 'f' ? 60 : 0);
+    const x = i * CS + CS / 2, y = j * CS + CS / 2, u = i / N, v = j / N;
+    const inland = coast(x, y), mo = vn(M1, u, v, 4);
+    const along = (x - cx) * cos + (y - cy) * sin;
+    const across = (y - cy) * cos - (x - cx) * sin;
+    const ridge = type === 'ridge' ? 0.16 * Math.exp(-((across / 105) ** 2))
+      : type === 'isthmus' ? 0.13 * Math.exp(-(((Math.abs(along) - 206) / 125) ** 2) - (across / 137) ** 2) : 0;
+    const el = vn(E1, u, v, 3) * 0.6 + vn(E2, u, v, 7) * 0.32
+      + clamp(inland / 430, 0, 1) * 0.14 + ridge;
+    const rx = pts?.[Math.round((y + CS) / CS)]?.[0] ?? -10000;
+    const dr = Math.abs(x - rx);
+    let tile = 'g';
+    if (inland < 0) tile = 's';
+    else if (dr < 15) tile = 'w';
+    else if (el > hillLevel && dr > 50) tile = 'h';
+    else if (type === 'marsh' && el < 0.55 && mo > 0.51) tile = 'm';
+    else if (mo > forestLevel && dr > 45) tile = 'f';
+    else if ((dr < 110 && el < 0.62) || el < 0.38) tile = 'r';
+    tiles.push(tile);
+    wood.push(tile === 'f' ? 60 : 0);
   }
-  // beaches: land next to sea
-  const T = ter.split('');
-  for (let c = 0; c < N * N; c++) { if (T[c] === 's' || T[c] === 'w') continue; const ci = c % N, cj = (c / N) | 0; let sea1 = false; for (const [dx2, dy2] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = (cj + dy2) * N + ci + dx2; if (ci + dx2 < 0 || cj + dy2 < 0 || ci + dx2 >= N || cj + dy2 >= N || T[q] === 's') sea1 = true; } if (sea1) { T[c] = 'b'; wood[c] = 0; } }
-  S.ter = T.join(''); S.wood = wood;
+  // Mouths and shallow coastal cells keep distinct terrain codes for boats and navigation.
+  for (let c = 0; c < tiles.length; c++) {
+    if (tiles[c] === 's' || tiles[c] === 'w') continue;
+    if ([c - 1, c + 1, c - N, c + N].some(d => tiles[d] === 's')) {
+      tiles[c] = 'b';
+      wood[c] = 0;
+    }
+  }
+  S.ter = tiles.join('');
+  S.wood = wood;
 }
 /* ---------- navigation: relief, river, fords, bridges, roads ---------- */
 function navInit(S) {
@@ -896,12 +1010,23 @@ function navInit(S) {
     for (let t = 0; t < 12; t++) { const j = Math.floor((lo + (hi - lo) * rnd(S)) * N); let w = 0; for (let i = 0; i < N; i++) if (S.ter[j * N + i] === 'w') w++; if (w > 0 && w < bw) { bw = w; best = j; } }
     if (best >= 0) for (let i = 0; i < N; i++) if (S.ter[best * N + i] === 'w') S.ford[best * N + i] = 1;
   }
+  // Short streams can fall between the three usual sampling bands.
+  if (S.river && !Object.keys(S.ford).length) {
+    const banks = /[bgfhrm]w{1,2}[bgfhrm]/g;
+    for (let j = 0; j < N; j++) {
+      const row = S.ter.slice(j * N, (j + 1) * N);
+      const crossing = [...row.matchAll(banks)][0];
+      if (!crossing) continue;
+      for (let i = 1; i < crossing[0].length - 1; i++) S.ford[j * N + crossing.index + i] = 1;
+      break;
+    }
+  }
 }
 function passCost(S, c) {
   const t = S.ter[c];
   if (t === 's') return 0;
   if (t === 'w') { if (S.bridge[c]) return 0.9; if (S.frozen) return 2.4; if (S.ford[c]) return 3.6; return 0; }
-  let k = t === 'h' ? 3 : t === 'f' ? 1.8 : t === 'b' ? 1.2 : 1;
+  let k = t === 'h' ? 3 : t === 'f' ? 1.8 : t === 'b' ? 1.2 : t === 'm' ? 1.65 : 1;
   const r = S.road[c]; if (r === 2) k *= 0.5; else if (r === 1) k *= 0.72;
   return k;
 }
@@ -1017,7 +1142,7 @@ function blocked(S, x0, y0, x1, y1) {
 }
 function drown(S, a) {
   if (!S._a.has(a.id)) return;
-  const g = a.group && S._g.get(a.group), ice = S.frozen, spring = seasonOf(S.tick) === 1;
+  const g = a.group && S._g.get(a.group), ice = S.frozen, spring = seasonOf(S.tick, S.climate) === 1;
   if (g) g.drowned = (g.drowned || 0) + 1;
   S.stats.drowned = (S.stats.drowned || 0) + 1;
   const first = !S.firstDrown, yr = Math.floor(S.tick / 360);
@@ -1295,7 +1420,7 @@ const HAUL = 2.5, CAP = { food: 4, wood: 3, stone: 2 };
 function load(m, k, v) { if (m.lk && m.lk !== k && m.load > 0) return; m.lk = k; m.load = (m.load || 0) + v; if (m.load >= CAP[k]) m.haul = true; }
 function storeOf(g, k) { return k === 'food' && g.granary ? g.granary : k === 'stone' && g.workshop ? g.workshop : g.home; }
 function deliver(S) {
-  const winter = seasonOf(S.tick) === 0;
+  const winter = seasonOf(S.tick, S.climate) === 0;
   for (const a of S.agents) {
     if (!a.load) continue;
     const g = a.group && S._groupsById[a.group];
@@ -1555,12 +1680,13 @@ const RAIN_CHANCE = [0.18, 0.29, 0.19, 0.31];
 
 function advanceWeather(S) {
   const w = S.weather ||= { rng: (S.rng ^ 0x149e63b5) | 0, stormDays: 0, seaOpenShare: 1, frostYear: -1 };
-  const day = S.tick % 360, season = seasonOf(S.tick), year = Math.floor(S.tick / 360);
+  const day = S.tick % 360, season = seasonOf(S.tick, S.climate), year = Math.floor(S.tick / 360);
   const draw = rnd(w);
   const drought = S.tick < S.drought;
   const storm = draw < STORM_CHANCE[season];
   const frost = !drought && !storm && season === 3 && day < 318 && draw > 0.992 && w.frostYear !== year;
-  const rain = !drought && !storm && !frost && draw < RAIN_CHANCE[season];
+  const rainChance = RAIN_CHANCE[season] * (S.climate === 'south' ? 0.78 : 1);
+  const rain = !drought && !storm && !frost && draw < rainChance;
   w.kind = storm ? 'storm' : drought ? 'drought' : frost ? 'frost' : rain ? 'rain' : 'clear';
   w.year = year;
   w.stormDays += Number(storm);
@@ -1601,7 +1727,7 @@ const TITLE = { farm: 'мастер-земледелец', wood: 'мастер-�
 const JOBX = ['farm', 'wood', 'build', 'stone', 'craft', 'gather'];
 const jobSkill = (m, j) => m.skill * (1 + 0.6 * Math.min(1, (m.xp && m.xp[j]) || 0));
 function jobs(S, g) {
-  const mem = g.members.map(id => S._a.get(id)), n = mem.length, season = seasonOf(S.tick);
+  const mem = g.members.map(id => S._a.get(id)), n = mem.length, season = seasonOf(S.tick, S.climate);
   const cap = g.houses.filter(h => !h.ruined).length * 4;
   // a roof is one's own house or a place in a kinsman's (see households); before the first month, the old rule
   if (g.home && g.wantH !== undefined) for (const m of mem) m.shel = !!m.house;
@@ -2169,7 +2295,7 @@ function money(S, g, L) {
   const f = g.faith && S.faiths && S.faiths[g.faith], ban = f && f.usury === 'ban';
   const allowed = P.usury >= 0.5 && !ban;
   const lenders = mem.filter(m => m.wealth > 16 && !m.debt).sort((a, b) => b.wealth - a.wealth);
-  const lean = seasonOf(S.tick) === 0 || g.treasury < n * 3;
+  const lean = seasonOf(S.tick, S.climate) === 0 || g.treasury < n * 3;
   for (const m of mem) {
     if (m.wealth >= (lean ? 4 : 0) || (m.debt || 0) > 18 || m === L || !lenders.length) continue;
     const ln = lenders.find(x => x !== m && x.wealth > 10 && (!m.cred || m.cred === x.id)); if (!ln) continue;
@@ -2473,10 +2599,27 @@ function springsInit(S) {
   for (let t = 0; t < 400 && S.springs.length < 9 && cand.length; t++) {
     const c = cand[Math.floor(rnd(S) * cand.length)], x = (c % N) * CS + 10, y = ((c / N) | 0) * CS + 10;
     if (S.springs.some(p => Math.hypot(p.x - x, p.y - y) < 140) || riverDist(S, x, y) < 120) continue;
-    S.springs.push({ id: S.nextId++, c, x, y, big: rnd(S) < 0.35, dry: false });
+    const big = rnd(S) < 0.35;
+    const perennial = !S.river && S.springs.length < 3;
+    S.springs.push({ id: S.nextId++, c, x, y, big: big || perennial, perennial, dry: false });
+  }
+  // Lowland aquifers can feed springs where the coarse grid has few hillside cells.
+  const min = S.river ? 2 : 3;
+  while (S.springs.length < min) {
+    let c = -1, x, y, best = -Infinity;
+    for (let i = 0; i < N * N; i++) {
+      if (!'rfgm'.includes(S.ter[i])) continue;
+      const px = (i % N) * CS + 10, py = ((i / N) | 0) * CS + 10;
+      const spacing = Math.min(riverDist(S, px, py), ...S.springs.map(p => Math.hypot(p.x - px, p.y - py)));
+      const score = Math.min(spacing, 350) - Math.hypot(px - S.isle.x, py - S.isle.y) * 0.3 + (S.ter[i] === 'r' ? 30 : 0);
+      if (score <= best || spacing < 140) continue;
+      best = score; c = i; x = px; y = py;
+    }
+    if (c < 0) break;
+    S.springs.push({ id: S.nextId++, c, x, y, big: true, perennial: !S.river, dry: false });
   }
 }
-function wellOk(S, x, y) { const t = S.ter[cellAt(x, y)], rd = riverDist(S, x, y); return t === 'r' || rd < 160 ? 0.95 : t === 'g' ? 0.6 : t === 'f' ? 0.55 : 0.25; }
+function wellOk(S, x, y) { const t = S.ter[cellAt(x, y)], rd = riverDist(S, x, y); return t === 'r' || t === 'm' || rd < 160 ? 0.95 : t === 'g' ? 0.6 : t === 'f' ? 0.55 : 0.25; }
 function waterSrc(S, g) {
   const o = g.home; let best = null, bd = 1e9;
   if (g.well && !g.well.dry) { best = { x: g.well.x, y: g.well.y, kind: 'well' }; bd = Math.hypot(g.well.x - o.x, g.well.y - o.y); }
@@ -2486,8 +2629,8 @@ function waterSrc(S, g) {
   return best;
 }
 function waterMonth(S) {
-  const yr = Math.floor(S.tick / 360), dr = S.tick < (S.drought || 0) && seasonOf(S.tick) >= 1;
-  for (const sp of S.springs || []) { const was = sp.dry; sp.dry = dr && !sp.big ? true : dr && sp.big ? sp.dry || rnd(S) < 0.08 : false; if (!dr) sp.dry = false; sp.justDried = !was && sp.dry; }
+  const yr = Math.floor(S.tick / 360), dr = S.tick < (S.drought || 0) && seasonOf(S.tick, S.climate) >= 1;
+  for (const sp of S.springs || []) { const was = sp.dry; sp.dry = dr && !sp.perennial && (!sp.big || sp.dry || rnd(S) < 0.08); if (!dr) sp.dry = false; sp.justDried = !was && sp.dry; }
   for (const g of S.groups) {
     if (!g.home || g.dead) continue;
     if (g.well) g.well.dry = dr && g.well.depth < 1 && (g.well.dryRoll = (g.well.dryRoll === undefined ? rnd(S) : g.well.dryRoll)) < 0.45;
@@ -2503,7 +2646,7 @@ function waterMonth(S) {
     if (g.wNeed > 0 && (g.wGot || 0) < g.wNeed) g.wShort = (g.wShort || 0) + 1; else g.wShort = 0;
     // wells
     const L = S._a.get(g.leader);
-    if (!g.site && !g.well && L && n >= 5 && g.wd > 110 && g.wood >= 4 && (g.wTry || 0) < S.tick && seasonOf(S.tick) !== 0) {
+    if (!g.site && !g.well && L && n >= 5 && g.wd > 110 && g.wood >= 4 && (g.wTry || 0) < S.tick && seasonOf(S.tick, S.climate) !== 0) {
       const site = specialSpot(S, g, 'well');
       if (beginSite(S, g, site, 4)) g.wTry = S.tick + 360 * 4;
     }
@@ -2513,9 +2656,13 @@ function waterMonth(S) {
 }
 function droughtYear(S) {
   if (S.tick < (S.drought || 0)) return;
-  if (rnd(S) < 0.07) {
+  if (rnd(S) < (S.climate === 'south' ? 0.17 : 0.07)) {
     S.drought = S.tick + 360; S.stats.droughts = (S.stats.droughts || 0) + 1;
-    log(S, 'drought', 'Засушливый год: дождей нет, родники пересыхают', undefined, undefined, 30, { why: 'Малые родники уйдут до осени, мелкие колодцы тоже. Река обмелеет, броды станут безопаснее. Урожай упадёт втрое, а деревни у одного родника начнут ссориться из-за воды.' });
+    log(S, 'drought', 'Засушливый год: дождей нет, родники пересыхают', undefined, undefined, 30, { why: sent([
+      'Малые родники уйдут до осени, мелкие колодцы тоже',
+      S.river ? 'река обмелеет, броды станут безопаснее' : 'воду придётся носить от постоянных родников',
+      'урожай упадёт, а деревни у одного родника могут ссориться из-за воды'
+    ]) });
   }
 }
 
@@ -4878,9 +5025,11 @@ function step(S, plans) {
   advanceWeather(S);
   if (!S.wear) navInit(S);
   if (!S.springs) springsInit(S);
-  { const d = S.tick % 360, fr = d >= 12 && d < 78; if (fr !== S.frozen) { S.frozen = fr; S.navV++; } }
+  const day = S.tick % 360;
+  const frozen = S.climate === 'north' ? day >= 352 || day < 106 : day >= 12 && day < 78;
+  if (frozen !== S.frozen) { S.frozen = frozen; S.navV++; }
   const P = S.params;
-  const reg = 0.38 * (1.25 - P.scarcity) * (S.tick < S.drought ? 0.3 : 1) * (seasonOf(S.tick) === 0 ? 0.45 : 1.15);
+  const reg = 0.38 * (1.25 - P.scarcity) * (S.tick < S.drought ? 0.3 : 1) * (seasonOf(S.tick, S.climate) === 0 ? 0.45 : 1.15);
   const regF = 0.38 * (1.25 - P.scarcity) * 1.9;
   const regLand = reg * 1.25;
   for (const n of S.nodes) n.amt = Math.min(n.cap, n.amt + (n.kind === 'fish' ? regF : regLand));
@@ -5070,7 +5219,7 @@ function interact(S, a, b) {
 }
 
 function produce(S) {
-  const P = S.params, claims = new Map(), season = seasonOf(S.tick);
+  const P = S.params, claims = new Map(), season = seasonOf(S.tick, S.climate);
   const cropDrought = S.tick < S.drought ? 0.4 : 1;
   const cropScarcity = 1.2 - 0.5 * P.scarcity;
   const add = (n, c) => { if (!claims.has(n.id)) claims.set(n.id, { n, list: [] }); claims.get(n.id).list.push(c); };
@@ -5162,7 +5311,7 @@ function produce(S) {
 }
 
 function lifecycle(S) {
-  const dead = [], winter = seasonOf(S.tick) === 0;
+  const dead = [], winter = seasonOf(S.tick, S.climate) === 0;
   for (const a of S.agents) {
     a.age += 1 / 360;
     a.wealth -= a.age < 18 ? 0.025 : 0.033;
@@ -5237,7 +5386,7 @@ function monthly(S) {
     if (!a.group) { a.status += a.eff * 0.03; a.eff = 0; }
   }
   // the hungry scrape by: roots, shellfish, birds; and food flows from the rich
-  const seas = seasonOf(S.tick), dry = S.tick < (S.drought || 0), hungryAll = S.agents.filter(a => a.wealth < 1);
+  const seas = seasonOf(S.tick, S.climate), dry = S.tick < (S.drought || 0), hungryAll = S.agents.filter(a => a.wealth < 1);
   const crowdAt = {}; for (const a of hungryAll) { const k = (Math.floor(a.x / 100)) + ':' + Math.floor(a.y / 100); crowdAt[k] = (crowdAt[k] || 0) + 1; }
   for (const a of hungryAll) {
     const c = cellAt(a.x, a.y), t = S.ter[c], ci = c % N, cj = (c / N) | 0; let shore = false;
@@ -5446,7 +5595,7 @@ function groupMonth(S, g) {
     if (m.master) m.status += m.master === 'craft' ? 0.3 : 0.12;
   }
   L.eff = 0;
-  const hungry = mem.filter(m => m.wealth < 0).length, season = seasonOf(S.tick), yr = Math.floor(S.tick / 360);
+  const hungry = mem.filter(m => m.wealth < 0).length, season = seasonOf(S.tick, S.climate), yr = Math.floor(S.tick / 360);
   if (g.home && season === 0 && hungry >= 2 && g.famY !== yr) {
     g.famY = yr; g.trauma++; S.stats.famines = (S.stats.famines || 0) + 1;
     const cold = Math.max(0, n - g.houses.length * 4);
@@ -5465,7 +5614,7 @@ function groupMonth(S, g) {
     for (const m of cur) { const pay = 0.6; if (L.wealth > pay + 8) { L.wealth -= pay; m.wealth += pay; bump(m, L, 0.02); } else if (rnd(S) < 0.2) m.patron = null; }
   }
   // patrons and clients: the rich feed the hungry and collect obligation
-  if (seasonOf(S.tick) === 0 || g.treasury < n * 2) {
+  if (seasonOf(S.tick, S.climate) === 0 || g.treasury < n * 2) {
     const rich = mem.filter(m => m.wealth > 20 && m.coop > 0.25).sort((a, b) => b.wealth - a.wealth);
     if (rich.length) for (const m of mem) {
       if (m.wealth > 0.5 || m.patron) continue;
@@ -5988,7 +6137,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

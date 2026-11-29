@@ -4,12 +4,13 @@ const RAIN_CHANCE = [0.18, 0.29, 0.19, 0.31];
 
 function advanceWeather(S) {
   const w = S.weather ||= { rng: (S.rng ^ 0x149e63b5) | 0, stormDays: 0, seaOpenShare: 1, frostYear: -1 };
-  const day = S.tick % 360, season = seasonOf(S.tick), year = Math.floor(S.tick / 360);
+  const day = S.tick % 360, season = seasonOf(S.tick, S.climate), year = Math.floor(S.tick / 360);
   const draw = rnd(w);
   const drought = S.tick < S.drought;
   const storm = draw < STORM_CHANCE[season];
   const frost = !drought && !storm && season === 3 && day < 318 && draw > 0.992 && w.frostYear !== year;
-  const rain = !drought && !storm && !frost && draw < RAIN_CHANCE[season];
+  const rainChance = RAIN_CHANCE[season] * (S.climate === 'south' ? 0.78 : 1);
+  const rain = !drought && !storm && !frost && draw < rainChance;
   w.kind = storm ? 'storm' : drought ? 'drought' : frost ? 'frost' : rain ? 'rain' : 'clear';
   w.year = year;
   w.stormDays += Number(storm);

@@ -53,7 +53,7 @@ $('director').addEventListener('change', () => {
   if (!$('director').checked) directed = null;
   else considerDirection(projection?.events.find(e => watchedEvent(e, watchTarget())));
 });
-$('fork').addEventListener('click', () => { forkSnap = SIM.serialize(S); forkLabel = SIM.date(S.tick) + (S.minute ? ` · ${clockTime(S.minute)}` : ''); $('back').disabled = false; $('back').textContent = `Вернуться к ${forkLabel}`; });
+$('fork').addEventListener('click', () => { forkSnap = SIM.serialize(S); forkLabel = SIM.date(S.tick, S.climate) + (S.minute ? ` · ${clockTime(S.minute)}` : ''); $('back').disabled = false; $('back').textContent = `Вернуться к ${forkLabel}`; });
 $('back').addEventListener('click', () => {
   if (!forkSnap) return;
   const params = Object.assign({}, S.params);
@@ -63,7 +63,18 @@ $('back').addEventListener('click', () => {
   S.events.unshift({ id: S.evId, t: S.tick, type: 'fork', text: $('fly').checked ? 'Возврат к развилке. Шум перемешан: история может пойти иначе' : 'Возврат к развилке. Шум тот же: расхождения дадут только ваши вводные' });
   resetView();
 });
-$('reset').addEventListener('click', () => { world((Math.random() * 99999) | 0); intro(); });
+function startIsland(seed, setup, params) {
+  $('worldSetup').open = false;
+  world(seed, setup, params);
+  intro();
+}
+$('reset').addEventListener('click', () => startIsland(randomSeed()));
+$('repeatIsland').addEventListener('click', () => startIsland(S.seed, S.setup, S.startParams ?? S.params));
+startForm.addEventListener('submit', e => {
+  e.preventDefault();
+  const fields = new FormData(startForm);
+  startIsland(randomSeed(), startSetup(key => fields.get(key)));
+});
 document.querySelectorAll('[data-shock]').forEach(b => b.addEventListener('click', () => {
   SIM.shock(S, b.dataset.shock); mainRunner.reset(); routineWorld = null; projection = chronicle = directed = null; seenEv = S.evId || 0; ui(true);
   if (S.events[0] && S.events[0].type !== 'genesis') { focus(S.events[0], false); plate.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); }
@@ -169,15 +180,21 @@ function intro() {
     fly3D(landing.x1, landing.y1, true);
   }
   const box = $('focus'); box.style.setProperty('--c', C.slate);
-  box.innerHTML = `<em>Год 0</em><strong>После кораблекрушения</strong><p>Ночью шторм разбил корабль. К утру шлюпки прибило к берегам острова. Выжившие вынесли на сушу то, что удалось спасти. Теперь им нужно найти пресную воду и место для ночлега.</p><div class="acts"><button class="main" id="go">Смотреть</button></div>`;
+  const arrival = S.events.find(event => event.type === 'boat' && event.first);
+  const opening = arrival?.why || 'Первые поселенцы ищут пресную воду и место для ночлега.';
+  box.innerHTML = `<em>Год 0</em><strong>Первая высадка</strong><p>${esc(opening)}</p><div class="acts"><button class="main" id="go">Смотреть</button></div>`;
   box.hidden = false;
   $('go').onclick = () => { introOpen = false; box.hidden = true; islandCamera(); lastStop = performance.now(); playing = true; syncPlay(); };
 }
 function start(data) {
   readColors(); sizeCanvas();
   let restored = false;
-  if (data && data.w) { try { S = SIM.restore(data.w); resetView(); restored = true; } catch (e) { world(2026); } }
-  else world(2026);
+  const link = linkedWorld();
+  if (link) world(link.seed, link.setup, link.params);
+  else if (data?.w) {
+    try { S = SIM.restore(data.w); resetView(); restored = true; }
+    catch (e) { world(randomSeed()); }
+  } else world(randomSeed());
   if (restored && (S.minute > 0 || data.mode)) {
     viewMode = Object.hasOwn(MODE_DAY_MS, data.mode) ? data.mode : 'scene';
     document.querySelector(`input[name=sp][value="${viewMode}"]`).checked = true;
@@ -185,7 +202,7 @@ function start(data) {
     playing = false;
     syncPlay();
   }
-  if (data && data.fork) { forkSnap = data.fork; forkLabel = data.forkLabel || ''; $('back').disabled = false; $('back').textContent = `Вернуться к ${forkLabel}`; }
+  if (restored && data?.fork) { forkSnap = data.fork; forkLabel = data.forkLabel || ''; $('back').disabled = false; $('back').textContent = `Вернуться к ${forkLabel}`; }
   window.claude?.hot?.snapshot?.(() => ({ w: SIM.serialize(S), fork: forkSnap, forkLabel, mode: viewMode, director: $('director').checked }));
   if (!restored) intro();
   set3D(true);
