@@ -68,8 +68,14 @@ function settleBoat(S, g, band, home, ev) {
   g.cult = Object.assign({}, home.cult, { from: Object.assign({}, home.cult.from) });
   for (const k of CULT_KEYS) if (!g.cult.from[k] || g.cult.from[k].how === 'own') g.cult.from[k] = { how: 'homeland', from: home.name, t: S.tick };
   // exiles bring their faith; it has no shrine yet
-  if (o.faith && !home.faith) { S.faiths = S.faiths || {}; const id = 'f' + (Object.keys(S.faiths).length + 1); S.faiths[id] = { name: `вера родины ${home.name}`, base: 'культ Предков', hue: (g.hue + 180) % 360, founded: S.tick, by: g.id, usury: 'ban' }; home.faith = id; }
-  if (home.faith) g.faith = home.faith;
+  // every homeland brings its faith (В1); the exiles' is zealous and taught, the others' takes its character from the band
+  if (!home.faith) {
+    S.faiths = S.faiths || {}; const id = 'f' + (Object.keys(S.faiths).length + 1);
+    S.faiths[id] = Object.assign({ name: `${o.faith ? 'вера изгнанников' : 'вера предков'} с родины ${home.name}`, base: 'культ Предков', hue: (g.hue + 180) % 360, founded: S.tick, by: g.id, usury: o.faith ? 'ban' : hash01(home.id * 11) < 0.4 ? 'ban' : 'ok', homeland: home.id },
+      o.faith ? { zeal: 'zealous', stance: 'reserved', mode: 'doctrine' } : home.origin === 'refugees' ? Object.assign(faithCharacter(S, g, S._a.get(g.leader)), { stance: hash01(home.id * 3) < 0.6 ? 'hostile' : 'reserved', mode: 'rites' }) : faithCharacter(S, g, S._a.get(g.leader)));
+    home.faith = id;
+  }
+  if (home.faith) villageConvert(S, g, home.faith);
   remember(S, g, { ev: ev.id, kind: 'origin', tone: o.memory.tone, w: o.memory.w, what: o.memory.what, hero: g.leader, how: 'landing', from: home.name, sub: 'crossing' });
   S.stats['origin_' + home.origin] = (S.stats['origin_' + home.origin] || 0) + 1;
 }

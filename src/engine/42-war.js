@@ -168,7 +168,7 @@ function battle(S, w, A, B, band) {
   for (const m of deadA.concat(deadB)) removeAgent(S, m, 'war');
   if (conquer && !A.dead && !B.dead) {
     B.lord = A.id; B.tribRate = 0.02; S.stats.conquests++; // about a fifth of the store a year, not the store itself
-    if (A.faith && B.faith !== A.faith && rnd(S) < 0.4) B.faith = A.faith;
+    if (A.faith && B.faith !== A.faith && rnd(S) < 0.4) villageConvert(S, B, A.faith);
     const LA2 = S._a.get(A.leader), LB2 = S._a.get(B.leader);
     const cqe = log(S, 'conquest', `«${B.name}» становится данником «${A.name}»`, B.home.x, B.home.y, A.hue, { why: `Перевес нападавших в ${ratio.toFixed(1)} раза, и ${LA2 ? LA2.name : 'вождь'} решает не грабить, а подчинить. Теперь «${B.name}» каждый месяц отдаёт восьмую часть еды и десятую часть орудий. Держится это на страхе: как только данник окрепнет, он попробует восстать.`, who: [LA2 && LA2.id, LB2 && LB2.id].filter(Boolean), gs: [A.id, B.id] });
     instMark(S, B, cqe.id); instMark(S, A, cqe.id);

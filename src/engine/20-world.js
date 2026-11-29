@@ -193,7 +193,7 @@ function succession(S, g, why, old) {
       return;
     }
   }
-  const pw = m => m.status * (0.5 + m.ambition) * (m.job === 'pray' ? 1.6 : 1);
+  const pw = m => m.status * (0.5 + m.ambition) * (m.job === 'pray' ? priestWeight(S, g) : 1); // В1: the priest's weight by the zeal of the faith
   const cands = mem.slice().sort((a, b) => pw(b) - pw(a)).slice(0, 3);
   // the dead leader's heir always stands: his eldest grown child, else the eldest of his line (the big man's son, Sahlins)
   const hc = old && (mem.filter(m => (m.father === old.id || m.mother === old.id) && m.age >= 18).sort((a, b) => b.age - a.age)[0] || mem.filter(m => m !== old && m.age >= 25 && linOf(S, m) === linOf(S, old)).sort((a, b) => b.age - a.age)[0]);
@@ -202,7 +202,7 @@ function succession(S, g, why, old) {
   const backers = new Map(cands.map(c => [c.id, []]));
   for (const m of mem) {
     let best = cands[0], bv = -9;
-    for (const c of cands) { const v = (c.id === m.id ? 0.4 : (m.trust[c.id] || 0)) + c.status * 0.01 + 0.25 * (c.rep || 0) + (kin(m, c) ? 0.3 : 0) + linPull(S, m, c) + (linOf(S, c) === g.foundLin ? 0.15 : 0) + (m.patron === c.id ? 0.4 : 0) + (c === hc ? 0.15 + 0.3 * (g.legit || 0.5) : 0) - (tyrantLine(S, g, c) ? 0.25 : 0) + 0.5 * bondW(m, c); if (v > bv) { bv = v; best = c; } }
+    for (const c of cands) { const v = priestVote(S, g, m, c) + (c.id === m.id ? 0.4 : (m.trust[c.id] || 0)) + c.status * 0.01 + 0.25 * (c.rep || 0) + (kin(m, c) ? 0.3 : 0) + linPull(S, m, c) + (linOf(S, c) === g.foundLin ? 0.15 : 0) + (m.patron === c.id ? 0.4 : 0) + (c === hc ? 0.15 + 0.3 * (g.legit || 0.5) : 0) - (tyrantLine(S, g, c) ? 0.25 : 0) + 0.5 * bondW(m, c); if (v > bv) { bv = v; best = c; } }
     votes.set(best.id, votes.get(best.id) + (m.age > 55 ? 1.5 : 1));
     if (m !== best) backers.get(best.id).push(m);
   }
