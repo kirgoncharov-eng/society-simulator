@@ -87,6 +87,15 @@ function vhMyths(h) {
 }
 // К3: the culture of the village — each trait in words and where it came from; the people it belongs to; newcomers
 const CULT_HOW = { homeland: 'с родины', own: 'своё с основания', mother: 'от деревни-матери', apart: 'назло деревне-матери, после раскола', borrowed: 'переняли у соседей', migrants: 'от пришлых', enemy: 'чтобы не походить на врагов', new: 'новый обычай' };
+// В1: the village's faith, its character, its priest and its unbelievers
+function vhFaith(g) {
+  const f = g.faith && S.faiths && S.faiths[g.faith]; if (!f) return '';
+  const P = g.members.map(id => S._a.get(id)).find(m => m && m.job === 'pray');
+  const other = {}; for (const id of g.members) { const a = S._a.get(id); if (a && a.age >= 16 && a.faith && a.faith !== g.faith) other[a.faith] = (other[a.faith] || 0) + 1; }
+  const ch = f.zeal ? `вера ${SIM.FAITH_CHAR.zeal.words[f.zeal]}, ${SIM.FAITH_CHAR.stance.words[f.stance]}, ${SIM.FAITH_CHAR.mode.words[f.mode]}` : '';
+  const priest = f.zeal === 'fanatic' ? 'слово жреца здесь выше слова вождя' : f.zeal === 'zealous' ? 'жрец может осудить вождя' : 'жрец благословляет и советует';
+  return `<p><b>Вера:</b> ${esc(f.name)}${ch ? ` — ${esc(ch)}` : ''}. ${P ? `Жрец — ${esc(P.name)}: ${priest}.` : 'Жреца нет.'}${g.priestRule ? ' Деревней правит бывший жрец.' : ''}${Object.keys(other).length ? ` Иноверцы: ${Object.entries(other).map(([fid, n]) => `${esc((S.faiths[fid] || {}).name || '?')} — ${n}`).join(', ')}.` : ''}</p>`;
+}
 function vhCulture(gid) {
   const g = S._g.get(gid), c = g && g.cult; if (!c) return '';
   const p = g.people && (S.peoples || []).find(x => x.id === g.people);
@@ -96,7 +105,7 @@ function vhCulture(gid) {
   });
   const by = {}; for (const id of g.members) { const a = S._a.get(id); if (a && a.age >= 16 && a.home0 && a.home0.g !== g.id) by[a.home0.name] = (by[a.home0.name] || 0) + 1; }
   const nb = Object.entries(by).sort((x, y) => y[1] - x[1]).slice(0, 3);
-  return `<h4>Культура</h4><p>${p ? `Народ: <b>${esc(p.self)}</b> — так они зовут себя; соседи зовут их ${esc(p.exo)}. Деревни народа: ${p.villages.map(id => S._g.get(id)).filter(Boolean).map(v => `«${esc(v.name)}»`).join(', ')}.` : 'Своего народа у деревни нет: ни с кем из соседей у неё нет общего знака и обычаев.'}</p>
+  return `<h4>Культура</h4>${vhFaith(g)}<p>${p ? `Народ: <b>${esc(p.self)}</b> — так они зовут себя; соседи зовут их ${esc(p.exo)}. Деревни народа: ${p.villages.map(id => S._g.get(id)).filter(Boolean).map(v => `«${esc(v.name)}»`).join(', ')}.` : 'Своего народа у деревни нет: ни с кем из соседей у неё нет общего знака и обычаев.'}</p>
     <ul class="vh-turns">${rows.join('')}</ul>${nb.length ? `<p class="who">Пришлые взрослые: ${nb.map(([n, k]) => `из «${esc(n)}» — ${k}`).join(', ')}.</p>` : ''}`;
 }
 function villageHistoryHtml(gid) {

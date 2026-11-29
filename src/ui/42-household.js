@@ -61,6 +61,14 @@ function yardHtml(a) {
 }
 
 // К1: what an old person saw with their own eyes and the village still remembers
+// В1: the person's faith and devotion; an unbeliever in this village is told so
+function faithTxt(a, g) {
+  const f = a.faith && S.faiths && S.faiths[a.faith]; if (!f) return '';
+  const ch = f.zeal ? ` (${SIM.FAITH_CHAR.zeal.words[f.zeal]}, ${SIM.FAITH_CHAR.stance.words[f.stance]})` : '';
+  const pi = a.piety === undefined ? '' : a.piety > 0.75 ? `, ${a.sex === 'f' ? 'верует горячо' : 'верует горячо'}` : a.piety > 0.4 ? ', верует' : ', верует по привычке';
+  const odd = g && g.faith && a.faith !== g.faith ? `; в «${esc(g.name)}» ${a.sex === 'f' ? 'иноверка' : 'иноверец'}` : '';
+  return `<p class="rel">Вера: ${esc(f.name)}${esc(ch)}${pi}${a.job === 'pray' ? ' — жрец' : ''}${odd}.</p>`;
+}
 function homeTxt(a, g) {
   if (!a.home0 || !g || a.home0.g === g.id) return '';
   const p0 = a.home0.people && (S.peoples || []).find(p => p.id === a.home0.people), pg = g.people && (S.peoples || []).find(p => p.id === g.people);

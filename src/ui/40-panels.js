@@ -196,6 +196,7 @@ function card() {
   ${famTxt(a, g, L)}
   ${houseTxt(a)}
   ${homeTxt(a, g)}
+  ${faithTxt(a, g)}
   ${witnessTxt(a, g)}
   ${yardHtml(a)}
   ${a._day ? `<p class="rel">${esc(SIM.dayWords(a))}</p>` : ''}
