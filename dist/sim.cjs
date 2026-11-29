@@ -1353,7 +1353,7 @@ function finishSite(S, g) {
     const why0 = sent([g.famY !== undefined ? 'голодные зимы' : '', g.warsLost ? 'проигранные битвы' : '', 'люди ищут смысл в бедах', 'святилище утешает: обиды копятся на треть медленнее, а власть вождя кажется законнее', 'жрец кормится подношениями']);
     if (!g.faith && partner && rnd(S) < 0.6) {
       villageConvert(S, g, partner.faith); const fn = S.faiths[g.faith];
-      log(S, 'faith', `«${g.name}» ставит святилище и принимает ${fn.name} от соседей из «${partner.name}»`, st.x, st.y, fn.hue, { why: why0, gs: [g.id, partner.id] });
+      log(S, 'faith', `«${g.name}» ставит святилище и принимает ${faithCase(fn, 'acc')} от соседей из «${partner.name}»`, st.x, st.y, fn.hue, { why: why0, gs: [g.id, partner.id] });
     } else if (!g.faith) {
       const nearRiver = riverDist(S, g.home.x, g.home.y) < 120, h = nearestHill(S, g.home), fc = nearestForest(S, g.home);
       const kind = nearRiver ? 'культ Реки' : h.d < 150 ? 'культ Горы' : fc !== null && Math.hypot((fc % N) * CS - g.home.x, Math.floor(fc / N) * CS - g.home.y) < 80 ? 'культ Леса' : (g.warsWon > g.warsLost ? 'культ Огня' : 'культ Предков');
@@ -1930,7 +1930,7 @@ function caravans(S) {
         if (F.faith && T.faith !== F.faith && rnd(S) < (T.faith ? 0.04 : 0.15)) {
           const old = T.faith, fn = S.faiths[F.faith];
           villageConvert(S, T, F.faith);
-          if (fn) log(S, 'faith', `«${T.name}» ${old ? 'меняет веру и принимает' : 'принимает'} ${fn.name} от торговых партнёров из «${F.name}»`, T.home.x, T.home.y, fn.hue, { why: sent([`купцы годами ходят между деревнями`, old ? `прежняя вера «${T.name}» слабее: соседи и партнёры молятся иначе` : 'своей веры у деревни не было', 'общая вера растит доверие и гасит вражду между единоверцами']), gs: [T.id, F.id] });
+          if (fn) log(S, 'faith', `«${T.name}» ${old ? 'меняет веру и принимает' : 'принимает'} ${faithCase(fn, 'acc')} от торговых партнёров из «${F.name}»`, T.home.x, T.home.y, fn.hue, { why: sent([`купцы годами ходят между деревнями`, old ? `прежняя вера «${T.name}» слабее: соседи и партнёры молятся иначе` : 'своей веры у деревни не было', 'общая вера растит доверие и гасит вражду между единоверцами']), gs: [T.id, F.id] });
           break;
         }
       }
@@ -4090,6 +4090,9 @@ const FAITH_CHAR = {
 };
 const ZEAL_N = { warm: 0, zealous: 1, fanatic: 2 };
 const faithOf = (S, id) => id && S.faiths && S.faiths[id];
+// a faith's name in the case a sentence needs: the first word («вера», «культ») is declined, the rest stays as it is
+const FAITH_HEAD = { 'вера': { gen: 'веры', dat: 'вере', acc: 'веру', ins: 'верой', pre: 'вере' }, 'культ': { gen: 'культа', dat: 'культу', acc: 'культ', ins: 'культом', pre: 'культе' } };
+function faithCase(f, c) { const n = (f && f.name) || ''; const i = n.indexOf(' '), head = i < 0 ? n : n.slice(0, i), forms = FAITH_HEAD[head.toLowerCase()]; return forms && forms[c] ? forms[c] + (i < 0 ? '' : n.slice(i)) : n; }
 // the character of a newborn faith: hardship and a hard leader make it fervent; a people proud of honour and a lost war make
 // it hostile to strangers; a small village keeps rare strong rites, a big one teaches
 function faithCharacter(S, g, L) {
@@ -4105,7 +4108,7 @@ function joinFaith(S, a, fid, how, ev) {
   if (!a || a.faith === fid) return;
   const had = a.faith; a.faith = fid;
   if (a.piety === undefined) a.piety = 0.3 + hash01(a.id * 7) * 0.5;
-  if (had && fid) { const f = faithOf(S, fid); bio(S, a, 'faith', `Принимает ${f ? f.name : 'новую веру'}${how === 'pressure' ? ': в деревне иноверцу живётся тяжело' : how === 'village' ? ' вместе со своей деревней' : ''}`, ev); a.piety = Math.max(0.2, a.piety * 0.7); }
+  if (had && fid) { const f = faithOf(S, fid); bio(S, a, 'faith', `Принимает ${f ? faithCase(f, 'acc') : 'новую веру'}${how === 'pressure' ? ': в деревне иноверцу живётся тяжело' : how === 'village' ? ' вместе со своей деревней' : ''}`, ev); a.piety = Math.max(0.2, a.piety * 0.7); }
 }
 // a whole village turns to a faith: most follow, the devout of the old faith may stay as they are
 function villageConvert(S, g, fid, ev) {
@@ -4123,7 +4126,7 @@ function faithYear(S) {
     if (top && top[0] !== g.faith && top[1] > adults.length / 2) {
       const old = faithOf(S, g.faith), nf = faithOf(S, top[0]);
       g.faith = top[0];
-      if (old && nf) log(S, 'faith', `В «${g.name}» теперь больше тех, кто держится ${nf.name}, чем веры ${old.name}`, g.home.x, g.home.y, nf.hue, { why: 'иноверцев в деревне стало больше половины', gs: [g.id] });
+      if (old && nf) log(S, 'faith', `В «${g.name}» теперь больше тех, кто держится ${faithCase(nf, 'gen')}, чем ${faithCase(old, 'gen')}`, g.home.x, g.home.y, nf.hue, { why: 'иноверцев в деревне стало больше половины', gs: [g.id] });
     }
     const f = faithOf(S, g.faith); if (!f) continue;
     giveCharacter(S, f, g);
@@ -4203,7 +4206,7 @@ function heroCults(S, g) {
     y.cult = true; p.sacred = g.faith; p.hero = y.heroName; p.heroLin = y.claimLin || y.heroLin || null; p.cultSince = S.tick;
     (f.saints || (f.saints = [])).push({ hero: y.heroName, place: p.id, g: g.id, t: S.tick, ev: y.ev });
     S.stats.heroCults = (S.stats.heroCults || 0) + 1;
-    const ev = log(S, 'faith', `В «${g.name}» начинают почитать ${y.heroName}: ${p.name} — теперь святое место ${f.name}`, p.x, p.y, f.hue, { why: sent([y.step >= 2 ? `о ${y.heroName} рассказывают уже второе поколение` : `${y.heroName} ${y.heroSex === 'f' ? 'основала' : 'основал'} деревню, и о ${y.heroSex === 'f' ? 'ней' : 'нём'} уже рассказывают предания`, y.text, 'кто почитает героя, тот приходит к его могиле']), gs: [g.id], causes: [y.born || y.ev].filter(Boolean), first: !S.firstCult });
+    const ev = log(S, 'faith', `В «${g.name}» начинают почитать ${y.heroName}: ${p.name} — теперь святое место ${faithCase(f, 'gen')}`, p.x, p.y, f.hue, { why: sent([y.step >= 2 ? `о ${y.heroName} рассказывают уже второе поколение` : `${y.heroName} ${y.heroSex === 'f' ? 'основала' : 'основал'} деревню, и о ${y.heroSex === 'f' ? 'ней' : 'нём'} уже рассказывают предания`, y.text, 'кто почитает героя, тот приходит к его могиле']), gs: [g.id], causes: [y.born || y.ev].filter(Boolean), first: !S.firstCult });
     S.firstCult = true; p.cultEv = ev.id;
   }
 }
@@ -4282,7 +4285,7 @@ function faithMoves(S) {
         S.stats.missions = (S.stats.missions || 0) + 1; S.stats.missionConverts = (S.stats.missionConverts || 0) + won.length;
         const TL = S._a.get(T.leader);
         if (TL && (TL.piety || 0) < 0.35 && TL.coop > 0.55 && hash01(TL.id + S.tick) < 0.3) { joinFaith(S, TL, g.faith, 'mission'); }
-        note(S, 'faith', `${P.name} приходит в «${T.name}» проповедовать ${f.name}${won.length ? `: ${won.length} ${pl(won.length, 'человек принимает', 'человека принимают', 'человек принимают')} новую веру` : ', но его не слушают'}`, T.home.x, T.home.y, f.hue, { who: [P.id], gs: [T.id, g.id], why: `${f.name} — вера ${FAITH_CHAR.zeal.words[f.zeal]}, держится на учении: её несут к соседям` });
+        note(S, 'faith', `${P.name} приходит в «${T.name}» проповедовать ${faithCase(f, 'acc')}${won.length ? `: ${won.length} ${pl(won.length, 'человек принимает', 'человека принимают', 'человек принимают')} новую веру` : ', но его не слушают'}`, T.home.x, T.home.y, f.hue, { who: [P.id], gs: [T.id, g.id], why: `${f.name} — вера ${FAITH_CHAR.zeal.words[f.zeal]}, держится на учении: её несут к соседям` });
       }
     }
     // a schism: a village more devout than its faith, or whose priest lost to the leader, breaks off a hotter branch;
@@ -4295,7 +4298,7 @@ function faithMoves(S) {
       const nid = branchFaith(S, f, g, hot), nf = S.faiths[nid];
       villageConvert(S, g, nid);
       S.stats.schismsFaith = (S.stats.schismsFaith || 0) + 1;
-      const ev = log(S, 'faith', `Раскол веры: «${g.name}» откалывается от ${f.name} — теперь у неё своя ${nf.name}`, g.home.x, g.home.y, nf.hue, { why: sent([hot ? (lost ? 'жрец проиграл спор с вождём, и самые набожные пошли за жрецом' : 'деревня горячее в вере, чем её единоверцы') : 'деревня остыла и держится старины, не желая прежнего рвения', `новая ветвь ${FAITH_CHAR.zeal.words[nf.zeal]}`]), gs: [g.id] });
+      const ev = log(S, 'faith', `Раскол веры: «${g.name}» откалывается от ${faithCase(f, 'gen')} — теперь у неё своя ${nf.name}`, g.home.x, g.home.y, nf.hue, { why: sent([hot ? (lost ? 'жрец проиграл спор с вождём, и самые набожные пошли за жрецом' : 'деревня горячее в вере, чем её единоверцы') : 'деревня остыла и держится старины, не желая прежнего рвения', `новая ветвь ${FAITH_CHAR.zeal.words[nf.zeal]}`]), gs: [g.id] });
       for (const o of vs) if (o !== g && o.faith === f.id) for (const id of o.members) { const a = S._a.get(id); if (a && hot && (a.piety || 0) > 0.8 && hash01(a.id + S.tick) < 0.2) joinFaith(S, a, nid, 'schism', ev.id); }
       for (const o of vs) if (o !== g && (o.faith === f.id)) S.hostility[key(g.id, o.id)] = Math.max(S.hostility[key(g.id, o.id)] || 0, f.stance === 'hostile' ? 0.6 : 0.3);
     }
@@ -4309,7 +4312,7 @@ function convertForAlliance(S, g, ally, ev) {
   const f = faithOf(S, ally.faith);
   joinFaith(S, L, ally.faith, 'alliance', ev);
   S.stats.rulerConverts = (S.stats.rulerConverts || 0) + 1;
-  log(S, 'faith', `Вождь ${L.name} принимает ${f.name} ради союза с «${ally.name}»`, g.home ? g.home.x : g.cx, g.home ? g.home.y : g.cy, f.hue, { why: sent(['в вере вождь не горяч, а сильный сосед нужен', 'деревня может пойти за ним — или осудить его']), who: [L.id], gs: [g.id, ally.id], causes: ev ? [ev] : undefined });
+  log(S, 'faith', `Вождь ${L.name} принимает ${faithCase(f, 'acc')} ради союза с «${ally.name}»`, g.home ? g.home.x : g.cx, g.home ? g.home.y : g.cy, f.hue, { why: sent(['в вере вождь не горяч, а сильный сосед нужен', 'деревня может пойти за ним — или осудить его']), who: [L.id], gs: [g.id, ally.id], causes: ev ? [ev] : undefined });
 }
 // how much a faith makes a war on unbelievers worthwhile, and the words for it
 function holyWar(S, A, B) {
