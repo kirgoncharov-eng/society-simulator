@@ -1,0 +1,4 @@
+interface:
+  display_name: "Плейтест наблюдателя"
+  short_description: "Проверка живых историй в Лаборатории обществ"
+  default_prompt: "Используй $observer-playtest и проверь, могу ли я проследить историю семьи на острове."
