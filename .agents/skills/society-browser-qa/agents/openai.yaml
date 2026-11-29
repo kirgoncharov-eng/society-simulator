@@ -1,0 +1,4 @@
+interface:
+  display_name: "Браузерная проверка игры"
+  short_description: "Проверка карты, управления и опубликованной сборки"
+  default_prompt: "Используй $society-browser-qa и проверь затронутый игровой путь в браузере."
