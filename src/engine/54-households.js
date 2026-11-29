@@ -73,7 +73,7 @@ function householdsMonth(S) {
     }
     for (const [k, ms] of homeless) {
       const H = S._a.get(k);
-      let h = settled(ms) ? live.find(x => !owned.has(x.id) && !x.owner) : null;
+      let h = settled(ms) ? live.find(x => !owned.has(x.id) && !x.owner && x.forH === H.id) || live.find(x => !owned.has(x.id) && !x.owner) : null;
       if (h) {
         owned.add(h.id); h.owner = H.id; h.oname = H.name; h.emptyT = null;
         const sp = H.spouse && S._a.get(H.spouse); h.spouseOf = sp ? sp.id : null;
@@ -93,6 +93,7 @@ function householdsMonth(S) {
     }
     // a house nobody has lived in for years falls into ruin
     for (const h of live) if (!h.owner && h.emptyT && S.tick - h.emptyT > 360 * 4 && !g.members.some(id => S._a.get(id).house === h.id)) { h.ruined = true; h.emptyT = null; }
+    yardsMonth(S, g, fam); // Б1: the house fits its family, ages, is mended and rebuilt
   }
 }
 // call from removeAgent: remember the owner's death so the heir's line can point to it

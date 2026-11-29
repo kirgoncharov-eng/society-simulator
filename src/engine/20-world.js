@@ -104,8 +104,10 @@ function leave(S, a, why) {
   a.car = null; a.war = null; a.load = 0; a.haul = false; a.lk = null;
   const g = S._g.get(a.group);
   if (g && g.land === 'private') {
-    const heir = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && (m.mother === a.id || m.father === a.id)).sort((x, y) => y.age - x.age)[0];
-    for (const f of g.fields) if (f.owner === a.id) f.owner = heir ? heir.id : (g.leader !== a.id ? g.leader : null);
+    // Б1: under a sharing custom the fields are split among the grown children, otherwise the eldest takes them
+    const hs = fieldHeirs(S, g, a); let i = 0;
+    for (const f of g.fields) if (f.owner === a.id) f.owner = hs.length ? hs[i++ % hs.length].id : (g.leader !== a.id ? g.leader : null);
+    if (hs.length > 1 && i > 1) yardStats(S).split++;
   }
   a.group = null; a.boss = null; a.role = null;
   if (!g) return;
@@ -121,7 +123,7 @@ function dissolve(S, g, silent) {
   if (S.arch && S.arch[g.id]) S.arch[g.id].end = S.tick;
   if (g.home) {
     S.ruins = S.ruins || [];
-    S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built }) => ({ x, y, angle, footprint, entrance, frontage, earth, built })), fields: g.fields.map(f => ({ x: f.x, y: f.y })), plan: g.plan || null, fortifications: g.fortifications });
+    S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built, kind }) => ({ x, y, angle, footprint, entrance, frontage, earth, built, kind })), fields: g.fields.map(f => ({ x: f.x, y: f.y })), plan: g.plan || null, fortifications: g.fortifications });
     if (g.fortifications?.length) S.wallV = (S.wallV || 0) + 1;
     if (S.ruins.length > 14) S.ruins.shift();
     for (const f of g.fields) delete S.occ[f.c];
