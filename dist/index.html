@@ -244,7 +244,34 @@ body.flat #cv:active{cursor:grabbing}
 .vh-more summary,.vh-open{cursor:pointer}
 .vh-open{margin:6px 0 10px;min-height:34px}
 
-/* Bottom Controls: Left Camera/Toggles & Right 4-Season Brass Medallion */
+/* Bottom Controls: Left Map Lenses, Camera/Toggles & Right 4-Season Brass Medallion */
+.lens-wrap{
+  position:fixed;left:16px;bottom:60px;z-index:28;
+  display:flex;flex-direction:column;align-items:flex-start;gap:6px;
+}
+.lens-dock{
+  display:inline-flex;align-items:center;gap:3px;padding:4px;border-radius:999px;
+  background:var(--glass);border:1px solid var(--brass-line);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--shadow);
+}
+.lens-dock button{
+  display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0 10px;
+  border-radius:999px;border:1px solid transparent;background:transparent;
+  color:var(--muted);font-size:12px;font-weight:500;
+}
+.lens-dock button svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.lens-dock button:hover{color:var(--ink);background:var(--hover);border-color:var(--brass-line)}
+.lens-dock button.on{background:var(--brass);color:var(--brass-ink);border-color:var(--brass);font-weight:600}
+.lens-legend{
+  display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:4px 11px;
+  border-radius:10px;background:var(--glass);border:1px solid var(--brass-line);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--shadow);
+  font-size:11.5px;color:var(--muted);
+}
+.lens-legend[hidden]{display:none}
+.lens-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.lens-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.lens-legend i.ln{width:14px;height:3px;border-radius:2px}
 .cam-dock{
   position:fixed;left:16px;bottom:16px;z-index:28;
   display:flex;align-items:center;gap:8px;padding:4px 10px;border-radius:12px;
@@ -297,7 +324,7 @@ body.flat #cv:active{cursor:grabbing}
   body:not(.exp):not(.atl) .stageband{position:fixed;inset:52px 0 0 0;padding:0;margin:0}
   body:not(.exp):not(.atl) .stageband .wrap{max-width:none;height:100%;margin:0}
   body:not(.exp):not(.atl) .panes{
-    position:fixed;left:14px;top:66px;bottom:68px;z-index:24;
+    position:fixed;left:14px;top:66px;bottom:112px;z-index:24;
     padding:0;pointer-events:none;display:flex;align-items:flex-start;gap:10px;
   }
   body:not(.exp):not(.atl) .panes>.wrap{display:flex;align-items:flex-start;gap:10px;max-width:none;height:100%;margin:0}
@@ -542,7 +569,8 @@ body.exp .solo,body.atl .solo{display:none !important}
   .cardbox{position:relative;top:auto;right:auto;width:auto;max-height:none;margin:10px 10px 0;box-shadow:none}
   .focus{position:relative;left:auto;bottom:auto;transform:none;width:auto;max-width:calc(100% - 20px);max-height:none;margin:10px 10px 0}
   .hud.tick{position:static;transform:none;max-width:none;margin:8px 10px 0;border-radius:10px;display:block;width:calc(100% - 20px)}
-  .cam-dock,.time-dock{position:static;width:calc(100% - 20px);margin:8px 10px 0;flex-wrap:wrap;justify-content:space-between;gap:8px}
+  .lens-wrap,.cam-dock,.time-dock{position:static;width:calc(100% - 20px);margin:8px 10px 0;flex-wrap:wrap;justify-content:space-between;gap:8px}
+  .lens-dock{flex-wrap:wrap;border-radius:12px}
   .time-strip{margin-bottom:0;flex:1;min-width:0;flex-wrap:wrap;border-radius:12px}
   .time-strip .seg{flex-wrap:wrap;border-radius:10px}
   .medallion-wrap{width:64px;height:64px}
@@ -691,7 +719,27 @@ body.exp .solo,body.atl .solo{display:none !important}
     <div class="focus" id="focus" hidden aria-live="polite"></div>
   </div>
 
-  <!-- Bottom-Left Camera & Observer Toggles -->
+  <!-- Bottom-Left Map Lenses (И2) & Camera Controls -->
+  <div class="lens-wrap hud-chrome" id="lensWrap">
+    <div class="lens-legend" id="lensLegend" hidden aria-live="polite"></div>
+    <div class="lens-dock" id="lensDock" role="radiogroup" aria-label="Линзы карты">
+      <button type="button" data-lens="world" class="on" aria-checked="true" role="radio" title="Обычный вид острова (клавиша 1)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span>Мир</span>
+      </button>
+      <button type="button" data-lens="water" aria-checked="false" role="radio" title="Вода: река, родники, колодцы, броды и путь водоносов (клавиша 2)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.8 6 11a6 6 0 1 1-12 0c0-4.2 6-11 6-11z"/></svg><span>Вода</span>
+      </button>
+      <button type="button" data-lens="realm" aria-checked="false" role="radio" title="Владения: границы, государства, дань и спорные межи (клавиша 3)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4.6-3 7.8-7 9-4-1.2-7-4.4-7-9V6l7-3z"/></svg><span>Владения</span>
+      </button>
+      <button type="button" data-lens="trade" aria-checked="false" role="radio" title="Торговля: пути, караваны, монета и богатые угодья (клавиша 4)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-5 4 4 7-8M15 8h5v5"/></svg><span>Торговля</span>
+      </button>
+      <button type="button" data-lens="bonds" aria-checked="false" role="radio" title="Связи: союзы, вражда, родство и личные связи людей (клавиша 5)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.3 10.9l7.4-3.8M8.3 13.1l7.4 3.8"/></svg><span>Связи</span>
+      </button>
+    </div>
+  </div>
   <div class="cam-dock hud-chrome">
     <div class="camera-tools" role="group" aria-label="Камера">
       <button type="button" id="camIsland">Весь остров</button>
@@ -9256,39 +9304,166 @@ function paintTerrain(res, W0 = S, out = terr) {
     let on = false; rv.forEach(p => { if (p[0] < -1000) { on = false; return; } if (on) t.lineTo(p[0], p[1]); else { t.moveTo(p[0], p[1]); on = true; } }); t.stroke();
   }
 }
-function paintOwn(W0, out, res) {
+/* ---------- И2: map lenses, organic territory borders, bond arcs and heraldic banners ---------- */
+let mapLens = 'world'; // 'world' | 'water' | 'realm' | 'trade' | 'bonds'
+const BOND_STYLE = {
+  enemy: { col: '#e56156', label: 'враг', w: 2.1, dash: [] },
+  love: { col: '#e67ea3', label: 'любовь', w: 2.2, dash: [] },
+  sworn: { col: '#59b3cf', label: 'побратим', w: 2.1, dash: [] },
+  rival: { col: '#e2a34f', label: 'соперник', w: 1.7, dash: [5, 4] },
+  debt: { col: '#deb366', label: 'долг', w: 1.7, dash: [3, 3] },
+  friend: { col: '#7ac087', label: 'друг', w: 1.7, dash: [] },
+  mentor: { col: '#a894d8', label: 'наставник', w: 1.5, dash: [4, 3] },
+  pupil: { col: '#a894d8', label: 'ученик', w: 1.5, dash: [4, 3] }
+};
+const GOOD_RU = { food: 'зерно', wood: 'лес', stone: 'камень', tools: 'орудия' };
+// deterministic subtle organic warp for grid boundary vertices — shared by adjacent cells so borders stay watertight
+function warpGridPt(vx, vy) {
+  if (vx <= 0 || vx >= 1000 || vy <= 0 || vy >= 1000) return [vx, vy];
+  const a = Math.sin(vx * 0.137 + vy * 0.071) * 3.4 + Math.cos(vx * 0.053 - vy * 0.119) * 1.8;
+  const b = Math.cos(vx * 0.097 + vy * 0.143) * 3.4 - Math.sin(vx * 0.067 - vy * 0.089) * 1.8;
+  return [vx + a, vy + b];
+}
+// trace closed loops from directed grid boundary edges and smooth corners with quadratic curves through edge midpoints
+function traceOrganicLoops(edges) {
+  const adj = new Map();
+  for (const [u, v] of edges) {
+    let list = adj.get(u);
+    if (!list) { list = []; adj.set(u, list); }
+    list.push(v);
+  }
+  const used = new Set(), loops = [];
+  for (const [u0, v0] of edges) {
+    const k0 = u0 * 2601 + v0;
+    if (used.has(k0)) continue;
+    const pts = [];
+    let u = u0, v = v0, guard = 0;
+    while (guard++ < 3000) {
+      used.add(u * 2601 + v);
+      const vx = (u % 51) * 20, vy = Math.floor(u / 51) * 20;
+      pts.push(warpGridPt(vx, vy));
+      if (v === u0) break;
+      const nexts = (adj.get(v) || []).filter(w => !used.has(v * 2601 + w));
+      if (!nexts.length) break;
+      let chosen = nexts[0];
+      if (nexts.length > 1) {
+        // prefer right turn at diagonal cell kisses to keep loops simple
+        const dx1 = (v % 51) - (u % 51), dy1 = Math.floor(v / 51) - Math.floor(u / 51);
+        for (const w of nexts) {
+          const dx2 = (w % 51) - (v % 51), dy2 = Math.floor(w / 51) - Math.floor(v / 51);
+          if (dx1 * dy2 - dy1 * dx2 > 0) { chosen = w; break; }
+        }
+      }
+      u = v; v = chosen;
+    }
+    if (pts.length >= 3) loops.push(pts);
+  }
+  const path = new Path2D();
+  for (const pts of loops) {
+    const n = pts.length;
+    const pLast = pts[n - 1], p0 = pts[0];
+    path.moveTo((pLast[0] + p0[0]) * 0.5, (pLast[1] + p0[1]) * 0.5);
+    for (let i = 0; i < n; i++) {
+      const a = pts[i], b = pts[(i + 1) % n];
+      path.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5);
+    }
+    path.closePath();
+  }
+  return path;
+}
+function buildOwnEdges(own, keyFn) {
+  const byKey = new Map();
+  const pushEdge = (k, u, v) => {
+    let arr = byKey.get(k);
+    if (!arr) { arr = []; byKey.set(k, arr); }
+    arr.push([u, v]);
+  };
+  for (let c = 0; c < own.length; c++) {
+    const k = keyFn(own[c]);
+    if (!k) continue;
+    const i = c % 50, j = (c / 50) | 0;
+    const tl = j * 51 + i, tr = tl + 1, bl = tl + 51, br = bl + 1;
+    if (j === 0 || keyFn(own[c - 50]) !== k) pushEdge(k, tl, tr);
+    if (i === 49 || keyFn(own[c + 1]) !== k) pushEdge(k, tr, br);
+    if (j === 49 || keyFn(own[c + 50]) !== k) pushEdge(k, br, bl);
+    if (i === 0 || keyFn(own[c - 1]) !== k) pushEdge(k, bl, tl);
+  }
+  const paths = new Map();
+  for (const [k, edges] of byKey) paths.set(k, traceOrganicLoops(edges));
+  return paths;
+}
+function paintOwn(W0, out, res, lens = 'world') {
   out.width = out.height = res;
   const t = out.getContext('2d'), q = res / 1000; t.setTransform(q, 0, 0, q, 0, 0);
   const own = W0.own; if (!own) return;
   const hue = new Map(W0.groups.map(g => [g.id, g.hue]));
-  const sid = new Map(W0.groups.map(g => [g.id, g.state || null])), shue = new Map((W0.states || []).map(s2 => [s2.id, s2.hue]));
+  const sid = new Map(W0.groups.map(g => [g.id, g.state || null]));
+  const shue = new Map((W0.states || []).map(s2 => [s2.id, s2.hue]));
   for (const g of W0.groups) if (g.state && shue.has(g.state)) hue.set(g.id, shue.get(g.state));
-  for (let c = 0; c < own.length; c++) { const o = own[c]; if (!o || !hue.has(o)) continue; t.fillStyle = hueC(hue.get(o), (C.dark ? .16 : .14) * (sid.get(o) ? 1.5 : 1)); t.fillRect((c % 50) * 20, Math.floor(c / 50) * 20, 20, 20); }
-  const sb = new Map(), inner = new Path2D();
-  const addS = (st, x1, y1, x2, y2) => { if (!sb.has(st)) sb.set(st, new Path2D()); const p = sb.get(st); p.moveTo(x1, y1); p.lineTo(x2, y2); };
+  const realm = lens === 'realm', quiet = lens === 'water' || lens === 'trade' || lens === 'bonds';
+  const fillA = realm ? (C.dark ? .23 : .20) : quiet ? (C.dark ? .06 : .05) : (C.dark ? .11 : .10);
+  const rimA = realm ? .36 : quiet ? .12 : .22;
+  const edgeA = realm ? .92 : quiet ? .38 : .76;
+
+  // 1. Organic territory polygons per village with soft watercolor fill + inner rim glow
+  const vPaths = buildOwnEdges(own, o => (o && hue.has(o)) ? o : 0);
+  t.lineJoin = 'round'; t.lineCap = 'round';
+  for (const [o, path] of vPaths) {
+    const h = hue.get(o), inSt = !!sid.get(o);
+    t.save();
+    t.clip(path);
+    t.fillStyle = hueC(h, fillA * (inSt ? 1.25 : 1));
+    t.fill(path);
+    // soft inner border rim clipped strictly inside the territory
+    t.strokeStyle = hueC(h, rimA, C.dark ? 4 : -10);
+    t.lineWidth = realm ? 12 : 9;
+    t.stroke(path);
+    t.strokeStyle = hueC(h, edgeA, C.dark ? 8 : -16);
+    t.lineWidth = inSt ? 1.4 : (realm ? 2.6 : 2.0);
+    t.stroke(path);
+    t.restore();
+  }
+
+  // 2. Unified organic borders for multi-village states (bold outer + inner rim)
+  const sPaths = buildOwnEdges(own, o => (o && sid.get(o) && shue.has(sid.get(o))) ? sid.get(o) : 0);
+  for (const [st, path] of sPaths) {
+    const h = shue.get(st);
+    t.save();
+    t.clip(path);
+    t.strokeStyle = hueC(h, realm ? .42 : .28, C.dark ? 8 : -12);
+    t.lineWidth = realm ? 15 : 11;
+    t.stroke(path);
+    t.restore();
+    t.strokeStyle = hueC(h, quiet ? .5 : .95, C.dark ? 10 : -18);
+    t.lineWidth = realm ? 3.4 : 2.6;
+    t.stroke(path);
+  }
+
+  // 3. Contested borders (two different independent owners touching) & subtle inner state borders
+  const hot = new Path2D(), inner = new Path2D();
+  const addSeg = (p, vx1, vy1, vx2, vy2) => {
+    const [x1, y1] = warpGridPt(vx1, vy1), [x2, y2] = warpGridPt(vx2, vy2);
+    p.moveTo(x1, y1); p.lineTo(x2, y2);
+  };
   for (let c = 0; c < own.length; c++) {
-    const o = own[c], i = c % 50, j = Math.floor(c / 50), x = i * 20, y = j * 20;
-    for (const [q, x1, y1, x2, y2] of [[i < 49 ? c + 1 : -1, x + 20, y, x + 20, y + 20], [j < 49 ? c + 50 : -1, x, y + 20, x + 20, y + 20]]) {
-      if (q < 0) continue; const p = own[q], so = o ? sid.get(o) : null, sp = p ? sid.get(p) : null;
-      if (so === sp && so && o !== p) { inner.moveTo(x1, y1); inner.lineTo(x2, y2); }
-      else if (so !== sp) { if (so) addS(so, x1, y1, x2, y2); if (sp) addS(sp, x1, y1, x2, y2); }
+    const o = own[c], i = c % 50, j = (c / 50) | 0, x = i * 20, y = j * 20;
+    for (const [qIdx, x1, y1, x2, y2] of [
+      [i < 49 ? c + 1 : -1, x + 20, y, x + 20, y + 20],
+      [j < 49 ? c + 50 : -1, x, y + 20, x + 20, y + 20]
+    ]) {
+      if (qIdx < 0) continue;
+      const p = own[qIdx];
+      if (!o || !p || o === p || !hue.has(o) || !hue.has(p)) continue;
+      const so = sid.get(o), sp = sid.get(p);
+      if (so && so === sp) addSeg(inner, x1, y1, x2, y2);
+      else addSeg(hot, x1, y1, x2, y2);
     }
   }
-  const segs = new Map(), hot = new Path2D();
-  const add = (o, x1, y1, x2, y2) => { if (!segs.has(o)) segs.set(o, new Path2D()); const p = segs.get(o); p.moveTo(x1, y1); p.lineTo(x2, y2); };
-  for (let c = 0; c < own.length; c++) {
-    const o = own[c], i = c % 50, j = Math.floor(c / 50), x = i * 20, y = j * 20;
-    const r = i < 49 ? own[c + 1] : 0, b = j < 49 ? own[c + 50] : 0;
-    const ss = (p1, p2) => p1 && p2 && sid.get(p1) && sid.get(p1) === sid.get(p2);
-    if (i < 49 && o !== r && !ss(o, r)) { if (o && r && hue.has(o) && hue.has(r)) { hot.moveTo(x + 20, y); hot.lineTo(x + 20, y + 20); } else if (o || r) add(o || r, x + 20, y, x + 20, y + 20); }
-    if (j < 49 && o !== b && !ss(o, b)) { if (o && b && hue.has(o) && hue.has(b)) { hot.moveTo(x, y + 20); hot.lineTo(x + 20, y + 20); } else if (o || b) add(o || b, x, y + 20, x + 20, y + 20); }
-    if (o && (i === 0 || i === 49 || j === 0 || j === 49)) { if (i === 0) add(o, x, y, x, y + 20); if (j === 0) add(o, x, y, x + 20, y); }
+  t.strokeStyle = rgba(C.bg, quiet ? .25 : .48); t.lineWidth = 1.1; t.setLineDash([3, 4]); t.stroke(inner);
+  if (!quiet) {
+    t.strokeStyle = rgba(C.red, realm ? .92 : .72); t.lineWidth = realm ? 2.5 : 1.9; t.setLineDash([6, 4]); t.stroke(hot);
   }
-  t.lineWidth = 1.6; t.lineCap = 'round';
-  for (const [o, p] of segs) { if (!hue.has(o)) continue; t.strokeStyle = hueC(hue.get(o), .85); t.stroke(p); }
-  t.strokeStyle = rgba(C.red, .85); t.lineWidth = 2.4; t.setLineDash([5, 3]); t.stroke(hot); t.setLineDash([]);
-  t.strokeStyle = rgba(C.bg, .55); t.lineWidth = 1; t.setLineDash([2, 3]); t.stroke(inner); t.setLineDash([]);
-  for (const [st, p] of sb) { if (!shue.has(st)) continue; t.strokeStyle = hueC(shue.get(st), 1, C.dark ? 6 : -18); t.lineWidth = 4; t.stroke(p); }
+  t.setLineDash([]);
 }
 function stateCenters(W0) {
   const own = W0.own, res = []; if (!own || !W0.states) return res;
@@ -9530,9 +9705,14 @@ function draw(now) {
     ctx.fillStyle = C.dark ? `rgba(190,215,240,${0.07 * cover})` : `rgba(255,255,255,${0.38 * cover})`;
     ctx.fillRect(0, 0, 1000, 1000);
   }
-  const ok2 = `${res}|${C.dark}|${Math.floor(S.tick / 30)}|${S.seed}|${S.groups.length}|${(S.states || []).map(s2 => s2.id + s2.members.length).join(',')}`;
-  if (ok2 !== ownKey) { paintOwn(S, ownCv, res); ownKey = ok2; }
+  const ok2 = `${res}|${C.dark}|${mapLens}|${Math.floor(S.tick / 30)}|${S.seed}|${S.groups.length}|${(S.states || []).map(s2 => s2.id + s2.members.length).join(',')}`;
+  if (ok2 !== ownKey) { paintOwn(S, ownCv, res, mapLens); ownKey = ok2; }
   if (S.own) ctx.drawImage(ownCv, 0, 0, 1000, 1000);
+  const lod = view.z < 1.35 ? 1 : view.z < 2.6 ? 2 : 3;
+  if (mapLens === 'bonds' || mapLens === 'water' || mapLens === 'trade') {
+    ctx.fillStyle = mapLens === 'bonds' ? 'rgba(8,14,22,.42)' : mapLens === 'water' ? 'rgba(8,18,30,.28)' : 'rgba(12,16,22,.24)';
+    ctx.fillRect(0, 0, 1000, 1000);
+  }
   const wheat = winter ? (C.dark ? '#4a3d2c' : '#c9b392') : season === 1 ? (C.dark ? '#3e5a2c' : '#b9d28b') : (C.dark ? '#8a7434' : '#ddbb5c');
   drawWater(ctx, S); drawNet(ctx, S); drawBoats(ctx, S); drawLife(ctx, S, now);
   for (const r of S.ruins || []) {
@@ -9603,37 +9783,45 @@ function draw(now) {
     if (g.workshop) workshopGlyph(g.workshop.x, g.workshop.y, fill, roof, false, g.members.some(id => { const m = S._a.get(id); return m && m.job === 'craft'; }), px, now);
     ctx.globalAlpha = 1;
   }
+  const showPolitics = mapLens === 'world' || mapLens === 'realm';
   for (const g of S.groups) {
     if (!g.home) continue;
     drawWall(g, px);
     drawBuildingSite(g.site, px);
     const lord = g.lord && S._g.get(g.lord);
-    if (lord && lord.home) {
-      ctx.strokeStyle = hueC(lord.hue, .9); ctx.lineWidth = px(2); ctx.setLineDash([px(1), px(4)]); ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(g.home.x, g.home.y); ctx.lineTo(lord.home.x, lord.home.y); ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
-      ctx.strokeStyle = hueC(lord.hue, .8); ctx.lineWidth = px(2.5); ctx.beginPath(); ctx.arc(g.home.x, g.home.y, 12, 0, 7); ctx.stroke();
+    if (showPolitics && lord && lord.home) {
+      ctx.strokeStyle = hueC(lord.hue, mapLens === 'realm' ? .95 : .85); ctx.lineWidth = px(mapLens === 'realm' ? 2.5 : 2); ctx.setLineDash([px(2), px(4)]); ctx.lineCap = 'round';
+      drawQuadArc(ctx, g.home.x, g.home.y, lord.home.x, lord.home.y, 0.14);
+      ctx.stroke(); ctx.setLineDash([]); ctx.lineCap = 'butt';
+      ctx.strokeStyle = hueC(lord.hue, .85); ctx.lineWidth = px(2.5); ctx.beginPath(); ctx.arc(g.home.x, g.home.y, 12, 0, 7); ctx.stroke();
     }
   }
-  for (const w of S.wars || []) {
-    const A = S._g.get(w.att), B = S._g.get(w.def); if (!A || !B || !A.home || !B.home) continue;
-    const from = w.phase === 'march' ? A.home : B.home, to = w.phase === 'march' ? B.home : A.home;
-    const col = w.phase === 'march' ? rgba(C.red, .85) : rgba(C.muted, .7);
-    ctx.strokeStyle = col; ctx.lineWidth = px(2.2); ctx.setLineDash([px(7), px(5)]);
-    ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke(); ctx.setLineDash([]);
-    const ang = Math.atan2(to.y - from.y, to.x - from.x), hx = to.x - Math.cos(ang) * 18, hy = to.y - Math.sin(ang) * 18;
-    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(hx + Math.cos(ang) * 9, hy + Math.sin(ang) * 9); ctx.lineTo(hx + Math.cos(ang + 2.5) * 9, hy + Math.sin(ang + 2.5) * 9); ctx.lineTo(hx + Math.cos(ang - 2.5) * 9, hy + Math.sin(ang - 2.5) * 9); ctx.closePath(); ctx.fill();
+  if (showPolitics) {
+    for (const w of S.wars || []) {
+      const A = S._g.get(w.att), B = S._g.get(w.def); if (!A || !B || !A.home || !B.home) continue;
+      const from = w.phase === 'march' ? A.home : B.home, to = w.phase === 'march' ? B.home : A.home;
+      const col = w.phase === 'march' ? rgba(C.red, .85) : rgba(C.muted, .7);
+      ctx.strokeStyle = col; ctx.lineWidth = px(2.2); ctx.setLineDash([px(7), px(5)]);
+      ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke(); ctx.setLineDash([]);
+      const ang = Math.atan2(to.y - from.y, to.x - from.x), hx = to.x - Math.cos(ang) * 18, hy = to.y - Math.sin(ang) * 18;
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(hx + Math.cos(ang) * 9, hy + Math.sin(ang) * 9); ctx.lineTo(hx + Math.cos(ang + 2.5) * 9, hy + Math.sin(ang + 2.5) * 9); ctx.lineTo(hx + Math.cos(ang - 2.5) * 9, hy + Math.sin(ang - 2.5) * 9); ctx.closePath(); ctx.fill();
+    }
+    for (const al of S.alliances) {
+      const a = cen.get(al.a), b = cen.get(al.b); if (!a || !b) continue;
+      ctx.setLineDash([px(5), px(4)]); ctx.strokeStyle = C.slate; ctx.lineWidth = px(mapLens === 'realm' ? 2 : 1.5);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
+    }
+    for (const key in S.hostility) {
+      const h = S.hostility[key]; if (h < .45) continue;
+      const [p, q] = key.split('|'), a = cen.get(+p), b = cen.get(+q); if (!a || !b) continue;
+      ctx.strokeStyle = rgba(C.red, Math.min(.8, h * (mapLens === 'realm' ? .6 : .45))); ctx.lineWidth = px(.8 + h);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
   }
-  for (const al of S.alliances) {
-    const a = cen.get(al.a), b = cen.get(al.b); if (!a || !b) continue;
-    ctx.setLineDash([px(5), px(4)]); ctx.strokeStyle = C.slate; ctx.lineWidth = px(1.5);
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
-  }
-  for (const key in S.hostility) {
-    const h = S.hostility[key]; if (h < .45) continue;
-    const [p, q] = key.split('|'), a = cen.get(+p), b = cen.get(+q); if (!a || !b) continue;
-    ctx.strokeStyle = rgba(C.red, Math.min(.75, h * .45)); ctx.lineWidth = px(.8 + h);
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-  }
+  if (mapLens === 'water') drawWaterLensWorld(ctx, S, px, now, lod, people);
+  else if (mapLens === 'trade') drawTradeLensWorld(ctx, S, px, now, lod, cen, people);
+  else if (mapLens === 'realm' && lod >= 2) drawRealmDetailsWorld(ctx, S, px);
+  else if (mapLens === 'bonds') drawBondsLensWorld(ctx, S, px, lod, cen, people, detailed && sel && S._a.get(sel));
   ctx.lineWidth = px(1);
   for (const g of S.groups) if (g.sick > 0 && g.home) { const pr = 0.5 + 0.5 * Math.sin(now / 400); ctx.beginPath(); ctx.arc(g.home.x, g.home.y, 50 + pr * 8, 0, 7); ctx.fillStyle = C.dark ? `rgba(150,175,120,${0.16 + pr * 0.08})` : `rgba(60,80,40,${0.14 + pr * 0.08})`; ctx.fill(); ctx.font = `600 ${px(12)}px Inter, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = C.dark ? '#c8d8b0' : '#3c5028'; ctx.fillText('мор', g.home.x, g.home.y - 62); }
   for (const a of people) {
@@ -9674,10 +9862,7 @@ function draw(now) {
   }
   ctx.globalAlpha = 1;
   const selA = detailed && sel && S._a.get(sel);
-  if (selA) {
-    const d = D.get(selA.id), rel = Object.entries(selA.trust).filter(([id]) => D.has(+id)).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 8);
-    for (const [id, v] of rel) { const o = D.get(+id); ctx.strokeStyle = v > 0 ? rgba(C.slate, .35 + v * .5) : rgba(C.red, .35 - v * .5); ctx.lineWidth = px(1 + Math.abs(v) * 2); ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.lineTo(o.x, o.y); ctx.stroke(); }
-  }
+  const selBondTags = selA ? drawSelectedBonds(ctx, S, selA, px, mapLens === 'bonds') : [];
   for (const a of people) {
     const d = D.get(a.id), g = a.group && S._g.get(a.group), r = px(base * (1 + 1.3 * a.status / (a.status + 10)));
     ctx.globalAlpha = who && !who.has(a.id) ? .3 : 1;
@@ -9719,70 +9904,478 @@ function draw(now) {
     ctx.strokeStyle = typeColor(f.type, 1 - p, f.hue); ctx.lineWidth = px(2);
     ctx.beginPath(); ctx.arc(f.x, f.y, 8 + 44 * p + px(4), 0, 7); ctx.stroke();
   }
-  // labels in screen space
+  // labels & heraldic banners in screen space
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  let top = S.groups.slice().sort((a, b) => b.members.length - a.members.length).slice(0, plate.clientWidth < 500 && view.z < 1.3 ? 4 : 7);
-  if (fgs) top = S.groups.filter(g => fgs.has(g.id)).concat(top.filter(g => !fgs.has(g.id)));
-  ctx.font = `500 ${12 * dpr}px Inter, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-  const placed = [];
+  const placed = []; // { x1, y1, x2, y2 }
+  const hitPlaced = (x1, y1, x2, y2, pad = 4 * dpr) => placed.some(p => x1 - pad < p.x2 && x2 + pad > p.x1 && y1 - pad < p.y2 && y2 + pad > p.y1);
   const landing = firstLanding(S);
   if (landing) {
     const x = landing.x1 * k + ox, y = landing.y1 * k + oy - 13 * dpr;
-    ctx.font = `600 ${13 * dpr}px Inter, system-ui, sans-serif`;
+    ctx.font = `600 ${13 * dpr}px Inter, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
     const w = ctx.measureText(LANDING_LABEL).width;
     if (x > w / 2 && x < W - w / 2 && y > 20 * dpr && y < H) {
       ctx.strokeStyle = C.plate; ctx.lineWidth = 4 * dpr; ctx.strokeText(LANDING_LABEL, x, y);
       ctx.fillStyle = C.ink; ctx.fillText(LANDING_LABEL, x, y);
-      placed.push({ x, y, w });
+      placed.push({ x1: x - w / 2, y1: y - 12 * dpr, x2: x + w / 2, y2: y + 4 * dpr });
     }
   }
   if (now - (draw.scAt || 0) > 2000 || draw.scTick !== S.tick) { draw.sc = stateCenters(S); draw.scAt = now; draw.scTick = S.tick; }
   ctx.textAlign = 'center';
   for (const c of draw.sc || []) {
-    const sx = c.x * k + ox, sy = c.y * k + oy + 30 * dpr; if (sx < 0 || sx > W || sy < 0 || sy > H) continue;
-    ctx.font = `600 ${16 * dpr}px "Source Serif 4", Georgia, serif`;
+    const sx = c.x * k + ox, sy = c.y * k + oy + 26 * dpr; if (sx < 0 || sx > W || sy < 0 || sy > H) continue;
+    ctx.font = `600 ${(mapLens === 'realm' ? 18 : 15.5) * dpr}px "Source Serif 4", Georgia, serif`;
     const tw = ctx.measureText(c.st.name).width;
-    placed.push({ x: sx, y: sy, w: tw });
+    placed.push({ x1: sx - tw / 2, y1: sy - 16 * dpr, x2: sx + tw / 2, y2: sy + 6 * dpr });
     ctx.strokeStyle = C.plate; ctx.lineWidth = 5 * dpr; ctx.strokeText(c.st.name, sx, sy);
-    ctx.fillStyle = hueC(c.st.hue, 1, C.dark ? 10 : -22); ctx.fillText(c.st.name, sx, sy);
+    ctx.fillStyle = hueC(c.st.hue, 1, C.dark ? 14 : -22); ctx.fillText(c.st.name, sx, sy);
   }
-  ctx.font = `500 ${12 * dpr}px Inter, system-ui, sans-serif`;
-  for (const g of top) {
-    const Lp = g.home ? { x: g.home.x, y: g.home.y - 14 } : D.get(g.leader); if (!Lp) continue;
-    const sx = Lp.x * k + ox, sy0 = Lp.y * k + oy;
-    if (sx < 0 || sx > W || sy0 < 0 || sy0 > H) continue;
-    const rt = g.home && g.members.length >= 5 && RC.get(g.id) ? SHORT[RC.get(g.id).type] || '' : '';
-    const tw = ctx.measureText(g.name).width, th = (rt ? 26 : 14) * dpr;
-    let y = Math.max(14 * dpr, sy0 - (rt ? 22 : 10) * dpr), ok = false;
-    for (let i = 0; i < 4 && !ok; i++) { ok = !placed.some(p => Math.abs(p.x - sx) < (p.w + tw) / 2 + 4 * dpr && Math.abs(p.y - y) < th); if (!ok) y -= 14 * dpr; }
-    if (!ok) continue;
-    placed.push({ x: sx, y, w: tw }); if (rt) placed.push({ x: sx, y: y + 13 * dpr, w: tw });
-    ctx.strokeStyle = C.plate; ctx.lineWidth = 4 * dpr; ctx.strokeText(g.name, sx, y);
-    ctx.fillStyle = C.ink; ctx.fillText(g.name, sx, y);
-    if (g.cult && g.home) { ctx.fillStyle = SIM.COLOR_HEX[g.cult.color] || '#999'; ctx.fillRect(sx + tw / 2 + (g.coin ? 15 : 4) * dpr, y - 9 * dpr, 7 * dpr, 7 * dpr); } // К3: the village's colour (after the coin, if any)
-    if (g.dynasty) { const cx = sx - tw / 2 - 9 * dpr, cy = y - 4 * dpr, q = dpr; ctx.fillStyle = C.dark ? '#e3c25a' : '#b8860b'; ctx.beginPath(); ctx.moveTo(cx - 5 * q, cy + 4 * q); ctx.lineTo(cx - 5 * q, cy - 3 * q); ctx.lineTo(cx - 2.5 * q, cy); ctx.lineTo(cx, cy - 4 * q); ctx.lineTo(cx + 2.5 * q, cy); ctx.lineTo(cx + 5 * q, cy - 3 * q); ctx.lineTo(cx + 5 * q, cy + 4 * q); ctx.closePath(); ctx.fill(); }
-    if (g.coin) { const cx = sx + tw / 2 + 8 * dpr, cy = y - 4 * dpr; ctx.fillStyle = C.dark ? '#e3c25a' : '#c9a227'; ctx.beginPath(); ctx.arc(cx, cy, 4.5 * dpr, 0, 7); ctx.fill(); ctx.strokeStyle = C.dark ? '#8a6d1c' : '#8a6a10'; ctx.lineWidth = 1 * dpr; ctx.beginPath(); ctx.arc(cx, cy, 2.4 * dpr, 0, 7); ctx.stroke(); }
-    if (rt) { ctx.font = `400 ${11.5 * dpr}px Inter, system-ui, sans-serif`; ctx.strokeText(rt, sx, y + 13 * dpr); ctx.fillStyle = C.muted; ctx.fillText(rt, sx, y + 13 * dpr); ctx.font = `500 ${12 * dpr}px Inter, system-ui, sans-serif`; }
+  drawVillageBanners(ctx, S, { W, H, k, ox, oy, dpr, lod, fgs, selA, placed, hitPlaced });
+  if (mapLens === 'water') drawWaterLensLabels(ctx, S, { W, H, k, ox, oy, dpr, lod, placed, hitPlaced });
+  else if (mapLens === 'trade' && lod >= 2) drawTradeLensLabels(ctx, S, { W, H, k, ox, oy, dpr, people, placed, hitPlaced });
+  if (selBondTags.length && (lod >= 2 || mapLens === 'bonds')) {
+    ctx.font = `600 ${10.5 * dpr}px Inter, system-ui, sans-serif`; ctx.textAlign = 'center';
+    for (const tag of selBondTags) {
+      const sx = tag.x * k + ox, sy = tag.y * k + oy - 8 * dpr;
+      if (sx < 24 * dpr || sx > W - 24 * dpr || sy < 20 * dpr || sy > H - 20 * dpr) continue;
+      const tw = ctx.measureText(tag.text).width + 10 * dpr, th = 16 * dpr;
+      const x1 = sx - tw / 2, y1 = sy - th / 2, x2 = sx + tw / 2, y2 = sy + th / 2;
+      if (hitPlaced(x1, y1, x2, y2, 2 * dpr)) continue;
+      placed.push({ x1, y1, x2, y2 });
+      drawPillRect(ctx, x1, y1, tw, th, 6 * dpr);
+      ctx.fillStyle = 'rgba(12,19,30,.88)'; ctx.fill();
+      ctx.strokeStyle = tag.col; ctx.lineWidth = 1 * dpr; ctx.stroke();
+      ctx.fillStyle = '#f5eee2'; ctx.fillText(tag.text, sx, sy + 3.5 * dpr);
+    }
   }
   // К1: names of places, in italics, when the map is close enough to read them
-  ctx.font = `italic 400 ${11.5 * dpr}px "Source Serif 4", Georgia, serif`;
+  ctx.font = `italic 400 ${11.5 * dpr}px "Source Serif 4", Georgia, serif`; ctx.textAlign = 'center';
   for (const p of view.z >= 1.4 || (typeof loreShowPlaces !== 'undefined' && loreShowPlaces) ? S.places || [] : []) {
     const sx = p.x * k + ox, sy = p.y * k + oy + 14 * dpr; if (sx < 0 || sx > W || sy < 0 || sy > H) continue;
     const tw = ctx.measureText(p.name).width;
-    if (placed.some(q => Math.abs(q.x - sx) < (q.w + tw) / 2 + 4 * dpr && Math.abs(q.y - sy) < 14 * dpr)) continue;
-    placed.push({ x: sx, y: sy, w: tw });
+    if (hitPlaced(sx - tw / 2, sy - 11 * dpr, sx + tw / 2, sy + 3 * dpr, 3 * dpr)) continue;
+    placed.push({ x1: sx - tw / 2, y1: sy - 11 * dpr, x2: sx + tw / 2, y2: sy + 3 * dpr });
     ctx.strokeStyle = C.plate; ctx.lineWidth = 3.5 * dpr; ctx.strokeText(p.name, sx, sy);
     ctx.fillStyle = p.forgot ? C.muted : C.ink; ctx.fillText(p.name, sx, sy);
   }
-  ctx.font = `400 ${11.5 * dpr}px Inter, system-ui, sans-serif`;
-  for (const n of S.nodes) {
-    const sx = n.x * k + ox, sy = (n.y + 26) * k + oy + 13 * dpr;
-    if (sx < 0 || sx > W || sy > H) continue;
-    const label = `${n.kind === 'fish' ? 'рыба' : 'угодья'} · ${Math.round(n.amt / n.cap * 100)}%`, tw = ctx.measureText(label).width;
-    if (placed.some(p => Math.abs(p.x - sx) < (p.w + tw) / 2 + 4 * dpr && Math.abs(p.y - sy) < 14 * dpr)) continue;
-    placed.push({ x: sx, y: sy, w: tw });
-    ctx.strokeStyle = C.plate; ctx.lineWidth = 3.5 * dpr; ctx.strokeText(label, sx, sy);
-    ctx.fillStyle = C.muted; ctx.fillText(label, sx, sy);
+  // Resource node labels: shown in Trade lens or when zoomed in (keeps Island view clean)
+  if (mapLens === 'trade' || view.z >= 1.55) {
+    ctx.font = `400 ${11 * dpr}px Inter, system-ui, sans-serif`; ctx.textAlign = 'center';
+    for (const n of S.nodes) {
+      const sx = n.x * k + ox, sy = (n.y + 26) * k + oy + 13 * dpr;
+      if (sx < 0 || sx > W || sy < 0 || sy > H) continue;
+      const label = `${n.kind === 'fish' ? 'рыба' : 'угодья'} · ${Math.round(n.amt / n.cap * 100)}%`, tw = ctx.measureText(label).width;
+      if (hitPlaced(sx - tw / 2, sy - 10 * dpr, sx + tw / 2, sy + 3 * dpr, 3 * dpr)) continue;
+      placed.push({ x1: sx - tw / 2, y1: sy - 10 * dpr, x2: sx + tw / 2, y2: sy + 3 * dpr });
+      ctx.strokeStyle = C.plate; ctx.lineWidth = 3.5 * dpr; ctx.strokeText(label, sx, sy);
+      ctx.fillStyle = mapLens === 'trade' ? '#deb366' : C.muted; ctx.fillText(label, sx, sy);
+    }
+  }
+}
+
+/* ---------- И2 helpers: curved arcs, 5 lenses, bond arcs and heraldic banners ---------- */
+function drawQuadArc(c, x1, y1, x2, y2, bend = 0.16) {
+  const mx = (x1 + x2) * 0.5, my = (y1 + y2) * 0.5;
+  const dx = x2 - x1, dy = y2 - y1;
+  const cx = mx - dy * bend, cy = my + dx * bend;
+  c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo(cx, cy, x2, y2);
+  return { cx: 0.25 * x1 + 0.5 * cx + 0.25 * x2, cy: 0.25 * y1 + 0.5 * cy + 0.25 * y2 };
+}
+function drawPillRect(c, x, y, w, h, r) {
+  const rr = Math.min(r, h / 2, w / 2);
+  c.beginPath();
+  c.moveTo(x + rr, y);
+  c.arcTo(x + w, y, x + w, y + h, rr);
+  c.arcTo(x + w, y + h, x, y + h, rr);
+  c.arcTo(x, y + h, x, y, rr);
+  c.arcTo(x, y, x + w, y, rr);
+  c.closePath();
+}
+function drawWaterLensWorld(c, W0, px, now, lod, people) {
+  const pulse = reduce ? 0.5 : 0.5 + 0.5 * Math.sin(now / 520);
+  const rv = W0.river || [];
+  if (rv.length) {
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = W0.frozen ? 'rgba(185,225,248,.65)' : 'rgba(89,179,207,.55)';
+    c.lineWidth = 22; c.beginPath();
+    let on = false;
+    for (const p of rv) { if (p[0] < -1000) { on = false; continue; } if (on) c.lineTo(p[0], p[1]); else { c.moveTo(p[0], p[1]); on = true; } }
+    c.stroke(); c.restore();
+  }
+  for (const sp of W0.springs || []) {
+    const r = (sp.big ? 15 : 11) + (sp.dry ? 0 : pulse * 4);
+    c.beginPath(); c.arc(sp.x, sp.y, r, 0, 7);
+    c.fillStyle = sp.dry ? 'rgba(229,97,86,.22)' : 'rgba(89,179,207,.24)'; c.fill();
+    c.strokeStyle = sp.dry ? '#e56156' : '#59b3cf'; c.lineWidth = px(1.8); c.stroke();
+  }
+  for (const fk in W0.ford || {}) {
+    const cc = +fk, fx = (cc % 50) * 20 + 10, fy = ((cc / 50) | 0) * 20 + 10;
+    c.strokeStyle = 'rgba(130,210,235,.85)'; c.lineWidth = px(1.5);
+    c.beginPath(); c.arc(fx, fy, 9, 0, 7); c.stroke();
+  }
+  for (const { a, b } of bridgeSpans(W0)) {
+    c.strokeStyle = '#deb366'; c.lineWidth = px(2.4);
+    c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+  }
+  for (const g of W0.groups) {
+    if (!g.home) continue;
+    if (!g.wsrc || g.thirst) {
+      c.strokeStyle = `rgba(229,97,86,${0.6 + 0.35 * pulse})`; c.lineWidth = px(2.6);
+      c.beginPath(); c.arc(g.home.x, g.home.y, 18 + pulse * 8, 0, 7); c.stroke();
+      continue;
+    }
+    const bad = g.dirty > 0.35 || g.wd > 120;
+    const col = bad ? '#e2a34f' : '#59b3cf';
+    c.strokeStyle = col; c.lineWidth = px(2.2); c.setLineDash([px(6), px(4)]);
+    drawQuadArc(c, g.home.x, g.home.y, g.wsrc.x, g.wsrc.y, 0.12);
+    c.stroke(); c.setLineDash([]);
+    c.fillStyle = col; c.beginPath(); c.arc(g.wsrc.x, g.wsrc.y, px(4), 0, 7); c.fill();
+    if (g.well) {
+      c.strokeStyle = g.well.dry ? '#e56156' : '#78d0ea'; c.lineWidth = px(2);
+      c.beginPath(); c.arc(g.well.x, g.well.y, 9, 0, 7); c.stroke();
+    }
+  }
+  if (lod >= 2) {
+    for (const a of people) {
+      if (a.job !== 'water') continue;
+      const d = D.get(a.id); if (!d) continue;
+      c.strokeStyle = a.wc ? '#78d0ea' : 'rgba(89,179,207,.65)'; c.lineWidth = px(1.8);
+      c.beginPath(); c.arc(d.x, d.y, px(6), 0, 7); c.stroke();
+    }
+  }
+}
+function drawWaterLensLabels(c, W0, { W, H, k, ox, oy, dpr, lod, placed, hitPlaced }) {
+  c.font = `600 ${10.5 * dpr}px Inter, system-ui, sans-serif`; c.textAlign = 'center';
+  for (const g of W0.groups) {
+    if (!g.home) continue;
+    const sx = g.home.x * k + ox, sy = g.home.y * k + oy + 16 * dpr;
+    if (sx < 30 * dpr || sx > W - 30 * dpr || sy < 20 * dpr || sy > H - 20 * dpr) continue;
+    let txt, col;
+    if (!g.wsrc || g.thirst) { txt = 'нет воды'; col = '#e56156'; }
+    else if (g.dirty > 0.35) { txt = `грязная вода${lod >= 2 ? ` · ${Math.round(g.wd)} ш.` : ''}`; col = '#e2a34f'; }
+    else {
+      const knd = g.wsrc.kind === 'well' ? 'колодец' : g.wsrc.kind === 'spring' ? 'родник' : 'река';
+      txt = lod >= 2 ? `${knd} · ${Math.round(g.wd)} ш.${g.wNeed ? ` · носят ${g.wNeed}` : ''}` : knd;
+      col = g.wd > 120 ? '#e2a34f' : '#59b3cf';
+    }
+    const tw = c.measureText(txt).width + 10 * dpr, th = 16 * dpr;
+    const x1 = sx - tw / 2, y1 = sy - th / 2, x2 = sx + tw / 2, y2 = sy + th / 2;
+    if (hitPlaced(x1, y1, x2, y2, 2 * dpr)) continue;
+    placed.push({ x1, y1, x2, y2 });
+    drawPillRect(c, x1, y1, tw, th, 6 * dpr);
+    c.fillStyle = 'rgba(10,20,32,.86)'; c.fill();
+    c.strokeStyle = col; c.lineWidth = 1 * dpr; c.stroke();
+    c.fillStyle = col; c.fillText(txt, sx, sy + 3.5 * dpr);
+  }
+}
+function drawTradeLensWorld(c, W0, px, now, lod, cen, people) {
+  const offset = reduce ? 0 : -(now / 70) % 24;
+  for (const r of Object.values(W0.routes || {})) {
+    const A = W0._g.get(r.a), B = W0._g.get(r.b);
+    const p1 = (A && A.home) || { x: r.x1, y: r.y1 }, p2 = (B && B.home) || { x: r.x2, y: r.y2 };
+    if (!p1 || !p2) continue;
+    const w = Math.min(5.2, 1.4 + Math.log2(1 + (r.n || 1)) * 0.9);
+    c.strokeStyle = 'rgba(222,179,102,.28)'; c.lineWidth = px(w + 3.2); c.lineCap = 'round';
+    drawQuadArc(c, p1.x, p1.y, p2.x, p2.y, 0.14); c.stroke();
+    c.strokeStyle = '#deb366'; c.lineWidth = px(w);
+    c.setLineDash([px(8), px(6)]); c.lineDashOffset = px(offset);
+    drawQuadArc(c, p1.x, p1.y, p2.x, p2.y, 0.14); c.stroke();
+    c.setLineDash([]); c.lineDashOffset = 0;
+  }
+  for (const g of W0.groups) {
+    if (!g.home) continue;
+    if (g.coin) {
+      c.strokeStyle = 'rgba(227,194,90,.85)'; c.lineWidth = px(2.2);
+      c.beginPath(); c.arc(g.home.x, g.home.y, 17, 0, 7); c.stroke();
+    }
+    if (lod >= 2 && g.workshop) {
+      c.strokeStyle = '#7ac087'; c.lineWidth = px(1.8);
+      c.beginPath(); c.arc(g.workshop.x, g.workshop.y, 13, 0, 7); c.stroke();
+    }
+  }
+  for (const a of people) {
+    if (!a.car) continue;
+    const d = D.get(a.id), g = W0._g.get(a.group), toG = W0._g.get(a.car.to);
+    const dest = a.car.phase === 'go' ? (toG && toG.home) : (g && g.home);
+    if (!d) continue;
+    if (dest) {
+      c.strokeStyle = 'rgba(122,192,135,.8)'; c.lineWidth = px(1.6); c.setLineDash([px(4), px(4)]);
+      c.beginPath(); c.moveTo(d.x, d.y); c.lineTo(dest.x, dest.y); c.stroke(); c.setLineDash([]);
+    }
+    c.strokeStyle = '#f5eee2'; c.lineWidth = px(2);
+    c.beginPath(); c.arc(d.x, d.y, px(8), 0, 7); c.stroke();
+  }
+}
+function drawTradeLensLabels(c, W0, { W, H, k, ox, oy, dpr, people, placed, hitPlaced }) {
+  c.font = `600 ${10 * dpr}px Inter, system-ui, sans-serif`; c.textAlign = 'center';
+  for (const a of people) {
+    if (!a.car) continue;
+    const d = D.get(a.id); if (!d) continue;
+    const sx = d.x * k + ox, sy = d.y * k + oy - 12 * dpr;
+    if (sx < 24 * dpr || sx > W - 24 * dpr || sy < 18 * dpr || sy > H - 18 * dpr) continue;
+    const good = GOOD_RU[a.car.phase === 'go' ? a.car.x : a.car.y] || 'груз';
+    const txt = `караван · ${good}`, tw = c.measureText(txt).width + 10 * dpr, th = 15 * dpr;
+    const x1 = sx - tw / 2, y1 = sy - th / 2, x2 = sx + tw / 2, y2 = sy + th / 2;
+    if (hitPlaced(x1, y1, x2, y2, 2 * dpr)) continue;
+    placed.push({ x1, y1, x2, y2 });
+    drawPillRect(c, x1, y1, tw, th, 6 * dpr);
+    c.fillStyle = 'rgba(12,19,30,.88)'; c.fill();
+    c.strokeStyle = '#7ac087'; c.lineWidth = 1 * dpr; c.stroke();
+    c.fillStyle = '#f5eee2'; c.fillText(txt, sx, sy + 3.5 * dpr);
+  }
+}
+function drawRealmDetailsWorld(c, W0, px) {
+  for (const g of W0.groups) {
+    if (!g.home || g.land !== 'private') continue;
+    for (const f of g.fields || []) {
+      if (!f.owner) continue;
+      const ownA = W0._a.get(f.owner);
+      const lh = ownA && ownA.lin ? (ownA.lin * 67) % 360 : g.hue;
+      c.strokeStyle = hueC(lh, .95, 10); c.lineWidth = px(2);
+      c.strokeRect(f.x - 9.5, f.y - 7.5, 19, 15);
+    }
+  }
+}
+function drawBondsLensWorld(c, W0, px, lod, cen, people, selA) {
+  if (!selA && lod === 1) {
+    for (const [kStr, n] of Object.entries(W0.kinTies || {})) {
+      if (!n) continue;
+      const [p, q] = kStr.split('|'), a = cen.get(+p), b = cen.get(+q); if (!a || !b) continue;
+      c.strokeStyle = `rgba(222,179,102,${Math.min(.85, .28 + n * .12)})`;
+      c.lineWidth = px(Math.min(4.2, 1.1 + n * 0.45));
+      drawQuadArc(c, a.x, a.y, b.x, b.y, -0.15); c.stroke();
+    }
+    for (const al of W0.alliances || []) {
+      const a = cen.get(al.a), b = cen.get(al.b); if (!a || !b) continue;
+      c.strokeStyle = 'rgba(89,179,207,.88)'; c.lineWidth = px(2.4);
+      drawQuadArc(c, a.x, a.y, b.x, b.y, 0.15); c.stroke();
+    }
+    for (const [kStr, h] of Object.entries(W0.hostility || {})) {
+      if (h < 0.35) continue;
+      const [p, q] = kStr.split('|'), a = cen.get(+p), b = cen.get(+q); if (!a || !b) continue;
+      c.strokeStyle = `rgba(229,97,86,${Math.min(.92, .35 + h * .55)})`;
+      c.lineWidth = px(1.3 + h * 1.6);
+      drawQuadArc(c, a.x, a.y, b.x, b.y, 0.24); c.stroke();
+    }
+    for (const g of W0.groups) {
+      const lord = g.lord && W0._g.get(g.lord);
+      if (!g.home || !lord || !lord.home) continue;
+      c.strokeStyle = 'rgba(245,238,226,.7)'; c.lineWidth = px(1.8); c.setLineDash([px(3), px(4)]);
+      drawQuadArc(c, g.home.x, g.home.y, lord.home.x, lord.home.y, -0.22); c.stroke(); c.setLineDash([]);
+    }
+    return;
+  }
+  if (!selA && lod >= 2) {
+    const half = 520 / view.z, x0 = view.x - half, x1 = view.x + half, y0 = view.y - half, y1 = view.y + half;
+    const seen = new Set(), pairs = [];
+    for (const a of people) {
+      if (!a.bonds) continue;
+      const d1 = D.get(a.id); if (!d1 || d1.x < x0 || d1.x > x1 || d1.y < y0 || d1.y > y1) continue;
+      for (const [oidStr, b] of Object.entries(a.bonds)) {
+        const oid = +oidStr, lo = Math.min(a.id, oid), hi = Math.max(a.id, oid), pk = lo * 1e6 + hi;
+        if (seen.has(pk)) continue;
+        const d2 = D.get(oid); if (!d2) continue;
+        seen.add(pk);
+        pairs.push({ d1, d2, kind: b[0], w: b[2] || 0.5 });
+      }
+    }
+    pairs.sort((x, y) => y.w - x.w);
+    for (const p of pairs.slice(0, 60)) {
+      const st = BOND_STYLE[p.kind] || { col: '#59b3cf', w: 1.5, dash: [] };
+      c.strokeStyle = st.col; c.globalAlpha = 0.78; c.lineWidth = px(st.w);
+      c.setLineDash(st.dash.map(v => px(v)));
+      drawQuadArc(c, p.d1.x, p.d1.y, p.d2.x, p.d2.y, (p.kind === 'enemy' || p.kind === 'rival') ? -0.18 : 0.16);
+      c.stroke();
+    }
+    c.setLineDash([]); c.globalAlpha = 1;
+  }
+}
+function drawSelectedBonds(c, W0, a, px, strong) {
+  const d = D.get(a.id); if (!d) return [];
+  const drawn = new Set(), tags = [];
+  const drawTie = (oid, col, w, dash, bend, label) => {
+    const o = D.get(oid); if (!o || drawn.has(oid)) return;
+    drawn.add(oid);
+    c.save();
+    c.strokeStyle = col; c.globalAlpha = strong ? 0.94 : 0.76;
+    c.lineWidth = px(w * (strong ? 1.25 : 1));
+    if (dash.length) c.setLineDash(dash.map(v => px(v)));
+    const mid = drawQuadArc(c, d.x, d.y, o.x, o.y, bend);
+    c.stroke();
+    c.setLineDash([]);
+    c.beginPath(); c.arc(o.x, o.y, px(5.5), 0, 7); c.lineWidth = px(1.6); c.stroke();
+    c.restore();
+    if (label) tags.push({ x: o.x, y: o.y, text: label, col, mx: mid.cx, my: mid.cy });
+  };
+  let idx = 0;
+  for (const [oidStr, b] of Object.entries(a.bonds || {})) {
+    const oid = +oidStr, other = W0._a.get(oid), st = BOND_STYLE[b[0]] || { col: '#59b3cf', label: 'связь', w: 1.7, dash: [] };
+    const bend = (idx++ % 2 === 0 ? 1 : -1) * (0.16 + (idx % 3) * 0.05);
+    const lbl = other ? `${SIM.bondLabel ? SIM.bondLabel(a, other, b[0]) : st.label}` : st.label;
+    drawTie(oid, st.col, st.w, st.dash, bend, lbl);
+  }
+  if (a.spouse) { const sp = W0._a.get(a.spouse); drawTie(a.spouse, '#e67ea3', 2.0, [], 0.14, sp && sp.sex === 'f' ? 'жена' : 'муж'); }
+  if (a.mother) drawTie(a.mother, '#deb366', 1.5, [3, 3], -0.18, 'мать');
+  if (a.father) drawTie(a.father, '#deb366', 1.5, [3, 3], 0.18, 'отец');
+  for (const o of W0.agents) if ((o.mother === a.id || o.father === a.id) && drawn.size < 14) drawTie(o.id, '#deb366', 1.4, [3, 3], 0.15, o.sex === 'f' ? 'дочь' : 'сын');
+  const rel = Object.entries(a.trust || {}).filter(([id]) => D.has(+id) && !drawn.has(+id)).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, strong ? 8 : 5);
+  for (const [oidStr, v] of rel) {
+    if (Math.abs(v) < 0.22) continue;
+    const col = v > 0 ? '#59b3cf' : '#e56156';
+    drawTie(+oidStr, col, 1.1 + Math.abs(v) * 1.4, [4, 4], v > 0 ? 0.12 : -0.14, strong ? (v > 0 ? 'доверяет' : 'вражда') : '');
+  }
+  return tags;
+}
+function drawCrest(c, cx, cy, sz, col, pattern, dpr) {
+  const hw = sz * 0.48, hh = sz * 0.56;
+  c.save();
+  c.beginPath();
+  c.moveTo(cx - hw, cy - hh * 0.85);
+  c.lineTo(cx + hw, cy - hh * 0.85);
+  c.lineTo(cx + hw, cy + hh * 0.1);
+  c.quadraticCurveTo(cx + hw, cy + hh * 0.78, cx, cy + hh);
+  c.quadraticCurveTo(cx - hw, cy + hh * 0.78, cx - hw, cy + hh * 0.1);
+  c.closePath();
+  c.fillStyle = col; c.fill();
+  c.save(); c.clip();
+  c.fillStyle = 'rgba(245,238,226,.78)'; c.strokeStyle = 'rgba(245,238,226,.78)'; c.lineWidth = 1.2 * dpr;
+  if (pattern === 'stripes') {
+    c.fillRect(cx - hw, cy - hh * 0.25, hw * 2, hh * 0.24);
+    c.fillRect(cx - hw, cy + hh * 0.22, hw * 2, hh * 0.22);
+  } else if (pattern === 'circles') {
+    c.beginPath(); c.arc(cx, cy - hh * 0.05, hw * 0.45, 0, 7); c.stroke();
+  } else if (pattern === 'zigzag') {
+    c.beginPath(); c.moveTo(cx - hw, cy + hh * 0.1); c.lineTo(cx - hw * 0.35, cy - hh * 0.25); c.lineTo(cx + hw * 0.35, cy + hh * 0.2); c.lineTo(cx + hw, cy - hh * 0.15); c.stroke();
+  } else if (pattern === 'cross') {
+    c.fillRect(cx - hw * 0.18, cy - hh, hw * 0.36, hh * 2);
+    c.fillRect(cx - hw, cy - hh * 0.2, hw * 2, hh * 0.32);
+  } else if (pattern === 'dots') {
+    for (const [dx, dy] of [[-0.35, -0.25], [0.35, -0.25], [0, 0.28]]) {
+      c.beginPath(); c.arc(cx + hw * dx, cy + hh * dy, 1.3 * dpr, 0, 7); c.fill();
+    }
+  }
+  c.restore();
+  c.strokeStyle = 'rgba(222,179,102,.9)'; c.lineWidth = 1.1 * dpr; c.stroke();
+  c.restore();
+}
+function drawVillageBanners(c, W0, { W, H, k, ox, oy, dpr, lod, fgs, selA, placed, hitPlaced }) {
+  const capitals = new Set((W0.states || []).map(st => st.capital).filter(Boolean));
+  const ranked = W0.groups.slice().sort((a, b) => {
+    const fa = (fgs && fgs.has(a.id)) ? 1 : 0, fb = (fgs && fgs.has(b.id)) ? 1 : 0;
+    if (fa !== fb) return fb - fa;
+    const sa = (selA && selA.group === a.id) || followVillage === a.id ? 1 : 0;
+    const sb = (selA && selA.group === b.id) || followVillage === b.id ? 1 : 0;
+    if (sa !== sb) return sb - sa;
+    const ca = capitals.has(a.id) ? 1 : 0, cb = capitals.has(b.id) ? 1 : 0;
+    if (ca !== cb) return cb - ca;
+    const ha = a.home ? 1 : 0, hb = b.home ? 1 : 0;
+    if (ha !== hb) return hb - ha;
+    return b.members.length - a.members.length;
+  });
+  const narrow = plate.clientWidth < 500;
+  const fullLimit = lod >= 2 ? 16 : (narrow ? 3 : 6);
+  const compactLimit = lod >= 2 ? 24 : (narrow ? 5 : 11);
+  let idx = 0;
+  for (const g of ranked) {
+    const anchor = g.home ? { x: g.home.x, y: g.home.y } : D.get(g.leader);
+    if (!anchor) continue;
+    const ax = anchor.x * k + ox, ay = anchor.y * k + oy;
+    if (ax < -20 * dpr || ax > W + 20 * dpr || ay < -20 * dpr || ay > H + 20 * dpr) continue;
+    const col = (g.cult && SIM.COLOR_HEX[g.cult.color]) || hueC(g.hue, 1);
+    const pat = (g.cult && g.cult.pattern) || 'circles';
+    const isFocus = (fgs && fgs.has(g.id)) || (selA && selA.group === g.id) || followVillage === g.id;
+    const rt = g.home && g.members.length >= 5 && RC.get(g.id) ? SHORT[RC.get(g.id).type] || '' : '';
+    const wantFull = (idx < fullLimit || isFocus) && (g.home || isFocus);
+    const wantCompact = !wantFull && (idx < compactLimit || lod >= 2);
+    idx++;
+
+    const drawPin = () => {
+      c.save();
+      c.beginPath(); c.arc(ax, ay, 5 * dpr, 0, 7);
+      c.fillStyle = col; c.fill();
+      c.strokeStyle = '#deb366'; c.lineWidth = 1.5 * dpr; c.stroke();
+      c.restore();
+    };
+    if (!wantFull && !wantCompact) { drawPin(); continue; }
+
+    const crestSz = (wantFull ? 14 : 10.5) * dpr;
+    const nameFont = wantFull ? `600 ${12 * dpr}px "Source Serif 4", Georgia, serif` : `500 ${11 * dpr}px "Source Serif 4", Georgia, serif`;
+    const subFont = `400 ${9.8 * dpr}px Inter, system-ui, sans-serif`;
+    c.font = nameFont;
+    const nameW = c.measureText(g.name).width;
+    const subTxt = wantFull ? [rt, `${g.members.length}`].filter(Boolean).join(' · ') : '';
+    c.font = subFont;
+    const subW = subTxt ? c.measureText(subTxt).width : 0;
+    const fObj = g.faith && W0.faiths && W0.faiths[g.faith];
+    const rightIconsW = (g.coin ? 11 : 0) + (g.dynasty ? 11 : 0) + (fObj ? 9 : 0);
+    const padX = (wantFull ? 8 : 6) * dpr;
+    const bw = Math.max(nameW, subW) + crestSz + padX * 2.4 + rightIconsW * dpr;
+    const bh = (wantFull && subTxt ? 30 : 21) * dpr;
+
+    const baseY = ay - (g.home ? 18 : 14) * dpr - bh / 2;
+    const tries = [
+      [ax, baseY],
+      [ax, baseY - bh - 4 * dpr],
+      [ax, ay + 16 * dpr + bh / 2],
+      [ax - bw * 0.55, baseY],
+      [ax + bw * 0.55, baseY]
+    ];
+    let chosen = null;
+    for (const [cx, cy] of tries) {
+      const x1 = cx - bw / 2, y1 = cy - bh / 2, x2 = cx + bw / 2, y2 = cy + bh / 2;
+      if (x1 < 8 * dpr || x2 > W - 8 * dpr || y1 < 56 * dpr || y2 > H - 72 * dpr) continue;
+      if (!hitPlaced(x1, y1, x2, y2, 4 * dpr)) { chosen = { cx, cy, x1, y1, x2, y2 }; break; }
+    }
+    if (!chosen) { drawPin(); continue; }
+    placed.push({ x1: chosen.x1, y1: chosen.y1, x2: chosen.x2, y2: chosen.y2 });
+
+    if (Math.hypot(chosen.cx - ax, chosen.cy - ay) > bh * 0.7) {
+      c.strokeStyle = 'rgba(222,179,102,.48)'; c.lineWidth = 1 * dpr;
+      c.beginPath(); c.moveTo(ax, ay); c.lineTo(chosen.cx, chosen.y2 > ay ? chosen.y1 : chosen.y2); c.stroke();
+    }
+    drawPillRect(c, chosen.x1, chosen.y1, bw, bh, (wantFull ? 8 : 7) * dpr);
+    c.fillStyle = isFocus ? 'rgba(24,38,56,.95)' : (C.dark ? 'rgba(13,22,34,.88)' : 'rgba(248,243,234,.92)');
+    c.fill();
+    c.strokeStyle = isFocus ? '#deb366' : (capitals.has(g.id) ? 'rgba(222,179,102,.88)' : 'rgba(201,163,97,.48)');
+    c.lineWidth = (isFocus || capitals.has(g.id) ? 1.5 : 1) * dpr;
+    c.stroke();
+
+    const crestX = chosen.x1 + padX + crestSz * 0.46;
+    drawCrest(c, crestX, chosen.cy, crestSz, col, pat, dpr);
+
+    const tx = crestX + crestSz * 0.56 + 5 * dpr;
+    c.textAlign = 'left';
+    c.font = nameFont;
+    c.fillStyle = C.dark ? '#f5eee2' : '#1b1d1c';
+    c.fillText(g.name, tx, subTxt ? chosen.cy - 2 * dpr : chosen.cy + 4 * dpr);
+    if (subTxt) {
+      c.font = subFont;
+      c.fillStyle = C.dark ? '#b6aa95' : '#6b675e';
+      c.fillText(subTxt, tx, chosen.cy + 10.5 * dpr);
+    }
+
+    let rx = chosen.x2 - padX * 0.7;
+    const ry = chosen.cy;
+    if (fObj) {
+      c.fillStyle = hueC(fObj.hue, 1);
+      c.beginPath(); c.arc(rx - 3 * dpr, ry, 3 * dpr, 0, 7); c.fill();
+      rx -= 9 * dpr;
+    }
+    if (g.coin) {
+      c.fillStyle = '#e3c25a';
+      c.beginPath(); c.arc(rx - 4 * dpr, ry, 3.8 * dpr, 0, 7); c.fill();
+      c.strokeStyle = '#7c5d14'; c.lineWidth = 0.9 * dpr;
+      c.beginPath(); c.arc(rx - 4 * dpr, ry, 2 * dpr, 0, 7); c.stroke();
+      rx -= 11 * dpr;
+    }
+    if (g.dynasty) {
+      const q = dpr * 0.85, cx = rx - 4 * dpr;
+      c.fillStyle = '#e3c25a';
+      c.beginPath();
+      c.moveTo(cx - 4.5 * q, ry + 3.5 * q); c.lineTo(cx - 4.5 * q, ry - 2.5 * q);
+      c.lineTo(cx - 2 * q, ry); c.lineTo(cx, ry - 3.8 * q);
+      c.lineTo(cx + 2 * q, ry); c.lineTo(cx + 4.5 * q, ry - 2.5 * q);
+      c.lineTo(cx + 4.5 * q, ry + 3.5 * q); c.closePath(); c.fill();
+    }
   }
 }
 
@@ -11897,9 +12490,40 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
   $('cleanBtn')?.addEventListener('click', toggleClean);
   $('exitClean')?.addEventListener('click', toggleClean);
 
+  // И2: 5 map lenses (Мир / Вода / Владения / Торговля / Связи) + legend + hotkeys 1–5
+  const LENS_KEYS = ['world', 'water', 'realm', 'trade', 'bonds'];
+  const LENS_LEGEND = {
+    world: '',
+    water: '<span><i class="ln" style="background:#59b3cf"></i>чистая вода и родники</span><span><i class="ln" style="background:#e2a34f"></i>далеко или грязная</span><span><i class="ln" style="background:#e56156"></i>жажда / пересохло</span><span><i class="ln" style="background:#deb366"></i>мост</span>',
+    realm: '<span><i style="background:#deb366"></i>владения и столицы</span><span><i class="ln" style="background:#e56156"></i>спорная межа / вражда</span><span><i class="ln" style="background:#59b3cf"></i>союз</span>',
+    trade: '<span><i class="ln" style="background:#deb366"></i>торговые пути</span><span><i class="ln" style="background:#7ac087"></i>караваны и мастерские</span><span><i style="background:#e3c25a"></i>монета</span>',
+    bonds: '<span><i class="ln" style="background:#59b3cf"></i>союз / побратим</span><span><i class="ln" style="background:#deb366"></i>родство / долг</span><span><i class="ln" style="background:#7ac087"></i>друг</span><span><i class="ln" style="background:#e67ea3"></i>любовь</span><span><i class="ln" style="background:#e56156"></i>вражда</span>'
+  };
+  const lensBtns = [...document.querySelectorAll('#lensDock [data-lens]')];
+  const lensLegend = $('lensLegend');
+  const setLens = lens => {
+    if (!LENS_KEYS.includes(lens)) return;
+    mapLens = lens;
+    ownKey = ''; // force immediate re-paint of organic territory borders for the active lens
+    for (const b of lensBtns) {
+      const on = b.dataset.lens === lens;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', String(on));
+    }
+    if (lensLegend) {
+      const html = LENS_LEGEND[lens] || '';
+      lensLegend.innerHTML = html;
+      lensLegend.hidden = !html;
+    }
+    // Analytic lenses live on the 2D map: gently switch from 3D to 2D if needed
+    if (lens !== 'world' && typeof V3 !== 'undefined' && V3.on) $('v2d')?.click();
+  };
+  for (const b of lensBtns) b.addEventListener('click', () => setLens(b.dataset.lens));
+
   window.addEventListener('keydown', e => {
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     if (e.code === 'Space') { e.preventDefault(); $('play')?.click(); }
+    else if (e.key >= '1' && e.key <= '5' && !e.metaKey && !e.ctrlKey && !e.altKey) setLens(LENS_KEYS[+e.key - 1]);
     else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') toggleClean();
     else if (e.key === 'Escape') {
       if (document.body.classList.contains('clean-hud')) toggleClean();
