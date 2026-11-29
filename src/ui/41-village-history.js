@@ -87,15 +87,24 @@ function vhMyths(h) {
 }
 // К3: the culture of the village — each trait in words and where it came from; the people it belongs to; newcomers
 const CULT_HOW = { homeland: 'с родины', own: 'своё с основания', mother: 'от деревни-матери', apart: 'назло деревне-матери, после раскола', borrowed: 'переняли у соседей', migrants: 'от пришлых', enemy: 'чтобы не походить на врагов', new: 'новый обычай' };
-// В1: the village's faith, its character, its priest and its unbelievers
+// В1 & В4: the village's faith, its character, its priest, venerated heroes and unbelievers by faith
 function vhFaith(g) {
   const f = g.faith && S.faiths && S.faiths[g.faith]; if (!f) return '';
   const P = g.members.map(id => S._a.get(id)).find(m => m && m.job === 'pray');
-  const other = {}; for (const id of g.members) { const a = S._a.get(id); if (a && a.age >= 16 && a.faith && a.faith !== g.faith) other[a.faith] = (other[a.faith] || 0) + 1; }
-  const ch = f.zeal ? `вера ${SIM.FAITH_CHAR.zeal.words[f.zeal]}, ${SIM.FAITH_CHAR.stance.words[f.stance]}, ${SIM.FAITH_CHAR.mode.words[f.mode]}` : '';
-  const priest = f.zeal === 'fanatic' ? 'слово жреца здесь выше слова вождя' : f.zeal === 'zealous' ? 'жрец может осудить вождя' : 'жрец благословляет и советует';
+  const other = {};
+  for (const id of g.members) {
+    const a = S._a.get(id);
+    if (a && a.faith && a.faith !== g.faith) other[a.faith] = (other[a.faith] || 0) + 1;
+  }
+  const ch = faithCharWords(f);
+  const priest = FAITH_LIFE_ZEAL[f.zeal] || 'жрец благословляет и советует, вождь правит сам';
+  const stanceLife = FAITH_LIFE_STANCE[f.stance] || '';
   const saints = (S.places || []).filter(p => p.sacred === g.faith);
-  return `<p><b>Вера:</b> ${esc(f.name)}${ch ? ` — ${esc(ch)}` : ''}.${saints.length ? ` Почитают: ${saints.map(p => `${esc(p.hero)} (${esc(p.name)})`).join(', ')}.` : ''} ${P ? `Жрец — ${esc(P.name)}: ${priest}.` : 'Жреца нет.'}${g.priestRule ? ' Деревней правит бывший жрец.' : ''}${Object.keys(other).length ? ` Иноверцы: ${Object.entries(other).map(([fid, n]) => `${esc((S.faiths[fid] || {}).name || '?')} — ${n}`).join(', ')}.` : ''}</p>`;
+  const otherEntries = Object.entries(other).sort((a, b) => b[1] - a[1]);
+  return `<div class="vh-faith"><p><b>Вера:</b> <i class="lore-sw" style="background:${hueC(f.hue)}"></i>${esc(f.name)}${ch ? ` — ${esc(ch)}` : ''}.${stanceLife ? ` ${esc(stanceLife[0].toUpperCase() + stanceLife.slice(1))}.` : ''}${f.usury === 'ban' ? ' Запрещает проценты по займам.' : ''}</p>
+    <p>${P ? `<b>Жрец:</b> ${esc(P.name)} — ${esc(priest)}.` : `Жреца сейчас нет (${esc(priest)}).`}${g.priestRule ? ' <b>Деревней правит бывший жрец.</b>' : ''}</p>
+    ${saints.length ? `<p><b>Почитают:</b> ${saints.map(p => `${esc(p.hero || 'героя')} (${esc(p.name)}) <button class="evlink" data-place="${p.id}">на карте</button>${evLink(p.cultEv || p.ev)}`).join(', ')}.</p>` : ''}
+    ${otherEntries.length ? `<p><b>Иноверцы:</b> ${otherEntries.map(([fid, n]) => { const of = S.faiths && S.faiths[fid]; return `${of ? `<i class="lore-sw" style="background:${hueC(of.hue)}"></i>` : ''}${esc((of || {}).name || '?')} — ${faithPeopleTxt(n)}`; }).join('; ')}.</p>` : ''}</div>`;
 }
 function vhCulture(gid) {
   const g = S._g.get(gid), c = g && g.cult; if (!c) return '';
@@ -127,7 +136,7 @@ function openVillageHistory(gid) {
 document.addEventListener('click', ev => {
   const b = ev.target.closest && ev.target.closest('[data-vh]');
   if (b) { ev.preventDefault(); ev.stopPropagation(); openVillageHistory(+b.dataset.vh); return; }
-  // an event opened from the page shows in the event panel on the map: the page steps aside
-  if (ev.target.closest && ev.target.closest('#vhist [data-ev]')) { $('vhist').hidden = true; return; }
+  // an event or place opened from the page shows on the map: the page steps aside
+  if (ev.target.closest && ev.target.closest('#vhist [data-ev], #vhist [data-place]')) { $('vhist').hidden = true; return; }
   if (ev.target.closest && ev.target.closest('#vhistx')) $('vhist').hidden = true;
 });
