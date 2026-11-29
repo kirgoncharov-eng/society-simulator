@@ -8,7 +8,7 @@ function monthly(S) {
     if (!a.group) { a.status += a.eff * 0.03; a.eff = 0; }
   }
   // the hungry scrape by: roots, shellfish, birds; and food flows from the rich
-  const seas = seasonOf(S.tick), dry = S.tick < (S.drought || 0), hungryAll = S.agents.filter(a => a.wealth < 1);
+  const seas = seasonOf(S.tick, S.climate), dry = S.tick < (S.drought || 0), hungryAll = S.agents.filter(a => a.wealth < 1);
   const crowdAt = {}; for (const a of hungryAll) { const k = (Math.floor(a.x / 100)) + ':' + Math.floor(a.y / 100); crowdAt[k] = (crowdAt[k] || 0) + 1; }
   for (const a of hungryAll) {
     const c = cellAt(a.x, a.y), t = S.ter[c], ci = c % N, cj = (c / N) | 0; let shore = false;
@@ -217,7 +217,7 @@ function groupMonth(S, g) {
     if (m.master) m.status += m.master === 'craft' ? 0.3 : 0.12;
   }
   L.eff = 0;
-  const hungry = mem.filter(m => m.wealth < 0).length, season = seasonOf(S.tick), yr = Math.floor(S.tick / 360);
+  const hungry = mem.filter(m => m.wealth < 0).length, season = seasonOf(S.tick, S.climate), yr = Math.floor(S.tick / 360);
   if (g.home && season === 0 && hungry >= 2 && g.famY !== yr) {
     g.famY = yr; g.trauma++; S.stats.famines = (S.stats.famines || 0) + 1;
     const cold = Math.max(0, n - g.houses.length * 4);
@@ -236,7 +236,7 @@ function groupMonth(S, g) {
     for (const m of cur) { const pay = 0.6; if (L.wealth > pay + 8) { L.wealth -= pay; m.wealth += pay; bump(m, L, 0.02); } else if (rnd(S) < 0.2) m.patron = null; }
   }
   // patrons and clients: the rich feed the hungry and collect obligation
-  if (seasonOf(S.tick) === 0 || g.treasury < n * 2) {
+  if (seasonOf(S.tick, S.climate) === 0 || g.treasury < n * 2) {
     const rich = mem.filter(m => m.wealth > 20 && m.coop > 0.25).sort((a, b) => b.wealth - a.wealth);
     if (rich.length) for (const m of mem) {
       if (m.wealth > 0.5 || m.patron) continue;

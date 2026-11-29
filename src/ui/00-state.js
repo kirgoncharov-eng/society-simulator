@@ -24,7 +24,7 @@ let logAll = false, logMine = false; const RC = new Map();
 const SHORT = { 'Кочевая ватага': 'кочевники', 'Хутор': 'хутор', 'Теократия': 'теократия', 'Держава данников': 'держава', 'Наследственное княжество': 'княжество', 'Родовая община': 'родовая община', 'Купеческая олигархия': 'олигархия купцов', 'Вольная торговая община': 'торговая община', 'Военная деспотия': 'деспотия', 'Воинское братство': 'воинское братство', 'Вождество': 'вождество', 'Община равных': 'община равных', 'Земледельческая община': 'земледельцы', 'Торговая республика': 'торговая республика', 'Вечевая республика': 'вечевая республика', 'Феодальное княжество': 'феодалы', 'Земельная знать': 'земельная знать' };
 const JOB = { home: 'сидит у дома, присматривает за детьми и огородом', fish: 'ловит рыбу в море', herd: 'пасёт коз', water: 'носит воду', farm: 'пашет поле', wood: 'рубит лес', build: 'строит', gather: 'собирает и охотится', lead: 'управляет', stone: 'добывает камень', craft: 'ремесленник', trade: 'торгует', guard: 'стоит на страже', war: 'в походе', pray: 'служит в святилище' };
 const TITLE = { farm: 'мастер-земледелец', wood: 'мастер-лесоруб', build: 'мастер-строитель', stone: 'каменотёс', craft: 'мастер-ремесленник', gather: 'опытный охотник', trade: 'опытный купец', guard: 'опытный воин' };
-const TC = { g: ['#dfe7cc', '#1a2620'], r: ['#cfe0b0', '#1c2b1f'], f: ['#c4d7af', '#16281d'], h: ['#e3ddce', '#25261f'], w: ['#a9cbe0', '#1c3a4e'], s: ['#9cc3dc', '#15303f'], b: ['#ece2c4', '#2c2a22'] };
+const TC = { g: ['#dfe7cc', '#1a2620'], r: ['#cfe0b0', '#1c2b1f'], f: ['#c4d7af', '#16281d'], h: ['#e3ddce', '#25261f'], m: ['#a6b5a1', '#243b35'], w: ['#a9cbe0', '#1c3a4e'], s: ['#9cc3dc', '#15303f'], b: ['#ece2c4', '#2c2a22'] };
 let terr = document.createElement('canvas'), terrAt = 0, terrKey = '';
 
 function readColors() {
@@ -57,9 +57,58 @@ function sizeCanvas() {
 new ResizeObserver(sizeCanvas).observe(plate);
 new ResizeObserver(sizeCanvas).observe(riverBox);
 
-function world(seed) {
-  const params = S ? S.params : undefined;
-  S = SIM.newWorld(seed, params);
+const startForm = $('startForm');
+const startChoices = {
+  island: SIM.ISLANDS,
+  climate: SIM.CLIMATES,
+  settlers: Object.fromEntries(Object.entries(SIM.ORIGINS).map(([key, origin]) => [key, origin.name])),
+  homelands: { 1: '1', 2: '2', 3: '3' }
+};
+for (const [key, choices] of Object.entries(startChoices)) {
+  const select = startForm.elements.namedItem(key);
+  select.add(new Option('Случайно', 'auto'));
+  for (const [value, label] of Object.entries(choices)) select.add(new Option(label, value));
+}
+const startRules = [...CTL.map(([key]) => key), 'landPriv', 'assembly', 'coin', 'usury'];
+const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+
+function startSetup(get) {
+  const setup = {};
+  for (const [key, choices] of Object.entries(startChoices)) {
+    const value = get(key);
+    if (Object.hasOwn(choices, value)) setup[key] = key === 'homelands' ? Number(value) : value;
+  }
+  return setup;
+}
+
+function linkedWorld() {
+  const query = new URL(location.href).searchParams;
+  const seed = query.get('seed');
+  if (seed === null || !/^-?\d+$/.test(seed) || Number(seed) < -0x80000000 || Number(seed) > 0xffffffff) return null;
+  const params = {};
+  for (const key of startRules) {
+    const value = query.get(key);
+    if (value !== null && value.trim() !== '' && +value >= 0 && +value <= 1) params[key] = +value;
+  }
+  return { seed: Number(seed), setup: startSetup(key => query.get(key)), params };
+}
+
+function syncWorldStart() {
+  $('islandIdentity').textContent = [
+    `Сид ${S.seed}`, SIM.ISLANDS[S.islandType], SIM.CLIMATES[S.climate]
+  ].filter(Boolean).join(' · ');
+  const setup = startSetup(key => S.setup?.[key]);
+  const query = new URLSearchParams({ seed: S.seed, ...setup });
+  for (const [i, key] of startRules.entries()) {
+    const value = S.startParams?.[key];
+    if (value !== undefined && value !== (i < CTL.length ? 0.5 : 1)) query.set(key, value);
+  }
+  $('shareIsland').href = `?${query}`;
+  for (const key of Object.keys(startChoices)) startForm.elements.namedItem(key).value = String(setup[key] ?? 'auto');
+}
+
+function world(seed, setup, params = S?.params) {
+  S = SIM.newWorld(seed, params, setup);
   resetView();
 }
 function resetView() {
@@ -67,7 +116,8 @@ function resetView() {
   D = new Map(); F = []; sel = followVillage = null; follow = false; closeFocus(true);
   resetPlayback();
   resetArchiveSearch();
-  seenEv = S.evId || 0; lastEvt = null; riverKey = ''; syncCtls(); ui(true);
+  seenEv = S.evId || 0; lastEvt = null; riverKey = terrKey = ''; syncCtls(); ui(true);
+  syncWorldStart();
   $('seedline').textContent = `Мир №${S.seed}. Модель на правилах, без языковых моделей: доверие, обиды, дележ урожая, роды, ступени власти и неурядица, которая растёт с размером деревни, числом старших, недовольством и волокитой.`;
 }
 

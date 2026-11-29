@@ -4,9 +4,11 @@ function step(S, plans) {
   advanceWeather(S);
   if (!S.wear) navInit(S);
   if (!S.springs) springsInit(S);
-  { const d = S.tick % 360, fr = d >= 12 && d < 78; if (fr !== S.frozen) { S.frozen = fr; S.navV++; } }
+  const day = S.tick % 360;
+  const frozen = S.climate === 'north' ? day >= 352 || day < 106 : day >= 12 && day < 78;
+  if (frozen !== S.frozen) { S.frozen = frozen; S.navV++; }
   const P = S.params;
-  const reg = 0.38 * (1.25 - P.scarcity) * (S.tick < S.drought ? 0.3 : 1) * (seasonOf(S.tick) === 0 ? 0.45 : 1.15);
+  const reg = 0.38 * (1.25 - P.scarcity) * (S.tick < S.drought ? 0.3 : 1) * (seasonOf(S.tick, S.climate) === 0 ? 0.45 : 1.15);
   const regF = 0.38 * (1.25 - P.scarcity) * 1.9;
   const regLand = reg * 1.25;
   for (const n of S.nodes) n.amt = Math.min(n.cap, n.amt + (n.kind === 'fish' ? regF : regLand));
@@ -196,7 +198,7 @@ function interact(S, a, b) {
 }
 
 function produce(S) {
-  const P = S.params, claims = new Map(), season = seasonOf(S.tick);
+  const P = S.params, claims = new Map(), season = seasonOf(S.tick, S.climate);
   const cropDrought = S.tick < S.drought ? 0.4 : 1;
   const cropScarcity = 1.2 - 0.5 * P.scarcity;
   const add = (n, c) => { if (!claims.has(n.id)) claims.set(n.id, { n, list: [] }); claims.get(n.id).list.push(c); };
@@ -288,7 +290,7 @@ function produce(S) {
 }
 
 function lifecycle(S) {
-  const dead = [], winter = seasonOf(S.tick) === 0;
+  const dead = [], winter = seasonOf(S.tick, S.climate) === 0;
   for (const a of S.agents) {
     a.age += 1 / 360;
     a.wealth -= a.age < 18 ? 0.025 : 0.033;

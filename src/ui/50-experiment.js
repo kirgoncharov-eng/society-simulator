@@ -28,7 +28,7 @@ function drawMini(W0, c, st) {
     if (tk !== st.key || now - st.at > 5000) { paintTerrain(res, W0, st.terr); st.key = tk; st.at = now; }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
     ctx.setTransform(k, 0, 0, k, 0, 0); ctx.drawImage(st.terr, 0, 0, 1000, 1000);
-    const season = Math.floor((W0.tick % 360) / 90), winter = season === 0;
+    const season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0;
     if (winter) { ctx.fillStyle = C.dark ? 'rgba(190,215,240,.07)' : 'rgba(255,255,255,.38)'; ctx.fillRect(0, 0, 1000, 1000); }
     st.own = st.own || document.createElement('canvas');
     const okk = `${res}|${C.dark}|${Math.floor(W0.tick / 30)}|${W0.seed}`;
@@ -98,7 +98,7 @@ const DIFF = { trades: 'сделок', wars: 'походов', battles: 'бит�
 function exUi(force) {
   if (!EX.A) return;
   const A = EX.A, B = EX.B, fa = worldFacts(A), fb = worldFacts(B), y = Math.floor(A.tick / 360);
-  $('year').textContent = `Год ${y}`; $('season').textContent = ['зима', 'весна', 'лето', 'осень'][Math.floor((A.tick % 360) / 90)];
+  $('year').textContent = `Год ${y}`; $('season').textContent = ['зима', 'весна', 'лето', 'осень'][SIM.seasonOf(A.tick, A.climate)];
   const lab = v => `${XK[EX.k]} ${xval(v)}`;
   $('capA').innerHTML = `<b style="color:${CA()}">Мир A</b> · ${EX.k === 'noise' ? 'исходный шум' : lab(EX.va)} · ${fa.pop} чел.`;
   $('capB').innerHTML = `<b style="color:${CB()}">Мир B</b> · ${EX.k === 'noise' ? 'другой шум' : lab(EX.vb)} · ${fb.pop} чел.`;

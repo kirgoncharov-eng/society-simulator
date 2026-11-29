@@ -15,6 +15,44 @@ const SIM = require('../dist/sim.cjs');
   assert.ok(founder.energy > tiredEnergy, 'A well-fed founder did not recover energy');
 }
 
+// Protect the geography and setup contract used by the opening controls.
+{
+  const start = { settlers: 'fishers', homelands: 3 };
+  for (const seed of [0, 5000, 31337, 0xffffffff]) {
+    const automatic = SIM.newWorld(seed);
+    assert.equal(SIM.serialize(automatic), SIM.serialize(SIM.newWorld(seed)));
+    const terrains = new Set();
+    for (const island of Object.keys(SIM.ISLANDS)) {
+      const setup = { ...start, island, climate: 'north' };
+      const S = SIM.newWorld(seed, {}, setup);
+      assert.equal(S.islandType, island);
+      assert.equal(S.climate, 'north');
+      assert.deepEqual(S.setupUsed, start);
+      assert.equal(S.homelands.length, 3);
+      assert.ok(S.homelands.every(home => home.origin === 'fishers'));
+      assert.equal(S.ter.length, 50 * 50);
+      assert.ok(S.ter.startsWith('s'.repeat(50)));
+      assert.equal(S.nodes.filter(n => !n.kind).length, 16);
+      assert.equal(S.nodes.filter(n => n.kind === 'fish').length, 11);
+      if (island === 'springs') {
+        assert.equal(S.river, null);
+        assert.ok(S.springs.filter(spring => spring.perennial).length >= 3);
+      } else {
+        assert.ok(S.river.some(([x]) => x >= 0));
+        assert.ok(Object.keys(S.ford).some(c => S.ter[c] === 'w'));
+      }
+      assert.equal(SIM.serialize(SIM.restore(SIM.serialize(S))), SIM.serialize(S));
+      terrains.add(S.ter);
+    }
+    assert.equal(terrains.size, Object.keys(SIM.ISLANDS).length);
+  }
+  assert.equal(SIM.seasonOf(105, 'north'), 0);
+  assert.equal(SIM.seasonOf(105, 'temperate'), 1);
+  assert.equal(SIM.seasonOf(348, 'north'), 0);
+  assert.equal(SIM.seasonOf(348, 'south'), 3);
+  console.log('islands: seeded starts, all seven profiles, north season, fords, springs, supplies and save/load passed');
+}
+
 const W = +(process.argv[2] || 3), Y = +(process.argv[3] || 40);
 let fail = 0, totalStepMs = 0, totalPersonDays = 0;
 const microsPerPersonDay = (ms, personDays) => (ms * 1000 / Math.max(1, personDays)).toFixed(2);
