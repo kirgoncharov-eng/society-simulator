@@ -1,0 +1,4 @@
+interface:
+  display_name: "Интерфейс наблюдателя"
+  short_description: "Карта, слежение и события на одном экране"
+  default_prompt: "Используй $society-observer-ui и разложи экран наблюдения на действия и состояния."

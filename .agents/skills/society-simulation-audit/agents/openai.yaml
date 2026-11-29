@@ -1,0 +1,4 @@
+interface:
+  display_name: "Аудит механик симуляции"
+  short_description: "Сравнение механик и результатов по сидам"
+  default_prompt: "Используй $society-simulation-audit и сравни эффект новой механики с базовой версией."
