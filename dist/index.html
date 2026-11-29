@@ -264,6 +264,14 @@ select{font:16px Inter,system-ui,sans-serif;min-height:44px;width:100%;padding:0
 .cardbox .card{margin:0;background:var(--bg);border:1px solid var(--rule)}
 .cx{position:absolute;right:4px;top:4px;min-height:36px;width:36px;padding:0;border:0;background:none;font-size:22px;color:var(--muted);z-index:1}
 .bar{margin-top:10px}
+.world-start{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin-top:12px}
+.world-start #islandIdentity{font-size:14px;color:var(--muted)}
+.world-start a{color:var(--ink);padding:8px 0}
+.world-setup{margin-top:8px}
+.world-setup summary{width:fit-content;min-height:36px;line-height:36px;cursor:pointer}
+.world-setup form{display:flex;align-items:end;flex-wrap:wrap;gap:10px;padding:10px 0}
+.world-setup label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.world-setup select{font:inherit;color:var(--ink);background:var(--plate);border:1px solid var(--rule);border-radius:6px;min-height:36px;padding:4px 6px}
 .howto{margin-top:8px;font-size:14px;color:var(--muted);max-width:90ch}
 .howto summary{cursor:pointer;min-height:36px;display:flex;align-items:center;color:var(--ink);font-weight:500}
 .howto p{margin:6px 0 0}
@@ -462,8 +470,23 @@ ul.arcs em.out-done{color:var(--slate);font-weight:600}ul.arcs em.out-failed,ul.
       <button id="back" disabled>Вернуться</button>
       <label class="chk"><input type="checkbox" id="stops" checked>стоп-кадры</label>
       <label class="chk"><input type="checkbox" id="fly" checked>эффект бабочки</label>
-      <button id="reset">Новый мир</button>
+      <button id="reset">Случайный остров</button>
     </div>
+  <div class="world-start">
+    <span id="islandIdentity" aria-live="polite"></span>
+    <button id="repeatIsland">Повторить этот остров</button>
+    <a id="shareIsland">Ссылка на остров</a>
+  </div>
+  <details class="world-setup" id="worldSetup">
+    <summary>Настроить начало</summary>
+    <form id="startForm">
+      <label>Тип острова <select name="island"></select></label>
+      <label>Климат <select name="climate"></select></label>
+      <label>Кто приплыл <select name="settlers"></select></label>
+      <label>Сколько родин <select name="homelands"></select></label>
+      <button class="main" type="submit">Начать с этими настройками</button>
+    </form>
+  </details>
   <details class="howto"><summary>Как читать мир</summary><p><b>Остров.</b> Мир — остров посреди моря. Первые люди приплывают на лодках в год 0, за ними ещё несколько лодок в первые десятилетия, а потом изредка новые переселенцы. У берега есть рыбные места (рыбки на карте): их ловят, как собирают ягоды, и их можно выловить. Когда рыба у берега кончается, деревни строят рыбацкие лодки и уходят в море: там рыбы больше, но в шторм лодки не возвращаются. При каждом доме есть огород, его кормят женщины, дети и старики. Ремесленники делают орудия (в мастерской), горшки и ткань из козьей шерсти (прямо дома): с посудой запасы хранятся дольше и воду носить легче, в тёплой одежде зимой болеют реже, а в деревне с мастерской дома и лодки обходятся дешевле. Первые лодки привезли коз: стада пасутся у деревень, дают молоко, в голод их режут, а при набеге угоняют. Уйти с острова можно только морем: когда в деревне тесно, голодно или нет воды, семья строит лодку и уплывает навсегда. В центре острова холмы, оттуда течёт река к морю.</p><p><b>Питьевая вода.</b> Людям нужно пить. Вода есть в реке, в родниках у подножия холмов (голубые круги) и в колодцах, которые деревни копают сами. Чем дальше вода, тем больше людей весь день носят её вёдрами (синие вёдра в руках) и не работают в поле. Колодец в низине у реки докапывается легко, на возвышенности часто впустую. В засушливый год малые родники и мелкие колодцы пересыхают, урожай падает, а деревни у одного родника ссорятся. В тесной деревне колодец загрязняется, а ниже по реке от большой деревни вода грязная: там чаще болеют, и оттуда чаще начинается мор. Где воды нет совсем, люди слабеют от жажды и уходят.</p><p><b>Земля и вода.</b> Люди ходят по рельефу: в обход холмов, медленнее через лес, быстрее по дорогам. Дороги не рисуются заранее: тропа появляется там, где часто ходят, а наезженная тропа становится дорогой. Реку можно перейти только по мосту, вброд (серые камни на воде) или зимой по льду. Брод и лёд опасны, особенно в весеннее половодье: люди тонут. Деревня, жители которой часто ходят на тот берег, строит мост. Новую деревню закладывают по плану: дома встают вдоль улицы, поля примыкают друг к другу. Брошенная деревня остаётся на земле руинами, и кочевники могут занять её и починить дома.</p><p><b>Судьбы.</b> Каждый житель помнит свою жизнь. За убитого в бою родича дети и супруг клянутся отомстить: давят на вождя, рвутся в поход и ликуют, когда обидчик падёт. Дети свергнутого вождя затаивают обиду на того, кто сверг отца, и иногда убивают его. Влюблённые из враждующих деревень бегут и заводят свой дом. Изгнанники возвращаются с чужим войском, ученики перенимают ремесло у мастеров. Всё это записывается в летопись жизни, а самые драматичные судьбы собраны во вкладке «Судьбы».</p><p><b>Люди.</b> У каждого есть пол, семья и слава. Взрослые женятся, чаще внутри своей деревни, а брак детей вождей мирит соседей и скрепляет союз. Дети растут 15 лет и едят из общих запасов; в голод и мор они умирают первыми. Наследство уходит детям, поэтому богатство и власть копятся в семьях. О человеке судят по слухам: щедрого и храброго встречают с доверием, лентяя и обманщика могут выгнать. В голодную зиму богатый кормит бедного и делает его своим клиентом, а богатый вождь держит дружину, и её почти невозможно свергнуть. Уйти от плохого вождя можно, только если вокруг есть свободная земля: в тесной долине вождь забирает себе всё больше. Новшества вроде монеты и веча редко изобретают, чаще перенимают у богатых соседей. Чем теснее живут и чем больше торгуют, тем вероятнее мор; после него рабочих рук мало, и простые люди требуют больших долей. Вожди ошибаются в оценке врага и иногда начинают войны, которые нельзя выиграть.</p><p>Шестьдесят кочевников на земле с рекой, лесом и холмами. Они сами решают, где осесть, что строить и производить, с кем торговать и воевать, во что верить, как делить урожай и кому подчиняться. Вы только меняете вводные.</p><p>В 3D видна вся жизнь: лесорубы несут брёвна, каменотёсы — глыбы, земледельцы — мешки с зерном к амбару; дома растут из лесов, поля зеленеют весной и желтеют осенью, на вырубке остаются пни, зимой из труб идёт дым, у угодий пасутся олени. Нажмите на деревню в списке или портрете, и камера полетит к ней. На карте: точка — человек, размер — вес в деревне, кольцо — вождь. Домики и поля окрашены в цвет деревни. Широкий дом с трубой — мастерская (дымит, когда делает орудия), домик с острой крышей — амбар, груда камней у холмов — каменоломня. Серые постройки — руины. Телега рядом с человеком — купец с грузом, светло-коричневые линии — дороги: чем чаще ходят караваны, тем дорога шире. <span style="color:var(--red)">Красная стрелка — поход</span>, флаг — войско, копьё у точки — воин или стража, прямые коричневые участки — частокол, пунктир — стройка, пунктир цвета хозяина — дорога дани. Острая башенка — святилище, корона у имени — династия, под именем деревни — её строй. Цветные клетки — владения деревни, сплошная линия — граница, <span style="color:var(--red)">красный пунктир — спорная межа</span>, где земли соседей соприкасаются. Толстая линия — рубеж государства, крупная надпись — его имя. Стража с копьями ходит вдоль границы. Золотой кружок у имени — у деревни есть монета, квадратик вокруг точки — человек в долговой кабале. <span style="color:var(--slate)">Пунктир — союз</span>, <span style="color:var(--red)">красное — вражда</span>, дрожащая граница — неурядица в деревне (чем сильнее дрожит, тем труднее ей договориться), кусты с ягодами в пунктирном круге — дикие угодья, где собирают и охотятся (процент показывает, сколько там осталось еды; выбранные угодья зарастают заново). Зимой карта белеет. В 3D вращайте камеру мышью или пальцем. Масштаб регулируется ползунком, колёсиком или щипком. Кнопка «Весь остров» возвращает общий вид. Нажатие на человека открывает его карточку. При 1× год идёт полминуты, при 64× век проходит за минуту. Стоп-кадры останавливают мир на крупных событиях и объясняют их причину.</p></details>
 </div></main>
 
@@ -537,7 +560,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm35', date: '2026-11-28', note: 'культуры и народы: черты деревни, наследование, заимствование, пришлые, народы, свои и чужие' };
+const MODEL = { v: 'm37', date: '2026-11-29', note: 'семь типов острова, три климата и выбор начала' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -572,7 +595,7 @@ const P0 = v => Math.round(v * 100) + '%';
 const avg = (arr, f) => arr.length ? arr.reduce((s, m) => s + f(m), 0) / arr.length : 0;
 const sent = parts => { const t = parts.filter(Boolean).join('; '); return t ? t[0].toUpperCase() + t.slice(1) + '.' : ''; };
 const key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
-const date = t => `г.${Math.floor(t / 360)} · ${SEASON[Math.floor((t % 360) / 90)]}`;
+const date = (t, climate) => `г.${Math.floor(t / 360)} · ${SEASON[seasonOf(t, climate)]}`;
 
 function index(S) {
   S._a = new Map(S.agents.map(a => [a.id, a]));
@@ -866,10 +889,12 @@ function beachSpot(S, avoid) {
   for (let t = 0; t < 30 && B.length; t++) { const c = B[Math.floor(rnd(S) * B.length)], x = (c % N) * CS + 10, y = ((c / N) | 0) * CS + 10; let v = rnd(S) * 50; if (avoid) for (const g of S.groups) if (g.home) v += Math.min(200, Math.hypot(g.home.x - x, g.home.y - y)) / 4; if (v > bv) { bv = v; best = { c, x, y }; } }
   return best;
 }
-function landBoat(S, size, first) {
+function landBoat(S, size, first, home) {
   const b = beachSpot(S, first); if (!b) return;
+  home = home || laterHomeland(S); const o = ORIGINS[home.origin];
+  if (!size) size = o.size[0] + Math.floor(rnd(S) * (o.size[1] - o.size[0] + 1));
   const ix = S.isle ? S.isle.x : 500, iy = S.isle ? S.isle.y : 500, d = Math.hypot(b.x - ix, b.y - iy) || 1, ux = (b.x - ix) / d, uy = (b.y - iy) / d;
-  const band = spawnBand(S, size, b.x - ux * 10, b.y - uy * 10, first ? 12 : 8);
+  const band = spawnBand(S, size, b.x - ux * 10, b.y - uy * 10, first ? 12 : 8, o);
   const g = band.length && S._g.get(band[0].group); if (g) { g.treasury = band.length * 9; g.goats = 2 + Math.floor(rnd(S) * 3); }
   for (const a of band) { a.bio = [[S.tick, 'born', first ? 'Среди первых приплывает на остров' : 'Приплывает на остров из-за моря']]; a.drama = 1; }
   const from = { x: b.x + ux * 140, y: b.y + uy * 140 }, to = { x: b.x + ux * 8, y: b.y + uy * 8 };
@@ -877,11 +902,13 @@ function landBoat(S, size, first) {
   if (S.boats.length > 30) S.boats.shift();
   S.stats.arrived = (S.stats.arrived || 0) + band.length;
   const firstEver = !S.firstBoat; S.firstBoat = true;
-  log(S, 'boat', firstEver ? `Первая лодка пристаёт к острову: ${band.length} ${pl(band.length, 'человек', 'человека', 'человек')}` : `К берегу пристаёт лодка: ${band.length} ${pl(band.length, 'человек', 'человека', 'человек')} из-за моря`, b.x, b.y, g ? g.hue : 200, { first: firstEver, why: sent([first ? 'остров пуст: ни домов, ни троп' : `на острове уже ${popOf(S) - band.length} ${pl(popOf(S) - band.length, 'человек', 'человека', 'человек')}`, 'в лодке одна семья или род: родители, дети, братья и сёстры', 'с собой немного зерна на первое время, а дальше — как сложится', !first ? 'новички будут искать свободную землю у воды или проситься к соседям' : '']), who: band.map(a => a.id), gs: g ? [g.id] : [] });
+  const bev = log(S, 'boat', `${firstEver ? 'Первая лодка пристаёт к острову' : 'К берегу пристаёт лодка'}: ${band.length} ${pl(band.length, 'человек', 'человека', 'человек')}, ${o.name} с родины ${home.name}`, b.x, b.y, g ? g.hue : 200, { first: firstEver, why: sent([o.story, first ? 'остров пуст: ни домов, ни троп' : `на острове уже ${popOf(S) - band.length} ${pl(popOf(S) - band.length, 'человек', 'человека', 'человек')}`, 'в лодке одна семья или род: родители, дети, братья и сёстры', 'с собой немного зерна на первое время, а дальше — как сложится', !first ? 'новички будут искать свободную землю у воды или проситься к соседям' : '']), who: band.map(a => a.id), gs: g ? [g.id] : [] });
+  settleBoat(S, g, band, home, bev);
+  makeCamp(S, g, b.x - ux * 10, b.y - uy * 10);
 }
 function sectorOf(S, x, y) { return ((Math.round((Math.atan2(y - S.isle.y, x - S.isle.x) + Math.PI) / (2 * Math.PI) * 12)) % 12 + 12) % 12; }
 function homeEconomy(S, g, mem) {
-  const seas = seasonOf(S.tick), dry = S.tick < (S.drought || 0), n = mem.length;
+  const seas = seasonOf(S.tick, S.climate), dry = S.tick < (S.drought || 0), n = mem.length;
   if (S.tick % 360 === 30 || g.landing === undefined) { const b = beachNear(S, g.home.x, g.home.y, 170); g.landing = b || null; }
   if (!g.pasture || S.tick % 1800 === 0) { let best = null, bv = -1e9; for (let t = 0; t < 14; t++) { const a = t * 0.45 + g.id, r = 50 + (t % 3) * 25, x = g.home.x + Math.cos(a) * r, y = g.home.y + Math.sin(a) * r, c = cellAt(x, y), tt = S.ter[c]; if (tt !== 'g' && tt !== 'r' && tt !== 'h') continue; if (S.occ[c]) continue; const v = (tt === 'g' ? 2 : 1) - r / 100; if (v > bv) { bv = v; best = { x, y }; } } g.pasture = best; }
   // gardens behind the houses: women, children and the old tend them
@@ -956,17 +983,181 @@ function seaMonth(S) {
   }
 }
 function beachNear(S, x, y, R0) { let best = null, bd = R0; const ci = Math.floor(x / CS), cj = Math.floor(y / CS), r = Math.ceil(R0 / CS); for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) { if (i < 0 || j < 0 || i >= N || j >= N) continue; const c = j * N + i; if (S.ter[c] !== 'b') continue; const bx = i * CS + 10, by = j * CS + 10, d = Math.hypot(bx - x, by - y); if (d < bd && reach(S, x, y, bx, by)) { bd = d; best = { x: bx, y: by }; } } return best; }
-function spawnBand(S, size, bx, by, kidsMax) {
+function spawnBand(S, size, bx, by, kidsMax, o) {
   let made = 0; const band = [];
-  for (let i = 0; i < size; i++) { const a = spawn(S, 'start'); a.x = clamp(bx + gauss(S) * 18, 10, 990); a.y = clamp(by + gauss(S) * 18, 10, 990); band.push(a); made++; }
+  for (let i = 0; i < size; i++) { const a = spawn(S, 'start'); if (o) a.sex = rnd(S) < o.fem ? 'f' : 'm'; a.x = clamp(bx + gauss(S) * 18, 10, 990); a.y = clamp(by + gauss(S) * 18, 10, 990); band.push(a); made++; }
   for (const a of band) for (const b of band) if (a !== b) a.trust[b.id] = 0.3 + rnd(S) * 0.15;
   const fs = band.filter(a => a.sex === 'f'), ms = band.filter(a => a.sex === 'm');
   for (let i = 0; i < Math.min(fs.length, ms.length); i++) if (rnd(S) < 0.75) { fs[i].spouse = ms[i].id; ms[i].spouse = fs[i].id; fs[i].trust[ms[i].id] = 0.8; ms[i].trust[fs[i].id] = 0.8; }
   if (band.length >= 3) { const L = band.slice().sort((p, q) => (q.ambition * 0.7 + q.skill * 0.3) - (p.ambition * 0.7 + p.skill * 0.3))[0]; const g = createGroup(S, L, band.filter(a => a !== L)); g.treasury = band.length * 7; }
-  for (const a of band) if (a.spouse && a.sex === 'f' && rnd(S) < 0.6) { const n = 1 + Math.floor(rnd(S) * 3); for (let c = 0; c < n; c++) S.kids.push({ t: -Math.floor(rnd(S) * 360 * 12), mo: a.id, fa: a.spouse, lin: linOf(S, S._a.get(a.spouse)), g: null, sex: rnd(S) < 0.5 ? 'f' : 'm', x: a.x, y: a.y }); }
+  for (const a of band) if (a.spouse && a.sex === 'f' && rnd(S) < (o ? o.kids : 0.6)) { const n = 1 + Math.floor(rnd(S) * 3); for (let c = 0; c < n; c++) S.kids.push({ t: -Math.floor(rnd(S) * 360 * 12), mo: a.id, fa: a.spouse, lin: linOf(S, S._a.get(a.spouse)), g: null, sex: rnd(S) < 0.5 ? 'f' : 'm', x: a.x, y: a.y }); }
   return band;
 }
-function newWorld(seed, params) {
+/* ---------- who came and why (С2): settlers with a homeland, a story, goods, a culture and a memory ---------- */
+// Each boat has a homeland and a reason to sail. The reason shapes who is aboard (warriors, families, fishers), what they
+// bring (grain, goats, tools, boats), their traits, their culture (К3) and the first memory of the community — the
+// crossing (К1), the seed of the first legend (К2). The first boats come from one homeland, or from two or three: then
+// the island starts with two or three peoples. Each homeland has its own sound of names.
+// setup (newWorld's third argument): { settlers: 'auto' | an ORIGINS key, homelands: 'auto' | 1 | 2 | 3, island: … }
+const ORIGINS = {
+  refugees: { name: 'беглецы от войны', story: 'бегут от войны за морем', size: [8, 12], fem: 0.4, kids: 0.3, food: 4, goats: 0, tools: 1,
+    traits: { ambition: 0.1, coop: -0.1, norm: -0.05, skill: 0 }, xp: { guard: 0.6 }, cult: { pride: 'honor', day: 'fallen' },
+    prefs: { shore: 0, fert: 0.8, hill: 1.2, far: 1, near: -0.5 }, memory: { tone: 'loss', w: 1.2, what: 'войну за морем, от которой бежали' } },
+  colonists: { name: 'колонисты', story: 'ищут новую землю для своих семей', size: [10, 14], fem: 0.5, kids: 0.8, food: 12, goats: 4, tools: 3,
+    traits: { ambition: 0, coop: 0.1, norm: 0.05, skill: 0.08 }, xp: { farm: 0.6, build: 0.4 }, cult: { day: 'founding', names: 'ancestors' },
+    prefs: { shore: 0.3, fert: 1.6, hill: 0, far: 0, near: 0 }, memory: { tone: 'pride', w: 1, what: 'переход через море на новую землю' } },
+  fishers: { name: 'рыбаки, унесённые штормом', story: 'шторм унёс их лодки от родного берега', size: [6, 9], fem: 0.3, kids: 0.2, food: 5, goats: 0, tools: 1, fboats: 1,
+    traits: { ambition: -0.05, coop: 0.05, norm: 0.05, skill: 0 }, xp: { fish: 0.8 }, cult: { burial: 'sea' },
+    prefs: { shore: 2, fert: 0.6, hill: 0, far: 0, near: 0.3 }, memory: { tone: 'grief', w: 1, what: 'шторм, что унёс их от родного берега' } },
+  exiles: { name: 'изгнанники за веру', story: 'изгнаны с родины за свою веру', size: [9, 13], fem: 0.5, kids: 0.6, food: 7, goats: 2, tools: 1,
+    traits: { ambition: -0.1, coop: 0.2, norm: 0.15, skill: 0 }, xp: { pray: 0.5, farm: 0.3 }, cult: { pride: 'peace', names: 'ancestors' }, faith: true,
+    prefs: { shore: 0, fert: 1, hill: 0.4, far: 1.2, near: -0.6 }, memory: { tone: 'pride', w: 1.3, what: 'изгнание за веру и переход через море' } },
+  traders: { name: 'торговцы', story: 'торговое судно разбилось у берега', size: [6, 9], fem: 0.35, kids: 0.3, food: 8, goats: 0, tools: 4, cloth: 6,
+    traits: { ambition: 0.15, coop: 0, norm: -0.1, skill: 0.1 }, xp: { craft: 0.6 }, cult: { names: 'new' },
+    prefs: { shore: 1.2, fert: 0.8, hill: 0, far: -0.5, near: 0.8 }, memory: { tone: 'grief', w: 0.9, what: 'гибель торгового судна у берега' } }
+};
+const ORIGIN_KEYS = Object.keys(ORIGINS);
+// a homeland: a name, the sound of its names (a share of the syllables), a culture template
+function makeHomeland(S, origin) {
+  const k = (S.homelands || (S.homelands = [])).length, h = (S.seed | 0) * 7 + k * 131 + 17;
+  const syl = SYL.map((s, i) => i).filter(i => hash01(h + i * 3) < 0.55);
+  const nm = SYL[syl[Math.floor(hash01(h + 1) * syl.length) % syl.length]] + SYL[syl[Math.floor(hash01(h + 2) * syl.length) % syl.length]];
+  const home = { id: k + 1, name: nm.charAt(0).toUpperCase() + nm.slice(1), origin, syl, cult: null };
+  S.homelands.push(home);
+  return home;
+}
+// a name in the sound of a homeland (falls back to all syllables)
+function mkNameIn(S, syl) {
+  if (!syl || syl.length < 6) return mkName(S);
+  const s1 = SYL[syl[Math.floor(rnd(S) * syl.length)]]; let s2 = SYL[syl[Math.floor(rnd(S) * syl.length)]]; if (s2 === s1) s2 = SYL[syl[(syl.indexOf(SYL.indexOf(s1)) + 3) % syl.length]];
+  let n = s1 + s2; if (rnd(S) < 0.2) n += SYL[syl[Math.floor(rnd(S) * syl.length)]];
+  return n[0].toUpperCase() + n.slice(1);
+}
+// choose the first boats: their origin stories and homelands
+function firstBoats(S, setup) {
+  const pick = () => setup && setup.settlers && ORIGINS[setup.settlers] ? setup.settlers : ORIGIN_KEYS[Math.floor(rnd(S) * ORIGIN_KEYS.length)];
+  const nh = setup && [1, 2, 3].includes(+setup.homelands) ? +setup.homelands : rnd(S) < 0.4 ? 1 : rnd(S) < 0.7 ? 2 : 3;
+  // different homelands come for different reasons (unless the setup fixes the story)
+  const homes = [], used = new Set();
+  for (let i = 0; i < nh; i++) { let o = pick(); for (let t = 0; t < 6 && used.has(o) && !(setup && ORIGINS[setup.settlers]); t++) o = pick(); used.add(o); homes.push(makeHomeland(S, o)); }
+  S.setupUsed = { settlers: setup && setup.settlers || 'auto', homelands: nh };
+  const boats = []; for (let k = 0; k < 5; k++) boats.push(homes[k % nh]);
+  return boats;
+}
+// a boat lands: who is aboard, what they bring, their culture and their first memory
+function settleBoat(S, g, band, home, ev) {
+  const o = ORIGINS[home.origin];
+  for (const a of band) {
+    a.name = mkNameIn(S, home.syl);
+    for (const t in o.traits) a[t] = clamp(a[t] + o.traits[t], t === 'skill' ? 0.15 : 0, 1);
+    for (const j in o.xp) if (rnd(S) < 0.6) a.xp[j] = (a.xp[j] || 0) + o.xp[j];
+    a.bio[0][2] = `Приплывает на остров: ${o.story}, с родины ${home.name}`;
+    a.homeland = home.id;
+  }
+  if (!g) return;
+  const n = band.length;
+  g.treasury = n * o.food; g.goats = o.goats; g.tools = (g.tools || 0) + o.tools * n / 4; if (o.cloth) g.cloth = (g.cloth || 0) + o.cloth; if (o.fboats) g.fboats = (g.fboats || 0) + o.fboats;
+  g.origin = home.origin; g.homeland = home.id;
+  // the homeland's culture: the first boat from it sets the template, the rest share it
+  if (!home.cult) { const c = newCulture(S, g); Object.assign(c, o.cult); c.syl = home.syl; for (const k in o.cult) c.from[k] = { how: 'homeland', from: home.name, t: S.tick }; home.cult = c; }
+  g.cult = Object.assign({}, home.cult, { from: Object.assign({}, home.cult.from) });
+  for (const k of CULT_KEYS) if (!g.cult.from[k] || g.cult.from[k].how === 'own') g.cult.from[k] = { how: 'homeland', from: home.name, t: S.tick };
+  // exiles bring their faith; it has no shrine yet
+  if (o.faith && !home.faith) { S.faiths = S.faiths || {}; const id = 'f' + (Object.keys(S.faiths).length + 1); S.faiths[id] = { name: `вера родины ${home.name}`, base: 'культ Предков', hue: (g.hue + 180) % 360, founded: S.tick, by: g.id, usury: 'ban' }; home.faith = id; }
+  if (home.faith) g.faith = home.faith;
+  remember(S, g, { ev: ev.id, kind: 'origin', tone: o.memory.tone, w: o.memory.w, what: o.memory.what, hero: g.leader, how: 'landing', from: home.name, sub: 'crossing' });
+  S.stats['origin_' + home.origin] = (S.stats['origin_' + home.origin] || 0) + 1;
+}
+// a later boat: refugees and traders keep coming, and sometimes kin of the first settlers follow them
+function laterHomeland(S) {
+  const hs = S.homelands || [];
+  if (hs.length && rnd(S) < 0.4) return hs[Math.floor(rnd(S) * hs.length)];
+  return makeHomeland(S, rnd(S) < 0.5 ? 'refugees' : rnd(S) < 0.5 ? 'traders' : ORIGIN_KEYS[Math.floor(rnd(S) * ORIGIN_KEYS.length)]);
+}
+
+/* ---------- the camp, the scouts and the choice of a place (С3) ---------- */
+// After landing the band camps on the shore. Its most able young people go inland for a few days, look around and come
+// back with what they found; then the band chooses. Fishers want the sea, farmers fertile land by water, refugees a hill
+// they can hold, a cautious leader neighbours, an ambitious one room. Unskilled scouts misjudge: the error is kept, and if
+// the village fails later, the chronicle remembers who praised the place.
+const NEUTRAL_PREFS = { shore: 0, fert: 1, hill: 0, far: 0, near: 0 };
+function sitePrefs(S, g) { return (g && g.origin && ORIGINS[g.origin] && ORIGINS[g.origin].prefs) || NEUTRAL_PREFS; }
+// the worth of a site for this band: the old reckoning (fertile land, forest, water, neighbours, distance) and what these
+// people want; returns the parts too, for the chronicle
+function siteWorth(S, g, x, y, o) {
+  const c = cellAt(x, y), tt = S.ter[c];
+  if (tt === 'w' || tt === 'h' || tt === 's' || tt === 'b' || riverDist(S, x, y) < 45) return null;
+  let fert = 0, forest = 0, water = 0, coast = 0, hill = 0;
+  const ci = c % N, cj = Math.floor(c / N);
+  for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) {
+    const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue;
+    const q = S.ter[j * N + i], dd = di * di + dj * dj;
+    if (dd <= 25 && q === 'r' && !S.occ[j * N + i]) fert++; if (dd <= 36 && q === 'f') forest++; if (dd <= 9 && q === 'w') water++;
+    if (dd <= 16 && (q === 'b' || q === 's')) coast = 1; if (dd <= 9 && q === 'h') hill = 1;
+  }
+  let near = 1e9; for (const h of S.groups) if (h !== g && h.home) near = Math.min(near, Math.hypot(h.home.x - x, h.home.y - y));
+  let wd = riverDist(S, x, y) - 22; for (const sp of S.springs || []) wd = Math.min(wd, Math.hypot(sp.x - x, sp.y - y));
+  const P = sitePrefs(S, g), L = g && S._a.get(g.leader);
+  const base = (dreadAt(S, x, y, 110) ? -60 : 0) + fert * 1.6 + Math.min(forest, 20) * 0.8 + (water ? 8 : 0) - (near < 170 ? 40 : near < 260 ? 10 : 0) - Math.hypot(x - o.x, y - o.y) / 40 - Math.max(0, wd - 60) / 12;
+  const want = (P.fert - 1) * fert * 1.6 + P.shore * 10 * coast + P.hill * 8 * hill + P.far * clamp((near - 260) / 100, 0, 2) * 4 + P.near * (near < 320 ? 6 : 0)
+    + (L && L.ambition > 0.6 ? clamp((near - 260) / 100, 0, 2) * 2 : 0) + (L && L.coop > 0.6 && near < 320 ? 2 : 0);
+  return { v: base + want, fert, forest, water, near, coast, hill, wd };
+}
+// the camp on the shore, set when a band lands
+function makeCamp(S, g, x, y) { if (g && !g.home) g.camp = { x, y, t: S.tick }; }
+// every day: send the scouts, take their reports, choose
+function campDay(S) {
+  for (const g of S.groups) {
+    if (!g.camp || g.home || g.dead) continue;
+    const C = g.camp;
+    if (!g.scouts && S.tick - C.t >= 1) {
+      const mem = g.members.map(id => S._a.get(id)).filter(a => a && a.age >= 16 && a.age < 45 && a.id !== g.leader);
+      const scouts = topBy(mem, a => a.skill + 0.5 * a.energy, Math.min(3, Math.max(1, Math.floor(mem.length / 3))));
+      // where to look: a few promising directions inland, told apart
+      const cand = [];
+      for (let t = 0; t < 40 && cand.length < 12; t++) { const x = clamp(C.x + gauss(S) * 280, 40, 960), y = clamp(C.y + gauss(S) * 280, 40, 960), w = siteWorth(S, g, x, y, C); if (w && reach(S, C.x, C.y, x, y)) cand.push({ x, y, v: w.v + gauss(S) * 15 }); }
+      cand.sort((a, b) => b.v - a.v);
+      const picks = []; for (const p of cand) if (picks.every(q => Math.hypot(q.x - p.x, q.y - p.y) > 120)) picks.push(p);
+      g.scouts = []; g.finds = [];
+      scouts.forEach((a, i) => { const p = picks[i]; if (!p) return; a.scout = { x: p.x, y: p.y, t0: S.tick, look: 0, back: false }; g.scouts.push(a.id); });
+      if (g.scouts.length) { const first = !S.firstScout; S.firstScout = true; (first ? log : note)(S, 'scout', `${first ? 'Первые разведчики на острове: ' : ''}${scouts.filter(a => a.scout).map(a => a.name).join(', ')} уходят от стоянки «${g.name}» искать место для деревни`, C.x, C.y, g.hue, { first, who: scouts.filter(a => a.scout).map(a => a.id), gs: [g.id] }); }
+      continue;
+    }
+    if (!g.scouts) continue;
+    for (const id of g.scouts.slice()) {
+      const a = S._a.get(id); if (!a || !a.scout) { g.scouts = g.scouts.filter(x => x !== id); continue; }
+      const s = a.scout;
+      if (!s.back) {
+        if (Math.hypot(a.x - s.x, a.y - s.y) < 30 && !s.look) s.look = S.tick + 2;
+        if ((s.look && S.tick >= s.look) || S.tick - s.t0 > 12) {
+          const w = siteWorth(S, g, s.x, s.y, C) || { v: -99 };
+          s.trueV = w.v; s.est = w.v + gauss(S) * (4 + 30 * (1 - a.skill)); s.parts = w; s.back = true; // the less able, the wider the error
+        }
+      } else if (Math.hypot(a.x - C.x, a.y - C.y) < 30 || S.tick - s.t0 > 25) {
+        g.finds.push({ x: s.x, y: s.y, est: s.est, trueV: s.trueV, parts: s.parts, by: a.id, name: a.name, sex: a.sex });
+        delete a.scout; g.scouts = g.scouts.filter(x => x !== id);
+      }
+    }
+    if (!g.chosen && g.finds.length && (!g.scouts.length || S.tick - C.t > 30)) chooseSite(S, g);
+  }
+}
+// the band weighs the scouts' reports; the leader's word and the band's wishes decide
+function chooseSite(S, g) {
+  const best = g.finds.slice().sort((a, b) => b.est - a.est)[0]; if (!best || best.est < -40) return;
+  const o = g.origin && ORIGINS[g.origin], P = sitePrefs(S, g), w = best.parts || {};
+  const why = [
+    `${best.name}${g.finds.length > 1 ? `, ${best.sex === 'f' ? 'одна' : 'один'} из ${['', '', 'двух', 'трёх'][g.finds.length] || g.finds.length} разведчиков,` : ''} хвалит это место`,
+    P.shore > 1 && w.coast ? (g.origin === 'fishers' ? 'рядом море: это рыбаки, без моря им не прожить' : 'рядом море и берег для лодок: торговцам нужна дорога по воде') : '',
+    P.hill > 1 && w.hill ? 'рядом холм, с которого видно врага: это беглецы от войны' : '',
+    P.fert > 1.2 && w.fert > 6 ? `много плодородной земли: колонисты привезли зерно` : '',
+    P.far > 0.8 && w.near > 300 ? 'подальше от соседей: им нужен покой' : '',
+    P.near > 0.5 && w.near < 320 ? 'поближе к соседям, с кем можно торговать' : ''
+  ];
+  g.chosen = { x: best.x, y: best.y }; g.chosenWhy = sent(why); g.scoutErr = best.est - best.trueV; g.scoutBy = best.name;
+  S.stats.sitesChosen = (S.stats.sitesChosen || 0) + 1; if (g.scoutErr > 8) S.stats.scoutErrors = (S.stats.scoutErrors || 0) + 1;
+  if (o) S.stats['site_' + g.origin] = (S.stats['site_' + g.origin] || 0) + 1;
+}
+function newWorld(seed, params, setup) {
   const S = {
     seed, rng: seed | 0, tick: 0, minute: 0, nextId: 1, flashId: 1, hueI: 0,
     agents: [], groups: [], nodes: [], hostility: {}, alliances: [],
@@ -975,7 +1166,9 @@ function newWorld(seed, params) {
     stats: { coups: 0, schisms: 0, conflicts: 0, merges: 0, reforms: 0, founded: 0, trades: 0, wars: 0, battles: 0, conquests: 0, revolts: 0, raids: 0 }, wars: [], truce: {}, warId: 1, price: { food: 1, wood: 1.5, stone: 2.5, tools: 6 }, routes: {},
     params: Object.assign({ scarcity: 0.5, inflow: 0.5, synergy: 0.5, memory: 0.5, ambition: 0.5, landPriv: 1, assembly: 1, coin: 1, usury: 1 }, params || {}), own: null, borders: {}
   };
+  S.startParams = { ...S.params };
   index(S);
+  chooseGeography(S, setup);
   genTerrain(S);
   navInit(S);
   springsInit(S);
@@ -989,10 +1182,29 @@ function newWorld(seed, params) {
     const c = Math.floor(rnd(S) * N * N); if (S.ter[c] !== 'b') continue; const x = (c % N) * CS + 10, y = ((c / N) | 0) * CS + 10;
     if (S.nodes.every(n => Math.hypot(n.x - x, n.y - y) > (n.kind === 'fish' ? 110 : 50))) S.nodes.push({ id: S.nextId++, x, y, amt: 50, cap: 60 + rnd(S) * 40, kind: 'fish' });
   }
-  log(S, 'genesis', `Остров: ${S.nodes.filter(n => n.kind !== 'fish').length} диких угодий, ${S.nodes.filter(n => n.kind === 'fish').length} рыбных мест у берега, река, родники, лес и холмы. Людей пока нет`);
+  // Preserve the usual supply on long narrow coasts where random spots run out early.
+  for (const [limit, terrain, kind] of [[16, 'gfrm', null], [11, 'b', 'fish']]) {
+    let count = S.nodes.filter(n => kind ? n.kind === kind : !n.kind).length;
+    for (; count < limit; count++) {
+      let best = 0, site = null;
+      for (let c = 0; c < N * N; c++) {
+        if (!terrain.includes(S.ter[c])) continue;
+        const x = (c % N) * CS + 10, y = ((c / N) | 0) * CS + 10;
+        const spacing = Math.min(...S.nodes.map(n => Math.hypot(n.x - x, n.y - y)));
+        if (spacing > best) { best = spacing; site = { x, y }; }
+      }
+      if (!site) break;
+      S.nodes.push(kind ? { id: S.nextId++, ...site, amt: 50, cap: 60 + rnd(S) * 40, kind }
+        : { id: S.nextId++, ...site, amt: 40, cap: 55 + rnd(S) * 40 });
+    }
+  }
+  const water = S.river ? 'есть река и родники' : 'пресная вода из родников';
+  log(S, 'genesis', `${ISLANDS[S.islandType]}. Дикие угодья: ${S.nodes.filter(n => n.kind !== 'fish').length}, рыбные места: ${S.nodes.filter(n => n.kind === 'fish').length}. На острове ${water}.`);
   // the first boats land on the island; more arrive over the first decades
   S.boats = []; S.waves = [];
-  for (let k = 0; k < 5; k++) landBoat(S, 8 + Math.floor(rnd(S) * 4), true);
+  // С2: the first boats, each with its homeland and its story (setup chooses them, or chance does)
+  S.setup = setup || {};
+  for (const home of firstBoats(S, S.setup)) landBoat(S, null, true, home);
   for (let k = 0; k < 8; k++) S.waves.push(Math.floor(360 * (1 + rnd(S) * 34)));
   S.waves.sort((a, b) => a - b);
   return S;
@@ -1020,6 +1232,7 @@ function spawn(S, kind, o = {}) {
     a.x = (o.x !== undefined ? o.x : p.x) + gauss(S) * 20; a.y = (o.y !== undefined ? o.y : p.y) + gauss(S) * 20;
     a.mother = o.mother ? o.mother.id : null; a.father = o.father ? o.father.id : null; a.parent = p ? p.id : null;
     for (const par of [o.mother, o.father]) if (par) { a.trust[par.id] = 0.6; par.trust[a.id] = 0.5; }
+    if (g && g.cult && g.cult.syl) a.name = mkNameIn(S, g.cult.syl); // С2: names in the sound of the homeland
   } else {
     const side = Math.floor(rnd(S) * 4), t = 40 + rnd(S) * 920;
     if (o.side !== undefined) { a.x = o.side === 0 ? 980 : 20; a.y = 300 + rnd(S) * 400; }
@@ -1215,41 +1428,136 @@ function pickTarget(S, g) {
 }
 
 const N = 50, CS = 20;
-const seasonOf = t => Math.floor((t % 360) / 90);
+const ISLANDS = Object.freeze({
+  large: 'Большой остров', isthmus: 'Два холма с перешейком', ridge: 'Длинный хребет',
+  springs: 'Остров на родниках', wooded: 'Лесистый остров', rocky: 'Каменистый остров',
+  marsh: 'Болотистый остров'
+});
+const CLIMATES = Object.freeze({
+  temperate: 'Обычный климат', north: 'Северный климат', south: 'Сухой южный климат'
+});
 const cellAt = (x, y) => clamp(y / CS | 0, 0, N - 1) * N + clamp(x / CS | 0, 0, N - 1);
+
+function seasonOf(t, climate) {
+  const day = t % 360;
+  if (climate === 'north') {
+    if (day < 114 || day >= 348) return 0;
+    return day < 181 ? 1 : day < 260 ? 2 : 3;
+  }
+  return Math.floor(day / 90);
+}
+
+function chooseGeography(S, setup) {
+  // Draw both defaults even when the user supplies both settings.
+  const geography = { rng: (S.seed ^ 0x47cd83f1) | 0 };
+  const island = pick(geography, Object.keys(ISLANDS));
+  const climate = pick(geography, Object.keys(CLIMATES));
+  S.islandType = Object.hasOwn(ISLANDS, setup?.island) ? setup.island : island;
+  S.climate = Object.hasOwn(CLIMATES, setup?.climate) ? setup.climate : climate;
+}
+
 function genTerrain(S) {
-  const grid = () => { const a = []; for (let i = 0; i < 64; i++) a.push(rnd(S)); return a; };
+  const grid = () => Array.from({ length: 64 }, () => rnd(S));
   const E1 = grid(), E2 = grid(), M1 = grid();
   const sm = t => t * t * (3 - 2 * t);
-  const vn = (A, u, v, f) => { const gx = u * f, gy = v * f, ix = Math.floor(gx), iy = Math.floor(gy), fx = sm(gx - ix), fy = sm(gy - iy), at = (i, j) => A[(j % 8) * 8 + (i % 8)]; const a = at(ix, iy), b = at(ix + 1, iy), c = at(ix, iy + 1), d = at(ix + 1, iy + 1); return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
-  // island: coastline radius varies with angle
-  const ph = [rnd(S) * 6.28, rnd(S) * 6.28, rnd(S) * 6.28], amp = [40 + rnd(S) * 40, 25 + rnd(S) * 30, 15 + rnd(S) * 20], cx0 = 500 + gauss(S) * 15, cy0 = 500 + gauss(S) * 15;
-  const RAD = (x, y) => { const a = Math.atan2(y - cy0, x - cx0); return 430 + amp[0] * Math.sin(2 * a + ph[0]) + amp[1] * Math.sin(3 * a + ph[1]) + amp[2] * Math.sin(5 * a + ph[2]); };
-  S.isle = { x: cx0, y: cy0 };
-  const sea = (x, y) => Math.hypot(x - cx0, y - cy0) > RAD(x, y) + (vn(E2, x / 1000, y / 1000, 6) - 0.5) * 50;
-  // river: from the highlands near the centre down to the sea
-  const pts = []; let x = cx0 + gauss(S) * 90, dx = 0, src = cy0 - 140 - rnd(S) * 80, mouth = null;
-  for (let y = -20; y <= 1020; y += 20) {
-    if (y < src || mouth !== null) { pts.push([-10000, y]); continue; }
-    dx = dx * 0.82 + gauss(S) * 10; x = clamp(x + dx, 160, 840); pts.push([Math.round(x), y]);
-    if (sea(x, y + 20)) mouth = y;
+  const vn = (A, u, v, f) => {
+    const gx = u * f, gy = v * f, ix = Math.floor(gx), iy = Math.floor(gy);
+    const fx = sm(gx - ix), fy = sm(gy - iy);
+    const at = (i, j) => A[(j % 8) * 8 + (i % 8)];
+    const a = at(ix, iy), b = at(ix + 1, iy), c = at(ix, iy + 1), d = at(ix + 1, iy + 1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  };
+  const phase = [rnd(S) * 6.28, rnd(S) * 6.28, rnd(S) * 6.28];
+  const amplitude = [24 + rnd(S) * 27, 15 + rnd(S) * 18, 9 + rnd(S) * 12];
+  const cx = 500 + gauss(S) * 15, cy = 500 + gauss(S) * 15;
+  const angle = rnd(S) * Math.PI, cos = Math.cos(angle), sin = Math.sin(angle);
+  const type = S.islandType;
+  S.isle = { x: cx, y: cy };
+
+  function coast(x, y) {
+    if (Math.min(x, y, 1000 - x, 1000 - y) < 40) return -100;
+    const dx = x - cx, dy = y - cy, a = Math.atan2(dy, dx);
+    const u = dx * cos + dy * sin, v = dy * cos - dx * sin;
+    let land, neck = -Infinity;
+    if (type === 'isthmus') {
+      const left = 238 * (1 - Math.hypot((u + 206) / 238, v / 256));
+      const right = 238 * (1 - Math.hypot((u - 206) / 238, v / 226));
+      neck = Math.min(45 - Math.abs(v), 135 - Math.abs(u));
+      land = Math.max(left, right);
+    } else if (type === 'ridge') {
+      land = 290 * (1 - Math.hypot(u / 444, v / 286));
+    } else {
+      land = 428 - Math.hypot(dx, dy);
+    }
+    const coastNoise = amplitude[0] * Math.sin(2 * a + phase[0]) * (type === 'isthmus' ? 0.35 : 1)
+      + amplitude[1] * Math.sin(3 * a + phase[1]) + amplitude[2] * Math.sin(5 * a + phase[2])
+      + (vn(E2, x / 1000, y / 1000, 6) - 0.5) * 34;
+    return Math.max(land + coastNoise, neck);
   }
-  S.river = pts; S.riverSrc = src;
-  let ter = ''; const wood = [];
+
+  const pts = type === 'springs' ? null : [];
+  let source = cy - 110 - rnd(S) * 55;
+  if (pts) {
+    let x = cx + gauss(S) * 45, dx = 0, ended = false;
+    // A bay can reach inland beside the isthmus. Start the stream away from the shoreline.
+    const inlandStart = (xx, y) => [0, 20, 40, 60, 80, 100].every(d => coast(xx, y + d) >= 30);
+    if (!inlandStart(x, source)) {
+      let best = Infinity, bestX = x, bestY = source;
+      for (let y = Math.ceil(source / CS) * CS; y < cy + 80; y += CS) {
+        for (let xx = 80; xx <= 920; xx += CS) {
+          const distance = Math.hypot(xx - x, y - source);
+          if (distance >= best || !inlandStart(xx, y)) continue;
+          best = distance; bestX = xx; bestY = y;
+        }
+      }
+      x = bestX; source = bestY;
+    }
+    for (let y = -20; y <= 1020; y += CS) {
+      if (ended || y < source) { pts.push([-10000, y]); continue; }
+      dx = clamp(dx * 0.78 + gauss(S) * 14, -10, 10);
+      if (y < source + 80 && coast(x + dx, y + CS) < 20) dx = 0;
+      x += dx;
+      pts.push([Math.round(x), y]);
+      ended = coast(x, y + CS) < 0;
+    }
+  }
+  S.river = pts;
+  S.riverSrc = pts ? source : null;
+
+  const tiles = [], wood = [];
+  const hillLevel = type === 'rocky' ? 0.59 : 0.66;
+  const forestLevel = type === 'wooded' ? 0.45 : type === 'rocky' ? 0.61 : 0.57;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const cx = i * CS + 10, cy = j * CS + 10, u = i / N, v = j / N;
-    const rr = Math.hypot(cx - cx0, cy - cy0) / RAD(cx, cy), inl = clamp(1 - rr, 0, 1);
-    const el = vn(E1, u, v, 3) * 0.6 + vn(E2, u, v, 7) * 0.32 + inl * 0.14, mo = vn(M1, u, v, 4);
-    const rx = pts[clamp(Math.round((cy + 20) / 20), 0, pts.length - 1)][0], dr = Math.abs(cx - rx);
-    let t = 'g';
-    if (sea(cx, cy)) t = 's';
-    else if (dr < 15) t = 'w'; else if (el > 0.66 && dr > 50) t = 'h'; else if (mo > 0.57 && dr > 45) t = 'f'; else if ((dr < 110 && el < 0.62) || el < 0.36) t = 'r';
-    ter += t; wood.push(t === 'f' ? 60 : 0);
+    const x = i * CS + CS / 2, y = j * CS + CS / 2, u = i / N, v = j / N;
+    const inland = coast(x, y), mo = vn(M1, u, v, 4);
+    const along = (x - cx) * cos + (y - cy) * sin;
+    const across = (y - cy) * cos - (x - cx) * sin;
+    const ridge = type === 'ridge' ? 0.16 * Math.exp(-((across / 105) ** 2))
+      : type === 'isthmus' ? 0.13 * Math.exp(-(((Math.abs(along) - 206) / 125) ** 2) - (across / 137) ** 2) : 0;
+    const el = vn(E1, u, v, 3) * 0.6 + vn(E2, u, v, 7) * 0.32
+      + clamp(inland / 430, 0, 1) * 0.14 + ridge;
+    const rx = pts?.[Math.round((y + CS) / CS)]?.[0] ?? -10000;
+    const dr = Math.abs(x - rx);
+    let tile = 'g';
+    if (inland < 0) tile = 's';
+    else if (dr < 15) tile = 'w';
+    else if (el > hillLevel && dr > 50) tile = 'h';
+    else if (type === 'marsh' && el < 0.55 && mo > 0.51) tile = 'm';
+    else if (mo > forestLevel && dr > 45) tile = 'f';
+    else if ((dr < 110 && el < 0.62) || el < 0.38) tile = 'r';
+    tiles.push(tile);
+    wood.push(tile === 'f' ? 60 : 0);
   }
-  // beaches: land next to sea
-  const T = ter.split('');
-  for (let c = 0; c < N * N; c++) { if (T[c] === 's' || T[c] === 'w') continue; const ci = c % N, cj = (c / N) | 0; let sea1 = false; for (const [dx2, dy2] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = (cj + dy2) * N + ci + dx2; if (ci + dx2 < 0 || cj + dy2 < 0 || ci + dx2 >= N || cj + dy2 >= N || T[q] === 's') sea1 = true; } if (sea1) { T[c] = 'b'; wood[c] = 0; } }
-  S.ter = T.join(''); S.wood = wood;
+  // Mouths and shallow coastal cells keep distinct terrain codes for boats and navigation.
+  for (let c = 0; c < tiles.length; c++) {
+    if (tiles[c] === 's' || tiles[c] === 'w') continue;
+    if ([c - 1, c + 1, c - N, c + N].some(d => tiles[d] === 's')) {
+      tiles[c] = 'b';
+      wood[c] = 0;
+    }
+  }
+  S.ter = tiles.join('');
+  S.wood = wood;
 }
 /* ---------- navigation: relief, river, fords, bridges, roads ---------- */
 function navInit(S) {
@@ -1259,12 +1567,23 @@ function navInit(S) {
     for (let t = 0; t < 12; t++) { const j = Math.floor((lo + (hi - lo) * rnd(S)) * N); let w = 0; for (let i = 0; i < N; i++) if (S.ter[j * N + i] === 'w') w++; if (w > 0 && w < bw) { bw = w; best = j; } }
     if (best >= 0) for (let i = 0; i < N; i++) if (S.ter[best * N + i] === 'w') S.ford[best * N + i] = 1;
   }
+  // Short streams can fall between the three usual sampling bands.
+  if (S.river && !Object.keys(S.ford).length) {
+    const banks = /[bgfhrm]w{1,2}[bgfhrm]/g;
+    for (let j = 0; j < N; j++) {
+      const row = S.ter.slice(j * N, (j + 1) * N);
+      const crossing = [...row.matchAll(banks)][0];
+      if (!crossing) continue;
+      for (let i = 1; i < crossing[0].length - 1; i++) S.ford[j * N + crossing.index + i] = 1;
+      break;
+    }
+  }
 }
 function passCost(S, c) {
   const t = S.ter[c];
   if (t === 's') return 0;
   if (t === 'w') { if (S.bridge[c]) return 0.9; if (S.frozen) return 2.4; if (S.ford[c]) return 3.6; return 0; }
-  let k = t === 'h' ? 3 : t === 'f' ? 1.8 : t === 'b' ? 1.2 : 1;
+  let k = t === 'h' ? 3 : t === 'f' ? 1.8 : t === 'b' ? 1.2 : t === 'm' ? 1.65 : 1;
   const r = S.road[c]; if (r === 2) k *= 0.5; else if (r === 1) k *= 0.72;
   return k;
 }
@@ -1380,7 +1699,7 @@ function blocked(S, x0, y0, x1, y1) {
 }
 function drown(S, a) {
   if (!S._a.has(a.id)) return;
-  const g = a.group && S._g.get(a.group), ice = S.frozen, spring = seasonOf(S.tick) === 1;
+  const g = a.group && S._g.get(a.group), ice = S.frozen, spring = seasonOf(S.tick, S.climate) === 1;
   if (g) g.drowned = (g.drowned || 0) + 1;
   S.stats.drowned = (S.stats.drowned || 0) + 1;
   const first = !S.firstDrown, yr = Math.floor(S.tick / 360);
@@ -1511,28 +1830,21 @@ function settle(S, g) {
     return;
   }
   best = null; bv = -1e9;
-  for (let t = 0; t < 140; t++) {
+  // С3: a band that scouted settles where it chose; otherwise it looks around itself, by its own wishes
+  if (g.chosen) { const w = siteWorth(S, g, g.chosen.x, g.chosen.y, o); if (w) { best = { x: g.chosen.x, y: g.chosen.y }; info = w; } }
+  if (!best) for (let t = 0; t < 140; t++) {
     const x = clamp(o.x + gauss(S) * 260, 40, 960), y = clamp(o.y + gauss(S) * 260, 40, 960);
-    const c = cellAt(x, y), tt = S.ter[c]; if (tt === 'w' || tt === 'h' || tt === 's' || tt === 'b' || riverDist(S, x, y) < 45) continue;
-    let fert = 0, forest = 0, water = 0;
-    const ci = c % N, cj = Math.floor(c / N);
-    for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) {
-      const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue;
-      const q = S.ter[j * N + i], dd = di * di + dj * dj;
-      if (dd <= 25 && q === 'r' && !S.occ[j * N + i]) fert++; if (dd <= 36 && q === 'f') forest++; if (dd <= 9 && q === 'w') water++;
-    }
-    let near = 1e9; for (const h of S.groups) if (h !== g && h.home) near = Math.min(near, Math.hypot(h.home.x - x, h.home.y - y));
-    let wd = riverDist(S, x, y) - 22; for (const sp of S.springs || []) wd = Math.min(wd, Math.hypot(sp.x - x, sp.y - y));
-    const v = (dreadAt(S, x, y, 110) ? -60 : 0) + fert * 1.6 + Math.min(forest, 20) * 0.8 + (water ? 8 : 0) - (near < 170 ? 40 : near < 260 ? 10 : 0) - Math.hypot(x - o.x, y - o.y) / 40 - Math.max(0, wd - 60) / 12;
-    if (v > bv) { bv = v; best = { x, y }; info = { fert, forest, water, near }; }
+    const w = siteWorth(S, g, x, y, o); if (!w) continue;
+    if (w.v > bv) { bv = w.v; best = { x, y }; info = w; }
   }
   if (!best || !reach(S, o.x, o.y, best.x, best.y)) return;
-  g.home = best; g.cx = best.x; g.cy = best.y; planOf(S, g);
+  g.home = best; g.cx = best.x; g.cy = best.y; planOf(S, g); g.camp = null;
+  if (g.origin && info) { const ss = S.stats.siteBy || (S.stats.siteBy = {}), x = ss[g.origin] || (ss[g.origin] = [0, 0, 0]); x[0]++; x[1] += info.coast ? 1 : 0; x[2] += info.fert || 0; } // С3: where each kind of settlers settled
   originStone(S, g);
   claim(S, g, 20, 20);
   pickTarget(S, g);
   const first = !S.settledOnce; S.settledOnce = true;
-  log(S, 'settle', first ? `Первое поселение в мире: «${g.name}» перестаёт кочевать${info.water ? ' и оседает у реки' : ''}` : `«${g.name}» основывает поселение${info.water ? ' у реки' : ''}`, best.x, best.y, g.hue, { first, why: sent([info.fert ? `рядом ${info.fert} клеток плодородной земли под поля` : 'плодородной земли мало, придётся жить собирательством', info.forest ? `лес в шаге: ${info.forest} клеток на брёвна` : 'леса рядом нет, брёвна носить издалека', info.water ? 'вода под боком' : '', g.plan.toward ? `первая улица идёт к ${g.plan.toward}` : '', info.near < 1e8 ? `ближайшие соседи в ${cells(info.near)}` : 'соседей поблизости нет']), who: [L.id], gs: [g.id] }); if (!g.powerEv) powerEvent(S, g, S.events[0].id);
+  log(S, 'settle', first ? `Первое поселение в мире: «${g.name}» перестаёт кочевать${info.water ? ' и оседает у реки' : ''}` : `«${g.name}» основывает поселение${info.water ? ' у реки' : ''}`, best.x, best.y, g.hue, { first, why: sent([g.chosenWhy || '', info.fert ? `рядом ${info.fert} клеток плодородной земли под поля` : 'плодородной земли мало, придётся жить собирательством', info.forest ? `лес в шаге: ${info.forest} клеток на брёвна` : 'леса рядом нет, брёвна носить издалека', info.water ? 'вода под боком' : '', g.plan.toward ? `первая улица идёт к ${g.plan.toward}` : '', info.near < 1e8 ? `ближайшие соседи в ${cells(info.near)}` : 'соседей поблизости нет']), who: [L.id], gs: [g.id] }); if (!g.powerEv) powerEvent(S, g, S.events[0].id);
 }
 function houseSpot(S, g) {
   const plan = planOf(S, g);
@@ -1665,7 +1977,7 @@ const HAUL = 2.5, CAP = { food: 4, wood: 3, stone: 2 };
 function load(m, k, v) { if (m.lk && m.lk !== k && m.load > 0) return; m.lk = k; m.load = (m.load || 0) + v; if (m.load >= CAP[k]) m.haul = true; }
 function storeOf(g, k) { return k === 'food' && g.granary ? g.granary : k === 'stone' && g.workshop ? g.workshop : g.home; }
 function deliver(S) {
-  const winter = seasonOf(S.tick) === 0;
+  const winter = seasonOf(S.tick, S.climate) === 0;
   for (const a of S.agents) {
     if (!a.load) continue;
     const g = a.group && S._groupsById[a.group];
@@ -1925,12 +2237,13 @@ const RAIN_CHANCE = [0.18, 0.29, 0.19, 0.31];
 
 function advanceWeather(S) {
   const w = S.weather ||= { rng: (S.rng ^ 0x149e63b5) | 0, stormDays: 0, seaOpenShare: 1, frostYear: -1 };
-  const day = S.tick % 360, season = seasonOf(S.tick), year = Math.floor(S.tick / 360);
+  const day = S.tick % 360, season = seasonOf(S.tick, S.climate), year = Math.floor(S.tick / 360);
   const draw = rnd(w);
   const drought = S.tick < S.drought;
   const storm = draw < STORM_CHANCE[season];
   const frost = !drought && !storm && season === 3 && day < 318 && draw > 0.992 && w.frostYear !== year;
-  const rain = !drought && !storm && !frost && draw < RAIN_CHANCE[season];
+  const rainChance = RAIN_CHANCE[season] * (S.climate === 'south' ? 0.78 : 1);
+  const rain = !drought && !storm && !frost && draw < rainChance;
   w.kind = storm ? 'storm' : drought ? 'drought' : frost ? 'frost' : rain ? 'rain' : 'clear';
   w.year = year;
   w.stormDays += Number(storm);
@@ -1971,7 +2284,7 @@ const TITLE = { farm: 'мастер-земледелец', wood: 'мастер-�
 const JOBX = ['farm', 'wood', 'build', 'stone', 'craft', 'gather'];
 const jobSkill = (m, j) => m.skill * (1 + 0.6 * Math.min(1, (m.xp && m.xp[j]) || 0));
 function jobs(S, g) {
-  const mem = g.members.map(id => S._a.get(id)), n = mem.length, season = seasonOf(S.tick);
+  const mem = g.members.map(id => S._a.get(id)), n = mem.length, season = seasonOf(S.tick, S.climate);
   const cap = g.houses.filter(h => !h.ruined).length * 4;
   // a roof is one's own house or a place in a kinsman's (see households); before the first month, the old rule
   if (g.home && g.wantH !== undefined) for (const m of mem) m.shel = !!m.house;
@@ -2539,7 +2852,7 @@ function money(S, g, L) {
   const f = g.faith && S.faiths && S.faiths[g.faith], ban = f && f.usury === 'ban';
   const allowed = P.usury >= 0.5 && !ban;
   const lenders = mem.filter(m => m.wealth > 16 && !m.debt).sort((a, b) => b.wealth - a.wealth);
-  const lean = seasonOf(S.tick) === 0 || g.treasury < n * 3;
+  const lean = seasonOf(S.tick, S.climate) === 0 || g.treasury < n * 3;
   for (const m of mem) {
     if (m.wealth >= (lean ? 4 : 0) || (m.debt || 0) > 18 || m === L || !lenders.length) continue;
     const ln = lenders.find(x => x !== m && x.wealth > 10 && (!m.cred || m.cred === x.id)); if (!ln) continue;
@@ -2843,10 +3156,27 @@ function springsInit(S) {
   for (let t = 0; t < 400 && S.springs.length < 9 && cand.length; t++) {
     const c = cand[Math.floor(rnd(S) * cand.length)], x = (c % N) * CS + 10, y = ((c / N) | 0) * CS + 10;
     if (S.springs.some(p => Math.hypot(p.x - x, p.y - y) < 140) || riverDist(S, x, y) < 120) continue;
-    S.springs.push({ id: S.nextId++, c, x, y, big: rnd(S) < 0.35, dry: false });
+    const big = rnd(S) < 0.35;
+    const perennial = !S.river && S.springs.length < 3;
+    S.springs.push({ id: S.nextId++, c, x, y, big: big || perennial, perennial, dry: false });
+  }
+  // Lowland aquifers can feed springs where the coarse grid has few hillside cells.
+  const min = S.river ? 2 : 3;
+  while (S.springs.length < min) {
+    let c = -1, x, y, best = -Infinity;
+    for (let i = 0; i < N * N; i++) {
+      if (!'rfgm'.includes(S.ter[i])) continue;
+      const px = (i % N) * CS + 10, py = ((i / N) | 0) * CS + 10;
+      const spacing = Math.min(riverDist(S, px, py), ...S.springs.map(p => Math.hypot(p.x - px, p.y - py)));
+      const score = Math.min(spacing, 350) - Math.hypot(px - S.isle.x, py - S.isle.y) * 0.3 + (S.ter[i] === 'r' ? 30 : 0);
+      if (score <= best || spacing < 140) continue;
+      best = score; c = i; x = px; y = py;
+    }
+    if (c < 0) break;
+    S.springs.push({ id: S.nextId++, c, x, y, big: true, perennial: !S.river, dry: false });
   }
 }
-function wellOk(S, x, y) { const t = S.ter[cellAt(x, y)], rd = riverDist(S, x, y); return t === 'r' || rd < 160 ? 0.95 : t === 'g' ? 0.6 : t === 'f' ? 0.55 : 0.25; }
+function wellOk(S, x, y) { const t = S.ter[cellAt(x, y)], rd = riverDist(S, x, y); return t === 'r' || t === 'm' || rd < 160 ? 0.95 : t === 'g' ? 0.6 : t === 'f' ? 0.55 : 0.25; }
 function waterSrc(S, g) {
   const o = g.home; let best = null, bd = 1e9;
   if (g.well && !g.well.dry) { best = { x: g.well.x, y: g.well.y, kind: 'well' }; bd = Math.hypot(g.well.x - o.x, g.well.y - o.y); }
@@ -2856,8 +3186,8 @@ function waterSrc(S, g) {
   return best;
 }
 function waterMonth(S) {
-  const yr = Math.floor(S.tick / 360), dr = S.tick < (S.drought || 0) && seasonOf(S.tick) >= 1;
-  for (const sp of S.springs || []) { const was = sp.dry; sp.dry = dr && !sp.big ? true : dr && sp.big ? sp.dry || rnd(S) < 0.08 : false; if (!dr) sp.dry = false; sp.justDried = !was && sp.dry; }
+  const yr = Math.floor(S.tick / 360), dr = S.tick < (S.drought || 0) && seasonOf(S.tick, S.climate) >= 1;
+  for (const sp of S.springs || []) { const was = sp.dry; sp.dry = dr && !sp.perennial && (!sp.big || sp.dry || rnd(S) < 0.08); if (!dr) sp.dry = false; sp.justDried = !was && sp.dry; }
   for (const g of S.groups) {
     if (!g.home || g.dead) continue;
     if (g.well) g.well.dry = dr && g.well.depth < 1 && (g.well.dryRoll = (g.well.dryRoll === undefined ? rnd(S) : g.well.dryRoll)) < 0.45;
@@ -2873,7 +3203,7 @@ function waterMonth(S) {
     if (g.wNeed > 0 && (g.wGot || 0) < g.wNeed) g.wShort = (g.wShort || 0) + 1; else g.wShort = 0;
     // wells
     const L = S._a.get(g.leader);
-    if (!g.site && !g.well && L && n >= 5 && g.wd > 110 && g.wood >= 4 && (g.wTry || 0) < S.tick && seasonOf(S.tick) !== 0) {
+    if (!g.site && !g.well && L && n >= 5 && g.wd > 110 && g.wood >= 4 && (g.wTry || 0) < S.tick && seasonOf(S.tick, S.climate) !== 0) {
       const site = specialSpot(S, g, 'well');
       if (beginSite(S, g, site, 4)) g.wTry = S.tick + 360 * 4;
     }
@@ -2883,9 +3213,13 @@ function waterMonth(S) {
 }
 function droughtYear(S) {
   if (S.tick < (S.drought || 0)) return;
-  if (rnd(S) < 0.07) {
+  if (rnd(S) < (S.climate === 'south' ? 0.17 : 0.07)) {
     S.drought = S.tick + 360; S.stats.droughts = (S.stats.droughts || 0) + 1;
-    log(S, 'drought', 'Засушливый год: дождей нет, родники пересыхают', undefined, undefined, 30, { why: 'Малые родники уйдут до осени, мелкие колодцы тоже. Река обмелеет, броды станут безопаснее. Урожай упадёт втрое, а деревни у одного родника начнут ссориться из-за воды.' });
+    log(S, 'drought', 'Засушливый год: дождей нет, родники пересыхают', undefined, undefined, 30, { why: sent([
+      'Малые родники уйдут до осени, мелкие колодцы тоже',
+      S.river ? 'река обмелеет, броды станут безопаснее' : 'воду придётся носить от постоянных родников',
+      'урожай упадёт, а деревни у одного родника могут ссориться из-за воды'
+    ]) });
   }
 }
 
@@ -3870,7 +4204,7 @@ const EVENT_HOUR = {
   // family: weddings before sunset, flight at night
   marriage: ['s', -1, 1], elope: ['s', 3, 1.5], break: ['s', 1, 1.5],
   // talk, plans and secrets: the evening by the fire
-  arc: ['s', 2, 1.5], myth: ['s', 2.5, 1.5], culture: ['h', 12, 3], secret: ['s', 2.5, 1.5], rumor: ['s', 2, 1.5],
+  arc: ['s', 2, 1.5], scout: ['r', 0.5, 1], myth: ['s', 2.5, 1.5], culture: ['h', 12, 3], secret: ['s', 2.5, 1.5], rumor: ['s', 2, 1.5],
   // work done: in the working hours
   tech: ['h', 14, 3], well: ['h', 15, 2], bridge: ['h', 15, 2], milestone: ['h', 15, 3], trade: ['h', 11, 2], route: ['h', 11, 2], market: ['h', 10, 2],
   // hardship: found out in the morning; the sea and the heat take people by day
@@ -4215,7 +4549,9 @@ function peoplesYear(S, vs) {
   for (const gs of groups.values()) {
     const pop = gs.reduce((s, g) => s + g.members.length, 0);
     // a people is two villages or more, or one big village (40 people and more) that keeps to itself
-    if (gs.length < 2 && pop < 40) { for (const g of gs) g.people = null; continue; }
+    // С2: a village that still wears its homeland's sign is a people of its own from the first year
+    const homelandSign = gs.length === 1 && gs[0].cult && gs[0].cult.from && gs[0].cult.from.color && gs[0].cult.from.color.how === 'homeland';
+    if (gs.length < 2 && pop < 40 && !homelandSign) { for (const g of gs) g.people = null; continue; }
     const ids = gs.map(g => g.id);
     let best = null, bv = 0;
     for (const p of old) { if (used.has(p.id)) continue; const v = p.villages.filter(id => ids.includes(id)).length; if (v > bv) { bv = v; best = p; } }
@@ -5246,9 +5582,11 @@ function step(S, plans) {
   advanceWeather(S);
   if (!S.wear) navInit(S);
   if (!S.springs) springsInit(S);
-  { const d = S.tick % 360, fr = d >= 12 && d < 78; if (fr !== S.frozen) { S.frozen = fr; S.navV++; } }
+  const day = S.tick % 360;
+  const frozen = S.climate === 'north' ? day >= 352 || day < 106 : day >= 12 && day < 78;
+  if (frozen !== S.frozen) { S.frozen = frozen; S.navV++; }
   const P = S.params;
-  const reg = 0.38 * (1.25 - P.scarcity) * (S.tick < S.drought ? 0.3 : 1) * (seasonOf(S.tick) === 0 ? 0.45 : 1.15);
+  const reg = 0.38 * (1.25 - P.scarcity) * (S.tick < S.drought ? 0.3 : 1) * (seasonOf(S.tick, S.climate) === 0 ? 0.45 : 1.15);
   const regF = 0.38 * (1.25 - P.scarcity) * 1.9;
   const regLand = reg * 1.25;
   for (const n of S.nodes) n.amt = Math.min(n.cap, n.amt + (n.kind === 'fish' ? regF : regLand));
@@ -5268,6 +5606,7 @@ function step(S, plans) {
   births(S);
   if (S.tick % 30 === 0) monthly(S);
   monthDays(S);
+  campDay(S);
   inflow(S);
 }
 
@@ -5332,9 +5671,13 @@ function move(S, plans) {
       const spread = a.job === 'gather' ? 3 : a.job === 'build' ? 0.45 : 1.2;
       tx = p.x + j * spread; ty = p.y + j2 * spread;
       if (a.job === 'home' || !costs[cellAt(tx, ty)]) { tx = p.x; ty = p.y; }
+    } else if (a.group && a.scout && S._groupsById[a.group].camp) {
+      // С3: a scout walks to the place he is to look at, looks around, and walks back to the camp
+      const C = S._groupsById[a.group].camp; tx = a.scout.back ? C.x : a.scout.x; ty = a.scout.back ? C.y : a.scout.y;
     } else if (a.group) {
       const g = S._groupsById[a.group];
-      if (a.role === 'leader') {
+      if (a.role === 'leader' && g.camp) { tx = g.camp.x + Math.sin(tick / 47 + a.id) * 8; ty = g.camp.y + Math.cos(tick / 53 + a.id) * 8; }
+      else if (a.role === 'leader') {
         const n = nodeOf(S, g.target);
         const ga = g.id * 2.39996;
         tx = n ? n.x + Math.cos(ga) * 40 : g.cx; ty = n ? n.y + Math.sin(ga) * 40 : g.cy;
@@ -5358,7 +5701,7 @@ function move(S, plans) {
     tx = clamp(tx, 6, 994);
     ty = clamp(ty, 6, 994);
     if (!costs[cellAt(tx, ty)] && (wp || cp)) { tx = (wp || cp).x; ty = (wp || cp).y; }
-    const trip = wp ? 'war' : cp ? 'caravan' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
+    const trip = wp ? 'war' : cp ? 'caravan' : a.scout ? 'scout' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
     const home = !trip && gH?.home ? houseOf(gH, a.house) : null;
     const shelter = !trip && gH?.home && (home && !home.ruined ? home : gH.home);
     planMovement(S, a, tx, ty, trip, shelter, home, light, fordRisk, plans);
@@ -5433,7 +5776,7 @@ function interact(S, a, b) {
 }
 
 function produce(S) {
-  const P = S.params, claims = new Map(), season = seasonOf(S.tick);
+  const P = S.params, claims = new Map(), season = seasonOf(S.tick, S.climate);
   const cropDrought = S.tick < S.drought ? 0.4 : 1;
   const cropScarcity = 1.2 - 0.5 * P.scarcity;
   const add = (n, c) => { if (!claims.has(n.id)) claims.set(n.id, { n, list: [] }); claims.get(n.id).list.push(c); };
@@ -5525,7 +5868,7 @@ function produce(S) {
 }
 
 function lifecycle(S) {
-  const dead = [], winter = seasonOf(S.tick) === 0;
+  const dead = [], winter = seasonOf(S.tick, S.climate) === 0;
   for (const a of S.agents) {
     a.age += 1 / 360;
     a.wealth -= a.age < 18 ? 0.025 : 0.033;
@@ -5600,7 +5943,7 @@ function monthly(S) {
     if (!a.group) { a.status += a.eff * 0.03; a.eff = 0; }
   }
   // the hungry scrape by: roots, shellfish, birds; and food flows from the rich
-  const seas = seasonOf(S.tick), dry = S.tick < (S.drought || 0), hungryAll = S.agents.filter(a => a.wealth < 1);
+  const seas = seasonOf(S.tick, S.climate), dry = S.tick < (S.drought || 0), hungryAll = S.agents.filter(a => a.wealth < 1);
   const crowdAt = {}; for (const a of hungryAll) { const k = (Math.floor(a.x / 100)) + ':' + Math.floor(a.y / 100); crowdAt[k] = (crowdAt[k] || 0) + 1; }
   for (const a of hungryAll) {
     const c = cellAt(a.x, a.y), t = S.ter[c], ci = c % N, cj = (c / N) | 0; let shore = false;
@@ -5809,7 +6152,7 @@ function groupMonth(S, g) {
     if (m.master) m.status += m.master === 'craft' ? 0.3 : 0.12;
   }
   L.eff = 0;
-  const hungry = mem.filter(m => m.wealth < 0).length, season = seasonOf(S.tick), yr = Math.floor(S.tick / 360);
+  const hungry = mem.filter(m => m.wealth < 0).length, season = seasonOf(S.tick, S.climate), yr = Math.floor(S.tick / 360);
   if (g.home && season === 0 && hungry >= 2 && g.famY !== yr) {
     g.famY = yr; g.trauma++; S.stats.famines = (S.stats.famines || 0) + 1;
     const cold = Math.max(0, n - g.houses.length * 4);
@@ -5828,7 +6171,7 @@ function groupMonth(S, g) {
     for (const m of cur) { const pay = 0.6; if (L.wealth > pay + 8) { L.wealth -= pay; m.wealth += pay; bump(m, L, 0.02); } else if (rnd(S) < 0.2) m.patron = null; }
   }
   // patrons and clients: the rich feed the hungry and collect obligation
-  if (seasonOf(S.tick) === 0 || g.treasury < n * 2) {
+  if (seasonOf(S.tick, S.climate) === 0 || g.treasury < n * 2) {
     const rich = mem.filter(m => m.wealth > 20 && m.coop > 0.25).sort((a, b) => b.wealth - a.wealth);
     if (rich.length) for (const m of mem) {
       if (m.wealth > 0.5 || m.patron) continue;
@@ -5846,14 +6189,15 @@ function groupMonth(S, g) {
     for (const o of S.groups) { if (o === g || !o.home || o.dead) continue; const d = Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y), h = S.hostility[key(o.id, g.id)] || 0; if (d > 450 || h > 0.6 || (dry0 && o.thirst) || !reach(S, g.home.x, g.home.y, o.home.x, o.home.y)) continue; const v = o.members.length * 0.3 + o.treasury / Math.max(1, o.members.length) - d / 40 - h * 10 + ((S.kinTies || {})[key(o.id, g.id)] ? 4 : 0); if (v > bv) { bv = v; best = o; } }
     if (best) {
       const all = g.members.map(id => S._a.get(id)).filter(Boolean), nm = g.name;
-      log(S, 'abandon', `Жители «${nm}» бросают ${dry0 ? 'деревню без воды' : 'голодную деревню'} и уходят в «${best.name}»`, g.home.x, g.home.y, g.hue, { why: sent(dry0 ? [`в «${nm}» ${g.thirst} ${pl(g.thirst, 'месяц', 'месяца', 'месяцев')} нет воды поблизости`, 'носить воду издалека больше нет сил', `у «${best.name}» вода есть, туда и уходят`] : [`в «${nm}» осталось ${all.length} ${pl(all.length, 'человек', 'человека', 'человек')}, запасов нет`, 'маленькой деревне не прокормиться: некому одновременно пахать, строить и рубить лес', `«${best.name}» рядом, ${best.members.length} ${pl(best.members.length, 'человек', 'человека', 'человек')} и есть еда`]), gs: [g.id, best.id] });
+      if (g.scoutErr > 8) S.stats.scoutAbandon = (S.stats.scoutAbandon || 0) + 1;
+      log(S, 'abandon', `Жители «${nm}» бросают ${dry0 ? 'деревню без воды' : 'голодную деревню'} и уходят в «${best.name}»`, g.home.x, g.home.y, g.hue, { why: (g.scoutErr > 8 && g.scoutBy ? `Когда-то разведчик ${g.scoutBy} хвалил это место больше, чем оно того стоило. ` : '') + sent(dry0 ? [`в «${nm}» ${g.thirst} ${pl(g.thirst, 'месяц', 'месяца', 'месяцев')} нет воды поблизости`, 'носить воду издалека больше нет сил', `у «${best.name}» вода есть, туда и уходят`] : [`в «${nm}» осталось ${all.length} ${pl(all.length, 'человек', 'человека', 'человек')}, запасов нет`, 'маленькой деревне не прокормиться: некому одновременно пахать, строить и рубить лес', `«${best.name}» рядом, ${best.members.length} ${pl(best.members.length, 'человек', 'человека', 'человек')} и есть еда`]), gs: [g.id, best.id] });
       for (const m of all) join(S, m, best, best.leader);
       if (!g.dead) dissolve(S, g, true);
       return;
     }
   }
   restructure(S, g);
-  if (!g.home && (n >= 6 || (n >= 5 && S.tick - g.founded > 720))) settle(S, g);
+  if (!g.home && (n >= 6 || (n >= 5 && S.tick - g.founded > 720)) && (!g.camp || g.chosen || S.tick - g.camp.t > 60)) settle(S, g);
   jobs(S, g);
   // entropy
   let res = 0, fact = 0; for (const m of mem) { res += m.res; if ((m.trust[L.id] || 0) < 0) fact++; }
@@ -6350,7 +6694,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -6387,7 +6731,7 @@ const CTL = [
   ['memory', 'Память', 'Как долго помнят доверие и обиды'],
   ['ambition', 'Властолюбие новичков', 'Насколько рвутся к власти новые люди']
 ];
-const TL = { myth: 'Предание', culture: 'Обычай', tyranny: 'Хлеб голодных', tax: 'Доля вождя', arc: 'Судьба', boat: 'Лодка', emigr: 'Уплывают', drought: 'Засуха', thirst: 'Жажда', well: 'Колодец', revenge: 'Месть', elope: 'Побег', bridge: 'Мост', drown: 'Утонул', marriage: 'Брачный союз', plague: 'Мор', plagueEnd: 'Мор', abandon: 'Деревня брошена', state: 'Государство', money: 'Деньги', debt: 'Долги', land: 'Земля', gov: 'Правление', border: 'Граница', era: 'Итоги десятилетия', regime: 'Смена строя', faith: 'Вера', law: 'Закон', war: 'Поход', battle: 'Битва', conquest: 'Завоевание', ransom: 'Откуп', aid: 'Помощь', case: 'Суд', rumor: 'Слух', rite: 'Обряд', secret: 'Тайна', exile: 'Изгнание', quit: 'Уход', death: 'Смерть', revolt: 'Восстание', raid: 'Грабёж', trade: 'Торговля', route: 'Торговый путь', market: 'Рынок', tech: 'Новшество', settle: 'Поселение', famine: 'Голодная зима', coup: 'Переворот', schism: 'Раскол', crisis: 'Кризис преемственности', merge: 'Слияние', reform: 'Реформа', exodus: 'Исход', conflict: 'Стычка', alliance: 'Союз', break: 'Конец союза', found: 'Новая группа', colony: 'Дочерняя деревня', collapse: 'Распад', succession: 'Смена лидера', milestone: 'Рост иерархии', shock: 'Шок', genesis: 'Начало', fork: 'Развилка' };
+const TL = { scout: 'Разведка', myth: 'Предание', culture: 'Обычай', tyranny: 'Хлеб голодных', tax: 'Доля вождя', arc: 'Судьба', boat: 'Лодка', emigr: 'Уплывают', drought: 'Засуха', thirst: 'Жажда', well: 'Колодец', revenge: 'Месть', elope: 'Побег', bridge: 'Мост', drown: 'Утонул', marriage: 'Брачный союз', plague: 'Мор', plagueEnd: 'Мор', abandon: 'Деревня брошена', state: 'Государство', money: 'Деньги', debt: 'Долги', land: 'Земля', gov: 'Правление', border: 'Граница', era: 'Итоги десятилетия', regime: 'Смена строя', faith: 'Вера', law: 'Закон', war: 'Поход', battle: 'Битва', conquest: 'Завоевание', ransom: 'Откуп', aid: 'Помощь', case: 'Суд', rumor: 'Слух', rite: 'Обряд', secret: 'Тайна', exile: 'Изгнание', quit: 'Уход', death: 'Смерть', revolt: 'Восстание', raid: 'Грабёж', trade: 'Торговля', route: 'Торговый путь', market: 'Рынок', tech: 'Новшество', settle: 'Поселение', famine: 'Голодная зима', coup: 'Переворот', schism: 'Раскол', crisis: 'Кризис преемственности', merge: 'Слияние', reform: 'Реформа', exodus: 'Исход', conflict: 'Стычка', alliance: 'Союз', break: 'Конец союза', found: 'Новая группа', colony: 'Дочерняя деревня', collapse: 'Распад', succession: 'Смена лидера', milestone: 'Рост иерархии', shock: 'Шок', genesis: 'Начало', fork: 'Развилка' };
 const MAJOR = new Set(['drought', 'thirst', 'revenge', 'plague', 'coup', 'schism', 'crisis', 'merge', 'reform', 'exodus', 'famine', 'battle', 'conquest', 'revolt', 'era', 'regime', 'state']);
 const isMajor = e => MAJOR.has(e.type) || (e.type === 'conflict' && e.big) || ((e.type === 'boat' || e.type === 'emigr' || e.type === 'well' || e.type === 'elope' || e.type === 'bridge' || e.type === 'drown' || e.type === 'marriage' || e.type === 'settle' || e.type === 'tech' || e.type === 'trade' || e.type === 'faith' || e.type === 'land' || e.type === 'gov' || e.type === 'money' || e.type === 'debt') && e.first);
 const KEY = new Set(['state', 'money', 'debt', 'land', 'gov', 'era', 'regime', 'faith', 'law', 'war', 'battle', 'ransom', 'case', 'rumor', 'conquest', 'revolt', 'coup', 'schism', 'crisis', 'merge', 'famine', 'shock', 'genesis', 'fork']);
@@ -6396,7 +6740,7 @@ let logAll = false, logMine = false; const RC = new Map();
 const SHORT = { 'Кочевая ватага': 'кочевники', 'Хутор': 'хутор', 'Теократия': 'теократия', 'Держава данников': 'держава', 'Наследственное княжество': 'княжество', 'Родовая община': 'родовая община', 'Купеческая олигархия': 'олигархия купцов', 'Вольная торговая община': 'торговая община', 'Военная деспотия': 'деспотия', 'Воинское братство': 'воинское братство', 'Вождество': 'вождество', 'Община равных': 'община равных', 'Земледельческая община': 'земледельцы', 'Торговая республика': 'торговая республика', 'Вечевая республика': 'вечевая республика', 'Феодальное княжество': 'феодалы', 'Земельная знать': 'земельная знать' };
 const JOB = { home: 'сидит у дома, присматривает за детьми и огородом', fish: 'ловит рыбу в море', herd: 'пасёт коз', water: 'носит воду', farm: 'пашет поле', wood: 'рубит лес', build: 'строит', gather: 'собирает и охотится', lead: 'управляет', stone: 'добывает камень', craft: 'ремесленник', trade: 'торгует', guard: 'стоит на страже', war: 'в походе', pray: 'служит в святилище' };
 const TITLE = { farm: 'мастер-земледелец', wood: 'мастер-лесоруб', build: 'мастер-строитель', stone: 'каменотёс', craft: 'мастер-ремесленник', gather: 'опытный охотник', trade: 'опытный купец', guard: 'опытный воин' };
-const TC = { g: ['#dfe7cc', '#1a2620'], r: ['#cfe0b0', '#1c2b1f'], f: ['#c4d7af', '#16281d'], h: ['#e3ddce', '#25261f'], w: ['#a9cbe0', '#1c3a4e'], s: ['#9cc3dc', '#15303f'], b: ['#ece2c4', '#2c2a22'] };
+const TC = { g: ['#dfe7cc', '#1a2620'], r: ['#cfe0b0', '#1c2b1f'], f: ['#c4d7af', '#16281d'], h: ['#e3ddce', '#25261f'], m: ['#a6b5a1', '#243b35'], w: ['#a9cbe0', '#1c3a4e'], s: ['#9cc3dc', '#15303f'], b: ['#ece2c4', '#2c2a22'] };
 let terr = document.createElement('canvas'), terrAt = 0, terrKey = '';
 
 function readColors() {
@@ -6429,9 +6773,58 @@ function sizeCanvas() {
 new ResizeObserver(sizeCanvas).observe(plate);
 new ResizeObserver(sizeCanvas).observe(riverBox);
 
-function world(seed) {
-  const params = S ? S.params : undefined;
-  S = SIM.newWorld(seed, params);
+const startForm = $('startForm');
+const startChoices = {
+  island: SIM.ISLANDS,
+  climate: SIM.CLIMATES,
+  settlers: Object.fromEntries(Object.entries(SIM.ORIGINS).map(([key, origin]) => [key, origin.name])),
+  homelands: { 1: '1', 2: '2', 3: '3' }
+};
+for (const [key, choices] of Object.entries(startChoices)) {
+  const select = startForm.elements.namedItem(key);
+  select.add(new Option('Случайно', 'auto'));
+  for (const [value, label] of Object.entries(choices)) select.add(new Option(label, value));
+}
+const startRules = [...CTL.map(([key]) => key), 'landPriv', 'assembly', 'coin', 'usury'];
+const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+
+function startSetup(get) {
+  const setup = {};
+  for (const [key, choices] of Object.entries(startChoices)) {
+    const value = get(key);
+    if (Object.hasOwn(choices, value)) setup[key] = key === 'homelands' ? Number(value) : value;
+  }
+  return setup;
+}
+
+function linkedWorld() {
+  const query = new URL(location.href).searchParams;
+  const seed = query.get('seed');
+  if (seed === null || !/^-?\d+$/.test(seed) || Number(seed) < -0x80000000 || Number(seed) > 0xffffffff) return null;
+  const params = {};
+  for (const key of startRules) {
+    const value = query.get(key);
+    if (value !== null && value.trim() !== '' && +value >= 0 && +value <= 1) params[key] = +value;
+  }
+  return { seed: Number(seed), setup: startSetup(key => query.get(key)), params };
+}
+
+function syncWorldStart() {
+  $('islandIdentity').textContent = [
+    `Сид ${S.seed}`, SIM.ISLANDS[S.islandType], SIM.CLIMATES[S.climate]
+  ].filter(Boolean).join(' · ');
+  const setup = startSetup(key => S.setup?.[key]);
+  const query = new URLSearchParams({ seed: S.seed, ...setup });
+  for (const [i, key] of startRules.entries()) {
+    const value = S.startParams?.[key];
+    if (value !== undefined && value !== (i < CTL.length ? 0.5 : 1)) query.set(key, value);
+  }
+  $('shareIsland').href = `?${query}`;
+  for (const key of Object.keys(startChoices)) startForm.elements.namedItem(key).value = String(setup[key] ?? 'auto');
+}
+
+function world(seed, setup, params = S?.params) {
+  S = SIM.newWorld(seed, params, setup);
   resetView();
 }
 function resetView() {
@@ -6439,7 +6832,8 @@ function resetView() {
   D = new Map(); F = []; sel = followVillage = null; follow = false; closeFocus(true);
   resetPlayback();
   resetArchiveSearch();
-  seenEv = S.evId || 0; lastEvt = null; riverKey = ''; syncCtls(); ui(true);
+  seenEv = S.evId || 0; lastEvt = null; riverKey = terrKey = ''; syncCtls(); ui(true);
+  syncWorldStart();
   $('seedline').textContent = `Мир №${S.seed}. Модель на правилах, без языковых моделей: доверие, обиды, дележ урожая, роды, ступени власти и неурядица, которая растёт с размером деревни, числом старших, недовольством и волокитой.`;
 }
 
@@ -7995,7 +8389,7 @@ function clockTime(minute) {
 
 function eventDate(event) {
   const time = SIM.eventTime(event);
-  return SIM.date(Math.floor(time / SIM.DAY_MINUTES)) +
+  return SIM.date(Math.floor(time / SIM.DAY_MINUTES), S.climate) +
     (Number.isInteger(event.minute) ? ' · ' + clockTime(time % SIM.DAY_MINUTES) : '');
 }
 
@@ -8243,6 +8637,10 @@ function paintTerrain(res, W0 = S, out = terr) {
     } else if (k === 'h') {
       t.strokeStyle = C.dark ? '#3c3c31' : '#c9bfa8'; t.lineWidth = 1.2;
       t.beginPath(); const px = x + 4 + rr() * 8, py = y + 12 + rr() * 4; t.moveTo(px, py); t.quadraticCurveTo(px + 5, py - 8, px + 10, py); t.stroke();
+    } else if (k === 'm') {
+      const px = x + 4 + rr() * 8, py = y + 7 + rr() * 7;
+      t.strokeStyle = C.dark ? '#426052' : '#768d78'; t.lineWidth = 1;
+      t.beginPath(); t.moveTo(px - 3, py - 5); t.lineTo(px, py); t.lineTo(px + 2, py - 7); t.stroke();
     } else if (k === 's' && rr() < .35) {
       t.strokeStyle = C.dark ? 'rgba(120,170,200,.25)' : 'rgba(255,255,255,.55)'; t.lineWidth = 1; t.beginPath(); const px = x + rr() * 12, py = y + 6 + rr() * 8; t.moveTo(px, py); t.quadraticCurveTo(px + 3, py - 3, px + 6, py); t.quadraticCurveTo(px + 9, py + 3, px + 12, py); t.stroke();
     } else if (k === 'r' && rr() < .25) {
@@ -8305,6 +8703,10 @@ function firstLanding(W0) {
   const boat = W0.boats?.[0];
   return W0.tick < 360 && boat?.t === 0 && !boat.out ? boat : null;
 }
+function firstWreck(W0) {
+  const origin = W0.homelands?.[0]?.origin;
+  return !origin || origin === 'traders' || origin === 'fishers' ? firstLanding(W0) : null;
+}
 function wreckTimbers(boat) {
   const angle = Math.atan2(boat.y1 - boat.y0, boat.x1 - boat.x0);
   const cos = Math.cos(angle), sin = Math.sin(angle);
@@ -8343,7 +8745,7 @@ function drawLife(c, W0, now) {
   for (const b of fishBoats(W0, now)) { c.save(); c.translate(b.x, b.y); c.rotate(b.a); c.fillStyle = C.dark ? '#a07a50' : '#7a5530'; c.beginPath(); c.moveTo(-9, -3); c.lineTo(7, -3); c.lineTo(11, 0); c.lineTo(7, 3); c.lineTo(-9, 3); c.closePath(); c.fill(); c.restore(); }
 }
 function drawBoats(c, W0) {
-  const landing = firstLanding(W0);
+  const landing = firstWreck(W0);
   if (landing) {
     c.fillStyle = C.dark ? '#b78b60' : '#805537';
     for (const plank of wreckTimbers(landing)) {
@@ -8518,10 +8920,11 @@ function draw(now) {
   if (S.ter && (tk !== terrKey || now - terrAt > 4000)) { paintTerrain(res); terrKey = tk; terrAt = now; }
   ctx.setTransform(k, 0, 0, k, ox, oy);
   if (S.ter) ctx.drawImage(terr, 0, 0, 1000, 1000);
-  const season = Math.floor((S.tick % 360) / 90), winter = season === 0;
+  const season = SIM.seasonOf(S.tick, S.climate), winter = season === 0;
   if (winter) {
-    const day = S.tick % 360 + S.minute / SIM.DAY_MINUTES;
-    const cover = Math.max(0, Math.min(1, day / 8, (90 - day) / 8));
+    const north = S.climate === 'north';
+    const day = (S.tick + S.minute / SIM.DAY_MINUTES + (north ? 12 : 0)) % 360;
+    const cover = Math.max(0, Math.min(1, day / 8, ((north ? 126 : 90) - day) / 8));
     ctx.fillStyle = C.dark ? `rgba(190,215,240,${0.07 * cover})` : `rgba(255,255,255,${0.38 * cover})`;
     ctx.fillRect(0, 0, 1000, 1000);
   }
@@ -9012,8 +9415,8 @@ rv.addEventListener('pointerdown', ev => {
       const info = (S.arch || {})[b.id] || {};
       const row = S.hist.gs[i]; let cnt = 0; for (let j = 0; j < row.length; j += 2) if (row[j] === b.id) cnt = row[j + 1];
       const par = info.parent && S.arch[info.parent] ? `, отделилась от «${S.arch[info.parent].name}»` : '';
-      const fate = info.end !== null && info.end !== undefined ? (info.into && S.arch[info.into] ? `; влилась в «${S.arch[info.into].name}»` : `; распалась в ${SIM.date(info.end)}`) : '; жива';
-      $('rtip').textContent = `«${info.name}» в ${SIM.date(riverHit.t0 + i * 30)}: ${cnt} чел. Основана в ${SIM.date(info.founded)}${par}${fate}.`;
+      const fate = info.end !== null && info.end !== undefined ? (info.into && S.arch[info.into] ? `; влилась в «${S.arch[info.into].name}»` : `; распалась в ${SIM.date(info.end, S.climate)}`) : '; жива';
+      $('rtip').textContent = `«${info.name}» в ${SIM.date(riverHit.t0 + i * 30, S.climate)}: ${cnt} чел. Основана в ${SIM.date(info.founded, S.climate)}${par}${fate}.`;
       const g = S._g.get(b.id); if (g) { sel = g.leader; card(); }
       return;
     }
@@ -9046,7 +9449,7 @@ function ui(force) {
   const weather = S.weather?.kind;
   const weatherLabel = weather === 'storm' ? '🌊 шторм' : weather === 'rain' ? '☂ дождь'
     : weather === 'frost' ? '❄ ранний мороз' : S.tick < (S.drought || 0) ? '☀ засуха' : '';
-  $('season').textContent = ['зима', 'весна', 'лето', 'осень'][Math.floor((S.tick % 360) / 90)] + (weatherLabel ? ' · ' + weatherLabel : '');
+  $('season').textContent = ['зима', 'весна', 'лето', 'осень'][SIM.seasonOf(S.tick, S.climate)] + (weatherLabel ? ' · ' + weatherLabel : '');
   const h = S.hist, inG = S.groups.reduce((s, g) => s + g.members.length, 0);
   $('mPop').textContent = SIM.popOf(S);
   drawFates();
@@ -9336,7 +9739,7 @@ function vhMyths(h) {
   return `<h4>Предания</h4><ul class="vh-turns">${items.join('')}</ul>`;
 }
 // К3: the culture of the village — each trait in words and where it came from; the people it belongs to; newcomers
-const CULT_HOW = { own: 'своё с основания', mother: 'от деревни-матери', apart: 'назло деревне-матери, после раскола', borrowed: 'переняли у соседей', migrants: 'от пришлых', enemy: 'чтобы не походить на врагов', new: 'новый обычай' };
+const CULT_HOW = { homeland: 'с родины', own: 'своё с основания', mother: 'от деревни-матери', apart: 'назло деревне-матери, после раскола', borrowed: 'переняли у соседей', migrants: 'от пришлых', enemy: 'чтобы не походить на врагов', new: 'новый обычай' };
 function vhCulture(gid) {
   const g = S._g.get(gid), c = g && g.cult; if (!c) return '';
   const p = g.people && (S.peoples || []).find(x => x.id === g.people);
@@ -9623,7 +10026,7 @@ function drawMini(W0, c, st) {
     if (tk !== st.key || now - st.at > 5000) { paintTerrain(res, W0, st.terr); st.key = tk; st.at = now; }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
     ctx.setTransform(k, 0, 0, k, 0, 0); ctx.drawImage(st.terr, 0, 0, 1000, 1000);
-    const season = Math.floor((W0.tick % 360) / 90), winter = season === 0;
+    const season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0;
     if (winter) { ctx.fillStyle = C.dark ? 'rgba(190,215,240,.07)' : 'rgba(255,255,255,.38)'; ctx.fillRect(0, 0, 1000, 1000); }
     st.own = st.own || document.createElement('canvas');
     const okk = `${res}|${C.dark}|${Math.floor(W0.tick / 30)}|${W0.seed}`;
@@ -9693,7 +10096,7 @@ const DIFF = { trades: 'сделок', wars: 'походов', battles: 'бит�
 function exUi(force) {
   if (!EX.A) return;
   const A = EX.A, B = EX.B, fa = worldFacts(A), fb = worldFacts(B), y = Math.floor(A.tick / 360);
-  $('year').textContent = `Год ${y}`; $('season').textContent = ['зима', 'весна', 'лето', 'осень'][Math.floor((A.tick % 360) / 90)];
+  $('year').textContent = `Год ${y}`; $('season').textContent = ['зима', 'весна', 'лето', 'осень'][SIM.seasonOf(A.tick, A.climate)];
   const lab = v => `${XK[EX.k]} ${xval(v)}`;
   $('capA').innerHTML = `<b style="color:${CA()}">Мир A</b> · ${EX.k === 'noise' ? 'исходный шум' : lab(EX.va)} · ${fa.pop} чел.`;
   $('capB').innerHTML = `<b style="color:${CB()}">Мир B</b> · ${EX.k === 'noise' ? 'другой шум' : lab(EX.vb)} · ${fb.pop} чел.`;
@@ -9768,7 +10171,7 @@ function set3D(on) {
     }
   })();
 }
-function cellH(t) { return t === 's' ? -16 : t === 'b' ? 0.2 : t === 'h' ? 26 : t === 'f' ? 3 : t === 'w' ? -9 : t === 'r' ? 0.5 : 1.5; }
+function cellH(t) { return t === 's' ? -16 : t === 'b' ? 0.2 : t === 'h' ? 26 : t === 'f' ? 3 : t === 'w' ? -9 : t === 'r' || t === 'm' ? 0.5 : 1.5; }
 function buildHeights(W0) {
   const n = 101, H = new Float32Array(n * n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -9900,7 +10303,7 @@ function size3D() {
 function hexOf(css) { V3.col.setStyle(css); return V3.col; }
 function hsl3(h, dl = 0) { return new THREE.Color().setHSL(((h % 360) + 360) % 360 / 360, 0.62, ((C.dark ? 62 : 42) + dl) / 100); }
 function paint3DTexture(W0) {
-  const res = 2048, t = V3.texCv.getContext('2d'), winter = Math.floor((W0.tick % 360) / 90) === 0;
+  const res = 2048, t = V3.texCv.getContext('2d'), winter = SIM.seasonOf(W0.tick, W0.climate) === 0;
   paintTerrain(1400, W0, V3.terrCv); paintOwn(W0, V3.ownCv, 1400);
   t.setTransform(1, 0, 0, 1, 0, 0); t.drawImage(V3.terrCv, 0, 0, res, res); t.drawImage(V3.ownCv, 0, 0, res, res);
   const q = res / 1000; t.setTransform(q, 0, 0, q, 0, 0);
@@ -9924,7 +10327,7 @@ function rebuildStatic(W0, now) {
     V3.hills.count = hi; V3.hills.instanceMatrix.needsUpdate = true;
     V3.texKey = ''; V3.treeKey = '';
   }
-  const winter = Math.floor((W0.tick % 360) / 90) === 0;
+  const winter = SIM.seasonOf(W0.tick, W0.climate) === 0;
   const tk = `${Math.floor(W0.tick / 360)}|${winter}|${C.dark}`;
   if (tk !== V3.treeKey) {
     V3.treeKey = tk; let n = 0, st0 = 0;
@@ -9962,7 +10365,7 @@ function rebuildStatic(W0, now) {
     const o = V3.dummy; o.position.set(x, y, z); o.rotation.set(0, -yaw, 0); o.scale.set(w, h, d); o.updateMatrix();
     V3.sites.setMatrixAt(si++, o.matrix);
   };
-  const season = Math.floor((W0.tick % 360) / 90), sh = [0, 0.35, 0.85, 1.1][season], ccol = season === 3 ? hexOf(C.dark ? '#b9963c' : '#d9b04a').clone() : hexOf(C.dark ? '#4f7a36' : '#7eae4e').clone();
+  const season = SIM.seasonOf(W0.tick, W0.climate), sh = [0, 0.35, 0.85, 1.1][season], ccol = season === 3 ? hexOf(C.dark ? '#b9963c' : '#d9b04a').clone() : hexOf(C.dark ? '#4f7a36' : '#7eae4e').clone();
   for (const g of W0.groups) {
     if (!g.home) continue;
     const st = g.site;
@@ -10077,7 +10480,7 @@ function render3D(now) {
     if (cargo) { const m = cargo === 'wood' ? V3.cargoW : cargo === 'stone' ? V3.cargoS : V3.cargoF, k = m === V3.cargoW ? cw++ : m === V3.cargoS ? cs++ : cf++; if (k < 600) setInst(m, k, d.x, y + 12.5 * s, d.y, 1, a.id); }
   }
   let sm = 0;
-  const winter = Math.floor((W0.tick % 360) / 90) === 0, tt = reduce ? 0 : now / 1600;
+  const winter = SIM.seasonOf(W0.tick, W0.climate) === 0, tt = reduce ? 0 : now / 1600;
   for (const g of W0.groups) {
     if (!g.home) continue;
     const chimneys = [];
@@ -10099,7 +10502,8 @@ function render3D(now) {
     V3.hull.count = hb; V3.sail.count = sl; V3.hull.instanceMatrix.needsUpdate = true; V3.sail.instanceMatrix.needsUpdate = true; }
   const landing = firstLanding(W0);
   let wreckCount = 0;
-  if (landing) for (const plank of wreckTimbers(landing)) {
+  const wreck = firstWreck(W0);
+  if (wreck) for (const plank of wreckTimbers(wreck)) {
     setInst(V3.wreckWood, wreckCount++, plank.x, Math.max(-2, gh(plank.x, plank.y)) + 1, plank.y, 1, -plank.angle);
   }
   V3.wreckWood.count = wreckCount; V3.wreckWood.instanceMatrix.needsUpdate = true;
@@ -10510,7 +10914,7 @@ $('director').addEventListener('change', () => {
   if (!$('director').checked) directed = null;
   else considerDirection(projection?.events.find(e => watchedEvent(e, watchTarget())));
 });
-$('fork').addEventListener('click', () => { forkSnap = SIM.serialize(S); forkLabel = SIM.date(S.tick) + (S.minute ? ` · ${clockTime(S.minute)}` : ''); $('back').disabled = false; $('back').textContent = `Вернуться к ${forkLabel}`; });
+$('fork').addEventListener('click', () => { forkSnap = SIM.serialize(S); forkLabel = SIM.date(S.tick, S.climate) + (S.minute ? ` · ${clockTime(S.minute)}` : ''); $('back').disabled = false; $('back').textContent = `Вернуться к ${forkLabel}`; });
 $('back').addEventListener('click', () => {
   if (!forkSnap) return;
   const params = Object.assign({}, S.params);
@@ -10520,7 +10924,18 @@ $('back').addEventListener('click', () => {
   S.events.unshift({ id: S.evId, t: S.tick, type: 'fork', text: $('fly').checked ? 'Возврат к развилке. Шум перемешан: история может пойти иначе' : 'Возврат к развилке. Шум тот же: расхождения дадут только ваши вводные' });
   resetView();
 });
-$('reset').addEventListener('click', () => { world((Math.random() * 99999) | 0); intro(); });
+function startIsland(seed, setup, params) {
+  $('worldSetup').open = false;
+  world(seed, setup, params);
+  intro();
+}
+$('reset').addEventListener('click', () => startIsland(randomSeed()));
+$('repeatIsland').addEventListener('click', () => startIsland(S.seed, S.setup, S.startParams ?? S.params));
+startForm.addEventListener('submit', e => {
+  e.preventDefault();
+  const fields = new FormData(startForm);
+  startIsland(randomSeed(), startSetup(key => fields.get(key)));
+});
 document.querySelectorAll('[data-shock]').forEach(b => b.addEventListener('click', () => {
   SIM.shock(S, b.dataset.shock); mainRunner.reset(); routineWorld = null; projection = chronicle = directed = null; seenEv = S.evId || 0; ui(true);
   if (S.events[0] && S.events[0].type !== 'genesis') { focus(S.events[0], false); plate.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); }
@@ -10626,15 +11041,21 @@ function intro() {
     fly3D(landing.x1, landing.y1, true);
   }
   const box = $('focus'); box.style.setProperty('--c', C.slate);
-  box.innerHTML = `<em>Год 0</em><strong>После кораблекрушения</strong><p>Ночью шторм разбил корабль. К утру шлюпки прибило к берегам острова. Выжившие вынесли на сушу то, что удалось спасти. Теперь им нужно найти пресную воду и место для ночлега.</p><div class="acts"><button class="main" id="go">Смотреть</button></div>`;
+  const arrival = S.events.find(event => event.type === 'boat' && event.first);
+  const opening = arrival?.why || 'Первые поселенцы ищут пресную воду и место для ночлега.';
+  box.innerHTML = `<em>Год 0</em><strong>Первая высадка</strong><p>${esc(opening)}</p><div class="acts"><button class="main" id="go">Смотреть</button></div>`;
   box.hidden = false;
   $('go').onclick = () => { introOpen = false; box.hidden = true; islandCamera(); lastStop = performance.now(); playing = true; syncPlay(); };
 }
 function start(data) {
   readColors(); sizeCanvas();
   let restored = false;
-  if (data && data.w) { try { S = SIM.restore(data.w); resetView(); restored = true; } catch (e) { world(2026); } }
-  else world(2026);
+  const link = linkedWorld();
+  if (link) world(link.seed, link.setup, link.params);
+  else if (data?.w) {
+    try { S = SIM.restore(data.w); resetView(); restored = true; }
+    catch (e) { world(randomSeed()); }
+  } else world(randomSeed());
   if (restored && (S.minute > 0 || data.mode)) {
     viewMode = Object.hasOwn(MODE_DAY_MS, data.mode) ? data.mode : 'scene';
     document.querySelector(`input[name=sp][value="${viewMode}"]`).checked = true;
@@ -10642,7 +11063,7 @@ function start(data) {
     playing = false;
     syncPlay();
   }
-  if (data && data.fork) { forkSnap = data.fork; forkLabel = data.forkLabel || ''; $('back').disabled = false; $('back').textContent = `Вернуться к ${forkLabel}`; }
+  if (restored && data?.fork) { forkSnap = data.fork; forkLabel = data.forkLabel || ''; $('back').disabled = false; $('back').textContent = `Вернуться к ${forkLabel}`; }
   window.claude?.hot?.snapshot?.(() => ({ w: SIM.serialize(S), fork: forkSnap, forkLabel, mode: viewMode, director: $('director').checked }));
   if (!restored) intro();
   set3D(true);

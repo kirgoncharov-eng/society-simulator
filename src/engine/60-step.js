@@ -4,9 +4,11 @@ function step(S, plans) {
   advanceWeather(S);
   if (!S.wear) navInit(S);
   if (!S.springs) springsInit(S);
-  { const d = S.tick % 360, fr = d >= 12 && d < 78; if (fr !== S.frozen) { S.frozen = fr; S.navV++; } }
+  const day = S.tick % 360;
+  const frozen = S.climate === 'north' ? day >= 352 || day < 106 : day >= 12 && day < 78;
+  if (frozen !== S.frozen) { S.frozen = frozen; S.navV++; }
   const P = S.params;
-  const reg = 0.38 * (1.25 - P.scarcity) * (S.tick < S.drought ? 0.3 : 1) * (seasonOf(S.tick) === 0 ? 0.45 : 1.15);
+  const reg = 0.38 * (1.25 - P.scarcity) * (S.tick < S.drought ? 0.3 : 1) * (seasonOf(S.tick, S.climate) === 0 ? 0.45 : 1.15);
   const regF = 0.38 * (1.25 - P.scarcity) * 1.9;
   const regLand = reg * 1.25;
   for (const n of S.nodes) n.amt = Math.min(n.cap, n.amt + (n.kind === 'fish' ? regF : regLand));
@@ -26,6 +28,7 @@ function step(S, plans) {
   births(S);
   if (S.tick % 30 === 0) monthly(S);
   monthDays(S);
+  campDay(S);
   inflow(S);
 }
 
@@ -90,9 +93,13 @@ function move(S, plans) {
       const spread = a.job === 'gather' ? 3 : a.job === 'build' ? 0.45 : 1.2;
       tx = p.x + j * spread; ty = p.y + j2 * spread;
       if (a.job === 'home' || !costs[cellAt(tx, ty)]) { tx = p.x; ty = p.y; }
+    } else if (a.group && a.scout && S._groupsById[a.group].camp) {
+      // С3: a scout walks to the place he is to look at, looks around, and walks back to the camp
+      const C = S._groupsById[a.group].camp; tx = a.scout.back ? C.x : a.scout.x; ty = a.scout.back ? C.y : a.scout.y;
     } else if (a.group) {
       const g = S._groupsById[a.group];
-      if (a.role === 'leader') {
+      if (a.role === 'leader' && g.camp) { tx = g.camp.x + Math.sin(tick / 47 + a.id) * 8; ty = g.camp.y + Math.cos(tick / 53 + a.id) * 8; }
+      else if (a.role === 'leader') {
         const n = nodeOf(S, g.target);
         const ga = g.id * 2.39996;
         tx = n ? n.x + Math.cos(ga) * 40 : g.cx; ty = n ? n.y + Math.sin(ga) * 40 : g.cy;
@@ -116,7 +123,7 @@ function move(S, plans) {
     tx = clamp(tx, 6, 994);
     ty = clamp(ty, 6, 994);
     if (!costs[cellAt(tx, ty)] && (wp || cp)) { tx = (wp || cp).x; ty = (wp || cp).y; }
-    const trip = wp ? 'war' : cp ? 'caravan' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
+    const trip = wp ? 'war' : cp ? 'caravan' : a.scout ? 'scout' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
     const home = !trip && gH?.home ? houseOf(gH, a.house) : null;
     const shelter = !trip && gH?.home && (home && !home.ruined ? home : gH.home);
     planMovement(S, a, tx, ty, trip, shelter, home, light, fordRisk, plans);
@@ -191,7 +198,7 @@ function interact(S, a, b) {
 }
 
 function produce(S) {
-  const P = S.params, claims = new Map(), season = seasonOf(S.tick);
+  const P = S.params, claims = new Map(), season = seasonOf(S.tick, S.climate);
   const cropDrought = S.tick < S.drought ? 0.4 : 1;
   const cropScarcity = 1.2 - 0.5 * P.scarcity;
   const add = (n, c) => { if (!claims.has(n.id)) claims.set(n.id, { n, list: [] }); claims.get(n.id).list.push(c); };
@@ -283,7 +290,7 @@ function produce(S) {
 }
 
 function lifecycle(S) {
-  const dead = [], winter = seasonOf(S.tick) === 0;
+  const dead = [], winter = seasonOf(S.tick, S.climate) === 0;
   for (const a of S.agents) {
     a.age += 1 / 360;
     a.wealth -= a.age < 18 ? 0.025 : 0.033;

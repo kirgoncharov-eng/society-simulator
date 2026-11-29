@@ -118,7 +118,9 @@ function peoplesYear(S, vs) {
   for (const gs of groups.values()) {
     const pop = gs.reduce((s, g) => s + g.members.length, 0);
     // a people is two villages or more, or one big village (40 people and more) that keeps to itself
-    if (gs.length < 2 && pop < 40) { for (const g of gs) g.people = null; continue; }
+    // С2: a village that still wears its homeland's sign is a people of its own from the first year
+    const homelandSign = gs.length === 1 && gs[0].cult && gs[0].cult.from && gs[0].cult.from.color && gs[0].cult.from.color.how === 'homeland';
+    if (gs.length < 2 && pop < 40 && !homelandSign) { for (const g of gs) g.people = null; continue; }
     const ids = gs.map(g => g.id);
     let best = null, bv = 0;
     for (const p of old) { if (used.has(p.id)) continue; const v = p.villages.filter(id => ids.includes(id)).length; if (v > bv) { bv = v; best = p; } }

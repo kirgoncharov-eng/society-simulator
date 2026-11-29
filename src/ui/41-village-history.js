@@ -86,7 +86,7 @@ function vhMyths(h) {
   return `<h4>Предания</h4><ul class="vh-turns">${items.join('')}</ul>`;
 }
 // К3: the culture of the village — each trait in words and where it came from; the people it belongs to; newcomers
-const CULT_HOW = { own: 'своё с основания', mother: 'от деревни-матери', apart: 'назло деревне-матери, после раскола', borrowed: 'переняли у соседей', migrants: 'от пришлых', enemy: 'чтобы не походить на врагов', new: 'новый обычай' };
+const CULT_HOW = { homeland: 'с родины', own: 'своё с основания', mother: 'от деревни-матери', apart: 'назло деревне-матери, после раскола', borrowed: 'переняли у соседей', migrants: 'от пришлых', enemy: 'чтобы не походить на врагов', new: 'новый обычай' };
 function vhCulture(gid) {
   const g = S._g.get(gid), c = g && g.cult; if (!c) return '';
   const p = g.people && (S.peoples || []).find(x => x.id === g.people);

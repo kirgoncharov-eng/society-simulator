@@ -1,37 +1,132 @@
 const N = 50, CS = 20;
-const seasonOf = t => Math.floor((t % 360) / 90);
+const ISLANDS = Object.freeze({
+  large: 'Большой остров', isthmus: 'Два холма с перешейком', ridge: 'Длинный хребет',
+  springs: 'Остров на родниках', wooded: 'Лесистый остров', rocky: 'Каменистый остров',
+  marsh: 'Болотистый остров'
+});
+const CLIMATES = Object.freeze({
+  temperate: 'Обычный климат', north: 'Северный климат', south: 'Сухой южный климат'
+});
 const cellAt = (x, y) => clamp(y / CS | 0, 0, N - 1) * N + clamp(x / CS | 0, 0, N - 1);
+
+function seasonOf(t, climate) {
+  const day = t % 360;
+  if (climate === 'north') {
+    if (day < 114 || day >= 348) return 0;
+    return day < 181 ? 1 : day < 260 ? 2 : 3;
+  }
+  return Math.floor(day / 90);
+}
+
+function chooseGeography(S, setup) {
+  // Draw both defaults even when the user supplies both settings.
+  const geography = { rng: (S.seed ^ 0x47cd83f1) | 0 };
+  const island = pick(geography, Object.keys(ISLANDS));
+  const climate = pick(geography, Object.keys(CLIMATES));
+  S.islandType = Object.hasOwn(ISLANDS, setup?.island) ? setup.island : island;
+  S.climate = Object.hasOwn(CLIMATES, setup?.climate) ? setup.climate : climate;
+}
+
 function genTerrain(S) {
-  const grid = () => { const a = []; for (let i = 0; i < 64; i++) a.push(rnd(S)); return a; };
+  const grid = () => Array.from({ length: 64 }, () => rnd(S));
   const E1 = grid(), E2 = grid(), M1 = grid();
   const sm = t => t * t * (3 - 2 * t);
-  const vn = (A, u, v, f) => { const gx = u * f, gy = v * f, ix = Math.floor(gx), iy = Math.floor(gy), fx = sm(gx - ix), fy = sm(gy - iy), at = (i, j) => A[(j % 8) * 8 + (i % 8)]; const a = at(ix, iy), b = at(ix + 1, iy), c = at(ix, iy + 1), d = at(ix + 1, iy + 1); return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; };
-  // island: coastline radius varies with angle
-  const ph = [rnd(S) * 6.28, rnd(S) * 6.28, rnd(S) * 6.28], amp = [40 + rnd(S) * 40, 25 + rnd(S) * 30, 15 + rnd(S) * 20], cx0 = 500 + gauss(S) * 15, cy0 = 500 + gauss(S) * 15;
-  const RAD = (x, y) => { const a = Math.atan2(y - cy0, x - cx0); return 430 + amp[0] * Math.sin(2 * a + ph[0]) + amp[1] * Math.sin(3 * a + ph[1]) + amp[2] * Math.sin(5 * a + ph[2]); };
-  S.isle = { x: cx0, y: cy0 };
-  const sea = (x, y) => Math.hypot(x - cx0, y - cy0) > RAD(x, y) + (vn(E2, x / 1000, y / 1000, 6) - 0.5) * 50;
-  // river: from the highlands near the centre down to the sea
-  const pts = []; let x = cx0 + gauss(S) * 90, dx = 0, src = cy0 - 140 - rnd(S) * 80, mouth = null;
-  for (let y = -20; y <= 1020; y += 20) {
-    if (y < src || mouth !== null) { pts.push([-10000, y]); continue; }
-    dx = dx * 0.82 + gauss(S) * 10; x = clamp(x + dx, 160, 840); pts.push([Math.round(x), y]);
-    if (sea(x, y + 20)) mouth = y;
+  const vn = (A, u, v, f) => {
+    const gx = u * f, gy = v * f, ix = Math.floor(gx), iy = Math.floor(gy);
+    const fx = sm(gx - ix), fy = sm(gy - iy);
+    const at = (i, j) => A[(j % 8) * 8 + (i % 8)];
+    const a = at(ix, iy), b = at(ix + 1, iy), c = at(ix, iy + 1), d = at(ix + 1, iy + 1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  };
+  const phase = [rnd(S) * 6.28, rnd(S) * 6.28, rnd(S) * 6.28];
+  const amplitude = [24 + rnd(S) * 27, 15 + rnd(S) * 18, 9 + rnd(S) * 12];
+  const cx = 500 + gauss(S) * 15, cy = 500 + gauss(S) * 15;
+  const angle = rnd(S) * Math.PI, cos = Math.cos(angle), sin = Math.sin(angle);
+  const type = S.islandType;
+  S.isle = { x: cx, y: cy };
+
+  function coast(x, y) {
+    if (Math.min(x, y, 1000 - x, 1000 - y) < 40) return -100;
+    const dx = x - cx, dy = y - cy, a = Math.atan2(dy, dx);
+    const u = dx * cos + dy * sin, v = dy * cos - dx * sin;
+    let land, neck = -Infinity;
+    if (type === 'isthmus') {
+      const left = 238 * (1 - Math.hypot((u + 206) / 238, v / 256));
+      const right = 238 * (1 - Math.hypot((u - 206) / 238, v / 226));
+      neck = Math.min(45 - Math.abs(v), 135 - Math.abs(u));
+      land = Math.max(left, right);
+    } else if (type === 'ridge') {
+      land = 290 * (1 - Math.hypot(u / 444, v / 286));
+    } else {
+      land = 428 - Math.hypot(dx, dy);
+    }
+    const coastNoise = amplitude[0] * Math.sin(2 * a + phase[0]) * (type === 'isthmus' ? 0.35 : 1)
+      + amplitude[1] * Math.sin(3 * a + phase[1]) + amplitude[2] * Math.sin(5 * a + phase[2])
+      + (vn(E2, x / 1000, y / 1000, 6) - 0.5) * 34;
+    return Math.max(land + coastNoise, neck);
   }
-  S.river = pts; S.riverSrc = src;
-  let ter = ''; const wood = [];
+
+  const pts = type === 'springs' ? null : [];
+  let source = cy - 110 - rnd(S) * 55;
+  if (pts) {
+    let x = cx + gauss(S) * 45, dx = 0, ended = false;
+    // A bay can reach inland beside the isthmus. Start the stream away from the shoreline.
+    const inlandStart = (xx, y) => [0, 20, 40, 60, 80, 100].every(d => coast(xx, y + d) >= 30);
+    if (!inlandStart(x, source)) {
+      let best = Infinity, bestX = x, bestY = source;
+      for (let y = Math.ceil(source / CS) * CS; y < cy + 80; y += CS) {
+        for (let xx = 80; xx <= 920; xx += CS) {
+          const distance = Math.hypot(xx - x, y - source);
+          if (distance >= best || !inlandStart(xx, y)) continue;
+          best = distance; bestX = xx; bestY = y;
+        }
+      }
+      x = bestX; source = bestY;
+    }
+    for (let y = -20; y <= 1020; y += CS) {
+      if (ended || y < source) { pts.push([-10000, y]); continue; }
+      dx = clamp(dx * 0.78 + gauss(S) * 14, -10, 10);
+      if (y < source + 80 && coast(x + dx, y + CS) < 20) dx = 0;
+      x += dx;
+      pts.push([Math.round(x), y]);
+      ended = coast(x, y + CS) < 0;
+    }
+  }
+  S.river = pts;
+  S.riverSrc = pts ? source : null;
+
+  const tiles = [], wood = [];
+  const hillLevel = type === 'rocky' ? 0.59 : 0.66;
+  const forestLevel = type === 'wooded' ? 0.45 : type === 'rocky' ? 0.61 : 0.57;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const cx = i * CS + 10, cy = j * CS + 10, u = i / N, v = j / N;
-    const rr = Math.hypot(cx - cx0, cy - cy0) / RAD(cx, cy), inl = clamp(1 - rr, 0, 1);
-    const el = vn(E1, u, v, 3) * 0.6 + vn(E2, u, v, 7) * 0.32 + inl * 0.14, mo = vn(M1, u, v, 4);
-    const rx = pts[clamp(Math.round((cy + 20) / 20), 0, pts.length - 1)][0], dr = Math.abs(cx - rx);
-    let t = 'g';
-    if (sea(cx, cy)) t = 's';
-    else if (dr < 15) t = 'w'; else if (el > 0.66 && dr > 50) t = 'h'; else if (mo > 0.57 && dr > 45) t = 'f'; else if ((dr < 110 && el < 0.62) || el < 0.36) t = 'r';
-    ter += t; wood.push(t === 'f' ? 60 : 0);
+    const x = i * CS + CS / 2, y = j * CS + CS / 2, u = i / N, v = j / N;
+    const inland = coast(x, y), mo = vn(M1, u, v, 4);
+    const along = (x - cx) * cos + (y - cy) * sin;
+    const across = (y - cy) * cos - (x - cx) * sin;
+    const ridge = type === 'ridge' ? 0.16 * Math.exp(-((across / 105) ** 2))
+      : type === 'isthmus' ? 0.13 * Math.exp(-(((Math.abs(along) - 206) / 125) ** 2) - (across / 137) ** 2) : 0;
+    const el = vn(E1, u, v, 3) * 0.6 + vn(E2, u, v, 7) * 0.32
+      + clamp(inland / 430, 0, 1) * 0.14 + ridge;
+    const rx = pts?.[Math.round((y + CS) / CS)]?.[0] ?? -10000;
+    const dr = Math.abs(x - rx);
+    let tile = 'g';
+    if (inland < 0) tile = 's';
+    else if (dr < 15) tile = 'w';
+    else if (el > hillLevel && dr > 50) tile = 'h';
+    else if (type === 'marsh' && el < 0.55 && mo > 0.51) tile = 'm';
+    else if (mo > forestLevel && dr > 45) tile = 'f';
+    else if ((dr < 110 && el < 0.62) || el < 0.38) tile = 'r';
+    tiles.push(tile);
+    wood.push(tile === 'f' ? 60 : 0);
   }
-  // beaches: land next to sea
-  const T = ter.split('');
-  for (let c = 0; c < N * N; c++) { if (T[c] === 's' || T[c] === 'w') continue; const ci = c % N, cj = (c / N) | 0; let sea1 = false; for (const [dx2, dy2] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = (cj + dy2) * N + ci + dx2; if (ci + dx2 < 0 || cj + dy2 < 0 || ci + dx2 >= N || cj + dy2 >= N || T[q] === 's') sea1 = true; } if (sea1) { T[c] = 'b'; wood[c] = 0; } }
-  S.ter = T.join(''); S.wood = wood;
+  // Mouths and shallow coastal cells keep distinct terrain codes for boats and navigation.
+  for (let c = 0; c < tiles.length; c++) {
+    if (tiles[c] === 's' || tiles[c] === 'w') continue;
+    if ([c - 1, c + 1, c - N, c + N].some(d => tiles[d] === 's')) {
+      tiles[c] = 'b';
+      wood[c] = 0;
+    }
+  }
+  S.ter = tiles.join('');
+  S.wood = wood;
 }

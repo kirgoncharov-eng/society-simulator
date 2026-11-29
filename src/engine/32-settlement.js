@@ -25,28 +25,21 @@ function settle(S, g) {
     return;
   }
   best = null; bv = -1e9;
-  for (let t = 0; t < 140; t++) {
+  // С3: a band that scouted settles where it chose; otherwise it looks around itself, by its own wishes
+  if (g.chosen) { const w = siteWorth(S, g, g.chosen.x, g.chosen.y, o); if (w) { best = { x: g.chosen.x, y: g.chosen.y }; info = w; } }
+  if (!best) for (let t = 0; t < 140; t++) {
     const x = clamp(o.x + gauss(S) * 260, 40, 960), y = clamp(o.y + gauss(S) * 260, 40, 960);
-    const c = cellAt(x, y), tt = S.ter[c]; if (tt === 'w' || tt === 'h' || tt === 's' || tt === 'b' || riverDist(S, x, y) < 45) continue;
-    let fert = 0, forest = 0, water = 0;
-    const ci = c % N, cj = Math.floor(c / N);
-    for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) {
-      const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue;
-      const q = S.ter[j * N + i], dd = di * di + dj * dj;
-      if (dd <= 25 && q === 'r' && !S.occ[j * N + i]) fert++; if (dd <= 36 && q === 'f') forest++; if (dd <= 9 && q === 'w') water++;
-    }
-    let near = 1e9; for (const h of S.groups) if (h !== g && h.home) near = Math.min(near, Math.hypot(h.home.x - x, h.home.y - y));
-    let wd = riverDist(S, x, y) - 22; for (const sp of S.springs || []) wd = Math.min(wd, Math.hypot(sp.x - x, sp.y - y));
-    const v = (dreadAt(S, x, y, 110) ? -60 : 0) + fert * 1.6 + Math.min(forest, 20) * 0.8 + (water ? 8 : 0) - (near < 170 ? 40 : near < 260 ? 10 : 0) - Math.hypot(x - o.x, y - o.y) / 40 - Math.max(0, wd - 60) / 12;
-    if (v > bv) { bv = v; best = { x, y }; info = { fert, forest, water, near }; }
+    const w = siteWorth(S, g, x, y, o); if (!w) continue;
+    if (w.v > bv) { bv = w.v; best = { x, y }; info = w; }
   }
   if (!best || !reach(S, o.x, o.y, best.x, best.y)) return;
-  g.home = best; g.cx = best.x; g.cy = best.y; planOf(S, g);
+  g.home = best; g.cx = best.x; g.cy = best.y; planOf(S, g); g.camp = null;
+  if (g.origin && info) { const ss = S.stats.siteBy || (S.stats.siteBy = {}), x = ss[g.origin] || (ss[g.origin] = [0, 0, 0]); x[0]++; x[1] += info.coast ? 1 : 0; x[2] += info.fert || 0; } // С3: where each kind of settlers settled
   originStone(S, g);
   claim(S, g, 20, 20);
   pickTarget(S, g);
   const first = !S.settledOnce; S.settledOnce = true;
-  log(S, 'settle', first ? `Первое поселение в мире: «${g.name}» перестаёт кочевать${info.water ? ' и оседает у реки' : ''}` : `«${g.name}» основывает поселение${info.water ? ' у реки' : ''}`, best.x, best.y, g.hue, { first, why: sent([info.fert ? `рядом ${info.fert} клеток плодородной земли под поля` : 'плодородной земли мало, придётся жить собирательством', info.forest ? `лес в шаге: ${info.forest} клеток на брёвна` : 'леса рядом нет, брёвна носить издалека', info.water ? 'вода под боком' : '', g.plan.toward ? `первая улица идёт к ${g.plan.toward}` : '', info.near < 1e8 ? `ближайшие соседи в ${cells(info.near)}` : 'соседей поблизости нет']), who: [L.id], gs: [g.id] }); if (!g.powerEv) powerEvent(S, g, S.events[0].id);
+  log(S, 'settle', first ? `Первое поселение в мире: «${g.name}» перестаёт кочевать${info.water ? ' и оседает у реки' : ''}` : `«${g.name}» основывает поселение${info.water ? ' у реки' : ''}`, best.x, best.y, g.hue, { first, why: sent([g.chosenWhy || '', info.fert ? `рядом ${info.fert} клеток плодородной земли под поля` : 'плодородной земли мало, придётся жить собирательством', info.forest ? `лес в шаге: ${info.forest} клеток на брёвна` : 'леса рядом нет, брёвна носить издалека', info.water ? 'вода под боком' : '', g.plan.toward ? `первая улица идёт к ${g.plan.toward}` : '', info.near < 1e8 ? `ближайшие соседи в ${cells(info.near)}` : 'соседей поблизости нет']), who: [L.id], gs: [g.id] }); if (!g.powerEv) powerEvent(S, g, S.events[0].id);
 }
 function houseSpot(S, g) {
   const plan = planOf(S, g);
@@ -179,7 +172,7 @@ const HAUL = 2.5, CAP = { food: 4, wood: 3, stone: 2 };
 function load(m, k, v) { if (m.lk && m.lk !== k && m.load > 0) return; m.lk = k; m.load = (m.load || 0) + v; if (m.load >= CAP[k]) m.haul = true; }
 function storeOf(g, k) { return k === 'food' && g.granary ? g.granary : k === 'stone' && g.workshop ? g.workshop : g.home; }
 function deliver(S) {
-  const winter = seasonOf(S.tick) === 0;
+  const winter = seasonOf(S.tick, S.climate) === 0;
   for (const a of S.agents) {
     if (!a.load) continue;
     const g = a.group && S._groupsById[a.group];

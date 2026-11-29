@@ -2,7 +2,7 @@ const TITLE = { farm: 'мастер-земледелец', wood: 'мастер-�
 const JOBX = ['farm', 'wood', 'build', 'stone', 'craft', 'gather'];
 const jobSkill = (m, j) => m.skill * (1 + 0.6 * Math.min(1, (m.xp && m.xp[j]) || 0));
 function jobs(S, g) {
-  const mem = g.members.map(id => S._a.get(id)), n = mem.length, season = seasonOf(S.tick);
+  const mem = g.members.map(id => S._a.get(id)), n = mem.length, season = seasonOf(S.tick, S.climate);
   const cap = g.houses.filter(h => !h.ruined).length * 4;
   // a roof is one's own house or a place in a kinsman's (see households); before the first month, the old rule
   if (g.home && g.wantH !== undefined) for (const m of mem) m.shel = !!m.house;

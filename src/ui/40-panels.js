@@ -24,7 +24,7 @@ function ui(force) {
   const weather = S.weather?.kind;
   const weatherLabel = weather === 'storm' ? '🌊 шторм' : weather === 'rain' ? '☂ дождь'
     : weather === 'frost' ? '❄ ранний мороз' : S.tick < (S.drought || 0) ? '☀ засуха' : '';
-  $('season').textContent = ['зима', 'весна', 'лето', 'осень'][Math.floor((S.tick % 360) / 90)] + (weatherLabel ? ' · ' + weatherLabel : '');
+  $('season').textContent = ['зима', 'весна', 'лето', 'осень'][SIM.seasonOf(S.tick, S.climate)] + (weatherLabel ? ' · ' + weatherLabel : '');
   const h = S.hist, inG = S.groups.reduce((s, g) => s + g.members.length, 0);
   $('mPop').textContent = SIM.popOf(S);
   drawFates();

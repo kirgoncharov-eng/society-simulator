@@ -7,7 +7,7 @@ const SIM = require('../dist/sim.cjs');
 const DAY = SIM.DAY_MINUTES;
 const copy = S => SIM.restore(SIM.serialize(S));
 
-const winter = SIM.newWorld(5000, {});
+const winter = SIM.newWorld(5000, {}, { climate: 'temperate' });
 winter.tick = 4;
 const riverX = 25, ford = 30 * 50 + riverX;
 winter.ter = Array.from({ length: 2500 }, (_, i) => i % 50 === riverX ? 'w' : 'g').join('');

@@ -73,7 +73,7 @@ function money(S, g, L) {
   const f = g.faith && S.faiths && S.faiths[g.faith], ban = f && f.usury === 'ban';
   const allowed = P.usury >= 0.5 && !ban;
   const lenders = mem.filter(m => m.wealth > 16 && !m.debt).sort((a, b) => b.wealth - a.wealth);
-  const lean = seasonOf(S.tick) === 0 || g.treasury < n * 3;
+  const lean = seasonOf(S.tick, S.climate) === 0 || g.treasury < n * 3;
   for (const m of mem) {
     if (m.wealth >= (lean ? 4 : 0) || (m.debt || 0) > 18 || m === L || !lenders.length) continue;
     const ln = lenders.find(x => x !== m && x.wealth > 10 && (!m.cred || m.cred === x.id)); if (!ln) continue;
