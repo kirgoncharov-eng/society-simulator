@@ -76,6 +76,7 @@ function memBattle(S, A, B, win, deadA, deadB, ev) {
   if (dead) { const bp = S.stats.bloodPairs || (S.stats.bloodPairs = []); bp.push([key(A.id, B.id), S.tick]); if (bp.length > 200) bp.shift(); }
   const LA = S._a.get(A.leader), LB = S._a.get(B.leader);
   const x = B.home.x + (A.home.x - B.home.x) * 0.15, y = B.home.y + (A.home.y - B.home.y) * 0.15;
+  desecration(S, x, y, A, ev); // В2: a battle at another faith's holy place
   let place = null;
   if (dead >= 2) {
     const kind = terrainAt(S, x, y), base = pickBy(PLACE_NAMES.battle[kind], ev.id);

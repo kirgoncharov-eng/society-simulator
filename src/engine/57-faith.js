@@ -107,3 +107,67 @@ function faithFriction(S, A, B) {
 function faithBind(S, m, g) { const f = faithOf(S, g.faith); if (!f || !f.zeal) return 1; if (m.faith !== g.faith) return 1.05; return 1 - { warm: 0, zealous: 0.15, fanatic: 0.3 }[f.zeal] * (m.piety || 0.5); }
 // in a fanatic faith the devout vote for the priest
 function priestVote(S, g, m, c) { if (c.job !== 'pray') return 0; const f = faithOf(S, g.faith); return f && f.zeal === 'fanatic' && m.faith === g.faith ? 0.5 * (m.piety || 0.5) : 0; }
+
+/* ---------- the cult of a hero and holy places (В2) ---------- */
+// A proud legend retold a second time, whose hero lies in a mound or under a stone, may become a cult: the place becomes
+// holy to the village's faith (Weber: charisma turns into a rite). Once a year, on the place's day, the devout of every village
+// of that faith within a few days' walk go there; pilgrims meet and their villages grow closer (Durkheim). The line the hero
+// is told to belong to holds its right to rule more firmly. A battle at a holy place of another faith is a desecration; how
+// long it is resented depends on the faith's stance to unbelievers.
+const PILGRIM_REACH = 600;
+function heroCults(S, g) {
+  const f = faithOf(S, g.faith); if (!f || !g.myths) return;
+  for (const y of g.myths) {
+    // a founder is venerated from the first telling; another hero from the second
+    if (y.cult || y.villain || y.version === 'old' || y.step < (y.kind === 'origin' ? 1 : 2) || !y.heroName || !(y.tone === 'win' || y.tone === 'pride')) continue;
+    const p = placeById(S, y.place); if (!p || p.sacred) continue;
+    if (hash01(S.tick + y.id * 13) > (f.mode === 'rites' ? 0.12 : 0.08)) continue;
+    y.cult = true; p.sacred = g.faith; p.hero = y.heroName; p.heroLin = y.claimLin || y.heroLin || null; p.cultSince = S.tick;
+    (f.saints || (f.saints = [])).push({ hero: y.heroName, place: p.id, g: g.id, t: S.tick, ev: y.ev });
+    S.stats.heroCults = (S.stats.heroCults || 0) + 1;
+    const ev = log(S, 'faith', `В «${g.name}» начинают почитать ${y.heroName}: ${p.name} — теперь святое место ${f.name}`, p.x, p.y, f.hue, { why: sent([y.step >= 2 ? `о ${y.heroName} рассказывают уже второе поколение` : `${y.heroName} ${y.heroSex === 'f' ? 'основала' : 'основал'} деревню, и о ${y.heroSex === 'f' ? 'ней' : 'нём'} уже рассказывают предания`, y.text, 'кто почитает героя, тот приходит к его могиле']), gs: [g.id], causes: [y.born || y.ev].filter(Boolean), first: !S.firstCult });
+    S.firstCult = true; p.cultEv = ev.id;
+  }
+}
+// the line of a hero who is venerated rules more firmly
+function cultLine(S, g, lin) { return lin && (S.places || []).some(p => p.sacred && p.sacred === g.faith && p.heroLin === lin); }
+// pilgrimage: on a holy place's day the devout of its faith set out; the walk is a trip in the day plan
+function pilgrimages(S) {
+  const y = S.tick % 360;
+  for (const p of S.places || []) {
+    if (!p.sacred || 200 + (p.id * 7) % 60 !== y) continue;
+    const f = faithOf(S, p.sacred); if (!f) continue;
+    let n = 0;
+    for (const g of S.groups) {
+      if (g.dead || !g.home || g.faith !== p.sacred || Math.hypot(g.home.x - p.x, g.home.y - p.y) > PILGRIM_REACH) continue;
+      const go = g.members.map(id => S._a.get(id)).filter(a => a && a.age >= 16 && a.age < 65 && a.faith === p.sacred && (a.piety || 0) > 0.55 && a.id !== g.leader && !a.war && !a.car && !a.scout && !a.pilgrim).sort((a, b) => (b.piety || 0) - (a.piety || 0)).slice(0, 3);
+      for (const a of go) { a.pilgrim = { x: p.x + (a.id % 7) - 3, y: p.y + (a.id % 5) - 2, t0: S.tick, back: false, place: p.id }; (S.pilgrims || (S.pilgrims = [])).push(a.id); n++; }
+    }
+    if (n) { S.stats.pilgrims = (S.stats.pilgrims || 0) + n; note(S, 'faith', `${n} ${pl(n, 'паломник идёт', 'паломника идут', 'паломников идут')} к святому месту ${p.name} — почтить ${p.hero}`, p.x, p.y, f.hue, { gs: [], causes: p.cultEv ? [p.cultEv] : undefined }); }
+  }
+}
+// every day: pilgrims arrive, meet, leave a gift and walk home
+function pilgrimDay(S) {
+  if (!S.pilgrims || !S.pilgrims.length) return;
+  const at = {};
+  for (const id of S.pilgrims.slice()) {
+    const a = S._a.get(id); if (!a || !a.pilgrim) { S.pilgrims = S.pilgrims.filter(x => x !== id); continue; }
+    const P = a.pilgrim, g = S._g.get(a.group);
+    if (!P.back) {
+      if (Math.hypot(a.x - P.x, a.y - P.y) < 30 || S.tick - P.t0 > 10) { P.back = true; a.wealth -= Math.min(1, Math.max(0, a.wealth)); a.piety = Math.min(1, (a.piety || 0.5) + 0.05); (at[P.place] || (at[P.place] = [])).push(a); }
+    } else if (!g || !g.home || Math.hypot(a.x - g.home.x, a.y - g.home.y) < 40 || S.tick - P.t0 > 24) { delete a.pilgrim; S.pilgrims = S.pilgrims.filter(x => x !== id); }
+  }
+  // those who met at the holy place: trust between them, and their villages cool their quarrels
+  for (const k in at) { const ps = at[k]; for (const a of ps) for (const b of ps) if (a !== b) { bump(a, b, 0.05); if (a.group !== b.group) { const hk = key(a.group, b.group); if (S.hostility[hk]) S.hostility[hk] *= 0.97; } } }
+}
+// a battle at a holy place of another faith: its believers remember the desecration as long as their stance makes them
+function desecration(S, x, y, attacker, ev) {
+  for (const p of S.places || []) {
+    if (!p.sacred || p.sacred === attacker.faith || Math.hypot(p.x - x, p.y - y) > 120) continue;
+    const f = faithOf(S, p.sacred); if (!f) continue;
+    const w = { open: 0.4, reserved: 0.8, hostile: 1.4 }[f.stance || 'reserved'];
+    S.stats.desecrations = (S.stats.desecrations || 0) + 1;
+    const dev = log(S, 'faith', `Святое место ${p.name} осквернено: у могилы ${p.hero} бьётся войско «${attacker.name}»`, p.x, p.y, f.hue, { why: sent([`${f.name} ${FAITH_CHAR.stance.words[f.stance || 'reserved']}`, f.stance === 'hostile' ? 'такое не прощают никогда' : f.stance === 'open' ? 'обиду помнят, но не держат зла на всех иноверцев' : 'обиду будут помнить долго']), gs: [attacker.id], causes: [ev.id] });
+    for (const g of S.groups) if (!g.dead && g.faith === p.sacred && g !== attacker) remember(S, g, { ev: dev.id, kind: 'blood', tone: 'loss', w, what: `осквернение святого места ${p.name}`, other: attacker.id, place: p.id });
+  }
+}
