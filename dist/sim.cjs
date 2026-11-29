@@ -1793,10 +1793,26 @@ function jobs(S, g) {
     if (job === 'water') g.wGot = q;
   }
   if (!quota.water) g.wGot = 0;
+  assignFields(S, g, mem);
   // the old who are not needed elsewhere sit by the house, mind the children and the garden
   for (const m of free) m.job = m.age > 62 && m.house ? 'home' : 'gather';
 }
 
+
+// who works which field: on private land an owner takes his own field first, then a field of his household; the rest go to
+// the common fields and then to the others' (as hired hands). On common land the order is as it was.
+function assignFields(S, g, mem) {
+  if (g.land !== 'private' || !g.fields.length) return;
+  const farmers = mem.filter(m => m && m.job === 'farm'); if (!farmers.length) return;
+  const taken = new Set(), slot = new Map(), houseOf = id => { const o = S._a.get(id); return o && o.house; };
+  const take = (m, test) => { const i = g.fields.findIndex((f, k) => !taken.has(k) && test(f)); if (i >= 0) { taken.add(i); slot.set(m, i); } };
+  for (const m of farmers) take(m, f => f.owner === m.id);
+  for (const m of farmers) if (!slot.has(m) && m.house) take(m, f => f.owner && houseOf(f.owner) === m.house);
+  const rest = g.fields.map((f, k) => k).filter(k => !taken.has(k)).sort((a, b) => (g.fields[a].owner ? 1 : 0) - (g.fields[b].owner ? 1 : 0) || a - b);
+  let r = 0;
+  for (const m of farmers) if (!slot.has(m)) slot.set(m, rest.length ? rest[r++ % rest.length] : r++ % g.fields.length);
+  for (const [m, i] of slot) m.slot = i;
+}
 const GOODS = ['food', 'wood', 'stone', 'tools'];
 const BASE = { food: 1, wood: 1.5, stone: 2.5, tools: 6 };
 const GNAME = { food: 'еды', wood: 'брёвен', stone: 'камня', tools: 'орудий' };
