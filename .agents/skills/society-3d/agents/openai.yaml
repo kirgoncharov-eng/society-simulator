@@ -1,0 +1,4 @@
+interface:
+  display_name: "3D мира и ассеты"
+  short_description: "Камера, сцена и модели острова"
+  default_prompt: "Используй $society-3d и проверь, как отрисовать деревню из данных симуляции."
