@@ -94,7 +94,8 @@ function vhFaith(g) {
   const other = {}; for (const id of g.members) { const a = S._a.get(id); if (a && a.age >= 16 && a.faith && a.faith !== g.faith) other[a.faith] = (other[a.faith] || 0) + 1; }
   const ch = f.zeal ? `вера ${SIM.FAITH_CHAR.zeal.words[f.zeal]}, ${SIM.FAITH_CHAR.stance.words[f.stance]}, ${SIM.FAITH_CHAR.mode.words[f.mode]}` : '';
   const priest = f.zeal === 'fanatic' ? 'слово жреца здесь выше слова вождя' : f.zeal === 'zealous' ? 'жрец может осудить вождя' : 'жрец благословляет и советует';
-  return `<p><b>Вера:</b> ${esc(f.name)}${ch ? ` — ${esc(ch)}` : ''}. ${P ? `Жрец — ${esc(P.name)}: ${priest}.` : 'Жреца нет.'}${g.priestRule ? ' Деревней правит бывший жрец.' : ''}${Object.keys(other).length ? ` Иноверцы: ${Object.entries(other).map(([fid, n]) => `${esc((S.faiths[fid] || {}).name || '?')} — ${n}`).join(', ')}.` : ''}</p>`;
+  const saints = (S.places || []).filter(p => p.sacred === g.faith);
+  return `<p><b>Вера:</b> ${esc(f.name)}${ch ? ` — ${esc(ch)}` : ''}.${saints.length ? ` Почитают: ${saints.map(p => `${esc(p.hero)} (${esc(p.name)})`).join(', ')}.` : ''} ${P ? `Жрец — ${esc(P.name)}: ${priest}.` : 'Жреца нет.'}${g.priestRule ? ' Деревней правит бывший жрец.' : ''}${Object.keys(other).length ? ` Иноверцы: ${Object.entries(other).map(([fid, n]) => `${esc((S.faiths[fid] || {}).name || '?')} — ${n}`).join(', ')}.` : ''}</p>`;
 }
 function vhCulture(gid) {
   const g = S._g.get(gid), c = g && g.cult; if (!c) return '';
