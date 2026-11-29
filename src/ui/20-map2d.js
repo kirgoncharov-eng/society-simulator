@@ -536,7 +536,7 @@ function draw(now) {
   }
   // К1: names of places, in italics, when the map is close enough to read them
   ctx.font = `italic 400 ${11.5 * dpr}px "Source Serif 4", Georgia, serif`;
-  for (const p of view.z >= 1.4 ? S.places || [] : []) {
+  for (const p of view.z >= 1.4 || (typeof loreShowPlaces !== 'undefined' && loreShowPlaces) ? S.places || [] : []) {
     const sx = p.x * k + ox, sy = p.y * k + oy + 14 * dpr; if (sx < 0 || sx > W || sy < 0 || sy > H) continue;
     const tw = ctx.measureText(p.name).width;
     if (placed.some(q => Math.abs(q.x - sx) < (q.w + tw) / 2 + 4 * dpr && Math.abs(q.y - sy) < 14 * dpr)) continue;
