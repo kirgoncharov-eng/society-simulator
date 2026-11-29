@@ -107,3 +107,136 @@ function faithFriction(S, A, B) {
 function faithBind(S, m, g) { const f = faithOf(S, g.faith); if (!f || !f.zeal) return 1; if (m.faith !== g.faith) return 1.05; return 1 - { warm: 0, zealous: 0.15, fanatic: 0.3 }[f.zeal] * (m.piety || 0.5); }
 // in a fanatic faith the devout vote for the priest
 function priestVote(S, g, m, c) { if (c.job !== 'pray') return 0; const f = faithOf(S, g.faith); return f && f.zeal === 'fanatic' && m.faith === g.faith ? 0.5 * (m.piety || 0.5) : 0; }
+
+/* ---------- the cult of a hero and holy places (В2) ---------- */
+// A proud legend retold a second time, whose hero lies in a mound or under a stone, may become a cult: the place becomes
+// holy to the village's faith (Weber: charisma turns into a rite). Once a year, on the place's day, the devout of every village
+// of that faith within a few days' walk go there; pilgrims meet and their villages grow closer (Durkheim). The line the hero
+// is told to belong to holds its right to rule more firmly. A battle at a holy place of another faith is a desecration; how
+// long it is resented depends on the faith's stance to unbelievers.
+const PILGRIM_REACH = 600;
+function heroCults(S, g) {
+  const f = faithOf(S, g.faith); if (!f || !g.myths) return;
+  for (const y of g.myths) {
+    // a founder is venerated from the first telling; another hero from the second
+    if (y.cult || y.villain || y.version === 'old' || y.step < (y.kind === 'origin' ? 1 : 2) || !y.heroName || !(y.tone === 'win' || y.tone === 'pride')) continue;
+    const p = placeById(S, y.place); if (!p || p.sacred) continue;
+    if (hash01(S.tick + y.id * 13) > (f.mode === 'rites' ? 0.12 : 0.08)) continue;
+    y.cult = true; p.sacred = g.faith; p.hero = y.heroName; p.heroLin = y.claimLin || y.heroLin || null; p.cultSince = S.tick;
+    (f.saints || (f.saints = [])).push({ hero: y.heroName, place: p.id, g: g.id, t: S.tick, ev: y.ev });
+    S.stats.heroCults = (S.stats.heroCults || 0) + 1;
+    const ev = log(S, 'faith', `В «${g.name}» начинают почитать ${y.heroName}: ${p.name} — теперь святое место ${f.name}`, p.x, p.y, f.hue, { why: sent([y.step >= 2 ? `о ${y.heroName} рассказывают уже второе поколение` : `${y.heroName} ${y.heroSex === 'f' ? 'основала' : 'основал'} деревню, и о ${y.heroSex === 'f' ? 'ней' : 'нём'} уже рассказывают предания`, y.text, 'кто почитает героя, тот приходит к его могиле']), gs: [g.id], causes: [y.born || y.ev].filter(Boolean), first: !S.firstCult });
+    S.firstCult = true; p.cultEv = ev.id;
+  }
+}
+// the line of a hero who is venerated rules more firmly
+function cultLine(S, g, lin) { return lin && (S.places || []).some(p => p.sacred && p.sacred === g.faith && p.heroLin === lin); }
+// pilgrimage: on a holy place's day the devout of its faith set out; the walk is a trip in the day plan
+function pilgrimages(S) {
+  const y = S.tick % 360;
+  for (const p of S.places || []) {
+    if (!p.sacred || 200 + (p.id * 7) % 60 !== y) continue;
+    const f = faithOf(S, p.sacred); if (!f) continue;
+    let n = 0;
+    for (const g of S.groups) {
+      if (g.dead || !g.home || g.faith !== p.sacred || Math.hypot(g.home.x - p.x, g.home.y - p.y) > PILGRIM_REACH) continue;
+      const go = g.members.map(id => S._a.get(id)).filter(a => a && a.age >= 16 && a.age < 65 && a.faith === p.sacred && (a.piety || 0) > 0.55 && a.id !== g.leader && !a.war && !a.car && !a.scout && !a.pilgrim).sort((a, b) => (b.piety || 0) - (a.piety || 0)).slice(0, 3);
+      for (const a of go) { a.pilgrim = { x: p.x + (a.id % 7) - 3, y: p.y + (a.id % 5) - 2, t0: S.tick, back: false, place: p.id }; (S.pilgrims || (S.pilgrims = [])).push(a.id); n++; }
+    }
+    if (n) { S.stats.pilgrims = (S.stats.pilgrims || 0) + n; note(S, 'faith', `${n} ${pl(n, 'паломник идёт', 'паломника идут', 'паломников идут')} к святому месту ${p.name} — почтить ${p.hero}`, p.x, p.y, f.hue, { gs: [], causes: p.cultEv ? [p.cultEv] : undefined }); }
+  }
+}
+// every day: pilgrims arrive, meet, leave a gift and walk home
+function pilgrimDay(S) {
+  if (!S.pilgrims || !S.pilgrims.length) return;
+  const at = {};
+  for (const id of S.pilgrims.slice()) {
+    const a = S._a.get(id); if (!a || !a.pilgrim) { S.pilgrims = S.pilgrims.filter(x => x !== id); continue; }
+    const P = a.pilgrim, g = S._g.get(a.group);
+    if (!P.back) {
+      if (Math.hypot(a.x - P.x, a.y - P.y) < 30 || S.tick - P.t0 > 10) { P.back = true; a.wealth -= Math.min(1, Math.max(0, a.wealth)); a.piety = Math.min(1, (a.piety || 0.5) + 0.05); (at[P.place] || (at[P.place] = [])).push(a); }
+    } else if (!g || !g.home || Math.hypot(a.x - g.home.x, a.y - g.home.y) < 40 || S.tick - P.t0 > 24) { delete a.pilgrim; S.pilgrims = S.pilgrims.filter(x => x !== id); }
+  }
+  // those who met at the holy place: trust between them, and their villages cool their quarrels
+  for (const k in at) { const ps = at[k]; for (const a of ps) for (const b of ps) if (a !== b) { bump(a, b, 0.05); if (a.group !== b.group) { const hk = key(a.group, b.group); if (S.hostility[hk]) S.hostility[hk] *= 0.97; } } }
+}
+// a battle at a holy place of another faith: its believers remember the desecration as long as their stance makes them
+function desecration(S, x, y, attacker, ev) {
+  for (const p of S.places || []) {
+    if (!p.sacred || p.sacred === attacker.faith || Math.hypot(p.x - x, p.y - y) > 120) continue;
+    const f = faithOf(S, p.sacred); if (!f) continue;
+    const w = { open: 0.4, reserved: 0.8, hostile: 1.4 }[f.stance || 'reserved'];
+    S.stats.desecrations = (S.stats.desecrations || 0) + 1;
+    const dev = log(S, 'faith', `Святое место ${p.name} осквернено: у могилы ${p.hero} бьётся войско «${attacker.name}»`, p.x, p.y, f.hue, { why: sent([`${f.name} ${FAITH_CHAR.stance.words[f.stance || 'reserved']}`, f.stance === 'hostile' ? 'такое не прощают никогда' : f.stance === 'open' ? 'обиду помнят, но не держат зла на всех иноверцев' : 'обиду будут помнить долго']), gs: [attacker.id], causes: [ev.id] });
+    for (const g of S.groups) if (!g.dead && g.faith === p.sacred && g !== attacker) remember(S, g, { ev: dev.id, kind: 'blood', tone: 'loss', w, what: `осквернение святого места ${p.name}`, other: attacker.id, place: p.id });
+  }
+}
+
+/* ---------- conversions, schisms, holy war (В3) ---------- */
+// Faiths move: a spouse takes the partner's faith; a taught and fervent faith sends wandering priests to its neighbours;
+// a leader of little devotion takes a strong neighbour's faith for an alliance (and his own priest may condemn him); a
+// village more devout than its faith, or whose priest lost to the leader, breaks off a hotter branch; hot branches cool
+// with time (Stark & Finke 2000: sects are born hot and cool into churches). A hostile faith goes to war against
+// unbelievers more readily, an open one less; a desecrated holy place is named among the causes.
+const SECT_NAMES = ['истинная', 'ревнителей', 'чистая', 'обновлённая', 'старая'];
+// a branch of a faith: one step hotter (a sect) or the old ways kept
+function branchFaith(S, f, g, hotter) {
+  const id = 'f' + (Object.keys(S.faiths).length + 1), zi = Math.max(0, Math.min(2, ZEAL_N[f.zeal || 'warm'] + (hotter ? 1 : -1)));
+  const tag = SECT_NAMES[Math.floor(hash01(S.tick + g.id) * SECT_NAMES.length) % SECT_NAMES.length];
+  S.faiths[id] = Object.assign({}, f, { name: `${f.name} (${tag})`, zeal: FAITH_CHAR.zeal.opts[zi], founded: S.tick, by: g.id, parent: f.id || null, hue: ((f.hue || 0) + 40) % 360, saints: (f.saints || []).slice() });
+  if (hotter && f.stance === 'open' && hash01(S.tick * 3 + g.id) < 0.5) S.faiths[id].stance = 'reserved';
+  return id;
+}
+function faithMoves(S) {
+  const vs = S.groups.filter(g => g.home && !g.dead && g.faith);
+  for (const g of vs) {
+    const f = faithOf(S, g.faith); if (!f || !f.zeal) continue;
+    const mem = g.members.map(id => S._a.get(id)).filter(Boolean), L = S._a.get(g.leader);
+    // spouses of different faiths: the less devout comes over, now and then
+    for (const a of mem) { const sp = a.spouse && S._a.get(a.spouse); if (sp && sp.faith && a.faith && sp.faith !== a.faith && (a.piety || 0) < (sp.piety || 0) && hash01(a.id * 5 + S.tick) < 0.05) { joinFaith(S, a, sp.faith, 'marriage'); S.stats.faithByMarriage = (S.stats.faithByMarriage || 0) + 1; } }
+    // a wandering priest: a taught and fervent faith goes to its neighbours of other faiths
+    if (f.mode === 'doctrine' && f.zeal !== 'warm' && hash01(S.tick + g.id * 41) < (f.zeal === 'fanatic' ? 0.12 : 0.06)) {
+      const T = vs.filter(o => o !== g && o.faith !== g.faith && Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y) < 420 && (S.hostility[key(g.id, o.id)] || 0) < 0.6).sort((p, q) => Math.hypot(p.home.x - g.home.x, p.home.y - g.home.y) - Math.hypot(q.home.x - g.home.x, q.home.y - g.home.y))[0];
+      const P = mem.find(m => m.job === 'pray') || mem.filter(m => m.faith === g.faith && m.age >= 25 && m.id !== g.leader).sort((p, q) => (q.piety || 0) - (p.piety || 0))[0];
+      if (T && P) {
+        const tm = T.members.map(id => S._a.get(id)).filter(a => a && a.age >= 16 && (a.piety || 0) < 0.5);
+        const won = tm.filter(a => hash01(a.id * 7 + S.tick) < 0.3); for (const a of won) joinFaith(S, a, g.faith, 'mission');
+        S.stats.missions = (S.stats.missions || 0) + 1; S.stats.missionConverts = (S.stats.missionConverts || 0) + won.length;
+        const TL = S._a.get(T.leader);
+        if (TL && (TL.piety || 0) < 0.35 && TL.coop > 0.55 && hash01(TL.id + S.tick) < 0.3) { joinFaith(S, TL, g.faith, 'mission'); }
+        note(S, 'faith', `${P.name} приходит в «${T.name}» проповедовать ${f.name}${won.length ? `: ${won.length} ${pl(won.length, 'человек принимает', 'человека принимают', 'человек принимают')} новую веру` : ', но его не слушают'}`, T.home.x, T.home.y, f.hue, { who: [P.id], gs: [T.id, g.id], why: `${f.name} — вера ${FAITH_CHAR.zeal.words[f.zeal]}, держится на учении: её несут к соседям` });
+      }
+    }
+    // a schism: a village more devout than its faith, or whose priest lost to the leader, breaks off a hotter branch;
+    // a village gone cold keeps «the old ways» of a fanatic faith
+    const piety = mem.reduce((s, a) => s + (a.faith === g.faith ? (a.piety || 0.5) : 0), 0) / Math.max(1, mem.filter(a => a.faith === g.faith).length);
+    const expect = 0.3 + 0.3 * ZEAL_N[f.zeal], lost = g.priestCool && g.priestCool > S.tick && L && L.job !== 'pray';
+    const hot = piety > expect + 0.2 || lost, cold = f.zeal === 'fanatic' && piety < expect - 0.3;
+    const share = vs.filter(o => o.faith === g.faith).length;
+    if ((hot || cold) && share >= 2 && mem.length >= 8 && hash01(S.tick * 11 + g.id) < 0.03) {
+      const nid = branchFaith(S, f, g, hot), nf = S.faiths[nid];
+      villageConvert(S, g, nid);
+      S.stats.schismsFaith = (S.stats.schismsFaith || 0) + 1;
+      const ev = log(S, 'faith', `Раскол веры: «${g.name}» откалывается от ${f.name} — теперь у неё своя ${nf.name}`, g.home.x, g.home.y, nf.hue, { why: sent([hot ? (lost ? 'жрец проиграл спор с вождём, и самые набожные пошли за жрецом' : 'деревня горячее в вере, чем её единоверцы') : 'деревня остыла и держится старины, не желая прежнего рвения', `новая ветвь ${FAITH_CHAR.zeal.words[nf.zeal]}`]), gs: [g.id] });
+      for (const o of vs) if (o !== g && o.faith === f.id) for (const id of o.members) { const a = S._a.get(id); if (a && hot && (a.piety || 0) > 0.8 && hash01(a.id + S.tick) < 0.2) joinFaith(S, a, nid, 'schism', ev.id); }
+      for (const o of vs) if (o !== g && (o.faith === f.id)) S.hostility[key(g.id, o.id)] = Math.max(S.hostility[key(g.id, o.id)] || 0, f.stance === 'hostile' ? 0.6 : 0.3);
+    }
+  }
+  // hot faiths cool with time: a fanatic or a zealous faith may grow one step warmer after a generation
+  for (const id in S.faiths || {}) { const f = S.faiths[id]; if (!f.zeal || f.zeal === 'warm' || S.tick - (f.cooled || f.founded || 0) < 360 * 30) continue; if (hash01(S.tick + id.length * 97) < 0.05) { f.zeal = FAITH_CHAR.zeal.opts[ZEAL_N[f.zeal] - 1]; f.cooled = S.tick; S.stats.faithCooled = (S.stats.faithCooled || 0) + 1; } }
+}
+// a leader of little devotion takes the faith of a strong neighbour for an alliance or protection
+function convertForAlliance(S, g, ally, ev) {
+  const L = S._a.get(g.leader); if (!L || !ally.faith || ally.faith === L.faith || (L.piety || 0) > 0.5 || ally.members.length < g.members.length || hash01(L.id * 3 + S.tick) > 0.4) return;
+  const f = faithOf(S, ally.faith);
+  joinFaith(S, L, ally.faith, 'alliance', ev);
+  S.stats.rulerConverts = (S.stats.rulerConverts || 0) + 1;
+  log(S, 'faith', `Вождь ${L.name} принимает ${f.name} ради союза с «${ally.name}»`, g.home ? g.home.x : g.cx, g.home ? g.home.y : g.cy, f.hue, { why: sent(['в вере вождь не горяч, а сильный сосед нужен', 'деревня может пойти за ним — или осудить его']), who: [L.id], gs: [g.id, ally.id], causes: ev ? [ev] : undefined });
+}
+// how much a faith makes a war on unbelievers worthwhile, and the words for it
+function holyWar(S, A, B) {
+  const f = faithOf(S, A.faith); if (!f || !f.zeal || !B.faith || B.faith === A.faith) return { k: 1 };
+  const des = (A.mem || []).find(m => m.other === B.id && /осквернение/.test(m.what || ''));
+  const k = ({ open: 0.8, reserved: 1.1, hostile: 1.5 }[f.stance || 'reserved']) * (f.zeal === 'fanatic' ? 1.2 : 1) * (des ? 1.3 : 1);
+  return { k, why: f.stance === 'hostile' || des ? (des ? `«${B.name}» осквернили святое место` : `«${B.name}» — иноверцы, а ${f.name} ${FAITH_CHAR.stance.words.hostile}`) : null, ev: des && des.ev, holy: f.stance === 'hostile' || !!des };
+}

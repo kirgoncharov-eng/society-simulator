@@ -434,6 +434,7 @@ function draw(now) {
   for (const p of S.places || []) {
     if (!p.mon) continue;
     ctx.fillStyle = C.dark ? 'rgba(200,190,160,.8)' : 'rgba(120,105,70,.8)'; ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = px(1.2);
+    if (p.sacred) { ctx.save(); ctx.strokeStyle = C.dark ? 'rgba(240,200,90,.9)' : 'rgba(190,140,20,.9)'; ctx.lineWidth = px(1.6); ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, 7); ctx.stroke(); ctx.restore(); } // В2: a holy place
     if (p.mon === 'mound') { ctx.beginPath(); ctx.ellipse(p.x, p.y, 7, 4.5, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); }
     else if (p.mon === 'massgrave') { ctx.strokeRect(p.x - 6, p.y - 4, 12, 8); ctx.beginPath(); ctx.moveTo(p.x, p.y - 3); ctx.lineTo(p.x, p.y + 3); ctx.moveTo(p.x - 2.5, p.y - 1); ctx.lineTo(p.x + 2.5, p.y - 1); ctx.stroke(); }
     else { ctx.fillRect(p.x - px(1.6), p.y - px(3.4), px(3.2), px(6)); }

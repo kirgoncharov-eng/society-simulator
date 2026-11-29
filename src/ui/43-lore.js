@@ -52,7 +52,7 @@ function loreMyths() {
 function lorePlaces() {
   const ps = (S.places || []).slice().sort((p, q) => q.t - p.t);
   if (!ps.length) return '<p class="empty">Мест с именами пока нет.</p>';
-  return `<ul class="vh-turns">${ps.slice(0, 60).map(p => { const g = S._g.get(p.g), state = p.cursed ? 'проклятое место — туда не ходят' : p.forgot ? 'имя осталось, а почему так зовут, уже не помнят' : 'помнят'; return `<li><b>${esc(p.name)}</b> <small>${PLACE_KIND[p.kind] || ''}, г.${Math.floor(p.t / 360)}${g ? `, «${esc(g.name)}»` : ''} — ${state}</small> <button class="evlink" data-place="${p.id}">на карте</button>${p.ev ? ` <button class="evlink" data-ev="${p.ev}" aria-label="Открыть событие">↗</button>` : ''}</li>`; }).join('')}</ul>${ps.length > 60 ? `<p class="who">И ещё ${ps.length - 60}.</p>` : ''}`;
+  return `<ul class="vh-turns">${ps.slice(0, 60).map(p => { const g = S._g.get(p.g), state = p.sacred ? `святое место веры ${esc((S.faiths[p.sacred] || {}).name || '')}: здесь почитают ${esc(p.hero || '')}, сюда ходят паломники` : p.cursed ? 'проклятое место — туда не ходят' : p.forgot ? 'имя осталось, а почему так зовут, уже не помнят' : 'помнят'; return `<li><b>${esc(p.name)}</b> <small>${PLACE_KIND[p.kind] || ''}, г.${Math.floor(p.t / 360)}${g ? `, «${esc(g.name)}»` : ''} — ${state}</small> <button class="evlink" data-place="${p.id}">на карте</button>${p.ev ? ` <button class="evlink" data-ev="${p.ev}" aria-label="Открыть событие">↗</button>` : ''}</li>`; }).join('')}</ul>${ps.length > 60 ? `<p class="who">И ещё ${ps.length - 60}.</p>` : ''}`;
 }
 function lore(force) {
   const box = $('lore'); if (!box || $('p-lore').hidden) return;

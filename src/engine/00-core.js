@@ -2,7 +2,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm39', date: '2026-11-29', note: 'вера у каждого человека, характер веры: рвение, отношение к иноверцам, уклад; жрец по рвению' };
+const MODEL = { v: 'm41', date: '2026-11-29', note: 'обращения, расколы веры, остывание, война за веру по её отношению к иноверцам' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -56,7 +56,7 @@ function log(S, type, text, x, y, hue, ex) {
   histMark(S, ev);
   S.events.unshift(ev);
   if (S.events.length > 250) S.events.length = 250;
-  if (ev.causes) for (const c of ev.causes) cite(S, c);
+  if (ev.causes) { ev.causes = ev.causes.filter(c => eventById(S, c)); if (!ev.causes.length) delete ev.causes; else for (const c of ev.causes) cite(S, c); } // a cause that is already gone is not referred to
   if (x !== undefined) S.flashes.push({ id: S.flashId++, t: ev.t, minute: ev.minute, type, x, y, hue });
   if (S.flashes.length > 60) S.flashes.splice(0, S.flashes.length - 60);
   return ev;
@@ -71,7 +71,7 @@ function note(S, type, text, x, y, hue, ex) {
   evClock(S, ev);
   histMark(S, ev);
   (S.evArch || (S.evArch = {}))[ev.id] = ev;
-  if (ev.causes) for (const c of ev.causes) cite(S, c);
+  if (ev.causes) { ev.causes = ev.causes.filter(c => eventById(S, c)); if (!ev.causes.length) delete ev.causes; else for (const c of ev.causes) cite(S, c); } // a cause that is already gone is not referred to
   return ev;
 }
 function eventById(S, id) {

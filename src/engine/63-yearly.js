@@ -28,6 +28,8 @@ function yearly(S) {
   for (const g of S.groups) for (const id of g.members) { const a = S._a.get(id); if (a && !a.home0) setHome0(S, a, g); }
   cultureYear(S);
   faithYear(S);
+  faithMoves(S);
+  for (const g of S.groups) if (g.home && !g.dead) heroCults(S, g);
   if (S.tick % 3600 === 0) era(S);
 }
 function era(S) {

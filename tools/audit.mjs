@@ -73,7 +73,7 @@ export function runIsland(i, years) {
   const kin = { pairs: 0, same: 0 };
   let start10 = null;
   // faith (В1): member-years, unbelievers, priest rule and exits by the zeal of the village's faith, from year 10
-  const fz = { my: { warm: 0, zealous: 0, fanatic: 0, none: 0 }, vy: { warm: 0, zealous: 0, fanatic: 0 }, pr: { warm: 0, zealous: 0, fanatic: 0 }, adults: 0, minor: 0 }; // the start (С2): homelands and peoples at year 10
+  const fz = { sy: {}, my: { warm: 0, zealous: 0, fanatic: 0, none: 0 }, vy: { warm: 0, zealous: 0, fanatic: 0 }, pr: { warm: 0, zealous: 0, fanatic: 0 }, adults: 0, minor: 0 }; // the start (С2): homelands and peoples at year 10
   for (let y = 1; y <= years; y++) {
     for (let d = 0; d < 360; d++) {
       SIM.step(S);
@@ -88,6 +88,7 @@ export function runIsland(i, years) {
     if (S.tick === lastBirthTick) cohortBirths = S.stats.births || 0;
     if (y % 20 === 0) pops.push(SIM.popOf(S));
     if (y >= 10) for (const g of S.groups) { if (!g.home || g.dead) continue; const f = g.faith && S.faiths && S.faiths[g.faith], z = (f && f.zeal) || 'none';
+      { const st = (f && f.stance) || 'none'; fz.sy[st] = (fz.sy[st] || 0) + 1; }
       fz.my[z] += g.members.filter(id => { const a = S._a.get(id); return a && (!g.faith || a.faith === g.faith); }).length; if (z !== 'none' && g.members.length >= 5) { fz.vy[z]++; if (g.priestRule) fz.pr[z]++; }
       for (const id of g.members) { const a = S._a.get(id); if (a && a.age >= 16 && g.faith) { fz.adults++; if (a.faith && a.faith !== g.faith) fz.minor++; } } }
     if (y === 10) start10 = { homelands: (S.homelands || []).filter(h => (S.setupUsed || {}).homelands >= h.id).length, peoples: (S.peoples || []).length };
@@ -180,7 +181,7 @@ async function main() {
   const clock = { all: 0, timed: 0, day: new Array(30).fill(0) }, dur = {}; let memory = 0;
   const obs = { feed: 0, shown: 0, famEv: 0, famIn: 0, dau: 0, dauIn: 0 };
   const start = { byH: {}, siteBy: {} };
-  const fzT = { my: {}, vy: {}, pr: {}, adults: 0, minor: 0 };
+  const fzT = { sy: {}, my: {}, vy: {}, pr: {}, adults: 0, minor: 0 };
   const cul = { peoples: [], inPeople: 0, villages: 0, pairs: 0, same: 0 };
   const myth = { n: [], linked: 0, diffs: 0, withDiff: 0, versions: 0, steps: 0 };
   const mem = { places: [], alive: 0, grudgeYears: 0, grudgeHot: 0, life: { bare: [0, 0], place: [0, 0], mon: [0, 0] } }, memSt = {};
@@ -201,13 +202,13 @@ async function main() {
     for (const k in life) life[k] += island.life[k] || 0;
     for (const k in tb) { tb[k][0] += island.tb[k][0]; tb[k][1] += island.tb[k][1]; }
     for (const k in obs) obs[k] += island.obs[k];
-    for (const k of ['my', 'vy', 'pr']) for (const z in island.fz[k]) fzT[k][z] = (fzT[k][z] || 0) + island.fz[k][z]; fzT.adults += island.fz.adults; fzT.minor += island.fz.minor;
+    for (const k of ['sy', 'my', 'vy', 'pr']) for (const z in island.fz[k]) fzT[k][z] = (fzT[k][z] || 0) + island.fz[k][z]; fzT.adults += island.fz.adults; fzT.minor += island.fz.minor;
     if (island.start10) { const h = island.start10.homelands, x = start.byH[h] || (start.byH[h] = [0, 0]); x[0]++; x[1] += island.start10.peoples; }
     for (const k in island.siteBy) { const x = start.siteBy[k] || (start.siteBy[k] = [0, 0, 0]); for (let i = 0; i < 3; i++) x[i] += island.siteBy[k][i]; }
     cul.peoples.push(island.peoples); cul.inPeople += island.peopleVillages; cul.villages += island.villagesNow; cul.pairs += island.kin.pairs; cul.same += island.kin.same;
     myth.n.push(island.myth.n); for (const k of ['linked', 'diffs', 'withDiff', 'versions', 'steps']) myth[k] += island.myth[k];
     mem.places.push(island.places); mem.alive += island.memAlive; mem.grudgeYears += island.grudge.years; mem.grudgeHot += island.grudge.hot;
-    for (const k of ['quitZ_warm', 'quitZ_zealous', 'quitZ_fanatic', 'quitZ_none', 'faithConverted', 'faithExiled', 'priestCondemn', 'priestTakes', 'origin_refugees', 'origin_colonists', 'origin_fishers', 'origin_exiles', 'origin_traders', 'sitesChosen', 'scoutErrors', 'scoutAbandon', 'marPeopleSame', 'marPeopleDiff', 'cultChanges', 'cult_borrowed', 'cult_apart', 'cult_migrants', 'cult_enemy', 'cult_new', 'peoplesBorn', 'mythTravel', 'tabooBroken', 'myths', 'retold', 'mythMerged', 'mythRewritten', 'mythCarried', 'cursed', 'memories', 'forgotten', 'mounds', 'massGraves', 'stones', 'memorials', 'namedFor', 'grudgeHeld', 'dreadAvoided', 'unburied']) memSt[k] = (memSt[k] || 0) + (st[k] || 0);
+    for (const k of ['schismsFaith', 'missions', 'missionConverts', 'faithByMarriage', 'rulerConverts', 'faithCooled', 'warBy_open', 'warBy_reserved', 'warBy_hostile', 'holyWar_open', 'holyWar_reserved', 'holyWar_hostile', 'heroCults', 'pilgrims', 'desecrations', 'quitZ_warm', 'quitZ_zealous', 'quitZ_fanatic', 'quitZ_none', 'faithConverted', 'faithExiled', 'priestCondemn', 'priestTakes', 'origin_refugees', 'origin_colonists', 'origin_fishers', 'origin_exiles', 'origin_traders', 'sitesChosen', 'scoutErrors', 'scoutAbandon', 'marPeopleSame', 'marPeopleDiff', 'cultChanges', 'cult_borrowed', 'cult_apart', 'cult_migrants', 'cult_enemy', 'cult_new', 'peoplesBorn', 'mythTravel', 'tabooBroken', 'myths', 'retold', 'mythMerged', 'mythRewritten', 'mythCarried', 'cursed', 'memories', 'forgotten', 'mounds', 'massGraves', 'stones', 'memorials', 'namedFor', 'grudgeHeld', 'dreadAvoided', 'unburied']) memSt[k] = (memSt[k] || 0) + (st[k] || 0);
     for (const k in st.memLife || {}) { mem.life[k][0] += st.memLife[k][0]; mem.life[k][1] += st.memLife[k][1]; }
     if (st.clock) { clock.all += st.clock.all; clock.timed += st.clock.timed; st.clock.day.forEach((n, d) => { clock.day[d] += n; }); }
     for (const k in st.dur || {}) { const x = dur[k] || (dur[k] = [0, 0]); x[0] += st.dur[k][0]; x[1] += st.dur[k][1]; }
@@ -268,7 +269,10 @@ async function main() {
       console.log(`myths (К2): legends alive at the end ${(nm / W).toFixed(1)} per island (by island ${myth.n.join(' ')}), born ${per('myths')}, retold ${per('retold')}; opening the true event ${percent(myth.linked, nm)}; with listed differences from the truth ${percent(myth.withDiff, nm)} (${nm ? (myth.diffs / nm).toFixed(1) : '-'} per legend, mean retelling ${nm ? (myth.steps / nm).toFixed(1) : '-'}); events told in two or more different tellings ${(myth.versions / W).toFixed(1)} per island; merged into a Great War ${per('mythMerged')}, rewritten by a new ruler ${per('mythRewritten')}, carried to a daughter village ${per('mythCarried')}, haunted places ${per('cursed')}`);
       const zz = ['warm', 'zealous', 'fanatic'], qr = z => fzT.my[z] ? ((memSt['quitZ_' + z] || 0) / fzT.my[z] * 100).toFixed(2) : '-';
       console.log(`faith (В1): unbelievers among adults ${percent(fzT.minor, fzT.adults)}; converted ${per('faithConverted')}, driven out for their faith ${per('faithExiled')} per island; priests condemning rulers ${per('priestCondemn')}, taking the rule ${per('priestTakes')}; priest rules (village-years) warm ${percent(fzT.pr.warm || 0, fzT.vy.warm || 0)}, zealous ${percent(fzT.pr.zealous || 0, fzT.vy.zealous || 0)}, fanatic ${percent(fzT.pr.fanatic || 0, fzT.vy.fanatic || 0)}; quits of believers per 100 member-years warm ${qr('warm')}, zealous ${qr('zealous')}, fanatic ${qr('fanatic')}, no faith ${qr('none')}`);
-      Object.assign(rec, { unbelievers: pc1(fzT.minor, fzT.adults), priestRuleFanatic: pc1(fzT.pr.fanatic || 0, fzT.vy.fanatic || 0), priestRuleWarm: pc1(fzT.pr.warm || 0, fzT.vy.warm || 0) });
+      console.log(`faith (В2): hero cults ${per('heroCults')}, pilgrims ${per('pilgrims')}, desecrations of holy places ${per('desecrations')} per island`);
+      const wr = st => fzT.sy[st] ? ((memSt['warBy_' + st] || 0) / fzT.sy[st] * 100).toFixed(1) : '-';
+      console.log(`faith (В3): schisms ${per('schismsFaith')}, faiths cooled ${per('faithCooled')}, missions ${per('missions')} (converts ${per('missionConverts')}), converted through marriage ${per('faithByMarriage')}, rulers converted for an alliance ${per('rulerConverts')} per island; wars started per 100 village-years by the faith's stance: open ${wr('open')}, reserved ${wr('reserved')}, hostile ${wr('hostile')}; of them for the faith: hostile ${per('holyWar_hostile')} per island`);
+      Object.assign(rec, { faithSchisms: +per('schismsFaith'), warsHostileFaith: +wr('hostile'), warsOpenFaith: +wr('open'), heroCults: +per('heroCults'), unbelievers: pc1(fzT.minor, fzT.adults), priestRuleFanatic: pc1(fzT.pr.fanatic || 0, fzT.vy.fanatic || 0), priestRuleWarm: pc1(fzT.pr.warm || 0, fzT.vy.warm || 0) });
       const ON = { refugees: 'refugees', colonists: 'colonists', fishers: 'fishers', exiles: 'exiles', traders: 'traders' };
       console.log(`start (С2–С3): boats by story ${Object.keys(ON).map(k => `${k} ${memSt['origin_' + k] || 0}`).join(', ')}; peoples at year 10 by number of first homelands ${Object.entries(start.byH).map(([h, x]) => `${h}: ${(x[1] / x[0]).toFixed(1)} (${x[0]} isl.)`).join(', ')}; where they settled (share by the sea / fertile cells) ${Object.entries(start.siteBy).map(([k, x]) => `${k} ${percent(x[1], x[0])} / ${(x[2] / Math.max(1, x[0])).toFixed(0)}`).join(', ')}; places chosen by scouts ${per('sitesChosen')}, misjudged ${per('scoutErrors')}, of them abandoned later ${per('scoutAbandon')} per island`);
       const ms = memSt.marPeopleSame || 0, md = memSt.marPeopleDiff || 0, np = cul.peoples.reduce((s, x) => s + x, 0);

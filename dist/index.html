@@ -867,7 +867,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm39', date: '2026-11-29', note: 'вера у каждого человека, характер веры: рвение, отношение к иноверцам, уклад; жрец по рвению' };
+const MODEL = { v: 'm41', date: '2026-11-29', note: 'обращения, расколы веры, остывание, война за веру по её отношению к иноверцам' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -921,7 +921,7 @@ function log(S, type, text, x, y, hue, ex) {
   histMark(S, ev);
   S.events.unshift(ev);
   if (S.events.length > 250) S.events.length = 250;
-  if (ev.causes) for (const c of ev.causes) cite(S, c);
+  if (ev.causes) { ev.causes = ev.causes.filter(c => eventById(S, c)); if (!ev.causes.length) delete ev.causes; else for (const c of ev.causes) cite(S, c); } // a cause that is already gone is not referred to
   if (x !== undefined) S.flashes.push({ id: S.flashId++, t: ev.t, minute: ev.minute, type, x, y, hue });
   if (S.flashes.length > 60) S.flashes.splice(0, S.flashes.length - 60);
   return ev;
@@ -936,7 +936,7 @@ function note(S, type, text, x, y, hue, ex) {
   evClock(S, ev);
   histMark(S, ev);
   (S.evArch || (S.evArch = {}))[ev.id] = ev;
-  if (ev.causes) for (const c of ev.causes) cite(S, c);
+  if (ev.causes) { ev.causes = ev.causes.filter(c => eventById(S, c)); if (!ev.causes.length) delete ev.causes; else for (const c of ev.causes) cite(S, c); } // a cause that is already gone is not referred to
   return ev;
 }
 function eventById(S, id) {
@@ -1658,7 +1658,7 @@ function succession(S, g, why, old) {
     if (h) {
       const W = h.W, child = h.how === 'child'; W.bioL = g.id;
       bio(S, W, 'heir', child ? `По праву рождения наследует власть ${old.sex === 'f' ? 'матери' : 'отца'} ${nameCase(old, 'genitive')} в «${g.name}»` : `Как старший в роду ${g.dynName || clanName(S, linOf(S, W), true)} наследует власть ${nameCase(old, 'genitive')} в «${g.name}»`);
-      g.leader = -1; setLeader(S, g, W); g.gen++; g.dynGen++; g.legit = clamp(0.8 - 0.1 * (g.dynGen - 1) + (ancestorMound(S, g, g.dynLin) ? 0.1 : 0) + (mythAncestor(S, g, g.dynLin) ? 0.1 : 0), 0.35, 0.95); // each generation inherits less of the founder's standing g.linN = (g.linN || 1) + 1; g.linId = linOf(S, W);
+      g.leader = -1; setLeader(S, g, W); g.gen++; g.dynGen++; g.legit = clamp(0.8 - 0.1 * (g.dynGen - 1) + (ancestorMound(S, g, g.dynLin) ? 0.1 : 0) + (mythAncestor(S, g, g.dynLin) ? 0.1 : 0) + (cultLine(S, g, g.dynLin) ? 0.1 : 0), 0.35, 1); // each generation inherits less of the founder's standing g.linN = (g.linN || 1) + 1; g.linId = linOf(S, W);
       const weak = W.skill < 0.45;
       const sev = log(S, 'succession', `${old.name} ${VERB[why] || 'уходит'}. ${child ? 'По праву рождения' : 'По праву рода'} «${g.name}» наследует ${W.name}, ${g.dynGen}-е поколение династии ${g.dynName}`, W.x, W.y, g.hue, { why: sent(['в деревне власть наследуется, поэтому выборов нет', child ? `${W.name} — старший ${fem(W, 'сын', 'дочь')} ${nameCase(old, 'genitive')}` : `своих детей у ${nameCase(old, 'genitive')} в деревне нет, и власть переходит к старшему в роду`, `наследнику ${Math.floor(W.age)} лет`, weak ? `способности средние (навык ${P0(W.skill)}): сильные соперники могут не смириться` : `навык ${P0(W.skill)}`]), who: [W.id, old.id], gs: [g.id] });
       refLast(S, W, 'heir', sev.id); powerEvent(S, g, sev.id);
@@ -2865,8 +2865,9 @@ function warMonth(S) {
       let pa = 0; for (const m of fighters) pa += fightPow(m, A);
       const pdR = defence(S, B, A.home), pd = pdR * Math.exp(gauss(S) * 0.35) * (1 - 0.25 * LA.ambition) * (1 + 0.2 * ((S._a.get(B.leader) || {}).rep || 0)), odds = pa * pa / (pa * pa + pd * pd + 1e-6), oddsR = pa * pa / (pa * pa + pdR * pdR + 1e-6);
       const prize = B.treasury + (B.tools || 0) * 4 + (A.lord === B.id ? 40 : 0);
-      const v = (A.people && B.people && A.people !== B.people ? 1.15 : 1) * odds * (prize + 10) * h / (1 + d / 300) * (1 + av * 0.3);
-      if (odds > 0.42 && v > bv) { bv = v; best = { B, fighters, pa, pd: pdR, odds, oddsR, h, d, av }; }
+      const hw = holyWar(S, A, B); // В3: a hostile faith finds war on unbelievers worth more, an open one less
+      const v = hw.k * (A.people && B.people && A.people !== B.people ? 1.15 : 1) * odds * (prize + 10) * h / (1 + d / 300) * (1 + av * 0.3);
+      if (odds > 0.42 && v > bv) { bv = v; best = { B, fighters, pa, pd: pdR, odds, oddsR, h, d, av, hw }; }
     }
     if (!best) continue;
     const hungry = A.famY === Math.floor(S.tick / 360);
@@ -2884,8 +2885,11 @@ function warMonth(S) {
     // К1: an old battle the village still remembers is named among the reasons, and the war points to it
     const gm = (A.mem || []).filter(m => m.kind === 'blood' && m.other === B.id).sort((p, q) => q.w - p.w)[0];
     if (gm) reasons.push(`в «${A.name}» помнят ${gm.what}${gm.tone === 'loss' ? ' и своё поражение' : ''}${gm.unburied ? ', когда павших оставили без погребения' : ''}`);
+    if (best.hw && best.hw.why) { reasons.push(best.hw.why); }
+    if (best.hw && best.hw.holy) { const fz = (faithOf(S, A.faith) || {}).stance || 'none'; S.stats['holyWar_' + fz] = (S.stats['holyWar_' + fz] || 0) + 1; }
+    { const fz = (faithOf(S, A.faith) || {}).stance || 'none'; S.stats['warBy_' + fz] = (S.stats['warBy_' + fz] || 0) + 1; }
     w.why = sent(reasons);
-    log(S, 'war', `«${A.name}» идёт войной на «${B.name}»: ${fighters.length} ${pl(fighters.length, 'воин', 'воина', 'воинов')}`, A.home.x, A.home.y, A.hue, { why: w.why, who: [LA.id, ...w.fighters], gs: [A.id, B.id], causes: gm ? [gm.ev] : undefined });
+    log(S, 'war', `«${A.name}» идёт войной на «${B.name}»: ${fighters.length} ${pl(fighters.length, 'воин', 'воина', 'воинов')}`, A.home.x, A.home.y, A.hue, { why: w.why, who: [LA.id, ...w.fighters], gs: [A.id, B.id], causes: [gm && gm.ev, best.hw && best.hw.ev].filter(Boolean) });
   }
   for (const w of S.wars.slice()) if (S.tick - w.t > 420) endWar(S, w);
 }
@@ -4535,7 +4539,7 @@ const EVENT_HOUR = {
   // family: weddings before sunset, flight at night
   marriage: ['s', -1, 1], elope: ['s', 3, 1.5], break: ['s', 1, 1.5],
   // talk, plans and secrets: the evening by the fire
-  arc: ['s', 2, 1.5], scout: ['r', 0.5, 1], myth: ['s', 2.5, 1.5], culture: ['h', 12, 3], secret: ['s', 2.5, 1.5], rumor: ['s', 2, 1.5],
+  arc: ['s', 2, 1.5], scout: ['r', 0.5, 1], pilgrim: ['r', 0.5, 1], myth: ['s', 2.5, 1.5], culture: ['h', 12, 3], secret: ['s', 2.5, 1.5], rumor: ['s', 2, 1.5],
   // work done: in the working hours
   tech: ['h', 14, 3], well: ['h', 15, 2], bridge: ['h', 15, 2], milestone: ['h', 15, 3], trade: ['h', 11, 2], route: ['h', 11, 2], market: ['h', 10, 2],
   // hardship: found out in the morning; the sea and the heat take people by day
@@ -5045,6 +5049,139 @@ function faithFriction(S, A, B) {
 function faithBind(S, m, g) { const f = faithOf(S, g.faith); if (!f || !f.zeal) return 1; if (m.faith !== g.faith) return 1.05; return 1 - { warm: 0, zealous: 0.15, fanatic: 0.3 }[f.zeal] * (m.piety || 0.5); }
 // in a fanatic faith the devout vote for the priest
 function priestVote(S, g, m, c) { if (c.job !== 'pray') return 0; const f = faithOf(S, g.faith); return f && f.zeal === 'fanatic' && m.faith === g.faith ? 0.5 * (m.piety || 0.5) : 0; }
+
+/* ---------- the cult of a hero and holy places (В2) ---------- */
+// A proud legend retold a second time, whose hero lies in a mound or under a stone, may become a cult: the place becomes
+// holy to the village's faith (Weber: charisma turns into a rite). Once a year, on the place's day, the devout of every village
+// of that faith within a few days' walk go there; pilgrims meet and their villages grow closer (Durkheim). The line the hero
+// is told to belong to holds its right to rule more firmly. A battle at a holy place of another faith is a desecration; how
+// long it is resented depends on the faith's stance to unbelievers.
+const PILGRIM_REACH = 600;
+function heroCults(S, g) {
+  const f = faithOf(S, g.faith); if (!f || !g.myths) return;
+  for (const y of g.myths) {
+    // a founder is venerated from the first telling; another hero from the second
+    if (y.cult || y.villain || y.version === 'old' || y.step < (y.kind === 'origin' ? 1 : 2) || !y.heroName || !(y.tone === 'win' || y.tone === 'pride')) continue;
+    const p = placeById(S, y.place); if (!p || p.sacred) continue;
+    if (hash01(S.tick + y.id * 13) > (f.mode === 'rites' ? 0.12 : 0.08)) continue;
+    y.cult = true; p.sacred = g.faith; p.hero = y.heroName; p.heroLin = y.claimLin || y.heroLin || null; p.cultSince = S.tick;
+    (f.saints || (f.saints = [])).push({ hero: y.heroName, place: p.id, g: g.id, t: S.tick, ev: y.ev });
+    S.stats.heroCults = (S.stats.heroCults || 0) + 1;
+    const ev = log(S, 'faith', `В «${g.name}» начинают почитать ${y.heroName}: ${p.name} — теперь святое место ${f.name}`, p.x, p.y, f.hue, { why: sent([y.step >= 2 ? `о ${y.heroName} рассказывают уже второе поколение` : `${y.heroName} ${y.heroSex === 'f' ? 'основала' : 'основал'} деревню, и о ${y.heroSex === 'f' ? 'ней' : 'нём'} уже рассказывают предания`, y.text, 'кто почитает героя, тот приходит к его могиле']), gs: [g.id], causes: [y.born || y.ev].filter(Boolean), first: !S.firstCult });
+    S.firstCult = true; p.cultEv = ev.id;
+  }
+}
+// the line of a hero who is venerated rules more firmly
+function cultLine(S, g, lin) { return lin && (S.places || []).some(p => p.sacred && p.sacred === g.faith && p.heroLin === lin); }
+// pilgrimage: on a holy place's day the devout of its faith set out; the walk is a trip in the day plan
+function pilgrimages(S) {
+  const y = S.tick % 360;
+  for (const p of S.places || []) {
+    if (!p.sacred || 200 + (p.id * 7) % 60 !== y) continue;
+    const f = faithOf(S, p.sacred); if (!f) continue;
+    let n = 0;
+    for (const g of S.groups) {
+      if (g.dead || !g.home || g.faith !== p.sacred || Math.hypot(g.home.x - p.x, g.home.y - p.y) > PILGRIM_REACH) continue;
+      const go = g.members.map(id => S._a.get(id)).filter(a => a && a.age >= 16 && a.age < 65 && a.faith === p.sacred && (a.piety || 0) > 0.55 && a.id !== g.leader && !a.war && !a.car && !a.scout && !a.pilgrim).sort((a, b) => (b.piety || 0) - (a.piety || 0)).slice(0, 3);
+      for (const a of go) { a.pilgrim = { x: p.x + (a.id % 7) - 3, y: p.y + (a.id % 5) - 2, t0: S.tick, back: false, place: p.id }; (S.pilgrims || (S.pilgrims = [])).push(a.id); n++; }
+    }
+    if (n) { S.stats.pilgrims = (S.stats.pilgrims || 0) + n; note(S, 'faith', `${n} ${pl(n, 'паломник идёт', 'паломника идут', 'паломников идут')} к святому месту ${p.name} — почтить ${p.hero}`, p.x, p.y, f.hue, { gs: [], causes: p.cultEv ? [p.cultEv] : undefined }); }
+  }
+}
+// every day: pilgrims arrive, meet, leave a gift and walk home
+function pilgrimDay(S) {
+  if (!S.pilgrims || !S.pilgrims.length) return;
+  const at = {};
+  for (const id of S.pilgrims.slice()) {
+    const a = S._a.get(id); if (!a || !a.pilgrim) { S.pilgrims = S.pilgrims.filter(x => x !== id); continue; }
+    const P = a.pilgrim, g = S._g.get(a.group);
+    if (!P.back) {
+      if (Math.hypot(a.x - P.x, a.y - P.y) < 30 || S.tick - P.t0 > 10) { P.back = true; a.wealth -= Math.min(1, Math.max(0, a.wealth)); a.piety = Math.min(1, (a.piety || 0.5) + 0.05); (at[P.place] || (at[P.place] = [])).push(a); }
+    } else if (!g || !g.home || Math.hypot(a.x - g.home.x, a.y - g.home.y) < 40 || S.tick - P.t0 > 24) { delete a.pilgrim; S.pilgrims = S.pilgrims.filter(x => x !== id); }
+  }
+  // those who met at the holy place: trust between them, and their villages cool their quarrels
+  for (const k in at) { const ps = at[k]; for (const a of ps) for (const b of ps) if (a !== b) { bump(a, b, 0.05); if (a.group !== b.group) { const hk = key(a.group, b.group); if (S.hostility[hk]) S.hostility[hk] *= 0.97; } } }
+}
+// a battle at a holy place of another faith: its believers remember the desecration as long as their stance makes them
+function desecration(S, x, y, attacker, ev) {
+  for (const p of S.places || []) {
+    if (!p.sacred || p.sacred === attacker.faith || Math.hypot(p.x - x, p.y - y) > 120) continue;
+    const f = faithOf(S, p.sacred); if (!f) continue;
+    const w = { open: 0.4, reserved: 0.8, hostile: 1.4 }[f.stance || 'reserved'];
+    S.stats.desecrations = (S.stats.desecrations || 0) + 1;
+    const dev = log(S, 'faith', `Святое место ${p.name} осквернено: у могилы ${p.hero} бьётся войско «${attacker.name}»`, p.x, p.y, f.hue, { why: sent([`${f.name} ${FAITH_CHAR.stance.words[f.stance || 'reserved']}`, f.stance === 'hostile' ? 'такое не прощают никогда' : f.stance === 'open' ? 'обиду помнят, но не держат зла на всех иноверцев' : 'обиду будут помнить долго']), gs: [attacker.id], causes: [ev.id] });
+    for (const g of S.groups) if (!g.dead && g.faith === p.sacred && g !== attacker) remember(S, g, { ev: dev.id, kind: 'blood', tone: 'loss', w, what: `осквернение святого места ${p.name}`, other: attacker.id, place: p.id });
+  }
+}
+
+/* ---------- conversions, schisms, holy war (В3) ---------- */
+// Faiths move: a spouse takes the partner's faith; a taught and fervent faith sends wandering priests to its neighbours;
+// a leader of little devotion takes a strong neighbour's faith for an alliance (and his own priest may condemn him); a
+// village more devout than its faith, or whose priest lost to the leader, breaks off a hotter branch; hot branches cool
+// with time (Stark & Finke 2000: sects are born hot and cool into churches). A hostile faith goes to war against
+// unbelievers more readily, an open one less; a desecrated holy place is named among the causes.
+const SECT_NAMES = ['истинная', 'ревнителей', 'чистая', 'обновлённая', 'старая'];
+// a branch of a faith: one step hotter (a sect) or the old ways kept
+function branchFaith(S, f, g, hotter) {
+  const id = 'f' + (Object.keys(S.faiths).length + 1), zi = Math.max(0, Math.min(2, ZEAL_N[f.zeal || 'warm'] + (hotter ? 1 : -1)));
+  const tag = SECT_NAMES[Math.floor(hash01(S.tick + g.id) * SECT_NAMES.length) % SECT_NAMES.length];
+  S.faiths[id] = Object.assign({}, f, { name: `${f.name} (${tag})`, zeal: FAITH_CHAR.zeal.opts[zi], founded: S.tick, by: g.id, parent: f.id || null, hue: ((f.hue || 0) + 40) % 360, saints: (f.saints || []).slice() });
+  if (hotter && f.stance === 'open' && hash01(S.tick * 3 + g.id) < 0.5) S.faiths[id].stance = 'reserved';
+  return id;
+}
+function faithMoves(S) {
+  const vs = S.groups.filter(g => g.home && !g.dead && g.faith);
+  for (const g of vs) {
+    const f = faithOf(S, g.faith); if (!f || !f.zeal) continue;
+    const mem = g.members.map(id => S._a.get(id)).filter(Boolean), L = S._a.get(g.leader);
+    // spouses of different faiths: the less devout comes over, now and then
+    for (const a of mem) { const sp = a.spouse && S._a.get(a.spouse); if (sp && sp.faith && a.faith && sp.faith !== a.faith && (a.piety || 0) < (sp.piety || 0) && hash01(a.id * 5 + S.tick) < 0.05) { joinFaith(S, a, sp.faith, 'marriage'); S.stats.faithByMarriage = (S.stats.faithByMarriage || 0) + 1; } }
+    // a wandering priest: a taught and fervent faith goes to its neighbours of other faiths
+    if (f.mode === 'doctrine' && f.zeal !== 'warm' && hash01(S.tick + g.id * 41) < (f.zeal === 'fanatic' ? 0.12 : 0.06)) {
+      const T = vs.filter(o => o !== g && o.faith !== g.faith && Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y) < 420 && (S.hostility[key(g.id, o.id)] || 0) < 0.6).sort((p, q) => Math.hypot(p.home.x - g.home.x, p.home.y - g.home.y) - Math.hypot(q.home.x - g.home.x, q.home.y - g.home.y))[0];
+      const P = mem.find(m => m.job === 'pray') || mem.filter(m => m.faith === g.faith && m.age >= 25 && m.id !== g.leader).sort((p, q) => (q.piety || 0) - (p.piety || 0))[0];
+      if (T && P) {
+        const tm = T.members.map(id => S._a.get(id)).filter(a => a && a.age >= 16 && (a.piety || 0) < 0.5);
+        const won = tm.filter(a => hash01(a.id * 7 + S.tick) < 0.3); for (const a of won) joinFaith(S, a, g.faith, 'mission');
+        S.stats.missions = (S.stats.missions || 0) + 1; S.stats.missionConverts = (S.stats.missionConverts || 0) + won.length;
+        const TL = S._a.get(T.leader);
+        if (TL && (TL.piety || 0) < 0.35 && TL.coop > 0.55 && hash01(TL.id + S.tick) < 0.3) { joinFaith(S, TL, g.faith, 'mission'); }
+        note(S, 'faith', `${P.name} приходит в «${T.name}» проповедовать ${f.name}${won.length ? `: ${won.length} ${pl(won.length, 'человек принимает', 'человека принимают', 'человек принимают')} новую веру` : ', но его не слушают'}`, T.home.x, T.home.y, f.hue, { who: [P.id], gs: [T.id, g.id], why: `${f.name} — вера ${FAITH_CHAR.zeal.words[f.zeal]}, держится на учении: её несут к соседям` });
+      }
+    }
+    // a schism: a village more devout than its faith, or whose priest lost to the leader, breaks off a hotter branch;
+    // a village gone cold keeps «the old ways» of a fanatic faith
+    const piety = mem.reduce((s, a) => s + (a.faith === g.faith ? (a.piety || 0.5) : 0), 0) / Math.max(1, mem.filter(a => a.faith === g.faith).length);
+    const expect = 0.3 + 0.3 * ZEAL_N[f.zeal], lost = g.priestCool && g.priestCool > S.tick && L && L.job !== 'pray';
+    const hot = piety > expect + 0.2 || lost, cold = f.zeal === 'fanatic' && piety < expect - 0.3;
+    const share = vs.filter(o => o.faith === g.faith).length;
+    if ((hot || cold) && share >= 2 && mem.length >= 8 && hash01(S.tick * 11 + g.id) < 0.03) {
+      const nid = branchFaith(S, f, g, hot), nf = S.faiths[nid];
+      villageConvert(S, g, nid);
+      S.stats.schismsFaith = (S.stats.schismsFaith || 0) + 1;
+      const ev = log(S, 'faith', `Раскол веры: «${g.name}» откалывается от ${f.name} — теперь у неё своя ${nf.name}`, g.home.x, g.home.y, nf.hue, { why: sent([hot ? (lost ? 'жрец проиграл спор с вождём, и самые набожные пошли за жрецом' : 'деревня горячее в вере, чем её единоверцы') : 'деревня остыла и держится старины, не желая прежнего рвения', `новая ветвь ${FAITH_CHAR.zeal.words[nf.zeal]}`]), gs: [g.id] });
+      for (const o of vs) if (o !== g && o.faith === f.id) for (const id of o.members) { const a = S._a.get(id); if (a && hot && (a.piety || 0) > 0.8 && hash01(a.id + S.tick) < 0.2) joinFaith(S, a, nid, 'schism', ev.id); }
+      for (const o of vs) if (o !== g && (o.faith === f.id)) S.hostility[key(g.id, o.id)] = Math.max(S.hostility[key(g.id, o.id)] || 0, f.stance === 'hostile' ? 0.6 : 0.3);
+    }
+  }
+  // hot faiths cool with time: a fanatic or a zealous faith may grow one step warmer after a generation
+  for (const id in S.faiths || {}) { const f = S.faiths[id]; if (!f.zeal || f.zeal === 'warm' || S.tick - (f.cooled || f.founded || 0) < 360 * 30) continue; if (hash01(S.tick + id.length * 97) < 0.05) { f.zeal = FAITH_CHAR.zeal.opts[ZEAL_N[f.zeal] - 1]; f.cooled = S.tick; S.stats.faithCooled = (S.stats.faithCooled || 0) + 1; } }
+}
+// a leader of little devotion takes the faith of a strong neighbour for an alliance or protection
+function convertForAlliance(S, g, ally, ev) {
+  const L = S._a.get(g.leader); if (!L || !ally.faith || ally.faith === L.faith || (L.piety || 0) > 0.5 || ally.members.length < g.members.length || hash01(L.id * 3 + S.tick) > 0.4) return;
+  const f = faithOf(S, ally.faith);
+  joinFaith(S, L, ally.faith, 'alliance', ev);
+  S.stats.rulerConverts = (S.stats.rulerConverts || 0) + 1;
+  log(S, 'faith', `Вождь ${L.name} принимает ${f.name} ради союза с «${ally.name}»`, g.home ? g.home.x : g.cx, g.home ? g.home.y : g.cy, f.hue, { why: sent(['в вере вождь не горяч, а сильный сосед нужен', 'деревня может пойти за ним — или осудить его']), who: [L.id], gs: [g.id, ally.id], causes: ev ? [ev] : undefined });
+}
+// how much a faith makes a war on unbelievers worthwhile, and the words for it
+function holyWar(S, A, B) {
+  const f = faithOf(S, A.faith); if (!f || !f.zeal || !B.faith || B.faith === A.faith) return { k: 1 };
+  const des = (A.mem || []).find(m => m.other === B.id && /осквернение/.test(m.what || ''));
+  const k = ({ open: 0.8, reserved: 1.1, hostile: 1.5 }[f.stance || 'reserved']) * (f.zeal === 'fanatic' ? 1.2 : 1) * (des ? 1.3 : 1);
+  return { k, why: f.stance === 'hostile' || des ? (des ? `«${B.name}» осквернили святое место` : `«${B.name}» — иноверцы, а ${f.name} ${FAITH_CHAR.stance.words.hostile}`) : null, ev: des && des.ev, holy: f.stance === 'hostile' || !!des };
+}
 /* ---------- memory of communities and places (К1, see docs/CULTURE.md) ---------- */
 // A village (and a lineage) remembers what struck it: its founding, blood, disasters, turns of power, help. A memory has a
 // weight and witnesses: every adult of the village at the time. While witnesses live it hardly fades (Assmann's living
@@ -5123,6 +5260,7 @@ function memBattle(S, A, B, win, deadA, deadB, ev) {
   if (dead) { const bp = S.stats.bloodPairs || (S.stats.bloodPairs = []); bp.push([key(A.id, B.id), S.tick]); if (bp.length > 200) bp.shift(); }
   const LA = S._a.get(A.leader), LB = S._a.get(B.leader);
   const x = B.home.x + (A.home.x - B.home.x) * 0.15, y = B.home.y + (A.home.y - B.home.y) * 0.15;
+  desecration(S, x, y, A, ev); // В2: a battle at another faith's holy place
   let place = null;
   if (dead >= 2) {
     const kind = terrainAt(S, x, y), base = pickBy(PLACE_NAMES.battle[kind], ev.id);
@@ -5994,7 +6132,7 @@ function linSuccession(S, g, W, old, ev) {
   if (g.dynasty || g.gov === 'assembly' || g.linN < 2 || g.members.length < 6) return;
   const share = linShare(S, g, g.linId);
   const son = old && (W.father === old.id || W.mother === old.id);
-  const mound = ancestorMound(S, g, g.linId) || mythAncestor(S, g, g.linId);
+  const mound = ancestorMound(S, g, g.linId) || mythAncestor(S, g, g.linId) || cultLine(S, g, g.linId);
   if (!(linStrong(S, g, g.linId) || son || mound) || rnd(S) > 0.5) return;
   g.dynasty = true; g.dynName = clanName(S, g.linId, true); g.dynLin = g.linId; g.dynGen = 1; if (g.gov !== 'assembly') g.gov = 'monarch';
   S.stats.linDynasty = (S.stats.linDynasty || 0) + 1;
@@ -6048,6 +6186,8 @@ function step(S, plans) {
   if (S.tick % 30 === 0) monthly(S);
   monthDays(S);
   campDay(S);
+  pilgrimDay(S);
+  if (S.tick % 360 >= 200 && S.tick % 360 < 260) pilgrimages(S);
   inflow(S);
 }
 
@@ -6083,6 +6223,7 @@ function move(S, plans) {
     else if (cp) { tx = cp.x + ((a.id * 7) % 9 - 4); ty = cp.y + ((a.id * 11) % 9 - 4); }
     else if (a.relocation && gH?.home) { tx = gH.home.x; ty = gH.home.y; }
     else if (escape) { tx = escape.x; ty = escape.y; }
+    else if (a.pilgrim && gH?.home) { tx = a.pilgrim.back ? gH.home.x : a.pilgrim.x; ty = a.pilgrim.back ? gH.home.y : a.pilgrim.y; } // В2: the walk to a holy place and back
     else if (gH && gH.home) {
       const g = gH, j = ((a.id * 37) % 13) - 6, j2 = ((a.id * 53) % 11) - 5;
       let p = null;
@@ -6142,7 +6283,7 @@ function move(S, plans) {
     tx = clamp(tx, 6, 994);
     ty = clamp(ty, 6, 994);
     if (!costs[cellAt(tx, ty)] && (wp || cp)) { tx = (wp || cp).x; ty = (wp || cp).y; }
-    const trip = wp ? 'war' : cp ? 'caravan' : a.scout ? 'scout' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
+    const trip = wp ? 'war' : cp ? 'caravan' : a.scout ? 'scout' : a.pilgrim && gH?.home ? 'pilgrim' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
     const home = !trip && gH?.home ? houseOf(gH, a.house) : null;
     const shelter = !trip && gH?.home && (home && !home.ruined ? home : gH.home);
     planMovement(S, a, tx, ty, trip, shelter, home, light, fordRisk, plans);
@@ -6846,7 +6987,8 @@ function relations(S) {
     if (h < 0.01) delete S.hostility[k]; else S.hostility[k] = h;
     if (!al && mutual + 0.3 * (MT.thanks[k] || 0) + (A.people && A.people === B.people ? 0.1 : 0) > 0.2 && h < 0.3 && d < 450 && rnd(S) < 0.12) {
       S.alliances.push({ a: A.id, b: B.id, since: S.tick });
-      log(S, 'alliance', `«${A.name}» и «${B.name}» заключают союз`, (A.cx + B.cx) / 2, (A.cy + B.cy) / 2, A.hue, { why: `Вожди ${LA.name} и ${LB.name} ${trustWord(mutual)}, а вражды между деревнями почти нет. Союзники не воюют и помогают друг другу в стычках.`, who: [LA.id, LB.id], gs: [A.id, B.id] });
+      const alev = log(S, 'alliance', `«${A.name}» и «${B.name}» заключают союз`, (A.cx + B.cx) / 2, (A.cy + B.cy) / 2, A.hue, { why: `Вожди ${LA.name} и ${LB.name} ${trustWord(mutual)}, а вражды между деревнями почти нет. Союзники не воюют и помогают друг другу в стычках.`, who: [LA.id, LB.id], gs: [A.id, B.id] });
+      { const [weak, strong] = A.members.length < B.members.length ? [A, B] : [B, A]; convertForAlliance(S, weak, strong, alev.id); } // В3
     } else if (al && (mutual < -0.05 || h > 0.7)) {
       S.alliances = S.alliances.filter(x => x !== al);
       log(S, 'break', `Союз «${A.name}» и «${B.name}» распадается`, (A.cx + B.cx) / 2, (A.cy + B.cy) / 2, A.hue, { why: mutual < -0.05 ? `Вожди ${LA.name} и ${LB.name} больше не доверяют друг другу.` : 'Деревни снова делят один источник, и вражда пересилила дружбу.', who: [LA.id, LB.id], gs: [A.id, B.id] });
@@ -6923,7 +7065,7 @@ function protection(S) {
       if (tr > 0.15 && v > bv) { bv = v; best = o; }
     }
     if (!best || rnd(S) > 0.35) continue;
-    g.lord = best.id; g.tribRate = 0.012;
+    g.lord = best.id; g.tribRate = 0.012; convertForAlliance(S, g, best); // В3
     const LO = S._a.get(best.leader);
     const pe = log(S, 'state', `«${g.name}» просит покровительства «${best.name}» и становится её вассалом`, g.home.x, g.home.y, best.hue, { why: sent([`маленькой деревне (${g.members.length} чел.) ${(g.threat || 0) > 0.6 ? 'всерьёз угрожают' : 'угрожают'} соседи`, `«${best.name}» сильнее вдвое и ей доверяют${S.routes[key(g.id, best.id)] ? ': они давно торгуют' : ''}${best.faith && best.faith === g.faith ? ', и вера у них одна' : ''}`, 'за защиту вассал платит половину обычной дани', LO ? `покровитель — ${LO.name}` : '']), gs: [g.id, best.id] });
     instMark(S, g, pe.id); instMark(S, best, pe.id);
@@ -7050,6 +7192,8 @@ function yearly(S) {
   for (const g of S.groups) for (const id of g.members) { const a = S._a.get(id); if (a && !a.home0) setHome0(S, a, g); }
   cultureYear(S);
   faithYear(S);
+  faithMoves(S);
+  for (const g of S.groups) if (g.home && !g.dead) heroCults(S, g);
   if (S.tick % 3600 === 0) era(S);
 }
 function era(S) {
@@ -9497,6 +9641,7 @@ function draw(now) {
   for (const p of S.places || []) {
     if (!p.mon) continue;
     ctx.fillStyle = C.dark ? 'rgba(200,190,160,.8)' : 'rgba(120,105,70,.8)'; ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = px(1.2);
+    if (p.sacred) { ctx.save(); ctx.strokeStyle = C.dark ? 'rgba(240,200,90,.9)' : 'rgba(190,140,20,.9)'; ctx.lineWidth = px(1.6); ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, 7); ctx.stroke(); ctx.restore(); } // В2: a holy place
     if (p.mon === 'mound') { ctx.beginPath(); ctx.ellipse(p.x, p.y, 7, 4.5, 0, Math.PI, 0); ctx.closePath(); ctx.fill(); }
     else if (p.mon === 'massgrave') { ctx.strokeRect(p.x - 6, p.y - 4, 12, 8); ctx.beginPath(); ctx.moveTo(p.x, p.y - 3); ctx.lineTo(p.x, p.y + 3); ctx.moveTo(p.x - 2.5, p.y - 1); ctx.lineTo(p.x + 2.5, p.y - 1); ctx.stroke(); }
     else { ctx.fillRect(p.x - px(1.6), p.y - px(3.4), px(3.2), px(6)); }
@@ -10193,7 +10338,8 @@ function vhFaith(g) {
   const other = {}; for (const id of g.members) { const a = S._a.get(id); if (a && a.age >= 16 && a.faith && a.faith !== g.faith) other[a.faith] = (other[a.faith] || 0) + 1; }
   const ch = f.zeal ? `вера ${SIM.FAITH_CHAR.zeal.words[f.zeal]}, ${SIM.FAITH_CHAR.stance.words[f.stance]}, ${SIM.FAITH_CHAR.mode.words[f.mode]}` : '';
   const priest = f.zeal === 'fanatic' ? 'слово жреца здесь выше слова вождя' : f.zeal === 'zealous' ? 'жрец может осудить вождя' : 'жрец благословляет и советует';
-  return `<p><b>Вера:</b> ${esc(f.name)}${ch ? ` — ${esc(ch)}` : ''}. ${P ? `Жрец — ${esc(P.name)}: ${priest}.` : 'Жреца нет.'}${g.priestRule ? ' Деревней правит бывший жрец.' : ''}${Object.keys(other).length ? ` Иноверцы: ${Object.entries(other).map(([fid, n]) => `${esc((S.faiths[fid] || {}).name || '?')} — ${n}`).join(', ')}.` : ''}</p>`;
+  const saints = (S.places || []).filter(p => p.sacred === g.faith);
+  return `<p><b>Вера:</b> ${esc(f.name)}${ch ? ` — ${esc(ch)}` : ''}.${saints.length ? ` Почитают: ${saints.map(p => `${esc(p.hero)} (${esc(p.name)})`).join(', ')}.` : ''} ${P ? `Жрец — ${esc(P.name)}: ${priest}.` : 'Жреца нет.'}${g.priestRule ? ' Деревней правит бывший жрец.' : ''}${Object.keys(other).length ? ` Иноверцы: ${Object.entries(other).map(([fid, n]) => `${esc((S.faiths[fid] || {}).name || '?')} — ${n}`).join(', ')}.` : ''}</p>`;
 }
 function vhCulture(gid) {
   const g = S._g.get(gid), c = g && g.cult; if (!c) return '';
@@ -10439,7 +10585,7 @@ function loreMyths() {
 function lorePlaces() {
   const ps = (S.places || []).slice().sort((p, q) => q.t - p.t);
   if (!ps.length) return '<p class="empty">Мест с именами пока нет.</p>';
-  return `<ul class="vh-turns">${ps.slice(0, 60).map(p => { const g = S._g.get(p.g), state = p.cursed ? 'проклятое место — туда не ходят' : p.forgot ? 'имя осталось, а почему так зовут, уже не помнят' : 'помнят'; return `<li><b>${esc(p.name)}</b> <small>${PLACE_KIND[p.kind] || ''}, г.${Math.floor(p.t / 360)}${g ? `, «${esc(g.name)}»` : ''} — ${state}</small> <button class="evlink" data-place="${p.id}">на карте</button>${p.ev ? ` <button class="evlink" data-ev="${p.ev}" aria-label="Открыть событие">↗</button>` : ''}</li>`; }).join('')}</ul>${ps.length > 60 ? `<p class="who">И ещё ${ps.length - 60}.</p>` : ''}`;
+  return `<ul class="vh-turns">${ps.slice(0, 60).map(p => { const g = S._g.get(p.g), state = p.sacred ? `святое место веры ${esc((S.faiths[p.sacred] || {}).name || '')}: здесь почитают ${esc(p.hero || '')}, сюда ходят паломники` : p.cursed ? 'проклятое место — туда не ходят' : p.forgot ? 'имя осталось, а почему так зовут, уже не помнят' : 'помнят'; return `<li><b>${esc(p.name)}</b> <small>${PLACE_KIND[p.kind] || ''}, г.${Math.floor(p.t / 360)}${g ? `, «${esc(g.name)}»` : ''} — ${state}</small> <button class="evlink" data-place="${p.id}">на карте</button>${p.ev ? ` <button class="evlink" data-ev="${p.ev}" aria-label="Открыть событие">↗</button>` : ''}</li>`; }).join('')}</ul>${ps.length > 60 ? `<p class="who">И ещё ${ps.length - 60}.</p>` : ''}`;
 }
 function lore(force) {
   const box = $('lore'); if (!box || $('p-lore').hidden) return;
