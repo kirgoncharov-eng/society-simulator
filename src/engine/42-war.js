@@ -37,8 +37,9 @@ function warMonth(S) {
       let pa = 0; for (const m of fighters) pa += fightPow(m, A);
       const pdR = defence(S, B, A.home), pd = pdR * Math.exp(gauss(S) * 0.35) * (1 - 0.25 * LA.ambition) * (1 + 0.2 * ((S._a.get(B.leader) || {}).rep || 0)), odds = pa * pa / (pa * pa + pd * pd + 1e-6), oddsR = pa * pa / (pa * pa + pdR * pdR + 1e-6);
       const prize = B.treasury + (B.tools || 0) * 4 + (A.lord === B.id ? 40 : 0);
-      const v = (A.people && B.people && A.people !== B.people ? 1.15 : 1) * odds * (prize + 10) * h / (1 + d / 300) * (1 + av * 0.3);
-      if (odds > 0.42 && v > bv) { bv = v; best = { B, fighters, pa, pd: pdR, odds, oddsR, h, d, av }; }
+      const hw = holyWar(S, A, B); // В3: a hostile faith finds war on unbelievers worth more, an open one less
+      const v = hw.k * (A.people && B.people && A.people !== B.people ? 1.15 : 1) * odds * (prize + 10) * h / (1 + d / 300) * (1 + av * 0.3);
+      if (odds > 0.42 && v > bv) { bv = v; best = { B, fighters, pa, pd: pdR, odds, oddsR, h, d, av, hw }; }
     }
     if (!best) continue;
     const hungry = A.famY === Math.floor(S.tick / 360);
@@ -56,8 +57,11 @@ function warMonth(S) {
     // К1: an old battle the village still remembers is named among the reasons, and the war points to it
     const gm = (A.mem || []).filter(m => m.kind === 'blood' && m.other === B.id).sort((p, q) => q.w - p.w)[0];
     if (gm) reasons.push(`в «${A.name}» помнят ${gm.what}${gm.tone === 'loss' ? ' и своё поражение' : ''}${gm.unburied ? ', когда павших оставили без погребения' : ''}`);
+    if (best.hw && best.hw.why) { reasons.push(best.hw.why); }
+    if (best.hw && best.hw.holy) { const fz = (faithOf(S, A.faith) || {}).stance || 'none'; S.stats['holyWar_' + fz] = (S.stats['holyWar_' + fz] || 0) + 1; }
+    { const fz = (faithOf(S, A.faith) || {}).stance || 'none'; S.stats['warBy_' + fz] = (S.stats['warBy_' + fz] || 0) + 1; }
     w.why = sent(reasons);
-    log(S, 'war', `«${A.name}» идёт войной на «${B.name}»: ${fighters.length} ${pl(fighters.length, 'воин', 'воина', 'воинов')}`, A.home.x, A.home.y, A.hue, { why: w.why, who: [LA.id, ...w.fighters], gs: [A.id, B.id], causes: gm ? [gm.ev] : undefined });
+    log(S, 'war', `«${A.name}» идёт войной на «${B.name}»: ${fighters.length} ${pl(fighters.length, 'воин', 'воина', 'воинов')}`, A.home.x, A.home.y, A.hue, { why: w.why, who: [LA.id, ...w.fighters], gs: [A.id, B.id], causes: [gm && gm.ev, best.hw && best.hw.ev].filter(Boolean) });
   }
   for (const w of S.wars.slice()) if (S.tick - w.t > 420) endWar(S, w);
 }

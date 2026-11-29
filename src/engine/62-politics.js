@@ -43,7 +43,8 @@ function relations(S) {
     if (h < 0.01) delete S.hostility[k]; else S.hostility[k] = h;
     if (!al && mutual + 0.3 * (MT.thanks[k] || 0) + (A.people && A.people === B.people ? 0.1 : 0) > 0.2 && h < 0.3 && d < 450 && rnd(S) < 0.12) {
       S.alliances.push({ a: A.id, b: B.id, since: S.tick });
-      log(S, 'alliance', `«${A.name}» и «${B.name}» заключают союз`, (A.cx + B.cx) / 2, (A.cy + B.cy) / 2, A.hue, { why: `Вожди ${LA.name} и ${LB.name} ${trustWord(mutual)}, а вражды между деревнями почти нет. Союзники не воюют и помогают друг другу в стычках.`, who: [LA.id, LB.id], gs: [A.id, B.id] });
+      const alev = log(S, 'alliance', `«${A.name}» и «${B.name}» заключают союз`, (A.cx + B.cx) / 2, (A.cy + B.cy) / 2, A.hue, { why: `Вожди ${LA.name} и ${LB.name} ${trustWord(mutual)}, а вражды между деревнями почти нет. Союзники не воюют и помогают друг другу в стычках.`, who: [LA.id, LB.id], gs: [A.id, B.id] });
+      { const [weak, strong] = A.members.length < B.members.length ? [A, B] : [B, A]; convertForAlliance(S, weak, strong, alev.id); } // В3
     } else if (al && (mutual < -0.05 || h > 0.7)) {
       S.alliances = S.alliances.filter(x => x !== al);
       log(S, 'break', `Союз «${A.name}» и «${B.name}» распадается`, (A.cx + B.cx) / 2, (A.cy + B.cy) / 2, A.hue, { why: mutual < -0.05 ? `Вожди ${LA.name} и ${LB.name} больше не доверяют друг другу.` : 'Деревни снова делят один источник, и вражда пересилила дружбу.', who: [LA.id, LB.id], gs: [A.id, B.id] });
@@ -120,7 +121,7 @@ function protection(S) {
       if (tr > 0.15 && v > bv) { bv = v; best = o; }
     }
     if (!best || rnd(S) > 0.35) continue;
-    g.lord = best.id; g.tribRate = 0.012;
+    g.lord = best.id; g.tribRate = 0.012; convertForAlliance(S, g, best); // В3
     const LO = S._a.get(best.leader);
     const pe = log(S, 'state', `«${g.name}» просит покровительства «${best.name}» и становится её вассалом`, g.home.x, g.home.y, best.hue, { why: sent([`маленькой деревне (${g.members.length} чел.) ${(g.threat || 0) > 0.6 ? 'всерьёз угрожают' : 'угрожают'} соседи`, `«${best.name}» сильнее вдвое и ей доверяют${S.routes[key(g.id, best.id)] ? ': они давно торгуют' : ''}${best.faith && best.faith === g.faith ? ', и вера у них одна' : ''}`, 'за защиту вассал платит половину обычной дани', LO ? `покровитель — ${LO.name}` : '']), gs: [g.id, best.id] });
     instMark(S, g, pe.id); instMark(S, best, pe.id);
