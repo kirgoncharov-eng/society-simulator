@@ -1040,7 +1040,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm48', date: '2026-11-30', note: 'план деревни и кварталы: улица, берег, кучевая, круговая, хутора; род рядом, пришлые на краю, вождь у середины' };
+const MODEL = { v: 'm49', date: '2026-11-30', note: 'пять планов деревни: дворы, проулки, площади и поля' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -2351,6 +2351,7 @@ function settle(S, g) {
   log(S, 'settle', first ? `Первое поселение в мире: «${g.name}» перестаёт кочевать${info.water ? ' и оседает у реки' : ''}` : `«${g.name}» основывает поселение${info.water ? ' у реки' : ''}`, best.x, best.y, g.hue, { first, why: sent([g.chosenWhy || '', info.fert ? `рядом ${info.fert} клеток плодородной земли под поля` : 'плодородной земли мало, придётся жить собирательством', info.forest ? `лес в шаге: ${info.forest} клеток на брёвна` : 'леса рядом нет, брёвна носить издалека', info.water ? 'вода под боком' : '', g.plan.toward ? `первая улица идёт к ${g.plan.toward}` : '', info.near < 1e8 ? `ближайшие соседи в ${cells(info.near)}` : 'соседей поблизости нет']), who: [L.id], gs: [g.id] }); if (!g.powerEv) powerEvent(S, g, S.events[0].id);
 }
 function houseSpot(S, g) {
+  if (g.planType) return null; // plotChoice has already considered the current layout
   const plan = planOf(S, g);
   for (let t = 0; t < 32; t++) {
     const p = plotPos(g, plan.k);
@@ -2363,6 +2364,7 @@ function houseSpot(S, g) {
   return placeBy(S, g, 'house');
 }
 function fieldSpot(S, g) {
+  const layout = villageLayout(S, g);
   const hc = cellAt(g.home.x, g.home.y), ci = hc % N, cj = Math.floor(hc / N);
   let best = null, bv = -1e9;
   for (let dj = -8; dj <= 8; dj++) for (let di = -8; di <= 8; di++) {
@@ -2370,14 +2372,22 @@ function fieldSpot(S, g) {
     const c = j * N + i, t = S.ter[c]; if ((t !== 'r' && t !== 'g') || S.forest[c] >= FOREST.stumps || S.occ[c] || (S.own && S.own[c] && S.own[c] !== g.id)) continue;
     const x = i * CS + 10, y = j * CS + 10, d = Math.hypot(x - g.home.x, y - g.home.y);
     if (riverDist(S, x, y) < 28 || onMonument(S, x, y) || dreadAt(S, x, y, 40)) continue;
-    if (d < 48 || d > 170 || !streetClear(g, { x, y }, 10)) continue;
+    const p = { x, y };
+    if (d > 186 || !streetClear(g, p, 10)) continue;
+    const strip = fieldPlan(g, layout, p);
+    if (!strip) continue;
     if (g.houses.some(h => Math.abs(h.x - x) < 16 && Math.abs(h.y - y) < 16)
       || g.builds.some(p => pointBuilding(p) && p.state !== 'ruin' && dist(p, { x, y }) < 17)) continue;
     if (g.fortifications?.some(w => w.segments.some(({ a, b }) => distanceToSegment({ x, y }, a, b) < 10))) continue;
     if (!reach(S, g.home.x, g.home.y, x, y)) continue;
-    let adj = 0; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = c + ox + oy * N; if (S.occ[q] === g.id) adj++; }
-    const fert = t === 'r' ? 1 : 0.6, v = fert * 2 - d / 110 + adj * 0.45 - (S.road[c] ? 1 : 0);
-    if (v > bv) { bv = v; best = { kind: 'field', x, y, c, fert, prog: 0, need: 40 }; }
+    const sx = Math.cos(strip.angle), sy = Math.sin(strip.angle);
+    let adj = 0;
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (i + ox < 0 || i + ox >= N || j + oy < 0 || j + oy >= N || S.occ[c + ox + oy * N] !== g.id) continue;
+      adj += 0.12 + 0.45 * Math.abs(ox * sx + oy * sy);
+    }
+    const fert = t === 'r' ? 1 : 0.6, v = fert * 2 - d / 110 + adj + strip.fit - (S.road[c] ? 1 : 0);
+    if (v > bv) { bv = v; best = { kind: 'field', x, y, c, fert, prog: 0, need: 40, strip: { angle: strip.angle, width: 7, length: 17, yard: strip.yard, plan: layout.type } }; }
   }
   if (best) { forestLand(S, best.c, FOREST.open); S.occ[best.c] = g.id; if (S.own) S.own[best.c] = g.id; best.owner = g.land === 'private' ? g.leader : null; }
   return best;
@@ -2388,7 +2398,7 @@ function finishSite(S, g) {
   if (st.kind === 'upkeep') { finishUpkeep(S, g, st); return; }
   if (YARD_WORKS.has(st.kind)) { yardFinish(S, g, st); return; }
   if (st.kind === 'house') {
-    g.houses.push({ ...placedSite(st), built: S.tick, ...(st.earth ? { earth: true } : {}) });
+    g.houses.push({ ...placedSite(st), built: S.tick, ...(st.plotPlan ? { plotPlan: st.plotPlan } : {}), ...(st.earth ? { earth: true } : {}) });
     yardFinish(S, g, st);
     if (st.wattles) {
       g.wattleHomes = (g.wattleHomes || 0) + 1;
@@ -2449,7 +2459,7 @@ function finishSite(S, g) {
     addBuilding(S, g, st);
     const first = !S.firstGranary; S.firstGranary = true;
     log(S, 'tech', first ? `Первый амбар в мире: «${g.name}» учится хранить урожай` : `«${g.name}» строит амбар`, st.x, st.y, g.hue, { why: `Без амбара запасы гниют: полтора процента в месяц. В амбаре — в пять раз медленнее, и урожай доживает до весны. В «${g.name}» скопилось ${Math.round(g.treasury)} еды.`, gs: [g.id] });
-  } else g.fields.push({ x: st.x, y: st.y, c: st.c, fert: st.fert });
+  } else g.fields.push({ x: st.x, y: st.y, c: st.c, fert: st.fert, ...(st.strip ? { strip: st.strip } : {}) });
 }
 function nearestHill(S, p, g) {
   let best = null, bd = 1e9;
@@ -2544,6 +2554,7 @@ function distanceToSegment(p, a, b) {
   return Math.hypot(p.x - a.x - dx * u, p.y - a.y - dy * u);
 }
 function streetClear(g, p, width) {
+  if (g.geometry?.type === (g.planType || 'street') && g.geometry.since === (g.planSince || 0)) return !nearPlanPath(g.geometry, p, width);
   const street = g.plan?.street;
   return !street || distanceToSegment(p, street.a, street.b) >= street.width / 2 + width;
 }
@@ -2640,6 +2651,213 @@ function wallCells(S) {
   }
   S._wallV = S.wallV;
   return S._wallCells = cells;
+}
+/* ---------- Village plan geometry (Б8б) ---------- */
+function planPoint(p, a, r) {
+  return { x: p.x + Math.cos(a) * r, y: p.y + Math.sin(a) * r };
+}
+
+function planAngle(from, to) { return Math.atan2(to.y - from.y, to.x - from.x); }
+
+function planFrontage(p, outward, setback = 14) {
+  return { ...planPoint(p, outward, setback), angle: outward + Math.PI / 2,
+    entrance: planPoint(p, outward, setback - 5), frontage: p };
+}
+
+function localPlanPath(S, g, a, b) {
+  if (!lineOnLand(S, a, b)) return false;
+  const walls = wallCells(S);
+  let last = a;
+  const steps = Math.max(1, Math.ceil(dist(a, b) / 5));
+  for (let i = 0; i <= steps; i++) {
+    const x = a.x + (b.x - a.x) * i / steps, y = a.y + (b.y - a.y) * i / steps;
+    const p = { x, y };
+    if (S.occ[cellAt(x, y)] || wallBetween(walls, last, p) || g.cemetery && within(x - g.cemetery.x, y - g.cemetery.y, 13)) return false;
+    last = p;
+  }
+  return true;
+}
+
+function clippedLane(S, g, start, angle, length) {
+  let end = start;
+  for (let n = 5; n <= length; n += 5) {
+    const p = planPoint(start, angle, n);
+    if (!localPlanPath(S, g, end, p) || g.houses.some(h => !h.ruined && distanceToSegment(h, end, p) < 8)) break;
+    end = p;
+  }
+  return end;
+}
+
+function shorePlan(S, g, landing) {
+  // Derive a shore normal from the nearest sea cell, then survey parallel stations inland.
+  const c = cellAt(landing.x, landing.y), ix = c % N, iy = Math.floor(c / N);
+  let sea = null, best = 1e9;
+  for (let j = Math.max(0, iy - 4); j <= Math.min(N - 1, iy + 4); j++) for (let i = Math.max(0, ix - 4); i <= Math.min(N - 1, ix + 4); i++) {
+    const k = j * N + i;
+    if (S.ter[k] !== 's') continue;
+    const p = cellCenter(k), d = dist(p, landing);
+    if (d < best) { best = d; sea = p; }
+  }
+  const inland = planAngle(sea || landing, sea ? landing : g.home), tangent = inland + Math.PI / 2;
+  const row = [];
+  for (let k = -8; k <= 8; k++) {
+    const station = planPoint(landing, tangent, k * 18);
+    let previous = null;
+    for (let d = -65; d <= 50; d += 3) {
+      const p = planPoint(station, inland, d), t = S.ter[cellAt(p.x, p.y)];
+      if (previous === 's' && (t === 'b' || t === 'g' || t === 'r' || t === 'f')) {
+        const front = planPoint(p, inland, 8);
+        if (siteLand(S, front.x, front.y)) row.push({ ...front, station: k });
+        break;
+      }
+      previous = t;
+    }
+  }
+  const paths = [];
+  for (let i = 1; i < row.length; i++) {
+    const a = row[i - 1], b = row[i];
+    if (b.station === a.station + 1 && dist(a, b) <= 34 && localPlanPath(S, g, a, b)) paths.push({ kind: 'shore', width: 4, points: [a, b] });
+  }
+  return { row, paths, inland };
+}
+
+function villageLayout(S, g) {
+  const plan = planOf(S, g), type = g.planType || 'street', since = g.planSince || 0;
+  const previous = g.geometry;
+  const priorLane = previous?.type === type && previous.since === since && previous.phase;
+  const phase = type === 'street' && (priorLane || g.houses.length >= 8 || g.members.length >= 28) ? 1 : 0;
+  const landing = type === 'shore' ? g.landing || beachNear(S, g.home.x, g.home.y, 170) : null;
+  if (previous?.type === type && previous.since === since && previous.phase === phase &&
+      previous.landing?.x === landing?.x && previous.landing?.y === landing?.y) return previous;
+
+  const angle = Math.atan2(plan.uy, plan.ux);
+  const well = type === 'cluster' && g.well && dist(g.home, g.well) <= 28 ? g.well : g.home;
+  const center = { x: well.x, y: well.y };
+  const layout = { type, since, phase, center, angle, landing, paths: [], common: null, row: [] };
+  if (type === 'street') {
+    const { a, b, width } = plan.street;
+    layout.paths.push({ kind: 'street', points: [a, b], width });
+    if (phase) {
+      const perpendicular = angle + Math.PI / 2;
+      const ends = [clippedLane(S, g, center, perpendicular + Math.PI, 85), clippedLane(S, g, center, perpendicular, 85)];
+      if (dist(...ends) >= 25) layout.paths.push({ kind: 'lane', points: ends, width: 4 });
+    }
+  } else if (type === 'shore' && landing) {
+    Object.assign(layout, shorePlan(S, g, landing));
+  } else if (type === 'ring') {
+    layout.common = { ...center, radius: 23, kind: 'pen' };
+    for (const a of [angle, angle + Math.PI]) {
+      const end = clippedLane(S, g, center, a, 60);
+      if (dist(center, end) < 42) continue;
+      layout.paths.push({ kind: 'exit', points: [center, end], width: 5 });
+    }
+  } else if (type === 'cluster') {
+    layout.common = { ...center, radius: 13, kind: 'green' };
+    for (let i = 0; i < 4; i++) {
+      const a = angle + Math.PI * i / 2;
+      const bend = clippedLane(S, g, center, a, 26);
+      if (dist(bend, center) < 15) continue;
+      const turn = (hash01(g.id * 41 + i) - 0.5) * 0.75;
+      const end = clippedLane(S, g, bend, a + turn, 35);
+      layout.paths.push({ kind: 'lane', points: [center, bend, end], width: 4 });
+    }
+  }
+  return g.geometry = layout;
+}
+
+function nearPlanPath(layout, p, width) {
+  for (const path of layout.paths) for (let i = 1; i < path.points.length; i++) {
+    if (distanceToSegment(p, path.points[i - 1], path.points[i]) < width + path.width / 2) return true;
+  }
+  return false;
+}
+
+function radialPlots(g, layout) {
+  const { type, center, angle } = layout, plots = [];
+  const tiers = type === 'ring' ? [[44, 15], [51, 15], [70, 19]]
+    : type === 'cluster' ? [[27, 8], [48, 14], [67, 18]] : [[37, 6], [66, 9], [96, 12], [128, 14]];
+  for (let tier = 0; tier < tiers.length; tier++) {
+    const [radius, count] = tiers[tier];
+    for (let i = 0; i < count; i++) {
+      const seed = g.id * 131 + tier * 47 + i;
+      const bend = type === 'ring' ? 0 : (hash01(seed) - 0.5) * 0.35;
+      const a = angle + 2 * Math.PI * (i + 0.45 * (tier % 2)) / count + bend;
+      const r = radius + (type === 'ring' ? 0 : (hash01(seed + 592) - 0.5) * 9);
+      if (type === 'ring' && layout.paths.some(path => Math.cos(a - planAngle(center, path.points[1])) > 0.967)) continue;
+      const setback = type === 'ring' || type === 'cluster' ? 11 : 9;
+      plots.push(planFrontage(planPoint(center, a, r - setback), a, setback));
+    }
+  }
+  return plots;
+}
+
+function plotCandidates(S, g) {
+  if (!g?.home) return [];
+  const layout = villageLayout(S, g), sites = [];
+  if (layout.type === 'street') {
+    for (let i = 0; i < 32; i++) { const site = plotPos(g, i); if (site) sites.push(site); }
+    const lane = layout.paths.find(p => p.kind === 'lane');
+    if (lane) {
+      const [a, b] = lane.points, axis = planAngle(a, b);
+      for (let d = 10; d < dist(a, b) - 5; d += 18) {
+        const front = planPoint(a, axis, d);
+        for (const side of [-1, 1]) sites.push(planFrontage(front, axis + side * Math.PI / 2, 13));
+      }
+    }
+  } else if (layout.type === 'shore') {
+    for (const front of layout.row) sites.push(planFrontage(front, layout.inland, 14));
+  } else {
+    sites.push(...radialPlots(g, layout));
+  }
+  const live = layout.type === 'hamlets' ? livingHouses(g) : [];
+  return sites.filter(p => {
+    if (layout.common && dist(layout.common, p) < layout.common.radius + 7) return false;
+    if (live.some(h => dist(h, p) < 22)) return false;
+    return plotOk(S, g, p) && localPlanPath(S, g, p.entrance, p.frontage);
+  });
+}
+
+function planGeometry(S, g) {
+  if (!g?.geometry) return null;
+  const { type, since, common, row, paths } = g.geometry;
+  const approaches = [];
+  for (const h of livingHouses(g)) {
+    if (!h.entrance || !h.frontage) continue;
+    const points = localPlanPath(S, g, h.frontage, h.entrance) ? [h.frontage, h.entrance] : [];
+    if (h.plotPlan === 'hamlets' && points.length && localPlanPath(S, g, g.home, h.frontage)) {
+      points.unshift(g.home);
+    }
+    if (points.length) approaches.push({ kind: 'yard', width: 2, house: h.id, points });
+  }
+  return { type, since, common, row, paths: paths.concat(approaches) };
+}
+
+function fieldPlan(g, layout, p) {
+  const { type, angle, center } = layout;
+  const d = dist(p, center);
+  if (type === 'hamlets') {
+    let yard = null, near = Infinity;
+    for (const h of g.houses) {
+      if (h.ruined) continue;
+      const distance = dist(h, p);
+      if (distance < near) { near = distance; yard = h; }
+    }
+    if (yard && (near < 21 || near > 85) || !yard && d < 45) return null;
+    return { angle: planAngle(yard || center, p), yard: yard?.id, fit: yard ? Math.max(0, 0.65 - Math.abs(near - 36) / 80) : 0 };
+  }
+  if (type === 'street') {
+    const x = p.x - center.x, y = p.y - center.y;
+    const along = x * Math.cos(angle) + y * Math.sin(angle), side = y * Math.cos(angle) - x * Math.sin(angle);
+    if (d < 48 || Math.abs(side) < 29 && Math.abs(along) < 122) return null;
+    return { angle: Math.abs(along) < 122 ? angle + Math.PI / 2 : angle, fit: 0 };
+  }
+  if (type === 'shore' && layout.row.length) {
+    const a = layout.inland, nearest = layout.row.reduce((best, q) => dist(q, p) < dist(best, p) ? q : best);
+    const inland = (p.x - nearest.x) * Math.cos(a) + (p.y - nearest.y) * Math.sin(a);
+    return inland < 31 ? null : { angle: a, fit: 0 };
+  }
+  const edge = type === 'ring' ? 61 : 48;
+  return d < edge ? null : { angle: planAngle(center, p), fit: 0 };
 }
 /* ---------- building kinds, geometry and maintenance (Б0–Б1) ---------- */
 // Footprints are width along the street and depth into the yard.
@@ -2925,6 +3143,9 @@ function placeBy(S, g, kind, focus = g.home) {
   const wind = tags.includes('downwind') ? S.wind : null;
   const hill = tags.includes('hill'), shore = tags.includes('shore');
   const downstream = tags.includes('downstream'), riverbank = downstream || tags.includes('river');
+  const common = g.geometry && g.geometry.type === g.planType ? g.geometry.common : null;
+  const reserved = common && (kind !== 'well' || common.kind !== 'green');
+
   const otherWells = kind === 'well' ? g._buildingViews.well : [];
   let choice = null, best = -Infinity;
   for (const r of [16, 28, 42, 58, 78, 105, 133, 162]) {
@@ -2932,6 +3153,7 @@ function placeBy(S, g, kind, focus = g.home) {
     for (let i = 0; i < 12; i++) {
       const a = i * Math.PI / 6 + angle;
       const p = { x: g.home.x + r * Math.cos(a), y: g.home.y + r * Math.sin(a) };
+      if (reserved && dist(p, common) < common.radius + radius) continue;
       if (otherWells.some(b => dist(p, b) < 45) || !plotOk(S, g, p, radius, hill)) continue;
       const street = distanceToSegment(p, plan.street.a, plan.street.b);
       const river = riverDist(S, p.x, p.y), tile = S.ter[cellAt(p.x, p.y)];
@@ -4824,8 +5046,7 @@ function housemates(S, a) {
 // a green where one kin holds together; a ring with an open middle where danger is near and cattle is penned at night
 // (the Rundling); scattered farmsteads where land is private and the times are quiet. Within it, who lives where is
 // social: the ruler's kin by the middle, kin next to kin, newcomers on the edge, people of another folk or faith at their
-// own end, fishers by the boats. The plan type is data for the geometry of the plots (Б8, Codex); until it lands, the
-// choice of a plot among the street's places already follows the quarters and the type's pull (compact, spread, shore).
+// own end, fishers by the boats. Б8б supplies the plots; this file keeps the rules for choosing between them.
 const PLAN_KIND = {
   street: { word: 'улица', how: 'дворы встают вдоль дороги' },
   shore: { word: 'ряд вдоль берега', how: 'рыбаки ставят дома вдоль берега, у своих лодок' },
@@ -4896,16 +5117,10 @@ function quarterFor(S, g, ms, H) {
   if (sameLine) return { zone: 'kin', anchor: houseOfA(sameLine).id, why: QUARTER_WORD.kin };
   return { zone: 'any', why: '' };
 }
-// the place among the street's plots that suits the family's quarter and the village's plan
+// The family's quarter ranks the sites available in the current village plan.
 function plotChoice(S, g, q, depth) {
-  const plan = planOf(S, g), anchor = q && q.anchor && houseOf(g, q.anchor), Q = quarterStats(S);
-  const live = livingHouses(g), cands = [];
-  for (let k = 0; k < 32; k++) {
-    const p = plotPos(g, k);
-    if (!p || !plotOk(S, g, p) || !lineOnLand(S, p.entrance, p.frontage)) continue;
-    if (g.fortifications?.some(w => w.segments.some(({ a, b }) => lineCrossing(p.entrance, p.frontage, a, b) !== null))) continue;
-    cands.push(p);
-  }
+  const anchor = q && q.anchor && houseOf(g, q.anchor), Q = quarterStats(S);
+  const live = livingHouses(g), cands = plotCandidates(S, g);
   if (!cands.length) return null;
   const dHome = p => Math.hypot(p.x - g.home.x, p.y - g.home.y), nearest = p => live.reduce((m, h) => Math.min(m, dist(h, p)), 1e9);
   const score = p => {
@@ -4925,7 +5140,7 @@ function plotChoice(S, g, q, depth) {
   let best = cands[0], bv = score(best); for (const p of cands.slice(1)) { const v = score(p); if (v > bv) { bv = v; best = p; } }
   // for the audit: how close to its kin a family settles, against a place picked blindly from the same list
   if (anchor && q.zone === 'kin') { Q.kinDist[0] += dist(anchor, best); Q.kinDist[1]++; const r = cands[Math.floor(hash01(S.tick + g.id) * cands.length) % cands.length]; Q.randDist[0] += dist(anchor, r); Q.randDist[1]++; }
-  return { kind: 'house', ...best, prog: 0, need: BUILD_KINDS.house.need, zone: q ? q.zone : 'any' };
+  return { kind: 'house', ...best, prog: 0, need: BUILD_KINDS.house.need, zone: q ? q.zone : 'any', plotPlan: g.planType || 'street' };
 }
 // for the observer
 function planView(S, g) {
@@ -4982,7 +5197,10 @@ function landOk(S, g, p, r, skip) {
 /* ---------- the monthly look over the yards (from householdsMonth) ---------- */
 function yardsMonth(S, g, fam) {
   const kidsBy = kidsByParent(S, g), live = livingHouses(g), Y = yardStats(S), mid = midWealth(fam);
-  if (g.home && (!g.planType || S.tick % 360 < 30)) planYear(S, g); // Б8: the plan the village keeps, once a year
+  if (g.home && (!g.planType || S.tick % 360 < 30)) {
+    planYear(S, g); // Б8а: decide which plan the village keeps
+    villageLayout(S, g);
+  }
   for (const h of g.houses) {
     if (!h.kind) h.kind = 'house';
     if (h.built === undefined) h.built = S.tick;
@@ -8641,7 +8859,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, PLAN_KIND, planView, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

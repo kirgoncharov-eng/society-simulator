@@ -66,13 +66,47 @@ const SIM = require('../dist/sim.cjs');
   assert.equal(village.site.materials.wood, 0);
   assert.equal(village.site.materials.fuel, 1);
   const restored = SIM.restore(SIM.serialize(S));
-  for (let day = 0; day < 360 && !restored.stats.wattleHomes; day++) {
+  // A seasonal pause can push completion beyond the following winter.
+  for (let day = 0; day < 2 * 360 && !restored.stats.wattleHomes; day++) {
     SIM.step(S);
     SIM.step(restored);
   }
   assert.equal(restored.stats.wattleHomes, 1, 'The wattle house never finished');
   assert.ok(restored._g.get(village.id).houses.some(h => h.earth && !h.ruined));
   assert.equal(SIM.serialize(restored), SIM.serialize(S), 'Reload changed construction of the wattle house');
+}
+
+// One controlled coast exercises five plans without choosing a village's social rules.
+{
+  const S = SIM.newWorld(5000);
+  S.ter = Array.from({ length: 2500 }, (_, i) => i % 50 < 12 ? 's' : i % 50 === 12 ? 'b' : 'g').join('');
+  S.river = null;
+  S.navV++;
+  const g = S.groups[0];
+  g.home = { x: 325, y: 510 };
+  g.landing = { x: 250, y: 510 };
+  g.plan = { ux: 0, uy: 1, street: { a: { x: 325, y: 366 }, b: { x: 325, y: 654 }, width: 6 }, k: 0 };
+  for (const type of ['street', 'shore', 'cluster', 'ring', 'hamlets']) {
+    g.planType = type;
+    const plots = SIM.plotCandidates(S, g), layout = SIM.planGeometry(S, g);
+    assert.ok(plots.length >= 8, `too few valid plots for ${type}`);
+    assert.equal(layout.type, type);
+    assert.ok(plots.every(p => p.x >= 246 && p.entrance.x >= 240 && p.frontage.x >= 240));
+    if (type === 'shore') assert.ok(layout.row.length >= 8 && plots.every(p => p.x > p.entrance.x && p.entrance.x > p.frontage.x));
+    if (type === 'ring') {
+      assert.ok(layout.common.kind === 'pen' && layout.paths.filter(p => p.kind === 'exit').length === 2);
+      const granary = SIM.placeBy(S, g, 'granary');
+      assert.ok(granary && Math.hypot(granary.x - layout.common.x, granary.y - layout.common.y) >= layout.common.radius);
+    }
+    if (type === 'cluster') assert.equal(layout.common.kind, 'green');
+    if (type === 'hamlets') assert.ok(Math.min(...plots.map(p => Math.hypot(p.x - g.home.x, p.y - g.home.y))) > 28);
+    const restored = SIM.restore(SIM.serialize(S));
+    assert.deepEqual(SIM.plotCandidates(restored, restored._g.get(g.id)), plots);
+  }
+  g.houses.push({ id: 'old-yard', x: 342, y: 525 });
+  g.planType = 'ring';
+  SIM.plotCandidates(S, g);
+  assert.deepEqual(g.houses[0], { id: 'old-yard', x: 342, y: 525 }, 'A change of plan moved an existing house');
 }
 
 const W = +(process.argv[2] || 3), Y = +(process.argv[3] || 40);

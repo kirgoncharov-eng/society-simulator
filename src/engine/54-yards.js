@@ -48,7 +48,10 @@ function landOk(S, g, p, r, skip) {
 /* ---------- the monthly look over the yards (from householdsMonth) ---------- */
 function yardsMonth(S, g, fam) {
   const kidsBy = kidsByParent(S, g), live = livingHouses(g), Y = yardStats(S), mid = midWealth(fam);
-  if (g.home && (!g.planType || S.tick % 360 < 30)) planYear(S, g); // Б8: the plan the village keeps, once a year
+  if (g.home && (!g.planType || S.tick % 360 < 30)) {
+    planYear(S, g); // Б8а: decide which plan the village keeps
+    villageLayout(S, g);
+  }
   for (const h of g.houses) {
     if (!h.kind) h.kind = 'house';
     if (h.built === undefined) h.built = S.tick;

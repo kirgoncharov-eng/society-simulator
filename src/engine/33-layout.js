@@ -65,6 +65,7 @@ function distanceToSegment(p, a, b) {
   return Math.hypot(p.x - a.x - dx * u, p.y - a.y - dy * u);
 }
 function streetClear(g, p, width) {
+  if (g.geometry?.type === (g.planType || 'street') && g.geometry.since === (g.planSince || 0)) return !nearPlanPath(g.geometry, p, width);
   const street = g.plan?.street;
   return !street || distanceToSegment(p, street.a, street.b) >= street.width / 2 + width;
 }
