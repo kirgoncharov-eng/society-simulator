@@ -52,6 +52,7 @@ function ui(force) {
   portraits(force);
   lore(force);
   card();
+  if (typeof window.__updateLiveIndicators === 'function') window.__updateLiveIndicators(force);
 }
 // Н2: the story of the one you follow — why an event is in it: their own, a relative's, their lineage's, their village's
 const STORY_TAG = { self: '', line: 'род', village: 'деревня' }, REL_WORD = { spouse: ['муж', 'жена'], parent: ['отец', 'мать'], child: ['сын', 'дочь'], sibling: ['брат', 'сестра'] };
