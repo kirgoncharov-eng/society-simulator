@@ -4,8 +4,7 @@
 // a green where one kin holds together; a ring with an open middle where danger is near and cattle is penned at night
 // (the Rundling); scattered farmsteads where land is private and the times are quiet. Within it, who lives where is
 // social: the ruler's kin by the middle, kin next to kin, newcomers on the edge, people of another folk or faith at their
-// own end, fishers by the boats. The plan type is data for the geometry of the plots (Б8, Codex); until it lands, the
-// choice of a plot among the street's places already follows the quarters and the type's pull (compact, spread, shore).
+// own end, fishers by the boats. Б8б supplies the plots; this file keeps the rules for choosing between them.
 const PLAN_KIND = {
   street: { word: 'улица', how: 'дворы встают вдоль дороги' },
   shore: { word: 'ряд вдоль берега', how: 'рыбаки ставят дома вдоль берега, у своих лодок' },
@@ -76,16 +75,10 @@ function quarterFor(S, g, ms, H) {
   if (sameLine) return { zone: 'kin', anchor: houseOfA(sameLine).id, why: QUARTER_WORD.kin };
   return { zone: 'any', why: '' };
 }
-// the place among the street's plots that suits the family's quarter and the village's plan
+// The family's quarter ranks the sites available in the current village plan.
 function plotChoice(S, g, q, depth) {
-  const plan = planOf(S, g), anchor = q && q.anchor && houseOf(g, q.anchor), Q = quarterStats(S);
-  const live = livingHouses(g), cands = [];
-  for (let k = 0; k < 32; k++) {
-    const p = plotPos(g, k);
-    if (!p || !plotOk(S, g, p) || !lineOnLand(S, p.entrance, p.frontage)) continue;
-    if (g.fortifications?.some(w => w.segments.some(({ a, b }) => lineCrossing(p.entrance, p.frontage, a, b) !== null))) continue;
-    cands.push(p);
-  }
+  const anchor = q && q.anchor && houseOf(g, q.anchor), Q = quarterStats(S);
+  const live = livingHouses(g), cands = plotCandidates(S, g);
   if (!cands.length) return null;
   const dHome = p => Math.hypot(p.x - g.home.x, p.y - g.home.y), nearest = p => live.reduce((m, h) => Math.min(m, dist(h, p)), 1e9);
   const score = p => {
@@ -105,7 +98,7 @@ function plotChoice(S, g, q, depth) {
   let best = cands[0], bv = score(best); for (const p of cands.slice(1)) { const v = score(p); if (v > bv) { bv = v; best = p; } }
   // for the audit: how close to its kin a family settles, against a place picked blindly from the same list
   if (anchor && q.zone === 'kin') { Q.kinDist[0] += dist(anchor, best); Q.kinDist[1]++; const r = cands[Math.floor(hash01(S.tick + g.id) * cands.length) % cands.length]; Q.randDist[0] += dist(anchor, r); Q.randDist[1]++; }
-  return { kind: 'house', ...best, prog: 0, need: BUILD_KINDS.house.need, zone: q ? q.zone : 'any' };
+  return { kind: 'house', ...best, prog: 0, need: BUILD_KINDS.house.need, zone: q ? q.zone : 'any', plotPlan: g.planType || 'street' };
 }
 // for the observer
 function planView(S, g) {
