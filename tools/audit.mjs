@@ -198,7 +198,7 @@ async function main() {
   const start = { byH: {}, siteBy: {} };
   const fzT = { sy: {}, my: {}, vy: {}, pr: {}, adults: 0, minor: 0 };
   const forestT = { at0: [], at40: [], at80: [], trips: 0, distance: 0, short: 0, felled: 0, fuel: 0, timber: 0, wattleHomes: 0, timberGone: [] };
-  const woodT = {};
+  const woodT = {}, millT = {};
   const planT = { end: {}, first: {}, changes: 0, zone: {}, kin: [0, 0], blind: [0, 0] };
   const herdT = { adults: 0, owners: 0, total: 0, top: 0, st: {} };
   const beerT = { grain: 0, stock: 0, brews: 0, brewerW: [], midW: [], st: {} };
@@ -230,6 +230,7 @@ async function main() {
     forestT.fuel += st.fuelCut || 0; forestT.timber += st.timberCut || 0; forestT.wattleHomes += st.wattleHomes || 0;
     if (st.timberGone !== undefined) forestT.timberGone.push([island.history.seed, Math.floor(st.timberGone / 360)]);
     for (const k in st.wood || {}) woodT[k] = (woodT[k] || 0) + st.wood[k];
+    for (const k in st.mill || {}) millT[k] = (millT[k] || 0) + st.mill[k];
     { for (const k in island.plans) planT.end[k] = (planT.end[k] || 0) + island.plans[k]; const q = st.quarter || {}; for (const k in q.plans || {}) planT.first[k] = (planT.first[k] || 0) + q.plans[k]; planT.changes += q.changes || 0;
       for (const k in q.zone || {}) { const x = planT.zone[k] || (planT.zone[k] = [0, 0]); x[0] += q.zone[k][0]; x[1] += q.zone[k][1]; } if (q.kinDist) { planT.kin[0] += q.kinDist[0]; planT.kin[1] += q.kinDist[1]; planT.blind[0] += q.randDist[0]; planT.blind[1] += q.randDist[1]; } }
     { const h = island.herd; for (const k of ['adults', 'owners', 'total', 'top']) herdT[k] += h[k]; for (const k in st.herd || {}) { const v = st.herd[k]; if (Array.isArray(v)) { const x = herdT.st[k] || (herdT.st[k] = [0, 0]); x[0] += v[0]; x[1] += v[1]; } else herdT.st[k] = (herdT.st[k] || 0) + v; } }
@@ -312,6 +313,10 @@ async function main() {
         console.log(`yards (Б1): at building, the family by kind: ${['hut', 'house', 'long', 'hall'].map(bk).join('; ')}`);
         console.log(`yards (Б1): per island rebuilt ${ps('rebuild')} (bigger ${ps('upgrade')}, smaller ${ps('downgrade')}), fell in from age ${ps('collapse')}, mended ${ps('mend')}, extended ${ps('extend')}, halls ${ps('hall')}, store-rooms ${ps('store')}, byres ${ps('barn')}, fences ${ps('fence')}, fields split among heirs ${ps('split')}; feasts in a hall ${((memSt.hallFeasts || 0) / W).toFixed(1)}`);
         Object.assign(rec, { yardKinds: Object.fromEntries(['hut', 'house', 'long', 'hall'].map(k => [k, Y.houses ? +((Y.kinds[k] || 0) / Y.houses * 100).toFixed(1) : 0])), yardRebuilt: Y.houses ? +(Y.gen1 / Y.houses * 100).toFixed(1) : 0, yardInParent: Y.houses ? +(Y.inYard / Y.houses * 100).toFixed(1) : 0 }); }
+      { const m = k => ((millT[k] || 0) / W).toFixed(1);
+        console.log(`mill (Б3б): per island water mills ${m('mills')} (the lord's ${m('millChief')}, a family's ${m('millFamily')}, the community's ${m('millCommunity')}), toll taken ${m('toll')}, village-months grinding at a neighbour's mill ${m('served')}, querns broken ${m('querns')}, millers suspected ${m('suspect')}`);
+        console.log(`tavern and honey (Б3б): per island taverns ${m('taverns')} (closed by a faith ${m('tavernClosed')}), drinks sold ${m('tavernSales')}, took to drink ${m('drunk')} (gave it up ${m('sober')}), fights in a tavern ${m('tavernBrawls')}; honey from bee-trees ${m('honeyTrees')}, from hives ${m('honeyHives')}, bee-trees gone with the forest ${m('beeEmpty')}, feasts with mead ${m('mead')}, wax for a shrine ${m('wax')}`);
+        Object.assign(rec, { mills: +m('mills'), millsLord: +m('millChief'), taverns: +m('taverns'), drunkards: +m('drunk'), meadFeasts: +m('mead') }); }
       { const w = k => ((woodT[k] || 0) / W).toFixed(1);
         console.log(`woodland (Л2): per island fields cleared from the forest ${w('clear')} (slash-and-burn ${w('burn')}, grubbing ${w('grub')}), owned by the clearer ${w('assart')}; fires from a burn ${w('fires')} (forest plots burnt ${w('fireCells')}, houses ${w('fireHouses')})`);
         console.log(`woodland (Л3): per island common bans ${w('banCommon')}, lords' forests ${w('banLord')}, lifted ${w('banLifted')}; poaching ${w('poach')} (caught ${w('caught')}); sacred groves ${w('groves')} (felled ${w('groveCut')}); cutting across the border ${w('trespass')} (seen ${w('trespassSeen')}); families gone for the forest ${w('leftForWood')}`);

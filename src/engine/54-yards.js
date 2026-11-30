@@ -65,6 +65,7 @@ function yardsMonth(S, g, fam) {
   g.barns = 0;
   const todo = [];
   let brews = live.filter(h => h.out && h.out.brew).length;
+  let hives = live.filter(h => h.out && h.out.hives).length;
   // effects for the people inside: a dugout is cramped and damp; a store-room keeps the family's grain safe
   for (const id of g.members) { const m = S._a.get(id), h = m && houseOf(g, m.house); if (!m) continue; m.hut = !!(h && h.kind === 'hut'); m.store = !!(h && h.out && h.out.store); }
   for (const h of live) {
@@ -91,6 +92,8 @@ function yardsMonth(S, g, fam) {
     else if (wr >= 1.5 && !(h.out && h.out.store)) todo.push({ kind: 'yardOut', part: 'store', hid: h.id, ...YARD_OUT.store });
     // Б3а: a wealthy yard in a village of fields with grain to spare sets up a brewhouse, one for every forty people
     else if (wr >= 1.5 && !(h.out && h.out.brew) && g.members.length >= 12 && g.fields.length >= 4 && (g.grain || 0) >= g.members.length && brews < 1 + Math.floor(g.members.length / 40) && ms.some(m => m.sex === 'f' && m.age >= 16)) { todo.push({ kind: 'yardOut', part: 'brew', hid: h.id, ...YARD_OUT.brew }); brews++; }
+    // Б3б: log hives by a wealthy yard in a quiet village of fields, one for every twenty-five people
+    else if (wr >= 1.2 && !(h.out && h.out.hives) && (g.threat || 0) < 0.3 && g.fields.length >= 3 && hives < 1 + Math.floor(g.members.length / 25)) { todo.push({ kind: 'yardOut', part: 'hives', hid: h.id, ...YARD_OUT.hives }); hives++; }
     else if (hhHerd(ms) >= 4 && h.kind !== 'long' && h.kind !== 'hall' && !(h.out && h.out.barn) && g.barns < (g.goats || 0) / 6) todo.push({ kind: 'yardOut', part: 'barn', hid: h.id, ...YARD_OUT.barn });
     else if (g.land === 'private' && !(h.out && h.out.fence)) todo.push({ kind: 'yardOut', part: 'fence', hid: h.id, ...YARD_OUT.fence });
   }
@@ -204,7 +207,7 @@ function yardFinish(S, g, st) {
     if (ow) bio(S, ow, 'house', 'Пристраивает к дому прируб: семья выросла');
   } else if (st.kind === 'yardOut') {
     (h.out ||= {})[st.part] = S.tick; Y[st.part]++;
-    if (ow && st.part !== 'fence') bio(S, ow, 'house', st.part === 'store' ? 'Ставит во дворе клеть для запасов' : st.part === 'brew' ? 'Ставит во дворе пивоварню' : 'Ставит во дворе хлев для скота');
+    if (ow && st.part !== 'fence') bio(S, ow, 'house', st.part === 'store' ? 'Ставит во дворе клеть для запасов' : st.part === 'brew' ? 'Ставит во дворе пивоварню' : st.part === 'hives' ? 'Ставит у двора колоды-ульи' : 'Ставит во дворе хлев для скота');
   }
 }
 // Б3а: the house-raising — the family treats those who built the house to beer

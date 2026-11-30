@@ -9,7 +9,7 @@ const BEER_KIND = { feast: 'праздник урожая', wedding: 'свадь
 const BEER_FOR = { feast: 'к празднику урожая', wedding: 'к свадьбе', wake: 'к тризне', raising: 'к помочам' };
 function beerStats(S) { return S.stats.beer || (S.stats.beer = { feast: 0, wedding: 0, wake: 0, raising: 0, dry: 0, bought: 0, sales: 0, brawls: 0, kills: 0, reconcile: 0 }); }
 // a farmer's harvest that goes to the village's store is grain
-function grainIn(g, v) { g.grain = (g.grain || 0) + v; }
+function grainIn(g, v) { g.grain = (g.grain || 0) + v; grainMonthIn(g, v); }
 // after the month's spoilage and shares, grain keeps its part of what is left, never more than the stock itself
 function grainKeep(g, before) { if (!g.grain) return; g.grain = Math.min(g.treasury, g.grain * (before > 0 ? Math.max(0, g.treasury) / before : 0)); }
 // the village's brewers: the women of yards with a brewhouse
@@ -78,7 +78,7 @@ function brawl(S, g, a, b, x, kind, ev) {
   const cause = x && x[5] && eventById(S, x[5]) ? [x[5]] : ev ? [ev] : undefined;
   const what = kill ? `в хмельной драке убивает ${nameCase(b, 'accusative')}` : `затевает хмельную драку с ${nameCase(b, 'instrumental')}`;
   // a fight is a quiet record in the lives of the two; a killing goes to the chronicle
-  const e = (kill ? log : note)(S, 'brawl', `На пиру в «${g.name}» (${BEER_KIND[kind]}) ${a.name} ${what}`, a.x, a.y, g.hue, {
+  const e = (kill ? log : note)(S, 'brawl', `${kind === 'tavern' ? `В корчме «${g.name}»` : `На пиру в «${g.name}» (${BEER_KIND[kind]})`} ${a.name} ${what}`, a.x, a.y, g.hue, {
     why: sent([old, 'пиво развязало языки', kill ? 'удар оказался смертельным' : `${b.name} ${fem(b, 'избит', 'избита')}, но жив${fem(b, '', 'а')}`]),
     who: [a.id, b.id], gs: [g.id], causes: cause });
   bio(S, a, 'brawl', `На пиру ${what}`, e.id);
