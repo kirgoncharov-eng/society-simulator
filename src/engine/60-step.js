@@ -234,8 +234,8 @@ function produce(S) {
           const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL;
           const v = farmYield(S, f, season, food, e);
           const ow = f.owner && S._agentsById[f.owner];
-          if (g.land === 'private' && ow && ow.group === g.id) { if (ow === m) { m.wealth += v * 0.5; load(m, 'food', v * 0.5); } else { ow.wealth += v * 0.35; m.wealth += v * 0.15; load(m, 'food', v * 0.5); m.hired = S.tick; } }
-          else load(m, 'food', v);
+          if (g.land === 'private' && ow && ow.group === g.id) { if (ow === m) { m.wealth += v * 0.5; m.grainW = (m.grainW || 0) + v * 0.5; load(m, 'food', v * 0.5); } else { ow.wealth += v * 0.35; ow.grainW = (ow.grainW || 0) + v * 0.35; m.wealth += v * 0.15; load(m, 'food', v * 0.5); m.hired = S.tick; } grainIn(g, v * 0.5); }
+          else { load(m, 'food', v); grainIn(g, v); } // Б3а: what the fields give is grain
           worked = true;
         }
       } else if (m.job === 'wood') {

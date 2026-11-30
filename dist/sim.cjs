@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm42', date: '2026-11-29', note: 'двор и дом: дом по семье и достатку, старение, перестройка, пристройки, клеть и хлев, двор по наследству' };
+const MODEL = { v: 'm43', date: '2026-11-30', note: 'зерно и пиво: пиво к пиру, свадьбе, тризне и помочам, пивоварни и пивовары, хмельные драки' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -3337,7 +3337,8 @@ const EARTH_LIFE = 20, MEND_MAX = 2, MEND_GAIN = 0.4, ROT_GRACE = 3, EXT_MAX = 2
 const YARD_OUT = {
   store: { wood: 2, need: 20, word: 'клеть' },
   barn: { wood: 3, need: 25, word: 'хлев' },
-  fence: { wood: 1, need: 10, word: 'плетень' }
+  fence: { wood: 1, need: 10, word: 'плетень' },
+  brew: { wood: 3, need: 30, word: 'пивоварня' }
 };
 // construction phases of the yard's works (Б0 will move them into the common register of buildings)
 Object.assign(BUILD_PHASES, {
@@ -3398,6 +3399,7 @@ function yardsMonth(S, g, fam) {
   for (const [, ms] of fam) { const h = ms.map(m => houseOf(g, m.house)).find(x => x && !x.ruined && x.owner && ms.some(m => m.id === x.owner)); if (h) famOf.set(h.id, ms); }
   g.barns = 0;
   const todo = [];
+  let brews = live.filter(h => h.out && h.out.brew).length;
   // effects for the people inside: a dugout is cramped and damp; a store-room keeps the family's grain safe
   for (const id of g.members) { const m = S._a.get(id), h = m && houseOf(g, m.house); if (!m) continue; m.hut = !!(h && h.kind === 'hut'); m.store = !!(h && h.out && h.out.store); }
   for (const h of live) {
@@ -3422,6 +3424,8 @@ function yardsMonth(S, g, fam) {
     else if (S.tick > h.due - 5 * 360 && (h.mends || 0) < MEND_MAX) todo.push({ kind: 'mend', hid: h.id, wood: 1, need: 18 });
     else if (size > houseKind(h).room && (h.ext || 0) < EXT_MAX && h.kind !== 'hut') todo.push({ kind: 'extend', hid: h.id, wood: 3, need: 30 });
     else if (wr >= 1.5 && !(h.out && h.out.store)) todo.push({ kind: 'yardOut', part: 'store', hid: h.id, ...YARD_OUT.store });
+    // Б3а: a wealthy yard in a village of fields with grain to spare sets up a brewhouse, one for every forty people
+    else if (wr >= 1.5 && !(h.out && h.out.brew) && g.members.length >= 12 && g.fields.length >= 4 && (g.grain || 0) >= g.members.length && brews < 1 + Math.floor(g.members.length / 40) && ms.some(m => m.sex === 'f' && m.age >= 16)) { todo.push({ kind: 'yardOut', part: 'brew', hid: h.id, ...YARD_OUT.brew }); brews++; }
     else if ((g.goats || 0) >= 6 && h.kind !== 'long' && h.kind !== 'hall' && !(h.out && h.out.barn) && g.barns < g.goats / 8 && wr >= 0.8) todo.push({ kind: 'yardOut', part: 'barn', hid: h.id, ...YARD_OUT.barn });
     else if (g.land === 'private' && !(h.out && h.out.fence)) todo.push({ kind: 'yardOut', part: 'fence', hid: h.id, ...YARD_OUT.fence });
   }
@@ -3492,6 +3496,7 @@ function yardFinish(S, g, st) {
     const H = st.forH && S._a.get(st.forH);
     if (H) { const fam = familiesOf(S, g), ms = fam.get(H.id) || [H], kb = kidsByParent(S, g), b = (Y.byKind ||= {})[hk] || (Y.byKind[hk] = [0, 0, 0]); b[0]++; b[1] += hhSize(ms, kb); b[2] += hhWealth(ms) / Math.max(1, midWealth(fam)); }
     if (st.inYard) { h.parentH = st.parentH; Y.inYard++; }
+    if (H) raising(S, g, H, h);
     return;
   }
   // the same work may still wait in the list made while it was being built
@@ -3518,6 +3523,7 @@ function yardFinish(S, g, st) {
     const word = HOUSE_KIND[st.hk].word, was = old !== st.hk ? ` (был${old === 'hut' ? 'а' : ''} ${HOUSE_KIND[old].word})` : '';
     const ev = note(S, 'house', `${ow ? ow.name : 'Семья'} ставит новый дом — ${word}${was} — на старом дворе в «${g.name}»`, h.x, h.y, g.hue, { why: sent([`старый дом стоял с ${Math.floor(oldBuilt / 360)} года и прогнил`, gen > 1 ? `это ${gen}-й дом на этом дворе` : '']), who: ow ? [ow.id] : [], gs: [g.id] });
     for (const m of inside) bio(S, m, 'house', m === ow ? `Ставит новый дом на месте старого: ${word}` : `Семья перебирается в новый дом: ${word}`, ev.id);
+    if (ow) raising(S, g, ow, h, ev.id);
   } else if (st.kind === 'mend') {
     h.mends = (h.mends || 0) + 1; h.due += Math.round(houseLife(h) * MEND_GAIN * 360); Y.mend++;
   } else if (st.kind === 'extend') {
@@ -3526,8 +3532,13 @@ function yardFinish(S, g, st) {
     if (ow) bio(S, ow, 'house', 'Пристраивает к дому прируб: семья выросла');
   } else if (st.kind === 'yardOut') {
     (h.out ||= {})[st.part] = S.tick; Y[st.part]++;
-    if (ow && st.part !== 'fence') bio(S, ow, 'house', st.part === 'store' ? 'Ставит во дворе клеть для запасов' : 'Ставит во дворе хлев для скота');
+    if (ow && st.part !== 'fence') bio(S, ow, 'house', st.part === 'store' ? 'Ставит во дворе клеть для запасов' : st.part === 'brew' ? 'Ставит во дворе пивоварню' : 'Ставит во дворе хлев для скота');
   }
+}
+// Б3а: the house-raising — the family treats those who built the house to beer
+function raising(S, g, H, h, ev) {
+  const guests = g.members.map(id => S._a.get(id)).filter(m => m && (m.job === 'build' || m.house === h.id || (m.age >= 16 && kin(m, H))));
+  if (guests.length >= 3) beerAt(S, g, guests.slice(0, 14), 'raising', H, ev);
 }
 // a ruin put back up by the village (the repair work): it starts its life again
 function yardRepaired(S, h) {
@@ -3914,7 +3925,7 @@ const EVENT_HOUR = {
   // family: weddings before sunset, flight at night
   marriage: ['s', -1, 1], elope: ['s', 3, 1.5], break: ['s', 1, 1.5],
   // talk, plans and secrets: the evening by the fire
-  arc: ['s', 2, 1.5], scout: ['r', 0.5, 1], pilgrim: ['r', 0.5, 1], myth: ['s', 2.5, 1.5], culture: ['h', 12, 3], secret: ['s', 2.5, 1.5], rumor: ['s', 2, 1.5],
+  arc: ['s', 2, 1.5], scout: ['r', 0.5, 1], pilgrim: ['r', 0.5, 1], myth: ['s', 2.5, 1.5], culture: ['h', 12, 3], secret: ['s', 2.5, 1.5], brawl: ['s', 3, 1.5], rumor: ['s', 2, 1.5],
   // work done: in the working hours
   tech: ['h', 14, 3], house: ['h', 15, 3], well: ['h', 15, 2], bridge: ['h', 15, 2], milestone: ['h', 15, 3], trade: ['h', 11, 2], route: ['h', 11, 2], market: ['h', 10, 2],
   // hardship: found out in the morning; the sea and the heat take people by day
@@ -4138,6 +4149,111 @@ function dayWords(a) {
   const b = a._day; if (!b) return '';
   const parts = [b.road >= 1 / 60 ? `дорога ${hm(b.road)}` : '', b.kids ? `${b.kids >= 2 ? 'младенец' : 'малый ребёнок'} ${hm(b.kids)}` : '', b.extra > 0.2 ? `ради семьи сверх обычного ${hm(b.extra)}` : b.extra < -0.2 ? `сыты и рано заканчивают: на ${hm(-b.extra)} меньше` : '', b.tired < 0.95 ? 'выбился из сил и отдыхает' : ''].filter(Boolean);
   return `Сегодня светло ${hm(b.day)}${parts.length ? `: ${parts.join(', ')}` : ''}; на работу ${hm(b.work)}${b.f < 0.6 ? ' — меньше, чем у соседей' : b.f > 1.25 ? ' — долгий день' : ''}.`;
+}
+/* ---------- Б3а: grain and beer — beer is brewed from the grain for a feast, it does not keep ---------- */
+// Grain is the part of the village's stock that came from the fields; fish, milk, goat meat and what was gathered are not
+// grain. Unhopped ale keeps a few days, so it is not stored: it is brewed for an occasion — the harvest feast, a wedding,
+// a wake, the house-raising — out of grain that is left over. Brewing was the women's work of the household; a wealthy
+// yard with a brewhouse brews for others and sells (the alewife, Bennett 1996). Beer makes a feast warmer: people grow
+// closer, old quarrels are sometimes forgiven — and sometimes a drunk quarrel becomes a fight, rarely a killing.
+const BEER_PER = 0.25; // grain for one guest's share of beer
+const BEER_KIND = { feast: 'праздник урожая', wedding: 'свадьба', wake: 'тризна', raising: 'помочи' };
+const BEER_FOR = { feast: 'к празднику урожая', wedding: 'к свадьбе', wake: 'к тризне', raising: 'к помочам' };
+function beerStats(S) { return S.stats.beer || (S.stats.beer = { feast: 0, wedding: 0, wake: 0, raising: 0, dry: 0, bought: 0, sales: 0, brawls: 0, kills: 0, reconcile: 0 }); }
+// a farmer's harvest that goes to the village's store is grain
+function grainIn(g, v) { g.grain = (g.grain || 0) + v; }
+// after the month's spoilage and shares, grain keeps its part of what is left, never more than the stock itself
+function grainKeep(g, before) { if (!g.grain) return; g.grain = Math.min(g.treasury, g.grain * (before > 0 ? Math.max(0, g.treasury) / before : 0)); }
+// the village's brewers: the women of yards with a brewhouse
+function brewersOf(S, g) {
+  const out = [];
+  for (const h of livingHouses(g)) if (h.out && h.out.brew && h.owner) {
+    const inside = g.members.map(id => S._a.get(id)).filter(m => m && m.house === h.id && m.age >= 16);
+    const w = inside.find(m => m.sex === 'f' && (m.id === h.owner || m.spouse === h.owner)) || inside.find(m => m.sex === 'f') || inside.find(m => m.id === h.owner);
+    if (w) out.push(w);
+  }
+  return out;
+}
+// who brews and who pays: a brewer of the village sells the beer, else the household (or the village) brews its own
+function brew(S, g, guests, kind, payer) {
+  const B = beerStats(S), n = guests.length, cost = BEER_PER * n;
+  if (n < 3) return false;
+  const brewer = brewersOf(S, g).sort((a, b) => b.wealth - a.wealth)[0];
+  const purse = payer ? Math.max(0, payer.wealth - 3) : Math.max(0, g.treasury - g.members.length * 2.5);
+  // a household's grain is what its own fields gave, plus its share of the common store's grain
+  const share = g.treasury > 0 ? Math.min(1, (g.grain || 0) / g.treasury) : 0;
+  const grain = brewer ? (brewer.grainW || 0) + Math.max(0, brewer.wealth - 3) * share : payer ? (payer.grainW || 0) + Math.max(0, payer.wealth) * share : g.grain || 0;
+  if (purse < cost * (brewer ? 1.3 : 1) || grain < cost) { B.dry++; return false; }
+  if (brewer) {
+    // the brewer brews from her own grain and takes a third over the grain's worth
+    const price = cost * 1.3;
+    if (payer) payer.wealth -= price; else g.treasury -= price;
+    brewer.wealth += price - cost; brewer.grainW = Math.max(0, (brewer.grainW || 0) - cost); brewer.status += 0.1; B.bought++;
+    if (!brewer.brewed) { brewer.brewed = S.tick; bio(S, brewer, 'brew', `Варит пиво ${BEER_FOR[kind]} — теперь пиво в «${g.name}» берут у ${fem(brewer, 'него', 'неё')}`); }
+  } else if (payer) { payer.wealth -= cost; payer.grainW = Math.max(0, (payer.grainW || 0) - cost); }
+  else { g.treasury -= cost; g.grain = Math.max(0, g.grain - cost); }
+  B[kind]++;
+  return brewer || true;
+}
+// what beer does at a gathering: warmth, sometimes peace, sometimes a fight
+function beerAt(S, g, guests, kind, payer, ev) {
+  const ok = brew(S, g, guests, kind, payer); if (!ok) return null;
+  const B = beerStats(S), gs = guests.filter(a => a && a.age >= 16);
+  for (let i = 0; i < gs.length; i++) { const a = gs[i], b = gs[(i + 1) % gs.length]; if (a !== b) { bump(a, b, 0.02); bump(b, a, 0.02); } }
+  // old quarrels among the guests
+  const ids = new Set(gs.map(a => a.id)), quarrels = [];
+  for (const a of gs) for (const id in a.bonds || {}) { const x = a.bonds[id]; if ((x[0] === 'rival' || x[0] === 'enemy') && ids.has(+id)) quarrels.push([a, S._a.get(+id), x]); }
+  // fists are for men: a drunk quarrel between men turns into a fight
+  const fights = quarrels.filter(([a, b]) => a.sex === 'm' && b && b.sex === 'm');
+  // over the cups one quarrel may be forgiven
+  if (quarrels.length && rnd(S) < 0.12) {
+    const [a, b, x] = quarrels[Math.floor(rnd(S) * quarrels.length)];
+    if (x[2] < 0.5) { x[2] *= 0.5; bump(a, b, 0.1); bump(b, a, 0.1); B.reconcile++; bio(S, a, 'reconcile', `На пиру (${BEER_KIND[kind]}) мирится с ${nameCase(b, 'instrumental')} за чаркой`, ev); }
+  }
+  // a drunk fight: the more old quarrels and hot heads at the table, the likelier
+  const hot = gs.filter(a => a.sex === 'm' && a.age < 45 && a.ambition > 0.6 && (a.coop === undefined || a.coop < 0.45));
+  const p = 0.02 + 0.06 * Math.min(2, fights.length) + 0.01 * Math.min(3, hot.length);
+  if (rnd(S) < p) {
+    let a, b, x = null;
+    if (fights.length) [a, b, x] = fights[Math.floor(rnd(S) * fights.length)];
+    else if (hot.length && gs.length > 1) { a = hot[Math.floor(rnd(S) * hot.length)]; const rest = gs.filter(o => o !== a && o.sex === 'm'); b = rest.length ? rest[Math.floor(rnd(S) * rest.length)] : null; }
+    if (a && b) brawl(S, g, a, b, x, kind, ev);
+  }
+  return ok;
+}
+function brawl(S, g, a, b, x, kind, ev) {
+  const B = beerStats(S); B.brawls++;
+  const kill = a.ambition > 0.6 && rnd(S) < 0.07;
+  const old = x && x[3] ? `старая ссора: ${b.name} ${x[3]}` : 'слово за слово';
+  const cause = x && x[5] && eventById(S, x[5]) ? [x[5]] : ev ? [ev] : undefined;
+  const what = kill ? `в хмельной драке убивает ${nameCase(b, 'accusative')}` : `затевает хмельную драку с ${nameCase(b, 'instrumental')}`;
+  // a fight is a quiet record in the lives of the two; a killing goes to the chronicle
+  const e = (kill ? log : note)(S, 'brawl', `На пиру в «${g.name}» (${BEER_KIND[kind]}) ${a.name} ${what}`, a.x, a.y, g.hue, {
+    why: sent([old, 'пиво развязало языки', kill ? 'удар оказался смертельным' : `${b.name} ${fem(b, 'избит', 'избита')}, но жив${fem(b, '', 'а')}`]),
+    who: [a.id, b.id], gs: [g.id], causes: cause });
+  bio(S, a, 'brawl', `На пиру ${what}`, e.id);
+  if (kill) {
+    for (const o of kinOf(S, b)) if (!o.feud || o.feud.done) { o.feud = { g: a.group || 0, gname: g.name, L: a.id, Lname: a.name, t: S.tick, v: b.name, rel: o.mother === b.id || o.father === b.id ? (b.sex === 'f' ? 'мать' : 'отца') : 'родича', personal: a.id, ev: cite(S, e.id) }; bio(S, o, 'feud', `${a.name} убивает ${nameCase(b, 'accusative')} в пьяной драке. ${o.name} клянётся отомстить`, e.id); }
+    bio(S, a, 'murder', `В хмельной драке убивает ${nameCase(b, 'accusative')}`, e.id);
+    S.stats.murders = (S.stats.murders || 0) + 1; B.kills++;
+    removeAgent(S, b, 'killed');
+  } else {
+    b.energy = Math.max(0.1, b.energy - 0.3);
+    bio(S, b, 'brawl', `${a.name} избивает ${fem(b, 'его', 'её')} в хмельной драке на пиру`, e.id);
+    bond(S, b, a, 'enemy', 'избил на пиру', 0.5, false, e.id);
+  }
+}
+// once a month: brewers sell beer to whoever has food to spare
+function beerMonth(S, g, mem) {
+  // a household's own grain is eaten and sold with the rest of its stock
+  for (const m of mem) if (m && m.grainW) m.grainW = Math.min(m.grainW * 0.97, Math.max(0, m.wealth));
+  const bw = brewersOf(S, g); if (!bw.length || !g.home) return;
+  const B = beerStats(S);
+  for (const m of mem) {
+    if (!m || m.age < 16 || m.wealth < 4 || bw.includes(m) || rnd(S) > 0.2) continue;
+    const w = bw[Math.floor(rnd(S) * bw.length)]; if (w.wealth < 3) continue;
+    m.wealth -= 0.12; w.wealth += 0.06; w.status += 0.01; B.sales++;
+  }
 }
 /* ---------- cultures and peoples (К3, see docs/CULTURE.md) ---------- */
 // A village has a culture: how it buries its dead, which day it keeps, how it names its children, the sign it wears, what it
@@ -5041,6 +5157,7 @@ function weddingFeast(S, f, m, wev) {
   gathering(S, 'wedding', h.x, h.y, 3, g.id);
   S.stats.weddings = (S.stats.weddings || 0) + 1;
   const L = S._a.get(g.leader), notable = L && (L === m || L === f || kin(L, m) || kin(L, f));
+  beerAt(S, g, fk.concat(mk, [m, f]), 'wedding', m.wealth >= f.wealth ? m : f, wev); // Б3а: beer at the wedding feast
   if (notable) log(S, 'rite', `Свадьба ${nameCase(m, 'genitive')} и ${nameCase(f, 'genitive')} в «${g.name}»: пир у дома ${nameCase(m, 'genitive')}`, h.x, h.y, g.hue, { rite: 'wedding', why: sent([L === m || L === f ? 'женится сам вождь' : `${kin(L, m) ? m.name : f.name} — родня вождя ${nameCase(L, 'genitive')}`, `на пир уходит ${qty(cost, 'food')}`, 'роды жениха и невесты теперь ближе друг к другу']), who: [m.id, f.id, L.id], gs: [g.id], causes: wev ? [wev] : undefined });
 }
 // a funeral: kin walk to the burial ground; the grave stays; the leader's funeral is the whole village's
@@ -5060,6 +5177,8 @@ function funeral(S, a, why) {
   const text = isL ? `Вся «${g.name}» провожает ${fem(a, 'вождя', 'вождя')} ${nameCase(a, 'accusative')} ${how}` : bur === 'pyre' ? `${a.name} сжигают на погребальном костре в «${g.name}»` : bur === 'sea' ? `${a.name} отпускают в море на лодке` : `Похороны ${nameCase(a, 'genitive')} в «${g.name}»`;
   const ev = isL ? log(S, 'rite', text, cem.x, cem.y, g.hue, Object.assign({ why: sent([`${a.name} ${fem(a, 'правил', 'правила')} «${g.name}» ${yrs(Math.max(1, Math.round((S.tick - (g.since || g.founded)) / 360)))}`, mourners.length ? `за гробом идут ${mourners.map(o => o.name).slice(0, 4).join(', ')}` : '', `на кладбище «${g.name}» уже ${cem.graves} ${pl(cem.graves, 'могила', 'могилы', 'могил')}`]) }, ex)) : note(S, 'rite', text, cem.x, cem.y, g.hue, ex);
   if (isL) rulerMound(S, g, a, ev.id);
+  // Б3а: the wake — the heir brews for the mourners; the whole village drinks for its ruler
+  if (a.age >= 25) { const heir = mourners.slice().sort((p, q) => q.wealth - p.wealth)[0]; if (isL) beerAt(S, g, g.members.map(id => S._a.get(id)).filter(Boolean), 'wake', null, ev.id); else if (heir && mourners.length >= 2) beerAt(S, g, mourners.concat(S.agents.filter(o => o.group === g.id && o !== a && !mourners.includes(o) && kin(o, a)).slice(0, 6)), 'wake', heir, ev.id); }
   return ev.id;
 }
 // the harvest festival at the end of autumn, on the village's own day (monthDays): a village with stores feasts together; a rich leader who hosts gains renown
@@ -5080,8 +5199,10 @@ function harvestFeast(S, g) {
     // К1: at the feast the old tell the heaviest memory again
     const told = (g.mem || []).slice().sort((p, q) => q.w - p.w)[0]; if (told) told.w = Math.min(told.w0, told.w + (g.cult && g.cult.day === 'harvest' ? 0.04 : 0.02));
     g.fests = (g.fests || 0) + 1;
+    const beer = beerAt(S, g, mem, 'feast', host ? L : null); // Б3а
     const text = host ? `Праздник урожая в «${g.name}»: ${L.name} ${fem(L, 'угощает', 'угощает')} всю деревню` : `Праздник урожая в «${g.name}»`;
     const ex = { rite: 'feast', host: host ? L.id : undefined, why: sent([host ? `${L.name} ${fem(L, 'выставляет', 'выставляет')} на пир своё зерно, и слава ${fem(L, 'его', 'её')} растёт` : `запасов хватает до весны, и деревня собирается на пир`, 'соседи сидят за одним столом, и обиды до весны забываются']), who: host ? [L.id] : [], gs: [g.id] };
+    if (beer) ex.why = (ex.why ? ex.why.replace(/\.$/, '; ') : '') + (beer === true ? 'пиво сварили из своего зерна' : `пиво варит ${beer.name}`) + '.';
     // the first festival of a village and a leader's feast go to the chronicle; ordinary years leave a quiet record
     if (g.fests === 1 || (host && S.tick - (g.feastLog || -1e9) > 360 * 5)) { log(S, 'rite', text, g.home.x, g.home.y, g.hue, ex); if (host) g.feastLog = S.tick; } else note(S, 'rite', text, g.home.x, g.home.y, g.hue, ex);
   }
@@ -5771,8 +5892,8 @@ function produce(S) {
           const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL;
           const v = farmYield(S, f, season, food, e);
           const ow = f.owner && S._agentsById[f.owner];
-          if (g.land === 'private' && ow && ow.group === g.id) { if (ow === m) { m.wealth += v * 0.5; load(m, 'food', v * 0.5); } else { ow.wealth += v * 0.35; m.wealth += v * 0.15; load(m, 'food', v * 0.5); m.hired = S.tick; } }
-          else load(m, 'food', v);
+          if (g.land === 'private' && ow && ow.group === g.id) { if (ow === m) { m.wealth += v * 0.5; m.grainW = (m.grainW || 0) + v * 0.5; load(m, 'food', v * 0.5); } else { ow.wealth += v * 0.35; ow.grainW = (ow.grainW || 0) + v * 0.35; m.wealth += v * 0.15; load(m, 'food', v * 0.5); m.hired = S.tick; } grainIn(g, v * 0.5); }
+          else { load(m, 'food', v); grainIn(g, v); } // Б3а: what the fields give is grain
           worked = true;
         }
       } else if (m.job === 'wood') {
@@ -6069,12 +6190,13 @@ function groupMonth(S, g) {
   // distribution
   if (g.lord) tribute(S, g);
   if (g.dead) return;
+  const T0 = g.treasury; // Б3а: grain keeps its part of the stock through spoilage and shares
   g.treasury *= g.granary ? 0.997 : 0.985;
   const fcap = n * (g.granary ? 22 : 10) * ((g.pots || 0) >= n * 0.5 ? 1.3 : 1); if (g.treasury > fcap) g.treasury -= (g.treasury - fcap) * 0.25;
   if (g.pots) g.pots *= 0.985; if (g.cloth) g.cloth *= 0.97; if (g.tools > n * 2) g.tools *= 0.97;
   const wcap = 20 + n * 4; if (g.wood > wcap) g.wood -= (g.wood - wcap) * 0.1;
   const scap = 12 + n * 2; if (g.stone > scap) g.stone -= (g.stone - scap) * 0.1;
-  const pool = Math.min(g.treasury * 0.85, n * 1.6); g.treasury -= pool;
+  const pool = Math.min(g.treasury * 0.85, n * 1.6); g.treasury -= pool; grainKeep(g, T0);
   const lt = pool * g.take; L.wealth += lt; L.status += 0.5 + lt * 0.05;
   const R = pool - lt;
   let sE = 0, sS = 0; for (const m of mem) { sE += m.eff; sS += m.status; }
@@ -6162,6 +6284,7 @@ function groupMonth(S, g) {
   restructure(S, g);
   if (!g.home && (n >= 6 || (n >= 5 && S.tick - g.founded > 720)) && (!g.camp || g.chosen || S.tick - g.camp.t > 60)) settle(S, g);
   jobs(S, g);
+  beerMonth(S, g, mem); // Б3а: brewers sell beer
   // entropy
   let res = 0, fact = 0; for (const m of mem) { res += m.res; if ((m.trust[L.id] || 0) < 0) fact++; }
   const avgRes = mem.length ? res / mem.length : 0, factF = mem.length ? fact / mem.length : 0;
@@ -6663,7 +6786,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, HOUSE_KIND, YARD_OUT, houseWord, yardView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, BEER_KIND, HOUSE_KIND, YARD_OUT, houseWord, yardView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

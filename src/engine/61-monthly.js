@@ -172,12 +172,13 @@ function groupMonth(S, g) {
   // distribution
   if (g.lord) tribute(S, g);
   if (g.dead) return;
+  const T0 = g.treasury; // Б3а: grain keeps its part of the stock through spoilage and shares
   g.treasury *= g.granary ? 0.997 : 0.985;
   const fcap = n * (g.granary ? 22 : 10) * ((g.pots || 0) >= n * 0.5 ? 1.3 : 1); if (g.treasury > fcap) g.treasury -= (g.treasury - fcap) * 0.25;
   if (g.pots) g.pots *= 0.985; if (g.cloth) g.cloth *= 0.97; if (g.tools > n * 2) g.tools *= 0.97;
   const wcap = 20 + n * 4; if (g.wood > wcap) g.wood -= (g.wood - wcap) * 0.1;
   const scap = 12 + n * 2; if (g.stone > scap) g.stone -= (g.stone - scap) * 0.1;
-  const pool = Math.min(g.treasury * 0.85, n * 1.6); g.treasury -= pool;
+  const pool = Math.min(g.treasury * 0.85, n * 1.6); g.treasury -= pool; grainKeep(g, T0);
   const lt = pool * g.take; L.wealth += lt; L.status += 0.5 + lt * 0.05;
   const R = pool - lt;
   let sE = 0, sS = 0; for (const m of mem) { sE += m.eff; sS += m.status; }
@@ -265,6 +266,7 @@ function groupMonth(S, g) {
   restructure(S, g);
   if (!g.home && (n >= 6 || (n >= 5 && S.tick - g.founded > 720)) && (!g.camp || g.chosen || S.tick - g.camp.t > 60)) settle(S, g);
   jobs(S, g);
+  beerMonth(S, g, mem); // Б3а: brewers sell beer
   // entropy
   let res = 0, fact = 0; for (const m of mem) { res += m.res; if ((m.trust[L.id] || 0) < 0) fact++; }
   const avgRes = mem.length ? res / mem.length : 0, factF = mem.length ? fact / mem.length : 0;

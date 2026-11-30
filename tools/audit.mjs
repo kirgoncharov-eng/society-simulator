@@ -152,7 +152,11 @@ export function runIsland(i, years) {
   // the yard and the house (Б1): standing houses by kind, how many were rebuilt, extended, have outbuildings, stand in a parent's yard
   const yard = { kinds: {}, houses: 0, gen1: 0, ext: 0, out: 0, inYard: 0 };
   for (const g of S.groups) { if (!g.home || g.dead) continue; for (const h of g.houses) { if (h.ruined) continue; yard.houses++; yard.kinds[h.kind || 'house'] = (yard.kinds[h.kind || 'house'] || 0) + 1; if (h.gen) yard.gen1++; if (h.ext) yard.ext++; if (h.out && Object.keys(h.out).length) yard.out++; if (h.parentH) yard.inYard++; } }
-  return { yard, history, st, arcs, drama, power, laws, life, hist, tb, pops, villages, cbr, adults: adults.length, age, minPop, memory: S.params.memory, obs, grudge, kin, start10, fz, siteBy: S.stats.siteBy || {}, peoples: (S.peoples || []).length, peopleVillages: S.groups.filter(g => g.home && g.people).length, villagesNow: S.groups.filter(g => g.home).length, places: (S.places || []).length, memAlive: S.groups.reduce((s, g) => s + (g.mem || []).length, 0),
+  // grain and beer (Б3а): grain's part of the stock, brewhouses, how rich the brewers are against the middle adult
+  const beer = { grain: 0, stock: 0, brews: 0, brewerW: [], midW: 0 };
+  for (const g of S.groups) { if (!g.home || g.dead) continue; beer.grain += g.grain || 0; beer.stock += Math.max(0, g.treasury); beer.brews += g.houses.filter(h => !h.ruined && h.out && h.out.brew).length; }
+  { const ws = S.agents.filter(a => a.age >= 16).map(a => a.wealth).sort((p, q) => p - q); beer.midW = ws[Math.floor(ws.length / 2)] || 0; beer.brewerW = S.agents.filter(a => a.brewed).map(a => a.wealth); }
+  return { beer, yard, history, st, arcs, drama, power, laws, life, hist, tb, pops, villages, cbr, adults: adults.length, age, minPop, memory: S.params.memory, obs, grudge, kin, start10, fz, siteBy: S.stats.siteBy || {}, peoples: (S.peoples || []).length, peopleVillages: S.groups.filter(g => g.home && g.people).length, villagesNow: S.groups.filter(g => g.home).length, places: (S.places || []).length, memAlive: S.groups.reduce((s, g) => s + (g.mem || []).length, 0),
     myth: (() => { const all = S.groups.flatMap(g => (g.myths || []).map(y => [g, y])), evs = {}; for (const [g, y] of all) for (const id of [y.ev, ...(y.merged || []).map(e => e[0])]) (evs[id] || (evs[id] = new Set())).add(y.text); // distinct tellings of one event
       return { n: all.length, linked: all.filter(([, y]) => SIM.eventById(S, y.ev)).length, diffs: all.reduce((s, [, y]) => s + y.diff.length, 0), withDiff: all.filter(([, y]) => y.diff.length).length, versions: Object.values(evs).filter(x => x.size > 1).length, steps: all.reduce((s, [, y]) => s + y.step, 0) }; })(),
     famN, houseN, villN, roofN, lodgerN, customW, customI, bondN, adultN, feuds, feudsNamed, refK, bondRef, bondK };
@@ -185,6 +189,7 @@ async function main() {
   const obs = { feed: 0, shown: 0, famEv: 0, famIn: 0, dau: 0, dauIn: 0 };
   const start = { byH: {}, siteBy: {} };
   const fzT = { sy: {}, my: {}, vy: {}, pr: {}, adults: 0, minor: 0 };
+  const beerT = { grain: 0, stock: 0, brews: 0, brewerW: [], midW: [], st: {} };
   const yardT = { kinds: {}, houses: 0, gen1: 0, ext: 0, out: 0, inYard: 0, st: {}, byKind: {} };
   const cul = { peoples: [], inPeople: 0, villages: 0, pairs: 0, same: 0 };
   const myth = { n: [], linked: 0, diffs: 0, withDiff: 0, versions: 0, steps: 0 };
@@ -206,6 +211,7 @@ async function main() {
     for (const k in life) life[k] += island.life[k] || 0;
     for (const k in tb) { tb[k][0] += island.tb[k][0]; tb[k][1] += island.tb[k][1]; }
     for (const k in obs) obs[k] += island.obs[k];
+    { const b = island.beer; beerT.grain += b.grain; beerT.stock += b.stock; beerT.brews += b.brews; beerT.brewerW.push(...b.brewerW); beerT.midW.push(b.midW); for (const k in st.beer || {}) beerT.st[k] = (beerT.st[k] || 0) + st.beer[k]; }
     { const y = island.yard; for (const k of ['houses', 'gen1', 'ext', 'out', 'inYard']) yardT[k] += y[k]; for (const k in y.kinds) yardT.kinds[k] = (yardT.kinds[k] || 0) + y.kinds[k];
       const ys = st.yard || {}; for (const k in ys) if (k !== 'byKind') yardT.st[k] = (yardT.st[k] || 0) + ys[k]; for (const k in ys.byKind || {}) { const x = yardT.byKind[k] || (yardT.byKind[k] = [0, 0, 0]); for (let i = 0; i < 3; i++) x[i] += ys.byKind[k][i]; } }
     for (const k of ['sy', 'my', 'vy', 'pr']) for (const z in island.fz[k]) fzT[k][z] = (fzT[k][z] || 0) + island.fz[k][z]; fzT.adults += island.fz.adults; fzT.minor += island.fz.minor;
@@ -284,6 +290,10 @@ async function main() {
         console.log(`yards (Б1): at building, the family by kind: ${['hut', 'house', 'long', 'hall'].map(bk).join('; ')}`);
         console.log(`yards (Б1): per island rebuilt ${ps('rebuild')} (bigger ${ps('upgrade')}, smaller ${ps('downgrade')}), fell in from age ${ps('collapse')}, mended ${ps('mend')}, extended ${ps('extend')}, halls ${ps('hall')}, store-rooms ${ps('store')}, byres ${ps('barn')}, fences ${ps('fence')}, fields split among heirs ${ps('split')}; feasts in a hall ${((memSt.hallFeasts || 0) / W).toFixed(1)}`);
         Object.assign(rec, { yardKinds: Object.fromEntries(['hut', 'house', 'long', 'hall'].map(k => [k, Y.houses ? +((Y.kinds[k] || 0) / Y.houses * 100).toFixed(1) : 0])), yardRebuilt: Y.houses ? +(Y.gen1 / Y.houses * 100).toFixed(1) : 0, yardInParent: Y.houses ? +(Y.inYard / Y.houses * 100).toFixed(1) : 0 }); }
+      { const B = beerT.st, pb = k => ((B[k] || 0) / W).toFixed(1), brewed = ['feast', 'wedding', 'wake', 'raising'].reduce((s, k) => s + (B[k] || 0), 0), md = a => { const s = a.slice().sort((p, q) => p - q); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+        console.log(`beer (Б3а): grain ${percent(Math.round(beerT.grain), Math.round(beerT.stock))} of the villages' stock; brewhouses ${(beerT.brews / W).toFixed(1)} per island; brewers' wealth median ${md(beerT.brewerW).toFixed(0)} against the middle adult ${md(beerT.midW).toFixed(0)}`);
+        console.log(`beer (Б3а): per island beer at harvest feasts ${pb('feast')}, weddings ${pb('wedding')}, wakes ${pb('wake')}, house-raisings ${pb('raising')} (bought from a brewer ${percent(B.bought || 0, brewed)}), no grain for beer ${pb('dry')}; brawls ${pb('brawls')} (${brewed ? ((B.brawls || 0) / brewed * 100).toFixed(1) : '-'} per 100 brews), killed in a brawl ${pb('kills')}, made peace over a cup ${pb('reconcile')}`);
+        Object.assign(rec, { beerBrews: +(brewed / W).toFixed(1), brawls: +pb('brawls'), brawlKills: +pb('kills'), brewhouses: +(beerT.brews / W).toFixed(1) }); }
       const ON = { refugees: 'refugees', colonists: 'colonists', fishers: 'fishers', exiles: 'exiles', traders: 'traders' };
       console.log(`start (С2–С3): boats by story ${Object.keys(ON).map(k => `${k} ${memSt['origin_' + k] || 0}`).join(', ')}; peoples at year 10 by number of first homelands ${Object.entries(start.byH).map(([h, x]) => `${h}: ${(x[1] / x[0]).toFixed(1)} (${x[0]} isl.)`).join(', ')}; where they settled (share by the sea / fertile cells) ${Object.entries(start.siteBy).map(([k, x]) => `${k} ${percent(x[1], x[0])} / ${(x[2] / Math.max(1, x[0])).toFixed(0)}`).join(', ')}; places chosen by scouts ${per('sitesChosen')}, misjudged ${per('scoutErrors')}, of them abandoned later ${per('scoutAbandon')} per island`);
       const ms = memSt.marPeopleSame || 0, md = memSt.marPeopleDiff || 0, np = cul.peoples.reduce((s, x) => s + x, 0);
