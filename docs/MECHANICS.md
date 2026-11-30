@@ -196,7 +196,7 @@
 
 Для рисунка `SIM.planGeometry(S, g)` возвращает тип плана, день его начала, `common { x, y, radius, kind }` для луга или загона, `row` со станциями берегового ряда и `paths [{ kind, points, width, house? }]` для улиц, выходов и подходов к дворам. Соединённые отрезки берега передаются путями с `kind: 'shore'`. У новых домов `plotPlan` хранит тип плана на момент разбивки двора. У нового поля `strip { angle, width, length, yard?, plan }` описывает полосу и, у хуторов, ближайший двор. `SIM.plotCandidates(S, g)` возвращает допустимые участки текущего плана с входом и выходом на улицу.
 
-Исторические ориентиры для геометрии: [Уоррам-Перси, Historic England](https://historicengland.org.uk/listing/the-list/list-entry/1011377), [раскопки дворов Ворбассе](https://tidsskrift.dk/naa/article/download/126097/172499/265700), [круговые деревни Вендланда](https://metropolregion.hamburg.de/natur-und-kultur-erleben/kulturlandschaften/rundlinge-9278).
+Историческую геометрию сверяли по материалам об [Уоррам-Перси, Historic England](https://historicengland.org.uk/listing/the-list/list-entry/1011377), [раскопки дворов Ворбассе](https://tidsskrift.dk/naa/article/download/126097/172499/265700), [круговые деревни Вендланда](https://metropolregion.hamburg.de/natur-und-kultur-erleben/kulturlandschaften/rundlinge-9278).
 
 ## Споры и обычаи (`src/engine/55-customs.js`)
 Миссия: «обычаи и институты вырастают из повторяющихся споров и решений». Деревня помнит свои дела (`g.cases`: вид, исход, год, событие) и обычаи (`g.customs`).
