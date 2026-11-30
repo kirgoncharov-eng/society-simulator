@@ -4474,6 +4474,25 @@ function fieldHeirs(S, g, a) {
   if ((g.customs || {}).inherit !== 'share' || kids.length < 2) return kids.length ? [kids[0]] : [];
   return kids.filter(m => m.age >= 16).length >= 2 ? kids.filter(m => m.age >= 16) : [kids[0]];
 }
+// for the drawing: where the outbuildings stand and where the fence runs. The house's width runs along the street, its
+// depth into the yard; the store-room and the byre stand in a row behind the house, the brewhouse behind them; the fence
+// closes the yard from the street line to behind the last building. All points are on the island's plan.
+const OUT_SIZE = { store: [5, 5], barn: [7, 6], brew: [7, 6] };
+function yardLayout(h) {
+  if (!h) return null;
+  const d = backDir(h), s = { x: -d.y, y: d.x }, W = (h.footprint && h.footprint.width) || 10, D = (h.footprint && h.footprint.depth) || 10;
+  const at = (side, back) => ({ x: h.x + s.x * side + d.x * back, y: h.y + s.y * side + d.y * back });
+  const angle = h.angle !== undefined ? h.angle : Math.atan2(s.y, s.x), out = [], has = (h.out || {});
+  let back = D / 2 + 5;
+  if (has.store) out.push({ kind: 'store', word: YARD_OUT.store.word, ...at(has.barn ? -4 : 0, back), width: OUT_SIZE.store[0], depth: OUT_SIZE.store[1], angle });
+  if (has.barn) out.push({ kind: 'barn', word: YARD_OUT.barn.word, ...at(has.store ? 4 : 0, back), width: OUT_SIZE.barn[0], depth: OUT_SIZE.barn[1], angle });
+  if (has.store || has.barn) back += 8;
+  if (has.brew) { out.push({ kind: 'brew', word: YARD_OUT.brew.word, ...at(0, back), width: OUT_SIZE.brew[0], depth: OUT_SIZE.brew[1], angle }); back += 8; }
+  const half = Math.min(9, W / 2 + 3.5), front = -D / 2 - 3, rear = Math.max(back - 2, D / 2 + 8);
+  const fence = has.fence ? [at(-half, front), at(half, front), at(half, rear), at(-half, rear)] : null;
+  // the gate: the middle of the street side of the fence
+  return { out, fence, gate: fence ? at(0, front) : null };
+}
 // for the observer: what the yard is and how long the family has lived on it
 function yardView(S, g, h) {
   if (!h) return null;
@@ -7708,7 +7727,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, BEER_KIND, HOUSE_KIND, YARD_OUT, houseWord, yardView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, BEER_KIND, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
