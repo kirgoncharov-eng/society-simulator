@@ -79,7 +79,11 @@ function move(S, plans) {
       else if (a.job === 'pray' && g.shrine) p = g.shrine;
       else if (a.job === 'fish' && g.landing && !storm) p = { x: g.landing.x + ((a.id * 7) % 9) - 4, y: g.landing.y + ((a.id * 3) % 9) - 4 };
       else if (a.job === 'herd' && g.pasture) p = { x: g.pasture.x + Math.cos(tick / 90 + a.id) * 22, y: g.pasture.y + Math.sin(tick / 90 + a.id) * 22 };
-      else if (a.job === 'water' && g.wsrc) { const tgt = a.wc ? g.home : g.wsrc; if (within(a.x - tgt.x, a.y - tgt.y, 14)) a.wc = !a.wc; p = a.wc ? g.home : g.wsrc; }
+      else if (a.job === 'water' && g.wsrc) {
+        const source = wellForCarrier(S, g, a), target = a.wc ? g.home : source;
+        if (within(a.x - target.x, a.y - target.y, 14)) a.wc = !a.wc;
+        p = a.wc ? g.home : source;
+      }
       else if (a.job === 'guard') {
         const bc = g.bcells || [];
         if (bc.length && a.id % 3 !== 0) { const c = bc[(a.id * 7 + guardPost) % bc.length]; p = { x: (c % 50) * 20 + 10, y: Math.floor(c / 50) * 20 + 10 }; }
@@ -217,6 +221,7 @@ function produce(S) {
       add(n, { g, pot: 0.14 * E * syn });
       continue;
     }
+    const buildingSeason = g.site ? constructionSeason(S, g, season) : null;
     let gpot = 0, workers = 0;
     g._gath = [];
     const tm = 1 + 0.5 * Math.min(1, g.tools / Math.max(1, k * 0.6));
@@ -242,7 +247,7 @@ function produce(S) {
         const c = g.woodCell;
         if (c !== null && S.wood[c] > 1 && within(m.x - ((c % 50) * 20 + 10), m.y - (Math.floor(c / 50) * 20 + 10), 30)) { const v = 0.1 * e * syn * HAUL; S.wood[c] -= v; load(m, 'wood', v); worked = true; }
       } else if (m.job === 'build') {
-        worked = !!g.site && workSite(S, g, m, e * syn);
+        worked = !!g.site && workSite(S, g, m, e * syn, buildingSeason);
       } else if (m.job === 'stone') {
         const c = g.stoneCell;
         if (c !== null && within(m.x - ((c % 50) * 20 + 10), m.y - (Math.floor(c / 50) * 20 + 10), 30)) { load(m, 'stone', 0.07 * e * syn * HAUL); worked = true; }

@@ -1,8 +1,8 @@
 /* ---------- Settlement geometry shared by the simulation and both map views ---------- */
-function siteLand(S, x, y) {
+function siteLand(S, x, y, highGround = false) {
   if (x < 12 || x > 988 || y < 12 || y > 988) return false;
   const t = S.ter[cellAt(x, y)];
-  return t !== 's' && t !== 'w' && t !== 'h';
+  return t !== 's' && t !== 'w' && (highGround || t !== 'h');
 }
 function lineOnLand(S, a, b) {
   if (!siteLand(S, a.x, a.y) || !siteLand(S, b.x, b.y)) return false;
@@ -78,7 +78,7 @@ function lineCrossing(a, b, c, d) {
 }
 
 function wallSite(S, g) {
-  const existing = g.fortifications || [];
+  const existing = g.fortifications || [], K = BUILD_KINDS.palisade;
   if (existing.length && S.tick - existing[existing.length - 1].built < 360) return null;
   const candidates = S.groups.filter(o => o !== g && o.home && !allied(S, g.id, o.id) && dist(g.home, o.home) < 460)
     .map(o => ({ o, threat: S.wars.some(w => w.att === o.id && w.def === g.id) ? 2 : S.hostility[key(g.id, o.id)] || 0 }))
@@ -88,7 +88,7 @@ function wallSite(S, g) {
   const street = planOf(S, g).street;
   const core = g.houses.filter(h => !h.ruined && dist(h, g.home) < 50);
   if (g.granary && dist(g.granary, g.home) < 65) core.push(g.granary);
-  const buildings = g.houses.concat([g.well, g.granary, g.workshop, g.shrine].filter(Boolean));
+  const buildings = g.houses.concat(g.builds.filter(b => pointBuilding(b) && b.state !== 'ruin'));
   for (const { o } of candidates) {
     const d = dist(g.home, o.home), ux = (o.home.x - g.home.x) / d, uy = (o.home.y - g.home.y) / d;
     if (existing.some(w => w.facing && w.facing.x * ux + w.facing.y * uy > 0.7)) continue;
@@ -136,7 +136,8 @@ function wallSite(S, g) {
         bestScore = score;
         const posts = segments.reduce((n, s) => n + Math.ceil(dist(s.a, s.b) / 1.55), 0);
         const layout = { segments, gates, facing: { x: ux, y: uy }, posts, height: 11, threatId: o.id, threatName: o.name };
-        best = { kind: 'palisade', ...work, prog: 0, need: 22 + posts * 3, wood: Math.ceil(posts / 3) + (gates.length ? 2 : 0), layout };
+        best = { kind: 'palisade', ...work, angle: Math.atan2(b.y - a.y, b.x - a.x), footprint: { width: length, depth: K.fp[1] }, prog: 0,
+          need: K.need + posts * K.postWork, wood: Math.ceil(posts / K.postsPerWood) + (gates.length ? K.gateWood : 0), layout };
       }
     }
     if (best) return best;

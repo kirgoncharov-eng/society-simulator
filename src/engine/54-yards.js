@@ -6,25 +6,8 @@
 // yards add a store-room, a byre where there is a herd, a wattle fence where land is private. Where the village's custom is
 // to share an inheritance, a married child builds in the parents' yard, and the yards of a line stand together.
 // Sizes are a width along the street and a depth away from it, in the plan's steps (a cottage is 10 × 10).
-const HOUSE_KIND = {
-  hut: { fp: [7, 6], wood: 1, need: 30, life: 10, room: 3, word: 'землянка' },
-  house: { fp: [10, 10], wood: 6, need: 50, life: 35, room: 6, word: 'изба' },
-  long: { fp: [9, 18], wood: 9, need: 80, life: 35, room: 10, word: 'длинный дом' },
-  hall: { fp: [12, 24], wood: 14, need: 120, life: 45, room: 14, word: 'зал' }
-};
-const EARTH_LIFE = 20, MEND_MAX = 2, MEND_GAIN = 0.4, ROT_GRACE = 3, EXT_MAX = 2, EXT_DEPTH = 4;
-const YARD_OUT = {
-  store: { wood: 2, need: 20, word: 'клеть' },
-  barn: { wood: 3, need: 25, word: 'хлев' },
-  fence: { wood: 1, need: 10, word: 'плетень' }
-};
-// construction phases of the yard's works (Б0 will move them into the common register of buildings)
-Object.assign(BUILD_PHASES, {
-  rebuild: BUILD_PHASES.house,
-  mend: [['clear', 0.3], ['frame', 0.8], ['roof', 1]],
-  extend: [['ground', 0.22], ['frame', 0.65], ['roof', 1]],
-  yardOut: [['ground', 0.25], ['frame', 0.7], ['roof', 1]]
-});
+const { max: MEND_MAX, gain: MEND_GAIN, before: MEND_BEFORE, grace: ROT_GRACE } = HOUSE_MEND;
+const EARTH_LIFE = 20, EXT_MAX = 2, EXT_DEPTH = 4;
 const strHash = s => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 const houseKind = h => HOUSE_KIND[h.kind] || HOUSE_KIND.house;
 const houseWord = h => !h ? '' : h.earth && (h.kind || 'house') === 'house' ? 'мазанка' : houseKind(h).word;
@@ -98,7 +81,7 @@ function yardsMonth(S, g, fam) {
     const size = hhSize(ms, kidsBy), wr = hhWealth(ms) / Math.max(1, mid);
     if (h.rot) todo.push({ urgent: true, kind: 'rebuild', hid: h.id, hk: want, hall: want === 'hall' && h.kind !== 'hall', wood: HOUSE_KIND[want].wood, need: HOUSE_KIND[want].need });
     else if (want === 'hall' && h.kind !== 'hall' && !live.some(o => o.kind === 'hall')) todo.push({ kind: 'rebuild', hid: h.id, hk: 'hall', hall: true, wood: HOUSE_KIND.hall.wood, need: HOUSE_KIND.hall.need });
-    else if (S.tick > h.due - 5 * 360 && (h.mends || 0) < MEND_MAX) todo.push({ kind: 'mend', hid: h.id, wood: 1, need: 18 });
+    else if (S.tick > h.due - MEND_BEFORE * 360 && (h.mends || 0) < MEND_MAX) todo.push({ kind: 'mend', hid: h.id, wood: 1, need: 18 });
     else if (size > houseKind(h).room && (h.ext || 0) < EXT_MAX && h.kind !== 'hut') todo.push({ kind: 'extend', hid: h.id, wood: 3, need: 30 });
     else if (wr >= 1.5 && !(h.out && h.out.store)) todo.push({ kind: 'yardOut', part: 'store', hid: h.id, ...YARD_OUT.store });
     else if ((g.goats || 0) >= 6 && h.kind !== 'long' && h.kind !== 'hall' && !(h.out && h.out.barn) && g.barns < g.goats / 8 && wr >= 0.8) todo.push({ kind: 'yardOut', part: 'barn', hid: h.id, ...YARD_OUT.barn });
@@ -125,7 +108,7 @@ function yardsMonth(S, g, fam) {
 // a new house for the family next in line: its kind, cost and place
 function newHouseSite(S, g) {
   const nx = g.yardNext, hk = nx ? nx.hk : 'house', K = HOUSE_KIND[hk];
-  const wood = hk === 'house' ? (g.workshop ? 5 : 6) : hk === 'hut' ? 1 : K.wood - (g.workshop ? 1 : 0);
+  const wood = K.wood - (hk !== 'hut' && g.workshop ? 1 : 0);
   if (g.wood < wood) return null;
   const parent = nx && nx.parent && houseOf(g, nx.parent);
   let site = parent ? yardSpot(S, g, parent, hk) : null, inYard = !!site;
@@ -136,7 +119,7 @@ function newHouseSite(S, g) {
     const extra = (K.fp[1] - 10) / 2;
     if (extra > 0 && p.frontage) {
       const q = shiftPlace(p, backDir(p), extra); q.entrance = p.entrance;
-      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6)) site = q; else return { ...p, hk: 'house', wood: g.workshop ? 5 : 6, need: 50, forH: nx && nx.head };
+      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6)) site = q; else return { ...p, hk: 'house', wood: HOUSE_KIND.house.wood - (g.workshop ? 1 : 0), need: HOUSE_KIND.house.need, forH: nx && nx.head };
     }
   }
   return { ...site, kind: 'house', hk, wood, need: K.need, forH: nx && nx.head, inYard, parentH: inYard ? parent.id : undefined };
@@ -149,9 +132,9 @@ function yardSpot(S, g, ph, hk) {
   if (!plotOk(S, g, p, Math.max(6, K.fp[1] / 2)) || !landOk(S, g, p, K.fp[1] / 2)) return null;
   p.prog = 0; return p;
 }
-function yardSite(S, g, urgent) {
+function yardSite(S, g, urgent, season) {
   const t = (g.yardTodo || []).find(x => !!x.urgent === urgent && g.wood >= x.wood);
-  if (!t) return null;
+  if (!t || !buildAllowed(S, g, t, season, buildingPhases(t.kind)?.[0][0])) return null;
   const h = houseOf(g, t.hid); if (!h || h.ruined) { g.yardTodo = g.yardTodo.filter(x => x !== t); return null; }
   g.yardTodo = g.yardTodo.filter(x => x !== t);
   return { ...t, x: h.x, y: h.y, angle: h.angle, footprint: t.kind === 'rebuild' ? { width: HOUSE_KIND[t.hk].fp[0], depth: HOUSE_KIND[t.hk].fp[1] } : h.footprint, prog: 0 };
