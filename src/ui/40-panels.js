@@ -1,5 +1,6 @@
 /* ---------- panels ---------- */
-const BUILD_LABEL = { house: 'дом', workshop: 'мастерская', granary: 'амбар', shrine: 'святилище', well: 'колодец', bridge: 'мост', palisade: 'участок частокола', repair: 'починка дома', fboat: 'лодка', field: 'поле' };
+const BUILD_LABEL = { house: 'дом', rebuild: 'перестройка дома', mend: 'починка дома', extend: 'прируб к дому', yardOut: 'постройка во дворе', store: 'клеть', barn: 'хлев', fence: 'плетень', brew: 'пивоварня', workshop: 'мастерская', granary: 'амбар', shrine: 'святилище', well: 'колодец', bridge: 'мост', palisade: 'участок частокола', repair: 'починка дома', fboat: 'лодка', field: 'поле' };
+const siteLabel = st => !st ? 'площадка' : st.kind === 'yardOut' ? (BUILD_LABEL[st.part] || 'постройка во дворе') : st.kind === 'house' && st.hk && SIM.HOUSE_KIND?.[st.hk] ? SIM.HOUSE_KIND[st.hk].word : (BUILD_LABEL[st.kind] || 'площадка');
 const BUILD_PHASE_LABEL = { ground: 'готовят площадку', clear: 'разбирают старое', dig: 'копают', supply: 'подвозят материалы', frame: 'собирают каркас', roof: 'кроют крышу', supports: 'ставят опоры', posts: 'ставят колья', deck: 'кладут настил', lining: 'укрепляют стенки', finish: 'заканчивают работу' };
 function spark(id, arr) {
   const c = $(id), dpr = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight;
@@ -43,7 +44,7 @@ function ui(force) {
   $('groups').innerHTML = gs.length ? gs.map(g => {
     const L = S._a.get(g.leader), age = Math.floor((S.tick - g.founded) / 360);
     return `<button class="grp" data-a="${g.leader}" data-g="${g.id}"><i style="background:${hueC(g.hue)}"></i><strong>${esc(g.name)}${g.home && g.members.length >= 5 && RC.get(g.id) ? ` · <span style="font-weight:400;color:var(--slate)">${esc(RC.get(g.id).type.toLowerCase())}</span>` : ''}</strong><span class="n">${g.members.length}</span>
-    <small>${g.home ? 'вождь' : 'вожак'} ${esc(L ? L.name : '?')}${g.gen > 1 ? `, ${g.gen}-й по счёту` : ', основатель'} · ${age ? yrsTxt(age) : 'меньше года'} · ${g.home ? `домов ${g.houses.length}, полей ${g.fields.length}${g.workshop ? ', мастерская' : ''}${g.granary ? ', амбар' : ''}${g.fortifications?.length ? `, участков частокола ${g.fortifications.length}` : ''}${g.terr ? `, земли ${g.terr} кл.` : ''}${g.site ? ` · стройка «${BUILD_LABEL[g.site.kind] || 'площадка'}», ${BUILD_PHASE_LABEL[g.site.phase] || 'в работе'}, ${Math.floor(100 * g.site.prog / g.site.need)}%` : ''}${g.gov === 'assembly' ? ', вече' : ''}${g.land === 'private' ? ', частные поля' : ''}${g.coin ? ', монета' : ''}${g.lord && S._g.get(g.lord) ? ` · данник «${esc(S._g.get(g.lord).name)}»` : ''}${(() => { const v = S.groups.filter(o => o.lord === g.id); return v.length ? ` · данники: ${esc(v.map(o => o.name).join(', '))}` : ''; })()} · еда ${Math.round(g.treasury)}, лес ${Math.round(g.wood)}, камень ${Math.round(g.stone || 0)}, орудия ${Math.round(g.tools || 0)}${g.stoneCell === null ? ' · холмов рядом нет' : ''}` : 'кочует'} · ${SIM.stepsWord(g.depth)} · ${SIM.word('entropy', Math.min(1, g.entropy / 1.6), null, true)}</small>
+    <small>${g.home ? 'вождь' : 'вожак'} ${esc(L ? L.name : '?')}${g.gen > 1 ? `, ${g.gen}-й по счёту` : ', основатель'} · ${age ? yrsTxt(age) : 'меньше года'} · ${g.home ? `домов ${g.houses.length}, полей ${g.fields.length}${g.workshop ? ', мастерская' : ''}${g.granary ? ', амбар' : ''}${g.fortifications?.length ? `, участков частокола ${g.fortifications.length}` : ''}${g.terr ? `, земли ${g.terr} кл.` : ''}${g.site ? ` · стройка «${siteLabel(g.site)}», ${BUILD_PHASE_LABEL[g.site.phase] || 'в работе'}, ${Math.floor(100 * g.site.prog / g.site.need)}%` : ''}${g.gov === 'assembly' ? ', вече' : ''}${g.land === 'private' ? ', частные поля' : ''}${g.coin ? ', монета' : ''}${g.lord && S._g.get(g.lord) ? ` · данник «${esc(S._g.get(g.lord).name)}»` : ''}${(() => { const v = S.groups.filter(o => o.lord === g.id); return v.length ? ` · данники: ${esc(v.map(o => o.name).join(', '))}` : ''; })()} · еда ${Math.round(g.treasury)}, лес ${Math.round(g.wood)}, камень ${Math.round(g.stone || 0)}, орудия ${Math.round(g.tools || 0)}${g.stoneCell === null ? ' · холмов рядом нет' : ''}` : 'кочует'} · ${SIM.stepsWord(g.depth)} · ${SIM.word('entropy', Math.min(1, g.entropy / 1.6), null, true)}</small>
     <span class="meter" title="${esc(SIM.VILLAGE.entropy.name + ': ' + SIM.VILLAGE.entropy.about)}"><span style="width:${Math.min(100, g.entropy / 1.6 * 100)}%"></span></span></button>`;
   }).join('') : '<p class="empty">Деревень и ватаг пока нет: люди ещё присматриваются друг к другу.</p>';
   drawRiver();
@@ -75,11 +76,12 @@ function storyList() {
 function chronicleEntry(e, tag) {
   const major = isMajor(e);
   const era = e.type === 'era';
-  const context = e.why && (major || era || e.type === 'law' || e.type === 'faith')
+  const context = e.why && (major || era || e.type === 'law' || e.type === 'faith' || e.type === 'brawl' || e.type === 'house')
     ? `<small>${esc(e.why)}</small>` : '';
+  const badge = e.type === 'brawl' ? '◆ ' : e.type === 'house' ? '⌂ ' : '';
   return `<li><button class="ev${major ? ' big' : ''}${era ? ' era' : ''}" data-event="${e.id}">
     <i style="background:${typeColor(e.type, 1, e.hue)}"></i>
-    <span><time>${eventDate(e)} · ${TL[e.type] || ''}${tag ? ` · <b class="story-tag">${tag}</b>` : ''}</time>${esc(e.text)}${context}</span>
+    <span><time>${eventDate(e)} · ${badge}${TL[e.type] || ''}${tag ? ` · <b class="story-tag">${tag}</b>` : ''}</time>${esc(e.text)}${context}</span>
   </button></li>`;
 }
 
@@ -150,17 +152,21 @@ function famTxt(a, g, L) {
   if (a.age > 55 && g) soc.push('старейшина: голос весит больше');
   return `<p class="rel">${parts.map(t => t[0].toUpperCase() + t.slice(1)).join('. ')}.</p>${soc.length ? `<p class="rel">${soc.map((t, i) => i ? t : t[0].toUpperCase() + t.slice(1)).join('; ')}.</p>` : ''}`;
 }
-// where the person lives and with whom
+// where the person lives and with whom (Б1: house kind in words; Б3а: brewer role)
+const HOUSE_PREP = { 'землянка': ['в своей землянке', 'в землянке'], 'изба': ['в своей избе', 'в избе'], 'мазанка': ['в своей мазанке', 'в мазанке'], 'длинный дом': ['в своём длинном доме', 'в длинном доме'], 'зал': ['в своём зале', 'в зале'] };
 function houseTxt(a) {
   const hm = SIM.housemates(S, a);
-  if (!hm) return a.group && S._g.get(a.group) && S._g.get(a.group).home ? '<p class="rel">Своего угла нет.</p>' : '';
+  const brewNote = a.brewed !== undefined ? `<p class="rel">Пивовар: варит пиво на деревню с г.${Math.floor(a.brewed / 360)}.</p>` : '';
+  if (!hm) return (a.group && S._g.get(a.group) && S._g.get(a.group).home ? '<p class="rel">Своего угла нет.</p>' : '') + brewNote;
   const o = hm.owner, f = a.sex === 'f';
+  const word = (typeof SIM.houseWord === 'function' ? SIM.houseWord(hm.house) : '') || (hm.house.earth ? 'мазанка' : 'дом');
+  const prep = HOUSE_PREP[word] || [`в своём доме (${word})`, `в доме (${word})`];
   const rel = !o ? '' : o === a ? '' : o.id === a.father ? 'отца' : o.id === a.mother ? 'матери' : a.id === o.father || a.id === o.mother ? (o.sex === 'f' ? 'дочери' : 'сына') : o.id === a.spouse ? (o.sex === 'f' ? 'жены' : 'мужа') : ((a.mother && o.mother === a.mother) || (a.father && o.father === a.father)) ? (o.sex === 'f' ? 'сестры' : 'брата') : '';
-  const where = o === a ? `Живёт в своём доме${hm.house.earth ? ' (мазанка)' : ''}` : o ? `Живёт в доме ${rel ? rel + ' ' : ''}${esc(o.name)}${a.lodger && !rel ? (f ? ', работницей' : ', работником') : ''}` : 'Живёт в доме без хозяина';
+  const where = o === a ? `Живёт ${prep[0]}` : o ? `Живёт ${prep[1]} ${rel ? rel + ' ' : ''}${esc(o.name)}${a.lodger && !rel ? (f ? ', работницей' : ', работником') : ''}` : `Живёт ${prep[1]} без хозяина`;
   const names = hm.with.slice(0, 4).map(x => esc(x.name)), more = hm.with.length - names.length;
   const ks = hm.kids ? `${hm.kids} ${hm.kids === 1 ? 'малый ребёнок' : hm.kids < 5 ? 'малых ребёнка' : 'малых детей'}` : '';
   const people = [names.join(', ') + (more > 0 ? ` и ещё ${more}` : ''), ks].filter(Boolean).join(' и ');
-  return `<p class="rel">${where}${people ? `, с ${f ? 'ней' : 'ним'}: ${people}` : ''}.</p>`;
+  return `<p class="rel">${where}${people ? `, с ${f ? 'ней' : 'ним'}: ${people}` : ''}.</p>${brewNote}`;
 }
 // named ties with their cause: who is a friend, a rival, an enemy, and why
 const BOND_ORDER = { enemy: 0, love: 1, sworn: 2, rival: 3, debt: 4, friend: 5, mentor: 6, pupil: 7 };
@@ -187,7 +193,7 @@ function card() {
   const rel = Object.entries(a.trust).map(([id, v]) => [S._a.get(+id), v]).filter(([o]) => o);
   const fr = rel.filter(r => r[1] > .3).sort((x, y) => y[1] - x[1]).slice(0, 3).map(r => r[0].name);
   const en = rel.filter(r => r[1] < -.2).sort((x, y) => x[1] - y[1]).slice(0, 3).map(r => r[0].name);
-  const life = (a.master ? ` · ${TITLE[a.master]}` : '') + (g && g.home ? ` · ${JOB[a.job] || 'без дела'} · ${a.shel ? 'живёт в доме' : 'без крыши'}` : g ? ' · кочует' : '');
+  const life = (a.master ? ` · ${TITLE[a.master]}` : '') + (a.brewed !== undefined ? ' · пивовар' : '') + (g && g.home ? ` · ${JOB[a.job] || 'без дела'} · ${a.shel ? 'живёт в доме' : 'без крыши'}` : g ? ' · кочует' : '');
   el.innerHTML = `<h3>${esc(a.name)}</h3><p class="role">${role}${boss && boss !== L ? `, подчиняется ${esc(boss.name)}` : ''}${life} · ${Math.floor(a.age)} ${Math.floor(a.age) % 10 === 1 && Math.floor(a.age) % 100 !== 11 ? 'год' : Math.floor(a.age) % 10 > 1 && Math.floor(a.age) % 10 < 5 && (Math.floor(a.age) % 100 < 12 || Math.floor(a.age) % 100 > 14) ? 'года' : 'лет'} · ${a.born === 'child' ? (a.sex === 'f' ? 'родилась здесь' : 'родился здесь') : a.born === 'out' ? (a.sex === 'f' ? 'пришла извне' : 'пришёл извне') : 'из первых поселенцев'}</p>
   <div class="traits">${traitRow('ambition', a.ambition, a)}${traitRow('coop', a.coop, a)}${traitRow('norm', a.norm, a)}${traitRow('skill', a.skill, a)}${traitRow('energy', a.energy, a)}${traitRow('status', SIM.statusLvl(a), a)}${traitRow('rep', SIM.repLvl(a), a)}${g && L && L !== a ? traitRow('res', a.res, a, false, true) : ''}</div>
   ${g && L && L !== a ? (() => { const why = SIM.resWhy(S, a), t = a.trust[L.id] || 0; return `<p class="why1">К вождю ${esc(L.name)}: ${t > 0.3 ? 'доверяет' : t > 0 ? 'скорее доверяет' : t > -0.2 ? 'присматривается' : 'не доверяет'}${why.length ? `. Недоволен${a.sex === 'f' ? 'а' : ''}: ${why.map(w => esc(w[0]) + evLink(w[1])).join('; ')}` : ''}.</p>`; })() : ''}

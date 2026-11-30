@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm45', date: '2026-11-30', note: 'зерно и пиво: пиво к пиру, свадьбе, тризне и помочам, пивоварни и пивовары, учёт жертв драки в конце дня' };
+const MODEL = { v: 'm45', date: '2026-11-30', note: 'зерно и пиво: пиво к пиру, свадьбе, тризне и помочам, пивоварни и пивовары, учёт жертв драки в конце дня или сразу после шока' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -7019,7 +7019,11 @@ function shock(S, kind) {
     for (const a of ids) for (const b of ids) if (a !== b) a.trust[b.id] = 0.4;
     log(S, 'shock', `С ${side === 0 ? 'востока' : 'запада'} приходят 15 чужаков со своими нормами`, side === 0 ? 960 : 40, 500, 0, { why: 'Их понятие справедливости противоположно здешнему, они рвутся к власти и держатся друг друга. Скорее всего, они сплотятся в свою общину и начнут спорить за землю и добычу.', who: ids.map(a => a.id) });
   }
-  if (kind === 'decap' && big[0]) removeAgent(S, S._a.get(big[0].leader), 'vanish');
+  if (kind === 'decap' && big[0]) {
+    removeAgent(S, S._a.get(big[0].leader), 'vanish');
+    // A shock can trigger a wake outside step(), before the next snapshot.
+    resolveBeerDeaths(S);
+  }
   if (kind === 'rumor' && big[1]) {
     const A = big[0], B = big[1], LA = S._a.get(A.leader), LB = S._a.get(B.leader);
     bump(LA, LB, -0.6); bump(LB, LA, -0.6);
