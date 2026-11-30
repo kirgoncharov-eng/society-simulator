@@ -110,8 +110,11 @@ function yardsMonth(S, g, fam) {
 /* ---------- choosing the works (from jobs) ---------- */
 // a new house for the family next in line: its kind, cost and place
 function newHouseSite(S, g) {
-  const nx = g.yardNext, hk = nx ? nx.hk : 'house', K = HOUSE_KIND[hk];
-  const wood = K.wood - (hk !== 'hut' && g.workshop ? 1 : 0);
+  const nx = g.yardNext, cost = k => HOUSE_KIND[k].wood - (k !== 'hut' && g.workshop ? 1 : 0);
+  // a family with no roof does not wait for timber for a big house: it gets a cottage now and builds bigger later
+  let hk = nx ? nx.hk : 'house';
+  if ((hk === 'long' || hk === 'hall') && g.wood < cost(hk)) hk = 'house';
+  const K = HOUSE_KIND[hk], wood = cost(hk);
   if (g.wood < wood) return null;
   const parent = nx && nx.parent && houseOf(g, nx.parent);
   let site = parent ? yardSpot(S, g, parent, hk) : null, inYard = !!site;
