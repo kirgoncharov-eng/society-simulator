@@ -50,6 +50,35 @@ function gh(x, z) {
   const fx = Math.min(99.999, Math.max(0, x / 10)), fz = Math.min(99.999, Math.max(0, z / 10)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, n = 101;
   return H[j * n + i] * (1 - u) * (1 - v) + H[j * n + i + 1] * u * (1 - v) + H[(j + 1) * n + i] * (1 - u) * v + H[(j + 1) * n + i + 1] * u * v;
 }
+function gableRoofGeo(T, ridgeAlongZ, overX = 0.08, overZ = 0.12) {
+  const hx = 0.5 + overX, hz = 0.5 + overZ;
+  const tris = [];
+  const tri = (a, b, c) => tris.push(...a, ...b, ...c);
+  const quad = (a, b, c, d) => { tri(a, b, c); tri(a, c, d); };
+  if (ridgeAlongZ) {
+    // ridge runs along Z: front/back gables at ±hz, slopes on ±hx
+    const fl = [-hx, 0, hz], fr = [hx, 0, hz], bl = [-hx, 0, -hz], br = [hx, 0, -hz];
+    const tf = [0, 1, hz], tb = [0, 1, -hz];
+    quad(bl, fl, tf, tb); // left slope (-X)
+    quad(fr, br, tb, tf); // right slope (+X)
+    tri(fl, fr, tf);      // front gable (+Z)
+    tri(br, bl, tb);      // back gable (-Z)
+    quad(bl, br, fr, fl); // underside
+  } else {
+    // ridge runs along X: left/right gables at ±hx, slopes on ±hz
+    const fl = [-hx, 0, hz], fr = [hx, 0, hz], bl = [-hx, 0, -hz], br = [hx, 0, -hz];
+    const tl = [-hx, 1, 0], tr = [hx, 1, 0];
+    quad(fl, fr, tr, tl); // front slope (+Z)
+    quad(br, bl, tl, tr); // back slope (-Z)
+    tri(bl, fl, tl);      // left gable (-X)
+    tri(fr, br, tr);      // right gable (+X)
+    quad(bl, br, fr, fl); // underside
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(tris), 3));
+  g.computeVertexNormals();
+  return g;
+}
 function init3D() {
   const T = THREE;
   V3.scene = new T.Scene();
@@ -77,9 +106,18 @@ function init3D() {
   V3.trees = new T.InstancedMesh(new T.ConeGeometry(5.5, 16, 6), lam(0xffffff), 2600); V3.trees.count = 0; V3.scene.add(V3.trees);
   V3.trunks = new T.InstancedMesh(new T.CylinderGeometry(1, 1.3, 4, 5), lam(0x6b4a2b), 2600); V3.trunks.count = 0; V3.scene.add(V3.trunks);
   V3.hills = new T.InstancedMesh(new T.DodecahedronGeometry(4, 0), lam(0xa59d8c), 400); V3.hills.count = 0; V3.scene.add(V3.hills);
-  V3.houses = new T.InstancedMesh(new T.BoxGeometry(10, 8, 10), lam(0xffffff), 900); V3.houses.count = 0; V3.scene.add(V3.houses);
-  const roof = new T.ConeGeometry(8.6, 7, 4); roof.rotateY(Math.PI / 4);
-  V3.roofs = new T.InstancedMesh(roof, lam(0xffffff), 900); V3.roofs.count = 0; V3.scene.add(V3.roofs);
+  V3.houses = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), lam(0xffffff), 900); V3.houses.count = 0; V3.scene.add(V3.houses);
+  const roofXGeo = gableRoofGeo(T, false, 0.08, 0.12);
+  const roofZGeo = gableRoofGeo(T, true, 0.12, 0.06);
+  V3.roofX = new T.InstancedMesh(roofXGeo, lam(0xffffff), 900); V3.roofX.count = 0; V3.scene.add(V3.roofX);
+  V3.roofZ = new T.InstancedMesh(roofZGeo, lam(0xffffff), 500); V3.roofZ.count = 0; V3.scene.add(V3.roofZ);
+  V3.hallRidge = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), lam(0xe4c062), 80); V3.hallRidge.count = 0; V3.scene.add(V3.hallRidge);
+  V3.outWalls = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), lam(0xffffff), 900); V3.outWalls.count = 0; V3.scene.add(V3.outWalls);
+  V3.outRoofs = new T.InstancedMesh(roofXGeo, lam(0xffffff), 900); V3.outRoofs.count = 0; V3.scene.add(V3.outRoofs);
+  V3.brewChim = new T.InstancedMesh(new T.CylinderGeometry(1.0, 1.2, 8.2, 6), lam(0x524943), 240); V3.brewChim.count = 0; V3.scene.add(V3.brewChim);
+  V3.barrels = new T.InstancedMesh(new T.CylinderGeometry(1.1, 1.15, 2.3, 8), lam(0xb87634), 480); V3.barrels.count = 0; V3.scene.add(V3.barrels);
+  V3.fences = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), lam(0x8c704a), 2400); V3.fences.count = 0; V3.scene.add(V3.fences);
+  V3.brewSmokes = [];
   V3.big = new T.InstancedMesh(new T.BoxGeometry(18, 10, 13), lam(0xffffff), 80); V3.big.count = 0; V3.scene.add(V3.big);
   V3.chim = new T.InstancedMesh(new T.CylinderGeometry(1.6, 1.6, 9, 6), lam(0x5a5048), 80); V3.chim.count = 0; V3.scene.add(V3.chim);
   V3.silos = new T.InstancedMesh(new T.CylinderGeometry(5, 5, 11, 10), lam(0xffffff), 80); V3.silos.count = 0; V3.scene.add(V3.silos);
@@ -94,7 +132,7 @@ function init3D() {
   const mk = (geo, mat, n) => { const m = new T.InstancedMesh(geo, mat, n); m.count = 0; V3.scene.add(m); return m; };
   V3.cargoW = mk(logG, lam(0x8a5a2b), 600); V3.cargoS = mk(new T.BoxGeometry(3.6, 3, 3.6), lam(0x9a968c), 600); V3.cargoF = mk(new T.SphereGeometry(2.5, 8, 6), lam(0xd9c38e), 600);
   V3.bridges = mk(new T.BoxGeometry(24, 2.2, 11), lam(0x8f6a40), 80); V3.rails = mk(new T.BoxGeometry(24, 2.5, 0.8), lam(0x6b4a2b), 160);
-  V3.sites = mk(new T.BoxGeometry(1, 1, 1), lam(0xd8b98a), 600);
+  V3.sites = mk(new T.BoxGeometry(1, 1, 1), lam(0xffffff), 900);
   V3.crops = mk(new T.BoxGeometry(3.2, 1, 3.2), lam(0xffffff), 900);
   V3.stumps = mk(new T.CylinderGeometry(1.3, 1.6, 2.2, 6), lam(0x7a5636), 2600);
   V3.smoke = mk(new T.SphereGeometry(2.3, 7, 5), new T.MeshLambertMaterial({ color: 0xd8d8d8, transparent: true, opacity: 0.5, depthWrite: false }), 360);
@@ -103,8 +141,7 @@ function init3D() {
   V3.wreckWood = mk(new T.BoxGeometry(14, 2.4, 3.6), lam(0x946641), 3);
   V3.deer = mk(new T.BoxGeometry(2.8, 3, 6.5), lam(0x9a6a3e), 80); V3.deerH = mk(new T.BoxGeometry(1.8, 2.4, 2.2), lam(0x8a5a32), 80);
   V3.dummy = new T.Object3D(); V3.col = new T.Color();
-  const white = new T.Color(1, 1, 1);
-  for (const m of [V3.houses, V3.roofs, V3.big, V3.silos, V3.spires, V3.bodies, V3.heads, V3.flags, V3.crops]) { m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3); }
+  for (const m of [V3.houses, V3.roofX, V3.roofZ, V3.outWalls, V3.outRoofs, V3.sites, V3.big, V3.silos, V3.spires, V3.bodies, V3.heads, V3.flags, V3.crops]) { m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3); }
   V3.fogKey = '';
   V3.ray = new T.Raycaster(); V3.ptr = new T.Vector2();
   let down = null;
@@ -172,6 +209,9 @@ function paint3DTexture(W0) {
   V3.tex.needsUpdate = true;
 }
 function setInst(mesh, i, x, y, z, s = 1, ry = 0, sy) { const d = V3.dummy; d.position.set(x, y, z); d.rotation.set(0, ry, 0); d.scale.set(s, sy || s, s); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); }
+function setInst3(mesh, i, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
+  const d = V3.dummy; d.position.set(x, y, z); d.rotation.set(rx, ry, rz); d.scale.set(sx, sy, sz); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix);
+}
 function rebuildStatic(W0, now) {
   if (V3.seed !== W0.seed) {
     V3.seed = W0.seed; V3.heights = buildHeights(W0);
@@ -205,21 +245,143 @@ function rebuildStatic(W0, now) {
   if (!V3.texKey || texAge > 8000 || (xk !== V3.texKey && texAge >= 200)) { V3.texKey = xk; V3.texAt = now; paint3DTexture(W0); }
   if (now - V3.objAt < 500) return;
   V3.objAt = now;
-  let h = 0, b = 0, s = 0, sp = 0;
+  let h = 0, rxI = 0, rzI = 0, hrI = 0, owI = 0, orI = 0, bcI = 0, brI = 0, fnI = 0, b = 0, s = 0, sp = 0;
+  const brewSmokes = [];
+  const rotTint = new THREE.Color(C.dark ? 0x3b332b : 0x564b3f);
+  const burntCol = new THREE.Color(C.dark ? 0x262120 : 0x2d2624);
+  const collapseWallCol = new THREE.Color(C.dark ? 0x6c6256 : 0x7b7063);
+  const collapseRoofCol = new THREE.Color(C.dark ? 0x544c42 : 0x665c50);
+  const hutWallCol = new THREE.Color(C.dark ? 0x574b3b : 0x6f5f4a);
+  const hutRoofCol = new THREE.Color(C.dark ? 0x6f6746 : 0x8b8058);
+  const logWallCol = new THREE.Color(C.dark ? 0xa68358 : 0xbc9666);
+  const longWallCol = new THREE.Color(C.dark ? 0x826546 : 0x977753);
+  const hallWallCol = new THREE.Color(C.dark ? 0xb48c55 : 0xca9f64);
+  const daubWallCol = new THREE.Color(C.dark ? 0xb6a17c : 0xd0bc94);
+  const daubRoofCol = new THREE.Color(C.dark ? 0x887454 : 0xa58e64);
+  const storeWallCol = new THREE.Color(C.dark ? 0xb89362 : 0xcfa974);
+  const storeRoofCol = new THREE.Color(C.dark ? 0x6e4e2e : 0x845e37);
+  const barnWallCol = new THREE.Color(C.dark ? 0x82694d : 0x997d5c);
+  const barnRoofCol = new THREE.Color(C.dark ? 0xb0985c : 0xcbb270);
+  const brewWallCol = new THREE.Color(C.dark ? 0x9c653a : 0xb37645);
+  const brewRoofCol = new THREE.Color(C.dark ? 0xc25c28 : 0xd2642a);
+  const addHouse3D = (hh, g, fill, roofC) => {
+    if (h >= 900) return;
+    const fp = houseFootprint(hh), w = fp.width, d = fp.depth;
+    const ang = houseAngle2D(hh, g), ry = -ang, y = gh(hh.x, hh.y);
+    const kind = hh.kind || 'house';
+    if (hh.ruined) {
+      if (hh.rotted) {
+        setInst3(V3.houses, h, hh.x, y + 1.0, hh.y, w * 0.94, 2.0, d * 0.94, ry);
+        V3.houses.setColorAt(h, collapseWallCol);
+        h++;
+        if (rxI < 900) {
+          setInst3(V3.roofX, rxI, hh.x + 0.6, y + 1.6, hh.y, w * 0.92, 2.4, d * 0.88, ry + 0.16, 0.1, 0.28);
+          V3.roofX.setColorAt(rxI++, collapseRoofCol);
+        }
+      } else {
+        setInst3(V3.houses, h, hh.x, y + 1.1, hh.y, w * 0.92, 2.2, d * 0.92, ry);
+        V3.houses.setColorAt(h, burntCol);
+        h++;
+      }
+      return;
+    }
+    let wallH = 5.6, roofH = 4.5, alongZ = false;
+    let wc = (hh.earth ? daubWallCol : logWallCol).clone().lerp(fill, hh.earth ? 0.08 : 0.18);
+    let rc = (hh.earth ? daubRoofCol : roofC).clone();
+    if (kind === 'hut') {
+      wallH = 1.4; roofH = 3.2; wc = hutWallCol.clone(); rc = hutRoofCol.clone().lerp(roofC, 0.18);
+    } else if (kind === 'long') {
+      wallH = 4.0; roofH = 4.1; alongZ = true;
+      wc = longWallCol.clone().lerp(fill, 0.14);
+      rc = roofC.clone(); rc.offsetHSL(0, -0.08, -0.05);
+    } else if (kind === 'hall') {
+      wallH = 9.0; roofH = 9.2; alongZ = true;
+      wc = hallWallCol.clone().lerp(fill, 0.22);
+      rc = roofC.clone(); rc.offsetHSL(0, 0.06, C.dark ? 0.04 : -0.02);
+    }
+    const rot = !!hh.rot;
+    if (rot) {
+      wallH *= 0.76; roofH *= 0.80;
+      wc.lerp(rotTint, 0.78); rc.lerp(rotTint, 0.78);
+    }
+    setInst3(V3.houses, h, hh.x, y + wallH * 0.5, hh.y, w, wallH, d, ry);
+    V3.houses.setColorAt(h, wc);
+    h++;
+    const roofY = y + (kind === 'hut' ? wallH * 0.72 : wallH - 0.15);
+    const tiltX = rot ? -0.07 : 0, tiltZ = rot ? 0.14 : 0;
+    if (alongZ && rzI < 500) {
+      setInst3(V3.roofZ, rzI, hh.x, roofY, hh.y, w, roofH, d, ry, tiltX, tiltZ);
+      V3.roofZ.setColorAt(rzI++, rc);
+    } else if (rxI < 900) {
+      setInst3(V3.roofX, rxI, hh.x, roofY, hh.y, w, roofH, d, ry, tiltX, tiltZ);
+      V3.roofX.setColorAt(rxI++, rc);
+    }
+    if (kind === 'hall' && !rot && hrI < 80) {
+      setInst3(V3.hallRidge, hrI++, hh.x, roofY + roofH + 0.4, hh.y, 1.6, 1.8, d * 1.14, ry);
+    }
+    // Yard outbuildings & wattle fence via SIM.yardLayout(hh)
+    if (hh.out && typeof SIM.yardLayout === 'function') {
+      const lay = SIM.yardLayout(hh);
+      if (lay) {
+        for (const o of lay.out || []) {
+          if (owI >= 900 || orI >= 900) break;
+          const oy = gh(o.x, o.y), ory = -(o.angle || 0), ow = o.width || 5, od = o.depth || 5;
+          let oh = 3.8, orh = 2.6, owc = storeWallCol, orc = storeRoofCol;
+          if (o.kind === 'barn') { oh = 2.6; orh = 2.2; owc = barnWallCol; orc = barnRoofCol; }
+          else if (o.kind === 'brew') { oh = 4.4; orh = 3.2; owc = brewWallCol; orc = brewRoofCol; }
+          setInst3(V3.outWalls, owI, o.x, oy + oh * 0.5, o.y, ow, oh, od, ory);
+          V3.outWalls.setColorAt(owI++, owc);
+          setInst3(V3.outRoofs, orI, o.x, oy + oh - 0.1, o.y, ow, orh, od, ory);
+          V3.outRoofs.setColorAt(orI++, orc);
+          if (o.kind === 'brew') {
+            const ca = Math.cos(o.angle || 0), sa = Math.sin(o.angle || 0);
+            const cx = o.x + ca * (ow * 0.26) - sa * (-od * 0.2), cz = o.y + sa * (ow * 0.26) + ca * (-od * 0.2);
+            if (bcI < 240) setInst(V3.brewChim, bcI++, cx, oy + oh + 2.2, cz, 1, ory);
+            brewSmokes.push([cx, oy + oh + 6.4, cz, 0.95]);
+            // Two oak barrels outside the brewhouse door
+            for (const side of [-1.35, 1.35]) {
+              if (brI >= 480) break;
+              const bx = o.x + ca * side - sa * (-od * 0.5 - 1.35), bz = o.y + sa * side + ca * (-od * 0.5 - 1.35);
+              setInst(V3.barrels, brI++, bx, gh(bx, bz) + 1.0, bz, 1, ory);
+            }
+          }
+        }
+        if (lay.fence && lay.fence.length === 4) {
+          const [p0, p1, p2, p3] = lay.fence, gate = lay.gate;
+          const addSeg = (a, b) => {
+            if (fnI >= 2400) return;
+            const len = Math.hypot(b.x - a.x, b.y - a.y); if (len < 0.8) return;
+            const mx = (a.x + b.x) * 0.5, mz = (a.y + b.y) * 0.5, fy = Math.atan2(b.y - a.y, b.x - a.x);
+            setInst3(V3.fences, fnI++, mx, gh(mx, mz) + 1.0, mz, len, 2.0, 0.55, -fy);
+          };
+          addSeg(p1, p2); addSeg(p2, p3); addSeg(p3, p0);
+          if (gate) {
+            const dx = p1.x - p0.x, dy = p1.y - p0.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, gap = Math.min(2.2, l * 0.22);
+            const gL = { x: gate.x - ux * gap, y: gate.y - uy * gap }, gR = { x: gate.x + ux * gap, y: gate.y + uy * gap };
+            addSeg(p0, gL); addSeg(gR, p1);
+            for (const gp of [gL, gR]) if (fnI < 2400) setInst3(V3.fences, fnI++, gp.x, gh(gp.x, gp.y) + 1.4, gp.y, 0.8, 2.8, 0.8, 0);
+          } else addSeg(p0, p1);
+        }
+      }
+    }
+  };
   for (const g of W0.groups) {
     if (!g.home) continue;
     const fill = hsl3(g.hue, C.dark ? -4 : 14), roofC = hsl3(g.hue, C.dark ? -20 : -14);
-    for (const hh of g.houses) { if (h >= 900) break; const y = gh(hh.x, hh.y); if (hh.ruined) { setInst(V3.houses, h, hh.x, y + 2, hh.y, 1, -(hh.angle ?? Math.atan2(g.plan?.uy || 0, g.plan?.ux || 1)), 0.45); V3.houses.setColorAt(h, hexOf(rgba(C.muted, 1))); setInst(V3.roofs, h, hh.x, -50, hh.y, 0.01); h++; continue; } setInst(V3.houses, h, hh.x, y + 4, hh.y, 1, -(hh.angle ?? Math.atan2(g.plan?.uy || 0, g.plan?.ux || 1))); V3.houses.setColorAt(h, hh.earth ? hexOf("#a7926e") : fill); setInst(V3.roofs, h, hh.x, y + 11.4, hh.y, 1, -(hh.angle ?? Math.atan2(g.plan?.uy || 0, g.plan?.ux || 1))); V3.roofs.setColorAt(h, roofC); h++; }
+    for (const hh of g.houses) addHouse3D(hh, g, fill, roofC);
     if (g.workshop && b < 80) { const w = g.workshop, y = gh(w.x, w.y); setInst(V3.big, b, w.x, y + 5, w.y, 1, -(w.angle || 0)); V3.big.setColorAt(b, roofC); setInst(V3.chim, b, w.x + 5 * Math.cos(w.angle || 0), y + 13, w.y + 5 * Math.sin(w.angle || 0)); b++; }
     if (g.granary && s < 80) { const w = g.granary, y = gh(w.x, w.y); setInst(V3.silos, s, w.x, y + 5.5, w.y, 1, -(w.angle || 0)); V3.silos.setColorAt(s, fill); s++; }
     if (g.shrine && sp < 80) { const w = g.shrine, y = gh(w.x, w.y), f = W0.faiths && W0.faiths[g.faith]; setInst(V3.spires, sp, w.x, y + 11, w.y); V3.spires.setColorAt(sp, hsl3(f ? f.hue : g.hue, -4)); sp++; }
   }
-  for (const r of W0.ruins || []) for (const hh of r.houses) { if (h >= 900) break; const y = gh(hh.x, hh.y); setInst(V3.houses, h, hh.x, y + 2, hh.y, 1, hh.x, 0.45); V3.houses.setColorAt(h, hexOf(rgba(C.muted, 1)).clone()); setInst(V3.roofs, h, hh.x, y - 20, hh.y, 0.01); V3.roofs.setColorAt(h, hexOf(rgba(C.muted, 1)).clone()); h++; }
+  for (const r of W0.ruins || []) for (const hh of r.houses) addHouse3D({ ...hh, ruined: true }, null, collapseWallCol, collapseRoofCol);
+  V3.brewSmokes = brewSmokes;
   let si = 0, cr = 0;
-  const boxAt = (x, y, z, w, h, d, yaw = 0) => {
+  const siteTimber = new THREE.Color(0xd8b98a), sitePatch = new THREE.Color(0xe8cd92);
+  const boxAt = (x, y, z, w, h0, d, yaw = 0, col = siteTimber) => {
     if (si >= V3.sites.instanceMatrix.count) return;
-    const o = V3.dummy; o.position.set(x, y, z); o.rotation.set(0, -yaw, 0); o.scale.set(w, h, d); o.updateMatrix();
-    V3.sites.setMatrixAt(si++, o.matrix);
+    const o = V3.dummy; o.position.set(x, y, z); o.rotation.set(0, -yaw, 0); o.scale.set(w, h0, d); o.updateMatrix();
+    V3.sites.setMatrixAt(si, o.matrix);
+    V3.sites.setColorAt(si++, col);
   };
   const season = SIM.seasonOf(W0.tick, W0.climate), sh = [0, 0.35, 0.85, 1.1][season], ccol = season === 3 ? hexOf(C.dark ? '#b9963c' : '#d9b04a').clone() : hexOf(C.dark ? '#4f7a36' : '#7eae4e').clone();
   for (const g of W0.groups) {
@@ -228,6 +390,7 @@ function rebuildStatic(W0, now) {
     if (st && st.kind !== 'field' && st.kind !== 'palisade') {
       const y = gh(st.x, st.y), angle = st.angle || 0;
       const { width, depth } = st.footprint || { width: 10, depth: 10 };
+      const targetH = st.hid && (g.houses || []).find(x => x.id === st.hid);
       if (st.kind === 'bridge' && st.approaches) {
         const [a, b] = st.approaches;
         for (const p of [a, b]) boxAt(p.x, gh(p.x, p.y) + 0.4, p.y, 6, 0.8, 10);
@@ -239,13 +402,53 @@ function rebuildStatic(W0, now) {
           }
           if (st.phase === 'deck') boxAt(mid, top, a.y, Math.abs(b.x - a.x) * (0.3 + 0.7 * (st.prog / st.need - .68) / .32), 1.2, 9);
         }
+      } else if (st.kind === 'mend' && targetH) {
+        // scaffolding poles around walls + fresh timber patch on the roof
+        const fp = houseFootprint(targetH), ha = houseAngle2D(targetH, g), hy = gh(targetH.x, targetH.y);
+        const kh = targetH.kind === 'hall' ? 9.5 : targetH.kind === 'hut' ? 2.8 : 6.2;
+        for (const dx of [-fp.width * 0.56, fp.width * 0.56]) for (const dz of [-fp.depth * 0.4, fp.depth * 0.4]) {
+          const px0 = targetH.x + dx * Math.cos(ha) - dz * Math.sin(ha), pz0 = targetH.y + dx * Math.sin(ha) + dz * Math.cos(ha);
+          boxAt(px0, gh(px0, pz0) + kh * 0.5, pz0, 0.55, kh, 0.55, ha);
+        }
+        boxAt(targetH.x, hy + kh + 2.2, targetH.y, fp.width * 0.55, 0.7, fp.depth * 0.45, ha, sitePatch);
+      } else if (st.kind === 'extend' && targetH) {
+        // timber frame for the extension behind the back gable
+        const fp = houseFootprint(targetH), ha = houseAngle2D(targetH, g), bd = yardBackDir(targetH);
+        const ex = targetH.x + bd.x * (fp.depth / 2 + 2), ez = targetH.y + bd.y * (fp.depth / 2 + 2), ey = gh(ex, ez);
+        const eh = targetH.kind === 'hall' ? 8.5 : targetH.kind === 'long' ? 4.8 : 5.8;
+        boxAt(ex, ey + 0.2, ez, fp.width, 0.4, 4, ha);
+        for (const dx of [-fp.width * 0.44, fp.width * 0.44]) for (const dz of [-1.6, 1.6]) {
+          const px0 = ex + dx * Math.cos(ha) - dz * Math.sin(ha), pz0 = ez + dx * Math.sin(ha) + dz * Math.cos(ha);
+          boxAt(px0, gh(px0, pz0) + eh * 0.5, pz0, 0.7, eh, 0.7, ha);
+        }
+        if (st.phase === 'roof' || st.phase === 'finish') boxAt(ex, ey + eh, ez, fp.width, 0.8, 4.2, ha, sitePatch);
+      } else if (st.kind === 'rebuild' && targetH) {
+        // new log frame rising right beside the old house
+        const bd = yardBackDir(targetH), side = { x: -bd.y, y: bd.x }, dir = ((targetH.gen || 0) + 1) % 2 ? 3.5 : -3.5;
+        const rx0 = targetH.x + side.x * dir, rz0 = targetH.y + side.y * dir, ry0 = gh(rx0, rz0), ha = houseAngle2D(targetH, g);
+        const fh = st.hk === 'hall' ? 9.2 : st.hk === 'hut' ? 2.4 : 6.0;
+        boxAt(rx0, ry0 + 0.2, rz0, width, 0.4, depth, ha);
+        for (const dx of [-width * 0.44, width * 0.44]) for (const dz of [-depth * 0.44, depth * 0.44]) {
+          const px0 = rx0 + dx * Math.cos(ha) - dz * Math.sin(ha), pz0 = rz0 + dx * Math.sin(ha) + dz * Math.cos(ha);
+          boxAt(px0, gh(px0, pz0) + fh * 0.5, pz0, 0.8, fh, 0.8, ha);
+        }
+        if (st.phase === 'roof' || st.phase === 'finish') boxAt(rx0, ry0 + fh, rz0, width, 0.9, depth, ha, sitePatch);
+      } else if (st.kind === 'yardOut' && targetH && typeof SIM.yardLayout === 'function') {
+        const lay = SIM.yardLayout({ ...targetH, out: { ...(targetH.out || {}), [st.part]: 1 } });
+        const ob = lay && lay.out.find(o => o.kind === st.part);
+        if (ob) {
+          const oy = gh(ob.x, ob.y);
+          boxAt(ob.x, oy + 0.2, ob.y, ob.width, 0.4, ob.depth, ob.angle || 0);
+          boxAt(ob.x, oy + 1.8, ob.y, ob.width * 0.85, 3.0, ob.depth * 0.85, ob.angle || 0, sitePatch);
+        }
       } else {
+        const fh = st.kind === 'house' && st.hk === 'hall' ? 9.2 : st.kind === 'house' && st.hk === 'hut' ? 2.4 : 6.0;
         boxAt(st.x, y + 0.16, st.y, width, .32, depth, angle);
         if (st.phase === 'frame' || st.phase === 'roof') for (const dx of [-width * .43, width * .43]) for (const dz of [-depth * .43, depth * .43]) {
           const x = st.x + dx * Math.cos(angle) - dz * Math.sin(angle), z = st.y + dx * Math.sin(angle) + dz * Math.cos(angle);
-          boxAt(x, gh(x, z) + 3, z, .8, 6, .8, angle);
+          boxAt(x, gh(x, z) + fh * 0.5, z, .8, fh, .8, angle);
         }
-        if (st.phase === 'roof') boxAt(st.x, y + 6, st.y, width, .8, depth, angle);
+        if (st.phase === 'roof') boxAt(st.x, y + fh, st.y, width, .8, depth, angle, sitePatch);
         if (st.phase === 'lining' || st.phase === 'finish') boxAt(st.x, y + .9, st.y, width, 1.8, depth, angle);
         if (st.delivered?.wood) boxAt(st.x + width * .8, y + .6, st.y, 2.5, 1.2, 5);
       }
@@ -263,7 +466,7 @@ function rebuildStatic(W0, now) {
   V3.bridges.count = bi; V3.rails.count = ri; V3.bridges.instanceMatrix.needsUpdate = true; V3.rails.instanceMatrix.needsUpdate = true;
   V3.water.material.color.set(W0.frozen ? (C.dark ? 0xb8c8d4 : 0xe4eef4) : 0x6fa8c8); V3.water.material.opacity = W0.frozen ? 0.96 : 0.93;
   for (const [m, c] of [[V3.sites, si], [V3.crops, cr]]) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
-  for (const [m, c] of [[V3.houses, h], [V3.roofs, h], [V3.big, b], [V3.chim, b], [V3.silos, s], [V3.spires, sp]]) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  for (const [m, c] of [[V3.houses, h], [V3.roofX, rxI], [V3.roofZ, rzI], [V3.hallRidge, hrI], [V3.outWalls, owI], [V3.outRoofs, orI], [V3.brewChim, bcI], [V3.barrels, brI], [V3.fences, fnI], [V3.big, b], [V3.chim, b], [V3.silos, s], [V3.spires, sp]]) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   updatePalisades3D(W0);
 }
 function updatePalisades3D(W0) {
@@ -340,10 +543,11 @@ function render3D(now) {
   for (const g of W0.groups) {
     if (!g.home) continue;
     const chimneys = [];
-    if (winter) for (const hh of g.houses.slice(0, 6)) chimneys.push([hh.x, gh(hh.x, hh.y) + 15, hh.y, 0.8]);
+    if (winter) for (const hh of g.houses.slice(0, 6)) { if (hh.ruined) continue; const kh = hh.kind === 'hall' ? 19 : hh.kind === 'hut' ? 7 : 13; chimneys.push([hh.x, gh(hh.x, hh.y) + kh, hh.y, hh.kind === 'hall' ? 1.0 : 0.8]); }
     if (g.workshop && g.members.some(id => { const m = W0._a.get(id); return m && m.job === 'craft'; })) chimneys.push([g.workshop.x + 5 * Math.cos(g.workshop.angle || 0), gh(g.workshop.x, g.workshop.y) + 18, g.workshop.y + 5 * Math.sin(g.workshop.angle || 0), 1.2]);
     for (const [x, y, z, k] of chimneys) for (let i = 0; i < 3 && sm < 360; i++) { const p = (tt + i / 3 + x * 0.013) % 1; setInst(V3.smoke, sm++, x + p * 5, y + p * 20, z + p * 2, k * (0.5 + p * 1.3)); }
   }
+  for (const [x, y, z, k] of V3.brewSmokes || []) for (let i = 0; i < 3 && sm < 360; i++) { const p = (tt + i / 3 + x * 0.019) % 1; setInst(V3.smoke, sm++, x + p * 4, y + p * 16, z + p * 1.8, k * (0.45 + p * 1.1)); }
   { let hb = 0, sl = 0;
     for (const b of W0.boats || []) {
       const p = boatPos(b, W0.tick); if (!p || hb >= 30) continue;
