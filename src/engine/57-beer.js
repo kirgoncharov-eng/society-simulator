@@ -46,7 +46,7 @@ function brew(S, g, guests, kind, payer) {
 // what beer does at a gathering: warmth, sometimes peace, sometimes a fight
 // keep: people a fight must not touch (the bride and groom at their own wedding)
 function beerAt(S, g, guests, kind, payer, ev, keep) {
-  guests = guests.filter(a => a && !a._removing && S._a.has(a.id));
+  guests = guests.filter(a => a && !a._removing && S._a.has(a.id) && !S._beerDeaths?.has(a));
   const ok = brew(S, g, guests, kind, payer); if (!ok) return null;
   const B = beerStats(S), gs = guests.filter(a => a && a.age >= 16);
   for (let i = 0; i < gs.length; i++) { const a = gs[i], b = gs[(i + 1) % gs.length]; if (a !== b) { bump(a, b, 0.02); bump(b, a, 0.02); } }
@@ -73,9 +73,7 @@ function beerAt(S, g, guests, kind, payer, ev, keep) {
 }
 function brawl(S, g, a, b, x, kind, ev) {
   const B = beerStats(S); B.brawls++;
-  // a killing only at the harvest feast: weddings, wakes and house-raisings happen in the middle of other work of the
-  // world (a wedding, a death, a building), where a death would leave that work half done
-  const kill = kind === 'feast' && a.ambition > 0.6 && rnd(S) < 0.07;
+  const kill = a.ambition > 0.6 && rnd(S) < 0.07;
   const old = x && x[3] ? `старая ссора: ${b.name} ${x[3]}` : 'слово за слово';
   const cause = x && x[5] && eventById(S, x[5]) ? [x[5]] : ev ? [ev] : undefined;
   const what = kill ? `в хмельной драке убивает ${nameCase(b, 'accusative')}` : `затевает хмельную драку с ${nameCase(b, 'instrumental')}`;
@@ -88,12 +86,20 @@ function brawl(S, g, a, b, x, kind, ev) {
     for (const o of kinOf(S, b)) if (!o.feud || o.feud.done) { o.feud = { g: a.group || 0, gname: g.name, L: a.id, Lname: a.name, t: S.tick, v: b.name, rel: o.mother === b.id || o.father === b.id ? (b.sex === 'f' ? 'мать' : 'отца') : 'родича', personal: a.id, ev: cite(S, e.id) }; bio(S, o, 'feud', `${a.name} убивает ${nameCase(b, 'accusative')} в пьяной драке. ${o.name} клянётся отомстить`, e.id); }
     bio(S, a, 'murder', `В хмельной драке убивает ${nameCase(b, 'accusative')}`, e.id);
     S.stats.murders = (S.stats.murders || 0) + 1; B.kills++;
-    removeAgent(S, b, 'killed');
+    // Feasts run inside construction, marriage and funerals. Commit casualties after the day's work.
+    (S._beerDeaths ||= new Set()).add(b);
   } else {
     b.energy = Math.max(0.1, b.energy - 0.3);
     bio(S, b, 'brawl', `${a.name} избивает ${fem(b, 'его', 'её')} в хмельной драке на пиру`, e.id);
     bond(S, b, a, 'enemy', 'избил на пиру', 0.5, false, e.id);
   }
+}
+function resolveBeerDeaths(S) {
+  const casualties = S._beerDeaths;
+  if (!casualties) return;
+  // A funeral can add another casualty to the same set.
+  for (const a of casualties) removeAgent(S, a, 'killed');
+  delete S._beerDeaths;
 }
 // once a month: brewers sell beer to whoever has food to spare
 function beerMonth(S, g, mem) {
