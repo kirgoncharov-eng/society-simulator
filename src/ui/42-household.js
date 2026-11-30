@@ -49,11 +49,31 @@ function yardDebts(v) {
   for (const d of v.obliged) out.push(`${esc(d.name)} обязан ${nmc(d.nid, d.to, 'dative')}: ${esc(d.why)}${evLink(d.ev)}`);
   return out.length ? out : ['Никому не должны, и им никто не должен.'];
 }
+function yardHouse(v) {
+  const y = v.house && v.house.yard;
+  if (!y) return [];
+  const out = [];
+  const word = y.word ? y.word[0].toUpperCase() + y.word.slice(1) : 'Дом';
+  const yardYr = y.yard0 !== undefined ? `двор стоит с г.${Math.floor(y.yard0 / 360)}` : '';
+  out.push(`${esc(word)}${yardYr ? ` — ${yardYr}` : ''}`);
+  const genNum = (y.gen || 0) + 1;
+  const builtYr = y.built !== undefined ? `, с г.${Math.floor(y.built / 360)}` : '';
+  const byTxt = y.builder ? `; поставил ${esc(y.builder)}` : '';
+  out.push(`${genNum === 1 ? 'Первый дом на дворе' : `${genNum}-й дом на этом дворе`}${builtYr}${byTxt}`);
+  if (y.rot) out.push('<b style="color:var(--red)">Дом прогнил</b> — пора на перестройку');
+  else if (y.worn) out.push('Дом обветшал — скоро понадобится починка');
+  if (y.ext) out.push(`Пристроено: ${y.ext} ${y.ext === 1 ? 'прируб' : 'прируба'}`);
+  if (y.out && y.out.length) out.push(`Во дворе: ${esc(y.out.join(', '))}`);
+  if (y.parentYard) out.push('Стоит во дворе родителей (общий выход на улицу)');
+  return out;
+}
 function yardHtml(a) {
   const v = SIM.householdView(S, a.id);
   if (!v || !v.village) return '';
   const li = xs => xs.map(x => `<li>${x}</li>`).join('');
+  const yh = yardHouse(v);
   return `<div class="yard"><b>Двор</b>
+    ${yh.length ? `<p class="yard-q">Дом и двор</p><ul>${li(yh)}</ul>` : ''}
     <p class="yard-q">Чьё поле</p><ul>${li(yardFields(v))}</ul>
     <p class="yard-q">Кому отдают часть урожая</p><ul>${li(yardTake(v))}</ul>
     <p class="yard-q">К кому идут судиться</p><ul><li>${yardCourt(v)}</li></ul>
