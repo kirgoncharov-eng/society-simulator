@@ -15,7 +15,7 @@ function houseLife(h) { const base = h.earth && (h.kind || 'house') === 'house' 
 function yardStats(S) { return S.stats.yard || (S.stats.yard = { rebuild: 0, collapse: 0, mend: 0, extend: 0, store: 0, barn: 0, fence: 0, hall: 0, inYard: 0, upgrade: 0, downgrade: 0, split: 0 }); }
 // the household: its members, the children under 15 who live with them, their wealth
 function hhSize(ms, kidsBy) { let n = ms.length; for (const m of ms) n += kidsBy.get(m.id) || 0; return n; }
-const hhWealth = ms => ms.reduce((s, m) => s + Math.max(0, m.wealth || 0) + GOAT_VALUE * (m.herd || 0), 0); // Б2: cattle is wealth
+const hhWealth = ms => ms.reduce((s, m) => s + Math.max(0, m.wealth || 0) + 0.5 * GOAT_VALUE * (m.herd || 0), 0); // Б2: cattle is wealth, though a house is built from what is at hand, not from the herd
 // which house this family would build now
 // wealth is measured against the village: rich is half again the middle household, poor is under half of it
 function kindFor(S, g, ms, kidsBy, mid) {
@@ -87,7 +87,7 @@ function yardsMonth(S, g, fam) {
     else if (wr >= 1.5 && !(h.out && h.out.store)) todo.push({ kind: 'yardOut', part: 'store', hid: h.id, ...YARD_OUT.store });
     // Б3а: a wealthy yard in a village of fields with grain to spare sets up a brewhouse, one for every forty people
     else if (wr >= 1.5 && !(h.out && h.out.brew) && g.members.length >= 12 && g.fields.length >= 4 && (g.grain || 0) >= g.members.length && brews < 1 + Math.floor(g.members.length / 40) && ms.some(m => m.sex === 'f' && m.age >= 16)) { todo.push({ kind: 'yardOut', part: 'brew', hid: h.id, ...YARD_OUT.brew }); brews++; }
-    else if (hhHerd(ms) >= 4 && h.kind !== 'long' && h.kind !== 'hall' && !(h.out && h.out.barn)) todo.push({ kind: 'yardOut', part: 'barn', hid: h.id, ...YARD_OUT.barn });
+    else if (hhHerd(ms) >= 4 && h.kind !== 'long' && h.kind !== 'hall' && !(h.out && h.out.barn) && g.barns < (g.goats || 0) / 6) todo.push({ kind: 'yardOut', part: 'barn', hid: h.id, ...YARD_OUT.barn });
     else if (g.land === 'private' && !(h.out && h.out.fence)) todo.push({ kind: 'yardOut', part: 'fence', hid: h.id, ...YARD_OUT.fence });
   }
   g.yardTodo = todo.slice(0, 6);
@@ -139,6 +139,8 @@ function yardSpot(S, g, ph, hk) {
   p.prog = 0; return p;
 }
 function yardSite(S, g, urgent, season) {
+  // an old house is not left to rot while timber for a bigger one is gathered: it is rebuilt as a cottage
+  if (urgent) for (const x of g.yardTodo || []) if (x.urgent && x.kind === 'rebuild' && !x.hall && (x.hk === 'long' || x.hk === 'hall') && g.wood < x.wood) Object.assign(x, { hk: 'house', wood: HOUSE_KIND.house.wood, need: HOUSE_KIND.house.need });
   const t = (g.yardTodo || []).find(x => !!x.urgent === urgent && g.wood >= x.wood);
   if (!t || !buildAllowed(S, g, t, season, buildingPhases(t.kind)?.[0][0])) return null;
   const h = houseOf(g, t.hid); if (!h || h.ruined) { g.yardTodo = g.yardTodo.filter(x => x !== t); return null; }
