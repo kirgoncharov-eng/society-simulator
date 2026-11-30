@@ -82,8 +82,16 @@ function finishSite(S, g) {
   if (st.kind === 'house') {
     g.houses.push({ ...placedSite(st), built: S.tick, ...(st.earth ? { earth: true } : {}) });
     yardFinish(S, g, st);
+    if (st.wattles) {
+      g.wattleHomes = (g.wattleHomes || 0) + 1;
+      S.stats.wattleHomes = (S.stats.wattleHomes || 0) + 1;
+      if (g.wattleHomes === 1) note(S, 'house', `В «${g.name}» ставят мазанку из хвороста и земли`, st.x, st.y, g.hue, {
+        why: 'Брёвен для сруба не хватило. Часть хвороста оставили на плетёный каркас, стены обмазали землёй.',
+        gs: [g.id], who: st.forH ? [st.forH] : undefined, causes: g.forestCut ? [g.forestCut] : undefined
+      });
+    }
     const k = g.houses.length;
-    if (k === 5 || k === 10 || k === 15) log(S, 'milestone', `Поселение «${g.name}» разрастается до ${k} домов`, g.home.x, g.home.y, g.hue, { why: `В деревне ${g.members.length} человек, под крышей могут зимовать ${k * 4}. Для последнего дома строители принесли ${st.materials?.wood ?? 6} заготовок дерева и отработали на площадке.`, gs: [g.id] });
+    if (k === 5 || k === 10 || k === 15) log(S, 'milestone', `Поселение «${g.name}» разрастается до ${k} домов`, g.home.x, g.home.y, g.hue, { why: `В деревне ${g.members.length} человек, под крышей могут зимовать ${k * 4}. ${st.wattles ? 'Последний дом сплели из хвороста и обмазали землёй.' : `Для последнего дома строители принесли ${st.materials?.wood ?? 6} заготовок дерева и отработали на площадке.`}`, gs: [g.id] });
   } else if (st.kind === 'workshop') {
     addBuilding(S, g, st);
     const first = !S.firstWorkshop; S.firstWorkshop = true;

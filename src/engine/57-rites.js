@@ -24,7 +24,7 @@ function weddingFeast(S, f, m, wev) {
   gathering(S, 'wedding', h.x, h.y, 3, g.id);
   S.stats.weddings = (S.stats.weddings || 0) + 1;
   const L = S._a.get(g.leader), notable = L && (L === m || L === f || kin(L, m) || kin(L, f));
-  beerAt(S, g, fk.concat(mk, [m, f]), 'wedding', m.wealth >= f.wealth ? m : f, wev); // Б3а: beer at the wedding feast
+  beerAt(S, g, fk.concat(mk, [m, f]), 'wedding', m.wealth >= f.wealth ? m : f, wev, [m, f]); // Б3а: beer at the wedding feast
   if (notable) log(S, 'rite', `Свадьба ${nameCase(m, 'genitive')} и ${nameCase(f, 'genitive')} в «${g.name}»: пир у дома ${nameCase(m, 'genitive')}`, h.x, h.y, g.hue, { rite: 'wedding', why: sent([L === m || L === f ? 'женится сам вождь' : `${kin(L, m) ? m.name : f.name} — родня вождя ${nameCase(L, 'genitive')}`, `на пир уходит ${qty(cost, 'food')}`, 'роды жениха и невесты теперь ближе друг к другу']), who: [m.id, f.id, L.id], gs: [g.id], causes: wev ? [wev] : undefined });
 }
 // a funeral: kin walk to the burial ground; the grave stays; the leader's funeral is the whole village's

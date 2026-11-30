@@ -89,7 +89,11 @@ function shock(S, kind) {
     for (const a of ids) for (const b of ids) if (a !== b) a.trust[b.id] = 0.4;
     log(S, 'shock', `С ${side === 0 ? 'востока' : 'запада'} приходят 15 чужаков со своими нормами`, side === 0 ? 960 : 40, 500, 0, { why: 'Их понятие справедливости противоположно здешнему, они рвутся к власти и держатся друг друга. Скорее всего, они сплотятся в свою общину и начнут спорить за землю и добычу.', who: ids.map(a => a.id) });
   }
-  if (kind === 'decap' && big[0]) removeAgent(S, S._a.get(big[0].leader), 'vanish');
+  if (kind === 'decap' && big[0]) {
+    removeAgent(S, S._a.get(big[0].leader), 'vanish');
+    // A shock can trigger a wake outside step(), before the next snapshot.
+    resolveBeerDeaths(S);
+  }
   if (kind === 'rumor' && big[1]) {
     const A = big[0], B = big[1], LA = S._a.get(A.leader), LB = S._a.get(B.leader);
     bump(LA, LB, -0.6); bump(LB, LA, -0.6);
@@ -122,5 +126,5 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, FOREST_STAGE, forestPlot, clearanceOf, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 

@@ -103,4 +103,38 @@ const arrived = SIM.prepareDay(shortTrip);
 assert.equal(arrived.end._a.get(far.id).relocation, undefined);
 assert.deepEqual(arrived.plans.get(far.id).destination, { x: 610, y: 410 });
 
-console.log('clock: winter ford, closed crossing, bridge, 14:37 restore, day batches and multi-day trip passed');
+// Force a fatal fight at the leader's wake, triggered by a shock between daily steps.
+{
+  const world = SIM.newWorld(5000);
+  for (let day = 0; day < 10; day++) SIM.step(world);
+  const group = world.groups.slice().sort((a, b) => b.members.length - a.members.length)[0];
+  const leader = world._a.get(group.leader);
+  const guests = group.members.filter(id => id !== leader.id).map(id => world._a.get(id));
+  assert.ok(group.home && guests.length >= 4);
+  group.cemetery ||= { ...group.home, graves: 0 };
+  group.treasury = group.grain = 500;
+  leader.age = 45;
+  for (const guest of guests) {
+    Object.assign(guest, { age: 30, sex: 'm', ambition: 0.9, coop: 0.1, wealth: 30, grainW: 10 });
+  }
+  const [attacker, victim] = guests;
+  attacker.bonds = { [victim.id]: ['enemy', 0, 0.9, 'ссора'] };
+  world.rng = 63; // the quarrel at this wake turns fatal
+  const killed = world.stats.killed || 0;
+
+  SIM.shock(world, 'decap');
+
+  assert.equal(world.stats.beer.kills, 1, 'Expected one fatal fight at the wake');
+  assert.equal(world.events.find(e => e.type === 'brawl')?.who[1], victim.id);
+  const reloaded = copy(world);
+  for (const state of [world, reloaded]) {
+    assert.ok(!state._a.has(victim.id), 'The fatal fight left its victim alive');
+    assert.ok(!state._g.get(group.id).members.includes(victim.id));
+    assert.equal(state.stats.killed, killed + 1);
+  }
+  const after = SIM.prepareDay(reloaded).end;
+  SIM.step(world);
+  assert.equal(SIM.serialize(world), SIM.serialize(after), 'A reload after shock changed the following day');
+}
+
+console.log('clock: winter ford, closed crossing, bridge, 14:37 restore, day batches, multi-day trip and wake after shock passed');

@@ -22,6 +22,16 @@
   --shadow:0 16px 40px rgba(3,8,16,.58);
   --frame-inset:inset 0 0 0 3px rgba(13,21,33,.55),inset 0 0 0 4px rgba(218,178,106,.13);
 }
+:root[data-theme=light]{
+  color-scheme:light;
+  --bg:#f6f1e6;--ink:#1d211f;--muted:#5b615d;--plate:#dbe7ee;--rule:#cfc6b4;--red:#bd362c;--slate:#2f6b88;--panel:#ede6d8;
+  --teal:#2b7f9e;--sage:#3d864c;
+  --brass:#a87a2a;--brass-hi:#7d5514;--brass-ink:#fcf9f1;
+  --brass-line:rgba(136,96,28,.30);--brass-line-hi:rgba(136,96,28,.62);
+  --glass:rgba(246,241,230,.90);--card-bg:rgba(250,246,238,.95);--soft:rgba(232,223,205,.82);--hover:rgba(220,209,188,.92);
+  --shadow:0 12px 30px rgba(28,36,42,.16);
+  --frame-inset:inset 0 0 0 3px rgba(246,241,230,.65),inset 0 0 0 4px rgba(136,96,28,.16);
+}
 *{box-sizing:border-box;min-width:0}
 html{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
@@ -1030,7 +1040,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm46', date: '2026-11-30', note: 'дрова, очаги, вырубки и смена поколений леса' };
+const MODEL = { v: 'm47', date: '2026-11-30', note: 'дрова, очаги, вырубки и смена поколений леса' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -1732,7 +1742,7 @@ function join(S, a, g, boss) {
   if (!S._g.has(g.id)) return;
   if (g.home && pg !== g.id && !within(a.x - g.home.x, a.y - g.home.y, pg ? 1 : 55)) a.relocation = true;
   a.group = g.id; a.boss = boss && S._a.has(boss) ? boss : g.leader; a.role = 'member';
-  a.joined = S.tick; a.res *= 0.3; g.members.push(a.id);
+  a.joined = S.tick; a.res *= 0.3; g.members.push(a.id); herdJoin(g, a);
 }
 
 function leave(S, a, why) {
@@ -1746,6 +1756,7 @@ function leave(S, a, why) {
     for (const f of g.fields) if (f.owner === a.id) f.owner = hs.length ? hs[i++ % hs.length].id : (g.leader !== a.id ? g.leader : null);
     if (hs.length > 1 && i > 1) yardStats(S).split++;
   }
+  herdLeave(g, a); // Б2: the cattle goes with its owner
   a.group = null; a.boss = null; a.role = null;
   if (!g) return;
   g.members = g.members.filter(id => id !== a.id);
@@ -1795,11 +1806,13 @@ function createGroup(S, L, others, parent) {
   if (P && P.members.length) {
     const fr = Math.min(0.5, (others.length + 1) / P.members.length);
     for (const k of ['treasury', 'tools', 'wood', 'stone']) { const v = (P[k] || 0) * fr; P[k] = (P[k] || 0) - v; g[k] = (g[k] || 0) + v; }
-    if (P.goats > 3) { const k = Math.floor(P.goats * fr); P.goats -= k; g.goats = (g.goats || 0) + k; }
+    // Б2: people take their own cattle with them (join); of the common herd the new village takes its share
+    const pool = P.herdInit ? Math.max(0, P.herdC || 0) : P.goats || 0;
+    if (pool > 3) { const k = Math.floor(pool * fr); P.goats -= k; if (P.herdInit) P.herdC -= k; g.goats = (g.goats || 0) + k; }
   }
   const prevG = L.group;
   if (L.group) leave(S, L, 'move');
-  L.group = g.id; L.role = 'leader'; L.boss = null; L.joined = S.tick; L.res = 0; g.members.push(L.id);
+  L.group = g.id; L.role = 'leader'; L.boss = null; L.joined = S.tick; L.res = 0; g.members.push(L.id); herdJoin(g, L);
   g.foundLin = linOf(S, L); // the first-comers' line: the village's senior line (precedence, Fox & Sather 1996)
   if (S.tick > 0 && others.length >= 2) { L.bioL = g.id; bio(S, L, parent ? 'schism' : 'found', parent ? `Уходит из «${groupName(S, parent)}» и основывает «${g.name}», за ${L.sex === 'f' ? 'ней' : 'ним'} идут ${others.length}` : `Основывает «${g.name}»`); }
   for (const o of others) { if (o.id !== L.id && S._a.has(o.id)) join(S, o, g, L.id); }
@@ -2288,7 +2301,7 @@ function nearestForest(S, p, g, fuel = false) {
     if (S.wood[c] <= 0.25 || (fuel ? stage < FOREST.scrub : stage !== FOREST.mature)) continue;
     const x = (c % N) * CS + 10, y = Math.floor(c / N) * CS + 10;
     const distance = (x - p.x) ** 2 + (y - p.y) ** 2;
-    if (distance >= nearest || !usable(S, c, g) || (g && !reach(S, p.x, p.y, x, y))) continue;
+    if (distance >= nearest || S.occ[c] || !usable(S, c, g) || (g && !reach(S, p.x, p.y, x, y))) continue;
     best = c; nearest = distance;
   }
   return best;
@@ -2377,8 +2390,16 @@ function finishSite(S, g) {
   if (st.kind === 'house') {
     g.houses.push({ ...placedSite(st), built: S.tick, ...(st.earth ? { earth: true } : {}) });
     yardFinish(S, g, st);
+    if (st.wattles) {
+      g.wattleHomes = (g.wattleHomes || 0) + 1;
+      S.stats.wattleHomes = (S.stats.wattleHomes || 0) + 1;
+      if (g.wattleHomes === 1) note(S, 'house', `В «${g.name}» ставят мазанку из хвороста и земли`, st.x, st.y, g.hue, {
+        why: 'Брёвен для сруба не хватило. Часть хвороста оставили на плетёный каркас, стены обмазали землёй.',
+        gs: [g.id], who: st.forH ? [st.forH] : undefined, causes: g.forestCut ? [g.forestCut] : undefined
+      });
+    }
     const k = g.houses.length;
-    if (k === 5 || k === 10 || k === 15) log(S, 'milestone', `Поселение «${g.name}» разрастается до ${k} домов`, g.home.x, g.home.y, g.hue, { why: `В деревне ${g.members.length} человек, под крышей могут зимовать ${k * 4}. Для последнего дома строители принесли ${st.materials?.wood ?? 6} заготовок дерева и отработали на площадке.`, gs: [g.id] });
+    if (k === 5 || k === 10 || k === 15) log(S, 'milestone', `Поселение «${g.name}» разрастается до ${k} домов`, g.home.x, g.home.y, g.hue, { why: `В деревне ${g.members.length} человек, под крышей могут зимовать ${k * 4}. ${st.wattles ? 'Последний дом сплели из хвороста и обмазали землёй.' : `Для последнего дома строители принесли ${st.materials?.wood ?? 6} заготовок дерева и отработали на площадке.`}`, gs: [g.id] });
   } else if (st.kind === 'workshop') {
     addBuilding(S, g, st);
     const first = !S.firstWorkshop; S.firstWorkshop = true;
@@ -2816,18 +2837,20 @@ function buildWindow(S, g) {
   return (S.climate === 'north' ? 348 : 360) - day;
 }
 function beginSite(S, g, site, wood = site?.wood ?? BUILD_KINDS[site?.kind]?.wood ?? 0, stone = BUILD_KINDS[site?.kind]?.stone ?? 0) {
-  if (!site || g.site || g.wood < wood || (g.stone || 0) < stone) return false;
+  const wattles = site?.wattles || 0;
+  if (!site || g.site || g.wood < wood || (g.stone || 0) < stone || (g.fuel || 0) < wattles) return false;
   const phases = buildingPhases(site.kind);
   if (!buildAllowed(S, g, site, constructionSeason(S, g), phases?.[0][0])) return false;
   const K = BUILD_KINDS[site.hk] || BUILD_KINDS[site.kind];
   if (K?.window && buildWindow(S, g) < K.window) return false;
   if (wood) g.wood -= wood;
   if (stone) g.stone -= stone;
+  if (wattles) g.fuel -= wattles;
   if (K && !site.footprint) site.footprint = footprintOf(K);
   site.id = g.id + ':' + S.tick;
   site.started = S.tick;
   site.approvedBy = g.leader;
-  site.materials = { wood, stone };
+  site.materials = wattles ? { wood, stone, fuel: wattles } : { wood, stone };
   site.delivered = { wood: 0, stone: 0 };
   site.phase = buildingPhases(site.kind)?.[0][0];
   g.site = site;
@@ -2835,7 +2858,9 @@ function beginSite(S, g, site, wood = site?.wood ?? BUILD_KINDS[site?.kind]?.woo
 }
 function siteMaterial(site) {
   if (!site.materials || site.prog < site.need * buildingPhases(site.kind)[0][1]) return null;
-  return site.delivered.wood < site.materials.wood ? 'wood' : site.delivered.stone < site.materials.stone ? 'stone' : null;
+  if (site.delivered.wood < site.materials.wood) return 'wood';
+  if (site.delivered.stone < site.materials.stone) return 'stone';
+  return (site.delivered.fuel || 0) < (site.materials.fuel || 0) ? 'fuel' : null;
 }
 function nearSite(a, point, radius = 11) { return Math.hypot(a.x - point.x, a.y - point.y) < radius; }
 function siteTarget(g, worker) {
@@ -2859,7 +2884,7 @@ function workSite(S, g, worker, effort, season) {
       worker.siteTrip = { id: site.id, kind: material };
     } else {
       if (!nearSite(worker, site, 7)) return false;
-      site.delivered[material] = Math.min(site.materials[material], site.delivered[material] + CAP[material]);
+      site.delivered[material] = Math.min(site.materials[material], (site.delivered[material] || 0) + CAP[material]);
       worker.siteTrip = null;
       updateSitePhase(site);
     }
@@ -3034,7 +3059,7 @@ function forestMonth(S) {
 function forestTarget(S, g, fuel = false) {
   const key = fuel ? 'fuelCell' : 'woodCell', c = g[key];
   if (c == null) return null;
-  if (S.wood[c] > 0.25 && (fuel ? S.forest[c] >= FOREST.scrub : S.forest[c] === FOREST.mature)) return c;
+  if (!S.occ[c] && usable(S, c, g) && S.wood[c] > 0.25 && (fuel ? S.forest[c] >= FOREST.scrub : S.forest[c] === FOREST.mature)) return c;
   return g[key] = nearestForest(S, g.home, g, fuel);
 }
 /* Village hearths share firewood. Straw from harvest and dry dung can only partly replace it. */
@@ -3047,7 +3072,8 @@ function hearthDemand(S, g, winter = seasonOf(S.tick, S.climate) === 0) {
 function hearthDay(S, g, season) {
   if (!g.hearths) return;
   const winter = season === 0, use = hearthDemand(S, g, winter);
-  const wood = Math.min(g.fuel || 0, use);
+  const reserved = g.wattleNeed ? 1 : 0;
+  const wood = Math.min(Math.max(0, (g.fuel || 0) - reserved), use);
   g.fuel = (g.fuel || 0) - wood;
   if (!winter && g.goats) {
     const stock = g.dung || 0;
@@ -3083,6 +3109,12 @@ function hearthMonth(S) {
     g.fuelDays = 0;
   }
 }
+function beginEarthHouse(S, g) {
+  const wood = g.wood >= 1 ? 1 : 0, wattles = wood ? 0 : 1;
+  if (wattles && (!g.wattleNeed || (g.fuel || 0) < wattles)) return false;
+  const site = houseSpot(S, g);
+  return !!site && beginSite(S, g, { ...site, need: 90, earth: true, wattles, forH: g.yardNext?.head }, wood);
+}
 function timberShortage(S, g, needsTimber) {
   if (!needsTimber || g.woodCell != null || g.wood >= 5 || S.tick < (g.timberNews || 0)) return;
   // The nearest cut is a cause even if it was another village that felled it.
@@ -3096,7 +3128,7 @@ function timberShortage(S, g, needsTimber) {
   const cut = eventById(S, cause);
   g.timberNews = S.tick + 1080;
   log(S, 'forest', `В «${g.name}» строить не из чего`, g.home.x, g.home.y, g.hue, {
-    why: sent([cut ? `ближний лес вырубили в ${Math.floor(cut.t / 360)}-м году` : 'ближний лес сведён', 'запас брёвен иссяк, а молодые деревья ещё тонки', 'новые дома и починка ждут дерева']),
+    why: sent([cut ? `ближний лес вырубили в ${Math.floor(cut.t / 360)}-м году` : 'ближний лес сведён', 'запас брёвен иссяк, а молодые деревья ещё тонки', 'для новых срубов и починки нужны брёвна']),
     gs: [g.id], causes: [cause]
   });
 }
@@ -3154,14 +3186,15 @@ const JOBX = ['farm', 'wood', 'build', 'stone', 'craft', 'gather'];
 const jobSkill = (m, j) => m.skill * (1 + 0.6 * Math.min(1, (m.xp && m.xp[j]) || 0));
 function jobs(S, g, chooseSite = true) {
   const mem = g.members.map(id => S._a.get(id)), n = mem.length, season = seasonOf(S.tick, S.climate);
-  const cap = g.houses.filter(h => !h.ruined).length * 4;
+  const houseCount = livingHouses(g).length, cap = houseCount * 4;
   // a roof is one's own house or a place in a kinsman's (see households); before the first month, the old rule
   if (g.home && g.wantH !== undefined) for (const m of mem) m.shel = !!m.house;
   else mem.slice().sort((a, b) => (b.role === 'leader') - (a.role === 'leader') || b.status - a.status).forEach((m, i) => { m.shel = i < cap; });
   if (!g.home) { for (const m of mem) m.job = 'gather'; return; }
   const wantH = g.wantH !== undefined ? Math.max(1, g.wantH) : Math.ceil(n / 4), wantF = Math.max(1, Math.ceil(n / 2.2));
   if ((S.tick - monthDay(g)) % 90 === 0 || g.woodCell == null || S.wood[g.woodCell] <= 0.25) g.woodCell = nearestForest(S, g.home, g);
-  if (g.hearths) g.fuelCell = nearestForest(S, g.home, g, true);
+  g.wattleNeed = houseCount < wantH && g.wood < 1 && g.woodCell == null;
+  if (g.hearths || g.wattleNeed) g.fuelCell = nearestForest(S, g.home, g, true);
   if ((S.tick - monthDay(g)) % 360 === 0 || g.stoneDist === undefined) { const h = nearestHill(S, g.home, g); g.stoneCell = h.c; g.stoneDist = h.d; }
   const needWS = !g.workshop && g.stoneCell !== null && n >= 5 && g.houses.length >= 2;
   const needGR = !g.granary && g.treasury > n * 5 && n >= 4;
@@ -3183,10 +3216,8 @@ function jobs(S, g, chooseSite = true) {
     } else if (window >= bridge.window && !g.bridgeAt && n >= 8 && g.houses.length >= 3 && g.wood >= bridge.wood + bridge.spanWood && ((g.cross12 || 0) >= 10 || (g.drowned || 0) >= 1)
       && (site = placeBy(S, g, 'bridge')) && beginSite(S, g, site)) g.bridgeAt = -1;
     else if (buildingSeason !== 'frozen' && g.houses.length < wantH && (site = newHouseSite(S, g)) && beginSite(S, g, site)) {}
-    // A wattle-and-earth house still needs a load of poles and longer work on site.
-    else if (buildingSeason !== 'frozen' && g.wood >= 1 && g.wood < house.wood && livingHouses(g).length < wantH
-      && (g.woodCell === null || livingHouses(g).length <= wantH - 2) && (site = houseSpot(S, g))
-      && beginSite(S, g, { ...site, need: 90, earth: true }, 1)) {}
+    else if (buildingSeason !== 'frozen' && houseCount < wantH && g.wood < house.wood
+      && (g.woodCell == null || houseCount <= wantH - 2) && beginEarthHouse(S, g)) {}
     else if ((site = yardSite(S, g, true, buildingSeason)) && beginSite(S, g, site)) {}
     else if (g.fields.length < wantF && season !== 0 && (site = fieldSpot(S, g))) g.site = site;
     else if (window >= granary.window && needGR && g.wood >= granary.wood && (site = placeBy(S, g, 'granary'))) beginSite(S, g, site);
@@ -3197,12 +3228,13 @@ function jobs(S, g, chooseSite = true) {
   const L = S._a.get(g.leader);
   const pool = mem.filter(m => !(m === L && n > 4) && !m.car && !m.war);
   if (L && n > 4) L.job = 'lead';
-  const woodNeed = g.houses.length < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < 20) || (needGR && g.wood < granary.wood) || (needWS && g.wood < workshop.wood) || (g.workshop && g.wood < 6);
+  const woodNeed = houseCount < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < 20) || (needGR && g.wood < granary.wood) || (needWS && g.wood < workshop.wood) || (g.workshop && g.wood < 6);
   const stoneNeed = g.stoneCell !== null && ((needWS && g.stone < workshop.stone) || (g.workshop && g.stone < 6));
   const lean = lean0, wellCrew = g.site?.kind === 'well';
   const demand = hearthDemand(S, g, season === 0 || S.tick % 360 > 315);
   const stock = (g.fuel || 0) + 0.6 * (g.dung || 0) + 0.55 * (g.straw || 0);
-  const fuelCrew = demand && g.fuelCell != null && stock < demand * 33 && (!lean || season === 0)
+  const needWattles = g.wattleNeed && (g.fuel || 0) < 1;
+  const fuelCrew = g.fuelCell != null && (stock < demand * 33 || needWattles) && (!lean || season === 0 || needWattles)
     ? Math.min(Math.max(1, Math.round(n * 0.14)), Math.max(1, Math.ceil(demand / 0.85))) : 0;
   const timberCrew = g.woodCell != null && woodNeed && !lean ? Math.max(1, Math.round(n * 0.18)) : 0;
   timberShortage(S, g, woodNeed);
@@ -4395,7 +4427,7 @@ function families(S) {
       if (m.spouse || Math.abs(m.age - f.age) > 14 || kin(m, f)) continue;
       const d = Math.hypot(m.x - f.x, m.y - f.y), gm = S._g.get(m.group), gf = S._g.get(f.group);
       if (m.group !== f.group && d > 320) continue;
-      const v = peopleBond(S, f, m) + (m.group && m.group === f.group ? 0.8 : 0) + (f.trust[m.id] || 0) + bondW(f, m) + Math.min(0, bondW(S._a.get(f.father), m), bondW(S._a.get(f.mother), m)) + 0.3 * (m.rep || 0) + 0.02 * m.status + matchPull(S, f, m) - d / 600 - (gm && gf && gm !== gf ? cdist(gm, gf) * 0.6 : 0);
+      const v = peopleBond(S, f, m) + (m.group && m.group === f.group ? 0.8 : 0) + (f.trust[m.id] || 0) + bondW(f, m) + Math.min(0, bondW(S._a.get(f.father), m), bondW(S._a.get(f.mother), m)) + 0.3 * (m.rep || 0) + 0.02 * m.status + matchPull(S, f, m) + marriageWorth(S, f, m) - d / 600 - (gm && gf && gm !== gf ? cdist(gm, gf) * 0.6 : 0);
       if (v > bv) { bv = v; best = m; }
     }
     if (!best || bv < -0.4) continue;
@@ -4440,6 +4472,7 @@ function marry(S, f, m) {
   const wev = note(S, 'marriage', `Свадьба: ${f.name} и ${m.name}`, f.x, f.y, (S._g.get(m.group) || {}).hue || 0, { who: [f.id, m.id], gs: [f.group, m.group].filter(Boolean) }).id; f.marryEv = m.marryEv = cite(S, wev);
   weddingFeast(S, f, m, wev);
   matchWedding(S, f, m, wev);
+  marriagePayment(S, f, m, wev); // Б2: a bride price or a dowry, by the custom
   bio(S, f, 'marry', `Выходит замуж за ${nameCase(m, 'accusative')}${m.group && m.group !== f.group ? ` из «${groupName(S, m.group)}»` : ''}`, wev); bio(S, m, 'marry', `Женится на ${nameCase(f, 'accusative')}${f.group && f.group !== m.group ? ` из «${groupName(S, f.group)}»` : ''}`, wev);
   S.stats.marriages = (S.stats.marriages || 0) + 1;
   // the one who hoped for her: a spurned suitor turns rival to the groom
@@ -4802,13 +4835,13 @@ function houseLife(h) { const base = h.earth && (h.kind || 'house') === 'house' 
 function yardStats(S) { return S.stats.yard || (S.stats.yard = { rebuild: 0, collapse: 0, mend: 0, extend: 0, store: 0, barn: 0, fence: 0, hall: 0, inYard: 0, upgrade: 0, downgrade: 0, split: 0 }); }
 // the household: its members, the children under 15 who live with them, their wealth
 function hhSize(ms, kidsBy) { let n = ms.length; for (const m of ms) n += kidsBy.get(m.id) || 0; return n; }
-const hhWealth = ms => ms.reduce((s, m) => s + Math.max(0, m.wealth || 0), 0);
+const hhWealth = ms => ms.reduce((s, m) => s + Math.max(0, m.wealth || 0) + 0.5 * GOAT_VALUE * (m.herd || 0), 0); // Б2: cattle is wealth, though a house is built from what is at hand, not from the herd
 // which house this family would build now
 // wealth is measured against the village: rich is half again the middle household, poor is under half of it
 function kindFor(S, g, ms, kidsBy, mid) {
   const size = hhSize(ms, kidsBy), wr = hhWealth(ms) / Math.max(1, mid);
   if (ms.some(m => m.id === g.leader) && g.members.length >= 20 && wr >= 1.5) return 'hall';
-  if (size >= 6 || (size >= 4 && wr >= 1.5)) return 'long';
+  if (size >= 6 || (size >= 4 && wr >= 1.5) || (size >= 3 && hhHerd(ms) >= 8)) return 'long'; // Б2: a big herd winters under the same roof
   if (size <= 2 && wr < 0.5) return 'hut';
   return 'house';
 }
@@ -4874,7 +4907,7 @@ function yardsMonth(S, g, fam) {
     else if (wr >= 1.5 && !(h.out && h.out.store)) todo.push({ kind: 'yardOut', part: 'store', hid: h.id, ...YARD_OUT.store });
     // Б3а: a wealthy yard in a village of fields with grain to spare sets up a brewhouse, one for every forty people
     else if (wr >= 1.5 && !(h.out && h.out.brew) && g.members.length >= 12 && g.fields.length >= 4 && (g.grain || 0) >= g.members.length && brews < 1 + Math.floor(g.members.length / 40) && ms.some(m => m.sex === 'f' && m.age >= 16)) { todo.push({ kind: 'yardOut', part: 'brew', hid: h.id, ...YARD_OUT.brew }); brews++; }
-    else if ((g.goats || 0) >= 6 && h.kind !== 'long' && h.kind !== 'hall' && !(h.out && h.out.barn) && g.barns < g.goats / 8 && wr >= 0.8) todo.push({ kind: 'yardOut', part: 'barn', hid: h.id, ...YARD_OUT.barn });
+    else if (hhHerd(ms) >= 4 && h.kind !== 'long' && h.kind !== 'hall' && !(h.out && h.out.barn) && g.barns < (g.goats || 0) / 6) todo.push({ kind: 'yardOut', part: 'barn', hid: h.id, ...YARD_OUT.barn });
     else if (g.land === 'private' && !(h.out && h.out.fence)) todo.push({ kind: 'yardOut', part: 'fence', hid: h.id, ...YARD_OUT.fence });
   }
   g.yardTodo = todo.slice(0, 6);
@@ -4897,8 +4930,11 @@ function yardsMonth(S, g, fam) {
 /* ---------- choosing the works (from jobs) ---------- */
 // a new house for the family next in line: its kind, cost and place
 function newHouseSite(S, g) {
-  const nx = g.yardNext, hk = nx ? nx.hk : 'house', K = HOUSE_KIND[hk];
-  const wood = K.wood - (hk !== 'hut' && g.workshop ? 1 : 0);
+  const nx = g.yardNext, cost = k => HOUSE_KIND[k].wood - (k !== 'hut' && g.workshop ? 1 : 0);
+  // a family with no roof does not wait for timber for a big house: it gets a cottage now and builds bigger later
+  let hk = nx ? nx.hk : 'house';
+  if ((hk === 'long' || hk === 'hall') && g.wood < cost(hk)) hk = 'house';
+  const K = HOUSE_KIND[hk], wood = cost(hk);
   if (g.wood < wood) return null;
   const parent = nx && nx.parent && houseOf(g, nx.parent);
   let site = parent ? yardSpot(S, g, parent, hk) : null, inYard = !!site;
@@ -4923,6 +4959,8 @@ function yardSpot(S, g, ph, hk) {
   p.prog = 0; return p;
 }
 function yardSite(S, g, urgent, season) {
+  // an old house is not left to rot while timber for a bigger one is gathered: it is rebuilt as a cottage
+  if (urgent) for (const x of g.yardTodo || []) if (x.urgent && x.kind === 'rebuild' && !x.hall && (x.hk === 'long' || x.hk === 'hall') && g.wood < x.wood) Object.assign(x, { hk: 'house', wood: HOUSE_KIND.house.wood, need: HOUSE_KIND.house.need });
   const t = (g.yardTodo || []).find(x => !!x.urgent === urgent && g.wood >= x.wood);
   if (!t || !buildAllowed(S, g, t, season, buildingPhases(t.kind)?.[0][0])) return null;
   const h = houseOf(g, t.hid); if (!h || h.ruined) { g.yardTodo = g.yardTodo.filter(x => x !== t); return null; }
@@ -5117,7 +5155,7 @@ function bloodOrWergild(S, g, avenger, killer) {
   const kinK = kinOf(S, killer).filter(o => o.group === g.id);
   // blood money is a bargain: the killer's kin pay what they can, the community adds from the common store
   // (by custom it must); by custom even a token price closes the feud, without one it must be a real price
-  const kinPurse = Math.max(0, killer.wealth) + kinK.reduce((s, o) => s + Math.max(0, o.wealth - 2), 0);
+  const kinPurse = Math.max(0, killer.wealth) + kinK.reduce((s, o) => s + Math.max(0, o.wealth - 2), 0) + GOAT_VALUE * [killer, ...kinK].reduce((s, o) => s + Math.floor(herdOf(o)), 0); // Б2: cattle pays too
   const help = custom || (L && L.coop > 0.5) ? Math.max(0, Math.min(12 - kinPurse, g.treasury * (custom ? 0.5 : 0.25))) : 0;
   const price = Math.min(12, kinPurse + help);
   const vendetta = (g.customs || {}).blood === 'revenge'; // where blood for blood is the custom, taking money is shameful
@@ -5127,6 +5165,7 @@ function bloodOrWergild(S, g, avenger, killer) {
   // pay: the killer first, then the kin
   let due = price; const take = (o, cap) => { const x = Math.min(due, Math.max(0, cap)); o.wealth -= x; due -= x; };
   take(killer, killer.wealth); for (const o of kinK) if (due > 0) take(o, o.wealth - 2);
+  due = herdWergild(S, [killer, ...kinK], avenger, due);
   const common = Math.min(due, help); g.treasury -= common; due -= common;
   avenger.wealth += price - due;
   const f = avenger.feud, src = f.ev;
@@ -5391,7 +5430,7 @@ const EVENT_HOUR = {
   // family: weddings before sunset, flight at night
   marriage: ['s', -1, 1], elope: ['s', 3, 1.5], break: ['s', 1, 1.5],
   // talk, plans and secrets: the evening by the fire
-  arc: ['s', 2, 1.5], scout: ['r', 0.5, 1], pilgrim: ['r', 0.5, 1], myth: ['s', 2.5, 1.5], culture: ['h', 12, 3], secret: ['s', 2.5, 1.5], brawl: ['s', 3, 1.5], rumor: ['s', 2, 1.5],
+  arc: ['s', 2, 1.5], scout: ['r', 0.5, 1], pilgrim: ['r', 0.5, 1], myth: ['s', 2.5, 1.5], culture: ['h', 12, 3], secret: ['s', 2.5, 1.5], brawl: ['s', 3, 1.5], rustle: ['r', -2, 1], herd: ['h', 10, 2], rumor: ['s', 2, 1.5],
   // work done: in the working hours
   tech: ['h', 14, 3], house: ['h', 15, 3], well: ['h', 15, 2], bridge: ['h', 15, 2], milestone: ['h', 15, 3], trade: ['h', 11, 2], route: ['h', 11, 2], market: ['h', 10, 2],
   // hardship: found out in the morning; the sea and the heat take people by day
@@ -5662,8 +5701,9 @@ function brew(S, g, guests, kind, payer) {
   return brewer || true;
 }
 // what beer does at a gathering: warmth, sometimes peace, sometimes a fight
-function beerAt(S, g, guests, kind, payer, ev) {
-  guests = guests.filter(a => a && S._a.has(a.id) && !S._beerDeaths?.has(a));
+// keep: people a fight must not touch (the bride and groom at their own wedding)
+function beerAt(S, g, guests, kind, payer, ev, keep) {
+  guests = guests.filter(a => a && !a._removing && S._a.has(a.id) && !S._beerDeaths?.has(a));
   const ok = brew(S, g, guests, kind, payer); if (!ok) return null;
   const B = beerStats(S), gs = guests.filter(a => a && a.age >= 16);
   for (let i = 0; i < gs.length; i++) { const a = gs[i], b = gs[(i + 1) % gs.length]; if (a !== b) { bump(a, b, 0.02); bump(b, a, 0.02); } }
@@ -5671,19 +5711,19 @@ function beerAt(S, g, guests, kind, payer, ev) {
   const ids = new Set(gs.map(a => a.id)), quarrels = [];
   for (const a of gs) for (const id in a.bonds || {}) { const x = a.bonds[id]; if ((x[0] === 'rival' || x[0] === 'enemy') && ids.has(+id)) quarrels.push([a, S._a.get(+id), x]); }
   // fists are for men: a drunk quarrel between men turns into a fight
-  const fights = quarrels.filter(([a, b]) => a.sex === 'm' && b && b.sex === 'm');
+  const fights = quarrels.filter(([a, b]) => a.sex === 'm' && b && b.sex === 'm' && !(keep && (keep.includes(a) || keep.includes(b))));
   // over the cups one quarrel may be forgiven
   if (quarrels.length && rnd(S) < 0.12) {
     const [a, b, x] = quarrels[Math.floor(rnd(S) * quarrels.length)];
     if (x[2] < 0.5) { x[2] *= 0.5; bump(a, b, 0.1); bump(b, a, 0.1); B.reconcile++; bio(S, a, 'reconcile', `На пиру (${BEER_KIND[kind]}) мирится с ${nameCase(b, 'instrumental')} за чаркой`, ev); }
   }
   // a drunk fight: the more old quarrels and hot heads at the table, the likelier
-  const hot = gs.filter(a => a.sex === 'm' && a.age < 45 && a.ambition > 0.6 && (a.coop === undefined || a.coop < 0.45));
+  const hot = gs.filter(a => !(keep && keep.includes(a)) && a.sex === 'm' && a.age < 45 && a.ambition > 0.6 && (a.coop === undefined || a.coop < 0.45));
   const p = 0.02 + 0.06 * Math.min(2, fights.length) + 0.01 * Math.min(3, hot.length);
   if (rnd(S) < p) {
     let a, b, x = null;
     if (fights.length) [a, b, x] = fights[Math.floor(rnd(S) * fights.length)];
-    else if (hot.length && gs.length > 1) { a = hot[Math.floor(rnd(S) * hot.length)]; const rest = gs.filter(o => o !== a && o.sex === 'm'); b = rest.length ? rest[Math.floor(rnd(S) * rest.length)] : null; }
+    else if (hot.length && gs.length > 1) { a = hot[Math.floor(rnd(S) * hot.length)]; const rest = gs.filter(o => o !== a && o.sex === 'm' && !(keep && keep.includes(o))); b = rest.length ? rest[Math.floor(rnd(S) * rest.length)] : null; }
     if (a && b) brawl(S, g, a, b, x, kind, ev);
   }
   return ok;
@@ -5748,9 +5788,13 @@ const CULT = {
   color: { opts: ['ochre', 'blue', 'green', 'white', 'red', 'black'], name: 'Цвет', words: { ochre: 'охра', blue: 'синий', green: 'зелёный', white: 'белый', red: 'красный', black: 'чёрный' } },
   pattern: { opts: ['stripes', 'circles', 'zigzag', 'cross', 'dots'], name: 'Узор', words: { stripes: 'полосы', circles: 'круги', zigzag: 'зигзаг', cross: 'крест', dots: 'точки' } },
   taboo: { opts: ['none', 'goat'], name: 'Запрет', words: { none: 'запретов на пищу нет', goat: 'козлятину не едят' } },
-  pride: { opts: ['honor', 'peace'], name: 'Чем гордятся', words: { honor: 'честью: за кровь платят кровью', peace: 'миром: за кровь берут выкуп' } }
+  pride: { opts: ['honor', 'peace'], name: 'Чем гордятся', words: { honor: 'честью: за кровь платят кровью', peace: 'миром: за кровь берут выкуп' } },
+  // Б2: what passes at a wedding (Goody 1973: bridewealth and dowry)
+  marry: { opts: ['brideprice', 'dowry'], name: 'Свадьба', words: { brideprice: 'за невесту дают выкуп скотом', dowry: 'за невестой дают приданое' } }
 };
 const CULT_KEYS = Object.keys(CULT);
+// the likeness of two cultures is counted over the first seven traits, as the peoples were calibrated on (К3)
+const CULT_SIM_KEYS = CULT_KEYS.filter(k => k !== 'marry');
 const COLOR_PEOPLE = { ochre: 'Охряные', blue: 'Синие', green: 'Зелёные', white: 'Белые', red: 'Красные', black: 'Чёрные' };
 const PATTERN_PEOPLE = { stripes: 'Полосатые', circles: 'Кольчатые', zigzag: 'Зубчатые', cross: 'Крестовые', dots: 'Пятнистые' };
 const COLOR_HEX = { ochre: '#c8913a', blue: '#3f6fb5', green: '#4c8f4a', white: '#e8e4d8', red: '#b8433a', black: '#2d2a28' };
@@ -5766,12 +5810,13 @@ function newCulture(S, g) {
     day: 'founding', names: pickH('names', h + 4), color: pickH('color', h + 5), pattern: pickH('pattern', h + 6),
     taboo: hash01(h + 7) < 0.25 ? 'goat' : 'none',
     pride: (g.customs || {}).blood === 'revenge' ? 'honor' : (g.customs || {}).blood === 'wergild' ? 'peace' : L && L.coop < 0.4 ? 'honor' : 'peace',
+    marry: pickH('marry', h + 8),
     from: {}
   };
   for (const k of CULT_KEYS) c.from[k] = { how: 'own', t: S.tick };
   return c;
 }
-function cultOf(S, g) { if (!g.cult) g.cult = newCulture(S, g); return g.cult; }
+function cultOf(S, g) { if (!g.cult) g.cult = newCulture(S, g); if (!g.cult.marry) g.cult.marry = pickH('marry', g.id * 97 + 21); return g.cult; }
 // a daughter village takes its mother's culture; a split changes the sign and one more trait, to be told apart
 function inheritCulture(S, mother, child, how, ev) {
   if (!mother || !child) return;
@@ -5786,7 +5831,7 @@ function inheritCulture(S, mother, child, how, ev) {
   if (how === 'schism') S.stats.cult_apart = (S.stats.cult_apart || 0) + 1;
 }
 // how much two villages share, 0..1
-function cultSim(a, b) { if (!a || !b) return 0; let n = 0; for (const k of CULT_KEYS) if (a[k] === b[k]) n++; return n / CULT_KEYS.length; }
+function cultSim(a, b) { if (!a || !b) return 0; let n = 0; for (const k of CULT_SIM_KEYS) if (a[k] === b[k]) n++; return n / CULT_SIM_KEYS.length; }
 function changeTrait(S, g, k, v, how, from, ev) {
   const c = cultOf(S, g), old = c[k]; if (old === v) return;
   c[k] = v; c.from[k] = { how, from, t: S.tick, ev };
@@ -6150,6 +6195,185 @@ function holyWar(S, A, B) {
   const des = (A.mem || []).find(m => m.other === B.id && /осквернение/.test(m.what || ''));
   const k = ({ open: 0.8, reserved: 1.1, hostile: 1.5 }[f.stance || 'reserved']) * (f.zeal === 'fanatic' ? 1.2 : 1) * (des ? 1.3 : 1);
   return { k, why: f.stance === 'hostile' || des ? (des ? `«${B.name}» осквернили святое место` : `«${B.name}» — иноверцы, а ${f.name} ${FAITH_CHAR.stance.words.hostile}`) : null, ev: des && des.ev, holy: f.stance === 'hostile' || !!des };
+}
+/* ---------- Б2: herds by yard — the herd belongs to families, and cattle is how wealth is counted ---------- */
+// The village's herd (g.goats) is what the economy breeds, milks and slaughters; Б2 says whose it is. Each person may own
+// head of cattle (a.herd); what no one owns is the common herd (g.herdC). Births and losses fall on owners by their share,
+// so a big herd grows faster. Cattle goes with its owner from village to village and to the heirs at death. In early
+// societies cattle was wealth, gift and payment: a bride price or a dowry (by the people's custom), blood money,
+// a ransom. Young men without cattle cannot pay for a bride and go to steal it (Ó Corráin 1972; Evans-Pritchard 1940);
+// a rich owner gives cattle to a poor family to keep and gains a man of his own (célsine in early Irish law, Kelly 1997).
+const GOAT_VALUE = 4; // a goat is worth four measures of food (the slaughter gives as much)
+function herdStats(S) { return S.stats.herd || (S.stats.herd = { brideprice: 0, dowry: 0, noPrice: 0, raids: 0, raidWon: 0, raidKilled: 0, loans: 0, loanKept: 0, wergildGoats: 0, inherit: 0 }); }
+const herdOf = a => (a && a.herd) || 0;
+// the herd's owners keep their shares as the village's herd grows and shrinks
+function herdSync(S, g, mem) {
+  const total = Math.max(0, g.goats || 0);
+  let own = 0; for (const m of mem) if (m) own += herdOf(m);
+  if (!g.herdInit) {
+    g.herdInit = true;
+    // the first herd: where no one owns any of it yet, the families that brought it own it, by their wealth; where people
+    // came with their own cattle (a daughter village), the rest is the common herd
+    const free = Math.max(0, total - own);
+    const heads = own > 0 ? [] : mem.filter(m => m && m.age >= 18 && (!m.spouse || m.sex === 'm' || !mem.some(o => o && o.id === m.spouse)));
+    const w = heads.reduce((s, m) => s + Math.max(0, m.wealth) + 1, 0);
+    if (free > 0 && heads.length) for (const m of heads) m.herd = herdOf(m) + free * (Math.max(0, m.wealth) + 1) / w;
+    g.herdC = heads.length ? 0 : free;
+    if (own > 0 || !heads.length) return;
+    own = total;
+  }
+  const common = Math.max(0, g.herdC || 0), held = own + common;
+  if (Math.abs(total - held) < 1e-6) return;
+  if (held <= 0) { g.herdC = total; return; }
+  const f = total / held;
+  for (const m of mem) if (m && m.herd) m.herd *= f;
+  g.herdC = common * f;
+}
+// head of cattle passing from one person to another; the villages' herds follow
+function herdMove(S, from, to, n) {
+  n = Math.min(n, herdOf(from)); if (!(n > 0) || !to) return 0;
+  from.herd -= n; to.herd = herdOf(to) + n;
+  if (from.group !== to.group) {
+    const gf = from.group && S._g.get(from.group), gt = to.group && S._g.get(to.group);
+    if (gf) gf.goats = Math.max(0, (gf.goats || 0) - n);
+    if (gt) gt.goats = (gt.goats || 0) + n;
+  }
+  return n;
+}
+// a person leaves a village with the cattle and brings it to the next one (from leave and join)
+function herdLeave(g, a) { if (g && a.herd > 0) g.goats = Math.max(0, (g.goats || 0) - a.herd); }
+function herdJoin(g, a) { if (g && a.herd > 0) g.goats = (g.goats || 0) + a.herd; }
+// at death the cattle stays in the village: to the children (shared where the custom is to share), else the spouse,
+// else the common herd
+function herdInherit(S, a, kids, sp) {
+  const n = herdOf(a); if (!(n > 0)) return;
+  const g = a.group && S._g.get(a.group), here = kids.filter(k => k.group === a.group).sort((x, y) => y.age - x.age);
+  const share = g && (g.customs || {}).inherit === 'share', grown = here.filter(k => k.age >= 16);
+  const heirs = share && grown.length >= 2 ? grown : here.length ? [here[0]] : sp && sp.group === a.group ? [sp] : [];
+  a.herd = 0;
+  if (!heirs.length) { if (g) g.herdC = (g.herdC || 0) + n; return; }
+  for (const h of heirs) h.herd = herdOf(h) + n / heirs.length;
+  herdStats(S).inherit++;
+  if (n / heirs.length >= 3) for (const h of heirs) bio(S, h, 'inherit', `Наследует ${Math.round(n / heirs.length)} ${pl(Math.round(n / heirs.length), 'козу', 'козы', 'коз')} из стада ${a.sex === 'f' ? 'матери' : h.id === (sp && sp.id) ? (a.sex === 'f' ? 'жены' : 'мужа') : 'отца'}`);
+}
+// the household's cattle (the family as households group it)
+function hhHerd(ms) { let n = 0; for (const m of ms) n += herdOf(m); return n; }
+// the head of a person's household for payments: the father if he lives in the village, else the person
+function payHead(S, a) { const f = a.father && S._a.get(a.father); return f && f.group === a.group && herdOf(f) > herdOf(a) ? f : a; }
+// the bride price or the dowry at a wedding, by the custom of the groom's people
+function marriagePayment(S, f, m, wev) {
+  const gm = S._g.get(m.group) || S._g.get(f.group); if (!gm) return;
+  const custom = (cultOf(S, gm).marry) || 'brideprice', B = herdStats(S);
+  // for the audit: a man's age at his first wedding, by the custom
+  // (only where cattle is what people have, as in marriageWorth; elsewhere the custom does not bite)
+  if (!m.wed0) { m.wed0 = S.tick; const k = (gm.goats || 0) < gm.members.length / 4 ? 'ageNone' : custom === 'brideprice' ? 'ageBP' : 'ageDW', x = B[k] || (B[k] = [0, 0]); x[0] += m.age; x[1]++; }
+  if (custom === 'brideprice') {
+    const payer = payHead(S, m), to = payHead(S, f) === f ? (S._a.get(f.father) || S._a.get(f.mother) || f) : payHead(S, f);
+    const n = Math.min(herdOf(payer), Math.max(2, Math.round(herdOf(payer) * 0.15)));
+    if (n >= 1 && to && to !== payer) { herdMove(S, payer, to, n); B.brideprice++; const k = Math.round(n); bio(S, m, 'marry', `За невесту ${payer === m ? 'отдаёт' : 'родня отдаёт'} ${k} ${pl(k, 'козу', 'козы', 'коз')}`, wev); }
+    else B.noPrice++;
+  } else {
+    const giver = payHead(S, f), n = Math.min(herdOf(giver), Math.max(1, Math.round(herdOf(giver) * 0.12)));
+    if (n >= 1 && giver !== m) { herdMove(S, giver, m, n); B.dowry++; const k = Math.round(n); bio(S, f, 'marry', `Приносит в приданое ${k} ${pl(k, 'козу', 'козы', 'коз')}`, wev); }
+    else B.noPrice++;
+  }
+}
+// how the custom bends a match: where a bride is paid for, a young man with no cattle is a poor match; where a bride
+// brings a dowry, a girl from a family with no cattle is
+function marriageWorth(S, f, m) {
+  const g = S._g.get(m.group) || S._g.get(f.group); if (!g || !g.cult) return 0;
+  // the custom bites only where cattle is what people have: in a village with hardly any goats nobody pays in goats
+  if ((g.goats || 0) < g.members.length / 4) return 0;
+  if ((g.cult.marry || 'brideprice') === 'brideprice') return herdOf(payHead(S, m)) >= 2 ? 0.1 : m.age < 30 ? -0.6 : -0.2;
+  return herdOf(payHead(S, f)) >= 1 ? 0.15 : -0.25;
+}
+// blood money paid in cattle when the purse is not enough; returns what is still due
+function herdWergild(S, payers, avenger, due) {
+  for (const o of payers) {
+    if (due <= 0) break;
+    const n = Math.min(herdOf(o), Math.ceil(due / GOAT_VALUE)); if (n < 1) continue;
+    herdMove(S, o, avenger, n); due -= n * GOAT_VALUE; herdStats(S).wergildGoats += n;
+  }
+  return Math.max(0, due);
+}
+// the monthly look over the herds: shares follow the village's herd; cattle given to keep; young men going to steal
+function herdsMonth(S, g) {
+  if (!g.home || g.dead) return;
+  const mem = g.members.map(id => S._a.get(id));
+  herdSync(S, g, mem);
+  const B = herdStats(S);
+  // cattle given to keep (in the lean half of the year): a rich owner gives a poor family two goats; the family owes him
+  if (g.goats >= 10 && seasonOf(S.tick, S.climate) <= 1 && rnd(S) < 0.25) {
+    const rich = mem.filter(m => m && herdOf(m) >= 10 && m.coop > 0.3).sort((a, b) => herdOf(b) - herdOf(a))[0];
+    const poor = rich && mem.filter(m => m && m !== rich && m.age >= 18 && herdOf(m) < 1 && m.wealth < 6 && !m.patron && !m.herdLoan && !kin(m, rich))[0];
+    if (rich && poor) {
+      herdMove(S, rich, poor, 2); poor.herdLoan = { from: rich.id, n: 2, t: S.tick }; poor.patron = rich.id; B.loans++;
+      const ev = note(S, 'herd', `${rich.name} даёт ${nameCase(poor, 'dative')} двух коз на выпас в «${g.name}»`, poor.x, poor.y, g.hue, { why: sent([`у ${nameCase(rich, 'genitive')} ${Math.round(herdOf(rich))} коз, у ${nameCase(poor, 'genitive')} своих нет`, 'приплод остаётся тому, кто пасёт, но теперь он человек дающего']), who: [rich.id, poor.id], gs: [g.id] }).id;
+      bond(S, poor, rich, 'debt', 'дал коз на выпас', 0.5, false, ev); bump(poor, rich, 0.15);
+      bio(S, poor, 'aid', `Берёт у ${nameCase(rich, 'genitive')} двух коз на выпас и становится ${fem(rich, 'его', 'её')} человеком`, ev);
+    }
+  }
+  // after seven years the kept cattle is the keeper's own, and the tie between the two is loosened
+  for (const m of mem) if (m && m.herdLoan && S.tick - m.herdLoan.t > 360 * 7) { m.herdLoan = null; B.loanKept++; }
+  // a cattle raid: young men short of cattle (where a bride must be paid for, all the more) steal from a neighbour
+  // young men with no cattle of their own; the unmarried among them, who have a bride to pay for, lead
+  const young = mem.filter(m => m && m.sex === 'm' && m.age >= 17 && m.age < 30 && herdOf(m) < 2 && m.ambition > 0.5 && !m.war && !m.car).sort((a, b) => (!b.spouse) - (!a.spouse) || b.ambition - a.ambition);
+  if (young.length < 2) return;
+  const bp = (g.cult && g.cult.marry || 'brideprice') === 'brideprice';
+  if (rnd(S) > 0.01 * Math.min(4, young.length) * (bp ? 1.5 : 0.8)) return;
+  let target = null, tv = 0;
+  for (const o of S.groups) {
+    if (o === g || o.dead || !o.home || (o.goats || 0) < 6) continue;
+    const d = Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y); if (d > 380) continue;
+    const h = S.hostility[key(g.id, o.id)] || 0, ally = (S.alliances || []).some(x => (x.a === g.id && x.b === o.id) || (x.a === o.id && x.b === g.id));
+    if (ally || o.lord === g.id || g.lord === o.id) continue;
+    const v = o.goats * (0.3 + h) * (o.people && o.people === g.people ? 0.4 : 1) / (1 + d / 200);
+    if (v > tv) { tv = v; target = o; }
+  }
+  if (!target || tv < 1.5) return;
+  raid(S, g, target, young.slice(0, 3));
+}
+function raid(S, g, o, band) {
+  const B = herdStats(S); B.raids++;
+  const lead = band[0], guards = o.members.map(id => S._a.get(id)).filter(m => m && (m.job === 'guard' || m.job === 'herd')).length;
+  const won = rnd(S) < clamp(0.65 - 0.08 * guards + 0.05 * band.length, 0.15, 0.85);
+  const at = o.pasture || o.home, hk = key(g.id, o.id);
+  if (won) {
+    B.raidWon++;
+    const k = Math.min(6, Math.max(2, Math.round(o.goats * 0.15)));
+    // the herd on the pasture: the owners lose by their shares
+    const owners = o.members.map(id => S._a.get(id)).filter(m => m && m.herd > 0);
+    herdSync(S, o, o.members.map(id => S._a.get(id)));
+    const tot = owners.reduce((s, m) => s + m.herd, 0) + Math.max(0, o.herdC || 0), f = tot > 0 ? k / tot : 0;
+    let worst = null; for (const m of owners) { const x = m.herd * f; m.herd -= x; if (!worst || x > worst[1]) worst = [m, x]; }
+    o.herdC = Math.max(0, (o.herdC || 0) * (1 - f)); o.goats = Math.max(0, o.goats - k);
+    g.goats = (g.goats || 0) + k; for (const m of band) m.herd = herdOf(m) + k / band.length;
+    S.hostility[hk] = clamp((S.hostility[hk] || 0) + 0.15, 0, 1);
+    const known = rnd(S) < 0.6;
+    const ev = log(S, 'rustle', `Молодые из «${g.name}» угоняют ${k} ${pl(k, 'козу', 'козы', 'коз')} с пастбища «${o.name}»${known ? `; ведёт их ${lead.name}` : ''}`, at.x, at.y, g.hue, {
+      why: sent([`${band.map(m => m.name).join(', ')} — молоды и без своего скота`, (g.cult && g.cult.marry || 'brideprice') === 'brideprice' ? 'без скота за невесту не заплатить' : 'скот — это богатство и слава', guards ? `стадо «${o.name}» стерегут ${guards} ${pl(guards, 'человек', 'человека', 'человек')}` : `«${o.name}» стадо не стерегла`]),
+      who: band.map(m => m.id).concat(worst ? [worst[0].id] : []), gs: [g.id, o.id] }).id;
+    for (const m of band) { m.status += 0.3; bio(S, m, 'raid', `Угоняет коз у «${o.name}»`, ev); }
+    if (worst && known) { bond(S, worst[0], lead, 'enemy', `угнал моих коз`, 0.6, false, ev); bio(S, worst[0], 'theft', `${lead.name} из «${g.name}» угоняет ${fem(worst[0], 'его', 'её')} коз`, ev); }
+  } else {
+    // caught on the pasture: beaten, and sometimes one of them is killed
+    const caught = band[Math.floor(rnd(S) * band.length)], killed = rnd(S) < 0.15;
+    S.hostility[hk] = clamp((S.hostility[hk] || 0) + 0.1, 0, 1);
+    const ev = log(S, 'rustle', `Пастухи «${o.name}» ловят угонщиков из «${g.name}»: ${caught.name} ${killed ? fem(caught, 'убит', 'убита') : fem(caught, 'избит', 'избита')}`, at.x, at.y, o.hue, {
+      why: sent([`${band.map(m => m.name).join(', ')} хотели угнать коз`, guards ? `стадо «${o.name}» стерегут ${guards} ${pl(guards, 'человек', 'человека', 'человек')}` : 'их заметили']), who: band.map(m => m.id), gs: [g.id, o.id] }).id;
+    for (const m of band) bio(S, m, 'raid', `Пытается угнать коз у «${o.name}», но их ловят`, ev);
+    if (killed) {
+      B.raidKilled++; S.stats.murders = (S.stats.murders || 0) + 1;
+      for (const k of kinOf(S, caught)) if (!k.feud || k.feud.done) { k.feud = { g: o.id, gname: o.name, L: o.leader, Lname: (S._a.get(o.leader) || {}).name || '', t: S.tick, v: caught.name, rel: k.mother === caught.id || k.father === caught.id ? (caught.sex === 'f' ? 'мать' : 'отца') : 'родича', ev: cite(S, ev) }; bio(S, k, 'feud', `${caught.name} убит пастухами «${o.name}». ${k.name} клянётся отомстить`, ev); }
+      removeAgent(S, caught, 'killed');
+    } else caught.energy = Math.max(0.1, caught.energy - 0.3);
+  }
+}
+// for the observer: the village's owners of cattle
+function herdView(S, g) {
+  if (!g) return null;
+  const owners = g.members.map(id => S._a.get(id)).filter(m => m && m.herd >= 0.5).sort((a, b) => b.herd - a.herd);
+  return { total: Math.round(g.goats || 0), common: Math.round(g.herdC || 0), owners: owners.slice(0, 12).map(m => ({ id: m.id, name: m.name, herd: Math.round(m.herd), loan: !!m.herdLoan })), custom: g.cult && g.cult.marry || 'brideprice' };
 }
 /* ---------- memory of communities and places (К1, see docs/CULTURE.md) ---------- */
 // A village (and a lineage) remembers what struck it: its founding, blood, disasters, turns of power, help. A memory has a
@@ -6632,7 +6856,7 @@ function weddingFeast(S, f, m, wev) {
   gathering(S, 'wedding', h.x, h.y, 3, g.id);
   S.stats.weddings = (S.stats.weddings || 0) + 1;
   const L = S._a.get(g.leader), notable = L && (L === m || L === f || kin(L, m) || kin(L, f));
-  beerAt(S, g, fk.concat(mk, [m, f]), 'wedding', m.wealth >= f.wealth ? m : f, wev); // Б3а: beer at the wedding feast
+  beerAt(S, g, fk.concat(mk, [m, f]), 'wedding', m.wealth >= f.wealth ? m : f, wev, [m, f]); // Б3а: beer at the wedding feast
   if (notable) log(S, 'rite', `Свадьба ${nameCase(m, 'genitive')} и ${nameCase(f, 'genitive')} в «${g.name}»: пир у дома ${nameCase(m, 'genitive')}`, h.x, h.y, g.hue, { rite: 'wedding', why: sent([L === m || L === f ? 'женится сам вождь' : `${kin(L, m) ? m.name : f.name} — родня вождя ${nameCase(L, 'genitive')}`, `на пир уходит ${qty(cost, 'food')}`, 'роды жениха и невесты теперь ближе друг к другу']), who: [m.id, f.id, L.id], gs: [g.id], causes: wev ? [wev] : undefined });
 }
 // a funeral: kin walk to the burial ground; the grave stays; the leader's funeral is the whole village's
@@ -7031,7 +7255,8 @@ function householdView(S, id) {
   const g = a.group && S._g.get(a.group), L = g && S._a.get(g.leader);
   const hm = housemates(S, a), people = hm ? [a, ...hm.with] : [a, ...(a.spouse && S._a.get(a.spouse) ? [S._a.get(a.spouse)] : [])];
   const inHouse = new Set(people.map(p => p.id));
-  const house = hm ? { owner: hm.owner ? hm.owner.name : null, ownerId: hm.owner ? hm.owner.id : null, earth: !!hm.house.earth, built: hm.house.built, kids: hm.kids, ownHouse: !!(hm.owner && inHouse.has(hm.owner.id)), yard: yardView(S, g, hm.house) } : null;
+  const herd = Math.round(people.reduce((s, p) => s + (p.herd || 0), 0)); // Б2: the household's cattle
+  const house = hm ? { herd, owner: hm.owner ? hm.owner.name : null, ownerId: hm.owner ? hm.owner.id : null, earth: !!hm.house.earth, built: hm.house.built, kids: hm.kids, ownHouse: !!(hm.owner && inHouse.has(hm.owner.id)), yard: yardView(S, g, hm.house) } : null;
   // whose field each worker of the house works, and how the harvest is split
   const work = people.filter(p => p.age >= 15).map(p => {
     const row = { id: p.id, name: p.name, job: p.job || null };
@@ -7392,6 +7617,8 @@ function produce(S) {
               load(m, kind, v); worked = true;
               const harvest = S.stats.forestTrips ||= [0, 0];
               harvest[0]++; harvest[1] += dist(g.home, point);
+              const stock = m.firewood ? 'fuelCut' : 'timberCut';
+              S.stats[stock] = (S.stats[stock] || 0) + v;
             }
           }
         }
@@ -7456,7 +7683,7 @@ function lifecycle(S) {
     if (a.wealth < 0) a.energy -= 0.0004 + 0.0004 * Math.min(1, -a.wealth / 1.5); else a.energy += 0.003 * (1.05 - a.energy);
     const gq = a.group && S._groupsById[a.group]; if (gq && gq.home) { if (gq.thirst) a.energy -= 0.0016; else if (gq.wShort > 1) a.energy -= 0.0012; }
     const heat = a.shel && gq ? gq.heat || 0 : 0;
-    if (winter) a.energy += -0.0008 + heat * (a.hut ? 0.0010 : 0.0012);
+    if (winter) a.energy += a.shel ? -0.0004 + heat * (a.hut ? 0.0006 : 0.0008) : -0.0008;
     a.energy = clamp(a.energy, 0, 1);
     if (a.age > a.life) dead.push([a, 'death']);
     else if (a.energy < 0.03) dead.push([a, 'burnout']);
@@ -7492,6 +7719,7 @@ function removeAgent(S, a, why, departure) {
     const w = Math.max(0, a.wealth), g = S._g.get(a.group);
     if (kids.length) { for (const k of kids) { k.wealth += w * (sp ? 0.7 : 1) / kids.length; if (w / kids.length > 12) bio(S, k, 'inherit', `Наследует от ${a.sex === 'f' ? 'матери' : 'отца'} ${nameCase(a, 'genitive')} запас ${Math.round(w * (sp ? 0.7 : 1) / kids.length)}`); } if (sp) sp.wealth += w * 0.3; }
     else if (sp) sp.wealth += w; else if (g) g.treasury += w * 0.5;
+    herdInherit(S, a, kids, sp); // Б2: the cattle stays with the heirs
     if (sp) sp.spouse = null;
     const heir = kids.filter(k => k.group === a.group).sort((x, y) => y.age - x.age)[0];
     for (const o of S.agents) if (o.patron === a.id) o.patron = heir && rnd(S) < 0.6 ? heir.id : null;
@@ -7767,6 +7995,7 @@ function groupMonth(S, g) {
   }
   for (const m of mem) if (m.patron && m.patron !== L.id) { const pt = S._a.get(m.patron); if (!pt || pt.group !== g.id) { m.patron = null; continue; } if (m.wealth > 3) { const d = m.wealth * 0.05; m.wealth -= d; pt.wealth += d; } }
   if (g.home) homeEconomy(S, g, mem);
+  herdsMonth(S, g); // Б2: whose the herd is
   if (g.home && n <= 5 && g.treasury < n * 1.5 && mem.filter(m => m.wealth < 0).length >= Math.min(2, n - 1)) g.hungryM = (g.hungryM || 0) + 1; else if (g.hungryM) g.hungryM = Math.max(0, g.hungryM - 1);
   const dry0 = g.home && n <= 8 && (g.thirst || 0) >= 4;
   if (g.home && (dry0 || (n <= 5 && (g.hungryM || 0) >= 5 && S.tick - g.founded > 720))) {
@@ -8046,6 +8275,7 @@ function merge(S, big, sm) {
   }
   big.treasury += sm.treasury; sm.treasury = 0; sm.members = [];
   big.wood += sm.wood || 0; big.stone += sm.stone || 0; big.tools += sm.tools || 0; sm.wood = sm.stone = sm.tools = 0;
+  big.goats = (big.goats || 0) + (sm.goats || 0); sm.goats = 0; // Б2: the herd comes with its owners
   dissolve(S, sm, true); restructure(S, big); S.stats.merges++;
   log(S, 'merge', `«${sm.name}» входит в состав «${big.name}». Теперь там ${big.members.length} человек`, big.cx, big.cy, big.hue, { why, who: [bL0.id, sL.id], gs: [big.id, sm.id] });
 }
@@ -8256,7 +8486,11 @@ function shock(S, kind) {
     for (const a of ids) for (const b of ids) if (a !== b) a.trust[b.id] = 0.4;
     log(S, 'shock', `С ${side === 0 ? 'востока' : 'запада'} приходят 15 чужаков со своими нормами`, side === 0 ? 960 : 40, 500, 0, { why: 'Их понятие справедливости противоположно здешнему, они рвутся к власти и держатся друг друга. Скорее всего, они сплотятся в свою общину и начнут спорить за землю и добычу.', who: ids.map(a => a.id) });
   }
-  if (kind === 'decap' && big[0]) removeAgent(S, S._a.get(big[0].leader), 'vanish');
+  if (kind === 'decap' && big[0]) {
+    removeAgent(S, S._a.get(big[0].leader), 'vanish');
+    // A shock can trigger a wake outside step(), before the next snapshot.
+    resolveBeerDeaths(S);
+  }
   if (kind === 'rumor' && big[1]) {
     const A = big[0], B = big[1], LA = S._a.get(A.leader), LB = S._a.get(B.leader);
     bump(LA, LB, -0.6); bump(LB, LA, -0.6);
@@ -8289,7 +8523,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, FOREST_STAGE, forestPlot, clearanceOf, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -8326,10 +8560,10 @@ const CTL = [
   ['memory', 'Память', 'Как долго помнят доверие и обиды'],
   ['ambition', 'Властолюбие новичков', 'Насколько рвутся к власти новые люди']
 ];
-const TL = { scout: 'Разведка', myth: 'Предание', culture: 'Обычай', tyranny: 'Хлеб голодных', tax: 'Доля вождя', arc: 'Судьба', boat: 'Лодка', emigr: 'Уплывают', drought: 'Засуха', thirst: 'Жажда', well: 'Колодец', revenge: 'Месть', elope: 'Побег', bridge: 'Мост', drown: 'Утонул', marriage: 'Брачный союз', plague: 'Мор', plagueEnd: 'Мор', abandon: 'Деревня брошена', state: 'Государство', money: 'Деньги', debt: 'Долги', land: 'Земля', gov: 'Правление', border: 'Граница', era: 'Итоги десятилетия', regime: 'Смена строя', faith: 'Вера', law: 'Закон', war: 'Поход', battle: 'Битва', conquest: 'Завоевание', ransom: 'Откуп', aid: 'Помощь', case: 'Суд', rumor: 'Слух', rite: 'Обряд', secret: 'Тайна', exile: 'Изгнание', quit: 'Уход', death: 'Смерть', revolt: 'Восстание', raid: 'Грабёж', trade: 'Торговля', route: 'Торговый путь', market: 'Рынок', tech: 'Новшество', settle: 'Поселение', famine: 'Голодная зима', coup: 'Переворот', schism: 'Раскол', crisis: 'Кризис преемственности', merge: 'Слияние', reform: 'Реформа', exodus: 'Исход', conflict: 'Стычка', alliance: 'Союз', break: 'Конец союза', found: 'Новая группа', colony: 'Дочерняя деревня', collapse: 'Распад', succession: 'Смена лидера', milestone: 'Рост иерархии', shock: 'Шок', genesis: 'Начало', fork: 'Развилка' };
+const TL = { brawl: 'Хмельная драка', house: 'Двор и дом', scout: 'Разведка', myth: 'Предание', culture: 'Обычай', tyranny: 'Хлеб голодных', tax: 'Доля вождя', arc: 'Судьба', boat: 'Лодка', emigr: 'Уплывают', drought: 'Засуха', thirst: 'Жажда', well: 'Колодец', revenge: 'Месть', elope: 'Побег', bridge: 'Мост', drown: 'Утонул', marriage: 'Брачный союз', plague: 'Мор', plagueEnd: 'Мор', abandon: 'Деревня брошена', state: 'Государство', money: 'Деньги', debt: 'Долги', land: 'Земля', gov: 'Правление', border: 'Граница', era: 'Итоги десятилетия', regime: 'Смена строя', faith: 'Вера', law: 'Закон', war: 'Поход', battle: 'Битва', conquest: 'Завоевание', ransom: 'Откуп', aid: 'Помощь', case: 'Суд', rumor: 'Слух', rite: 'Обряд', secret: 'Тайна', exile: 'Изгнание', quit: 'Уход', death: 'Смерть', revolt: 'Восстание', raid: 'Грабёж', trade: 'Торговля', route: 'Торговый путь', market: 'Рынок', tech: 'Новшество', settle: 'Поселение', famine: 'Голодная зима', coup: 'Переворот', schism: 'Раскол', crisis: 'Кризис преемственности', merge: 'Слияние', reform: 'Реформа', exodus: 'Исход', conflict: 'Стычка', alliance: 'Союз', break: 'Конец союза', found: 'Новая группа', colony: 'Дочерняя деревня', collapse: 'Распад', succession: 'Смена лидера', milestone: 'Рост иерархии', shock: 'Шок', genesis: 'Начало', fork: 'Развилка' };
 const MAJOR = new Set(['drought', 'thirst', 'revenge', 'plague', 'coup', 'schism', 'crisis', 'merge', 'reform', 'exodus', 'famine', 'battle', 'conquest', 'revolt', 'era', 'regime', 'state']);
 const isMajor = e => MAJOR.has(e.type) || (e.type === 'conflict' && e.big) || ((e.type === 'boat' || e.type === 'emigr' || e.type === 'well' || e.type === 'elope' || e.type === 'bridge' || e.type === 'drown' || e.type === 'marriage' || e.type === 'settle' || e.type === 'tech' || e.type === 'trade' || e.type === 'faith' || e.type === 'land' || e.type === 'gov' || e.type === 'money' || e.type === 'debt') && e.first);
-const KEY = new Set(['state', 'money', 'debt', 'land', 'gov', 'era', 'regime', 'faith', 'law', 'war', 'battle', 'ransom', 'case', 'rumor', 'conquest', 'revolt', 'coup', 'schism', 'crisis', 'merge', 'famine', 'shock', 'genesis', 'fork']);
+const KEY = new Set(['brawl', 'state', 'money', 'debt', 'land', 'gov', 'era', 'regime', 'faith', 'law', 'war', 'battle', 'ransom', 'case', 'rumor', 'conquest', 'revolt', 'coup', 'schism', 'crisis', 'merge', 'famine', 'shock', 'genesis', 'fork']);
 const isKey = e => KEY.has(e.type) || e.first || isMajor(e);
 let logAll = false, logMine = false; const RC = new Map();
 const SHORT = { 'Кочевая ватага': 'кочевники', 'Хутор': 'хутор', 'Теократия': 'теократия', 'Держава данников': 'держава', 'Наследственное княжество': 'княжество', 'Родовая община': 'родовая община', 'Купеческая олигархия': 'олигархия купцов', 'Вольная торговая община': 'торговая община', 'Военная деспотия': 'деспотия', 'Воинское братство': 'воинское братство', 'Вождество': 'вождество', 'Община равных': 'община равных', 'Земледельческая община': 'земледельцы', 'Торговая республика': 'торговая республика', 'Вечевая республика': 'вечевая республика', 'Феодальное княжество': 'феодалы', 'Земельная знать': 'земельная знать' };
@@ -8349,6 +8583,8 @@ function readColors() {
 const hueC = (h, a = 1, dl = 0) => `hsla(${h},62%,${(C.dark ? 62 : 42) + dl}%,${a})`;
 const rgba = (c, a) => c.replace('rgb(', 'rgba(').replace(')', `,${a})`);
 function typeColor(type, a = 1, hue) {
+  if (type === 'brawl') return C.dark ? `rgba(232,126,74,${a})` : `rgba(186,72,32,${a})`;
+  if (type === 'house') return C.dark ? `rgba(198,162,110,${a})` : `rgba(138,98,52,${a})`;
   if (type === 'plague' || type === 'plagueEnd') return C.dark ? `rgba(170,190,150,${a})` : `rgba(70,90,50,${a})`;
   if (type === 'conflict' || type === 'shock' || type === 'exodus' || type === 'famine' || type === 'market' || type === 'war' || type === 'battle' || type === 'raid' || type === 'border' || type === 'debt') return rgba(C.red, a);
   if (type === 'settle' && hue !== undefined) return hueC(hue, a);
@@ -10569,21 +10805,236 @@ function drawWall(g, px) {
   }
   ctx.setLineDash([]);
 }
-function drawBuildingSite(st, px) {
+// Б9 (Б1 & Б3а): footprints, house kinds (hut/house/long/hall), yard outbuildings, wattle fences, aging/ruins and sites in 2D
+function houseFootprint(h) {
+  if (h && h.footprint && h.footprint.width && h.footprint.depth) return h.footprint;
+  const k = (h && h.kind && SIM.HOUSE_KIND && SIM.HOUSE_KIND[h.kind]) || (SIM.HOUSE_KIND && SIM.HOUSE_KIND.house);
+  const fp = k ? k.fp : [10, 10];
+  return { width: fp[0], depth: fp[1] + ((h && h.ext) || 0) * 4 };
+}
+function houseAngle2D(h, g) {
+  if (h && h.angle !== undefined) return h.angle;
+  if (g && g.plan) return Math.atan2(g.plan.uy || 0, g.plan.ux || 1);
+  return 0;
+}
+function yardBackDir(h) {
+  const f = h && (h.frontage || h.entrance);
+  if (f) { const dx = h.x - f.x, dy = h.y - f.y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; }
+  const a = (h && h.angle) || 0;
+  return { x: -Math.sin(a), y: Math.cos(a) };
+}
+function drawBuildingSite(st, px, g) {
   if (!st || st.kind === 'palisade' || st.kind === 'field') return;
-  ctx.strokeStyle = C.muted;
+  const ang = st.angle || 0;
+  const { width, depth } = st.footprint || { width: 10, depth: 10 };
+  const h = st.hid && g && (g.houses || []).find(x => x.id === st.hid);
+  ctx.save();
+  ctx.strokeStyle = C.dark ? '#e4c58e' : '#7b582c';
   ctx.lineWidth = px(1.6);
-  ctx.setLineDash(st.phase === 'ground' || st.phase === 'dig' ? [px(3), px(2)] : []);
+  ctx.setLineDash(st.phase === 'ground' || st.phase === 'dig' ? [px(3), px(2)] : [px(4), px(2)]);
   if (st.kind === 'bridge' && st.approaches) {
     const [a, b] = st.approaches;
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-  } else {
-    const { width, depth } = st.footprint || { width: 10, depth: 10 };
-    ctx.save(); ctx.translate(st.x, st.y); ctx.rotate(st.angle || 0);
+  } else if (st.kind === 'rebuild' && h) {
+    const d = yardBackDir(h), side = { x: -d.y, y: d.x }, dir = ((h.gen || 0) + 1) % 2 ? 3.5 : -3.5;
+    ctx.translate(h.x + side.x * dir, h.y + side.y * dir); ctx.rotate(houseAngle2D(h, g));
+    ctx.fillStyle = C.dark ? 'rgba(222,179,102,.18)' : 'rgba(180,126,52,.18)';
+    ctx.fillRect(-width / 2, -depth / 2, width, depth);
     ctx.strokeRect(-width / 2, -depth / 2, width, depth);
+  } else if (st.kind === 'mend' && h) {
+    const fp = houseFootprint(h);
+    ctx.translate(h.x, h.y); ctx.rotate(houseAngle2D(h, g));
+    ctx.setLineDash([]);
+    // scaffolding along walls & bright roof patch
+    ctx.strokeStyle = C.dark ? '#e8cc94' : '#9c6e32'; ctx.lineWidth = px(1.4);
+    ctx.strokeRect(-fp.width / 2 - 1.4, -fp.depth / 2 - 1.4, fp.width + 2.8, fp.depth + 2.8);
+    ctx.fillStyle = C.dark ? 'rgba(232,200,130,.75)' : 'rgba(218,176,96,.85)';
+    ctx.fillRect(-fp.width * 0.25, -fp.depth * 0.22, fp.width * 0.5, fp.depth * 0.36);
+  } else if (st.kind === 'extend' && h) {
+    const fp = houseFootprint(h), d = yardBackDir(h);
+    const ex = h.x + d.x * (fp.depth / 2 + 2), ey = h.y + d.y * (fp.depth / 2 + 2);
+    ctx.translate(ex, ey); ctx.rotate(houseAngle2D(h, g));
+    ctx.fillStyle = C.dark ? 'rgba(222,179,102,.2)' : 'rgba(180,126,52,.2)';
+    ctx.fillRect(-fp.width / 2, -2, fp.width, 4);
+    ctx.strokeRect(-fp.width / 2, -2, fp.width, 4);
+  } else if (st.kind === 'yardOut' && h && typeof SIM.yardLayout === 'function') {
+    const lay = SIM.yardLayout({ ...h, out: { ...(h.out || {}), [st.part]: 1 } });
+    if (st.part === 'fence' && lay && lay.fence) {
+      ctx.beginPath();
+      lay.fence.forEach((pt, i) => i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y));
+      ctx.closePath(); ctx.stroke();
+    } else {
+      const ob = lay && lay.out.find(o => o.kind === st.part);
+      if (ob) {
+        ctx.translate(ob.x, ob.y); ctx.rotate(ob.angle || 0);
+        ctx.strokeRect(-ob.width / 2, -ob.depth / 2, ob.width, ob.depth);
+      }
+    }
+  } else {
+    ctx.translate(st.x, st.y); ctx.rotate(ang);
+    ctx.fillStyle = C.dark ? 'rgba(222,179,102,.12)' : 'rgba(180,126,52,.12)';
+    ctx.fillRect(-width / 2, -depth / 2, width, depth);
+    ctx.strokeRect(-width / 2, -depth / 2, width, depth);
+  }
+  ctx.restore();
+  ctx.setLineDash([]);
+}
+function drawHouse2D(h, g, fill, roof, px) {
+  const kind = h.kind || 'house';
+  const { width: w, depth: d } = houseFootprint(h);
+  const ang = houseAngle2D(h, g);
+  ctx.save();
+  ctx.translate(h.x, h.y);
+  ctx.rotate(ang);
+  if (h.ruined) {
+    if (h.rotted) {
+      // collapsed from age: weathered grey-brown timbers
+      ctx.fillStyle = C.dark ? 'rgba(118,108,94,.52)' : 'rgba(130,118,100,.48)';
+      ctx.fillRect(-w / 2, -d / 2, w, d);
+      ctx.strokeStyle = C.dark ? 'rgba(165,152,132,.75)' : 'rgba(105,94,78,.8)';
+      ctx.lineWidth = px(1.1); ctx.setLineDash([px(2.5), px(2)]);
+      ctx.strokeRect(-w / 2, -d / 2, w, d); ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(-w * 0.36, -d * 0.34); ctx.lineTo(w * 0.36, d * 0.34);
+      ctx.moveTo(w * 0.36, -d * 0.34); ctx.lineTo(-w * 0.36, d * 0.34);
+      ctx.stroke();
+    } else {
+      // burned ruin: charred dark shell
+      ctx.fillStyle = C.dark ? 'rgba(30,26,24,.82)' : 'rgba(46,40,36,.72)';
+      ctx.fillRect(-w / 2, -d / 2, w, d);
+      ctx.strokeStyle = C.dark ? 'rgba(110,92,82,.65)' : 'rgba(65,52,44,.8)';
+      ctx.lineWidth = px(1.2);
+      ctx.strokeRect(-w / 2, -d / 2, w, d);
+    }
+    ctx.restore();
+    return;
+  }
+  const rot = !!h.rot;
+  if (kind === 'hut') {
+    // dugout: compact low turf/thatch roof
+    ctx.fillStyle = rot ? (C.dark ? '#5a4e3e' : '#736553') : (C.dark ? '#6f6548' : '#8a7e5c');
+    ctx.beginPath();
+    ctx.ellipse(0, 0, w * 0.54, d * 0.54, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = C.dark ? 'rgba(28,24,18,.75)' : 'rgba(55,46,32,.7)';
+    ctx.lineWidth = px(1); ctx.stroke();
+    ctx.strokeStyle = C.dark ? 'rgba(195,180,140,.55)' : 'rgba(60,52,38,.55)';
+    ctx.beginPath(); ctx.moveTo(-w * 0.32, 0); ctx.lineTo(w * 0.32, 0); ctx.stroke();
+  } else if (kind === 'long') {
+    // longhouse: gable end facing the street, ridge along depth (Y)
+    const baseCol = rot ? (C.dark ? '#544739' : '#6c5c4b') : roof;
+    const litCol = rot ? (C.dark ? '#665748' : '#7f6e5b') : fill;
+    ctx.fillStyle = baseCol; ctx.fillRect(-w / 2, -d / 2, w, d);
+    ctx.fillStyle = litCol; ctx.globalAlpha *= 0.38; ctx.fillRect(-w / 2, -d / 2, w / 2, d); ctx.globalAlpha = 1;
+    ctx.strokeStyle = C.dark ? 'rgba(15,18,24,.8)' : 'rgba(42,32,20,.65)';
+    ctx.lineWidth = px(1.1); ctx.strokeRect(-w / 2, -d / 2, w, d);
+    // central longitudinal ridge along Y
+    ctx.strokeStyle = rot ? 'rgba(40,32,24,.7)' : (C.dark ? 'rgba(240,224,190,.72)' : 'rgba(255,248,232,.78)');
+    ctx.lineWidth = px(1.4); ctx.beginPath(); ctx.moveTo(0, -d / 2 + 1); ctx.lineTo(0, d / 2 - 1); ctx.stroke();
+    // extension joints if extended
+    if (h.ext) {
+      ctx.strokeStyle = 'rgba(0,0,0,.32)'; ctx.lineWidth = px(0.9);
+      for (let e = 1; e <= h.ext; e++) {
+        const yy = d / 2 - e * 4;
+        ctx.beginPath(); ctx.moveTo(-w / 2, yy); ctx.lineTo(w / 2, yy); ctx.stroke();
+      }
+    }
+  } else if (kind === 'hall') {
+    // chieftain's hall: grand prominent building with brass/gold ridge & double eaves
+    const baseCol = rot ? (C.dark ? '#5d4d3c' : '#74614d') : roof;
+    ctx.fillStyle = baseCol; ctx.fillRect(-w / 2, -d / 2, w, d);
+    ctx.fillStyle = fill; ctx.globalAlpha *= 0.45; ctx.fillRect(-w / 2, -d / 2, w / 2, d); ctx.globalAlpha = 1;
+    ctx.strokeStyle = rot ? '#8c7556' : (C.dark ? '#e8c468' : '#a87c1e');
+    ctx.lineWidth = px(1.9); ctx.strokeRect(-w / 2, -d / 2, w, d);
+    // bright gilded ridge along Y + cross-beams
+    ctx.strokeStyle = rot ? '#9c8664' : (C.dark ? '#f6da8a' : '#d6a42b');
+    ctx.lineWidth = px(2.1); ctx.beginPath(); ctx.moveTo(0, -d / 2 + 1.2); ctx.lineTo(0, d / 2 - 1.2); ctx.stroke();
+    ctx.lineWidth = px(1); ctx.beginPath();
+    ctx.moveTo(-w * 0.35, -d * 0.25); ctx.lineTo(w * 0.35, -d * 0.25);
+    ctx.moveTo(-w * 0.35, d * 0.25); ctx.lineTo(w * 0.35, d * 0.25);
+    ctx.stroke();
+  } else {
+    // cottage (house) or daub cottage (earth)
+    const wallCol = rot ? (C.dark ? '#584b3d' : '#736352') : (h.earth ? (C.dark ? '#a7926e' : '#c4ae82') : fill);
+    const roofCol = rot ? (C.dark ? '#4c4034' : '#635546') : (h.earth ? (C.dark ? '#8d7956' : '#a58f64') : roof);
+    ctx.fillStyle = roofCol; ctx.fillRect(-w / 2, -d / 2, w, d);
+    ctx.fillStyle = wallCol; ctx.globalAlpha *= 0.45; ctx.fillRect(-w / 2, -d / 2, w, d / 2); ctx.globalAlpha = 1;
+    ctx.strokeStyle = C.dark ? 'rgba(15,18,24,.75)' : 'rgba(42,32,20,.6)';
+    ctx.lineWidth = px(1); ctx.strokeRect(-w / 2, -d / 2, w, d);
+    ctx.strokeStyle = rot ? 'rgba(38,30,22,.7)' : (C.dark ? 'rgba(240,224,190,.65)' : 'rgba(255,248,232,.75)');
+    ctx.lineWidth = px(1.2); ctx.beginPath(); ctx.moveTo(-w / 2 + 1, 0); ctx.lineTo(w / 2 - 1, 0); ctx.stroke();
+  }
+  if (rot) {
+    // sagging dark crack across roof
+    ctx.strokeStyle = C.dark ? 'rgba(18,14,10,.85)' : 'rgba(40,30,20,.8)';
+    ctx.lineWidth = px(1.1); ctx.setLineDash([px(2), px(1.5)]);
+    ctx.beginPath(); ctx.moveTo(-w * 0.38, -d * 0.28); ctx.lineTo(w * 0.34, d * 0.32); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+function drawYardDetails2D(h, px, now) {
+  if (!h || h.ruined || !h.out || typeof SIM.yardLayout !== 'function') return;
+  const lay = SIM.yardLayout(h);
+  if (!lay) return;
+  // Wattle fence with front street gate
+  if (lay.fence && lay.fence.length === 4) {
+    const [p0, p1, p2, p3] = lay.fence, g0 = lay.gate;
+    ctx.save();
+    ctx.strokeStyle = C.dark ? 'rgba(182,150,104,.78)' : 'rgba(122,92,54,.82)';
+    ctx.lineWidth = px(1.25); ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y); ctx.lineTo(p0.x, p0.y);
+    if (g0) {
+      const dx = p1.x - p0.x, dy = p1.y - p0.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, gap = Math.min(2.2, l * 0.22);
+      ctx.moveTo(p0.x, p0.y); ctx.lineTo(g0.x - ux * gap, g0.y - uy * gap);
+      ctx.moveTo(g0.x + ux * gap, g0.y + uy * gap); ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+      ctx.fillStyle = C.dark ? '#d6b47a' : '#7b582c';
+      for (const sgn of [-1, 1]) { ctx.beginPath(); ctx.arc(g0.x + ux * gap * sgn, g0.y + uy * gap * sgn, px(1.3), 0, 7); ctx.fill(); }
+    } else {
+      ctx.closePath(); ctx.stroke();
+    }
     ctx.restore();
   }
-  ctx.setLineDash([]);
+  // Outbuildings: store (клеть), barn (хлев), brew (пивоварня)
+  for (const o of lay.out || []) {
+    ctx.save();
+    ctx.translate(o.x, o.y); ctx.rotate(o.angle || 0);
+    const w = o.width || 5, d = o.depth || 5;
+    if (o.kind === 'store') {
+      ctx.fillStyle = C.dark ? '#b6905e' : '#c69e66';
+      ctx.fillRect(-w / 2, -d / 2, w, d);
+      ctx.strokeStyle = C.dark ? '#4d371e' : '#6c4d29'; ctx.lineWidth = px(0.9);
+      ctx.strokeRect(-w / 2, -d / 2, w, d);
+      ctx.beginPath(); ctx.moveTo(-w / 2, -d / 2); ctx.lineTo(w / 2, d / 2); ctx.moveTo(w / 2, -d / 2); ctx.lineTo(-w / 2, d / 2); ctx.stroke();
+    } else if (o.kind === 'barn') {
+      ctx.fillStyle = C.dark ? '#9b8754' : '#bfa76a';
+      ctx.fillRect(-w / 2, -d / 2, w, d);
+      ctx.strokeStyle = C.dark ? '#4a3d24' : '#6e5c35'; ctx.lineWidth = px(0.9);
+      ctx.strokeRect(-w / 2, -d / 2, w, d);
+      ctx.beginPath(); ctx.moveTo(-w / 2 + 0.8, 0); ctx.lineTo(w / 2 - 0.8, 0); ctx.stroke();
+    } else if (o.kind === 'brew') {
+      // brewhouse: warm copper-amber roof, chimney dot, two oak barrels & animated wisps of smoke
+      ctx.fillStyle = C.dark ? '#c9783e' : '#b86228';
+      ctx.fillRect(-w / 2, -d / 2, w, d);
+      ctx.strokeStyle = C.dark ? '#f0c47a' : '#5e2e10'; ctx.lineWidth = px(1.0);
+      ctx.strokeRect(-w / 2, -d / 2, w, d);
+      // chimney
+      ctx.fillStyle = '#3b332e'; ctx.beginPath(); ctx.arc(w * 0.24, -d * 0.22, 1.1, 0, 7); ctx.fill();
+      // two barrels outside the front edge
+      ctx.fillStyle = C.dark ? '#d9a452' : '#8a541d';
+      ctx.beginPath(); ctx.arc(-1.1, -d / 2 - 1.1, 0.9, 0, 7); ctx.arc(1.1, -d / 2 - 1.1, 0.9, 0, 7); ctx.fill();
+      // subtle animated smoke puff
+      const tt = reduce ? 0 : now / 1200;
+      for (let i = 0; i < 2; i++) {
+        const p = (tt + i * 0.5 + o.x * 0.03) % 1;
+        ctx.fillStyle = rgba(C.dark ? 'rgb(225,215,195)' : 'rgb(110,105,95)', 0.45 * (1 - p));
+        ctx.beginPath(); ctx.arc(w * 0.24 + p * 2.5, -d * 0.22 - p * 5, 0.9 + p * 1.4, 0, 7); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
 }
 function houseGlyph(x, y, sz, fill, roof, dashed, px) {
   ctx.beginPath(); ctx.rect(x - sz / 2, y - sz * .2, sz, sz * .7);
@@ -10662,9 +11113,9 @@ function draw(now) {
   drawWater(ctx, S); drawNet(ctx, S); drawBoats(ctx, S); drawLife(ctx, S, now);
   for (const r of S.ruins || []) {
     const fade = Math.max(.15, 1 - (S.tick - r.t) / (360 * 40));
-    ctx.globalAlpha = .55 * fade;
+    ctx.globalAlpha = .65 * fade;
     for (const f of r.fields) fieldGlyph(f, rgba(C.muted, .35), null, true, px);
-    for (const hh of r.houses) houseGlyph(hh.x, hh.y, 12, rgba(C.muted, .5), rgba(C.muted, .8), false, px);
+    for (const hh of r.houses) drawHouse2D({ ...hh, ruined: true }, null, rgba(C.muted, .5), rgba(C.muted, .8), px);
     ctx.globalAlpha = 1;
   }
   for (const g of S.groups) {
@@ -10717,12 +11168,14 @@ function draw(now) {
     ctx.closePath(); ctx.fillStyle = hueC(g.hue, (C.dark ? .1 : .09) * dim); ctx.fill();
     ctx.strokeStyle = hueC(g.hue, .55 * dim); ctx.lineWidth = px(fgs && fgs.has(g.id) ? 2 : 1); ctx.stroke();
   }
+  const showYards = view.z >= 1.35;
   for (const g of S.groups) {
     if (!g.home) continue;
     ctx.globalAlpha = fgs && !fgs.has(g.id) ? .45 : 1;
     const fill = hueC(g.hue, 1, C.dark ? -6 : 12), roof = hueC(g.hue, 1, C.dark ? -22 : -14);
     if (g.stoneCell !== null && g.stoneCell !== undefined && (g.workshop || g.stone > 0.5)) quarryGlyph((g.stoneCell % 50) * 20 + 10, Math.floor(g.stoneCell / 50) * 20 + 10, px);
-    for (const hh of g.houses) if (hh.ruined) { const ga = ctx.globalAlpha; ctx.globalAlpha = .5 * ga; houseGlyph(hh.x, hh.y, 12, rgba(C.muted, .5), rgba(C.muted, .8), true, px); ctx.globalAlpha = ga; } else houseGlyph(hh.x, hh.y, 13, hh.earth ? '#a7926e' : fill, roof, false, px);
+    if (showYards) for (const hh of g.houses) drawYardDetails2D(hh, px, now);
+    for (const hh of g.houses) drawHouse2D(hh, g, fill, roof, px);
     if (g.granary) granaryGlyph(g.granary.x, g.granary.y, fill, roof, false, px);
     if (g.shrine) { const f = S.faiths && S.faiths[g.faith], fc = f ? hueC(f.hue, 1, -4) : roof, x0 = g.shrine.x, y0 = g.shrine.y; ctx.fillStyle = fc; ctx.beginPath(); ctx.moveTo(x0 - 7, y0 + 5); ctx.lineTo(x0 + 7, y0 + 5); ctx.lineTo(x0 + 4, y0 - 1); ctx.lineTo(x0 + 2, y0 - 1); ctx.lineTo(x0, y0 - 9); ctx.lineTo(x0 - 2, y0 - 1); ctx.lineTo(x0 - 4, y0 - 1); ctx.closePath(); ctx.fill(); }
     if (g.workshop) workshopGlyph(g.workshop.x, g.workshop.y, fill, roof, false, g.members.some(id => { const m = S._a.get(id); return m && m.job === 'craft'; }), px, now);
@@ -10732,7 +11185,7 @@ function draw(now) {
   for (const g of S.groups) {
     if (!g.home) continue;
     drawWall(g, px);
-    drawBuildingSite(g.site, px);
+    drawBuildingSite(g.site, px, g);
     const lord = g.lord && S._g.get(g.lord);
     if (showPolitics && lord && lord.home) {
       ctx.strokeStyle = hueC(lord.hue, mapLens === 'realm' ? .95 : .85); ctx.lineWidth = px(mapLens === 'realm' ? 2.5 : 2); ctx.setLineDash([px(2), px(4)]); ctx.lineCap = 'round';
@@ -11565,7 +12018,8 @@ rv.addEventListener('pointerdown', ev => {
 });
 
 /* ---------- panels ---------- */
-const BUILD_LABEL = { house: 'дом', workshop: 'мастерская', granary: 'амбар', shrine: 'святилище', well: 'колодец', bridge: 'мост', palisade: 'участок частокола', repair: 'починка дома', fboat: 'лодка', field: 'поле' };
+const BUILD_LABEL = { house: 'дом', rebuild: 'перестройка дома', mend: 'починка дома', extend: 'прируб к дому', yardOut: 'постройка во дворе', store: 'клеть', barn: 'хлев', fence: 'плетень', brew: 'пивоварня', workshop: 'мастерская', granary: 'амбар', shrine: 'святилище', well: 'колодец', bridge: 'мост', palisade: 'участок частокола', repair: 'починка дома', fboat: 'лодка', field: 'поле' };
+const siteLabel = st => !st ? 'площадка' : st.kind === 'yardOut' ? (BUILD_LABEL[st.part] || 'постройка во дворе') : st.kind === 'house' && st.hk && SIM.HOUSE_KIND?.[st.hk] ? SIM.HOUSE_KIND[st.hk].word : (BUILD_LABEL[st.kind] || 'площадка');
 const BUILD_PHASE_LABEL = { ground: 'готовят площадку', clear: 'разбирают старое', dig: 'копают', supply: 'подвозят материалы', frame: 'собирают каркас', roof: 'кроют крышу', supports: 'ставят опоры', posts: 'ставят колья', deck: 'кладут настил', lining: 'укрепляют стенки', finish: 'заканчивают работу' };
 function spark(id, arr) {
   const c = $(id), dpr = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight;
@@ -11609,7 +12063,7 @@ function ui(force) {
   $('groups').innerHTML = gs.length ? gs.map(g => {
     const L = S._a.get(g.leader), age = Math.floor((S.tick - g.founded) / 360);
     return `<button class="grp" data-a="${g.leader}" data-g="${g.id}"><i style="background:${hueC(g.hue)}"></i><strong>${esc(g.name)}${g.home && g.members.length >= 5 && RC.get(g.id) ? ` · <span style="font-weight:400;color:var(--slate)">${esc(RC.get(g.id).type.toLowerCase())}</span>` : ''}</strong><span class="n">${g.members.length}</span>
-    <small>${g.home ? 'вождь' : 'вожак'} ${esc(L ? L.name : '?')}${g.gen > 1 ? `, ${g.gen}-й по счёту` : ', основатель'} · ${age ? yrsTxt(age) : 'меньше года'} · ${g.home ? `домов ${g.houses.length}, полей ${g.fields.length}${g.workshop ? ', мастерская' : ''}${g.granary ? ', амбар' : ''}${g.fortifications?.length ? `, участков частокола ${g.fortifications.length}` : ''}${g.terr ? `, земли ${g.terr} кл.` : ''}${g.site ? ` · стройка «${BUILD_LABEL[g.site.kind] || 'площадка'}», ${BUILD_PHASE_LABEL[g.site.phase] || 'в работе'}, ${Math.floor(100 * g.site.prog / g.site.need)}%` : ''}${g.gov === 'assembly' ? ', вече' : ''}${g.land === 'private' ? ', частные поля' : ''}${g.coin ? ', монета' : ''}${g.lord && S._g.get(g.lord) ? ` · данник «${esc(S._g.get(g.lord).name)}»` : ''}${(() => { const v = S.groups.filter(o => o.lord === g.id); return v.length ? ` · данники: ${esc(v.map(o => o.name).join(', '))}` : ''; })()} · еда ${Math.round(g.treasury)}, лес ${Math.round(g.wood)}, камень ${Math.round(g.stone || 0)}, орудия ${Math.round(g.tools || 0)}${g.stoneCell === null ? ' · холмов рядом нет' : ''}` : 'кочует'} · ${SIM.stepsWord(g.depth)} · ${SIM.word('entropy', Math.min(1, g.entropy / 1.6), null, true)}</small>
+    <small>${g.home ? 'вождь' : 'вожак'} ${esc(L ? L.name : '?')}${g.gen > 1 ? `, ${g.gen}-й по счёту` : ', основатель'} · ${age ? yrsTxt(age) : 'меньше года'} · ${g.home ? `домов ${g.houses.length}, полей ${g.fields.length}${g.workshop ? ', мастерская' : ''}${g.granary ? ', амбар' : ''}${g.fortifications?.length ? `, участков частокола ${g.fortifications.length}` : ''}${g.terr ? `, земли ${g.terr} кл.` : ''}${g.site ? ` · стройка «${siteLabel(g.site)}», ${BUILD_PHASE_LABEL[g.site.phase] || 'в работе'}, ${Math.floor(100 * g.site.prog / g.site.need)}%` : ''}${g.gov === 'assembly' ? ', вече' : ''}${g.land === 'private' ? ', частные поля' : ''}${g.coin ? ', монета' : ''}${g.lord && S._g.get(g.lord) ? ` · данник «${esc(S._g.get(g.lord).name)}»` : ''}${(() => { const v = S.groups.filter(o => o.lord === g.id); return v.length ? ` · данники: ${esc(v.map(o => o.name).join(', '))}` : ''; })()} · еда ${Math.round(g.treasury)}, лес ${Math.round(g.wood)}, камень ${Math.round(g.stone || 0)}, орудия ${Math.round(g.tools || 0)}${g.stoneCell === null ? ' · холмов рядом нет' : ''}` : 'кочует'} · ${SIM.stepsWord(g.depth)} · ${SIM.word('entropy', Math.min(1, g.entropy / 1.6), null, true)}</small>
     <span class="meter" title="${esc(SIM.VILLAGE.entropy.name + ': ' + SIM.VILLAGE.entropy.about)}"><span style="width:${Math.min(100, g.entropy / 1.6 * 100)}%"></span></span></button>`;
   }).join('') : '<p class="empty">Деревень и ватаг пока нет: люди ещё присматриваются друг к другу.</p>';
   drawRiver();
@@ -11641,11 +12095,12 @@ function storyList() {
 function chronicleEntry(e, tag) {
   const major = isMajor(e);
   const era = e.type === 'era';
-  const context = e.why && (major || era || e.type === 'law' || e.type === 'faith')
+  const context = e.why && (major || era || e.type === 'law' || e.type === 'faith' || e.type === 'brawl' || e.type === 'house')
     ? `<small>${esc(e.why)}</small>` : '';
+  const badge = e.type === 'brawl' ? '◆ ' : e.type === 'house' ? '⌂ ' : '';
   return `<li><button class="ev${major ? ' big' : ''}${era ? ' era' : ''}" data-event="${e.id}">
     <i style="background:${typeColor(e.type, 1, e.hue)}"></i>
-    <span><time>${eventDate(e)} · ${TL[e.type] || ''}${tag ? ` · <b class="story-tag">${tag}</b>` : ''}</time>${esc(e.text)}${context}</span>
+    <span><time>${eventDate(e)} · ${badge}${TL[e.type] || ''}${tag ? ` · <b class="story-tag">${tag}</b>` : ''}</time>${esc(e.text)}${context}</span>
   </button></li>`;
 }
 
@@ -11716,17 +12171,21 @@ function famTxt(a, g, L) {
   if (a.age > 55 && g) soc.push('старейшина: голос весит больше');
   return `<p class="rel">${parts.map(t => t[0].toUpperCase() + t.slice(1)).join('. ')}.</p>${soc.length ? `<p class="rel">${soc.map((t, i) => i ? t : t[0].toUpperCase() + t.slice(1)).join('; ')}.</p>` : ''}`;
 }
-// where the person lives and with whom
+// where the person lives and with whom (Б1: house kind in words; Б3а: brewer role)
+const HOUSE_PREP = { 'землянка': ['в своей землянке', 'в землянке'], 'изба': ['в своей избе', 'в избе'], 'мазанка': ['в своей мазанке', 'в мазанке'], 'длинный дом': ['в своём длинном доме', 'в длинном доме'], 'зал': ['в своём зале', 'в зале'] };
 function houseTxt(a) {
   const hm = SIM.housemates(S, a);
-  if (!hm) return a.group && S._g.get(a.group) && S._g.get(a.group).home ? '<p class="rel">Своего угла нет.</p>' : '';
+  const brewNote = a.brewed !== undefined ? `<p class="rel">Пивовар: варит пиво на деревню с г.${Math.floor(a.brewed / 360)}.</p>` : '';
+  if (!hm) return (a.group && S._g.get(a.group) && S._g.get(a.group).home ? '<p class="rel">Своего угла нет.</p>' : '') + brewNote;
   const o = hm.owner, f = a.sex === 'f';
+  const word = (typeof SIM.houseWord === 'function' ? SIM.houseWord(hm.house) : '') || (hm.house.earth ? 'мазанка' : 'дом');
+  const prep = HOUSE_PREP[word] || [`в своём доме (${word})`, `в доме (${word})`];
   const rel = !o ? '' : o === a ? '' : o.id === a.father ? 'отца' : o.id === a.mother ? 'матери' : a.id === o.father || a.id === o.mother ? (o.sex === 'f' ? 'дочери' : 'сына') : o.id === a.spouse ? (o.sex === 'f' ? 'жены' : 'мужа') : ((a.mother && o.mother === a.mother) || (a.father && o.father === a.father)) ? (o.sex === 'f' ? 'сестры' : 'брата') : '';
-  const where = o === a ? `Живёт в своём доме${hm.house.earth ? ' (мазанка)' : ''}` : o ? `Живёт в доме ${rel ? rel + ' ' : ''}${esc(o.name)}${a.lodger && !rel ? (f ? ', работницей' : ', работником') : ''}` : 'Живёт в доме без хозяина';
+  const where = o === a ? `Живёт ${prep[0]}` : o ? `Живёт ${prep[1]} ${rel ? rel + ' ' : ''}${esc(o.name)}${a.lodger && !rel ? (f ? ', работницей' : ', работником') : ''}` : `Живёт ${prep[1]} без хозяина`;
   const names = hm.with.slice(0, 4).map(x => esc(x.name)), more = hm.with.length - names.length;
   const ks = hm.kids ? `${hm.kids} ${hm.kids === 1 ? 'малый ребёнок' : hm.kids < 5 ? 'малых ребёнка' : 'малых детей'}` : '';
   const people = [names.join(', ') + (more > 0 ? ` и ещё ${more}` : ''), ks].filter(Boolean).join(' и ');
-  return `<p class="rel">${where}${people ? `, с ${f ? 'ней' : 'ним'}: ${people}` : ''}.</p>`;
+  return `<p class="rel">${where}${people ? `, с ${f ? 'ней' : 'ним'}: ${people}` : ''}.</p>${brewNote}`;
 }
 // named ties with their cause: who is a friend, a rival, an enemy, and why
 const BOND_ORDER = { enemy: 0, love: 1, sworn: 2, rival: 3, debt: 4, friend: 5, mentor: 6, pupil: 7 };
@@ -11753,7 +12212,7 @@ function card() {
   const rel = Object.entries(a.trust).map(([id, v]) => [S._a.get(+id), v]).filter(([o]) => o);
   const fr = rel.filter(r => r[1] > .3).sort((x, y) => y[1] - x[1]).slice(0, 3).map(r => r[0].name);
   const en = rel.filter(r => r[1] < -.2).sort((x, y) => x[1] - y[1]).slice(0, 3).map(r => r[0].name);
-  const life = (a.master ? ` · ${TITLE[a.master]}` : '') + (g && g.home ? ` · ${JOB[a.job] || 'без дела'} · ${a.shel ? 'живёт в доме' : 'без крыши'}` : g ? ' · кочует' : '');
+  const life = (a.master ? ` · ${TITLE[a.master]}` : '') + (a.brewed !== undefined ? ' · пивовар' : '') + (g && g.home ? ` · ${JOB[a.job] || 'без дела'} · ${a.shel ? 'живёт в доме' : 'без крыши'}` : g ? ' · кочует' : '');
   el.innerHTML = `<h3>${esc(a.name)}</h3><p class="role">${role}${boss && boss !== L ? `, подчиняется ${esc(boss.name)}` : ''}${life} · ${Math.floor(a.age)} ${Math.floor(a.age) % 10 === 1 && Math.floor(a.age) % 100 !== 11 ? 'год' : Math.floor(a.age) % 10 > 1 && Math.floor(a.age) % 10 < 5 && (Math.floor(a.age) % 100 < 12 || Math.floor(a.age) % 100 > 14) ? 'года' : 'лет'} · ${a.born === 'child' ? (a.sex === 'f' ? 'родилась здесь' : 'родился здесь') : a.born === 'out' ? (a.sex === 'f' ? 'пришла извне' : 'пришёл извне') : 'из первых поселенцев'}</p>
   <div class="traits">${traitRow('ambition', a.ambition, a)}${traitRow('coop', a.coop, a)}${traitRow('norm', a.norm, a)}${traitRow('skill', a.skill, a)}${traitRow('energy', a.energy, a)}${traitRow('status', SIM.statusLvl(a), a)}${traitRow('rep', SIM.repLvl(a), a)}${g && L && L !== a ? traitRow('res', a.res, a, false, true) : ''}</div>
   ${g && L && L !== a ? (() => { const why = SIM.resWhy(S, a), t = a.trust[L.id] || 0; return `<p class="why1">К вождю ${esc(L.name)}: ${t > 0.3 ? 'доверяет' : t > 0 ? 'скорее доверяет' : t > -0.2 ? 'присматривается' : 'не доверяет'}${why.length ? `. Недоволен${a.sex === 'f' ? 'а' : ''}: ${why.map(w => esc(w[0]) + evLink(w[1])).join('; ')}` : ''}.</p>`; })() : ''}
@@ -12063,11 +12522,31 @@ function yardDebts(v) {
   for (const d of v.obliged) out.push(`${esc(d.name)} обязан ${nmc(d.nid, d.to, 'dative')}: ${esc(d.why)}${evLink(d.ev)}`);
   return out.length ? out : ['Никому не должны, и им никто не должен.'];
 }
+function yardHouse(v) {
+  const y = v.house && v.house.yard;
+  if (!y) return [];
+  const out = [];
+  const word = y.word ? y.word[0].toUpperCase() + y.word.slice(1) : 'Дом';
+  const yardYr = y.yard0 !== undefined ? `двор стоит с г.${Math.floor(y.yard0 / 360)}` : '';
+  out.push(`${esc(word)}${yardYr ? ` — ${yardYr}` : ''}`);
+  const genNum = (y.gen || 0) + 1;
+  const builtYr = y.built !== undefined ? `, с г.${Math.floor(y.built / 360)}` : '';
+  const byTxt = y.builder ? `; поставил ${esc(y.builder)}` : '';
+  out.push(`${genNum === 1 ? 'Первый дом на дворе' : `${genNum}-й дом на этом дворе`}${builtYr}${byTxt}`);
+  if (y.rot) out.push('<b style="color:var(--red)">Дом прогнил</b> — пора на перестройку');
+  else if (y.worn) out.push('Дом обветшал — скоро понадобится починка');
+  if (y.ext) out.push(`Пристроено: ${y.ext} ${y.ext === 1 ? 'прируб' : 'прируба'}`);
+  if (y.out && y.out.length) out.push(`Во дворе: ${esc(y.out.join(', '))}`);
+  if (y.parentYard) out.push('Стоит во дворе родителей (общий выход на улицу)');
+  return out;
+}
 function yardHtml(a) {
   const v = SIM.householdView(S, a.id);
   if (!v || !v.village) return '';
   const li = xs => xs.map(x => `<li>${x}</li>`).join('');
+  const yh = yardHouse(v);
   return `<div class="yard"><b>Двор</b>
+    ${yh.length ? `<p class="yard-q">Дом и двор</p><ul>${li(yh)}</ul>` : ''}
     <p class="yard-q">Чьё поле</p><ul>${li(yardFields(v))}</ul>
     <p class="yard-q">Кому отдают часть урожая</p><ul>${li(yardTake(v))}</ul>
     <p class="yard-q">К кому идут судиться</p><ul><li>${yardCourt(v)}</li></ul>
@@ -12495,6 +12974,35 @@ function gh(x, z) {
   const fx = Math.min(99.999, Math.max(0, x / 10)), fz = Math.min(99.999, Math.max(0, z / 10)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, n = 101;
   return H[j * n + i] * (1 - u) * (1 - v) + H[j * n + i + 1] * u * (1 - v) + H[(j + 1) * n + i] * (1 - u) * v + H[(j + 1) * n + i + 1] * u * v;
 }
+function gableRoofGeo(T, ridgeAlongZ, overX = 0.08, overZ = 0.12) {
+  const hx = 0.5 + overX, hz = 0.5 + overZ;
+  const tris = [];
+  const tri = (a, b, c) => tris.push(...a, ...b, ...c);
+  const quad = (a, b, c, d) => { tri(a, b, c); tri(a, c, d); };
+  if (ridgeAlongZ) {
+    // ridge runs along Z: front/back gables at ±hz, slopes on ±hx
+    const fl = [-hx, 0, hz], fr = [hx, 0, hz], bl = [-hx, 0, -hz], br = [hx, 0, -hz];
+    const tf = [0, 1, hz], tb = [0, 1, -hz];
+    quad(bl, fl, tf, tb); // left slope (-X)
+    quad(fr, br, tb, tf); // right slope (+X)
+    tri(fl, fr, tf);      // front gable (+Z)
+    tri(br, bl, tb);      // back gable (-Z)
+    quad(bl, br, fr, fl); // underside
+  } else {
+    // ridge runs along X: left/right gables at ±hx, slopes on ±hz
+    const fl = [-hx, 0, hz], fr = [hx, 0, hz], bl = [-hx, 0, -hz], br = [hx, 0, -hz];
+    const tl = [-hx, 1, 0], tr = [hx, 1, 0];
+    quad(fl, fr, tr, tl); // front slope (+Z)
+    quad(br, bl, tl, tr); // back slope (-Z)
+    tri(bl, fl, tl);      // left gable (-X)
+    tri(fr, br, tr);      // right gable (+X)
+    quad(bl, br, fr, fl); // underside
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(tris), 3));
+  g.computeVertexNormals();
+  return g;
+}
 function init3D() {
   const T = THREE;
   V3.scene = new T.Scene();
@@ -12522,9 +13030,18 @@ function init3D() {
   V3.trees = new T.InstancedMesh(new T.ConeGeometry(5.5, 16, 6), lam(0xffffff), 2600); V3.trees.count = 0; V3.scene.add(V3.trees);
   V3.trunks = new T.InstancedMesh(new T.CylinderGeometry(1, 1.3, 4, 5), lam(0x6b4a2b), 2600); V3.trunks.count = 0; V3.scene.add(V3.trunks);
   V3.hills = new T.InstancedMesh(new T.DodecahedronGeometry(4, 0), lam(0xa59d8c), 400); V3.hills.count = 0; V3.scene.add(V3.hills);
-  V3.houses = new T.InstancedMesh(new T.BoxGeometry(10, 8, 10), lam(0xffffff), 900); V3.houses.count = 0; V3.scene.add(V3.houses);
-  const roof = new T.ConeGeometry(8.6, 7, 4); roof.rotateY(Math.PI / 4);
-  V3.roofs = new T.InstancedMesh(roof, lam(0xffffff), 900); V3.roofs.count = 0; V3.scene.add(V3.roofs);
+  V3.houses = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), lam(0xffffff), 900); V3.houses.count = 0; V3.scene.add(V3.houses);
+  const roofXGeo = gableRoofGeo(T, false, 0.08, 0.12);
+  const roofZGeo = gableRoofGeo(T, true, 0.12, 0.06);
+  V3.roofX = new T.InstancedMesh(roofXGeo, lam(0xffffff), 900); V3.roofX.count = 0; V3.scene.add(V3.roofX);
+  V3.roofZ = new T.InstancedMesh(roofZGeo, lam(0xffffff), 500); V3.roofZ.count = 0; V3.scene.add(V3.roofZ);
+  V3.hallRidge = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), lam(0xe4c062), 80); V3.hallRidge.count = 0; V3.scene.add(V3.hallRidge);
+  V3.outWalls = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), lam(0xffffff), 900); V3.outWalls.count = 0; V3.scene.add(V3.outWalls);
+  V3.outRoofs = new T.InstancedMesh(roofXGeo, lam(0xffffff), 900); V3.outRoofs.count = 0; V3.scene.add(V3.outRoofs);
+  V3.brewChim = new T.InstancedMesh(new T.CylinderGeometry(1.0, 1.2, 8.2, 6), lam(0x524943), 240); V3.brewChim.count = 0; V3.scene.add(V3.brewChim);
+  V3.barrels = new T.InstancedMesh(new T.CylinderGeometry(1.1, 1.15, 2.3, 8), lam(0xb87634), 480); V3.barrels.count = 0; V3.scene.add(V3.barrels);
+  V3.fences = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), lam(0x8c704a), 2400); V3.fences.count = 0; V3.scene.add(V3.fences);
+  V3.brewSmokes = [];
   V3.big = new T.InstancedMesh(new T.BoxGeometry(18, 10, 13), lam(0xffffff), 80); V3.big.count = 0; V3.scene.add(V3.big);
   V3.chim = new T.InstancedMesh(new T.CylinderGeometry(1.6, 1.6, 9, 6), lam(0x5a5048), 80); V3.chim.count = 0; V3.scene.add(V3.chim);
   V3.silos = new T.InstancedMesh(new T.CylinderGeometry(5, 5, 11, 10), lam(0xffffff), 80); V3.silos.count = 0; V3.scene.add(V3.silos);
@@ -12539,7 +13056,7 @@ function init3D() {
   const mk = (geo, mat, n) => { const m = new T.InstancedMesh(geo, mat, n); m.count = 0; V3.scene.add(m); return m; };
   V3.cargoW = mk(logG, lam(0x8a5a2b), 600); V3.cargoS = mk(new T.BoxGeometry(3.6, 3, 3.6), lam(0x9a968c), 600); V3.cargoF = mk(new T.SphereGeometry(2.5, 8, 6), lam(0xd9c38e), 600);
   V3.bridges = mk(new T.BoxGeometry(24, 2.2, 11), lam(0x8f6a40), 80); V3.rails = mk(new T.BoxGeometry(24, 2.5, 0.8), lam(0x6b4a2b), 160);
-  V3.sites = mk(new T.BoxGeometry(1, 1, 1), lam(0xd8b98a), 600);
+  V3.sites = mk(new T.BoxGeometry(1, 1, 1), lam(0xffffff), 900);
   V3.crops = mk(new T.BoxGeometry(3.2, 1, 3.2), lam(0xffffff), 900);
   V3.stumps = mk(new T.CylinderGeometry(1.3, 1.6, 2.2, 6), lam(0x7a5636), 2600);
   V3.smoke = mk(new T.SphereGeometry(2.3, 7, 5), new T.MeshLambertMaterial({ color: 0xd8d8d8, transparent: true, opacity: 0.5, depthWrite: false }), 360);
@@ -12548,8 +13065,7 @@ function init3D() {
   V3.wreckWood = mk(new T.BoxGeometry(14, 2.4, 3.6), lam(0x946641), 3);
   V3.deer = mk(new T.BoxGeometry(2.8, 3, 6.5), lam(0x9a6a3e), 80); V3.deerH = mk(new T.BoxGeometry(1.8, 2.4, 2.2), lam(0x8a5a32), 80);
   V3.dummy = new T.Object3D(); V3.col = new T.Color();
-  const white = new T.Color(1, 1, 1);
-  for (const m of [V3.houses, V3.roofs, V3.big, V3.silos, V3.spires, V3.bodies, V3.heads, V3.flags, V3.crops]) { m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3); }
+  for (const m of [V3.houses, V3.roofX, V3.roofZ, V3.outWalls, V3.outRoofs, V3.sites, V3.big, V3.silos, V3.spires, V3.bodies, V3.heads, V3.flags, V3.crops]) { m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3); }
   V3.fogKey = '';
   V3.ray = new T.Raycaster(); V3.ptr = new T.Vector2();
   let down = null;
@@ -12617,6 +13133,9 @@ function paint3DTexture(W0) {
   V3.tex.needsUpdate = true;
 }
 function setInst(mesh, i, x, y, z, s = 1, ry = 0, sy) { const d = V3.dummy; d.position.set(x, y, z); d.rotation.set(0, ry, 0); d.scale.set(s, sy || s, s); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); }
+function setInst3(mesh, i, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
+  const d = V3.dummy; d.position.set(x, y, z); d.rotation.set(rx, ry, rz); d.scale.set(sx, sy, sz); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix);
+}
 function rebuildStatic(W0, now) {
   if (V3.seed !== W0.seed) {
     V3.seed = W0.seed; V3.heights = buildHeights(W0);
@@ -12650,21 +13169,143 @@ function rebuildStatic(W0, now) {
   if (!V3.texKey || texAge > 8000 || (xk !== V3.texKey && texAge >= 200)) { V3.texKey = xk; V3.texAt = now; paint3DTexture(W0); }
   if (now - V3.objAt < 500) return;
   V3.objAt = now;
-  let h = 0, b = 0, s = 0, sp = 0;
+  let h = 0, rxI = 0, rzI = 0, hrI = 0, owI = 0, orI = 0, bcI = 0, brI = 0, fnI = 0, b = 0, s = 0, sp = 0;
+  const brewSmokes = [];
+  const rotTint = new THREE.Color(C.dark ? 0x3b332b : 0x564b3f);
+  const burntCol = new THREE.Color(C.dark ? 0x262120 : 0x2d2624);
+  const collapseWallCol = new THREE.Color(C.dark ? 0x6c6256 : 0x7b7063);
+  const collapseRoofCol = new THREE.Color(C.dark ? 0x544c42 : 0x665c50);
+  const hutWallCol = new THREE.Color(C.dark ? 0x574b3b : 0x6f5f4a);
+  const hutRoofCol = new THREE.Color(C.dark ? 0x6f6746 : 0x8b8058);
+  const logWallCol = new THREE.Color(C.dark ? 0xa68358 : 0xbc9666);
+  const longWallCol = new THREE.Color(C.dark ? 0x826546 : 0x977753);
+  const hallWallCol = new THREE.Color(C.dark ? 0xb48c55 : 0xca9f64);
+  const daubWallCol = new THREE.Color(C.dark ? 0xb6a17c : 0xd0bc94);
+  const daubRoofCol = new THREE.Color(C.dark ? 0x887454 : 0xa58e64);
+  const storeWallCol = new THREE.Color(C.dark ? 0xb89362 : 0xcfa974);
+  const storeRoofCol = new THREE.Color(C.dark ? 0x6e4e2e : 0x845e37);
+  const barnWallCol = new THREE.Color(C.dark ? 0x82694d : 0x997d5c);
+  const barnRoofCol = new THREE.Color(C.dark ? 0xb0985c : 0xcbb270);
+  const brewWallCol = new THREE.Color(C.dark ? 0x9c653a : 0xb37645);
+  const brewRoofCol = new THREE.Color(C.dark ? 0xc25c28 : 0xd2642a);
+  const addHouse3D = (hh, g, fill, roofC) => {
+    if (h >= 900) return;
+    const fp = houseFootprint(hh), w = fp.width, d = fp.depth;
+    const ang = houseAngle2D(hh, g), ry = -ang, y = gh(hh.x, hh.y);
+    const kind = hh.kind || 'house';
+    if (hh.ruined) {
+      if (hh.rotted) {
+        setInst3(V3.houses, h, hh.x, y + 1.0, hh.y, w * 0.94, 2.0, d * 0.94, ry);
+        V3.houses.setColorAt(h, collapseWallCol);
+        h++;
+        if (rxI < 900) {
+          setInst3(V3.roofX, rxI, hh.x + 0.6, y + 1.6, hh.y, w * 0.92, 2.4, d * 0.88, ry + 0.16, 0.1, 0.28);
+          V3.roofX.setColorAt(rxI++, collapseRoofCol);
+        }
+      } else {
+        setInst3(V3.houses, h, hh.x, y + 1.1, hh.y, w * 0.92, 2.2, d * 0.92, ry);
+        V3.houses.setColorAt(h, burntCol);
+        h++;
+      }
+      return;
+    }
+    let wallH = 5.6, roofH = 4.5, alongZ = false;
+    let wc = (hh.earth ? daubWallCol : logWallCol).clone().lerp(fill, hh.earth ? 0.08 : 0.18);
+    let rc = (hh.earth ? daubRoofCol : roofC).clone();
+    if (kind === 'hut') {
+      wallH = 1.4; roofH = 3.2; wc = hutWallCol.clone(); rc = hutRoofCol.clone().lerp(roofC, 0.18);
+    } else if (kind === 'long') {
+      wallH = 4.0; roofH = 4.1; alongZ = true;
+      wc = longWallCol.clone().lerp(fill, 0.14);
+      rc = roofC.clone(); rc.offsetHSL(0, -0.08, -0.05);
+    } else if (kind === 'hall') {
+      wallH = 9.0; roofH = 9.2; alongZ = true;
+      wc = hallWallCol.clone().lerp(fill, 0.22);
+      rc = roofC.clone(); rc.offsetHSL(0, 0.06, C.dark ? 0.04 : -0.02);
+    }
+    const rot = !!hh.rot;
+    if (rot) {
+      wallH *= 0.76; roofH *= 0.80;
+      wc.lerp(rotTint, 0.78); rc.lerp(rotTint, 0.78);
+    }
+    setInst3(V3.houses, h, hh.x, y + wallH * 0.5, hh.y, w, wallH, d, ry);
+    V3.houses.setColorAt(h, wc);
+    h++;
+    const roofY = y + (kind === 'hut' ? wallH * 0.72 : wallH - 0.15);
+    const tiltX = rot ? -0.07 : 0, tiltZ = rot ? 0.14 : 0;
+    if (alongZ && rzI < 500) {
+      setInst3(V3.roofZ, rzI, hh.x, roofY, hh.y, w, roofH, d, ry, tiltX, tiltZ);
+      V3.roofZ.setColorAt(rzI++, rc);
+    } else if (rxI < 900) {
+      setInst3(V3.roofX, rxI, hh.x, roofY, hh.y, w, roofH, d, ry, tiltX, tiltZ);
+      V3.roofX.setColorAt(rxI++, rc);
+    }
+    if (kind === 'hall' && !rot && hrI < 80) {
+      setInst3(V3.hallRidge, hrI++, hh.x, roofY + roofH + 0.4, hh.y, 1.6, 1.8, d * 1.14, ry);
+    }
+    // Yard outbuildings & wattle fence via SIM.yardLayout(hh)
+    if (hh.out && typeof SIM.yardLayout === 'function') {
+      const lay = SIM.yardLayout(hh);
+      if (lay) {
+        for (const o of lay.out || []) {
+          if (owI >= 900 || orI >= 900) break;
+          const oy = gh(o.x, o.y), ory = -(o.angle || 0), ow = o.width || 5, od = o.depth || 5;
+          let oh = 3.8, orh = 2.6, owc = storeWallCol, orc = storeRoofCol;
+          if (o.kind === 'barn') { oh = 2.6; orh = 2.2; owc = barnWallCol; orc = barnRoofCol; }
+          else if (o.kind === 'brew') { oh = 4.4; orh = 3.2; owc = brewWallCol; orc = brewRoofCol; }
+          setInst3(V3.outWalls, owI, o.x, oy + oh * 0.5, o.y, ow, oh, od, ory);
+          V3.outWalls.setColorAt(owI++, owc);
+          setInst3(V3.outRoofs, orI, o.x, oy + oh - 0.1, o.y, ow, orh, od, ory);
+          V3.outRoofs.setColorAt(orI++, orc);
+          if (o.kind === 'brew') {
+            const ca = Math.cos(o.angle || 0), sa = Math.sin(o.angle || 0);
+            const cx = o.x + ca * (ow * 0.26) - sa * (-od * 0.2), cz = o.y + sa * (ow * 0.26) + ca * (-od * 0.2);
+            if (bcI < 240) setInst(V3.brewChim, bcI++, cx, oy + oh + 2.2, cz, 1, ory);
+            brewSmokes.push([cx, oy + oh + 6.4, cz, 0.95]);
+            // Two oak barrels outside the brewhouse door
+            for (const side of [-1.35, 1.35]) {
+              if (brI >= 480) break;
+              const bx = o.x + ca * side - sa * (-od * 0.5 - 1.35), bz = o.y + sa * side + ca * (-od * 0.5 - 1.35);
+              setInst(V3.barrels, brI++, bx, gh(bx, bz) + 1.0, bz, 1, ory);
+            }
+          }
+        }
+        if (lay.fence && lay.fence.length === 4) {
+          const [p0, p1, p2, p3] = lay.fence, gate = lay.gate;
+          const addSeg = (a, b) => {
+            if (fnI >= 2400) return;
+            const len = Math.hypot(b.x - a.x, b.y - a.y); if (len < 0.8) return;
+            const mx = (a.x + b.x) * 0.5, mz = (a.y + b.y) * 0.5, fy = Math.atan2(b.y - a.y, b.x - a.x);
+            setInst3(V3.fences, fnI++, mx, gh(mx, mz) + 1.0, mz, len, 2.0, 0.55, -fy);
+          };
+          addSeg(p1, p2); addSeg(p2, p3); addSeg(p3, p0);
+          if (gate) {
+            const dx = p1.x - p0.x, dy = p1.y - p0.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, gap = Math.min(2.2, l * 0.22);
+            const gL = { x: gate.x - ux * gap, y: gate.y - uy * gap }, gR = { x: gate.x + ux * gap, y: gate.y + uy * gap };
+            addSeg(p0, gL); addSeg(gR, p1);
+            for (const gp of [gL, gR]) if (fnI < 2400) setInst3(V3.fences, fnI++, gp.x, gh(gp.x, gp.y) + 1.4, gp.y, 0.8, 2.8, 0.8, 0);
+          } else addSeg(p0, p1);
+        }
+      }
+    }
+  };
   for (const g of W0.groups) {
     if (!g.home) continue;
     const fill = hsl3(g.hue, C.dark ? -4 : 14), roofC = hsl3(g.hue, C.dark ? -20 : -14);
-    for (const hh of g.houses) { if (h >= 900) break; const y = gh(hh.x, hh.y); if (hh.ruined) { setInst(V3.houses, h, hh.x, y + 2, hh.y, 1, -(hh.angle ?? Math.atan2(g.plan?.uy || 0, g.plan?.ux || 1)), 0.45); V3.houses.setColorAt(h, hexOf(rgba(C.muted, 1))); setInst(V3.roofs, h, hh.x, -50, hh.y, 0.01); h++; continue; } setInst(V3.houses, h, hh.x, y + 4, hh.y, 1, -(hh.angle ?? Math.atan2(g.plan?.uy || 0, g.plan?.ux || 1))); V3.houses.setColorAt(h, hh.earth ? hexOf("#a7926e") : fill); setInst(V3.roofs, h, hh.x, y + 11.4, hh.y, 1, -(hh.angle ?? Math.atan2(g.plan?.uy || 0, g.plan?.ux || 1))); V3.roofs.setColorAt(h, roofC); h++; }
+    for (const hh of g.houses) addHouse3D(hh, g, fill, roofC);
     if (g.workshop && b < 80) { const w = g.workshop, y = gh(w.x, w.y); setInst(V3.big, b, w.x, y + 5, w.y, 1, -(w.angle || 0)); V3.big.setColorAt(b, roofC); setInst(V3.chim, b, w.x + 5 * Math.cos(w.angle || 0), y + 13, w.y + 5 * Math.sin(w.angle || 0)); b++; }
     if (g.granary && s < 80) { const w = g.granary, y = gh(w.x, w.y); setInst(V3.silos, s, w.x, y + 5.5, w.y, 1, -(w.angle || 0)); V3.silos.setColorAt(s, fill); s++; }
     if (g.shrine && sp < 80) { const w = g.shrine, y = gh(w.x, w.y), f = W0.faiths && W0.faiths[g.faith]; setInst(V3.spires, sp, w.x, y + 11, w.y); V3.spires.setColorAt(sp, hsl3(f ? f.hue : g.hue, -4)); sp++; }
   }
-  for (const r of W0.ruins || []) for (const hh of r.houses) { if (h >= 900) break; const y = gh(hh.x, hh.y); setInst(V3.houses, h, hh.x, y + 2, hh.y, 1, hh.x, 0.45); V3.houses.setColorAt(h, hexOf(rgba(C.muted, 1)).clone()); setInst(V3.roofs, h, hh.x, y - 20, hh.y, 0.01); V3.roofs.setColorAt(h, hexOf(rgba(C.muted, 1)).clone()); h++; }
+  for (const r of W0.ruins || []) for (const hh of r.houses) addHouse3D({ ...hh, ruined: true }, null, collapseWallCol, collapseRoofCol);
+  V3.brewSmokes = brewSmokes;
   let si = 0, cr = 0;
-  const boxAt = (x, y, z, w, h, d, yaw = 0) => {
+  const siteTimber = new THREE.Color(0xd8b98a), sitePatch = new THREE.Color(0xe8cd92);
+  const boxAt = (x, y, z, w, h0, d, yaw = 0, col = siteTimber) => {
     if (si >= V3.sites.instanceMatrix.count) return;
-    const o = V3.dummy; o.position.set(x, y, z); o.rotation.set(0, -yaw, 0); o.scale.set(w, h, d); o.updateMatrix();
-    V3.sites.setMatrixAt(si++, o.matrix);
+    const o = V3.dummy; o.position.set(x, y, z); o.rotation.set(0, -yaw, 0); o.scale.set(w, h0, d); o.updateMatrix();
+    V3.sites.setMatrixAt(si, o.matrix);
+    V3.sites.setColorAt(si++, col);
   };
   const season = SIM.seasonOf(W0.tick, W0.climate), sh = [0, 0.35, 0.85, 1.1][season], ccol = season === 3 ? hexOf(C.dark ? '#b9963c' : '#d9b04a').clone() : hexOf(C.dark ? '#4f7a36' : '#7eae4e').clone();
   for (const g of W0.groups) {
@@ -12673,6 +13314,7 @@ function rebuildStatic(W0, now) {
     if (st && st.kind !== 'field' && st.kind !== 'palisade') {
       const y = gh(st.x, st.y), angle = st.angle || 0;
       const { width, depth } = st.footprint || { width: 10, depth: 10 };
+      const targetH = st.hid && (g.houses || []).find(x => x.id === st.hid);
       if (st.kind === 'bridge' && st.approaches) {
         const [a, b] = st.approaches;
         for (const p of [a, b]) boxAt(p.x, gh(p.x, p.y) + 0.4, p.y, 6, 0.8, 10);
@@ -12684,13 +13326,53 @@ function rebuildStatic(W0, now) {
           }
           if (st.phase === 'deck') boxAt(mid, top, a.y, Math.abs(b.x - a.x) * (0.3 + 0.7 * (st.prog / st.need - .68) / .32), 1.2, 9);
         }
+      } else if (st.kind === 'mend' && targetH) {
+        // scaffolding poles around walls + fresh timber patch on the roof
+        const fp = houseFootprint(targetH), ha = houseAngle2D(targetH, g), hy = gh(targetH.x, targetH.y);
+        const kh = targetH.kind === 'hall' ? 9.5 : targetH.kind === 'hut' ? 2.8 : 6.2;
+        for (const dx of [-fp.width * 0.56, fp.width * 0.56]) for (const dz of [-fp.depth * 0.4, fp.depth * 0.4]) {
+          const px0 = targetH.x + dx * Math.cos(ha) - dz * Math.sin(ha), pz0 = targetH.y + dx * Math.sin(ha) + dz * Math.cos(ha);
+          boxAt(px0, gh(px0, pz0) + kh * 0.5, pz0, 0.55, kh, 0.55, ha);
+        }
+        boxAt(targetH.x, hy + kh + 2.2, targetH.y, fp.width * 0.55, 0.7, fp.depth * 0.45, ha, sitePatch);
+      } else if (st.kind === 'extend' && targetH) {
+        // timber frame for the extension behind the back gable
+        const fp = houseFootprint(targetH), ha = houseAngle2D(targetH, g), bd = yardBackDir(targetH);
+        const ex = targetH.x + bd.x * (fp.depth / 2 + 2), ez = targetH.y + bd.y * (fp.depth / 2 + 2), ey = gh(ex, ez);
+        const eh = targetH.kind === 'hall' ? 8.5 : targetH.kind === 'long' ? 4.8 : 5.8;
+        boxAt(ex, ey + 0.2, ez, fp.width, 0.4, 4, ha);
+        for (const dx of [-fp.width * 0.44, fp.width * 0.44]) for (const dz of [-1.6, 1.6]) {
+          const px0 = ex + dx * Math.cos(ha) - dz * Math.sin(ha), pz0 = ez + dx * Math.sin(ha) + dz * Math.cos(ha);
+          boxAt(px0, gh(px0, pz0) + eh * 0.5, pz0, 0.7, eh, 0.7, ha);
+        }
+        if (st.phase === 'roof' || st.phase === 'finish') boxAt(ex, ey + eh, ez, fp.width, 0.8, 4.2, ha, sitePatch);
+      } else if (st.kind === 'rebuild' && targetH) {
+        // new log frame rising right beside the old house
+        const bd = yardBackDir(targetH), side = { x: -bd.y, y: bd.x }, dir = ((targetH.gen || 0) + 1) % 2 ? 3.5 : -3.5;
+        const rx0 = targetH.x + side.x * dir, rz0 = targetH.y + side.y * dir, ry0 = gh(rx0, rz0), ha = houseAngle2D(targetH, g);
+        const fh = st.hk === 'hall' ? 9.2 : st.hk === 'hut' ? 2.4 : 6.0;
+        boxAt(rx0, ry0 + 0.2, rz0, width, 0.4, depth, ha);
+        for (const dx of [-width * 0.44, width * 0.44]) for (const dz of [-depth * 0.44, depth * 0.44]) {
+          const px0 = rx0 + dx * Math.cos(ha) - dz * Math.sin(ha), pz0 = rz0 + dx * Math.sin(ha) + dz * Math.cos(ha);
+          boxAt(px0, gh(px0, pz0) + fh * 0.5, pz0, 0.8, fh, 0.8, ha);
+        }
+        if (st.phase === 'roof' || st.phase === 'finish') boxAt(rx0, ry0 + fh, rz0, width, 0.9, depth, ha, sitePatch);
+      } else if (st.kind === 'yardOut' && targetH && typeof SIM.yardLayout === 'function') {
+        const lay = SIM.yardLayout({ ...targetH, out: { ...(targetH.out || {}), [st.part]: 1 } });
+        const ob = lay && lay.out.find(o => o.kind === st.part);
+        if (ob) {
+          const oy = gh(ob.x, ob.y);
+          boxAt(ob.x, oy + 0.2, ob.y, ob.width, 0.4, ob.depth, ob.angle || 0);
+          boxAt(ob.x, oy + 1.8, ob.y, ob.width * 0.85, 3.0, ob.depth * 0.85, ob.angle || 0, sitePatch);
+        }
       } else {
+        const fh = st.kind === 'house' && st.hk === 'hall' ? 9.2 : st.kind === 'house' && st.hk === 'hut' ? 2.4 : 6.0;
         boxAt(st.x, y + 0.16, st.y, width, .32, depth, angle);
         if (st.phase === 'frame' || st.phase === 'roof') for (const dx of [-width * .43, width * .43]) for (const dz of [-depth * .43, depth * .43]) {
           const x = st.x + dx * Math.cos(angle) - dz * Math.sin(angle), z = st.y + dx * Math.sin(angle) + dz * Math.cos(angle);
-          boxAt(x, gh(x, z) + 3, z, .8, 6, .8, angle);
+          boxAt(x, gh(x, z) + fh * 0.5, z, .8, fh, .8, angle);
         }
-        if (st.phase === 'roof') boxAt(st.x, y + 6, st.y, width, .8, depth, angle);
+        if (st.phase === 'roof') boxAt(st.x, y + fh, st.y, width, .8, depth, angle, sitePatch);
         if (st.phase === 'lining' || st.phase === 'finish') boxAt(st.x, y + .9, st.y, width, 1.8, depth, angle);
         if (st.delivered?.wood) boxAt(st.x + width * .8, y + .6, st.y, 2.5, 1.2, 5);
       }
@@ -12708,7 +13390,7 @@ function rebuildStatic(W0, now) {
   V3.bridges.count = bi; V3.rails.count = ri; V3.bridges.instanceMatrix.needsUpdate = true; V3.rails.instanceMatrix.needsUpdate = true;
   V3.water.material.color.set(W0.frozen ? (C.dark ? 0xb8c8d4 : 0xe4eef4) : 0x6fa8c8); V3.water.material.opacity = W0.frozen ? 0.96 : 0.93;
   for (const [m, c] of [[V3.sites, si], [V3.crops, cr]]) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
-  for (const [m, c] of [[V3.houses, h], [V3.roofs, h], [V3.big, b], [V3.chim, b], [V3.silos, s], [V3.spires, sp]]) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  for (const [m, c] of [[V3.houses, h], [V3.roofX, rxI], [V3.roofZ, rzI], [V3.hallRidge, hrI], [V3.outWalls, owI], [V3.outRoofs, orI], [V3.brewChim, bcI], [V3.barrels, brI], [V3.fences, fnI], [V3.big, b], [V3.chim, b], [V3.silos, s], [V3.spires, sp]]) { m.count = c; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   updatePalisades3D(W0);
 }
 function updatePalisades3D(W0) {
@@ -12785,10 +13467,11 @@ function render3D(now) {
   for (const g of W0.groups) {
     if (!g.home) continue;
     const chimneys = [];
-    if (winter) for (const hh of g.houses.slice(0, 6)) chimneys.push([hh.x, gh(hh.x, hh.y) + 15, hh.y, 0.8]);
+    if (winter) for (const hh of g.houses.slice(0, 6)) { if (hh.ruined) continue; const kh = hh.kind === 'hall' ? 19 : hh.kind === 'hut' ? 7 : 13; chimneys.push([hh.x, gh(hh.x, hh.y) + kh, hh.y, hh.kind === 'hall' ? 1.0 : 0.8]); }
     if (g.workshop && g.members.some(id => { const m = W0._a.get(id); return m && m.job === 'craft'; })) chimneys.push([g.workshop.x + 5 * Math.cos(g.workshop.angle || 0), gh(g.workshop.x, g.workshop.y) + 18, g.workshop.y + 5 * Math.sin(g.workshop.angle || 0), 1.2]);
     for (const [x, y, z, k] of chimneys) for (let i = 0; i < 3 && sm < 360; i++) { const p = (tt + i / 3 + x * 0.013) % 1; setInst(V3.smoke, sm++, x + p * 5, y + p * 20, z + p * 2, k * (0.5 + p * 1.3)); }
   }
+  for (const [x, y, z, k] of V3.brewSmokes || []) for (let i = 0; i < 3 && sm < 360; i++) { const p = (tt + i / 3 + x * 0.019) % 1; setInst(V3.smoke, sm++, x + p * 4, y + p * 16, z + p * 1.8, k * (0.45 + p * 1.1)); }
   { let hb = 0, sl = 0;
     for (const b of W0.boats || []) {
       const p = boatPos(b, W0.tick); if (!p || hb >= 30) continue;
@@ -13122,7 +13805,7 @@ function arcOf(p) {
 function storyText(p, full) {
   const B = p.bio, kids = B.filter(b => b[1] === 'child').length, kd = B.filter(b => b[1] === 'childDied').length;
   const key = B.filter(b => !['child', 'childDied', 'move'].includes(b[1]) || (b[1] === 'move' && (full || b[3])));
-  const pick = full ? key : key.filter(b => (({ born: 1, marry: 1, death: 1, drowned: 1 })[b[1]]) || b[3] || ['leader', 'deposed', 'coup', 'schism', 'found', 'exiled', 'feud', 'revenge', 'murder', 'elope', 'returned', 'heir', 'bond', 'freed', 'master', 'client', 'retainer', 'plague', 'orphan', 'spouseDied', 'enemy', 'sworn', 'love', 'betrayed', 'reconcile', 'affair', 'jealousy'].includes(b[1])).slice(0, 9);
+  const pick = full ? key : key.filter(b => (({ born: 1, marry: 1, death: 1, drowned: 1 })[b[1]]) || b[3] || ['leader', 'deposed', 'coup', 'schism', 'found', 'exiled', 'feud', 'revenge', 'murder', 'brawl', 'brew', 'house', 'elope', 'returned', 'heir', 'bond', 'freed', 'master', 'client', 'retainer', 'plague', 'orphan', 'spouseDied', 'enemy', 'sworn', 'love', 'betrayed', 'reconcile', 'affair', 'jealousy'].includes(b[1])).slice(0, 9);
   const lines = pick.map(b => `<li><time>${yr(b[0])}</time><span>${esc(b[2])}${evLink(b[3])}</span></li>`);
   const fam = kids ? `<p class="famline">${kids} ${kids % 10 === 1 && kids % 100 !== 11 ? 'ребёнок' : kids % 10 > 1 && kids % 10 < 5 && (kids % 100 < 12 || kids % 100 > 14) ? 'ребёнка' : 'детей'}${kd ? `, из них ${kd} ${kd % 10 === 1 && kd % 100 !== 11 ? 'умер' : 'умерли'} в детстве` : ''}.</p>` : '';
   return `<ol class="life">${lines.join('')}</ol>${fam}`;

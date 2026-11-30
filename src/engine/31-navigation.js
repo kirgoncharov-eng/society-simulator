@@ -245,7 +245,7 @@ function nearestForest(S, p, g, fuel = false) {
     if (S.wood[c] <= 0.25 || (fuel ? stage < FOREST.scrub : stage !== FOREST.mature)) continue;
     const x = (c % N) * CS + 10, y = Math.floor(c / N) * CS + 10;
     const distance = (x - p.x) ** 2 + (y - p.y) ** 2;
-    if (distance >= nearest || !usable(S, c, g) || (g && !reach(S, p.x, p.y, x, y))) continue;
+    if (distance >= nearest || S.occ[c] || !usable(S, c, g) || (g && !reach(S, p.x, p.y, x, y))) continue;
     best = c; nearest = distance;
   }
   return best;

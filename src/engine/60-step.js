@@ -259,6 +259,8 @@ function produce(S) {
               load(m, kind, v); worked = true;
               const harvest = S.stats.forestTrips ||= [0, 0];
               harvest[0]++; harvest[1] += dist(g.home, point);
+              const stock = m.firewood ? 'fuelCut' : 'timberCut';
+              S.stats[stock] = (S.stats[stock] || 0) + v;
             }
           }
         }
@@ -323,7 +325,7 @@ function lifecycle(S) {
     if (a.wealth < 0) a.energy -= 0.0004 + 0.0004 * Math.min(1, -a.wealth / 1.5); else a.energy += 0.003 * (1.05 - a.energy);
     const gq = a.group && S._groupsById[a.group]; if (gq && gq.home) { if (gq.thirst) a.energy -= 0.0016; else if (gq.wShort > 1) a.energy -= 0.0012; }
     const heat = a.shel && gq ? gq.heat || 0 : 0;
-    if (winter) a.energy += -0.0008 + heat * (a.hut ? 0.0010 : 0.0012);
+    if (winter) a.energy += a.shel ? -0.0004 + heat * (a.hut ? 0.0006 : 0.0008) : -0.0008;
     a.energy = clamp(a.energy, 0, 1);
     if (a.age > a.life) dead.push([a, 'death']);
     else if (a.energy < 0.03) dead.push([a, 'burnout']);
@@ -359,6 +361,7 @@ function removeAgent(S, a, why, departure) {
     const w = Math.max(0, a.wealth), g = S._g.get(a.group);
     if (kids.length) { for (const k of kids) { k.wealth += w * (sp ? 0.7 : 1) / kids.length; if (w / kids.length > 12) bio(S, k, 'inherit', `Наследует от ${a.sex === 'f' ? 'матери' : 'отца'} ${nameCase(a, 'genitive')} запас ${Math.round(w * (sp ? 0.7 : 1) / kids.length)}`); } if (sp) sp.wealth += w * 0.3; }
     else if (sp) sp.wealth += w; else if (g) g.treasury += w * 0.5;
+    herdInherit(S, a, kids, sp); // Б2: the cattle stays with the heirs
     if (sp) sp.spouse = null;
     const heir = kids.filter(k => k.group === a.group).sort((x, y) => y.age - x.age)[0];
     for (const o of S.agents) if (o.patron === a.id) o.patron = heir && rnd(S) < 0.6 ? heir.id : null;

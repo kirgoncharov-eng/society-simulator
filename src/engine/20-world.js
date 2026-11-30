@@ -97,7 +97,7 @@ function join(S, a, g, boss) {
   if (!S._g.has(g.id)) return;
   if (g.home && pg !== g.id && !within(a.x - g.home.x, a.y - g.home.y, pg ? 1 : 55)) a.relocation = true;
   a.group = g.id; a.boss = boss && S._a.has(boss) ? boss : g.leader; a.role = 'member';
-  a.joined = S.tick; a.res *= 0.3; g.members.push(a.id);
+  a.joined = S.tick; a.res *= 0.3; g.members.push(a.id); herdJoin(g, a);
 }
 
 function leave(S, a, why) {
@@ -111,6 +111,7 @@ function leave(S, a, why) {
     for (const f of g.fields) if (f.owner === a.id) f.owner = hs.length ? hs[i++ % hs.length].id : (g.leader !== a.id ? g.leader : null);
     if (hs.length > 1 && i > 1) yardStats(S).split++;
   }
+  herdLeave(g, a); // Б2: the cattle goes with its owner
   a.group = null; a.boss = null; a.role = null;
   if (!g) return;
   g.members = g.members.filter(id => id !== a.id);
@@ -160,11 +161,13 @@ function createGroup(S, L, others, parent) {
   if (P && P.members.length) {
     const fr = Math.min(0.5, (others.length + 1) / P.members.length);
     for (const k of ['treasury', 'tools', 'wood', 'stone']) { const v = (P[k] || 0) * fr; P[k] = (P[k] || 0) - v; g[k] = (g[k] || 0) + v; }
-    if (P.goats > 3) { const k = Math.floor(P.goats * fr); P.goats -= k; g.goats = (g.goats || 0) + k; }
+    // Б2: people take their own cattle with them (join); of the common herd the new village takes its share
+    const pool = P.herdInit ? Math.max(0, P.herdC || 0) : P.goats || 0;
+    if (pool > 3) { const k = Math.floor(pool * fr); P.goats -= k; if (P.herdInit) P.herdC -= k; g.goats = (g.goats || 0) + k; }
   }
   const prevG = L.group;
   if (L.group) leave(S, L, 'move');
-  L.group = g.id; L.role = 'leader'; L.boss = null; L.joined = S.tick; L.res = 0; g.members.push(L.id);
+  L.group = g.id; L.role = 'leader'; L.boss = null; L.joined = S.tick; L.res = 0; g.members.push(L.id); herdJoin(g, L);
   g.foundLin = linOf(S, L); // the first-comers' line: the village's senior line (precedence, Fox & Sather 1996)
   if (S.tick > 0 && others.length >= 2) { L.bioL = g.id; bio(S, L, parent ? 'schism' : 'found', parent ? `Уходит из «${groupName(S, parent)}» и основывает «${g.name}», за ${L.sex === 'f' ? 'ней' : 'ним'} идут ${others.length}` : `Основывает «${g.name}»`); }
   for (const o of others) { if (o.id !== L.id && S._a.has(o.id)) join(S, o, g, L.id); }

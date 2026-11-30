@@ -8,7 +8,8 @@ function hearthDemand(S, g, winter = seasonOf(S.tick, S.climate) === 0) {
 function hearthDay(S, g, season) {
   if (!g.hearths) return;
   const winter = season === 0, use = hearthDemand(S, g, winter);
-  const wood = Math.min(g.fuel || 0, use);
+  const reserved = g.wattleNeed ? 1 : 0;
+  const wood = Math.min(Math.max(0, (g.fuel || 0) - reserved), use);
   g.fuel = (g.fuel || 0) - wood;
   if (!winter && g.goats) {
     const stock = g.dung || 0;
@@ -44,6 +45,12 @@ function hearthMonth(S) {
     g.fuelDays = 0;
   }
 }
+function beginEarthHouse(S, g) {
+  const wood = g.wood >= 1 ? 1 : 0, wattles = wood ? 0 : 1;
+  if (wattles && (!g.wattleNeed || (g.fuel || 0) < wattles)) return false;
+  const site = houseSpot(S, g);
+  return !!site && beginSite(S, g, { ...site, need: 90, earth: true, wattles, forH: g.yardNext?.head }, wood);
+}
 function timberShortage(S, g, needsTimber) {
   if (!needsTimber || g.woodCell != null || g.wood >= 5 || S.tick < (g.timberNews || 0)) return;
   // The nearest cut is a cause even if it was another village that felled it.
@@ -57,7 +64,7 @@ function timberShortage(S, g, needsTimber) {
   const cut = eventById(S, cause);
   g.timberNews = S.tick + 1080;
   log(S, 'forest', `В «${g.name}» строить не из чего`, g.home.x, g.home.y, g.hue, {
-    why: sent([cut ? `ближний лес вырубили в ${Math.floor(cut.t / 360)}-м году` : 'ближний лес сведён', 'запас брёвен иссяк, а молодые деревья ещё тонки', 'новые дома и починка ждут дерева']),
+    why: sent([cut ? `ближний лес вырубили в ${Math.floor(cut.t / 360)}-м году` : 'ближний лес сведён', 'запас брёвен иссяк, а молодые деревья ещё тонки', 'для новых срубов и починки нужны брёвна']),
     gs: [g.id], causes: [cause]
   });
 }

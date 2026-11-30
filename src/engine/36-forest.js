@@ -103,6 +103,6 @@ function forestMonth(S) {
 function forestTarget(S, g, fuel = false) {
   const key = fuel ? 'fuelCell' : 'woodCell', c = g[key];
   if (c == null) return null;
-  if (S.wood[c] > 0.25 && (fuel ? S.forest[c] >= FOREST.scrub : S.forest[c] === FOREST.mature)) return c;
+  if (!S.occ[c] && usable(S, c, g) && S.wood[c] > 0.25 && (fuel ? S.forest[c] >= FOREST.scrub : S.forest[c] === FOREST.mature)) return c;
   return g[key] = nearestForest(S, g.home, g, fuel);
 }

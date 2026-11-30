@@ -3,14 +3,15 @@ const JOBX = ['farm', 'wood', 'build', 'stone', 'craft', 'gather'];
 const jobSkill = (m, j) => m.skill * (1 + 0.6 * Math.min(1, (m.xp && m.xp[j]) || 0));
 function jobs(S, g, chooseSite = true) {
   const mem = g.members.map(id => S._a.get(id)), n = mem.length, season = seasonOf(S.tick, S.climate);
-  const cap = g.houses.filter(h => !h.ruined).length * 4;
+  const houseCount = livingHouses(g).length, cap = houseCount * 4;
   // a roof is one's own house or a place in a kinsman's (see households); before the first month, the old rule
   if (g.home && g.wantH !== undefined) for (const m of mem) m.shel = !!m.house;
   else mem.slice().sort((a, b) => (b.role === 'leader') - (a.role === 'leader') || b.status - a.status).forEach((m, i) => { m.shel = i < cap; });
   if (!g.home) { for (const m of mem) m.job = 'gather'; return; }
   const wantH = g.wantH !== undefined ? Math.max(1, g.wantH) : Math.ceil(n / 4), wantF = Math.max(1, Math.ceil(n / 2.2));
   if ((S.tick - monthDay(g)) % 90 === 0 || g.woodCell == null || S.wood[g.woodCell] <= 0.25) g.woodCell = nearestForest(S, g.home, g);
-  if (g.hearths) g.fuelCell = nearestForest(S, g.home, g, true);
+  g.wattleNeed = houseCount < wantH && g.wood < 1 && g.woodCell == null;
+  if (g.hearths || g.wattleNeed) g.fuelCell = nearestForest(S, g.home, g, true);
   if ((S.tick - monthDay(g)) % 360 === 0 || g.stoneDist === undefined) { const h = nearestHill(S, g.home, g); g.stoneCell = h.c; g.stoneDist = h.d; }
   const needWS = !g.workshop && g.stoneCell !== null && n >= 5 && g.houses.length >= 2;
   const needGR = !g.granary && g.treasury > n * 5 && n >= 4;
@@ -32,10 +33,8 @@ function jobs(S, g, chooseSite = true) {
     } else if (window >= bridge.window && !g.bridgeAt && n >= 8 && g.houses.length >= 3 && g.wood >= bridge.wood + bridge.spanWood && ((g.cross12 || 0) >= 10 || (g.drowned || 0) >= 1)
       && (site = placeBy(S, g, 'bridge')) && beginSite(S, g, site)) g.bridgeAt = -1;
     else if (buildingSeason !== 'frozen' && g.houses.length < wantH && (site = newHouseSite(S, g)) && beginSite(S, g, site)) {}
-    // A wattle-and-earth house still needs a load of poles and longer work on site.
-    else if (buildingSeason !== 'frozen' && g.wood >= 1 && g.wood < house.wood && livingHouses(g).length < wantH
-      && (g.woodCell === null || livingHouses(g).length <= wantH - 2) && (site = houseSpot(S, g))
-      && beginSite(S, g, { ...site, need: 90, earth: true }, 1)) {}
+    else if (buildingSeason !== 'frozen' && houseCount < wantH && g.wood < house.wood
+      && (g.woodCell == null || houseCount <= wantH - 2) && beginEarthHouse(S, g)) {}
     else if ((site = yardSite(S, g, true, buildingSeason)) && beginSite(S, g, site)) {}
     else if (g.fields.length < wantF && season !== 0 && (site = fieldSpot(S, g))) g.site = site;
     else if (window >= granary.window && needGR && g.wood >= granary.wood && (site = placeBy(S, g, 'granary'))) beginSite(S, g, site);
@@ -46,12 +45,13 @@ function jobs(S, g, chooseSite = true) {
   const L = S._a.get(g.leader);
   const pool = mem.filter(m => !(m === L && n > 4) && !m.car && !m.war);
   if (L && n > 4) L.job = 'lead';
-  const woodNeed = g.houses.length < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < 20) || (needGR && g.wood < granary.wood) || (needWS && g.wood < workshop.wood) || (g.workshop && g.wood < 6);
+  const woodNeed = houseCount < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < 20) || (needGR && g.wood < granary.wood) || (needWS && g.wood < workshop.wood) || (g.workshop && g.wood < 6);
   const stoneNeed = g.stoneCell !== null && ((needWS && g.stone < workshop.stone) || (g.workshop && g.stone < 6));
   const lean = lean0, wellCrew = g.site?.kind === 'well';
   const demand = hearthDemand(S, g, season === 0 || S.tick % 360 > 315);
   const stock = (g.fuel || 0) + 0.6 * (g.dung || 0) + 0.55 * (g.straw || 0);
-  const fuelCrew = demand && g.fuelCell != null && stock < demand * 33 && (!lean || season === 0)
+  const needWattles = g.wattleNeed && (g.fuel || 0) < 1;
+  const fuelCrew = g.fuelCell != null && (stock < demand * 33 || needWattles) && (!lean || season === 0 || needWattles)
     ? Math.min(Math.max(1, Math.round(n * 0.14)), Math.max(1, Math.ceil(demand / 0.85))) : 0;
   const timberCrew = g.woodCell != null && woodNeed && !lean ? Math.max(1, Math.round(n * 0.18)) : 0;
   timberShortage(S, g, woodNeed);
