@@ -170,6 +170,7 @@ function roadsYear(S) {
 }
 function bridgeSpot(S, g) {
   let best = null, bv = -1e9;
+  const K = BUILD_KINDS.bridge;
   for (let j = 0; j < N; j++) {
     const ws = []; for (let i = 0; i < N; i++) if (S.ter[j * N + i] === 'w') ws.push(j * N + i);
     if (!ws.length || ws.some(c => S.bridge[c])) continue;
@@ -191,7 +192,7 @@ function bridgeSpot(S, g) {
     const traffic = Math.min(S.wear[lo], S.wear[hi], 450) / 12;
     const ford = ws.some(c => S.ford[c]) ? 42 : 0;
     const v = -ws.length * 60 - d / 4 + (S.road[lo] + S.road[hi]) * 20 + ford + traffic;
-    if (v > bv) { bv = v; best = { kind: 'bridge', cells: ws, approaches, ...here, prog: 0, need: 120 + ws.length * 40, wood: 8 + ws.length * 4 }; }
+    if (v > bv) { bv = v; best = { kind: 'bridge', cells: ws, approaches, ...here, angle: 0, footprint: { width: dist(...approaches), depth: K.fp[1] }, prog: 0, need: K.need + ws.length * K.spanWork, wood: K.wood + ws.length * K.spanWood }; }
   }
   return best;
 }
@@ -218,15 +219,15 @@ function plotPos(g, k) {
   const entrance = { x: at.x + side * g.plan.uy * 5, y: at.y - side * g.plan.ux * 5 };
   return { ...at, angle, entrance, frontage };
 }
-function plotOk(S, g, p, radius = 6) {
+function plotOk(S, g, p, radius = 6, highGround = false) {
   if (riverDist(S, p.x, p.y) < 24 || !streetClear(g, p, radius)) return false;
   for (const [dx, dy] of [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]]) {
     const x = p.x + dx * radius, y = p.y + dy * radius;
-    if (!siteLand(S, x, y) || S.occ[cellAt(x, y)]) return false;
+    if (!siteLand(S, x, y, highGround) || S.occ[cellAt(x, y)]) return false;
   }
   if (!reach(S, g.home.x, g.home.y, p.x, p.y)) return false;
   for (const h of g.houses) if (dist(h, p) < radius + 5) return false;
-  for (const b of [g.workshop, g.granary, g.shrine, g.well]) if (b && dist(b, p) < radius + 8) return false;
+  for (const b of g.builds) if (pointBuilding(b) && b.state !== 'ruin' && dist(b, p) < radius + 8) return false;
   if (g.cemetery && dist(g.cemetery, p) < radius + 14) return false;
   return !g.fortifications?.some(w => w.segments.some(({ a, b }) => distanceToSegment(p, a, b) < radius + 2));
 }

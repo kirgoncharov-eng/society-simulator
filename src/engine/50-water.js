@@ -34,10 +34,26 @@ function springsInit(S) {
 function wellOk(S, x, y) { const t = S.ter[cellAt(x, y)], rd = riverDist(S, x, y); return t === 'r' || t === 'm' || rd < 160 ? 0.95 : t === 'g' ? 0.6 : t === 'f' ? 0.55 : 0.25; }
 function waterSrc(S, g) {
   const o = g.home; let best = null, bd = 1e9;
-  if (g.well && !g.well.dry) { best = { x: g.well.x, y: g.well.y, kind: 'well' }; bd = Math.hypot(g.well.x - o.x, g.well.y - o.y); }
+  for (const well of g._buildingViews.well) {
+    if (well.dry) continue;
+    const d = dist(o, well);
+    if (d < bd) { bd = d; best = { x: well.x, y: well.y, kind: 'well', id: well.id }; }
+  }
   for (const sp of S.springs || []) { if (sp.dry) continue; const d = Math.hypot(sp.x - o.x, sp.y - o.y); if (d < bd && reach(S, o.x, o.y, sp.x, sp.y)) { bd = d; best = { x: sp.x, y: sp.y, kind: 'spring', id: sp.id }; } }
   const r = S.river; if (r) { const k = clamp(Math.round((o.y + 20) / 20), 0, r.length - 1), rx = r[k][0], bx = rx + (o.x < rx ? -22 : 22), d = Math.abs(o.x - bx); if (d < bd && reach(S, o.x, o.y, bx, o.y)) { bd = d; best = { x: bx, y: o.y, kind: 'river' }; } }
   if (best) best.d = bd;
+  return best;
+}
+function wellForCarrier(S, g, a) {
+  const first = g.wsrc;
+  if (first.kind !== 'well' || g._buildingViews.well.length < 2) return first;
+  const home = houseOf(g, a.house) || g.home;
+  let best = first, distance = dist(home, first);
+  for (const well of g._buildingViews.well) {
+    if (well.dry) continue;
+    const d = dist(home, well);
+    if (d < distance && reach(S, home.x, home.y, well.x, well.y)) { distance = d; best = well; }
+  }
   return best;
 }
 function waterMonth(S) {
@@ -45,22 +61,41 @@ function waterMonth(S) {
   for (const sp of S.springs || []) { const was = sp.dry; sp.dry = dr && !sp.perennial && (!sp.big || sp.dry || rnd(S) < 0.08); if (!dr) sp.dry = false; sp.justDried = !was && sp.dry; }
   for (const g of S.groups) {
     if (!g.home || g.dead) continue;
-    if (g.well) g.well.dry = dr && g.well.depth < 1 && (g.well.dryRoll = (g.well.dryRoll === undefined ? rnd(S) : g.well.dryRoll)) < 0.45;
-    if (!dr && g.well) g.well.dryRoll = undefined;
+    const wells = g._buildingViews.well;
+    for (const well of wells) {
+      well.dry = dr && well.depth < 1 && (well.dryRoll ??= rnd(S)) < 0.45;
+      if (!dr) well.dryRoll = undefined;
+    }
     const src = waterSrc(S, g), n = g.members.length;
     g.wsrc = src; g.wd = src ? src.d : 9999;
     g.wNeed = src ? Math.round(n * clamp((src.d - 30) / 480, 0, 0.35) * ((g.pots || 0) >= n * 0.5 ? 0.8 : 1)) : Math.ceil(n * 0.4);
     if (src && src.kind === 'river') { let up = 0; for (const o of S.groups) if (o !== g && o.home && o.wsrc && o.wsrc.kind === 'river' && o.home.y < g.home.y && g.home.y - o.home.y < 260 && Math.abs(o.home.x - g.home.x) < 200) up += o.members.length; g.dirty = Math.min(1.5, up / 90); }
-    else if (src && src.kind === 'well') g.dirty = Math.min(1.2, Math.max(0, (n - 22) / 40) + (S.tick - g.well.t) / (360 * 120));
+    else if (src && src.kind === 'well') {
+      const well = wells.find(b => b.id === src.id), available = wells.filter(b => !b.dry).length;
+      g.dirty = Math.min(1.2, Math.max(0, (n / available - 22) / 40) + (S.tick - well.built) / (360 * 120));
+    }
     else g.dirty = 0;
     if (!src || g.wd > 600) { g.thirst = (g.thirst || 0) + 1; if (g.thirst === 2 && (g.thirstLog || 0) < yr) { g.thirstLog = yr + 2; log(S, 'thirst', `В «${g.name}» нет воды`, g.home.x, g.home.y, g.hue, { why: sent([dr ? 'засуха: ближние родники пересохли' : 'поблизости нет ни реки, ни родника', g.well ? 'колодец пересох' : 'колодца нет', 'люди слабеют от жажды и думают, куда уйти']), gs: [g.id] }); } }
     else g.thirst = 0;
     if (g.wNeed > 0 && (g.wGot || 0) < g.wNeed) g.wShort = (g.wShort || 0) + 1; else g.wShort = 0;
     // wells
-    const L = S._a.get(g.leader);
-    if (!g.site && !g.well && L && n >= 5 && g.wd > 110 && g.wood >= 4 && (g.wTry || 0) < S.tick && seasonOf(S.tick, S.climate) !== 0) {
-      const site = specialSpot(S, g, 'well');
-      if (beginSite(S, g, site, 4)) g.wTry = S.tick + 360 * 4;
+    if (!g.site && g.wood >= BUILD_KINDS.well.wood && (g.wTry || 0) < S.tick && constructionSeason(S, g) === 'open') {
+      if (!wells.length && n >= 5 && g.wd > 110 && S._a.has(g.leader)) {
+        if (beginSite(S, g, placeBy(S, g, 'well'))) {
+          g.wTry = S.tick + 360 * 4;
+          jobs(S, g, false);
+        }
+      } else if (wells.length === 1 && n >= 12) {
+        const first = wells[0], houses = livingHouses(g);
+        const far = houses.reduce((best, house) => dist(house, first) > dist(best, first) ? house : best, g.home);
+        const crowded = n >= 28 && houses.length >= 4;
+        if (dist(far, first) > 65 || crowded) {
+          if (beginSite(S, g, placeBy(S, g, 'well', far))) {
+            g.wTry = S.tick + 360 * 4;
+            jobs(S, g, false);
+          }
+        }
+      }
     }
   }
   // drought conflicts over shared springs

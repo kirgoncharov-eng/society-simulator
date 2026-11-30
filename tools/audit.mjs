@@ -214,7 +214,7 @@ async function main() {
     cul.peoples.push(island.peoples); cul.inPeople += island.peopleVillages; cul.villages += island.villagesNow; cul.pairs += island.kin.pairs; cul.same += island.kin.same;
     myth.n.push(island.myth.n); for (const k of ['linked', 'diffs', 'withDiff', 'versions', 'steps']) myth[k] += island.myth[k];
     mem.places.push(island.places); mem.alive += island.memAlive; mem.grudgeYears += island.grudge.years; mem.grudgeHot += island.grudge.hot;
-    for (const k of ['hallFeasts', 'schismsFaith', 'missions', 'missionConverts', 'faithByMarriage', 'rulerConverts', 'faithCooled', 'warBy_open', 'warBy_reserved', 'warBy_hostile', 'holyWar_open', 'holyWar_reserved', 'holyWar_hostile', 'heroCults', 'pilgrims', 'desecrations', 'quitZ_warm', 'quitZ_zealous', 'quitZ_fanatic', 'quitZ_none', 'faithConverted', 'faithExiled', 'priestCondemn', 'priestTakes', 'origin_refugees', 'origin_colonists', 'origin_fishers', 'origin_exiles', 'origin_traders', 'sitesChosen', 'scoutErrors', 'scoutAbandon', 'marPeopleSame', 'marPeopleDiff', 'cultChanges', 'cult_borrowed', 'cult_apart', 'cult_migrants', 'cult_enemy', 'cult_new', 'peoplesBorn', 'mythTravel', 'tabooBroken', 'myths', 'retold', 'mythMerged', 'mythRewritten', 'mythCarried', 'cursed', 'memories', 'forgotten', 'mounds', 'massGraves', 'stones', 'memorials', 'namedFor', 'grudgeHeld', 'dreadAvoided', 'unburied']) memSt[k] = (memSt[k] || 0) + (st[k] || 0);
+    for (const k of ['secondWells', 'publicRepairs', 'publicRuins', 'hallFeasts', 'schismsFaith', 'missions', 'missionConverts', 'faithByMarriage', 'rulerConverts', 'faithCooled', 'warBy_open', 'warBy_reserved', 'warBy_hostile', 'holyWar_open', 'holyWar_reserved', 'holyWar_hostile', 'heroCults', 'pilgrims', 'desecrations', 'quitZ_warm', 'quitZ_zealous', 'quitZ_fanatic', 'quitZ_none', 'faithConverted', 'faithExiled', 'priestCondemn', 'priestTakes', 'origin_refugees', 'origin_colonists', 'origin_fishers', 'origin_exiles', 'origin_traders', 'sitesChosen', 'scoutErrors', 'scoutAbandon', 'marPeopleSame', 'marPeopleDiff', 'cultChanges', 'cult_borrowed', 'cult_apart', 'cult_migrants', 'cult_enemy', 'cult_new', 'peoplesBorn', 'mythTravel', 'tabooBroken', 'myths', 'retold', 'mythMerged', 'mythRewritten', 'mythCarried', 'cursed', 'memories', 'forgotten', 'mounds', 'massGraves', 'stones', 'memorials', 'namedFor', 'grudgeHeld', 'dreadAvoided', 'unburied']) memSt[k] = (memSt[k] || 0) + (st[k] || 0);
     for (const k in st.memLife || {}) { mem.life[k][0] += st.memLife[k][0]; mem.life[k][1] += st.memLife[k][1]; }
     if (st.clock) { clock.all += st.clock.all; clock.timed += st.clock.timed; st.clock.day.forEach((n, d) => { clock.day[d] += n; }); }
     for (const k in st.dur || {}) { const x = dur[k] || (dur[k] = [0, 0]); x[0] += st.dur[k][0]; x[1] += st.dur[k][1]; }
@@ -298,7 +298,14 @@ async function main() {
       ['bridge', m('build_bridge'), 'a timber footbridge: 14-60'], ['fishing boat', m('build_fboat'), 'a dugout or plank boat: 30-60'], ['war campaign', m('campaign'), 'a raid or a war party: 2-30'],
       ['mourning', '3 + a widow\'s year 360', 'burial on the third day; a year of mourning for a widow'], ['trust between people', `halves in ${half} months`, 'no single figure: fades without contact'],
       ['tyrant\'s line remembered', '30 years', 'about a generation']]) console.log(`  ${name}: ${v} | ${ref}`);
-    Object.assign(rec, { timedEvents: pc1(clock.timed, clock.all), busiestDay: pc1(busiest, clock.all), pregnancy: m('preg'), houseDays: m('build_house'), campaignDays: m('campaign') }); }
+    const buildKinds = ['well', 'granary', 'workshop', 'bridge'];
+    const buildingDays = Object.fromEntries(buildKinds.map(kind => {
+      const k = 'build_' + kind;
+      return [kind, { days: dur[k]?.[1] ? m(k) : null, count: dur[k]?.[1] ?? 0 }];
+    }));
+    const buildingLife = Object.fromEntries(['secondWells', 'publicRepairs', 'publicRuins'].map(key => [key, memSt[key] || 0]));
+    console.log(`buildings (Б0): ${buildingLife.secondWells} second wells, ${buildingLife.publicRepairs} repairs, ${buildingLife.publicRuins} ruins`);
+    Object.assign(rec, { buildingDays, buildingLife, timedEvents: pc1(clock.timed, clock.all), busiestDay: pc1(busiest, clock.all), pregnancy: m('preg'), houseDays: m('build_house'), campaignDays: m('campaign') }); }
   console.log(`child mortality before 15 (deaths/births in window): ${(CD / Math.max(1, B)).toFixed(2)}`);
   Object.assign(rec, { childMortality: +(CD / Math.max(1, B)).toFixed(2), medianVillage: med(allV), housesPerFamily: +(houseN / Math.max(1, famN)).toFixed(2),
     bondsPerAdult: +(bondN / Math.max(1, adultN)).toFixed(1), arcsOver40: pc1(arcs.lived, arcs.old), dramaRepeats: drama.n ? Math.round(drama.repeats / drama.n * 100) : null,
