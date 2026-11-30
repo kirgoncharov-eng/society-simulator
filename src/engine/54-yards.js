@@ -48,6 +48,7 @@ function landOk(S, g, p, r, skip) {
 /* ---------- the monthly look over the yards (from householdsMonth) ---------- */
 function yardsMonth(S, g, fam) {
   const kidsBy = kidsByParent(S, g), live = livingHouses(g), Y = yardStats(S), mid = midWealth(fam);
+  if (g.home && (!g.planType || S.tick % 360 < 30)) planYear(S, g); // Б8: the plan the village keeps, once a year
   for (const h of g.houses) {
     if (!h.kind) h.kind = 'house';
     if (h.built === undefined) h.built = S.tick;
@@ -104,7 +105,7 @@ function yardsMonth(S, g, fam) {
     let parent = null;
     const sp = H.spouse && S._a.get(H.spouse);
     if (custom !== 'eldest' && (custom === 'share' || hash01(next.head) < 0.5)) for (const pid of [H.father, H.mother, sp && sp.father, sp && sp.mother]) { const p = pid && S._a.get(pid); const ph = p && p.group === g.id && houseOf(g, p.house); if (ph && !ph.ruined && ph.owner === p.id) { parent = ph; break; } }
-    g.yardNext = { head: next.head, hk: kindFor(S, g, next.ms, kidsBy, mid), parent: parent ? parent.id : null };
+    g.yardNext = { head: next.head, hk: kindFor(S, g, next.ms, kidsBy, mid), parent: parent ? parent.id : null, q: quarterFor(S, g, next.ms, H) };
   } else g.yardNext = null;
 }
 /* ---------- choosing the works (from jobs) ---------- */
@@ -119,16 +120,16 @@ function newHouseSite(S, g) {
   const parent = nx && nx.parent && houseOf(g, nx.parent);
   let site = parent ? yardSpot(S, g, parent, hk) : null, inYard = !!site;
   if (!site) {
-    const p = houseSpot(S, g); if (!p) return null;
+    const p = plotChoice(S, g, nx && nx.q) || houseSpot(S, g); if (!p) return null; // Б8: the family's quarter
     site = p;
     // a longer house reaches back into the yard; if it does not fit, a cottage is built
     const extra = (K.fp[1] - 10) / 2;
     if (extra > 0 && p.frontage) {
       const q = shiftPlace(p, backDir(p), extra); q.entrance = p.entrance;
-      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6)) site = q; else return { ...p, hk: 'house', wood: HOUSE_KIND.house.wood - (g.workshop ? 1 : 0), need: HOUSE_KIND.house.need, forH: nx && nx.head };
+      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6)) site = q; else return { ...p, hk: 'house', wood: HOUSE_KIND.house.wood - (g.workshop ? 1 : 0), need: HOUSE_KIND.house.need, forH: nx && nx.head, zone: nx && nx.q ? nx.q.zone : 'any' };
     }
   }
-  return { ...site, kind: 'house', hk, wood, need: K.need, forH: nx && nx.head, inYard, parentH: inYard ? parent.id : undefined };
+  return { ...site, kind: 'house', hk, wood, need: K.need, forH: nx && nx.head, inYard, parentH: inYard ? parent.id : undefined, zone: inYard ? 'kin' : nx && nx.q ? nx.q.zone : 'any' };
 }
 // a place behind the parents' house, sharing its gate to the street
 function yardSpot(S, g, ph, hk) {
@@ -158,6 +159,8 @@ function yardFinish(S, g, st) {
     h.kind = hk; h.built = S.tick; h.yard0 = S.tick; h.gen = 0; setFootprint(h, hk, 0);
     h.due = h.built + Math.round(houseLife(h) * 360);
     if (st.forH) h.forH = st.forH;
+    // Б8: where in the village the family settled, and for the audit how far that is from the middle
+    if (st.zone) { h.zone = st.zone; const Q = quarterStats(S), z = Q.zone[st.zone] || (Q.zone[st.zone] = [0, 0]); z[0]++; z[1] += Math.hypot(h.x - g.home.x, h.y - g.home.y); }
     // for the audit: the family's size and wealth (against the village's middle) at the time the house is built for it
     const H = st.forH && S._a.get(st.forH);
     if (H) { const fam = familiesOf(S, g), ms = fam.get(H.id) || [H], kb = kidsByParent(S, g), b = (Y.byKind ||= {})[hk] || (Y.byKind[hk] = [0, 0, 0]); b[0]++; b[1] += hhSize(ms, kb); b[2] += hhWealth(ms) / Math.max(1, midWealth(fam)); }

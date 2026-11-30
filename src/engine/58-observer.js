@@ -84,7 +84,7 @@ function relOf(ev, fam) {
 // conquests, hungry winters, a leader's share) and once a year a short line of figures: people, the ruler and his line,
 // the leader's share, who holds the fields by lineage, the regime. The archive keeps the marked events, so the history page
 // can open a law from sixty years ago and its causes.
-const VILLAGE_TURNS = new Set(['regime', 'law', 'land', 'gov', 'debt', 'coup', 'succession', 'schism', 'exodus', 'conquest', 'revolt', 'famine', 'tyranny', 'tax', 'reform', 'found', 'colony', 'merge', 'state', 'battle', 'abandon', 'crisis', 'faith', 'money']);
+const VILLAGE_TURNS = new Set(['regime', 'law', 'land', 'gov', 'debt', 'coup', 'succession', 'schism', 'exodus', 'conquest', 'revolt', 'famine', 'tyranny', 'tax', 'reform', 'found', 'colony', 'merge', 'state', 'battle', 'abandon', 'crisis', 'faith', 'money', 'plan']);
 const VILLAGE_TURNS_MAX = 160;
 // the village is the first in gs; a second village keeps only a war, a conquest, a merger or a vassal state
 const VILLAGE_TURNS_BOTH = new Set(['battle', 'conquest', 'state', 'merge', 'revolt']);

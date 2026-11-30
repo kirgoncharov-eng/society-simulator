@@ -48,7 +48,7 @@ function hearthMonth(S) {
 function beginEarthHouse(S, g) {
   const wood = g.wood >= 1 ? 1 : 0, wattles = wood ? 0 : 1;
   if (wattles && (!g.wattleNeed || (g.fuel || 0) < wattles)) return false;
-  const site = houseSpot(S, g);
+  const site = plotChoice(S, g, g.yardNext?.q) || houseSpot(S, g); // Б8: the family's quarter
   return !!site && beginSite(S, g, { ...site, need: 90, earth: true, wattles, forH: g.yardNext?.head }, wood);
 }
 function timberShortage(S, g, needsTimber) {
