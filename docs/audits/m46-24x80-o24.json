@@ -1,0 +1,95 @@
+{
+  "model": "m46",
+  "date": "2026-11-30",
+  "islands": 24,
+  "years": 80,
+  "offset": 24,
+  "deaths": {
+    "war": 5,
+    "waterSea": 20.5,
+    "hunger": 0.2,
+    "oldAgeSickness": 61.6
+  },
+  "minPop": 48,
+  "feedRites": 25.1,
+  "familyInStory": 100,
+  "daughterWeddings": 100,
+  "faithSchisms": 0.6,
+  "warsHostileFaith": 2.7,
+  "warsOpenFaith": 1.7,
+  "heroCults": 1.2,
+  "unbelievers": 27.8,
+  "priestRuleFanatic": 5.6,
+  "priestRuleWarm": 0.4,
+  "yardKinds": {
+    "hut": 1.1,
+    "house": 60.9,
+    "long": 33.7,
+    "hall": 4.3
+  },
+  "yardRebuilt": 11.3,
+  "yardInParent": 1.7,
+  "herdOwners": 10.6,
+  "herdTop10": 88.3,
+  "cattleRaids": 10.9,
+  "herdLoans": 14.5,
+  "beerBrews": 642.5,
+  "brawls": 30.6,
+  "brawlKills": 1,
+  "brewhouses": 4.8,
+  "peoplesPerIsland": 2,
+  "endogamy": 60.6,
+  "endogamyChance": 50.8,
+  "mythsPerIsland": 17,
+  "mythVersions": 0.8,
+  "mythWithDiff": 100,
+  "placesPerIsland": 45,
+  "grudgeAfterBattle": 34.6,
+  "namedFor": 61.7,
+  "buildingDays": {
+    "well": {
+      "days": 10,
+      "count": 676
+    },
+    "granary": {
+      "days": 16,
+      "count": 634
+    },
+    "workshop": {
+      "days": 27,
+      "count": 567
+    },
+    "bridge": {
+      "days": 37,
+      "count": 131
+    }
+  },
+  "buildingLife": {
+    "secondWells": 121,
+    "publicRepairs": 428,
+    "publicRuins": 86
+  },
+  "timedEvents": 99.7,
+  "busiestDay": 12.1,
+  "pregnancy": 270,
+  "houseDays": 54,
+  "campaignDays": 4,
+  "childMortality": 0.42,
+  "medianVillage": 19,
+  "housesPerFamily": 0.99,
+  "bondsPerAdult": 3.1,
+  "arcsOver40": 61.8,
+  "dramaRepeats": 36,
+  "hereditary": 30.2,
+  "assembly": 14.7,
+  "overlord": 16.3,
+  "lawsAuthor": 100,
+  "lawsOpponent": 88.7,
+  "lawsCause": 100,
+  "politicalOver30": 41.4,
+  "dependants": 45,
+  "characterChanged": 31.6,
+  "driftPer40": 0.09,
+  "workNear": 8.1,
+  "workFar": 6.4
+}

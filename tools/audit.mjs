@@ -156,7 +156,10 @@ export function runIsland(i, years) {
   const beer = { grain: 0, stock: 0, brews: 0, brewerW: [], midW: 0 };
   for (const g of S.groups) { if (!g.home || g.dead) continue; beer.grain += g.grain || 0; beer.stock += Math.max(0, g.treasury); beer.brews += g.houses.filter(h => !h.ruined && h.out && h.out.brew).length; }
   { const ws = S.agents.filter(a => a.age >= 16).map(a => a.wealth).sort((p, q) => p - q); beer.midW = ws[Math.floor(ws.length / 2)] || 0; beer.brewerW = S.agents.filter(a => a.brewed).map(a => a.wealth); }
-  return { beer, yard, history, st, arcs, drama, power, laws, life, hist, tb, pops, villages, cbr, adults: adults.length, age, minPop, memory: S.params.memory, obs, grudge, kin, start10, fz, siteBy: S.stats.siteBy || {}, peoples: (S.peoples || []).length, peopleVillages: S.groups.filter(g => g.home && g.people).length, villagesNow: S.groups.filter(g => g.home).length, places: (S.places || []).length, memAlive: S.groups.reduce((s, g) => s + (g.mem || []).length, 0),
+  // herds by yard (Б2): how the cattle is spread among the adults
+  const herd = { adults: 0, owners: 0, total: 0, top: 0 };
+  { const hs = S.agents.filter(a => a.age >= 16).map(a => a.herd || 0).sort((p, q) => q - p); herd.adults = hs.length; herd.owners = hs.filter(x => x >= 1).length; herd.total = hs.reduce((s, x) => s + x, 0); herd.top = hs.slice(0, Math.ceil(hs.length / 10)).reduce((s, x) => s + x, 0); }
+  return { herd, beer, yard, history, st, arcs, drama, power, laws, life, hist, tb, pops, villages, cbr, adults: adults.length, age, minPop, memory: S.params.memory, obs, grudge, kin, start10, fz, siteBy: S.stats.siteBy || {}, peoples: (S.peoples || []).length, peopleVillages: S.groups.filter(g => g.home && g.people).length, villagesNow: S.groups.filter(g => g.home).length, places: (S.places || []).length, memAlive: S.groups.reduce((s, g) => s + (g.mem || []).length, 0),
     myth: (() => { const all = S.groups.flatMap(g => (g.myths || []).map(y => [g, y])), evs = {}; for (const [g, y] of all) for (const id of [y.ev, ...(y.merged || []).map(e => e[0])]) (evs[id] || (evs[id] = new Set())).add(y.text); // distinct tellings of one event
       return { n: all.length, linked: all.filter(([, y]) => SIM.eventById(S, y.ev)).length, diffs: all.reduce((s, [, y]) => s + y.diff.length, 0), withDiff: all.filter(([, y]) => y.diff.length).length, versions: Object.values(evs).filter(x => x.size > 1).length, steps: all.reduce((s, [, y]) => s + y.step, 0) }; })(),
     famN, houseN, villN, roofN, lodgerN, customW, customI, bondN, adultN, feuds, feudsNamed, refK, bondRef, bondK };
@@ -189,6 +192,7 @@ async function main() {
   const obs = { feed: 0, shown: 0, famEv: 0, famIn: 0, dau: 0, dauIn: 0 };
   const start = { byH: {}, siteBy: {} };
   const fzT = { sy: {}, my: {}, vy: {}, pr: {}, adults: 0, minor: 0 };
+  const herdT = { adults: 0, owners: 0, total: 0, top: 0, st: {} };
   const beerT = { grain: 0, stock: 0, brews: 0, brewerW: [], midW: [], st: {} };
   const yardT = { kinds: {}, houses: 0, gen1: 0, ext: 0, out: 0, inYard: 0, st: {}, byKind: {} };
   const cul = { peoples: [], inPeople: 0, villages: 0, pairs: 0, same: 0 };
@@ -211,6 +215,7 @@ async function main() {
     for (const k in life) life[k] += island.life[k] || 0;
     for (const k in tb) { tb[k][0] += island.tb[k][0]; tb[k][1] += island.tb[k][1]; }
     for (const k in obs) obs[k] += island.obs[k];
+    { const h = island.herd; for (const k of ['adults', 'owners', 'total', 'top']) herdT[k] += h[k]; for (const k in st.herd || {}) { const v = st.herd[k]; if (Array.isArray(v)) { const x = herdT.st[k] || (herdT.st[k] = [0, 0]); x[0] += v[0]; x[1] += v[1]; } else herdT.st[k] = (herdT.st[k] || 0) + v; } }
     { const b = island.beer; beerT.grain += b.grain; beerT.stock += b.stock; beerT.brews += b.brews; beerT.brewerW.push(...b.brewerW); beerT.midW.push(b.midW); for (const k in st.beer || {}) beerT.st[k] = (beerT.st[k] || 0) + st.beer[k]; }
     { const y = island.yard; for (const k of ['houses', 'gen1', 'ext', 'out', 'inYard']) yardT[k] += y[k]; for (const k in y.kinds) yardT.kinds[k] = (yardT.kinds[k] || 0) + y.kinds[k];
       const ys = st.yard || {}; for (const k in ys) if (k !== 'byKind') yardT.st[k] = (yardT.st[k] || 0) + ys[k]; for (const k in ys.byKind || {}) { const x = yardT.byKind[k] || (yardT.byKind[k] = [0, 0, 0]); for (let i = 0; i < 3; i++) x[i] += ys.byKind[k][i]; } }
@@ -290,6 +295,10 @@ async function main() {
         console.log(`yards (Б1): at building, the family by kind: ${['hut', 'house', 'long', 'hall'].map(bk).join('; ')}`);
         console.log(`yards (Б1): per island rebuilt ${ps('rebuild')} (bigger ${ps('upgrade')}, smaller ${ps('downgrade')}), fell in from age ${ps('collapse')}, mended ${ps('mend')}, extended ${ps('extend')}, halls ${ps('hall')}, store-rooms ${ps('store')}, byres ${ps('barn')}, fences ${ps('fence')}, fields split among heirs ${ps('split')}; feasts in a hall ${((memSt.hallFeasts || 0) / W).toFixed(1)}`);
         Object.assign(rec, { yardKinds: Object.fromEntries(['hut', 'house', 'long', 'hall'].map(k => [k, Y.houses ? +((Y.kinds[k] || 0) / Y.houses * 100).toFixed(1) : 0])), yardRebuilt: Y.houses ? +(Y.gen1 / Y.houses * 100).toFixed(1) : 0, yardInParent: Y.houses ? +(Y.inYard / Y.houses * 100).toFixed(1) : 0 }); }
+      { const H = herdT.st, ph = k => ((H[k] || 0) / W).toFixed(1), age = k => H[k] && H[k][1] ? (H[k][0] / H[k][1]).toFixed(1) : '-';
+        console.log(`herds (Б2): adults owning a goat ${percent(herdT.owners, herdT.adults)}; the richest tenth own ${percent(Math.round(herdT.top), Math.round(herdT.total))} of the cattle; per island bride prices ${ph('brideprice')}, dowries ${ph('dowry')}, weddings with no cattle to give ${ph('noPrice')}; men's age at the first wedding where cattle is wealth: bride price ${age('ageBP')} (${(H.ageBP || [0, 0])[1]}), dowry ${age('ageDW')} (${(H.ageDW || [0, 0])[1]}); where there is hardly any cattle ${age('ageNone')}`);
+        console.log(`herds (Б2): per island cattle raids ${ph('raids')} (succeeded ${ph('raidWon')}, raiders killed ${ph('raidKilled')}), cattle given to keep ${ph('loans')} (kept for good ${ph('loanKept')}), goats paid as blood money ${ph('wergildGoats')}, herds inherited ${ph('inherit')}`);
+        Object.assign(rec, { herdOwners: herdT.adults ? +(herdT.owners / herdT.adults * 100).toFixed(1) : 0, herdTop10: herdT.total ? +(herdT.top / herdT.total * 100).toFixed(1) : 0, cattleRaids: +ph('raids'), herdLoans: +ph('loans') }); }
       { const B = beerT.st, pb = k => ((B[k] || 0) / W).toFixed(1), brewed = ['feast', 'wedding', 'wake', 'raising'].reduce((s, k) => s + (B[k] || 0), 0), md = a => { const s = a.slice().sort((p, q) => p - q); return s.length ? s[Math.floor(s.length / 2)] : 0; };
         console.log(`beer (Б3а): grain ${percent(Math.round(beerT.grain), Math.round(beerT.stock))} of the villages' stock; brewhouses ${(beerT.brews / W).toFixed(1)} per island; brewers' wealth median ${md(beerT.brewerW).toFixed(0)} against the middle adult ${md(beerT.midW).toFixed(0)}`);
         console.log(`beer (Б3а): per island beer at harvest feasts ${pb('feast')}, weddings ${pb('wedding')}, wakes ${pb('wake')}, house-raisings ${pb('raising')} (bought from a brewer ${percent(B.bought || 0, brewed)}), no grain for beer ${pb('dry')}; brawls ${pb('brawls')} (${brewed ? ((B.brawls || 0) / brewed * 100).toFixed(1) : '-'} per 100 brews), killed in a brawl ${pb('kills')}, made peace over a cup ${pb('reconcile')}`);

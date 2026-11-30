@@ -99,6 +99,7 @@ function merge(S, big, sm) {
   }
   big.treasury += sm.treasury; sm.treasury = 0; sm.members = [];
   big.wood += sm.wood || 0; big.stone += sm.stone || 0; big.tools += sm.tools || 0; sm.wood = sm.stone = sm.tools = 0;
+  big.goats = (big.goats || 0) + (sm.goats || 0); sm.goats = 0; // Б2: the herd comes with its owners
   dissolve(S, sm, true); restructure(S, big); S.stats.merges++;
   log(S, 'merge', `«${sm.name}» входит в состав «${big.name}». Теперь там ${big.members.length} человек`, big.cx, big.cy, big.hue, { why, who: [bL0.id, sL.id], gs: [big.id, sm.id] });
 }
