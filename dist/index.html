@@ -5477,7 +5477,8 @@ function brew(S, g, guests, kind, payer) {
   return brewer || true;
 }
 // what beer does at a gathering: warmth, sometimes peace, sometimes a fight
-function beerAt(S, g, guests, kind, payer, ev) {
+// keep: people a fight must not touch (the bride and groom at their own wedding)
+function beerAt(S, g, guests, kind, payer, ev, keep) {
   guests = guests.filter(a => a && !a._removing && S._a.has(a.id));
   const ok = brew(S, g, guests, kind, payer); if (!ok) return null;
   const B = beerStats(S), gs = guests.filter(a => a && a.age >= 16);
@@ -5486,26 +5487,28 @@ function beerAt(S, g, guests, kind, payer, ev) {
   const ids = new Set(gs.map(a => a.id)), quarrels = [];
   for (const a of gs) for (const id in a.bonds || {}) { const x = a.bonds[id]; if ((x[0] === 'rival' || x[0] === 'enemy') && ids.has(+id)) quarrels.push([a, S._a.get(+id), x]); }
   // fists are for men: a drunk quarrel between men turns into a fight
-  const fights = quarrels.filter(([a, b]) => a.sex === 'm' && b && b.sex === 'm');
+  const fights = quarrels.filter(([a, b]) => a.sex === 'm' && b && b.sex === 'm' && !(keep && (keep.includes(a) || keep.includes(b))));
   // over the cups one quarrel may be forgiven
   if (quarrels.length && rnd(S) < 0.12) {
     const [a, b, x] = quarrels[Math.floor(rnd(S) * quarrels.length)];
     if (x[2] < 0.5) { x[2] *= 0.5; bump(a, b, 0.1); bump(b, a, 0.1); B.reconcile++; bio(S, a, 'reconcile', `На пиру (${BEER_KIND[kind]}) мирится с ${nameCase(b, 'instrumental')} за чаркой`, ev); }
   }
   // a drunk fight: the more old quarrels and hot heads at the table, the likelier
-  const hot = gs.filter(a => a.sex === 'm' && a.age < 45 && a.ambition > 0.6 && (a.coop === undefined || a.coop < 0.45));
+  const hot = gs.filter(a => !(keep && keep.includes(a)) && a.sex === 'm' && a.age < 45 && a.ambition > 0.6 && (a.coop === undefined || a.coop < 0.45));
   const p = 0.02 + 0.06 * Math.min(2, fights.length) + 0.01 * Math.min(3, hot.length);
   if (rnd(S) < p) {
     let a, b, x = null;
     if (fights.length) [a, b, x] = fights[Math.floor(rnd(S) * fights.length)];
-    else if (hot.length && gs.length > 1) { a = hot[Math.floor(rnd(S) * hot.length)]; const rest = gs.filter(o => o !== a && o.sex === 'm'); b = rest.length ? rest[Math.floor(rnd(S) * rest.length)] : null; }
+    else if (hot.length && gs.length > 1) { a = hot[Math.floor(rnd(S) * hot.length)]; const rest = gs.filter(o => o !== a && o.sex === 'm' && !(keep && keep.includes(o))); b = rest.length ? rest[Math.floor(rnd(S) * rest.length)] : null; }
     if (a && b) brawl(S, g, a, b, x, kind, ev);
   }
   return ok;
 }
 function brawl(S, g, a, b, x, kind, ev) {
   const B = beerStats(S); B.brawls++;
-  const kill = a.ambition > 0.6 && rnd(S) < 0.07;
+  // a killing only at the harvest feast: weddings, wakes and house-raisings happen in the middle of other work of the
+  // world (a wedding, a death, a building), where a death would leave that work half done
+  const kill = kind === 'feast' && a.ambition > 0.6 && rnd(S) < 0.07;
   const old = x && x[3] ? `старая ссора: ${b.name} ${x[3]}` : 'слово за слово';
   const cause = x && x[5] && eventById(S, x[5]) ? [x[5]] : ev ? [ev] : undefined;
   const what = kill ? `в хмельной драке убивает ${nameCase(b, 'accusative')}` : `затевает хмельную драку с ${nameCase(b, 'instrumental')}`;
@@ -6623,7 +6626,7 @@ function weddingFeast(S, f, m, wev) {
   gathering(S, 'wedding', h.x, h.y, 3, g.id);
   S.stats.weddings = (S.stats.weddings || 0) + 1;
   const L = S._a.get(g.leader), notable = L && (L === m || L === f || kin(L, m) || kin(L, f));
-  beerAt(S, g, fk.concat(mk, [m, f]), 'wedding', m.wealth >= f.wealth ? m : f, wev); // Б3а: beer at the wedding feast
+  beerAt(S, g, fk.concat(mk, [m, f]), 'wedding', m.wealth >= f.wealth ? m : f, wev, [m, f]); // Б3а: beer at the wedding feast
   if (notable) log(S, 'rite', `Свадьба ${nameCase(m, 'genitive')} и ${nameCase(f, 'genitive')} в «${g.name}»: пир у дома ${nameCase(m, 'genitive')}`, h.x, h.y, g.hue, { rite: 'wedding', why: sent([L === m || L === f ? 'женится сам вождь' : `${kin(L, m) ? m.name : f.name} — родня вождя ${nameCase(L, 'genitive')}`, `на пир уходит ${qty(cost, 'food')}`, 'роды жениха и невесты теперь ближе друг к другу']), who: [m.id, f.id, L.id], gs: [g.id], causes: wev ? [wev] : undefined });
 }
 // a funeral: kin walk to the burial ground; the grave stays; the leader's funeral is the whole village's
