@@ -1040,7 +1040,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm44', date: '2026-11-30', note: 'зерно и пиво: пиво к пиру, свадьбе, тризне и помочам, пивоварни и пивовары, хмельные драки' };
+const MODEL = { v: 'm45', date: '2026-11-30', note: 'зерно и пиво: пиво к пиру, свадьбе, тризне и помочам, пивоварни и пивовары, учёт жертв драки в конце дня или сразу после шока' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -5480,7 +5480,7 @@ function brew(S, g, guests, kind, payer) {
 }
 // what beer does at a gathering: warmth, sometimes peace, sometimes a fight
 function beerAt(S, g, guests, kind, payer, ev) {
-  guests = guests.filter(a => a && !a._removing && S._a.has(a.id));
+  guests = guests.filter(a => a && S._a.has(a.id) && !S._beerDeaths?.has(a));
   const ok = brew(S, g, guests, kind, payer); if (!ok) return null;
   const B = beerStats(S), gs = guests.filter(a => a && a.age >= 16);
   for (let i = 0; i < gs.length; i++) { const a = gs[i], b = gs[(i + 1) % gs.length]; if (a !== b) { bump(a, b, 0.02); bump(b, a, 0.02); } }
@@ -5520,12 +5520,20 @@ function brawl(S, g, a, b, x, kind, ev) {
     for (const o of kinOf(S, b)) if (!o.feud || o.feud.done) { o.feud = { g: a.group || 0, gname: g.name, L: a.id, Lname: a.name, t: S.tick, v: b.name, rel: o.mother === b.id || o.father === b.id ? (b.sex === 'f' ? 'мать' : 'отца') : 'родича', personal: a.id, ev: cite(S, e.id) }; bio(S, o, 'feud', `${a.name} убивает ${nameCase(b, 'accusative')} в пьяной драке. ${o.name} клянётся отомстить`, e.id); }
     bio(S, a, 'murder', `В хмельной драке убивает ${nameCase(b, 'accusative')}`, e.id);
     S.stats.murders = (S.stats.murders || 0) + 1; B.kills++;
-    removeAgent(S, b, 'killed');
+    // Feasts run inside construction, marriage and funerals. Commit casualties after the day's work.
+    (S._beerDeaths ||= new Set()).add(b);
   } else {
     b.energy = Math.max(0.1, b.energy - 0.3);
     bio(S, b, 'brawl', `${a.name} избивает ${fem(b, 'его', 'её')} в хмельной драке на пиру`, e.id);
     bond(S, b, a, 'enemy', 'избил на пиру', 0.5, false, e.id);
   }
+}
+function resolveBeerDeaths(S) {
+  const casualties = S._beerDeaths;
+  if (!casualties) return;
+  // A funeral can add another casualty to the same set.
+  for (const a of casualties) removeAgent(S, a, 'killed');
+  delete S._beerDeaths;
 }
 // once a month: brewers sell beer to whoever has food to spare
 function beerMonth(S, g, mem) {
@@ -6462,7 +6470,7 @@ function funeral(S, a, why) {
   const ev = isL ? log(S, 'rite', text, cem.x, cem.y, g.hue, Object.assign({ why: sent([`${a.name} ${fem(a, 'правил', 'правила')} «${g.name}» ${yrs(Math.max(1, Math.round((S.tick - (g.since || g.founded)) / 360)))}`, mourners.length ? `за гробом идут ${mourners.map(o => o.name).slice(0, 4).join(', ')}` : '', `на кладбище «${g.name}» уже ${cem.graves} ${pl(cem.graves, 'могила', 'могилы', 'могил')}`]) }, ex)) : note(S, 'rite', text, cem.x, cem.y, g.hue, ex);
   if (isL) rulerMound(S, g, a, ev.id);
   // Б3а: the wake — the heir brews for the mourners; the whole village drinks for its ruler
-  if (a.age >= 25) { const heir = mourners.slice().sort((p, q) => q.wealth - p.wealth)[0]; if (isL) beerAt(S, g, g.members.map(id => S._a.get(id)).filter(Boolean), 'wake', null, ev.id); else if (heir && mourners.length >= 2) beerAt(S, g, mourners.concat(S.agents.filter(o => o.group === g.id && o !== a && !mourners.includes(o) && kin(o, a)).slice(0, 6)), 'wake', heir, ev.id); }
+  if (a.age >= 25) { const heir = mourners.slice().sort((p, q) => q.wealth - p.wealth)[0]; if (isL) beerAt(S, g, g.members.map(id => S._a.get(id)).filter(o => o && o !== a), 'wake', null, ev.id); else if (heir && mourners.length >= 2) beerAt(S, g, mourners.concat(S.agents.filter(o => o.group === g.id && o !== a && !mourners.includes(o) && kin(o, a)).slice(0, 6)), 'wake', heir, ev.id); }
   return ev.id;
 }
 // the harvest festival at the end of autumn, on the village's own day (monthDays): a village with stores feasts together; a rich leader who hosts gains renown
@@ -6974,6 +6982,7 @@ function step(S, plans) {
   pilgrimDay(S);
   if (S.tick % 360 >= 200 && S.tick % 360 < 260) pilgrimages(S);
   inflow(S);
+  resolveBeerDeaths(S);
 }
 
 function nodeOf(S, id) {
@@ -7170,8 +7179,6 @@ function produce(S) {
     const light = daylightHours(S.tick), homes = householdLoad(S, g); // the family's time budget (Ч2)
     for (const id of g.members) {
       const m = S._agentsById[id];
-      // A house-raising can remove a worker before the village finishes its day's work.
-      if (!m || m.group !== g.id) continue;
       if (m.haul || m._travel || m._workBlocked || (m.rite && S.tick < m.rite.until)) continue;
       const b = m._day = dayBudget(S, g, m, light, homes);
       const e = jobSkill(m, m.job) * m.energy * tm * b.f;
@@ -7210,7 +7217,7 @@ function produce(S) {
           }
         }
       }
-      if (worked && S._agentsById[id]) {
+      if (worked) {
         m.eff += e; m.energy -= effortCost * b.f; workers++;
         const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009;
         if (before < 1 && m.xp[m.job] >= 1) { m.master = m.job; bio(S, m, 'master', `Становится мастером: ${TITLE[m.job]}${m.teacherName ? `, как ${m.sex === 'f' ? 'её' : 'его'} учитель ${m.teacherName}` : ''}`); if (!S.masters) S.masters = {}; if (!S.masters[m.job]) { S.masters[m.job] = 1; log(S, 'tech', `${m.name} становится первым в мире: ${TITLE[m.job]}`, m.x, m.y, g.hue, { why: `Три года одной и той же работы. Опыт поднимает выработку на 60%, поэтому вождь ставит мастера на его дело в первую очередь. Так рождается специализация.`, who: [m.id], gs: [g.id] }); } }
@@ -7268,8 +7275,8 @@ function lifecycle(S) {
 }
 
 function removeAgent(S, a, why, departure) {
-  if (a._removing || !S._a.has(a.id)) return;
-  a._removing = true;
+  if (!S._a.has(a.id)) return;
+  if (S._beerDeaths?.has(a)) why = 'killed';
   if (why !== 'move' && why !== 'emigr') houseOwnerDies(S, a);
   if (S.ageAudit) noteAgeExit(S, a, why);
   S.stats[why] = (S.stats[why] || 0) + 1;
@@ -8049,7 +8056,11 @@ function shock(S, kind) {
     for (const a of ids) for (const b of ids) if (a !== b) a.trust[b.id] = 0.4;
     log(S, 'shock', `С ${side === 0 ? 'востока' : 'запада'} приходят 15 чужаков со своими нормами`, side === 0 ? 960 : 40, 500, 0, { why: 'Их понятие справедливости противоположно здешнему, они рвутся к власти и держатся друг друга. Скорее всего, они сплотятся в свою общину и начнут спорить за землю и добычу.', who: ids.map(a => a.id) });
   }
-  if (kind === 'decap' && big[0]) removeAgent(S, S._a.get(big[0].leader), 'vanish');
+  if (kind === 'decap' && big[0]) {
+    removeAgent(S, S._a.get(big[0].leader), 'vanish');
+    // A shock can trigger a wake outside step(), before the next snapshot.
+    resolveBeerDeaths(S);
+  }
   if (kind === 'rumor' && big[1]) {
     const A = big[0], B = big[1], LA = S._a.get(A.leader), LB = S._a.get(B.leader);
     bump(LA, LB, -0.6); bump(LB, LA, -0.6);
