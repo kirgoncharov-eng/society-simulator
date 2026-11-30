@@ -42,6 +42,7 @@ function hearthMonth(S) {
         });
       }
     }
+    g.coldRun = (g.fuelDays || 0) >= 15 ? (g.coldRun || 0) + 1 : 0; // Л3: months in a row with too little firewood
     g.fuelDays = 0;
   }
 }
