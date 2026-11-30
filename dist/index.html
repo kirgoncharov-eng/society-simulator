@@ -1040,7 +1040,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm47', date: '2026-11-30', note: 'дрова, очаги, вырубки и смена поколений леса' };
+const MODEL = { v: 'm48', date: '2026-11-30', note: 'план деревни и кварталы: улица, берег, кучевая, круговая, хутора; род рядом, пришлые на краю, вождь у середины' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -3112,7 +3112,7 @@ function hearthMonth(S) {
 function beginEarthHouse(S, g) {
   const wood = g.wood >= 1 ? 1 : 0, wattles = wood ? 0 : 1;
   if (wattles && (!g.wattleNeed || (g.fuel || 0) < wattles)) return false;
-  const site = houseSpot(S, g);
+  const site = plotChoice(S, g, g.yardNext?.q) || houseSpot(S, g); // Б8: the family's quarter
   return !!site && beginSite(S, g, { ...site, need: 90, earth: true, wattles, forH: g.yardNext?.head }, wood);
 }
 function timberShortage(S, g, needsTimber) {
@@ -4818,6 +4818,120 @@ function housemates(S, a) {
   const owner = S._a.get(h.owner);
   return { house: h, owner, with: with_, kids };
 }
+/* ---------- Б8 (Claude): what plan a village keeps and who settles where in it ---------- */
+// The shape of a village follows its people and its place (Roberts 1996, *Landscapes of Settlement*; Hamerow 2002):
+// a street along a road or a river; a row along the shore where people live by their boats; a cluster round a well and
+// a green where one kin holds together; a ring with an open middle where danger is near and cattle is penned at night
+// (the Rundling); scattered farmsteads where land is private and the times are quiet. Within it, who lives where is
+// social: the ruler's kin by the middle, kin next to kin, newcomers on the edge, people of another folk or faith at their
+// own end, fishers by the boats. The plan type is data for the geometry of the plots (Б8, Codex); until it lands, the
+// choice of a plot among the street's places already follows the quarters and the type's pull (compact, spread, shore).
+const PLAN_KIND = {
+  street: { word: 'улица', how: 'дворы встают вдоль дороги' },
+  shore: { word: 'ряд вдоль берега', how: 'рыбаки ставят дома вдоль берега, у своих лодок' },
+  cluster: { word: 'кучевая деревня', how: 'род держится вместе: дворы теснятся вокруг колодца и луга' },
+  ring: { word: 'круговая деревня', how: 'опасно и есть скот: дворы встают кругом, скот на ночь загоняют в середину' },
+  hamlets: { word: 'хутора', how: 'земля своя и вокруг мирно: семьи ставят дворы порознь, у своих полей' }
+};
+const QUARTER_WORD = { center: 'у середины деревни, рядом с вождём', kin: 'рядом с родней', edge: 'на краю: пришлые', people: 'на своём конце, среди своего народа', shore: 'у берега, у лодок', any: '' };
+function quarterStats(S) { return S.stats.quarter || (S.stats.quarter = { plans: {}, changes: 0, zone: {}, kinDist: [0, 0], randDist: [0, 0] }); }
+// how strongly each plan fits the village now, with the reasons
+function planScores(S, g) {
+  const mem = g.members.map(id => S._a.get(id)).filter(Boolean), n = mem.length || 1, adults = mem.filter(a => a.age >= 16);
+  // how much one kin holds the village: the share of adults from its biggest line
+  const lines = new Map(); for (const a of adults) { const l = linOf(S, a); if (l) lines.set(l, (lines.get(l) || 0) + 1); }
+  const founders = adults.length >= 3 ? Math.max(0, ...lines.values()) / adults.length : 0;
+  const shoreNear = g.landing && Math.hypot(g.landing.x - g.home.x, g.landing.y - g.home.y) < 110;
+  const riverNear = riverDist(S, g.home.x, g.home.y) < 120, threat = g.threat || 0, herd = (g.goats || 0) / n;
+  const sc = {
+    street: [0.6 + (riverNear ? 0.3 : 0) + (g.plan && g.plan.toward ? 0.2 : 0) + (g.origin === 'colonists' || g.origin === 'traders' ? 0.4 : 0) + (n >= 40 ? 0.3 : 0), riverNear ? 'вдоль реки' : 'вдоль дороги'],
+    shore: [(g.origin === 'fishers' ? 1.6 : 0) + (shoreNear ? 0.8 : -9) + Math.min(1, (g.fboats || 0) / 3), 'деревня живёт морем'],
+    cluster: [(founders >= 0.4 ? 1.2 : founders >= 0.25 ? 0.6 : 0) + (g.origin === 'exiles' ? 0.4 : 0) + (g.land !== 'private' ? 0.3 : 0) + (n < 30 ? 0.2 : 0), `${Math.round(founders * 100)} % взрослых — из одного рода`],
+    ring: [(threat > 0.5 ? 1.2 : threat > 0.3 ? 0.5 : 0) + (herd >= 0.5 ? 0.8 : herd >= 0.25 ? 0.3 : 0) + (g.origin === 'refugees' ? 0.9 : 0), threat > 0.3 ? 'соседи опасны' : g.origin === 'refugees' ? 'беглецы помнят войну' : 'скота много'],
+    hamlets: [g.land === 'private' && threat < 0.2 && n >= 10 ? 1 + (g.room === undefined ? 0.2 : g.room * 0.6) : 0, 'земля поделена, вокруг мирно']
+  };
+  return sc;
+}
+function bestPlan(sc, g) {
+  let best = null; for (const k of Object.keys(PLAN_KIND)) { const v = sc[k][0] + hash01(g.id * 7 + k.length) * 0.05; if (!best || v > best[1]) best = [k, v]; }
+  return best;
+}
+// the first plan at founding; later the village changes its plan only for a real and lasting reason (three years)
+function planYear(S, g) {
+  if (!g.home) return;
+  const sc = planScores(S, g), [k, v] = bestPlan(sc, g), Q = quarterStats(S);
+  if (!g.planType) {
+    g.planType = k; g.planSince = S.tick; g.planWhy = sc[k][1]; Q.plans[k] = (Q.plans[k] || 0) + 1;
+    note(S, 'plan', `«${g.name}» строится: ${PLAN_KIND[k].word}`, g.home.x, g.home.y, g.hue, { why: sent([PLAN_KIND[k].how, sc[k][1]]), gs: [g.id] });
+    return;
+  }
+  if (k === g.planType || v < sc[g.planType][0] + 1) { g.planNext = null; return; }
+  if (!g.planNext || g.planNext.k !== k) { g.planNext = { k, t: S.tick }; return; }
+  if (S.tick - g.planNext.t < 360 * 3) return;
+  const old = g.planType; g.planType = k; g.planSince = S.tick; g.planWhy = sc[k][1]; g.planNext = null; Q.changes++;
+  log(S, 'plan', `«${g.name}» перестраивается: была ${PLAN_KIND[old].word}, новые дворы встают иначе — ${PLAN_KIND[k].word}`, g.home.x, g.home.y, g.hue, { why: sent([PLAN_KIND[k].how, sc[k][1], 'старые дворы стоят, где стояли']), gs: [g.id] });
+}
+// where a family wants its new yard: returns { zone, anchor (a house id), why }
+function quarterFor(S, g, ms, H) {
+  const L = S._a.get(g.leader), houseOfA = a => { const h = a && a.group === g.id && houseOf(g, a.house); return h && !h.ruined ? h : null; };
+  if (L && ms.some(m => m === L || kin(m, L))) return { zone: 'center', why: QUARTER_WORD.center };
+  // kin: the parents' or a sibling's house, else anyone of the same line
+  for (const m of ms) {
+    for (const pid of [m.father, m.mother]) { const h = houseOfA(S._a.get(pid)); if (h) return { zone: 'kin', anchor: h.id, why: QUARTER_WORD.kin }; }
+  }
+  for (const m of ms) {
+    const sib = g.members.map(id => S._a.get(id)).find(o => o && o !== m && !ms.includes(o) && ((m.father && o.father === m.father) || (m.mother && o.mother === m.mother)) && houseOfA(o));
+    if (sib) return { zone: 'kin', anchor: houseOfA(sib).id, why: QUARTER_WORD.kin };
+  }
+  // another people or faith than most of the village: their own end, by those like them
+  const own = peopleOfA(S, H), faithful = H.faith && g.faith && H.faith !== g.faith;
+  if ((own && g.people && own !== g.people) || faithful) {
+    const like = g.members.map(id => S._a.get(id)).find(o => o && !ms.includes(o) && houseOfA(o) && (faithful ? o.faith === H.faith : peopleOfA(S, o) === own));
+    if (like) return { zone: 'people', anchor: houseOfA(like).id, why: QUARTER_WORD.people };
+  }
+  if (ms.some(m => m.job === 'fish') && g.landing) return { zone: 'shore', why: QUARTER_WORD.shore };
+  // newcomers: came in the last five years and have nobody here
+  if (H.joined && S.tick - H.joined < 360 * 5 && !(H.home0 && H.home0.g === g.id)) return { zone: 'edge', why: QUARTER_WORD.edge };
+  const line = linOf(S, H), sameLine = line && g.members.map(id => S._a.get(id)).find(o => o && !ms.includes(o) && o.lin === line && houseOfA(o));
+  if (sameLine) return { zone: 'kin', anchor: houseOfA(sameLine).id, why: QUARTER_WORD.kin };
+  return { zone: 'any', why: '' };
+}
+// the place among the street's plots that suits the family's quarter and the village's plan
+function plotChoice(S, g, q, depth) {
+  const plan = planOf(S, g), anchor = q && q.anchor && houseOf(g, q.anchor), Q = quarterStats(S);
+  const live = livingHouses(g), cands = [];
+  for (let k = 0; k < 32; k++) {
+    const p = plotPos(g, k);
+    if (!p || !plotOk(S, g, p) || !lineOnLand(S, p.entrance, p.frontage)) continue;
+    if (g.fortifications?.some(w => w.segments.some(({ a, b }) => lineCrossing(p.entrance, p.frontage, a, b) !== null))) continue;
+    cands.push(p);
+  }
+  if (!cands.length) return null;
+  const dHome = p => Math.hypot(p.x - g.home.x, p.y - g.home.y), nearest = p => live.reduce((m, h) => Math.min(m, dist(h, p)), 1e9);
+  const score = p => {
+    let v = 0;
+    const z = q ? q.zone : 'any';
+    if (z === 'center') v -= dHome(p);
+    else if (z === 'edge') v += dHome(p) * 0.6;
+    else if ((z === 'kin' || z === 'people') && anchor) v -= dist(anchor, p) * 1.2;
+    else if (z === 'shore' && g.landing) v -= dist(g.landing, p);
+    else v -= dHome(p) * 0.3; // otherwise the next free place from the middle, as before
+    const t = g.planType;
+    if (t === 'cluster' && live.length) v -= nearest(p) * 0.5;
+    else if (t === 'hamlets' && live.length) v += Math.min(60, nearest(p)) * 0.5;
+    else if (t === 'shore' && g.landing && z !== 'shore') v -= dist(g.landing, p) * 0.4;
+    return v;
+  };
+  let best = cands[0], bv = score(best); for (const p of cands.slice(1)) { const v = score(p); if (v > bv) { bv = v; best = p; } }
+  // for the audit: how close to its kin a family settles, against a place picked blindly from the same list
+  if (anchor && q.zone === 'kin') { Q.kinDist[0] += dist(anchor, best); Q.kinDist[1]++; const r = cands[Math.floor(hash01(S.tick + g.id) * cands.length) % cands.length]; Q.randDist[0] += dist(anchor, r); Q.randDist[1]++; }
+  return { kind: 'house', ...best, prog: 0, need: BUILD_KINDS.house.need, zone: q ? q.zone : 'any' };
+}
+// for the observer
+function planView(S, g) {
+  if (!g || !g.planType) return null;
+  return { type: g.planType, word: PLAN_KIND[g.planType].word, how: PLAN_KIND[g.planType].how, why: g.planWhy, since: g.planSince, next: g.planNext ? g.planNext.k : null };
+}
 /* ---------- Б1: the yard and the house — a house fits its family, ages, is mended, rebuilt and divided ---------- */
 // A house is built for a family: a dugout for the poor and the lone, a cottage for a couple with children, a longhouse with
 // the byre under one roof for a big household, a hall for the ruler's family in a big village. A post-built house rots at the
@@ -4868,6 +4982,7 @@ function landOk(S, g, p, r, skip) {
 /* ---------- the monthly look over the yards (from householdsMonth) ---------- */
 function yardsMonth(S, g, fam) {
   const kidsBy = kidsByParent(S, g), live = livingHouses(g), Y = yardStats(S), mid = midWealth(fam);
+  if (g.home && (!g.planType || S.tick % 360 < 30)) planYear(S, g); // Б8: the plan the village keeps, once a year
   for (const h of g.houses) {
     if (!h.kind) h.kind = 'house';
     if (h.built === undefined) h.built = S.tick;
@@ -4924,7 +5039,7 @@ function yardsMonth(S, g, fam) {
     let parent = null;
     const sp = H.spouse && S._a.get(H.spouse);
     if (custom !== 'eldest' && (custom === 'share' || hash01(next.head) < 0.5)) for (const pid of [H.father, H.mother, sp && sp.father, sp && sp.mother]) { const p = pid && S._a.get(pid); const ph = p && p.group === g.id && houseOf(g, p.house); if (ph && !ph.ruined && ph.owner === p.id) { parent = ph; break; } }
-    g.yardNext = { head: next.head, hk: kindFor(S, g, next.ms, kidsBy, mid), parent: parent ? parent.id : null };
+    g.yardNext = { head: next.head, hk: kindFor(S, g, next.ms, kidsBy, mid), parent: parent ? parent.id : null, q: quarterFor(S, g, next.ms, H) };
   } else g.yardNext = null;
 }
 /* ---------- choosing the works (from jobs) ---------- */
@@ -4939,16 +5054,16 @@ function newHouseSite(S, g) {
   const parent = nx && nx.parent && houseOf(g, nx.parent);
   let site = parent ? yardSpot(S, g, parent, hk) : null, inYard = !!site;
   if (!site) {
-    const p = houseSpot(S, g); if (!p) return null;
+    const p = plotChoice(S, g, nx && nx.q) || houseSpot(S, g); if (!p) return null; // Б8: the family's quarter
     site = p;
     // a longer house reaches back into the yard; if it does not fit, a cottage is built
     const extra = (K.fp[1] - 10) / 2;
     if (extra > 0 && p.frontage) {
       const q = shiftPlace(p, backDir(p), extra); q.entrance = p.entrance;
-      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6)) site = q; else return { ...p, hk: 'house', wood: HOUSE_KIND.house.wood - (g.workshop ? 1 : 0), need: HOUSE_KIND.house.need, forH: nx && nx.head };
+      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6)) site = q; else return { ...p, hk: 'house', wood: HOUSE_KIND.house.wood - (g.workshop ? 1 : 0), need: HOUSE_KIND.house.need, forH: nx && nx.head, zone: nx && nx.q ? nx.q.zone : 'any' };
     }
   }
-  return { ...site, kind: 'house', hk, wood, need: K.need, forH: nx && nx.head, inYard, parentH: inYard ? parent.id : undefined };
+  return { ...site, kind: 'house', hk, wood, need: K.need, forH: nx && nx.head, inYard, parentH: inYard ? parent.id : undefined, zone: inYard ? 'kin' : nx && nx.q ? nx.q.zone : 'any' };
 }
 // a place behind the parents' house, sharing its gate to the street
 function yardSpot(S, g, ph, hk) {
@@ -4978,6 +5093,8 @@ function yardFinish(S, g, st) {
     h.kind = hk; h.built = S.tick; h.yard0 = S.tick; h.gen = 0; setFootprint(h, hk, 0);
     h.due = h.built + Math.round(houseLife(h) * 360);
     if (st.forH) h.forH = st.forH;
+    // Б8: where in the village the family settled, and for the audit how far that is from the middle
+    if (st.zone) { h.zone = st.zone; const Q = quarterStats(S), z = Q.zone[st.zone] || (Q.zone[st.zone] = [0, 0]); z[0]++; z[1] += Math.hypot(h.x - g.home.x, h.y - g.home.y); }
     // for the audit: the family's size and wealth (against the village's middle) at the time the house is built for it
     const H = st.forH && S._a.get(st.forH);
     if (H) { const fam = familiesOf(S, g), ms = fam.get(H.id) || [H], kb = kidsByParent(S, g), b = (Y.byKind ||= {})[hk] || (Y.byKind[hk] = [0, 0, 0]); b[0]++; b[1] += hhSize(ms, kb); b[2] += hhWealth(ms) / Math.max(1, midWealth(fam)); }
@@ -5430,7 +5547,7 @@ const EVENT_HOUR = {
   // family: weddings before sunset, flight at night
   marriage: ['s', -1, 1], elope: ['s', 3, 1.5], break: ['s', 1, 1.5],
   // talk, plans and secrets: the evening by the fire
-  arc: ['s', 2, 1.5], scout: ['r', 0.5, 1], pilgrim: ['r', 0.5, 1], myth: ['s', 2.5, 1.5], culture: ['h', 12, 3], secret: ['s', 2.5, 1.5], brawl: ['s', 3, 1.5], rustle: ['r', -2, 1], herd: ['h', 10, 2], rumor: ['s', 2, 1.5],
+  arc: ['s', 2, 1.5], scout: ['r', 0.5, 1], pilgrim: ['r', 0.5, 1], myth: ['s', 2.5, 1.5], culture: ['h', 12, 3], secret: ['s', 2.5, 1.5], brawl: ['s', 3, 1.5], rustle: ['r', -2, 1], plan: ['r', 3, 1], herd: ['h', 10, 2], rumor: ['s', 2, 1.5],
   // work done: in the working hours
   tech: ['h', 14, 3], house: ['h', 15, 3], well: ['h', 15, 2], bridge: ['h', 15, 2], milestone: ['h', 15, 3], trade: ['h', 11, 2], route: ['h', 11, 2], market: ['h', 10, 2],
   // hardship: found out in the morning; the sea and the heat take people by day
@@ -7208,7 +7325,7 @@ function relOf(ev, fam) {
 // conquests, hungry winters, a leader's share) and once a year a short line of figures: people, the ruler and his line,
 // the leader's share, who holds the fields by lineage, the regime. The archive keeps the marked events, so the history page
 // can open a law from sixty years ago and its causes.
-const VILLAGE_TURNS = new Set(['regime', 'law', 'land', 'gov', 'debt', 'coup', 'succession', 'schism', 'exodus', 'conquest', 'revolt', 'famine', 'tyranny', 'tax', 'reform', 'found', 'colony', 'merge', 'state', 'battle', 'abandon', 'crisis', 'faith', 'money']);
+const VILLAGE_TURNS = new Set(['regime', 'law', 'land', 'gov', 'debt', 'coup', 'succession', 'schism', 'exodus', 'conquest', 'revolt', 'famine', 'tyranny', 'tax', 'reform', 'found', 'colony', 'merge', 'state', 'battle', 'abandon', 'crisis', 'faith', 'money', 'plan']);
 const VILLAGE_TURNS_MAX = 160;
 // the village is the first in gs; a second village keeps only a war, a conquest, a merger or a vassal state
 const VILLAGE_TURNS_BOTH = new Set(['battle', 'conquest', 'state', 'merge', 'revolt']);
@@ -8446,7 +8563,8 @@ function era(S) {
     fallen.length ? `сошли со сцены: ${fallen.join(', ')}` : '',
     nf ? `вер в мире: ${nf}` : '', S.groups.some(g => g.dynasty) ? `династий: ${S.groups.filter(g => g.dynasty).length}` : ''
   ]), gs: big ? [big.id] : [] });
-  S.eraStats = Object.assign({}, st); S.eraPop = pop1; S.eraEvc = Object.assign({}, S.evc || {});
+  // only the counters: a shallow copy would share nested stats with the live ones, and a reload would part them
+  S.eraStats = Object.fromEntries(Object.entries(st).filter(([, v]) => typeof v === 'number')); S.eraPop = pop1; S.eraEvc = Object.assign({}, S.evc || {});
 }
 function gini(vals) {
   const v = vals.map(x => Math.max(0, x)).sort((a, b) => a - b), n = v.length;
@@ -8523,7 +8641,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, PLAN_KIND, planView, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

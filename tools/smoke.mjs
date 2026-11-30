@@ -57,7 +57,8 @@ const SIM = require('../dist/sim.cjs');
 {
   const S = SIM.newWorld(255);
   let village;
-  for (let day = 0; day < 12 * 360 && !village; day++) {
+  // the window is wide enough for small shifts of history (Б8 moved it to year 12.3 on this seed)
+  for (let day = 0; day < 16 * 360 && !village; day++) {
     SIM.step(S);
     village = S.groups.find(g => g.site?.wattles);
   }
