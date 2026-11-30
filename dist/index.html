@@ -244,6 +244,83 @@ body.flat #cv:active{cursor:grabbing}
 .vh-more summary,.vh-open{cursor:pointer}
 .vh-open{margin:6px 0 10px;min-height:34px}
 
+/* И3: Live Indicators Bar (Era, Society Compass, Smoldering Embers) & Popover */
+.ind-bar{
+  position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:26;
+  display:inline-flex;align-items:center;gap:5px;padding:4px 6px;border-radius:999px;
+  background:var(--glass);border:1px solid var(--brass-line);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:var(--shadow);
+  max-width:calc(100vw - 28px);
+}
+.ind-btn{
+  display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 11px;
+  border-radius:999px;border:1px solid transparent;background:transparent;
+  color:var(--ink);font-size:12px;font-weight:500;white-space:nowrap;
+}
+.ind-btn:hover{background:var(--hover);border-color:var(--brass-line)}
+.ind-btn.on{background:rgba(201,163,97,.18);border-color:var(--brass);color:var(--brass-hi)}
+.ind-btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.ind-era-name{font:600 12.5px/1 "Source Serif 4",Georgia,serif;color:var(--brass-hi)}
+.ind-era-next{font-size:11px;color:var(--muted)}
+.ind-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex-shrink:0}
+.ind-btn[data-heat="warm"] .ind-dot{background:#e2a34f;box-shadow:0 0 8px rgba(226,163,79,.7)}
+.ind-btn[data-heat="hot"] .ind-dot{background:#e56156;box-shadow:0 0 10px rgba(229,97,86,.85);animation:emberPulse 1.6s ease-in-out infinite}
+@keyframes emberPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.28);opacity:.65}}
+.ind-cnt{font-variant-numeric:tabular-nums;color:var(--muted);font-size:11.5px}
+.ind-btn[data-heat="hot"] .ind-cnt{color:#f29188;font-weight:600}
+.ind-btn[data-heat="warm"] .ind-cnt{color:#e8ba74;font-weight:600}
+.ind-mini-svg{width:20px;height:20px;border-radius:4px;background:rgba(9,16,26,.7);border:1px solid var(--brass-line);flex-shrink:0}
+
+.ind-pop{
+  position:fixed;top:106px;left:50%;transform:translateX(-50%);z-index:34;
+  width:410px;max-width:calc(100vw - 24px);max-height:min(70vh,560px);
+  display:flex;flex-direction:column;overflow:hidden;border-radius:16px;
+  background:var(--card-bg);color:var(--ink);border:1px solid var(--brass-line-hi);
+  box-shadow:var(--shadow),var(--frame-inset);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+}
+.ind-pop[hidden]{display:none}
+.ind-pop-hd{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:11px 14px 9px;border-bottom:1px solid var(--brass-line);flex-shrink:0;
+}
+.ind-pop-hd h3{margin:0;font:600 16px/1.2 "Source Serif 4",Georgia,serif;color:var(--brass-hi)}
+.ind-pop-bd{overflow:auto;padding:12px 14px 14px;font-size:13px;line-height:1.45}
+.ind-pop-bd p{margin:0 0 8px}
+.ind-card{padding:9px 11px;border-radius:11px;background:rgba(201,163,97,.06);border:1px solid var(--brass-line);margin-bottom:10px}
+.ind-card h4{margin:0 0 4px;font:600 14.5px/1.25 "Source Serif 4",Georgia,serif;color:var(--brass-hi)}
+.ind-sub{font-size:12px;color:var(--muted)}
+.ind-tabs{display:inline-flex;gap:4px;margin-bottom:10px;padding:3px;border-radius:999px;background:rgba(9,16,26,.65);border:1px solid var(--brass-line)}
+.ind-tabs button{min-height:26px;padding:0 11px;border-radius:999px;border:0;background:transparent;color:var(--muted);font-size:12px}
+.ind-tabs button.on{background:var(--brass);color:var(--brass-ink);font-weight:600}
+.ember-list{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.ember-item{
+  width:100%;text-align:left;padding:9px 10px;border-radius:11px;
+  background:rgba(13,22,34,.75);border:1px solid var(--brass-line);color:var(--ink);
+  display:grid;gap:3px;cursor:pointer;
+}
+.ember-item:hover{border-color:var(--brass);background:var(--hover)}
+.ember-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ember-top strong{font-size:13px;font-weight:600}
+.ember-tag{font-size:11px;font-weight:600;padding:2px 7px;border-radius:999px;white-space:nowrap}
+.ember-tag.st-hot{background:rgba(229,97,86,.2);color:#f3948b;border:1px solid rgba(229,97,86,.55)}
+.ember-tag.st-warm{background:rgba(226,163,79,.18);color:#ecc07b;border:1px solid rgba(226,163,79,.5)}
+.ember-tag.st-low{background:rgba(201,163,97,.12);color:#d7c39c;border:1px solid var(--brass-line)}
+.ember-tag.st-flared{background:rgba(229,97,86,.22);color:#f3948b;border:1px solid rgba(229,97,86,.55)}
+.ember-tag.st-faded{background:rgba(122,192,135,.15);color:#98d3a3;border:1px solid rgba(122,192,135,.45)}
+.ember-why{font-size:12px;color:var(--muted)}
+.comp-box{position:relative;width:100%;height:240px;border-radius:11px;background:rgba(9,16,26,.82);border:1px solid var(--brass-line);margin-bottom:8px;overflow:hidden;cursor:pointer}
+.comp-box canvas{position:absolute;inset:0;width:100%;height:100%}
+.comp-tip{min-height:18px;font-size:12px;color:var(--brass-hi);margin:0 0 8px}
+.comp-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.comp-row{display:flex;align-items:center;gap:6px}
+.comp-go{
+  flex:1;display:flex;align-items:center;gap:7px;text-align:left;padding:6px 8px;
+  border-radius:8px;border:1px solid transparent;background:rgba(13,22,34,.55);color:var(--ink);font-size:12.5px;
+}
+.comp-go:hover{border-color:var(--brass);background:var(--hover)}
+.comp-go i{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.comp-go small{color:var(--muted);margin-left:auto;text-align:right}
+
 /* Bottom Controls: Left Map Lenses, Camera/Toggles & Right 4-Season Brass Medallion */
 .lens-wrap{
   position:fixed;left:16px;bottom:60px;z-index:28;
@@ -569,6 +646,8 @@ body.exp .solo,body.atl .solo{display:none !important}
   .cardbox{position:relative;top:auto;right:auto;width:auto;max-height:none;margin:10px 10px 0;box-shadow:none}
   .focus{position:relative;left:auto;bottom:auto;transform:none;width:auto;max-width:calc(100% - 20px);max-height:none;margin:10px 10px 0}
   .hud.tick{position:static;transform:none;max-width:none;margin:8px 10px 0;border-radius:10px;display:block;width:calc(100% - 20px)}
+  .ind-bar{position:static;transform:none;width:calc(100% - 20px);margin:8px 10px 0;justify-content:space-between;flex-wrap:wrap;border-radius:12px}
+  .ind-pop{position:fixed;top:auto;bottom:10px;left:10px;right:10px;transform:none;width:auto;max-width:none;max-height:72vh}
   .lens-wrap,.cam-dock,.time-dock{position:static;width:calc(100% - 20px);margin:8px 10px 0;flex-wrap:wrap;justify-content:space-between;gap:8px}
   .lens-dock{flex-wrap:wrap;border-radius:12px}
   .time-strip{margin-bottom:0;flex:1;min-width:0;flex-wrap:wrap;border-radius:12px}
@@ -717,6 +796,32 @@ body.exp .solo,body.atl .solo{display:none !important}
       <div class="card" id="card"><p class="empty">Нажмите на человека на карте, чтобы проследить за ним: двор, связи, вера и летопись жизни.</p></div>
     </div>
     <div class="focus" id="focus" hidden aria-live="polite"></div>
+  </div>
+
+  <!-- Top-Center Live Indicators from S (И3): Era, Society Compass, Smoldering Embers -->
+  <div class="ind-bar hud-chrome solo-only" id="indBar" role="group" aria-label="Живые индикаторы мира">
+    <button type="button" class="ind-btn" id="indEraBtn" data-ind="era" aria-expanded="false" title="Текущая и складывающаяся эпоха">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12M6 21h12M7 3v4a5 5 0 0 0 5 5 5 5 0 0 0 5-5V3M7 21v-4a5 5 0 0 1 5-5 5 5 0 0 1 5 5v4"/></svg>
+      <span class="ind-era-name" id="indEraName">Тихие годы</span>
+      <span class="ind-era-next" id="indEraNext"></span>
+    </button>
+    <button type="button" class="ind-btn" id="indCompassBtn" data-ind="compass" aria-expanded="false" title="Компас уклада всех деревень с хвостами пути">
+      <svg class="ind-mini-svg" id="indCompassMini" viewBox="0 0 20 20" aria-hidden="true"></svg>
+      <span>Уклад</span>
+      <span class="ind-cnt" id="indCompassCnt">0</span>
+    </button>
+    <button type="button" class="ind-btn" id="indEmbersBtn" data-ind="embers" data-heat="calm" aria-expanded="false" title="Тлеющие угли: назревающие события и их исходы">
+      <i class="ind-dot" aria-hidden="true"></i>
+      <span>Угли</span>
+      <span class="ind-cnt" id="indEmbersCnt">0</span>
+    </button>
+  </div>
+  <div class="ind-pop hud-chrome solo-only" id="indPop" hidden role="dialog" aria-label="Индикатор мира">
+    <div class="ind-pop-hd">
+      <h3 id="indPopTitle">Эпоха</h3>
+      <button type="button" class="cx" id="indPopX" aria-label="Закрыть">×</button>
+    </div>
+    <div class="ind-pop-bd" id="indPopBody"></div>
   </div>
 
   <!-- Bottom-Left Map Lenses (И2) & Camera Controls -->
@@ -925,7 +1030,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm43', date: '2026-11-30', note: 'зерно и пиво: пиво к пиру, свадьбе, тризне и помочам, пивоварни и пивовары, хмельные драки' };
+const MODEL = { v: 'm44', date: '2026-11-30', note: 'зерно и пиво: пиво к пиру, свадьбе, тризне и помочам, пивоварни и пивовары, хмельные драки' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -1540,6 +1645,7 @@ function newWorld(seed, params, setup) {
   S.startParams = { ...S.params };
   index(S);
   chooseGeography(S, setup);
+  S.wind = newWind(S);
   genTerrain(S);
   navInit(S);
   springsInit(S);
@@ -1653,7 +1759,7 @@ function dissolve(S, g, silent) {
   if (S.arch && S.arch[g.id]) S.arch[g.id].end = S.tick;
   if (g.home) {
     S.ruins = S.ruins || [];
-    S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built, kind }) => ({ x, y, angle, footprint, entrance, frontage, earth, built, kind })), fields: g.fields.map(f => ({ x: f.x, y: f.y })), plan: g.plan || null, fortifications: g.fortifications });
+    S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built, kind }) => ({ x, y, angle, footprint, entrance, frontage, earth, built, kind: kind === 'workshop' || kind === 'granary' ? undefined : kind })), fields: g.fields.map(f => ({ x: f.x, y: f.y })), plan: g.plan || null, fortifications: g.fortifications });
     if (g.fortifications?.length) S.wallV = (S.wallV || 0) + 1;
     if (S.ruins.length > 14) S.ruins.shift();
     for (const f of g.fields) delete S.occ[f.c];
@@ -1676,8 +1782,9 @@ function createGroup(S, L, others, parent) {
     id: S.nextId++, name: `${pick(S, eg ? T_EG : T_HI)} ${L.name}`, hue, leader: L.id, founder: L.name, founded: S.tick,
     members: [], treasury: 0, norm: L.norm, take: clamp(0.06 + 0.32 * L.ambition * (1 - 0.6 * L.norm), 0.04, 0.4),
     bureau: 0, entropy: 0, depth: 1, maxDepth: 1, cx: L.x, cy: L.y, target: null, cool: 0, gen: 1, legit: 0.7, pay: 1, avoid: {},
-    home: null, houses: [], fields: [], wood: 0, site: null, woodCell: null, stone: 0, tools: 0, stoneCell: null, workshop: null, granary: null, walls: false, lord: null, raided: -1e9, faith: null, shrine: null, dynasty: false, dynName: null, dynGen: 0, code: null, trauma: 0, trades: 0, warsWon: 0, warsLost: 0, reforms: 0, rhist: [], rtype: null, since: S.tick, terr: 0, land: 'common', gov: 'chief', coupCount: 0, bcells: []
+    home: null, houses: [], builds: [], fields: [], wood: 0, site: null, woodCell: null, stone: 0, tools: 0, stoneCell: null, walls: false, lord: null, raided: -1e9, faith: null, dynasty: false, dynName: null, dynGen: 0, code: null, trauma: 0, trades: 0, warsWon: 0, warsLost: 0, reforms: 0, rhist: [], rtype: null, since: S.tick, terr: 0, land: 'common', gov: 'chief', coupCount: 0, bcells: []
   };
+  initBuildings(g);
   S.groups.push(g); S._g.set(g.id, g); S._groupsById[g.id] = g; S.stats.founded++;
   S.arch = S.arch || {};
   S.arch[g.id] = { name: g.name, hue, founded: S.tick, end: null, parent: parent || null, into: null };
@@ -2104,6 +2211,7 @@ function roadsYear(S) {
 }
 function bridgeSpot(S, g) {
   let best = null, bv = -1e9;
+  const K = BUILD_KINDS.bridge;
   for (let j = 0; j < N; j++) {
     const ws = []; for (let i = 0; i < N; i++) if (S.ter[j * N + i] === 'w') ws.push(j * N + i);
     if (!ws.length || ws.some(c => S.bridge[c])) continue;
@@ -2125,7 +2233,7 @@ function bridgeSpot(S, g) {
     const traffic = Math.min(S.wear[lo], S.wear[hi], 450) / 12;
     const ford = ws.some(c => S.ford[c]) ? 42 : 0;
     const v = -ws.length * 60 - d / 4 + (S.road[lo] + S.road[hi]) * 20 + ford + traffic;
-    if (v > bv) { bv = v; best = { kind: 'bridge', cells: ws, approaches, ...here, prog: 0, need: 120 + ws.length * 40, wood: 8 + ws.length * 4 }; }
+    if (v > bv) { bv = v; best = { kind: 'bridge', cells: ws, approaches, ...here, angle: 0, footprint: { width: dist(...approaches), depth: K.fp[1] }, prog: 0, need: K.need + ws.length * K.spanWork, wood: K.wood + ws.length * K.spanWood }; }
   }
   return best;
 }
@@ -2152,15 +2260,15 @@ function plotPos(g, k) {
   const entrance = { x: at.x + side * g.plan.uy * 5, y: at.y - side * g.plan.ux * 5 };
   return { ...at, angle, entrance, frontage };
 }
-function plotOk(S, g, p, radius = 6) {
+function plotOk(S, g, p, radius = 6, highGround = false) {
   if (riverDist(S, p.x, p.y) < 24 || !streetClear(g, p, radius)) return false;
   for (const [dx, dy] of [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]]) {
     const x = p.x + dx * radius, y = p.y + dy * radius;
-    if (!siteLand(S, x, y) || S.occ[cellAt(x, y)]) return false;
+    if (!siteLand(S, x, y, highGround) || S.occ[cellAt(x, y)]) return false;
   }
   if (!reach(S, g.home.x, g.home.y, p.x, p.y)) return false;
   for (const h of g.houses) if (dist(h, p) < radius + 5) return false;
-  for (const b of [g.workshop, g.granary, g.shrine, g.well]) if (b && dist(b, p) < radius + 8) return false;
+  for (const b of g.builds) if (pointBuilding(b) && b.state !== 'ruin' && dist(b, p) < radius + 8) return false;
   if (g.cemetery && dist(g.cemetery, p) < radius + 14) return false;
   return !g.fortifications?.some(w => w.segments.some(({ a, b }) => distanceToSegment(p, a, b) < radius + 2));
 }
@@ -2194,7 +2302,8 @@ function settle(S, g) {
     for (const f of r.fields) { const c = cellAt(f.x, f.y); if (S.occ[c] || (S.own && S.own[c])) continue; S.occ[c] = g.id; g.fields.push({ x: f.x, y: f.y, c, fert: S.ter[c] === 'r' ? 0.9 : 0.55 }); }
     if (r.plan) g.plan = Object.assign({}, r.plan);
     if (r.fortifications?.length) {
-      g.fortifications = r.fortifications; g.walls = true;
+      for (const wall of r.fortifications) g.builds.push(buildingRecord(g, 'palisade', { ...wall, owner: { type: 'community', id: g.id } }, wall.built));
+      refreshBuildViews(g);
       S.wallV = (S.wallV || 0) + 1;
     }
     claim(S, g, 20, 20); pickTarget(S, g);
@@ -2226,10 +2335,10 @@ function houseSpot(S, g) {
     plan.k = (plan.k + 1) % 32;
     if (p && plotOk(S, g, p) && lineOnLand(S, p.entrance, p.frontage)
       && !g.fortifications?.some(w => w.segments.some(({ a, b }) => lineCrossing(p.entrance, p.frontage, a, b) !== null))) {
-      return { kind: 'house', ...p, prog: 0, need: 50 };
+      return { kind: 'house', ...p, prog: 0, need: BUILD_KINDS.house.need };
     }
   }
-  return specialSpot(S, g, 'house');
+  return placeBy(S, g, 'house');
 }
 function fieldSpot(S, g) {
   const hc = cellAt(g.home.x, g.home.y), ci = hc % N, cj = Math.floor(hc / N);
@@ -2241,7 +2350,7 @@ function fieldSpot(S, g) {
     if (riverDist(S, x, y) < 28 || onMonument(S, x, y) || dreadAt(S, x, y, 40)) continue;
     if (d < 48 || d > 170 || !streetClear(g, { x, y }, 10)) continue;
     if (g.houses.some(h => Math.abs(h.x - x) < 16 && Math.abs(h.y - y) < 16)
-      || [g.well, g.workshop, g.granary, g.shrine].some(p => p && dist(p, { x, y }) < 17)) continue;
+      || g.builds.some(p => pointBuilding(p) && p.state !== 'ruin' && dist(p, { x, y }) < 17)) continue;
     if (g.fortifications?.some(w => w.segments.some(({ a, b }) => distanceToSegment({ x, y }, a, b) < 10))) continue;
     if (!reach(S, g.home.x, g.home.y, x, y)) continue;
     let adj = 0; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = c + ox + oy * N; if (S.occ[q] === g.id) adj++; }
@@ -2254,6 +2363,7 @@ function fieldSpot(S, g) {
 function finishSite(S, g) {
   const st = g.site; g.site = null;
   if (st.started !== undefined) durNote(S, 'build_' + st.kind, S.tick - st.started);
+  if (st.kind === 'upkeep') { finishUpkeep(S, g, st); return; }
   if (YARD_WORKS.has(st.kind)) { yardFinish(S, g, st); return; }
   if (st.kind === 'house') {
     g.houses.push({ ...placedSite(st), built: S.tick, ...(st.earth ? { earth: true } : {}) });
@@ -2261,19 +2371,18 @@ function finishSite(S, g) {
     const k = g.houses.length;
     if (k === 5 || k === 10 || k === 15) log(S, 'milestone', `Поселение «${g.name}» разрастается до ${k} домов`, g.home.x, g.home.y, g.hue, { why: `В деревне ${g.members.length} человек, под крышей могут зимовать ${k * 4}. Для последнего дома строители принесли ${st.materials?.wood ?? 6} заготовок дерева и отработали на площадке.`, gs: [g.id] });
   } else if (st.kind === 'workshop') {
-    g.workshop = { ...placedSite(st), built: S.tick };
+    addBuilding(S, g, st);
     const first = !S.firstWorkshop; S.firstWorkshop = true;
     log(S, 'tech', first ? `Первая мастерская в мире: «${g.name}» начинает делать орудия` : `«${g.name}» строит мастерскую`, st.x, st.y, g.hue, { first, why: `Камень с холмов и брёвна из леса превращаются в орудия. С орудием любая работа идёт на половину быстрее, но орудия изнашиваются, и камень с деревом нужны постоянно. Холмы у «${g.name}» в ${cells(g.stoneDist)} от поселения.`, gs: [g.id] });
   } else if (st.kind === 'palisade') {
-    (g.fortifications ||= []).push({ id: st.id, kind: st.kind, ...st.layout, started: st.started, built: S.tick, materials: st.materials });
-    g.walls = true;
+    addBuilding(S, g, st, st.layout);
     S.wallV = (S.wallV || 0) + 1;
     log(S, 'tech', `«${g.name}» заканчивает участок частокола`, st.x, st.y, g.hue, {
       why: sent([`ограда прикрывает жилые дворы со стороны «${st.layout.threatName}»`, `${st.layout.posts} кольев из ${st.wood} заготовок дерева`, st.layout.gates.length ? 'на улице оставили проезд' : 'тропы остались открыты']),
       gs: [g.id],
     });
   } else if (st.kind === 'shrine') {
-    g.shrine = { ...placedSite(st), built: S.tick };
+    const shrine = addBuilding(S, g, st);
     S.faiths = S.faiths || {};
     const partner = S.groups.find(o => o !== g && o.faith && o.home && (S.routes[key(o.id, g.id)] || (S.hostility[key(o.id, g.id)] || 0) < 0.2 && Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y) < 300));
     const why0 = sent([g.famY !== undefined ? 'голодные зимы' : '', g.warsLost ? 'проигранные битвы' : '', 'люди ищут смысл в бедах', 'святилище утешает: обиды копятся на треть медленнее, а власть вождя кажется законнее', 'жрец кормится подношениями']);
@@ -2290,23 +2399,24 @@ function finishSite(S, g) {
       const first = !S.firstFaith; S.firstFaith = true;
       log(S, 'faith', first ? `Первая вера в мире: в «${g.name}» рождается ${S.faiths[id].name}` : `В «${g.name}» рождается ${S.faiths[id].name}`, st.x, st.y, S.faiths[id].hue, { first, why: why0 + ` Чему поклоняться, подсказывает место: ${nearRiver ? 'река рядом кормит и топит' : h.d < 150 ? 'над деревней нависают холмы' : 'деревню окружает лес'}.`, gs: [g.id] });
     }
+    if (g.faith) shrine.owner = { type: 'faith', id: g.faith };
   } else if (st.kind === 'bridge') {
     for (const c of st.cells) S.bridge[c] = g.id; S.navV++; g.bridgeAt = S.tick;
-    if (st.approaches) (S.bridgePlans ||= []).push({ ...placedSite(st), cells: st.cells, approaches: st.approaches, built: S.tick });
+    (S.bridgePlans ||= []).push(addBuilding(S, g, st, { cells: st.cells, approaches: st.approaches }));
     const first = !S.firstBridge; S.firstBridge = true;
-    log(S, 'bridge', first ? `Первый мост в мире: «${g.name}» перекидывает мост через реку` : `«${g.name}» строит мост через реку`, st.x, st.y, g.hue, { first, why: sent([`за год жители ${g.cross12 || 0} ${pl(g.cross12 || 0, 'раз', 'раза', 'раз')} переходили реку вброд или по льду`, g.drowned ? `${g.drowned} ${pl(g.drowned, 'человек утонул', 'человека утонули', 'человек утонули')}` : 'брод опасен, особенно в половодье', 'мост — это брёвна и месяцы работы, зато по нему ходят без риска и вдвое быстрее', 'теперь по мосту пойдут и чужие: торговцы и войска']), gs: [g.id] });
+    log(S, 'bridge', first ? `Первый мост в мире: «${g.name}» перекидывает мост через реку` : `«${g.name}» строит мост через реку`, st.x, st.y, g.hue, { first, why: sent([`за год жители ${g.cross12 || 0} ${pl(g.cross12 || 0, 'раз', 'раза', 'раз')} переходили реку вброд или по льду`, g.drowned ? `${g.drowned} ${pl(g.drowned, 'человек утонул', 'человека утонули', 'человек утонули')}` : 'брод опасен, особенно в половодье', 'мост — это брёвна и недели работы, зато по нему ходят без риска и вдвое быстрее', 'теперь по мосту пойдут и чужие: торговцы и войска']), gs: [g.id] });
   } else if (st.kind === 'fboat') {
     g.fboats = (g.fboats || 0) + 1;
     if (!S.firstFboat) { S.firstFboat = true; log(S, 'tech', `Первая рыбацкая лодка: «${g.name}» выходит в море`, st.x, st.y, g.hue, { first: true, why: 'Рыба у берега быстро кончается, а в море её больше. На лодке двое рыбаков ловят за день столько, сколько с берега за неделю. Но море опасно: в шторм лодки не возвращаются.', gs: [g.id] }); }
   } else if (st.kind === 'well') {
     const ok = rnd(S) < wellOk(S, st.x, st.y);
-    if (ok) { g.well = { ...placedSite(st), t: S.tick, depth: wellOk(S, st.x, st.y) > 0.9 ? 1 : 0.5, dry: false }; }
+    if (ok) addBuilding(S, g, st, { t: S.tick, depth: wellOk(S, st.x, st.y) > 0.9 ? 1 : 0.5, dry: false });
     const first = ok && !S.firstWell; if (ok) S.firstWell = true;
     log(S, 'well', ok ? (first ? `Первый колодец в мире: «${g.name}» копает свой колодец` : `«${g.name}» копает колодец`) : `«${g.name}» копает колодец, но до воды не докапывается`, st.x, st.y, g.hue, { first, why: sent([`до воды ${Math.round(g.wd || 0)} шагов: каждый день ${g.wNeed || 0} ${pl(g.wNeed || 0, 'человек', 'человека', 'человек')} только носят воду`, ok ? 'теперь вода прямо в деревне, и руки освобождаются для полей' : 'здесь глубоко до воды: в низине у реки копать легче', ok && wellOk(S, st.x, st.y) < 0.9 ? 'колодец неглубокий и в засуху может пересохнуть' : '']), gs: [g.id] });
   } else if (st.kind === 'repair') {
     const hh = g.houses[st.idx]; if (hh) { hh.ruined = false; yardRepaired(S, hh); }
   } else if (st.kind === 'granary') {
-    g.granary = { ...placedSite(st), built: S.tick };
+    addBuilding(S, g, st);
     const first = !S.firstGranary; S.firstGranary = true;
     log(S, 'tech', first ? `Первый амбар в мире: «${g.name}» учится хранить урожай` : `«${g.name}» строит амбар`, st.x, st.y, g.hue, { why: `Без амбара запасы гниют: полтора процента в месяц. В амбаре — в пять раз медленнее, и урожай доживает до весны. В «${g.name}» скопилось ${Math.round(g.treasury)} еды.`, gs: [g.id] });
   } else g.fields.push({ x: st.x, y: st.y, c: st.c, fert: st.fert });
@@ -2318,34 +2428,6 @@ function nearestHill(S, p, g) {
 }
 function placedSite({ x, y, angle, footprint, entrance, frontage, id, started, materials, approvedBy }) {
   return { x, y, angle, footprint, entrance, frontage, id, started, materials, approvedBy };
-}
-function specialSpot(S, g, kind) {
-  const plan = planOf(S, g);
-  const angle = Math.atan2(plan.uy, plan.ux);
-  const radius = kind === 'house' ? 6 : kind === 'well' ? 5 : kind === 'cemetery' ? 10 : 8;
-  const field = g.fields.reduce((near, f) => !near || dist(f, g.home) < dist(near, g.home) ? f : near, null);
-  const quarry = g.stoneCell == null ? null : { x: (g.stoneCell % N) * CS + 10, y: Math.floor(g.stoneCell / N) * CS + 10 };
-  let choice = null, best = -Infinity;
-  for (const r of [16, 28, 42, 58, 78, 105, 133, 162]) {
-    if (kind === 'well' && r > 58) break;
-    for (let i = 0; i < 12; i++) {
-      const a = i * Math.PI / 6 + angle;
-      const p = { x: g.home.x + r * Math.cos(a), y: g.home.y + r * Math.sin(a) };
-      if (!plotOk(S, g, p, radius)) continue;
-      const street = distanceToSegment(p, plan.street.a, plan.street.b);
-      let score = -r - street * 0.5;
-      if (kind === 'granary') score += Math.min(50, riverDist(S, p.x, p.y) - 24) - (field ? dist(p, field) * 0.5 : 0);
-      if (kind === 'workshop') score -= (quarry ? dist(p, quarry) * 0.6 : 0) + Math.max(0, 24 - r) * 2;
-      if (kind === 'well') score += wellOk(S, p.x, p.y) * 85;
-      if (kind === 'cemetery') score = (r < 42 ? -500 : -Math.abs(r - 75)) + Math.min(40, street) * 0.8;
-      if (score > best) { best = score; choice = p; }
-    }
-    if (choice && kind === 'house') break;
-  }
-  if (!choice) return null;
-  const need = kind === 'house' ? 50 : kind === 'workshop' ? 70
-    : kind === 'well' && wellOk(S, choice.x, choice.y) < 0.5 ? 120 : 60;
-  return { kind, ...choice, angle, prog: 0, need };
 }
 const CARGO_JOB = { food: 'farm', wood: 'wood', stone: 'stone' };
 const HAUL = 2.5, CAP = { food: 4, wood: 3, stone: 2 };
@@ -2364,10 +2446,10 @@ function deliver(S) {
   }
 }
 /* ---------- Settlement geometry shared by the simulation and both map views ---------- */
-function siteLand(S, x, y) {
+function siteLand(S, x, y, highGround = false) {
   if (x < 12 || x > 988 || y < 12 || y > 988) return false;
   const t = S.ter[cellAt(x, y)];
-  return t !== 's' && t !== 'w' && t !== 'h';
+  return t !== 's' && t !== 'w' && (highGround || t !== 'h');
 }
 function lineOnLand(S, a, b) {
   if (!siteLand(S, a.x, a.y) || !siteLand(S, b.x, b.y)) return false;
@@ -2443,7 +2525,7 @@ function lineCrossing(a, b, c, d) {
 }
 
 function wallSite(S, g) {
-  const existing = g.fortifications || [];
+  const existing = g.fortifications || [], K = BUILD_KINDS.palisade;
   if (existing.length && S.tick - existing[existing.length - 1].built < 360) return null;
   const candidates = S.groups.filter(o => o !== g && o.home && !allied(S, g.id, o.id) && dist(g.home, o.home) < 460)
     .map(o => ({ o, threat: S.wars.some(w => w.att === o.id && w.def === g.id) ? 2 : S.hostility[key(g.id, o.id)] || 0 }))
@@ -2453,7 +2535,7 @@ function wallSite(S, g) {
   const street = planOf(S, g).street;
   const core = g.houses.filter(h => !h.ruined && dist(h, g.home) < 50);
   if (g.granary && dist(g.granary, g.home) < 65) core.push(g.granary);
-  const buildings = g.houses.concat([g.well, g.granary, g.workshop, g.shrine].filter(Boolean));
+  const buildings = g.houses.concat(g.builds.filter(b => pointBuilding(b) && b.state !== 'ruin'));
   for (const { o } of candidates) {
     const d = dist(g.home, o.home), ux = (o.home.x - g.home.x) / d, uy = (o.home.y - g.home.y) / d;
     if (existing.some(w => w.facing && w.facing.x * ux + w.facing.y * uy > 0.7)) continue;
@@ -2501,7 +2583,8 @@ function wallSite(S, g) {
         bestScore = score;
         const posts = segments.reduce((n, s) => n + Math.ceil(dist(s.a, s.b) / 1.55), 0);
         const layout = { segments, gates, facing: { x: ux, y: uy }, posts, height: 11, threatId: o.id, threatName: o.name };
-        best = { kind: 'palisade', ...work, prog: 0, need: 22 + posts * 3, wood: Math.ceil(posts / 3) + (gates.length ? 2 : 0), layout };
+        best = { kind: 'palisade', ...work, angle: Math.atan2(b.y - a.y, b.x - a.x), footprint: { width: length, depth: K.fp[1] }, prog: 0,
+          need: K.need + posts * K.postWork, wood: Math.ceil(posts / K.postsPerWood) + (gates.length ? K.gateWood : 0), layout };
       }
     }
     if (best) return best;
@@ -2526,38 +2609,221 @@ function wallCells(S) {
   S._wallV = S.wallV;
   return S._wallCells = cells;
 }
-/* Building projects reserve stock, then require work and supplies at the plot. */
-const BUILD_FOOTPRINT = {
-  house: [10, 10], workshop: [18, 13], granary: [10, 10], shrine: [10, 10], well: [9, 9], fboat: [12, 5],
+/* ---------- building kinds, geometry and maintenance (Б0–Б1) ---------- */
+// Footprints are width along the street and depth into the yard.
+const TIMBER_HOUSE = [['ground', 0.22], ['frame', 0.65], ['roof', 1]];
+const TIMBER_SHED = [['ground', 0.25], ['frame', 0.72], ['roof', 1]];
+const MEND_PHASES = [['clear', 0.3], ['frame', 0.8], ['roof', 1]];
+const HOUSE_MEND = { max: 2, gain: 0.4, before: 5, grace: 3 };
+const PUBLIC_MEND = { ...HOUSE_MEND, phases: MEND_PHASES };
+const BUILD_KINDS = {
+  hut: { fp: [7, 6], wood: 1, need: 30, life: 10, room: 3, word: 'землянка', phases: TIMBER_HOUSE, repair: HOUSE_MEND, owners: ['family'], place: ['road'] },
+  house: { fp: [10, 10], wood: 6, need: 50, life: 35, room: 6, word: 'изба', phases: TIMBER_HOUSE, repair: HOUSE_MEND, owners: ['family'], place: ['road'] },
+  long: { fp: [9, 18], wood: 9, need: 80, life: 35, room: 10, word: 'длинный дом', phases: TIMBER_HOUSE, repair: HOUSE_MEND, owners: ['family', 'lineage'], place: ['road'] },
+  hall: { fp: [12, 24], wood: 14, need: 120, life: 45, room: 14, word: 'зал', phases: TIMBER_HOUSE, repair: HOUSE_MEND, owners: ['chief', 'lineage', 'family'], place: ['center', 'road'] },
+  store: { fp: [5, 5], wood: 2, need: 20, word: 'клеть', life: 30, owners: ['family'], place: ['yard'] },
+  barn: { fp: [7, 6], wood: 3, need: 25, word: 'хлев', life: 30, owners: ['family'], place: ['yard', 'downwind'] },
+  brew: { fp: [7, 6], wood: 3, need: 30, word: 'пивоварня', owners: ['family'], place: ['yard'] },
+  fence: { fp: [8, 2], wood: 1, need: 10, word: 'плетень', life: 12, owners: ['family'], place: ['yard', 'edge'] },
+  workshop: { fp: [18, 13], wood: 4, stone: 4, need: 17, window: 40, life: 35, word: 'мастерская', phases: TIMBER_SHED, repair: PUBLIC_MEND, owners: ['community'], place: ['road'], auditDays: [14, 45] },
+  granary: { fp: [10, 10], wood: 8, need: 16, window: 29, life: 35, word: 'амбар', phases: [['ground', 0.22], ['frame', 0.70], ['roof', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['center', 'road'], auditDays: [14, 30] },
+  shrine: { fp: [10, 10], wood: 8, need: 60, life: 40, word: 'святилище', phases: TIMBER_SHED, repair: PUBLIC_MEND, owners: ['community', 'faith'], place: ['center', 'road'] },
+  well: { fp: [9, 9], wood: 4, need: 9, deepNeed: 16, window: 32, life: 30, word: 'колодец', phases: [['dig', 0.68], ['lining', 0.92], ['finish', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['center', 'road'], auditDays: [7, 30] },
+  bridge: { fp: [60, 5], wood: 8, stone: 0, need: 20, window: 35, spanWood: 4, spanWork: 8, life: 26, word: 'мост', phases: [['ground', 0.22], ['supports', 0.68], ['deck', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['river', 'road'], auditDays: [14, 60] },
+  palisade: { fp: [40, 2], wood: 8, stone: 0, postWork: 2, need: 22, postsPerWood: 3, gateWood: 2, life: 28, word: 'частокол', phases: [['dig', 0.32], ['posts', 0.88], ['finish', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['edge', 'hill'] },
+  fboat: { fp: [12, 5], wood: 8, need: 70, life: 15, word: 'рыбацкая лодка', phases: [['ground', 0.16], ['frame', 0.70], ['finish', 1]], owners: ['community', 'family'], place: ['shore'] },
+  cemetery: { fp: [20, 20], wood: 0, need: 0, life: null, word: 'кладбище', owners: ['community', 'faith'], place: ['edge'] }
 };
-const BUILD_PHASES = {
-  house: [['ground', 0.22], ['frame', 0.65], ['roof', 1]],
-  workshop: [['ground', 0.25], ['frame', 0.72], ['roof', 1]],
-  granary: [['ground', 0.22], ['frame', 0.70], ['roof', 1]],
-  shrine: [['ground', 0.25], ['frame', 0.72], ['roof', 1]],
+const HOUSE_KIND = { hut: BUILD_KINDS.hut, house: BUILD_KINDS.house, long: BUILD_KINDS.long, hall: BUILD_KINDS.hall };
+const YARD_OUT = Object.fromEntries(['store', 'barn', 'fence', 'brew'].map(kind => {
+  const { wood, need, word } = BUILD_KINDS[kind];
+  return [kind, { wood, need, word }];
+}));
+const BUILD_WORK = {
+  rebuild: TIMBER_HOUSE, mend: MEND_PHASES, extend: TIMBER_HOUSE,
+  yardOut: [['ground', 0.25], ['frame', 0.7], ['roof', 1]],
   repair: [['clear', 0.25], ['frame', 0.65], ['roof', 1]],
-  well: [['dig', 0.68], ['lining', 0.92], ['finish', 1]],
-  bridge: [['ground', 0.22], ['supports', 0.68], ['deck', 1]],
-  palisade: [['dig', 0.32], ['posts', 0.88], ['finish', 1]],
-  fboat: [['ground', 0.16], ['frame', 0.70], ['finish', 1]],
+  upkeep: MEND_PHASES
 };
-function beginSite(S, g, site, wood = 0, stone = 0) {
+for (const kind of Object.keys(YARD_OUT)) BUILD_KINDS[kind].phases = BUILD_WORK.yardOut;
+for (const kind of Object.values(BUILD_KINDS)) kind.stone ??= 0;
+const buildingPhases = kind => BUILD_WORK[kind] || BUILD_KINDS[kind]?.phases;
+const footprintOf = ({ fp: [width, depth] }) => ({ width, depth });
+const SINGLE_BUILDS = ['workshop', 'granary', 'shrine', 'well'];
+const pointBuilding = b => b.kind !== 'palisade' && b.kind !== 'bridge';
+const buildingById = (g, id) => g.builds.find(b => b.id === id);
+const newWind = S => { const angle = hash01(S.seed ^ 0x27d4eb2d) * 2 * Math.PI; return { x: Math.cos(angle), y: Math.sin(angle) }; };
+
+function buildingRecord(g, kind, raw, built) {
+  const K = BUILD_KINDS[kind];
+  const life = raw.life ?? K.life;
+  return {
+    ...raw, id: raw.id ?? `building:${g.id}:${kind}:${g.builds.length}`, kind, x: raw.x ?? g.home?.x ?? g.cx, y: raw.y ?? g.home?.y ?? g.cy,
+    angle: raw.angle ?? 0, footprint: raw.footprint ?? footprintOf(K),
+    owner: raw.owner ?? (kind === 'shrine' && g.faith ? { type: 'faith', id: g.faith } : { type: 'community', id: g.id }),
+    built, life, due: raw.due ?? built + life * 360, wear: raw.wear ?? 0, state: raw.state ?? 'standing', mends: raw.mends ?? 0
+  };
+}
+
+// Compatibility views are reattached when loading; the records are stored just once in g.builds.
+const BUILD_VIEWS = Object.fromEntries(SINGLE_BUILDS.map(kind => [kind, {
+  configurable: true,
+  get() { return this._buildingViews[kind][0] ?? null; },
+  set(value) {
+    const view = this._buildingViews[kind], old = view[0];
+    if (old === value) return;
+    if (old) this.builds.splice(this.builds.indexOf(old), 1);
+    if (value) this.builds.push(buildingRecord(this, kind, value, value.built ?? value.t ?? 0));
+    refreshBuildViews(this);
+  }
+}]));
+BUILD_VIEWS.fortifications = { configurable: true, get() { return this._buildingViews.palisade; } };
+function refreshBuildViews(g) {
+  const views = { workshop: [], granary: [], shrine: [], well: [], palisade: [] };
+  for (const b of g.builds) if (b.state !== 'ruin' && views[b.kind]) views[b.kind].push(b);
+  g._buildingViews = views;
+  g.walls = views.palisade.length > 0;
+}
+function initBuildings(g) {
+  const legacy = [...SINGLE_BUILDS.map(kind => [kind, g[kind]]), ...(g.fortifications || []).map(b => ['palisade', b])];
+  g.builds ||= [];
+  for (const [kind, value] of legacy) if (value && !g.builds.some(b => b.kind === kind && (kind !== 'palisade' || b.id === value.id))) {
+    g.builds.push(buildingRecord(g, kind, value, value.built ?? value.t ?? g.founded));
+  }
+  Object.defineProperties(g, BUILD_VIEWS);
+  // Redefining an old data property inherits its enumerable attribute unless it is set explicitly.
+  refreshBuildViews(g);
+}
+for (const view of Object.values(BUILD_VIEWS)) view.enumerable = false;
+
+function addBuilding(S, g, st, data = {}) {
+  const b = buildingRecord(g, st.kind, { ...placedSite(st), ...data }, S.tick);
+  if (b.kind === 'well' && g.well) S.stats.secondWells = (S.stats.secondWells || 0) + 1;
+  g.builds.push(b);
+  refreshBuildViews(g);
+  return b;
+}
+function buildingAge(S, b) {
+  const policy = BUILD_KINDS[b.kind].repair;
+  if (!policy || b.state === 'ruin') return false;
+  b.wear = clamp(1 - (b.due - S.tick) / (360 * b.life), 0, 1);
+  if (S.tick < b.due - policy.before * 360) return false;
+  b.state = 'worn';
+  if (S.tick < b.due + policy.grace * 360) return false;
+  b.state = 'ruin';
+  return true;
+}
+function dropBridge(S, b) {
+  for (const c of b.cells || []) delete S.bridge[c];
+  S.navV++;
+}
+function ageBuildings(S) {
+  for (const g of S.groups) {
+    let changed = false;
+    for (const b of g.builds) {
+      if (!buildingAge(S, b)) continue;
+      changed = true;
+      S.stats.publicRuins = (S.stats.publicRuins || 0) + 1;
+      if (b.kind === 'palisade') S.wallV = (S.wallV || 0) + 1;
+      if (b.kind === 'bridge') { dropBridge(S, b); g.bridgeAt = null; }
+      if (g.site?.bid === b.id) {
+        for (const material of ['wood', 'stone']) g[material] += g.site.materials?.[material] || 0;
+        g.site = null;
+      }
+      log(S, 'tech', `В «${g.name}» ${BUILD_KINDS[b.kind].word} приходит в негодность`, b.x, b.y, g.hue, { why: 'Дерево сгнило. Починить постройку вовремя не успели.', gs: [g.id] });
+    }
+    if (changed) refreshBuildViews(g);
+  }
+  // A bridge outlives the village that built it; nobody repairs it after the village is gone.
+  for (const b of S.bridgePlans || []) {
+    if (b.owner?.type === 'community' && S._g.has(b.owner.id)) continue;
+    if (b.kind === 'bridge' && buildingAge(S, b)) dropBridge(S, b);
+  }
+  if (S.bridgePlans?.some(b => b.state === 'ruin')) S.bridgePlans = S.bridgePlans.filter(b => b.state !== 'ruin');
+}
+function upkeepSite(g) {
+  for (const b of g.builds) {
+    if (b.state !== 'worn') continue;
+    const K = BUILD_KINDS[b.kind];
+    if (b.mends >= K.repair.max) continue;
+    const wood = Math.max(1, Math.ceil((b.materials?.wood ?? K.wood) * 0.25));
+    if (g.wood >= wood) return { kind: 'upkeep', bid: b.id, x: b.x, y: b.y, angle: b.angle, footprint: b.footprint, wood, prog: 0, need: Math.max(7, Math.ceil(K.need * 0.4)) };
+  }
+  return null;
+}
+function finishUpkeep(S, g, st) {
+  const b = buildingById(g, st.bid);
+  if (!b || b.state === 'ruin') return;
+  b.mends++;
+  S.stats.publicRepairs = (S.stats.publicRepairs || 0) + 1;
+  b.due += Math.round(b.life * BUILD_KINDS[b.kind].repair.gain * 360);
+  b.wear = clamp(1 - (b.due - S.tick) / (360 * b.life), 0, 1);
+  b.state = S.tick < b.due - BUILD_KINDS[b.kind].repair.before * 360 ? 'standing' : 'worn';
+  note(S, 'tech', `В «${g.name}» чинят старую постройку: ${BUILD_KINDS[b.kind].word}`, b.x, b.y, g.hue, { gs: [g.id] });
+}
+
+function restoreBridgeBuildings(S) {
+  if (!S.bridgePlans) return;
+  S.bridgePlans = S.bridgePlans.map(plan => {
+    const id = plan.owner?.id ?? S.bridge[plan.cells?.[0]];
+    const g = S._g.get(id);
+    const existing = g && buildingById(g, plan.id);
+    if (existing) return existing;
+    if (plan.kind === 'bridge' && !g) return plan;
+    const owner = g || { id: id ?? null, builds: [] };
+    const b = buildingRecord(owner, 'bridge', plan, plan.built ?? S.tick);
+    if (g) g.builds.push(b);
+    return b;
+  });
+}
+/* Building projects reserve stock, then require work and supplies at the plot. */
+function constructionSeason(S, g, season = seasonOf(S.tick, S.climate)) {
+  const earlySpring = (S.tick % 360) < (S.climate === 'north' ? 144 : 120);
+  const day = S.tick % 360;
+  if (season === 0 || S.weather?.kind === 'frost') return 'frozen';
+  if (g.fields.length && ((season === 1 && earlySpring) || (season === 3 && day >= 300 && day < 330))) return 'fieldRush';
+  return 'open';
+}
+function urgentBuild(S, g, site) {
+  if (site.kind === 'house') {
+    const family = site.forH && S._agentsById[site.forH];
+    return family ? !family.shel : livingHouses(g).length * 4 < g.members.length;
+  }
+  return (site.kind === 'repair' && S.tick - g.burnedAt < 360)
+    || (site.kind === 'palisade' && g.threat > 0.6)
+    || (site.kind === 'rebuild' && site.urgent);
+}
+function buildAllowed(S, g, site, season, phase = site.phase) {
+  if (site.kind === 'field') return season !== 'frozen';
+  if (season === 'open') return true;
+  if (!urgentBuild(S, g, site)) return false;
+  return season !== 'frozen' || (phase !== 'ground' && phase !== 'dig' && phase !== 'supports');
+}
+function buildWindow(S, g) {
+  const day = S.tick % 360;
+  if (g.fields.length && day < 300) return 300 - day;
+  return (S.climate === 'north' ? 348 : 360) - day;
+}
+function beginSite(S, g, site, wood = site?.wood ?? BUILD_KINDS[site?.kind]?.wood ?? 0, stone = BUILD_KINDS[site?.kind]?.stone ?? 0) {
   if (!site || g.site || g.wood < wood || (g.stone || 0) < stone) return false;
+  const phases = buildingPhases(site.kind);
+  if (!buildAllowed(S, g, site, constructionSeason(S, g), phases?.[0][0])) return false;
+  const K = BUILD_KINDS[site.hk] || BUILD_KINDS[site.kind];
+  if (K?.window && buildWindow(S, g) < K.window) return false;
   if (wood) g.wood -= wood;
   if (stone) g.stone -= stone;
-  const dims = BUILD_FOOTPRINT[site.kind];
-  if (dims) site.footprint = { width: dims[0], depth: dims[1] };
+  if (K && !site.footprint) site.footprint = footprintOf(K);
   site.id = g.id + ':' + S.tick;
   site.started = S.tick;
   site.approvedBy = g.leader;
   site.materials = { wood, stone };
   site.delivered = { wood: 0, stone: 0 };
-  site.phase = BUILD_PHASES[site.kind]?.[0][0];
+  site.phase = buildingPhases(site.kind)?.[0][0];
   g.site = site;
   return true;
 }
 function siteMaterial(site) {
-  if (!site.materials || site.prog < site.need * BUILD_PHASES[site.kind][0][1]) return null;
+  if (!site.materials || site.prog < site.need * buildingPhases(site.kind)[0][1]) return null;
   return site.delivered.wood < site.materials.wood ? 'wood' : site.delivered.stone < site.materials.stone ? 'stone' : null;
 }
 function nearSite(a, point, radius = 11) { return Math.hypot(a.x - point.x, a.y - point.y) < radius; }
@@ -2572,8 +2838,9 @@ function wallWorkPoint(site) {
   const { a, b } = segments[active];
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
-function workSite(S, g, worker, effort) {
+function workSite(S, g, worker, effort, season) {
   const site = g.site;
+  if (!buildAllowed(S, g, site, season)) return false;
   const material = siteMaterial(site);
   if (material) {
     if (worker.siteTrip?.id !== site.id || worker.siteTrip.kind !== material) {
@@ -2589,7 +2856,7 @@ function workSite(S, g, worker, effort) {
   }
   if (!nearSite(worker, siteTarget(g, worker))) return false;
   if (worker.siteTrip) worker.siteTrip = null;
-  const phases = BUILD_PHASES[site.kind];
+  const phases = buildingPhases(site.kind);
   if (!phases) { site.prog += effort; }
   else {
     const firstLimit = site.need * phases[0][1];
@@ -2602,9 +2869,54 @@ function workSite(S, g, worker, effort) {
 }
 
 function updateSitePhase(site) {
-  const phases = BUILD_PHASES[site.kind];
+  const phases = buildingPhases(site.kind);
   site.phase = siteMaterial(site) ? 'supply'
     : phases.find(([, end]) => site.prog < site.need * end)?.[0] || phases[phases.length - 1][0];
+}
+/* ---------- site choice by land, access and the needs of the building ---------- */
+function placeBy(S, g, kind, focus = g.home) {
+  const K = BUILD_KINDS[kind];
+  if (!K || !g.home) return null;
+  if (kind === 'bridge') return bridgeSpot(S, g);
+  if (kind === 'palisade') return wallSite(S, g);
+  if (kind === 'fboat') return g.landing ? { kind, x: g.landing.x, y: g.landing.y, prog: 0, need: K.need } : null;
+  const tags = K.place;
+  if ((tags.includes('river') || tags.includes('downstream')) && !S.river) return null;
+  const plan = planOf(S, g), angle = Math.atan2(plan.uy, plan.ux);
+  const radius = kind === 'house' ? 6 : kind === 'cemetery' ? 10 : Math.ceil(Math.min(8, Math.min(...K.fp) / 2 + 1));
+  const field = kind === 'granary' ? g.fields.reduce((near, f) => !near || dist(f, g.home) < dist(near, g.home) ? f : near, null) : null;
+  const quarry = kind === 'workshop' && g.stoneCell != null ? cellCenter(g.stoneCell) : null;
+  const wind = tags.includes('downwind') ? S.wind : null;
+  const hill = tags.includes('hill'), shore = tags.includes('shore');
+  const downstream = tags.includes('downstream'), riverbank = downstream || tags.includes('river');
+  const otherWells = kind === 'well' ? g._buildingViews.well : [];
+  let choice = null, best = -Infinity;
+  for (const r of [16, 28, 42, 58, 78, 105, 133, 162]) {
+    if (kind === 'well' && r > (otherWells.length ? 105 : 58)) break;
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6 + angle;
+      const p = { x: g.home.x + r * Math.cos(a), y: g.home.y + r * Math.sin(a) };
+      if (otherWells.some(b => dist(p, b) < 45) || !plotOk(S, g, p, radius, hill)) continue;
+      const street = distanceToSegment(p, plan.street.a, plan.street.b);
+      const river = riverDist(S, p.x, p.y), tile = S.ter[cellAt(p.x, p.y)];
+      if ((hill && tile !== 'h') || (shore && tile !== 'b') || (riverbank && river > 85) || (downstream && p.y <= g.home.y)) continue;
+      let score = -r - (tags.includes('road') ? street * 0.5 : 0);
+      if (tags.includes('edge')) score += r * 2 - Math.abs(r - 75) * 2;
+      if (tags.includes('center')) score -= Math.max(0, r - 58);
+      if (tags.includes('river')) score -= river * 2;
+      if (downstream) score += Math.min(p.y - g.home.y, 100) - river;
+      if (wind) score += (p.x - g.home.x) * wind.x + (p.y - g.home.y) * wind.y;
+      if (kind === 'granary') score += Math.min(50, river - 24) - (field ? dist(p, field) * 0.5 : 0);
+      if (kind === 'workshop') score -= (quarry ? dist(p, quarry) * 0.6 : 0) + Math.max(0, 24 - r) * 2;
+      if (kind === 'well') score += wellOk(S, p.x, p.y) * 85 + 2 * (r - dist(p, focus));
+      if (kind === 'cemetery') score = (r < 42 ? -500 : -Math.abs(r - 75)) + Math.min(40, street) * 0.8;
+      if (score > best) { best = score; choice = p; }
+    }
+    if (choice && kind === 'house') break;
+  }
+  if (!choice) return null;
+  const need = kind === 'well' && wellOk(S, choice.x, choice.y) < 0.5 ? K.deepNeed : K.need;
+  return { kind, ...choice, angle, prog: 0, need };
 }
 /* ---------- weather and the agricultural year ---------- */
 const STORM_CHANCE = [0.09, 0.045, 0.02, 0.06];
@@ -2658,7 +2970,7 @@ function farmYield(S, field, season, food, effort) {
 const TITLE = { farm: 'мастер-земледелец', wood: 'мастер-лесоруб', build: 'мастер-строитель', stone: 'каменотёс', craft: 'мастер-ремесленник', gather: 'опытный охотник' };
 const JOBX = ['farm', 'wood', 'build', 'stone', 'craft', 'gather'];
 const jobSkill = (m, j) => m.skill * (1 + 0.6 * Math.min(1, (m.xp && m.xp[j]) || 0));
-function jobs(S, g) {
+function jobs(S, g, chooseSite = true) {
   const mem = g.members.map(id => S._a.get(id)), n = mem.length, season = seasonOf(S.tick, S.climate);
   const cap = g.houses.filter(h => !h.ruined).length * 4;
   // a roof is one's own house or a place in a kinsman's (see households); before the first month, the old rule
@@ -2671,39 +2983,42 @@ function jobs(S, g) {
   const needWS = !g.workshop && g.stoneCell !== null && n >= 5 && g.houses.length >= 2;
   const needGR = !g.granary && g.treasury > n * 5 && n >= 4;
   const threat = threatOf(S, g); let site = null;
+  const buildingSeason = constructionSeason(S, g, season), open = buildingSeason === 'open', window = open ? buildWindow(S, g) : 0;
+  const { bridge, palisade, shrine, house, fboat, granary, workshop } = BUILD_KINDS;
   g.threat = threat;
   // in a lean season the first thing to build is another field, not a house
   const lean0 = ((n <= 6 && g.treasury < n * 3) || g.treasury < n * 1.2) && season !== 0;
-  if (!g.site && lean0 && g.fields.length < wantF) g.site = fieldSpot(S, g);
-  if (!g.site) {
-    if (threat > 0.6 && g.houses.length >= 3 && g.wood >= 8 && (site = wallSite(S, g)) && beginSite(S, g, site, site.wood)) {}
-    else if (!g.shrine && n >= 7 && g.trauma > 0 && g.houses.length >= 2 && g.wood >= 8 && (site = specialSpot(S, g, 'shrine'))) beginSite(S, g, site, 8);
-    else if (g.landing && (g.fboats || 0) < Math.ceil(n / 8) && g.houses.length >= 2 && g.wood >= 8 && n >= 4) {
-      beginSite(S, g, { kind: 'fboat', x: g.landing.x, y: g.landing.y, prog: 0, need: 70 }, 8);
-    } else if (g.houses.some(h => h.ruined) && livingHouses(g).length < wantH && g.wood >= 2) {
+  if (chooseSite && !g.site && lean0 && g.fields.length < wantF) g.site = fieldSpot(S, g);
+  if (chooseSite && !g.site) {
+    if (threat > 0.6 && g.houses.length >= 3 && buildingSeason !== 'frozen' && g.wood >= palisade.wood && (site = placeBy(S, g, 'palisade')) && beginSite(S, g, site)) {}
+    else if (open && !g.shrine && n >= 7 && g.trauma > 0 && g.houses.length >= 2 && g.wood >= shrine.wood && (site = placeBy(S, g, 'shrine'))) beginSite(S, g, site);
+    else if (open && g.landing && (g.fboats || 0) < Math.ceil(n / 8) && g.houses.length >= 2 && g.wood >= fboat.wood && n >= 4) {
+      beginSite(S, g, placeBy(S, g, 'fboat'));
+    } else if ((open || S.tick - g.burnedAt < 360) && g.houses.some(h => h.ruined) && livingHouses(g).length < wantH && g.wood >= 2) {
       const idx = g.houses.findIndex(h => h.ruined), hh = g.houses[idx];
       beginSite(S, g, { kind: 'repair', idx, x: hh.x, y: hh.y, angle: hh.angle, footprint: hh.footprint, prog: 0, need: 20 }, 2);
-    } else if (!g.bridgeAt && n >= 8 && g.houses.length >= 3 && g.wood >= 12 && ((g.cross12 || 0) >= 10 || (g.drowned || 0) >= 1)
-      && (site = bridgeSpot(S, g)) && beginSite(S, g, site, site.wood)) g.bridgeAt = -1;
-    else if (g.houses.length < wantH && (site = newHouseSite(S, g)) && beginSite(S, g, site, site.wood)) g.site.footprint = { width: HOUSE_KIND[site.hk].fp[0], depth: HOUSE_KIND[site.hk].fp[1] };
+    } else if (window >= bridge.window && !g.bridgeAt && n >= 8 && g.houses.length >= 3 && g.wood >= bridge.wood + bridge.spanWood && ((g.cross12 || 0) >= 10 || (g.drowned || 0) >= 1)
+      && (site = placeBy(S, g, 'bridge')) && beginSite(S, g, site)) g.bridgeAt = -1;
+    else if (buildingSeason !== 'frozen' && g.houses.length < wantH && (site = newHouseSite(S, g)) && beginSite(S, g, site)) {}
     // A wattle-and-earth house still needs a load of poles and longer work on site.
-    else if (g.wood >= 1 && g.wood < 6 && livingHouses(g).length < wantH
-      && (g.woodCell === null || livingHouses(g).length <= wantH - 2) && (site = houseSpot(S, g))) {
-      beginSite(S, g, { ...site, need: 90, earth: true }, 1);
-    } else if ((site = yardSite(S, g, true)) && beginSite(S, g, site, site.wood)) {}
+    else if (buildingSeason !== 'frozen' && g.wood >= 1 && g.wood < house.wood && livingHouses(g).length < wantH
+      && (g.woodCell === null || livingHouses(g).length <= wantH - 2) && (site = houseSpot(S, g))
+      && beginSite(S, g, { ...site, need: 90, earth: true }, 1)) {}
+    else if ((site = yardSite(S, g, true, buildingSeason)) && beginSite(S, g, site)) {}
     else if (g.fields.length < wantF && season !== 0 && (site = fieldSpot(S, g))) g.site = site;
-    else if (needGR && g.wood >= 8 && (site = specialSpot(S, g, 'granary'))) beginSite(S, g, site, 8);
-    else if (needWS && g.wood >= 4 && g.stone >= 4 && (site = specialSpot(S, g, 'workshop'))) beginSite(S, g, site, 4, 4);
-    else if (!lean0 && (site = yardSite(S, g, false)) && beginSite(S, g, site, site.wood)) {}
+    else if (window >= granary.window && needGR && g.wood >= granary.wood && (site = placeBy(S, g, 'granary'))) beginSite(S, g, site);
+    else if (window >= workshop.window && needWS && g.wood >= workshop.wood && g.stone >= workshop.stone && (site = placeBy(S, g, 'workshop'))) beginSite(S, g, site);
+    else if (!lean0 && (site = yardSite(S, g, false, buildingSeason)) && beginSite(S, g, site)) {}
+    else if (!lean0 && open) beginSite(S, g, upkeepSite(g));
   }
   const L = S._a.get(g.leader);
   const pool = mem.filter(m => !(m === L && n > 4) && !m.car && !m.war);
   if (L && n > 4) L.job = 'lead';
-  const woodNeed = g.houses.length < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < 20) || (needGR && g.wood < 8) || (needWS && g.wood < 4) || (g.workshop && g.wood < 6);
-  const stoneNeed = g.stoneCell !== null && ((needWS && g.stone < 4) || (g.workshop && g.stone < 6));
-  const lean = lean0;
+  const woodNeed = g.houses.length < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < 20) || (needGR && g.wood < granary.wood) || (needWS && g.wood < workshop.wood) || (g.workshop && g.wood < 6);
+  const stoneNeed = g.stoneCell !== null && ((needWS && g.stone < workshop.stone) || (g.workshop && g.stone < 6));
+  const lean = lean0, wellCrew = g.site?.kind === 'well';
   const quota = {
-    build: g.site ? (lean && g.site.kind !== 'field' && !(g.site.kind === 'house' && livingHouses(g).length < wantH * 0.67) ? 0 : Math.max(1, Math.round(n * 0.2))) : 0,
+    build: g.site && buildAllowed(S, g, g.site, buildingSeason) ? (lean && !wellCrew && g.site.kind !== 'field' && !(g.site.kind === 'house' && livingHouses(g).length < wantH * 0.67) ? 0 : Math.max(1, Math.round(n * 0.2))) : 0,
     wood: g.woodCell === null || lean ? 0 : woodNeed ? Math.max(1, Math.round(n * 0.2)) : (season === 0 ? 1 : 0),
     stone: stoneNeed ? Math.max(1, Math.round(n * 0.12)) : 0,
     craft: lean ? 0 : (g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n * 1.2) || (n >= 5 && ((g.pots || 0) < n * 0.5 || ((g.goats || 0) >= 4 && (g.cloth || 0) < n * 0.6))) ? Math.max(1, Math.round(n * 0.1)) : 0,
@@ -2715,8 +3030,9 @@ function jobs(S, g) {
     guard: threat > 0.5 || S.tick - g.raided < 720 || g.lord ? Math.max(1, Math.round(n * (0.08 + 0.18 * Math.min(1.5, threat)))) : 0
   };
   const free = new Set(pool);
-  const priorities = season === 3
-    ? ['water', 'pray', 'guard', 'herd', 'fish', 'build', 'farm', 'craft', 'stone', 'wood']
+  // A well can repay its crew by freeing water carriers. Keep its crew on the job in a lean village.
+  const priorities = wellCrew ? ['water', 'guard', 'build', 'pray', 'herd', 'fish', 'craft', 'stone', 'wood', 'farm']
+    : season === 3 ? ['water', 'pray', 'guard', 'herd', 'fish', 'build', 'farm', 'craft', 'stone', 'wood']
     : ['water', 'pray', 'guard', 'herd', 'fish', 'craft', 'build', 'stone', 'wood', 'farm'];
   for (const job of priorities) {
     let q = Math.min(quota[job], free.size);
@@ -3024,7 +3340,7 @@ function battle(S, w, A, B, band) {
     const food = B.treasury * (rout ? 0.5 : 0.35), tools = (B.tools || 0) * (rout ? 0.45 : 0.3), wood = (B.wood || 0) * 0.3;
     B.treasury -= food; B.tools -= tools; B.wood -= wood; A.treasury += food; A.tools += tools; A.wood += wood;
     let burnt = 0;
-    if (B.houses.length > 1 && rnd(S) < (rout ? 0.7 : 0.3)) { const hh = B.houses.pop(); burnt = 1; S.ruins.push({ name: B.name, t: S.tick, x: hh.x, y: hh.y, houses: [hh], fields: [] }); }
+    if (B.houses.length > 1 && rnd(S) < (rout ? 0.7 : 0.3)) { const hh = B.houses.pop(); burnt = 1; B.burnedAt = S.tick; S.ruins.push({ name: B.name, t: S.tick, x: hh.x, y: hh.y, houses: [hh], fields: [] }); }
     B.raided = S.tick; if (LB) B.legit = Math.max(0.2, B.legit - 0.2);
     let annexed = 0;
     if (S.own) { const bc = []; for (let c = 0; c < S.own.length; c++) if (S.own[c] === B.id) bc.push(c); bc.sort((p, q) => Math.hypot((p % N) * CS - A.home.x, Math.floor(p / N) * CS - A.home.y) - Math.hypot((q % N) * CS - A.home.x, Math.floor(q / N) * CS - A.home.y)); const nn = Math.min(10, Math.floor(bc.length / 4)); for (let i = 0; i < nn; i++) { if (S.occ[bc[i]]) continue; S.own[bc[i]] = A.id; annexed++; } }
@@ -3576,10 +3892,26 @@ function springsInit(S) {
 function wellOk(S, x, y) { const t = S.ter[cellAt(x, y)], rd = riverDist(S, x, y); return t === 'r' || t === 'm' || rd < 160 ? 0.95 : t === 'g' ? 0.6 : t === 'f' ? 0.55 : 0.25; }
 function waterSrc(S, g) {
   const o = g.home; let best = null, bd = 1e9;
-  if (g.well && !g.well.dry) { best = { x: g.well.x, y: g.well.y, kind: 'well' }; bd = Math.hypot(g.well.x - o.x, g.well.y - o.y); }
+  for (const well of g._buildingViews.well) {
+    if (well.dry) continue;
+    const d = dist(o, well);
+    if (d < bd) { bd = d; best = { x: well.x, y: well.y, kind: 'well', id: well.id }; }
+  }
   for (const sp of S.springs || []) { if (sp.dry) continue; const d = Math.hypot(sp.x - o.x, sp.y - o.y); if (d < bd && reach(S, o.x, o.y, sp.x, sp.y)) { bd = d; best = { x: sp.x, y: sp.y, kind: 'spring', id: sp.id }; } }
   const r = S.river; if (r) { const k = clamp(Math.round((o.y + 20) / 20), 0, r.length - 1), rx = r[k][0], bx = rx + (o.x < rx ? -22 : 22), d = Math.abs(o.x - bx); if (d < bd && reach(S, o.x, o.y, bx, o.y)) { bd = d; best = { x: bx, y: o.y, kind: 'river' }; } }
   if (best) best.d = bd;
+  return best;
+}
+function wellForCarrier(S, g, a) {
+  const first = g.wsrc;
+  if (first.kind !== 'well' || g._buildingViews.well.length < 2) return first;
+  const home = houseOf(g, a.house) || g.home;
+  let best = first, distance = dist(home, first);
+  for (const well of g._buildingViews.well) {
+    if (well.dry) continue;
+    const d = dist(home, well);
+    if (d < distance && reach(S, home.x, home.y, well.x, well.y)) { distance = d; best = well; }
+  }
   return best;
 }
 function waterMonth(S) {
@@ -3587,22 +3919,41 @@ function waterMonth(S) {
   for (const sp of S.springs || []) { const was = sp.dry; sp.dry = dr && !sp.perennial && (!sp.big || sp.dry || rnd(S) < 0.08); if (!dr) sp.dry = false; sp.justDried = !was && sp.dry; }
   for (const g of S.groups) {
     if (!g.home || g.dead) continue;
-    if (g.well) g.well.dry = dr && g.well.depth < 1 && (g.well.dryRoll = (g.well.dryRoll === undefined ? rnd(S) : g.well.dryRoll)) < 0.45;
-    if (!dr && g.well) g.well.dryRoll = undefined;
+    const wells = g._buildingViews.well;
+    for (const well of wells) {
+      well.dry = dr && well.depth < 1 && (well.dryRoll ??= rnd(S)) < 0.45;
+      if (!dr) well.dryRoll = undefined;
+    }
     const src = waterSrc(S, g), n = g.members.length;
     g.wsrc = src; g.wd = src ? src.d : 9999;
     g.wNeed = src ? Math.round(n * clamp((src.d - 30) / 480, 0, 0.35) * ((g.pots || 0) >= n * 0.5 ? 0.8 : 1)) : Math.ceil(n * 0.4);
     if (src && src.kind === 'river') { let up = 0; for (const o of S.groups) if (o !== g && o.home && o.wsrc && o.wsrc.kind === 'river' && o.home.y < g.home.y && g.home.y - o.home.y < 260 && Math.abs(o.home.x - g.home.x) < 200) up += o.members.length; g.dirty = Math.min(1.5, up / 90); }
-    else if (src && src.kind === 'well') g.dirty = Math.min(1.2, Math.max(0, (n - 22) / 40) + (S.tick - g.well.t) / (360 * 120));
+    else if (src && src.kind === 'well') {
+      const well = wells.find(b => b.id === src.id), available = wells.filter(b => !b.dry).length;
+      g.dirty = Math.min(1.2, Math.max(0, (n / available - 22) / 40) + (S.tick - well.built) / (360 * 120));
+    }
     else g.dirty = 0;
     if (!src || g.wd > 600) { g.thirst = (g.thirst || 0) + 1; if (g.thirst === 2 && (g.thirstLog || 0) < yr) { g.thirstLog = yr + 2; log(S, 'thirst', `В «${g.name}» нет воды`, g.home.x, g.home.y, g.hue, { why: sent([dr ? 'засуха: ближние родники пересохли' : 'поблизости нет ни реки, ни родника', g.well ? 'колодец пересох' : 'колодца нет', 'люди слабеют от жажды и думают, куда уйти']), gs: [g.id] }); } }
     else g.thirst = 0;
     if (g.wNeed > 0 && (g.wGot || 0) < g.wNeed) g.wShort = (g.wShort || 0) + 1; else g.wShort = 0;
     // wells
-    const L = S._a.get(g.leader);
-    if (!g.site && !g.well && L && n >= 5 && g.wd > 110 && g.wood >= 4 && (g.wTry || 0) < S.tick && seasonOf(S.tick, S.climate) !== 0) {
-      const site = specialSpot(S, g, 'well');
-      if (beginSite(S, g, site, 4)) g.wTry = S.tick + 360 * 4;
+    if (!g.site && g.wood >= BUILD_KINDS.well.wood && (g.wTry || 0) < S.tick && constructionSeason(S, g) === 'open') {
+      if (!wells.length && n >= 5 && g.wd > 110 && S._a.has(g.leader)) {
+        if (beginSite(S, g, placeBy(S, g, 'well'))) {
+          g.wTry = S.tick + 360 * 4;
+          jobs(S, g, false);
+        }
+      } else if (wells.length === 1 && n >= 12) {
+        const first = wells[0], houses = livingHouses(g);
+        const far = houses.reduce((best, house) => dist(house, first) > dist(best, first) ? house : best, g.home);
+        const crowded = n >= 28 && houses.length >= 4;
+        if (dist(far, first) > 65 || crowded) {
+          if (beginSite(S, g, placeBy(S, g, 'well', far))) {
+            g.wTry = S.tick + 360 * 4;
+            jobs(S, g, false);
+          }
+        }
+      }
     }
   }
   // drought conflicts over shared springs
@@ -4249,26 +4600,8 @@ function housemates(S, a) {
 // yards add a store-room, a byre where there is a herd, a wattle fence where land is private. Where the village's custom is
 // to share an inheritance, a married child builds in the parents' yard, and the yards of a line stand together.
 // Sizes are a width along the street and a depth away from it, in the plan's steps (a cottage is 10 × 10).
-const HOUSE_KIND = {
-  hut: { fp: [7, 6], wood: 1, need: 30, life: 10, room: 3, word: 'землянка' },
-  house: { fp: [10, 10], wood: 6, need: 50, life: 35, room: 6, word: 'изба' },
-  long: { fp: [9, 18], wood: 9, need: 80, life: 35, room: 10, word: 'длинный дом' },
-  hall: { fp: [12, 24], wood: 14, need: 120, life: 45, room: 14, word: 'зал' }
-};
-const EARTH_LIFE = 20, MEND_MAX = 2, MEND_GAIN = 0.4, ROT_GRACE = 3, EXT_MAX = 2, EXT_DEPTH = 4;
-const YARD_OUT = {
-  store: { wood: 2, need: 20, word: 'клеть' },
-  barn: { wood: 3, need: 25, word: 'хлев' },
-  fence: { wood: 1, need: 10, word: 'плетень' },
-  brew: { wood: 3, need: 30, word: 'пивоварня' }
-};
-// construction phases of the yard's works (Б0 will move them into the common register of buildings)
-Object.assign(BUILD_PHASES, {
-  rebuild: BUILD_PHASES.house,
-  mend: [['clear', 0.3], ['frame', 0.8], ['roof', 1]],
-  extend: [['ground', 0.22], ['frame', 0.65], ['roof', 1]],
-  yardOut: [['ground', 0.25], ['frame', 0.7], ['roof', 1]]
-});
+const { max: MEND_MAX, gain: MEND_GAIN, before: MEND_BEFORE, grace: ROT_GRACE } = HOUSE_MEND;
+const EARTH_LIFE = 20, EXT_MAX = 2, EXT_DEPTH = 4;
 const strHash = s => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 const houseKind = h => HOUSE_KIND[h.kind] || HOUSE_KIND.house;
 const houseWord = h => !h ? '' : h.earth && (h.kind || 'house') === 'house' ? 'мазанка' : houseKind(h).word;
@@ -4343,7 +4676,7 @@ function yardsMonth(S, g, fam) {
     const size = hhSize(ms, kidsBy), wr = hhWealth(ms) / Math.max(1, mid);
     if (h.rot) todo.push({ urgent: true, kind: 'rebuild', hid: h.id, hk: want, hall: want === 'hall' && h.kind !== 'hall', wood: HOUSE_KIND[want].wood, need: HOUSE_KIND[want].need });
     else if (want === 'hall' && h.kind !== 'hall' && !live.some(o => o.kind === 'hall')) todo.push({ kind: 'rebuild', hid: h.id, hk: 'hall', hall: true, wood: HOUSE_KIND.hall.wood, need: HOUSE_KIND.hall.need });
-    else if (S.tick > h.due - 5 * 360 && (h.mends || 0) < MEND_MAX) todo.push({ kind: 'mend', hid: h.id, wood: 1, need: 18 });
+    else if (S.tick > h.due - MEND_BEFORE * 360 && (h.mends || 0) < MEND_MAX) todo.push({ kind: 'mend', hid: h.id, wood: 1, need: 18 });
     else if (size > houseKind(h).room && (h.ext || 0) < EXT_MAX && h.kind !== 'hut') todo.push({ kind: 'extend', hid: h.id, wood: 3, need: 30 });
     else if (wr >= 1.5 && !(h.out && h.out.store)) todo.push({ kind: 'yardOut', part: 'store', hid: h.id, ...YARD_OUT.store });
     // Б3а: a wealthy yard in a village of fields with grain to spare sets up a brewhouse, one for every forty people
@@ -4372,7 +4705,7 @@ function yardsMonth(S, g, fam) {
 // a new house for the family next in line: its kind, cost and place
 function newHouseSite(S, g) {
   const nx = g.yardNext, hk = nx ? nx.hk : 'house', K = HOUSE_KIND[hk];
-  const wood = hk === 'house' ? (g.workshop ? 5 : 6) : hk === 'hut' ? 1 : K.wood - (g.workshop ? 1 : 0);
+  const wood = K.wood - (hk !== 'hut' && g.workshop ? 1 : 0);
   if (g.wood < wood) return null;
   const parent = nx && nx.parent && houseOf(g, nx.parent);
   let site = parent ? yardSpot(S, g, parent, hk) : null, inYard = !!site;
@@ -4383,7 +4716,7 @@ function newHouseSite(S, g) {
     const extra = (K.fp[1] - 10) / 2;
     if (extra > 0 && p.frontage) {
       const q = shiftPlace(p, backDir(p), extra); q.entrance = p.entrance;
-      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6)) site = q; else return { ...p, hk: 'house', wood: g.workshop ? 5 : 6, need: 50, forH: nx && nx.head };
+      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6)) site = q; else return { ...p, hk: 'house', wood: HOUSE_KIND.house.wood - (g.workshop ? 1 : 0), need: HOUSE_KIND.house.need, forH: nx && nx.head };
     }
   }
   return { ...site, kind: 'house', hk, wood, need: K.need, forH: nx && nx.head, inYard, parentH: inYard ? parent.id : undefined };
@@ -4396,9 +4729,9 @@ function yardSpot(S, g, ph, hk) {
   if (!plotOk(S, g, p, Math.max(6, K.fp[1] / 2)) || !landOk(S, g, p, K.fp[1] / 2)) return null;
   p.prog = 0; return p;
 }
-function yardSite(S, g, urgent) {
+function yardSite(S, g, urgent, season) {
   const t = (g.yardTodo || []).find(x => !!x.urgent === urgent && g.wood >= x.wood);
-  if (!t) return null;
+  if (!t || !buildAllowed(S, g, t, season, buildingPhases(t.kind)?.[0][0])) return null;
   const h = houseOf(g, t.hid); if (!h || h.ruined) { g.yardTodo = g.yardTodo.filter(x => x !== t); return null; }
   g.yardTodo = g.yardTodo.filter(x => x !== t);
   return { ...t, x: h.x, y: h.y, angle: h.angle, footprint: t.kind === 'rebuild' ? { width: HOUSE_KIND[t.hk].fp[0], depth: HOUSE_KIND[t.hk].fp[1] } : h.footprint, prog: 0 };
@@ -4477,17 +4810,16 @@ function fieldHeirs(S, g, a) {
 // for the drawing: where the outbuildings stand and where the fence runs. The house's width runs along the street, its
 // depth into the yard; the store-room and the byre stand in a row behind the house, the brewhouse behind them; the fence
 // closes the yard from the street line to behind the last building. All points are on the island's plan.
-const OUT_SIZE = { store: [5, 5], barn: [7, 6], brew: [7, 6] };
 function yardLayout(h) {
   if (!h) return null;
   const d = backDir(h), s = { x: -d.y, y: d.x }, W = (h.footprint && h.footprint.width) || 10, D = (h.footprint && h.footprint.depth) || 10;
   const at = (side, back) => ({ x: h.x + s.x * side + d.x * back, y: h.y + s.y * side + d.y * back });
   const angle = h.angle !== undefined ? h.angle : Math.atan2(s.y, s.x), out = [], has = (h.out || {});
   let back = D / 2 + 5;
-  if (has.store) out.push({ kind: 'store', word: YARD_OUT.store.word, ...at(has.barn ? -4 : 0, back), width: OUT_SIZE.store[0], depth: OUT_SIZE.store[1], angle });
-  if (has.barn) out.push({ kind: 'barn', word: YARD_OUT.barn.word, ...at(has.store ? 4 : 0, back), width: OUT_SIZE.barn[0], depth: OUT_SIZE.barn[1], angle });
+  if (has.store) out.push({ kind: 'store', word: YARD_OUT.store.word, ...at(has.barn ? -4 : 0, back), width: BUILD_KINDS.store.fp[0], depth: BUILD_KINDS.store.fp[1], angle });
+  if (has.barn) out.push({ kind: 'barn', word: YARD_OUT.barn.word, ...at(has.store ? 4 : 0, back), width: BUILD_KINDS.barn.fp[0], depth: BUILD_KINDS.barn.fp[1], angle });
   if (has.store || has.barn) back += 8;
-  if (has.brew) { out.push({ kind: 'brew', word: YARD_OUT.brew.word, ...at(0, back), width: OUT_SIZE.brew[0], depth: OUT_SIZE.brew[1], angle }); back += 8; }
+  if (has.brew) { out.push({ kind: 'brew', word: YARD_OUT.brew.word, ...at(0, back), width: BUILD_KINDS.brew.fp[0], depth: BUILD_KINDS.brew.fp[1], angle }); back += 8; }
   const half = Math.min(9, W / 2 + 3.5), front = -D / 2 - 3, rear = Math.max(back - 2, D / 2 + 8);
   const fence = has.fence ? [at(-half, front), at(half, front), at(half, rear), at(-half, rear)] : null;
   // the gate: the middle of the street side of the fence
@@ -5138,6 +5470,7 @@ function brew(S, g, guests, kind, payer) {
 }
 // what beer does at a gathering: warmth, sometimes peace, sometimes a fight
 function beerAt(S, g, guests, kind, payer, ev) {
+  guests = guests.filter(a => a && !a._removing && S._a.has(a.id));
   const ok = brew(S, g, guests, kind, payer); if (!ok) return null;
   const B = beerStats(S), gs = guests.filter(a => a && a.age >= 16);
   for (let i = 0; i < gs.length; i++) { const a = gs[i], b = gs[(i + 1) % gs.length]; if (a !== b) { bump(a, b, 0.02); bump(b, a, 0.02); } }
@@ -6080,7 +6413,7 @@ function gathering(S, kind, x, y, days, gid) {
 }
 function cemeteryOf(S, g) {
   if (g.cemetery) return g.cemetery;
-  const p = specialSpot(S, g, 'cemetery'); if (!p) return null;
+  const p = placeBy(S, g, 'cemetery'); if (!p) return null;
   g.cemetery = { x: p.x, y: p.y, graves: 0 };
   log(S, 'rite', `У «${g.name}» появляется кладбище`, p.x, p.y, g.hue, { rite: 'cemetery', why: 'умерших теперь хоронят в одном месте, на окраине деревни, в стороне от улицы', gs: [g.id] });
   return g.cemetery;
@@ -6678,7 +7011,11 @@ function move(S, plans) {
       else if (a.job === 'pray' && g.shrine) p = g.shrine;
       else if (a.job === 'fish' && g.landing && !storm) p = { x: g.landing.x + ((a.id * 7) % 9) - 4, y: g.landing.y + ((a.id * 3) % 9) - 4 };
       else if (a.job === 'herd' && g.pasture) p = { x: g.pasture.x + Math.cos(tick / 90 + a.id) * 22, y: g.pasture.y + Math.sin(tick / 90 + a.id) * 22 };
-      else if (a.job === 'water' && g.wsrc) { const tgt = a.wc ? g.home : g.wsrc; if (within(a.x - tgt.x, a.y - tgt.y, 14)) a.wc = !a.wc; p = a.wc ? g.home : g.wsrc; }
+      else if (a.job === 'water' && g.wsrc) {
+        const source = wellForCarrier(S, g, a), target = a.wc ? g.home : source;
+        if (within(a.x - target.x, a.y - target.y, 14)) a.wc = !a.wc;
+        p = a.wc ? g.home : source;
+      }
       else if (a.job === 'guard') {
         const bc = g.bcells || [];
         if (bc.length && a.id % 3 !== 0) { const c = bc[(a.id * 7 + guardPost) % bc.length]; p = { x: (c % 50) * 20 + 10, y: Math.floor(c / 50) * 20 + 10 }; }
@@ -6816,12 +7153,15 @@ function produce(S) {
       add(n, { g, pot: 0.14 * E * syn });
       continue;
     }
+    const buildingSeason = g.site ? constructionSeason(S, g, season) : null;
     let gpot = 0, workers = 0;
     g._gath = [];
     const tm = 1 + 0.5 * Math.min(1, g.tools / Math.max(1, k * 0.6));
     const light = daylightHours(S.tick), homes = householdLoad(S, g); // the family's time budget (Ч2)
     for (const id of g.members) {
       const m = S._agentsById[id];
+      // A house-raising can remove a worker before the village finishes its day's work.
+      if (!m || m.group !== g.id) continue;
       if (m.haul || m._travel || m._workBlocked || (m.rite && S.tick < m.rite.until)) continue;
       const b = m._day = dayBudget(S, g, m, light, homes);
       const e = jobSkill(m, m.job) * m.energy * tm * b.f;
@@ -6841,7 +7181,7 @@ function produce(S) {
         const c = g.woodCell;
         if (c !== null && S.wood[c] > 1 && within(m.x - ((c % 50) * 20 + 10), m.y - (Math.floor(c / 50) * 20 + 10), 30)) { const v = 0.1 * e * syn * HAUL; S.wood[c] -= v; load(m, 'wood', v); worked = true; }
       } else if (m.job === 'build') {
-        worked = !!g.site && workSite(S, g, m, e * syn);
+        worked = !!g.site && workSite(S, g, m, e * syn, buildingSeason);
       } else if (m.job === 'stone') {
         const c = g.stoneCell;
         if (c !== null && within(m.x - ((c % 50) * 20 + 10), m.y - (Math.floor(c / 50) * 20 + 10), 30)) { load(m, 'stone', 0.07 * e * syn * HAUL); worked = true; }
@@ -6860,7 +7200,7 @@ function produce(S) {
           }
         }
       }
-      if (worked) {
+      if (worked && S._agentsById[id]) {
         m.eff += e; m.energy -= effortCost * b.f; workers++;
         const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009;
         if (before < 1 && m.xp[m.job] >= 1) { m.master = m.job; bio(S, m, 'master', `Становится мастером: ${TITLE[m.job]}${m.teacherName ? `, как ${m.sex === 'f' ? 'её' : 'его'} учитель ${m.teacherName}` : ''}`); if (!S.masters) S.masters = {}; if (!S.masters[m.job]) { S.masters[m.job] = 1; log(S, 'tech', `${m.name} становится первым в мире: ${TITLE[m.job]}`, m.x, m.y, g.hue, { why: `Три года одной и той же работы. Опыт поднимает выработку на 60%, поэтому вождь ставит мастера на его дело в первую очередь. Так рождается специализация.`, who: [m.id], gs: [g.id] }); } }
@@ -6918,7 +7258,8 @@ function lifecycle(S) {
 }
 
 function removeAgent(S, a, why, departure) {
-  if (!S._a.has(a.id)) return;
+  if (a._removing || !S._a.has(a.id)) return;
+  a._removing = true;
   if (why !== 'move' && why !== 'emigr') houseOwnerDies(S, a);
   if (S.ageAudit) noteAgeExit(S, a, why);
   S.stats[why] = (S.stats[why] || 0) + 1;
@@ -7051,6 +7392,7 @@ function monthly(S) {
   }
   for (const a of S.agents) { a.rep = (a.rep || 0) * 0.98; a.ref = Math.max((a.ref || 3) * 0.985, a.wealth); if (a.age > 55 && a.group) a.status += 0.05; }
   seaMonth(S);
+  ageBuildings(S);
   waterMonth(S);
   fatesMonth(S);
   for (let c = 0; c < S.wood.length; c++) if (S.ter[c] === 'f' && S.wood[c] < 60) S.wood[c] = Math.min(60, S.wood[c] + 0.35);
@@ -7709,9 +8051,10 @@ function shock(S, kind) {
 function serialize(S) { return JSON.stringify(S, (k, v) => k[0] === '_' ? undefined : v); }
 function restore(str) {
   const S = JSON.parse(str); index(S);
+  S.wind ||= newWind(S);
   if (!Number.isInteger(S.minute) || S.minute < 0 || S.minute >= DAY_MINUTES) S.minute = 0;
   for (const g of S.groups) {
-    if (!g.home) continue;
+    if (!g.home) { initBuildings(g); continue; }
     if (g.plan && !g.plan.street) g.plan.street = streetFor(S, g);
     if (g.wallPlan) {
       const { segments, gates, built } = g.wallPlan;
@@ -7722,12 +8065,13 @@ function restore(str) {
       g.wood += g.site.wood || 0;
       g.site = null;
     }
-    g.walls = !!g.fortifications?.length;
+    initBuildings(g);
   }
+  restoreBridgeBuildings(S);
   return S;
 }
 
-return { MODEL, BEER_KIND, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -11056,6 +11400,7 @@ function ui(force) {
   portraits(force);
   lore(force);
   card();
+  if (typeof window.__updateLiveIndicators === 'function') window.__updateLiveIndicators(force);
 }
 // Н2: the story of the one you follow — why an event is in it: their own, a relative's, their lineage's, their village's
 const STORY_TAG = { self: '', line: 'род', village: 'деревня' }, REL_WORD = { spouse: ['муж', 'жена'], parent: ['отец', 'мать'], child: ['сын', 'дочь'], sibling: ['брат', 'сестра'] };
@@ -12910,6 +13255,7 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
     else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') toggleClean();
     else if (e.key === 'Escape') {
       if (document.body.classList.contains('clean-hud')) toggleClean();
+      else if ($('indPop') && !$('indPop').hidden) $('indPopX')?.click();
       else if (!$('vhist').hidden) $('vhistx')?.click();
       else if (!$('focus').hidden) closeFocus();
       else if (sel != null) $('cardx')?.click();
@@ -12927,6 +13273,600 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
     if (medWrap) medWrap.dataset.playing = String(!!playing);
     syncScaleBtns();
   }, 250);
+})();
+/* ---------- И3: Live indicators read purely from S — Era, Society Compass & Smoldering Embers ---------- */
+// Pure observer layer: reads S and RC without mutating S or calling rnd(S). No invented percentages.
+(() => {
+  const STAGE_RANK = { hot: 3, warm: 2, low: 1 };
+  const STAGE_LABEL = { hot: 'на грани', warm: 'разгорается', low: 'тлеет' };
+  const STAGE_CLS = { hot: 'st-hot', warm: 'st-warm', low: 'st-low' };
+  const POP_TITLES = { era: 'Эпоха острова', compass: 'Компас уклада', embers: 'Тлеющие угли' };
+
+  let openKind = null; // 'era' | 'compass' | 'embers' | null
+  let emberTab = 'now'; // 'now' | 'done'
+  let compassHits = [];
+  let indKey = '';
+
+  // Pure UI observation log of embers per world seed (for «вспыхнуло / угасло» outcomes)
+  let trackSeed = null, trackTick = -1;
+  let activeTracked = new Map(); // id -> ember snapshot
+  let outcomes = []; // [{ id, title, where, outcome: 'flared'|'faded', why, t, evId, x, y, aId, gId }]
+
+  function resetTrack(seed) {
+    trackSeed = seed; trackTick = -1;
+    activeTracked = new Map();
+    outcomes = [];
+  }
+
+  function focusWorldPoint(x, y, z, aId, gId) {
+    if (x != null && y != null) {
+      const zz = Math.max(z || 2.1, 1.8);
+      vt = { x, y, z: zz };
+      if (!V3.on && $('camZoom')) $('camZoom').value = Math.round(100 * Math.log(zz) / Math.log(5));
+      if (typeof fly3D === 'function' && V3.on) fly3D(x, y);
+    }
+    if (aId && S._a.has(aId)) {
+      sel = aId; follow = false; followVillage = null; directed = null;
+      card();
+    } else if (gId && S._g.has(gId)) {
+      const g = S._g.get(gId);
+      if (g && g.leader && S._a.has(g.leader)) {
+        sel = g.leader; follow = false; followVillage = null; directed = null;
+        card();
+      }
+    }
+    closePop();
+  }
+
+  /* ----- 1. Era computation strictly mirroring engine era(S) in 63-yearly.js ----- */
+  function formingEra(W0) {
+    const st = W0.stats || {}, p = W0.eraStats || {}, evc = W0.evc || {}, pe = W0.eraEvc || {};
+    const nG = Math.max(1, (W0.groups || []).length / 7);
+    const d = k => ((st[k] || 0) - (p[k] || 0)) / nG;
+    const c = ty => (evc[ty] || 0) - (pe[ty] || 0);
+    const t0 = Math.floor(W0.tick / 3600) * 3600;
+    const raw = k => Math.max(0, (st[k] || 0) - (p[k] || 0));
+    const list = [
+      {
+        name: 'Эпоха войн',
+        score: d('wars') * 3 + d('conquests') * 4 + d('revolts') * 3 + d('raids'),
+        why: [raw('wars') ? `походов: ${raw('wars')}` : '', raw('conquests') ? `завоеваний: ${raw('conquests')}` : '', raw('revolts') ? `восстаний: ${raw('revolts')}` : '', raw('raids') ? `набегов: ${raw('raids')}` : ''].filter(Boolean).join(', ')
+      },
+      {
+        name: 'Эпоха торговли',
+        score: d('trades') / 10 + c('route') * 1.2,
+        why: [raw('trades') ? `сделок: ${raw('trades')}` : '', c('route') ? `новых путей: ${c('route')}` : ''].filter(Boolean).join(', ')
+      },
+      {
+        name: 'Мор',
+        score: c('plague') * 5,
+        why: c('plague') ? `вспышек мора: ${c('plague')}` : ''
+      },
+      {
+        name: 'Смута',
+        score: d('coups') * 2 + d('schisms') * 1.2 + c('crisis') * 2 / nG,
+        why: [raw('coups') ? `переворотов: ${raw('coups')}` : '', raw('schisms') ? `расколов: ${raw('schisms')}` : '', c('crisis') ? `кризисов: ${c('crisis')}` : ''].filter(Boolean).join(', ')
+      },
+      {
+        name: 'Время строителей',
+        score: Math.min(14, (c('settle') + c('tech') + c('milestone') * 0.3) / nG) * (t0 === 0 ? 1.5 : 0.8),
+        why: [c('settle') ? `новых поселений: ${c('settle')}` : '', c('tech') ? `открытий и ремёсел: ${c('tech')}` : ''].filter(Boolean).join(', ')
+      },
+      {
+        name: 'Время веры и законов',
+        score: (c('faith') * 3 + c('law') * 3) / Math.sqrt(nG),
+        why: [c('faith') ? `событий веры: ${c('faith')}` : '', c('law') ? `законов и обычаев: ${c('law')}` : ''].filter(Boolean).join(', ')
+      },
+      {
+        name: 'Голодные годы',
+        score: c('famine') * 3 / nG,
+        why: c('famine') ? `голодных зим: ${c('famine')}` : ''
+      }
+    ].sort((a, b) => b.score - a.score);
+    const top = list[0], second = list[1];
+    const name = top.score >= 3 ? top.name : 'Тихие годы';
+    const y0 = Math.floor(t0 / 360), yNow = Math.floor(W0.tick / 360);
+    return { name, top, second, y0, yEnd: y0 + 9, remY: Math.max(1, y0 + 10 - yNow) };
+  }
+
+  function pastEras(W0) {
+    const byId = new Map(), now = clockNow();
+    for (const e of W0.events || []) if (e && e.type === 'era' && SIM.eventTime(e) <= now) byId.set(e.id, e);
+    for (const e of Object.values(W0.evArch || {})) if (e && e.type === 'era' && SIM.eventTime(e) <= now) byId.set(e.id, e);
+    return [...byId.values()].sort((a, b) => SIM.eventTime(b) - SIM.eventTime(a) || b.id - a.id);
+  }
+
+  function eraShortTitle(e) {
+    if (!e || !e.text) return '';
+    const m = e.text.match(/:\s*(.+)$/);
+    if (!m) return e.text;
+    const s = m[1].trim();
+    return s[0].toUpperCase() + s.slice(1);
+  }
+
+  /* ----- 2. Smoldering embers scanner strictly from S ----- */
+  function scanEmbers(W0) {
+    const out = [];
+    const activeWarPairs = new Set();
+    for (const w of W0.wars || []) activeWarPairs.add(SIM.key(w.att, w.def));
+
+    // A. Brewing war / border enmity
+    for (const [kStr, h] of Object.entries(W0.hostility || {})) {
+      if (h < 0.36 || activeWarPairs.has(kStr)) continue;
+      const [id1, id2] = kStr.split('|').map(Number);
+      const A = W0._g.get(id1), B = W0._g.get(id2);
+      if (!A || !B || A.dead || B.dead || !A.home || !B.home) continue;
+      const stage = h >= 0.72 ? 'hot' : h >= 0.52 ? 'warm' : 'low';
+      const des = (A.mem || []).find(m => m.other === B.id && /осквернение/.test(m.what || '')) ||
+                  (B.mem || []).find(m => m.other === A.id && /осквернение/.test(m.what || ''));
+      const diffFaith = A.faith && B.faith && A.faith !== B.faith;
+      const whyParts = [SIM.hostWord ? SIM.hostWord(h) : 'враждуют'];
+      if (des) whyParts.push('помнят осквернение святыни');
+      else if (diffFaith) whyParts.push('разные веры');
+      out.push({
+        id: `war:${kStr}`, kind: 'war', stage, score: h * 10 + (des ? 2 : 0),
+        title: stage === 'hot' ? `На грани войны: «${A.name}» и «${B.name}»` : `Вражда между «${A.name}» и «${B.name}»`,
+        where: `«${A.name}» ↔ «${B.name}»`,
+        why: whyParts.join('; '),
+        x: (A.home.x + B.home.x) * 0.5, y: (A.home.y + B.home.y) * 0.5, z: 1.7,
+        gs: [A.id, B.id], who: [A.leader, B.leader].filter(Boolean), aId: A.leader, gId: A.id,
+        matchTypes: ['war', 'battle', 'conquest', 'raid', 'conflict']
+      });
+    }
+
+    // B. Village-level crises: revolt/coup, famine/thirst/plague, priest vs leader, debt bondage, crowding split
+    for (const g of W0.groups || []) {
+      if (g.dead || !g.home) continue;
+      const mem = g.members.map(id => W0._a.get(id)).filter(Boolean);
+      const n = mem.length;
+      if (n < 4) continue;
+      const L = W0._a.get(g.leader);
+
+      // B1. Discontent / plot against leader
+      if (n >= 5 && L) {
+        const angry = mem.filter(a => a !== L && (a.res || 0) > 0.55);
+        const plotter = mem.filter(a => a !== L).sort((a, b) => ((b.intr || 0) * 2 + (b.res || 0)) - ((a.intr || 0) * 2 + (a.res || 0)))[0];
+        const share = angry.length / Math.max(1, n - 1);
+        const intr = plotter ? (plotter.intr || 0) : 0;
+        let stage = null;
+        if ((intr >= 4 && share >= 0.22) || (share >= 0.45 && g.legit < 0.45)) stage = 'hot';
+        else if ((intr >= 3 && share >= 0.14) || share >= 0.30) stage = 'warm';
+        else if ((intr >= 2.5 && g.legit < 0.65) || (share >= 0.20 && g.legit < 0.58)) stage = 'low';
+        if (stage) {
+          const reasons = plotter && SIM.resWhy ? SIM.resWhy(W0, plotter).slice(0, 2).map(w => w[0]) : [];
+          const legitW = SIM.word ? SIM.word('legit', g.legit, null, true) : '';
+          const why = [
+            intr >= 2 && plotter ? `${plotter.name} плетёт интриги` : `недовольных в деревне: ${angry.length} из ${n}`,
+            reasons.length ? reasons.join('; ') : (legitW ? `к власти: ${legitW}` : '')
+          ].filter(Boolean).join(' · ');
+          out.push({
+            id: `coup:${g.id}`, kind: 'coup', stage, score: (STAGE_RANK[stage] * 3) + share * 4 + intr,
+            title: stage === 'hot' ? `В «${g.name}» зреет переворот` : `В «${g.name}» копится обида на вождя`,
+            where: `«${g.name}»`, why,
+            x: plotter ? plotter.x : g.home.x, y: plotter ? plotter.y : g.home.y, z: 2.3,
+            gs: [g.id], who: [plotter?.id, L.id].filter(Boolean), aId: plotter ? plotter.id : L.id, gId: g.id,
+            matchTypes: ['coup', 'revolt', 'schism', 'law']
+          });
+        }
+      }
+
+      // B2. Thirst, plague, famine, dirty water
+      if (g.thirst || !g.wsrc) {
+        out.push({
+          id: `water:${g.id}`, kind: 'water', stage: 'hot', score: 11,
+          title: `«${g.name}» осталась без воды`,
+          where: `«${g.name}»`, why: 'источник пересох или недоступен — люди слабеют и могут уйти',
+          x: g.home.x, y: g.home.y, z: 2.3, gs: [g.id], who: L ? [L.id] : [], aId: g.leader, gId: g.id,
+          matchTypes: ['crisis', 'famine', 'death']
+        });
+      } else if ((g.dirty || 0) > 0.45) {
+        out.push({
+          id: `water:${g.id}`, kind: 'water', stage: 'low', score: 4.5,
+          title: `В «${g.name}» портится вода`,
+          where: `«${g.name}»`, why: 'люди чаще болеют, деревне нужен чистый колодец',
+          x: g.home.x, y: g.home.y, z: 2.2, gs: [g.id], who: L ? [L.id] : [], aId: g.leader, gId: g.id,
+          matchTypes: ['plague', 'crisis']
+        });
+      }
+      if ((g.sick || 0) > 0) {
+        out.push({
+          id: `plague:${g.id}`, kind: 'plague', stage: 'hot', score: 12,
+          title: `В «${g.name}» идёт мор`,
+          where: `«${g.name}»`, why: 'болезнь косит деревню и может перекинуться на соседей',
+          x: g.home.x, y: g.home.y, z: 2.2, gs: [g.id], who: L ? [L.id] : [], aId: g.leader, gId: g.id,
+          matchTypes: ['plague']
+        });
+      }
+      const foodPer = (g.treasury || 0) / Math.max(1, n);
+      if (foodPer < 2.2) {
+        const stage = foodPer < 1.1 ? 'hot' : 'warm';
+        out.push({
+          id: `famine:${g.id}`, kind: 'famine', stage, score: stage === 'hot' ? 10.5 : 7.2,
+          title: stage === 'hot' ? `«${g.name}» на грани голода` : `В «${g.name}» тают запасы еды`,
+          where: `«${g.name}»`, why: `в амбаре осталось около ${Math.round(g.treasury || 0)} мер еды на ${n} чел.`,
+          x: g.home.x, y: g.home.y, z: 2.2, gs: [g.id], who: L ? [L.id] : [], aId: g.leader, gId: g.id,
+          matchTypes: ['famine', 'crisis', 'aid']
+        });
+      }
+
+      // B3. Priest vs ruler tension in zealous/fanatic faith
+      const f = g.faith && W0.faiths && W0.faiths[g.faith];
+      const P = mem.find(m => m.job === 'pray' && m !== L);
+      if (f && P && L && (f.zeal === 'fanatic' || f.zeal === 'zealous')) {
+        const cruel = g.tyr && g.tyr.L === L.id && W0.tick - g.tyr.t < 360 * 5;
+        const godless = (L.piety || 0) < 0.35 || L.faith !== g.faith;
+        if (cruel || godless || f.zeal === 'fanatic') {
+          const stage = f.zeal === 'fanatic' && (cruel || godless) ? 'hot' : f.zeal === 'fanatic' ? 'warm' : 'warm';
+          const reason = cruel ? 'вождь брал хлеб у голодных' : L.faith !== g.faith ? 'вождь держится чужой веры' : godless ? 'вождь холоден к вере' : 'слово жреца выше слова вождя';
+          out.push({
+            id: `priest:${g.id}`, kind: 'priest', stage, score: stage === 'hot' ? 9.5 : 6.5,
+            title: f.zeal === 'fanatic' ? `Жрец ${P.name} теснит вождя в «${g.name}»` : `Жрец ${P.name} недоволен вождём «${g.name}»`,
+            where: `«${g.name}»`, why: `${f.name} (${SIM.FAITH_CHAR.zeal.words[f.zeal]}): ${reason}`,
+            x: P.x, y: P.y, z: 2.4, gs: [g.id], who: [P.id, L.id], aId: P.id, gId: g.id,
+            matchTypes: ['faith', 'coup']
+          });
+        }
+      }
+
+      // B4. Debt bondage unrest
+      if (g.coin) {
+        const bonded = mem.filter(m => m.bond);
+        if (bonded.length >= 2) {
+          const stage = bonded.length >= 4 || bonded.length / n >= 0.25 ? 'warm' : 'low';
+          out.push({
+            id: `debt:${g.id}`, kind: 'debt', stage, score: stage === 'warm' ? 6.2 : 3.8,
+            title: `В «${g.name}» растёт кабала`,
+            where: `«${g.name}»`, why: `в кабале ${bonded.length} чел. — возможен бунт должников или списание долгов`,
+            x: g.home.x, y: g.home.y, z: 2.2, gs: [g.id], who: [bonded[0].id], aId: bonded[0].id, gId: g.id,
+            matchTypes: ['revolt', 'law', 'debt']
+          });
+        }
+      }
+
+      // B5. Crowding split
+      if (g.room !== undefined && g.room < 0.30 && n >= 16) {
+        const stage = g.room < 0.16 ? 'warm' : 'low';
+        out.push({
+          id: `split:${g.id}`, kind: 'split', stage, score: stage === 'warm' ? 5.8 : 3.4,
+          title: `«${g.name}» тесно — зреет выдел`,
+          where: `«${g.name}»`, why: `${SIM.word ? SIM.word('room', g.room, null, true) : 'земли не хватает'}: часть семей может уйти строить новую деревню`,
+          x: g.home.x, y: g.home.y, z: 2.0, gs: [g.id], who: L ? [L.id] : [], aId: g.leader, gId: g.id,
+          matchTypes: ['schism', 'settle']
+        });
+      }
+    }
+
+    // C. Personal blood feuds (a.feud)
+    const feuds = W0.agents.filter(a => a.feud && !a.feud.done).slice(0, 4);
+    for (const a of feuds) {
+      const g = a.group && W0._g.get(a.group);
+      out.push({
+        id: `feud:${a.id}`, kind: 'feud', stage: 'warm', score: 6.0,
+        title: `${a.name} ждёт мести`,
+        where: g ? `«${g.name}»` : 'в пути',
+        why: `за ${a.feud.rel} ${a.feud.v}: цель — ${a.feud.personal ? a.feud.Lname : `«${a.feud.gname}»`}`,
+        x: a.x, y: a.y, z: 2.5, gs: g ? [g.id] : [], who: [a.id], aId: a.id, gId: g ? g.id : null,
+        matchTypes: ['feud', 'coup', 'conflict', 'war', 'death']
+      });
+    }
+
+    out.sort((a, b) => STAGE_RANK[b.stage] - STAGE_RANK[a.stage] || b.score - a.score);
+    return out.slice(0, 14);
+  }
+
+  function syncEmberOutcomes(W0, current) {
+    if (trackSeed !== W0.seed || W0.tick < trackTick) resetTrack(W0.seed);
+    const curIds = new Set(current.map(e => e.id));
+    const recentEvs = visibleEvents();
+
+    // Check embers that left the active list: did they flare into a real event or fade away?
+    for (const [id, prev] of activeTracked.entries()) {
+      if (curIds.has(id)) continue;
+      activeTracked.delete(id);
+      const hit = recentEvs.find(ev => {
+        if (ev.t < prev.since - 30) return false;
+        if (!prev.matchTypes.includes(ev.type)) return false;
+        const gHit = (ev.gs || []).some(gid => prev.gs.includes(gid));
+        const wHit = (ev.who || []).some(aid => prev.who.includes(aid));
+        return gHit || wHit;
+      });
+      if (hit) {
+        outcomes.unshift({
+          id: `${id}@${hit.id}`, title: prev.title, where: prev.where,
+          outcome: 'flared', why: hit.text, t: hit.t, evId: hit.id,
+          x: hit.x ?? prev.x, y: hit.y ?? prev.y, aId: prev.aId, gId: prev.gId
+        });
+      } else {
+        const calmWhy = prev.kind === 'war' ? 'вражда остыла без похода'
+          : prev.kind === 'famine' ? 'амбар пополнен, угроза голода отступила'
+          : prev.kind === 'water' ? 'водоснабжение наладилось'
+          : prev.kind === 'plague' ? 'мор утих'
+          : prev.kind === 'coup' ? 'недовольство улеглось или власть сменилась мирно'
+          : prev.kind === 'priest' ? 'спор жреца и вождя утих'
+          : 'напряжение сошло на нет';
+        outcomes.unshift({
+          id: `${id}@fade@${W0.tick}`, title: prev.title, where: prev.where,
+          outcome: 'faded', why: calmWhy, t: W0.tick, evId: null,
+          x: prev.x, y: prev.y, aId: prev.aId, gId: prev.gId
+        });
+      }
+      if (outcomes.length > 18) outcomes.pop();
+    }
+
+    // Seed initial outcomes from recent chronicle flares when opening an already mature world
+    if (trackTick < 0 && outcomes.length === 0) {
+      const FLARE_TYPES = new Set(['war', 'battle', 'coup', 'revolt', 'schism', 'famine', 'plague', 'feud']);
+      const recentFlares = recentEvs.filter(e => FLARE_TYPES.has(e.type)).slice(0, 6);
+      for (const ev of recentFlares) {
+        outcomes.push({
+          id: `seed@${ev.id}`, title: ev.text, where: `г.${Math.floor(ev.t / 360)}`,
+          outcome: 'flared', why: ev.why || 'вспыхнуло в летописи острова', t: ev.t, evId: ev.id,
+          x: ev.x, y: ev.y, aId: (ev.who || [])[0] || null, gId: (ev.gs || [])[0] || null
+        });
+      }
+    }
+
+    for (const e of current) {
+      const prev = activeTracked.get(e.id);
+      activeTracked.set(e.id, Object.assign({}, e, { since: prev ? prev.since : W0.tick }));
+    }
+    trackTick = W0.tick;
+  }
+
+  /* ----- 3. Society Compass mini SVG & interactive popover canvas ----- */
+  function drawMiniCompass(W0) {
+    const svg = $('indCompassMini'); if (!svg) return;
+    const gs = (W0.groups || []).filter(g => g.home && !g.dead && RC.get(g.id));
+    const dots = gs.map(g => {
+      const r = RC.get(g.id);
+      const cx = (2.5 + r.c * 15).toFixed(1), cy = (17.5 - r.b * 15).toFixed(1);
+      const rad = g.members.length >= 20 ? 2.1 : 1.5;
+      return `<circle cx="${cx}" cy="${cy}" r="${rad}" fill="${hueC(g.hue, .95)}"/>`;
+    }).join('');
+    svg.innerHTML = `<line x1="10" y1="2" x2="10" y2="18" stroke="rgba(218,178,106,.35)" stroke-width="0.9"/><line x1="2" y1="10" x2="18" y2="10" stroke="rgba(218,178,106,.35)" stroke-width="0.9"/>${dots}`;
+    const cnt = $('indCompassCnt');
+    if (cnt) cnt.textContent = String(gs.length);
+  }
+
+  function drawPopoverCompass(W0) {
+    const box = $('indCompBox'), cv = $('indCompCv');
+    if (!box || !cv || !box.clientWidth) return;
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const W = Math.round(box.clientWidth * dpr), H = Math.round(box.clientHeight * dpr);
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const x = cv.getContext('2d');
+    x.clearRect(0, 0, W, H);
+    const L = 20 * dpr, Rm = 12 * dpr, T = 12 * dpr, B = 24 * dpr, pw = W - L - Rm, ph = H - T - B;
+    const X = v => L + v * pw, Y = v => T + (1 - v) * ph;
+
+    // Subtle quadrant tints & brass crosshairs
+    x.fillStyle = 'rgba(201,163,97,.05)';
+    x.fillRect(X(0), Y(1), pw / 2, ph / 2);
+    x.fillRect(X(.5), Y(.5), pw / 2, ph / 2);
+    x.strokeStyle = 'rgba(218,178,106,.28)'; x.lineWidth = 1 * dpr;
+    x.strokeRect(X(0), Y(1), pw, ph);
+    x.setLineDash([3 * dpr, 4 * dpr]);
+    x.beginPath(); x.moveTo(X(.5), Y(1)); x.lineTo(X(.5), Y(0)); x.moveTo(X(0), Y(.5)); x.lineTo(X(1), Y(.5)); x.stroke();
+    x.setLineDash([]);
+
+    x.font = `500 ${10.5 * dpr}px Inter, system-ui, sans-serif`; x.fillStyle = 'rgba(182,170,149,.82)';
+    x.textAlign = 'left'; x.fillText('торговые общины', X(0) + 6 * dpr, Y(1) + 14 * dpr); x.fillText('воинские братства', X(0) + 6 * dpr, Y(0) - 7 * dpr);
+    x.textAlign = 'right'; x.fillText('олигархии и княжества', X(1) - 6 * dpr, Y(1) + 14 * dpr); x.fillText('деспотии и державы', X(1) - 6 * dpr, Y(0) - 7 * dpr);
+    x.textAlign = 'center'; x.font = `${10 * dpr}px Inter, system-ui, sans-serif`;
+    x.fillText('власть у многих  ←  →  власть у немногих', X(.5), H - 6 * dpr);
+    x.save(); x.translate(10 * dpr, Y(.5)); x.rotate(-Math.PI / 2); x.fillText('сила  ←  →  торговля', 0, 0); x.restore();
+
+    const gs = (W0.groups || []).filter(g => g.home && !g.dead && RC.get(g.id)).sort((a, b) => a.members.length - b.members.length);
+    compassHits = [];
+    // Trails (g.rhist) fading from past to present
+    for (const g of gs) {
+      const r = RC.get(g.id), tr = (g.rhist || []).concat([[r.c, r.b]]);
+      if (tr.length < 2) continue;
+      for (let i = 1; i < tr.length; i++) {
+        const a = 0.14 + 0.62 * (i / (tr.length - 1));
+        x.strokeStyle = hueC(g.hue, a);
+        x.lineWidth = (0.9 + 1.1 * (i / (tr.length - 1))) * dpr;
+        x.beginPath(); x.moveTo(X(tr[i - 1][0]), Y(tr[i - 1][1])); x.lineTo(X(tr[i][0]), Y(tr[i][1])); x.stroke();
+      }
+    }
+    const placed = [];
+    for (const g of gs.slice().reverse()) {
+      const r = RC.get(g.id), px = X(r.c), py = Y(r.b), rad = (3.8 + 1.7 * Math.sqrt(g.members.length)) * dpr;
+      x.beginPath(); x.arc(px, py, rad, 0, 7); x.fillStyle = hueC(g.hue, .92); x.fill();
+      x.strokeStyle = '#0d1521'; x.lineWidth = 1.4 * dpr; x.stroke();
+      if (g.faith && W0.faiths && W0.faiths[g.faith]) {
+        x.setLineDash([2 * dpr, 2 * dpr]); x.strokeStyle = hueC(W0.faiths[g.faith].hue, .9);
+        x.beginPath(); x.arc(px, py, rad + 3 * dpr, 0, 7); x.stroke(); x.setLineDash([]);
+      }
+      compassHits.push({ x: px, y: py, r: rad + 6 * dpr, g, regime: r });
+      x.font = `600 ${10.5 * dpr}px "Source Serif 4", Georgia, serif`;
+      const tw = x.measureText(g.name).width;
+      let lx = px + rad + 5 * dpr, align = 'left';
+      if (lx + tw > W - 6 * dpr) { lx = px - rad - 5 * dpr; align = 'right'; }
+      const left = align === 'left' ? lx : lx - tw;
+      if (placed.some(p => left < p.x + p.w + 3 * dpr && left + tw + 3 * dpr > p.x && Math.abs(p.y - py) < 15 * dpr)) continue;
+      placed.push({ x: left, y: py, w: tw });
+      x.textAlign = align; x.lineJoin = 'round';
+      x.strokeStyle = 'rgba(9,16,26,.92)'; x.lineWidth = 3 * dpr; x.strokeText(g.name, lx, py + 3.5 * dpr);
+      x.fillStyle = '#f5eee2'; x.fillText(g.name, lx, py + 3.5 * dpr);
+    }
+    if (!gs.length) {
+      x.textAlign = 'center'; x.fillStyle = 'rgba(182,170,149,.8)'; x.font = `${12 * dpr}px Inter, system-ui, sans-serif`;
+      x.fillText('Оседлых деревень пока нет', X(.5), Y(.5));
+    }
+  }
+
+  /* ----- 4. Popover renderers ----- */
+  function renderPopover(W0, eraInfo, embers) {
+    const pop = $('indPop'), body = $('indPopBody'), title = $('indPopTitle');
+    if (!pop || !body || !openKind) return;
+    title.textContent = POP_TITLES[openKind] || '';
+    if (openKind === 'era') {
+      const past = pastEras(W0), last = past[0];
+      const nextHint = eraInfo.second && eraInfo.second.score >= 2.5 && eraInfo.second.name !== eraInfo.name
+        ? `<p class="ind-sub">Рядом складывается: <b>${esc(eraInfo.second.name.toLowerCase())}</b>${eraInfo.second.why ? ` (${esc(eraInfo.second.why)})` : ''}.</p>` : '';
+      body.innerHTML = `<div class="ind-card">
+          <h4>Складывается: ${esc(eraInfo.name)}</h4>
+          <p class="ind-sub">Годы ${eraInfo.y0}–${eraInfo.yEnd} · до итога десятилетия ${eraInfo.remY} ${eraInfo.remY === 1 ? 'год' : eraInfo.remY < 5 ? 'года' : 'лет'}</p>
+          <p>${eraInfo.top.why ? esc(eraInfo.top.why[0].toUpperCase() + eraInfo.top.why.slice(1)) + '.' : 'Крупных переломов за это десятилетие пока мало.'}</p>
+          ${nextHint}
+        </div>
+        ${last ? `<div class="ind-card">
+          <h4>Прошлая эпоха: ${esc(eraShortTitle(last))}</h4>
+          <p class="ind-sub">${esc(last.text)}</p>
+          ${last.why ? `<p>${esc(last.why.replace(/\d+\.\d{2,}/g, m => String(Math.round(+m))))}</p>` : ''}
+          <button type="button" class="evlink" data-ev="${last.id}">Открыть в хронике ↗</button>
+        </div>` : '<p class="empty">Первое десятилетие ещё не завершилось — итог подведётся в год 10.</p>'}
+        ${past.length > 1 ? `<p class="ind-sub"><b>Прошлые десятилетия</b></p><ul class="vh-turns">${past.slice(1, 10).map(e => `<li><button type="button" class="evlink" data-ev="${e.id}">${esc(e.text)}</button></li>`).join('')}</ul>` : ''}`;
+    } else if (openKind === 'compass') {
+      const gs = (W0.groups || []).filter(g => g.home && !g.dead && RC.get(g.id)).sort((a, b) => b.members.length - a.members.length);
+      const driftTxt = g => {
+        const r = RC.get(g.id), tr = g.rhist || [];
+        if (g.rcand && g.rcand !== g.rtype) return `→ ${g.rcand.toLowerCase()}`;
+        if (tr.length < 3) return '';
+        const dc = r.c - tr[0][0], db = r.b - tr[0][1];
+        if (Math.abs(dc) < 0.08 && Math.abs(db) < 0.08) return '';
+        return Math.abs(dc) >= Math.abs(db) ? (dc > 0 ? 'к единоличию' : 'к совету') : (db > 0 ? 'к торговле' : 'к силе');
+      };
+      body.innerHTML = `<div class="comp-box" id="indCompBox"><canvas id="indCompCv" aria-label="Компас уклада деревень"></canvas></div>
+        <p class="comp-tip" id="indCompTip">Нажмите на точку или деревню ниже, чтобы перейти к ней на карте.</p>
+        ${gs.length ? `<ul class="comp-list">${gs.map(g => {
+          const r = RC.get(g.id), dr = driftTxt(g);
+          return `<li class="comp-row"><button type="button" class="comp-go" data-ind-village="${g.id}"><i style="background:${hueC(g.hue)}"></i><span><b>${esc(g.name)}</b></span><small>${esc(r.type.toLowerCase())}${dr ? ` · ${esc(dr)}` : ''}</small></button><button type="button" class="evlink" data-vh="${g.id}" title="История деревни">история</button></li>`;
+        }).join('')}</ul>` : '<p class="empty">Оседлых деревень пока нет.</p>'}`;
+      drawPopoverCompass(W0);
+      const cv = $('indCompCv'), tip = $('indCompTip');
+      if (cv) {
+        const hitAt = ev => {
+          const rect = cv.getBoundingClientRect(), dpr = cv.width / Math.max(1, rect.width);
+          const mx = (ev.clientX - rect.left) * dpr, my = (ev.clientY - rect.top) * dpr;
+          return compassHits.filter(h => Math.hypot(h.x - mx, h.y - my) <= h.r).sort((a, b) => a.r - b.r)[0] || null;
+        };
+        cv.onpointermove = ev => {
+          const h = hitAt(ev);
+          if (tip) tip.textContent = h ? `«${h.g.name}» — ${h.regime.type.toLowerCase()} (${h.g.members.length} чел.)` : 'Нажмите на точку или деревню ниже, чтобы перейти к ней на карте.';
+        };
+        cv.onpointerdown = ev => {
+          const h = hitAt(ev);
+          if (h && h.g.home) focusWorldPoint(h.g.home.x, h.g.home.y, 2.2, h.g.leader, h.g.id);
+        };
+      }
+    } else if (openKind === 'embers') {
+      const tabs = `<div class="ind-tabs" role="tablist">
+        <button type="button" data-ember-tab="now" class="${emberTab === 'now' ? 'on' : ''}" role="tab" aria-selected="${emberTab === 'now'}">Сейчас (${embers.length})</button>
+        <button type="button" data-ember-tab="done" class="${emberTab === 'done' ? 'on' : ''}" role="tab" aria-selected="${emberTab === 'done'}">Исходы (${outcomes.length})</button>
+      </div>`;
+      if (emberTab === 'now') {
+        body.innerHTML = tabs + (embers.length
+          ? `<ul class="ember-list">${embers.map((e, i) => `<li><button type="button" class="ember-item" data-ember-go="${i}">
+              <span class="ember-top"><strong>${esc(e.title)}</strong><span class="ember-tag ${STAGE_CLS[e.stage]}">${STAGE_LABEL[e.stage]}</span></span>
+              <span class="ember-why">${esc(e.why)}</span>
+            </button></li>`).join('')}</ul>`
+          : '<p class="empty">Сейчас на острове спокойно: очагов вражды, голода и бунта не видно.</p>');
+      } else {
+        body.innerHTML = tabs + (outcomes.length
+          ? `<ul class="ember-list">${outcomes.map((o, i) => `<li><button type="button" class="ember-item" ${o.evId ? `data-ev="${o.evId}"` : `data-outcome-go="${i}"`}>
+              <span class="ember-top"><strong>${esc(o.title)}</strong><span class="ember-tag ${o.outcome === 'flared' ? 'st-flared' : 'st-faded'}">${o.outcome === 'flared' ? 'вспыхнуло' : 'угасло'}</span></span>
+              <span class="ember-why">г.${Math.floor((o.t || 0) / 360)} · ${esc(o.why)}</span>
+            </button></li>`).join('')}</ul>`
+          : '<p class="empty">Исходов пока нет: наблюдайте за очагами — здесь появится, что вспыхнуло, а что угасло.</p>');
+      }
+    }
+  }
+
+  let lastEmbers = [];
+  function updateLiveIndicators(force) {
+    if (!S || !$('indBar')) return;
+    const k = `${S.seed}:${Math.floor(S.tick / 15)}:${S.evId || 0}:${S.groups.length}:${openKind || ''}:${emberTab}`;
+    if (!force && k === indKey) return;
+    indKey = k;
+
+    const eraInfo = formingEra(S);
+    const past = pastEras(S);
+    const curEraLabel = past.length ? eraShortTitle(past[0]) : eraInfo.name;
+    const eraNameEl = $('indEraName'), eraNextEl = $('indEraNext');
+    if (eraNameEl) eraNameEl.textContent = curEraLabel;
+    if (eraNextEl) eraNextEl.textContent = past.length && eraInfo.name !== curEraLabel ? `→ ${eraInfo.name.toLowerCase()}` : '';
+
+    drawMiniCompass(S);
+
+    const embers = scanEmbers(S);
+    syncEmberOutcomes(S, embers);
+    lastEmbers = embers;
+
+    const embBtn = $('indEmbersBtn'), embCnt = $('indEmbersCnt');
+    if (embCnt) embCnt.textContent = String(embers.length);
+    if (embBtn) {
+      const heat = embers.some(e => e.stage === 'hot') ? 'hot' : embers.some(e => e.stage === 'warm') ? 'warm' : 'calm';
+      embBtn.dataset.heat = heat;
+    }
+
+    if (openKind) renderPopover(S, eraInfo, embers);
+  }
+
+  function closePop() {
+    openKind = null;
+    const pop = $('indPop');
+    if (pop) pop.hidden = true;
+    for (const b of document.querySelectorAll('#indBar [data-ind]')) {
+      b.classList.remove('on');
+      b.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  function togglePop(kind) {
+    if (openKind === kind) { closePop(); return; }
+    openKind = kind;
+    const pop = $('indPop');
+    if (pop) pop.hidden = false;
+    for (const b of document.querySelectorAll('#indBar [data-ind]')) {
+      const on = b.dataset.ind === kind;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-expanded', String(on));
+    }
+    updateLiveIndicators(true);
+  }
+
+  for (const b of document.querySelectorAll('#indBar [data-ind]')) {
+    b.addEventListener('click', ev => { ev.stopPropagation(); togglePop(b.dataset.ind); });
+  }
+  $('indPopX')?.addEventListener('click', closePop);
+
+  $('indPopBody')?.addEventListener('click', ev => {
+    const tabBtn = ev.target.closest && ev.target.closest('[data-ember-tab]');
+    if (tabBtn) { emberTab = tabBtn.dataset.emberTab; updateLiveIndicators(true); return; }
+    const vBtn = ev.target.closest && ev.target.closest('[data-ind-village]');
+    if (vBtn) {
+      const g = S._g.get(+vBtn.dataset.indVillage);
+      if (g && g.home) focusWorldPoint(g.home.x, g.home.y, 2.2, g.leader, g.id);
+      return;
+    }
+    const eBtn = ev.target.closest && ev.target.closest('[data-ember-go]');
+    if (eBtn) {
+      const e = lastEmbers[+eBtn.dataset.emberGo];
+      if (e) focusWorldPoint(e.x, e.y, e.z, e.aId, e.gId);
+      return;
+    }
+    const oBtn = ev.target.closest && ev.target.closest('[data-outcome-go]');
+    if (oBtn) {
+      const o = outcomes[+oBtn.dataset.outcomeGo];
+      if (o) focusWorldPoint(o.x, o.y, 2.1, o.aId, o.gId);
+      return;
+    }
+    if (ev.target.closest && (ev.target.closest('[data-ev]') || ev.target.closest('[data-vh]'))) closePop();
+  });
+
+  document.addEventListener('click', ev => {
+    if (!openKind) return;
+    if (ev.target.closest && (ev.target.closest('#indPop') || ev.target.closest('#indBar'))) return;
+    closePop();
+  });
+  window.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && openKind) closePop();
+  });
+
+  window.__updateLiveIndicators = updateLiveIndicators;
+  setInterval(() => updateLiveIndicators(false), 600);
 })();
 }
 

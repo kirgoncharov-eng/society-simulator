@@ -6,7 +6,7 @@ function gathering(S, kind, x, y, days, gid) {
 }
 function cemeteryOf(S, g) {
   if (g.cemetery) return g.cemetery;
-  const p = specialSpot(S, g, 'cemetery'); if (!p) return null;
+  const p = placeBy(S, g, 'cemetery'); if (!p) return null;
   g.cemetery = { x: p.x, y: p.y, graves: 0 };
   log(S, 'rite', `У «${g.name}» появляется кладбище`, p.x, p.y, g.hue, { rite: 'cemetery', why: 'умерших теперь хоронят в одном месте, на окраине деревни, в стороне от улицы', gs: [g.id] });
   return g.cemetery;

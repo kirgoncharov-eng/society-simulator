@@ -83,6 +83,7 @@
     else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') toggleClean();
     else if (e.key === 'Escape') {
       if (document.body.classList.contains('clean-hud')) toggleClean();
+      else if ($('indPop') && !$('indPop').hidden) $('indPopX')?.click();
       else if (!$('vhist').hidden) $('vhistx')?.click();
       else if (!$('focus').hidden) closeFocus();
       else if (sel != null) $('cardx')?.click();

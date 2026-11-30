@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm43', date: '2026-11-30', note: 'зерно и пиво: пиво к пиру, свадьбе, тризне и помочам, пивоварни и пивовары, хмельные драки' };
+const MODEL = { v: 'm44', date: '2026-11-30', note: 'зерно и пиво: пиво к пиру, свадьбе, тризне и помочам, пивоварни и пивовары, хмельные драки' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -618,6 +618,7 @@ function newWorld(seed, params, setup) {
   S.startParams = { ...S.params };
   index(S);
   chooseGeography(S, setup);
+  S.wind = newWind(S);
   genTerrain(S);
   navInit(S);
   springsInit(S);
@@ -731,7 +732,7 @@ function dissolve(S, g, silent) {
   if (S.arch && S.arch[g.id]) S.arch[g.id].end = S.tick;
   if (g.home) {
     S.ruins = S.ruins || [];
-    S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built, kind }) => ({ x, y, angle, footprint, entrance, frontage, earth, built, kind })), fields: g.fields.map(f => ({ x: f.x, y: f.y })), plan: g.plan || null, fortifications: g.fortifications });
+    S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built, kind }) => ({ x, y, angle, footprint, entrance, frontage, earth, built, kind: kind === 'workshop' || kind === 'granary' ? undefined : kind })), fields: g.fields.map(f => ({ x: f.x, y: f.y })), plan: g.plan || null, fortifications: g.fortifications });
     if (g.fortifications?.length) S.wallV = (S.wallV || 0) + 1;
     if (S.ruins.length > 14) S.ruins.shift();
     for (const f of g.fields) delete S.occ[f.c];
@@ -754,8 +755,9 @@ function createGroup(S, L, others, parent) {
     id: S.nextId++, name: `${pick(S, eg ? T_EG : T_HI)} ${L.name}`, hue, leader: L.id, founder: L.name, founded: S.tick,
     members: [], treasury: 0, norm: L.norm, take: clamp(0.06 + 0.32 * L.ambition * (1 - 0.6 * L.norm), 0.04, 0.4),
     bureau: 0, entropy: 0, depth: 1, maxDepth: 1, cx: L.x, cy: L.y, target: null, cool: 0, gen: 1, legit: 0.7, pay: 1, avoid: {},
-    home: null, houses: [], fields: [], wood: 0, site: null, woodCell: null, stone: 0, tools: 0, stoneCell: null, workshop: null, granary: null, walls: false, lord: null, raided: -1e9, faith: null, shrine: null, dynasty: false, dynName: null, dynGen: 0, code: null, trauma: 0, trades: 0, warsWon: 0, warsLost: 0, reforms: 0, rhist: [], rtype: null, since: S.tick, terr: 0, land: 'common', gov: 'chief', coupCount: 0, bcells: []
+    home: null, houses: [], builds: [], fields: [], wood: 0, site: null, woodCell: null, stone: 0, tools: 0, stoneCell: null, walls: false, lord: null, raided: -1e9, faith: null, dynasty: false, dynName: null, dynGen: 0, code: null, trauma: 0, trades: 0, warsWon: 0, warsLost: 0, reforms: 0, rhist: [], rtype: null, since: S.tick, terr: 0, land: 'common', gov: 'chief', coupCount: 0, bcells: []
   };
+  initBuildings(g);
   S.groups.push(g); S._g.set(g.id, g); S._groupsById[g.id] = g; S.stats.founded++;
   S.arch = S.arch || {};
   S.arch[g.id] = { name: g.name, hue, founded: S.tick, end: null, parent: parent || null, into: null };
@@ -1182,6 +1184,7 @@ function roadsYear(S) {
 }
 function bridgeSpot(S, g) {
   let best = null, bv = -1e9;
+  const K = BUILD_KINDS.bridge;
   for (let j = 0; j < N; j++) {
     const ws = []; for (let i = 0; i < N; i++) if (S.ter[j * N + i] === 'w') ws.push(j * N + i);
     if (!ws.length || ws.some(c => S.bridge[c])) continue;
@@ -1203,7 +1206,7 @@ function bridgeSpot(S, g) {
     const traffic = Math.min(S.wear[lo], S.wear[hi], 450) / 12;
     const ford = ws.some(c => S.ford[c]) ? 42 : 0;
     const v = -ws.length * 60 - d / 4 + (S.road[lo] + S.road[hi]) * 20 + ford + traffic;
-    if (v > bv) { bv = v; best = { kind: 'bridge', cells: ws, approaches, ...here, prog: 0, need: 120 + ws.length * 40, wood: 8 + ws.length * 4 }; }
+    if (v > bv) { bv = v; best = { kind: 'bridge', cells: ws, approaches, ...here, angle: 0, footprint: { width: dist(...approaches), depth: K.fp[1] }, prog: 0, need: K.need + ws.length * K.spanWork, wood: K.wood + ws.length * K.spanWood }; }
   }
   return best;
 }
@@ -1230,15 +1233,15 @@ function plotPos(g, k) {
   const entrance = { x: at.x + side * g.plan.uy * 5, y: at.y - side * g.plan.ux * 5 };
   return { ...at, angle, entrance, frontage };
 }
-function plotOk(S, g, p, radius = 6) {
+function plotOk(S, g, p, radius = 6, highGround = false) {
   if (riverDist(S, p.x, p.y) < 24 || !streetClear(g, p, radius)) return false;
   for (const [dx, dy] of [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]]) {
     const x = p.x + dx * radius, y = p.y + dy * radius;
-    if (!siteLand(S, x, y) || S.occ[cellAt(x, y)]) return false;
+    if (!siteLand(S, x, y, highGround) || S.occ[cellAt(x, y)]) return false;
   }
   if (!reach(S, g.home.x, g.home.y, p.x, p.y)) return false;
   for (const h of g.houses) if (dist(h, p) < radius + 5) return false;
-  for (const b of [g.workshop, g.granary, g.shrine, g.well]) if (b && dist(b, p) < radius + 8) return false;
+  for (const b of g.builds) if (pointBuilding(b) && b.state !== 'ruin' && dist(b, p) < radius + 8) return false;
   if (g.cemetery && dist(g.cemetery, p) < radius + 14) return false;
   return !g.fortifications?.some(w => w.segments.some(({ a, b }) => distanceToSegment(p, a, b) < radius + 2));
 }
@@ -1272,7 +1275,8 @@ function settle(S, g) {
     for (const f of r.fields) { const c = cellAt(f.x, f.y); if (S.occ[c] || (S.own && S.own[c])) continue; S.occ[c] = g.id; g.fields.push({ x: f.x, y: f.y, c, fert: S.ter[c] === 'r' ? 0.9 : 0.55 }); }
     if (r.plan) g.plan = Object.assign({}, r.plan);
     if (r.fortifications?.length) {
-      g.fortifications = r.fortifications; g.walls = true;
+      for (const wall of r.fortifications) g.builds.push(buildingRecord(g, 'palisade', { ...wall, owner: { type: 'community', id: g.id } }, wall.built));
+      refreshBuildViews(g);
       S.wallV = (S.wallV || 0) + 1;
     }
     claim(S, g, 20, 20); pickTarget(S, g);
@@ -1304,10 +1308,10 @@ function houseSpot(S, g) {
     plan.k = (plan.k + 1) % 32;
     if (p && plotOk(S, g, p) && lineOnLand(S, p.entrance, p.frontage)
       && !g.fortifications?.some(w => w.segments.some(({ a, b }) => lineCrossing(p.entrance, p.frontage, a, b) !== null))) {
-      return { kind: 'house', ...p, prog: 0, need: 50 };
+      return { kind: 'house', ...p, prog: 0, need: BUILD_KINDS.house.need };
     }
   }
-  return specialSpot(S, g, 'house');
+  return placeBy(S, g, 'house');
 }
 function fieldSpot(S, g) {
   const hc = cellAt(g.home.x, g.home.y), ci = hc % N, cj = Math.floor(hc / N);
@@ -1319,7 +1323,7 @@ function fieldSpot(S, g) {
     if (riverDist(S, x, y) < 28 || onMonument(S, x, y) || dreadAt(S, x, y, 40)) continue;
     if (d < 48 || d > 170 || !streetClear(g, { x, y }, 10)) continue;
     if (g.houses.some(h => Math.abs(h.x - x) < 16 && Math.abs(h.y - y) < 16)
-      || [g.well, g.workshop, g.granary, g.shrine].some(p => p && dist(p, { x, y }) < 17)) continue;
+      || g.builds.some(p => pointBuilding(p) && p.state !== 'ruin' && dist(p, { x, y }) < 17)) continue;
     if (g.fortifications?.some(w => w.segments.some(({ a, b }) => distanceToSegment({ x, y }, a, b) < 10))) continue;
     if (!reach(S, g.home.x, g.home.y, x, y)) continue;
     let adj = 0; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = c + ox + oy * N; if (S.occ[q] === g.id) adj++; }
@@ -1332,6 +1336,7 @@ function fieldSpot(S, g) {
 function finishSite(S, g) {
   const st = g.site; g.site = null;
   if (st.started !== undefined) durNote(S, 'build_' + st.kind, S.tick - st.started);
+  if (st.kind === 'upkeep') { finishUpkeep(S, g, st); return; }
   if (YARD_WORKS.has(st.kind)) { yardFinish(S, g, st); return; }
   if (st.kind === 'house') {
     g.houses.push({ ...placedSite(st), built: S.tick, ...(st.earth ? { earth: true } : {}) });
@@ -1339,19 +1344,18 @@ function finishSite(S, g) {
     const k = g.houses.length;
     if (k === 5 || k === 10 || k === 15) log(S, 'milestone', `Поселение «${g.name}» разрастается до ${k} домов`, g.home.x, g.home.y, g.hue, { why: `В деревне ${g.members.length} человек, под крышей могут зимовать ${k * 4}. Для последнего дома строители принесли ${st.materials?.wood ?? 6} заготовок дерева и отработали на площадке.`, gs: [g.id] });
   } else if (st.kind === 'workshop') {
-    g.workshop = { ...placedSite(st), built: S.tick };
+    addBuilding(S, g, st);
     const first = !S.firstWorkshop; S.firstWorkshop = true;
     log(S, 'tech', first ? `Первая мастерская в мире: «${g.name}» начинает делать орудия` : `«${g.name}» строит мастерскую`, st.x, st.y, g.hue, { first, why: `Камень с холмов и брёвна из леса превращаются в орудия. С орудием любая работа идёт на половину быстрее, но орудия изнашиваются, и камень с деревом нужны постоянно. Холмы у «${g.name}» в ${cells(g.stoneDist)} от поселения.`, gs: [g.id] });
   } else if (st.kind === 'palisade') {
-    (g.fortifications ||= []).push({ id: st.id, kind: st.kind, ...st.layout, started: st.started, built: S.tick, materials: st.materials });
-    g.walls = true;
+    addBuilding(S, g, st, st.layout);
     S.wallV = (S.wallV || 0) + 1;
     log(S, 'tech', `«${g.name}» заканчивает участок частокола`, st.x, st.y, g.hue, {
       why: sent([`ограда прикрывает жилые дворы со стороны «${st.layout.threatName}»`, `${st.layout.posts} кольев из ${st.wood} заготовок дерева`, st.layout.gates.length ? 'на улице оставили проезд' : 'тропы остались открыты']),
       gs: [g.id],
     });
   } else if (st.kind === 'shrine') {
-    g.shrine = { ...placedSite(st), built: S.tick };
+    const shrine = addBuilding(S, g, st);
     S.faiths = S.faiths || {};
     const partner = S.groups.find(o => o !== g && o.faith && o.home && (S.routes[key(o.id, g.id)] || (S.hostility[key(o.id, g.id)] || 0) < 0.2 && Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y) < 300));
     const why0 = sent([g.famY !== undefined ? 'голодные зимы' : '', g.warsLost ? 'проигранные битвы' : '', 'люди ищут смысл в бедах', 'святилище утешает: обиды копятся на треть медленнее, а власть вождя кажется законнее', 'жрец кормится подношениями']);
@@ -1368,23 +1372,24 @@ function finishSite(S, g) {
       const first = !S.firstFaith; S.firstFaith = true;
       log(S, 'faith', first ? `Первая вера в мире: в «${g.name}» рождается ${S.faiths[id].name}` : `В «${g.name}» рождается ${S.faiths[id].name}`, st.x, st.y, S.faiths[id].hue, { first, why: why0 + ` Чему поклоняться, подсказывает место: ${nearRiver ? 'река рядом кормит и топит' : h.d < 150 ? 'над деревней нависают холмы' : 'деревню окружает лес'}.`, gs: [g.id] });
     }
+    if (g.faith) shrine.owner = { type: 'faith', id: g.faith };
   } else if (st.kind === 'bridge') {
     for (const c of st.cells) S.bridge[c] = g.id; S.navV++; g.bridgeAt = S.tick;
-    if (st.approaches) (S.bridgePlans ||= []).push({ ...placedSite(st), cells: st.cells, approaches: st.approaches, built: S.tick });
+    (S.bridgePlans ||= []).push(addBuilding(S, g, st, { cells: st.cells, approaches: st.approaches }));
     const first = !S.firstBridge; S.firstBridge = true;
-    log(S, 'bridge', first ? `Первый мост в мире: «${g.name}» перекидывает мост через реку` : `«${g.name}» строит мост через реку`, st.x, st.y, g.hue, { first, why: sent([`за год жители ${g.cross12 || 0} ${pl(g.cross12 || 0, 'раз', 'раза', 'раз')} переходили реку вброд или по льду`, g.drowned ? `${g.drowned} ${pl(g.drowned, 'человек утонул', 'человека утонули', 'человек утонули')}` : 'брод опасен, особенно в половодье', 'мост — это брёвна и месяцы работы, зато по нему ходят без риска и вдвое быстрее', 'теперь по мосту пойдут и чужие: торговцы и войска']), gs: [g.id] });
+    log(S, 'bridge', first ? `Первый мост в мире: «${g.name}» перекидывает мост через реку` : `«${g.name}» строит мост через реку`, st.x, st.y, g.hue, { first, why: sent([`за год жители ${g.cross12 || 0} ${pl(g.cross12 || 0, 'раз', 'раза', 'раз')} переходили реку вброд или по льду`, g.drowned ? `${g.drowned} ${pl(g.drowned, 'человек утонул', 'человека утонули', 'человек утонули')}` : 'брод опасен, особенно в половодье', 'мост — это брёвна и недели работы, зато по нему ходят без риска и вдвое быстрее', 'теперь по мосту пойдут и чужие: торговцы и войска']), gs: [g.id] });
   } else if (st.kind === 'fboat') {
     g.fboats = (g.fboats || 0) + 1;
     if (!S.firstFboat) { S.firstFboat = true; log(S, 'tech', `Первая рыбацкая лодка: «${g.name}» выходит в море`, st.x, st.y, g.hue, { first: true, why: 'Рыба у берега быстро кончается, а в море её больше. На лодке двое рыбаков ловят за день столько, сколько с берега за неделю. Но море опасно: в шторм лодки не возвращаются.', gs: [g.id] }); }
   } else if (st.kind === 'well') {
     const ok = rnd(S) < wellOk(S, st.x, st.y);
-    if (ok) { g.well = { ...placedSite(st), t: S.tick, depth: wellOk(S, st.x, st.y) > 0.9 ? 1 : 0.5, dry: false }; }
+    if (ok) addBuilding(S, g, st, { t: S.tick, depth: wellOk(S, st.x, st.y) > 0.9 ? 1 : 0.5, dry: false });
     const first = ok && !S.firstWell; if (ok) S.firstWell = true;
     log(S, 'well', ok ? (first ? `Первый колодец в мире: «${g.name}» копает свой колодец` : `«${g.name}» копает колодец`) : `«${g.name}» копает колодец, но до воды не докапывается`, st.x, st.y, g.hue, { first, why: sent([`до воды ${Math.round(g.wd || 0)} шагов: каждый день ${g.wNeed || 0} ${pl(g.wNeed || 0, 'человек', 'человека', 'человек')} только носят воду`, ok ? 'теперь вода прямо в деревне, и руки освобождаются для полей' : 'здесь глубоко до воды: в низине у реки копать легче', ok && wellOk(S, st.x, st.y) < 0.9 ? 'колодец неглубокий и в засуху может пересохнуть' : '']), gs: [g.id] });
   } else if (st.kind === 'repair') {
     const hh = g.houses[st.idx]; if (hh) { hh.ruined = false; yardRepaired(S, hh); }
   } else if (st.kind === 'granary') {
-    g.granary = { ...placedSite(st), built: S.tick };
+    addBuilding(S, g, st);
     const first = !S.firstGranary; S.firstGranary = true;
     log(S, 'tech', first ? `Первый амбар в мире: «${g.name}» учится хранить урожай` : `«${g.name}» строит амбар`, st.x, st.y, g.hue, { why: `Без амбара запасы гниют: полтора процента в месяц. В амбаре — в пять раз медленнее, и урожай доживает до весны. В «${g.name}» скопилось ${Math.round(g.treasury)} еды.`, gs: [g.id] });
   } else g.fields.push({ x: st.x, y: st.y, c: st.c, fert: st.fert });
@@ -1396,34 +1401,6 @@ function nearestHill(S, p, g) {
 }
 function placedSite({ x, y, angle, footprint, entrance, frontage, id, started, materials, approvedBy }) {
   return { x, y, angle, footprint, entrance, frontage, id, started, materials, approvedBy };
-}
-function specialSpot(S, g, kind) {
-  const plan = planOf(S, g);
-  const angle = Math.atan2(plan.uy, plan.ux);
-  const radius = kind === 'house' ? 6 : kind === 'well' ? 5 : kind === 'cemetery' ? 10 : 8;
-  const field = g.fields.reduce((near, f) => !near || dist(f, g.home) < dist(near, g.home) ? f : near, null);
-  const quarry = g.stoneCell == null ? null : { x: (g.stoneCell % N) * CS + 10, y: Math.floor(g.stoneCell / N) * CS + 10 };
-  let choice = null, best = -Infinity;
-  for (const r of [16, 28, 42, 58, 78, 105, 133, 162]) {
-    if (kind === 'well' && r > 58) break;
-    for (let i = 0; i < 12; i++) {
-      const a = i * Math.PI / 6 + angle;
-      const p = { x: g.home.x + r * Math.cos(a), y: g.home.y + r * Math.sin(a) };
-      if (!plotOk(S, g, p, radius)) continue;
-      const street = distanceToSegment(p, plan.street.a, plan.street.b);
-      let score = -r - street * 0.5;
-      if (kind === 'granary') score += Math.min(50, riverDist(S, p.x, p.y) - 24) - (field ? dist(p, field) * 0.5 : 0);
-      if (kind === 'workshop') score -= (quarry ? dist(p, quarry) * 0.6 : 0) + Math.max(0, 24 - r) * 2;
-      if (kind === 'well') score += wellOk(S, p.x, p.y) * 85;
-      if (kind === 'cemetery') score = (r < 42 ? -500 : -Math.abs(r - 75)) + Math.min(40, street) * 0.8;
-      if (score > best) { best = score; choice = p; }
-    }
-    if (choice && kind === 'house') break;
-  }
-  if (!choice) return null;
-  const need = kind === 'house' ? 50 : kind === 'workshop' ? 70
-    : kind === 'well' && wellOk(S, choice.x, choice.y) < 0.5 ? 120 : 60;
-  return { kind, ...choice, angle, prog: 0, need };
 }
 const CARGO_JOB = { food: 'farm', wood: 'wood', stone: 'stone' };
 const HAUL = 2.5, CAP = { food: 4, wood: 3, stone: 2 };
@@ -1442,10 +1419,10 @@ function deliver(S) {
   }
 }
 /* ---------- Settlement geometry shared by the simulation and both map views ---------- */
-function siteLand(S, x, y) {
+function siteLand(S, x, y, highGround = false) {
   if (x < 12 || x > 988 || y < 12 || y > 988) return false;
   const t = S.ter[cellAt(x, y)];
-  return t !== 's' && t !== 'w' && t !== 'h';
+  return t !== 's' && t !== 'w' && (highGround || t !== 'h');
 }
 function lineOnLand(S, a, b) {
   if (!siteLand(S, a.x, a.y) || !siteLand(S, b.x, b.y)) return false;
@@ -1521,7 +1498,7 @@ function lineCrossing(a, b, c, d) {
 }
 
 function wallSite(S, g) {
-  const existing = g.fortifications || [];
+  const existing = g.fortifications || [], K = BUILD_KINDS.palisade;
   if (existing.length && S.tick - existing[existing.length - 1].built < 360) return null;
   const candidates = S.groups.filter(o => o !== g && o.home && !allied(S, g.id, o.id) && dist(g.home, o.home) < 460)
     .map(o => ({ o, threat: S.wars.some(w => w.att === o.id && w.def === g.id) ? 2 : S.hostility[key(g.id, o.id)] || 0 }))
@@ -1531,7 +1508,7 @@ function wallSite(S, g) {
   const street = planOf(S, g).street;
   const core = g.houses.filter(h => !h.ruined && dist(h, g.home) < 50);
   if (g.granary && dist(g.granary, g.home) < 65) core.push(g.granary);
-  const buildings = g.houses.concat([g.well, g.granary, g.workshop, g.shrine].filter(Boolean));
+  const buildings = g.houses.concat(g.builds.filter(b => pointBuilding(b) && b.state !== 'ruin'));
   for (const { o } of candidates) {
     const d = dist(g.home, o.home), ux = (o.home.x - g.home.x) / d, uy = (o.home.y - g.home.y) / d;
     if (existing.some(w => w.facing && w.facing.x * ux + w.facing.y * uy > 0.7)) continue;
@@ -1579,7 +1556,8 @@ function wallSite(S, g) {
         bestScore = score;
         const posts = segments.reduce((n, s) => n + Math.ceil(dist(s.a, s.b) / 1.55), 0);
         const layout = { segments, gates, facing: { x: ux, y: uy }, posts, height: 11, threatId: o.id, threatName: o.name };
-        best = { kind: 'palisade', ...work, prog: 0, need: 22 + posts * 3, wood: Math.ceil(posts / 3) + (gates.length ? 2 : 0), layout };
+        best = { kind: 'palisade', ...work, angle: Math.atan2(b.y - a.y, b.x - a.x), footprint: { width: length, depth: K.fp[1] }, prog: 0,
+          need: K.need + posts * K.postWork, wood: Math.ceil(posts / K.postsPerWood) + (gates.length ? K.gateWood : 0), layout };
       }
     }
     if (best) return best;
@@ -1604,38 +1582,221 @@ function wallCells(S) {
   S._wallV = S.wallV;
   return S._wallCells = cells;
 }
-/* Building projects reserve stock, then require work and supplies at the plot. */
-const BUILD_FOOTPRINT = {
-  house: [10, 10], workshop: [18, 13], granary: [10, 10], shrine: [10, 10], well: [9, 9], fboat: [12, 5],
+/* ---------- building kinds, geometry and maintenance (Б0–Б1) ---------- */
+// Footprints are width along the street and depth into the yard.
+const TIMBER_HOUSE = [['ground', 0.22], ['frame', 0.65], ['roof', 1]];
+const TIMBER_SHED = [['ground', 0.25], ['frame', 0.72], ['roof', 1]];
+const MEND_PHASES = [['clear', 0.3], ['frame', 0.8], ['roof', 1]];
+const HOUSE_MEND = { max: 2, gain: 0.4, before: 5, grace: 3 };
+const PUBLIC_MEND = { ...HOUSE_MEND, phases: MEND_PHASES };
+const BUILD_KINDS = {
+  hut: { fp: [7, 6], wood: 1, need: 30, life: 10, room: 3, word: 'землянка', phases: TIMBER_HOUSE, repair: HOUSE_MEND, owners: ['family'], place: ['road'] },
+  house: { fp: [10, 10], wood: 6, need: 50, life: 35, room: 6, word: 'изба', phases: TIMBER_HOUSE, repair: HOUSE_MEND, owners: ['family'], place: ['road'] },
+  long: { fp: [9, 18], wood: 9, need: 80, life: 35, room: 10, word: 'длинный дом', phases: TIMBER_HOUSE, repair: HOUSE_MEND, owners: ['family', 'lineage'], place: ['road'] },
+  hall: { fp: [12, 24], wood: 14, need: 120, life: 45, room: 14, word: 'зал', phases: TIMBER_HOUSE, repair: HOUSE_MEND, owners: ['chief', 'lineage', 'family'], place: ['center', 'road'] },
+  store: { fp: [5, 5], wood: 2, need: 20, word: 'клеть', life: 30, owners: ['family'], place: ['yard'] },
+  barn: { fp: [7, 6], wood: 3, need: 25, word: 'хлев', life: 30, owners: ['family'], place: ['yard', 'downwind'] },
+  brew: { fp: [7, 6], wood: 3, need: 30, word: 'пивоварня', owners: ['family'], place: ['yard'] },
+  fence: { fp: [8, 2], wood: 1, need: 10, word: 'плетень', life: 12, owners: ['family'], place: ['yard', 'edge'] },
+  workshop: { fp: [18, 13], wood: 4, stone: 4, need: 17, window: 40, life: 35, word: 'мастерская', phases: TIMBER_SHED, repair: PUBLIC_MEND, owners: ['community'], place: ['road'], auditDays: [14, 45] },
+  granary: { fp: [10, 10], wood: 8, need: 16, window: 29, life: 35, word: 'амбар', phases: [['ground', 0.22], ['frame', 0.70], ['roof', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['center', 'road'], auditDays: [14, 30] },
+  shrine: { fp: [10, 10], wood: 8, need: 60, life: 40, word: 'святилище', phases: TIMBER_SHED, repair: PUBLIC_MEND, owners: ['community', 'faith'], place: ['center', 'road'] },
+  well: { fp: [9, 9], wood: 4, need: 9, deepNeed: 16, window: 32, life: 30, word: 'колодец', phases: [['dig', 0.68], ['lining', 0.92], ['finish', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['center', 'road'], auditDays: [7, 30] },
+  bridge: { fp: [60, 5], wood: 8, stone: 0, need: 20, window: 35, spanWood: 4, spanWork: 8, life: 26, word: 'мост', phases: [['ground', 0.22], ['supports', 0.68], ['deck', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['river', 'road'], auditDays: [14, 60] },
+  palisade: { fp: [40, 2], wood: 8, stone: 0, postWork: 2, need: 22, postsPerWood: 3, gateWood: 2, life: 28, word: 'частокол', phases: [['dig', 0.32], ['posts', 0.88], ['finish', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['edge', 'hill'] },
+  fboat: { fp: [12, 5], wood: 8, need: 70, life: 15, word: 'рыбацкая лодка', phases: [['ground', 0.16], ['frame', 0.70], ['finish', 1]], owners: ['community', 'family'], place: ['shore'] },
+  cemetery: { fp: [20, 20], wood: 0, need: 0, life: null, word: 'кладбище', owners: ['community', 'faith'], place: ['edge'] }
 };
-const BUILD_PHASES = {
-  house: [['ground', 0.22], ['frame', 0.65], ['roof', 1]],
-  workshop: [['ground', 0.25], ['frame', 0.72], ['roof', 1]],
-  granary: [['ground', 0.22], ['frame', 0.70], ['roof', 1]],
-  shrine: [['ground', 0.25], ['frame', 0.72], ['roof', 1]],
+const HOUSE_KIND = { hut: BUILD_KINDS.hut, house: BUILD_KINDS.house, long: BUILD_KINDS.long, hall: BUILD_KINDS.hall };
+const YARD_OUT = Object.fromEntries(['store', 'barn', 'fence', 'brew'].map(kind => {
+  const { wood, need, word } = BUILD_KINDS[kind];
+  return [kind, { wood, need, word }];
+}));
+const BUILD_WORK = {
+  rebuild: TIMBER_HOUSE, mend: MEND_PHASES, extend: TIMBER_HOUSE,
+  yardOut: [['ground', 0.25], ['frame', 0.7], ['roof', 1]],
   repair: [['clear', 0.25], ['frame', 0.65], ['roof', 1]],
-  well: [['dig', 0.68], ['lining', 0.92], ['finish', 1]],
-  bridge: [['ground', 0.22], ['supports', 0.68], ['deck', 1]],
-  palisade: [['dig', 0.32], ['posts', 0.88], ['finish', 1]],
-  fboat: [['ground', 0.16], ['frame', 0.70], ['finish', 1]],
+  upkeep: MEND_PHASES
 };
-function beginSite(S, g, site, wood = 0, stone = 0) {
+for (const kind of Object.keys(YARD_OUT)) BUILD_KINDS[kind].phases = BUILD_WORK.yardOut;
+for (const kind of Object.values(BUILD_KINDS)) kind.stone ??= 0;
+const buildingPhases = kind => BUILD_WORK[kind] || BUILD_KINDS[kind]?.phases;
+const footprintOf = ({ fp: [width, depth] }) => ({ width, depth });
+const SINGLE_BUILDS = ['workshop', 'granary', 'shrine', 'well'];
+const pointBuilding = b => b.kind !== 'palisade' && b.kind !== 'bridge';
+const buildingById = (g, id) => g.builds.find(b => b.id === id);
+const newWind = S => { const angle = hash01(S.seed ^ 0x27d4eb2d) * 2 * Math.PI; return { x: Math.cos(angle), y: Math.sin(angle) }; };
+
+function buildingRecord(g, kind, raw, built) {
+  const K = BUILD_KINDS[kind];
+  const life = raw.life ?? K.life;
+  return {
+    ...raw, id: raw.id ?? `building:${g.id}:${kind}:${g.builds.length}`, kind, x: raw.x ?? g.home?.x ?? g.cx, y: raw.y ?? g.home?.y ?? g.cy,
+    angle: raw.angle ?? 0, footprint: raw.footprint ?? footprintOf(K),
+    owner: raw.owner ?? (kind === 'shrine' && g.faith ? { type: 'faith', id: g.faith } : { type: 'community', id: g.id }),
+    built, life, due: raw.due ?? built + life * 360, wear: raw.wear ?? 0, state: raw.state ?? 'standing', mends: raw.mends ?? 0
+  };
+}
+
+// Compatibility views are reattached when loading; the records are stored just once in g.builds.
+const BUILD_VIEWS = Object.fromEntries(SINGLE_BUILDS.map(kind => [kind, {
+  configurable: true,
+  get() { return this._buildingViews[kind][0] ?? null; },
+  set(value) {
+    const view = this._buildingViews[kind], old = view[0];
+    if (old === value) return;
+    if (old) this.builds.splice(this.builds.indexOf(old), 1);
+    if (value) this.builds.push(buildingRecord(this, kind, value, value.built ?? value.t ?? 0));
+    refreshBuildViews(this);
+  }
+}]));
+BUILD_VIEWS.fortifications = { configurable: true, get() { return this._buildingViews.palisade; } };
+function refreshBuildViews(g) {
+  const views = { workshop: [], granary: [], shrine: [], well: [], palisade: [] };
+  for (const b of g.builds) if (b.state !== 'ruin' && views[b.kind]) views[b.kind].push(b);
+  g._buildingViews = views;
+  g.walls = views.palisade.length > 0;
+}
+function initBuildings(g) {
+  const legacy = [...SINGLE_BUILDS.map(kind => [kind, g[kind]]), ...(g.fortifications || []).map(b => ['palisade', b])];
+  g.builds ||= [];
+  for (const [kind, value] of legacy) if (value && !g.builds.some(b => b.kind === kind && (kind !== 'palisade' || b.id === value.id))) {
+    g.builds.push(buildingRecord(g, kind, value, value.built ?? value.t ?? g.founded));
+  }
+  Object.defineProperties(g, BUILD_VIEWS);
+  // Redefining an old data property inherits its enumerable attribute unless it is set explicitly.
+  refreshBuildViews(g);
+}
+for (const view of Object.values(BUILD_VIEWS)) view.enumerable = false;
+
+function addBuilding(S, g, st, data = {}) {
+  const b = buildingRecord(g, st.kind, { ...placedSite(st), ...data }, S.tick);
+  if (b.kind === 'well' && g.well) S.stats.secondWells = (S.stats.secondWells || 0) + 1;
+  g.builds.push(b);
+  refreshBuildViews(g);
+  return b;
+}
+function buildingAge(S, b) {
+  const policy = BUILD_KINDS[b.kind].repair;
+  if (!policy || b.state === 'ruin') return false;
+  b.wear = clamp(1 - (b.due - S.tick) / (360 * b.life), 0, 1);
+  if (S.tick < b.due - policy.before * 360) return false;
+  b.state = 'worn';
+  if (S.tick < b.due + policy.grace * 360) return false;
+  b.state = 'ruin';
+  return true;
+}
+function dropBridge(S, b) {
+  for (const c of b.cells || []) delete S.bridge[c];
+  S.navV++;
+}
+function ageBuildings(S) {
+  for (const g of S.groups) {
+    let changed = false;
+    for (const b of g.builds) {
+      if (!buildingAge(S, b)) continue;
+      changed = true;
+      S.stats.publicRuins = (S.stats.publicRuins || 0) + 1;
+      if (b.kind === 'palisade') S.wallV = (S.wallV || 0) + 1;
+      if (b.kind === 'bridge') { dropBridge(S, b); g.bridgeAt = null; }
+      if (g.site?.bid === b.id) {
+        for (const material of ['wood', 'stone']) g[material] += g.site.materials?.[material] || 0;
+        g.site = null;
+      }
+      log(S, 'tech', `В «${g.name}» ${BUILD_KINDS[b.kind].word} приходит в негодность`, b.x, b.y, g.hue, { why: 'Дерево сгнило. Починить постройку вовремя не успели.', gs: [g.id] });
+    }
+    if (changed) refreshBuildViews(g);
+  }
+  // A bridge outlives the village that built it; nobody repairs it after the village is gone.
+  for (const b of S.bridgePlans || []) {
+    if (b.owner?.type === 'community' && S._g.has(b.owner.id)) continue;
+    if (b.kind === 'bridge' && buildingAge(S, b)) dropBridge(S, b);
+  }
+  if (S.bridgePlans?.some(b => b.state === 'ruin')) S.bridgePlans = S.bridgePlans.filter(b => b.state !== 'ruin');
+}
+function upkeepSite(g) {
+  for (const b of g.builds) {
+    if (b.state !== 'worn') continue;
+    const K = BUILD_KINDS[b.kind];
+    if (b.mends >= K.repair.max) continue;
+    const wood = Math.max(1, Math.ceil((b.materials?.wood ?? K.wood) * 0.25));
+    if (g.wood >= wood) return { kind: 'upkeep', bid: b.id, x: b.x, y: b.y, angle: b.angle, footprint: b.footprint, wood, prog: 0, need: Math.max(7, Math.ceil(K.need * 0.4)) };
+  }
+  return null;
+}
+function finishUpkeep(S, g, st) {
+  const b = buildingById(g, st.bid);
+  if (!b || b.state === 'ruin') return;
+  b.mends++;
+  S.stats.publicRepairs = (S.stats.publicRepairs || 0) + 1;
+  b.due += Math.round(b.life * BUILD_KINDS[b.kind].repair.gain * 360);
+  b.wear = clamp(1 - (b.due - S.tick) / (360 * b.life), 0, 1);
+  b.state = S.tick < b.due - BUILD_KINDS[b.kind].repair.before * 360 ? 'standing' : 'worn';
+  note(S, 'tech', `В «${g.name}» чинят старую постройку: ${BUILD_KINDS[b.kind].word}`, b.x, b.y, g.hue, { gs: [g.id] });
+}
+
+function restoreBridgeBuildings(S) {
+  if (!S.bridgePlans) return;
+  S.bridgePlans = S.bridgePlans.map(plan => {
+    const id = plan.owner?.id ?? S.bridge[plan.cells?.[0]];
+    const g = S._g.get(id);
+    const existing = g && buildingById(g, plan.id);
+    if (existing) return existing;
+    if (plan.kind === 'bridge' && !g) return plan;
+    const owner = g || { id: id ?? null, builds: [] };
+    const b = buildingRecord(owner, 'bridge', plan, plan.built ?? S.tick);
+    if (g) g.builds.push(b);
+    return b;
+  });
+}
+/* Building projects reserve stock, then require work and supplies at the plot. */
+function constructionSeason(S, g, season = seasonOf(S.tick, S.climate)) {
+  const earlySpring = (S.tick % 360) < (S.climate === 'north' ? 144 : 120);
+  const day = S.tick % 360;
+  if (season === 0 || S.weather?.kind === 'frost') return 'frozen';
+  if (g.fields.length && ((season === 1 && earlySpring) || (season === 3 && day >= 300 && day < 330))) return 'fieldRush';
+  return 'open';
+}
+function urgentBuild(S, g, site) {
+  if (site.kind === 'house') {
+    const family = site.forH && S._agentsById[site.forH];
+    return family ? !family.shel : livingHouses(g).length * 4 < g.members.length;
+  }
+  return (site.kind === 'repair' && S.tick - g.burnedAt < 360)
+    || (site.kind === 'palisade' && g.threat > 0.6)
+    || (site.kind === 'rebuild' && site.urgent);
+}
+function buildAllowed(S, g, site, season, phase = site.phase) {
+  if (site.kind === 'field') return season !== 'frozen';
+  if (season === 'open') return true;
+  if (!urgentBuild(S, g, site)) return false;
+  return season !== 'frozen' || (phase !== 'ground' && phase !== 'dig' && phase !== 'supports');
+}
+function buildWindow(S, g) {
+  const day = S.tick % 360;
+  if (g.fields.length && day < 300) return 300 - day;
+  return (S.climate === 'north' ? 348 : 360) - day;
+}
+function beginSite(S, g, site, wood = site?.wood ?? BUILD_KINDS[site?.kind]?.wood ?? 0, stone = BUILD_KINDS[site?.kind]?.stone ?? 0) {
   if (!site || g.site || g.wood < wood || (g.stone || 0) < stone) return false;
+  const phases = buildingPhases(site.kind);
+  if (!buildAllowed(S, g, site, constructionSeason(S, g), phases?.[0][0])) return false;
+  const K = BUILD_KINDS[site.hk] || BUILD_KINDS[site.kind];
+  if (K?.window && buildWindow(S, g) < K.window) return false;
   if (wood) g.wood -= wood;
   if (stone) g.stone -= stone;
-  const dims = BUILD_FOOTPRINT[site.kind];
-  if (dims) site.footprint = { width: dims[0], depth: dims[1] };
+  if (K && !site.footprint) site.footprint = footprintOf(K);
   site.id = g.id + ':' + S.tick;
   site.started = S.tick;
   site.approvedBy = g.leader;
   site.materials = { wood, stone };
   site.delivered = { wood: 0, stone: 0 };
-  site.phase = BUILD_PHASES[site.kind]?.[0][0];
+  site.phase = buildingPhases(site.kind)?.[0][0];
   g.site = site;
   return true;
 }
 function siteMaterial(site) {
-  if (!site.materials || site.prog < site.need * BUILD_PHASES[site.kind][0][1]) return null;
+  if (!site.materials || site.prog < site.need * buildingPhases(site.kind)[0][1]) return null;
   return site.delivered.wood < site.materials.wood ? 'wood' : site.delivered.stone < site.materials.stone ? 'stone' : null;
 }
 function nearSite(a, point, radius = 11) { return Math.hypot(a.x - point.x, a.y - point.y) < radius; }
@@ -1650,8 +1811,9 @@ function wallWorkPoint(site) {
   const { a, b } = segments[active];
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
-function workSite(S, g, worker, effort) {
+function workSite(S, g, worker, effort, season) {
   const site = g.site;
+  if (!buildAllowed(S, g, site, season)) return false;
   const material = siteMaterial(site);
   if (material) {
     if (worker.siteTrip?.id !== site.id || worker.siteTrip.kind !== material) {
@@ -1667,7 +1829,7 @@ function workSite(S, g, worker, effort) {
   }
   if (!nearSite(worker, siteTarget(g, worker))) return false;
   if (worker.siteTrip) worker.siteTrip = null;
-  const phases = BUILD_PHASES[site.kind];
+  const phases = buildingPhases(site.kind);
   if (!phases) { site.prog += effort; }
   else {
     const firstLimit = site.need * phases[0][1];
@@ -1680,9 +1842,54 @@ function workSite(S, g, worker, effort) {
 }
 
 function updateSitePhase(site) {
-  const phases = BUILD_PHASES[site.kind];
+  const phases = buildingPhases(site.kind);
   site.phase = siteMaterial(site) ? 'supply'
     : phases.find(([, end]) => site.prog < site.need * end)?.[0] || phases[phases.length - 1][0];
+}
+/* ---------- site choice by land, access and the needs of the building ---------- */
+function placeBy(S, g, kind, focus = g.home) {
+  const K = BUILD_KINDS[kind];
+  if (!K || !g.home) return null;
+  if (kind === 'bridge') return bridgeSpot(S, g);
+  if (kind === 'palisade') return wallSite(S, g);
+  if (kind === 'fboat') return g.landing ? { kind, x: g.landing.x, y: g.landing.y, prog: 0, need: K.need } : null;
+  const tags = K.place;
+  if ((tags.includes('river') || tags.includes('downstream')) && !S.river) return null;
+  const plan = planOf(S, g), angle = Math.atan2(plan.uy, plan.ux);
+  const radius = kind === 'house' ? 6 : kind === 'cemetery' ? 10 : Math.ceil(Math.min(8, Math.min(...K.fp) / 2 + 1));
+  const field = kind === 'granary' ? g.fields.reduce((near, f) => !near || dist(f, g.home) < dist(near, g.home) ? f : near, null) : null;
+  const quarry = kind === 'workshop' && g.stoneCell != null ? cellCenter(g.stoneCell) : null;
+  const wind = tags.includes('downwind') ? S.wind : null;
+  const hill = tags.includes('hill'), shore = tags.includes('shore');
+  const downstream = tags.includes('downstream'), riverbank = downstream || tags.includes('river');
+  const otherWells = kind === 'well' ? g._buildingViews.well : [];
+  let choice = null, best = -Infinity;
+  for (const r of [16, 28, 42, 58, 78, 105, 133, 162]) {
+    if (kind === 'well' && r > (otherWells.length ? 105 : 58)) break;
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6 + angle;
+      const p = { x: g.home.x + r * Math.cos(a), y: g.home.y + r * Math.sin(a) };
+      if (otherWells.some(b => dist(p, b) < 45) || !plotOk(S, g, p, radius, hill)) continue;
+      const street = distanceToSegment(p, plan.street.a, plan.street.b);
+      const river = riverDist(S, p.x, p.y), tile = S.ter[cellAt(p.x, p.y)];
+      if ((hill && tile !== 'h') || (shore && tile !== 'b') || (riverbank && river > 85) || (downstream && p.y <= g.home.y)) continue;
+      let score = -r - (tags.includes('road') ? street * 0.5 : 0);
+      if (tags.includes('edge')) score += r * 2 - Math.abs(r - 75) * 2;
+      if (tags.includes('center')) score -= Math.max(0, r - 58);
+      if (tags.includes('river')) score -= river * 2;
+      if (downstream) score += Math.min(p.y - g.home.y, 100) - river;
+      if (wind) score += (p.x - g.home.x) * wind.x + (p.y - g.home.y) * wind.y;
+      if (kind === 'granary') score += Math.min(50, river - 24) - (field ? dist(p, field) * 0.5 : 0);
+      if (kind === 'workshop') score -= (quarry ? dist(p, quarry) * 0.6 : 0) + Math.max(0, 24 - r) * 2;
+      if (kind === 'well') score += wellOk(S, p.x, p.y) * 85 + 2 * (r - dist(p, focus));
+      if (kind === 'cemetery') score = (r < 42 ? -500 : -Math.abs(r - 75)) + Math.min(40, street) * 0.8;
+      if (score > best) { best = score; choice = p; }
+    }
+    if (choice && kind === 'house') break;
+  }
+  if (!choice) return null;
+  const need = kind === 'well' && wellOk(S, choice.x, choice.y) < 0.5 ? K.deepNeed : K.need;
+  return { kind, ...choice, angle, prog: 0, need };
 }
 /* ---------- weather and the agricultural year ---------- */
 const STORM_CHANCE = [0.09, 0.045, 0.02, 0.06];
@@ -1736,7 +1943,7 @@ function farmYield(S, field, season, food, effort) {
 const TITLE = { farm: 'мастер-земледелец', wood: 'мастер-лесоруб', build: 'мастер-строитель', stone: 'каменотёс', craft: 'мастер-ремесленник', gather: 'опытный охотник' };
 const JOBX = ['farm', 'wood', 'build', 'stone', 'craft', 'gather'];
 const jobSkill = (m, j) => m.skill * (1 + 0.6 * Math.min(1, (m.xp && m.xp[j]) || 0));
-function jobs(S, g) {
+function jobs(S, g, chooseSite = true) {
   const mem = g.members.map(id => S._a.get(id)), n = mem.length, season = seasonOf(S.tick, S.climate);
   const cap = g.houses.filter(h => !h.ruined).length * 4;
   // a roof is one's own house or a place in a kinsman's (see households); before the first month, the old rule
@@ -1749,39 +1956,42 @@ function jobs(S, g) {
   const needWS = !g.workshop && g.stoneCell !== null && n >= 5 && g.houses.length >= 2;
   const needGR = !g.granary && g.treasury > n * 5 && n >= 4;
   const threat = threatOf(S, g); let site = null;
+  const buildingSeason = constructionSeason(S, g, season), open = buildingSeason === 'open', window = open ? buildWindow(S, g) : 0;
+  const { bridge, palisade, shrine, house, fboat, granary, workshop } = BUILD_KINDS;
   g.threat = threat;
   // in a lean season the first thing to build is another field, not a house
   const lean0 = ((n <= 6 && g.treasury < n * 3) || g.treasury < n * 1.2) && season !== 0;
-  if (!g.site && lean0 && g.fields.length < wantF) g.site = fieldSpot(S, g);
-  if (!g.site) {
-    if (threat > 0.6 && g.houses.length >= 3 && g.wood >= 8 && (site = wallSite(S, g)) && beginSite(S, g, site, site.wood)) {}
-    else if (!g.shrine && n >= 7 && g.trauma > 0 && g.houses.length >= 2 && g.wood >= 8 && (site = specialSpot(S, g, 'shrine'))) beginSite(S, g, site, 8);
-    else if (g.landing && (g.fboats || 0) < Math.ceil(n / 8) && g.houses.length >= 2 && g.wood >= 8 && n >= 4) {
-      beginSite(S, g, { kind: 'fboat', x: g.landing.x, y: g.landing.y, prog: 0, need: 70 }, 8);
-    } else if (g.houses.some(h => h.ruined) && livingHouses(g).length < wantH && g.wood >= 2) {
+  if (chooseSite && !g.site && lean0 && g.fields.length < wantF) g.site = fieldSpot(S, g);
+  if (chooseSite && !g.site) {
+    if (threat > 0.6 && g.houses.length >= 3 && buildingSeason !== 'frozen' && g.wood >= palisade.wood && (site = placeBy(S, g, 'palisade')) && beginSite(S, g, site)) {}
+    else if (open && !g.shrine && n >= 7 && g.trauma > 0 && g.houses.length >= 2 && g.wood >= shrine.wood && (site = placeBy(S, g, 'shrine'))) beginSite(S, g, site);
+    else if (open && g.landing && (g.fboats || 0) < Math.ceil(n / 8) && g.houses.length >= 2 && g.wood >= fboat.wood && n >= 4) {
+      beginSite(S, g, placeBy(S, g, 'fboat'));
+    } else if ((open || S.tick - g.burnedAt < 360) && g.houses.some(h => h.ruined) && livingHouses(g).length < wantH && g.wood >= 2) {
       const idx = g.houses.findIndex(h => h.ruined), hh = g.houses[idx];
       beginSite(S, g, { kind: 'repair', idx, x: hh.x, y: hh.y, angle: hh.angle, footprint: hh.footprint, prog: 0, need: 20 }, 2);
-    } else if (!g.bridgeAt && n >= 8 && g.houses.length >= 3 && g.wood >= 12 && ((g.cross12 || 0) >= 10 || (g.drowned || 0) >= 1)
-      && (site = bridgeSpot(S, g)) && beginSite(S, g, site, site.wood)) g.bridgeAt = -1;
-    else if (g.houses.length < wantH && (site = newHouseSite(S, g)) && beginSite(S, g, site, site.wood)) g.site.footprint = { width: HOUSE_KIND[site.hk].fp[0], depth: HOUSE_KIND[site.hk].fp[1] };
+    } else if (window >= bridge.window && !g.bridgeAt && n >= 8 && g.houses.length >= 3 && g.wood >= bridge.wood + bridge.spanWood && ((g.cross12 || 0) >= 10 || (g.drowned || 0) >= 1)
+      && (site = placeBy(S, g, 'bridge')) && beginSite(S, g, site)) g.bridgeAt = -1;
+    else if (buildingSeason !== 'frozen' && g.houses.length < wantH && (site = newHouseSite(S, g)) && beginSite(S, g, site)) {}
     // A wattle-and-earth house still needs a load of poles and longer work on site.
-    else if (g.wood >= 1 && g.wood < 6 && livingHouses(g).length < wantH
-      && (g.woodCell === null || livingHouses(g).length <= wantH - 2) && (site = houseSpot(S, g))) {
-      beginSite(S, g, { ...site, need: 90, earth: true }, 1);
-    } else if ((site = yardSite(S, g, true)) && beginSite(S, g, site, site.wood)) {}
+    else if (buildingSeason !== 'frozen' && g.wood >= 1 && g.wood < house.wood && livingHouses(g).length < wantH
+      && (g.woodCell === null || livingHouses(g).length <= wantH - 2) && (site = houseSpot(S, g))
+      && beginSite(S, g, { ...site, need: 90, earth: true }, 1)) {}
+    else if ((site = yardSite(S, g, true, buildingSeason)) && beginSite(S, g, site)) {}
     else if (g.fields.length < wantF && season !== 0 && (site = fieldSpot(S, g))) g.site = site;
-    else if (needGR && g.wood >= 8 && (site = specialSpot(S, g, 'granary'))) beginSite(S, g, site, 8);
-    else if (needWS && g.wood >= 4 && g.stone >= 4 && (site = specialSpot(S, g, 'workshop'))) beginSite(S, g, site, 4, 4);
-    else if (!lean0 && (site = yardSite(S, g, false)) && beginSite(S, g, site, site.wood)) {}
+    else if (window >= granary.window && needGR && g.wood >= granary.wood && (site = placeBy(S, g, 'granary'))) beginSite(S, g, site);
+    else if (window >= workshop.window && needWS && g.wood >= workshop.wood && g.stone >= workshop.stone && (site = placeBy(S, g, 'workshop'))) beginSite(S, g, site);
+    else if (!lean0 && (site = yardSite(S, g, false, buildingSeason)) && beginSite(S, g, site)) {}
+    else if (!lean0 && open) beginSite(S, g, upkeepSite(g));
   }
   const L = S._a.get(g.leader);
   const pool = mem.filter(m => !(m === L && n > 4) && !m.car && !m.war);
   if (L && n > 4) L.job = 'lead';
-  const woodNeed = g.houses.length < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < 20) || (needGR && g.wood < 8) || (needWS && g.wood < 4) || (g.workshop && g.wood < 6);
-  const stoneNeed = g.stoneCell !== null && ((needWS && g.stone < 4) || (g.workshop && g.stone < 6));
-  const lean = lean0;
+  const woodNeed = g.houses.length < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < 20) || (needGR && g.wood < granary.wood) || (needWS && g.wood < workshop.wood) || (g.workshop && g.wood < 6);
+  const stoneNeed = g.stoneCell !== null && ((needWS && g.stone < workshop.stone) || (g.workshop && g.stone < 6));
+  const lean = lean0, wellCrew = g.site?.kind === 'well';
   const quota = {
-    build: g.site ? (lean && g.site.kind !== 'field' && !(g.site.kind === 'house' && livingHouses(g).length < wantH * 0.67) ? 0 : Math.max(1, Math.round(n * 0.2))) : 0,
+    build: g.site && buildAllowed(S, g, g.site, buildingSeason) ? (lean && !wellCrew && g.site.kind !== 'field' && !(g.site.kind === 'house' && livingHouses(g).length < wantH * 0.67) ? 0 : Math.max(1, Math.round(n * 0.2))) : 0,
     wood: g.woodCell === null || lean ? 0 : woodNeed ? Math.max(1, Math.round(n * 0.2)) : (season === 0 ? 1 : 0),
     stone: stoneNeed ? Math.max(1, Math.round(n * 0.12)) : 0,
     craft: lean ? 0 : (g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n * 1.2) || (n >= 5 && ((g.pots || 0) < n * 0.5 || ((g.goats || 0) >= 4 && (g.cloth || 0) < n * 0.6))) ? Math.max(1, Math.round(n * 0.1)) : 0,
@@ -1793,8 +2003,9 @@ function jobs(S, g) {
     guard: threat > 0.5 || S.tick - g.raided < 720 || g.lord ? Math.max(1, Math.round(n * (0.08 + 0.18 * Math.min(1.5, threat)))) : 0
   };
   const free = new Set(pool);
-  const priorities = season === 3
-    ? ['water', 'pray', 'guard', 'herd', 'fish', 'build', 'farm', 'craft', 'stone', 'wood']
+  // A well can repay its crew by freeing water carriers. Keep its crew on the job in a lean village.
+  const priorities = wellCrew ? ['water', 'guard', 'build', 'pray', 'herd', 'fish', 'craft', 'stone', 'wood', 'farm']
+    : season === 3 ? ['water', 'pray', 'guard', 'herd', 'fish', 'build', 'farm', 'craft', 'stone', 'wood']
     : ['water', 'pray', 'guard', 'herd', 'fish', 'craft', 'build', 'stone', 'wood', 'farm'];
   for (const job of priorities) {
     let q = Math.min(quota[job], free.size);
@@ -2102,7 +2313,7 @@ function battle(S, w, A, B, band) {
     const food = B.treasury * (rout ? 0.5 : 0.35), tools = (B.tools || 0) * (rout ? 0.45 : 0.3), wood = (B.wood || 0) * 0.3;
     B.treasury -= food; B.tools -= tools; B.wood -= wood; A.treasury += food; A.tools += tools; A.wood += wood;
     let burnt = 0;
-    if (B.houses.length > 1 && rnd(S) < (rout ? 0.7 : 0.3)) { const hh = B.houses.pop(); burnt = 1; S.ruins.push({ name: B.name, t: S.tick, x: hh.x, y: hh.y, houses: [hh], fields: [] }); }
+    if (B.houses.length > 1 && rnd(S) < (rout ? 0.7 : 0.3)) { const hh = B.houses.pop(); burnt = 1; B.burnedAt = S.tick; S.ruins.push({ name: B.name, t: S.tick, x: hh.x, y: hh.y, houses: [hh], fields: [] }); }
     B.raided = S.tick; if (LB) B.legit = Math.max(0.2, B.legit - 0.2);
     let annexed = 0;
     if (S.own) { const bc = []; for (let c = 0; c < S.own.length; c++) if (S.own[c] === B.id) bc.push(c); bc.sort((p, q) => Math.hypot((p % N) * CS - A.home.x, Math.floor(p / N) * CS - A.home.y) - Math.hypot((q % N) * CS - A.home.x, Math.floor(q / N) * CS - A.home.y)); const nn = Math.min(10, Math.floor(bc.length / 4)); for (let i = 0; i < nn; i++) { if (S.occ[bc[i]]) continue; S.own[bc[i]] = A.id; annexed++; } }
@@ -2654,10 +2865,26 @@ function springsInit(S) {
 function wellOk(S, x, y) { const t = S.ter[cellAt(x, y)], rd = riverDist(S, x, y); return t === 'r' || t === 'm' || rd < 160 ? 0.95 : t === 'g' ? 0.6 : t === 'f' ? 0.55 : 0.25; }
 function waterSrc(S, g) {
   const o = g.home; let best = null, bd = 1e9;
-  if (g.well && !g.well.dry) { best = { x: g.well.x, y: g.well.y, kind: 'well' }; bd = Math.hypot(g.well.x - o.x, g.well.y - o.y); }
+  for (const well of g._buildingViews.well) {
+    if (well.dry) continue;
+    const d = dist(o, well);
+    if (d < bd) { bd = d; best = { x: well.x, y: well.y, kind: 'well', id: well.id }; }
+  }
   for (const sp of S.springs || []) { if (sp.dry) continue; const d = Math.hypot(sp.x - o.x, sp.y - o.y); if (d < bd && reach(S, o.x, o.y, sp.x, sp.y)) { bd = d; best = { x: sp.x, y: sp.y, kind: 'spring', id: sp.id }; } }
   const r = S.river; if (r) { const k = clamp(Math.round((o.y + 20) / 20), 0, r.length - 1), rx = r[k][0], bx = rx + (o.x < rx ? -22 : 22), d = Math.abs(o.x - bx); if (d < bd && reach(S, o.x, o.y, bx, o.y)) { bd = d; best = { x: bx, y: o.y, kind: 'river' }; } }
   if (best) best.d = bd;
+  return best;
+}
+function wellForCarrier(S, g, a) {
+  const first = g.wsrc;
+  if (first.kind !== 'well' || g._buildingViews.well.length < 2) return first;
+  const home = houseOf(g, a.house) || g.home;
+  let best = first, distance = dist(home, first);
+  for (const well of g._buildingViews.well) {
+    if (well.dry) continue;
+    const d = dist(home, well);
+    if (d < distance && reach(S, home.x, home.y, well.x, well.y)) { distance = d; best = well; }
+  }
   return best;
 }
 function waterMonth(S) {
@@ -2665,22 +2892,41 @@ function waterMonth(S) {
   for (const sp of S.springs || []) { const was = sp.dry; sp.dry = dr && !sp.perennial && (!sp.big || sp.dry || rnd(S) < 0.08); if (!dr) sp.dry = false; sp.justDried = !was && sp.dry; }
   for (const g of S.groups) {
     if (!g.home || g.dead) continue;
-    if (g.well) g.well.dry = dr && g.well.depth < 1 && (g.well.dryRoll = (g.well.dryRoll === undefined ? rnd(S) : g.well.dryRoll)) < 0.45;
-    if (!dr && g.well) g.well.dryRoll = undefined;
+    const wells = g._buildingViews.well;
+    for (const well of wells) {
+      well.dry = dr && well.depth < 1 && (well.dryRoll ??= rnd(S)) < 0.45;
+      if (!dr) well.dryRoll = undefined;
+    }
     const src = waterSrc(S, g), n = g.members.length;
     g.wsrc = src; g.wd = src ? src.d : 9999;
     g.wNeed = src ? Math.round(n * clamp((src.d - 30) / 480, 0, 0.35) * ((g.pots || 0) >= n * 0.5 ? 0.8 : 1)) : Math.ceil(n * 0.4);
     if (src && src.kind === 'river') { let up = 0; for (const o of S.groups) if (o !== g && o.home && o.wsrc && o.wsrc.kind === 'river' && o.home.y < g.home.y && g.home.y - o.home.y < 260 && Math.abs(o.home.x - g.home.x) < 200) up += o.members.length; g.dirty = Math.min(1.5, up / 90); }
-    else if (src && src.kind === 'well') g.dirty = Math.min(1.2, Math.max(0, (n - 22) / 40) + (S.tick - g.well.t) / (360 * 120));
+    else if (src && src.kind === 'well') {
+      const well = wells.find(b => b.id === src.id), available = wells.filter(b => !b.dry).length;
+      g.dirty = Math.min(1.2, Math.max(0, (n / available - 22) / 40) + (S.tick - well.built) / (360 * 120));
+    }
     else g.dirty = 0;
     if (!src || g.wd > 600) { g.thirst = (g.thirst || 0) + 1; if (g.thirst === 2 && (g.thirstLog || 0) < yr) { g.thirstLog = yr + 2; log(S, 'thirst', `В «${g.name}» нет воды`, g.home.x, g.home.y, g.hue, { why: sent([dr ? 'засуха: ближние родники пересохли' : 'поблизости нет ни реки, ни родника', g.well ? 'колодец пересох' : 'колодца нет', 'люди слабеют от жажды и думают, куда уйти']), gs: [g.id] }); } }
     else g.thirst = 0;
     if (g.wNeed > 0 && (g.wGot || 0) < g.wNeed) g.wShort = (g.wShort || 0) + 1; else g.wShort = 0;
     // wells
-    const L = S._a.get(g.leader);
-    if (!g.site && !g.well && L && n >= 5 && g.wd > 110 && g.wood >= 4 && (g.wTry || 0) < S.tick && seasonOf(S.tick, S.climate) !== 0) {
-      const site = specialSpot(S, g, 'well');
-      if (beginSite(S, g, site, 4)) g.wTry = S.tick + 360 * 4;
+    if (!g.site && g.wood >= BUILD_KINDS.well.wood && (g.wTry || 0) < S.tick && constructionSeason(S, g) === 'open') {
+      if (!wells.length && n >= 5 && g.wd > 110 && S._a.has(g.leader)) {
+        if (beginSite(S, g, placeBy(S, g, 'well'))) {
+          g.wTry = S.tick + 360 * 4;
+          jobs(S, g, false);
+        }
+      } else if (wells.length === 1 && n >= 12) {
+        const first = wells[0], houses = livingHouses(g);
+        const far = houses.reduce((best, house) => dist(house, first) > dist(best, first) ? house : best, g.home);
+        const crowded = n >= 28 && houses.length >= 4;
+        if (dist(far, first) > 65 || crowded) {
+          if (beginSite(S, g, placeBy(S, g, 'well', far))) {
+            g.wTry = S.tick + 360 * 4;
+            jobs(S, g, false);
+          }
+        }
+      }
     }
   }
   // drought conflicts over shared springs
@@ -3327,26 +3573,8 @@ function housemates(S, a) {
 // yards add a store-room, a byre where there is a herd, a wattle fence where land is private. Where the village's custom is
 // to share an inheritance, a married child builds in the parents' yard, and the yards of a line stand together.
 // Sizes are a width along the street and a depth away from it, in the plan's steps (a cottage is 10 × 10).
-const HOUSE_KIND = {
-  hut: { fp: [7, 6], wood: 1, need: 30, life: 10, room: 3, word: 'землянка' },
-  house: { fp: [10, 10], wood: 6, need: 50, life: 35, room: 6, word: 'изба' },
-  long: { fp: [9, 18], wood: 9, need: 80, life: 35, room: 10, word: 'длинный дом' },
-  hall: { fp: [12, 24], wood: 14, need: 120, life: 45, room: 14, word: 'зал' }
-};
-const EARTH_LIFE = 20, MEND_MAX = 2, MEND_GAIN = 0.4, ROT_GRACE = 3, EXT_MAX = 2, EXT_DEPTH = 4;
-const YARD_OUT = {
-  store: { wood: 2, need: 20, word: 'клеть' },
-  barn: { wood: 3, need: 25, word: 'хлев' },
-  fence: { wood: 1, need: 10, word: 'плетень' },
-  brew: { wood: 3, need: 30, word: 'пивоварня' }
-};
-// construction phases of the yard's works (Б0 will move them into the common register of buildings)
-Object.assign(BUILD_PHASES, {
-  rebuild: BUILD_PHASES.house,
-  mend: [['clear', 0.3], ['frame', 0.8], ['roof', 1]],
-  extend: [['ground', 0.22], ['frame', 0.65], ['roof', 1]],
-  yardOut: [['ground', 0.25], ['frame', 0.7], ['roof', 1]]
-});
+const { max: MEND_MAX, gain: MEND_GAIN, before: MEND_BEFORE, grace: ROT_GRACE } = HOUSE_MEND;
+const EARTH_LIFE = 20, EXT_MAX = 2, EXT_DEPTH = 4;
 const strHash = s => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 const houseKind = h => HOUSE_KIND[h.kind] || HOUSE_KIND.house;
 const houseWord = h => !h ? '' : h.earth && (h.kind || 'house') === 'house' ? 'мазанка' : houseKind(h).word;
@@ -3421,7 +3649,7 @@ function yardsMonth(S, g, fam) {
     const size = hhSize(ms, kidsBy), wr = hhWealth(ms) / Math.max(1, mid);
     if (h.rot) todo.push({ urgent: true, kind: 'rebuild', hid: h.id, hk: want, hall: want === 'hall' && h.kind !== 'hall', wood: HOUSE_KIND[want].wood, need: HOUSE_KIND[want].need });
     else if (want === 'hall' && h.kind !== 'hall' && !live.some(o => o.kind === 'hall')) todo.push({ kind: 'rebuild', hid: h.id, hk: 'hall', hall: true, wood: HOUSE_KIND.hall.wood, need: HOUSE_KIND.hall.need });
-    else if (S.tick > h.due - 5 * 360 && (h.mends || 0) < MEND_MAX) todo.push({ kind: 'mend', hid: h.id, wood: 1, need: 18 });
+    else if (S.tick > h.due - MEND_BEFORE * 360 && (h.mends || 0) < MEND_MAX) todo.push({ kind: 'mend', hid: h.id, wood: 1, need: 18 });
     else if (size > houseKind(h).room && (h.ext || 0) < EXT_MAX && h.kind !== 'hut') todo.push({ kind: 'extend', hid: h.id, wood: 3, need: 30 });
     else if (wr >= 1.5 && !(h.out && h.out.store)) todo.push({ kind: 'yardOut', part: 'store', hid: h.id, ...YARD_OUT.store });
     // Б3а: a wealthy yard in a village of fields with grain to spare sets up a brewhouse, one for every forty people
@@ -3450,7 +3678,7 @@ function yardsMonth(S, g, fam) {
 // a new house for the family next in line: its kind, cost and place
 function newHouseSite(S, g) {
   const nx = g.yardNext, hk = nx ? nx.hk : 'house', K = HOUSE_KIND[hk];
-  const wood = hk === 'house' ? (g.workshop ? 5 : 6) : hk === 'hut' ? 1 : K.wood - (g.workshop ? 1 : 0);
+  const wood = K.wood - (hk !== 'hut' && g.workshop ? 1 : 0);
   if (g.wood < wood) return null;
   const parent = nx && nx.parent && houseOf(g, nx.parent);
   let site = parent ? yardSpot(S, g, parent, hk) : null, inYard = !!site;
@@ -3461,7 +3689,7 @@ function newHouseSite(S, g) {
     const extra = (K.fp[1] - 10) / 2;
     if (extra > 0 && p.frontage) {
       const q = shiftPlace(p, backDir(p), extra); q.entrance = p.entrance;
-      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6)) site = q; else return { ...p, hk: 'house', wood: g.workshop ? 5 : 6, need: 50, forH: nx && nx.head };
+      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6)) site = q; else return { ...p, hk: 'house', wood: HOUSE_KIND.house.wood - (g.workshop ? 1 : 0), need: HOUSE_KIND.house.need, forH: nx && nx.head };
     }
   }
   return { ...site, kind: 'house', hk, wood, need: K.need, forH: nx && nx.head, inYard, parentH: inYard ? parent.id : undefined };
@@ -3474,9 +3702,9 @@ function yardSpot(S, g, ph, hk) {
   if (!plotOk(S, g, p, Math.max(6, K.fp[1] / 2)) || !landOk(S, g, p, K.fp[1] / 2)) return null;
   p.prog = 0; return p;
 }
-function yardSite(S, g, urgent) {
+function yardSite(S, g, urgent, season) {
   const t = (g.yardTodo || []).find(x => !!x.urgent === urgent && g.wood >= x.wood);
-  if (!t) return null;
+  if (!t || !buildAllowed(S, g, t, season, buildingPhases(t.kind)?.[0][0])) return null;
   const h = houseOf(g, t.hid); if (!h || h.ruined) { g.yardTodo = g.yardTodo.filter(x => x !== t); return null; }
   g.yardTodo = g.yardTodo.filter(x => x !== t);
   return { ...t, x: h.x, y: h.y, angle: h.angle, footprint: t.kind === 'rebuild' ? { width: HOUSE_KIND[t.hk].fp[0], depth: HOUSE_KIND[t.hk].fp[1] } : h.footprint, prog: 0 };
@@ -3555,17 +3783,16 @@ function fieldHeirs(S, g, a) {
 // for the drawing: where the outbuildings stand and where the fence runs. The house's width runs along the street, its
 // depth into the yard; the store-room and the byre stand in a row behind the house, the brewhouse behind them; the fence
 // closes the yard from the street line to behind the last building. All points are on the island's plan.
-const OUT_SIZE = { store: [5, 5], barn: [7, 6], brew: [7, 6] };
 function yardLayout(h) {
   if (!h) return null;
   const d = backDir(h), s = { x: -d.y, y: d.x }, W = (h.footprint && h.footprint.width) || 10, D = (h.footprint && h.footprint.depth) || 10;
   const at = (side, back) => ({ x: h.x + s.x * side + d.x * back, y: h.y + s.y * side + d.y * back });
   const angle = h.angle !== undefined ? h.angle : Math.atan2(s.y, s.x), out = [], has = (h.out || {});
   let back = D / 2 + 5;
-  if (has.store) out.push({ kind: 'store', word: YARD_OUT.store.word, ...at(has.barn ? -4 : 0, back), width: OUT_SIZE.store[0], depth: OUT_SIZE.store[1], angle });
-  if (has.barn) out.push({ kind: 'barn', word: YARD_OUT.barn.word, ...at(has.store ? 4 : 0, back), width: OUT_SIZE.barn[0], depth: OUT_SIZE.barn[1], angle });
+  if (has.store) out.push({ kind: 'store', word: YARD_OUT.store.word, ...at(has.barn ? -4 : 0, back), width: BUILD_KINDS.store.fp[0], depth: BUILD_KINDS.store.fp[1], angle });
+  if (has.barn) out.push({ kind: 'barn', word: YARD_OUT.barn.word, ...at(has.store ? 4 : 0, back), width: BUILD_KINDS.barn.fp[0], depth: BUILD_KINDS.barn.fp[1], angle });
   if (has.store || has.barn) back += 8;
-  if (has.brew) { out.push({ kind: 'brew', word: YARD_OUT.brew.word, ...at(0, back), width: OUT_SIZE.brew[0], depth: OUT_SIZE.brew[1], angle }); back += 8; }
+  if (has.brew) { out.push({ kind: 'brew', word: YARD_OUT.brew.word, ...at(0, back), width: BUILD_KINDS.brew.fp[0], depth: BUILD_KINDS.brew.fp[1], angle }); back += 8; }
   const half = Math.min(9, W / 2 + 3.5), front = -D / 2 - 3, rear = Math.max(back - 2, D / 2 + 8);
   const fence = has.fence ? [at(-half, front), at(half, front), at(half, rear), at(-half, rear)] : null;
   // the gate: the middle of the street side of the fence
@@ -4216,6 +4443,7 @@ function brew(S, g, guests, kind, payer) {
 }
 // what beer does at a gathering: warmth, sometimes peace, sometimes a fight
 function beerAt(S, g, guests, kind, payer, ev) {
+  guests = guests.filter(a => a && !a._removing && S._a.has(a.id));
   const ok = brew(S, g, guests, kind, payer); if (!ok) return null;
   const B = beerStats(S), gs = guests.filter(a => a && a.age >= 16);
   for (let i = 0; i < gs.length; i++) { const a = gs[i], b = gs[(i + 1) % gs.length]; if (a !== b) { bump(a, b, 0.02); bump(b, a, 0.02); } }
@@ -5158,7 +5386,7 @@ function gathering(S, kind, x, y, days, gid) {
 }
 function cemeteryOf(S, g) {
   if (g.cemetery) return g.cemetery;
-  const p = specialSpot(S, g, 'cemetery'); if (!p) return null;
+  const p = placeBy(S, g, 'cemetery'); if (!p) return null;
   g.cemetery = { x: p.x, y: p.y, graves: 0 };
   log(S, 'rite', `У «${g.name}» появляется кладбище`, p.x, p.y, g.hue, { rite: 'cemetery', why: 'умерших теперь хоронят в одном месте, на окраине деревни, в стороне от улицы', gs: [g.id] });
   return g.cemetery;
@@ -5756,7 +5984,11 @@ function move(S, plans) {
       else if (a.job === 'pray' && g.shrine) p = g.shrine;
       else if (a.job === 'fish' && g.landing && !storm) p = { x: g.landing.x + ((a.id * 7) % 9) - 4, y: g.landing.y + ((a.id * 3) % 9) - 4 };
       else if (a.job === 'herd' && g.pasture) p = { x: g.pasture.x + Math.cos(tick / 90 + a.id) * 22, y: g.pasture.y + Math.sin(tick / 90 + a.id) * 22 };
-      else if (a.job === 'water' && g.wsrc) { const tgt = a.wc ? g.home : g.wsrc; if (within(a.x - tgt.x, a.y - tgt.y, 14)) a.wc = !a.wc; p = a.wc ? g.home : g.wsrc; }
+      else if (a.job === 'water' && g.wsrc) {
+        const source = wellForCarrier(S, g, a), target = a.wc ? g.home : source;
+        if (within(a.x - target.x, a.y - target.y, 14)) a.wc = !a.wc;
+        p = a.wc ? g.home : source;
+      }
       else if (a.job === 'guard') {
         const bc = g.bcells || [];
         if (bc.length && a.id % 3 !== 0) { const c = bc[(a.id * 7 + guardPost) % bc.length]; p = { x: (c % 50) * 20 + 10, y: Math.floor(c / 50) * 20 + 10 }; }
@@ -5894,12 +6126,15 @@ function produce(S) {
       add(n, { g, pot: 0.14 * E * syn });
       continue;
     }
+    const buildingSeason = g.site ? constructionSeason(S, g, season) : null;
     let gpot = 0, workers = 0;
     g._gath = [];
     const tm = 1 + 0.5 * Math.min(1, g.tools / Math.max(1, k * 0.6));
     const light = daylightHours(S.tick), homes = householdLoad(S, g); // the family's time budget (Ч2)
     for (const id of g.members) {
       const m = S._agentsById[id];
+      // A house-raising can remove a worker before the village finishes its day's work.
+      if (!m || m.group !== g.id) continue;
       if (m.haul || m._travel || m._workBlocked || (m.rite && S.tick < m.rite.until)) continue;
       const b = m._day = dayBudget(S, g, m, light, homes);
       const e = jobSkill(m, m.job) * m.energy * tm * b.f;
@@ -5919,7 +6154,7 @@ function produce(S) {
         const c = g.woodCell;
         if (c !== null && S.wood[c] > 1 && within(m.x - ((c % 50) * 20 + 10), m.y - (Math.floor(c / 50) * 20 + 10), 30)) { const v = 0.1 * e * syn * HAUL; S.wood[c] -= v; load(m, 'wood', v); worked = true; }
       } else if (m.job === 'build') {
-        worked = !!g.site && workSite(S, g, m, e * syn);
+        worked = !!g.site && workSite(S, g, m, e * syn, buildingSeason);
       } else if (m.job === 'stone') {
         const c = g.stoneCell;
         if (c !== null && within(m.x - ((c % 50) * 20 + 10), m.y - (Math.floor(c / 50) * 20 + 10), 30)) { load(m, 'stone', 0.07 * e * syn * HAUL); worked = true; }
@@ -5938,7 +6173,7 @@ function produce(S) {
           }
         }
       }
-      if (worked) {
+      if (worked && S._agentsById[id]) {
         m.eff += e; m.energy -= effortCost * b.f; workers++;
         const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009;
         if (before < 1 && m.xp[m.job] >= 1) { m.master = m.job; bio(S, m, 'master', `Становится мастером: ${TITLE[m.job]}${m.teacherName ? `, как ${m.sex === 'f' ? 'её' : 'его'} учитель ${m.teacherName}` : ''}`); if (!S.masters) S.masters = {}; if (!S.masters[m.job]) { S.masters[m.job] = 1; log(S, 'tech', `${m.name} становится первым в мире: ${TITLE[m.job]}`, m.x, m.y, g.hue, { why: `Три года одной и той же работы. Опыт поднимает выработку на 60%, поэтому вождь ставит мастера на его дело в первую очередь. Так рождается специализация.`, who: [m.id], gs: [g.id] }); } }
@@ -5996,7 +6231,8 @@ function lifecycle(S) {
 }
 
 function removeAgent(S, a, why, departure) {
-  if (!S._a.has(a.id)) return;
+  if (a._removing || !S._a.has(a.id)) return;
+  a._removing = true;
   if (why !== 'move' && why !== 'emigr') houseOwnerDies(S, a);
   if (S.ageAudit) noteAgeExit(S, a, why);
   S.stats[why] = (S.stats[why] || 0) + 1;
@@ -6129,6 +6365,7 @@ function monthly(S) {
   }
   for (const a of S.agents) { a.rep = (a.rep || 0) * 0.98; a.ref = Math.max((a.ref || 3) * 0.985, a.wealth); if (a.age > 55 && a.group) a.status += 0.05; }
   seaMonth(S);
+  ageBuildings(S);
   waterMonth(S);
   fatesMonth(S);
   for (let c = 0; c < S.wood.length; c++) if (S.ter[c] === 'f' && S.wood[c] < 60) S.wood[c] = Math.min(60, S.wood[c] + 0.35);
@@ -6787,9 +7024,10 @@ function shock(S, kind) {
 function serialize(S) { return JSON.stringify(S, (k, v) => k[0] === '_' ? undefined : v); }
 function restore(str) {
   const S = JSON.parse(str); index(S);
+  S.wind ||= newWind(S);
   if (!Number.isInteger(S.minute) || S.minute < 0 || S.minute >= DAY_MINUTES) S.minute = 0;
   for (const g of S.groups) {
-    if (!g.home) continue;
+    if (!g.home) { initBuildings(g); continue; }
     if (g.plan && !g.plan.street) g.plan.street = streetFor(S, g);
     if (g.wallPlan) {
       const { segments, gates, built } = g.wallPlan;
@@ -6800,12 +7038,13 @@ function restore(str) {
       g.wood += g.site.wood || 0;
       g.site = null;
     }
-    g.walls = !!g.fortifications?.length;
+    initBuildings(g);
   }
+  restoreBridgeBuildings(S);
   return S;
 }
 
-return { MODEL, BEER_KIND, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

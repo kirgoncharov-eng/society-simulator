@@ -45,6 +45,7 @@ function brew(S, g, guests, kind, payer) {
 }
 // what beer does at a gathering: warmth, sometimes peace, sometimes a fight
 function beerAt(S, g, guests, kind, payer, ev) {
+  guests = guests.filter(a => a && !a._removing && S._a.has(a.id));
   const ok = brew(S, g, guests, kind, payer); if (!ok) return null;
   const B = beerStats(S), gs = guests.filter(a => a && a.age >= 16);
   for (let i = 0; i < gs.length; i++) { const a = gs[i], b = gs[(i + 1) % gs.length]; if (a !== b) { bump(a, b, 0.02); bump(b, a, 0.02); } }

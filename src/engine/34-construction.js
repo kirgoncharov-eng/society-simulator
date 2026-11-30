@@ -1,35 +1,51 @@
 /* Building projects reserve stock, then require work and supplies at the plot. */
-const BUILD_FOOTPRINT = {
-  house: [10, 10], workshop: [18, 13], granary: [10, 10], shrine: [10, 10], well: [9, 9], fboat: [12, 5],
-};
-const BUILD_PHASES = {
-  house: [['ground', 0.22], ['frame', 0.65], ['roof', 1]],
-  workshop: [['ground', 0.25], ['frame', 0.72], ['roof', 1]],
-  granary: [['ground', 0.22], ['frame', 0.70], ['roof', 1]],
-  shrine: [['ground', 0.25], ['frame', 0.72], ['roof', 1]],
-  repair: [['clear', 0.25], ['frame', 0.65], ['roof', 1]],
-  well: [['dig', 0.68], ['lining', 0.92], ['finish', 1]],
-  bridge: [['ground', 0.22], ['supports', 0.68], ['deck', 1]],
-  palisade: [['dig', 0.32], ['posts', 0.88], ['finish', 1]],
-  fboat: [['ground', 0.16], ['frame', 0.70], ['finish', 1]],
-};
-function beginSite(S, g, site, wood = 0, stone = 0) {
+function constructionSeason(S, g, season = seasonOf(S.tick, S.climate)) {
+  const earlySpring = (S.tick % 360) < (S.climate === 'north' ? 144 : 120);
+  const day = S.tick % 360;
+  if (season === 0 || S.weather?.kind === 'frost') return 'frozen';
+  if (g.fields.length && ((season === 1 && earlySpring) || (season === 3 && day >= 300 && day < 330))) return 'fieldRush';
+  return 'open';
+}
+function urgentBuild(S, g, site) {
+  if (site.kind === 'house') {
+    const family = site.forH && S._agentsById[site.forH];
+    return family ? !family.shel : livingHouses(g).length * 4 < g.members.length;
+  }
+  return (site.kind === 'repair' && S.tick - g.burnedAt < 360)
+    || (site.kind === 'palisade' && g.threat > 0.6)
+    || (site.kind === 'rebuild' && site.urgent);
+}
+function buildAllowed(S, g, site, season, phase = site.phase) {
+  if (site.kind === 'field') return season !== 'frozen';
+  if (season === 'open') return true;
+  if (!urgentBuild(S, g, site)) return false;
+  return season !== 'frozen' || (phase !== 'ground' && phase !== 'dig' && phase !== 'supports');
+}
+function buildWindow(S, g) {
+  const day = S.tick % 360;
+  if (g.fields.length && day < 300) return 300 - day;
+  return (S.climate === 'north' ? 348 : 360) - day;
+}
+function beginSite(S, g, site, wood = site?.wood ?? BUILD_KINDS[site?.kind]?.wood ?? 0, stone = BUILD_KINDS[site?.kind]?.stone ?? 0) {
   if (!site || g.site || g.wood < wood || (g.stone || 0) < stone) return false;
+  const phases = buildingPhases(site.kind);
+  if (!buildAllowed(S, g, site, constructionSeason(S, g), phases?.[0][0])) return false;
+  const K = BUILD_KINDS[site.hk] || BUILD_KINDS[site.kind];
+  if (K?.window && buildWindow(S, g) < K.window) return false;
   if (wood) g.wood -= wood;
   if (stone) g.stone -= stone;
-  const dims = BUILD_FOOTPRINT[site.kind];
-  if (dims) site.footprint = { width: dims[0], depth: dims[1] };
+  if (K && !site.footprint) site.footprint = footprintOf(K);
   site.id = g.id + ':' + S.tick;
   site.started = S.tick;
   site.approvedBy = g.leader;
   site.materials = { wood, stone };
   site.delivered = { wood: 0, stone: 0 };
-  site.phase = BUILD_PHASES[site.kind]?.[0][0];
+  site.phase = buildingPhases(site.kind)?.[0][0];
   g.site = site;
   return true;
 }
 function siteMaterial(site) {
-  if (!site.materials || site.prog < site.need * BUILD_PHASES[site.kind][0][1]) return null;
+  if (!site.materials || site.prog < site.need * buildingPhases(site.kind)[0][1]) return null;
   return site.delivered.wood < site.materials.wood ? 'wood' : site.delivered.stone < site.materials.stone ? 'stone' : null;
 }
 function nearSite(a, point, radius = 11) { return Math.hypot(a.x - point.x, a.y - point.y) < radius; }
@@ -44,8 +60,9 @@ function wallWorkPoint(site) {
   const { a, b } = segments[active];
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
-function workSite(S, g, worker, effort) {
+function workSite(S, g, worker, effort, season) {
   const site = g.site;
+  if (!buildAllowed(S, g, site, season)) return false;
   const material = siteMaterial(site);
   if (material) {
     if (worker.siteTrip?.id !== site.id || worker.siteTrip.kind !== material) {
@@ -61,7 +78,7 @@ function workSite(S, g, worker, effort) {
   }
   if (!nearSite(worker, siteTarget(g, worker))) return false;
   if (worker.siteTrip) worker.siteTrip = null;
-  const phases = BUILD_PHASES[site.kind];
+  const phases = buildingPhases(site.kind);
   if (!phases) { site.prog += effort; }
   else {
     const firstLimit = site.need * phases[0][1];
@@ -74,7 +91,7 @@ function workSite(S, g, worker, effort) {
 }
 
 function updateSitePhase(site) {
-  const phases = BUILD_PHASES[site.kind];
+  const phases = buildingPhases(site.kind);
   site.phase = siteMaterial(site) ? 'supply'
     : phases.find(([, end]) => site.prog < site.need * end)?.[0] || phases[phases.length - 1][0];
 }
