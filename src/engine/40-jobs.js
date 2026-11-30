@@ -28,19 +28,21 @@ function jobs(S, g) {
       beginSite(S, g, { kind: 'repair', idx, x: hh.x, y: hh.y, angle: hh.angle, footprint: hh.footprint, prog: 0, need: 20 }, 2);
     } else if (!g.bridgeAt && n >= 8 && g.houses.length >= 3 && g.wood >= 12 && ((g.cross12 || 0) >= 10 || (g.drowned || 0) >= 1)
       && (site = bridgeSpot(S, g)) && beginSite(S, g, site, site.wood)) g.bridgeAt = -1;
-    else if (g.houses.length < wantH && g.wood >= (g.workshop ? 5 : 6) && (site = houseSpot(S, g))) beginSite(S, g, site, g.workshop ? 5 : 6);
+    else if (g.houses.length < wantH && (site = newHouseSite(S, g)) && beginSite(S, g, site, site.wood)) g.site.footprint = { width: HOUSE_KIND[site.hk].fp[0], depth: HOUSE_KIND[site.hk].fp[1] };
     // A wattle-and-earth house still needs a load of poles and longer work on site.
     else if (g.wood >= 1 && g.wood < 6 && livingHouses(g).length < wantH
       && (g.woodCell === null || livingHouses(g).length <= wantH - 2) && (site = houseSpot(S, g))) {
       beginSite(S, g, { ...site, need: 90, earth: true }, 1);
-    } else if (g.fields.length < wantF && season !== 0 && (site = fieldSpot(S, g))) g.site = site;
+    } else if ((site = yardSite(S, g, true)) && beginSite(S, g, site, site.wood)) {}
+    else if (g.fields.length < wantF && season !== 0 && (site = fieldSpot(S, g))) g.site = site;
     else if (needGR && g.wood >= 8 && (site = specialSpot(S, g, 'granary'))) beginSite(S, g, site, 8);
     else if (needWS && g.wood >= 4 && g.stone >= 4 && (site = specialSpot(S, g, 'workshop'))) beginSite(S, g, site, 4, 4);
+    else if (!lean0 && (site = yardSite(S, g, false)) && beginSite(S, g, site, site.wood)) {}
   }
   const L = S._a.get(g.leader);
   const pool = mem.filter(m => !(m === L && n > 4) && !m.car && !m.war);
   if (L && n > 4) L.job = 'lead';
-  const woodNeed = g.houses.length < wantH || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < 20) || (needGR && g.wood < 8) || (needWS && g.wood < 4) || (g.workshop && g.wood < 6);
+  const woodNeed = g.houses.length < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < 20) || (needGR && g.wood < 8) || (needWS && g.wood < 4) || (g.workshop && g.wood < 6);
   const stoneNeed = g.stoneCell !== null && ((needWS && g.stone < 4) || (g.workshop && g.stone < 6));
   const lean = lean0;
   const quota = {

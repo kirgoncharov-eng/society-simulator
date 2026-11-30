@@ -76,8 +76,10 @@ function fieldSpot(S, g) {
 function finishSite(S, g) {
   const st = g.site; g.site = null;
   if (st.started !== undefined) durNote(S, 'build_' + st.kind, S.tick - st.started);
+  if (YARD_WORKS.has(st.kind)) { yardFinish(S, g, st); return; }
   if (st.kind === 'house') {
     g.houses.push({ ...placedSite(st), built: S.tick, ...(st.earth ? { earth: true } : {}) });
+    yardFinish(S, g, st);
     const k = g.houses.length;
     if (k === 5 || k === 10 || k === 15) log(S, 'milestone', `Поселение «${g.name}» разрастается до ${k} домов`, g.home.x, g.home.y, g.hue, { why: `В деревне ${g.members.length} человек, под крышей могут зимовать ${k * 4}. Для последнего дома строители принесли ${st.materials?.wood ?? 6} заготовок дерева и отработали на площадке.`, gs: [g.id] });
   } else if (st.kind === 'workshop') {
@@ -124,7 +126,7 @@ function finishSite(S, g) {
     const first = ok && !S.firstWell; if (ok) S.firstWell = true;
     log(S, 'well', ok ? (first ? `Первый колодец в мире: «${g.name}» копает свой колодец` : `«${g.name}» копает колодец`) : `«${g.name}» копает колодец, но до воды не докапывается`, st.x, st.y, g.hue, { first, why: sent([`до воды ${Math.round(g.wd || 0)} шагов: каждый день ${g.wNeed || 0} ${pl(g.wNeed || 0, 'человек', 'человека', 'человек')} только носят воду`, ok ? 'теперь вода прямо в деревне, и руки освобождаются для полей' : 'здесь глубоко до воды: в низине у реки копать легче', ok && wellOk(S, st.x, st.y) < 0.9 ? 'колодец неглубокий и в засуху может пересохнуть' : '']), gs: [g.id] });
   } else if (st.kind === 'repair') {
-    const hh = g.houses[st.idx]; if (hh) hh.ruined = false;
+    const hh = g.houses[st.idx]; if (hh) { hh.ruined = false; yardRepaired(S, hh); }
   } else if (st.kind === 'granary') {
     g.granary = { ...placedSite(st), built: S.tick };
     const first = !S.firstGranary; S.firstGranary = true;

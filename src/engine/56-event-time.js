@@ -20,7 +20,7 @@ const EVENT_HOUR = {
   // talk, plans and secrets: the evening by the fire
   arc: ['s', 2, 1.5], scout: ['r', 0.5, 1], pilgrim: ['r', 0.5, 1], myth: ['s', 2.5, 1.5], culture: ['h', 12, 3], secret: ['s', 2.5, 1.5], rumor: ['s', 2, 1.5],
   // work done: in the working hours
-  tech: ['h', 14, 3], well: ['h', 15, 2], bridge: ['h', 15, 2], milestone: ['h', 15, 3], trade: ['h', 11, 2], route: ['h', 11, 2], market: ['h', 10, 2],
+  tech: ['h', 14, 3], house: ['h', 15, 3], well: ['h', 15, 2], bridge: ['h', 15, 2], milestone: ['h', 15, 3], trade: ['h', 11, 2], route: ['h', 11, 2], market: ['h', 10, 2],
   // hardship: found out in the morning; the sea and the heat take people by day
   famine: ['r', 1, 1.5], tyranny: ['r', 3, 1.5], aid: ['h', 10, 2], drought: ['h', 13, 3], thirst: ['h', 15, 2], drown: ['h', 13, 3], plague: ['h', 9, 3], plagueEnd: ['h', 12, 3],
   death: ['h', 4, 3]

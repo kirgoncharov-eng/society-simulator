@@ -52,7 +52,9 @@ function harvestFeast(S, g) {
     const n = g.members.length, L = S._a.get(g.leader); if (!L) return;
     const host = L.wealth > 20 + n * 0.3;
     if (!host && g.treasury < n * 3) return;
-    if (host) { L.wealth -= n * 0.3; L.status += 1.5; L.rep = clamp((L.rep || 0) + 0.05, -1, 1); } else g.treasury -= n * 0.4;
+    const hallH = host && houseOf(g, L.house), inHall = !!(hallH && hallH.kind === 'hall' && hallH.owner === L.id);
+    if (host) { L.wealth -= n * 0.3; L.status += inHall ? 2.25 : 1.5; L.rep = clamp((L.rep || 0) + (inHall ? 0.08 : 0.05), -1, 1); } else g.treasury -= n * 0.4;
+    if (inHall) S.stats.hallFeasts = (S.stats.hallFeasts || 0) + 1; // Б1: a feast in the ruler's hall is remembered better
     const mem = g.members.map(id => S._a.get(id)).filter(Boolean);
     for (let i = 0; i < mem.length; i++) { const a = mem[i], b = mem[(i + 1) % mem.length]; bump(a, b, 0.03); bump(b, a, 0.03); if (host && a !== L) bump(a, L, 0.04); }
     gathering(S, 'feast', g.home.x, g.home.y, 3, g.id);

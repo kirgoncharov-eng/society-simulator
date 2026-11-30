@@ -301,7 +301,7 @@ function lifecycle(S) {
     if (a.wealth < -1.5) a.wealth = -1.5;
     if (a.wealth < 0) a.energy -= 0.0004 + 0.0004 * Math.min(1, -a.wealth / 1.5); else a.energy += 0.003 * (1.05 - a.energy);
     const gq = a.group && S._groupsById[a.group]; if (gq && gq.home) { if (gq.thirst) a.energy -= 0.0016; else if (gq.wShort > 1) a.energy -= 0.0012; }
-    if (winter) { if (a.shel && a.group) a.energy += 0.0004; else a.energy -= 0.0008; }
+    if (winter) { if (a.shel && a.group) a.energy += a.hut ? 0.0002 : 0.0004; else a.energy -= 0.0008; }
     a.energy = clamp(a.energy, 0, 1);
     if (a.age > a.life) dead.push([a, 'death']);
     else if (a.energy < 0.03) dead.push([a, 'burnout']);

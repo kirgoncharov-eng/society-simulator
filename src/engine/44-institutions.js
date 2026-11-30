@@ -85,7 +85,7 @@ function money(S, g, L) {
       log(S, 'debt', `Первый заём под проценты: ${m.name} берёт в долг у ${nameCase(ln, 'genitive')}`, m.x, m.y, g.hue, { first: true, why: sent([`${m.name} голодает, а у ${nameCase(ln, 'genitive')} скопилось ${Math.round(ln.wealth + 6)} в монете`, `долг растёт на ${P0(m.rate)} в год`, 'если не вернуть, должник попадёт в кабалу и будет отдавать всё, что заработает']), who: [m.id, ln.id], gs: [g.id] });
     }
   }
-  for (const m of mem) if (m !== L && rnd(S) < 0.025) m.wealth -= 4 + rnd(S) * 4;
+  for (const m of mem) if (m !== L && rnd(S) < 0.025) m.wealth -= (4 + rnd(S) * 4) * (m.store ? 0.5 : 1); // Б1: a store-room keeps grain from mice and damp
   for (const m of mem) {
     if (!m.debt) continue;
     const cr = S._a.get(m.cred);
