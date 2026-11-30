@@ -2,7 +2,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm44', date: '2026-11-30', note: 'зерно и пиво: пиво к пиру, свадьбе, тризне и помочам, пивоварни и пивовары, хмельные драки' };
+const MODEL = { v: 'm45', date: '2026-11-30', note: 'скот по дворам: стада у семей, выкуп за невесту или приданое по обычаю, вира скотом, угон скота, скот на выпас' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

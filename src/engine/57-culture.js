@@ -16,9 +16,13 @@ const CULT = {
   color: { opts: ['ochre', 'blue', 'green', 'white', 'red', 'black'], name: 'Цвет', words: { ochre: 'охра', blue: 'синий', green: 'зелёный', white: 'белый', red: 'красный', black: 'чёрный' } },
   pattern: { opts: ['stripes', 'circles', 'zigzag', 'cross', 'dots'], name: 'Узор', words: { stripes: 'полосы', circles: 'круги', zigzag: 'зигзаг', cross: 'крест', dots: 'точки' } },
   taboo: { opts: ['none', 'goat'], name: 'Запрет', words: { none: 'запретов на пищу нет', goat: 'козлятину не едят' } },
-  pride: { opts: ['honor', 'peace'], name: 'Чем гордятся', words: { honor: 'честью: за кровь платят кровью', peace: 'миром: за кровь берут выкуп' } }
+  pride: { opts: ['honor', 'peace'], name: 'Чем гордятся', words: { honor: 'честью: за кровь платят кровью', peace: 'миром: за кровь берут выкуп' } },
+  // Б2: what passes at a wedding (Goody 1973: bridewealth and dowry)
+  marry: { opts: ['brideprice', 'dowry'], name: 'Свадьба', words: { brideprice: 'за невесту дают выкуп скотом', dowry: 'за невестой дают приданое' } }
 };
 const CULT_KEYS = Object.keys(CULT);
+// the likeness of two cultures is counted over the first seven traits, as the peoples were calibrated on (К3)
+const CULT_SIM_KEYS = CULT_KEYS.filter(k => k !== 'marry');
 const COLOR_PEOPLE = { ochre: 'Охряные', blue: 'Синие', green: 'Зелёные', white: 'Белые', red: 'Красные', black: 'Чёрные' };
 const PATTERN_PEOPLE = { stripes: 'Полосатые', circles: 'Кольчатые', zigzag: 'Зубчатые', cross: 'Крестовые', dots: 'Пятнистые' };
 const COLOR_HEX = { ochre: '#c8913a', blue: '#3f6fb5', green: '#4c8f4a', white: '#e8e4d8', red: '#b8433a', black: '#2d2a28' };
@@ -34,12 +38,13 @@ function newCulture(S, g) {
     day: 'founding', names: pickH('names', h + 4), color: pickH('color', h + 5), pattern: pickH('pattern', h + 6),
     taboo: hash01(h + 7) < 0.25 ? 'goat' : 'none',
     pride: (g.customs || {}).blood === 'revenge' ? 'honor' : (g.customs || {}).blood === 'wergild' ? 'peace' : L && L.coop < 0.4 ? 'honor' : 'peace',
+    marry: pickH('marry', h + 8),
     from: {}
   };
   for (const k of CULT_KEYS) c.from[k] = { how: 'own', t: S.tick };
   return c;
 }
-function cultOf(S, g) { if (!g.cult) g.cult = newCulture(S, g); return g.cult; }
+function cultOf(S, g) { if (!g.cult) g.cult = newCulture(S, g); if (!g.cult.marry) g.cult.marry = pickH('marry', g.id * 97 + 21); return g.cult; }
 // a daughter village takes its mother's culture; a split changes the sign and one more trait, to be told apart
 function inheritCulture(S, mother, child, how, ev) {
   if (!mother || !child) return;
@@ -54,7 +59,7 @@ function inheritCulture(S, mother, child, how, ev) {
   if (how === 'schism') S.stats.cult_apart = (S.stats.cult_apart || 0) + 1;
 }
 // how much two villages share, 0..1
-function cultSim(a, b) { if (!a || !b) return 0; let n = 0; for (const k of CULT_KEYS) if (a[k] === b[k]) n++; return n / CULT_KEYS.length; }
+function cultSim(a, b) { if (!a || !b) return 0; let n = 0; for (const k of CULT_SIM_KEYS) if (a[k] === b[k]) n++; return n / CULT_SIM_KEYS.length; }
 function changeTrait(S, g, k, v, how, from, ev) {
   const c = cultOf(S, g), old = c[k]; if (old === v) return;
   c[k] = v; c.from[k] = { how, from, t: S.tick, ev };

@@ -87,7 +87,7 @@ function bloodOrWergild(S, g, avenger, killer) {
   const kinK = kinOf(S, killer).filter(o => o.group === g.id);
   // blood money is a bargain: the killer's kin pay what they can, the community adds from the common store
   // (by custom it must); by custom even a token price closes the feud, without one it must be a real price
-  const kinPurse = Math.max(0, killer.wealth) + kinK.reduce((s, o) => s + Math.max(0, o.wealth - 2), 0);
+  const kinPurse = Math.max(0, killer.wealth) + kinK.reduce((s, o) => s + Math.max(0, o.wealth - 2), 0) + GOAT_VALUE * [killer, ...kinK].reduce((s, o) => s + Math.floor(herdOf(o)), 0); // Б2: cattle pays too
   const help = custom || (L && L.coop > 0.5) ? Math.max(0, Math.min(12 - kinPurse, g.treasury * (custom ? 0.5 : 0.25))) : 0;
   const price = Math.min(12, kinPurse + help);
   const vendetta = (g.customs || {}).blood === 'revenge'; // where blood for blood is the custom, taking money is shameful
@@ -97,6 +97,7 @@ function bloodOrWergild(S, g, avenger, killer) {
   // pay: the killer first, then the kin
   let due = price; const take = (o, cap) => { const x = Math.min(due, Math.max(0, cap)); o.wealth -= x; due -= x; };
   take(killer, killer.wealth); for (const o of kinK) if (due > 0) take(o, o.wealth - 2);
+  due = herdWergild(S, [killer, ...kinK], avenger, due);
   const common = Math.min(due, help); g.treasury -= common; due -= common;
   avenger.wealth += price - due;
   const f = avenger.feud, src = f.ev;
