@@ -6067,7 +6067,14 @@ function bansYear(S, g) {
   // the last mature trees are the seed of the forest to come; the common ban keeps them with the young wood
   const young = cellsNear(S, g, 170, s => s >= FOREST.young);
   const greedy = (g.take || 0) > 0.2 || g.dynasty;
-  if (greedy && L.ambition > 0.55) {
+  const strong = g.gov === 'assembly' || (L.norm || 0.5) > 0.5 || elders(S, g) > 0.4;
+  // a strong community decides first; where it is weak, a greedy ruler takes the forest
+  if (young.length >= 2 && strong && !(greedy && L.ambition > 0.7)) {
+    // the common ban: the young forest is closed until it grows; firewood is taken from the scrub
+    g.forestBan = { kind: 'common', by: L.id, t: S.tick, cells: young };
+    W.banCommon++;
+    g.forestBan.ev = log(S, 'forest', `«${g.name}» запрещает рубить последний лес, пока он не вырастет`, g.home.x, g.home.y, g.hue, { why: sent([`зрелого леса рядом осталось ${mature} ${pl(mature, 'участок', 'участка', 'участков')}`, `под запрет идут ${young.length} ${pl(young.length, 'участок', 'участка', 'участков')} зрелого и молодого леса`, g.gov === 'assembly' ? 'так решил сход' : 'так решили старейшины', 'дрова пока берут с кустарника, а строят из того, что есть']), gs: [g.id] }).id;
+  } else if (greedy && L.ambition > 0.55) {
     // the ruler's forest: all that grows near the village is his; he alone sells timber and firewood
     const cells = cellsNear(S, g, 170, s => s >= FOREST.young);
     if (cells.length < 2) return;
@@ -6075,12 +6082,8 @@ function bansYear(S, g) {
     W.banLord++;
     g.forestBan.ev = log(S, 'forest', `${L.name} объявляет лес у «${g.name}» своим: рубить там можно только с ${fem(L, 'его', 'её')} позволения`, g.home.x, g.home.y, g.hue, { why: sent([`зрелого леса рядом осталось ${mature} ${pl(mature, 'участок', 'участка', 'участков')}`, `${L.name} берёт с деревни ${Math.round((g.take || 0) * 100)} % урожая`, 'дерево теперь продаёт вождь']), who: [L.id], gs: [g.id] }).id;
     for (const id of g.members) { const m = S._a.get(id); if (m && m !== L) m.res = clamp((m.res || 0) + 0.06, 0, 1); }
-  } else if (young.length >= 2 && (g.gov === 'assembly' || (L.norm || 0.5) > 0.5 || elders(S, g) > 0.4)) {
-    // the common ban: the young forest is closed until it grows; firewood is taken from the scrub
-    g.forestBan = { kind: 'common', by: L.id, t: S.tick, cells: young };
-    W.banCommon++;
-    g.forestBan.ev = log(S, 'forest', `«${g.name}» запрещает рубить последний лес, пока он не вырастет`, g.home.x, g.home.y, g.hue, { why: sent([`зрелого леса рядом осталось ${mature} ${pl(mature, 'участок', 'участка', 'участков')}`, `под запрет идут ${young.length} ${pl(young.length, 'участок', 'участка', 'участков')} зрелого и молодого леса`, g.gov === 'assembly' ? 'так решил сход' : 'так решили старейшины', 'дрова пока берут с кустарника, а строят из того, что есть']), gs: [g.id] }).id;
   }
+
 }
 /* ---------- the monthly round: poaching, cutting across the border, leaving for the forest ---------- */
 function woodlandMonth(S, g) {
@@ -6118,7 +6121,7 @@ function woodlandMonth(S, g) {
       const take = cutWood(S, g, best, 3, true); g.wood = (g.wood || 0) + take;
       if (o && rnd(S) < 0.5) {
         W.trespassSeen++;
-        const k = key(g.id, o.id); S.hostility[k] = clamp((S.hostility[k] || 0) + 0.08, 0, 1);
+        const k = key(g.id, o.id); S.hostility[k] = clamp((S.hostility[k] || 0) + 0.05, 0, 1);
         const { x, y } = cellXY(best);
         note(S, 'border', `Люди из «${g.name}» рубят лес на земле «${o.name}»`, x, y, o.hue, { why: sent([`у «${g.name}» своего леса рядом не осталось`, 'в «' + o.name + '» считают это кражей']), gs: [g.id, o.id] });
       }
