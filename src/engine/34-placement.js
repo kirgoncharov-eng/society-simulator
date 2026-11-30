@@ -14,6 +14,9 @@ function placeBy(S, g, kind, focus = g.home) {
   const wind = tags.includes('downwind') ? S.wind : null;
   const hill = tags.includes('hill'), shore = tags.includes('shore');
   const downstream = tags.includes('downstream'), riverbank = downstream || tags.includes('river');
+  const common = g.geometry && g.geometry.type === g.planType ? g.geometry.common : null;
+  const reserved = common && (kind !== 'well' || common.kind !== 'green');
+
   const otherWells = kind === 'well' ? g._buildingViews.well : [];
   let choice = null, best = -Infinity;
   for (const r of [16, 28, 42, 58, 78, 105, 133, 162]) {
@@ -21,6 +24,7 @@ function placeBy(S, g, kind, focus = g.home) {
     for (let i = 0; i < 12; i++) {
       const a = i * Math.PI / 6 + angle;
       const p = { x: g.home.x + r * Math.cos(a), y: g.home.y + r * Math.sin(a) };
+      if (reserved && dist(p, common) < common.radius + radius) continue;
       if (otherWells.some(b => dist(p, b) < 45) || !plotOk(S, g, p, radius, hill)) continue;
       const street = distanceToSegment(p, plan.street.a, plan.street.b);
       const river = riverDist(S, p.x, p.y), tile = S.ter[cellAt(p.x, p.y)];

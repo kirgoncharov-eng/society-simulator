@@ -43,6 +43,7 @@ function settle(S, g) {
   log(S, 'settle', first ? `Первое поселение в мире: «${g.name}» перестаёт кочевать${info.water ? ' и оседает у реки' : ''}` : `«${g.name}» основывает поселение${info.water ? ' у реки' : ''}`, best.x, best.y, g.hue, { first, why: sent([g.chosenWhy || '', info.fert ? `рядом ${info.fert} клеток плодородной земли под поля` : 'плодородной земли мало, придётся жить собирательством', info.forest ? `лес в шаге: ${info.forest} клеток на брёвна` : 'леса рядом нет, брёвна носить издалека', info.water ? 'вода под боком' : '', g.plan.toward ? `первая улица идёт к ${g.plan.toward}` : '', info.near < 1e8 ? `ближайшие соседи в ${cells(info.near)}` : 'соседей поблизости нет']), who: [L.id], gs: [g.id] }); if (!g.powerEv) powerEvent(S, g, S.events[0].id);
 }
 function houseSpot(S, g) {
+  if (g.planType) return null; // plotChoice has already considered the current layout
   const plan = planOf(S, g);
   for (let t = 0; t < 32; t++) {
     const p = plotPos(g, plan.k);
@@ -55,6 +56,7 @@ function houseSpot(S, g) {
   return placeBy(S, g, 'house');
 }
 function fieldSpot(S, g) {
+  const layout = villageLayout(S, g);
   const hc = cellAt(g.home.x, g.home.y), ci = hc % N, cj = Math.floor(hc / N);
   let best = null, bv = -1e9;
   for (let dj = -8; dj <= 8; dj++) for (let di = -8; di <= 8; di++) {
@@ -62,14 +64,22 @@ function fieldSpot(S, g) {
     const c = j * N + i, t = S.ter[c]; if ((t !== 'r' && t !== 'g') || S.forest[c] >= FOREST.stumps || S.occ[c] || (S.own && S.own[c] && S.own[c] !== g.id)) continue;
     const x = i * CS + 10, y = j * CS + 10, d = Math.hypot(x - g.home.x, y - g.home.y);
     if (riverDist(S, x, y) < 28 || onMonument(S, x, y) || dreadAt(S, x, y, 40)) continue;
-    if (d < 48 || d > 170 || !streetClear(g, { x, y }, 10)) continue;
+    const p = { x, y };
+    if (d > 186 || !streetClear(g, p, 10)) continue;
+    const strip = fieldPlan(g, layout, p);
+    if (!strip) continue;
     if (g.houses.some(h => Math.abs(h.x - x) < 16 && Math.abs(h.y - y) < 16)
       || g.builds.some(p => pointBuilding(p) && p.state !== 'ruin' && dist(p, { x, y }) < 17)) continue;
     if (g.fortifications?.some(w => w.segments.some(({ a, b }) => distanceToSegment({ x, y }, a, b) < 10))) continue;
     if (!reach(S, g.home.x, g.home.y, x, y)) continue;
-    let adj = 0; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = c + ox + oy * N; if (S.occ[q] === g.id) adj++; }
-    const fert = t === 'r' ? 1 : 0.6, v = fert * 2 - d / 110 + adj * 0.45 - (S.road[c] ? 1 : 0);
-    if (v > bv) { bv = v; best = { kind: 'field', x, y, c, fert, prog: 0, need: 40 }; }
+    const sx = Math.cos(strip.angle), sy = Math.sin(strip.angle);
+    let adj = 0;
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      if (i + ox < 0 || i + ox >= N || j + oy < 0 || j + oy >= N || S.occ[c + ox + oy * N] !== g.id) continue;
+      adj += 0.12 + 0.45 * Math.abs(ox * sx + oy * sy);
+    }
+    const fert = t === 'r' ? 1 : 0.6, v = fert * 2 - d / 110 + adj + strip.fit - (S.road[c] ? 1 : 0);
+    if (v > bv) { bv = v; best = { kind: 'field', x, y, c, fert, prog: 0, need: 40, strip: { angle: strip.angle, width: 7, length: 17, yard: strip.yard, plan: layout.type } }; }
   }
   if (best) { forestLand(S, best.c, FOREST.open); S.occ[best.c] = g.id; if (S.own) S.own[best.c] = g.id; best.owner = g.land === 'private' ? g.leader : null; }
   return best;
@@ -81,7 +91,7 @@ function finishSite(S, g) {
   if (YARD_WORKS.has(st.kind)) { yardFinish(S, g, st); return; }
   if (st.kind === 'clear') { clearFinish(S, g, st); return; } // Л2
   if (st.kind === 'house') {
-    g.houses.push({ ...placedSite(st), built: S.tick, ...(st.earth ? { earth: true } : {}) });
+    g.houses.push({ ...placedSite(st), built: S.tick, ...(st.plotPlan ? { plotPlan: st.plotPlan } : {}), ...(st.earth ? { earth: true } : {}) });
     yardFinish(S, g, st);
     if (st.wattles) {
       g.wattleHomes = (g.wattleHomes || 0) + 1;
@@ -142,7 +152,7 @@ function finishSite(S, g) {
     addBuilding(S, g, st);
     const first = !S.firstGranary; S.firstGranary = true;
     log(S, 'tech', first ? `Первый амбар в мире: «${g.name}» учится хранить урожай` : `«${g.name}» строит амбар`, st.x, st.y, g.hue, { why: `Без амбара запасы гниют: полтора процента в месяц. В амбаре — в пять раз медленнее, и урожай доживает до весны. В «${g.name}» скопилось ${Math.round(g.treasury)} еды.`, gs: [g.id] });
-  } else g.fields.push({ x: st.x, y: st.y, c: st.c, fert: st.fert });
+  } else g.fields.push({ x: st.x, y: st.y, c: st.c, fert: st.fert, ...(st.strip ? { strip: st.strip } : {}) });
 }
 function nearestHill(S, p, g) {
   let best = null, bd = 1e9;
