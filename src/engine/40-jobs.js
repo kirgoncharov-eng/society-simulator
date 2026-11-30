@@ -40,8 +40,8 @@ function jobs(S, g, chooseSite = true) {
     else if (window >= granary.window && needGR && g.wood >= granary.wood && (site = placeBy(S, g, 'granary'))) beginSite(S, g, site);
     else if (window >= workshop.window && needWS && g.wood >= workshop.wood && g.stone >= workshop.stone && (site = placeBy(S, g, 'workshop'))) beginSite(S, g, site);
     // Б3б: a water mill where the grain is plenty, a tavern where roads meet
-    else if (!lean0 && buildingSeason !== 'frozen' && g.wood >= BUILD_KINDS.mill.wood && (g.stone || 0) >= BUILD_KINDS.mill.stone && (site = millSite(S, g)) && beginSite(S, g, site)) {}
-    else if (!lean0 && buildingSeason !== 'frozen' && g.wood >= BUILD_KINDS.tavern.wood && (site = tavernSite(S, g)) && beginSite(S, g, site)) {}
+    else if (!lean0 && buildingSeason !== 'frozen' && g.wood >= BUILD_KINDS.mill.wood + 12 && (g.stone || 0) >= BUILD_KINDS.mill.stone && (site = millSite(S, g)) && beginSite(S, g, site)) {}
+    else if (!lean0 && buildingSeason !== 'frozen' && g.wood >= BUILD_KINDS.tavern.wood + 12 && (site = tavernSite(S, g)) && beginSite(S, g, site)) {}
     else if (!lean0 && (site = yardSite(S, g, false, buildingSeason)) && beginSite(S, g, site)) {}
     else if (!lean0 && open) beginSite(S, g, upkeepSite(g));
   }

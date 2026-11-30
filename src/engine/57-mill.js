@@ -34,7 +34,8 @@ function grainMonthIn(g, v) { g.grainM = (g.grainM || 0) + v; }
 /* ---------- starting the works (from jobs) ---------- */
 function millSite(S, g) {
   const n = g.members.length;
-  if (millOf(g) || !S.river || g.fields.length < 6 || (g.grain || 0) < n * 2 || millFor(S, g)) return null;
+  // homes first: no mill while families wait for a roof
+  if (millOf(g) || !S.river || g.fields.length < 6 || (g.grain || 0) < n * 2 || livingHouses(g).length < (g.wantH || 0) || millFor(S, g)) return null;
   const L = S._a.get(g.leader);
   // who pays and owns: a greedy, ambitious ruler; else a rich family where land is private; else the community
   const rich = g.members.map(id => S._a.get(id)).filter(m => m && m !== L).sort((a, b) => b.wealth - a.wealth)[0];
@@ -45,7 +46,7 @@ function millSite(S, g) {
   return { ...site, owner };
 }
 function tavernSite(S, g) {
-  const n = g.members.length; if (tavernOf(g) || n < 20) return null;
+  const n = g.members.length; if (tavernOf(g) || n < 20 || livingHouses(g).length < (g.wantH || 0)) return null;
   const brewer = brewersOf(S, g).sort((a, b) => b.wealth - a.wealth)[0]; if (!brewer || brewer.wealth < 8) return null;
   const onRoad = Object.values(S.routes || {}).some(r => r.a === g.id || r.b === g.id) || (S.road && S.road[cellAt(g.home.x, g.home.y)] > 0) || (g.landing && (g.fboats || 0) >= 2);
   if (!onRoad) return null;
@@ -148,9 +149,9 @@ function beesYear(S, g, mem) {
   if (trees) {
     // the bee-tree keepers: the two families with the most hands in the forest
     const keepers = mem.filter(m => m.sex === 'm' && m.age >= 18 && m.age < 60).sort((a, b) => ((b.xp && b.xp.gather) || 0) - ((a.xp && a.xp.gather) || 0)).slice(0, 2);
-    for (const k of keepers) { const h = trees * 0.35; k.wealth += h * 1.5; honey += h; M.honeyTrees += h; }
+    for (const k of keepers) { const h = trees * 0.35; k.wealth += h; honey += h; M.honeyTrees += h; }
   }
-  for (const h of livingHouses(g)) if (h.out && h.out.hives) { const ow = h.owner && S._a.get(h.owner); if (ow && ow.group === g.id) { ow.wealth += 1.8; honey += 1.2; M.honeyHives += 1.2; } }
+  for (const h of livingHouses(g)) if (h.out && h.out.hives) { const ow = h.owner && S._a.get(h.owner); if (ow && ow.group === g.id) { ow.wealth += 1.2; honey += 1.2; M.honeyHives += 1.2; } }
   g.honey = Math.min(g.members.length, (g.honey || 0) + honey * 0.5);
   // wax for the shrine: the faithful are the more devout for the candles
   if (g.shrine && g.honey >= 1) { g.honey -= 0.5; M.wax++; for (const m of mem) if (g.faith && m.faith === g.faith) m.piety = Math.min(1, (m.piety || 0.5) + 0.01); }
