@@ -21,7 +21,7 @@ function jobs(S, g, chooseSite = true) {
   g.threat = threat;
   // in a lean season the first thing to build is another field, not a house
   const lean0 = ((n <= 6 && g.treasury < n * 3) || g.treasury < n * 1.2) && season !== 0;
-  if (chooseSite && !g.site && lean0 && g.fields.length < wantF) g.site = fieldSpot(S, g);
+  if (chooseSite && !g.site && lean0 && g.fields.length < wantF) g.site = fieldSpot(S, g) || (season !== 0 ? clearSpot(S, g) : null); // Л2: no open land, clear the forest
   if (chooseSite && !g.site) {
     if (threat > 0.6 && g.houses.length >= 3 && buildingSeason !== 'frozen' && g.wood >= palisade.wood && (site = placeBy(S, g, 'palisade')) && beginSite(S, g, site)) {}
     else if (open && !g.shrine && n >= 7 && g.trauma > 0 && g.houses.length >= 2 && g.wood >= shrine.wood && (site = placeBy(S, g, 'shrine'))) beginSite(S, g, site);
@@ -36,7 +36,7 @@ function jobs(S, g, chooseSite = true) {
     else if (buildingSeason !== 'frozen' && houseCount < wantH && g.wood < house.wood
       && (g.woodCell == null || houseCount <= wantH - 2) && beginEarthHouse(S, g)) {}
     else if ((site = yardSite(S, g, true, buildingSeason)) && beginSite(S, g, site)) {}
-    else if (g.fields.length < wantF && season !== 0 && (site = fieldSpot(S, g))) g.site = site;
+    else if (g.fields.length < wantF && season !== 0 && (site = fieldSpot(S, g) || clearSpot(S, g))) g.site = site; // Л2: no open land, clear the forest
     else if (window >= granary.window && needGR && g.wood >= granary.wood && (site = placeBy(S, g, 'granary'))) beginSite(S, g, site);
     else if (window >= workshop.window && needWS && g.wood >= workshop.wood && g.stone >= workshop.stone && (site = placeBy(S, g, 'workshop'))) beginSite(S, g, site);
     else if (!lean0 && (site = yardSite(S, g, false, buildingSeason)) && beginSite(S, g, site)) {}
@@ -56,7 +56,7 @@ function jobs(S, g, chooseSite = true) {
   const timberCrew = g.woodCell != null && woodNeed && !lean ? Math.max(1, Math.round(n * 0.18)) : 0;
   timberShortage(S, g, woodNeed);
   const quota = {
-    build: g.site && buildAllowed(S, g, g.site, buildingSeason) ? (lean && !wellCrew && g.site.kind !== 'field' && !(g.site.kind === 'house' && livingHouses(g).length < wantH * 0.67) ? 0 : Math.max(1, Math.round(n * 0.2))) : 0,
+    build: g.site && buildAllowed(S, g, g.site, buildingSeason) ? (lean && !wellCrew && g.site.kind !== 'field' && g.site.kind !== 'clear' && !(g.site.kind === 'house' && livingHouses(g).length < wantH * 0.67) ? 0 : Math.max(1, Math.round(n * 0.2))) : 0,
     wood: fuelCrew + timberCrew,
     stone: stoneNeed ? Math.max(1, Math.round(n * 0.12)) : 0,
     craft: lean ? 0 : (g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n * 1.2) || (n >= 5 && ((g.pots || 0) < n * 0.5 || ((g.goats || 0) >= 4 && (g.cloth || 0) < n * 0.6))) ? Math.max(1, Math.round(n * 0.1)) : 0,
@@ -94,13 +94,15 @@ function jobs(S, g, chooseSite = true) {
 // who works which field: on private land an owner takes his own field first, then a field of his household; the rest go to
 // the common fields and then to the others' (as hired hands). On common land the order is as it was.
 function assignFields(S, g, mem) {
-  if (g.land !== 'private' || !g.fields.length) return;
+  // Л2: on common land only the cleared fields (assarts) have owners, and their clearers work them first
+  const own = f => g.land === 'private' || f.assart ? f.owner : null;
+  if (!g.fields.length || (g.land !== 'private' && !g.fields.some(f => f.assart && f.owner))) return;
   const farmers = mem.filter(m => m && m.job === 'farm'); if (!farmers.length) return;
   const taken = new Set(), slot = new Map(), houseOf = id => { const o = S._a.get(id); return o && o.house; };
   const take = (m, test) => { const i = g.fields.findIndex((f, k) => !taken.has(k) && test(f)); if (i >= 0) { taken.add(i); slot.set(m, i); } };
-  for (const m of farmers) take(m, f => f.owner === m.id);
-  for (const m of farmers) if (!slot.has(m) && m.house) take(m, f => f.owner && houseOf(f.owner) === m.house);
-  const rest = g.fields.map((f, k) => k).filter(k => !taken.has(k)).sort((a, b) => (g.fields[a].owner ? 1 : 0) - (g.fields[b].owner ? 1 : 0) || a - b);
+  for (const m of farmers) take(m, f => own(f) === m.id);
+  for (const m of farmers) if (!slot.has(m) && m.house) take(m, f => own(f) && houseOf(own(f)) === m.house);
+  const rest = g.fields.map((f, k) => k).filter(k => !taken.has(k)).sort((a, b) => (own(g.fields[a]) ? 1 : 0) - (own(g.fields[b]) ? 1 : 0) || a - b);
   let r = 0;
   for (const m of farmers) if (!slot.has(m)) slot.set(m, rest.length ? rest[r++ % rest.length] : r++ % g.fields.length);
   for (const [m, i] of slot) m.slot = i;
