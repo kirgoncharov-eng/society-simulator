@@ -46,9 +46,40 @@
   $('cleanBtn')?.addEventListener('click', toggleClean);
   $('exitClean')?.addEventListener('click', toggleClean);
 
+  // И2: 5 map lenses (Мир / Вода / Владения / Торговля / Связи) + legend + hotkeys 1–5
+  const LENS_KEYS = ['world', 'water', 'realm', 'trade', 'bonds'];
+  const LENS_LEGEND = {
+    world: '',
+    water: '<span><i class="ln" style="background:#59b3cf"></i>чистая вода и родники</span><span><i class="ln" style="background:#e2a34f"></i>далеко или грязная</span><span><i class="ln" style="background:#e56156"></i>жажда / пересохло</span><span><i class="ln" style="background:#deb366"></i>мост</span>',
+    realm: '<span><i style="background:#deb366"></i>владения и столицы</span><span><i class="ln" style="background:#e56156"></i>спорная межа / вражда</span><span><i class="ln" style="background:#59b3cf"></i>союз</span>',
+    trade: '<span><i class="ln" style="background:#deb366"></i>торговые пути</span><span><i class="ln" style="background:#7ac087"></i>караваны и мастерские</span><span><i style="background:#e3c25a"></i>монета</span>',
+    bonds: '<span><i class="ln" style="background:#59b3cf"></i>союз / побратим</span><span><i class="ln" style="background:#deb366"></i>родство / долг</span><span><i class="ln" style="background:#7ac087"></i>друг</span><span><i class="ln" style="background:#e67ea3"></i>любовь</span><span><i class="ln" style="background:#e56156"></i>вражда</span>'
+  };
+  const lensBtns = [...document.querySelectorAll('#lensDock [data-lens]')];
+  const lensLegend = $('lensLegend');
+  const setLens = lens => {
+    if (!LENS_KEYS.includes(lens)) return;
+    mapLens = lens;
+    ownKey = ''; // force immediate re-paint of organic territory borders for the active lens
+    for (const b of lensBtns) {
+      const on = b.dataset.lens === lens;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', String(on));
+    }
+    if (lensLegend) {
+      const html = LENS_LEGEND[lens] || '';
+      lensLegend.innerHTML = html;
+      lensLegend.hidden = !html;
+    }
+    // Analytic lenses live on the 2D map: gently switch from 3D to 2D if needed
+    if (lens !== 'world' && typeof V3 !== 'undefined' && V3.on) $('v2d')?.click();
+  };
+  for (const b of lensBtns) b.addEventListener('click', () => setLens(b.dataset.lens));
+
   window.addEventListener('keydown', e => {
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     if (e.code === 'Space') { e.preventDefault(); $('play')?.click(); }
+    else if (e.key >= '1' && e.key <= '5' && !e.metaKey && !e.ctrlKey && !e.altKey) setLens(LENS_KEYS[+e.key - 1]);
     else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') toggleClean();
     else if (e.key === 'Escape') {
       if (document.body.classList.contains('clean-hud')) toggleClean();
