@@ -11,7 +11,8 @@ const BUILD_KINDS = {
   long: { fp: [9, 18], wood: 9, need: 80, life: 35, room: 10, word: 'длинный дом', phases: TIMBER_HOUSE, repair: HOUSE_MEND, owners: ['family', 'lineage'], place: ['road'] },
   hall: { fp: [12, 24], wood: 14, need: 120, life: 45, room: 14, word: 'зал', phases: TIMBER_HOUSE, repair: HOUSE_MEND, owners: ['chief', 'lineage', 'family'], place: ['center', 'road'] },
   store: { fp: [5, 5], wood: 2, need: 20, word: 'клеть', life: 30, owners: ['family'], place: ['yard'] },
-  barn: { fp: [6, 8], wood: 3, need: 25, word: 'хлев', life: 30, owners: ['family'], place: ['yard', 'downwind'] },
+  barn: { fp: [7, 6], wood: 3, need: 25, word: 'хлев', life: 30, owners: ['family'], place: ['yard', 'downwind'] },
+  brew: { fp: [7, 6], wood: 3, need: 30, word: 'пивоварня', owners: ['family'], place: ['yard'] },
   fence: { fp: [8, 2], wood: 1, need: 10, word: 'плетень', life: 12, owners: ['family'], place: ['yard', 'edge'] },
   workshop: { fp: [18, 13], wood: 4, stone: 4, need: 17, window: 40, life: 35, word: 'мастерская', phases: TIMBER_SHED, repair: PUBLIC_MEND, owners: ['community'], place: ['road'], auditDays: [14, 45] },
   granary: { fp: [10, 10], wood: 8, need: 16, window: 29, life: 35, word: 'амбар', phases: [['ground', 0.22], ['frame', 0.70], ['roof', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['center', 'road'], auditDays: [14, 30] },
@@ -23,7 +24,7 @@ const BUILD_KINDS = {
   cemetery: { fp: [20, 20], wood: 0, need: 0, life: null, word: 'кладбище', owners: ['community', 'faith'], place: ['edge'] }
 };
 const HOUSE_KIND = { hut: BUILD_KINDS.hut, house: BUILD_KINDS.house, long: BUILD_KINDS.long, hall: BUILD_KINDS.hall };
-const YARD_OUT = Object.fromEntries(['store', 'barn', 'fence'].map(kind => {
+const YARD_OUT = Object.fromEntries(['store', 'barn', 'fence', 'brew'].map(kind => {
   const { wood, need, word } = BUILD_KINDS[kind];
   return [kind, { wood, need, word }];
 }));

@@ -60,6 +60,7 @@ function yardsMonth(S, g, fam) {
   for (const [, ms] of fam) { const h = ms.map(m => houseOf(g, m.house)).find(x => x && !x.ruined && x.owner && ms.some(m => m.id === x.owner)); if (h) famOf.set(h.id, ms); }
   g.barns = 0;
   const todo = [];
+  let brews = live.filter(h => h.out && h.out.brew).length;
   // effects for the people inside: a dugout is cramped and damp; a store-room keeps the family's grain safe
   for (const id of g.members) { const m = S._a.get(id), h = m && houseOf(g, m.house); if (!m) continue; m.hut = !!(h && h.kind === 'hut'); m.store = !!(h && h.out && h.out.store); }
   for (const h of live) {
@@ -84,6 +85,8 @@ function yardsMonth(S, g, fam) {
     else if (S.tick > h.due - MEND_BEFORE * 360 && (h.mends || 0) < MEND_MAX) todo.push({ kind: 'mend', hid: h.id, wood: 1, need: 18 });
     else if (size > houseKind(h).room && (h.ext || 0) < EXT_MAX && h.kind !== 'hut') todo.push({ kind: 'extend', hid: h.id, wood: 3, need: 30 });
     else if (wr >= 1.5 && !(h.out && h.out.store)) todo.push({ kind: 'yardOut', part: 'store', hid: h.id, ...YARD_OUT.store });
+    // Б3а: a wealthy yard in a village of fields with grain to spare sets up a brewhouse, one for every forty people
+    else if (wr >= 1.5 && !(h.out && h.out.brew) && g.members.length >= 12 && g.fields.length >= 4 && (g.grain || 0) >= g.members.length && brews < 1 + Math.floor(g.members.length / 40) && ms.some(m => m.sex === 'f' && m.age >= 16)) { todo.push({ kind: 'yardOut', part: 'brew', hid: h.id, ...YARD_OUT.brew }); brews++; }
     else if ((g.goats || 0) >= 6 && h.kind !== 'long' && h.kind !== 'hall' && !(h.out && h.out.barn) && g.barns < g.goats / 8 && wr >= 0.8) todo.push({ kind: 'yardOut', part: 'barn', hid: h.id, ...YARD_OUT.barn });
     else if (g.land === 'private' && !(h.out && h.out.fence)) todo.push({ kind: 'yardOut', part: 'fence', hid: h.id, ...YARD_OUT.fence });
   }
@@ -154,6 +157,7 @@ function yardFinish(S, g, st) {
     const H = st.forH && S._a.get(st.forH);
     if (H) { const fam = familiesOf(S, g), ms = fam.get(H.id) || [H], kb = kidsByParent(S, g), b = (Y.byKind ||= {})[hk] || (Y.byKind[hk] = [0, 0, 0]); b[0]++; b[1] += hhSize(ms, kb); b[2] += hhWealth(ms) / Math.max(1, midWealth(fam)); }
     if (st.inYard) { h.parentH = st.parentH; Y.inYard++; }
+    if (H) raising(S, g, H, h);
     return;
   }
   // the same work may still wait in the list made while it was being built
@@ -180,6 +184,7 @@ function yardFinish(S, g, st) {
     const word = HOUSE_KIND[st.hk].word, was = old !== st.hk ? ` (был${old === 'hut' ? 'а' : ''} ${HOUSE_KIND[old].word})` : '';
     const ev = note(S, 'house', `${ow ? ow.name : 'Семья'} ставит новый дом — ${word}${was} — на старом дворе в «${g.name}»`, h.x, h.y, g.hue, { why: sent([`старый дом стоял с ${Math.floor(oldBuilt / 360)} года и прогнил`, gen > 1 ? `это ${gen}-й дом на этом дворе` : '']), who: ow ? [ow.id] : [], gs: [g.id] });
     for (const m of inside) bio(S, m, 'house', m === ow ? `Ставит новый дом на месте старого: ${word}` : `Семья перебирается в новый дом: ${word}`, ev.id);
+    if (ow) raising(S, g, ow, h, ev.id);
   } else if (st.kind === 'mend') {
     h.mends = (h.mends || 0) + 1; h.due += Math.round(houseLife(h) * MEND_GAIN * 360); Y.mend++;
   } else if (st.kind === 'extend') {
@@ -188,8 +193,13 @@ function yardFinish(S, g, st) {
     if (ow) bio(S, ow, 'house', 'Пристраивает к дому прируб: семья выросла');
   } else if (st.kind === 'yardOut') {
     (h.out ||= {})[st.part] = S.tick; Y[st.part]++;
-    if (ow && st.part !== 'fence') bio(S, ow, 'house', st.part === 'store' ? 'Ставит во дворе клеть для запасов' : 'Ставит во дворе хлев для скота');
+    if (ow && st.part !== 'fence') bio(S, ow, 'house', st.part === 'store' ? 'Ставит во дворе клеть для запасов' : st.part === 'brew' ? 'Ставит во дворе пивоварню' : 'Ставит во дворе хлев для скота');
   }
+}
+// Б3а: the house-raising — the family treats those who built the house to beer
+function raising(S, g, H, h, ev) {
+  const guests = g.members.map(id => S._a.get(id)).filter(m => m && (m.job === 'build' || m.house === h.id || (m.age >= 16 && kin(m, H))));
+  if (guests.length >= 3) beerAt(S, g, guests.slice(0, 14), 'raising', H, ev);
 }
 // a ruin put back up by the village (the repair work): it starts its life again
 function yardRepaired(S, h) {
@@ -202,6 +212,24 @@ function fieldHeirs(S, g, a) {
   const kids = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && (m.mother === a.id || m.father === a.id)).sort((x, y) => y.age - x.age);
   if ((g.customs || {}).inherit !== 'share' || kids.length < 2) return kids.length ? [kids[0]] : [];
   return kids.filter(m => m.age >= 16).length >= 2 ? kids.filter(m => m.age >= 16) : [kids[0]];
+}
+// for the drawing: where the outbuildings stand and where the fence runs. The house's width runs along the street, its
+// depth into the yard; the store-room and the byre stand in a row behind the house, the brewhouse behind them; the fence
+// closes the yard from the street line to behind the last building. All points are on the island's plan.
+function yardLayout(h) {
+  if (!h) return null;
+  const d = backDir(h), s = { x: -d.y, y: d.x }, W = (h.footprint && h.footprint.width) || 10, D = (h.footprint && h.footprint.depth) || 10;
+  const at = (side, back) => ({ x: h.x + s.x * side + d.x * back, y: h.y + s.y * side + d.y * back });
+  const angle = h.angle !== undefined ? h.angle : Math.atan2(s.y, s.x), out = [], has = (h.out || {});
+  let back = D / 2 + 5;
+  if (has.store) out.push({ kind: 'store', word: YARD_OUT.store.word, ...at(has.barn ? -4 : 0, back), width: BUILD_KINDS.store.fp[0], depth: BUILD_KINDS.store.fp[1], angle });
+  if (has.barn) out.push({ kind: 'barn', word: YARD_OUT.barn.word, ...at(has.store ? 4 : 0, back), width: BUILD_KINDS.barn.fp[0], depth: BUILD_KINDS.barn.fp[1], angle });
+  if (has.store || has.barn) back += 8;
+  if (has.brew) { out.push({ kind: 'brew', word: YARD_OUT.brew.word, ...at(0, back), width: BUILD_KINDS.brew.fp[0], depth: BUILD_KINDS.brew.fp[1], angle }); back += 8; }
+  const half = Math.min(9, W / 2 + 3.5), front = -D / 2 - 3, rear = Math.max(back - 2, D / 2 + 8);
+  const fence = has.fence ? [at(-half, front), at(half, front), at(half, rear), at(-half, rear)] : null;
+  // the gate: the middle of the street side of the fence
+  return { out, fence, gate: fence ? at(0, front) : null };
 }
 // for the observer: what the yard is and how long the family has lived on it
 function yardView(S, g, h) {
