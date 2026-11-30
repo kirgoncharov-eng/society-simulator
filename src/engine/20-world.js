@@ -12,6 +12,7 @@ function newWorld(seed, params, setup) {
   chooseGeography(S, setup);
   S.wind = newWind(S);
   genTerrain(S);
+  forestInit(S);
   navInit(S);
   springsInit(S);
   let tries = 0;
@@ -127,9 +128,10 @@ function dissolve(S, g, silent) {
     S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built, kind }) => ({ x, y, angle, footprint, entrance, frontage, earth, built, kind: kind === 'workshop' || kind === 'granary' ? undefined : kind })), fields: g.fields.map(f => ({ x: f.x, y: f.y })), plan: g.plan || null, fortifications: g.fortifications });
     if (g.fortifications?.length) S.wallV = (S.wallV || 0) + 1;
     if (S.ruins.length > 14) S.ruins.shift();
-    for (const f of g.fields) delete S.occ[f.c];
+    for (const f of g.fields) { delete S.occ[f.c]; abandonForestPlot(S, f.c); }
+    for (const h of g.houses) abandonForestPlot(S, cellAt(h.x, h.y));
     if (S.own) for (let c = 0; c < S.own.length; c++) if (S.own[c] === g.id) S.own[c] = 0;
-    if (g.site && g.site.c !== undefined) delete S.occ[g.site.c];
+    if (g.site && g.site.c !== undefined) { delete S.occ[g.site.c]; abandonForestPlot(S, g.site.c); }
   }
   const share = g.treasury / Math.max(1, g.members.length);
   for (const id of g.members) { const m = S._a.get(id); if (m) { m.group = null; m.boss = null; m.role = null; m.wealth += share; } }

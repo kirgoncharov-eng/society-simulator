@@ -95,7 +95,8 @@ function monthly(S) {
   ageBuildings(S);
   waterMonth(S);
   fatesMonth(S);
-  for (let c = 0; c < S.wood.length; c++) if (S.ter[c] === 'f' && S.wood[c] < 60) S.wood[c] = Math.min(60, S.wood[c] + 0.35);
+  forestMonth(S);
+  hearthMonth(S);
   if (S.ruins) S.ruins = S.ruins.filter(r => S.tick - r.t < 360 * 25);
   // each village's own reckoning, marriages, talk and relations go on their own days: monthDays() in 56-event-time.js
   aidMonth(S);

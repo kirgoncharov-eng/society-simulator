@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm44', date: '2026-11-30', note: 'зерно и пиво: пиво к пиру, свадьбе, тризне и помочам, пивоварни и пивовары, хмельные драки' };
+const MODEL = { v: 'm46', date: '2026-11-30', note: 'дрова, очаги, вырубки и смена поколений леса' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -620,6 +620,7 @@ function newWorld(seed, params, setup) {
   chooseGeography(S, setup);
   S.wind = newWind(S);
   genTerrain(S);
+  forestInit(S);
   navInit(S);
   springsInit(S);
   let tries = 0;
@@ -735,9 +736,10 @@ function dissolve(S, g, silent) {
     S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built, kind }) => ({ x, y, angle, footprint, entrance, frontage, earth, built, kind: kind === 'workshop' || kind === 'granary' ? undefined : kind })), fields: g.fields.map(f => ({ x: f.x, y: f.y })), plan: g.plan || null, fortifications: g.fortifications });
     if (g.fortifications?.length) S.wallV = (S.wallV || 0) + 1;
     if (S.ruins.length > 14) S.ruins.shift();
-    for (const f of g.fields) delete S.occ[f.c];
+    for (const f of g.fields) { delete S.occ[f.c]; abandonForestPlot(S, f.c); }
+    for (const h of g.houses) abandonForestPlot(S, cellAt(h.x, h.y));
     if (S.own) for (let c = 0; c < S.own.length; c++) if (S.own[c] === g.id) S.own[c] = 0;
-    if (g.site && g.site.c !== undefined) delete S.occ[g.site.c];
+    if (g.site && g.site.c !== undefined) { delete S.occ[g.site.c]; abandonForestPlot(S, g.site.c); }
   }
   const share = g.treasury / Math.max(1, g.members.length);
   for (const id of g.members) { const m = S._a.get(id); if (m) { m.group = null; m.boss = null; m.role = null; m.wealth += share; } }
@@ -1252,10 +1254,17 @@ function dryRing(S, cx, cy, a0, r) {
   return { x: clamp(cx + Math.cos(a0) * r, 10, 990), y: clamp(cy + Math.sin(a0) * r, 10, 990) };
 }
 function usable(S, c, g) { const o = S.own && S.own[c]; return !o || !g || o === g.id || allied(S, o, g.id) || g.lord === o; }
-function nearestForest(S, p, g) {
-  let best = null, bd = 1e9;
-  for (let c = 0; c < S.wood.length; c++) { if (S.ter[c] !== 'f' || S.wood[c] < 8 || !usable(S, c, g)) continue; const d = Math.hypot((c % N) * CS + 10 - p.x, Math.floor(c / N) * CS + 10 - p.y); if (d < bd) { bd = d; best = c; } }
-  return bd < 420 ? best : null;
+function nearestForest(S, p, g, fuel = false) {
+  let best = null, nearest = 420 ** 2;
+  for (let c = 0; c < S.wood.length; c++) {
+    const stage = S.forest[c];
+    if (S.wood[c] <= 0.25 || (fuel ? stage < FOREST.scrub : stage !== FOREST.mature)) continue;
+    const x = (c % N) * CS + 10, y = Math.floor(c / N) * CS + 10;
+    const distance = (x - p.x) ** 2 + (y - p.y) ** 2;
+    if (distance >= nearest || !usable(S, c, g) || (g && !reach(S, p.x, p.y, x, y))) continue;
+    best = c; nearest = distance;
+  }
+  return best;
 }
 function settle(S, g) {
   const L = S._a.get(g.leader), o = { x: g.cx, y: g.cy };
@@ -1318,7 +1327,7 @@ function fieldSpot(S, g) {
   let best = null, bv = -1e9;
   for (let dj = -8; dj <= 8; dj++) for (let di = -8; di <= 8; di++) {
     const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue;
-    const c = j * N + i, t = S.ter[c]; if ((t !== 'r' && t !== 'g') || S.occ[c] || (S.own && S.own[c] && S.own[c] !== g.id)) continue;
+    const c = j * N + i, t = S.ter[c]; if ((t !== 'r' && t !== 'g') || S.forest[c] >= FOREST.stumps || S.occ[c] || (S.own && S.own[c] && S.own[c] !== g.id)) continue;
     const x = i * CS + 10, y = j * CS + 10, d = Math.hypot(x - g.home.x, y - g.home.y);
     if (riverDist(S, x, y) < 28 || onMonument(S, x, y) || dreadAt(S, x, y, 40)) continue;
     if (d < 48 || d > 170 || !streetClear(g, { x, y }, 10)) continue;
@@ -1330,7 +1339,7 @@ function fieldSpot(S, g) {
     const fert = t === 'r' ? 1 : 0.6, v = fert * 2 - d / 110 + adj * 0.45 - (S.road[c] ? 1 : 0);
     if (v > bv) { bv = v; best = { kind: 'field', x, y, c, fert, prog: 0, need: 40 }; }
   }
-  if (best) { S.occ[best.c] = g.id; if (S.own) S.own[best.c] = g.id; best.owner = g.land === 'private' ? g.leader : null; }
+  if (best) { forestLand(S, best.c, FOREST.open); S.occ[best.c] = g.id; if (S.own) S.own[best.c] = g.id; best.owner = g.land === 'private' ? g.leader : null; }
   return best;
 }
 function finishSite(S, g) {
@@ -1402,8 +1411,8 @@ function nearestHill(S, p, g) {
 function placedSite({ x, y, angle, footprint, entrance, frontage, id, started, materials, approvedBy }) {
   return { x, y, angle, footprint, entrance, frontage, id, started, materials, approvedBy };
 }
-const CARGO_JOB = { food: 'farm', wood: 'wood', stone: 'stone' };
-const HAUL = 2.5, CAP = { food: 4, wood: 3, stone: 2 };
+const CARGO_JOB = { food: 'farm', wood: 'wood', fuel: 'wood', stone: 'stone' };
+const HAUL = 2.5, CAP = { food: 4, wood: 3, fuel: 4, stone: 2 };
 function load(m, k, v) { if (m.lk && m.lk !== k && m.load > 0) return; m.lk = k; m.load = (m.load || 0) + v; if (m.load >= CAP[k]) m.haul = true; }
 function storeOf(g, k) { return k === 'food' && g.granary ? g.granary : k === 'stone' && g.workshop ? g.workshop : g.home; }
 function deliver(S) {
@@ -1415,6 +1424,8 @@ function deliver(S) {
     const st = storeOf(g, a.lk);
     if (a.haul && within(a.x - st.x, a.y - st.y, 16)) { addStock(g, a.lk, a.load); a.load = 0; a.haul = false; a.lk = null; }
     else if (!a.haul && winter && a.lk === 'food' && a.job !== 'gather') a.haul = true;
+    else if (!a.haul && a.job === 'wood' && (a.lk === 'wood' || a.lk === 'fuel') &&
+      (a.lk !== (a.firewood ? 'fuel' : 'wood') || (a.lk === 'fuel' ? g.fuelCell : g.woodCell) == null)) a.haul = true;
     else if (!a.haul && a.job !== (a.lk === 'food' && a.job === 'gather' ? 'gather' : CARGO_JOB[a.lk])) a.haul = true;
   }
 }
@@ -1891,6 +1902,177 @@ function placeBy(S, g, kind, focus = g.home) {
   const need = kind === 'well' && wellOk(S, choice.x, choice.y) < 0.5 ? K.deepNeed : K.need;
   return { kind, ...choice, angle, prog: 0, need };
 }
+/* Forest stock is shared by timber and fuel. Only mature trees supply construction timber and seeds. */
+const FOREST_STAGE = Object.freeze({ open: 0, meadow: 1, stumps: 2, scrub: 3, young: 4, mature: 5 });
+const FOREST = FOREST_STAGE;
+const FOREST_STOCK = [0, 0, 0, 7, 26, 60];
+const FOREST_MONTHS = [0, 60, 60, 240, 456, 0];
+const forestWord = ['открытая земля', 'луг', 'пни', 'кустарник', 'молодой лес', 'зрелый лес'];
+
+function forestInit(S) {
+  S.forest = Array.from(S.ter, (t, c) => t !== 'f' ? FOREST.open : S.wood[c] > 0 ? FOREST.mature : FOREST.stumps);
+  S.forestAge = new Array(S.forest.length).fill(0);
+  S.forestCuts = {};
+}
+function forestPlot(S, c) {
+  if (!Number.isInteger(c) || c < 0 || c >= N * N) return null;
+  return { stage: S.forest[c], stock: S.wood[c], months: S.forestAge[c], cut: S.forestCuts[c] };
+}
+function clearanceOf(S, c) {
+  if (!Number.isInteger(c) || c < 0 || c >= N * N || S.occ[c] || !'gfmr'.includes(S.ter[c])) return null;
+  const stage = S.forest[c];
+  const stumps = stage === FOREST.stumps || stage >= FOREST.young;
+  return { work: [40, 40, 55, 55, 80, 125][stage], stumps, days: [14, 14, 28, 25, 45, 70][stage] };
+}
+function forestLand(S, c, stage, stock = 0) {
+  S.forest[c] = stage; S.forestAge[c] = 0; S.wood[c] = stock;
+}
+function abandonForestPlot(S, c) {
+  if (c === null || c === undefined || S.occ[c] || !'gr'.includes(S.ter[c]) || S.forest[c] !== FOREST.open) return;
+  forestLand(S, c, FOREST.meadow);
+}
+function cutWood(S, g, c, amount, fuel) {
+  const take = Math.min(S.wood[c], amount);
+  S.wood[c] = Math.max(0, S.wood[c] - take);
+  const stage = S.forest[c];
+  if (take <= 0 || S.wood[c] > 0.25) return take;
+  if (stage < FOREST.young) {
+    forestLand(S, c, FOREST.scrub);
+    return take;
+  }
+  forestLand(S, c, FOREST.stumps);
+  S.ter = S.ter.slice(0, c) + 'g' + S.ter.slice(c + 1);
+  S.navV++;
+  const { x, y } = cellCenter(c);
+  const ev = log(S, 'forest', `«${g.name}» вырубает участок леса`, x, y, g.hue, {
+    why: sent([stage === FOREST.mature ? 'здесь стоял зрелый лес' : 'лес ещё был молод', fuel ? 'вырубили на дрова для очагов' : 'дерево пошло на стройку и ремесло', 'на участке остались пни']), gs: [g.id]
+  });
+  S.forestCuts[c] = cite(S, ev.id);
+  S.lastForestCut = ev.id;
+  g.forestCut = ev.id;
+  g.forestCutTick = S.tick;
+  S.stats.forestFelled = (S.stats.forestFelled || 0) + 1;
+  return take;
+}
+function seedTreesNear(stage, c) {
+  const x = c % N, y = Math.floor(c / N);
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    if (!dx && !dy || x + dx < 0 || x + dx >= N || y + dy < 0 || y + dy >= N) continue;
+    if (stage[c + dx + dy * N] === FOREST.mature) return true;
+  }
+  return false;
+}
+function grazedForestCells(S) {
+  const grazed = new Uint8Array(N * N);
+  for (const g of S.groups) {
+    if (!g.pasture || !g.goats) continue;
+    const c = cellAt(g.pasture.x, g.pasture.y), x = c % N, y = Math.floor(c / N), radius = Math.min(4, 1 + Math.floor(g.goats / 8));
+    for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
+      if (dx * dx + dy * dy > radius * radius || x + dx < 0 || x + dx >= N || y + dy < 0 || y + dy >= N) continue;
+      grazed[c + dx + dy * N] = 1;
+    }
+  }
+  return grazed;
+}
+function forestMonth(S) {
+  const prior = S.forest.slice(), grazed = grazedForestCells(S);
+  let ter = null, mature = 0;
+  for (let c = 0; c < prior.length; c++) {
+    const stage = prior[c];
+    if (stage === FOREST.open || S.occ[c]) continue;
+    if (stage >= FOREST.scrub) {
+      const growth = stage === FOREST.mature ? 0.035 : stage === FOREST.young ? 0.08 : grazed[c] ? 0.012 : 0.07;
+      S.wood[c] = Math.min(FOREST_STOCK[stage], S.wood[c] + growth);
+    }
+    if (stage === FOREST.mature) { mature++; continue; }
+    if (grazed[c] && (stage < FOREST.young || S.forestAge[c] < 120)) continue;
+    if (stage === FOREST.scrub && !seedTreesNear(prior, c)) { S.forestAge[c] = 0; continue; }
+    if (++S.forestAge[c] < FOREST_MONTHS[stage]) continue;
+    const next = stage === FOREST.young ? FOREST.mature : stage === FOREST.scrub ? FOREST.young : FOREST.scrub;
+    const stock = next === FOREST.mature ? Math.max(32, S.wood[c]) : next === FOREST.young ? Math.max(8, S.wood[c]) : 1;
+    forestLand(S, c, next, stock);
+    if (next === FOREST.young) (ter ||= S.ter.split(''))[c] = 'f';
+    if (next === FOREST.mature) mature++;
+  }
+  if (ter) { S.ter = ter.join(''); S.navV++; }
+  if (!mature && S.stats.forestFelled && S.stats.timberGone === undefined) {
+    S.stats.timberGone = S.tick;
+    const cause = S.lastForestCut;
+    log(S, 'forest', 'На острове кончился строевой лес', S.isle.x, S.isle.y, 40, {
+      why: 'Зрелые деревья вырублены. Кустарник даёт дрова, но стволов для домов, лодок и мостов больше нет. Молодого леса придётся ждать десятилетиями.',
+      causes: cause ? [cause] : undefined
+    });
+  }
+}
+function forestTarget(S, g, fuel = false) {
+  const key = fuel ? 'fuelCell' : 'woodCell', c = g[key];
+  if (c == null) return null;
+  if (S.wood[c] > 0.25 && (fuel ? S.forest[c] >= FOREST.scrub : S.forest[c] === FOREST.mature)) return c;
+  return g[key] = nearestForest(S, g.home, g, fuel);
+}
+/* Village hearths share firewood. Straw from harvest and dry dung can only partly replace it. */
+function hearthDemand(S, g, winter = seasonOf(S.tick, S.climate) === 0) {
+  const hearths = g.hearths || 0;
+  if (!hearths) return 0;
+  const cold = S.climate === 'north' ? 0.12 : S.climate === 'south' ? 0.057 : 0.085;
+  return hearths * (0.045 + (winter ? cold : 0)) + Math.min(g.members.length, hearths * 5) * 0.01;
+}
+function hearthDay(S, g, season) {
+  if (!g.hearths) return;
+  const winter = season === 0, use = hearthDemand(S, g, winter);
+  const wood = Math.min(g.fuel || 0, use);
+  g.fuel = (g.fuel || 0) - wood;
+  if (!winter && g.goats) {
+    const stock = g.dung || 0;
+    g.dung = stock + Math.max(0, Math.min(g.goats * 0.9 - stock, g.goats * 0.0025));
+  }
+  const straw = Math.min(g.straw || 0, (use - wood) / 0.55);
+  const dung = Math.min(g.dung || 0, Math.max(0, (use - wood - straw * 0.55) / 0.60));
+  if (straw) g.straw -= straw;
+  if (dung) g.dung -= dung;
+  g.heat = clamp((wood + straw * 0.55 + dung * 0.60) / use, 0, 1);
+  g.hearthSmoke = (straw * 0.55 + dung * 0.60) / use;
+  if (wood < use * 0.85) g.fuelDays = (g.fuelDays || 0) + 1;
+}
+function hearthMonth(S) {
+  for (const g of S.groups) {
+    if (!g.home) continue;
+    const used = new Set();
+    for (const id of g.members) {
+      const person = S._agentsById[id];
+      if (person?.house) used.add(person.house);
+    }
+    g.hearths = g.houses.reduce((n, h) => n + (!h.ruined && (used.has(h.id) || S._a.get(h.owner)?.group === g.id) ? 1 : 0), 0);
+    if (g.straw) g.straw *= 0.97;
+    if ((g.fuelDays || 0) >= 15) {
+      S.stats.fuelShortMonths = (S.stats.fuelShortMonths || 0) + 1;
+      if (S.tick >= (g.fuelNews || 0)) {
+        g.fuelNews = S.tick + 720;
+        log(S, 'forest', `В «${g.name}» не хватает дров`, g.home.x, g.home.y, g.hue, {
+          why: sent([g.fuelCell == null ? 'поблизости негде заготавливать дрова' : 'лесорубы не успевают пополнять запас', g.hearthSmoke > 0 ? 'жгут солому и сухой помёт, в домах дымно' : '', seasonOf(S.tick, S.climate) === 0 ? 'очаги остывают, жильцы мёрзнут' : 'дров не хватает даже для готовки']), gs: [g.id], causes: g.forestCut ? [g.forestCut] : undefined
+        });
+      }
+    }
+    g.fuelDays = 0;
+  }
+}
+function timberShortage(S, g, needsTimber) {
+  if (!needsTimber || g.woodCell != null || g.wood >= 5 || S.tick < (g.timberNews || 0)) return;
+  // The nearest cut is a cause even if it was another village that felled it.
+  let cell = -1, distance = 420;
+  for (const c in S.forestCuts) {
+    const d = dist(cellCenter(+c), g.home);
+    if (d < distance) { cell = +c; distance = d; }
+  }
+  const cause = g.forestCut || S.forestCuts[cell];
+  if (!cause) return;
+  const cut = eventById(S, cause);
+  g.timberNews = S.tick + 1080;
+  log(S, 'forest', `В «${g.name}» строить не из чего`, g.home.x, g.home.y, g.hue, {
+    why: sent([cut ? `ближний лес вырубили в ${Math.floor(cut.t / 360)}-м году` : 'ближний лес сведён', 'запас брёвен иссяк, а молодые деревья ещё тонки', 'новые дома и починка ждут дерева']),
+    gs: [g.id], causes: [cause]
+  });
+}
 /* ---------- weather and the agricultural year ---------- */
 const STORM_CHANCE = [0.09, 0.045, 0.02, 0.06];
 const RAIN_CHANCE = [0.18, 0.29, 0.19, 0.31];
@@ -1951,7 +2133,8 @@ function jobs(S, g, chooseSite = true) {
   else mem.slice().sort((a, b) => (b.role === 'leader') - (a.role === 'leader') || b.status - a.status).forEach((m, i) => { m.shel = i < cap; });
   if (!g.home) { for (const m of mem) m.job = 'gather'; return; }
   const wantH = g.wantH !== undefined ? Math.max(1, g.wantH) : Math.ceil(n / 4), wantF = Math.max(1, Math.ceil(n / 2.2));
-  if ((S.tick - monthDay(g)) % 90 === 0 || g.woodCell === null || S.wood[g.woodCell] < 3) g.woodCell = nearestForest(S, g.home, g);
+  if ((S.tick - monthDay(g)) % 90 === 0 || g.woodCell == null || S.wood[g.woodCell] <= 0.25) g.woodCell = nearestForest(S, g.home, g);
+  if (g.hearths) g.fuelCell = nearestForest(S, g.home, g, true);
   if ((S.tick - monthDay(g)) % 360 === 0 || g.stoneDist === undefined) { const h = nearestHill(S, g.home, g); g.stoneCell = h.c; g.stoneDist = h.d; }
   const needWS = !g.workshop && g.stoneCell !== null && n >= 5 && g.houses.length >= 2;
   const needGR = !g.granary && g.treasury > n * 5 && n >= 4;
@@ -1990,9 +2173,15 @@ function jobs(S, g, chooseSite = true) {
   const woodNeed = g.houses.length < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < 20) || (needGR && g.wood < granary.wood) || (needWS && g.wood < workshop.wood) || (g.workshop && g.wood < 6);
   const stoneNeed = g.stoneCell !== null && ((needWS && g.stone < workshop.stone) || (g.workshop && g.stone < 6));
   const lean = lean0, wellCrew = g.site?.kind === 'well';
+  const demand = hearthDemand(S, g, season === 0 || S.tick % 360 > 315);
+  const stock = (g.fuel || 0) + 0.6 * (g.dung || 0) + 0.55 * (g.straw || 0);
+  const fuelCrew = demand && g.fuelCell != null && stock < demand * 33 && (!lean || season === 0)
+    ? Math.min(Math.max(1, Math.round(n * 0.14)), Math.max(1, Math.ceil(demand / 0.85))) : 0;
+  const timberCrew = g.woodCell != null && woodNeed && !lean ? Math.max(1, Math.round(n * 0.18)) : 0;
+  timberShortage(S, g, woodNeed);
   const quota = {
     build: g.site && buildAllowed(S, g, g.site, buildingSeason) ? (lean && !wellCrew && g.site.kind !== 'field' && !(g.site.kind === 'house' && livingHouses(g).length < wantH * 0.67) ? 0 : Math.max(1, Math.round(n * 0.2))) : 0,
-    wood: g.woodCell === null || lean ? 0 : woodNeed ? Math.max(1, Math.round(n * 0.2)) : (season === 0 ? 1 : 0),
+    wood: fuelCrew + timberCrew,
     stone: stoneNeed ? Math.max(1, Math.round(n * 0.12)) : 0,
     craft: lean ? 0 : (g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n * 1.2) || (n >= 5 && ((g.pots || 0) < n * 0.5 || ((g.goats || 0) >= 4 && (g.cloth || 0) < n * 0.6))) ? Math.max(1, Math.round(n * 0.1)) : 0,
     farm: farmQuota(season, g.fields.length, pool.length),
@@ -2004,15 +2193,19 @@ function jobs(S, g, chooseSite = true) {
   };
   const free = new Set(pool);
   // A well can repay its crew by freeing water carriers. Keep its crew on the job in a lean village.
-  const priorities = wellCrew ? ['water', 'guard', 'build', 'pray', 'herd', 'fish', 'craft', 'stone', 'wood', 'farm']
+  const priorities = wellCrew ? ['water', 'guard', 'build', 'pray', 'herd', 'fish', 'craft', 'stone', 'farm', 'wood']
     : season === 3 ? ['water', 'pray', 'guard', 'herd', 'fish', 'build', 'farm', 'craft', 'stone', 'wood']
-    : ['water', 'pray', 'guard', 'herd', 'fish', 'craft', 'build', 'stone', 'wood', 'farm'];
+    : ['water', 'pray', 'guard', 'herd', 'fish', 'craft', 'build', 'stone', 'farm', 'wood'];
   for (const job of priorities) {
     let q = Math.min(quota[job], free.size);
     if (!q) continue;
     const ranked = [...free].sort((a, b) => job === 'pray' ? (((b.xp.pray || 0) - (a.xp.pray || 0)) || (b.coop * (1 + b.status / 10) - a.coop * (1 + a.status / 10))) : (((b.xp[job] || 0) - (a.xp[job] || 0)) || a.id - b.id));
     let fi = 0;
-    for (const m of ranked.slice(0, q)) { m.job = job; free.delete(m); if (job === 'farm') m.slot = fi++; }
+    for (const m of ranked.slice(0, q)) {
+      m.job = job; free.delete(m);
+      if (job === 'farm') m.slot = fi++;
+      if (job === 'wood') m.firewood = fi++ < fuelCrew;
+    }
     if (job === 'water') g.wGot = q;
   }
   if (!quota.water) g.wGot = 0;
@@ -4443,7 +4636,7 @@ function brew(S, g, guests, kind, payer) {
 }
 // what beer does at a gathering: warmth, sometimes peace, sometimes a fight
 function beerAt(S, g, guests, kind, payer, ev) {
-  guests = guests.filter(a => a && !a._removing && S._a.has(a.id));
+  guests = guests.filter(a => a && S._a.has(a.id) && !S._beerDeaths?.has(a));
   const ok = brew(S, g, guests, kind, payer); if (!ok) return null;
   const B = beerStats(S), gs = guests.filter(a => a && a.age >= 16);
   for (let i = 0; i < gs.length; i++) { const a = gs[i], b = gs[(i + 1) % gs.length]; if (a !== b) { bump(a, b, 0.02); bump(b, a, 0.02); } }
@@ -4483,12 +4676,20 @@ function brawl(S, g, a, b, x, kind, ev) {
     for (const o of kinOf(S, b)) if (!o.feud || o.feud.done) { o.feud = { g: a.group || 0, gname: g.name, L: a.id, Lname: a.name, t: S.tick, v: b.name, rel: o.mother === b.id || o.father === b.id ? (b.sex === 'f' ? 'мать' : 'отца') : 'родича', personal: a.id, ev: cite(S, e.id) }; bio(S, o, 'feud', `${a.name} убивает ${nameCase(b, 'accusative')} в пьяной драке. ${o.name} клянётся отомстить`, e.id); }
     bio(S, a, 'murder', `В хмельной драке убивает ${nameCase(b, 'accusative')}`, e.id);
     S.stats.murders = (S.stats.murders || 0) + 1; B.kills++;
-    removeAgent(S, b, 'killed');
+    // Feasts run inside construction, marriage and funerals. Commit casualties after the day's work.
+    (S._beerDeaths ||= new Set()).add(b);
   } else {
     b.energy = Math.max(0.1, b.energy - 0.3);
     bio(S, b, 'brawl', `${a.name} избивает ${fem(b, 'его', 'её')} в хмельной драке на пиру`, e.id);
     bond(S, b, a, 'enemy', 'избил на пиру', 0.5, false, e.id);
   }
+}
+function resolveBeerDeaths(S) {
+  const casualties = S._beerDeaths;
+  if (!casualties) return;
+  // A funeral can add another casualty to the same set.
+  for (const a of casualties) removeAgent(S, a, 'killed');
+  delete S._beerDeaths;
 }
 // once a month: brewers sell beer to whoever has food to spare
 function beerMonth(S, g, mem) {
@@ -5425,7 +5626,7 @@ function funeral(S, a, why) {
   const ev = isL ? log(S, 'rite', text, cem.x, cem.y, g.hue, Object.assign({ why: sent([`${a.name} ${fem(a, 'правил', 'правила')} «${g.name}» ${yrs(Math.max(1, Math.round((S.tick - (g.since || g.founded)) / 360)))}`, mourners.length ? `за гробом идут ${mourners.map(o => o.name).slice(0, 4).join(', ')}` : '', `на кладбище «${g.name}» уже ${cem.graves} ${pl(cem.graves, 'могила', 'могилы', 'могил')}`]) }, ex)) : note(S, 'rite', text, cem.x, cem.y, g.hue, ex);
   if (isL) rulerMound(S, g, a, ev.id);
   // Б3а: the wake — the heir brews for the mourners; the whole village drinks for its ruler
-  if (a.age >= 25) { const heir = mourners.slice().sort((p, q) => q.wealth - p.wealth)[0]; if (isL) beerAt(S, g, g.members.map(id => S._a.get(id)).filter(Boolean), 'wake', null, ev.id); else if (heir && mourners.length >= 2) beerAt(S, g, mourners.concat(S.agents.filter(o => o.group === g.id && o !== a && !mourners.includes(o) && kin(o, a)).slice(0, 6)), 'wake', heir, ev.id); }
+  if (a.age >= 25) { const heir = mourners.slice().sort((p, q) => q.wealth - p.wealth)[0]; if (isL) beerAt(S, g, g.members.map(id => S._a.get(id)).filter(o => o && o !== a), 'wake', null, ev.id); else if (heir && mourners.length >= 2) beerAt(S, g, mourners.concat(S.agents.filter(o => o.group === g.id && o !== a && !mourners.includes(o) && kin(o, a)).slice(0, 6)), 'wake', heir, ev.id); }
   return ev.id;
 }
 // the harvest festival at the end of autumn, on the village's own day (monthDays): a village with stores feasts together; a rich leader who hosts gains renown
@@ -5937,6 +6138,7 @@ function step(S, plans) {
   pilgrimDay(S);
   if (S.tick % 360 >= 200 && S.tick % 360 < 260) pilgrimages(S);
   inflow(S);
+  resolveBeerDeaths(S);
 }
 
 function nodeOf(S, id) {
@@ -5977,7 +6179,10 @@ function move(S, plans) {
       let p = null;
       if (a.haul && a.load) p = storeOf(g, a.lk);
       else if (a.job === 'farm' && g.fields.length) p = g.fields[(a.slot || 0) % g.fields.length];
-      else if (a.job === 'wood' && g.woodCell !== null) p = { x: (g.woodCell % 50) * 20 + 10, y: Math.floor(g.woodCell / 50) * 20 + 10 };
+      else if (a.job === 'wood') {
+        const cell = forestTarget(S, g, a.firewood);
+        if (cell != null) p = cellCenter(cell);
+      }
       else if (a.job === 'build' && g.site) p = siteTarget(g, a);
       else if (a.job === 'stone' && g.stoneCell !== null) p = { x: (g.stoneCell % 50) * 20 + 10, y: Math.floor(g.stoneCell / 50) * 20 + 10 };
       else if (a.job === 'craft') p = g.workshop || g.home;
@@ -6126,6 +6331,7 @@ function produce(S) {
       add(n, { g, pot: 0.14 * E * syn });
       continue;
     }
+    hearthDay(S, g, season);
     const buildingSeason = g.site ? constructionSeason(S, g, season) : null;
     let gpot = 0, workers = 0;
     g._gath = [];
@@ -6133,8 +6339,6 @@ function produce(S) {
     const light = daylightHours(S.tick), homes = householdLoad(S, g); // the family's time budget (Ч2)
     for (const id of g.members) {
       const m = S._agentsById[id];
-      // A house-raising can remove a worker before the village finishes its day's work.
-      if (!m || m.group !== g.id) continue;
       if (m.haul || m._travel || m._workBlocked || (m.rite && S.tick < m.rite.until)) continue;
       const b = m._day = dayBudget(S, g, m, light, homes);
       const e = jobSkill(m, m.job) * m.energy * tm * b.f;
@@ -6145,14 +6349,25 @@ function produce(S) {
         if (f && season !== 0 && within(m.x - f.x, m.y - f.y, 30)) {
           const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL;
           const v = farmYield(S, f, season, food, e);
+          if (season === 3) g.straw = Math.min(g.members.length * 2, (g.straw || 0) + v * 0.12);
           const ow = f.owner && S._agentsById[f.owner];
           if (g.land === 'private' && ow && ow.group === g.id) { if (ow === m) { m.wealth += v * 0.5; m.grainW = (m.grainW || 0) + v * 0.5; load(m, 'food', v * 0.5); } else { ow.wealth += v * 0.35; ow.grainW = (ow.grainW || 0) + v * 0.35; m.wealth += v * 0.15; load(m, 'food', v * 0.5); m.hired = S.tick; } grainIn(g, v * 0.5); }
           else { load(m, 'food', v); grainIn(g, v); } // Б3а: what the fields give is grain
           worked = true;
         }
       } else if (m.job === 'wood') {
-        const c = g.woodCell;
-        if (c !== null && S.wood[c] > 1 && within(m.x - ((c % 50) * 20 + 10), m.y - (Math.floor(c / 50) * 20 + 10), 30)) { const v = 0.1 * e * syn * HAUL; S.wood[c] -= v; load(m, 'wood', v); worked = true; }
+        const c = forestTarget(S, g, m.firewood), kind = m.firewood ? 'fuel' : 'wood';
+        if (c != null && (!m.load || m.lk === kind)) {
+          const point = cellCenter(c);
+          if (within(m.x - point.x, m.y - point.y, 30)) {
+            const v = cutWood(S, g, c, (m.firewood ? 0.29 : 0.1) * e * syn * HAUL, m.firewood);
+            if (v > 0) {
+              load(m, kind, v); worked = true;
+              const harvest = S.stats.forestTrips ||= [0, 0];
+              harvest[0]++; harvest[1] += dist(g.home, point);
+            }
+          }
+        }
       } else if (m.job === 'build') {
         worked = !!g.site && workSite(S, g, m, e * syn, buildingSeason);
       } else if (m.job === 'stone') {
@@ -6173,7 +6388,7 @@ function produce(S) {
           }
         }
       }
-      if (worked && S._agentsById[id]) {
+      if (worked) {
         m.eff += e; m.energy -= effortCost * b.f; workers++;
         const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009;
         if (before < 1 && m.xp[m.job] >= 1) { m.master = m.job; bio(S, m, 'master', `Становится мастером: ${TITLE[m.job]}${m.teacherName ? `, как ${m.sex === 'f' ? 'её' : 'его'} учитель ${m.teacherName}` : ''}`); if (!S.masters) S.masters = {}; if (!S.masters[m.job]) { S.masters[m.job] = 1; log(S, 'tech', `${m.name} становится первым в мире: ${TITLE[m.job]}`, m.x, m.y, g.hue, { why: `Три года одной и той же работы. Опыт поднимает выработку на 60%, поэтому вождь ставит мастера на его дело в первую очередь. Так рождается специализация.`, who: [m.id], gs: [g.id] }); } }
@@ -6213,7 +6428,8 @@ function lifecycle(S) {
     if (a.wealth < -1.5) a.wealth = -1.5;
     if (a.wealth < 0) a.energy -= 0.0004 + 0.0004 * Math.min(1, -a.wealth / 1.5); else a.energy += 0.003 * (1.05 - a.energy);
     const gq = a.group && S._groupsById[a.group]; if (gq && gq.home) { if (gq.thirst) a.energy -= 0.0016; else if (gq.wShort > 1) a.energy -= 0.0012; }
-    if (winter) { if (a.shel && a.group) a.energy += a.hut ? 0.0002 : 0.0004; else a.energy -= 0.0008; }
+    const heat = a.shel && gq ? gq.heat || 0 : 0;
+    if (winter) a.energy += -0.0008 + heat * (a.hut ? 0.0010 : 0.0012);
     a.energy = clamp(a.energy, 0, 1);
     if (a.age > a.life) dead.push([a, 'death']);
     else if (a.energy < 0.03) dead.push([a, 'burnout']);
@@ -6224,15 +6440,15 @@ function lifecycle(S) {
           roll < (0.004 + 0.0013 * Math.exp((a.age - 25) / 11)) / 360 *
             (a.energy < 0.3 ? 1.5 : 1) *
             (winter ? (a.group && (gq?.cloth || 0) >= (gq?.members.length || 0) * 0.5 ? 1.05 : 1.25) : 0.9) *
-            (1 + 1.6 * dirty)) dead.push([a, 'sick']);
+            (1 + 1.6 * dirty) * (1 + (a.shel ? 0.6 * (gq?.hearthSmoke || 0) : 0) + (winter ? 0.38 * (1 - heat) : 0))) dead.push([a, 'sick']);
     }
   }
   for (const [a, why] of dead) removeAgent(S, a, why);
 }
 
 function removeAgent(S, a, why, departure) {
-  if (a._removing || !S._a.has(a.id)) return;
-  a._removing = true;
+  if (!S._a.has(a.id)) return;
+  if (S._beerDeaths?.has(a)) why = 'killed';
   if (why !== 'move' && why !== 'emigr') houseOwnerDies(S, a);
   if (S.ageAudit) noteAgeExit(S, a, why);
   S.stats[why] = (S.stats[why] || 0) + 1;
@@ -6368,7 +6584,8 @@ function monthly(S) {
   ageBuildings(S);
   waterMonth(S);
   fatesMonth(S);
-  for (let c = 0; c < S.wood.length; c++) if (S.ter[c] === 'f' && S.wood[c] < 60) S.wood[c] = Math.min(60, S.wood[c] + 0.35);
+  forestMonth(S);
+  hearthMonth(S);
   if (S.ruins) S.ruins = S.ruins.filter(r => S.tick - r.t < 360 * 25);
   // each village's own reckoning, marriages, talk and relations go on their own days: monthDays() in 56-event-time.js
   aidMonth(S);
@@ -7025,6 +7242,7 @@ function serialize(S) { return JSON.stringify(S, (k, v) => k[0] === '_' ? undefi
 function restore(str) {
   const S = JSON.parse(str); index(S);
   S.wind ||= newWind(S);
+  if (!S.forest) forestInit(S);
   if (!Number.isInteger(S.minute) || S.minute < 0 || S.minute >= DAY_MINUTES) S.minute = 0;
   for (const g of S.groups) {
     if (!g.home) { initBuildings(g); continue; }
@@ -7044,7 +7262,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, FOREST_STAGE, forestPlot, clearanceOf, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

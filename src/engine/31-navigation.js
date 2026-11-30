@@ -238,8 +238,15 @@ function dryRing(S, cx, cy, a0, r) {
   return { x: clamp(cx + Math.cos(a0) * r, 10, 990), y: clamp(cy + Math.sin(a0) * r, 10, 990) };
 }
 function usable(S, c, g) { const o = S.own && S.own[c]; return !o || !g || o === g.id || allied(S, o, g.id) || g.lord === o; }
-function nearestForest(S, p, g) {
-  let best = null, bd = 1e9;
-  for (let c = 0; c < S.wood.length; c++) { if (S.ter[c] !== 'f' || S.wood[c] < 8 || !usable(S, c, g)) continue; const d = Math.hypot((c % N) * CS + 10 - p.x, Math.floor(c / N) * CS + 10 - p.y); if (d < bd) { bd = d; best = c; } }
-  return bd < 420 ? best : null;
+function nearestForest(S, p, g, fuel = false) {
+  let best = null, nearest = 420 ** 2;
+  for (let c = 0; c < S.wood.length; c++) {
+    const stage = S.forest[c];
+    if (S.wood[c] <= 0.25 || (fuel ? stage < FOREST.scrub : stage !== FOREST.mature)) continue;
+    const x = (c % N) * CS + 10, y = Math.floor(c / N) * CS + 10;
+    const distance = (x - p.x) ** 2 + (y - p.y) ** 2;
+    if (distance >= nearest || !usable(S, c, g) || (g && !reach(S, p.x, p.y, x, y))) continue;
+    best = c; nearest = distance;
+  }
+  return best;
 }

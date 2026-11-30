@@ -71,6 +71,8 @@ export function runIsland(i, years) {
   const grudge = { years: 0, hot: 0 };
   // cultures (К3): the chance that two neighbouring villages (weighted by people) are of one people, from year 20
   const kin = { pairs: 0, same: 0 };
+  const matureShare = () => S.forest.filter(stage => stage === SIM.FOREST_STAGE.mature).length / S.ter.replace(/[sw]/g, '').length;
+  const forest = { at0: matureShare(), at40: null, at80: null };
   let start10 = null;
   // faith (В1): member-years, unbelievers, priest rule and exits by the zeal of the village's faith, from year 10
   const fz = { sy: {}, my: { warm: 0, zealous: 0, fanatic: 0, none: 0 }, vy: { warm: 0, zealous: 0, fanatic: 0 }, pr: { warm: 0, zealous: 0, fanatic: 0 }, adults: 0, minor: 0 }; // the start (С2): homelands and peoples at year 10
@@ -87,6 +89,7 @@ export function runIsland(i, years) {
     peakTradeLinks = Math.max(peakTradeLinks, activeTradeLinks);
     if (S.tick === lastBirthTick) cohortBirths = S.stats.births || 0;
     if (y % 20 === 0) pops.push(SIM.popOf(S));
+    if (y === 40 || y === 80) forest['at' + y] = matureShare();
     if (y >= 10) for (const g of S.groups) { if (!g.home || g.dead) continue; const f = g.faith && S.faiths && S.faiths[g.faith], z = (f && f.zeal) || 'none';
       { const st = (f && f.stance) || 'none'; fz.sy[st] = (fz.sy[st] || 0) + 1; }
       fz.my[z] += g.members.filter(id => { const a = S._a.get(id); return a && (!g.faith || a.faith === g.faith); }).length; if (z !== 'none' && g.members.length >= 5) { fz.vy[z]++; if (g.priestRule) fz.pr[z]++; }
@@ -156,7 +159,7 @@ export function runIsland(i, years) {
   const beer = { grain: 0, stock: 0, brews: 0, brewerW: [], midW: 0 };
   for (const g of S.groups) { if (!g.home || g.dead) continue; beer.grain += g.grain || 0; beer.stock += Math.max(0, g.treasury); beer.brews += g.houses.filter(h => !h.ruined && h.out && h.out.brew).length; }
   { const ws = S.agents.filter(a => a.age >= 16).map(a => a.wealth).sort((p, q) => p - q); beer.midW = ws[Math.floor(ws.length / 2)] || 0; beer.brewerW = S.agents.filter(a => a.brewed).map(a => a.wealth); }
-  return { beer, yard, history, st, arcs, drama, power, laws, life, hist, tb, pops, villages, cbr, adults: adults.length, age, minPop, memory: S.params.memory, obs, grudge, kin, start10, fz, siteBy: S.stats.siteBy || {}, peoples: (S.peoples || []).length, peopleVillages: S.groups.filter(g => g.home && g.people).length, villagesNow: S.groups.filter(g => g.home).length, places: (S.places || []).length, memAlive: S.groups.reduce((s, g) => s + (g.mem || []).length, 0),
+  return { seed, beer, forest, yard, history, st, arcs, drama, power, laws, life, hist, tb, pops, villages, cbr, adults: adults.length, age, minPop, memory: S.params.memory, obs, grudge, kin, start10, fz, siteBy: S.stats.siteBy || {}, peoples: (S.peoples || []).length, peopleVillages: S.groups.filter(g => g.home && g.people).length, villagesNow: S.groups.filter(g => g.home).length, places: (S.places || []).length, memAlive: S.groups.reduce((s, g) => s + (g.mem || []).length, 0),
     myth: (() => { const all = S.groups.flatMap(g => (g.myths || []).map(y => [g, y])), evs = {}; for (const [g, y] of all) for (const id of [y.ev, ...(y.merged || []).map(e => e[0])]) (evs[id] || (evs[id] = new Set())).add(y.text); // distinct tellings of one event
       return { n: all.length, linked: all.filter(([, y]) => SIM.eventById(S, y.ev)).length, diffs: all.reduce((s, [, y]) => s + y.diff.length, 0), withDiff: all.filter(([, y]) => y.diff.length).length, versions: Object.values(evs).filter(x => x.size > 1).length, steps: all.reduce((s, [, y]) => s + y.step, 0) }; })(),
     famN, houseN, villN, roofN, lodgerN, customW, customI, bondN, adultN, feuds, feudsNamed, refK, bondRef, bondK };
@@ -189,6 +192,7 @@ async function main() {
   const obs = { feed: 0, shown: 0, famEv: 0, famIn: 0, dau: 0, dauIn: 0 };
   const start = { byH: {}, siteBy: {} };
   const fzT = { sy: {}, my: {}, vy: {}, pr: {}, adults: 0, minor: 0 };
+  const forestT = { at0: [], at40: [], at80: [], trips: 0, distance: 0, short: 0, felled: 0, timberGone: [] };
   const beerT = { grain: 0, stock: 0, brews: 0, brewerW: [], midW: [], st: {} };
   const yardT = { kinds: {}, houses: 0, gen1: 0, ext: 0, out: 0, inYard: 0, st: {}, byKind: {} };
   const cul = { peoples: [], inPeople: 0, villages: 0, pairs: 0, same: 0 };
@@ -211,6 +215,11 @@ async function main() {
     for (const k in life) life[k] += island.life[k] || 0;
     for (const k in tb) { tb[k][0] += island.tb[k][0]; tb[k][1] += island.tb[k][1]; }
     for (const k in obs) obs[k] += island.obs[k];
+    for (const key of ['at0', 'at40', 'at80']) if (island.forest[key] !== null) forestT[key].push(island.forest[key]);
+    const [forestTrips, forestDistance] = st.forestTrips || [0, 0];
+    forestT.trips += forestTrips; forestT.distance += forestDistance;
+    forestT.short += st.fuelShortMonths || 0; forestT.felled += st.forestFelled || 0;
+    if (st.timberGone !== undefined) forestT.timberGone.push([island.seed, Math.floor(st.timberGone / 360)]);
     { const b = island.beer; beerT.grain += b.grain; beerT.stock += b.stock; beerT.brews += b.brews; beerT.brewerW.push(...b.brewerW); beerT.midW.push(b.midW); for (const k in st.beer || {}) beerT.st[k] = (beerT.st[k] || 0) + st.beer[k]; }
     { const y = island.yard; for (const k of ['houses', 'gen1', 'ext', 'out', 'inYard']) yardT[k] += y[k]; for (const k in y.kinds) yardT.kinds[k] = (yardT.kinds[k] || 0) + y.kinds[k];
       const ys = st.yard || {}; for (const k in ys) if (k !== 'byKind') yardT.st[k] = (yardT.st[k] || 0) + ys[k]; for (const k in ys.byKind || {}) { const x = yardT.byKind[k] || (yardT.byKind[k] = [0, 0, 0]); for (let i = 0; i < 3; i++) x[i] += ys.byKind[k][i]; } }
@@ -316,6 +325,14 @@ async function main() {
     const buildingLife = Object.fromEntries(['secondWells', 'publicRepairs', 'publicRuins'].map(key => [key, memSt[key] || 0]));
     console.log(`buildings (Б0): ${buildingLife.secondWells} second wells, ${buildingLife.publicRepairs} repairs, ${buildingLife.publicRuins} ruins`);
     Object.assign(rec, { buildingDays, buildingLife, timedEvents: pc1(clock.timed, clock.all), busiestDay: pc1(busiest, clock.all), pregnancy: m('preg'), houseDays: m('build_house'), campaignDays: m('campaign') }); }
+  const forestMean = key => forestT[key].length ? +(100 * forestT[key].reduce((n, x) => n + x, 0) / forestT[key].length).toFixed(2) : null;
+  const forestAudit = {
+    maturePct: [forestMean('at0'), forestMean('at40'), forestMean('at80')],
+    distanceKm: forestT.trips ? +(forestT.distance / forestT.trips * SIM.CELL_METRES / 20 / 1000).toFixed(2) : null,
+    fuelShortVillageMonths: forestT.short, cutCells: forestT.felled, timberGone: forestT.timberGone
+  };
+  console.log(`forest (Л1): mature at years 0/40/80 ${forestAudit.maturePct.map(v => v ?? '-').join('/')} %, harvest distance ${forestAudit.distanceKm ?? '-'} km, villages short of firewood ${forestT.short} village-months, ${forestT.felled} felling events, timber gone ${JSON.stringify(forestT.timberGone)}`);
+  rec.forest = forestAudit;
   console.log(`child mortality before 15 (deaths/births in window): ${(CD / Math.max(1, B)).toFixed(2)}`);
   Object.assign(rec, { childMortality: +(CD / Math.max(1, B)).toFixed(2), medianVillage: med(allV), housesPerFamily: +(houseN / Math.max(1, famN)).toFixed(2),
     bondsPerAdult: +(bondN / Math.max(1, adultN)).toFixed(1), arcsOver40: pc1(arcs.lived, arcs.old), dramaRepeats: drama.n ? Math.round(drama.repeats / drama.n * 100) : null,

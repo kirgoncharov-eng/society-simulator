@@ -1,0 +1,171 @@
+{
+  "model": "m46",
+  "date": "2026-11-30",
+  "islands": 24,
+  "years": 80,
+  "offset": 24,
+  "deaths": {
+    "war": 4,
+    "waterSea": 26.2,
+    "hunger": 0.3,
+    "oldAgeSickness": 59.4
+  },
+  "minPop": 54,
+  "feedRites": 23.9,
+  "familyInStory": 100,
+  "daughterWeddings": 100,
+  "faithSchisms": 0.5,
+  "warsHostileFaith": 2,
+  "warsOpenFaith": 1.9,
+  "heroCults": 0.9,
+  "unbelievers": 25.3,
+  "priestRuleFanatic": 1.9,
+  "priestRuleWarm": 0.1,
+  "yardKinds": {
+    "hut": 1.5,
+    "house": 59.3,
+    "long": 35.1,
+    "hall": 4.2
+  },
+  "yardRebuilt": 9.6,
+  "yardInParent": 1.9,
+  "beerBrews": 620.8,
+  "brawls": 32.8,
+  "brawlKills": 0.9,
+  "brewhouses": 2.1,
+  "peoplesPerIsland": 2.2,
+  "endogamy": 71.5,
+  "endogamyChance": 47.4,
+  "mythsPerIsland": 14.1,
+  "mythVersions": 0.9,
+  "mythWithDiff": 100,
+  "placesPerIsland": 43.4,
+  "grudgeAfterBattle": 32.3,
+  "namedFor": 58.9,
+  "buildingDays": {
+    "well": {
+      "days": 9,
+      "count": 547
+    },
+    "granary": {
+      "days": 21,
+      "count": 462
+    },
+    "workshop": {
+      "days": 37,
+      "count": 426
+    },
+    "bridge": {
+      "days": 21,
+      "count": 103
+    }
+  },
+  "buildingLife": {
+    "secondWells": 98,
+    "publicRepairs": 279,
+    "publicRuins": 135
+  },
+  "timedEvents": 84.5,
+  "busiestDay": 15.9,
+  "pregnancy": 270,
+  "houseDays": 61,
+  "campaignDays": 5,
+  "forest": {
+    "maturePct": [
+      26.04,
+      10.07,
+      0.92
+    ],
+    "distanceKm": 1.8,
+    "fuelShortVillageMonths": 70050,
+    "cutCells": 7932,
+    "timberGone": [
+      [
+        195056,
+        37
+      ],
+      [
+        210894,
+        64
+      ],
+      [
+        218813,
+        12
+      ],
+      [
+        226732,
+        78
+      ],
+      [
+        250489,
+        78
+      ],
+      [
+        258408,
+        50
+      ],
+      [
+        266327,
+        30
+      ],
+      [
+        274246,
+        64
+      ],
+      [
+        290084,
+        54
+      ],
+      [
+        305922,
+        70
+      ],
+      [
+        313841,
+        29
+      ],
+      [
+        321760,
+        57
+      ],
+      [
+        337598,
+        56
+      ],
+      [
+        353436,
+        79
+      ],
+      [
+        361355,
+        27
+      ],
+      [
+        369274,
+        7
+      ],
+      [
+        377193,
+        45
+      ]
+    ]
+  },
+  "childMortality": 0.42,
+  "medianVillage": 20,
+  "housesPerFamily": 0.56,
+  "bondsPerAdult": 3.1,
+  "arcsOver40": 60.6,
+  "dramaRepeats": 35,
+  "hereditary": 27.1,
+  "assembly": 11.1,
+  "overlord": 18,
+  "lawsAuthor": 100,
+  "lawsOpponent": 91.6,
+  "lawsCause": 100,
+  "politicalOver30": 47.8,
+  "dependants": 37.7,
+  "characterChanged": 37.1,
+  "driftPer40": 0.12,
+  "workNear": 8.1,
+  "workFar": 6.3
+}
