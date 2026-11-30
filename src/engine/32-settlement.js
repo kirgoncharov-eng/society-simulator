@@ -59,7 +59,7 @@ function fieldSpot(S, g) {
   let best = null, bv = -1e9;
   for (let dj = -8; dj <= 8; dj++) for (let di = -8; di <= 8; di++) {
     const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue;
-    const c = j * N + i, t = S.ter[c]; if ((t !== 'r' && t !== 'g') || S.occ[c] || (S.own && S.own[c] && S.own[c] !== g.id)) continue;
+    const c = j * N + i, t = S.ter[c]; if ((t !== 'r' && t !== 'g') || S.forest[c] >= FOREST.stumps || S.occ[c] || (S.own && S.own[c] && S.own[c] !== g.id)) continue;
     const x = i * CS + 10, y = j * CS + 10, d = Math.hypot(x - g.home.x, y - g.home.y);
     if (riverDist(S, x, y) < 28 || onMonument(S, x, y) || dreadAt(S, x, y, 40)) continue;
     if (d < 48 || d > 170 || !streetClear(g, { x, y }, 10)) continue;
@@ -71,7 +71,7 @@ function fieldSpot(S, g) {
     const fert = t === 'r' ? 1 : 0.6, v = fert * 2 - d / 110 + adj * 0.45 - (S.road[c] ? 1 : 0);
     if (v > bv) { bv = v; best = { kind: 'field', x, y, c, fert, prog: 0, need: 40 }; }
   }
-  if (best) { S.occ[best.c] = g.id; if (S.own) S.own[best.c] = g.id; best.owner = g.land === 'private' ? g.leader : null; }
+  if (best) { forestLand(S, best.c, FOREST.open); S.occ[best.c] = g.id; if (S.own) S.own[best.c] = g.id; best.owner = g.land === 'private' ? g.leader : null; }
   return best;
 }
 function finishSite(S, g) {
@@ -82,8 +82,16 @@ function finishSite(S, g) {
   if (st.kind === 'house') {
     g.houses.push({ ...placedSite(st), built: S.tick, ...(st.earth ? { earth: true } : {}) });
     yardFinish(S, g, st);
+    if (st.wattles) {
+      g.wattleHomes = (g.wattleHomes || 0) + 1;
+      S.stats.wattleHomes = (S.stats.wattleHomes || 0) + 1;
+      if (g.wattleHomes === 1) note(S, 'house', `В «${g.name}» ставят мазанку из хвороста и земли`, st.x, st.y, g.hue, {
+        why: 'Брёвен для сруба не хватило. Часть хвороста оставили на плетёный каркас, стены обмазали землёй.',
+        gs: [g.id], who: st.forH ? [st.forH] : undefined, causes: g.forestCut ? [g.forestCut] : undefined
+      });
+    }
     const k = g.houses.length;
-    if (k === 5 || k === 10 || k === 15) log(S, 'milestone', `Поселение «${g.name}» разрастается до ${k} домов`, g.home.x, g.home.y, g.hue, { why: `В деревне ${g.members.length} человек, под крышей могут зимовать ${k * 4}. Для последнего дома строители принесли ${st.materials?.wood ?? 6} заготовок дерева и отработали на площадке.`, gs: [g.id] });
+    if (k === 5 || k === 10 || k === 15) log(S, 'milestone', `Поселение «${g.name}» разрастается до ${k} домов`, g.home.x, g.home.y, g.hue, { why: `В деревне ${g.members.length} человек, под крышей могут зимовать ${k * 4}. ${st.wattles ? 'Последний дом сплели из хвороста и обмазали землёй.' : `Для последнего дома строители принесли ${st.materials?.wood ?? 6} заготовок дерева и отработали на площадке.`}`, gs: [g.id] });
   } else if (st.kind === 'workshop') {
     addBuilding(S, g, st);
     const first = !S.firstWorkshop; S.firstWorkshop = true;
@@ -143,8 +151,8 @@ function nearestHill(S, p, g) {
 function placedSite({ x, y, angle, footprint, entrance, frontage, id, started, materials, approvedBy }) {
   return { x, y, angle, footprint, entrance, frontage, id, started, materials, approvedBy };
 }
-const CARGO_JOB = { food: 'farm', wood: 'wood', stone: 'stone' };
-const HAUL = 2.5, CAP = { food: 4, wood: 3, stone: 2 };
+const CARGO_JOB = { food: 'farm', wood: 'wood', fuel: 'wood', stone: 'stone' };
+const HAUL = 2.5, CAP = { food: 4, wood: 3, fuel: 4, stone: 2 };
 function load(m, k, v) { if (m.lk && m.lk !== k && m.load > 0) return; m.lk = k; m.load = (m.load || 0) + v; if (m.load >= CAP[k]) m.haul = true; }
 function storeOf(g, k) { return k === 'food' && g.granary ? g.granary : k === 'stone' && g.workshop ? g.workshop : g.home; }
 function deliver(S) {
@@ -156,6 +164,8 @@ function deliver(S) {
     const st = storeOf(g, a.lk);
     if (a.haul && within(a.x - st.x, a.y - st.y, 16)) { addStock(g, a.lk, a.load); a.load = 0; a.haul = false; a.lk = null; }
     else if (!a.haul && winter && a.lk === 'food' && a.job !== 'gather') a.haul = true;
+    else if (!a.haul && a.job === 'wood' && (a.lk === 'wood' || a.lk === 'fuel') &&
+      (a.lk !== (a.firewood ? 'fuel' : 'wood') || (a.lk === 'fuel' ? g.fuelCell : g.woodCell) == null)) a.haul = true;
     else if (!a.haul && a.job !== (a.lk === 'food' && a.job === 'gather' ? 'gather' : CARGO_JOB[a.lk])) a.haul = true;
   }
 }

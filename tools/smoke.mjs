@@ -53,6 +53,27 @@ const SIM = require('../dist/sim.cjs');
   console.log('islands: seeded starts, all seven profiles, north season, fords, springs, supplies and save/load passed');
 }
 
+// Without mature timber, housing must still be possible with gathered wattles.
+{
+  const S = SIM.newWorld(255);
+  let village;
+  for (let day = 0; day < 12 * 360 && !village; day++) {
+    SIM.step(S);
+    village = S.groups.find(g => g.site?.wattles);
+  }
+  assert.ok(village && S.stats.timberGone !== undefined, 'Expected a wattle house after timber ran out');
+  assert.equal(village.site.materials.wood, 0);
+  assert.equal(village.site.materials.fuel, 1);
+  const restored = SIM.restore(SIM.serialize(S));
+  for (let day = 0; day < 360 && !restored.stats.wattleHomes; day++) {
+    SIM.step(S);
+    SIM.step(restored);
+  }
+  assert.equal(restored.stats.wattleHomes, 1, 'The wattle house never finished');
+  assert.ok(restored._g.get(village.id).houses.some(h => h.earth && !h.ruined));
+  assert.equal(SIM.serialize(restored), SIM.serialize(S), 'Reload changed construction of the wattle house');
+}
+
 const W = +(process.argv[2] || 3), Y = +(process.argv[3] || 40);
 let fail = 0, totalStepMs = 0, totalPersonDays = 0;
 const microsPerPersonDay = (ms, personDays) => (ms * 1000 / Math.max(1, personDays)).toFixed(2);

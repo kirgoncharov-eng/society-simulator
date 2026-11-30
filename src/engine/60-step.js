@@ -73,7 +73,10 @@ function move(S, plans) {
       let p = null;
       if (a.haul && a.load) p = storeOf(g, a.lk);
       else if (a.job === 'farm' && g.fields.length) p = g.fields[(a.slot || 0) % g.fields.length];
-      else if (a.job === 'wood' && g.woodCell !== null) p = { x: (g.woodCell % 50) * 20 + 10, y: Math.floor(g.woodCell / 50) * 20 + 10 };
+      else if (a.job === 'wood') {
+        const cell = forestTarget(S, g, a.firewood);
+        if (cell != null) p = cellCenter(cell);
+      }
       else if (a.job === 'build' && g.site) p = siteTarget(g, a);
       else if (a.job === 'stone' && g.stoneCell !== null) p = { x: (g.stoneCell % 50) * 20 + 10, y: Math.floor(g.stoneCell / 50) * 20 + 10 };
       else if (a.job === 'craft') p = g.workshop || g.home;
@@ -222,6 +225,7 @@ function produce(S) {
       add(n, { g, pot: 0.14 * E * syn });
       continue;
     }
+    hearthDay(S, g, season);
     const buildingSeason = g.site ? constructionSeason(S, g, season) : null;
     let gpot = 0, workers = 0;
     g._gath = [];
@@ -239,14 +243,27 @@ function produce(S) {
         if (f && season !== 0 && within(m.x - f.x, m.y - f.y, 30)) {
           const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL;
           const v = farmYield(S, f, season, food, e);
+          if (season === 3) g.straw = Math.min(g.members.length * 2, (g.straw || 0) + v * 0.12);
           const ow = f.owner && S._agentsById[f.owner];
           if (g.land === 'private' && ow && ow.group === g.id) { if (ow === m) { m.wealth += v * 0.5; m.grainW = (m.grainW || 0) + v * 0.5; load(m, 'food', v * 0.5); } else { ow.wealth += v * 0.35; ow.grainW = (ow.grainW || 0) + v * 0.35; m.wealth += v * 0.15; load(m, 'food', v * 0.5); m.hired = S.tick; } grainIn(g, v * 0.5); }
           else { load(m, 'food', v); grainIn(g, v); } // Б3а: what the fields give is grain
           worked = true;
         }
       } else if (m.job === 'wood') {
-        const c = g.woodCell;
-        if (c !== null && S.wood[c] > 1 && within(m.x - ((c % 50) * 20 + 10), m.y - (Math.floor(c / 50) * 20 + 10), 30)) { const v = 0.1 * e * syn * HAUL; S.wood[c] -= v; load(m, 'wood', v); worked = true; }
+        const c = forestTarget(S, g, m.firewood), kind = m.firewood ? 'fuel' : 'wood';
+        if (c != null && (!m.load || m.lk === kind)) {
+          const point = cellCenter(c);
+          if (within(m.x - point.x, m.y - point.y, 30)) {
+            const v = cutWood(S, g, c, (m.firewood ? 0.29 : 0.1) * e * syn * HAUL, m.firewood);
+            if (v > 0) {
+              load(m, kind, v); worked = true;
+              const harvest = S.stats.forestTrips ||= [0, 0];
+              harvest[0]++; harvest[1] += dist(g.home, point);
+              const stock = m.firewood ? 'fuelCut' : 'timberCut';
+              S.stats[stock] = (S.stats[stock] || 0) + v;
+            }
+          }
+        }
       } else if (m.job === 'build') {
         worked = !!g.site && workSite(S, g, m, e * syn, buildingSeason);
       } else if (m.job === 'stone') {
@@ -307,7 +324,8 @@ function lifecycle(S) {
     if (a.wealth < -1.5) a.wealth = -1.5;
     if (a.wealth < 0) a.energy -= 0.0004 + 0.0004 * Math.min(1, -a.wealth / 1.5); else a.energy += 0.003 * (1.05 - a.energy);
     const gq = a.group && S._groupsById[a.group]; if (gq && gq.home) { if (gq.thirst) a.energy -= 0.0016; else if (gq.wShort > 1) a.energy -= 0.0012; }
-    if (winter) { if (a.shel && a.group) a.energy += a.hut ? 0.0002 : 0.0004; else a.energy -= 0.0008; }
+    const heat = a.shel && gq ? gq.heat || 0 : 0;
+    if (winter) a.energy += a.shel ? -0.0004 + heat * (a.hut ? 0.0006 : 0.0008) : -0.0008;
     a.energy = clamp(a.energy, 0, 1);
     if (a.age > a.life) dead.push([a, 'death']);
     else if (a.energy < 0.03) dead.push([a, 'burnout']);
@@ -318,7 +336,7 @@ function lifecycle(S) {
           roll < (0.004 + 0.0013 * Math.exp((a.age - 25) / 11)) / 360 *
             (a.energy < 0.3 ? 1.5 : 1) *
             (winter ? (a.group && (gq?.cloth || 0) >= (gq?.members.length || 0) * 0.5 ? 1.05 : 1.25) : 0.9) *
-            (1 + 1.6 * dirty)) dead.push([a, 'sick']);
+            (1 + 1.6 * dirty) * (1 + (a.shel ? 0.6 * (gq?.hearthSmoke || 0) : 0) + (winter ? 0.38 * (1 - heat) : 0))) dead.push([a, 'sick']);
     }
   }
   for (const [a, why] of dead) removeAgent(S, a, why);

@@ -27,18 +27,20 @@ function buildWindow(S, g) {
   return (S.climate === 'north' ? 348 : 360) - day;
 }
 function beginSite(S, g, site, wood = site?.wood ?? BUILD_KINDS[site?.kind]?.wood ?? 0, stone = BUILD_KINDS[site?.kind]?.stone ?? 0) {
-  if (!site || g.site || g.wood < wood || (g.stone || 0) < stone) return false;
+  const wattles = site?.wattles || 0;
+  if (!site || g.site || g.wood < wood || (g.stone || 0) < stone || (g.fuel || 0) < wattles) return false;
   const phases = buildingPhases(site.kind);
   if (!buildAllowed(S, g, site, constructionSeason(S, g), phases?.[0][0])) return false;
   const K = BUILD_KINDS[site.hk] || BUILD_KINDS[site.kind];
   if (K?.window && buildWindow(S, g) < K.window) return false;
   if (wood) g.wood -= wood;
   if (stone) g.stone -= stone;
+  if (wattles) g.fuel -= wattles;
   if (K && !site.footprint) site.footprint = footprintOf(K);
   site.id = g.id + ':' + S.tick;
   site.started = S.tick;
   site.approvedBy = g.leader;
-  site.materials = { wood, stone };
+  site.materials = wattles ? { wood, stone, fuel: wattles } : { wood, stone };
   site.delivered = { wood: 0, stone: 0 };
   site.phase = buildingPhases(site.kind)?.[0][0];
   g.site = site;
@@ -46,7 +48,9 @@ function beginSite(S, g, site, wood = site?.wood ?? BUILD_KINDS[site?.kind]?.woo
 }
 function siteMaterial(site) {
   if (!site.materials || site.prog < site.need * buildingPhases(site.kind)[0][1]) return null;
-  return site.delivered.wood < site.materials.wood ? 'wood' : site.delivered.stone < site.materials.stone ? 'stone' : null;
+  if (site.delivered.wood < site.materials.wood) return 'wood';
+  if (site.delivered.stone < site.materials.stone) return 'stone';
+  return (site.delivered.fuel || 0) < (site.materials.fuel || 0) ? 'fuel' : null;
 }
 function nearSite(a, point, radius = 11) { return Math.hypot(a.x - point.x, a.y - point.y) < radius; }
 function siteTarget(g, worker) {
@@ -70,7 +74,7 @@ function workSite(S, g, worker, effort, season) {
       worker.siteTrip = { id: site.id, kind: material };
     } else {
       if (!nearSite(worker, site, 7)) return false;
-      site.delivered[material] = Math.min(site.materials[material], site.delivered[material] + CAP[material]);
+      site.delivered[material] = Math.min(site.materials[material], (site.delivered[material] || 0) + CAP[material]);
       worker.siteTrip = null;
       updateSitePhase(site);
     }
