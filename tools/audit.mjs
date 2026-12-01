@@ -164,7 +164,7 @@ export function runIsland(i, years) {
   { const hs = S.agents.filter(a => a.age >= 16).map(a => a.herd || 0).sort((p, q) => q - p); herd.adults = hs.length; herd.owners = hs.filter(x => x >= 1).length; herd.total = hs.reduce((s, x) => s + x, 0); herd.top = hs.slice(0, Math.ceil(hs.length / 10)).reduce((s, x) => s + x, 0); }
   // the plan and the quarters (Б8): plan types of the villages standing at the end
   const plans = {}; for (const g of S.groups) if (g.home && !g.dead && g.planType) plans[g.planType] = (plans[g.planType] || 0) + 1;
-  return { plans, herd, beer, forest, yard, history, st, arcs, drama, power, laws, life, hist, tb, pops, villages, cbr, adults: adults.length, age, minPop, memory: S.params.memory, obs, grudge, kin, start10, fz, siteBy: S.stats.siteBy || {}, peoples: (S.peoples || []).length, peopleVillages: S.groups.filter(g => g.home && g.people).length, villagesNow: S.groups.filter(g => g.home).length, places: (S.places || []).length, memAlive: S.groups.reduce((s, g) => s + (g.mem || []).length, 0),
+  return { ways: (S.ways || []).length, plans, herd, beer, forest, yard, history, st, arcs, drama, power, laws, life, hist, tb, pops, villages, cbr, adults: adults.length, age, minPop, memory: S.params.memory, obs, grudge, kin, start10, fz, siteBy: S.stats.siteBy || {}, peoples: (S.peoples || []).length, peopleVillages: S.groups.filter(g => g.home && g.people).length, villagesNow: S.groups.filter(g => g.home).length, places: (S.places || []).length, memAlive: S.groups.reduce((s, g) => s + (g.mem || []).length, 0),
     myth: (() => { const all = S.groups.flatMap(g => (g.myths || []).map(y => [g, y])), evs = {}; for (const [g, y] of all) for (const id of [y.ev, ...(y.merged || []).map(e => e[0])]) (evs[id] || (evs[id] = new Set())).add(y.text); // distinct tellings of one event
       return { n: all.length, linked: all.filter(([, y]) => SIM.eventById(S, y.ev)).length, diffs: all.reduce((s, [, y]) => s + y.diff.length, 0), withDiff: all.filter(([, y]) => y.diff.length).length, versions: Object.values(evs).filter(x => x.size > 1).length, steps: all.reduce((s, [, y]) => s + y.step, 0) }; })(),
     famN, houseN, villN, roofN, lodgerN, customW, customI, bondN, adultN, feuds, feudsNamed, refK, bondRef, bondK };
@@ -198,7 +198,7 @@ async function main() {
   const start = { byH: {}, siteBy: {} };
   const fzT = { sy: {}, my: {}, vy: {}, pr: {}, adults: 0, minor: 0 };
   const forestT = { at0: [], at40: [], at80: [], trips: 0, distance: 0, short: 0, felled: 0, fuel: 0, timber: 0, wattleHomes: 0, timberGone: [] };
-  const woodT = {}, millT = {};
+  const woodT = {}, millT = {}, wayT = {}; let waysEnd = 0;
   const planT = { end: {}, first: {}, changes: 0, zone: {}, kin: [0, 0], blind: [0, 0] };
   const herdT = { adults: 0, owners: 0, total: 0, top: 0, st: {} };
   const beerT = { grain: 0, stock: 0, brews: 0, brewerW: [], midW: [], st: {} };
@@ -231,6 +231,7 @@ async function main() {
     if (st.timberGone !== undefined) forestT.timberGone.push([island.history.seed, Math.floor(st.timberGone / 360)]);
     for (const k in st.wood || {}) woodT[k] = (woodT[k] || 0) + st.wood[k];
     for (const k in st.mill || {}) millT[k] = (millT[k] || 0) + st.mill[k];
+    for (const k in st.ways || {}) wayT[k] = (wayT[k] || 0) + st.ways[k]; waysEnd += island.ways || 0;
     { for (const k in island.plans) planT.end[k] = (planT.end[k] || 0) + island.plans[k]; const q = st.quarter || {}; for (const k in q.plans || {}) planT.first[k] = (planT.first[k] || 0) + q.plans[k]; planT.changes += q.changes || 0;
       for (const k in q.zone || {}) { const x = planT.zone[k] || (planT.zone[k] = [0, 0]); x[0] += q.zone[k][0]; x[1] += q.zone[k][1]; } if (q.kinDist) { planT.kin[0] += q.kinDist[0]; planT.kin[1] += q.kinDist[1]; planT.blind[0] += q.randDist[0]; planT.blind[1] += q.randDist[1]; } }
     { const h = island.herd; for (const k of ['adults', 'owners', 'total', 'top']) herdT[k] += h[k]; for (const k in st.herd || {}) { const v = st.herd[k]; if (Array.isArray(v)) { const x = herdT.st[k] || (herdT.st[k] = [0, 0]); x[0] += v[0]; x[1] += v[1]; } else herdT.st[k] = (herdT.st[k] || 0) + v; } }
@@ -313,6 +314,9 @@ async function main() {
         console.log(`yards (Б1): at building, the family by kind: ${['hut', 'house', 'long', 'hall'].map(bk).join('; ')}`);
         console.log(`yards (Б1): per island rebuilt ${ps('rebuild')} (bigger ${ps('upgrade')}, smaller ${ps('downgrade')}), fell in from age ${ps('collapse')}, mended ${ps('mend')}, extended ${ps('extend')}, halls ${ps('hall')}, store-rooms ${ps('store')}, byres ${ps('barn')}, fences ${ps('fence')}, fields split among heirs ${ps('split')}; feasts in a hall ${((memSt.hallFeasts || 0) / W).toFixed(1)}`);
         Object.assign(rec, { yardKinds: Object.fromEntries(['hut', 'house', 'long', 'hall'].map(k => [k, Y.houses ? +((Y.kinds[k] || 0) / Y.houses * 100).toFixed(1) : 0])), yardRebuilt: Y.houses ? +(Y.gen1 / Y.houses * 100).toFixed(1) : 0, yardInParent: Y.houses ? +(Y.inYard / Y.houses * 100).toFixed(1) : 0 }); }
+      { const w = k => ((wayT[k] || 0) / W).toFixed(1);
+        console.log(`ways (Л6): per island roads at the end ${(waysEnd / W).toFixed(1)}; ever laid — trade ${w('trade')}, pilgrim ${w('pilgrim')}, tribute ${w('tribute')}; named after a place of memory ${w('named')}; robberies ${w('robbed')} by ${w('robbers')} outlaws (caught ${w('caught')}), roads shunned ${w('shunned')}; years of road corvée ${w('corvee')}, lords' roads paved ${w('paved')}`);
+        Object.assign(rec, { roads: +(waysEnd / W).toFixed(1), roadsNamed: +w('named'), robberies: +w('robbed'), corvee: +w('corvee') }); }
       { const m = k => ((millT[k] || 0) / W).toFixed(1);
         console.log(`mill (Б3б): per island water mills ${m('mills')} (the lord's ${m('millChief')}, a family's ${m('millFamily')}, the community's ${m('millCommunity')}), toll taken ${m('toll')}, village-months grinding at a neighbour's mill ${m('served')}, querns broken ${m('querns')}, millers suspected ${m('suspect')}`);
         console.log(`tavern and honey (Б3б): per island taverns ${m('taverns')} (closed by a faith ${m('tavernClosed')}), drinks sold ${m('tavernSales')}, took to drink ${m('drunk')} (gave it up ${m('sober')}), fights in a tavern ${m('tavernBrawls')}; honey from bee-trees ${m('honeyTrees')}, from hives ${m('honeyHives')}, bee-trees gone with the forest ${m('beeEmpty')}, feasts with mead ${m('mead')}, wax for a shrine ${m('wax')}`);
