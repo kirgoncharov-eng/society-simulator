@@ -6725,7 +6725,9 @@ function millFinish(S, g, st) {
     b.ev = ev;
     if (ow) bio(S, ow, 'build', `Ставит на реке мельницу и становится ${fem(ow, 'мельником', 'мельничихой')}`, ev);
     // a lord's mill: grinding at home is forbidden
-    if (t === 'chief') { b.querns = true; note(S, 'law', `${ow.name} запрещает в «${g.name}» молоть дома: всё зерно — на господскую мельницу`, st.x, st.y, g.hue, { why: 'ручные жернова велено сдать', who: [ow.id], gs: [g.id], causes: [ev] }); for (const id of g.members) { const m = S._a.get(id); if (m && m !== ow) m.res = clamp((m.res || 0) + 0.05, 0, 1); } }
+    // (the ruler who ordered it may have died while it was built: then it is no lord's mill any more)
+    if (t === 'chief' && !ow) { b.owner = { type: 'community', id: g.id }; }
+    else if (t === 'chief') { b.querns = true; note(S, 'law', `${ow.name} запрещает в «${g.name}» молоть дома: всё зерно — на господскую мельницу`, st.x, st.y, g.hue, { why: 'ручные жернова велено сдать', who: [ow.id], gs: [g.id], causes: [ev] }); for (const id of g.members) { const m = S._a.get(id); if (m && m !== ow) m.res = clamp((m.res || 0) + 0.05, 0, 1); } }
   } else {
     M.taverns++;
     const ev = log(S, 'tech', `В «${g.name}» открывается корчма${ow ? ` ${nameCase(ow, 'genitive')}` : ''}`, st.x, st.y, g.hue, { why: sent([ow ? `${ow.name} варит пиво на всю деревню` : '', 'через деревню ходят люди: здесь сходятся дороги', 'здесь пьют, торгуются, узнают новости и ссорятся']), who: ow ? [ow.id] : [], gs: [g.id] }).id;
