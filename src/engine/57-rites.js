@@ -67,9 +67,11 @@ function harvestFeast(S, g) {
     const told = (g.mem || []).slice().sort((p, q) => q.w - p.w)[0]; if (told) told.w = Math.min(told.w0, told.w + (g.cult && g.cult.day === 'harvest' ? 0.04 : 0.02));
     g.fests = (g.fests || 0) + 1;
     const beer = beerAt(S, g, mem, 'feast', host ? L : null); // Б3а
+    const mead = meadAt(S, g, mem, host ? L : null); // Б3б
     const text = host ? `Праздник урожая в «${g.name}»: ${L.name} ${fem(L, 'угощает', 'угощает')} всю деревню` : `Праздник урожая в «${g.name}»`;
     const ex = { rite: 'feast', host: host ? L.id : undefined, why: sent([host ? `${L.name} ${fem(L, 'выставляет', 'выставляет')} на пир своё зерно, и слава ${fem(L, 'его', 'её')} растёт` : `запасов хватает до весны, и деревня собирается на пир`, 'соседи сидят за одним столом, и обиды до весны забываются']), who: host ? [L.id] : [], gs: [g.id] };
     if (beer) ex.why = (ex.why ? ex.why.replace(/\.$/, '; ') : '') + (beer === true ? 'пиво сварили из своего зерна' : `пиво варит ${beer.name}`) + '.';
+    if (mead) ex.why = (ex.why ? ex.why.replace(/\.$/, '; ') : '') + 'пьют медовуху из своего мёда.';
     // the first festival of a village and a leader's feast go to the chronicle; ordinary years leave a quiet record
     if (g.fests === 1 || (host && S.tick - (g.feastLog || -1e9) > 360 * 5)) { log(S, 'rite', text, g.home.x, g.home.y, g.hue, ex); if (host) g.feastLog = S.tick; } else note(S, 'rite', text, g.home.x, g.home.y, g.hue, ex);
   }

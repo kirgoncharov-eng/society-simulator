@@ -253,6 +253,7 @@ function groupMonth(S, g) {
   if (g.home) homeEconomy(S, g, mem);
   herdsMonth(S, g); // Б2: whose the herd is
   woodlandMonth(S, g); // Л3: bans, poaching, cutting across the border, leaving for the forest
+  millMonth(S, g); // Б3б: the mill's toll, the tavern, honey
   if (S.tick % 360 < 30) fieldsYear(S, g); // Л2: ash runs out, stumps rot
   if (g.home && n <= 5 && g.treasury < n * 1.5 && mem.filter(m => m.wealth < 0).length >= Math.min(2, n - 1)) g.hungryM = (g.hungryM || 0) + 1; else if (g.hungryM) g.hungryM = Math.max(0, g.hungryM - 1);
   const dry0 = g.home && n <= 8 && (g.thirst || 0) >= 4;

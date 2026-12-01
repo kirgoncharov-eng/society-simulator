@@ -122,7 +122,7 @@ function herdsMonth(S, g) {
   const young = mem.filter(m => m && m.sex === 'm' && m.age >= 17 && m.age < 30 && herdOf(m) < 2 && m.ambition > 0.5 && !m.war && !m.car).sort((a, b) => (!b.spouse) - (!a.spouse) || b.ambition - a.ambition);
   if (young.length < 2) return;
   const bp = (g.cult && g.cult.marry || 'brideprice') === 'brideprice';
-  if (rnd(S) > 0.01 * Math.min(4, young.length) * (bp ? 1.5 : 0.8)) return;
+  if (rnd(S) > 0.01 * Math.min(4, young.length) * (bp ? 1.5 : 0.8) * (tavernOf(g) ? 1.4 : 1)) return; // Б3б: young men gather in the tavern
   let target = null, tv = 0;
   for (const o of S.groups) {
     if (o === g || o.dead || !o.home || (o.goats || 0) < 6) continue;
