@@ -285,21 +285,24 @@ function drawWater(c, W0) {
   c.fillStyle = C.dark ? 'rgba(170,170,160,.7)' : 'rgba(120,115,105,.65)';
   for (const k in W0.ford || {}) { const cc = +k, x = (cc % 50) * 20, y = ((cc / 50) | 0) * 20; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(x + 3 + i * 5, y + 10 + (i % 2 ? 3 : -3), 2.1, 0, 7); c.fill(); } }
 }
-function drawNet(c, W0, k = 1) {
-  const R0 = W0.road; if (!R0) return;
+function drawNet(c, W0, k = 1, isMain = false) {
+  const drewTrails = typeof drawTrailsAndWays === 'function' && drawTrailsAndWays(c, W0, k, isMain);
+  const R0 = W0.road;
   c.lineCap = 'round'; c.lineJoin = 'round';
-  for (const lvl of [1, 2]) {
-    c.strokeStyle = lvl === 2 ? (C.dark ? 'rgba(175,148,105,.9)' : 'rgba(150,112,64,.9)') : (C.dark ? 'rgba(145,122,88,.75)' : 'rgba(165,132,85,.75)');
-    c.lineWidth = (lvl === 2 ? 5.5 : 3.2) * k; c.beginPath();
-    for (let cc = 0; cc < 2500; cc++) {
-      if (R0[cc] < lvl) continue; const cx = cc % 50, cy = (cc / 50) | 0, x = cx * 20 + 10, y = cy * 20 + 10;
-      for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
-        const nx = cx + dx, ny = cy + dy; if (nx < 0 || nx >= 50 || ny >= 50) continue; const q = ny * 50 + nx; if (R0[q] < lvl) continue;
-        if (dx && dy && (R0[cy * 50 + nx] >= lvl || R0[ny * 50 + cx] >= lvl)) continue;
-        c.moveTo(x, y); c.lineTo(nx * 20 + 10, ny * 20 + 10);
+  if (!drewTrails && R0) {
+    for (const lvl of [1, 2]) {
+      c.strokeStyle = lvl === 2 ? (C.dark ? 'rgba(175,148,105,.9)' : 'rgba(150,112,64,.9)') : (C.dark ? 'rgba(145,122,88,.75)' : 'rgba(165,132,85,.75)');
+      c.lineWidth = (lvl === 2 ? 5.5 : 3.2) * k; c.beginPath();
+      for (let cc = 0; cc < 2500; cc++) {
+        if (R0[cc] < lvl) continue; const cx = cc % 50, cy = (cc / 50) | 0, x = cx * 20 + 10, y = cy * 20 + 10;
+        for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
+          const nx = cx + dx, ny = cy + dy; if (nx < 0 || nx >= 50 || ny >= 50) continue; const q = ny * 50 + nx; if (R0[q] < lvl) continue;
+          if (dx && dy && (R0[cy * 50 + nx] >= lvl || R0[ny * 50 + cx] >= lvl)) continue;
+          c.moveTo(x, y); c.lineTo(nx * 20 + 10, ny * 20 + 10);
+        }
       }
+      c.stroke();
     }
-    c.stroke();
   }
   for (const g of W0.groups) {
     const street = g.plan?.street;
@@ -661,7 +664,7 @@ function draw(now) {
     ctx.fillRect(0, 0, 1000, 1000);
   }
   const wheat = winter ? (C.dark ? '#4a3d2c' : '#c9b392') : season === 1 ? (C.dark ? '#3e5a2c' : '#b9d28b') : (C.dark ? '#8a7434' : '#ddbb5c');
-  drawWater(ctx, S); drawNet(ctx, S); drawBoats(ctx, S); drawLife(ctx, S, now);
+  drawWater(ctx, S); drawNet(ctx, S, 1, true); drawBoats(ctx, S); drawLife(ctx, S, now);
   for (const r of S.ruins || []) {
     const fade = Math.max(.15, 1 - (S.tick - r.t) / (360 * 40));
     ctx.globalAlpha = .65 * fade;
@@ -879,6 +882,7 @@ function draw(now) {
     ctx.fillStyle = hueC(c.st.hue, 1, C.dark ? 14 : -22); ctx.fillText(c.st.name, sx, sy);
   }
   drawVillageBanners(ctx, S, { W, H, k, ox, oy, dpr, lod, fgs, selA, placed, hitPlaced });
+  if (typeof drawWayLabels2D === 'function') drawWayLabels2D(ctx, S, { W, H, k, ox, oy, dpr, lod, placed, hitPlaced });
   if (mapLens === 'water') drawWaterLensLabels(ctx, S, { W, H, k, ox, oy, dpr, lod, placed, hitPlaced });
   else if (mapLens === 'trade' && lod >= 2) drawTradeLensLabels(ctx, S, { W, H, k, ox, oy, dpr, people, placed, hitPlaced });
   if (selBondTags.length && (lod >= 2 || mapLens === 'bonds')) {

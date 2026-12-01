@@ -10,6 +10,7 @@ function set3D(on) {
   $('v2d').setAttribute('aria-pressed', String(!on)); $('v3d').setAttribute('aria-pressed', String(on));
   document.body.classList.toggle('flat', !on);
   V3.wanted = on;
+  if (typeof hideWayTip === 'function') hideWayTip(true);
   if (!on) { V3.on = false; $('camZoom').value = Math.round(100 * Math.log(vt.z) / Math.log(5)); cv.style.visibility = ''; if (V3.ren) V3.ren.domElement.style.display = 'none'; $('v3lab').hidden = true; $('v3msg').hidden = true; return; }
   if (V3.ready) { $('v3msg').hidden = true; V3.on = true; cv.style.visibility = 'hidden'; V3.ren.domElement.style.display = ''; $('v3lab').hidden = false; size3D(); syncCameraZoom(); return; }
   if (V3.loading) return;
@@ -378,13 +379,20 @@ function init3D() {
   V3.ray = new T.Raycaster(); V3.ptr = new T.Vector2();
   let down = null;
   V3.ren.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  V3.ren.domElement.addEventListener('pointermove', e => { if (typeof handle3DWayHover === 'function') handle3DWayHover(e); });
+  V3.ren.domElement.addEventListener('pointerleave', () => { if (typeof scheduleHideWayTip === 'function') scheduleHideWayTip(); });
   V3.ren.domElement.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     const r = V3.ren.domElement.getBoundingClientRect();
     V3.ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
     V3.ray.setFromCamera(V3.ptr, V3.cam);
     const hit = V3.ray.intersectObjects([V3.bodies, V3.heads])[0];
-    if (hit && V3.ids && V3.ids[hit.instanceId] !== undefined) { sel = V3.ids[hit.instanceId]; card(); }
+    if (hit && V3.ids && V3.ids[hit.instanceId] !== undefined) {
+      if (typeof hideWayTip === 'function') hideWayTip(true);
+      sel = V3.ids[hit.instanceId]; card();
+    } else if (typeof handle3DWayClick === 'function') {
+      handle3DWayClick(e);
+    }
   });
   new ResizeObserver(size3D).observe(plate);
   size3D();
@@ -637,7 +645,7 @@ function rebuildStatic(W0, now) {
     }
   }
 
-  const xk = `${Math.floor(W0.tick / 30)}|${season}|${C.dark}|${W0.groups.length}|${(W0.states || []).length}|${W0.frozen}|${W0.roadV}|${Object.keys(W0.bridge || {}).length}`;
+  const xk = `${Math.floor(W0.tick / 30)}|${season}|${C.dark}|${W0.groups.length}|${(W0.states || []).length}|${W0.frozen}|${W0.roadV}|${W0.trailV || 0}|${typeof wayStateSig === 'function' ? wayStateSig(W0) : ''}|${Object.keys(W0.bridge || {}).length}`;
   const texAge = now - V3.texAt;
   if (!V3.texKey || texAge > 8000 || (xk !== V3.texKey && texAge >= 200)) { V3.texKey = xk; V3.texAt = now; paint3DTexture(W0); }
   if (now - V3.objAt < 500) return;
@@ -1241,16 +1249,25 @@ function render3D(now) {
   if (!V3.lf || now - V3.lf > 60) { labels3D(W0); V3.lf = now; }
 }
 function labels3D(W0) {
-  const el = $('v3lab'), w = plate.clientWidth, h = plate.clientHeight, v = new THREE.Vector3(), out = [];
-  const put = (x, y, z, html, cls) => { v.set(x, y, z).project(V3.cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return; out.push(`<span class="${cls}" style="left:${((v.x + 1) / 2 * w).toFixed(0)}px;top:${((1 - v.y) / 2 * h).toFixed(0)}px">${html}</span>`); };
+  const el = $('v3lab'), w = plate.clientWidth, h = plate.clientHeight, v = new THREE.Vector3(), out = [], placed3D = [];
+  const put = (x, y, z, html, cls, bw = 80, bh = 24) => {
+    v.set(x, y, z).project(V3.cam);
+    if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return;
+    const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
+    placed3D.push({ x1: sx - bw * 0.5, y1: sy - bh, x2: sx + bw * 0.5, y2: sy + 4 });
+    out.push(`<span class="${cls}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${html}</span>`);
+  };
   if (!V3.sc || performance.now() - V3.scAt > 2000) { V3.sc = stateCenters(W0); V3.scAt = performance.now(); }
   const landing = firstLanding(W0);
-  if (landing) put(landing.x1, Math.max(0, gh(landing.x1, landing.y1)) + 22, landing.y1, LANDING_LABEL, 'l3landing');
+  if (landing) put(landing.x1, Math.max(0, gh(landing.x1, landing.y1)) + 22, landing.y1, LANDING_LABEL, 'l3landing', 110, 26);
   for (const item of F) put(item.x, gh(item.x, item.y) + 32, item.y,
-    `<i style="color:${typeColor(item.type, 1, item.hue)}">●</i>`, 'l3');
-  for (const c of V3.sc) put(c.x, gh(c.x, c.y) + 30, c.y, esc(c.st.name), 'l3s');
+    `<i style="color:${typeColor(item.type, 1, item.hue)}">●</i>`, 'l3', 18, 18);
+  for (const c of V3.sc) put(c.x, gh(c.x, c.y) + 30, c.y, esc(c.st.name), 'l3s', Math.max(80, c.st.name.length * 10), 26);
   for (const g of W0.groups.filter(g => g.home && (g.members.length >= 4 || g.sick > 0)).sort((a, b) => (b.sick > 0) - (a.sick > 0) || b.members.length - a.members.length).slice(0, 9)) {
-    const r = RC.get(g.id); put(g.home.x, gh(g.home.x, g.home.y) + 26, g.home.y, `${esc(g.name)}${g.sick > 0 ? '<small class="sick">мор</small>' : r && g.members.length >= 5 ? `<small>${esc(SHORT[r.type] || '')}</small>` : ''}`, 'l3');
+    const r = RC.get(g.id); put(g.home.x, gh(g.home.x, g.home.y) + 26, g.home.y, `${esc(g.name)}${g.sick > 0 ? '<small class="sick">мор</small>' : r && g.members.length >= 5 ? `<small>${esc(SHORT[r.type] || '')}</small>` : ''}`, 'l3', Math.max(70, g.name.length * 8), 32);
   }
+  if (typeof wayLabels3D === 'function') out.push(...wayLabels3D(W0, w, h, placed3D));
   el.innerHTML = out.join('');
 }
+$('v2d').addEventListener('click', () => set3D(false));
+$('v3d').addEventListener('click', () => set3D(true));

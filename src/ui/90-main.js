@@ -142,24 +142,33 @@ cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId);
 });
 cv.addEventListener('pointermove', e => {
-  if (mapDrag?.id !== e.pointerId) return;
+  if (mapDrag?.id !== e.pointerId) {
+    if (typeof handle2DWayHover === 'function') handle2DWayHover(e);
+    return;
+  }
   const dx = e.clientX - mapDrag.x, dy = e.clientY - mapDrag.y;
   if (Math.hypot(dx, dy) < 5 && !mapDrag.moved) return;
   mapDrag.moved = true; follow = false;
+  if (typeof hideWayTip === 'function') hideWayTip(true);
   const scale = cv.width / Math.max(1, cv.clientWidth) / T.k, half = 500 / vt.z;
   vt.x = Math.max(half, Math.min(1000 - half, mapDrag.vx - dx * scale));
   vt.y = Math.max(half, Math.min(1000 - half, mapDrag.vy - dy * scale));
 });
+cv.addEventListener('pointerleave', () => { if (typeof scheduleHideWayTip === 'function') scheduleHideWayTip(); });
 cv.addEventListener('pointercancel', () => { mapDrag = null; });
 cv.addEventListener('pointerup', e => {
   if (mapDrag?.id !== e.pointerId) return;
   const moved = mapDrag.moved; mapDrag = null;
   if (moved) return;
-  if (effectiveMode === 'centuries') return;
   const r = cv.getBoundingClientRect(), dx = cv.width / r.width;
   const x = ((e.clientX - r.left) * dx - T.ox) / T.k, y = ((e.clientY - r.top) * dx - T.oy) / T.k;
   let best = null, bd = 32 / view.z;
-  for (const a of S.agents) { const d = D.get(a.id); if (!d) continue; const dd = Math.hypot(d.x - x, d.y - y); if (dd < bd) { bd = dd; best = a; } }
+  if (effectiveMode !== 'centuries') {
+    for (const a of S.agents) { const d = D.get(a.id); if (!d) continue; const dd = Math.hypot(d.x - x, d.y - y); if (dd < bd) { bd = dd; best = a; } }
+  }
+  if (!best && typeof handle2DWayClick === 'function' && handle2DWayClick(x, y, e.clientX, e.clientY)) return;
+  if (typeof hideWayTip === 'function') hideWayTip(true);
+  if (effectiveMode === 'centuries') return;
   sel = best ? best.id : null;
   followVillage = directed = null;
   if (!sel) $('card').innerHTML = EMPTY;

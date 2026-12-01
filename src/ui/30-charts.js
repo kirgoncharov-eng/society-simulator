@@ -49,7 +49,7 @@ let portKey = '';
 function portraits(force) {
   const el = $('portraits'); if (!el) return;
   const gs = S.groups.filter(g => g.home && g.members.length >= 5).sort((a, b) => b.members.length - a.members.length).slice(0, 5);
-  const k = gs.map(g => `${g.id}:${g.members.length}:${RC.get(g.id).type}:${g.leader}`).join('|') + (S.tick / 360 | 0) + (S.states || []).map(x => x.id + x.members.length).join(',');
+  const k = gs.map(g => `${g.id}:${g.members.length}:${RC.get(g.id).type}:${g.leader}`).join('|') + (S.tick / 360 | 0) + (S.states || []).map(x => x.id + x.members.length).join(',') + '|' + (typeof wayStateSig === 'function' ? wayStateSig(S) : '');
   if (!force && k === portKey) return; portKey = k;
   const sts = (S.states || []).slice().sort((a, b) => b.pop - a.pop);
   const pplHtml = (S.peoples || []).length ? `<div class="sts"><h3>Народы</h3>${S.peoples.map(p => `<p class="who"><i style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:${SIM.COLOR_HEX[p.color] || '#999'}"></i><b>${esc(p.self)}</b> — соседи зовут их ${esc(p.exo)}: ${p.villages.map(id => S._g.get(id)).filter(Boolean).map(v => `«${esc(v.name)}»`).join(', ')}</p>`).join('')}</div>` : '';
@@ -70,8 +70,9 @@ function portraits(force) {
       (() => { const lt = SIM.landTop(g), T = lt && S._a.get(lt.id); return `Правление: ${g.gov === 'assembly' ? 'вече, решения принимает собрание' : g.gov === 'monarch' ? 'наследный вождь' : 'вождь решает сам'} · Земля: ${g.land === 'private' ? `частная${T ? `, у ${esc(T.name)} ${lt.n} из ${g.fields.length} полей` : ''}` : 'общая'} · Владения: ${g.terr || 0} клеток.`; })(),
       g.coin ? (() => { const db = mem.filter(m => m.debt), bd = db.filter(m => m.bond), lend = mem.filter(m => m.loans).sort((a, b) => (b.loans || 0) - (a.loans || 0))[0], fb = f && f.usury === 'ban'; return `Деньги: в ходу монета${fb ? ', вера запрещает проценты' : ''} · должников ${db.length}${bd.length ? `, в кабале ${bd.length}` : ''}${lend ? ` · крупнейший заимодавец ${esc(lend.name)}` : ''}.`; })() : 'Денег нет: меняются товар на товар, богатство гниёт.',
       `Основана ${age ? `${yrsTxt(age)} назад` : 'в этом году'} основателем ${esc(g.founder)}; живёт ${g.members.length} чел. в ${g.houses.length} домах.`,
+      typeof portraitWaysLine === 'function' ? portraitWaysLine(g) : '',
       `<span class="vstat">${[['entropy', Math.min(1, g.entropy / 1.6)], ['legit', g.legit], ['take', g.take], ['norm', g.norm], ['room', g.room === undefined ? 1 : g.room], ['bureau', g.bureau || 0]].map(([k, v]) => `<span title="${esc(SIM.VILLAGE[k].about + ' Влияет: ' + SIM.VILLAGE[k].affects)}">${SIM.VILLAGE[k].name}: ${esc(SIM.word(k, v, null, true))}</span>`).join('')}</span>`
-    ];
+    ].filter(Boolean);
     return `<button class="vh-open" data-vh="${g.id}">Как «${esc(g.name)}» стала такой</button><button class="por" data-a="${g.leader}"><span class="ph"><i style="background:${hueC(g.hue)}"></i><strong>${esc(g.name)}</strong><em>${esc(r.type)}</em></span>${lines.map(l => `<span class="pl">${l}</span>`).join('')}</button>`;
   }).join('');
 }
