@@ -1269,3 +1269,5 @@ function labels3D(W0) {
   if (typeof wayLabels3D === 'function') out.push(...wayLabels3D(W0, w, h, placed3D));
   el.innerHTML = out.join('');
 }
+$('v2d').addEventListener('click', () => set3D(false));
+$('v3d').addEventListener('click', () => set3D(true));
