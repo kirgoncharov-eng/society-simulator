@@ -93,6 +93,7 @@ function finishSite(S, g) {
   if (MILL_WORKS.has(st.kind)) { millFinish(S, g, st); return; } // Б3б
   if (FORT_WORKS.has(st.kind)) { fortFinish(S, g, st); return; } // Б6
   if (MEET_WORKS.has(st.kind)) { meetFinish(S, g, st); return; } // Б5
+  if (HOLY_WORKS.has(st.kind)) { holyFinish(S, g, st); return; } // Б7
   if (st.kind === 'house') {
     g.houses.push({ ...placedSite(st), built: S.tick, ...(st.plotPlan ? { plotPlan: st.plotPlan } : {}), ...(st.earth ? { earth: true } : {}) });
     yardFinish(S, g, st);
@@ -135,6 +136,7 @@ function finishSite(S, g) {
       const first = !S.firstFaith; S.firstFaith = true;
       log(S, 'faith', first ? `Первая вера в мире: в «${g.name}» рождается ${S.faiths[id].name}` : `В «${g.name}» рождается ${S.faiths[id].name}`, st.x, st.y, S.faiths[id].hue, { first, why: why0 + ` Чему поклоняться, подсказывает место: ${nearRiver ? 'река рядом кормит и топит' : h.d < 150 ? 'над деревней нависают холмы' : 'деревню окружает лес'}.`, gs: [g.id] });
     }
+    else { const f = S.faiths[g.faith]; holyStats(S).shrines++; note(S, 'faith', `«${g.name}» ставит своё святилище`, st.x, st.y, f ? f.hue : g.hue, { why: f ? `деревня держится ${faithCase(f, 'gen')} и выросла: молиться ходить больше некуда` : 'деревне нужно своё святое место', gs: [g.id] }); } // Б7
     if (g.faith) shrine.owner = { type: 'faith', id: g.faith };
   } else if (st.kind === 'bridge') {
     for (const c of st.cells) S.bridge[c] = g.id; S.navV++; g.bridgeAt = S.tick;

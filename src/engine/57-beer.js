@@ -20,6 +20,8 @@ function brewersOf(S, g) {
     const w = inside.find(m => m.sex === 'f' && (m.id === h.owner || m.spouse === h.owner)) || inside.find(m => m.sex === 'f') || inside.find(m => m.id === h.owner);
     if (w) out.push(w);
   }
+  // Б7: a monastery brews in its own brewhouse; the cellarer keeps it
+  if (g.monastery && holyOf(g, 'cloister')) { const c = g.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16).sort((a, b) => b.skill - a.skill)[0]; if (c && !out.includes(c)) out.push(c); }
   return out;
 }
 // who brews and who pays: a brewer of the village sells the beer, else the household (or the village) brews its own
