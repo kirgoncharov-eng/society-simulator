@@ -274,8 +274,8 @@ async function main() {
   console.log('\nadult deaths by cause: ' + causes.map(k => `${label[k]} ${Math.round(tot[k] / sum * 100)}%`).join(', '));
   const sh = (...ks) => (ks.reduce((q, k) => q + (tot[k] || 0), 0) / sum * 100).toFixed(1);
   const pc1 = (a, b) => b ? +(100 * a / b).toFixed(1) : null;
-  const rec = { model: SIM.MODEL.v, date: new Date().toISOString().slice(0, 10), islands: W, years: Y, offset: OFF, deaths: { war: +sh('war'), waterSea: +sh('drown', 'lostAtSea'), hunger: +sh('burnout'), oldAgeSickness: +sh('death', 'sick') }, minPop };
-  console.log(`groups: war ${sh('war')}%, water and sea ${sh('drown', 'lostAtSea')}%, hunger ${sh('burnout')}%, old age + sickness ${sh('death', 'sick')}%; lowest island population after year 10: ${minPop}`);
+  const rec = { model: SIM.MODEL.v, date: new Date().toISOString().slice(0, 10), islands: W, years: Y, offset: OFF, deaths: { war: +sh('war'), waterSea: +sh('drown', 'lostAtSea'), river: +sh('drown'), sea: +sh('lostAtSea'), hunger: +sh('burnout'), oldAgeSickness: +sh('death', 'sick') }, minPop };
+  console.log(`groups: war ${sh('war')}%, water and sea ${sh('drown', 'lostAtSea')}% (river ${sh('drown')}%, sea ${sh('lostAtSea')}%), hunger ${sh('burnout')}%, old age + sickness ${sh('death', 'sick')}%; lowest island population after year 10: ${minPop}`);
   console.log(`villages (adults): median over all islands ${med(allV)}, median by island ${vMed.join(' ')}; villages under 5 adults by island ${vSmall.join(' ')}`);
   console.log(`households: living houses per family ${(houseN / Math.max(1, famN)).toFixed(2)} (${houseN} houses, ${famN} families); villagers under a roof ${Math.round(roofN / Math.max(1, villN) * 100)}%, living with kin or as hands ${Math.round(lodgerN / Math.max(1, villN) * 100)}%`);
   { const cs = caseN;

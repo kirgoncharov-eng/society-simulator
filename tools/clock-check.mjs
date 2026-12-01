@@ -30,7 +30,15 @@ const crossing = plans.get(far.id), short = plans.get(near.id);
 assert.equal(SIM.serialize(winter), before, 'Planning changed the opening snapshot');
 assert.equal(crossing.kind, 'farm');
 assert.ok(crossing.commuteMinutes > short.commuteMinutes);
-assert.ok(crossing.route.points.some(p => Math.floor(p.x / 20) === riverX && Math.floor(p.y / 20) === 30));
+const crossed = new Set();
+const riverCenter = riverX * 20 + 10;
+for (let i = 1; i < crossing.route.points.length; i++) {
+  const a = crossing.route.points[i - 1], b = crossing.route.points[i];
+  if (Math.min(a.x, b.x) >= riverCenter || Math.max(a.x, b.x) < riverCenter) continue;
+  const ratio = (riverCenter - a.x) / (b.x - a.x);
+  crossed.add(Math.floor((a.y + (b.y - a.y) * ratio) / 20) * 50 + riverX);
+}
+assert.deepEqual([...crossed], [ford], 'The route crossed outside the open ford');
 assert.equal(end._a.get(far.id).commute, crossing.commuteMinutes);
 assert.equal(end.tick, winter.tick + 1);
 const position = {};
@@ -44,6 +52,13 @@ assert.deepEqual(position, crossing.origin);
 const closed = copy(winter);
 closed.ford = {};
 assert.ok(SIM.prepareDay(closed).plans.get(far.id).blocked, 'A closed ford allowed passage');
+const flooded = copy(winter);
+flooded.tick = 100;
+flooded.riverSrc = 350;
+assert.ok(SIM.prepareDay(flooded).plans.get(far.id).blocked, 'A flooded downstream ford allowed passage');
+flooded.riverSrc = 555;
+assert.ok(!SIM.prepareDay(flooded).plans.get(far.id).blocked, 'The shallow upstream ford was closed during the flood');
+
 const bridged = copy(closed);
 bridged.bridge = { [20 * 50 + riverX]: 1 };
 assert.ok(SIM.prepareDay(bridged).plans.get(far.id).commuteMinutes < crossing.commuteMinutes);

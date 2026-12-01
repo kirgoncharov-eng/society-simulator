@@ -6,7 +6,7 @@ function step(S, plans) {
   if (!S.springs) springsInit(S);
   const day = S.tick % 360;
   const frozen = S.climate === 'north' ? day >= 352 || day < 106 : day >= 12 && day < 78;
-  if (frozen !== S.frozen) { S.frozen = frozen; S.navV++; }
+  if (frozen !== S.frozen || day === 90 || day === 150) { S.frozen = frozen; S.navV++; }
   const P = S.params;
   const reg = 0.38 * (1.25 - P.scarcity) * (S.tick < S.drought ? 0.3 : 1) * (seasonOf(S.tick, S.climate) === 0 ? 0.45 : 1.15);
   const regF = 0.38 * (1.25 - P.scarcity) * 1.9;
@@ -26,7 +26,7 @@ function step(S, plans) {
   produce(S);
   lifecycle(S);
   births(S);
-  if (S.tick % 30 === 0) monthly(S);
+  if (S.tick % 30 === 0) { trailsMonth(S); monthly(S); }
   monthDays(S);
   campDay(S);
   pilgrimDay(S);
