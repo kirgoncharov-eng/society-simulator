@@ -1040,7 +1040,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm52', date: '2026-12-01', note: 'мельница, корчма, борти и пасека; руины разбирают, деревни сливаются только по причине' };
+const MODEL = { v: 'm53', date: '2026-12-01', note: 'деревни живут дольше: поздние лодки просятся к своим, ватаги оседают с восьми человек' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -1642,6 +1642,40 @@ function chooseSite(S, g) {
   g.chosen = { x: best.x, y: best.y }; g.chosenWhy = sent(why); g.scoutErr = best.est - best.trueV; g.scoutBy = best.name;
   S.stats.sitesChosen = (S.stats.sitesChosen || 0) + 1; if (g.scoutErr > 8) S.stats.scoutErrors = (S.stats.scoutErrors || 0) + 1;
   if (o) S.stats['site_' + g.origin] = (S.stats['site_' + g.origin] || 0) + 1;
+}
+// A later boat on an island that already has villages: a small band asks to stay in a village rather than raise its own
+// (the way newcomers joined kin and countrymen, Anthony 1990 on migration streams). It goes where its own people,
+// homeland or faith already live and where a generous leader takes it in; a big band, or one nobody takes, settles apart.
+// Returns true if the band has joined a village.
+function boatJoin(S, g) {
+  const n = g.members.length;
+  if (g.home || !g.origin || S.tick < 360 * 2 || n > 10 || (g.joinTried || 0) > S.tick) return false;
+  g.joinTried = S.tick + 90;
+  const L = S._a.get(g.leader), faith = L && L.faith;
+  let best = null, bv = -1e9;
+  for (const o of S.groups) {
+    if (o === g || o.dead || !o.home || o.members.length < 6) continue;
+    const d = Math.hypot(o.home.x - g.cx, o.home.y - g.cy); if (d > 520 || (o.thirst || 0) > 2) continue;
+    if (o.room !== undefined && o.room < 0.25) continue;
+    if (o.treasury < o.members.length * 2) continue;
+    // exiles for their faith go only to those of their faith
+    if (g.origin === 'exiles' && faith && o.faith !== faith) continue;
+    const same = o.homeland === g.homeland ? 2 : 0, folk = o.people && L && peopleOfA(S, L) === o.people ? 1 : 0, kinFaith = faith && o.faith === faith ? 0.7 : 0;
+    const v = same + folk + kinFaith + Math.min(4, o.treasury / o.members.length) * 0.3 - d / 180 - Math.max(0, o.members.length - 35) * 0.05;
+    if (v > bv) { bv = v; best = o; }
+  }
+  if (!best || !reach(S, g.cx, g.cy, best.home.x, best.home.y)) return false;
+  const HL = S._a.get(best.leader); if (!HL) return false;
+  // a band of countrymen is taken in gladly; strangers less so; a big band would rather have its own
+  const own = best.homeland === g.homeland;
+  const p = (own ? 0.75 : 0.35 + 0.35 * HL.coop) * (n <= 7 ? 1 : 0.6) * (g.origin === 'colonists' ? 0.6 : 1);
+  if (rnd(S) > p) return false;
+  const why = sent([`на острове уже есть деревни, а их всего ${n}`, own ? `в «${best.name}» живут люди с той же родины` : faith && best.faith === faith ? 'там та же вера' : `${HL.name} ${fem(HL, 'готов', 'готова')} принять работников`, 'свою деревню поднимать долго и опасно']);
+  const ev = log(S, 'merge', `Пришельцы с лодки (${n} ${pl(n, 'человек', 'человека', 'человек')}) остаются в «${best.name}»`, g.cx, g.cy, best.hue, { why, who: [L && L.id, HL.id].filter(Boolean), gs: [g.id, best.id] }).id;
+  for (const m of g.members.map(id => S._a.get(id))) if (m) bio(S, m, 'move', `Просится в «${best.name}» и остаётся там`, ev);
+  S.stats.boatJoined = (S.stats.boatJoined || 0) + 1;
+  absorb(S, best, g, false);
+  return true;
 }
 function newWorld(seed, params, setup) {
   const S = {
@@ -4704,7 +4738,7 @@ function hamletsMonth(S) {
     const n = g.members.length, L = S._a.get(g.leader); if (!L) continue;
     const age = S.tick - g.founded;
     // a small band that has wandered a year joins a village instead of founding its own
-    if (!g.home && n <= 4 && age > 360 && rnd(S) < 0.08) {
+    if (!g.home && (n <= 4 || (!g.origin && n <= 7)) && age > 360 && rnd(S) < 0.08) {
       const h = hostFor(S, g.cx, g.cy, g, null, 5); if (!h) continue;
       const HL = S._a.get(h.o.leader); if (!HL || rnd(S) > 0.3 + 0.5 * HL.coop) continue;
       for (const m of g.members.map(id => S._a.get(id))) if (m) bio(S, m, 'move', `Ватага «${g.name}» прибивается к «${h.o.name}»`);
@@ -9357,7 +9391,11 @@ function groupMonth(S, g) {
     }
   }
   restructure(S, g);
-  if (!g.home && (n >= 6 || (n >= 5 && S.tick - g.founded > 720)) && (!g.camp || g.chosen || S.tick - g.camp.t > 60)) settle(S, g);
+  // a later boat first asks to stay in a village; a band of loners raises its own village only from eight people (six after
+  // two years): a smaller one goes to a village instead (46-hamlets)
+  if (!g.home && boatJoin(S, g)) return;
+  const loners = !g.origin, need = loners ? (S.tick - g.founded > 720 ? 6 : 8) : (S.tick - g.founded > 720 ? 5 : 6);
+  if (!g.home && n >= need && (!g.camp || g.chosen || S.tick - g.camp.t > 60)) settle(S, g);
   jobs(S, g);
   beerMonth(S, g, mem); // Б3а: brewers sell beer
   // entropy

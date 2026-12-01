@@ -270,7 +270,11 @@ function groupMonth(S, g) {
     }
   }
   restructure(S, g);
-  if (!g.home && (n >= 6 || (n >= 5 && S.tick - g.founded > 720)) && (!g.camp || g.chosen || S.tick - g.camp.t > 60)) settle(S, g);
+  // a later boat first asks to stay in a village; a band of loners raises its own village only from eight people (six after
+  // two years): a smaller one goes to a village instead (46-hamlets)
+  if (!g.home && boatJoin(S, g)) return;
+  const loners = !g.origin, need = loners ? (S.tick - g.founded > 720 ? 6 : 8) : (S.tick - g.founded > 720 ? 5 : 6);
+  if (!g.home && n >= need && (!g.camp || g.chosen || S.tick - g.camp.t > 60)) settle(S, g);
   jobs(S, g);
   beerMonth(S, g, mem); // Б3а: brewers sell beer
   // entropy

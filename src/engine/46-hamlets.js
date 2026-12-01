@@ -64,7 +64,7 @@ function hamletsMonth(S) {
     const n = g.members.length, L = S._a.get(g.leader); if (!L) continue;
     const age = S.tick - g.founded;
     // a small band that has wandered a year joins a village instead of founding its own
-    if (!g.home && n <= 4 && age > 360 && rnd(S) < 0.08) {
+    if (!g.home && (n <= 4 || (!g.origin && n <= 7)) && age > 360 && rnd(S) < 0.08) {
       const h = hostFor(S, g.cx, g.cy, g, null, 5); if (!h) continue;
       const HL = S._a.get(h.o.leader); if (!HL || rnd(S) > 0.3 + 0.5 * HL.coop) continue;
       for (const m of g.members.map(id => S._a.get(id))) if (m) bio(S, m, 'move', `Ватага «${g.name}» прибивается к «${h.o.name}»`);
