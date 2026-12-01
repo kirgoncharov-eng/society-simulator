@@ -148,6 +148,7 @@ function rulerMound(S, g, a, fev) {
   for (const id of g.members) { const m = S._a.get(id); if (m && m.age >= 16 && m.age < 55) m.energy = Math.max(0.1, m.energy - 0.05); }
   const cem = g.cemetery, x = cem.x - 20 + hash01(a.id) * 10, y = cem.y - 16;
   const place = namePlace(S, { name: `Курган ${nameCase(a, 'genitive')}`, kind: 'mound', x, y, ev: fev, g: g.id, mon: 'mound', lin: a.lin });
+  plantTree(S, 'mound', x, y - 4); // Л4: a tree on the ruler's mound
   S.stats.mounds = (S.stats.mounds || 0) + 1;
   const ev = log(S, 'rite', `«${g.name}» насыпает курган над ${fem(a, 'вождём', 'вождём')} ${nameCase(a, 'instrumental')}`, x, y, g.hue, { rite: 'mound', why: sent([founder ? `${a.name} ${fem(a, 'основал', 'основала')} деревню` : `${a.name} ${fem(a, 'правил', 'правила')} ${yrs(years)}`, 'всё лето мужчины носят землю; деревня кормит работников из общего амбара', 'курган будет виден издалека и напомнит, чей род здесь первый']), who: [a.id], gs: [g.id], causes: [fev].filter(Boolean) });
   place.ev = ev.id;
