@@ -76,12 +76,16 @@ function storyList() {
 function chronicleEntry(e, tag) {
   const major = isMajor(e);
   const era = e.type === 'era';
-  const context = e.why && (major || era || e.type === 'law' || e.type === 'faith' || e.type === 'brawl' || e.type === 'house')
+  const road = isRoadEvent(e);
+  const context = e.why && (major || era || road || e.type === 'law' || e.type === 'faith' || e.type === 'brawl' || e.type === 'house')
     ? `<small>${esc(e.why)}</small>` : '';
-  const badge = e.type === 'brawl' ? '◆ ' : e.type === 'house' ? '⌂ ' : '';
+  const badge = road
+    ? `<span class="ev-road-badge${e.type === 'theft' ? ' is-robber' : ''}" title="Событие на дороге">${ROAD_SVG}</span>`
+    : (e.type === 'brawl' ? '◆ ' : e.type === 'house' ? '⌂ ' : '');
+  const dotCol = road && e.type === 'tax' ? rgba(C.slate, 1) : typeColor(e.type, 1, e.hue);
   return `<li><button class="ev${major ? ' big' : ''}${era ? ' era' : ''}" data-event="${e.id}">
-    <i style="background:${typeColor(e.type, 1, e.hue)}"></i>
-    <span><time>${eventDate(e)} · ${badge}${TL[e.type] || ''}${tag ? ` · <b class="story-tag">${tag}</b>` : ''}</time>${esc(e.text)}${context}</span>
+    <i style="background:${dotCol}"></i>
+    <span><time>${eventDate(e)} · ${badge}${roadEventLabel(e)}${tag ? ` · <b class="story-tag">${tag}</b>` : ''}</time>${esc(e.text)}${context}</span>
   </button></li>`;
 }
 

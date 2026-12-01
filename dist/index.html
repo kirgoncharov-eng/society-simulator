@@ -137,12 +137,59 @@ body.flat #cv:active{cursor:grabbing}
 .v3lab{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
 .v3lab[hidden]{display:none}
 .v3lab span{position:absolute;transform:translate(-50%,-100%);font:600 12.5px/1.2 "Source Serif 4",Georgia,serif;color:var(--ink);text-shadow:0 1px 4px #060d16,0 0 6px #060d16;white-space:nowrap;text-align:center}
+:root[data-theme=light] .v3lab span{text-shadow:0 1px 3px rgba(246,241,230,.96),0 0 6px rgba(246,241,230,.96)}
 .v3lab span small{display:block;font:400 11.5px Inter,system-ui,sans-serif;color:var(--muted)}
 .v3lab .l3landing{background:var(--card-bg);border:1px solid var(--brass-line-hi);border-radius:8px;padding:3px 8px;text-shadow:none}
 .v3lab .l3s{font:600 18px/1.1 "Source Serif 4",Georgia,serif;color:var(--brass-hi)}
 .v3lab .l3 small.sick{color:#98c47a;font-weight:600}
+.v3lab .l3way{display:inline-flex;align-items:center;gap:4px;font:400 11px/1.15 Inter,system-ui,sans-serif;color:rgba(245,238,226,.9);letter-spacing:.01em;transform-origin:center center}
+:root[data-theme=light] .v3lab .l3way{color:rgba(29,33,31,.9)}
+.v3lab .l3way-tribute{color:rgba(158,176,196,.72);font-size:10.5px}
+:root[data-theme=light] .v3lab .l3way-tribute{color:rgba(91,97,93,.76)}
+.v3lab .l3way-pilgrim{color:#f1d38a}
+:root[data-theme=light] .v3lab .l3way-pilgrim{color:#7c5610}
+.v3lab .l3way-paved{font:600 11.5px/1.15 "Source Serif 4",Georgia,serif;color:#f5dda0}
+:root[data-theme=light] .v3lab .l3way-paved{color:#5a3f10}
+.v3lab .l3way-robber{font:600 11.5px/1.15 Inter,system-ui,sans-serif;color:#ff7e72}
+:root[data-theme=light] .v3lab .l3way-robber{color:#b5231b}
+.v3lab .l3way svg{width:11px;height:11px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.6}
 .v3msg{position:absolute;left:50%;top:16px;transform:translateX(-50%);z-index:4;margin:0;background:var(--card-bg);border:1px solid var(--brass-line);padding:7px 14px;border-radius:10px;font-size:13px;max-width:calc(100% - 24px);box-shadow:var(--shadow)}
 .v3msg[hidden]{display:none}
+
+/* Л6: Road hover / pin inspector card & chronicle/lore badges */
+.way-tip{
+  position:absolute;z-index:25;width:min(316px,calc(100% - 24px));
+  padding:11px 13px 12px;border-radius:12px;
+  background:var(--card-bg);color:var(--ink);
+  border:1px solid var(--brass-line-hi);border-left:3.5px solid var(--brass);
+  box-shadow:var(--shadow),var(--frame-inset);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  font:400 12.5px/1.44 Inter,system-ui,sans-serif;
+}
+.way-tip[hidden]{display:none}
+.way-tip[data-kind=robber]{border-left-color:var(--red)}
+.way-tip[data-kind=paved]{border-left-color:#c9b896}
+.way-tip[data-kind=pilgrim]{border-left-color:#e8c468}
+.way-tip[data-kind=tribute]{border-left-color:var(--muted)}
+.way-tip-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:4px}
+.way-tip-title{font:600 15px/1.22 "Source Serif 4",Georgia,serif;color:var(--ink);margin:0;display:flex;align-items:center;gap:5px}
+.way-tip-title svg{width:14px;height:14px;flex-shrink:0;stroke:var(--brass-hi);fill:none;stroke-width:1.6}
+.way-tip-x{min-height:24px;width:24px;padding:0;border:0;background:transparent;color:var(--muted);font-size:16px;line-height:1;border-radius:6px;flex-shrink:0}
+.way-tip-x:hover{background:var(--hover);color:var(--ink)}
+.way-tip p{margin:4px 0 0;color:var(--muted)}
+.way-tip p b{color:var(--ink);font-weight:600}
+.way-tip .way-acts{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}
+.way-tip .way-other{margin-top:7px;padding-top:6px;border-top:1px solid var(--brass-line);font-size:11.5px;color:var(--muted)}
+.way-tip .way-other button{margin:3px 4px 0 0}
+.way-tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;border:1px solid var(--brass-line);background:var(--soft);color:var(--ink);vertical-align:middle}
+.way-tag.is-paved{border-color:rgba(218,195,146,.65);color:var(--brass-hi)}
+.way-tag.is-robber{border-color:rgba(229,97,86,.6);background:rgba(229,97,86,.14);color:var(--red)}
+.way-tag.is-pilgrim{border-color:rgba(232,196,104,.55);color:var(--brass-hi)}
+.way-tag.is-tribute{color:var(--muted)}
+.way-tag svg,.way-ico-inline{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;vertical-align:-2px}
+.ev-road-badge{display:inline-flex;align-items:center;margin-right:4px;color:var(--brass);vertical-align:-2px}
+.ev-road-badge.is-robber{color:var(--red)}
+.ev-road-ico{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
 /* Breaking event ticker */
 .hud.tick{
@@ -799,6 +846,7 @@ body.exp .solo,body.atl .solo{display:none !important}
       <div id="v3lab" class="v3lab" hidden></div>
       <p id="v3msg" class="v3msg" hidden></p>
       <div id="nightShade" hidden aria-hidden="true"></div>
+      <div class="way-tip" id="wayTip" hidden role="dialog" aria-label="Сведения о дороге"></div>
       <button class="hud tick" id="ticker" hidden></button>
     </div>
     <div class="cardbox" id="cardbox">
@@ -10074,11 +10122,24 @@ const CTL = [
   ['memory', 'Память', 'Как долго помнят доверие и обиды'],
   ['ambition', 'Властолюбие новичков', 'Насколько рвутся к власти новые люди']
 ];
-const TL = { brawl: 'Хмельная драка', house: 'Двор и дом', scout: 'Разведка', myth: 'Предание', culture: 'Обычай', tyranny: 'Хлеб голодных', tax: 'Доля вождя', arc: 'Судьба', boat: 'Лодка', emigr: 'Уплывают', drought: 'Засуха', thirst: 'Жажда', well: 'Колодец', revenge: 'Месть', elope: 'Побег', bridge: 'Мост', drown: 'Утонул', marriage: 'Брачный союз', plague: 'Мор', plagueEnd: 'Мор', abandon: 'Деревня брошена', state: 'Государство', money: 'Деньги', debt: 'Долги', land: 'Земля', gov: 'Правление', border: 'Граница', era: 'Итоги десятилетия', regime: 'Смена строя', faith: 'Вера', law: 'Закон', war: 'Поход', battle: 'Битва', conquest: 'Завоевание', ransom: 'Откуп', aid: 'Помощь', case: 'Суд', rumor: 'Слух', rite: 'Обряд', secret: 'Тайна', exile: 'Изгнание', quit: 'Уход', death: 'Смерть', revolt: 'Восстание', raid: 'Грабёж', trade: 'Торговля', route: 'Торговый путь', market: 'Рынок', tech: 'Новшество', settle: 'Поселение', famine: 'Голодная зима', coup: 'Переворот', schism: 'Раскол', crisis: 'Кризис преемственности', merge: 'Слияние', reform: 'Реформа', exodus: 'Исход', conflict: 'Стычка', alliance: 'Союз', break: 'Конец союза', found: 'Новая группа', colony: 'Дочерняя деревня', collapse: 'Распад', succession: 'Смена лидера', milestone: 'Рост иерархии', shock: 'Шок', genesis: 'Начало', fork: 'Развилка' };
+const TL = { theft: 'Разбой на дороге', brawl: 'Хмельная драка', house: 'Двор и дом', scout: 'Разведка', myth: 'Предание', culture: 'Обычай', tyranny: 'Хлеб голодных', tax: 'Доля вождя', arc: 'Судьба', boat: 'Лодка', emigr: 'Уплывают', drought: 'Засуха', thirst: 'Жажда', well: 'Колодец', revenge: 'Месть', elope: 'Побег', bridge: 'Мост', drown: 'Утонул', marriage: 'Брачный союз', plague: 'Мор', plagueEnd: 'Мор', abandon: 'Деревня брошена', state: 'Государство', money: 'Деньги', debt: 'Долги', land: 'Земля', gov: 'Правление', border: 'Граница', era: 'Итоги десятилетия', regime: 'Смена строя', faith: 'Вера', law: 'Закон', war: 'Поход', battle: 'Битва', conquest: 'Завоевание', ransom: 'Откуп', aid: 'Помощь', case: 'Суд', rumor: 'Слух', rite: 'Обряд', secret: 'Тайна', exile: 'Изгнание', quit: 'Уход', death: 'Смерть', revolt: 'Восстание', raid: 'Грабёж', trade: 'Торговля', route: 'Торговый путь', market: 'Рынок', tech: 'Новшество', settle: 'Поселение', famine: 'Голодная зима', coup: 'Переворот', schism: 'Раскол', crisis: 'Кризис преемственности', merge: 'Слияние', reform: 'Реформа', exodus: 'Исход', conflict: 'Стычка', alliance: 'Союз', break: 'Конец союза', found: 'Новая группа', colony: 'Дочерняя деревня', collapse: 'Распад', succession: 'Смена лидера', milestone: 'Рост иерархии', shock: 'Шок', genesis: 'Начало', fork: 'Развилка' };
 const MAJOR = new Set(['drought', 'thirst', 'revenge', 'plague', 'coup', 'schism', 'crisis', 'merge', 'reform', 'exodus', 'famine', 'battle', 'conquest', 'revolt', 'era', 'regime', 'state']);
 const isMajor = e => MAJOR.has(e.type) || (e.type === 'conflict' && e.big) || ((e.type === 'boat' || e.type === 'emigr' || e.type === 'well' || e.type === 'elope' || e.type === 'bridge' || e.type === 'drown' || e.type === 'marriage' || e.type === 'settle' || e.type === 'tech' || e.type === 'trade' || e.type === 'faith' || e.type === 'land' || e.type === 'gov' || e.type === 'money' || e.type === 'debt') && e.first);
-const KEY = new Set(['brawl', 'state', 'money', 'debt', 'land', 'gov', 'era', 'regime', 'faith', 'law', 'war', 'battle', 'ransom', 'case', 'rumor', 'conquest', 'revolt', 'coup', 'schism', 'crisis', 'merge', 'famine', 'shock', 'genesis', 'fork']);
-const isKey = e => KEY.has(e.type) || e.first || isMajor(e);
+const KEY = new Set(['theft', 'brawl', 'state', 'money', 'debt', 'land', 'gov', 'era', 'regime', 'faith', 'law', 'war', 'battle', 'ransom', 'case', 'rumor', 'conquest', 'revolt', 'coup', 'schism', 'crisis', 'merge', 'famine', 'shock', 'genesis', 'fork']);
+function isRoadEvent(e) {
+  if (!e || !e.text) return false;
+  if (e.type === 'theft') return /дорог|разбойнич/i.test(e.text);
+  if (e.type === 'law') return /разбойник|на дороге/i.test(e.text);
+  if (e.type === 'tax') return /мостят дорогу/i.test(e.text);
+  return false;
+}
+function roadEventLabel(e) {
+  if (!isRoadEvent(e)) return TL[e.type] || '';
+  if (e.type === 'tax') return 'Господская дорога';
+  if (e.type === 'law') return 'Поимка разбойника';
+  return 'Разбой на дороге';
+}
+const isKey = e => KEY.has(e.type) || isRoadEvent(e) || e.first || isMajor(e);
 let logAll = false, logMine = false; const RC = new Map();
 const SHORT = { 'Кочевая ватага': 'кочевники', 'Хутор': 'хутор', 'Теократия': 'теократия', 'Держава данников': 'держава', 'Наследственное княжество': 'княжество', 'Родовая община': 'родовая община', 'Купеческая олигархия': 'олигархия купцов', 'Вольная торговая община': 'торговая община', 'Военная деспотия': 'деспотия', 'Воинское братство': 'воинское братство', 'Вождество': 'вождество', 'Община равных': 'община равных', 'Земледельческая община': 'земледельцы', 'Торговая республика': 'торговая республика', 'Вечевая республика': 'вечевая республика', 'Феодальное княжество': 'феодалы', 'Земельная знать': 'земельная знать' };
 const JOB = { home: 'сидит у дома, присматривает за детьми и огородом', fish: 'ловит рыбу в море', herd: 'пасёт коз', water: 'носит воду', farm: 'пашет поле', wood: 'рубит лес', build: 'строит', gather: 'собирает и охотится', lead: 'управляет', stone: 'добывает камень', craft: 'ремесленник', trade: 'торгует', guard: 'стоит на страже', war: 'в походе', pray: 'служит в святилище' };
@@ -10100,7 +10161,7 @@ function typeColor(type, a = 1, hue) {
   if (type === 'brawl') return C.dark ? `rgba(232,126,74,${a})` : `rgba(186,72,32,${a})`;
   if (type === 'house') return C.dark ? `rgba(198,162,110,${a})` : `rgba(138,98,52,${a})`;
   if (type === 'plague' || type === 'plagueEnd') return C.dark ? `rgba(170,190,150,${a})` : `rgba(70,90,50,${a})`;
-  if (type === 'conflict' || type === 'shock' || type === 'exodus' || type === 'famine' || type === 'market' || type === 'war' || type === 'battle' || type === 'raid' || type === 'border' || type === 'debt') return rgba(C.red, a);
+  if (type === 'theft' || type === 'conflict' || type === 'shock' || type === 'exodus' || type === 'famine' || type === 'market' || type === 'war' || type === 'battle' || type === 'raid' || type === 'border' || type === 'debt') return rgba(C.red, a);
   if (type === 'settle' && hue !== undefined) return hueC(hue, a);
   if (type === 'alliance' || type === 'reform' || type === 'merge' || type === 'tech' || type === 'trade' || type === 'route' || type === 'regime' || type === 'money') return rgba(C.slate, a);
   if (type === 'faith' && hue !== undefined) return hueC(hue, a);
@@ -10175,6 +10236,7 @@ function world(seed, setup, params = S?.params) {
 function resetView() {
   mainRunner.reset();
   D = new Map(); F = []; sel = followVillage = null; follow = false; closeFocus(true);
+  if (typeof hideWayTip === 'function') hideWayTip(true);
   resetPlayback();
   resetArchiveSearch();
   seenEv = S.evId || 0; lastEvt = null; riverKey = terrKey = ''; syncCtls(); ui(true);
@@ -11610,7 +11672,8 @@ function focus(e, pause, causeRoot) {
   const map = hasMap ? `<details id="causeMap" class="cause-map"${causeRoot ? ' open' : ''}>
     <summary>Карта причин</summary><div class="cause-viewport" role="region" aria-label="Карта причин" tabindex="0"></div>
     <p class="who cause-more" hidden>На карте ближайшие причины. Другие связи можно открыть из карточек событий.</p></details>` : '';
-  box.innerHTML = `<em>${TL[e.type] || 'Событие'} · ${eventDate(e)}</em><strong>${esc(e.text)}</strong>${e.why ? `<p><b>Почему:</b> ${esc(e.why)}</p>` : ''}${causesHtml(e)}${eventPeople(e)}${map}
+  const roadIco = isRoadEvent(e) ? `<span class="ev-road-badge${e.type === 'theft' ? ' is-robber' : ''}">${ROAD_SVG}</span>` : '';
+  box.innerHTML = `<em>${roadIco}${roadEventLabel(e) || 'Событие'} · ${eventDate(e)}</em><strong>${esc(e.text)}</strong>${e.why ? `<p><b>Почему:</b> ${esc(e.why)}</p>` : ''}${causesHtml(e)}${eventPeople(e)}${map}
   <div class="acts"><button class="main" id="go">${playing ? 'Закрыть' : 'Дальше'}</button></div>`;
   box.hidden = false;
   $('go').onclick = () => { closeFocus(); if (!playing) { playing = true; syncPlay(); } };
@@ -12248,21 +12311,24 @@ function drawWater(c, W0) {
   c.fillStyle = C.dark ? 'rgba(170,170,160,.7)' : 'rgba(120,115,105,.65)';
   for (const k in W0.ford || {}) { const cc = +k, x = (cc % 50) * 20, y = ((cc / 50) | 0) * 20; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(x + 3 + i * 5, y + 10 + (i % 2 ? 3 : -3), 2.1, 0, 7); c.fill(); } }
 }
-function drawNet(c, W0, k = 1) {
-  const R0 = W0.road; if (!R0) return;
+function drawNet(c, W0, k = 1, isMain = false) {
+  const drewTrails = typeof drawTrailsAndWays === 'function' && drawTrailsAndWays(c, W0, k, isMain);
+  const R0 = W0.road;
   c.lineCap = 'round'; c.lineJoin = 'round';
-  for (const lvl of [1, 2]) {
-    c.strokeStyle = lvl === 2 ? (C.dark ? 'rgba(175,148,105,.9)' : 'rgba(150,112,64,.9)') : (C.dark ? 'rgba(145,122,88,.75)' : 'rgba(165,132,85,.75)');
-    c.lineWidth = (lvl === 2 ? 5.5 : 3.2) * k; c.beginPath();
-    for (let cc = 0; cc < 2500; cc++) {
-      if (R0[cc] < lvl) continue; const cx = cc % 50, cy = (cc / 50) | 0, x = cx * 20 + 10, y = cy * 20 + 10;
-      for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
-        const nx = cx + dx, ny = cy + dy; if (nx < 0 || nx >= 50 || ny >= 50) continue; const q = ny * 50 + nx; if (R0[q] < lvl) continue;
-        if (dx && dy && (R0[cy * 50 + nx] >= lvl || R0[ny * 50 + cx] >= lvl)) continue;
-        c.moveTo(x, y); c.lineTo(nx * 20 + 10, ny * 20 + 10);
+  if (!drewTrails && R0) {
+    for (const lvl of [1, 2]) {
+      c.strokeStyle = lvl === 2 ? (C.dark ? 'rgba(175,148,105,.9)' : 'rgba(150,112,64,.9)') : (C.dark ? 'rgba(145,122,88,.75)' : 'rgba(165,132,85,.75)');
+      c.lineWidth = (lvl === 2 ? 5.5 : 3.2) * k; c.beginPath();
+      for (let cc = 0; cc < 2500; cc++) {
+        if (R0[cc] < lvl) continue; const cx = cc % 50, cy = (cc / 50) | 0, x = cx * 20 + 10, y = cy * 20 + 10;
+        for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
+          const nx = cx + dx, ny = cy + dy; if (nx < 0 || nx >= 50 || ny >= 50) continue; const q = ny * 50 + nx; if (R0[q] < lvl) continue;
+          if (dx && dy && (R0[cy * 50 + nx] >= lvl || R0[ny * 50 + cx] >= lvl)) continue;
+          c.moveTo(x, y); c.lineTo(nx * 20 + 10, ny * 20 + 10);
+        }
       }
+      c.stroke();
     }
-    c.stroke();
   }
   for (const g of W0.groups) {
     const street = g.plan?.street;
@@ -12624,7 +12690,7 @@ function draw(now) {
     ctx.fillRect(0, 0, 1000, 1000);
   }
   const wheat = winter ? (C.dark ? '#4a3d2c' : '#c9b392') : season === 1 ? (C.dark ? '#3e5a2c' : '#b9d28b') : (C.dark ? '#8a7434' : '#ddbb5c');
-  drawWater(ctx, S); drawNet(ctx, S); drawBoats(ctx, S); drawLife(ctx, S, now);
+  drawWater(ctx, S); drawNet(ctx, S, 1, true); drawBoats(ctx, S); drawLife(ctx, S, now);
   for (const r of S.ruins || []) {
     const fade = Math.max(.15, 1 - (S.tick - r.t) / (360 * 40));
     ctx.globalAlpha = .65 * fade;
@@ -12842,6 +12908,7 @@ function draw(now) {
     ctx.fillStyle = hueC(c.st.hue, 1, C.dark ? 14 : -22); ctx.fillText(c.st.name, sx, sy);
   }
   drawVillageBanners(ctx, S, { W, H, k, ox, oy, dpr, lod, fgs, selA, placed, hitPlaced });
+  if (typeof drawWayLabels2D === 'function') drawWayLabels2D(ctx, S, { W, H, k, ox, oy, dpr, lod, placed, hitPlaced });
   if (mapLens === 'water') drawWaterLensLabels(ctx, S, { W, H, k, ox, oy, dpr, lod, placed, hitPlaced });
   else if (mapLens === 'trade' && lod >= 2) drawTradeLensLabels(ctx, S, { W, H, k, ox, oy, dpr, people, placed, hitPlaced });
   if (selBondTags.length && (lod >= 2 || mapLens === 'bonds')) {
@@ -13291,6 +13358,1008 @@ function drawVillageBanners(c, W0, { W, H, k, ox, oy, dpr, lod, fgs, selA, place
   }
 }
 
+/* ---------- Л6: meaning of roads on 2D/3D maps, hover inspector, village cards, Lore & chronicle icons ---------- */
+// Reads Codex's L5 trails (SIM.trailView) and Claude's L6 ways (SIM.wayView). Pure view layer — never mutates S.
+
+const ROAD_SVG = '<svg class="ev-road-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.4 2L2.4 14M10.6 2L13.6 14M8 3.1v2.1M8 7.1v2.1M8 11.2v2.1"/></svg>';
+const PILGRIM_SVG = '<svg class="way-ico-inline" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" opacity=".75"/><path d="M8 3.6v8.8M3.6 8h8.8M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke-width="1.2"/></svg>';
+
+function plRaz(n) {
+  const m10 = n % 10, m100 = n % 100;
+  return m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'раза' : 'раз';
+}
+
+function wayStyleKind(w) {
+  if (w.robbers >= 3) return 'robber';
+  if (w.paved) return 'paved';
+  return w.kind || 'trade';
+}
+
+function wayPriority(w) {
+  if (w.robbers >= 3) return 50;
+  if (w.paved) return 40;
+  let p = w.kind === 'pilgrim' ? 30 : w.kind === 'trade' ? 20 : 10;
+  if (w.place) p += 6;
+  return p;
+}
+
+function wayStateSig(W0) {
+  const ws = W0 && W0.ways;
+  if (!ws || !ws.length) return '0';
+  let h = ws.length;
+  for (let i = 0; i < ws.length; i++) {
+    const w = ws[i];
+    h = ((h * 31) ^ (w.a * 17 + (w.b || 0) * 7 + (w.paved ? 1024 : 0) + (w.robbers || 0) * 64 + (w.place ? 2048 : 0) + (w.uses || 0))) | 0;
+  }
+  return `${ws.length}:${h}`;
+}
+
+function polylineLen(pts) {
+  let l = 0;
+  for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  return l;
+}
+
+function cumLengths(pts) {
+  const c = new Float32Array(pts.length);
+  for (let i = 1; i < pts.length; i++) c[i] = c[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  return c;
+}
+
+function pointSegDist2(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, d2 = dx * dx + dy * dy;
+  if (!d2) return { d2: (px - ax) * (px - ax) + (py - ay) * (py - ay), t: 0 };
+  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / d2));
+  const rx = px - (ax + dx * t), ry = py - (ay + dy * t);
+  return { d2: rx * rx + ry * ry, t };
+}
+
+function projOnPolyline(pts, cum, x, y) {
+  let bestD2 = Infinity, bestS = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const r = pointSegDist2(x, y, a.x, a.y, b.x, b.y);
+    if (r.d2 < bestD2) {
+      bestD2 = r.d2;
+      bestS = cum[i - 1] + r.t * (cum[i] - cum[i - 1]);
+    }
+  }
+  return { s: bestS, d: Math.sqrt(bestD2) };
+}
+
+function smoothPolyline(pts) {
+  if (!pts || pts.length < 3) return pts || [];
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i - 1], b = pts[i], c = pts[i + 1];
+    out.push({ x: (a.x + b.x * 2 + c.x) * 0.25, y: (a.y + b.y * 2 + c.y) * 0.25 });
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+function pointAtArc(pts, cum, s) {
+  const n = pts.length;
+  if (!n) return { x: 500, y: 500, dx: 1, dy: 0 };
+  if (n === 1) return { x: pts[0].x, y: pts[0].y, dx: 1, dy: 0 };
+  const total = cum[n - 1];
+  const target = Math.max(0, Math.min(total, s));
+  let lo = 0, hi = n - 2;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (cum[mid] <= target) lo = mid; else hi = mid - 1;
+  }
+  const a = pts[lo], b = pts[lo + 1], seg = cum[lo + 1] - cum[lo];
+  const t = seg > 1e-4 ? (target - cum[lo]) / seg : 0;
+  const dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy) || 1;
+  return { x: a.x + dx * t, y: a.y + dy * t, dx: dx / l, dy: dy / l };
+}
+
+// Assemble the longest connected chain of L5 trail segments along w.pts (DAG ordered by projection along w.pts)
+function buildLongestTrailChain(w, trailById) {
+  const segs = [];
+  for (const tid of w.trails || []) {
+    const t = trailById.get(tid);
+    if (t && t.pts && t.pts.length >= 2) segs.push(t);
+  }
+  const wPts = w.pts && w.pts.length >= 2 ? w.pts : [];
+  if (!segs.length) {
+    const chain = wPts.length >= 2 ? smoothPolyline(wPts) : [];
+    return { chain, extraSegs: [], fromTrails: false };
+  }
+  const wCum = wPts.length >= 2 ? cumLengths(wPts) : null;
+  const nodeKey = p => `${Math.round(p.x * 0.5)},${Math.round(p.y * 0.5)}`;
+  const nodes = new Map();
+  const getNode = p => {
+    const k = nodeKey(p);
+    let nd = nodes.get(k);
+    if (!nd) {
+      const pr = wCum ? projOnPolyline(wPts, wCum, p.x, p.y) : { s: p.x + p.y, d: 0 };
+      nd = { k, x: p.x, y: p.y, s: pr.s, d: pr.d, out: [] };
+      nodes.set(k, nd);
+    }
+    return nd;
+  };
+  let bestSingle = null, bestSingleLen = 0;
+  const nearSegs = [];
+  for (const t of segs) {
+    const len = polylineLen(t.pts);
+    if (len > bestSingleLen) { bestSingleLen = len; bestSingle = t; }
+    const p0 = t.pts[0], p1 = t.pts[t.pts.length - 1];
+    const u = getNode(p0), v = getNode(p1);
+    const mid = t.pts[t.pts.length >> 1];
+    const midPr = wCum ? projOnPolyline(wPts, wCum, mid.x, mid.y) : { s: 0, d: 0 };
+    if (midPr.d <= 15) nearSegs.push(t);
+    const qual = (t.trace ? 0.55 : t.level === 'road' ? 1.25 : t.level === 'track' ? 1.1 : 1.0) / (1 + midPr.d / 26);
+    if (u === v) continue;
+    const ds = v.s - u.s;
+    if (ds > 0.5) u.out.push({ to: v, t, rev: false, len, score: len * qual });
+    else if (ds < -0.5) v.out.push({ to: u, t, rev: true, len, score: len * qual });
+  }
+  const sorted = [...nodes.values()].sort((a, b) => a.s - b.s);
+  // Bridge tiny gaps (<= 14 world units, e.g. at a ford, bridge or field edge) between consecutive trail nodes along w.pts
+  for (let i = 0; i < sorted.length; i++) {
+    const u = sorted[i];
+    if (u.out.length) continue;
+    let bestV = null, bestGap = 14;
+    for (let j = i + 1; j < sorted.length; j++) {
+      const v = sorted[j];
+      if (v.s - u.s > 24) break;
+      const gap = Math.hypot(v.x - u.x, v.y - u.y);
+      if (gap < bestGap && v.s > u.s + 0.5) { bestGap = gap; bestV = v; }
+    }
+    if (bestV) u.out.push({ to: bestV, t: null, rev: false, len: bestGap, score: bestGap * 0.45 });
+  }
+  const dp = new Map();
+  for (const nd of sorted) dp.set(nd, { score: 0, len: 0, prev: null, edge: null });
+  let bestEnd = null, bestScore = 0;
+  for (const nd of sorted) {
+    const cur = dp.get(nd);
+    for (const e of nd.out) {
+      const ns = cur.score + e.score, nl = cur.len + e.len;
+      const dst = dp.get(e.to);
+      if (ns > dst.score) {
+        dst.score = ns; dst.len = nl; dst.prev = nd; dst.edge = e;
+        if (ns > bestScore) { bestScore = ns; bestEnd = e.to; }
+      }
+    }
+  }
+  const chain = [];
+  const usedIds = new Set();
+  if (bestEnd && dp.get(bestEnd).len >= bestSingleLen * 0.9) {
+    const edges = [];
+    let cur = bestEnd;
+    while (cur) {
+      const st = dp.get(cur);
+      if (!st || !st.edge) break;
+      edges.push(st.edge);
+      cur = st.prev;
+    }
+    edges.reverse();
+    for (const e of edges) {
+      if (!e.t) {
+        // bridged gap: connect directly to destination node
+        chain.push({ x: e.to.x, y: e.to.y });
+        continue;
+      }
+      usedIds.add(e.t.id);
+      const pts = e.rev ? e.t.pts.slice().reverse() : e.t.pts;
+      for (let i = 0; i < pts.length; i++) {
+        if (i === 0 && chain.length && Math.hypot(chain[chain.length - 1].x - pts[0].x, chain[chain.length - 1].y - pts[0].y) < 3) continue;
+        chain.push(pts[i]);
+      }
+    }
+  } else if (bestSingle) {
+    usedIds.add(bestSingle.id);
+    for (const p of bestSingle.pts) chain.push(p);
+  }
+  const chainLen = polylineLen(chain);
+  const wPtsLen = wPts.length >= 2 ? polylineLen(wPts) : 0;
+  if (chain.length < 2 || chainLen < 12 || ((w.paved || w.robbers >= 3) && wPtsLen > 40 && chainLen < wPtsLen * 0.45)) {
+    const fb = wPts.length >= 2 ? smoothPolyline(wPts) : chain;
+    return { chain: fb, extraSegs: nearSegs, fromTrails: false };
+  }
+  const extraSegs = nearSegs.filter(t => !usedIds.has(t.id));
+  return { chain, extraSegs, fromTrails: true };
+}
+
+function addPolylineToPath(path, pts) {
+  if (!pts || pts.length < 2) return;
+  path.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length; i++) path.lineTo(pts[i].x, pts[i].y);
+}
+
+function ptsBBox(pts) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const p of pts) {
+    if (p.x < minX) minX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y > maxY) maxY = p.y;
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+const WAY_CACHE = new Map();
+function getWayCache(W0) {
+  if (!W0) return null;
+  const sig = `${W0.seed}|${W0.trailV || 0}|${wayStateSig(W0)}`;
+  const hit = WAY_CACHE.get(sig);
+  if (hit) return hit;
+
+  const tv = typeof SIM.trailView === 'function' ? SIM.trailView(W0) : { version: 0, trails: [] };
+  const trails = tv.trails || [];
+  const waysRaw = typeof SIM.wayView === 'function' ? SIM.wayView(W0) : [];
+
+  const trailById = new Map();
+  const pTrace = new Path2D(), pPath = new Path2D(), pTrack = new Path2D(), pRoad = new Path2D();
+  for (const t of trails) {
+    trailById.set(t.id, t);
+    if (!t.pts || t.pts.length < 2) continue;
+    if (t.trace) addPolylineToPath(pTrace, t.pts);
+    else if (t.level === 'road') addPolylineToPath(pRoad, t.pts);
+    else if (t.level === 'track') addPolylineToPath(pTrack, t.pts);
+    else addPolylineToPath(pPath, t.pts);
+  }
+
+  const ovTribute = new Path2D(), ovTrade = new Path2D(), ovPilgrim = new Path2D(), ovPaved = new Path2D(), ovRobber = new Path2D();
+  const trailToWays = new Map();
+  const ways = [];
+
+  for (const w of waysRaw) {
+    const styleKind = wayStyleKind(w);
+    const priority = wayPriority(w);
+    const { chain, extraSegs, fromTrails } = buildLongestTrailChain(w, trailById);
+    const smooth = smoothPolyline(smoothPolyline(chain));
+    const smoothCum = cumLengths(smooth);
+    const smoothLen = smoothCum.length ? smoothCum[smoothCum.length - 1] : 0;
+    const mid = pointAtArc(smooth, smoothCum, smoothLen * 0.5);
+    const bbox = smooth.length ? ptsBBox(smooth) : { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+
+    const roadPath = new Path2D();
+    addPolylineToPath(roadPath, chain);
+    const wayPtsLen = w.pts && w.pts.length >= 2 ? polylineLen(w.pts) : 0;
+    if (styleKind === 'paved' || styleKind === 'robber') {
+      // Ensure paved lord's roads and robber roads read continuously even across trail forks/gaps
+      for (const seg of extraSegs) addPolylineToPath(roadPath, seg.pts);
+      if (smoothLen < wayPtsLen * 0.65 && w.pts && w.pts.length >= 2) {
+        addPolylineToPath(roadPath, smoothPolyline(w.pts));
+      }
+    }
+
+    const targetOv = styleKind === 'robber' ? ovRobber : styleKind === 'paved' ? ovPaved : styleKind === 'pilgrim' ? ovPilgrim : styleKind === 'tribute' ? ovTribute : ovTrade;
+    addPolylineToPath(targetOv, chain);
+    if (styleKind === 'paved' || styleKind === 'robber') {
+      for (const seg of extraSegs) addPolylineToPath(targetOv, seg.pts);
+      if (smoothLen < wayPtsLen * 0.65 && w.pts && w.pts.length >= 2) {
+        addPolylineToPath(targetOv, smoothPolyline(w.pts));
+      }
+    }
+
+    const item = { w, styleKind, priority, chain, smooth, smoothCum, smoothLen, mid, bbox, roadPath, fromTrails };
+    ways.push(item);
+
+    for (const tid of w.trails || []) {
+      let arr = trailToWays.get(tid);
+      if (!arr) { arr = []; trailToWays.set(tid, arr); }
+      arr.push(item);
+    }
+  }
+
+  ways.sort((a, b) => b.priority - a.priority || (b.w.uses || 0) - (a.w.uses || 0) || b.smoothLen - a.smoothLen);
+
+  const hoverSegs = [];
+  for (const [tid, list] of trailToWays) {
+    const t = trailById.get(tid);
+    if (!t || !t.pts || t.pts.length < 2) continue;
+    list.sort((a, b) => b.priority - a.priority || (b.w.uses || 0) - (a.w.uses || 0));
+    const bb = ptsBBox(t.pts);
+    hoverSegs.push({ id: tid, pts: t.pts, ways: list, minX: bb.minX, minY: bb.minY, maxX: bb.maxX, maxY: bb.maxY });
+  }
+  // Fallback hover segments for ways without trails or for continuous paved/robber stretches
+  for (const item of ways) {
+    if (item.chain.length < 2) continue;
+    if ((item.w.trails && item.w.trails.length) && item.styleKind !== 'paved' && item.styleKind !== 'robber') continue;
+    const bb = ptsBBox(item.chain);
+    hoverSegs.push({ id: `w:${item.w.id}`, pts: item.chain, ways: [item], minX: bb.minX, minY: bb.minY, maxX: bb.maxX, maxY: bb.maxY, fallback: true });
+  }
+
+  const entry = {
+    hasTrails: trails.length > 0,
+    hasWays: ways.length > 0,
+    pTrace, pPath, pTrack, pRoad,
+    ovTribute, ovTrade, ovPilgrim, ovPaved, ovRobber,
+    ways,
+    byId: new Map(ways.map(x => [x.w.id, x])),
+    hoverSegs
+  };
+  if (WAY_CACHE.size >= 4) WAY_CACHE.delete(WAY_CACHE.keys().next().value);
+  WAY_CACHE.set(sig, entry);
+  return entry;
+}
+
+/* ---------- 2D & 3D-texture rendering of L5 trails + L6 road overlays ---------- */
+function drawTrailsAndWays(c, W0, k = 1, isMain = false) {
+  const cache = getWayCache(W0);
+  if (!cache || (!cache.hasTrails && !cache.hasWays)) return false;
+
+  c.save();
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+
+  // 1. Base L5 trails (from Codex's SIM.trailView)
+  if (cache.hasTrails) {
+    // Old overgrown trace
+    c.setLineDash([3 * k, 3 * k]);
+    c.strokeStyle = C.dark ? 'rgba(132,115,88,.34)' : 'rgba(138,116,84,.36)';
+    c.lineWidth = 1.15 * k;
+    c.stroke(cache.pTrace);
+    c.setLineDash([]);
+
+    // Footpath
+    c.strokeStyle = C.dark ? 'rgba(146,125,92,.54)' : 'rgba(164,132,88,.58)';
+    c.lineWidth = 1.65 * k;
+    c.stroke(cache.pPath);
+
+    // Track
+    c.strokeStyle = C.dark ? 'rgba(162,138,98,.74)' : 'rgba(154,118,70,.76)';
+    c.lineWidth = 2.85 * k;
+    c.stroke(cache.pTrack);
+
+    // Well-worn road: subtle dark edge + lighter ochre surface
+    c.strokeStyle = C.dark ? 'rgba(72,58,40,.55)' : 'rgba(110,82,46,.42)';
+    c.lineWidth = 5.4 * k;
+    c.stroke(cache.pRoad);
+    c.strokeStyle = C.dark ? 'rgba(182,154,110,.88)' : 'rgba(166,128,76,.88)';
+    c.lineWidth = 4.0 * k;
+    c.stroke(cache.pRoad);
+  }
+
+  // 2. L6 road meaning overlays
+  if (cache.hasWays) {
+    // Tribute road (unpaved): muted, subdued tone
+    c.strokeStyle = C.dark ? 'rgba(146,154,158,.46)' : 'rgba(116,118,112,.48)';
+    c.lineWidth = 3.2 * k;
+    c.stroke(cache.ovTribute);
+
+    // Trade road: warm cartographic sand-ochre
+    c.strokeStyle = C.dark ? 'rgba(196,164,112,.68)' : 'rgba(158,120,66,.68)';
+    c.lineWidth = 3.8 * k;
+    c.stroke(cache.ovTrade);
+
+    // Pilgrim path: gentle warm golden-ochre
+    c.strokeStyle = C.dark ? 'rgba(226,192,114,.62)' : 'rgba(184,142,54,.64)';
+    c.lineWidth = 3.4 * k;
+    c.stroke(cache.ovPilgrim);
+
+    // Paved Lord's road (господская дорога): wider, with unmistakable stone / corduroy curb (бровка камней / гать)
+    c.strokeStyle = C.dark ? 'rgba(22,26,30,.58)' : 'rgba(66,58,46,.46)';
+    c.lineWidth = 8.4 * k;
+    c.stroke(cache.ovPaved);
+    // Stone curb blocks along edges (dashed wide stroke underneath the crowned roadbed)
+    c.setLineDash([2.3 * k, 2.0 * k]);
+    c.strokeStyle = C.dark ? 'rgba(136,130,116,.95)' : 'rgba(96,89,76,.92)';
+    c.lineWidth = 7.2 * k;
+    c.stroke(cache.ovPaved);
+    c.setLineDash([]);
+    // Crowned stone/corduroy surface
+    c.strokeStyle = C.dark ? '#bfb7a6' : '#d6cfc0';
+    c.lineWidth = 4.5 * k;
+    c.stroke(cache.ovPaved);
+    // Corduroy / stone flagstone cross-ribs
+    c.lineCap = 'butt';
+    c.setLineDash([1.0 * k, 3.8 * k]);
+    c.strokeStyle = C.dark ? 'rgba(70,64,54,.45)' : 'rgba(110,100,84,.42)';
+    c.lineWidth = 3.6 * k;
+    c.stroke(cache.ovPaved);
+    c.setLineDash([]);
+    c.lineCap = 'round';
+
+    // Robber road (разбойничья тропа, robbers >= 3): unmistakable alarming crimson + hazard glow
+    c.strokeStyle = C.dark ? 'rgba(232,74,64,.34)' : 'rgba(198,38,30,.28)';
+    c.lineWidth = 9.4 * k;
+    c.stroke(cache.ovRobber);
+    c.strokeStyle = C.dark ? '#eb5a4f' : '#c42920';
+    c.lineWidth = 3.8 * k;
+    c.stroke(cache.ovRobber);
+    c.setLineDash([3.2 * k, 4.2 * k]);
+    c.strokeStyle = C.dark ? 'rgba(84,14,12,.68)' : 'rgba(255,224,216,.65)';
+    c.lineWidth = 1.6 * k;
+    c.stroke(cache.ovRobber);
+    c.setLineDash([]);
+  }
+
+  // 3. Highlight hovered / pinned road on the active 2D map
+  if (isMain && wayHover.activeId) {
+    const hi = cache.byId.get(wayHover.activeId);
+    if (hi) {
+      c.strokeStyle = hi.styleKind === 'robber'
+        ? (C.dark ? 'rgba(255,134,124,.75)' : 'rgba(210,44,34,.68)')
+        : (C.dark ? 'rgba(244,210,139,.66)' : 'rgba(176,124,32,.62)');
+      c.lineWidth = 7.4 * k;
+      c.stroke(hi.roadPath);
+    }
+  }
+
+  c.restore();
+  return true;
+}
+
+/* ---------- 2D along-chain road labels (hidden until readable at current zoom) ---------- */
+function drawPilgrimSign2D(c, x, y, r, col, halo) {
+  c.save();
+  c.translate(x, y);
+  c.strokeStyle = halo;
+  c.lineWidth = r * 0.9;
+  c.beginPath(); c.arc(0, 0, r, 0, 7); c.stroke();
+  c.strokeStyle = col;
+  c.lineWidth = Math.max(1, r * 0.34);
+  c.beginPath();
+  c.arc(0, 0, r, 0, 7);
+  c.moveTo(0, -r * 0.65); c.lineTo(0, r * 0.65);
+  c.moveTo(-r * 0.65, 0); c.lineTo(r * 0.65, 0);
+  c.stroke();
+  c.restore();
+}
+
+// Pick the straightest stretch of length `span` along a smoothed polyline (avoids ugly hairpin bends)
+function bestLabelSpan(pts, cum, totalLen, span) {
+  const slack = Math.max(0, totalLen - span);
+  if (slack < 4) return { sA: 0, sB: totalLen, bend: 0 };
+  const steps = slack > 40 ? 7 : 5;
+  let bestStart = slack * 0.5, bestCost = Infinity;
+  for (let i = 0; i < steps; i++) {
+    const frac = steps === 1 ? 0.5 : 0.1 + 0.8 * (i / (steps - 1));
+    const s0 = slack * frac;
+    let bend = 0, prevAng = null;
+    for (let j = 0; j <= 6; j++) {
+      const pt = pointAtArc(pts, cum, s0 + span * (j / 6));
+      const ang = Math.atan2(pt.dy, pt.dx);
+      if (prevAng !== null) {
+        let da = Math.abs(ang - prevAng);
+        if (da > Math.PI) da = Math.PI * 2 - da;
+        bend += da;
+      }
+      prevAng = ang;
+    }
+    const centerBias = Math.abs(frac - 0.5) * 0.35;
+    const cost = bend + centerBias;
+    if (cost < bestCost) { bestCost = cost; bestStart = s0; }
+  }
+  return { sA: bestStart, sB: Math.min(totalLen, bestStart + span), bend: bestCost };
+}
+
+function drawWayLabels2D(c, W0, { W, H, k, ox, oy, dpr, placed, hitPlaced }) {
+  // Hide road labels at wide island overview until zoomed in enough to read them cleanly
+  if (view.z < 1.15) return;
+  const cache = getWayCache(W0);
+  if (!cache || !cache.hasWays) return;
+
+  c.save();
+  c.lineJoin = 'round';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+
+  let drawnCount = 0;
+  const maxLabels = view.z >= 2.2 ? 16 : 10;
+
+  for (const item of cache.ways) {
+    if (drawnCount >= maxLabels) break;
+    const { w, styleKind, smooth, smoothCum, smoothLen, bbox } = item;
+    if (smooth.length < 2 || smoothLen < 14) continue;
+
+    // Fast viewport cull
+    if (bbox.maxX * k + ox < -40 * dpr || bbox.minX * k + ox > W + 40 * dpr ||
+        bbox.maxY * k + oy < -40 * dpr || bbox.minY * k + oy > H + 40 * dpr) continue;
+
+    const isPilgrim = w.kind === 'pilgrim' && styleKind !== 'robber';
+    let font, fillCol, fontPx;
+    if (styleKind === 'robber') {
+      fontPx = 11 * dpr;
+      font = `600 ${fontPx}px Inter, system-ui, sans-serif`;
+      fillCol = C.dark ? '#ff7f73' : '#b5221a';
+    } else if (styleKind === 'paved') {
+      fontPx = 11.4 * dpr;
+      font = `600 ${fontPx}px "Source Serif 4", Georgia, serif`;
+      fillCol = C.dark ? '#f3d896' : '#583d10';
+    } else if (styleKind === 'tribute') {
+      fontPx = 10 * dpr;
+      font = `400 ${fontPx}px Inter, system-ui, sans-serif`;
+      fillCol = C.dark ? 'rgba(162,178,196,.68)' : 'rgba(92,98,94,.72)';
+    } else if (isPilgrim) {
+      fontPx = 10.5 * dpr;
+      font = `400 ${fontPx}px Inter, system-ui, sans-serif`;
+      fillCol = C.dark ? '#efd186' : '#7b5410';
+    } else {
+      fontPx = 10.5 * dpr;
+      font = `400 ${fontPx}px Inter, system-ui, sans-serif`;
+      fillCol = C.dark ? 'rgba(245,238,226,.88)' : 'rgba(29,33,31,.88)';
+    }
+
+    c.font = font;
+    const text = w.name;
+    const iconW = isPilgrim ? 14 * dpr : 0;
+    const extraTrack = 0.45 * dpr;
+    const textW = c.measureText(text).width + text.length * extraTrack + iconW;
+    const screenLen = smoothLen * k;
+
+    // Hide label until the road segment is long enough on screen to read comfortably
+    const fitRatio = (styleKind === 'robber' || styleKind === 'paved') ? 0.88 : 1.04;
+    if (screenLen < textW * fitRatio) continue;
+
+    // Pick the straightest stretch along the chain for legible curved lettering
+    const worldSpan = Math.min(smoothLen, textW / k);
+    const { sA, sB, bend } = bestLabelSpan(smooth, smoothCum, smoothLen, worldSpan);
+    if (bend > 2.4 && styleKind !== 'robber' && styleKind !== 'paved') continue;
+    const pA = pointAtArc(smooth, smoothCum, sA);
+    const pB = pointAtArc(smooth, smoothCum, sB);
+    const rev = (pB.x < pA.x);
+
+    // Check 6 compact local boxes along the actual text curve (avoids giant diagonal AABB false collisions)
+    const padOff = (styleKind === 'paved' ? 8.0 : 6.8) * dpr;
+    const localBoxes = [];
+    let anyVisible = false, blocked = false;
+    const halfBoxW = Math.max(10 * dpr, (textW / 12) * 0.9);
+    const halfBoxH = fontPx * 0.62;
+    for (let i = 0; i <= 5; i++) {
+      const s = sA + (sB - sA) * (i / 5);
+      const pt = pointAtArc(smooth, smoothCum, s);
+      const tx = rev ? -pt.dx : pt.dx, ty = rev ? -pt.dy : pt.dy;
+      const sx = pt.x * k + ox + ty * padOff;
+      const sy = pt.y * k + oy - tx * padOff;
+      if (sx > 12 * dpr && sx < W - 12 * dpr && sy > 24 * dpr && sy < H - 24 * dpr) anyVisible = true;
+      const bx1 = sx - halfBoxW, by1 = sy - halfBoxH, bx2 = sx + halfBoxW, by2 = sy + halfBoxH;
+      if (hitPlaced(bx1, by1, bx2, by2, 2 * dpr)) { blocked = true; break; }
+      localBoxes.push({ x1: bx1, y1: by1, x2: bx2, y2: by2 });
+    }
+    if (!anyVisible || blocked) continue;
+    for (const b of localBoxes) placed.push(b);
+
+    // Render miniature sacred sign (for pilgrim) + characters along the chain tangent
+    const halo = C.plate;
+    let cursorPx = 0;
+    const sampleAtPx = pxPos => {
+      const arc = rev ? (sB - pxPos / k) : (sA + pxPos / k);
+      const pt = pointAtArc(smooth, smoothCum, arc);
+      const tx = rev ? -pt.dx : pt.dx, ty = rev ? -pt.dy : pt.dy;
+      const sx = pt.x * k + ox + ty * padOff;
+      const sy = pt.y * k + oy - tx * padOff;
+      return { sx, sy, ang: Math.atan2(ty, tx) };
+    };
+
+    if (isPilgrim) {
+      const pos = sampleAtPx(5.5 * dpr);
+      drawPilgrimSign2D(c, pos.sx, pos.sy, 4.2 * dpr, fillCol, halo);
+      cursorPx = iconW;
+    }
+
+    c.strokeStyle = halo;
+    c.lineWidth = 3.6 * dpr;
+    c.fillStyle = fillCol;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      const cw = c.measureText(ch).width + extraTrack;
+      if (ch !== ' ') {
+        const pos = sampleAtPx(cursorPx + cw * 0.5);
+        c.save();
+        c.translate(pos.sx, pos.sy);
+        c.rotate(pos.ang);
+        c.strokeText(ch, 0, 0);
+        c.fillText(ch, 0, 0);
+        c.restore();
+      }
+      cursorPx += cw;
+    }
+    drawnCount++;
+  }
+
+  c.restore();
+}
+
+/* ---------- 3D along-chain road labels (called from labels3D in 60-view3d.js) ---------- */
+function wayLabels3D(W0, w, h, placed3D) {
+  const cache = getWayCache(W0);
+  if (!cache || !cache.hasWays || !V3.cam || !V3.ctl) return [];
+  // Hide 3D road labels at full-island overview zoom until zoomed closer
+  const camDist = V3.cam.position.distanceTo(V3.ctl.target);
+  if (typeof overviewDistance === 'function' && camDist > overviewDistance() * 0.78) return [];
+
+  const v = new THREE.Vector3();
+  const proj = p => {
+    v.set(p.x, gh(p.x, p.y) + 2.5, p.y).project(V3.cam);
+    if (v.z > 1) return null;
+    return { x: (v.x + 1) * 0.5 * w, y: (1 - v.y) * 0.5 * h };
+  };
+  const out = [];
+  let count = 0;
+
+  for (const item of cache.ways) {
+    if (count >= 12) break;
+    const { w: way, styleKind, smooth, smoothCum, smoothLen } = item;
+    if (smooth.length < 2 || smoothLen < 14) continue;
+
+    const p0 = pointAtArc(smooth, smoothCum, 0);
+    const p1 = pointAtArc(smooth, smoothCum, smoothLen * 0.28);
+    const pM = pointAtArc(smooth, smoothCum, smoothLen * 0.5);
+    const p2 = pointAtArc(smooth, smoothCum, smoothLen * 0.72);
+    const p3 = pointAtArc(smooth, smoothCum, smoothLen);
+
+    const sM = proj(pM);
+    if (!sM || sM.x < 30 || sM.x > w - 30 || sM.y < 36 || sM.y > h - 36) continue;
+    const s0 = proj(p0), s1 = proj(p1), s2 = proj(p2), s3 = proj(p3);
+    if (!s0 || !s1 || !s2 || !s3) continue;
+
+    const screenLen = Math.hypot(s1.x - s0.x, s1.y - s0.y) + Math.hypot(sM.x - s1.x, sM.y - s1.y) +
+      Math.hypot(s2.x - sM.x, s2.y - sM.y) + Math.hypot(s3.x - s2.x, s3.y - s2.y);
+
+    const isPilgrim = way.kind === 'pilgrim' && styleKind !== 'robber';
+    const estW = way.name.length * 6.5 + (isPilgrim ? 16 : 0);
+    const fitRatio = (styleKind === 'robber' || styleKind === 'paved') ? 0.85 : 1.02;
+    // Hide until readable at current 3D zoom/camera distance
+    if (screenLen < estW * fitRatio) continue;
+
+    let deg = Math.atan2(s2.y - s1.y, s2.x - s1.x) * 180 / Math.PI;
+    if (deg > 90) deg -= 180;
+    else if (deg < -90) deg += 180;
+
+    // Multi-point collision check along rotated label so long vertical/diagonal 3D labels never overlap
+    const rad = deg * Math.PI / 180, cos = Math.cos(rad), sin = Math.sin(rad);
+    const ptsBoxes = [];
+    let blocked = false;
+    const nPts = Math.max(5, Math.ceil(estW / 38));
+    for (let i = 0; i < nPts; i++) {
+      const f = nPts === 1 ? 0 : -0.45 + 0.9 * (i / (nPts - 1));
+      const cx = sM.x + cos * estW * f, cy = sM.y + sin * estW * f;
+      const box = { x1: cx - 22, y1: cy - 11, x2: cx + 22, y2: cy + 11 };
+      if (placed3D.some(b => box.x1 < b.x2 && box.x2 > b.x1 && box.y1 < b.y2 && box.y2 > b.y1)) { blocked = true; break; }
+      ptsBoxes.push(box);
+    }
+    if (blocked) continue;
+    for (const b of ptsBoxes) placed3D.push(b);
+
+    const cls = `l3way l3way-${styleKind}`;
+    const icon = isPilgrim ? PILGRIM_SVG : '';
+    out.push(`<span class="${cls}" style="left:${sM.x.toFixed(0)}px;top:${sM.y.toFixed(0)}px;transform:translate(-50%,-50%) rotate(${deg.toFixed(1)}deg)">${icon}${esc(way.name)}</span>`);
+    count++;
+  }
+  return out;
+}
+
+/* ---------- Hit-testing trail segments belonging to roads & hover/pin tooltip ---------- */
+const wayHover = { activeId: null, pinned: false, hideTimer: null, overTip: false, last3DAt: 0 };
+
+function findWaysAt(W0, wx, wy, tol) {
+  const cache = getWayCache(W0);
+  if (!cache || !cache.hoverSegs.length) return null;
+  const tol2 = tol * tol;
+  let best = null, bestD2 = tol2, fb = null, fbD2 = tol2;
+  for (const seg of cache.hoverSegs) {
+    if (wx < seg.minX - tol || wx > seg.maxX + tol || wy < seg.minY - tol || wy > seg.maxY + tol) continue;
+    const pts = seg.pts;
+    for (let i = 1; i < pts.length; i++) {
+      const r = pointSegDist2(wx, wy, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y);
+      if (seg.fallback) {
+        if (r.d2 < fbD2) { fbD2 = r.d2; fb = seg; }
+      } else if (r.d2 < bestD2) {
+        bestD2 = r.d2;
+        best = seg;
+      }
+    }
+  }
+  const hit = best || fb;
+  return hit ? { seg: hit, ways: hit.ways, dist: Math.sqrt(best ? bestD2 : fbD2) } : null;
+}
+
+function wayVillageName(W0, id) {
+  const g = W0._g && W0._g.get(id);
+  if (g) return g.name;
+  const raw = (W0.ways || []).find(v => v.a === id || (v.kind !== 'pilgrim' && v.b === id));
+  if (raw) return raw.a === id ? raw.aName : raw.bName;
+  return (W0.arch && W0.arch[id] && W0.arch[id].name) || 'деревня';
+}
+
+function wayPlaceObj(W0, placeName) {
+  if (!placeName) return null;
+  return (W0.places || []).find(p => p.name === placeName) || null;
+}
+
+function wayDestHtml(W0, w) {
+  const aG = W0._g && W0._g.get(w.a), aNm = wayVillageName(W0, w.a);
+  const aBtn = aG && !aG.dead ? `<button type="button" class="evlink" data-vh="${w.a}">«${esc(aNm)}»</button>` : `«${esc(aNm)}»`;
+  if (w.kind === 'pilgrim') {
+    const P = (W0.places || []).find(p => p.id === w.b);
+    const pBtn = P ? `<button type="button" class="evlink" data-place="${P.id}">${esc(P.name)}</button>` : 'святому месту';
+    return `От ${aBtn} к святому месту ${pBtn}`;
+  }
+  const bG = W0._g && W0._g.get(w.b), bNm = wayVillageName(W0, w.b);
+  const bBtn = bG && !bG.dead ? `<button type="button" class="evlink" data-vh="${w.b}">«${esc(bNm)}»</button>` : `«${esc(bNm)}»`;
+  if (w.kind === 'tribute') return `От данника ${aBtn} к господину ${bBtn}`;
+  return `Между ${aBtn} и ${bBtn}`;
+}
+
+function wayUsesText(w) {
+  const bornYr = Math.floor((w.born || 0) / 360);
+  if (w.uses > 0) return `Ходят с г.${bornYr} · ${w.uses} ${plRaz(w.uses)}`;
+  if (w.kind === 'tribute') return `Ходят с г.${bornYr} · каждый год с данью`;
+  return `Ходят с г.${bornYr}`;
+}
+
+function wayKindTagHtml(w) {
+  const sk = wayStyleKind(w);
+  if (sk === 'robber') return `<span class="way-tag is-robber">Разбойничья · ${esc(w.word)}</span>`;
+  if (sk === 'paved') return `<span class="way-tag is-paved">Господская дорога</span>`;
+  if (sk === 'pilgrim') return `<span class="way-tag is-pilgrim">${PILGRIM_SVG}Паломничья тропа</span>`;
+  if (sk === 'tribute') return `<span class="way-tag is-tribute">Даннический путь</span>`;
+  return `<span class="way-tag">Торговая дорога</span>`;
+}
+
+function renderWayTipHtml(W0, item, others) {
+  const w = item.w, sk = item.styleKind;
+  const placeObj = wayPlaceObj(W0, w.place);
+  const placeRow = w.place ? `<p><b>Почему так зовётся:</b> идёт мимо места памяти «${esc(w.place)}»${placeObj ? ` (${esc(PLACE_KIND[placeObj.kind] || 'место памяти')}, г.${Math.floor(placeObj.t / 360)})` : ''}.${placeObj ? ` <button type="button" class="evlink" data-place="${placeObj.id}">на карте</button>${placeObj.ev ? evLink(placeObj.ev) : ''}` : ''}</p>` : '';
+  const statusRows = [];
+  if (w.paved) statusRows.push('<p><b>Мощение:</b> вымощена данниками — гать, мостки и канавы вдоль господского пути.</p>');
+  if (w.robbers >= 3) statusRows.push(`<p><b style="color:var(--red)">Опасно:</b> на дороге уже ${w.robbers} ${plRaz(w.robbers)} грабили путников — купцы обходят её стороной.</p>`);
+  else if (w.robbers > 0) statusRows.push(`<p><b>Неспокойно:</b> на дороге случался разбой (${w.robbers} ${plRaz(w.robbers)}).</p>`);
+  const alt = (others || []).filter(o => o.w.id !== w.id).slice(0, 3);
+  const altHtml = alt.length ? `<div class="way-other">Также по этому участку идут:<br>${alt.map(o => `<button type="button" class="evlink" data-way-pick="${esc(o.w.id)}">${esc(o.w.name)}</button>`).join('')}</div>` : '';
+  const titleIco = w.kind === 'pilgrim' && sk !== 'robber' ? PILGRIM_SVG : ROAD_SVG;
+
+  return `<div class="way-tip-hd">
+      <div class="way-tip-title">${titleIco}<span>${esc(w.name)}</span></div>
+      <button type="button" class="way-tip-x" id="wayTipX" aria-label="Закрыть">×</button>
+    </div>
+    <div>${wayKindTagHtml(w)}</div>
+    <p>${wayDestHtml(W0, w)}</p>
+    <p>${esc(wayUsesText(w))}.</p>
+    ${placeRow}${statusRows.join('')}${altHtml}`;
+}
+
+function positionWayTip(clientX, clientY) {
+  const tip = $('wayTip');
+  if (!tip) return;
+  const r = plate.getBoundingClientRect();
+  const tw = tip.offsetWidth || 300, th = tip.offsetHeight || 140;
+  let lx = clientX - r.left + 14;
+  let ly = clientY - r.top + 14;
+  if (lx + tw > r.width - 12) lx = clientX - r.left - tw - 14;
+  if (ly + th > r.height - 12) ly = clientY - r.top - th - 14;
+  lx = Math.max(12, Math.min(r.width - tw - 12, lx));
+  ly = Math.max(12, Math.min(r.height - th - 12, ly));
+  tip.style.left = `${Math.round(lx)}px`;
+  tip.style.top = `${Math.round(ly)}px`;
+}
+
+function showWayTip(item, others, clientX, clientY, pinned = false) {
+  const tip = $('wayTip');
+  if (!tip || !item) return;
+  if (wayHover.hideTimer) { clearTimeout(wayHover.hideTimer); wayHover.hideTimer = null; }
+  const sameId = wayHover.activeId === item.w.id;
+  wayHover.activeId = item.w.id;
+  wayHover.pinned = pinned || wayHover.pinned;
+  wayHover.lastOthers = others || [];
+  if (!sameId || tip.hidden) {
+    tip.dataset.kind = item.styleKind;
+    tip.innerHTML = renderWayTipHtml(S, item, others);
+    tip.hidden = false;
+  }
+  if (clientX != null && clientY != null) positionWayTip(clientX, clientY);
+}
+
+function hideWayTip(force = false) {
+  if (wayHover.hideTimer) { clearTimeout(wayHover.hideTimer); wayHover.hideTimer = null; }
+  if (!force && (wayHover.pinned || wayHover.overTip)) return;
+  wayHover.activeId = null;
+  wayHover.pinned = false;
+  wayHover.lastOthers = [];
+  const tip = $('wayTip');
+  if (tip) tip.hidden = true;
+}
+
+function scheduleHideWayTip() {
+  if (wayHover.pinned || wayHover.overTip) return;
+  if (wayHover.hideTimer) clearTimeout(wayHover.hideTimer);
+  wayHover.hideTimer = setTimeout(() => {
+    if (!wayHover.pinned && !wayHover.overTip) hideWayTip(true);
+  }, 360);
+}
+
+function handle2DWayHover(e) {
+  if (!S || V3.on || mapDrag?.moved || wayHover.pinned) return;
+  const r = cv.getBoundingClientRect();
+  if (!r.width || !T.k) return;
+  const dpr = cv.width / r.width;
+  const wx = ((e.clientX - r.left) * dpr - T.ox) / T.k;
+  const wy = ((e.clientY - r.top) * dpr - T.oy) / T.k;
+  const tol = Math.max(6, Math.min(18, (10 * dpr) / T.k));
+  const hit = findWaysAt(S, wx, wy, tol);
+  if (hit && hit.ways.length) {
+    cv.style.cursor = 'pointer';
+    showWayTip(hit.ways[0], hit.ways, e.clientX, e.clientY, false);
+  } else {
+    cv.style.cursor = '';
+    if (wayHover.activeId) scheduleHideWayTip();
+  }
+}
+
+function handle2DWayClick(wx, wy, clientX, clientY) {
+  if (!S || !T.k) return false;
+  const r = cv.getBoundingClientRect(), dpr = cv.width / Math.max(1, r.width);
+  const tol = Math.max(7, Math.min(20, (12 * dpr) / T.k));
+  const hit = findWaysAt(S, wx, wy, tol);
+  if (hit && hit.ways.length) {
+    wayHover.pinned = true;
+    showWayTip(hit.ways[0], hit.ways, clientX, clientY, true);
+    return true;
+  }
+  hideWayTip(true);
+  return false;
+}
+
+function handle3DWayHover(e) {
+  if (!S || !V3.on || !V3.ready || !V3.ground || wayHover.pinned) return;
+  const now = performance.now();
+  if (now - wayHover.last3DAt < 45) return;
+  wayHover.last3DAt = now;
+  if (e.buttons) return; // skip while orbiting
+  const r = V3.ren.domElement.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  V3.ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  V3.ray.setFromCamera(V3.ptr, V3.cam);
+  const hitG = V3.ray.intersectObject(V3.ground)[0];
+  if (!hitG) { if (wayHover.activeId) scheduleHideWayTip(); return; }
+  const camDist = V3.cam.position.distanceTo(hitG.point);
+  const tol = Math.max(7, Math.min(20, camDist * 0.016));
+  const hit = findWaysAt(S, hitG.point.x, hitG.point.z, tol);
+  if (hit && hit.ways.length) {
+    V3.ren.domElement.style.cursor = 'pointer';
+    showWayTip(hit.ways[0], hit.ways, e.clientX, e.clientY, false);
+  } else {
+    V3.ren.domElement.style.cursor = '';
+    if (wayHover.activeId) scheduleHideWayTip();
+  }
+}
+
+function handle3DWayClick(e) {
+  if (!S || !V3.on || !V3.ready || !V3.ground) return false;
+  const r = V3.ren.domElement.getBoundingClientRect();
+  V3.ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  V3.ray.setFromCamera(V3.ptr, V3.cam);
+  const hitG = V3.ray.intersectObject(V3.ground)[0];
+  if (!hitG) { hideWayTip(true); return false; }
+  const camDist = V3.cam.position.distanceTo(hitG.point);
+  const tol = Math.max(8, Math.min(22, camDist * 0.018));
+  const hit = findWaysAt(S, hitG.point.x, hitG.point.z, tol);
+  if (hit && hit.ways.length) {
+    wayHover.pinned = true;
+    showWayTip(hit.ways[0], hit.ways, e.clientX, e.clientY, true);
+    return true;
+  }
+  hideWayTip(true);
+  return false;
+}
+
+function focusWayOnMap(wayId) {
+  const cache = getWayCache(S);
+  const item = cache && cache.byId.get(wayId);
+  if (!item) return;
+  const { x, y } = item.mid;
+  follow = false;
+  vt = { x, y, z: 2.3 };
+  if (!V3.on) $('camZoom').value = Math.round(100 * Math.log(vt.z) / Math.log(5));
+  if (typeof fly3D === 'function' && V3.on) fly3D(x, y, false, 360);
+  plate.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+  const r = plate.getBoundingClientRect();
+  wayHover.pinned = true;
+  showWayTip(item, [item], r.left + r.width * 0.5 + 24, r.top + r.height * 0.45, true);
+}
+
+/* ---------- Wire #wayTip hover-bridge & buttons ---------- */
+(() => {
+  const tip = $('wayTip');
+  if (tip) {
+    tip.addEventListener('pointerenter', () => {
+      wayHover.overTip = true;
+      if (wayHover.hideTimer) { clearTimeout(wayHover.hideTimer); wayHover.hideTimer = null; }
+    });
+    tip.addEventListener('pointerleave', () => {
+      wayHover.overTip = false;
+      scheduleHideWayTip();
+    });
+  }
+  document.addEventListener('click', ev => {
+    if (ev.target.closest && ev.target.closest('#wayTipX')) { hideWayTip(true); return; }
+    const pick = ev.target.closest && ev.target.closest('[data-way-pick]');
+    if (pick) {
+      const cache = getWayCache(S);
+      const item = cache && cache.byId.get(pick.dataset.wayPick);
+      if (item) {
+        wayHover.activeId = null; // force re-render
+        showWayTip(item, wayHover.lastOthers, null, null, true);
+      }
+      return;
+    }
+    const goWay = ev.target.closest && ev.target.closest('[data-way]');
+    if (goWay) {
+      ev.preventDefault();
+      if (ev.target.closest('#vhist')) $('vhist').hidden = true;
+      focusWayOnMap(goWay.dataset.way);
+      return;
+    }
+    if (ev.target.closest && ev.target.closest('#wayTip [data-place], #wayTip [data-ev], #wayTip [data-vh]')) {
+      hideWayTip(true);
+    }
+  });
+})();
+
+/* ---------- Village card («Дороги») & Lore tab («Дороги») ---------- */
+function wayListItemHtml(W0, item, forGid = null) {
+  const w = item.w;
+  const placeObj = wayPlaceObj(W0, w.place);
+  let otherTxt = '';
+  if (forGid !== null) {
+    if (w.kind === 'pilgrim') {
+      const P = (W0.places || []).find(p => p.id === w.b);
+      otherTxt = `к святому месту ${P ? `<button type="button" class="evlink" data-place="${P.id}">${esc(P.name)}</button>` : 'святому месту'}`;
+    } else {
+      const oid = w.a === forGid ? w.b : w.a;
+      const og = W0._g && W0._g.get(oid), onm = wayVillageName(W0, oid);
+      const obtn = og && !og.dead ? `<button type="button" class="evlink" data-vh="${oid}">«${esc(onm)}»</button>` : `«${esc(onm)}»`;
+      otherTxt = w.kind === 'tribute'
+        ? (w.a === forGid ? `к господину ${obtn}` : `от данника ${obtn}`)
+        : `в ${obtn}`;
+    }
+  } else {
+    otherTxt = wayDestHtml(W0, w);
+  }
+  const metaParts = [wayUsesText(w)];
+  if (w.paved) metaParts.push('мощена данниками');
+  if (w.robbers >= 3) metaParts.push(`разбойничья · грабежей: ${w.robbers}`);
+  else if (w.robbers > 0) metaParts.push(`грабежей: ${w.robbers}`);
+  const placeBtn = placeObj ? ` <button type="button" class="evlink" data-place="${placeObj.id}">к месту «${esc(placeObj.name)}»</button>${placeObj.ev ? evLink(placeObj.ev) : ''}` : '';
+  return `<li>${wayKindTagHtml(w)} <b>${esc(w.name)}</b> <small>— ${otherTxt}; ${esc(metaParts.join(' · '))}</small> <button type="button" class="evlink" data-way="${esc(w.id)}">на карте</button>${placeBtn}</li>`;
+}
+
+// Section «Дороги» for Village History modal (41-village-history.js)
+function vhWays(gid) {
+  const cache = getWayCache(S);
+  if (!cache || !cache.hasWays) return '';
+  const mine = cache.ways.filter(x => x.w.a === gid || (x.w.kind !== 'pilgrim' && x.w.b === gid));
+  if (!mine.length) return '<h4>Дороги</h4><p class="who">Именованных дорог у деревни пока нет.</p>';
+  const groups = [
+    ['Торговые дороги', mine.filter(x => x.w.kind === 'trade')],
+    ['Паломнические тропы', mine.filter(x => x.w.kind === 'pilgrim')],
+    ['Даннические пути', mine.filter(x => x.w.kind === 'tribute')]
+  ].filter(([, list]) => list.length);
+  return `<h4>Дороги</h4>${groups.map(([title, list]) =>
+    `<p class="who" style="margin:6px 0 2px"><b>${title}</b></p><ul class="vh-turns">${list.map(x => wayListItemHtml(S, x, gid)).join('')}</ul>`
+  ).join('')}`;
+}
+
+// Concise summary line for Village Portrait card in «Общества» (30-charts.js)
+function portraitWaysLine(g) {
+  const cache = getWayCache(S);
+  if (!cache || !cache.hasWays) return '';
+  const mine = cache.ways.filter(x => x.w.a === g.id || (x.w.kind !== 'pilgrim' && x.w.b === g.id));
+  if (!mine.length) return '';
+  const names = mine.slice(0, 3).map(x => esc(x.w.name)).join('; ');
+  const more = mine.length > 3 ? ` и ещё ${mine.length - 3}` : '';
+  return `Дороги (${mine.length}): ${names}${more}.`;
+}
+
+// Section «Дороги» for Lore tab (43-lore.js)
+function loreWays() {
+  const cache = getWayCache(S);
+  if (!cache || !cache.hasWays) return '<p class="empty">Именованных дорог пока нет: они складываются, когда деревни торгуют, ходят к святым местам или платят дань.</p>';
+  const groups = [
+    ['Торговые дороги', cache.ways.filter(x => x.w.kind === 'trade')],
+    ['Паломнические тропы', cache.ways.filter(x => x.w.kind === 'pilgrim')],
+    ['Даннические пути', cache.ways.filter(x => x.w.kind === 'tribute')]
+  ].filter(([, list]) => list.length);
+  return groups.map(([title, list]) =>
+    `<article class="lore-card"><h4>${title} <small>· ${list.length}</small></h4><ul class="vh-turns">${list.map(x => wayListItemHtml(S, x, null)).join('')}</ul></article>`
+  ).join('');
+}
 /* ---------- river of history ---------- */
 let socHit = [];
 function socDraw(W0, box, c, rcm) {
@@ -13342,7 +14411,7 @@ let portKey = '';
 function portraits(force) {
   const el = $('portraits'); if (!el) return;
   const gs = S.groups.filter(g => g.home && g.members.length >= 5).sort((a, b) => b.members.length - a.members.length).slice(0, 5);
-  const k = gs.map(g => `${g.id}:${g.members.length}:${RC.get(g.id).type}:${g.leader}`).join('|') + (S.tick / 360 | 0) + (S.states || []).map(x => x.id + x.members.length).join(',');
+  const k = gs.map(g => `${g.id}:${g.members.length}:${RC.get(g.id).type}:${g.leader}`).join('|') + (S.tick / 360 | 0) + (S.states || []).map(x => x.id + x.members.length).join(',') + '|' + (typeof wayStateSig === 'function' ? wayStateSig(S) : '');
   if (!force && k === portKey) return; portKey = k;
   const sts = (S.states || []).slice().sort((a, b) => b.pop - a.pop);
   const pplHtml = (S.peoples || []).length ? `<div class="sts"><h3>Народы</h3>${S.peoples.map(p => `<p class="who"><i style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:${SIM.COLOR_HEX[p.color] || '#999'}"></i><b>${esc(p.self)}</b> — соседи зовут их ${esc(p.exo)}: ${p.villages.map(id => S._g.get(id)).filter(Boolean).map(v => `«${esc(v.name)}»`).join(', ')}</p>`).join('')}</div>` : '';
@@ -13363,8 +14432,9 @@ function portraits(force) {
       (() => { const lt = SIM.landTop(g), T = lt && S._a.get(lt.id); return `Правление: ${g.gov === 'assembly' ? 'вече, решения принимает собрание' : g.gov === 'monarch' ? 'наследный вождь' : 'вождь решает сам'} · Земля: ${g.land === 'private' ? `частная${T ? `, у ${esc(T.name)} ${lt.n} из ${g.fields.length} полей` : ''}` : 'общая'} · Владения: ${g.terr || 0} клеток.`; })(),
       g.coin ? (() => { const db = mem.filter(m => m.debt), bd = db.filter(m => m.bond), lend = mem.filter(m => m.loans).sort((a, b) => (b.loans || 0) - (a.loans || 0))[0], fb = f && f.usury === 'ban'; return `Деньги: в ходу монета${fb ? ', вера запрещает проценты' : ''} · должников ${db.length}${bd.length ? `, в кабале ${bd.length}` : ''}${lend ? ` · крупнейший заимодавец ${esc(lend.name)}` : ''}.`; })() : 'Денег нет: меняются товар на товар, богатство гниёт.',
       `Основана ${age ? `${yrsTxt(age)} назад` : 'в этом году'} основателем ${esc(g.founder)}; живёт ${g.members.length} чел. в ${g.houses.length} домах.`,
+      typeof portraitWaysLine === 'function' ? portraitWaysLine(g) : '',
       `<span class="vstat">${[['entropy', Math.min(1, g.entropy / 1.6)], ['legit', g.legit], ['take', g.take], ['norm', g.norm], ['room', g.room === undefined ? 1 : g.room], ['bureau', g.bureau || 0]].map(([k, v]) => `<span title="${esc(SIM.VILLAGE[k].about + ' Влияет: ' + SIM.VILLAGE[k].affects)}">${SIM.VILLAGE[k].name}: ${esc(SIM.word(k, v, null, true))}</span>`).join('')}</span>`
-    ];
+    ].filter(Boolean);
     return `<button class="vh-open" data-vh="${g.id}">Как «${esc(g.name)}» стала такой</button><button class="por" data-a="${g.leader}"><span class="ph"><i style="background:${hueC(g.hue)}"></i><strong>${esc(g.name)}</strong><em>${esc(r.type)}</em></span>${lines.map(l => `<span class="pl">${l}</span>`).join('')}</button>`;
   }).join('');
 }
@@ -13609,12 +14679,16 @@ function storyList() {
 function chronicleEntry(e, tag) {
   const major = isMajor(e);
   const era = e.type === 'era';
-  const context = e.why && (major || era || e.type === 'law' || e.type === 'faith' || e.type === 'brawl' || e.type === 'house')
+  const road = isRoadEvent(e);
+  const context = e.why && (major || era || road || e.type === 'law' || e.type === 'faith' || e.type === 'brawl' || e.type === 'house')
     ? `<small>${esc(e.why)}</small>` : '';
-  const badge = e.type === 'brawl' ? '◆ ' : e.type === 'house' ? '⌂ ' : '';
+  const badge = road
+    ? `<span class="ev-road-badge${e.type === 'theft' ? ' is-robber' : ''}" title="Событие на дороге">${ROAD_SVG}</span>`
+    : (e.type === 'brawl' ? '◆ ' : e.type === 'house' ? '⌂ ' : '');
+  const dotCol = road && e.type === 'tax' ? rgba(C.slate, 1) : typeColor(e.type, 1, e.hue);
   return `<li><button class="ev${major ? ' big' : ''}${era ? ' era' : ''}" data-event="${e.id}">
-    <i style="background:${typeColor(e.type, 1, e.hue)}"></i>
-    <span><time>${eventDate(e)} · ${badge}${TL[e.type] || ''}${tag ? ` · <b class="story-tag">${tag}</b>` : ''}</time>${esc(e.text)}${context}</span>
+    <i style="background:${dotCol}"></i>
+    <span><time>${eventDate(e)} · ${badge}${roadEventLabel(e)}${tag ? ` · <b class="story-tag">${tag}</b>` : ''}</time>${esc(e.text)}${context}</span>
   </button></li>`;
 }
 
@@ -13892,7 +14966,7 @@ function villageHistoryHtml(gid) {
   if (!h) return '<p class="empty">Этой деревни больше нет.</p>';
   return `<h3>Как «${esc(h.name)}» стала такой</h3>
     <p class="role">Основана в г.${vhYear(h.founded)}${h.founder ? `, основатель ${esc(h.founder)}` : ''}. Сейчас: ${esc((h.rtype || '').toLowerCase())}.</p>
-    ${vhPath(h)}${vhCulture(gid)}${vhMyths(h)}${vhMemory(h)}${vhLand(h)}${vhPower(h)}
+    ${vhPath(h)}${vhCulture(gid)}${typeof vhWays === 'function' ? vhWays(gid) : ''}${vhMyths(h)}${vhMemory(h)}${vhLand(h)}${vhPower(h)}
     <details class="vh-more"><summary>По десятилетиям</summary>${vhTable(h)}</details>
     <h4>Поворотные события</h4>${vhTurns(h)}`;
 }
@@ -14273,12 +15347,13 @@ function lorePlaces() {
 }
 function lore(force) {
   const box = $('lore'); if (!box || $('p-lore').hidden) return;
-  const k = `${Math.floor(S.tick / 360)}:${(S.peoples || []).length}:${Object.keys(S.faiths || {}).length}:${(S.places || []).length}:${S.evId || 0}:${loreCmp.join(',')}:${loreShowPlaces}`;
+  const k = `${Math.floor(S.tick / 360)}:${(S.peoples || []).length}:${Object.keys(S.faiths || {}).length}:${(S.places || []).length}:${typeof wayStateSig === 'function' ? wayStateSig(S) : 0}:${S.evId || 0}:${loreCmp.join(',')}:${loreShowPlaces}`;
   if (!force && k === loreKey) return; loreKey = k;
   box.innerHTML = `<section><h3>Народы</h3>${lorePeoples()}${loreCompare()}</section>
     <section><h3>Веры</h3>${loreFaiths()}</section>
     <section><h3>Предания острова</h3>${loreMyths()}</section>
-    <section><h3>Места памяти</h3><label class="chk"><input type="checkbox" id="loreShow"${loreShowPlaces ? ' checked' : ''}> показывать имена мест на карте при любом приближении</label>${lorePlaces()}</section>`;
+    <section><h3>Места памяти</h3><label class="chk"><input type="checkbox" id="loreShow"${loreShowPlaces ? ' checked' : ''}> показывать имена мест на карте при любом приближении</label>${lorePlaces()}</section>
+    <section><h3>Дороги</h3>${typeof loreWays === 'function' ? loreWays() : ''}</section>`;
 }
 document.addEventListener('change', ev => {
   const s = ev.target.closest && ev.target.closest('[data-cmp]'); if (s) { loreCmp[+s.dataset.cmp] = +s.value; lore(true); return; }
@@ -14448,6 +15523,7 @@ function set3D(on) {
   $('v2d').setAttribute('aria-pressed', String(!on)); $('v3d').setAttribute('aria-pressed', String(on));
   document.body.classList.toggle('flat', !on);
   V3.wanted = on;
+  if (typeof hideWayTip === 'function') hideWayTip(true);
   if (!on) { V3.on = false; $('camZoom').value = Math.round(100 * Math.log(vt.z) / Math.log(5)); cv.style.visibility = ''; if (V3.ren) V3.ren.domElement.style.display = 'none'; $('v3lab').hidden = true; $('v3msg').hidden = true; return; }
   if (V3.ready) { $('v3msg').hidden = true; V3.on = true; cv.style.visibility = 'hidden'; V3.ren.domElement.style.display = ''; $('v3lab').hidden = false; size3D(); syncCameraZoom(); return; }
   if (V3.loading) return;
@@ -14816,13 +15892,20 @@ function init3D() {
   V3.ray = new T.Raycaster(); V3.ptr = new T.Vector2();
   let down = null;
   V3.ren.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  V3.ren.domElement.addEventListener('pointermove', e => { if (typeof handle3DWayHover === 'function') handle3DWayHover(e); });
+  V3.ren.domElement.addEventListener('pointerleave', () => { if (typeof scheduleHideWayTip === 'function') scheduleHideWayTip(); });
   V3.ren.domElement.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     const r = V3.ren.domElement.getBoundingClientRect();
     V3.ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
     V3.ray.setFromCamera(V3.ptr, V3.cam);
     const hit = V3.ray.intersectObjects([V3.bodies, V3.heads])[0];
-    if (hit && V3.ids && V3.ids[hit.instanceId] !== undefined) { sel = V3.ids[hit.instanceId]; card(); }
+    if (hit && V3.ids && V3.ids[hit.instanceId] !== undefined) {
+      if (typeof hideWayTip === 'function') hideWayTip(true);
+      sel = V3.ids[hit.instanceId]; card();
+    } else if (typeof handle3DWayClick === 'function') {
+      handle3DWayClick(e);
+    }
   });
   new ResizeObserver(size3D).observe(plate);
   size3D();
@@ -15075,7 +16158,7 @@ function rebuildStatic(W0, now) {
     }
   }
 
-  const xk = `${Math.floor(W0.tick / 30)}|${season}|${C.dark}|${W0.groups.length}|${(W0.states || []).length}|${W0.frozen}|${W0.roadV}|${Object.keys(W0.bridge || {}).length}`;
+  const xk = `${Math.floor(W0.tick / 30)}|${season}|${C.dark}|${W0.groups.length}|${(W0.states || []).length}|${W0.frozen}|${W0.roadV}|${W0.trailV || 0}|${typeof wayStateSig === 'function' ? wayStateSig(W0) : ''}|${Object.keys(W0.bridge || {}).length}`;
   const texAge = now - V3.texAt;
   if (!V3.texKey || texAge > 8000 || (xk !== V3.texKey && texAge >= 200)) { V3.texKey = xk; V3.texAt = now; paint3DTexture(W0); }
   if (now - V3.objAt < 500) return;
@@ -15679,19 +16762,28 @@ function render3D(now) {
   if (!V3.lf || now - V3.lf > 60) { labels3D(W0); V3.lf = now; }
 }
 function labels3D(W0) {
-  const el = $('v3lab'), w = plate.clientWidth, h = plate.clientHeight, v = new THREE.Vector3(), out = [];
-  const put = (x, y, z, html, cls) => { v.set(x, y, z).project(V3.cam); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return; out.push(`<span class="${cls}" style="left:${((v.x + 1) / 2 * w).toFixed(0)}px;top:${((1 - v.y) / 2 * h).toFixed(0)}px">${html}</span>`); };
+  const el = $('v3lab'), w = plate.clientWidth, h = plate.clientHeight, v = new THREE.Vector3(), out = [], placed3D = [];
+  const put = (x, y, z, html, cls, bw = 80, bh = 24) => {
+    v.set(x, y, z).project(V3.cam);
+    if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return;
+    const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
+    placed3D.push({ x1: sx - bw * 0.5, y1: sy - bh, x2: sx + bw * 0.5, y2: sy + 4 });
+    out.push(`<span class="${cls}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${html}</span>`);
+  };
   if (!V3.sc || performance.now() - V3.scAt > 2000) { V3.sc = stateCenters(W0); V3.scAt = performance.now(); }
   const landing = firstLanding(W0);
-  if (landing) put(landing.x1, Math.max(0, gh(landing.x1, landing.y1)) + 22, landing.y1, LANDING_LABEL, 'l3landing');
+  if (landing) put(landing.x1, Math.max(0, gh(landing.x1, landing.y1)) + 22, landing.y1, LANDING_LABEL, 'l3landing', 110, 26);
   for (const item of F) put(item.x, gh(item.x, item.y) + 32, item.y,
-    `<i style="color:${typeColor(item.type, 1, item.hue)}">●</i>`, 'l3');
-  for (const c of V3.sc) put(c.x, gh(c.x, c.y) + 30, c.y, esc(c.st.name), 'l3s');
+    `<i style="color:${typeColor(item.type, 1, item.hue)}">●</i>`, 'l3', 18, 18);
+  for (const c of V3.sc) put(c.x, gh(c.x, c.y) + 30, c.y, esc(c.st.name), 'l3s', Math.max(80, c.st.name.length * 10), 26);
   for (const g of W0.groups.filter(g => g.home && (g.members.length >= 4 || g.sick > 0)).sort((a, b) => (b.sick > 0) - (a.sick > 0) || b.members.length - a.members.length).slice(0, 9)) {
-    const r = RC.get(g.id); put(g.home.x, gh(g.home.x, g.home.y) + 26, g.home.y, `${esc(g.name)}${g.sick > 0 ? '<small class="sick">мор</small>' : r && g.members.length >= 5 ? `<small>${esc(SHORT[r.type] || '')}</small>` : ''}`, 'l3');
+    const r = RC.get(g.id); put(g.home.x, gh(g.home.x, g.home.y) + 26, g.home.y, `${esc(g.name)}${g.sick > 0 ? '<small class="sick">мор</small>' : r && g.members.length >= 5 ? `<small>${esc(SHORT[r.type] || '')}</small>` : ''}`, 'l3', Math.max(70, g.name.length * 8), 32);
   }
+  if (typeof wayLabels3D === 'function') out.push(...wayLabels3D(W0, w, h, placed3D));
   el.innerHTML = out.join('');
 }
+$('v2d').addEventListener('click', () => set3D(false));
+$('v3d').addEventListener('click', () => set3D(true));
 /* ---------- atlas of a hundred worlds ---------- */
 const ATLAS0 = [{"s":1000,"p":[194,189,217,326,401,351,415,479,487,524],"c":[0.37,0.44,0.38,0.43,0.39,0.39,0.38,0.38,0.42,0.39],"b":[0.66,0.74,0.75,0.62,0.57,0.54,0.57,0.57,0.53,0.59],"d":["Хутор","Торговая республика","Торговая республика","Вечевая республика","Вечевая республика","Держава данников","Торговая республика","Торговая республика","Торговая республика","Торговая республика"],"g":[15,8,19,14,20,11,9,10,15,11],"st":"Город-государство","sn":"Город Олмирэл","sh":0.21,"bs":0.21,"gi":0.39,"w":8,"q":2,"r":7,"k":90,"x":73,"t":950,"se":25,"co":3,"as":2,"f":1,"dy":1,"pl":0,"pd":0,"mar":595,"bo":192,"tk":0.28,"e":["эпоха торговли","смута","эпоха торговли","эпоха торговли","эпоха торговли","голодные годы","эпоха торговли","смута","смута","смута"]},{"s":8919,"p":[213,142,150,189,181,218,230,252,267,250],"c":[0.46,0.5,0.38,0.48,0.52,0.46,0.53,0.49,0.5,0.49],"b":[0.47,0.51,0.67,0.59,0.55,0.45,0.59,0.6,0.5,0.63],"d":["Вольная торговая община","Наследственное княжество","Вольная торговая община","Земельная знать","Наследственное княжество","Держава данников","Феодальное княжество","Наследственное княжество","Феодальное княжество","Феодальное княжество"],"g":[13,14,17,10,10,16,10,15,15,16],"st":"Королевство","sn":"Королевство Инанют","sh":0.1,"bs":0.11,"gi":0.44,"w":20,"q":4,"r":12,"k":73,"x":136,"t":725,"se":24,"co":0,"as":0,"f":2,"dy":2,"pl":1,"pd":5,"mar":416,"bo":0,"tk":0.36,"e":["смута","эпоха войн","эпоха торговли","время веры и законов","время веры и законов","время строителей","смута","смута","смута","смута"]},{"s":16838,"p":[201,141,149,161,205,221,284,368,267,293],"c":[0.47,0.47,0.46,0.53,0.56,0.56,0.57,0.55,0.51,0.56],"b":[0.73,0.6,0.84,0.8,0.74,0.84,0.82,0.82,0.65,0.51],"d":["Вольная торговая община","Хутор","Купеческая олигархия","Наследственное княжество","Феодальное княжество","Родовая община","Наследственное княжество","Наследственное княжество","Родовая община","Наследственное княжество"],"g":[10,13,9,10,12,6,7,11,10,13],"st":"Город-государство","sn":"Город Каиска","sh":0.17,"bs":0.17,"gi":0.49,"w":7,"q":1,"r":2,"k":65,"x":78,"t":834,"se":12,"co":3,"as":0,"f":2,"dy":3,"pl":2,"pd":46,"mar":380,"bo":40,"tk":0.38,"e":["смута","смута","эпоха торговли","время веры и законов","эпоха торговли","смута","голодные годы","смута","эпоха торговли","голодные годы"]},{"s":24757,"p":[210,166,186,238,208,233,278,313,347,283],"c":[0.37,0.47,0.47,0.49,0.42,0.52,0.56,0.53,0.53,0.45],"b":[0.71,0.69,0.71,0.51,0.61,0.52,0.56,0.55,0.5,0.48],"d":["Вольная торговая община","Хутор","Наследственное княжество","Держава данников","Феодальное княжество","Наследственное княжество","Наследственное княжество","Наследственное княжество","Хутор","Феодальное княжество"],"g":[16,14,15,18,18,13,19,18,23,22],"st":null,"sn":null,"sh":0,"bs":0.04,"gi":0.53,"w":29,"q":2,"r":18,"k":81,"x":153,"t":1460,"se":35,"co":7,"as":0,"f":1,"dy":5,"pl":4,"pd":70,"mar":463,"bo":3,"tk":0.35,"e":["эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","смута","смута"]},{"s":32676,"p":[208,151,124,117,130,129,167,170,202,229],"c":[0.4,0.41,0.39,0.43,0.39,0.46,0.43,0.44,0.47,0.44],"b":[0.66,0.62,0.5,0.62,0.72,0.71,0.56,0.46,0.56,0.66],"d":["Купеческая олигархия","Хутор","Хутор","Хутор","Вольная торговая община","Хутор","Феодальное княжество","Воинское братство","Земельная знать","Хутор"],"g":[15,14,15,12,14,9,11,14,16,17],"st":"Королевство","sn":"Королевство Саютла","sh":0.19,"bs":0.05,"gi":0.4,"w":16,"q":3,"r":14,"k":73,"x":93,"t":1059,"se":30,"co":0,"as":0,"f":1,"dy":3,"pl":1,"pd":9,"mar":303,"bo":0,"tk":0.31,"e":["эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","время веры и законов","смута","эпоха торговли","время веры и законов","эпоха торговли","эпоха торговли"]},{"s":40595,"p":[191,170,146,132,149,158,210,201,207,206],"c":[0.43,0.4,0.41,0.45,0.52,0.46,0.57,0.47,0.49,0.46],"b":[0.8,0.68,0.6,0.66,0.58,0.7,0.53,0.48,0.61,0.59],"d":["Вольная торговая община","Хутор","Земледельческая община","Хутор","Держава данников","Вольная торговая община","Наследственное княжество","Хутор","Купеческая олигархия","Хутор"],"g":[12,16,14,10,9,8,8,14,14,15],"st":null,"sn":null,"sh":0,"bs":0.06,"gi":0.47,"w":13,"q":4,"r":14,"k":67,"x":94,"t":970,"se":19,"co":5,"as":0,"f":2,"dy":2,"pl":3,"pd":31,"mar":333,"bo":6,"tk":0.52,"e":["эпоха торговли","эпоха торговли","смута","эпоха торговли","время веры и законов","мор","время веры и законов","эпоха войн","время веры и законов","смута"]},{"s":48514,"p":[195,153,192,166,199,234,309,420,347,295],"c":[0.4,0.46,0.49,0.34,0.46,0.43,0.46,0.46,0.45,0.42],"b":[0.58,0.78,0.69,0.74,0.61,0.68,0.61,0.44,0.44,0.5],"d":["Вольная торговая община","Наследственное княжество","Хутор","Хутор","Хутор","Торговая республика","Вечевая республика","Хутор","Воинское братство","Хутор"],"g":[16,14,14,15,16,18,14,24,23,24],"st":"Конфедерация","sn":"Союз Сану","sh":0.12,"bs":0.05,"gi":0.47,"w":22,"q":6,"r":26,"k":98,"x":159,"t":1411,"se":35,"co":3,"as":0,"f":3,"dy":0,"pl":2,"pd":23,"mar":446,"bo":10,"tk":0.41,"e":["эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","смута","смута"]},{"s":56433,"p":[194,168,188,190,194,235,265,274,296,345],"c":[0.44,0.44,0.46,0.47,0.46,0.52,0.47,0.55,0.44,0.52],"b":[0.56,0.64,0.47,0.69,0.6,0.59,0.62,0.76,0.64,0.62],"d":["Хутор","Хутор","Держава данников","Вольная торговая община","Купеческая олигархия","Родовая община","Вольная торговая община","Наследственное княжество","Хутор","Наследственное княжество"],"g":[15,18,18,13,17,14,21,13,22,21],"st":"Город-государство","sn":"Город Аням","sh":0.1,"bs":0.1,"gi":0.49,"w":24,"q":4,"r":14,"k":94,"x":118,"t":1422,"se":23,"co":9,"as":0,"f":1,"dy":5,"pl":2,"pd":20,"mar":379,"bo":5,"tk":0.38,"e":["смута","время веры и законов","эпоха торговли","эпоха торговли","смута","время веры и законов","эпоха торговли","время веры и законов","эпоха торговли","эпоха торговли"]},{"s":64352,"p":[198,155,162,160,168,199,248,217,196,274],"c":[0.46,0.52,0.5,0.47,0.47,0.46,0.4,0.47,0.47,0.45],"b":[0.5,0.52,0.56,0.41,0.64,0.61,0.55,0.48,0.64,0.54],"d":["Земельная знать","Держава данников","Феодальное княжество","Хутор","Феодальное княжество","Купеческая олигархия","Земледельческая община","Наследственное княжество","Наследственное княжество","Военная деспотия"],"g":[12,14,11,11,10,15,18,15,8,14],"st":"Город-государство","sn":"Город Саис","sh":0.16,"bs":0.16,"gi":0.54,"w":28,"q":7,"r":17,"k":77,"x":109,"t":881,"se":29,"co":3,"as":1,"f":1,"dy":1,"pl":1,"pd":14,"mar":363,"bo":0,"tk":0.28,"e":["эпоха торговли","эпоха торговли","смута","время веры и законов","эпоха войн","смута","эпоха торговли","смута","смута","смута"]},{"s":72271,"p":[219,228,270,349,319,283,316,353,339,374],"c":[0.38,0.45,0.42,0.39,0.43,0.41,0.43,0.44,0.44,0.43],"b":[0.74,0.71,0.52,0.42,0.51,0.56,0.61,0.55,0.62,0.61],"d":["Вольная торговая община","Торговая республика","Вечевая республика","Вечевая республика","Вечевая республика","Феодальное княжество","Теократия","Вечевая республика","Вечевая республика","Вечевая республика"],"g":[14,10,16,18,20,19,14,13,12,14],"st":"Город-государство","sn":"Город Зорви","sh":0.27,"bs":0.27,"gi":0.53,"w":18,"q":4,"r":20,"k":68,"x":97,"t":1128,"se":19,"co":1,"as":1,"f":1,"dy":2,"pl":5,"pd":73,"mar":489,"bo":0,"tk":0.26,"e":["эпоха торговли","время веры и законов","эпоха торговли","эпоха торговли","смута","эпоха торговли","эпоха торговли","эпоха торговли","смута","эпоха торговли"]},{"s":80190,"p":[285,189,220,271,246,284,306,355,373,370],"c":[0.39,0.39,0.42,0.36,0.38,0.44,0.45,0.45,0.4,0.47],"b":[0.59,0.67,0.56,0.68,0.58,0.57,0.68,0.69,0.74,0.72],"d":["Вольная торговая община","Родовая община","Земельная знать","Торговая республика","Торговая республика","Теократия","Торговая республика","Торговая республика","Торговая республика","Вольная торговая община"],"g":[17,15,15,17,17,16,14,15,14,12],"st":"Конфедерация","sn":"Союз культа Горы","sh":0.15,"bs":0.09,"gi":0.47,"w":21,"q":5,"r":20,"k":76,"x":113,"t":1245,"se":37,"co":6,"as":1,"f":2,"dy":2,"pl":4,"pd":74,"mar":495,"bo":84,"tk":0.26,"e":["эпоха торговли","эпоха торговли","смута","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","время веры и законов","эпоха торговли"]},{"s":88109,"p":[254,229,267,347,433,515,515,474,476,480],"c":[0.37,0.45,0.48,0.5,0.54,0.52,0.55,0.43,0.43,0.48],"b":[0.58,0.67,0.68,0.6,0.54,0.56,0.48,0.53,0.62,0.6],"d":["Вольная торговая община","Феодальное княжество","Феодальное княжество","Феодальное княжество","Феодальное княжество","Наследственное княжество","Наследственное княжество","Воинское братство","Вольная торговая община","Вольная торговая община"],"g":[19,15,15,15,17,19,16,19,16,13],"st":"Город-государство","sn":"Город Тари","sh":0.15,"bs":0.15,"gi":0.49,"w":25,"q":7,"r":21,"k":71,"x":114,"t":1403,"se":16,"co":0,"as":0,"f":2,"dy":1,"pl":1,"pd":63,"mar":599,"bo":0,"tk":0.44,"e":["эпоха торговли","время веры и законов","время веры и законов","эпоха торговли","смута","эпоха торговли","время веры и законов","эпоха торговли","эпоха войн","эпоха торговли"]},{"s":96028,"p":[179,153,149,190,211,234,289,277,335,479],"c":[0.32,0.52,0.4,0.5,0.52,0.54,0.51,0.43,0.46,0.43],"b":[0.62,0.68,0.55,0.66,0.46,0.6,0.57,0.41,0.51,0.42],"d":["Вольная торговая община","Наследственное княжество","Хутор","Наследственное княжество","Держава данников","Феодальное княжество","Земельная знать","Хутор","Земледельческая община","Вечевая республика"],"g":[16,9,12,10,14,12,14,19,12,15],"st":"Город-государство","sn":"Город Исар","sh":0.13,"bs":0.13,"gi":0.51,"w":17,"q":7,"r":9,"k":83,"x":135,"t":993,"se":24,"co":4,"as":1,"f":1,"dy":2,"pl":2,"pd":24,"mar":397,"bo":11,"tk":0.26,"e":["смута","смута","смута","эпоха торговли","смута","эпоха торговли","эпоха торговли","смута","эпоха торговли","эпоха торговли"]},{"s":103947,"p":[215,222,221,241,248,153,174,247,276,187],"c":[0.37,0.42,0.45,0.4,0.4,0.37,0.4,0.47,0.44,0.43],"b":[0.48,0.54,0.58,0.56,0.42,0.42,0.59,0.52,0.51,0.53],"d":["Хутор","Хутор","Хутор","Хутор","Хутор","Хутор","Теократия","Теократия","Теократия","Хутор"],"g":[16,16,13,17,23,13,11,13,17,13],"st":"Держава","sn":"Держава Тулей","sh":0.09,"bs":0.07,"gi":0.46,"w":23,"q":9,"r":13,"k":91,"x":116,"t":987,"se":31,"co":4,"as":0,"f":2,"dy":2,"pl":2,"pd":38,"mar":384,"bo":7,"tk":0.24,"e":["смута","эпоха торговли","смута","эпоха торговли","эпоха торговли","смута","эпоха торговли","эпоха торговли","смута","эпоха торговли"]},{"s":111866,"p":[260,241,207,310,333,241,256,258,299,327],"c":[0.41,0.5,0.4,0.5,0.43,0.36,0.41,0.41,0.4,0.49],"b":[0.78,0.66,0.56,0.7,0.45,0.66,0.48,0.63,0.58,0.6],"d":["Вольная торговая община","Наследственное княжество","Держава данников","Феодальное княжество","Хутор","Торговая республика","Держава данников","Торговая республика","Торговая республика","Теократия"],"g":[16,16,15,12,30,14,12,14,11,17],"st":null,"sn":null,"sh":0,"bs":0.09,"gi":0.62,"w":16,"q":6,"r":11,"k":83,"x":119,"t":1146,"se":23,"co":6,"as":1,"f":1,"dy":3,"pl":5,"pd":79,"mar":450,"bo":9,"tk":0.31,"e":["эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","смута","время веры и законов","эпоха торговли","смута","голодные годы"]},{"s":119785,"p":[172,164,215,264,314,348,427,355,434,437],"c":[0.37,0.49,0.46,0.41,0.38,0.43,0.44,0.4,0.44,0.48],"b":[0.72,0.7,0.74,0.65,0.56,0.6,0.44,0.58,0.54,0.45],"d":["Торговая республика","Наследственное княжество","Вольная торговая община","Вечевая республика","Вечевая республика","Вечевая республика","Воинское братство","Вечевая республика","Вечевая республика","Вечевая республика"],"g":[10,11,12,16,19,13,15,19,15,20],"st":"Королевство","sn":"Королевство Ютсаар","sh":0.08,"bs":0.06,"gi":0.51,"w":20,"q":5,"r":11,"k":73,"x":139,"t":1419,"se":29,"co":7,"as":2,"f":1,"dy":3,"pl":1,"pd":24,"mar":500,"bo":3,"tk":0.35,"e":["эпоха торговли","время веры и законов","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","смута","смута","эпоха торговли","эпоха торговли"]},{"s":127704,"p":[217,184,182,188,202,199,241,278,248,299],"c":[0.41,0.47,0.48,0.51,0.51,0.5,0.5,0.47,0.44,0.49],"b":[0.72,0.71,0.64,0.57,0.59,0.49,0.48,0.5,0.6,0.59],"d":["Вольная торговая община","Вольная торговая община","Родовая община","Хутор","Феодальное княжество","Хутор","Воинское братство","Хутор","Феодальное княжество","Феодальное княжество"],"g":[18,14,12,16,16,17,20,22,21,20],"st":"Конфедерация","sn":"Союз культа Горы","sh":0.11,"bs":0.06,"gi":0.53,"w":15,"q":2,"r":16,"k":100,"x":144,"t":1384,"se":30,"co":7,"as":0,"f":1,"dy":3,"pl":2,"pd":33,"mar":402,"bo":5,"tk":0.32,"e":["эпоха торговли","смута","время веры и законов","смута","эпоха торговли","смута","смута","эпоха торговли","эпоха торговли","смута"]},{"s":135623,"p":[198,153,157,203,253,297,254,233,175,186],"c":[0.45,0.5,0.52,0.55,0.6,0.62,0.52,0.48,0.41,0.45],"b":[0.58,0.59,0.5,0.54,0.43,0.45,0.45,0.47,0.56,0.55],"d":["Вольная торговая община","Наследственное княжество","Наследственное княжество","Наследственное княжество","Держава данников","Наследственное княжество","Феодальное княжество","Феодальное княжество","Хутор","Наследственное княжество"],"g":[13,12,11,7,13,14,10,16,14,18],"st":"Королевство","sn":"Королевство Лейисса","sh":0.25,"bs":0.14,"gi":0.35,"w":17,"q":5,"r":9,"k":78,"x":94,"t":524,"se":18,"co":0,"as":0,"f":1,"dy":2,"pl":1,"pd":16,"mar":396,"bo":0,"tk":0.28,"e":["смута","смута","эпоха торговли","смута","смута","смута","голодные годы","эпоха торговли","смута","эпоха торговли"]},{"s":143542,"p":[209,189,201,243,287,322,363,373,271,239],"c":[0.39,0.49,0.53,0.52,0.56,0.54,0.52,0.46,0.4,0.4],"b":[0.89,0.6,0.75,0.6,0.54,0.49,0.65,0.59,0.57,0.51],"d":["Вольная торговая община","Наследственное княжество","Феодальное княжество","Феодальное княжество","Держава данников","Наследственное княжество","Наследственное княжество","Наследственное княжество","Земледельческая община","Хутор"],"g":[19,17,15,14,11,16,13,22,20,20],"st":"Конфедерация","sn":"Союз культа Горы","sh":0.08,"bs":0.08,"gi":0.5,"w":36,"q":11,"r":10,"k":77,"x":146,"t":1648,"se":24,"co":6,"as":1,"f":1,"dy":3,"pl":1,"pd":18,"mar":444,"bo":76,"tk":0.36,"e":["эпоха торговли","эпоха торговли","эпоха торговли","смута","время строителей","смута","эпоха торговли","эпоха торговли","эпоха торговли","смута"]},{"s":151461,"p":[180,113,132,191,208,241,279,308,345,325],"c":[0.4,0.43,0.52,0.47,0.4,0.39,0.43,0.45,0.45,0.4],"b":[0.61,0.73,0.79,0.58,0.56,0.6,0.67,0.52,0.54,0.49],"d":["Хутор","Вольная торговая община","Наследственное княжество","Наследственное княжество","Земледельческая община","Земледельческая община","Купеческая олигархия","Держава данников","Феодальное княжество","Феодальное княжество"],"g":[13,8,5,9,13,15,12,16,20,20],"st":"Конфедерация","sn":"Союз Мидар","sh":0.08,"bs":0.07,"gi":0.58,"w":19,"q":6,"r":12,"k":76,"x":112,"t":761,"se":14,"co":6,"as":1,"f":1,"dy":2,"pl":4,"pd":40,"mar":419,"bo":27,"tk":0.31,"e":["эпоха торговли","смута","эпоха торговли","смута","смута","эпоха торговли","эпоха торговли","время веры и законов","смута","эпоха торговли"]},{"s":159380,"p":[173,160,216,273,333,403,287,260,313,238],"c":[0.36,0.34,0.39,0.4,0.4,0.45,0.43,0.43,0.54,0.39],"b":[0.73,0.72,0.71,0.64,0.52,0.69,0.58,0.59,0.63,0.49],"d":["Вольная торговая община","Вольная торговая община","Торговая республика","Торговая республика","Вечевая республика","Купеческая олигархия","Феодальное княжество","Хутор","Наследственное княжество","Хутор"],"g":[18,11,10,13,13,17,19,19,14,23],"st":"Королевство","sn":"Королевство Веллейям","sh":0.07,"bs":0.05,"gi":0.53,"w":23,"q":5,"r":8,"k":80,"x":113,"t":1057,"se":21,"co":6,"as":0,"f":1,"dy":3,"pl":1,"pd":24,"mar":457,"bo":85,"tk":0.31,"e":["эпоха торговли","время веры и законов","время веры и законов","смута","смута","эпоха торговли","смута","эпоха торговли","эпоха торговли","смута"]},{"s":167299,"p":[178,161,188,181,202,259,257,328,279,282],"c":[0.43,0.47,0.5,0.44,0.45,0.5,0.47,0.47,0.46,0.5],"b":[0.56,0.69,0.6,0.66,0.54,0.45,0.62,0.53,0.68,0.5],"d":["Хутор","Вольная торговая община","Наследственное княжество","Феодальное княжество","Земледельческая община","Феодальное княжество","Феодальное княжество","Воинское братство","Земледельческая община","Наследственное княжество"],"g":[13,11,15,13,14,14,15,18,16,16],"st":"Конфедерация","sn":"Союз культа Реки","sh":0.16,"bs":0.09,"gi":0.5,"w":23,"q":2,"r":13,"k":83,"x":137,"t":1191,"se":22,"co":5,"as":0,"f":1,"dy":3,"pl":2,"pd":43,"mar":397,"bo":20,"tk":0.43,"e":["эпоха торговли","время веры и законов","эпоха торговли","эпоха торговли","смута","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","смута"]},{"s":175218,"p":[218,193,179,213,216,177,212,242,217,191],"c":[0.42,0.59,0.45,0.49,0.46,0.41,0.52,0.47,0.48,0.41],"b":[0.48,0.53,0.56,0.49,0.44,0.51,0.46,0.41,0.45,0.48],"d":["Хутор","Наследственное княжество","Феодальное княжество","Наследственное княжество","Родовая община","Держава данников","Наследственное княжество","Воинское братство","Наследственное княжество","Феодальное княжество"],"g":[15,9,13,8,11,13,8,15,13,12],"st":"Конфедерация","sn":"Союз Нувен","sh":0.03,"bs":0.12,"gi":0.52,"w":35,"q":9,"r":19,"k":62,"x":113,"t":721,"se":29,"co":4,"as":0,"f":1,"dy":2,"pl":3,"pd":31,"mar":418,"bo":14,"tk":0.19,"e":["эпоха торговли","время веры и законов","смута","время строителей","смута","эпоха торговли","время веры и законов","эпоха войн","эпоха торговли","смута"]},{"s":183137,"p":[193,198,232,282,291,353,376,332,260,269],"c":[0.4,0.39,0.41,0.43,0.43,0.38,0.4,0.41,0.49,0.43],"b":[0.74,0.68,0.67,0.58,0.5,0.56,0.65,0.49,0.6,0.51],"d":["Вольная торговая община","Торговая республика","Торговая республика","Вечевая республика","Вечевая республика","Хутор","Торговая республика","Хутор","Купеческая олигархия","Держава данников"],"g":[16,14,9,19,14,23,14,26,12,20],"st":"Конфедерация","sn":"Союз Веларол","sh":0.13,"bs":0.04,"gi":0.45,"w":29,"q":9,"r":13,"k":98,"x":140,"t":853,"se":17,"co":0,"as":2,"f":2,"dy":2,"pl":3,"pd":55,"mar":484,"bo":0,"tk":0.5,"e":["смута","смута","смута","эпоха торговли","смута","эпоха торговли","смута","эпоха торговли","смута","смута"]},{"s":191056,"p":[210,163,145,166,159,208,218,216,194,170],"c":[0.39,0.42,0.39,0.47,0.52,0.44,0.52,0.46,0.48,0.49],"b":[0.66,0.57,0.46,0.65,0.63,0.55,0.48,0.54,0.59,0.46],"d":["Хутор","Хутор","Земледельческая община","Наследственное княжество","Наследственное княжество","Земельная знать","Наследственное княжество","Держава данников","Наследственное княжество","Держава данников"],"g":[15,14,13,10,6,17,16,16,11,8],"st":"Королевство","sn":"Королевство Ютну","sh":0.15,"bs":0.12,"gi":0.46,"w":21,"q":7,"r":17,"k":109,"x":124,"t":950,"se":25,"co":3,"as":0,"f":1,"dy":2,"pl":0,"pd":0,"mar":388,"bo":38,"tk":0.37,"e":["эпоха торговли","смута","смута","смута","смута","эпоха торговли","эпоха торговли","эпоха торговли","время веры и законов","голодные годы"]},{"s":198975,"p":[176,147,142,164,187,183,219,171,196,219],"c":[0.44,0.53,0.38,0.52,0.53,0.46,0.48,0.37,0.45,0.53],"b":[0.6,0.58,0.71,0.62,0.52,0.61,0.56,0.57,0.62,0.5],"d":["Купеческая олигархия","Наследственное княжество","Хутор","Наследственное княжество","Феодальное княжество","Хутор","Хутор","Хутор","Земледельческая община","Держава данников"],"g":[13,17,14,11,14,16,17,16,14,15],"st":"Королевство","sn":"Королевство Арха","sh":0.12,"bs":0.09,"gi":0.5,"w":18,"q":7,"r":14,"k":112,"x":143,"t":921,"se":26,"co":0,"as":1,"f":3,"dy":3,"pl":2,"pd":33,"mar":381,"bo":0,"tk":0.32,"e":["смута","время веры и законов","эпоха торговли","смута","смута","смута","смута","смута","эпоха торговли","эпоха торговли"]},{"s":206894,"p":[180,160,171,200,226,211,258,270,289,346],"c":[0.38,0.47,0.42,0.42,0.5,0.44,0.47,0.48,0.55,0.52],"b":[0.62,0.63,0.63,0.73,0.54,0.54,0.49,0.5,0.52,0.47],"d":["Вольная торговая община","Наследственное княжество","Феодальное княжество","Вольная торговая община","Хутор","Хутор","Феодальное княжество","Феодальное княжество","Феодальное княжество","Наследственное княжество"],"g":[16,16,16,15,17,21,17,15,13,22],"st":"Город-государство","sn":"Город Данисви","sh":0.13,"bs":0.13,"gi":0.47,"w":27,"q":5,"r":14,"k":87,"x":136,"t":1243,"se":25,"co":6,"as":0,"f":1,"dy":4,"pl":2,"pd":14,"mar":395,"bo":15,"tk":0.47,"e":["эпоха торговли","смута","смута","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли"]},{"s":214813,"p":[149,153,205,300,241,312,326,253,201,269],"c":[0.37,0.37,0.41,0.44,0.36,0.37,0.39,0.4,0.34,0.32],"b":[0.48,0.73,0.72,0.84,0.6,0.51,0.55,0.47,0.49,0.49],"d":["Держава данников","Торговая республика","Торговая республика","Торговая республика","Вечевая республика","Вечевая республика","Вечевая республика","Держава данников","Вечевая республика","Вечевая республика"],"g":[12,10,8,8,16,13,11,18,7,12],"st":"Город-государство","sn":"Город Оланха","sh":0.15,"bs":0.15,"gi":0.4,"w":11,"q":6,"r":9,"k":71,"x":71,"t":535,"se":15,"co":2,"as":1,"f":1,"dy":0,"pl":2,"pd":56,"mar":419,"bo":0,"tk":0.29,"e":["эпоха торговли","смута","смута","эпоха торговли","мор","смута","смута","голодные годы","голодные годы","время строителей"]},{"s":222732,"p":[209,170,195,217,256,273,339,452,387,371],"c":[0.42,0.51,0.45,0.51,0.52,0.53,0.6,0.58,0.61,0.55],"b":[0.63,0.58,0.67,0.64,0.59,0.75,0.68,0.72,0.69,0.45],"d":["Хутор","Земледельческая община","Хутор","Наследственное княжество","Наследственное княжество","Наследственное княжество","Наследственное княжество","Наследственное княжество","Наследственное княжество","Наследственное княжество"],"g":[18,14,16,12,11,11,11,13,10,19],"st":"Город-государство","sn":"Город Велта","sh":0.09,"bs":0.09,"gi":0.51,"w":20,"q":9,"r":13,"k":83,"x":136,"t":970,"se":24,"co":4,"as":0,"f":2,"dy":3,"pl":1,"pd":3,"mar":486,"bo":1,"tk":0.33,"e":["эпоха торговли","смута","эпоха торговли","смута","эпоха торговли","смута","смута","эпоха торговли","голодные годы","время веры и законов"]},{"s":230651,"p":[208,141,142,154,159,194,200,164,172,220],"c":[0.42,0.46,0.38,0.41,0.47,0.43,0.5,0.44,0.33,0.46],"b":[0.77,0.56,0.44,0.63,0.67,0.47,0.64,0.56,0.63,0.45],"d":["Вольная торговая община","Феодальное княжество","Хутор","Вольная торговая община","Наследственное княжество","Держава данников","Феодальное княжество","Хутор","Купеческая олигархия","Держава данников"],"g":[11,12,20,9,14,13,13,13,11,12],"st":"Конфедерация","sn":"Союз Вила","sh":0.18,"bs":0.08,"gi":0.52,"w":19,"q":6,"r":9,"k":76,"x":112,"t":701,"se":8,"co":5,"as":0,"f":1,"dy":1,"pl":3,"pd":37,"mar":312,"bo":3,"tk":0.43,"e":["смута","смута","смута","эпоха торговли","время веры и законов","смута","смута","эпоха войн","время веры и законов","время веры и законов"]},{"s":238570,"p":[208,184,222,323,389,431,537,434,456,481],"c":[0.34,0.35,0.36,0.42,0.45,0.45,0.42,0.42,0.45,0.43],"b":[0.57,0.79,0.82,0.78,0.67,0.76,0.69,0.53,0.61,0.59],"d":["Торговая республика","Торговая республика","Теократия","Торговая республика","Наследственное княжество","Торговая республика","Торговая республика","Вечевая республика","Вечевая республика","Торговая республика"],"g":[9,6,6,7,16,12,14,18,13,12],"st":"Город-государство","sn":"Город Олбоар","sh":0.24,"bs":0.24,"gi":0.5,"w":11,"q":3,"r":2,"k":74,"x":99,"t":794,"se":15,"co":0,"as":1,"f":1,"dy":1,"pl":2,"pd":60,"mar":554,"bo":0,"tk":0.23,"e":["смута","смута","время веры и законов","время веры и законов","эпоха торговли","эпоха торговли","эпоха торговли","смута","эпоха торговли","смута"]},{"s":246489,"p":[233,242,230,202,211,291,293,323,238,261],"c":[0.42,0.49,0.45,0.41,0.48,0.44,0.45,0.53,0.42,0.5],"b":[0.79,0.51,0.57,0.54,0.62,0.69,0.48,0.51,0.5,0.45],"d":["Вольная торговая община","Наследственное княжество","Хутор","Феодальное княжество","Феодальное княжество","Торговая республика","Земледельческая община","Хутор","Хутор","Хутор"],"g":[14,18,19,12,13,11,15,21,21,22],"st":"Королевство","sn":"Королевство Бори","sh":0.1,"bs":0.07,"gi":0.53,"w":28,"q":13,"r":19,"k":90,"x":151,"t":1119,"se":17,"co":6,"as":0,"f":1,"dy":3,"pl":3,"pd":52,"mar":446,"bo":9,"tk":0.38,"e":["эпоха торговли","время веры и законов","смута","эпоха торговли","эпоха торговли","эпоха торговли","эпоха войн","эпоха торговли","эпоха торговли","смута"]},{"s":254408,"p":[208,190,193,237,221,233,239,250,256,273],"c":[0.41,0.5,0.44,0.44,0.45,0.46,0.48,0.44,0.47,0.41],"b":[0.7,0.66,0.56,0.49,0.45,0.49,0.64,0.57,0.6,0.61],"d":["Вольная торговая община","Наследственное княжество","Держава данников","Феодальное княжество","Хутор","Феодальное княжество","Вольная торговая община","Феодальное княжество","Феодальное княжество","Феодальное княжество"],"g":[16,11,14,13,15,14,8,19,18,18],"st":"Конфедерация","sn":"Союз культа Горы","sh":0.08,"bs":0.11,"gi":0.49,"w":21,"q":2,"r":15,"k":94,"x":120,"t":1075,"se":30,"co":6,"as":1,"f":1,"dy":3,"pl":4,"pd":41,"mar":416,"bo":5,"tk":0.28,"e":["эпоха торговли","время веры и законов","время веры и законов","эпоха торговли","смута","смута","эпоха торговли","смута","эпоха торговли","эпоха торговли"]},{"s":262327,"p":[189,129,152,153,175,244,317,319,383,257],"c":[0.3,0.42,0.46,0.46,0.47,0.47,0.44,0.45,0.52,0.43],"b":[0.64,0.6,0.54,0.58,0.62,0.47,0.62,0.65,0.63,0.54],"d":["Хутор","Вольная торговая община","Наследственное княжество","Хутор","Наследственное княжество","Держава данников","Торговая республика","Родовая община","Наследственное княжество","Наследственное княжество"],"g":[15,13,9,11,6,9,15,11,18,15],"st":null,"sn":null,"sh":0,"bs":0.09,"gi":0.5,"w":16,"q":2,"r":5,"k":61,"x":63,"t":855,"se":22,"co":3,"as":0,"f":2,"dy":3,"pl":6,"pd":98,"mar":382,"bo":20,"tk":0.21,"e":["эпоха торговли","смута","время веры и законов","эпоха торговли","эпоха торговли","время веры и законов","эпоха торговли","эпоха торговли","эпоха торговли","смута"]},{"s":270246,"p":[201,179,186,221,271,206,228,252,280,264],"c":[0.4,0.54,0.48,0.55,0.56,0.43,0.42,0.38,0.37,0.38],"b":[0.62,0.71,0.56,0.59,0.41,0.41,0.45,0.51,0.45,0.49],"d":["Купеческая олигархия","Феодальное княжество","Хутор","Наследственное княжество","Наследственное княжество","Наследственное княжество","Земледельческая община","Держава данников","Вечевая республика","Земледельческая община"],"g":[15,11,14,11,14,17,17,16,15,17],"st":"Держава","sn":"Держава Мирре","sh":0.06,"bs":0.08,"gi":0.46,"w":25,"q":9,"r":16,"k":85,"x":126,"t":910,"se":18,"co":2,"as":1,"f":1,"dy":0,"pl":3,"pd":44,"mar":418,"bo":0,"tk":0.35,"e":["эпоха торговли","смута","смута","эпоха торговли","смута","мор","эпоха войн","эпоха войн","смута","смута"]},{"s":278165,"p":[240,168,186,258,214,259,210,126,121,122],"c":[0.47,0.51,0.42,0.51,0.46,0.45,0.43,0.47,0.51,0.47],"b":[0.63,0.71,0.47,0.48,0.56,0.46,0.57,0.66,0.66,0.74],"d":["Купеческая олигархия","Земледельческая община","Вечевая республика","Земледельческая община","Наследственное княжество","Земледельческая община","Хутор","Наследственное княжество","Наследственное княжество","Хутор"],"g":[14,8,4,12,13,11,15,8,9,10],"st":"Конфедерация","sn":"Союз культа Реки (южный)","sh":0.11,"bs":0.07,"gi":0.42,"w":27,"q":5,"r":6,"k":73,"x":112,"t":904,"se":14,"co":4,"as":0,"f":1,"dy":2,"pl":1,"pd":14,"mar":359,"bo":3,"tk":0.28,"e":["эпоха торговли","смута","смута","эпоха торговли","эпоха торговли","время веры и законов","смута","смута","эпоха торговли","время веры и законов"]},{"s":286084,"p":[206,171,156,176,170,222,292,328,304,311],"c":[0.42,0.51,0.52,0.46,0.53,0.44,0.53,0.54,0.42,0.47],"b":[0.68,0.71,0.58,0.55,0.68,0.64,0.62,0.62,0.55,0.53],"d":["Вольная торговая община","Наследственное княжество","Наследственное княжество","Наследственное княжество","Феодальное княжество","Земледельческая община","Феодальное княжество","Феодальное княжество","Феодальное княжество","Наследственное княжество"],"g":[16,10,11,14,12,14,11,16,23,19],"st":null,"sn":null,"sh":0,"bs":0.08,"gi":0.46,"w":15,"q":4,"r":7,"k":81,"x":107,"t":832,"se":21,"co":4,"as":0,"f":1,"dy":4,"pl":4,"pd":43,"mar":383,"bo":0,"tk":0.32,"e":["эпоха торговли","эпоха торговли","время веры и законов","смута","смута","время веры и законов","эпоха торговли","время веры и законов","эпоха торговли","эпоха торговли"]},{"s":294003,"p":[250,222,206,231,340,432,533,436,529,419],"c":[0.38,0.53,0.36,0.46,0.41,0.47,0.41,0.39,0.41,0.41],"b":[0.61,0.76,0.6,0.57,0.6,0.65,0.64,0.54,0.6,0.5],"d":["Вольная торговая община","Наследственное княжество","Феодальное княжество","Феодальное княжество","Торговая республика","Торговая республика","Торговая республика","Торговая республика","Торговая республика","Вечевая республика"],"g":[19,11,11,9,10,12,13,16,11,15],"st":"Город-государство","sn":"Город Инрезор","sh":0.2,"bs":0.2,"gi":0.64,"w":20,"q":10,"r":12,"k":66,"x":82,"t":991,"se":14,"co":6,"as":1,"f":1,"dy":1,"pl":2,"pd":74,"mar":586,"bo":5,"tk":0.28,"e":["эпоха торговли","время веры и законов","эпоха войн","эпоха торговли","эпоха торговли","эпоха торговли","смута","голодные годы","смута","голодные годы"]},{"s":301922,"p":[243,190,231,295,328,393,400,432,513,365],"c":[0.41,0.55,0.46,0.52,0.44,0.44,0.46,0.53,0.42,0.39],"b":[0.6,0.78,0.77,0.67,0.65,0.52,0.46,0.58,0.44,0.42],"d":["Вольная торговая община","Феодальное княжество","Феодальное княжество","Феодальное княжество","Торговая республика","Держава данников","Земледельческая община","Наследственное княжество","Вечевая республика","Вечевая республика"],"g":[17,11,15,12,16,19,14,16,24,14],"st":"Город-государство","sn":"Город Хари","sh":0.26,"bs":0.26,"gi":0.42,"w":31,"q":7,"r":14,"k":92,"x":141,"t":1177,"se":27,"co":2,"as":1,"f":1,"dy":0,"pl":2,"pd":5,"mar":547,"bo":12,"tk":0.26,"e":["эпоха торговли","время веры и законов","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","смута","эпоха торговли","смута","голодные годы"]},{"s":309841,"p":[209,171,199,204,266,326,345,292,313,340],"c":[0.43,0.32,0.42,0.48,0.59,0.45,0.48,0.42,0.44,0.46],"b":[0.54,0.54,0.48,0.52,0.55,0.57,0.49,0.56,0.46,0.56],"d":["Хутор","Хутор","Земледельческая община","Держава данников","Держава данников","Наследственное княжество","Наследственное княжество","Вольная торговая община","Хутор","Феодальное княжество"],"g":[14,19,16,10,10,17,21,14,24,25],"st":"Конфедерация","sn":"Союз культа Леса","sh":0.08,"bs":0.04,"gi":0.45,"w":31,"q":6,"r":20,"k":109,"x":138,"t":869,"se":32,"co":0,"as":1,"f":2,"dy":4,"pl":2,"pd":17,"mar":461,"bo":0,"tk":0.35,"e":["эпоха торговли","смута","эпоха торговли","смута","время веры и законов","эпоха торговли","эпоха торговли","смута","эпоха торговли","эпоха торговли"]},{"s":317760,"p":[256,210,239,260,270,254,229,219,241,280],"c":[0.43,0.49,0.41,0.44,0.49,0.52,0.44,0.49,0.44,0.46],"b":[0.48,0.69,0.66,0.54,0.44,0.5,0.49,0.6,0.53,0.53],"d":["Хутор","Наследственное княжество","Община равных","Вольная торговая община","Воинское братство","Феодальное княжество","Хутор","Хутор","Феодальное княжество","Наследственное княжество"],"g":[17,15,13,15,18,17,19,20,19,19],"st":"Держава","sn":"Держава Ролей","sh":0.05,"bs":0.06,"gi":0.49,"w":29,"q":9,"r":21,"k":125,"x":161,"t":1230,"se":37,"co":8,"as":0,"f":2,"dy":3,"pl":3,"pd":52,"mar":440,"bo":34,"tk":0.33,"e":["эпоха торговли","время веры и законов","эпоха торговли","эпоха торговли","эпоха войн","эпоха торговли","смута","эпоха торговли","эпоха торговли","эпоха торговли"]},{"s":325679,"p":[178,152,181,198,188,224,259,286,261,205],"c":[0.39,0.5,0.42,0.44,0.44,0.55,0.51,0.48,0.45,0.45],"b":[0.65,0.62,0.61,0.54,0.57,0.51,0.57,0.51,0.41,0.45],"d":["Вольная торговая община","Наследственное княжество","Купеческая олигархия","Хутор","Феодальное княжество","Феодальное княжество","Наследственное княжество","Хутор","Хутор","Хутор"],"g":[12,9,14,16,13,9,13,19,15,16],"st":null,"sn":null,"sh":0,"bs":0.09,"gi":0.51,"w":26,"q":6,"r":11,"k":77,"x":142,"t":769,"se":23,"co":2,"as":0,"f":1,"dy":2,"pl":2,"pd":23,"mar":411,"bo":3,"tk":0.31,"e":["смута","смута","смута","эпоха торговли","смута","смута","эпоха торговли","смута","эпоха торговли","смута"]},{"s":333598,"p":[234,194,195,250,343,392,520,324,453,550],"c":[0.37,0.36,0.34,0.34,0.41,0.41,0.41,0.37,0.38,0.4],"b":[0.54,0.42,0.5,0.53,0.55,0.56,0.53,0.49,0.43,0.43],"d":["Вольная торговая община","Держава данников","Теократия","Теократия","Теократия","Теократия","Вечевая республика","Вечевая республика","Вечевая республика","Вечевая республика"],"g":[15,15,13,5,8,14,12,13,13,13],"st":"Город-государство","sn":"Город Дарсе","sh":0.24,"bs":0.24,"gi":0.53,"w":13,"q":3,"r":12,"k":64,"x":76,"t":615,"se":15,"co":3,"as":2,"f":2,"dy":1,"pl":1,"pd":18,"mar":540,"bo":128,"tk":0.34,"e":["эпоха торговли","эпоха войн","смута","смута","время строителей","мор","смута","смута","эпоха торговли","эпоха торговли"]},{"s":341517,"p":[238,169,179,166,168,164,169,197,228,226],"c":[0.48,0.5,0.5,0.43,0.43,0.42,0.54,0.54,0.51,0.47],"b":[0.63,0.56,0.71,0.52,0.55,0.58,0.6,0.69,0.55,0.65],"d":["Вольная торговая община","Наследственное княжество","Наследственное княжество","Земледельческая община","Хутор","Хутор","Наследственное княжество","Феодальное княжество","Феодальное княжество","Феодальное княжество"],"g":[14,14,15,10,18,19,12,11,14,16],"st":"Конфедерация","sn":"Союз культа Предков","sh":0.1,"bs":0.06,"gi":0.47,"w":20,"q":4,"r":14,"k":81,"x":131,"t":1028,"se":27,"co":7,"as":0,"f":1,"dy":3,"pl":2,"pd":17,"mar":344,"bo":12,"tk":0.53,"e":["эпоха торговли","смута","эпоха торговли","мор","смута","смута","время веры и законов","смута","эпоха торговли","эпоха торговли"]},{"s":349436,"p":[185,151,174,182,201,234,231,213,263,335],"c":[0.41,0.46,0.47,0.44,0.41,0.53,0.51,0.49,0.5,0.54],"b":[0.59,0.63,0.64,0.54,0.6,0.73,0.67,0.58,0.64,0.67],"d":["Земледельческая община","Хутор","Земледельческая община","Феодальное княжество","Хутор","Наследственное княжество","Купеческая олигархия","Наследственное княжество","Наследственное княжество","Наследственное княжество"],"g":[14,14,13,13,18,16,13,11,15,10],"st":"Конфедерация","sn":"Союз культа Горы","sh":0.33,"bs":0.12,"gi":0.52,"w":13,"q":5,"r":14,"k":73,"x":119,"t":854,"se":25,"co":4,"as":0,"f":1,"dy":2,"pl":0,"pd":0,"mar":376,"bo":1,"tk":0.24,"e":["смута","смута","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха войн","эпоха торговли","время строителей"]},{"s":357355,"p":[232,149,159,174,191,252,180,165,211,217],"c":[0.42,0.35,0.5,0.42,0.47,0.47,0.42,0.45,0.51,0.51],"b":[0.54,0.72,0.65,0.53,0.82,0.56,0.48,0.56,0.58,0.64],"d":["Земледельческая община","Купеческая олигархия","Наследственное княжество","Хутор","Купеческая олигархия","Феодальное княжество","Хутор","Хутор","Хутор","Наследственное княжество"],"g":[17,14,11,14,15,23,20,14,14,17],"st":"Конфедерация","sn":"Союз культа Реки","sh":0.07,"bs":0.08,"gi":0.47,"w":17,"q":2,"r":17,"k":78,"x":142,"t":1063,"se":24,"co":7,"as":0,"f":2,"dy":3,"pl":2,"pd":29,"mar":333,"bo":37,"tk":0.35,"e":["эпоха торговли","эпоха торговли","смута","смута","эпоха торговли","эпоха торговли","эпоха торговли","смута","эпоха торговли","эпоха торговли"]},{"s":365274,"p":[194,149,173,230,291,323,303,299,305,353],"c":[0.4,0.5,0.53,0.46,0.47,0.54,0.53,0.45,0.42,0.35],"b":[0.7,0.71,0.63,0.6,0.62,0.66,0.52,0.56,0.59,0.63],"d":["Вольная торговая община","Вольная торговая община","Наследственное княжество","Вольная торговая община","Наследственное княжество","Наследственное княжество","Феодальное княжество","Феодальное княжество","Феодальное княжество","Теократия"],"g":[18,14,12,17,20,14,15,18,18,11],"st":"Город-государство","sn":"Город Арка","sh":0.15,"bs":0.15,"gi":0.42,"w":32,"q":6,"r":11,"k":92,"x":115,"t":1276,"se":21,"co":4,"as":2,"f":1,"dy":1,"pl":0,"pd":0,"mar":419,"bo":5,"tk":0.44,"e":["эпоха торговли","время веры и законов","время веры и законов","эпоха торговли","эпоха торговли","эпоха торговли","эпоха войн","эпоха торговли","эпоха войн","эпоха торговли"]},{"s":373193,"p":[204,162,169,206,219,273,294,297,323,315],"c":[0.39,0.43,0.37,0.35,0.38,0.44,0.44,0.46,0.56,0.54],"b":[0.61,0.68,0.66,0.51,0.47,0.4,0.56,0.62,0.57,0.52],"d":["Хутор","Купеческая олигархия","Вольная торговая община","Хутор","Вечевая республика","Вечевая республика","Феодальное княжество","Земледельческая община","Наследственное княжество","Наследственное княжество"],"g":[18,10,14,16,13,11,20,21,15,17],"st":null,"sn":null,"sh":0,"bs":0.05,"gi":0.52,"w":22,"q":5,"r":18,"k":84,"x":140,"t":1099,"se":29,"co":6,"as":0,"f":1,"dy":4,"pl":3,"pd":37,"mar":425,"bo":56,"tk":0.4,"e":["эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","время веры и законов","мор","эпоха торговли","эпоха торговли","смута"]},{"s":381112,"p":[252,200,197,197,219,282,266,337,392,365],"c":[0.4,0.52,0.48,0.47,0.45,0.45,0.45,0.4,0.42,0.47],"b":[0.5,0.6,0.48,0.54,0.66,0.6,0.68,0.58,0.62,0.57],"d":["Земледельческая община","Наследственное княжество","Хутор","Хутор","Хутор","Торговая республика","Торговая республика","Торговая республика","Торговая республика","Теократия"],"g":[18,12,20,16,21,19,13,15,15,18],"st":"Город-государство","sn":"Город Миту","sh":0.16,"bs":0.16,"gi":0.53,"w":29,"q":6,"r":17,"k":102,"x":131,"t":946,"se":27,"co":5,"as":1,"f":1,"dy":2,"pl":2,"pd":9,"mar":464,"bo":49,"tk":0.4,"e":["эпоха торговли","эпоха торговли","смута","смута","эпоха торговли","эпоха торговли","смута","эпоха торговли","эпоха войн","смута"]},{"s":389031,"p":[264,156,183,200,230,275,291,346,357,412],"c":[0.39,0.36,0.4,0.34,0.36,0.4,0.43,0.43,0.4,0.39],"b":[0.71,0.5,0.75,0.59,0.56,0.54,0.66,0.56,0.47,0.4],"d":["Вольная торговая община","Хутор","Вольная торговая община","Хутор","Держава данников","Земледельческая община","Вольная торговая община","Держава данников","Вечевая республика","Земледельческая община"],"g":[22,19,15,15,16,19,15,15,16,19],"st":"Конфедерация","sn":"Союз культа Огня","sh":0.2,"bs":0.09,"gi":0.49,"w":27,"q":9,"r":14,"k":83,"x":131,"t":1599,"se":33,"co":5,"as":2,"f":1,"dy":1,"pl":3,"pd":39,"mar":453,"bo":47,"tk":0.32,"e":["эпоха торговли","смута","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","время веры и законов","эпоха торговли","эпоха торговли"]},{"s":396950,"p":[205,211,212,265,305,393,322,304,327,360],"c":[0.36,0.42,0.37,0.35,0.36,0.39,0.42,0.44,0.4,0.45],"b":[0.68,0.58,0.59,0.58,0.69,0.73,0.54,0.65,0.54,0.43],"d":["Торговая республика","Вечевая республика","Держава данников","Торговая республика","Торговая республика","Торговая республика","Хутор","Торговая республика","Вечевая республика","Вечевая республика"],"g":[14,16,22,13,11,19,22,16,19,18],"st":"Город-государство","sn":"Город Ютэл","sh":0.11,"bs":0.11,"gi":0.45,"w":27,"q":3,"r":10,"k":100,"x":132,"t":961,"se":29,"co":5,"as":1,"f":1,"dy":1,"pl":3,"pd":52,"mar":477,"bo":22,"tk":0.36,"e":["эпоха торговли","время веры и законов","смута","смута","эпоха торговли","время веры и законов","смута","эпоха торговли","эпоха торговли","эпоха торговли"]},{"s":404869,"p":[271,209,222,208,247,221,227,292,411,249],"c":[0.36,0.43,0.45,0.51,0.52,0.46,0.45,0.38,0.44,0.44],"b":[0.6,0.65,0.54,0.53,0.66,0.47,0.64,0.66,0.64,0.44],"d":["Вольная торговая община","Купеческая олигархия","Хутор","Феодальное княжество","Феодальное княжество","Хутор","Хутор","Торговая республика","Торговая республика","Вечевая республика"],"g":[25,17,20,13,14,20,17,15,15,17],"st":"Королевство","sn":"Королевство Орзор","sh":0.1,"bs":0.09,"gi":0.58,"w":21,"q":9,"r":20,"k":114,"x":149,"t":1175,"se":23,"co":6,"as":1,"f":2,"dy":1,"pl":1,"pd":25,"mar":471,"bo":79,"tk":0.27,"e":["эпоха торговли","время веры и законов","эпоха торговли","смута","смута","смута","смута","эпоха торговли","эпоха торговли","голодные годы"]},{"s":412788,"p":[168,158,153,132,144,151,242,268,261,268],"c":[0.39,0.43,0.51,0.38,0.33,0.38,0.39,0.37,0.39,0.38],"b":[0.6,0.68,0.56,0.56,0.73,0.77,0.79,0.58,0.5,0.52],"d":["Хутор","Купеческая олигархия","Наследственное княжество","Торговая республика","Торговая республика","Торговая республика","Торговая республика","Торговая республика","Вечевая республика","Вечевая республика"],"g":[16,15,11,10,8,4,4,12,12,10],"st":"Город-государство","sn":"Город Анисро","sh":0.26,"bs":0.26,"gi":0.36,"w":10,"q":3,"r":10,"k":51,"x":60,"t":484,"se":18,"co":3,"as":2,"f":1,"dy":0,"pl":2,"pd":14,"mar":355,"bo":6,"tk":0.24,"e":["смута","эпоха торговли","время веры и законов","эпоха войн","мор","смута","тихие годы","время строителей","эпоха торговли","эпоха торговли"]},{"s":420707,"p":[184,161,212,186,170,169,192,174,168,191],"c":[0.47,0.51,0.46,0.43,0.48,0.53,0.51,0.41,0.41,0.48],"b":[0.7,0.59,0.58,0.62,0.61,0.54,0.43,0.51,0.76,0.65],"d":["Купеческая олигархия","Наследственное княжество","Держава данников","Земледельческая община","Феодальное княжество","Держава данников","Феодальное княжество","Хутор","Земельная знать","Земледельческая община"],"g":[8,12,12,6,13,10,12,18,13,11],"st":"Конфедерация","sn":"Союз культа Реки","sh":0.15,"bs":0.08,"gi":0.48,"w":18,"q":2,"r":16,"k":82,"x":119,"t":843,"se":23,"co":0,"as":0,"f":2,"dy":3,"pl":2,"pd":27,"mar":376,"bo":0,"tk":0.26,"e":["эпоха торговли","время строителей","смута","время строителей","смута","эпоха торговли","смута","смута","смута","время веры и законов"]},{"s":428626,"p":[174,158,189,221,305,347,326,382,455,476],"c":[0.36,0.42,0.51,0.46,0.53,0.55,0.5,0.44,0.43,0.47],"b":[0.41,0.55,0.69,0.46,0.55,0.52,0.57,0.6,0.44,0.47],"d":["Хутор","Хутор","Наследственное княжество","Держава данников","Наследственное княжество","Наследственное княжество","Феодальное княжество","Вольная торговая община","Вечевая республика","Вечевая республика"],"g":[14,18,8,16,12,10,14,18,16,16],"st":"Город-государство","sn":"Город Элбо","sh":0.13,"bs":0.13,"gi":0.44,"w":20,"q":6,"r":15,"k":76,"x":117,"t":853,"se":27,"co":0,"as":2,"f":1,"dy":2,"pl":2,"pd":29,"mar":477,"bo":0,"tk":0.25,"e":["эпоха торговли","эпоха торговли","время веры и законов","время веры и законов","смута","смута","эпоха торговли","эпоха торговли","голодные годы","эпоха торговли"]},{"s":436545,"p":[290,194,216,321,316,320,352,313,347,477],"c":[0.43,0.32,0.39,0.55,0.44,0.47,0.5,0.47,0.52,0.5],"b":[0.63,0.6,0.84,0.69,0.58,0.46,0.44,0.48,0.52,0.5],"d":["Земледельческая община","Хутор","Вольная торговая община","Наследственное княжество","Родовая община","Держава данников","Держава данников","Держава данников","Феодальное княжество","Феодальное княжество"],"g":[19,22,13,12,14,22,20,22,14,17],"st":"Конфедерация","sn":"Союз Элют","sh":0.11,"bs":0.1,"gi":0.47,"w":19,"q":3,"r":17,"k":92,"x":120,"t":1329,"se":22,"co":3,"as":0,"f":1,"dy":4,"pl":4,"pd":83,"mar":507,"bo":0,"tk":0.31,"e":["эпоха торговли","эпоха торговли","эпоха торговли","время веры и законов","смута","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли"]},{"s":444464,"p":[149,100,93,109,110,141,147,175,232,250],"c":[0.38,0.49,0.51,0.41,0.44,0.54,0.41,0.45,0.5,0.48],"b":[0.47,0.53,0.68,0.53,0.62,0.62,0.49,0.6,0.59,0.62],"d":["Хутор","Хутор","Наследственное княжество","Хутор","Хутор","Наследственное княжество","Хутор","Вольная торговая община","Наследственное княжество","Наследственное княжество"],"g":[14,8,6,13,9,8,12,11,13,15],"st":"Держава","sn":"Держава Лаарют","sh":0.11,"bs":0.1,"gi":0.46,"w":8,"q":3,"r":9,"k":65,"x":87,"t":325,"se":14,"co":2,"as":1,"f":1,"dy":3,"pl":0,"pd":0,"mar":285,"bo":0,"tk":0.34,"e":["смута","смута","смута","смута","смута","время веры и законов","смута","эпоха торговли","время веры и законов","эпоха торговли"]},{"s":452383,"p":[199,164,185,167,161,196,191,159,179,182],"c":[0.41,0.5,0.4,0.46,0.52,0.5,0.47,0.39,0.45,0.51],"b":[0.58,0.46,0.49,0.69,0.74,0.55,0.56,0.43,0.54,0.65],"d":["Вольная торговая община","Хутор","Хутор","Вольная торговая община","Наследственное княжество","Наследственное княжество","Хутор","Хутор","Наследственное княжество","Наследственное княжество"],"g":[18,10,17,8,9,10,17,18,15,14],"st":"Королевство","sn":"Королевство Реро","sh":0.13,"bs":0.08,"gi":0.43,"w":22,"q":9,"r":24,"k":90,"x":117,"t":643,"se":21,"co":5,"as":0,"f":2,"dy":2,"pl":2,"pd":17,"mar":373,"bo":0,"tk":0.32,"e":["эпоха торговли","эпоха войн","смута","смута","смута","смута","смута","мор","смута","эпоха торговли"]},{"s":460302,"p":[236,230,289,262,301,303,272,275,284,256],"c":[0.38,0.46,0.5,0.47,0.44,0.39,0.44,0.43,0.51,0.47],"b":[0.66,0.58,0.69,0.64,0.64,0.61,0.43,0.54,0.43,0.52],"d":["Вольная торговая община","Наследственное княжество","Наследственное княжество","Торговая республика","Торговая республика","Торговая республика","Феодальное княжество","Хутор","Держава данников","Наследственное княжество"],"g":[19,20,20,14,17,18,21,15,18,20],"st":"Конфедерация","sn":"Союз культа Реки","sh":0.05,"bs":0.08,"gi":0.52,"w":28,"q":10,"r":21,"k":84,"x":155,"t":1607,"se":29,"co":0,"as":0,"f":1,"dy":3,"pl":3,"pd":53,"mar":465,"bo":0,"tk":0.46,"e":["эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","мор","эпоха торговли","смута","смута"]},{"s":468221,"p":[216,220,237,271,406,402,378,470,491,421],"c":[0.38,0.43,0.46,0.41,0.37,0.35,0.37,0.45,0.42,0.41],"b":[0.79,0.46,0.51,0.69,0.62,0.53,0.49,0.6,0.58,0.56],"d":["Вольная торговая община","Наследственное княжество","Вечевая республика","Торговая республика","Торговая республика","Вечевая республика","Вечевая республика","Торговая республика","Торговая республика","Торговая республика"],"g":[17,17,14,9,13,14,13,16,16,18],"st":"Город-государство","sn":"Город Ладар","sh":0.14,"bs":0.14,"gi":0.47,"w":27,"q":7,"r":12,"k":85,"x":108,"t":1066,"se":23,"co":5,"as":2,"f":1,"dy":2,"pl":4,"pd":87,"mar":603,"bo":1,"tk":0.34,"e":["эпоха торговли","время веры и законов","эпоха торговли","смута","эпоха торговли","эпоха торговли","смута","эпоха торговли","эпоха войн","смута"]},{"s":476140,"p":[222,196,172,195,246,289,381,399,421,330],"c":[0.36,0.41,0.34,0.41,0.45,0.41,0.38,0.37,0.4,0.44],"b":[0.72,0.52,0.57,0.67,0.67,0.72,0.66,0.62,0.64,0.51],"d":["Вольная торговая община","Вечевая республика","Торговая республика","Купеческая олигархия","Торговая республика","Торговая республика","Торговая республика","Торговая республика","Торговая республика","Земледельческая община"],"g":[17,15,15,13,12,10,13,15,18,19],"st":"Конфедерация","sn":"Союз Фалей","sh":0.1,"bs":0.09,"gi":0.53,"w":17,"q":5,"r":18,"k":75,"x":113,"t":907,"se":23,"co":0,"as":1,"f":2,"dy":2,"pl":2,"pd":78,"mar":483,"bo":0,"tk":0.33,"e":["эпоха торговли","время веры и законов","эпоха торговли","смута","время веры и законов","эпоха торговли","смута","смута","эпоха торговли","эпоха торговли"]},{"s":484059,"p":[204,172,177,215,227,253,273,223,217,244],"c":[0.42,0.46,0.41,0.48,0.5,0.5,0.49,0.44,0.4,0.44],"b":[0.64,0.62,0.59,0.63,0.54,0.47,0.66,0.61,0.58,0.56],"d":["Хутор","Хутор","Хутор","Вольная торговая община","Наследственное княжество","Хутор","Феодальное княжество","Хутор","Хутор","Земледельческая община"],"g":[17,17,17,15,15,19,17,18,19,21],"st":"Конфедерация","sn":"Союз культа Горы (новый)","sh":0.14,"bs":0.1,"gi":0.47,"w":24,"q":6,"r":23,"k":112,"x":125,"t":1339,"se":31,"co":6,"as":0,"f":1,"dy":1,"pl":2,"pd":45,"mar":390,"bo":7,"tk":0.4,"e":["эпоха торговли","время веры и законов","смута","время веры и законов","время веры и законов","эпоха торговли","эпоха торговли","эпоха торговли","смута","эпоха торговли"]},{"s":491978,"p":[182,134,117,163,159,150,170,143,151,201],"c":[0.4,0.54,0.44,0.44,0.51,0.49,0.57,0.56,0.52,0.64],"b":[0.51,0.59,0.6,0.6,0.73,0.64,0.67,0.7,0.61,0.77],"d":["Хутор","Земледельческая община","Земельная знать","Хутор","Наследственное княжество","Феодальное княжество","Феодальное княжество","Феодальное княжество","Феодальное княжество","Феодальное княжество"],"g":[18,8,8,14,8,11,11,8,14,5],"st":"Город-государство","sn":"Город Сари","sh":0.2,"bs":0.2,"gi":0.44,"w":12,"q":1,"r":2,"k":67,"x":73,"t":644,"se":13,"co":2,"as":0,"f":1,"dy":3,"pl":1,"pd":20,"mar":306,"bo":2,"tk":0.28,"e":["эпоха торговли","время веры и законов","смута","время веры и законов","смута","смута","смута","смута","эпоха торговли","эпоха торговли"]},{"s":499897,"p":[189,164,156,210,198,199,232,242,251,238],"c":[0.36,0.42,0.47,0.49,0.46,0.48,0.49,0.44,0.47,0.4],"b":[0.6,0.59,0.54,0.66,0.63,0.51,0.61,0.5,0.49,0.51],"d":["Вольная торговая община","Земельная знать","Наследственное княжество","Наследственное княжество","Наследственное княжество","Наследственное княжество","Родовая община","Феодальное княжество","Хутор","Вечевая республика"],"g":[18,12,14,12,15,13,12,18,15,17],"st":"Конфедерация","sn":"Союз культа Реки (новый)","sh":0.07,"bs":0.11,"gi":0.49,"w":23,"q":3,"r":14,"k":92,"x":127,"t":574,"se":31,"co":0,"as":1,"f":2,"dy":1,"pl":4,"pd":36,"mar":357,"bo":0,"tk":0.3,"e":["эпоха торговли","смута","смута","смута","мор","смута","смута","смута","эпоха торговли","эпоха торговли"]},{"s":507816,"p":[197,147,147,152,181,194,250,228,244,257],"c":[0.46,0.52,0.46,0.49,0.5,0.51,0.48,0.4,0.44,0.47],"b":[0.57,0.59,0.73,0.59,0.55,0.63,0.7,0.59,0.45,0.5],"d":["Земельная знать","Феодальное княжество","Вольная торговая община","Наследственное княжество","Воинское братство","Феодальное княжество","Вольная торговая община","Земледельческая община","Воинское братство","Земледельческая община"],"g":[11,9,9,10,12,14,14,12,16,19],"st":"Конфедерация","sn":"Союз Бовен","sh":0.12,"bs":0.07,"gi":0.44,"w":26,"q":8,"r":9,"k":80,"x":125,"t":722,"se":25,"co":4,"as":0,"f":1,"dy":2,"pl":1,"pd":20,"mar":376,"bo":5,"tk":0.35,"e":["смута","смута","эпоха войн","смута","смута","смута","время веры и законов","смута","смута","смута"]},{"s":515735,"p":[153,115,135,188,228,257,291,236,227,200],"c":[0.37,0.36,0.43,0.42,0.47,0.49,0.48,0.43,0.47,0.45],"b":[0.65,0.7,0.76,0.65,0.71,0.63,0.45,0.42,0.46,0.53],"d":["Хутор","Вольная торговая община","Торговая республика","Феодальное княжество","Феодальное княжество","Наследственное княжество","Наследственное княжество","Вечевая республика","Наследственное княжество","Наследственное княжество"],"g":[13,11,9,15,12,19,13,16,10,11],"st":"Конфедерация","sn":"Союз культа Реки (новый)","sh":0.14,"bs":0.11,"gi":0.55,"w":20,"q":2,"r":7,"k":59,"x":81,"t":533,"se":17,"co":5,"as":0,"f":1,"dy":2,"pl":2,"pd":28,"mar":351,"bo":3,"tk":0.22,"e":["смута","мор","время веры и законов","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","смута","смута"]},{"s":523654,"p":[168,149,181,230,272,328,252,234,222,262],"c":[0.36,0.46,0.35,0.33,0.37,0.4,0.36,0.39,0.45,0.46],"b":[0.53,0.75,0.69,0.65,0.67,0.67,0.53,0.59,0.65,0.63],"d":["Земледельческая община","Наследственное княжество","Торговая республика","Торговая республика","Торговая республика","Торговая республика","Хутор","Держава данников","Феодальное княжество","Наследственное княжество"],"g":[11,12,12,10,6,10,23,17,14,13],"st":"Королевство","sn":"Королевство Мэмир","sh":0.28,"bs":0.1,"gi":0.52,"w":12,"q":2,"r":10,"k":78,"x":92,"t":544,"se":26,"co":4,"as":2,"f":2,"dy":2,"pl":5,"pd":88,"mar":434,"bo":3,"tk":0.32,"e":["смута","время строителей","время строителей","смута","смута","смута","смута","смута","эпоха торговли","эпоха торговли"]},{"s":531573,"p":[185,110,111,121,134,158,201,246,222,235],"c":[0.39,0.39,0.36,0.47,0.52,0.43,0.44,0.55,0.51,0.46],"b":[0.5,0.52,0.61,0.69,0.69,0.63,0.79,0.61,0.53,0.55],"d":["Хутор","Земледельческая община","Хутор","Хутор","Купеческая олигархия","Земледельческая община","Вольная торговая община","Наследственное княжество","Хутор","Хутор"],"g":[16,13,10,8,9,15,12,18,17,17],"st":"Конфедерация","sn":"Союз культа Реки (новый)","sh":0.16,"bs":0.07,"gi":0.45,"w":19,"q":5,"r":16,"k":92,"x":110,"t":1084,"se":21,"co":7,"as":0,"f":1,"dy":2,"pl":1,"pd":2,"mar":305,"bo":20,"tk":0.49,"e":["смута","смута","эпоха торговли","эпоха торговли","эпоха торговли","смута","эпоха торговли","эпоха торговли","смута","эпоха торговли"]},{"s":539492,"p":[200,176,182,210,234,290,305,293,321,340],"c":[0.43,0.53,0.45,0.41,0.53,0.51,0.41,0.48,0.47,0.43],"b":[0.67,0.71,0.48,0.62,0.61,0.46,0.59,0.53,0.45,0.69],"d":["Купеческая олигархия","Наследственное княжество","Вольная торговая община","Хутор","Феодальное княжество","Феодальное княжество","Вольная торговая община","Держава данников","Феодальное княжество","Торговая республика"],"g":[14,12,14,17,12,17,18,13,16,15],"st":"Город-государство","sn":"Город Боандар","sh":0.24,"bs":0.24,"gi":0.47,"w":26,"q":3,"r":10,"k":81,"x":129,"t":1187,"se":24,"co":0,"as":1,"f":1,"dy":1,"pl":0,"pd":0,"mar":453,"bo":0,"tk":0.39,"e":["эпоха торговли","эпоха торговли","смута","эпоха торговли","время веры и законов","смута","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли"]},{"s":547411,"p":[248,181,167,189,217,222,275,271,294,258],"c":[0.44,0.5,0.42,0.45,0.48,0.51,0.52,0.56,0.56,0.55],"b":[0.61,0.61,0.64,0.54,0.58,0.58,0.56,0.67,0.65,0.51],"d":["Вольная торговая община","Наследственное княжество","Земельная знать","Держава данников","Феодальное княжество","Земледельческая община","Феодальное княжество","Феодальное княжество","Наследственное княжество","Феодальное княжество"],"g":[14,14,9,13,12,12,19,13,10,12],"st":null,"sn":null,"sh":0,"bs":0.1,"gi":0.47,"w":14,"q":6,"r":7,"k":71,"x":122,"t":964,"se":18,"co":0,"as":0,"f":3,"dy":2,"pl":0,"pd":0,"mar":405,"bo":0,"tk":0.35,"e":["эпоха торговли","смута","смута","время веры и законов","эпоха торговли","время веры и законов","эпоха торговли","эпоха торговли","голодные годы","смута"]},{"s":555330,"p":[229,211,242,292,280,299,323,343,422,471],"c":[0.41,0.4,0.45,0.46,0.38,0.41,0.45,0.47,0.42,0.49],"b":[0.71,0.65,0.61,0.6,0.54,0.59,0.6,0.63,0.6,0.71],"d":["Вольная торговая община","Вечевая республика","Вечевая республика","Вечевая республика","Вечевая республика","Вечевая республика","Феодальное княжество","Наследственное княжество","Торговая республика","Вольная торговая община"],"g":[16,15,12,11,16,13,15,11,12,12],"st":"Город-государство","sn":"Город Ботовел","sh":0.13,"bs":0.13,"gi":0.49,"w":13,"q":3,"r":6,"k":84,"x":109,"t":939,"se":18,"co":4,"as":0,"f":1,"dy":1,"pl":1,"pd":36,"mar":524,"bo":115,"tk":0.25,"e":["эпоха торговли","эпоха торговли","эпоха торговли","смута","эпоха торговли","эпоха торговли","смута","смута","смута","эпоха торговли"]},{"s":563249,"p":[190,97,95,89,102,111,106,124,174,147],"c":[0.38,0.51,0.46,0.39,0.44,0.44,0.49,0.38,0.5,0.49],"b":[0.44,0.52,0.43,0.69,0.62,0.43,0.5,0.52,0.42,0.5],"d":["Земледельческая община","Феодальное княжество","Феодальное княжество","Вольная торговая община","Феодальное княжество","Наследственное княжество","Наследственное княжество","Вольная торговая община","Наследственное княжество","Наследственное княжество"],"g":[17,6,8,6,8,8,6,8,11,10],"st":null,"sn":null,"sh":0,"bs":0.19,"gi":0.41,"w":13,"q":1,"r":2,"k":67,"x":69,"t":399,"se":6,"co":0,"as":0,"f":1,"dy":1,"pl":0,"pd":0,"mar":269,"bo":0,"tk":0.27,"e":["эпоха торговли","голодные годы","смута","смута","смута","голодные годы","голодные годы","смута","время веры и законов","смута"]},{"s":571168,"p":[214,191,226,264,280,298,335,411,477,495],"c":[0.38,0.51,0.46,0.52,0.5,0.48,0.43,0.45,0.45,0.43],"b":[0.49,0.66,0.56,0.68,0.54,0.52,0.55,0.56,0.53,0.41],"d":["Хутор","Феодальное княжество","Держава данников","Наследственное княжество","Наследственное княжество","Феодальное княжество","Вечевая республика","Вечевая республика","Вечевая республика","Вечевая республика"],"g":[19,17,19,14,18,23,15,12,20,19],"st":"Город-государство","sn":"Город Даролан","sh":0.1,"bs":0.1,"gi":0.42,"w":26,"q":7,"r":18,"k":98,"x":137,"t":994,"se":20,"co":0,"as":1,"f":1,"dy":2,"pl":1,"pd":21,"mar":485,"bo":0,"tk":0.37,"e":["эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","смута"]},{"s":579087,"p":[222,204,217,252,279,292,257,284,335,355],"c":[0.44,0.53,0.39,0.47,0.52,0.51,0.41,0.47,0.49,0.53],"b":[0.75,0.74,0.61,0.62,0.58,0.53,0.52,0.52,0.51,0.44],"d":["Вольная торговая община","Наследственное княжество","Хутор","Наследственное княжество","Феодальное княжество","Держава данников","Феодальное княжество","Феодальное княжество","Феодальное княжество","Феодальное княжество"],"g":[17,13,23,21,20,18,17,18,17,18],"st":"Королевство","sn":"Королевство Каор","sh":0.2,"bs":0.1,"gi":0.52,"w":37,"q":6,"r":14,"k":78,"x":125,"t":1707,"se":16,"co":5,"as":0,"f":1,"dy":4,"pl":2,"pd":24,"mar":440,"bo":25,"tk":0.34,"e":["эпоха торговли","время веры и законов","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли"]},{"s":587006,"p":[185,199,214,249,291,309,338,332,348,289],"c":[0.42,0.54,0.43,0.43,0.53,0.46,0.47,0.48,0.48,0.41],"b":[0.62,0.81,0.7,0.65,0.53,0.57,0.5,0.68,0.65,0.48],"d":["Вольная торговая община","Наследственное княжество","Вольная торговая община","Вольная торговая община","Наследственное княжество","Феодальное княжество","Хутор","Наследственное княжество","Наследственное княжество","Воинское братство"],"g":[13,14,16,13,13,22,22,17,18,17],"st":"Королевство","sn":"Королевство Ламэ","sh":0.19,"bs":0.08,"gi":0.45,"w":22,"q":4,"r":21,"k":106,"x":156,"t":1370,"se":38,"co":4,"as":0,"f":1,"dy":1,"pl":3,"pd":50,"mar":474,"bo":56,"tk":0.31,"e":["смута","время веры и законов","эпоха торговли","эпоха торговли","смута","эпоха торговли","эпоха торговли","смута","время веры и законов","эпоха торговли"]},{"s":594925,"p":[213,191,176,219,253,289,381,377,391,432],"c":[0.42,0.47,0.41,0.46,0.47,0.41,0.58,0.5,0.46,0.45],"b":[0.56,0.44,0.57,0.57,0.49,0.64,0.56,0.54,0.48,0.5],"d":["Хутор","Держава данников","Хутор","Феодальное княжество","Феодальное княжество","Торговая республика","Наследственное княжество","Феодальное княжество","Наследственное княжество","Земледельческая община"],"g":[20,20,20,17,13,11,12,16,23,20],"st":"Держава","sn":"Держава Ретока","sh":0.08,"bs":0.06,"gi":0.5,"w":26,"q":3,"r":14,"k":96,"x":160,"t":1084,"se":26,"co":5,"as":0,"f":1,"dy":1,"pl":0,"pd":0,"mar":495,"bo":2,"tk":0.37,"e":["смута","смута","эпоха торговли","время веры и законов","эпоха торговли","эпоха торговли","эпоха торговли","смута","эпоха торговли","эпоха торговли"]},{"s":602844,"p":[193,153,152,163,250,244,341,461,301,311],"c":[0.39,0.44,0.43,0.45,0.48,0.49,0.44,0.39,0.4,0.43],"b":[0.59,0.51,0.62,0.67,0.56,0.56,0.64,0.45,0.41,0.51],"d":["Хутор","Хутор","Вольная торговая община","Земледельческая община","Купеческая олигархия","Родовая община","Наследственное княжество","Вечевая республика","Воинское братство","Держава данников"],"g":[15,16,12,8,12,9,13,16,16,19],"st":"Конфедерация","sn":"Союз культа Реки","sh":0.22,"bs":0.07,"gi":0.48,"w":31,"q":11,"r":12,"k":80,"x":116,"t":824,"se":25,"co":7,"as":1,"f":1,"dy":3,"pl":3,"pd":50,"mar":435,"bo":3,"tk":0.38,"e":["эпоха торговли","смута","эпоха торговли","смута","эпоха войн","смута","эпоха торговли","эпоха торговли","эпоха войн","эпоха торговли"]},{"s":610763,"p":[193,168,210,205,204,274,392,343,340,340],"c":[0.44,0.49,0.4,0.42,0.39,0.39,0.45,0.39,0.4,0.37],"b":[0.53,0.65,0.54,0.62,0.69,0.77,0.56,0.62,0.61,0.59],"d":["Земледельческая община","Наследственное княжество","Хутор","Торговая республика","Торговая республика","Торговая республика","Торговая республика","Торговая республика","Торговая республика","Вечевая республика"],"g":[13,15,24,15,14,16,14,20,19,15],"st":"Город-государство","sn":"Город Калей","sh":0.13,"bs":0.13,"gi":0.4,"w":17,"q":4,"r":11,"k":114,"x":125,"t":1221,"se":21,"co":5,"as":2,"f":2,"dy":0,"pl":4,"pd":76,"mar":479,"bo":3,"tk":0.42,"e":["эпоха торговли","время строителей","эпоха торговли","смута","эпоха торговли","эпоха торговли","смута","смута","эпоха торговли","эпоха торговли"]},{"s":618682,"p":[177,144,179,184,216,235,306,295,188,213],"c":[0.31,0.42,0.44,0.44,0.45,0.48,0.46,0.49,0.45,0.4],"b":[0.62,0.59,0.64,0.59,0.53,0.62,0.47,0.47,0.39,0.64],"d":["Вольная торговая община","Хутор","Наследственное княжество","Хутор","Хутор","Феодальное княжество","Вечевая республика","Вечевая республика","Хутор","Хутор"],"g":[12,13,12,12,21,12,17,17,18,18],"st":"Конфедерация","sn":"Союз Данлей","sh":0.1,"bs":0.04,"gi":0.44,"w":34,"q":8,"r":21,"k":94,"x":130,"t":1025,"se":32,"co":8,"as":1,"f":1,"dy":1,"pl":2,"pd":41,"mar":389,"bo":10,"tk":0.47,"e":["эпоха торговли","смута","эпоха торговли","время веры и законов","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли"]},{"s":626601,"p":[202,122,124,155,175,203,249,273,309,360],"c":[0.42,0.51,0.37,0.4,0.43,0.48,0.53,0.43,0.46,0.45],"b":[0.56,0.74,0.65,0.84,0.61,0.58,0.53,0.65,0.42,0.4],"d":["Хутор","Купеческая олигархия","Хутор","Вольная торговая община","Вольная торговая община","Феодальное княжество","Воинское братство","Наследственное княжество","Вечевая республика","Вечевая республика"],"g":[20,10,12,9,11,12,10,12,14,12],"st":"Город-государство","sn":"Город Лейре","sh":0.21,"bs":0.21,"gi":0.48,"w":26,"q":5,"r":16,"k":86,"x":117,"t":927,"se":30,"co":4,"as":1,"f":1,"dy":3,"pl":1,"pd":17,"mar":396,"bo":17,"tk":0.3,"e":["эпоха торговли","смута","эпоха торговли","смута","смута","эпоха торговли","смута","эпоха торговли","голодные годы","эпоха войн"]},{"s":634520,"p":[119,125,143,163,153,163,158,179,204,223],"c":[0.34,0.4,0.39,0.37,0.41,0.49,0.35,0.42,0.46,0.43],"b":[0.69,0.73,0.8,0.51,0.57,0.66,0.51,0.49,0.49,0.52],"d":["Хутор","Торговая республика","Торговая республика","Вечевая республика","Вечевая республика","Торговая республика","Вечевая республика","Вечевая республика","Вечевая республика","Хутор"],"g":[14,8,9,14,9,6,12,11,13,21],"st":"Конфедерация","sn":"Союз культа Реки (новый)","sh":0.09,"bs":0.09,"gi":0.57,"w":9,"q":4,"r":9,"k":60,"x":55,"t":566,"se":19,"co":4,"as":1,"f":1,"dy":1,"pl":1,"pd":19,"mar":276,"bo":32,"tk":0.3,"e":["смута","смута","эпоха торговли","эпоха войн","смута","голодные годы","время строителей","смута","смута","эпоха торговли"]},{"s":642439,"p":[230,165,162,181,180,199,174,162,195,221],"c":[0.41,0.5,0.46,0.42,0.5,0.41,0.39,0.38,0.39,0.51],"b":[0.59,0.41,0.45,0.66,0.62,0.6,0.55,0.7,0.6,0.55],"d":["Вольная торговая община","Хутор","Феодальное княжество","Земельная знать","Феодальное княжество","Хутор","Торговая республика","Торговая республика","Торговая республика","Земледельческая община"],"g":[10,14,9,11,12,17,11,12,17,12],"st":"Держава","sn":"Держава Риар","sh":0.06,"bs":0.1,"gi":0.44,"w":20,"q":2,"r":15,"k":71,"x":120,"t":645,"se":27,"co":0,"as":1,"f":2,"dy":2,"pl":3,"pd":17,"mar":326,"bo":0,"tk":0.33,"e":["эпоха торговли","смута","эпоха войн","время веры и законов","время строителей","смута","смута","время строителей","эпоха торговли","смута"]},{"s":650358,"p":[232,213,252,300,231,236,310,345,393,299],"c":[0.41,0.52,0.45,0.48,0.41,0.4,0.46,0.4,0.47,0.42],"b":[0.66,0.61,0.86,0.58,0.51,0.57,0.46,0.55,0.49,0.56],"d":["Хутор","Феодальное княжество","Вольная торговая община","Купеческая олигархия","Хутор","Земледельческая община","Вечевая республика","Вечевая республика","Держава данников","Хутор"],"g":[18,14,16,14,19,12,15,17,21,19],"st":"Конфедерация","sn":"Союз культа Реки","sh":0.16,"bs":0.08,"gi":0.5,"w":34,"q":8,"r":23,"k":103,"x":135,"t":1437,"se":26,"co":7,"as":1,"f":2,"dy":2,"pl":0,"pd":0,"mar":475,"bo":47,"tk":0.42,"e":["эпоха торговли","эпоха торговли","эпоха торговли","время веры и законов","смута","эпоха войн","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли"]},{"s":658277,"p":[202,175,178,211,224,194,277,361,470,433],"c":[0.39,0.43,0.46,0.4,0.41,0.33,0.38,0.44,0.46,0.46],"b":[0.55,0.68,0.78,0.74,0.63,0.79,0.72,0.69,0.57,0.49],"d":["Вольная торговая община","Вольная торговая община","Вольная торговая община","Вольная торговая община","Вольная торговая община","Торговая республика","Торговая республика","Наследственное княжество","Вечевая республика","Торговая республика"],"g":[16,11,12,14,15,11,11,13,13,19],"st":"Город-государство","sn":"Город Рифаор","sh":0.14,"bs":0.14,"gi":0.6,"w":14,"q":4,"r":15,"k":74,"x":101,"t":987,"se":22,"co":4,"as":2,"f":1,"dy":2,"pl":2,"pd":25,"mar":420,"bo":28,"tk":0.32,"e":["смута","смута","время веры и законов","эпоха торговли","эпоха торговли","смута","эпоха торговли","эпоха торговли","смута","смута"]},{"s":666196,"p":[228,222,214,242,270,289,350,357,347,345],"c":[0.4,0.37,0.36,0.38,0.37,0.4,0.46,0.44,0.42,0.41],"b":[0.67,0.62,0.54,0.49,0.51,0.56,0.45,0.51,0.55,0.54],"d":["Вольная торговая община","Теократия","Теократия","Держава данников","Вечевая республика","Вечевая республика","Вечевая республика","Держава данников","Вольная торговая община","Торговая республика"],"g":[20,16,8,13,14,11,14,17,19,13],"st":"Конфедерация","sn":"Союз культа Реки (новый)","sh":0.14,"bs":0.12,"gi":0.53,"w":24,"q":11,"r":23,"k":81,"x":123,"t":655,"se":26,"co":4,"as":2,"f":1,"dy":3,"pl":2,"pd":22,"mar":485,"bo":25,"tk":0.35,"e":["эпоха торговли","смута","эпоха войн","время строителей","эпоха торговли","эпоха торговли","смута","эпоха торговли","смута","голодные годы"]},{"s":674115,"p":[213,184,150,150,164,230,305,375,350,281],"c":[0.37,0.5,0.44,0.43,0.39,0.6,0.52,0.54,0.48,0.51],"b":[0.55,0.63,0.57,0.63,0.74,0.6,0.57,0.39,0.55,0.53],"d":["Хутор","Наследственное княжество","Феодальное княжество","Феодальное княжество","Купеческая олигархия","Наследственное княжество","Держава данников","Наследственное княжество","Наследственное княжество","Наследственное княжество"],"g":[17,12,12,14,9,7,13,12,17,19],"st":"Конфедерация","sn":"Союз культа Реки (новый)","sh":0.14,"bs":0.08,"gi":0.49,"w":17,"q":3,"r":13,"k":71,"x":77,"t":781,"se":14,"co":4,"as":0,"f":2,"dy":4,"pl":1,"pd":19,"mar":397,"bo":84,"tk":0.4,"e":["эпоха торговли","эпоха войн","смута","эпоха торговли","время веры и законов","время веры и законов","время веры и законов","голодные годы","смута","голодные годы"]},{"s":682034,"p":[225,217,244,253,317,269,336,337,481,296],"c":[0.4,0.53,0.47,0.46,0.47,0.38,0.4,0.41,0.43,0.49],"b":[0.57,0.65,0.59,0.63,0.51,0.66,0.55,0.62,0.6,0.56],"d":["Вольная торговая община","Наследственное княжество","Наследственное княжество","Феодальное княжество","Держава данников","Торговая республика","Вечевая республика","Торговая республика","Торговая республика","Купеческая олигархия"],"g":[16,13,17,17,14,14,13,10,11,15],"st":null,"sn":null,"sh":0,"bs":0.09,"gi":0.6,"w":24,"q":9,"r":21,"k":85,"x":141,"t":852,"se":25,"co":2,"as":0,"f":2,"dy":1,"pl":0,"pd":0,"mar":504,"bo":12,"tk":0.44,"e":["эпоха торговли","время веры и законов","эпоха войн","эпоха торговли","эпоха торговли","смута","эпоха торговли","смута","смута","смута"]},{"s":689953,"p":[199,167,201,141,144,194,202,226,231,272],"c":[0.42,0.52,0.48,0.45,0.42,0.5,0.43,0.53,0.48,0.49],"b":[0.6,0.59,0.49,0.58,0.67,0.77,0.62,0.81,0.63,0.59],"d":["Хутор","Наследственное княжество","Наследственное княжество","Хутор","Вольная торговая община","Наследственное княжество","Вольная торговая община","Наследственное княжество","Наследственное княжество","Наследственное княжество"],"g":[12,14,13,12,11,12,14,10,11,14],"st":"Город-государство","sn":"Город Мирол","sh":0.17,"bs":0.17,"gi":0.49,"w":12,"q":1,"r":8,"k":63,"x":74,"t":794,"se":20,"co":5,"as":0,"f":1,"dy":2,"pl":2,"pd":21,"mar":334,"bo":0,"tk":0.28,"e":["эпоха торговли","смута","эпоха торговли","смута","время веры и законов","эпоха торговли","эпоха торговли","смута","эпоха торговли","эпоха торговли"]},{"s":697872,"p":[234,176,207,246,232,251,276,257,288,361],"c":[0.39,0.45,0.41,0.42,0.48,0.42,0.44,0.47,0.44,0.5],"b":[0.59,0.66,0.47,0.62,0.77,0.46,0.56,0.54,0.47,0.6],"d":["Вольная торговая община","Феодальное княжество","Вечевая республика","Торговая республика","Торговая республика","Хутор","Купеческая олигархия","Вольная торговая община","Земледельческая община","Наследственное княжество"],"g":[21,15,17,16,10,18,20,12,17,15],"st":"Город-государство","sn":"Город Виям","sh":0.13,"bs":0.13,"gi":0.49,"w":27,"q":11,"r":31,"k":107,"x":119,"t":840,"se":39,"co":4,"as":1,"f":1,"dy":2,"pl":2,"pd":18,"mar":410,"bo":4,"tk":0.27,"e":["эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","смута","эпоха торговли","эпоха торговли","смута","смута","смута"]},{"s":705791,"p":[218,198,196,239,220,254,315,391,314,383],"c":[0.37,0.39,0.4,0.39,0.45,0.43,0.44,0.46,0.45,0.45],"b":[0.62,0.57,0.69,0.54,0.6,0.56,0.49,0.55,0.64,0.61],"d":["Вольная торговая община","Вольная торговая община","Хутор","Хутор","Купеческая олигархия","Наследственное княжество","Держава данников","Феодальное княжество","Вечевая республика","Вечевая республика"],"g":[21,14,19,18,13,13,20,13,13,16],"st":"Конфедерация","sn":"Союз культа Горы (южный)","sh":0.16,"bs":0.12,"gi":0.52,"w":29,"q":5,"r":18,"k":100,"x":140,"t":1326,"se":34,"co":8,"as":2,"f":2,"dy":2,"pl":0,"pd":0,"mar":452,"bo":3,"tk":0.39,"e":["эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","смута","смута","смута","эпоха торговли","голодные годы","эпоха торговли"]},{"s":713710,"p":[196,193,232,243,233,274,336,397,388,376],"c":[0.4,0.47,0.47,0.49,0.47,0.5,0.53,0.51,0.48,0.53],"b":[0.66,0.66,0.7,0.54,0.57,0.55,0.61,0.55,0.53,0.6],"d":["Вольная торговая община","Купеческая олигархия","Вольная торговая община","Держава данников","Земледельческая община","Феодальное княжество","Наследственное княжество","Феодальное княжество","Феодальное княжество","Феодальное княжество"],"g":[14,17,16,14,17,19,16,24,26,19],"st":"Конфедерация","sn":"Союз Рияммэ","sh":0.23,"bs":0.05,"gi":0.5,"w":41,"q":5,"r":17,"k":89,"x":156,"t":1628,"se":25,"co":9,"as":0,"f":1,"dy":5,"pl":0,"pd":0,"mar":491,"bo":5,"tk":0.44,"e":["эпоха торговли","эпоха торговли","смута","время веры и законов","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли"]},{"s":721629,"p":[194,159,194,189,269,262,321,344,270,328],"c":[0.4,0.44,0.45,0.4,0.4,0.37,0.42,0.46,0.38,0.49],"b":[0.58,0.73,0.42,0.76,0.62,0.59,0.52,0.59,0.48,0.57],"d":["Хутор","Купеческая олигархия","Вечевая республика","Торговая республика","Торговая республика","Вечевая республика","Вечевая республика","Земельная знать","Феодальное княжество","Наследственное княжество"],"g":[20,11,11,6,11,17,17,16,20,16],"st":"Конфедерация","sn":"Союз культа Реки","sh":0.09,"bs":0.09,"gi":0.47,"w":17,"q":0,"r":11,"k":84,"x":121,"t":752,"se":14,"co":0,"as":1,"f":1,"dy":4,"pl":2,"pd":40,"mar":454,"bo":0,"tk":0.28,"e":["эпоха торговли","эпоха торговли","смута","смута","смута","время веры и законов","эпоха торговли","эпоха торговли","эпоха торговли","смута"]},{"s":729548,"p":[213,171,172,185,212,199,214,199,210,265],"c":[0.44,0.5,0.47,0.48,0.5,0.38,0.43,0.36,0.37,0.46],"b":[0.6,0.71,0.61,0.66,0.67,0.54,0.6,0.65,0.47,0.65],"d":["Хутор","Наследственное княжество","Хутор","Феодальное княжество","Феодальное княжество","Хутор","Феодальное княжество","Земледельческая община","Держава данников","Торговая республика"],"g":[19,13,15,13,16,22,19,13,16,11],"st":"Конфедерация","sn":"Союз Ларидар","sh":0.3,"bs":0.17,"gi":0.35,"w":12,"q":0,"r":20,"k":64,"x":94,"t":1246,"se":25,"co":3,"as":1,"f":1,"dy":1,"pl":4,"pd":45,"mar":351,"bo":21,"tk":0.28,"e":["эпоха торговли","эпоха торговли","эпоха торговли","смута","эпоха торговли","мор","эпоха торговли","эпоха торговли","время строителей","эпоха торговли"]},{"s":737467,"p":[209,173,212,178,163,202,239,273,308,301],"c":[0.46,0.43,0.41,0.48,0.45,0.51,0.54,0.48,0.52,0.5],"b":[0.66,0.52,0.66,0.45,0.61,0.64,0.6,0.46,0.54,0.42],"d":["Купеческая олигархия","Хутор","Вольная торговая община","Феодальное княжество","Вольная торговая община","Наследственное княжество","Наследственное княжество","Хутор","Феодальное княжество","Феодальное княжество"],"g":[12,19,17,10,13,12,11,22,20,20],"st":"Королевство","sn":"Королевство Рифа","sh":0.09,"bs":0.11,"gi":0.51,"w":39,"q":6,"r":19,"k":77,"x":127,"t":1078,"se":23,"co":7,"as":0,"f":1,"dy":4,"pl":3,"pd":41,"mar":404,"bo":4,"tk":0.33,"e":["смута","время веры и законов","эпоха торговли","эпоха войн","смута","эпоха войн","смута","эпоха торговли","эпоха торговли","эпоха торговли"]},{"s":745386,"p":[163,113,148,176,225,222,201,233,262,211],"c":[0.45,0.45,0.42,0.5,0.49,0.49,0.5,0.48,0.48,0.49],"b":[0.65,0.64,0.54,0.61,0.46,0.51,0.56,0.57,0.47,0.57],"d":["Вольная торговая община","Земледельческая община","Купеческая олигархия","Наследственное княжество","Феодальное княжество","Феодальное княжество","Земледельческая община","Хутор","Феодальное княжество","Земледельческая община"],"g":[12,9,9,8,16,17,13,18,18,16],"st":"Конфедерация","sn":"Союз культа Реки (новый)","sh":0.18,"bs":0.06,"gi":0.48,"w":27,"q":7,"r":13,"k":93,"x":123,"t":818,"se":29,"co":7,"as":0,"f":1,"dy":3,"pl":1,"pd":7,"mar":350,"bo":14,"tk":0.33,"e":["смута","эпоха войн","время веры и законов","смута","время веры и законов","смута","эпоха торговли","смута","эпоха торговли","эпоха торговли"]},{"s":753305,"p":[251,217,274,260,238,256,287,379,437,502],"c":[0.42,0.51,0.52,0.53,0.44,0.45,0.49,0.47,0.41,0.47],"b":[0.58,0.68,0.55,0.47,0.53,0.72,0.69,0.68,0.69,0.59],"d":["Вольная торговая община","Наследственное княжество","Наследственное княжество","Наследственное княжество","Феодальное княжество","Феодальное княжество","Феодальное княжество","Торговая республика","Торговая республика","Земледельческая община"],"g":[19,19,16,15,24,17,14,16,13,12],"st":"Город-государство","sn":"Город Тубо","sh":0.16,"bs":0.16,"gi":0.43,"w":24,"q":7,"r":14,"k":85,"x":125,"t":1170,"se":27,"co":0,"as":1,"f":1,"dy":2,"pl":3,"pd":63,"mar":474,"bo":0,"tk":0.34,"e":["эпоха торговли","эпоха торговли","время веры и законов","смута","эпоха торговли","эпоха торговли","время веры и законов","эпоха торговли","эпоха торговли","смута"]},{"s":761224,"p":[231,172,197,263,305,331,291,246,206,219],"c":[0.38,0.35,0.35,0.38,0.41,0.42,0.44,0.41,0.42,0.48],"b":[0.64,0.55,0.75,0.6,0.58,0.73,0.51,0.5,0.68,0.47],"d":["Хутор","Вечевая республика","Торговая республика","Вечевая республика","Вечевая республика","Торговая республика","Земледельческая община","Хутор","Хутор","Хутор"],"g":[22,12,8,11,11,13,18,22,18,18],"st":null,"sn":null,"sh":0,"bs":0.05,"gi":0.55,"w":16,"q":3,"r":14,"k":103,"x":85,"t":1112,"se":22,"co":4,"as":0,"f":1,"dy":3,"pl":2,"pd":38,"mar":446,"bo":124,"tk":0.3,"e":["эпоха торговли","эпоха торговли","эпоха торговли","смута","время веры и законов","эпоха торговли","смута","эпоха торговли","эпоха торговли","смута"]},{"s":769143,"p":[173,159,198,247,263,273,338,333,240,231],"c":[0.41,0.48,0.42,0.54,0.46,0.42,0.53,0.46,0.45,0.48],"b":[0.51,0.47,0.65,0.75,0.76,0.69,0.74,0.7,0.6,0.53],"d":["Хутор","Феодальное княжество","Хутор","Наследственное княжество","Вольная торговая община","Земельная знать","Феодальное княжество","Вольная торговая община","Феодальное княжество","Хутор"],"g":[18,15,18,12,17,21,16,20,18,20],"st":null,"sn":null,"sh":0,"bs":0.09,"gi":0.51,"w":17,"q":6,"r":24,"k":94,"x":150,"t":1420,"se":32,"co":5,"as":0,"f":2,"dy":4,"pl":1,"pd":39,"mar":436,"bo":3,"tk":0.36,"e":["эпоха торговли","время веры и законов","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","время веры и законов","эпоха торговли","время веры и законов","эпоха торговли"]},{"s":777062,"p":[207,174,232,271,293,345,394,425,475,476],"c":[0.41,0.53,0.49,0.5,0.49,0.46,0.42,0.4,0.45,0.4],"b":[0.56,0.67,0.62,0.52,0.6,0.58,0.49,0.53,0.45,0.63],"d":["Хутор","Наследственное княжество","Земледельческая община","Феодальное княжество","Вечевая республика","Феодальное княжество","Держава данников","Вечевая республика","Теократия","Теократия"],"g":[18,13,13,19,19,16,19,20,18,13],"st":"Город-государство","sn":"Город Мэви","sh":0.17,"bs":0.17,"gi":0.32,"w":18,"q":6,"r":14,"k":102,"x":110,"t":887,"se":20,"co":5,"as":1,"f":2,"dy":1,"pl":1,"pd":57,"mar":518,"bo":3,"tk":0.38,"e":["смута","смута","время веры и законов","эпоха торговли","эпоха торговли","эпоха торговли","эпоха торговли","смута","эпоха торговли","эпоха торговли"]},{"s":784981,"p":[181,127,151,176,208,235,231,265,257,308],"c":[0.4,0.54,0.43,0.46,0.49,0.38,0.38,0.35,0.38,0.44],"b":[0.6,0.73,0.54,0.63,0.61,0.52,0.59,0.44,0.58,0.56],"d":["Хутор","Наследственное княжество","Земледельческая община","Наследственное княжество","Феодальное княжество","Хутор","Вечевая республика","Вечевая республика","Вечевая республика","Вечевая республика"],"g":[17,12,14,12,10,19,15,14,13,13],"st":"Город-государство","sn":"Город Зоролка","sh":0.15,"bs":0.15,"gi":0.46,"w":14,"q":3,"r":12,"k":79,"x":101,"t":782,"se":23,"co":4,"as":1,"f":2,"dy":1,"pl":2,"pd":19,"mar":374,"bo":30,"tk":0.25,"e":["эпоха торговли","время веры и законов","смута","время веры и законов","эпоха торговли","эпоха торговли","эпоха торговли","смута","эпоха торговли","время веры и законов"]}];
 let ATLAS = ATLAS0;
@@ -16134,24 +17226,33 @@ cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId);
 });
 cv.addEventListener('pointermove', e => {
-  if (mapDrag?.id !== e.pointerId) return;
+  if (mapDrag?.id !== e.pointerId) {
+    if (typeof handle2DWayHover === 'function') handle2DWayHover(e);
+    return;
+  }
   const dx = e.clientX - mapDrag.x, dy = e.clientY - mapDrag.y;
   if (Math.hypot(dx, dy) < 5 && !mapDrag.moved) return;
   mapDrag.moved = true; follow = false;
+  if (typeof hideWayTip === 'function') hideWayTip(true);
   const scale = cv.width / Math.max(1, cv.clientWidth) / T.k, half = 500 / vt.z;
   vt.x = Math.max(half, Math.min(1000 - half, mapDrag.vx - dx * scale));
   vt.y = Math.max(half, Math.min(1000 - half, mapDrag.vy - dy * scale));
 });
+cv.addEventListener('pointerleave', () => { if (typeof scheduleHideWayTip === 'function') scheduleHideWayTip(); });
 cv.addEventListener('pointercancel', () => { mapDrag = null; });
 cv.addEventListener('pointerup', e => {
   if (mapDrag?.id !== e.pointerId) return;
   const moved = mapDrag.moved; mapDrag = null;
   if (moved) return;
-  if (effectiveMode === 'centuries') return;
   const r = cv.getBoundingClientRect(), dx = cv.width / r.width;
   const x = ((e.clientX - r.left) * dx - T.ox) / T.k, y = ((e.clientY - r.top) * dx - T.oy) / T.k;
   let best = null, bd = 32 / view.z;
-  for (const a of S.agents) { const d = D.get(a.id); if (!d) continue; const dd = Math.hypot(d.x - x, d.y - y); if (dd < bd) { bd = dd; best = a; } }
+  if (effectiveMode !== 'centuries') {
+    for (const a of S.agents) { const d = D.get(a.id); if (!d) continue; const dd = Math.hypot(d.x - x, d.y - y); if (dd < bd) { bd = dd; best = a; } }
+  }
+  if (!best && typeof handle2DWayClick === 'function' && handle2DWayClick(x, y, e.clientX, e.clientY)) return;
+  if (typeof hideWayTip === 'function') hideWayTip(true);
+  if (effectiveMode === 'centuries') return;
   sel = best ? best.id : null;
   followVillage = directed = null;
   if (!sel) $('card').innerHTML = EMPTY;
@@ -16303,6 +17404,7 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
     else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') toggleClean();
     else if (e.key === 'Escape') {
       if (document.body.classList.contains('clean-hud')) toggleClean();
+      else if ($('wayTip') && !$('wayTip').hidden) hideWayTip(true);
       else if ($('indPop') && !$('indPop').hidden) $('indPopX')?.click();
       else if (!$('vhist').hidden) $('vhistx')?.click();
       else if (!$('focus').hidden) closeFocus();

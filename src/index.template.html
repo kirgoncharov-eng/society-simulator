@@ -137,12 +137,59 @@ body.flat #cv:active{cursor:grabbing}
 .v3lab{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
 .v3lab[hidden]{display:none}
 .v3lab span{position:absolute;transform:translate(-50%,-100%);font:600 12.5px/1.2 "Source Serif 4",Georgia,serif;color:var(--ink);text-shadow:0 1px 4px #060d16,0 0 6px #060d16;white-space:nowrap;text-align:center}
+:root[data-theme=light] .v3lab span{text-shadow:0 1px 3px rgba(246,241,230,.96),0 0 6px rgba(246,241,230,.96)}
 .v3lab span small{display:block;font:400 11.5px Inter,system-ui,sans-serif;color:var(--muted)}
 .v3lab .l3landing{background:var(--card-bg);border:1px solid var(--brass-line-hi);border-radius:8px;padding:3px 8px;text-shadow:none}
 .v3lab .l3s{font:600 18px/1.1 "Source Serif 4",Georgia,serif;color:var(--brass-hi)}
 .v3lab .l3 small.sick{color:#98c47a;font-weight:600}
+.v3lab .l3way{display:inline-flex;align-items:center;gap:4px;font:400 11px/1.15 Inter,system-ui,sans-serif;color:rgba(245,238,226,.9);letter-spacing:.01em;transform-origin:center center}
+:root[data-theme=light] .v3lab .l3way{color:rgba(29,33,31,.9)}
+.v3lab .l3way-tribute{color:rgba(158,176,196,.72);font-size:10.5px}
+:root[data-theme=light] .v3lab .l3way-tribute{color:rgba(91,97,93,.76)}
+.v3lab .l3way-pilgrim{color:#f1d38a}
+:root[data-theme=light] .v3lab .l3way-pilgrim{color:#7c5610}
+.v3lab .l3way-paved{font:600 11.5px/1.15 "Source Serif 4",Georgia,serif;color:#f5dda0}
+:root[data-theme=light] .v3lab .l3way-paved{color:#5a3f10}
+.v3lab .l3way-robber{font:600 11.5px/1.15 Inter,system-ui,sans-serif;color:#ff7e72}
+:root[data-theme=light] .v3lab .l3way-robber{color:#b5231b}
+.v3lab .l3way svg{width:11px;height:11px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.6}
 .v3msg{position:absolute;left:50%;top:16px;transform:translateX(-50%);z-index:4;margin:0;background:var(--card-bg);border:1px solid var(--brass-line);padding:7px 14px;border-radius:10px;font-size:13px;max-width:calc(100% - 24px);box-shadow:var(--shadow)}
 .v3msg[hidden]{display:none}
+
+/* Л6: Road hover / pin inspector card & chronicle/lore badges */
+.way-tip{
+  position:absolute;z-index:25;width:min(316px,calc(100% - 24px));
+  padding:11px 13px 12px;border-radius:12px;
+  background:var(--card-bg);color:var(--ink);
+  border:1px solid var(--brass-line-hi);border-left:3.5px solid var(--brass);
+  box-shadow:var(--shadow),var(--frame-inset);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  font:400 12.5px/1.44 Inter,system-ui,sans-serif;
+}
+.way-tip[hidden]{display:none}
+.way-tip[data-kind=robber]{border-left-color:var(--red)}
+.way-tip[data-kind=paved]{border-left-color:#c9b896}
+.way-tip[data-kind=pilgrim]{border-left-color:#e8c468}
+.way-tip[data-kind=tribute]{border-left-color:var(--muted)}
+.way-tip-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:4px}
+.way-tip-title{font:600 15px/1.22 "Source Serif 4",Georgia,serif;color:var(--ink);margin:0;display:flex;align-items:center;gap:5px}
+.way-tip-title svg{width:14px;height:14px;flex-shrink:0;stroke:var(--brass-hi);fill:none;stroke-width:1.6}
+.way-tip-x{min-height:24px;width:24px;padding:0;border:0;background:transparent;color:var(--muted);font-size:16px;line-height:1;border-radius:6px;flex-shrink:0}
+.way-tip-x:hover{background:var(--hover);color:var(--ink)}
+.way-tip p{margin:4px 0 0;color:var(--muted)}
+.way-tip p b{color:var(--ink);font-weight:600}
+.way-tip .way-acts{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}
+.way-tip .way-other{margin-top:7px;padding-top:6px;border-top:1px solid var(--brass-line);font-size:11.5px;color:var(--muted)}
+.way-tip .way-other button{margin:3px 4px 0 0}
+.way-tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;border:1px solid var(--brass-line);background:var(--soft);color:var(--ink);vertical-align:middle}
+.way-tag.is-paved{border-color:rgba(218,195,146,.65);color:var(--brass-hi)}
+.way-tag.is-robber{border-color:rgba(229,97,86,.6);background:rgba(229,97,86,.14);color:var(--red)}
+.way-tag.is-pilgrim{border-color:rgba(232,196,104,.55);color:var(--brass-hi)}
+.way-tag.is-tribute{color:var(--muted)}
+.way-tag svg,.way-ico-inline{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;vertical-align:-2px}
+.ev-road-badge{display:inline-flex;align-items:center;margin-right:4px;color:var(--brass);vertical-align:-2px}
+.ev-road-badge.is-robber{color:var(--red)}
+.ev-road-ico{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
 /* Breaking event ticker */
 .hud.tick{
@@ -799,6 +846,7 @@ body.exp .solo,body.atl .solo{display:none !important}
       <div id="v3lab" class="v3lab" hidden></div>
       <p id="v3msg" class="v3msg" hidden></p>
       <div id="nightShade" hidden aria-hidden="true"></div>
+      <div class="way-tip" id="wayTip" hidden role="dialog" aria-label="Сведения о дороге"></div>
       <button class="hud tick" id="ticker" hidden></button>
     </div>
     <div class="cardbox" id="cardbox">
