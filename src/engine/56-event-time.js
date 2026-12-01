@@ -10,7 +10,7 @@ const EVENT_HOUR = {
   ransom: ['h', 11, 2], revenge: ['s', 1.5, 1.5], conflict: ['h', 10, 3], border: ['h', 10, 3],
   // the assembly and the court: in the morning, once the cattle is out
   law: ['r', 2.5, 1], gov: ['r', 2.5, 1], land: ['r', 2.5, 1], debt: ['r', 2.5, 1], case: ['r', 3, 1], reform: ['r', 3, 1.5],
-  tax: ['r', 3, 1.5], money: ['h', 11, 2], succession: ['h', 13, 1], regime: ['h', 12, 2], state: ['h', 12, 2], alliance: ['h', 12, 2],
+  tax: ['r', 3, 1.5], theft: ['s', 2, 2], money: ['h', 11, 2], succession: ['h', 13, 1], regime: ['h', 12, 2], state: ['h', 12, 2], alliance: ['h', 12, 2],
   merge: ['h', 12, 2], crisis: ['h', 10, 2], collapse: ['h', 12, 3], faith: ['r', 0.5, 1],
   // leaving and arriving: people set out at dawn and arrive by midday
   quit: ['r', 0.5, 1], exile: ['r', 1, 1], exodus: ['r', 0.5, 1], emigr: ['r', 0.5, 1], schism: ['r', 0.5, 1], colony: ['r', 0.5, 1],
@@ -55,7 +55,7 @@ function monthDays(S) {
   if (d === 6) families(S);
   if (d === 12) plagueMonth(S);
   if (d === 18) { affairsMonth(S); gossipMonth(S); goalsMonth(S); }
-  if (d === 24) { relations(S); tradeMonth(S); warMonth(S); marketWatch(S); }
+  if (d === 24) { relations(S); tradeMonth(S); warMonth(S); marketWatch(S); waysMonth(S); }
 }
 
 /* ---------- how long things take (Ч4): measured in the world, compared in the audit with real references ---------- */
