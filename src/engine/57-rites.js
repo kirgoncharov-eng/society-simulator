@@ -69,6 +69,7 @@ function harvestFeast(S, g) {
     g.fests = (g.fests || 0) + 1;
     const beer = beerAt(S, g, mem, 'feast', host ? L : null); // Б3а
     const mead = meadAt(S, g, mem, host ? L : null); // Б3б
+    gamesAt(S, g, mem); // Б5: the games at the feast
     const text = host ? `Праздник урожая в «${g.name}»: ${L.name} ${fem(L, 'угощает', 'угощает')} всю деревню` : `Праздник урожая в «${g.name}»`;
     const ex = { rite: 'feast', host: host ? L.id : undefined, why: sent([host ? `${L.name} ${fem(L, 'выставляет', 'выставляет')} на пир своё зерно, и слава ${fem(L, 'его', 'её')} растёт` : `запасов хватает до весны, и деревня собирается на пир`, 'соседи сидят за одним столом, и обиды до весны забываются']), who: host ? [L.id] : [], gs: [g.id] };
     if (beer) ex.why = (ex.why ? ex.why.replace(/\.$/, '; ') : '') + (beer === true ? 'пиво сварили из своего зерна' : `пиво варит ${beer.name}`) + '.';

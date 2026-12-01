@@ -338,7 +338,8 @@ function lifecycle(S) {
           roll < (0.004 + 0.0013 * Math.exp((a.age - 25) / 11)) / 360 *
             (a.energy < 0.3 ? 1.5 : 1) *
             (winter ? (a.group && (gq?.cloth || 0) >= (gq?.members.length || 0) * 0.5 ? 1.05 : 1.25) : 0.9) *
-            (1 + 1.6 * dirty) * (1 + (a.shel ? 0.6 * (gq?.hearthSmoke || 0) : 0) + (winter ? 0.38 * (1 - heat) : 0))) dead.push([a, 'sick']);
+            (1 + 1.6 * dirty) * (1 + (a.shel ? 0.6 * (gq?.hearthSmoke || 0) : 0) + (winter ? 0.38 * (1 - heat) : 0)) *
+            (gq?.bath ? 0.92 : 1)) dead.push([a, 'sick']); // Б5: the bathhouse
     }
   }
   for (const [a, why] of dead) removeAgent(S, a, why);

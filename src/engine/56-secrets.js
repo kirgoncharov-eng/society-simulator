@@ -38,7 +38,7 @@ function gossipMonth(S) {
     for (const kid of ev.know.slice()) {
       const k = S._a.get(kid); if (!k || ev.guilty.includes(kid)) continue;
       const hate = guilty.some(g => bondW(k, g) < 0), love = guilty.some(g => bondW(k, g) > 0.3 || kin(k, g));
-      const talk = (0.03 + 0.06 * (1 - k.coop)) * (hate ? 2.5 : 1) * (love ? 0.3 : 1) * (tavernOf(S._g.get(k.group)) ? 1.6 : 1); // Б3б: news travels in the tavern
+      const talk = (0.03 + 0.06 * (1 - k.coop)) * (hate ? 2.5 : 1) * (love ? 0.3 : 1) * (tavernOf(S._g.get(k.group)) ? 1.6 : 1) * (spinningBee(S, S._g.get(k.group)) ? 1.3 : 1); // Б3б: news travels in the tavern; Б5: and at the winter evenings
       for (const l of listeners(S, k)) {
         if (knows(ev, l) || ev.guilty.includes(l.id) || rnd(S) > talk) continue;
         if (!learn(S, ev, l, k)) continue;
