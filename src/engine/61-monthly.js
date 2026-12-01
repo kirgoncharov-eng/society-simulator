@@ -254,6 +254,7 @@ function groupMonth(S, g) {
   herdsMonth(S, g); // Б2: whose the herd is
   woodlandMonth(S, g); // Л3: bans, poaching, cutting across the border, leaving for the forest
   millMonth(S, g); // Б3б: the mill's toll, the tavern, honey
+  fortMonth(S, g); // Б6: tributaries build the lord's castle
   if (S.tick % 360 < 30) fieldsYear(S, g); // Л2: ash runs out, stumps rot
   if (g.home && n <= 5 && g.treasury < n * 1.5 && mem.filter(m => m.wealth < 0).length >= Math.min(2, n - 1)) g.hungryM = (g.hungryM || 0) + 1; else if (g.hungryM) g.hungryM = Math.max(0, g.hungryM - 1);
   const dry0 = g.home && n <= 8 && (g.thirst || 0) >= 4;
@@ -408,7 +409,7 @@ function coup(S, g, L, ch, sup, cur, why) {
     cev = log(S, 'coup', `Переворот в «${g.name}»: ${ch.name} свергает ${nameCase(L, 'accusative')}. Свергнутый уводит ${loyal.length} ${one(loyal.length) ? 'верного' : 'верных'} и основывает «${ng.name}»`, ch.x, ch.y, g.hue, { why, sides: 1, who: [ch.id, L.id, ...sup.map(m => m.id)], gs: [g.id, ng.id], causes: causes0.length ? causes0 : undefined });
   } else cev = log(S, 'coup', `Переворот в «${g.name}»: ${ch.name} свергает ${nameCase(L, 'accusative')}`, ch.x, ch.y, g.hue, { why, sides: 1, who: [ch.id, L.id, ...sup.map(m => m.id)], gs: [g.id], causes: causes0.length ? causes0 : undefined });
   // the deposed, his grown children and the usurper's chronicle and ties point to the coup
-  const id = cev.id; powerEvent(S, g, id);
+  const id = cev.id; powerEvent(S, g, id); fortCoup(S, g, id); // Б6
   memPower(S, g, { ev: id, tone: 'grief', w: 0.7, what: `переворот, когда ${ch.name} ${fem(ch, 'сверг', 'свергла')} ${nameCase(L, 'accusative')}`, hero: L.id, lin: L.lin });
   mythRewrite(S, g, L, ch, id);
   refBond(S, L, ch, id); refLast(S, ch, 'coup', id); refLast(S, L, 'deposed', id); refLast(S, ch, 'leader', id);

@@ -13,7 +13,8 @@ function fightPow(m, g) { return m.skill * (0.3 + m.energy) * (1 + 0.5 * toolCov
 function defence(S, g, approach) {
   let p = 0;
   for (const id of g.members) { const m = S._a.get(id); if (!m || m.car || m.war) continue; if (Math.hypot(m.x - g.home.x, m.y - g.home.y) > 160) continue; p += fightPow(m, g) * (m.job === 'guard' ? 1 : 0.45); }
-  return p * (wallCover(g, approach) ? 1.35 : 1);
+  const cov = wallCover(g, approach);
+  return p * (cov ? 1.35 : 1) * fortDefence(S, g, cov); // Б6: tower, rampart, castle
 }
 function warTarget(S, a) {
   const w = S.wars.find(x => x.id === a.war);
@@ -119,7 +120,9 @@ function battle(S, w, A, B, band) {
   const defenders = near.filter(m => m.job === 'guard').concat(near.filter(m => m.job !== 'guard').sort((p, q) => Math.hypot(p.x - B.home.x, p.y - B.home.y) - Math.hypot(q.x - B.home.x, q.y - B.home.y)).slice(0, 8));
   // most clashes are skirmishes: a few wounded, 0-2 dead; a rout with heavy losses is rare and needs a clear edge
   const edge = win ? pa / Math.max(0.1, pd) : pd / Math.max(0.1, pa), rout = rnd(S) < clamp((edge - 1.2) * 0.12, 0, 0.3);
-  const lossA = win ? (rout ? 0.06 : 0.045) : (rout ? 0.28 : 0.16), lossB = win ? (rout ? 0.26 : 0.14) : (rout ? 0.06 : 0.045);
+  // Б6: where a hillfort shelters the village, its people and stores go up there: fewer dead, less loot
+  const refuge = win ? refugeFor(S, B) : null; if (refuge) fortStats(S).refuge++;
+  const lossA = win ? (rout ? 0.06 : 0.045) : (rout ? 0.28 : 0.16), lossB = (win ? (rout ? 0.26 : 0.14) : (rout ? 0.06 : 0.045)) * (refuge ? 0.5 : 1);
   const deadA = band.filter(() => rnd(S) < lossA), deadB = defenders.filter(m => m.role !== 'leader' || rnd(S) < 0.5).filter(() => rnd(S) < lossB);
   const hurt = band.concat(defenders).filter(m => !deadA.includes(m) && !deadB.includes(m) && rnd(S) < (rout ? 0.15 : 0.08));
   for (const m of hurt) { m.energy = Math.max(0.1, m.energy - 0.25); if (rnd(S) < 0.5) bio(S, m, 'wounded', `${m.sex === 'f' ? 'Ранена' : 'Ранен'} в битве у «${B.name}»`); }
@@ -129,7 +132,7 @@ function battle(S, w, A, B, band) {
   let text, why, conquer = false;
   const ratio = pa / Math.max(0.1, pd);
   if (win) {
-    const food = B.treasury * (rout ? 0.5 : 0.35), tools = (B.tools || 0) * (rout ? 0.45 : 0.3), wood = (B.wood || 0) * 0.3;
+    const food = B.treasury * (rout ? 0.5 : 0.35) * (refuge ? 0.5 : 1), tools = (B.tools || 0) * (rout ? 0.45 : 0.3) * (refuge ? 0.5 : 1), wood = (B.wood || 0) * 0.3;
     B.treasury -= food; B.tools -= tools; B.wood -= wood; A.treasury += food; A.tools += tools; A.wood += wood;
     let burnt = 0;
     if (B.houses.length > 1 && rnd(S) < (rout ? 0.7 : 0.3)) { const hh = B.houses.pop(); burnt = 1; B.burnedAt = S.tick; S.ruins.push({ name: B.name, t: S.tick, x: hh.x, y: hh.y, houses: [{ ...hh, ruined: true, rotted: false, ruinT: S.tick, ruin: 'burnt' }], fields: [], cause: 'burnt' }); }
@@ -184,7 +187,8 @@ function tribute(S, g) {
   const lord = S._g.get(g.lord);
   if (!lord || !lord.home) { g.lord = null; return; }
   if (!g.home) return; // a daughter village still on its way pays once it has settled
-  const rate = Math.min(g.tribRate || 0.02, 0.02), f = g.treasury * rate, t = (g.tools || 0) * rate * 0.8;
+  // Б6: a castle takes more
+  const rate = Math.min(g.tribRate || 0.02, fortOf(lord, 'castle') ? 0.026 : 0.02), f = g.treasury * rate, t = (g.tools || 0) * rate * 0.8;
   g.treasury -= f; g.tools -= t; lord.treasury += f; lord.tools += t;
   const LL = S._a.get(lord.leader), LG = S._a.get(g.leader);
   if (LL) LL.status += 0.3;
@@ -200,6 +204,7 @@ function tribute(S, g) {
     S.hostility[key(g.id, lord.id)] = 1.2;
     const wc = weak === 'new' && lord.powerEv && eventById(S, lord.powerEv) ? lord.powerEv : weak === 'lost' && lord.lostEv && eventById(S, lord.lostEv) ? lord.lostEv : null;
     const rve = log(S, 'revolt', `«${g.name}» сбрасывает власть «${lord.name}» и перестаёт платить дань`, g.home.x, g.home.y, g.hue, { why: sent([mine > theirs * 1.1 ? `данник окреп: его оборона ${mine.toFixed(1)} против ${theirs.toFixed(1)} у хозяина` : '', weak === 'new' ? `в «${lord.name}» только что сменилась власть` : weak === 'lost' ? `«${lord.name}» недавно проиграл войну` : weak === 'legit' ? `власть в «${lord.name}» шатается` : '', busy ? `«${lord.name}» увяз в другой войне` : '', LG && LG.ambition > 0.7 ? `${LG.name} ${word('ambition', LG.ambition, LG)}` : '', 'годы дани копили обиду']), who: [LG && LG.id, LL && LL.id].filter(Boolean), gs: [g.id, lord.id], causes: wc ? [wc] : undefined });
+    fortRevolt(S, g, lord, rve.id); // Б6: those who raised the castle may storm it
     instMark(S, g, rve.id); instMark(S, lord, rve.id);
   }
 }

@@ -91,6 +91,7 @@ function finishSite(S, g) {
   if (YARD_WORKS.has(st.kind)) { yardFinish(S, g, st); return; }
   if (st.kind === 'clear') { clearFinish(S, g, st); return; } // Л2
   if (MILL_WORKS.has(st.kind)) { millFinish(S, g, st); return; } // Б3б
+  if (FORT_WORKS.has(st.kind)) { fortFinish(S, g, st); return; } // Б6
   if (st.kind === 'house') {
     g.houses.push({ ...placedSite(st), built: S.tick, ...(st.plotPlan ? { plotPlan: st.plotPlan } : {}), ...(st.earth ? { earth: true } : {}) });
     yardFinish(S, g, st);
