@@ -95,7 +95,7 @@ function genTerrain(S) {
   S.river = pts;
   S.riverSrc = pts ? source : null;
 
-  const tiles = [], wood = [];
+  const tiles = [], wood = [], relief = [];
   const hillLevel = type === 'rocky' ? 0.59 : 0.66;
   const forestLevel = type === 'wooded' ? 0.45 : type === 'rocky' ? 0.61 : 0.57;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -116,6 +116,7 @@ function genTerrain(S) {
     else if (type === 'marsh' && el < 0.55 && mo > 0.51) tile = 'm';
     else if (mo > forestLevel && dr > 45) tile = 'f';
     else if ((dr < 110 && el < 0.62) || el < 0.38) tile = 'r';
+    relief.push(Math.round(el * 1000));
     tiles.push(tile);
     wood.push(tile === 'f' ? 60 : 0);
   }
@@ -129,4 +130,5 @@ function genTerrain(S) {
   }
   S.ter = tiles.join('');
   S.wood = wood;
+  S.relief = relief;
 }

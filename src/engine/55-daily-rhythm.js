@@ -53,24 +53,17 @@ function walkingRoute(S, a, x0, y0, x1, y1) {
   if (saved && saved.nav === S.navV && saved.wall === S.wallV &&
       saved.x0 === x0 && saved.y0 === y0 && saved.x1 === x1 && saved.y1 === y1) return saved.route;
 
-  const c0 = cellAt(x0, y0), c1 = cellAt(x1, y1);
-  const cells = getPath(S, c0, c1);
-  let route = null;
-  if (cells && navigationCosts(S)[c0]) {
-    const start = { x: x0, y: y0 }, end = { x: x1, y: y1 };
-    const points = [start, ...cells.slice(1, -1).map(cellCenter), end];
-    const walls = wallCells(S);
-    let length = 0;
-    const distances = [0];
-    for (let i = 1; i < points.length; i++) {
-      if (walls.length && wallBetween(walls, points[i - 1], points[i])) {
-        length = -1;
-        break;
-      }
-      length += moveDistance(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
-      distances.push(length);
-    }
-    if (length >= 0) route = { points, distances, length };
+  let shared = S._walkRoutes;
+  if (!shared || shared.nav !== S.navV || shared.wall !== S.wallV) {
+    shared = S._walkRoutes = { nav: S.navV, wall: S.wallV, routes: new Map() };
+  }
+  const key = x0 + ',' + y0 + ',' + x1 + ',' + y1;
+  let route = shared.routes.get(key);
+  if (route === undefined) {
+    const points = walkPoints(S, { x: x0, y: y0 }, { x: x1, y: y1 });
+    route = points && measureWalk(S, points);
+    if (shared.routes.size >= 4096) shared.routes.clear();
+    shared.routes.set(key, route);
   }
   a._walkRoute = { nav: S.navV, wall: S.wallV, x0, y0, x1, y1, route };
   return route;
@@ -95,32 +88,23 @@ function positionOnRoute(route, distance, position) {
   position.y = points[i - 1].y + f * (points[i].y - points[i - 1].y);
 }
 
-function followRoute(S, a, route, distance, reverse, wear, fordRisk, loaded) {
-  const { points, distances, length } = route;
-  const edge = reverse ? points.length - 1 : 0, direction = reverse ? -1 : 1;
-  if (!reverse) positionOnRoute(route, Math.min(distance, length), a);
-  let previous = cellAt(points[edge].x, points[edge].y);
-  for (let i = edge + direction; i >= 0 && i < points.length; i += direction) {
-    const partial = Math.abs(distances[i] - distances[edge]) > distance;
-    if (partial && reverse) break;
-    const p = partial ? a : points[i], cell = cellAt(p.x, p.y);
-    if (partial && previous === cell) break;
-    if (previous === cell) continue;
-    S.wear[cell] += wear;
-    if (S.ter[cell] === 'w' && !S.bridge[cell] && (S.ter[previous] !== 'w' || S.bridge[previous])) {
-      const g = S._groupsById[a.group];
-      if (g) g.cross = (g.cross || 0) + 1;
-      if (rnd(S) < fordRisk * (loaded ? 3 : 1) * (a.age > 55 ? 1.5 : 1)) {
-        a.x = p.x;
-        a.y = p.y;
-        (S._drown || (S._drown = [])).push(a);
-        return false;
-      }
-    }
-    previous = cell;
-    if (partial) break;
+function followRoute(S, a, route, distance, reverse, wear, fordRisk, loaded, purpose) {
+  let traveled = distance, safe = true;
+  const crossings = reverse ? route.backCrossings : route.crossings;
+  for (const f of crossings) {
+    if (f >= distance) break;
+    const g = S._groupsById[a.group];
+    if (g) g.cross = (g.cross || 0) + 1;
+    if (rnd(S) >= fordRisk * (loaded ? 3 : 1) * (a.age > 55 ? 1.5 : 1)) continue;
+    traveled = f;
+    positionOnRoute(route, reverse ? route.length - traveled : traveled, a);
+    (S._drown || (S._drown = [])).push(a);
+    safe = false;
+    break;
   }
-  return true;
+  if (safe && !reverse) positionOnRoute(route, Math.min(distance, route.length), a);
+  if (wear && traveled > 0) leaveTracks(S, a, route, traveled, reverse, wear, purpose);
+  return safe;
 }
 
 function walkedNear(a, place, radius) {
@@ -152,11 +136,21 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
   a._travel = null;
 
   let distance = 0;
-  const wear = a.car ? 7 : a.war ? 3 : 1;
+  // Observe ordinary commutes on one of every three days, staggered by walker.
+  // Unusual journeys and wet crossings leave a trace on each day they occur.
+  const regular = local && route && !route.crossings.length;
+  const wear = regular ? ((S.tick + a.id) % 3 === 0 ? 3 : 0) : a.car ? 7 : a.war ? 3 : 1;
   if (!a._workBlocked) {
     distance = local ? route.length : Math.min(route.length, trip ? LONG_WALK : CAMP_WALK, (finish - start) * speed);
-    const safe = followRoute(S, a, route, distance, false, wear, fordRisk, laden);
-    if (safe && local) followRoute(S, a, route, distance, true, wear, fordRisk, carryBack);
+    const purpose = trailPurpose(a, trip);
+    let safe = true;
+    if (local && !route.crossings.length) {
+      positionOnRoute(route, distance, a);
+      if (wear && distance) leaveTracks(S, a, route, distance, false, wear, purpose, 2);
+    } else {
+      safe = followRoute(S, a, route, distance, false, wear, fordRisk, laden, purpose);
+      if (safe && local) followRoute(S, a, route, distance, true, wear, fordRisk, carryBack, purpose);
+    }
     if (safe && distance === route.length) {
       if (trip === 'relocation') delete a.relocation;
       if (trip === 'escape') delete a.escape;
@@ -173,7 +167,7 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
       home: house && !house.ruined ? house.id : null,
       origin: { x: originX, y: originY },
       destination: { x: a.x, y: a.y },
-      route: distance > 0 ? route : null,
+      route: distance > 0 ? { points: route.points, distances: route.distances, length: route.length } : null,
       distance, depart: start, arrive: start + Math.ceil(distance / speed),
       leave: local && distance > 0 ? finish - backMinutes : null,
       finish,
