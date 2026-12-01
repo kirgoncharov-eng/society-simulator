@@ -89,6 +89,7 @@ function finishSite(S, g) {
   if (st.started !== undefined) durNote(S, 'build_' + st.kind, S.tick - st.started);
   if (st.kind === 'upkeep') { finishUpkeep(S, g, st); return; }
   if (YARD_WORKS.has(st.kind)) { yardFinish(S, g, st); return; }
+  if (st.kind === 'clear') { clearFinish(S, g, st); return; } // Л2
   if (st.kind === 'house') {
     g.houses.push({ ...placedSite(st), built: S.tick, ...(st.plotPlan ? { plotPlan: st.plotPlan } : {}), ...(st.earth ? { earth: true } : {}) });
     yardFinish(S, g, st);
