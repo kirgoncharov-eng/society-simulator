@@ -2,7 +2,6 @@ function yearly(S) {
   archiveGC(S);
   customsYear(S);
   droughtYear(S);
-  roadsYear(S);
   for (const g of S.groups) { g.cross12 = g.cross || 0; g.cross = 0; }
   for (const a of S.agents) ageTemper(S, a);
   roomYear(S);
@@ -29,6 +28,7 @@ function yearly(S) {
   cultureYear(S);
   faithYear(S);
   faithMoves(S);
+  waysYear(S); // Л6: the roads people take and their names
   for (const g of S.groups) if (g.home && !g.dead) heroCults(S, g);
   if (S.tick % 3600 === 0) era(S);
 }
@@ -103,7 +103,9 @@ function shock(S, kind) {
   }
 }
 
-function serialize(S) { return JSON.stringify(S, (k, v) => k[0] === '_' ? undefined : v); }
+function serialize(S) {
+  return JSON.stringify(S, (k, v) => k[0] === '_' ? undefined : k === 'trailGround' ? packTrailGround(v) : v);
+}
 function restore(str) {
   const S = JSON.parse(str); index(S);
   S.wind ||= newWind(S);
@@ -124,8 +126,13 @@ function restore(str) {
     initBuildings(g);
   }
   restoreBridgeBuildings(S);
+  if (S.trailGround) S.trailGround = unpackTrailGround(S.trailGround, S);
+  else {
+    trailsInit(S);
+    projectTrails(S, S.trails);
+  }
   return S;
 }
 
-return { MODEL, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 

@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm50', date: '2026-11-30', note: 'расчистка леса под поля и права на лес: подсека и росчисть, поле расчистившему, заказ и господский лес, священные рощи, споры за лес' };
+const MODEL = { v: 'm54', date: '2026-12-01', note: 'смысл дорог: торговые, паломничьи и даннические пути, имена по местам памяти, разбой, господская дорога' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -606,6 +606,40 @@ function chooseSite(S, g) {
   S.stats.sitesChosen = (S.stats.sitesChosen || 0) + 1; if (g.scoutErr > 8) S.stats.scoutErrors = (S.stats.scoutErrors || 0) + 1;
   if (o) S.stats['site_' + g.origin] = (S.stats['site_' + g.origin] || 0) + 1;
 }
+// A later boat on an island that already has villages: a small band asks to stay in a village rather than raise its own
+// (the way newcomers joined kin and countrymen, Anthony 1990 on migration streams). It goes where its own people,
+// homeland or faith already live and where a generous leader takes it in; a big band, or one nobody takes, settles apart.
+// Returns true if the band has joined a village.
+function boatJoin(S, g) {
+  const n = g.members.length;
+  if (g.home || !g.origin || S.tick < 360 * 2 || n > 10 || (g.joinTried || 0) > S.tick) return false;
+  g.joinTried = S.tick + 90;
+  const L = S._a.get(g.leader), faith = L && L.faith;
+  let best = null, bv = -1e9;
+  for (const o of S.groups) {
+    if (o === g || o.dead || !o.home || o.members.length < 6) continue;
+    const d = Math.hypot(o.home.x - g.cx, o.home.y - g.cy); if (d > 520 || (o.thirst || 0) > 2) continue;
+    if (o.room !== undefined && o.room < 0.25) continue;
+    if (o.treasury < o.members.length * 2) continue;
+    // exiles for their faith go only to those of their faith
+    if (g.origin === 'exiles' && faith && o.faith !== faith) continue;
+    const same = o.homeland === g.homeland ? 2 : 0, folk = o.people && L && peopleOfA(S, L) === o.people ? 1 : 0, kinFaith = faith && o.faith === faith ? 0.7 : 0;
+    const v = same + folk + kinFaith + Math.min(4, o.treasury / o.members.length) * 0.3 - d / 180 - Math.max(0, o.members.length - 35) * 0.05;
+    if (v > bv) { bv = v; best = o; }
+  }
+  if (!best || !reach(S, g.cx, g.cy, best.home.x, best.home.y)) return false;
+  const HL = S._a.get(best.leader); if (!HL) return false;
+  // a band of countrymen is taken in gladly; strangers less so; a big band would rather have its own
+  const own = best.homeland === g.homeland;
+  const p = (own ? 0.75 : 0.35 + 0.35 * HL.coop) * (n <= 7 ? 1 : 0.6) * (g.origin === 'colonists' ? 0.6 : 1);
+  if (rnd(S) > p) return false;
+  const why = sent([`на острове уже есть деревни, а их всего ${n}`, own ? `в «${best.name}» живут люди с той же родины` : faith && best.faith === faith ? 'там та же вера' : `${HL.name} ${fem(HL, 'готов', 'готова')} принять работников`, 'свою деревню поднимать долго и опасно']);
+  const ev = log(S, 'merge', `Пришельцы с лодки (${n} ${pl(n, 'человек', 'человека', 'человек')}) остаются в «${best.name}»`, g.cx, g.cy, best.hue, { why, who: [L && L.id, HL.id].filter(Boolean), gs: [g.id, best.id] }).id;
+  for (const m of g.members.map(id => S._a.get(id))) if (m) bio(S, m, 'move', `Просится в «${best.name}» и остаётся там`, ev);
+  S.stats.boatJoined = (S.stats.boatJoined || 0) + 1;
+  absorb(S, best, g, false);
+  return true;
+}
 function newWorld(seed, params, setup) {
   const S = {
     seed, rng: seed | 0, tick: 0, minute: 0, nextId: 1, flashId: 1, hueI: 0,
@@ -734,7 +768,7 @@ function dissolve(S, g, silent) {
   if (S.arch && S.arch[g.id]) S.arch[g.id].end = S.tick;
   if (g.home) {
     S.ruins = S.ruins || [];
-    S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built, kind }) => ({ x, y, angle, footprint, entrance, frontage, earth, built, kind: kind === 'workshop' || kind === 'granary' ? undefined : kind })), fields: g.fields.map(f => ({ x: f.x, y: f.y })), plan: g.plan || null, fortifications: g.fortifications });
+    S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built, kind }) => ({ x, y, angle, footprint, entrance, frontage, earth, built, ...(kind && kind !== 'workshop' && kind !== 'granary' ? { kind } : {}), rotted: true, ruinT: S.tick, ruin: 'left' }) /* no undefined keys: a reload would reorder them; a house left behind falls in, it is not burnt */), fields: g.fields.map(f => ({ x: f.x, y: f.y })), plan: g.plan || null, fortifications: g.fortifications });
     if (g.fortifications?.length) S.wallV = (S.wallV || 0) + 1;
     if (S.ruins.length > 14) S.ruins.shift();
     for (const f of g.fields) { delete S.occ[f.c]; abandonForestPlot(S, f.c); }
@@ -982,7 +1016,7 @@ function genTerrain(S) {
   S.river = pts;
   S.riverSrc = pts ? source : null;
 
-  const tiles = [], wood = [];
+  const tiles = [], wood = [], relief = [];
   const hillLevel = type === 'rocky' ? 0.59 : 0.66;
   const forestLevel = type === 'wooded' ? 0.45 : type === 'rocky' ? 0.61 : 0.57;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -1003,6 +1037,7 @@ function genTerrain(S) {
     else if (type === 'marsh' && el < 0.55 && mo > 0.51) tile = 'm';
     else if (mo > forestLevel && dr > 45) tile = 'f';
     else if ((dr < 110 && el < 0.62) || el < 0.38) tile = 'r';
+    relief.push(Math.round(el * 1000));
     tiles.push(tile);
     wood.push(tile === 'f' ? 60 : 0);
   }
@@ -1016,10 +1051,12 @@ function genTerrain(S) {
   }
   S.ter = tiles.join('');
   S.wood = wood;
+  S.relief = relief;
 }
 /* ---------- navigation: relief, river, fords, bridges, roads ---------- */
 function navInit(S) {
   S.ford = {}; S.bridge = {}; S.wear = new Array(N * N).fill(0); S.road = new Array(N * N).fill(0); S.navV = 1; S.roadV = 0; S.frozen = false;
+  trailsInit(S);
   for (const [lo, hi] of [[0.12, 0.3], [0.42, 0.58], [0.7, 0.88]]) {
     let best = -1, bw = 99;
     for (let t = 0; t < 12; t++) { const j = Math.floor((lo + (hi - lo) * rnd(S)) * N); let w = 0; for (let i = 0; i < N; i++) if (S.ter[j * N + i] === 'w') w++; if (w > 0 && w < bw) { bw = w; best = j; } }
@@ -1040,11 +1077,23 @@ function navInit(S) {
 function passCost(S, c) {
   const t = S.ter[c];
   if (t === 's') return 0;
-  if (t === 'w') { if (S.bridge[c]) return 0.9; if (S.frozen) return 2.4; if (S.ford[c]) return 3.6; return 0; }
+  if (t === 'w') {
+    if (S.bridge[c]) return 0.9;
+    if (S.ford[c]) {
+      if (S.frozen) return 5;
+      if (!fordFlood(S)) return 6;
+      const upstream = ((c / N | 0) + 0.5) * CS - S.riverSrc <= 115;
+      const shallow = S.ter[c - 1] !== 'w' && S.ter[c + 1] !== 'w';
+      return upstream && shallow ? 18 : 0;
+    }
+    return S.frozen ? 13 : 0;
+  }
   let k = t === 'h' ? 3 : t === 'f' ? 1.8 : t === 'b' ? 1.2 : t === 'm' ? 1.65 : 1;
-  const r = S.road[c]; if (r === 2) k *= 0.5; else if (r === 1) k *= 0.72;
+  const r = S.trailGuides[c]?.[2] || 0;
+  k *= 1 - r;
   return k;
 }
+function fordFlood(S) { const day = S.tick % 360; return day >= 90 && day < 150; }
 function navigationCosts(S) {
   if (S._costs && S._costsVersion === S.navV) return S._costs;
   const costs = S._costs || (S._costs = new Float64Array(N * N));
@@ -1054,11 +1103,47 @@ function navigationCosts(S) {
   S._costsVersion = S.navV;
   return costs;
 }
+const WALK_DX = [-1, 0, 1, -1, 1, -1, 0, 1];
+const WALK_DY = [-1, -1, -1, 0, 0, 1, 1, 1];
+const WALK_OFFSET = WALK_DX.map((dx, i) => WALK_DY[i] * N + dx);
+
+function walkingEdges(S, c, costs, walls, edges) {
+  const cx = c % N, cy = (c / N) | 0, tiles = S.ter, relief = S.relief;
+  const wet = tiles[c] === 'w', base = c * WALK_OFFSET.length;
+  for (let i = 0; i < WALK_OFFSET.length; i++) {
+    const slot = base + i, dx = WALK_DX[i], dy = WALK_DY[i];
+    const nx = cx + dx, ny = cy + dy, nc = c + WALK_OFFSET[i];
+    edges.cost[slot] = 0;
+    if (nx < 0 || ny < 0 || nx >= N || ny >= N || !costs[nc]) continue;
+    const nextWet = tiles[nc] === 'w';
+    if (dx && dy && (!costs[c + dx] || !costs[nc - dx] ||
+        (wet || nextWet) && (!S.frozen || S.bridge[c] || S.bridge[nc]))) continue;
+    if (dy && !S.frozen && wet && nextWet) continue;
+    if (walls[c] || walls[nc]) {
+      const from = cellCenter(c), to = cellCenter(nc);
+      if (wallBetween(walls, from, to) && !bestGate(S, from, to, costs, walls)) continue;
+    }
+    const length = dx && dy ? Math.SQRT2 : 1;
+    const rise = relief && !wet && !nextWet ? (relief[nc] - relief[c]) / (45 * length) : 0;
+    edges.cost[slot] = (costs[nc] + rise * rise) * length;
+  }
+  edges.ready[c] = 1;
+}
+
 function aStar(S, c0, c1) {
   if (c0 === c1) return [c0];
   const costs = navigationCosts(S), walls = wallCells(S);
-  if (!costs[c1] || !costs[c0] && S.ter[c0] === 'w' && !S.frozen && !S.ford[c0] && !S.bridge[c0]) { if (!costs[c1]) return null; }
-  const NN = N * N, gS = S._gS || (S._gS = new Float64Array(NN)), from = S._from || (S._from = new Int32Array(NN)), seen = S._seen || (S._seen = new Int32Array(NN));
+  if (!costs[c1]) return null;
+  const NN = N * N;
+  const edges = S._walkEdges || (S._walkEdges = {
+    ready: new Uint8Array(NN), cost: new Float64Array(NN * WALK_OFFSET.length)
+  });
+  if (edges.nav !== S.navV || edges.wall !== S.wallV) {
+    edges.ready.fill(0);
+    edges.nav = S.navV;
+    edges.wall = S.wallV;
+  }
+  const gS = S._gS || (S._gS = new Float64Array(NN)), from = S._from || (S._from = new Int32Array(NN)), seen = S._seen || (S._seen = new Int32Array(NN));
   S._stamp = (S._stamp || 0) + 1; const stamp = S._stamp;
   const tx = c1 % N, ty = (c1 / N) | 0, h = c => { const dx = Math.abs(c % N - tx), dy = Math.abs(((c / N) | 0) - ty); return (Math.max(dx, dy) + 0.414 * Math.min(dx, dy)) * 0.5; };
   const heap = S._pathHeap || (S._pathHeap = []), hf = S._pathPriorities || (S._pathPriorities = []);
@@ -1099,14 +1184,18 @@ function aStar(S, c0, c1) {
   while (heap.length && it++ < 6000) {
     const c = pop(); if (closed[c] === stamp) continue; closed[c] = stamp;
     if (c === c1) { const out = []; for (let q = c; q !== -1; q = from[q]) out.push(q); return out.reverse(); }
-    const cx = c % N, cy = (c / N) | 0;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      if (!dx && !dy) continue; const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
-      const nc = ny * N + nx, k = costs[nc]; if (!k) continue;
-      if (dx && dy && (!costs[cy * N + nx] || !costs[ny * N + cx])) continue;
-      if ((walls[c] || walls[nc]) && wallBetween(walls, cellCenter(c), cellCenter(nc))) continue;
-      const ng = gS[c] + k * (dx && dy ? 1.414 : 1);
-      if (seen[nc] !== stamp || ng < gS[nc]) { seen[nc] = stamp; gS[nc] = ng; from[nc] = c; push(nc, ng + h(nc)); }
+    if (!edges.ready[c]) walkingEdges(S, c, costs, walls, edges);
+    const base = c * WALK_OFFSET.length, cost = gS[c];
+    for (let i = 0; i < WALK_OFFSET.length; i++) {
+      const edge = edges.cost[base + i];
+      if (!edge) continue;
+      const nc = c + WALK_OFFSET[i], ng = cost + edge;
+      if (seen[nc] !== stamp || ng < gS[nc]) {
+        seen[nc] = stamp;
+        gS[nc] = ng;
+        from[nc] = c;
+        push(nc, ng + h(nc));
+      }
     }
   }
   return null;
@@ -1116,7 +1205,8 @@ function getPath(S, c0, c1) {
     S._pc = new Map(); S._pcv = S.navV; S._pcWall = S.wallV;
   }
   const k = c0 * 2500 + c1;
-  if (S._pc.has(k)) return S._pc.get(k);
+  const cached = S._pc.get(k);
+  if (cached !== undefined) return cached;
   const C = comps(S); if (!C[c1] || (C[c0] && C[c0] !== C[c1])) { S._pc.set(k, null); return null; }
   const p = aStar(S, c0, c1);
   if (S._pc.size > 6000) S._pc.clear();
@@ -1175,17 +1265,6 @@ function toLand(S, a) {
     const q = y * N + x, t = S.ter[q]; if (t === 's' || t === 'w' || t === 'h') continue;
     a.x = x * CS + 10 + gauss(S) * 3; a.y = y * CS + 10 + gauss(S) * 3; return;
   }
-}
-function roadsYear(S) {
-  let ch = 0;
-  for (let c = 0; c < N * N; c++) {
-    const w = S.wear[c], r0 = S.road[c];
-    let r = w > 520 || (r0 === 2 && w > 300) ? 2 : w > 150 || (r0 >= 1 && w > 80) ? 1 : 0;
-    if (S.ter[c] === 'w' && !S.bridge[c]) r = 0;
-    if (r !== r0) { S.road[c] = r; ch++; }
-    S.wear[c] = w * 0.35;
-  }
-  if (ch) { S.roadV++; S.navV++; }
 }
 function bridgeSpot(S, g) {
   let best = null, bv = -1e9;
@@ -1264,10 +1343,532 @@ function nearestForest(S, p, g, fuel = false) {
     if (S.wood[c] <= 0.25 || (fuel ? stage < FOREST.scrub : stage !== FOREST.mature)) continue;
     const x = (c % N) * CS + 10, y = Math.floor(c / N) * CS + 10;
     const distance = (x - p.x) ** 2 + (y - p.y) ** 2;
-    if (distance >= nearest || S.occ[c] || !usable(S, c, g) || forestClosed(S, c, g) || (g && !reach(S, p.x, p.y, x, y))) continue; // Л3: bans and groves
+    if (distance >= nearest || S.occ[c] || !usable(S, c, g) || forestClosed(S, c, g) || (g && !reach(S, p.x, p.y, x, y))) continue;
     best = c; nearest = distance;
   }
   return best;
+}
+/* Active-walker traces. Length, width and location are in world coordinates.
+   Ground is authoritative; the graph and legacy tiles are monthly views. */
+const TRAIL_STEP = CS / 5, TRAIL_N = N * 5, TRAIL_SIZE = TRAIL_N ** 2;
+const PATH_WEAR = 105, TRACK_WEAR = 320, ROAD_WEAR = 790, OLD_TRACE = 110, MAX_WEAR = 1900;
+const TRAIL_PURPOSE = ['other', 'field', 'wood', 'neighbor', 'holy', 'landing', 'water', 'stone', 'building', 'pasture', 'foraging', 'guard'];
+
+function trailsInit(S) {
+  S.trailGround = {
+    wear: new Uint16Array(TRAIL_SIZE), cut: new Uint16Array(TRAIL_SIZE),
+    first: new Uint32Array(TRAIL_SIZE), last: new Uint32Array(TRAIL_SIZE),
+    use: new Uint32Array(TRAIL_SIZE), support: new Uint16Array(TRAIL_SIZE),
+    transit: new Uint32Array(TRAIL_SIZE), transitSupport: new Uint16Array(TRAIL_SIZE),
+    line: new Uint32Array(TRAIL_SIZE)
+  };
+  S._trailActive = [];
+  S.trails = [];
+  S.trailV = 0;
+  S.nextTrailId = 1;
+  S.trailGuides = new Array(N * N).fill(null);
+}
+
+function packTrailGround(ground) {
+  const { wear, cut, first, last, use, support, transit, transitSupport, line } = ground, packed = [];
+  for (let i = 0; i < wear.length; i++) {
+    if (wear[i] || cut[i] || line[i]) packed.push(i, wear[i], cut[i], first[i], last[i], use[i], support[i], transit[i], transitSupport[i], line[i]);
+  }
+  return packed;
+}
+
+function unpackTrailGround(packed, S) {
+  const temp = {};
+  trailsInit(temp);
+  const g = temp.trailGround;
+  S._trailActive = [];
+  for (let i = 0; i < packed.length; i += 10) {
+    const p = packed[i];
+    if (packed[i + 1] || packed[i + 2]) S._trailActive.push(p);
+    g.wear[p] = packed[i + 1]; g.cut[p] = packed[i + 2]; g.first[p] = packed[i + 3]; g.last[p] = packed[i + 4];
+    g.use[p] = packed[i + 5]; g.support[p] = packed[i + 6];
+    g.transit[p] = packed[i + 7]; g.transitSupport[p] = packed[i + 8]; g.line[p] = packed[i + 9];
+  }
+  return g;
+}
+
+function fineGround(p) {
+  return ((p / TRAIL_N | 0) / 5 | 0) * N + ((p % TRAIL_N) / 5 | 0);
+}
+
+function trailPurpose(a, trip) {
+  if (trip === 'pilgrim' || a.job === 'pray') return 4;
+  if (trip === 'caravan' || trip === 'war' || trip === 'relocation') return 3;
+  if (a.haul || a.job === 'build') return 8;
+  switch (a.job) {
+    case 'farm': return 1;
+    case 'wood': return 2;
+    case 'fish': return 5;
+    case 'water': return 6;
+    case 'stone': return 7;
+    case 'herd': return 9;
+    case 'gather': return 10;
+    case 'guard': return 11;
+    default: return 0;
+  }
+}
+
+function measureWalk(S, points) {
+  const distances = [0], crossings = [], backCrossings = [];
+  let length = 0, wet = false;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i], size = moveDistance(b.x - a.x, b.y - a.y);
+    if (S.river && size) visitLine(a, b, CS, N, (c, at, end, corner) => {
+      if (corner) return;
+      const current = S.ter[c] === 'w' && !S.bridge[c];
+      if (current !== wet) {
+        (current ? crossings : backCrossings).push(length + at * size);
+        wet = current;
+      }
+    });
+    length += size;
+    distances.push(length);
+  }
+  if (wet) backCrossings.push(length);
+  backCrossings.reverse();
+  for (let i = 0; i < backCrossings.length; i++) backCrossings[i] = length - backCrossings[i];
+  return { points, distances, length, crossings, backCrossings };
+}
+
+function walkFootprint(S, route) {
+  if (route._footprint) return route._footprint;
+  const { points, distances } = route, pixels = [], starts = [], ends = [], steps = [];
+  for (let i = 1; i < points.length; i++) {
+    const length = distances[i - 1], size = distances[i] - length;
+    if (!size) continue;
+    visitLine(points[i - 1], points[i], TRAIL_STEP, TRAIL_N, (p, at, end, corner) => {
+      if (corner) return;
+      if (S.river) {
+        const c = fineGround(p);
+        if (S.ter[c] === 'w' && !S.ford[c] && !S.bridge[c]) return;
+      }
+      const previous = pixels.length - 1;
+      if (pixels[previous] === p) ends[previous] = length + end * size;
+      else { pixels.push(p); starts.push(length + at * size); ends.push(length + end * size); }
+    });
+  }
+  for (let i = 0; i < pixels.length; i++) steps.push(Math.max(1, Math.round((ends[i] - starts[i]) / 2)));
+  return route._footprint = { pixels, starts, ends, steps };
+}
+
+function leaveTracks(S, a, route, length, reverse, effort, purpose, passes = 1) {
+  const { pixels, starts, ends, steps } = walkFootprint(S, route);
+  const ground = S.trailGround, wear = ground.wear, last = ground.last;
+  const lo = reverse ? route.length - length : 0, hi = reverse ? route.length : length;
+  const full = length >= route.length;
+  const survey = (S.tick + a.id) % 7 === 0, key = (a.group || 0) * 16 + purpose + 1;
+  const transit = purpose === 3 || purpose === 4 && a.pilgrim;
+  for (let i = reverse ? pixels.length - 1 : 0; i >= 0 && i < pixels.length; i += reverse ? -1 : 1) {
+    if (!full && (starts[i] >= hi || ends[i] <= lo)) break;
+    const p = pixels[i];
+    // A corner carries less wear than the traversed width of a pixel.
+    const amount = full ? steps[i] * effort : Math.max(1, Math.round((Math.min(hi, ends[i]) - Math.max(lo, starts[i])) * effort / 2));
+    if (!wear[p] && !ground.cut[p]) S._trailActive.push(p);
+    wear[p] = Math.min(MAX_WEAR, wear[p] + amount * passes);
+    if (!ground.first[p]) ground.first[p] = S.tick;
+    last[p] = S.tick;
+    if (transit) {
+      const votes = ground.transitSupport[p];
+      if (!votes || ground.transit[p] === key) {
+        ground.transit[p] = key;
+        ground.transitSupport[p] = Math.min(2000, votes + 12);
+      } else ground.transitSupport[p] = Math.max(0, votes - 12);
+    }
+    if (!survey) continue;
+    if (ground.use[p] === key) ground.support[p] = Math.min(2000, ground.support[p] + passes);
+    else if (ground.support[p]) ground.support[p]--;
+    else { ground.use[p] = key; ground.support[p] = 1; }
+  }
+}
+
+function trailGuides(S) {
+  const guides = new Array(N * N).fill(null), { wear } = S.trailGround;
+  const rank = new Uint16Array(N * N);
+  const add = (x, y, favor, score) => {
+    const c = cellAt(x, y);
+    if (rank[c] >= score || S.ter[c] === 'w' || S.ter[c] === 's') return;
+    rank[c] = score;
+    guides[c] = [x, y, favor];
+  };
+  for (const g of S.groups) {
+    if (g.landing) add(g.landing.x, g.landing.y, 0.14, 1);
+    const layout = g.geometry;
+    if (!layout) continue;
+    if (layout.common) add(layout.common.x, layout.common.y, 0.2, 2);
+    for (const path of layout.paths) for (let i = 1; i < path.points.length; i++) {
+      const a = path.points[i - 1], b = path.points[i], steps = Math.max(1, Math.ceil(dist(a, b) / 8));
+      for (let j = 0; j <= steps; j++) add(a.x + (b.x - a.x) * j / steps, a.y + (b.y - a.y) * j / steps, 0.18, 2);
+    }
+  }
+  for (const p of S._trailActive) {
+    const w = wear[p];
+    const favor = w >= ROAD_WEAR ? 0.48 : w >= TRACK_WEAR ? 0.35 : w >= PATH_WEAR ? 0.24 : 0;
+    if (!favor) continue;
+    const { x, y } = trailPoint(p);
+    add(x, y, favor, w);
+  }
+  if (guides.some((g, c) => g?.[0] !== S.trailGuides[c]?.[0] || g?.[1] !== S.trailGuides[c]?.[1] || g?.[2] !== S.trailGuides[c]?.[2])) {
+    S.trailGuides = guides;
+    S.navV++;
+  }
+}
+
+function trailView(S) { return { version: S.trailV, trails: S.trails }; }
+
+const TRAIL_DIRECTIONS = [-TRAIL_N, 1 - TRAIL_N, 1, 1 + TRAIL_N, TRAIL_N, TRAIL_N - 1, -1, -TRAIL_N - 1];
+const trailPoint = p => ({ x: (p % TRAIL_N + 0.5) * TRAIL_STEP, y: ((p / TRAIL_N | 0) + 0.5) * TRAIL_STEP });
+
+function trailNeighbors(ink, p, pruneCorners) {
+  let bits = ink[p - TRAIL_N] | (ink[p + 1 - TRAIL_N] << 1) | (ink[p + 1] << 2) |
+    (ink[p + 1 + TRAIL_N] << 3) | (ink[p + TRAIL_N] << 4) | (ink[p - 1 + TRAIL_N] << 5) |
+    (ink[p - 1] << 6) | (ink[p - 1 - TRAIL_N] << 7);
+  if (pruneCorners) for (let d = 1; d < 8; d += 2) {
+    if ((bits & (1 << (d - 1))) || (bits & (1 << ((d + 1) % 8)))) bits &= ~(1 << d);
+  }
+  return bits;
+}
+const TRAIL_DEGREE = Uint8Array.from({ length: 256 }, (_, n) => n.toString(2).replace(/0/g, '').length);
+
+// Parallel deletion keeps junctions and connections between limbs of the same trail.
+const TRAIL_THIN = [0, 1].map(pass => Uint8Array.from(TRAIL_DEGREE, (count, neighbors) => {
+  if (count < 2 || count > 6 || TRAIL_DEGREE[neighbors & ~((neighbors << 1) | (neighbors >> 7))] !== 1) return 0;
+  const a = pass ? 0b01000101 : 0b00010101, b = pass ? 0b01010001 : 0b01010100;
+  return (neighbors & a) !== a && (neighbors & b) !== b ? 1 : 0;
+}));
+function trailSkeleton(ink, drawn) {
+  const erase = [];
+  let changed;
+  do {
+    changed = false;
+    for (let pass = 0; pass < 2; pass++) {
+      erase.length = 0;
+      for (const p of drawn) {
+        if (ink[p] && TRAIL_THIN[pass][trailNeighbors(ink, p, false)]) erase.push(p);
+      }
+      for (const p of erase) ink[p] = 0;
+      changed ||= erase.length > 0;
+    }
+  } while (changed);
+}
+
+function traceTrails(S, ink, drawn) {
+  trailSkeleton(ink, drawn);
+  const adjacency = new Uint8Array(TRAIL_SIZE), degree = new Uint8Array(TRAIL_SIZE), chains = [];
+  for (const p of drawn) if (ink[p]) {
+    adjacency[p] = trailNeighbors(ink, p, true);
+    degree[p] = TRAIL_DEGREE[adjacency[p]];
+  }
+  const trace = start => {
+    while (adjacency[start]) {
+      const chain = [start];
+      let p = start;
+      do {
+        const d = 31 - Math.clz32(adjacency[p] & -adjacency[p]);
+        const next = p + TRAIL_DIRECTIONS[d];
+        chain.push(next);
+        adjacency[p] &= ~(1 << d);
+        adjacency[next] &= ~(1 << ((d + 4) & 7));
+        p = next;
+      } while (p !== start && degree[p] === 2 && adjacency[p]);
+      if (chain.length >= 5 || degree[start] > 2 && degree[p] > 2) chains.push(chain);
+    }
+  };
+  for (const p of drawn) if (degree[p] !== 2) trace(p);
+  for (const p of drawn) if (adjacency[p]) trace(p);
+  return chains;
+}
+
+function trailDrawing(S, pixels) {
+  const raw = pixels.map(trailPoint), walls = wallCells(S);
+  const clear = (a, b) => visitLine(a, b, CS, N, c =>
+    S.ter[c] !== 's' && (S.ter[c] !== 'w' || S.ford[c] || S.bridge[c])) && dryWallLine(walls, a, b);
+  for (let i = 1; i < raw.length; i++) if (!clear(raw[i - 1], raw[i])) return null;
+  const curved = [raw[0]];
+  for (let i = 1; i < raw.length - 1; i++) {
+    const a = raw[i - 1], b = raw[i], c = raw[i + 1];
+    const p = { x: (a.x + b.x * 2 + c.x) / 4, y: (a.y + b.y * 2 + c.y) / 4 };
+    curved.push(clear(curved[i - 1], p) && clear(p, c) ? p : b);
+  }
+  curved.push(raw[raw.length - 1]);
+  // Keep the exact common endpoint at each fork. Reduce only within that edge.
+  const result = [];
+  const simplify = (lo, hi) => {
+    if (hi === lo + 1) { result.push(curved[lo]); return; }
+    let far = 0, split = (lo + hi) >> 1;
+    for (let i = lo + 1; i < hi; i++) {
+      const d = distanceToSegment(curved[i], curved[lo], curved[hi]);
+      if (d > far) { far = d; split = i; }
+    }
+    if (far <= 1.65 && clear(curved[lo], curved[hi])) result.push(curved[lo]);
+    else { simplify(lo, split); simplify(split, hi); }
+  };
+  simplify(0, curved.length - 1);
+  result.push(curved[curved.length - 1]);
+  return result;
+}
+
+function dominantTrailUse(counts) {
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, 3);
+}
+
+function monthlyTrailGraph(S, chains) {
+  const ground = S.trailGround, previous = ground.line;
+  const lines = [], reused = new Set(), current = new Uint32Array(TRAIL_SIZE);
+  // Longest surviving section inherits the previous identifier after a split.
+  chains.sort((a, b) => b.length - a.length || a[0] - b[0]);
+  for (const chain of chains) {
+    const pts = trailDrawing(S, chain);
+    if (!pts) continue;
+    let wear = 0, cut = 0, born = S.tick, lastUsed = 0;
+    const former = new Map(), villages = new Map(), purposes = new Map(), passages = new Map();
+    for (const p of chain) {
+      wear += ground.wear[p]; cut += ground.cut[p];
+      born = Math.min(born, ground.first[p]);
+      lastUsed = Math.max(lastUsed, ground.last[p]);
+      if (previous[p] && !reused.has(previous[p])) former.set(previous[p], (former.get(previous[p]) || 0) + 1);
+      const transit = ground.transitSupport[p];
+      const traveler = ground.transit[p];
+      if (transit) passages.set(traveler, (passages.get(traveler) || 0) + transit);
+      const vote = ground.support[p];
+      if (!vote) continue;
+      const code = ground.use[p] - 1, group = code / 16 | 0, why = code % 16;
+      if (group) villages.set(group, (villages.get(group) || 0) + vote);
+      purposes.set(why, (purposes.get(why) || 0) + vote);
+    }
+    let id = null, count = 1;
+    for (const [candidate, votes] of former) if (votes > count) { id = candidate; count = votes; }
+    if (id === null) id = S.nextTrailId++;
+    reused.add(id);
+    for (const p of chain) current[p] = id;
+    wear = Math.round(wear / chain.length);
+    cut = Math.round(cut / chain.length);
+    const level = wear >= ROAD_WEAR ? 'road' : wear >= TRACK_WEAR ? 'track' : 'path';
+    const trace = wear < PATH_WEAR;
+    lines.push({
+      id, pts, level, width: trace ? 1.2 : level === 'road' ? 5 : level === 'track' ? 3 : 1.8,
+      wear, cut, born, lastUsed, trace,
+      villages: dominantTrailUse(villages).map(([id, use]) => ({ id, use })),
+      purposes: dominantTrailUse(purposes).map(([purpose, use]) => ({ kind: TRAIL_PURPOSE[purpose], use })),
+      transit: dominantTrailUse(passages).map(([code, use]) => ({
+        village: (code - 1) / 16 | 0, kind: TRAIL_PURPOSE[(code - 1) % 16], use
+      }))
+    });
+  }
+  ground.line = current;
+  return lines;
+}
+
+function projectTrails(S, lines) {
+  const road = new Array(N * N).fill(0), wear = new Array(N * N).fill(0);
+  for (const trail of lines) {
+    if (trail.trace) continue;
+    const level = trail.level === 'road' ? 2 : 1;
+    for (let i = 1; i < trail.pts.length; i++) visitLine(trail.pts[i - 1], trail.pts[i], CS, N, (c, a, b, corner) => {
+      if (corner || S.ter[c] === 'w' && !S.bridge[c]) return;
+      road[c] = Math.max(road[c], level);
+      wear[c] = Math.max(wear[c], trail.wear * 0.6);
+    });
+  }
+  if (road.some((v, c) => v !== S.road[c])) S.roadV++;
+  S.road = road;
+  S.wear = wear;
+}
+
+function trailsMonth(S) {
+  const g = S.trailGround, ink = new Uint8Array(TRAIL_SIZE), drawn = [], active = S._trailActive;
+  let n = 0;
+  active.sort((a, b) => a - b);
+  for (const p of active) {
+    const c = fineGround(p), t = S.ter[c];
+    const wet = t === 'b' || t === 'm' || t === 'w' || t === 'r';
+    if (g.wear[p] >= ROAD_WEAR && S.tick - g.last[p] < 30) g.cut[p] = Math.min(880, g.cut[p] + 12);
+    else g.cut[p] = Math.max(0, g.cut[p] - (wet ? 4 : 6));
+    g.wear[p] = Math.floor(g.wear[p] * (wet ? 0.92 : 0.88));
+    g.support[p] = Math.floor(g.support[p] * 0.91);
+    if (g.transitSupport[p]) g.transitSupport[p] = Math.floor(g.transitSupport[p] * 0.97);
+    if (!g.cut[p] && !g.wear[p]) { g.first[p] = 0; g.last[p] = 0; g.support[p] = 0; g.use[p] = 0; g.transitSupport[p] = 0; g.transit[p] = 0; continue; }
+    active[n++] = p;
+    if ((g.wear[p] >= PATH_WEAR || g.cut[p] >= OLD_TRACE) && t !== 's' &&
+        (t !== 'w' || S.bridge[c] || S.ford[c])) { ink[p] = 1; drawn.push(p); }
+  }
+  active.length = n;
+  const lines = monthlyTrailGraph(S, traceTrails(S, ink, drawn));
+  if (lines.length || S.trails.length) {
+    S.trailV++;
+    S.trails = lines;
+    projectTrails(S, lines);
+  }
+  if (S.tick % 90 === 0) trailGuides(S);
+}
+/* Land routing. The coarse search supplies a corridor. Chords are checked against
+   every crossed tile and costed before they replace a section of that corridor. */
+function visitLine(a, b, size, row, visit) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const stepX = Math.sign(dx), stepY = Math.sign(dy);
+  let x = Math.floor(a.x / size), y = Math.floor(a.y / size);
+  const jumpX = dx ? size / Math.abs(dx) : Infinity, jumpY = dy ? size / Math.abs(dy) : Infinity;
+  let tx = dx ? ((x + (dx > 0 ? 1 : 0)) * size - a.x) / dx : Infinity;
+  let ty = dy ? ((y + (dy > 0 ? 1 : 0)) * size - a.y) / dy : Infinity;
+  let at = 0;
+  for (;;) {
+    const next = Math.min(1, tx, ty), c = y * row + x;
+    if (next > at && visit(c, at, next, false) === false) return false;
+    if (next >= 1) return true;
+    if (Math.abs(tx - ty) < 1e-10) {
+      if (visit(c + stepX, next, next, true) === false || visit(c + stepY * row, next, next, true) === false) return false;
+      x += stepX; y += stepY; tx += jumpX; ty += jumpY;
+    } else if (tx < ty) {
+      x += stepX; tx += jumpX;
+    } else {
+      y += stepY; ty += jumpY;
+    }
+    at = next;
+  }
+}
+
+function streamNodes(S) {
+  if (S._streamNodes?.key === S.navV) return S._streamNodes;
+  const bridge = [], ford = [];
+  for (const plan of S.bridgePlans || []) {
+    if (plan.state === 'ruin' || !plan.approaches || !plan.cells.every(c => S.bridge[c])) continue;
+    for (const c of plan.cells) bridge[c] = plan.approaches;
+  }
+  for (const key in S.ford) {
+    const c = +key, y = cellCenter(c).y;
+    ford[c] = y;
+  }
+  return S._streamNodes = { key: S.navV, bridge, ford };
+}
+
+function dryWallLine(walls, a, b) {
+  return !walls.length || visitLine(a, b, CS, N, c => !walls[c]?.some(({ a: u, b: v }) =>
+    lineCrossing(a, b, u, v) !== null || lineCrossing(b, a, u, v) !== null));
+}
+
+function walkingChord(S, a, b, costs, walls, styled = false) {
+  const dx = b.x - a.x, dy = b.y - a.y, length = moveDistance(dx, dy);
+  if (!length) return 0;
+  const guides = S.trailGuides, relief = S.relief;
+  const ux = dx / length, uy = dy / length;
+  const wet = streamNodes(S);
+  let sum = 0, wetCell = null;
+  const ok = visitLine(a, b, CS, N, (c, from, to, corner) => {
+    if (!costs[c]) return false;
+    if (walls[c]?.some(({ a: u, b: v }) => lineCrossing(a, b, u, v) !== null || lineCrossing(b, a, u, v) !== null)) return false;
+    if (corner) return true;
+    let cost = costs[c];
+    if (S.ter[c] === 'w') {
+      const bridge = wet.bridge[c], ford = wet.ford[c];
+      if (wetCell !== null && wetCell !== c && !S.frozen && (c / N | 0) !== (wetCell / N | 0)) return false;
+      const low = a.y + dy * from, high = a.y + dy * to;
+      if (bridge) {
+        if (Math.max(Math.abs(low - bridge[0].y), Math.abs(high - bridge[0].y)) > 4.5) return false;
+      } else if (ford != null && !S.frozen && Math.max(Math.abs(low - ford), Math.abs(high - ford)) > 6.5) return false;
+      wetCell = c;
+    } else {
+      wetCell = null;
+      if (relief) {
+        const gx = (relief[c + 1] - relief[c - 1]) || 0, gy = (relief[c + N] - relief[c - N]) || 0;
+        const grade = (gx * ux + gy * uy) / 90;
+        cost += grade * grade;
+      }
+      const guide = guides[c];
+      if (styled && guide) {
+        const middle = (from + to) / 2;
+        const offX = a.x + dx * middle - guide[0], offY = a.y + dy * middle - guide[1];
+        const off = Math.sqrt(offX * offX + offY * offY) / 13;
+        cost += cost * guide[2] * Math.min(1, off);
+      }
+    }
+    sum += cost * (to - from);
+    return true;
+  });
+  return ok ? length * sum : Infinity;
+}
+
+function bestGate(S, a, b, costs, walls) {
+  let best = null, cost = Infinity;
+  const gates = gateNodes(S);
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  for (const gate of gates) {
+    if (!within(gate.x - mx, gate.y - my, 48)) continue;
+    const through = walkingChord(S, a, gate, costs, walls) + walkingChord(S, gate, b, costs, walls);
+    if (through < cost) { best = gate; cost = through; }
+  }
+  return best;
+}
+
+function gateNodes(S) {
+  if (S._gateNodes && S._gateVersion === S.wallV) return S._gateNodes;
+  S._gateVersion = S.wallV;
+  return S._gateNodes = S.groups.flatMap(g => (g.fortifications || []).flatMap(f => f.gates || []));
+}
+
+function quickWalk(S, start, end, c0, c1, costs, walls) {
+  if (c0 === c1 && S.ter[c0] !== 'w' && !walls[c0]) return true;
+  if (Math.abs(start.x - end.x) > 38 || Math.abs(start.y - end.y) > 38) return false;
+  const guides = S.trailGuides;
+  return visitLine(start, end, CS, N, c => costs[c] && !walls[c] && !guides[c] && S.ter[c] !== 'w' && S.ter[c] !== 'h');
+}
+
+function walkPoints(S, start, end) {
+  const c0 = cellAt(start.x, start.y), c1 = cellAt(end.x, end.y);
+  const costs = navigationCosts(S), walls = wallCells(S);
+  if (!costs[c0] || !costs[c1]) return null;
+  if (quickWalk(S, start, end, c0, c1, costs, walls)) return [start, end];
+  const cells = getPath(S, c0, c1);
+  if (!cells) return null;
+
+  const raw = [start];
+  for (let i = 0; i < cells.length; i++) {
+    const c = cells[i], center = cellCenter(c), guide = S.trailGuides[c];
+    if ((i === 0 || i === cells.length - 1) && !guide && S.ter[c] !== 'w') continue;
+    const p = guide && S.ter[c] !== 'w' ? { x: guide[0], y: guide[1] } : center;
+    if (!Number.isFinite(walkingChord(S, raw[raw.length - 1], p, costs, walls))) {
+      if (!Number.isFinite(walkingChord(S, raw[raw.length - 1], center, costs, walls))) {
+        const previous = i > 0 ? cellCenter(cells[i - 1]) : null;
+        if (previous && Number.isFinite(walkingChord(S, raw[raw.length - 1], previous, costs, walls)) &&
+            Number.isFinite(walkingChord(S, previous, center, costs, walls))) raw.push(previous);
+        else {
+          const gate = bestGate(S, raw[raw.length - 1], center, costs, walls);
+          if (!gate) return null;
+          raw.push(gate);
+        }
+      }
+      raw.push(center);
+    } else raw.push(p);
+  }
+  const last = raw[raw.length - 1];
+  if (!Number.isFinite(walkingChord(S, last, end, costs, walls))) {
+    const center = cellCenter(c1);
+    if (Number.isFinite(walkingChord(S, last, center, costs, walls)) &&
+        Number.isFinite(walkingChord(S, center, end, costs, walls))) raw.push(center);
+    else {
+      const gate = bestGate(S, last, end, costs, walls);
+      if (!gate) return null;
+      raw.push(gate);
+    }
+  }
+  raw.push(end);
+  if (raw.length === 2) return raw;
+  const cumulative = [0];
+  for (let i = 1; i < raw.length; i++) cumulative.push(cumulative[i - 1] + walkingChord(S, raw[i - 1], raw[i], costs, walls, true));
+  const points = [start];
+  for (let i = 0; i < raw.length - 1;) {
+    let next = i + 1;
+    for (let j = Math.min(i + 8, raw.length - 1); j > i + 1; j--) {
+      const cut = walkingChord(S, raw[i], raw[j], costs, walls, true);
+      if (cut <= (cumulative[j] - cumulative[i]) * 1.025) { next = j; break; }
+    }
+    points.push(raw[next]);
+    i = next;
+  }
+  return points;
 }
 function settle(S, g) {
   const L = S._a.get(g.leader), o = { x: g.cx, y: g.cy };
@@ -1361,6 +1962,7 @@ function finishSite(S, g) {
   if (st.kind === 'upkeep') { finishUpkeep(S, g, st); return; }
   if (YARD_WORKS.has(st.kind)) { yardFinish(S, g, st); return; }
   if (st.kind === 'clear') { clearFinish(S, g, st); return; } // Л2
+  if (MILL_WORKS.has(st.kind)) { millFinish(S, g, st); return; } // Б3б
   if (st.kind === 'house') {
     g.houses.push({ ...placedSite(st), built: S.tick, ...(st.plotPlan ? { plotPlan: st.plotPlan } : {}), ...(st.earth ? { earth: true } : {}) });
     yardFinish(S, g, st);
@@ -2410,6 +3012,9 @@ function jobs(S, g, chooseSite = true) {
     else if (g.fields.length < wantF && season !== 0 && (site = fieldSpot(S, g) || clearSpot(S, g))) g.site = site; // Л2: no open land, clear the forest
     else if (window >= granary.window && needGR && g.wood >= granary.wood && (site = placeBy(S, g, 'granary'))) beginSite(S, g, site);
     else if (window >= workshop.window && needWS && g.wood >= workshop.wood && g.stone >= workshop.stone && (site = placeBy(S, g, 'workshop'))) beginSite(S, g, site);
+    // Б3б: a water mill where the grain is plenty, a tavern where roads meet
+    else if (!lean0 && buildingSeason !== 'frozen' && g.wood >= BUILD_KINDS.mill.wood + 12 && (g.stone || 0) >= BUILD_KINDS.mill.stone && (site = millSite(S, g)) && beginSite(S, g, site)) {}
+    else if (!lean0 && buildingSeason !== 'frozen' && g.wood >= BUILD_KINDS.tavern.wood + 12 && (site = tavernSite(S, g)) && beginSite(S, g, site)) {}
     else if (!lean0 && (site = yardSite(S, g, false, buildingSeason)) && beginSite(S, g, site)) {}
     else if (!lean0 && open) beginSite(S, g, upkeepSite(g));
   }
@@ -2755,7 +3360,7 @@ function battle(S, w, A, B, band) {
     const food = B.treasury * (rout ? 0.5 : 0.35), tools = (B.tools || 0) * (rout ? 0.45 : 0.3), wood = (B.wood || 0) * 0.3;
     B.treasury -= food; B.tools -= tools; B.wood -= wood; A.treasury += food; A.tools += tools; A.wood += wood;
     let burnt = 0;
-    if (B.houses.length > 1 && rnd(S) < (rout ? 0.7 : 0.3)) { const hh = B.houses.pop(); burnt = 1; B.burnedAt = S.tick; S.ruins.push({ name: B.name, t: S.tick, x: hh.x, y: hh.y, houses: [hh], fields: [] }); }
+    if (B.houses.length > 1 && rnd(S) < (rout ? 0.7 : 0.3)) { const hh = B.houses.pop(); burnt = 1; B.burnedAt = S.tick; S.ruins.push({ name: B.name, t: S.tick, x: hh.x, y: hh.y, houses: [{ ...hh, ruined: true, rotted: false, ruinT: S.tick, ruin: 'burnt' }], fields: [], cause: 'burnt' }); }
     B.raided = S.tick; if (LB) B.legit = Math.max(0.2, B.legit - 0.2);
     let annexed = 0;
     if (S.own) { const bc = []; for (let c = 0; c < S.own.length; c++) if (S.own[c] === B.id) bc.push(c); bc.sort((p, q) => Math.hypot((p % N) * CS - A.home.x, Math.floor(p / N) * CS - A.home.y) - Math.hypot((q % N) * CS - A.home.x, Math.floor(q / N) * CS - A.home.y)); const nn = Math.min(10, Math.floor(bc.length / 4)); for (let i = 0; i < nn; i++) { if (S.occ[bc[i]]) continue; S.own[bc[i]] = A.id; annexed++; } }
@@ -3096,7 +3701,7 @@ function hamletsMonth(S) {
     const n = g.members.length, L = S._a.get(g.leader); if (!L) continue;
     const age = S.tick - g.founded;
     // a small band that has wandered a year joins a village instead of founding its own
-    if (!g.home && n <= 4 && age > 360 && rnd(S) < 0.08) {
+    if (!g.home && (n <= 4 || (!g.origin && n <= 7)) && age > 360 && rnd(S) < 0.08) {
       const h = hostFor(S, g.cx, g.cy, g, null, 5); if (!h) continue;
       const HL = S._a.get(h.o.leader); if (!HL || rnd(S) > 0.3 + 0.5 * HL.coop) continue;
       for (const m of g.members.map(id => S._a.get(id))) if (m) bio(S, m, 'move', `Ватага «${g.name}» прибивается к «${h.o.name}»`);
@@ -3991,7 +4596,7 @@ function householdsMonth(S) {
       for (const m of ms) { m.house = hid; m.lodger = !!hid; }
     }
     // a house nobody has lived in for years falls into ruin
-    for (const h of live) if (!h.owner && h.emptyT && S.tick - h.emptyT > 360 * 4 && !g.members.some(id => S._a.get(id).house === h.id)) { h.ruined = true; h.emptyT = null; }
+    for (const h of live) if (!h.owner && h.emptyT && S.tick - h.emptyT > 360 * 4 && !g.members.some(id => S._a.get(id).house === h.id)) { h.ruined = true; h.rotted = true; h.ruinT = S.tick; h.ruin = 'empty'; h.emptyT = null; }
     yardsMonth(S, g, fam); // Б1: the house fits its family, ages, is mended and rebuilt
   }
 }
@@ -4179,9 +4784,23 @@ function yardsMonth(S, g, fam) {
   // who lives in each house, and the house's family
   const famOf = new Map();
   for (const [, ms] of fam) { const h = ms.map(m => houseOf(g, m.house)).find(x => x && !x.ruined && x.owner && ms.some(m => m.id === x.owner)); if (h) famOf.set(h.id, ms); }
+  // ruins in a living village do not stand for ever: an empty or fallen house that no family needs is taken apart for
+  // its timber after two years (more willingly when timber is short), a burnt one is cleared after a year
+  if (!(g.site && g.site.kind === 'repair')) {
+    const need = Math.max(0, (g.wantH || 0) - live.length);
+    let spare = g.houses.filter(h => h.ruined).length - need;
+    for (let i = g.houses.length - 1; i >= 0 && spare > 0; i--) {
+      const h = g.houses[i]; if (!h.ruined) continue;
+      const age = S.tick - (h.ruinT ?? h.built ?? 0), burnt = h.ruin === 'burnt' || (!h.rotted && h.ruin !== 'empty');
+      if (age < (burnt ? 360 : 720)) continue;
+      if (!burnt) g.wood = (g.wood || 0) + ({ hut: 0.5, long: 4, hall: 6 }[h.kind] ?? 2.5) * (h.earth ? 0.3 : 1);
+      g.houses.splice(i, 1); spare--; Y.salvage = (Y.salvage || 0) + 1;
+    }
+  }
   g.barns = 0;
   const todo = [];
   let brews = live.filter(h => h.out && h.out.brew).length;
+  let hives = live.filter(h => h.out && h.out.hives).length;
   // effects for the people inside: a dugout is cramped and damp; a store-room keeps the family's grain safe
   for (const id of g.members) { const m = S._a.get(id), h = m && houseOf(g, m.house); if (!m) continue; m.hut = !!(h && h.kind === 'hut'); m.store = !!(h && h.out && h.out.store); }
   for (const h of live) {
@@ -4192,7 +4811,7 @@ function yardsMonth(S, g, fam) {
     if (!rot) h.rot = 0;
     // an old house left unrebuilt falls in
     if (h.rot && S.tick - h.rot > ROT_GRACE * 360) {
-      h.ruined = true; h.rotted = true; Y.collapse++;
+      h.ruined = true; h.rotted = true; h.ruinT = S.tick; h.ruin = 'rot'; Y.collapse++;
       const ow = h.owner && S._a.get(h.owner);
       const ev = note(S, 'house', `${ow ? `Обрушается от старости дом ${nameCase(ow, 'genitive')}` : 'Обрушается от старости пустой дом'} в «${g.name}»`, h.x, h.y, g.hue, { why: sent([`дом стоял с ${Math.floor(h.built / 360)} года`, 'новый поставить не успели']), who: ow ? [ow.id] : [], gs: [g.id] });
       for (const m of ms) bio(S, m, 'house', 'Дом обрушился от старости, семья ищет приюта у родни', ev.id);
@@ -4208,6 +4827,8 @@ function yardsMonth(S, g, fam) {
     else if (wr >= 1.5 && !(h.out && h.out.store)) todo.push({ kind: 'yardOut', part: 'store', hid: h.id, ...YARD_OUT.store });
     // Б3а: a wealthy yard in a village of fields with grain to spare sets up a brewhouse, one for every forty people
     else if (wr >= 1.5 && !(h.out && h.out.brew) && g.members.length >= 12 && g.fields.length >= 4 && (g.grain || 0) >= g.members.length && brews < 1 + Math.floor(g.members.length / 40) && ms.some(m => m.sex === 'f' && m.age >= 16)) { todo.push({ kind: 'yardOut', part: 'brew', hid: h.id, ...YARD_OUT.brew }); brews++; }
+    // Б3б: log hives by a wealthy yard in a quiet village of fields, one for every twenty-five people
+    else if (wr >= 1.2 && !(h.out && h.out.hives) && (g.threat || 0) < 0.3 && g.fields.length >= 3 && hives < 1 + Math.floor(g.members.length / 25)) { todo.push({ kind: 'yardOut', part: 'hives', hid: h.id, ...YARD_OUT.hives }); hives++; }
     else if (hhHerd(ms) >= 4 && h.kind !== 'long' && h.kind !== 'hall' && !(h.out && h.out.barn) && g.barns < (g.goats || 0) / 6) todo.push({ kind: 'yardOut', part: 'barn', hid: h.id, ...YARD_OUT.barn });
     else if (g.land === 'private' && !(h.out && h.out.fence)) todo.push({ kind: 'yardOut', part: 'fence', hid: h.id, ...YARD_OUT.fence });
   }
@@ -4321,7 +4942,7 @@ function yardFinish(S, g, st) {
     if (ow) bio(S, ow, 'house', 'Пристраивает к дому прируб: семья выросла');
   } else if (st.kind === 'yardOut') {
     (h.out ||= {})[st.part] = S.tick; Y[st.part]++;
-    if (ow && st.part !== 'fence') bio(S, ow, 'house', st.part === 'store' ? 'Ставит во дворе клеть для запасов' : st.part === 'brew' ? 'Ставит во дворе пивоварню' : 'Ставит во дворе хлев для скота');
+    if (ow && st.part !== 'fence') bio(S, ow, 'house', st.part === 'store' ? 'Ставит во дворе клеть для запасов' : st.part === 'brew' ? 'Ставит во дворе пивоварню' : st.part === 'hives' ? 'Ставит у двора колоды-ульи' : 'Ставит во дворе хлев для скота');
   }
 }
 // Б3а: the house-raising — the family treats those who built the house to beer
@@ -4571,24 +5192,17 @@ function walkingRoute(S, a, x0, y0, x1, y1) {
   if (saved && saved.nav === S.navV && saved.wall === S.wallV &&
       saved.x0 === x0 && saved.y0 === y0 && saved.x1 === x1 && saved.y1 === y1) return saved.route;
 
-  const c0 = cellAt(x0, y0), c1 = cellAt(x1, y1);
-  const cells = getPath(S, c0, c1);
-  let route = null;
-  if (cells && navigationCosts(S)[c0]) {
-    const start = { x: x0, y: y0 }, end = { x: x1, y: y1 };
-    const points = [start, ...cells.slice(1, -1).map(cellCenter), end];
-    const walls = wallCells(S);
-    let length = 0;
-    const distances = [0];
-    for (let i = 1; i < points.length; i++) {
-      if (walls.length && wallBetween(walls, points[i - 1], points[i])) {
-        length = -1;
-        break;
-      }
-      length += moveDistance(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
-      distances.push(length);
-    }
-    if (length >= 0) route = { points, distances, length };
+  let shared = S._walkRoutes;
+  if (!shared || shared.nav !== S.navV || shared.wall !== S.wallV) {
+    shared = S._walkRoutes = { nav: S.navV, wall: S.wallV, routes: new Map() };
+  }
+  const key = x0 + ',' + y0 + ',' + x1 + ',' + y1;
+  let route = shared.routes.get(key);
+  if (route === undefined) {
+    const points = walkPoints(S, { x: x0, y: y0 }, { x: x1, y: y1 });
+    route = points && measureWalk(S, points);
+    if (shared.routes.size >= 4096) shared.routes.clear();
+    shared.routes.set(key, route);
   }
   a._walkRoute = { nav: S.navV, wall: S.wallV, x0, y0, x1, y1, route };
   return route;
@@ -4613,32 +5227,23 @@ function positionOnRoute(route, distance, position) {
   position.y = points[i - 1].y + f * (points[i].y - points[i - 1].y);
 }
 
-function followRoute(S, a, route, distance, reverse, wear, fordRisk, loaded) {
-  const { points, distances, length } = route;
-  const edge = reverse ? points.length - 1 : 0, direction = reverse ? -1 : 1;
-  if (!reverse) positionOnRoute(route, Math.min(distance, length), a);
-  let previous = cellAt(points[edge].x, points[edge].y);
-  for (let i = edge + direction; i >= 0 && i < points.length; i += direction) {
-    const partial = Math.abs(distances[i] - distances[edge]) > distance;
-    if (partial && reverse) break;
-    const p = partial ? a : points[i], cell = cellAt(p.x, p.y);
-    if (partial && previous === cell) break;
-    if (previous === cell) continue;
-    S.wear[cell] += wear;
-    if (S.ter[cell] === 'w' && !S.bridge[cell] && (S.ter[previous] !== 'w' || S.bridge[previous])) {
-      const g = S._groupsById[a.group];
-      if (g) g.cross = (g.cross || 0) + 1;
-      if (rnd(S) < fordRisk * (loaded ? 3 : 1) * (a.age > 55 ? 1.5 : 1)) {
-        a.x = p.x;
-        a.y = p.y;
-        (S._drown || (S._drown = [])).push(a);
-        return false;
-      }
-    }
-    previous = cell;
-    if (partial) break;
+function followRoute(S, a, route, distance, reverse, wear, fordRisk, loaded, purpose) {
+  let traveled = distance, safe = true;
+  const crossings = reverse ? route.backCrossings : route.crossings;
+  for (const f of crossings) {
+    if (f >= distance) break;
+    const g = S._groupsById[a.group];
+    if (g) g.cross = (g.cross || 0) + 1;
+    if (rnd(S) >= fordRisk * (loaded ? 3 : 1) * (a.age > 55 ? 1.5 : 1)) continue;
+    traveled = f;
+    positionOnRoute(route, reverse ? route.length - traveled : traveled, a);
+    (S._drown || (S._drown = [])).push(a);
+    safe = false;
+    break;
   }
-  return true;
+  if (safe && !reverse) positionOnRoute(route, Math.min(distance, route.length), a);
+  if (wear && traveled > 0) leaveTracks(S, a, route, traveled, reverse, wear, purpose);
+  return safe;
 }
 
 function walkedNear(a, place, radius) {
@@ -4670,11 +5275,21 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
   a._travel = null;
 
   let distance = 0;
-  const wear = a.car ? 7 : a.war ? 3 : 1;
+  // Observe ordinary commutes on one of every three days, staggered by walker.
+  // Unusual journeys and wet crossings leave a trace on each day they occur.
+  const regular = local && route && !route.crossings.length;
+  const wear = regular ? ((S.tick + a.id) % 3 === 0 ? 3 : 0) : a.car ? 7 : a.war ? 3 : 1;
   if (!a._workBlocked) {
     distance = local ? route.length : Math.min(route.length, trip ? LONG_WALK : CAMP_WALK, (finish - start) * speed);
-    const safe = followRoute(S, a, route, distance, false, wear, fordRisk, laden);
-    if (safe && local) followRoute(S, a, route, distance, true, wear, fordRisk, carryBack);
+    const purpose = trailPurpose(a, trip);
+    let safe = true;
+    if (local && !route.crossings.length) {
+      positionOnRoute(route, distance, a);
+      if (wear && distance) leaveTracks(S, a, route, distance, false, wear, purpose, 2);
+    } else {
+      safe = followRoute(S, a, route, distance, false, wear, fordRisk, laden, purpose);
+      if (safe && local) followRoute(S, a, route, distance, true, wear, fordRisk, carryBack, purpose);
+    }
     if (safe && distance === route.length) {
       if (trip === 'relocation') delete a.relocation;
       if (trip === 'escape') delete a.escape;
@@ -4691,7 +5306,7 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
       home: house && !house.ruined ? house.id : null,
       origin: { x: originX, y: originY },
       destination: { x: a.x, y: a.y },
-      route: distance > 0 ? route : null,
+      route: distance > 0 ? { points: route.points, distances: route.distances, length: route.length } : null,
       distance, depart: start, arrive: start + Math.ceil(distance / speed),
       leave: local && distance > 0 ? finish - backMinutes : null,
       finish,
@@ -4725,7 +5340,7 @@ const EVENT_HOUR = {
   ransom: ['h', 11, 2], revenge: ['s', 1.5, 1.5], conflict: ['h', 10, 3], border: ['h', 10, 3],
   // the assembly and the court: in the morning, once the cattle is out
   law: ['r', 2.5, 1], gov: ['r', 2.5, 1], land: ['r', 2.5, 1], debt: ['r', 2.5, 1], case: ['r', 3, 1], reform: ['r', 3, 1.5],
-  tax: ['r', 3, 1.5], money: ['h', 11, 2], succession: ['h', 13, 1], regime: ['h', 12, 2], state: ['h', 12, 2], alliance: ['h', 12, 2],
+  tax: ['r', 3, 1.5], theft: ['s', 2, 2], money: ['h', 11, 2], succession: ['h', 13, 1], regime: ['h', 12, 2], state: ['h', 12, 2], alliance: ['h', 12, 2],
   merge: ['h', 12, 2], crisis: ['h', 10, 2], collapse: ['h', 12, 3], faith: ['r', 0.5, 1],
   // leaving and arriving: people set out at dawn and arrive by midday
   quit: ['r', 0.5, 1], exile: ['r', 1, 1], exodus: ['r', 0.5, 1], emigr: ['r', 0.5, 1], schism: ['r', 0.5, 1], colony: ['r', 0.5, 1],
@@ -4770,7 +5385,7 @@ function monthDays(S) {
   if (d === 6) families(S);
   if (d === 12) plagueMonth(S);
   if (d === 18) { affairsMonth(S); gossipMonth(S); goalsMonth(S); }
-  if (d === 24) { relations(S); tradeMonth(S); warMonth(S); marketWatch(S); }
+  if (d === 24) { relations(S); tradeMonth(S); warMonth(S); marketWatch(S); waysMonth(S); }
 }
 
 /* ---------- how long things take (Ч4): measured in the world, compared in the audit with real references ---------- */
@@ -4827,7 +5442,7 @@ function gossipMonth(S) {
     for (const kid of ev.know.slice()) {
       const k = S._a.get(kid); if (!k || ev.guilty.includes(kid)) continue;
       const hate = guilty.some(g => bondW(k, g) < 0), love = guilty.some(g => bondW(k, g) > 0.3 || kin(k, g));
-      const talk = (0.03 + 0.06 * (1 - k.coop)) * (hate ? 2.5 : 1) * (love ? 0.3 : 1);
+      const talk = (0.03 + 0.06 * (1 - k.coop)) * (hate ? 2.5 : 1) * (love ? 0.3 : 1) * (tavernOf(S._g.get(k.group)) ? 1.6 : 1); // Б3б: news travels in the tavern
       for (const l of listeners(S, k)) {
         if (knows(ev, l) || ev.guilty.includes(l.id) || rnd(S) > talk) continue;
         if (!learn(S, ev, l, k)) continue;
@@ -4969,7 +5584,7 @@ const BEER_KIND = { feast: 'праздник урожая', wedding: 'свадь
 const BEER_FOR = { feast: 'к празднику урожая', wedding: 'к свадьбе', wake: 'к тризне', raising: 'к помочам' };
 function beerStats(S) { return S.stats.beer || (S.stats.beer = { feast: 0, wedding: 0, wake: 0, raising: 0, dry: 0, bought: 0, sales: 0, brawls: 0, kills: 0, reconcile: 0 }); }
 // a farmer's harvest that goes to the village's store is grain
-function grainIn(g, v) { g.grain = (g.grain || 0) + v; }
+function grainIn(g, v) { g.grain = (g.grain || 0) + v; grainMonthIn(g, v); }
 // after the month's spoilage and shares, grain keeps its part of what is left, never more than the stock itself
 function grainKeep(g, before) { if (!g.grain) return; g.grain = Math.min(g.treasury, g.grain * (before > 0 ? Math.max(0, g.treasury) / before : 0)); }
 // the village's brewers: the women of yards with a brewhouse
@@ -5038,7 +5653,7 @@ function brawl(S, g, a, b, x, kind, ev) {
   const cause = x && x[5] && eventById(S, x[5]) ? [x[5]] : ev ? [ev] : undefined;
   const what = kill ? `в хмельной драке убивает ${nameCase(b, 'accusative')}` : `затевает хмельную драку с ${nameCase(b, 'instrumental')}`;
   // a fight is a quiet record in the lives of the two; a killing goes to the chronicle
-  const e = (kill ? log : note)(S, 'brawl', `На пиру в «${g.name}» (${BEER_KIND[kind]}) ${a.name} ${what}`, a.x, a.y, g.hue, {
+  const e = (kill ? log : note)(S, 'brawl', `${kind === 'tavern' ? `В корчме «${g.name}»` : `На пиру в «${g.name}» (${BEER_KIND[kind]})`} ${a.name} ${what}`, a.x, a.y, g.hue, {
     why: sent([old, 'пиво развязало языки', kill ? 'удар оказался смертельным' : `${b.name} ${fem(b, 'избит', 'избита')}, но жив${fem(b, '', 'а')}`]),
     who: [a.id, b.id], gs: [g.id], causes: cause });
   bio(S, a, 'brawl', `На пиру ${what}`, e.id);
@@ -5401,6 +6016,7 @@ function pilgrimages(S) {
       if (g.dead || !g.home || g.faith !== p.sacred || Math.hypot(g.home.x - p.x, g.home.y - p.y) > PILGRIM_REACH) continue;
       const go = g.members.map(id => S._a.get(id)).filter(a => a && a.age >= 16 && a.age < 65 && a.faith === p.sacred && (a.piety || 0) > 0.55 && a.id !== g.leader && !a.war && !a.car && !a.scout && !a.pilgrim).sort((a, b) => (b.piety || 0) - (a.piety || 0)).slice(0, 3);
       for (const a of go) { a.pilgrim = { x: p.x + (a.id % 7) - 3, y: p.y + (a.id % 5) - 2, t0: S.tick, back: false, place: p.id }; (S.pilgrims || (S.pilgrims = [])).push(a.id); n++; }
+      if (go.length) { const fk = g.id + ':' + p.id; (S.pilgrimFlow ||= {})[fk] = (S.pilgrimFlow[fk] || 0) + 1; } // Л6: the way pilgrims walk
     }
     if (n) { S.stats.pilgrims = (S.stats.pilgrims || 0) + n; note(S, 'faith', `${n} ${pl(n, 'паломник идёт', 'паломника идут', 'паломников идут')} к святому месту ${p.name} — почтить ${p.hero}`, p.x, p.y, f.hue, { gs: [], causes: p.cultEv ? [p.cultEv] : undefined }); }
   }
@@ -5623,7 +6239,7 @@ function herdsMonth(S, g) {
   const young = mem.filter(m => m && m.sex === 'm' && m.age >= 17 && m.age < 30 && herdOf(m) < 2 && m.ambition > 0.5 && !m.war && !m.car).sort((a, b) => (!b.spouse) - (!a.spouse) || b.ambition - a.ambition);
   if (young.length < 2) return;
   const bp = (g.cult && g.cult.marry || 'brideprice') === 'brideprice';
-  if (rnd(S) > 0.01 * Math.min(4, young.length) * (bp ? 1.5 : 0.8)) return;
+  if (rnd(S) > 0.01 * Math.min(4, young.length) * (bp ? 1.5 : 0.8) * (tavernOf(g) ? 1.4 : 1)) return; // Б3б: young men gather in the tavern
   let target = null, tv = 0;
   for (const o of S.groups) {
     if (o === g || o.dead || !o.home || (o.goats || 0) < 6) continue;
@@ -5925,6 +6541,183 @@ function memoryName(S, a, g) {
   if (gps.length && u > 1 - 0.1 * nf) { const h = gps[0]; return { name: h.name, why: `в честь ${h.sex === 'f' ? 'бабушки' : 'деда'} ${nameCase(h, 'genitive')}`, hero: h.id }; }
   return null;
 }
+/* ---------- Б3б: the mill, the tavern, bee-trees and hives ---------- */
+// The water mill spreads through early medieval Europe (some six thousand in Domesday, 1086). It saves the hours women
+// spent at the hand quern, and it is someone's: the lord's, the community's or a rich family's. The miller takes his
+// toll (multure, about a sixteenth; more at a lord's mill), and in folklore he is a cheat. A lord may forbid grinding at
+// home (suit of mill) and break the querns, as the abbots of St Albans did, and that is long remembered (Holt 1988).
+// The alehouse grows out of the brewing yard where roads meet (Bennett 1996): drink is sold, news and secrets travel,
+// fights start, young men gather for a raid, a man drinks away his harvest; a strict faith does not suffer it.
+// Honey comes from bee-trees in the old forest (Slavic «бортничество») and from log hives by the yard; mead keeps and is
+// the drink of a great feast, wax goes to the shrine. When the forest is felled, the bee-trees go with it.
+Object.assign(BUILD_KINDS, {
+  mill: { fp: [9, 9], wood: 10, stone: 2, need: 60, life: 30, word: 'мельница', phases: BUILD_KINDS.workshop.phases, repair: BUILD_KINDS.workshop.repair, owners: ['chief', 'family', 'community'], place: ['river', 'road'] },
+  tavern: { fp: [12, 10], wood: 7, need: 45, life: 30, word: 'корчма', phases: BUILD_KINDS.house.phases, repair: BUILD_KINDS.house.repair, owners: ['family'], place: ['road', 'edge'] },
+  hives: { fp: [5, 3], wood: 1, need: 12, life: 15, word: 'пасека', phases: BUILD_WORK.yardOut, owners: ['family'], place: ['yard'] }
+});
+BUILD_KINDS.mill.stone ??= 2; BUILD_KINDS.tavern.stone ??= 0; BUILD_KINDS.hives.stone ??= 0;
+YARD_OUT.hives = { wood: 1, need: 12, word: 'пасека' };
+const MILL_TOLL = { community: 1 / 20, family: 1 / 16, chief: 1 / 10 };
+const MILL_OWNER = { community: 'общинная', family: 'частная', chief: 'господская' };
+const MILL_OWNER_ACC = { community: 'общинную', family: 'частную', chief: 'господскую' };
+const MILL_WORKS = new Set(['mill', 'tavern']);
+function millStats(S) { return S.stats.mill || (S.stats.mill = { mills: 0, millChief: 0, millFamily: 0, millCommunity: 0, toll: 0, served: 0, querns: 0, suspect: 0, taverns: 0, tavernSales: 0, drunk: 0, sober: 0, tavernBrawls: 0, tavernClosed: 0, honeyTrees: 0, honeyHives: 0, beeEmpty: 0, mead: 0, wax: 0 }); }
+const millOf = g => g && (g.builds || []).find(b => b.kind === 'mill' && b.state !== 'ruin');
+const tavernOf = g => g && (g.builds || []).find(b => b.kind === 'tavern' && b.state !== 'ruin' && !b.closed);
+const ownerOf = (S, b) => b && b.owner && b.owner.type !== 'community' ? S._a.get(b.owner.id) : null;
+// the mill a village grinds at: its own, else a friendly neighbour's within a short cart ride
+function millFor(S, g) {
+  const own = millOf(g); if (own) return [g, own];
+  let best = null, bd = 220;
+  for (const o of S.groups) { if (o === g || o.dead || !o.home) continue; const m = millOf(o); if (!m) continue; const d = Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y); if (d < bd && (S.hostility[key(g.id, o.id)] || 0) < 0.3) { bd = d; best = [o, m]; } }
+  return best;
+}
+// a field's grain this month, for the toll (from grainIn)
+function grainMonthIn(g, v) { g.grainM = (g.grainM || 0) + v; }
+/* ---------- starting the works (from jobs) ---------- */
+function millSite(S, g) {
+  const n = g.members.length;
+  // homes first: no mill while families wait for a roof
+  if (millOf(g) || !S.river || g.fields.length < 6 || (g.grain || 0) < n * 2 || livingHouses(g).length < (g.wantH || 0) || millFor(S, g)) return null;
+  const L = S._a.get(g.leader);
+  // who pays and owns: a greedy, ambitious ruler; else a rich family where land is private; else the community
+  const rich = g.members.map(id => S._a.get(id)).filter(m => m && m !== L).sort((a, b) => b.wealth - a.wealth)[0];
+  let owner = { type: 'community', id: g.id };
+  if (L && L.wealth >= 20 && L.ambition > 0.65 && ((g.take || 0) > 0.22 || (g.dynasty && (g.take || 0) > 0.15))) owner = { type: 'chief', id: L.id };
+  else if (g.land === 'private' && rich && rich.wealth >= 18) owner = { type: 'family', id: rich.id };
+  const site = placeBy(S, g, 'mill'); if (!site) return null;
+  return { ...site, owner };
+}
+function tavernSite(S, g) {
+  const n = g.members.length; if (tavernOf(g) || n < 20 || livingHouses(g).length < (g.wantH || 0)) return null;
+  const brewer = brewersOf(S, g).sort((a, b) => b.wealth - a.wealth)[0]; if (!brewer || brewer.wealth < 8) return null;
+  const onRoad = Object.values(S.routes || {}).some(r => r.a === g.id || r.b === g.id) || (S.road && S.road[cellAt(g.home.x, g.home.y)] > 0) || (g.landing && (g.fboats || 0) >= 2);
+  if (!onRoad) return null;
+  const f = S.faiths && g.faith && S.faiths[g.faith]; if (f && f.zeal === 'fanatic') return null;
+  const site = placeBy(S, g, 'tavern'); if (!site) return null;
+  return { ...site, owner: { type: 'family', id: brewer.id } };
+}
+/* ---------- a work is done (from finishSite) ---------- */
+function millFinish(S, g, st) {
+  const M = millStats(S), b = addBuilding(S, g, st, { owner: st.owner });
+  const ow = ownerOf(S, b);
+  if (st.kind === 'mill') {
+    const t = b.owner.type; M.mills++; M['mill' + t[0].toUpperCase() + t.slice(1)]++;
+    if (ow) { ow.wealth -= 8; g.treasury += 8; }
+    const first = !S.firstMill; S.firstMill = true;
+    const ev = log(S, 'tech', `${first ? 'Первая водяная мельница в мире' : 'Водяная мельница'}: «${g.name}» ставит ${MILL_OWNER_ACC[t]} мельницу на реке`, st.x, st.y, g.hue, { first, why: sent([`зерна с ${g.fields.length} полей больше, чем успевают смолоть ручными жерновами`, ow ? `${ow.name} ${fem(ow, 'платит', 'платит')} за жернова и колесо и будет брать долю муки — ${Math.round(MILL_TOLL[t] * 100)} %` : `мельница общая: доля мельника идёт на её починку`, 'женщины больше не мелют дома часами']), who: ow ? [ow.id] : [], gs: [g.id] }).id;
+    b.ev = ev;
+    if (ow) bio(S, ow, 'build', `Ставит на реке мельницу и становится ${fem(ow, 'мельником', 'мельничихой')}`, ev);
+    // a lord's mill: grinding at home is forbidden
+    if (t === 'chief') { b.querns = true; note(S, 'law', `${ow.name} запрещает в «${g.name}» молоть дома: всё зерно — на господскую мельницу`, st.x, st.y, g.hue, { why: 'ручные жернова велено сдать', who: [ow.id], gs: [g.id], causes: [ev] }); for (const id of g.members) { const m = S._a.get(id); if (m && m !== ow) m.res = clamp((m.res || 0) + 0.05, 0, 1); } }
+  } else {
+    M.taverns++;
+    const ev = log(S, 'tech', `В «${g.name}» открывается корчма${ow ? ` ${nameCase(ow, 'genitive')}` : ''}`, st.x, st.y, g.hue, { why: sent([ow ? `${ow.name} варит пиво на всю деревню` : '', 'через деревню ходят люди: здесь сходятся дороги', 'здесь пьют, торгуются, узнают новости и ссорятся']), who: ow ? [ow.id] : [], gs: [g.id] }).id;
+    b.ev = ev;
+    if (ow) bio(S, ow, 'build', `Открывает корчму`, ev);
+  }
+}
+/* ---------- the monthly round ---------- */
+// a mill or a tavern whose owner is gone: to the spouse or the eldest child in the village; else a mill goes to the
+// community and a tavern shuts
+function buildingHeir(S, g, b) {
+  if (!b || b.owner.type === 'community') return;
+  const ow = S._a.get(b.owner.id); if (ow && ow.group === g.id) return;
+  const prev = S.legends && S.legends.find(p => p.id === b.owner.id) || ow;
+  const heir = g.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16 && (m.spouse === b.owner.id || m.father === b.owner.id || m.mother === b.owner.id)).sort((x, y) => (y.spouse === b.owner.id) - (x.spouse === b.owner.id) || y.age - x.age)[0];
+  if (heir) { b.owner = { type: b.owner.type === 'chief' && heir.id !== g.leader ? 'family' : b.owner.type, id: heir.id }; bio(S, heir, 'inherit', `Наследует ${BUILD_KINDS[b.kind].word}${prev ? ` от ${nameCase(prev, 'genitive')}` : ''}`); return; }
+  if (b.kind === 'mill') { b.owner = { type: 'community', id: g.id }; b.querns = false; }
+  else b.closed = S.tick;
+}
+function millMonth(S, g) {
+  if (!g.home || g.dead) return;
+  const M = millStats(S), mem = g.members.map(id => S._a.get(id)).filter(Boolean);
+  for (const b of g.builds || []) if (MILL_WORKS.has(b.kind) && b.state !== 'ruin' && !b.closed) buildingHeir(S, g, b);
+  // the mill: the toll on this month's grain, to the owner or (a community mill) kept for its upkeep
+  const use = millFor(S, g); g.milled = !!use;
+  if (use && g.grainM) {
+    // the toll is taken on what is ground for eating: at most the month's shares of the village
+    const [mg, mb] = use, rate = MILL_TOLL[mb.owner.type], toll = Math.min(g.treasury * 0.2, Math.min(g.grainM, mem.length * 1.6) * rate), ow = ownerOf(S, mb);
+    if (toll > 0 && mb.owner.type !== 'community') { g.treasury -= toll; if (ow) ow.wealth += toll; M.toll += toll; }
+    if (mg !== g) { M.served++; g.millAt = mg.id; }
+    // the miller is trusted less; now and then the village says he takes more than his share
+    const miller = ow || (mb.miller && S._a.get(mb.miller));
+    if (miller && mg === g) for (const m of mem) if (m !== miller && rnd(S) < 0.05) bump(m, miller, -0.02);
+    if (miller && rnd(S) < 0.012) {
+      const farmer = mem.filter(m => m !== miller && m.age >= 20 && m.job === 'farm').sort((a, b) => b.ambition - a.ambition)[0];
+      if (farmer) { M.suspect++; const ev = note(S, 'rumor', `В «${g.name}» говорят, что ${fem(miller, 'мельник', 'мельничиха')} ${miller.name} недосыпает муки`, mb.x, mb.y, g.hue, { why: sent([`так считает ${farmer.name}`, `${fem(miller, 'мельник', 'мельничиха')} берёт ${Math.round(rate * 100)} % зерна`, 'мельнику никогда не верят до конца']), who: [farmer.id, miller.id], gs: [g.id], causes: mb.ev ? [mb.ev] : undefined }).id; bond(S, farmer, miller, 'rival', 'обвешивает на мельнице', 0.35, false, ev); }
+    }
+    // under a lord's mill some still grind at home, and are caught
+    if (mb.querns && mg === g && rnd(S) < 0.03) {
+      const p = mem.filter(m => m !== ow && m.wealth < 8 && m.sex === 'f' && m.age >= 18)[0];
+      if (p && ow) { M.querns++; const fine = Math.min(2, Math.max(0, p.wealth)); p.wealth -= fine; ow.wealth += fine; const ev = note(S, 'law', `У ${nameCase(p, 'genitive')} в «${g.name}» разбивают ручные жернова`, p.x, p.y, g.hue, { why: sent(['молоть дома запрещено', `${ow.name} велит молоть на своей мельнице и брать долю`]), who: [p.id, ow.id], gs: [g.id], causes: mb.ev ? [mb.ev] : undefined }).id; bio(S, p, 'law', 'Ручные жернова разбиты: молоть дома запрещено', ev); bond(S, p, ow, 'enemy', 'разбил мои жернова', 0.45, false, ev); p.res = clamp((p.res || 0) + 0.1, 0, 1); }
+    }
+  }
+  g.grainM = 0;
+  // a community mill needs a miller: the most skilled man not already busy ruling
+  const own = millOf(g); if (own && own.owner.type === 'community' && !(own.miller && S._a.get(own.miller) && S._a.get(own.miller).group === g.id)) { const m = mem.filter(x => x.sex === 'm' && x.age >= 20 && x.id !== g.leader).sort((a, b) => b.skill - a.skill)[0]; own.miller = m ? m.id : null; }
+  tavernMonth(S, g, mem);
+  if (seasonOf(S.tick, S.climate) === 3 && S.tick % 90 < 30) beesYear(S, g, mem);
+}
+function tavernMonth(S, g, mem) {
+  const t = tavernOf(g); if (!t) return;
+  const M = millStats(S), keeper = ownerOf(S, t);
+  // a faith that will not suffer drink: a fanatic priest who rules shuts the tavern
+  const f = S.faiths && g.faith && S.faiths[g.faith];
+  if (f && f.zeal === 'fanatic' && g.priestRule) { t.closed = S.tick; M.tavernClosed++; log(S, 'faith', `Жрец закрывает корчму в «${g.name}»`, t.x, t.y, f.hue, { why: sent([`${faithCase(f, 'nom')} не терпит пьянства`, keeper ? `${keeper.name} теряет своё дело` : '']), who: keeper ? [keeper.id] : [], gs: [g.id], causes: t.ev ? [t.ev] : undefined }); if (keeper) keeper.res = clamp((keeper.res || 0) + 0.2, 0, 1); return; }
+  if (!keeper || keeper.group !== g.id) return;
+  // drink is sold; passing traders spend their coin
+  const drinkers = mem.filter(m => m !== keeper && m.age >= 16 && m.sex === 'm' && m.wealth > 4 && rnd(S) < 0.35);
+  for (const m of drinkers) { m.wealth -= 0.15; keeper.wealth += 0.08; M.tavernSales++; }
+  keeper.wealth += 0.3 * Object.values(S.routes || {}).filter(r => r.a === g.id || r.b === g.id).length;
+  // a man with a grievance and no restraint may take to drink; some come back from it
+  for (const m of drinkers) if (!m.drunk && (m.res || 0) > 0.5 && (m.coop === undefined || m.coop < 0.4) && rnd(S) < 0.02) { m.drunk = S.tick; M.drunk++; bio(S, m, 'drink', 'Пропадает в корчме и спивается'); const sp = m.spouse && S._a.get(m.spouse); if (sp) bump(sp, m, -0.2); }
+  for (const m of mem) if (m.drunk) {
+    const pay = Math.min(0.5, Math.max(0, m.wealth)); m.wealth -= pay; keeper.wealth += pay * 0.6; m.energy = Math.max(0.1, m.energy - 0.03); m.status = Math.max(0, m.status - 0.05);
+    if (rnd(S) < 0.02 + 0.04 * (m.piety || 0)) { m.drunk = null; M.sober++; bio(S, m, 'drink', 'Бросает пить'); }
+  }
+  // a fight over the cups
+  if (drinkers.length >= 2 && rnd(S) < 0.05) {
+    const hot = drinkers.filter(m => m.ambition > 0.55); const a = (hot.length ? hot : drinkers)[Math.floor(rnd(S) * (hot.length || drinkers.length))];
+    const b = drinkers.filter(m => m !== a)[Math.floor(rnd(S) * (drinkers.length - 1))];
+    if (a && b) { M.tavernBrawls++; const x = a.bonds && a.bonds[b.id] && (a.bonds[b.id][0] === 'rival' || a.bonds[b.id][0] === 'enemy') ? a.bonds[b.id] : null; brawl(S, g, a, b, x, 'tavern', t.ev); }
+  }
+}
+// once a year, after the harvest: honey from bee-trees in the old forest and from the hives in the yards
+function beesYear(S, g, mem) {
+  const M = millStats(S), trees = Math.min(6, matureNear(S, g, 150)), had = g.honeyTrees || 0;
+  g.honeyTrees = trees;
+  if (had >= 2 && trees === 0) { M.beeEmpty++; note(S, 'forest', `Борти «${g.name}» опустели: старый лес вокруг сведён`, g.home.x, g.home.y, g.hue, { why: 'пчёлы жили в дуплах старых деревьев; деревьев не стало — не стало и мёда', gs: [g.id], causes: g.forestCut ? [g.forestCut] : undefined }); }
+  let honey = 0;
+  if (trees) {
+    // the bee-tree keepers: the two families with the most hands in the forest
+    const keepers = mem.filter(m => m.sex === 'm' && m.age >= 18 && m.age < 60).sort((a, b) => ((b.xp && b.xp.gather) || 0) - ((a.xp && a.xp.gather) || 0)).slice(0, 2);
+    for (const k of keepers) { const h = trees * 0.35; k.wealth += h; honey += h; M.honeyTrees += h; }
+  }
+  for (const h of livingHouses(g)) if (h.out && h.out.hives) { const ow = h.owner && S._a.get(h.owner); if (ow && ow.group === g.id) { ow.wealth += 1.2; honey += 1.2; M.honeyHives += 1.2; } }
+  g.honey = Math.min(g.members.length, (g.honey || 0) + honey * 0.5);
+  // wax for the shrine: the faithful are the more devout for the candles
+  if (g.shrine && g.honey >= 1) { g.honey -= 0.5; M.wax++; for (const m of mem) if (g.faith && m.faith === g.faith) m.piety = Math.min(1, (m.piety || 0.5) + 0.01); }
+}
+// mead at the harvest feast, where there is honey: the host's renown grows the more
+function meadAt(S, g, guests, host) {
+  const need = guests.length * 0.05; if ((g.honey || 0) < need || guests.length < 4) return false;
+  g.honey -= need; millStats(S).mead++;
+  for (let i = 0; i < guests.length; i++) { const a = guests[i], b = guests[(i + 1) % guests.length]; if (a !== b) { bump(a, b, 0.01); bump(b, a, 0.01); } }
+  if (host) host.status += 0.5;
+  return true;
+}
+// for the observer
+function millView(S, g) {
+  if (!g) return null;
+  const m = millOf(g), t = tavernOf(g), use = millFor(S, g);
+  return {
+    mill: m ? { owner: m.owner.type, word: MILL_OWNER[m.owner.type], miller: ((ownerOf(S, m) || (m.miller && S._a.get(m.miller))) || {}).name || null, toll: Math.round(MILL_TOLL[m.owner.type] * 100), querns: !!m.querns } : null,
+    grindsAt: use && use[0] !== g ? use[0].name : null,
+    tavern: t ? { keeper: (ownerOf(S, t) || {}).name || null, drunk: g.members.filter(id => (S._a.get(id) || {}).drunk).length } : null,
+    honey: Math.round((g.honey || 0) * 10) / 10, beeTrees: g.honeyTrees || 0
+  };
+}
 /* ---------- myths: how what happened becomes what is told (К2, see docs/CULTURE.md) ---------- */
 // A memory whose last witness has died becomes a legend. Every generation (about 25 years) retells it and the telling
 // drifts (Bartlett 1932): numbers grow, the many shrink to one hero, causes turn moral, similar events merge into one
@@ -6202,12 +6995,131 @@ function harvestFeast(S, g) {
     const told = (g.mem || []).slice().sort((p, q) => q.w - p.w)[0]; if (told) told.w = Math.min(told.w0, told.w + (g.cult && g.cult.day === 'harvest' ? 0.04 : 0.02));
     g.fests = (g.fests || 0) + 1;
     const beer = beerAt(S, g, mem, 'feast', host ? L : null); // Б3а
+    const mead = meadAt(S, g, mem, host ? L : null); // Б3б
     const text = host ? `Праздник урожая в «${g.name}»: ${L.name} ${fem(L, 'угощает', 'угощает')} всю деревню` : `Праздник урожая в «${g.name}»`;
     const ex = { rite: 'feast', host: host ? L.id : undefined, why: sent([host ? `${L.name} ${fem(L, 'выставляет', 'выставляет')} на пир своё зерно, и слава ${fem(L, 'его', 'её')} растёт` : `запасов хватает до весны, и деревня собирается на пир`, 'соседи сидят за одним столом, и обиды до весны забываются']), who: host ? [L.id] : [], gs: [g.id] };
     if (beer) ex.why = (ex.why ? ex.why.replace(/\.$/, '; ') : '') + (beer === true ? 'пиво сварили из своего зерна' : `пиво варит ${beer.name}`) + '.';
+    if (mead) ex.why = (ex.why ? ex.why.replace(/\.$/, '; ') : '') + 'пьют медовуху из своего мёда.';
     // the first festival of a village and a leader's feast go to the chronicle; ordinary years leave a quiet record
     if (g.fests === 1 || (host && S.tick - (g.feastLog || -1e9) > 360 * 5)) { log(S, 'rite', text, g.home.x, g.home.y, g.hue, ex); if (host) g.feastLog = S.tick; } else note(S, 'rite', text, g.home.x, g.home.y, g.hue, ex);
   }
+}
+/* ---------- Л6: the meaning of roads — whose way it is, what it is called, what happens on it ---------- */
+// Codex's trails (Л5) are worn lines; a road is a way people take for a reason. A way between two villages that trade
+// often is a trade road; the walk of pilgrims to a holy place is a pilgrim path; the way tribute goes to an overlord is a
+// tribute road, and a lord with vassals has it mended by their labour (the corvée of road-work, a common burden of the
+// early medieval peasantry). Roads are named after what they pass: a battlefield, a mound, a plague pit, a holy grove —
+// the island's memory (К1) on the land. Outlaws — those driven out and living alone — rob travellers on lonely stretches;
+// a road gets a bad name, traders shun it, and the villages hunt the robbers down.
+const WAY_KIND = { trade: 'торговая дорога', pilgrim: 'паломничья тропа', tribute: 'даннический путь' };
+function wayStats(S) { return S.stats.ways || (S.stats.ways = { trade: 0, pilgrim: 0, tribute: 0, named: 0, robbed: 0, robbers: 0, caught: 0, shunned: 0, corvee: 0, paved: 0 }); }
+const wayPts = w => w.cells.map(c => ({ x: (c % N) * CS + 10, y: Math.floor(c / N) * CS + 10 }));
+function wayNear(w, x, y, r) { for (const c of w.cells) { const cx = (c % N) * CS + 10, cy = Math.floor(c / N) * CS + 10; if (Math.hypot(cx - x, cy - y) < r) return true; } return false; }
+// a place name after «через»: feminine names change («Моровая яма» → «Моровую яму»), others stay
+function placeAcc(name) {
+  const w = name.split(' ');
+  if (/(ая|яя)$/.test(w[0])) { w[0] = w[0].replace(/ая$/, 'ую').replace(/яя$/, 'юю'); if (w[1]) w[1] = w[1].replace(/а$/, 'у').replace(/я$/, 'ю'); }
+  else if (w.length === 1 && /[ая]$/.test(w[0])) w[0] = w[0].replace(/а$/, 'у').replace(/я$/, 'ю');
+  return w.join(' ');
+}
+function wayName(S, w) {
+  const A = S._g.get(w.a), B = w.kind === 'pilgrim' ? null : S._g.get(w.b), P = w.kind === 'pilgrim' ? (S.places || []).find(p => p.id === w.b) : null;
+  const ends = w.kind === 'pilgrim' ? `из «${w.aName}» к ${P ? P.name : 'святому месту'}` : `«${w.aName}» — «${w.bName}»`;
+  if (w.robbers >= 3) return `Разбойничья тропа (${ends})`;
+  if (w.paved) return `Господская дорога ${ends}`;
+  if (w.place) return `${w.kind === 'pilgrim' ? 'Тропа' : 'Дорога'} через ${placeAcc(w.place)}`;
+  return `${WAY_KIND[w.kind][0].toUpperCase()}${WAY_KIND[w.kind].slice(1)} ${ends}`;
+}
+function ensureWay(S, kind, A, b, bName, x1, y1, x2, y2) {
+  const id = `${kind}:${A.id}:${b}`; S.ways ||= [];
+  let w = S.ways.find(v => v.id === id);
+  if (w) { w.last = S.tick; return w; }
+  const path = getPath(S, cellAt(x1, y1), cellAt(x2, y2)); if (!path || path.length < 3) return null;
+  w = { id, kind, a: A.id, aName: A.name, b, bName, born: S.tick, last: S.tick, cells: path, uses: 0, robbers: 0, paved: false, place: null, trails: [] };
+  w.name = wayName(S, w); S.ways.push(w); wayStats(S)[kind]++;
+  return w;
+}
+// once a year: the ways that are walked, their names and the trail segments that make them up
+function waysYear(S) {
+  S.ways ||= [];
+  // trade roads: villages that have traded at least three times
+  for (const k in S.routes || {}) {
+    const r = S.routes[k]; if (r.n < 3) continue;
+    const A = S._g.get(r.a), B = S._g.get(r.b); if (!A || !B || A.dead || B.dead || !A.home || !B.home) continue;
+    const w = ensureWay(S, 'trade', A, B.id, B.name, A.home.x, A.home.y, B.home.x, B.home.y); if (w) w.uses = r.n;
+  }
+  // pilgrim paths: a village that has sent pilgrims to a holy place at least twice
+  for (const k in S.pilgrimFlow || {}) {
+    const [gid, pid] = k.split(':').map(Number), n = S.pilgrimFlow[k]; if (n < 2) continue;
+    const A = S._g.get(gid), P = (S.places || []).find(p => p.id === pid); if (!A || A.dead || !A.home || !P || !P.sacred) continue;
+    const w = ensureWay(S, 'pilgrim', A, P.id, P.name, A.home.x, A.home.y, P.x, P.y); if (w) w.uses = n;
+  }
+  // tribute roads: a vassal to its overlord
+  for (const g of S.groups) {
+    if (!g.home || g.dead || !g.lord) continue; const L = S._g.get(g.lord); if (!L || !L.home || L.dead) continue;
+    ensureWay(S, 'tribute', g, L.id, L.name, g.home.x, g.home.y, L.home.x, L.home.y);
+  }
+  const W = wayStats(S);
+  for (const w of S.ways) {
+    // a way not walked for ten years, or whose village is gone, is forgotten
+    const A = S._g.get(w.a); if (!A || A.dead || S.tick - w.last > 360 * 10) { w.gone = true; continue; }
+    // named after a place of memory it passes
+    // named after a place of memory on the way itself — not by either end — and one place names one road
+    if (!w.place) {
+      const pts = wayPts(w), a = pts[0], b = pts[pts.length - 1], taken = new Set(S.ways.filter(v => v.place).map(v => v.place));
+      const p = (S.places || []).find(p => p.kind !== 'origin' && !p.forgot && !taken.has(p.name) && Math.hypot(p.x - a.x, p.y - a.y) > 60 && Math.hypot(p.x - b.x, p.y - b.y) > 60 && wayNear(w, p.x, p.y, 35));
+      if (p) { w.place = p.name; w.placeEv = p.ev; W.named++; }
+    }
+    // the trail segments along it, for the map to label
+    const near = new Set(); for (const c of w.cells) { const x = c % N, y = Math.floor(c / N); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) near.add((y + dy) * N + x + dx); }
+    w.trails = (S.trails || []).filter(t => t.pts && t.pts.length && t.pts.filter(p => near.has(cellAt(p.x, p.y))).length * 2 >= t.pts.length).map(t => t.id);
+    w.name = wayName(S, w);
+  }
+  S.ways = S.ways.filter(w => !w.gone);
+  // the lord's road: a lord with two vassals or more has the tribute roads mended by their labour
+  const lords = new Map(); for (const g of S.groups) if (g.home && !g.dead && g.lord) lords.set(g.lord, (lords.get(g.lord) || 0) + 1);
+  for (const [lid, k] of lords) {
+    if (k < 2) continue; const L = S._g.get(lid); if (!L || L.dead) continue;
+    for (const w of S.ways.filter(w => w.kind === 'tribute' && w.b === lid)) {
+      const V = S._g.get(w.a); if (!V) continue;
+      W.corvee++;
+      for (const id of V.members) { const m = S._a.get(id); if (m && m.age >= 16 && m.age < 55) { m.energy = Math.max(0.1, m.energy - 0.04); m.res = clamp((m.res || 0) + 0.03, 0, 1); } }
+      if (!w.paved && rnd(S) < 0.3) { w.paved = true; W.paved++; w.name = wayName(S, w); log(S, 'tax', `Данники «${V.name}» мостят дорогу господина в «${L.name}»: ${w.name}`, V.home.x, V.home.y, L.hue, { why: sent([`у «${L.name}» ${k} ${pl(k, 'данник', 'данника', 'данников')}`, 'каждый год взрослые идут на дорожную повинность', 'гать, мостки и канавы — их руками']), gs: [V.id, L.id] }); }
+    }
+  }
+}
+// every month: outlaws on lonely stretches rob those who walk the trade and pilgrim ways
+function waysMonth(S) {
+  if (!S.ways || !S.ways.length) return;
+  const W = wayStats(S);
+  const outlaws = S.agents.filter(a => !a.group && a.age >= 18 && a.age < 55 && a.sex === 'm' && (a.exiledFrom || (a.exiled && Object.keys(a.exiled).length)) && (a.coop === undefined || a.coop < 0.45));
+  if (!outlaws.length) return;
+  for (const w of S.ways) {
+    if (w.kind === 'tribute' || rnd(S) > 0.08) continue;
+    const r = outlaws.find(a => wayNear(w, a.x, a.y, 120)); if (!r) continue;
+    const A = S._g.get(w.a); if (!A || !A.home) continue;
+    const v = A.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16 && m.wealth > 3).sort((p, q) => q.wealth - p.wealth)[0]; if (!v) continue;
+    const take = Math.min(v.wealth * 0.3, 4); v.wealth -= take; r.wealth = (r.wealth || 0) + take; w.robbers++; W.robbed++;
+    if (!r.robber) { r.robber = S.tick; W.robbers++; }
+    const pts = wayPts(w), at = pts[Math.floor(pts.length / 2)];
+    const ev = note(S, 'theft', `На дороге «${w.name}» ${r.name} грабит ${nameCase(v, 'accusative')} из «${A.name}»`, at.x, at.y, A.hue, { why: sent([w.kind === 'pilgrim' ? 'паломники шли без охраны' : 'торговый путь идёт через безлюдные места', `${r.name} живёт один, ${fem(r, 'изгнан', 'изгнана')} из своей деревни`, `отнято ${qty(take, 'food')}`]), who: [r.id, v.id], gs: [A.id] }).id;
+    bio(S, v, 'theft', `На дороге «${w.name}» ${fem(v, 'его', 'её')} грабит ${r.name}`, ev); bio(S, r, 'theft', `Грабит на дороге ${nameCase(v, 'accusative')}`, ev);
+    bond(S, v, r, 'enemy', 'ограбил на дороге', 0.6, false, ev);
+    // a road with a bad name: traders shun it, and the trade between the two villages wanes
+    if (w.robbers === 3) { W.shunned++; w.name = wayName(S, w); const k = w.kind === 'trade' ? key(w.a, w.b) : null; if (k && S.routes[k]) S.routes[k].n = Math.max(0, S.routes[k].n - 2); log(S, 'theft', `Дорогу между «${w.aName}» и «${w.bName}» прозвали разбойничьей`, at.x, at.y, A.hue, { why: 'на ней уже трижды грабили; торговцы ищут другой путь', gs: [w.a].concat(w.kind === 'trade' ? [w.b] : []), causes: [ev] }); }
+    // the village sends men after the robber
+    if (rnd(S) < 0.25 + 0.1 * w.robbers) {
+      W.caught++; const L = S._a.get(A.leader);
+      const kev = log(S, 'law', `Люди «${A.name}» ловят разбойника ${nameCase(r, 'accusative')} на дороге «${w.name}»`, at.x, at.y, A.hue, { why: sent([`${r.name} ${fem(r, 'грабил', 'грабила')} путников`, L ? `${L.name} ${fem(L, 'велел', 'велела')} ловить` : '']), who: [r.id].concat(L ? [L.id] : []), gs: [A.id], causes: [ev] }).id;
+      bio(S, r, 'law', 'Пойман за разбой на дороге и казнён', kev); w.robbers = 0; w.name = wayName(S, w);
+      removeAgent(S, r, 'killed');
+      outlaws.splice(outlaws.indexOf(r), 1); if (!outlaws.length) return;
+    }
+  }
+}
+// for the observer and the map
+function wayView(S) {
+  return (S.ways || []).map(w => ({ id: w.id, kind: w.kind, word: WAY_KIND[w.kind], name: w.name, a: w.a, b: w.b, born: w.born, uses: w.uses, place: w.place, paved: w.paved, robbers: w.robbers, trails: w.trails, pts: wayPts(w) }));
 }
 /* ---------- Л2–Л3: clearing the forest for fields, and who may cut where ---------- */
 // Л2. When no open land is left for a field, a family clears the forest (Rackham 1986; Slavic «подсека» and «росчисть»).
@@ -6426,7 +7338,7 @@ function clearFire(S, g, st, H, ev) {
   S.navV++; W.fireCells += burnt.length;
   // houses next to the burning wood
   const lost = [];
-  for (const o of S.groups) { if (!o.home || o.dead) continue; for (const h of o.houses) if (!h.ruined && burnt.some(c => { const q = cellXY(c); return Math.hypot(q.x - h.x, q.y - h.y) < 22; })) { h.ruined = true; lost.push([o, h]); } }
+  for (const o of S.groups) { if (!o.home || o.dead) continue; for (const h of o.houses) if (!h.ruined && burnt.some(c => { const q = cellXY(c); return Math.hypot(q.x - h.x, q.y - h.y) < 22; })) { h.ruined = true; h.ruinT = S.tick; h.ruin = 'burnt'; lost.push([o, h]); } }
   W.fireHouses += lost.length;
   const hit = [...new Set(lost.map(([o]) => o))];
   const fev = log(S, 'fire', `Подсека ${H ? nameCase(H, 'genitive') : `«${g.name}»`} уходит огнём в лес${burnt.length ? `: выгорает ${burnt.length} ${pl(burnt.length, 'участок', 'участка', 'участков')}` : ''}${lost.length ? `, сгорает ${lost.length} ${pl(lost.length, 'дом', 'дома', 'домов')}` : ''}`, st.x, st.y, g.hue, {
@@ -6908,7 +7820,7 @@ function step(S, plans) {
   if (!S.springs) springsInit(S);
   const day = S.tick % 360;
   const frozen = S.climate === 'north' ? day >= 352 || day < 106 : day >= 12 && day < 78;
-  if (frozen !== S.frozen) { S.frozen = frozen; S.navV++; }
+  if (frozen !== S.frozen || day === 90 || day === 150) { S.frozen = frozen; S.navV++; }
   const P = S.params;
   const reg = 0.38 * (1.25 - P.scarcity) * (S.tick < S.drought ? 0.3 : 1) * (seasonOf(S.tick, S.climate) === 0 ? 0.45 : 1.15);
   const regF = 0.38 * (1.25 - P.scarcity) * 1.9;
@@ -6928,7 +7840,7 @@ function step(S, plans) {
   produce(S);
   lifecycle(S);
   births(S);
-  if (S.tick % 30 === 0) monthly(S);
+  if (S.tick % 30 === 0) { trailsMonth(S); monthly(S); }
   monthDays(S);
   campDay(S);
   pilgrimDay(S);
@@ -7143,7 +8055,8 @@ function produce(S) {
       else if (m.job === 'farm') {
         const f = g.fields[(m.slot || 0) % Math.max(1, g.fields.length)];
         if (f && season !== 0 && within(m.x - f.x, m.y - f.y, 30)) {
-          const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL;
+          // Б3б: a village that grinds at a water mill has the hours of the hand quern for the field
+          const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL * (g.milled ? 1.04 : 1);
           const v = farmYield(S, f, season, food, e);
           if (season === 3) g.straw = Math.min(g.members.length * 2, (g.straw || 0) + v * 0.12);
           const ow = f.owner && S._agentsById[f.owner];
@@ -7542,6 +8455,7 @@ function groupMonth(S, g) {
   if (g.home) homeEconomy(S, g, mem);
   herdsMonth(S, g); // Б2: whose the herd is
   woodlandMonth(S, g); // Л3: bans, poaching, cutting across the border, leaving for the forest
+  millMonth(S, g); // Б3б: the mill's toll, the tavern, honey
   if (S.tick % 360 < 30) fieldsYear(S, g); // Л2: ash runs out, stumps rot
   if (g.home && n <= 5 && g.treasury < n * 1.5 && mem.filter(m => m.wealth < 0).length >= Math.min(2, n - 1)) g.hungryM = (g.hungryM || 0) + 1; else if (g.hungryM) g.hungryM = Math.max(0, g.hungryM - 1);
   const dry0 = g.home && n <= 8 && (g.thirst || 0) >= 4;
@@ -7558,7 +8472,11 @@ function groupMonth(S, g) {
     }
   }
   restructure(S, g);
-  if (!g.home && (n >= 6 || (n >= 5 && S.tick - g.founded > 720)) && (!g.camp || g.chosen || S.tick - g.camp.t > 60)) settle(S, g);
+  // a later boat first asks to stay in a village; a band of loners raises its own village only from eight people (six after
+  // two years): a smaller one goes to a village instead (46-hamlets)
+  if (!g.home && boatJoin(S, g)) return;
+  const loners = !g.origin, need = loners ? (S.tick - g.founded > 720 ? 6 : 8) : (S.tick - g.founded > 720 ? 5 : 6);
+  if (!g.home && n >= need && (!g.camp || g.chosen || S.tick - g.camp.t > 60)) settle(S, g);
   jobs(S, g);
   beerMonth(S, g, mem); // Б3а: brewers sell beer
   // entropy
@@ -7774,7 +8692,11 @@ function relations(S) {
     } else if (al && S.tick - al.since > 720) {
       const [big, sm] = A.members.length >= B.members.length ? [A, B] : [B, A];
       const sL = S._a.get(sm.leader), bL = S._a.get(big.leader);
-      if (big.members.length >= sm.members.length * 2 && (sL.trust[bL.id] || 0) > 0.3 && rnd(S) < 0.06) merge(S, big, sm);
+      // villages give up their own name only for a reason: too small to hold out, a threat, hunger, or kin on the other side;
+      // a village that split off does not go back within ten years
+      const nS = sm.members.length, reason = nS < 12 || (sm.threat || 0) > 0.5 || sm.treasury < nS * 1.5 || ((S.kinTies || {})[key(big.id, sm.id)] || 0) >= 3;
+      const fresh = sm.motherG === big.id && S.tick - sm.founded < 360 * 10;
+      if (reason && !fresh && big.members.length >= nS * 2 && (sL.trust[bL.id] || 0) > 0.3 && rnd(S) < 0.004) merge(S, big, sm);
     }
   }
   for (const g of G) { g.rivals = {}; g.press = 0; }
@@ -7946,7 +8868,6 @@ function yearly(S) {
   archiveGC(S);
   customsYear(S);
   droughtYear(S);
-  roadsYear(S);
   for (const g of S.groups) { g.cross12 = g.cross || 0; g.cross = 0; }
   for (const a of S.agents) ageTemper(S, a);
   roomYear(S);
@@ -7973,6 +8894,7 @@ function yearly(S) {
   cultureYear(S);
   faithYear(S);
   faithMoves(S);
+  waysYear(S); // Л6: the roads people take and their names
   for (const g of S.groups) if (g.home && !g.dead) heroCults(S, g);
   if (S.tick % 3600 === 0) era(S);
 }
@@ -8047,7 +8969,9 @@ function shock(S, kind) {
   }
 }
 
-function serialize(S) { return JSON.stringify(S, (k, v) => k[0] === '_' ? undefined : v); }
+function serialize(S) {
+  return JSON.stringify(S, (k, v) => k[0] === '_' ? undefined : k === 'trailGround' ? packTrailGround(v) : v);
+}
 function restore(str) {
   const S = JSON.parse(str); index(S);
   S.wind ||= newWind(S);
@@ -8068,10 +8992,15 @@ function restore(str) {
     initBuildings(g);
   }
   restoreBridgeBuildings(S);
+  if (S.trailGround) S.trailGround = unpackTrailGround(S.trailGround, S);
+  else {
+    trailsInit(S);
+    projectTrails(S, S.trails);
+  }
   return S;
 }
 
-return { MODEL, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

@@ -57,8 +57,9 @@ const SIM = require('../dist/sim.cjs');
 {
   const S = SIM.newWorld(255);
   let village;
-  // the window is wide enough for small shifts of history (Б8 moved it to year 12.3 on this seed)
-  for (let day = 0; day < 16 * 360 && !village; day++) {
+  // the window is wide enough for small shifts of history (Б8 moved it to year 12.3 on this seed; timber from taken-apart
+  // ruins moved it to 16.3)
+  for (let day = 0; day < 24 * 360 && !village; day++) {
     SIM.step(S);
     village = S.groups.find(g => g.site?.wattles);
   }
@@ -67,11 +68,13 @@ const SIM = require('../dist/sim.cjs');
   assert.equal(village.site.materials.fuel, 1);
   const restored = SIM.restore(SIM.serialize(S));
   // A seasonal pause can push completion beyond the following winter.
-  for (let day = 0; day < 2 * 360 && !restored.stats.wattleHomes; day++) {
+  // wait for this village's own wattle house: another village may finish one first
+  const own = W => (W._g.get(village.id).wattleHomes || 0) >= 1;
+  for (let day = 0; day < 2 * 360 && !own(restored); day++) {
     SIM.step(S);
     SIM.step(restored);
   }
-  assert.equal(restored.stats.wattleHomes, 1, 'The wattle house never finished');
+  assert.ok(restored.stats.wattleHomes >= 1, 'The wattle house never finished');
   assert.ok(restored._g.get(village.id).houses.some(h => h.earth && !h.ruined));
   assert.equal(SIM.serialize(restored), SIM.serialize(S), 'Reload changed construction of the wattle house');
 }

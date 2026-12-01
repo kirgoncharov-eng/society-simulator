@@ -6,7 +6,7 @@ function step(S, plans) {
   if (!S.springs) springsInit(S);
   const day = S.tick % 360;
   const frozen = S.climate === 'north' ? day >= 352 || day < 106 : day >= 12 && day < 78;
-  if (frozen !== S.frozen) { S.frozen = frozen; S.navV++; }
+  if (frozen !== S.frozen || day === 90 || day === 150) { S.frozen = frozen; S.navV++; }
   const P = S.params;
   const reg = 0.38 * (1.25 - P.scarcity) * (S.tick < S.drought ? 0.3 : 1) * (seasonOf(S.tick, S.climate) === 0 ? 0.45 : 1.15);
   const regF = 0.38 * (1.25 - P.scarcity) * 1.9;
@@ -26,7 +26,7 @@ function step(S, plans) {
   produce(S);
   lifecycle(S);
   births(S);
-  if (S.tick % 30 === 0) monthly(S);
+  if (S.tick % 30 === 0) { trailsMonth(S); monthly(S); }
   monthDays(S);
   campDay(S);
   pilgrimDay(S);
@@ -241,7 +241,8 @@ function produce(S) {
       else if (m.job === 'farm') {
         const f = g.fields[(m.slot || 0) % Math.max(1, g.fields.length)];
         if (f && season !== 0 && within(m.x - f.x, m.y - f.y, 30)) {
-          const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL;
+          // Б3б: a village that grinds at a water mill has the hours of the hand quern for the field
+          const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL * (g.milled ? 1.04 : 1);
           const v = farmYield(S, f, season, food, e);
           if (season === 3) g.straw = Math.min(g.members.length * 2, (g.straw || 0) + v * 0.12);
           const ow = f.owner && S._agentsById[f.owner];
