@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm56', date: '2026-12-01', note: 'посадки: порослевые рощи с очерёдной рубкой, сады, живые изгороди, деревья у курганов и кладбищ' };
+const MODEL = { v: 'm57', date: '2026-12-01', note: 'места встреч: баня, место схода и сход народа, торжище с перемирием, игрища, посиделки' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -1966,6 +1966,7 @@ function finishSite(S, g) {
   if (st.kind === 'clear') { clearFinish(S, g, st); return; } // Л2
   if (MILL_WORKS.has(st.kind)) { millFinish(S, g, st); return; } // Б3б
   if (FORT_WORKS.has(st.kind)) { fortFinish(S, g, st); return; } // Б6
+  if (MEET_WORKS.has(st.kind)) { meetFinish(S, g, st); return; } // Б5
   if (st.kind === 'house') {
     g.houses.push({ ...placedSite(st), built: S.tick, ...(st.plotPlan ? { plotPlan: st.plotPlan } : {}), ...(st.earth ? { earth: true } : {}) });
     yardFinish(S, g, st);
@@ -3018,6 +3019,8 @@ function jobs(S, g, chooseSite = true) {
     // Б3б: a water mill where the grain is plenty, a tavern where roads meet
     // Б6: a watchtower, a rampart, a hillfort, a lord's castle
     else if (buildingSeason !== 'frozen' && (site = fortSite(S, g, threat)) && beginSite(S, g, site)) {}
+    // Б5: a bathhouse, an assembly ground
+    else if (buildingSeason !== 'frozen' && (site = meetSite(S, g)) && beginSite(S, g, site)) {}
     else if (!lean0 && buildingSeason !== 'frozen' && g.wood >= BUILD_KINDS.mill.wood + 12 && (g.stone || 0) >= BUILD_KINDS.mill.stone && (site = millSite(S, g)) && beginSite(S, g, site)) {}
     else if (!lean0 && buildingSeason !== 'frozen' && g.wood >= BUILD_KINDS.tavern.wood + 12 && (site = tavernSite(S, g)) && beginSite(S, g, site)) {}
     else if (!lean0 && (site = yardSite(S, g, false, buildingSeason)) && beginSite(S, g, site)) {}
@@ -4233,7 +4236,7 @@ function families(S) {
       if (m.spouse || Math.abs(m.age - f.age) > 14 || kin(m, f)) continue;
       const d = Math.hypot(m.x - f.x, m.y - f.y), gm = S._g.get(m.group), gf = S._g.get(f.group);
       if (m.group !== f.group && d > 320) continue;
-      const v = peopleBond(S, f, m) + (m.group && m.group === f.group ? 0.8 : 0) + (f.trust[m.id] || 0) + bondW(f, m) + Math.min(0, bondW(S._a.get(f.father), m), bondW(S._a.get(f.mother), m)) + 0.3 * (m.rep || 0) + 0.02 * m.status + matchPull(S, f, m) + marriageWorth(S, f, m) - d / 600 - (gm && gf && gm !== gf ? cdist(gm, gf) * 0.6 : 0);
+      const v = peopleBond(S, f, m) + (m.group && m.group === f.group ? 0.8 : 0) + (f.trust[m.id] || 0) + bondW(f, m) + Math.min(0, bondW(S._a.get(f.father), m), bondW(S._a.get(f.mother), m)) + 0.3 * (m.rep || 0) + 0.02 * m.status + matchPull(S, f, m) + marriageWorth(S, f, m) + meetPull(S, f, m) - d / 600 - (gm && gf && gm !== gf ? cdist(gm, gf) * 0.6 : 0);
       if (v > bv) { bv = v; best = m; }
     }
     if (!best || bv < -0.4) continue;
@@ -4279,6 +4282,7 @@ function marry(S, f, m) {
   weddingFeast(S, f, m, wev);
   matchWedding(S, f, m, wev);
   marriagePayment(S, f, m, wev); // Б2: a bride price or a dowry, by the custom
+  meetWedding(S, f, m); // Б5
   bio(S, f, 'marry', `Выходит замуж за ${nameCase(m, 'accusative')}${m.group && m.group !== f.group ? ` из «${groupName(S, m.group)}»` : ''}`, wev); bio(S, m, 'marry', `Женится на ${nameCase(f, 'accusative')}${f.group && f.group !== m.group ? ` из «${groupName(S, f.group)}»` : ''}`, wev);
   S.stats.marriages = (S.stats.marriages || 0) + 1;
   // the one who hoped for her: a spurned suitor turns rival to the groom
@@ -5453,7 +5457,7 @@ function gossipMonth(S) {
     for (const kid of ev.know.slice()) {
       const k = S._a.get(kid); if (!k || ev.guilty.includes(kid)) continue;
       const hate = guilty.some(g => bondW(k, g) < 0), love = guilty.some(g => bondW(k, g) > 0.3 || kin(k, g));
-      const talk = (0.03 + 0.06 * (1 - k.coop)) * (hate ? 2.5 : 1) * (love ? 0.3 : 1) * (tavernOf(S._g.get(k.group)) ? 1.6 : 1); // Б3б: news travels in the tavern
+      const talk = (0.03 + 0.06 * (1 - k.coop)) * (hate ? 2.5 : 1) * (love ? 0.3 : 1) * (tavernOf(S._g.get(k.group)) ? 1.6 : 1) * (spinningBee(S, S._g.get(k.group)) ? 1.3 : 1); // Б3б: news travels in the tavern; Б5: and at the winter evenings
       for (const l of listeners(S, k)) {
         if (knows(ev, l) || ev.guilty.includes(l.id) || rnd(S) > talk) continue;
         if (!learn(S, ev, l, k)) continue;
@@ -6413,6 +6417,121 @@ function herdView(S, g) {
   const owners = g.members.map(id => S._a.get(id)).filter(m => m && m.herd >= 0.5).sort((a, b) => b.herd - a.herd);
   return { total: Math.round(g.goats || 0), common: Math.round(g.herdC || 0), owners: owners.slice(0, 12).map(m => ({ id: m.id, name: m.name, herd: Math.round(m.herd), loan: !!m.herdLoan })), custom: g.cult && g.cult.marry || 'brideprice' };
 }
+/* ---------- Б5: places of meeting — the bath, the assembly ground, the fair, the games, the winter evenings ---------- */
+// The bathhouse (the Slavic «баня», the Norse sauna) keeps the body clean and was part of rites before a wedding and
+// after a birth: fewer fall sick. The assembly ground — a ring of stones, an old oak, a mound — is where the village
+// meets as one (the thing, the «вече»); where the assembly rules it holds the village together, under a tyrant it is
+// overgrown; once a year a people's villages meet there too and settle their quarrels. The fair is held on neutral
+// ground between trading villages after the harvest, under a peace of the fair: goods change hands, news travels and
+// matches are made between villages (Hodges 1982 on emporia; seasonal fairs). At the harvest feast the young men
+// compete; the winner is the talk of the girls. On winter evenings the young women spin together and talk.
+Object.assign(BUILD_KINDS, {
+  bath: { fp: [6, 5], wood: 3, stone: 0, need: 25, life: 25, word: 'баня', phases: BUILD_KINDS.house.phases, repair: BUILD_KINDS.house.repair, owners: ['community'], place: ['river', 'edge'] },
+  thing: { fp: [14, 14], wood: 0, stone: 0, need: 20, life: 200, word: 'место схода', phases: [['clear', 0.4], ['stones', 1]], owners: ['community'], place: ['edge'] }
+});
+const MEET_WORKS = new Set(['bath', 'thing']);
+function meetStats(S) { return S.stats.meet || (S.stats.meet = { baths: 0, things: 0, overgrown: 0, peopleThings: 0, fairs: 0, fairsHeld: 0, fairMarriages: 0, games: 0, championWed: 0 }); }
+const buildOf = (g, kind) => g && (g.builds || []).find(b => b.kind === kind && b.state !== 'ruin');
+/* ---------- starting the works (from jobs) ---------- */
+function meetSite(S, g) {
+  const n = g.members.length; if (!g.home || livingHouses(g).length < (g.wantH || 0)) return null;
+  if (!buildOf(g, 'bath') && n >= 10 && g.wood >= BUILD_KINDS.bath.wood + 6) {
+    const t = placeBy(S, g, 'tower'), site = placeBy(S, g, 'bath') || (t && { ...t, kind: 'bath', need: BUILD_KINDS.bath.need });
+    if (site) return site;
+  }
+  // the assembly ground: where the village is ruled by its assembly or a council, or has a court of custom
+  if (!buildOf(g, 'thing') && n >= 12 && (g.gov === 'assembly' || (g.depth || 1) >= 2 || (g.cases || []).length >= 3)) {
+    const t = placeBy(S, g, 'tower'), site = placeBy(S, g, 'thing') || (t && { ...t, kind: 'thing', need: BUILD_KINDS.thing.need });
+    if (site) return site;
+  }
+  return null;
+}
+function meetFinish(S, g, st) {
+  const M = meetStats(S), b = addBuilding(S, g, st);
+  if (st.kind === 'bath') { M.baths++; note(S, 'tech', `В «${g.name}» ставят баню`, st.x, st.y, g.hue, { why: sent(['париться — чище и здоровее', 'перед свадьбой невесту ведут в баню, после родов — мать']), gs: [g.id] }); return; }
+  M.things++;
+  b.ev = log(S, 'gov', `«${g.name}» ставит камни места схода`, st.x, st.y, g.hue, { why: sent([g.gov === 'assembly' ? 'деревня решает дела сходом' : 'спорные дела теперь судят при всех', 'здесь собираются все взрослые', 'место держит деревню вместе']), gs: [g.id] }).id;
+}
+/* ---------- the monthly round ---------- */
+function meetMonth(S, g) {
+  if (!g.home || g.dead) return;
+  const M = meetStats(S);
+  g.bath = !!buildOf(g, 'bath');
+  // the assembly ground overgrows under a tyrant and is cleared again when the assembly meets once more
+  const th = buildOf(g, 'thing');
+  if (th) {
+    const tyr = g.tyr && S.tick - g.tyr.t < 360 * 10 && g.gov !== 'assembly';
+    if (tyr && !th.overgrown && S.tick - g.tyr.t > 360 * 3) { th.overgrown = S.tick; M.overgrown++; note(S, 'gov', `Место схода «${g.name}» зарастает травой`, th.x, th.y, g.hue, { why: 'при нынешнем вожде сход не собирают', gs: [g.id], causes: g.tyr.ev ? [g.tyr.ev] : undefined }); }
+    else if (!tyr && th.overgrown) { th.overgrown = 0; note(S, 'gov', `Место схода «${g.name}» снова расчищают`, th.x, th.y, g.hue, { why: 'деревня снова решает дела вместе', gs: [g.id] }); }
+  }
+  g.thingAlive = !!(th && !th.overgrown);
+}
+// once a year after the harvest: the games at the feast, the people's assembly, the fair
+function meetYear(S) {
+  const M = meetStats(S);
+  // the people's assembly: the villages of one people meet at the ground of the biggest of them
+  for (const p of S.peoples || []) {
+    const vs = p.villages.map(id => S._g.get(id)).filter(g => g && g.home && !g.dead); if (vs.length < 2) continue;
+    const host = vs.slice().sort((a, b) => b.members.length - a.members.length)[0], th = buildOf(host, 'thing'); if (!th || th.overgrown) continue;
+    M.peopleThings++;
+    for (let i = 0; i < vs.length; i++) for (let j = i + 1; j < vs.length; j++) { const k = key(vs[i].id, vs[j].id); if (S.hostility[k]) S.hostility[k] *= 0.8; const a = S._a.get(vs[i].leader), b = S._a.get(vs[j].leader); if (a && b) { bump(a, b, 0.05); bump(b, a, 0.05); } }
+    note(S, 'gov', `Сход народа ${p.self} у камней «${host.name}»: ${vs.length} ${pl(vs.length, 'деревня', 'деревни', 'деревень')}`, th.x, th.y, host.hue, { why: 'раз в год вожди и старейшины своих деревень собираются вместе; старые обиды разбирают при всех', gs: vs.map(g => g.id) });
+  }
+  // fairs: on neutral ground between two villages that trade a lot; one per pair, held each autumn
+  S.fairs ||= [];
+  for (const k in S.routes || {}) {
+    const r = S.routes[k]; if (r.n < 4) continue;
+    const A = S._g.get(r.a), B = S._g.get(r.b); if (!A || !B || A.dead || B.dead || !A.home || !B.home) continue;
+    const x = (A.home.x + B.home.x) / 2, y = (A.home.y + B.home.y) / 2, c = cellAt(x, y);
+    // one fair serves a whole district: no new one within a day's walk of another
+    if (S.fairs.some(f => Math.hypot(f.x - x, f.y - y) < 250)) continue;
+    if (!'grfh'.includes(S.ter[c] || '') || (S.own && S.own[c] && S.own[c] !== A.id && S.own[c] !== B.id)) continue;
+    S.fairs.push({ id: (S.fairId = (S.fairId || 0) + 1), a: A.id, b: B.id, x, y, born: S.tick, last: 0, name: `Торжище «${A.name}» и «${B.name}»` }); M.fairs++;
+  }
+  for (const f of S.fairs) {
+    const A = S._g.get(f.a), B = S._g.get(f.b); if (!A || !B || A.dead || B.dead) { f.gone = true; continue; }
+    // who comes: the two hosts and every village within a walk that trades with either of them
+    // each village goes to the nearest fair it can reach
+    const nearest = g => S.fairs.filter(o => !o.gone).reduce((b, o) => !b || Math.hypot(o.x - g.home.x, o.y - g.home.y) < Math.hypot(b.x - g.home.x, b.y - g.home.y) ? o : b, null);
+    const come = S.groups.filter(g => g.home && !g.dead && nearest(g) === f && (g === A || g === B || ((S.routes[key(g.id, A.id)] || S.routes[key(g.id, B.id)]) && Math.hypot(g.home.x - f.x, g.home.y - f.y) < 350)));
+    if (come.length < 2) continue;
+    f.last = S.tick; f.came = come.map(g => g.id); M.fairsHeld++;
+    for (let i = 0; i < come.length; i++) for (let j = i + 1; j < come.length; j++) { const k = key(come[i].id, come[j].id); S.truce[k] = Math.max(S.truce[k] || 0, S.tick + 60); if (S.routes[k]) S.routes[k].n++; }
+    if (f.last && !f.told) { f.told = true; log(S, 'market', `Первое торжище между «${A.name}» и «${B.name}»`, f.x, f.y, A.hue, { why: sent(['деревни часто меняются товаром', 'на ничьей земле, после жатвы', 'на время торга оружие не поднимают']), gs: come.map(g => g.id) }); }
+  }
+  S.fairs = S.fairs.filter(f => !f.gone);
+}
+// at the harvest feast (from harvestFeast): the young men compete; the winner is the village's champion for a year
+function gamesAt(S, g, mem) {
+  if (mem.length < 12) return;
+  const young = mem.filter(m => m.sex === 'm' && m.age >= 16 && m.age < 30);
+  if (young.length < 3) return;
+  const champ = young.slice().sort((a, b) => (b.skill * b.energy + 0.3 * b.ambition) - (a.skill * a.energy + 0.3 * a.ambition))[0];
+  champ.status += 1; champ.rep = clamp((champ.rep || 0) + 0.05, -1, 1); g.champion = { id: champ.id, t: S.tick }; meetStats(S).games++;
+  bio(S, champ, 'games', 'Побеждает в состязаниях на игрищах праздника урожая');
+}
+// the match: a girl looks kindly on the champion of the games, and on a lad met at the fair this autumn
+function meetPull(S, f, m) {
+  let v = 0; const gm = S._g.get(m.group), gf = S._g.get(f.group);
+  if (gm && gm.champion && gm.champion.id === m.id && S.tick - gm.champion.t < 360) v += 0.3;
+  if (gm && gf && gm !== gf && fairTogether(S, gm, gf)) v += 0.35;
+  return v;
+}
+function fairTogether(S, a, b) { return (S.fairs || []).some(f => f.came && S.tick - f.last < 150 && f.came.includes(a.id) && f.came.includes(b.id)); }
+// a wedding (from marry): count the matches made at fairs and the champions married
+function meetWedding(S, f, m) {
+  const M = meetStats(S), gm = S._g.get(m.group), gf = S._g.get(f.group);
+  if (gm && gf && gm !== gf && fairTogether(S, gm, gf)) M.fairMarriages++;
+  if (gm && gm.champion && gm.champion.id === m.id && S.tick - gm.champion.t < 360) M.championWed++;
+}
+// winter evenings: the young women spin together and talk (for the gossip)
+function spinningBee(S, g) { if (!g || seasonOf(S.tick, S.climate) !== 0) return false; let n = 0; for (const id of g.members) { const a = S._a.get(id); if (a && a.sex === 'f' && a.age >= 14 && a.age < 30) n++; } return n >= 4; }
+// for the observer
+function meetView(S, g) {
+  if (!g) return null;
+  const th = buildOf(g, 'thing'), fairs = (S.fairs || []).filter(f => f.a === g.id || f.b === g.id || (f.came || []).includes(g.id));
+  return { bath: !!buildOf(g, 'bath'), thing: th ? { overgrown: !!th.overgrown } : null, champion: g.champion && S.tick - g.champion.t < 360 ? (S._a.get(g.champion.id) || {}).name || null : null, fairs: fairs.map(f => ({ name: f.name, x: f.x, y: f.y, last: f.last, came: (f.came || []).length })) };
+}
 /* ---------- memory of communities and places (К1, see docs/CULTURE.md) ---------- */
 // A village (and a lineage) remembers what struck it: its founding, blood, disasters, turns of power, help. A memory has a
 // weight and witnesses: every adult of the village at the time. While witnesses live it hardly fades (Assmann's living
@@ -7222,6 +7341,7 @@ function harvestFeast(S, g) {
     g.fests = (g.fests || 0) + 1;
     const beer = beerAt(S, g, mem, 'feast', host ? L : null); // Б3а
     const mead = meadAt(S, g, mem, host ? L : null); // Б3б
+    gamesAt(S, g, mem); // Б5: the games at the feast
     const text = host ? `Праздник урожая в «${g.name}»: ${L.name} ${fem(L, 'угощает', 'угощает')} всю деревню` : `Праздник урожая в «${g.name}»`;
     const ex = { rite: 'feast', host: host ? L.id : undefined, why: sent([host ? `${L.name} ${fem(L, 'выставляет', 'выставляет')} на пир своё зерно, и слава ${fem(L, 'его', 'её')} растёт` : `запасов хватает до весны, и деревня собирается на пир`, 'соседи сидят за одним столом, и обиды до весны забываются']), who: host ? [L.id] : [], gs: [g.id] };
     if (beer) ex.why = (ex.why ? ex.why.replace(/\.$/, '; ') : '') + (beer === true ? 'пиво сварили из своего зерна' : `пиво варит ${beer.name}`) + '.';
@@ -8378,7 +8498,8 @@ function lifecycle(S) {
           roll < (0.004 + 0.0013 * Math.exp((a.age - 25) / 11)) / 360 *
             (a.energy < 0.3 ? 1.5 : 1) *
             (winter ? (a.group && (gq?.cloth || 0) >= (gq?.members.length || 0) * 0.5 ? 1.05 : 1.25) : 0.9) *
-            (1 + 1.6 * dirty) * (1 + (a.shel ? 0.6 * (gq?.hearthSmoke || 0) : 0) + (winter ? 0.38 * (1 - heat) : 0))) dead.push([a, 'sick']);
+            (1 + 1.6 * dirty) * (1 + (a.shel ? 0.6 * (gq?.hearthSmoke || 0) : 0) + (winter ? 0.38 * (1 - heat) : 0)) *
+            (gq?.bath ? 0.92 : 1)) dead.push([a, 'sick']); // Б5: the bathhouse
     }
   }
   for (const [a, why] of dead) removeAgent(S, a, why);
@@ -8683,6 +8804,7 @@ function groupMonth(S, g) {
   woodlandMonth(S, g); // Л3: bans, poaching, cutting across the border, leaving for the forest
   millMonth(S, g); // Б3б: the mill's toll, the tavern, honey
   fortMonth(S, g); // Б6: tributaries build the lord's castle
+  meetMonth(S, g); // Б5: the bath, the assembly ground
   if (S.tick % 360 < 30) { fieldsYear(S, g); plantingsYear(S, g); hedgesYear(S, g); } // Л2: ash runs out, stumps rot; Л4: what the village plants
   plantingsMonth(S, g); // Л4: coppice grows and is cut in turn
   if (g.home && n <= 5 && g.treasury < n * 1.5 && mem.filter(m => m.wealth < 0).length >= Math.min(2, n - 1)) g.hungryM = (g.hungryM || 0) + 1; else if (g.hungryM) g.hungryM = Math.max(0, g.hungryM - 1);
@@ -8744,7 +8866,7 @@ function groupMonth(S, g) {
       // hereditary rule a coup needs more backing and comes half as often, unless the challenger is of the ruling line
       // the guard a custom gives wears off with the generations (asabiya, Ibn Khaldun; Turchin & Nefedov 2009)
       const custom = g.dynasty && linOf(S, ch) !== g.dynLin, guard = custom ? clamp(1 - 0.25 * ((g.dynGen || 1) - 1), 0, 1) : 0, bread = g.tyr && g.tyr.L === L.id && S.tick - g.tyr.t < 360 * 5;
-      if (frac > (g.gov === 'assembly' ? 0.6 : 0.5) + 0.45 * rets + 0.15 * guard - (bread ? 0.1 : 0) && n >= 4 && S.tick > (g.coupCool || 0) && rnd(S) < (0.14 * ch.ambition + 0.03) * (g.gov === 'assembly' ? 0.5 : 1) * (1 - 0.5 * guard) * (bread ? 2 : 1) / (1 + Math.min(2, (S.tick - (g.since || 0)) / 3600))) { coup(S, g, L, ch, sup, cur, grievances(S, g, L, ch, sup, n) + ` За ${fem(ch, 'него', 'неё')} ${P0(frac)} деревни.`); return; }
+      if (frac > (g.gov === 'assembly' ? 0.6 : 0.5) + 0.45 * rets + 0.15 * guard - (bread ? 0.1 : 0) && n >= 4 && S.tick > (g.coupCool || 0) && rnd(S) < (0.14 * ch.ambition + 0.03) * (g.gov === 'assembly' ? 0.5 : 1) * (g.thingAlive ? 0.8 : 1) * (1 - 0.5 * guard) * (bread ? 2 : 1) / (1 + Math.min(2, (S.tick - (g.since || 0)) / 3600))) { coup(S, g, L, ch, sup, cur, grievances(S, g, L, ch, sup, n) + ` За ${fem(ch, 'него', 'неё')} ${P0(frac)} деревни.`); return; }
       if (frac > 0.2 && sup.length >= 3 && sup.reduce((s, m) => s + m.res, 0) / sup.length > 0.32 && n >= 8 && rnd(S) < (0.1 * ch.ambition + 0.02) * (0.3 + 0.7 * room) * fissionP(S, g)) {
         const why = grievances(S, g, L, ch, sup, n) + ` Для переворота поддержки мало (${P0(frac)}), поэтому недовольные уходят сами.`;
         if (sup.length < 5 && g.home) {
@@ -9123,6 +9245,7 @@ function yearly(S) {
   faithYear(S);
   faithMoves(S);
   waysYear(S); // Л6: the roads people take and their names
+  meetYear(S); // Б5: the people's assembly, the fairs
   for (const g of S.groups) if (g.home && !g.dead) heroCults(S, g);
   if (S.tick % 3600 === 0) era(S);
 }
@@ -9228,7 +9351,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
