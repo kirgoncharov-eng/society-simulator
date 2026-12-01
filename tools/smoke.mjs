@@ -69,7 +69,7 @@ const SIM = require('../dist/sim.cjs');
   const restored = SIM.restore(SIM.serialize(S));
   // A seasonal pause can push completion beyond the following winter.
   // wait for this village's own wattle house: another village may finish one first
-  const own = W => W._g.get(village.id).houses.some(h => h.earth && !h.ruined);
+  const own = W => (W._g.get(village.id).wattleHomes || 0) >= 1;
   for (let day = 0; day < 2 * 360 && !own(restored); day++) {
     SIM.step(S);
     SIM.step(restored);

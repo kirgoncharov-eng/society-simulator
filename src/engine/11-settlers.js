@@ -168,3 +168,37 @@ function chooseSite(S, g) {
   S.stats.sitesChosen = (S.stats.sitesChosen || 0) + 1; if (g.scoutErr > 8) S.stats.scoutErrors = (S.stats.scoutErrors || 0) + 1;
   if (o) S.stats['site_' + g.origin] = (S.stats['site_' + g.origin] || 0) + 1;
 }
+// A later boat on an island that already has villages: a small band asks to stay in a village rather than raise its own
+// (the way newcomers joined kin and countrymen, Anthony 1990 on migration streams). It goes where its own people,
+// homeland or faith already live and where a generous leader takes it in; a big band, or one nobody takes, settles apart.
+// Returns true if the band has joined a village.
+function boatJoin(S, g) {
+  const n = g.members.length;
+  if (g.home || !g.origin || S.tick < 360 * 2 || n > 10 || (g.joinTried || 0) > S.tick) return false;
+  g.joinTried = S.tick + 90;
+  const L = S._a.get(g.leader), faith = L && L.faith;
+  let best = null, bv = -1e9;
+  for (const o of S.groups) {
+    if (o === g || o.dead || !o.home || o.members.length < 6) continue;
+    const d = Math.hypot(o.home.x - g.cx, o.home.y - g.cy); if (d > 520 || (o.thirst || 0) > 2) continue;
+    if (o.room !== undefined && o.room < 0.25) continue;
+    if (o.treasury < o.members.length * 2) continue;
+    // exiles for their faith go only to those of their faith
+    if (g.origin === 'exiles' && faith && o.faith !== faith) continue;
+    const same = o.homeland === g.homeland ? 2 : 0, folk = o.people && L && peopleOfA(S, L) === o.people ? 1 : 0, kinFaith = faith && o.faith === faith ? 0.7 : 0;
+    const v = same + folk + kinFaith + Math.min(4, o.treasury / o.members.length) * 0.3 - d / 180 - Math.max(0, o.members.length - 35) * 0.05;
+    if (v > bv) { bv = v; best = o; }
+  }
+  if (!best || !reach(S, g.cx, g.cy, best.home.x, best.home.y)) return false;
+  const HL = S._a.get(best.leader); if (!HL) return false;
+  // a band of countrymen is taken in gladly; strangers less so; a big band would rather have its own
+  const own = best.homeland === g.homeland;
+  const p = (own ? 0.75 : 0.35 + 0.35 * HL.coop) * (n <= 7 ? 1 : 0.6) * (g.origin === 'colonists' ? 0.6 : 1);
+  if (rnd(S) > p) return false;
+  const why = sent([`на острове уже есть деревни, а их всего ${n}`, own ? `в «${best.name}» живут люди с той же родины` : faith && best.faith === faith ? 'там та же вера' : `${HL.name} ${fem(HL, 'готов', 'готова')} принять работников`, 'свою деревню поднимать долго и опасно']);
+  const ev = log(S, 'merge', `Пришельцы с лодки (${n} ${pl(n, 'человек', 'человека', 'человек')}) остаются в «${best.name}»`, g.cx, g.cy, best.hue, { why, who: [L && L.id, HL.id].filter(Boolean), gs: [g.id, best.id] }).id;
+  for (const m of g.members.map(id => S._a.get(id))) if (m) bio(S, m, 'move', `Просится в «${best.name}» и остаётся там`, ev);
+  S.stats.boatJoined = (S.stats.boatJoined || 0) + 1;
+  absorb(S, best, g, false);
+  return true;
+}
