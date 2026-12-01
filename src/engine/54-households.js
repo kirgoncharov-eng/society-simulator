@@ -92,7 +92,7 @@ function householdsMonth(S) {
       for (const m of ms) { m.house = hid; m.lodger = !!hid; }
     }
     // a house nobody has lived in for years falls into ruin
-    for (const h of live) if (!h.owner && h.emptyT && S.tick - h.emptyT > 360 * 4 && !g.members.some(id => S._a.get(id).house === h.id)) { h.ruined = true; h.emptyT = null; }
+    for (const h of live) if (!h.owner && h.emptyT && S.tick - h.emptyT > 360 * 4 && !g.members.some(id => S._a.get(id).house === h.id)) { h.ruined = true; h.rotted = true; h.ruinT = S.tick; h.ruin = 'empty'; h.emptyT = null; }
     yardsMonth(S, g, fam); // Б1: the house fits its family, ages, is mended and rebuilt
   }
 }

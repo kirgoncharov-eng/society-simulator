@@ -51,7 +51,11 @@ function relations(S) {
     } else if (al && S.tick - al.since > 720) {
       const [big, sm] = A.members.length >= B.members.length ? [A, B] : [B, A];
       const sL = S._a.get(sm.leader), bL = S._a.get(big.leader);
-      if (big.members.length >= sm.members.length * 2 && (sL.trust[bL.id] || 0) > 0.3 && rnd(S) < 0.06) merge(S, big, sm);
+      // villages give up their own name only for a reason: too small to hold out, a threat, hunger, or kin on the other side;
+      // a village that split off does not go back within ten years
+      const nS = sm.members.length, reason = nS < 12 || (sm.threat || 0) > 0.5 || sm.treasury < nS * 1.5 || ((S.kinTies || {})[key(big.id, sm.id)] || 0) >= 3;
+      const fresh = sm.motherG === big.id && S.tick - sm.founded < 360 * 10;
+      if (reason && !fresh && big.members.length >= nS * 2 && (sL.trust[bL.id] || 0) > 0.3 && rnd(S) < 0.004) merge(S, big, sm);
     }
   }
   for (const g of G) { g.rivals = {}; g.press = 0; }

@@ -62,6 +62,19 @@ function yardsMonth(S, g, fam) {
   // who lives in each house, and the house's family
   const famOf = new Map();
   for (const [, ms] of fam) { const h = ms.map(m => houseOf(g, m.house)).find(x => x && !x.ruined && x.owner && ms.some(m => m.id === x.owner)); if (h) famOf.set(h.id, ms); }
+  // ruins in a living village do not stand for ever: an empty or fallen house that no family needs is taken apart for
+  // its timber after two years (more willingly when timber is short), a burnt one is cleared after a year
+  if (!(g.site && g.site.kind === 'repair')) {
+    const need = Math.max(0, (g.wantH || 0) - live.length);
+    let spare = g.houses.filter(h => h.ruined).length - need;
+    for (let i = g.houses.length - 1; i >= 0 && spare > 0; i--) {
+      const h = g.houses[i]; if (!h.ruined) continue;
+      const age = S.tick - (h.ruinT ?? h.built ?? 0), burnt = h.ruin === 'burnt' || (!h.rotted && h.ruin !== 'empty');
+      if (age < (burnt ? 360 : 720)) continue;
+      if (!burnt) g.wood = (g.wood || 0) + ({ hut: 0.5, long: 4, hall: 6 }[h.kind] ?? 2.5) * (h.earth ? 0.3 : 1);
+      g.houses.splice(i, 1); spare--; Y.salvage = (Y.salvage || 0) + 1;
+    }
+  }
   g.barns = 0;
   const todo = [];
   let brews = live.filter(h => h.out && h.out.brew).length;
@@ -76,7 +89,7 @@ function yardsMonth(S, g, fam) {
     if (!rot) h.rot = 0;
     // an old house left unrebuilt falls in
     if (h.rot && S.tick - h.rot > ROT_GRACE * 360) {
-      h.ruined = true; h.rotted = true; Y.collapse++;
+      h.ruined = true; h.rotted = true; h.ruinT = S.tick; h.ruin = 'rot'; Y.collapse++;
       const ow = h.owner && S._a.get(h.owner);
       const ev = note(S, 'house', `${ow ? `Обрушается от старости дом ${nameCase(ow, 'genitive')}` : 'Обрушается от старости пустой дом'} в «${g.name}»`, h.x, h.y, g.hue, { why: sent([`дом стоял с ${Math.floor(h.built / 360)} года`, 'новый поставить не успели']), who: ow ? [ow.id] : [], gs: [g.id] });
       for (const m of ms) bio(S, m, 'house', 'Дом обрушился от старости, семья ищет приюта у родни', ev.id);

@@ -734,7 +734,7 @@ function dissolve(S, g, silent) {
   if (S.arch && S.arch[g.id]) S.arch[g.id].end = S.tick;
   if (g.home) {
     S.ruins = S.ruins || [];
-    S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built, kind }) => ({ x, y, angle, footprint, entrance, frontage, earth, built, ...(kind && kind !== 'workshop' && kind !== 'granary' ? { kind } : {}) }) /* no undefined keys: a reload would reorder them */), fields: g.fields.map(f => ({ x: f.x, y: f.y })), plan: g.plan || null, fortifications: g.fortifications });
+    S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built, kind }) => ({ x, y, angle, footprint, entrance, frontage, earth, built, ...(kind && kind !== 'workshop' && kind !== 'granary' ? { kind } : {}), rotted: true, ruinT: S.tick, ruin: 'left' }) /* no undefined keys: a reload would reorder them; a house left behind falls in, it is not burnt */), fields: g.fields.map(f => ({ x: f.x, y: f.y })), plan: g.plan || null, fortifications: g.fortifications });
     if (g.fortifications?.length) S.wallV = (S.wallV || 0) + 1;
     if (S.ruins.length > 14) S.ruins.shift();
     for (const f of g.fields) { delete S.occ[f.c]; abandonForestPlot(S, f.c); }
@@ -2759,7 +2759,7 @@ function battle(S, w, A, B, band) {
     const food = B.treasury * (rout ? 0.5 : 0.35), tools = (B.tools || 0) * (rout ? 0.45 : 0.3), wood = (B.wood || 0) * 0.3;
     B.treasury -= food; B.tools -= tools; B.wood -= wood; A.treasury += food; A.tools += tools; A.wood += wood;
     let burnt = 0;
-    if (B.houses.length > 1 && rnd(S) < (rout ? 0.7 : 0.3)) { const hh = B.houses.pop(); burnt = 1; B.burnedAt = S.tick; S.ruins.push({ name: B.name, t: S.tick, x: hh.x, y: hh.y, houses: [hh], fields: [] }); }
+    if (B.houses.length > 1 && rnd(S) < (rout ? 0.7 : 0.3)) { const hh = B.houses.pop(); burnt = 1; B.burnedAt = S.tick; S.ruins.push({ name: B.name, t: S.tick, x: hh.x, y: hh.y, houses: [{ ...hh, ruined: true, rotted: false, ruinT: S.tick, ruin: 'burnt' }], fields: [], cause: 'burnt' }); }
     B.raided = S.tick; if (LB) B.legit = Math.max(0.2, B.legit - 0.2);
     let annexed = 0;
     if (S.own) { const bc = []; for (let c = 0; c < S.own.length; c++) if (S.own[c] === B.id) bc.push(c); bc.sort((p, q) => Math.hypot((p % N) * CS - A.home.x, Math.floor(p / N) * CS - A.home.y) - Math.hypot((q % N) * CS - A.home.x, Math.floor(q / N) * CS - A.home.y)); const nn = Math.min(10, Math.floor(bc.length / 4)); for (let i = 0; i < nn; i++) { if (S.occ[bc[i]]) continue; S.own[bc[i]] = A.id; annexed++; } }
@@ -3995,7 +3995,7 @@ function householdsMonth(S) {
       for (const m of ms) { m.house = hid; m.lodger = !!hid; }
     }
     // a house nobody has lived in for years falls into ruin
-    for (const h of live) if (!h.owner && h.emptyT && S.tick - h.emptyT > 360 * 4 && !g.members.some(id => S._a.get(id).house === h.id)) { h.ruined = true; h.emptyT = null; }
+    for (const h of live) if (!h.owner && h.emptyT && S.tick - h.emptyT > 360 * 4 && !g.members.some(id => S._a.get(id).house === h.id)) { h.ruined = true; h.rotted = true; h.ruinT = S.tick; h.ruin = 'empty'; h.emptyT = null; }
     yardsMonth(S, g, fam); // Б1: the house fits its family, ages, is mended and rebuilt
   }
 }
@@ -4183,6 +4183,19 @@ function yardsMonth(S, g, fam) {
   // who lives in each house, and the house's family
   const famOf = new Map();
   for (const [, ms] of fam) { const h = ms.map(m => houseOf(g, m.house)).find(x => x && !x.ruined && x.owner && ms.some(m => m.id === x.owner)); if (h) famOf.set(h.id, ms); }
+  // ruins in a living village do not stand for ever: an empty or fallen house that no family needs is taken apart for
+  // its timber after two years (more willingly when timber is short), a burnt one is cleared after a year
+  if (!(g.site && g.site.kind === 'repair')) {
+    const need = Math.max(0, (g.wantH || 0) - live.length);
+    let spare = g.houses.filter(h => h.ruined).length - need;
+    for (let i = g.houses.length - 1; i >= 0 && spare > 0; i--) {
+      const h = g.houses[i]; if (!h.ruined) continue;
+      const age = S.tick - (h.ruinT ?? h.built ?? 0), burnt = h.ruin === 'burnt' || (!h.rotted && h.ruin !== 'empty');
+      if (age < (burnt ? 360 : 720)) continue;
+      if (!burnt) g.wood = (g.wood || 0) + ({ hut: 0.5, long: 4, hall: 6 }[h.kind] ?? 2.5) * (h.earth ? 0.3 : 1);
+      g.houses.splice(i, 1); spare--; Y.salvage = (Y.salvage || 0) + 1;
+    }
+  }
   g.barns = 0;
   const todo = [];
   let brews = live.filter(h => h.out && h.out.brew).length;
@@ -4197,7 +4210,7 @@ function yardsMonth(S, g, fam) {
     if (!rot) h.rot = 0;
     // an old house left unrebuilt falls in
     if (h.rot && S.tick - h.rot > ROT_GRACE * 360) {
-      h.ruined = true; h.rotted = true; Y.collapse++;
+      h.ruined = true; h.rotted = true; h.ruinT = S.tick; h.ruin = 'rot'; Y.collapse++;
       const ow = h.owner && S._a.get(h.owner);
       const ev = note(S, 'house', `${ow ? `Обрушается от старости дом ${nameCase(ow, 'genitive')}` : 'Обрушается от старости пустой дом'} в «${g.name}»`, h.x, h.y, g.hue, { why: sent([`дом стоял с ${Math.floor(h.built / 360)} года`, 'новый поставить не успели']), who: ow ? [ow.id] : [], gs: [g.id] });
       for (const m of ms) bio(S, m, 'house', 'Дом обрушился от старости, семья ищет приюта у родни', ev.id);
@@ -6612,7 +6625,7 @@ function clearFire(S, g, st, H, ev) {
   S.navV++; W.fireCells += burnt.length;
   // houses next to the burning wood
   const lost = [];
-  for (const o of S.groups) { if (!o.home || o.dead) continue; for (const h of o.houses) if (!h.ruined && burnt.some(c => { const q = cellXY(c); return Math.hypot(q.x - h.x, q.y - h.y) < 22; })) { h.ruined = true; lost.push([o, h]); } }
+  for (const o of S.groups) { if (!o.home || o.dead) continue; for (const h of o.houses) if (!h.ruined && burnt.some(c => { const q = cellXY(c); return Math.hypot(q.x - h.x, q.y - h.y) < 22; })) { h.ruined = true; h.ruinT = S.tick; h.ruin = 'burnt'; lost.push([o, h]); } }
   W.fireHouses += lost.length;
   const hit = [...new Set(lost.map(([o]) => o))];
   const fev = log(S, 'fire', `Подсека ${H ? nameCase(H, 'genitive') : `«${g.name}»`} уходит огнём в лес${burnt.length ? `: выгорает ${burnt.length} ${pl(burnt.length, 'участок', 'участка', 'участков')}` : ''}${lost.length ? `, сгорает ${lost.length} ${pl(lost.length, 'дом', 'дома', 'домов')}` : ''}`, st.x, st.y, g.hue, {
@@ -7962,7 +7975,11 @@ function relations(S) {
     } else if (al && S.tick - al.since > 720) {
       const [big, sm] = A.members.length >= B.members.length ? [A, B] : [B, A];
       const sL = S._a.get(sm.leader), bL = S._a.get(big.leader);
-      if (big.members.length >= sm.members.length * 2 && (sL.trust[bL.id] || 0) > 0.3 && rnd(S) < 0.06) merge(S, big, sm);
+      // villages give up their own name only for a reason: too small to hold out, a threat, hunger, or kin on the other side;
+      // a village that split off does not go back within ten years
+      const nS = sm.members.length, reason = nS < 12 || (sm.threat || 0) > 0.5 || sm.treasury < nS * 1.5 || ((S.kinTies || {})[key(big.id, sm.id)] || 0) >= 3;
+      const fresh = sm.motherG === big.id && S.tick - sm.founded < 360 * 10;
+      if (reason && !fresh && big.members.length >= nS * 2 && (sL.trust[bL.id] || 0) > 0.3 && rnd(S) < 0.004) merge(S, big, sm);
     }
   }
   for (const g of G) { g.rivals = {}; g.press = 0; }
