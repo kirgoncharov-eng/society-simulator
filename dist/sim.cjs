@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm54', date: '2026-12-01', note: 'смысл дорог: торговые, паломничьи и даннические пути, имена по местам памяти, разбой, господская дорога' };
+const MODEL = { v: 'm55', date: '2026-12-01', note: 'укрепления: дозорная вышка, вал и ров, городище-убежище, замок на насыпи руками данников' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -1963,6 +1963,7 @@ function finishSite(S, g) {
   if (YARD_WORKS.has(st.kind)) { yardFinish(S, g, st); return; }
   if (st.kind === 'clear') { clearFinish(S, g, st); return; } // Л2
   if (MILL_WORKS.has(st.kind)) { millFinish(S, g, st); return; } // Б3б
+  if (FORT_WORKS.has(st.kind)) { fortFinish(S, g, st); return; } // Б6
   if (st.kind === 'house') {
     g.houses.push({ ...placedSite(st), built: S.tick, ...(st.plotPlan ? { plotPlan: st.plotPlan } : {}), ...(st.earth ? { earth: true } : {}) });
     yardFinish(S, g, st);
@@ -3013,6 +3014,8 @@ function jobs(S, g, chooseSite = true) {
     else if (window >= granary.window && needGR && g.wood >= granary.wood && (site = placeBy(S, g, 'granary'))) beginSite(S, g, site);
     else if (window >= workshop.window && needWS && g.wood >= workshop.wood && g.stone >= workshop.stone && (site = placeBy(S, g, 'workshop'))) beginSite(S, g, site);
     // Б3б: a water mill where the grain is plenty, a tavern where roads meet
+    // Б6: a watchtower, a rampart, a hillfort, a lord's castle
+    else if (buildingSeason !== 'frozen' && (site = fortSite(S, g, threat)) && beginSite(S, g, site)) {}
     else if (!lean0 && buildingSeason !== 'frozen' && g.wood >= BUILD_KINDS.mill.wood + 12 && (g.stone || 0) >= BUILD_KINDS.mill.stone && (site = millSite(S, g)) && beginSite(S, g, site)) {}
     else if (!lean0 && buildingSeason !== 'frozen' && g.wood >= BUILD_KINDS.tavern.wood + 12 && (site = tavernSite(S, g)) && beginSite(S, g, site)) {}
     else if (!lean0 && (site = yardSite(S, g, false, buildingSeason)) && beginSite(S, g, site)) {}
@@ -3241,7 +3244,8 @@ function fightPow(m, g) { return m.skill * (0.3 + m.energy) * (1 + 0.5 * toolCov
 function defence(S, g, approach) {
   let p = 0;
   for (const id of g.members) { const m = S._a.get(id); if (!m || m.car || m.war) continue; if (Math.hypot(m.x - g.home.x, m.y - g.home.y) > 160) continue; p += fightPow(m, g) * (m.job === 'guard' ? 1 : 0.45); }
-  return p * (wallCover(g, approach) ? 1.35 : 1);
+  const cov = wallCover(g, approach);
+  return p * (cov ? 1.35 : 1) * fortDefence(S, g, cov); // Б6: tower, rampart, castle
 }
 function warTarget(S, a) {
   const w = S.wars.find(x => x.id === a.war);
@@ -3347,7 +3351,9 @@ function battle(S, w, A, B, band) {
   const defenders = near.filter(m => m.job === 'guard').concat(near.filter(m => m.job !== 'guard').sort((p, q) => Math.hypot(p.x - B.home.x, p.y - B.home.y) - Math.hypot(q.x - B.home.x, q.y - B.home.y)).slice(0, 8));
   // most clashes are skirmishes: a few wounded, 0-2 dead; a rout with heavy losses is rare and needs a clear edge
   const edge = win ? pa / Math.max(0.1, pd) : pd / Math.max(0.1, pa), rout = rnd(S) < clamp((edge - 1.2) * 0.12, 0, 0.3);
-  const lossA = win ? (rout ? 0.06 : 0.045) : (rout ? 0.28 : 0.16), lossB = win ? (rout ? 0.26 : 0.14) : (rout ? 0.06 : 0.045);
+  // Б6: where a hillfort shelters the village, its people and stores go up there: fewer dead, less loot
+  const refuge = win ? refugeFor(S, B) : null; if (refuge) fortStats(S).refuge++;
+  const lossA = win ? (rout ? 0.06 : 0.045) : (rout ? 0.28 : 0.16), lossB = (win ? (rout ? 0.26 : 0.14) : (rout ? 0.06 : 0.045)) * (refuge ? 0.5 : 1);
   const deadA = band.filter(() => rnd(S) < lossA), deadB = defenders.filter(m => m.role !== 'leader' || rnd(S) < 0.5).filter(() => rnd(S) < lossB);
   const hurt = band.concat(defenders).filter(m => !deadA.includes(m) && !deadB.includes(m) && rnd(S) < (rout ? 0.15 : 0.08));
   for (const m of hurt) { m.energy = Math.max(0.1, m.energy - 0.25); if (rnd(S) < 0.5) bio(S, m, 'wounded', `${m.sex === 'f' ? 'Ранена' : 'Ранен'} в битве у «${B.name}»`); }
@@ -3357,7 +3363,7 @@ function battle(S, w, A, B, band) {
   let text, why, conquer = false;
   const ratio = pa / Math.max(0.1, pd);
   if (win) {
-    const food = B.treasury * (rout ? 0.5 : 0.35), tools = (B.tools || 0) * (rout ? 0.45 : 0.3), wood = (B.wood || 0) * 0.3;
+    const food = B.treasury * (rout ? 0.5 : 0.35) * (refuge ? 0.5 : 1), tools = (B.tools || 0) * (rout ? 0.45 : 0.3) * (refuge ? 0.5 : 1), wood = (B.wood || 0) * 0.3;
     B.treasury -= food; B.tools -= tools; B.wood -= wood; A.treasury += food; A.tools += tools; A.wood += wood;
     let burnt = 0;
     if (B.houses.length > 1 && rnd(S) < (rout ? 0.7 : 0.3)) { const hh = B.houses.pop(); burnt = 1; B.burnedAt = S.tick; S.ruins.push({ name: B.name, t: S.tick, x: hh.x, y: hh.y, houses: [{ ...hh, ruined: true, rotted: false, ruinT: S.tick, ruin: 'burnt' }], fields: [], cause: 'burnt' }); }
@@ -3412,7 +3418,8 @@ function tribute(S, g) {
   const lord = S._g.get(g.lord);
   if (!lord || !lord.home) { g.lord = null; return; }
   if (!g.home) return; // a daughter village still on its way pays once it has settled
-  const rate = Math.min(g.tribRate || 0.02, 0.02), f = g.treasury * rate, t = (g.tools || 0) * rate * 0.8;
+  // Б6: a castle takes more
+  const rate = Math.min(g.tribRate || 0.02, fortOf(lord, 'castle') ? 0.026 : 0.02), f = g.treasury * rate, t = (g.tools || 0) * rate * 0.8;
   g.treasury -= f; g.tools -= t; lord.treasury += f; lord.tools += t;
   const LL = S._a.get(lord.leader), LG = S._a.get(g.leader);
   if (LL) LL.status += 0.3;
@@ -3428,6 +3435,7 @@ function tribute(S, g) {
     S.hostility[key(g.id, lord.id)] = 1.2;
     const wc = weak === 'new' && lord.powerEv && eventById(S, lord.powerEv) ? lord.powerEv : weak === 'lost' && lord.lostEv && eventById(S, lord.lostEv) ? lord.lostEv : null;
     const rve = log(S, 'revolt', `«${g.name}» сбрасывает власть «${lord.name}» и перестаёт платить дань`, g.home.x, g.home.y, g.hue, { why: sent([mine > theirs * 1.1 ? `данник окреп: его оборона ${mine.toFixed(1)} против ${theirs.toFixed(1)} у хозяина` : '', weak === 'new' ? `в «${lord.name}» только что сменилась власть` : weak === 'lost' ? `«${lord.name}» недавно проиграл войну` : weak === 'legit' ? `власть в «${lord.name}» шатается` : '', busy ? `«${lord.name}» увяз в другой войне` : '', LG && LG.ambition > 0.7 ? `${LG.name} ${word('ambition', LG.ambition, LG)}` : '', 'годы дани копили обиду']), who: [LG && LG.id, LL && LL.id].filter(Boolean), gs: [g.id, lord.id], causes: wc ? [wc] : undefined });
+    fortRevolt(S, g, lord, rve.id); // Б6: those who raised the castle may storm it
     instMark(S, g, rve.id); instMark(S, lord, rve.id);
   }
 }
@@ -6115,6 +6123,114 @@ function holyWar(S, A, B) {
   const k = ({ open: 0.8, reserved: 1.1, hostile: 1.5 }[f.stance || 'reserved']) * (f.zeal === 'fanatic' ? 1.2 : 1) * (des ? 1.3 : 1);
   return { k, why: f.stance === 'hostile' || des ? (des ? `«${B.name}» осквернили святое место` : `«${B.name}» — иноверцы, а ${f.name} ${FAITH_CHAR.stance.words.hostile}`) : null, ev: des && des.ev, holy: f.stance === 'hostile' || !!des };
 }
+/* ---------- Б6: power and fortifications — from the watchtower to the wooden castle ---------- */
+// The ladder grows with danger and with power. A watchtower where raiders come: the village is not caught asleep. A bank
+// and ditch thrown up behind the palisade where raids come again and again. A hillfort on a height that several friendly
+// villages share as a refuge: in a raid the people and their stores go up there (the Slavic «городище», the ringforts of
+// the north; Brather 2001). And the motte-and-bailey castle of a lord with tributaries, raised in weeks by their forced
+// labour (the corvée, Higham & Barker 1992): it doubles his defence and lets him take more, and it is the first thing
+// that rebels storm and burn. The data goes to the map (Gemini); the rules are here.
+Object.assign(BUILD_KINDS, {
+  tower: { fp: [5, 5], wood: 4, stone: 0, need: 25, life: 25, word: 'дозорная вышка', phases: BUILD_KINDS.workshop.phases, repair: BUILD_KINDS.workshop.repair, owners: ['community'], place: ['edge'] },
+  rampart: { fp: [40, 4], wood: 0, stone: 0, need: 140, life: 80, word: 'вал и ров', phases: [['dig', 0.6], ['bank', 0.95], ['finish', 1]], owners: ['community'], place: ['edge'] },
+  hillfort: { fp: [40, 40], wood: 12, stone: 0, need: 220, life: 60, word: 'городище', phases: [['dig', 0.45], ['bank', 0.8], ['posts', 1]], repair: BUILD_KINDS.workshop.repair, owners: ['chief', 'community'], place: ['hill'] },
+  castle: { fp: [24, 24], wood: 12, stone: 0, need: 420, life: 50, word: 'деревянный замок на насыпи', phases: [['motte', 0.5], ['bailey', 0.8], ['tower', 1]], repair: BUILD_KINDS.workshop.repair, owners: ['chief'], place: ['center'] }
+});
+const FORT_WORKS = new Set(['tower', 'rampart', 'hillfort', 'castle']);
+function fortStats(S) { return S.stats.forts || (S.stats.forts = { tower: 0, rampart: 0, hillfort: 0, castle: 0, corveeMonths: 0, refuge: 0, stormed: 0, castleDefence: 0 }); }
+const fortOf = (g, kind) => g && (g.builds || []).find(b => b.kind === kind && b.state !== 'ruin');
+// the hillfort that shelters a village: its own, or one of an ally, of its state or of its people within reach
+function refugeFor(S, g) {
+  let best = null, bd = 320;
+  for (const o of S.groups) {
+    if (!o.home || o.dead) continue; const h = fortOf(o, 'hillfort'); if (!h) continue;
+    if (o !== g && !allied(S, o.id, g.id) && !(g.state && g.state === o.state) && !(g.people && g.people === o.people)) continue;
+    const d = Math.hypot(h.x - g.home.x, h.y - g.home.y); if (d < bd) { bd = d; best = h; }
+  }
+  return best;
+}
+// the defence a village's works add (from defence): a tower forewarns, a rampart makes the palisade count for more, a
+// castle doubles the lord's defence
+function fortDefence(S, g, covered) {
+  let k = 1;
+  if (fortOf(g, 'tower')) k *= 1.15;
+  if (covered && fortOf(g, 'rampart')) k *= 1.6 / 1.35;
+  if (fortOf(g, 'castle')) { k *= 2; fortStats(S).castleDefence++; }
+  return k;
+}
+/* ---------- starting the works (from jobs) ---------- */
+function fortSite(S, g, threat) {
+  const n = g.members.length, L = S._a.get(g.leader); if (!L || !g.home) return null;
+  // homes first, as for the mill (Б3б)
+  if (livingHouses(g).length < (g.wantH || 0)) return null;
+  const vassals = S.groups.filter(o => !o.dead && o.home && o.lord === g.id);
+  // a castle: a lord with two tributaries or more, of a ruling line or ambitious, with the timber
+  if (!fortOf(g, 'castle') && vassals.length >= 2 && (g.dynasty || L.ambition > 0.6) && g.wood >= BUILD_KINDS.castle.wood + 4) {
+    const site = placeBy(S, g, 'castle') || null;
+    if (site) return { ...site, owner: { type: 'chief', id: L.id }, corvee: vassals.map(v => v.id) };
+  }
+  // a hillfort: a village under threat, strong enough and with friends to share it, where none shelters it yet
+  if (!refugeFor(S, g) && threat > 0.5 && n >= 20 && g.wood >= BUILD_KINDS.hillfort.wood + 6 && S.groups.some(o => o !== g && o.home && !o.dead && (allied(S, o.id, g.id) || (g.people && o.people === g.people)))) {
+    // on a hill if there is one near, else a ring of bank and ditch on open ground
+    const t = placeBy(S, g, 'tower'), site = placeBy(S, g, 'hillfort') || (t && { ...t, kind: 'hillfort', need: BUILD_KINDS.hillfort.need }); if (site) return { ...site, owner: { type: 'chief', id: L.id } };
+  }
+  // a bank and ditch behind the palisade where raids keep coming
+  if (!fortOf(g, 'rampart') && g.fortifications && g.fortifications.length && n >= 18 && (S.tick - (g.raided || -1e9) < 360 * 5 || threat > 0.9)) {
+    const w = g.fortifications[0], mid = w.segments && w.segments[0] ? { x: (w.segments[0].a.x + w.segments[0].b.x) / 2, y: (w.segments[0].a.y + w.segments[0].b.y) / 2 } : g.home;
+    return { kind: 'rampart', x: mid.x, y: mid.y, angle: 0, prog: 0, need: BUILD_KINDS.rampart.need };
+  }
+  // a watchtower where danger is near
+  if (!fortOf(g, 'tower') && threat > 0.4 && n >= 10 && g.wood >= BUILD_KINDS.tower.wood + 4) {
+    const site = placeBy(S, g, 'tower'); if (site) return site;
+  }
+  return null;
+}
+/* ---------- the corvée: tributaries build the lord's castle (monthly) ---------- */
+function fortMonth(S, g) {
+  const st = g.site; if (!st || st.kind !== 'castle' || !st.corvee) return;
+  const F = fortStats(S); let hands = 0;
+  for (const vid of st.corvee) {
+    const V = S._g.get(vid); if (!V || V.dead || V.lord !== g.id) continue;
+    const adults = V.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16 && m.age < 55);
+    hands += adults.length;
+    for (const m of adults) { m.energy = Math.max(0.1, m.energy - 0.03); m.res = clamp((m.res || 0) + 0.04, 0, 1); }
+    const VL = S._a.get(V.leader), GL = S._a.get(g.leader); if (VL && GL) bump(VL, GL, -0.03);
+  }
+  if (hands) { st.prog = Math.min(st.need, st.prog + hands * 0.5); F.corveeMonths++; if (st.prog >= st.need) finishSite(S, g); }
+}
+/* ---------- a work is done (from finishSite) ---------- */
+function fortFinish(S, g, st) {
+  const F = fortStats(S); F[st.kind]++;
+  const b = addBuilding(S, g, st, st.owner ? { owner: st.owner } : {});
+  const L = S._a.get(g.leader);
+  if (st.kind === 'tower') { note(S, 'tech', `«${g.name}» ставит дозорную вышку`, st.x, st.y, g.hue, { why: 'соседи опасны: теперь врага увидят издалека', gs: [g.id] }); return; }
+  if (st.kind === 'rampart') { log(S, 'tech', `«${g.name}» насыпает вал и копает ров за частоколом`, st.x, st.y, g.hue, { why: sent(['набеги повторяются', 'частокол за валом держит вдвое дольше']), gs: [g.id] }); return; }
+  if (st.kind === 'hillfort') { b.ev = log(S, 'tech', `«${g.name}» ставит городище на холме`, st.x, st.y, g.hue, { why: sent(['вал и частокол на высоте', 'в набег туда уходят люди с запасами — свои и союзники']), who: L ? [L.id] : [], gs: [g.id] }).id; return; }
+  // the castle
+  const vs = (st.corvee || []).map(id => S._g.get(id)).filter(Boolean);
+  b.corvee = vs.map(v => v.id);
+  b.ev = log(S, 'tech', `${L ? L.name : `«${g.name}»`} ${L ? fem(L, 'достраивает', 'достраивает') : 'достраивает'} замок на насыпи в «${g.name}»`, st.x, st.y, g.hue, { why: sent([`строили руками данников: ${vs.map(v => `«${v.name}»`).join(', ')}`, 'насыпь, двор за частоколом и башня', 'теперь господин берёт больше и не боится соседей']), who: L ? [L.id] : [], gs: [g.id].concat(vs.map(v => v.id)) }).id;
+  if (L) { L.status += 2; bio(S, L, 'build', 'Достраивает замок на насыпи', b.ev); }
+  for (const v of vs) v.tribRate = Math.max(v.tribRate || 0.02, 0.026);
+}
+// a tributary throws off the yoke (from tribute): those who raised the castle may storm it
+function fortRevolt(S, g, lord, ev) {
+  const c = fortOf(lord, 'castle'); if (!c || !(c.corvee || []).includes(g.id) || rnd(S) > 0.3) return;
+  c.state = 'ruin'; fortStats(S).stormed++; refreshBuildViews(lord);
+  log(S, 'revolt', `Восставшие из «${g.name}» штурмуют и жгут замок «${lord.name}»`, c.x, c.y, g.hue, { why: sent(['этот замок они сами насыпали на барщине', 'первым горит то, что строили из-под палки']), gs: [g.id, lord.id], causes: ev ? [ev] : undefined });
+}
+// a coup in a castle's village: the castle may burn with the old ruler's power
+function fortCoup(S, g, ev) {
+  const c = fortOf(g, 'castle'); if (!c || rnd(S) > 0.25) return;
+  c.state = 'ruin'; fortStats(S).stormed++; refreshBuildViews(g);
+  log(S, 'revolt', `При перевороте в «${g.name}» горит замок`, c.x, c.y, g.hue, { why: 'замок был опорой свергнутой власти', gs: [g.id], causes: ev ? [ev] : undefined });
+}
+// for the observer
+function fortView(S, g) {
+  if (!g) return null;
+  const r = refugeFor(S, g);
+  return { tower: !!fortOf(g, 'tower'), rampart: !!fortOf(g, 'rampart'), hillfort: !!fortOf(g, 'hillfort'), castle: (() => { const c = fortOf(g, 'castle'); return c ? { corvee: (c.corvee || []).map(id => (S._g.get(id) || {}).name).filter(Boolean) } : null; })(), refuge: r ? { x: r.x, y: r.y } : null, building: g.site && FORT_WORKS.has(g.site.kind) ? g.site.kind : null };
+}
 /* ---------- Б2: herds by yard — the herd belongs to families, and cattle is how wealth is counted ---------- */
 // The village's herd (g.goats) is what the economy breeds, milks and slaughters; Б2 says whose it is. Each person may own
 // head of cattle (a.herd); what no one owns is the common herd (g.herdC). Births and losses fall on owners by their share,
@@ -6255,7 +6371,7 @@ function herdsMonth(S, g) {
 function raid(S, g, o, band) {
   const B = herdStats(S); B.raids++;
   const lead = band[0], guards = o.members.map(id => S._a.get(id)).filter(m => m && (m.job === 'guard' || m.job === 'herd')).length;
-  const won = rnd(S) < clamp(0.65 - 0.08 * guards + 0.05 * band.length, 0.15, 0.85);
+  const won = rnd(S) < clamp(0.65 - 0.08 * guards + 0.05 * band.length - (fortOf(o, 'tower') ? 0.1 : 0), 0.15, 0.85); // Б6: a watchtower sees them coming
   const at = o.pasture || o.home, hk = key(g.id, o.id);
   if (won) {
     B.raidWon++;
@@ -8456,6 +8572,7 @@ function groupMonth(S, g) {
   herdsMonth(S, g); // Б2: whose the herd is
   woodlandMonth(S, g); // Л3: bans, poaching, cutting across the border, leaving for the forest
   millMonth(S, g); // Б3б: the mill's toll, the tavern, honey
+  fortMonth(S, g); // Б6: tributaries build the lord's castle
   if (S.tick % 360 < 30) fieldsYear(S, g); // Л2: ash runs out, stumps rot
   if (g.home && n <= 5 && g.treasury < n * 1.5 && mem.filter(m => m.wealth < 0).length >= Math.min(2, n - 1)) g.hungryM = (g.hungryM || 0) + 1; else if (g.hungryM) g.hungryM = Math.max(0, g.hungryM - 1);
   const dry0 = g.home && n <= 8 && (g.thirst || 0) >= 4;
@@ -8610,7 +8727,7 @@ function coup(S, g, L, ch, sup, cur, why) {
     cev = log(S, 'coup', `Переворот в «${g.name}»: ${ch.name} свергает ${nameCase(L, 'accusative')}. Свергнутый уводит ${loyal.length} ${one(loyal.length) ? 'верного' : 'верных'} и основывает «${ng.name}»`, ch.x, ch.y, g.hue, { why, sides: 1, who: [ch.id, L.id, ...sup.map(m => m.id)], gs: [g.id, ng.id], causes: causes0.length ? causes0 : undefined });
   } else cev = log(S, 'coup', `Переворот в «${g.name}»: ${ch.name} свергает ${nameCase(L, 'accusative')}`, ch.x, ch.y, g.hue, { why, sides: 1, who: [ch.id, L.id, ...sup.map(m => m.id)], gs: [g.id], causes: causes0.length ? causes0 : undefined });
   // the deposed, his grown children and the usurper's chronicle and ties point to the coup
-  const id = cev.id; powerEvent(S, g, id);
+  const id = cev.id; powerEvent(S, g, id); fortCoup(S, g, id); // Б6
   memPower(S, g, { ev: id, tone: 'grief', w: 0.7, what: `переворот, когда ${ch.name} ${fem(ch, 'сверг', 'свергла')} ${nameCase(L, 'accusative')}`, hero: L.id, lin: L.lin });
   mythRewrite(S, g, L, ch, id);
   refBond(S, L, ch, id); refLast(S, ch, 'coup', id); refLast(S, L, 'deposed', id); refLast(S, ch, 'leader', id);
@@ -9000,7 +9117,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

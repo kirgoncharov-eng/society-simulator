@@ -138,7 +138,7 @@ function herdsMonth(S, g) {
 function raid(S, g, o, band) {
   const B = herdStats(S); B.raids++;
   const lead = band[0], guards = o.members.map(id => S._a.get(id)).filter(m => m && (m.job === 'guard' || m.job === 'herd')).length;
-  const won = rnd(S) < clamp(0.65 - 0.08 * guards + 0.05 * band.length, 0.15, 0.85);
+  const won = rnd(S) < clamp(0.65 - 0.08 * guards + 0.05 * band.length - (fortOf(o, 'tower') ? 0.1 : 0), 0.15, 0.85); // Б6: a watchtower sees them coming
   const at = o.pasture || o.home, hk = key(g.id, o.id);
   if (won) {
     B.raidWon++;
