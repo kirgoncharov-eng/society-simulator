@@ -242,7 +242,7 @@ function produce(S) {
         const f = g.fields[(m.slot || 0) % Math.max(1, g.fields.length)];
         if (f && season !== 0 && within(m.x - f.x, m.y - f.y, 30)) {
           // Б3б: a village that grinds at a water mill has the hours of the hand quern for the field
-          const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL * (g.milled ? 1.04 : 1);
+          const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL * (g.milled ? 1.04 : 1) * hedgeShelter(S, f); // Л4: a grown hedge shelters the crop
           const v = farmYield(S, f, season, food, e);
           if (season === 3) g.straw = Math.min(g.members.length * 2, (g.straw || 0) + v * 0.12);
           const ow = f.owner && S._agentsById[f.owner];

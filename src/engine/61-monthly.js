@@ -255,7 +255,8 @@ function groupMonth(S, g) {
   woodlandMonth(S, g); // Л3: bans, poaching, cutting across the border, leaving for the forest
   millMonth(S, g); // Б3б: the mill's toll, the tavern, honey
   fortMonth(S, g); // Б6: tributaries build the lord's castle
-  if (S.tick % 360 < 30) fieldsYear(S, g); // Л2: ash runs out, stumps rot
+  if (S.tick % 360 < 30) { fieldsYear(S, g); plantingsYear(S, g); hedgesYear(S, g); } // Л2: ash runs out, stumps rot; Л4: what the village plants
+  plantingsMonth(S, g); // Л4: coppice grows and is cut in turn
   if (g.home && n <= 5 && g.treasury < n * 1.5 && mem.filter(m => m.wealth < 0).length >= Math.min(2, n - 1)) g.hungryM = (g.hungryM || 0) + 1; else if (g.hungryM) g.hungryM = Math.max(0, g.hungryM - 1);
   const dry0 = g.home && n <= 8 && (g.thirst || 0) >= 4;
   if (g.home && (dry0 || (n <= 5 && (g.hungryM || 0) >= 5 && S.tick - g.founded > 720))) {

@@ -123,6 +123,8 @@ function leave(S, a, why) {
 function dissolve(S, g, silent) {
   if (g.dead) return;
   g.dead = true;
+  // Л4: a village gone leaves its coppice and orchards to the land
+  for (const k of g.coppice || []) S.occ[k.c] = 0; for (const o of g.orchards || []) S.occ[o.c] = 0; g.coppice = null; g.orchards = null;
   if (S.arch && S.arch[g.id]) S.arch[g.id].end = S.tick;
   if (g.home) {
     S.ruins = S.ruins || [];

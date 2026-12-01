@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm55', date: '2026-12-01', note: 'укрепления: дозорная вышка, вал и ров, городище-убежище, замок на насыпи руками данников' };
+const MODEL = { v: 'm56', date: '2026-12-01', note: 'посадки: порослевые рощи с очерёдной рубкой, сады, живые изгороди, деревья у курганов и кладбищ' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -765,6 +765,8 @@ function leave(S, a, why) {
 function dissolve(S, g, silent) {
   if (g.dead) return;
   g.dead = true;
+  // Л4: a village gone leaves its coppice and orchards to the land
+  for (const k of g.coppice || []) S.occ[k.c] = 0; for (const o of g.orchards || []) S.occ[o.c] = 0; g.coppice = null; g.orchards = null;
   if (S.arch && S.arch[g.id]) S.arch[g.id].end = S.tick;
   if (g.home) {
     S.ruins = S.ruins || [];
@@ -3368,6 +3370,7 @@ function battle(S, w, A, B, band) {
     let burnt = 0;
     if (B.houses.length > 1 && rnd(S) < (rout ? 0.7 : 0.3)) { const hh = B.houses.pop(); burnt = 1; B.burnedAt = S.tick; S.ruins.push({ name: B.name, t: S.tick, x: hh.x, y: hh.y, houses: [{ ...hh, ruined: true, rotted: false, ruinT: S.tick, ruin: 'burnt' }], fields: [], cause: 'burnt' }); }
     B.raided = S.tick; if (LB) B.legit = Math.max(0.2, B.legit - 0.2);
+    orchardsCut(S, A, B); // Л4: the winners may cut an orchard down
     let annexed = 0;
     if (S.own) { const bc = []; for (let c = 0; c < S.own.length; c++) if (S.own[c] === B.id) bc.push(c); bc.sort((p, q) => Math.hypot((p % N) * CS - A.home.x, Math.floor(p / N) * CS - A.home.y) - Math.hypot((q % N) * CS - A.home.x, Math.floor(q / N) * CS - A.home.y)); const nn = Math.min(10, Math.floor(bc.length / 4)); for (let i = 0; i < nn; i++) { if (S.occ[bc[i]]) continue; S.own[bc[i]] = A.id; annexed++; } }
     A.warsWon++; B.warsLost++; B.trauma++;
@@ -6560,6 +6563,7 @@ function rulerMound(S, g, a, fev) {
   for (const id of g.members) { const m = S._a.get(id); if (m && m.age >= 16 && m.age < 55) m.energy = Math.max(0.1, m.energy - 0.05); }
   const cem = g.cemetery, x = cem.x - 20 + hash01(a.id) * 10, y = cem.y - 16;
   const place = namePlace(S, { name: `Курган ${nameCase(a, 'genitive')}`, kind: 'mound', x, y, ev: fev, g: g.id, mon: 'mound', lin: a.lin });
+  plantTree(S, 'mound', x, y - 4); // Л4: a tree on the ruler's mound
   S.stats.mounds = (S.stats.mounds || 0) + 1;
   const ev = log(S, 'rite', `«${g.name}» насыпает курган над ${fem(a, 'вождём', 'вождём')} ${nameCase(a, 'instrumental')}`, x, y, g.hue, { rite: 'mound', why: sent([founder ? `${a.name} ${fem(a, 'основал', 'основала')} деревню` : `${a.name} ${fem(a, 'правил', 'правила')} ${yrs(years)}`, 'всё лето мужчины носят землю; деревня кормит работников из общего амбара', 'курган будет виден издалека и напомнит, чей род здесь первый']), who: [a.id], gs: [g.id], causes: [fev].filter(Boolean) });
   place.ev = ev.id;
@@ -7044,6 +7048,109 @@ function inheritMyths(S, mother, child) {
   }
   S.stats.mythCarried = (S.stats.mythCarried || 0) + 1;
 }
+/* ---------- Л4: plantings — coppice, orchards, hedges and memorial trees ---------- */
+// When the old forest is gone (Л1), a careful village does what woodland people did for centuries (Rackham 1976): it
+// takes scrub and young wood near home as coppice, fences it from the goats and cuts it in turn; the stools sprout again
+// and give firewood and poles for ever, without felling a forest. A wealthy yard in a quiet village plants an orchard that
+// bears after some eight years and grows old in fifty; in war the enemy may cut it down, which is not forgotten. Where land
+// is private, fields get hedges that shelter the crop and give brushwood. A tree is planted on a ruler's mound, by a
+// burial ground, by a shrine. A managed cell is taken by its village (S.occ), so the forest's own growth (Л1) and other
+// woodcutters leave it alone.
+const COPPICE_GROW = 0.45, COPPICE_CUT = 30, COPPICE_MAX = 40, ORCHARD_BEARS = 8, ORCHARD_LIFE = 50, HEDGE_GROWN = 7;
+function plantStats(S) { return S.stats.plant || (S.stats.plant = { coppiceCells: 0, coppiceCuts: 0, coppiceFuel: 0, orchards: 0, orchardHarvest: 0, orchardsCut: 0, orchardsOld: 0, hedges: 0, hedgeFuel: 0, trees: 0 }); }
+const plotXY = c => ({ x: (c % N) * CS + 10, y: Math.floor(c / N) * CS + 10 });
+function freePlantCell(S, g, c) { return !S.occ[c] && !(S.own && S.own[c] && S.own[c] !== g.id) && !(S.groves && S.groves[c]); }
+// once a year: what each village plants
+function plantingsYear(S, g) {
+  if (!g.home || g.dead) return;
+  const P = plantStats(S), mem = g.members.map(id => S._a.get(id)).filter(Boolean), n = mem.length;
+  // coppice: where mature wood near home has run low; a village with a strong community (assembly, elders, a common
+  // ban) starts while some old wood still stands, others only after a hard winter without firewood
+  const mature = matureNear(S, g, 170), strong = g.gov === 'assembly' || elders(S, g) > 0.4 || (g.forestBan && g.forestBan.kind === 'common');
+  const want = Math.ceil((g.hearths || 0) * 2.5), have = (g.coppice || []).length;
+  if (have < want && ((strong && mature <= 12) || (g.coldRun || 0) >= 6)) {
+    const cand = [];
+    for (let c = 0; c < S.forest.length; c++) {
+      const st = S.forest[c]; if (st < FOREST.stumps || st === FOREST.mature || !freePlantCell(S, g, c)) continue;
+      const { x, y } = plotXY(c), d = Math.hypot(x - g.home.x, y - g.home.y); if (d < 40 || d > 170 || !reach(S, g.home.x, g.home.y, x, y)) continue;
+      cand.push([c, d]);
+    }
+    cand.sort((a, b) => a[1] - b[1]);
+    const take = cand.slice(0, Math.min(want - have, 6));
+    if (take.length) {
+      g.coppice ||= [];
+      for (const [c] of take) { S.occ[c] = g.id; if (S.own) S.own[c] = g.id; g.coppice.push({ c, t: S.tick, cut: S.tick }); if (S.forest[c] < FOREST.scrub) { S.forest[c] = FOREST.scrub; S.wood[c] = Math.max(S.wood[c], 1); } }
+      P.coppiceCells += take.length;
+      if (!have) note(S, 'forest', `«${g.name}» огораживает порослевую рощу: ${take.length} ${pl(take.length, 'участок', 'участка', 'участков')} у деревни`, g.home.x, g.home.y, g.hue, { why: sent([`старого леса рядом осталось ${mature} ${pl(mature, 'участок', 'участка', 'участков')}`, (g.coldRun || 0) >= 6 ? 'зиму сидели без дров' : 'старики решили беречь то, что растёт', 'пни дают побеги; их будут срезать по очереди, раз в несколько лет']), gs: [g.id], causes: g.forestBan && g.forestBan.ev ? [g.forestBan.ev] : undefined });
+    }
+  }
+  // orchards: a wealthy household of a quiet village with fields plants one near the yard
+  if ((g.threat || 0) < 0.3 && g.fields.length >= 3 && n >= 8) {
+    const fam = familiesOf(S, g), mid = midWealth(fam), orch = g.orchards || (g.orchards = []);
+    for (const [k, ms] of fam) {
+      const H = S._a.get(k); if (!H || orch.some(o => o.owner === H.id) || hhWealth(ms) < mid * 1.2 || rnd(S) > 0.15) continue;
+      const h = livingHouses(g).find(x => x.owner === H.id); if (!h) continue;
+      let best = null, bd = 1e9; const hc = cellAt(h.x, h.y), hi = hc % N, hj = Math.floor(hc / N);
+      for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) { const i = hi + di, j = hj + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue; const c = j * N + i; if (!'gr'.includes(S.ter[c]) || !freePlantCell(S, g, c) || S.forest[c] !== FOREST.open) continue; const q = plotXY(c), d = Math.hypot(q.x - h.x, q.y - h.y); if (d < 18 || g.houses.some(o => dist(o, q) < 14)) continue; if (d < bd) { bd = d; best = c; } }
+      if (best === null) continue;
+      S.occ[best] = g.id; if (S.own) S.own[best] = g.id;
+      const q = plotXY(best); orch.push({ c: best, x: q.x, y: q.y, owner: H.id, ownerName: H.name, planted: S.tick }); P.orchards++;
+      bio(S, H, 'build', 'Сажает у двора сад: яблони и груши дадут плоды лет через восемь');
+    }
+    // the harvest, and orchards grown old
+    for (let i = orch.length - 1; i >= 0; i--) {
+      const o = orch[i], age = (S.tick - o.planted) / 360;
+      if (age > ORCHARD_LIFE) { P.orchardsOld++; S.occ[o.c] = 0; orch.splice(i, 1); continue; }
+      if (age < ORCHARD_BEARS) continue;
+      let ow = S._a.get(o.owner);
+      if (!ow || ow.group !== g.id) { const heir = mem.filter(m => m.father === o.owner || m.mother === o.owner || m.spouse === o.owner).sort((a, b) => b.age - a.age)[0]; if (heir) { o.owner = heir.id; o.ownerName = heir.name; ow = heir; } }
+      if (ow && ow.group === g.id) ow.wealth += 2.5; g.treasury += 1; P.orchardHarvest++;
+    }
+  }
+}
+// once a month: coppice grows; when firewood runs low, a ready coppice is cut; mature hedges give brushwood
+function plantingsMonth(S, g) {
+  if (!g.coppice) return;
+  const P = plantStats(S);
+  if (g.dead || !g.home) { for (const k of g.coppice) S.occ[k.c] = 0; g.coppice = null; return; }
+  const low = (g.fuel || 0) < (g.hearths || 0) * 20;
+  for (const k of g.coppice) {
+    const c = k.c; S.wood[c] = Math.min(COPPICE_MAX, (S.wood[c] || 0) + COPPICE_GROW);
+    S.forest[c] = S.wood[c] >= 12 ? FOREST.young : FOREST.scrub;
+    if (low && S.wood[c] >= COPPICE_CUT) {
+      const take = S.wood[c] * 0.9; S.wood[c] -= take; S.forest[c] = FOREST.scrub; k.cut = S.tick;
+      g.fuel = (g.fuel || 0) + take * 0.8; g.wood = (g.wood || 0) + take * 0.2;
+      P.coppiceCuts++; P.coppiceFuel += take * 0.8;
+    }
+  }
+}
+// once a year after the harvest: hedges are planted along private fields and, grown, sheltering and lopped for brushwood
+function hedgesYear(S, g) {
+  if (!g.home || g.dead) return;
+  const P = plantStats(S);
+  for (const f of g.fields) {
+    if (!f.hedge && f.owner && (g.land === 'private' || f.assart) && rnd(S) < 0.08) { f.hedge = S.tick; P.hedges++; }
+    if (f.hedge && S.tick - f.hedge > HEDGE_GROWN * 360) { g.fuel = (g.fuel || 0) + 1.5; P.hedgeFuel += 1.5; }
+  }
+}
+// a hedge grown shelters the crop (from the farm work)
+const hedgeShelter = (S, f) => f && f.hedge && S.tick - f.hedge > HEDGE_GROWN * 360 ? 1.05 : 1;
+// war: the winners may cut down an orchard of the beaten village (from battle)
+function orchardsCut(S, A, B, ev) {
+  const orch = B.orchards || []; if (!orch.length || rnd(S) > 0.35) return;
+  const o = orch.splice(Math.floor(rnd(S) * orch.length), 1)[0]; S.occ[o.c] = 0; plantStats(S).orchardsCut++;
+  const k = key(A.id, B.id); S.hostility[k] = clamp((S.hostility[k] || 0) + 0.2, 0, 1.5);
+  const ow = S._a.get(o.owner);
+  const cev = note(S, 'battle', `Воины «${A.name}» вырубают сад ${ow ? nameCase(ow, 'genitive') : o.ownerName ? `${o.ownerName}` : ''} в «${B.name}»`, o.x, o.y, A.hue, { why: sent(['сад растили годами', 'такого не прощают']), gs: [A.id, B.id], causes: ev ? [ev] : undefined }).id;
+  if (ow) { bio(S, ow, 'battle', `Враги из «${A.name}» вырубают ${fem(ow, 'его', 'её')} сад`, cev); const L = S._a.get(A.leader); if (L) bond(S, ow, L, 'enemy', 'вырубил мой сад', 0.6, false, cev); }
+}
+// a tree on a ruler's mound, by a burial ground, by a shrine (data for the map)
+function plantTree(S, where, x, y) { (S.trees || (S.trees = [])).push({ x, y, t: S.tick, where }); plantStats(S).trees++; if (S.trees.length > 400) S.trees.shift(); }
+// for the observer
+function plantingsView(S, g) {
+  if (!g) return null;
+  return { coppice: (g.coppice || []).map(k => ({ ...plotXY(k.c), stock: Math.round(S.wood[k.c] || 0), cut: k.cut, since: k.t })), orchards: (g.orchards || []).map(o => ({ x: o.x, y: o.y, owner: o.ownerName, planted: o.planted, bears: S.tick - o.planted >= ORCHARD_BEARS * 360 })), hedges: g.fields.filter(f => f.hedge).length };
+}
 /* ---------- rites: a wedding feast, a funeral to the burial ground, the harvest festival ---------- */
 // S.rites: gatherings the map shows for a few days [{ kind, x, y, t, until, g }]; g.cemetery = { x, y, graves }
 function gathering(S, kind, x, y, days, gid) {
@@ -7054,6 +7161,7 @@ function cemeteryOf(S, g) {
   if (g.cemetery) return g.cemetery;
   const p = placeBy(S, g, 'cemetery'); if (!p) return null;
   g.cemetery = { x: p.x, y: p.y, graves: 0 };
+  plantTree(S, 'cemetery', p.x + 6, p.y - 6); // Л4: a tree by the burial ground
   log(S, 'rite', `У «${g.name}» появляется кладбище`, p.x, p.y, g.hue, { rite: 'cemetery', why: 'умерших теперь хоронят в одном месте, на окраине деревни, в стороне от улицы', gs: [g.id] });
   return g.cemetery;
 }
@@ -8174,7 +8282,7 @@ function produce(S) {
         const f = g.fields[(m.slot || 0) % Math.max(1, g.fields.length)];
         if (f && season !== 0 && within(m.x - f.x, m.y - f.y, 30)) {
           // Б3б: a village that grinds at a water mill has the hours of the hand quern for the field
-          const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL * (g.milled ? 1.04 : 1);
+          const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL * (g.milled ? 1.04 : 1) * hedgeShelter(S, f); // Л4: a grown hedge shelters the crop
           const v = farmYield(S, f, season, food, e);
           if (season === 3) g.straw = Math.min(g.members.length * 2, (g.straw || 0) + v * 0.12);
           const ow = f.owner && S._agentsById[f.owner];
@@ -8575,7 +8683,8 @@ function groupMonth(S, g) {
   woodlandMonth(S, g); // Л3: bans, poaching, cutting across the border, leaving for the forest
   millMonth(S, g); // Б3б: the mill's toll, the tavern, honey
   fortMonth(S, g); // Б6: tributaries build the lord's castle
-  if (S.tick % 360 < 30) fieldsYear(S, g); // Л2: ash runs out, stumps rot
+  if (S.tick % 360 < 30) { fieldsYear(S, g); plantingsYear(S, g); hedgesYear(S, g); } // Л2: ash runs out, stumps rot; Л4: what the village plants
+  plantingsMonth(S, g); // Л4: coppice grows and is cut in turn
   if (g.home && n <= 5 && g.treasury < n * 1.5 && mem.filter(m => m.wealth < 0).length >= Math.min(2, n - 1)) g.hungryM = (g.hungryM || 0) + 1; else if (g.hungryM) g.hungryM = Math.max(0, g.hungryM - 1);
   const dry0 = g.home && n <= 8 && (g.thirst || 0) >= 4;
   if (g.home && (dry0 || (n <= 5 && (g.hungryM || 0) >= 5 && S.tick - g.founded > 720))) {
@@ -9119,7 +9228,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
