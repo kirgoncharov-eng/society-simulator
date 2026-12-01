@@ -44,6 +44,7 @@ function cutWood(S, g, c, amount, fuel) {
     why: sent([stage === FOREST.mature ? 'здесь стоял зрелый лес' : 'лес ещё был молод', fuel ? 'вырубили на дрова для очагов' : 'дерево пошло на стройку и ремесло', 'на участке остались пни']), gs: [g.id]
   });
   S.forestCuts[c] = cite(S, ev.id);
+  if (S.groves && S.groves[c]) groveCut(S, g, c, ev.id); // Л3: a grove felled
   S.lastForestCut = ev.id;
   g.forestCut = ev.id;
   g.forestCutTick = S.tick;
@@ -103,6 +104,6 @@ function forestMonth(S) {
 function forestTarget(S, g, fuel = false) {
   const key = fuel ? 'fuelCell' : 'woodCell', c = g[key];
   if (c == null) return null;
-  if (!S.occ[c] && usable(S, c, g) && S.wood[c] > 0.25 && (fuel ? S.forest[c] >= FOREST.scrub : S.forest[c] === FOREST.mature)) return c;
+  if (!S.occ[c] && usable(S, c, g) && !forestClosed(S, c, g) && S.wood[c] > 0.25 && (fuel ? S.forest[c] >= FOREST.scrub : S.forest[c] === FOREST.mature)) return c; // Л3: bans and groves
   return g[key] = nearestForest(S, g.home, g, fuel);
 }

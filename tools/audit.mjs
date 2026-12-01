@@ -198,6 +198,7 @@ async function main() {
   const start = { byH: {}, siteBy: {} };
   const fzT = { sy: {}, my: {}, vy: {}, pr: {}, adults: 0, minor: 0 };
   const forestT = { at0: [], at40: [], at80: [], trips: 0, distance: 0, short: 0, felled: 0, fuel: 0, timber: 0, wattleHomes: 0, timberGone: [] };
+  const woodT = {};
   const planT = { end: {}, first: {}, changes: 0, zone: {}, kin: [0, 0], blind: [0, 0] };
   const herdT = { adults: 0, owners: 0, total: 0, top: 0, st: {} };
   const beerT = { grain: 0, stock: 0, brews: 0, brewerW: [], midW: [], st: {} };
@@ -228,6 +229,7 @@ async function main() {
     forestT.short += st.fuelShortMonths || 0; forestT.felled += st.forestFelled || 0;
     forestT.fuel += st.fuelCut || 0; forestT.timber += st.timberCut || 0; forestT.wattleHomes += st.wattleHomes || 0;
     if (st.timberGone !== undefined) forestT.timberGone.push([island.history.seed, Math.floor(st.timberGone / 360)]);
+    for (const k in st.wood || {}) woodT[k] = (woodT[k] || 0) + st.wood[k];
     { for (const k in island.plans) planT.end[k] = (planT.end[k] || 0) + island.plans[k]; const q = st.quarter || {}; for (const k in q.plans || {}) planT.first[k] = (planT.first[k] || 0) + q.plans[k]; planT.changes += q.changes || 0;
       for (const k in q.zone || {}) { const x = planT.zone[k] || (planT.zone[k] = [0, 0]); x[0] += q.zone[k][0]; x[1] += q.zone[k][1]; } if (q.kinDist) { planT.kin[0] += q.kinDist[0]; planT.kin[1] += q.kinDist[1]; planT.blind[0] += q.randDist[0]; planT.blind[1] += q.randDist[1]; } }
     { const h = island.herd; for (const k of ['adults', 'owners', 'total', 'top']) herdT[k] += h[k]; for (const k in st.herd || {}) { const v = st.herd[k]; if (Array.isArray(v)) { const x = herdT.st[k] || (herdT.st[k] = [0, 0]); x[0] += v[0]; x[1] += v[1]; } else herdT.st[k] = (herdT.st[k] || 0) + v; } }
@@ -271,8 +273,8 @@ async function main() {
   console.log('\nadult deaths by cause: ' + causes.map(k => `${label[k]} ${Math.round(tot[k] / sum * 100)}%`).join(', '));
   const sh = (...ks) => (ks.reduce((q, k) => q + (tot[k] || 0), 0) / sum * 100).toFixed(1);
   const pc1 = (a, b) => b ? +(100 * a / b).toFixed(1) : null;
-  const rec = { model: SIM.MODEL.v, date: new Date().toISOString().slice(0, 10), islands: W, years: Y, offset: OFF, deaths: { war: +sh('war'), waterSea: +sh('drown', 'lostAtSea'), hunger: +sh('burnout'), oldAgeSickness: +sh('death', 'sick') }, minPop };
-  console.log(`groups: war ${sh('war')}%, water and sea ${sh('drown', 'lostAtSea')}%, hunger ${sh('burnout')}%, old age + sickness ${sh('death', 'sick')}%; lowest island population after year 10: ${minPop}`);
+  const rec = { model: SIM.MODEL.v, date: new Date().toISOString().slice(0, 10), islands: W, years: Y, offset: OFF, deaths: { war: +sh('war'), waterSea: +sh('drown', 'lostAtSea'), river: +sh('drown'), sea: +sh('lostAtSea'), hunger: +sh('burnout'), oldAgeSickness: +sh('death', 'sick') }, minPop };
+  console.log(`groups: war ${sh('war')}%, water and sea ${sh('drown', 'lostAtSea')}% (river ${sh('drown')}%, sea ${sh('lostAtSea')}%), hunger ${sh('burnout')}%, old age + sickness ${sh('death', 'sick')}%; lowest island population after year 10: ${minPop}`);
   console.log(`villages (adults): median over all islands ${med(allV)}, median by island ${vMed.join(' ')}; villages under 5 adults by island ${vSmall.join(' ')}`);
   console.log(`households: living houses per family ${(houseN / Math.max(1, famN)).toFixed(2)} (${houseN} houses, ${famN} families); villagers under a roof ${Math.round(roofN / Math.max(1, villN) * 100)}%, living with kin or as hands ${Math.round(lodgerN / Math.max(1, villN) * 100)}%`);
   { const cs = caseN;
@@ -310,6 +312,10 @@ async function main() {
         console.log(`yards (Б1): at building, the family by kind: ${['hut', 'house', 'long', 'hall'].map(bk).join('; ')}`);
         console.log(`yards (Б1): per island rebuilt ${ps('rebuild')} (bigger ${ps('upgrade')}, smaller ${ps('downgrade')}), fell in from age ${ps('collapse')}, mended ${ps('mend')}, extended ${ps('extend')}, halls ${ps('hall')}, store-rooms ${ps('store')}, byres ${ps('barn')}, fences ${ps('fence')}, fields split among heirs ${ps('split')}; feasts in a hall ${((memSt.hallFeasts || 0) / W).toFixed(1)}`);
         Object.assign(rec, { yardKinds: Object.fromEntries(['hut', 'house', 'long', 'hall'].map(k => [k, Y.houses ? +((Y.kinds[k] || 0) / Y.houses * 100).toFixed(1) : 0])), yardRebuilt: Y.houses ? +(Y.gen1 / Y.houses * 100).toFixed(1) : 0, yardInParent: Y.houses ? +(Y.inYard / Y.houses * 100).toFixed(1) : 0 }); }
+      { const w = k => ((woodT[k] || 0) / W).toFixed(1);
+        console.log(`woodland (Л2): per island fields cleared from the forest ${w('clear')} (slash-and-burn ${w('burn')}, grubbing ${w('grub')}), owned by the clearer ${w('assart')}; fires from a burn ${w('fires')} (forest plots burnt ${w('fireCells')}, houses ${w('fireHouses')})`);
+        console.log(`woodland (Л3): per island common bans ${w('banCommon')}, lords' forests ${w('banLord')}, lifted ${w('banLifted')}; poaching ${w('poach')} (caught ${w('caught')}); sacred groves ${w('groves')} (felled ${w('groveCut')}); cutting across the border ${w('trespass')} (seen ${w('trespassSeen')}); families gone for the forest ${w('leftForWood')}`);
+        Object.assign(rec, { cleared: +w('clear'), slashBurn: +w('burn'), forestFires: +w('fires'), banCommon: +w('banCommon'), banLord: +w('banLord'), poach: +w('poach'), leftForWood: +w('leftForWood') }); }
       { const P = planT, all = o => Object.values(o).reduce((s, x) => s + x, 0), sh = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${percent(v, all(o))}`).join(', '), zd = k => P.zone[k] ? `${k} ${(P.zone[k][1] / P.zone[k][0]).toFixed(0)} (${P.zone[k][0]})` : '';
         console.log(`plans (Б8): villages at the end ${sh(P.end)}; first plans ${sh(P.first)}; plans changed ${(P.changes / W).toFixed(1)} per island`);
         console.log(`quarters (Б8): steps from the middle by quarter ${['center', 'kin', 'people', 'shore', 'any', 'edge'].map(zd).filter(Boolean).join(', ')}; a family settles ${P.kin[1] ? (P.kin[0] / P.kin[1]).toFixed(0) : '-'} steps from its kin against ${P.blind[1] ? (P.blind[0] / P.blind[1]).toFixed(0) : '-'} for a place picked blindly`);

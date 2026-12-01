@@ -1,6 +1,7 @@
 /* ---------- navigation: relief, river, fords, bridges, roads ---------- */
 function navInit(S) {
   S.ford = {}; S.bridge = {}; S.wear = new Array(N * N).fill(0); S.road = new Array(N * N).fill(0); S.navV = 1; S.roadV = 0; S.frozen = false;
+  trailsInit(S);
   for (const [lo, hi] of [[0.12, 0.3], [0.42, 0.58], [0.7, 0.88]]) {
     let best = -1, bw = 99;
     for (let t = 0; t < 12; t++) { const j = Math.floor((lo + (hi - lo) * rnd(S)) * N); let w = 0; for (let i = 0; i < N; i++) if (S.ter[j * N + i] === 'w') w++; if (w > 0 && w < bw) { bw = w; best = j; } }
@@ -21,11 +22,23 @@ function navInit(S) {
 function passCost(S, c) {
   const t = S.ter[c];
   if (t === 's') return 0;
-  if (t === 'w') { if (S.bridge[c]) return 0.9; if (S.frozen) return 2.4; if (S.ford[c]) return 3.6; return 0; }
+  if (t === 'w') {
+    if (S.bridge[c]) return 0.9;
+    if (S.ford[c]) {
+      if (S.frozen) return 5;
+      if (!fordFlood(S)) return 6;
+      const upstream = ((c / N | 0) + 0.5) * CS - S.riverSrc <= 115;
+      const shallow = S.ter[c - 1] !== 'w' && S.ter[c + 1] !== 'w';
+      return upstream && shallow ? 18 : 0;
+    }
+    return S.frozen ? 13 : 0;
+  }
   let k = t === 'h' ? 3 : t === 'f' ? 1.8 : t === 'b' ? 1.2 : t === 'm' ? 1.65 : 1;
-  const r = S.road[c]; if (r === 2) k *= 0.5; else if (r === 1) k *= 0.72;
+  const r = S.trailGuides[c]?.[2] || 0;
+  k *= 1 - r;
   return k;
 }
+function fordFlood(S) { const day = S.tick % 360; return day >= 90 && day < 150; }
 function navigationCosts(S) {
   if (S._costs && S._costsVersion === S.navV) return S._costs;
   const costs = S._costs || (S._costs = new Float64Array(N * N));
@@ -35,11 +48,47 @@ function navigationCosts(S) {
   S._costsVersion = S.navV;
   return costs;
 }
+const WALK_DX = [-1, 0, 1, -1, 1, -1, 0, 1];
+const WALK_DY = [-1, -1, -1, 0, 0, 1, 1, 1];
+const WALK_OFFSET = WALK_DX.map((dx, i) => WALK_DY[i] * N + dx);
+
+function walkingEdges(S, c, costs, walls, edges) {
+  const cx = c % N, cy = (c / N) | 0, tiles = S.ter, relief = S.relief;
+  const wet = tiles[c] === 'w', base = c * WALK_OFFSET.length;
+  for (let i = 0; i < WALK_OFFSET.length; i++) {
+    const slot = base + i, dx = WALK_DX[i], dy = WALK_DY[i];
+    const nx = cx + dx, ny = cy + dy, nc = c + WALK_OFFSET[i];
+    edges.cost[slot] = 0;
+    if (nx < 0 || ny < 0 || nx >= N || ny >= N || !costs[nc]) continue;
+    const nextWet = tiles[nc] === 'w';
+    if (dx && dy && (!costs[c + dx] || !costs[nc - dx] ||
+        (wet || nextWet) && (!S.frozen || S.bridge[c] || S.bridge[nc]))) continue;
+    if (dy && !S.frozen && wet && nextWet) continue;
+    if (walls[c] || walls[nc]) {
+      const from = cellCenter(c), to = cellCenter(nc);
+      if (wallBetween(walls, from, to) && !bestGate(S, from, to, costs, walls)) continue;
+    }
+    const length = dx && dy ? Math.SQRT2 : 1;
+    const rise = relief && !wet && !nextWet ? (relief[nc] - relief[c]) / (45 * length) : 0;
+    edges.cost[slot] = (costs[nc] + rise * rise) * length;
+  }
+  edges.ready[c] = 1;
+}
+
 function aStar(S, c0, c1) {
   if (c0 === c1) return [c0];
   const costs = navigationCosts(S), walls = wallCells(S);
-  if (!costs[c1] || !costs[c0] && S.ter[c0] === 'w' && !S.frozen && !S.ford[c0] && !S.bridge[c0]) { if (!costs[c1]) return null; }
-  const NN = N * N, gS = S._gS || (S._gS = new Float64Array(NN)), from = S._from || (S._from = new Int32Array(NN)), seen = S._seen || (S._seen = new Int32Array(NN));
+  if (!costs[c1]) return null;
+  const NN = N * N;
+  const edges = S._walkEdges || (S._walkEdges = {
+    ready: new Uint8Array(NN), cost: new Float64Array(NN * WALK_OFFSET.length)
+  });
+  if (edges.nav !== S.navV || edges.wall !== S.wallV) {
+    edges.ready.fill(0);
+    edges.nav = S.navV;
+    edges.wall = S.wallV;
+  }
+  const gS = S._gS || (S._gS = new Float64Array(NN)), from = S._from || (S._from = new Int32Array(NN)), seen = S._seen || (S._seen = new Int32Array(NN));
   S._stamp = (S._stamp || 0) + 1; const stamp = S._stamp;
   const tx = c1 % N, ty = (c1 / N) | 0, h = c => { const dx = Math.abs(c % N - tx), dy = Math.abs(((c / N) | 0) - ty); return (Math.max(dx, dy) + 0.414 * Math.min(dx, dy)) * 0.5; };
   const heap = S._pathHeap || (S._pathHeap = []), hf = S._pathPriorities || (S._pathPriorities = []);
@@ -80,14 +129,18 @@ function aStar(S, c0, c1) {
   while (heap.length && it++ < 6000) {
     const c = pop(); if (closed[c] === stamp) continue; closed[c] = stamp;
     if (c === c1) { const out = []; for (let q = c; q !== -1; q = from[q]) out.push(q); return out.reverse(); }
-    const cx = c % N, cy = (c / N) | 0;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-      if (!dx && !dy) continue; const nx = cx + dx, ny = cy + dy; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
-      const nc = ny * N + nx, k = costs[nc]; if (!k) continue;
-      if (dx && dy && (!costs[cy * N + nx] || !costs[ny * N + cx])) continue;
-      if ((walls[c] || walls[nc]) && wallBetween(walls, cellCenter(c), cellCenter(nc))) continue;
-      const ng = gS[c] + k * (dx && dy ? 1.414 : 1);
-      if (seen[nc] !== stamp || ng < gS[nc]) { seen[nc] = stamp; gS[nc] = ng; from[nc] = c; push(nc, ng + h(nc)); }
+    if (!edges.ready[c]) walkingEdges(S, c, costs, walls, edges);
+    const base = c * WALK_OFFSET.length, cost = gS[c];
+    for (let i = 0; i < WALK_OFFSET.length; i++) {
+      const edge = edges.cost[base + i];
+      if (!edge) continue;
+      const nc = c + WALK_OFFSET[i], ng = cost + edge;
+      if (seen[nc] !== stamp || ng < gS[nc]) {
+        seen[nc] = stamp;
+        gS[nc] = ng;
+        from[nc] = c;
+        push(nc, ng + h(nc));
+      }
     }
   }
   return null;
@@ -97,7 +150,8 @@ function getPath(S, c0, c1) {
     S._pc = new Map(); S._pcv = S.navV; S._pcWall = S.wallV;
   }
   const k = c0 * 2500 + c1;
-  if (S._pc.has(k)) return S._pc.get(k);
+  const cached = S._pc.get(k);
+  if (cached !== undefined) return cached;
   const C = comps(S); if (!C[c1] || (C[c0] && C[c0] !== C[c1])) { S._pc.set(k, null); return null; }
   const p = aStar(S, c0, c1);
   if (S._pc.size > 6000) S._pc.clear();
@@ -156,17 +210,6 @@ function toLand(S, a) {
     const q = y * N + x, t = S.ter[q]; if (t === 's' || t === 'w' || t === 'h') continue;
     a.x = x * CS + 10 + gauss(S) * 3; a.y = y * CS + 10 + gauss(S) * 3; return;
   }
-}
-function roadsYear(S) {
-  let ch = 0;
-  for (let c = 0; c < N * N; c++) {
-    const w = S.wear[c], r0 = S.road[c];
-    let r = w > 520 || (r0 === 2 && w > 300) ? 2 : w > 150 || (r0 >= 1 && w > 80) ? 1 : 0;
-    if (S.ter[c] === 'w' && !S.bridge[c]) r = 0;
-    if (r !== r0) { S.road[c] = r; ch++; }
-    S.wear[c] = w * 0.35;
-  }
-  if (ch) { S.roadV++; S.navV++; }
 }
 function bridgeSpot(S, g) {
   let best = null, bv = -1e9;
@@ -245,7 +288,7 @@ function nearestForest(S, p, g, fuel = false) {
     if (S.wood[c] <= 0.25 || (fuel ? stage < FOREST.scrub : stage !== FOREST.mature)) continue;
     const x = (c % N) * CS + 10, y = Math.floor(c / N) * CS + 10;
     const distance = (x - p.x) ** 2 + (y - p.y) ** 2;
-    if (distance >= nearest || S.occ[c] || !usable(S, c, g) || (g && !reach(S, p.x, p.y, x, y))) continue;
+    if (distance >= nearest || S.occ[c] || !usable(S, c, g) || forestClosed(S, c, g) || (g && !reach(S, p.x, p.y, x, y))) continue;
     best = c; nearest = distance;
   }
   return best;

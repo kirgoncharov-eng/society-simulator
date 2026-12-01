@@ -1,0 +1,172 @@
+{
+  "model": "m50",
+  "date": "2026-11-30",
+  "islands": 24,
+  "years": 80,
+  "offset": 24,
+  "deaths": {
+    "war": 5,
+    "waterSea": 25,
+    "river": 22.8,
+    "sea": 2.3,
+    "hunger": 0.2,
+    "oldAgeSickness": 57.3
+  },
+  "minPop": 5,
+  "feedRites": 26.1,
+  "familyInStory": 100,
+  "daughterWeddings": 100,
+  "faithSchisms": 0.7,
+  "warsHostileFaith": 3.2,
+  "warsOpenFaith": 1.3,
+  "heroCults": 1.1,
+  "unbelievers": 24.2,
+  "priestRuleFanatic": 3,
+  "priestRuleWarm": 1.2,
+  "yardKinds": {
+    "hut": 0.7,
+    "house": 80.8,
+    "long": 15.8,
+    "hall": 2.7
+  },
+  "yardRebuilt": 9.2,
+  "yardInParent": 1.5,
+  "cleared": 61.9,
+  "slashBurn": 26.7,
+  "forestFires": 1.5,
+  "banCommon": 3.3,
+  "banLord": 4.2,
+  "poach": 27.2,
+  "leftForWood": 35,
+  "plans": {
+    "street": 34,
+    "ring": 25.5,
+    "cluster": 24.8,
+    "shore": 14.4,
+    "hamlets": 1.3
+  },
+  "planChanges": 5.9,
+  "kinDist": 41,
+  "blindDist": 86,
+  "herdOwners": 7.6,
+  "herdTop10": 84.2,
+  "cattleRaids": 14.3,
+  "herdLoans": 11.8,
+  "beerBrews": 711.1,
+  "brawls": 32.6,
+  "brawlKills": 1,
+  "brewhouses": 2.9,
+  "peoplesPerIsland": 1.7,
+  "endogamy": 72.9,
+  "endogamyChance": 51.6,
+  "mythsPerIsland": 16.9,
+  "mythVersions": 1.7,
+  "mythWithDiff": 100,
+  "placesPerIsland": 43.5,
+  "grudgeAfterBattle": 32,
+  "namedFor": 69.8,
+  "buildingDays": {
+    "well": {
+      "days": 9,
+      "count": 540
+    },
+    "granary": {
+      "days": 22,
+      "count": 441
+    },
+    "workshop": {
+      "days": 28,
+      "count": 378
+    },
+    "bridge": {
+      "days": 22,
+      "count": 84
+    }
+  },
+  "buildingLife": {
+    "secondWells": 106,
+    "publicRepairs": 305,
+    "publicRuins": 132
+  },
+  "timedEvents": 84.6,
+  "busiestDay": 16.8,
+  "pregnancy": 270,
+  "houseDays": 77,
+  "campaignDays": 4,
+  "forest": {
+    "maturePct": [
+      26.04,
+      10.27,
+      1.36
+    ],
+    "distanceKm": 2.06,
+    "fuelShortVillageMonths": 86585,
+    "cutCells": 7588,
+    "fuelHarvestPct": 77.2,
+    "wattleHomes": 1520,
+    "timberGone": [
+      [
+        195056,
+        40
+      ],
+      [
+        218813,
+        14
+      ],
+      [
+        226732,
+        63
+      ],
+      [
+        290084,
+        50
+      ],
+      [
+        298003,
+        70
+      ],
+      [
+        313841,
+        35
+      ],
+      [
+        337598,
+        62
+      ],
+      [
+        353436,
+        62
+      ],
+      [
+        361355,
+        33
+      ],
+      [
+        369274,
+        9
+      ],
+      [
+        377193,
+        45
+      ]
+    ]
+  },
+  "childMortality": 0.42,
+  "medianVillage": 19,
+  "housesPerFamily": 0.78,
+  "bondsPerAdult": 2.9,
+  "arcsOver40": 58,
+  "dramaRepeats": 36,
+  "hereditary": 38,
+  "assembly": 9.4,
+  "overlord": 18.8,
+  "lawsAuthor": 100,
+  "lawsOpponent": 93.2,
+  "lawsCause": 100,
+  "politicalOver30": 43.2,
+  "dependants": 38,
+  "characterChanged": 31.8,
+  "driftPer40": 0.12,
+  "workNear": 7.9,
+  "workFar": 6.2
+}
