@@ -43,12 +43,70 @@ function tradeLinks(S) {
 const percent = (n, total) => total ? `${(100 * n / total).toFixed(1)} %` : 'н/д';
 const coverage = (linked, cases) => `${linked}/${cases} (${percent(linked, cases)})`;
 
+const craftKinds = ['kiln', 'charcoal', 'bloomery', 'smithy', 'saltern'];
+function craftAudit(S, initialWood, extinctionDays) {
+  const villages = S.groups.filter(g => g.home && !g.dead);
+  const stats = S.stats.crafts || {}, deposits = S.deposits || [];
+  const standing = Object.fromEntries(craftKinds.map(kind => [kind, 0]));
+  const forest = { iron: { cells: 0, before: 0, after: 0 }, other: { cells: 0, before: 0, after: 0 } };
+  for (const g of villages) {
+    for (const b of g.builds) if (b.state !== 'ruin' && b.kind in standing) standing[b.kind]++;
+    // Compare the same land around each village at generation and at the end.
+    const plot = forest[g.craftFirst?.iron ? 'iron' : 'other'];
+    for (let c = 0; c < S.wood.length; c++) {
+      if (S.ter[c] === 's' || S.ter[c] === 'w') continue;
+      const x = c % 50 * 20 + 10, y = Math.floor(c / 50) * 20 + 10;
+      if ((x - g.home.x) ** 2 + (y - g.home.y) ** 2 > 140 ** 2) continue;
+      plot.cells++; plot.before += initialWood[c]; plot.after += S.wood[c];
+    }
+  }
+  return {
+    seed: S.seed, extinctionDays,
+    oreDeposits: deposits.filter(d => d.kind === 'ore').length,
+    saltSources: deposits.filter(d => d.kind === 'salt').length,
+    exhausted: deposits.filter(d => d.remaining === 0).length,
+    built: Object.fromEntries(craftKinds.map(kind => [kind, stats.built?.[kind] || 0])),
+    standing, iron: stats.made?.iron || 0, salt: stats.made?.salt || 0,
+    ironTools: stats.made?.ironTools || 0, pots: stats.made?.pots || 0,
+    charcoalFelled: stats.charcoalFelled || 0,
+    winterFoodSaved: +(stats.winterFoodSaved || 0).toFixed(1),
+    villages: villages.length,
+    villagesWithIronTools: villages.filter(g => (g.ironTools || 0) >= 1).length,
+    forest
+  };
+}
+
+function reportCrafts(islands) {
+  const sum = f => islands.reduce((n, island) => n + f(island), 0);
+  const buildMean = Object.fromEntries(craftKinds.map(kind => [kind, +(sum(i => i.built[kind]) / islands.length).toFixed(1)]));
+  const stock = (cohort, time) => {
+    const cells = sum(i => i.forest[cohort].cells);
+    return cells ? +(sum(i => i.forest[cohort][time]) / cells).toFixed(2) : null;
+  };
+  const forest = Object.fromEntries(['iron', 'other'].map(k => [k, [stock(k, 'before'), stock(k, 'after')]]));
+  const oreIslands = islands.filter(i => i.oreDeposits), brineIslands = islands.filter(i => i.saltSources);
+  const ironProduction = oreIslands.filter(i => i.iron > 0).length, saltProduction = brineIslands.filter(i => i.salt > 0).length;
+  const ironTools = sum(i => i.villagesWithIronTools), villages = sum(i => i.villages);
+  const ironTotal = sum(i => i.iron), saltTotal = sum(i => i.salt), charcoalFelled = sum(i => i.charcoalFelled);
+  const winterFoodSaved = +sum(i => i.winterFoodSaved).toFixed(1), extinctIslands = islands.filter(i => i.extinctionDays).length;
+  console.log('crafts (Б4а): buildings per island ' + JSON.stringify(buildMean) + '; iron ' + ironTotal +
+    ' (' + ironProduction + '/' + oreIslands.length + ' islands with ore), salt ' + saltTotal +
+    ' (' + saltProduction + '/' + brineIslands.length + ' islands with brine), villages with iron tools ' + ironTools + '/' + villages + ' (' + percent(ironTools, villages) + ')');
+  console.log('crafts (Б4а): wood per land cell at start/end within 140 steps, iron villages ' + forest.iron.join('/') +
+    ', other villages ' + forest.other.join('/') + '; cells felled for charcoal ' + charcoalFelled + '; winter food saved by salt ' + winterFoodSaved +
+    '; extinct islands ' + extinctIslands);
+  return { buildMean, ironTotal, saltTotal, ironProduction, ironIslands: oreIslands.length,
+    saltProduction, saltIslands: brineIslands.length, villagesWithIronTools: ironTools, villages, forest,
+    charcoalFelled, winterFoodSaved, extinctIslands, islands };
+}
+
 export function runIsland(i, years) {
   const arcs = { old: 0, lived: 0, closed: 0, linked: 0, open: 0, lost: 0, kinds: {} };
   const refK = {}, bondRef = {}, bondK = {};
   let famN = 0, houseN = 0, villN = 0, roofN = 0, lodgerN = 0;
   let customW = 0, customI = 0, minPop = Infinity, bondN = 0, adultN = 0, feuds = 0, feudsNamed = 0;
   const seed = 5000 + (i + OFF) * 7919, S = SIM.newWorld(seed, {}), pops = [];
+  const initialWood = S.wood.slice();
   const lastBirthTick = Math.max(0, (years - 60) * 360);
   const ages = S.ageAudit = { lastBirthTick, adultDeaths: 0, ageAtDeath: 0, reached60: 0, leftBefore60: 0 };
   let cohortBirths = 0, peakTradeLinks = 0, activeTradeLinks = 0;
@@ -73,12 +131,13 @@ export function runIsland(i, years) {
   const kin = { pairs: 0, same: 0 };
   const matureShare = () => S.forest.filter(stage => stage === SIM.FOREST_STAGE.mature).length / S.ter.replace(/[sw]/g, '').length;
   const forest = { at0: matureShare(), at40: null, at80: null };
-  let start10 = null;
+  let start10 = null, extinctionDays = 0;
   // faith (В1): member-years, unbelievers, priest rule and exits by the zeal of the village's faith, from year 10
   const fz = { sy: {}, my: { warm: 0, zealous: 0, fanatic: 0, none: 0 }, vy: { warm: 0, zealous: 0, fanatic: 0 }, pr: { warm: 0, zealous: 0, fanatic: 0 }, adults: 0, minor: 0 }; // the start (С2): homelands and peoples at year 10
   for (let y = 1; y <= years; y++) {
     for (let d = 0; d < 360; d++) {
       SIM.step(S);
+      if (!S.agents.length && !S.kids.length) extinctionDays++;
       const cases = S.stats.aidMemoryMoves || 0;
       if (cases !== shelterCases) {
         sheltersLinked += newShelterLinks(S);
@@ -169,7 +228,7 @@ export function runIsland(i, years) {
   for (const g of S.groups) { if (!g.home || g.dead) continue; const f = g.faith && S.faiths && S.faiths[g.faith];
     if (g.shrine && g.shrine.form) { holy.forms[g.shrine.form] = (holy.forms[g.shrine.form] || 0) + 1; const k = `${(f && f.mode) || '-'}:${g.shrine.form}`; holy.byMode[k] = (holy.byMode[k] || 0) + 1; }
     if (g.monastery) { holy.mon[g.monastery.kind]++; holy.monks += g.members.length; const z = (f && f.zeal) || '-'; holy.monZeal[z] = (holy.monZeal[z] || 0) + 1; } }
-  return { holy, ways: (S.ways || []).length, plans, herd, beer, forest, yard, history, st, arcs, drama, power, laws, life, hist, tb, pops, villages, cbr, adults: adults.length, age, minPop, memory: S.params.memory, obs, grudge, kin, start10, fz, siteBy: S.stats.siteBy || {}, peoples: (S.peoples || []).length, peopleVillages: S.groups.filter(g => g.home && g.people).length, villagesNow: S.groups.filter(g => g.home).length, places: (S.places || []).length, memAlive: S.groups.reduce((s, g) => s + (g.mem || []).length, 0),
+  return { crafts: craftAudit(S, initialWood, extinctionDays), holy, ways: (S.ways || []).length, plans, herd, beer, forest, yard, history, st, arcs, drama, power, laws, life, hist, tb, pops, villages, cbr, adults: adults.length, age, minPop, memory: S.params.memory, obs, grudge, kin, start10, fz, siteBy: S.stats.siteBy || {}, peoples: (S.peoples || []).length, peopleVillages: S.groups.filter(g => g.home && g.people).length, villagesNow: S.groups.filter(g => g.home).length, places: (S.places || []).length, memAlive: S.groups.reduce((s, g) => s + (g.mem || []).length, 0),
     myth: (() => { const all = S.groups.flatMap(g => (g.myths || []).map(y => [g, y])), evs = {}; for (const [g, y] of all) for (const id of [y.ev, ...(y.merged || []).map(e => e[0])]) (evs[id] || (evs[id] = new Set())).add(y.text); // distinct tellings of one event
       return { n: all.length, linked: all.filter(([, y]) => SIM.eventById(S, y.ev)).length, diffs: all.reduce((s, [, y]) => s + y.diff.length, 0), withDiff: all.filter(([, y]) => y.diff.length).length, versions: Object.values(evs).filter(x => x.size > 1).length, steps: all.reduce((s, [, y]) => s + y.step, 0) }; })(),
     famN, houseN, villN, roofN, lodgerN, customW, customI, bondN, adultN, feuds, feudsNamed, refK, bondRef, bondK };
@@ -189,7 +248,7 @@ async function main() {
     bondN: 0, adultN: 0, feuds: 0, feudsNamed: 0 };
   const refK = {}, bondRef = {}, bondK = {}, caseN = {}, tot = {};
   const age = { deaths: 0, sum: 0, eligible: 0, reached: 0, left: 0 };
-  const islandHistory = [], allV = [], vMed = [], vSmall = [];
+  const islandHistory = [], crafts = [], allV = [], vMed = [], vSmall = [];
   const arcs = { old: 0, lived: 0, closed: 0, linked: 0, open: 0, lost: 0, kinds: {} };
   const drama = { n: 0, kinds: 0, distinct: 0, repeats: 0, arcs: 0, loops: {}, worst: 0 };
   const power = { vy: 0, hered: 0, assembly: 0, above: 0, fights: 0, named: 0, byLine: 0 }; const heredBy = [];
@@ -276,6 +335,7 @@ async function main() {
     sponsoredMoves += st.aidSponsoredMoves || 0;
     aidReturned += st.aidReturned || 0;
     aidChanged += st.aidMemoryChanged || 0;
+    crafts.push(island.crafts);
     allV.push(...villages);
     vMed.push(med(villages));
     vSmall.push(villages.filter(v => v < 5).length);
@@ -393,6 +453,7 @@ async function main() {
   };
   console.log(`forest (Л1): mature at years 0/40/80 ${forestAudit.maturePct.map(v => v ?? '-').join('/')} %, harvest distance ${forestAudit.distanceKm ?? '-'} km, villages short of firewood ${forestT.short} village-months, ${forestT.felled} felling events, firewood ${forestAudit.fuelHarvestPct ?? '-'} % of wood harvested, wattle houses ${forestT.wattleHomes}, timber gone ${JSON.stringify(forestT.timberGone)}`);
   rec.forest = forestAudit;
+  rec.crafts = reportCrafts(crafts);
   console.log(`child mortality before 15 (deaths/births in window): ${(CD / Math.max(1, B)).toFixed(2)}`);
   Object.assign(rec, { childMortality: +(CD / Math.max(1, B)).toFixed(2), medianVillage: med(allV), housesPerFamily: +(houseN / Math.max(1, famN)).toFixed(2),
     bondsPerAdult: +(bondN / Math.max(1, adultN)).toFixed(1), arcsOver40: pc1(arcs.lived, arcs.old), dramaRepeats: drama.n ? Math.round(drama.repeats / drama.n * 100) : null,
