@@ -23,7 +23,7 @@ jobs:
         run: |
           node --version
           git worktree add --detach /tmp/b4a-main "$B4A_BASE_SHA"
-          (cd /tmp/b4a-main && npm run build && node tools/smoke.mjs 1 50)
           npm run build
           node tools/smoke.mjs 1 50
           git diff --exit-code -- dist/
+          (cd /tmp/b4a-main && npm run build && node tools/smoke.mjs 1 50)
