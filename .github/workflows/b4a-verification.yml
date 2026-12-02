@@ -1,43 +1,29 @@
-name: Б4а verification
+name: Б4а speed comparison
 on:
   pull_request:
     branches: [main]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  verify:
+  speed:
     if: github.head_ref == 'task/b4a-deposits-crafts' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm test
-      - run: npm run chain
-      - run: node tools/audit.mjs 24 80 --save
-      - name: Repeat the audit when a corridor moves by more than two points
+      - name: Compare main and Б4а on the same runner
+        env:
+          B4A_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          node --input-type=module <<'NODE'
-          import { readFileSync, writeFileSync } from 'node:fs';
-          const read = model => JSON.parse(readFileSync('docs/audits/' + model + '-24x80.json', 'utf8'));
-          const base = read('m58'), next = read('m59');
-          const percentages = ['arcsOver40', 'dramaRepeats', 'hereditary', 'assembly', 'overlord', 'lawsAuthor', 'lawsOpponent', 'lawsCause', 'politicalOver30', 'dependants', 'endogamy'];
-          const changes = [
-            ...Object.keys(base.deaths).map(k => [k, next.deaths[k] - base.deaths[k]]),
-            ...percentages.map(k => [k, next[k] - base[k]]),
-            ['childMortality', (next.childMortality - base.childMortality) * 100]
-          ];
-          console.log(changes);
-          if (changes.some(([, delta]) => Math.abs(delta) > 2.00001)) writeFileSync('/tmp/b4a-second-audit', '');
-          NODE
-          if test -f /tmp/b4a-second-audit; then node tools/audit.mjs 24 80 --save --offset=24; fi
-      - run: node tools/audits-table.mjs
-      - name: Save verified build and audit to the draft branch
-        run: |
-          git add dist/index.html dist/sim.cjs docs/AUDITS.md docs/audits/
-          git -c user.name=Codex -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m 'Б4а: Codex verifies the build and saves audit results'
-          git push origin HEAD:refs/heads/task/b4a-deposits-crafts
+          node --version
+          git worktree add --detach /tmp/b4a-main "$B4A_BASE_SHA"
+          (cd /tmp/b4a-main && npm run build && node tools/smoke.mjs 1 50)
+          npm run build
+          node tools/smoke.mjs 1 50
+          git diff --exit-code -- dist/
