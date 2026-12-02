@@ -89,7 +89,8 @@ function waysMonth(S) {
   const outlaws = S.agents.filter(a => !a.group && a.age >= 18 && a.age < 55 && a.sex === 'm' && (a.exiledFrom || (a.exiled && Object.keys(a.exiled).length)) && (a.coop === undefined || a.coop < 0.45));
   if (!outlaws.length) return;
   for (const w of S.ways) {
-    if (w.kind === 'tribute' || rnd(S) > 0.08) continue;
+    // a chapel by the way (Б7): robbers keep off it
+    if (w.kind === 'tribute' || rnd(S) > (w.chapel ? 0.04 : 0.08)) continue;
     const r = outlaws.find(a => wayNear(w, a.x, a.y, 120)); if (!r) continue;
     const A = S._g.get(w.a); if (!A || !A.home) continue;
     const v = A.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16 && m.wealth > 3).sort((p, q) => q.wealth - p.wealth)[0]; if (!v) continue;

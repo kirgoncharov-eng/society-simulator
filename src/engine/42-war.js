@@ -25,7 +25,7 @@ function warTarget(S, a) {
 }
 function warMonth(S) {
   for (const A of S.groups) {
-    if (!A.home || A.dead || A.members.length < 5 || S.wars.some(w => w.att === A.id || w.def === A.id)) continue;
+    if (!A.home || A.dead || A.monastery || A.members.length < 5 || S.wars.some(w => w.att === A.id || w.def === A.id)) continue;
     const LA = S._a.get(A.leader); if (!LA) continue;
     let best = null, bv = 0;
     for (const B of S.groups) {

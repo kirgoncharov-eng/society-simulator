@@ -64,7 +64,8 @@ function faithYear(S) {
       if (hash01(a.id * 17 + S.tick) < press * (1 - 0.6 * (a.piety || 0))) { joinFaith(S, a, g.faith, 'pressure'); S.stats.faithConverted = (S.stats.faithConverted || 0) + 1; }
     }
     // devotion drifts toward the faith's zeal
-    const target = 0.3 + 0.3 * ZEAL_N[f.zeal];
+    // a temple (Б7) keeps the faithful a little more devout
+    const target = 0.3 + 0.3 * ZEAL_N[f.zeal] + (g.shrine && g.shrine.form === 'temple' ? 0.05 : 0);
     for (const a of mem) if (a.faith === g.faith) a.piety = clamp((a.piety === undefined ? target : a.piety) + (target - (a.piety || target)) * 0.1, 0, 1);
   }
 }
@@ -100,6 +101,7 @@ function offerings(S, g) {
   g.treasury = Math.max(0, g.treasury - grain);
   const goat = f.mode === 'rites' && (g.goats || 0) > 3 ? 1 : 0; g.goats = (g.goats || 0) - goat;
   S.stats.offerings = (S.stats.offerings || 0) + grain;
+  holyTithe(S, g, grain); priestHouseShare(S, g, grain); // Б7: the monastery's tithe, the priest's share
 }
 // enmity between two villages of different faiths, by the harder stance of the two: an open faith adds none, a hostile one much
 function faithFriction(S, A, B) {
@@ -150,7 +152,7 @@ function pilgrimages(S) {
     if (n) { S.stats.pilgrims = (S.stats.pilgrims || 0) + n; note(S, 'faith', `${n} ${pl(n, 'паломник идёт', 'паломника идут', 'паломников идут')} к святому месту ${p.name} — почтить ${p.hero}`, p.x, p.y, f.hue, { gs: [], causes: p.cultEv ? [p.cultEv] : undefined }); }
   }
 }
-// every day: pilgrims arrive, meet, leave a gift and walk home
+// every day: pilgrims arrive, meet, leave a gift and walk home; lodged in a hostel (Б7) they come back more devout
 function pilgrimDay(S) {
   if (!S.pilgrims || !S.pilgrims.length) return;
   const at = {};
@@ -158,11 +160,11 @@ function pilgrimDay(S) {
     const a = S._a.get(id); if (!a || !a.pilgrim) { S.pilgrims = S.pilgrims.filter(x => x !== id); continue; }
     const P = a.pilgrim, g = S._g.get(a.group);
     if (!P.back) {
-      if (Math.hypot(a.x - P.x, a.y - P.y) < 30 || S.tick - P.t0 > 10) { P.back = true; a.wealth -= Math.min(1, Math.max(0, a.wealth)); a.piety = Math.min(1, (a.piety || 0.5) + 0.05); (at[P.place] || (at[P.place] = [])).push(a); }
+      if (Math.hypot(a.x - P.x, a.y - P.y) < 30 || S.tick - P.t0 > 10) { P.back = true; a.wealth -= Math.min(1, Math.max(0, a.wealth)); a.piety = Math.min(1, (a.piety || 0.5) + (hostelGuest(S, placeById(S, P.place), a) ? 0.08 : 0.05)); (at[P.place] || (at[P.place] = [])).push(a); }
     } else if (!g || !g.home || Math.hypot(a.x - g.home.x, a.y - g.home.y) < 40 || S.tick - P.t0 > 24) { delete a.pilgrim; S.pilgrims = S.pilgrims.filter(x => x !== id); }
   }
   // those who met at the holy place: trust between them, and their villages cool their quarrels
-  for (const k in at) { const ps = at[k]; for (const a of ps) for (const b of ps) if (a !== b) { bump(a, b, 0.05); if (a.group !== b.group) { const hk = key(a.group, b.group); if (S.hostility[hk]) S.hostility[hk] *= 0.97; } } }
+  for (const k in at) { const ps = at[k]; for (const a of ps) for (const b of ps) if (a !== b) { bump(a, b, 0.05); if (a.group !== b.group) { const hk = key(a.group, b.group); if (S.hostility[hk]) S.hostility[hk] *= (placeById(S, +k) || {}).hostel ? 0.95 : 0.97; } } }
 }
 // a battle at a holy place of another faith: its believers remember the desecration as long as their stance makes them
 function desecration(S, x, y, attacker, ev) {

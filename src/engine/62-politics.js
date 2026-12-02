@@ -55,7 +55,7 @@ function relations(S) {
       // a village that split off does not go back within ten years
       const nS = sm.members.length, reason = nS < 12 || (sm.threat || 0) > 0.5 || sm.treasury < nS * 1.5 || ((S.kinTies || {})[key(big.id, sm.id)] || 0) >= 3;
       const fresh = sm.motherG === big.id && S.tick - sm.founded < 360 * 10;
-      if (reason && !fresh && big.members.length >= nS * 2 && (sL.trust[bL.id] || 0) > 0.3 && rnd(S) < 0.004) merge(S, big, sm);
+      if (reason && !fresh && !sm.monastery && !big.monastery && big.members.length >= nS * 2 && (sL.trust[bL.id] || 0) > 0.3 && rnd(S) < 0.004) merge(S, big, sm);
     }
   }
   for (const g of G) { g.rivals = {}; g.press = 0; }

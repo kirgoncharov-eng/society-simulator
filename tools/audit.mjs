@@ -164,7 +164,12 @@ export function runIsland(i, years) {
   { const hs = S.agents.filter(a => a.age >= 16).map(a => a.herd || 0).sort((p, q) => q - p); herd.adults = hs.length; herd.owners = hs.filter(x => x >= 1).length; herd.total = hs.reduce((s, x) => s + x, 0); herd.top = hs.slice(0, Math.ceil(hs.length / 10)).reduce((s, x) => s + x, 0); }
   // the plan and the quarters (Б8): plan types of the villages standing at the end
   const plans = {}; for (const g of S.groups) if (g.home && !g.dead && g.planType) plans[g.planType] = (plans[g.planType] || 0) + 1;
-  return { ways: (S.ways || []).length, plans, herd, beer, forest, yard, history, st, arcs, drama, power, laws, life, hist, tb, pops, villages, cbr, adults: adults.length, age, minPop, memory: S.params.memory, obs, grudge, kin, start10, fz, siteBy: S.stats.siteBy || {}, peoples: (S.peoples || []).length, peopleVillages: S.groups.filter(g => g.home && g.people).length, villagesNow: S.groups.filter(g => g.home).length, places: (S.places || []).length, memAlive: S.groups.reduce((s, g) => s + (g.mem || []).length, 0),
+  // faith and buildings (Б7): the shrines' forms by the faith's way, the monasteries standing and their faith's zeal
+  const holy = { forms: {}, byMode: {}, mon: { skete: 0, monastery: 0 }, monZeal: {}, monks: 0, vowed: S.agents.filter(a => a.vow).length };
+  for (const g of S.groups) { if (!g.home || g.dead) continue; const f = g.faith && S.faiths && S.faiths[g.faith];
+    if (g.shrine && g.shrine.form) { holy.forms[g.shrine.form] = (holy.forms[g.shrine.form] || 0) + 1; const k = `${(f && f.mode) || '-'}:${g.shrine.form}`; holy.byMode[k] = (holy.byMode[k] || 0) + 1; }
+    if (g.monastery) { holy.mon[g.monastery.kind]++; holy.monks += g.members.length; const z = (f && f.zeal) || '-'; holy.monZeal[z] = (holy.monZeal[z] || 0) + 1; } }
+  return { holy, ways: (S.ways || []).length, plans, herd, beer, forest, yard, history, st, arcs, drama, power, laws, life, hist, tb, pops, villages, cbr, adults: adults.length, age, minPop, memory: S.params.memory, obs, grudge, kin, start10, fz, siteBy: S.stats.siteBy || {}, peoples: (S.peoples || []).length, peopleVillages: S.groups.filter(g => g.home && g.people).length, villagesNow: S.groups.filter(g => g.home).length, places: (S.places || []).length, memAlive: S.groups.reduce((s, g) => s + (g.mem || []).length, 0),
     myth: (() => { const all = S.groups.flatMap(g => (g.myths || []).map(y => [g, y])), evs = {}; for (const [g, y] of all) for (const id of [y.ev, ...(y.merged || []).map(e => e[0])]) (evs[id] || (evs[id] = new Set())).add(y.text); // distinct tellings of one event
       return { n: all.length, linked: all.filter(([, y]) => SIM.eventById(S, y.ev)).length, diffs: all.reduce((s, [, y]) => s + y.diff.length, 0), withDiff: all.filter(([, y]) => y.diff.length).length, versions: Object.values(evs).filter(x => x.size > 1).length, steps: all.reduce((s, [, y]) => s + y.step, 0) }; })(),
     famN, houseN, villN, roofN, lodgerN, customW, customI, bondN, adultN, feuds, feudsNamed, refK, bondRef, bondK };
@@ -198,7 +203,7 @@ async function main() {
   const start = { byH: {}, siteBy: {} };
   const fzT = { sy: {}, my: {}, vy: {}, pr: {}, adults: 0, minor: 0 };
   const forestT = { at0: [], at40: [], at80: [], trips: 0, distance: 0, short: 0, felled: 0, fuel: 0, timber: 0, wattleHomes: 0, timberGone: [] };
-  const woodT = {}, millT = {}, wayT = {}, fortT = {}, plantT = {}, meetT = {}; let waysEnd = 0, fuelShort = 0;
+  const woodT = {}, millT = {}, wayT = {}, fortT = {}, plantT = {}, meetT = {}, holyT = {}, holyE = { forms: {}, byMode: {}, mon: { skete: 0, monastery: 0 }, monZeal: {}, monks: 0, vowed: 0 }; let waysEnd = 0, fuelShort = 0;
   const planT = { end: {}, first: {}, changes: 0, zone: {}, kin: [0, 0], blind: [0, 0] };
   const herdT = { adults: 0, owners: 0, total: 0, top: 0, st: {} };
   const beerT = { grain: 0, stock: 0, brews: 0, brewerW: [], midW: [], st: {} };
@@ -235,6 +240,9 @@ async function main() {
     for (const k in st.forts || {}) fortT[k] = (fortT[k] || 0) + st.forts[k];
     for (const k in st.plant || {}) plantT[k] = (plantT[k] || 0) + st.plant[k]; fuelShort += st.fuelShortMonths || 0;
     for (const k in st.meet || {}) meetT[k] = (meetT[k] || 0) + st.meet[k];
+    for (const k in st.holy || {}) if (typeof st.holy[k] === 'number') holyT[k] = (holyT[k] || 0) + st.holy[k];
+    { const h = island.holy; for (const o of ['forms', 'byMode', 'mon', 'monZeal']) for (const k in h[o]) holyE[o][k] = (holyE[o][k] || 0) + h[o][k]; holyE.monks += h.monks; holyE.vowed += h.vowed;
+      for (const z in (st.holy || {}).sketeZeal || {}) holyT['zeal:' + z] = (holyT['zeal:' + z] || 0) + st.holy.sketeZeal[z]; }
     { for (const k in island.plans) planT.end[k] = (planT.end[k] || 0) + island.plans[k]; const q = st.quarter || {}; for (const k in q.plans || {}) planT.first[k] = (planT.first[k] || 0) + q.plans[k]; planT.changes += q.changes || 0;
       for (const k in q.zone || {}) { const x = planT.zone[k] || (planT.zone[k] = [0, 0]); x[0] += q.zone[k][0]; x[1] += q.zone[k][1]; } if (q.kinDist) { planT.kin[0] += q.kinDist[0]; planT.kin[1] += q.kinDist[1]; planT.blind[0] += q.randDist[0]; planT.blind[1] += q.randDist[1]; } }
     { const h = island.herd; for (const k of ['adults', 'owners', 'total', 'top']) herdT[k] += h[k]; for (const k in st.herd || {}) { const v = st.herd[k]; if (Array.isArray(v)) { const x = herdT.st[k] || (herdT.st[k] = [0, 0]); x[0] += v[0]; x[1] += v[1]; } else herdT.st[k] = (herdT.st[k] || 0) + v; } }
@@ -320,6 +328,10 @@ async function main() {
       { const q = k => ((meetT[k] || 0) / W).toFixed(1);
         console.log(`meeting (Б5): per island baths ${q('baths')}, assembly grounds ${q('things')} (overgrown under a tyrant ${q('overgrown')}), people's assemblies ${q('peopleThings')}, fairs ${q('fairs')} (held ${q('fairsHeld')}, matches made at a fair ${q('fairMarriages')}), games ${q('games')} (champions married within the year ${q('championWed')})`);
         Object.assign(rec, { baths: +q('baths'), things: +q('things'), fairsHeld: +q('fairsHeld'), fairMarriages: +q('fairMarriages') }); }
+      { const h = k => ((holyT[k] || 0) / W).toFixed(1), E = holyE, li = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') || '—';
+        console.log(`faith and buildings (Б7): shrines at the end by form ${li(E.forms)}; by the faith's way (mode:form) ${li(E.byMode)}; per island temples ${h('temple')}, priests' houses ${h('priestHouses')}, chapels by pilgrim ways ${h('chapels')}, hostels ${h('hostels')} (pilgrims lodged ${h('hostelGuests')})`);
+        console.log(`faith and buildings (Б7): per island sketes founded ${h('sketes')} (by the faith's zeal: warm ${h('zeal:warm')}, zealous ${h('zeal:zealous')}, fanatic ${h('zeal:fanatic')}), became monasteries ${h('monasteries')}; at the end sketes ${E.mon.skete}, monasteries ${E.mon.monastery} (faith ${li(E.monZeal)}), people in them ${E.monks}, under a vow ${E.vowed}; came to take vows ${h('recruits')}, released from the vow ${h('renounced')}; alms ${h('alms')}, tithe ${h('tithe')}`);
+        Object.assign(rec, { temples: +h('temple'), sketes: +h('sketes'), monasteries: +h('monasteries'), chapels: +h('chapels'), hostels: +h('hostels'), vowed: E.vowed }); }
       { const p = k => ((plantT[k] || 0) / W).toFixed(1);
         console.log(`plantings (Л4): per island coppice plots ${p('coppiceCells')} (cut in turn ${p('coppiceCuts')} times, firewood ${p('coppiceFuel')}), orchards planted ${p('orchards')} (harvests ${p('orchardHarvest')}, cut down in war ${p('orchardsCut')}, grown old ${p('orchardsOld')}), hedges ${p('hedges')} (brushwood ${p('hedgeFuel')}), memorial trees ${p('trees')}; village-months short of firewood ${(fuelShort / W).toFixed(0)}`);
         Object.assign(rec, { coppice: +p('coppiceCells'), coppiceFuel: +p('coppiceFuel'), orchards: +p('orchards'), hedges: +p('hedges'), fuelShortMonths: +(fuelShort / W).toFixed(0) }); }

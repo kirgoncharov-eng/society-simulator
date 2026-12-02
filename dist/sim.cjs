@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm57', date: '2026-12-01', note: 'места встреч: баня, место схода и сход народа, торжище с перемирием, игрища, посиделки' };
+const MODEL = { v: 'm58', date: '2026-12-02', note: 'вера и постройки: святилище по характеру веры, храм, дом жреца, часовня у тропы, приют, скит и монастырь' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -1967,6 +1967,7 @@ function finishSite(S, g) {
   if (MILL_WORKS.has(st.kind)) { millFinish(S, g, st); return; } // Б3б
   if (FORT_WORKS.has(st.kind)) { fortFinish(S, g, st); return; } // Б6
   if (MEET_WORKS.has(st.kind)) { meetFinish(S, g, st); return; } // Б5
+  if (HOLY_WORKS.has(st.kind)) { holyFinish(S, g, st); return; } // Б7
   if (st.kind === 'house') {
     g.houses.push({ ...placedSite(st), built: S.tick, ...(st.plotPlan ? { plotPlan: st.plotPlan } : {}), ...(st.earth ? { earth: true } : {}) });
     yardFinish(S, g, st);
@@ -2009,6 +2010,7 @@ function finishSite(S, g) {
       const first = !S.firstFaith; S.firstFaith = true;
       log(S, 'faith', first ? `Первая вера в мире: в «${g.name}» рождается ${S.faiths[id].name}` : `В «${g.name}» рождается ${S.faiths[id].name}`, st.x, st.y, S.faiths[id].hue, { first, why: why0 + ` Чему поклоняться, подсказывает место: ${nearRiver ? 'река рядом кормит и топит' : h.d < 150 ? 'над деревней нависают холмы' : 'деревню окружает лес'}.`, gs: [g.id] });
     }
+    else { const f = S.faiths[g.faith]; holyStats(S).shrines++; note(S, 'faith', `«${g.name}» ставит своё святилище`, st.x, st.y, f ? f.hue : g.hue, { why: f ? `деревня держится ${faithCase(f, 'gen')} и выросла: молиться ходить больше некуда` : 'деревне нужно своё святое место', gs: [g.id] }); } // Б7
     if (g.faith) shrine.owner = { type: 'faith', id: g.faith };
   } else if (st.kind === 'bridge') {
     for (const c of st.cells) S.bridge[c] = g.id; S.navV++; g.bridgeAt = S.tick;
@@ -3021,6 +3023,8 @@ function jobs(S, g, chooseSite = true) {
     else if (buildingSeason !== 'frozen' && (site = fortSite(S, g, threat)) && beginSite(S, g, site)) {}
     // Б5: a bathhouse, an assembly ground
     else if (buildingSeason !== 'frozen' && (site = meetSite(S, g)) && beginSite(S, g, site)) {}
+    // Б7: a temple, the priest's house, a hostel for pilgrims, a monastery's cloister
+    else if (buildingSeason !== 'frozen' && (site = holySite(S, g)) && beginSite(S, g, site)) {}
     else if (!lean0 && buildingSeason !== 'frozen' && g.wood >= BUILD_KINDS.mill.wood + 12 && (g.stone || 0) >= BUILD_KINDS.mill.stone && (site = millSite(S, g)) && beginSite(S, g, site)) {}
     else if (!lean0 && buildingSeason !== 'frozen' && g.wood >= BUILD_KINDS.tavern.wood + 12 && (site = tavernSite(S, g)) && beginSite(S, g, site)) {}
     else if (!lean0 && (site = yardSite(S, g, false, buildingSeason)) && beginSite(S, g, site)) {}
@@ -3261,7 +3265,7 @@ function warTarget(S, a) {
 }
 function warMonth(S) {
   for (const A of S.groups) {
-    if (!A.home || A.dead || A.members.length < 5 || S.wars.some(w => w.att === A.id || w.def === A.id)) continue;
+    if (!A.home || A.dead || A.monastery || A.members.length < 5 || S.wars.some(w => w.att === A.id || w.def === A.id)) continue;
     const LA = S._a.get(A.leader); if (!LA) continue;
     let best = null, bv = 0;
     for (const B of S.groups) {
@@ -3687,7 +3691,7 @@ function absorb(S, big, sm, keepLand) {
 function hostFor(S, x, y, from, a, minN) {
   let best = null, bv = -1e9;
   for (const o of S.groups) {
-    if (!o.home || o.dead || o === from || o.members.length < minN) continue;
+    if (!o.home || o.dead || o === from || o.monastery || o.members.length < minN) continue;
     const d = Math.hypot(o.home.x - x, o.home.y - y); if (d > 520) continue;
     if (from && (S.hostility[key(from.id, o.id)] || 0) > 0.5) continue;
     if (a && exiledBy(S, a, o.id)) continue;
@@ -3715,7 +3719,7 @@ function hamletsMonth(S) {
     const n = g.members.length, L = S._a.get(g.leader); if (!L) continue;
     const age = S.tick - g.founded;
     // a small band that has wandered a year joins a village instead of founding its own
-    if (!g.home && (n <= 4 || (!g.origin && n <= 7)) && age > 360 && rnd(S) < 0.08) {
+    if (!g.home && !g.monastery && (n <= 4 || (!g.origin && n <= 7)) && age > 360 && rnd(S) < 0.08) {
       const h = hostFor(S, g.cx, g.cy, g, null, 5); if (!h) continue;
       const HL = S._a.get(h.o.leader); if (!HL || rnd(S) > 0.3 + 0.5 * HL.coop) continue;
       for (const m of g.members.map(id => S._a.get(id))) if (m) bio(S, m, 'move', `Ватага «${g.name}» прибивается к «${h.o.name}»`);
@@ -3724,13 +3728,13 @@ function hamletsMonth(S) {
     }
     // a daughter village: a big village short of land or bread sends a few families off in peace to clear new land
     // (how farming spread, e.g. the Linear Pottery villages of Neolithic Europe); unlike a schism there is no quarrel
-    if (g.home && n >= 28 && age > 360 * 3 && (g.budT || 0) < S.tick && !S.wars.some(w => w.att === g.id || w.def === g.id)) {
+    if (g.home && !g.monastery && n >= 28 && age > 360 * 3 && (g.budT || 0) < S.tick && !S.wars.some(w => w.att === g.id || w.def === g.id)) {
       const room = g.room === undefined ? 1 : g.room, hungry = g.treasury < n * 1.5;
       const press = (room < 0.5 ? 1 : 0) + (hungry ? 1 : 0) + Math.max(0, (g.entropy || 0) - 1.2);
       if (press > 0 && rnd(S) < 0.02 * press * fissionP(S, g)) { bud(S, g, L); continue; }
     }
     // a hamlet of 2-4 grows, or moves into a neighbouring village: kin, safety, a shared well
-    if (g.home && n < 5 && age > 720 && !S.wars.some(w => w.att === g.id || w.def === g.id)) {
+    if (g.home && !g.monastery && n < 5 && age > 720 && !S.wars.some(w => w.att === g.id || w.def === g.id)) {
       const h = hostFor(S, g.home.x, g.home.y, g, null, Math.max(5, n + 2)); if (!h || h.d > 380) continue;
       const HL = S._a.get(h.o.leader); if (!HL) continue;
       const threat = Math.min(1.5, g.threat || 0), noWell = !g.well && h.o.well && !h.o.well.dry, hungry = g.treasury < n * 1.5;
@@ -4226,7 +4230,7 @@ function families(S) {
   const pop = popOf(S), crowd = pop > 650 ? 0.25 : pop > 520 ? 0.6 : 1;
   // marriages
   // a widow or widower keeps a year of mourning before marrying again (Ч4)
-  const singles = S.agents.filter(a => !a.spouse && a.age >= 17 && a.age < 52 && S.tick - (a.widowT || -1e9) >= 360);
+  const singles = S.agents.filter(a => !a.spouse && !a.vow && a.age >= 17 && a.age < 52 && S.tick - (a.widowT || -1e9) >= 360);
   const men = singles.filter(a => a.sex === 'm');
   for (const f of singles) {
     if (f.sex !== 'f' || f.spouse || rnd(S) > 0.14 || !men.length) continue;
@@ -5610,6 +5614,8 @@ function brewersOf(S, g) {
     const w = inside.find(m => m.sex === 'f' && (m.id === h.owner || m.spouse === h.owner)) || inside.find(m => m.sex === 'f') || inside.find(m => m.id === h.owner);
     if (w) out.push(w);
   }
+  // Б7: a monastery brews in its own brewhouse; the cellarer keeps it
+  if (g.monastery && holyOf(g, 'cloister')) { const c = g.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16).sort((a, b) => b.skill - a.skill)[0]; if (c && !out.includes(c)) out.push(c); }
   return out;
 }
 // who brews and who pays: a brewer of the village sells the beer, else the household (or the village) brews its own
@@ -5950,7 +5956,8 @@ function faithYear(S) {
       if (hash01(a.id * 17 + S.tick) < press * (1 - 0.6 * (a.piety || 0))) { joinFaith(S, a, g.faith, 'pressure'); S.stats.faithConverted = (S.stats.faithConverted || 0) + 1; }
     }
     // devotion drifts toward the faith's zeal
-    const target = 0.3 + 0.3 * ZEAL_N[f.zeal];
+    // a temple (Б7) keeps the faithful a little more devout
+    const target = 0.3 + 0.3 * ZEAL_N[f.zeal] + (g.shrine && g.shrine.form === 'temple' ? 0.05 : 0);
     for (const a of mem) if (a.faith === g.faith) a.piety = clamp((a.piety === undefined ? target : a.piety) + (target - (a.piety || target)) * 0.1, 0, 1);
   }
 }
@@ -5986,6 +5993,7 @@ function offerings(S, g) {
   g.treasury = Math.max(0, g.treasury - grain);
   const goat = f.mode === 'rites' && (g.goats || 0) > 3 ? 1 : 0; g.goats = (g.goats || 0) - goat;
   S.stats.offerings = (S.stats.offerings || 0) + grain;
+  holyTithe(S, g, grain); priestHouseShare(S, g, grain); // Б7: the monastery's tithe, the priest's share
 }
 // enmity between two villages of different faiths, by the harder stance of the two: an open faith adds none, a hostile one much
 function faithFriction(S, A, B) {
@@ -6036,7 +6044,7 @@ function pilgrimages(S) {
     if (n) { S.stats.pilgrims = (S.stats.pilgrims || 0) + n; note(S, 'faith', `${n} ${pl(n, 'паломник идёт', 'паломника идут', 'паломников идут')} к святому месту ${p.name} — почтить ${p.hero}`, p.x, p.y, f.hue, { gs: [], causes: p.cultEv ? [p.cultEv] : undefined }); }
   }
 }
-// every day: pilgrims arrive, meet, leave a gift and walk home
+// every day: pilgrims arrive, meet, leave a gift and walk home; lodged in a hostel (Б7) they come back more devout
 function pilgrimDay(S) {
   if (!S.pilgrims || !S.pilgrims.length) return;
   const at = {};
@@ -6044,11 +6052,11 @@ function pilgrimDay(S) {
     const a = S._a.get(id); if (!a || !a.pilgrim) { S.pilgrims = S.pilgrims.filter(x => x !== id); continue; }
     const P = a.pilgrim, g = S._g.get(a.group);
     if (!P.back) {
-      if (Math.hypot(a.x - P.x, a.y - P.y) < 30 || S.tick - P.t0 > 10) { P.back = true; a.wealth -= Math.min(1, Math.max(0, a.wealth)); a.piety = Math.min(1, (a.piety || 0.5) + 0.05); (at[P.place] || (at[P.place] = [])).push(a); }
+      if (Math.hypot(a.x - P.x, a.y - P.y) < 30 || S.tick - P.t0 > 10) { P.back = true; a.wealth -= Math.min(1, Math.max(0, a.wealth)); a.piety = Math.min(1, (a.piety || 0.5) + (hostelGuest(S, placeById(S, P.place), a) ? 0.08 : 0.05)); (at[P.place] || (at[P.place] = [])).push(a); }
     } else if (!g || !g.home || Math.hypot(a.x - g.home.x, a.y - g.home.y) < 40 || S.tick - P.t0 > 24) { delete a.pilgrim; S.pilgrims = S.pilgrims.filter(x => x !== id); }
   }
   // those who met at the holy place: trust between them, and their villages cool their quarrels
-  for (const k in at) { const ps = at[k]; for (const a of ps) for (const b of ps) if (a !== b) { bump(a, b, 0.05); if (a.group !== b.group) { const hk = key(a.group, b.group); if (S.hostility[hk]) S.hostility[hk] *= 0.97; } } }
+  for (const k in at) { const ps = at[k]; for (const a of ps) for (const b of ps) if (a !== b) { bump(a, b, 0.05); if (a.group !== b.group) { const hk = key(a.group, b.group); if (S.hostility[hk]) S.hostility[hk] *= (placeById(S, +k) || {}).hostel ? 0.95 : 0.97; } } }
 }
 // a battle at a holy place of another faith: its believers remember the desecration as long as their stance makes them
 function desecration(S, x, y, attacker, ev) {
@@ -6416,6 +6424,239 @@ function herdView(S, g) {
   if (!g) return null;
   const owners = g.members.map(id => S._a.get(id)).filter(m => m && m.herd >= 0.5).sort((a, b) => b.herd - a.herd);
   return { total: Math.round(g.goats || 0), common: Math.round(g.herdC || 0), owners: owners.slice(0, 12).map(m => ({ id: m.id, name: m.name, herd: Math.round(m.herd), loan: !!m.herdLoan })), custom: g.cult && g.cult.marry || 'brideprice' };
+}
+/* ---------- Б7: faith and buildings — the shrine's form, the temple, the priest's house, the chapel, the hostel, the skete and the monastery ---------- */
+// What a faith builds follows its character (В1). A cult of rare strong rites keeps its holy things outdoors: a forest
+// cult a fenced grove, a cult of the mountain or of the ancestors a ring of stones; a faith of teaching and frequent rites
+// a timber hall, and in a big village a temple. A zealous faith houses its priest by the shrine. Where pilgrims walk, the
+// faithful raise a chapel by the way, and robbers keep off it; the village next to a holy place lodges the pilgrims and
+// is paid for it. And the devout of a zealous or fanatic faith leave the world: a few go off together into the wild and
+// set up a skete (the eremitic beginnings of monasticism — Pachomius in Egypt, the Irish and the Russian forest
+// hermitages); it takes vows, so it does not marry and has no children, and grows only by those who come to it. A skete
+// that grows raises a monastery: its own fields and grain, its brewery and its mill, the tithe of the faithful round about,
+// and alms for the hungry (Lawrence 2001, «Medieval Monasticism»).
+Object.assign(BUILD_KINDS, {
+  temple: { fp: [10, 10], wood: 16, stone: 6, need: 160, life: 80, word: 'храм', phases: TIMBER_SHED, repair: PUBLIC_MEND, owners: ['faith'], place: ['center'] },
+  priesthouse: { fp: [8, 7], wood: 4, stone: 0, need: 30, life: 30, word: 'дом жреца', phases: BUILD_KINDS.house.phases, repair: BUILD_KINDS.house.repair, owners: ['faith'], place: ['center', 'road'] },
+  chapel: { fp: [5, 6], wood: 3, stone: 0, need: 0, life: 30, word: 'часовня у дороги', owners: ['faith'], place: ['road'] },
+  hostel: { fp: [12, 8], wood: 6, stone: 0, need: 45, life: 30, word: 'приют для паломников', phases: BUILD_KINDS.house.phases, repair: BUILD_KINDS.house.repair, owners: ['faith'], place: ['road'] },
+  cloister: { fp: [30, 30], wood: 16, stone: 4, need: 240, life: 80, word: 'монастырь', phases: [['ground', 0.2], ['cells', 0.6], ['church', 1]], repair: PUBLIC_MEND, owners: ['faith'], place: ['center'] }
+});
+const HOLY_WORKS = new Set(['temple', 'priesthouse', 'hostel', 'cloister']);
+const SHRINE_FORM = { grove: 'священная роща', ring: 'каменный круг', hall: 'святилище-дом', temple: 'храм' };
+const MONK_MAX = 30;
+function holyStats(S) { return S.stats.holy || (S.stats.holy = { doctrine: 0, shrines: 0, temple: 0, priestHouses: 0, chapels: 0, hostels: 0, hostelGuests: 0, sketes: 0, sketeZeal: {}, monasteries: 0, recruits: 0, renounced: 0, alms: 0, tithe: 0 }); }
+const holyOf = (g, kind) => g && (g.builds || []).find(b => b.kind === kind && b.state !== 'ruin');
+const faithZealous = f => f && (f.zeal === 'zealous' || f.zeal === 'fanatic');
+// the form of the shrine by the character of the village's faith: a faith of rare strong rites keeps its holy place
+// outdoors — a grove where the wood stands near, a ring of stones where it does not; a faith of teaching meets under a
+// roof. The form is chosen once for a faith and its way, and kept while they last; a temple stays a temple.
+function shrineForm(S, g) {
+  const sh = g.shrine; if (!sh) return null;
+  if (sh.form === 'temple') return 'temple';
+  const f = faithOf(S, g.faith); if (!f || !f.mode) return sh.form || 'hall';
+  const of = `${g.faith}:${f.mode}`; if (sh.form && sh.formOf === of) return sh.form;
+  sh.formOf = of;
+  if (f.mode === 'doctrine') return 'hall';
+  if (f.base === 'культ Леса' || g.grove) return 'grove';
+  const c0 = cellAt(sh.x, sh.y), i0 = c0 % N, j0 = Math.floor(c0 / N); let wood = 0;
+  for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) { const i = i0 + di, j = j0 + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue; if (S.forest[j * N + i] >= FOREST.young) wood++; }
+  return f.base === 'культ Горы' || wood < 4 ? 'ring' : 'grove';
+}
+// a faith that has spread over several villages turns from rare strong rites to teaching and frequent service: the
+// priests teach, the rites are kept by the calendar (Whitehouse 2004: the doctrinal mode comes with numbers and routine)
+function faithModeYear(S) {
+  for (const id in S.faiths || {}) {
+    const f = S.faiths[id]; if (f.mode !== 'rites') continue;
+    const vs = S.groups.filter(g => g.home && !g.dead && g.faith === id), n = vs.reduce((s, g) => s + g.members.length, 0);
+    if (!((vs.length >= 3 && n >= 80) || vs.some(g => g.members.length >= 50)) || rnd(S) > 0.04) continue;
+    f.mode = 'doctrine'; f.doctrineT = S.tick; holyStats(S).doctrine++;
+    const big = vs.slice().sort((a, b) => b.members.length - a.members.length)[0];
+    log(S, 'faith', `${f.name}: жрецы начинают учить, обряды становятся частыми`, big.home.x, big.home.y, f.hue, { why: sent([`этой веры держатся ${vs.length} ${pl(vs.length, 'деревня', 'деревни', 'деревень')}, ${n} человек`, 'редкий большой обряд всех не соберёт', 'теперь веру передают словом, а служат по календарю']), gs: vs.map(g => g.id) });
+  }
+}
+// the monastery the faithful of a village give their tithe to: the nearest of its faith within a few days' walk
+function monasteryFor(S, g) {
+  if (!g.home || !g.faith || g.monastery) return null;
+  let best = null, bd = 400;
+  for (const o of S.groups) { if (!o.monastery || o.dead || !o.home || o.monastery.faith !== g.faith) continue; const d = Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y); if (d < bd) { bd = d; best = o; } }
+  return best;
+}
+// a devout person free to take vows: unmarried or widowed, with no small children at home, not the village's ruler
+function vowFree(S, g, a, mem) {
+  return a.age >= 18 && a.age < 58 && !a.spouse && a.id !== g.leader && !a.war && !a.pilgrim && a.faith === g.faith && (a.piety || 0) >= 0.75 && !mem.some(c => c.age < 14 && (c.father === a.id || c.mother === a.id));
+}
+/* ---------- starting the works (from jobs) ---------- */
+function holySite(S, g) {
+  const n = g.members.length, f = faithOf(S, g.faith), sh = g.shrine;
+  if (!g.home || !f || livingHouses(g).length < (g.wantH || 0)) return null;
+  // a village of a faith raises its own shrine once it is big enough; a skete at once
+  if (!sh) {
+    if ((n >= 12 || g.monastery) && g.wood >= BUILD_KINDS.shrine.wood + 4) return placeBy(S, g, 'shrine');
+    return null;
+  }
+  // a monastery: a skete that has grown raises its cloister, church and cells
+  if (g.monastery && !holyOf(g, 'cloister') && n >= 8 && g.wood >= BUILD_KINDS.cloister.wood + 4 && (g.stone || 0) >= BUILD_KINDS.cloister.stone) {
+    const site = placeBy(S, g, 'cloister') || placeBy(S, g, 'priesthouse'); if (site) return { ...site, kind: 'cloister', need: BUILD_KINDS.cloister.need, owner: { type: 'faith', id: g.faith } };
+  }
+  // a temple: a faith of teaching in a big village rebuilds its shrine
+  if (f.mode === 'doctrine' && sh.form !== 'temple' && n >= 40 && g.wood >= BUILD_KINDS.temple.wood + 8 && (g.stone || 0) >= BUILD_KINDS.temple.stone)
+    return { kind: 'temple', x: sh.x, y: sh.y, angle: sh.angle || 0, prog: 0, need: BUILD_KINDS.temple.need };
+  // the priest's house by the shrine: a zealous faith or one of teaching keeps its priest
+  if (!holyOf(g, 'priesthouse') && n >= 20 && (faithZealous(f) || f.mode === 'doctrine') && g.wood >= BUILD_KINDS.priesthouse.wood + 4 && g.members.some(id => { const m = S._a.get(id); return m && m.job === 'pray'; })) {
+    const site = placeBy(S, g, 'priesthouse'); if (site) return { ...site, owner: { type: 'faith', id: g.faith } };
+  }
+  // a hostel for pilgrims: the village by a holy place that many come to
+  if (!holyOf(g, 'hostel') && g.wood >= BUILD_KINDS.hostel.wood + 4) {
+    const p = (S.places || []).find(p => p.sacred === g.faith && !p.hostel && Math.hypot(p.x - g.home.x, p.y - g.home.y) < 150 && pilgrimsTo(S, p) >= 6);
+    if (p) { const site = placeBy(S, g, 'hostel'); if (site) return { ...site, place: p.id, owner: { type: 'faith', id: g.faith } }; }
+  }
+  return null;
+}
+function pilgrimsTo(S, p) { let n = 0; for (const k in S.pilgrimFlow || {}) if (+k.split(':')[1] === p.id) n += S.pilgrimFlow[k]; return n; }
+/* ---------- a work is done (from finishSite) ---------- */
+function holyFinish(S, g, st) {
+  const H = holyStats(S), f = faithOf(S, g.faith), hue = f ? f.hue : g.hue;
+  if (st.kind === 'temple') {
+    const sh = g.shrine; if (!sh) return;
+    sh.form = 'temple'; sh.built = S.tick; sh.due = S.tick + BUILD_KINDS.temple.life * 360; sh.wear = 0; sh.state = 'standing'; H.temple++;
+    log(S, 'faith', `«${g.name}» перестраивает святилище в храм`, st.x, st.y, hue, { why: sent([f ? `${f.name} держится на учении и частых обрядах` : '', `деревня выросла до ${g.members.length} человек`, 'камень в основании, высокий сруб — его видно издалека']), gs: [g.id] });
+    return;
+  }
+  const b = addBuilding(S, g, st, st.owner ? { owner: st.owner } : {});
+  if (st.kind === 'priesthouse') { H.priestHouses++; note(S, 'faith', `В «${g.name}» ставят дом жреца у святилища`, st.x, st.y, hue, { why: 'жрец служит богам, а не пашет: община его кормит и даёт ему кров', gs: [g.id] }); return; }
+  if (st.kind === 'hostel') {
+    H.hostels++; const p = placeById(S, st.place); if (p) p.hostel = { g: g.id, b: b.id };
+    note(S, 'faith', `«${g.name}» ставит приют для паломников${p ? ` у святого места ${p.name}` : ''}`, st.x, st.y, hue, { why: 'к святому месту идут издалека; странникам нужен ночлег, а деревне — их дары', gs: [g.id] });
+    return;
+  }
+  // the cloister: the skete becomes a monastery
+  H.monasteries++; g.monastery.kind = 'monastery';
+  const old = g.name; g.name = g.name.replace(/^Скит/, 'Монастырь'); if (S.arch && S.arch[g.id]) S.arch[g.id].name = g.name;
+  b.ev = log(S, 'faith', `${old} становится монастырём: «${g.name}»`, st.x, st.y, hue, { why: sent([`${g.members.length} ${pl(g.members.length, g.monastery.sex === 'f' ? 'монахиня' : 'монах', g.monastery.sex === 'f' ? 'монахини' : 'монаха', g.monastery.sex === 'f' ? 'монахинь' : 'монахов')} под одним уставом`, 'церковь, кельи, трапезная, двор за оградой', 'свои поля, своё зерно; верующие округи несут десятину']), gs: [g.id] }).id;
+}
+/* ---------- the yearly round ---------- */
+function holyYear(S) {
+  const H = holyStats(S);
+  for (const g of S.groups) {
+    if (g.dead || !g.home) continue;
+    // the shrine takes the form its faith gives it
+    const sh = g.shrine;
+    if (sh) { const form = shrineForm(S, g); if (sh.form !== form) sh.form = form; }
+    if (g.monastery) monasteryYear(S, g);
+    else sketeFound(S, g);
+  }
+  faithModeYear(S);
+  // a monk who has left the monastery's walls for good is released from the vow
+  for (const a of S.agents) if (a.vow) { const g = S._g.get(a.group); if (!g || !g.monastery) { delete a.vow; H.renounced++; } }
+  chapelsYear(S);
+}
+// the devout of a zealous or fanatic faith leave together and set up a skete in the wild, near a holy place if there is one
+function sketeFound(S, g) {
+  const f = faithOf(S, g.faith), n = g.members.length;
+  if (!faithZealous(f) || !g.shrine || n < 24 || S.tick - (g.sketeT || -1e9) < 360 * 20) return;
+  const ours = S.groups.filter(o => o.monastery && !o.dead && o.monastery.faith === g.faith).length, flock = S.groups.filter(o => !o.dead && o.home && o.faith === g.faith && !o.monastery).length;
+  if (ours >= 1 + Math.floor(flock / 4) || rnd(S) > (f.zeal === 'fanatic' ? 0.1 : 0.05)) return;
+  const mem = g.members.map(id => S._a.get(id)).filter(Boolean), free = mem.filter(a => vowFree(S, g, a, mem));
+  const men = free.filter(a => a.sex === 'm'), women = free.filter(a => a.sex === 'f'), band = (men.length >= women.length ? men : women).sort((a, b) => (b.piety || 0) - (a.piety || 0)).slice(0, 6);
+  if (band.length < 3) return;
+  // where: by a holy place of the faith within reach, else a quiet spot in the wild a day's walk away
+  const p = (S.places || []).filter(p => p.sacred === g.faith && Math.hypot(p.x - g.home.x, p.y - g.home.y) < 400).sort((a, b) => Math.hypot(a.x - g.home.x, a.y - g.home.y) - Math.hypot(b.x - g.home.x, b.y - g.home.y))[0];
+  let spot = null, sv = -1e9;
+  for (let i = 0; i < 16; i++) {
+    const a = i * Math.PI / 8, r = p ? 45 + (i % 3) * 20 : 160 + (i % 3) * 40, o = p || g.home, x = clamp(o.x + r * Math.cos(a), 40, 960), y = clamp(o.y + r * Math.sin(a), 40, 960);
+    const w = siteWorth(S, g, x, y, g.home); if (!w || !reach(S, g.home.x, g.home.y, x, y)) continue;
+    if (S.groups.some(o => o.home && !o.dead && Math.hypot(o.home.x - x, o.home.y - y) < 110)) continue;
+    if (w.v > sv) { sv = w.v; spot = { x, y }; }
+  }
+  if (!spot) return;
+  const L = band[0], sex = L.sex, word = sex === 'f' ? ['монахиня', 'монахини', 'монахинь'] : ['монах', 'монаха', 'монахов'];
+  const m = createGroup(S, L, band.slice(1), g.id);
+  m.monastery = { faith: g.faith, from: g.id, sex, t: S.tick, kind: 'skete' }; m.faith = g.faith; m.chosen = spot; m.motherG = g.id;
+  m.name = `Скит ${nameCase(L, 'genitive')}`; if (S.arch && S.arch[m.id]) S.arch[m.id].name = m.name;
+  g.sketeT = S.tick; const H = holyStats(S); H.sketes++; H.sketeZeal[f.zeal] = (H.sketeZeal[f.zeal] || 0) + 1;
+  const ev = log(S, 'faith', `${L.name} и ещё ${band.length - 1} ${pl(band.length - 1, word[0], word[1], word[2])} уходят из «${g.name}» ставить скит${p ? ` у святого места ${p.name}` : ' в глуши'}`, g.home.x, g.home.y, f.hue, { why: sent([`${f.name} — вера ${FAITH_CHAR.zeal.words[f.zeal]}`, 'самые набожные оставляют мир: без семьи и имущества, в молитве и труде', 'они дают обет: не женятся и детей не рожают']), who: band.map(a => a.id), gs: [g.id, m.id] }).id;
+  m.monastery.ev = ev;
+  for (const a of band) { a.vow = true; bio(S, a, 'faith', `Даёт обет и уходит из «${g.name}» в скит`, ev); }
+}
+// the monastery's year: the devout come to it, it gives alms to the hungry of its faith
+function monasteryYear(S, g) {
+  const H = holyStats(S), M = g.monastery, f = faithOf(S, M.faith); if (!f) return;
+  const mem = g.members.map(id => S._a.get(id)).filter(Boolean);
+  for (const a of mem) if (!a.vow && a.sex === M.sex && a.faith === M.faith && a.age >= 16 && !a.spouse) a.vow = true;
+  // the devout of the faith round about come to take vows
+  if (g.members.length < MONK_MAX) {
+    for (const o of S.groups) {
+      if (o === g || o.dead || !o.home || o.monastery || o.faith !== M.faith || Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y) > 400 || o.members.length < 8) continue;
+      const om = o.members.map(id => S._a.get(id)).filter(Boolean);
+      const go = om.filter(a => a.sex === M.sex && vowFree(S, o, a, om) && (a.piety || 0) >= 0.8).sort((a, b) => (b.piety || 0) - (a.piety || 0)).slice(0, 2);
+      for (const a of go) {
+        if (g.members.length >= MONK_MAX || rnd(S) > 0.15) continue;
+        join(S, a, g, g.leader); a.vow = true; H.recruits++;
+        bio(S, a, 'faith', `Уходит из «${o.name}» в «${g.name}» и даёт обет`);
+      }
+    }
+  }
+  // alms: a monastery with grain to spare feeds the hungry villages of its faith
+  const spare = g.treasury - g.members.length * 4;
+  if (spare > 4) {
+    let left = spare * 0.5;
+    for (const o of S.groups) {
+      if (left < 1 || o === g || o.dead || !o.home || o.faith !== M.faith || o.treasury >= o.members.length * 1.5 || Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y) > 300) continue;
+      const give = Math.min(left, o.members.length); left -= give; g.treasury -= give; o.treasury += give; H.alms += give;
+      for (const id of o.members) { const a = S._a.get(id); if (a && a.faith === M.faith) a.piety = Math.min(1, (a.piety || 0.5) + 0.03); }
+      const OL = S._a.get(o.leader), GL = S._a.get(g.leader); if (OL && GL) bump(OL, GL, 0.1);
+      note(S, 'faith', `${M.sex === 'f' ? 'Монахини' : 'Монахи'} «${g.name}» везут хлеб голодным в «${o.name}»`, o.home.x, o.home.y, f.hue, { why: sent([`в «${o.name}» кончается зерно`, 'милостыня — долг обители', 'верующие этого не забудут']), gs: [g.id, o.id] });
+    }
+  }
+}
+// the tithe: a share of a village's offerings goes to the monastery of its faith nearby (from offerings)
+function holyTithe(S, g, grain) {
+  const m = monasteryFor(S, g); if (!m) return;
+  const t = grain * 0.3; m.treasury += t; holyStats(S).tithe += t;
+}
+// the priest's house: the priest keeps a share of the offerings and his word weighs more (from offerings, priestWeight)
+function priestHouseShare(S, g, grain) {
+  if (!holyOf(g, 'priesthouse')) return;
+  const P = g.members.map(id => S._a.get(id)).find(m => m && m.job === 'pray'); if (P) P.wealth += grain * 0.3;
+}
+// chapels by the pilgrim ways: the faithful of the village that walks it raise one halfway; robbers keep off it
+function chapelsYear(S) {
+  const H = holyStats(S), chapels = S.groups.flatMap(g => (g.builds || []).filter(b => b.kind === 'chapel' && b.state !== 'ruin'));
+  for (const w of S.ways || []) {
+    if (w.kind !== 'pilgrim' || w.chapel || w.uses < 3 || w.cells.length < 8) continue;
+    // a chapel already stands by this way (raised for another): it serves this one too
+    const near = chapels.find(b => wayNear(w, b.x, b.y, 40)); if (near) { w.chapel = near.id; continue; }
+    const A = S._g.get(w.a); if (!A || A.dead || !A.home || !A.faith || (A.wood || 0) < BUILD_KINDS.chapel.wood + 4 || rnd(S) > 0.3) continue;
+    const pts = wayPts(w); let at = null;
+    for (let i = Math.floor(pts.length / 2), k = 0; k < pts.length / 2 && !at; k++) for (const j of [i + k, i - k]) { const q = pts[j]; if (q && 'grf'.includes(S.ter[cellAt(q.x, q.y)] || '') && !S.occ[cellAt(q.x, q.y)]) { at = q; break; } }
+    if (!at || chapels.some(b => Math.hypot(b.x - at.x, b.y - at.y) < 150)) continue;
+    A.wood -= BUILD_KINDS.chapel.wood;
+    const b = addBuilding(S, A, { kind: 'chapel', x: at.x + 6, y: at.y, angle: 0 }, { owner: { type: 'faith', id: A.faith }, way: w.id });
+    w.chapel = b.id; H.chapels++; chapels.push(b);
+    const f = faithOf(S, A.faith);
+    note(S, 'faith', `Паломники из «${A.name}» ставят часовню у тропы: ${w.name}`, at.x, at.y, f ? f.hue : A.hue, { why: sent(['на полпути к святому месту — помолиться и передохнуть', w.robbers ? 'на этой тропе грабили: у часовни разбойники не трогают путников' : '']), gs: [A.id] });
+  }
+}
+// the hostel: the host village is paid for lodging pilgrims, and those who met under its roof grow closer (from pilgrimDay)
+function hostelGuest(S, p, a) {
+  if (!p || !p.hostel) return false;
+  const g = S._g.get(p.hostel.g); if (!g || g.dead || !holyOf(g, 'hostel')) { p.hostel = null; return false; }
+  const pay = Math.min(0.5, Math.max(0, a.wealth)); a.wealth -= pay; g.treasury += pay + 0.3; holyStats(S).hostelGuests++;
+  return true;
+}
+// for the observer and the map
+function holyView(S, g) {
+  if (!g) return null;
+  const M = g.monastery, f = M && faithOf(S, M.faith);
+  return {
+    shrine: g.shrine ? { form: g.shrine.form || shrineForm(S, g), word: SHRINE_FORM[g.shrine.form || shrineForm(S, g)] } : null,
+    priestHouse: !!holyOf(g, 'priesthouse'), hostel: !!holyOf(g, 'hostel'),
+    chapels: (g.builds || []).filter(b => b.kind === 'chapel' && b.state !== 'ruin').map(b => ({ x: b.x, y: b.y, way: b.way })),
+    monastery: M ? { kind: M.kind, word: M.kind === 'monastery' ? 'монастырь' : 'скит', faith: f ? f.name : null, sex: M.sex, monks: g.members.length, from: (S.arch && S.arch[M.from] || {}).name || null } : null,
+    tithe: (() => { const m = monasteryFor(S, g); return m ? m.name : null; })(),
+    building: g.site && HOLY_WORKS.has(g.site.kind) ? g.site.kind : null
+  };
 }
 /* ---------- Б5: places of meeting — the bath, the assembly ground, the fair, the games, the winter evenings ---------- */
 // The bathhouse (the Slavic «баня», the Norse sauna) keeps the body clean and was part of rites before a wedding and
@@ -6817,12 +7058,14 @@ function grainMonthIn(g, v) { g.grainM = (g.grainM || 0) + v; }
 function millSite(S, g) {
   const n = g.members.length;
   // homes first: no mill while families wait for a roof
-  if (millOf(g) || !S.river || g.fields.length < 6 || (g.grain || 0) < n * 2 || livingHouses(g).length < (g.wantH || 0) || millFor(S, g)) return null;
+  if (millOf(g) || !S.river || g.fields.length < (g.monastery ? 4 : 6) || (g.grain || 0) < n * 2 || livingHouses(g).length < (g.wantH || 0) || millFor(S, g)) return null;
   const L = S._a.get(g.leader);
   // who pays and owns: a greedy, ambitious ruler; else a rich family where land is private; else the community
   const rich = g.members.map(id => S._a.get(id)).filter(m => m && m !== L).sort((a, b) => b.wealth - a.wealth)[0];
   let owner = { type: 'community', id: g.id };
-  if (L && L.wealth >= 20 && L.ambition > 0.65 && ((g.take || 0) > 0.22 || (g.dynasty && (g.take || 0) > 0.15))) owner = { type: 'chief', id: L.id };
+  // Б7: a monastery's mill is the brethren's
+  if (g.monastery) {}
+  else if (L && L.wealth >= 20 && L.ambition > 0.65 && ((g.take || 0) > 0.22 || (g.dynasty && (g.take || 0) > 0.15))) owner = { type: 'chief', id: L.id };
   else if (g.land === 'private' && rich && rich.wealth >= 18) owner = { type: 'family', id: rich.id };
   const site = placeBy(S, g, 'mill'); if (!site) return null;
   return { ...site, owner };
@@ -7441,7 +7684,8 @@ function waysMonth(S) {
   const outlaws = S.agents.filter(a => !a.group && a.age >= 18 && a.age < 55 && a.sex === 'm' && (a.exiledFrom || (a.exiled && Object.keys(a.exiled).length)) && (a.coop === undefined || a.coop < 0.45));
   if (!outlaws.length) return;
   for (const w of S.ways) {
-    if (w.kind === 'tribute' || rnd(S) > 0.08) continue;
+    // a chapel by the way (Б7): robbers keep off it
+    if (w.kind === 'tribute' || rnd(S) > (w.chapel ? 0.04 : 0.08)) continue;
     const r = outlaws.find(a => wayNear(w, a.x, a.y, 120)); if (!r) continue;
     const A = S._g.get(w.a); if (!A || !A.home) continue;
     const v = A.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16 && m.wealth > 3).sort((p, q) => q.wealth - p.wealth)[0]; if (!v) continue;
@@ -8825,7 +9069,8 @@ function groupMonth(S, g) {
   // a later boat first asks to stay in a village; a band of loners raises its own village only from eight people (six after
   // two years): a smaller one goes to a village instead (46-hamlets)
   if (!g.home && boatJoin(S, g)) return;
-  const loners = !g.origin, need = loners ? (S.tick - g.founded > 720 ? 6 : 8) : (S.tick - g.founded > 720 ? 5 : 6);
+  // Б7: a skete settles with the few who came
+  const loners = !g.origin, need = g.monastery ? 3 : loners ? (S.tick - g.founded > 720 ? 6 : 8) : (S.tick - g.founded > 720 ? 5 : 6);
   if (!g.home && n >= need && (!g.camp || g.chosen || S.tick - g.camp.t > 60)) settle(S, g);
   jobs(S, g);
   beerMonth(S, g, mem); // Б3а: brewers sell beer
@@ -8906,6 +9151,7 @@ function groupMonth(S, g) {
   if (exits >= 3) log(S, 'exodus', `Из «${g.name}» разом уходят ${exits} недовольных`, g.cx, g.cy, g.hue, { why: `Все они кипят от обиды и не верят вождю ${nameCase(L, 'dative')}, но вожака среди них нет, поэтому они расходятся поодиночке. ${L.name} забирает себе ${P0(g.take)} общего урожая.`, who: gone, gs: [g.id] });
   if (g.shrine) g.treasury *= 0.99;
   if (g.faith && g.shrine && g.legit < 0.9) g.legit += 0.01;
+  if (g.shrine && g.shrine.form === 'temple' && g.legit < 0.95) g.legit += 0.003; // Б7
   const L2 = S._a.get(g.leader);
   institutions(S, g, L2);
   priestMonth(S, g, L2);
@@ -9046,7 +9292,7 @@ function relations(S) {
       // a village that split off does not go back within ten years
       const nS = sm.members.length, reason = nS < 12 || (sm.threat || 0) > 0.5 || sm.treasury < nS * 1.5 || ((S.kinTies || {})[key(big.id, sm.id)] || 0) >= 3;
       const fresh = sm.motherG === big.id && S.tick - sm.founded < 360 * 10;
-      if (reason && !fresh && big.members.length >= nS * 2 && (sL.trust[bL.id] || 0) > 0.3 && rnd(S) < 0.004) merge(S, big, sm);
+      if (reason && !fresh && !sm.monastery && !big.monastery && big.members.length >= nS * 2 && (sL.trust[bL.id] || 0) > 0.3 && rnd(S) < 0.004) merge(S, big, sm);
     }
   }
   for (const g of G) { g.rivals = {}; g.press = 0; }
@@ -9246,6 +9492,7 @@ function yearly(S) {
   faithMoves(S);
   waysYear(S); // Л6: the roads people take and their names
   meetYear(S); // Б5: the people's assembly, the fairs
+  holyYear(S); // Б7: shrine forms, sketes and monasteries, chapels by the pilgrim ways
   for (const g of S.groups) if (g.home && !g.dead) heroCults(S, g);
   if (S.tick % 3600 === 0) era(S);
 }
@@ -9351,7 +9598,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

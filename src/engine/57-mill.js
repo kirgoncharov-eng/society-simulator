@@ -35,12 +35,14 @@ function grainMonthIn(g, v) { g.grainM = (g.grainM || 0) + v; }
 function millSite(S, g) {
   const n = g.members.length;
   // homes first: no mill while families wait for a roof
-  if (millOf(g) || !S.river || g.fields.length < 6 || (g.grain || 0) < n * 2 || livingHouses(g).length < (g.wantH || 0) || millFor(S, g)) return null;
+  if (millOf(g) || !S.river || g.fields.length < (g.monastery ? 4 : 6) || (g.grain || 0) < n * 2 || livingHouses(g).length < (g.wantH || 0) || millFor(S, g)) return null;
   const L = S._a.get(g.leader);
   // who pays and owns: a greedy, ambitious ruler; else a rich family where land is private; else the community
   const rich = g.members.map(id => S._a.get(id)).filter(m => m && m !== L).sort((a, b) => b.wealth - a.wealth)[0];
   let owner = { type: 'community', id: g.id };
-  if (L && L.wealth >= 20 && L.ambition > 0.65 && ((g.take || 0) > 0.22 || (g.dynasty && (g.take || 0) > 0.15))) owner = { type: 'chief', id: L.id };
+  // Б7: a monastery's mill is the brethren's
+  if (g.monastery) {}
+  else if (L && L.wealth >= 20 && L.ambition > 0.65 && ((g.take || 0) > 0.22 || (g.dynasty && (g.take || 0) > 0.15))) owner = { type: 'chief', id: L.id };
   else if (g.land === 'private' && rich && rich.wealth >= 18) owner = { type: 'family', id: rich.id };
   const site = placeBy(S, g, 'mill'); if (!site) return null;
   return { ...site, owner };

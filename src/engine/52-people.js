@@ -13,7 +13,7 @@ function families(S) {
   const pop = popOf(S), crowd = pop > 650 ? 0.25 : pop > 520 ? 0.6 : 1;
   // marriages
   // a widow or widower keeps a year of mourning before marrying again (Ч4)
-  const singles = S.agents.filter(a => !a.spouse && a.age >= 17 && a.age < 52 && S.tick - (a.widowT || -1e9) >= 360);
+  const singles = S.agents.filter(a => !a.spouse && !a.vow && a.age >= 17 && a.age < 52 && S.tick - (a.widowT || -1e9) >= 360);
   const men = singles.filter(a => a.sex === 'm');
   for (const f of singles) {
     if (f.sex !== 'f' || f.spouse || rnd(S) > 0.14 || !men.length) continue;

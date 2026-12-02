@@ -36,7 +36,7 @@ function absorb(S, big, sm, keepLand) {
 function hostFor(S, x, y, from, a, minN) {
   let best = null, bv = -1e9;
   for (const o of S.groups) {
-    if (!o.home || o.dead || o === from || o.members.length < minN) continue;
+    if (!o.home || o.dead || o === from || o.monastery || o.members.length < minN) continue;
     const d = Math.hypot(o.home.x - x, o.home.y - y); if (d > 520) continue;
     if (from && (S.hostility[key(from.id, o.id)] || 0) > 0.5) continue;
     if (a && exiledBy(S, a, o.id)) continue;
@@ -64,7 +64,7 @@ function hamletsMonth(S) {
     const n = g.members.length, L = S._a.get(g.leader); if (!L) continue;
     const age = S.tick - g.founded;
     // a small band that has wandered a year joins a village instead of founding its own
-    if (!g.home && (n <= 4 || (!g.origin && n <= 7)) && age > 360 && rnd(S) < 0.08) {
+    if (!g.home && !g.monastery && (n <= 4 || (!g.origin && n <= 7)) && age > 360 && rnd(S) < 0.08) {
       const h = hostFor(S, g.cx, g.cy, g, null, 5); if (!h) continue;
       const HL = S._a.get(h.o.leader); if (!HL || rnd(S) > 0.3 + 0.5 * HL.coop) continue;
       for (const m of g.members.map(id => S._a.get(id))) if (m) bio(S, m, 'move', `Ватага «${g.name}» прибивается к «${h.o.name}»`);
@@ -73,13 +73,13 @@ function hamletsMonth(S) {
     }
     // a daughter village: a big village short of land or bread sends a few families off in peace to clear new land
     // (how farming spread, e.g. the Linear Pottery villages of Neolithic Europe); unlike a schism there is no quarrel
-    if (g.home && n >= 28 && age > 360 * 3 && (g.budT || 0) < S.tick && !S.wars.some(w => w.att === g.id || w.def === g.id)) {
+    if (g.home && !g.monastery && n >= 28 && age > 360 * 3 && (g.budT || 0) < S.tick && !S.wars.some(w => w.att === g.id || w.def === g.id)) {
       const room = g.room === undefined ? 1 : g.room, hungry = g.treasury < n * 1.5;
       const press = (room < 0.5 ? 1 : 0) + (hungry ? 1 : 0) + Math.max(0, (g.entropy || 0) - 1.2);
       if (press > 0 && rnd(S) < 0.02 * press * fissionP(S, g)) { bud(S, g, L); continue; }
     }
     // a hamlet of 2-4 grows, or moves into a neighbouring village: kin, safety, a shared well
-    if (g.home && n < 5 && age > 720 && !S.wars.some(w => w.att === g.id || w.def === g.id)) {
+    if (g.home && !g.monastery && n < 5 && age > 720 && !S.wars.some(w => w.att === g.id || w.def === g.id)) {
       const h = hostFor(S, g.home.x, g.home.y, g, null, Math.max(5, n + 2)); if (!h || h.d > 380) continue;
       const HL = S._a.get(h.o.leader); if (!HL) continue;
       const threat = Math.min(1.5, g.threat || 0), noWell = !g.well && h.o.well && !h.o.well.dry, hungry = g.treasury < n * 1.5;

@@ -44,6 +44,8 @@ function jobs(S, g, chooseSite = true) {
     else if (buildingSeason !== 'frozen' && (site = fortSite(S, g, threat)) && beginSite(S, g, site)) {}
     // Б5: a bathhouse, an assembly ground
     else if (buildingSeason !== 'frozen' && (site = meetSite(S, g)) && beginSite(S, g, site)) {}
+    // Б7: a temple, the priest's house, a hostel for pilgrims, a monastery's cloister
+    else if (buildingSeason !== 'frozen' && (site = holySite(S, g)) && beginSite(S, g, site)) {}
     else if (!lean0 && buildingSeason !== 'frozen' && g.wood >= BUILD_KINDS.mill.wood + 12 && (g.stone || 0) >= BUILD_KINDS.mill.stone && (site = millSite(S, g)) && beginSite(S, g, site)) {}
     else if (!lean0 && buildingSeason !== 'frozen' && g.wood >= BUILD_KINDS.tavern.wood + 12 && (site = tavernSite(S, g)) && beginSite(S, g, site)) {}
     else if (!lean0 && (site = yardSite(S, g, false, buildingSeason)) && beginSite(S, g, site)) {}

@@ -2,7 +2,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm57', date: '2026-12-01', note: 'места встреч: баня, место схода и сход народа, торжище с перемирием, игрища, посиделки' };
+const MODEL = { v: 'm58', date: '2026-12-02', note: 'вера и постройки: святилище по характеру веры, храм, дом жреца, часовня у тропы, приют, скит и монастырь' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

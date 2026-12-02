@@ -276,7 +276,8 @@ function groupMonth(S, g) {
   // a later boat first asks to stay in a village; a band of loners raises its own village only from eight people (six after
   // two years): a smaller one goes to a village instead (46-hamlets)
   if (!g.home && boatJoin(S, g)) return;
-  const loners = !g.origin, need = loners ? (S.tick - g.founded > 720 ? 6 : 8) : (S.tick - g.founded > 720 ? 5 : 6);
+  // Б7: a skete settles with the few who came
+  const loners = !g.origin, need = g.monastery ? 3 : loners ? (S.tick - g.founded > 720 ? 6 : 8) : (S.tick - g.founded > 720 ? 5 : 6);
   if (!g.home && n >= need && (!g.camp || g.chosen || S.tick - g.camp.t > 60)) settle(S, g);
   jobs(S, g);
   beerMonth(S, g, mem); // Б3а: brewers sell beer
@@ -357,6 +358,7 @@ function groupMonth(S, g) {
   if (exits >= 3) log(S, 'exodus', `Из «${g.name}» разом уходят ${exits} недовольных`, g.cx, g.cy, g.hue, { why: `Все они кипят от обиды и не верят вождю ${nameCase(L, 'dative')}, но вожака среди них нет, поэтому они расходятся поодиночке. ${L.name} забирает себе ${P0(g.take)} общего урожая.`, who: gone, gs: [g.id] });
   if (g.shrine) g.treasury *= 0.99;
   if (g.faith && g.shrine && g.legit < 0.9) g.legit += 0.01;
+  if (g.shrine && g.shrine.form === 'temple' && g.legit < 0.95) g.legit += 0.003; // Б7
   const L2 = S._a.get(g.leader);
   institutions(S, g, L2);
   priestMonth(S, g, L2);
