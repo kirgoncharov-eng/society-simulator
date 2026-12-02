@@ -1,0 +1,40 @@
+name: Б4а verification
+on:
+  push:
+    branches: [task/b4a-deposits-crafts]
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - run: npm run chain
+      - run: node tools/audit.mjs 24 80 --save
+      - name: Repeat the audit when a corridor moves by more than two points
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const read = model => JSON.parse(readFileSync('docs/audits/' + model + '-24x80.json', 'utf8'));
+          const base = read('m58'), next = read('m59');
+          const percentages = ['arcsOver40', 'dramaRepeats', 'hereditary', 'assembly', 'overlord', 'lawsAuthor', 'lawsOpponent', 'lawsCause', 'politicalOver30', 'dependants', 'endogamy'];
+          const changes = [
+            ...Object.keys(base.deaths).map(k => [k, next.deaths[k] - base.deaths[k]]),
+            ...percentages.map(k => [k, next[k] - base[k]]),
+            ['childMortality', (next.childMortality - base.childMortality) * 100]
+          ];
+          console.log(changes);
+          if (changes.some(([, delta]) => Math.abs(delta) > 2.00001)) writeFileSync('/tmp/b4a-second-audit', '');
+          NODE
+          if test -f /tmp/b4a-second-audit; then node tools/audit.mjs 24 80 --save --offset=24; fi
+      - run: node tools/audits-table.mjs
+      - name: Save verified build and audit to the draft branch
+        run: |
+          git add dist/index.html dist/sim.cjs docs/AUDITS.md docs/audits/
+          git -c user.name=Codex -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m 'Б4а: Codex verifies the build and saves audit results'
+          git push origin HEAD:refs/heads/task/b4a-deposits-crafts
