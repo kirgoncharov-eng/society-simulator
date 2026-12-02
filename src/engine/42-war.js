@@ -75,7 +75,7 @@ function parley(S, A, B, LA, best, av) {
   const rate = clamp(0.15 + 0.25 * best.oddsR, 0.15, 0.4), food = Math.max(0, B.treasury - B.members.length * 1.5) * rate * 1.5, tools = (B.tools || 0) * rate * 0.5, goats = B.goats > 4 ? Math.floor(B.goats * rate * 0.8) : 0;
   const paid = [food >= 1 ? qty(food, 'food') : '', tools >= 1 ? qty(tools, 'tools') : '', goats ? `${goats} ${pl(goats, 'коза', 'козы', 'коз')}` : ''].filter(Boolean);
   if (!paid.length) return false;
-  B.treasury -= food; B.tools = (B.tools || 0) - tools; A.treasury += food; A.tools = (A.tools || 0) + tools;
+  B.treasury -= food; A.treasury += food; transferTools(B, A, tools);
   if (goats) { B.goats -= goats; A.goats = (A.goats || 0) + goats; }
   const k = key(A.id, B.id);
   S.truce[k] = S.tick + 360 * 3; S.hostility[k] = (S.hostility[k] || 0) * 0.55;
@@ -133,7 +133,7 @@ function battle(S, w, A, B, band) {
   const ratio = pa / Math.max(0.1, pd);
   if (win) {
     const food = B.treasury * (rout ? 0.5 : 0.35) * (refuge ? 0.5 : 1), tools = (B.tools || 0) * (rout ? 0.45 : 0.3) * (refuge ? 0.5 : 1), wood = (B.wood || 0) * 0.3;
-    B.treasury -= food; B.tools -= tools; B.wood -= wood; A.treasury += food; A.tools += tools; A.wood += wood;
+    B.treasury -= food; B.wood -= wood; A.treasury += food; A.wood += wood; transferTools(B, A, tools);
     let burnt = 0;
     if (B.houses.length > 1 && rnd(S) < (rout ? 0.7 : 0.3)) { const hh = B.houses.pop(); burnt = 1; B.burnedAt = S.tick; S.ruins.push({ name: B.name, t: S.tick, x: hh.x, y: hh.y, houses: [{ ...hh, ruined: true, rotted: false, ruinT: S.tick, ruin: 'burnt' }], fields: [], cause: 'burnt' }); }
     B.raided = S.tick; if (LB) B.legit = Math.max(0.2, B.legit - 0.2);
@@ -190,7 +190,7 @@ function tribute(S, g) {
   if (!g.home) return; // a daughter village still on its way pays once it has settled
   // Б6: a castle takes more
   const rate = Math.min(g.tribRate || 0.02, fortOf(lord, 'castle') ? 0.026 : 0.02), f = g.treasury * rate, t = (g.tools || 0) * rate * 0.8;
-  g.treasury -= f; g.tools -= t; lord.treasury += f; lord.tools += t;
+  g.treasury -= f; lord.treasury += f; transferTools(g, lord, t);
   const LL = S._a.get(lord.leader), LG = S._a.get(g.leader);
   if (LL) LL.status += 0.3;
   for (const id of g.members) { const m = S._a.get(id); if (m && m.id !== g.leader) m.res = clamp(m.res + 0.03, 0, 1); }

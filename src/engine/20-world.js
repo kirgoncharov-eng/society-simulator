@@ -12,6 +12,7 @@ function newWorld(seed, params, setup) {
   chooseGeography(S, setup);
   S.wind = newWind(S);
   genTerrain(S);
+  S.deposits = geology(S);
   forestInit(S);
   navInit(S);
   springsInit(S);
@@ -155,6 +156,7 @@ function createGroup(S, L, others, parent) {
     home: null, houses: [], builds: [], fields: [], wood: 0, site: null, woodCell: null, stone: 0, tools: 0, stoneCell: null, walls: false, lord: null, raided: -1e9, faith: null, dynasty: false, dynName: null, dynGen: 0, code: null, trauma: 0, trades: 0, warsWon: 0, warsLost: 0, reforms: 0, rhist: [], rtype: null, since: S.tick, terr: 0, land: 'common', gov: 'chief', coupCount: 0, bcells: []
   };
   initBuildings(g);
+  initCrafts(g);
   S.groups.push(g); S._g.set(g.id, g); S._groupsById[g.id] = g; S.stats.founded++;
   S.arch = S.arch || {};
   S.arch[g.id] = { name: g.name, hue, founded: S.tick, end: null, parent: parent || null, into: null };
@@ -162,7 +164,9 @@ function createGroup(S, L, others, parent) {
   const P = parent && S._g.get(parent);
   if (P && P.members.length) {
     const fr = Math.min(0.5, (others.length + 1) / P.members.length);
-    for (const k of ['treasury', 'tools', 'wood', 'stone']) { const v = (P[k] || 0) * fr; P[k] = (P[k] || 0) - v; g[k] = (g[k] || 0) + v; }
+    transferTools(P, g, P.tools * fr);
+    transferCraftStocks(P, g, fr);
+    for (const k of ['treasury', 'wood', 'stone']) { const v = (P[k] || 0) * fr; P[k] = (P[k] || 0) - v; g[k] = (g[k] || 0) + v; }
     // Б2: people take their own cattle with them (join); of the common herd the new village takes its share
     const pool = P.herdInit ? Math.max(0, P.herdC || 0) : P.goats || 0;
     if (pool > 3) { const k = Math.floor(pool * fr); P.goats -= k; if (P.herdInit) P.herdC -= k; g.goats = (g.goats || 0) + k; }

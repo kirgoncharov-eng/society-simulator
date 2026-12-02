@@ -38,7 +38,7 @@ function homeEconomy(S, g, mem) {
     const taboo = g.cult && g.cult.taboo === 'goat';
     if (taboo && g.treasury < n * 1.2 && g.treasury >= n * 0.5) { /* the herd is spared */ }
     else if (g.treasury < n * 1.2 && g.goats > 3) {
-      if (taboo && (!g.tabooBroke || S.tick - g.tabooBroke > 360 * 5)) { g.tabooBroke = S.tick; S.stats.tabooBroken = (S.stats.tabooBroken || 0) + 1; note(S, 'culture', `В «${g.name}» от голода режут коз, хотя козлятину здесь не едят`, g.home.x, g.home.y, g.hue, { gs: [g.id], why: 'запрет держится, пока есть что есть' }); } const k = Math.min(g.goats - 3, Math.ceil(n / 5)); g.goats -= k; g.treasury += k * 4; g.slaughter = (g.slaughter || 0) + k; }
+      if (taboo && (!g.tabooBroke || S.tick - g.tabooBroke > 360 * 5)) { g.tabooBroke = S.tick; S.stats.tabooBroken = (S.stats.tabooBroken || 0) + 1; note(S, 'culture', `В «${g.name}» от голода режут коз, хотя козлятину здесь не едят`, g.home.x, g.home.y, g.hue, { gs: [g.id], why: 'запрет держится, пока есть что есть' }); } const k = Math.min(g.goats - 3, Math.ceil(n / 5)); g.goats -= k; animalFoodIn(g, k * 4); g.slaughter = (g.slaughter || 0) + k; }
   } else if (S.tick - g.founded > 360 && rnd(S) < 0.01) { for (const o of S.groups) if (o !== g && o.goats > 8 && o.home && Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y) < 300 && (S.hostility[key(o.id, g.id)] || 0) < 0.6) { o.goats -= 2; g.goats = 2; break; } }
   // sea fishing from boats
   const fishers = mem.filter(m => m.job === 'fish');
@@ -59,7 +59,7 @@ function homeEconomy(S, g, mem) {
     }
     boatFriends(S, g, fishers.filter(m => S._a.has(m.id)));
     sec.amt = Math.max(0, sec.amt - catchT * 0.55);
-    g.treasury += catchT; S.stats.seaCatch = (S.stats.seaCatch || 0) + catchT;
+    animalFoodIn(g, catchT); S.stats.seaCatch = (S.stats.seaCatch || 0) + catchT;
   }
 }
 function seaRegen(S) { for (const sec of S.seaFish || []) sec.amt = Math.min(sec.cap, sec.amt + (sec.cap - sec.amt) * 0.035 + 1.5); }

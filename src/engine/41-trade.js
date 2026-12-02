@@ -5,7 +5,7 @@ const GNOM = { food: 'еда', wood: 'брёвна', stone: 'камень', tool
 const GPRO = { food: 'её', wood: 'их', stone: 'его', tools: 'их' }, GNEED = { food: 'нужна', wood: 'нужны', stone: 'нужен', tools: 'нужны' };
 const QF = { food: ['меру еды', 'меры еды', 'мер еды'], wood: ['бревно', 'бревна', 'брёвен'], stone: ['глыбу камня', 'глыбы камня', 'глыб камня'], tools: ['орудие', 'орудия', 'орудий'] };
 const qty = (q, k) => { const n = Math.max(1, Math.round(q)); return `${n} ${pl(n, ...QF[k])}`; };
-const stockOf = (g, k) => k === 'food' ? g.treasury : (g[k] || 0);
+const stockOf = (g, k) => k === 'food' ? g.treasury : k === 'tools' ? stoneToolsOf(g) : (g[k] || 0);
 const addStock = (g, k, q) => { if (k === 'food') g.treasury += q; else g[k] = (g[k] || 0) + q; };
 function needOf(g, k) {
   const n = g.members.length;

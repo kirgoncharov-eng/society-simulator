@@ -99,6 +99,7 @@ function move(S, plans) {
       }
       else if (a.job === 'gather') p = nodeOf(S, g.target);
       else if (a.job === 'home') p = houseOf(g, a.house);
+      else if (g.craftOrders?.[a.job]) p = craftTarget(S, g, a.job);
       if (!p || a.role === 'leader' || a.job === 'lead') { const ang = a.id * 2.39996, r = a.role === 'leader' ? 4 : 10 + (a.id % 4) * 6; p = { x: g.home.x + Math.cos(ang) * r, y: g.home.y + Math.sin(ang) * r }; }
       if (a.rite && tick < a.rite.until) p = a.rite;
       const spread = a.job === 'gather' ? 3 : a.job === 'build' ? 0.45 : 1.2;
@@ -230,6 +231,7 @@ function produce(S) {
     let gpot = 0, workers = 0;
     g._gath = [];
     const tm = 1 + 0.5 * Math.min(1, g.tools / Math.max(1, k * 0.6));
+    const ironBonus = 1 + 0.32 * Math.min(1, ironToolsOf(g) / Math.max(1, k * 0.6));
     const light = daylightHours(S.tick), homes = householdLoad(S, g); // the family's time budget (Ч2)
     for (const id of g.members) {
       const m = S._agentsById[id];
@@ -242,7 +244,7 @@ function produce(S) {
         const f = g.fields[(m.slot || 0) % Math.max(1, g.fields.length)];
         if (f && season !== 0 && within(m.x - f.x, m.y - f.y, 30)) {
           // Б3б: a village that grinds at a water mill has the hours of the hand quern for the field
-          const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL * (g.milled ? 1.04 : 1) * hedgeShelter(S, f); // Л4: a grown hedge shelters the crop
+          const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL * (g.milled ? 1.04 : 1) * hedgeShelter(S, f) * ironBonus; // Л4: a grown hedge shelters the crop
           const v = farmYield(S, f, season, food, e);
           if (season === 3) g.straw = Math.min(g.members.length * 2, (g.straw || 0) + v * 0.12);
           const ow = f.owner && S._agentsById[f.owner];
@@ -256,7 +258,7 @@ function produce(S) {
         if (c != null && (!m.load || m.lk === kind)) {
           const point = cellCenter(c);
           if (within(m.x - point.x, m.y - point.y, 30)) {
-            const v = cutWood(S, g, c, (m.firewood ? 0.29 : 0.1) * e * syn * HAUL, m.firewood);
+            const v = cutWood(S, g, c, (m.firewood ? 0.29 : 0.1) * e * syn * HAUL * ironBonus, m.firewood);
             if (v > 0) {
               load(m, kind, v); worked = true;
               const harvest = S.stats.forestTrips ||= [0, 0];
@@ -274,25 +276,29 @@ function produce(S) {
       } else if (m.job === 'craft') {
         const w = g.workshop || g.home;
         if (w && within(m.x - w.x, m.y - w.y, 26)) {
-          const n0 = g.members.length, want = g.workshop && g.tools < n0 * 0.6 && g.wood >= 1 && g.stone >= 1 ? 'tools' : (g.pots || 0) < n0 * 0.5 ? 'pots' : (g.goats || 0) >= 4 && (g.cloth || 0) < n0 * 0.6 ? 'cloth' : g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n0 * 1.2 ? 'tools' : null;
+          const n0 = g.members.length, want = g.workshop && g.tools < n0 * 0.6 && g.wood >= 1 && g.stone >= 1 ? 'tools' : (g.goats || 0) >= 4 && (g.cloth || 0) < n0 * 0.6 ? 'cloth' : g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n0 * 1.2 ? 'tools' : null;
           if (want) {
             g.craftProg = (g.craftProg || 0) + e * syn; worked = true; m.craftKind = want;
             if (g.craftProg >= 25) {
               g.craftProg -= 25; m.made = (m.made || 0) + 2;
               if (want === 'tools') { g.wood -= 1; g.stone -= 1; g.tools += 2; }
-              else if (want === 'pots') g.pots = (g.pots || 0) + 3;
               else { g.cloth = (g.cloth || 0) + 2; }
             }
           }
         }
       }
+      else if (g.craftOrders?.[m.job]) worked = craftWork(S, g, m, e * syn);
       if (worked) {
         m.eff += e; m.energy -= effortCost * b.f; workers++;
         const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009;
         if (before < 1 && m.xp[m.job] >= 1) { m.master = m.job; bio(S, m, 'master', `Становится мастером: ${TITLE[m.job]}${m.teacherName ? `, как ${m.sex === 'f' ? 'её' : 'его'} учитель ${m.teacherName}` : ''}`); if (!S.masters) S.masters = {}; if (!S.masters[m.job]) { S.masters[m.job] = 1; log(S, 'tech', `${m.name} становится первым в мире: ${TITLE[m.job]}`, m.x, m.y, g.hue, { why: `Три года одной и той же работы. Опыт поднимает выработку на 60%, поэтому вождь ставит мастера на его дело в первую очередь. Так рождается специализация.`, who: [m.id], gs: [g.id] }); } }
       }
     }
-    if (g.tools > 0) g.tools = Math.max(0, g.tools - workers * 0.0014);
+    if (g.tools > 0) {
+      const wear = workers * 0.0014, iron = ironToolsOf(g), stone = g.tools - iron;
+      g.ironTools = iron ? Math.max(0, iron - wear * (iron / g.tools) * 0.45) : 0;
+      g.tools = Math.max(0, stone - wear * (stone / g.tools)) + g.ironTools;
+    }
     if (gpot > 0 && n) add(n, { g, pot: gpot });
   }
   for (const a of S.agents) {

@@ -27,7 +27,7 @@ function abandonForestPlot(S, c) {
   if (c === null || c === undefined || S.occ[c] || !'gr'.includes(S.ter[c]) || S.forest[c] !== FOREST.open) return;
   forestLand(S, c, FOREST.meadow);
 }
-function cutWood(S, g, c, amount, fuel) {
+function cutWood(S, g, c, amount, fuel, reason) {
   const take = Math.min(S.wood[c], amount);
   S.wood[c] = Math.max(0, S.wood[c] - take);
   const stage = S.forest[c];
@@ -41,7 +41,7 @@ function cutWood(S, g, c, amount, fuel) {
   S.navV++;
   const { x, y } = cellCenter(c);
   const ev = log(S, 'forest', `«${g.name}» вырубает участок леса`, x, y, g.hue, {
-    why: sent([stage === FOREST.mature ? 'здесь стоял зрелый лес' : 'лес ещё был молод', fuel ? 'вырубили на дрова для очагов' : 'дерево пошло на стройку и ремесло', 'на участке остались пни']), gs: [g.id]
+    why: sent([stage === FOREST.mature ? 'здесь стоял зрелый лес' : 'лес ещё был молод', reason || (fuel ? 'вырубили на дрова для очагов' : 'дерево пошло на стройку и ремесло'), 'на участке остались пни']), gs: [g.id]
   });
   S.forestCuts[c] = cite(S, ev.id);
   if (S.groves && S.groves[c]) groveCut(S, g, c, ev.id); // Л3: a grove felled
