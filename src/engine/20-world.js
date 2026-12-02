@@ -205,7 +205,7 @@ function succession(S, g, why, old) {
     }
   }
   const pw = m => m.status * (0.5 + m.ambition) * (m.job === 'pray' ? priestWeight(S, g) : 1); // В1: the priest's weight by the zeal of the faith
-  const cands = mem.slice().sort((a, b) => pw(b) - pw(a)).slice(0, 3);
+  const cands = mem.filter(m => !unfree(m)).sort((a, b) => pw(b) - pw(a)).slice(0, 3); // Б6: captives and thralls cannot rule
   // the dead leader's heir always stands: his eldest grown child, else the eldest of his line (the big man's son, Sahlins)
   const hc = old && (mem.filter(m => (m.father === old.id || m.mother === old.id) && m.age >= 18).sort((a, b) => b.age - a.age)[0] || mem.filter(m => m !== old && m.age >= 25 && linOf(S, m) === linOf(S, old)).sort((a, b) => b.age - a.age)[0]);
   if (hc && !cands.includes(hc)) cands.push(hc);
