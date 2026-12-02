@@ -1,15 +1,18 @@
 name: Б4а verification
 on:
-  push:
-    branches: [task/b4a-deposits-crafts]
+  pull_request:
+    branches: [main]
 permissions:
   contents: write
 jobs:
   verify:
+    if: github.head_ref == 'task/b4a-deposits-crafts' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
