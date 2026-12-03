@@ -4420,12 +4420,13 @@ function passLivestock(person, heirs) {
   }
   person.livestock = undefined;
 }
-function changeAnimals(g, mem, kind, next) {
+function changeAnimals(S, g, kind, next) {
   if (kind === 'goat') { g.goats = next; return; }
   const previous = animalCount(g, kind);
   const stock = g.livestock ||= {};
-  if (previous > 0) for (const person of mem) if (person.livestock?.[kind]) {
-    person.livestock[kind] *= next / previous;
+  if (previous > 0) for (const id of g.members) {
+    const person = S._agentsById[id];
+    if (person?.livestock?.[kind]) person.livestock[kind] *= next / previous;
   }
   stock[kind] = next;
 }
@@ -4566,7 +4567,7 @@ function livestockLoss(S, g, mem, losses, kind) {
   if (!changes.length) return;
   let meat = 0;
   for (const [animal, amount] of changes) {
-    changeAnimals(g, mem, animal, Math.max(0, animalCount(g, animal) - amount));
+    changeAnimals(S, g, animal, Math.max(0, animalCount(g, animal) - amount));
     if (kind !== 'winter') meat += amount * LIVESTOCK[animal].meat;
     countLivestock(S, `${kind}_${animal}`, amount);
   }
@@ -4636,7 +4637,7 @@ function warmLivestock(S, g, mem, season) {
     for (const kind of ['goat', ...STOCK_KINDS]) {
       const n = animalCount(g, kind), condition = kind === 'pig' ? pigCondition : grazing;
       const young = n > 0.7 ? n * LIVESTOCK[kind].young * condition : 0;
-      if (young) { changeAnimals(g, mem, kind, n + young); countLivestock(S, `young_${kind}`, young); }
+      if (young) { changeAnimals(S, g, kind, n + young); countLivestock(S, `young_${kind}`, young); }
     }
   }
   const milk = (animalCount(g, 'goat') * LIVESTOCK.goat.milk + animalCount(g, 'sheep') * LIVESTOCK.sheep.milk + animalCount(g, 'cow') * LIVESTOCK.cow.milk) * grazing;
@@ -4649,7 +4650,7 @@ function warmLivestock(S, g, mem, season) {
   }
   if (grazing < 0.55) for (const kind of GRAZERS) {
     const n = animalCount(g, kind);
-    if (n) changeAnimals(g, mem, kind, n * (0.94 + grazing * 0.08));
+    if (n) changeAnimals(S, g, kind, n * (0.94 + grazing * 0.08));
   }
 }
 function livestockMonth(S, g, mem, season) {
