@@ -4,7 +4,7 @@ function power(S, g) {
 }
 
 function relations(S) {
-  const P = S.params, G = S.groups, decay = 0.03 + 0.1 * (1 - P.memory), MT = memoryTies(S);
+  const P = S.params, G = S.groups, decay = (0.03 + 0.1 * (1 - P.memory)) * 0.7 /* balance 2026-12-03: enmity cools slower */, MT = memoryTies(S);
   for (let i = 0; i < G.length; i++) for (let j = i + 1; j < G.length; j++) {
     const A = G[i], B = G[j];
     if (A.dead || B.dead) continue;

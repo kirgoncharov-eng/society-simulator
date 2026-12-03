@@ -106,7 +106,7 @@ function caravans(S) {
       const LA = S._a.get(A.leader), LB = S._a.get(B.leader);
       if (LA && LB) { bump(LA, LB, 0.06); bump(LB, LA, 0.06); bump(a, LB, 0.05); bump(LB, a, 0.04); }
       const k = key(A.id, B.id);
-      if (S.hostility[k]) S.hostility[k] = Math.max(0, S.hostility[k] - 0.12);
+      if (S.hostility[k]) S.hostility[k] = Math.max(0, S.hostility[k] - 0.05); // balance 2026-12-03: was 0.12, trade between partners all but ruled war out
       S.stats.trades++; A.trades = (A.trades || 0) + 1; B.trades = (B.trades || 0) + 1;
       for (const [F, T] of [[A, B], [B, A]]) if (F.coin && !T.coin && S.params.coin >= 0.5 && rnd(S) < 0.2) {
         T.coin = true; S.stats.coinGroups = (S.stats.coinGroups || 0) + 1;
