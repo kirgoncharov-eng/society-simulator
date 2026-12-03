@@ -110,7 +110,7 @@ function ironTrade(S, A, B, c, merchant) {
   const LB = S._a.get(buyer.leader), LS = S._a.get(seller.leader);
   if (buyer.ironDep === seller.id) {
     if (LB && LS) bump(LB, LS, 0.04);
-    const k = key(A.id, B.id); if (S.hostility[k]) S.hostility[k] = Math.max(0, S.hostility[k] - 0.05);
+    const k = key(A.id, B.id); if (S.hostility[k]) S.hostility[k] = Math.max(0, S.hostility[k] - 0.02);
     return;
   }
   if (from[seller.id] < 3 || from[seller.id] < 2 * Math.max(0, ...Object.entries(from).filter(([id]) => +id !== seller.id).map(([, n]) => n))) return;

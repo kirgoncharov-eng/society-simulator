@@ -32,7 +32,7 @@ function warMonth(S) {
       if (B === A || !B.home || B.dead || allied(S, A.id, B.id) || B.lord === A.id || (A.state && A.state === B.state && B.lord !== null && A.lord !== B.id)) continue;
       const k = key(A.id, B.id), h = S.hostility[k] || 0;
       const av = A.members.reduce((q, id) => { const m = S._a.get(id); return q + (m && m.feud && !m.feud.done && m.feud.g === B.id ? (m.id === A.leader ? 3 : 1) : 0); }, 0);
-      if (h < (av >= 2 ? 0.65 : 0.9) || (S.truce[k] || 0) > S.tick) continue;
+      if (h < (av >= 2 ? 0.65 : 0.8) || (S.truce[k] || 0) > S.tick) continue;
       const d = Math.hypot(A.home.x - B.home.x, A.home.y - B.home.y); if (d > 460 || !reach(S, A.home.x, A.home.y, B.home.x, B.home.y)) continue;
       const fighters = warband(S, A);
       let pa = 0; for (const m of fighters) pa += fightPow(m, A);
@@ -122,7 +122,8 @@ function battle(S, w, A, B, band) {
   const edge = win ? pa / Math.max(0.1, pd) : pd / Math.max(0.1, pa), rout = rnd(S) < clamp((edge - 1.2) * 0.12, 0, 0.3);
   // Б6: where a hillfort shelters the village, its people and stores go up there: fewer dead, less loot
   const refuge = win ? refugeFor(S, B) : null; if (refuge) fortStats(S).refuge++;
-  const lossA = win ? (rout ? 0.06 : 0.045) : (rout ? 0.28 : 0.16), lossB = (win ? (rout ? 0.26 : 0.14) : (rout ? 0.06 : 0.045)) * (refuge ? 0.5 : 1);
+  // balance 2026-12-03: battles kill 1.4 times as often as before (war deaths were half the corridor)
+  const WL = 1.4, lossA = WL * (win ? (rout ? 0.06 : 0.045) : (rout ? 0.28 : 0.16)), lossB = WL * (win ? (rout ? 0.26 : 0.14) : (rout ? 0.06 : 0.045)) * (refuge ? 0.5 : 1);
   const deadA = band.filter(() => rnd(S) < lossA), deadB = defenders.filter(m => m.role !== 'leader' || rnd(S) < 0.5).filter(() => rnd(S) < lossB);
   const hurt = band.concat(defenders).filter(m => !deadA.includes(m) && !deadB.includes(m) && rnd(S) < (rout ? 0.15 : 0.08));
   for (const m of hurt) { m.energy = Math.max(0.1, m.energy - 0.25); if (rnd(S) < 0.5) bio(S, m, 'wounded', `${m.sex === 'f' ? 'Ранена' : 'Ранен'} в битве у «${B.name}»`); }
