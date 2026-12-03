@@ -5,28 +5,57 @@ on:
 permissions:
   contents: read
 jobs:
+  assembly:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm run build
+      - name: Commit generated distribution to this task branch
+        run: |
+          if git diff --quiet -- dist; then exit 0; fi
+          git add dist/index.html dist/sim.cjs
+          git -c user.name=Codex -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m 'Б2б: Codex пересобирает m61 после исправления учёта стада'
+          git push origin HEAD:refs/heads/task/b2b-meadows-livestock
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm test
+  chronicle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: SOCIETY_CHAIN_STRESS=1 npm run chain
   islands:
     strategy:
       fail-fast: false
       matrix:
-        model:
-          - {name: m60, ref: 192ecfed16e977a8774b7c88b11c403e99e332c9}
-          - {name: m61, ref: 76611124e80796385da5e135aea638295eab46d9}
+        set: [0, 24]
         shard: [0, 1, 2, 3]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ matrix.model.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - run: npm run build
       - name: Simulate six islands for eighty years
         env:
+          SET: ${{ matrix.set }}
           SHARD: ${{ matrix.shard }}
         run: |
-          export SOCIETY_ISLAND_OFFSET=$((24 + SHARD * 6))
+          export SOCIETY_ISLAND_OFFSET=$((SET + SHARD * 6))
           mkdir -p audit-results
           sed '/^if (isMainThread) await main();$/d' tools/audit.mjs > tools/.b2b-audit.mjs
           cat > tools/.b2b-worker.mjs <<'JS'
@@ -42,45 +71,39 @@ jobs:
           node tools/.b2b-worker.mjs
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.model.name }}-${{ matrix.shard }}
+          name: islands-${{ matrix.set }}-${{ matrix.shard }}
           path: audit-results/*.json
           if-no-files-found: error
   collect:
     runs-on: ubuntu-latest
     needs: [islands]
+    strategy:
+      matrix:
+        set: [0, 24]
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: 192ecfed16e977a8774b7c88b11c403e99e332c9
-          path: m60
-      - uses: actions/checkout@v4
-        with:
-          ref: 76611124e80796385da5e135aea638295eab46d9
-          path: m61
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - uses: actions/download-artifact@v4
         with:
           path: audit-data
-      - name: Aggregate paired audits using the standard report
+          pattern: islands-${{ matrix.set }}-*
+      - name: Aggregate the islands using the standard report
+        env:
+          SET: ${{ matrix.set }}
         run: |
-          export RESULTS="$GITHUB_WORKSPACE/audit-data"
-          for MODEL in m60 m61; do
-            (
-              cd "$MODEL"
-              export MODEL
-              npm run build
-              node --input-type=module <<'JS'
+          npm run build
+          node --input-type=module <<'JS'
           import { readFileSync, writeFileSync } from 'node:fs';
           const source = readFileSync('tools/audit.mjs', 'utf8');
           const anchor = "import { runIslands } from './islands.mjs';";
           if (!source.includes(anchor)) throw new Error('Missing standard audit collector');
           const restore = `import { readFileSync } from 'node:fs';
           async function runIslands(url, run, count, years, report) {
-            if (count !== 24 || years !== 80 || OFF !== 24) throw new Error('Unexpected audit coordinates');
+            if (count !== 24 || years !== 80) throw new Error('Unexpected audit coordinates');
             for (let i = 0; i < count; i++) {
-              const root = process.env.RESULTS + '/' + process.env.MODEL + '-' + Math.floor(i / 6);
+              const root = 'audit-data/islands-' + OFF + '-' + Math.floor(i / 6);
               const island = JSON.parse(readFileSync(root + '/' + (OFF + i) + '.json', 'utf8'));
               if (island.history.seed !== 5000 + (OFF + i) * 7919) throw new Error('Mismatched island seed');
               report(island, i);
@@ -88,11 +111,5 @@ jobs:
           }`;
           writeFileSync('tools/.b2b-audit.mjs', source.replace(anchor, restore));
           JS
-              node tools/.b2b-audit.mjs 24 80 --offset=24 --save
-              if [ "$MODEL" = m61 ]; then
-                cat docs/audits/m61-24x80-o24.json
-              else
-                node --input-type=commonjs -e 'const data=require("./docs/audits/m60-24x80-o24.json");delete data.crafts.islands;console.log(JSON.stringify(data))'
-              fi
-            )
-          done
+          node tools/.b2b-audit.mjs 24 80 --offset="$SET" --save
+          if [ "$SET" = 0 ]; then cat docs/audits/m61-24x80.json; else cat docs/audits/m61-24x80-o24.json; fi

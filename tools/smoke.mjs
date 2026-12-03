@@ -85,6 +85,15 @@ const SIM = require('../dist/sim.cjs');
   for (let day = 0; day < 302; day++) SIM.step(S);
   const village = S.groups.find(g => g.home && g.hayEvents?.hay && g.hay >= SIM.livestockView(S, g).winterHay);
   assert.ok(village, 'A village should cut, dry and carry enough hay in its first summer');
+  // Give the head of the village the cattle to exercise ownership after a winter loss.
+  const owner = S._a.get(village.leader);
+  for (const kind of ['cow', 'sheep']) {
+    for (const id of village.members) {
+      const person = S._a.get(id);
+      if (person.livestock) delete person.livestock[kind];
+    }
+    (owner.livestock ||= {})[kind] = village.livestock[kind];
+  }
   const snapshot = SIM.serialize(S), loaded = SIM.restore(snapshot), shortage = SIM.restore(snapshot);
   const before = SIM.livestockView(S, village);
   assert.deepEqual(SIM.livestockView(loaded, loaded._g.get(village.id)), before);
@@ -101,6 +110,8 @@ const SIM = require('../dist/sim.cjs');
   assert.equal(full.events.cull, undefined);
   assert.ok(short.events.cull && SIM.eventById(shortage, short.events.cull).causes.includes(before.events.hay));
   assert.ok(short.animals.cow < full.animals.cow, 'A shortage of fodder should reduce survival');
+  const privatelyOwned = short.owners.reduce((total, a) => total + (a.animals.cow || 0), 0);
+  assert.ok(Math.abs(privatelyOwned - short.animals.cow) < 1e-6, 'The leader shares in the losses of their own herd');
   console.log('livestock: harvest, winter decision, chronicle and save/load passed');
 }
 
