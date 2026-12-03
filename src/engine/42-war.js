@@ -87,7 +87,7 @@ function parley(S, A, B, LA, best, av) {
 }
 function warband(S, A) {
   const L = S._a.get(A.leader), n = A.members.length;
-  const able = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && m.age >= 17 && m.energy > 0.3);
+  const able = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && !unfree(m) && m.age >= 17 && m.energy > 0.3);
   able.sort((a, b) => (b.job === 'guard') - (a.job === 'guard') || fightPow(b, A) - fightPow(a, A));
   return able.filter(m => m !== L || n < 8).slice(0, Math.max(3, Math.min(Math.round(n * 0.45), 4 + Math.round(n * 0.25))));
 }
@@ -138,6 +138,7 @@ function battle(S, w, A, B, band) {
     if (B.houses.length > 1 && rnd(S) < (rout ? 0.7 : 0.3)) { const hh = B.houses.pop(); burnt = 1; B.burnedAt = S.tick; S.ruins.push({ name: B.name, t: S.tick, x: hh.x, y: hh.y, houses: [{ ...hh, ruined: true, rotted: false, ruinT: S.tick, ruin: 'burnt' }], fields: [], cause: 'burnt' }); }
     B.raided = S.tick; if (LB) B.legit = Math.max(0.2, B.legit - 0.2);
     orchardsCut(S, A, B); // Л4: the winners may cut an orchard down
+    hoardLoot(S, A, B); // Б6: the beaten lord's treasure
     let annexed = 0;
     if (S.own) { const bc = []; for (let c = 0; c < S.own.length; c++) if (S.own[c] === B.id) bc.push(c); bc.sort((p, q) => Math.hypot((p % N) * CS - A.home.x, Math.floor(p / N) * CS - A.home.y) - Math.hypot((q % N) * CS - A.home.x, Math.floor(q / N) * CS - A.home.y)); const nn = Math.min(10, Math.floor(bc.length / 4)); for (let i = 0; i < nn; i++) { if (S.occ[bc[i]]) continue; S.own[bc[i]] = A.id; annexed++; } }
     A.warsWon++; B.warsLost++; B.trauma++;
@@ -174,6 +175,7 @@ function battle(S, w, A, B, band) {
   const killedL = deadB.find(m => m.id === B.leader) || deadA.find(m => m.id === A.leader);
   if (killedL) for (const o of S.agents) if (o.feud && !o.feud.done && o.feud.L === killedL.id && band.concat(defenders).includes(o)) revengeDone(S, o, `В битве гибнет ${killedL.name}, тот, кто вёл врагов`);
   for (const m of deadA.concat(deadB)) removeAgent(S, m, 'war');
+  if (win && !A.dead && !B.dead) takeCaptives(S, A, B, rout, bev.id); // Б6: the raiders lead captives away
   if (conquer && !A.dead && !B.dead) {
     B.lord = A.id; B.tribRate = 0.02; S.stats.conquests++; // about a fifth of the store a year, not the store itself
     if (A.faith && B.faith !== A.faith && rnd(S) < 0.4) villageConvert(S, B, A.faith);
@@ -191,6 +193,7 @@ function tribute(S, g) {
   // Б6: a castle takes more
   const rate = Math.min(g.tribRate || 0.02, fortOf(lord, 'castle') ? 0.026 : 0.02), f = g.treasury * rate, t = (g.tools || 0) * rate * 0.8;
   g.treasury -= f; g.tools -= t; lord.treasury += f; lord.tools += t;
+  fortHoard(S, lord, f); // Б6: part of the tribute is kept as the lord's treasure
   const LL = S._a.get(lord.leader), LG = S._a.get(g.leader);
   if (LL) LL.status += 0.3;
   for (const id of g.members) { const m = S._a.get(id); if (m && m.id !== g.leader) m.res = clamp(m.res + 0.03, 0, 1); }

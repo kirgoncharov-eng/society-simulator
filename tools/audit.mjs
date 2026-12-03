@@ -203,7 +203,7 @@ async function main() {
   const start = { byH: {}, siteBy: {} };
   const fzT = { sy: {}, my: {}, vy: {}, pr: {}, adults: 0, minor: 0 };
   const forestT = { at0: [], at40: [], at80: [], trips: 0, distance: 0, short: 0, felled: 0, fuel: 0, timber: 0, wattleHomes: 0, timberGone: [] };
-  const woodT = {}, millT = {}, wayT = {}, fortT = {}, plantT = {}, meetT = {}, holyT = {}, holyE = { forms: {}, byMode: {}, mon: { skete: 0, monastery: 0 }, monZeal: {}, monks: 0, vowed: 0 }; let waysEnd = 0, fuelShort = 0;
+  const woodT = {}, millT = {}, wayT = {}, fortT = {}, plantT = {}, meetT = {}, capT = {}, holyT = {}, holyE = { forms: {}, byMode: {}, mon: { skete: 0, monastery: 0 }, monZeal: {}, monks: 0, vowed: 0 }; let waysEnd = 0, fuelShort = 0;
   const planT = { end: {}, first: {}, changes: 0, zone: {}, kin: [0, 0], blind: [0, 0] };
   const herdT = { adults: 0, owners: 0, total: 0, top: 0, st: {} };
   const beerT = { grain: 0, stock: 0, brews: 0, brewerW: [], midW: [], st: {} };
@@ -240,6 +240,7 @@ async function main() {
     for (const k in st.forts || {}) fortT[k] = (fortT[k] || 0) + st.forts[k];
     for (const k in st.plant || {}) plantT[k] = (plantT[k] || 0) + st.plant[k]; fuelShort += st.fuelShortMonths || 0;
     for (const k in st.meet || {}) meetT[k] = (meetT[k] || 0) + st.meet[k];
+    for (const k in st.captives || {}) capT[k] = (capT[k] || 0) + st.captives[k];
     for (const k in st.holy || {}) if (typeof st.holy[k] === 'number') holyT[k] = (holyT[k] || 0) + st.holy[k];
     { const h = island.holy; for (const o of ['forms', 'byMode', 'mon', 'monZeal']) for (const k in h[o]) holyE[o][k] = (holyE[o][k] || 0) + h[o][k]; holyE.monks += h.monks; holyE.vowed += h.vowed;
       for (const z in (st.holy || {}).sketeZeal || {}) holyT['zeal:' + z] = (holyT['zeal:' + z] || 0) + st.holy.sketeZeal[z]; }
@@ -327,7 +328,8 @@ async function main() {
         Object.assign(rec, { yardKinds: Object.fromEntries(['hut', 'house', 'long', 'hall'].map(k => [k, Y.houses ? +((Y.kinds[k] || 0) / Y.houses * 100).toFixed(1) : 0])), yardRebuilt: Y.houses ? +(Y.gen1 / Y.houses * 100).toFixed(1) : 0, yardInParent: Y.houses ? +(Y.inYard / Y.houses * 100).toFixed(1) : 0 }); }
       { const q = k => ((meetT[k] || 0) / W).toFixed(1);
         console.log(`meeting (Б5): per island baths ${q('baths')}, assembly grounds ${q('things')} (overgrown under a tyrant ${q('overgrown')}), people's assemblies ${q('peopleThings')}, fairs ${q('fairs')} (held ${q('fairsHeld')}, matches made at a fair ${q('fairMarriages')}), games ${q('games')} (champions married within the year ${q('championWed')})`);
-        Object.assign(rec, { baths: +q('baths'), things: +q('things'), fairsHeld: +q('fairsHeld'), fairMarriages: +q('fairMarriages') }); }
+        console.log(`inns (Б5): per island built ${q('inns')}, taken up again ${q('innsReopened')}, nights paid by merchants ${q('innGuests')} (paid ${q('innPaid')})`);
+        Object.assign(rec, { inns: +q('inns'), innGuests: +q('innGuests'), baths: +q('baths'), things: +q('things'), fairsHeld: +q('fairsHeld'), fairMarriages: +q('fairMarriages') }); }
       { const h = k => ((holyT[k] || 0) / W).toFixed(1), E = holyE, li = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ') || '—';
         console.log(`faith and buildings (Б7): shrines at the end by form ${li(E.forms)}; by the faith's way (mode:form) ${li(E.byMode)}; per island temples ${h('temple')}, priests' houses ${h('priestHouses')}, chapels by pilgrim ways ${h('chapels')}, hostels ${h('hostels')} (pilgrims lodged ${h('hostelGuests')})`);
         console.log(`faith and buildings (Б7): per island sketes founded ${h('sketes')} (by the faith's zeal: warm ${h('zeal:warm')}, zealous ${h('zeal:zealous')}, fanatic ${h('zeal:fanatic')}), became monasteries ${h('monasteries')}; at the end sketes ${E.mon.skete}, monasteries ${E.mon.monastery} (faith ${li(E.monZeal)}), people in them ${E.monks}, under a vow ${E.vowed}; came to take vows ${h('recruits')}, released from the vow ${h('renounced')}; alms ${h('alms')}, tithe ${h('tithe')}`);
@@ -336,6 +338,8 @@ async function main() {
         console.log(`plantings (Л4): per island coppice plots ${p('coppiceCells')} (cut in turn ${p('coppiceCuts')} times, firewood ${p('coppiceFuel')}), orchards planted ${p('orchards')} (harvests ${p('orchardHarvest')}, cut down in war ${p('orchardsCut')}, grown old ${p('orchardsOld')}), hedges ${p('hedges')} (brushwood ${p('hedgeFuel')}), memorial trees ${p('trees')}; village-months short of firewood ${(fuelShort / W).toFixed(0)}`);
         Object.assign(rec, { coppice: +p('coppiceCells'), coppiceFuel: +p('coppiceFuel'), orchards: +p('orchards'), hedges: +p('hedges'), fuelShortMonths: +(fuelShort / W).toFixed(0) }); }
       { const f = k => ((fortT[k] || 0) / W).toFixed(1);
+        console.log(`tribute treasury (Б6): per island kept as treasure ${f('hoarded')}, gifts to the retinue ${f('gifts')} times (given ${f('giftsGiven')}), stingy years ${f('stingy')}; carried off by a victor ${f('hoardLooted')}, seized in a coup ${f('hoardSeized')}`);
+        { const c = k => ((capT[k] || 0) / W).toFixed(1); console.log(`captives (Б6): per island taken ${c('taken')}, ransomed ${c('ransomed')} (paid ${c('ransomPaid')}), made thralls ${c('thralls')}, freed ${c('freed')}, escaped ${c('escaped')}; pits dug ${c('pits')}`); Object.assign(rec, { captives: +c('taken'), ransomed: +c('ransomed'), thralls: +c('thralls') }); }
         console.log(`forts (Б6): per island watchtowers ${f('tower')}, ramparts ${f('rampart')}, hillforts ${f('hillfort')}, castles ${f('castle')} (months of corvée ${f('corveeMonths')}, stormed or burnt ${f('stormed')}); lost battles where a hillfort sheltered the village ${f('refuge')}`);
         Object.assign(rec, { towers: +f('tower'), hillforts: +f('hillfort'), castles: +f('castle'), castlesStormed: +f('stormed') }); }
       { const w = k => ((wayT[k] || 0) / W).toFixed(1);
@@ -348,7 +352,8 @@ async function main() {
       { const w = k => ((woodT[k] || 0) / W).toFixed(1);
         console.log(`woodland (Л2): per island fields cleared from the forest ${w('clear')} (slash-and-burn ${w('burn')}, grubbing ${w('grub')}), owned by the clearer ${w('assart')}; fires from a burn ${w('fires')} (forest plots burnt ${w('fireCells')}, houses ${w('fireHouses')})`);
         console.log(`woodland (Л3): per island common bans ${w('banCommon')}, lords' forests ${w('banLord')}, lifted ${w('banLifted')}; poaching ${w('poach')} (caught ${w('caught')}); sacred groves ${w('groves')} (felled ${w('groveCut')}); cutting across the border ${w('trespass')} (seen ${w('trespassSeen')}); families gone for the forest ${w('leftForWood')}`);
-        Object.assign(rec, { cleared: +w('clear'), slashBurn: +w('burn'), forestFires: +w('fires'), banCommon: +w('banCommon'), banLord: +w('banLord'), poach: +w('poach'), leftForWood: +w('leftForWood') }); }
+        console.log(`woodland (Л3): per island rights to cut bought ${w('rights')} (paid ${w('rightsPaid')}, to a lord ${w('rightsLord')})`);
+        Object.assign(rec, { cutRights: +w('rights'), cleared: +w('clear'), slashBurn: +w('burn'), forestFires: +w('fires'), banCommon: +w('banCommon'), banLord: +w('banLord'), poach: +w('poach'), leftForWood: +w('leftForWood') }); }
       { const P = planT, all = o => Object.values(o).reduce((s, x) => s + x, 0), sh = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${percent(v, all(o))}`).join(', '), zd = k => P.zone[k] ? `${k} ${(P.zone[k][1] / P.zone[k][0]).toFixed(0)} (${P.zone[k][0]})` : '';
         console.log(`plans (Б8): villages at the end ${sh(P.end)}; first plans ${sh(P.first)}; plans changed ${(P.changes / W).toFixed(1)} per island`);
         console.log(`quarters (Б8): steps from the middle by quarter ${['center', 'kin', 'people', 'shore', 'any', 'edge'].map(zd).filter(Boolean).join(', ')}; a family settles ${P.kin[1] ? (P.kin[0] / P.kin[1]).toFixed(0) : '-'} steps from its kin against ${P.blind[1] ? (P.blind[0] / P.blind[1]).toFixed(0) : '-'} for a place picked blindly`);
