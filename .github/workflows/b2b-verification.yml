@@ -27,7 +27,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           export SOCIETY_ISLAND_OFFSET=$((24 + SHARD * 6))
-          mkdir -p .audit
+          mkdir -p audit-results
           sed '/^if (isMainThread) await main();$/d' tools/audit.mjs > tools/.b2b-audit.mjs
           cat > tools/.b2b-worker.mjs <<'JS'
           import { writeFileSync } from 'node:fs';
@@ -35,7 +35,7 @@ jobs:
           import { runIsland } from './.b2b-audit.mjs';
           const offset = +process.env.SOCIETY_ISLAND_OFFSET;
           await runIslands(new URL('./.b2b-audit.mjs', import.meta.url).href, runIsland, 6, 80, (island, i) => {
-            writeFileSync('.audit/' + (offset + i) + '.json', JSON.stringify(island));
+            writeFileSync('audit-results/' + (offset + i) + '.json', JSON.stringify(island));
             console.log('completed seed', island.history.seed);
           });
           JS
@@ -43,7 +43,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.model.name }}-${{ matrix.shard }}
-          path: .audit/*.json
+          path: audit-results/*.json
           if-no-files-found: error
   collect:
     runs-on: ubuntu-latest
