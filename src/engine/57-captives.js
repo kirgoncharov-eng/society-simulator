@@ -40,7 +40,7 @@ function captivesMonth(S, g) {
         delete a.captive; join(S, a, home, home.leader);
         const k = key(g.id, home.id); if (S.hostility[k]) S.hostility[k] *= 0.85;
         const ev = note(S, 'law', `«${home.name}» выкупает из плена ${nameCase(a, 'accusative')}`, g.home.x, g.home.y, home.hue, { why: sent([`за ${RANSOM} ${pl(RANSOM, 'меру', 'меры', 'мер')} зерна`, kin ? 'родня собрала выкуп' : 'деревня выкупает своих', 'вражда немного остывает']), who: [a.id], gs: [g.id, home.id], causes: cp.ev ? [cp.ev] : undefined });
-        bio(S, a, 'move', `Выкуплен${fem(a, '', 'а')} из плена и возвращается в «${home.name}»`, ev);
+        bio(S, a, 'move', `Выкуплен${fem(a, '', 'а')} из плена и возвращается в «${home.name}»`, ev.id);
         continue;
       }
       if (home && rnd(S) < 0.01) { C.escaped++; delete a.captive; join(S, a, home, home.leader); bio(S, a, 'move', `Бежит из плена домой в «${home.name}»`); note(S, 'law', `${a.name} бежит из плена в «${g.name}» домой`, a.x, a.y, home.hue, { who: [a.id], gs: [g.id, home.id] }); continue; }
@@ -48,7 +48,7 @@ function captivesMonth(S, g) {
       if (S.tick - cp.t >= 360) {
         a.thrall = { by: g.id, from: cp.from, fromName: cp.fromName, t: S.tick }; delete a.captive; C.thralls++;
         const ev = note(S, 'law', `${a.name} из «${cp.fromName}» остаётся в «${g.name}» рабом`, g.home.x, g.home.y, g.hue, { why: sent(['за год никто не выкупил', 'теперь работает на чужих и голоса не имеет']), who: [a.id], gs: [g.id], causes: cp.ev ? [cp.ev] : undefined });
-        bio(S, a, 'law', `Никто не выкупил: ${fem(a, 'становится рабом', 'становится рабыней')} в «${g.name}»`, ev);
+        bio(S, a, 'law', `Никто не выкупил: ${fem(a, 'становится рабом', 'становится рабыней')} в «${g.name}»`, ev.id);
       }
       continue;
     }
@@ -60,7 +60,7 @@ function captivesMonth(S, g) {
     if ((L && L.coop > 0.6 && rnd(S) < 0.1) || S.tick - th.t > 360 * THRALL_FREE) {
       delete a.thrall; C.freed++;
       const ev = note(S, 'law', `${L ? `${L.name} ${fem(L, 'отпускает', 'отпускает')}` : `«${g.name}» отпускает`} на волю ${nameCase(a, 'accusative')}`, a.x, a.y, g.hue, { why: S.tick - th.t > 360 * THRALL_FREE ? `${a.name} прожил${fem(a, '', 'а')} в «${g.name}» ${THRALL_FREE} лет и стал${fem(a, '', 'а')} своим` : `${L ? L.name : 'вождь'} ${fem(L || a, 'добр', 'добра')} к людям`, who: [a.id], gs: [g.id] });
-      bio(S, a, 'law', `Отпущен${fem(a, '', 'а')} на волю в «${g.name}»`, ev); continue;
+      bio(S, a, 'law', `Отпущен${fem(a, '', 'а')} на волю в «${g.name}»`, ev.id); continue;
     }
     // a thrall without a family here may run home
     if (home && !a.spouse && Math.hypot(home.home.x - g.home.x, home.home.y - g.home.y) < 500 && rnd(S) < 0.05) {
