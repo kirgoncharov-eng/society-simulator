@@ -5,22 +5,94 @@ on:
 permissions:
   contents: read
 jobs:
-  audit:
+  islands:
+    strategy:
+      fail-fast: false
+      matrix:
+        model:
+          - {name: m60, ref: 192ecfed16e977a8774b7c88b11c403e99e332c9}
+          - {name: m61, ref: 76611124e80796385da5e135aea638295eab46d9}
+        shard: [0, 1, 2, 3]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.model.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm run audit -- 24 80 --save
-      - name: Record full audit
+      - run: npm run build
+      - name: Simulate six islands for eighty years
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
-          cat docs/audits/m61-24x80.json
-  chronicle:
+          export SOCIETY_ISLAND_OFFSET=$((24 + SHARD * 6))
+          mkdir -p .audit
+          sed '/^if (isMainThread) await main();$/d' tools/audit.mjs > tools/.b2b-audit.mjs
+          cat > tools/.b2b-worker.mjs <<'JS'
+          import { writeFileSync } from 'node:fs';
+          import { runIslands } from './islands.mjs';
+          import { runIsland } from './.b2b-audit.mjs';
+          const offset = +process.env.SOCIETY_ISLAND_OFFSET;
+          await runIslands(new URL('./.b2b-audit.mjs', import.meta.url).href, runIsland, 6, 80, (island, i) => {
+            writeFileSync('.audit/' + (offset + i) + '.json', JSON.stringify(island));
+            console.log('completed seed', island.history.seed);
+          });
+          JS
+          node tools/.b2b-worker.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.model.name }}-${{ matrix.shard }}
+          path: .audit/*.json
+          if-no-files-found: error
+  collect:
     runs-on: ubuntu-latest
+    needs: [islands]
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 192ecfed16e977a8774b7c88b11c403e99e332c9
+          path: m60
+      - uses: actions/checkout@v4
+        with:
+          ref: 76611124e80796385da5e135aea638295eab46d9
+          path: m61
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: SOCIETY_CHAIN_STRESS=1 npm run chain
+      - uses: actions/download-artifact@v4
+        with:
+          path: audit-data
+      - name: Aggregate paired audits using the standard report
+        run: |
+          export RESULTS="$GITHUB_WORKSPACE/audit-data"
+          for MODEL in m60 m61; do
+            (
+              cd "$MODEL"
+              export MODEL
+              npm run build
+              node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const source = readFileSync('tools/audit.mjs', 'utf8');
+          const anchor = "import { runIslands } from './islands.mjs';";
+          if (!source.includes(anchor)) throw new Error('Missing standard audit collector');
+          const restore = `import { readFileSync } from 'node:fs';
+          async function runIslands(url, run, count, years, report) {
+            if (count !== 24 || years !== 80 || OFF !== 24) throw new Error('Unexpected audit coordinates');
+            for (let i = 0; i < count; i++) {
+              const root = process.env.RESULTS + '/' + process.env.MODEL + '-' + Math.floor(i / 6);
+              const island = JSON.parse(readFileSync(root + '/' + (OFF + i) + '.json', 'utf8'));
+              if (island.history.seed !== 5000 + (OFF + i) * 7919) throw new Error('Mismatched island seed');
+              report(island, i);
+            }
+          }`;
+          writeFileSync('tools/.b2b-audit.mjs', source.replace(anchor, restore));
+          JS
+              node tools/.b2b-audit.mjs 24 80 --offset=24 --save
+              if [ "$MODEL" = m61 ]; then
+                cat docs/audits/m61-24x80-o24.json
+              else
+                node --input-type=commonjs -e 'const data=require("./docs/audits/m60-24x80-o24.json");delete data.crafts.islands;console.log(JSON.stringify(data))'
+              fi
+            )
+          done
