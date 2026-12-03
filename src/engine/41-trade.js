@@ -1,17 +1,24 @@
-const GOODS = ['food', 'wood', 'stone', 'tools'];
-const BASE = { food: 1, wood: 1.5, stone: 2.5, tools: 6 };
-const GNAME = { food: 'еды', wood: 'брёвен', stone: 'камня', tools: 'орудий' };
-const GNOM = { food: 'еда', wood: 'брёвна', stone: 'камень', tools: 'орудия' }, GACC = { food: 'еду', wood: 'брёвна', stone: 'камень', tools: 'орудия' };
-const GPRO = { food: 'её', wood: 'их', stone: 'его', tools: 'их' }, GNEED = { food: 'нужна', wood: 'нужны', stone: 'нужен', tools: 'нужны' };
-const QF = { food: ['меру еды', 'меры еды', 'мер еды'], wood: ['бревно', 'бревна', 'брёвен'], stone: ['глыбу камня', 'глыбы камня', 'глыб камня'], tools: ['орудие', 'орудия', 'орудий'] };
+// Б4б: iron (blooms for a smith), iron tools, salt and pots are goods too
+const GOODS = ['food', 'wood', 'stone', 'tools', 'iron', 'ironTools', 'salt', 'pots'];
+const BASE = { food: 1, wood: 1.5, stone: 2.5, tools: 6, iron: 8, ironTools: 10, salt: 3, pots: 1.5 };
+const GNAME = { food: 'еды', wood: 'брёвен', stone: 'камня', tools: 'орудий', iron: 'железа', ironTools: 'железных орудий', salt: 'соли', pots: 'горшков' };
+const GNOM = { food: 'еда', wood: 'брёвна', stone: 'камень', tools: 'орудия', iron: 'железо', ironTools: 'железные орудия', salt: 'соль', pots: 'горшки' }, GACC = { food: 'еду', wood: 'брёвна', stone: 'камень', tools: 'орудия', iron: 'железо', ironTools: 'железные орудия', salt: 'соль', pots: 'горшки' };
+const GPRO = { food: 'её', wood: 'их', stone: 'его', tools: 'их', iron: 'его', ironTools: 'их', salt: 'её', pots: 'их' }, GNEED = { food: 'нужна', wood: 'нужны', stone: 'нужен', tools: 'нужны', iron: 'нужно', ironTools: 'нужны', salt: 'нужна', pots: 'нужны' };
+const QF = { food: ['меру еды', 'меры еды', 'мер еды'], wood: ['бревно', 'бревна', 'брёвен'], stone: ['глыбу камня', 'глыбы камня', 'глыб камня'], tools: ['орудие', 'орудия', 'орудий'], iron: ['крицу железа', 'крицы железа', 'криц железа'], ironTools: ['железное орудие', 'железных орудия', 'железных орудий'], salt: ['меру соли', 'меры соли', 'мер соли'], pots: ['горшок', 'горшка', 'горшков'] };
+const ONE = { food: 'мера еды', wood: 'бревно', stone: 'камень', tools: 'орудие', iron: 'крица железа', ironTools: 'железное орудие', salt: 'мера соли', pots: 'горшок' };
+const PER = { food: 'еды', wood: 'бревна', stone: 'камня', tools: 'орудия', iron: 'крицы', ironTools: 'железного орудия', salt: 'соли', pots: 'горшка' };
 const qty = (q, k) => { const n = Math.max(1, Math.round(q)); return `${n} ${pl(n, ...QF[k])}`; };
-const stockOf = (g, k) => k === 'food' ? g.treasury : k === 'tools' ? stoneToolsOf(g) : (g[k] || 0);
-const addStock = (g, k, q) => { if (k === 'food') g.treasury += q; else g[k] = (g[k] || 0) + q; };
+const stockOf = (g, k) => k === 'food' ? g.treasury : k === 'tools' ? stoneToolsOf(g) : k === 'ironTools' ? ironToolsOf(g) : (g[k] || 0);
+const addStock = (g, k, q) => { if (k === 'food') g.treasury += q; else if (k === 'ironTools') { g.ironTools = ironToolsOf(g) + q; g.tools = (g.tools || 0) + q; } else g[k] = (g[k] || 0) + q; };
 function needOf(g, k) {
   const n = g.members.length;
   if (k === 'food') return n * 6;
   if (k === 'wood') return 8 + Math.max(0, Math.ceil(n / 4) - g.houses.length) * 6 + (g.granary ? 0 : 8) + (g.workshop ? 6 : 0);
   if (k === 'stone') return g.workshop ? 8 : n >= 5 ? 6 : 0;
+  if (k === 'iron') return craftBuilding(g, 'smithy') ? Math.max(2, n * 0.3) : 0;
+  if (k === 'ironTools') return n * 0.65;
+  if (k === 'salt') return n * ((g.freshFood || 0) > 0 || g.landing || (g.goats || 0) > n / 4 ? 0.5 : 0.2);
+  if (k === 'pots') return n * 0.65;
   return n * 0.6;
 }
 const valueOf = (g, k) => BASE[k] * clamp((needOf(g, k) + 1) / (stockOf(g, k) + 1), 0.25, 4);
@@ -114,9 +121,10 @@ function caravans(S) {
           break;
         }
       }
-      const P = S.price; P[c.x] = P[c.x] * 0.85 + c.px * 0.15; P[c.y] = P[c.y] * 0.85 + pyNow * 0.15;
+      const P = S.price; P[c.x] = (P[c.x] ?? BASE[c.x]) * 0.85 + c.px * 0.15; P[c.y] = (P[c.y] ?? BASE[c.y]) * 0.85 + pyNow * 0.15;
+      ironTrade(S, A, B, c, a); // Б4б: who earns from iron, salt and pots; who comes to depend on whom
       const r = S.routes[k];
-      const ratio = `1 ${c.y === 'tools' ? 'орудие' : c.y === 'stone' ? 'камень' : c.y === 'wood' ? 'бревно' : 'мера еды'} = ${(pyNow / c.px).toFixed(1)} ${c.x === 'tools' ? 'орудия' : c.x === 'stone' ? 'камня' : c.x === 'wood' ? 'бревна' : 'еды'}`;
+      const ratio = `1 ${ONE[c.y]} = ${(pyNow / c.px).toFixed(1)} ${PER[c.x]}`;
       if (!r) {
         S.routes[k] = { a: A.id, b: B.id, n: 1, t: S.tick, x1: A.home.x, y1: A.home.y, x2: B.home.x, y2: B.home.y };
         const first = !S.firstTrade; S.firstTrade = true;

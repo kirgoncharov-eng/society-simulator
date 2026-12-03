@@ -21,6 +21,7 @@ function wayName(S, w) {
   const ends = w.kind === 'pilgrim' ? `из «${w.aName}» к ${P ? P.name : 'святому месту'}` : `«${w.aName}» — «${w.bName}»`;
   if (w.robbers >= 3) return `Разбойничья тропа (${ends})`;
   if (w.paved) return `Господская дорога ${ends}`;
+  if (w.ware) return `${w.ware === 'salt' ? 'Соляной' : 'Железный'} путь ${ends}`; // Б4б
   if (w.place) return `${w.kind === 'pilgrim' ? 'Тропа' : 'Дорога'} через ${placeAcc(w.place)}`;
   return `${WAY_KIND[w.kind][0].toUpperCase()}${WAY_KIND[w.kind].slice(1)} ${ends}`;
 }
@@ -40,7 +41,7 @@ function waysYear(S) {
   for (const k in S.routes || {}) {
     const r = S.routes[k]; if (r.n < 3) continue;
     const A = S._g.get(r.a), B = S._g.get(r.b); if (!A || !B || A.dead || B.dead || !A.home || !B.home) continue;
-    const w = ensureWay(S, 'trade', A, B.id, B.name, A.home.x, A.home.y, B.home.x, B.home.y); if (w) w.uses = r.n;
+    const w = ensureWay(S, 'trade', A, B.id, B.name, A.home.x, A.home.y, B.home.x, B.home.y); if (w) { w.uses = r.n; ironWay(S, w, r); } // Б4б: salt and iron roads
   }
   // pilgrim paths: a village that has sent pilgrims to a holy place at least twice
   for (const k in S.pilgrimFlow || {}) {
@@ -114,5 +115,5 @@ function waysMonth(S) {
 }
 // for the observer and the map
 function wayView(S) {
-  return (S.ways || []).map(w => ({ id: w.id, kind: w.kind, word: WAY_KIND[w.kind], name: w.name, a: w.a, b: w.b, born: w.born, uses: w.uses, place: w.place, paved: w.paved, robbers: w.robbers, trails: w.trails, pts: wayPts(w) }));
+  return (S.ways || []).map(w => ({ id: w.id, kind: w.kind, word: WAY_KIND[w.kind], name: w.name, a: w.a, b: w.b, born: w.born, uses: w.uses, place: w.place, ware: w.ware || null, paved: w.paved, robbers: w.robbers, trails: w.trails, pts: wayPts(w) }));
 }
