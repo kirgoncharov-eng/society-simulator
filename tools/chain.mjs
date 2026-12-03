@@ -45,6 +45,7 @@ function noDangling(S, where) {
   checkCraftFirst(S.craftFirst, 'island crafts');
   for (const g of S.groups) {
     checkCraftFirst(g.craftFirst, `crafts of «${g.name}»`);
+    for (const id of Object.values(g.hayEvents || {})) check(id, `hay and livestock of «${g.name}»`);
     for (const b of g.builds || []) if (b.state !== 'ruin') check(b.craftEvent, `craft building of «${g.name}»`);
   }
   // К1: every memory, forgotten memory and named place opens its event

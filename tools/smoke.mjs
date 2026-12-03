@@ -79,6 +79,31 @@ const SIM = require('../dist/sim.cjs');
   assert.equal(SIM.serialize(restored), SIM.serialize(S), 'Reload changed construction of the wattle house');
 }
 
+// One harvest, one village: only the stored hay changes the winter decision.
+{
+  const S = SIM.newWorld(5000, {}, { settlers: 'colonists', climate: 'temperate' });
+  for (let day = 0; day < 302; day++) SIM.step(S);
+  const village = S.groups.find(g => g.home && g.hayEvents?.hay && g.hay >= SIM.livestockView(S, g).winterHay);
+  assert.ok(village, 'A village should cut, dry and carry enough hay in its first summer');
+  const snapshot = SIM.serialize(S), loaded = SIM.restore(snapshot), shortage = SIM.restore(snapshot);
+  const before = SIM.livestockView(S, village);
+  assert.deepEqual(SIM.livestockView(loaded, loaded._g.get(village.id)), before);
+  assert.ok(SIM.eventById(S, before.events.hay).causes.includes(before.events.mow));
+  shortage._g.get(village.id).hay = 0;
+  for (let day = 0; day < 96; day++) {
+    SIM.step(S);
+    SIM.step(loaded);
+    SIM.step(shortage);
+  }
+  assert.equal(SIM.serialize(loaded), SIM.serialize(S), 'Reload changed harvest or overwintering');
+  const full = SIM.livestockView(S, S._g.get(village.id));
+  const short = SIM.livestockView(shortage, shortage._g.get(village.id));
+  assert.equal(full.events.cull, undefined);
+  assert.ok(short.events.cull && SIM.eventById(shortage, short.events.cull).causes.includes(before.events.hay));
+  assert.ok(short.animals.cow < full.animals.cow, 'A shortage of fodder should reduce survival');
+  console.log('livestock: harvest, winter decision, chronicle and save/load passed');
+}
+
 // One controlled coast exercises five plans without choosing a village's social rules.
 {
   const S = SIM.newWorld(5000);
