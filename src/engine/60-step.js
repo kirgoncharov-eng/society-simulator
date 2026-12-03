@@ -82,7 +82,11 @@ function move(S, plans) {
       else if (a.job === 'craft') p = g.workshop || g.home;
       else if (a.job === 'pray' && g.shrine) p = g.shrine;
       else if (a.job === 'fish' && g.landing && !storm) p = { x: g.landing.x + ((a.id * 7) % 9) - 4, y: g.landing.y + ((a.id * 3) % 9) - 4 };
-      else if (a.job === 'herd' && g.pasture) p = { x: g.pasture.x + Math.cos(tick / 90 + a.id) * 22, y: g.pasture.y + Math.sin(tick / 90 + a.id) * 22 };
+      else if (a.job === 'herd') p = herdTarget(S, g, a);
+      else if (a.job === 'hay') {
+        p = hayTarget(S, g, a);
+        if (!p) { a.job = 'gather'; p = nodeOf(S, g.target); }
+      }
       else if (a.job === 'water' && g.wsrc) {
         const source = wellForCarrier(S, g, a), target = a.wc ? g.home : source;
         if (within(a.x - target.x, a.y - target.y, 14)) a.wc = !a.wc;
@@ -136,7 +140,7 @@ function move(S, plans) {
     ty = clamp(ty, 6, 994);
     if (!costs[cellAt(tx, ty)] && (wp || cp)) { tx = (wp || cp).x; ty = (wp || cp).y; }
     const trip = wp ? 'war' : cp ? 'caravan' : a.scout ? 'scout' : a.pilgrim && gH?.home ? 'pilgrim' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
-    const home = !trip && gH?.home ? houseOf(gH, a.house) : null;
+    const home = !trip && gH?.home ? (a.job === 'herd' && shepherdCamp(S, gH)) || houseOf(gH, a.house) : null;
     const shelter = !trip && gH?.home && (home && !home.ruined ? home : gH.home);
     planMovement(S, a, tx, ty, trip, shelter, home, light, fordRisk, plans);
   }
@@ -273,16 +277,24 @@ function produce(S) {
       } else if (m.job === 'stone') {
         const c = g.stoneCell;
         if (c !== null && within(m.x - ((c % 50) * 20 + 10), m.y - (Math.floor(c / 50) * 20 + 10), 30)) { load(m, 'stone', 0.07 * e * syn * HAUL); worked = true; }
+      } else if (m.job === 'hay') {
+        worked = hayWork(S, g, m, e * syn);
       } else if (m.job === 'craft') {
         const w = g.workshop || g.home;
         if (w && within(m.x - w.x, m.y - w.y, 26)) {
-          const n0 = g.members.length, want = g.workshop && g.tools < n0 * 0.6 && g.wood >= 1 && g.stone >= 1 ? 'tools' : (g.goats || 0) >= 4 && (g.cloth || 0) < n0 * 0.6 ? 'cloth' : g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n0 * 1.2 ? 'tools' : null;
+          const n0 = g.members.length, wantsCloth = (g.cloth || 0) < n0 * 0.6;
+          const canTool = g.workshop && g.wood >= 1 && g.stone >= 1;
+          const want = canTool && g.tools < n0 * 0.6 ? 'tools' : wantsCloth && g.wool >= 1 ? 'wool'
+            : wantsCloth && (g.goats || 0) >= 4 ? 'cloth' : canTool && g.tools < n0 * 1.2 ? 'tools' : null;
           if (want) {
             g.craftProg = (g.craftProg || 0) + e * syn; worked = true; m.craftKind = want;
             if (g.craftProg >= 25) {
               g.craftProg -= 25; m.made = (m.made || 0) + 2;
               if (want === 'tools') { g.wood -= 1; g.stone -= 1; g.tools += 2; }
-              else { g.cloth = (g.cloth || 0) + 2; }
+              else {
+                if (want === 'wool') g.wool -= 1;
+                g.cloth = (g.cloth || 0) + 2;
+              }
             }
           }
         }

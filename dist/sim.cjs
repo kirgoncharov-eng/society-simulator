@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm61', date: '2026-12-03', note: 'хозяева кузниц и солеварен, торговля железом, солью и горшками, зависимость от чужого железа' };
+const MODEL = { v: 'm62', date: '2026-12-03', note: 'луга, сенокос и зимовка скота; хозяева мастерских и торговля железом, солью и горшками' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -110,6 +110,7 @@ function archiveGC(S) {
     if (g.powerEv) keep.add(g.powerEv);
     for (const h of g.houses) if (h.deathEv) keep.add(h.deathEv);
     for (const id of Object.values(g.craftFirst || {})) if (id) keep.add(id);
+    for (const id of Object.values(g.hayEvents || {})) if (id) keep.add(id);
     for (const b of g.builds || []) if (b.craftEvent && b.state !== 'ruin') keep.add(b.craftEvent);
     for (const id of g.hev || []) keep.add(id);
     for (const m of g.mem || []) keep.add(m.ev);
@@ -357,21 +358,16 @@ function sectorOf(S, x, y) { return ((Math.round((Math.atan2(y - S.isle.y, x - S
 function homeEconomy(S, g, mem) {
   const seas = seasonOf(S.tick, S.climate), dry = S.tick < (S.drought || 0), n = mem.length;
   if (S.tick % 360 === 30 || g.landing === undefined) { const b = beachNear(S, g.home.x, g.home.y, 170); g.landing = b || null; }
-  if (!g.pasture || S.tick % 1800 === 0) { let best = null, bv = -1e9; for (let t = 0; t < 14; t++) { const a = t * 0.45 + g.id, r = 50 + (t % 3) * 25, x = g.home.x + Math.cos(a) * r, y = g.home.y + Math.sin(a) * r, c = cellAt(x, y), tt = S.ter[c]; if (tt !== 'g' && tt !== 'r' && tt !== 'h') continue; if (S.occ[c]) continue; const v = (tt === 'g' ? 2 : 1) - r / 100; if (v > bv) { bv = v; best = { x, y }; } } g.pasture = best; }
-  // gardens behind the houses: women, children and the old tend them
-  if (seas !== 0) { const hh = g.houses.reduce((s, h) => s + (h.ruined ? 0 : h.out && h.out.fence && g.goats ? 1.15 : 1), 0); g.treasury += hh * 0.45 * (dry ? 0.5 : 1); } // Б1: a fence keeps the goats out
-  // goats
-  if (g.goats) {
-    const cap = 6 + Math.round(40 * (g.room === undefined ? 0.5 : g.room)) + (g.pasture ? 6 : 0) + 4 * (g.barns || 0); // Б1: byres and longhouses winter more goats
-    if (seas === 1) g.goats += Math.max(g.goats >= 2 ? 1 : 0, Math.round(g.goats * 0.14 * (g.goats < cap ? 1 : 0.2)));
-    if (g.goats > cap) g.goats -= Math.ceil((g.goats - cap) * 0.15);
-    if (seas !== 0) g.treasury += g.goats * 0.12 * (dry ? 0.6 : 1);
-    // К3: where goat meat is taboo, the herd is spared until real hunger; then the taboo is broken, and that is remembered
-    const taboo = g.cult && g.cult.taboo === 'goat';
-    if (taboo && g.treasury < n * 1.2 && g.treasury >= n * 0.5) { /* the herd is spared */ }
-    else if (g.treasury < n * 1.2 && g.goats > 3) {
-      if (taboo && (!g.tabooBroke || S.tick - g.tabooBroke > 360 * 5)) { g.tabooBroke = S.tick; S.stats.tabooBroken = (S.stats.tabooBroken || 0) + 1; note(S, 'culture', `В «${g.name}» от голода режут коз, хотя козлятину здесь не едят`, g.home.x, g.home.y, g.hue, { gs: [g.id], why: 'запрет держится, пока есть что есть' }); } const k = Math.min(g.goats - 3, Math.ceil(n / 5)); g.goats -= k; animalFoodIn(g, k * 4); g.slaughter = (g.slaughter || 0) + k; }
-  } else if (S.tick - g.founded > 360 && rnd(S) < 0.01) { for (const o of S.groups) if (o !== g && o.goats > 8 && o.home && Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y) < 300 && (S.hostility[key(o.id, g.id)] || 0) < 0.6) { o.goats -= 2; g.goats = 2; break; } }
+  // The gardens behind the houses are tended by women, children and the old.
+  if (seas !== 0) {
+    const hh = g.houses.reduce((sum, h) => sum + (h.ruined ? 0 : h.out?.fence && livestockHeads(g) ? 1.15 : 1), 0);
+    g.treasury += hh * 0.45 * (dry ? 0.5 : 1);
+  }
+  if (!g.goats && S.tick - g.founded > 360 && rnd(S) < 0.01) {
+    const donor = S.groups.find(o => o !== g && o.goats > 8 && o.home && dist(o.home, g.home) < 300 && (S.hostility[key(o.id, g.id)] || 0) < 0.6);
+    if (donor) { donor.goats -= 2; g.goats = 2; }
+  }
+  livestockMonth(S, g, mem, seas);
   // sea fishing from boats
   const fishers = mem.filter(m => m.job === 'fish');
   const seaOpen = S.weather?.seaOpenShare ?? 1;
@@ -450,16 +446,16 @@ const ORIGINS = {
   refugees: { name: 'беглецы от войны', story: 'бегут от войны за морем', size: [8, 12], fem: 0.4, kids: 0.3, food: 4, goats: 0, tools: 1,
     traits: { ambition: 0.1, coop: -0.1, norm: -0.05, skill: 0 }, xp: { guard: 0.6 }, cult: { pride: 'honor', day: 'fallen' },
     prefs: { shore: 0, fert: 0.8, hill: 1.2, far: 1, near: -0.5 }, memory: { tone: 'loss', w: 1.2, what: 'войну за морем, от которой бежали' } },
-  colonists: { name: 'колонисты', story: 'ищут новую землю для своих семей', size: [10, 14], fem: 0.5, kids: 0.8, food: 12, goats: 4, tools: 3,
+  colonists: { name: 'колонисты', story: 'ищут новую землю для своих семей', size: [10, 14], fem: 0.5, kids: 0.8, food: 12, goats: 4, tools: 3, animals: { cow: 2, sheep: 3 },
     traits: { ambition: 0, coop: 0.1, norm: 0.05, skill: 0.08 }, xp: { farm: 0.6, build: 0.4 }, cult: { day: 'founding', names: 'ancestors' },
     prefs: { shore: 0.3, fert: 1.6, hill: 0, far: 0, near: 0 }, memory: { tone: 'pride', w: 1, what: 'переход через море на новую землю' } },
   fishers: { name: 'рыбаки, унесённые штормом', story: 'шторм унёс их лодки от родного берега', size: [6, 9], fem: 0.3, kids: 0.2, food: 5, goats: 0, tools: 1, fboats: 1,
     traits: { ambition: -0.05, coop: 0.05, norm: 0.05, skill: 0 }, xp: { fish: 0.8 }, cult: { burial: 'sea' },
     prefs: { shore: 2, fert: 0.6, hill: 0, far: 0, near: 0.3 }, memory: { tone: 'grief', w: 1, what: 'шторм, что унёс их от родного берега' } },
-  exiles: { name: 'изгнанники за веру', story: 'изгнаны с родины за свою веру', size: [9, 13], fem: 0.5, kids: 0.6, food: 7, goats: 2, tools: 1,
+  exiles: { name: 'изгнанники за веру', story: 'изгнаны с родины за свою веру', size: [9, 13], fem: 0.5, kids: 0.6, food: 7, goats: 2, tools: 1, animals: { sheep: 3 },
     traits: { ambition: -0.1, coop: 0.2, norm: 0.15, skill: 0 }, xp: { pray: 0.5, farm: 0.3 }, cult: { pride: 'peace', names: 'ancestors' }, faith: true,
     prefs: { shore: 0, fert: 1, hill: 0.4, far: 1.2, near: -0.6 }, memory: { tone: 'pride', w: 1.3, what: 'изгнание за веру и переход через море' } },
-  traders: { name: 'торговцы', story: 'торговое судно разбилось у берега', size: [6, 9], fem: 0.35, kids: 0.3, food: 8, goats: 0, tools: 4, cloth: 6,
+  traders: { name: 'торговцы', story: 'торговое судно разбилось у берега', size: [6, 9], fem: 0.35, kids: 0.3, food: 8, goats: 0, tools: 4, cloth: 6, animals: { pig: 2 },
     traits: { ambition: 0.15, coop: 0, norm: -0.1, skill: 0.1 }, xp: { craft: 0.6 }, cult: { names: 'new' },
     prefs: { shore: 1.2, fert: 0.8, hill: 0, far: -0.5, near: 0.8 }, memory: { tone: 'grief', w: 0.9, what: 'гибель торгового судна у берега' } }
 };
@@ -504,6 +500,7 @@ function settleBoat(S, g, band, home, ev) {
   if (!g) return;
   const n = band.length;
   g.treasury = n * o.food; g.goats = o.goats; g.tools = (g.tools || 0) + o.tools * n / 4; if (o.cloth) g.cloth = (g.cloth || 0) + o.cloth; if (o.fboats) g.fboats = (g.fboats || 0) + o.fboats;
+  landedLivestock(S, g, band, o.animals, ev);
   g.origin = home.origin; g.homeland = home.id;
   // the homeland's culture: the first boat from it sets the template, the rest share it
   if (!home.cult) { const c = newCulture(S, g); Object.assign(c, o.cult); c.syl = home.syl; for (const k in o.cult) c.from[k] = { how: 'homeland', from: home.name, t: S.tick }; home.cult = c; }
@@ -1416,7 +1413,7 @@ function trailPurpose(a, trip) {
     case 'fish': return 5;
     case 'water': return 6;
     case 'stone': return 7;
-    case 'herd': return 9;
+    case 'herd': case 'hay': return 9;
     case 'gather': return 10;
     case 'guard': return 11;
     default: return 0;
@@ -1976,6 +1973,7 @@ function finishSite(S, g) {
   if (FORT_WORKS.has(st.kind)) { fortFinish(S, g, st); return; } // Б6
   if (MEET_WORKS.has(st.kind)) { meetFinish(S, g, st); return; } // Б5
   if (CRAFT_WORKS.has(st.kind)) { finishCraftSite(S, g, st); return; } // Б4а
+  if (HERD_WORKS.has(st.kind)) { finishHerdSite(S, g, st); return; } // Б2б
   if (HOLY_WORKS.has(st.kind)) { holyFinish(S, g, st); return; } // Б7
   if (st.kind === 'house') {
     g.houses.push({ ...placedSite(st), built: S.tick, ...(st.plotPlan ? { plotPlan: st.plotPlan } : {}), ...(st.earth ? { earth: true } : {}) });
@@ -2050,10 +2048,10 @@ function nearestHill(S, p, g) {
 function placedSite({ x, y, angle, footprint, entrance, frontage, id, started, materials, approvedBy }) {
   return { x, y, angle, footprint, entrance, frontage, id, started, materials, approvedBy };
 }
-const CARGO_JOB = { food: 'farm', wood: 'wood', fuel: 'wood', stone: 'stone', clay: 'digClay', ore: 'digOre', charWood: 'burnCharcoal' };
-const HAUL = 2.5, CAP = { food: 4, wood: 3, fuel: 4, stone: 2, clay: 2, ore: 3, charWood: 4 };
+const CARGO_JOB = { food: 'farm', wood: 'wood', fuel: 'wood', stone: 'stone', clay: 'digClay', ore: 'digOre', charWood: 'burnCharcoal', hay: 'hay' };
+const HAUL = 2.5, CAP = { food: 4, wood: 3, fuel: 4, stone: 2, clay: 2, ore: 3, charWood: 4, hay: 4 };
 function load(m, k, v) { if (m.lk && m.lk !== k && m.load > 0) return; m.lk = k; m.load = (m.load || 0) + v; if (m.load >= CAP[k]) m.haul = true; }
-function storeOf(g, k) { return k === 'food' && g.granary ? g.granary : k === 'stone' && g.workshop ? g.workshop : k === 'charWood' ? craftBuilding(g, 'charcoal') || g.home : g.home; }
+function storeOf(g, k) { return k === 'food' && g.granary ? g.granary : k === 'stone' && g.workshop ? g.workshop : k === 'charWood' ? craftBuilding(g, 'charcoal') || g.home : k === 'hay' ? hayStore(g) : g.home; }
 function deliver(S) {
   const winter = seasonOf(S.tick, S.climate) === 0;
   for (const a of S.agents) {
@@ -2061,11 +2059,16 @@ function deliver(S) {
     const g = a.group && S._groupsById[a.group];
     if (!g || !g.home) { a.load = 0; a.haul = false; a.lk = null; continue; }
     const st = storeOf(g, a.lk);
-    if (a.haul && within(a.x - st.x, a.y - st.y, 16)) { addStock(g, a.lk, a.load); a.load = 0; a.haul = false; a.lk = null; }
+    if (a.haul && within(a.x - st.x, a.y - st.y, 16)) {
+      addStock(g, a.lk, a.load);
+      if (a.lk === 'hay') hayDelivered(S, g, a, a.load);
+      a.load = 0; a.haul = false; a.lk = null;
+    }
     else if (!a.haul && winter && a.lk === 'food' && a.job !== 'gather') a.haul = true;
     else if (!a.haul && a.job === 'wood' && (a.lk === 'wood' || a.lk === 'fuel') &&
       (a.lk !== (a.firewood ? 'fuel' : 'wood') || (a.lk === 'fuel' ? g.fuelCell : g.woodCell) == null)) a.haul = true;
     else if (!a.haul && (a.lk === 'clay' || a.lk === 'ore' || a.lk === 'charWood') && !craftTarget(S, g, CARGO_JOB[a.lk])) a.haul = true;
+    else if (!a.haul && a.lk === 'hay' && !hayTarget(S, g, a)) a.haul = true;
     else if (!a.haul && a.job !== (a.lk === 'food' && a.job === 'gather' ? 'gather' : CARGO_JOB[a.lk])) a.haul = true;
   }
 }
@@ -2453,6 +2456,8 @@ const BUILD_KINDS = {
   house: { fp: [10, 10], wood: 6, need: 50, life: 35, room: 6, word: 'изба', phases: TIMBER_HOUSE, repair: HOUSE_MEND, owners: ['family'], place: ['road'] },
   long: { fp: [9, 18], wood: 9, need: 80, life: 35, room: 10, word: 'длинный дом', phases: TIMBER_HOUSE, repair: HOUSE_MEND, owners: ['family', 'lineage'], place: ['road'] },
   hall: { fp: [12, 24], wood: 14, need: 120, life: 45, room: 14, word: 'зал', phases: TIMBER_HOUSE, repair: HOUSE_MEND, owners: ['chief', 'lineage', 'family'], place: ['center', 'road'] },
+  haybarn: { fp: [7, 6], wood: 2, need: 11, window: 18, life: 23, word: 'сенник', phases: TIMBER_SHED, repair: PUBLIC_MEND, owners: ['community'], place: ['road'] },
+  shepherdHut: { fp: [5, 5], wood: 2, need: 10, window: 17, life: 16, word: 'пастушья заимка', phases: TIMBER_SHED, repair: PUBLIC_MEND, owners: ['community'], place: ['pasture'] },
   store: { fp: [5, 5], wood: 2, need: 20, word: 'клеть', life: 30, owners: ['family'], place: ['yard'] },
   barn: { fp: [7, 6], wood: 3, need: 25, word: 'хлев', life: 30, owners: ['family'], place: ['yard', 'downwind'] },
   brew: { fp: [7, 6], wood: 3, need: 30, word: 'пивоварня', owners: ['family'], place: ['yard'] },
@@ -2766,6 +2771,7 @@ function placeBy(S, g, kind, focus = g.home) {
       if (downstream) score += Math.min(p.y - g.home.y, 100) - river;
       if (wind) score += (p.x - g.home.x) * wind.x + (p.y - g.home.y) * wind.y;
       if (kind === 'granary') score += Math.min(50, river - 24) - (field ? dist(p, field) * 0.5 : 0);
+      if (kind === 'haybarn') score -= dist(p, focus) * 0.6;
       if (kind === 'workshop') score -= (quarry ? dist(p, quarry) * 0.6 : 0) + Math.max(0, 24 - r) * 2;
       if (kind === 'well') score += wellOk(S, p.x, p.y) * 85 + 2 * (r - dist(p, focus));
       if (kind === 'cemetery') score = (r < 42 ? -500 : -Math.abs(r - 75)) + Math.min(40, street) * 0.8;
@@ -3113,8 +3119,8 @@ function seedTreesNear(stage, c) {
 function grazedForestCells(S) {
   const grazed = new Uint8Array(N * N);
   for (const g of S.groups) {
-    if (!g.pasture || !g.goats) continue;
-    const c = cellAt(g.pasture.x, g.pasture.y), x = c % N, y = Math.floor(c / N), radius = Math.min(4, 1 + Math.floor(g.goats / 8));
+    if (!g.pasture || !grazingNeed(g)) continue;
+    const c = cellAt(g.pasture.x, g.pasture.y), x = c % N, y = Math.floor(c / N), radius = Math.min(4, 1 + Math.floor(grazingNeed(g) / 3));
     for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
       if (dx * dx + dy * dy > radius * radius || x + dx < 0 || x + dx >= N || y + dy < 0 || y + dy >= N) continue;
       grazed[c + dx + dy * N] = 1;
@@ -3243,6 +3249,7 @@ function advanceWeather(S) {
   const rainChance = RAIN_CHANCE[season] * (S.climate === 'south' ? 0.78 : 1);
   const rain = !drought && !storm && !frost && draw < rainChance;
   w.kind = storm ? 'storm' : drought ? 'drought' : frost ? 'frost' : rain ? 'rain' : 'clear';
+  if (season === 2 && !rain && !storm) w.hayDry = (w.hayDry || 0) + 1;
   w.year = year;
   w.stormDays += Number(storm);
   if (frost) w.frostYear = year;
@@ -3278,7 +3285,376 @@ function farmYield(S, field, season, food, effort) {
   const frost = weather?.frostYear === year ? 0.81 : 1;
   return food * (0.85 + 0.55 * field.sown + 0.23 * field.tended) * frost;
 }
-const TITLE = { farm: 'мастер-земледелец', wood: 'мастер-лесоруб', build: 'мастер-строитель', stone: 'каменотёс', craft: 'мастер-ремесленник', gather: 'опытный охотник',
+/* Б2б: summer work on the land supplies winter forage. */
+const LIVESTOCK = {
+  goat: { word: 'козы', feed: 0.38, milk: 0.12, meat: 4, young: 0.34 },
+  sheep: { word: 'овцы', feed: 0.48, milk: 0.05, meat: 5, young: 0.32 },
+  cow: { word: 'коровы', feed: 1.7, milk: 0.6, meat: 20, young: 0.22 },
+  pig: { word: 'свиньи', feed: 0.54, milk: 0, meat: 8, young: 0.85 }
+};
+const STOCK_KINDS = ['sheep', 'cow', 'pig'];
+const GRAZERS = ['goat', 'sheep', 'cow'];
+const HERD_WORKS = new Set(['haybarn', 'shepherdHut']);
+const animalCount = (g, kind) => kind === 'goat' ? g.goats || 0 : g.livestock?.[kind] || 0;
+const grazingNeed = g => (g.goats || 0) * LIVESTOCK.goat.feed + (g.livestock?.sheep || 0) * LIVESTOCK.sheep.feed + (g.livestock?.cow || 0) * LIVESTOCK.cow.feed;
+const livestockHeads = g => (g.goats || 0) + (g.livestock?.sheep || 0) + (g.livestock?.cow || 0) + (g.livestock?.pig || 0);
+const feedDays = S => S.climate === 'north' ? 126 : 90;
+const housedHerd = g => (g.barns || 0) + g.houses.filter(h => !h.ruined && (h.kind === 'long' || h.kind === 'hall')).length;
+const herdBuilding = (g, kind) => g.builds.find(b => b.kind === kind && b.state !== 'ruin');
+const hayBarn = g => herdBuilding(g, 'haybarn');
+const hayStore = g => hayBarn(g) || g.hayStack || g.home;
+function countLivestock(S, key, n = 1) {
+  const stats = S.stats.livestock ||= {};
+  stats[key] = (stats[key] || 0) + n;
+}
+
+// Preserve the goat payments in Б2а. New livestock travels and passes to heirs with its owner.
+function takeAnimalsWith(g, person, sign) {
+  if (!g || !person.livestock) return;
+  const stock = g.livestock ||= {};
+  for (const kind of STOCK_KINDS) if (person.livestock[kind]) {
+    stock[kind] = Math.max(0, (stock[kind] || 0) + sign * person.livestock[kind]);
+  }
+}
+function combineAnimalStores(to, from) {
+  if (from.livestock) {
+    const stock = to.livestock ||= {};
+    for (const kind of STOCK_KINDS) stock[kind] = (stock[kind] || 0) + (from.livestock[kind] || 0);
+    from.livestock = {};
+  }
+  for (const kind of ['hay', 'wool']) if (from[kind]) {
+    to[kind] = (to[kind] || 0) + from[kind];
+    from[kind] = 0;
+  }
+}
+function passLivestock(person, heirs) {
+  if (!person.livestock) return;
+  for (const heir of heirs) {
+    const stock = heir.livestock ||= {};
+    for (const kind of STOCK_KINDS) if (person.livestock[kind]) {
+      stock[kind] = (stock[kind] || 0) + person.livestock[kind] / heirs.length;
+    }
+  }
+  person.livestock = undefined;
+}
+function changeAnimals(S, g, kind, next) {
+  if (kind === 'goat') { g.goats = next; return; }
+  const previous = animalCount(g, kind);
+  const stock = g.livestock ||= {};
+  if (previous > 0) for (const id of g.members) {
+    const person = S._agentsById[id];
+    if (person?.livestock?.[kind]) person.livestock[kind] *= next / previous;
+  }
+  stock[kind] = next;
+}
+function landedLivestock(S, g, band, animals, boat) {
+  if (!animals) return;
+  const owner = band.reduce((a, b) => a.wealth >= b.wealth ? a : b);
+  owner.livestock = { ...animals };
+  takeAnimalsWith(g, owner, 1);
+  const cargo = Object.keys(animals).map(k => LIVESTOCK[k].word).join(', ');
+  note(S, 'herd', `На остров привозят скот: ${cargo}`, boat.x, boat.y, g.hue,
+    { who: [owner.id], gs: [g.id], causes: [cite(S, boat.id)] });
+  for (const kind of Object.keys(animals)) countLivestock(S, `landed_${kind}`, animals[kind]);
+}
+
+function rangeLand(S, g, cell) {
+  const tile = S.ter[cell], owner = S.own?.[cell];
+  return !S.occ[cell] && (!owner || owner === g.id) && 'grfh'.includes(tile);
+}
+function meadowLand(S, g, cell) {
+  return rangeLand(S, g, cell) && 'gr'.includes(S.ter[cell]) &&
+    (S.forest[cell] === FOREST.open || S.forest[cell] === FOREST.meadow);
+}
+function livestockLand(S, g) {
+  const home = g.home, origin = cellAt(home.x, home.y), ix = origin % N, iy = origin / N | 0;
+  const meadows = [], pastures = [];
+  const wantsHay = grazingNeed(g) > 0, claimed = new Set();
+  if (wantsHay) for (const other of S.groups) if (other !== g && !other.dead) {
+    for (const plot of other.meadows || []) if (meadowLand(S, other, plot.cell)) claimed.add(plot.cell);
+  }
+  for (let y = Math.max(0, iy - 9); y <= Math.min(N - 1, iy + 9); y++) {
+    for (let x = Math.max(0, ix - 9); x <= Math.min(N - 1, ix + 9); x++) {
+      const cell = y * N + x;
+      if (!rangeLand(S, g, cell) || claimed.has(cell)) continue;
+      const p = cellCenter(cell), d = dist(p, home), river = riverDist(S, p.x, p.y);
+      if (d < 36 || d > 184 || river < 25) continue;
+      const tile = S.ter[cell], low = 1 - S.relief[cell] / 1000, wet = river < 110 ? 1 : 0;
+      if (wantsHay && d <= 138 && meadowLand(S, g, cell)) {
+        meadows.push({ cell, ...p, score: low * 55 + wet * 22 - d * 0.28, yield: 8 + low * 7 + wet * 3 });
+      }
+      const near = [cell - N, cell - 1, cell + 1, cell + N].filter(c => Math.abs(c % N - x) <= 1 && rangeLand(S, g, c));
+      const grass = near.filter(c => 'gr'.includes(S.ter[c])).length + Number('gr'.includes(tile));
+      const mast = near.filter(c => S.forest[c] === FOREST.mature).length + Number(S.forest[cell] === FOREST.mature);
+      pastures.push({ cell, ...p, grass, mast, d });
+    }
+  }
+  const wanted = Math.min(7, Math.max(1, Math.ceil(grazingNeed(g) * (feedDays(S) / 30) / 8)));
+  meadows.sort((a, b) => b.score - a.score || a.cell - b.cell);
+  g.meadows = [];
+  for (const plot of meadows) {
+    if (g.meadows.length >= wanted) break;
+    if (!reach(S, home.x, home.y, plot.x, plot.y)) continue;
+    const { cell, x, y, yield: crop } = plot;
+    g.meadows.push({ cell, x, y, crop, grass: crop, swath: 0, dryAt: null });
+    claimed.add(cell);
+  }
+  const wantsFar = grazingNeed(g) >= 3.5, pigs = animalCount(g, 'pig');
+  const score = p => 24 * p.grass + (pigs ? 9 : 2) * p.mast - p.d * 0.28;
+  pastures.sort((a, b) => score(b) - score(a) || a.cell - b.cell);
+  const accessible = p => !claimed.has(p.cell) && reach(S, home.x, home.y, p.x, p.y);
+  g.nearPasture = pastures.find(p => p.d < 98 && accessible(p)) || pastures.find(accessible) || null;
+  const hut = herdBuilding(g, 'shepherdHut');
+  g.summerRange = wantsFar ? pastures.find(p => p.d >= 98 && p.grass >= 2 && (!hut || dist(hut, p) <= 24) && accessible(p)) || null : null;
+  g.pigRange = pigs ? pastures.find(p => p.mast >= 2 && accessible(p)) || null : null;
+}
+function openHayPlot(S, g, plot) {
+  return plot && (plot.grass > 0 || plot.swath > 0) && meadowLand(S, g, plot.cell);
+}
+function hayTarget(S, g, worker) {
+  const plots = g.meadows;
+  if (!plots?.length || seasonOf(S.tick, S.climate) !== 2) return null;
+  let waiting = null;
+  for (let i = 0; i < plots.length; i++) {
+    const plot = plots[((worker.haySlot || 0) + i) % plots.length];
+    if (!openHayPlot(S, g, plot)) continue;
+    if (plot.grass > 0 || S.weather.hayDry >= plot.dryAt) return plot;
+    waiting ||= plot;
+  }
+  return waiting;
+}
+function hayWork(S, g, worker, effort) {
+  if (worker.load && worker.lk !== 'hay') return false;
+  const plot = hayTarget(S, g, worker);
+  if (!plot || !within(worker.x - plot.x, worker.y - plot.y, 13)) return false;
+  if (S.weather.kind === 'rain' || S.weather.kind === 'storm') return false;
+  if (plot.grass > 0) {
+    const cut = Math.min(plot.grass, effort * 1.45);
+    if (cut <= 0) return false;
+    plot.grass -= cut;
+    plot.swath += cut * (S.weather.kind === 'drought' ? 0.53 : 0.82);
+    if (!plot.grass) plot.dryAt = S.weather.hayDry + 3;
+    countLivestock(S, 'mown', cut);
+    const events = g.hayEvents ||= {};
+    if (!events.mow) {
+      const ev = note(S, 'herd', `В «${g.name}» выходят косить луг`, plot.x, plot.y, g.hue,
+        { why: 'Траву сушат на солнце, чтобы скоту было чем кормиться зимой.', who: [worker.id], gs: [g.id] });
+      events.mow = cite(S, ev.id);
+    }
+    return true;
+  }
+  if (S.weather.hayDry < plot.dryAt) return false;
+  const amount = Math.min(plot.swath, effort * 1.9, CAP.hay - (worker.load || 0));
+  if (amount <= 0) return false;
+  plot.swath -= amount;
+  load(worker, 'hay', amount);
+  if (!plot.swath) worker.haul = true;
+  return true;
+}
+function hayDelivered(S, g, carrier, amount) {
+  countLivestock(S, 'hay', amount);
+  const events = g.hayEvents ||= {};
+  if (events.hay) return;
+  const at = hayStore(g);
+  const ev = note(S, 'herd', `В «${g.name}» свозят сено на зиму`, at.x, at.y, g.hue,
+    { why: hayBarn(g) ? 'Сухое сено складывают под крышей.' : 'Сухое сено складывают в стог у деревни.',
+      causes: events.mow ? [events.mow] : undefined, who: [carrier.id], gs: [g.id] });
+  events.hay = cite(S, ev.id);
+}
+
+const coldShelter = (S, g) => housedHerd(g) * (S.climate === 'north' ? 0.16 : 0.12);
+const coldBrowse = g => g.nearPasture ? 0.45 + g.nearPasture.grass * 0.25 : 0.3;
+const pigGrain = (g, n) => Math.max(0, Math.min((g.grain || 0) * 0.16, g.treasury - n * 3));
+function ruinHay(S, g, season) {
+  if (!g.hay) return;
+  const wet = S.weather.kind === 'rain' || S.weather.kind === 'storm';
+  const covered = Math.min(g.hay, hayBarn(g) ? 38 : 0);
+  const spoiled = covered * 0.016 + (g.hay - covered) * (season === 3 ? wet ? 0.19 : 0.09 : 0.035);
+  g.hay -= spoiled;
+  countLivestock(S, 'spoiled', spoiled);
+  const events = g.hayEvents ||= {};
+  if (spoiled < 2.5 || !wet || season !== 3 || events.spoil) return;
+  const p = hayStore(g);
+  const ev = note(S, 'herd', `В «${g.name}» отсырело сено`, p.x, p.y, g.hue,
+    { why: 'Осенние дожди промочили стог под открытым небом.', causes: events.hay ? [events.hay] : undefined, gs: [g.id] });
+  events.spoil = cite(S, ev.id);
+}
+function livestockLoss(S, g, mem, losses, kind) {
+  const changes = Object.entries(losses).filter(([, amount]) => amount > 0.05);
+  if (!changes.length) return;
+  let meat = 0;
+  for (const [animal, amount] of changes) {
+    changeAnimals(S, g, animal, Math.max(0, animalCount(g, animal) - amount));
+    if (kind !== 'winter') meat += amount * LIVESTOCK[animal].meat;
+    countLivestock(S, `${kind}_${animal}`, amount);
+  }
+  if (meat) { animalFoodIn(g, meat); countLivestock(S, 'meat', meat); }
+  const sum = changes.reduce((n, [, v]) => n + v, 0);
+  if (kind === 'hunger') return;
+  countLivestock(S, kind, sum);
+  if (sum < 0.8) return;
+  const info = g.hayEvents ||= {};
+  if (kind === 'winter' && info.winter) return;
+  countLivestock(S, `${kind}Events`);
+  const reasons = [info.cull, info.spoil, info.hay || info.mow].filter(Boolean);
+  const affected = changes.map(([animal, n]) => `${LIVESTOCK[animal].word} — ${Math.max(1, Math.round(n))}`).join(', ');
+  const winter = kind === 'winter';
+  const ev = log(S, 'herd', winter ? `В «${g.name}» зимой пал скот` : `В «${g.name}» перед зимой режут часть стада`, g.home.x, g.home.y, g.hue,
+    { why: `${winter ? 'Не хватило корма в стойлах.' : 'Столько скота не прокормить до весны. Мясо оставили на зиму.'} Убыль стада: ${affected}.`,
+      causes: reasons.length ? reasons : undefined, gs: [g.id] });
+  info[kind] = cite(S, ev.id);
+}
+function planWinterFeed(S, g, mem) {
+  let months = 0;
+  for (let t = S.tick + 30; seasonOf(t, S.climate) === 0; t += 30) months++;
+  if (!months) return;
+  const need = grazingNeed(g), browse = coldBrowse(g), shelter = coldShelter(S, g);
+  const available = (g.hay || 0) + Math.min((g.straw || 0) * 0.6, need * 0.22) + (browse + shelter) * months;
+  const lack = Math.max(0, 1 - available / Math.max(0.01, need * months));
+  const losses = {};
+  for (const kind of GRAZERS) {
+    const n = animalCount(g, kind), keep = kind === 'cow' ? 2 : 3;
+    const allowed = kind !== 'goat' || g.cult?.taboo !== 'goat';
+    if (allowed && n > keep && lack >= 0.10) losses[kind] = Math.min(n - keep, Math.floor(n * lack + 0.4));
+  }
+  const pigs = animalCount(g, 'pig'), pigKeep = Math.max(2, Math.floor(pigGrain(g, mem.length) / (months * LIVESTOCK.pig.feed)));
+  if (pigs > pigKeep) losses.pig = Math.floor(pigs - pigKeep);
+  livestockLoss(S, g, mem, losses, 'cull');
+}
+function winterLivestock(S, g, mem) {
+  const need = Math.max(0, grazingNeed(g) - coldShelter(S, g) - coldBrowse(g));
+  const hay = Math.min(need, g.hay || 0);
+  if (hay) { g.hay -= hay; countLivestock(S, 'fed', hay); }
+  const straw = Math.min((g.straw || 0) * 0.6, (need - hay) * 0.52);
+  if (straw) g.straw -= straw / 0.6;
+  const hunger = need ? clamp((need - hay - straw) / need, 0, 1) : 0, losses = {};
+  for (const kind of GRAZERS) {
+    const n = animalCount(g, kind);
+    if (n) losses[kind] = n * hunger * (kind === 'cow' ? 0.20 : kind === 'sheep' ? 0.16 : 0.12);
+  }
+  const pigs = animalCount(g, 'pig');
+  if (pigs) {
+    const pigNeed = pigs * LIVESTOCK.pig.feed, feed = Math.min(pigNeed, pigGrain(g, mem.length));
+    if (feed) { g.treasury -= feed; g.grain -= feed; }
+    losses.pig = pigs * (1 - feed / pigNeed) * 0.18;
+  }
+  livestockLoss(S, g, mem, losses, 'winter');
+}
+function warmLivestock(S, g, mem, season) {
+  const range = g.pasture, dry = S.weather.kind === 'drought';
+  const forage = (range ? 2 + range.grass * 1.85 : 2) * (dry ? 0.53 : 1);
+  const grazing = Math.min(1, forage / Math.max(0.01, grazingNeed(g)));
+  const pigs = animalCount(g, 'pig'), mast = g.pigRange && S.forest[g.pigRange.cell] >= FOREST.young ? g.pigRange.mast : 0;
+  const pigFeed = Math.max(0, pigs * 0.43 - (season === 3 ? mast * 0.95 : 0));
+  const grain = Math.min(pigFeed, pigGrain(g, mem.length));
+  if (grain) { g.treasury -= grain; g.grain -= grain; }
+  const pigCondition = pigFeed ? (grain / pigFeed + 0.5) / 1.5 : 1;
+  if (g.breedingYear !== Math.floor(S.tick / 360) && season === 1) {
+    g.breedingYear = Math.floor(S.tick / 360);
+    for (const kind of ['goat', ...STOCK_KINDS]) {
+      const n = animalCount(g, kind), condition = kind === 'pig' ? pigCondition : grazing;
+      const young = n > 0.7 ? n * LIVESTOCK[kind].young * condition : 0;
+      if (young) { changeAnimals(S, g, kind, n + young); countLivestock(S, `young_${kind}`, young); }
+    }
+  }
+  const milk = (animalCount(g, 'goat') * LIVESTOCK.goat.milk + animalCount(g, 'sheep') * LIVESTOCK.sheep.milk + animalCount(g, 'cow') * LIVESTOCK.cow.milk) * grazing;
+  g.treasury += milk;
+  if (milk) countLivestock(S, 'milk', milk);
+  if (season === 2 && g.shearYear !== Math.floor(S.tick / 360)) {
+    g.shearYear = Math.floor(S.tick / 360);
+    const wool = animalCount(g, 'sheep') * grazing * 0.75;
+    if (wool > 0) { g.wool = (g.wool || 0) + wool; countLivestock(S, 'wool', wool); }
+  }
+  if (grazing < 0.55) for (const kind of GRAZERS) {
+    const n = animalCount(g, kind);
+    if (n) changeAnimals(S, g, kind, n * (0.94 + grazing * 0.08));
+  }
+}
+function livestockMonth(S, g, mem, season) {
+  ruinHay(S, g, season);
+  if (!livestockHeads(g)) { g.pasture = null; return; }
+  const year = Math.floor(S.tick / 360);
+  if (season !== 0 && g.meadowYear !== year) {
+    g.meadowYear = year;
+    g.hayEvents = {};
+    livestockLand(S, g);
+    if (g.meadows.length && !g.hayStack) {
+      const stack = placeBy(S, g, 'haybarn');
+      if (stack) g.hayStack = { x: stack.x, y: stack.y, angle: stack.angle };
+    }
+  }
+  if (season === 2 && S.weather.kind === 'drought') for (const plot of g.meadows || []) {
+    if (plot.dryAt === null) plot.grass = Math.min(plot.grass, plot.crop * 0.65);
+  }
+  const far = g.summerRange && rangeLand(S, g, g.summerRange.cell) ? g.summerRange : null;
+  const near = g.nearPasture && rangeLand(S, g, g.nearPasture.cell) ? g.nearPasture : null;
+  g.pasture = season === 0 ? null : season === 2 ? far || near : near || g.pigRange;
+  if (season === 0) winterLivestock(S, g, mem);
+  else {
+    warmLivestock(S, g, mem, season);
+    if (season === 3 && seasonOf(S.tick + 30, S.climate) === 0) planWinterFeed(S, g, mem);
+  }
+  if (g.treasury >= mem.length * 1.2) return;
+  const goats = animalCount(g, 'goat'), taboo = g.cult?.taboo === 'goat';
+  if (goats > 3 && (!taboo || g.treasury < mem.length * 0.5)) {
+    if (taboo && (!g.tabooBroke || S.tick - g.tabooBroke > 360 * 5)) {
+      g.tabooBroke = S.tick;
+      S.stats.tabooBroken = (S.stats.tabooBroken || 0) + 1;
+      note(S, 'culture', `В «${g.name}» от голода режут коз, хотя козлятину здесь не едят`, g.home.x, g.home.y, g.hue,
+        { gs: [g.id], why: 'запрет держится, пока есть что есть' });
+    }
+    livestockLoss(S, g, mem, { goat: Math.min(goats - 3, Math.ceil(mem.length / 5)) }, 'hunger');
+  } else {
+    const kind = STOCK_KINDS.find(k => animalCount(g, k) >= 3);
+    if (kind) livestockLoss(S, g, mem, { [kind]: 1 }, 'hunger');
+  }
+}
+function herdSite(S, g, season) {
+  if (!livestockHeads(g) || season === 0 || g.houses.length < 2) return null;
+  if (!hayBarn(g) && g.hayStack && g.wood >= BUILD_KINDS.haybarn.wood && (g.hay || 0) >= 7 && grazingNeed(g) >= 1.8) {
+    return placeBy(S, g, 'haybarn', g.hayStack);
+  }
+  const pasture = g.summerRange;
+  if (pasture && !herdBuilding(g, 'shepherdHut') && g.wood >= BUILD_KINDS.shepherdHut.wood) {
+    for (const [dx, dy] of [[0, 0], [10, 0], [0, 10], [-10, 0], [0, -10]]) {
+      const p = { x: pasture.x + dx, y: pasture.y + dy };
+      if (plotOk(S, g, p, 4) && !g.meadows.some(m => m.cell === cellAt(p.x, p.y))) {
+        return { ...p, kind: 'shepherdHut', angle: Math.atan2(p.y - g.home.y, p.x - g.home.x), prog: 0, need: BUILD_KINDS.shepherdHut.need };
+      }
+    }
+  }
+  return null;
+}
+function finishHerdSite(S, g, site) {
+  const b = addBuilding(S, g, site);
+  countLivestock(S, b.kind);
+  const why = b.kind === 'haybarn' ? 'Сено под крышей меньше отсыревает.' : 'Летом пастухи ночуют у стада, когда выпас далеко от деревни.';
+  note(S, 'herd', `В «${g.name}» строят ${b.kind === 'haybarn' ? 'сенник' : 'пастушью заимку'}`, b.x, b.y, g.hue,
+    { gs: [g.id], why, causes: b.kind === 'haybarn' && g.hayEvents?.hay ? [g.hayEvents.hay] : undefined });
+}
+function herdTarget(S, g, worker) {
+  const pigs = g.pigRange && rangeLand(S, g, g.pigRange.cell) && animalCount(g, 'pig') > 0 && seasonOf(S.tick, S.climate) === 3;
+  if (pigs && (!grazingNeed(g) || worker.herdSlot === 1)) return g.pigRange;
+  return g.pasture;
+}
+function shepherdCamp(S, g) {
+  return g.summerRange && g.pasture?.cell === g.summerRange.cell && seasonOf(S.tick, S.climate) === 2 ? herdBuilding(g, 'shepherdHut') : null;
+}
+function livestockView(S, g) {
+  if (!g) return null;
+  return {
+    animals: Object.fromEntries(['goat', ...STOCK_KINDS].map(kind => [kind, animalCount(g, kind)])),
+    hay: g.hay || 0, winterHay: Math.max(0, grazingNeed(g) - coldBrowse(g) - coldShelter(S, g)) * feedDays(S) / 30,
+    wool: g.wool || 0, pasture: g.pasture ? { ...g.pasture } : null, pigRange: g.pigRange ? { ...g.pigRange } : null,
+    meadows: (g.meadows || []).filter(p => meadowLand(S, g, p.cell)).map(p => ({ ...p, dry: p.dryAt !== null && (S.weather?.hayDry || 0) >= p.dryAt })),
+    stack: g.hayStack && g.hay ? { ...g.hayStack, amount: Math.max(0, g.hay - (hayBarn(g) ? 38 : 0)) } : null,
+    buildings: g.builds.filter(b => HERD_WORKS.has(b.kind)).map(b => ({ ...b })),
+    site: g.site && HERD_WORKS.has(g.site.kind) ? { ...g.site } : null,
+    owners: g.members.map(id => S._a.get(id)).filter(a => a?.livestock).map(a => ({ id: a.id, name: a.name, animals: { ...a.livestock } })),
+    events: { ...g.hayEvents }
+  };
+}
+const TITLE = { hay: 'сенокосец', farm: 'мастер-земледелец', wood: 'мастер-лесоруб', build: 'мастер-строитель', stone: 'каменотёс', craft: 'мастер-ремесленник', gather: 'опытный охотник',
   digClay: 'знаток глины', digOre: 'рудокоп', firePots: 'гончар', burnCharcoal: 'углежог',
   smeltIron: 'плавильщик', forgeIron: 'мастер ковки', boilSalt: 'солевар' };
 const JOBX = ['farm', 'wood', 'build', 'stone', 'craft', 'gather'];
@@ -3320,6 +3696,7 @@ function jobs(S, g, chooseSite = true) {
       && (g.woodCell == null || houseCount <= wantH - 2) && beginEarthHouse(S, g)) {}
     else if ((site = yardSite(S, g, true, buildingSeason)) && beginSite(S, g, site)) {}
     else if (g.fields.length < wantF && season !== 0 && (site = fieldSpot(S, g) || clearSpot(S, g))) g.site = site; // Л2: no open land, clear the forest
+    else if (!lean0 && open && (site = herdSite(S, g, season)) && beginSite(S, g, site)) {}
     else if (!lean0 && (site = craftSite(S, g, industry, n, window)) && beginSite(S, g, site)) {}
     else if (window >= granary.window && needGR && g.wood >= granary.wood && (site = placeBy(S, g, 'granary'))) beginSite(S, g, site);
     else if (window >= workshop.window && needWS && g.wood >= workshop.wood && g.stone >= workshop.stone && (site = placeBy(S, g, 'workshop'))) beginSite(S, g, site);
@@ -3350,23 +3727,27 @@ function jobs(S, g, chooseSite = true) {
     ? Math.min(Math.max(1, Math.round(n * 0.14)), Math.max(1, Math.ceil(demand / 0.85) + (craftFuel ? 1 : 0))) : 0;
   const timberCrew = g.woodCell != null && woodNeed && !lean ? Math.max(1, Math.round(n * 0.18)) : 0;
   timberShortage(S, g, woodNeed);
+  const herdSize = livestockHeads(g);
+  const pigWatch = season === 3 && g.pigRange && n >= 9 && grazingNeed(g) > 0 ? 2 : 1;
   const quota = {
     build: g.site && buildAllowed(S, g, g.site, buildingSeason) ? (lean && !wellCrew && g.site.kind !== 'field' && g.site.kind !== 'clear' && !(g.site.kind === 'house' && livingHouses(g).length < wantH * 0.67) ? 0 : Math.max(1, Math.round(n * 0.2))) : 0,
     wood: fuelCrew + timberCrew,
     stone: stoneNeed ? Math.max(1, Math.round(n * 0.12)) : 0,
-    craft: lean ? 0 : (g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n * 1.2) || (n >= 5 && ((g.goats || 0) >= 4 && (g.cloth || 0) < n * 0.6)) ? Math.max(1, Math.round(n * 0.1)) : 0,
+    craft: lean ? 0 : (g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n * 1.2) || (n >= 5 && ((g.wool >= 1 || (g.goats || 0) >= 4) && (g.cloth || 0) < n * 0.6)) ? Math.max(1, Math.round(n * 0.1)) : 0,
     farm: farmQuota(season, g.fields.length, pool.length),
     pray: g.shrine ? 1 : 0,
     water: g.wNeed || 0,
     fish: g.fboats && g.landing ? Math.min(g.fboats * 2, Math.ceil(n * 0.3)) : 0,
-    herd: (g.goats || 0) > 0 ? Math.max(1, Math.round(g.goats / 18)) : 0,
+    herd: herdSize > 0 && season !== 0 ? Math.max(pigWatch, Math.round(herdSize / 15)) : 0,
+    hay: season === 2 && g.meadows?.some(p => openHayPlot(S, g, p)) ? Math.min(g.meadows.length + 1, Math.max(1, Math.round(n * (lean ? 0.09 : 0.23)))) : 0,
     guard: threat > 0.5 || S.tick - g.raided < 720 || g.lord ? Math.max(1, Math.round(n * (0.08 + 0.18 * Math.min(1.5, threat)))) : 0
   };
   const free = new Set(pool);
   // A well can repay its crew by freeing water carriers. Keep its crew on the job in a lean village.
   const priorities = wellCrew ? ['water', 'guard', 'build', 'pray', 'herd', 'fish', 'craft', 'stone', 'farm', 'wood']
     : season === 3 ? ['water', 'pray', 'guard', 'herd', 'fish', 'build', 'farm', 'craft', 'stone', 'wood']
-    : ['water', 'pray', 'guard', 'herd', 'fish', 'craft', 'build', 'stone', 'farm', 'wood'];
+    : ['water', 'pray', 'guard', 'herd', 'fish', 'hay', 'craft', 'build', 'stone', 'farm', 'wood'];
+  if (wellCrew && quota.hay) priorities.splice(priorities.indexOf('farm'), 0, 'hay');
   for (const job of CRAFT_JOBS) {
     if (g.craftOrders[job]) { quota[job] = 1; priorities.push(job); }
   }
@@ -3379,6 +3760,8 @@ function jobs(S, g, chooseSite = true) {
       m.job = job; free.delete(m);
       if (job === 'farm') m.slot = fi++;
       if (job === 'wood') m.firewood = fi++ < fuelCrew;
+      if (job === 'hay') m.haySlot = fi++;
+      if (job === 'herd') m.herdSlot = fi++;
     }
     if (job === 'water') g.wGot = q;
   }
@@ -4005,6 +4388,7 @@ function absorb(S, big, sm, keepLand) {
   big.treasury += sm.treasury; sm.treasury = 0; sm.members = [];
   big.wood = (big.wood || 0) + (sm.wood || 0); big.stone = (big.stone || 0) + (sm.stone || 0); big.goats = (big.goats || 0) + (sm.goats || 0);
   sm.wood = sm.stone = sm.goats = 0;
+  combineAnimalStores(big, sm);
   transferTools(sm, big, sm.tools); transferCraftStocks(sm, big, 1);
   S.wars = S.wars.filter(w => w.att !== sm.id && w.def !== sm.id);
   dissolve(S, sm, true); restructure(S, big);
@@ -5488,7 +5872,7 @@ const WALK_SPEED = 4000 / 60 / METRES_PER_UNIT;
 const LOAD_SPEED = 3000 / 60 / METRES_PER_UNIT;
 const LONG_WALK = 24000 / METRES_PER_UNIT;
 const CAMP_WALK = WALK_SPEED * 25;
-const RETURN_LOAD = new Set(['farm', 'gather', 'wood', 'stone', 'water', 'fish']);
+const RETURN_LOAD = new Set(['farm', 'gather', 'wood', 'stone', 'water', 'fish', 'hay']);
 const boatMinutes = (a, b) => Math.ceil(moveDistance(b.x - a.x, b.y - a.y) * METRES_PER_UNIT / (5500 / 60));
 
 function daylightHours(tick) {
@@ -6716,15 +7100,24 @@ function herdMove(S, from, to, n) {
   return n;
 }
 // a person leaves a village with the cattle and brings it to the next one (from leave and join)
-function herdLeave(g, a) { if (g && a.herd > 0) g.goats = Math.max(0, (g.goats || 0) - a.herd); }
-function herdJoin(g, a) { if (g && a.herd > 0) g.goats = (g.goats || 0) + a.herd; }
+function herdLeave(g, a) {
+  if (g && a.herd > 0) g.goats = Math.max(0, (g.goats || 0) - a.herd);
+  takeAnimalsWith(g, a, -1);
+}
+function herdJoin(g, a) {
+  if (g && a.herd > 0) g.goats = (g.goats || 0) + a.herd;
+  takeAnimalsWith(g, a, 1);
+}
 // at death the cattle stays in the village: to the children (shared where the custom is to share), else the spouse,
 // else the common herd
 function herdInherit(S, a, kids, sp) {
-  const n = herdOf(a); if (!(n > 0)) return;
+  const n = herdOf(a);
+  if (!n && !a.livestock) return;
   const g = a.group && S._g.get(a.group), here = kids.filter(k => k.group === a.group).sort((x, y) => y.age - x.age);
   const share = g && (g.customs || {}).inherit === 'share', grown = here.filter(k => k.age >= 16);
   const heirs = share && grown.length >= 2 ? grown : here.length ? [here[0]] : sp && sp.group === a.group ? [sp] : [];
+  passLivestock(a, heirs);
+  if (!n) return;
   a.herd = 0;
   if (!heirs.length) { if (g) g.herdC = (g.herdC || 0) + n; return; }
   for (const h of heirs) h.herd = herdOf(h) + n / heirs.length;
@@ -8987,7 +9380,8 @@ function householdView(S, id) {
   const hm = housemates(S, a), people = hm ? [a, ...hm.with] : [a, ...(a.spouse && S._a.get(a.spouse) ? [S._a.get(a.spouse)] : [])];
   const inHouse = new Set(people.map(p => p.id));
   const herd = Math.round(people.reduce((s, p) => s + (p.herd || 0), 0)); // Б2: the household's cattle
-  const house = hm ? { herd, owner: hm.owner ? hm.owner.name : null, ownerId: hm.owner ? hm.owner.id : null, earth: !!hm.house.earth, built: hm.house.built, kids: hm.kids, ownHouse: !!(hm.owner && inHouse.has(hm.owner.id)), yard: yardView(S, g, hm.house) } : null;
+  const animals = Object.fromEntries(STOCK_KINDS.map(k => [k, people.reduce((sum, p) => sum + (p.livestock?.[k] || 0), 0)]));
+  const house = hm ? { herd, animals: { goat: herd, ...animals }, owner: hm.owner ? hm.owner.name : null, ownerId: hm.owner ? hm.owner.id : null, earth: !!hm.house.earth, built: hm.house.built, kids: hm.kids, ownHouse: !!(hm.owner && inHouse.has(hm.owner.id)), yard: yardView(S, g, hm.house) } : null;
   // whose field each worker of the house works, and how the harvest is split
   const work = people.filter(p => p.age >= 15).map(p => {
     const row = { id: p.id, name: p.name, job: p.job || null };
@@ -9171,7 +9565,11 @@ function move(S, plans) {
       else if (a.job === 'craft') p = g.workshop || g.home;
       else if (a.job === 'pray' && g.shrine) p = g.shrine;
       else if (a.job === 'fish' && g.landing && !storm) p = { x: g.landing.x + ((a.id * 7) % 9) - 4, y: g.landing.y + ((a.id * 3) % 9) - 4 };
-      else if (a.job === 'herd' && g.pasture) p = { x: g.pasture.x + Math.cos(tick / 90 + a.id) * 22, y: g.pasture.y + Math.sin(tick / 90 + a.id) * 22 };
+      else if (a.job === 'herd') p = herdTarget(S, g, a);
+      else if (a.job === 'hay') {
+        p = hayTarget(S, g, a);
+        if (!p) { a.job = 'gather'; p = nodeOf(S, g.target); }
+      }
       else if (a.job === 'water' && g.wsrc) {
         const source = wellForCarrier(S, g, a), target = a.wc ? g.home : source;
         if (within(a.x - target.x, a.y - target.y, 14)) a.wc = !a.wc;
@@ -9225,7 +9623,7 @@ function move(S, plans) {
     ty = clamp(ty, 6, 994);
     if (!costs[cellAt(tx, ty)] && (wp || cp)) { tx = (wp || cp).x; ty = (wp || cp).y; }
     const trip = wp ? 'war' : cp ? 'caravan' : a.scout ? 'scout' : a.pilgrim && gH?.home ? 'pilgrim' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
-    const home = !trip && gH?.home ? houseOf(gH, a.house) : null;
+    const home = !trip && gH?.home ? (a.job === 'herd' && shepherdCamp(S, gH)) || houseOf(gH, a.house) : null;
     const shelter = !trip && gH?.home && (home && !home.ruined ? home : gH.home);
     planMovement(S, a, tx, ty, trip, shelter, home, light, fordRisk, plans);
   }
@@ -9362,16 +9760,24 @@ function produce(S) {
       } else if (m.job === 'stone') {
         const c = g.stoneCell;
         if (c !== null && within(m.x - ((c % 50) * 20 + 10), m.y - (Math.floor(c / 50) * 20 + 10), 30)) { load(m, 'stone', 0.07 * e * syn * HAUL); worked = true; }
+      } else if (m.job === 'hay') {
+        worked = hayWork(S, g, m, e * syn);
       } else if (m.job === 'craft') {
         const w = g.workshop || g.home;
         if (w && within(m.x - w.x, m.y - w.y, 26)) {
-          const n0 = g.members.length, want = g.workshop && g.tools < n0 * 0.6 && g.wood >= 1 && g.stone >= 1 ? 'tools' : (g.goats || 0) >= 4 && (g.cloth || 0) < n0 * 0.6 ? 'cloth' : g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n0 * 1.2 ? 'tools' : null;
+          const n0 = g.members.length, wantsCloth = (g.cloth || 0) < n0 * 0.6;
+          const canTool = g.workshop && g.wood >= 1 && g.stone >= 1;
+          const want = canTool && g.tools < n0 * 0.6 ? 'tools' : wantsCloth && g.wool >= 1 ? 'wool'
+            : wantsCloth && (g.goats || 0) >= 4 ? 'cloth' : canTool && g.tools < n0 * 1.2 ? 'tools' : null;
           if (want) {
             g.craftProg = (g.craftProg || 0) + e * syn; worked = true; m.craftKind = want;
             if (g.craftProg >= 25) {
               g.craftProg -= 25; m.made = (m.made || 0) + 2;
               if (want === 'tools') { g.wood -= 1; g.stone -= 1; g.tools += 2; }
-              else { g.cloth = (g.cloth || 0) + 2; }
+              else {
+                if (want === 'wool') g.wool -= 1;
+                g.cloth = (g.cloth || 0) + 2;
+              }
             }
           }
         }
@@ -10034,6 +10440,7 @@ function merge(S, big, sm) {
   big.wood += sm.wood || 0; big.stone += sm.stone || 0; sm.wood = sm.stone = 0;
   transferTools(sm, big, sm.tools); transferCraftStocks(sm, big, 1);
   big.goats = (big.goats || 0) + (sm.goats || 0); sm.goats = 0; // Б2: the herd comes with its owners
+  combineAnimalStores(big, sm);
   dissolve(S, sm, true); restructure(S, big); S.stats.merges++;
   log(S, 'merge', `«${sm.name}» входит в состав «${big.name}». Теперь там ${big.members.length} человек`, big.cx, big.cy, big.hue, { why, who: [bL0.id, sL.id], gs: [big.id, sm.id] });
 }
@@ -10294,7 +10701,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

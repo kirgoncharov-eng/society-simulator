@@ -2,7 +2,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm61', date: '2026-12-03', note: 'хозяева кузниц и солеварен, торговля железом, солью и горшками, зависимость от чужого железа' };
+const MODEL = { v: 'm62', date: '2026-12-03', note: 'луга, сенокос и зимовка скота; хозяева мастерских и торговля железом, солью и горшками' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -109,6 +109,7 @@ function archiveGC(S) {
     if (g.powerEv) keep.add(g.powerEv);
     for (const h of g.houses) if (h.deathEv) keep.add(h.deathEv);
     for (const id of Object.values(g.craftFirst || {})) if (id) keep.add(id);
+    for (const id of Object.values(g.hayEvents || {})) if (id) keep.add(id);
     for (const b of g.builds || []) if (b.craftEvent && b.state !== 'ruin') keep.add(b.craftEvent);
     for (const id of g.hev || []) keep.add(id);
     for (const m of g.mem || []) keep.add(m.ev);

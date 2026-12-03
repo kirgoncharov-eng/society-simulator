@@ -221,6 +221,18 @@ export function runIsland(i, years) {
   // herds by yard (Б2): how the cattle is spread among the adults
   const herd = { adults: 0, owners: 0, total: 0, top: 0 };
   { const hs = S.agents.filter(a => a.age >= 16).map(a => a.herd || 0).sort((p, q) => q - p); herd.adults = hs.length; herd.owners = hs.filter(x => x >= 1).length; herd.total = hs.reduce((s, x) => s + x, 0); herd.top = hs.slice(0, Math.ceil(hs.length / 10)).reduce((s, x) => s + x, 0); }
+  const livestock = { stats: st.livestock || {}, standing: {}, villages: {}, imbalance: 0 };
+  for (const g of S.groups) {
+    if (!g.home || g.dead || !SIM.livestockView) continue;
+    const view = SIM.livestockView(S, g);
+    for (const [kind, n] of Object.entries(view.animals)) {
+      livestock.standing[kind] = (livestock.standing[kind] || 0) + n;
+      if (n >= 1) livestock.villages[kind] = (livestock.villages[kind] || 0) + 1;
+      if (kind === 'goat') continue;
+      const owned = view.owners.reduce((sum, a) => sum + (a.animals[kind] || 0), 0);
+      if (owned > n + 1e-6 || !Number.isFinite(n) || n < 0) livestock.imbalance++;
+    }
+  }
   // the plan and the quarters (Б8): plan types of the villages standing at the end
   const plans = {}; for (const g of S.groups) if (g.home && !g.dead && g.planType) plans[g.planType] = (plans[g.planType] || 0) + 1;
   // faith and buildings (Б7): the shrines' forms by the faith's way, the monasteries standing and their faith's zeal
@@ -228,7 +240,7 @@ export function runIsland(i, years) {
   for (const g of S.groups) { if (!g.home || g.dead) continue; const f = g.faith && S.faiths && S.faiths[g.faith];
     if (g.shrine && g.shrine.form) { holy.forms[g.shrine.form] = (holy.forms[g.shrine.form] || 0) + 1; const k = `${(f && f.mode) || '-'}:${g.shrine.form}`; holy.byMode[k] = (holy.byMode[k] || 0) + 1; }
     if (g.monastery) { holy.mon[g.monastery.kind]++; holy.monks += g.members.length; const z = (f && f.zeal) || '-'; holy.monZeal[z] = (holy.monZeal[z] || 0) + 1; } }
-  return { crafts: craftAudit(S, initialWood, extinctionDays), holy, ways: (S.ways || []).length, plans, herd, beer, forest, yard, history, st, arcs, drama, power, laws, life, hist, tb, pops, villages, cbr, adults: adults.length, age, minPop, memory: S.params.memory, obs, grudge, kin, start10, fz, siteBy: S.stats.siteBy || {}, peoples: (S.peoples || []).length, peopleVillages: S.groups.filter(g => g.home && g.people).length, villagesNow: S.groups.filter(g => g.home).length, places: (S.places || []).length, memAlive: S.groups.reduce((s, g) => s + (g.mem || []).length, 0),
+  return { crafts: craftAudit(S, initialWood, extinctionDays), holy, ways: (S.ways || []).length, plans, herd, livestock, beer, forest, yard, history, st, arcs, drama, power, laws, life, hist, tb, pops, villages, cbr, adults: adults.length, age, minPop, memory: S.params.memory, obs, grudge, kin, start10, fz, siteBy: S.stats.siteBy || {}, peoples: (S.peoples || []).length, peopleVillages: S.groups.filter(g => g.home && g.people).length, villagesNow: S.groups.filter(g => g.home).length, places: (S.places || []).length, memAlive: S.groups.reduce((s, g) => s + (g.mem || []).length, 0),
     myth: (() => { const all = S.groups.flatMap(g => (g.myths || []).map(y => [g, y])), evs = {}; for (const [g, y] of all) for (const id of [y.ev, ...(y.merged || []).map(e => e[0])]) (evs[id] || (evs[id] = new Set())).add(y.text); // distinct tellings of one event
       return { n: all.length, linked: all.filter(([, y]) => SIM.eventById(S, y.ev)).length, diffs: all.reduce((s, [, y]) => s + y.diff.length, 0), withDiff: all.filter(([, y]) => y.diff.length).length, versions: Object.values(evs).filter(x => x.size > 1).length, steps: all.reduce((s, [, y]) => s + y.step, 0) }; })(),
     famN, houseN, villN, roofN, lodgerN, customW, customI, bondN, adultN, feuds, feudsNamed, refK, bondRef, bondK };
@@ -264,6 +276,7 @@ async function main() {
   const forestT = { at0: [], at40: [], at80: [], trips: 0, distance: 0, short: 0, felled: 0, fuel: 0, timber: 0, wattleHomes: 0, timberGone: [] };
   const woodT = {}, millT = {}, wayT = {}, fortT = {}, plantT = {}, meetT = {}, capT = {}, ironT = {}, holyT = {}, holyE = { forms: {}, byMode: {}, mon: { skete: 0, monastery: 0 }, monZeal: {}, monks: 0, vowed: 0 }; let waysEnd = 0, fuelShort = 0;
   const planT = { end: {}, first: {}, changes: 0, zone: {}, kin: [0, 0], blind: [0, 0] };
+  const livestockIslands = [];
   const herdT = { adults: 0, owners: 0, total: 0, top: 0, st: {} };
   const beerT = { grain: 0, stock: 0, brews: 0, brewerW: [], midW: [], st: {} };
   const yardT = { kinds: {}, houses: 0, gen1: 0, ext: 0, out: 0, inYard: 0, st: {}, byKind: {} };
@@ -275,6 +288,7 @@ async function main() {
   await runIslands(import.meta.url, runIsland, W, Y, island => {
     const { history, st, pops, villages, cbr, adults } = island;
     islandHistory.push(history);
+    livestockIslands.push(island.livestock);
     for (const key of Object.keys(totals)) totals[key] += island[key];
     for (const key of Object.keys(age)) age[key] += island.age[key];
     for (const key of ['old', 'lived', 'closed', 'linked', 'open', 'lost']) arcs[key] += island.arcs[key];
@@ -465,6 +479,20 @@ async function main() {
   console.log(`forest (Л1): mature at years 0/40/80 ${forestAudit.maturePct.map(v => v ?? '-').join('/')} %, harvest distance ${forestAudit.distanceKm ?? '-'} km, villages short of firewood ${forestT.short} village-months, ${forestT.felled} felling events, firewood ${forestAudit.fuelHarvestPct ?? '-'} % of wood harvested, wattle houses ${forestT.wattleHomes}, timber gone ${JSON.stringify(forestT.timberGone)}`);
   rec.forest = forestAudit;
   rec.crafts = reportCrafts(crafts);
+  if (SIM.livestockView) {
+    const sum = (part, k) => +livestockIslands.reduce((n, island) => n + (island[part][k] || 0), 0).toFixed(1);
+    const breeds = Object.keys(SIM.LIVESTOCK);
+    const standing = Object.fromEntries(breeds.map(k => [k, sum('standing', k)]));
+    const villages = Object.fromEntries(breeds.map(k => [k, sum('villages', k)]));
+    const made = Object.fromEntries(['mown', 'hay', 'fed', 'spoiled', 'milk', 'wool', 'meat', 'cull', 'cullEvents', 'winter', 'winterEvents', 'haybarn', 'shepherdHut'].map(k => [k, sum('stats', k)]));
+    const arrivals = Object.fromEntries(breeds.slice(1).map(k => [k, sum('stats', 'landed_' + k)]));
+    const offspring = Object.fromEntries(breeds.map(k => [k, sum('stats', 'young_' + k)]));
+    const ledgerErrors = livestockIslands.reduce((n, island) => n + island.imbalance, 0);
+    if (ledgerErrors) throw new Error('Б2б: ' + ledgerErrors + ' inconsistent livestock counts');
+    rec.livestock = { standing, villages, made, arrivals, offspring };
+    console.log('livestock (Б2б): ' + JSON.stringify(rec.livestock));
+  }
+
   console.log(`child mortality before 15 (deaths/births in window): ${(CD / Math.max(1, B)).toFixed(2)}`);
   Object.assign(rec, { childMortality: +(CD / Math.max(1, B)).toFixed(2), medianVillage: med(allV), housesPerFamily: +(houseN / Math.max(1, famN)).toFixed(2),
     bondsPerAdult: +(bondN / Math.max(1, adultN)).toFixed(1), arcsOver40: pc1(arcs.lived, arcs.old), dramaRepeats: drama.n ? Math.round(drama.repeats / drama.n * 100) : null,

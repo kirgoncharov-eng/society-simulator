@@ -50,6 +50,7 @@ function placeBy(S, g, kind, focus = g.home) {
       if (downstream) score += Math.min(p.y - g.home.y, 100) - river;
       if (wind) score += (p.x - g.home.x) * wind.x + (p.y - g.home.y) * wind.y;
       if (kind === 'granary') score += Math.min(50, river - 24) - (field ? dist(p, field) * 0.5 : 0);
+      if (kind === 'haybarn') score -= dist(p, focus) * 0.6;
       if (kind === 'workshop') score -= (quarry ? dist(p, quarry) * 0.6 : 0) + Math.max(0, 24 - r) * 2;
       if (kind === 'well') score += wellOk(S, p.x, p.y) * 85 + 2 * (r - dist(p, focus));
       if (kind === 'cemetery') score = (r < 42 ? -500 : -Math.abs(r - 75)) + Math.min(40, street) * 0.8;

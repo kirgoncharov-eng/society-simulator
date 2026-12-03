@@ -27,6 +27,7 @@ function absorb(S, big, sm, keepLand) {
   big.treasury += sm.treasury; sm.treasury = 0; sm.members = [];
   big.wood = (big.wood || 0) + (sm.wood || 0); big.stone = (big.stone || 0) + (sm.stone || 0); big.goats = (big.goats || 0) + (sm.goats || 0);
   sm.wood = sm.stone = sm.goats = 0;
+  combineAnimalStores(big, sm);
   transferTools(sm, big, sm.tools); transferCraftStocks(sm, big, 1);
   S.wars = S.wars.filter(w => w.att !== sm.id && w.def !== sm.id);
   dissolve(S, sm, true); restructure(S, big);

@@ -62,8 +62,8 @@ function seedTreesNear(stage, c) {
 function grazedForestCells(S) {
   const grazed = new Uint8Array(N * N);
   for (const g of S.groups) {
-    if (!g.pasture || !g.goats) continue;
-    const c = cellAt(g.pasture.x, g.pasture.y), x = c % N, y = Math.floor(c / N), radius = Math.min(4, 1 + Math.floor(g.goats / 8));
+    if (!g.pasture || !grazingNeed(g)) continue;
+    const c = cellAt(g.pasture.x, g.pasture.y), x = c % N, y = Math.floor(c / N), radius = Math.min(4, 1 + Math.floor(grazingNeed(g) / 3));
     for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) {
       if (dx * dx + dy * dy > radius * radius || x + dx < 0 || x + dx >= N || y + dy < 0 || y + dy >= N) continue;
       grazed[c + dx + dy * N] = 1;

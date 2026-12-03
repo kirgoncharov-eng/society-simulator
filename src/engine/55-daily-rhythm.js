@@ -6,7 +6,7 @@ const WALK_SPEED = 4000 / 60 / METRES_PER_UNIT;
 const LOAD_SPEED = 3000 / 60 / METRES_PER_UNIT;
 const LONG_WALK = 24000 / METRES_PER_UNIT;
 const CAMP_WALK = WALK_SPEED * 25;
-const RETURN_LOAD = new Set(['farm', 'gather', 'wood', 'stone', 'water', 'fish']);
+const RETURN_LOAD = new Set(['farm', 'gather', 'wood', 'stone', 'water', 'fish', 'hay']);
 const boatMinutes = (a, b) => Math.ceil(moveDistance(b.x - a.x, b.y - a.y) * METRES_PER_UNIT / (5500 / 60));
 
 function daylightHours(tick) {

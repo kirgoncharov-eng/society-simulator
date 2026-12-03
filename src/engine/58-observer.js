@@ -132,7 +132,8 @@ function householdView(S, id) {
   const hm = housemates(S, a), people = hm ? [a, ...hm.with] : [a, ...(a.spouse && S._a.get(a.spouse) ? [S._a.get(a.spouse)] : [])];
   const inHouse = new Set(people.map(p => p.id));
   const herd = Math.round(people.reduce((s, p) => s + (p.herd || 0), 0)); // Б2: the household's cattle
-  const house = hm ? { herd, owner: hm.owner ? hm.owner.name : null, ownerId: hm.owner ? hm.owner.id : null, earth: !!hm.house.earth, built: hm.house.built, kids: hm.kids, ownHouse: !!(hm.owner && inHouse.has(hm.owner.id)), yard: yardView(S, g, hm.house) } : null;
+  const animals = Object.fromEntries(STOCK_KINDS.map(k => [k, people.reduce((sum, p) => sum + (p.livestock?.[k] || 0), 0)]));
+  const house = hm ? { herd, animals: { goat: herd, ...animals }, owner: hm.owner ? hm.owner.name : null, ownerId: hm.owner ? hm.owner.id : null, earth: !!hm.house.earth, built: hm.house.built, kids: hm.kids, ownHouse: !!(hm.owner && inHouse.has(hm.owner.id)), yard: yardView(S, g, hm.house) } : null;
   // whose field each worker of the house works, and how the harvest is split
   const work = people.filter(p => p.age >= 15).map(p => {
     const row = { id: p.id, name: p.name, job: p.job || null };

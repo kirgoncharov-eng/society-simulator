@@ -105,6 +105,7 @@ function merge(S, big, sm) {
   big.wood += sm.wood || 0; big.stone += sm.stone || 0; sm.wood = sm.stone = 0;
   transferTools(sm, big, sm.tools); transferCraftStocks(sm, big, 1);
   big.goats = (big.goats || 0) + (sm.goats || 0); sm.goats = 0; // Б2: the herd comes with its owners
+  combineAnimalStores(big, sm);
   dissolve(S, sm, true); restructure(S, big); S.stats.merges++;
   log(S, 'merge', `«${sm.name}» входит в состав «${big.name}». Теперь там ${big.members.length} человек`, big.cx, big.cy, big.hue, { why, who: [bL0.id, sL.id], gs: [big.id, sm.id] });
 }

@@ -25,21 +25,16 @@ function sectorOf(S, x, y) { return ((Math.round((Math.atan2(y - S.isle.y, x - S
 function homeEconomy(S, g, mem) {
   const seas = seasonOf(S.tick, S.climate), dry = S.tick < (S.drought || 0), n = mem.length;
   if (S.tick % 360 === 30 || g.landing === undefined) { const b = beachNear(S, g.home.x, g.home.y, 170); g.landing = b || null; }
-  if (!g.pasture || S.tick % 1800 === 0) { let best = null, bv = -1e9; for (let t = 0; t < 14; t++) { const a = t * 0.45 + g.id, r = 50 + (t % 3) * 25, x = g.home.x + Math.cos(a) * r, y = g.home.y + Math.sin(a) * r, c = cellAt(x, y), tt = S.ter[c]; if (tt !== 'g' && tt !== 'r' && tt !== 'h') continue; if (S.occ[c]) continue; const v = (tt === 'g' ? 2 : 1) - r / 100; if (v > bv) { bv = v; best = { x, y }; } } g.pasture = best; }
-  // gardens behind the houses: women, children and the old tend them
-  if (seas !== 0) { const hh = g.houses.reduce((s, h) => s + (h.ruined ? 0 : h.out && h.out.fence && g.goats ? 1.15 : 1), 0); g.treasury += hh * 0.45 * (dry ? 0.5 : 1); } // Б1: a fence keeps the goats out
-  // goats
-  if (g.goats) {
-    const cap = 6 + Math.round(40 * (g.room === undefined ? 0.5 : g.room)) + (g.pasture ? 6 : 0) + 4 * (g.barns || 0); // Б1: byres and longhouses winter more goats
-    if (seas === 1) g.goats += Math.max(g.goats >= 2 ? 1 : 0, Math.round(g.goats * 0.14 * (g.goats < cap ? 1 : 0.2)));
-    if (g.goats > cap) g.goats -= Math.ceil((g.goats - cap) * 0.15);
-    if (seas !== 0) g.treasury += g.goats * 0.12 * (dry ? 0.6 : 1);
-    // К3: where goat meat is taboo, the herd is spared until real hunger; then the taboo is broken, and that is remembered
-    const taboo = g.cult && g.cult.taboo === 'goat';
-    if (taboo && g.treasury < n * 1.2 && g.treasury >= n * 0.5) { /* the herd is spared */ }
-    else if (g.treasury < n * 1.2 && g.goats > 3) {
-      if (taboo && (!g.tabooBroke || S.tick - g.tabooBroke > 360 * 5)) { g.tabooBroke = S.tick; S.stats.tabooBroken = (S.stats.tabooBroken || 0) + 1; note(S, 'culture', `В «${g.name}» от голода режут коз, хотя козлятину здесь не едят`, g.home.x, g.home.y, g.hue, { gs: [g.id], why: 'запрет держится, пока есть что есть' }); } const k = Math.min(g.goats - 3, Math.ceil(n / 5)); g.goats -= k; animalFoodIn(g, k * 4); g.slaughter = (g.slaughter || 0) + k; }
-  } else if (S.tick - g.founded > 360 && rnd(S) < 0.01) { for (const o of S.groups) if (o !== g && o.goats > 8 && o.home && Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y) < 300 && (S.hostility[key(o.id, g.id)] || 0) < 0.6) { o.goats -= 2; g.goats = 2; break; } }
+  // The gardens behind the houses are tended by women, children and the old.
+  if (seas !== 0) {
+    const hh = g.houses.reduce((sum, h) => sum + (h.ruined ? 0 : h.out?.fence && livestockHeads(g) ? 1.15 : 1), 0);
+    g.treasury += hh * 0.45 * (dry ? 0.5 : 1);
+  }
+  if (!g.goats && S.tick - g.founded > 360 && rnd(S) < 0.01) {
+    const donor = S.groups.find(o => o !== g && o.goats > 8 && o.home && dist(o.home, g.home) < 300 && (S.hostility[key(o.id, g.id)] || 0) < 0.6);
+    if (donor) { donor.goats -= 2; g.goats = 2; }
+  }
+  livestockMonth(S, g, mem, seas);
   // sea fishing from boats
   const fishers = mem.filter(m => m.job === 'fish');
   const seaOpen = S.weather?.seaOpenShare ?? 1;
