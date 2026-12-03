@@ -118,6 +118,7 @@ function finishCraftSite(S, g, site) {
   const b = addBuilding(S, g, site), stats = craftStats(S).built;
   stats[b.kind] = (stats[b.kind] || 0) + 1;
   b.craftEvent = cite(S, note(S, 'tech', '«' + g.name + '» заканчивает постройку: ' + BUILD_KINDS[b.kind].word, b.x, b.y, g.hue, { gs: [g.id] }).id);
+  ironOwnerAtBuild(S, g, b); // Б4б
 }
 
 function craftOrders(S, g, plan, lean) {
@@ -201,6 +202,7 @@ function craftWork(S, g, worker, effort) {
   const made = craftStats(S).made;
   made[recipe.output] = (made[recipe.output] || 0) + recipe.amount;
   if (recipe.output === 'iron' || recipe.output === 'salt') firstCraft(S, g, target, recipe.output, d, worker);
+  craftMade(S, g, worker, job, target, recipe.amount); // Б4б: the owner, the smith's pay, the chief's share
   return true;
 }
 

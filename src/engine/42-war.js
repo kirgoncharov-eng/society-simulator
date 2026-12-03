@@ -9,7 +9,7 @@ function threatOf(S, g) {
   return t;
 }
 function toolCov(g) { return Math.min(1, (g.tools || 0) / Math.max(1, g.members.length * 0.6)); }
-function fightPow(m, g) { return m.skill * (0.3 + m.energy) * (1 + 0.5 * toolCov(g)) * (1 + 0.4 * Math.min(1, (m.xp && m.xp.guard) || 0)); }
+function fightPow(m, g) { return m.skill * (0.3 + m.energy) * (1 + 0.5 * toolCov(g)) * (1 + 0.25 * ironCov(g)) * (1 + 0.4 * Math.min(1, (m.xp && m.xp.guard) || 0)); }
 function defence(S, g, approach) {
   let p = 0;
   for (const id of g.members) { const m = S._a.get(id); if (!m || m.car || m.war) continue; if (Math.hypot(m.x - g.home.x, m.y - g.home.y) > 160) continue; p += fightPow(m, g) * (m.job === 'guard' ? 1 : 0.45); }
@@ -194,6 +194,7 @@ function tribute(S, g) {
   const rate = Math.min(g.tribRate || 0.02, fortOf(lord, 'castle') ? 0.026 : 0.02), f = g.treasury * rate, t = (g.tools || 0) * rate * 0.8;
   g.treasury -= f; lord.treasury += f; transferTools(g, lord, t);
   fortHoard(S, lord, f); // Б6: part of the tribute is kept as the lord's treasure
+  tributeGoods(S, g, lord, rate); // Б4б: iron and salt go too
   const LL = S._a.get(lord.leader), LG = S._a.get(g.leader);
   if (LL) LL.status += 0.3;
   for (const id of g.members) { const m = S._a.get(id); if (m && m.id !== g.leader) m.res = clamp(m.res + 0.03, 0, 1); }

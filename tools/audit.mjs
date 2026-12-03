@@ -262,7 +262,7 @@ async function main() {
   const start = { byH: {}, siteBy: {} };
   const fzT = { sy: {}, my: {}, vy: {}, pr: {}, adults: 0, minor: 0 };
   const forestT = { at0: [], at40: [], at80: [], trips: 0, distance: 0, short: 0, felled: 0, fuel: 0, timber: 0, wattleHomes: 0, timberGone: [] };
-  const woodT = {}, millT = {}, wayT = {}, fortT = {}, plantT = {}, meetT = {}, capT = {}, holyT = {}, holyE = { forms: {}, byMode: {}, mon: { skete: 0, monastery: 0 }, monZeal: {}, monks: 0, vowed: 0 }; let waysEnd = 0, fuelShort = 0;
+  const woodT = {}, millT = {}, wayT = {}, fortT = {}, plantT = {}, meetT = {}, capT = {}, ironT = {}, holyT = {}, holyE = { forms: {}, byMode: {}, mon: { skete: 0, monastery: 0 }, monZeal: {}, monks: 0, vowed: 0 }; let waysEnd = 0, fuelShort = 0;
   const planT = { end: {}, first: {}, changes: 0, zone: {}, kin: [0, 0], blind: [0, 0] };
   const herdT = { adults: 0, owners: 0, total: 0, top: 0, st: {} };
   const beerT = { grain: 0, stock: 0, brews: 0, brewerW: [], midW: [], st: {} };
@@ -300,6 +300,7 @@ async function main() {
     for (const k in st.plant || {}) plantT[k] = (plantT[k] || 0) + st.plant[k]; fuelShort += st.fuelShortMonths || 0;
     for (const k in st.meet || {}) meetT[k] = (meetT[k] || 0) + st.meet[k];
     for (const k in st.captives || {}) capT[k] = (capT[k] || 0) + st.captives[k];
+    for (const k in st.iron || {}) ironT[k] = (ironT[k] || 0) + st.iron[k];
     for (const k in st.holy || {}) if (typeof st.holy[k] === 'number') holyT[k] = (holyT[k] || 0) + st.holy[k];
     { const h = island.holy; for (const o of ['forms', 'byMode', 'mon', 'monZeal']) for (const k in h[o]) holyE[o][k] = (holyE[o][k] || 0) + h[o][k]; holyE.monks += h.monks; holyE.vowed += h.vowed;
       for (const z in (st.holy || {}).sketeZeal || {}) holyT['zeal:' + z] = (holyT['zeal:' + z] || 0) + st.holy.sketeZeal[z]; }
@@ -400,6 +401,11 @@ async function main() {
       { const f = k => ((fortT[k] || 0) / W).toFixed(1);
         console.log(`tribute treasury (Б6): per island kept as treasure ${f('hoarded')}, gifts to the retinue ${f('gifts')} times (given ${f('giftsGiven')}), stingy years ${f('stingy')}; carried off by a victor ${f('hoardLooted')}, seized in a coup ${f('hoardSeized')}`);
         { const c = k => ((capT[k] || 0) / W).toFixed(1); console.log(`captives (Б6): per island taken ${c('taken')}, ransomed ${c('ransomed')} (paid ${c('ransomPaid')}), made thralls ${c('thralls')}, freed ${c('freed')}, escaped ${c('escaped')}; pits dug ${c('pits')}`); Object.assign(rec, { captives: +c('taken'), ransomed: +c('ransomed'), thralls: +c('thralls') }); }
+        { const c = k => ((ironT[k] || 0) / W).toFixed(1);
+          console.log(`masters (Б4б): per island smithies taken by the smith ${c('smithOwn')}, kilns by the potter ${c('potterOwn')}, bloomeries of the chief ${c('chiefBloom')}, salterns family/common ${c('saltOwn')}/${c('saltCommon')}; inherited ${c('inherit')}, back to the village ${c('toCommon')}, apprentices of a parent ${c('apprentices')}`);
+          console.log(`masters (Б4б): per island smith's pay ${c('smithPay')}, extra tools by master smiths ${c('masterTools')}, blooms kept by the chief ${c('chiefIron')}, owners' share of sales ${c('ownerSales')}; smiths richer than the chief ${c('smithRich')}`);
+          console.log(`iron trade (Б4б): per island deals with iron ${c('ironTrades')}, salt ${c('saltTrades')}, pots ${c('potTrades')}; villages dependent on another's iron ${c('deps')}; ships from over the sea ${c('overseas')} (${c('overseasTools')} tools); salt roads ${c('saltRoads')}, iron roads ${c('ironRoads')}; smiths taken captive ${c('smithTaken')}; tribute iron ${c('tribIron')}, salt ${c('tribSalt')}`);
+          Object.assign(rec, { smithOwn: +c('smithOwn'), ironTrades: +c('ironTrades'), saltTrades: +c('saltTrades'), potTrades: +c('potTrades'), ironDeps: +c('deps'), overseasShips: +c('overseas'), saltRoads: +c('saltRoads') }); }
         console.log(`forts (Б6): per island watchtowers ${f('tower')}, ramparts ${f('rampart')}, hillforts ${f('hillfort')}, castles ${f('castle')} (months of corvée ${f('corveeMonths')}, stormed or burnt ${f('stormed')}); lost battles where a hillfort sheltered the village ${f('refuge')}`);
         Object.assign(rec, { towers: +f('tower'), hillforts: +f('hillfort'), castles: +f('castle'), castlesStormed: +f('stormed') }); }
       { const w = k => ((wayT[k] || 0) / W).toFixed(1);
