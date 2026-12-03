@@ -10,6 +10,8 @@ const BUILD_KINDS = {
   house: { fp: [10, 10], wood: 6, need: 50, life: 35, room: 6, word: 'изба', phases: TIMBER_HOUSE, repair: HOUSE_MEND, owners: ['family'], place: ['road'] },
   long: { fp: [9, 18], wood: 9, need: 80, life: 35, room: 10, word: 'длинный дом', phases: TIMBER_HOUSE, repair: HOUSE_MEND, owners: ['family', 'lineage'], place: ['road'] },
   hall: { fp: [12, 24], wood: 14, need: 120, life: 45, room: 14, word: 'зал', phases: TIMBER_HOUSE, repair: HOUSE_MEND, owners: ['chief', 'lineage', 'family'], place: ['center', 'road'] },
+  haybarn: { fp: [7, 6], wood: 2, need: 11, window: 18, life: 23, word: 'сенник', phases: TIMBER_SHED, repair: PUBLIC_MEND, owners: ['community'], place: ['road'] },
+  shepherdHut: { fp: [5, 5], wood: 2, need: 10, window: 17, life: 16, word: 'пастушья заимка', phases: TIMBER_SHED, repair: PUBLIC_MEND, owners: ['community'], place: ['pasture'] },
   store: { fp: [5, 5], wood: 2, need: 20, word: 'клеть', life: 30, owners: ['family'], place: ['yard'] },
   barn: { fp: [7, 6], wood: 3, need: 25, word: 'хлев', life: 30, owners: ['family'], place: ['yard', 'downwind'] },
   brew: { fp: [7, 6], wood: 3, need: 30, word: 'пивоварня', owners: ['family'], place: ['yard'] },

@@ -56,7 +56,7 @@ function trailPurpose(a, trip) {
     case 'fish': return 5;
     case 'water': return 6;
     case 'stone': return 7;
-    case 'herd': return 9;
+    case 'herd': case 'hay': return 9;
     case 'gather': return 10;
     case 'guard': return 11;
     default: return 0;

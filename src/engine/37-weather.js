@@ -12,6 +12,7 @@ function advanceWeather(S) {
   const rainChance = RAIN_CHANCE[season] * (S.climate === 'south' ? 0.78 : 1);
   const rain = !drought && !storm && !frost && draw < rainChance;
   w.kind = storm ? 'storm' : drought ? 'drought' : frost ? 'frost' : rain ? 'rain' : 'clear';
+  if (season === 2 && !rain && !storm) w.hayDry = (w.hayDry || 0) + 1;
   w.year = year;
   w.stormDays += Number(storm);
   if (frost) w.frostYear = year;

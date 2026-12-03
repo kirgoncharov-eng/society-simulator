@@ -43,15 +43,24 @@ function herdMove(S, from, to, n) {
   return n;
 }
 // a person leaves a village with the cattle and brings it to the next one (from leave and join)
-function herdLeave(g, a) { if (g && a.herd > 0) g.goats = Math.max(0, (g.goats || 0) - a.herd); }
-function herdJoin(g, a) { if (g && a.herd > 0) g.goats = (g.goats || 0) + a.herd; }
+function herdLeave(g, a) {
+  if (g && a.herd > 0) g.goats = Math.max(0, (g.goats || 0) - a.herd);
+  takeAnimalsWith(g, a, -1);
+}
+function herdJoin(g, a) {
+  if (g && a.herd > 0) g.goats = (g.goats || 0) + a.herd;
+  takeAnimalsWith(g, a, 1);
+}
 // at death the cattle stays in the village: to the children (shared where the custom is to share), else the spouse,
 // else the common herd
 function herdInherit(S, a, kids, sp) {
-  const n = herdOf(a); if (!(n > 0)) return;
+  const n = herdOf(a);
+  if (!n && !a.livestock) return;
   const g = a.group && S._g.get(a.group), here = kids.filter(k => k.group === a.group).sort((x, y) => y.age - x.age);
   const share = g && (g.customs || {}).inherit === 'share', grown = here.filter(k => k.age >= 16);
   const heirs = share && grown.length >= 2 ? grown : here.length ? [here[0]] : sp && sp.group === a.group ? [sp] : [];
+  passLivestock(a, heirs);
+  if (!n) return;
   a.herd = 0;
   if (!heirs.length) { if (g) g.herdC = (g.herdC || 0) + n; return; }
   for (const h of heirs) h.herd = herdOf(h) + n / heirs.length;

@@ -94,6 +94,7 @@ function finishSite(S, g) {
   if (FORT_WORKS.has(st.kind)) { fortFinish(S, g, st); return; } // Б6
   if (MEET_WORKS.has(st.kind)) { meetFinish(S, g, st); return; } // Б5
   if (CRAFT_WORKS.has(st.kind)) { finishCraftSite(S, g, st); return; } // Б4а
+  if (HERD_WORKS.has(st.kind)) { finishHerdSite(S, g, st); return; } // Б2б
   if (HOLY_WORKS.has(st.kind)) { holyFinish(S, g, st); return; } // Б7
   if (st.kind === 'house') {
     g.houses.push({ ...placedSite(st), built: S.tick, ...(st.plotPlan ? { plotPlan: st.plotPlan } : {}), ...(st.earth ? { earth: true } : {}) });
@@ -168,10 +169,10 @@ function nearestHill(S, p, g) {
 function placedSite({ x, y, angle, footprint, entrance, frontage, id, started, materials, approvedBy }) {
   return { x, y, angle, footprint, entrance, frontage, id, started, materials, approvedBy };
 }
-const CARGO_JOB = { food: 'farm', wood: 'wood', fuel: 'wood', stone: 'stone', clay: 'digClay', ore: 'digOre', charWood: 'burnCharcoal' };
-const HAUL = 2.5, CAP = { food: 4, wood: 3, fuel: 4, stone: 2, clay: 2, ore: 3, charWood: 4 };
+const CARGO_JOB = { food: 'farm', wood: 'wood', fuel: 'wood', stone: 'stone', clay: 'digClay', ore: 'digOre', charWood: 'burnCharcoal', hay: 'hay' };
+const HAUL = 2.5, CAP = { food: 4, wood: 3, fuel: 4, stone: 2, clay: 2, ore: 3, charWood: 4, hay: 4 };
 function load(m, k, v) { if (m.lk && m.lk !== k && m.load > 0) return; m.lk = k; m.load = (m.load || 0) + v; if (m.load >= CAP[k]) m.haul = true; }
-function storeOf(g, k) { return k === 'food' && g.granary ? g.granary : k === 'stone' && g.workshop ? g.workshop : k === 'charWood' ? craftBuilding(g, 'charcoal') || g.home : g.home; }
+function storeOf(g, k) { return k === 'food' && g.granary ? g.granary : k === 'stone' && g.workshop ? g.workshop : k === 'charWood' ? craftBuilding(g, 'charcoal') || g.home : k === 'hay' ? hayStore(g) : g.home; }
 function deliver(S) {
   const winter = seasonOf(S.tick, S.climate) === 0;
   for (const a of S.agents) {
@@ -179,11 +180,16 @@ function deliver(S) {
     const g = a.group && S._groupsById[a.group];
     if (!g || !g.home) { a.load = 0; a.haul = false; a.lk = null; continue; }
     const st = storeOf(g, a.lk);
-    if (a.haul && within(a.x - st.x, a.y - st.y, 16)) { addStock(g, a.lk, a.load); a.load = 0; a.haul = false; a.lk = null; }
+    if (a.haul && within(a.x - st.x, a.y - st.y, 16)) {
+      addStock(g, a.lk, a.load);
+      if (a.lk === 'hay') hayDelivered(S, g, a, a.load);
+      a.load = 0; a.haul = false; a.lk = null;
+    }
     else if (!a.haul && winter && a.lk === 'food' && a.job !== 'gather') a.haul = true;
     else if (!a.haul && a.job === 'wood' && (a.lk === 'wood' || a.lk === 'fuel') &&
       (a.lk !== (a.firewood ? 'fuel' : 'wood') || (a.lk === 'fuel' ? g.fuelCell : g.woodCell) == null)) a.haul = true;
     else if (!a.haul && (a.lk === 'clay' || a.lk === 'ore' || a.lk === 'charWood') && !craftTarget(S, g, CARGO_JOB[a.lk])) a.haul = true;
+    else if (!a.haul && a.lk === 'hay' && !hayTarget(S, g, a)) a.haul = true;
     else if (!a.haul && a.job !== (a.lk === 'food' && a.job === 'gather' ? 'gather' : CARGO_JOB[a.lk])) a.haul = true;
   }
 }
