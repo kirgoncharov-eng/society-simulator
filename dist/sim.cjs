@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm61', date: '2026-12-03', note: 'луга, сенокос и зимовка скота' };
+const MODEL = { v: 'm62', date: '2026-12-03', note: 'луга, сенокос и зимовка скота; хозяева мастерских и торговля железом, солью и горшками' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -647,7 +647,7 @@ function newWorld(seed, params, setup) {
     agents: [], groups: [], nodes: [], hostility: {}, alliances: [],
     events: [], flashes: [], drought: 0, kids: [], plague: null, ruins: [], occ: {},
     hist: { pop: [], groups: [], entropy: [], gini: [], big: [], gs: [], solo: [], pf: [], pw: [], ps: [], pt: [] }, arch: {},
-    stats: { coups: 0, schisms: 0, conflicts: 0, merges: 0, reforms: 0, founded: 0, trades: 0, wars: 0, battles: 0, conquests: 0, revolts: 0, raids: 0 }, wars: [], truce: {}, warId: 1, price: { food: 1, wood: 1.5, stone: 2.5, tools: 6 }, routes: {},
+    stats: { coups: 0, schisms: 0, conflicts: 0, merges: 0, reforms: 0, founded: 0, trades: 0, wars: 0, battles: 0, conquests: 0, revolts: 0, raids: 0 }, wars: [], truce: {}, warId: 1, price: { food: 1, wood: 1.5, stone: 2.5, tools: 6, iron: 8, ironTools: 10, salt: 3, pots: 1.5 }, routes: {},
     params: Object.assign({ scarcity: 0.5, inflow: 0.5, synergy: 0.5, memory: 0.5, ambition: 0.5, landPriv: 1, assembly: 1, coin: 1, usury: 1 }, params || {}), own: null, borders: {}
   };
   S.startParams = { ...S.params };
@@ -2903,6 +2903,7 @@ function finishCraftSite(S, g, site) {
   const b = addBuilding(S, g, site), stats = craftStats(S).built;
   stats[b.kind] = (stats[b.kind] || 0) + 1;
   b.craftEvent = cite(S, note(S, 'tech', '«' + g.name + '» заканчивает постройку: ' + BUILD_KINDS[b.kind].word, b.x, b.y, g.hue, { gs: [g.id] }).id);
+  ironOwnerAtBuild(S, g, b); // Б4б
 }
 
 function craftOrders(S, g, plan, lean) {
@@ -2986,6 +2987,7 @@ function craftWork(S, g, worker, effort) {
   const made = craftStats(S).made;
   made[recipe.output] = (made[recipe.output] || 0) + recipe.amount;
   if (recipe.output === 'iron' || recipe.output === 'salt') firstCraft(S, g, target, recipe.output, d, worker);
+  craftMade(S, g, worker, job, target, recipe.amount); // Б4б: the owner, the smith's pay, the chief's share
   return true;
 }
 
@@ -3786,20 +3788,27 @@ function assignFields(S, g, mem) {
   for (const m of farmers) if (!slot.has(m)) slot.set(m, rest.length ? rest[r++ % rest.length] : r++ % g.fields.length);
   for (const [m, i] of slot) m.slot = i;
 }
-const GOODS = ['food', 'wood', 'stone', 'tools'];
-const BASE = { food: 1, wood: 1.5, stone: 2.5, tools: 6 };
-const GNAME = { food: 'еды', wood: 'брёвен', stone: 'камня', tools: 'орудий' };
-const GNOM = { food: 'еда', wood: 'брёвна', stone: 'камень', tools: 'орудия' }, GACC = { food: 'еду', wood: 'брёвна', stone: 'камень', tools: 'орудия' };
-const GPRO = { food: 'её', wood: 'их', stone: 'его', tools: 'их' }, GNEED = { food: 'нужна', wood: 'нужны', stone: 'нужен', tools: 'нужны' };
-const QF = { food: ['меру еды', 'меры еды', 'мер еды'], wood: ['бревно', 'бревна', 'брёвен'], stone: ['глыбу камня', 'глыбы камня', 'глыб камня'], tools: ['орудие', 'орудия', 'орудий'] };
+// Б4б: iron (blooms for a smith), iron tools, salt and pots are goods too
+const GOODS = ['food', 'wood', 'stone', 'tools', 'iron', 'ironTools', 'salt', 'pots'];
+const BASE = { food: 1, wood: 1.5, stone: 2.5, tools: 6, iron: 8, ironTools: 10, salt: 3, pots: 1.5 };
+const GNAME = { food: 'еды', wood: 'брёвен', stone: 'камня', tools: 'орудий', iron: 'железа', ironTools: 'железных орудий', salt: 'соли', pots: 'горшков' };
+const GNOM = { food: 'еда', wood: 'брёвна', stone: 'камень', tools: 'орудия', iron: 'железо', ironTools: 'железные орудия', salt: 'соль', pots: 'горшки' }, GACC = { food: 'еду', wood: 'брёвна', stone: 'камень', tools: 'орудия', iron: 'железо', ironTools: 'железные орудия', salt: 'соль', pots: 'горшки' };
+const GPRO = { food: 'её', wood: 'их', stone: 'его', tools: 'их', iron: 'его', ironTools: 'их', salt: 'её', pots: 'их' }, GNEED = { food: 'нужна', wood: 'нужны', stone: 'нужен', tools: 'нужны', iron: 'нужно', ironTools: 'нужны', salt: 'нужна', pots: 'нужны' };
+const QF = { food: ['меру еды', 'меры еды', 'мер еды'], wood: ['бревно', 'бревна', 'брёвен'], stone: ['глыбу камня', 'глыбы камня', 'глыб камня'], tools: ['орудие', 'орудия', 'орудий'], iron: ['крицу железа', 'крицы железа', 'криц железа'], ironTools: ['железное орудие', 'железных орудия', 'железных орудий'], salt: ['меру соли', 'меры соли', 'мер соли'], pots: ['горшок', 'горшка', 'горшков'] };
+const ONE = { food: 'мера еды', wood: 'бревно', stone: 'камень', tools: 'орудие', iron: 'крица железа', ironTools: 'железное орудие', salt: 'мера соли', pots: 'горшок' };
+const PER = { food: 'еды', wood: 'бревна', stone: 'камня', tools: 'орудия', iron: 'крицы', ironTools: 'железного орудия', salt: 'соли', pots: 'горшка' };
 const qty = (q, k) => { const n = Math.max(1, Math.round(q)); return `${n} ${pl(n, ...QF[k])}`; };
-const stockOf = (g, k) => k === 'food' ? g.treasury : k === 'tools' ? stoneToolsOf(g) : (g[k] || 0);
-const addStock = (g, k, q) => { if (k === 'food') g.treasury += q; else g[k] = (g[k] || 0) + q; };
+const stockOf = (g, k) => k === 'food' ? g.treasury : k === 'tools' ? stoneToolsOf(g) : k === 'ironTools' ? ironToolsOf(g) : (g[k] || 0);
+const addStock = (g, k, q) => { if (k === 'food') g.treasury += q; else if (k === 'ironTools') { g.ironTools = ironToolsOf(g) + q; g.tools = (g.tools || 0) + q; } else g[k] = (g[k] || 0) + q; };
 function needOf(g, k) {
   const n = g.members.length;
   if (k === 'food') return n * 6;
   if (k === 'wood') return 8 + Math.max(0, Math.ceil(n / 4) - g.houses.length) * 6 + (g.granary ? 0 : 8) + (g.workshop ? 6 : 0);
   if (k === 'stone') return g.workshop ? 8 : n >= 5 ? 6 : 0;
+  if (k === 'iron') return craftBuilding(g, 'smithy') ? Math.max(2, n * 0.3) : 0;
+  if (k === 'ironTools') return n * 0.65;
+  if (k === 'salt') return n * ((g.freshFood || 0) > 0 || g.landing || (g.goats || 0) > n / 4 ? 0.5 : 0.2);
+  if (k === 'pots') return n * 0.65;
   return n * 0.6;
 }
 const valueOf = (g, k) => BASE[k] * clamp((needOf(g, k) + 1) / (stockOf(g, k) + 1), 0.25, 4);
@@ -3902,9 +3911,10 @@ function caravans(S) {
           break;
         }
       }
-      const P = S.price; P[c.x] = P[c.x] * 0.85 + c.px * 0.15; P[c.y] = P[c.y] * 0.85 + pyNow * 0.15;
+      const P = S.price; P[c.x] = (P[c.x] ?? BASE[c.x]) * 0.85 + c.px * 0.15; P[c.y] = (P[c.y] ?? BASE[c.y]) * 0.85 + pyNow * 0.15;
+      ironTrade(S, A, B, c, a); // Б4б: who earns from iron, salt and pots; who comes to depend on whom
       const r = S.routes[k];
-      const ratio = `1 ${c.y === 'tools' ? 'орудие' : c.y === 'stone' ? 'камень' : c.y === 'wood' ? 'бревно' : 'мера еды'} = ${(pyNow / c.px).toFixed(1)} ${c.x === 'tools' ? 'орудия' : c.x === 'stone' ? 'камня' : c.x === 'wood' ? 'бревна' : 'еды'}`;
+      const ratio = `1 ${ONE[c.y]} = ${(pyNow / c.px).toFixed(1)} ${PER[c.x]}`;
       if (!r) {
         S.routes[k] = { a: A.id, b: B.id, n: 1, t: S.tick, x1: A.home.x, y1: A.home.y, x2: B.home.x, y2: B.home.y };
         const first = !S.firstTrade; S.firstTrade = true;
@@ -3941,7 +3951,7 @@ function threatOf(S, g) {
   return t;
 }
 function toolCov(g) { return Math.min(1, (g.tools || 0) / Math.max(1, g.members.length * 0.6)); }
-function fightPow(m, g) { return m.skill * (0.3 + m.energy) * (1 + 0.5 * toolCov(g)) * (1 + 0.4 * Math.min(1, (m.xp && m.xp.guard) || 0)); }
+function fightPow(m, g) { return m.skill * (0.3 + m.energy) * (1 + 0.5 * toolCov(g)) * (1 + 0.25 * ironCov(g)) * (1 + 0.4 * Math.min(1, (m.xp && m.xp.guard) || 0)); }
 function defence(S, g, approach) {
   let p = 0;
   for (const id of g.members) { const m = S._a.get(id); if (!m || m.car || m.war) continue; if (Math.hypot(m.x - g.home.x, m.y - g.home.y) > 160) continue; p += fightPow(m, g) * (m.job === 'guard' ? 1 : 0.45); }
@@ -4126,6 +4136,7 @@ function tribute(S, g) {
   const rate = Math.min(g.tribRate || 0.02, fortOf(lord, 'castle') ? 0.026 : 0.02), f = g.treasury * rate, t = (g.tools || 0) * rate * 0.8;
   g.treasury -= f; lord.treasury += f; transferTools(g, lord, t);
   fortHoard(S, lord, f); // Б6: part of the tribute is kept as the lord's treasure
+  tributeGoods(S, g, lord, rate); // Б4б: iron and salt go too
   const LL = S._a.get(lord.leader), LG = S._a.get(g.leader);
   if (LL) LL.status += 0.3;
   for (const id of g.members) { const m = S._a.get(id); if (m && m.id !== g.leader) m.res = clamp(m.res + 0.03, 0, 1); }
@@ -6423,7 +6434,8 @@ function takeCaptives(S, A, B, rout, ev) {
   const pool = B.members.map(id => S._a.get(id)).filter(m => m && m.id !== B.leader && m.age >= 12 && m.age < 35 && !m.war && !m.vow && !unfree(m) && Math.hypot(m.x - B.home.x, m.y - B.home.y) < 200);
   const k = Math.min(pool.length, rout ? 2 : 1); if (!k) return;
   const C = capStats(S), took = [];
-  for (let i = 0; i < k; i++) { const m = pool.splice(Math.floor(rnd(S) * pool.length), 1)[0]; took.push(m); }
+  const smith = smithFirst(S, pool); if (smith) took.push(smith); // Б4б: the smith is taken first
+  for (let i = took.length; i < k; i++) { const m = pool.splice(Math.floor(rnd(S) * pool.length), 1)[0]; took.push(m); }
   if (!(A.builds || []).some(b => b.kind === 'pit' && b.state !== 'ruin')) { addBuilding(S, A, { kind: 'pit', x: A.home.x + 9, y: A.home.y + 7, angle: 0 }); C.pits++; }
   const cev = log(S, 'battle', `Воины «${A.name}» уводят в плен ${took.map(m => nameCase(m, 'accusative')).join(' и ')} из «${B.name}»`, B.home.x, B.home.y, A.hue, { why: sent(['пленных держат в яме, пока родня не выкупит', 'кого не выкупят за год, тот станет рабом']), who: took.map(m => m.id), gs: [A.id, B.id], causes: ev ? [ev] : undefined }).id;
   for (const m of took) {
@@ -7464,6 +7476,198 @@ function holyView(S, g) {
     building: g.site && HOLY_WORKS.has(g.site.kind) ? g.site.kind : null
   };
 }
+/* Б4б: masters and trade. Who owns the forge, the bloomery, the saltern and the kiln; what the smith is paid;
+   who comes to depend on whose iron; ships from over the sea where the island has no iron; salt roads. */
+const IRON_GOODS = new Set(['iron', 'ironTools']);
+const OWNED_WORKS = { smithy: 'forgeIron', kiln: 'firePots', bloomery: 'smeltIron', saltern: 'boilSalt' };
+const MASTER_WORD = { forgeIron: ['кузнец', 'кузнечиха'], firePots: ['гончар', 'гончариха'], smeltIron: ['плавильщик', 'плавильщица'], boilSalt: ['солевар', 'солеварка'] };
+const ironStats = S => S.stats.iron ||= { smithOwn: 0, potterOwn: 0, chiefBloom: 0, saltOwn: 0, saltCommon: 0, smithPay: 0, masterTools: 0, chiefIron: 0, ownerSales: 0, deps: 0, overseas: 0, overseasTools: 0, smithRich: 0, apprentices: 0, inherit: 0, toCommon: 0, ironTrades: 0, saltTrades: 0, potTrades: 0, saltRoads: 0, ironRoads: 0, smithTaken: 0, tribIron: 0, tribSalt: 0 };
+const craftOwner = (S, g, b) => b && b.owner && b.owner.type !== 'community' ? S._a.get(b.owner.id) : null;
+
+// a finished workshop: a saltern under private land goes to a rich family, a bloomery to an ambitious chief;
+// the rest start as the village's and pass to the master who works them
+function ironOwnerAtBuild(S, g, b) {
+  if (!OWNED_WORKS[b.kind]) return;
+  const I = ironStats(S), L = S._a.get(g.leader);
+  const mem = g.members.map(id => S._a.get(id)).filter(m => m && m.age >= 20 && !unfree(m));
+  const rich = mem.filter(m => m !== L).sort((x, y) => y.wealth - x.wealth)[0];
+  b.owner = { type: 'community', id: g.id };
+  if (b.kind === 'bloomery' && L && L.ambition > 0.6 && L.wealth >= 12) { b.owner = { type: 'chief', id: L.id }; I.chiefBloom++; }
+  else if (b.kind === 'saltern' && g.land === 'private' && rich && rich.wealth >= 12) { b.owner = { type: 'family', id: rich.id }; I.saltOwn++; }
+  else if (b.kind === 'saltern') I.saltCommon++;
+  const ow = craftOwner(S, g, b);
+  if (ow) {
+    const ev = log(S, 'tech', `${BUILD_KINDS[b.kind].word[0].toUpperCase()}${BUILD_KINDS[b.kind].word.slice(1)} в «${g.name}» становится собственностью ${nameCase(ow, 'genitive')}`, b.x, b.y, g.hue,
+      { why: b.owner.type === 'chief' ? sent([`вождь ${ow.name} властолюбив и богат`, 'он дал дерево и людей на горн', 'теперь четверть криц идёт ему: он продаёт железо и богатеет']) : sent(['земля в деревне поделена по семьям', `${ow.name} богаче всех и взял${fem(ow, '', 'а')} солеварню себе`, 'с каждой проданной меры соли хозяину идёт доля']), who: [ow.id], gs: [g.id], causes: b.craftEvent ? [b.craftEvent] : undefined });
+    b.ownEv = cite(S, ev.id);
+    bio(S, ow, 'inherit', `Владеет: ${BUILD_KINDS[b.kind].word}`, ev.id);
+  }
+}
+
+// after each batch (35-crafts craftWork): the master takes the workshop, the smith is paid, a master makes more,
+// the chief takes his share of the blooms
+function craftMade(S, g, worker, job, b, amount) {
+  if (!b || !b.kind || !OWNED_WORKS[b.kind]) return;
+  const I = ironStats(S), L = S._a.get(g.leader);
+  if (!b.owner) b.owner = { type: 'community', id: g.id };
+  worker.batches = (worker.batches || 0) + 1;
+  // a master potter or smith takes the village's workshop into the family
+  if ((b.kind === 'smithy' || b.kind === 'kiln') && b.owner.type === 'community' && worker.group === g.id && !unfree(worker) && (worker.master === job || worker.batches >= 14)) {
+    b.owner = { type: 'family', id: worker.id }; worker.craftOf = job;
+    if (b.kind === 'smithy') I.smithOwn++; else I.potterOwn++;
+    const w = MASTER_WORD[job][worker.sex === 'f' ? 1 : 0];
+    const ev = log(S, 'tech', `${w[0].toUpperCase()}${w.slice(1)} ${worker.name} становится хозя${fem(worker, 'ином', 'йкой')} ${b.kind === 'smithy' ? 'кузни' : 'гончарной печи'} в «${g.name}»`, b.x, b.y, g.hue,
+      { why: sent([`${worker.batches} ${pl(worker.batches, 'раз', 'раза', 'раз')} у огня`, 'никто в деревне не умеет того же', b.kind === 'smithy' ? 'деревня платит кузнецу за каждую ковку, а дети учатся у него' : 'с каждого проданного горшка гончару идёт доля']), who: [worker.id], gs: [g.id], causes: b.craftEvent ? [b.craftEvent] : undefined });
+    b.ownEv = cite(S, ev.id);
+    bio(S, worker, 'master', `Хозя${fem(worker, 'ин', 'йка')} ${b.kind === 'smithy' ? 'кузни' : 'гончарной печи'}`, ev.id);
+  }
+  const ow = craftOwner(S, g, b);
+  if (job === 'forgeIron') {
+    // the smith is paid from the village store for every forging; a master forges a third more
+    const smith = ow && ow.group === g.id ? ow : worker, pay = Math.min(Math.max(0, g.treasury - g.members.length * 2), smith.master === 'forgeIron' ? 1.8 : 1.2);
+    if (pay > 0) { g.treasury -= pay; smith.wealth += pay; I.smithPay += pay; }
+    if (worker.master === 'forgeIron' || worker.craftOf === 'forgeIron') { const extra = amount / 3; g.ironTools = ironToolsOf(g) + extra; g.tools = (g.tools || 0) + extra; I.masterTools += extra; }
+    if (L && smith !== L && smith.wealth > L.wealth && smith.wealth > 20 && !smith.smithRich) {
+      smith.smithRich = true; I.smithRich++;
+      const ev = log(S, 'trade', `${fem(smith, 'Кузнец', 'Кузнечиха')} ${smith.name} становится богаче вождя ${nameCase(L, 'genitive')}`, b.x, b.y, g.hue,
+        { why: sent([`у ${fem(smith, 'кузнеца', 'кузнечихи')} ${smith.wealth.toFixed(0)}, у вождя ${L.wealth.toFixed(0)}`, 'железо нужно каждому: на плуг, топор и копьё', 'рядом с вождём появляется вторая сила']), who: [smith.id, L.id], gs: [g.id], causes: b.ownEv && eventById(S, b.ownEv) ? [b.ownEv] : undefined });
+      bio(S, smith, 'trade', 'Богаче вождя', ev.id);
+      bump(L, smith, -0.05);
+    }
+  } else if (job === 'smeltIron' && ow && b.owner.type === 'chief') {
+    // the chief keeps a quarter of the blooms and sells them
+    const share = Math.min(g.iron || 0, amount * 0.25);
+    if (share > 0) { g.iron -= share; ow.wealth += share * (S.price.iron ?? BASE.iron) * 0.6; ow.status += 0.1; I.chiefIron += share; }
+  }
+}
+
+// a building whose owner died: to the heir, else back to the village (a workshop is not shut)
+function craftHeirs(S, g) {
+  const I = ironStats(S);
+  for (const b of g.builds || []) {
+    if (!OWNED_WORKS[b.kind] || b.state === 'ruin' || !b.owner || b.owner.type === 'community') continue;
+    const before = b.owner.id;
+    buildingHeir(S, g, b);
+    if (b.closed) { delete b.closed; b.owner = { type: 'community', id: g.id }; I.toCommon++; }
+    else if (b.owner.id !== before) I.inherit++;
+  }
+}
+// a master's child learns the craft at the parent's side
+function craftApprentices(S, g) {
+  const I = ironStats(S);
+  for (const id of g.members) {
+    const a = S._a.get(id); if (!a || a.age < 12 || a.age > 22 || a.master || a.teacher || unfree(a)) continue;
+    const craft = m => MASTER_WORD[m.master] ? m.master : m.craftOf;
+    const p = [a.father, a.mother].map(x => S._a.get(x)).find(m => m && m.group === g.id && craft(m));
+    if (!p || rnd(S) > 0.5) continue;
+    const job = craft(p);
+    a.teacher = p.id; a.teacherName = p.name; a.xp[job] = (a.xp[job] || 0) + 0.3; a.craftOf = job; I.apprentices++;
+    bump(a, p, 0.15); bio(S, a, 'apprentice', `Учится у ${p.sex === 'f' ? 'матери' : 'отца'}: ${TITLE[job]}`);
+  }
+}
+
+// after a caravan's deal (41-trade): the owners' share of the sale, and who comes to depend on whose iron
+function ironTrade(S, A, B, c, merchant) {
+  const I = ironStats(S), V = c.qx * c.px;
+  if (IRON_GOODS.has(c.x) || IRON_GOODS.has(c.y)) I.ironTrades++;
+  if (c.x === 'salt' || c.y === 'salt') I.saltTrades++;
+  if (c.x === 'pots' || c.y === 'pots') I.potTrades++;
+  const r = S.routes[key(A.id, B.id)];
+  if (r) { r.goods ||= {}; for (const k of [c.x, c.y]) r.goods[k] = (r.goods[k] || 0) + 1; }
+  // the seller's workshop owner takes a share of what was sold
+  for (const [seller, k, val] of [[A, c.x, V], [B, c.y, c.qy * c.py]]) {
+    const kind = k === 'salt' ? 'saltern' : k === 'pots' ? 'kiln' : k === 'ironTools' ? 'smithy' : k === 'iron' ? 'bloomery' : null;
+    const b = kind && craftBuilding(seller, kind), ow = craftOwner(S, seller, b);
+    if (ow && ow.group === seller.id) { ow.wealth += val * 0.15; I.ownerSales += val * 0.15; }
+  }
+  // the buyer of iron
+  const buyer = IRON_GOODS.has(c.x) ? B : IRON_GOODS.has(c.y) ? A : null; if (!buyer) return;
+  const seller = buyer === A ? B : A;
+  if (craftBuilding(buyer, 'smithy') && craftBuilding(buyer, 'bloomery')) return;
+  const from = buyer.ironFrom ||= {}; from[seller.id] = (from[seller.id] || 0) + 1;
+  const LB = S._a.get(buyer.leader), LS = S._a.get(seller.leader);
+  if (buyer.ironDep === seller.id) {
+    if (LB && LS) bump(LB, LS, 0.04);
+    const k = key(A.id, B.id); if (S.hostility[k]) S.hostility[k] = Math.max(0, S.hostility[k] - 0.05);
+    return;
+  }
+  if (from[seller.id] < 3 || from[seller.id] < 2 * Math.max(0, ...Object.entries(from).filter(([id]) => +id !== seller.id).map(([, n]) => n))) return;
+  buyer.ironDep = seller.id; I.deps++;
+  const ev = log(S, 'trade', `«${buyer.name}» зависит от железа «${seller.name}»`, buyer.home.x, buyer.home.y, seller.hue,
+    { why: sent([`своего ${craftBuilding(buyer, 'smithy') ? 'горна' : 'кузнеца'} у «${buyer.name}» нет`, `${from[seller.id]} ${pl(from[seller.id], 'раз', 'раза', 'раз')} железо везли из «${seller.name}»`, 'без него не будет ни сошника, ни топора, ни наконечника', 'с тем, кто продаёт железо, не ссорятся']), who: [LB && LB.id, LS && LS.id, merchant && merchant.id].filter(Boolean), gs: [buyer.id, seller.id] });
+  buyer.ironDepEv = cite(S, ev.id);
+}
+
+// a village that no longer buys from its smith-neighbour, or that has its own smith now, is free of the debt
+function ironDepYear(S, g) {
+  if (g.ironDep === undefined || g.ironDep === null) return;
+  const s = S._g.get(g.ironDep);
+  if (!s || s.dead || (craftBuilding(g, 'smithy') && (g.iron || 0) >= 1)) { g.ironDep = null; g.ironFrom = {}; }
+  else if (g.ironFrom) for (const k in g.ironFrom) g.ironFrom[k] *= 0.7;
+}
+
+// ships from over the sea: an island with no bloomery of its own buys iron tools at a high price on its shore
+function overseasYear(S) {
+  if (S.groups.some(g => g.home && !g.dead && craftBuilding(g, 'bloomery'))) return;
+  const I = ironStats(S);
+  const shore = S.groups.filter(g => g.home && !g.dead && g.landing && g.members.length >= 8 && ironToolsOf(g) < g.members.length * 0.4 && g.treasury > g.members.length * 6 + 25);
+  for (const g of shore) {
+    if (rnd(S) > 0.2) continue;
+    const price = BASE.ironTools * 2, q = Math.min(4, Math.floor((g.treasury - g.members.length * 6) / price));
+    if (q < 1) continue;
+    g.treasury -= q * price; g.ironTools = ironToolsOf(g) + q; g.tools = (g.tools || 0) + q;
+    I.overseas++; I.overseasTools += q;
+    const L = S._a.get(g.leader);
+    const ev = log(S, 'trade', `К берегу «${g.name}» пристаёт заморский корабль: ${q} ${pl(q, 'железное орудие', 'железных орудия', 'железных орудий')} за ${Math.round(q * price)} мер еды`, g.landing.x, g.landing.y, g.hue,
+      { why: sent(['на острове нет ни руды в деле, ни горна', 'чужие купцы знают это и берут вдвое', 'железо всё равно дешевле, чем жить с каменными топорами']), who: L ? [L.id] : undefined, gs: [g.id] });
+    if (!S.firstShip) { S.firstShip = true; ev.first = true; }
+    break;
+  }
+}
+
+// iron and salt go with the tribute too
+function tributeGoods(S, g, lord, rate) {
+  const I = ironStats(S);
+  const fe = (g.iron || 0) * rate * 1.5, sa = (g.salt || 0) * rate * 1.5;
+  if (fe > 0) { g.iron -= fe; lord.iron = (lord.iron || 0) + fe; I.tribIron += fe; }
+  if (sa > 0) { g.salt -= sa; lord.salt = (lord.salt || 0) + sa; I.tribSalt += sa; }
+}
+
+// the goods a trade road mainly carries give it a name
+function wayWare(r) {
+  if (!r || !r.goods) return null;
+  const t = Object.values(r.goods).reduce((s, n) => s + n, 0), salt = r.goods.salt || 0, iron = (r.goods.iron || 0) + (r.goods.ironTools || 0);
+  if (t < 4) return null;
+  return salt >= t * 0.4 && salt >= iron ? 'salt' : iron >= t * 0.4 ? 'iron' : null;
+}
+function ironWay(S, w, r) {
+  const ware = wayWare(r); if (ware === (w.ware || null)) return;
+  w.ware = ware; w.name = wayName(S, w);
+  if (ware) { const I = ironStats(S); if (ware === 'salt') I.saltRoads++; else I.ironRoads++; }
+}
+
+function ironYear(S) {
+  for (const g of S.groups) {
+    if (!g.home || g.dead) continue;
+    craftHeirs(S, g); craftApprentices(S, g); ironDepYear(S, g);
+  }
+  overseasYear(S);
+}
+
+// war: iron arms; a raider takes the smith first
+const ironCov = g => Math.min(1, ironToolsOf(g) / Math.max(1, g.members.length * 0.6));
+function smithFirst(S, pool) {
+  const i = pool.findIndex(m => m.master === 'forgeIron' || m.master === 'smeltIron' || m.craftOf === 'forgeIron');
+  if (i < 0 || rnd(S) > 0.6) return null;
+  ironStats(S).smithTaken++;
+  return pool.splice(i, 1)[0];
+}
+
+function ironView(S, g) {
+  const own = kind => { const b = craftBuilding(g, kind); if (!b || !b.owner) return null; const ow = craftOwner(S, g, b); return { type: b.owner.type, name: ow ? ow.name : null }; };
+  const dep = g.ironDep != null && S._g.get(g.ironDep);
+  return { owners: { smithy: own('smithy'), kiln: own('kiln'), bloomery: own('bloomery'), saltern: own('saltern') }, ironDep: dep ? { id: dep.id, name: dep.name } : null };
+}
 /* ---------- Б5: places of meeting — the bath, the assembly ground, the fair, the games, the winter evenings ---------- */
 // The bathhouse (the Slavic «баня», the Norse sauna) keeps the body clean and was part of rites before a wedding and
 // after a birth: fewer fall sick. The assembly ground — a ring of stones, an old oak, a mound — is where the village
@@ -8465,6 +8669,7 @@ function wayName(S, w) {
   const ends = w.kind === 'pilgrim' ? `из «${w.aName}» к ${P ? P.name : 'святому месту'}` : `«${w.aName}» — «${w.bName}»`;
   if (w.robbers >= 3) return `Разбойничья тропа (${ends})`;
   if (w.paved) return `Господская дорога ${ends}`;
+  if (w.ware) return `${w.ware === 'salt' ? 'Соляной' : 'Железный'} путь ${ends}`; // Б4б
   if (w.place) return `${w.kind === 'pilgrim' ? 'Тропа' : 'Дорога'} через ${placeAcc(w.place)}`;
   return `${WAY_KIND[w.kind][0].toUpperCase()}${WAY_KIND[w.kind].slice(1)} ${ends}`;
 }
@@ -8484,7 +8689,7 @@ function waysYear(S) {
   for (const k in S.routes || {}) {
     const r = S.routes[k]; if (r.n < 3) continue;
     const A = S._g.get(r.a), B = S._g.get(r.b); if (!A || !B || A.dead || B.dead || !A.home || !B.home) continue;
-    const w = ensureWay(S, 'trade', A, B.id, B.name, A.home.x, A.home.y, B.home.x, B.home.y); if (w) w.uses = r.n;
+    const w = ensureWay(S, 'trade', A, B.id, B.name, A.home.x, A.home.y, B.home.x, B.home.y); if (w) { w.uses = r.n; ironWay(S, w, r); } // Б4б: salt and iron roads
   }
   // pilgrim paths: a village that has sent pilgrims to a holy place at least twice
   for (const k in S.pilgrimFlow || {}) {
@@ -8558,7 +8763,7 @@ function waysMonth(S) {
 }
 // for the observer and the map
 function wayView(S) {
-  return (S.ways || []).map(w => ({ id: w.id, kind: w.kind, word: WAY_KIND[w.kind], name: w.name, a: w.a, b: w.b, born: w.born, uses: w.uses, place: w.place, paved: w.paved, robbers: w.robbers, trails: w.trails, pts: wayPts(w) }));
+  return (S.ways || []).map(w => ({ id: w.id, kind: w.kind, word: WAY_KIND[w.kind], name: w.name, a: w.a, b: w.b, born: w.born, uses: w.uses, place: w.place, ware: w.ware || null, paved: w.paved, robbers: w.robbers, trails: w.trails, pts: wayPts(w) }));
 }
 /* ---------- Л2–Л3: clearing the forest for fields, and who may cut where ---------- */
 // Л2. When no open land is left for a field, a family clears the forest (Rackham 1986; Slavic «подсека» and «росчисть»).
@@ -10388,6 +10593,7 @@ function yearly(S) {
   waysYear(S); // Л6: the roads people take and their names
   meetYear(S); // Б5: the people's assembly, the fairs
   holyYear(S); // Б7: shrine forms, sketes and monasteries, chapels by the pilgrim ways
+  ironYear(S); // Б4б: heirs of workshops, apprentices, iron dependence, ships from over the sea
   for (const g of S.groups) if (g.home && !g.dead) heroCults(S, g);
   if (S.tick % 3600 === 0) era(S);
 }
@@ -10495,7 +10701,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

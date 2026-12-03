@@ -15,7 +15,8 @@ function takeCaptives(S, A, B, rout, ev) {
   const pool = B.members.map(id => S._a.get(id)).filter(m => m && m.id !== B.leader && m.age >= 12 && m.age < 35 && !m.war && !m.vow && !unfree(m) && Math.hypot(m.x - B.home.x, m.y - B.home.y) < 200);
   const k = Math.min(pool.length, rout ? 2 : 1); if (!k) return;
   const C = capStats(S), took = [];
-  for (let i = 0; i < k; i++) { const m = pool.splice(Math.floor(rnd(S) * pool.length), 1)[0]; took.push(m); }
+  const smith = smithFirst(S, pool); if (smith) took.push(smith); // Б4б: the smith is taken first
+  for (let i = took.length; i < k; i++) { const m = pool.splice(Math.floor(rnd(S) * pool.length), 1)[0]; took.push(m); }
   if (!(A.builds || []).some(b => b.kind === 'pit' && b.state !== 'ruin')) { addBuilding(S, A, { kind: 'pit', x: A.home.x + 9, y: A.home.y + 7, angle: 0 }); C.pits++; }
   const cev = log(S, 'battle', `Воины «${A.name}» уводят в плен ${took.map(m => nameCase(m, 'accusative')).join(' и ')} из «${B.name}»`, B.home.x, B.home.y, A.hue, { why: sent(['пленных держат в яме, пока родня не выкупит', 'кого не выкупят за год, тот станет рабом']), who: took.map(m => m.id), gs: [A.id, B.id], causes: ev ? [ev] : undefined }).id;
   for (const m of took) {
