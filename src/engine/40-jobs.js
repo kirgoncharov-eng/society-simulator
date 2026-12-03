@@ -1,4 +1,6 @@
-const TITLE = { farm: 'мастер-земледелец', wood: 'мастер-лесоруб', build: 'мастер-строитель', stone: 'каменотёс', craft: 'мастер-ремесленник', gather: 'опытный охотник' };
+const TITLE = { farm: 'мастер-земледелец', wood: 'мастер-лесоруб', build: 'мастер-строитель', stone: 'каменотёс', craft: 'мастер-ремесленник', gather: 'опытный охотник',
+  digClay: 'знаток глины', digOre: 'рудокоп', firePots: 'гончар', burnCharcoal: 'углежог',
+  smeltIron: 'плавильщик', forgeIron: 'мастер ковки', boilSalt: 'солевар' };
 const JOBX = ['farm', 'wood', 'build', 'stone', 'craft', 'gather'];
 const jobSkill = (m, j) => m.skill * (1 + 0.6 * Math.min(1, (m.xp && m.xp[j]) || 0));
 function jobs(S, g, chooseSite = true) {
@@ -11,10 +13,11 @@ function jobs(S, g, chooseSite = true) {
   const wantH = g.wantH !== undefined ? Math.max(1, g.wantH) : Math.ceil(n / 4), wantF = Math.max(1, Math.ceil(n / 2.2));
   if ((S.tick - monthDay(g)) % 90 === 0 || g.woodCell == null || S.wood[g.woodCell] <= 0.25) g.woodCell = nearestForest(S, g.home, g);
   g.wattleNeed = houseCount < wantH && g.wood < 1 && g.woodCell == null;
-  if (g.hearths || g.wattleNeed) g.fuelCell = nearestForest(S, g.home, g, true);
+  if (g.hearths || g.wattleNeed || n >= 6) g.fuelCell = nearestForest(S, g.home, g, true);
   if ((S.tick - monthDay(g)) % 360 === 0 || g.stoneDist === undefined) { const h = nearestHill(S, g.home, g); g.stoneCell = h.c; g.stoneDist = h.d; }
   const needWS = !g.workshop && g.stoneCell !== null && n >= 5 && g.houses.length >= 2;
   const needGR = !g.granary && g.treasury > n * 5 && n >= 4;
+  const industry = n >= 6 ? craftPlan(S, g) : null;
   const threat = threatOf(S, g); let site = null;
   const buildingSeason = constructionSeason(S, g, season), open = buildingSeason === 'open', window = open ? buildWindow(S, g) : 0;
   const { bridge, palisade, shrine, house, fboat, granary, workshop } = BUILD_KINDS;
@@ -37,6 +40,7 @@ function jobs(S, g, chooseSite = true) {
       && (g.woodCell == null || houseCount <= wantH - 2) && beginEarthHouse(S, g)) {}
     else if ((site = yardSite(S, g, true, buildingSeason)) && beginSite(S, g, site)) {}
     else if (g.fields.length < wantF && season !== 0 && (site = fieldSpot(S, g) || clearSpot(S, g))) g.site = site; // Л2: no open land, clear the forest
+    else if (!lean0 && (site = craftSite(S, g, industry, n, window)) && beginSite(S, g, site)) {}
     else if (window >= granary.window && needGR && g.wood >= granary.wood && (site = placeBy(S, g, 'granary'))) beginSite(S, g, site);
     else if (window >= workshop.window && needWS && g.wood >= workshop.wood && g.stone >= workshop.stone && (site = placeBy(S, g, 'workshop'))) beginSite(S, g, site);
     // Б3б: a water mill where the grain is plenty, a tavern where roads meet
@@ -57,18 +61,20 @@ function jobs(S, g, chooseSite = true) {
   const woodNeed = houseCount < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < 20) || (needGR && g.wood < granary.wood) || (needWS && g.wood < workshop.wood) || (g.workshop && g.wood < 6);
   const stoneNeed = g.stoneCell !== null && ((needWS && g.stone < workshop.stone) || (g.workshop && g.stone < 6));
   const lean = lean0, wellCrew = g.site?.kind === 'well';
+  g.craftOrders = craftOrders(S, g, industry, lean);
+  const craftFuel = (g.craftOrders.boilSalt ? 3 : 0) + (g.craftOrders.firePots ? 2 : 0);
   const demand = hearthDemand(S, g, season === 0 || S.tick % 360 > 315);
   const stock = (g.fuel || 0) + 0.6 * (g.dung || 0) + 0.55 * (g.straw || 0);
   const needWattles = g.wattleNeed && (g.fuel || 0) < 1;
-  const fuelCrew = g.fuelCell != null && (stock < demand * 33 || needWattles) && (!lean || season === 0 || needWattles)
-    ? Math.min(Math.max(1, Math.round(n * 0.14)), Math.max(1, Math.ceil(demand / 0.85))) : 0;
+  const fuelCrew = g.fuelCell != null && (stock < demand * 33 || needWattles || (g.fuel || 0) < craftFuel + demand * 3) && (!lean || season === 0 || needWattles)
+    ? Math.min(Math.max(1, Math.round(n * 0.14)), Math.max(1, Math.ceil(demand / 0.85) + (craftFuel ? 1 : 0))) : 0;
   const timberCrew = g.woodCell != null && woodNeed && !lean ? Math.max(1, Math.round(n * 0.18)) : 0;
   timberShortage(S, g, woodNeed);
   const quota = {
     build: g.site && buildAllowed(S, g, g.site, buildingSeason) ? (lean && !wellCrew && g.site.kind !== 'field' && g.site.kind !== 'clear' && !(g.site.kind === 'house' && livingHouses(g).length < wantH * 0.67) ? 0 : Math.max(1, Math.round(n * 0.2))) : 0,
     wood: fuelCrew + timberCrew,
     stone: stoneNeed ? Math.max(1, Math.round(n * 0.12)) : 0,
-    craft: lean ? 0 : (g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n * 1.2) || (n >= 5 && ((g.pots || 0) < n * 0.5 || ((g.goats || 0) >= 4 && (g.cloth || 0) < n * 0.6))) ? Math.max(1, Math.round(n * 0.1)) : 0,
+    craft: lean ? 0 : (g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n * 1.2) || (n >= 5 && ((g.goats || 0) >= 4 && (g.cloth || 0) < n * 0.6)) ? Math.max(1, Math.round(n * 0.1)) : 0,
     farm: farmQuota(season, g.fields.length, pool.length),
     pray: g.shrine ? 1 : 0,
     water: g.wNeed || 0,
@@ -81,8 +87,11 @@ function jobs(S, g, chooseSite = true) {
   const priorities = wellCrew ? ['water', 'guard', 'build', 'pray', 'herd', 'fish', 'craft', 'stone', 'farm', 'wood']
     : season === 3 ? ['water', 'pray', 'guard', 'herd', 'fish', 'build', 'farm', 'craft', 'stone', 'wood']
     : ['water', 'pray', 'guard', 'herd', 'fish', 'craft', 'build', 'stone', 'farm', 'wood'];
+  for (const job of CRAFT_JOBS) {
+    if (g.craftOrders[job]) { quota[job] = 1; priorities.push(job); }
+  }
   for (const job of priorities) {
-    let q = Math.min(quota[job], free.size);
+    const q = Math.min(quota[job], free.size);
     if (!q) continue;
     const ranked = [...free].sort((a, b) => job === 'pray' ? (((b.xp.pray || 0) - (a.xp.pray || 0)) || (b.coop * (1 + b.status / 10) - a.coop * (1 + a.status / 10))) : (((b.xp[job] || 0) - (a.xp[job] || 0)) || a.id - b.id));
     let fi = 0;

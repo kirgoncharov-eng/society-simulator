@@ -17,9 +17,21 @@ function placeBy(S, g, kind, focus = g.home) {
   const common = g.geometry && g.geometry.type === g.planType ? g.geometry.common : null;
   const reserved = common && (kind !== 'well' || common.kind !== 'green');
 
+  const brine = tags.includes('brine'), woodland = tags.includes('woodland'), deposit = tags.includes('deposit');
+  if (focus === g.home && (brine || woodland || deposit)) {
+    if (woodland) {
+      const c = nearestForest(S, g.home, g, true);
+      focus = c == null ? null : cellCenter(c);
+    } else {
+      const source = brine ? 'salt' : kind === 'kiln' ? 'clay' : 'ore';
+      focus = depositsNear(S, g).find(d => d.kind === source);
+    }
+    if (!focus) return null;
+  }
+  const radii = brine || woodland ? [16, 28, 42, 58, 78, 105, 133, 162, 190, 220, 245] : [16, 28, 42, 58, 78, 105, 133, 162];
   const otherWells = kind === 'well' ? g._buildingViews.well : [];
   let choice = null, best = -Infinity;
-  for (const r of [16, 28, 42, 58, 78, 105, 133, 162]) {
+  for (const r of radii) {
     if (kind === 'well' && r > (otherWells.length ? 105 : 58)) break;
     for (let i = 0; i < 12; i++) {
       const a = i * Math.PI / 6 + angle;
@@ -29,7 +41,9 @@ function placeBy(S, g, kind, focus = g.home) {
       const street = distanceToSegment(p, plan.street.a, plan.street.b);
       const river = riverDist(S, p.x, p.y), tile = S.ter[cellAt(p.x, p.y)];
       if ((hill && tile !== 'h') || (shore && tile !== 'b') || (riverbank && river > 85) || (downstream && p.y <= g.home.y)) continue;
-      let score = -r - (tags.includes('road') ? street * 0.5 : 0);
+      const toSource = brine || woodland || deposit ? dist(p, focus) : 0;
+      if ((brine && toSource > 42) || (woodland && toSource > 75)) continue;
+      let score = -toSource - r - (tags.includes('road') ? street * 0.5 : 0);
       if (tags.includes('edge')) score += r * 2 - Math.abs(r - 75) * 2;
       if (tags.includes('center')) score -= Math.max(0, r - 58);
       if (tags.includes('river')) score -= river * 2;

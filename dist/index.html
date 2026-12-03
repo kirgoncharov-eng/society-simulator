@@ -1088,7 +1088,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm59', date: '2026-12-02', note: 'хвосты: постоялый двор, казна дани и дары дружине, пленные, яма и рабы, покупка права рубки' };
+const MODEL = { v: 'm60', date: '2026-12-03', note: 'залежи, ремёсла и железные орудия поверх постоялых дворов, казны дани и права рубки' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -1187,11 +1187,15 @@ function archiveGC(S) {
   for (const l of S.legends || []) { refs(l.bio); goalRefs(l.goals); }
   for (const id in S.shades || {}) refs(S.shades[id].bio); // the chronicle of the dead, while someone still names them
   for (const id of S.secrets || []) keep.add(id);
+  // First production is part of the world's history, even if its village disappears.
+  for (const id of Object.values(S.craftFirst || {})) if (id) keep.add(id);
   for (const g of S.groups) {
     for (const k in g.customEv || {}) keep.add(g.customEv[k]);
     for (const c of g.cases || []) if (c[3]) keep.add(c[3]);
     if (g.powerEv) keep.add(g.powerEv);
     for (const h of g.houses) if (h.deathEv) keep.add(h.deathEv);
+    for (const id of Object.values(g.craftFirst || {})) if (id) keep.add(id);
+    for (const b of g.builds || []) if (b.craftEvent && b.state !== 'ruin') keep.add(b.craftEvent);
     for (const id of g.hev || []) keep.add(id);
     for (const m of g.mem || []) keep.add(m.ev);
     for (const m of g.memGone || []) keep.add(m.ev);
@@ -1451,7 +1455,7 @@ function homeEconomy(S, g, mem) {
     const taboo = g.cult && g.cult.taboo === 'goat';
     if (taboo && g.treasury < n * 1.2 && g.treasury >= n * 0.5) { /* the herd is spared */ }
     else if (g.treasury < n * 1.2 && g.goats > 3) {
-      if (taboo && (!g.tabooBroke || S.tick - g.tabooBroke > 360 * 5)) { g.tabooBroke = S.tick; S.stats.tabooBroken = (S.stats.tabooBroken || 0) + 1; note(S, 'culture', `В «${g.name}» от голода режут коз, хотя козлятину здесь не едят`, g.home.x, g.home.y, g.hue, { gs: [g.id], why: 'запрет держится, пока есть что есть' }); } const k = Math.min(g.goats - 3, Math.ceil(n / 5)); g.goats -= k; g.treasury += k * 4; g.slaughter = (g.slaughter || 0) + k; }
+      if (taboo && (!g.tabooBroke || S.tick - g.tabooBroke > 360 * 5)) { g.tabooBroke = S.tick; S.stats.tabooBroken = (S.stats.tabooBroken || 0) + 1; note(S, 'culture', `В «${g.name}» от голода режут коз, хотя козлятину здесь не едят`, g.home.x, g.home.y, g.hue, { gs: [g.id], why: 'запрет держится, пока есть что есть' }); } const k = Math.min(g.goats - 3, Math.ceil(n / 5)); g.goats -= k; animalFoodIn(g, k * 4); g.slaughter = (g.slaughter || 0) + k; }
   } else if (S.tick - g.founded > 360 && rnd(S) < 0.01) { for (const o of S.groups) if (o !== g && o.goats > 8 && o.home && Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y) < 300 && (S.hostility[key(o.id, g.id)] || 0) < 0.6) { o.goats -= 2; g.goats = 2; break; } }
   // sea fishing from boats
   const fishers = mem.filter(m => m.job === 'fish');
@@ -1472,7 +1476,7 @@ function homeEconomy(S, g, mem) {
     }
     boatFriends(S, g, fishers.filter(m => S._a.has(m.id)));
     sec.amt = Math.max(0, sec.amt - catchT * 0.55);
-    g.treasury += catchT; S.stats.seaCatch = (S.stats.seaCatch || 0) + catchT;
+    animalFoodIn(g, catchT); S.stats.seaCatch = (S.stats.seaCatch || 0) + catchT;
   }
 }
 function seaRegen(S) { for (const sec of S.seaFish || []) sec.amt = Math.min(sec.cap, sec.amt + (sec.cap - sec.amt) * 0.035 + 1.5); }
@@ -1739,6 +1743,7 @@ function newWorld(seed, params, setup) {
   chooseGeography(S, setup);
   S.wind = newWind(S);
   genTerrain(S);
+  S.deposits = geology(S);
   forestInit(S);
   navInit(S);
   springsInit(S);
@@ -1882,6 +1887,7 @@ function createGroup(S, L, others, parent) {
     home: null, houses: [], builds: [], fields: [], wood: 0, site: null, woodCell: null, stone: 0, tools: 0, stoneCell: null, walls: false, lord: null, raided: -1e9, faith: null, dynasty: false, dynName: null, dynGen: 0, code: null, trauma: 0, trades: 0, warsWon: 0, warsLost: 0, reforms: 0, rhist: [], rtype: null, since: S.tick, terr: 0, land: 'common', gov: 'chief', coupCount: 0, bcells: []
   };
   initBuildings(g);
+  initCrafts(g);
   S.groups.push(g); S._g.set(g.id, g); S._groupsById[g.id] = g; S.stats.founded++;
   S.arch = S.arch || {};
   S.arch[g.id] = { name: g.name, hue, founded: S.tick, end: null, parent: parent || null, into: null };
@@ -1889,7 +1895,9 @@ function createGroup(S, L, others, parent) {
   const P = parent && S._g.get(parent);
   if (P && P.members.length) {
     const fr = Math.min(0.5, (others.length + 1) / P.members.length);
-    for (const k of ['treasury', 'tools', 'wood', 'stone']) { const v = (P[k] || 0) * fr; P[k] = (P[k] || 0) - v; g[k] = (g[k] || 0) + v; }
+    transferTools(P, g, P.tools * fr);
+    transferCraftStocks(P, g, fr);
+    for (const k of ['treasury', 'wood', 'stone']) { const v = (P[k] || 0) * fr; P[k] = (P[k] || 0) - v; g[k] = (g[k] || 0) + v; }
     // Б2: people take their own cattle with them (join); of the common herd the new village takes its share
     const pool = P.herdInit ? Math.max(0, P.herdC || 0) : P.goats || 0;
     if (pool > 3) { const k = Math.floor(pool * fr); P.goats -= k; if (P.herdInit) P.herdC -= k; g.goats = (g.goats || 0) + k; }
@@ -3052,6 +3060,7 @@ function finishSite(S, g) {
   if (MILL_WORKS.has(st.kind)) { millFinish(S, g, st); return; } // Б3б
   if (FORT_WORKS.has(st.kind)) { fortFinish(S, g, st); return; } // Б6
   if (MEET_WORKS.has(st.kind)) { meetFinish(S, g, st); return; } // Б5
+  if (CRAFT_WORKS.has(st.kind)) { finishCraftSite(S, g, st); return; } // Б4а
   if (HOLY_WORKS.has(st.kind)) { holyFinish(S, g, st); return; } // Б7
   if (st.kind === 'house') {
     g.houses.push({ ...placedSite(st), built: S.tick, ...(st.plotPlan ? { plotPlan: st.plotPlan } : {}), ...(st.earth ? { earth: true } : {}) });
@@ -3126,10 +3135,10 @@ function nearestHill(S, p, g) {
 function placedSite({ x, y, angle, footprint, entrance, frontage, id, started, materials, approvedBy }) {
   return { x, y, angle, footprint, entrance, frontage, id, started, materials, approvedBy };
 }
-const CARGO_JOB = { food: 'farm', wood: 'wood', fuel: 'wood', stone: 'stone' };
-const HAUL = 2.5, CAP = { food: 4, wood: 3, fuel: 4, stone: 2 };
+const CARGO_JOB = { food: 'farm', wood: 'wood', fuel: 'wood', stone: 'stone', clay: 'digClay', ore: 'digOre', charWood: 'burnCharcoal' };
+const HAUL = 2.5, CAP = { food: 4, wood: 3, fuel: 4, stone: 2, clay: 2, ore: 3, charWood: 4 };
 function load(m, k, v) { if (m.lk && m.lk !== k && m.load > 0) return; m.lk = k; m.load = (m.load || 0) + v; if (m.load >= CAP[k]) m.haul = true; }
-function storeOf(g, k) { return k === 'food' && g.granary ? g.granary : k === 'stone' && g.workshop ? g.workshop : g.home; }
+function storeOf(g, k) { return k === 'food' && g.granary ? g.granary : k === 'stone' && g.workshop ? g.workshop : k === 'charWood' ? craftBuilding(g, 'charcoal') || g.home : g.home; }
 function deliver(S) {
   const winter = seasonOf(S.tick, S.climate) === 0;
   for (const a of S.agents) {
@@ -3141,6 +3150,7 @@ function deliver(S) {
     else if (!a.haul && winter && a.lk === 'food' && a.job !== 'gather') a.haul = true;
     else if (!a.haul && a.job === 'wood' && (a.lk === 'wood' || a.lk === 'fuel') &&
       (a.lk !== (a.firewood ? 'fuel' : 'wood') || (a.lk === 'fuel' ? g.fuelCell : g.woodCell) == null)) a.haul = true;
+    else if (!a.haul && (a.lk === 'clay' || a.lk === 'ore' || a.lk === 'charWood') && !craftTarget(S, g, CARGO_JOB[a.lk])) a.haul = true;
     else if (!a.haul && a.job !== (a.lk === 'food' && a.job === 'gather' ? 'gather' : CARGO_JOB[a.lk])) a.haul = true;
   }
 }
@@ -3539,6 +3549,11 @@ const BUILD_KINDS = {
   bridge: { fp: [60, 5], wood: 8, stone: 0, need: 20, window: 35, spanWood: 4, spanWork: 8, life: 26, word: 'мост', phases: [['ground', 0.22], ['supports', 0.68], ['deck', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['river', 'road'], auditDays: [14, 60] },
   palisade: { fp: [40, 2], wood: 8, stone: 0, postWork: 2, need: 22, postsPerWood: 3, gateWood: 2, life: 28, word: 'частокол', phases: [['dig', 0.32], ['posts', 0.88], ['finish', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['edge', 'hill'] },
   fboat: { fp: [12, 5], wood: 8, need: 70, life: 15, word: 'рыбацкая лодка', phases: [['ground', 0.16], ['frame', 0.70], ['finish', 1]], owners: ['community', 'family'], place: ['shore'] },
+  kiln: { fp: [7, 6], wood: 0, need: 10, window: 19, life: 43, word: 'гончарная печь', phases: TIMBER_SHED, repair: PUBLIC_MEND, place: ['edge', 'downwind', 'deposit'] },
+  charcoal: { fp: [8, 8], wood: 0, need: 8, window: 15, life: 45, word: 'углежоги', phases: TIMBER_SHED, repair: PUBLIC_MEND, place: ['edge', 'downwind', 'woodland'] },
+  bloomery: { fp: [8, 7], wood: 0, need: 13, window: 22, life: 45, word: 'сыродутный горн', phases: TIMBER_SHED, repair: PUBLIC_MEND, place: ['edge', 'downwind', 'deposit'] },
+  smithy: { fp: [8, 7], wood: 0, need: 12, window: 20, life: 45, word: 'кузня', phases: TIMBER_SHED, repair: PUBLIC_MEND, place: ['road', 'edge'] },
+  saltern: { fp: [7, 6], wood: 0, need: 9, window: 18, life: 45, word: 'солеварня', phases: TIMBER_SHED, repair: PUBLIC_MEND, place: ['brine', 'downwind'] },
   cemetery: { fp: [20, 20], wood: 0, need: 0, life: null, word: 'кладбище', owners: ['community', 'faith'], place: ['edge'] }
 };
 const HOUSE_KIND = { hut: BUILD_KINDS.hut, house: BUILD_KINDS.house, long: BUILD_KINDS.long, hall: BUILD_KINDS.hall };
@@ -3567,7 +3582,7 @@ function buildingRecord(g, kind, raw, built) {
   return {
     ...raw, id: raw.id ?? `building:${g.id}:${kind}:${g.builds.length}`, kind, x: raw.x ?? g.home?.x ?? g.cx, y: raw.y ?? g.home?.y ?? g.cy,
     angle: raw.angle ?? 0, footprint: raw.footprint ?? footprintOf(K),
-    owner: raw.owner ?? (kind === 'shrine' && g.faith ? { type: 'faith', id: g.faith } : { type: 'community', id: g.id }),
+    owner: raw.owner ?? (CRAFT_WORKS.has(kind) ? null : kind === 'shrine' && g.faith ? { type: 'faith', id: g.faith } : { type: 'community', id: g.id }),
     built, life, due: raw.due ?? built + life * 360, wear: raw.wear ?? 0, state: raw.state ?? 'standing', mends: raw.mends ?? 0
   };
 }
@@ -3803,9 +3818,21 @@ function placeBy(S, g, kind, focus = g.home) {
   const common = g.geometry && g.geometry.type === g.planType ? g.geometry.common : null;
   const reserved = common && (kind !== 'well' || common.kind !== 'green');
 
+  const brine = tags.includes('brine'), woodland = tags.includes('woodland'), deposit = tags.includes('deposit');
+  if (focus === g.home && (brine || woodland || deposit)) {
+    if (woodland) {
+      const c = nearestForest(S, g.home, g, true);
+      focus = c == null ? null : cellCenter(c);
+    } else {
+      const source = brine ? 'salt' : kind === 'kiln' ? 'clay' : 'ore';
+      focus = depositsNear(S, g).find(d => d.kind === source);
+    }
+    if (!focus) return null;
+  }
+  const radii = brine || woodland ? [16, 28, 42, 58, 78, 105, 133, 162, 190, 220, 245] : [16, 28, 42, 58, 78, 105, 133, 162];
   const otherWells = kind === 'well' ? g._buildingViews.well : [];
   let choice = null, best = -Infinity;
-  for (const r of [16, 28, 42, 58, 78, 105, 133, 162]) {
+  for (const r of radii) {
     if (kind === 'well' && r > (otherWells.length ? 105 : 58)) break;
     for (let i = 0; i < 12; i++) {
       const a = i * Math.PI / 6 + angle;
@@ -3815,7 +3842,9 @@ function placeBy(S, g, kind, focus = g.home) {
       const street = distanceToSegment(p, plan.street.a, plan.street.b);
       const river = riverDist(S, p.x, p.y), tile = S.ter[cellAt(p.x, p.y)];
       if ((hill && tile !== 'h') || (shore && tile !== 'b') || (riverbank && river > 85) || (downstream && p.y <= g.home.y)) continue;
-      let score = -r - (tags.includes('road') ? street * 0.5 : 0);
+      const toSource = brine || woodland || deposit ? dist(p, focus) : 0;
+      if ((brine && toSource > 42) || (woodland && toSource > 75)) continue;
+      let score = -toSource - r - (tags.includes('road') ? street * 0.5 : 0);
       if (tags.includes('edge')) score += r * 2 - Math.abs(r - 75) * 2;
       if (tags.includes('center')) score -= Math.max(0, r - 58);
       if (tags.includes('river')) score -= river * 2;
@@ -3832,6 +3861,276 @@ function placeBy(S, g, kind, focus = g.home) {
   if (!choice) return null;
   const need = kind === 'well' && wellOk(S, choice.x, choice.y) < 0.5 ? K.deepNeed : K.need;
   return { kind, ...choice, angle, prog: 0, need };
+}
+/* Б4а: deposits belong to the land. Work orders drive village production. */
+const CRAFT_STOCKS = ['clay', 'pots', 'charcoal', 'ore', 'iron', 'salt', 'charWood'];
+const CRAFT_TRANSFER = [...CRAFT_STOCKS, 'freshFood', 'curedFood'];
+const CRAFT_WORKS = new Set(['kiln', 'charcoal', 'bloomery', 'smithy', 'saltern']);
+const CRAFT_RECIPES = {
+  firePots: { work: 6, input: { clay: 2, fuel: 1 }, output: 'pots', amount: 4 },
+  burnCharcoal: { work: 5, input: { charWood: 4 }, output: 'charcoal', amount: 1 },
+  smeltIron: { work: 8, input: { ore: 2, charcoal: 2 }, output: 'iron', amount: 2 },
+  forgeIron: { work: 6, input: { iron: 1, charcoal: 0.25 }, output: 'ironTools', amount: 2 },
+  boilSalt: { work: 5, input: { fuel: 2 }, output: 'salt', amount: 2 }
+};
+const CRAFT_JOBS = ['forgeIron', 'smeltIron', 'burnCharcoal', 'digOre', 'boilSalt', 'firePots', 'digClay'];
+const DEPOSIT_RANGE = { clay: 245, ore: 330, salt: 190 };
+const DEPOSIT_WORD = { clay: 'глина', ore: 'болотная руда', sea: 'морская вода', spring: 'соляной ключ' };
+const ironOf = (S, g) => g?.iron || 0;
+const saltOf = (S, g) => g?.salt || 0;
+const ironToolsOf = g => g.ironTools || 0;
+const stoneToolsOf = g => Math.max(0, (g.tools || 0) - ironToolsOf(g));
+
+function geology(S) {
+  // A separate seeded stream keeps geology from reshuffling the first boats.
+  const geo = { rng: (S.seed ^ 0x294df63b) | 0 };
+  const clay = [], ore = [], coast = [], springs = [];
+  for (let cell = 0; cell < S.ter.length; cell++) {
+    const tile = S.ter[cell], { x, y } = cellCenter(cell);
+    if (tile === 'b') { coast.push({ cell, x, y, score: rnd(geo) }); continue; }
+    if (!'grmf'.includes(tile)) continue;
+    const low = S.relief[cell] / 1000, river = riverDist(S, x, y);
+    const marsh = tile === 'm', wet = marsh || low < 0.55 && (river < 115 || tile === 'r');
+    const edge = tile === 'f' || [cell - 1, cell + 1, cell - N, cell + N].some(c => S.ter[c] === 'f');
+    if (river < 88 || low < 0.53 || marsh) {
+      clay.push({ cell, x, y, score: rnd(geo) + (river < 65 ? 0.24 : 0) + (marsh ? 0.12 : 0) });
+    }
+    if (wet || edge && low < 0.61) ore.push({ cell, x, y, score: rnd(geo) + (wet ? 0.24 : 0) + (edge ? 0.24 : 0) });
+    if (tile === 'r' && low < 0.5 && river > 65) springs.push({ cell, x, y, score: rnd(geo) });
+  }
+  const deposits = [];
+  const scatter = (list, kind, source, count, spacing, base, extra) => {
+    const selected = [];
+    for (const { cell, x, y } of list.sort((a, b) => b.score - a.score)) {
+      if (selected.length >= count) break;
+      const point = { x, y };
+      if (selected.some(p => dist(point, p) < spacing)) continue;
+      const capacity = base === null ? null : base + Math.floor(rnd(geo) * extra);
+      selected.push(point);
+      deposits.push({ id: deposits.length, kind, source, cell, x, y, capacity, remaining: capacity });
+    }
+  };
+  scatter(clay, 'clay', 'clay', 20, 100, 95, 110);
+  if (rnd(geo) < (S.islandType === 'marsh' ? 0.92 : 0.77)) scatter(ore, 'ore', 'ore', 12, 125, 100, 140);
+  if (rnd(geo) < 0.98) scatter(coast, 'salt', 'sea', 32, 56, null, 0);
+  if (rnd(geo) < 0.15) scatter(springs, 'salt', 'spring', 1, 0, 45, 45);
+  return deposits;
+}
+
+function depositsNear(S, g) {
+  if (!g?.home) return [];
+  return (S.deposits || []).filter(d =>
+    d.remaining !== 0 && dist(d, g.home) <= DEPOSIT_RANGE[d.kind]
+    && reach(S, g.home.x, g.home.y, d.x, d.y)
+  ).sort((a, b) => dist(a, g.home) - dist(b, g.home));
+}
+const depositView = S => (S.deposits || []).map(d => ({ ...d, word: DEPOSIT_WORD[d.source] }));
+
+function initCrafts(g) {
+  for (const stock of CRAFT_STOCKS) g[stock] ??= 0;
+  g.ironTools ??= 0; // Tools recorded by earlier models were stone.
+}
+function transferTools(from, to, amount) {
+  if (!amount) return;
+  const iron = ironToolsOf(from) * (amount / from.tools);
+  from.tools -= amount;
+  to.tools = (to.tools || 0) + amount;
+  if (iron) { from.ironTools -= iron; to.ironTools = ironToolsOf(to) + iron; }
+}
+function transferCraftStocks(from, to, share) {
+  for (const stock of CRAFT_TRANSFER) {
+    const amount = (from[stock] || 0) * share;
+    if (amount) { from[stock] -= amount; to[stock] = (to[stock] || 0) + amount; }
+  }
+}
+
+const craftBuilding = (g, kind) => g.builds.find(b => b.kind === kind && b.state !== 'ruin');
+const craftStats = S => S.stats.crafts ||= { built: {}, made: {} };
+const saltSourceUsable = d => d && (d.remaining === null || d.remaining >= 1);
+function craftPlan(S, g) {
+  const near = depositsNear(S, g);
+  const sites = {};
+  for (const kind of CRAFT_WORKS) sites[kind] = craftBuilding(g, kind) || null;
+  const clay = near.find(d => d.kind === 'clay' && !S.occ[d.cell]);
+  const ore = near.find(d => d.kind === 'ore' && !S.occ[d.cell]);
+  const salt = near.find(d => d.kind === 'salt' && saltSourceUsable(d));
+  const brine = sites.saltern && near.find(d => d.kind === 'salt' && saltSourceUsable(d) && dist(d, sites.saltern) <= 48);
+  const firewood = g.fuelCell == null ? null : cellCenter(g.fuelCell);
+  return { sites, clay, ore, salt, brine, firewood };
+}
+function craftSite(S, g, plan, n, window) {
+  if (!plan || !window || g.houses.length < 2 || g.treasury < n * 2) return null;
+  const { sites, clay, ore, salt, firewood } = plan;
+  const wantsIron = n >= 8 && firewood && (ore || g.ore >= 2 || g.iron >= 1);
+  const next = [
+    [n >= 6 && salt && (g.landing || salt.source === 'spring'), 'saltern', salt],
+    [wantsIron, 'charcoal', firewood],
+    [wantsIron && sites.charcoal, 'bloomery', ore || sites.charcoal],
+    [sites.bloomery && (ore || g.iron >= 1), 'smithy', sites.bloomery],
+    [n >= 6 && clay, 'kiln', clay]
+  ];
+  for (const [want, kind, focus] of next) {
+    const k = BUILD_KINDS[kind];
+    if (!want || sites[kind] || g.stone < k.stone || window < k.window) continue;
+    const site = placeBy(S, g, kind, focus);
+    if (site) return site;
+  }
+  return null;
+}
+
+function finishCraftSite(S, g, site) {
+  const b = addBuilding(S, g, site), stats = craftStats(S).built;
+  stats[b.kind] = (stats[b.kind] || 0) + 1;
+  b.craftEvent = cite(S, note(S, 'tech', '«' + g.name + '» заканчивает постройку: ' + BUILD_KINDS[b.kind].word, b.x, b.y, g.hue, { gs: [g.id] }).id);
+}
+
+function craftOrders(S, g, plan, lean) {
+  const orders = {};
+  if (!plan || lean || g.members.length < 6) return orders;
+  const { sites, clay, ore, brine } = plan, n = g.members.length;
+  const ironDemand = ironToolsOf(g) < n * 0.65;
+  if (sites.smithy && ironDemand && g.iron >= 1 && g.charcoal >= 0.25) orders.forgeIron = { building: sites.smithy.id };
+  if (sites.bloomery && g.iron < Math.max(3, n * 0.3) && g.ore >= 2 && g.charcoal >= 2) orders.smeltIron = { building: sites.bloomery.id };
+  if (sites.charcoal && g.charcoal < 4 && (ore || g.ore >= 2 || g.iron >= 1)) {
+    orders.burnCharcoal = { building: sites.charcoal.id };
+    if (g.charWood < 4 && g.charCell == null) g.charCell = nearestForest(S, sites.charcoal, g, true);
+  }
+  if (sites.bloomery && ore && g.ore < 6) orders.digOre = { deposit: ore.id };
+  if (sites.saltern && brine && g.salt < Math.max(4, n * 0.75)) orders.boilSalt = { building: sites.saltern.id, deposit: brine.id };
+  if (sites.kiln && g.pots < n * 0.65) {
+    if (g.clay >= 2) orders.firePots = { building: sites.kiln.id };
+    if (clay && g.clay < 5) orders.digClay = { deposit: clay.id };
+  }
+  return orders;
+}
+
+function craftFirewood(S, g, building) {
+  const c = g.charCell;
+  if (c == null) return null;
+  if (!S.occ[c] && S.wood[c] > 0.25 && usable(S, c, g) && !forestClosed(S, c, g)) return c;
+  return g.charCell = nearestForest(S, building, g, true);
+}
+function craftTarget(S, g, job) {
+  const order = g.craftOrders?.[job];
+  if (!order) return null;
+  if (order.building === undefined) {
+    const d = S.deposits[order.deposit];
+    return d?.remaining > 0 && !S.occ[d.cell] ? d : null;
+  }
+  const building = buildingById(g, order.building);
+  if (!building || building.state === 'ruin') return null;
+  if (job !== 'burnCharcoal' || g.charWood >= 4) return building;
+  const c = craftFirewood(S, g, building);
+  return c == null ? null : cellCenter(c);
+}
+
+function craftWork(S, g, worker, effort) {
+  const job = worker.job, order = g.craftOrders[job], target = craftTarget(S, g, job);
+  if (!target || !within(worker.x - target.x, worker.y - target.y, 24)) return false;
+  const d = S.deposits[order.deposit];
+  if (order.building === undefined) {
+    if (worker.load && worker.lk !== d.kind) return false;
+    const take = Math.min(d.remaining, effort * 0.75);
+    if (take <= 0) return false;
+    d.remaining -= take;
+    load(worker, d.kind, take);
+    if (!d.remaining) worker.haul = true;
+    return true;
+  }
+  if (job === 'burnCharcoal' && g.charWood < 4) {
+    if (worker.load && worker.lk !== 'charWood') return false;
+    const c = g.charCell, before = S.forest[c];
+    const cut = cutWood(S, g, c, effort * 0.85, true, 'углежоги вырубили деревья на уголь');
+    if (!cut) return false;
+    load(worker, 'charWood', cut);
+    const stats = craftStats(S);
+    stats.charWoodCut = (stats.charWoodCut || 0) + cut;
+    if (before >= FOREST.young && S.forest[c] === FOREST.stumps) stats.charcoalFelled = (stats.charcoalFelled || 0) + 1;
+    return true;
+  }
+  const recipe = CRAFT_RECIPES[job];
+  if (job === 'boilSalt' && !saltSourceUsable(d)) return false;
+  const reserve = recipe.input.fuel ? hearthDemand(S, g, seasonOf(S.tick, S.climate) === 0) * 1.5 : 0;
+  const inputs = Object.entries(recipe.input);
+  if (inputs.some(([stock, amount]) => (g[stock] || 0) < amount + (stock === 'fuel' ? reserve : 0))) return false;
+  const progress = g.craftProgress ||= {};
+  const work = (progress[job] || 0) + effort;
+  progress[job] = work;
+  if (work < recipe.work) return effort > 0;
+  progress[job] -= recipe.work;
+  for (const [stock, amount] of inputs) g[stock] -= amount;
+  if (job === 'boilSalt' && d.remaining !== null) d.remaining -= 1;
+  g[recipe.output] += recipe.amount;
+  if (recipe.output === 'ironTools') g.tools += recipe.amount;
+  const made = craftStats(S).made;
+  made[recipe.output] = (made[recipe.output] || 0) + recipe.amount;
+  if (recipe.output === 'iron' || recipe.output === 'salt') firstCraft(S, g, target, recipe.output, d, worker);
+  return true;
+}
+
+function firstCraft(S, g, building, product, source, worker) {
+  const firsts = g.craftFirst ||= {};
+  if (firsts[product]) return;
+  const world = S.craftFirst ||= {};
+  const first = !world[product], iron = product === 'iron';
+  const why = iron ? 'Болотную руду нагрели в горне на древесном угле.'
+    : source.source === 'sea' ? 'Выпарили морскую воду на дровах.' : 'Выпарили воду соляного ключа на дровах.';
+  const event = log(S, 'tech', (iron ? 'Первое железо' : 'Первая соль') + ' в «' + g.name + '»', building.x, building.y, g.hue,
+    { craft: product, first, why, gs: [g.id], who: [worker.id], causes: [building.craftEvent].filter(Boolean) });
+  firsts[product] = cite(S, event.id);
+  if (first) world[product] = event.id;
+}
+
+function craftView(S, g) {
+  const buildings = g.builds.filter(b => CRAFT_WORKS.has(b.kind)).map(b => ({
+    id: b.id, kind: b.kind, x: b.x, y: b.y, built: b.built, angle: b.angle, footprint: { ...b.footprint }, state: b.state
+  }));
+  return {
+    stocks: Object.fromEntries(CRAFT_STOCKS.map(k => [k, g[k] || 0])),
+    tools: { stone: stoneToolsOf(g), iron: ironToolsOf(g) },
+    buildings, deposits: depositsNear(S, g).map(d => d.id),
+    site: CRAFT_WORKS.has(g.site?.kind) ? { ...placedSite(g.site), kind: g.site.kind, phase: g.site.phase,
+      footprint: { ...g.site.footprint }, materials: { ...g.site.materials }, progress: g.site.prog / g.site.need } : null,
+    jobs: g.members.flatMap(id => {
+      const job = S._agentsById[id]?.job, order = g.craftOrders?.[job];
+      return order ? [{ id, job, ...order }] : [];
+    }),
+    first: { ...g.craftFirst }
+  };
+}
+
+// The two animal-food subsets share the treasury but have their own spoilage rates.
+function animalFoodIn(g, amount) {
+  if (!amount) return;
+  g.treasury += amount;
+  g.freshFood = (g.freshFood || 0) + amount;
+}
+function animalFoodKeep(g, before) {
+  if (!g.freshFood && !g.curedFood) return;
+  const fraction = before > 0 ? Math.max(0, g.treasury) / before : 0;
+  g.freshFood *= fraction;
+  g.curedFood *= fraction;
+}
+function foodSpoilage(S, g, adults) {
+  const rate = g.granary ? 0.003 : 0.015, total = Math.max(0, g.treasury);
+  const grain = Math.min(g.grain || 0, total);
+  const tracked = Math.min(1, (total - grain) / ((g.freshFood || 0) + (g.curedFood || 0) || 1));
+  const fresh = (g.freshFood || 0) * tracked, cured = (g.curedFood || 0) * tracked;
+  const preserve = Math.min(fresh, saltOf(S, g) * 6);
+  g.salt -= preserve / 6;
+  const cold = seasonOf(S.tick, S.climate) === 0;
+  const freshRate = cold ? 0.055 : 0.16, curedRate = cold ? 0.006 : 0.012;
+  const potShield = Math.min(1, g.pots / Math.max(1, adults * 0.5)) * 0.72;
+  const grainLoss = grain * rate * (1 - potShield);
+  g.grain = grain - grainLoss;
+  g.freshFood = (fresh - preserve) * (1 - freshRate);
+  g.curedFood = (cured + preserve) * (1 - curedRate);
+  g.treasury -= grainLoss + (total - grain - fresh - cured) * rate + fresh + cured - g.freshFood - g.curedFood;
+  if (cold && cured + preserve > 0) {
+    const saved = (cured + preserve) * (freshRate - curedRate);
+    const stats = craftStats(S);
+    stats.winterFoodSaved = (stats.winterFoodSaved || 0) + saved;
+  }
 }
 /* Forest stock is shared by timber and fuel. Only mature trees supply construction timber and seeds. */
 const FOREST_STAGE = Object.freeze({ open: 0, meadow: 1, stumps: 2, scrub: 3, young: 4, mature: 5 });
@@ -3862,7 +4161,7 @@ function abandonForestPlot(S, c) {
   if (c === null || c === undefined || S.occ[c] || !'gr'.includes(S.ter[c]) || S.forest[c] !== FOREST.open) return;
   forestLand(S, c, FOREST.meadow);
 }
-function cutWood(S, g, c, amount, fuel) {
+function cutWood(S, g, c, amount, fuel, reason) {
   const take = Math.min(S.wood[c], amount);
   S.wood[c] = Math.max(0, S.wood[c] - take);
   const stage = S.forest[c];
@@ -3876,7 +4175,7 @@ function cutWood(S, g, c, amount, fuel) {
   S.navV++;
   const { x, y } = cellCenter(c);
   const ev = log(S, 'forest', `«${g.name}» вырубает участок леса`, x, y, g.hue, {
-    why: sent([stage === FOREST.mature ? 'здесь стоял зрелый лес' : 'лес ещё был молод', fuel ? 'вырубили на дрова для очагов' : 'дерево пошло на стройку и ремесло', 'на участке остались пни']), gs: [g.id]
+    why: sent([stage === FOREST.mature ? 'здесь стоял зрелый лес' : 'лес ещё был молод', reason || (fuel ? 'вырубили на дрова для очагов' : 'дерево пошло на стройку и ремесло'), 'на участке остались пни']), gs: [g.id]
   });
   S.forestCuts[c] = cite(S, ev.id);
   if (S.groves && S.groves[c]) groveCut(S, g, c, ev.id); // Л3: a grove felled
@@ -4062,7 +4361,9 @@ function farmYield(S, field, season, food, effort) {
   const frost = weather?.frostYear === year ? 0.81 : 1;
   return food * (0.85 + 0.55 * field.sown + 0.23 * field.tended) * frost;
 }
-const TITLE = { farm: 'мастер-земледелец', wood: 'мастер-лесоруб', build: 'мастер-строитель', stone: 'каменотёс', craft: 'мастер-ремесленник', gather: 'опытный охотник' };
+const TITLE = { farm: 'мастер-земледелец', wood: 'мастер-лесоруб', build: 'мастер-строитель', stone: 'каменотёс', craft: 'мастер-ремесленник', gather: 'опытный охотник',
+  digClay: 'знаток глины', digOre: 'рудокоп', firePots: 'гончар', burnCharcoal: 'углежог',
+  smeltIron: 'плавильщик', forgeIron: 'мастер ковки', boilSalt: 'солевар' };
 const JOBX = ['farm', 'wood', 'build', 'stone', 'craft', 'gather'];
 const jobSkill = (m, j) => m.skill * (1 + 0.6 * Math.min(1, (m.xp && m.xp[j]) || 0));
 function jobs(S, g, chooseSite = true) {
@@ -4075,10 +4376,11 @@ function jobs(S, g, chooseSite = true) {
   const wantH = g.wantH !== undefined ? Math.max(1, g.wantH) : Math.ceil(n / 4), wantF = Math.max(1, Math.ceil(n / 2.2));
   if ((S.tick - monthDay(g)) % 90 === 0 || g.woodCell == null || S.wood[g.woodCell] <= 0.25) g.woodCell = nearestForest(S, g.home, g);
   g.wattleNeed = houseCount < wantH && g.wood < 1 && g.woodCell == null;
-  if (g.hearths || g.wattleNeed) g.fuelCell = nearestForest(S, g.home, g, true);
+  if (g.hearths || g.wattleNeed || n >= 6) g.fuelCell = nearestForest(S, g.home, g, true);
   if ((S.tick - monthDay(g)) % 360 === 0 || g.stoneDist === undefined) { const h = nearestHill(S, g.home, g); g.stoneCell = h.c; g.stoneDist = h.d; }
   const needWS = !g.workshop && g.stoneCell !== null && n >= 5 && g.houses.length >= 2;
   const needGR = !g.granary && g.treasury > n * 5 && n >= 4;
+  const industry = n >= 6 ? craftPlan(S, g) : null;
   const threat = threatOf(S, g); let site = null;
   const buildingSeason = constructionSeason(S, g, season), open = buildingSeason === 'open', window = open ? buildWindow(S, g) : 0;
   const { bridge, palisade, shrine, house, fboat, granary, workshop } = BUILD_KINDS;
@@ -4101,6 +4403,7 @@ function jobs(S, g, chooseSite = true) {
       && (g.woodCell == null || houseCount <= wantH - 2) && beginEarthHouse(S, g)) {}
     else if ((site = yardSite(S, g, true, buildingSeason)) && beginSite(S, g, site)) {}
     else if (g.fields.length < wantF && season !== 0 && (site = fieldSpot(S, g) || clearSpot(S, g))) g.site = site; // Л2: no open land, clear the forest
+    else if (!lean0 && (site = craftSite(S, g, industry, n, window)) && beginSite(S, g, site)) {}
     else if (window >= granary.window && needGR && g.wood >= granary.wood && (site = placeBy(S, g, 'granary'))) beginSite(S, g, site);
     else if (window >= workshop.window && needWS && g.wood >= workshop.wood && g.stone >= workshop.stone && (site = placeBy(S, g, 'workshop'))) beginSite(S, g, site);
     // Б3б: a water mill where the grain is plenty, a tavern where roads meet
@@ -4121,18 +4424,20 @@ function jobs(S, g, chooseSite = true) {
   const woodNeed = houseCount < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < 20) || (needGR && g.wood < granary.wood) || (needWS && g.wood < workshop.wood) || (g.workshop && g.wood < 6);
   const stoneNeed = g.stoneCell !== null && ((needWS && g.stone < workshop.stone) || (g.workshop && g.stone < 6));
   const lean = lean0, wellCrew = g.site?.kind === 'well';
+  g.craftOrders = craftOrders(S, g, industry, lean);
+  const craftFuel = (g.craftOrders.boilSalt ? 3 : 0) + (g.craftOrders.firePots ? 2 : 0);
   const demand = hearthDemand(S, g, season === 0 || S.tick % 360 > 315);
   const stock = (g.fuel || 0) + 0.6 * (g.dung || 0) + 0.55 * (g.straw || 0);
   const needWattles = g.wattleNeed && (g.fuel || 0) < 1;
-  const fuelCrew = g.fuelCell != null && (stock < demand * 33 || needWattles) && (!lean || season === 0 || needWattles)
-    ? Math.min(Math.max(1, Math.round(n * 0.14)), Math.max(1, Math.ceil(demand / 0.85))) : 0;
+  const fuelCrew = g.fuelCell != null && (stock < demand * 33 || needWattles || (g.fuel || 0) < craftFuel + demand * 3) && (!lean || season === 0 || needWattles)
+    ? Math.min(Math.max(1, Math.round(n * 0.14)), Math.max(1, Math.ceil(demand / 0.85) + (craftFuel ? 1 : 0))) : 0;
   const timberCrew = g.woodCell != null && woodNeed && !lean ? Math.max(1, Math.round(n * 0.18)) : 0;
   timberShortage(S, g, woodNeed);
   const quota = {
     build: g.site && buildAllowed(S, g, g.site, buildingSeason) ? (lean && !wellCrew && g.site.kind !== 'field' && g.site.kind !== 'clear' && !(g.site.kind === 'house' && livingHouses(g).length < wantH * 0.67) ? 0 : Math.max(1, Math.round(n * 0.2))) : 0,
     wood: fuelCrew + timberCrew,
     stone: stoneNeed ? Math.max(1, Math.round(n * 0.12)) : 0,
-    craft: lean ? 0 : (g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n * 1.2) || (n >= 5 && ((g.pots || 0) < n * 0.5 || ((g.goats || 0) >= 4 && (g.cloth || 0) < n * 0.6))) ? Math.max(1, Math.round(n * 0.1)) : 0,
+    craft: lean ? 0 : (g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n * 1.2) || (n >= 5 && ((g.goats || 0) >= 4 && (g.cloth || 0) < n * 0.6)) ? Math.max(1, Math.round(n * 0.1)) : 0,
     farm: farmQuota(season, g.fields.length, pool.length),
     pray: g.shrine ? 1 : 0,
     water: g.wNeed || 0,
@@ -4145,8 +4450,11 @@ function jobs(S, g, chooseSite = true) {
   const priorities = wellCrew ? ['water', 'guard', 'build', 'pray', 'herd', 'fish', 'craft', 'stone', 'farm', 'wood']
     : season === 3 ? ['water', 'pray', 'guard', 'herd', 'fish', 'build', 'farm', 'craft', 'stone', 'wood']
     : ['water', 'pray', 'guard', 'herd', 'fish', 'craft', 'build', 'stone', 'farm', 'wood'];
+  for (const job of CRAFT_JOBS) {
+    if (g.craftOrders[job]) { quota[job] = 1; priorities.push(job); }
+  }
   for (const job of priorities) {
-    let q = Math.min(quota[job], free.size);
+    const q = Math.min(quota[job], free.size);
     if (!q) continue;
     const ranked = [...free].sort((a, b) => job === 'pray' ? (((b.xp.pray || 0) - (a.xp.pray || 0)) || (b.coop * (1 + b.status / 10) - a.coop * (1 + a.status / 10))) : (((b.xp[job] || 0) - (a.xp[job] || 0)) || a.id - b.id));
     let fi = 0;
@@ -4187,7 +4495,7 @@ const GNOM = { food: 'еда', wood: 'брёвна', stone: 'камень', tool
 const GPRO = { food: 'её', wood: 'их', stone: 'его', tools: 'их' }, GNEED = { food: 'нужна', wood: 'нужны', stone: 'нужен', tools: 'нужны' };
 const QF = { food: ['меру еды', 'меры еды', 'мер еды'], wood: ['бревно', 'бревна', 'брёвен'], stone: ['глыбу камня', 'глыбы камня', 'глыб камня'], tools: ['орудие', 'орудия', 'орудий'] };
 const qty = (q, k) => { const n = Math.max(1, Math.round(q)); return `${n} ${pl(n, ...QF[k])}`; };
-const stockOf = (g, k) => k === 'food' ? g.treasury : (g[k] || 0);
+const stockOf = (g, k) => k === 'food' ? g.treasury : k === 'tools' ? stoneToolsOf(g) : (g[k] || 0);
 const addStock = (g, k, q) => { if (k === 'food') g.treasury += q; else g[k] = (g[k] || 0) + q; };
 function needOf(g, k) {
   const n = g.members.length;
@@ -4401,7 +4709,7 @@ function parley(S, A, B, LA, best, av) {
   const rate = clamp(0.15 + 0.25 * best.oddsR, 0.15, 0.4), food = Math.max(0, B.treasury - B.members.length * 1.5) * rate * 1.5, tools = (B.tools || 0) * rate * 0.5, goats = B.goats > 4 ? Math.floor(B.goats * rate * 0.8) : 0;
   const paid = [food >= 1 ? qty(food, 'food') : '', tools >= 1 ? qty(tools, 'tools') : '', goats ? `${goats} ${pl(goats, 'коза', 'козы', 'коз')}` : ''].filter(Boolean);
   if (!paid.length) return false;
-  B.treasury -= food; B.tools = (B.tools || 0) - tools; A.treasury += food; A.tools = (A.tools || 0) + tools;
+  B.treasury -= food; A.treasury += food; transferTools(B, A, tools);
   if (goats) { B.goats -= goats; A.goats = (A.goats || 0) + goats; }
   const k = key(A.id, B.id);
   S.truce[k] = S.tick + 360 * 3; S.hostility[k] = (S.hostility[k] || 0) * 0.55;
@@ -4459,7 +4767,7 @@ function battle(S, w, A, B, band) {
   const ratio = pa / Math.max(0.1, pd);
   if (win) {
     const food = B.treasury * (rout ? 0.5 : 0.35) * (refuge ? 0.5 : 1), tools = (B.tools || 0) * (rout ? 0.45 : 0.3) * (refuge ? 0.5 : 1), wood = (B.wood || 0) * 0.3;
-    B.treasury -= food; B.tools -= tools; B.wood -= wood; A.treasury += food; A.tools += tools; A.wood += wood;
+    B.treasury -= food; B.wood -= wood; A.treasury += food; A.wood += wood; transferTools(B, A, tools);
     let burnt = 0;
     if (B.houses.length > 1 && rnd(S) < (rout ? 0.7 : 0.3)) { const hh = B.houses.pop(); burnt = 1; B.burnedAt = S.tick; S.ruins.push({ name: B.name, t: S.tick, x: hh.x, y: hh.y, houses: [{ ...hh, ruined: true, rotted: false, ruinT: S.tick, ruin: 'burnt' }], fields: [], cause: 'burnt' }); }
     B.raided = S.tick; if (LB) B.legit = Math.max(0.2, B.legit - 0.2);
@@ -4518,7 +4826,7 @@ function tribute(S, g) {
   if (!g.home) return; // a daughter village still on its way pays once it has settled
   // Б6: a castle takes more
   const rate = Math.min(g.tribRate || 0.02, fortOf(lord, 'castle') ? 0.026 : 0.02), f = g.treasury * rate, t = (g.tools || 0) * rate * 0.8;
-  g.treasury -= f; g.tools -= t; lord.treasury += f; lord.tools += t;
+  g.treasury -= f; lord.treasury += f; transferTools(g, lord, t);
   fortHoard(S, lord, f); // Б6: part of the tribute is kept as the lord's treasure
   const LL = S._a.get(lord.leader), LG = S._a.get(g.leader);
   if (LL) LL.status += 0.3;
@@ -4769,8 +5077,9 @@ function absorb(S, big, sm, keepLand) {
     big.wood = (big.wood || 0) + sm.houses.length * 3; sm.houses = []; // taken apart: no ruin is left to lure the next band
   }
   big.treasury += sm.treasury; sm.treasury = 0; sm.members = [];
-  big.wood = (big.wood || 0) + (sm.wood || 0); big.stone = (big.stone || 0) + (sm.stone || 0); big.tools = (big.tools || 0) + (sm.tools || 0); big.goats = (big.goats || 0) + (sm.goats || 0);
-  sm.wood = sm.stone = sm.tools = sm.goats = 0;
+  big.wood = (big.wood || 0) + (sm.wood || 0); big.stone = (big.stone || 0) + (sm.stone || 0); big.goats = (big.goats || 0) + (sm.goats || 0);
+  sm.wood = sm.stone = sm.goats = 0;
+  transferTools(sm, big, sm.tools); transferCraftStocks(sm, big, 1);
   S.wars = S.wars.filter(w => w.att !== sm.id && w.def !== sm.id);
   dissolve(S, sm, true); restructure(S, big);
   if (sL) sL.status += 0.5;
@@ -9759,6 +10068,7 @@ function move(S, plans) {
       }
       else if (a.job === 'gather') p = nodeOf(S, g.target);
       else if (a.job === 'home') p = houseOf(g, a.house);
+      else if (g.craftOrders?.[a.job]) p = craftTarget(S, g, a.job);
       if (!p || a.role === 'leader' || a.job === 'lead') { const ang = a.id * 2.39996, r = a.role === 'leader' ? 4 : 10 + (a.id % 4) * 6; p = { x: g.home.x + Math.cos(ang) * r, y: g.home.y + Math.sin(ang) * r }; }
       if (a.rite && tick < a.rite.until) p = a.rite;
       const spread = a.job === 'gather' ? 3 : a.job === 'build' ? 0.45 : 1.2;
@@ -9890,6 +10200,7 @@ function produce(S) {
     let gpot = 0, workers = 0;
     g._gath = [];
     const tm = 1 + 0.5 * Math.min(1, g.tools / Math.max(1, k * 0.6));
+    const ironBonus = 1 + 0.32 * Math.min(1, ironToolsOf(g) / Math.max(1, k * 0.6));
     const light = daylightHours(S.tick), homes = householdLoad(S, g); // the family's time budget (Ч2)
     for (const id of g.members) {
       const m = S._agentsById[id];
@@ -9902,7 +10213,7 @@ function produce(S) {
         const f = g.fields[(m.slot || 0) % Math.max(1, g.fields.length)];
         if (f && season !== 0 && within(m.x - f.x, m.y - f.y, 30)) {
           // Б3б: a village that grinds at a water mill has the hours of the hand quern for the field
-          const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL * (g.milled ? 1.04 : 1) * hedgeShelter(S, f); // Л4: a grown hedge shelters the crop
+          const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL * (g.milled ? 1.04 : 1) * hedgeShelter(S, f) * ironBonus; // Л4: a grown hedge shelters the crop
           const v = farmYield(S, f, season, food, e);
           if (season === 3) g.straw = Math.min(g.members.length * 2, (g.straw || 0) + v * 0.12);
           const ow = f.owner && S._agentsById[f.owner];
@@ -9916,7 +10227,7 @@ function produce(S) {
         if (c != null && (!m.load || m.lk === kind)) {
           const point = cellCenter(c);
           if (within(m.x - point.x, m.y - point.y, 30)) {
-            const v = cutWood(S, g, c, (m.firewood ? 0.29 : 0.1) * e * syn * HAUL, m.firewood);
+            const v = cutWood(S, g, c, (m.firewood ? 0.29 : 0.1) * e * syn * HAUL * ironBonus, m.firewood);
             if (v > 0) {
               load(m, kind, v); worked = true;
               const harvest = S.stats.forestTrips ||= [0, 0];
@@ -9934,25 +10245,29 @@ function produce(S) {
       } else if (m.job === 'craft') {
         const w = g.workshop || g.home;
         if (w && within(m.x - w.x, m.y - w.y, 26)) {
-          const n0 = g.members.length, want = g.workshop && g.tools < n0 * 0.6 && g.wood >= 1 && g.stone >= 1 ? 'tools' : (g.pots || 0) < n0 * 0.5 ? 'pots' : (g.goats || 0) >= 4 && (g.cloth || 0) < n0 * 0.6 ? 'cloth' : g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n0 * 1.2 ? 'tools' : null;
+          const n0 = g.members.length, want = g.workshop && g.tools < n0 * 0.6 && g.wood >= 1 && g.stone >= 1 ? 'tools' : (g.goats || 0) >= 4 && (g.cloth || 0) < n0 * 0.6 ? 'cloth' : g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n0 * 1.2 ? 'tools' : null;
           if (want) {
             g.craftProg = (g.craftProg || 0) + e * syn; worked = true; m.craftKind = want;
             if (g.craftProg >= 25) {
               g.craftProg -= 25; m.made = (m.made || 0) + 2;
               if (want === 'tools') { g.wood -= 1; g.stone -= 1; g.tools += 2; }
-              else if (want === 'pots') g.pots = (g.pots || 0) + 3;
               else { g.cloth = (g.cloth || 0) + 2; }
             }
           }
         }
       }
+      else if (g.craftOrders?.[m.job]) worked = craftWork(S, g, m, e * syn);
       if (worked) {
         m.eff += e; m.energy -= effortCost * b.f; workers++;
         const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009;
         if (before < 1 && m.xp[m.job] >= 1) { m.master = m.job; bio(S, m, 'master', `Становится мастером: ${TITLE[m.job]}${m.teacherName ? `, как ${m.sex === 'f' ? 'её' : 'его'} учитель ${m.teacherName}` : ''}`); if (!S.masters) S.masters = {}; if (!S.masters[m.job]) { S.masters[m.job] = 1; log(S, 'tech', `${m.name} становится первым в мире: ${TITLE[m.job]}`, m.x, m.y, g.hue, { why: `Три года одной и той же работы. Опыт поднимает выработку на 60%, поэтому вождь ставит мастера на его дело в первую очередь. Так рождается специализация.`, who: [m.id], gs: [g.id] }); } }
       }
     }
-    if (g.tools > 0) g.tools = Math.max(0, g.tools - workers * 0.0014);
+    if (g.tools > 0) {
+      const wear = workers * 0.0014, iron = ironToolsOf(g), stone = g.tools - iron;
+      g.ironTools = iron ? Math.max(0, iron - wear * (iron / g.tools) * 0.45) : 0;
+      g.tools = Math.max(0, stone - wear * (stone / g.tools)) + g.ironTools;
+    }
     if (gpot > 0 && n) add(n, { g, pot: gpot });
   }
   for (const a of S.agents) {
@@ -10223,13 +10538,13 @@ function groupMonth(S, g) {
   // distribution
   if (g.lord) tribute(S, g);
   if (g.dead) return;
-  const T0 = g.treasury; // Б3а: grain keeps its part of the stock through spoilage and shares
-  g.treasury *= g.granary ? 0.997 : 0.985;
+  foodSpoilage(S, g, n);
+  const T0 = g.treasury; // Б3а: keep the composition of the food stock through distribution
   const fcap = n * (g.granary ? 22 : 10) * ((g.pots || 0) >= n * 0.5 ? 1.3 : 1); if (g.treasury > fcap) g.treasury -= (g.treasury - fcap) * 0.25;
-  if (g.pots) g.pots *= 0.985; if (g.cloth) g.cloth *= 0.97; if (g.tools > n * 2) g.tools *= 0.97;
+  if (g.pots) g.pots *= 0.985; if (g.cloth) g.cloth *= 0.97; if (g.tools > n * 2) { g.tools *= 0.97; g.ironTools *= 0.97; }
   const wcap = 20 + n * 4; if (g.wood > wcap) g.wood -= (g.wood - wcap) * 0.1;
   const scap = 12 + n * 2; if (g.stone > scap) g.stone -= (g.stone - scap) * 0.1;
-  const pool = Math.min(g.treasury * 0.85, n * 1.6); g.treasury -= pool; grainKeep(g, T0);
+  const pool = Math.min(g.treasury * 0.85, n * 1.6); g.treasury -= pool; grainKeep(g, T0); animalFoodKeep(g, T0);
   const lt = pool * g.take; L.wealth += lt; L.status += 0.5 + lt * 0.05;
   const R = pool - lt;
   let sE = 0, sS = 0; for (const m of mem) { sE += m.eff; sS += m.status; }
@@ -10565,7 +10880,7 @@ function conflict(S, A, B) {
   const LA0 = S._a.get(A.leader), LB0 = S._a.get(B.leader), mut0 = ((LA0.trust[LB0.id] || 0) + (LB0.trust[LA0.id] || 0)) / 2;
   const W = winA ? A : B, Lg = winA ? B : A, wAl = winA ? aA : aB;
   const loot = Lg.treasury * 0.5; W.treasury += loot; Lg.treasury -= loot;
-  const lt = (Lg.tools || 0) * 0.3; W.tools = (W.tools || 0) + lt; Lg.tools = (Lg.tools || 0) - lt;
+  transferTools(Lg, W, (Lg.tools || 0) * 0.3);
   Lg.avoid[Lg.target] = S.tick + 360;
   const WL = S._a.get(W.leader), LL = S._a.get(Lg.leader);
   bump(WL, LL, -0.3); bump(LL, WL, -0.35); bond(S, LL, WL, 'rival', 'отбил наш промысел', 0.4);
@@ -10596,7 +10911,8 @@ function merge(S, big, sm) {
     big.members.push(id);
   }
   big.treasury += sm.treasury; sm.treasury = 0; sm.members = [];
-  big.wood += sm.wood || 0; big.stone += sm.stone || 0; big.tools += sm.tools || 0; sm.wood = sm.stone = sm.tools = 0;
+  big.wood += sm.wood || 0; big.stone += sm.stone || 0; sm.wood = sm.stone = 0;
+  transferTools(sm, big, sm.tools); transferCraftStocks(sm, big, 1);
   big.goats = (big.goats || 0) + (sm.goats || 0); sm.goats = 0; // Б2: the herd comes with its owners
   dissolve(S, sm, true); restructure(S, big); S.stats.merges++;
   log(S, 'merge', `«${sm.name}» входит в состав «${big.name}». Теперь там ${big.members.length} человек`, big.cx, big.cy, big.hue, { why, who: [bL0.id, sL.id], gs: [big.id, sm.id] });
@@ -10831,8 +11147,10 @@ function restore(str) {
   const S = JSON.parse(str); index(S);
   S.wind ||= newWind(S);
   if (!S.forest) forestInit(S);
+  S.deposits ??= geology(S);
   if (!Number.isInteger(S.minute) || S.minute < 0 || S.minute >= DAY_MINUTES) S.minute = 0;
   for (const g of S.groups) {
+    initCrafts(g);
     if (!g.home) { initBuildings(g); continue; }
     if (g.plan && !g.plan.street) g.plan.street = streetFor(S, g);
     if (g.wallPlan) {
@@ -10855,7 +11173,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, captivesView, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

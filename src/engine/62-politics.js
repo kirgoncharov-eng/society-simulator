@@ -71,7 +71,7 @@ function conflict(S, A, B) {
   const LA0 = S._a.get(A.leader), LB0 = S._a.get(B.leader), mut0 = ((LA0.trust[LB0.id] || 0) + (LB0.trust[LA0.id] || 0)) / 2;
   const W = winA ? A : B, Lg = winA ? B : A, wAl = winA ? aA : aB;
   const loot = Lg.treasury * 0.5; W.treasury += loot; Lg.treasury -= loot;
-  const lt = (Lg.tools || 0) * 0.3; W.tools = (W.tools || 0) + lt; Lg.tools = (Lg.tools || 0) - lt;
+  transferTools(Lg, W, (Lg.tools || 0) * 0.3);
   Lg.avoid[Lg.target] = S.tick + 360;
   const WL = S._a.get(W.leader), LL = S._a.get(Lg.leader);
   bump(WL, LL, -0.3); bump(LL, WL, -0.35); bond(S, LL, WL, 'rival', 'отбил наш промысел', 0.4);
@@ -102,7 +102,8 @@ function merge(S, big, sm) {
     big.members.push(id);
   }
   big.treasury += sm.treasury; sm.treasury = 0; sm.members = [];
-  big.wood += sm.wood || 0; big.stone += sm.stone || 0; big.tools += sm.tools || 0; sm.wood = sm.stone = sm.tools = 0;
+  big.wood += sm.wood || 0; big.stone += sm.stone || 0; sm.wood = sm.stone = 0;
+  transferTools(sm, big, sm.tools); transferCraftStocks(sm, big, 1);
   big.goats = (big.goats || 0) + (sm.goats || 0); sm.goats = 0; // Б2: the herd comes with its owners
   dissolve(S, sm, true); restructure(S, big); S.stats.merges++;
   log(S, 'merge', `«${sm.name}» входит в состав «${big.name}». Теперь там ${big.members.length} человек`, big.cx, big.cy, big.hue, { why, who: [bL0.id, sL.id], gs: [big.id, sm.id] });

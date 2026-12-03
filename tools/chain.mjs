@@ -32,6 +32,21 @@ function noDangling(S, where) {
   }
   for (const l of S.legends || []) { for (const b of l.bio || []) check(b[3], `legend of ${l.name}`); goals(l.goals, `arcs in the legend of ${l.name}`); }
   for (const e of S.events) for (const c of e.causes || []) check(c, `causes of event ${e.id}`);
+  // Б4а: first island/village production and its building must still open from the archive.
+  const checkCraftFirst = (firsts, label) => {
+    for (const [product, id] of Object.entries(firsts || {})) {
+      check(id, label);
+      const e = SIM.eventById(S, id);
+      assert.equal(e?.craft, product, `${where}: wrong ${product} event in ${label}`);
+      assert.ok(e.causes?.length, `${where}: first ${product} in ${label} has no building cause`);
+      for (const c of e.causes) check(c, `first ${product} in ${label}`);
+    }
+  };
+  checkCraftFirst(S.craftFirst, 'island crafts');
+  for (const g of S.groups) {
+    checkCraftFirst(g.craftFirst, `crafts of «${g.name}»`);
+    for (const b of g.builds || []) if (b.state !== 'ruin') check(b.craftEvent, `craft building of «${g.name}»`);
+  }
   // К1: every memory, forgotten memory and named place opens its event
   for (const g of S.groups) for (const m of [...(g.mem || []), ...(g.memGone || [])]) check(m.ev, `memory of «${g.name}»`);
   for (const p of S.places || []) check(p.ev, `place ${p.name}`);
