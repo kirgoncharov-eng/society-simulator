@@ -40,7 +40,7 @@ function tradeMonth(S) {
           if (Y === X) continue;
           const sy = surplus(B, Y); if (sy < 0.5) continue;
           const gain = (valueOf(B, X) / valueOf(A, X)) * (valueOf(A, Y) / valueOf(B, Y));
-          const sc = gain - d / 450 + (S.routes[key(A.id, B.id)] ? 0.3 : 0);
+          const sc = gain - d / 450 + (S.routes[key(A.id, B.id)] ? 0.3 : 0) + innPull(B); // Б5: an inn draws merchants
           if (sc > Math.max(bs, A.coin && B.coin ? 1.15 : 1.5)) { bs = sc; best = { B, X, Y, sx, sy, d, gain }; }
         }
       }
@@ -52,7 +52,7 @@ function tradeMonth(S) {
     if (qy > best.sy) { qy = best.sy; V = qy * py; qx = V / px; }
     if (qx < 0.5 || qy < 0.3) continue;
     const L = S._a.get(A.leader);
-    const cands = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && m !== L && m.age >= 18);
+    const cands = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && !unfree(m) && m !== L && m.age >= 18);
     if (!cands.length) continue;
     cands.sort((a, b) => ((b.xp.trade || 0) - (a.xp.trade || 0)) || (b.coop + b.ambition - a.coop - a.ambition));
     const m = cands[0];
@@ -68,6 +68,7 @@ function caravans(S) {
     const A = S._g.get(c.from), B = S._g.get(c.to);
     if (!A || a.group !== c.from) { a.car = null; continue; }
     if (a._travel?.arrived || (S.tick + a.id) % 6 === 0) {
+      innStop(S, a, c, A); // Б5: a night at an inn on the way
       for (const H of S.groups) {
         if (!H.home || H === A || H.id === c.to || (S.hostility[key(H.id, A.id)] || 0) < 0.6) continue;
         if (!walkedNear(a, H.home, 120) || H.members.length < 4 || rnd(S) > 0.25 || (S.raidCool || {})[key(H.id, A.id)] > S.tick) continue;

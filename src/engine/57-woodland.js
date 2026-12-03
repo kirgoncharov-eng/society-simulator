@@ -10,7 +10,7 @@
 // fell it, and that is a desecration. A village with no wood left cuts across the border, and its neighbours take it
 // badly; families with no wood to burn go where there is forest.
 const CLEAR_WORD = { burn: 'подсекой: лес валят и жгут, сеют в золу', grub: 'росчистью: валят лес и корчуют пни' };
-function woodStats(S) { return S.stats.wood || (S.stats.wood = { clear: 0, burn: 0, grub: 0, assart: 0, fires: 0, fireCells: 0, fireHouses: 0, groves: 0, groveCut: 0, banCommon: 0, banLord: 0, banLifted: 0, poach: 0, caught: 0, trespass: 0, trespassSeen: 0, leftForWood: 0 }); }
+function woodStats(S) { return S.stats.wood || (S.stats.wood = { clear: 0, burn: 0, grub: 0, assart: 0, fires: 0, fireCells: 0, fireHouses: 0, groves: 0, groveCut: 0, banCommon: 0, banLord: 0, banLifted: 0, poach: 0, caught: 0, trespass: 0, trespassSeen: 0, leftForWood: 0, rights: 0, rightsPaid: 0, rightsLord: 0 }); }
 const cellXY = c => ({ x: (c % N) * CS + 10, y: Math.floor(c / N) * CS + 10 });
 /* ---------- Л3: who may cut a cell ---------- */
 // closed for this village: its own ban, or a grove its faith (or any faith not hostile to the grove's) respects
@@ -115,8 +115,10 @@ function woodlandMonth(S, g) {
       }
     }
   }
-  // no wood of its own within reach: the village cuts across the border, and the neighbour may catch it
-  if (short && g.woodCell == null && g.fuelCell == null && rnd(S) < 0.35) {
+  // no wood of its own within reach: first it tries to buy the right to cut from a neighbour with forest (a year, paid in
+  // grain; a lord's forest is paid to the lord); only when none sells, or it cannot pay, does it cut across the border
+  if (short && g.woodCell == null && g.fuelCell == null && !(g.cutRight && g.cutRight.until > S.tick) && buyCutRight(S, g)) {}
+  else if (short && g.woodCell == null && g.fuelCell == null && rnd(S) < 0.35) {
     let best = null, bd = 300;
     for (let c = 0; c < S.forest.length; c++) {
       if (S.forest[c] < FOREST.scrub || S.wood[c] < 2 || (S.groves && S.groves[c])) continue;
@@ -234,8 +236,30 @@ function fieldsYear(S, g) {
   }
 }
 // for the observer
+// the right to cut in a neighbour's forest: a neighbour at peace, with forest of its own to spare, sells it for a year
+function buyCutRight(S, g) {
+  const n = g.members.length, price = 2 + n * 0.3; if (g.treasury < price * 1.5) return false;
+  let best = null, bv = -1e9;
+  for (const o of S.groups) {
+    if (o === g || !o.home || o.dead || (S.hostility[key(g.id, o.id)] || 0) > 0.5 || (o.coldRun || 0) >= 1) continue;
+    const d = Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y); if (d > 320) continue;
+    let wood = 0; for (let c = 0; c < S.own.length; c++) if (S.own[c] === o.id && S.forest[c] >= FOREST.young && S.wood[c] > 2 && !(S.groves && S.groves[c])) wood++;
+    // a village keeps what it needs; it sells only where it has wood to spare
+    if (wood < 6 + (o.hearths || 0)) continue;
+    const v = wood - d / 40; if (v > bv) { bv = v; best = o; }
+  }
+  if (!best) return false;
+  const W = woodStats(S), ban = best.forestBan, lordB = ban && ban.kind === 'lord' && S._a.get(ban.by), BL = S._a.get(best.leader);
+  g.treasury -= price; if (lordB) lordB.wealth += price; else best.treasury += price;
+  g.cutRight = { o: best.id, until: S.tick + 360, t: S.tick };
+  W.rights++; W.rightsPaid += price; if (lordB) W.rightsLord++;
+  const GL = S._a.get(g.leader); if (GL && BL) { bump(GL, BL, 0.04); bump(BL, GL, 0.04); }
+  note(S, 'forest', `«${g.name}» покупает у «${best.name}» право рубить лес на год`, g.home.x, g.home.y, best.hue, { why: sent([`у «${g.name}» своего леса в округе не осталось`, `за ${Math.round(price)} ${pl(Math.round(price), 'меру', 'меры', 'мер')} зерна ${lordB ? `${lordB.name} ${fem(lordB, 'пускает', 'пускает')} в свой господский лес` : `«${best.name}» делится лесом, которого у неё вдоволь`}`, 'так лучше, чем рубить тайком']), gs: [g.id, best.id] });
+  return true;
+}
 function woodlandView(S, g) {
   if (!g) return null;
   const ban = g.forestBan, gr = g.grove != null && S.groves && S.groves[g.grove];
-  return { ban: ban ? { kind: ban.kind, since: ban.t, cells: ban.cells.length, by: (S._a.get(ban.by) || {}).name || null } : null, grove: gr ? { place: ((S.places || []).find(p => p.id === gr.place) || {}).name, since: gr.t } : null, assarts: g.fields.filter(f => f.assart).length, cleared: g.cleared || 0, cold: g.coldRun || 0 };
+  const cr = g.cutRight && g.cutRight.until > S.tick ? { from: (S._g.get(g.cutRight.o) || {}).name || null, until: g.cutRight.until } : null;
+  return { cutRight: cr, ban: ban ? { kind: ban.kind, since: ban.t, cells: ban.cells.length, by: (S._a.get(ban.by) || {}).name || null } : null, grove: gr ? { place: ((S.places || []).find(p => p.id === gr.place) || {}).name, since: gr.t } : null, assarts: g.fields.filter(f => f.assart).length, cleared: g.cleared || 0, cold: g.coldRun || 0 };
 }

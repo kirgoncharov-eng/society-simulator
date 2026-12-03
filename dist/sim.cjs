@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm59', date: '2026-12-02', note: 'глина, болотная руда и рассол: печи, углежоги, горны, кузницы и солеварни' };
+const MODEL = { v: 'm60', date: '2026-12-03', note: 'залежи, ремёсла и железные орудия поверх постоялых дворов, казны дани и права рубки' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -102,21 +102,20 @@ function archiveGC(S) {
   for (const l of S.legends || []) { refs(l.bio); goalRefs(l.goals); }
   for (const id in S.shades || {}) refs(S.shades[id].bio); // the chronicle of the dead, while someone still names them
   for (const id of S.secrets || []) keep.add(id);
+  // First production is part of the world's history, even if its village disappears.
+  for (const id of Object.values(S.craftFirst || {})) if (id) keep.add(id);
   for (const g of S.groups) {
     for (const k in g.customEv || {}) keep.add(g.customEv[k]);
     for (const c of g.cases || []) if (c[3]) keep.add(c[3]);
     if (g.powerEv) keep.add(g.powerEv);
     for (const h of g.houses) if (h.deathEv) keep.add(h.deathEv);
+    for (const id of Object.values(g.craftFirst || {})) if (id) keep.add(id);
+    for (const b of g.builds || []) if (b.craftEvent && b.state !== 'ruin') keep.add(b.craftEvent);
     for (const id of g.hev || []) keep.add(id);
     for (const m of g.mem || []) keep.add(m.ev);
     for (const m of g.memGone || []) keep.add(m.ev);
     for (const y of g.myths || []) { keep.add(y.ev); if (y.born) keep.add(y.born); for (const e of y.merged || []) keep.add(e[0]); }
   }
-  for (const g of S.groups) {
-    for (const id of Object.values(g.craftFirst || {})) keep.add(id);
-    for (const b of g.builds) if (b.craftEvent && b.state !== 'ruin') keep.add(b.craftEvent);
-  }
-  for (const id of Object.values(S.craftFirst || {})) keep.add(id);
   for (const e of S.events) for (const c of e.causes || []) keep.add(c);
   for (const p of S.places || []) if (p.ev) keep.add(p.ev);
   const stack = [...keep];
@@ -856,7 +855,7 @@ function succession(S, g, why, old) {
     }
   }
   const pw = m => m.status * (0.5 + m.ambition) * (m.job === 'pray' ? priestWeight(S, g) : 1); // В1: the priest's weight by the zeal of the faith
-  const cands = mem.slice().sort((a, b) => pw(b) - pw(a)).slice(0, 3);
+  const cands = mem.filter(m => !unfree(m)).sort((a, b) => pw(b) - pw(a)).slice(0, 3); // Б6: captives and thralls cannot rule
   // the dead leader's heir always stands: his eldest grown child, else the eldest of his line (the big man's son, Sahlins)
   const hc = old && (mem.filter(m => (m.father === old.id || m.mother === old.id) && m.age >= 18).sort((a, b) => b.age - a.age)[0] || mem.filter(m => m !== old && m.age >= 25 && linOf(S, m) === linOf(S, old)).sort((a, b) => b.age - a.age)[0]);
   if (hc && !cands.includes(hc)) cands.push(hc);
@@ -1346,7 +1345,7 @@ function dryRing(S, cx, cy, a0, r) {
   for (let t = 0; t < 12; t++) { const a = a0 + t * 0.52, x = clamp(cx + Math.cos(a) * r, 10, 990), y = clamp(cy + Math.sin(a) * r, 10, 990); if (riverDist(S, x, y) > 24 && S.ter[cellAt(x, y)] !== 's') return { x, y }; }
   return { x: clamp(cx + Math.cos(a0) * r, 10, 990), y: clamp(cy + Math.sin(a0) * r, 10, 990) };
 }
-function usable(S, c, g) { const o = S.own && S.own[c]; return !o || !g || o === g.id || allied(S, o, g.id) || g.lord === o; }
+function usable(S, c, g) { const o = S.own && S.own[c]; return !o || !g || o === g.id || allied(S, o, g.id) || g.lord === o || !!(g.cutRight && g.cutRight.o === o && g.cutRight.until > S.tick); } // Л3: a bought right to cut
 function nearestForest(S, p, g, fuel = false) {
   let best = null, nearest = 420 ** 2;
   for (let c = 0; c < S.wood.length; c++) {
@@ -3446,7 +3445,7 @@ function tradeMonth(S) {
           if (Y === X) continue;
           const sy = surplus(B, Y); if (sy < 0.5) continue;
           const gain = (valueOf(B, X) / valueOf(A, X)) * (valueOf(A, Y) / valueOf(B, Y));
-          const sc = gain - d / 450 + (S.routes[key(A.id, B.id)] ? 0.3 : 0);
+          const sc = gain - d / 450 + (S.routes[key(A.id, B.id)] ? 0.3 : 0) + innPull(B); // Б5: an inn draws merchants
           if (sc > Math.max(bs, A.coin && B.coin ? 1.15 : 1.5)) { bs = sc; best = { B, X, Y, sx, sy, d, gain }; }
         }
       }
@@ -3458,7 +3457,7 @@ function tradeMonth(S) {
     if (qy > best.sy) { qy = best.sy; V = qy * py; qx = V / px; }
     if (qx < 0.5 || qy < 0.3) continue;
     const L = S._a.get(A.leader);
-    const cands = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && m !== L && m.age >= 18);
+    const cands = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && !unfree(m) && m !== L && m.age >= 18);
     if (!cands.length) continue;
     cands.sort((a, b) => ((b.xp.trade || 0) - (a.xp.trade || 0)) || (b.coop + b.ambition - a.coop - a.ambition));
     const m = cands[0];
@@ -3474,6 +3473,7 @@ function caravans(S) {
     const A = S._g.get(c.from), B = S._g.get(c.to);
     if (!A || a.group !== c.from) { a.car = null; continue; }
     if (a._travel?.arrived || (S.tick + a.id) % 6 === 0) {
+      innStop(S, a, c, A); // Б5: a night at an inn on the way
       for (const H of S.groups) {
         if (!H.home || H === A || H.id === c.to || (S.hostility[key(H.id, A.id)] || 0) < 0.6) continue;
         if (!walkedNear(a, H.home, 120) || H.members.length < 4 || rnd(S) > 0.25 || (S.raidCool || {})[key(H.id, A.id)] > S.tick) continue;
@@ -3636,7 +3636,7 @@ function parley(S, A, B, LA, best, av) {
 }
 function warband(S, A) {
   const L = S._a.get(A.leader), n = A.members.length;
-  const able = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && m.age >= 17 && m.energy > 0.3);
+  const able = A.members.map(id => S._a.get(id)).filter(m => m && !m.car && !unfree(m) && m.age >= 17 && m.energy > 0.3);
   able.sort((a, b) => (b.job === 'guard') - (a.job === 'guard') || fightPow(b, A) - fightPow(a, A));
   return able.filter(m => m !== L || n < 8).slice(0, Math.max(3, Math.min(Math.round(n * 0.45), 4 + Math.round(n * 0.25))));
 }
@@ -3687,6 +3687,7 @@ function battle(S, w, A, B, band) {
     if (B.houses.length > 1 && rnd(S) < (rout ? 0.7 : 0.3)) { const hh = B.houses.pop(); burnt = 1; B.burnedAt = S.tick; S.ruins.push({ name: B.name, t: S.tick, x: hh.x, y: hh.y, houses: [{ ...hh, ruined: true, rotted: false, ruinT: S.tick, ruin: 'burnt' }], fields: [], cause: 'burnt' }); }
     B.raided = S.tick; if (LB) B.legit = Math.max(0.2, B.legit - 0.2);
     orchardsCut(S, A, B); // Л4: the winners may cut an orchard down
+    hoardLoot(S, A, B); // Б6: the beaten lord's treasure
     let annexed = 0;
     if (S.own) { const bc = []; for (let c = 0; c < S.own.length; c++) if (S.own[c] === B.id) bc.push(c); bc.sort((p, q) => Math.hypot((p % N) * CS - A.home.x, Math.floor(p / N) * CS - A.home.y) - Math.hypot((q % N) * CS - A.home.x, Math.floor(q / N) * CS - A.home.y)); const nn = Math.min(10, Math.floor(bc.length / 4)); for (let i = 0; i < nn; i++) { if (S.occ[bc[i]]) continue; S.own[bc[i]] = A.id; annexed++; } }
     A.warsWon++; B.warsLost++; B.trauma++;
@@ -3723,6 +3724,7 @@ function battle(S, w, A, B, band) {
   const killedL = deadB.find(m => m.id === B.leader) || deadA.find(m => m.id === A.leader);
   if (killedL) for (const o of S.agents) if (o.feud && !o.feud.done && o.feud.L === killedL.id && band.concat(defenders).includes(o)) revengeDone(S, o, `В битве гибнет ${killedL.name}, тот, кто вёл врагов`);
   for (const m of deadA.concat(deadB)) removeAgent(S, m, 'war');
+  if (win && !A.dead && !B.dead) takeCaptives(S, A, B, rout, bev.id); // Б6: the raiders lead captives away
   if (conquer && !A.dead && !B.dead) {
     B.lord = A.id; B.tribRate = 0.02; S.stats.conquests++; // about a fifth of the store a year, not the store itself
     if (A.faith && B.faith !== A.faith && rnd(S) < 0.4) villageConvert(S, B, A.faith);
@@ -3740,6 +3742,7 @@ function tribute(S, g) {
   // Б6: a castle takes more
   const rate = Math.min(g.tribRate || 0.02, fortOf(lord, 'castle') ? 0.026 : 0.02), f = g.treasury * rate, t = (g.tools || 0) * rate * 0.8;
   g.treasury -= f; lord.treasury += f; transferTools(g, lord, t);
+  fortHoard(S, lord, f); // Б6: part of the tribute is kept as the lord's treasure
   const LL = S._a.get(lord.leader), LG = S._a.get(g.leader);
   if (LL) LL.status += 0.3;
   for (const id of g.members) { const m = S._a.get(id); if (m && m.id !== g.leader) m.res = clamp(m.res + 0.03, 0, 1); }
@@ -4540,7 +4543,7 @@ function families(S) {
   const pop = popOf(S), crowd = pop > 650 ? 0.25 : pop > 520 ? 0.6 : 1;
   // marriages
   // a widow or widower keeps a year of mourning before marrying again (Ч4)
-  const singles = S.agents.filter(a => !a.spouse && !a.vow && a.age >= 17 && a.age < 52 && S.tick - (a.widowT || -1e9) >= 360);
+  const singles = S.agents.filter(a => !a.spouse && !a.vow && !a.captive && a.age >= 17 && a.age < 52 && S.tick - (a.widowT || -1e9) >= 360);
   const men = singles.filter(a => a.sex === 'm');
   for (const f of singles) {
     if (f.sex !== 'f' || f.spouse || rnd(S) > 0.14 || !men.length) continue;
@@ -6019,6 +6022,83 @@ function beerMonth(S, g, mem) {
     m.wealth -= 0.12; w.wealth += 0.06; w.status += 0.01; B.sales++;
   }
 }
+/* ---------- Б6: captives and the pit — taken in a raid, ransomed by their kin, or kept as thralls ---------- */
+// An early medieval raid took people as well as grain and cattle (Hall 2007 on Viking-age slaving; Wyatt 2009, «Slaves
+// and Warriors in Medieval Britain and Ireland»). The winners lead away a few of the young; they are kept in a pit or a
+// locked pen until their kin pay a ransom. Those not ransomed within a year become thralls of the captors' village: they
+// work, have no say and cannot rule; a thrall may be freed by a kindly master or after long years, or run away home.
+Object.assign(BUILD_KINDS, {
+  pit: { fp: [4, 4], wood: 0, stone: 0, need: 0, life: 40, word: 'яма для пленных', owners: ['community'], place: ['center'] }
+});
+const RANSOM = 5, THRALL_FREE = 10;
+function capStats(S) { return S.stats.captives || (S.stats.captives = { taken: 0, ransomed: 0, ransomPaid: 0, thralls: 0, freed: 0, escaped: 0, pits: 0 }); }
+const unfree = a => !!(a && (a.captive || a.thrall));
+// after a won battle (from battle): the raiders lead away one or two of the young
+function takeCaptives(S, A, B, rout, ev) {
+  if (A.monastery || rnd(S) > (rout ? 0.5 : 0.2)) return;
+  const pool = B.members.map(id => S._a.get(id)).filter(m => m && m.id !== B.leader && m.age >= 12 && m.age < 35 && !m.war && !m.vow && !unfree(m) && Math.hypot(m.x - B.home.x, m.y - B.home.y) < 200);
+  const k = Math.min(pool.length, rout ? 2 : 1); if (!k) return;
+  const C = capStats(S), took = [];
+  for (let i = 0; i < k; i++) { const m = pool.splice(Math.floor(rnd(S) * pool.length), 1)[0]; took.push(m); }
+  if (!(A.builds || []).some(b => b.kind === 'pit' && b.state !== 'ruin')) { addBuilding(S, A, { kind: 'pit', x: A.home.x + 9, y: A.home.y + 7, angle: 0 }); C.pits++; }
+  const cev = log(S, 'battle', `Воины «${A.name}» уводят в плен ${took.map(m => nameCase(m, 'accusative')).join(' и ')} из «${B.name}»`, B.home.x, B.home.y, A.hue, { why: sent(['пленных держат в яме, пока родня не выкупит', 'кого не выкупят за год, тот станет рабом']), who: took.map(m => m.id), gs: [A.id, B.id], causes: ev ? [ev] : undefined }).id;
+  for (const m of took) {
+    join(S, m, A, A.leader); m.captive = { from: B.id, fromName: B.name, by: A.id, t: S.tick, ev: cev }; C.taken++;
+    bio(S, m, 'battle', `Уведён${fem(m, '', 'а')} в плен в «${A.name}»`, cev);
+  }
+  const k2 = key(A.id, B.id); S.hostility[k2] = clamp((S.hostility[k2] || 0) + 0.15, 0, 2);
+}
+// the month of a village that holds captives and thralls: ransom, escape, thraldom, freedom
+function captivesMonth(S, g) {
+  if (!g.home || g.dead) return;
+  const C = capStats(S), L = S._a.get(g.leader), yearly = S.tick % 360 < 30;
+  for (const id of g.members.slice()) {
+    const a = S._a.get(id); if (!a) continue;
+    if (a.captive) {
+      const cp = a.captive, B = S._g.get(cp.from), home = B && !B.dead && B.home ? B : null;
+      a.status = Math.min(a.status, 0.2);
+      // the kin pay the ransom: grain from the village's store
+      const kin = home && home.members.some(x => { const k = S._a.get(x); return k && (k.id === a.father || k.id === a.mother || k.id === a.spouse || k.father === a.id || k.mother === a.id); });
+      if (home && home.treasury >= RANSOM * 2 && rnd(S) < (kin ? 0.2 : 0.06)) {
+        home.treasury -= RANSOM; g.treasury += RANSOM * 0.5; if (L) L.wealth += RANSOM * 0.5; C.ransomed++; C.ransomPaid += RANSOM;
+        delete a.captive; join(S, a, home, home.leader);
+        const k = key(g.id, home.id); if (S.hostility[k]) S.hostility[k] *= 0.85;
+        const ev = note(S, 'law', `«${home.name}» выкупает из плена ${nameCase(a, 'accusative')}`, g.home.x, g.home.y, home.hue, { why: sent([`за ${RANSOM} ${pl(RANSOM, 'меру', 'меры', 'мер')} зерна`, kin ? 'родня собрала выкуп' : 'деревня выкупает своих', 'вражда немного остывает']), who: [a.id], gs: [g.id, home.id], causes: cp.ev ? [cp.ev] : undefined });
+        bio(S, a, 'move', `Выкуплен${fem(a, '', 'а')} из плена и возвращается в «${home.name}»`, ev.id);
+        continue;
+      }
+      if (home && rnd(S) < 0.01) { C.escaped++; delete a.captive; join(S, a, home, home.leader); bio(S, a, 'move', `Бежит из плена домой в «${home.name}»`); note(S, 'law', `${a.name} бежит из плена в «${g.name}» домой`, a.x, a.y, home.hue, { who: [a.id], gs: [g.id, home.id] }); continue; }
+      // a year without ransom: a thrall
+      if (S.tick - cp.t >= 360) {
+        a.thrall = { by: g.id, from: cp.from, fromName: cp.fromName, t: S.tick }; delete a.captive; C.thralls++;
+        const ev = note(S, 'law', `${a.name} из «${cp.fromName}» остаётся в «${g.name}» рабом`, g.home.x, g.home.y, g.hue, { why: sent(['за год никто не выкупил', 'теперь работает на чужих и голоса не имеет']), who: [a.id], gs: [g.id], causes: cp.ev ? [cp.ev] : undefined });
+        bio(S, a, 'law', `Никто не выкупил: ${fem(a, 'становится рабом', 'становится рабыней')} в «${g.name}»`, ev.id);
+      }
+      continue;
+    }
+    if (!a.thrall) continue;
+    a.status = Math.min(a.status, 0.3);
+    if (!yearly) continue;
+    const th = a.thrall, B = S._g.get(th.from), home = B && !B.dead && B.home ? B : null;
+    // freed: by a kindly ruler, or after long years in the village
+    if ((L && L.coop > 0.6 && rnd(S) < 0.1) || S.tick - th.t > 360 * THRALL_FREE) {
+      delete a.thrall; C.freed++;
+      const ev = note(S, 'law', `${L ? `${L.name} ${fem(L, 'отпускает', 'отпускает')}` : `«${g.name}» отпускает`} на волю ${nameCase(a, 'accusative')}`, a.x, a.y, g.hue, { why: S.tick - th.t > 360 * THRALL_FREE ? `${a.name} прожил${fem(a, '', 'а')} в «${g.name}» ${THRALL_FREE} лет и стал${fem(a, '', 'а')} своим` : `${L ? L.name : 'вождь'} ${fem(L || a, 'добр', 'добра')} к людям`, who: [a.id], gs: [g.id] });
+      bio(S, a, 'law', `Отпущен${fem(a, '', 'а')} на волю в «${g.name}»`, ev.id); continue;
+    }
+    // a thrall without a family here may run home
+    if (home && !a.spouse && Math.hypot(home.home.x - g.home.x, home.home.y - g.home.y) < 500 && rnd(S) < 0.05) {
+      C.escaped++; delete a.thrall; join(S, a, home, home.leader); bio(S, a, 'move', `Бежит из рабства домой в «${home.name}»`);
+      note(S, 'law', `${a.name} бежит из рабства в «${g.name}» домой в «${home.name}»`, a.x, a.y, home.hue, { who: [a.id], gs: [g.id, home.id] });
+    }
+  }
+}
+// for the observer
+function captivesView(S, g) {
+  if (!g) return null;
+  const mem = g.members.map(id => S._a.get(id)).filter(Boolean);
+  return { pit: (g.builds || []).some(b => b.kind === 'pit' && b.state !== 'ruin'), captives: mem.filter(a => a.captive).map(a => ({ id: a.id, name: a.name, from: a.captive.fromName, since: a.captive.t })), thralls: mem.filter(a => a.thrall).map(a => ({ id: a.id, name: a.name, from: a.thrall.fromName, since: a.thrall.t })) };
+}
 /* ---------- cultures and peoples (К3, see docs/CULTURE.md) ---------- */
 // A village has a culture: how it buries its dead, which day it keeps, how it names its children, the sign it wears, what it
 // will not eat, what it prides itself on. A daughter village carries its mother's culture away; after a split it changes a
@@ -6462,7 +6542,7 @@ Object.assign(BUILD_KINDS, {
   castle: { fp: [24, 24], wood: 12, stone: 0, need: 420, life: 50, word: 'деревянный замок на насыпи', phases: [['motte', 0.5], ['bailey', 0.8], ['tower', 1]], repair: BUILD_KINDS.workshop.repair, owners: ['chief'], place: ['center'] }
 });
 const FORT_WORKS = new Set(['tower', 'rampart', 'hillfort', 'castle']);
-function fortStats(S) { return S.stats.forts || (S.stats.forts = { tower: 0, rampart: 0, hillfort: 0, castle: 0, corveeMonths: 0, refuge: 0, stormed: 0, castleDefence: 0 }); }
+function fortStats(S) { return S.stats.forts || (S.stats.forts = { tower: 0, rampart: 0, hillfort: 0, castle: 0, corveeMonths: 0, refuge: 0, stormed: 0, castleDefence: 0, hoarded: 0, gifts: 0, giftsGiven: 0, stingy: 0, hoardLooted: 0, hoardSeized: 0 }); }
 const fortOf = (g, kind) => g && (g.builds || []).find(b => b.kind === kind && b.state !== 'ruin');
 // the hillfort that shelters a village: its own, or one of an ally, of its state or of its people within reach
 function refugeFor(S, g) {
@@ -6510,8 +6590,29 @@ function fortSite(S, g, threat) {
   }
   return null;
 }
+/* ---------- the tribute treasury and the gifts to the retinue ---------- */
+// Part of the tribute is not eaten: it is kept as the lord's treasure — fine tools, cloth, silver (here counted in grain).
+// A lord is a ring-giver: once a year he gives from it to his warriors and binds them to him (Beowulf's «hringa
+// bryttan»; Mauss 1925 on the gift). A stingy lord hoards, and his retinue grumbles. In a coup the treasure is seized; a
+// victor carries it off.
+function fortHoard(S, lord, f) { const h = f * 0.3; lord.treasury -= h; lord.hoard = (lord.hoard || 0) + h; fortStats(S).hoarded += h; }
+function retinueOf(S, g, L) { return g.members.map(id => S._a.get(id)).filter(m => m && m !== L && m.age >= 16 && m.age < 55 && !m.captive && !m.thrall && (m.job === 'guard' || (m.xp && m.xp.guard >= 0.5))).sort((a, b) => ((b.xp && b.xp.guard) || 0) - ((a.xp && a.xp.guard) || 0)).slice(0, 8); }
+function hoardYear(S, g) {
+  const L = S._a.get(g.leader); if (!L || (g.hoard || 0) < 3) return;
+  const F = fortStats(S), ret = retinueOf(S, g, L); if (!ret.length) return;
+  const share = clamp(0.25 + 0.5 * L.coop - 0.3 * Math.max(0, L.ambition - 0.5), 0.1, 0.8), give = g.hoard * share;
+  g.hoard -= give; F.gifts++; F.giftsGiven += give;
+  for (const m of ret) { m.wealth += give / ret.length; bump(m, L, 0.03 + 0.1 * share); m.res = clamp((m.res || 0) - 0.05 * share, 0, 1); }
+  if (share < 0.3) {
+    F.stingy++; for (const m of ret) m.res = clamp((m.res || 0) + 0.05, 0, 1);
+    if (g.hoard > 20 && !g.stingyT) { g.stingyT = S.tick; note(S, 'gov', `${L.name} копит казну дани, дружина в «${g.name}» ропщет`, g.home.x, g.home.y, g.hue, { why: sent([`в казне ${Math.round(g.hoard)} ${pl(Math.round(g.hoard), 'мера', 'меры', 'мер')} добра`, 'вождь дарит воинам мало', 'щедрого вождя любят, скупого терпят']), who: [L.id], gs: [g.id] }); }
+  } else if (give >= 4) note(S, 'gov', `${L.name} ${fem(L, 'одаривает', 'одаривает')} дружину из казны дани`, g.home.x, g.home.y, g.hue, { why: sent([`${ret.length} ${pl(ret.length, 'воин получает', 'воина получают', 'воинов получают')} дары`, 'щедрый вождь крепко держит своих людей']), who: [L.id].concat(ret.map(m => m.id)), gs: [g.id] });
+}
+// a victor carries off the beaten lord's treasure (from battle)
+function hoardLoot(S, A, B) { if (!(B.hoard > 0)) return; const t = B.hoard * 0.6; B.hoard -= t; A.hoard = (A.hoard || 0) + t; fortStats(S).hoardLooted += t; }
 /* ---------- the corvée: tributaries build the lord's castle (monthly) ---------- */
 function fortMonth(S, g) {
+  if (S.tick % 360 < 30 && g.home && !g.dead) hoardYear(S, g);
   const st = g.site; if (!st || st.kind !== 'castle' || !st.corvee) return;
   const F = fortStats(S); let hands = 0;
   for (const vid of st.corvee) {
@@ -6546,6 +6647,8 @@ function fortRevolt(S, g, lord, ev) {
 }
 // a coup in a castle's village: the castle may burn with the old ruler's power
 function fortCoup(S, g, ev) {
+  // the treasure: half is scattered among the rebels, the rest the new ruler keeps
+  if ((g.hoard || 0) > 2) { const L = S._a.get(g.leader), half = g.hoard * 0.5, mem = g.members.map(id => S._a.get(id)).filter(m => m && m !== L && m.age >= 16); for (const m of mem) m.wealth += half / Math.max(1, mem.length); g.hoard -= half; fortStats(S).hoardSeized += half; }
   const c = fortOf(g, 'castle'); if (!c || rnd(S) > 0.25) return;
   c.state = 'ruin'; fortStats(S).stormed++; refreshBuildViews(g);
   log(S, 'revolt', `При перевороте в «${g.name}» горит замок`, c.x, c.y, g.hue, { why: 'замок был опорой свергнутой власти', gs: [g.id], causes: ev ? [ev] : undefined });
@@ -6554,7 +6657,7 @@ function fortCoup(S, g, ev) {
 function fortView(S, g) {
   if (!g) return null;
   const r = refugeFor(S, g);
-  return { tower: !!fortOf(g, 'tower'), rampart: !!fortOf(g, 'rampart'), hillfort: !!fortOf(g, 'hillfort'), castle: (() => { const c = fortOf(g, 'castle'); return c ? { corvee: (c.corvee || []).map(id => (S._g.get(id) || {}).name).filter(Boolean) } : null; })(), refuge: r ? { x: r.x, y: r.y } : null, building: g.site && FORT_WORKS.has(g.site.kind) ? g.site.kind : null };
+  return { hoard: Math.round(g.hoard || 0), tower: !!fortOf(g, 'tower'), rampart: !!fortOf(g, 'rampart'), hillfort: !!fortOf(g, 'hillfort'), castle: (() => { const c = fortOf(g, 'castle'); return c ? { corvee: (c.corvee || []).map(id => (S._g.get(id) || {}).name).filter(Boolean) } : null; })(), refuge: r ? { x: r.x, y: r.y } : null, building: g.site && FORT_WORKS.has(g.site.kind) ? g.site.kind : null };
 }
 /* ---------- Б2: herds by yard — the herd belongs to families, and cattle is how wealth is counted ---------- */
 // The village's herd (g.goats) is what the economy breeds, milks and slaughters; Б2 says whose it is. Each person may own
@@ -6978,10 +7081,11 @@ function holyView(S, g) {
 // compete; the winner is the talk of the girls. On winter evenings the young women spin together and talk.
 Object.assign(BUILD_KINDS, {
   bath: { fp: [6, 5], wood: 3, stone: 0, need: 25, life: 25, word: 'баня', phases: BUILD_KINDS.house.phases, repair: BUILD_KINDS.house.repair, owners: ['community'], place: ['river', 'edge'] },
+  inn: { fp: [14, 9], wood: 6, stone: 0, need: 50, life: 30, word: 'постоялый двор', phases: BUILD_KINDS.house.phases, repair: BUILD_KINDS.house.repair, owners: ['family'], place: ['road', 'shore'] },
   thing: { fp: [14, 14], wood: 0, stone: 0, need: 20, life: 200, word: 'место схода', phases: [['clear', 0.4], ['stones', 1]], owners: ['community'], place: ['edge'] }
 });
-const MEET_WORKS = new Set(['bath', 'thing']);
-function meetStats(S) { return S.stats.meet || (S.stats.meet = { baths: 0, things: 0, overgrown: 0, peopleThings: 0, fairs: 0, fairsHeld: 0, fairMarriages: 0, games: 0, championWed: 0 }); }
+const MEET_WORKS = new Set(['bath', 'thing', 'inn']);
+function meetStats(S) { return S.stats.meet || (S.stats.meet = { baths: 0, things: 0, overgrown: 0, peopleThings: 0, fairs: 0, fairsHeld: 0, fairMarriages: 0, games: 0, championWed: 0, inns: 0, innsReopened: 0, innGuests: 0, innPaid: 0 }); }
 const buildOf = (g, kind) => g && (g.builds || []).find(b => b.kind === kind && b.state !== 'ruin');
 /* ---------- starting the works (from jobs) ---------- */
 function meetSite(S, g) {
@@ -6995,11 +7099,45 @@ function meetSite(S, g) {
     const t = placeBy(S, g, 'tower'), site = placeBy(S, g, 'thing') || (t && { ...t, kind: 'thing', need: BUILD_KINDS.thing.need });
     if (site) return site;
   }
+  // the inn: where merchants come and go — on three trade roads or more, or at a landing with boats and two roads — a
+  // family that can afford it opens one, a tavern-keeper first; one inn serves the roads for a day's walk around
+  if (!innOf(g) && !buildOf(g, 'inn') && n >= 15 && g.wood >= BUILD_KINDS.inn.wood + 6) {
+    const roads = Object.values(S.routes || {}).filter(r => (r.a === g.id || r.b === g.id) && r.n >= 2).length;
+    const near = S.groups.some(o => o !== g && o.home && !o.dead && innOf(o) && Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y) < 300);
+    if (!near && (roads >= 3 || (g.landing && (g.fboats || 0) >= 2 && roads >= 2))) {
+      const tv = (g.builds || []).find(b => b.kind === 'tavern' && b.state !== 'ruin'), tk = tv && tv.owner && S._a.get(tv.owner.id);
+      const host = tk && tk.group === g.id ? tk : g.members.map(id => S._a.get(id)).filter(m => m && m.age >= 20 && m.id !== g.leader && m.wealth >= 10).sort((a, b) => b.wealth - a.wealth)[0];
+      const site = host && (placeBy(S, g, 'inn') || placeBy(S, g, 'tavern'));
+      if (site) return { ...site, kind: 'inn', need: BUILD_KINDS.inn.need, owner: { type: 'family', id: host.id } };
+    }
+  }
   return null;
 }
+const innOf = g => { const b = buildOf(g, 'inn'); return b && !b.closed ? b : null; };
+// a merchant on the road (from caravans): at a village with an inn, once a trip, he stays the night and pays; the keeper
+// hears the news from afar and gets to know him
+function innStop(S, a, c, A) {
+  if (c.inn) return;
+  for (const H of S.groups) {
+    if (!H.home || H.dead || H === A || (S.hostility[key(H.id, A.id)] || 0) >= 0.6) continue;
+    const b = innOf(H); if (!b || !walkedNear(a, H.home, 120)) continue;
+    const k = b.owner && S._a.get(b.owner.id); c.inn = H.id;
+    const pay = Math.min(0.4, Math.max(0, a.wealth)); a.wealth -= pay; a.energy = Math.min(1, a.energy + 0.1);
+    if (k && k.group === H.id) { k.wealth += pay + 0.2; k.status += 0.02; bump(a, k, 0.04); bump(k, a, 0.04); } else H.treasury += pay;
+    const M = meetStats(S); M.innGuests++; M.innPaid += pay; return;
+  }
+}
+// merchants prefer to trade where they can stay the night (from tradeMonth)
+const innPull = B => innOf(B) ? 0.2 : 0;
 function meetFinish(S, g, st) {
   const M = meetStats(S), b = addBuilding(S, g, st);
   if (st.kind === 'bath') { M.baths++; note(S, 'tech', `В «${g.name}» ставят баню`, st.x, st.y, g.hue, { why: sent(['париться — чище и здоровее', 'перед свадьбой невесту ведут в баню, после родов — мать']), gs: [g.id] }); return; }
+  if (st.kind === 'inn') {
+    M.inns++; if (st.owner) b.owner = st.owner; const k = st.owner && S._a.get(st.owner.id);
+    b.ev = note(S, 'market', `${k ? `${k.name} ${fem(k, 'открывает', 'открывает')}` : `В «${g.name}» открывают`} постоялый двор${k ? ` в «${g.name}»` : ''}`, st.x, st.y, g.hue, { why: sent(['через деревню идут купцы и лодки', 'путнику нужен ночлег, стойло и горячая еда', 'хозяин слышит новости со всего острова']), who: k ? [k.id] : [], gs: [g.id] }).id;
+    if (k) bio(S, k, 'build', 'Открывает постоялый двор', b.ev);
+    return;
+  }
   M.things++;
   b.ev = log(S, 'gov', `«${g.name}» ставит камни места схода`, st.x, st.y, g.hue, { why: sent([g.gov === 'assembly' ? 'деревня решает дела сходом' : 'спорные дела теперь судят при всех', 'здесь собираются все взрослые', 'место держит деревню вместе']), gs: [g.id] }).id;
 }
@@ -7008,6 +7146,13 @@ function meetMonth(S, g) {
   if (!g.home || g.dead) return;
   const M = meetStats(S);
   g.bath = !!buildOf(g, 'bath');
+  const inn = innOf(g); if (inn) buildingHeir(S, g, inn); // the inn passes to the keeper's family or shuts
+  // a shut inn is taken up by another family that can afford it
+  const shut = (g.builds || []).find(b => b.kind === 'inn' && b.state !== 'ruin' && b.closed);
+  if (shut && S.tick % 360 < 30) {
+    const k = g.members.map(id => S._a.get(id)).filter(m => m && m.age >= 20 && m.id !== g.leader && m.wealth >= 10 && !m.captive && !m.thrall).sort((a, b) => b.wealth - a.wealth)[0];
+    if (k) { delete shut.closed; shut.owner = { type: 'family', id: k.id }; k.wealth -= 4; M.innsReopened = (M.innsReopened || 0) + 1; bio(S, k, 'build', 'Берёт пустующий постоялый двор'); note(S, 'market', `${k.name} снова открывает постоялый двор в «${g.name}»`, shut.x, shut.y, g.hue, { why: 'двор стоял без хозяина', who: [k.id], gs: [g.id] }); }
+  }
   // the assembly ground overgrows under a tyrant and is cleared again when the assembly meets once more
   const th = buildOf(g, 'thing');
   if (th) {
@@ -7081,7 +7226,8 @@ function spinningBee(S, g) { if (!g || seasonOf(S.tick, S.climate) !== 0) return
 function meetView(S, g) {
   if (!g) return null;
   const th = buildOf(g, 'thing'), fairs = (S.fairs || []).filter(f => f.a === g.id || f.b === g.id || (f.came || []).includes(g.id));
-  return { bath: !!buildOf(g, 'bath'), thing: th ? { overgrown: !!th.overgrown } : null, champion: g.champion && S.tick - g.champion.t < 360 ? (S._a.get(g.champion.id) || {}).name || null : null, fairs: fairs.map(f => ({ name: f.name, x: f.x, y: f.y, last: f.last, came: (f.came || []).length })) };
+  const inn = innOf(g);
+  return { inn: inn ? { keeper: ((inn.owner && S._a.get(inn.owner.id)) || {}).name || null } : null, bath: !!buildOf(g, 'bath'), thing: th ? { overgrown: !!th.overgrown } : null, champion: g.champion && S.tick - g.champion.t < 360 ? (S._a.get(g.champion.id) || {}).name || null : null, fairs: fairs.map(f => ({ name: f.name, x: f.x, y: f.y, last: f.last, came: (f.came || []).length })) };
 }
 /* ---------- memory of communities and places (К1, see docs/CULTURE.md) ---------- */
 // A village (and a lineage) remembers what struck it: its founding, blood, disasters, turns of power, help. A memory has a
@@ -8033,7 +8179,7 @@ function wayView(S) {
 // fell it, and that is a desecration. A village with no wood left cuts across the border, and its neighbours take it
 // badly; families with no wood to burn go where there is forest.
 const CLEAR_WORD = { burn: 'подсекой: лес валят и жгут, сеют в золу', grub: 'росчистью: валят лес и корчуют пни' };
-function woodStats(S) { return S.stats.wood || (S.stats.wood = { clear: 0, burn: 0, grub: 0, assart: 0, fires: 0, fireCells: 0, fireHouses: 0, groves: 0, groveCut: 0, banCommon: 0, banLord: 0, banLifted: 0, poach: 0, caught: 0, trespass: 0, trespassSeen: 0, leftForWood: 0 }); }
+function woodStats(S) { return S.stats.wood || (S.stats.wood = { clear: 0, burn: 0, grub: 0, assart: 0, fires: 0, fireCells: 0, fireHouses: 0, groves: 0, groveCut: 0, banCommon: 0, banLord: 0, banLifted: 0, poach: 0, caught: 0, trespass: 0, trespassSeen: 0, leftForWood: 0, rights: 0, rightsPaid: 0, rightsLord: 0 }); }
 const cellXY = c => ({ x: (c % N) * CS + 10, y: Math.floor(c / N) * CS + 10 });
 /* ---------- Л3: who may cut a cell ---------- */
 // closed for this village: its own ban, or a grove its faith (or any faith not hostile to the grove's) respects
@@ -8138,8 +8284,10 @@ function woodlandMonth(S, g) {
       }
     }
   }
-  // no wood of its own within reach: the village cuts across the border, and the neighbour may catch it
-  if (short && g.woodCell == null && g.fuelCell == null && rnd(S) < 0.35) {
+  // no wood of its own within reach: first it tries to buy the right to cut from a neighbour with forest (a year, paid in
+  // grain; a lord's forest is paid to the lord); only when none sells, or it cannot pay, does it cut across the border
+  if (short && g.woodCell == null && g.fuelCell == null && !(g.cutRight && g.cutRight.until > S.tick) && buyCutRight(S, g)) {}
+  else if (short && g.woodCell == null && g.fuelCell == null && rnd(S) < 0.35) {
     let best = null, bd = 300;
     for (let c = 0; c < S.forest.length; c++) {
       if (S.forest[c] < FOREST.scrub || S.wood[c] < 2 || (S.groves && S.groves[c])) continue;
@@ -8257,10 +8405,32 @@ function fieldsYear(S, g) {
   }
 }
 // for the observer
+// the right to cut in a neighbour's forest: a neighbour at peace, with forest of its own to spare, sells it for a year
+function buyCutRight(S, g) {
+  const n = g.members.length, price = 2 + n * 0.3; if (g.treasury < price * 1.5) return false;
+  let best = null, bv = -1e9;
+  for (const o of S.groups) {
+    if (o === g || !o.home || o.dead || (S.hostility[key(g.id, o.id)] || 0) > 0.5 || (o.coldRun || 0) >= 1) continue;
+    const d = Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y); if (d > 320) continue;
+    let wood = 0; for (let c = 0; c < S.own.length; c++) if (S.own[c] === o.id && S.forest[c] >= FOREST.young && S.wood[c] > 2 && !(S.groves && S.groves[c])) wood++;
+    // a village keeps what it needs; it sells only where it has wood to spare
+    if (wood < 6 + (o.hearths || 0)) continue;
+    const v = wood - d / 40; if (v > bv) { bv = v; best = o; }
+  }
+  if (!best) return false;
+  const W = woodStats(S), ban = best.forestBan, lordB = ban && ban.kind === 'lord' && S._a.get(ban.by), BL = S._a.get(best.leader);
+  g.treasury -= price; if (lordB) lordB.wealth += price; else best.treasury += price;
+  g.cutRight = { o: best.id, until: S.tick + 360, t: S.tick };
+  W.rights++; W.rightsPaid += price; if (lordB) W.rightsLord++;
+  const GL = S._a.get(g.leader); if (GL && BL) { bump(GL, BL, 0.04); bump(BL, GL, 0.04); }
+  note(S, 'forest', `«${g.name}» покупает у «${best.name}» право рубить лес на год`, g.home.x, g.home.y, best.hue, { why: sent([`у «${g.name}» своего леса в округе не осталось`, `за ${Math.round(price)} ${pl(Math.round(price), 'меру', 'меры', 'мер')} зерна ${lordB ? `${lordB.name} ${fem(lordB, 'пускает', 'пускает')} в свой господский лес` : `«${best.name}» делится лесом, которого у неё вдоволь`}`, 'так лучше, чем рубить тайком']), gs: [g.id, best.id] });
+  return true;
+}
 function woodlandView(S, g) {
   if (!g) return null;
   const ban = g.forestBan, gr = g.grove != null && S.groves && S.groves[g.grove];
-  return { ban: ban ? { kind: ban.kind, since: ban.t, cells: ban.cells.length, by: (S._a.get(ban.by) || {}).name || null } : null, grove: gr ? { place: ((S.places || []).find(p => p.id === gr.place) || {}).name, since: gr.t } : null, assarts: g.fields.filter(f => f.assart).length, cleared: g.cleared || 0, cold: g.coldRun || 0 };
+  const cr = g.cutRight && g.cutRight.until > S.tick ? { from: (S._g.get(g.cutRight.o) || {}).name || null, until: g.cutRight.until } : null;
+  return { cutRight: cr, ban: ban ? { kind: ban.kind, since: ban.t, cells: ban.cells.length, by: (S._a.get(ban.by) || {}).name || null } : null, grove: gr ? { place: ((S.places || []).find(p => p.id === gr.place) || {}).name, since: gr.t } : null, assarts: g.fields.filter(f => f.assart).length, cleared: g.cleared || 0, cold: g.coldRun || 0 };
 }
 /* ---------- goals and arcs: what a person wants, the road to it and how it ends ---------- */
 // a.goals: [{ k, t, txt, ev, turns: [[t, txt, ev]], end, out, endTxt, endEv, ...data }]
@@ -9363,7 +9533,8 @@ function groupMonth(S, g) {
   herdsMonth(S, g); // Б2: whose the herd is
   woodlandMonth(S, g); // Л3: bans, poaching, cutting across the border, leaving for the forest
   millMonth(S, g); // Б3б: the mill's toll, the tavern, honey
-  fortMonth(S, g); // Б6: tributaries build the lord's castle
+  fortMonth(S, g); // Б6: tributaries build the lord's castle, the lord's gifts
+  captivesMonth(S, g); // Б6: captives ransomed or made thralls
   meetMonth(S, g); // Б5: the bath, the assembly ground
   if (S.tick % 360 < 30) { fieldsYear(S, g); plantingsYear(S, g); hedgesYear(S, g); } // Л2: ash runs out, stumps rot; Л4: what the village plants
   plantingsMonth(S, g); // Л4: coppice grows and is cut in turn
@@ -9418,7 +9589,7 @@ function groupMonth(S, g) {
   if (n >= 4) {
     const cur = g.members.map(id => S._a.get(id)).filter(m => m !== L);
     let ch = null, cv = -1;
-    for (const m of cur) { const v = m.status * (0.3 + m.ambition + (goalOf(m, 'power') ? 0.25 : 0)) * (0.5 + m.energy); if (v > cv) { cv = v; ch = m; } }
+    for (const m of cur) { if (unfree(m)) continue; const v = m.status * (0.3 + m.ambition + (goalOf(m, 'power') ? 0.25 : 0)) * (0.5 + m.energy); if (v > cv) { cv = v; ch = m; } }
     if (ch && ch.ambition > 0.4) {
       if (ch.ambition > 0.6 && !bondOf(L, ch) && rnd(S) < 0.08) { const why = `${fem(ch, 'метит', 'метит')} на место вождя «${g.name}»`; bond(S, L, ch, 'rival', why, 0.5); bond(S, ch, L, 'rival', `${fem(L, 'держится', 'держится')} за власть в «${g.name}»`, 0.5); powerAim(S, ch, L, g); }
       const sup = cur.filter(m => m !== ch && m.patron !== L.id && ((m.trust[ch.id] || 0) - (m.trust[L.id] || 0) + 0.6 * m.res - 0.3 + (kin(m, ch) || m.patron === ch.id ? 0.5 : 0) - (kin(m, L) ? 0.5 : 0) + linPull(S, m, ch) - linPull(S, m, L) + bondW(m, ch) - bondW(m, L)) > 0);
@@ -9917,7 +10088,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
