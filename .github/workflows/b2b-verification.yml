@@ -1,0 +1,51 @@
+name: Б2б verification
+on:
+  push:
+    branches: [task/b2b-meadows-livestock]
+
+permissions:
+  contents: read
+
+jobs:
+  assembly:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm run build
+      - name: Commit generated distribution to this task branch
+        run: |
+          if git diff --quiet -- dist; then exit 0; fi
+          git add dist/index.html dist/sim.cjs
+          git -c user.name=Codex -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m 'Б2б: Codex публикует сборку m61'
+          git push origin HEAD:refs/heads/task/b2b-meadows-livestock
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm test
+      - run: SOCIETY_CHAIN_STRESS=1 npm run chain
+  audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [task/b2b-meadows-livestock, 192ecfed16e977a8774b7c88b11c403e99e332c9]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm run audit -- 24 80 --save
+      - name: Record audit results
+        run: |
+          node --input-type=commonjs -e 'const {MODEL}=require("./dist/sim.cjs");const data=require("./docs/audits/"+MODEL.v+"-24x80.json");delete data.crafts.islands;console.log(JSON.stringify(data))'
