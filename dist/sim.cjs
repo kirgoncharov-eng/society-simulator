@@ -6227,23 +6227,38 @@ function riverFisherHome(g, a) {
 }
 
 function fishingRelatives(S) {
-  const kinByAdult = new Map();
+  const kinByAdult = new Map(), agents = S._agentsById, groups = S._groupsById;
   for (const k of S.kids) {
     const age = S.tick - k.t;
     if (age < 6 * 360 || age >= 15 * 360) continue;
-    const parents = [S._a.get(k.fa), S._a.get(k.mo)].filter(Boolean);
-    const carer = S._a.get(k.mo) || S._a.get(k.fa);
-    const g = carer && S._g.get(carer.group);
+    const father = agents[k.fa], mother = agents[k.mo], carer = mother || father;
+    const g = carer && groups[carer.group];
     if (!g?.home) continue;
-    const home = riverFisherHome(g, carer);
-    for (const a of new Set(parents.flatMap(p => [p, S._a.get(p.father), S._a.get(p.mother)]))) {
-      if (!a || a.group !== g.id || dist(riverFisherHome(g, a), home) > 45) continue;
-      const list = kinByAdult.get(a.id) || [];
-      list.push({ k, home, role: parents.includes(a) ? 'parent' : 'grandparent' });
-      kinByAdult.set(a.id, list);
-    }
+    const home = riverFisherHome(g, carer), seen = [];
+    const add = a => {
+      if (!a || a.group !== g.id || seen.includes(a)) return;
+      seen.push(a);
+      const adultHome = riverFisherHome(g, a);
+      if (adultHome !== home && dist(adultHome, home) > 45) return;
+      let list = kinByAdult.get(a.id);
+      if (!list) kinByAdult.set(a.id, list = []);
+      list.push({ k, home, role: a === father || a === mother ? 'parent' : 'grandparent' });
+    };
+    // Keep the original parent-and-grandparent iteration order.
+    if (father) { add(father); add(agents[father.father]); add(agents[father.mother]); }
+    if (mother) { add(mother); add(agents[mother.father]); add(agents[mother.mother]); }
   }
   return kinByAdult;
+}
+
+const riverSpotsByHome = new WeakMap();
+function nearRiverSpots(spots, home) {
+  let cached = riverSpotsByHome.get(home);
+  if (!cached || cached.spots !== spots || cached.x !== home.x || cached.y !== home.y) {
+    cached = { spots, x: home.x, y: home.y, near: spots.filter(p => dist(p, home) < RIVER_FISH_DISTANCE + 50) };
+    riverSpotsByHome.set(home, cached);
+  }
+  return cached.near;
 }
 
 function planRiverFishing(S, light) {
@@ -6256,13 +6271,13 @@ function planRiverFishing(S, light) {
   let relatives;
   for (const g of S.groups) {
     if (!g.home || (S.tick + g.id) % 3) continue;
-    const near = spots.filter(p => dist(p, g.home) < RIVER_FISH_DISTANCE + 50);
+    const near = nearRiverSpots(spots, g.home);
     if (!near.length) continue;
     const familyDay = (S.tick + g.id * 7) % 9 < 4;
     if (familyDay) relatives ||= fishingRelatives(S);
     let best, bestScore = -1;
     for (const id of g.members) {
-      const a = S._a.get(id);
+      const a = S._agentsById[id];
       if (a.age < 15 || a.energy < 0.35 || a.captive || a.role === 'leader' || a.haul || a.car || a.war ||
           a.relocation || a.escape || a.pilgrim || a.scout || (a.rite && S.tick < a.rite.until) ||
           (a.job !== 'gather' && a.job !== 'home' && a.job !== 'fish')) continue;
