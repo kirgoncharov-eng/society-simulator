@@ -42,8 +42,8 @@ function childWordForFishing(W0, adult, child) {
 }
 
 /* ---------- 1. 3D Quiet Bank Landmarks (uses Package 0 shared kit pools, +0 draw calls) ---------- */
-function buildRiverFishing3D(kit, W0, season, P) {
-  if (!W0 || typeof SIM.riverFishingView !== 'function') return;
+function buildRiverFishing3D(kit, W0, season, P, lod = 2) {
+  if (lod === 0 || !W0 || typeof SIM.riverFishingView !== 'function') return;
   const spots = SIM.riverFishingView(W0);
   if (!spots || !spots.length) return;
   const T = kit.T;

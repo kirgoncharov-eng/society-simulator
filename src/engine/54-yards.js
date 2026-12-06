@@ -62,6 +62,8 @@ function yardsMonth(S, g, fam) {
   // who lives in each house, and the house's family
   const famOf = new Map();
   for (const [, ms] of fam) { const h = ms.map(m => houseOf(g, m.house)).find(x => x && !x.ruined && x.owner && ms.some(m => m.id === x.owner)); if (h) famOf.set(h.id, ms); }
+  // Ж2: a house that has stood since before roofs were recorded gets the roof its family would lay
+  for (const h of live) if (!h.roof) layRoof(S, g, h, famOf.get(h.id) || [], mid, 'start');
   // ruins in a living village do not stand for ever: an empty or fallen house that no family needs is taken apart for
   // its timber after two years (more willingly when timber is short), a burnt one is cleared after a year
   if (!(g.site && g.site.kind === 'repair')) {
@@ -184,6 +186,7 @@ function yardFinish(S, g, st) {
     const H = st.forH && S._a.get(st.forH);
     if (H) { const fam = familiesOf(S, g), ms = fam.get(H.id) || [H], kb = kidsByParent(S, g), b = (Y.byKind ||= {})[hk] || (Y.byKind[hk] = [0, 0, 0]); b[0]++; b[1] += hhSize(ms, kb); b[2] += hhWealth(ms) / Math.max(1, midWealth(fam)); }
     if (st.inYard) { h.parentH = st.parentH; Y.inYard++; }
+    { const fam = familiesOf(S, g); layRoof(S, g, h, (st.forH && fam.get(st.forH)) || [], midWealth(fam), 'build'); } // Ж2
     if (H) raising(S, g, H, h);
     return;
   }
@@ -200,6 +203,7 @@ function yardFinish(S, g, st) {
     Object.assign(h, { x: p.x, y: p.y, entrance: p.entrance || h.entrance, kind: st.hk, built: S.tick, gen, mends: 0, ext: 0, rot: 0, rotted: false, prevBuilt: oldBuilt, by: ow ? ow.id : h.by, byName: ow ? ow.name : h.byName });
     if (st.hk !== 'house') delete h.earth;
     setFootprint(h, st.hk, 0); h.due = h.built + Math.round(houseLife(h) * 360);
+    { const { ms, mid } = roofFamily(S, g, h); layRoof(S, g, h, ms, mid, 'rebuild'); } // Ж2
     Y.rebuild++; const rank = { hut: 0, house: 1, long: 2, hall: 3 };
     if (rank[st.hk] > rank[old]) Y.upgrade++; else if (rank[st.hk] < rank[old]) Y.downgrade++;
     if (st.hall) {
@@ -214,6 +218,7 @@ function yardFinish(S, g, st) {
     if (ow) raising(S, g, ow, h, ev.id);
   } else if (st.kind === 'mend') {
     h.mends = (h.mends || 0) + 1; h.due += Math.round(houseLife(h) * MEND_GAIN * 360); Y.mend++;
+    { const { ms, mid } = roofFamily(S, g, h); layRoof(S, g, h, ms, mid, 'mend'); } // Ж2: the roof is laid anew
   } else if (st.kind === 'extend') {
     h.ext = (h.ext || 0) + 1; setFootprint(h, h.kind, h.ext);
     const p = shiftPlace(h, backDir(h), EXT_DEPTH / 2); h.x = p.x; h.y = p.y; Y.extend++;
@@ -229,7 +234,8 @@ function raising(S, g, H, h, ev) {
   if (guests.length >= 3) beerAt(S, g, guests.slice(0, 14), 'raising', H, ev);
 }
 // a ruin put back up by the village (the repair work): it starts its life again
-function yardRepaired(S, h) {
+function yardRepaired(S, h, g) {
+  if (g) { const { ms, mid } = roofFamily(S, g, h); layRoof(S, g, h, ms, mid, 'repair', h.ruin === 'burnt' || (!h.rotted && h.ruin !== 'empty')); } // Ж2: after a fire, a quick roof
   h.built = S.tick; h.rot = 0; h.mends = 0;
   if (h.rotted) { h.rotted = false; h.gen = (h.gen || 0) + 1; }
   h.due = h.built + Math.round(houseLife(h) * 360);
@@ -265,6 +271,6 @@ function yardView(S, g, h) {
   return {
     kind: h.kind || 'house', word: houseWord(h), built: h.built, yard0: h.yard0 !== undefined ? h.yard0 : h.built, gen: h.gen || 0,
     rot: !!h.rot, worn: S.tick > (h.due || 0) - 5 * 360, ext: h.ext || 0, out: Object.keys(h.out || {}).map(k => YARD_OUT[k].word),
-    builder: by ? by.name : h.byName || null, parentYard: !!h.parentH, footprint: h.footprint
+    builder: by ? by.name : h.byName || null, parentYard: !!h.parentH, footprint: h.footprint, roof: roofView(h)
   };
 }

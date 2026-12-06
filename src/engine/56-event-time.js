@@ -52,7 +52,7 @@ function monthDays(S) {
   // the harvest feast falls on a village's own day in the ten days after the harvest is in
   for (const g of S.groups) if (g.memDay && !g.dead && g.home && y === 110 + monthDay(g) % 20) memorialDay(S, g);
   if (y >= 330 && y < 340) for (const g of S.groups.slice()) if (!g.dead && 330 + monthDay(g) % 10 === y) harvestFeast(S, g);
-  if (d === 6) families(S);
+  if (d === 6) { families(S); S._births = null; }
   if (d === 12) plagueMonth(S);
   if (d === 18) { affairsMonth(S); gossipMonth(S); goalsMonth(S); }
   if (d === 24) { relations(S); tradeMonth(S); warMonth(S); marketWatch(S); waysMonth(S); }
@@ -63,12 +63,17 @@ function durNote(S, k, days) { const d = S.stats.dur || (S.stats.dur = {}), x = 
 // a pregnancy lasts nine months: the child is conceived in the monthly round and born on its own day (Ч4)
 const PREGNANCY = 270;
 function births(S) {
-  for (const a of S.agents) {
-    const p = a.preg; if (!p || S.tick < p.due) continue;
+  const queue = S._births ||= S.agents.filter(a => a.preg);
+  let pending = 0;
+  for (const a of queue) {
+    const p = a.preg;
+    if (!p || !S._a.has(a.id)) continue;
+    if (S.tick < p.due) { queue[pending++] = a; continue; }
     a.preg = null;
     const h = S._a.get(p.fa), sx = p.sex;
     S.kids.push({ t: S.tick, mo: a.id, fa: p.fa, lin: p.lin, g: a.group, sex: sx, x: a.x, y: a.y }); a.lastBirth = S.tick;
     S.stats.births = (S.stats.births || 0) + 1; durNote(S, 'preg', S.tick - p.t);
     const tx = sx === 'f' ? 'Рождается дочь' : 'Рождается сын'; bio(S, a, 'child', tx); if (h) bio(S, h, 'child', tx);
   }
+  queue.length = pending;
 }
