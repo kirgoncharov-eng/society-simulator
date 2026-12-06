@@ -141,6 +141,14 @@ body.flat #cv:active{cursor:grabbing}
 .v3lab span small{display:block;font:400 11.5px Inter,system-ui,sans-serif;color:var(--muted)}
 .v3lab .l3landing{background:var(--card-bg);border:1px solid var(--brass-line-hi);border-radius:8px;padding:3px 8px;text-shadow:none}
 .v3lab .l3s{font:600 18px/1.1 "Source Serif 4",Georgia,serif;color:var(--brass-hi)}
+.v3lab .l3 .l3plaque{position:static;transform:none;display:inline-flex;align-items:center;gap:5px;padding:2px 8px 2px 6px;border-radius:6px;background:rgba(13,20,30,.86);border:1px solid var(--brass-line-hi);box-shadow:0 3px 10px rgba(0,0,0,.38);text-shadow:none;color:#f4ecdc;font:600 12px/1.2 "Source Serif 4",Georgia,serif}
+:root[data-theme=light] .v3lab .l3 .l3plaque{background:rgba(248,243,233,.92);color:#221c14;box-shadow:0 2px 8px rgba(30,24,14,.18)}
+.v3lab .l3 .l3plaque b{font-weight:600}
+.v3lab .l3 .l3sh{display:inline-block;width:8px;height:10px;border-radius:1px 1px 4px 4px;border:1px solid rgba(255,244,214,.55);flex-shrink:0}
+.v3lab .l3 .l3pop{font:500 10.5px/1 Inter,system-ui,sans-serif;font-style:normal;color:var(--brass-hi);padding-left:4px;border-left:1px solid var(--brass-line)}
+:root[data-theme=light] .v3lab .l3 .l3pop{color:#7a5614}
+.v3lab .l3 small{margin-top:2px;font:500 10px/1.1 Inter,system-ui,sans-serif;color:rgba(240,232,216,.88)}
+:root[data-theme=light] .v3lab .l3 small{color:rgba(36,30,22,.85)}
 .v3lab .l3 small.sick{color:#98c47a;font-weight:600}
 .v3lab .l3way{display:inline-flex;align-items:center;gap:4px;font:400 11px/1.15 Inter,system-ui,sans-serif;color:rgba(245,238,226,.9);letter-spacing:.01em;transform-origin:center center}
 :root[data-theme=light] .v3lab .l3way{color:rgba(29,33,31,.9)}
@@ -426,7 +434,12 @@ body.flat #cv:active{cursor:grabbing}
 .camera-tools button{min-height:28px;padding:0 9px;font-size:12px;border-radius:7px}
 .camera-tools label{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap}
 .camera-tools input{width:84px;height:24px}
-.dock-toggles{display:flex;align-items:center;gap:10px;padding-left:6px;border-left:1px solid var(--brass-line)}
+.cam-opts-wrap{position:relative;display:flex;align-items:center;padding-left:6px;border-left:1px solid var(--brass-line)}
+.cam-opts-btn{min-height:28px;padding:0 9px;font-size:12px;border-radius:7px;display:inline-flex;align-items:center;gap:5px;color:var(--muted)}
+.cam-opts-btn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.cam-opts-btn[aria-expanded=true]{background:var(--brass);color:var(--brass-ink);border-color:var(--brass)}
+.dock-toggles{position:absolute;left:0;bottom:calc(100% + 10px);min-width:190px;display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:10px 12px;border-radius:11px;background:var(--card-bg);border:1px solid var(--brass-line-hi);box-shadow:var(--shadow);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);z-index:32}
+.dock-toggles[hidden]{display:none}
 #directorMode:empty{display:none}
 #directorMode{font-size:11.5px;color:var(--brass-hi);white-space:nowrap}
 
@@ -721,7 +734,7 @@ body.exp .solo,body.atl .solo{display:none !important}
   .time-strip .seg{flex-wrap:wrap;border-radius:10px}
   .medallion-wrap{width:64px;height:64px}
   #play.medallion-btn{width:64px;height:64px;font-size:10.5px}
-  .dock-toggles{border-left:0;padding-left:0;flex-wrap:wrap}
+  .dock-toggles{left:auto;right:0}
   .panes{padding:10px}
   .ptabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
   .ptabs button{display:inline-flex;align-items:center;gap:5px;padding:0 10px;min-height:34px;font-size:12px}
@@ -918,11 +931,17 @@ body.exp .solo,body.atl .solo{display:none !important}
       <button type="button" id="camIsland">Весь остров</button>
       <label for="camZoom">Зум <input id="camZoom" type="range" min="0" max="100" value="0"></label>
     </div>
-    <div class="dock-toggles">
-      <label class="chk" title="Замедлять время при важном событии у выбранного человека или деревни"><input type="checkbox" id="director" checked>режиссёр</label>
-      <span id="directorMode" aria-live="polite"></span>
-      <label class="chk"><input type="checkbox" id="stops" checked>стоп-кадры</label>
-      <label class="chk"><input type="checkbox" id="fly" checked>бабочка</label>
+    <div class="cam-opts-wrap">
+      <button type="button" id="camOptsBtn" class="cam-opts-btn" aria-expanded="false" aria-controls="camOptsMenu" title="Режиссёр, стоп-кадры и перелёт камеры">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Показ</span>
+      </button>
+      <div class="dock-toggles" id="camOptsMenu" hidden>
+        <label class="chk" title="Замедлять время при важном событии у выбранного человека или деревни"><input type="checkbox" id="director" checked>режиссёр</label>
+        <span id="directorMode" aria-live="polite"></span>
+        <label class="chk"><input type="checkbox" id="stops" checked>стоп-кадры</label>
+        <label class="chk"><input type="checkbox" id="fly" checked>бабочка</label>
+      </div>
     </div>
   </div>
 

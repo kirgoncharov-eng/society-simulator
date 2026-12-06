@@ -84,7 +84,7 @@ function rampartOuterSegments(g) {
 /* ---------- 1. Watchtower (tower, 5x5) ---------- */
 registerBuildingKind('tower', {
   label: 'дозорная вышка', fp: { width: 5, depth: 5 }, minZoom2D: 1.25,
-  build3D(B, bd, state, { P, roofC }) {
+  build3D(B, bd, state, { P, bannerCol }) {
     if (state === 'burned') {
       B.put('charBox', 0, 0.7, 0, 5.2, 1.4, 5.2, P.burnt);
       for (const [sx, sz, h] of [[-1.9, -1.9, 5.5], [1.9, -1.9, 3.8], [-1.9, 1.9, 4.4], [1.9, 1.9, 2.7]]) {
@@ -99,7 +99,7 @@ registerBuildingKind('tower', {
     }
     const worn = state === 'worn', hs = worn ? 0.86 : 1;
     const wCol = worn ? P.rot : P.logWall;
-    const rCol = worn ? P.rot : roofC.clone().lerp(P.storeRoof, 0.4);
+    const rCol = worn ? P.rot : P.tesDark;
     const h = 14.5 * hs;
     const postPool = worn ? 'wornBox' : 'woodCyl';
     for (const dx of [-1.9, 1.9]) for (const dz of [-1.9, 1.9]) {
@@ -118,7 +118,13 @@ registerBuildingKind('tower', {
       B.put('woodCyl', dx, h + 2.8, dz, 0.55, 3.8, 0.55, wCol);
     }
     if (worn) B.put('wornRoof', 0, h + 4.4, 0, 7.2, 3.2, 7.2, rCol, 0, 0.06, 0.14);
-    else B.put('roofCone', 0, h + 6.2, 0, 8.8, 4.2, 8.8, rCol, Math.PI / 4);
+    else {
+      B.put('roofCone', 0, h + 6.2, 0, 8.8, 4.2, 8.8, rCol, Math.PI / 4);
+      if (bannerCol) {
+        B.put('woodCyl', 0, h + 9.6, 0, 0.35, 3.8, 0.35, P.palisade);
+        B.put('accentBox', 1.1, h + 10.6, 0, 2.2, 1.3, 0.2, bannerCol);
+      }
+    }
   },
   site3D(B, st, { P }) {
     const frac = Math.max(0.08, Math.min(1, (st.prog || 0) / Math.max(1, st.need || 25)));
@@ -279,7 +285,7 @@ registerBuildingKind('hillfort', {
     }
     // Interior refuge sheds (2 simple timber shelters inside the ring)
     if (!ruined) {
-      const rCol = worn ? P.rot : roofC.clone().lerp(P.barnRoof, 0.4);
+      const rCol = worn ? P.rot : P.thatch;
       for (const [sx, sz, rot] of [[-5.5, -5.2, 0.25], [5.2, 5.5, -0.3]]) {
         B.put(worn ? 'wornBox' : 'woodBox', sx, 1.8, sz, 7.2, 3.6, 4.4, worn ? P.rot : P.barnWall, rot, 0, 0, true);
         B.put(worn ? 'wornRoof' : 'roofX', sx, 3.5, sz, 7.6, 2.6, 4.8, rCol, rot, 0, worn ? 0.1 : 0, true);
@@ -389,15 +395,15 @@ registerBuildingKind('castle', {
       if (!worn) B.put('woodCone', rx, motteH + 4.2, rz, 1.1, 0.85, 1.1, postCol);
     }
 
-    // 3. Keep / Donjon tower atop the motte (grand silhouette from afar!)
+    // 3. Keep / Donjon tower atop the motte (stone plinth + timber hoarding + dark тёс roof + lord's pennant)
     const kh = ruined ? 2.6 : worn ? 8.6 : 10.8;
-    const kCol = ruined ? P.rubble : worn ? P.rot : P.hallWall;
-    const rCol = worn ? P.rot : roofC.clone().lerp(P.storeRoof, 0.25);
-    B.put(worn || ruined ? 'wornBox' : 'woodBox', mx, motteH + kh * 0.48, mz, 7.6, kh, 7.6, kCol);
+    const kCol = ruined ? P.rubble : worn ? P.rot : P.stone;
+    const rCol = worn ? P.rot : P.tesDark;
+    B.put(worn || ruined ? 'wornBox' : 'stoneBox', mx, motteH + kh * 0.48, mz, 7.6, kh, 7.6, kCol);
     if (!ruined) {
-      // Overhanging timber hoarding gallery + steep gable roof + lord's finial banner
-      B.put(worn ? 'wornBox' : 'woodBox', mx, motteH + kh + 0.9, mz, 9.0, 2.3, 9.0, worn ? P.rot : P.logWall);
-      B.put(worn ? 'wornRoof' : 'roofX', mx, motteH + kh + 2.0, mz, 9.4, 5.2, 9.4, rCol, 0, worn ? 0.05 : 0, worn ? 0.12 : 0);
+      // Overhanging timber hoarding gallery + steep gable тёс roof + lord's finial banner
+      B.put(worn ? 'wornBox' : 'woodBox', mx, motteH + kh + 0.9, mz, 9.0, 2.3, 9.0, worn ? P.rot : P.hallWall);
+      B.put(worn ? 'wornRoof' : 'shingleX', mx, motteH + kh + 2.0, mz, 9.4, 5.2, 9.4, rCol, 0, worn ? 0.05 : 0, worn ? 0.12 : 0);
       if (!worn) {
         B.put('woodCyl', mx, motteH + kh + 9.2, mz, 0.55, 5.5, 0.55, P.palisade);
         B.put('accentCone', mx + 1.4, motteH + kh + 10.8, mz, 3.6, 5.8, 1.2, lordCol, 0, 0, -Math.PI / 2);
@@ -579,7 +585,7 @@ function appendCastleCorvee3D(W0, now, startBodyIdx, startCargoIdx) {
       V3.heads.setColorAt(bi, col.clone().lerp(new THREE.Color(0xf0d2b0), 0.35));
       bi++;
       if (p < 0.5 && ci < V3.cargoS.instanceMatrix.count) {
-        setInst(V3.cargoS, ci++, wx, wy + 9.2, wz, 0.72, -ang);
+        setInst(V3.cargoS, ci++, wx + Math.sin(-ang) * 1.1, wy + 3.5, wz + Math.cos(-ang) * 1.1, 0.72, -ang);
       }
     }
   }

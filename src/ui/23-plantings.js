@@ -26,7 +26,7 @@ function coppiceCellSet(W0) {
 }
 
 /* ---------- 3D Plantings ---------- */
-function buildPlantings3D(kit, W0, season, P) {
+function buildPlantings3D(kit, W0, season, P, lod = 2) {
   const T = kit.T;
   const winter = season === 0, spring = season === 1, autumn = season === 3;
   const { woodBox, woodCyl, foliage } = kit.pools;
@@ -54,34 +54,42 @@ function buildPlantings3D(kit, W0, season, P) {
     const pv = SIM.plantingsView(W0, g);
     if (!pv) continue;
 
-    // 1. Coppice plots: fenced 20x20 squares with neat 3x3 rows of stools & shoots scaling with stock
+    // 1. Coppice plots: at high overview (lod === 0) use organic low foliage tuft (no wooden slab); close-up shows slender wattle hurdles & stools
     for (const k of pv.coppice || []) {
       const cx = k.x, cz = k.y, half = 9.0;
-      // Wattle fence around managed coppice cell
-      woodBox.add(cx, gh(cx, cz - half) + 0.9, cz - half, 18.2, 1.8, 0.45, 0, P.fence);
-      woodBox.add(cx, gh(cx, cz + half) + 0.9, cz + half, 18.2, 1.8, 0.45, 0, P.fence);
-      woodBox.add(cx - half, gh(cx - half, cz) + 0.9, cz, 0.45, 1.8, 18.2, 0, P.fence);
-      woodBox.add(cx + half, gh(cx + half, cz) + 0.9, cz, 0.45, 1.8, 18.2, 0, P.fence);
-      for (const sx of [-half, half]) for (const sz of [-half, half]) {
-        woodCyl.add(cx + sx, gh(cx + sx, cz + sz) + 1.3, cz + sz, 0.85, 2.6, 0.85, 0, P.fence);
-      }
-
       const freshCut = (W0.tick - k.cut) < 360;
       const frac = Math.max(0, Math.min(1, (k.stock || 0) / 40));
+      if (lod === 0) {
+        const cy = gh(cx, cz);
+        if (!freshCut && (!winter || frac > 0.45)) {
+          const shH = 2.6 + frac * 5.2;
+          foliage.add(cx, cy + shH * 0.50, cz, 11.2, shH * 0.50, 11.2, 0, frac >= 0.3 ? shootCol : youngLeafCol);
+        }
+        continue;
+      }
+      // Slender early-medieval wattle hurdle around managed coppice cell (data-backed enclosure)
+      woodBox.add(cx, gh(cx, cz - half) + 0.45, cz - half, 18.0, 0.9, 0.24, 0, P.fence);
+      woodBox.add(cx, gh(cx, cz + half) + 0.45, cz + half, 18.0, 0.9, 0.24, 0, P.fence);
+      woodBox.add(cx - half, gh(cx - half, cz) + 0.45, cz, 0.24, 0.9, 18.0, 0, P.fence);
+      woodBox.add(cx + half, gh(cx + half, cz) + 0.45, cz, 0.24, 0.9, 18.0, 0, P.fence);
+      for (const sx of [-half, half]) for (const sz of [-half, half]) {
+        woodCyl.add(cx + sx, gh(cx + sx, cz + sz) + 0.72, cz + sz, 0.42, 1.45, 0.42, 0, P.palisade);
+      }
+
       // Neat 2x2 rows of stools («пни-головы») with shoots growing by stock
       for (const r of [-1, 1]) for (const c0 of [-1, 1]) {
         const sx = cx + c0 * 4.4, sz = cz + r * 4.4, sy = gh(sx, sz);
-        woodCyl.add(sx, sy + 0.85, sz, 1.8, 1.7, 1.8, 0, barkCol);
+        woodCyl.add(sx, sy + 0.7, sz, 1.45, 1.4, 1.45, 0, barkCol);
         if (freshCut) {
-          if (!winter && r === c0) foliage.add(sx, sy + 2.0, sz, 1.6, 1.2, 1.6, r + c0, youngLeafCol);
+          if (!winter && r === c0) foliage.add(sx, sy + 1.8, sz, 1.5, 1.1, 1.5, r + c0, youngLeafCol);
         } else {
           const tall = (k.stock || 0) >= 12;
-          const shH = 2.2 + frac * 8.6;
-          woodCyl.add(sx - 0.38, sy + 1.4 + shH * 0.5, sz - 0.25, tall ? 0.56 : 0.4, shH, tall ? 0.56 : 0.4, 0, poleCol, 0.06, -0.05);
-          woodCyl.add(sx + 0.38, sy + 1.4 + shH * 0.46, sz + 0.25, tall ? 0.52 : 0.38, shH * 0.92, tall ? 0.52 : 0.38, 0, poleCol, -0.05, 0.06);
-          if (!winter || tall) {
-            const cr = (tall ? 3.2 : 2.1) + frac * 1.8;
-            foliage.add(sx, sy + 1.5 + shH * 0.88, sz, cr, cr * 0.82, cr, (r * 3 + c0) * 0.7, tall ? shootCol : youngLeafCol);
+          const shH = 2.0 + frac * 7.8;
+          woodCyl.add(sx - 0.35, sy + 1.2 + shH * 0.5, sz - 0.22, tall ? 0.48 : 0.34, shH, tall ? 0.48 : 0.34, 0, poleCol, 0.06, -0.05);
+          woodCyl.add(sx + 0.35, sy + 1.2 + shH * 0.46, sz + 0.22, tall ? 0.44 : 0.32, shH * 0.92, tall ? 0.44 : 0.32, 0, poleCol, -0.05, 0.06);
+          if (!winter) {
+            const cr = (tall ? 3.2 : 2.1) + frac * 1.6;
+            foliage.add(sx, sy + 1.4 + shH * 0.85, sz, cr, cr * 0.78, cr, (r * 3 + c0) * 0.7, tall ? shootCol : youngLeafCol);
           }
         }
       }
@@ -96,6 +104,10 @@ function buildPlantings3D(kit, W0, season, P) {
     // 2. Orchards: neat 2x3 rows of fruit trees near rich yards
     for (const o of pv.orchards || []) {
       const cx = o.x, cz = o.y;
+      if (lod === 0) {
+        if (o.bears && !winter) foliage.add(cx, gh(cx, cz) + 5.6, cz, 12.0, 5.2, 12.0, 0, orchardCrownCol);
+        continue;
+      }
       // Subtle low orchard corner markers
       for (const sx of [-8.4, 8.4]) for (const sz of [-8.4, 8.4]) {
         woodCyl.add(cx + sx, gh(cx + sx, cz + sz) + 0.85, cz + sz, 0.65, 1.7, 0.65, 0, P.fence);
@@ -126,8 +138,8 @@ function buildPlantings3D(kit, W0, season, P) {
       }
     }
 
-    // 3. Field hedges along rotated field edges (18x14, f.angle)
-    for (const f of g.fields || []) {
+    // 3. Field hedges along rotated field edges (18x14, f.angle) — skip sub-pixel tufts at high overview
+    if (lod >= 1) for (const f of g.fields || []) {
       if (!f.hedge) continue;
       const grown = (W0.tick - f.hedge) > HEDGE_GROWN_TICKS;
       const ang = f.angle || 0, ca = Math.cos(ang), sa = Math.sin(ang);

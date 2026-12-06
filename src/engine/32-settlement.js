@@ -197,8 +197,8 @@ function deliver(S) {
     if (!a.load) continue;
     const g = a.group && S._groupsById[a.group];
     if (!g || !g.home) { a.load = 0; a.haul = false; a.lk = null; continue; }
-    const st = storeOf(g, a.lk);
-    if (a.haul && within(a.x - st.x, a.y - st.y, 16)) {
+    const st = a.haul && storeOf(g, a.lk);
+    if (st && within(a.x - st.x, a.y - st.y, 16)) {
       addStock(g, a.lk, a.load);
       if (a.lk === 'hay') hayDelivered(S, g, a, a.load);
       a.load = 0; a.haul = false; a.lk = null;

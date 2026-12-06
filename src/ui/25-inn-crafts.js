@@ -51,18 +51,21 @@ registerBuildingKind('inn', {
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
     const worn = state === 'worn', closed = !!bd.closed, hs = worn ? 0.86 : 1;
     const wCol = worn || closed ? P.rot : P.hallWall;
-    const rCol = worn || closed ? P.rot : roofC.clone().lerp(P.brewRoof, 0.35);
+    const rCol = worn || closed ? P.rot : P.shingleWarm;
     // Main long timber inn house shifted back to leave front wagon courtyard
     B.put(worn || closed ? 'wornBox' : 'woodBox', 0, 2.8 * hs, -1.5, w, 5.6 * hs, d * 0.62, wCol);
-    B.put(worn || closed ? 'wornRoof' : 'roofX', 0, 5.4 * hs, -1.5, w + 0.5, 4.4 * hs, d * 0.68, rCol, 0, 0, worn ? 0.08 : 0);
-    B.put('stoneBox', w * 0.28, 9.2 * hs, -2.2, 1.6, 4.2, 1.6, P.chimney);
-    if (!closed && !worn) B.smoke(w * 0.28, 12.2 * hs, -2.2, 0.9);
-    // Courtyard fence with wide wagon gate in front (+Z)
+    B.put(worn || closed ? 'wornRoof' : 'shingleX', 0, 5.4 * hs, -1.5, w + 0.5, 4.4 * hs, d * 0.68, rCol, 0, 0, worn ? 0.08 : 0);
+    B.put('stoneBox', w * 0.28, 9.2 * hs, -2.2, 1.5, 4.0, 1.5, P.chimney);
+    if (!closed && !worn) {
+      B.smoke(w * 0.28, 11.8 * hs, -2.2, 0.85);
+      B.put('glowBox', -w * 0.18, 2.4 * hs, -1.5 + d * 0.315, 1.6, 1.3, 0.3);
+    }
+    // Courtyard wattle fence with wide wagon gate in front (+Z)
     const fy = d * 0.52;
-    B.put('woodBox', -w * 0.5, 1.1, 1.2, 0.6, 2.2, d * 0.65, P.fence);
-    B.put('woodBox', w * 0.5, 1.1, 1.2, 0.6, 2.2, d * 0.65, P.fence);
-    B.put('woodBox', -w * 0.34, 1.1, fy, w * 0.32, 2.2, 0.6, P.fence);
-    B.put('woodBox', w * 0.34, 1.1, fy, w * 0.32, 2.2, 0.6, P.fence);
+    B.put('woodBox', -w * 0.5, 0.65, 1.2, 0.32, 1.3, d * 0.65, P.fence);
+    B.put('woodBox', w * 0.5, 0.65, 1.2, 0.32, 1.3, d * 0.65, P.fence);
+    B.put('woodBox', -w * 0.34, 0.65, fy, w * 0.32, 1.3, 0.32, P.fence);
+    B.put('woodBox', w * 0.34, 0.65, fy, w * 0.32, 1.3, 0.32, P.fence);
     // Wide gate posts + hanging inn signboard
     B.put('woodCyl', -2.4, 2.0, fy, 0.95, 4.0, 0.95, P.palisade);
     B.put('woodCyl', 2.4, 2.0, fy, 0.95, 4.0, 0.95, P.palisade);
@@ -135,13 +138,14 @@ registerBuildingKind('pit', {
 /* ---------- 3. Craft Workshops (smithy, kiln, bloomery, saltern + B5/B3b bath, thing, tavern, mill) ---------- */
 registerBuildingKind('smithy', {
   label: 'кузня', fp: { width: 10, depth: 8 }, minZoom2D: 1.25,
-  build3D(B, bd, state, { P, roofC }) {
+  build3D(B, bd, state, { P }) {
     const { width: w, depth: d } = buildFootprint(bd);
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
     const worn = state === 'worn', hs = worn ? 0.86 : 1;
     const ironDark = new B.kit.T.Color(0x3a3d42);
-    B.put(worn ? 'wornBox' : 'stoneBox', 0, 2.5 * hs, 0, w, 5.0 * hs, d, worn ? P.rot : P.stone);
-    B.put(worn ? 'wornRoof' : 'roofX', 0, 4.9 * hs, 0, w + 0.4, 3.6 * hs, d + 0.4, worn ? P.rot : ironDark.clone().lerp(roofC, 0.35));
+    // Early-medieval dark timber smithy with stone hearth/chimney & glowing forge
+    B.put(worn ? 'wornBox' : 'woodBox', 0, 2.5 * hs, 0, w, 5.0 * hs, d, worn ? P.rot : P.darkTimber);
+    B.put(worn ? 'wornRoof' : 'shingleX', 0, 4.9 * hs, 0, w + 0.4, 3.6 * hs, d + 0.4, worn ? P.rot : P.tesDark);
     B.put('stoneCyl', w * 0.32, 6.8 * hs, -d * 0.15, 2.2, 7.6, 2.2, P.chimney);
     B.put('glowBox', w * 0.35, 1.6, d * 0.25, 2.2, 1.8, 1.6);
     B.put('charBox', -w * 0.3, 1.0, d * 0.56, 2.2, 1.5, 1.2, ironDark); // outdoor anvil
@@ -226,9 +230,10 @@ registerBuildingKind('tavern', {
     const { width: w, depth: d } = buildFootprint(bd);
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
     B.put('woodBox', 0, 2.6, 0, w, 5.2, d, P.brewWall);
-    B.put('roofX', 0, 5.1, 0, w + 0.4, 3.8, d + 0.4, P.brewRoof);
+    B.put('shingleX', 0, 5.1, 0, w + 0.4, 3.8, d + 0.4, P.tesRoof);
+    B.put('glowBox', w * 0.18, 2.1, d * 0.505, 1.6, 1.2, 0.25);
     B.put('woodCyl', -w * 0.35, 1.0, d * 0.58, 1.8, 2.0, 1.8, P.barrel);
-    B.smoke(w * 0.25, 9.6, 0, 0.8);
+    B.smoke(w * 0.25, 9.6, 0, 0.78);
   },
   draw2D(c, bd, state, { px }) {
     const { width: w, depth: d } = buildFootprint(bd);
@@ -275,11 +280,11 @@ registerBuildingKind('thing', {
 
 registerBuildingKind('mill', {
   label: 'водяная мельница', fp: { width: 10, depth: 8 }, minZoom2D: 1.25,
-  build3D(B, bd, state, { P, roofC }) {
+  build3D(B, bd, state, { P }) {
     const { width: w, depth: d } = buildFootprint(bd);
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
     B.put('woodBox', 0, 2.7, 0, w, 5.4, d, P.logWall);
-    B.put('roofX', 0, 5.3, 0, w + 0.4, 4.0, d + 0.4, roofC);
+    B.put('shingleX', 0, 5.3, 0, w + 0.4, 4.0, d + 0.4, P.shingle);
     // Side waterwheel
     B.put('woodCyl', w * 0.56, 2.2, 0, 4.8, 1.1, 4.8, P.palisade, 0, 0, Math.PI / 2);
   },
