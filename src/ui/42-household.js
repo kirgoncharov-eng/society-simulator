@@ -65,6 +65,7 @@ function yardHouse(v) {
   if (y.ext) out.push(`Пристроено: ${y.ext} ${y.ext === 1 ? 'прируб' : 'прируба'}`);
   if (y.out && y.out.length) out.push(`Во дворе: ${esc(y.out.join(', '))}`);
   if (y.parentYard) out.push('Стоит во дворе родителей (общий выход на улицу)');
+  if (typeof yardAnimalsLines === 'function') out.push(...yardAnimalsLines(v));
   return out;
 }
 function yardHtml(a) {
