@@ -70,6 +70,7 @@ function portraits(force) {
       (() => { const lt = SIM.landTop(g), T = lt && S._a.get(lt.id); return `Правление: ${g.gov === 'assembly' ? 'вече, решения принимает собрание' : g.gov === 'monarch' ? 'наследный вождь' : 'вождь решает сам'} · Земля: ${g.land === 'private' ? `частная${T ? `, у ${esc(T.name)} ${lt.n} из ${g.fields.length} полей` : ''}` : 'общая'} · Владения: ${g.terr || 0} клеток.`; })(),
       g.coin ? (() => { const db = mem.filter(m => m.debt), bd = db.filter(m => m.bond), lend = mem.filter(m => m.loans).sort((a, b) => (b.loans || 0) - (a.loans || 0))[0], fb = f && f.usury === 'ban'; return `Деньги: в ходу монета${fb ? ', вера запрещает проценты' : ''} · должников ${db.length}${bd.length ? `, в кабале ${bd.length}` : ''}${lend ? ` · крупнейший заимодавец ${esc(lend.name)}` : ''}.`; })() : 'Денег нет: меняются товар на товар, богатство гниёт.',
       `Основана ${age ? `${yrsTxt(age)} назад` : 'в этом году'} основателем ${esc(g.founder)}; живёт ${g.members.length} чел. в ${g.houses.length} домах.`,
+      typeof portraitHolyLine === 'function' ? portraitHolyLine(g) : '',
       typeof portraitFortsLine === 'function' ? portraitFortsLine(g) : '',
       typeof portraitPlantingsLine === 'function' ? portraitPlantingsLine(g) : '',
       typeof portraitWaysLine === 'function' ? portraitWaysLine(g) : '',

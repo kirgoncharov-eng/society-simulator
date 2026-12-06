@@ -526,7 +526,8 @@ function draw(now) {
   for (const g of S.groups) {
     if (!g.home) continue;
     ctx.globalAlpha = fgs && !fgs.has(g.id) ? .45 : 1;
-    const fill = hueC(g.hue, 1, C.dark ? -6 : 12), roof = hueC(g.hue, 1, C.dark ? -22 : -14);
+    const gHue = g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, S) : g.hue;
+    const fill = hueC(gHue, 1, C.dark ? -6 : 12), roof = hueC(gHue, 1, C.dark ? -22 : -14);
     if (g.stoneCell !== null && g.stoneCell !== undefined && (g.workshop || g.stone > 0.5)) quarryGlyph((g.stoneCell % 50) * 20 + 10, Math.floor(g.stoneCell / 50) * 20 + 10, px);
     if (showYards) for (const hh of g.houses) drawYardDetails2D(hh, px, now);
     for (const hh of g.houses) drawHouse2D(hh, g, fill, roof, px);
@@ -537,6 +538,7 @@ function draw(now) {
     }
     ctx.globalAlpha = 1;
   }
+  if (typeof drawSketes2D === 'function') drawSketes2D(ctx, S, px);
   const showPolitics = mapLens === 'world' || mapLens === 'realm';
   for (const g of S.groups) {
     if (!g.home) continue;
