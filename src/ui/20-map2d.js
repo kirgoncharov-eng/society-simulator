@@ -251,6 +251,8 @@ function drawLife(c, W0, now, px = v => v) {
   // Package 5: meadows, haystacks, summer pasture vs autumn forest pig foraging & clustered herds
   if (typeof drawLivestock2D === 'function') drawLivestock2D(c, W0, now, px);
   else for (const g of W0.groups) { if (!g.goats || !g.pasture) continue; const k = Math.min(g.goats, 24); for (let i = 0; i < k; i++) { const a = i * 2.4 + g.id, r = 6 + (i * 7) % 22, gx = g.pasture.x + Math.cos(a + now / 9000) * r, gy = g.pasture.y + Math.sin(a + now / 9000) * r * 0.7; c.fillStyle = C.dark ? '#e8e4da' : '#f7f5ef'; c.beginPath(); c.ellipse(gx, gy, 3.2, 2.2, a, 0, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 0.6; c.stroke(); } }
+  // Package 6: quiet river fishing bank landmarks & water ripples
+  if (typeof drawRiverFishingSpots2D === 'function') drawRiverFishingSpots2D(c, W0, now, px);
   // fishing boats at sea
   for (const b of fishBoats(W0, now)) { c.save(); c.translate(b.x, b.y); c.rotate(b.a); c.fillStyle = C.dark ? '#a07a50' : '#7a5530'; c.beginPath(); c.moveTo(-9, -3); c.lineTo(7, -3); c.lineTo(11, 0); c.lineTo(7, 3); c.lineTo(-9, 3); c.closePath(); c.fill(); c.restore(); }
 }
@@ -636,6 +638,7 @@ function draw(now) {
     if (who && who.has(a.id)) { const p = reduce ? .5 : (Math.sin(now / 260) + 1) / 2; ctx.strokeStyle = typeColor(focusEv.type, .9); ctx.lineWidth = px(2); ctx.beginPath(); ctx.arc(d.x, d.y, r + px(5 + 4 * p), 0, 7); ctx.stroke(); }
   }
   ctx.globalAlpha = 1;
+  if (detailed && typeof drawRiverFishingActors2D === 'function') drawRiverFishingActors2D(ctx, S, now, px, base);
   for (const a of people) {
     if (!a.war && a.job !== 'guard') continue;
     const d = D.get(a.id); if (!d) continue;

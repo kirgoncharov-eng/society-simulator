@@ -192,9 +192,10 @@ function routePixels(a) {
 function drawAgentPosition(a, plan, p) {
   if (!plan) { p.x = a.x; p.y = a.y; return; }
   const travelling = plan.kind === 'caravan' || plan.kind === 'war' || plan.kind === 'relocation' || plan.kind === 'escape';
+  const fishTrip = plan.kind === 'riverFish' || plan.kind === 'seaFish';
   const leg = S.minute >= (plan.leave ?? Infinity) ? plan.finish - plan.leave : plan.arrive - plan.depart;
   const pixelsPerSecond = plan.distance * routePixels(a) * (SIM.DAY_MINUTES * 1000 / MODE_DAY_MS[effectiveMode]) / Math.max(1, leg);
-  if ((dayWatch || effectiveMode === 'days' && travelling) && plan.route && pixelsPerSecond <= WALK_LIMIT_PX) {
+  if ((dayWatch || effectiveMode === 'days' && (travelling || fishTrip)) && (plan.route || plan.sea) && (fishTrip || pixelsPerSecond <= WALK_LIMIT_PX)) {
     SIM.routinePosition(plan, S.minute, p);
   } else {
     const at = dayWatch && (S.minute < plan.arrive || (plan.leave !== null && S.minute >= plan.finish))
