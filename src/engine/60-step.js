@@ -4,7 +4,7 @@ function step(S, plans) {
   advanceWeather(S);
   if (!S.wear) navInit(S);
   if (!S.springs) springsInit(S);
-  const day = S.tick % 360;
+  const day = S.tick % 360, season = seasonOf(S.tick, S.climate);
   const frozen = S.climate === 'north' ? day >= 352 || day < 106 : day >= 12 && day < 78;
   const passage = riverPassage(S.tick, S.climate, frozen);
   if (S.riverPassage !== passage) { S.riverPassage = passage; S.navV++; }
@@ -12,7 +12,7 @@ function step(S, plans) {
   if (day === HARVEST_START || day === HARVEST_END)
     for (const g of S.groups) if (g.home && !g.dead && g.fields.length) jobs(S, g, false);
   const P = S.params;
-  const reg = 0.38 * (1.25 - P.scarcity) * (S.tick < S.drought ? 0.3 : 1) * (seasonOf(S.tick, S.climate) === 0 ? 0.45 : 1.15);
+  const reg = 0.38 * (1.25 - P.scarcity) * (S.tick < S.drought ? 0.3 : 1) * (season === 0 ? 0.45 : 1.15);
   const regF = 0.38 * (1.25 - P.scarcity) * 1.9;
   const regLand = reg * 1.25;
   for (const n of S.nodes) n.amt = Math.min(n.cap, n.amt + (n.kind === 'fish' ? regF : regLand));
@@ -23,10 +23,11 @@ function step(S, plans) {
     g.cx = sx / g.members.length; g.cy = sy / g.members.length;
   }
   const light = daylightHours(S.tick);
-  const season = seasonOf(S.tick, S.climate);
-  const fishing = move(S, plans, light, season);
+  const traders = S._movingTraders || (S._movingTraders = []);
+  traders.length = 0;
+  const fishing = move(S, plans, light, season, traders);
   deliver(S);
-  caravans(S);
+  caravans(S, traders);
   wars(S);
   if (S.tick % 6 === 0) patrol(S);
   produce(S, fishing, light, season);
@@ -36,7 +37,7 @@ function step(S, plans) {
   monthDays(S);
   campDay(S);
   pilgrimDay(S);
-  if (S.tick % 360 >= 200 && S.tick % 360 < 260) pilgrimages(S);
+  if (day >= 200 && day < 260) pilgrimages(S);
   inflow(S);
   resolveBeerDeaths(S);
 }
@@ -54,7 +55,7 @@ function moveDistance(dx, dy) {
   return Math.sqrt(1 + ratio * ratio) * max;
 }
 
-function move(S, plans, light, season) {
+function move(S, plans, light, season, traders) {
   const A = S.agents, tick = S.tick;
   const fordRisk = S.riverPassage === 'ice' ? 0.0004 : 0.00025;
   const guardPost = Math.floor(tick / 160), guardWall = Math.floor(tick / 120);
@@ -62,7 +63,8 @@ function move(S, plans, light, season) {
   const costs = navigationCosts(S), homes = S._groupsById;
   const fishing = planRiverFishing(S, light), sea = planSeaFishing(S, light, plans);
   for (let i = 0; i < A.length; i++) {
-    const a = A[i], voyage = sea?.byPerson.get(a.id);
+    const a = A[i], car = a.car, voyage = sea?.byPerson.get(a.id);
+    if (car) traders.push(a);
     if (voyage) {
       const { route } = voyage;
       a.x = voyage.voyage.launch.x; a.y = voyage.voyage.launch.y;
@@ -74,7 +76,7 @@ function move(S, plans, light, season) {
     let tx, ty, restAtHome = false, assignedHouse;
     const gH = a.group && homes[a.group];
     const wp = a.war ? warTarget(S, a) : null;
-    const cp = !wp && a.car ? carTarget(S, a) : null;
+    const cp = !wp && car ? carTarget(S, a) : null;
     const escape = a.escape && nodeOf(S, gH?.target);
     const outing = fishing?.get(a.id);
     if (outing) { tx = outing.spot.x; ty = outing.spot.y; }
@@ -413,6 +415,7 @@ function produce(S, fishing, light, season) {
 
 function lifecycle(S, season) {
   const dead = [], winter = season === 0, agents = S.agents, groupsById = S._groupsById;
+  let state = S.rng;
   for (let i = 0; i < agents.length; i++) {
     const a = agents[i];
     a.age += 1 / 360;
@@ -427,7 +430,8 @@ function lifecycle(S, season) {
     if (a.age > a.life) dead.push([a, 'death']);
     else if (a.energy < 0.03) dead.push([a, 'burnout']);
     else {
-      const roll = rnd(S), dirty = gq?.dirty || 0;
+      state = (state + RNG_STEP) | 0;
+      const roll = randomAt(state), dirty = gq?.dirty || 0;
       // At age 80 or less and dirt at most 1.5, the maximum daily risk is below 0.004.
       if ((roll < 0.004 || a.age > 80 || dirty > 1.5) &&
           roll < (0.004 + 0.0013 * Math.exp((a.age - 25) / 11)) / 360 *
@@ -437,6 +441,7 @@ function lifecycle(S, season) {
             (gq?.bath ? 0.92 : 1)) dead.push([a, 'sick']); // Б5: the bathhouse
     }
   }
+  S.rng = state;
   for (const [a, why] of dead) removeAgent(S, a, why);
 }
 

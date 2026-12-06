@@ -55,9 +55,9 @@ function walkingRoute(S, a, x0, y0, x1, y1) {
 
   const c0 = cellAt(x0, y0), c1 = cellAt(x1, y1);
   const costs = navigationCosts(S), walls = wallCells(S);
-  const direct = !!costs[c0] && !!costs[c1] && quickWalk(S, { x: x0, y: y0 }, { x: x1, y: y1 }, c0, c1, costs, walls);
+  const direct = c0 === c1 && !!costs[c0] && S.ter[c0] !== 'w' && !walls[c0];
   let route;
-  // This straight dry walk stays valid while the tiles it crosses pass the same check.
+  // A dry same-tile walk is independent of changes to remote tiles.
   if (direct) {
     if (same && saved.direct) {
       saved.nav = S.navV; saved.wall = S.wallV;
