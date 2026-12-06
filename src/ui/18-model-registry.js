@@ -202,13 +202,14 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo) {
   const cone7G = new T.ConeGeometry(0.5, 1, 7);
   const cone4G = new T.ConeGeometry(0.5, 1, 4);
   const frustumG = new T.CylinderGeometry(0.35, 0.56, 1, 12);
+  const foliageG = new T.DodecahedronGeometry(0.5, 0);
 
   const pools = {
-    woodBox: mkPool(boxG, mats.wood, 3600, true, true, true),
+    woodBox: mkPool(boxG, mats.wood, 5600, true, true, true),
     roofX: mkPool(roofXGeo, mats.thatch, 1800, true, true, true),
     roofZ: mkPool(roofZGeo, mats.thatch, 800, true, true, true),
     roofCone: mkPool(cone10G, mats.thatch, 360, true, true, true),
-    woodCyl: mkPool(cyl8G, mats.wood, 4800, true, true, true),
+    woodCyl: mkPool(cyl8G, mats.wood, 9600, true, true, true),
     woodCone: mkPool(cone7G, mats.wood, 3200, true, false, true),
     stoneBox: mkPool(boxG, mats.stone, 1200, true, true, true),
     stoneCyl: mkPool(cyl12G, mats.stone, 480, true, true, true),
@@ -220,6 +221,7 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo) {
     charCyl: mkPool(cyl8G, mats.charred, 600, true, false, true),
     accentBox: mkPool(boxG, mats.accent, 600, true, false, true),
     accentCone: mkPool(cone4G, mats.accent, 240, true, true, true),
+    foliage: mkPool(foliageG, mats.accent, 8000, true, true, true),
     glowBox: mkPool(boxG, mats.glow, 160, false, false, false)
   };
 

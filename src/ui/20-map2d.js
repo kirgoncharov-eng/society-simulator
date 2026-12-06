@@ -479,6 +479,7 @@ function draw(now) {
     if (g.site && g.site.kind === 'field') { ctx.setLineDash([px(3), px(2)]); ctx.strokeStyle = hueC(g.hue, .9); ctx.lineWidth = px(1.2); ctx.strokeRect(g.site.x - 9, g.site.y - 7, 18, 14); ctx.setLineDash([]); }
     ctx.globalAlpha = 1;
   }
+  if (typeof drawPlantings2D === 'function') drawPlantings2D(ctx, S, px, view.z, season);
   drawCampfires(px);
   const bush = C.dark ? '#2f5a3c' : '#6f9a5c', berry = C.dark ? '#e0607a' : '#c8264a';
   for (const n of S.nodes) {

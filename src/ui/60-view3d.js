@@ -492,7 +492,8 @@ function rebuildStatic(W0, now) {
 
   // Living forest (Л1 stages: stumps=2, scrub=3, young=4, mature=5) + seasonal palette + berry groves
   const season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0;
-  const tk = `${Math.floor(W0.tick / 120)}|${season}|${C.dark}|${W0.navV || 0}`;
+  const coppiceCells = typeof coppiceCellSet === 'function' ? coppiceCellSet(W0) : null;
+  const tk = `${Math.floor(W0.tick / 120)}|${season}|${C.dark}|${W0.navV || 0}|${coppiceCells ? coppiceCells.size : 0}`;
   if (tk !== V3.treeKey) {
     V3.treeKey = tk;
     let ti = 0, trI = 0, bi0 = 0, st0 = 0;
@@ -516,6 +517,7 @@ function rebuildStatic(W0, now) {
         : [0x53843e, 0x629246, 0x4b7838];
     const hasForest = Array.isArray(W0.forest) && W0.forest.length === 2500;
     for (let c = 0; c < 2500; c++) {
+      if (coppiceCells && coppiceCells.has(c)) continue;
       const stage = hasForest ? W0.forest[c] : (W0.ter[c] === 'f' ? (W0.wood[c] > 0 ? 5 : 2) : 0);
       if (stage < 2) continue;
       if (stage === 2) {
@@ -627,6 +629,7 @@ function rebuildStatic(W0, now) {
     for (const hh of r.houses) renderBuilding3D(kit, { ...hh, ruined: true }, null, W0, { fill: P.rubble, roofC: P.rot });
   }
   buildPalisades3D(kit, W0, P);
+  if (typeof buildPlantings3D === 'function') buildPlantings3D(kit, W0, season, P);
   kit.commit();
   V3.brewSmokes = kit.smokes;
 
