@@ -13070,7 +13070,8 @@ function backgroundWorlds(read, display) {
           prepared = { end, params: JSON.stringify(worlds[0].params) };
           const events = timedDuringDay(end.events, worlds[0].tick);
           const flashes = timedDuringDay(end.flashes, worlds[0].tick);
-          postMessage({ revision: data.revision, plans, events, flashes });
+          const kidKeys = typeof SIM.kidPlanKeys === 'function' ? SIM.kidPlanKeys(end) : [];
+          postMessage({ revision: data.revision, plans, kidKeys, events, flashes });
           return;
         }
         let days = data.days;
@@ -13098,7 +13099,7 @@ function backgroundWorlds(read, display) {
         if (data.plans) {
           const finish = forecast;
           forecast = null;
-          finish?.({ plans: data.plans, events: data.events, flashes: data.flashes });
+          finish?.({ plans: data.plans, kidKeys: data.kidKeys || [], events: data.events, flashes: data.flashes });
           return;
         }
         if (!pending) return;
@@ -13125,7 +13126,8 @@ function backgroundWorlds(read, display) {
         worker.postMessage({ revision, forecast: true, params: read().map(world => world.params) });
       } else {
         const world = read()[0], { end, plans } = SIM.prepareDay(world);
-        finish({ plans, events: timedDuringDay(end.events, world.tick), flashes: timedDuringDay(end.flashes, world.tick) });
+        const kidKeys = typeof SIM.kidPlanKeys === 'function' ? SIM.kidPlanKeys(end) : [];
+        finish({ plans, kidKeys, events: timedDuringDay(end.events, world.tick), flashes: timedDuringDay(end.flashes, world.tick) });
       }
     },
     advance(days, finish, playback) {
@@ -15787,7 +15789,7 @@ const dayClock = $('dayClock'), nightShade = $('nightShade');
 const campfires = new Map(), markedFlashes = new Set();
 const clockNow = () => S.tick * SIM.DAY_MINUTES + S.minute;
 let viewMode = 'years', effectiveMode = viewMode, clockCredit = 0;
-let routineWorld, routineTick, projection, dailyRoutes = new Map();
+let routineWorld, routineTick, projection, dailyRoutes = new Map(), dailyKidKeys = [];
 let dailyNight = 0, dayWatch = false, directed, ignoredDirection, followVillage = null;
 let chronicle, flashFloor = 0;
 
@@ -15840,6 +15842,7 @@ function resetPlayback() {
   routineWorld = undefined;
   projection = chronicle = directed = ignoredDirection = null;
   dailyRoutes = new Map();
+  dailyKidKeys = [];
   campfires.clear();
   markedFlashes.clear();
   flashFloor = clockNow();
@@ -15911,6 +15914,7 @@ function requestDailyView() {
   routineTick = S.tick;
   projection = null;
   dailyRoutes = new Map();
+  dailyKidKeys = [];
   campfires.clear();
   const opening = S, tick = S.tick;
   mainRunner.forecast(result => {
@@ -15920,6 +15924,7 @@ function requestDailyView() {
     }
     projection = result;
     dailyRoutes = result.plans;
+    dailyKidKeys = result.kidKeys || [];
     for (const a of S.agents) {
       const plan = dailyRoutes.get(a.id);
       if (plan && !plan.home && plan.leave !== null && a.group) campfires.set(a.group, plan.origin);
@@ -15972,13 +15977,63 @@ function routePixels(a) {
   return Math.min(plate.clientWidth, plate.clientHeight) * view.z / 1000;
 }
 
+function agentLifeState(plan, minute) {
+  if (!plan || typeof SIM.routineDoing !== 'function') return { doing: null, pose: 'stand' };
+  const doing = SIM.routineDoing(plan, minute);
+  const pose = (SIM.LIFE_POSE && SIM.LIFE_POSE[doing]) || (doing === 'walk' ? 'walk' : 'stand');
+  return { doing, pose };
+}
+
+function collectDailyKids(W0) {
+  const out = [];
+  if (!W0 || !hasDailyView() || (!dayWatch && effectiveMode !== 'days')) return out;
+  const keys = dailyKidKeys && dailyKidKeys.length ? dailyKidKeys : (typeof SIM.kidPlanKeys === 'function' ? SIM.kidPlanKeys(W0) : []);
+  if (!keys.length) return out;
+  const pos = { x: 0, y: 0 };
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i], plan = dailyRoutes.get(key);
+    if (!plan || !plan.kid || plan.kind === 'carried' || plan.kind === 'riverFish') continue;
+    const { doing, pose } = agentLifeState(plan, S.minute);
+    if (doing === 'carried' || pose === 'inside') continue;
+    SIM.routinePosition(plan, S.minute, pos);
+    let x = pos.x, y = pos.y;
+    if (plan.kind === 'beside') {
+      const ang = ((plan.kid.born * 7 + (plan.kid.mother || 0) * 13 + i) % 12) * (Math.PI / 6);
+      x += Math.cos(ang) * 2.4;
+      y += Math.sin(ang) * 2.4;
+    }
+    const adult = (plan.with && W0._a.get(plan.with)) || (plan.kid.mother && W0._a.get(plan.kid.mother)) || (plan.kid.father && W0._a.get(plan.kid.father));
+    const g = adult && adult.group ? W0._g.get(adult.group) : null;
+    if (g && g.builds && (pose === 'play' || doing === 'water')) {
+      // Keep children playing or fetching water outside the 3D stone well curb on the surrounding grass
+      for (const b of g.builds) {
+        if (b.kind !== 'well' || b.ruined) continue;
+        const dx = x - b.x, dy = y - b.y, d = Math.hypot(dx, dy);
+        const minR = pose === 'play' ? 6.4 : 4.8;
+        if (d < minR) {
+          const ang = d > 0.25 ? Math.atan2(dy, dx) : ((plan.kid.born * 0.73 + i * 2.39996) % 6.283);
+          const ring = pose === 'play' ? (6.6 + (i % 5) * 1.45) : 5.0;
+          x = b.x + Math.cos(ang) * ring;
+          y = b.y + Math.sin(ang) * ring;
+        }
+      }
+    }
+    out.push({ key, plan, kid: plan.kid, x, y, doing, pose, g });
+  }
+  return out;
+}
+
 function drawAgentPosition(a, plan, p) {
   if (!plan) { p.x = a.x; p.y = a.y; return; }
+  const hasVisits = !!(plan.visits && plan.visits.length);
+  const activeVisit = hasVisits && plan.visits.some(v => S.minute > v.go && S.minute < v.end);
   const travelling = plan.kind === 'caravan' || plan.kind === 'war' || plan.kind === 'relocation' || plan.kind === 'escape';
   const fishTrip = plan.kind === 'riverFish' || plan.kind === 'seaFish';
   const leg = S.minute >= (plan.leave ?? Infinity) ? plan.finish - plan.leave : plan.arrive - plan.depart;
   const pixelsPerSecond = plan.distance * routePixels(a) * (SIM.DAY_MINUTES * 1000 / MODE_DAY_MS[effectiveMode]) / Math.max(1, leg);
-  if ((dayWatch || effectiveMode === 'days' && (travelling || fishTrip)) && (plan.route || plan.sea) && (fishTrip || pixelsPerSecond <= WALK_LIMIT_PX)) {
+  if ((dayWatch || effectiveMode === 'days') && hasVisits && (activeVisit || !plan.route)) {
+    SIM.routinePosition(plan, S.minute, p);
+  } else if ((dayWatch || effectiveMode === 'days' && (travelling || fishTrip)) && (plan.route || plan.sea) && (fishTrip || pixelsPerSecond <= WALK_LIMIT_PX)) {
     SIM.routinePosition(plan, S.minute, p);
   } else {
     const at = dayWatch && (S.minute < plan.arrive || (plan.leave !== null && S.minute >= plan.finish))
@@ -16644,26 +16699,56 @@ function draw(now) {
     const col = r.kind === 'funeral' ? (C.dark ? 'rgba(200,205,215,.55)' : 'rgba(80,85,95,.5)') : (C.dark ? 'rgba(240,200,110,.6)' : 'rgba(200,140,40,.55)');
     ctx.strokeStyle = col; ctx.lineWidth = px(1.6); ctx.setLineDash([px(3), px(3)]); ctx.beginPath(); ctx.arc(r.x, r.y, r.kind === 'feast' ? 26 : 12, 0, 7); ctx.stroke(); ctx.setLineDash([]);
   }
-  // small children play by their parents' house
-  for (const k of !detailed || dailyNight > 0.85 ? [] : S.kids || []) {
-    const c = S._a.get(k.mo) || S._a.get(k.fa), g = c && c.group && S._g.get(c.group);
-    const h = g && g.home && c.house && g.houses.find(x => x.id === c.house); if (!h) continue;
-    const s = (k.t * 7 + (k.mo || 0)) % 17, ox = (s % 9) - 4, oy = 7 + (s % 4);
-    ctx.globalAlpha = who ? .3 : .9; ctx.fillStyle = hueC(g.hue, 1, 12);
-    ctx.beginPath(); ctx.arc(h.x + ox, h.y + oy, px(base * .55), 0, 7); ctx.fill();
+  // Ж3: village children from daily plans in scene/days mode (excluding 'carried' & 'inside'), fallback in years mode
+  const useKidPlans = detailed && (dayWatch || effectiveMode === 'days') && hasDailyView() && typeof collectDailyKids === 'function';
+  if (useKidPlans) {
+    const kids = collectDailyKids(S);
+    for (let i = 0; i < kids.length; i++) {
+      const kd = kids[i], age = kd.kid.age || 0;
+      const rad = px(base * (age < 6 ? 0.48 : age < 12 ? 0.58 : 0.72));
+      let kx = kd.x, ky = kd.y;
+      if (kd.pose === 'play' && !reduce) {
+        const ang = now * 0.0022 + kd.kid.born * 0.13 + i * 2.1;
+        kx += Math.cos(ang) * 1.3; ky += Math.sin(ang) * 1.3;
+      }
+      ctx.globalAlpha = who ? .3 : .92;
+      ctx.fillStyle = kd.g ? hueC(kd.g.hue, 1, 14) : rgba(C.muted, .85);
+      ctx.beginPath(); ctx.arc(kx, ky, rad, 0, 7); ctx.fill();
+      if (kd.pose === 'sit' && view.z >= 1.5) {
+        ctx.strokeStyle = C.dark ? 'rgba(230,210,170,.6)' : 'rgba(60,48,32,.6)';
+        ctx.lineWidth = px(1);
+        ctx.beginPath(); ctx.moveTo(kx - rad * 1.2, ky + rad * 1.15); ctx.lineTo(kx + rad * 1.2, ky + rad * 1.15); ctx.stroke();
+      }
+    }
+  } else {
+    for (const k of !detailed || dailyNight > 0.85 ? [] : S.kids || []) {
+      const c = S._a.get(k.mo) || S._a.get(k.fa), g = c && c.group && S._g.get(c.group);
+      const h = g && g.home && c.house && g.houses.find(x => x.id === c.house); if (!h) continue;
+      const s = (k.t * 7 + (k.mo || 0)) % 17, ox = (s % 9) - 4, oy = 7 + (s % 4);
+      ctx.globalAlpha = who ? .3 : .9; ctx.fillStyle = hueC(g.hue, 1, 12);
+      ctx.beginPath(); ctx.arc(h.x + ox, h.y + oy, px(base * .55), 0, 7); ctx.fill();
+    }
   }
   ctx.globalAlpha = 1;
   const selA = detailed && sel && S._a.get(sel);
   const selBondTags = selA ? drawSelectedBonds(ctx, S, selA, px, mapLens === 'bonds') : [];
   for (const a of people) {
+    const plan = (dayWatch || effectiveMode === 'days') && hasDailyView() && dailyRoutes.get(a.id);
+    const life = plan && typeof agentLifeState === 'function' ? agentLifeState(plan, S.minute) : { doing: null, pose: 'stand' };
+    if (life.pose === 'inside') continue;
     const d = D.get(a.id), g = a.group && S._g.get(a.group), r = px(base * (1 + 1.3 * a.status / (a.status + 10)));
     ctx.globalAlpha = who && !who.has(a.id) ? .3 : 1;
     ctx.fillStyle = a.thrall ? (C.dark ? '#7e838a' : '#787c82') : a.captive ? (C.dark ? '#9c7864' : '#805a48') : g ? hueC(g.hue, 1, (a.energy - .5) * 16) : rgba(C.muted, .85);
-    ctx.beginPath(); ctx.arc(d.x, d.y, r, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(d.x, d.y, life.pose === 'sit' ? r * 0.92 : r, 0, 7); ctx.fill();
+    if (life.pose === 'sit' && view.z >= 1.5) {
+      ctx.strokeStyle = C.dark ? 'rgba(230,210,170,.7)' : 'rgba(60,48,32,.7)';
+      ctx.lineWidth = px(1.2);
+      ctx.beginPath(); ctx.moveTo(d.x - r * 1.25, d.y + r * 1.15); ctx.lineTo(d.x + r * 1.25, d.y + r * 1.15); ctx.stroke();
+    }
     if (a.thrall) { ctx.strokeStyle = C.dark ? '#2b2f36' : '#2c3036'; ctx.lineWidth = px(1.2); ctx.beginPath(); ctx.arc(d.x, d.y, r + px(1.2), 0, 7); ctx.stroke(); }
     if (a.captive) { ctx.strokeStyle = C.dark ? '#d8c2a8' : '#3a2a20'; ctx.lineWidth = px(1.1); ctx.beginPath(); ctx.moveTo(d.x - r, d.y + r + px(1.5)); ctx.lineTo(d.x + r, d.y + r + px(1.5)); ctx.stroke(); }
     if (a.res > .6) { ctx.strokeStyle = C.red; ctx.lineWidth = px(1); ctx.stroke(); }
-    if (a.job === 'water' && a.wc) { ctx.fillStyle = C.dark ? '#6ab0e0' : '#3d86c6'; ctx.fillRect(d.x - px(2.5), d.y - r - px(6), px(5), px(4)); }
+    if ((a.job === 'water' && a.wc) || life.doing === 'water') { ctx.fillStyle = C.dark ? '#6ab0e0' : '#3d86c6'; ctx.fillRect(d.x - px(2.5), d.y - r - px(6), px(5), px(4)); }
     if (a.load > 0.3) { ctx.fillStyle = a.lk === 'wood' ? (C.dark ? '#b07a45' : '#8a5a2b') : a.lk === 'stone' ? (C.dark ? '#a8adb5' : '#7d8590') : (C.dark ? '#d6b04e' : '#c79a2e'); ctx.fillRect(d.x - px(2.5), d.y - r - px(6), px(5), px(4)); }
     if (a.bond) { const q = r + px(2.2); ctx.strokeStyle = C.ink; ctx.lineWidth = px(1.2); ctx.strokeRect(d.x - q, d.y - q, q * 2, q * 2); }
     if (a.role === 'leader') { ctx.strokeStyle = C.ink; ctx.lineWidth = px(1.3); ctx.beginPath(); ctx.arc(d.x, d.y, r + px(2.6), 0, 7); ctx.stroke(); }
@@ -21741,7 +21826,12 @@ function dailyPlanText(a) {
   if (!plan || plan.kind === 'riverFish' || plan.kind === 'seaFish') return '';
   const label = { relocation: 'переселяется', caravan: 'едет с караваном', escape: 'уходит от родных мест', rite: 'идёт на обряд', delivery: 'несёт груз на склад', hay: 'на сенокосе', riverFish: 'рыбачит на реке', seaFish: 'в море на лодке' };
   const task = plan.blocked ? 'ждёт прохода' : label[plan.kind] || JOB[plan.kind];
-  return task ? `<p class="rel">Сегодня ${task}.${plan.commuteMinutes ? ` Дорога туда и обратно — ${plan.commuteMinutes} мин.` : ''}</p>` : '';
+  const doing = typeof SIM.routineDoing === 'function' ? SIM.routineDoing(plan, S.minute) : null;
+  const nowWord = doing && SIM.LIFE_WORD && SIM.LIFE_WORD[doing] && doing !== 'work' && doing !== 'home' ? SIM.LIFE_WORD[doing] : '';
+  const parts = [];
+  if (task) parts.push(`Сегодня ${task}.${plan.commuteMinutes ? ` Дорога туда и обратно — ${plan.commuteMinutes} мин.` : ''}`);
+  if (nowWord) parts.push(`Сейчас: ${esc(nowWord)}.`);
+  return parts.length ? `<p class="rel">${parts.join(' ')}</p>` : '';
 }
 
 function card() {
@@ -23003,9 +23093,9 @@ function init3D() {
   V3.kit = createBuildKit3D(T, V3.scene, V3.wallTex, V3.roofTex, roofXGeo, roofZGeo);
   V3.brewSmokes = [];
 
-  // Villagers, selection ring, transport & wildlife (1000 instanced capacity for dense islands)
-  V3.bodies = mk(new T.CylinderGeometry(1.05, 1.65, 5.6, 7), lam(0xffffff), 1000, true, false);
-  V3.heads = mk(new T.SphereGeometry(1.45, 8, 6), lam(0xffffff), 1000, true, false);
+  // Villagers & children, selection ring, transport & wildlife (1600 instanced capacity for adults + kids)
+  V3.bodies = mk(new T.CylinderGeometry(1.05, 1.65, 5.6, 7), lam(0xffffff), 1600, true, false);
+  V3.heads = mk(new T.SphereGeometry(1.45, 8, 6), lam(0xffffff), 1600, true, false);
   V3.frustum = new T.Frustum(); V3.projMat = new T.Matrix4(); V3.pt = new T.Vector3(); V3.lod = 1;
   V3.selRing = new T.Mesh(
     new T.RingGeometry(3.0, 4.4, 28).rotateX(-Math.PI / 2),
@@ -23791,21 +23881,34 @@ function render3D(now) {
   const dt = Math.min(0.1, Math.max(0.004, (now - (V3.lastRender || now)) / 1000));
   V3.lastRender = now;
 
-  const n = effectiveMode === 'centuries' ? 0 : Math.min(1000, W0.agents.length); V3.ids = [];
+  const maxB = V3.bodies ? V3.bodies.instanceMatrix.count : 1600;
+  const n = effectiveMode === 'centuries' ? 0 : Math.min(maxB, W0.agents.length); V3.ids = [];
   let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, selFound = false;
-  if (V3.prevPos.size > 1400) V3.prevPos.clear();
+  if (V3.prevPos.size > 2400) V3.prevPos.clear();
   const useFrustum = lod >= 1;
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n && vi < maxB; i++) {
     const a = W0.agents[i], d = D.get(a.id); if (!d) continue;
     const g = a.group && W0._g.get(a.group), s = a.role === 'leader' ? 1.22 : 1;
-    const seaPlan = (dayWatch || effectiveMode === 'days') && hasDailyView() && dailyRoutes.get(a.id);
-    const aboard = seaPlan && seaPlan.kind === 'seaFish' && seaPlan.sea && S.minute >= seaPlan.sea.sail && S.minute <= seaPlan.sea.land;
+    const plan = (dayWatch || effectiveMode === 'days') && hasDailyView() && dailyRoutes.get(a.id);
+    const life = plan && typeof agentLifeState === 'function' ? agentLifeState(plan, S.minute) : { doing: null, pose: 'stand' };
+    const aboard = plan && plan.kind === 'seaFish' && plan.sea && S.minute >= plan.sea.sail && S.minute <= plan.sea.land;
     let px3 = d.x, pz3 = d.y;
-    if (aboard && seaPlan.sea.crew && seaPlan.sea.crew.length > 1) {
-      const slot = seaPlan.sea.crew.indexOf(a.id);
+    if (aboard && plan.sea.crew && plan.sea.crew.length > 1) {
+      const slot = plan.sea.crew.indexOf(a.id);
       px3 += (slot === 0 ? -2.8 : 2.8);
     }
     const y = aboard ? WATER_Y + 0.65 : gh(px3, pz3);
+    // Ж3: pose 'inside' (in bathhouse or eating indoors) — do not draw figure outdoors
+    if (!aboard && life.pose === 'inside') {
+      if (a.id === sel) {
+        selFound = true;
+        V3.selRing.visible = true;
+        V3.selRing.position.set(d.x, y + 0.55, d.y);
+        const pulse = reduce ? 1 : 1 + Math.sin(now / 260) * 0.08;
+        V3.selRing.scale.set(pulse * s, 1, pulse * s);
+      }
+      continue;
+    }
     if (useFrustum && a.id !== sel && !V3.frustum.containsPoint(V3.pt.set(px3, y + 4, pz3))) continue;
     let prev = V3.prevPos.get(a.id);
     if (!prev) { prev = [d.x, d.y, (a.id * 1.7) % 6.28, 0]; V3.prevPos.set(a.id, prev); }
@@ -23815,12 +23918,19 @@ function render3D(now) {
       prev[2] += Math.min(1.6, stepDist * 0.9 + dt * 9.5);
     }
     prev[0] = d.x; prev[1] = d.y;
-    const moving = !reduce && stepDist > 0.03;
+    const seated = !aboard && life.pose === 'sit';
+    const moving = !reduce && !seated && stepDist > 0.03;
     const bob = moving ? Math.abs(Math.sin(prev[2])) * 0.8 * s : 0;
     const sway = moving ? Math.sin(prev[2]) * 0.08 : 0;
     const yaw = prev[3];
-    setInst3(V3.bodies, vi, px3, y + 2.9 * s + bob, pz3, s, s, s, yaw, 0, sway);
-    setInst3(V3.heads, vi, px3, y + 6.9 * s + bob * 1.05, pz3, s, s, s, yaw, 0, sway * 0.5);
+    if (seated) {
+      // Ж3 seated pose (bench at gate, kin visit, tavern/inn, spinning bee, field lunch)
+      setInst3(V3.bodies, vi, px3, y + 1.85 * s, pz3, s * 1.08, s * 0.65, s * 1.12, yaw, 0.08, 0);
+      setInst3(V3.heads, vi, px3, y + 4.85 * s, pz3, s, s, s, yaw, 0.04, 0);
+    } else {
+      setInst3(V3.bodies, vi, px3, y + 2.9 * s + bob, pz3, s, s, s, yaw, 0, sway);
+      setInst3(V3.heads, vi, px3, y + 6.9 * s + bob * 1.05, pz3, s, s, s, yaw, 0, sway * 0.5);
+    }
     const gHue = g && g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : (g ? g.hue : 0);
     // Natural early-medieval wool/linen clothing (undyed linen/brown/ochre/grey wool subtly tinted with village dye)
     const woolHex = [0x8b7b63, 0x76644f, 0x998b73, 0x675b4c, 0x826f57][a.id % 5];
@@ -23844,10 +23954,10 @@ function render3D(now) {
     vi++;
     if (a.car && c < 80) { setInst(V3.carts, c++, d.x + 6, y + 3, d.y, 1, Math.atan2(a.x - d.x, a.y - d.y)); }
     const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-    if (lod >= 1 && a.job === 'water' && a.wc && bk < 200) {
+    if (lod >= 1 && ((a.job === 'water' && a.wc) || life.doing === 'water') && bk < 200) {
       setInst(V3.bucket, bk++, d.x + rx * 1.55, y + 2.1 * s + bob, d.y + rz * 1.55, s);
     }
-    if (lod >= 1) {
+    if (lod >= 1 && !seated) {
       const cargo = a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null;
       if (cargo === 'wood' && cw < 600) {
         // Modest firewood/timber bundle carried on shoulder (never floating above head)
@@ -23858,6 +23968,57 @@ function render3D(now) {
         // Burlap grain sack carried on the back/shoulder
         setInst3(V3.cargoF, cf++, d.x - fx * 1.35, y + 3.9 * s + bob, d.y - fz * 1.35, 0.95 * s, 1.32 * s, 0.80 * s, yaw, 0.18, 0);
       }
+    }
+  }
+  // Ж3: village children from daily plans (SIM.kidPlanKeys(end)), excluding 'carried' & 'inside' (+0 draw calls)
+  if (effectiveMode !== 'centuries' && typeof collectDailyKids === 'function') {
+    const kids = collectDailyKids(W0);
+    for (let i = 0; i < kids.length && vi < maxB; i++) {
+      const kd = kids[i], age = kd.kid.age || 0;
+      const s = age < 6 ? 0.50 : age < 12 ? 0.62 : 0.76;
+      const seed = (kd.kid.born * 0.13 + (kd.kid.mother || 0) * 1.7 + i * 2.1);
+      let kx = kd.x, kz = kd.y, hop = 0, tilt = 0, yaw = seed % 6.28;
+      if (kd.pose === 'play') {
+        const ang = (reduce ? 0 : now * 0.0022) + seed;
+        const rad = age < 6 ? 1.1 : 1.7;
+        kx += Math.cos(ang) * rad;
+        kz += Math.sin(ang) * rad;
+        yaw = -ang;
+        hop = reduce ? 0 : Math.abs(Math.sin(now * 0.0062 + seed)) * 0.85 * s;
+        tilt = reduce ? 0 : Math.sin(now * 0.0062 + seed) * 0.11;
+      } else {
+        let prev = V3.prevPos.get(kd.key);
+        if (!prev) { prev = [kx, kz, seed % 6.28, yaw]; V3.prevPos.set(kd.key, prev); }
+        const dx = kx - prev[0], dz = kz - prev[1], stepDist = Math.hypot(dx, dz);
+        if (stepDist > 0.03) {
+          prev[3] = Math.atan2(dx, dz);
+          prev[2] += Math.min(1.8, stepDist * 1.1 + dt * 11);
+        }
+        prev[0] = kx; prev[1] = kz;
+        yaw = prev[3];
+        if (!reduce && kd.pose !== 'sit' && stepDist > 0.03) {
+          hop = Math.abs(Math.sin(prev[2])) * 0.7 * s;
+          tilt = Math.sin(prev[2]) * 0.09;
+        }
+      }
+      const ky = gh(kx, kz);
+      if (useFrustum && !V3.frustum.containsPoint(V3.pt.set(kx, ky + 3, kz))) continue;
+      if (kd.pose === 'sit') {
+        setInst3(V3.bodies, vi, kx, ky + 1.85 * s, kz, s * 1.06, s * 0.66, s * 1.1, yaw, 0.07, 0);
+        setInst3(V3.heads, vi, kx, ky + 4.85 * s, kz, s, s, s, yaw, 0.04, 0);
+      } else {
+        setInst3(V3.bodies, vi, kx, ky + 2.9 * s + hop, kz, s, s, s, yaw, 0, tilt);
+        setInst3(V3.heads, vi, kx, ky + 6.9 * s + hop * 1.05, kz, s, s, s, yaw, 0, tilt * 0.5);
+      }
+      const g = kd.g;
+      const woolHex = [0xa89678, 0x9b886c, 0xb2a082, 0x8f7e64, 0xa28c6e][i % 5];
+      const col = g
+        ? new THREE.Color(woolHex).lerp(new THREE.Color().setHSL(((g.hue % 360) + 360) % 360 / 360, 0.28, 0.52), 0.34)
+        : new THREE.Color(woolHex);
+      V3.bodies.setColorAt(vi, col);
+      V3.heads.setColorAt(vi, new THREE.Color(0xe8c7a2).lerp(col, 0.06));
+      V3.ids[vi] = null;
+      vi++;
     }
   }
   if (!selFound) V3.selRing.visible = false;

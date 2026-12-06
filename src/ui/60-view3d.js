@@ -521,9 +521,9 @@ function init3D() {
   V3.kit = createBuildKit3D(T, V3.scene, V3.wallTex, V3.roofTex, roofXGeo, roofZGeo);
   V3.brewSmokes = [];
 
-  // Villagers, selection ring, transport & wildlife (1000 instanced capacity for dense islands)
-  V3.bodies = mk(new T.CylinderGeometry(1.05, 1.65, 5.6, 7), lam(0xffffff), 1000, true, false);
-  V3.heads = mk(new T.SphereGeometry(1.45, 8, 6), lam(0xffffff), 1000, true, false);
+  // Villagers & children, selection ring, transport & wildlife (1600 instanced capacity for adults + kids)
+  V3.bodies = mk(new T.CylinderGeometry(1.05, 1.65, 5.6, 7), lam(0xffffff), 1600, true, false);
+  V3.heads = mk(new T.SphereGeometry(1.45, 8, 6), lam(0xffffff), 1600, true, false);
   V3.frustum = new T.Frustum(); V3.projMat = new T.Matrix4(); V3.pt = new T.Vector3(); V3.lod = 1;
   V3.selRing = new T.Mesh(
     new T.RingGeometry(3.0, 4.4, 28).rotateX(-Math.PI / 2),
@@ -1309,21 +1309,34 @@ function render3D(now) {
   const dt = Math.min(0.1, Math.max(0.004, (now - (V3.lastRender || now)) / 1000));
   V3.lastRender = now;
 
-  const n = effectiveMode === 'centuries' ? 0 : Math.min(1000, W0.agents.length); V3.ids = [];
+  const maxB = V3.bodies ? V3.bodies.instanceMatrix.count : 1600;
+  const n = effectiveMode === 'centuries' ? 0 : Math.min(maxB, W0.agents.length); V3.ids = [];
   let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, selFound = false;
-  if (V3.prevPos.size > 1400) V3.prevPos.clear();
+  if (V3.prevPos.size > 2400) V3.prevPos.clear();
   const useFrustum = lod >= 1;
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n && vi < maxB; i++) {
     const a = W0.agents[i], d = D.get(a.id); if (!d) continue;
     const g = a.group && W0._g.get(a.group), s = a.role === 'leader' ? 1.22 : 1;
-    const seaPlan = (dayWatch || effectiveMode === 'days') && hasDailyView() && dailyRoutes.get(a.id);
-    const aboard = seaPlan && seaPlan.kind === 'seaFish' && seaPlan.sea && S.minute >= seaPlan.sea.sail && S.minute <= seaPlan.sea.land;
+    const plan = (dayWatch || effectiveMode === 'days') && hasDailyView() && dailyRoutes.get(a.id);
+    const life = plan && typeof agentLifeState === 'function' ? agentLifeState(plan, S.minute) : { doing: null, pose: 'stand' };
+    const aboard = plan && plan.kind === 'seaFish' && plan.sea && S.minute >= plan.sea.sail && S.minute <= plan.sea.land;
     let px3 = d.x, pz3 = d.y;
-    if (aboard && seaPlan.sea.crew && seaPlan.sea.crew.length > 1) {
-      const slot = seaPlan.sea.crew.indexOf(a.id);
+    if (aboard && plan.sea.crew && plan.sea.crew.length > 1) {
+      const slot = plan.sea.crew.indexOf(a.id);
       px3 += (slot === 0 ? -2.8 : 2.8);
     }
     const y = aboard ? WATER_Y + 0.65 : gh(px3, pz3);
+    // Ж3: pose 'inside' (in bathhouse or eating indoors) — do not draw figure outdoors
+    if (!aboard && life.pose === 'inside') {
+      if (a.id === sel) {
+        selFound = true;
+        V3.selRing.visible = true;
+        V3.selRing.position.set(d.x, y + 0.55, d.y);
+        const pulse = reduce ? 1 : 1 + Math.sin(now / 260) * 0.08;
+        V3.selRing.scale.set(pulse * s, 1, pulse * s);
+      }
+      continue;
+    }
     if (useFrustum && a.id !== sel && !V3.frustum.containsPoint(V3.pt.set(px3, y + 4, pz3))) continue;
     let prev = V3.prevPos.get(a.id);
     if (!prev) { prev = [d.x, d.y, (a.id * 1.7) % 6.28, 0]; V3.prevPos.set(a.id, prev); }
@@ -1333,12 +1346,19 @@ function render3D(now) {
       prev[2] += Math.min(1.6, stepDist * 0.9 + dt * 9.5);
     }
     prev[0] = d.x; prev[1] = d.y;
-    const moving = !reduce && stepDist > 0.03;
+    const seated = !aboard && life.pose === 'sit';
+    const moving = !reduce && !seated && stepDist > 0.03;
     const bob = moving ? Math.abs(Math.sin(prev[2])) * 0.8 * s : 0;
     const sway = moving ? Math.sin(prev[2]) * 0.08 : 0;
     const yaw = prev[3];
-    setInst3(V3.bodies, vi, px3, y + 2.9 * s + bob, pz3, s, s, s, yaw, 0, sway);
-    setInst3(V3.heads, vi, px3, y + 6.9 * s + bob * 1.05, pz3, s, s, s, yaw, 0, sway * 0.5);
+    if (seated) {
+      // Ж3 seated pose (bench at gate, kin visit, tavern/inn, spinning bee, field lunch)
+      setInst3(V3.bodies, vi, px3, y + 1.85 * s, pz3, s * 1.08, s * 0.65, s * 1.12, yaw, 0.08, 0);
+      setInst3(V3.heads, vi, px3, y + 4.85 * s, pz3, s, s, s, yaw, 0.04, 0);
+    } else {
+      setInst3(V3.bodies, vi, px3, y + 2.9 * s + bob, pz3, s, s, s, yaw, 0, sway);
+      setInst3(V3.heads, vi, px3, y + 6.9 * s + bob * 1.05, pz3, s, s, s, yaw, 0, sway * 0.5);
+    }
     const gHue = g && g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : (g ? g.hue : 0);
     // Natural early-medieval wool/linen clothing (undyed linen/brown/ochre/grey wool subtly tinted with village dye)
     const woolHex = [0x8b7b63, 0x76644f, 0x998b73, 0x675b4c, 0x826f57][a.id % 5];
@@ -1362,10 +1382,10 @@ function render3D(now) {
     vi++;
     if (a.car && c < 80) { setInst(V3.carts, c++, d.x + 6, y + 3, d.y, 1, Math.atan2(a.x - d.x, a.y - d.y)); }
     const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-    if (lod >= 1 && a.job === 'water' && a.wc && bk < 200) {
+    if (lod >= 1 && ((a.job === 'water' && a.wc) || life.doing === 'water') && bk < 200) {
       setInst(V3.bucket, bk++, d.x + rx * 1.55, y + 2.1 * s + bob, d.y + rz * 1.55, s);
     }
-    if (lod >= 1) {
+    if (lod >= 1 && !seated) {
       const cargo = a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null;
       if (cargo === 'wood' && cw < 600) {
         // Modest firewood/timber bundle carried on shoulder (never floating above head)
@@ -1376,6 +1396,57 @@ function render3D(now) {
         // Burlap grain sack carried on the back/shoulder
         setInst3(V3.cargoF, cf++, d.x - fx * 1.35, y + 3.9 * s + bob, d.y - fz * 1.35, 0.95 * s, 1.32 * s, 0.80 * s, yaw, 0.18, 0);
       }
+    }
+  }
+  // Ж3: village children from daily plans (SIM.kidPlanKeys(end)), excluding 'carried' & 'inside' (+0 draw calls)
+  if (effectiveMode !== 'centuries' && typeof collectDailyKids === 'function') {
+    const kids = collectDailyKids(W0);
+    for (let i = 0; i < kids.length && vi < maxB; i++) {
+      const kd = kids[i], age = kd.kid.age || 0;
+      const s = age < 6 ? 0.50 : age < 12 ? 0.62 : 0.76;
+      const seed = (kd.kid.born * 0.13 + (kd.kid.mother || 0) * 1.7 + i * 2.1);
+      let kx = kd.x, kz = kd.y, hop = 0, tilt = 0, yaw = seed % 6.28;
+      if (kd.pose === 'play') {
+        const ang = (reduce ? 0 : now * 0.0022) + seed;
+        const rad = age < 6 ? 1.1 : 1.7;
+        kx += Math.cos(ang) * rad;
+        kz += Math.sin(ang) * rad;
+        yaw = -ang;
+        hop = reduce ? 0 : Math.abs(Math.sin(now * 0.0062 + seed)) * 0.85 * s;
+        tilt = reduce ? 0 : Math.sin(now * 0.0062 + seed) * 0.11;
+      } else {
+        let prev = V3.prevPos.get(kd.key);
+        if (!prev) { prev = [kx, kz, seed % 6.28, yaw]; V3.prevPos.set(kd.key, prev); }
+        const dx = kx - prev[0], dz = kz - prev[1], stepDist = Math.hypot(dx, dz);
+        if (stepDist > 0.03) {
+          prev[3] = Math.atan2(dx, dz);
+          prev[2] += Math.min(1.8, stepDist * 1.1 + dt * 11);
+        }
+        prev[0] = kx; prev[1] = kz;
+        yaw = prev[3];
+        if (!reduce && kd.pose !== 'sit' && stepDist > 0.03) {
+          hop = Math.abs(Math.sin(prev[2])) * 0.7 * s;
+          tilt = Math.sin(prev[2]) * 0.09;
+        }
+      }
+      const ky = gh(kx, kz);
+      if (useFrustum && !V3.frustum.containsPoint(V3.pt.set(kx, ky + 3, kz))) continue;
+      if (kd.pose === 'sit') {
+        setInst3(V3.bodies, vi, kx, ky + 1.85 * s, kz, s * 1.06, s * 0.66, s * 1.1, yaw, 0.07, 0);
+        setInst3(V3.heads, vi, kx, ky + 4.85 * s, kz, s, s, s, yaw, 0.04, 0);
+      } else {
+        setInst3(V3.bodies, vi, kx, ky + 2.9 * s + hop, kz, s, s, s, yaw, 0, tilt);
+        setInst3(V3.heads, vi, kx, ky + 6.9 * s + hop * 1.05, kz, s, s, s, yaw, 0, tilt * 0.5);
+      }
+      const g = kd.g;
+      const woolHex = [0xa89678, 0x9b886c, 0xb2a082, 0x8f7e64, 0xa28c6e][i % 5];
+      const col = g
+        ? new THREE.Color(woolHex).lerp(new THREE.Color().setHSL(((g.hue % 360) + 360) % 360 / 360, 0.28, 0.52), 0.34)
+        : new THREE.Color(woolHex);
+      V3.bodies.setColorAt(vi, col);
+      V3.heads.setColorAt(vi, new THREE.Color(0xe8c7a2).lerp(col, 0.06));
+      V3.ids[vi] = null;
+      vi++;
     }
   }
   if (!selFound) V3.selRing.visible = false;

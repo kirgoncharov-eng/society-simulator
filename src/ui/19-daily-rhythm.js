@@ -4,7 +4,7 @@ const dayClock = $('dayClock'), nightShade = $('nightShade');
 const campfires = new Map(), markedFlashes = new Set();
 const clockNow = () => S.tick * SIM.DAY_MINUTES + S.minute;
 let viewMode = 'years', effectiveMode = viewMode, clockCredit = 0;
-let routineWorld, routineTick, projection, dailyRoutes = new Map();
+let routineWorld, routineTick, projection, dailyRoutes = new Map(), dailyKidKeys = [];
 let dailyNight = 0, dayWatch = false, directed, ignoredDirection, followVillage = null;
 let chronicle, flashFloor = 0;
 
@@ -57,6 +57,7 @@ function resetPlayback() {
   routineWorld = undefined;
   projection = chronicle = directed = ignoredDirection = null;
   dailyRoutes = new Map();
+  dailyKidKeys = [];
   campfires.clear();
   markedFlashes.clear();
   flashFloor = clockNow();
@@ -128,6 +129,7 @@ function requestDailyView() {
   routineTick = S.tick;
   projection = null;
   dailyRoutes = new Map();
+  dailyKidKeys = [];
   campfires.clear();
   const opening = S, tick = S.tick;
   mainRunner.forecast(result => {
@@ -137,6 +139,7 @@ function requestDailyView() {
     }
     projection = result;
     dailyRoutes = result.plans;
+    dailyKidKeys = result.kidKeys || [];
     for (const a of S.agents) {
       const plan = dailyRoutes.get(a.id);
       if (plan && !plan.home && plan.leave !== null && a.group) campfires.set(a.group, plan.origin);
@@ -189,13 +192,63 @@ function routePixels(a) {
   return Math.min(plate.clientWidth, plate.clientHeight) * view.z / 1000;
 }
 
+function agentLifeState(plan, minute) {
+  if (!plan || typeof SIM.routineDoing !== 'function') return { doing: null, pose: 'stand' };
+  const doing = SIM.routineDoing(plan, minute);
+  const pose = (SIM.LIFE_POSE && SIM.LIFE_POSE[doing]) || (doing === 'walk' ? 'walk' : 'stand');
+  return { doing, pose };
+}
+
+function collectDailyKids(W0) {
+  const out = [];
+  if (!W0 || !hasDailyView() || (!dayWatch && effectiveMode !== 'days')) return out;
+  const keys = dailyKidKeys && dailyKidKeys.length ? dailyKidKeys : (typeof SIM.kidPlanKeys === 'function' ? SIM.kidPlanKeys(W0) : []);
+  if (!keys.length) return out;
+  const pos = { x: 0, y: 0 };
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i], plan = dailyRoutes.get(key);
+    if (!plan || !plan.kid || plan.kind === 'carried' || plan.kind === 'riverFish') continue;
+    const { doing, pose } = agentLifeState(plan, S.minute);
+    if (doing === 'carried' || pose === 'inside') continue;
+    SIM.routinePosition(plan, S.minute, pos);
+    let x = pos.x, y = pos.y;
+    if (plan.kind === 'beside') {
+      const ang = ((plan.kid.born * 7 + (plan.kid.mother || 0) * 13 + i) % 12) * (Math.PI / 6);
+      x += Math.cos(ang) * 2.4;
+      y += Math.sin(ang) * 2.4;
+    }
+    const adult = (plan.with && W0._a.get(plan.with)) || (plan.kid.mother && W0._a.get(plan.kid.mother)) || (plan.kid.father && W0._a.get(plan.kid.father));
+    const g = adult && adult.group ? W0._g.get(adult.group) : null;
+    if (g && g.builds && (pose === 'play' || doing === 'water')) {
+      // Keep children playing or fetching water outside the 3D stone well curb on the surrounding grass
+      for (const b of g.builds) {
+        if (b.kind !== 'well' || b.ruined) continue;
+        const dx = x - b.x, dy = y - b.y, d = Math.hypot(dx, dy);
+        const minR = pose === 'play' ? 6.4 : 4.8;
+        if (d < minR) {
+          const ang = d > 0.25 ? Math.atan2(dy, dx) : ((plan.kid.born * 0.73 + i * 2.39996) % 6.283);
+          const ring = pose === 'play' ? (6.6 + (i % 5) * 1.45) : 5.0;
+          x = b.x + Math.cos(ang) * ring;
+          y = b.y + Math.sin(ang) * ring;
+        }
+      }
+    }
+    out.push({ key, plan, kid: plan.kid, x, y, doing, pose, g });
+  }
+  return out;
+}
+
 function drawAgentPosition(a, plan, p) {
   if (!plan) { p.x = a.x; p.y = a.y; return; }
+  const hasVisits = !!(plan.visits && plan.visits.length);
+  const activeVisit = hasVisits && plan.visits.some(v => S.minute > v.go && S.minute < v.end);
   const travelling = plan.kind === 'caravan' || plan.kind === 'war' || plan.kind === 'relocation' || plan.kind === 'escape';
   const fishTrip = plan.kind === 'riverFish' || plan.kind === 'seaFish';
   const leg = S.minute >= (plan.leave ?? Infinity) ? plan.finish - plan.leave : plan.arrive - plan.depart;
   const pixelsPerSecond = plan.distance * routePixels(a) * (SIM.DAY_MINUTES * 1000 / MODE_DAY_MS[effectiveMode]) / Math.max(1, leg);
-  if ((dayWatch || effectiveMode === 'days' && (travelling || fishTrip)) && (plan.route || plan.sea) && (fishTrip || pixelsPerSecond <= WALK_LIMIT_PX)) {
+  if ((dayWatch || effectiveMode === 'days') && hasVisits && (activeVisit || !plan.route)) {
+    SIM.routinePosition(plan, S.minute, p);
+  } else if ((dayWatch || effectiveMode === 'days' && (travelling || fishTrip)) && (plan.route || plan.sea) && (fishTrip || pixelsPerSecond <= WALK_LIMIT_PX)) {
     SIM.routinePosition(plan, S.minute, p);
   } else {
     const at = dayWatch && (S.minute < plan.arrive || (plan.leave !== null && S.minute >= plan.finish))
