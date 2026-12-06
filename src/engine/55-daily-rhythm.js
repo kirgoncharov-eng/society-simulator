@@ -19,6 +19,7 @@ function daylightHours(tick) {
 function prepareDay(S) {
   const end = restore(serialize(S)), plans = new Map();
   step(end, plans);
+  dayLife(end, plans); // Ж3: errands, meals, visits, evenings and children of the watched day (55-day-life.js)
   return { end, plans };
 }
 
@@ -217,6 +218,7 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
 }
 
 function routinePosition(plan, minute, position) {
+  if (plan.visits && visitPosition(plan.visits, minute, position)) return;
   if (plan.sea) {
     if (seaBoatPosition(plan.sea, minute, position)) return;
     if (plan.sea.lost && minute >= plan.sea.lossAt) {
