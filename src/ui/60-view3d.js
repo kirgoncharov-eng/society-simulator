@@ -150,7 +150,8 @@ function makeWaterShaderMat(T) {
       uFogNear: { value: 1250 },
       uFogFar: { value: 3400 },
       uFrozen: { value: 0 },
-      uNight: { value: 0 }
+      uNight: { value: 0 },
+      uSimple: { value: 0 }
     },
     vertexShader: `
       varying vec3 vWorld;
@@ -164,7 +165,7 @@ function makeWaterShaderMat(T) {
       }
     `,
     fragmentShader: `
-      uniform float uTime, uFogNear, uFogFar, uFrozen, uNight;
+      uniform float uTime, uFogNear, uFogFar, uFrozen, uNight, uSimple;
       uniform vec2 uWind;
       uniform sampler2D uDepth;
       uniform vec3 uDeepCol, uMidCol, uShallowCol, uSkyCol, uSunCol, uSunDir, uFogCol;
@@ -175,6 +176,19 @@ function makeWaterShaderMat(T) {
         float inMap = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
         float depth = mix(1.0, texture2D(uDepth, clamp(uv, 0.004, 0.996)).r, inMap);
         if (depth <= 0.002) discard;
+
+        // Mobile fallback: clean lightweight depth-ramp water (30 FPS budget without cutting desktop quality)
+        if (uSimple > 0.5) {
+          vec3 scol = mix(uShallowCol, uMidCol, smoothstep(0.03, 0.32, depth));
+          scol = mix(scol, uDeepCol, smoothstep(0.28, 0.84, depth));
+          float edgeRim = (1.0 - smoothstep(0.0, 0.05, depth)) * inMap * (1.0 - uFrozen * 0.75);
+          scol = mix(scol, vec3(0.92, 0.95, 0.96), edgeRim * 0.55);
+          scol = mix(scol, mix(vec3(0.76, 0.85, 0.91), vec3(0.30, 0.39, 0.48), uNight * 0.75), uFrozen * 0.86);
+          float sa = clamp(mix(smoothstep(0.002, 0.055, depth) * 0.93 + smoothstep(0.35, 0.72, depth) * 0.07, 0.98, uFrozen), 0.0, 1.0);
+          scol = mix(scol, uFogCol, smoothstep(uFogNear, uFogFar, vDist));
+          gl_FragColor = vec4(scol, sa);
+          return;
+        }
 
         // Smooth domain-warped organic water ripples (fades gently with distance -> zero overview plaid!)
         float distFade = 1.0 - smoothstep(320.0, 1250.0, vDist);
@@ -400,11 +414,13 @@ function init3D() {
   const T = THREE;
   V3.scene = new T.Scene();
   const isMob3 = plate.clientWidth < 700 || (navigator.maxTouchPoints > 0 && window.innerWidth < 900);
+  V3.isMob = isMob3;
   V3.cam = new T.PerspectiveCamera(42, 1, 2, 6200);
   V3.cam.position.set(500, 640, 1180);
   V3.ren = new T.WebGLRenderer({ antialias: !isMob3, powerPreference: 'high-performance' });
-  V3.ren.setPixelRatio(Math.min(isMob3 ? 1.5 : 2, devicePixelRatio || 1));
-  V3.ren.shadowMap.enabled = true;
+  // Retina DPR cap (1.5 on desktop saves ~44% GPU fill-rate at indistinguishable crispness; 1.25 on mobile)
+  V3.ren.setPixelRatio(Math.min(isMob3 ? 1.25 : 1.5, devicePixelRatio || 1));
+  V3.ren.shadowMap.enabled = !isMob3;
   V3.ren.shadowMap.type = T.PCFSoftShadowMap;
   V3.ren.toneMapping = T.ACESFilmicToneMapping;
   V3.ren.toneMappingExposure = 1.05;
@@ -423,8 +439,8 @@ function init3D() {
   V3.hemi = new T.HemisphereLight(0xcce4ff, 0x6b5c42, 0.72); V3.scene.add(V3.hemi);
   V3.sun = new T.DirectionalLight(0xffe6bc, 1.12);
   V3.sun.position.set(160, 320, 760);
-  V3.sun.castShadow = true;
-  V3.sun.shadow.mapSize.set(isMob3 ? 1024 : 2048, isMob3 ? 1024 : 2048);
+  V3.sun.castShadow = !isMob3;
+  V3.sun.shadow.mapSize.set(2048, 2048);
   V3.sun.shadow.camera.near = 40;
   V3.sun.shadow.camera.far = 1750;
   V3.sun.shadow.bias = -0.00055;
@@ -455,8 +471,9 @@ function init3D() {
   V3.seabed = new T.Mesh(new T.PlaneGeometry(4400, 4400).rotateX(-Math.PI / 2).translate(500, -16.2, 500), V3.seabedMat);
   V3.scene.add(V3.seabed);
 
-  // Custom depth-aware animated water shader (turquoise shallows, animated shore foam, sunlit waves, 1 draw call)
+  // Custom depth-aware animated water shader (full waves/foam on laptop; clean lightweight depth ramp on mobile)
   V3.waterMat = makeWaterShaderMat(T);
+  if (isMob3 && V3.waterMat.uniforms?.uSimple) V3.waterMat.uniforms.uSimple.value = 1.0;
   V3.water = new T.Mesh(new T.PlaneGeometry(4400, 4400).rotateX(-Math.PI / 2).translate(500, WATER_Y, 500), V3.waterMat);
   V3.scene.add(V3.water);
 
@@ -1293,16 +1310,17 @@ function render3D(now) {
     setInst3(V3.bodies, vi, px3, y + 2.9 * s + bob, pz3, s, s, s, yaw, 0, sway);
     setInst3(V3.heads, vi, px3, y + 6.9 * s + bob * 1.05, pz3, s, s, s, yaw, 0, sway * 0.5);
     const gHue = g && g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : (g ? g.hue : 0);
-    // Natural early-medieval wool/linen tunic dyes (subtle group hue without neon saturation)
+    // Natural early-medieval wool/linen clothing (undyed linen/brown/ochre/grey wool subtly tinted with village dye)
+    const woolHex = [0x8b7b63, 0x76644f, 0x998b73, 0x675b4c, 0x826f57][a.id % 5];
     const col = a.thrall
-      ? new THREE.Color(0x74777a)
+      ? new THREE.Color(0x6e7175)
       : a.captive
-        ? new THREE.Color(0x6d5c50)
+        ? new THREE.Color(0x68584c)
         : g
-          ? new THREE.Color().setHSL(((gHue % 360) + 360) % 360 / 360, a.war ? 0.44 : 0.30, a.war ? 0.38 : (0.44 + ((a.id % 5) - 2) * 0.028))
-          : new THREE.Color(0x8e8372);
+          ? new THREE.Color(woolHex).lerp(new THREE.Color().setHSL(((gHue % 360) + 360) % 360 / 360, a.war ? 0.38 : 0.24, a.war ? 0.36 : 0.42), a.war ? 0.65 : 0.36)
+          : new THREE.Color(woolHex);
     V3.bodies.setColorAt(vi, col);
-    V3.heads.setColorAt(vi, a.war ? new THREE.Color(0xb84a3e) : new THREE.Color(0xe6c39c).lerp(col, 0.14));
+    V3.heads.setColorAt(vi, a.war ? new THREE.Color(0xb24a3e) : new THREE.Color(0xe2be96).lerp(col, 0.08));
     if (a.id === sel) {
       selFound = true;
       V3.selRing.visible = true;
