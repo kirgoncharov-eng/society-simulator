@@ -216,10 +216,10 @@ function renderSeaVessels3D(W0, now) {
   for (const b of collectFishingBoats(W0, now)) {
     if (hb >= maxH) break;
     const phase = now / 580 + b.x * 0.09 + b.y * 0.05;
-    const bob = b.atSea && !reduce ? Math.sin(phase) * 0.45 : 0;
+    const bob = b.atSea && !reduce ? Math.sin(phase) * 0.35 : 0;
     const roll = b.atSea && !reduce ? Math.cos(phase * 0.8) * 0.08 : 0;
-    const hullY = b.atSea ? (wy + 0.55 + bob) : (b.pier ? wy + 0.95 : Math.max(wy + 0.8, gh(b.x, b.y) + 0.5));
-    setInst3(V3.hull, hb, b.x, hullY + 0.8, b.y, 0.52, 0.54, 0.56, -b.a, 0, roll);
+    const hullY = b.atSea ? (wy + 0.05 + bob) : (b.pier ? wy + 0.25 : Math.max(wy + 0.45, gh(b.x, b.y) + 0.35));
+    setInst3(V3.hull, hb, b.x, hullY + 0.45, b.y, 0.52, 0.54, 0.56, -b.a, 0, roll);
     V3.hull.setColorAt(hb++, colFishHull);
   }
 

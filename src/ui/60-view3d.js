@@ -1322,7 +1322,7 @@ function render3D(now) {
       const slot = seaPlan.sea.crew.indexOf(a.id);
       px3 += (slot === 0 ? -2.8 : 2.8);
     }
-    const y = aboard ? WATER_Y + 1.6 : gh(px3, pz3);
+    const y = aboard ? WATER_Y + 0.65 : gh(px3, pz3);
     if (useFrustum && a.id !== sel && !V3.frustum.containsPoint(V3.pt.set(px3, y + 4, pz3))) continue;
     let prev = V3.prevPos.get(a.id);
     if (!prev) { prev = [d.x, d.y, (a.id * 1.7) % 6.28, 0]; V3.prevPos.set(a.id, prev); }
