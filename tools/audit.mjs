@@ -108,6 +108,7 @@ export function runIsland(i, years) {
   const seed = 5000 + (i + OFF) * 7919, S = SIM.newWorld(seed, {}), pops = [];
   const initialWood = S.wood.slice();
   const lastBirthTick = Math.max(0, (years - 60) * 360);
+  S.workAudit = { harvest: { villagerDays: 0, farmDays: 0, buildDays: 0, ordinaryBuildDays: 0 } };
   const ages = S.ageAudit = { lastBirthTick, adultDeaths: 0, ageAtDeath: 0, reached60: 0, leftBefore60: 0 };
   let cohortBirths = 0, peakTradeLinks = 0, activeTradeLinks = 0;
   let shelterCases = 0, sheltersLinked = 0;
@@ -181,7 +182,7 @@ export function runIsland(i, years) {
   const st = S.stats;
   const deaths = causes.reduce((total, kind) => total + (st[kind] || 0), 0);
   const history = {
-    seed, deaths, hunger: st.burnout || 0, trades: st.trades || 0, activeTradeLinks, peakTradeLinks,
+    seed, deaths, harvest: S.workAudit.harvest, hunger: st.burnout || 0, trades: st.trades || 0, activeTradeLinks, peakTradeLinks,
     wars: st.wars || 0, regimeChanges: S.evc?.regime || 0, states: st.states || 0,
     shelterCases, sheltersLinked,
   };
@@ -260,6 +261,8 @@ async function main() {
     bondN: 0, adultN: 0, feuds: 0, feudsNamed: 0 };
   const refK = {}, bondRef = {}, bondK = {}, caseN = {}, tot = {};
   const age = { deaths: 0, sum: 0, eligible: 0, reached: 0, left: 0 };
+  const riverDeaths = {}, water = { seaVoyages: 0, lostBoats: 0 };
+  const harvest = { villagerDays: 0, farmDays: 0, buildDays: 0, ordinaryBuildDays: 0 };
   const islandHistory = [], crafts = [], allV = [], vMed = [], vSmall = [];
   const arcs = { old: 0, lived: 0, closed: 0, linked: 0, open: 0, lost: 0, kinds: {} };
   const drama = { n: 0, kinds: 0, distinct: 0, repeats: 0, arcs: 0, loops: {}, worst: 0 };
@@ -288,6 +291,11 @@ async function main() {
   await runIslands(import.meta.url, runIsland, W, Y, island => {
     const { history, st, pops, villages, cbr, adults } = island;
     islandHistory.push(history);
+    for (const [key, count] of Object.entries(st.riverDeaths || {}))
+      riverDeaths[key] = (riverDeaths[key] || 0) + count;
+    water.seaVoyages += st.seaVoyages || 0;
+    water.lostBoats += st.seaLostVoyages || 0;
+    for (const key of Object.keys(harvest)) harvest[key] += history.harvest[key];
     livestockIslands.push(island.livestock);
     for (const key of Object.keys(totals)) totals[key] += island[key];
     for (const key of Object.keys(age)) age[key] += island.age[key];
@@ -364,6 +372,21 @@ async function main() {
   const pc1 = (a, b) => b ? +(100 * a / b).toFixed(1) : null;
   const rec = { model: SIM.MODEL.v, date: new Date().toISOString().slice(0, 10), islands: W, years: Y, offset: OFF, deaths: { war: +sh('war'), waterSea: +sh('drown', 'lostAtSea'), river: +sh('drown'), sea: +sh('lostAtSea'), hunger: +sh('burnout'), oldAgeSickness: +sh('death', 'sick') }, minPop };
   console.log(`groups: war ${sh('war')}%, water and sea ${sh('drown', 'lostAtSea')}% (river ${sh('drown')}%, sea ${sh('lostAtSea')}%), hunger ${sh('burnout')}%, old age + sickness ${sh('death', 'sick')}%; lowest island population after year 10: ${minPop}`);
+  const river = { ford: 0, flood: 0, ice: 0, thinIce: 0, loaded: 0, atNight: 0, riverFish: 0, byActivity: {} };
+  for (const [key, count] of Object.entries(riverDeaths)) {
+    const [crossing, loaded, night, activity] = key.split('/');
+    river[crossing] += count;
+    if (loaded === '1') river.loaded += count;
+    if (night === '1') river.atNight += count;
+    if (activity === 'riverFish') river.riverFish += count;
+    river.byActivity[activity] = (river.byActivity[activity] || 0) + count;
+  }
+  river.unknown = (tot.drown || 0) - river.ford - river.flood - river.ice - river.thinIce;
+  rec.water = { river, sea: { ...water, deaths: tot.lostAtSea || 0 } };
+  rec.harvest = { ...harvest, farmShare: pc1(harvest.farmDays, harvest.villagerDays) };
+  console.log(`water deaths: ford ${river.ford}, flooded ford ${river.flood}, ice ${river.ice}, thin ice ${river.thinIce}, unknown ${river.unknown}; of these: loaded ${river.loaded}, night ${river.atNight}, river fishing ${river.riverFish}; by activity ${JSON.stringify(river.byActivity)}`);
+  console.log(`at sea: ${tot.lostAtSea || 0} deaths, ${water.lostBoats} boats lost in ${water.seaVoyages} fishing voyages`);
+  console.log(`harvest (days 300–329): ${harvest.farmDays}/${harvest.villagerDays} villager-days farming (${rec.harvest.farmShare ?? '-'}%), ${harvest.buildDays} building (${harvest.ordinaryBuildDays} ordinary)`);
   console.log(`villages (adults): median over all islands ${med(allV)}, median by island ${vMed.join(' ')}; villages under 5 adults by island ${vSmall.join(' ')}`);
   console.log(`households: living houses per family ${(houseN / Math.max(1, famN)).toFixed(2)} (${houseN} houses, ${famN} families); villagers under a roof ${Math.round(roofN / Math.max(1, villN) * 100)}%, living with kin or as hands ${Math.round(lodgerN / Math.max(1, villN) * 100)}%`);
   { const cs = caseN;

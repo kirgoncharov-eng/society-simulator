@@ -6,7 +6,11 @@ function step(S, plans) {
   if (!S.springs) springsInit(S);
   const day = S.tick % 360;
   const frozen = S.climate === 'north' ? day >= 352 || day < 106 : day >= 12 && day < 78;
-  if (frozen !== S.frozen || day === 90 || day === 150) { S.frozen = frozen; S.navV++; }
+  const passage = riverPassage(S.tick, S.climate, frozen);
+  if (S.riverPassage !== passage) { S.riverPassage = passage; S.navV++; }
+  S.frozen = frozen;
+  if (day === HARVEST_START || day === HARVEST_END)
+    for (const g of S.groups) if (g.home && !g.dead && g.fields.length) jobs(S, g, false);
   const P = S.params;
   const reg = 0.38 * (1.25 - P.scarcity) * (S.tick < S.drought ? 0.3 : 1) * (seasonOf(S.tick, S.climate) === 0 ? 0.45 : 1.15);
   const regF = 0.38 * (1.25 - P.scarcity) * 1.9;
@@ -51,9 +55,7 @@ function moveDistance(dx, dy) {
 
 function move(S, plans) {
   const A = S.agents, tick = S.tick;
-  const day = tick % 360, frozen = S.frozen;
-  const fordRisk = frozen ? (day < 20 || day >= 70 ? 0.002 : 0.0004)
-    : day >= 90 && day < 150 ? 0.008 : 0.00025;
+  const fordRisk = S.riverPassage === 'ice' ? 0.0004 : 0.00025;
   const guardPost = Math.floor(tick / 160), guardWall = Math.floor(tick / 120);
   const winter = seasonOf(tick, S.climate) === 0;
   const costs = navigationCosts(S), light = daylightHours(tick);
@@ -68,7 +70,7 @@ function move(S, plans) {
       if (route.length && (S.tick + a.id) % 3 === 0) leaveTracks(S, a, route, route.length, false, 3, 5, 2);
       continue;
     }
-    let tx, ty, winterRest = false;
+    let tx, ty, restAtHome = false;
     const gH = a.group && S._groupsById[a.group];
     const wp = a.war ? warTarget(S, a) : null;
     const cp = !wp && a.car ? carTarget(S, a) : null;
@@ -85,14 +87,17 @@ function move(S, plans) {
       let p = null;
       if (a.haul && a.load) p = storeOf(g, a.lk);
       else if (a.job === 'farm' && g.fields.length) {
-        if (winter && a.role !== 'leader' && !(a.rite && tick < a.rite.until)) winterRest = true;
+        if (winter && a.role !== 'leader' && !(a.rite && tick < a.rite.until)) restAtHome = true;
         p = g.fields[(a.slot || 0) % g.fields.length];
       }
       else if (a.job === 'wood') {
         const cell = forestTarget(S, g, a.firewood);
         if (cell != null) p = cellCenter(cell);
       }
-      else if (a.job === 'build' && g.site) p = siteTarget(g, a);
+      else if (a.job === 'build' && g.site) {
+        if (!buildAllowed(S, g, g.site, constructionSeason(S, g))) restAtHome = true;
+        p = siteTarget(g, a);
+      }
       else if (a.job === 'stone' && g.stoneCell !== null) p = { x: (g.stoneCell % 50) * 20 + 10, y: Math.floor(g.stoneCell / 50) * 20 + 10 };
       else if (a.job === 'craft') p = g.workshop || g.home;
       else if (a.job === 'pray' && g.shrine) p = g.shrine;
@@ -120,7 +125,7 @@ function move(S, plans) {
       else if (a.job === 'home') p = houseOf(g, a.house);
       else if (g.craftOrders?.[a.job]) p = craftTarget(S, g, a.job);
       if (!p || a.role === 'leader' || a.job === 'lead') { const ang = a.id * 2.39996, r = a.role === 'leader' ? 4 : 10 + (a.id % 4) * 6; p = { x: g.home.x + Math.cos(ang) * r, y: g.home.y + Math.sin(ang) * r }; }
-      if (a.rite && tick < a.rite.until) p = a.rite;
+      if (a.rite && tick < a.rite.until) { p = a.rite; restAtHome = false; }
       const spread = a.job === 'gather' ? 3 : a.job === 'build' ? 0.45 : 1.2;
       tx = p.x + j * spread; ty = p.y + j2 * spread;
       if (a.job === 'home' || !costs[cellAt(tx, ty)]) { tx = p.x; ty = p.y; }
@@ -157,13 +162,13 @@ function move(S, plans) {
     const trip = wp ? 'war' : cp ? 'caravan' : a.scout ? 'scout' : a.pilgrim && gH?.home ? 'pilgrim' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
     const home = !trip && gH?.home ? (a.job === 'herd' && shepherdCamp(S, gH)) || houseOf(gH, a.house) : null;
     const shelter = !trip && gH?.home && (home && !home.ruined ? home : gH.home);
-    // A standing farm assignment doesn't imply a commute when fields are closed.
-    const resting = winterRest && !!shelter;
+    // Seasonal pauses apply to travel as well as work at the destination.
+    const resting = restAtHome && !!shelter;
     planMovement(S, a, resting ? shelter.x : tx, resting ? shelter.y : ty,
       trip, shelter, home, light, fordRisk, plans, outing, resting);
   }
   if (S._drown?.length) {
-    for (const a of S._drown) drown(S, a);
+    for (const death of S._drown) drown(S, death);
     S._drown.length = 0;
   }
   settleSeaFishing(S, sea);
@@ -252,6 +257,8 @@ function produce(S, fishing) {
     }
     hearthDay(S, g, season);
     const buildingSeason = g.site ? constructionSeason(S, g, season) : null;
+    const harvest = S.workAudit && g.fields.length && inHarvest(S.tick) ? S.workAudit.harvest : null;
+    if (harvest) harvest.villagerDays += g.members.length;
     let gpot = 0, workers = 0;
     g._gath = [];
     const tm = 1 + 0.5 * Math.min(1, g.tools / Math.max(1, k * 0.6));
@@ -300,7 +307,14 @@ function produce(S, fishing) {
           }
         }
       } else if (m.job === 'build') {
-        worked = !!g.site && workSite(S, g, m, e * syn, buildingSeason);
+        const site = g.site;
+        const countBuild = harvest && site && site.kind !== 'field' && site.kind !== 'clear';
+        const ordinary = countBuild && !urgentBuild(S, g, site);
+        worked = !!site && workSite(S, g, m, e * syn, buildingSeason);
+        if (worked && countBuild) {
+          harvest.buildDays++;
+          if (ordinary) harvest.ordinaryBuildDays++;
+        }
       } else if (m.job === 'stone') {
         const c = g.stoneCell;
         if (c !== null && within(m.x - ((c % 50) * 20 + 10), m.y - (Math.floor(c / 50) * 20 + 10), 30)) { load(m, 'stone', 0.07 * e * syn * HAUL); worked = true; }
@@ -328,6 +342,7 @@ function produce(S, fishing) {
       }
       else if (g.craftOrders?.[m.job]) worked = craftWork(S, g, m, e * syn);
       if (worked) {
+        if (harvest && m.job === 'farm') harvest.farmDays++;
         m.eff += e; m.energy -= effortCost * b.f; workers++;
         const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009;
         if (before < 1 && m.xp[m.job] >= 1) { m.master = m.job; bio(S, m, 'master', `Становится мастером: ${TITLE[m.job]}${m.teacherName ? `, как ${m.sex === 'f' ? 'её' : 'его'} учитель ${m.teacherName}` : ''}`); if (!S.masters) S.masters = {}; if (!S.masters[m.job]) { S.masters[m.job] = 1; log(S, 'tech', `${m.name} становится первым в мире: ${TITLE[m.job]}`, m.x, m.y, g.hue, { why: `Три года одной и той же работы. Опыт поднимает выработку на 60%, поэтому вождь ставит мастера на его дело в первую очередь. Так рождается специализация.`, who: [m.id], gs: [g.id] }); } }

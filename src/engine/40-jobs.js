@@ -28,6 +28,9 @@ function jobs(S, g, chooseSite = true) {
   if (chooseSite && !g.site) {
     if (threat > 0.6 && g.houses.length >= 3 && buildingSeason !== 'frozen' && g.wood >= palisade.wood && (site = placeBy(S, g, 'palisade')) && beginSite(S, g, site)) {}
     else if (open && !g.shrine && n >= 7 && g.trauma > 0 && g.houses.length >= 2 && g.wood >= shrine.wood && (site = placeBy(S, g, 'shrine'))) beginSite(S, g, site);
+    else if (window >= bridge.window && g.bridgeAt == null && n >= 8 && houseCount >= 3 &&
+        g.wood >= bridge.wood + bridge.spanWood && (Math.max(g.cross || 0, g.cross12 || 0) >= 10 || g.drowned) &&
+        (site = placeBy(S, g, 'bridge')) && beginSite(S, g, site)) g.bridgeAt = -1;
     else if (open && g.landing && (g.fboats || 0) < Math.ceil(n / 8) && g.houses.length >= 2 && g.wood >= fboat.wood && n >= 4) {
       beginSite(S, g, placeBy(S, g, 'fboat'));
     } else if (open && (g.fboats || 0) >= 2 && n >= 9 && g.wood >= BUILD_KINDS.pier.wood + 4 &&
@@ -35,9 +38,7 @@ function jobs(S, g, chooseSite = true) {
     else if ((open || S.tick - g.burnedAt < 360) && g.houses.some(h => h.ruined) && livingHouses(g).length < wantH && g.wood >= 2) {
       const idx = g.houses.findIndex(h => h.ruined), hh = g.houses[idx];
       beginSite(S, g, { kind: 'repair', idx, x: hh.x, y: hh.y, angle: hh.angle, footprint: hh.footprint, prog: 0, need: 20 }, 2);
-    } else if (window >= bridge.window && !g.bridgeAt && n >= 8 && g.houses.length >= 3 && g.wood >= bridge.wood + bridge.spanWood && ((g.cross12 || 0) >= 10 || (g.drowned || 0) >= 1)
-      && (site = placeBy(S, g, 'bridge')) && beginSite(S, g, site)) g.bridgeAt = -1;
-    else if (buildingSeason !== 'frozen' && g.houses.length < wantH && (site = newHouseSite(S, g)) && beginSite(S, g, site)) {}
+    } else if (buildingSeason !== 'frozen' && g.houses.length < wantH && (site = newHouseSite(S, g)) && beginSite(S, g, site)) {}
     else if (buildingSeason !== 'frozen' && houseCount < wantH && g.wood < house.wood
       && (g.woodCell == null || houseCount <= wantH - 2) && beginEarthHouse(S, g)) {}
     else if ((site = yardSite(S, g, true, buildingSeason)) && beginSite(S, g, site)) {}
@@ -45,7 +46,7 @@ function jobs(S, g, chooseSite = true) {
     else if (!lean0 && open && (site = herdSite(S, g, season)) && beginSite(S, g, site)) {}
     else if (!lean0 && (site = craftSite(S, g, industry, n, window)) && beginSite(S, g, site)) {}
     else if (window >= granary.window && needGR && g.wood >= granary.wood && (site = placeBy(S, g, 'granary'))) beginSite(S, g, site);
-    else if (window >= workshop.window && needWS && g.wood >= workshop.wood && g.stone >= workshop.stone && (site = placeBy(S, g, 'workshop'))) beginSite(S, g, site);
+    else if (!lean0 && window >= workshop.window && needWS && g.wood >= workshop.wood && g.stone >= workshop.stone && (site = placeBy(S, g, 'workshop'))) beginSite(S, g, site);
     // Б3б: a water mill where the grain is plenty, a tavern where roads meet
     // Б6: a watchtower, a rampart, a hillfort, a lord's castle
     else if (buildingSeason !== 'frozen' && (site = fortSite(S, g, threat)) && beginSite(S, g, site)) {}
@@ -75,8 +76,15 @@ function jobs(S, g, chooseSite = true) {
   timberShortage(S, g, woodNeed);
   const herdSize = livestockHeads(g);
   const pigWatch = season === 3 && g.pigRange && n >= 9 && grazingNeed(g) > 0 ? 2 : 1;
+  const harvesting = g.fields.length && inHarvest(S.tick);
+  const siteKind = g.site?.kind;
+  const canBuild = g.site && buildAllowed(S, g, g.site, buildingSeason) &&
+    (!harvesting || urgentBuild(S, g, g.site)) &&
+    (!lean || wellCrew || siteKind === 'field' || siteKind === 'clear' || (siteKind === 'house' && houseCount < wantH * 0.67));
+  const workshopCrew = siteKind === 'workshop';
+  const crew = workshopCrew ? (n >= 8 ? 3 : 2) : 1;
   const quota = {
-    build: g.site && buildAllowed(S, g, g.site, buildingSeason) ? (lean && !wellCrew && g.site.kind !== 'field' && g.site.kind !== 'clear' && !(g.site.kind === 'house' && livingHouses(g).length < wantH * 0.67) ? 0 : Math.max(1, Math.round(n * 0.2))) : 0,
+    build: canBuild ? Math.max(crew, Math.round(n * 0.2)) : 0,
     wood: fuelCrew + timberCrew,
     stone: stoneNeed ? Math.max(1, Math.round(n * 0.12)) : 0,
     craft: lean ? 0 : (g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n * 1.2) || (n >= 5 && ((g.wool >= 1 || (g.goats || 0) >= 4) && (g.cloth || 0) < n * 0.6)) ? Math.max(1, Math.round(n * 0.1)) : 0,
@@ -90,7 +98,9 @@ function jobs(S, g, chooseSite = true) {
   };
   const free = new Set(pool);
   // A well can repay its crew by freeing water carriers. Keep its crew on the job in a lean village.
-  const priorities = wellCrew ? ['water', 'guard', 'build', 'pray', 'herd', 'fish', 'craft', 'stone', 'farm', 'wood']
+  const priorities = harvesting ? ['water', 'guard', 'build', 'herd', 'farm', 'fish', 'pray', 'craft', 'stone', 'wood']
+    : wellCrew ? ['water', 'guard', 'build', 'pray', 'herd', 'fish', 'craft', 'stone', 'farm', 'wood']
+    : workshopCrew ? ['water', 'guard', 'herd', 'build', 'pray', 'fish', 'farm', 'craft', 'stone', 'wood']
     : season === 3 ? ['water', 'pray', 'guard', 'herd', 'fish', 'build', 'farm', 'craft', 'stone', 'wood']
     : ['water', 'pray', 'guard', 'herd', 'fish', 'hay', 'craft', 'build', 'stone', 'farm', 'wood'];
   if (wellCrew && quota.hay) priorities.splice(priorities.indexOf('farm'), 0, 'hay');
