@@ -172,7 +172,7 @@ function finishSite(S, g) {
     const first = ok && !S.firstWell; if (ok) S.firstWell = true;
     log(S, 'well', ok ? (first ? `Первый колодец в мире: «${g.name}» копает свой колодец` : `«${g.name}» копает колодец`) : `«${g.name}» копает колодец, но до воды не докапывается`, st.x, st.y, g.hue, { first, why: sent([`до воды ${Math.round(g.wd || 0)} шагов: каждый день ${g.wNeed || 0} ${pl(g.wNeed || 0, 'человек', 'человека', 'человек')} только носят воду`, ok ? 'теперь вода прямо в деревне, и руки освобождаются для полей' : 'здесь глубоко до воды: в низине у реки копать легче', ok && wellOk(S, st.x, st.y) < 0.9 ? 'колодец неглубокий и в засуху может пересохнуть' : '']), gs: [g.id] });
   } else if (st.kind === 'repair') {
-    const hh = g.houses[st.idx]; if (hh) { hh.ruined = false; yardRepaired(S, hh); }
+    const hh = g.houses[st.idx]; if (hh) { hh.ruined = false; yardRepaired(S, hh, g); }
   } else if (st.kind === 'granary') {
     addBuilding(S, g, st);
     const first = !S.firstGranary; S.firstGranary = true;
