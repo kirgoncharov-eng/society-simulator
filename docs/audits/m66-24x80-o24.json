@@ -1,0 +1,1306 @@
+{
+  "model": "m66",
+  "date": "2026-12-06",
+  "islands": 24,
+  "years": 80,
+  "offset": 24,
+  "deaths": {
+    "war": 7,
+    "waterSea": 3.7,
+    "river": 1,
+    "sea": 2.8,
+    "hunger": 0.1,
+    "oldAgeSickness": 68.1
+  },
+  "minPop": 59,
+  "water": {
+    "river": {
+      "ford": 33,
+      "flood": 0,
+      "ice": 33,
+      "thinIce": 0,
+      "loaded": 45,
+      "atNight": 0,
+      "riverFish": 0,
+      "byActivity": {
+        "wood": 11,
+        "guard": 7,
+        "farm": 7,
+        "gather": 32,
+        "relocation": 1,
+        "digOre": 1,
+        "caravan": 2,
+        "firePots": 1,
+        "herd": 1,
+        "build": 1,
+        "water": 2
+      },
+      "unknown": 0
+    },
+    "sea": {
+      "seaVoyages": 2290347,
+      "lostBoats": 106,
+      "deaths": 191
+    }
+  },
+  "harvest": {
+    "villagerDays": 6770686,
+    "farmDays": 3276680,
+    "buildDays": 7265,
+    "ordinaryBuildDays": 0,
+    "farmShare": 48.4
+  },
+  "feedRites": 28.6,
+  "familyInStory": 100,
+  "daughterWeddings": 100,
+  "faithSchisms": 2,
+  "warsHostileFaith": 3,
+  "warsOpenFaith": 2.8,
+  "heroCults": 1.5,
+  "unbelievers": 24.4,
+  "priestRuleFanatic": 29.4,
+  "priestRuleWarm": 6.5,
+  "yardKinds": {
+    "hut": 2.1,
+    "house": 73.8,
+    "long": 17.9,
+    "hall": 6.2
+  },
+  "yardRebuilt": 33.2,
+  "yardInParent": 2.1,
+  "inns": 5.2,
+  "innGuests": 1612.9,
+  "baths": 13,
+  "things": 9.3,
+  "fairsHeld": 168.9,
+  "fairMarriages": 25.7,
+  "temples": 0.8,
+  "sketes": 0.1,
+  "monasteries": 0.1,
+  "chapels": 3.7,
+  "hostels": 2.4,
+  "vowed": 12,
+  "coppice": 177.7,
+  "coppiceFuel": 19060.5,
+  "orchards": 43.5,
+  "hedges": 68.9,
+  "fuelShortMonths": 3939,
+  "captives": 2.2,
+  "ransomed": 0.6,
+  "thralls": 1.4,
+  "smithOwn": 8.5,
+  "ironTrades": 482.6,
+  "saltTrades": 399.8,
+  "potTrades": 540.9,
+  "ironDeps": 5,
+  "overseasShips": 1.3,
+  "saltRoads": 0.9,
+  "towers": 5.1,
+  "hillforts": 1.3,
+  "castles": 0.5,
+  "castlesStormed": 0.2,
+  "roads": 30.6,
+  "roadsNamed": 14.8,
+  "robberies": 3.8,
+  "corvee": 19.4,
+  "mills": 2.4,
+  "millsLord": 1.2,
+  "taverns": 8.5,
+  "drunkards": 9.4,
+  "meadFeasts": 334.3,
+  "cutRights": 37.7,
+  "cleared": 28.2,
+  "slashBurn": 12.9,
+  "forestFires": 0.6,
+  "banCommon": 5.8,
+  "banLord": 11.6,
+  "poach": 92.6,
+  "leftForWood": 9,
+  "plans": {
+    "hamlets": 10,
+    "cluster": 19,
+    "ring": 18.1,
+    "street": 29.5,
+    "shore": 23.3
+  },
+  "planChanges": 5.5,
+  "kinDist": 50,
+  "blindDist": 86,
+  "herdOwners": 5.3,
+  "herdTop10": 95.3,
+  "cattleRaids": 4.2,
+  "herdLoans": 3,
+  "beerBrews": 844.5,
+  "brawls": 116.8,
+  "brawlKills": 4.5,
+  "brewhouses": 9.1,
+  "peoplesPerIsland": 2.5,
+  "endogamy": 68.1,
+  "endogamyChance": 57.1,
+  "mythsPerIsland": 47,
+  "mythVersions": 5.9,
+  "mythWithDiff": 100,
+  "placesPerIsland": 49.9,
+  "grudgeAfterBattle": 44.9,
+  "namedFor": 78.3,
+  "buildingDays": {
+    "well": {
+      "days": 8,
+      "count": 520
+    },
+    "granary": {
+      "days": 19,
+      "count": 386
+    },
+    "workshop": {
+      "days": 13,
+      "count": 338
+    },
+    "bridge": {
+      "days": 33,
+      "count": 82
+    }
+  },
+  "buildingLife": {
+    "secondWells": 155,
+    "publicRepairs": 3291,
+    "publicRuins": 665
+  },
+  "timedEvents": 86.1,
+  "busiestDay": 17.4,
+  "pregnancy": 270,
+  "houseDays": 71,
+  "campaignDays": 21,
+  "forest": {
+    "maturePct": [
+      26.04,
+      4.9,
+      0.08
+    ],
+    "distanceKm": 2.25,
+    "fuelShortVillageMonths": 94541,
+    "cutCells": 8535,
+    "fuelHarvestPct": 84.7,
+    "wattleHomes": 270,
+    "timberGone": [
+      [
+        218813,
+        11
+      ],
+      [
+        266327,
+        27
+      ],
+      [
+        274246,
+        64
+      ],
+      [
+        282165,
+        59
+      ],
+      [
+        290084,
+        63
+      ],
+      [
+        305922,
+        59
+      ],
+      [
+        313841,
+        25
+      ],
+      [
+        321760,
+        53
+      ],
+      [
+        337598,
+        43
+      ],
+      [
+        361355,
+        31
+      ],
+      [
+        369274,
+        5
+      ]
+    ]
+  },
+  "crafts": {
+    "buildMean": {
+      "kiln": 13.8,
+      "charcoal": 11.8,
+      "bloomery": 11.6,
+      "smithy": 11.3,
+      "saltern": 11.1
+    },
+    "ironTotal": 8576,
+    "saltTotal": 79802,
+    "ironProduction": 24,
+    "ironIslands": 24,
+    "saltProduction": 24,
+    "saltIslands": 24,
+    "villagesWithIronTools": 170,
+    "villages": 210,
+    "forest": {
+      "iron": [
+        18.99,
+        2.96
+      ],
+      "other": [
+        12.39,
+        1.72
+      ]
+    },
+    "charcoalFelled": 225,
+    "winterFoodSaved": 38499.3,
+    "extinctIslands": 0,
+    "islands": [
+      {
+        "seed": 195056,
+        "extinctionDays": 0,
+        "oreDeposits": 11,
+        "saltSources": 33,
+        "exhausted": 3,
+        "built": {
+          "kiln": 12,
+          "charcoal": 12,
+          "bloomery": 12,
+          "smithy": 12,
+          "saltern": 9
+        },
+        "standing": {
+          "kiln": 7,
+          "charcoal": 7,
+          "bloomery": 7,
+          "smithy": 7,
+          "saltern": 5
+        },
+        "iron": 398,
+        "salt": 1442,
+        "ironTools": 666,
+        "pots": 1296,
+        "charcoalFelled": 7,
+        "winterFoodSaved": 600.2,
+        "villages": 7,
+        "villagesWithIronTools": 7,
+        "forest": {
+          "iron": {
+            "cells": 856,
+            "before": 12300,
+            "after": 3035.9138267404114
+          },
+          "other": {
+            "cells": 0,
+            "before": 0,
+            "after": 0
+          }
+        }
+      },
+      {
+        "seed": 202975,
+        "extinctionDays": 0,
+        "oreDeposits": 11,
+        "saltSources": 33,
+        "exhausted": 0,
+        "built": {
+          "kiln": 10,
+          "charcoal": 6,
+          "bloomery": 7,
+          "smithy": 7,
+          "saltern": 11
+        },
+        "standing": {
+          "kiln": 5,
+          "charcoal": 4,
+          "bloomery": 4,
+          "smithy": 4,
+          "saltern": 5
+        },
+        "iron": 8,
+        "salt": 140,
+        "ironTools": 8,
+        "pots": 176,
+        "charcoalFelled": 0,
+        "winterFoodSaved": 65.4,
+        "villages": 6,
+        "villagesWithIronTools": 1,
+        "forest": {
+          "iron": {
+            "cells": 271,
+            "before": 0,
+            "after": 165.36711698446985
+          },
+          "other": {
+            "cells": 438,
+            "before": 0,
+            "after": 106.41181653359992
+          }
+        }
+      },
+      {
+        "seed": 210894,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 0,
+        "built": {
+          "kiln": 13,
+          "charcoal": 10,
+          "bloomery": 9,
+          "smithy": 9,
+          "saltern": 12
+        },
+        "standing": {
+          "kiln": 5,
+          "charcoal": 5,
+          "bloomery": 5,
+          "smithy": 5,
+          "saltern": 4
+        },
+        "iron": 348,
+        "salt": 4812,
+        "ironTools": 498,
+        "pots": 1128,
+        "charcoalFelled": 9,
+        "winterFoodSaved": 2036.4,
+        "villages": 6,
+        "villagesWithIronTools": 6,
+        "forest": {
+          "iron": {
+            "cells": 632,
+            "before": 9780,
+            "after": 1123.1014058029987
+          },
+          "other": {
+            "cells": 90,
+            "before": 300,
+            "after": 3.1500000000000017
+          }
+        }
+      },
+      {
+        "seed": 218813,
+        "extinctionDays": 0,
+        "oreDeposits": 8,
+        "saltSources": 33,
+        "exhausted": 2,
+        "built": {
+          "kiln": 13,
+          "charcoal": 9,
+          "bloomery": 9,
+          "smithy": 9,
+          "saltern": 7
+        },
+        "standing": {
+          "kiln": 7,
+          "charcoal": 6,
+          "bloomery": 6,
+          "smithy": 6,
+          "saltern": 5
+        },
+        "iron": 184,
+        "salt": 240,
+        "ironTools": 328,
+        "pots": 864,
+        "charcoalFelled": 3,
+        "winterFoodSaved": 146.2,
+        "villages": 8,
+        "villagesWithIronTools": 6,
+        "forest": {
+          "iron": {
+            "cells": 524,
+            "before": 1860,
+            "after": 767.701550660738
+          },
+          "other": {
+            "cells": 339,
+            "before": 660,
+            "after": 179.36307999999983
+          }
+        }
+      },
+      {
+        "seed": 226732,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 5,
+        "built": {
+          "kiln": 15,
+          "charcoal": 15,
+          "bloomery": 15,
+          "smithy": 15,
+          "saltern": 10
+        },
+        "standing": {
+          "kiln": 8,
+          "charcoal": 8,
+          "bloomery": 8,
+          "smithy": 8,
+          "saltern": 6
+        },
+        "iron": 448,
+        "salt": 5768,
+        "ironTools": 662,
+        "pots": 1764,
+        "charcoalFelled": 10,
+        "winterFoodSaved": 2045.4,
+        "villages": 11,
+        "villagesWithIronTools": 10,
+        "forest": {
+          "iron": {
+            "cells": 1096,
+            "before": 30600,
+            "after": 4093.0021409926735
+          },
+          "other": {
+            "cells": 289,
+            "before": 3900,
+            "after": 495.3673099546943
+          }
+        }
+      },
+      {
+        "seed": 234651,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 4,
+        "built": {
+          "kiln": 18,
+          "charcoal": 17,
+          "bloomery": 16,
+          "smithy": 15,
+          "saltern": 13
+        },
+        "standing": {
+          "kiln": 9,
+          "charcoal": 9,
+          "bloomery": 9,
+          "smithy": 8,
+          "saltern": 6
+        },
+        "iron": 594,
+        "salt": 5512,
+        "ironTools": 808,
+        "pots": 1876,
+        "charcoalFelled": 18,
+        "winterFoodSaved": 2573.2,
+        "villages": 11,
+        "villagesWithIronTools": 11,
+        "forest": {
+          "iron": {
+            "cells": 1151,
+            "before": 39720,
+            "after": 5020.6429602332955
+          },
+          "other": {
+            "cells": 307,
+            "before": 6360,
+            "after": 742.0633910692507
+          }
+        }
+      },
+      {
+        "seed": 242570,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 3,
+        "built": {
+          "kiln": 15,
+          "charcoal": 16,
+          "bloomery": 16,
+          "smithy": 16,
+          "saltern": 14
+        },
+        "standing": {
+          "kiln": 10,
+          "charcoal": 11,
+          "bloomery": 11,
+          "smithy": 11,
+          "saltern": 10
+        },
+        "iron": 486,
+        "salt": 6594,
+        "ironTools": 686,
+        "pots": 1548,
+        "charcoalFelled": 16,
+        "winterFoodSaved": 2492.6,
+        "villages": 11,
+        "villagesWithIronTools": 10,
+        "forest": {
+          "iron": {
+            "cells": 1278,
+            "before": 33960,
+            "after": 4733.203879884318
+          },
+          "other": {
+            "cells": 89,
+            "before": 1080,
+            "after": 213.18009199999977
+          }
+        }
+      },
+      {
+        "seed": 250489,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 3,
+        "built": {
+          "kiln": 13,
+          "charcoal": 12,
+          "bloomery": 12,
+          "smithy": 12,
+          "saltern": 6
+        },
+        "standing": {
+          "kiln": 7,
+          "charcoal": 7,
+          "bloomery": 7,
+          "smithy": 7,
+          "saltern": 4
+        },
+        "iron": 662,
+        "salt": 5542,
+        "ironTools": 948,
+        "pots": 1964,
+        "charcoalFelled": 19,
+        "winterFoodSaved": 3307,
+        "villages": 7,
+        "villagesWithIronTools": 7,
+        "forest": {
+          "iron": {
+            "cells": 987,
+            "before": 29040,
+            "after": 4575.14463487865
+          },
+          "other": {
+            "cells": 0,
+            "before": 0,
+            "after": 0
+          }
+        }
+      },
+      {
+        "seed": 258408,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 1,
+        "built": {
+          "kiln": 19,
+          "charcoal": 16,
+          "bloomery": 16,
+          "smithy": 15,
+          "saltern": 15
+        },
+        "standing": {
+          "kiln": 11,
+          "charcoal": 11,
+          "bloomery": 11,
+          "smithy": 10,
+          "saltern": 9
+        },
+        "iron": 388,
+        "salt": 4016,
+        "ironTools": 626,
+        "pots": 1284,
+        "charcoalFelled": 11,
+        "winterFoodSaved": 2565.9,
+        "villages": 12,
+        "villagesWithIronTools": 12,
+        "forest": {
+          "iron": {
+            "cells": 1085,
+            "before": 16440,
+            "after": 3242.0691232609524
+          },
+          "other": {
+            "cells": 393,
+            "before": 5340,
+            "after": 748.7537002440231
+          }
+        }
+      },
+      {
+        "seed": 266327,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 1,
+        "built": {
+          "kiln": 15,
+          "charcoal": 11,
+          "bloomery": 11,
+          "smithy": 11,
+          "saltern": 8
+        },
+        "standing": {
+          "kiln": 9,
+          "charcoal": 8,
+          "bloomery": 8,
+          "smithy": 8,
+          "saltern": 5
+        },
+        "iron": 102,
+        "salt": 912,
+        "ironTools": 160,
+        "pots": 580,
+        "charcoalFelled": 3,
+        "winterFoodSaved": 647.4,
+        "villages": 10,
+        "villagesWithIronTools": 4,
+        "forest": {
+          "iron": {
+            "cells": 392,
+            "before": 3360,
+            "after": 514.0156806754094
+          },
+          "other": {
+            "cells": 918,
+            "before": 0,
+            "after": 140.67751300289981
+          }
+        }
+      },
+      {
+        "seed": 274246,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 30,
+        "exhausted": 2,
+        "built": {
+          "kiln": 10,
+          "charcoal": 9,
+          "bloomery": 9,
+          "smithy": 9,
+          "saltern": 9
+        },
+        "standing": {
+          "kiln": 4,
+          "charcoal": 4,
+          "bloomery": 4,
+          "smithy": 4,
+          "saltern": 3
+        },
+        "iron": 324,
+        "salt": 2910,
+        "ironTools": 424,
+        "pots": 1244,
+        "charcoalFelled": 16,
+        "winterFoodSaved": 1301.1,
+        "villages": 6,
+        "villagesWithIronTools": 5,
+        "forest": {
+          "iron": {
+            "cells": 556,
+            "before": 17520,
+            "after": 2183.777499662233
+          },
+          "other": {
+            "cells": 214,
+            "before": 9120,
+            "after": 1062.865122000009
+          }
+        }
+      },
+      {
+        "seed": 282165,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 33,
+        "exhausted": 7,
+        "built": {
+          "kiln": 18,
+          "charcoal": 17,
+          "bloomery": 16,
+          "smithy": 16,
+          "saltern": 16
+        },
+        "standing": {
+          "kiln": 9,
+          "charcoal": 9,
+          "bloomery": 9,
+          "smithy": 9,
+          "saltern": 9
+        },
+        "iron": 542,
+        "salt": 6348,
+        "ironTools": 722,
+        "pots": 2116,
+        "charcoalFelled": 11,
+        "winterFoodSaved": 2516.5,
+        "villages": 12,
+        "villagesWithIronTools": 11,
+        "forest": {
+          "iron": {
+            "cells": 1136,
+            "before": 20520,
+            "after": 3623.466439781166
+          },
+          "other": {
+            "cells": 316,
+            "before": 4140,
+            "after": 514.2016860449995
+          }
+        }
+      },
+      {
+        "seed": 290084,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 0,
+        "built": {
+          "kiln": 12,
+          "charcoal": 12,
+          "bloomery": 12,
+          "smithy": 10,
+          "saltern": 11
+        },
+        "standing": {
+          "kiln": 5,
+          "charcoal": 7,
+          "bloomery": 7,
+          "smithy": 5,
+          "saltern": 5
+        },
+        "iron": 294,
+        "salt": 1282,
+        "ironTools": 426,
+        "pots": 740,
+        "charcoalFelled": 9,
+        "winterFoodSaved": 563.4,
+        "villages": 7,
+        "villagesWithIronTools": 7,
+        "forest": {
+          "iron": {
+            "cells": 590,
+            "before": 240,
+            "after": 748.956672782805
+          },
+          "other": {
+            "cells": 225,
+            "before": 3720,
+            "after": 485.86890205502505
+          }
+        }
+      },
+      {
+        "seed": 298003,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 0,
+        "built": {
+          "kiln": 13,
+          "charcoal": 10,
+          "bloomery": 9,
+          "smithy": 9,
+          "saltern": 9
+        },
+        "standing": {
+          "kiln": 5,
+          "charcoal": 3,
+          "bloomery": 3,
+          "smithy": 3,
+          "saltern": 4
+        },
+        "iron": 298,
+        "salt": 3204,
+        "ironTools": 424,
+        "pots": 1016,
+        "charcoalFelled": 6,
+        "winterFoodSaved": 2615,
+        "villages": 8,
+        "villagesWithIronTools": 5,
+        "forest": {
+          "iron": {
+            "cells": 368,
+            "before": 10860,
+            "after": 1467.846500885989
+          },
+          "other": {
+            "cells": 596,
+            "before": 4320,
+            "after": 641.6940617854434
+          }
+        }
+      },
+      {
+        "seed": 305922,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 1,
+        "built": {
+          "kiln": 16,
+          "charcoal": 13,
+          "bloomery": 13,
+          "smithy": 13,
+          "saltern": 13
+        },
+        "standing": {
+          "kiln": 9,
+          "charcoal": 8,
+          "bloomery": 8,
+          "smithy": 8,
+          "saltern": 6
+        },
+        "iron": 402,
+        "salt": 3982,
+        "ironTools": 500,
+        "pots": 1228,
+        "charcoalFelled": 18,
+        "winterFoodSaved": 1882.4,
+        "villages": 9,
+        "villagesWithIronTools": 9,
+        "forest": {
+          "iron": {
+            "cells": 995,
+            "before": 23220,
+            "after": 2100.8041143405007
+          },
+          "other": {
+            "cells": 127,
+            "before": 2820,
+            "after": 16.8
+          }
+        }
+      },
+      {
+        "seed": 313841,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 0,
+        "built": {
+          "kiln": 11,
+          "charcoal": 7,
+          "bloomery": 7,
+          "smithy": 7,
+          "saltern": 10
+        },
+        "standing": {
+          "kiln": 5,
+          "charcoal": 5,
+          "bloomery": 5,
+          "smithy": 5,
+          "saltern": 4
+        },
+        "iron": 202,
+        "salt": 2018,
+        "ironTools": 324,
+        "pots": 688,
+        "charcoalFelled": 5,
+        "winterFoodSaved": 935.2,
+        "villages": 5,
+        "villagesWithIronTools": 5,
+        "forest": {
+          "iron": {
+            "cells": 708,
+            "before": 2640,
+            "after": 602.8089515223822
+          },
+          "other": {
+            "cells": 0,
+            "before": 0,
+            "after": 0
+          }
+        }
+      },
+      {
+        "seed": 321760,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 1,
+        "built": {
+          "kiln": 9,
+          "charcoal": 7,
+          "bloomery": 7,
+          "smithy": 7,
+          "saltern": 7
+        },
+        "standing": {
+          "kiln": 6,
+          "charcoal": 6,
+          "bloomery": 6,
+          "smithy": 6,
+          "saltern": 5
+        },
+        "iron": 248,
+        "salt": 2466,
+        "ironTools": 372,
+        "pots": 696,
+        "charcoalFelled": 6,
+        "winterFoodSaved": 1244.6,
+        "villages": 7,
+        "villagesWithIronTools": 7,
+        "forest": {
+          "iron": {
+            "cells": 803,
+            "before": 3000,
+            "after": 556.5603365723314
+          },
+          "other": {
+            "cells": 129,
+            "before": 0,
+            "after": 0
+          }
+        }
+      },
+      {
+        "seed": 329679,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 33,
+        "exhausted": 8,
+        "built": {
+          "kiln": 19,
+          "charcoal": 18,
+          "bloomery": 18,
+          "smithy": 18,
+          "saltern": 14
+        },
+        "standing": {
+          "kiln": 8,
+          "charcoal": 8,
+          "bloomery": 8,
+          "smithy": 8,
+          "saltern": 4
+        },
+        "iron": 976,
+        "salt": 4736,
+        "ironTools": 1576,
+        "pots": 1896,
+        "charcoalFelled": 17,
+        "winterFoodSaved": 2194.8,
+        "villages": 11,
+        "villagesWithIronTools": 8,
+        "forest": {
+          "iron": {
+            "cells": 991,
+            "before": 24240,
+            "after": 3055.551185845139
+          },
+          "other": {
+            "cells": 561,
+            "before": 18360,
+            "after": 1042.4357138124049
+          }
+        }
+      },
+      {
+        "seed": 337598,
+        "extinctionDays": 0,
+        "oreDeposits": 11,
+        "saltSources": 32,
+        "exhausted": 1,
+        "built": {
+          "kiln": 12,
+          "charcoal": 9,
+          "bloomery": 9,
+          "smithy": 8,
+          "saltern": 10
+        },
+        "standing": {
+          "kiln": 6,
+          "charcoal": 6,
+          "bloomery": 6,
+          "smithy": 5,
+          "saltern": 4
+        },
+        "iron": 262,
+        "salt": 2578,
+        "ironTools": 400,
+        "pots": 932,
+        "charcoalFelled": 5,
+        "winterFoodSaved": 877.8,
+        "villages": 7,
+        "villagesWithIronTools": 6,
+        "forest": {
+          "iron": {
+            "cells": 736,
+            "before": 11400,
+            "after": 1404.5397186437658
+          },
+          "other": {
+            "cells": 134,
+            "before": 1020,
+            "after": 193.7670080011699
+          }
+        }
+      },
+      {
+        "seed": 345517,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 4,
+        "built": {
+          "kiln": 14,
+          "charcoal": 13,
+          "bloomery": 13,
+          "smithy": 13,
+          "saltern": 12
+        },
+        "standing": {
+          "kiln": 7,
+          "charcoal": 8,
+          "bloomery": 8,
+          "smithy": 8,
+          "saltern": 7
+        },
+        "iron": 428,
+        "salt": 6536,
+        "ironTools": 600,
+        "pots": 1832,
+        "charcoalFelled": 16,
+        "winterFoodSaved": 3264.3,
+        "villages": 8,
+        "villagesWithIronTools": 8,
+        "forest": {
+          "iron": {
+            "cells": 1082,
+            "before": 30120,
+            "after": 4774.4744672124425
+          },
+          "other": {
+            "cells": 0,
+            "before": 0,
+            "after": 0
+          }
+        }
+      },
+      {
+        "seed": 353436,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 31,
+        "exhausted": 3,
+        "built": {
+          "kiln": 17,
+          "charcoal": 18,
+          "bloomery": 18,
+          "smithy": 17,
+          "saltern": 19
+        },
+        "standing": {
+          "kiln": 9,
+          "charcoal": 9,
+          "bloomery": 9,
+          "smithy": 9,
+          "saltern": 9
+        },
+        "iron": 468,
+        "salt": 5268,
+        "ironTools": 720,
+        "pots": 1748,
+        "charcoalFelled": 10,
+        "winterFoodSaved": 2369.9,
+        "villages": 10,
+        "villagesWithIronTools": 9,
+        "forest": {
+          "iron": {
+            "cells": 1049,
+            "before": 22740,
+            "after": 3941.7297501704397
+          },
+          "other": {
+            "cells": 89,
+            "before": 4140,
+            "after": 633.5135843339597
+          }
+        }
+      },
+      {
+        "seed": 361355,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 2,
+        "built": {
+          "kiln": 14,
+          "charcoal": 12,
+          "bloomery": 12,
+          "smithy": 12,
+          "saltern": 9
+        },
+        "standing": {
+          "kiln": 8,
+          "charcoal": 7,
+          "bloomery": 7,
+          "smithy": 7,
+          "saltern": 5
+        },
+        "iron": 234,
+        "salt": 1668,
+        "ironTools": 382,
+        "pots": 948,
+        "charcoalFelled": 5,
+        "winterFoodSaved": 1093.3,
+        "villages": 9,
+        "villagesWithIronTools": 9,
+        "forest": {
+          "iron": {
+            "cells": 750,
+            "before": 5340,
+            "after": 1308.283085995173
+          },
+          "other": {
+            "cells": 326,
+            "before": 2340,
+            "after": 641.347950185477
+          }
+        }
+      },
+      {
+        "seed": 369274,
+        "extinctionDays": 0,
+        "oreDeposits": 2,
+        "saltSources": 32,
+        "exhausted": 0,
+        "built": {
+          "kiln": 16,
+          "charcoal": 5,
+          "bloomery": 5,
+          "smithy": 4,
+          "saltern": 14
+        },
+        "standing": {
+          "kiln": 8,
+          "charcoal": 4,
+          "bloomery": 4,
+          "smithy": 3,
+          "saltern": 9
+        },
+        "iron": 18,
+        "salt": 616,
+        "ironTools": 30,
+        "pots": 384,
+        "charcoalFelled": 1,
+        "winterFoodSaved": 449.8,
+        "villages": 14,
+        "villagesWithIronTools": 0,
+        "forest": {
+          "iron": {
+            "cells": 317,
+            "before": 0,
+            "after": 977.0310897319988
+          },
+          "other": {
+            "cells": 1207,
+            "before": 5040,
+            "after": 2824.809250225092
+          }
+        }
+      },
+      {
+        "seed": 377193,
+        "extinctionDays": 0,
+        "oreDeposits": 8,
+        "saltSources": 33,
+        "exhausted": 3,
+        "built": {
+          "kiln": 8,
+          "charcoal": 9,
+          "bloomery": 8,
+          "smithy": 8,
+          "saltern": 9
+        },
+        "standing": {
+          "kiln": 4,
+          "charcoal": 4,
+          "bloomery": 4,
+          "smithy": 4,
+          "saltern": 4
+        },
+        "iron": 262,
+        "salt": 1212,
+        "ironTools": 430,
+        "pots": 740,
+        "charcoalFelled": 4,
+        "winterFoodSaved": 711.5,
+        "villages": 8,
+        "villagesWithIronTools": 7,
+        "forest": {
+          "iron": {
+            "cells": 461,
+            "before": 8400,
+            "after": 1750.6373537819047
+          },
+          "other": {
+            "cells": 517,
+            "before": 17820,
+            "after": 1871.785342400873
+          }
+        }
+      }
+    ]
+  },
+  "livestock": {
+    "standing": {
+      "goat": 2757.3,
+      "sheep": 340.4,
+      "cow": 6.8,
+      "pig": 2682.1
+    },
+    "villages": {
+      "goat": 133,
+      "sheep": 33,
+      "cow": 2,
+      "pig": 58
+    },
+    "made": {
+      "mown": 249744.4,
+      "hay": 196563.3,
+      "fed": 129085.7,
+      "spoiled": 63114,
+      "milk": 86367.1,
+      "wool": 18512.6,
+      "meat": 762902.7,
+      "cull": 96832.5,
+      "cullEvents": 2642,
+      "winter": 4833.9,
+      "winterEvents": 1328,
+      "haybarn": 193,
+      "shepherdHut": 198
+    },
+    "arrivals": {
+      "sheep": 219,
+      "cow": 68,
+      "pig": 220
+    },
+    "offspring": {
+      "goat": 19541.7,
+      "sheep": 7244,
+      "cow": 326.3,
+      "pig": 95228.9
+    }
+  },
+  "childMortality": 0.42,
+  "medianVillage": 20,
+  "housesPerFamily": 0.89,
+  "bondsPerAdult": 2.8,
+  "arcsOver40": 44,
+  "dramaRepeats": 37,
+  "hereditary": 56.1,
+  "assembly": 16,
+  "overlord": 19.3,
+  "lawsAuthor": 83.7,
+  "lawsOpponent": 74.8,
+  "lawsCause": 85.6,
+  "politicalOver30": 34.7,
+  "dependants": 21.4,
+  "characterChanged": 31.1,
+  "driftPer40": 0.14,
+  "workNear": 8.2,
+  "workFar": 6.2
+}
