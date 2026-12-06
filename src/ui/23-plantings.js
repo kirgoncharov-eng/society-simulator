@@ -54,43 +54,42 @@ function buildPlantings3D(kit, W0, season, P, lod = 2) {
     const pv = SIM.plantingsView(W0, g);
     if (!pv) continue;
 
-    // 1. Coppice plots: at high overview (lod === 0) use compact 2-instance canopy; close-up shows full fenced stools & shoots
+    // 1. Coppice plots: at high overview (lod === 0) use organic low foliage tuft (no wooden slab); close-up shows slender wattle hurdles & stools
     for (const k of pv.coppice || []) {
       const cx = k.x, cz = k.y, half = 9.0;
       const freshCut = (W0.tick - k.cut) < 360;
       const frac = Math.max(0, Math.min(1, (k.stock || 0) / 40));
       if (lod === 0) {
         const cy = gh(cx, cz);
-        woodBox.add(cx, cy + 0.6, cz, 16.5, 1.2, 16.5, 0, P.fence);
-        if (!freshCut && (!winter || frac > 0.35)) {
-          const shH = 3.2 + frac * 6.5;
-          foliage.add(cx, cy + shH * 0.7, cz, 11.5, shH * 0.65, 11.5, 0, frac >= 0.3 ? shootCol : youngLeafCol);
+        if (!freshCut && (!winter || frac > 0.45)) {
+          const shH = 2.8 + frac * 5.2;
+          foliage.add(cx, cy + shH * 0.55, cz, 10.8, shH * 0.55, 10.8, 0, frac >= 0.3 ? shootCol : youngLeafCol);
         }
         continue;
       }
-      // Wattle fence around managed coppice cell
-      woodBox.add(cx, gh(cx, cz - half) + 0.9, cz - half, 18.2, 1.8, 0.45, 0, P.fence);
-      woodBox.add(cx, gh(cx, cz + half) + 0.9, cz + half, 18.2, 1.8, 0.45, 0, P.fence);
-      woodBox.add(cx - half, gh(cx - half, cz) + 0.9, cz, 0.45, 1.8, 18.2, 0, P.fence);
-      woodBox.add(cx + half, gh(cx + half, cz) + 0.9, cz, 0.45, 1.8, 18.2, 0, P.fence);
+      // Slender early-medieval wattle hurdle around managed coppice cell (data-backed enclosure)
+      woodBox.add(cx, gh(cx, cz - half) + 0.45, cz - half, 18.0, 0.9, 0.24, 0, P.fence);
+      woodBox.add(cx, gh(cx, cz + half) + 0.45, cz + half, 18.0, 0.9, 0.24, 0, P.fence);
+      woodBox.add(cx - half, gh(cx - half, cz) + 0.45, cz, 0.24, 0.9, 18.0, 0, P.fence);
+      woodBox.add(cx + half, gh(cx + half, cz) + 0.45, cz, 0.24, 0.9, 18.0, 0, P.fence);
       for (const sx of [-half, half]) for (const sz of [-half, half]) {
-        woodCyl.add(cx + sx, gh(cx + sx, cz + sz) + 1.3, cz + sz, 0.85, 2.6, 0.85, 0, P.fence);
+        woodCyl.add(cx + sx, gh(cx + sx, cz + sz) + 0.72, cz + sz, 0.42, 1.45, 0.42, 0, P.palisade);
       }
 
       // Neat 2x2 rows of stools («пни-головы») with shoots growing by stock
       for (const r of [-1, 1]) for (const c0 of [-1, 1]) {
         const sx = cx + c0 * 4.4, sz = cz + r * 4.4, sy = gh(sx, sz);
-        woodCyl.add(sx, sy + 0.85, sz, 1.8, 1.7, 1.8, 0, barkCol);
+        woodCyl.add(sx, sy + 0.7, sz, 1.45, 1.4, 1.45, 0, barkCol);
         if (freshCut) {
-          if (!winter && r === c0) foliage.add(sx, sy + 2.0, sz, 1.6, 1.2, 1.6, r + c0, youngLeafCol);
+          if (!winter && r === c0) foliage.add(sx, sy + 1.8, sz, 1.5, 1.1, 1.5, r + c0, youngLeafCol);
         } else {
           const tall = (k.stock || 0) >= 12;
-          const shH = 2.2 + frac * 8.6;
-          woodCyl.add(sx - 0.38, sy + 1.4 + shH * 0.5, sz - 0.25, tall ? 0.56 : 0.4, shH, tall ? 0.56 : 0.4, 0, poleCol, 0.06, -0.05);
-          woodCyl.add(sx + 0.38, sy + 1.4 + shH * 0.46, sz + 0.25, tall ? 0.52 : 0.38, shH * 0.92, tall ? 0.52 : 0.38, 0, poleCol, -0.05, 0.06);
-          if (!winter || tall) {
-            const cr = (tall ? 3.2 : 2.1) + frac * 1.8;
-            foliage.add(sx, sy + 1.5 + shH * 0.88, sz, cr, cr * 0.82, cr, (r * 3 + c0) * 0.7, tall ? shootCol : youngLeafCol);
+          const shH = 2.0 + frac * 7.8;
+          woodCyl.add(sx - 0.35, sy + 1.2 + shH * 0.5, sz - 0.22, tall ? 0.48 : 0.34, shH, tall ? 0.48 : 0.34, 0, poleCol, 0.06, -0.05);
+          woodCyl.add(sx + 0.35, sy + 1.2 + shH * 0.46, sz + 0.22, tall ? 0.44 : 0.32, shH * 0.92, tall ? 0.44 : 0.32, 0, poleCol, -0.05, 0.06);
+          if (!winter) {
+            const cr = (tall ? 3.2 : 2.1) + frac * 1.6;
+            foliage.add(sx, sy + 1.4 + shH * 0.85, sz, cr, cr * 0.78, cr, (r * 3 + c0) * 0.7, tall ? shootCol : youngLeafCol);
           }
         }
       }
