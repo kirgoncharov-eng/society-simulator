@@ -60,6 +60,17 @@ function yardHouse(v) {
   const builtYr = y.built !== undefined ? `, с г.${Math.floor(y.built / 360)}` : '';
   const byTxt = y.builder ? `; поставил ${esc(y.builder)}` : '';
   out.push(`${genNum === 1 ? 'Первый дом на дворе' : `${genNum}-й дом на этом дворе`}${builtYr}${byTxt}`);
+  if (y.roof && y.roof.word) {
+    const r = y.roof, hist = r.history || [], last = hist[hist.length - 1];
+    const sinceYr = r.since !== undefined ? `с г.${Math.floor(r.since / 360)}` : '';
+    const why = last && last.whyWord ? last.whyWord : '';
+    const tail = [sinceYr, why].filter(Boolean).join(' — ');
+    out.push(`Крыша: ${esc(r.word)}${tail ? ` (${esc(tail)})` : ''}`);
+    if (hist.length > 1) {
+      const steps = hist.map(h => `г.${Math.floor(h.t / 360)} ${esc(h.atWord || 'крыша')} — ${esc(h.word)}${h.whyWord ? ` (${esc(h.whyWord)})` : ''}`);
+      out.push(`История крыши: ${steps.join('; ')}`);
+    }
+  }
   if (y.rot) out.push('<b style="color:var(--red)">Дом прогнил</b> — пора на перестройку');
   else if (y.worn) out.push('Дом обветшал — скоро понадобится починка');
   if (y.ext) out.push(`Пристроено: ${y.ext} ${y.ext === 1 ? 'прируб' : 'прируба'}`);
