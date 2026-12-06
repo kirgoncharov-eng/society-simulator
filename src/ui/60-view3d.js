@@ -826,7 +826,7 @@ function render3D(now) {
     setInst3(V3.bodies, i, d.x, y + 2.9 * s + bob, d.y, s, s, s, yaw, 0, sway);
     setInst3(V3.heads, i, d.x, y + 6.9 * s + bob * 1.05, d.y, s, s, s, yaw, 0, sway * 0.5);
     const gHue = g && g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : (g ? g.hue : 0);
-    const col = g ? hsl3(gHue, a.war ? -10 : 0) : hexOf(rgba(C.muted, 1)).clone();
+    const col = a.thrall ? new THREE.Color(0x767b82) : a.captive ? new THREE.Color(0x6e5c52) : g ? hsl3(gHue, a.war ? -10 : 0) : hexOf(rgba(C.muted, 1)).clone();
     V3.bodies.setColorAt(i, col);
     V3.heads.setColorAt(i, a.war ? hexOf(C.red).clone() : col.clone().lerp(new THREE.Color(0xf0d2b0), 0.35));
     if (a.id === sel) {
