@@ -30,6 +30,7 @@ assert.deepEqual(trips[0].launch, trips[1].launch);
 assert.equal(trips[0].launch.pier, pier.id);
 assert.notEqual(trips[0].sector, trips[1].sector);
 assert.ok(trips.every(t => t.crew.length >= 1 && t.crew.length <= 2));
+assert.ok(trips.some(t => t.crew.length === 2));
 const crew = trips.flatMap(t => t.crew);
 assert.equal(new Set(crew).size, crew.length);
 assert.ok(trips.every((t, i) => t.boat === beachTrips[i].boat));

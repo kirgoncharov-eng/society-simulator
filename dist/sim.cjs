@@ -1925,6 +1925,15 @@ function houseSpot(S, g) {
   }
   return placeBy(S, g, 'house');
 }
+// A strip is worked for years. It needs an approach that survives the spring flood.
+function fieldAccess(S, homeCell, plotCell) {
+  if (!S.river) {
+    const land = comps(S);
+    return !!land[homeCell] && land[homeCell] === land[plotCell];
+  }
+  const path = getPath(S, homeCell, plotCell);
+  return path && path.every(c => S.ter[c] !== 'w' || S.bridge[c]);
+}
 function fieldSpot(S, g) {
   const layout = villageLayout(S, g);
   const hc = cellAt(g.home.x, g.home.y), ci = hc % N, cj = Math.floor(hc / N);
@@ -1941,7 +1950,6 @@ function fieldSpot(S, g) {
     if (g.houses.some(h => Math.abs(h.x - x) < 16 && Math.abs(h.y - y) < 16)
       || g.builds.some(p => pointBuilding(p) && p.state !== 'ruin' && dist(p, { x, y }) < 17)) continue;
     if (g.fortifications?.some(w => w.segments.some(({ a, b }) => distanceToSegment({ x, y }, a, b) < 10))) continue;
-    if (!reach(S, g.home.x, g.home.y, x, y)) continue;
     const sx = Math.cos(strip.angle), sy = Math.sin(strip.angle);
     let adj = 0;
     for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -1949,7 +1957,7 @@ function fieldSpot(S, g) {
       adj += 0.12 + 0.45 * Math.abs(ox * sx + oy * sy);
     }
     const fert = t === 'r' ? 1 : 0.6, v = fert * 2 - d / 110 + adj + strip.fit - (S.road[c] ? 1 : 0);
-    if (v > bv) { bv = v; best = { kind: 'field', x, y, c, fert, prog: 0, need: 40, strip: { angle: strip.angle, width: 7, length: 17, yard: strip.yard, plan: layout.type } }; }
+    if (v > bv && fieldAccess(S, hc, c)) { bv = v; best = { kind: 'field', x, y, c, fert, prog: 0, need: 40, strip: { angle: strip.angle, width: 7, length: 17, yard: strip.yard, plan: layout.type } }; }
   }
   if (best) { forestLand(S, best.c, FOREST.open); S.occ[best.c] = g.id; if (S.own) S.own[best.c] = g.id; best.owner = g.land === 'private' ? g.leader : null; }
   return best;
@@ -2463,7 +2471,7 @@ const BUILD_KINDS = {
   barn: { fp: [7, 6], wood: 3, need: 25, word: 'хлев', life: 30, owners: ['family'], place: ['yard', 'downwind'] },
   brew: { fp: [7, 6], wood: 3, need: 30, word: 'пивоварня', owners: ['family'], place: ['yard'] },
   fence: { fp: [8, 2], wood: 1, need: 10, word: 'плетень', life: 12, owners: ['family'], place: ['yard', 'edge'] },
-  workshop: { fp: [18, 13], wood: 4, stone: 4, need: 17, window: 40, life: 35, word: 'мастерская', phases: TIMBER_SHED, repair: PUBLIC_MEND, owners: ['community'], place: ['road'], auditDays: [14, 45] },
+  workshop: { fp: [18, 13], wood: 4, stone: 4, need: 23, window: 40, life: 35, word: 'мастерская', phases: TIMBER_SHED, repair: PUBLIC_MEND, owners: ['community'], place: ['road'], auditDays: [14, 45] },
   granary: { fp: [10, 10], wood: 8, need: 16, window: 29, life: 35, word: 'амбар', phases: [['ground', 0.22], ['frame', 0.70], ['roof', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['center', 'road'], auditDays: [14, 30] },
   shrine: { fp: [10, 10], wood: 8, need: 60, life: 40, word: 'святилище', phases: TIMBER_SHED, repair: PUBLIC_MEND, owners: ['community', 'faith'], place: ['center', 'road'] },
   well: { fp: [9, 9], wood: 4, need: 9, deepNeed: 16, window: 32, life: 30, word: 'колодец', phases: [['dig', 0.68], ['lining', 0.92], ['finish', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['center', 'road'], auditDays: [7, 30] },
@@ -9345,10 +9353,9 @@ function clearSpot(S, g) {
     const { x, y } = cellXY(c), d = Math.hypot(x - g.home.x, y - g.home.y);
     if (d < 48 || d > 190 || riverDist(S, x, y) < 28 || onMonument(S, x, y) || dreadAt(S, x, y, 40) || !streetClear(g, { x, y }, 10)) continue;
     if (g.houses.some(h => Math.abs(h.x - x) < 16 && Math.abs(h.y - y) < 16)) continue;
-    if (!reach(S, g.home.x, g.home.y, x, y)) continue;
     let adj = 0; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = c + ox + oy * N; if (S.occ[q] === g.id) adj++; }
     const v = -cl.work / 40 - d / 110 + adj * 0.45;
-    if (v > bv) { bv = v; best = { c, x, y, cl, stage }; }
+    if (v > bv && fieldAccess(S, hc, c)) { bv = v; best = { c, x, y, cl, stage }; }
   }
   if (!best) return null;
   // who clears: the family with the most hands and the fewest fields of its own; the field will be theirs
