@@ -78,6 +78,7 @@ Web Worker возвращает планы и датированные собы�
 | 54-households | семья и дом: `familiesOf`, `householdsMonth` (кто где живёт, наследство дома, ветшание), `houseOwnerDies`, `housemates` для карточки |
 | 55-customs | споры и обычаи: `ruling`, `setCustom`, спор наследников (`inheritDispute`), месть или вира (`bloodOrWergild`, `bloodShed`), распространение обычаев (`customsYear`) |
 | 55-daily-rhythm | часы, масштаб, план местной дороги и дальнего перехода, положение в выбранную минуту |
+| 55-river-fishing | береговые места, запас и клёв, удочки, семейные выходы, проекция маршрута ребёнка |
 | 56-secrets | тайны и слухи: `openSecret`, `learn`, пересказ (`gossipMonth`), тайная связь (`affairsMonth`), реакция того, кого касается (`react`) |
 | 57-rites | обряды: свадебный пир (`weddingFeast`), похороны и кладбище (`funeral`, `cemeteryOf`), праздник урожая (`harvestFestival`), сходы на карте (`S.rites`) |
 | 60-step | `step`, `move`, `interact`, `produce`, `lifecycle` (смерть по причинам), `removeAgent` |

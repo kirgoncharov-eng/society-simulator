@@ -15,6 +15,7 @@ function newWorld(seed, params, setup) {
   S.deposits = geology(S);
   forestInit(S);
   navInit(S);
+  S.riverFish = riverFishInit(S);
   springsInit(S);
   let tries = 0;
   while (S.nodes.length < 16 && tries++ < 3000) {

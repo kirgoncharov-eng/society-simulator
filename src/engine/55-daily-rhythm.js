@@ -119,15 +119,15 @@ function walkedNear(a, place, radius) {
   return false;
 }
 
-function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans) {
+function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans, outing, resting = false) {
   const x = a.x, y = a.y;
   const originX = shelter?.x ?? x, originY = shelter?.y ?? y;
   const route = walkingRoute(S, a, originX, originY, tx, ty);
-  const start = Math.ceil(light.sunrise * 60 + a.id % 11 * 2);
-  const finish = Math.floor(light.sunset * 60);
-  const laden = !!(a.haul || a.car), carryBack = !a.haul && RETURN_LOAD.has(a.job);
-  const speed = laden ? LOAD_SPEED : WALK_SPEED;
-  const backSpeed = carryBack ? LOAD_SPEED : WALK_SPEED;
+  const start = Math.ceil(light.sunrise * 60 + a.id % 11 * 2) + (outing?.child?.minutes || 0);
+  const finish = Math.floor(light.sunset * 60) - (outing?.child?.minutes || 0);
+  const laden = !!(a.haul || a.car), carryBack = !resting && !a.haul && RETURN_LOAD.has(a.job);
+  const speed = outing?.child ? FISH_CHILD_SPEED : laden ? LOAD_SPEED : WALK_SPEED;
+  const backSpeed = outing?.child ? FISH_CHILD_SPEED : outing || carryBack ? LOAD_SPEED : WALK_SPEED;
   const outMinutes = route ? Math.ceil(route.length / speed) : 0;
   const backMinutes = route && shelter ? Math.ceil(route.length / backSpeed) : 0;
   const local = !!shelter;
@@ -142,7 +142,7 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
   const wear = regular ? ((S.tick + a.id) % 3 === 0 ? 3 : 0) : a.car ? 7 : a.war ? 3 : 1;
   if (!a._workBlocked) {
     distance = local ? route.length : Math.min(route.length, trip ? LONG_WALK : CAMP_WALK, (finish - start) * speed);
-    const purpose = trailPurpose(a, trip);
+    const purpose = outing ? 5 : trailPurpose(a, trip);
     let safe = true;
     if (local && !route.crossings.length) {
       positionOnRoute(route, distance, a);
@@ -163,14 +163,18 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
   if (trip) a._travel = { route, distance, arrived: !!route && distance === route.length };
   if (plans) {
     plans.set(a.id, {
-      kind: trip || (a._workBlocked ? 'home' : a.haul ? 'delivery' : a.rite && S.tick < a.rite.until ? 'rite' : a.job || 'gather'),
+      kind: outing ? 'riverFish' : trip || (resting || a._workBlocked ? 'home' : a.haul ? 'delivery' : a.rite && S.tick < a.rite.until ? 'rite' : a.job || 'gather'),
       home: house && !house.ruined ? house.id : null,
       origin: { x: originX, y: originY },
       destination: { x: a.x, y: a.y },
       route: distance > 0 ? { points: route.points, distances: route.distances, length: route.length } : null,
       distance, depart: start, arrive: start + Math.ceil(distance / speed),
-      leave: local && distance > 0 ? finish - backMinutes : null,
-      finish,
+      leave: local && distance > 0 ? (outing ? Math.min(finish - backMinutes, start + outMinutes + 180) : finish - backMinutes) : null,
+      finish: outing ? Math.min(finish, start + outMinutes + 180 + backMinutes) : finish,
+      ...(outing ? { fishing: { spot: outing.spot.id, ...(outing.child ? {
+        child: { born: outing.child.k.t, mother: outing.child.k.mo, father: outing.child.k.fa, relation: outing.child.role,
+          minutes: outing.child.minutes, approach: { points: outing.child.approach.points, distances: outing.child.approach.distances, length: outing.child.approach.length } }
+      } : {}) } } : {}),
       commuteMinutes: a.commute,
       blocked: a._workBlocked
     });

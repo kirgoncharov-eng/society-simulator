@@ -1,4 +1,4 @@
-// The same winter household has a longer walk across the ford, regardless of playback.
+// A household across the ford has a longer walk while fields are in season.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
@@ -8,7 +8,7 @@ const DAY = SIM.DAY_MINUTES;
 const copy = S => SIM.restore(SIM.serialize(S));
 
 const winter = SIM.newWorld(5000, {}, { climate: 'temperate' });
-winter.tick = 4;
+winter.tick = 179;
 const riverX = 25, ford = 30 * 50 + riverX;
 winter.ter = Array.from({ length: 2500 }, (_, i) => i % 50 === riverX ? 'w' : 'g').join('');
 winter.ford = { [ford]: 1 };
@@ -48,6 +48,26 @@ SIM.routinePosition(crossing, crossing.arrive, position);
 assert.deepEqual(position, crossing.destination);
 SIM.routinePosition(crossing, crossing.finish, position);
 assert.deepEqual(position, crossing.origin);
+
+// A stale farm assignment must not send people to unworked fields in winter.
+const dormant = copy(winter);
+dormant.tick = 4;
+const off = SIM.prepareDay(dormant).plans.get(far.id);
+assert.equal(off.kind, 'home');
+assert.equal(off.commuteMinutes, 0);
+assert.deepEqual(off.destination, off.origin);
+const ritual = copy(dormant);
+ritual._a.get(far.id).rite = { x: 610, y: 410, until: 7 };
+const riteTrip = SIM.prepareDay(ritual).plans.get(far.id);
+assert.equal(riteTrip.kind, 'rite');
+assert.ok(riteTrip.destination.x > riverX * 20);
+const north = copy(winter);
+north.climate = 'north';
+north.bridge = { [20 * 50 + riverX]: 1 };
+north.tick = 347;
+assert.equal(SIM.prepareDay(north).plans.get(far.id).commuteMinutes, 0);
+north.tick = 113;
+assert.equal(SIM.prepareDay(north).plans.get(far.id).kind, 'farm');
 
 const closed = copy(winter);
 closed.ford = {};
