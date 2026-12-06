@@ -40,8 +40,8 @@ function focus(e, pause, causeRoot) {
   const map = hasMap ? `<details id="causeMap" class="cause-map"${causeRoot ? ' open' : ''}>
     <summary>Карта причин</summary><div class="cause-viewport" role="region" aria-label="Карта причин" tabindex="0"></div>
     <p class="who cause-more" hidden>На карте ближайшие причины. Другие связи можно открыть из карточек событий.</p></details>` : '';
-  const roadIco = isRoadEvent(e) ? `<span class="ev-road-badge${e.type === 'theft' ? ' is-robber' : ''}">${ROAD_SVG}</span>` : '';
-  box.innerHTML = `<em>${roadIco}${roadEventLabel(e) || 'Событие'} · ${eventDate(e)}</em><strong>${esc(e.text)}</strong>${e.why ? `<p><b>Почему:</b> ${esc(e.why)}</p>` : ''}${causesHtml(e)}${eventPeople(e)}${map}
+  const ico = eventIcon(e);
+  box.innerHTML = `<em>${eventBadgeHtml(e)}${esc(ico.label || 'Событие')} · ${eventDate(e)}</em><strong>${esc(e.text)}</strong>${e.why ? `<p><b>Почему:</b> ${esc(e.why)}</p>` : ''}${causesHtml(e)}${eventPeople(e)}${map}
   <div class="acts"><button class="main" id="go">${playing ? 'Закрыть' : 'Дальше'}</button></div>`;
   box.hidden = false;
   $('go').onclick = () => { closeFocus(); if (!playing) { playing = true; syncPlay(); } };

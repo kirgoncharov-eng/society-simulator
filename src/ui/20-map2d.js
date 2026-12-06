@@ -359,179 +359,17 @@ function drawWall(g, px) {
   }
   ctx.setLineDash([]);
 }
-// Б9 (Б1 & Б3а): footprints, house kinds (hut/house/long/hall), yard outbuildings, wattle fences, aging/ruins and sites in 2D
-function houseFootprint(h) {
-  if (h && h.footprint && h.footprint.width && h.footprint.depth) return h.footprint;
-  const k = (h && h.kind && SIM.HOUSE_KIND && SIM.HOUSE_KIND[h.kind]) || (SIM.HOUSE_KIND && SIM.HOUSE_KIND.house);
-  const fp = k ? k.fp : [10, 10];
-  return { width: fp[0], depth: fp[1] + ((h && h.ext) || 0) * 4 };
-}
-function houseAngle2D(h, g) {
-  if (h && h.angle !== undefined) return h.angle;
-  if (g && g.plan) return Math.atan2(g.plan.uy || 0, g.plan.ux || 1);
-  return 0;
-}
-function yardBackDir(h) {
-  const f = h && (h.frontage || h.entrance);
-  if (f) { const dx = h.x - f.x, dy = h.y - f.y, l = Math.hypot(dx, dy) || 1; return { x: dx / l, y: dy / l }; }
-  const a = (h && h.angle) || 0;
-  return { x: -Math.sin(a), y: Math.cos(a) };
-}
+// Package 0: houses (Б1), yards (Б1/Б3а), public buildings (Б0) and construction sites delegate to MODEL_REGISTRY
 function drawBuildingSite(st, px, g) {
-  if (!st || st.kind === 'palisade' || st.kind === 'field') return;
-  const ang = st.angle || 0;
-  const { width, depth } = st.footprint || { width: 10, depth: 10 };
-  const h = st.hid && g && (g.houses || []).find(x => x.id === st.hid);
-  ctx.save();
-  ctx.strokeStyle = C.dark ? '#e4c58e' : '#7b582c';
-  ctx.lineWidth = px(1.6);
-  ctx.setLineDash(st.phase === 'ground' || st.phase === 'dig' ? [px(3), px(2)] : [px(4), px(2)]);
-  if (st.kind === 'bridge' && st.approaches) {
-    const [a, b] = st.approaches;
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-  } else if (st.kind === 'rebuild' && h) {
-    const d = yardBackDir(h), side = { x: -d.y, y: d.x }, dir = ((h.gen || 0) + 1) % 2 ? 3.5 : -3.5;
-    ctx.translate(h.x + side.x * dir, h.y + side.y * dir); ctx.rotate(houseAngle2D(h, g));
-    ctx.fillStyle = C.dark ? 'rgba(222,179,102,.18)' : 'rgba(180,126,52,.18)';
-    ctx.fillRect(-width / 2, -depth / 2, width, depth);
-    ctx.strokeRect(-width / 2, -depth / 2, width, depth);
-  } else if (st.kind === 'mend' && h) {
-    const fp = houseFootprint(h);
-    ctx.translate(h.x, h.y); ctx.rotate(houseAngle2D(h, g));
-    ctx.setLineDash([]);
-    // scaffolding along walls & bright roof patch
-    ctx.strokeStyle = C.dark ? '#e8cc94' : '#9c6e32'; ctx.lineWidth = px(1.4);
-    ctx.strokeRect(-fp.width / 2 - 1.4, -fp.depth / 2 - 1.4, fp.width + 2.8, fp.depth + 2.8);
-    ctx.fillStyle = C.dark ? 'rgba(232,200,130,.75)' : 'rgba(218,176,96,.85)';
-    ctx.fillRect(-fp.width * 0.25, -fp.depth * 0.22, fp.width * 0.5, fp.depth * 0.36);
-  } else if (st.kind === 'extend' && h) {
-    const fp = houseFootprint(h), d = yardBackDir(h);
-    const ex = h.x + d.x * (fp.depth / 2 + 2), ey = h.y + d.y * (fp.depth / 2 + 2);
-    ctx.translate(ex, ey); ctx.rotate(houseAngle2D(h, g));
-    ctx.fillStyle = C.dark ? 'rgba(222,179,102,.2)' : 'rgba(180,126,52,.2)';
-    ctx.fillRect(-fp.width / 2, -2, fp.width, 4);
-    ctx.strokeRect(-fp.width / 2, -2, fp.width, 4);
-  } else if (st.kind === 'yardOut' && h && typeof SIM.yardLayout === 'function') {
-    const lay = SIM.yardLayout({ ...h, out: { ...(h.out || {}), [st.part]: 1 } });
-    if (st.part === 'fence' && lay && lay.fence) {
-      ctx.beginPath();
-      lay.fence.forEach((pt, i) => i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y));
-      ctx.closePath(); ctx.stroke();
-    } else {
-      const ob = lay && lay.out.find(o => o.kind === st.part);
-      if (ob) {
-        ctx.translate(ob.x, ob.y); ctx.rotate(ob.angle || 0);
-        ctx.strokeRect(-ob.width / 2, -ob.depth / 2, ob.width, ob.depth);
-      }
-    }
-  } else {
-    ctx.translate(st.x, st.y); ctx.rotate(ang);
-    ctx.fillStyle = C.dark ? 'rgba(222,179,102,.12)' : 'rgba(180,126,52,.12)';
-    ctx.fillRect(-width / 2, -depth / 2, width, depth);
-    ctx.strokeRect(-width / 2, -depth / 2, width, depth);
-  }
-  ctx.restore();
-  ctx.setLineDash([]);
+  renderSite2D(ctx, st, g, S, { px });
 }
 function drawHouse2D(h, g, fill, roof, px) {
-  const kind = h.kind || 'house';
-  const { width: w, depth: d } = houseFootprint(h);
-  const ang = houseAngle2D(h, g);
-  ctx.save();
-  ctx.translate(h.x, h.y);
-  ctx.rotate(ang);
-  if (h.ruined) {
-    if (h.rotted) {
-      // collapsed from age: weathered grey-brown timbers
-      ctx.fillStyle = C.dark ? 'rgba(118,108,94,.52)' : 'rgba(130,118,100,.48)';
-      ctx.fillRect(-w / 2, -d / 2, w, d);
-      ctx.strokeStyle = C.dark ? 'rgba(165,152,132,.75)' : 'rgba(105,94,78,.8)';
-      ctx.lineWidth = px(1.1); ctx.setLineDash([px(2.5), px(2)]);
-      ctx.strokeRect(-w / 2, -d / 2, w, d); ctx.setLineDash([]);
-      ctx.beginPath();
-      ctx.moveTo(-w * 0.36, -d * 0.34); ctx.lineTo(w * 0.36, d * 0.34);
-      ctx.moveTo(w * 0.36, -d * 0.34); ctx.lineTo(-w * 0.36, d * 0.34);
-      ctx.stroke();
-    } else {
-      // burned ruin: charred dark shell
-      ctx.fillStyle = C.dark ? 'rgba(30,26,24,.82)' : 'rgba(46,40,36,.72)';
-      ctx.fillRect(-w / 2, -d / 2, w, d);
-      ctx.strokeStyle = C.dark ? 'rgba(110,92,82,.65)' : 'rgba(65,52,44,.8)';
-      ctx.lineWidth = px(1.2);
-      ctx.strokeRect(-w / 2, -d / 2, w, d);
-    }
-    ctx.restore();
-    return;
-  }
-  const rot = !!h.rot;
-  if (kind === 'hut') {
-    // dugout: compact low turf/thatch roof
-    ctx.fillStyle = rot ? (C.dark ? '#5a4e3e' : '#736553') : (C.dark ? '#6f6548' : '#8a7e5c');
-    ctx.beginPath();
-    ctx.ellipse(0, 0, w * 0.54, d * 0.54, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = C.dark ? 'rgba(28,24,18,.75)' : 'rgba(55,46,32,.7)';
-    ctx.lineWidth = px(1); ctx.stroke();
-    ctx.strokeStyle = C.dark ? 'rgba(195,180,140,.55)' : 'rgba(60,52,38,.55)';
-    ctx.beginPath(); ctx.moveTo(-w * 0.32, 0); ctx.lineTo(w * 0.32, 0); ctx.stroke();
-  } else if (kind === 'long') {
-    // longhouse: gable end facing the street, ridge along depth (Y)
-    const baseCol = rot ? (C.dark ? '#544739' : '#6c5c4b') : roof;
-    const litCol = rot ? (C.dark ? '#665748' : '#7f6e5b') : fill;
-    ctx.fillStyle = baseCol; ctx.fillRect(-w / 2, -d / 2, w, d);
-    ctx.fillStyle = litCol; ctx.globalAlpha *= 0.38; ctx.fillRect(-w / 2, -d / 2, w / 2, d); ctx.globalAlpha = 1;
-    ctx.strokeStyle = C.dark ? 'rgba(15,18,24,.8)' : 'rgba(42,32,20,.65)';
-    ctx.lineWidth = px(1.1); ctx.strokeRect(-w / 2, -d / 2, w, d);
-    // central longitudinal ridge along Y
-    ctx.strokeStyle = rot ? 'rgba(40,32,24,.7)' : (C.dark ? 'rgba(240,224,190,.72)' : 'rgba(255,248,232,.78)');
-    ctx.lineWidth = px(1.4); ctx.beginPath(); ctx.moveTo(0, -d / 2 + 1); ctx.lineTo(0, d / 2 - 1); ctx.stroke();
-    // extension joints if extended
-    if (h.ext) {
-      ctx.strokeStyle = 'rgba(0,0,0,.32)'; ctx.lineWidth = px(0.9);
-      for (let e = 1; e <= h.ext; e++) {
-        const yy = d / 2 - e * 4;
-        ctx.beginPath(); ctx.moveTo(-w / 2, yy); ctx.lineTo(w / 2, yy); ctx.stroke();
-      }
-    }
-  } else if (kind === 'hall') {
-    // chieftain's hall: grand prominent building with brass/gold ridge & double eaves
-    const baseCol = rot ? (C.dark ? '#5d4d3c' : '#74614d') : roof;
-    ctx.fillStyle = baseCol; ctx.fillRect(-w / 2, -d / 2, w, d);
-    ctx.fillStyle = fill; ctx.globalAlpha *= 0.45; ctx.fillRect(-w / 2, -d / 2, w / 2, d); ctx.globalAlpha = 1;
-    ctx.strokeStyle = rot ? '#8c7556' : (C.dark ? '#e8c468' : '#a87c1e');
-    ctx.lineWidth = px(1.9); ctx.strokeRect(-w / 2, -d / 2, w, d);
-    // bright gilded ridge along Y + cross-beams
-    ctx.strokeStyle = rot ? '#9c8664' : (C.dark ? '#f6da8a' : '#d6a42b');
-    ctx.lineWidth = px(2.1); ctx.beginPath(); ctx.moveTo(0, -d / 2 + 1.2); ctx.lineTo(0, d / 2 - 1.2); ctx.stroke();
-    ctx.lineWidth = px(1); ctx.beginPath();
-    ctx.moveTo(-w * 0.35, -d * 0.25); ctx.lineTo(w * 0.35, -d * 0.25);
-    ctx.moveTo(-w * 0.35, d * 0.25); ctx.lineTo(w * 0.35, d * 0.25);
-    ctx.stroke();
-  } else {
-    // cottage (house) or daub cottage (earth)
-    const wallCol = rot ? (C.dark ? '#584b3d' : '#736352') : (h.earth ? (C.dark ? '#a7926e' : '#c4ae82') : fill);
-    const roofCol = rot ? (C.dark ? '#4c4034' : '#635546') : (h.earth ? (C.dark ? '#8d7956' : '#a58f64') : roof);
-    ctx.fillStyle = roofCol; ctx.fillRect(-w / 2, -d / 2, w, d);
-    ctx.fillStyle = wallCol; ctx.globalAlpha *= 0.45; ctx.fillRect(-w / 2, -d / 2, w, d / 2); ctx.globalAlpha = 1;
-    ctx.strokeStyle = C.dark ? 'rgba(15,18,24,.75)' : 'rgba(42,32,20,.6)';
-    ctx.lineWidth = px(1); ctx.strokeRect(-w / 2, -d / 2, w, d);
-    ctx.strokeStyle = rot ? 'rgba(38,30,22,.7)' : (C.dark ? 'rgba(240,224,190,.65)' : 'rgba(255,248,232,.75)');
-    ctx.lineWidth = px(1.2); ctx.beginPath(); ctx.moveTo(-w / 2 + 1, 0); ctx.lineTo(w / 2 - 1, 0); ctx.stroke();
-  }
-  if (rot) {
-    // sagging dark crack across roof
-    ctx.strokeStyle = C.dark ? 'rgba(18,14,10,.85)' : 'rgba(40,30,20,.8)';
-    ctx.lineWidth = px(1.1); ctx.setLineDash([px(2), px(1.5)]);
-    ctx.beginPath(); ctx.moveTo(-w * 0.38, -d * 0.28); ctx.lineTo(w * 0.34, d * 0.32); ctx.stroke();
-    ctx.setLineDash([]);
-  }
-  ctx.restore();
+  renderBuilding2D(ctx, h, g, S, { fill, roof, px, zoom: view.z });
 }
 function drawYardDetails2D(h, px, now) {
   if (!h || h.ruined || !h.out || typeof SIM.yardLayout !== 'function') return;
   const lay = SIM.yardLayout(h);
   if (!lay) return;
-  // Wattle fence with front street gate
   if (lay.fence && lay.fence.length === 4) {
     const [p0, p1, p2, p3] = lay.fence, g0 = lay.gate;
     ctx.save();
@@ -551,44 +389,7 @@ function drawYardDetails2D(h, px, now) {
     }
     ctx.restore();
   }
-  // Outbuildings: store (клеть), barn (хлев), brew (пивоварня)
-  for (const o of lay.out || []) {
-    ctx.save();
-    ctx.translate(o.x, o.y); ctx.rotate(o.angle || 0);
-    const w = o.width || 5, d = o.depth || 5;
-    if (o.kind === 'store') {
-      ctx.fillStyle = C.dark ? '#b6905e' : '#c69e66';
-      ctx.fillRect(-w / 2, -d / 2, w, d);
-      ctx.strokeStyle = C.dark ? '#4d371e' : '#6c4d29'; ctx.lineWidth = px(0.9);
-      ctx.strokeRect(-w / 2, -d / 2, w, d);
-      ctx.beginPath(); ctx.moveTo(-w / 2, -d / 2); ctx.lineTo(w / 2, d / 2); ctx.moveTo(w / 2, -d / 2); ctx.lineTo(-w / 2, d / 2); ctx.stroke();
-    } else if (o.kind === 'barn') {
-      ctx.fillStyle = C.dark ? '#9b8754' : '#bfa76a';
-      ctx.fillRect(-w / 2, -d / 2, w, d);
-      ctx.strokeStyle = C.dark ? '#4a3d24' : '#6e5c35'; ctx.lineWidth = px(0.9);
-      ctx.strokeRect(-w / 2, -d / 2, w, d);
-      ctx.beginPath(); ctx.moveTo(-w / 2 + 0.8, 0); ctx.lineTo(w / 2 - 0.8, 0); ctx.stroke();
-    } else if (o.kind === 'brew') {
-      // brewhouse: warm copper-amber roof, chimney dot, two oak barrels & animated wisps of smoke
-      ctx.fillStyle = C.dark ? '#c9783e' : '#b86228';
-      ctx.fillRect(-w / 2, -d / 2, w, d);
-      ctx.strokeStyle = C.dark ? '#f0c47a' : '#5e2e10'; ctx.lineWidth = px(1.0);
-      ctx.strokeRect(-w / 2, -d / 2, w, d);
-      // chimney
-      ctx.fillStyle = '#3b332e'; ctx.beginPath(); ctx.arc(w * 0.24, -d * 0.22, 1.1, 0, 7); ctx.fill();
-      // two barrels outside the front edge
-      ctx.fillStyle = C.dark ? '#d9a452' : '#8a541d';
-      ctx.beginPath(); ctx.arc(-1.1, -d / 2 - 1.1, 0.9, 0, 7); ctx.arc(1.1, -d / 2 - 1.1, 0.9, 0, 7); ctx.fill();
-      // subtle animated smoke puff
-      const tt = reduce ? 0 : now / 1200;
-      for (let i = 0; i < 2; i++) {
-        const p = (tt + i * 0.5 + o.x * 0.03) % 1;
-        ctx.fillStyle = rgba(C.dark ? 'rgb(225,215,195)' : 'rgb(110,105,95)', 0.45 * (1 - p));
-        ctx.beginPath(); ctx.arc(w * 0.24 + p * 2.5, -d * 0.22 - p * 5, 0.9 + p * 1.4, 0, 7); ctx.fill();
-      }
-    }
-    ctx.restore();
-  }
+  for (const o of lay.out || []) renderBuilding2D(ctx, o, null, S, { px, now, zoom: view.z });
 }
 function houseGlyph(x, y, sz, fill, roof, dashed, px) {
   ctx.beginPath(); ctx.rect(x - sz / 2, y - sz * .2, sz, sz * .7);
@@ -598,24 +399,22 @@ function houseGlyph(x, y, sz, fill, roof, dashed, px) {
   ctx.beginPath(); ctx.moveTo(x - sz * .65, y - sz * .15); ctx.lineTo(x, y - sz * .8); ctx.lineTo(x + sz * .65, y - sz * .15); ctx.closePath(); ctx.fillStyle = roof; ctx.fill();
 }
 function workshopGlyph(x0, y0, fill, roof, dashed, smoke, px, now) {
-  ctx.save(); ctx.translate(x0, y0); ctx.scale(1.3, 1.3); const x = 0, y = 0;
-  const done = () => ctx.restore();
-  ctx.beginPath(); ctx.rect(x - 9, y - 4, 18, 10); ctx.rect(x + 4, y - 12, 3.5, 7);
-  if (dashed) { ctx.setLineDash([px(2), px(2)]); ctx.strokeStyle = roof; ctx.lineWidth = px(1); ctx.stroke(); ctx.setLineDash([]); done(); return; }
-  ctx.fillStyle = roof; ctx.fill();
-  ctx.fillStyle = fill; ctx.fillRect(x - 7, y - 2, 14, 7);
-  ctx.fillStyle = roof; ctx.fillRect(x - 2, y + 1, 4, 5);
-  if (smoke) { const t = reduce ? 0 : now / 900; for (let i = 0; i < 3; i++) { const p = (t + i / 3) % 1; ctx.fillStyle = rgba(C.muted, .45 * (1 - p)); ctx.beginPath(); ctx.arc(x + 5.7 + Math.sin(p * 6 + i) * 2, y - 13 - p * 12, 2 + p * 3, 0, 7); ctx.fill(); } }
-  done();
+  if (dashed) {
+    ctx.save(); ctx.translate(x0, y0); ctx.scale(1.3, 1.3);
+    ctx.beginPath(); ctx.rect(-9, -4, 18, 10); ctx.rect(4, -12, 3.5, 7);
+    ctx.setLineDash([px(2), px(2)]); ctx.strokeStyle = roof; ctx.lineWidth = px(1); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore(); return;
+  }
+  renderBuilding2D(ctx, { kind: 'workshop', x: x0, y: y0, angle: 0 }, null, S, { fill, roof, px, now, hasCrafter: smoke, angle: 0 });
 }
 function granaryGlyph(x0, y0, fill, roof, dashed, px) {
-  ctx.save(); ctx.translate(x0, y0); ctx.scale(1.3, 1.3); const x = 0, y = 0;
-  ctx.beginPath(); ctx.rect(x - 5, y - 4, 10, 10); ctx.moveTo(x - 6.5, y - 4); ctx.lineTo(x, y - 11); ctx.lineTo(x + 6.5, y - 4); ctx.closePath();
-  if (dashed) { ctx.setLineDash([px(2), px(2)]); ctx.strokeStyle = roof; ctx.lineWidth = px(1); ctx.stroke(); ctx.setLineDash([]); ctx.restore(); return; }
-  ctx.fillStyle = fill; ctx.fill();
-  ctx.beginPath(); ctx.moveTo(x - 6.5, y - 4); ctx.lineTo(x, y - 11); ctx.lineTo(x + 6.5, y - 4); ctx.closePath(); ctx.fillStyle = roof; ctx.fill();
-  ctx.strokeStyle = roof; ctx.lineWidth = px(1); ctx.beginPath(); ctx.moveTo(x - 5, y + 1); ctx.lineTo(x + 5, y + 1); ctx.stroke();
-  ctx.restore();
+  if (dashed) {
+    ctx.save(); ctx.translate(x0, y0); ctx.scale(1.3, 1.3);
+    ctx.beginPath(); ctx.rect(-5, -4, 10, 10); ctx.moveTo(-6.5, -4); ctx.lineTo(0, -11); ctx.lineTo(6.5, -4); ctx.closePath();
+    ctx.setLineDash([px(2), px(2)]); ctx.strokeStyle = roof; ctx.lineWidth = px(1); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore(); return;
+  }
+  renderBuilding2D(ctx, { kind: 'granary', x: x0, y: y0, angle: 0 }, null, S, { fill, roof, px, angle: 0 });
 }
 function quarryGlyph(x, y, px) {
   const c1 = C.dark ? '#6b6a60' : '#a39d8f', c2 = C.dark ? '#8a887c' : '#c4beb0';
@@ -730,9 +529,11 @@ function draw(now) {
     if (g.stoneCell !== null && g.stoneCell !== undefined && (g.workshop || g.stone > 0.5)) quarryGlyph((g.stoneCell % 50) * 20 + 10, Math.floor(g.stoneCell / 50) * 20 + 10, px);
     if (showYards) for (const hh of g.houses) drawYardDetails2D(hh, px, now);
     for (const hh of g.houses) drawHouse2D(hh, g, fill, roof, px);
-    if (g.granary) granaryGlyph(g.granary.x, g.granary.y, fill, roof, false, px);
-    if (g.shrine) { const f = S.faiths && S.faiths[g.faith], fc = f ? hueC(f.hue, 1, -4) : roof, x0 = g.shrine.x, y0 = g.shrine.y; ctx.fillStyle = fc; ctx.beginPath(); ctx.moveTo(x0 - 7, y0 + 5); ctx.lineTo(x0 + 7, y0 + 5); ctx.lineTo(x0 + 4, y0 - 1); ctx.lineTo(x0 + 2, y0 - 1); ctx.lineTo(x0, y0 - 9); ctx.lineTo(x0 - 2, y0 - 1); ctx.lineTo(x0 - 4, y0 - 1); ctx.closePath(); ctx.fill(); }
-    if (g.workshop) workshopGlyph(g.workshop.x, g.workshop.y, fill, roof, false, g.members.some(id => { const m = S._a.get(id); return m && m.job === 'craft'; }), px, now);
+    const hasCrafter = g.members.some(id => { const m = S._a.get(id); return m && m.job === 'craft'; });
+    for (const bd of publicBuildsOf(g)) {
+      if (bd.kind === 'well' && g.well && bd.x === g.well.x && bd.y === g.well.y) continue; // primary well already drawn in drawWater
+      renderBuilding2D(ctx, bd, g, S, { fill, roof, px, now, hasCrafter, zoom: view.z, angle: bd.kind === 'workshop' || bd.kind === 'granary' || bd.kind === 'shrine' ? 0 : bd.angle });
+    }
     ctx.globalAlpha = 1;
   }
   const showPolitics = mapLens === 'world' || mapLens === 'realm';

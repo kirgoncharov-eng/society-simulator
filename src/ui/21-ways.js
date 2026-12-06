@@ -1,8 +1,8 @@
 /* ---------- Л6: meaning of roads on 2D/3D maps, hover inspector, village cards, Lore & chronicle icons ---------- */
 // Reads Codex's L5 trails (SIM.trailView) and Claude's L6 ways (SIM.wayView). Pure view layer — never mutates S.
 
-const ROAD_SVG = '<svg class="ev-road-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.4 2L2.4 14M10.6 2L13.6 14M8 3.1v2.1M8 7.1v2.1M8 11.2v2.1"/></svg>';
-const PILGRIM_SVG = '<svg class="way-ico-inline" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" opacity=".75"/><path d="M8 3.6v8.8M3.6 8h8.8M5.4 5.4l5.2 5.2M10.6 5.4l-5.2 5.2" stroke-width="1.2"/></svg>';
+const ROAD_SVG = uiIcon('road', 'ev-road-ico');
+const PILGRIM_SVG = uiIcon('pilgrim', 'way-ico-inline');
 
 function plRaz(n) {
   const m10 = n % 10, m100 = n % 100;
