@@ -32,12 +32,17 @@ function shrineFormOf(bd, g, W0) {
   return 'hall';
 }
 
+function faithDyeCol(T, hue) {
+  // Restrained early-medieval natural dye/pigment for ribbons, crests & spires (never neon)
+  return new T.Color().setHSL(((hue % 360) + 360) % 360 / 360, 0.28, 0.36);
+}
+
 /* ---------- 1. Four Shrine Forms (grove, ring, hall, temple) ---------- */
 registerBuildingKind('shrine', {
   label: 'святилище', fp: { width: 10, depth: 10 }, minZoom2D: 0,
   build3D(B, bd, state, { P, g, W0 }) {
     const fh = faithHueOf(g, bd, W0);
-    const fCol = hsl3(fh, C.dark ? 4 : -4);
+    const fCol = faithDyeCol(B.kit.T, fh);
     const form = shrineFormOf(bd, g, W0);
     const worn = state === 'worn', burned = state === 'burned', ruined = state === 'ruin' || burned;
     const season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0, autumn = season === 3;
@@ -89,13 +94,13 @@ registerBuildingKind('shrine', {
         return;
       }
       const hs = worn ? 0.88 : 1;
-      const wCol = worn ? P.rot : P.hallWall;
-      const rCol = worn ? P.rot : fCol.clone().lerp(P.storeRoof, 0.35);
+      const wCol = worn ? P.rot : P.stone;
+      const rCol = worn ? P.rot : P.tesDark;
       B.put('stoneBox', 0, 1.5, 0, 12.6, 3.0, 12.6, P.stone);
-      B.put(worn ? 'wornBox' : 'woodBox', 0, 3.0 + 4.4 * hs, 0, 10.4, 8.8 * hs, 10.4, wCol);
-      B.put(worn ? 'wornRoof' : 'roofX', 0, 3.0 + 8.6 * hs, 0, 11.2, 5.2 * hs, 11.2, rCol, 0, 0, worn ? 0.08 : 0);
-      // Upper tambour + tall spire/tent dome in faith color
-      B.put(worn ? 'wornBox' : 'woodBox', 0, 3.0 + 13.4 * hs, 0, 5.4, 4.2 * hs, 5.4, wCol);
+      B.put(worn ? 'wornBox' : 'stoneBox', 0, 3.0 + 4.4 * hs, 0, 10.4, 8.8 * hs, 10.4, wCol);
+      B.put(worn ? 'wornRoof' : 'shingleX', 0, 3.0 + 8.6 * hs, 0, 11.2, 5.2 * hs, 11.2, rCol, 0, 0, worn ? 0.08 : 0);
+      // Upper tambour + tall spire/tent dome in weathered timber/faith dye
+      B.put(worn ? 'wornBox' : 'stoneBox', 0, 3.0 + 13.4 * hs, 0, 5.4, 4.2 * hs, 5.4, wCol);
       B.put('accentCone', 0, 3.0 + 19.6 * hs, 0, 6.8, 9.2 * hs, 6.8, worn ? P.rot : fCol, Math.PI / 4);
       if (!worn) {
         B.put('accentBox', 0, 3.0 + 25.0 * hs, 0, 0.7, 3.4, 0.7, P.gold);
@@ -104,17 +109,17 @@ registerBuildingKind('shrine', {
       return;
     }
 
-    // Default 'hall': timber shrine-hall with steep roof and carved faith-colored ridge crest
+    // Default 'hall': timber shrine-hall with steep тёс roof and carved faith-dyed ridge crest
     if (ruined) { buildGenericRuin3D(B, 10, 11, state, P); return; }
     const hs = worn ? 0.86 : 1;
     const wCol = worn ? P.rot : P.hallWall;
-    const rCol = worn ? P.rot : fCol.clone().lerp(P.storeRoof, 0.4);
+    const rCol = worn ? P.rot : P.tesRoof;
     B.put(worn ? 'wornBox' : 'woodBox', 0, 3.7 * hs, 0, 9.0, 7.4 * hs, 11.2, wCol);
-    B.put(worn ? 'wornRoof' : 'roofZ', 0, 7.2 * hs, 0, 9.6, 7.0 * hs, 11.8, rCol, 0, 0, worn ? 0.08 : 0);
+    B.put(worn ? 'wornRoof' : 'shingleZ', 0, 7.2 * hs, 0, 9.6, 7.0 * hs, 11.8, rCol, 0, 0, worn ? 0.08 : 0);
     if (!worn) {
-      B.put('accentBox', 0, 14.5 * hs, 0, 1.3, 1.7, 12.6, fCol);
-      B.put('accentCone', 0, 16.0 * hs, -5.8, 2.0, 3.2, 2.0, fCol);
-      B.put('accentCone', 0, 16.0 * hs, 5.8, 2.0, 3.2, 2.0, fCol);
+      B.put('woodBox', 0, 14.3 * hs, 0, 1.1, 1.2, 12.2, P.hallWall);
+      B.put('accentCone', 0, 15.6 * hs, -5.8, 1.5, 2.4, 1.5, fCol);
+      B.put('accentCone', 0, 15.6 * hs, 5.8, 1.5, 2.4, 1.5, fCol);
     }
   },
   draw2D(c, bd, state, { g, W0, px, zoom }) {
@@ -198,11 +203,10 @@ registerBuildingKind('priesthouse', {
     const { width: w, depth: d } = buildFootprint(bd);
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
     const worn = state === 'worn', hs = worn ? 0.85 : 1;
-    const fCol = hsl3(faithHueOf(g, bd, W0), C.dark ? -6 : -8);
-    B.put(worn ? 'wornBox' : 'woodBox', 0, 2.6 * hs, 0, w, 5.2 * hs, d, worn ? P.rot : P.daubWall);
-    B.put(worn ? 'wornRoof' : 'roofX', 0, 5.0 * hs, 0, w + 0.4, 4.4 * hs, d + 0.4, worn ? P.rot : fCol, 0, 0, worn ? 0.1 : 0);
+    B.put(worn ? 'wornBox' : 'woodBox', 0, 2.6 * hs, 0, w, 5.2 * hs, d, worn ? P.rot : P.midWall);
+    B.put(worn ? 'wornRoof' : 'shingleX', 0, 5.0 * hs, 0, w + 0.4, 4.4 * hs, d + 0.4, worn ? P.rot : P.tesRoof, 0, 0, worn ? 0.1 : 0);
     if (!worn) {
-      B.put('accentBox', 0, 9.6 * hs, 0, w * 0.9, 0.8, 0.8, P.gold);
+      B.put('accentBox', 0, 9.6 * hs, 0, w * 0.86, 0.6, 0.6, P.gold);
       B.put('stoneBox', w * 0.25, 8.2 * hs, -d * 0.2, 1.3, 3.0, 1.3, P.chimney);
     }
   },
@@ -222,10 +226,9 @@ registerBuildingKind('chapel', {
   build3D(B, bd, state, { P, g, W0 }) {
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, 5, 6, state, P); return; }
     const worn = state === 'worn', hs = worn ? 0.85 : 1;
-    const fCol = hsl3(faithHueOf(g, bd, W0), C.dark ? 4 : -4);
-    B.put('stoneBox', 0, 0.55, 0, 5.6, 1.1, 6.4, P.stone);
-    B.put(worn ? 'wornBox' : 'woodBox', 0, 1.1 + 2.2 * hs, 0, 4.8, 4.4 * hs, 5.6, worn ? P.rot : P.logWall);
-    B.put(worn ? 'wornRoof' : 'roofZ', 0, 1.1 + 4.2 * hs, 0, 5.4, 3.8 * hs, 6.2, worn ? P.rot : fCol, 0, 0, worn ? 0.1 : 0);
+    B.put('woodBox', 0, 0.45, 0, 5.6, 0.9, 6.4, P.longWall);
+    B.put(worn ? 'wornBox' : 'woodBox', 0, 0.9 + 2.2 * hs, 0, 4.8, 4.4 * hs, 5.6, worn ? P.rot : P.logWall);
+    B.put(worn ? 'wornRoof' : 'shingleZ', 0, 0.9 + 4.2 * hs, 0, 5.4, 3.8 * hs, 6.2, worn ? P.rot : P.tesRoof, 0, 0, worn ? 0.1 : 0);
     if (!worn) {
       // Small standing cross atop the chapel gable
       B.put('accentBox', 0, 1.1 + 9.2 * hs, 0, 0.55, 2.8, 0.55, P.gold);
@@ -253,9 +256,8 @@ registerBuildingKind('hostel', {
     const { width: w, depth: d } = buildFootprint(bd);
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
     const worn = state === 'worn', hs = worn ? 0.86 : 1;
-    const fCol = hsl3(faithHueOf(g, bd, W0), C.dark ? -8 : -10);
     B.put(worn ? 'wornBox' : 'woodBox', 0, 2.6 * hs, -0.8, w, 5.2 * hs, d - 1.8, worn ? P.rot : P.logWall);
-    B.put(worn ? 'wornRoof' : 'roofX', 0, 5.0 * hs, -0.8, w + 0.5, 4.2 * hs, d - 1.2, worn ? P.rot : fCol, 0, 0, worn ? 0.09 : 0);
+    B.put(worn ? 'wornRoof' : 'shingleX', 0, 5.0 * hs, -0.8, w + 0.5, 4.2 * hs, d - 1.2, worn ? P.rot : P.shingle, 0, 0, worn ? 0.09 : 0);
     // Covered pilgrim porch canopy along the front
     for (const px0 of [-w * 0.42, -w * 0.14, w * 0.14, w * 0.42]) {
       B.put('woodCyl', px0, 1.9 * hs, d * 0.46, 0.65, 3.8 * hs, 0.65, P.fence);
@@ -279,7 +281,7 @@ registerBuildingKind('hostel', {
 registerBuildingKind('cloister', {
   label: 'монастырь', fp: { width: 30, depth: 30 }, minZoom2D: 0, seatEach: true,
   build3D(B, bd, state, { P, g, W0 }) {
-    const fCol = hsl3(faithHueOf(g, bd, W0), C.dark ? 4 : -4);
+    const fCol = faithDyeCol(B.kit.T, faithHueOf(g, bd, W0));
     const worn = state === 'worn', burned = state === 'burned', ruined = state === 'ruin' || burned;
     const half = 14.2, wallH = ruined ? 2.2 : worn ? 4.0 : 5.0;
     const wPool = burned ? 'charBox' : 'stoneBox';
@@ -294,7 +296,7 @@ registerBuildingKind('cloister', {
     if (!ruined) {
       // Gatehouse arch beam
       B.put('stoneBox', 0, wallH + 1.2, half, 7.6, 2.2, 2.4, P.stone);
-      B.put('roofX', 0, wallH + 2.2, half, 8.2, 2.6, 3.0, fCol);
+      B.put('shingleX', 0, wallH + 2.2, half, 8.2, 2.6, 3.0, P.tesDark);
     }
     // Corner pilasters
     for (const sx of [-half, half]) for (const sz of [-half, half]) {
@@ -307,17 +309,17 @@ registerBuildingKind('cloister', {
     }
 
     // 2. Monk cells lining left & right cloister walls
-    const rCol = worn ? P.rot : fCol.clone().lerp(P.storeRoof, 0.45);
+    const rCol = worn ? P.rot : P.tesDark;
     for (const side of [-1, 1]) {
       B.put(worn ? 'wornBox' : 'woodBox', side * (half - 3.2), 2.3, 1.2, 4.4, 4.6, 18.0, worn ? P.rot : P.daubWall);
-      B.put(worn ? 'wornRoof' : 'roofZ', side * (half - 3.2), 4.5, 1.2, 4.8, 2.8, 18.6, rCol, 0, 0, worn ? 0.08 : 0);
+      B.put(worn ? 'wornRoof' : 'shingleZ', side * (half - 3.2), 4.5, 1.2, 4.8, 2.8, 18.6, rCol, 0, 0, worn ? 0.08 : 0);
     }
 
-    // 3. Monastery church (stone plinth + tall nave + towering faith-colored spire)
+    // 3. Monastery church (stone walls + dark тёс nave + restrained faith-dyed spire)
     const hs = worn ? 0.88 : 1;
     B.put('stoneBox', 0, 1.3, -4.2, 10.6, 2.6, 13.6, P.stone);
-    B.put(worn ? 'wornBox' : 'woodBox', 0, 2.6 + 4.4 * hs, -4.2, 8.8, 8.8 * hs, 11.8, worn ? P.rot : P.hallWall);
-    B.put(worn ? 'wornRoof' : 'roofZ', 0, 2.6 + 8.6 * hs, -4.2, 9.4, 5.2 * hs, 12.4, rCol);
+    B.put(worn ? 'wornBox' : 'stoneBox', 0, 2.6 + 4.4 * hs, -4.2, 8.8, 8.8 * hs, 11.8, worn ? P.rot : P.stone);
+    B.put(worn ? 'wornRoof' : 'shingleZ', 0, 2.6 + 8.6 * hs, -4.2, 9.4, 5.2 * hs, 12.4, rCol);
     // Bell/spire drum + faith-colored dome + gold cross
     B.put('stoneBox', 0, 2.6 + 13.4 * hs, -5.8, 5.0, 4.6 * hs, 5.0, P.stone);
     B.put('accentCone', 0, 2.6 + 19.6 * hs, -5.8, 6.2, 8.8 * hs, 6.2, worn ? P.rot : fCol, Math.PI / 4);
