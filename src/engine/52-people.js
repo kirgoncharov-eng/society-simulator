@@ -101,6 +101,10 @@ function growUp(S, k, mo, fa, g) {
   const p = mo || fa;
   const a = spawn(S, 'child', { parent: p, mother: mo, father: fa, lin: k.lin, g, x: k.x, y: k.y });
   a.sex = k.sex; a.bornT = k.t; setHome0(S, a, g);
+  if (k.riverFishSkill) {
+    a.riverFishSkill = k.riverFishSkill;
+    a.riverFishSeen = [{ id: k.riverFishHome, yield: 0.36 }];
+  }
   // В1: the faith of the parents (the mother's, if they differ) and a devotion near theirs
   { const pf = (mo && mo.faith) || (fa && fa.faith); if (pf) { a.faith = pf; a.piety = clamp(((mo && mo.piety) || 0.5) * 0.5 + ((fa && fa.piety) || 0.5) * 0.5 + gauss(S) * 0.15, 0, 1); } }
   // К1: named after someone the village remembers

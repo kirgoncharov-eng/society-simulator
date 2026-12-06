@@ -18,12 +18,12 @@ function step(S, plans) {
     for (const id of g.members) { const m = S._agentsById[id]; sx += m.x; sy += m.y; }
     g.cx = sx / g.members.length; g.cy = sy / g.members.length;
   }
-  move(S, plans);
+  const fishing = move(S, plans);
   deliver(S);
   caravans(S);
   wars(S);
   if (S.tick % 6 === 0) patrol(S);
-  produce(S);
+  produce(S, fishing);
   lifecycle(S);
   births(S);
   if (S.tick % 30 === 0) { trailsMonth(S); monthly(S); }
@@ -55,15 +55,18 @@ function move(S, plans) {
   const fordRisk = frozen ? (day < 20 || day >= 70 ? 0.002 : 0.0004)
     : day >= 90 && day < 150 ? 0.008 : 0.00025;
   const guardPost = Math.floor(tick / 160), guardWall = Math.floor(tick / 120);
-  const storm = S.weather?.kind === 'storm';
+  const storm = S.weather?.kind === 'storm', winter = seasonOf(tick, S.climate) === 0;
   const costs = navigationCosts(S), light = daylightHours(tick);
+  const fishing = planRiverFishing(S, light);
   for (const a of A) {
-    let tx, ty;
+    let tx, ty, winterRest = false;
     const gH = a.group && S._groupsById[a.group];
     const wp = a.war ? warTarget(S, a) : null;
     const cp = !wp && a.car ? carTarget(S, a) : null;
     const escape = a.escape && nodeOf(S, gH?.target);
-    if (wp) { tx = wp.x + ((a.id * 7) % 15 - 7); ty = wp.y + ((a.id * 11) % 15 - 7); }
+    const outing = fishing?.get(a.id);
+    if (outing) { tx = outing.spot.x; ty = outing.spot.y; }
+    else if (wp) { tx = wp.x + ((a.id * 7) % 15 - 7); ty = wp.y + ((a.id * 11) % 15 - 7); }
     else if (cp) { tx = cp.x + ((a.id * 7) % 9 - 4); ty = cp.y + ((a.id * 11) % 9 - 4); }
     else if (a.relocation && gH?.home) { tx = gH.home.x; ty = gH.home.y; }
     else if (escape) { tx = escape.x; ty = escape.y; }
@@ -72,7 +75,10 @@ function move(S, plans) {
       const g = gH, j = ((a.id * 37) % 13) - 6, j2 = ((a.id * 53) % 11) - 5;
       let p = null;
       if (a.haul && a.load) p = storeOf(g, a.lk);
-      else if (a.job === 'farm' && g.fields.length) p = g.fields[(a.slot || 0) % g.fields.length];
+      else if (a.job === 'farm' && g.fields.length) {
+        if (winter && a.role !== 'leader' && !(a.rite && tick < a.rite.until)) winterRest = true;
+        p = g.fields[(a.slot || 0) % g.fields.length];
+      }
       else if (a.job === 'wood') {
         const cell = forestTarget(S, g, a.firewood);
         if (cell != null) p = cellCenter(cell);
@@ -142,13 +148,17 @@ function move(S, plans) {
     const trip = wp ? 'war' : cp ? 'caravan' : a.scout ? 'scout' : a.pilgrim && gH?.home ? 'pilgrim' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
     const home = !trip && gH?.home ? (a.job === 'herd' && shepherdCamp(S, gH)) || houseOf(gH, a.house) : null;
     const shelter = !trip && gH?.home && (home && !home.ruined ? home : gH.home);
-    planMovement(S, a, tx, ty, trip, shelter, home, light, fordRisk, plans);
+    // A standing farm assignment doesn't imply a commute when fields are closed.
+    const resting = winterRest && !!shelter;
+    planMovement(S, a, resting ? shelter.x : tx, resting ? shelter.y : ty,
+      trip, shelter, home, light, fordRisk, plans, outing, resting);
   }
   if (S._drown?.length) {
     for (const a of S._drown) drown(S, a);
     S._drown.length = 0;
   }
   meet(S, S.agents);
+  return fishing;
 }
 
 function meet(S, agents) {
@@ -213,7 +223,7 @@ function interact(S, a, b) {
   }
 }
 
-function produce(S) {
+function produce(S, fishing) {
   const P = S.params, claims = new Map(), season = seasonOf(S.tick, S.climate);
   const cropDrought = S.tick < S.drought ? 0.4 : 1;
   const cropScarcity = 1.2 - 0.5 * P.scarcity;
@@ -241,6 +251,13 @@ function produce(S) {
       const m = S._agentsById[id];
       if (m.haul || m._travel || m._workBlocked || (m.rite && S.tick < m.rite.until)) continue;
       const b = m._day = dayBudget(S, g, m, light, homes);
+      const outing = fishing?.get(id);
+      if (outing && outing.g === g) {
+        if (b.work > 0) finishRiverFishing(S, m, outing, b);
+        m.eff += Math.min(3, b.work) / WORK_REF;
+        m.energy -= effortCost * Math.min(3, b.work) / WORK_REF;
+        continue;
+      }
       const e = jobSkill(m, m.job) * m.energy * tm * b.f;
       let worked = false;
       if (m.job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.12 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
