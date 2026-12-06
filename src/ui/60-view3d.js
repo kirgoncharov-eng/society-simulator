@@ -607,7 +607,8 @@ function rebuildStatic(W0, now) {
 
   for (const g of W0.groups) {
     if (!g.home) continue;
-    const fill = hsl3(g.hue, C.dark ? -4 : 12), roofC = hsl3(g.hue, C.dark ? -18 : -12);
+    const gHue = g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : g.hue;
+    const fill = hsl3(gHue, C.dark ? -4 : 12), roofC = hsl3(gHue, C.dark ? -18 : -12);
     const hasCrafter = g.members.some(id => { const m = W0._a.get(id); return m && m.job === 'craft'; });
     for (const hh of g.houses) renderBuilding3D(kit, hh, g, W0, { fill, roofC });
     for (const bd of publicBuildsOf(g)) renderBuilding3D(kit, bd, g, W0, { fill, roofC, hasCrafter });
@@ -630,6 +631,7 @@ function rebuildStatic(W0, now) {
   }
   buildPalisades3D(kit, W0, P);
   if (typeof buildPlantings3D === 'function') buildPlantings3D(kit, W0, season, P);
+  if (typeof buildSketes3D === 'function') buildSketes3D(kit, W0, P);
   kit.commit();
   V3.brewSmokes = kit.smokes;
 
@@ -823,7 +825,8 @@ function render3D(now) {
     const yaw = prev[3];
     setInst3(V3.bodies, i, d.x, y + 2.9 * s + bob, d.y, s, s, s, yaw, 0, sway);
     setInst3(V3.heads, i, d.x, y + 6.9 * s + bob * 1.05, d.y, s, s, s, yaw, 0, sway * 0.5);
-    const col = g ? hsl3(g.hue, a.war ? -10 : 0) : hexOf(rgba(C.muted, 1)).clone();
+    const gHue = g && g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : (g ? g.hue : 0);
+    const col = g ? hsl3(gHue, a.war ? -10 : 0) : hexOf(rgba(C.muted, 1)).clone();
     V3.bodies.setColorAt(i, col);
     V3.heads.setColorAt(i, a.war ? hexOf(C.red).clone() : col.clone().lerp(new THREE.Color(0xf0d2b0), 0.35));
     if (a.id === sel) {
