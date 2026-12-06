@@ -463,7 +463,7 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
   if (!spec.isHut && !worn) {
     B.put('stoneBox', w * 0.22, roofY + roofH * 0.85 + 0.8, -d * 0.16, 1.5, 3.6, 1.5, P.chimney);
   }
-  renderYard3D(B.kit, hh, P);
+  if ((ctx.lod ?? 2) >= 1) renderYard3D(B.kit, hh, P);
 }
 
 function drawHouseRuin2D(c, w, d, state, px) {

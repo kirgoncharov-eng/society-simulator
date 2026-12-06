@@ -26,7 +26,7 @@ function coppiceCellSet(W0) {
 }
 
 /* ---------- 3D Plantings ---------- */
-function buildPlantings3D(kit, W0, season, P) {
+function buildPlantings3D(kit, W0, season, P, lod = 2) {
   const T = kit.T;
   const winter = season === 0, spring = season === 1, autumn = season === 3;
   const { woodBox, woodCyl, foliage } = kit.pools;
@@ -54,9 +54,20 @@ function buildPlantings3D(kit, W0, season, P) {
     const pv = SIM.plantingsView(W0, g);
     if (!pv) continue;
 
-    // 1. Coppice plots: fenced 20x20 squares with neat 3x3 rows of stools & shoots scaling with stock
+    // 1. Coppice plots: at high overview (lod === 0) use compact 2-instance canopy; close-up shows full fenced stools & shoots
     for (const k of pv.coppice || []) {
       const cx = k.x, cz = k.y, half = 9.0;
+      const freshCut = (W0.tick - k.cut) < 360;
+      const frac = Math.max(0, Math.min(1, (k.stock || 0) / 40));
+      if (lod === 0) {
+        const cy = gh(cx, cz);
+        woodBox.add(cx, cy + 0.6, cz, 16.5, 1.2, 16.5, 0, P.fence);
+        if (!freshCut && (!winter || frac > 0.35)) {
+          const shH = 3.2 + frac * 6.5;
+          foliage.add(cx, cy + shH * 0.7, cz, 11.5, shH * 0.65, 11.5, 0, frac >= 0.3 ? shootCol : youngLeafCol);
+        }
+        continue;
+      }
       // Wattle fence around managed coppice cell
       woodBox.add(cx, gh(cx, cz - half) + 0.9, cz - half, 18.2, 1.8, 0.45, 0, P.fence);
       woodBox.add(cx, gh(cx, cz + half) + 0.9, cz + half, 18.2, 1.8, 0.45, 0, P.fence);
@@ -66,8 +77,6 @@ function buildPlantings3D(kit, W0, season, P) {
         woodCyl.add(cx + sx, gh(cx + sx, cz + sz) + 1.3, cz + sz, 0.85, 2.6, 0.85, 0, P.fence);
       }
 
-      const freshCut = (W0.tick - k.cut) < 360;
-      const frac = Math.max(0, Math.min(1, (k.stock || 0) / 40));
       // Neat 2x2 rows of stools («пни-головы») with shoots growing by stock
       for (const r of [-1, 1]) for (const c0 of [-1, 1]) {
         const sx = cx + c0 * 4.4, sz = cz + r * 4.4, sy = gh(sx, sz);
@@ -96,6 +105,10 @@ function buildPlantings3D(kit, W0, season, P) {
     // 2. Orchards: neat 2x3 rows of fruit trees near rich yards
     for (const o of pv.orchards || []) {
       const cx = o.x, cz = o.y;
+      if (lod === 0) {
+        if (o.bears && !winter) foliage.add(cx, gh(cx, cz) + 5.6, cz, 12.0, 5.2, 12.0, 0, orchardCrownCol);
+        continue;
+      }
       // Subtle low orchard corner markers
       for (const sx of [-8.4, 8.4]) for (const sz of [-8.4, 8.4]) {
         woodCyl.add(cx + sx, gh(cx + sx, cz + sz) + 0.85, cz + sz, 0.65, 1.7, 0.65, 0, P.fence);
@@ -126,8 +139,8 @@ function buildPlantings3D(kit, W0, season, P) {
       }
     }
 
-    // 3. Field hedges along rotated field edges (18x14, f.angle)
-    for (const f of g.fields || []) {
+    // 3. Field hedges along rotated field edges (18x14, f.angle) — skip sub-pixel tufts at high overview
+    if (lod >= 1) for (const f of g.fields || []) {
       if (!f.hedge) continue;
       const grown = (W0.tick - f.hedge) > HEDGE_GROWN_TICKS;
       const ang = f.angle || 0, ca = Math.cos(ang), sa = Math.sin(ang);
