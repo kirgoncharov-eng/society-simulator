@@ -182,6 +182,16 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
 }
 
 function routinePosition(plan, minute, position) {
+  if (plan.sea) {
+    if (seaBoatPosition(plan.sea, minute, position)) return;
+    if (plan.sea.lost && minute >= plan.sea.lossAt) {
+      const p = plan.sea.water.at(-1); position.x = p.x; position.y = p.y; return;
+    }
+    const f = minute <= plan.atPier ? clamp((minute - plan.depart) / Math.max(1, plan.atPier - plan.depart), 0, 1)
+      : clamp((plan.finish - minute) / Math.max(1, plan.finish - plan.land), 0, 1);
+    positionOnRoute(plan.route, plan.route.length * f, position);
+    return;
+  }
   if (!plan.route || minute <= plan.depart) {
     position.x = plan.origin.x;
     position.y = plan.origin.y;

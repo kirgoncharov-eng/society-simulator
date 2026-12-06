@@ -22,6 +22,7 @@ const BUILD_KINDS = {
   well: { fp: [9, 9], wood: 4, need: 9, deepNeed: 16, window: 32, life: 30, word: 'колодец', phases: [['dig', 0.68], ['lining', 0.92], ['finish', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['center', 'road'], auditDays: [7, 30] },
   bridge: { fp: [60, 5], wood: 8, stone: 0, need: 20, window: 35, spanWood: 4, spanWork: 8, life: 26, word: 'мост', phases: [['ground', 0.22], ['supports', 0.68], ['deck', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['river', 'road'], auditDays: [14, 60] },
   palisade: { fp: [40, 2], wood: 8, stone: 0, postWork: 2, need: 22, postsPerWood: 3, gateWood: 2, life: 28, word: 'частокол', phases: [['dig', 0.32], ['posts', 0.88], ['finish', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['edge', 'hill'] },
+  pier: { fp: [5, 22], wood: 6, need: 28, window: 24, life: 24, word: 'пристань', phases: [['supports', 0.5], ['deck', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['shore'] },
   fboat: { fp: [12, 5], wood: 8, need: 70, life: 15, word: 'рыбацкая лодка', phases: [['ground', 0.16], ['frame', 0.70], ['finish', 1]], owners: ['community', 'family'], place: ['shore'] },
   kiln: { fp: [7, 6], wood: 0, need: 10, window: 19, life: 43, word: 'гончарная печь', phases: TIMBER_SHED, repair: PUBLIC_MEND, place: ['edge', 'downwind', 'deposit'] },
   charcoal: { fp: [8, 8], wood: 0, need: 8, window: 15, life: 45, word: 'углежоги', phases: TIMBER_SHED, repair: PUBLIC_MEND, place: ['edge', 'downwind', 'woodland'] },
