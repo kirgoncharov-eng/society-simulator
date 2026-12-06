@@ -3,8 +3,17 @@ const V3 = {
   on: false, ready: false, loading: false, texAt: 0, texKey: '', objAt: 0, treeKey: '', wallsKey: '',
   heights: null, seed: null, shHalf: 0, prevPos: new Map(), lastRender: 0
 };
-const URL3 = ['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js'];
-function loadScript(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+async function loadThree3D() {
+  if (window.THREE && window.THREE.OrbitControls && window.THREE.GLTFLoader) return window.THREE;
+  const [T, { OrbitControls }, { GLTFLoader }, { RoomEnvironment }] = await Promise.all([
+    import('three'),
+    import('three/addons/controls/OrbitControls.js'),
+    import('three/addons/loaders/GLTFLoader.js'),
+    import('three/addons/environments/RoomEnvironment.js')
+  ]);
+  window.THREE = Object.assign({ OrbitControls, GLTFLoader, RoomEnvironment }, T);
+  return window.THREE;
+}
 function set3D(on) {
   $('v2d').classList.toggle('on', !on); $('v3d').classList.toggle('on', on);
   $('v2d').setAttribute('aria-pressed', String(!on)); $('v3d').setAttribute('aria-pressed', String(on));
@@ -17,8 +26,7 @@ function set3D(on) {
   V3.loading = true; $('v3msg').hidden = false; $('v3msg').textContent = 'Загружаю 3D…';
   (async () => {
     try {
-      if (!window.THREE) await loadScript(URL3[0]);
-      if (!THREE.OrbitControls) await loadScript(URL3[1]);
+      await loadThree3D();
       if (V3.wanted) {
         init3D();
         V3.ready = true;
@@ -113,6 +121,7 @@ function makeGrainTex(T, vertical = false, strength = 18) {
   const tex = new T.CanvasTexture(c);
   tex.wrapS = tex.wrapT = T.RepeatWrapping;
   tex.anisotropy = 4;
+  if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
   return tex;
 }
 function makeSmokeTex(T) {
@@ -129,7 +138,9 @@ function makeSmokeTex(T) {
     g.fillStyle = gr;
     g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
   }
-  return new T.CanvasTexture(c);
+  const tex = new T.CanvasTexture(c);
+  if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
+  return tex;
 }
 function buildWaterDepthTex(T) {
   const res = 256, data = new Uint8Array(res * res * 4);
@@ -204,11 +215,13 @@ function makeWaterShaderMat(T) {
           vec3 scol = mix(uShallowCol, uMidCol, smoothstep(0.03, 0.32, depth));
           scol = mix(scol, uDeepCol, smoothstep(0.28, 0.84, depth));
           float edgeRim = (1.0 - smoothstep(0.0, 0.05, depth)) * inMap * (1.0 - uFrozen * 0.75);
-          scol = mix(scol, vec3(0.92, 0.95, 0.96), edgeRim * 0.55);
-          scol = mix(scol, mix(vec3(0.76, 0.85, 0.91), vec3(0.30, 0.39, 0.48), uNight * 0.75), uFrozen * 0.86);
+          scol = mix(scol, vec3(0.78, 0.85, 0.88), edgeRim * 0.52);
+          scol = mix(scol, mix(vec3(0.54, 0.68, 0.78), vec3(0.08, 0.14, 0.22), uNight * 0.75), uFrozen * 0.86);
           float sa = clamp(mix(smoothstep(0.002, 0.055, depth) * 0.93 + smoothstep(0.35, 0.72, depth) * 0.07, 0.98, uFrozen), 0.0, 1.0);
           scol = mix(scol, uFogCol, smoothstep(uFogNear, uFogFar, vDist));
           gl_FragColor = vec4(scol, sa);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
           return;
         }
 
@@ -222,7 +235,7 @@ function makeWaterShaderMat(T) {
         float w3 = sin(p.x * 2.17 - p.y * 1.73 + warp * 0.5 + uTime * 1.35) * 0.42;
         float w4 = cos(p.x * 3.41 + p.y * 2.83 - uTime * 1.75) * 0.22;
         float waveH = (w1 + w2 + w3 + w4) * (1.0 - uFrozen * 0.85);
-        float nAmp = (0.042 * (0.28 + 0.72 * distFade)) * (1.0 - uFrozen * 0.85);
+        float nAmp = (0.044 * (0.28 + 0.72 * distFade)) * (1.0 - uFrozen * 0.85);
         vec3 N = normalize(vec3(
           (w1 * 0.6 + w3 * 1.1 - w4 * 0.9) * nAmp,
           1.0,
@@ -232,14 +245,14 @@ function makeWaterShaderMat(T) {
         vec3 V = normalize(cameraPosition - vWorld);
         float fres = pow(1.0 - max(dot(N, V), 0.0), 3.4);
         vec3 H = normalize(uSunDir + V);
-        float spec = pow(max(dot(N, H), 0.0), mix(138.0, 32.0, uFrozen)) * (1.0 - uNight * 0.85);
+        float spec = pow(max(dot(N, H), 0.0), mix(132.0, 32.0, uFrozen)) * (1.0 - uNight * 0.85);
 
-        // Depth ramp: translucent turquoise shallows -> rich mid teal -> deep northern sea
+        // Depth ramp (linear RGB): translucent turquoise shallows -> rich mid cerulean -> sunlit deep sea
         vec3 col = mix(uShallowCol, uMidCol, smoothstep(0.03, 0.30, depth));
         col = mix(col, uDeepCol, smoothstep(0.26, 0.84, depth));
-        col *= 0.97 + waveH * 0.016 * (0.2 + 0.8 * distFade);
-        col = mix(col, uSkyCol, fres * mix(0.32, 0.48, uFrozen));
-        col += uSunCol * spec * mix(0.42 * (0.35 + 0.65 * distFade), 0.26, uFrozen);
+        col *= 0.97 + waveH * 0.020 * (0.2 + 0.8 * distFade);
+        col = mix(col, uSkyCol, fres * mix(0.30, 0.48, uFrozen));
+        col += uSunCol * spec * mix(0.62 * (0.35 + 0.65 * distFade), 0.30, uFrozen);
 
         // Animated shoreline surf foam along beaches and riverbanks
         float shoreZone = (1.0 - smoothstep(0.01, 0.17, depth)) * inMap;
@@ -247,11 +260,11 @@ function makeWaterShaderMat(T) {
         float surfWave = sin(depth * 48.0 - uTime * 1.9 + w1 * 1.4 + warp * 0.8);
         float surfCrest = smoothstep(0.42, 0.92, surfWave) * shoreZone * 0.54;
         float foam = clamp((edgeRim * 0.66 + surfCrest) * (1.0 - uFrozen * 0.75), 0.0, 0.84);
-        vec3 foamCol = mix(vec3(0.93, 0.96, 0.97), vec3(0.45, 0.52, 0.62), uNight * 0.75);
+        vec3 foamCol = mix(vec3(0.80, 0.87, 0.90), vec3(0.18, 0.24, 0.34), uNight * 0.75);
         col = mix(col, foamCol, foam);
 
         // Frozen winter sea/river ice blend
-        vec3 iceCol = mix(vec3(0.76, 0.85, 0.91), vec3(0.30, 0.39, 0.48), uNight * 0.75);
+        vec3 iceCol = mix(vec3(0.54, 0.68, 0.78), vec3(0.08, 0.14, 0.22), uNight * 0.75);
         iceCol *= 0.94 + (w3 + w4) * 0.08;
         col = mix(col, iceCol, uFrozen * 0.86);
 
@@ -261,6 +274,8 @@ function makeWaterShaderMat(T) {
         float fogF = smoothstep(uFogNear, uFogFar, vDist);
         col = mix(col, uFogCol, fogF);
         gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `
   });
@@ -297,6 +312,8 @@ function makeSkyDome(T) {
         float sunAmt = max(dot(d, normalize(uSunDir)), 0.0);
         col += uSunCol * (pow(sunAmt, 14.0) * 0.38 + pow(sunAmt, 96.0) * 0.55) * uSunGlow;
         gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `
   });
@@ -340,6 +357,8 @@ function makeSmokeSystem(T, maxPts = 480) {
         float a = tex.a * vAlpha;
         if (a < 0.008) discard;
         gl_FragColor = vec4(uColor * tex.rgb, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `
   });
@@ -355,7 +374,9 @@ function makeParticleTex(T) {
   gr.addColorStop(0.55, 'rgba(255,255,255,0.65)');
   gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
-  return new T.CanvasTexture(c);
+  const tex = new T.CanvasTexture(c);
+  if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
+  return tex;
 }
 function gableRoofGeo(T, ridgeAlongZ, overX = 0.08, overZ = 0.12) {
   const hx = 0.5 + overX, hz = 0.5 + overZ;
@@ -442,10 +463,11 @@ function init3D() {
   V3.ren = new T.WebGLRenderer({ antialias: !isMob3, powerPreference: 'high-performance' });
   // Retina DPR cap (1.5 on desktop saves ~44% GPU fill-rate at indistinguishable crispness; 1.25 on mobile)
   V3.ren.setPixelRatio(Math.min(isMob3 ? 1.25 : 1.5, devicePixelRatio || 1));
+  if (T.SRGBColorSpace) V3.ren.outputColorSpace = T.SRGBColorSpace;
   V3.ren.shadowMap.enabled = !isMob3;
   V3.ren.shadowMap.type = T.PCFSoftShadowMap;
   V3.ren.toneMapping = T.ACESFilmicToneMapping;
-  V3.ren.toneMappingExposure = 1.05;
+  V3.ren.toneMappingExposure = 1.04;
   V3.ren.domElement.className = 'v3c'; V3.ren.domElement.style.touchAction = 'none';
   plate.insertBefore(V3.ren.domElement, $('v3lab'));
   V3.ctl = new T.OrbitControls(V3.cam, V3.ren.domElement);
@@ -457,19 +479,30 @@ function init3D() {
   });
   V3.ctl.addEventListener('end', syncCameraZoom);
 
-  // Three-point warm golden-hour natural lighting rig with camera-tracked soft shadows
-  V3.hemi = new T.HemisphereLight(0xcce4ff, 0x6b5c42, 0.72); V3.scene.add(V3.hemi);
-  V3.sun = new T.DirectionalLight(0xffe6bc, 1.12);
+  // Subtle neutral IBL bounce on desktop so shadows under eaves & streets stay rich, never muddy black
+  if (!isMob3 && T.PMREMGenerator && T.RoomEnvironment) {
+    const pmrem = new T.PMREMGenerator(V3.ren);
+    const room = new T.RoomEnvironment();
+    V3.envRT = pmrem.fromScene(room, 0.04);
+    V3.scene.environment = V3.envRT.texture;
+    if ('environmentIntensity' in V3.scene) V3.scene.environmentIntensity = 0.24;
+    room.dispose();
+    pmrem.dispose();
+  }
+
+  // Three-point physically-based lighting rig (three.js r170 units) with camera-tracked soft shadows
+  V3.hemi = new T.HemisphereLight(0xc6e2ff, 0x7a6a4c, 1.32); V3.scene.add(V3.hemi);
+  V3.sun = new T.DirectionalLight(0xffeed2, 2.65);
   V3.sun.position.set(160, 320, 760);
   V3.sun.castShadow = !isMob3;
   V3.sun.shadow.mapSize.set(2048, 2048);
   V3.sun.shadow.camera.near = 40;
   V3.sun.shadow.camera.far = 1750;
-  V3.sun.shadow.bias = -0.00055;
-  V3.sun.shadow.normalBias = 0.35;
+  V3.sun.shadow.bias = -0.0004;
+  V3.sun.shadow.normalBias = 0.45;
   V3.scene.add(V3.sun);
   V3.scene.add(V3.sun.target);
-  V3.fillLight = new T.DirectionalLight(0x88b4e0, 0.24);
+  V3.fillLight = new T.DirectionalLight(0x8cb8e4, 0.52);
   V3.fillLight.position.set(850, 320, 120);
   V3.scene.add(V3.fillLight);
 
@@ -480,16 +513,21 @@ function init3D() {
   V3.texCv = document.createElement('canvas'); V3.texCv.width = V3.texCv.height = 2048;
   V3.terrCv = document.createElement('canvas'); V3.ownCv = document.createElement('canvas');
   V3.tex = new T.CanvasTexture(V3.texCv); V3.tex.anisotropy = 4;
+  if (T.SRGBColorSpace) V3.tex.colorSpace = T.SRGBColorSpace;
   V3.wallTex = makeGrainTex(T, false, 18);
   V3.roofTex = makeGrainTex(T, true, 24);
 
+  const lam = (c, opts = {}, rough = 0.90) => isMob3
+    ? new T.MeshLambertMaterial({ color: c, ...opts })
+    : new T.MeshStandardMaterial({ color: c, roughness: rough, metalness: 0.0, envMapIntensity: 0.30, ...opts });
+
   V3.groundGeo = new T.PlaneGeometry(1000, 1000, 150, 150); V3.groundGeo.rotateX(-Math.PI / 2); V3.groundGeo.translate(500, 0, 500);
-  V3.ground = new T.Mesh(V3.groundGeo, new T.MeshLambertMaterial({ map: V3.tex }));
+  V3.ground = new T.Mesh(V3.groundGeo, lam(0xffffff, { map: V3.tex }, 0.96));
   V3.ground.receiveShadow = true;
   V3.scene.add(V3.ground);
 
   // Seamless seabed under outer ocean so ground bounds never show through translucent water
-  V3.seabedMat = new T.MeshLambertMaterial({ color: 0x163850 });
+  V3.seabedMat = new T.MeshLambertMaterial({ color: 0x225676 });
   V3.seabed = new T.Mesh(new T.PlaneGeometry(4400, 4400).rotateX(-Math.PI / 2).translate(500, -16.2, 500), V3.seabedMat);
   V3.scene.add(V3.seabed);
 
@@ -499,7 +537,6 @@ function init3D() {
   V3.water = new T.Mesh(new T.PlaneGeometry(4400, 4400).rotateX(-Math.PI / 2).translate(500, WATER_Y, 500), V3.waterMat);
   V3.scene.add(V3.water);
 
-  const lam = (c, opts = {}) => new T.MeshLambertMaterial({ color: c, ...opts });
   const mk = (geo, mat, n, cast = false, recv = false) => {
     const m = new T.InstancedMesh(geo, mat, n);
     m.count = 0; m.castShadow = cast; m.receiveShadow = recv;
@@ -507,18 +544,18 @@ function init3D() {
   };
 
   // Living forest (Л1 stages: mature, young, scrub, stumps) & terrain rocks
-  V3.trees = mk(pineGeo(T), lam(0xffffff), 3000, true, true);
-  V3.trunks = mk(new T.CylinderGeometry(0.95, 1.4, 4.6, 5), lam(0x5e4025), 3200, true, false);
+  V3.trees = mk(pineGeo(T), lam(0xffffff, {}, 0.92), 3000, true, true);
+  V3.trunks = mk(new T.CylinderGeometry(0.95, 1.4, 4.6, 5), lam(0x5e4025, {}, 0.94), 3200, true, false);
   const bushGeo = typeof makeLeafClusterGeo === 'function' ? makeLeafClusterGeo(T) : new T.DodecahedronGeometry(0.5, 0);
   bushGeo.scale(7.8, 7.6, 7.8);
-  V3.bushes = mk(bushGeo, lam(0xffffff), 2800, true, true);
-  V3.stumps = mk(new T.CylinderGeometry(1.2, 1.55, 2.0, 6), lam(0x765636), 2600, false, true);
-  V3.hills = mk(new T.DodecahedronGeometry(4.4, 0), lam(0xffffff), 420, true, true);
+  V3.bushes = mk(bushGeo, lam(0xffffff, {}, 0.92), 2800, true, true);
+  V3.stumps = mk(new T.CylinderGeometry(1.2, 1.55, 2.0, 6), lam(0x765636, {}, 0.94), 2600, false, true);
+  V3.hills = mk(new T.DodecahedronGeometry(4.4, 0), lam(0xffffff, {}, 0.84), 420, true, true);
 
   // Package 0: Unified Building Model Kit (shared materials + weathered/worn + instanced pools)
   const roofXGeo = gableRoofGeo(T, false, 0.08, 0.12);
   const roofZGeo = gableRoofGeo(T, true, 0.12, 0.06);
-  V3.kit = createBuildKit3D(T, V3.scene, V3.wallTex, V3.roofTex, roofXGeo, roofZGeo);
+  V3.kit = createBuildKit3D(T, V3.scene, V3.wallTex, V3.roofTex, roofXGeo, roofZGeo, isMob3);
   V3.brewSmokes = [];
 
   // Villagers & children, selection ring, transport & wildlife (1600 instanced capacity for adults + kids)
@@ -1175,18 +1212,21 @@ function updateAtmosphere3D(W0, now) {
   V3.scene.fog.near = rain ? 700 : 1350;
   V3.scene.fog.far = storm ? 2100 : rain ? 2650 : 3700;
 
-  // Golden-hour sun, cool sky hemisphere & camera-tracked soft shadow frustum
-  const sunCol = new THREE.Color(winter ? 0xedf4ff : 0xffebd0);
-  if (golden > 0.1 && !winter) sunCol.lerp(new THREE.Color(0xffbd72), golden * 0.62);
-  if (rain) sunCol.lerp(new THREE.Color(0xb8cadb), storm ? 0.65 : 0.45);
+  // Golden-hour physically-based sun, cool sky hemisphere & subtle IBL bounce (three.js r170 units)
+  const sunCol = new THREE.Color(winter ? 0xf2f7ff : 0xfff0d4);
+  if (golden > 0.1 && !winter) sunCol.lerp(new THREE.Color(0xffc478), golden * 0.56);
+  if (rain) sunCol.lerp(new THREE.Color(0xc0d2e2), storm ? 0.65 : 0.45);
   V3.sun.color.copy(sunCol);
-  const baseSun = (C.dark ? 1.06 : 1.15) * (storm ? 0.48 : rain ? 0.66 : 1) * (1 - night * 0.88);
+  const baseSun = (C.dark ? 2.55 : 2.75) * (storm ? 0.44 : rain ? 0.64 : 1) * (1 - night * 0.88);
   V3.sun.intensity = baseSun;
 
-  V3.hemi.color.setHex(rain ? 0xa4b8c8 : winter ? 0xd8eaf8 : 0xbddcff);
-  V3.hemi.groundColor.setHex(winter ? 0x5c6a72 : season === 3 ? 0x765e3e : 0x5d5a40);
-  V3.hemi.intensity = (C.dark ? 0.68 : 0.74) * (1 - night * 0.64);
-  V3.fillLight.intensity = (C.dark ? 0.24 : 0.26) * (1 - night * 0.72);
+  V3.hemi.color.setHex(rain ? 0xa8bccd : winter ? 0xdcecf8 : 0xc4e2ff);
+  V3.hemi.groundColor.setHex(winter ? 0x627078 : season === 3 ? 0x826846 : 0x726a4a);
+  V3.hemi.intensity = (C.dark ? 1.28 : 1.42) * (storm ? 0.72 : rain ? 0.85 : 1) * (1 - night * 0.68);
+  V3.fillLight.intensity = (C.dark ? 0.50 : 0.56) * (1 - night * 0.75);
+  if ('environmentIntensity' in V3.scene) {
+    V3.scene.environmentIntensity = (C.dark ? 0.24 : 0.28) * (storm ? 0.65 : 1) * (1 - night * 0.72);
+  }
 
   // Keep directional shadow box centered on camera target and snapped to texels (zero shimmer)
   const tg = V3.ctl.target;
