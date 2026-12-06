@@ -41,7 +41,8 @@ function villageCard(S, g) {
   return { g, ok, has, boats, fields, adults, houses, kinds, spread, score: Math.min(adults, 60) + 2 * Math.min(fields, 20) + 3 * kinds + 4 * Math.min(boats, 3) - Math.max(0, spread - NEAR) };
 }
 
-// People inside the close-up at a given minute; those on the way count double, a smith at the forge adds a bonus.
+// People inside the close-up at a given minute; those on the way count three times, those at the well, at the gate, on a
+// visit or playing (Ж3) twice, a smith at the forge adds a bonus.
 function nearest(g, kind) {
   let best = null;
   for (const b of g.builds) if (b.kind === kind && b.state !== 'ruin' && (!best || dist(b, g.home) < dist(best, g.home))) best = b;
@@ -53,20 +54,24 @@ function frameOf(g) {
   return { centre: c, radius: Math.max(NEAR, ...pts.map(p => dist(p, c) + 10)) };
 }
 function crowd(S, g, plans, minute) {
-  const pos = { x: 0, y: 0 }, smithy = nearest(g, 'smithy'), wellB = nearest(g, 'well'), F = frameOf(g);
-  let here = 0, walking = 0, forge = 0, well = 0;
+  const pos = { x: 0, y: 0 }, smithy = nearest(g, 'smithy'), wellB = nearest(g, 'well'), F = frameOf(g), members = new Set(g.members);
+  let here = 0, walking = 0, forge = 0, well = 0, kids = 0, life = 0;
   for (const [id, plan] of plans) {
-    const a = S._a.get(id);
-    if (!a || a.group !== g.id) continue;
+    // grown-ups by their id, children (Ж3) by their parents
+    const a = typeof id === 'string' ? null : S._a.get(id);
+    if (a ? a.group !== g.id : !plan.kid || !(members.has(plan.kid.mother) || members.has(plan.kid.father))) continue;
     SIM.routinePosition(plan, minute, pos);
     if (dist(pos, F.centre) > F.radius) continue;
+    const doing = SIM.routineDoing(plan, minute);
+    if (doing === 'carried') continue; // a baby in its mother's arms is not one more person in the frame
     here++;
-    const moving = plan.route && ((minute > plan.depart && minute < plan.arrive) || (plan.leave !== null && minute > plan.leave && minute < plan.finish));
-    if (moving) walking++;
+    if (!a) kids++;
+    if (doing === 'walk') walking++;
+    else if (!['home', 'work', 'yard', 'beside'].includes(doing)) life++; // at the well, at the gate, playing, visiting
     if (smithy && plan.kind === 'craft' && dist(pos, smithy) < 12) forge++;
     if (wellB && dist(pos, wellB) < 10) well++;
   }
-  return { here, walking, forge, well, score: here + 3 * walking + 6 * Math.min(forge, 1) + 2 * Math.min(well, 3) };
+  return { here, walking, kids, life, forge, well, score: here + 3 * walking + 2 * life + 6 * Math.min(forge, 1) + 2 * Math.min(well, 3) };
 }
 
 function islandCard(S) {
@@ -126,7 +131,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   await runIslands(import.meta.url, runIsland, ONLY ? 1 : ISLANDS, YEAR, r => {
     rows.push(r);
     const v = r.village, m = r.moment;
-    console.log(`сид ${r.seed}: ${v ? `«${v.name}» ${v.adults} взр., ${v.houses} дворов, полей ${v.fields}, лодок ${v.boats}, охват ${v.spread}; ${m.year} г., день ${m.day}, ${m.clock}: в кадре ${m.crowd.here}, идут ${m.crowd.walking}, у колодца ${m.crowd.well}, у горна ${m.crowd.forge}` : 'нет деревни у воды с колодцем, кузней и пристанью'}; остров: деревень ${r.island.villages}, замков и городищ ${r.island.forts}, лес ${r.island.forest} %, мостов ${r.island.bridges}`);
+    console.log(`сид ${r.seed}: ${v ? `«${v.name}» ${v.adults} взр., ${v.houses} дворов, полей ${v.fields}, лодок ${v.boats}, охват ${v.spread}; ${m.year} г., день ${m.day}, ${m.clock}: в кадре ${m.crowd.here} (детей ${m.crowd.kids}), идут ${m.crowd.walking}, заняты своим ${m.crowd.life}, у колодца ${m.crowd.well}, у горна ${m.crowd.forge}` : 'нет деревни у воды с колодцем, кузней и пристанью'}; остров: деревень ${r.island.villages}, замков и городищ ${r.island.forts}, лес ${r.island.forest} %, мостов ${r.island.bridges}`);
   });
   const best = rows.filter(r => r.village).sort((a, b) => (b.village.score + b.moment.crowd.score + 4 * b.island.forts + b.island.kinds + b.island.forest) - (a.village.score + a.moment.crowd.score + 4 * a.island.forts + a.island.kinds + a.island.forest))[0];
   console.log(best ? `\nЛучший кадр: ${JSON.stringify(best)}` : '\nПодходящего кадра нет');
