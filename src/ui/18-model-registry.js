@@ -243,26 +243,29 @@ function makeLeafClusterGeo(T) {
 }
 
 /* ---------- Shared 3D Material Kit & Instanced Geometry Pools ---------- */
-function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo) {
-  const logTex = makeLogWallTex(T);
-  const thatchTex = makeThatchTex(T);
-  const shingleTex = makeShingleTex(T);
-  const stoneTex = makeStoneTex(T);
-  const earthTex = makeEarthTex(T);
-  const charredTex = makeCharredTex(T);
-  const wornTex = makeWornTex(T);
+function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo, isMob = false) {
+  const srgb = tex => { if (tex && T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace; return tex; };
+  const logTex = srgb(makeLogWallTex(T));
+  const thatchTex = srgb(makeThatchTex(T));
+  const shingleTex = srgb(makeShingleTex(T));
+  const stoneTex = srgb(makeStoneTex(T));
+  const earthTex = srgb(makeEarthTex(T));
+  const charredTex = srgb(makeCharredTex(T));
+  const wornTex = srgb(makeWornTex(T));
 
-  const lam = (opts = {}) => new T.MeshLambertMaterial({ color: 0xffffff, ...opts });
+  const matFn = (opts = {}, rough = 0.90) => isMob
+    ? new T.MeshLambertMaterial({ color: 0xffffff, ...opts })
+    : new T.MeshStandardMaterial({ color: 0xffffff, roughness: rough, metalness: 0.0, envMapIntensity: 0.34, ...opts });
   const mats = {
-    wood: lam({ map: logTex }),
-    thatch: lam({ map: thatchTex }),
-    shingle: lam({ map: shingleTex }),
-    stone: lam({ map: stoneTex }),
-    earth: lam({ map: earthTex }),
-    charred: lam({ map: charredTex }),
-    worn: lam({ map: wornTex }),
-    accent: lam(),
-    glow: new T.MeshBasicMaterial({ color: 0xffa642 })
+    wood: matFn({ map: logTex }, 0.88),
+    thatch: matFn({ map: thatchTex }, 0.96),
+    shingle: matFn({ map: shingleTex }, 0.89),
+    stone: matFn({ map: stoneTex }, 0.82),
+    earth: matFn({ map: earthTex }, 0.95),
+    charred: matFn({ map: charredTex }, 0.96),
+    worn: matFn({ map: wornTex }, 0.94),
+    accent: matFn({}, 0.90),
+    glow: new T.MeshBasicMaterial({ color: 0xffb24c })
   };
 
   const dummy = new T.Object3D();
