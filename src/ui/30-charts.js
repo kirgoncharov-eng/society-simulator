@@ -73,6 +73,7 @@ function portraits(force) {
       typeof portraitHolyLine === 'function' ? portraitHolyLine(g) : '',
       typeof portraitFortsLine === 'function' ? portraitFortsLine(g) : '',
       typeof portraitPlantingsLine === 'function' ? portraitPlantingsLine(g) : '',
+      typeof portraitCraftsLine === 'function' ? portraitCraftsLine(g) : '',
       typeof portraitWaysLine === 'function' ? portraitWaysLine(g) : '',
       `<span class="vstat">${[['entropy', Math.min(1, g.entropy / 1.6)], ['legit', g.legit], ['take', g.take], ['norm', g.norm], ['room', g.room === undefined ? 1 : g.room], ['bureau', g.bureau || 0]].map(([k, v]) => `<span title="${esc(SIM.VILLAGE[k].about + ' Влияет: ' + SIM.VILLAGE[k].affects)}">${SIM.VILLAGE[k].name}: ${esc(SIM.word(k, v, null, true))}</span>`).join('')}</span>`
     ].filter(Boolean);

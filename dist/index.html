@@ -12247,7 +12247,7 @@ function roadEventLabel(e) {
   if (e.type === 'law') return 'Поимка разбойника';
   return 'Разбой на дороге';
 }
-const isKey = e => KEY.has(e.type) || isRoadEvent(e) || (typeof fortEventMatch === 'function' && !!fortEventMatch(e)) || (typeof plantingsEventMatch === 'function' && !!plantingsEventMatch(e)) || (typeof holyEventMatch === 'function' && !!holyEventMatch(e)) || e.first || isMajor(e);
+const isKey = e => KEY.has(e.type) || isRoadEvent(e) || (typeof fortEventMatch === 'function' && !!fortEventMatch(e)) || (typeof plantingsEventMatch === 'function' && !!plantingsEventMatch(e)) || (typeof holyEventMatch === 'function' && !!holyEventMatch(e)) || (typeof p4EventMatch === 'function' && !!p4EventMatch(e)) || e.first || isMajor(e);
 let logAll = false, logMine = false; const RC = new Map();
 const SHORT = { 'Кочевая ватага': 'кочевники', 'Хутор': 'хутор', 'Теократия': 'теократия', 'Держава данников': 'держава', 'Наследственное княжество': 'княжество', 'Родовая община': 'родовая община', 'Купеческая олигархия': 'олигархия купцов', 'Вольная торговая община': 'торговая община', 'Военная деспотия': 'деспотия', 'Воинское братство': 'воинское братство', 'Вождество': 'вождество', 'Община равных': 'община равных', 'Земледельческая община': 'земледельцы', 'Торговая республика': 'торговая республика', 'Вечевая республика': 'вечевая республика', 'Феодальное княжество': 'феодалы', 'Земельная знать': 'земельная знать' };
 const JOB = { home: 'сидит у дома, присматривает за детьми и огородом', fish: 'ловит рыбу в море', herd: 'пасёт коз', water: 'носит воду', farm: 'пашет поле', wood: 'рубит лес', build: 'строит', gather: 'собирает и охотится', lead: 'управляет', stone: 'добывает камень', craft: 'ремесленник', trade: 'торгует', guard: 'стоит на страже', war: 'в походе', pray: 'служит в святилище' };
@@ -15236,7 +15236,7 @@ const BOND_STYLE = {
   mentor: { col: '#a894d8', label: 'наставник', w: 1.5, dash: [4, 3] },
   pupil: { col: '#a894d8', label: 'ученик', w: 1.5, dash: [4, 3] }
 };
-const GOOD_RU = { food: 'зерно', wood: 'лес', stone: 'камень', tools: 'орудия' };
+const GOOD_RU = { food: 'зерно', wood: 'лес', stone: 'камень', tools: 'орудия', iron: 'железо', ironTools: 'железные орудия', salt: 'соль', pots: 'горшки' };
 // deterministic subtle organic warp for grid boundary vertices — shared by adjacent cells so borders stay watertight
 function warpGridPt(vx, vy) {
   if (vx <= 0 || vx >= 1000 || vy <= 0 || vy >= 1000) return [vx, vy];
@@ -15811,8 +15811,10 @@ function draw(now) {
   for (const a of people) {
     const d = D.get(a.id), g = a.group && S._g.get(a.group), r = px(base * (1 + 1.3 * a.status / (a.status + 10)));
     ctx.globalAlpha = who && !who.has(a.id) ? .3 : 1;
-    ctx.fillStyle = g ? hueC(g.hue, 1, (a.energy - .5) * 16) : rgba(C.muted, .85);
+    ctx.fillStyle = a.thrall ? (C.dark ? '#7e838a' : '#787c82') : a.captive ? (C.dark ? '#9c7864' : '#805a48') : g ? hueC(g.hue, 1, (a.energy - .5) * 16) : rgba(C.muted, .85);
     ctx.beginPath(); ctx.arc(d.x, d.y, r, 0, 7); ctx.fill();
+    if (a.thrall) { ctx.strokeStyle = C.dark ? '#2b2f36' : '#2c3036'; ctx.lineWidth = px(1.2); ctx.beginPath(); ctx.arc(d.x, d.y, r + px(1.2), 0, 7); ctx.stroke(); }
+    if (a.captive) { ctx.strokeStyle = C.dark ? '#d8c2a8' : '#3a2a20'; ctx.lineWidth = px(1.1); ctx.beginPath(); ctx.moveTo(d.x - r, d.y + r + px(1.5)); ctx.lineTo(d.x + r, d.y + r + px(1.5)); ctx.stroke(); }
     if (a.res > .6) { ctx.strokeStyle = C.red; ctx.lineWidth = px(1); ctx.stroke(); }
     if (a.job === 'water' && a.wc) { ctx.fillStyle = C.dark ? '#6ab0e0' : '#3d86c6'; ctx.fillRect(d.x - px(2.5), d.y - r - px(6), px(5), px(4)); }
     if (a.load > 0.3) { ctx.fillStyle = a.lk === 'wood' ? (C.dark ? '#b07a45' : '#8a5a2b') : a.lk === 'stone' ? (C.dark ? '#a8adb5' : '#7d8590') : (C.dark ? '#d6b04e' : '#c79a2e'); ctx.fillRect(d.x - px(2.5), d.y - r - px(6), px(5), px(4)); }
@@ -15840,7 +15842,9 @@ function draw(now) {
     const d = D.get(a.id), g = S._g.get(a.group); if (!d || !g) continue;
     const cx = d.x + 7, cy = d.y + 2;
     ctx.fillStyle = hueC(g.hue, 1, C.dark ? -10 : -6); ctx.fillRect(cx - 6, cy - 4, 12, 7);
-    ctx.fillStyle = GC[a.car.phase === 'go' ? a.car.x : a.car.y]; ctx.fillRect(cx - 4.5, cy - 6.5, 9, 3.5);
+    const carGood = a.car.phase === 'go' ? a.car.x : a.car.y;
+    if (typeof drawCaravanCargo2D === 'function') drawCaravanCargo2D(ctx, cx, cy, carGood, px);
+    else { ctx.fillStyle = GC[carGood] || GC.food; ctx.fillRect(cx - 4.5, cy - 6.5, 9, 3.5); }
     ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(cx - 3.5, cy + 3.5, 1.8, 0, 7); ctx.arc(cx + 3.5, cy + 3.5, 1.8, 0, 7); ctx.fill();
   }
   if (selA) { const d = D.get(selA.id); ctx.strokeStyle = C.ink; ctx.lineWidth = px(2); ctx.beginPath(); ctx.arc(d.x, d.y, px(base * 4), 0, 7); ctx.stroke(); }
@@ -16356,7 +16360,7 @@ function wayStateSig(W0) {
   let h = ws.length;
   for (let i = 0; i < ws.length; i++) {
     const w = ws[i];
-    h = ((h * 31) ^ (w.a * 17 + (w.b || 0) * 7 + (w.paved ? 1024 : 0) + (w.robbers || 0) * 64 + (w.place ? 2048 : 0) + (w.uses || 0))) | 0;
+    h = ((h * 31) ^ (w.a * 17 + (w.b || 0) * 7 + (w.paved ? 1024 : 0) + (w.robbers || 0) * 64 + (w.place ? 2048 : 0) + (w.ware === 'salt' ? 4096 : w.ware === 'iron' ? 8192 : 0) + (w.uses || 0))) | 0;
   }
   return `${ws.length}:${h}`;
 }
@@ -16569,7 +16573,7 @@ function getWayCache(W0) {
     else addPolylineToPath(pPath, t.pts);
   }
 
-  const ovTribute = new Path2D(), ovTrade = new Path2D(), ovPilgrim = new Path2D(), ovPaved = new Path2D(), ovRobber = new Path2D();
+  const ovTribute = new Path2D(), ovTrade = new Path2D(), ovPilgrim = new Path2D(), ovPaved = new Path2D(), ovRobber = new Path2D(), ovSalt = new Path2D(), ovIron = new Path2D();
   const trailToWays = new Map();
   const ways = [];
 
@@ -16596,6 +16600,8 @@ function getWayCache(W0) {
 
     const targetOv = styleKind === 'robber' ? ovRobber : styleKind === 'paved' ? ovPaved : styleKind === 'pilgrim' ? ovPilgrim : styleKind === 'tribute' ? ovTribute : ovTrade;
     addPolylineToPath(targetOv, chain);
+    if (w.ware === 'salt') addPolylineToPath(ovSalt, chain);
+    else if (w.ware === 'iron') addPolylineToPath(ovIron, chain);
     if (styleKind === 'paved' || styleKind === 'robber') {
       for (const seg of extraSegs) addPolylineToPath(targetOv, seg.pts);
       if (smoothLen < wayPtsLen * 0.65 && w.pts && w.pts.length >= 2) {
@@ -16635,7 +16641,7 @@ function getWayCache(W0) {
     hasTrails: trails.length > 0,
     hasWays: ways.length > 0,
     pTrace, pPath, pTrack, pRoad,
-    ovTribute, ovTrade, ovPilgrim, ovPaved, ovRobber,
+    ovTribute, ovTrade, ovPilgrim, ovPaved, ovRobber, ovSalt, ovIron,
     ways,
     byId: new Map(ways.map(x => [x.w.id, x])),
     hoverSegs
@@ -16698,6 +16704,20 @@ function drawTrailsAndWays(c, W0, k = 1, isMain = false) {
     c.strokeStyle = C.dark ? 'rgba(226,192,114,.62)' : 'rgba(184,142,54,.64)';
     c.lineWidth = 3.4 * k;
     c.stroke(cache.ovPilgrim);
+
+    // Salt way (Соляной путь): crisp pale-white mineral sheen along track
+    c.strokeStyle = C.dark ? 'rgba(232,238,244,.52)' : 'rgba(246,248,250,.72)';
+    c.lineWidth = 3.2 * k;
+    c.setLineDash([4.2 * k, 3.2 * k]);
+    c.stroke(cache.ovSalt);
+    c.setLineDash([]);
+
+    // Iron way (Железный путь): dark iron-slate forged dashes along track
+    c.strokeStyle = C.dark ? 'rgba(148,158,170,.72)' : 'rgba(66,74,84,.68)';
+    c.lineWidth = 3.4 * k;
+    c.setLineDash([3.6 * k, 2.8 * k]);
+    c.stroke(cache.ovIron);
+    c.setLineDash([]);
 
     // Paved Lord's road (господская дорога): wider, with unmistakable stone / corduroy curb (бровка камней / гать)
     c.strokeStyle = C.dark ? 'rgba(22,26,30,.58)' : 'rgba(66,58,46,.46)';
@@ -17053,11 +17073,12 @@ function wayUsesText(w) {
 
 function wayKindTagHtml(w) {
   const sk = wayStyleKind(w);
-  if (sk === 'robber') return `<span class="way-tag is-robber">Разбойничья · ${esc(w.word)}</span>`;
-  if (sk === 'paved') return `<span class="way-tag is-paved">Господская дорога</span>`;
-  if (sk === 'pilgrim') return `<span class="way-tag is-pilgrim">${PILGRIM_SVG}Паломничья тропа</span>`;
-  if (sk === 'tribute') return `<span class="way-tag is-tribute">Даннический путь</span>`;
-  return `<span class="way-tag">Торговая дорога</span>`;
+  const wareBadge = w.ware === 'salt' ? ' <span class="way-tag">Соляной путь</span>' : w.ware === 'iron' ? ' <span class="way-tag">Железный путь</span>' : '';
+  if (sk === 'robber') return `<span class="way-tag is-robber">Разбойничья · ${esc(w.word)}</span>${wareBadge}`;
+  if (sk === 'paved') return `<span class="way-tag is-paved">Господская дорога</span>${wareBadge}`;
+  if (sk === 'pilgrim') return `<span class="way-tag is-pilgrim">${PILGRIM_SVG}Паломничья тропа</span>${wareBadge}`;
+  if (sk === 'tribute') return `<span class="way-tag is-tribute">Даннический путь</span>${wareBadge}`;
+  return `<span class="way-tag">Торговая дорога</span>${wareBadge}`;
 }
 
 function renderWayTipHtml(W0, item, others) {
@@ -18784,6 +18805,432 @@ function portraitHolyLine(g) {
   if (hv.tithe) bits.push(`десятина «${hv.tithe}»`);
   return bits.length ? `Вера на карте: ${esc(bits.join(', '))}.` : '';
 }
+/* ---------- Package 4: Inn, Pit, Captives, Tribute Hoard, Cut Rights & Craft Owners (Б5, Б6, Б4б) ---------- */
+// Pure view layer reading g.builds, a.captive/a.thrall, a.car, SIM.meetView, SIM.captivesView,
+// SIM.fortView().hoard, SIM.woodlandView().cutRight, SIM.ironView, SIM.wayView()[i].ware.
+// All 3D models use Package 0 shared instanced pools (0 new draw calls).
+
+function p4EventMatch(e) {
+  if (!e || !e.text) return null;
+  const t = e.text;
+  if (e.type === 'battle' && /уводят в плен/i.test(t)) return { name: 'chain', label: 'Пленные', tone: 'danger' };
+  if (e.type === 'law') {
+    if (/выкупает из плена/i.test(t)) return { name: 'scale', label: 'Выкуп из плена', tone: 'accent' };
+    if (/остаётся.*рабом|становится рабом/i.test(t)) return { name: 'chain', label: 'Рабство', tone: 'danger' };
+    if (/отпускает на волю/i.test(t)) return { name: 'flag', label: 'Воля', tone: 'accent' };
+    if (/бежит из плена|бежит из рабства/i.test(t)) return { name: 'bolt', label: 'Побег', tone: 'accent' };
+  }
+  if (e.type === 'market' && /постоялый двор/i.test(t)) return { name: 'inn', label: 'Постоялый двор', tone: 'accent' };
+  if (e.type === 'forest' && /право рубить лес|право рубки/i.test(t)) return { name: 'forest', label: 'Право рубки', tone: 'accent' };
+  if (e.type === 'trade' && /заморский корабль/i.test(t)) return { name: 'ship', label: 'Заморский корабль', tone: 'accent' };
+  if (e.type === 'tech' || e.type === 'trade' || e.type === 'gov') {
+    if (/становится хозяином кузни|хозяином кузни|забирает кузню|хозяином печи|хозяином горна|хозяином солеварни/i.test(t)) {
+      return { name: 'anvil', label: 'Хозяин мастерской', tone: 'accent' };
+    }
+    if (/богаче вождя/i.test(t)) return { name: 'coin', label: 'Богаче вождя', tone: 'accent' };
+    if (/зависит от железа/i.test(t)) return { name: 'anvil', label: 'Зависимость от железа', tone: 'danger' };
+  }
+  return null;
+}
+
+if (typeof EVENT_ICON_RULES !== 'undefined') EVENT_ICON_RULES.push(p4EventMatch);
+
+// Click handler for [data-person="id"] buttons (jump to person card & map)
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('[data-person]');
+  if (!b) return;
+  const id = +b.dataset.person;
+  const a = S && S._a && S._a.get(id);
+  if (!a) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const vh = $('vhist'); if (vh && b.closest('#vhist')) vh.hidden = true;
+  sel = id; follow = false; followVillage = directed = null;
+  card();
+  const pos = (typeof D !== 'undefined' && D.get(id)) || a;
+  if (pos && typeof gotoMapPoint === 'function') gotoMapPoint(pos.x, pos.y, 2.8, 220);
+});
+
+/* ---------- 1. Roadside Inn (inn, 14x9) ---------- */
+registerBuildingKind('inn', {
+  label: 'постоялый двор', fp: { width: 14, depth: 9 }, minZoom2D: 1.15,
+  build3D(B, bd, state, { P, roofC }) {
+    const { width: w, depth: d } = buildFootprint(bd);
+    if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
+    const worn = state === 'worn', closed = !!bd.closed, hs = worn ? 0.86 : 1;
+    const wCol = worn || closed ? P.rot : P.hallWall;
+    const rCol = worn || closed ? P.rot : roofC.clone().lerp(P.brewRoof, 0.35);
+    // Main long timber inn house shifted back to leave front wagon courtyard
+    B.put(worn || closed ? 'wornBox' : 'woodBox', 0, 2.8 * hs, -1.5, w, 5.6 * hs, d * 0.62, wCol);
+    B.put(worn || closed ? 'wornRoof' : 'roofX', 0, 5.4 * hs, -1.5, w + 0.5, 4.4 * hs, d * 0.68, rCol, 0, 0, worn ? 0.08 : 0);
+    B.put('stoneBox', w * 0.28, 9.2 * hs, -2.2, 1.6, 4.2, 1.6, P.chimney);
+    if (!closed && !worn) B.smoke(w * 0.28, 12.2 * hs, -2.2, 0.9);
+    // Courtyard fence with wide wagon gate in front (+Z)
+    const fy = d * 0.52;
+    B.put('woodBox', -w * 0.5, 1.1, 1.2, 0.6, 2.2, d * 0.65, P.fence);
+    B.put('woodBox', w * 0.5, 1.1, 1.2, 0.6, 2.2, d * 0.65, P.fence);
+    B.put('woodBox', -w * 0.34, 1.1, fy, w * 0.32, 2.2, 0.6, P.fence);
+    B.put('woodBox', w * 0.34, 1.1, fy, w * 0.32, 2.2, 0.6, P.fence);
+    // Wide gate posts + hanging inn signboard
+    B.put('woodCyl', -2.4, 2.0, fy, 0.95, 4.0, 0.95, P.palisade);
+    B.put('woodCyl', 2.4, 2.0, fy, 0.95, 4.0, 0.95, P.palisade);
+    B.put('woodBox', 0, 3.8, fy, 5.6, 0.75, 0.8, P.palisade);
+    // Hitching rail outside front right
+    B.put('woodCyl', w * 0.3, 0.9, fy + 1.6, 0.45, 1.8, 0.45, P.fence);
+    B.put('woodCyl', w * 0.48, 0.9, fy + 1.6, 0.45, 1.8, 0.45, P.fence);
+    B.put('woodBox', w * 0.39, 1.5, fy + 1.6, w * 0.22, 0.35, 0.35, P.fence);
+    if (closed) {
+      // Boarded shutters & barred gate when inn is closed
+      B.put('wornBox', 0, 2.2, fy, 4.6, 2.4, 0.5, P.rot);
+      B.put('wornBox', -3.0, 2.6, 1.4, 2.6, 1.6, 0.4, P.rot);
+      B.put('wornBox', 3.0, 2.6, 1.4, 2.6, 1.6, 0.4, P.rot);
+    } else {
+      B.put('accentBox', 2.9, 3.2, fy + 0.6, 1.6, 1.2, 0.35, P.gold);
+    }
+  },
+  draw2D(c, bd, state, { px }) {
+    const { width: w, depth: d } = buildFootprint(bd);
+    if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, w, d, state, px); return; }
+    const closed = !!bd.closed;
+    // Front courtyard
+    c.fillStyle = C.dark ? 'rgba(130,108,74,.32)' : 'rgba(182,152,102,.32)';
+    c.fillRect(-w / 2, -d / 2, w, d);
+    c.strokeStyle = C.dark ? '#b6925e' : '#7b582c'; c.lineWidth = px(1.1);
+    c.strokeRect(-w / 2, -d / 2, w, d);
+    // Main long roof
+    c.fillStyle = closed ? (C.dark ? '#544b42' : '#786e62') : (C.dark ? '#b8763e' : '#c67c3c');
+    c.fillRect(-w / 2, -d / 2, w, d * 0.62);
+    c.strokeStyle = closed ? (C.dark ? '#8a7e72' : '#4a423a') : (C.dark ? '#f0ca7a' : '#5e3814');
+    c.lineWidth = px(1.3); c.strokeRect(-w / 2, -d / 2, w, d * 0.62);
+    if (closed) {
+      // Boarded X over closed inn
+      c.beginPath(); c.moveTo(-w * 0.35, -d * 0.4); c.lineTo(w * 0.35, d * 0.05);
+      c.moveTo(w * 0.35, -d * 0.4); c.lineTo(-w * 0.35, d * 0.05); c.stroke();
+    } else {
+      // Wide gate gap mark + hitching post
+      c.fillStyle = C.dark ? '#f0ca7a' : '#8a5a18';
+      c.fillRect(-2.4, d / 2 - 1.1, 1.2, 2.2); c.fillRect(1.2, d / 2 - 1.1, 1.2, 2.2);
+    }
+  }
+});
+
+/* ---------- 2. Captives Pit (pit, 4x4) ---------- */
+registerBuildingKind('pit', {
+  label: 'яма для пленных', fp: { width: 4, depth: 4 }, minZoom2D: 1.25,
+  build3D(B, bd, state, { P }) {
+    B.put('earthBox', 0, 0.25, 0, 5.2, 0.55, 5.2, P.earth);
+    B.put('earthBox', 0, 0.45, 0, 3.8, 0.45, 3.8, P.ditch);
+    if (state !== 'ruin' && state !== 'burned') {
+      // Pole grate laid across the pit
+      for (const lx of [-1.4, -0.45, 0.45, 1.4]) B.put('woodCyl', lx, 0.78, 0, 0.36, 4.4, 0.36, P.palisade, 0, Math.PI / 2, 0);
+      for (const lz of [-1.4, 1.4]) B.put('woodCyl', 0, 0.92, lz, 0.38, 4.4, 0.38, P.palisade, 0, 0, Math.PI / 2);
+    }
+  },
+  draw2D(c, bd, state, { px }) {
+    c.fillStyle = C.dark ? '#181410' : '#3a3026';
+    c.fillRect(-2.4, -2.4, 4.8, 4.8);
+    c.strokeStyle = C.dark ? '#a88456' : '#6c4e28'; c.lineWidth = px(1.1);
+    c.strokeRect(-2.4, -2.4, 4.8, 4.8);
+    if (state !== 'ruin' && state !== 'burned') {
+      c.beginPath();
+      for (const x of [-1.2, 0, 1.2]) { c.moveTo(x, -2.4); c.lineTo(x, 2.4); }
+      c.moveTo(-2.4, 0); c.lineTo(2.4, 0);
+      c.stroke();
+    }
+  }
+});
+
+/* ---------- 3. Craft Workshops (smithy, kiln, bloomery, saltern + B5/B3b bath, thing, tavern, mill) ---------- */
+registerBuildingKind('smithy', {
+  label: 'кузня', fp: { width: 10, depth: 8 }, minZoom2D: 1.25,
+  build3D(B, bd, state, { P, roofC }) {
+    const { width: w, depth: d } = buildFootprint(bd);
+    if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
+    const worn = state === 'worn', hs = worn ? 0.86 : 1;
+    const ironDark = new B.kit.T.Color(0x3a3d42);
+    B.put(worn ? 'wornBox' : 'stoneBox', 0, 2.5 * hs, 0, w, 5.0 * hs, d, worn ? P.rot : P.stone);
+    B.put(worn ? 'wornRoof' : 'roofX', 0, 4.9 * hs, 0, w + 0.4, 3.6 * hs, d + 0.4, worn ? P.rot : ironDark.clone().lerp(roofC, 0.35));
+    B.put('stoneCyl', w * 0.32, 6.8 * hs, -d * 0.15, 2.2, 7.6, 2.2, P.chimney);
+    B.put('glowBox', w * 0.35, 1.6, d * 0.25, 2.2, 1.8, 1.6);
+    B.put('charBox', -w * 0.3, 1.0, d * 0.56, 2.2, 1.5, 1.2, ironDark); // outdoor anvil
+    B.smoke(w * 0.32, 11.4 * hs, -d * 0.15, 0.95);
+  },
+  draw2D(c, bd, state, { px }) {
+    const { width: w, depth: d } = buildFootprint(bd);
+    if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, w, d, state, px); return; }
+    c.fillStyle = C.dark ? '#4d525a' : '#646a72'; c.fillRect(-w / 2, -d / 2, w, d);
+    c.strokeStyle = C.dark ? '#b8c0ca' : '#2c3036'; c.lineWidth = px(1.1); c.strokeRect(-w / 2, -d / 2, w, d);
+    c.fillStyle = '#ff8828'; c.beginPath(); c.arc(w * 0.25, 0, 1.5, 0, 7); c.fill();
+  }
+});
+
+registerBuildingKind('kiln', {
+  label: 'гончарная печь', fp: { width: 8, depth: 8 }, minZoom2D: 1.25,
+  build3D(B, bd, state, { P }) {
+    if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, 8, 8, state, P); return; }
+    const clay = new B.kit.T.Color(C.dark ? 0xb46d44 : 0xc97b4c);
+    B.put('earthCone', -1.2, 2.2, 0, 6.4, 4.4, 6.4, clay);
+    B.put('stoneCyl', -1.2, 4.8, 0, 2.0, 2.6, 2.0, clay);
+    B.put('woodBox', 2.8, 1.6, 0, 3.6, 3.2, 5.2, P.storeWall);
+    B.put('roofX', 2.8, 3.1, 0, 4.0, 2.0, 5.6, P.storeRoof);
+    B.smoke(-1.2, 6.8, 0, 0.72);
+  },
+  draw2D(c, bd, state, { px }) {
+    if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, 8, 8, state, px); return; }
+    c.fillStyle = C.dark ? '#b86c42' : '#c67546';
+    c.beginPath(); c.arc(0, 0, 3.6, 0, 7); c.fill();
+    c.strokeStyle = C.dark ? '#e6a67c' : '#6c3416'; c.lineWidth = px(1.0); c.stroke();
+    c.fillStyle = '#ff9638'; c.beginPath(); c.arc(0, 0, 1.1, 0, 7); c.fill();
+  }
+});
+
+registerBuildingKind('bloomery', {
+  label: 'сыродутный горн', fp: { width: 9, depth: 8 }, minZoom2D: 1.25,
+  build3D(B, bd, state, { P }) {
+    if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, 9, 8, state, P); return; }
+    const clay = new B.kit.T.Color(C.dark ? 0x8a5b44 : 0x9e6a50);
+    B.put('earthCone', 0, 3.0, 0, 5.4, 6.0, 5.4, clay);
+    B.put('stoneCyl', 0, 6.4, 0, 2.4, 2.6, 2.4, P.chimney);
+    B.put('glowBox', 0, 1.3, 2.4, 1.8, 1.6, 1.0);
+    B.put('charBox', -3.6, 0.9, 1.4, 2.8, 1.8, 2.8, P.burnt); // charcoal stack
+    B.smoke(0, 8.6, 0, 1.0);
+  },
+  draw2D(c, bd, state, { px }) {
+    if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, 9, 8, state, px); return; }
+    c.fillStyle = C.dark ? '#5a463e' : '#765c52';
+    c.beginPath(); c.arc(0, 0, 3.8, 0, 7); c.fill();
+    c.strokeStyle = C.dark ? '#a89a92' : '#3a2c26'; c.lineWidth = px(1.1); c.stroke();
+    c.fillStyle = '#ff6e20'; c.beginPath(); c.arc(0, 0, 1.4, 0, 7); c.fill();
+    c.fillStyle = '#221e1c'; c.fillRect(-4.6, 1.2, 2.4, 2.4);
+  }
+});
+
+registerBuildingKind('saltern', {
+  label: 'солеварня', fp: { width: 10, depth: 8 }, minZoom2D: 1.25,
+  build3D(B, bd, state, { P }) {
+    const { width: w, depth: d } = buildFootprint(bd);
+    if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
+    const saltWhite = new B.kit.T.Color(0xeeece4);
+    B.put('woodBox', -1.2, 2.1, 0, w * 0.72, 4.2, d * 0.84, P.logWall);
+    B.put('roofX', -1.2, 4.1, 0, w * 0.76, 3.0, d * 0.88, P.daubRoof);
+    B.put('stoneBox', 3.2, 0.8, 0, 3.8, 1.6, 4.8, P.stone);
+    B.put('accentBox', 3.2, 1.7, 0, 3.0, 0.5, 4.0, saltWhite); // white salt crystals in pan
+    B.put('accentBox', -4.2, 0.8, d * 0.45, 2.0, 1.6, 1.8, saltWhite); // salt sacks
+    B.smoke(-1.2, 7.6, 0, 0.8);
+  },
+  draw2D(c, bd, state, { px }) {
+    const { width: w, depth: d } = buildFootprint(bd);
+    if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, w, d, state, px); return; }
+    c.fillStyle = C.dark ? '#8e7a5a' : '#b29b74'; c.fillRect(-w / 2, -d / 2, w * 0.65, d);
+    c.fillStyle = C.dark ? '#e4e8ec' : '#f7f9fb'; c.fillRect(w * 0.12, -d * 0.36, w * 0.38, d * 0.72);
+    c.strokeStyle = C.dark ? '#c8d0d8' : '#7a828a'; c.lineWidth = px(1.0); c.strokeRect(-w / 2, -d / 2, w, d);
+  }
+});
+
+// Compact silhouettes for B5 & B3b builds (tavern, bath, thing, mill) so village centers feel rich
+registerBuildingKind('tavern', {
+  label: 'корчма', fp: { width: 11, depth: 8 }, minZoom2D: 1.3,
+  build3D(B, bd, state, { P }) {
+    const { width: w, depth: d } = buildFootprint(bd);
+    if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
+    B.put('woodBox', 0, 2.6, 0, w, 5.2, d, P.brewWall);
+    B.put('roofX', 0, 5.1, 0, w + 0.4, 3.8, d + 0.4, P.brewRoof);
+    B.put('woodCyl', -w * 0.35, 1.0, d * 0.58, 1.8, 2.0, 1.8, P.barrel);
+    B.smoke(w * 0.25, 9.6, 0, 0.8);
+  },
+  draw2D(c, bd, state, { px }) {
+    const { width: w, depth: d } = buildFootprint(bd);
+    if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, w, d, state, px); return; }
+    c.fillStyle = C.dark ? '#b66936' : '#c67238'; c.fillRect(-w / 2, -d / 2, w, d);
+    c.strokeStyle = C.dark ? '#eab86e' : '#5e2e10'; c.lineWidth = px(1.0); c.strokeRect(-w / 2, -d / 2, w, d);
+  }
+});
+
+registerBuildingKind('bath', {
+  label: 'баня', fp: { width: 6, depth: 5 }, minZoom2D: 1.4,
+  build3D(B, bd, state, { P }) {
+    if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, 6, 5, state, P); return; }
+    B.put('woodBox', 0, 1.7, 0, 6, 3.4, 5, P.logWall);
+    B.put('roofX', 0, 3.3, 0, 6.4, 2.4, 5.4, P.storeRoof);
+    B.smoke(0, 6.2, 0, 0.55);
+  },
+  draw2D(c, bd, state, { px }) {
+    if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, 6, 5, state, px); return; }
+    c.fillStyle = C.dark ? '#8e7454' : '#ab8d64'; c.fillRect(-3, -2.5, 6, 5);
+    c.strokeStyle = C.dark ? '#4d3a24' : '#6c5232'; c.lineWidth = px(0.9); c.strokeRect(-3, -2.5, 6, 5);
+  }
+});
+
+registerBuildingKind('thing', {
+  label: 'место схода', fp: { width: 10, depth: 10 }, minZoom2D: 1.35,
+  build3D(B, bd, state, { P }) {
+    if (state === 'ruin' || state === 'burned') return;
+    const rad = 4.6;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      B.put('stoneBox', Math.cos(a) * rad, 0.7, Math.sin(a) * rad, 1.8, 1.4, 1.2, P.stone, a + Math.PI / 2);
+    }
+    if (bd.overgrown && B.kit.pools.foliage) {
+      B.put('foliage', 0, 1.2, 0, 4.4, 2.0, 4.4, new B.kit.T.Color(0x527a3e));
+    }
+  },
+  draw2D(c, bd, _state, { px }) {
+    c.strokeStyle = bd.overgrown ? (C.dark ? '#5a784c' : '#6e8c58') : (C.dark ? '#b6b0a2' : '#7b766c');
+    c.lineWidth = px(1.1); c.setLineDash([px(2), px(2)]);
+    c.beginPath(); c.arc(0, 0, 4.8, 0, 7); c.stroke(); c.setLineDash([]);
+  }
+});
+
+registerBuildingKind('mill', {
+  label: 'водяная мельница', fp: { width: 10, depth: 8 }, minZoom2D: 1.25,
+  build3D(B, bd, state, { P, roofC }) {
+    const { width: w, depth: d } = buildFootprint(bd);
+    if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
+    B.put('woodBox', 0, 2.7, 0, w, 5.4, d, P.logWall);
+    B.put('roofX', 0, 5.3, 0, w + 0.4, 4.0, d + 0.4, roofC);
+    // Side waterwheel
+    B.put('woodCyl', w * 0.56, 2.2, 0, 4.8, 1.1, 4.8, P.palisade, 0, 0, Math.PI / 2);
+  },
+  draw2D(c, bd, state, { px, roof }) {
+    const { width: w, depth: d } = buildFootprint(bd);
+    if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, w, d, state, px); return; }
+    c.fillStyle = roof || (C.dark ? '#9c784a' : '#b28854'); c.fillRect(-w / 2, -d / 2, w, d);
+    c.strokeStyle = C.dark ? '#59b3cf' : '#2a6f8c'; c.lineWidth = px(1.3);
+    c.beginPath(); c.moveTo(w / 2 + 1.4, -2.6); c.lineTo(w / 2 + 1.4, 2.6); c.stroke();
+  }
+});
+
+/* ---------- Person Card Line for Captives & Thralls ---------- */
+function captivePersonTxt(a) {
+  if (!a) return '';
+  const f = a.sex === 'f';
+  if (a.captive) {
+    const byG = a.captive.by && S._g.get(a.captive.by);
+    const byName = byG ? `«${esc(byG.name)}»` : 'чужой деревне';
+    const fromName = a.captive.fromName ? `, родом из «${esc(a.captive.fromName)}»` : '';
+    const yrTxt = a.captive.t !== undefined ? ` (с г.${Math.floor(a.captive.t / 360)})` : '';
+    return `<p class="rel" style="color:var(--red)">${uiIcon('chain', 'card-ico')}<b>В плену</b> у ${byName}${fromName}${yrTxt}${evLink(a.captive.ev)}.</p>`;
+  }
+  if (a.thrall) {
+    const byG = a.thrall.by && S._g.get(a.thrall.by);
+    const byName = byG ? `«${esc(byG.name)}»` : 'чужой деревне';
+    const fromName = a.thrall.fromName ? `, родом из «${esc(a.thrall.fromName)}»` : '';
+    const yrTxt = a.thrall.t !== undefined ? ` (с г.${Math.floor(a.thrall.t / 360)})` : '';
+    return `<p class="rel">${uiIcon('chain', 'card-ico')}<b>${f ? 'Рабыня' : 'Раб'}</b> в ${byName}${fromName}${yrTxt}.</p>`;
+  }
+  return '';
+}
+
+/* ---------- Caravan Cargo Glyph on 2D Map ---------- */
+function drawCaravanCargo2D(c, cx, cy, good, px) {
+  if (good === 'iron' || good === 'ironTools') {
+    // Dark iron bloom / anvil bar
+    c.fillStyle = C.dark ? '#9ea8b4' : '#3a4048';
+    c.fillRect(cx - 4.5, cy - 6.8, 9, 3.8);
+    c.strokeStyle = C.dark ? '#dce4ec' : '#181c20'; c.lineWidth = px(0.8);
+    c.strokeRect(cx - 4.5, cy - 6.8, 9, 3.8);
+  } else if (good === 'salt') {
+    // Bright whitish salt mound
+    c.fillStyle = '#f2f4f7';
+    c.beginPath(); c.moveTo(cx - 4.5, cy - 3.2); c.lineTo(cx, cy - 7.8); c.lineTo(cx + 4.5, cy - 3.2); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(70,80,90,.65)'; c.lineWidth = px(0.7); c.stroke();
+  } else if (good === 'pots') {
+    // Terracotta pot
+    c.fillStyle = C.dark ? '#d67e4c' : '#b85a2a';
+    c.beginPath(); c.arc(cx, cy - 5.2, 2.8, 0, 7); c.fill();
+    c.fillRect(cx - 1.6, cy - 8.2, 3.2, 1.4);
+  } else {
+    const col = good === 'wood' ? (C.dark ? '#b07a45' : '#8a5a2b')
+      : good === 'stone' ? (C.dark ? '#a8adb5' : '#7d8590')
+      : good === 'tools' ? C.slate
+      : (C.dark ? '#d6b04e' : '#c79a2e');
+    c.fillStyle = col;
+    c.fillRect(cx - 4.5, cy - 6.5, 9, 3.5);
+  }
+}
+
+/* ---------- Village Cards: Inn, Hoard, Captives, Cut Rights & Craft Owners ---------- */
+const CRAFT_OWNER_ROLE = {
+  smithy: ['Кузня', 'кузнец'],
+  kiln: ['Гончарная печь', 'гончар'],
+  bloomery: ['Сыродутный горн', 'мастер'],
+  saltern: ['Солеварня', 'солевар']
+};
+
+function formatCraftOwner(kind, o) {
+  if (!o) return null;
+  const [title, role] = CRAFT_OWNER_ROLE[kind] || [kind, 'хозяин'];
+  if (o.type === 'community') return `${title} — община`;
+  if (o.type === 'chief') return `${title} — вождь${o.name ? ` ${o.name}` : ''}`;
+  return `${title} — ${role}${o.name ? ` ${o.name}` : ''}`;
+}
+
+function vhInnAndCrafts(gid) {
+  const g = S._g.get(gid);
+  if (!g) return '';
+  const mv = typeof SIM.meetView === 'function' ? SIM.meetView(S, g) : null;
+  const cv = typeof SIM.captivesView === 'function' ? SIM.captivesView(S, g) : null;
+  const fv = typeof SIM.fortView === 'function' ? SIM.fortView(S, g) : null;
+  const wv = typeof SIM.woodlandView === 'function' ? SIM.woodlandView(S, g) : null;
+  const iv = typeof SIM.ironView === 'function' ? SIM.ironView(S, g) : null;
+
+  const parts = [];
+  // Inn
+  const innBuild = (g.builds || []).find(b => b.kind === 'inn' && b.state !== 'ruin');
+  if (mv && mv.inn) {
+    parts.push(`<p><b>Постоялый двор:</b> хозяин — ${esc(mv.inn.keeper || 'община')}${innBuild ? ` <button type="button" class="evlink" data-goto="${innBuild.x.toFixed(1)},${innBuild.y.toFixed(1)}">на карте</button>` : ''}.</p>`);
+  } else if (innBuild && innBuild.closed) {
+    parts.push(`<p><b>Постоялый двор:</b> закрыт (ставни заколочены).</p>`);
+  }
+  // Hoard
+  if (fv && fv.hoard > 0) {
+    parts.push(`<p><b>Казна дани:</b> ${fv.hoard} мер добра.</p>`);
+  }
+  // Woodland cut right
+  if (wv && wv.cutRight) {
+    parts.push(`<p><b>Право рубки:</b> рубит лес у «${esc(wv.cutRight.from)}» до г.${Math.floor(wv.cutRight.until / 360)}.</p>`);
+  }
+  // Captives & Thralls
+  if (cv && (cv.captives.length || cv.thralls.length || cv.pit)) {
+    const capHtml = cv.captives.map(p => `${esc(p.name)} <small>(из «${esc(p.from)}», г.${Math.floor(p.since / 360)})</small> <button type="button" class="evlink" data-person="${p.id}">к человеку</button>`).join('; ');
+    const thrHtml = cv.thralls.map(p => `${esc(p.name)} <small>(из «${esc(p.from)}», г.${Math.floor(p.since / 360)})</small> <button type="button" class="evlink" data-person="${p.id}">к человеку</button>`).join('; ');
+    const sub = [];
+    if (capHtml) sub.push(`в плену: ${capHtml}`);
+    if (thrHtml) sub.push(`рабы: ${thrHtml}`);
+    if (!sub.length && cv.pit) sub.push('есть яма для пленных (сейчас пуста)');
+    parts.push(`<p><b>Пленные и рабы:</b> ${sub.join('; ')}.</p>`);
+  }
+  // Craft owners & iron dependence
+  if (iv) {
+    const ows = ['smithy', 'kiln', 'bloomery', 'saltern'].map(k => formatCraftOwner(k, iv.owners && iv.owners[k])).filter(Boolean);
+    if (ows.length) parts.push(`<p><b>Мастерские:</b> ${ows.map(esc).join('; ')}.</p>`);
+    if (iv.ironDep) {
+      parts.push(`<p><b>Железо:</b> зависит от железа «${esc(iv.ironDep.name)}» <button type="button" class="evlink" data-vh="${iv.ironDep.id}">к деревне</button>.</p>`);
+    }
+  }
+  if (!parts.length) return '';
+  return `<h4>${uiIcon('anvil', 'card-ico')}Двор, казна и мастерские</h4><div class="vh-crafts">${parts.join('')}</div>`;
+}
+
+function portraitCraftsLine(g) {
+  if (!g) return '';
+  const mv = typeof SIM.meetView === 'function' ? SIM.meetView(S, g) : null;
+  const cv = typeof SIM.captivesView === 'function' ? SIM.captivesView(S, g) : null;
+  const fv = typeof SIM.fortView === 'function' ? SIM.fortView(S, g) : null;
+  const wv = typeof SIM.woodlandView === 'function' ? SIM.woodlandView(S, g) : null;
+  const iv = typeof SIM.ironView === 'function' ? SIM.ironView(S, g) : null;
+  const bits = [];
+  if (mv && mv.inn) bits.push(`постоялый двор (${mv.inn.keeper || 'община'})`);
+  if (fv && fv.hoard > 0) bits.push(`казна ${fv.hoard}`);
+  if (cv && cv.captives.length) bits.push(`пленных ${cv.captives.length}`);
+  if (cv && cv.thralls.length) bits.push(`рабов ${cv.thralls.length}`);
+  if (wv && wv.cutRight) bits.push(`рубит лес у «${wv.cutRight.from}» до г.${Math.floor(wv.cutRight.until / 360)}`);
+  if (iv && iv.owners) {
+    const ows = ['smithy', 'kiln', 'bloomery', 'saltern'].map(k => formatCraftOwner(k, iv.owners[k])).filter(Boolean);
+    if (ows.length) bits.push(ows.join(', '));
+  }
+  if (iv && iv.ironDep) bits.push(`зависит от железа «${iv.ironDep.name}»`);
+  return bits.length ? `Хозяйство: ${esc(bits.join('; '))}.` : '';
+}
 /* ---------- river of history ---------- */
 let socHit = [];
 function socDraw(W0, box, c, rcm) {
@@ -18859,6 +19306,7 @@ function portraits(force) {
       typeof portraitHolyLine === 'function' ? portraitHolyLine(g) : '',
       typeof portraitFortsLine === 'function' ? portraitFortsLine(g) : '',
       typeof portraitPlantingsLine === 'function' ? portraitPlantingsLine(g) : '',
+      typeof portraitCraftsLine === 'function' ? portraitCraftsLine(g) : '',
       typeof portraitWaysLine === 'function' ? portraitWaysLine(g) : '',
       `<span class="vstat">${[['entropy', Math.min(1, g.entropy / 1.6)], ['legit', g.legit], ['take', g.take], ['norm', g.norm], ['room', g.room === undefined ? 1 : g.room], ['bureau', g.bureau || 0]].map(([k, v]) => `<span title="${esc(SIM.VILLAGE[k].about + ' Влияет: ' + SIM.VILLAGE[k].affects)}">${SIM.VILLAGE[k].name}: ${esc(SIM.word(k, v, null, true))}</span>`).join('')}</span>`
     ].filter(Boolean);
@@ -19029,7 +19477,7 @@ rv.addEventListener('pointerdown', ev => {
 });
 
 /* ---------- panels ---------- */
-const BUILD_LABEL = { house: 'дом', rebuild: 'перестройка дома', mend: 'починка дома', extend: 'прируб к дому', yardOut: 'постройка во дворе', store: 'клеть', barn: 'хлев', fence: 'плетень', brew: 'пивоварня', workshop: 'мастерская', granary: 'амбар', shrine: 'святилище', well: 'колодец', bridge: 'мост', palisade: 'участок частокола', repair: 'починка дома', fboat: 'лодка', field: 'поле', tower: 'дозорная вышка', rampart: 'вал и ров', hillfort: 'городище', castle: 'деревянный замок на насыпи', temple: 'храм', priesthouse: 'дом жреца', chapel: 'часовня у тропы', hostel: 'приют для паломников', cloister: 'монастырь' };
+const BUILD_LABEL = { house: 'дом', rebuild: 'перестройка дома', mend: 'починка дома', extend: 'прируб к дому', yardOut: 'постройка во дворе', store: 'клеть', barn: 'хлев', fence: 'плетень', brew: 'пивоварня', workshop: 'мастерская', granary: 'амбар', shrine: 'святилище', well: 'колодец', bridge: 'мост', palisade: 'участок частокола', repair: 'починка дома', fboat: 'лодка', field: 'поле', tower: 'дозорная вышка', rampart: 'вал и ров', hillfort: 'городище', castle: 'деревянный замок на насыпи', temple: 'храм', priesthouse: 'дом жреца', chapel: 'часовня у тропы', hostel: 'приют для паломников', cloister: 'монастырь', inn: 'постоялый двор', pit: 'яма для пленных', smithy: 'кузня', kiln: 'гончарная печь', bloomery: 'сыродутный горн', saltern: 'солеварня', tavern: 'корчма', bath: 'баня', thing: 'место схода', mill: 'водяная мельница' };
 const siteLabel = st => !st ? 'площадка' : st.kind === 'yardOut' ? (BUILD_LABEL[st.part] || 'постройка во дворе') : st.kind === 'house' && st.hk && SIM.HOUSE_KIND?.[st.hk] ? SIM.HOUSE_KIND[st.hk].word : (BUILD_LABEL[st.kind] || 'площадка');
 const BUILD_PHASE_LABEL = { ground: 'готовят площадку', clear: 'разбирают старое', dig: 'копают', bank: 'насыпают вал', motte: 'насыпают курган', bailey: 'ставят двор и частокол', tower: 'ставят башню', cells: 'ставят ограду и кельи', church: 'возводят церковь', supply: 'подвозят материалы', frame: 'собирают каркас', roof: 'кроют крышу', supports: 'ставят опоры', posts: 'ставят колья', deck: 'кладут настил', lining: 'укрепляют стенки', finish: 'заканчивают работу' };
 function spark(id, arr) {
@@ -19045,8 +19493,8 @@ function spark(id, arr) {
   x.strokeStyle = C.slate; x.lineWidth = 1.5 * dpr; x.stroke();
   x.lineTo(c.width, c.height); x.lineTo(0, c.height); x.closePath(); x.fillStyle = rgba(C.slate, .12); x.fill();
 }
-const QF = { food: ['мера еды', 'меры еды', 'мер еды'], wood: ['бревно', 'бревна', 'брёвен'], stone: ['глыба камня', 'глыбы камня', 'глыб камня'], tools: ['орудие', 'орудия', 'орудий'] };
-const goodsTxt = (q, k) => { const n = Math.max(1, Math.round(q)), f = QF[k]; return `${n} ${n % 10 === 1 && n % 100 !== 11 ? f[0] : (n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14)) ? f[1] : f[2]}`; };
+const QF = { food: ['мера еды', 'меры еды', 'мер еды'], wood: ['бревно', 'бревна', 'брёвен'], stone: ['глыба камня', 'глыбы камня', 'глыб камня'], tools: ['орудие', 'орудия', 'орудий'], iron: ['крица железа', 'крицы железа', 'криц железа'], ironTools: ['железное орудие', 'железных орудия', 'железных орудий'], salt: ['мера соли', 'меры соли', 'мер соли'], pots: ['горшок', 'горшка', 'горшков'] };
+const goodsTxt = (q, k) => { const n = Math.max(1, Math.round(q)), f = QF[k] || ['мера добра', 'меры добра', 'мер добра']; return `${n} ${n % 10 === 1 && n % 100 !== 11 ? f[0] : (n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14)) ? f[1] : f[2]}`; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pct = v => Math.round(v * 100);
 function ui(force) {
@@ -19228,6 +19676,7 @@ function card() {
   const en = rel.filter(r => r[1] < -.2).sort((x, y) => x[1] - y[1]).slice(0, 3).map(r => r[0].name);
   const life = (a.master ? ` · ${TITLE[a.master]}` : '') + (a.brewed !== undefined ? ' · пивовар' : '') + (g && g.home ? ` · ${JOB[a.job] || 'без дела'} · ${a.shel ? 'живёт в доме' : 'без крыши'}` : g ? ' · кочует' : '');
   el.innerHTML = `<h3>${esc(a.name)}</h3><p class="role">${role}${boss && boss !== L ? `, подчиняется ${esc(boss.name)}` : ''}${life} · ${Math.floor(a.age)} ${Math.floor(a.age) % 10 === 1 && Math.floor(a.age) % 100 !== 11 ? 'год' : Math.floor(a.age) % 10 > 1 && Math.floor(a.age) % 10 < 5 && (Math.floor(a.age) % 100 < 12 || Math.floor(a.age) % 100 > 14) ? 'года' : 'лет'} · ${a.born === 'child' ? (a.sex === 'f' ? 'родилась здесь' : 'родился здесь') : a.born === 'out' ? (a.sex === 'f' ? 'пришла извне' : 'пришёл извне') : 'из первых поселенцев'}</p>
+  ${typeof captivePersonTxt === 'function' ? captivePersonTxt(a) : ''}
   <div class="traits">${traitRow('ambition', a.ambition, a)}${traitRow('coop', a.coop, a)}${traitRow('norm', a.norm, a)}${traitRow('skill', a.skill, a)}${traitRow('energy', a.energy, a)}${traitRow('status', SIM.statusLvl(a), a)}${traitRow('rep', SIM.repLvl(a), a)}${g && L && L !== a ? traitRow('res', a.res, a, false, true) : ''}</div>
   ${g && L && L !== a ? (() => { const why = SIM.resWhy(S, a), t = a.trust[L.id] || 0; return `<p class="why1">К вождю ${esc(L.name)}: ${t > 0.3 ? 'доверяет' : t > 0 ? 'скорее доверяет' : t > -0.2 ? 'присматривается' : 'не доверяет'}${why.length ? `. Недоволен${a.sex === 'f' ? 'а' : ''}: ${why.map(w => esc(w[0]) + evLink(w[1])).join('; ')}` : ''}.</p>`; })() : ''}
   ${a.war ? (() => { const w = (S.wars || []).find(x => x.id === a.war), B = w && S._g.get(w.def); return `<p class="rel">${w && w.phase === 'march' ? `Идёт в поход на «${esc(B ? B.name : '?')}»` : 'Возвращается из похода'}.</p>`; })() : ''}
@@ -19392,7 +19841,7 @@ function villageHistoryHtml(gid) {
   if (!h) return '<p class="empty">Этой деревни больше нет.</p>';
   return `<h3>Как «${esc(h.name)}» стала такой</h3>
     <p class="role">Основана в г.${vhYear(h.founded)}${h.founder ? `, основатель ${esc(h.founder)}` : ''}. Сейчас: ${esc((h.rtype || '').toLowerCase())}.</p>
-    ${vhPath(h)}${vhCulture(gid)}${typeof vhHoly === 'function' ? vhHoly(gid) : ''}${typeof vhForts === 'function' ? vhForts(gid) : ''}${typeof vhPlantings === 'function' ? vhPlantings(gid) : ''}${typeof vhWays === 'function' ? vhWays(gid) : ''}${vhMyths(h)}${vhMemory(h)}${vhLand(h)}${vhPower(h)}
+    ${vhPath(h)}${vhCulture(gid)}${typeof vhHoly === 'function' ? vhHoly(gid) : ''}${typeof vhForts === 'function' ? vhForts(gid) : ''}${typeof vhPlantings === 'function' ? vhPlantings(gid) : ''}${typeof vhInnAndCrafts === 'function' ? vhInnAndCrafts(gid) : ''}${typeof vhWays === 'function' ? vhWays(gid) : ''}${vhMyths(h)}${vhMemory(h)}${vhLand(h)}${vhPower(h)}
     <details class="vh-more"><summary>По десятилетиям</summary>${vhTable(h)}</details>
     <h4>Поворотные события</h4>${vhTurns(h)}`;
 }
@@ -20765,7 +21214,7 @@ function render3D(now) {
     setInst3(V3.bodies, i, d.x, y + 2.9 * s + bob, d.y, s, s, s, yaw, 0, sway);
     setInst3(V3.heads, i, d.x, y + 6.9 * s + bob * 1.05, d.y, s, s, s, yaw, 0, sway * 0.5);
     const gHue = g && g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : (g ? g.hue : 0);
-    const col = g ? hsl3(gHue, a.war ? -10 : 0) : hexOf(rgba(C.muted, 1)).clone();
+    const col = a.thrall ? new THREE.Color(0x767b82) : a.captive ? new THREE.Color(0x6e5c52) : g ? hsl3(gHue, a.war ? -10 : 0) : hexOf(rgba(C.muted, 1)).clone();
     V3.bodies.setColorAt(i, col);
     V3.heads.setColorAt(i, a.war ? hexOf(C.red).clone() : col.clone().lerp(new THREE.Color(0xf0d2b0), 0.35));
     if (a.id === sel) {

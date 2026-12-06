@@ -29,7 +29,7 @@ function wayStateSig(W0) {
   let h = ws.length;
   for (let i = 0; i < ws.length; i++) {
     const w = ws[i];
-    h = ((h * 31) ^ (w.a * 17 + (w.b || 0) * 7 + (w.paved ? 1024 : 0) + (w.robbers || 0) * 64 + (w.place ? 2048 : 0) + (w.uses || 0))) | 0;
+    h = ((h * 31) ^ (w.a * 17 + (w.b || 0) * 7 + (w.paved ? 1024 : 0) + (w.robbers || 0) * 64 + (w.place ? 2048 : 0) + (w.ware === 'salt' ? 4096 : w.ware === 'iron' ? 8192 : 0) + (w.uses || 0))) | 0;
   }
   return `${ws.length}:${h}`;
 }
@@ -242,7 +242,7 @@ function getWayCache(W0) {
     else addPolylineToPath(pPath, t.pts);
   }
 
-  const ovTribute = new Path2D(), ovTrade = new Path2D(), ovPilgrim = new Path2D(), ovPaved = new Path2D(), ovRobber = new Path2D();
+  const ovTribute = new Path2D(), ovTrade = new Path2D(), ovPilgrim = new Path2D(), ovPaved = new Path2D(), ovRobber = new Path2D(), ovSalt = new Path2D(), ovIron = new Path2D();
   const trailToWays = new Map();
   const ways = [];
 
@@ -269,6 +269,8 @@ function getWayCache(W0) {
 
     const targetOv = styleKind === 'robber' ? ovRobber : styleKind === 'paved' ? ovPaved : styleKind === 'pilgrim' ? ovPilgrim : styleKind === 'tribute' ? ovTribute : ovTrade;
     addPolylineToPath(targetOv, chain);
+    if (w.ware === 'salt') addPolylineToPath(ovSalt, chain);
+    else if (w.ware === 'iron') addPolylineToPath(ovIron, chain);
     if (styleKind === 'paved' || styleKind === 'robber') {
       for (const seg of extraSegs) addPolylineToPath(targetOv, seg.pts);
       if (smoothLen < wayPtsLen * 0.65 && w.pts && w.pts.length >= 2) {
@@ -308,7 +310,7 @@ function getWayCache(W0) {
     hasTrails: trails.length > 0,
     hasWays: ways.length > 0,
     pTrace, pPath, pTrack, pRoad,
-    ovTribute, ovTrade, ovPilgrim, ovPaved, ovRobber,
+    ovTribute, ovTrade, ovPilgrim, ovPaved, ovRobber, ovSalt, ovIron,
     ways,
     byId: new Map(ways.map(x => [x.w.id, x])),
     hoverSegs
@@ -371,6 +373,20 @@ function drawTrailsAndWays(c, W0, k = 1, isMain = false) {
     c.strokeStyle = C.dark ? 'rgba(226,192,114,.62)' : 'rgba(184,142,54,.64)';
     c.lineWidth = 3.4 * k;
     c.stroke(cache.ovPilgrim);
+
+    // Salt way (Соляной путь): crisp pale-white mineral sheen along track
+    c.strokeStyle = C.dark ? 'rgba(232,238,244,.52)' : 'rgba(246,248,250,.72)';
+    c.lineWidth = 3.2 * k;
+    c.setLineDash([4.2 * k, 3.2 * k]);
+    c.stroke(cache.ovSalt);
+    c.setLineDash([]);
+
+    // Iron way (Железный путь): dark iron-slate forged dashes along track
+    c.strokeStyle = C.dark ? 'rgba(148,158,170,.72)' : 'rgba(66,74,84,.68)';
+    c.lineWidth = 3.4 * k;
+    c.setLineDash([3.6 * k, 2.8 * k]);
+    c.stroke(cache.ovIron);
+    c.setLineDash([]);
 
     // Paved Lord's road (господская дорога): wider, with unmistakable stone / corduroy curb (бровка камней / гать)
     c.strokeStyle = C.dark ? 'rgba(22,26,30,.58)' : 'rgba(66,58,46,.46)';
@@ -726,11 +742,12 @@ function wayUsesText(w) {
 
 function wayKindTagHtml(w) {
   const sk = wayStyleKind(w);
-  if (sk === 'robber') return `<span class="way-tag is-robber">Разбойничья · ${esc(w.word)}</span>`;
-  if (sk === 'paved') return `<span class="way-tag is-paved">Господская дорога</span>`;
-  if (sk === 'pilgrim') return `<span class="way-tag is-pilgrim">${PILGRIM_SVG}Паломничья тропа</span>`;
-  if (sk === 'tribute') return `<span class="way-tag is-tribute">Даннический путь</span>`;
-  return `<span class="way-tag">Торговая дорога</span>`;
+  const wareBadge = w.ware === 'salt' ? ' <span class="way-tag">Соляной путь</span>' : w.ware === 'iron' ? ' <span class="way-tag">Железный путь</span>' : '';
+  if (sk === 'robber') return `<span class="way-tag is-robber">Разбойничья · ${esc(w.word)}</span>${wareBadge}`;
+  if (sk === 'paved') return `<span class="way-tag is-paved">Господская дорога</span>${wareBadge}`;
+  if (sk === 'pilgrim') return `<span class="way-tag is-pilgrim">${PILGRIM_SVG}Паломничья тропа</span>${wareBadge}`;
+  if (sk === 'tribute') return `<span class="way-tag is-tribute">Даннический путь</span>${wareBadge}`;
+  return `<span class="way-tag">Торговая дорога</span>${wareBadge}`;
 }
 
 function renderWayTipHtml(W0, item, others) {

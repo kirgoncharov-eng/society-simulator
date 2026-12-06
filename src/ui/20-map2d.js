@@ -48,7 +48,7 @@ const BOND_STYLE = {
   mentor: { col: '#a894d8', label: 'наставник', w: 1.5, dash: [4, 3] },
   pupil: { col: '#a894d8', label: 'ученик', w: 1.5, dash: [4, 3] }
 };
-const GOOD_RU = { food: 'зерно', wood: 'лес', stone: 'камень', tools: 'орудия' };
+const GOOD_RU = { food: 'зерно', wood: 'лес', stone: 'камень', tools: 'орудия', iron: 'железо', ironTools: 'железные орудия', salt: 'соль', pots: 'горшки' };
 // deterministic subtle organic warp for grid boundary vertices — shared by adjacent cells so borders stay watertight
 function warpGridPt(vx, vy) {
   if (vx <= 0 || vx >= 1000 || vy <= 0 || vy >= 1000) return [vx, vy];
@@ -623,8 +623,10 @@ function draw(now) {
   for (const a of people) {
     const d = D.get(a.id), g = a.group && S._g.get(a.group), r = px(base * (1 + 1.3 * a.status / (a.status + 10)));
     ctx.globalAlpha = who && !who.has(a.id) ? .3 : 1;
-    ctx.fillStyle = g ? hueC(g.hue, 1, (a.energy - .5) * 16) : rgba(C.muted, .85);
+    ctx.fillStyle = a.thrall ? (C.dark ? '#7e838a' : '#787c82') : a.captive ? (C.dark ? '#9c7864' : '#805a48') : g ? hueC(g.hue, 1, (a.energy - .5) * 16) : rgba(C.muted, .85);
     ctx.beginPath(); ctx.arc(d.x, d.y, r, 0, 7); ctx.fill();
+    if (a.thrall) { ctx.strokeStyle = C.dark ? '#2b2f36' : '#2c3036'; ctx.lineWidth = px(1.2); ctx.beginPath(); ctx.arc(d.x, d.y, r + px(1.2), 0, 7); ctx.stroke(); }
+    if (a.captive) { ctx.strokeStyle = C.dark ? '#d8c2a8' : '#3a2a20'; ctx.lineWidth = px(1.1); ctx.beginPath(); ctx.moveTo(d.x - r, d.y + r + px(1.5)); ctx.lineTo(d.x + r, d.y + r + px(1.5)); ctx.stroke(); }
     if (a.res > .6) { ctx.strokeStyle = C.red; ctx.lineWidth = px(1); ctx.stroke(); }
     if (a.job === 'water' && a.wc) { ctx.fillStyle = C.dark ? '#6ab0e0' : '#3d86c6'; ctx.fillRect(d.x - px(2.5), d.y - r - px(6), px(5), px(4)); }
     if (a.load > 0.3) { ctx.fillStyle = a.lk === 'wood' ? (C.dark ? '#b07a45' : '#8a5a2b') : a.lk === 'stone' ? (C.dark ? '#a8adb5' : '#7d8590') : (C.dark ? '#d6b04e' : '#c79a2e'); ctx.fillRect(d.x - px(2.5), d.y - r - px(6), px(5), px(4)); }
@@ -652,7 +654,9 @@ function draw(now) {
     const d = D.get(a.id), g = S._g.get(a.group); if (!d || !g) continue;
     const cx = d.x + 7, cy = d.y + 2;
     ctx.fillStyle = hueC(g.hue, 1, C.dark ? -10 : -6); ctx.fillRect(cx - 6, cy - 4, 12, 7);
-    ctx.fillStyle = GC[a.car.phase === 'go' ? a.car.x : a.car.y]; ctx.fillRect(cx - 4.5, cy - 6.5, 9, 3.5);
+    const carGood = a.car.phase === 'go' ? a.car.x : a.car.y;
+    if (typeof drawCaravanCargo2D === 'function') drawCaravanCargo2D(ctx, cx, cy, carGood, px);
+    else { ctx.fillStyle = GC[carGood] || GC.food; ctx.fillRect(cx - 4.5, cy - 6.5, 9, 3.5); }
     ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(cx - 3.5, cy + 3.5, 1.8, 0, 7); ctx.arc(cx + 3.5, cy + 3.5, 1.8, 0, 7); ctx.fill();
   }
   if (selA) { const d = D.get(selA.id); ctx.strokeStyle = C.ink; ctx.lineWidth = px(2); ctx.beginPath(); ctx.arc(d.x, d.y, px(base * 4), 0, 7); ctx.stroke(); }

@@ -123,7 +123,7 @@ function villageHistoryHtml(gid) {
   if (!h) return '<p class="empty">Этой деревни больше нет.</p>';
   return `<h3>Как «${esc(h.name)}» стала такой</h3>
     <p class="role">Основана в г.${vhYear(h.founded)}${h.founder ? `, основатель ${esc(h.founder)}` : ''}. Сейчас: ${esc((h.rtype || '').toLowerCase())}.</p>
-    ${vhPath(h)}${vhCulture(gid)}${typeof vhHoly === 'function' ? vhHoly(gid) : ''}${typeof vhForts === 'function' ? vhForts(gid) : ''}${typeof vhPlantings === 'function' ? vhPlantings(gid) : ''}${typeof vhWays === 'function' ? vhWays(gid) : ''}${vhMyths(h)}${vhMemory(h)}${vhLand(h)}${vhPower(h)}
+    ${vhPath(h)}${vhCulture(gid)}${typeof vhHoly === 'function' ? vhHoly(gid) : ''}${typeof vhForts === 'function' ? vhForts(gid) : ''}${typeof vhPlantings === 'function' ? vhPlantings(gid) : ''}${typeof vhInnAndCrafts === 'function' ? vhInnAndCrafts(gid) : ''}${typeof vhWays === 'function' ? vhWays(gid) : ''}${vhMyths(h)}${vhMemory(h)}${vhLand(h)}${vhPower(h)}
     <details class="vh-more"><summary>По десятилетиям</summary>${vhTable(h)}</details>
     <h4>Поворотные события</h4>${vhTurns(h)}`;
 }
