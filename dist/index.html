@@ -14514,7 +14514,7 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
   if (!spec.isHut && !worn) {
     B.put('stoneBox', w * 0.22, roofY + roofH * 0.85 + 0.8, -d * 0.16, 1.5, 3.6, 1.5, P.chimney);
   }
-  renderYard3D(B.kit, hh, P);
+  if ((ctx.lod ?? 2) >= 1) renderYard3D(B.kit, hh, P);
 }
 
 function drawHouseRuin2D(c, w, d, state, px) {
@@ -18073,7 +18073,7 @@ function coppiceCellSet(W0) {
 }
 
 /* ---------- 3D Plantings ---------- */
-function buildPlantings3D(kit, W0, season, P) {
+function buildPlantings3D(kit, W0, season, P, lod = 2) {
   const T = kit.T;
   const winter = season === 0, spring = season === 1, autumn = season === 3;
   const { woodBox, woodCyl, foliage } = kit.pools;
@@ -18101,9 +18101,20 @@ function buildPlantings3D(kit, W0, season, P) {
     const pv = SIM.plantingsView(W0, g);
     if (!pv) continue;
 
-    // 1. Coppice plots: fenced 20x20 squares with neat 3x3 rows of stools & shoots scaling with stock
+    // 1. Coppice plots: at high overview (lod === 0) use compact 2-instance canopy; close-up shows full fenced stools & shoots
     for (const k of pv.coppice || []) {
       const cx = k.x, cz = k.y, half = 9.0;
+      const freshCut = (W0.tick - k.cut) < 360;
+      const frac = Math.max(0, Math.min(1, (k.stock || 0) / 40));
+      if (lod === 0) {
+        const cy = gh(cx, cz);
+        woodBox.add(cx, cy + 0.6, cz, 16.5, 1.2, 16.5, 0, P.fence);
+        if (!freshCut && (!winter || frac > 0.35)) {
+          const shH = 3.2 + frac * 6.5;
+          foliage.add(cx, cy + shH * 0.7, cz, 11.5, shH * 0.65, 11.5, 0, frac >= 0.3 ? shootCol : youngLeafCol);
+        }
+        continue;
+      }
       // Wattle fence around managed coppice cell
       woodBox.add(cx, gh(cx, cz - half) + 0.9, cz - half, 18.2, 1.8, 0.45, 0, P.fence);
       woodBox.add(cx, gh(cx, cz + half) + 0.9, cz + half, 18.2, 1.8, 0.45, 0, P.fence);
@@ -18113,8 +18124,6 @@ function buildPlantings3D(kit, W0, season, P) {
         woodCyl.add(cx + sx, gh(cx + sx, cz + sz) + 1.3, cz + sz, 0.85, 2.6, 0.85, 0, P.fence);
       }
 
-      const freshCut = (W0.tick - k.cut) < 360;
-      const frac = Math.max(0, Math.min(1, (k.stock || 0) / 40));
       // Neat 2x2 rows of stools («пни-головы») with shoots growing by stock
       for (const r of [-1, 1]) for (const c0 of [-1, 1]) {
         const sx = cx + c0 * 4.4, sz = cz + r * 4.4, sy = gh(sx, sz);
@@ -18143,6 +18152,10 @@ function buildPlantings3D(kit, W0, season, P) {
     // 2. Orchards: neat 2x3 rows of fruit trees near rich yards
     for (const o of pv.orchards || []) {
       const cx = o.x, cz = o.y;
+      if (lod === 0) {
+        if (o.bears && !winter) foliage.add(cx, gh(cx, cz) + 5.6, cz, 12.0, 5.2, 12.0, 0, orchardCrownCol);
+        continue;
+      }
       // Subtle low orchard corner markers
       for (const sx of [-8.4, 8.4]) for (const sz of [-8.4, 8.4]) {
         woodCyl.add(cx + sx, gh(cx + sx, cz + sz) + 0.85, cz + sz, 0.65, 1.7, 0.65, 0, P.fence);
@@ -18173,8 +18186,8 @@ function buildPlantings3D(kit, W0, season, P) {
       }
     }
 
-    // 3. Field hedges along rotated field edges (18x14, f.angle)
-    for (const f of g.fields || []) {
+    // 3. Field hedges along rotated field edges (18x14, f.angle) — skip sub-pixel tufts at high overview
+    if (lod >= 1) for (const f of g.fields || []) {
       if (!f.hedge) continue;
       const grown = (W0.tick - f.hedge) > HEDGE_GROWN_TICKS;
       const ang = f.angle || 0, ca = Math.cos(ang), sa = Math.sin(ang);
@@ -19345,7 +19358,7 @@ registerBuildingKind('shepherdHut', {
 });
 
 /* ---------- 2. 3D Meadows, Drying Swaths & Open Haystacks (uses Package 0 shared kit pools, +0 draw calls) ---------- */
-function buildLivestock3D(kit, W0, season, P) {
+function buildLivestock3D(kit, W0, season, P, lod = 2) {
   if (!W0 || typeof SIM.livestockView !== 'function') return;
   const T = kit.T;
   const { earthBox, earthCone, woodCyl } = kit.pools;
@@ -19368,8 +19381,8 @@ function buildLivestock3D(kit, W0, season, P) {
       earthCone.add(x, y + 2.4 * k, z, 5.4 * k, 4.8 * k, 5.4 * k, 0, stackCol);
       woodCyl.add(x, y + 3.2 * k, z, 0.42, 6.4 * k, 0.42, 0, P.palisade);
     }
-    // Mowed drying hay windrows on meadows in summer / autumn
-    if (season === 2 || season === 3) {
+    // Mowed drying hay windrows on meadows in summer / autumn (village & close-up LOD)
+    if (lod >= 1 && (season === 2 || season === 3)) {
       for (const m of lv.meadows || []) {
         if (!m.swath || m.swath < 0.4) continue;
         const col = m.dry ? hayDryCol : hayFreshCol;
@@ -19616,8 +19629,8 @@ function childWordForFishing(W0, adult, child) {
 }
 
 /* ---------- 1. 3D Quiet Bank Landmarks (uses Package 0 shared kit pools, +0 draw calls) ---------- */
-function buildRiverFishing3D(kit, W0, season, P) {
-  if (!W0 || typeof SIM.riverFishingView !== 'function') return;
+function buildRiverFishing3D(kit, W0, season, P, lod = 2) {
+  if (lod === 0 || !W0 || typeof SIM.riverFishingView !== 'function') return;
   const spots = SIM.riverFishingView(W0);
   if (!spots || !spots.length) return;
   const T = kit.T;
@@ -20906,7 +20919,7 @@ function card() {
   ${g && L && L !== a ? (() => { const why = SIM.resWhy(S, a), t = a.trust[L.id] || 0; return `<p class="why1">К вождю ${esc(L.name)}: ${t > 0.3 ? 'доверяет' : t > 0 ? 'скорее доверяет' : t > -0.2 ? 'присматривается' : 'не доверяет'}${why.length ? `. Недоволен${a.sex === 'f' ? 'а' : ''}: ${why.map(w => esc(w[0]) + evLink(w[1])).join('; ')}` : ''}.</p>`; })() : ''}
   ${a.war ? (() => { const w = (S.wars || []).find(x => x.id === a.war), B = w && S._g.get(w.def); return `<p class="rel">${w && w.phase === 'march' ? `Идёт в поход на «${esc(B ? B.name : '?')}»` : 'Возвращается из похода'}.</p>`; })() : ''}
   ${g && g.home && g.wsrc ? `<p class="rel">Вода: ${g.wsrc.kind === 'well' ? 'свой колодец' : g.wsrc.kind === 'spring' ? 'родник' : 'река'}, ${Math.round(g.wd)} шагов${g.wNeed ? `, воду носят ${g.wNeed} ${g.wNeed % 10 === 1 && g.wNeed % 100 !== 11 ? 'человек' : g.wNeed % 10 > 1 && g.wNeed % 10 < 5 && (g.wNeed % 100 < 12 || g.wNeed % 100 > 14) ? 'человека' : 'человек'}` : ''}${g.dirty > 0.35 ? '; вода нечистая, люди чаще болеют' : ''}${g.thirst ? '; <b style="color:var(--red)">воды нет</b>' : ''}.</p>` : g && g.home && !g.wsrc ? '<p class="rel"><b style="color:var(--red)">В деревне нет воды.</b></p>' : ''}
-  ${g && g.home && ((g.pots || 0) >= 1 || (g.cloth || 0) >= 1 || (g.goats || 0) || g.fboats) ? `<p class="rel">Хозяйство: ${[g.goats ? `${g.goats} коз` : '', g.fboats ? `${g.fboats} ${g.fboats === 1 ? 'рыбацкая лодка' : g.fboats < 5 ? 'рыбацкие лодки' : 'рыбацких лодок'}` : '', (g.pots || 0) >= 1 ? `горшков ${Math.round(g.pots)}` : '', (g.cloth || 0) >= 1 ? `тканей ${Math.round(g.cloth)}` : ''].filter(Boolean).join(', ')}${(g.cloth || 0) >= g.members.length * 0.5 ? '. Тёплая одежда: зимой болеют реже' : ''}${(g.pots || 0) >= g.members.length * 0.5 ? '. Есть посуда: запасы хранятся дольше, воду носить легче' : ''}.</p>` : ''}
+  ${g && g.home && ((g.pots || 0) >= 1 || (g.cloth || 0) >= 1 || (g.goats || 0) >= 0.5 || g.fboats) ? `<p class="rel">Хозяйство: ${[(g.goats || 0) >= 0.5 ? `${Math.round(g.goats)} коз` : '', g.fboats ? `${g.fboats} ${g.fboats === 1 ? 'рыбацкая лодка' : g.fboats < 5 ? 'рыбацкие лодки' : 'рыбацких лодок'}` : '', (g.pots || 0) >= 1 ? `горшков ${Math.round(g.pots)}` : '', (g.cloth || 0) >= 1 ? `тканей ${Math.round(g.cloth)}` : ''].filter(Boolean).join(', ')}${(g.cloth || 0) >= g.members.length * 0.5 ? '. Тёплая одежда: зимой болеют реже' : ''}${(g.pots || 0) >= g.members.length * 0.5 ? '. Есть посуда: запасы хранятся дольше, воду носить легче' : ''}.</p>` : ''}
   ${famTxt(a, g, L)}
   ${houseTxt(a)}
   ${homeTxt(a, g)}
@@ -21796,10 +21809,11 @@ function wheatGeo(T) {
 function init3D() {
   const T = THREE;
   V3.scene = new T.Scene();
+  const isMob3 = plate.clientWidth < 700 || (navigator.maxTouchPoints > 0 && window.innerWidth < 900);
   V3.cam = new T.PerspectiveCamera(42, 1, 2, 6200);
   V3.cam.position.set(500, 640, 1180);
-  V3.ren = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  V3.ren.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  V3.ren = new T.WebGLRenderer({ antialias: !isMob3, powerPreference: 'high-performance' });
+  V3.ren.setPixelRatio(Math.min(isMob3 ? 1.5 : 2, devicePixelRatio || 1));
   V3.ren.shadowMap.enabled = true;
   V3.ren.shadowMap.type = T.PCFSoftShadowMap;
   V3.ren.toneMapping = T.ACESFilmicToneMapping;
@@ -21820,7 +21834,7 @@ function init3D() {
   V3.sun = new T.DirectionalLight(0xfff0d4, 0.95);
   V3.sun.position.set(220, 480, 740);
   V3.sun.castShadow = true;
-  V3.sun.shadow.mapSize.set(2048, 2048);
+  V3.sun.shadow.mapSize.set(isMob3 ? 1024 : 2048, isMob3 ? 1024 : 2048);
   V3.sun.shadow.camera.near = 40;
   V3.sun.shadow.camera.far = 1650;
   V3.sun.shadow.bias = -0.00055;
@@ -21876,9 +21890,10 @@ function init3D() {
   V3.kit = createBuildKit3D(T, V3.scene, V3.wallTex, V3.roofTex, roofXGeo, roofZGeo);
   V3.brewSmokes = [];
 
-  // Villagers, selection ring, transport & wildlife
-  V3.bodies = mk(new T.CylinderGeometry(1.1, 1.75, 5.8, 7), lam(0xffffff), 700, true, false);
-  V3.heads = mk(new T.SphereGeometry(1.55, 8, 6), lam(0xffffff), 700, true, false);
+  // Villagers, selection ring, transport & wildlife (1000 instanced capacity for dense islands)
+  V3.bodies = mk(new T.CylinderGeometry(1.1, 1.75, 5.8, 7), lam(0xffffff), 1000, true, false);
+  V3.heads = mk(new T.SphereGeometry(1.55, 8, 6), lam(0xffffff), 1000, true, false);
+  V3.frustum = new T.Frustum(); V3.projMat = new T.Matrix4(); V3.pt = new T.Vector3(); V3.lod = 1;
   V3.selRing = new T.Mesh(
     new T.RingGeometry(3.0, 4.4, 28).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({ color: 0xf6cf62, transparent: true, opacity: 0.9, side: T.DoubleSide, depthWrite: false })
@@ -22226,15 +22241,16 @@ function rebuildStatic(W0, now) {
       ? new THREE.Color(C.dark ? 0xa99e3e : 0xc9b84a)
       : new THREE.Color(C.dark ? 0x5c8c3e : 0x7eb44e);
 
+  const lod = V3.lod ?? 2;
   for (const g of W0.groups) {
     if (!g.home) continue;
     const gHue = g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : g.hue;
     const fill = hsl3(gHue, C.dark ? -4 : 12), roofC = hsl3(gHue, C.dark ? -18 : -12);
     const hasCrafter = g.members.some(id => { const m = W0._a.get(id); return m && m.job === 'craft'; });
-    for (const hh of g.houses) renderBuilding3D(kit, hh, g, W0, { fill, roofC });
-    for (const bd of publicBuildsOf(g)) renderBuilding3D(kit, bd, g, W0, { fill, roofC, hasCrafter });
-    if (g.site) renderSite3D(kit, g.site, g, W0, { fill, roofC });
-    if (sh > 0) for (const f of g.fields) {
+    for (const hh of g.houses) renderBuilding3D(kit, hh, g, W0, { fill, roofC, lod });
+    for (const bd of publicBuildsOf(g)) renderBuilding3D(kit, bd, g, W0, { fill, roofC, hasCrafter, lod });
+    if (g.site) renderSite3D(kit, g.site, g, W0, { fill, roofC, lod });
+    if (sh > 0 && lod >= 1) for (const f of g.fields) {
       const ca = Math.cos(f.angle || 0), sa = Math.sin(f.angle || 0);
       for (let i = 0; i < 8 && cr < 1800; i++) {
         const lx = -6.2 + (i % 4) * 4.1, lz = -2.8 + Math.floor(i / 4) * 5.6;
@@ -22248,12 +22264,12 @@ function rebuildStatic(W0, now) {
     }
   }
   for (const r of W0.ruins || []) {
-    for (const hh of r.houses) renderBuilding3D(kit, { ...hh, ruined: true }, null, W0, { fill: P.rubble, roofC: P.rot });
+    for (const hh of r.houses) renderBuilding3D(kit, { ...hh, ruined: true }, null, W0, { fill: P.rubble, roofC: P.rot, lod });
   }
   buildPalisades3D(kit, W0, P);
-  if (typeof buildPlantings3D === 'function') buildPlantings3D(kit, W0, season, P);
-  if (typeof buildLivestock3D === 'function') buildLivestock3D(kit, W0, season, P);
-  if (typeof buildRiverFishing3D === 'function') buildRiverFishing3D(kit, W0, season, P);
+  if (typeof buildPlantings3D === 'function') buildPlantings3D(kit, W0, season, P, lod);
+  if (typeof buildLivestock3D === 'function') buildLivestock3D(kit, W0, season, P, lod);
+  if (typeof buildRiverFishing3D === 'function') buildRiverFishing3D(kit, W0, season, P, lod);
   if (typeof buildSketes3D === 'function') buildSketes3D(kit, W0, P);
   kit.commit();
   V3.brewSmokes = kit.smokes;
@@ -22423,26 +22439,35 @@ function updateAtmosphere3D(W0, now) {
 }
 function render3D(now) {
   const W0 = S;
+  const camDist = V3.cam.position.distanceTo(V3.ctl.target);
+  const lod = camDist > 920 ? 0 : camDist > 460 ? 1 : 2;
+  if (lod !== V3.lod) { V3.lod = lod; V3.objAt = 0; }
   rebuildStatic(W0, now);
   updateAtmosphere3D(W0, now);
+
+  V3.cam.updateMatrixWorld();
+  V3.projMat.multiplyMatrices(V3.cam.projectionMatrix, V3.cam.matrixWorldInverse);
+  V3.frustum.setFromProjectionMatrix(V3.projMat);
 
   const dt = Math.min(0.1, Math.max(0.004, (now - (V3.lastRender || now)) / 1000));
   V3.lastRender = now;
 
-  const n = effectiveMode === 'centuries' ? 0 : Math.min(700, W0.agents.length); V3.ids = [];
-  let c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, selFound = false;
-  if (V3.prevPos.size > 1200) V3.prevPos.clear();
+  const n = effectiveMode === 'centuries' ? 0 : Math.min(1000, W0.agents.length); V3.ids = [];
+  let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, selFound = false;
+  if (V3.prevPos.size > 1400) V3.prevPos.clear();
+  const useFrustum = lod >= 1;
   for (let i = 0; i < n; i++) {
-    const a = W0.agents[i], d = D.get(a.id), g = a.group && W0._g.get(a.group), s = a.role === 'leader' ? 1.22 : 1;
+    const a = W0.agents[i], d = D.get(a.id); if (!d) continue;
+    const g = a.group && W0._g.get(a.group), s = a.role === 'leader' ? 1.22 : 1;
     const seaPlan = (dayWatch || effectiveMode === 'days') && hasDailyView() && dailyRoutes.get(a.id);
     const aboard = seaPlan && seaPlan.kind === 'seaFish' && seaPlan.sea && S.minute >= seaPlan.sea.sail && S.minute <= seaPlan.sea.land;
     let px3 = d.x, pz3 = d.y;
     if (aboard && seaPlan.sea.crew && seaPlan.sea.crew.length > 1) {
       const slot = seaPlan.sea.crew.indexOf(a.id);
-      const off = (slot === 0 ? -2.8 : 2.8);
-      px3 += off;
+      px3 += (slot === 0 ? -2.8 : 2.8);
     }
     const y = aboard ? -0.9 : gh(px3, pz3);
+    if (useFrustum && a.id !== sel && !V3.frustum.containsPoint(V3.pt.set(px3, y + 4, pz3))) continue;
     let prev = V3.prevPos.get(a.id);
     if (!prev) { prev = [d.x, d.y, (a.id * 1.7) % 6.28, 0]; V3.prevPos.set(a.id, prev); }
     const dx = d.x - prev[0], dz = d.y - prev[1], stepDist = Math.hypot(dx, dz);
@@ -22455,12 +22480,12 @@ function render3D(now) {
     const bob = moving ? Math.abs(Math.sin(prev[2])) * 0.8 * s : 0;
     const sway = moving ? Math.sin(prev[2]) * 0.08 : 0;
     const yaw = prev[3];
-    setInst3(V3.bodies, i, px3, y + 2.9 * s + bob, pz3, s, s, s, yaw, 0, sway);
-    setInst3(V3.heads, i, px3, y + 6.9 * s + bob * 1.05, pz3, s, s, s, yaw, 0, sway * 0.5);
+    setInst3(V3.bodies, vi, px3, y + 2.9 * s + bob, pz3, s, s, s, yaw, 0, sway);
+    setInst3(V3.heads, vi, px3, y + 6.9 * s + bob * 1.05, pz3, s, s, s, yaw, 0, sway * 0.5);
     const gHue = g && g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : (g ? g.hue : 0);
     const col = a.thrall ? new THREE.Color(0x767b82) : a.captive ? new THREE.Color(0x6e5c52) : g ? hsl3(gHue, a.war ? -10 : 0) : hexOf(rgba(C.muted, 1)).clone();
-    V3.bodies.setColorAt(i, col);
-    V3.heads.setColorAt(i, a.war ? hexOf(C.red).clone() : col.clone().lerp(new THREE.Color(0xf0d2b0), 0.35));
+    V3.bodies.setColorAt(vi, col);
+    V3.heads.setColorAt(vi, a.war ? hexOf(C.red).clone() : col.clone().lerp(new THREE.Color(0xf0d2b0), 0.35));
     if (a.id === sel) {
       selFound = true;
       V3.selRing.visible = true;
@@ -22468,11 +22493,14 @@ function render3D(now) {
       const pulse = reduce ? 1 : 1 + Math.sin(now / 260) * 0.08;
       V3.selRing.scale.set(pulse * s, 1, pulse * s);
     }
-    V3.ids[i] = a.id;
+    V3.ids[vi] = a.id;
+    vi++;
     if (a.car && c < 80) { setInst(V3.carts, c++, d.x + 6, y + 3, d.y, 1, Math.atan2(a.x - d.x, a.y - d.y)); }
-    if (a.job === 'water' && a.wc && bk < 200) setInst(V3.bucket, bk++, d.x + 2.5, y + 6.8 * s + bob, d.y);
-    const cargo = a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null;
-    if (cargo) { const m = cargo === 'wood' ? V3.cargoW : cargo === 'stone' ? V3.cargoS : V3.cargoF, k = m === V3.cargoW ? cw++ : m === V3.cargoS ? cs++ : cf++; if (k < 600) setInst(m, k, d.x, y + 12.2 * s + bob, d.y, 1, a.id); }
+    if (lod >= 1 && a.job === 'water' && a.wc && bk < 200) setInst(V3.bucket, bk++, d.x + 2.5, y + 6.8 * s + bob, d.y);
+    if (lod >= 1) {
+      const cargo = a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null;
+      if (cargo) { const m = cargo === 'wood' ? V3.cargoW : cargo === 'stone' ? V3.cargoS : V3.cargoF, k = m === V3.cargoW ? cw++ : m === V3.cargoS ? cs++ : cf++; if (k < 600) setInst(m, k, d.x, y + 12.2 * s + bob, d.y, 1, a.id); }
+    }
   }
   if (!selFound) V3.selRing.visible = false;
 
@@ -22481,14 +22509,14 @@ function render3D(now) {
   for (const g of W0.groups) {
     if (!g.home) continue;
     const chimneys = [];
-    if (winter) for (const hh of g.houses.slice(0, 6)) { if (hh.ruined) continue; const kh = hh.kind === 'hall' ? 19.5 : hh.kind === 'hut' ? 7 : 12.8; chimneys.push([hh.x, gh(hh.x, hh.y) + kh, hh.y, hh.kind === 'hall' ? 1.0 : 0.78]); }
+    if (winter) for (const hh of g.houses.slice(0, lod === 0 ? 3 : 6)) { if (hh.ruined) continue; const kh = hh.kind === 'hall' ? 19.5 : hh.kind === 'hut' ? 7 : 12.8; chimneys.push([hh.x, gh(hh.x, hh.y) + kh, hh.y, hh.kind === 'hall' ? 1.0 : 0.78]); }
     for (const [x, y, z, k] of chimneys) for (let i = 0; i < 3 && sm < 360; i++) { const p = (tt + i / 3 + x * 0.013) % 1; setInst(V3.smoke, sm++, x + p * 5, y + p * 20, z + p * 2, k * (0.45 + p * 1.25)); }
   }
   for (const [x, y, z, k] of V3.brewSmokes || []) for (let i = 0; i < 3 && sm < 360; i++) { const p = (tt + i / 3 + x * 0.019) % 1; setInst(V3.smoke, sm++, x + p * 4, y + p * 16, z + p * 1.8, k * (0.45 + p * 1.1)); }
 
   { if (typeof renderSeaVessels3D === 'function') renderSeaVessels3D(W0, now);
     if (typeof updateHerds3D === 'function') updateHerds3D(W0, now, SIM.seasonOf(W0.tick, W0.climate));
-    { let gd = 0; for (const g of W0.groups) { if (g.home) { const P = g.plan; for (const h of g.houses) { if (h.ruined || gd >= 900) continue; let ox = 0, oz = 7; if (P) { const side = Math.sign((h.x - g.home.x) * -P.uy + (h.y - g.home.y) * P.ux) || 1; ox = -P.uy * side * 9; oz = P.ux * side * 9; } setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.5, h.y + oz); } } } V3.garden.count = gd; V3.garden.visible = gd > 0; if (gd > 0) V3.garden.instanceMatrix.needsUpdate = true; }
+    { let gd = 0; if (lod >= 1) for (const g of W0.groups) { if (g.home) { const P = g.plan; for (const h of g.houses) { if (h.ruined || gd >= 900) continue; let ox = 0, oz = 7; if (P) { const side = Math.sign((h.x - g.home.x) * -P.uy + (h.y - g.home.y) * P.ux) || 1; ox = -P.uy * side * 9; oz = P.ux * side * 9; } setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.5, h.y + oz); } } } V3.garden.count = gd; V3.garden.visible = gd > 0; if (gd > 0) V3.garden.instanceMatrix.needsUpdate = true; }
   }
   const landing = firstLanding(W0);
   let wreckCount = 0;
@@ -22498,13 +22526,13 @@ function render3D(now) {
   }
   V3.wreckWood.count = wreckCount; V3.wreckWood.visible = wreckCount > 0; if (wreckCount > 0) V3.wreckWood.instanceMatrix.needsUpdate = true;
   let dr = 0;
-  for (const nd of W0.nodes) {
+  if (lod >= 1) for (const nd of W0.nodes) {
     if (nd.kind === 'fish') continue;
     const nn = nd.amt / nd.cap > 0.6 ? 2 : nd.amt / nd.cap > 0.3 ? 1 : 0;
     for (let i = 0; i < nn && dr < 80; i++) { const ang = (reduce ? 0 : now / 5000) * (i ? -1 : 1) + nd.id + i * 3, x = nd.x + Math.cos(ang) * 24, z = nd.y + Math.sin(ang) * 24, y = gh(x, z), ry = -ang + (i ? 0 : Math.PI); setInst(V3.deer, dr, x, y + 3.2, z, 1, ry); const hx = x + Math.cos(ang + (i ? -1.57 : 1.57)) * 3.8, hz = z + Math.sin(ang + (i ? -1.57 : 1.57)) * 3.8; setInst(V3.deerH, dr, hx, y + 5.7, hz, 1, ry); dr++; }
   }
-  { let si2 = 0; for (const sp of W0.springs || []) if (!sp.dry && si2 < 20) setInst(V3.springM, si2++, sp.x, gh(sp.x, sp.y) + 0.6, sp.y, sp.big ? 1.25 : 1); if (typeof appendRiverRipples3D === 'function') si2 = appendRiverRipples3D(W0, now, si2); V3.springM.count = si2; V3.springM.visible = si2 > 0; if (si2 > 0) V3.springM.instanceMatrix.needsUpdate = true; }
-  let bodyCount = n;
+  { let si2 = 0; for (const sp of W0.springs || []) if (!sp.dry && si2 < 20) setInst(V3.springM, si2++, sp.x, gh(sp.x, sp.y) + 0.6, sp.y, sp.big ? 1.25 : 1); if (lod >= 1 && typeof appendRiverRipples3D === 'function') si2 = appendRiverRipples3D(W0, now, si2); V3.springM.count = si2; V3.springM.visible = si2 > 0; if (si2 > 0) V3.springM.instanceMatrix.needsUpdate = true; }
+  let bodyCount = vi;
   if (effectiveMode !== 'centuries' && typeof appendCastleCorvee3D === 'function') {
     [bodyCount, cs] = appendCastleCorvee3D(W0, now, bodyCount, cs);
   }
