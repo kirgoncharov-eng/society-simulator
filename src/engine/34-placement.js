@@ -30,6 +30,7 @@ function placeBy(S, g, kind, focus = g.home) {
   }
   const radii = brine || woodland ? [16, 28, 42, 58, 78, 105, 133, 162, 190, 220, 245] : [16, 28, 42, 58, 78, 105, 133, 162];
   const otherWells = kind === 'well' ? g._buildingViews.well : [];
+  const [fw, fd] = K.fp, taken = fpTakenCached(S); // Ф4: the whole contour must find dry, free ground
   let choice = null, best = -Infinity;
   for (const r of radii) {
     if (kind === 'well' && r > (otherWells.length ? 105 : 58)) break;
@@ -38,6 +39,7 @@ function placeBy(S, g, kind, focus = g.home) {
       const p = { x: g.home.x + r * Math.cos(a), y: g.home.y + r * Math.sin(a) };
       if (reserved && dist(p, common) < common.radius + radius) continue;
       if (otherWells.some(b => dist(p, b) < 45) || !plotOk(S, g, p, radius, hill)) continue;
+      if (!fpClear(S, [fpRect(p.x, p.y, fw, fd, angle, FP_GAP)], { taken })) continue;
       const street = distanceToSegment(p, plan.street.a, plan.street.b);
       const river = riverDist(S, p.x, p.y), tile = S.ter[cellAt(p.x, p.y)];
       if ((hill && tile !== 'h') || (shore && tile !== 'b') || (riverbank && river > 85) || (downstream && p.y <= g.home.y)) continue;

@@ -36,8 +36,9 @@ function fishingPierSite(S, g) {
   const p = launchPoint(S, g);
   if (!p || p.pier) return null;
   const sea = cellCenter(p.water);
-  return { ...p, kind: 'pier', angle: Math.atan2(sea.y - p.y, sea.x - p.x) - Math.PI / 2,
+  const site = { ...p, kind: 'pier', angle: Math.atan2(sea.y - p.y, sea.x - p.x) - Math.PI / 2,
     prog: 0, need: BUILD_KINDS.pier.need };
+  return siteClear(S, g, site) ? site : null; // Ф4: the pier's landward end must not run into a yard
 }
 
 function seaPaths(S, base) {

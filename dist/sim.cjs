@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm66', date: '2026-12-06', note: 'безопасные переправы, стройка и страда' };
+const MODEL = { v: 'm67', date: '2026-12-06', note: 'постройки по настоящему контуру: без наложений и без воды' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -1990,7 +1990,7 @@ function houseSpot(S, g) {
   for (let t = 0; t < 32; t++) {
     const p = plotPos(g, plan.k);
     plan.k = (plan.k + 1) % 32;
-    if (p && plotOk(S, g, p) && lineOnLand(S, p.entrance, p.frontage)
+    if (p && plotOk(S, g, p) && lineOnLand(S, p.entrance, p.frontage) && fpClear(S, [fpRect(p.x, p.y, 10, 10, p.angle ?? 0, FP_GAP)])
       && !g.fortifications?.some(w => w.segments.some(({ a, b }) => lineCrossing(p.entrance, p.frontage, a, b) !== null))) {
       return { kind: 'house', ...p, prog: 0, need: BUILD_KINDS.house.need };
     }
@@ -2245,6 +2245,7 @@ function wallSite(S, g) {
   const core = g.houses.filter(h => !h.ruined && dist(h, g.home) < 50);
   if (g.granary && dist(g.granary, g.home) < 65) core.push(g.granary);
   const buildings = g.houses.concat(g.builds.filter(b => pointBuilding(b) && b.state !== 'ruin'));
+  let dry = null;
   for (const { o } of candidates) {
     const d = dist(g.home, o.home), ux = (o.home.x - g.home.x) / d, uy = (o.home.y - g.home.y) / d;
     if (existing.some(w => w.facing && w.facing.x * ux + w.facing.y * uy > 0.7)) continue;
@@ -2268,8 +2269,10 @@ function wallSite(S, g) {
           { a, b: at(crossing - gap / 2) }, { a: at(crossing + gap / 2), b },
         ];
         const gates = crossing === null ? [] : [{ ...at(crossing), width: 9, angle: Math.atan2(b.y - a.y, b.x - a.x) }];
-        const work = gates[0] || at(0.5);
+        // the builders work from the inner side of a wall with no gate: a point on the wall line is not reached on foot
+        const mid = at(0.5), work = gates[0] || { x: mid.x - ux * 3, y: mid.y - uy * 3 };
         if (!usable(S, cellAt(work.x, work.y), g) || !reach(S, g.home.x, g.home.y, work.x, work.y)) continue;
+        if (!(dry ||= dryApproaches(S))(g.home, work)) continue; // Ф4: the wall is reached without a ford, in any season
         if (buildings.some(p => distanceToSegment(p, a, b) < (p.footprint ? Math.hypot(p.footprint.width, p.footprint.depth) / 2 + 2 : 10))) continue;
         if (g.fields.some(p => distanceToSegment(p, a, b) < 13)) continue;
         if (g.cemetery && distanceToSegment(g.cemetery, a, b) < 14) continue;
@@ -2475,8 +2478,9 @@ function plotCandidates(S, g) {
   } else {
     sites.push(...radialPlots(g, layout));
   }
-  const live = layout.type === 'hamlets' ? livingHouses(g) : [];
+  const live = layout.type === 'hamlets' ? livingHouses(g) : [], taken = fpTakenCached(S), [hw, hd] = BUILD_KINDS.house.fp;
   return sites.filter(p => {
+    if (!fpClear(S, [fpRect(p.x, p.y, hw, hd, p.angle ?? 0, FP_GAP)], { taken })) return false; // Ф4: a cottage's contour fits
     if (layout.common && dist(layout.common, p) < layout.common.radius + 7) return false;
     if (live.some(h => dist(h, p) < 22)) return false;
     return plotOk(S, g, p) && localPlanPath(S, g, p.entrance, p.frontage);
@@ -2739,6 +2743,7 @@ function beginSite(S, g, site, wood = site?.wood ?? BUILD_KINDS[site?.kind]?.woo
   if (!buildAllowed(S, g, site, constructionSeason(S, g), phases?.[0][0])) return false;
   const K = BUILD_KINDS[site.hk] || BUILD_KINDS[site.kind];
   if (K?.window && buildWindow(S, g) < K.window) return false;
+  if (!siteClear(S, g, site)) return false; // Ф4: nothing is begun on ground another building takes, or in water
   if (wood) g.wood -= wood;
   if (stone) g.stone -= stone;
   if (wattles) g.fuel -= wattles;
@@ -2805,6 +2810,120 @@ function updateSitePhase(site) {
   site.phase = siteMaterial(site) ? 'supply'
     : phases.find(([, end]) => site.prog < site.need * end)?.[0] || phases[phases.length - 1][0];
 }
+/* ---------- Ф4: a building takes its real ground — footprints that do not overlap and do not stand in water ---------- */
+// A site used to be checked as a point with a radius: the centre of a new house kept clear of other centres. A long
+// house, a hall, a store-room behind the house or a pier that reaches inland have contours larger than that radius,
+// and they overlapped their neighbours or reached into the river. Every place is now checked by the turned rectangle
+// it will take when built: on dry ground (a bridge over its own river cells, a pier over its own sea cell), clear of
+// every house, outbuilding, building and building site of every village by a step (FP_GAP). The same geometry as the
+// smoke test's physical check (tools/physical-check.mjs): width along the building's angle, depth across it.
+const FP_GAP = 1;
+function fpRect(x, y, width, depth, angle = 0, gap = 0) {
+  const u0 = Math.cos(angle), u1 = Math.sin(angle), w = width / 2 + gap, d = depth / 2 + gap;
+  const dx = w * Math.abs(u0) + d * Math.abs(u1), dy = w * Math.abs(u1) + d * Math.abs(u0);
+  return { x, y, u0, u1, w, d, minX: x - dx, maxX: x + dx, minY: y - dy, maxY: y + dy };
+}
+function fpSegment(a, b, depth, gap = 0) {
+  return fpRect((a.x + b.x) / 2, (a.y + b.y) / 2, Math.hypot(b.x - a.x, b.y - a.y), depth, Math.atan2(b.y - a.y, b.x - a.x), gap);
+}
+// separating axes of two turned rectangles; touching is not overlapping
+function fpOverlap(a, b) {
+  if (a.maxX <= b.minX || b.maxX <= a.minX || a.maxY <= b.minY || b.maxY <= a.minY) return false;
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const r = (p, x, y) => p.w * Math.abs(p.u0 * x + p.u1 * y) + p.d * Math.abs(-p.u1 * x + p.u0 * y);
+  for (const [x, y] of [[a.u0, a.u1], [-a.u1, a.u0], [b.u0, b.u1], [-b.u1, b.u0]])
+    if (Math.abs(dx * x + dy * y) >= r(a, x, y) + r(b, x, y) - 1e-8) return false;
+  return true;
+}
+// the map cells a contour touches
+function fpCells(r) {
+  const out = [];
+  for (let j = Math.max(0, Math.floor(r.minY / CS)); j <= Math.min(N - 1, Math.floor(r.maxY / CS)); j++)
+    for (let i = Math.max(0, Math.floor(r.minX / CS)); i <= Math.min(N - 1, Math.floor(r.maxX / CS)); i++)
+      if (fpOverlap(r, fpRect((i + 0.5) * CS, (j + 0.5) * CS, CS, CS))) out.push(j * N + i);
+  return out;
+}
+const fpSize = (b, kind) => {
+  const K = BUILD_KINDS[kind];
+  return [b.footprint?.width ?? b.width ?? K?.fp[0], b.footprint?.depth ?? b.depth ?? K?.fp[1]];
+};
+// the contours of a standing house with its outbuildings, or of a standing building
+function houseContours(h, gap = 0) {
+  const [w, d] = fpSize(h, h.kind || 'house'), out = [fpRect(h.x, h.y, w, d, h.angle ?? 0, gap)];
+  for (const o of yardLayout(h).out) out.push(fpRect(o.x, o.y, o.width, o.depth, o.angle ?? 0, gap));
+  return out;
+}
+function buildContours(b, gap = 0) {
+  const [w, d] = fpSize(b, b.kind);
+  if (!Number.isFinite(w) || !Number.isFinite(d)) return [];
+  if (b.kind === 'bridge' && b.approaches?.length === 2) return [fpSegment(b.approaches[0], b.approaches[1], d, gap)];
+  if (b.kind === 'palisade') { const s = b.segments || b.layout?.segments; if (s?.length) return s.map(({ a, b: e }) => fpSegment(a, e, d, gap)); }
+  return [fpRect(b.x, b.y, w, d, b.angle ?? 0, gap)];
+}
+// what a building site will take when it is done (null: nothing new on the ground)
+function siteContours(S, g, st, gap = 0) {
+  if (!st) return null;
+  const k = st.kind;
+  if (k === 'house') { const [w, d] = BUILD_KINDS[st.hk || 'house'].fp; return [fpRect(st.x, st.y, w, d, st.angle ?? 0, gap)]; }
+  const h = (k === 'rebuild' || k === 'extend' || k === 'yardOut' || k === 'repair') && st.hid !== undefined ? houseOf(g, st.hid) : k === 'repair' && st.idx !== undefined ? g.houses[st.idx] : null;
+  if (k === 'rebuild' && h) { const [w, d] = BUILD_KINDS[st.hk].fp; return houseContours({ ...h, x: st.nx ?? h.x, y: st.ny ?? h.y, footprint: { width: w, depth: d } }, gap); }
+  if (k === 'extend' && h) { const p = shiftPlace(h, backDir(h), EXT_DEPTH / 2); return houseContours({ ...h, x: p.x, y: p.y, footprint: { width: h.footprint?.width ?? 10, depth: (h.footprint?.depth ?? 10) + EXT_DEPTH } }, gap); }
+  if (k === 'yardOut' && h) return houseContours({ ...h, out: { ...(h.out || {}), [st.part]: S.tick } }, gap).slice(1);
+  if (k === 'repair' && h) return houseContours(h, gap);
+  if (k === 'field' || k === 'fboat' || k === 'upkeep' || k === 'mend' || !BUILD_KINDS[k]) return null;
+  return buildContours({ ...st, layout: st.layout, segments: st.layout?.segments }, gap);
+}
+// the ground taken on the island now: a cell index of contours with their owners
+function fpTaken(S) {
+  const cells = new Map(), add = (r, owner) => { for (const c of fpCells(r)) (cells.get(c) || cells.set(c, []).get(c)).push({ r, owner }); };
+  for (const g of S.groups) {
+    if (!g.home || g.dead) continue;
+    for (const h of g.houses) if (!h.ruined) for (const r of houseContours(h)) add(r, h);
+    for (const b of g.builds) if (b.state !== 'ruin') for (const r of buildContours(b)) add(r, b);
+    if (g.site) for (const r of siteContours(S, g, g.site) || []) add(r, g.site.hid !== undefined ? houseOf(g, g.site.hid) || g.site : g.site);
+  }
+  return cells;
+}
+// a candidate scan looks at the ground many times in a row: it is read once while nothing has been built or begun
+function fpTakenCached(S) {
+  let key = S.tick;
+  for (const g of S.groups) if (g.home && !g.dead) key = key * 31 + g.houses.length * 7 + g.builds.length * 13 + (g.site ? g.site.started + 1 : 0) | 0;
+  if (S._fpTaken?.key !== key) S._fpTaken = { key, cells: fpTaken(S) };
+  return S._fpTaken.cells;
+}
+// may these contours be built: dry ground (wet(c) allows a cell of water) and nothing else there but `skip`
+function fpClear(S, rects, { skip = null, wet = null, taken = null } = {}) {
+  const cells = taken || fpTaken(S);
+  for (const r of rects) {
+    if (r.minX < 0 || r.minY < 0 || r.maxX > N * CS || r.maxY > N * CS) return false;
+    for (const c of fpCells(r)) {
+      const t = S.ter[c];
+      if ((t === 'w' || t === 's') && !(wet && wet(c))) return false;
+      for (const o of cells.get(c) || []) if (o.owner !== skip && fpOverlap(r, o.r)) return false;
+    }
+  }
+  return true;
+}
+const fpWet = st => st.kind === 'bridge' ? c => (st.cells || []).includes(c) : st.kind === 'pier' ? c => c === st.water : null;
+// a site is begun only on ground it can take (from beginSite); FP_GAP keeps a step between neighbours
+function siteClear(S, g, st, taken) {
+  const rects = siteContours(S, g, st, FP_GAP);
+  if (!rects) return true;
+  const own = st.hid !== undefined ? houseOf(g, st.hid) : st.kind === 'repair' && st.idx !== undefined ? g.houses[st.idx] : null;
+  return fpClear(S, rects, { skip: own, wet: fpWet(st), taken });
+}
+// the first ruin of the village that can be put back up where it stood (from jobs): a ruin whose ground has since been
+// taken by another building is left to be taken apart for its timber
+function ruinSite(S, g) {
+  let taken = null;
+  for (let idx = 0; idx < g.houses.length; idx++) {
+    const hh = g.houses[idx];
+    if (!hh.ruined) continue;
+    const site = { kind: 'repair', idx, x: hh.x, y: hh.y, angle: hh.angle, footprint: hh.footprint, prog: 0, need: 20 };
+    if (siteClear(S, g, site, taken ||= fpTaken(S))) return site;
+  }
+  return null;
+}
 /* ---------- site choice by land, access and the needs of the building ---------- */
 function placeBy(S, g, kind, focus = g.home) {
   const K = BUILD_KINDS[kind];
@@ -2837,6 +2956,7 @@ function placeBy(S, g, kind, focus = g.home) {
   }
   const radii = brine || woodland ? [16, 28, 42, 58, 78, 105, 133, 162, 190, 220, 245] : [16, 28, 42, 58, 78, 105, 133, 162];
   const otherWells = kind === 'well' ? g._buildingViews.well : [];
+  const [fw, fd] = K.fp, taken = fpTakenCached(S); // Ф4: the whole contour must find dry, free ground
   let choice = null, best = -Infinity;
   for (const r of radii) {
     if (kind === 'well' && r > (otherWells.length ? 105 : 58)) break;
@@ -2845,6 +2965,7 @@ function placeBy(S, g, kind, focus = g.home) {
       const p = { x: g.home.x + r * Math.cos(a), y: g.home.y + r * Math.sin(a) };
       if (reserved && dist(p, common) < common.radius + radius) continue;
       if (otherWells.some(b => dist(p, b) < 45) || !plotOk(S, g, p, radius, hill)) continue;
+      if (!fpClear(S, [fpRect(p.x, p.y, fw, fd, angle, FP_GAP)], { taken })) continue;
       const street = distanceToSegment(p, plan.street.a, plan.street.b);
       const river = riverDist(S, p.x, p.y), tile = S.ter[cellAt(p.x, p.y)];
       if ((hill && tile !== 'h') || (shore && tile !== 'b') || (riverbank && river > 85) || (downstream && p.y <= g.home.y)) continue;
@@ -3777,9 +3898,8 @@ function jobs(S, g, chooseSite = true) {
       beginSite(S, g, placeBy(S, g, 'fboat'));
     } else if (open && (g.fboats || 0) >= 2 && n >= 9 && g.wood >= BUILD_KINDS.pier.wood + 4 &&
         (site = fishingPierSite(S, g)) && beginSite(S, g, site)) {}
-    else if ((open || S.tick - g.burnedAt < 360) && g.houses.some(h => h.ruined) && livingHouses(g).length < wantH && g.wood >= 2) {
-      const idx = g.houses.findIndex(h => h.ruined), hh = g.houses[idx];
-      beginSite(S, g, { kind: 'repair', idx, x: hh.x, y: hh.y, angle: hh.angle, footprint: hh.footprint, prog: 0, need: 20 }, 2);
+    else if ((open || S.tick - g.burnedAt < 360) && g.houses.some(h => h.ruined) && livingHouses(g).length < wantH && g.wood >= 2 && (site = ruinSite(S, g))) {
+      beginSite(S, g, site, 2);
     } else if (buildingSeason !== 'frozen' && g.houses.length < wantH && (site = newHouseSite(S, g)) && beginSite(S, g, site)) {}
     else if (buildingSeason !== 'frozen' && houseCount < wantH && g.wood < house.wood
       && (g.woodCell == null || houseCount <= wantH - 2) && beginEarthHouse(S, g)) {}
@@ -5763,7 +5883,7 @@ function newHouseSite(S, g) {
     const extra = (K.fp[1] - 10) / 2;
     if (extra > 0 && p.frontage) {
       const q = shiftPlace(p, backDir(p), extra); q.entrance = p.entrance;
-      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6)) site = q; else return { ...p, hk: 'house', wood: HOUSE_KIND.house.wood - (g.workshop ? 1 : 0), need: HOUSE_KIND.house.need, forH: nx && nx.head, zone: nx && nx.q ? nx.q.zone : 'any' };
+      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6) && fpClear(S, [fpRect(q.x, q.y, K.fp[0], K.fp[1], q.angle ?? 0, FP_GAP)])) site = q; else return { ...p, hk: 'house', wood: HOUSE_KIND.house.wood - (g.workshop ? 1 : 0), need: HOUSE_KIND.house.need, forH: nx && nx.head, zone: nx && nx.q ? nx.q.zone : 'any' };
     }
   }
   return { ...site, kind: 'house', hk, wood, need: K.need, forH: nx && nx.head, inYard, parentH: inYard ? parent.id : undefined, zone: inYard ? 'kin' : nx && nx.q ? nx.q.zone : 'any' };
@@ -5774,6 +5894,7 @@ function yardSpot(S, g, ph, hk) {
   const p = shiftPlace({ x: ph.x, y: ph.y, angle: ph.angle, frontage: ph.frontage }, d, pd / 2 + K.fp[1] / 2 + 4);
   p.entrance = { x: p.x - d.x * (K.fp[1] / 2 + 1), y: p.y - d.y * (K.fp[1] / 2 + 1) };
   if (!plotOk(S, g, p, Math.max(6, K.fp[1] / 2)) || !landOk(S, g, p, K.fp[1] / 2)) return null;
+  if (!fpClear(S, [fpRect(p.x, p.y, K.fp[0], K.fp[1], p.angle ?? 0, FP_GAP)])) return null; // Ф4
   p.prog = 0; return p;
 }
 function yardSite(S, g, urgent, season) {
@@ -5783,7 +5904,30 @@ function yardSite(S, g, urgent, season) {
   if (!t || !buildAllowed(S, g, t, season, buildingPhases(t.kind)?.[0][0])) return null;
   const h = houseOf(g, t.hid); if (!h || h.ruined) { g.yardTodo = g.yardTodo.filter(x => x !== t); return null; }
   g.yardTodo = g.yardTodo.filter(x => x !== t);
-  return { ...t, x: h.x, y: h.y, angle: h.angle, footprint: t.kind === 'rebuild' ? { width: HOUSE_KIND[t.hk].fp[0], depth: HOUSE_KIND[t.hk].fp[1] } : h.footprint, prog: 0 };
+  const st = { ...t, x: h.x, y: h.y, angle: h.angle, footprint: t.kind === 'rebuild' ? { width: HOUSE_KIND[t.hk].fp[0], depth: HOUSE_KIND[t.hk].fp[1] } : h.footprint, prog: 0 };
+  // Ф4: a new house goes a few steps aside on its yard, or where the old one stood; a room or an outbuilding that would
+  // run into a neighbour or the water is not built; a house that cannot grow is rebuilt as large as the yard allows
+  const taken = fpTaken(S);
+  if (st.kind === 'rebuild') {
+    const kinds = [st.hk, ...['house', 'hut'].filter(k => HOUSE_KIND[k].fp[1] * HOUSE_KIND[k].fp[0] < HOUSE_KIND[st.hk].fp[1] * HOUSE_KIND[st.hk].fp[0])];
+    for (const hk of kinds) {
+      const p = rebuildPlace(h, hk);
+      for (const at of [p, h]) {
+        const c = { ...st, hk, nx: at.x, ny: at.y, ne: at.entrance, footprint: { width: HOUSE_KIND[hk].fp[0], depth: HOUSE_KIND[hk].fp[1] } };
+        if (hk !== st.hk) Object.assign(c, { hall: false, wood: Math.min(st.wood, HOUSE_KIND[hk].wood), need: HOUSE_KIND[hk].need });
+        if (siteClear(S, g, c, taken)) return c;
+      }
+    }
+    return null;
+  }
+  return siteClear(S, g, st, taken) ? st : null;
+}
+// where a rebuilt house stands: a few steps aside from the old one along the street, reaching back as far as it needs
+function rebuildPlace(h, hk) {
+  const d = backDir(h), gen = (h.gen || 0) + 1, side = { x: -d.y, y: d.x }, k = gen % 2 ? 3 : -3;
+  const back = (HOUSE_KIND[hk].fp[1] - ((h.footprint && h.footprint.depth) || 10)) / 2;
+  let p = shiftPlace(h, side, k); const door = p.entrance; p = shiftPlace(p, d, back); p.entrance = door;
+  return p;
 }
 // wood the yards wait for: an old house to rebuild, or the ruler's hall
 function yardWood(g) { const t = (g.yardTodo || []).find(x => x.urgent || x.hall); return t ? t.wood : 0; }
@@ -5813,9 +5957,8 @@ function yardFinish(S, g, st) {
   if (st.kind === 'rebuild') {
     const old = h.kind, oldBuilt = h.built, gen = (h.gen || 0) + 1, d = backDir(h);
     // the new house stands a few steps aside from the old one, along the street, and reaches back as far as it needs
-    const side = { x: -d.y, y: d.x }, k = gen % 2 ? 3 : -3, back = (HOUSE_KIND[st.hk].fp[1] - ((h.footprint && h.footprint.depth) || 10)) / 2;
-    let p = shiftPlace(h, side, k); const door = p.entrance; p = shiftPlace(p, d, back); p.entrance = door;
-    if (!landOk(S, g, p, HOUSE_KIND[st.hk].fp[1] / 2, h)) p = h;
+    let p = st.nx !== undefined ? { x: st.nx, y: st.ny, entrance: st.ne } : rebuildPlace(h, st.hk); // Ф4: chosen when the work began
+    if (st.nx === undefined && !landOk(S, g, p, HOUSE_KIND[st.hk].fp[1] / 2, h)) p = h;
     Object.assign(h, { x: p.x, y: p.y, entrance: p.entrance || h.entrance, kind: st.hk, built: S.tick, gen, mends: 0, ext: 0, rot: 0, rotted: false, prevBuilt: oldBuilt, by: ow ? ow.id : h.by, byName: ow ? ow.name : h.byName });
     if (st.hk !== 'house') delete h.earth;
     setFootprint(h, st.hk, 0); h.due = h.built + Math.round(houseLife(h) * 360);
@@ -6798,8 +6941,9 @@ function fishingPierSite(S, g) {
   const p = launchPoint(S, g);
   if (!p || p.pier) return null;
   const sea = cellCenter(p.water);
-  return { ...p, kind: 'pier', angle: Math.atan2(sea.y - p.y, sea.x - p.x) - Math.PI / 2,
+  const site = { ...p, kind: 'pier', angle: Math.atan2(sea.y - p.y, sea.x - p.x) - Math.PI / 2,
     prog: 0, need: BUILD_KINDS.pier.need };
+  return siteClear(S, g, site) ? site : null; // Ф4: the pier's landward end must not run into a yard
 }
 
 function seaPaths(S, base) {
@@ -7369,7 +7513,7 @@ function takeCaptives(S, A, B, rout, ev) {
   const C = capStats(S), took = [];
   const smith = smithFirst(S, pool); if (smith) took.push(smith); // Б4б: the smith is taken first
   for (let i = took.length; i < k; i++) { const m = pool.splice(Math.floor(rnd(S) * pool.length), 1)[0]; took.push(m); }
-  if (!(A.builds || []).some(b => b.kind === 'pit' && b.state !== 'ruin')) { addBuilding(S, A, { kind: 'pit', x: A.home.x + 9, y: A.home.y + 7, angle: 0 }); C.pits++; }
+  if (!(A.builds || []).some(b => b.kind === 'pit' && b.state !== 'ruin')) { const p = placeBy(S, A, 'pit'); if (p) { addBuilding(S, A, p); C.pits++; } } // Ф4: the pit is dug where the ground is free
   const cev = log(S, 'battle', `Воины «${A.name}» уводят в плен ${took.map(m => nameCase(m, 'accusative')).join(' и ')} из «${B.name}»`, B.home.x, B.home.y, A.hue, { why: sent(['пленных держат в яме, пока родня не выкупит', 'кого не выкупят за год, тот станет рабом']), who: took.map(m => m.id), gs: [A.id, B.id], causes: ev ? [ev] : undefined }).id;
   for (const m of took) {
     join(S, m, A, A.leader); m.captive = { from: B.id, fromName: B.name, by: A.id, t: S.tick, ev: cev }; C.taken++;

@@ -35,9 +35,8 @@ function jobs(S, g, chooseSite = true) {
       beginSite(S, g, placeBy(S, g, 'fboat'));
     } else if (open && (g.fboats || 0) >= 2 && n >= 9 && g.wood >= BUILD_KINDS.pier.wood + 4 &&
         (site = fishingPierSite(S, g)) && beginSite(S, g, site)) {}
-    else if ((open || S.tick - g.burnedAt < 360) && g.houses.some(h => h.ruined) && livingHouses(g).length < wantH && g.wood >= 2) {
-      const idx = g.houses.findIndex(h => h.ruined), hh = g.houses[idx];
-      beginSite(S, g, { kind: 'repair', idx, x: hh.x, y: hh.y, angle: hh.angle, footprint: hh.footprint, prog: 0, need: 20 }, 2);
+    else if ((open || S.tick - g.burnedAt < 360) && g.houses.some(h => h.ruined) && livingHouses(g).length < wantH && g.wood >= 2 && (site = ruinSite(S, g))) {
+      beginSite(S, g, site, 2);
     } else if (buildingSeason !== 'frozen' && g.houses.length < wantH && (site = newHouseSite(S, g)) && beginSite(S, g, site)) {}
     else if (buildingSeason !== 'frozen' && houseCount < wantH && g.wood < house.wood
       && (g.woodCell == null || houseCount <= wantH - 2) && beginEarthHouse(S, g)) {}

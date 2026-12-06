@@ -48,7 +48,7 @@ function houseSpot(S, g) {
   for (let t = 0; t < 32; t++) {
     const p = plotPos(g, plan.k);
     plan.k = (plan.k + 1) % 32;
-    if (p && plotOk(S, g, p) && lineOnLand(S, p.entrance, p.frontage)
+    if (p && plotOk(S, g, p) && lineOnLand(S, p.entrance, p.frontage) && fpClear(S, [fpRect(p.x, p.y, 10, 10, p.angle ?? 0, FP_GAP)])
       && !g.fortifications?.some(w => w.segments.some(({ a, b }) => lineCrossing(p.entrance, p.frontage, a, b) !== null))) {
       return { kind: 'house', ...p, prog: 0, need: BUILD_KINDS.house.need };
     }

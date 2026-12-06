@@ -147,7 +147,7 @@ function newHouseSite(S, g) {
     const extra = (K.fp[1] - 10) / 2;
     if (extra > 0 && p.frontage) {
       const q = shiftPlace(p, backDir(p), extra); q.entrance = p.entrance;
-      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6)) site = q; else return { ...p, hk: 'house', wood: HOUSE_KIND.house.wood - (g.workshop ? 1 : 0), need: HOUSE_KIND.house.need, forH: nx && nx.head, zone: nx && nx.q ? nx.q.zone : 'any' };
+      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6) && fpClear(S, [fpRect(q.x, q.y, K.fp[0], K.fp[1], q.angle ?? 0, FP_GAP)])) site = q; else return { ...p, hk: 'house', wood: HOUSE_KIND.house.wood - (g.workshop ? 1 : 0), need: HOUSE_KIND.house.need, forH: nx && nx.head, zone: nx && nx.q ? nx.q.zone : 'any' };
     }
   }
   return { ...site, kind: 'house', hk, wood, need: K.need, forH: nx && nx.head, inYard, parentH: inYard ? parent.id : undefined, zone: inYard ? 'kin' : nx && nx.q ? nx.q.zone : 'any' };
@@ -158,6 +158,7 @@ function yardSpot(S, g, ph, hk) {
   const p = shiftPlace({ x: ph.x, y: ph.y, angle: ph.angle, frontage: ph.frontage }, d, pd / 2 + K.fp[1] / 2 + 4);
   p.entrance = { x: p.x - d.x * (K.fp[1] / 2 + 1), y: p.y - d.y * (K.fp[1] / 2 + 1) };
   if (!plotOk(S, g, p, Math.max(6, K.fp[1] / 2)) || !landOk(S, g, p, K.fp[1] / 2)) return null;
+  if (!fpClear(S, [fpRect(p.x, p.y, K.fp[0], K.fp[1], p.angle ?? 0, FP_GAP)])) return null; // Ф4
   p.prog = 0; return p;
 }
 function yardSite(S, g, urgent, season) {
@@ -167,7 +168,30 @@ function yardSite(S, g, urgent, season) {
   if (!t || !buildAllowed(S, g, t, season, buildingPhases(t.kind)?.[0][0])) return null;
   const h = houseOf(g, t.hid); if (!h || h.ruined) { g.yardTodo = g.yardTodo.filter(x => x !== t); return null; }
   g.yardTodo = g.yardTodo.filter(x => x !== t);
-  return { ...t, x: h.x, y: h.y, angle: h.angle, footprint: t.kind === 'rebuild' ? { width: HOUSE_KIND[t.hk].fp[0], depth: HOUSE_KIND[t.hk].fp[1] } : h.footprint, prog: 0 };
+  const st = { ...t, x: h.x, y: h.y, angle: h.angle, footprint: t.kind === 'rebuild' ? { width: HOUSE_KIND[t.hk].fp[0], depth: HOUSE_KIND[t.hk].fp[1] } : h.footprint, prog: 0 };
+  // Ф4: a new house goes a few steps aside on its yard, or where the old one stood; a room or an outbuilding that would
+  // run into a neighbour or the water is not built; a house that cannot grow is rebuilt as large as the yard allows
+  const taken = fpTaken(S);
+  if (st.kind === 'rebuild') {
+    const kinds = [st.hk, ...['house', 'hut'].filter(k => HOUSE_KIND[k].fp[1] * HOUSE_KIND[k].fp[0] < HOUSE_KIND[st.hk].fp[1] * HOUSE_KIND[st.hk].fp[0])];
+    for (const hk of kinds) {
+      const p = rebuildPlace(h, hk);
+      for (const at of [p, h]) {
+        const c = { ...st, hk, nx: at.x, ny: at.y, ne: at.entrance, footprint: { width: HOUSE_KIND[hk].fp[0], depth: HOUSE_KIND[hk].fp[1] } };
+        if (hk !== st.hk) Object.assign(c, { hall: false, wood: Math.min(st.wood, HOUSE_KIND[hk].wood), need: HOUSE_KIND[hk].need });
+        if (siteClear(S, g, c, taken)) return c;
+      }
+    }
+    return null;
+  }
+  return siteClear(S, g, st, taken) ? st : null;
+}
+// where a rebuilt house stands: a few steps aside from the old one along the street, reaching back as far as it needs
+function rebuildPlace(h, hk) {
+  const d = backDir(h), gen = (h.gen || 0) + 1, side = { x: -d.y, y: d.x }, k = gen % 2 ? 3 : -3;
+  const back = (HOUSE_KIND[hk].fp[1] - ((h.footprint && h.footprint.depth) || 10)) / 2;
+  let p = shiftPlace(h, side, k); const door = p.entrance; p = shiftPlace(p, d, back); p.entrance = door;
+  return p;
 }
 // wood the yards wait for: an old house to rebuild, or the ruler's hall
 function yardWood(g) { const t = (g.yardTodo || []).find(x => x.urgent || x.hall); return t ? t.wood : 0; }
@@ -197,9 +221,8 @@ function yardFinish(S, g, st) {
   if (st.kind === 'rebuild') {
     const old = h.kind, oldBuilt = h.built, gen = (h.gen || 0) + 1, d = backDir(h);
     // the new house stands a few steps aside from the old one, along the street, and reaches back as far as it needs
-    const side = { x: -d.y, y: d.x }, k = gen % 2 ? 3 : -3, back = (HOUSE_KIND[st.hk].fp[1] - ((h.footprint && h.footprint.depth) || 10)) / 2;
-    let p = shiftPlace(h, side, k); const door = p.entrance; p = shiftPlace(p, d, back); p.entrance = door;
-    if (!landOk(S, g, p, HOUSE_KIND[st.hk].fp[1] / 2, h)) p = h;
+    let p = st.nx !== undefined ? { x: st.nx, y: st.ny, entrance: st.ne } : rebuildPlace(h, st.hk); // Ф4: chosen when the work began
+    if (st.nx === undefined && !landOk(S, g, p, HOUSE_KIND[st.hk].fp[1] / 2, h)) p = h;
     Object.assign(h, { x: p.x, y: p.y, entrance: p.entrance || h.entrance, kind: st.hk, built: S.tick, gen, mends: 0, ext: 0, rot: 0, rotted: false, prevBuilt: oldBuilt, by: ow ? ow.id : h.by, byName: ow ? ow.name : h.byName });
     if (st.hk !== 'house') delete h.earth;
     setFootprint(h, st.hk, 0); h.due = h.built + Math.round(houseLife(h) * 360);
