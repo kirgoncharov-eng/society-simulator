@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { join, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const parts = dir => readdirSync(join(root, dir)).filter(f => f.endsWith('.js')).sort().map(f => readFileSync(join(root, dir, f), 'utf8').replace(/\n$/, '')).join('\n');
 const assetTypes = new Map([
@@ -60,6 +61,53 @@ const ui = '{\n' + parts('src/ui') + '\n}\n';
 const atlas = readFileSync(join(root, 'src/ui/atlas-data.json'), 'utf8').trim();
 let html = readFileSync(join(root, 'src/index.template.html'), 'utf8');
 if (!html.includes('/*SIM*/') || !html.includes('/*UI*/')) throw new Error('template placeholders missing');
+
+// Use the same ES modules the UI imports, bundled once into a local JS Blob.
+// No change to the renderer or its dynamic import calls; browsers compile 3D
+// only on first use. Unlike file:// imports, this works in a one-file release.
+const oldImportMap = /<script type="importmap">\s*([\s\S]*?)\s*<\/script>/;
+const oldThree = html.match(oldImportMap);
+if (!oldThree) throw new Error('three.js import map not found');
+const imports = JSON.parse(oldThree[1]).imports;
+if (JSON.stringify(Object.keys(imports).sort()) !== JSON.stringify(['three', 'three/addons/']) ||
+    imports.three !== 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js')
+  throw new Error('Update the vendored three.js and the offline import map together');
+const threeArchive = readFileSync(join(root, 'src/vendor/three-r170.bundle.mjs.gz'));
+const threeBundle = gunzipSync(threeArchive);
+const threeLicense = readFileSync(join(root, 'src/vendor/THREE-LICENSE.txt'), 'utf8');
+if (threeLicense.includes('-->')) throw new Error('Unexpected HTML delimiter in three.js license');
+const threeImports = [
+  'three',
+  'three/addons/controls/OrbitControls.js',
+  'three/addons/loaders/GLTFLoader.js',
+  'three/addons/environments/RoomEnvironment.js',
+];
+// A tiny lazy facade keeps the one-file download small and maps every alias to
+// one module instance. Decompression and module parsing start on the first
+// dynamic import, not at HTML load. No library, worker, or network is needed.
+const threeNames = Object.keys(await import('data:text/javascript;base64,' + threeBundle.toString('base64')));
+if (threeNames.some(name => !/^[A-Za-z_$][A-Za-z_0-9$]*$/.test(name) || name === 'default'))
+  throw new Error('Update the offline three.js facade for the new exports');
+const threePayload = threeArchive.toString('base64');
+const threeFacade = `const packed = document.getElementById('three-source').textContent.trim();
+const bytes = Uint8Array.from(atob(packed), char => char.charCodeAt(0));
+const uncompressed = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).blob();
+const codeURL = URL.createObjectURL(new Blob([uncompressed], { type: 'text/javascript' }));
+const lib = await import(codeURL).finally(() => URL.revokeObjectURL(codeURL));
+export const ${threeNames.map(name => name + '=lib[' + JSON.stringify(name) + ']').join(',')};`;
+html = html.replace(oldImportMap, () => `<!--
+${threeLicense} -->
+<script type="text/plain" id="three-source">${threePayload}</script>
+<script>
+(() => {
+  const module = URL.createObjectURL(new Blob([${JSON.stringify(threeFacade)}], { type: 'text/javascript' }));
+  const map = document.createElement('script');
+  map.type = 'importmap';
+  map.textContent = JSON.stringify({ imports: Object.fromEntries(${JSON.stringify(threeImports)}.map(key => [key, module])) });
+  document.currentScript.after(map);
+})();
+</script>`);
+
 const assetReader = `const readEmbeddedAsset = (() => {
   let assets;
   return name => {
