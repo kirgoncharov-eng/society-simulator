@@ -87,10 +87,21 @@ document.querySelectorAll('.ptabs [data-p]').forEach(b => b.addEventListener('cl
 $('cardx').addEventListener('click', () => { sel = followVillage = directed = null; follow = false; $('card').innerHTML = EMPTY; });
 $('card').addEventListener('click', e => {
   if (!e.target.closest('#cfollow')) return;
-  follow = !follow;
-  if (!follow) { vt.z = 1; directed = null; }
-  else considerDirection(projection?.events.find(e => watchedEvent(e, watchTarget())));
-  card();
+  if (follow) {
+    follow = false;
+    directed = null;
+    card();
+  } else if (followVillage != null && S._g.has(followVillage)) {
+    if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
+    follow = true;
+    considerDirection(projection?.events.find(ev => watchedEvent(ev, watchTarget())));
+    card();
+  } else if (sel && typeof startPersonFollow === 'function') {
+    startPersonFollow(sel);
+  } else {
+    follow = true;
+    card();
+  }
 });
 $('ticker').addEventListener('click', () => { const ev = visibleEvent(+$('ticker').dataset.event); if (ev) focus(ev, true); });
 for (const [id, all, mine] of [['lf1', false, false], ['lf2', true, false], ['lf3', false, true]]) {
@@ -119,7 +130,7 @@ $('log').addEventListener('click', e => {
 let mapDrag;
 const zoom = $('camZoom');
 function zoomCamera(value) {
-  follow = false;
+  if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
   const fraction = Math.max(0, Math.min(100, value)) / 100;
   if (!fraction) { islandCamera(); return; }
   zoom.value = Math.round(fraction * 100);
@@ -149,6 +160,7 @@ cv.addEventListener('pointermove', e => {
   const dx = e.clientX - mapDrag.x, dy = e.clientY - mapDrag.y;
   if (Math.hypot(dx, dy) < 5 && !mapDrag.moved) return;
   mapDrag.moved = true; follow = false;
+  if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
   if (typeof hideWayTip === 'function') hideWayTip(true);
   const scale = cv.width / Math.max(1, cv.clientWidth) / T.k, half = 500 / vt.z;
   vt.x = Math.max(half, Math.min(1000 - half, mapDrag.vx - dx * scale));

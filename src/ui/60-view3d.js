@@ -195,7 +195,10 @@ function init3D() {
   V3.ctl = new T.OrbitControls(V3.cam, V3.ren.domElement);
   V3.ctl.target.set(500, 0, 520); V3.ctl.enableDamping = true; V3.ctl.dampingFactor = 0.08;
   V3.ctl.maxPolarAngle = 1.34; V3.ctl.minDistance = 95; V3.ctl.maxDistance = 3200; V3.ctl.update();
-  V3.ctl.addEventListener('start', () => { follow = false; V3.fly = null; });
+  V3.ctl.addEventListener('start', () => {
+    if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
+    if (V3.dragging) { follow = false; V3.fly = null; }
+  });
   V3.ctl.addEventListener('end', syncCameraZoom);
 
   // Three-point warm natural lighting rig with camera-tracked soft shadows
@@ -326,7 +329,10 @@ function init3D() {
   V3.atmoKey = '';
   V3.ray = new T.Raycaster(); V3.ptr = new T.Vector2();
   let down = null;
-  V3.ren.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  V3.dragging = false;
+  V3.ren.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; V3.dragging = true; });
+  window.addEventListener('pointerup', () => { V3.dragging = false; });
+  window.addEventListener('pointercancel', () => { V3.dragging = false; });
   V3.ren.domElement.addEventListener('pointermove', e => { if (typeof handle3DWayHover === 'function') handle3DWayHover(e); });
   V3.ren.domElement.addEventListener('pointerleave', () => { if (typeof scheduleHideWayTip === 'function') scheduleHideWayTip(); });
   V3.ren.domElement.addEventListener('pointerup', e => {
@@ -368,6 +374,7 @@ function fly3D(x, z, now, distance = 420, overview = false) {
   }
 }
 function islandCamera(now) {
+  if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
   follow = false;
   vt = { x: 500, y: 500, z: 1 };
   if (now || reduce) view = { ...vt };
@@ -893,9 +900,13 @@ function render3D(now) {
   for (const [m, k] of [[V3.bucket, bk], [V3.cargoW, cw], [V3.cargoS, cs], [V3.cargoF, cf], [V3.smoke, sm], [V3.deer, dr], [V3.deerH, dr]]) {
     const cnt = Math.min(k, m.instanceMatrix.count); m.count = cnt; m.visible = cnt > 0; if (cnt > 0) m.instanceMatrix.needsUpdate = true;
   }
-  const tracked = followedPlace();
-  if (tracked && !directedCamera()) V3.fly = { x: tracked.x, z: tracked.y };
-  if (V3.fly) {
+  const orbiting = typeof stepVillageOrbit3D === 'function' && stepVillageOrbit3D(now);
+  const tracked = !orbiting ? followedPlace() : null;
+  if (tracked && !directedCamera()) {
+    if (V3.fly && V3.fly.distance !== undefined) { V3.fly.x = tracked.x; V3.fly.z = tracked.y; }
+    else V3.fly = { x: tracked.x, z: tracked.y };
+  }
+  if (!orbiting && V3.fly) {
     const { x, z, distance, overview } = V3.fly, tg = V3.ctl.target, pos = V3.cam.position;
     const dx = x - tg.x, dz = z - tg.z, dy = -tg.y, f0 = reduce ? 1 : 0.10;
     const current = pos.distanceTo(tg), range = distance ?? current;
@@ -927,18 +938,22 @@ function render3D(now) {
 }
 function labels3D(W0) {
   const el = $('v3lab'), w = plate.clientWidth, h = plate.clientHeight, v = new THREE.Vector3(), out = [], placed3D = [];
-  const put = (x, y, z, html, cls, bw = 80, bh = 24) => {
+  const hit3D = (x1, y1, x2, y2, pad = 4) => placed3D.some(p => x1 - pad < p.x2 && x2 + pad > p.x1 && y1 - pad < p.y2 && y2 + pad > p.y1);
+  const put = (x, y, z, html, cls, bw = 80, bh = 24, force = false) => {
     v.set(x, y, z).project(V3.cam);
     if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return;
     const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
-    placed3D.push({ x1: sx - bw * 0.5, y1: sy - bh, x2: sx + bw * 0.5, y2: sy + 4 });
+    const x1 = sx - bw * 0.5, y1 = sy - bh, x2 = sx + bw * 0.5, y2 = sy + 4;
+    if (!force && hit3D(x1, y1, x2, y2, 3)) return;
+    placed3D.push({ x1, y1, x2, y2 });
     out.push(`<span class="${cls}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${html}</span>`);
   };
+  if (typeof appendPersonLabels3D === 'function') appendPersonLabels3D(W0, w, h, placed3D, out, hit3D);
   if (!V3.sc || performance.now() - V3.scAt > 2000) { V3.sc = stateCenters(W0); V3.scAt = performance.now(); }
   const landing = firstLanding(W0);
-  if (landing) put(landing.x1, Math.max(0, gh(landing.x1, landing.y1)) + 22, landing.y1, LANDING_LABEL, 'l3landing', 110, 26);
+  if (landing) put(landing.x1, Math.max(0, gh(landing.x1, landing.y1)) + 22, landing.y1, LANDING_LABEL, 'l3landing', 110, 26, true);
   for (const item of F) put(item.x, gh(item.x, item.y) + 32, item.y,
-    `<i style="color:${typeColor(item.type, 1, item.hue)}">●</i>`, 'l3', 18, 18);
+    `<i style="color:${typeColor(item.type, 1, item.hue)}">●</i>`, 'l3', 18, 18, true);
   for (const c of V3.sc) put(c.x, gh(c.x, c.y) + 30, c.y, esc(c.st.name), 'l3s', Math.max(80, c.st.name.length * 10), 26);
   for (const g of W0.groups.filter(g => g.home && (g.members.length >= 4 || g.sick > 0)).sort((a, b) => (b.sick > 0) - (a.sick > 0) || b.members.length - a.members.length).slice(0, 9)) {
     const r = RC.get(g.id); put(g.home.x, gh(g.home.x, g.home.y) + 26, g.home.y, `${esc(g.name)}${g.sick > 0 ? '<small class="sick">мор</small>' : r && g.members.length >= 5 ? `<small>${esc(SHORT[r.type] || '')}</small>` : ''}`, 'l3', Math.max(70, g.name.length * 8), 32);

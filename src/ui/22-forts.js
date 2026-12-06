@@ -20,6 +20,7 @@ if (typeof EVENT_ICON_RULES !== 'undefined') EVENT_ICON_RULES.push(fortEventMatc
 
 // Smooth map navigation for any [data-goto="x,y"] button across cards and village history
 function gotoMapPoint(x, y, zoom2d = 2.6, dist3d = 260) {
+  if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
   follow = false; followVillage = directed = null;
   vt = { x, y, z: zoom2d };
   if (!V3.on) $('camZoom').value = Math.round(100 * Math.log(zoom2d) / Math.log(5));
