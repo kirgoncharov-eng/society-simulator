@@ -2,6 +2,7 @@
 // Usage: node tools/smoke.mjs [worlds=3] [years=40]
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { checkPhysical } from './physical-check.mjs';
 const require = createRequire(import.meta.url);
 const SIM = require('../dist/sim.cjs');
 
@@ -155,6 +156,7 @@ const bad = (seed, msg) => { fail++; console.error(`FAIL seed ${seed}: ${msg}`);
 for (let i = 0; i < W; i++) {
   const seed = 5000 + i * 7919, S = SIM.newWorld(seed, {}), t0 = Date.now();
   let wet = 0, samples = 0, stepMs = 0, personDays = 0;
+  const reported = new Set(), previousFailures = fail;
   try {
     for (let start = 0; start < 360 * Y; start += 90) {
       const end = Math.min(start + 90, 360 * Y), ts = performance.now();
@@ -168,6 +170,12 @@ for (let i = 0; i < W; i++) {
         const c = Math.floor(a.y / 20) * 50 + Math.floor(a.x / 20), t = S.ter[c];
         if (t === 's' || (t === 'w' && !S.bridge[c] && !S.ford[c] && !S.frozen)) wet++;
       }
+      checkPhysical(SIM, S, (id, message) => {
+        if (reported.has(id)) return;
+        reported.add(id);
+        const year = Math.floor(S.tick / 360), day = S.tick % 360;
+        bad(seed, `год ${year}, день ${day}, ${message}`);
+      });
       const blockStart = performance.now();
       for (let d = start + 1; d < end; d++) {
         personDays += S.agents.length;
@@ -183,7 +191,7 @@ for (let i = 0; i < W; i++) {
   const snap = SIM.serialize(S), R = SIM.restore(snap); for (let d = 0; d < 360; d++) SIM.step(R);
   totalStepMs += stepMs;
   totalPersonDays += personDays;
-  console.log(`ok seed ${seed}: ${Y} years, population ${pop}, groups ${S.groups.length}, ${Date.now() - t0} ms, ${microsPerPersonDay(stepMs, personDays)} мкс/человеко-день`);
+  console.log(`${fail === previousFailures ? 'ok' : 'failed'} seed ${seed}: ${Y} years, population ${pop}, groups ${S.groups.length}, ${Date.now() - t0} ms, ${microsPerPersonDay(stepMs, personDays)} мкс/человеко-день`);
 }
 if (fail) { console.error(`${fail} failure(s)`); process.exit(1); }
 console.log(`simulation: ${microsPerPersonDay(totalStepMs, totalPersonDays)} мкс/человеко-день (${totalPersonDays} человеко-дней)`);
