@@ -26,6 +26,10 @@ SIM.serialize(S) / SIM.restore(obj) // сохранение
 SIM.date(S), SIM.key(a,b), SIM.gini(arr), SIM.regime(S,g), SIM.landTop(S), SIM.popOf(S), SIM.kin(S,a,b), SIM.kidsOf(S,a), SIM.groupName(S,g)
 ```
 
+Папка `src/assets/` входит в `dist/index.html` как JSON со значениями data URI. Ключ совпадает с путём относительно этой папки, например `models/hut.glb`. Имена проверяются по строкам таблицы ассетов в `THIRD_PARTY.md`. Сборка принимает `.glb`, `.png`, `.jpg` и `.webp`, а суммарный размер исходных GLB ограничен 5 000 000 байт. Без папки или файлов страница получает пустой словарь. В `dist/sim.cjs` словаря нет.
+
+UI вызывает `readEmbeddedAsset('models/hut.glb')`. Функция синхронно возвращает `ArrayBuffer` с байтами файла или `null`, если имени нет. Для GLB передай буфер в `GLTFLoader.parse(buffer, '', onLoad, onError)`. Тот же вызов работает в опубликованной странице и с диска.
+
 В Node аудит, атлас и проверка летописи распределяют острова по доступным ядрам и выводят результаты в порядке сидов. `SOCIETY_WORKERS=1` запускает последовательный прогон. Положительное целое число ограничивает число потоков.
 
 ## Время

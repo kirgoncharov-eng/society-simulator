@@ -1111,6 +1111,16 @@ body.exp .solo,body.atl .solo{display:none !important}
   </div>
 </div></section>
 
+<script type="application/json" id="sim-assets">{}</script>
+<script>const readEmbeddedAsset = (() => {
+  let assets;
+  return name => {
+    assets ??= JSON.parse(document.getElementById('sim-assets').textContent);
+    if (!Object.hasOwn(assets, name)) return null;
+    const url = assets[name];
+    return Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), character => character.charCodeAt(0)).buffer;
+  };
+})();</script>
 <script id="sim-source">
 const SIM = (() => {
 const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан','ис','ор','ну','са','вел','ин','то','ри','ла','мэ','зор','ан','ви','лей','дар','ми','ту','ре','ол','фа','ям','бо','се','ха','ют'];
@@ -15012,12 +15022,12 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo) {
       darkTimber: col(dark ? 0x5a4635 : 0x68523f),     // копчёный сруб (кузня, мастерская)
       daubWall: col(dark ? 0xc2af8a : 0xd0be9a),       // глина-мазанка
       daubRoof: col(dark ? 0xb59b5c : 0xc6ac6a),       // солома на мазанке
-      thatch: col(dark ? 0xcab068 : 0xd9bf76),         // солома (бедный двор)
-      thatchOld: col(dark ? 0xa69466 : 0xb6a474),      // потемневшая солома
-      shingle: col(dark ? 0x95836a : 0xa59277),        // дранка (средний двор)
-      shingleWarm: col(dark ? 0x8a7558 : 0x9b8464),    // тёплая дранка
-      tesRoof: col(dark ? 0x6b523b : 0x7a5f46),        // тёс (богатый двор / зал / храм)
-      tesDark: col(dark ? 0x564435 : 0x64503f),        // смолёный тёс (кузня / замок / башня)
+      thatch: col(dark ? 0xcfb466 : 0xdec474),         // свежая солома
+      thatchOld: col(dark ? 0x8b7a52 : 0x9b895f),      // старая потемневшая солома
+      shingle: col(dark ? 0x8b7b64 : 0x9b8a72),        // выветренная дранка
+      shingleWarm: col(dark ? 0xa3855d : 0xb39368),    // свежая дранка
+      tesRoof: col(dark ? 0x74583e : 0x846548),        // свежий тёс
+      tesDark: col(dark ? 0x524133 : 0x604c3c),        // старый/смолёный тёс (кузня / замок / башня)
       storeWall: col(dark ? 0x9c7b52 : 0xad895d),
       storeRoof: col(dark ? 0x6b543b : 0x7d6346),
       barnWall: col(dark ? 0x7e6447 : 0x8f7354),
@@ -15222,59 +15232,70 @@ function villageMedianWealth(g, W0) {
   return ws[ws.length >> 1] || 4;
 }
 function houseMat3D(hh, g, W0, P, medW = 4) {
-  const owner = hh && hh.owner && W0 && W0._a ? W0._a.get(hh.owner) : null;
-  const wealth = owner ? (owner.wealth || 0) : 2.0;
-  const isLeader = !!(owner && (owner.role === 'leader' || owner.role === 'lt'));
-  const hasFullYard = !!(hh && hh.out && hh.out.store && hh.out.barn);
-  const hasBrew = !!(hh && hh.out && hh.out.brew);
-  const ageYears = Math.max(0, ((W0 ? W0.tick : 0) - (hh && hh.built || 0)) / 360);
-  const weatherK = Math.min(0.38, ageYears / 45 * 0.38);
+  const tick = W0 ? W0.tick : 0;
+  const wallAgeYears = Math.max(0, (tick - (hh && hh.built || 0)) / 360);
+  const wallWeatherK = Math.min(0.38, wallAgeYears / 45 * 0.38);
+  // Roof weathering uses h.roofT (when the roof was last laid): fresh thatch is bright straw, old thatch darkens
+  const roofSince = hh && hh.roofT !== undefined ? hh.roofT : (hh && hh.built || 0);
+  const roofAgeYears = Math.max(0, (tick - roofSince) / 360);
+  const roofAgeK = Math.min(1, roofAgeYears / 28);
   const hHash = Math.abs(Math.round((hh?.x || 0) * 13 + (hh?.y || 0) * 31)) % 7;
-  const dl = (hHash - 3) * 0.015;
+  const dl = (hHash - 3) * 0.014;
   const season = W0 ? SIM.seasonOf(W0.tick, W0.climate) : 2;
   const winter = season === 0;
 
-  // Support explicit engine roof field once added (hh.roof: turf/thatch/shingle/tes), otherwise thatch by default
+  // Ж2: read roof material directly from engine data (h.roof: turf | thatch | shingle | plank); fall back to formula only if absent
   let roofKind = hh && hh.roof ? String(hh.roof) : null;
   if (!roofKind) {
+    const owner = hh && hh.owner && W0 && W0._a ? W0._a.get(hh.owner) : null;
+    const wealth = owner ? (owner.wealth || 0) : 2.0;
+    const isLeader = !!(owner && (owner.role === 'leader' || owner.role === 'lt'));
+    const hasFullYard = !!(hh && hh.out && hh.out.store && hh.out.barn);
+    const hasBrew = !!(hh && hh.out && hh.out.brew);
     if (hh.kind === 'hut') roofKind = 'turf';
     else if (hh.earth) roofKind = 'thatch';
-    else if (hh.kind === 'hall') roofKind = 'tes';
+    else if (hh.kind === 'hall') roofKind = 'plank';
     else if (hh.kind === 'long') {
-      roofKind = (isLeader || wealth >= Math.max(28, medW * 2.4)) ? 'tes' : ((hh.ext || 0) > 0 || wealth >= Math.max(14, medW * 1.45)) ? 'shingle' : 'thatch';
+      roofKind = (isLeader || wealth >= Math.max(28, medW * 2.4)) ? 'plank' : ((hh.ext || 0) > 0 || wealth >= Math.max(14, medW * 1.45)) ? 'shingle' : 'thatch';
     } else {
-      // Ordinary peasant houses: straw thatch (солома) by default (~75%), shingle (дранка) for wealthy, tes (тёс) for elite/leaders
       const richCut = Math.max(16.0, medW * 1.6);
       const eliteCut = Math.max(34.0, medW * 2.8);
-      if (isLeader || hasBrew || wealth >= eliteCut) roofKind = 'tes';
+      if (isLeader || hasBrew || wealth >= eliteCut) roofKind = 'plank';
       else if (wealth >= richCut || hasFullYard) roofKind = 'shingle';
       else roofKind = 'thatch';
     }
   }
 
-  let wallCol, roofCol, roofType = 'thatch'; // 'thatch' | 'shingle' | 'turf'
-  if (roofKind === 'turf' || hh.kind === 'hut') {
-    wallCol = P.hutWall.clone();
+  // Walls strictly follow house structure (log / daub / dugout / longhouse / hall) regardless of temporary roof cover
+  const isPlank = roofKind === 'plank' || roofKind === 'tes' || roofKind === 'boards';
+  const isShingle = roofKind === 'shingle' || roofKind === 'shakes';
+  let wallCol;
+  if (hh.kind === 'hut') wallCol = P.hutWall.clone();
+  else if (hh.earth) wallCol = P.daubWall.clone();
+  else if (hh.kind === 'hall') wallCol = P.hallWall.clone();
+  else if (hh.kind === 'long') wallCol = P.longWall.clone();
+  else wallCol = (isPlank || isShingle ? P.midWall : P.logWall).clone();
+
+  let roofCol, roofType = 'thatch'; // 'thatch' | 'shingle' | 'turf'
+  if (roofKind === 'turf') {
     roofCol = P.hutRoof.clone();
+    if (roofAgeK > 0.05) roofCol.lerp(P.earth, roofAgeK * 0.22);
     if (winter) roofCol.lerp(new THREE.Color(0x9ca5a4), 0.45);
     roofType = 'turf';
-  } else if (roofKind === 'tes' || roofKind === 'boards' || roofKind === 'plank') {
-    wallCol = (hh.kind === 'hall' ? P.hallWall : hh.kind === 'long' ? P.longWall : P.midWall).clone();
-    roofCol = P.tesRoof.clone();
+  } else if (isPlank) {
+    roofCol = P.tesRoof.clone().lerp(P.tesDark, roofAgeK * 0.55);
     roofType = 'shingle';
-  } else if (roofKind === 'shingle' || roofKind === 'shakes') {
-    wallCol = (hh.kind === 'long' ? P.longWall : P.midWall).clone();
-    roofCol = P.shingle.clone().lerp(P.shingleWarm, weatherK * 0.55);
+  } else if (isShingle) {
+    roofCol = P.shingleWarm.clone().lerp(P.shingle, roofAgeK * 0.80);
     roofType = 'shingle';
   } else {
-    // Straw thatch (солома) — warm golden oat straw, gently weathering with age
-    wallCol = (hh.earth ? P.daubWall : P.logWall).clone();
-    roofCol = (hh.earth ? P.daubRoof : P.thatch).clone().lerp(P.thatchOld, weatherK);
+    // Straw thatch (солома): bright golden when fresh, visibly darkened over ~28 years since h.roofT
+    roofCol = (hh.earth ? P.daubRoof : P.thatch).clone().lerp(P.thatchOld, roofAgeK * 0.85);
     roofType = 'thatch';
   }
-  if (weatherK > 0.05 && hh.kind !== 'hut') wallCol.lerp(P.rot, weatherK * 0.24);
+  if (wallWeatherK > 0.05 && hh.kind !== 'hut') wallCol.lerp(P.rot, wallWeatherK * 0.24);
   wallCol.offsetHSL(0, 0, dl);
-  roofCol.offsetHSL(0, 0, dl * 0.85);
+  roofCol.offsetHSL(0, 0, dl * 0.8);
   return { wallCol, roofCol, roofType };
 }
 
@@ -22057,6 +22078,17 @@ function yardHouse(v) {
   const builtYr = y.built !== undefined ? `, с г.${Math.floor(y.built / 360)}` : '';
   const byTxt = y.builder ? `; поставил ${esc(y.builder)}` : '';
   out.push(`${genNum === 1 ? 'Первый дом на дворе' : `${genNum}-й дом на этом дворе`}${builtYr}${byTxt}`);
+  if (y.roof && y.roof.word) {
+    const r = y.roof, hist = r.history || [], last = hist[hist.length - 1];
+    const sinceYr = r.since !== undefined ? `с г.${Math.floor(r.since / 360)}` : '';
+    const why = last && last.whyWord ? last.whyWord : '';
+    const tail = [sinceYr, why].filter(Boolean).join(' — ');
+    out.push(`Крыша: ${esc(r.word)}${tail ? ` (${esc(tail)})` : ''}`);
+    if (hist.length > 1) {
+      const steps = hist.map(h => `г.${Math.floor(h.t / 360)} ${esc(h.atWord || 'крыша')} — ${esc(h.word)}${h.whyWord ? ` (${esc(h.whyWord)})` : ''}`);
+      out.push(`История крыши: ${steps.join('; ')}`);
+    }
+  }
   if (y.rot) out.push('<b style="color:var(--red)">Дом прогнил</b> — пора на перестройку');
   else if (y.worn) out.push('Дом обветшал — скоро понадобится починка');
   if (y.ext) out.push(`Пристроено: ${y.ext} ${y.ext === 1 ? 'прируб' : 'прируба'}`);
