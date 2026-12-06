@@ -200,6 +200,6 @@ document.addEventListener('change', ev => {
 document.addEventListener('click', ev => {
   const b = ev.target.closest && ev.target.closest('[data-place]'); if (!b) return;
   const p = (S.places || []).find(x => x.id === +b.dataset.place); if (!p) return;
-  vt = { x: p.x, y: p.y, z: 2.6 }; if (typeof fly3D === 'function' && V3.on) fly3D(p.x, p.y);
-  plate.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+  if (typeof gotoMapPoint === 'function') gotoMapPoint(p.x, p.y, 2.6, 260);
+  else { vt = { x: p.x, y: p.y, z: 2.6 }; if (typeof fly3D === 'function' && V3.on) fly3D(p.x, p.y); }
 });

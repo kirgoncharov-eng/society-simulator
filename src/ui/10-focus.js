@@ -46,13 +46,12 @@ function focus(e, pause, causeRoot) {
   box.hidden = false;
   $('go').onclick = () => { closeFocus(); if (!playing) { playing = true; syncPlay(); } };
   for (const button of box.querySelectorAll('[data-event-person]')) button.onclick = () => {
-    sel = +button.dataset.eventPerson;
-    followVillage = directed = null;
-    closeFocus();
-    follow = true;
-    playing = true;
-    syncPlay();
-    card();
+    const pid = +button.dataset.eventPerson;
+    focusEv = null;
+    $('focus').hidden = true;
+    lastStop = performance.now();
+    if (typeof startPersonFollow === 'function') startPersonFollow(pid);
+    else { sel = pid; followVillage = directed = null; follow = true; card(); }
   };
   for (const details of box.querySelectorAll('[data-event-fate]')) details.addEventListener('toggle', () => {
     if (!details.open || details.lastElementChild.hasChildNodes()) return;

@@ -153,6 +153,14 @@ body.flat #cv:active{cursor:grabbing}
 .v3lab .l3way-robber{font:600 11.5px/1.15 Inter,system-ui,sans-serif;color:#ff7e72}
 :root[data-theme=light] .v3lab .l3way-robber{color:#b5231b}
 .v3lab .l3way svg{width:11px;height:11px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.6}
+.v3lab .l3person{font:500 10.5px/1.15 Inter,system-ui,sans-serif;color:rgba(240,234,222,.88);padding:1px 4px;border-radius:5px}
+:root[data-theme=light] .v3lab .l3person{color:rgba(30,34,32,.9)}
+.v3lab .l3person.is-sel{font:600 11.5px/1.2 Inter,system-ui,sans-serif;color:#f8eed8;background:rgba(13,20,30,.92);border:1px solid var(--brass-line-hi);padding:2px 8px;border-radius:8px;text-shadow:none;z-index:3}
+:root[data-theme=light] .v3lab .l3person.is-sel{color:#241e16;background:rgba(250,245,235,.95)}
+.orbit-badge{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);z-index:8;display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--card-bg);border:1px solid var(--brass-line-hi);color:var(--ink);font:500 12.5px/1.2 Inter,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.35);backdrop-filter:blur(8px)}
+.orbit-badge[hidden]{display:none}
+.orbit-badge button{background:none;border:0;color:var(--muted);font-size:15px;line-height:1;padding:0 2px;cursor:pointer}
+.orbit-badge button:hover{color:var(--ink)}
 .v3msg{position:absolute;left:50%;top:16px;transform:translateX(-50%);z-index:4;margin:0;background:var(--card-bg);border:1px solid var(--brass-line);padding:7px 14px;border-radius:10px;font-size:13px;max-width:calc(100% - 24px);box-shadow:var(--shadow)}
 .v3msg[hidden]{display:none}
 
@@ -13939,13 +13947,12 @@ function focus(e, pause, causeRoot) {
   box.hidden = false;
   $('go').onclick = () => { closeFocus(); if (!playing) { playing = true; syncPlay(); } };
   for (const button of box.querySelectorAll('[data-event-person]')) button.onclick = () => {
-    sel = +button.dataset.eventPerson;
-    followVillage = directed = null;
-    closeFocus();
-    follow = true;
-    playing = true;
-    syncPlay();
-    card();
+    const pid = +button.dataset.eventPerson;
+    focusEv = null;
+    $('focus').hidden = true;
+    lastStop = performance.now();
+    if (typeof startPersonFollow === 'function') startPersonFollow(pid);
+    else { sel = pid; followVillage = directed = null; follow = true; card(); }
   };
   for (const details of box.querySelectorAll('[data-event-fate]')) details.addEventListener('toggle', () => {
     if (!details.open || details.lastElementChild.hasChildNodes()) return;
@@ -15626,7 +15633,11 @@ function draw(now) {
   const detailed = effectiveMode !== 'centuries', people = detailed ? S.agents : [];
   const t = reduce ? 0 : now, L = reduce ? 1 : 0.12;
   const tracked = followedPlace();
-  if (tracked && !directedCamera()) { vt.x = tracked.x; vt.y = tracked.y; vt.z = Math.max(vt.z, 2.2); }
+  if (typeof stepVillageOrbit2D === 'function' && stepVillageOrbit2D(now)) {
+    // smooth orbit drives vt.x/vt.y
+  } else if (tracked && !directedCamera()) {
+    vt.x = tracked.x; vt.y = tracked.y;
+  }
   view.z += (vt.z - view.z) * L; view.x += (vt.x - view.x) * L; view.y += (vt.y - view.y) * L;
   const half = 500 / view.z; view.x = Math.max(half, Math.min(1000 - half, view.x)); view.y = Math.max(half, Math.min(1000 - half, view.y));
   const k = s * view.z, ox = W / 2 - view.x * k, oy = H / 2 - view.y * k; T = { k, ox, oy };
@@ -15885,6 +15896,7 @@ function draw(now) {
     ctx.fillStyle = hueC(c.st.hue, 1, C.dark ? 14 : -22); ctx.fillText(c.st.name, sx, sy);
   }
   drawVillageBanners(ctx, S, { W, H, k, ox, oy, dpr, lod, fgs, selA, placed, hitPlaced });
+  if (typeof drawPersonLabels2D === 'function') drawPersonLabels2D(ctx, S, { W, H, k, ox, oy, dpr, people, placed, hitPlaced });
   if (typeof drawWayLabels2D === 'function') drawWayLabels2D(ctx, S, { W, H, k, ox, oy, dpr, lod, placed, hitPlaced });
   if (mapLens === 'water') drawWaterLensLabels(ctx, S, { W, H, k, ox, oy, dpr, lod, placed, hitPlaced });
   else if (mapLens === 'trade' && lod >= 2) drawTradeLensLabels(ctx, S, { W, H, k, ox, oy, dpr, people, placed, hitPlaced });
@@ -17376,6 +17388,7 @@ if (typeof EVENT_ICON_RULES !== 'undefined') EVENT_ICON_RULES.push(fortEventMatc
 
 // Smooth map navigation for any [data-goto="x,y"] button across cards and village history
 function gotoMapPoint(x, y, zoom2d = 2.6, dist3d = 260) {
+  if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
   follow = false; followVillage = directed = null;
   vt = { x, y, z: zoom2d };
   if (!V3.on) $('camZoom').value = Math.round(100 * Math.log(zoom2d) / Math.log(5));
@@ -20165,6 +20178,281 @@ function seaFishCardTxt(a) {
   const btn = pos ? ` <button type="button" class="evlink" data-goto="${pos.x.toFixed(1)},${pos.y.toFixed(1)}">на карте</button>` : '';
   return `<p class="rel">${uiIcon('boat', 'card-ico')}${txt}${btn}.</p>`;
 }
+/* ---------- Package 8: Smooth Follow, Village Orbit & Overlap-Free Labels (Этап 2.2) ---------- */
+// Pure view/camera layer — never mutates S or forces time speed.
+
+let villageOrbit = null;
+
+function villageMainLandmark(g) {
+  if (!g || !g.home) return null;
+  const bs = g.builds || [];
+  const pick = (kind, label) => {
+    const b = bs.find(x => x.kind === kind && x.state !== 'ruin');
+    return b ? { x: b.x, y: b.y, label } : null;
+  };
+  const hall = (g.houses || []).find(h => !h.ruined && h.kind === 'hall');
+  return pick('castle', 'замка')
+    || pick('cloister', 'монастыря')
+    || pick('temple', 'храма')
+    || pick('hillfort', 'городища')
+    || (hall ? { x: hall.x, y: hall.y, label: 'зала вождя' } : null)
+    || pick('shrine', 'святилища')
+    || { x: g.home.x, y: g.home.y, label: 'центра деревни' };
+}
+
+function syncOrbitBadge() {
+  let el = $('orbitBadge');
+  if (!villageOrbit) {
+    if (el) el.hidden = true;
+    return;
+  }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'orbitBadge';
+    el.className = 'orbit-badge';
+    plate.appendChild(el);
+  }
+  el.innerHTML = `${uiIcon('compass', 'card-ico')}<span>Облёт «${esc(villageOrbit.name)}» · у ${esc(villageOrbit.landmarkLabel)}</span><button type="button" id="orbitStop" aria-label="Остановить облёт">×</button>`;
+  el.hidden = false;
+  const stopBtn = $('orbitStop');
+  if (stopBtn) stopBtn.onclick = () => stopVillageOrbit();
+}
+
+function stopVillageOrbit() {
+  if (!villageOrbit) return;
+  villageOrbit = null;
+  syncOrbitBadge();
+}
+
+function startVillageOrbit(gid) {
+  const g = S && S._g && S._g.get(gid);
+  if (!g || !g.home) return;
+  const lm = villageMainLandmark(g) || { x: g.home.x, y: g.home.y, label: 'центра деревни' };
+  follow = false; followVillage = null; directed = null;
+  if (V3 && V3.fly) V3.fly = null;
+  const startAngle = Math.atan2(lm.y - g.home.y, lm.x - g.home.x) + Math.PI * 0.72;
+  const pauseAngle = Math.atan2(g.home.y - lm.y, g.home.x - lm.x);
+  villageOrbit = {
+    gid: g.id, name: g.name,
+    cx: g.home.x, cy: g.home.y,
+    lx: lm.x, ly: lm.y, landmarkLabel: lm.label,
+    angle: startAngle, pauseAngle,
+    pauseUntil: 0, lapPaused: false,
+    lastNow: performance.now()
+  };
+  if (!V3.on) {
+    vt.z = Math.max(vt.z, 2.5);
+    $('camZoom').value = Math.round(100 * Math.log(vt.z) / Math.log(5));
+  }
+  syncOrbitBadge();
+}
+
+function normAngleDiff(a, b) {
+  let d = (a - b) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+function stepVillageOrbit3D(now) {
+  if (!villageOrbit || !V3.on || !V3.ready) return false;
+  const o = villageOrbit;
+  const dt = Math.min(0.1, Math.max(0.004, (now - o.lastNow) / 1000));
+  o.lastNow = now;
+  const pausing = o.pauseUntil > now;
+  if (!pausing && !reduce) {
+    o.angle += dt * 0.19;
+    const diff = Math.abs(normAngleDiff(o.angle, o.pauseAngle));
+    if (diff < 0.08 && !o.lapPaused) {
+      o.pauseUntil = now + 2400;
+      o.lapPaused = true;
+    } else if (diff > 0.6) {
+      o.lapPaused = false;
+    }
+  }
+  // Smoothly pan target slightly toward the main landmark during its spotlight pause
+  const focusK = pausing ? 0.65 : 0.2;
+  const tx = o.cx + (o.lx - o.cx) * focusK;
+  const tz = o.cy + (o.ly - o.cy) * focusK;
+  const ty = Math.max(2, gh(tx, tz) + 7);
+  const rad = 128;
+  const px = tx + Math.cos(o.angle) * rad;
+  const pz = tz + Math.sin(o.angle) * rad;
+  const py = ty + 68;
+  const f = reduce ? 1 : 0.055;
+  V3.ctl.target.x += (tx - V3.ctl.target.x) * f;
+  V3.ctl.target.y += (ty - V3.ctl.target.y) * f;
+  V3.ctl.target.z += (tz - V3.ctl.target.z) * f;
+  V3.cam.position.x += (px - V3.cam.position.x) * f;
+  V3.cam.position.y += (py - V3.cam.position.y) * f;
+  V3.cam.position.z += (pz - V3.cam.position.z) * f;
+  return true;
+}
+
+function stepVillageOrbit2D(now) {
+  if (!villageOrbit || V3.on) return false;
+  const o = villageOrbit;
+  const dt = Math.min(0.1, Math.max(0.004, (now - o.lastNow) / 1000));
+  o.lastNow = now;
+  const pausing = o.pauseUntil > now;
+  if (!pausing && !reduce) {
+    o.angle += dt * 0.22;
+    const diff = Math.abs(normAngleDiff(o.angle, o.pauseAngle));
+    if (diff < 0.1 && !o.lapPaused) {
+      o.pauseUntil = now + 2400;
+      o.lapPaused = true;
+    } else if (diff > 0.6) {
+      o.lapPaused = false;
+    }
+  }
+  if (pausing) {
+    vt.x = o.lx; vt.y = o.ly;
+  } else {
+    vt.x = o.cx + Math.cos(o.angle) * 34;
+    vt.y = o.cy + Math.sin(o.angle) * 26;
+  }
+  return true;
+}
+
+// Smooth person follow: never overrides time speed or user's chosen zoom level
+function startPersonFollow(id) {
+  const a = S && S._a && S._a.get(id);
+  if (!a) return;
+  stopVillageOrbit();
+  sel = id;
+  follow = true;
+  followVillage = null;
+  directed = null;
+  const pos = (typeof D !== 'undefined' && D.get(id)) || a;
+  if (V3.on && V3.ready) {
+    const curDist = V3.cam.position.distanceTo(V3.ctl.target);
+    // Only bring closer if currently at wide island overview; otherwise preserve user's zoom!
+    const targetDist = curDist > 580 ? 280 : curDist;
+    fly3D(pos.x, pos.y, false, targetDist);
+  } else if (vt.z < 1.8) {
+    vt.z = 2.4;
+    $('camZoom').value = Math.round(100 * Math.log(vt.z) / Math.log(5));
+  }
+  considerDirection(projection?.events.find(e => watchedEvent(e, watchTarget())));
+  card();
+}
+
+// Click handler for [data-orbit="gid"] buttons (in village history & person card)
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('[data-orbit]');
+  if (!b) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const vh = $('vhist'); if (vh && b.closest('#vhist')) vh.hidden = true;
+  startVillageOrbit(+b.dataset.orbit);
+});
+
+/* ---------- Overlap-Free Person Name Labels (2D & 3D) ---------- */
+function drawPersonLabels2D(c, W0, { W, H, k, ox, oy, dpr, people, placed, hitPlaced }) {
+  if (!W0 || !people || !people.length) return;
+  const selA = sel && W0._a.get(sel);
+  const showAll = view.z >= 2.2;
+  if (!showAll && !(selA && follow)) return;
+
+  c.save();
+  c.textAlign = 'center';
+  c.lineJoin = 'round';
+
+  // 1. Always render followed / selected person's name first (highest priority, never hidden)
+  if (selA) {
+    const d = D.get(selA.id) || selA;
+    const sx = d.x * k + ox, sy = d.y * k + oy - 12 * dpr;
+    if (sx > 20 * dpr && sx < W - 20 * dpr && sy > 18 * dpr && sy < H - 18 * dpr) {
+      c.font = `600 ${11.5 * dpr}px Inter, system-ui, sans-serif`;
+      const tw = c.measureText(selA.name).width + 12 * dpr, th = 17 * dpr;
+      const x1 = sx - tw / 2, y1 = sy - th, x2 = sx + tw / 2, y2 = sy;
+      placed.push({ x1, y1, x2, y2 });
+      drawPillRect(c, x1, y1, tw, th, 6 * dpr);
+      c.fillStyle = C.dark ? 'rgba(13,20,30,.92)' : 'rgba(250,245,235,.94)';
+      c.fill();
+      c.strokeStyle = C.dark ? '#e4c272' : '#9c6e18';
+      c.lineWidth = 1.2 * dpr; c.stroke();
+      c.fillStyle = C.dark ? '#f8eed8' : '#241e16';
+      c.fillText(selA.name, sx, sy - 4.5 * dpr);
+    }
+  }
+
+  // 2. Nearby villagers' names at close zoom (strictly non-overlapping)
+  if (showAll) {
+    c.font = `500 ${10.5 * dpr}px Inter, system-ui, sans-serif`;
+    const cx = W / 2, cy = H / 2;
+    const cands = [];
+    for (const a of people) {
+      if (a.id === sel) continue;
+      const d = D.get(a.id); if (!d) continue;
+      const sx = d.x * k + ox, sy = d.y * k + oy - 9 * dpr;
+      if (sx < 24 * dpr || sx > W - 24 * dpr || sy < 20 * dpr || sy > H - 20 * dpr) continue;
+      const prio = (a.role === 'leader' ? 0 : a.role === 'lt' ? 1 : 2) * 1e6 + Math.hypot(sx - cx, sy - cy);
+      cands.push({ a, sx, sy, prio });
+    }
+    cands.sort((x, y) => x.prio - y.prio);
+    let count = 0;
+    for (const item of cands) {
+      if (count >= 24) break;
+      const tw = c.measureText(item.a.name).width + 6 * dpr, th = 13 * dpr;
+      const x1 = item.sx - tw / 2, y1 = item.sy - th, x2 = item.sx + tw / 2, y2 = item.sy;
+      if (hitPlaced(x1, y1, x2, y2, 3 * dpr)) continue;
+      placed.push({ x1, y1, x2, y2 });
+      c.strokeStyle = C.plate; c.lineWidth = 3 * dpr;
+      c.strokeText(item.a.name, item.sx, item.sy - 2 * dpr);
+      c.fillStyle = C.dark ? 'rgba(236,228,214,.86)' : 'rgba(34,36,34,.86)';
+      c.fillText(item.a.name, item.sx, item.sy - 2 * dpr);
+      count++;
+    }
+  }
+  c.restore();
+}
+
+function appendPersonLabels3D(W0, w, h, placed3D, out, hit3D) {
+  if (!W0 || effectiveMode === 'centuries') return;
+  const dist = V3.cam.position.distanceTo(V3.ctl.target);
+  const v = new THREE.Vector3();
+  const selA = sel && W0._a.get(sel);
+
+  // 1. Followed / selected person label ALWAYS visible (priority over everything)
+  if (selA) {
+    const d = D.get(selA.id) || selA;
+    const y = Math.max(-0.5, gh(d.x, d.y)) + 11.5;
+    v.set(d.x, y, d.y).project(V3.cam);
+    if (v.z <= 1 && Math.abs(v.x) <= 1.0 && Math.abs(v.y) <= 1.0) {
+      const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
+      const bw = Math.max(46, selA.name.length * 7.5 + 16), bh = 20;
+      placed3D.push({ x1: sx - bw * 0.5, y1: sy - bh, x2: sx + bw * 0.5, y2: sy + 2 });
+      out.push(`<span class="l3person is-sel" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${esc(selA.name)}</span>`);
+    }
+  }
+
+  // 2. Nearby people's names when zoomed in close (non-overlapping)
+  if (dist >= 360) return;
+  const tg = V3.ctl.target;
+  const cands = [];
+  for (const a of W0.agents) {
+    if (a.id === sel) continue;
+    const d = D.get(a.id); if (!d) continue;
+    const dist2 = (d.x - tg.x) * (d.x - tg.x) + (d.y - tg.z) * (d.y - tg.z);
+    if (dist2 > 180 * 180) continue;
+    cands.push({ a, d, dist2 });
+  }
+  cands.sort((x, y) => x.dist2 - y.dist2);
+  let shown = 0;
+  for (const { a, d } of cands) {
+    if (shown >= 16) break;
+    const y = Math.max(-0.5, gh(d.x, d.y)) + 10.5;
+    v.set(d.x, y, d.y).project(V3.cam);
+    if (v.z > 1 || Math.abs(v.x) > 0.96 || Math.abs(v.y) > 0.96) continue;
+    const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
+    const bw = Math.max(38, a.name.length * 6.8 + 8), bh = 16;
+    const x1 = sx - bw * 0.5, y1 = sy - bh, x2 = sx + bw * 0.5, y2 = sy + 2;
+    if (hit3D(x1, y1, x2, y2, 4)) continue;
+    placed3D.push({ x1, y1, x2, y2 });
+    out.push(`<span class="l3person" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${esc(a.name)}</span>`);
+    shown++;
+  }
+}
 /* ---------- river of history ---------- */
 let socHit = [];
 function socDraw(W0, box, c, rcm) {
@@ -20630,7 +20918,7 @@ function card() {
   ${bondsTxt(a)}
   ${a.goals && a.goals.length ? `<div class="rel"><b>Цели и дуги</b>${arcsHtml(a.goals, true)}</div>` : ''}
   ${a.feud && !a.feud.done ? `<p class="rel"><b>Ждёт мести</b> за ${esc(a.feud.rel)} ${esc(a.feud.v)}: ${a.feud.personal ? esc(a.feud.Lname) : `«${esc(a.feud.gname)}»`}.</p>` : ''}
-  <div class="fbtn"><button id="cfollow" aria-pressed="${follow}">${follow ? 'Не следить' : followVillage ? 'Следить за деревней' : 'Следить камерой'}</button>${g && g.home ? `<button data-vh="${g.id}">Как «${esc(g.name)}» стала такой</button>` : ''}</div>
+  <div class="fbtn"><button id="cfollow" aria-pressed="${follow}">${follow ? 'Не следить' : followVillage ? 'Следить за деревней' : 'Следить'}</button>${g && g.home ? `<button data-orbit="${g.id}">Облёт деревни</button><button data-vh="${g.id}">Как «${esc(g.name)}» стала такой</button>` : ''}</div>
   ${a.bio && a.bio.length > 1 ? `<details class="chron1"><summary>Летопись жизни · ${arcOf({ bio: a.bio })}</summary>${storyText({ bio: a.bio }, true)}</details>` : ''}
   ${a.load > 0.3 ? `<p class="rel">${a.haul ? 'Несёт на склад' : 'Набирает груз'}: ${goodsTxt(a.load, a.lk)}.</p>` : ''}
   ${a.car ? `<p class="rel">${a.car.phase === 'go' ? `Везёт ${goodsTxt(a.car.qx, a.car.x)} в «${esc((S._g.get(a.car.to) || {}).name || '?')}»` : `Возвращается домой: везёт ${goodsTxt(a.car.qy, a.car.y)}${a.car.failed ? ' (сделка сорвалась, товар назад)' : ''}`}. Караванов за жизнь: ${a.trades || 0}.</p>` : a.trades ? `<p class="rel">Купец: караванов за жизнь ${a.trades}.</p>` : ''}
@@ -20777,7 +21065,7 @@ function villageHistoryHtml(gid) {
   const h = SIM.villageHistory(S, gid);
   if (!h) return '<p class="empty">Этой деревни больше нет.</p>';
   return `<h3>Как «${esc(h.name)}» стала такой</h3>
-    <p class="role">Основана в г.${vhYear(h.founded)}${h.founder ? `, основатель ${esc(h.founder)}` : ''}. Сейчас: ${esc((h.rtype || '').toLowerCase())}.</p>
+    <p class="role">Основана в г.${vhYear(h.founded)}${h.founder ? `, основатель ${esc(h.founder)}` : ''}. Сейчас: ${esc((h.rtype || '').toLowerCase())}. <button type="button" class="evlink" data-orbit="${gid}">Облёт деревни</button></p>
     ${vhPath(h)}${vhCulture(gid)}${typeof vhHoly === 'function' ? vhHoly(gid) : ''}${typeof vhForts === 'function' ? vhForts(gid) : ''}${typeof vhPlantings === 'function' ? vhPlantings(gid) : ''}${typeof vhLivestock === 'function' ? vhLivestock(gid) : ''}${typeof vhInnAndCrafts === 'function' ? vhInnAndCrafts(gid) : ''}${typeof vhWays === 'function' ? vhWays(gid) : ''}${vhMyths(h)}${vhMemory(h)}${vhLand(h)}${vhPower(h)}
     <details class="vh-more"><summary>По десятилетиям</summary>${vhTable(h)}</details>
     <h4>Поворотные события</h4>${vhTurns(h)}`;
@@ -21175,8 +21463,8 @@ document.addEventListener('change', ev => {
 document.addEventListener('click', ev => {
   const b = ev.target.closest && ev.target.closest('[data-place]'); if (!b) return;
   const p = (S.places || []).find(x => x.id === +b.dataset.place); if (!p) return;
-  vt = { x: p.x, y: p.y, z: 2.6 }; if (typeof fly3D === 'function' && V3.on) fly3D(p.x, p.y);
-  plate.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+  if (typeof gotoMapPoint === 'function') gotoMapPoint(p.x, p.y, 2.6, 260);
+  else { vt = { x: p.x, y: p.y, z: 2.6 }; if (typeof fly3D === 'function' && V3.on) fly3D(p.x, p.y); }
 });
 /* ---------- two worlds ---------- */
 const EX = { on: false, A: null, B: null, k: 'scarcity', va: 0.3, vb: 0.8, playing: true, speed: 16, acc: 0, seed: null, tA: { terr: document.createElement('canvas'), key: '', at: 0, id: 'A' }, tB: { terr: document.createElement('canvas'), key: '', at: 0, id: 'B' }, lastUi: 0 };
@@ -21521,7 +21809,10 @@ function init3D() {
   V3.ctl = new T.OrbitControls(V3.cam, V3.ren.domElement);
   V3.ctl.target.set(500, 0, 520); V3.ctl.enableDamping = true; V3.ctl.dampingFactor = 0.08;
   V3.ctl.maxPolarAngle = 1.34; V3.ctl.minDistance = 95; V3.ctl.maxDistance = 3200; V3.ctl.update();
-  V3.ctl.addEventListener('start', () => { follow = false; V3.fly = null; });
+  V3.ctl.addEventListener('start', () => {
+    if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
+    if (V3.dragging) { follow = false; V3.fly = null; }
+  });
   V3.ctl.addEventListener('end', syncCameraZoom);
 
   // Three-point warm natural lighting rig with camera-tracked soft shadows
@@ -21652,7 +21943,10 @@ function init3D() {
   V3.atmoKey = '';
   V3.ray = new T.Raycaster(); V3.ptr = new T.Vector2();
   let down = null;
-  V3.ren.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  V3.dragging = false;
+  V3.ren.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; V3.dragging = true; });
+  window.addEventListener('pointerup', () => { V3.dragging = false; });
+  window.addEventListener('pointercancel', () => { V3.dragging = false; });
   V3.ren.domElement.addEventListener('pointermove', e => { if (typeof handle3DWayHover === 'function') handle3DWayHover(e); });
   V3.ren.domElement.addEventListener('pointerleave', () => { if (typeof scheduleHideWayTip === 'function') scheduleHideWayTip(); });
   V3.ren.domElement.addEventListener('pointerup', e => {
@@ -21694,6 +21988,7 @@ function fly3D(x, z, now, distance = 420, overview = false) {
   }
 }
 function islandCamera(now) {
+  if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
   follow = false;
   vt = { x: 500, y: 500, z: 1 };
   if (now || reduce) view = { ...vt };
@@ -22219,9 +22514,13 @@ function render3D(now) {
   for (const [m, k] of [[V3.bucket, bk], [V3.cargoW, cw], [V3.cargoS, cs], [V3.cargoF, cf], [V3.smoke, sm], [V3.deer, dr], [V3.deerH, dr]]) {
     const cnt = Math.min(k, m.instanceMatrix.count); m.count = cnt; m.visible = cnt > 0; if (cnt > 0) m.instanceMatrix.needsUpdate = true;
   }
-  const tracked = followedPlace();
-  if (tracked && !directedCamera()) V3.fly = { x: tracked.x, z: tracked.y };
-  if (V3.fly) {
+  const orbiting = typeof stepVillageOrbit3D === 'function' && stepVillageOrbit3D(now);
+  const tracked = !orbiting ? followedPlace() : null;
+  if (tracked && !directedCamera()) {
+    if (V3.fly && V3.fly.distance !== undefined) { V3.fly.x = tracked.x; V3.fly.z = tracked.y; }
+    else V3.fly = { x: tracked.x, z: tracked.y };
+  }
+  if (!orbiting && V3.fly) {
     const { x, z, distance, overview } = V3.fly, tg = V3.ctl.target, pos = V3.cam.position;
     const dx = x - tg.x, dz = z - tg.z, dy = -tg.y, f0 = reduce ? 1 : 0.10;
     const current = pos.distanceTo(tg), range = distance ?? current;
@@ -22253,18 +22552,22 @@ function render3D(now) {
 }
 function labels3D(W0) {
   const el = $('v3lab'), w = plate.clientWidth, h = plate.clientHeight, v = new THREE.Vector3(), out = [], placed3D = [];
-  const put = (x, y, z, html, cls, bw = 80, bh = 24) => {
+  const hit3D = (x1, y1, x2, y2, pad = 4) => placed3D.some(p => x1 - pad < p.x2 && x2 + pad > p.x1 && y1 - pad < p.y2 && y2 + pad > p.y1);
+  const put = (x, y, z, html, cls, bw = 80, bh = 24, force = false) => {
     v.set(x, y, z).project(V3.cam);
     if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return;
     const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
-    placed3D.push({ x1: sx - bw * 0.5, y1: sy - bh, x2: sx + bw * 0.5, y2: sy + 4 });
+    const x1 = sx - bw * 0.5, y1 = sy - bh, x2 = sx + bw * 0.5, y2 = sy + 4;
+    if (!force && hit3D(x1, y1, x2, y2, 3)) return;
+    placed3D.push({ x1, y1, x2, y2 });
     out.push(`<span class="${cls}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${html}</span>`);
   };
+  if (typeof appendPersonLabels3D === 'function') appendPersonLabels3D(W0, w, h, placed3D, out, hit3D);
   if (!V3.sc || performance.now() - V3.scAt > 2000) { V3.sc = stateCenters(W0); V3.scAt = performance.now(); }
   const landing = firstLanding(W0);
-  if (landing) put(landing.x1, Math.max(0, gh(landing.x1, landing.y1)) + 22, landing.y1, LANDING_LABEL, 'l3landing', 110, 26);
+  if (landing) put(landing.x1, Math.max(0, gh(landing.x1, landing.y1)) + 22, landing.y1, LANDING_LABEL, 'l3landing', 110, 26, true);
   for (const item of F) put(item.x, gh(item.x, item.y) + 32, item.y,
-    `<i style="color:${typeColor(item.type, 1, item.hue)}">●</i>`, 'l3', 18, 18);
+    `<i style="color:${typeColor(item.type, 1, item.hue)}">●</i>`, 'l3', 18, 18, true);
   for (const c of V3.sc) put(c.x, gh(c.x, c.y) + 30, c.y, esc(c.st.name), 'l3s', Math.max(80, c.st.name.length * 10), 26);
   for (const g of W0.groups.filter(g => g.home && (g.members.length >= 4 || g.sick > 0)).sort((a, b) => (b.sick > 0) - (a.sick > 0) || b.members.length - a.members.length).slice(0, 9)) {
     const r = RC.get(g.id); put(g.home.x, gh(g.home.x, g.home.y) + 26, g.home.y, `${esc(g.name)}${g.sick > 0 ? '<small class="sick">мор</small>' : r && g.members.length >= 5 ? `<small>${esc(SHORT[r.type] || '')}</small>` : ''}`, 'l3', Math.max(70, g.name.length * 8), 32);
@@ -22661,10 +22964,21 @@ document.querySelectorAll('.ptabs [data-p]').forEach(b => b.addEventListener('cl
 $('cardx').addEventListener('click', () => { sel = followVillage = directed = null; follow = false; $('card').innerHTML = EMPTY; });
 $('card').addEventListener('click', e => {
   if (!e.target.closest('#cfollow')) return;
-  follow = !follow;
-  if (!follow) { vt.z = 1; directed = null; }
-  else considerDirection(projection?.events.find(e => watchedEvent(e, watchTarget())));
-  card();
+  if (follow) {
+    follow = false;
+    directed = null;
+    card();
+  } else if (followVillage != null && S._g.has(followVillage)) {
+    if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
+    follow = true;
+    considerDirection(projection?.events.find(ev => watchedEvent(ev, watchTarget())));
+    card();
+  } else if (sel && typeof startPersonFollow === 'function') {
+    startPersonFollow(sel);
+  } else {
+    follow = true;
+    card();
+  }
 });
 $('ticker').addEventListener('click', () => { const ev = visibleEvent(+$('ticker').dataset.event); if (ev) focus(ev, true); });
 for (const [id, all, mine] of [['lf1', false, false], ['lf2', true, false], ['lf3', false, true]]) {
@@ -22693,7 +23007,7 @@ $('log').addEventListener('click', e => {
 let mapDrag;
 const zoom = $('camZoom');
 function zoomCamera(value) {
-  follow = false;
+  if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
   const fraction = Math.max(0, Math.min(100, value)) / 100;
   if (!fraction) { islandCamera(); return; }
   zoom.value = Math.round(fraction * 100);
@@ -22723,6 +23037,7 @@ cv.addEventListener('pointermove', e => {
   const dx = e.clientX - mapDrag.x, dy = e.clientY - mapDrag.y;
   if (Math.hypot(dx, dy) < 5 && !mapDrag.moved) return;
   mapDrag.moved = true; follow = false;
+  if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
   if (typeof hideWayTip === 'function') hideWayTip(true);
   const scale = cv.width / Math.max(1, cv.clientWidth) / T.k, half = 500 / vt.z;
   vt.x = Math.max(half, Math.min(1000 - half, mapDrag.vx - dx * scale));
@@ -22893,7 +23208,8 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
     else if (e.key >= '1' && e.key <= '5' && !e.metaKey && !e.ctrlKey && !e.altKey) setLens(LENS_KEYS[+e.key - 1]);
     else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') toggleClean();
     else if (e.key === 'Escape') {
-      if (document.body.classList.contains('clean-hud')) toggleClean();
+      if (typeof villageOrbit !== 'undefined' && villageOrbit && typeof stopVillageOrbit === 'function') stopVillageOrbit();
+      else if (document.body.classList.contains('clean-hud')) toggleClean();
       else if ($('wayTip') && !$('wayTip').hidden) hideWayTip(true);
       else if ($('indPop') && !$('indPop').hidden) $('indPopX')?.click();
       else if (!$('vhist').hidden) $('vhistx')?.click();

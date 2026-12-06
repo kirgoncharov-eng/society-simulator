@@ -82,7 +82,8 @@
     else if (e.key >= '1' && e.key <= '5' && !e.metaKey && !e.ctrlKey && !e.altKey) setLens(LENS_KEYS[+e.key - 1]);
     else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') toggleClean();
     else if (e.key === 'Escape') {
-      if (document.body.classList.contains('clean-hud')) toggleClean();
+      if (typeof villageOrbit !== 'undefined' && villageOrbit && typeof stopVillageOrbit === 'function') stopVillageOrbit();
+      else if (document.body.classList.contains('clean-hud')) toggleClean();
       else if ($('wayTip') && !$('wayTip').hidden) hideWayTip(true);
       else if ($('indPop') && !$('indPop').hidden) $('indPopX')?.click();
       else if (!$('vhist').hidden) $('vhistx')?.click();

@@ -437,7 +437,11 @@ function draw(now) {
   const detailed = effectiveMode !== 'centuries', people = detailed ? S.agents : [];
   const t = reduce ? 0 : now, L = reduce ? 1 : 0.12;
   const tracked = followedPlace();
-  if (tracked && !directedCamera()) { vt.x = tracked.x; vt.y = tracked.y; vt.z = Math.max(vt.z, 2.2); }
+  if (typeof stepVillageOrbit2D === 'function' && stepVillageOrbit2D(now)) {
+    // smooth orbit drives vt.x/vt.y
+  } else if (tracked && !directedCamera()) {
+    vt.x = tracked.x; vt.y = tracked.y;
+  }
   view.z += (vt.z - view.z) * L; view.x += (vt.x - view.x) * L; view.y += (vt.y - view.y) * L;
   const half = 500 / view.z; view.x = Math.max(half, Math.min(1000 - half, view.x)); view.y = Math.max(half, Math.min(1000 - half, view.y));
   const k = s * view.z, ox = W / 2 - view.x * k, oy = H / 2 - view.y * k; T = { k, ox, oy };
@@ -696,6 +700,7 @@ function draw(now) {
     ctx.fillStyle = hueC(c.st.hue, 1, C.dark ? 14 : -22); ctx.fillText(c.st.name, sx, sy);
   }
   drawVillageBanners(ctx, S, { W, H, k, ox, oy, dpr, lod, fgs, selA, placed, hitPlaced });
+  if (typeof drawPersonLabels2D === 'function') drawPersonLabels2D(ctx, S, { W, H, k, ox, oy, dpr, people, placed, hitPlaced });
   if (typeof drawWayLabels2D === 'function') drawWayLabels2D(ctx, S, { W, H, k, ox, oy, dpr, lod, placed, hitPlaced });
   if (mapLens === 'water') drawWaterLensLabels(ctx, S, { W, H, k, ox, oy, dpr, lod, placed, hitPlaced });
   else if (mapLens === 'trade' && lod >= 2) drawTradeLensLabels(ctx, S, { W, H, k, ox, oy, dpr, people, placed, hitPlaced });
