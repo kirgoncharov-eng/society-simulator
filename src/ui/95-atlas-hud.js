@@ -46,6 +46,19 @@
   $('cleanBtn')?.addEventListener('click', toggleClean);
   $('exitClean')?.addEventListener('click', toggleClean);
 
+  // Compact camera options menu («режиссёр», «стоп-кадры», «бабочка» moved into popover without removing)
+  const camOptsBtn = $('camOptsBtn'), camOptsMenu = $('camOptsMenu');
+  if (camOptsBtn && camOptsMenu) {
+    const setCamOpts = open => {
+      camOptsMenu.hidden = !open;
+      camOptsBtn.setAttribute('aria-expanded', String(open));
+    };
+    camOptsBtn.addEventListener('click', e => { e.stopPropagation(); setCamOpts(camOptsMenu.hidden); });
+    document.addEventListener('click', e => {
+      if (!camOptsMenu.hidden && !e.target.closest('.cam-opts-wrap')) setCamOpts(false);
+    });
+  }
+
   // И2: 5 map lenses (Мир / Вода / Владения / Торговля / Связи) + legend + hotkeys 1–5
   const LENS_KEYS = ['world', 'water', 'realm', 'trade', 'bonds'];
   const LENS_LEGEND = {
@@ -84,6 +97,7 @@
     else if (e.key === 'Escape') {
       if (typeof villageOrbit !== 'undefined' && villageOrbit && typeof stopVillageOrbit === 'function') stopVillageOrbit();
       else if (document.body.classList.contains('clean-hud')) toggleClean();
+      else if ($('camOptsMenu') && !$('camOptsMenu').hidden) { $('camOptsMenu').hidden = true; $('camOptsBtn')?.setAttribute('aria-expanded', 'false'); }
       else if ($('wayTip') && !$('wayTip').hidden) hideWayTip(true);
       else if ($('indPop') && !$('indPop').hidden) $('indPopX')?.click();
       else if (!$('vhist').hidden) $('vhistx')?.click();
