@@ -31,7 +31,28 @@ function placeBy(S, g, kind, focus = g.home) {
   const radii = brine || woodland ? [16, 28, 42, 58, 78, 105, 133, 162, 190, 220, 245] : [16, 28, 42, 58, 78, 105, 133, 162];
   const otherWells = kind === 'well' ? g._buildingViews.well : [];
   const [fw, fd] = K.fp, taken = fpTakenCached(S); // Ф4: the whole contour must find dry, free ground
-  let choice = null, best = -Infinity;
+  const cands = [];
+  let site = null, dry = null;
+  // Ф4: of the places in score order, the first one reached from the middle of the village without a ford
+  const pick = () => {
+    cands.sort((a, b) => b.score - a.score);
+    for (const { p } of cands) {
+      const st = siteAt(p);
+      if ((dry ||= dryApproaches(S))(g.home, st.entrance || st)) return st;
+    }
+    cands.length = 0;
+    return null;
+  };
+  const siteAt = p => {
+    const need = kind === 'well' && wellOk(S, p.x, p.y) < 0.5 ? K.deepNeed : K.need, st = { kind, ...p, angle, prog: 0, need };
+    // a house on free ground faces the middle of the village: its door, and so its yard behind it, lie across its width
+    if (kind === 'house') {
+      let nx = -Math.sin(angle), ny = Math.cos(angle);
+      if (nx * (g.home.x - p.x) + ny * (g.home.y - p.y) < 0) { nx = -nx; ny = -ny; }
+      st.entrance = { x: p.x + nx * (fd / 2 + 1), y: p.y + ny * (fd / 2 + 1) };
+    }
+    return st;
+  };
   for (const r of radii) {
     if (kind === 'well' && r > (otherWells.length ? 105 : 58)) break;
     for (let i = 0; i < 12; i++) {
@@ -56,11 +77,9 @@ function placeBy(S, g, kind, focus = g.home) {
       if (kind === 'workshop') score -= (quarry ? dist(p, quarry) * 0.6 : 0) + Math.max(0, 24 - r) * 2;
       if (kind === 'well') score += wellOk(S, p.x, p.y) * 85 + 2 * (r - dist(p, focus));
       if (kind === 'cemetery') score = (r < 42 ? -500 : -Math.abs(r - 75)) + Math.min(40, street) * 0.8;
-      if (score > best) { best = score; choice = p; }
+      cands.push({ score, p });
     }
-    if (choice && kind === 'house') break;
+    if (kind === 'house' && cands.length && (site = pick())) return site; // a house takes the nearest ring with room
   }
-  if (!choice) return null;
-  const need = kind === 'well' && wellOk(S, choice.x, choice.y) < 0.5 ? K.deepNeed : K.need;
-  return { kind, ...choice, angle, prog: 0, need };
+  return cands.length ? pick() : null;
 }

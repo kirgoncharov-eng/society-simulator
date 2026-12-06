@@ -43,7 +43,9 @@ function settle(S, g) {
   log(S, 'settle', first ? `Первое поселение в мире: «${g.name}» перестаёт кочевать${info.water ? ' и оседает у реки' : ''}` : `«${g.name}» основывает поселение${info.water ? ' у реки' : ''}`, best.x, best.y, g.hue, { first, why: sent([g.chosenWhy || '', info.fert ? `рядом ${info.fert} клеток плодородной земли под поля` : 'плодородной земли мало, придётся жить собирательством', info.forest ? `лес в шаге: ${info.forest} клеток на брёвна` : 'леса рядом нет, брёвна носить издалека', info.water ? 'вода под боком' : '', g.plan.toward ? `первая улица идёт к ${g.plan.toward}` : '', info.near < 1e8 ? `ближайшие соседи в ${cells(info.near)}` : 'соседей поблизости нет']), who: [L.id], gs: [g.id] }); if (!g.powerEv) powerEvent(S, g, S.events[0].id);
 }
 function houseSpot(S, g) {
-  if (g.planType) return null; // plotChoice has already considered the current layout
+  // plotChoice has already considered the plots of the current layout; when none of them is free (Ф4: a plot that would
+  // run into a standing house is not free), the family builds on the nearest free ground around the village
+  if (g.planType) return placeBy(S, g, 'house');
   const plan = planOf(S, g);
   for (let t = 0; t < 32; t++) {
     const p = plotPos(g, plan.k);

@@ -1105,9 +1105,14 @@ function walkingEdges(S, c, costs, walls, edges) {
     edges.cost[slot] = 0;
     if (nx < 0 || ny < 0 || nx >= N || ny >= N || !costs[nc]) continue;
     const nextWet = tiles[nc] === 'w';
+    // a diagonal step does not cut the corner of an unfrozen river cell, a bridge's included: the walked line (walkingChord)
+    // would clip the water there, and the route would break where the grid had let it through (Ф4)
     if (dx && dy && (!costs[c + dx] || !costs[nc - dx] ||
-        (wet || nextWet) && (!S.frozen || S.bridge[c] || S.bridge[nc]))) continue;
-    if (dy && !S.frozen && wet && nextWet) continue;
+        (wet || nextWet) && (!S.frozen || S.bridge[c] || S.bridge[nc]) ||
+        !S.frozen && (tiles[c + dx] === 'w' || tiles[nc - dx] === 'w'))) continue;
+    // a river is crossed along a row only (a ford, a bridge deck): unfrozen water is not stepped into or out of from above
+    // or below, as the walked line does not allow it either
+    if (dy && !S.frozen && (wet || nextWet)) continue;
     if (walls[c] || walls[nc]) {
       const from = cellCenter(c), to = cellCenter(nc);
       if (wallBetween(walls, from, to) && !bestGate(S, from, to, costs, walls)) continue;
@@ -1274,8 +1279,7 @@ function toLand(S, a) {
   }
 }
 function bridgeSpot(S, g) {
-  let best = null, bv = -1e9;
-  const K = BUILD_KINDS.bridge;
+  const K = BUILD_KINDS.bridge, spans = [];
   for (let j = 0; j < N; j++) {
     const ws = []; for (let i = 0; i < N; i++) if (S.ter[j * N + i] === 'w') ws.push(j * N + i);
     if (!ws.length || ws.some(c => S.bridge[c])) continue;
@@ -1297,9 +1301,14 @@ function bridgeSpot(S, g) {
     const traffic = Math.min(S.wear[lo], S.wear[hi], 450) / 12;
     const ford = ws.some(c => S.ford[c]) ? 60 : 0;
     const v = -ws.length * 60 - d / 4 + (S.road[lo] + S.road[hi]) * 20 + ford + traffic;
-    if (v > bv) { bv = v; best = { kind: 'bridge', cells: ws, approaches, ...here, angle: 0, footprint: { width: dist(...approaches), depth: K.fp[1] }, prog: 0, need: K.need + ws.length * K.spanWork, wood: K.wood + ws.length * K.spanWood }; }
+    spans.push({ v, site: { kind: 'bridge', cells: ws, approaches, ...here, angle: 0, footprint: { width: dist(...approaches), depth: K.fp[1] }, prog: 0, need: K.need + ws.length * K.spanWork, wood: K.wood + ws.length * K.spanWood } });
   }
-  return best;
+  // Ф4: the best span whose deck and banks are free; a span that would run into a house on the bank is passed over for
+  // the next one up or down the river, not tried again and again while the village keeps wading
+  spans.sort((a, b) => b.v - a.v);
+  let taken = null;
+  for (const { site } of spans) if (siteClear(S, g, site, taken ||= fpTaken(S))) return site;
+  return null;
 }
 function planOf(S, g) {
   if (g.plan) { if (!g.plan.street) g.plan.street = streetFor(S, g); return g.plan; }
@@ -1985,7 +1994,9 @@ function settle(S, g) {
   log(S, 'settle', first ? `Первое поселение в мире: «${g.name}» перестаёт кочевать${info.water ? ' и оседает у реки' : ''}` : `«${g.name}» основывает поселение${info.water ? ' у реки' : ''}`, best.x, best.y, g.hue, { first, why: sent([g.chosenWhy || '', info.fert ? `рядом ${info.fert} клеток плодородной земли под поля` : 'плодородной земли мало, придётся жить собирательством', info.forest ? `лес в шаге: ${info.forest} клеток на брёвна` : 'леса рядом нет, брёвна носить издалека', info.water ? 'вода под боком' : '', g.plan.toward ? `первая улица идёт к ${g.plan.toward}` : '', info.near < 1e8 ? `ближайшие соседи в ${cells(info.near)}` : 'соседей поблизости нет']), who: [L.id], gs: [g.id] }); if (!g.powerEv) powerEvent(S, g, S.events[0].id);
 }
 function houseSpot(S, g) {
-  if (g.planType) return null; // plotChoice has already considered the current layout
+  // plotChoice has already considered the plots of the current layout; when none of them is free (Ф4: a plot that would
+  // run into a standing house is not free), the family builds on the nearest free ground around the village
+  if (g.planType) return placeBy(S, g, 'house');
   const plan = planOf(S, g);
   for (let t = 0; t < 32; t++) {
     const p = plotPos(g, plan.k);
@@ -2245,7 +2256,7 @@ function wallSite(S, g) {
   const core = g.houses.filter(h => !h.ruined && dist(h, g.home) < 50);
   if (g.granary && dist(g.granary, g.home) < 65) core.push(g.granary);
   const buildings = g.houses.concat(g.builds.filter(b => pointBuilding(b) && b.state !== 'ruin'));
-  let dry = null;
+  let dry = null, taken = null;
   for (const { o } of candidates) {
     const d = dist(g.home, o.home), ux = (o.home.x - g.home.x) / d, uy = (o.home.y - g.home.y) / d;
     if (existing.some(w => w.facing && w.facing.x * ux + w.facing.y * uy > 0.7)) continue;
@@ -2294,11 +2305,13 @@ function wallSite(S, g) {
         const cover = core.filter(p => Math.abs(side(p) - center - offset) < half).length;
         const score = cover * 12 - extra * 0.5 - Math.abs(offset) * 0.3 - Math.abs(bend) * 0.2 - length * 0.14 - hardGround;
         if (score <= bestScore) continue;
-        bestScore = score;
         const posts = segments.reduce((n, s) => n + Math.ceil(dist(s.a, s.b) / 1.55), 0);
         const layout = { segments, gates, facing: { x: ux, y: uy }, posts, height: 11, threatId: o.id, threatName: o.name };
-        best = { kind: 'palisade', ...work, entrance, angle: Math.atan2(b.y - a.y, b.x - a.x), footprint: { width: length, depth: K.fp[1] }, prog: 0,
+        const site = { kind: 'palisade', ...work, entrance, angle: Math.atan2(b.y - a.y, b.x - a.x), footprint: { width: length, depth: K.fp[1] }, prog: 0,
           need: K.need + posts * K.postWork, wood: Math.ceil(posts / K.postsPerWood) + (gates.length ? K.gateWood : 0), layout };
+        if (!siteClear(S, g, site, taken ||= fpTaken(S))) continue; // Ф4: the posts keep off every building and yard
+        bestScore = score;
+        best = site;
       }
     }
     if (best) return best;
@@ -2921,7 +2934,10 @@ function siteClear(S, g, st, taken) {
   const own = st.hid !== undefined ? houseOf(g, st.hid) : st.kind === 'repair' && st.idx !== undefined ? g.houses[st.idx] : null;
   const parent = st.parentH !== undefined ? houseOf(g, st.parentH) : null; // a married child builds in the parents' yard
   // a new building keeps off the yards; work on a yard that already stands is checked against buildings only
-  const ok = fpClear(S, rects, { skip: own, skipYard: parent, wet: fpWet(st), taken, yards: !YARD_WORKS.has(st.kind) && st.kind !== 'repair' }), F = fpStats(S), k = st.kind === 'yardOut' ? st.part : st.kind === 'rebuild' ? 'rebuild:' + st.hk : st.kind;
+  // an outbuilding is set clear of its own house too: only the house's other outbuildings, laid out anew, are skipped
+  const body = st.kind === 'yardOut' && own ? houseContours(own)[0] : null;
+  const ok = !(body && rects.some(r => fpOverlap(r, body))) &&
+    fpClear(S, rects, { skip: own, skipYard: parent, wet: fpWet(st), taken, yards: !YARD_WORKS.has(st.kind) && st.kind !== 'repair' }), F = fpStats(S), k = st.kind === 'yardOut' ? st.part : st.kind === 'rebuild' ? 'rebuild:' + st.hk : st.kind;
   (ok ? F.ok : F.no)[k] = ((ok ? F.ok : F.no)[k] || 0) + 1;
   return ok;
 }
@@ -2970,7 +2986,28 @@ function placeBy(S, g, kind, focus = g.home) {
   const radii = brine || woodland ? [16, 28, 42, 58, 78, 105, 133, 162, 190, 220, 245] : [16, 28, 42, 58, 78, 105, 133, 162];
   const otherWells = kind === 'well' ? g._buildingViews.well : [];
   const [fw, fd] = K.fp, taken = fpTakenCached(S); // Ф4: the whole contour must find dry, free ground
-  let choice = null, best = -Infinity;
+  const cands = [];
+  let site = null, dry = null;
+  // Ф4: of the places in score order, the first one reached from the middle of the village without a ford
+  const pick = () => {
+    cands.sort((a, b) => b.score - a.score);
+    for (const { p } of cands) {
+      const st = siteAt(p);
+      if ((dry ||= dryApproaches(S))(g.home, st.entrance || st)) return st;
+    }
+    cands.length = 0;
+    return null;
+  };
+  const siteAt = p => {
+    const need = kind === 'well' && wellOk(S, p.x, p.y) < 0.5 ? K.deepNeed : K.need, st = { kind, ...p, angle, prog: 0, need };
+    // a house on free ground faces the middle of the village: its door, and so its yard behind it, lie across its width
+    if (kind === 'house') {
+      let nx = -Math.sin(angle), ny = Math.cos(angle);
+      if (nx * (g.home.x - p.x) + ny * (g.home.y - p.y) < 0) { nx = -nx; ny = -ny; }
+      st.entrance = { x: p.x + nx * (fd / 2 + 1), y: p.y + ny * (fd / 2 + 1) };
+    }
+    return st;
+  };
   for (const r of radii) {
     if (kind === 'well' && r > (otherWells.length ? 105 : 58)) break;
     for (let i = 0; i < 12; i++) {
@@ -2995,13 +3032,11 @@ function placeBy(S, g, kind, focus = g.home) {
       if (kind === 'workshop') score -= (quarry ? dist(p, quarry) * 0.6 : 0) + Math.max(0, 24 - r) * 2;
       if (kind === 'well') score += wellOk(S, p.x, p.y) * 85 + 2 * (r - dist(p, focus));
       if (kind === 'cemetery') score = (r < 42 ? -500 : -Math.abs(r - 75)) + Math.min(40, street) * 0.8;
-      if (score > best) { best = score; choice = p; }
+      cands.push({ score, p });
     }
-    if (choice && kind === 'house') break;
+    if (kind === 'house' && cands.length && (site = pick())) return site; // a house takes the nearest ring with room
   }
-  if (!choice) return null;
-  const need = kind === 'well' && wellOk(S, choice.x, choice.y) < 0.5 ? K.deepNeed : K.need;
-  return { kind, ...choice, angle, prog: 0, need };
+  return cands.length ? pick() : null;
 }
 /* Б4а: deposits belong to the land. Work orders drive village production. */
 const CRAFT_STOCKS = ['clay', 'pots', 'charcoal', 'ore', 'iron', 'salt', 'charWood'];
@@ -8549,8 +8584,10 @@ function chapelsYear(S) {
     // a chapel already stands by this way (raised for another): it serves this one too
     const near = chapels.find(b => wayNear(w, b.x, b.y, 40)); if (near) { w.chapel = near.id; continue; }
     const A = S._g.get(w.a); if (!A || A.dead || !A.home || !A.faith || (A.wood || 0) < BUILD_KINDS.chapel.wood + 4 || rnd(S) > 0.3) continue;
-    const pts = wayPts(w); let at = null;
-    for (let i = Math.floor(pts.length / 2), k = 0; k < pts.length / 2 && !at; k++) for (const j of [i + k, i - k]) { const q = pts[j]; if (q && 'grf'.includes(S.ter[cellAt(q.x, q.y)] || '') && !S.occ[cellAt(q.x, q.y)]) { at = q; break; } }
+    const pts = wayPts(w); let at = null, taken = null, dry = null;
+    // Ф4: on free ground by the way, and reached from the village without a ford
+    const free = q => { const c = { kind: 'chapel', x: q.x + 6, y: q.y, angle: 0 }; return siteClear(S, A, c, taken ||= fpTaken(S)) && (dry ||= dryApproaches(S))(A.home, c); };
+    for (let i = Math.floor(pts.length / 2), k = 0; k < pts.length / 2 && !at; k++) for (const j of [i + k, i - k]) { const q = pts[j]; if (q && 'grf'.includes(S.ter[cellAt(q.x, q.y)] || '') && !S.occ[cellAt(q.x, q.y)] && free(q)) { at = q; break; } }
     if (!at || chapels.some(b => Math.hypot(b.x - at.x, b.y - at.y) < 150)) continue;
     A.wood -= BUILD_KINDS.chapel.wood;
     const b = addBuilding(S, A, { kind: 'chapel', x: at.x + 6, y: at.y, angle: 0 }, { owner: { type: 'faith', id: A.faith }, way: w.id });

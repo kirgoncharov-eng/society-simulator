@@ -107,7 +107,10 @@ function siteClear(S, g, st, taken) {
   const own = st.hid !== undefined ? houseOf(g, st.hid) : st.kind === 'repair' && st.idx !== undefined ? g.houses[st.idx] : null;
   const parent = st.parentH !== undefined ? houseOf(g, st.parentH) : null; // a married child builds in the parents' yard
   // a new building keeps off the yards; work on a yard that already stands is checked against buildings only
-  const ok = fpClear(S, rects, { skip: own, skipYard: parent, wet: fpWet(st), taken, yards: !YARD_WORKS.has(st.kind) && st.kind !== 'repair' }), F = fpStats(S), k = st.kind === 'yardOut' ? st.part : st.kind === 'rebuild' ? 'rebuild:' + st.hk : st.kind;
+  // an outbuilding is set clear of its own house too: only the house's other outbuildings, laid out anew, are skipped
+  const body = st.kind === 'yardOut' && own ? houseContours(own)[0] : null;
+  const ok = !(body && rects.some(r => fpOverlap(r, body))) &&
+    fpClear(S, rects, { skip: own, skipYard: parent, wet: fpWet(st), taken, yards: !YARD_WORKS.has(st.kind) && st.kind !== 'repair' }), F = fpStats(S), k = st.kind === 'yardOut' ? st.part : st.kind === 'rebuild' ? 'rebuild:' + st.hk : st.kind;
   (ok ? F.ok : F.no)[k] = ((ok ? F.ok : F.no)[k] || 0) + 1;
   return ok;
 }

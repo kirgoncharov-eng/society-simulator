@@ -10,6 +10,11 @@ const seed = Number(process.argv[2] || 5000), year = Number(process.argv[3] || 2
 
 let S = SIM.newWorld(seed, {});
 while (S.tick < year * 360 + 200) SIM.step(S);
+// water errands need a working well within a day's errand of a house; on an island that has none yet, wait a year more
+const wellNear = () => S.groups.some(g => g.home && !g.dead && g.builds.some(b => b.kind === 'well' && b.state !== 'ruin' && !b.dry && !b.closed &&
+  g.houses.some(h => !h.ruined && Math.hypot(h.x - b.x, h.y - b.y) < 90)));
+let wait = 0;
+for (; !wellNear() && wait < 40; wait++) for (let d = 0; d < 360; d++) SIM.step(S);
 const seen = {}, doing = {}, pos = {};
 let visits = 0, kidPlans = 0, worst = 0;
 for (let d = 0; d < days; d++) {
@@ -48,5 +53,5 @@ for (let d = 0; d < days; d++) {
   S = end; // the page goes on from the watched day's end, as the world runner does
 }
 for (const k of ['water', 'play', 'bench', 'meal']) assert.ok(seen[k], `no ${k} in ${days} days`);
-console.log(`day life ok: seed ${seed}, ${days} days from year ${year}; errands ${visits} ${JSON.stringify(seen)}; children's plans ${kidPlans}; slowest prepareDay ${worst.toFixed(0)} ms`);
+console.log(`day life ok: seed ${seed}, ${days} days from year ${year + wait}; errands ${visits} ${JSON.stringify(seen)}; children's plans ${kidPlans}; slowest prepareDay ${worst.toFixed(0)} ms`);
 console.log(`what people do (every 10 minutes): ${JSON.stringify(doing)}`);
