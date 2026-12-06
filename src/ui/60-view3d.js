@@ -402,9 +402,9 @@ function pineGeo(T) {
       tris.push(0, y0, 0, x0, y0, z0, x1, y0, z1);
     }
   };
-  addCone(6.8, 12.6, 0, 7, 0);
-  addCone(5.1, 10.6, 6.8, 7, 0.45);
-  addCone(3.1, 7.2, 13.4, 6, 0.2);
+  addCone(5.2, 10.6, 0, 7, 0);
+  addCone(3.8, 8.8, 5.8, 7, 0.45);
+  addCone(2.3, 6.2, 11.4, 6, 0.2);
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(new Float32Array(tris), 3));
   g.computeVertexNormals();
@@ -666,7 +666,7 @@ function paint3DGroundBase(W0, out, season) {
   // Natural sunlit medieval northern island palette (warm olive-ochre hills, rich deep conifer forest floor)
   const dk = C.dark ? 0.92 : 1.0;
   const grassRGB = winter ? [188, 198, 200] : autumn ? [138, 134, 74] : spring ? [120, 152, 76] : [114, 142, 74];
-  const forestRGB = winter ? [112, 130, 128] : autumn ? [66, 76, 44] : [36, 64, 34];
+  const forestRGB = winter ? [118, 134, 132] : autumn ? [76, 86, 52] : [58, 88, 50];
   const marshRGB = winter ? [146, 158, 156] : [78, 106, 72];
   const hillRGB = winter ? [168, 176, 182] : autumn ? [148, 126, 84] : [142, 132, 92];
   const rockRGB = winter ? [150, 158, 164] : [132, 118, 94];
@@ -706,7 +706,7 @@ function paint3DGroundBase(W0, out, season) {
         g = bedShallowRGB[1] * (1 - dp) + bedDeepRGB[1] * dp;
         b = bedShallowRGB[2] * (1 - dp) + bedDeepRGB[2] * dp;
       } else {
-        // Bilinear biome blend from the 4 nearest terrain cells (living forest stages 3/4/5 + coppices visible from overview)
+        // Bilinear biome blend strictly reflecting S.forest stages (5=mature woodland, 4=young trees, 3=light scrub)
         const hasF = Array.isArray(W0.forest) && W0.forest.length === 2500;
         const w00 = (1 - tx) * (1 - tz), w10 = tx * (1 - tz), w01 = (1 - tx) * tz, w11 = tx * tz;
         let wF = 0, wH = 0, wM = 0, wB = 0, wG = 0;
@@ -715,8 +715,8 @@ function paint3DGroundBase(W0, out, season) {
           const t = ter[idx];
           const fs = hasF ? W0.forest[idx] : (t === 'f' ? 5 : 0);
           if (fs >= 5) wF += ww;
-          else if (fs === 4) { wF += ww * 0.88; wG += ww * 0.12; }
-          else if (fs === 3) { wF += ww * 0.56; wG += ww * 0.44; }
+          else if (fs === 4) { wF += ww * 0.45; wG += ww * 0.55; }
+          else if (fs === 3) { wF += ww * 0.14; wG += ww * 0.86; }
           else if (t === 'h') wH += ww;
           else if (t === 'm') wM += ww;
           else if (t === 'b') wB += ww;
@@ -963,36 +963,37 @@ function rebuildStatic(W0, now) {
           setInst(V3.stumps, st0++, x, gh(x, z) + 0.9, z, 0.85 + ((c + i) % 3) * 0.15, (c + i) * 1.1);
         }
       } else if (stage === 3) {
-        // Scrub / young thicket / undergrowth — visibly wooded from island overview
-        for (let i = 0; i < 3 && bi0 < 2800; i++) {
-          const x = (c % 50) * 20 + 3 + ((c * 29 + i * 41) % 14), z = Math.floor(c / 50) * 20 + 3 + ((c * 19 + i * 37) % 14);
-          const s = 0.68 + ((c * 7 + i) % 4) * 0.14;
-          setInst3(V3.bushes, bi0, x, gh(x, z) + 2.1 * s, z, s * 1.25, s * 0.85, s * 1.2, (c + i) * 1.4);
+        // Scrub (поросль): honest low bushes, no fake forest canopy
+        for (let i = 0; i < 2 && bi0 < 2800; i++) {
+          const x = (c % 50) * 20 + 4 + ((c * 29 + i * 41) % 12), z = Math.floor(c / 50) * 20 + 4 + ((c * 19 + i * 37) % 12);
+          const s = 0.42 + ((c * 7 + i) % 4) * 0.06;
+          setInst3(V3.bushes, bi0, x, gh(x, z) + 1.15 * s, z, s * 0.95, s * 0.58, s * 0.92, (c + i) * 1.4);
           tc.setHex(scrubPal[(c + i) % scrubPal.length]);
           if (!C.dark) tc.offsetHSL(0, 0.04, 0.05);
           V3.bushes.setColorAt(bi0++, tc);
         }
       } else {
-        // Young (4) or Mature (5) forest — lush visible woodland canopies from island overview
+        // Strictly stage-faithful forest: young (4) = low saplings, mature (5) = tall full canopies
         const mature = stage >= 5;
         const maxStock = mature ? 60 : 26;
-        const cnt = Math.max(2, Math.round(3 * Math.min(1, (W0.wood[c] || 1) / maxStock)));
-        for (let i = 0; i < 3; i++) {
+        const maxTrees = mature ? 3 : 2;
+        const cnt = Math.max(1, Math.round(maxTrees * Math.min(1, (W0.wood[c] || 1) / maxStock)));
+        for (let i = 0; i < maxTrees; i++) {
           const x = (c % 50) * 20 + 3 + ((c * 31 + i * 47) % 14), z = Math.floor(c / 50) * 20 + 3 + ((c * 17 + i * 29) % 14);
-          const h0 = gh(x, z), var0 = ((c * 13 + i * 7) % 5) * 0.11;
+          const h0 = gh(x, z), var0 = ((c * 13 + i * 7) % 5) * 0.10;
           if (i < cnt) {
             const isLeaf = mature && ((c * 17 + i * 11) % 5 === 0);
             if (isLeaf && bi0 < 2800 && trI < 3200) {
-              const s = 1.12 + var0 * 1.2;
-              setInst3(V3.trunks, trI++, x, h0 + 3.4 * s, z, s * 0.88, s * 1.55, s * 0.88, (c + i));
-              setInst3(V3.bushes, bi0, x, h0 + 9.2 * s, z, s * 1.54, s * 1.28, s * 1.48, (c + i) * 0.9);
+              const s = 0.98 + var0 * 1.1;
+              setInst3(V3.trunks, trI++, x, h0 + 3.4 * s, z, s * 0.85, s * 1.5, s * 0.85, (c + i));
+              setInst3(V3.bushes, bi0, x, h0 + 9.0 * s, z, s * 1.42, s * 1.22, s * 1.38, (c + i) * 0.9);
               tc.setHex(leafPal[(c + i) % leafPal.length]);
               if (!C.dark) tc.offsetHSL(0, 0.03, 0.05);
               V3.bushes.setColorAt(bi0++, tc);
             } else if (ti < 3000 && trI < 3200) {
-              const s = (mature ? 1.12 : 0.88) + var0 * (mature ? 1.2 : 0.85);
-              setInst(V3.trunks, trI++, x, h0 + 1.9 * s, z, s);
-              setInst3(V3.trees, ti, x, h0 + 3.2 * s, z, s, s * (0.96 + ((c + i) % 3) * 0.08), s, (c + i) * 1.3);
+              const s = mature ? (0.96 + var0 * 1.1) : (0.50 + var0 * 0.45);
+              setInst(V3.trunks, trI++, x, h0 + 1.8 * s, z, s);
+              setInst3(V3.trees, ti, x, h0 + 3.0 * s, z, s, s * (0.95 + ((c + i) % 3) * 0.08), s, (c + i) * 1.3);
               tc.setHex(pinePal[(c + i) % pinePal.length]);
               if (!C.dark) tc.offsetHSL(0, 0.03, 0.05);
               V3.trees.setColorAt(ti++, tc);

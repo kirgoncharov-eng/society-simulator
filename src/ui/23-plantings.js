@@ -62,8 +62,8 @@ function buildPlantings3D(kit, W0, season, P, lod = 2) {
       if (lod === 0) {
         const cy = gh(cx, cz);
         if (!freshCut && (!winter || frac > 0.45)) {
-          const shH = 3.6 + frac * 6.2;
-          foliage.add(cx, cy + shH * 0.55, cz, 14.5, shH * 0.62, 14.5, 0, frac >= 0.3 ? shootCol : youngLeafCol);
+          const shH = 2.6 + frac * 5.2;
+          foliage.add(cx, cy + shH * 0.50, cz, 11.2, shH * 0.50, 11.2, 0, frac >= 0.3 ? shootCol : youngLeafCol);
         }
         continue;
       }
