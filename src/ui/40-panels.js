@@ -180,8 +180,8 @@ function bondsTxt(a) {
 }
 function dailyPlanText(a) {
   const plan = (dayWatch || effectiveMode === 'days') && hasDailyView() && dailyRoutes.get(a.id);
-  if (!plan) return '';
-  const label = { relocation: 'переселяется', caravan: 'едет с караваном', escape: 'уходит от родных мест', rite: 'идёт на обряд', delivery: 'несёт груз на склад', hay: 'на сенокосе' };
+  if (!plan || plan.kind === 'riverFish') return '';
+  const label = { relocation: 'переселяется', caravan: 'едет с караваном', escape: 'уходит от родных мест', rite: 'идёт на обряд', delivery: 'несёт груз на склад', hay: 'на сенокосе', riverFish: 'рыбачит на реке', seaFish: 'в море на лодке' };
   const task = plan.blocked ? 'ждёт прохода' : label[plan.kind] || JOB[plan.kind];
   return task ? `<p class="rel">Сегодня ${task}.${plan.commuteMinutes ? ` Дорога туда и обратно — ${plan.commuteMinutes} мин.` : ''}</p>` : '';
 }
@@ -199,6 +199,7 @@ function card() {
   const life = (a.master ? ` · ${TITLE[a.master]}` : '') + (a.brewed !== undefined ? ' · пивовар' : '') + (g && g.home ? ` · ${JOB[a.job] || 'без дела'} · ${a.shel ? 'живёт в доме' : 'без крыши'}` : g ? ' · кочует' : '');
   el.innerHTML = `<h3>${esc(a.name)}</h3><p class="role">${role}${boss && boss !== L ? `, подчиняется ${esc(boss.name)}` : ''}${life} · ${Math.floor(a.age)} ${Math.floor(a.age) % 10 === 1 && Math.floor(a.age) % 100 !== 11 ? 'год' : Math.floor(a.age) % 10 > 1 && Math.floor(a.age) % 10 < 5 && (Math.floor(a.age) % 100 < 12 || Math.floor(a.age) % 100 > 14) ? 'года' : 'лет'} · ${a.born === 'child' ? (a.sex === 'f' ? 'родилась здесь' : 'родился здесь') : a.born === 'out' ? (a.sex === 'f' ? 'пришла извне' : 'пришёл извне') : 'из первых поселенцев'}</p>
   ${typeof captivePersonTxt === 'function' ? captivePersonTxt(a) : ''}
+  ${typeof riverFishCardTxt === 'function' ? riverFishCardTxt(a) : ''}
   <div class="traits">${traitRow('ambition', a.ambition, a)}${traitRow('coop', a.coop, a)}${traitRow('norm', a.norm, a)}${traitRow('skill', a.skill, a)}${traitRow('energy', a.energy, a)}${traitRow('status', SIM.statusLvl(a), a)}${traitRow('rep', SIM.repLvl(a), a)}${g && L && L !== a ? traitRow('res', a.res, a, false, true) : ''}</div>
   ${g && L && L !== a ? (() => { const why = SIM.resWhy(S, a), t = a.trust[L.id] || 0; return `<p class="why1">К вождю ${esc(L.name)}: ${t > 0.3 ? 'доверяет' : t > 0 ? 'скорее доверяет' : t > -0.2 ? 'присматривается' : 'не доверяет'}${why.length ? `. Недоволен${a.sex === 'f' ? 'а' : ''}: ${why.map(w => esc(w[0]) + evLink(w[1])).join('; ')}` : ''}.</p>`; })() : ''}
   ${a.war ? (() => { const w = (S.wars || []).find(x => x.id === a.war), B = w && S._g.get(w.def); return `<p class="rel">${w && w.phase === 'march' ? `Идёт в поход на «${esc(B ? B.name : '?')}»` : 'Возвращается из похода'}.</p>`; })() : ''}
