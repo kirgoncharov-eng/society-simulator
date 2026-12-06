@@ -22,21 +22,23 @@ registerBuildingKind('pier', {
     const worn = state === 'worn';
     const deckCol = worn ? P.rot : P.logWall;
     const postCol = worn ? P.rot : P.palisade;
-    // Wooden walkway extending from beach (z=-4) out over water (z=+11)
-    B.put(worn ? 'wornBox' : 'woodBox', 0, 1.35, 3.2, 4.6, 0.75, 15.0, deckCol);
-    // Cross-timbers / side curb rails
-    B.put('woodBox', -2.1, 1.85, 3.2, 0.45, 0.4, 14.8, postCol);
-    B.put('woodBox', 2.1, 1.85, 3.2, 0.45, 0.4, 14.8, postCol);
-    // Supporting pilings reaching down into the sea bed
-    for (const lz of [-2.5, 2.0, 6.2, 10.0]) {
-      for (const lx of [-2.0, 2.0]) {
-        B.put('woodCyl', lx, -0.4, lz, 0.72, 5.2, 0.72, postCol);
+    if (B.kit.pools.pierWood) {
+      B.put('pierWood', 0, 0, 0, 1, 1, 1, deckCol);
+      B.put('pierTrim', 0, 0, 0, 1, 1, 1, postCol);
+    } else {
+      // Wooden walkway extending from beach (z=-4) out over water (z=+11)
+      B.put(worn ? 'wornBox' : 'woodBox', 0, 1.35, 3.2, 4.6, 0.75, 15.0, deckCol);
+      B.put('woodBox', -2.1, 1.85, 3.2, 0.45, 0.4, 14.8, postCol);
+      B.put('woodBox', 2.1, 1.85, 3.2, 0.45, 0.4, 14.8, postCol);
+      for (const lz of [-2.5, 2.0, 6.2, 10.0]) {
+        for (const lx of [-2.0, 2.0]) {
+          B.put('woodCyl', lx, -0.4, lz, 0.72, 5.2, 0.72, postCol);
+        }
       }
+      B.put('woodCyl', -2.0, 2.5, 10.2, 0.85, 1.5, 0.85, postCol);
+      B.put('woodCyl', 2.0, 2.5, 10.2, 0.85, 1.5, 0.85, postCol);
+      B.put('woodBox', -1.2, 2.2, -2.8, 1.8, 1.2, 1.6, P.barrel);
     }
-    // Mooring bollards at seaward end + catch crate on shore end
-    B.put('woodCyl', -2.0, 2.5, 10.2, 0.85, 1.5, 0.85, postCol);
-    B.put('woodCyl', 2.0, 2.5, 10.2, 0.85, 1.5, 0.85, postCol);
-    B.put('woodBox', -1.2, 2.2, -2.8, 1.8, 1.2, 1.6, P.barrel);
   },
   site3D(B, st, { P }) {
     const p = Math.max(0.08, Math.min(1, (st.prog || 0) / Math.max(1, st.need || 1)));
@@ -138,8 +140,8 @@ function collectFishingBoats(W0, now) {
         const row = Math.floor(idx / 2);
         let bx, by, ang;
         if (launch.pier) {
-          bx = launch.x + dir.x * (5.5 + row * 7.5) + px * side * 5.2;
-          by = launch.y + dir.y * (5.5 + row * 7.5) + py * side * 5.2;
+          bx = launch.x + dir.x * (8.4 + row * 7.2) + px * side * 5.0;
+          by = launch.y + dir.y * (8.4 + row * 7.2) + py * side * 5.0;
           ang = seaAng;
         } else {
           const spread = (idx - (view.boats.length - 1) / 2) * 6.5;
@@ -195,43 +197,46 @@ function renderSeaVessels3D(W0, now) {
   const colShipHull = new T.Color(0x4a2f1b);
   const colShipSail = new T.Color(0xf4d28c);
 
-  // 1. Settler / emigrant boats (medium hull + cream square sail)
+  // 1. Settler / emigrant boats (curved clinker hull + wind-billowed cream square sail)
   const wy = typeof WATER_Y === 'number' ? WATER_Y : -3.6;
+  const glbBoat = typeof GLB3D !== 'undefined' && !!GLB3D.boat?.hull;
   for (const b of W0.boats || []) {
     const p = boatPos(b, W0.tick);
     if (!p || hb >= maxH) continue;
-    const bob = p.beached || reduce ? 0 : Math.sin(now / 520 + b.t) * 0.55;
-    const afloat = wy + 0.5 + bob;
-    const hullY = p.beached ? Math.max(wy + 0.5, gh(p.x, p.y)) : afloat;
+    const bob = p.beached || reduce ? 0 : Math.sin(now / 520 + b.t) * 0.45;
+    const afloat = wy + (glbBoat ? -0.25 : 0.5) + bob;
+    const hullY = p.beached ? Math.max(wy + 0.1, gh(p.x, p.y)) : afloat;
     const sc = p.fade * 0.92;
-    setInst3(V3.hull, hb, p.x, hullY + 1.4, p.y, sc, sc * 0.9, sc * 0.92, -p.a, 0, 0);
+    setInst3(V3.hull, hb, p.x, hullY + (glbBoat ? 0 : 1.4), p.y, sc, sc * 0.95, sc * 0.95, -p.a, 0, 0);
     V3.hull.setColorAt(hb++, colSettlerHull);
     if (!p.beached && sl < maxS) {
-      setInst3(V3.sail, sl, p.x, afloat + 11.5, p.y, sc, sc, sc, -p.a, 0, 0);
+      setInst3(V3.sail, sl, p.x, afloat + 10.8, p.y, sc, sc, sc, -p.a, 0, 0);
       V3.sail.setColorAt(sl++, colSettlerSail);
     }
   }
 
-  // 2. Village sea fishing boats (small open hull, NO sail, gentle wave bob & pitch)
+  // 2. Village sea fishing boats (curved open clinker skiff, NO sail, gentle wave bob & pitch)
   for (const b of collectFishingBoats(W0, now)) {
     if (hb >= maxH) break;
     const phase = now / 580 + b.x * 0.09 + b.y * 0.05;
     const bob = b.atSea && !reduce ? Math.sin(phase) * 0.35 : 0;
     const roll = b.atSea && !reduce ? Math.cos(phase * 0.8) * 0.08 : 0;
-    const hullY = b.atSea ? (wy + 0.05 + bob) : (b.pier ? wy + 0.25 : Math.max(wy + 0.45, gh(b.x, b.y) + 0.35));
-    setInst3(V3.hull, hb, b.x, hullY + 0.45, b.y, 0.52, 0.54, 0.56, -b.a, 0, roll);
+    const hullY = b.atSea
+      ? (wy + (glbBoat ? -0.18 : 0.05) + bob)
+      : (b.pier ? wy + (glbBoat ? -0.12 : 0.25) : Math.max(wy + 0.05, gh(b.x, b.y)));
+    setInst3(V3.hull, hb, b.x, hullY + (glbBoat ? 0 : 0.45), b.y, 0.56, 0.58, 0.60, -b.a, 0, roll);
     V3.hull.setColorAt(hb++, colFishHull);
   }
 
-  // 3. Overseas trading ships (large broad merchant hull + tall warm ochre-cream sail)
+  // 3. Overseas trading ships (large broad clinker merchant cog + tall warm ochre-cream sail)
   for (const sh of collectOverseasShips(W0, now)) {
     if (hb >= maxH) break;
-    const bob = reduce ? 0 : Math.sin(now / 700 + sh.x * 0.04) * 0.65;
+    const bob = reduce ? 0 : Math.sin(now / 700 + sh.x * 0.04) * 0.55;
     const sc = sh.fade;
-    setInst3(V3.hull, hb, sh.x, wy + 0.8 + bob + 2.2, sh.y, sc * 1.48, sc * 1.38, sc * 1.52, -sh.a, 0, 0);
+    setInst3(V3.hull, hb, sh.x, wy + (glbBoat ? -0.45 : 3.0) + bob, sh.y, sc * 1.48, sc * 1.38, sc * 1.52, -sh.a, 0, 0);
     V3.hull.setColorAt(hb++, colShipHull);
     if (sl < maxS) {
-      setInst3(V3.sail, sl, sh.x, wy + 0.8 + bob + 16.5, sh.y, sc * 1.35, sc * 1.48, sc * 1.48, -sh.a, 0, 0);
+      setInst3(V3.sail, sl, sh.x, wy + bob + 16.0, sh.y, sc * 1.35, sc * 1.48, sc * 1.48, -sh.a, 0, 0);
       V3.sail.setColorAt(sl++, colShipSail);
     }
   }

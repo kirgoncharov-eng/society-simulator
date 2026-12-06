@@ -143,13 +143,23 @@ registerBuildingKind('smithy', {
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
     const worn = state === 'worn', hs = worn ? 0.86 : 1;
     const ironDark = new B.kit.T.Color(0x3a3d42);
-    // Early-medieval dark timber smithy with stone hearth/chimney & glowing forge
-    B.put(worn ? 'wornBox' : 'woodBox', 0, 2.5 * hs, 0, w, 5.0 * hs, d, worn ? P.rot : P.darkTimber);
-    B.put(worn ? 'wornRoof' : 'shingleX', 0, 4.9 * hs, 0, w + 0.4, 3.6 * hs, d + 0.4, worn ? P.rot : P.tesDark);
-    B.put('stoneCyl', w * 0.32, 6.8 * hs, -d * 0.15, 2.2, 7.6, 2.2, P.chimney);
-    B.put('glowBox', w * 0.35, 1.6, d * 0.25, 2.2, 1.8, 1.6);
-    B.put('charBox', -w * 0.3, 1.0, d * 0.56, 2.2, 1.5, 1.2, ironDark); // outdoor anvil
-    B.smoke(w * 0.32, 11.4 * hs, -d * 0.15, 0.95);
+    if (B.kit.pools.smithyWall) {
+      const sx = w / 10, sz = d / 8, tilt = worn ? 0.07 : 0;
+      B.put('smithyWall', 0, 0, 0, sx, hs, sz, worn ? P.rot : P.darkTimber, 0, 0, tilt);
+      B.put('smithyRoof', 0, 0, 0, sx, hs, sz, worn ? P.rot : P.tesDark, 0, 0, tilt);
+      B.put('smithyStone', 0, 0, 0, sx, hs, sz, P.chimney);
+      B.put('smithyTrim', 0, 0, 0, sx, hs, sz, ironDark);
+      if (!worn) B.put('smithyEmber', 0, 0, 0, sx, hs, sz);
+      B.smoke(2.9 * sx, 11.4 * hs, -1.0 * sz, 0.95);
+    } else {
+      // Fallback: Early-medieval dark timber smithy with stone hearth/chimney & glowing forge
+      B.put(worn ? 'wornBox' : 'woodBox', 0, 2.5 * hs, 0, w, 5.0 * hs, d, worn ? P.rot : P.darkTimber);
+      B.put(worn ? 'wornRoof' : 'shingleX', 0, 4.9 * hs, 0, w + 0.4, 3.6 * hs, d + 0.4, worn ? P.rot : P.tesDark);
+      B.put('stoneCyl', w * 0.32, 6.8 * hs, -d * 0.15, 2.2, 7.6, 2.2, P.chimney);
+      B.put('glowBox', w * 0.35, 1.6, d * 0.25, 2.2, 1.8, 1.6);
+      B.put('charBox', -w * 0.3, 1.0, d * 0.56, 2.2, 1.5, 1.2, ironDark); // outdoor anvil
+      B.smoke(w * 0.32, 11.4 * hs, -d * 0.15, 0.95);
+    }
   },
   draw2D(c, bd, state, { px }) {
     const { width: w, depth: d } = buildFootprint(bd);

@@ -119,14 +119,17 @@ function buildPlantings3D(kit, W0, season, P, lod = 2) {
           woodCyl.add(tx, ty + 1.7, tz, 0.42, 3.4, 0.42, 0, barkCol);
           if (!winter) foliage.add(tx, ty + 3.4, tz, 1.8, 1.7, 1.8, r + c0, youngLeafCol);
         } else {
-          // Mature bearing fruit tree: bare in winter, blossoms in spring, lush in summer, fruit in autumn
-          woodCyl.add(tx, ty + 2.5, tz, 0.95, 5.0, 0.95, 0, barkCol);
+          // Mature bearing fruit tree: forked oak/apple trunk (broadleaf.glb) + multi-lobe crown
+          const trPool = kit.pools.treeTrunk;
+          if (trPool) trPool.add(tx, ty, tz, 6.2, 6.4, 6.2, (r * 3 + c0) * 1.7, barkCol);
+          else woodCyl.add(tx, ty + 2.5, tz, 0.95, 5.0, 0.95, 0, barkCol);
           if (winter) {
-            // Bare forked winter branches
-            woodCyl.add(tx - 0.9, ty + 5.1, tz, 0.42, 2.8, 0.42, 0, barkCol, 0.15, 0.55);
-            woodCyl.add(tx + 0.9, ty + 5.1, tz + 0.3, 0.42, 2.6, 0.42, 0, barkCol, -0.2, -0.52);
+            if (!trPool) {
+              woodCyl.add(tx - 0.9, ty + 5.1, tz, 0.42, 2.8, 0.42, 0, barkCol, 0.15, 0.55);
+              woodCyl.add(tx + 0.9, ty + 5.1, tz + 0.3, 0.42, 2.6, 0.42, 0, barkCol, -0.2, -0.52);
+            }
           } else {
-            foliage.add(tx, ty + 6.2, tz, 4.7, 4.1, 4.7, (r * 3 + c0) * 1.1, orchardCrownCol);
+            foliage.add(tx, ty + 6.2, tz, 5.2, 4.6, 5.2, (r * 3 + c0) * 1.1, orchardCrownCol);
             if (autumn) {
               // Visible autumn apples/pears studded on the crown
               foliage.add(tx + 1.5, ty + 6.4, tz + 1.3, 1.05, 1.05, 1.05, 0, fruitCol);
