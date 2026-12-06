@@ -68,10 +68,11 @@ function tradeMonth(S) {
     m.car = { from: A.id, to: B.id, x: X, qx, y: Y, qy, px, py, phase: 'go', t: S.tick, why: `Обмен выгоден обоим. «${A.name}» отдаёт лишнее (${GACC[X]}) и получает ${GACC[Y]}: дома ${GPRO[Y]} не хватает. Для «${B.name}» наоборот: ${GNOM[Y]} у неё в избытке, а ${GNOM[X]} ${GNEED[X]}. Чем сильнее расходятся нужды, тем выгоднее сделка.` };
   }
 }
-function caravans(S) {
-  for (const a of S.agents.slice()) {
-    if (!S._a.has(a.id)) continue;
-    const c = a.car; if (!c) continue;
+function caravans(S, traders) {
+  // Movement gathered these in population order. Recheck membership and
+  // the assigned caravan after meetings and deaths along the way.
+  for (const a of traders) {
+    const c = a.car; if (!c || !S._a.has(a.id)) continue;
     const A = S._g.get(c.from), B = S._g.get(c.to);
     if (!A || a.group !== c.from) { a.car = null; continue; }
     if (a._travel?.arrived || (S.tick + a.id) % 6 === 0) {

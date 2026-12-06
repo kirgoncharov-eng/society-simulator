@@ -77,6 +77,14 @@ function walkingEdges(S, c, costs, walls, edges) {
   edges.ready[c] = 1;
 }
 
+const gridX = Uint8Array.from({ length: N * N }, (_, c) => c % N);
+const gridY = Uint8Array.from({ length: N * N }, (_, c) => (c / N) | 0);
+const walkHeuristic = Float64Array.from(gridX, (x, c) => {
+  const y = gridY[c];
+  return (Math.max(x, y) + 0.414 * Math.min(x, y)) * 0.5;
+});
+const SEARCH_LIMIT = 6000;
+
 function aStar(S, c0, c1) {
   if (c0 === c1) return [c0];
   const costs = navigationCosts(S), walls = wallCells(S);
@@ -92,11 +100,13 @@ function aStar(S, c0, c1) {
   }
   const gS = S._gS || (S._gS = new Float64Array(NN)), from = S._from || (S._from = new Int32Array(NN)), seen = S._seen || (S._seen = new Int32Array(NN));
   S._stamp = (S._stamp || 0) + 1; const stamp = S._stamp;
-  const tx = c1 % N, ty = (c1 / N) | 0, h = c => { const dx = Math.abs(c % N - tx), dy = Math.abs(((c / N) | 0) - ty); return (Math.max(dx, dy) + 0.414 * Math.min(dx, dy)) * 0.5; };
-  const heap = S._pathHeap || (S._pathHeap = []), hf = S._pathPriorities || (S._pathPriorities = []);
-  heap.length = hf.length = 0;
+  const tx = gridX[c1], ty = gridY[c1];
+  const h = c => walkHeuristic[Math.abs(gridY[c] - ty) * N + Math.abs(gridX[c] - tx)];
+  const heap = S._pathHeap || (S._pathHeap = new Int16Array(SEARCH_LIMIT * WALK_OFFSET.length + 1));
+  const hf = S._pathPriorities || (S._pathPriorities = new Float64Array(heap.length));
+  let size = 0;
   const push = (cell, priority) => {
-    let i = heap.length;
+    let i = size++;
     while (i > 0) {
       const parent = (i - 1) >> 1;
       if (hf[parent] <= priority) break;
@@ -109,8 +119,7 @@ function aStar(S, c0, c1) {
   };
   const pop = () => {
     const top = heap[0];
-    const last = heap.pop(), priority = hf.pop();
-    const size = heap.length;
+    const last = heap[--size], priority = hf[size];
     if (!size) return top;
     let i = 0;
     for (let child = 2 * i + 1; child < size; child = 2 * i + 1) {
@@ -128,7 +137,7 @@ function aStar(S, c0, c1) {
   seen[c0] = stamp; gS[c0] = 0; from[c0] = -1; push(c0, h(c0));
   const closed = S._closed || (S._closed = new Int32Array(NN));
   let it = 0;
-  while (heap.length && it++ < 6000) {
+  while (size && it++ < SEARCH_LIMIT) {
     const c = pop(); if (closed[c] === stamp) continue; closed[c] = stamp;
     if (c === c1) { const out = []; for (let q = c; q !== -1; q = from[q]) out.push(q); return out.reverse(); }
     if (!edges.ready[c]) walkingEdges(S, c, costs, walls, edges);
@@ -292,15 +301,33 @@ function dryRing(S, cx, cy, a0, r) {
   return { x: clamp(cx + Math.cos(a0) * r, 10, 990), y: clamp(cy + Math.sin(a0) * r, 10, 990) };
 }
 function usable(S, c, g) { const o = S.own && S.own[c]; return !o || !g || o === g.id || allied(S, o, g.id) || g.lord === o || !!(g.cutRight && g.cutRight.o === o && g.cutRight.until > S.tick); } // Л3: a bought right to cut
+// Geometry is stable for a search origin. Check the live stocks, rights and
+// routes in distance order, with the original cell order breaking ties.
+const forestSearches = new WeakMap();
+const searchCellX = Array.from({ length: N * N }, (_, c) => (c % N) * CS + 10);
+const searchCellY = Array.from({ length: N * N }, (_, c) => Math.floor(c / N) * CS + 10);
 function nearestForest(S, p, g, fuel = false) {
-  let best = null, nearest = 420 ** 2;
-  for (let c = 0; c < S.wood.length; c++) {
-    const stage = S.forest[c];
-    if (S.wood[c] <= 0.25 || (fuel ? stage < FOREST.scrub : stage !== FOREST.mature)) continue;
-    const x = (c % N) * CS + 10, y = Math.floor(c / N) * CS + 10;
-    const distance = (x - p.x) ** 2 + (y - p.y) ** 2;
-    if (distance >= nearest || S.occ[c] || !usable(S, c, g) || forestClosed(S, c, g) || (g && !reach(S, p.x, p.y, x, y))) continue;
-    best = c; nearest = distance;
+  let search = forestSearches.get(p);
+  if (!search || search.x !== p.x || search.y !== p.y) {
+    const cells = [], distances = new Float64Array(N * N);
+    for (let c = 0; c < S.wood.length; c++) {
+      const distance = (searchCellX[c] - p.x) ** 2 + (searchCellY[c] - p.y) ** 2;
+      if (distance < 420 ** 2) {
+        cells.push(c);
+        distances[c] = distance;
+      }
+    }
+    cells.sort((a, b) => distances[a] - distances[b] || a - b);
+    search = { x: p.x, y: p.y, cells };
+    forestSearches.set(p, search);
   }
-  return best;
+  const wood = S.wood, forest = S.forest, occupied = S.occ;
+  for (const c of search.cells) {
+    const stage = forest[c];
+    if (wood[c] <= 0.25 || (fuel ? stage < FOREST.scrub : stage !== FOREST.mature)) continue;
+    if (occupied[c] || !usable(S, c, g) || forestClosed(S, c, g) ||
+        (g && !reach(S, p.x, p.y, searchCellX[c], searchCellY[c]))) continue;
+    return c;
+  }
+  return null;
 }

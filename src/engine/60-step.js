@@ -4,7 +4,7 @@ function step(S, plans) {
   advanceWeather(S);
   if (!S.wear) navInit(S);
   if (!S.springs) springsInit(S);
-  const day = S.tick % 360;
+  const day = S.tick % 360, season = seasonOf(S.tick, S.climate);
   const frozen = S.climate === 'north' ? day >= 352 || day < 106 : day >= 12 && day < 78;
   const passage = riverPassage(S.tick, S.climate, frozen);
   if (S.riverPassage !== passage) { S.riverPassage = passage; S.navV++; }
@@ -12,7 +12,7 @@ function step(S, plans) {
   if (day === HARVEST_START || day === HARVEST_END)
     for (const g of S.groups) if (g.home && !g.dead && g.fields.length) jobs(S, g, false);
   const P = S.params;
-  const reg = 0.38 * (1.25 - P.scarcity) * (S.tick < S.drought ? 0.3 : 1) * (seasonOf(S.tick, S.climate) === 0 ? 0.45 : 1.15);
+  const reg = 0.38 * (1.25 - P.scarcity) * (S.tick < S.drought ? 0.3 : 1) * (season === 0 ? 0.45 : 1.15);
   const regF = 0.38 * (1.25 - P.scarcity) * 1.9;
   const regLand = reg * 1.25;
   for (const n of S.nodes) n.amt = Math.min(n.cap, n.amt + (n.kind === 'fish' ? regF : regLand));
@@ -22,19 +22,22 @@ function step(S, plans) {
     for (const id of g.members) { const m = S._agentsById[id]; sx += m.x; sy += m.y; }
     g.cx = sx / g.members.length; g.cy = sy / g.members.length;
   }
-  const fishing = move(S, plans);
+  const light = daylightHours(S.tick);
+  const traders = S._movingTraders || (S._movingTraders = []);
+  traders.length = 0;
+  const fishing = move(S, plans, light, season, traders);
   deliver(S);
-  caravans(S);
+  caravans(S, traders);
   wars(S);
   if (S.tick % 6 === 0) patrol(S);
-  produce(S, fishing);
-  lifecycle(S);
+  produce(S, fishing, light, season);
+  lifecycle(S, season);
   births(S);
   if (S.tick % 30 === 0) { trailsMonth(S); monthly(S); }
   monthDays(S);
   campDay(S);
   pilgrimDay(S);
-  if (S.tick % 360 >= 200 && S.tick % 360 < 260) pilgrimages(S);
+  if (day >= 200 && day < 260) pilgrimages(S);
   inflow(S);
   resolveBeerDeaths(S);
 }
@@ -46,22 +49,22 @@ function nodeOf(S, id) {
 
 function moveDistance(dx, dy) {
   const x = Math.abs(dx), y = Math.abs(dy);
-  const max = Math.max(x, y);
-  if (!max) return 0;
+  if (!x && !y) return 0;
   // Use the same normalized two-term sum as hypot, without its generic argument loop.
-  const ratio = Math.min(x, y) / max;
+  const max = x >= y ? x : y, ratio = (x >= y ? y : x) / max;
   return Math.sqrt(1 + ratio * ratio) * max;
 }
 
-function move(S, plans) {
+function move(S, plans, light, season, traders) {
   const A = S.agents, tick = S.tick;
   const fordRisk = S.riverPassage === 'ice' ? 0.0004 : 0.00025;
   const guardPost = Math.floor(tick / 160), guardWall = Math.floor(tick / 120);
-  const winter = seasonOf(tick, S.climate) === 0;
-  const costs = navigationCosts(S), light = daylightHours(tick);
+  const winter = season === 0;
+  const costs = navigationCosts(S), homes = S._groupsById;
   const fishing = planRiverFishing(S, light), sea = planSeaFishing(S, light, plans);
-  for (const a of A) {
-    const voyage = sea?.byPerson.get(a.id);
+  for (let i = 0; i < A.length; i++) {
+    const a = A[i], car = a.car, voyage = sea?.byPerson.get(a.id);
+    if (car) traders.push(a);
     if (voyage) {
       const { route } = voyage;
       a.x = voyage.voyage.launch.x; a.y = voyage.voyage.launch.y;
@@ -70,10 +73,10 @@ function move(S, plans) {
       if (route.length && (S.tick + a.id) % 3 === 0) leaveTracks(S, a, route, route.length, false, 3, 5, 2);
       continue;
     }
-    let tx, ty, restAtHome = false;
-    const gH = a.group && S._groupsById[a.group];
+    let tx, ty, restAtHome = false, assignedHouse;
+    const gH = a.group && homes[a.group];
     const wp = a.war ? warTarget(S, a) : null;
-    const cp = !wp && a.car ? carTarget(S, a) : null;
+    const cp = !wp && car ? carTarget(S, a) : null;
     const escape = a.escape && nodeOf(S, gH?.target);
     const outing = fishing?.get(a.id);
     if (outing) { tx = outing.spot.x; ty = outing.spot.y; }
@@ -101,7 +104,7 @@ function move(S, plans) {
       else if (a.job === 'stone' && g.stoneCell !== null) p = { x: (g.stoneCell % 50) * 20 + 10, y: Math.floor(g.stoneCell / 50) * 20 + 10 };
       else if (a.job === 'craft') p = g.workshop || g.home;
       else if (a.job === 'pray' && g.shrine) p = g.shrine;
-      else if (a.job === 'fish') { p = houseOf(g, a.house) || g.home; }
+      else if (a.job === 'fish') { assignedHouse = houseOf(g, a.house); p = assignedHouse || g.home; }
       else if (a.job === 'herd') p = herdTarget(S, g, a);
       else if (a.job === 'hay') {
         p = hayTarget(S, g, a);
@@ -122,18 +125,18 @@ function move(S, plans) {
         } else { const ang = a.id * 1.7 + tick / 140; p = { x: g.home.x + Math.cos(ang) * 34, y: g.home.y + Math.sin(ang) * 34 }; }
       }
       else if (a.job === 'gather') p = nodeOf(S, g.target);
-      else if (a.job === 'home') p = houseOf(g, a.house);
+      else if (a.job === 'home') p = assignedHouse = houseOf(g, a.house);
       else if (g.craftOrders?.[a.job]) p = craftTarget(S, g, a.job);
       if (!p || a.role === 'leader' || a.job === 'lead') { const ang = a.id * 2.39996, r = a.role === 'leader' ? 4 : 10 + (a.id % 4) * 6; p = { x: g.home.x + Math.cos(ang) * r, y: g.home.y + Math.sin(ang) * r }; }
       if (a.rite && tick < a.rite.until) { p = a.rite; restAtHome = false; }
       const spread = a.job === 'gather' ? 3 : a.job === 'build' ? 0.45 : 1.2;
       tx = p.x + j * spread; ty = p.y + j2 * spread;
       if (a.job === 'home' || !costs[cellAt(tx, ty)]) { tx = p.x; ty = p.y; }
-    } else if (a.group && a.scout && S._groupsById[a.group].camp) {
+    } else if (a.group && a.scout && homes[a.group].camp) {
       // С3: a scout walks to the place he is to look at, looks around, and walks back to the camp
-      const C = S._groupsById[a.group].camp; tx = a.scout.back ? C.x : a.scout.x; ty = a.scout.back ? C.y : a.scout.y;
+      const C = homes[a.group].camp; tx = a.scout.back ? C.x : a.scout.x; ty = a.scout.back ? C.y : a.scout.y;
     } else if (a.group) {
-      const g = S._groupsById[a.group];
+      const g = homes[a.group];
       if (a.role === 'leader' && g.camp) { tx = g.camp.x + Math.sin(tick / 47 + a.id) * 8; ty = g.camp.y + Math.cos(tick / 53 + a.id) * 8; }
       else if (a.role === 'leader') {
         const n = nodeOf(S, g.target);
@@ -160,7 +163,7 @@ function move(S, plans) {
     ty = clamp(ty, 6, 994);
     if (!costs[cellAt(tx, ty)] && (wp || cp)) { tx = (wp || cp).x; ty = (wp || cp).y; }
     const trip = wp ? 'war' : cp ? 'caravan' : a.scout ? 'scout' : a.pilgrim && gH?.home ? 'pilgrim' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
-    const home = !trip && gH?.home ? (a.job === 'herd' && shepherdCamp(S, gH)) || houseOf(gH, a.house) : null;
+    const home = !trip && gH?.home ? (a.job === 'herd' && shepherdCamp(S, gH)) || (assignedHouse === undefined ? houseOf(gH, a.house) : assignedHouse) : null;
     const shelter = !trip && gH?.home && (home && !home.ruined ? home : gH.home);
     // Seasonal pauses apply to travel as well as work at the destination.
     const resting = restAtHome && !!shelter;
@@ -178,18 +181,47 @@ function move(S, plans) {
 
 function meet(S, agents) {
   const order = S._meetingOrder || (S._meetingOrder = []);
-  order.length = agents.length;
-  for (let i = 0; i < agents.length; i++) order[i] = agents[i];
+  if (S._meetingAgents !== agents || order.length !== agents.length) {
+    S._meetingAgents = agents;
+    order.length = agents.length;
+    for (let i = 0; i < agents.length; i++) {
+      const person = agents[i];
+      order[i] = { person, id: person.id, x: person.x, y: person.y };
+    }
+  } else for (const record of order) {
+    record.x = record.person.x;
+    record.y = record.person.y;
+  }
   order.sort((a, b) => a.x - b.x || a.id - b.id);
-  for (let i = 0; i < order.length; i++) {
-    const a = order[i];
-    for (let j = i + 1; j < order.length; j++) {
-      const b = order[j], dx = b.x - a.x;
+
+  let positions = S._meetingPositions;
+  if (!positions || positions.x.length < order.length) {
+    const capacity = Math.max(64, order.length * 2);
+    positions = S._meetingPositions = { x: new Float64Array(capacity), y: new Float64Array(capacity) };
+  }
+  const { x, y } = positions, count = order.length;
+  for (let i = 0; i < count; i++) {
+    x[i] = order[i].x;
+    y[i] = order[i].y;
+  }
+  // Keep the original x/id traversal and hand the random state back to
+  // interact(), which can itself draw random numbers.
+  let state = S.rng;
+  for (let i = 0; i < count; i++) {
+    const ax = x[i], ay = y[i];
+    for (let j = i + 1; j < count; j++) {
+      const dx = x[j] - ax;
       if (dx > 55) break;
-      const dy = b.y - a.y;
-      if (dx * dx + dy * dy < 3025 && rnd(S) < 0.02) interact(S, a, b);
+      const dy = y[j] - ay;
+      if (!(dx * dx + dy * dy < 3025)) continue;
+      state = (state + RNG_STEP) | 0;
+      if (randomAt(state) >= 0.02) continue;
+      S.rng = state;
+      interact(S, order[i].person, order[j].person);
+      state = S.rng;
     }
   }
+  S.rng = state;
 }
 
 function bump(a, b, d) { a.trust[b.id] = clamp((a.trust[b.id] || 0) + d, -1, 1); }
@@ -238,20 +270,21 @@ function interact(S, a, b) {
   }
 }
 
-function produce(S, fishing) {
-  const P = S.params, claims = new Map(), season = seasonOf(S.tick, S.climate);
+function produce(S, fishing, light, season) {
+  const P = S.params, claims = new Map(), agentsById = S._agentsById;
   const cropDrought = S.tick < S.drought ? 0.4 : 1;
   const cropScarcity = 1.2 - 0.5 * P.scarcity;
   const add = (n, c) => { if (!claims.has(n.id)) claims.set(n.id, { n, list: [] }); claims.get(n.id).list.push(c); };
+  let childrenByVillage;
   for (const g of S.groups) {
     const k = g.members.length, syn = (1 + P.synergy * 4 * (1 - Math.exp(-(k - 1) / 6))) / (1 + g.entropy);
     const n = nodeOf(S, g.target);
     const effortCost = 0.0012 * (1 + g.entropy * 0.7);
     if (!g.home) {
-      const L = S._agentsById[g.leader];
+      const L = agentsById[g.leader];
       if (!n || !L || Math.hypot(L.x - n.x, L.y - n.y) > 90) continue;
       let E = 0;
-      for (const id of g.members) { const m = S._agentsById[id], e = m.skill * m.energy; m.eff += e; E += e; m.energy -= effortCost; }
+      for (const id of g.members) { const m = agentsById[id], e = m.skill * m.energy; m.eff += e; E += e; m.energy -= effortCost; }
       add(n, { g, pot: 0.14 * E * syn });
       continue;
     }
@@ -260,14 +293,16 @@ function produce(S, fishing) {
     const harvest = S.workAudit && g.fields.length && inHarvest(S.tick) ? S.workAudit.harvest : null;
     if (harvest) harvest.villagerDays += g.members.length;
     let gpot = 0, workers = 0;
-    g._gath = [];
+    (g._gath ||= []).length = 0;
     const tm = 1 + 0.5 * Math.min(1, g.tools / Math.max(1, k * 0.6));
     const ironBonus = 1 + 0.32 * Math.min(1, ironToolsOf(g) / Math.max(1, k * 0.6));
-    const light = daylightHours(S.tick), homes = householdLoad(S, g); // the family's time budget (Ч2)
-    for (const id of g.members) {
-      const m = S._agentsById[id];
+    childrenByVillage ||= villageChildren(S);
+    const homes = householdLoad(S, g, childrenByVillage.get(g.id));
+    const members = g.members;
+    for (let i = 0; i < members.length; i++) {
+      const id = members[i], m = agentsById[id];
       if (m.haul || m._travel || m._workBlocked || (m.rite && S.tick < m.rite.until)) continue;
-      const b = m._day = dayBudget(S, g, m, light, homes);
+      const b = dayBudget(m, light, homes);
       const outing = fishing?.get(id);
       if (outing && outing.g === g) {
         if (b.work > 0) finishRiverFishing(S, m, outing, b);
@@ -275,23 +310,24 @@ function produce(S, fishing) {
         m.energy -= effortCost * Math.min(3, b.work) / WORK_REF;
         continue;
       }
-      const e = jobSkill(m, m.job) * m.energy * tm * b.f;
+      const job = m.job;
+      const e = jobSkill(m, job) * m.energy * tm * b.f;
       let worked = false;
-      if (m.job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.12 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
-      else if (m.job === 'farm') {
+      if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.12 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
+      else if (job === 'farm') {
         const f = g.fields[(m.slot || 0) % Math.max(1, g.fields.length)];
         if (f && season !== 0 && within(m.x - f.x, m.y - f.y, 30)) {
           // Б3б: a village that grinds at a water mill has the hours of the hand quern for the field
           const food = 0.34 * e * syn * f.fert * cropDrought * cropScarcity * HAUL * (g.milled ? 1.04 : 1) * hedgeShelter(S, f) * ironBonus; // Л4: a grown hedge shelters the crop
           const v = farmYield(S, f, season, food, e);
           if (season === 3) g.straw = Math.min(g.members.length * 2, (g.straw || 0) + v * 0.12);
-          const ow = f.owner && S._agentsById[f.owner];
+          const ow = f.owner && agentsById[f.owner];
           // Л2: an assart is the clearer's even on common land
           if ((g.land === 'private' || f.assart) && ow && ow.group === g.id) { if (ow === m) { m.wealth += v * 0.5; m.grainW = (m.grainW || 0) + v * 0.5; load(m, 'food', v * 0.5); } else { ow.wealth += v * 0.35; ow.grainW = (ow.grainW || 0) + v * 0.35; m.wealth += v * 0.15; load(m, 'food', v * 0.5); m.hired = S.tick; } grainIn(g, v * 0.5); }
           else { load(m, 'food', v); grainIn(g, v); } // Б3а: what the fields give is grain
           worked = true;
         }
-      } else if (m.job === 'wood') {
+      } else if (job === 'wood') {
         const c = forestTarget(S, g, m.firewood), kind = m.firewood ? 'fuel' : 'wood';
         if (c != null && (!m.load || m.lk === kind)) {
           const point = cellCenter(c);
@@ -306,7 +342,7 @@ function produce(S, fishing) {
             }
           }
         }
-      } else if (m.job === 'build') {
+      } else if (job === 'build') {
         const site = g.site;
         const countBuild = harvest && site && site.kind !== 'field' && site.kind !== 'clear';
         const ordinary = countBuild && !urgentBuild(S, g, site);
@@ -315,12 +351,12 @@ function produce(S, fishing) {
           harvest.buildDays++;
           if (ordinary) harvest.ordinaryBuildDays++;
         }
-      } else if (m.job === 'stone') {
+      } else if (job === 'stone') {
         const c = g.stoneCell;
         if (c !== null && within(m.x - ((c % 50) * 20 + 10), m.y - (Math.floor(c / 50) * 20 + 10), 30)) { load(m, 'stone', 0.07 * e * syn * HAUL); worked = true; }
-      } else if (m.job === 'hay') {
+      } else if (job === 'hay') {
         worked = hayWork(S, g, m, e * syn);
-      } else if (m.job === 'craft') {
+      } else if (job === 'craft') {
         const w = g.workshop || g.home;
         if (w && within(m.x - w.x, m.y - w.y, 26)) {
           const n0 = g.members.length, wantsCloth = (g.cloth || 0) < n0 * 0.6;
@@ -340,9 +376,9 @@ function produce(S, fishing) {
           }
         }
       }
-      else if (g.craftOrders?.[m.job]) worked = craftWork(S, g, m, e * syn);
+      else if (g.craftOrders?.[job]) worked = craftWork(S, g, m, e * syn);
       if (worked) {
-        if (harvest && m.job === 'farm') harvest.farmDays++;
+        if (harvest && job === 'farm') harvest.farmDays++;
         m.eff += e; m.energy -= effortCost * b.f; workers++;
         const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009;
         if (before < 1 && m.xp[m.job] >= 1) { m.master = m.job; bio(S, m, 'master', `Становится мастером: ${TITLE[m.job]}${m.teacherName ? `, как ${m.sex === 'f' ? 'её' : 'его'} учитель ${m.teacherName}` : ''}`); if (!S.masters) S.masters = {}; if (!S.masters[m.job]) { S.masters[m.job] = 1; log(S, 'tech', `${m.name} становится первым в мире: ${TITLE[m.job]}`, m.x, m.y, g.hue, { why: `Три года одной и той же работы. Опыт поднимает выработку на 60%, поэтому вождь ставит мастера на его дело в первую очередь. Так рождается специализация.`, who: [m.id], gs: [g.id] }); } }
@@ -377,22 +413,25 @@ function produce(S, fishing) {
   }
 }
 
-function lifecycle(S) {
-  const dead = [], winter = seasonOf(S.tick, S.climate) === 0;
-  for (const a of S.agents) {
+function lifecycle(S, season) {
+  const dead = [], winter = season === 0, agents = S.agents, groupsById = S._groupsById;
+  let state = S.rng;
+  for (let i = 0; i < agents.length; i++) {
+    const a = agents[i];
     a.age += 1 / 360;
     a.wealth -= a.age < 18 ? 0.025 : 0.033;
     // light hunger wears one down slowly, deep hunger fast; the deficit is not a debt that grows without end
     if (a.wealth < -1.5) a.wealth = -1.5;
     if (a.wealth < 0) a.energy -= 0.0004 + 0.0004 * Math.min(1, -a.wealth / 1.5); else a.energy += 0.003 * (1.05 - a.energy);
-    const gq = a.group && S._groupsById[a.group]; if (gq && gq.home) { if (gq.thirst) a.energy -= 0.0016; else if (gq.wShort > 1) a.energy -= 0.0012; }
+    const group = a.group, gq = group && groupsById[group]; if (gq && gq.home) { if (gq.thirst) a.energy -= 0.0016; else if (gq.wShort > 1) a.energy -= 0.0012; }
     const heat = a.shel && gq ? gq.heat || 0 : 0;
     if (winter) a.energy += a.shel ? -0.0004 + heat * (a.hut ? 0.0006 : 0.0008) : -0.0008;
     a.energy = clamp(a.energy, 0, 1);
     if (a.age > a.life) dead.push([a, 'death']);
     else if (a.energy < 0.03) dead.push([a, 'burnout']);
     else {
-      const roll = rnd(S), dirty = gq?.dirty || 0;
+      state = (state + RNG_STEP) | 0;
+      const roll = randomAt(state), dirty = gq?.dirty || 0;
       // At age 80 or less and dirt at most 1.5, the maximum daily risk is below 0.004.
       if ((roll < 0.004 || a.age > 80 || dirty > 1.5) &&
           roll < (0.004 + 0.0013 * Math.exp((a.age - 25) / 11)) / 360 *
@@ -402,6 +441,7 @@ function lifecycle(S) {
             (gq?.bath ? 0.92 : 1)) dead.push([a, 'sick']); // Б5: the bathhouse
     }
   }
+  S.rng = state;
   for (const [a, why] of dead) removeAgent(S, a, why);
 }
 

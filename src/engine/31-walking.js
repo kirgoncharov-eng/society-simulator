@@ -109,6 +109,16 @@ function quickWalk(S, start, end, c0, c1, costs, walls) {
   return visitLine(start, end, CS, N, c => costs[c] && !walls[c] && !guides[c] && S.ter[c] !== 'w' && S.ter[c] !== 'h');
 }
 
+// A corridor's centre and guide points recur in many journeys. Cache
+// their chord costs from the same version of the terrain, walls and trails.
+function corridorChords(S) {
+  let cache = S._corridorChords;
+  if (!cache || cache.nav !== S.navV || cache.wall !== S.wallV) {
+    cache = S._corridorChords = { nav: S.navV, wall: S.wallV, costs: new Map() };
+  }
+  return cache.costs;
+}
+
 function walkPoints(S, start, end) {
   const c0 = cellAt(start.x, start.y), c1 = cellAt(end.x, end.y);
   const costs = navigationCosts(S), walls = wallCells(S);
@@ -117,45 +127,61 @@ function walkPoints(S, start, end) {
   const cells = getPath(S, c0, c1);
   if (!cells) return null;
 
-  const raw = [start];
+  const raw = [start], codes = [-1], cache = corridorChords(S);
+  const add = (point, code = -1) => { raw.push(point); codes.push(code); };
+  const costOf = (from, to, a, b, styled = false) => {
+    if (a < 0 || b < 0) return walkingChord(S, from, to, costs, walls, styled);
+    const key = (a * N * N * 2 + b) * 2 + Number(styled);
+    let cost = cache.get(key);
+    if (cost !== undefined) return cost;
+    cost = walkingChord(S, from, to, costs, walls, styled);
+    if (cache.size >= 16384) cache.clear();
+    cache.set(key, cost);
+    return cost;
+  };
   for (let i = 0; i < cells.length; i++) {
-    const c = cells[i], center = cellCenter(c), guide = S.trailGuides[c];
-    if ((i === 0 || i === cells.length - 1) && !guide && S.ter[c] !== 'w') continue;
-    const p = guide && S.ter[c] !== 'w' ? { x: guide[0], y: guide[1] } : center;
-    if (!Number.isFinite(walkingChord(S, raw[raw.length - 1], p, costs, walls))) {
-      if (!Number.isFinite(walkingChord(S, raw[raw.length - 1], center, costs, walls))) {
-        const previous = i > 0 ? cellCenter(cells[i - 1]) : null;
-        if (previous && Number.isFinite(walkingChord(S, raw[raw.length - 1], previous, costs, walls)) &&
-            Number.isFinite(walkingChord(S, previous, center, costs, walls))) raw.push(previous);
+    const c = cells[i], guide = S.trailGuides[c], wet = S.ter[c] === 'w';
+    if ((i === 0 || i === cells.length - 1) && !guide && !wet) continue;
+    const center = cellCenter(c), guided = !!guide && !wet;
+    const p = guided ? { x: guide[0], y: guide[1] } : center;
+    const last = raw[raw.length - 1], lastCode = codes[codes.length - 1];
+    const midCode = c * 2, pointCode = midCode + Number(guided);
+    if (!Number.isFinite(costOf(last, p, lastCode, pointCode))) {
+      if (!guided || !Number.isFinite(costOf(last, center, lastCode, midCode))) {
+        const previousCell = cells[i - 1], previous = i > 0 ? cellCenter(previousCell) : null;
+        if (previous && Number.isFinite(costOf(last, previous, lastCode, previousCell * 2)) &&
+            Number.isFinite(costOf(previous, center, previousCell * 2, midCode))) add(previous, previousCell * 2);
         else {
-          const gate = bestGate(S, raw[raw.length - 1], center, costs, walls);
+          const gate = bestGate(S, last, center, costs, walls);
           if (!gate) return null;
-          raw.push(gate);
+          add(gate);
         }
       }
-      raw.push(center);
-    } else raw.push(p);
+      add(center, midCode);
+    } else add(p, pointCode);
   }
   const last = raw[raw.length - 1];
   if (!Number.isFinite(walkingChord(S, last, end, costs, walls))) {
     const center = cellCenter(c1);
-    if (Number.isFinite(walkingChord(S, last, center, costs, walls)) &&
-        Number.isFinite(walkingChord(S, center, end, costs, walls))) raw.push(center);
+    if (Number.isFinite(costOf(last, center, codes[codes.length - 1], c1 * 2)) &&
+        Number.isFinite(walkingChord(S, center, end, costs, walls))) add(center, c1 * 2);
     else {
       const gate = bestGate(S, last, end, costs, walls);
       if (!gate) return null;
-      raw.push(gate);
+      add(gate);
     }
   }
-  raw.push(end);
+  add(end);
   if (raw.length === 2) return raw;
   const cumulative = [0];
-  for (let i = 1; i < raw.length; i++) cumulative.push(cumulative[i - 1] + walkingChord(S, raw[i - 1], raw[i], costs, walls, true));
+  for (let i = 1; i < raw.length; i++) {
+    cumulative.push(cumulative[i - 1] + costOf(raw[i - 1], raw[i], codes[i - 1], codes[i], true));
+  }
   const points = [start];
   for (let i = 0; i < raw.length - 1;) {
     let next = i + 1;
     for (let j = Math.min(i + 8, raw.length - 1); j > i + 1; j--) {
-      const cut = walkingChord(S, raw[i], raw[j], costs, walls, true);
+      const cut = costOf(raw[i], raw[j], codes[i], codes[j], true);
       if (cut <= (cumulative[j] - cumulative[i]) * 1.025) { next = j; break; }
     }
     points.push(raw[next]);
