@@ -1092,6 +1092,16 @@ body.exp .solo,body.atl .solo{display:none !important}
   </div>
 </div></section>
 
+<script type="application/json" id="sim-assets">{}</script>
+<script>const readEmbeddedAsset = (() => {
+  let assets;
+  return name => {
+    assets ??= JSON.parse(document.getElementById('sim-assets').textContent);
+    if (!Object.hasOwn(assets, name)) return null;
+    const url = assets[name];
+    return Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), character => character.charCodeAt(0)).buffer;
+  };
+})();</script>
 <script id="sim-source">
 const SIM = (() => {
 const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан','ис','ор','ну','са','вел','ин','то','ри','ла','мэ','зор','ан','ви','лей','дар','ми','ту','ре','ол','фа','ям','бо','се','ха','ют'];
