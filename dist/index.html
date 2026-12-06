@@ -3393,10 +3393,12 @@ function wallSite(S, g) {
           { a, b: at(crossing - gap / 2) }, { a: at(crossing + gap / 2), b },
         ];
         const gates = crossing === null ? [] : [{ ...at(crossing), width: 9, angle: Math.atan2(b.y - a.y, b.x - a.x) }];
-        // the builders work from the inner side of a wall with no gate: a point on the wall line is not reached on foot
+        // the builders work from the inner side of a wall with no gate: a point on the wall line is not reached on foot;
+        // the way to the wall (its entrance) ends a dozen steps inside it, clear of the posts (Ф4)
         const mid = at(0.5), work = gates[0] || { x: mid.x - ux * 3, y: mid.y - uy * 3 };
+        const entrance = gates[0] ? { x: gates[0].x, y: gates[0].y } : { x: mid.x - ux * 12, y: mid.y - uy * 12 };
         if (!usable(S, cellAt(work.x, work.y), g) || !reach(S, g.home.x, g.home.y, work.x, work.y)) continue;
-        if (!(dry ||= dryApproaches(S))(g.home, work)) continue; // Ф4: the wall is reached without a ford, in any season
+        if (!(dry ||= dryApproaches(S))(g.home, entrance)) continue; // Ф4: the wall is reached without a ford, in any season
         if (buildings.some(p => distanceToSegment(p, a, b) < (p.footprint ? Math.hypot(p.footprint.width, p.footprint.depth) / 2 + 2 : 10))) continue;
         if (g.fields.some(p => distanceToSegment(p, a, b) < 13)) continue;
         if (g.cemetery && distanceToSegment(g.cemetery, a, b) < 14) continue;
@@ -3419,7 +3421,7 @@ function wallSite(S, g) {
         bestScore = score;
         const posts = segments.reduce((n, s) => n + Math.ceil(dist(s.a, s.b) / 1.55), 0);
         const layout = { segments, gates, facing: { x: ux, y: uy }, posts, height: 11, threatId: o.id, threatName: o.name };
-        best = { kind: 'palisade', ...work, angle: Math.atan2(b.y - a.y, b.x - a.x), footprint: { width: length, depth: K.fp[1] }, prog: 0,
+        best = { kind: 'palisade', ...work, entrance, angle: Math.atan2(b.y - a.y, b.x - a.x), footprint: { width: length, depth: K.fp[1] }, prog: 0,
           need: K.need + posts * K.postWork, wood: Math.ceil(posts / K.postsPerWood) + (gates.length ? K.gateWood : 0), layout };
       }
     }
@@ -3984,6 +3986,12 @@ function buildContours(b, gap = 0) {
   if (b.kind === 'palisade') { const s = b.segments || b.layout?.segments; if (s?.length) return s.map(({ a, b: e }) => fpSegment(a, e, d, gap)); }
   return [fpRect(b.x, b.y, w, d, b.angle ?? 0, gap)];
 }
+// the yard behind a house, kept for its store-room, byre and an extra room: nothing else is put there but what the
+// family builds on it, or a married child's house in the parents' yard
+function houseYard(h) {
+  const d = backDir(h), [w, dp] = fpSize(h, h.kind || 'house');
+  return fpRect(h.x + d.x * (dp / 2 + 6), h.y + d.y * (dp / 2 + 6), Math.max(w, 15), 12, h.angle ?? 0);
+}
 // what a building site will take when it is done (null: nothing new on the ground)
 function siteContours(S, g, st, gap = 0) {
   if (!st) return null;
@@ -3999,10 +4007,10 @@ function siteContours(S, g, st, gap = 0) {
 }
 // the ground taken on the island now: a cell index of contours with their owners
 function fpTaken(S) {
-  const cells = new Map(), add = (r, owner) => { for (const c of fpCells(r)) (cells.get(c) || cells.set(c, []).get(c)).push({ r, owner }); };
+  const cells = new Map(), add = (r, owner, yard = false) => { for (const c of fpCells(r)) (cells.get(c) || cells.set(c, []).get(c)).push({ r, owner, yard }); };
   for (const g of S.groups) {
     if (!g.home || g.dead) continue;
-    for (const h of g.houses) if (!h.ruined) for (const r of houseContours(h)) add(r, h);
+    for (const h of g.houses) if (!h.ruined) { for (const r of houseContours(h)) add(r, h); if (h.angle !== undefined) add(houseYard(h), h, true); }
     for (const b of g.builds) if (b.state !== 'ruin') for (const r of buildContours(b)) add(r, b);
     if (g.site) for (const r of siteContours(S, g, g.site) || []) add(r, g.site.hid !== undefined ? houseOf(g, g.site.hid) || g.site : g.site);
   }
@@ -4016,25 +4024,30 @@ function fpTakenCached(S) {
   return S._fpTaken.cells;
 }
 // may these contours be built: dry ground (wet(c) allows a cell of water) and nothing else there but `skip`
-function fpClear(S, rects, { skip = null, wet = null, taken = null } = {}) {
+function fpClear(S, rects, { skip = null, wet = null, taken = null, yards = true, skipYard = null } = {}) {
   const cells = taken || fpTaken(S);
   for (const r of rects) {
     if (r.minX < 0 || r.minY < 0 || r.maxX > N * CS || r.maxY > N * CS) return false;
     for (const c of fpCells(r)) {
       const t = S.ter[c];
       if ((t === 'w' || t === 's') && !(wet && wet(c))) return false;
-      for (const o of cells.get(c) || []) if (o.owner !== skip && fpOverlap(r, o.r)) return false;
+      for (const o of cells.get(c) || []) if (o.owner !== skip && (yards || !o.yard) && !(o.yard && o.owner === skipYard) && fpOverlap(r, o.r)) return false;
     }
   }
   return true;
 }
 const fpWet = st => st.kind === 'bridge' ? c => (st.cells || []).includes(c) : st.kind === 'pier' ? c => c === st.water : null;
 // a site is begun only on ground it can take (from beginSite); FP_GAP keeps a step between neighbours
+function fpStats(S) { return S.stats.footprint || (S.stats.footprint = { ok: {}, no: {} }); }
 function siteClear(S, g, st, taken) {
   const rects = siteContours(S, g, st, FP_GAP);
   if (!rects) return true;
   const own = st.hid !== undefined ? houseOf(g, st.hid) : st.kind === 'repair' && st.idx !== undefined ? g.houses[st.idx] : null;
-  return fpClear(S, rects, { skip: own, wet: fpWet(st), taken });
+  const parent = st.parentH !== undefined ? houseOf(g, st.parentH) : null; // a married child builds in the parents' yard
+  // a new building keeps off the yards; work on a yard that already stands is checked against buildings only
+  const ok = fpClear(S, rects, { skip: own, skipYard: parent, wet: fpWet(st), taken, yards: !YARD_WORKS.has(st.kind) && st.kind !== 'repair' }), F = fpStats(S), k = st.kind === 'yardOut' ? st.part : st.kind === 'rebuild' ? 'rebuild:' + st.hk : st.kind;
+  (ok ? F.ok : F.no)[k] = ((ok ? F.ok : F.no)[k] || 0) + 1;
+  return ok;
 }
 // the first ruin of the village that can be put back up where it stood (from jobs): a ruin whose ground has since been
 // taken by another building is left to be taken apart for its timber
@@ -7018,7 +7031,7 @@ function yardSpot(S, g, ph, hk) {
   const p = shiftPlace({ x: ph.x, y: ph.y, angle: ph.angle, frontage: ph.frontage }, d, pd / 2 + K.fp[1] / 2 + 4);
   p.entrance = { x: p.x - d.x * (K.fp[1] / 2 + 1), y: p.y - d.y * (K.fp[1] / 2 + 1) };
   if (!plotOk(S, g, p, Math.max(6, K.fp[1] / 2)) || !landOk(S, g, p, K.fp[1] / 2)) return null;
-  if (!fpClear(S, [fpRect(p.x, p.y, K.fp[0], K.fp[1], p.angle ?? 0, FP_GAP)])) return null; // Ф4
+  if (!fpClear(S, [fpRect(p.x, p.y, K.fp[0], K.fp[1], p.angle ?? 0, FP_GAP)], { skipYard: ph })) return null; // Ф4: in the parents' own yard, clear of their outbuildings
   p.prog = 0; return p;
 }
 function yardSite(S, g, urgent, season) {
@@ -8064,10 +8077,22 @@ function launchPoint(S, g) {
 function fishingPierSite(S, g) {
   const p = launchPoint(S, g);
   if (!p || p.pier) return null;
-  const sea = cellCenter(p.water);
-  const site = { ...p, kind: 'pier', angle: Math.atan2(sea.y - p.y, sea.x - p.x) - Math.PI / 2,
-    prog: 0, need: BUILD_KINDS.pier.need };
-  return siteClear(S, g, site) ? site : null; // Ф4: the pier's landward end must not run into a yard
+  // Ф4: the pier starts at the water's edge of the beach and runs out over its sea cell, not back into the yards; if the
+  // landing's own beach is built up, a beach cell next to it is taken
+  const base = cellAt(p.x, p.y), taken = fpTaken(S);
+  for (const c of [base, ...seaNeighbours(base)]) {
+    if (S.ter[c] !== 'b') continue;
+    const at = cellCenter(c);
+    if (c !== base && !reach(S, g.home.x, g.home.y, at.x, at.y)) continue;
+    for (const water of seaNeighbours(c)) {
+      if (S.ter[water] !== 's') continue;
+      const sea = cellCenter(water), l = Math.hypot(sea.x - at.x, sea.y - at.y) || 1;
+      const site = { x: at.x + (sea.x - at.x) / l * 8, y: at.y + (sea.y - at.y) / l * 8, water, pier: null, kind: 'pier',
+        angle: Math.atan2(sea.y - at.y, sea.x - at.x) - Math.PI / 2, prog: 0, need: BUILD_KINDS.pier.need };
+      if (siteClear(S, g, site, taken)) return site;
+    }
+  }
+  return null;
 }
 
 function seaPaths(S, base) {

@@ -114,10 +114,12 @@ function wallSite(S, g) {
           { a, b: at(crossing - gap / 2) }, { a: at(crossing + gap / 2), b },
         ];
         const gates = crossing === null ? [] : [{ ...at(crossing), width: 9, angle: Math.atan2(b.y - a.y, b.x - a.x) }];
-        // the builders work from the inner side of a wall with no gate: a point on the wall line is not reached on foot
+        // the builders work from the inner side of a wall with no gate: a point on the wall line is not reached on foot;
+        // the way to the wall (its entrance) ends a dozen steps inside it, clear of the posts (Ф4)
         const mid = at(0.5), work = gates[0] || { x: mid.x - ux * 3, y: mid.y - uy * 3 };
+        const entrance = gates[0] ? { x: gates[0].x, y: gates[0].y } : { x: mid.x - ux * 12, y: mid.y - uy * 12 };
         if (!usable(S, cellAt(work.x, work.y), g) || !reach(S, g.home.x, g.home.y, work.x, work.y)) continue;
-        if (!(dry ||= dryApproaches(S))(g.home, work)) continue; // Ф4: the wall is reached without a ford, in any season
+        if (!(dry ||= dryApproaches(S))(g.home, entrance)) continue; // Ф4: the wall is reached without a ford, in any season
         if (buildings.some(p => distanceToSegment(p, a, b) < (p.footprint ? Math.hypot(p.footprint.width, p.footprint.depth) / 2 + 2 : 10))) continue;
         if (g.fields.some(p => distanceToSegment(p, a, b) < 13)) continue;
         if (g.cemetery && distanceToSegment(g.cemetery, a, b) < 14) continue;
@@ -140,7 +142,7 @@ function wallSite(S, g) {
         bestScore = score;
         const posts = segments.reduce((n, s) => n + Math.ceil(dist(s.a, s.b) / 1.55), 0);
         const layout = { segments, gates, facing: { x: ux, y: uy }, posts, height: 11, threatId: o.id, threatName: o.name };
-        best = { kind: 'palisade', ...work, angle: Math.atan2(b.y - a.y, b.x - a.x), footprint: { width: length, depth: K.fp[1] }, prog: 0,
+        best = { kind: 'palisade', ...work, entrance, angle: Math.atan2(b.y - a.y, b.x - a.x), footprint: { width: length, depth: K.fp[1] }, prog: 0,
           need: K.need + posts * K.postWork, wood: Math.ceil(posts / K.postsPerWood) + (gates.length ? K.gateWood : 0), layout };
       }
     }

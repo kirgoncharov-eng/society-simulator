@@ -35,10 +35,22 @@ function launchPoint(S, g) {
 function fishingPierSite(S, g) {
   const p = launchPoint(S, g);
   if (!p || p.pier) return null;
-  const sea = cellCenter(p.water);
-  const site = { ...p, kind: 'pier', angle: Math.atan2(sea.y - p.y, sea.x - p.x) - Math.PI / 2,
-    prog: 0, need: BUILD_KINDS.pier.need };
-  return siteClear(S, g, site) ? site : null; // Ф4: the pier's landward end must not run into a yard
+  // Ф4: the pier starts at the water's edge of the beach and runs out over its sea cell, not back into the yards; if the
+  // landing's own beach is built up, a beach cell next to it is taken
+  const base = cellAt(p.x, p.y), taken = fpTaken(S);
+  for (const c of [base, ...seaNeighbours(base)]) {
+    if (S.ter[c] !== 'b') continue;
+    const at = cellCenter(c);
+    if (c !== base && !reach(S, g.home.x, g.home.y, at.x, at.y)) continue;
+    for (const water of seaNeighbours(c)) {
+      if (S.ter[water] !== 's') continue;
+      const sea = cellCenter(water), l = Math.hypot(sea.x - at.x, sea.y - at.y) || 1;
+      const site = { x: at.x + (sea.x - at.x) / l * 8, y: at.y + (sea.y - at.y) / l * 8, water, pier: null, kind: 'pier',
+        angle: Math.atan2(sea.y - at.y, sea.x - at.x) - Math.PI / 2, prog: 0, need: BUILD_KINDS.pier.need };
+      if (siteClear(S, g, site, taken)) return site;
+    }
+  }
+  return null;
 }
 
 function seaPaths(S, base) {

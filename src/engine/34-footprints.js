@@ -48,6 +48,12 @@ function buildContours(b, gap = 0) {
   if (b.kind === 'palisade') { const s = b.segments || b.layout?.segments; if (s?.length) return s.map(({ a, b: e }) => fpSegment(a, e, d, gap)); }
   return [fpRect(b.x, b.y, w, d, b.angle ?? 0, gap)];
 }
+// the yard behind a house, kept for its store-room, byre and an extra room: nothing else is put there but what the
+// family builds on it, or a married child's house in the parents' yard
+function houseYard(h) {
+  const d = backDir(h), [w, dp] = fpSize(h, h.kind || 'house');
+  return fpRect(h.x + d.x * (dp / 2 + 6), h.y + d.y * (dp / 2 + 6), Math.max(w, 15), 12, h.angle ?? 0);
+}
 // what a building site will take when it is done (null: nothing new on the ground)
 function siteContours(S, g, st, gap = 0) {
   if (!st) return null;
@@ -63,10 +69,10 @@ function siteContours(S, g, st, gap = 0) {
 }
 // the ground taken on the island now: a cell index of contours with their owners
 function fpTaken(S) {
-  const cells = new Map(), add = (r, owner) => { for (const c of fpCells(r)) (cells.get(c) || cells.set(c, []).get(c)).push({ r, owner }); };
+  const cells = new Map(), add = (r, owner, yard = false) => { for (const c of fpCells(r)) (cells.get(c) || cells.set(c, []).get(c)).push({ r, owner, yard }); };
   for (const g of S.groups) {
     if (!g.home || g.dead) continue;
-    for (const h of g.houses) if (!h.ruined) for (const r of houseContours(h)) add(r, h);
+    for (const h of g.houses) if (!h.ruined) { for (const r of houseContours(h)) add(r, h); if (h.angle !== undefined) add(houseYard(h), h, true); }
     for (const b of g.builds) if (b.state !== 'ruin') for (const r of buildContours(b)) add(r, b);
     if (g.site) for (const r of siteContours(S, g, g.site) || []) add(r, g.site.hid !== undefined ? houseOf(g, g.site.hid) || g.site : g.site);
   }
@@ -80,25 +86,30 @@ function fpTakenCached(S) {
   return S._fpTaken.cells;
 }
 // may these contours be built: dry ground (wet(c) allows a cell of water) and nothing else there but `skip`
-function fpClear(S, rects, { skip = null, wet = null, taken = null } = {}) {
+function fpClear(S, rects, { skip = null, wet = null, taken = null, yards = true, skipYard = null } = {}) {
   const cells = taken || fpTaken(S);
   for (const r of rects) {
     if (r.minX < 0 || r.minY < 0 || r.maxX > N * CS || r.maxY > N * CS) return false;
     for (const c of fpCells(r)) {
       const t = S.ter[c];
       if ((t === 'w' || t === 's') && !(wet && wet(c))) return false;
-      for (const o of cells.get(c) || []) if (o.owner !== skip && fpOverlap(r, o.r)) return false;
+      for (const o of cells.get(c) || []) if (o.owner !== skip && (yards || !o.yard) && !(o.yard && o.owner === skipYard) && fpOverlap(r, o.r)) return false;
     }
   }
   return true;
 }
 const fpWet = st => st.kind === 'bridge' ? c => (st.cells || []).includes(c) : st.kind === 'pier' ? c => c === st.water : null;
 // a site is begun only on ground it can take (from beginSite); FP_GAP keeps a step between neighbours
+function fpStats(S) { return S.stats.footprint || (S.stats.footprint = { ok: {}, no: {} }); }
 function siteClear(S, g, st, taken) {
   const rects = siteContours(S, g, st, FP_GAP);
   if (!rects) return true;
   const own = st.hid !== undefined ? houseOf(g, st.hid) : st.kind === 'repair' && st.idx !== undefined ? g.houses[st.idx] : null;
-  return fpClear(S, rects, { skip: own, wet: fpWet(st), taken });
+  const parent = st.parentH !== undefined ? houseOf(g, st.parentH) : null; // a married child builds in the parents' yard
+  // a new building keeps off the yards; work on a yard that already stands is checked against buildings only
+  const ok = fpClear(S, rects, { skip: own, skipYard: parent, wet: fpWet(st), taken, yards: !YARD_WORKS.has(st.kind) && st.kind !== 'repair' }), F = fpStats(S), k = st.kind === 'yardOut' ? st.part : st.kind === 'rebuild' ? 'rebuild:' + st.hk : st.kind;
+  (ok ? F.ok : F.no)[k] = ((ok ? F.ok : F.no)[k] || 0) + 1;
+  return ok;
 }
 // the first ruin of the village that can be put back up where it stood (from jobs): a ruin whose ground has since been
 // taken by another building is left to be taken apart for its timber
