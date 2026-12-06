@@ -85,7 +85,8 @@ function backgroundWorlds(read, display) {
           prepared = { end, params: JSON.stringify(worlds[0].params) };
           const events = timedDuringDay(end.events, worlds[0].tick);
           const flashes = timedDuringDay(end.flashes, worlds[0].tick);
-          postMessage({ revision: data.revision, plans, events, flashes });
+          const kidKeys = typeof SIM.kidPlanKeys === 'function' ? SIM.kidPlanKeys(end) : [];
+          postMessage({ revision: data.revision, plans, kidKeys, events, flashes });
           return;
         }
         let days = data.days;
@@ -113,7 +114,7 @@ function backgroundWorlds(read, display) {
         if (data.plans) {
           const finish = forecast;
           forecast = null;
-          finish?.({ plans: data.plans, events: data.events, flashes: data.flashes });
+          finish?.({ plans: data.plans, kidKeys: data.kidKeys || [], events: data.events, flashes: data.flashes });
           return;
         }
         if (!pending) return;
@@ -140,7 +141,8 @@ function backgroundWorlds(read, display) {
         worker.postMessage({ revision, forecast: true, params: read().map(world => world.params) });
       } else {
         const world = read()[0], { end, plans } = SIM.prepareDay(world);
-        finish({ plans, events: timedDuringDay(end.events, world.tick), flashes: timedDuringDay(end.flashes, world.tick) });
+        const kidKeys = typeof SIM.kidPlanKeys === 'function' ? SIM.kidPlanKeys(end) : [];
+        finish({ plans, kidKeys, events: timedDuringDay(end.events, world.tick), flashes: timedDuringDay(end.flashes, world.tick) });
       }
     },
     advance(days, finish, playback) {
