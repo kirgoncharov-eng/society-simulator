@@ -69,9 +69,9 @@ function tradeMonth(S) {
   }
 }
 function caravans(S) {
-  for (const a of S.agents.slice()) {
-    if (!S._a.has(a.id)) continue;
-    const c = a.car; if (!c) continue;
+  // Death replaces S.agents; the iterator keeps the original order.
+  for (const a of S.agents) {
+    const c = a.car; if (!c || !S._a.has(a.id)) continue;
     const A = S._g.get(c.from), B = S._g.get(c.to);
     if (!A || a.group !== c.from) { a.car = null; continue; }
     if (a._travel?.arrived || (S.tick + a.id) % 6 === 0) {

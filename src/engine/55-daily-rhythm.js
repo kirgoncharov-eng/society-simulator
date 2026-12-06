@@ -50,22 +50,37 @@ function cellCenter(c) {
 
 function walkingRoute(S, a, x0, y0, x1, y1) {
   const saved = a._walkRoute;
-  if (saved && saved.nav === S.navV && saved.wall === S.wallV &&
-      saved.x0 === x0 && saved.y0 === y0 && saved.x1 === x1 && saved.y1 === y1) return saved.route;
+  const same = saved && saved.x0 === x0 && saved.y0 === y0 && saved.x1 === x1 && saved.y1 === y1;
+  if (same && saved.nav === S.navV && saved.wall === S.wallV) return saved.route;
 
-  let shared = S._walkRoutes;
-  if (!shared || shared.nav !== S.navV || shared.wall !== S.wallV) {
-    shared = S._walkRoutes = { nav: S.navV, wall: S.wallV, routes: new Map() };
+  const c0 = cellAt(x0, y0), c1 = cellAt(x1, y1);
+  const costs = navigationCosts(S), walls = wallCells(S);
+  const direct = !!costs[c0] && !!costs[c1] && quickWalk(S, { x: x0, y: y0 }, { x: x1, y: y1 }, c0, c1, costs, walls);
+  let route;
+  // This straight dry walk stays valid while the tiles it crosses pass the same check.
+  if (direct) {
+    if (same && saved.direct) {
+      saved.nav = S.navV; saved.wall = S.wallV;
+      return saved.route;
+    }
+    const length = moveDistance(x1 - x0, y1 - y0);
+    route = { points: [{ x: x0, y: y0 }, { x: x1, y: y1 }],
+      distances: [0, length], length, crossings: [], backCrossings: [] };
+  } else {
+    let shared = S._walkRoutes;
+    if (!shared || shared.nav !== S.navV || shared.wall !== S.wallV) {
+      shared = S._walkRoutes = { nav: S.navV, wall: S.wallV, routes: new Map() };
+    }
+    const key = x0 + ',' + y0 + ',' + x1 + ',' + y1;
+    route = shared.routes.get(key);
+    if (route === undefined) {
+      const points = walkPoints(S, { x: x0, y: y0 }, { x: x1, y: y1 });
+      route = points && measureWalk(S, points);
+      if (shared.routes.size >= 4096) shared.routes.clear();
+      shared.routes.set(key, route);
+    }
   }
-  const key = x0 + ',' + y0 + ',' + x1 + ',' + y1;
-  let route = shared.routes.get(key);
-  if (route === undefined) {
-    const points = walkPoints(S, { x: x0, y: y0 }, { x: x1, y: y1 });
-    route = points && measureWalk(S, points);
-    if (shared.routes.size >= 4096) shared.routes.clear();
-    shared.routes.set(key, route);
-  }
-  a._walkRoute = { nav: S.navV, wall: S.wallV, x0, y0, x1, y1, route };
+  a._walkRoute = { nav: S.navV, wall: S.wallV, x0, y0, x1, y1, route, direct };
   return route;
 }
 
@@ -136,6 +151,18 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
   const outMinutes = route ? Math.ceil(route.length / speed) : 0;
   const backMinutes = route && shelter ? Math.ceil(route.length / backSpeed) : 0;
   const local = !!shelter;
+  if (local && route && !route.crossings.length && !plans && start + outMinutes + backMinutes <= finish) {
+    a._workBlocked = false;
+    a.commute = outMinutes + backMinutes;
+    a._travel = null;
+    const distance = route.length;
+    const point = distance ? route.points[route.points.length - 1] : route.points[0];
+    a.x = point.x; a.y = point.y;
+    if (distance && (S.tick + a.id) % 3 === 0) {
+      leaveTracks(S, a, route, distance, false, 3, outing ? 5 : trailPurpose(a, trip), 2);
+    }
+    return;
+  }
   a._workBlocked = !route || (local && start + outMinutes + backMinutes > finish);
   a.commute = local ? (a._workBlocked ? null : outMinutes + backMinutes) : 0;
   a._travel = null;
@@ -150,7 +177,8 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
     const purpose = outing ? 5 : trailPurpose(a, trip);
     let safe = true;
     if (local && !route.crossings.length) {
-      positionOnRoute(route, distance, a);
+      const point = distance ? route.points[route.points.length - 1] : route.points[0];
+      a.x = point.x; a.y = point.y;
       if (wear && distance) leaveTracks(S, a, route, distance, false, wear, purpose, 2);
     } else {
       const activity = outing ? 'riverFish' : trip || (a.haul ? 'delivery' : a.job || 'wander');

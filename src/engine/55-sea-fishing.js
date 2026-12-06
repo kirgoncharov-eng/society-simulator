@@ -44,14 +44,20 @@ function seaPaths(S, base) {
   const routes = (S._seaPaths ||= new Map());
   if (routes.has(base.water)) return routes.get(base.water);
   const prev = new Int16Array(N * N).fill(-1), depths = new Uint8Array(N * N);
-  const queue = [base.water], spots = [];
+  const queue = [base.water], spots = [], sectors = new Set();
   prev[base.water] = base.water;
   for (let i = 0; i < queue.length; i++) {
     const c = queue[i], depth = depths[c], adjacent = seaNeighbours(c);
     if (depth >= 2 && adjacent.every(n => S.ter[n] === 's')) {
-      const p = cellCenter(c), path = [c];
-      while (path.at(-1) !== base.water) path.push(prev[path.at(-1)]);
-      spots.push({ c, depth, sector: sectorOf(S, p.x, p.y), cells: path.reverse() });
+      const p = cellCenter(c), sector = sectorOf(S, p.x, p.y);
+      // BFS visits the nearest spot in each sector first. Farther spots
+      // have the same stock and traffic, a lower score and a later return.
+      if (!sectors.has(sector)) {
+        sectors.add(sector);
+        const path = [c];
+        while (path.at(-1) !== base.water) path.push(prev[path.at(-1)]);
+        spots.push({ c, depth, sector, cells: path.reverse() });
+      }
     }
     if (depth === SEA_RANGE) continue;
     for (const n of adjacent) {
