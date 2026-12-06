@@ -544,7 +544,7 @@ function renderYard3D(kit, hh, P) {
   }
 }
 
-/* ---------- Data-driven early-medieval house materials (солома / дёрн / дранка / тёс) ---------- */
+/* ---------- Data-driven early-medieval house materials (солома по умолчанию / дёрн / дранка / тёс) ---------- */
 function villageMedianWealth(g, W0) {
   if (!g || !g.houses || !g.houses.length || !W0 || !W0._a) return 4;
   const ws = [];
@@ -561,52 +561,54 @@ function houseMat3D(hh, g, W0, P, medW = 4) {
   const owner = hh && hh.owner && W0 && W0._a ? W0._a.get(hh.owner) : null;
   const wealth = owner ? (owner.wealth || 0) : 2.0;
   const isLeader = !!(owner && (owner.role === 'leader' || owner.role === 'lt'));
-  const hasRichOut = !!(hh && hh.out && (hh.out.brew || (hh.out.store && hh.out.barn)));
+  const hasFullYard = !!(hh && hh.out && hh.out.store && hh.out.barn);
+  const hasBrew = !!(hh && hh.out && hh.out.brew);
   const ageYears = Math.max(0, ((W0 ? W0.tick : 0) - (hh && hh.built || 0)) / 360);
-  const weatherK = Math.min(0.42, ageYears / 45 * 0.42);
+  const weatherK = Math.min(0.38, ageYears / 45 * 0.38);
   const hHash = Math.abs(Math.round((hh?.x || 0) * 13 + (hh?.y || 0) * 31)) % 7;
-  const dl = (hHash - 3) * 0.014;
+  const dl = (hHash - 3) * 0.015;
   const season = W0 ? SIM.seasonOf(W0.tick, W0.climate) : 2;
   const winter = season === 0;
-  const poorCut = Math.max(3.0, medW * 0.65);
-  const richCut = Math.max(12.0, medW * 1.55);
+
+  // Support explicit engine roof field once added (hh.roof: turf/thatch/shingle/tes), otherwise thatch by default
+  let roofKind = hh && hh.roof ? String(hh.roof) : null;
+  if (!roofKind) {
+    if (hh.kind === 'hut') roofKind = 'turf';
+    else if (hh.earth) roofKind = 'thatch';
+    else if (hh.kind === 'hall') roofKind = 'tes';
+    else if (hh.kind === 'long') {
+      roofKind = (isLeader || wealth >= Math.max(28, medW * 2.4)) ? 'tes' : ((hh.ext || 0) > 0 || wealth >= Math.max(14, medW * 1.45)) ? 'shingle' : 'thatch';
+    } else {
+      // Ordinary peasant houses: straw thatch (солома) by default (~75%), shingle (дранка) for wealthy, tes (тёс) for elite/leaders
+      const richCut = Math.max(16.0, medW * 1.6);
+      const eliteCut = Math.max(34.0, medW * 2.8);
+      if (isLeader || hasBrew || wealth >= eliteCut) roofKind = 'tes';
+      else if (wealth >= richCut || hasFullYard) roofKind = 'shingle';
+      else roofKind = 'thatch';
+    }
+  }
 
   let wallCol, roofCol, roofType = 'thatch'; // 'thatch' | 'shingle' | 'turf'
-  if (hh.kind === 'hut') {
+  if (roofKind === 'turf' || hh.kind === 'hut') {
     wallCol = P.hutWall.clone();
     roofCol = P.hutRoof.clone();
     if (winter) roofCol.lerp(new THREE.Color(0x9ca5a4), 0.45);
     roofType = 'turf';
-  } else if (hh.earth) {
-    wallCol = P.daubWall.clone();
-    roofCol = P.daubRoof.clone().lerp(P.thatchOld, weatherK);
-    roofType = 'thatch';
-  } else if (hh.kind === 'hall') {
-    wallCol = P.hallWall.clone();
+  } else if (roofKind === 'tes' || roofKind === 'boards' || roofKind === 'plank') {
+    wallCol = (hh.kind === 'hall' ? P.hallWall : hh.kind === 'long' ? P.longWall : P.midWall).clone();
     roofCol = P.tesRoof.clone();
     roofType = 'shingle';
-  } else if (hh.kind === 'long') {
-    wallCol = P.longWall.clone();
-    const richLong = wealth >= richCut || (hh.ext || 0) > 0 || isLeader;
-    roofCol = (richLong ? P.tesRoof : P.shingleWarm).clone();
+  } else if (roofKind === 'shingle' || roofKind === 'shakes') {
+    wallCol = (hh.kind === 'long' ? P.longWall : P.midWall).clone();
+    roofCol = P.shingle.clone().lerp(P.shingleWarm, weatherK * 0.55);
     roofType = 'shingle';
   } else {
-    // Обычная изба: солома (небогатые дворы) → дранка (средний достаток) → тёс (богатые дворы / пивовары / знать)
-    if (wealth < poorCut && !hasRichOut && !isLeader) {
-      wallCol = P.logWall.clone();
-      roofCol = P.thatch.clone().lerp(P.thatchOld, weatherK);
-      roofType = 'thatch';
-    } else if (wealth < richCut && !isLeader && !(hh.out && hh.out.brew)) {
-      wallCol = P.midWall.clone();
-      roofCol = P.shingle.clone().lerp(P.shingleWarm, weatherK * 0.6);
-      roofType = 'shingle';
-    } else {
-      wallCol = P.hallWall.clone().lerp(P.midWall, 0.35);
-      roofCol = P.tesRoof.clone();
-      roofType = 'shingle';
-    }
+    // Straw thatch (солома) — warm golden oat straw, gently weathering with age
+    wallCol = (hh.earth ? P.daubWall : P.logWall).clone();
+    roofCol = (hh.earth ? P.daubRoof : P.thatch).clone().lerp(P.thatchOld, weatherK);
+    roofType = 'thatch';
   }
-  if (weatherK > 0.05 && hh.kind !== 'hut') wallCol.lerp(P.rot, weatherK * 0.28);
+  if (weatherK > 0.05 && hh.kind !== 'hut') wallCol.lerp(P.rot, weatherK * 0.24);
   wallCol.offsetHSL(0, 0, dl);
   roofCol.offsetHSL(0, 0, dl * 0.85);
   return { wallCol, roofCol, roofType };

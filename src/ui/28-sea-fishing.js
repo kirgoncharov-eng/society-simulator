@@ -196,12 +196,13 @@ function renderSeaVessels3D(W0, now) {
   const colShipSail = new T.Color(0xf4d28c);
 
   // 1. Settler / emigrant boats (medium hull + cream square sail)
+  const wy = typeof WATER_Y === 'number' ? WATER_Y : -3.6;
   for (const b of W0.boats || []) {
     const p = boatPos(b, W0.tick);
     if (!p || hb >= maxH) continue;
     const bob = p.beached || reduce ? 0 : Math.sin(now / 520 + b.t) * 0.55;
-    const afloat = -2 + bob;
-    const hullY = p.beached ? Math.max(-2, gh(p.x, p.y)) : afloat;
+    const afloat = wy + 0.5 + bob;
+    const hullY = p.beached ? Math.max(wy + 0.5, gh(p.x, p.y)) : afloat;
     const sc = p.fade * 0.92;
     setInst3(V3.hull, hb, p.x, hullY + 1.4, p.y, sc, sc * 0.9, sc * 0.92, -p.a, 0, 0);
     V3.hull.setColorAt(hb++, colSettlerHull);
@@ -217,7 +218,7 @@ function renderSeaVessels3D(W0, now) {
     const phase = now / 580 + b.x * 0.09 + b.y * 0.05;
     const bob = b.atSea && !reduce ? Math.sin(phase) * 0.45 : 0;
     const roll = b.atSea && !reduce ? Math.cos(phase * 0.8) * 0.08 : 0;
-    const hullY = b.atSea ? (-1.9 + bob) : (b.pier ? -1.4 : Math.max(-1.6, gh(b.x, b.y) + 0.5));
+    const hullY = b.atSea ? (wy + 0.55 + bob) : (b.pier ? wy + 0.95 : Math.max(wy + 0.8, gh(b.x, b.y) + 0.5));
     setInst3(V3.hull, hb, b.x, hullY + 0.8, b.y, 0.52, 0.54, 0.56, -b.a, 0, roll);
     V3.hull.setColorAt(hb++, colFishHull);
   }
@@ -227,10 +228,10 @@ function renderSeaVessels3D(W0, now) {
     if (hb >= maxH) break;
     const bob = reduce ? 0 : Math.sin(now / 700 + sh.x * 0.04) * 0.65;
     const sc = sh.fade;
-    setInst3(V3.hull, hb, sh.x, -1.6 + bob + 2.2, sh.y, sc * 1.48, sc * 1.38, sc * 1.52, -sh.a, 0, 0);
+    setInst3(V3.hull, hb, sh.x, wy + 0.8 + bob + 2.2, sh.y, sc * 1.48, sc * 1.38, sc * 1.52, -sh.a, 0, 0);
     V3.hull.setColorAt(hb++, colShipHull);
     if (sl < maxS) {
-      setInst3(V3.sail, sl, sh.x, -1.6 + bob + 16.5, sh.y, sc * 1.35, sc * 1.48, sc * 1.48, -sh.a, 0, 0);
+      setInst3(V3.sail, sl, sh.x, wy + 0.8 + bob + 16.5, sh.y, sc * 1.35, sc * 1.48, sc * 1.48, -sh.a, 0, 0);
       V3.sail.setColorAt(sl++, colShipSail);
     }
   }
