@@ -49,7 +49,14 @@ function yardBackDir(h) {
 
 function publicBuildsOf(g) {
   if (!g) return [];
-  if (g.builds && g.builds.length) return g.builds;
+  if (g.builds && g.builds.length) {
+    // If a ruined building was rebuilt on the same spot, skip the superseded ruin so it doesn't z-fight the standing structure
+    const active = g.builds.filter(b => b.state !== 'ruin' && b.state !== 'burned');
+    return g.builds.filter(b => {
+      if (b.state !== 'ruin' && b.state !== 'burned') return true;
+      return !active.some(a => Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0)) < 4.5);
+    });
+  }
   const out = [];
   if (g.workshop) out.push({ kind: 'workshop', ...g.workshop });
   if (g.granary) out.push({ kind: 'granary', ...g.granary });
@@ -243,26 +250,29 @@ function makeLeafClusterGeo(T) {
 }
 
 /* ---------- Shared 3D Material Kit & Instanced Geometry Pools ---------- */
-function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo) {
-  const logTex = makeLogWallTex(T);
-  const thatchTex = makeThatchTex(T);
-  const shingleTex = makeShingleTex(T);
-  const stoneTex = makeStoneTex(T);
-  const earthTex = makeEarthTex(T);
-  const charredTex = makeCharredTex(T);
-  const wornTex = makeWornTex(T);
+function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo, isMob = false) {
+  const srgb = tex => { if (tex && T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace; return tex; };
+  const logTex = srgb(makeLogWallTex(T));
+  const thatchTex = srgb(makeThatchTex(T));
+  const shingleTex = srgb(makeShingleTex(T));
+  const stoneTex = srgb(makeStoneTex(T));
+  const earthTex = srgb(makeEarthTex(T));
+  const charredTex = srgb(makeCharredTex(T));
+  const wornTex = srgb(makeWornTex(T));
 
-  const lam = (opts = {}) => new T.MeshLambertMaterial({ color: 0xffffff, ...opts });
+  const matFn = (opts = {}, rough = 0.90) => isMob
+    ? new T.MeshLambertMaterial({ color: 0xffffff, ...opts })
+    : new T.MeshStandardMaterial({ color: 0xffffff, roughness: rough, metalness: 0.0, envMapIntensity: 0.34, ...opts });
   const mats = {
-    wood: lam({ map: logTex }),
-    thatch: lam({ map: thatchTex }),
-    shingle: lam({ map: shingleTex }),
-    stone: lam({ map: stoneTex }),
-    earth: lam({ map: earthTex }),
-    charred: lam({ map: charredTex }),
-    worn: lam({ map: wornTex }),
-    accent: lam(),
-    glow: new T.MeshBasicMaterial({ color: 0xffa642 })
+    wood: matFn({ map: logTex }, 0.88),
+    thatch: matFn({ map: thatchTex }, 0.96),
+    shingle: matFn({ map: shingleTex }, 0.89),
+    stone: matFn({ map: stoneTex }, 0.82),
+    earth: matFn({ map: earthTex }, 0.95),
+    charred: matFn({ map: charredTex }, 0.96),
+    worn: matFn({ map: wornTex }, 0.94),
+    accent: matFn({}, 0.90),
+    glow: new T.MeshBasicMaterial({ color: 0xffb24c })
   };
 
   const dummy = new T.Object3D();
@@ -305,7 +315,7 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo) {
   const cone7G = new T.ConeGeometry(0.5, 1, 7);
   const cone4G = new T.ConeGeometry(0.5, 1, 4);
   const frustumG = new T.CylinderGeometry(0.35, 0.56, 1, 12);
-  const foliageG = makeLeafClusterGeo(T);
+  const foliageG = (typeof GLB3D !== 'undefined' && GLB3D.broadleaf && GLB3D.broadleaf.foliage) || makeLeafClusterGeo(T);
 
   const pools = {
     woodBox: mkPool(boxG, mats.wood, 5600, true, true, true),
@@ -329,6 +339,41 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo) {
     foliage: mkPool(foliageG, mats.accent, 8000, true, true, true),
     glowBox: mkPool(boxG, mats.glow, 480, false, false, false)
   };
+  // Stage B2: Instanced pools backed by embedded CC0-1.0 GLB models (0 draw calls when unused)
+  if (typeof GLB3D !== 'undefined') {
+    if (GLB3D.house?.wall) {
+      pools.houseWall = mkPool(GLB3D.house.wall, mats.wood, 900, true, true, true);
+      pools.houseEarthWall = mkPool(GLB3D.house.wall, mats.earth, 400, true, true, true);
+      pools.houseRoofThatch = mkPool(GLB3D.house.roof, mats.thatch, 900, true, true, true);
+      pools.houseRoofShingle = mkPool(GLB3D.house.roof, mats.shingle, 600, true, true, true);
+      pools.houseTrim = mkPool(GLB3D.house.trim, mats.wood, 900, true, true, true);
+    }
+    if (GLB3D.hut?.wall) {
+      pools.hutWall = mkPool(GLB3D.hut.wall, mats.earth, 300, true, true, true);
+      pools.hutRoof = mkPool(GLB3D.hut.roof, mats.thatch, 300, true, true, true);
+      pools.hutTrim = mkPool(GLB3D.hut.trim, mats.wood, 300, true, true, true);
+    }
+    if (GLB3D.smithy?.wall) {
+      pools.smithyWall = mkPool(GLB3D.smithy.wall, mats.wood, 64, true, true, true);
+      pools.smithyRoof = mkPool(GLB3D.smithy.roof, mats.shingle, 64, true, true, true);
+      pools.smithyStone = mkPool(GLB3D.smithy.stone, mats.stone, 64, true, true, true);
+      pools.smithyTrim = mkPool(GLB3D.smithy.trim, mats.charred, 64, true, true, true);
+      pools.smithyEmber = mkPool(GLB3D.smithy.ember, mats.glow, 64, false, false, false);
+    }
+    if (GLB3D.well?.stone) {
+      pools.wellStone = mkPool(GLB3D.well.stone, mats.stone, 80, true, true, true);
+      pools.wellWood = mkPool(GLB3D.well.wood, mats.wood, 80, true, true, true);
+      pools.wellRoof = mkPool(GLB3D.well.roof, mats.shingle, 80, true, true, true);
+      pools.wellWater = mkPool(GLB3D.well.water, mats.accent, 80, false, true, true);
+    }
+    if (GLB3D.pier?.wood) {
+      pools.pierWood = mkPool(GLB3D.pier.wood, mats.wood, 64, true, true, true);
+      pools.pierTrim = mkPool(GLB3D.pier.trim, mats.wood, 64, true, true, true);
+    }
+    if (GLB3D.broadleaf?.trunk) {
+      pools.treeTrunk = mkPool(GLB3D.broadleaf.trunk, mats.wood, 1800, true, false, true);
+    }
+  }
 
   const palCache = { dark: null, light: null };
   function pal(dark) {
@@ -643,31 +688,49 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
     wc = wc.clone().lerp(P.rot, 0.65);
     rc = rc.clone().lerp(P.rot, 0.65);
   }
-  // Worn houses switch to weathered material pool and tilted roof silhouette
-  B.put(worn ? 'wornBox' : (hh.earth ? 'earthBox' : 'woodBox'), 0, wallH * 0.5, 0, w, wallH, d, wc);
+  const tiltX = worn ? -0.05 : 0, tiltZ = worn ? 0.11 : 0;
   const roofY = spec.isHut ? wallH * 0.72 : wallH - 0.15;
-  const tiltX = worn ? -0.07 : 0, tiltZ = worn ? 0.14 : 0;
-  if (worn) {
-    B.put('wornRoof', 0, roofY, 0, spec.alongZ ? d : w, roofH, spec.alongZ ? w : d, rc, spec.alongZ ? Math.PI / 2 : 0, tiltX, tiltZ);
+  // Stage B2: Sculpted early-medieval log cabin (house.glb) & turf dugout (hut.glb) keeping exact h.roof & h.roofT colors!
+  if (spec.isHut && B.kit.pools.hutWall) {
+    const sy = (wallH + roofH) * 0.88;
+    B.put('hutWall', 0, 0, 0, w, sy, d, wc, 0, tiltX, tiltZ);
+    B.put('hutRoof', 0, 0, 0, w, sy, d, rc, 0, tiltX, tiltZ);
+    B.put('hutTrim', 0, 0, 0, w, sy, d, worn ? P.rot : P.darkTimber, 0, tiltX, tiltZ);
+  } else if (!spec.isHut && B.kit.pools.houseWall) {
+    const yaw0 = spec.alongZ ? Math.PI / 2 : 0;
+    const sx0 = spec.alongZ ? d : w, sz0 = spec.alongZ ? w : d;
+    const wPool = hh.earth ? 'houseEarthWall' : 'houseWall';
+    const rPool = mat.roofType === 'shingle' ? 'houseRoofShingle' : 'houseRoofThatch';
+    const trimCol = worn ? P.rot : P.darkTimber;
+    B.put(wPool, 0, 0, 0, sx0, wallH, sz0, wc, yaw0, tiltX, tiltZ);
+    B.put(rPool, 0, 0, 0, sx0, wallH, sz0, rc, yaw0, tiltX, tiltZ);
+    B.put('houseTrim', 0, 0, 0, sx0, wallH, sz0, trimCol, yaw0, tiltX, tiltZ);
   } else {
-    const rPool = mat.roofType === 'shingle'
-      ? (spec.alongZ ? 'shingleZ' : 'shingleX')
-      : (spec.alongZ ? 'roofZ' : 'roofX');
-    B.put(rPool, 0, roofY, 0, w, roofH, d, rc, 0, tiltX, tiltZ);
+    // Fallback if GLBs are unavailable
+    B.put(worn ? 'wornBox' : (hh.earth ? 'earthBox' : 'woodBox'), 0, wallH * 0.5, 0, w, wallH, d, wc);
+    if (worn) {
+      B.put('wornRoof', 0, roofY, 0, spec.alongZ ? d : w, roofH, spec.alongZ ? w : d, rc, spec.alongZ ? Math.PI / 2 : 0, tiltX, tiltZ);
+    } else {
+      const rPool = mat.roofType === 'shingle'
+        ? (spec.alongZ ? 'shingleZ' : 'shingleX')
+        : (spec.alongZ ? 'roofZ' : 'roofX');
+      B.put(rPool, 0, roofY, 0, w, roofH, d, rc, 0, tiltX, tiltZ);
+    }
   }
   if (spec.isHall && !worn) {
-    // Carved oak ridge timber + village heraldic banner pole beside the chief's hall
-    B.put('woodBox', 0, roofY + roofH + 0.35, 0, 1.3, 1.4, d * 1.12, P.hallWall);
+    // Village heraldic banner pole beside the chief's hall
+    if (!B.kit.pools.houseWall) B.put('woodBox', 0, roofY + roofH + 0.35, 0, 1.3, 1.4, d * 1.12, P.hallWall);
     if (ctx.bannerCol) {
       B.put('woodCyl', w * 0.58, 6.2, d * 0.42, 0.48, 12.4, 0.48, P.palisade);
       B.put('accentBox', w * 0.58 + 1.4, 11.1, d * 0.42, 2.8, 1.8, 0.25, ctx.bannerCol);
     }
   }
   if (!spec.isHut && !worn) {
-    B.put('stoneBox', w * 0.22, roofY + roofH * 0.85 + 0.6, -d * 0.16, 1.35, 3.2, 1.35, P.chimney);
+    const chimY = B.kit.pools.houseWall ? wallH * 1.62 : (roofY + roofH * 0.85 + 0.6);
+    B.put('stoneBox', w * 0.22, chimY, -d * 0.16, 1.35, 3.2, 1.35, P.chimney);
     // Warm glowing hearth window at dusk/night
     if (ctx.nightGlow && (ctx.lod ?? 2) >= 1) {
-      B.put('glowBox', 0, wallH * 0.48, d * 0.505, 1.5, 1.3, 0.25);
+      B.put('glowBox', w * 0.27, wallH * 0.54, d * 0.47, 1.35, 1.1, 0.22);
     }
   }
   if ((ctx.lod ?? 2) >= 1) renderYard3D(B.kit, hh, P);
@@ -961,13 +1024,20 @@ registerBuildingKind('well', {
     const worn = state === 'worn';
     const wCol = P.stone.clone(); if (worn) wCol.lerp(P.rot, 0.45);
     const topCol = P.wellRoof.clone(); if (worn) topCol.lerp(P.rot, 0.5);
-    B.put('stoneCyl', 0, 1.9, 0, 9.2, 3.8, 9.2, wCol);
-    if (!bd.dry) B.put('accentBox', 0, 2.0, 0, 5.4, 3.9, 5.4, P.wellWater);
-    // Canopy posts, crossbeam and gable shelter composed from shared pools (0 extra draw calls)
-    B.put(worn ? 'wornBox' : 'woodBox', -3.2, 4.8, 0, 0.85, 6.0, 0.85, topCol);
-    B.put(worn ? 'wornBox' : 'woodBox', 3.2, 4.8, 0, 0.85, 6.0, 0.85, topCol);
-    B.put('woodBox', 0, 6.4, 0, 6.8, 0.5, 0.5, topCol);
-    B.put(worn ? 'wornRoof' : 'roofX', 0, 7.4, 0, 8.4, 2.8, 6.4, topCol, 0, 0, worn ? 0.09 : 0);
+    if (B.kit.pools.wellStone) {
+      const tilt = worn ? 0.08 : 0;
+      B.put('wellStone', 0, 0, 0, 1, 1, 1, wCol);
+      B.put('wellWood', 0, 0, 0, 1, 1, 1, worn ? P.rot : P.palisade, 0, 0, tilt);
+      B.put('wellRoof', 0, 0, 0, 1, 1, 1, topCol, 0, 0, tilt);
+      if (!bd.dry) B.put('wellWater', 0, 0, 0, 1, 1, 1, P.wellWater);
+    } else {
+      B.put('stoneCyl', 0, 1.9, 0, 9.2, 3.8, 9.2, wCol);
+      if (!bd.dry) B.put('accentBox', 0, 2.0, 0, 5.4, 3.9, 5.4, P.wellWater);
+      B.put(worn ? 'wornBox' : 'woodBox', -3.2, 4.8, 0, 0.85, 6.0, 0.85, topCol);
+      B.put(worn ? 'wornBox' : 'woodBox', 3.2, 4.8, 0, 0.85, 6.0, 0.85, topCol);
+      B.put('woodBox', 0, 6.4, 0, 6.8, 0.5, 0.5, topCol);
+      B.put(worn ? 'wornRoof' : 'roofX', 0, 7.4, 0, 8.4, 2.8, 6.4, topCol, 0, 0, worn ? 0.09 : 0);
+    }
   },
   draw2D(c, bd, state, { px }) {
     c.beginPath(); c.arc(0, 0, 5, 0, 7);

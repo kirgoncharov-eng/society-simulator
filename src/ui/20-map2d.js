@@ -617,26 +617,56 @@ function draw(now) {
     const col = r.kind === 'funeral' ? (C.dark ? 'rgba(200,205,215,.55)' : 'rgba(80,85,95,.5)') : (C.dark ? 'rgba(240,200,110,.6)' : 'rgba(200,140,40,.55)');
     ctx.strokeStyle = col; ctx.lineWidth = px(1.6); ctx.setLineDash([px(3), px(3)]); ctx.beginPath(); ctx.arc(r.x, r.y, r.kind === 'feast' ? 26 : 12, 0, 7); ctx.stroke(); ctx.setLineDash([]);
   }
-  // small children play by their parents' house
-  for (const k of !detailed || dailyNight > 0.85 ? [] : S.kids || []) {
-    const c = S._a.get(k.mo) || S._a.get(k.fa), g = c && c.group && S._g.get(c.group);
-    const h = g && g.home && c.house && g.houses.find(x => x.id === c.house); if (!h) continue;
-    const s = (k.t * 7 + (k.mo || 0)) % 17, ox = (s % 9) - 4, oy = 7 + (s % 4);
-    ctx.globalAlpha = who ? .3 : .9; ctx.fillStyle = hueC(g.hue, 1, 12);
-    ctx.beginPath(); ctx.arc(h.x + ox, h.y + oy, px(base * .55), 0, 7); ctx.fill();
+  // Ж3: village children from daily plans in scene/days mode (excluding 'carried' & 'inside'), fallback in years mode
+  const useKidPlans = detailed && (dayWatch || effectiveMode === 'days') && hasDailyView() && typeof collectDailyKids === 'function';
+  if (useKidPlans) {
+    const kids = collectDailyKids(S);
+    for (let i = 0; i < kids.length; i++) {
+      const kd = kids[i], age = kd.kid.age || 0;
+      const rad = px(base * (age < 6 ? 0.48 : age < 12 ? 0.58 : 0.72));
+      let kx = kd.x, ky = kd.y;
+      if (kd.pose === 'play' && !reduce) {
+        const ang = now * 0.0022 + kd.kid.born * 0.13 + i * 2.1;
+        kx += Math.cos(ang) * 1.3; ky += Math.sin(ang) * 1.3;
+      }
+      ctx.globalAlpha = who ? .3 : .92;
+      ctx.fillStyle = kd.g ? hueC(kd.g.hue, 1, 14) : rgba(C.muted, .85);
+      ctx.beginPath(); ctx.arc(kx, ky, rad, 0, 7); ctx.fill();
+      if (kd.pose === 'sit' && view.z >= 1.5) {
+        ctx.strokeStyle = C.dark ? 'rgba(230,210,170,.6)' : 'rgba(60,48,32,.6)';
+        ctx.lineWidth = px(1);
+        ctx.beginPath(); ctx.moveTo(kx - rad * 1.2, ky + rad * 1.15); ctx.lineTo(kx + rad * 1.2, ky + rad * 1.15); ctx.stroke();
+      }
+    }
+  } else {
+    for (const k of !detailed || dailyNight > 0.85 ? [] : S.kids || []) {
+      const c = S._a.get(k.mo) || S._a.get(k.fa), g = c && c.group && S._g.get(c.group);
+      const h = g && g.home && c.house && g.houses.find(x => x.id === c.house); if (!h) continue;
+      const s = (k.t * 7 + (k.mo || 0)) % 17, ox = (s % 9) - 4, oy = 7 + (s % 4);
+      ctx.globalAlpha = who ? .3 : .9; ctx.fillStyle = hueC(g.hue, 1, 12);
+      ctx.beginPath(); ctx.arc(h.x + ox, h.y + oy, px(base * .55), 0, 7); ctx.fill();
+    }
   }
   ctx.globalAlpha = 1;
   const selA = detailed && sel && S._a.get(sel);
   const selBondTags = selA ? drawSelectedBonds(ctx, S, selA, px, mapLens === 'bonds') : [];
   for (const a of people) {
+    const plan = (dayWatch || effectiveMode === 'days') && hasDailyView() && dailyRoutes.get(a.id);
+    const life = plan && typeof agentLifeState === 'function' ? agentLifeState(plan, S.minute) : { doing: null, pose: 'stand' };
+    if (life.pose === 'inside') continue;
     const d = D.get(a.id), g = a.group && S._g.get(a.group), r = px(base * (1 + 1.3 * a.status / (a.status + 10)));
     ctx.globalAlpha = who && !who.has(a.id) ? .3 : 1;
     ctx.fillStyle = a.thrall ? (C.dark ? '#7e838a' : '#787c82') : a.captive ? (C.dark ? '#9c7864' : '#805a48') : g ? hueC(g.hue, 1, (a.energy - .5) * 16) : rgba(C.muted, .85);
-    ctx.beginPath(); ctx.arc(d.x, d.y, r, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(d.x, d.y, life.pose === 'sit' ? r * 0.92 : r, 0, 7); ctx.fill();
+    if (life.pose === 'sit' && view.z >= 1.5) {
+      ctx.strokeStyle = C.dark ? 'rgba(230,210,170,.7)' : 'rgba(60,48,32,.7)';
+      ctx.lineWidth = px(1.2);
+      ctx.beginPath(); ctx.moveTo(d.x - r * 1.25, d.y + r * 1.15); ctx.lineTo(d.x + r * 1.25, d.y + r * 1.15); ctx.stroke();
+    }
     if (a.thrall) { ctx.strokeStyle = C.dark ? '#2b2f36' : '#2c3036'; ctx.lineWidth = px(1.2); ctx.beginPath(); ctx.arc(d.x, d.y, r + px(1.2), 0, 7); ctx.stroke(); }
     if (a.captive) { ctx.strokeStyle = C.dark ? '#d8c2a8' : '#3a2a20'; ctx.lineWidth = px(1.1); ctx.beginPath(); ctx.moveTo(d.x - r, d.y + r + px(1.5)); ctx.lineTo(d.x + r, d.y + r + px(1.5)); ctx.stroke(); }
     if (a.res > .6) { ctx.strokeStyle = C.red; ctx.lineWidth = px(1); ctx.stroke(); }
-    if (a.job === 'water' && a.wc) { ctx.fillStyle = C.dark ? '#6ab0e0' : '#3d86c6'; ctx.fillRect(d.x - px(2.5), d.y - r - px(6), px(5), px(4)); }
+    if ((a.job === 'water' && a.wc) || life.doing === 'water') { ctx.fillStyle = C.dark ? '#6ab0e0' : '#3d86c6'; ctx.fillRect(d.x - px(2.5), d.y - r - px(6), px(5), px(4)); }
     if (a.load > 0.3) { ctx.fillStyle = a.lk === 'wood' ? (C.dark ? '#b07a45' : '#8a5a2b') : a.lk === 'stone' ? (C.dark ? '#a8adb5' : '#7d8590') : (C.dark ? '#d6b04e' : '#c79a2e'); ctx.fillRect(d.x - px(2.5), d.y - r - px(6), px(5), px(4)); }
     if (a.bond) { const q = r + px(2.2); ctx.strokeStyle = C.ink; ctx.lineWidth = px(1.2); ctx.strokeRect(d.x - q, d.y - q, q * 2, q * 2); }
     if (a.role === 'leader') { ctx.strokeStyle = C.ink; ctx.lineWidth = px(1.3); ctx.beginPath(); ctx.arc(d.x, d.y, r + px(2.6), 0, 7); ctx.stroke(); }

@@ -183,7 +183,12 @@ function dailyPlanText(a) {
   if (!plan || plan.kind === 'riverFish' || plan.kind === 'seaFish') return '';
   const label = { relocation: 'переселяется', caravan: 'едет с караваном', escape: 'уходит от родных мест', rite: 'идёт на обряд', delivery: 'несёт груз на склад', hay: 'на сенокосе', riverFish: 'рыбачит на реке', seaFish: 'в море на лодке' };
   const task = plan.blocked ? 'ждёт прохода' : label[plan.kind] || JOB[plan.kind];
-  return task ? `<p class="rel">Сегодня ${task}.${plan.commuteMinutes ? ` Дорога туда и обратно — ${plan.commuteMinutes} мин.` : ''}</p>` : '';
+  const doing = typeof SIM.routineDoing === 'function' ? SIM.routineDoing(plan, S.minute) : null;
+  const nowWord = doing && SIM.LIFE_WORD && SIM.LIFE_WORD[doing] && doing !== 'work' && doing !== 'home' ? SIM.LIFE_WORD[doing] : '';
+  const parts = [];
+  if (task) parts.push(`Сегодня ${task}.${plan.commuteMinutes ? ` Дорога туда и обратно — ${plan.commuteMinutes} мин.` : ''}`);
+  if (nowWord) parts.push(`Сейчас: ${esc(nowWord)}.`);
+  return parts.length ? `<p class="rel">${parts.join(' ')}</p>` : '';
 }
 
 function card() {

@@ -3,8 +3,17 @@ const V3 = {
   on: false, ready: false, loading: false, texAt: 0, texKey: '', objAt: 0, treeKey: '', wallsKey: '',
   heights: null, seed: null, shHalf: 0, prevPos: new Map(), lastRender: 0
 };
-const URL3 = ['https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js', 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js'];
-function loadScript(src) { return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
+async function loadThree3D() {
+  if (window.THREE && window.THREE.OrbitControls && window.THREE.GLTFLoader) return window.THREE;
+  const [T, { OrbitControls }, { GLTFLoader }, { RoomEnvironment }] = await Promise.all([
+    import('three'),
+    import('three/addons/controls/OrbitControls.js'),
+    import('three/addons/loaders/GLTFLoader.js'),
+    import('three/addons/environments/RoomEnvironment.js')
+  ]);
+  window.THREE = Object.assign({ OrbitControls, GLTFLoader, RoomEnvironment }, T);
+  return window.THREE;
+}
 function set3D(on) {
   $('v2d').classList.toggle('on', !on); $('v3d').classList.toggle('on', on);
   $('v2d').setAttribute('aria-pressed', String(!on)); $('v3d').setAttribute('aria-pressed', String(on));
@@ -17,8 +26,8 @@ function set3D(on) {
   V3.loading = true; $('v3msg').hidden = false; $('v3msg').textContent = 'Загружаю 3D…';
   (async () => {
     try {
-      if (!window.THREE) await loadScript(URL3[0]);
-      if (!THREE.OrbitControls) await loadScript(URL3[1]);
+      await loadThree3D();
+      if (typeof loadEmbeddedModels3D === 'function') await loadEmbeddedModels3D(window.THREE);
       if (V3.wanted) {
         init3D();
         V3.ready = true;
@@ -113,6 +122,7 @@ function makeGrainTex(T, vertical = false, strength = 18) {
   const tex = new T.CanvasTexture(c);
   tex.wrapS = tex.wrapT = T.RepeatWrapping;
   tex.anisotropy = 4;
+  if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
   return tex;
 }
 function makeSmokeTex(T) {
@@ -129,7 +139,9 @@ function makeSmokeTex(T) {
     g.fillStyle = gr;
     g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
   }
-  return new T.CanvasTexture(c);
+  const tex = new T.CanvasTexture(c);
+  if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
+  return tex;
 }
 function buildWaterDepthTex(T) {
   const res = 256, data = new Uint8Array(res * res * 4);
@@ -204,11 +216,13 @@ function makeWaterShaderMat(T) {
           vec3 scol = mix(uShallowCol, uMidCol, smoothstep(0.03, 0.32, depth));
           scol = mix(scol, uDeepCol, smoothstep(0.28, 0.84, depth));
           float edgeRim = (1.0 - smoothstep(0.0, 0.05, depth)) * inMap * (1.0 - uFrozen * 0.75);
-          scol = mix(scol, vec3(0.92, 0.95, 0.96), edgeRim * 0.55);
-          scol = mix(scol, mix(vec3(0.76, 0.85, 0.91), vec3(0.30, 0.39, 0.48), uNight * 0.75), uFrozen * 0.86);
+          scol = mix(scol, vec3(0.78, 0.85, 0.88), edgeRim * 0.52);
+          scol = mix(scol, mix(vec3(0.54, 0.68, 0.78), vec3(0.08, 0.14, 0.22), uNight * 0.75), uFrozen * 0.86);
           float sa = clamp(mix(smoothstep(0.002, 0.055, depth) * 0.93 + smoothstep(0.35, 0.72, depth) * 0.07, 0.98, uFrozen), 0.0, 1.0);
           scol = mix(scol, uFogCol, smoothstep(uFogNear, uFogFar, vDist));
           gl_FragColor = vec4(scol, sa);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
           return;
         }
 
@@ -222,7 +236,7 @@ function makeWaterShaderMat(T) {
         float w3 = sin(p.x * 2.17 - p.y * 1.73 + warp * 0.5 + uTime * 1.35) * 0.42;
         float w4 = cos(p.x * 3.41 + p.y * 2.83 - uTime * 1.75) * 0.22;
         float waveH = (w1 + w2 + w3 + w4) * (1.0 - uFrozen * 0.85);
-        float nAmp = (0.042 * (0.28 + 0.72 * distFade)) * (1.0 - uFrozen * 0.85);
+        float nAmp = (0.044 * (0.28 + 0.72 * distFade)) * (1.0 - uFrozen * 0.85);
         vec3 N = normalize(vec3(
           (w1 * 0.6 + w3 * 1.1 - w4 * 0.9) * nAmp,
           1.0,
@@ -232,14 +246,14 @@ function makeWaterShaderMat(T) {
         vec3 V = normalize(cameraPosition - vWorld);
         float fres = pow(1.0 - max(dot(N, V), 0.0), 3.4);
         vec3 H = normalize(uSunDir + V);
-        float spec = pow(max(dot(N, H), 0.0), mix(138.0, 32.0, uFrozen)) * (1.0 - uNight * 0.85);
+        float spec = pow(max(dot(N, H), 0.0), mix(132.0, 32.0, uFrozen)) * (1.0 - uNight * 0.85);
 
-        // Depth ramp: translucent turquoise shallows -> rich mid teal -> deep northern sea
+        // Depth ramp (linear RGB): translucent turquoise shallows -> rich mid cerulean -> sunlit deep sea
         vec3 col = mix(uShallowCol, uMidCol, smoothstep(0.03, 0.30, depth));
         col = mix(col, uDeepCol, smoothstep(0.26, 0.84, depth));
-        col *= 0.97 + waveH * 0.016 * (0.2 + 0.8 * distFade);
-        col = mix(col, uSkyCol, fres * mix(0.32, 0.48, uFrozen));
-        col += uSunCol * spec * mix(0.42 * (0.35 + 0.65 * distFade), 0.26, uFrozen);
+        col *= 0.97 + waveH * 0.020 * (0.2 + 0.8 * distFade);
+        col = mix(col, uSkyCol, fres * mix(0.30, 0.48, uFrozen));
+        col += uSunCol * spec * mix(0.62 * (0.35 + 0.65 * distFade), 0.30, uFrozen);
 
         // Animated shoreline surf foam along beaches and riverbanks
         float shoreZone = (1.0 - smoothstep(0.01, 0.17, depth)) * inMap;
@@ -247,11 +261,11 @@ function makeWaterShaderMat(T) {
         float surfWave = sin(depth * 48.0 - uTime * 1.9 + w1 * 1.4 + warp * 0.8);
         float surfCrest = smoothstep(0.42, 0.92, surfWave) * shoreZone * 0.54;
         float foam = clamp((edgeRim * 0.66 + surfCrest) * (1.0 - uFrozen * 0.75), 0.0, 0.84);
-        vec3 foamCol = mix(vec3(0.93, 0.96, 0.97), vec3(0.45, 0.52, 0.62), uNight * 0.75);
+        vec3 foamCol = mix(vec3(0.80, 0.87, 0.90), vec3(0.18, 0.24, 0.34), uNight * 0.75);
         col = mix(col, foamCol, foam);
 
         // Frozen winter sea/river ice blend
-        vec3 iceCol = mix(vec3(0.76, 0.85, 0.91), vec3(0.30, 0.39, 0.48), uNight * 0.75);
+        vec3 iceCol = mix(vec3(0.54, 0.68, 0.78), vec3(0.08, 0.14, 0.22), uNight * 0.75);
         iceCol *= 0.94 + (w3 + w4) * 0.08;
         col = mix(col, iceCol, uFrozen * 0.86);
 
@@ -261,6 +275,8 @@ function makeWaterShaderMat(T) {
         float fogF = smoothstep(uFogNear, uFogFar, vDist);
         col = mix(col, uFogCol, fogF);
         gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `
   });
@@ -297,6 +313,8 @@ function makeSkyDome(T) {
         float sunAmt = max(dot(d, normalize(uSunDir)), 0.0);
         col += uSunCol * (pow(sunAmt, 14.0) * 0.38 + pow(sunAmt, 96.0) * 0.55) * uSunGlow;
         gl_FragColor = vec4(col, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `
   });
@@ -340,6 +358,8 @@ function makeSmokeSystem(T, maxPts = 480) {
         float a = tex.a * vAlpha;
         if (a < 0.008) discard;
         gl_FragColor = vec4(uColor * tex.rgb, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `
   });
@@ -355,7 +375,9 @@ function makeParticleTex(T) {
   gr.addColorStop(0.55, 'rgba(255,255,255,0.65)');
   gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
-  return new T.CanvasTexture(c);
+  const tex = new T.CanvasTexture(c);
+  if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
+  return tex;
 }
 function gableRoofGeo(T, ridgeAlongZ, overX = 0.08, overZ = 0.12) {
   const hx = 0.5 + overX, hz = 0.5 + overZ;
@@ -442,10 +464,11 @@ function init3D() {
   V3.ren = new T.WebGLRenderer({ antialias: !isMob3, powerPreference: 'high-performance' });
   // Retina DPR cap (1.5 on desktop saves ~44% GPU fill-rate at indistinguishable crispness; 1.25 on mobile)
   V3.ren.setPixelRatio(Math.min(isMob3 ? 1.25 : 1.5, devicePixelRatio || 1));
+  if (T.SRGBColorSpace) V3.ren.outputColorSpace = T.SRGBColorSpace;
   V3.ren.shadowMap.enabled = !isMob3;
   V3.ren.shadowMap.type = T.PCFSoftShadowMap;
   V3.ren.toneMapping = T.ACESFilmicToneMapping;
-  V3.ren.toneMappingExposure = 1.05;
+  V3.ren.toneMappingExposure = 1.04;
   V3.ren.domElement.className = 'v3c'; V3.ren.domElement.style.touchAction = 'none';
   plate.insertBefore(V3.ren.domElement, $('v3lab'));
   V3.ctl = new T.OrbitControls(V3.cam, V3.ren.domElement);
@@ -457,19 +480,30 @@ function init3D() {
   });
   V3.ctl.addEventListener('end', syncCameraZoom);
 
-  // Three-point warm golden-hour natural lighting rig with camera-tracked soft shadows
-  V3.hemi = new T.HemisphereLight(0xcce4ff, 0x6b5c42, 0.72); V3.scene.add(V3.hemi);
-  V3.sun = new T.DirectionalLight(0xffe6bc, 1.12);
+  // Subtle neutral IBL bounce on desktop so shadows under eaves & streets stay rich, never muddy black
+  if (!isMob3 && T.PMREMGenerator && T.RoomEnvironment) {
+    const pmrem = new T.PMREMGenerator(V3.ren);
+    const room = new T.RoomEnvironment();
+    V3.envRT = pmrem.fromScene(room, 0.04);
+    V3.scene.environment = V3.envRT.texture;
+    if ('environmentIntensity' in V3.scene) V3.scene.environmentIntensity = 0.24;
+    room.dispose();
+    pmrem.dispose();
+  }
+
+  // Three-point physically-based lighting rig (three.js r170 units) with camera-tracked soft shadows
+  V3.hemi = new T.HemisphereLight(0xc6e2ff, 0x7a6a4c, 1.32); V3.scene.add(V3.hemi);
+  V3.sun = new T.DirectionalLight(0xffeed2, 2.65);
   V3.sun.position.set(160, 320, 760);
   V3.sun.castShadow = !isMob3;
   V3.sun.shadow.mapSize.set(2048, 2048);
   V3.sun.shadow.camera.near = 40;
   V3.sun.shadow.camera.far = 1750;
-  V3.sun.shadow.bias = -0.00055;
-  V3.sun.shadow.normalBias = 0.35;
+  V3.sun.shadow.bias = -0.0004;
+  V3.sun.shadow.normalBias = 0.45;
   V3.scene.add(V3.sun);
   V3.scene.add(V3.sun.target);
-  V3.fillLight = new T.DirectionalLight(0x88b4e0, 0.24);
+  V3.fillLight = new T.DirectionalLight(0x8cb8e4, 0.52);
   V3.fillLight.position.set(850, 320, 120);
   V3.scene.add(V3.fillLight);
 
@@ -480,16 +514,21 @@ function init3D() {
   V3.texCv = document.createElement('canvas'); V3.texCv.width = V3.texCv.height = 2048;
   V3.terrCv = document.createElement('canvas'); V3.ownCv = document.createElement('canvas');
   V3.tex = new T.CanvasTexture(V3.texCv); V3.tex.anisotropy = 4;
+  if (T.SRGBColorSpace) V3.tex.colorSpace = T.SRGBColorSpace;
   V3.wallTex = makeGrainTex(T, false, 18);
   V3.roofTex = makeGrainTex(T, true, 24);
 
+  const lam = (c, opts = {}, rough = 0.90) => isMob3
+    ? new T.MeshLambertMaterial({ color: c, ...opts })
+    : new T.MeshStandardMaterial({ color: c, roughness: rough, metalness: 0.0, envMapIntensity: 0.30, ...opts });
+
   V3.groundGeo = new T.PlaneGeometry(1000, 1000, 150, 150); V3.groundGeo.rotateX(-Math.PI / 2); V3.groundGeo.translate(500, 0, 500);
-  V3.ground = new T.Mesh(V3.groundGeo, new T.MeshLambertMaterial({ map: V3.tex }));
+  V3.ground = new T.Mesh(V3.groundGeo, lam(0xffffff, { map: V3.tex }, 0.96));
   V3.ground.receiveShadow = true;
   V3.scene.add(V3.ground);
 
   // Seamless seabed under outer ocean so ground bounds never show through translucent water
-  V3.seabedMat = new T.MeshLambertMaterial({ color: 0x163850 });
+  V3.seabedMat = new T.MeshLambertMaterial({ color: 0x225676 });
   V3.seabed = new T.Mesh(new T.PlaneGeometry(4400, 4400).rotateX(-Math.PI / 2).translate(500, -16.2, 500), V3.seabedMat);
   V3.scene.add(V3.seabed);
 
@@ -499,31 +538,33 @@ function init3D() {
   V3.water = new T.Mesh(new T.PlaneGeometry(4400, 4400).rotateX(-Math.PI / 2).translate(500, WATER_Y, 500), V3.waterMat);
   V3.scene.add(V3.water);
 
-  const lam = (c, opts = {}) => new T.MeshLambertMaterial({ color: c, ...opts });
   const mk = (geo, mat, n, cast = false, recv = false) => {
     const m = new T.InstancedMesh(geo, mat, n);
     m.count = 0; m.castShadow = cast; m.receiveShadow = recv;
     V3.scene.add(m); return m;
   };
 
-  // Living forest (Л1 stages: mature, young, scrub, stumps) & terrain rocks
-  V3.trees = mk(pineGeo(T), lam(0xffffff), 3000, true, true);
-  V3.trunks = mk(new T.CylinderGeometry(0.95, 1.4, 4.6, 5), lam(0x5e4025), 3200, true, false);
-  const bushGeo = typeof makeLeafClusterGeo === 'function' ? makeLeafClusterGeo(T) : new T.DodecahedronGeometry(0.5, 0);
-  bushGeo.scale(7.8, 7.6, 7.8);
-  V3.bushes = mk(bushGeo, lam(0xffffff), 2800, true, true);
-  V3.stumps = mk(new T.CylinderGeometry(1.2, 1.55, 2.0, 6), lam(0x765636), 2600, false, true);
-  V3.hills = mk(new T.DodecahedronGeometry(4.4, 0), lam(0xffffff), 420, true, true);
+  // Living forest (Л1 stages: mature, young, scrub, stumps) & coastal/hill rocks (backed by CC0 GLBs!)
+  const hasGLB = typeof GLB3D !== 'undefined';
+  V3.trees = mk((hasGLB && GLB3D.pine?.foliage) || pineGeo(T), lam(0xffffff, {}, 0.92), 3000, true, true);
+  V3.trunks = mk((hasGLB && GLB3D.pine?.trunk) || new T.CylinderGeometry(0.95, 1.4, 4.6, 5), lam(0x5e4025, {}, 0.94), 3200, true, false);
+  const bushGeo = (hasGLB && GLB3D.bush?.foliage) || (() => {
+    const g0 = typeof makeLeafClusterGeo === 'function' ? makeLeafClusterGeo(T) : new T.DodecahedronGeometry(0.5, 0);
+    g0.scale(7.8, 7.6, 7.8); return g0;
+  })();
+  V3.bushes = mk(bushGeo, lam(0xffffff, {}, 0.92), 2800, true, true);
+  V3.stumps = mk(new T.CylinderGeometry(1.2, 1.55, 2.0, 6), lam(0x765636, {}, 0.94), 2600, false, true);
+  V3.hills = mk((hasGLB && GLB3D.shoreRock?.rock) || new T.DodecahedronGeometry(4.4, 0), lam(0xffffff, {}, 0.84), 720, true, true);
 
-  // Package 0: Unified Building Model Kit (shared materials + weathered/worn + instanced pools)
+  // Package 0 + Stage B2: Unified Building Model Kit (shared materials + embedded CC0 GLB pools)
   const roofXGeo = gableRoofGeo(T, false, 0.08, 0.12);
   const roofZGeo = gableRoofGeo(T, true, 0.12, 0.06);
-  V3.kit = createBuildKit3D(T, V3.scene, V3.wallTex, V3.roofTex, roofXGeo, roofZGeo);
+  V3.kit = createBuildKit3D(T, V3.scene, V3.wallTex, V3.roofTex, roofXGeo, roofZGeo, isMob3);
   V3.brewSmokes = [];
 
-  // Villagers, selection ring, transport & wildlife (1000 instanced capacity for dense islands)
-  V3.bodies = mk(new T.CylinderGeometry(1.05, 1.65, 5.6, 7), lam(0xffffff), 1000, true, false);
-  V3.heads = mk(new T.SphereGeometry(1.45, 8, 6), lam(0xffffff), 1000, true, false);
+  // Villagers & children (villager.glb — real tunic, arms, boots & faceted head, 1600 capacity, +0 draw calls)
+  V3.bodies = mk((hasGLB && GLB3D.villager?.body) || new T.CylinderGeometry(1.05, 1.65, 5.6, 7), lam(0xffffff, {}, 0.89), 1600, true, false);
+  V3.heads = mk((hasGLB && GLB3D.villager?.head) || new T.SphereGeometry(1.45, 8, 6), lam(0xffffff, {}, 0.86), 1600, true, false);
   V3.frustum = new T.Frustum(); V3.projMat = new T.Matrix4(); V3.pt = new T.Vector3(); V3.lod = 1;
   V3.selRing = new T.Mesh(
     new T.RingGeometry(3.0, 4.4, 28).rotateX(-Math.PI / 2),
@@ -542,15 +583,15 @@ function init3D() {
   V3.cargoF = mk(new T.DodecahedronGeometry(0.95, 1), lam(0xc6ae80), 600);
   V3.bridges = mk(new T.BoxGeometry(24, 2.2, 11), lam(0x8a653e, { map: V3.wallTex }), 80, true, true);
   V3.rails = mk(new T.BoxGeometry(24, 2.2, 0.7), lam(0x664628), 160, true, false);
-  V3.crops = mk(wheatGeo(T), lam(0xffffff), 1800, false, true);
+  V3.crops = mk((hasGLB && GLB3D.wheat?.sheaf) || wheatGeo(T), lam(0xffffff, {}, 0.94), 1800, false, true);
   // Soft billboarded chimney smoke wisps (1 draw call, replaces opaque ping-pong spheres)
   V3.smokeSys = makeSmokeSystem(T, 480);
   V3.scene.add(V3.smokeSys.pts);
   V3.bucket = mk(new T.CylinderGeometry(0.72, 0.55, 1.35, 8), lam(0x765638), 200);
   V3.springM = mk(new T.CylinderGeometry(6.5, 6.5, 0.6, 16), lam(0x529dc8), 64, false, true);
-  V3.hull = mk(new T.BoxGeometry(26, 5, 10), lam(0xffffff), 80, true, false);
-  V3.sail = mk(new T.BoxGeometry(1, 18, 12), lam(0xffffff), 80, true, false);
-  V3.goat = mk(new T.BoxGeometry(3.4, 2.6, 2), lam(0xffffff), 400, true, false);
+  V3.hull = mk((hasGLB && GLB3D.boat?.hull) || new T.BoxGeometry(26, 5, 10), lam(0xffffff, {}, 0.84), 80, true, false);
+  V3.sail = mk((hasGLB && GLB3D.boat?.sail) || new T.BoxGeometry(1, 18, 12), lam(0xffffff, {}, 0.92), 80, true, false);
+  V3.goat = mk((hasGLB && GLB3D.livestock?.animal) || new T.BoxGeometry(3.4, 2.6, 2), lam(0xffffff, {}, 0.90), 400, true, false);
   V3.garden = mk(new T.BoxGeometry(7.6, 0.24, 5.4), lam(0x566c3e), 900, false, true);
   V3.wreckWood = mk(new T.BoxGeometry(14, 2.4, 3.6), lam(0x946641), 3, true, true);
   V3.deer = mk(new T.BoxGeometry(2.8, 3, 6.5), lam(0x9a6a3e), 80, true, false);
@@ -859,13 +900,15 @@ function paint3DTexture(W0) {
     t.save();
     t.translate(f.x, f.y);
     if (f.angle) t.rotate(f.angle);
-    // Soft rounded plowed patch strictly within 18x14 cell footprint (no harsh black box grid)
+    // Soft rounded plowed patch strictly within 18x14 cell footprint with authentic medieval furrow strips
     t.fillStyle = edgeSoil;
     t.beginPath(); t.roundRect(-9.0, -7.0, 18.0, 14.0, 3.0); t.fill();
     t.fillStyle = fieldPal[fi];
     t.beginPath(); t.roundRect(-8.2, -6.2, 16.4, 12.4, 2.2); t.fill();
-    t.strokeStyle = winter ? 'rgba(255,255,255,0.12)' : 'rgba(72,52,22,0.15)'; t.lineWidth = 0.7;
-    t.beginPath(); for (let i = -4.6; i <= 4.6; i += 2.3) { t.moveTo(-7.4, i); t.lineTo(7.4, i); } t.stroke();
+    t.strokeStyle = winter ? 'rgba(255,255,255,0.14)' : 'rgba(72,52,22,0.24)'; t.lineWidth = 0.85;
+    t.beginPath(); for (let i = -5.2; i <= 5.2; i += 1.75) { t.moveTo(-7.6, i); t.lineTo(7.6, i); } t.stroke();
+    t.strokeStyle = winter ? 'rgba(220,226,232,0.12)' : 'rgba(248,224,142,0.16)'; t.lineWidth = 0.55;
+    t.beginPath(); for (let i = -4.3; i <= 4.3; i += 1.75) { t.moveTo(-7.4, i); t.lineTo(7.4, i); } t.stroke();
     t.restore();
   }
 
@@ -912,14 +955,31 @@ function rebuildStatic(W0, now) {
     if (V3.waterMat?.uniforms?.uDepth) V3.waterMat.uniforms.uDepth.value = V3.depthTex;
     let hi = 0;
     const rockBase = new THREE.Color();
-    for (let c = 0; c < 2500 && hi < 420; c++) {
-      if (W0.ter[c] === 'h' && ((c * 2654435761) >>> 0) % 6 === 0) {
-        const hh = (c * 2246822519) >>> 0, x = (c % 50) * 20 + 2 + (hh % 16), z = Math.floor(c / 50) * 20 + 2 + ((hh >>> 8) % 16);
-        const s = 0.85 + ((hh >>> 16) % 6) * 0.24;
-        setInst3(V3.hills, hi, x, gh(x, z) + 0.4 * s, z, s * 1.15, s * 0.72, s * 0.95, (hh % 628) / 100);
+    const glbRock = typeof GLB3D !== 'undefined' && !!GLB3D.shoreRock?.rock;
+    for (let c = 0; c < 2500 && hi < 720; c++) {
+      const hh = (c * 2246822519) >>> 0;
+      const t0 = W0.ter[c];
+      if (t0 === 'h' && ((c * 2654435761) >>> 0) % 6 === 0) {
+        const x = (c % 50) * 20 + 2 + (hh % 16), z = Math.floor(c / 50) * 20 + 2 + ((hh >>> 8) % 16);
+        const s = (glbRock ? 1.25 : 0.85) + ((hh >>> 16) % 6) * 0.24;
+        setInst3(V3.hills, hi, x, gh(x, z) + (glbRock ? -0.2 : 0.4 * s), z, s * 1.15, s * 0.85, s * 0.95, (hh % 628) / 100);
         const shade = 0.56 + ((hh >>> 20) % 16) / 100;
         rockBase.setRGB(shade, shade * 0.97, shade * 0.91);
         V3.hills.setColorAt(hi++, rockBase);
+      } else if (glbRock && t0 === 'b' && ((c * 1597334677) >>> 0) % 3 === 0) {
+        // Organic coastal granite boulders along rocky beach edges (strictly decorative, zero coordinate shift)
+        const ci = c % 50, cj = Math.floor(c / 50);
+        const nearSea = (ci > 0 && W0.ter[c - 1] === 's') || (ci < 49 && W0.ter[c + 1] === 's') || (cj > 0 && W0.ter[c - 50] === 's') || (cj < 49 && W0.ter[c + 50] === 's');
+        if (nearSea) {
+          const x = ci * 20 + 3 + (hh % 14), z = cj * 20 + 3 + ((hh >>> 8) % 14), h0 = gh(x, z);
+          if (h0 > WATER_Y + 0.1 && h0 < WATER_Y + 3.8) {
+            const s = 0.72 + ((hh >>> 16) % 5) * 0.16;
+            setInst3(V3.hills, hi, x, h0 - 0.35, z, s * 1.1, s * 0.78, s * 0.95, (hh % 628) / 100);
+            const shade = 0.48 + ((hh >>> 20) % 14) / 100;
+            rockBase.setRGB(shade * 0.96, shade * 0.95, shade * 0.92);
+            V3.hills.setColorAt(hi++, rockBase);
+          }
+        }
       }
     }
     V3.hills.count = hi; V3.hills.instanceMatrix.needsUpdate = true; V3.hills.instanceColor.needsUpdate = true;
@@ -963,17 +1023,20 @@ function rebuildStatic(W0, now) {
           setInst(V3.stumps, st0++, x, gh(x, z) + 0.9, z, 0.85 + ((c + i) % 3) * 0.15, (c + i) * 1.1);
         }
       } else if (stage === 3) {
-        // Scrub (поросль): honest low bushes, no fake forest canopy
+        // Scrub (поросль): honest low bushes (bush.glb), no fake forest canopy
+        const glbBush = typeof GLB3D !== 'undefined' && !!GLB3D.bush?.foliage;
         for (let i = 0; i < 2 && bi0 < 2800; i++) {
           const x = (c % 50) * 20 + 4 + ((c * 29 + i * 41) % 12), z = Math.floor(c / 50) * 20 + 4 + ((c * 19 + i * 37) % 12);
-          const s = 0.42 + ((c * 7 + i) % 4) * 0.06;
-          setInst3(V3.bushes, bi0, x, gh(x, z) + 1.15 * s, z, s * 0.95, s * 0.58, s * 0.92, (c + i) * 1.4);
+          const s = (glbBush ? 0.62 : 0.42) + ((c * 7 + i) % 4) * (glbBush ? 0.09 : 0.06);
+          setInst3(V3.bushes, bi0, x, gh(x, z) + (glbBush ? 0 : 1.15 * s), z, s * 0.95, s * (glbBush ? 0.78 : 0.58), s * 0.92, (c + i) * 1.4);
           tc.setHex(scrubPal[(c + i) % scrubPal.length]);
           if (!C.dark) tc.offsetHSL(0, 0.04, 0.05);
           V3.bushes.setColorAt(bi0++, tc);
         }
       } else {
-        // Strictly stage-faithful forest: young (4) = low saplings, mature (5) = tall full canopies
+        // Strictly stage-faithful forest: young (4) = low saplings, mature (5) = tall full canopies (pine.glb / bush.glb)
+        const glbPine = typeof GLB3D !== 'undefined' && !!GLB3D.pine?.foliage;
+        const glbBush = typeof GLB3D !== 'undefined' && !!GLB3D.bush?.foliage;
         const mature = stage >= 5;
         const maxStock = mature ? 60 : 26;
         const maxTrees = mature ? 3 : 2;
@@ -985,15 +1048,15 @@ function rebuildStatic(W0, now) {
             const isLeaf = mature && ((c * 17 + i * 11) % 5 === 0);
             if (isLeaf && bi0 < 2800 && trI < 3200) {
               const s = 0.98 + var0 * 1.1;
-              setInst3(V3.trunks, trI++, x, h0 + 3.4 * s, z, s * 0.85, s * 1.5, s * 0.85, (c + i));
-              setInst3(V3.bushes, bi0, x, h0 + 9.0 * s, z, s * 1.42, s * 1.22, s * 1.38, (c + i) * 0.9);
+              setInst3(V3.trunks, trI++, x, h0 + (glbPine ? 0 : 3.4 * s), z, s * 0.9, s * 1.55, s * 0.9, (c + i));
+              setInst3(V3.bushes, bi0, x, h0 + (glbBush ? 6.2 * s : 9.0 * s), z, s * (glbBush ? 1.65 : 1.42), s * (glbBush ? 1.85 : 1.22), s * (glbBush ? 1.6 : 1.38), (c + i) * 0.9);
               tc.setHex(leafPal[(c + i) % leafPal.length]);
               if (!C.dark) tc.offsetHSL(0, 0.03, 0.05);
               V3.bushes.setColorAt(bi0++, tc);
             } else if (ti < 3000 && trI < 3200) {
               const s = mature ? (0.96 + var0 * 1.1) : (0.50 + var0 * 0.45);
-              setInst(V3.trunks, trI++, x, h0 + 1.8 * s, z, s);
-              setInst3(V3.trees, ti, x, h0 + 3.0 * s, z, s, s * (0.95 + ((c + i) % 3) * 0.08), s, (c + i) * 1.3);
+              setInst(V3.trunks, trI++, x, h0 + (glbPine ? 0 : 1.8 * s), z, s);
+              setInst3(V3.trees, ti, x, h0 + 2.8 * s, z, s, s * (0.95 + ((c + i) % 3) * 0.08), s, (c + i) * 1.3);
               tc.setHex(pinePal[(c + i) % pinePal.length]);
               if (!C.dark) tc.offsetHSL(0, 0.03, 0.05);
               V3.trees.setColorAt(ti++, tc);
@@ -1175,18 +1238,21 @@ function updateAtmosphere3D(W0, now) {
   V3.scene.fog.near = rain ? 700 : 1350;
   V3.scene.fog.far = storm ? 2100 : rain ? 2650 : 3700;
 
-  // Golden-hour sun, cool sky hemisphere & camera-tracked soft shadow frustum
-  const sunCol = new THREE.Color(winter ? 0xedf4ff : 0xffebd0);
-  if (golden > 0.1 && !winter) sunCol.lerp(new THREE.Color(0xffbd72), golden * 0.62);
-  if (rain) sunCol.lerp(new THREE.Color(0xb8cadb), storm ? 0.65 : 0.45);
+  // Golden-hour physically-based sun, cool sky hemisphere & subtle IBL bounce (three.js r170 units)
+  const sunCol = new THREE.Color(winter ? 0xf2f7ff : 0xfff0d4);
+  if (golden > 0.1 && !winter) sunCol.lerp(new THREE.Color(0xffc478), golden * 0.56);
+  if (rain) sunCol.lerp(new THREE.Color(0xc0d2e2), storm ? 0.65 : 0.45);
   V3.sun.color.copy(sunCol);
-  const baseSun = (C.dark ? 1.06 : 1.15) * (storm ? 0.48 : rain ? 0.66 : 1) * (1 - night * 0.88);
+  const baseSun = (C.dark ? 2.55 : 2.75) * (storm ? 0.44 : rain ? 0.64 : 1) * (1 - night * 0.88);
   V3.sun.intensity = baseSun;
 
-  V3.hemi.color.setHex(rain ? 0xa4b8c8 : winter ? 0xd8eaf8 : 0xbddcff);
-  V3.hemi.groundColor.setHex(winter ? 0x5c6a72 : season === 3 ? 0x765e3e : 0x5d5a40);
-  V3.hemi.intensity = (C.dark ? 0.68 : 0.74) * (1 - night * 0.64);
-  V3.fillLight.intensity = (C.dark ? 0.24 : 0.26) * (1 - night * 0.72);
+  V3.hemi.color.setHex(rain ? 0xa8bccd : winter ? 0xdcecf8 : 0xc4e2ff);
+  V3.hemi.groundColor.setHex(winter ? 0x627078 : season === 3 ? 0x826846 : 0x726a4a);
+  V3.hemi.intensity = (C.dark ? 1.28 : 1.42) * (storm ? 0.72 : rain ? 0.85 : 1) * (1 - night * 0.68);
+  V3.fillLight.intensity = (C.dark ? 0.50 : 0.56) * (1 - night * 0.75);
+  if ('environmentIntensity' in V3.scene) {
+    V3.scene.environmentIntensity = (C.dark ? 0.24 : 0.28) * (storm ? 0.65 : 1) * (1 - night * 0.72);
+  }
 
   // Keep directional shadow box centered on camera target and snapped to texels (zero shimmer)
   const tg = V3.ctl.target;
@@ -1309,21 +1375,34 @@ function render3D(now) {
   const dt = Math.min(0.1, Math.max(0.004, (now - (V3.lastRender || now)) / 1000));
   V3.lastRender = now;
 
-  const n = effectiveMode === 'centuries' ? 0 : Math.min(1000, W0.agents.length); V3.ids = [];
+  const maxB = V3.bodies ? V3.bodies.instanceMatrix.count : 1600;
+  const n = effectiveMode === 'centuries' ? 0 : Math.min(maxB, W0.agents.length); V3.ids = [];
   let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, selFound = false;
-  if (V3.prevPos.size > 1400) V3.prevPos.clear();
+  if (V3.prevPos.size > 2400) V3.prevPos.clear();
   const useFrustum = lod >= 1;
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n && vi < maxB; i++) {
     const a = W0.agents[i], d = D.get(a.id); if (!d) continue;
     const g = a.group && W0._g.get(a.group), s = a.role === 'leader' ? 1.22 : 1;
-    const seaPlan = (dayWatch || effectiveMode === 'days') && hasDailyView() && dailyRoutes.get(a.id);
-    const aboard = seaPlan && seaPlan.kind === 'seaFish' && seaPlan.sea && S.minute >= seaPlan.sea.sail && S.minute <= seaPlan.sea.land;
+    const plan = (dayWatch || effectiveMode === 'days') && hasDailyView() && dailyRoutes.get(a.id);
+    const life = plan && typeof agentLifeState === 'function' ? agentLifeState(plan, S.minute) : { doing: null, pose: 'stand' };
+    const aboard = plan && plan.kind === 'seaFish' && plan.sea && S.minute >= plan.sea.sail && S.minute <= plan.sea.land;
     let px3 = d.x, pz3 = d.y;
-    if (aboard && seaPlan.sea.crew && seaPlan.sea.crew.length > 1) {
-      const slot = seaPlan.sea.crew.indexOf(a.id);
+    if (aboard && plan.sea.crew && plan.sea.crew.length > 1) {
+      const slot = plan.sea.crew.indexOf(a.id);
       px3 += (slot === 0 ? -2.8 : 2.8);
     }
     const y = aboard ? WATER_Y + 0.65 : gh(px3, pz3);
+    // Ж3: pose 'inside' (in bathhouse or eating indoors) — do not draw figure outdoors
+    if (!aboard && life.pose === 'inside') {
+      if (a.id === sel) {
+        selFound = true;
+        V3.selRing.visible = true;
+        V3.selRing.position.set(d.x, y + 0.55, d.y);
+        const pulse = reduce ? 1 : 1 + Math.sin(now / 260) * 0.08;
+        V3.selRing.scale.set(pulse * s, 1, pulse * s);
+      }
+      continue;
+    }
     if (useFrustum && a.id !== sel && !V3.frustum.containsPoint(V3.pt.set(px3, y + 4, pz3))) continue;
     let prev = V3.prevPos.get(a.id);
     if (!prev) { prev = [d.x, d.y, (a.id * 1.7) % 6.28, 0]; V3.prevPos.set(a.id, prev); }
@@ -1333,24 +1412,32 @@ function render3D(now) {
       prev[2] += Math.min(1.6, stepDist * 0.9 + dt * 9.5);
     }
     prev[0] = d.x; prev[1] = d.y;
-    const moving = !reduce && stepDist > 0.03;
+    const seated = !aboard && life.pose === 'sit';
+    const moving = !reduce && !seated && stepDist > 0.03;
     const bob = moving ? Math.abs(Math.sin(prev[2])) * 0.8 * s : 0;
     const sway = moving ? Math.sin(prev[2]) * 0.08 : 0;
     const yaw = prev[3];
-    setInst3(V3.bodies, vi, px3, y + 2.9 * s + bob, pz3, s, s, s, yaw, 0, sway);
-    setInst3(V3.heads, vi, px3, y + 6.9 * s + bob * 1.05, pz3, s, s, s, yaw, 0, sway * 0.5);
+    const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
+    if (seated) {
+      // Ж3 seated pose (bench at gate, kin visit, tavern/inn, spinning bee, field lunch)
+      setInst3(V3.bodies, vi, px3, y + (glbVil ? -0.15 : 1.85) * s, pz3, s * 1.06, s * 0.68, s * 1.12, yaw, 0.08, 0);
+      setInst3(V3.heads, vi, px3, y + (glbVil ? 4.45 : 4.85) * s, pz3, s, s, s, yaw, 0.04, 0);
+    } else {
+      setInst3(V3.bodies, vi, px3, y + (glbVil ? 0 : 2.9 * s) + bob, pz3, s, s, s, yaw, 0, sway);
+      setInst3(V3.heads, vi, px3, y + (glbVil ? 6.55 : 6.9) * s + bob * 1.04, pz3, s, s, s, yaw, 0, sway * 0.5);
+    }
     const gHue = g && g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : (g ? g.hue : 0);
-    // Natural early-medieval wool/linen clothing (undyed linen/brown/ochre/grey wool subtly tinted with village dye)
-    const woolHex = [0x8b7b63, 0x76644f, 0x998b73, 0x675b4c, 0x826f57][a.id % 5];
+    // Authentic early-medieval plant-dyed wool & unbleached linen (russet, walnut, ochre, moss, madder, woad)
+    const woolHex = [0x8c5634, 0x5c4936, 0x9c743e, 0x4b5f42, 0x7a4638, 0x566472][a.id % 6];
     const col = a.thrall
-      ? new THREE.Color(0x6e7175)
+      ? new THREE.Color(0x63666b)
       : a.captive
-        ? new THREE.Color(0x68584c)
+        ? new THREE.Color(0x5e4f44)
         : g
-          ? new THREE.Color(woolHex).lerp(new THREE.Color().setHSL(((gHue % 360) + 360) % 360 / 360, a.war ? 0.38 : 0.24, a.war ? 0.36 : 0.42), a.war ? 0.65 : 0.36)
+          ? new THREE.Color(woolHex).lerp(new THREE.Color().setHSL(((gHue % 360) + 360) % 360 / 360, a.war ? 0.44 : 0.34, a.war ? 0.34 : 0.38), a.war ? 0.62 : 0.30)
           : new THREE.Color(woolHex);
     V3.bodies.setColorAt(vi, col);
-    V3.heads.setColorAt(vi, a.war ? new THREE.Color(0xb24a3e) : new THREE.Color(0xe2be96).lerp(col, 0.08));
+    V3.heads.setColorAt(vi, a.war ? new THREE.Color(0xa84034) : new THREE.Color(0xd2976e).lerp(col, 0.08));
     if (a.id === sel) {
       selFound = true;
       V3.selRing.visible = true;
@@ -1362,10 +1449,10 @@ function render3D(now) {
     vi++;
     if (a.car && c < 80) { setInst(V3.carts, c++, d.x + 6, y + 3, d.y, 1, Math.atan2(a.x - d.x, a.y - d.y)); }
     const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-    if (lod >= 1 && a.job === 'water' && a.wc && bk < 200) {
+    if (lod >= 1 && ((a.job === 'water' && a.wc) || life.doing === 'water') && bk < 200) {
       setInst(V3.bucket, bk++, d.x + rx * 1.55, y + 2.1 * s + bob, d.y + rz * 1.55, s);
     }
-    if (lod >= 1) {
+    if (lod >= 1 && !seated) {
       const cargo = a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null;
       if (cargo === 'wood' && cw < 600) {
         // Modest firewood/timber bundle carried on shoulder (never floating above head)
@@ -1376,6 +1463,58 @@ function render3D(now) {
         // Burlap grain sack carried on the back/shoulder
         setInst3(V3.cargoF, cf++, d.x - fx * 1.35, y + 3.9 * s + bob, d.y - fz * 1.35, 0.95 * s, 1.32 * s, 0.80 * s, yaw, 0.18, 0);
       }
+    }
+  }
+  // Ж3: village children from daily plans (SIM.kidPlanKeys(end)), excluding 'carried' & 'inside' (+0 draw calls)
+  if (effectiveMode !== 'centuries' && typeof collectDailyKids === 'function') {
+    const kids = collectDailyKids(W0);
+    for (let i = 0; i < kids.length && vi < maxB; i++) {
+      const kd = kids[i], age = kd.kid.age || 0;
+      const s = age < 6 ? 0.50 : age < 12 ? 0.62 : 0.76;
+      const seed = (kd.kid.born * 0.13 + (kd.kid.mother || 0) * 1.7 + i * 2.1);
+      let kx = kd.x, kz = kd.y, hop = 0, tilt = 0, yaw = seed % 6.28;
+      if (kd.pose === 'play') {
+        const ang = (reduce ? 0 : now * 0.0022) + seed;
+        const rad = age < 6 ? 1.1 : 1.7;
+        kx += Math.cos(ang) * rad;
+        kz += Math.sin(ang) * rad;
+        yaw = -ang;
+        hop = reduce ? 0 : Math.abs(Math.sin(now * 0.0062 + seed)) * 0.85 * s;
+        tilt = reduce ? 0 : Math.sin(now * 0.0062 + seed) * 0.11;
+      } else {
+        let prev = V3.prevPos.get(kd.key);
+        if (!prev) { prev = [kx, kz, seed % 6.28, yaw]; V3.prevPos.set(kd.key, prev); }
+        const dx = kx - prev[0], dz = kz - prev[1], stepDist = Math.hypot(dx, dz);
+        if (stepDist > 0.03) {
+          prev[3] = Math.atan2(dx, dz);
+          prev[2] += Math.min(1.8, stepDist * 1.1 + dt * 11);
+        }
+        prev[0] = kx; prev[1] = kz;
+        yaw = prev[3];
+        if (!reduce && kd.pose !== 'sit' && stepDist > 0.03) {
+          hop = Math.abs(Math.sin(prev[2])) * 0.7 * s;
+          tilt = Math.sin(prev[2]) * 0.09;
+        }
+      }
+      const ky = gh(kx, kz);
+      if (useFrustum && !V3.frustum.containsPoint(V3.pt.set(kx, ky + 3, kz))) continue;
+      const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
+      if (kd.pose === 'sit') {
+        setInst3(V3.bodies, vi, kx, ky + (glbVil ? -0.15 : 1.85) * s, kz, s * 1.06, s * 0.68, s * 1.1, yaw, 0.07, 0);
+        setInst3(V3.heads, vi, kx, ky + (glbVil ? 4.45 : 4.85) * s, kz, s, s, s, yaw, 0.04, 0);
+      } else {
+        setInst3(V3.bodies, vi, kx, ky + (glbVil ? 0 : 2.9 * s) + hop, kz, s, s, s, yaw, 0, tilt);
+        setInst3(V3.heads, vi, kx, ky + (glbVil ? 6.55 : 6.9) * s + hop * 1.04, kz, s, s, s, yaw, 0, tilt * 0.5);
+      }
+      const g = kd.g;
+      const woolHex = [0xa67442, 0x88563c, 0x5c744c, 0x9c824c, 0x7c4e42][i % 5];
+      const col = g
+        ? new THREE.Color(woolHex).lerp(new THREE.Color().setHSL(((g.hue % 360) + 360) % 360 / 360, 0.36, 0.46), 0.28)
+        : new THREE.Color(woolHex);
+      V3.bodies.setColorAt(vi, col);
+      V3.heads.setColorAt(vi, new THREE.Color(0xd8a078).lerp(col, 0.06));
+      V3.ids[vi] = null;
+      vi++;
     }
   }
   if (!selFound) V3.selRing.visible = false;

@@ -164,7 +164,8 @@ function updateHerds3D(W0, now, season) {
         const r = (winter ? 10 : 4) + (i * 5.7) % (winter ? 14 : 11);
         const drift = reduce ? 0 : now / (sp.kind === 'cow' ? 14000 : 9500);
         const gx = cx + Math.cos(a + drift) * r, gz = cz + Math.sin(a + drift) * r * 0.75;
-        setInst3(V3.goat, gi, gx, gh(gx, gz) + 1.4 * sp.sy, gz, sp.sx, sp.sy, sp.sz, a, 0, 0);
+        const glbAnim = typeof GLB3D !== 'undefined' && !!GLB3D.livestock?.animal;
+        setInst3(V3.goat, gi, gx, gh(gx, gz) + (glbAnim ? 0 : 1.4 * sp.sy), gz, sp.sx, sp.sy, sp.sz, a, 0, 0);
         V3.goat.setColorAt(gi, sp.col);
         gi++;
       }
