@@ -549,6 +549,7 @@ function draw(now) {
       ctx.strokeStyle = hueC(lord.hue, .85); ctx.lineWidth = px(2.5); ctx.beginPath(); ctx.arc(g.home.x, g.home.y, 12, 0, 7); ctx.stroke();
     }
   }
+  if (typeof drawCastleCorvee2D === 'function') drawCastleCorvee2D(ctx, S, px, now);
   if (showPolitics) {
     for (const w of S.wars || []) {
       const A = S._g.get(w.att), B = S._g.get(w.def); if (!A || !B || !A.home || !B.home) continue;
