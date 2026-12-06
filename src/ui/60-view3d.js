@@ -282,8 +282,8 @@ function init3D() {
   V3.smoke = mk(new T.SphereGeometry(2.3, 7, 5), new T.MeshLambertMaterial({ color: 0xe6e4de, transparent: true, opacity: 0.44, depthWrite: false }), 360);
   V3.bucket = mk(new T.CylinderGeometry(1.6, 1.3, 2.6, 8), lam(0x3d86c6), 200);
   V3.springM = mk(new T.CylinderGeometry(7, 7, 0.8, 16), lam(0x5aa8dc), 64, false, true);
-  V3.hull = mk(new T.BoxGeometry(26, 5, 10), lam(0x7a5530), 80, true, false);
-  V3.sail = mk(new T.BoxGeometry(1, 18, 12), lam(0xf4efe4), 80, true, false);
+  V3.hull = mk(new T.BoxGeometry(26, 5, 10), lam(0xffffff), 80, true, false);
+  V3.sail = mk(new T.BoxGeometry(1, 18, 12), lam(0xffffff), 80, true, false);
   V3.goat = mk(new T.BoxGeometry(3.4, 2.6, 2), lam(0xffffff), 400, true, false);
   V3.garden = mk(new T.BoxGeometry(8, 0.8, 6), lam(0x7fae5a), 900, false, true);
   V3.wreckWood = mk(new T.BoxGeometry(14, 2.4, 3.6), lam(0x946641), 3, true, true);
@@ -320,7 +320,7 @@ function init3D() {
   V3.scene.add(V3.rainLines);
 
   V3.dummy = new T.Object3D(); V3.col = new T.Color();
-  for (const m of [V3.trees, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.flags, V3.crops, V3.goat]) {
+  for (const m of [V3.trees, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.flags, V3.crops, V3.goat, V3.hull, V3.sail]) {
     m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
   }
   V3.atmoKey = '';
@@ -812,7 +812,16 @@ function render3D(now) {
   let c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, selFound = false;
   if (V3.prevPos.size > 1200) V3.prevPos.clear();
   for (let i = 0; i < n; i++) {
-    const a = W0.agents[i], d = D.get(a.id), g = a.group && W0._g.get(a.group), y = gh(d.x, d.y), s = a.role === 'leader' ? 1.22 : 1;
+    const a = W0.agents[i], d = D.get(a.id), g = a.group && W0._g.get(a.group), s = a.role === 'leader' ? 1.22 : 1;
+    const seaPlan = (dayWatch || effectiveMode === 'days') && hasDailyView() && dailyRoutes.get(a.id);
+    const aboard = seaPlan && seaPlan.kind === 'seaFish' && seaPlan.sea && S.minute >= seaPlan.sea.sail && S.minute <= seaPlan.sea.land;
+    let px3 = d.x, pz3 = d.y;
+    if (aboard && seaPlan.sea.crew && seaPlan.sea.crew.length > 1) {
+      const slot = seaPlan.sea.crew.indexOf(a.id);
+      const off = (slot === 0 ? -2.8 : 2.8);
+      px3 += off;
+    }
+    const y = aboard ? -0.9 : gh(px3, pz3);
     let prev = V3.prevPos.get(a.id);
     if (!prev) { prev = [d.x, d.y, (a.id * 1.7) % 6.28, 0]; V3.prevPos.set(a.id, prev); }
     const dx = d.x - prev[0], dz = d.y - prev[1], stepDist = Math.hypot(dx, dz);
@@ -825,8 +834,8 @@ function render3D(now) {
     const bob = moving ? Math.abs(Math.sin(prev[2])) * 0.8 * s : 0;
     const sway = moving ? Math.sin(prev[2]) * 0.08 : 0;
     const yaw = prev[3];
-    setInst3(V3.bodies, i, d.x, y + 2.9 * s + bob, d.y, s, s, s, yaw, 0, sway);
-    setInst3(V3.heads, i, d.x, y + 6.9 * s + bob * 1.05, d.y, s, s, s, yaw, 0, sway * 0.5);
+    setInst3(V3.bodies, i, px3, y + 2.9 * s + bob, pz3, s, s, s, yaw, 0, sway);
+    setInst3(V3.heads, i, px3, y + 6.9 * s + bob * 1.05, pz3, s, s, s, yaw, 0, sway * 0.5);
     const gHue = g && g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : (g ? g.hue : 0);
     const col = a.thrall ? new THREE.Color(0x767b82) : a.captive ? new THREE.Color(0x6e5c52) : g ? hsl3(gHue, a.war ? -10 : 0) : hexOf(rgba(C.muted, 1)).clone();
     V3.bodies.setColorAt(i, col);
@@ -856,19 +865,10 @@ function render3D(now) {
   }
   for (const [x, y, z, k] of V3.brewSmokes || []) for (let i = 0; i < 3 && sm < 360; i++) { const p = (tt + i / 3 + x * 0.019) % 1; setInst(V3.smoke, sm++, x + p * 4, y + p * 16, z + p * 1.8, k * (0.45 + p * 1.1)); }
 
-  { let hb = 0, sl = 0;
-    for (const b of W0.boats || []) {
-      const p = boatPos(b, W0.tick); if (!p || hb >= 30) continue;
-      const bob = p.beached || reduce ? 0 : Math.sin(now / 500 + b.t) * 0.6;
-      const afloat = -2 + bob;
-      const hullY = p.beached ? Math.max(-2, gh(p.x, p.y)) : afloat;
-      setInst(V3.hull, hb++, p.x, hullY + 1.5, p.y, p.fade, -p.a);
-      if (!p.beached) setInst(V3.sail, sl++, p.x, afloat + 12, p.y, p.fade, -p.a);
-    }
-    for (const b of fishBoats(W0, now)) { if (hb >= 80) break; setInst(V3.hull, hb++, b.x, -2 + (reduce ? 0 : Math.sin(now / 600 + b.x) * 0.5), b.y, 0.6, -b.a + 1.57); }
+  { if (typeof renderSeaVessels3D === 'function') renderSeaVessels3D(W0, now);
     if (typeof updateHerds3D === 'function') updateHerds3D(W0, now, SIM.seasonOf(W0.tick, W0.climate));
     { let gd = 0; for (const g of W0.groups) { if (g.home) { const P = g.plan; for (const h of g.houses) { if (h.ruined || gd >= 900) continue; let ox = 0, oz = 7; if (P) { const side = Math.sign((h.x - g.home.x) * -P.uy + (h.y - g.home.y) * P.ux) || 1; ox = -P.uy * side * 9; oz = P.ux * side * 9; } setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.5, h.y + oz); } } } V3.garden.count = gd; V3.garden.visible = gd > 0; if (gd > 0) V3.garden.instanceMatrix.needsUpdate = true; }
-    V3.hull.count = hb; V3.hull.visible = hb > 0; V3.sail.count = sl; V3.sail.visible = sl > 0; if (hb > 0) V3.hull.instanceMatrix.needsUpdate = true; if (sl > 0) V3.sail.instanceMatrix.needsUpdate = true; }
+  }
   const landing = firstLanding(W0);
   let wreckCount = 0;
   const wreck = firstWreck(W0);
