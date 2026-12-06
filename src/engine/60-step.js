@@ -55,10 +55,19 @@ function move(S, plans) {
   const fordRisk = frozen ? (day < 20 || day >= 70 ? 0.002 : 0.0004)
     : day >= 90 && day < 150 ? 0.008 : 0.00025;
   const guardPost = Math.floor(tick / 160), guardWall = Math.floor(tick / 120);
-  const storm = S.weather?.kind === 'storm', winter = seasonOf(tick, S.climate) === 0;
+  const winter = seasonOf(tick, S.climate) === 0;
   const costs = navigationCosts(S), light = daylightHours(tick);
-  const fishing = planRiverFishing(S, light);
+  const fishing = planRiverFishing(S, light), sea = planSeaFishing(S, light, plans);
   for (const a of A) {
+    const voyage = sea?.byPerson.get(a.id);
+    if (voyage) {
+      const { route } = voyage;
+      a.x = voyage.voyage.launch.x; a.y = voyage.voyage.launch.y;
+      a._travel = null; a._workBlocked = true;
+      a.commute = Math.ceil(route.length / WALK_SPEED) + Math.ceil(route.length / LOAD_SPEED);
+      if (route.length && (S.tick + a.id) % 3 === 0) leaveTracks(S, a, route, route.length, false, 3, 5, 2);
+      continue;
+    }
     let tx, ty, winterRest = false;
     const gH = a.group && S._groupsById[a.group];
     const wp = a.war ? warTarget(S, a) : null;
@@ -87,7 +96,7 @@ function move(S, plans) {
       else if (a.job === 'stone' && g.stoneCell !== null) p = { x: (g.stoneCell % 50) * 20 + 10, y: Math.floor(g.stoneCell / 50) * 20 + 10 };
       else if (a.job === 'craft') p = g.workshop || g.home;
       else if (a.job === 'pray' && g.shrine) p = g.shrine;
-      else if (a.job === 'fish' && g.landing && !storm) p = { x: g.landing.x + ((a.id * 7) % 9) - 4, y: g.landing.y + ((a.id * 3) % 9) - 4 };
+      else if (a.job === 'fish') { p = houseOf(g, a.house) || g.home; }
       else if (a.job === 'herd') p = herdTarget(S, g, a);
       else if (a.job === 'hay') {
         p = hayTarget(S, g, a);
@@ -157,6 +166,7 @@ function move(S, plans) {
     for (const a of S._drown) drown(S, a);
     S._drown.length = 0;
   }
+  settleSeaFishing(S, sea);
   meet(S, S.agents);
   return fishing;
 }

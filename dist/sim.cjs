@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm64', date: '2026-12-04', note: 'речная рыбалка: удочки, разные места и семейные выходы' };
+const MODEL = { v: 'm65', date: '2026-12-06', note: 'пристань, деревянные лодки и морские рейсы' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -356,7 +356,7 @@ function landBoat(S, size, first, home) {
 }
 function sectorOf(S, x, y) { return ((Math.round((Math.atan2(y - S.isle.y, x - S.isle.x) + Math.PI) / (2 * Math.PI) * 12)) % 12 + 12) % 12; }
 function homeEconomy(S, g, mem) {
-  const seas = seasonOf(S.tick, S.climate), dry = S.tick < (S.drought || 0), n = mem.length;
+  const seas = seasonOf(S.tick, S.climate), dry = S.tick < (S.drought || 0);
   if (S.tick % 360 === 30 || g.landing === undefined) { const b = beachNear(S, g.home.x, g.home.y, 170); g.landing = b || null; }
   // The gardens behind the houses are tended by women, children and the old.
   if (seas !== 0) {
@@ -368,27 +368,6 @@ function homeEconomy(S, g, mem) {
     if (donor) { donor.goats -= 2; g.goats = 2; }
   }
   livestockMonth(S, g, mem, seas);
-  // sea fishing from boats
-  const fishers = mem.filter(m => m.job === 'fish');
-  const seaOpen = S.weather?.seaOpenShare ?? 1;
-  if (fishers.length && g.landing && seaOpen > 0) {
-    S.seaFish = S.seaFish || Array.from({ length: 12 }, () => ({ amt: 220, cap: 220 }));
-    const sec = S.seaFish[sectorOf(S, g.landing.x, g.landing.y)], stock = sec.amt / sec.cap;
-    let catchT = 0;
-    // winter storms: boats go out only when the village is short of food, otherwise fishers mend nets ashore
-    const needy = g.treasury < (n + 1) * 2;
-    for (const m of fishers) {
-      if (seas === 0 && !needy) continue;
-      const c = 3.4 * (0.4 + m.energy * 0.6) * (0.3 + 0.7 * stock) * (seas === 0 ? 0.45 : 1) * seaOpen; catchT += c;
-      // an old hand reads the weather and the water: after three years of going out a fisher is lost half as often
-      m.seaM = (m.seaM || 0) + 1;
-      const risk = (seas === 0 ? 0.0025 : seas === 3 ? 0.0012 : seas === 1 ? 0.0005 : 0.00025) * (m.seaM > 36 ? 0.5 : 1);
-      if (rnd(S) < risk * seaOpen) { if (rnd(S) < 0.4 && g.fboats) g.fboats--; { const shown = !S.firstLost || S.tick - S.firstLost > 360 * 6; const dev = (shown ? log : note)(S, 'drown', `Лодка из «${g.name}» не возвращается с моря: ${m.name} не вернул${m.sex === 'f' ? 'ась' : 'ся'}`, g.landing.x, g.landing.y, g.hue, { first: !S.firstLost, why: seas === 0 ? 'Зимние шторма: в это время в море выходят только от голода.' : 'Море опасно и летом: лодку могло опрокинуть ветром.', who: [m.id], gs: [g.id] }); if (shown) S.firstLost = S.tick; memSea(S, g, m, dev); } removeAgent(S, m, 'lostAtSea'); }
-    }
-    boatFriends(S, g, fishers.filter(m => S._a.has(m.id)));
-    sec.amt = Math.max(0, sec.amt - catchT * 0.55);
-    animalFoodIn(g, catchT); S.stats.seaCatch = (S.stats.seaCatch || 0) + catchT;
-  }
 }
 function seaRegen(S) { for (const sec of S.seaFish || []) sec.amt = Math.min(sec.cap, sec.amt + (sec.cap - sec.amt) * 0.035 + 1.5); }
 function seaMonth(S) {
@@ -2025,8 +2004,17 @@ function finishSite(S, g) {
     (S.bridgePlans ||= []).push(addBuilding(S, g, st, { cells: st.cells, approaches: st.approaches }));
     const first = !S.firstBridge; S.firstBridge = true;
     log(S, 'bridge', first ? `Первый мост в мире: «${g.name}» перекидывает мост через реку` : `«${g.name}» строит мост через реку`, st.x, st.y, g.hue, { first, why: sent([`за год жители ${g.cross12 || 0} ${pl(g.cross12 || 0, 'раз', 'раза', 'раз')} переходили реку вброд или по льду`, g.drowned ? `${g.drowned} ${pl(g.drowned, 'человек утонул', 'человека утонули', 'человек утонули')}` : 'брод опасен, особенно в половодье', 'мост — это брёвна и недели работы, зато по нему ходят без риска и вдвое быстрее', 'теперь по мосту пойдут и чужие: торговцы и войска']), gs: [g.id] });
+  } else if (st.kind === 'pier') {
+    addBuilding(S, g, st, { water: st.water });
+    S.stats.seaPiers = (S.stats.seaPiers || 0) + 1;
+    log(S, 'tech', `«${g.name}» ставит пристань`, st.x, st.y, g.hue,
+      { why: 'Лодки больше не нужно каждый раз стаскивать с песка. Здесь садятся в лодки и выгружают рыбу.', gs: [g.id] });
   } else if (st.kind === 'fboat') {
+    const boats = realFishingBoats(g);
     g.fboats = (g.fboats || 0) + 1;
+    realFishingBoats(g);
+    boats.at(-1).built = S.tick;
+    S.stats.seaBoatsBuilt = (S.stats.seaBoatsBuilt || 0) + 1;
     if (!S.firstFboat) { S.firstFboat = true; log(S, 'tech', `Первая рыбацкая лодка: «${g.name}» выходит в море`, st.x, st.y, g.hue, { first: true, why: 'Рыба у берега быстро кончается, а в море её больше. На лодке двое рыбаков ловят за день столько, сколько с берега за неделю. Но море опасно: в шторм лодки не возвращаются.', gs: [g.id] }); }
   } else if (st.kind === 'well') {
     const ok = rnd(S) < wellOk(S, st.x, st.y);
@@ -2469,6 +2457,7 @@ const BUILD_KINDS = {
   well: { fp: [9, 9], wood: 4, need: 9, deepNeed: 16, window: 32, life: 30, word: 'колодец', phases: [['dig', 0.68], ['lining', 0.92], ['finish', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['center', 'road'], auditDays: [7, 30] },
   bridge: { fp: [60, 5], wood: 8, stone: 0, need: 20, window: 35, spanWood: 4, spanWork: 8, life: 26, word: 'мост', phases: [['ground', 0.22], ['supports', 0.68], ['deck', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['river', 'road'], auditDays: [14, 60] },
   palisade: { fp: [40, 2], wood: 8, stone: 0, postWork: 2, need: 22, postsPerWood: 3, gateWood: 2, life: 28, word: 'частокол', phases: [['dig', 0.32], ['posts', 0.88], ['finish', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['edge', 'hill'] },
+  pier: { fp: [5, 22], wood: 6, need: 28, window: 24, life: 24, word: 'пристань', phases: [['supports', 0.5], ['deck', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['shore'] },
   fboat: { fp: [12, 5], wood: 8, need: 70, life: 15, word: 'рыбацкая лодка', phases: [['ground', 0.16], ['frame', 0.70], ['finish', 1]], owners: ['community', 'family'], place: ['shore'] },
   kiln: { fp: [7, 6], wood: 0, need: 10, window: 19, life: 43, word: 'гончарная печь', phases: TIMBER_SHED, repair: PUBLIC_MEND, place: ['edge', 'downwind', 'deposit'] },
   charcoal: { fp: [8, 8], wood: 0, need: 8, window: 15, life: 45, word: 'углежоги', phases: TIMBER_SHED, repair: PUBLIC_MEND, place: ['edge', 'downwind', 'woodland'] },
@@ -3687,7 +3676,9 @@ function jobs(S, g, chooseSite = true) {
     else if (open && !g.shrine && n >= 7 && g.trauma > 0 && g.houses.length >= 2 && g.wood >= shrine.wood && (site = placeBy(S, g, 'shrine'))) beginSite(S, g, site);
     else if (open && g.landing && (g.fboats || 0) < Math.ceil(n / 8) && g.houses.length >= 2 && g.wood >= fboat.wood && n >= 4) {
       beginSite(S, g, placeBy(S, g, 'fboat'));
-    } else if ((open || S.tick - g.burnedAt < 360) && g.houses.some(h => h.ruined) && livingHouses(g).length < wantH && g.wood >= 2) {
+    } else if (open && (g.fboats || 0) >= 2 && n >= 9 && g.wood >= BUILD_KINDS.pier.wood + 4 &&
+        (site = fishingPierSite(S, g)) && beginSite(S, g, site)) {}
+    else if ((open || S.tick - g.burnedAt < 360) && g.houses.some(h => h.ruined) && livingHouses(g).length < wantH && g.wood >= 2) {
       const idx = g.houses.findIndex(h => h.ruined), hh = g.houses[idx];
       beginSite(S, g, { kind: 'repair', idx, x: hh.x, y: hh.y, angle: hh.angle, footprint: hh.footprint, prog: 0, need: 20 }, 2);
     } else if (window >= bridge.window && !g.bridgeAt && n >= 8 && g.houses.length >= 3 && g.wood >= bridge.wood + bridge.spanWood && ((g.cross12 || 0) >= 10 || (g.drowned || 0) >= 1)
@@ -6054,6 +6045,16 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
 }
 
 function routinePosition(plan, minute, position) {
+  if (plan.sea) {
+    if (seaBoatPosition(plan.sea, minute, position)) return;
+    if (plan.sea.lost && minute >= plan.sea.lossAt) {
+      const p = plan.sea.water.at(-1); position.x = p.x; position.y = p.y; return;
+    }
+    const f = minute <= plan.atPier ? clamp((minute - plan.depart) / Math.max(1, plan.atPier - plan.depart), 0, 1)
+      : clamp((plan.finish - minute) / Math.max(1, plan.finish - plan.land), 0, 1);
+    positionOnRoute(plan.route, plan.route.length * f, position);
+    return;
+  }
   if (!plan.route || minute <= plan.depart) {
     position.x = plan.origin.x;
     position.y = plan.origin.y;
@@ -6065,7 +6066,7 @@ function routinePosition(plan, minute, position) {
   }
   positionOnRoute(plan.route, progress * plan.distance, position);
 }
-/* River angling is an outing on foot, not the monthly sea fleet. A spot is a
+/* River angling is an outing on foot, not a sea voyage. A spot is a
    bank position with its own stock; no agents stand in a river cell to fish. */
 const RIVER_FISH_WORD = { pool: 'заводь', mouth: 'устье', riffle: 'перекат' };
 const RIVER_FISH_DISTANCE = 165;
@@ -6138,7 +6139,7 @@ function planRiverFishing(S, light) {
       if (a.age < 15 || a.energy < 0.35 || a.captive || a.role === 'leader' || a.haul || a.car || a.war ||
           a.relocation || a.escape || a.pilgrim || a.scout || (a.rite && S.tick < a.rite.until) ||
           (a.job !== 'gather' && a.job !== 'home' && a.job !== 'fish')) continue;
-      // A sea fisher's monthly duty is unchanged by this feature.
+      // Sea fishers keep their own schedule.
       if (a.job === 'fish' && g.fboats) continue;
       const score = (a.rod > 0 ? 0.3 : 0) + (a.riverFishSkill || 0) * 0.3 +
         hash01(Math.imul(a.id, 31) + Math.imul(S.tick, 131)) +
@@ -6244,6 +6245,193 @@ function riverFishingChildPosition(plan, minute, position) {
     positionOnRoute(path, path.length * f, position);
   } else routinePosition(plan, minute, position);
   return true;
+}
+/* Л7б: one day, one boat, one crew. The world commits at midnight;
+   prepareDay exposes the very same voyage and its timed legs to observers. */
+const SEA_RANGE = 10, SEA_WORK = 165, SEA_CAPACITY = 2;
+
+function seaNeighbours(c) {
+  return [c % N > 0 ? c - 1 : -1, c % N < N - 1 ? c + 1 : -1,
+    c >= N ? c - N : -1, c < N * (N - 1) ? c + N : -1].filter(i => i >= 0);
+}
+
+function realFishingBoats(g) {
+  // Old saves and arrivals carry a fleet count; nothing is added to that count here.
+  const boats = g.fishingBoats ||= [];
+  while (boats.length < (g.fboats || 0)) {
+    const num = g.nextFishingBoat = (g.nextFishingBoat || 0) + 1;
+    boats.push({ id: g.id + ':boat:' + num, capacity: SEA_CAPACITY, built: null });
+  }
+  return boats;
+}
+
+function launchPoint(S, g) {
+  const pier = g.builds.find(b => b.kind === 'pier' && b.state !== 'ruin');
+  if (pier && reach(S, g.home.x, g.home.y, pier.x, pier.y) && S.ter[pier.water] === 's')
+    return { x: pier.x, y: pier.y, water: pier.water, pier: pier.id };
+  if (!g.landing) return null;
+  const { x, y } = g.landing, base = cellAt(x, y);
+  const candidates = [base, ...seaNeighbours(base)];
+  for (const c of candidates) {
+    const p = cellCenter(c), water = seaNeighbours(c).find(i => S.ter[i] === 's');
+    if (S.ter[c] === 'b' && water !== undefined && reach(S, g.home.x, g.home.y, p.x, p.y))
+      return { ...p, water, pier: null };
+  }
+  return null;
+}
+
+function fishingPierSite(S, g) {
+  const p = launchPoint(S, g);
+  if (!p || p.pier) return null;
+  const sea = cellCenter(p.water);
+  return { ...p, kind: 'pier', angle: Math.atan2(sea.y - p.y, sea.x - p.x) - Math.PI / 2,
+    prog: 0, need: BUILD_KINDS.pier.need };
+}
+
+function seaPaths(S, base) {
+  const routes = (S._seaPaths ||= new Map());
+  if (routes.has(base.water)) return routes.get(base.water);
+  const prev = new Int16Array(N * N).fill(-1), depths = new Uint8Array(N * N);
+  const queue = [base.water], spots = [];
+  prev[base.water] = base.water;
+  for (let i = 0; i < queue.length; i++) {
+    const c = queue[i], depth = depths[c], adjacent = seaNeighbours(c);
+    if (depth >= 2 && adjacent.every(n => S.ter[n] === 's')) {
+      const p = cellCenter(c), path = [c];
+      while (path.at(-1) !== base.water) path.push(prev[path.at(-1)]);
+      spots.push({ c, depth, sector: sectorOf(S, p.x, p.y), cells: path.reverse() });
+    }
+    if (depth === SEA_RANGE) continue;
+    for (const n of adjacent) {
+      if (S.ter[n] !== 's' || prev[n] !== -1) continue;
+      prev[n] = c; depths[n] = depth + 1; queue.push(n);
+    }
+  }
+  routes.set(base.water, spots);
+  return spots;
+}
+
+function seaSection(route, depart, sail, fishAt, leave, land) {
+  const out = Math.ceil(route.length / WALK_SPEED), back = Math.ceil(route.length / LOAD_SPEED);
+  return { origin: route.points[0], route: { points: route.points, distances: route.distances, length: route.length },
+    depart: depart - out, atPier: depart, sail, fishAt, leave, land, finish: land + back };
+}
+
+function planSeaFishing(S, light, plans) {
+  if (S.weather?.kind === 'storm') return null;
+  const winter = seasonOf(S.tick, S.climate) === 0;
+  const byPerson = new Map(), voyages = [], traffic = new Uint16Array(12);
+  for (const g of S.groups) {
+    if (!g.home || !g.landing || !g.fboats || (S.tick + g.id) % 3 ||
+        (winter && g.treasury >= (g.members.length + 1) * 2)) continue;
+    const base = launchPoint(S, g);
+    if (!base) continue;
+    const spots = seaPaths(S, base);
+    if (!spots.length) continue;
+    const sailors = [];
+    for (const id of g.members) {
+      const a = S._a.get(id);
+      if (!a || a.job !== 'fish' || a.role === 'leader' || a.captive || a.energy < 0.25 ||
+          a.haul || a.car || a.war || a.relocation || a.escape || a.pilgrim || a.scout ||
+          (a.rite && S.tick < a.rite.until)) continue;
+      const home = riverFisherHome(g, a), route = walkingRoute(S, a, home.x, home.y, base.x, base.y);
+      if (route && !route.crossings.length) sailors.push({ a, route });
+    }
+    const fleet = realFishingBoats(g);
+    if (!sailors.length) continue;
+    S.seaFish ||= Array.from({ length: 12 }, () => ({ amt: 220, cap: 220 }));
+    const visited = new Set();
+    let i = 0;
+    for (const boat of fleet) {
+      const crew = sailors.slice(i, i += boat.capacity);
+      if (!crew.length) break;
+      const depart = Math.ceil(light.sunrise * 60) + Math.max(...crew.map(p => Math.ceil(p.route.length / WALK_SPEED)));
+      const sail = depart + (base.pier ? 8 : 22);
+      const choices = spots.filter(p => !visited.has(p.sector));
+      const pool = choices.length ? choices : spots;
+      const back = Math.max(...crew.map(q => Math.ceil(q.route.length / LOAD_SPEED)));
+      const deadline = Math.floor(light.sunset * 60) - back;
+      const stagePerCell = boatMinutes(base, cellCenter(base.water));
+      let best = null, score = -Infinity;
+      for (const p of pool) {
+        const stock = S.seaFish[p.sector], value = (stock.amt / stock.cap + 0.1) / (1 + p.depth / 7 + traffic[p.sector] * 0.35);
+        const sailing = stagePerCell * (p.depth + 1);
+        const finish = sail + sailing * 2 + SEA_WORK;
+        if (finish <= deadline && value > score) { best = p; score = value; }
+      }
+      if (!best) continue;
+      visited.add(best.sector); traffic[best.sector]++;
+      const water = [{ x: base.x, y: base.y }, ...best.cells.map(cellCenter)];
+      const tripMinutes = boatMinutes(water[0], water[1]) * (water.length - 1);
+      const voyage = { boat: boat.id, crew: crew.map(p => p.a.id), village: g.id, launch: base, sector: best.sector,
+        water, seaCells: best.cells, sail, fishAt: sail + tripMinutes, leave: sail + tripMinutes + SEA_WORK,
+        land: sail + 2 * tripMinutes + SEA_WORK };
+      for (const { a, route } of crew) {
+        byPerson.set(a.id, { voyage, route });
+        if (plans) {
+          const leg = seaSection(route, depart, sail, voyage.fishAt, voyage.leave, voyage.land);
+          plans.set(a.id, { ...leg, kind: 'seaFish', home: a.house ?? null,
+            destination: base, distance: route.length, arrive: leg.atPier, blocked: false, sea: voyage });
+        }
+      }
+      voyages.push({ boat, voyage });
+    }
+  }
+  return voyages.length ? { byPerson, voyages } : null;
+}
+
+function settleSeaFishing(S, trips) {
+  if (!trips) return;
+  const season = seasonOf(S.tick, S.climate);
+  for (const { boat, voyage: v } of trips.voyages.sort((a, b) => a.voyage.land - b.voyage.land)) {
+    const g = S._g.get(v.village);
+    const crew = v.crew.map(id => S._a.get(id)).filter(a => a?.group === g?.id);
+    if (!g || !crew.length) continue;
+    for (const a of crew) a.seaDays = (a.seaDays || 0) + 1;
+    const risk = [0.0025, 0.0005, 0.00025, 0.0012][season] / 10 *
+      (crew.some(a => a.seaDays > 360) ? 0.5 : 1);
+    S.stats.seaVoyages = (S.stats.seaVoyages || 0) + 1;
+    if (rnd(S) < risk) {
+      g.fishingBoats.splice(g.fishingBoats.indexOf(boat), 1); g.fboats--;
+      v.lost = true; v.lossAt = v.leave;
+      S.stats.seaLostVoyages = (S.stats.seaLostVoyages || 0) + 1;
+      const where = v.water.at(-1), shown = !S.firstLost || S.tick - S.firstLost > 2160;
+      const ev = (shown ? log : note)(S, 'drown', `Лодка из «${g.name}» не вернулась с моря: ${crew.map(a => a.name).join(', ')}`,
+        where.x, where.y, g.hue, { first: !S.firstLost, minute: v.lossAt,
+          why: 'Волна опрокинула лодку вдали от берега. Весь экипаж был на борту.', who: v.crew, gs: [g.id] });
+      if (shown) S.firstLost = S.tick;
+      for (const a of crew) { memSea(S, g, a, ev); removeAgent(S, a, 'lostAtSea'); }
+      continue;
+    }
+    const stock = S.seaFish[v.sector];
+    const amount = Math.min(stock.amt / 0.55, crew.reduce((n, a) => n + 0.34 * (0.4 + a.energy * 0.6), 0) *
+      (0.3 + 0.7 * stock.amt / stock.cap) * (season === 0 ? 0.45 : 1));
+    stock.amt -= amount * 0.55;
+    animalFoodIn(g, amount);
+    v.catch = amount;
+    boat.last = { tick: S.tick, ...v };
+    S.stats.seaCatch = (S.stats.seaCatch || 0) + amount;
+    const used = S.stats.seaSectors ||= {};
+    used[v.sector] = (used[v.sector] || 0) + 1;
+    // Keep the earlier roughly monthly probability of forming a bond.
+    if ((S.tick + g.id) % 30 < 3) boatFriends(S, g, crew);
+  }
+}
+
+function seaBoatPosition(v, minute, out) {
+  if (minute < v.sail || minute > v.land || (v.lost && minute >= v.lossAt)) return false;
+  const last = v.water.length - 1, fraction = minute < v.fishAt ? (minute - v.sail) / (v.fishAt - v.sail)
+    : minute < v.leave ? 1 : (v.land - minute) / (v.land - v.leave);
+  const k = fraction * last, i = Math.floor(k), p = v.water[i], q = v.water[Math.min(last, i + 1)];
+  out.x = p.x + (q.x - p.x) * (k - i);
+  out.y = p.y + (q.y - p.y) * (k - i);
+  return true;
+}
+
+function seaFishingView(S, group) {
+  const g = S._g.get(group);
+  return g?.home ? { launch: launchPoint(S, g),
+    boats: (g.fishingBoats || []).map(b => ({ ...b })), pierSite: g.site?.kind === 'pier' ? g.site : null } : null;
 }
 /* ---------- the hour of an event and the day of the month for decisions (Ч4) ---------- */
 // Every event gets an hour by its kind: the band strikes at dawn, the assembly meets in the morning, the dead are buried
@@ -9728,10 +9916,19 @@ function move(S, plans) {
   const fordRisk = frozen ? (day < 20 || day >= 70 ? 0.002 : 0.0004)
     : day >= 90 && day < 150 ? 0.008 : 0.00025;
   const guardPost = Math.floor(tick / 160), guardWall = Math.floor(tick / 120);
-  const storm = S.weather?.kind === 'storm', winter = seasonOf(tick, S.climate) === 0;
+  const winter = seasonOf(tick, S.climate) === 0;
   const costs = navigationCosts(S), light = daylightHours(tick);
-  const fishing = planRiverFishing(S, light);
+  const fishing = planRiverFishing(S, light), sea = planSeaFishing(S, light, plans);
   for (const a of A) {
+    const voyage = sea?.byPerson.get(a.id);
+    if (voyage) {
+      const { route } = voyage;
+      a.x = voyage.voyage.launch.x; a.y = voyage.voyage.launch.y;
+      a._travel = null; a._workBlocked = true;
+      a.commute = Math.ceil(route.length / WALK_SPEED) + Math.ceil(route.length / LOAD_SPEED);
+      if (route.length && (S.tick + a.id) % 3 === 0) leaveTracks(S, a, route, route.length, false, 3, 5, 2);
+      continue;
+    }
     let tx, ty, winterRest = false;
     const gH = a.group && S._groupsById[a.group];
     const wp = a.war ? warTarget(S, a) : null;
@@ -9760,7 +9957,7 @@ function move(S, plans) {
       else if (a.job === 'stone' && g.stoneCell !== null) p = { x: (g.stoneCell % 50) * 20 + 10, y: Math.floor(g.stoneCell / 50) * 20 + 10 };
       else if (a.job === 'craft') p = g.workshop || g.home;
       else if (a.job === 'pray' && g.shrine) p = g.shrine;
-      else if (a.job === 'fish' && g.landing && !storm) p = { x: g.landing.x + ((a.id * 7) % 9) - 4, y: g.landing.y + ((a.id * 3) % 9) - 4 };
+      else if (a.job === 'fish') { p = houseOf(g, a.house) || g.home; }
       else if (a.job === 'herd') p = herdTarget(S, g, a);
       else if (a.job === 'hay') {
         p = hayTarget(S, g, a);
@@ -9830,6 +10027,7 @@ function move(S, plans) {
     for (const a of S._drown) drown(S, a);
     S._drown.length = 0;
   }
+  settleSeaFishing(S, sea);
   meet(S, S.agents);
   return fishing;
 }
@@ -10908,7 +11106,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

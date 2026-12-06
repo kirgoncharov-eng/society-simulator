@@ -23,7 +23,7 @@ function landBoat(S, size, first, home) {
 }
 function sectorOf(S, x, y) { return ((Math.round((Math.atan2(y - S.isle.y, x - S.isle.x) + Math.PI) / (2 * Math.PI) * 12)) % 12 + 12) % 12; }
 function homeEconomy(S, g, mem) {
-  const seas = seasonOf(S.tick, S.climate), dry = S.tick < (S.drought || 0), n = mem.length;
+  const seas = seasonOf(S.tick, S.climate), dry = S.tick < (S.drought || 0);
   if (S.tick % 360 === 30 || g.landing === undefined) { const b = beachNear(S, g.home.x, g.home.y, 170); g.landing = b || null; }
   // The gardens behind the houses are tended by women, children and the old.
   if (seas !== 0) {
@@ -35,27 +35,6 @@ function homeEconomy(S, g, mem) {
     if (donor) { donor.goats -= 2; g.goats = 2; }
   }
   livestockMonth(S, g, mem, seas);
-  // sea fishing from boats
-  const fishers = mem.filter(m => m.job === 'fish');
-  const seaOpen = S.weather?.seaOpenShare ?? 1;
-  if (fishers.length && g.landing && seaOpen > 0) {
-    S.seaFish = S.seaFish || Array.from({ length: 12 }, () => ({ amt: 220, cap: 220 }));
-    const sec = S.seaFish[sectorOf(S, g.landing.x, g.landing.y)], stock = sec.amt / sec.cap;
-    let catchT = 0;
-    // winter storms: boats go out only when the village is short of food, otherwise fishers mend nets ashore
-    const needy = g.treasury < (n + 1) * 2;
-    for (const m of fishers) {
-      if (seas === 0 && !needy) continue;
-      const c = 3.4 * (0.4 + m.energy * 0.6) * (0.3 + 0.7 * stock) * (seas === 0 ? 0.45 : 1) * seaOpen; catchT += c;
-      // an old hand reads the weather and the water: after three years of going out a fisher is lost half as often
-      m.seaM = (m.seaM || 0) + 1;
-      const risk = (seas === 0 ? 0.0025 : seas === 3 ? 0.0012 : seas === 1 ? 0.0005 : 0.00025) * (m.seaM > 36 ? 0.5 : 1);
-      if (rnd(S) < risk * seaOpen) { if (rnd(S) < 0.4 && g.fboats) g.fboats--; { const shown = !S.firstLost || S.tick - S.firstLost > 360 * 6; const dev = (shown ? log : note)(S, 'drown', `Лодка из «${g.name}» не возвращается с моря: ${m.name} не вернул${m.sex === 'f' ? 'ась' : 'ся'}`, g.landing.x, g.landing.y, g.hue, { first: !S.firstLost, why: seas === 0 ? 'Зимние шторма: в это время в море выходят только от голода.' : 'Море опасно и летом: лодку могло опрокинуть ветром.', who: [m.id], gs: [g.id] }); if (shown) S.firstLost = S.tick; memSea(S, g, m, dev); } removeAgent(S, m, 'lostAtSea'); }
-    }
-    boatFriends(S, g, fishers.filter(m => S._a.has(m.id)));
-    sec.amt = Math.max(0, sec.amt - catchT * 0.55);
-    animalFoodIn(g, catchT); S.stats.seaCatch = (S.stats.seaCatch || 0) + catchT;
-  }
 }
 function seaRegen(S) { for (const sec of S.seaFish || []) sec.amt = Math.min(sec.cap, sec.amt + (sec.cap - sec.amt) * 0.035 + 1.5); }
 function seaMonth(S) {

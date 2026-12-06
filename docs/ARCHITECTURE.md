@@ -15,6 +15,8 @@ SIM.step(S)                         // один день (тик); 360 тико�
 SIM.advanceMinutes(S, minutes)      // часы внутри дня, шаг на каждой полуночи
 SIM.prepareDay(S) → { end, plans }  // прогноз из состояния начала дня, без изменений S
 SIM.eventTime(event)               // минуты от начала мира
+SIM.seaFishingView(S, groupId)     // спуск, пристань и отдельные лодки деревни
+SIM.seaBoatPosition(voyage, minute, position) // положение лодки из плана дня
 SIM.trailView(S)                    // версия сети и линии троп для карты
 SIM.depositView(S)                  // положение и запасы источников глины, руды и рассола
 SIM.craftView(S, g)                  // ремесло деревни: запасы, орудия, места работы, стройка

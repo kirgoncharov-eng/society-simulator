@@ -145,8 +145,17 @@ function finishSite(S, g) {
     (S.bridgePlans ||= []).push(addBuilding(S, g, st, { cells: st.cells, approaches: st.approaches }));
     const first = !S.firstBridge; S.firstBridge = true;
     log(S, 'bridge', first ? `Первый мост в мире: «${g.name}» перекидывает мост через реку` : `«${g.name}» строит мост через реку`, st.x, st.y, g.hue, { first, why: sent([`за год жители ${g.cross12 || 0} ${pl(g.cross12 || 0, 'раз', 'раза', 'раз')} переходили реку вброд или по льду`, g.drowned ? `${g.drowned} ${pl(g.drowned, 'человек утонул', 'человека утонули', 'человек утонули')}` : 'брод опасен, особенно в половодье', 'мост — это брёвна и недели работы, зато по нему ходят без риска и вдвое быстрее', 'теперь по мосту пойдут и чужие: торговцы и войска']), gs: [g.id] });
+  } else if (st.kind === 'pier') {
+    addBuilding(S, g, st, { water: st.water });
+    S.stats.seaPiers = (S.stats.seaPiers || 0) + 1;
+    log(S, 'tech', `«${g.name}» ставит пристань`, st.x, st.y, g.hue,
+      { why: 'Лодки больше не нужно каждый раз стаскивать с песка. Здесь садятся в лодки и выгружают рыбу.', gs: [g.id] });
   } else if (st.kind === 'fboat') {
+    const boats = realFishingBoats(g);
     g.fboats = (g.fboats || 0) + 1;
+    realFishingBoats(g);
+    boats.at(-1).built = S.tick;
+    S.stats.seaBoatsBuilt = (S.stats.seaBoatsBuilt || 0) + 1;
     if (!S.firstFboat) { S.firstFboat = true; log(S, 'tech', `Первая рыбацкая лодка: «${g.name}» выходит в море`, st.x, st.y, g.hue, { first: true, why: 'Рыба у берега быстро кончается, а в море её больше. На лодке двое рыбаков ловят за день столько, сколько с берега за неделю. Но море опасно: в шторм лодки не возвращаются.', gs: [g.id] }); }
   } else if (st.kind === 'well') {
     const ok = rnd(S) < wellOk(S, st.x, st.y);

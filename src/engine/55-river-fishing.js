@@ -1,4 +1,4 @@
-/* River angling is an outing on foot, not the monthly sea fleet. A spot is a
+/* River angling is an outing on foot, not a sea voyage. A spot is a
    bank position with its own stock; no agents stand in a river cell to fish. */
 const RIVER_FISH_WORD = { pool: 'заводь', mouth: 'устье', riffle: 'перекат' };
 const RIVER_FISH_DISTANCE = 165;
@@ -71,7 +71,7 @@ function planRiverFishing(S, light) {
       if (a.age < 15 || a.energy < 0.35 || a.captive || a.role === 'leader' || a.haul || a.car || a.war ||
           a.relocation || a.escape || a.pilgrim || a.scout || (a.rite && S.tick < a.rite.until) ||
           (a.job !== 'gather' && a.job !== 'home' && a.job !== 'fish')) continue;
-      // A sea fisher's monthly duty is unchanged by this feature.
+      // Sea fishers keep their own schedule.
       if (a.job === 'fish' && g.fboats) continue;
       const score = (a.rod > 0 ? 0.3 : 0) + (a.riverFishSkill || 0) * 0.3 +
         hash01(Math.imul(a.id, 31) + Math.imul(S.tick, 131)) +
