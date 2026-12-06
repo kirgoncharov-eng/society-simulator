@@ -1,9 +1,13 @@
 /* Building projects reserve stock, then require work and supplies at the plot. */
+const HARVEST_START = 300, HARVEST_END = 330;
+function inHarvest(tick) {
+  const day = tick % 360;
+  return day >= HARVEST_START && day < HARVEST_END;
+}
 function constructionSeason(S, g, season = seasonOf(S.tick, S.climate)) {
   const earlySpring = (S.tick % 360) < (S.climate === 'north' ? 144 : 120);
-  const day = S.tick % 360;
   if (season === 0 || S.weather?.kind === 'frost') return 'frozen';
-  if (g.fields.length && ((season === 1 && earlySpring) || (season === 3 && day >= 300 && day < 330))) return 'fieldRush';
+  if (g.fields.length && ((season === 1 && earlySpring) || inHarvest(S.tick))) return 'fieldRush';
   return 'open';
 }
 function urgentBuild(S, g, site) {
@@ -23,7 +27,7 @@ function buildAllowed(S, g, site, season, phase = site.phase) {
 }
 function buildWindow(S, g) {
   const day = S.tick % 360;
-  if (g.fields.length && day < 300) return 300 - day;
+  if (g.fields.length && day < HARVEST_START) return HARVEST_START - day;
   return (S.climate === 'north' ? 348 : 360) - day;
 }
 function beginSite(S, g, site, wood = site?.wood ?? BUILD_KINDS[site?.kind]?.wood ?? 0, stone = BUILD_KINDS[site?.kind]?.stone ?? 0) {

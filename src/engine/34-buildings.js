@@ -16,7 +16,7 @@ const BUILD_KINDS = {
   barn: { fp: [7, 6], wood: 3, need: 25, word: 'хлев', life: 30, owners: ['family'], place: ['yard', 'downwind'] },
   brew: { fp: [7, 6], wood: 3, need: 30, word: 'пивоварня', owners: ['family'], place: ['yard'] },
   fence: { fp: [8, 2], wood: 1, need: 10, word: 'плетень', life: 12, owners: ['family'], place: ['yard', 'edge'] },
-  workshop: { fp: [18, 13], wood: 4, stone: 4, need: 17, window: 40, life: 35, word: 'мастерская', phases: TIMBER_SHED, repair: PUBLIC_MEND, owners: ['community'], place: ['road'], auditDays: [14, 45] },
+  workshop: { fp: [18, 13], wood: 4, stone: 4, need: 23, window: 40, life: 35, word: 'мастерская', phases: TIMBER_SHED, repair: PUBLIC_MEND, owners: ['community'], place: ['road'], auditDays: [14, 45] },
   granary: { fp: [10, 10], wood: 8, need: 16, window: 29, life: 35, word: 'амбар', phases: [['ground', 0.22], ['frame', 0.70], ['roof', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['center', 'road'], auditDays: [14, 30] },
   shrine: { fp: [10, 10], wood: 8, need: 60, life: 40, word: 'святилище', phases: TIMBER_SHED, repair: PUBLIC_MEND, owners: ['community', 'faith'], place: ['center', 'road'] },
   well: { fp: [9, 9], wood: 4, need: 9, deepNeed: 16, window: 32, life: 30, word: 'колодец', phases: [['dig', 0.68], ['lining', 0.92], ['finish', 1]], repair: PUBLIC_MEND, owners: ['community'], place: ['center', 'road'], auditDays: [7, 30] },

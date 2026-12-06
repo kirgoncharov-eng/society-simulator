@@ -55,6 +55,15 @@ function houseSpot(S, g) {
   }
   return placeBy(S, g, 'house');
 }
+// A strip is worked for years. It needs an approach that survives the spring flood.
+function fieldAccess(S, homeCell, plotCell) {
+  if (!S.river) {
+    const land = comps(S);
+    return !!land[homeCell] && land[homeCell] === land[plotCell];
+  }
+  const path = getPath(S, homeCell, plotCell);
+  return path && path.every(c => S.ter[c] !== 'w' || S.bridge[c]);
+}
 function fieldSpot(S, g) {
   const layout = villageLayout(S, g);
   const hc = cellAt(g.home.x, g.home.y), ci = hc % N, cj = Math.floor(hc / N);
@@ -71,7 +80,6 @@ function fieldSpot(S, g) {
     if (g.houses.some(h => Math.abs(h.x - x) < 16 && Math.abs(h.y - y) < 16)
       || g.builds.some(p => pointBuilding(p) && p.state !== 'ruin' && dist(p, { x, y }) < 17)) continue;
     if (g.fortifications?.some(w => w.segments.some(({ a, b }) => distanceToSegment({ x, y }, a, b) < 10))) continue;
-    if (!reach(S, g.home.x, g.home.y, x, y)) continue;
     const sx = Math.cos(strip.angle), sy = Math.sin(strip.angle);
     let adj = 0;
     for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -79,7 +87,7 @@ function fieldSpot(S, g) {
       adj += 0.12 + 0.45 * Math.abs(ox * sx + oy * sy);
     }
     const fert = t === 'r' ? 1 : 0.6, v = fert * 2 - d / 110 + adj + strip.fit - (S.road[c] ? 1 : 0);
-    if (v > bv) { bv = v; best = { kind: 'field', x, y, c, fert, prog: 0, need: 40, strip: { angle: strip.angle, width: 7, length: 17, yard: strip.yard, plan: layout.type } }; }
+    if (v > bv && fieldAccess(S, hc, c)) { bv = v; best = { kind: 'field', x, y, c, fert, prog: 0, need: 40, strip: { angle: strip.angle, width: 7, length: 17, yard: strip.yard, plan: layout.type } }; }
   }
   if (best) { forestLand(S, best.c, FOREST.open); S.occ[best.c] = g.id; if (S.own) S.own[best.c] = g.id; best.owner = g.land === 'private' ? g.leader : null; }
   return best;
@@ -144,7 +152,8 @@ function finishSite(S, g) {
     for (const c of st.cells) S.bridge[c] = g.id; S.navV++; g.bridgeAt = S.tick;
     (S.bridgePlans ||= []).push(addBuilding(S, g, st, { cells: st.cells, approaches: st.approaches }));
     const first = !S.firstBridge; S.firstBridge = true;
-    log(S, 'bridge', first ? `Первый мост в мире: «${g.name}» перекидывает мост через реку` : `«${g.name}» строит мост через реку`, st.x, st.y, g.hue, { first, why: sent([`за год жители ${g.cross12 || 0} ${pl(g.cross12 || 0, 'раз', 'раза', 'раз')} переходили реку вброд или по льду`, g.drowned ? `${g.drowned} ${pl(g.drowned, 'человек утонул', 'человека утонули', 'человек утонули')}` : 'брод опасен, особенно в половодье', 'мост — это брёвна и недели работы, зато по нему ходят без риска и вдвое быстрее', 'теперь по мосту пойдут и чужие: торговцы и войска']), gs: [g.id] });
+    const crossings = Math.max(g.cross || 0, g.cross12 || 0);
+    log(S, 'bridge', first ? `Первый мост в мире: «${g.name}» перекидывает мост через реку` : `«${g.name}» строит мост через реку`, st.x, st.y, g.hue, { first, why: sent([`за год жители ${crossings} ${pl(crossings, 'раз', 'раза', 'раз')} переходили реку вброд или по льду`, g.drowned ? `${g.drowned} ${pl(g.drowned, 'человек утонул', 'человека утонули', 'человек утонули')}` : 'брод опасен, особенно в половодье', 'мост — это брёвна и недели работы, зато по нему ходят без риска и вдвое быстрее', 'теперь по мосту пойдут и чужие: торговцы и войска']), gs: [g.id] });
   } else if (st.kind === 'pier') {
     addBuilding(S, g, st, { water: st.water });
     S.stats.seaPiers = (S.stats.seaPiers || 0) + 1;

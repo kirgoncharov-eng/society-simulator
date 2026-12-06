@@ -167,10 +167,9 @@ function clearSpot(S, g) {
     const { x, y } = cellXY(c), d = Math.hypot(x - g.home.x, y - g.home.y);
     if (d < 48 || d > 190 || riverDist(S, x, y) < 28 || onMonument(S, x, y) || dreadAt(S, x, y, 40) || !streetClear(g, { x, y }, 10)) continue;
     if (g.houses.some(h => Math.abs(h.x - x) < 16 && Math.abs(h.y - y) < 16)) continue;
-    if (!reach(S, g.home.x, g.home.y, x, y)) continue;
     let adj = 0; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = c + ox + oy * N; if (S.occ[q] === g.id) adj++; }
     const v = -cl.work / 40 - d / 110 + adj * 0.45;
-    if (v > bv) { bv = v; best = { c, x, y, cl, stage }; }
+    if (v > bv && fieldAccess(S, hc, c)) { bv = v; best = { c, x, y, cl, stage }; }
   }
   if (!best) return null;
   // who clears: the family with the most hands and the fewest fields of its own; the field will be theirs
