@@ -388,25 +388,25 @@ function drawTrailsAndWays(c, W0, k = 1, isMain = false) {
     c.stroke(cache.ovIron);
     c.setLineDash([]);
 
-    // Paved Lord's road (господская дорога): wider, with unmistakable stone / corduroy curb (бровка камней / гать)
-    c.strokeStyle = C.dark ? 'rgba(22,26,30,.58)' : 'rgba(66,58,46,.46)';
-    c.lineWidth = 8.4 * k;
+    // Paved Lord's road (господская дорога): early-medieval corduroy / fieldstone track with curb (бровка камней / гать)
+    c.strokeStyle = C.dark ? 'rgba(32,28,22,.46)' : 'rgba(66,58,46,.42)';
+    c.lineWidth = 6.6 * k;
     c.stroke(cache.ovPaved);
-    // Stone curb blocks along edges (dashed wide stroke underneath the crowned roadbed)
-    c.setLineDash([2.3 * k, 2.0 * k]);
-    c.strokeStyle = C.dark ? 'rgba(136,130,116,.95)' : 'rgba(96,89,76,.92)';
-    c.lineWidth = 7.2 * k;
+    // Stone curb blocks along edges (dashed stroke underneath crowned roadbed)
+    c.setLineDash([2.2 * k, 2.0 * k]);
+    c.strokeStyle = C.dark ? 'rgba(116,108,92,.85)' : 'rgba(96,89,76,.85)';
+    c.lineWidth = 5.6 * k;
     c.stroke(cache.ovPaved);
     c.setLineDash([]);
-    // Crowned stone/corduroy surface
-    c.strokeStyle = C.dark ? '#bfb7a6' : '#d6cfc0';
-    c.lineWidth = 4.5 * k;
+    // Crowned weathered earth-stone corduroy surface
+    c.strokeStyle = C.dark ? '#8d826b' : '#b2a68e';
+    c.lineWidth = 3.6 * k;
     c.stroke(cache.ovPaved);
     // Corduroy / stone flagstone cross-ribs
     c.lineCap = 'butt';
     c.setLineDash([1.0 * k, 3.8 * k]);
-    c.strokeStyle = C.dark ? 'rgba(70,64,54,.45)' : 'rgba(110,100,84,.42)';
-    c.lineWidth = 3.6 * k;
+    c.strokeStyle = C.dark ? 'rgba(62,54,42,.42)' : 'rgba(104,92,74,.40)';
+    c.lineWidth = 3.0 * k;
     c.stroke(cache.ovPaved);
     c.setLineDash([]);
     c.lineCap = 'round';
@@ -616,9 +616,9 @@ function drawWayLabels2D(c, W0, { W, H, k, ox, oy, dpr, placed, hitPlaced }) {
 function wayLabels3D(W0, w, h, placed3D) {
   const cache = getWayCache(W0);
   if (!cache || !cache.hasWays || !V3.cam || !V3.ctl) return [];
-  // Hide 3D road labels at full-island overview zoom until zoomed closer
+  // Hide 3D road labels at full-island overview zoom AND in close-up village street view so roofs stay clean
   const camDist = V3.cam.position.distanceTo(V3.ctl.target);
-  if (typeof overviewDistance === 'function' && camDist > overviewDistance() * 0.78) return [];
+  if (camDist < 360 || (typeof overviewDistance === 'function' && camDist > overviewDistance() * 0.78)) return [];
 
   const v = new THREE.Vector3();
   const proj = p => {

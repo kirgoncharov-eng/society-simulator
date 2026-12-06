@@ -93,7 +93,7 @@ registerBuildingKind('shepherdHut', {
 });
 
 /* ---------- 2. 3D Meadows, Drying Swaths & Open Haystacks (uses Package 0 shared kit pools, +0 draw calls) ---------- */
-function buildLivestock3D(kit, W0, season, P) {
+function buildLivestock3D(kit, W0, season, P, lod = 2) {
   if (!W0 || typeof SIM.livestockView !== 'function') return;
   const T = kit.T;
   const { earthBox, earthCone, woodCyl } = kit.pools;
@@ -116,8 +116,8 @@ function buildLivestock3D(kit, W0, season, P) {
       earthCone.add(x, y + 2.4 * k, z, 5.4 * k, 4.8 * k, 5.4 * k, 0, stackCol);
       woodCyl.add(x, y + 3.2 * k, z, 0.42, 6.4 * k, 0.42, 0, P.palisade);
     }
-    // Mowed drying hay windrows on meadows in summer / autumn
-    if (season === 2 || season === 3) {
+    // Mowed drying hay windrows on meadows in summer / autumn (village & close-up LOD)
+    if (lod >= 1 && (season === 2 || season === 3)) {
       for (const m of lv.meadows || []) {
         if (!m.swath || m.swath < 0.4) continue;
         const col = m.dry ? hayDryCol : hayFreshCol;

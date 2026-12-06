@@ -172,7 +172,7 @@ function finishSite(S, g) {
     const first = ok && !S.firstWell; if (ok) S.firstWell = true;
     log(S, 'well', ok ? (first ? `Первый колодец в мире: «${g.name}» копает свой колодец` : `«${g.name}» копает колодец`) : `«${g.name}» копает колодец, но до воды не докапывается`, st.x, st.y, g.hue, { first, why: sent([`до воды ${Math.round(g.wd || 0)} шагов: каждый день ${g.wNeed || 0} ${pl(g.wNeed || 0, 'человек', 'человека', 'человек')} только носят воду`, ok ? 'теперь вода прямо в деревне, и руки освобождаются для полей' : 'здесь глубоко до воды: в низине у реки копать легче', ok && wellOk(S, st.x, st.y) < 0.9 ? 'колодец неглубокий и в засуху может пересохнуть' : '']), gs: [g.id] });
   } else if (st.kind === 'repair') {
-    const hh = g.houses[st.idx]; if (hh) { hh.ruined = false; yardRepaired(S, hh); }
+    const hh = g.houses[st.idx]; if (hh) { hh.ruined = false; yardRepaired(S, hh, g); }
   } else if (st.kind === 'granary') {
     addBuilding(S, g, st);
     const first = !S.firstGranary; S.firstGranary = true;
@@ -197,8 +197,8 @@ function deliver(S) {
     if (!a.load) continue;
     const g = a.group && S._groupsById[a.group];
     if (!g || !g.home) { a.load = 0; a.haul = false; a.lk = null; continue; }
-    const st = storeOf(g, a.lk);
-    if (a.haul && within(a.x - st.x, a.y - st.y, 16)) {
+    const st = a.haul && storeOf(g, a.lk);
+    if (st && within(a.x - st.x, a.y - st.y, 16)) {
       addStock(g, a.lk, a.load);
       if (a.lk === 'hay') hayDelivered(S, g, a, a.load);
       a.load = 0; a.haul = false; a.lk = null;

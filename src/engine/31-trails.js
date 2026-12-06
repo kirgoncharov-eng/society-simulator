@@ -42,9 +42,9 @@ function unpackTrailGround(packed, S) {
   return g;
 }
 
-function fineGround(p) {
-  return ((p / TRAIL_N | 0) / 5 | 0) * N + ((p % TRAIL_N) / 5 | 0);
-}
+const fineTile = Uint16Array.from({ length: TRAIL_SIZE }, (_, p) =>
+  ((p / TRAIL_N | 0) / 5 | 0) * N + ((p % TRAIL_N) / 5 | 0));
+
 
 function trailPurpose(a, trip) {
   if (trip === 'pilgrim' || a.job === 'pray') return 4;
@@ -94,7 +94,7 @@ function walkFootprint(S, route) {
     visitLine(points[i - 1], points[i], TRAIL_STEP, TRAIL_N, (p, at, end, corner) => {
       if (corner) return;
       if (S.river) {
-        const c = fineGround(p);
+        const c = fineTile[p];
         if (S.ter[c] === 'w' && !S.ford[c] && !S.bridge[c]) return;
       }
       const previous = pixels.length - 1;
@@ -108,31 +108,32 @@ function walkFootprint(S, route) {
 
 function leaveTracks(S, a, route, length, reverse, effort, purpose, passes = 1) {
   const { pixels, starts, ends, steps } = walkFootprint(S, route);
-  const ground = S.trailGround, wear = ground.wear, last = ground.last;
+  const { wear, last, cut, first, use, support, transit: transitUse, transitSupport } = S.trailGround;
+  const tick = S.tick, active = S._trailActive;
   const lo = reverse ? route.length - length : 0, hi = reverse ? route.length : length;
   const full = length >= route.length;
-  const survey = (S.tick + a.id) % 7 === 0, key = (a.group || 0) * 16 + purpose + 1;
+  const survey = (tick + a.id) % 7 === 0, key = (a.group || 0) * 16 + purpose + 1;
   const transit = purpose === 3 || purpose === 4 && a.pilgrim;
   for (let i = reverse ? pixels.length - 1 : 0; i >= 0 && i < pixels.length; i += reverse ? -1 : 1) {
     if (!full && (starts[i] >= hi || ends[i] <= lo)) break;
     const p = pixels[i];
     // A corner carries less wear than the traversed width of a pixel.
     const amount = full ? steps[i] * effort : Math.max(1, Math.round((Math.min(hi, ends[i]) - Math.max(lo, starts[i])) * effort / 2));
-    if (!wear[p] && !ground.cut[p]) S._trailActive.push(p);
+    if (!wear[p] && !cut[p]) active.push(p);
     wear[p] = Math.min(MAX_WEAR, wear[p] + amount * passes);
-    if (!ground.first[p]) ground.first[p] = S.tick;
-    last[p] = S.tick;
+    if (!first[p]) first[p] = tick;
+    last[p] = tick;
     if (transit) {
-      const votes = ground.transitSupport[p];
-      if (!votes || ground.transit[p] === key) {
-        ground.transit[p] = key;
-        ground.transitSupport[p] = Math.min(2000, votes + 12);
-      } else ground.transitSupport[p] = Math.max(0, votes - 12);
+      const votes = transitSupport[p];
+      if (!votes || transitUse[p] === key) {
+        transitUse[p] = key;
+        transitSupport[p] = Math.min(2000, votes + 12);
+      } else transitSupport[p] = Math.max(0, votes - 12);
     }
     if (!survey) continue;
-    if (ground.use[p] === key) ground.support[p] = Math.min(2000, ground.support[p] + passes);
-    else if (ground.support[p]) ground.support[p]--;
-    else { ground.use[p] = key; ground.support[p] = 1; }
+    if (use[p] === key) support[p] = Math.min(2000, support[p] + passes);
+    else if (support[p]) support[p]--;
+    else { use[p] = key; support[p] = 1; }
   }
 }
 
@@ -174,14 +175,17 @@ const TRAIL_DIRECTIONS = [-TRAIL_N, 1 - TRAIL_N, 1, 1 + TRAIL_N, TRAIL_N, TRAIL_
 const trailPoint = p => ({ x: (p % TRAIL_N + 0.5) * TRAIL_STEP, y: ((p / TRAIL_N | 0) + 0.5) * TRAIL_STEP });
 
 function trailNeighbors(ink, p, pruneCorners) {
-  let bits = ink[p - TRAIL_N] | (ink[p + 1 - TRAIL_N] << 1) | (ink[p + 1] << 2) |
+  const bits = ink[p - TRAIL_N] | (ink[p + 1 - TRAIL_N] << 1) | (ink[p + 1] << 2) |
     (ink[p + 1 + TRAIL_N] << 3) | (ink[p + TRAIL_N] << 4) | (ink[p - 1 + TRAIL_N] << 5) |
     (ink[p - 1] << 6) | (ink[p - 1 - TRAIL_N] << 7);
-  if (pruneCorners) for (let d = 1; d < 8; d += 2) {
-    if ((bits & (1 << (d - 1))) || (bits & (1 << ((d + 1) % 8)))) bits &= ~(1 << d);
-  }
   return bits;
 }
+const TRAIL_CORNERS = Uint8Array.from({ length: 256 }, (_, mask) => {
+  for (let d = 1; d < 8; d += 2) {
+    if ((mask & (1 << (d - 1))) || (mask & (1 << ((d + 1) % 8)))) mask &= ~(1 << d);
+  }
+  return mask;
+});
 const TRAIL_DEGREE = Uint8Array.from({ length: 256 }, (_, n) => n.toString(2).replace(/0/g, '').length);
 
 // Parallel deletion keeps junctions and connections between limbs of the same trail.
@@ -198,7 +202,7 @@ function trailSkeleton(ink, drawn) {
     for (let pass = 0; pass < 2; pass++) {
       erase.length = 0;
       for (const p of drawn) {
-        if (ink[p] && TRAIL_THIN[pass][trailNeighbors(ink, p, false)]) erase.push(p);
+        if (ink[p] && TRAIL_THIN[pass][trailNeighbors(ink, p)]) erase.push(p);
       }
       for (const p of erase) ink[p] = 0;
       changed ||= erase.length > 0;
@@ -210,7 +214,7 @@ function traceTrails(S, ink, drawn) {
   trailSkeleton(ink, drawn);
   const adjacency = new Uint8Array(TRAIL_SIZE), degree = new Uint8Array(TRAIL_SIZE), chains = [];
   for (const p of drawn) if (ink[p]) {
-    adjacency[p] = trailNeighbors(ink, p, true);
+    adjacency[p] = TRAIL_CORNERS[trailNeighbors(ink, p)];
     degree[p] = TRAIL_DEGREE[adjacency[p]];
   }
   const trace = start => {
@@ -334,7 +338,7 @@ function trailsMonth(S) {
   let n = 0;
   active.sort((a, b) => a - b);
   for (const p of active) {
-    const c = fineGround(p), t = S.ter[c];
+    const c = fineTile[p], t = S.ter[c];
     const wet = t === 'b' || t === 'm' || t === 'w' || t === 'r';
     if (g.wear[p] >= ROAD_WEAR && S.tick - g.last[p] < 30) g.cut[p] = Math.min(880, g.cut[p] + 12);
     else g.cut[p] = Math.max(0, g.cut[p] - (wet ? 4 : 6));

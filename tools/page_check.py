@@ -40,6 +40,11 @@ HOLD_REPLIES = """(() => {
     };
 })()"""
 
+async def uncheck_opt(pg, sel):
+    if not await pg.locator(sel).is_visible():
+        await pg.click('#camOptsBtn')
+    await pg.uncheck(sel)
+
 async def check_world_controls(pg, url, errs):
     await pg.evaluate("""async () => {
         const expected = SIM.restore(SIM.serialize(__lab()));
@@ -49,7 +54,7 @@ async def check_world_controls(pg, url, errs):
             throw Error('Worker single step differs from the engine');
     }""")
 
-    await pg.uncheck('#stops')
+    await uncheck_opt(pg, '#stops')
     await pg.evaluate("() => { window.labTestHold = true; }")
     paused_tick = await pg.evaluate("() => __lab().tick")
     await pg.click('#play')
@@ -67,7 +72,7 @@ async def check_world_controls(pg, url, errs):
     saved = await pg.evaluate("() => SIM.serialize(__lab())")
     await pg.click('#fork')
     await pg.evaluate("() => __labAdvance(7)")
-    await pg.uncheck('#fly')
+    await uncheck_opt(pg, '#fly')
     await pg.click('#back')
     await pg.evaluate("""async saved => {
         const expected = SIM.restore(saved);
@@ -136,7 +141,7 @@ async def check_clock_modes(pg, url, errs):
         }} }} }};""")
         await page.goto(url)
         await page.click('#v2d')
-        await page.uncheck('#stops')
+        await uncheck_opt(page, '#stops')
         return page
 
     directed = await open_at(fixture['state'], 'centuries')
@@ -212,7 +217,7 @@ async def main():
             await pg.evaluate("() => __labAdvance(360 * 40)")
             assert not await pg.evaluate("() => __v3().on"), '3D opened after switching to the map'
             await pg.click('label[for=spCenturies]')
-            await pg.uncheck('#stops')
+            await uncheck_opt(pg, '#stops')
             before = await pg.evaluate("() => __lab().tick")
             await pg.locator('#play').click()
             gaps = await pg.evaluate("""() => new Promise(resolve => {

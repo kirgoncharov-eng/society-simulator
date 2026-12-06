@@ -246,21 +246,21 @@ function appendPersonLabels3D(W0, w, h, placed3D, out, hit3D) {
     }
   }
 
-  // 2. Nearby people's names when zoomed in close (non-overlapping)
-  if (dist >= 360) return;
+  // 2. Nearby people's names only at intimate yard close-up (keeps street/village view clean; selected person ALWAYS visible)
+  if (dist >= 105) return;
   const tg = V3.ctl.target;
   const cands = [];
   for (const a of W0.agents) {
     if (a.id === sel) continue;
     const d = D.get(a.id); if (!d) continue;
     const dist2 = (d.x - tg.x) * (d.x - tg.x) + (d.y - tg.z) * (d.y - tg.z);
-    if (dist2 > 180 * 180) continue;
+    if (dist2 > 110 * 110) continue;
     cands.push({ a, d, dist2 });
   }
   cands.sort((x, y) => x.dist2 - y.dist2);
   let shown = 0;
   for (const { a, d } of cands) {
-    if (shown >= 16) break;
+    if (shown >= 5) break;
     const y = Math.max(-0.5, gh(d.x, d.y)) + 10.5;
     v.set(d.x, y, d.y).project(V3.cam);
     if (v.z > 1 || Math.abs(v.x) > 0.96 || Math.abs(v.y) > 0.96) continue;
