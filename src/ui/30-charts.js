@@ -71,6 +71,7 @@ function portraits(force) {
       g.coin ? (() => { const db = mem.filter(m => m.debt), bd = db.filter(m => m.bond), lend = mem.filter(m => m.loans).sort((a, b) => (b.loans || 0) - (a.loans || 0))[0], fb = f && f.usury === 'ban'; return `Деньги: в ходу монета${fb ? ', вера запрещает проценты' : ''} · должников ${db.length}${bd.length ? `, в кабале ${bd.length}` : ''}${lend ? ` · крупнейший заимодавец ${esc(lend.name)}` : ''}.`; })() : 'Денег нет: меняются товар на товар, богатство гниёт.',
       `Основана ${age ? `${yrsTxt(age)} назад` : 'в этом году'} основателем ${esc(g.founder)}; живёт ${g.members.length} чел. в ${g.houses.length} домах.`,
       typeof portraitFortsLine === 'function' ? portraitFortsLine(g) : '',
+      typeof portraitPlantingsLine === 'function' ? portraitPlantingsLine(g) : '',
       typeof portraitWaysLine === 'function' ? portraitWaysLine(g) : '',
       `<span class="vstat">${[['entropy', Math.min(1, g.entropy / 1.6)], ['legit', g.legit], ['take', g.take], ['norm', g.norm], ['room', g.room === undefined ? 1 : g.room], ['bureau', g.bureau || 0]].map(([k, v]) => `<span title="${esc(SIM.VILLAGE[k].about + ' Влияет: ' + SIM.VILLAGE[k].affects)}">${SIM.VILLAGE[k].name}: ${esc(SIM.word(k, v, null, true))}</span>`).join('')}</span>`
     ].filter(Boolean);

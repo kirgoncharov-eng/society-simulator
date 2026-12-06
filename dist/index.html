@@ -12230,7 +12230,7 @@ const CTL = [
   ['memory', 'Память', 'Как долго помнят доверие и обиды'],
   ['ambition', 'Властолюбие новичков', 'Насколько рвутся к власти новые люди']
 ];
-const TL = { theft: 'Разбой на дороге', brawl: 'Хмельная драка', house: 'Двор и дом', scout: 'Разведка', myth: 'Предание', culture: 'Обычай', tyranny: 'Хлеб голодных', tax: 'Доля вождя', arc: 'Судьба', boat: 'Лодка', emigr: 'Уплывают', drought: 'Засуха', thirst: 'Жажда', well: 'Колодец', revenge: 'Месть', elope: 'Побег', bridge: 'Мост', drown: 'Утонул', marriage: 'Брачный союз', plague: 'Мор', plagueEnd: 'Мор', abandon: 'Деревня брошена', state: 'Государство', money: 'Деньги', debt: 'Долги', land: 'Земля', gov: 'Правление', border: 'Граница', era: 'Итоги десятилетия', regime: 'Смена строя', faith: 'Вера', law: 'Закон', war: 'Поход', battle: 'Битва', conquest: 'Завоевание', ransom: 'Откуп', aid: 'Помощь', case: 'Суд', rumor: 'Слух', rite: 'Обряд', secret: 'Тайна', exile: 'Изгнание', quit: 'Уход', death: 'Смерть', revolt: 'Восстание', raid: 'Грабёж', trade: 'Торговля', route: 'Торговый путь', market: 'Рынок', tech: 'Новшество', settle: 'Поселение', famine: 'Голодная зима', coup: 'Переворот', schism: 'Раскол', crisis: 'Кризис преемственности', merge: 'Слияние', reform: 'Реформа', exodus: 'Исход', conflict: 'Стычка', alliance: 'Союз', break: 'Конец союза', found: 'Новая группа', colony: 'Дочерняя деревня', collapse: 'Распад', succession: 'Смена лидера', milestone: 'Рост иерархии', shock: 'Шок', genesis: 'Начало', fork: 'Развилка' };
+const TL = { forest: 'Лес и роща', theft: 'Разбой на дороге', brawl: 'Хмельная драка', house: 'Двор и дом', scout: 'Разведка', myth: 'Предание', culture: 'Обычай', tyranny: 'Хлеб голодных', tax: 'Доля вождя', arc: 'Судьба', boat: 'Лодка', emigr: 'Уплывают', drought: 'Засуха', thirst: 'Жажда', well: 'Колодец', revenge: 'Месть', elope: 'Побег', bridge: 'Мост', drown: 'Утонул', marriage: 'Брачный союз', plague: 'Мор', plagueEnd: 'Мор', abandon: 'Деревня брошена', state: 'Государство', money: 'Деньги', debt: 'Долги', land: 'Земля', gov: 'Правление', border: 'Граница', era: 'Итоги десятилетия', regime: 'Смена строя', faith: 'Вера', law: 'Закон', war: 'Поход', battle: 'Битва', conquest: 'Завоевание', ransom: 'Откуп', aid: 'Помощь', case: 'Суд', rumor: 'Слух', rite: 'Обряд', secret: 'Тайна', exile: 'Изгнание', quit: 'Уход', death: 'Смерть', revolt: 'Восстание', raid: 'Грабёж', trade: 'Торговля', route: 'Торговый путь', market: 'Рынок', tech: 'Новшество', settle: 'Поселение', famine: 'Голодная зима', coup: 'Переворот', schism: 'Раскол', crisis: 'Кризис преемственности', merge: 'Слияние', reform: 'Реформа', exodus: 'Исход', conflict: 'Стычка', alliance: 'Союз', break: 'Конец союза', found: 'Новая группа', colony: 'Дочерняя деревня', collapse: 'Распад', succession: 'Смена лидера', milestone: 'Рост иерархии', shock: 'Шок', genesis: 'Начало', fork: 'Развилка' };
 const MAJOR = new Set(['drought', 'thirst', 'revenge', 'plague', 'coup', 'schism', 'crisis', 'merge', 'reform', 'exodus', 'famine', 'battle', 'conquest', 'revolt', 'era', 'regime', 'state']);
 const isMajor = e => MAJOR.has(e.type) || (e.type === 'conflict' && e.big) || ((e.type === 'boat' || e.type === 'emigr' || e.type === 'well' || e.type === 'elope' || e.type === 'bridge' || e.type === 'drown' || e.type === 'marriage' || e.type === 'settle' || e.type === 'tech' || e.type === 'trade' || e.type === 'faith' || e.type === 'land' || e.type === 'gov' || e.type === 'money' || e.type === 'debt') && e.first);
 const KEY = new Set(['theft', 'brawl', 'state', 'money', 'debt', 'land', 'gov', 'era', 'regime', 'faith', 'law', 'war', 'battle', 'ransom', 'case', 'rumor', 'conquest', 'revolt', 'coup', 'schism', 'crisis', 'merge', 'famine', 'shock', 'genesis', 'fork']);
@@ -12247,7 +12247,7 @@ function roadEventLabel(e) {
   if (e.type === 'law') return 'Поимка разбойника';
   return 'Разбой на дороге';
 }
-const isKey = e => KEY.has(e.type) || isRoadEvent(e) || (typeof fortEventMatch === 'function' && !!fortEventMatch(e)) || e.first || isMajor(e);
+const isKey = e => KEY.has(e.type) || isRoadEvent(e) || (typeof fortEventMatch === 'function' && !!fortEventMatch(e)) || (typeof plantingsEventMatch === 'function' && !!plantingsEventMatch(e)) || e.first || isMajor(e);
 let logAll = false, logMine = false; const RC = new Map();
 const SHORT = { 'Кочевая ватага': 'кочевники', 'Хутор': 'хутор', 'Теократия': 'теократия', 'Держава данников': 'держава', 'Наследственное княжество': 'княжество', 'Родовая община': 'родовая община', 'Купеческая олигархия': 'олигархия купцов', 'Вольная торговая община': 'торговая община', 'Военная деспотия': 'деспотия', 'Воинское братство': 'воинское братство', 'Вождество': 'вождество', 'Община равных': 'община равных', 'Земледельческая община': 'земледельцы', 'Торговая республика': 'торговая республика', 'Вечевая республика': 'вечевая республика', 'Феодальное княжество': 'феодалы', 'Земельная знать': 'земельная знать' };
 const JOB = { home: 'сидит у дома, присматривает за детьми и огородом', fish: 'ловит рыбу в море', herd: 'пасёт коз', water: 'носит воду', farm: 'пашет поле', wood: 'рубит лес', build: 'строит', gather: 'собирает и охотится', lead: 'управляет', stone: 'добывает камень', craft: 'ремесленник', trade: 'торгует', guard: 'стоит на страже', war: 'в походе', pray: 'служит в святилище' };
@@ -14246,13 +14246,14 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo) {
   const cone7G = new T.ConeGeometry(0.5, 1, 7);
   const cone4G = new T.ConeGeometry(0.5, 1, 4);
   const frustumG = new T.CylinderGeometry(0.35, 0.56, 1, 12);
+  const foliageG = new T.DodecahedronGeometry(0.5, 0);
 
   const pools = {
-    woodBox: mkPool(boxG, mats.wood, 3600, true, true, true),
+    woodBox: mkPool(boxG, mats.wood, 5600, true, true, true),
     roofX: mkPool(roofXGeo, mats.thatch, 1800, true, true, true),
     roofZ: mkPool(roofZGeo, mats.thatch, 800, true, true, true),
     roofCone: mkPool(cone10G, mats.thatch, 360, true, true, true),
-    woodCyl: mkPool(cyl8G, mats.wood, 4800, true, true, true),
+    woodCyl: mkPool(cyl8G, mats.wood, 9600, true, true, true),
     woodCone: mkPool(cone7G, mats.wood, 3200, true, false, true),
     stoneBox: mkPool(boxG, mats.stone, 1200, true, true, true),
     stoneCyl: mkPool(cyl12G, mats.stone, 480, true, true, true),
@@ -14264,6 +14265,7 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo) {
     charCyl: mkPool(cyl8G, mats.charred, 600, true, false, true),
     accentBox: mkPool(boxG, mats.accent, 600, true, false, true),
     accentCone: mkPool(cone4G, mats.accent, 240, true, true, true),
+    foliage: mkPool(foliageG, mats.accent, 8000, true, true, true),
     glowBox: mkPool(boxG, mats.glow, 160, false, false, false)
   };
 
@@ -15665,6 +15667,7 @@ function draw(now) {
     if (g.site && g.site.kind === 'field') { ctx.setLineDash([px(3), px(2)]); ctx.strokeStyle = hueC(g.hue, .9); ctx.lineWidth = px(1.2); ctx.strokeRect(g.site.x - 9, g.site.y - 7, 18, 14); ctx.setLineDash([]); }
     ctx.globalAlpha = 1;
   }
+  if (typeof drawPlantings2D === 'function') drawPlantings2D(ctx, S, px, view.z, season);
   drawCampfires(px);
   const bush = C.dark ? '#2f5a3c' : '#6f9a5c', berry = C.dark ? '#e0607a' : '#c8264a';
   for (const n of S.nodes) {
@@ -18000,6 +18003,323 @@ function portraitFortsLine(g) {
   const rBtn = d.refugeInfo ? ` <span class="evlink" role="button" tabindex="0" data-goto="${d.refugeInfo.x.toFixed(1)},${d.refugeInfo.y.toFixed(1)}">на карте</span>` : '';
   return `Укрепления: ${esc(bits.join('; '))}.${rBtn}`;
 }
+/* ---------- Package 2: Plantings (Л4) — coppice, orchards, hedges, memorial trees ---------- */
+// Pure view layer reading SIM.plantingsView(S, g), g.fields[].hedge, and S.trees.
+// Uses Package 0 shared instanced pools (woodBox, woodCyl, foliage — only +1 draw call for all foliage).
+
+function plantingsEventMatch(e) {
+  if (!e || !e.text) return null;
+  if (e.type === 'forest' && /огораживает порослевую рощу/i.test(e.text)) {
+    return { name: 'forest', label: 'Порослевая роща', tone: 'accent' };
+  }
+  if (e.type === 'battle' && /вырубают сад/i.test(e.text)) {
+    return { name: 'orchard', label: 'Вырублен сад', tone: 'danger' };
+  }
+  return null;
+}
+
+if (typeof EVENT_ICON_RULES !== 'undefined') EVENT_ICON_RULES.push(plantingsEventMatch);
+
+const HEDGE_GROWN_TICKS = 7 * 360;
+
+function coppiceCellSet(W0) {
+  const set = new Set();
+  for (const g of W0.groups || []) {
+    for (const k of g.coppice || []) set.add(k.c);
+  }
+  return set;
+}
+
+/* ---------- 3D Plantings ---------- */
+function buildPlantings3D(kit, W0, season, P) {
+  const T = kit.T;
+  const winter = season === 0, spring = season === 1, autumn = season === 3;
+  const { woodBox, woodCyl, foliage } = kit.pools;
+  if (!foliage) return;
+
+  const barkCol = new T.Color(C.dark ? 0x62472d : 0x735436);
+  const poleCol = new T.Color(C.dark ? 0x9b7a4c : 0xb5915d);
+  const shootCol = new T.Color(winter ? 0x6f6858 : spring ? 0x689e46 : autumn ? 0xb48a34 : 0x4f893b);
+  const youngLeafCol = new T.Color(spring ? 0x86c45c : autumn ? 0xc29336 : 0x5da045);
+  const orchardCrownCol = new T.Color(spring ? 0xf2d6de : autumn ? 0x8ca238 : 0x4b8d3f);
+  const fruitCol = new T.Color(0xd94432);
+  const fruitGoldCol = new T.Color(0xeb9b2d);
+  const hedgeYoungCol = new T.Color(winter ? 0x656c64 : autumn ? 0x9a7d34 : 0x5c9142);
+  const hedgeGrownCol = new T.Color(winter ? 0x55605a : spring ? 0x4b873a : autumn ? 0x8e6b2c : 0x3b7230);
+  const memCol = new T.Color(winter ? 0x85949a : spring ? 0x5ba346 : autumn ? 0xd48e2c : 0x3e7d34);
+  if (!C.dark) {
+    shootCol.offsetHSL(0, 0.04, 0.05);
+    orchardCrownCol.offsetHSL(0, 0.02, 0.04);
+    hedgeGrownCol.offsetHSL(0, 0.03, 0.05);
+    memCol.offsetHSL(0, 0.03, 0.05);
+  }
+
+  for (const g of W0.groups || []) {
+    if (!g.home || typeof SIM.plantingsView !== 'function') continue;
+    const pv = SIM.plantingsView(W0, g);
+    if (!pv) continue;
+
+    // 1. Coppice plots: fenced 20x20 squares with neat 3x3 rows of stools & shoots scaling with stock
+    for (const k of pv.coppice || []) {
+      const cx = k.x, cz = k.y, half = 9.0;
+      // Wattle fence around managed coppice cell
+      woodBox.add(cx, gh(cx, cz - half) + 0.9, cz - half, 18.2, 1.8, 0.45, 0, P.fence);
+      woodBox.add(cx, gh(cx, cz + half) + 0.9, cz + half, 18.2, 1.8, 0.45, 0, P.fence);
+      woodBox.add(cx - half, gh(cx - half, cz) + 0.9, cz, 0.45, 1.8, 18.2, 0, P.fence);
+      woodBox.add(cx + half, gh(cx + half, cz) + 0.9, cz, 0.45, 1.8, 18.2, 0, P.fence);
+      for (const sx of [-half, half]) for (const sz of [-half, half]) {
+        woodCyl.add(cx + sx, gh(cx + sx, cz + sz) + 1.3, cz + sz, 0.85, 2.6, 0.85, 0, P.fence);
+      }
+
+      const freshCut = (W0.tick - k.cut) < 360;
+      const frac = Math.max(0, Math.min(1, (k.stock || 0) / 40));
+      // Neat 2x2 rows of stools («пни-головы») with shoots growing by stock
+      for (const r of [-1, 1]) for (const c0 of [-1, 1]) {
+        const sx = cx + c0 * 4.4, sz = cz + r * 4.4, sy = gh(sx, sz);
+        woodCyl.add(sx, sy + 0.85, sz, 1.8, 1.7, 1.8, 0, barkCol);
+        if (freshCut) {
+          if (!winter && r === c0) foliage.add(sx, sy + 2.0, sz, 1.6, 1.2, 1.6, r + c0, youngLeafCol);
+        } else {
+          const tall = (k.stock || 0) >= 12;
+          const shH = 2.2 + frac * 8.6;
+          woodCyl.add(sx - 0.38, sy + 1.4 + shH * 0.5, sz - 0.25, tall ? 0.56 : 0.4, shH, tall ? 0.56 : 0.4, 0, poleCol, 0.06, -0.05);
+          woodCyl.add(sx + 0.38, sy + 1.4 + shH * 0.46, sz + 0.25, tall ? 0.52 : 0.38, shH * 0.92, tall ? 0.52 : 0.38, 0, poleCol, -0.05, 0.06);
+          if (!winter || tall) {
+            const cr = (tall ? 3.2 : 2.1) + frac * 1.8;
+            foliage.add(sx, sy + 1.5 + shH * 0.88, sz, cr, cr * 0.82, cr, (r * 3 + c0) * 0.7, tall ? shootCol : youngLeafCol);
+          }
+        }
+      }
+      // Stacked bundles of harvested poles on freshly cut plots
+      if (freshCut) {
+        const by = gh(cx, cz + 6.4);
+        woodCyl.add(cx - 3.2, by + 0.7, cz + 6.8, 1.25, 5.4, 1.25, 0.12, poleCol, 0, Math.PI / 2);
+        woodCyl.add(cx + 3.2, by + 0.7, cz + 6.8, 1.25, 5.4, 1.25, -0.1, poleCol, 0, Math.PI / 2);
+      }
+    }
+
+    // 2. Orchards: neat 2x3 rows of fruit trees near rich yards
+    for (const o of pv.orchards || []) {
+      const cx = o.x, cz = o.y;
+      // Subtle low orchard corner markers
+      for (const sx of [-8.4, 8.4]) for (const sz of [-8.4, 8.4]) {
+        woodCyl.add(cx + sx, gh(cx + sx, cz + sz) + 0.85, cz + sz, 0.65, 1.7, 0.65, 0, P.fence);
+      }
+      for (let r = 0; r < 2; r++) for (let c0 = 0; c0 < 3; c0++) {
+        const tx = cx + (c0 - 1) * 5.6, tz = cz + (r - 0.5) * 7.6, ty = gh(tx, tz);
+        if (!o.bears) {
+          // Young sapling twigs
+          woodCyl.add(tx, ty + 1.7, tz, 0.42, 3.4, 0.42, 0, barkCol);
+          if (!winter) foliage.add(tx, ty + 3.4, tz, 1.8, 1.7, 1.8, r + c0, youngLeafCol);
+        } else {
+          // Mature bearing fruit tree: bare in winter, blossoms in spring, lush in summer, fruit in autumn
+          woodCyl.add(tx, ty + 2.5, tz, 0.95, 5.0, 0.95, 0, barkCol);
+          if (winter) {
+            // Bare forked winter branches
+            woodCyl.add(tx - 0.9, ty + 5.1, tz, 0.42, 2.8, 0.42, 0, barkCol, 0.15, 0.55);
+            woodCyl.add(tx + 0.9, ty + 5.1, tz + 0.3, 0.42, 2.6, 0.42, 0, barkCol, -0.2, -0.52);
+          } else {
+            foliage.add(tx, ty + 6.2, tz, 4.7, 4.1, 4.7, (r * 3 + c0) * 1.1, orchardCrownCol);
+            if (autumn) {
+              // Visible autumn apples/pears studded on the crown
+              foliage.add(tx + 1.5, ty + 6.4, tz + 1.3, 1.05, 1.05, 1.05, 0, fruitCol);
+              foliage.add(tx - 1.4, ty + 6.8, tz - 1.1, 1.0, 1.0, 1.0, 0, fruitGoldCol);
+              foliage.add(tx + 0.3, ty + 7.6, tz - 1.5, 0.95, 0.95, 0.95, 0, fruitCol);
+            }
+          }
+        }
+      }
+    }
+
+    // 3. Field hedges along rotated field edges (18x14, f.angle)
+    for (const f of g.fields || []) {
+      if (!f.hedge) continue;
+      const grown = (W0.tick - f.hedge) > HEDGE_GROWN_TICKS;
+      const ang = f.angle || 0, ca = Math.cos(ang), sa = Math.sin(ang);
+      const putEdge = (lx, lz, s) => {
+        const wx = f.x + lx * ca - lz * sa, wz = f.y + lx * sa + lz * ca;
+        foliage.add(wx, gh(wx, wz) + s * 0.45, wz, s * 1.15, s * 0.85, s * 1.15, -ang + lx * 0.3, grown ? hedgeGrownCol : hedgeYoungCol);
+      };
+      if (grown) {
+        for (let lx = -8.5; lx <= 8.5; lx += 3.4) { putEdge(lx, -7.2, 2.5); putEdge(lx, 7.2, 2.5); }
+        for (let lz = -4.2; lz <= 4.2; lz += 4.2) { putEdge(-9.2, lz, 2.5); putEdge(9.2, lz, 2.5); }
+      } else {
+        for (const lx of [-8.0, 0, 8.0]) { putEdge(lx, -7.2, 1.45); putEdge(lx, 7.2, 1.45); }
+        putEdge(-9.2, 0, 1.45); putEdge(9.2, 0, 1.45);
+      }
+    }
+  }
+
+  // 4. Memorial trees (S.trees) on mounds, cemeteries & shrines — grow with age
+  for (const tr of W0.trees || []) {
+    const age = Math.max(1, (W0.tick - (tr.t || 0)) / 360);
+    const sc = 0.58 + 1.02 * Math.min(1, age / 45);
+    const tx = tr.x, tz = tr.y, ty = gh(tx, tz);
+    const trunkH = 6.8 * sc;
+    woodCyl.add(tx, ty + trunkH * 0.5, tz, 1.25 * sc, trunkH, 1.25 * sc, 0, barkCol);
+    if (winter) {
+      woodCyl.add(tx - 1.3 * sc, ty + trunkH * 0.95, tz, 0.52 * sc, 3.6 * sc, 0.52 * sc, 0, barkCol, 0.2, 0.55);
+      woodCyl.add(tx + 1.3 * sc, ty + trunkH * 0.95, tz + 0.5 * sc, 0.52 * sc, 3.4 * sc, 0.52 * sc, 0, barkCol, -0.2, -0.5);
+      foliage.add(tx, ty + trunkH + 2.4 * sc, tz, 5.2 * sc, 3.8 * sc, 5.2 * sc, tr.x * 0.1, memCol);
+    } else {
+      foliage.add(tx, ty + trunkH + 2.8 * sc, tz, 6.8 * sc, 5.4 * sc, 6.8 * sc, tr.x * 0.1, memCol);
+      foliage.add(tx + 2.2 * sc, ty + trunkH + 1.8 * sc, tz - 1.4 * sc, 4.4 * sc, 3.8 * sc, 4.4 * sc, tr.y * 0.1, memCol);
+      foliage.add(tx - 2.0 * sc, ty + trunkH + 2.0 * sc, tz + 1.5 * sc, 4.2 * sc, 3.6 * sc, 4.2 * sc, tr.t * 0.01, memCol);
+    }
+  }
+}
+
+/* ---------- 2D Plantings ---------- */
+function drawPlantings2D(c, W0, px, zoom, season) {
+  const winter = season === 0, spring = season === 1, autumn = season === 3;
+  const detail = zoom >= 1.25;
+
+  for (const g of W0.groups || []) {
+    if (!g.home || typeof SIM.plantingsView !== 'function') continue;
+    const pv = SIM.plantingsView(W0, g);
+    if (!pv) continue;
+
+    // 1. Coppice plots
+    for (const k of pv.coppice || []) {
+      const freshCut = (W0.tick - k.cut) < 360;
+      const frac = Math.max(0, Math.min(1, (k.stock || 0) / 40));
+      c.save();
+      c.translate(k.x, k.y);
+      // Managed ground bed + wattle fence square
+      c.fillStyle = freshCut
+        ? (C.dark ? 'rgba(92,76,52,.45)' : 'rgba(176,154,112,.42)')
+        : (C.dark ? 'rgba(42,74,46,.42)' : 'rgba(116,162,92,.36)');
+      c.fillRect(-9, -9, 18, 18);
+      c.strokeStyle = C.dark ? 'rgba(196,162,108,.82)' : 'rgba(128,94,50,.85)';
+      c.lineWidth = px(1.25);
+      c.strokeRect(-9, -9, 18, 18);
+      if (detail) {
+        // 3x3 neat grid of stools + shoots scaling with stock
+        for (let r = -1; r <= 1; r++) for (let c0 = -1; c0 <= 1; c0++) {
+          const sx = c0 * 5.2, sy = r * 5.2;
+          if (freshCut) {
+            c.fillStyle = C.dark ? '#8a6b48' : '#7b5a34';
+            c.beginPath(); c.arc(sx, sy, 1.35, 0, 7); c.fill();
+          } else {
+            const rad = 1.4 + frac * 1.9;
+            c.fillStyle = winter ? (C.dark ? '#697874' : '#859690') : autumn ? (C.dark ? '#b68a38' : '#c49636') : (C.dark ? '#549c48' : '#589e44');
+            c.beginPath(); c.arc(sx, sy, rad, 0, 7); c.fill();
+            c.fillStyle = C.dark ? '#5e452b' : '#6e4e2c';
+            c.beginPath(); c.arc(sx, sy, 0.75, 0, 7); c.fill();
+          }
+        }
+        if (freshCut) {
+          c.strokeStyle = C.dark ? '#cfa970' : '#8d6634'; c.lineWidth = px(1.4);
+          c.beginPath(); c.moveTo(-6, 6.8); c.lineTo(-1, 6.8); c.moveTo(1, 6.8); c.lineTo(6, 6.8); c.stroke();
+        }
+      }
+      c.restore();
+    }
+
+    // 2. Orchards
+    for (const o of pv.orchards || []) {
+      c.save();
+      c.translate(o.x, o.y);
+      c.fillStyle = winter ? (C.dark ? 'rgba(84,92,88,.25)' : 'rgba(180,186,178,.28)') : (C.dark ? 'rgba(54,88,46,.32)' : 'rgba(138,178,104,.32)');
+      c.fillRect(-8.5, -8.5, 17, 17);
+      c.strokeStyle = C.dark ? 'rgba(154,186,118,.5)' : 'rgba(92,126,64,.55)';
+      c.lineWidth = px(0.9); c.setLineDash([px(2), px(2)]);
+      c.strokeRect(-8.5, -8.5, 17, 17); c.setLineDash([]);
+      for (let r = 0; r < 2; r++) for (let c0 = 0; c0 < 3; c0++) {
+        const tx = (c0 - 1) * 5.4, ty = (r - 0.5) * 7.2;
+        if (!o.bears) {
+          c.fillStyle = winter ? (C.dark ? '#8a7a68' : '#7b6a56') : (C.dark ? '#82be5a' : '#6aa644');
+          c.beginPath(); c.arc(tx, ty, 1.35, 0, 7); c.fill();
+        } else if (winter) {
+          c.strokeStyle = C.dark ? '#9c866e' : '#6b5540'; c.lineWidth = px(1.1);
+          c.beginPath(); c.moveTo(tx - 1.8, ty); c.lineTo(tx + 1.8, ty); c.moveTo(tx, ty - 1.8); c.lineTo(tx, ty + 1.8); c.stroke();
+        } else {
+          c.fillStyle = spring ? (C.dark ? '#e8c4cf' : '#f2c2d0') : autumn ? (C.dark ? '#8ea03e' : '#9ab044') : (C.dark ? '#549646' : '#589c46');
+          c.beginPath(); c.arc(tx, ty, 2.7, 0, 7); c.fill();
+          if (autumn && detail) {
+            c.fillStyle = '#d94432';
+            c.beginPath(); c.arc(tx + 1.0, ty - 0.8, 0.85, 0, 7); c.arc(tx - 0.9, ty + 0.9, 0.85, 0, 7); c.fill();
+          }
+        }
+      }
+      c.restore();
+    }
+
+    // 3. Field hedges along rotated fields
+    for (const f of g.fields || []) {
+      if (!f.hedge) continue;
+      const grown = (W0.tick - f.hedge) > HEDGE_GROWN_TICKS;
+      c.save();
+      c.translate(f.x, f.y);
+      if (f.angle) c.rotate(f.angle);
+      c.strokeStyle = winter
+        ? (C.dark ? '#6a7870' : '#78867e')
+        : autumn
+          ? (C.dark ? '#a68236' : '#8f6c28')
+          : (C.dark ? '#56a04a' : '#3d8234');
+      c.lineWidth = px(grown ? 2.3 : 1.5);
+      if (!grown) c.setLineDash([px(2.2), px(2.6)]);
+      c.strokeRect(-9.5, -7.5, 19, 15);
+      c.setLineDash([]);
+      c.restore();
+    }
+  }
+
+  // 4. Memorial trees (S.trees) on mounds & cemeteries
+  for (const tr of W0.trees || []) {
+    const age = Math.max(1, (W0.tick - (tr.t || 0)) / 360);
+    const rad = 2.6 + 3.2 * Math.min(1, age / 45);
+    c.save();
+    c.translate(tr.x, tr.y);
+    c.fillStyle = winter ? (C.dark ? '#82949c' : '#96a8b0') : autumn ? (C.dark ? '#d89634' : '#cf8422') : (C.dark ? '#4c9442' : '#408236');
+    c.beginPath(); c.arc(0, 0, rad, 0, 7); c.fill();
+    c.strokeStyle = C.dark ? 'rgba(240,224,180,.55)' : 'rgba(42,64,30,.55)';
+    c.lineWidth = px(1.0); c.stroke();
+    c.fillStyle = C.dark ? '#6e5232' : '#5e4224';
+    c.beginPath(); c.arc(0, 0, Math.max(0.9, rad * 0.25), 0, 7); c.fill();
+    c.restore();
+  }
+}
+
+/* ---------- Village Cards: «Посадки» from SIM.plantingsView(S, g) ---------- */
+function vhPlantings(gid) {
+  const g = S._g.get(gid);
+  if (!g || typeof SIM.plantingsView !== 'function') return '';
+  const pv = SIM.plantingsView(S, g);
+  if (!pv) return '';
+  const cop = pv.coppice || [], orch = pv.orchards || [], hdg = pv.hedges || 0;
+  if (!cop.length && !orch.length && !hdg) return '';
+  const parts = [];
+  if (cop.length) {
+    const lastCut = cop.reduce((m, k) => Math.max(m, k.cut || 0), 0);
+    const ready = cop.filter(k => (k.stock || 0) >= 24).length;
+    const plU = n => n % 10 === 1 && n % 100 !== 11 ? 'участок' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 'участка' : 'участков';
+    parts.push(`<p><b>Порослевая роща:</b> ${cop.length} ${plU(cop.length)} за плетнём${ready ? ` (готовы к рубке ${ready})` : ''}; последний раз рубили в г.${Math.floor(lastCut / 360)}.</p>`);
+  }
+  if (orch.length) {
+    const list = orch.slice(0, 6).map(o => `${esc(o.owner || 'двор')} (${o.bears ? 'плодоносит' : 'молодой'}, с г.${Math.floor(o.planted / 360)})`);
+    parts.push(`<p><b>Сады:</b> ${orch.length} — ${list.join('; ')}${orch.length > 6 ? ` и ещё ${orch.length - 6}` : ''}.</p>`);
+  }
+  if (hdg) {
+    const grown = (g.fields || []).filter(f => f.hedge && (S.tick - f.hedge) > HEDGE_GROWN_TICKS).length;
+    parts.push(`<p><b>Живые изгороди:</b> у ${hdg} ${hdg === 1 ? 'поля' : 'полей'}${grown ? ` (выросли у ${grown})` : ' (ещё молодые)'}.</p>`);
+  }
+  return `<h4>${uiIcon('orchard', 'card-ico')}Посадки</h4><div class="vh-plantings">${parts.join('')}</div>`;
+}
+
+function portraitPlantingsLine(g) {
+  if (!g || typeof SIM.plantingsView !== 'function') return '';
+  const pv = SIM.plantingsView(S, g);
+  if (!pv) return '';
+  const bits = [];
+  if ((pv.coppice || []).length) bits.push(`роща ${pv.coppice.length} уч.`);
+  if ((pv.orchards || []).length) {
+    const bear = pv.orchards.filter(o => o.bears).length;
+    bits.push(`садов ${pv.orchards.length}${bear ? ` (${bear} плодоносят)` : ''}`);
+  }
+  if (pv.hedges) bits.push(`изгороди у ${pv.hedges} полей`);
+  return bits.length ? `Посадки: ${esc(bits.join(', '))}.` : '';
+}
 /* ---------- river of history ---------- */
 let socHit = [];
 function socDraw(W0, box, c, rcm) {
@@ -18073,6 +18393,7 @@ function portraits(force) {
       g.coin ? (() => { const db = mem.filter(m => m.debt), bd = db.filter(m => m.bond), lend = mem.filter(m => m.loans).sort((a, b) => (b.loans || 0) - (a.loans || 0))[0], fb = f && f.usury === 'ban'; return `Деньги: в ходу монета${fb ? ', вера запрещает проценты' : ''} · должников ${db.length}${bd.length ? `, в кабале ${bd.length}` : ''}${lend ? ` · крупнейший заимодавец ${esc(lend.name)}` : ''}.`; })() : 'Денег нет: меняются товар на товар, богатство гниёт.',
       `Основана ${age ? `${yrsTxt(age)} назад` : 'в этом году'} основателем ${esc(g.founder)}; живёт ${g.members.length} чел. в ${g.houses.length} домах.`,
       typeof portraitFortsLine === 'function' ? portraitFortsLine(g) : '',
+      typeof portraitPlantingsLine === 'function' ? portraitPlantingsLine(g) : '',
       typeof portraitWaysLine === 'function' ? portraitWaysLine(g) : '',
       `<span class="vstat">${[['entropy', Math.min(1, g.entropy / 1.6)], ['legit', g.legit], ['take', g.take], ['norm', g.norm], ['room', g.room === undefined ? 1 : g.room], ['bureau', g.bureau || 0]].map(([k, v]) => `<span title="${esc(SIM.VILLAGE[k].about + ' Влияет: ' + SIM.VILLAGE[k].affects)}">${SIM.VILLAGE[k].name}: ${esc(SIM.word(k, v, null, true))}</span>`).join('')}</span>`
     ].filter(Boolean);
@@ -18606,7 +18927,7 @@ function villageHistoryHtml(gid) {
   if (!h) return '<p class="empty">Этой деревни больше нет.</p>';
   return `<h3>Как «${esc(h.name)}» стала такой</h3>
     <p class="role">Основана в г.${vhYear(h.founded)}${h.founder ? `, основатель ${esc(h.founder)}` : ''}. Сейчас: ${esc((h.rtype || '').toLowerCase())}.</p>
-    ${vhPath(h)}${vhCulture(gid)}${typeof vhForts === 'function' ? vhForts(gid) : ''}${typeof vhWays === 'function' ? vhWays(gid) : ''}${vhMyths(h)}${vhMemory(h)}${vhLand(h)}${vhPower(h)}
+    ${vhPath(h)}${vhCulture(gid)}${typeof vhForts === 'function' ? vhForts(gid) : ''}${typeof vhPlantings === 'function' ? vhPlantings(gid) : ''}${typeof vhWays === 'function' ? vhWays(gid) : ''}${vhMyths(h)}${vhMemory(h)}${vhLand(h)}${vhPower(h)}
     <details class="vh-more"><summary>По десятилетиям</summary>${vhTable(h)}</details>
     <h4>Поворотные события</h4>${vhTurns(h)}`;
 }
@@ -19645,7 +19966,8 @@ function rebuildStatic(W0, now) {
 
   // Living forest (Л1 stages: stumps=2, scrub=3, young=4, mature=5) + seasonal palette + berry groves
   const season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0;
-  const tk = `${Math.floor(W0.tick / 120)}|${season}|${C.dark}|${W0.navV || 0}`;
+  const coppiceCells = typeof coppiceCellSet === 'function' ? coppiceCellSet(W0) : null;
+  const tk = `${Math.floor(W0.tick / 120)}|${season}|${C.dark}|${W0.navV || 0}|${coppiceCells ? coppiceCells.size : 0}`;
   if (tk !== V3.treeKey) {
     V3.treeKey = tk;
     let ti = 0, trI = 0, bi0 = 0, st0 = 0;
@@ -19669,6 +19991,7 @@ function rebuildStatic(W0, now) {
         : [0x53843e, 0x629246, 0x4b7838];
     const hasForest = Array.isArray(W0.forest) && W0.forest.length === 2500;
     for (let c = 0; c < 2500; c++) {
+      if (coppiceCells && coppiceCells.has(c)) continue;
       const stage = hasForest ? W0.forest[c] : (W0.ter[c] === 'f' ? (W0.wood[c] > 0 ? 5 : 2) : 0);
       if (stage < 2) continue;
       if (stage === 2) {
@@ -19780,6 +20103,7 @@ function rebuildStatic(W0, now) {
     for (const hh of r.houses) renderBuilding3D(kit, { ...hh, ruined: true }, null, W0, { fill: P.rubble, roofC: P.rot });
   }
   buildPalisades3D(kit, W0, P);
+  if (typeof buildPlantings3D === 'function') buildPlantings3D(kit, W0, season, P);
   kit.commit();
   V3.brewSmokes = kit.smokes;
 
