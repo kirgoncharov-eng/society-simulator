@@ -3708,7 +3708,7 @@ function jobs(S, g, chooseSite = true) {
     else if (!lean0 && open && (site = herdSite(S, g, season)) && beginSite(S, g, site)) {}
     else if (!lean0 && (site = craftSite(S, g, industry, n, window)) && beginSite(S, g, site)) {}
     else if (window >= granary.window && needGR && g.wood >= granary.wood && (site = placeBy(S, g, 'granary'))) beginSite(S, g, site);
-    else if (window >= workshop.window && needWS && g.wood >= workshop.wood && g.stone >= workshop.stone && (site = placeBy(S, g, 'workshop'))) beginSite(S, g, site);
+    else if (!lean0 && window >= workshop.window && needWS && g.wood >= workshop.wood && g.stone >= workshop.stone && (site = placeBy(S, g, 'workshop'))) beginSite(S, g, site);
     // Б3б: a water mill where the grain is plenty, a tavern where roads meet
     // Б6: a watchtower, a rampart, a hillfort, a lord's castle
     else if (buildingSeason !== 'frozen' && (site = fortSite(S, g, threat)) && beginSite(S, g, site)) {}
@@ -3743,7 +3743,8 @@ function jobs(S, g, chooseSite = true) {
   const canBuild = g.site && buildAllowed(S, g, g.site, buildingSeason) &&
     (!harvesting || urgentBuild(S, g, g.site)) &&
     (!lean || wellCrew || siteKind === 'field' || siteKind === 'clear' || (siteKind === 'house' && houseCount < wantH * 0.67));
-  const crew = siteKind === 'workshop' && n >= 8 ? 3 : 1;
+  const workshopCrew = siteKind === 'workshop';
+  const crew = workshopCrew ? (n >= 8 ? 3 : 2) : 1;
   const quota = {
     build: canBuild ? Math.max(crew, Math.round(n * 0.2)) : 0,
     wood: fuelCrew + timberCrew,
@@ -3761,6 +3762,7 @@ function jobs(S, g, chooseSite = true) {
   // A well can repay its crew by freeing water carriers. Keep its crew on the job in a lean village.
   const priorities = harvesting ? ['water', 'guard', 'build', 'herd', 'farm', 'fish', 'pray', 'craft', 'stone', 'wood']
     : wellCrew ? ['water', 'guard', 'build', 'pray', 'herd', 'fish', 'craft', 'stone', 'farm', 'wood']
+    : workshopCrew ? ['water', 'guard', 'herd', 'build', 'pray', 'fish', 'farm', 'craft', 'stone', 'wood']
     : season === 3 ? ['water', 'pray', 'guard', 'herd', 'fish', 'build', 'farm', 'craft', 'stone', 'wood']
     : ['water', 'pray', 'guard', 'herd', 'fish', 'hay', 'craft', 'build', 'stone', 'farm', 'wood'];
   if (wellCrew && quota.hay) priorities.splice(priorities.indexOf('farm'), 0, 'hay');
@@ -10200,10 +10202,12 @@ function produce(S, fishing) {
         }
       } else if (m.job === 'build') {
         const site = g.site;
+        const countBuild = harvest && site && site.kind !== 'field' && site.kind !== 'clear';
+        const ordinary = countBuild && !urgentBuild(S, g, site);
         worked = !!site && workSite(S, g, m, e * syn, buildingSeason);
-        if (worked && harvest && site.kind !== 'field' && site.kind !== 'clear') {
+        if (worked && countBuild) {
           harvest.buildDays++;
-          if (!urgentBuild(S, g, site)) harvest.ordinaryBuildDays++;
+          if (ordinary) harvest.ordinaryBuildDays++;
         }
       } else if (m.job === 'stone') {
         const c = g.stoneCell;

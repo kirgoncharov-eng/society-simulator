@@ -308,10 +308,12 @@ function produce(S, fishing) {
         }
       } else if (m.job === 'build') {
         const site = g.site;
+        const countBuild = harvest && site && site.kind !== 'field' && site.kind !== 'clear';
+        const ordinary = countBuild && !urgentBuild(S, g, site);
         worked = !!site && workSite(S, g, m, e * syn, buildingSeason);
-        if (worked && harvest && site.kind !== 'field' && site.kind !== 'clear') {
+        if (worked && countBuild) {
           harvest.buildDays++;
-          if (!urgentBuild(S, g, site)) harvest.ordinaryBuildDays++;
+          if (ordinary) harvest.ordinaryBuildDays++;
         }
       } else if (m.job === 'stone') {
         const c = g.stoneCell;
