@@ -284,7 +284,7 @@ function init3D() {
   V3.springM = mk(new T.CylinderGeometry(7, 7, 0.8, 16), lam(0x5aa8dc), 20, false, true);
   V3.hull = mk(new T.BoxGeometry(26, 5, 10), lam(0x7a5530), 80, true, false);
   V3.sail = mk(new T.BoxGeometry(1, 18, 12), lam(0xf4efe4), 80, true, false);
-  V3.goat = mk(new T.BoxGeometry(3.4, 2.6, 2), lam(0xf2efe6), 400, true, false);
+  V3.goat = mk(new T.BoxGeometry(3.4, 2.6, 2), lam(0xffffff), 400, true, false);
   V3.garden = mk(new T.BoxGeometry(8, 0.8, 6), lam(0x7fae5a), 900, false, true);
   V3.wreckWood = mk(new T.BoxGeometry(14, 2.4, 3.6), lam(0x946641), 3, true, true);
   V3.deer = mk(new T.BoxGeometry(2.8, 3, 6.5), lam(0x9a6a3e), 80, true, false);
@@ -320,7 +320,7 @@ function init3D() {
   V3.scene.add(V3.rainLines);
 
   V3.dummy = new T.Object3D(); V3.col = new T.Color();
-  for (const m of [V3.trees, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.flags, V3.crops]) {
+  for (const m of [V3.trees, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.flags, V3.crops, V3.goat]) {
     m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
   }
   V3.atmoKey = '';
@@ -631,6 +631,7 @@ function rebuildStatic(W0, now) {
   }
   buildPalisades3D(kit, W0, P);
   if (typeof buildPlantings3D === 'function') buildPlantings3D(kit, W0, season, P);
+  if (typeof buildLivestock3D === 'function') buildLivestock3D(kit, W0, season, P);
   if (typeof buildSketes3D === 'function') buildSketes3D(kit, W0, P);
   kit.commit();
   V3.brewSmokes = kit.smokes;
@@ -864,7 +865,8 @@ function render3D(now) {
       if (!p.beached) setInst(V3.sail, sl++, p.x, afloat + 12, p.y, p.fade, -p.a);
     }
     for (const b of fishBoats(W0, now)) { if (hb >= 80) break; setInst(V3.hull, hb++, b.x, -2 + (reduce ? 0 : Math.sin(now / 600 + b.x) * 0.5), b.y, 0.6, -b.a + 1.57); }
-    { let gi = 0, gd = 0; for (const g of W0.groups) { if (g.goats && g.pasture) { const k = Math.min(g.goats, 24); for (let i = 0; i < k && gi < 400; i++) { const a = i * 2.4 + g.id, r = 6 + (i * 7) % 22, gx = g.pasture.x + Math.cos(a + now / 9000) * r, gz = g.pasture.y + Math.sin(a + now / 9000) * r * 0.7; setInst(V3.goat, gi++, gx, gh(gx, gz) + 1.8, gz, 1, a); } } if (g.home) { const P = g.plan; for (const h of g.houses) { if (h.ruined || gd >= 900) continue; let ox = 0, oz = 7; if (P) { const side = Math.sign((h.x - g.home.x) * -P.uy + (h.y - g.home.y) * P.ux) || 1; ox = -P.uy * side * 9; oz = P.ux * side * 9; } setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.5, h.y + oz); } } } V3.goat.count = gi; V3.goat.visible = gi > 0; V3.garden.count = gd; V3.garden.visible = gd > 0; if (gi > 0) V3.goat.instanceMatrix.needsUpdate = true; if (gd > 0) V3.garden.instanceMatrix.needsUpdate = true; }
+    if (typeof updateHerds3D === 'function') updateHerds3D(W0, now, SIM.seasonOf(W0.tick, W0.climate));
+    { let gd = 0; for (const g of W0.groups) { if (g.home) { const P = g.plan; for (const h of g.houses) { if (h.ruined || gd >= 900) continue; let ox = 0, oz = 7; if (P) { const side = Math.sign((h.x - g.home.x) * -P.uy + (h.y - g.home.y) * P.ux) || 1; ox = -P.uy * side * 9; oz = P.ux * side * 9; } setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.5, h.y + oz); } } } V3.garden.count = gd; V3.garden.visible = gd > 0; if (gd > 0) V3.garden.instanceMatrix.needsUpdate = true; }
     V3.hull.count = hb; V3.hull.visible = hb > 0; V3.sail.count = sl; V3.sail.visible = sl > 0; if (hb > 0) V3.hull.instanceMatrix.needsUpdate = true; if (sl > 0) V3.sail.instanceMatrix.needsUpdate = true; }
   const landing = firstLanding(W0);
   let wreckCount = 0;

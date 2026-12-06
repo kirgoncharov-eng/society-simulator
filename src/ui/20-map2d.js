@@ -48,7 +48,7 @@ const BOND_STYLE = {
   mentor: { col: '#a894d8', label: 'наставник', w: 1.5, dash: [4, 3] },
   pupil: { col: '#a894d8', label: 'ученик', w: 1.5, dash: [4, 3] }
 };
-const GOOD_RU = { food: 'зерно', wood: 'лес', stone: 'камень', tools: 'орудия', iron: 'железо', ironTools: 'железные орудия', salt: 'соль', pots: 'горшки' };
+const GOOD_RU = { food: 'зерно', wood: 'лес', stone: 'камень', tools: 'орудия', iron: 'железо', ironTools: 'железные орудия', salt: 'соль', pots: 'горшки', hay: 'сено' };
 // deterministic subtle organic warp for grid boundary vertices — shared by adjacent cells so borders stay watertight
 function warpGridPt(vx, vy) {
   if (vx <= 0 || vx >= 1000 || vy <= 0 || vy >= 1000) return [vx, vy];
@@ -244,12 +244,13 @@ function fishBoats(W0, now) {
   }
   return out;
 }
-function drawLife(c, W0, now) {
+function drawLife(c, W0, now, px = v => v) {
   // gardens behind houses
   c.fillStyle = C.dark ? 'rgba(90,140,70,.55)' : 'rgba(120,170,90,.6)';
   for (const g of W0.groups) { if (!g.home) continue; const P = g.plan; for (const h of g.houses) { if (h.ruined) continue; let ox = 0, oy = 7; if (P) { const side = Math.sign((h.x - g.home.x) * -P.uy + (h.y - g.home.y) * P.ux) || 1; ox = -P.uy * side * 9; oy = P.ux * side * 9; } c.fillRect(h.x + ox - 4, h.y + oy - 3, 8, 6); } }
-  // goats
-  for (const g of W0.groups) { if (!g.goats || !g.pasture) continue; const k = Math.min(g.goats, 24); for (let i = 0; i < k; i++) { const a = i * 2.4 + g.id, r = 6 + (i * 7) % 22, gx = g.pasture.x + Math.cos(a + now / 9000) * r, gy = g.pasture.y + Math.sin(a + now / 9000) * r * 0.7; c.fillStyle = C.dark ? '#e8e4da' : '#f7f5ef'; c.beginPath(); c.ellipse(gx, gy, 3.2, 2.2, a, 0, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 0.6; c.stroke(); } }
+  // Package 5: meadows, haystacks, summer pasture vs autumn forest pig foraging & clustered herds
+  if (typeof drawLivestock2D === 'function') drawLivestock2D(c, W0, now, px);
+  else for (const g of W0.groups) { if (!g.goats || !g.pasture) continue; const k = Math.min(g.goats, 24); for (let i = 0; i < k; i++) { const a = i * 2.4 + g.id, r = 6 + (i * 7) % 22, gx = g.pasture.x + Math.cos(a + now / 9000) * r, gy = g.pasture.y + Math.sin(a + now / 9000) * r * 0.7; c.fillStyle = C.dark ? '#e8e4da' : '#f7f5ef'; c.beginPath(); c.ellipse(gx, gy, 3.2, 2.2, a, 0, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 0.6; c.stroke(); } }
   // fishing boats at sea
   for (const b of fishBoats(W0, now)) { c.save(); c.translate(b.x, b.y); c.rotate(b.a); c.fillStyle = C.dark ? '#a07a50' : '#7a5530'; c.beginPath(); c.moveTo(-9, -3); c.lineTo(7, -3); c.lineTo(11, 0); c.lineTo(7, 3); c.lineTo(-9, 3); c.closePath(); c.fill(); c.restore(); }
 }
@@ -463,7 +464,7 @@ function draw(now) {
     ctx.fillRect(0, 0, 1000, 1000);
   }
   const wheat = winter ? (C.dark ? '#4a3d2c' : '#c9b392') : season === 1 ? (C.dark ? '#3e5a2c' : '#b9d28b') : (C.dark ? '#8a7434' : '#ddbb5c');
-  drawWater(ctx, S); drawNet(ctx, S, 1, true); drawBoats(ctx, S); drawLife(ctx, S, now);
+  drawWater(ctx, S); drawNet(ctx, S, 1, true); drawBoats(ctx, S); drawLife(ctx, S, now, px);
   for (const r of S.ruins || []) {
     const fade = Math.max(.15, 1 - (S.tick - r.t) / (360 * 40));
     ctx.globalAlpha = .65 * fade;

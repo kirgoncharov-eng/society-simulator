@@ -1,5 +1,5 @@
 /* ---------- panels ---------- */
-const BUILD_LABEL = { house: 'дом', rebuild: 'перестройка дома', mend: 'починка дома', extend: 'прируб к дому', yardOut: 'постройка во дворе', store: 'клеть', barn: 'хлев', fence: 'плетень', brew: 'пивоварня', workshop: 'мастерская', granary: 'амбар', shrine: 'святилище', well: 'колодец', bridge: 'мост', palisade: 'участок частокола', repair: 'починка дома', fboat: 'лодка', field: 'поле', tower: 'дозорная вышка', rampart: 'вал и ров', hillfort: 'городище', castle: 'деревянный замок на насыпи', temple: 'храм', priesthouse: 'дом жреца', chapel: 'часовня у тропы', hostel: 'приют для паломников', cloister: 'монастырь', inn: 'постоялый двор', pit: 'яма для пленных', smithy: 'кузня', kiln: 'гончарная печь', bloomery: 'сыродутный горн', saltern: 'солеварня', tavern: 'корчма', bath: 'баня', thing: 'место схода', mill: 'водяная мельница' };
+const BUILD_LABEL = { house: 'дом', rebuild: 'перестройка дома', mend: 'починка дома', extend: 'прируб к дому', yardOut: 'постройка во дворе', store: 'клеть', barn: 'хлев', fence: 'плетень', brew: 'пивоварня', workshop: 'мастерская', granary: 'амбар', shrine: 'святилище', well: 'колодец', bridge: 'мост', palisade: 'участок частокола', repair: 'починка дома', fboat: 'лодка', field: 'поле', tower: 'дозорная вышка', rampart: 'вал и ров', hillfort: 'городище', castle: 'деревянный замок на насыпи', temple: 'храм', priesthouse: 'дом жреца', chapel: 'часовня у тропы', hostel: 'приют для паломников', cloister: 'монастырь', inn: 'постоялый двор', pit: 'яма для пленных', smithy: 'кузня', kiln: 'гончарная печь', bloomery: 'сыродутный горн', saltern: 'солеварня', tavern: 'корчма', bath: 'баня', thing: 'место схода', mill: 'водяная мельница', haybarn: 'сенник', shepherdHut: 'пастушья заимка' };
 const siteLabel = st => !st ? 'площадка' : st.kind === 'yardOut' ? (BUILD_LABEL[st.part] || 'постройка во дворе') : st.kind === 'house' && st.hk && SIM.HOUSE_KIND?.[st.hk] ? SIM.HOUSE_KIND[st.hk].word : (BUILD_LABEL[st.kind] || 'площадка');
 const BUILD_PHASE_LABEL = { ground: 'готовят площадку', clear: 'разбирают старое', dig: 'копают', bank: 'насыпают вал', motte: 'насыпают курган', bailey: 'ставят двор и частокол', tower: 'ставят башню', cells: 'ставят ограду и кельи', church: 'возводят церковь', supply: 'подвозят материалы', frame: 'собирают каркас', roof: 'кроют крышу', supports: 'ставят опоры', posts: 'ставят колья', deck: 'кладут настил', lining: 'укрепляют стенки', finish: 'заканчивают работу' };
 function spark(id, arr) {
@@ -15,7 +15,7 @@ function spark(id, arr) {
   x.strokeStyle = C.slate; x.lineWidth = 1.5 * dpr; x.stroke();
   x.lineTo(c.width, c.height); x.lineTo(0, c.height); x.closePath(); x.fillStyle = rgba(C.slate, .12); x.fill();
 }
-const QF = { food: ['мера еды', 'меры еды', 'мер еды'], wood: ['бревно', 'бревна', 'брёвен'], stone: ['глыба камня', 'глыбы камня', 'глыб камня'], tools: ['орудие', 'орудия', 'орудий'], iron: ['крица железа', 'крицы железа', 'криц железа'], ironTools: ['железное орудие', 'железных орудия', 'железных орудий'], salt: ['мера соли', 'меры соли', 'мер соли'], pots: ['горшок', 'горшка', 'горшков'] };
+const QF = { food: ['мера еды', 'меры еды', 'мер еды'], wood: ['бревно', 'бревна', 'брёвен'], stone: ['глыба камня', 'глыбы камня', 'глыб камня'], tools: ['орудие', 'орудия', 'орудий'], iron: ['крица железа', 'крицы железа', 'криц железа'], ironTools: ['железное орудие', 'железных орудия', 'железных орудий'], salt: ['мера соли', 'меры соли', 'мер соли'], pots: ['горшок', 'горшка', 'горшков'], hay: ['мера сена', 'меры сена', 'мер сена'] };
 const goodsTxt = (q, k) => { const n = Math.max(1, Math.round(q)), f = QF[k] || ['мера добра', 'меры добра', 'мер добра']; return `${n} ${n % 10 === 1 && n % 100 !== 11 ? f[0] : (n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14)) ? f[1] : f[2]}`; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pct = v => Math.round(v * 100);
@@ -181,7 +181,7 @@ function bondsTxt(a) {
 function dailyPlanText(a) {
   const plan = (dayWatch || effectiveMode === 'days') && hasDailyView() && dailyRoutes.get(a.id);
   if (!plan) return '';
-  const label = { relocation: 'переселяется', caravan: 'едет с караваном', escape: 'уходит от родных мест', rite: 'идёт на обряд', delivery: 'несёт груз на склад' };
+  const label = { relocation: 'переселяется', caravan: 'едет с караваном', escape: 'уходит от родных мест', rite: 'идёт на обряд', delivery: 'несёт груз на склад', hay: 'на сенокосе' };
   const task = plan.blocked ? 'ждёт прохода' : label[plan.kind] || JOB[plan.kind];
   return task ? `<p class="rel">Сегодня ${task}.${plan.commuteMinutes ? ` Дорога туда и обратно — ${plan.commuteMinutes} мин.` : ''}</p>` : '';
 }
