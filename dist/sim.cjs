@@ -5922,7 +5922,8 @@ function yardSite(S, g, urgent, season) {
   // run into a neighbour or the water is not built; a house that cannot grow is rebuilt as large as the yard allows
   const taken = fpTaken(S);
   if (st.kind === 'rebuild') {
-    const kinds = [st.hk, ...['house', 'hut'].filter(k => HOUSE_KIND[k].fp[1] * HOUSE_KIND[k].fp[0] < HOUSE_KIND[st.hk].fp[1] * HOUSE_KIND[st.hk].fp[0])];
+    // only an old house that must come down is rebuilt smaller; a hall that does not fit is simply not built
+    const kinds = [st.hk, ...(st.urgent ? ['house', 'hut'].filter(k => HOUSE_KIND[k].fp[1] * HOUSE_KIND[k].fp[0] < HOUSE_KIND[st.hk].fp[1] * HOUSE_KIND[st.hk].fp[0]) : [])];
     for (const hk of kinds) {
       const p = rebuildPlace(h, hk);
       for (const at of [p, h]) {
