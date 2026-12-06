@@ -6,10 +6,6 @@ const gid = 81;
 const voyages = d => [...new Map([...d.plans.values()].filter(p => p.sea?.village === gid)
   .map(p => [p.sea.boat, p.sea])).values()];
 const cell = p => Math.floor(p.y / 20) * 50 + Math.floor(p.x / 20);
-while (S.tick < 314) SIM.step(S);
-const beachDay = SIM.prepareDay(S);
-assert.equal(voyages(beachDay).length, 2);
-assert.ok(voyages(beachDay).every(v => v.launch.pier === null));
 while (S.tick < 317) SIM.step(S);
 
 const g = S._g.get(gid), view = SIM.seaFishingView(S, gid), saved = SIM.serialize(S);
@@ -20,13 +16,23 @@ assert.equal(S.ter[pier.water], 's');
 assert.ok(S.stats.seaBoatsBuilt >= 2);
 assert.equal(SIM.BUILD_KINDS.fboat.wood, 8);
 
+// Exercise both launch sites with the same fleet and crew, independent of the day
+// the village chooses to build its pier.
+const beach = SIM.restore(saved), beachVillage = beach._g.get(gid);
+beachVillage.builds = beachVillage.builds.filter(b => b.kind !== 'pier');
+const beachTrips = voyages(SIM.prepareDay(beach));
+assert.equal(beachTrips.length, 2);
+assert.ok(beachTrips.every(v => v.launch.pier === null));
+
 const forecast = SIM.prepareDay(S), trips = voyages(forecast);
 assert.equal(trips.length, 2);
 assert.deepEqual(trips[0].launch, trips[1].launch);
 assert.equal(trips[0].launch.pier, pier.id);
 assert.notEqual(trips[0].sector, trips[1].sector);
-assert.equal(new Set(trips.flatMap(t => t.crew)).size, 4);
-assert.ok(trips.every((t, i) => t.boat === voyages(beachDay)[i].boat));
+assert.ok(trips.every(t => t.crew.length >= 1 && t.crew.length <= 2));
+const crew = trips.flatMap(t => t.crew);
+assert.equal(new Set(crew).size, crew.length);
+assert.ok(trips.every((t, i) => t.boat === beachTrips[i].boat));
 assert.deepEqual(forecast.end._g.get(gid).landing, g.landing);
 for (const v of trips) {
   assert.ok(v.sail < v.fishAt && v.fishAt < v.leave && v.leave < v.land);

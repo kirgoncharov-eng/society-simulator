@@ -77,11 +77,42 @@ flooded.tick = 100;
 flooded.riverSrc = 350;
 assert.ok(SIM.prepareDay(flooded).plans.get(far.id).blocked, 'A flooded downstream ford allowed passage');
 flooded.riverSrc = 555;
-assert.ok(!SIM.prepareDay(flooded).plans.get(far.id).blocked, 'The shallow upstream ford was closed during the flood');
+assert.ok(SIM.prepareDay(flooded).plans.get(far.id).blocked, 'A shallow ford opened during flood season');
+flooded.bridge = { [20 * 50 + riverX]: 1 };
+assert.ok(!SIM.prepareDay(flooded).plans.get(far.id).blocked, 'The bridge was closed by the flood');
+
+// Use an errand that still happens in winter to exercise transitions at both banks.
+for (const [climate, days] of [['temperate', [14, 40, 73]], ['north', [355, 49, 99]]]) {
+  const firm = days[1];
+  for (const day of days) {
+    const ice = copy(winter);
+    ice.climate = climate;
+    ice.tick = day - 1;
+    ice._a.get(far.id).rite = { x: 610, y: 410, until: day + 5 };
+    assert.equal(SIM.prepareDay(ice).plans.get(far.id).blocked, day !== firm,
+      `${climate}, day ${day}: only firm ice at a ford offers a crossing`);
+    ice.ford = {};
+    assert.ok(SIM.prepareDay(ice).plans.get(far.id).blocked, 'Ice away from a marked crossing opened');
+    ice.bridge = { [20 * 50 + riverX]: 1 };
+    assert.ok(!SIM.prepareDay(ice).plans.get(far.id).blocked, 'The bridge was closed by ice');
+  }
+}
 
 const bridged = copy(closed);
 bridged.bridge = { [20 * 50 + riverX]: 1 };
 assert.ok(SIM.prepareDay(bridged).plans.get(far.id).commuteMinutes < crossing.commuteMinutes);
+
+// An ordinary crew starts harvesting on day 300 even when its village reckons later.
+const harvest = copy(winter);
+harvest.tick = 299;
+harvest.bridge = { [20 * 50 + riverX]: 1 };
+const harvestVillage = harvest._g.get(village.id);
+harvestVillage.site = { kind: 'workshop', ...harvestVillage.home, need: 17, prog: 0 };
+for (const id of harvestVillage.members) harvest._a.get(id).job = 'build';
+const harvestDay = SIM.prepareDay(harvest);
+assert.ok(harvestVillage.members.some(id => harvestDay.plans.get(id)?.kind === 'farm'));
+assert.ok(harvestVillage.members.every(id => harvestDay.plans.get(id)?.kind !== 'build'));
+assert.equal(harvestDay.end._g.get(village.id).site?.prog, 0);
 
 const noon = copy(winter);
 SIM.advanceMinutes(noon, 14 * 60 + 37);

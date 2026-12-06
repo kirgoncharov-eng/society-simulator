@@ -24,21 +24,23 @@ function passCost(S, c) {
   if (t === 's') return 0;
   if (t === 'w') {
     if (S.bridge[c]) return 0.9;
-    if (S.ford[c]) {
-      if (S.frozen) return 5;
-      if (!fordFlood(S)) return 6;
-      const upstream = ((c / N | 0) + 0.5) * CS - S.riverSrc <= 115;
-      const shallow = S.ter[c - 1] !== 'w' && S.ter[c + 1] !== 'w';
-      return upstream && shallow ? 18 : 0;
-    }
-    return S.frozen ? 13 : 0;
+    const passage = S.riverPassage || riverPassage(S.tick, S.climate, S.frozen);
+    if (!S.ford[c] || passage === 'thinIce' || passage === 'flood') return 0;
+    return passage === 'ice' ? 8 : 9;
   }
   let k = t === 'h' ? 3 : t === 'f' ? 1.8 : t === 'b' ? 1.2 : t === 'm' ? 1.65 : 1;
   const r = S.trailGuides[c]?.[2] || 0;
   k *= 1 - r;
   return k;
 }
-function fordFlood(S) { const day = S.tick % 360; return day >= 90 && day < 150; }
+function riverPassage(tick, climate, frozen) {
+  const day = tick % 360;
+  if (frozen) {
+    const thin = climate === 'north' ? day >= 352 || day < 4 || day >= 94 : day < 20 || day >= 70;
+    return thin ? 'thinIce' : 'ice';
+  }
+  return day >= 90 && day < 150 ? 'flood' : 'ford';
+}
 function navigationCosts(S) {
   if (S._costs && S._costsVersion === S.navV) return S._costs;
   const costs = S._costs || (S._costs = new Float64Array(N * N));
@@ -190,15 +192,24 @@ function blocked(S, x0, y0, x1, y1) {
   for (let i = 1; i <= n; i++) { const c = cellAt(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n), t = S.ter[c]; if (t === 'h' || t === 's' || (t === 'w' && !S.bridge[c])) return true; }
   return false;
 }
-function drown(S, a) {
+function drown(S, { a, crossing, loaded, atNight, activity, minute }) {
   if (!S._a.has(a.id)) return;
-  const g = a.group && S._g.get(a.group), ice = S.frozen, spring = seasonOf(S.tick, S.climate) === 1;
+  const g = a.group && S._g.get(a.group);
   if (g) g.drowned = (g.drowned || 0) + 1;
   S.stats.drowned = (S.stats.drowned || 0) + 1;
+  if (!S._beerDeaths?.has(a)) {
+    const deaths = S.stats.riverDeaths ||= {};
+    const key = [crossing, Number(loaded), Number(atNight), activity].join('/');
+    deaths[key] = (deaths[key] || 0) + 1;
+  }
   const first = !S.firstDrown, yr = Math.floor(S.tick / 360);
   if (first || (S.drownLog || 0) < yr - 3) {
     S.firstDrown = true; S.drownLog = yr;
-    log(S, 'drown', `${a.name}${g ? ` из «${g.name}»` : ''} тонет, переходя реку ${ice ? 'по тонкому льду' : 'вброд'}`, a.x, a.y, g ? g.hue : 200, { first, why: sent([ice ? 'зимой река замерзает, но у берегов лёд тонок' : spring ? 'весной река разливается, и брод становится опасным' : 'моста здесь нет, поэтому реку переходят вброд', `всего утонуло: ${S.stats.drowned}`, g && !g.bridgeAt ? 'деревня задумается о мосте, если люди будут часто ходить на тот берег' : '']), who: [a.id], gs: g ? [g.id] : [] });
+    const ice = crossing === 'ice' || crossing === 'thinIce';
+    const reason = ice ? 'лёд на переправе проломился' : crossing === 'flood' ? 'разлившаяся река сбила с ног' : 'на броде снесло течением';
+    log(S, 'drown', `${a.name}${g ? ` из «${g.name}»` : ''} тонет, переходя реку ${ice ? 'по льду' : 'вброд'}`, a.x, a.y, g ? g.hue : 200,
+      { first, minute, why: sent([reason, loaded ? 'тяжёлая ноша мешала выбраться' : '', g && !g.bridgeAt ? 'деревня задумается о мосте, если люди будут часто ходить на тот берег' : '']),
+        who: [a.id], gs: g ? [g.id] : [] });
   }
   removeAgent(S, a, 'drown');
 }
@@ -233,7 +244,7 @@ function bridgeSpot(S, g) {
     const here = g.home.x < x ? approaches[0] : approaches[1];
     if (!reach(S, g.home.x, g.home.y, here.x, here.y)) continue;
     const traffic = Math.min(S.wear[lo], S.wear[hi], 450) / 12;
-    const ford = ws.some(c => S.ford[c]) ? 42 : 0;
+    const ford = ws.some(c => S.ford[c]) ? 60 : 0;
     const v = -ws.length * 60 - d / 4 + (S.road[lo] + S.road[hi]) * 20 + ford + traffic;
     if (v > bv) { bv = v; best = { kind: 'bridge', cells: ws, approaches, ...here, angle: 0, footprint: { width: dist(...approaches), depth: K.fp[1] }, prog: 0, need: K.need + ws.length * K.spanWork, wood: K.wood + ws.length * K.spanWood }; }
   }

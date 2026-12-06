@@ -88,7 +88,7 @@ function positionOnRoute(route, distance, position) {
   position.y = points[i - 1].y + f * (points[i].y - points[i - 1].y);
 }
 
-function followRoute(S, a, route, distance, reverse, wear, fordRisk, loaded, purpose) {
+function followRoute(S, a, route, distance, reverse, wear, fordRisk, loaded, purpose, activity, depart, speed) {
   let traveled = distance, safe = true;
   const crossings = reverse ? route.backCrossings : route.crossings;
   for (const f of crossings) {
@@ -98,7 +98,11 @@ function followRoute(S, a, route, distance, reverse, wear, fordRisk, loaded, pur
     if (rnd(S) >= fordRisk * (loaded ? 3 : 1) * (a.age > 55 ? 1.5 : 1)) continue;
     traveled = f;
     positionOnRoute(route, reverse ? route.length - traveled : traveled, a);
-    (S._drown || (S._drown = [])).push(a);
+    const minute = depart + Math.ceil(f / speed);
+    const light = daylightHours(S.tick);
+    const crossing = S.riverPassage;
+    const atNight = minute < light.sunrise * 60 || minute >= light.sunset * 60;
+    (S._drown || (S._drown = [])).push({ a, crossing, loaded, atNight, activity, minute });
     safe = false;
     break;
   }
@@ -125,9 +129,10 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
   const route = walkingRoute(S, a, originX, originY, tx, ty);
   const start = Math.ceil(light.sunrise * 60 + a.id % 11 * 2) + (outing?.child?.minutes || 0);
   const finish = Math.floor(light.sunset * 60) - (outing?.child?.minutes || 0);
-  const laden = !!(a.haul || a.car), carryBack = !resting && !a.haul && RETURN_LOAD.has(a.job);
+  const laden = !!(a.haul || a.car);
+  const carryBack = !resting && !a.haul && (!!outing || RETURN_LOAD.has(a.job));
   const speed = outing?.child ? FISH_CHILD_SPEED : laden ? LOAD_SPEED : WALK_SPEED;
-  const backSpeed = outing?.child ? FISH_CHILD_SPEED : outing || carryBack ? LOAD_SPEED : WALK_SPEED;
+  const backSpeed = outing?.child ? FISH_CHILD_SPEED : carryBack ? LOAD_SPEED : WALK_SPEED;
   const outMinutes = route ? Math.ceil(route.length / speed) : 0;
   const backMinutes = route && shelter ? Math.ceil(route.length / backSpeed) : 0;
   const local = !!shelter;
@@ -148,8 +153,10 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
       positionOnRoute(route, distance, a);
       if (wear && distance) leaveTracks(S, a, route, distance, false, wear, purpose, 2);
     } else {
-      safe = followRoute(S, a, route, distance, false, wear, fordRisk, laden, purpose);
-      if (safe && local) followRoute(S, a, route, distance, true, wear, fordRisk, carryBack, purpose);
+      const activity = outing ? 'riverFish' : trip || (a.haul ? 'delivery' : a.job || 'wander');
+      const leave = outing ? Math.min(finish - backMinutes, start + outMinutes + 180) : finish - backMinutes;
+      safe = followRoute(S, a, route, distance, false, wear, fordRisk, laden, purpose, activity, start, speed);
+      if (safe && local) followRoute(S, a, route, distance, true, wear, fordRisk, carryBack, purpose, activity, leave, backSpeed);
     }
     if (safe && distance === route.length) {
       if (trip === 'relocation') delete a.relocation;
