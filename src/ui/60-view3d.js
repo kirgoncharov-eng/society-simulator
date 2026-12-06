@@ -179,31 +179,6 @@ function wheatGeo(T) {
   g.computeVertexNormals();
   return g;
 }
-function wellCanopyGeo(T) {
-  // Two slender wooden support posts + small gable shelter over stone well
-  const tris = [];
-  const addBox = (cx, cy, cz, w, h, d) => {
-    const x0 = cx - w / 2, x1 = cx + w / 2, y0 = cy - h / 2, y1 = cy + h / 2, z0 = cz - d / 2, z1 = cz + d / 2;
-    const q = (a, b, c, e) => tris.push(...a, ...b, ...c, ...a, ...c, ...e);
-    q([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]);
-    q([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]);
-    q([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]);
-    q([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]);
-    q([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]);
-  };
-  addBox(-3.2, 3.0, 0, 0.85, 6.0, 0.85);
-  addBox(3.2, 3.0, 0, 0.85, 6.0, 0.85);
-  addBox(0, 4.6, 0, 6.8, 0.5, 0.5);
-  const hx = 4.6, hz = 3.6, y0 = 5.6, y1 = 8.4;
-  const fl = [-hx, y0, hz], fr = [hx, y0, hz], bl = [-hx, y0, -hz], br = [hx, y0, -hz], tl = [-hx, y1, 0], tr = [hx, y1, 0];
-  const q = (a, b, c, e) => tris.push(...a, ...b, ...c, ...a, ...c, ...e);
-  q(fl, fr, tr, tl); q(br, bl, tl, tr);
-  tris.push(...bl, ...fl, ...tl, ...fr, ...br, ...tr);
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.BufferAttribute(new Float32Array(tris), 3));
-  g.computeVertexNormals();
-  return g;
-}
 function init3D() {
   const T = THREE;
   V3.scene = new T.Scene();
@@ -278,29 +253,11 @@ function init3D() {
   V3.stumps = mk(new T.CylinderGeometry(1.3, 1.65, 2.2, 6), lam(0x7c5a38), 2600, false, true);
   V3.hills = mk(new T.DodecahedronGeometry(4.6, 0), lam(0xffffff), 420, true, true);
 
-  // Houses & yards (Б1, Б3а) with subtle wood/thatch texture + soft shadows
+  // Package 0: Unified Building Model Kit (shared 5 materials + weathered/worn + instanced pools)
   const roofXGeo = gableRoofGeo(T, false, 0.08, 0.12);
   const roofZGeo = gableRoofGeo(T, true, 0.12, 0.06);
-  V3.houses = mk(new T.BoxGeometry(1, 1, 1), lam(0xffffff, { map: V3.wallTex }), 900, true, true);
-  V3.roofX = mk(roofXGeo, lam(0xffffff, { map: V3.roofTex }), 900, true, true);
-  V3.roofZ = mk(roofZGeo, lam(0xffffff, { map: V3.roofTex }), 500, true, true);
-  V3.hallRidge = mk(new T.BoxGeometry(1, 1, 1), lam(0xe6c160), 80, true, false);
-  V3.houseChim = mk(new T.BoxGeometry(1.5, 3.6, 1.5), lam(0x686058), 500, true, false);
-  V3.outWalls = mk(new T.BoxGeometry(1, 1, 1), lam(0xffffff, { map: V3.wallTex }), 900, true, true);
-  V3.outRoofs = mk(roofXGeo, lam(0xffffff, { map: V3.roofTex }), 900, true, true);
-  V3.brewChim = mk(new T.CylinderGeometry(1.0, 1.2, 8.2, 6), lam(0x524943), 240, true, false);
-  V3.barrels = mk(new T.CylinderGeometry(1.1, 1.15, 2.3, 8), lam(0xb87634), 480, true, false);
-  V3.fences = mk(new T.BoxGeometry(1, 1, 1), lam(0x886b45), 2400, true, true);
+  V3.kit = createBuildKit3D(T, V3.scene, V3.wallTex, V3.roofTex, roofXGeo, roofZGeo);
   V3.brewSmokes = [];
-
-  // Public buildings (Б0: workshop + roof + forge glow, granary + conical roof, shrine, multiple wells + canopy)
-  V3.big = mk(new T.BoxGeometry(18, 8.8, 13), lam(0xffffff, { map: V3.wallTex }), 80, true, true);
-  V3.bigRoof = mk(roofXGeo, lam(0xffffff, { map: V3.roofTex }), 80, true, true);
-  V3.chim = mk(new T.CylinderGeometry(1.6, 1.9, 10.5, 6), lam(0x5a5048), 80, true, false);
-  V3.forgeGlow = mk(new T.BoxGeometry(3.4, 2.8, 2.2), new T.MeshBasicMaterial({ color: 0xff9436 }), 80, false, false);
-  V3.silos = mk(new T.CylinderGeometry(5.2, 5.5, 10, 10), lam(0xffffff, { map: V3.wallTex }), 80, true, true);
-  V3.siloRoofs = mk(new T.ConeGeometry(6.6, 5.2, 10), lam(0xffffff, { map: V3.roofTex }), 80, true, true);
-  V3.spires = mk(new T.ConeGeometry(5.2, 22, 4), lam(0xffffff), 80, true, true);
 
   // Villagers, selection ring, transport & wildlife
   V3.bodies = mk(new T.CylinderGeometry(1.1, 1.75, 5.8, 7), lam(0xffffff), 700, true, false);
@@ -314,7 +271,6 @@ function init3D() {
   V3.carts = mk(new T.BoxGeometry(7, 4, 10), lam(0x8a5a2b), 80, true, false);
   V3.flags = mk(new T.ConeGeometry(4, 10, 3), lam(0xffffff), 20, true, false);
   V3.poles = mk(new T.CylinderGeometry(0.6, 0.6, 30, 4), lam(0x2a2a2a), 20, true, false);
-  V3.wallG = new T.Group(); V3.scene.add(V3.wallG);
 
   const logG = new T.CylinderGeometry(1, 1, 8, 6); logG.rotateZ(Math.PI / 2);
   V3.cargoW = mk(logG, lam(0x8a5a2b), 600);
@@ -322,14 +278,10 @@ function init3D() {
   V3.cargoF = mk(new T.SphereGeometry(2.5, 8, 6), lam(0xd9c38e), 600);
   V3.bridges = mk(new T.BoxGeometry(24, 2.2, 11), lam(0x8f6a40, { map: V3.wallTex }), 80, true, true);
   V3.rails = mk(new T.BoxGeometry(24, 2.5, 0.8), lam(0x6b4a2b), 160, true, false);
-  V3.sites = mk(new T.BoxGeometry(1, 1, 1), lam(0xffffff), 900, true, true);
   V3.crops = mk(wheatGeo(T), lam(0xffffff), 1800, false, true);
   V3.smoke = mk(new T.SphereGeometry(2.3, 7, 5), new T.MeshLambertMaterial({ color: 0xe6e4de, transparent: true, opacity: 0.44, depthWrite: false }), 360);
   V3.bucket = mk(new T.CylinderGeometry(1.6, 1.3, 2.6, 8), lam(0x3d86c6), 200);
   V3.springM = mk(new T.CylinderGeometry(7, 7, 0.8, 16), lam(0x5aa8dc), 20, false, true);
-  V3.wellM = mk(new T.CylinderGeometry(4.5, 4.7, 3.8, 12), lam(0xffffff), 120, true, true);
-  V3.wellW = mk(new T.CylinderGeometry(3.4, 3.4, 4.0, 12), lam(0x428cc4), 120);
-  V3.wellTops = mk(wellCanopyGeo(T), lam(0xffffff), 120, true, true);
   V3.hull = mk(new T.BoxGeometry(26, 5, 10), lam(0x7a5530), 80, true, false);
   V3.sail = mk(new T.BoxGeometry(1, 18, 12), lam(0xf4efe4), 80, true, false);
   V3.goat = mk(new T.BoxGeometry(3.4, 2.6, 2), lam(0xf2efe6), 400, true, false);
@@ -368,11 +320,7 @@ function init3D() {
   V3.scene.add(V3.rainLines);
 
   V3.dummy = new T.Object3D(); V3.col = new T.Color();
-  for (const m of [
-    V3.trees, V3.bushes, V3.hills, V3.houses, V3.roofX, V3.roofZ, V3.outWalls, V3.outRoofs,
-    V3.sites, V3.big, V3.bigRoof, V3.silos, V3.siloRoofs, V3.spires, V3.wellM, V3.wellTops,
-    V3.bodies, V3.heads, V3.flags, V3.crops
-  ]) {
+  for (const m of [V3.trees, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.flags, V3.crops]) {
     m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
   }
   V3.atmoKey = '';
@@ -520,15 +468,6 @@ function setInst(mesh, i, x, y, z, s = 1, ry = 0, sy) { const d = V3.dummy; d.po
 function setInst3(mesh, i, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
   const d = V3.dummy; d.position.set(x, y, z); d.rotation.set(rx, ry, rz); d.scale.set(sx, sy, sz); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix);
 }
-function publicBuildsOf(g) {
-  if (g.builds && g.builds.length) return g.builds;
-  const out = [];
-  if (g.workshop) out.push({ kind: 'workshop', ...g.workshop });
-  if (g.granary) out.push({ kind: 'granary', ...g.granary });
-  if (g.shrine) out.push({ kind: 'shrine', ...g.shrine });
-  if (g.well) out.push({ kind: 'well', ...g.well });
-  return out;
-}
 function rebuildStatic(W0, now) {
   if (V3.seed !== W0.seed) {
     V3.seed = W0.seed; V3.heights = buildHeights(W0);
@@ -651,293 +590,26 @@ function rebuildStatic(W0, now) {
   if (now - V3.objAt < 500) return;
   V3.objAt = now;
 
-  let h = 0, rxI = 0, rzI = 0, hrI = 0, hcI = 0, owI = 0, orI = 0, bcI = 0, brI = 0, fnI = 0;
-  let b = 0, brf = 0, fgI = 0, s = 0, srI = 0, sp = 0, wi = 0, wwI = 0, wtI = 0;
-  const brewSmokes = [];
-  const rotTint = new THREE.Color(C.dark ? 0x3b332b : 0x564b3f);
-  const burntCol = new THREE.Color(C.dark ? 0x262120 : 0x2d2624);
-  const collapseWallCol = new THREE.Color(C.dark ? 0x6c6256 : 0x7b7063);
-  const collapseRoofCol = new THREE.Color(C.dark ? 0x544c42 : 0x665c50);
-  const hutWallCol = new THREE.Color(C.dark ? 0x574b3b : 0x6f5f4a);
-  const hutRoofCol = new THREE.Color(C.dark ? 0x6f6746 : 0x8b8058);
-  const logWallCol = new THREE.Color(C.dark ? 0xa9855a : 0xbe9868);
-  const longWallCol = new THREE.Color(C.dark ? 0x856848 : 0x997955);
-  const hallWallCol = new THREE.Color(C.dark ? 0xb78f58 : 0xcc9f64);
-  const daubWallCol = new THREE.Color(C.dark ? 0xb8a37e : 0xd2be96);
-  const daubRoofCol = new THREE.Color(C.dark ? 0x8b7756 : 0xa89166);
-  const storeWallCol = new THREE.Color(C.dark ? 0xba9564 : 0xd1ab76);
-  const storeRoofCol = new THREE.Color(C.dark ? 0x70502f : 0x866038);
-  const barnWallCol = new THREE.Color(C.dark ? 0x856b4f : 0x9b7f5e);
-  const barnRoofCol = new THREE.Color(C.dark ? 0xb49c5e : 0xcfb672);
-  const brewWallCol = new THREE.Color(C.dark ? 0x9e673c : 0xb57847);
-  const brewRoofCol = new THREE.Color(C.dark ? 0xc45e2a : 0xd4662c);
-  const stoneCol = new THREE.Color(C.dark ? 0x8a857b : 0x9e988c);
-  const wellRoofCol = new THREE.Color(C.dark ? 0x87633c : 0x9c7448);
+  // Package 0: rebuild all buildings, yards, B0 structures, sites and palisades via MODEL_REGISTRY + shared instanced pools
+  const kit = V3.kit;
+  const P = kit.pal(C.dark);
+  kit.reset();
 
-  const addHouse3D = (hh, g, fill, roofC) => {
-    if (h >= 900) return;
-    const fp = houseFootprint(hh), w = fp.width, d = fp.depth;
-    const ang = houseAngle2D(hh, g), ry = -ang, y = gh(hh.x, hh.y);
-    const kind = hh.kind || 'house';
-    if (hh.ruined) {
-      if (hh.rotted) {
-        setInst3(V3.houses, h, hh.x, y + 1.0, hh.y, w * 0.94, 2.0, d * 0.94, ry);
-        V3.houses.setColorAt(h, collapseWallCol);
-        h++;
-        if (rxI < 900) {
-          setInst3(V3.roofX, rxI, hh.x + 0.6, y + 1.6, hh.y, w * 0.92, 2.4, d * 0.88, ry + 0.16, 0.1, 0.28);
-          V3.roofX.setColorAt(rxI++, collapseRoofCol);
-        }
-      } else {
-        setInst3(V3.houses, h, hh.x, y + 1.1, hh.y, w * 0.92, 2.2, d * 0.92, ry);
-        V3.houses.setColorAt(h, burntCol);
-        h++;
-      }
-      return;
-    }
-    let wallH = 5.6, roofH = 4.5, alongZ = false;
-    let wc = (hh.earth ? daubWallCol : logWallCol).clone().lerp(fill, hh.earth ? 0.08 : 0.16);
-    let rc = (hh.earth ? daubRoofCol : roofC).clone();
-    if (kind === 'hut') {
-      wallH = 1.4; roofH = 3.2; wc = hutWallCol.clone(); rc = hutRoofCol.clone().lerp(roofC, 0.16);
-    } else if (kind === 'long') {
-      wallH = 4.0; roofH = 4.1; alongZ = true;
-      wc = longWallCol.clone().lerp(fill, 0.12);
-      rc = roofC.clone(); rc.offsetHSL(0, -0.08, -0.05);
-    } else if (kind === 'hall') {
-      wallH = 9.0; roofH = 9.2; alongZ = true;
-      wc = hallWallCol.clone().lerp(fill, 0.20);
-      rc = roofC.clone(); rc.offsetHSL(0, 0.05, C.dark ? 0.04 : -0.02);
-    }
-    const rot = !!hh.rot;
-    if (rot) {
-      wallH *= 0.76; roofH *= 0.80;
-      wc.lerp(rotTint, 0.78); rc.lerp(rotTint, 0.78);
-    }
-    setInst3(V3.houses, h, hh.x, y + wallH * 0.5, hh.y, w, wallH, d, ry);
-    V3.houses.setColorAt(h, wc);
-    h++;
-    const roofY = y + (kind === 'hut' ? wallH * 0.72 : wallH - 0.15);
-    const tiltX = rot ? -0.07 : 0, tiltZ = rot ? 0.14 : 0;
-    if (alongZ && rzI < 500) {
-      setInst3(V3.roofZ, rzI, hh.x, roofY, hh.y, w, roofH, d, ry, tiltX, tiltZ);
-      V3.roofZ.setColorAt(rzI++, rc);
-    } else if (rxI < 900) {
-      setInst3(V3.roofX, rxI, hh.x, roofY, hh.y, w, roofH, d, ry, tiltX, tiltZ);
-      V3.roofX.setColorAt(rxI++, rc);
-    }
-    if (kind === 'hall' && !rot && hrI < 80) {
-      setInst3(V3.hallRidge, hrI++, hh.x, roofY + roofH + 0.4, hh.y, 1.6, 1.8, d * 1.14, ry);
-    }
-    if (kind !== 'hut' && !rot && hcI < 500) {
-      const ca = Math.cos(ang), sa = Math.sin(ang);
-      const ox = w * 0.22, oz = -d * 0.16;
-      setInst(V3.houseChim, hcI++, hh.x + ca * ox - sa * oz, roofY + roofH * 0.85 + 0.8, hh.y + sa * ox + ca * oz, 1, ry);
-    }
-    if (hh.out && typeof SIM.yardLayout === 'function') {
-      const lay = SIM.yardLayout(hh);
-      if (lay) {
-        for (const o of lay.out || []) {
-          if (owI >= 900 || orI >= 900) break;
-          const oy = gh(o.x, o.y), ory = -(o.angle || 0), ow = o.width || 5, od = o.depth || 5;
-          let oh = 3.8, orh = 2.6, owc = storeWallCol, orc = storeRoofCol;
-          if (o.kind === 'barn') { oh = 2.6; orh = 2.2; owc = barnWallCol; orc = barnRoofCol; }
-          else if (o.kind === 'brew') { oh = 4.4; orh = 3.2; owc = brewWallCol; orc = brewRoofCol; }
-          setInst3(V3.outWalls, owI, o.x, oy + oh * 0.5, o.y, ow, oh, od, ory);
-          V3.outWalls.setColorAt(owI++, owc);
-          setInst3(V3.outRoofs, orI, o.x, oy + oh - 0.1, o.y, ow, orh, od, ory);
-          V3.outRoofs.setColorAt(orI++, orc);
-          if (o.kind === 'brew') {
-            const ca = Math.cos(o.angle || 0), sa = Math.sin(o.angle || 0);
-            const cx = o.x + ca * (ow * 0.26) - sa * (-od * 0.2), cz = o.y + sa * (ow * 0.26) + ca * (-od * 0.2);
-            if (bcI < 240) setInst(V3.brewChim, bcI++, cx, oy + oh + 2.2, cz, 1, ory);
-            brewSmokes.push([cx, oy + oh + 6.4, cz, 0.95]);
-            for (const side of [-1.35, 1.35]) {
-              if (brI >= 480) break;
-              const bx = o.x + ca * side - sa * (-od * 0.5 - 1.35), bz = o.y + sa * side + ca * (-od * 0.5 - 1.35);
-              setInst(V3.barrels, brI++, bx, gh(bx, bz) + 1.0, bz, 1, ory);
-            }
-          }
-        }
-        if (lay.fence && lay.fence.length === 4) {
-          const [p0, p1, p2, p3] = lay.fence, gate = lay.gate;
-          const addSeg = (a, b0) => {
-            if (fnI >= 2400) return;
-            const len = Math.hypot(b0.x - a.x, b0.y - a.y); if (len < 0.8) return;
-            const mx = (a.x + b0.x) * 0.5, mz = (a.y + b0.y) * 0.5, fy = Math.atan2(b0.y - a.y, b0.x - a.x);
-            setInst3(V3.fences, fnI++, mx, gh(mx, mz) + 1.0, mz, len, 2.0, 0.55, -fy);
-          };
-          addSeg(p1, p2); addSeg(p2, p3); addSeg(p3, p0);
-          if (gate) {
-            const dx = p1.x - p0.x, dy = p1.y - p0.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, gap = Math.min(2.2, l * 0.22);
-            const gL = { x: gate.x - ux * gap, y: gate.y - uy * gap }, gR = { x: gate.x + ux * gap, y: gate.y + uy * gap };
-            addSeg(p0, gL); addSeg(gR, p1);
-            for (const gp of [gL, gR]) if (fnI < 2400) setInst3(V3.fences, fnI++, gp.x, gh(gp.x, gp.y) + 1.4, gp.y, 0.8, 2.8, 0.8, 0);
-          } else addSeg(p0, p1);
-        }
-      }
-    }
-  };
-
-  for (const g of W0.groups) {
-    if (!g.home) continue;
-    const fill = hsl3(g.hue, C.dark ? -4 : 12), roofC = hsl3(g.hue, C.dark ? -18 : -12);
-    const hasCrafter = g.members.some(id => { const m = W0._a.get(id); return m && m.job === 'craft'; });
-    for (const hh of g.houses) addHouse3D(hh, g, fill, roofC);
-    for (const bd of publicBuildsOf(g)) {
-      const y = gh(bd.x, bd.y), ang = bd.angle || 0, ry = -ang;
-      const worn = bd.state === 'worn', ruined = bd.state === 'ruined';
-      if (bd.kind === 'workshop' && b < 80) {
-        const wCol = stoneCol.clone().lerp(logWallCol, 0.35);
-        const rCol = roofC.clone().lerp(stoneCol, 0.3);
-        if (worn) { wCol.lerp(rotTint, 0.55); rCol.lerp(rotTint, 0.55); }
-        if (ruined) {
-          setInst3(V3.big, b, bd.x, y + 1.3, bd.y, 0.92, 0.28, 0.92, ry);
-          V3.big.setColorAt(b++, collapseWallCol);
-        } else {
-          const hs = worn ? 0.88 : 1;
-          setInst3(V3.big, b, bd.x, y + 4.4 * hs, bd.y, 1, hs, 1, ry);
-          V3.big.setColorAt(b, wCol);
-          setInst(V3.chim, b, bd.x + 5.5 * Math.cos(ang), y + 11.5 * hs, bd.y + 5.5 * Math.sin(ang));
-          b++;
-          if (brf < 80) {
-            setInst3(V3.bigRoof, brf, bd.x, y + 8.6 * hs, bd.y, 18.4, 5.2 * hs, 13.4, ry, worn ? -0.04 : 0, worn ? 0.08 : 0);
-            V3.bigRoof.setColorAt(brf++, rCol);
-          }
-          if (hasCrafter && fgI < 80) {
-            const fx = bd.x + 6.8 * Math.cos(ang) - 4.2 * Math.sin(ang), fz = bd.y + 6.8 * Math.sin(ang) + 4.2 * Math.cos(ang);
-            setInst(V3.forgeGlow, fgI++, fx, y + 2.2, fz, 1, ry);
-          }
-        }
-      } else if (bd.kind === 'granary' && s < 80) {
-        const gCol = logWallCol.clone().lerp(fill, 0.2), rCol = roofC.clone();
-        if (worn) { gCol.lerp(rotTint, 0.55); rCol.lerp(rotTint, 0.55); }
-        if (ruined) {
-          setInst3(V3.silos, s, bd.x, y + 1.4, bd.y, 0.95, 0.28, 0.95, ry);
-          V3.silos.setColorAt(s++, collapseWallCol);
-        } else {
-          const hs = worn ? 0.88 : 1;
-          setInst3(V3.silos, s, bd.x, y + 5.0 * hs, bd.y, 1, hs, 1, ry);
-          V3.silos.setColorAt(s++, gCol);
-          if (srI < 80) {
-            setInst3(V3.siloRoofs, srI, bd.x, y + 12.2 * hs, bd.y, 1, hs, 1, ry, 0, worn ? 0.09 : 0);
-            V3.siloRoofs.setColorAt(srI++, rCol);
-          }
-        }
-      } else if (bd.kind === 'shrine' && sp < 80) {
-        const f = W0.faiths && W0.faiths[g.faith];
-        const sCol = hsl3(f ? f.hue : g.hue, -2);
-        if (worn) sCol.lerp(rotTint, 0.52);
-        if (ruined) {
-          setInst3(V3.spires, sp, bd.x, y + 2.2, bd.y, 1.0, 0.22, 1.0, 0.2);
-          V3.spires.setColorAt(sp++, collapseWallCol);
-        } else {
-          setInst3(V3.spires, sp, bd.x, y + (worn ? 9.5 : 11), bd.y, 1, worn ? 0.86 : 1, 1, 0, 0, worn ? 0.06 : 0);
-          V3.spires.setColorAt(sp++, sCol);
-        }
-      } else if (bd.kind === 'well' && wi < 120) {
-        const wCol = stoneCol.clone();
-        if (worn) wCol.lerp(rotTint, 0.45);
-        if (ruined) {
-          setInst3(V3.wellM, wi, bd.x, y + 0.9, bd.y, 1.0, 0.45, 1.0);
-          V3.wellM.setColorAt(wi++, collapseWallCol);
-        } else {
-          setInst(V3.wellM, wi, bd.x, y + 1.9, bd.y);
-          V3.wellM.setColorAt(wi++, wCol);
-          if (!bd.dry && wwI < 120) setInst(V3.wellW, wwI++, bd.x, y + 2.0, bd.y);
-          if (wtI < 120) {
-            const topCol = wellRoofCol.clone();
-            if (worn) topCol.lerp(rotTint, 0.5);
-            setInst3(V3.wellTops, wtI, bd.x, y + 1.8, bd.y, 1, 1, 1, ry, 0, worn ? 0.08 : 0);
-            V3.wellTops.setColorAt(wtI++, topCol);
-          }
-        }
-      }
-    }
-  }
-  for (const r of W0.ruins || []) for (const hh of r.houses) addHouse3D({ ...hh, ruined: true }, null, collapseWallCol, collapseRoofCol);
-  V3.brewSmokes = brewSmokes;
-
-  let si = 0, cr = 0;
-  const siteTimber = new THREE.Color(0xd8b98a), sitePatch = new THREE.Color(0xe8cd92);
-  const boxAt = (x, y, z, w, h0, d, yaw = 0, col = siteTimber) => {
-    if (si >= V3.sites.instanceMatrix.count) return;
-    const o = V3.dummy; o.position.set(x, y, z); o.rotation.set(0, -yaw, 0); o.scale.set(w, h0, d); o.updateMatrix();
-    V3.sites.setMatrixAt(si, o.matrix);
-    V3.sites.setColorAt(si++, col);
-  };
+  let cr = 0;
   const sh = [0, 0.38, 0.92, 1.25][season];
   const ccol = season === 3
     ? new THREE.Color(C.dark ? 0xd2a83c : 0xe8be4c)
     : season === 2
       ? new THREE.Color(C.dark ? 0xa99e3e : 0xc9b84a)
       : new THREE.Color(C.dark ? 0x5c8c3e : 0x7eb44e);
+
   for (const g of W0.groups) {
     if (!g.home) continue;
-    const st = g.site;
-    if (st && st.kind !== 'field' && st.kind !== 'palisade') {
-      const y = gh(st.x, st.y), angle = st.angle || 0;
-      const { width, depth } = st.footprint || { width: 10, depth: 10 };
-      const targetH = st.hid && (g.houses || []).find(x => x.id === st.hid);
-      if (st.kind === 'bridge' && st.approaches) {
-        const [a, b0] = st.approaches;
-        for (const p of [a, b0]) boxAt(p.x, gh(p.x, p.y) + 0.4, p.y, 6, 0.8, 10);
-        if (st.phase === 'supports' || st.phase === 'deck') {
-          const mid = (a.x + b0.x) / 2, top = Math.max(gh(a.x, a.y), gh(b0.x, b0.y)) + 1;
-          for (const x of [a.x + (mid - a.x) * .6, b0.x + (mid - b0.x) * .6]) {
-            const base = gh(x, a.y);
-            boxAt(x, (top + base) / 2, a.y, 2.5, top - base, 10);
-          }
-          if (st.phase === 'deck') boxAt(mid, top, a.y, Math.abs(b0.x - a.x) * (0.3 + 0.7 * (st.prog / st.need - .68) / .32), 1.2, 9);
-        }
-      } else if (st.kind === 'mend' && targetH) {
-        const fp = houseFootprint(targetH), ha = houseAngle2D(targetH, g), hy = gh(targetH.x, targetH.y);
-        const kh = targetH.kind === 'hall' ? 9.5 : targetH.kind === 'hut' ? 2.8 : 6.2;
-        for (const dx of [-fp.width * 0.56, fp.width * 0.56]) for (const dz of [-fp.depth * 0.4, fp.depth * 0.4]) {
-          const px0 = targetH.x + dx * Math.cos(ha) - dz * Math.sin(ha), pz0 = targetH.y + dx * Math.sin(ha) + dz * Math.cos(ha);
-          boxAt(px0, gh(px0, pz0) + kh * 0.5, pz0, 0.55, kh, 0.55, ha);
-        }
-        boxAt(targetH.x, hy + kh + 2.2, targetH.y, fp.width * 0.55, 0.7, fp.depth * 0.45, ha, sitePatch);
-      } else if (st.kind === 'extend' && targetH) {
-        const fp = houseFootprint(targetH), ha = houseAngle2D(targetH, g), bd = yardBackDir(targetH);
-        const ex = targetH.x + bd.x * (fp.depth / 2 + 2), ez = targetH.y + bd.y * (fp.depth / 2 + 2), ey = gh(ex, ez);
-        const eh = targetH.kind === 'hall' ? 8.5 : targetH.kind === 'long' ? 4.8 : 5.8;
-        boxAt(ex, ey + 0.2, ez, fp.width, 0.4, 4, ha);
-        for (const dx of [-fp.width * 0.44, fp.width * 0.44]) for (const dz of [-1.6, 1.6]) {
-          const px0 = ex + dx * Math.cos(ha) - dz * Math.sin(ha), pz0 = ez + dx * Math.sin(ha) + dz * Math.cos(ha);
-          boxAt(px0, gh(px0, pz0) + eh * 0.5, pz0, 0.7, eh, 0.7, ha);
-        }
-        if (st.phase === 'roof' || st.phase === 'finish') boxAt(ex, ey + eh, ez, fp.width, 0.8, 4.2, ha, sitePatch);
-      } else if (st.kind === 'rebuild' && targetH) {
-        const bd = yardBackDir(targetH), side = { x: -bd.y, y: bd.x }, dir = ((targetH.gen || 0) + 1) % 2 ? 3.5 : -3.5;
-        const rx0 = targetH.x + side.x * dir, rz0 = targetH.y + side.y * dir, ry0 = gh(rx0, rz0), ha = houseAngle2D(targetH, g);
-        const fh = st.hk === 'hall' ? 9.2 : st.hk === 'hut' ? 2.4 : 6.0;
-        boxAt(rx0, ry0 + 0.2, rz0, width, 0.4, depth, ha);
-        for (const dx of [-width * 0.44, width * 0.44]) for (const dz of [-depth * 0.44, depth * 0.44]) {
-          const px0 = rx0 + dx * Math.cos(ha) - dz * Math.sin(ha), pz0 = rz0 + dx * Math.sin(ha) + dz * Math.cos(ha);
-          boxAt(px0, gh(px0, pz0) + fh * 0.5, pz0, 0.8, fh, 0.8, ha);
-        }
-        if (st.phase === 'roof' || st.phase === 'finish') boxAt(rx0, ry0 + fh, rz0, width, 0.9, depth, ha, sitePatch);
-      } else if (st.kind === 'yardOut' && targetH && typeof SIM.yardLayout === 'function') {
-        const lay = SIM.yardLayout({ ...targetH, out: { ...(targetH.out || {}), [st.part]: 1 } });
-        const ob = lay && lay.out.find(o => o.kind === st.part);
-        if (ob) {
-          const oy = gh(ob.x, ob.y);
-          boxAt(ob.x, oy + 0.2, ob.y, ob.width, 0.4, ob.depth, ob.angle || 0);
-          boxAt(ob.x, oy + 1.8, ob.y, ob.width * 0.85, 3.0, ob.depth * 0.85, ob.angle || 0, sitePatch);
-        }
-      } else {
-        const fh = st.kind === 'house' && st.hk === 'hall' ? 9.2 : st.kind === 'house' && st.hk === 'hut' ? 2.4 : 6.0;
-        boxAt(st.x, y + 0.16, st.y, width, .32, depth, angle);
-        if (st.phase === 'frame' || st.phase === 'roof') for (const dx of [-width * .43, width * .43]) for (const dz of [-depth * .43, depth * .43]) {
-          const x = st.x + dx * Math.cos(angle) - dz * Math.sin(angle), z = st.y + dx * Math.sin(angle) + dz * Math.cos(angle);
-          boxAt(x, gh(x, z) + fh * 0.5, z, .8, fh, .8, angle);
-        }
-        if (st.phase === 'roof') boxAt(st.x, y + fh, st.y, width, .8, depth, angle, sitePatch);
-        if (st.phase === 'lining' || st.phase === 'finish') boxAt(st.x, y + .9, st.y, width, 1.8, depth, angle);
-        if (st.delivered?.wood) boxAt(st.x + width * .8, y + .6, st.y, 2.5, 1.2, 5);
-      }
-    }
+    const fill = hsl3(g.hue, C.dark ? -4 : 12), roofC = hsl3(g.hue, C.dark ? -18 : -12);
+    const hasCrafter = g.members.some(id => { const m = W0._a.get(id); return m && m.job === 'craft'; });
+    for (const hh of g.houses) renderBuilding3D(kit, hh, g, W0, { fill, roofC });
+    for (const bd of publicBuildsOf(g)) renderBuilding3D(kit, bd, g, W0, { fill, roofC, hasCrafter });
+    if (g.site) renderSite3D(kit, g.site, g, W0, { fill, roofC });
     if (sh > 0) for (const f of g.fields) {
       const ca = Math.cos(f.angle || 0), sa = Math.sin(f.angle || 0);
       for (let i = 0; i < 8 && cr < 1800; i++) {
@@ -951,6 +623,13 @@ function rebuildStatic(W0, now) {
       }
     }
   }
+  for (const r of W0.ruins || []) {
+    for (const hh of r.houses) renderBuilding3D(kit, { ...hh, ruined: true }, null, W0, { fill: P.rubble, roofC: P.rot });
+  }
+  buildPalisades3D(kit, W0, P);
+  kit.commit();
+  V3.brewSmokes = kit.smokes;
+
   let bi = 0, ri = 0;
   for (const { a, b: b0 } of bridgeSpans(W0)) {
     if (bi >= 80) break;
@@ -959,7 +638,10 @@ function rebuildStatic(W0, now) {
     V3.bridges.setMatrixAt(bi++, V3.dummy.matrix.compose(V3.dummy.position.set(x, y, z), V3.dummy.quaternion.identity(), V3.dummy.scale.set(len, 1, 1)));
     if (ri < 158) for (const dz of [-5, 5]) V3.rails.setMatrixAt(ri++, V3.dummy.matrix.compose(V3.dummy.position.set(x, y + 2.2, z + dz), V3.dummy.quaternion.identity(), V3.dummy.scale.set(len, 1, 1)));
   }
-  V3.bridges.count = bi; V3.rails.count = ri; V3.bridges.instanceMatrix.needsUpdate = true; V3.rails.instanceMatrix.needsUpdate = true;
+  V3.bridges.count = bi; V3.bridges.visible = bi > 0;
+  V3.rails.count = ri; V3.rails.visible = ri > 0;
+  if (bi > 0) V3.bridges.instanceMatrix.needsUpdate = true;
+  if (ri > 0) V3.rails.instanceMatrix.needsUpdate = true;
   if (W0.frozen) {
     V3.waterMat.color.set(C.dark ? 0x9bb2c2 : 0xdbe8f0);
     V3.waterMat.opacity = 0.95; V3.waterMat.bumpScale = 0.16; V3.waterMat.shininess = 32;
@@ -967,38 +649,13 @@ function rebuildStatic(W0, now) {
     V3.waterMat.color.set(C.dark ? 0x3b7699 : 0x5196b8);
     V3.waterMat.opacity = 0.88; V3.waterMat.bumpScale = 0.72; V3.waterMat.shininess = 90;
   }
-  for (const [m, c] of [
-    [V3.sites, si], [V3.crops, cr],
-    [V3.houses, h], [V3.roofX, rxI], [V3.roofZ, rzI], [V3.hallRidge, hrI], [V3.houseChim, hcI],
-    [V3.outWalls, owI], [V3.outRoofs, orI], [V3.brewChim, bcI], [V3.barrels, brI], [V3.fences, fnI],
-    [V3.big, b], [V3.bigRoof, brf], [V3.chim, b], [V3.forgeGlow, fgI],
-    [V3.silos, s], [V3.siloRoofs, srI], [V3.spires, sp],
-    [V3.wellM, wi], [V3.wellW, wwI], [V3.wellTops, wtI]
-  ]) {
-    m.count = c; m.instanceMatrix.needsUpdate = true;
-    if (m.instanceColor) m.instanceColor.needsUpdate = true;
-  }
-  updatePalisades3D(W0);
+  V3.crops.count = cr; V3.crops.visible = cr > 0;
+  if (cr > 0) { V3.crops.instanceMatrix.needsUpdate = true; V3.crops.instanceColor.needsUpdate = true; }
 }
-function updatePalisades3D(W0) {
+function buildPalisades3D(kit, W0, P) {
   const active = W0.groups.filter(g => g.site?.kind === 'palisade').map(g => g.site);
-  const wk = JSON.stringify([W0.seed, W0.wallV, active.map(st => [st.id, st.phase, Math.floor(20 * st.prog / st.need)])]);
-  if (wk === V3.wallsKey && W0 === V3.wallWorld) return;
-  V3.wallsKey = wk; V3.wallWorld = W0;
-  V3.wallG.clear();
-  const T = THREE;
-  V3.postG ||= new T.CylinderGeometry(.8, .94, 1, 7);
-  V3.pointG ||= new T.ConeGeometry(.8, 1, 7);
-  V3.wallMaterial ||= new T.MeshLambertMaterial({ color: 0x775232 });
-  V3.trenchMaterial ||= new T.MeshLambertMaterial({ color: 0x786852 });
-  V3.trenchG ||= new T.BoxGeometry(1, .35, 1);
-  const add = (geo, mat, x, y, z, w, h, d, yaw = 0) => {
-    const m = new T.Mesh(geo, mat);
-    m.position.set(x, y, z); m.scale.set(w, h, d); m.rotation.y = -yaw;
-    m.castShadow = true; m.receiveShadow = true;
-    V3.wallG.add(m);
-  };
   const built = [...W0.groups, ...(W0.ruins || [])].flatMap(g => g.fortifications || []);
+  const { woodCyl, woodCone, woodBox, earthBox } = kit.pools;
   for (const [layout, site] of [...built.map(w => [w, null]), ...active.map(st => [st.layout, st])]) {
     let remaining = site ? Math.max(0, Math.min(1, (site.prog / site.need - .32) / .56)) * layout.posts : Infinity;
     for (const { a, b } of layout.segments) {
@@ -1010,10 +667,10 @@ function updatePalisades3D(W0) {
         if (site && remaining-- < 1) {
           const dug = Math.min(1, site.prog / site.need / .32);
           if (t > dug) continue;
-          add(V3.trenchG, V3.trenchMaterial, x, y + .15, z, len / count, 1, 1.6, yaw);
+          earthBox.add(x, y + .15, z, len / count, .35, 1.6, -yaw, P.trench);
         } else {
-          add(V3.postG, V3.wallMaterial, x, y + height / 2, z, 1, height, 1);
-          add(V3.pointG, V3.wallMaterial, x, y + height + .43, z, 1, .86, 1);
+          woodCyl.add(x, y + height / 2, z, 1.65, height, 1.65, 0, P.palisade);
+          woodCone.add(x, y + height + .43, z, 1.6, .86, 1.6, 0, P.palisade);
         }
       }
     }
@@ -1023,9 +680,9 @@ function updatePalisades3D(W0) {
       for (const side of [-1, 1]) {
         const x = x0 + Math.cos(gate.angle) * side * gate.width / 2;
         const z = z0 + Math.sin(gate.angle) * side * gate.width / 2;
-        add(V3.postG, V3.wallMaterial, x, gh(x, z) + height / 2, z, 1.4, height, 1.4);
+        woodCyl.add(x, gh(x, z) + height / 2, z, 2.3, height, 2.3, 0, P.palisade);
       }
-      add(V3.trenchG, V3.wallMaterial, x0, gh(x0, z0) + height, z0, gate.width + 1.1, 3, 1.6, gate.angle);
+      woodBox.add(x0, gh(x0, z0) + height, z0, gate.width + 1.1, 1.05, 1.6, -gate.angle, P.palisade);
     }
   }
 }
@@ -1187,7 +844,6 @@ function render3D(now) {
     if (!g.home) continue;
     const chimneys = [];
     if (winter) for (const hh of g.houses.slice(0, 6)) { if (hh.ruined) continue; const kh = hh.kind === 'hall' ? 19.5 : hh.kind === 'hut' ? 7 : 12.8; chimneys.push([hh.x, gh(hh.x, hh.y) + kh, hh.y, hh.kind === 'hall' ? 1.0 : 0.78]); }
-    if (g.workshop && g.members.some(id => { const m = W0._a.get(id); return m && m.job === 'craft'; })) chimneys.push([g.workshop.x + 5.5 * Math.cos(g.workshop.angle || 0), gh(g.workshop.x, g.workshop.y) + 17.5, g.workshop.y + 5.5 * Math.sin(g.workshop.angle || 0), 1.2]);
     for (const [x, y, z, k] of chimneys) for (let i = 0; i < 3 && sm < 360; i++) { const p = (tt + i / 3 + x * 0.013) % 1; setInst(V3.smoke, sm++, x + p * 5, y + p * 20, z + p * 2, k * (0.45 + p * 1.25)); }
   }
   for (const [x, y, z, k] of V3.brewSmokes || []) for (let i = 0; i < 3 && sm < 360; i++) { const p = (tt + i / 3 + x * 0.019) % 1; setInst(V3.smoke, sm++, x + p * 4, y + p * 16, z + p * 1.8, k * (0.45 + p * 1.1)); }
@@ -1202,23 +858,25 @@ function render3D(now) {
       if (!p.beached) setInst(V3.sail, sl++, p.x, afloat + 12, p.y, p.fade, -p.a);
     }
     for (const b of fishBoats(W0, now)) { if (hb >= 80) break; setInst(V3.hull, hb++, b.x, -2 + (reduce ? 0 : Math.sin(now / 600 + b.x) * 0.5), b.y, 0.6, -b.a + 1.57); }
-    { let gi = 0, gd = 0; for (const g of W0.groups) { if (g.goats && g.pasture) { const k = Math.min(g.goats, 24); for (let i = 0; i < k && gi < 400; i++) { const a = i * 2.4 + g.id, r = 6 + (i * 7) % 22, gx = g.pasture.x + Math.cos(a + now / 9000) * r, gz = g.pasture.y + Math.sin(a + now / 9000) * r * 0.7; setInst(V3.goat, gi++, gx, gh(gx, gz) + 1.8, gz, 1, a); } } if (g.home) { const P = g.plan; for (const h of g.houses) { if (h.ruined || gd >= 900) continue; let ox = 0, oz = 7; if (P) { const side = Math.sign((h.x - g.home.x) * -P.uy + (h.y - g.home.y) * P.ux) || 1; ox = -P.uy * side * 9; oz = P.ux * side * 9; } setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.5, h.y + oz); } } } V3.goat.count = gi; V3.garden.count = gd; V3.goat.instanceMatrix.needsUpdate = true; V3.garden.instanceMatrix.needsUpdate = true; }
-    V3.hull.count = hb; V3.sail.count = sl; V3.hull.instanceMatrix.needsUpdate = true; V3.sail.instanceMatrix.needsUpdate = true; }
+    { let gi = 0, gd = 0; for (const g of W0.groups) { if (g.goats && g.pasture) { const k = Math.min(g.goats, 24); for (let i = 0; i < k && gi < 400; i++) { const a = i * 2.4 + g.id, r = 6 + (i * 7) % 22, gx = g.pasture.x + Math.cos(a + now / 9000) * r, gz = g.pasture.y + Math.sin(a + now / 9000) * r * 0.7; setInst(V3.goat, gi++, gx, gh(gx, gz) + 1.8, gz, 1, a); } } if (g.home) { const P = g.plan; for (const h of g.houses) { if (h.ruined || gd >= 900) continue; let ox = 0, oz = 7; if (P) { const side = Math.sign((h.x - g.home.x) * -P.uy + (h.y - g.home.y) * P.ux) || 1; ox = -P.uy * side * 9; oz = P.ux * side * 9; } setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.5, h.y + oz); } } } V3.goat.count = gi; V3.goat.visible = gi > 0; V3.garden.count = gd; V3.garden.visible = gd > 0; if (gi > 0) V3.goat.instanceMatrix.needsUpdate = true; if (gd > 0) V3.garden.instanceMatrix.needsUpdate = true; }
+    V3.hull.count = hb; V3.hull.visible = hb > 0; V3.sail.count = sl; V3.sail.visible = sl > 0; if (hb > 0) V3.hull.instanceMatrix.needsUpdate = true; if (sl > 0) V3.sail.instanceMatrix.needsUpdate = true; }
   const landing = firstLanding(W0);
   let wreckCount = 0;
   const wreck = firstWreck(W0);
   if (wreck) for (const plank of wreckTimbers(wreck)) {
     setInst(V3.wreckWood, wreckCount++, plank.x, Math.max(-2, gh(plank.x, plank.y)) + 1, plank.y, 1, -plank.angle);
   }
-  V3.wreckWood.count = wreckCount; V3.wreckWood.instanceMatrix.needsUpdate = true;
+  V3.wreckWood.count = wreckCount; V3.wreckWood.visible = wreckCount > 0; if (wreckCount > 0) V3.wreckWood.instanceMatrix.needsUpdate = true;
   let dr = 0;
   for (const nd of W0.nodes) {
     if (nd.kind === 'fish') continue;
     const nn = nd.amt / nd.cap > 0.6 ? 2 : nd.amt / nd.cap > 0.3 ? 1 : 0;
     for (let i = 0; i < nn && dr < 80; i++) { const ang = (reduce ? 0 : now / 5000) * (i ? -1 : 1) + nd.id + i * 3, x = nd.x + Math.cos(ang) * 24, z = nd.y + Math.sin(ang) * 24, y = gh(x, z), ry = -ang + (i ? 0 : Math.PI); setInst(V3.deer, dr, x, y + 3.2, z, 1, ry); const hx = x + Math.cos(ang + (i ? -1.57 : 1.57)) * 3.8, hz = z + Math.sin(ang + (i ? -1.57 : 1.57)) * 3.8; setInst(V3.deerH, dr, hx, y + 5.7, hz, 1, ry); dr++; }
   }
-  { let si2 = 0; for (const sp of W0.springs || []) if (!sp.dry && si2 < 20) setInst(V3.springM, si2++, sp.x, gh(sp.x, sp.y) + 0.6, sp.y, sp.big ? 1.25 : 1); V3.springM.count = si2; V3.springM.instanceMatrix.needsUpdate = true; }
-  for (const [m, k] of [[V3.bucket, bk], [V3.cargoW, cw], [V3.cargoS, cs], [V3.cargoF, cf], [V3.smoke, sm], [V3.deer, dr], [V3.deerH, dr]]) { m.count = Math.min(k, m.instanceMatrix.count); m.instanceMatrix.needsUpdate = true; }
+  { let si2 = 0; for (const sp of W0.springs || []) if (!sp.dry && si2 < 20) setInst(V3.springM, si2++, sp.x, gh(sp.x, sp.y) + 0.6, sp.y, sp.big ? 1.25 : 1); V3.springM.count = si2; V3.springM.visible = si2 > 0; if (si2 > 0) V3.springM.instanceMatrix.needsUpdate = true; }
+  for (const [m, k] of [[V3.bucket, bk], [V3.cargoW, cw], [V3.cargoS, cs], [V3.cargoF, cf], [V3.smoke, sm], [V3.deer, dr], [V3.deerH, dr]]) {
+    const cnt = Math.min(k, m.instanceMatrix.count); m.count = cnt; m.visible = cnt > 0; if (cnt > 0) m.instanceMatrix.needsUpdate = true;
+  }
   const tracked = followedPlace();
   if (tracked && !directedCamera()) V3.fly = { x: tracked.x, z: tracked.y };
   if (V3.fly) {
@@ -1243,7 +901,10 @@ function render3D(now) {
     let fx = 0, fz = 0; for (const p of band) { fx += p.x; fz += p.y; } fx /= band.length; fz /= band.length;
     const y = gh(fx, fz); setInst(V3.poles, f, fx, y + 15, fz); setInst(V3.flags, f, fx + 3, y + 26, fz, 1, Math.PI / 2); V3.flags.setColorAt(f, hsl3(A.hue)); f++;
   }
-  for (const [m, k] of [[V3.bodies, n], [V3.heads, n], [V3.carts, c], [V3.flags, f], [V3.poles, f]]) { m.count = k; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  for (const [m, k] of [[V3.bodies, n], [V3.heads, n], [V3.carts, c], [V3.flags, f], [V3.poles, f]]) {
+    m.count = k; m.visible = k > 0;
+    if (k > 0) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  }
   V3.ctl.update();
   V3.ren.render(V3.scene, V3.cam);
   if (!V3.lf || now - V3.lf > 60) { labels3D(W0); V3.lf = now; }

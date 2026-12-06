@@ -77,15 +77,14 @@ function chronicleEntry(e, tag) {
   const major = isMajor(e);
   const era = e.type === 'era';
   const road = isRoadEvent(e);
+  const ico = eventIcon(e);
   const context = e.why && (major || era || road || e.type === 'law' || e.type === 'faith' || e.type === 'brawl' || e.type === 'house')
     ? `<small>${esc(e.why)}</small>` : '';
-  const badge = road
-    ? `<span class="ev-road-badge${e.type === 'theft' ? ' is-robber' : ''}" title="Событие на дороге">${ROAD_SVG}</span>`
-    : (e.type === 'brawl' ? '◆ ' : e.type === 'house' ? '⌂ ' : '');
+  const badge = eventBadgeHtml(e);
   const dotCol = road && e.type === 'tax' ? rgba(C.slate, 1) : typeColor(e.type, 1, e.hue);
   return `<li><button class="ev${major ? ' big' : ''}${era ? ' era' : ''}" data-event="${e.id}">
     <i style="background:${dotCol}"></i>
-    <span><time>${eventDate(e)} · ${badge}${roadEventLabel(e)}${tag ? ` · <b class="story-tag">${tag}</b>` : ''}</time>${esc(e.text)}${context}</span>
+    <span><time>${eventDate(e)} · ${badge}${esc(ico.label)}${tag ? ` · <b class="story-tag">${tag}</b>` : ''}</time>${esc(e.text)}${context}</span>
   </button></li>`;
 }
 
@@ -119,7 +118,7 @@ function updateChronicle(force) {
   if (force || events[0]?.id !== lastEvt) {
     lastEvt = events[0]?.id;
     const list = events.filter(e => logAll ? shownInAll(e) : isKey(e)).slice(0, 50);
-    $('log').innerHTML = list.map(chronicleEntry).join('') || '<li class="empty">Пока ничего важного.</li>';
+    $('log').innerHTML = list.map(e => chronicleEntry(e)).join('') || '<li class="empty">Пока ничего важного.</li>';
   }
 }
 // a trait in words: «Властолюбие — честолюбив», a small bar, and on hover what it is and what it changes
