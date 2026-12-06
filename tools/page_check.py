@@ -2,8 +2,27 @@
 # Needs: pip install playwright && playwright install chromium
 # Usage: python3 tools/page_check.py   (screenshots go to tmp/)
 import asyncio, json, os, sys
+from pathlib import Path
 from playwright.async_api import async_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+async def check_embedded_glb(page):
+    assets = Path(ROOT) / 'src' / 'assets'
+    glb = next((file for file in sorted(assets.rglob('*'))
+                if file.is_file() and file.suffix.lower() == '.glb'), None)
+    if glb is None:
+        return
+    name = glb.relative_to(assets).as_posix()
+    header = await page.evaluate("""name => {
+        const buffer = readEmbeddedAsset(name);
+        if (!buffer || buffer.byteLength < 12) return null;
+        const view = new DataView(buffer);
+        return [view.getUint32(0, true), view.getUint32(4, true),
+                view.getUint32(8, true), buffer.byteLength];
+    }""", name)
+    size = glb.stat().st_size
+    assert header == [0x46546C67, 2, size, size], f'{name} could not be read from the page'
+    print(f'Embedded GLB verified from file://: {name}, {size} bytes')
 
 # Make an in-flight reply arrive after pause. This exercises the real worker
 # while avoiding a race between Playwright and a fast worker.
@@ -187,6 +206,7 @@ async def main():
             await pg.add_init_script(HOLD_REPLIES)
             url = 'file://' + os.path.join(ROOT, 'dist', 'index.html')
             await pg.goto(url); await pg.wait_for_timeout(1500)
+            await check_embedded_glb(pg)
             await pg.evaluate("document.getElementById('go').click()")
             await pg.click('#v2d')
             # A worker must own the advancing world. Disable the UI's copy of step.
