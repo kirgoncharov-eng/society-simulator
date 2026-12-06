@@ -180,7 +180,11 @@ for (let i = 0; i < W; i++) {
   if (pop <= 0) bad(seed, 'everyone died');
   if (wet / Math.max(1, samples) > 0.01) bad(seed, `${wet} of ${samples} agent samples stand in water`);
   if (!S.events.every(e => typeof e.text === 'string' && e.text.length)) bad(seed, 'event without text');
-  const snap = SIM.serialize(S), R = SIM.restore(snap); for (let d = 0; d < 360; d++) SIM.step(R);
+  // Ж2: every standing house of a living village is roofed with a known material, and the roof survives a reload
+  for (const g of S.groups) if (!g.dead && g.home) for (const h of g.houses) if (!h.ruined && h.built < S.tick - 30 && !SIM.ROOF[h.roof]) bad(seed, `house ${h.id} in ${g.name} has no roof`);
+  const snap = SIM.serialize(S), R = SIM.restore(snap);
+  for (const g of S.groups) for (const h of g.houses) { const r = R._g.get(g.id)?.houses.find(x => x.id === h.id); if (r && (r.roof !== h.roof || r.roofT !== h.roofT)) bad(seed, `roof of ${h.id} lost on reload`); }
+  for (let d = 0; d < 360; d++) SIM.step(R);
   totalStepMs += stepMs;
   totalPersonDays += personDays;
   console.log(`ok seed ${seed}: ${Y} years, population ${pop}, groups ${S.groups.length}, ${Date.now() - t0} ms, ${microsPerPersonDay(stepMs, personDays)} мкс/человеко-день`);
