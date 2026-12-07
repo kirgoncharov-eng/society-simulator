@@ -145,12 +145,12 @@ registerBuildingKind('smithy', {
     const ironDark = new B.kit.T.Color(0x3a3d42);
     if (B.kit.pools.smithyWall) {
       const sx = w / 10, sz = d / 8, tilt = worn ? 0.07 : 0;
-      B.put('smithyWall', 0, 0, 0, sx, hs, sz, worn ? P.rot : P.darkTimber, 0, 0, tilt);
-      B.put('smithyRoof', 0, 0, 0, sx, hs, sz, worn ? P.rot : P.tesDark, 0, 0, tilt);
-      B.put('smithyStone', 0, 0, 0, sx, hs, sz, P.chimney);
+      B.put('smithyWall', 0, 0, 0, sx, hs, sz, worn ? P.rot : P.longWall, 0, 0, tilt);
+      B.put('smithyRoof', 0, 0, 0, sx, hs, sz, worn ? P.rot : P.tesRoof, 0, 0, tilt);
+      B.put('smithyStone', 0, 0, 0, sx, hs, sz, P.stone);
       B.put('smithyTrim', 0, 0, 0, sx, hs, sz, ironDark);
       if (!worn) B.put('smithyEmber', 0, 0, 0, sx, hs, sz);
-      B.smoke(2.9 * sx, 11.4 * hs, -1.0 * sz, 0.95);
+      B.smoke(3.1 * sx, 12.2 * hs, -0.5 * sz, 0.95);
     } else {
       // Fallback: Early-medieval dark timber smithy with stone hearth/chimney & glowing forge
       B.put(worn ? 'wornBox' : 'woodBox', 0, 2.5 * hs, 0, w, 5.0 * hs, d, worn ? P.rot : P.darkTimber);

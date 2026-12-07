@@ -12,7 +12,11 @@ function registerBuildingKind(kind, def) {
 function normalizeBuildState(item) {
   if (!item) return 'standing';
   if (item.ruined || item.state === 'ruin' || item.state === 'ruined') {
-    return item.rotted ? 'ruin' : 'burned';
+    if (item.ruin === 'burnt' || item.burned) return 'burned';
+    if (item.rotted || item.ruin === 'rot' || item.ruin === 'empty' || item.ruin === 'left') return 'ruin';
+    // Public buildings in g.builds decay from age with wear >= 1 (not fire!)
+    if (item.state === 'ruin' && (item.wear || 0) >= 0.99) return 'ruin';
+    return 'burned';
   }
   if (item.rot || item.state === 'worn') return 'worn';
   return 'standing';
@@ -252,27 +256,41 @@ function makeLeafClusterGeo(T) {
 /* ---------- Shared 3D Material Kit & Instanced Geometry Pools ---------- */
 function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo, isMob = false) {
   const srgb = tex => { if (tex && T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace; return tex; };
-  const logTex = srgb(makeLogWallTex(T));
-  const thatchTex = srgb(makeThatchTex(T));
-  const shingleTex = srgb(makeShingleTex(T));
-  const stoneTex = srgb(makeStoneTex(T));
+  const mkBump = tex => {
+    const bt = new T.CanvasTexture(tex.image);
+    bt.wrapS = bt.wrapT = T.RepeatWrapping; bt.anisotropy = 4;
+    return bt;
+  };
+  const logTex = srgb(makeLogWallTex(T)), logBump = mkBump(logTex);
+  const thatchTex = srgb(makeThatchTex(T)), thatchBump = mkBump(thatchTex);
+  const shingleTex = srgb(makeShingleTex(T)), shingleBump = mkBump(shingleTex);
+  const stoneTex = srgb(makeStoneTex(T)), stoneBump = mkBump(stoneTex);
   const earthTex = srgb(makeEarthTex(T));
   const charredTex = srgb(makeCharredTex(T));
   const wornTex = srgb(makeWornTex(T));
 
   const matFn = (opts = {}, rough = 0.90) => isMob
-    ? new T.MeshLambertMaterial({ color: 0xffffff, ...opts })
-    : new T.MeshStandardMaterial({ color: 0xffffff, roughness: rough, metalness: 0.0, envMapIntensity: 0.34, ...opts });
+    ? new T.MeshLambertMaterial({ color: 0xffffff, map: opts.map || null, vertexColors: !!opts.vertexColors })
+    : new T.MeshStandardMaterial({ color: 0xffffff, roughness: rough, metalness: 0.0, envMapIntensity: 0.36, ...opts });
   const mats = {
-    wood: matFn({ map: logTex }, 0.88),
-    thatch: matFn({ map: thatchTex }, 0.96),
-    shingle: matFn({ map: shingleTex }, 0.89),
-    stone: matFn({ map: stoneTex }, 0.82),
+    wood: matFn({ map: logTex, bumpMap: logBump, bumpScale: 0.28 }, 0.87),
+    thatch: matFn({ map: thatchTex, bumpMap: thatchBump, bumpScale: 0.42 }, 0.95),
+    shingle: matFn({ map: shingleTex, bumpMap: shingleBump, bumpScale: 0.34 }, 0.88),
+    stone: matFn({ map: stoneTex, bumpMap: stoneBump, bumpScale: 0.36 }, 0.84),
     earth: matFn({ map: earthTex }, 0.95),
     charred: matFn({ map: charredTex }, 0.96),
-    worn: matFn({ map: wornTex }, 0.94),
+    worn: matFn({ map: wornTex, bumpMap: logBump, bumpScale: 0.24 }, 0.94),
     accent: matFn({}, 0.90),
-    glow: new T.MeshBasicMaterial({ color: 0xffb24c })
+    glow: new T.MeshBasicMaterial({ color: 0xffb24c }),
+    // Vertex-colored variants (multiplies glTF COLOR_0 baked AO & accents with instanceColor & bumpMap!)
+    woodVC: matFn({ map: logTex, bumpMap: logBump, bumpScale: 0.30, vertexColors: true }, 0.87),
+    thatchVC: matFn({ map: thatchTex, bumpMap: thatchBump, bumpScale: 0.46, vertexColors: true }, 0.95),
+    shingleVC: matFn({ map: shingleTex, bumpMap: shingleBump, bumpScale: 0.36, vertexColors: true }, 0.88),
+    stoneVC: matFn({ map: stoneTex, bumpMap: stoneBump, bumpScale: 0.38, vertexColors: true }, 0.84),
+    earthVC: matFn({ map: earthTex, vertexColors: true }, 0.95),
+    charredVC: matFn({ map: charredTex, vertexColors: true }, 0.92),
+    accentVC: matFn({ vertexColors: true }, 0.90),
+    glowVC: new T.MeshBasicMaterial({ color: 0xffffff, vertexColors: true })
   };
 
   const dummy = new T.Object3D();
@@ -315,7 +333,8 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo, isMob 
   const cone7G = new T.ConeGeometry(0.5, 1, 7);
   const cone4G = new T.ConeGeometry(0.5, 1, 4);
   const frustumG = new T.CylinderGeometry(0.35, 0.56, 1, 12);
-  const foliageG = (typeof GLB3D !== 'undefined' && GLB3D.broadleaf && GLB3D.broadleaf.foliage) || makeLeafClusterGeo(T);
+  const hasBroadleafGLB = typeof GLB3D !== 'undefined' && !!(GLB3D.broadleaf && GLB3D.broadleaf.foliage);
+  const foliageG = hasBroadleafGLB ? GLB3D.broadleaf.foliage : makeLeafClusterGeo(T);
 
   const pools = {
     woodBox: mkPool(boxG, mats.wood, 5600, true, true, true),
@@ -336,42 +355,43 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo, isMob 
     charCyl: mkPool(cyl8G, mats.charred, 600, true, false, true),
     accentBox: mkPool(boxG, mats.accent, 600, true, false, true),
     accentCone: mkPool(cone4G, mats.accent, 240, true, true, true),
-    foliage: mkPool(foliageG, mats.accent, 8000, true, true, true),
+    foliage: mkPool(foliageG, hasBroadleafGLB ? mats.accentVC : mats.accent, 8000, true, true, true),
     glowBox: mkPool(boxG, mats.glow, 480, false, false, false)
   };
-  // Stage B2: Instanced pools backed by embedded CC0-1.0 GLB models (0 draw calls when unused)
+  // Stage B2/B3: Instanced pools backed by embedded CC0-1.0 GLB models with baked linear COLOR_0 AO
   if (typeof GLB3D !== 'undefined') {
+    const vc = (geo, mVC, mPlain) => (geo && geo.attributes && geo.attributes.color ? mVC : mPlain);
     if (GLB3D.house?.wall) {
-      pools.houseWall = mkPool(GLB3D.house.wall, mats.wood, 900, true, true, true);
-      pools.houseEarthWall = mkPool(GLB3D.house.wall, mats.earth, 400, true, true, true);
-      pools.houseRoofThatch = mkPool(GLB3D.house.roof, mats.thatch, 900, true, true, true);
-      pools.houseRoofShingle = mkPool(GLB3D.house.roof, mats.shingle, 600, true, true, true);
-      pools.houseTrim = mkPool(GLB3D.house.trim, mats.wood, 900, true, true, true);
+      pools.houseWall = mkPool(GLB3D.house.wall, vc(GLB3D.house.wall, mats.woodVC, mats.wood), 900, true, true, true);
+      pools.houseEarthWall = mkPool(GLB3D.house.wall, vc(GLB3D.house.wall, mats.earthVC, mats.earth), 400, true, true, true);
+      pools.houseRoofThatch = mkPool(GLB3D.house.roof, vc(GLB3D.house.roof, mats.thatchVC, mats.thatch), 900, true, true, true);
+      pools.houseRoofShingle = mkPool(GLB3D.house.roof, vc(GLB3D.house.roof, mats.shingleVC, mats.shingle), 600, true, true, true);
+      pools.houseTrim = mkPool(GLB3D.house.trim, vc(GLB3D.house.trim, mats.woodVC, mats.wood), 900, true, true, true);
     }
     if (GLB3D.hut?.wall) {
-      pools.hutWall = mkPool(GLB3D.hut.wall, mats.earth, 300, true, true, true);
-      pools.hutRoof = mkPool(GLB3D.hut.roof, mats.thatch, 300, true, true, true);
-      pools.hutTrim = mkPool(GLB3D.hut.trim, mats.wood, 300, true, true, true);
+      pools.hutWall = mkPool(GLB3D.hut.wall, vc(GLB3D.hut.wall, mats.earthVC, mats.earth), 300, true, true, true);
+      pools.hutRoof = mkPool(GLB3D.hut.roof, vc(GLB3D.hut.roof, mats.thatchVC, mats.thatch), 300, true, true, true);
+      pools.hutTrim = mkPool(GLB3D.hut.trim, vc(GLB3D.hut.trim, mats.woodVC, mats.wood), 300, true, true, true);
     }
     if (GLB3D.smithy?.wall) {
-      pools.smithyWall = mkPool(GLB3D.smithy.wall, mats.wood, 64, true, true, true);
-      pools.smithyRoof = mkPool(GLB3D.smithy.roof, mats.shingle, 64, true, true, true);
-      pools.smithyStone = mkPool(GLB3D.smithy.stone, mats.stone, 64, true, true, true);
-      pools.smithyTrim = mkPool(GLB3D.smithy.trim, mats.charred, 64, true, true, true);
-      pools.smithyEmber = mkPool(GLB3D.smithy.ember, mats.glow, 64, false, false, false);
+      pools.smithyWall = mkPool(GLB3D.smithy.wall, vc(GLB3D.smithy.wall, mats.woodVC, mats.wood), 64, true, true, true);
+      pools.smithyRoof = mkPool(GLB3D.smithy.roof, vc(GLB3D.smithy.roof, mats.shingleVC, mats.shingle), 64, true, true, true);
+      pools.smithyStone = mkPool(GLB3D.smithy.stone, vc(GLB3D.smithy.stone, mats.stoneVC, mats.stone), 64, true, true, true);
+      pools.smithyTrim = mkPool(GLB3D.smithy.trim, vc(GLB3D.smithy.trim, mats.charredVC, mats.charred), 64, true, true, true);
+      pools.smithyEmber = mkPool(GLB3D.smithy.ember, vc(GLB3D.smithy.ember, mats.glowVC, mats.glow), 64, false, false, false);
     }
     if (GLB3D.well?.stone) {
-      pools.wellStone = mkPool(GLB3D.well.stone, mats.stone, 80, true, true, true);
-      pools.wellWood = mkPool(GLB3D.well.wood, mats.wood, 80, true, true, true);
-      pools.wellRoof = mkPool(GLB3D.well.roof, mats.shingle, 80, true, true, true);
-      pools.wellWater = mkPool(GLB3D.well.water, mats.accent, 80, false, true, true);
+      pools.wellStone = mkPool(GLB3D.well.stone, vc(GLB3D.well.stone, mats.stoneVC, mats.stone), 80, true, true, true);
+      pools.wellWood = mkPool(GLB3D.well.wood, vc(GLB3D.well.wood, mats.woodVC, mats.wood), 80, true, true, true);
+      pools.wellRoof = mkPool(GLB3D.well.roof, vc(GLB3D.well.roof, mats.shingleVC, mats.shingle), 80, true, true, true);
+      pools.wellWater = mkPool(GLB3D.well.water, vc(GLB3D.well.water, mats.accentVC, mats.accent), 80, false, true, true);
     }
     if (GLB3D.pier?.wood) {
-      pools.pierWood = mkPool(GLB3D.pier.wood, mats.wood, 64, true, true, true);
-      pools.pierTrim = mkPool(GLB3D.pier.trim, mats.wood, 64, true, true, true);
+      pools.pierWood = mkPool(GLB3D.pier.wood, vc(GLB3D.pier.wood, mats.woodVC, mats.wood), 64, true, true, true);
+      pools.pierTrim = mkPool(GLB3D.pier.trim, vc(GLB3D.pier.trim, mats.woodVC, mats.wood), 64, true, true, true);
     }
     if (GLB3D.broadleaf?.trunk) {
-      pools.treeTrunk = mkPool(GLB3D.broadleaf.trunk, mats.wood, 1800, true, false, true);
+      pools.treeTrunk = mkPool(GLB3D.broadleaf.trunk, vc(GLB3D.broadleaf.trunk, mats.woodVC, mats.wood), 1800, true, false, true);
     }
   }
 
@@ -468,16 +488,25 @@ function makeLocalBuilder3D(kit, x, z, angle, seatEach = false) {
 
 /* ---------- Generic state & site fallbacks ---------- */
 function buildGenericRuin3D(B, w, d, state, P) {
+  const hw = w * 0.42, hd = d * 0.42;
   if (state === 'burned') {
-    // Burned shell in charred material + jagged charred corner posts
-    B.put('charBox', 0, 1.0, 0, w * 0.92, 2.0, d * 0.92, P.burnt);
-    for (const [lx, lz, h] of [[-w * 0.42, -d * 0.42, 3.2], [w * 0.42, -d * 0.42, 2.5], [-w * 0.42, d * 0.42, 2.8], [w * 0.42, d * 0.42, 1.9]]) {
-      B.put('charCyl', lx, h * 0.5, lz, 0.9, h, 0.9, P.burnt);
+    // Authentic burned ruin: low ash-grey stone foundation walls + fallen charred beams + jagged corner posts (no pitch-black cube)
+    B.put('stoneBox', 0, 0.45, -hd, w * 0.88, 0.9, 0.75, P.rubble);
+    B.put('stoneBox', -hw, 0.40, 0, 0.75, 0.8, d * 0.82, P.rubble);
+    B.put('charBox', 0.4, 0.55, 0.3, w * 0.72, 0.45, 0.55, P.burnt, 0.28, 0.08, 0.14);
+    B.put('charBox', -0.5, 0.45, -0.4, w * 0.62, 0.42, 0.50, P.burnt, -0.35, -0.06, -0.12);
+    for (const [lx, lz, h] of [[-hw, -hd, 2.8], [hw, -hd, 2.1], [-hw, hd, 2.4], [hw, hd, 1.7]]) {
+      B.put('charCyl', lx, h * 0.5, lz, 0.72, h, 0.72, P.burnt);
     }
   } else {
-    // Collapsed ruin in weathered material + fallen tilted roof slab
-    B.put('wornBox', 0, 0.95, 0, w * 0.94, 1.9, d * 0.94, P.rubble);
-    B.put('wornRoof', 0.5, 1.55, 0, w * 0.9, 2.3, d * 0.86, P.rot, 0.16, 0.1, 0.28);
+    // Weathered mossy ruin: broken low stone plinth segments, fallen weathered log beams & wild grass tufts!
+    B.put('stoneBox', 0, 0.42, -hd, w * 0.84, 0.85, 0.72, P.rubble);
+    B.put('stoneBox', -hw, 0.38, 0.2, 0.72, 0.76, d * 0.72, P.rubble);
+    B.put('stoneBox', hw, 0.32, -0.4, 0.68, 0.64, d * 0.54, P.rubble);
+    B.put('wornBox', 0.2, 0.48, 0.2, w * 0.76, 0.46, 0.58, P.rot, 0.22, 0.06, 0.12);
+    B.put('wornBox', -0.4, 0.42, -0.5, w * 0.64, 0.42, 0.52, P.rot, -0.42, -0.05, -0.10);
+    B.put('foliage', hw * 0.45, 0.75, hd * 0.45, 2.4, 1.5, 2.4, P.hutRoof, 0.5);
+    B.put('foliage', -hw * 0.5, 0.65, -hd * 0.35, 2.0, 1.3, 2.0, P.hutRoof, 1.9);
   }
 }
 
@@ -970,7 +999,7 @@ registerBuildingKind('granary', {
     const { width: w, depth: d } = buildFootprint(bd);
     const dia = Math.max(9.5, Math.min(w, d));
     if (state === 'ruin' || state === 'burned') {
-      B.put(state === 'burned' ? 'charCyl' : 'wornBox', 0, 1.4, 0, dia * 0.9, 2.8, dia * 0.9, state === 'burned' ? P.burnt : P.rubble);
+      buildGenericRuin3D(B, dia * 0.85, dia * 0.85, state, P);
       return;
     }
     const worn = state === 'worn', hs = worn ? 0.86 : 1;
@@ -1018,7 +1047,8 @@ registerBuildingKind('well', {
   label: 'колодец', fp: { width: 9, depth: 9 },
   build3D(B, bd, state, { P }) {
     if (state === 'ruin' || state === 'burned') {
-      B.put(state === 'burned' ? 'charCyl' : 'stoneCyl', 0, 0.9, 0, 9.0, 1.8, 9.0, state === 'burned' ? P.burnt : P.rubble);
+      B.put('stoneCyl', 0, 0.7, 0, 6.2, 1.4, 6.2, state === 'burned' ? P.burnt : P.rubble);
+      B.put('foliage', 1.8, 0.7, 1.4, 2.2, 1.4, 2.2, P.hutRoof, 0.8);
       return;
     }
     const worn = state === 'worn';

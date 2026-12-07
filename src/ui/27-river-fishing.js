@@ -135,10 +135,11 @@ function appendRiverFishing3D(W0, now, bodyCount, cargoWCount) {
         const cy = gh(cx, cz);
         const bob = (!atBank && !reduce) ? Math.abs(Math.sin(now / 150 + a.id)) * 0.55 : 0;
         const s = 0.62, glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
-        setInst3(V3.bodies, bodyCount, cx, cy + (glbVil ? 0 : 2.9 * s) + bob, cz, s, s, s, rodYaw, 0, 0);
-        setInst3(V3.heads, bodyCount, cx, cy + (glbVil ? 6.55 : 6.9) * s + bob, cz, s, s, s, rodYaw, 0, 0);
+        const sc = s * 0.68;
+        setInst3(V3.bodies, bodyCount, cx, cy + (glbVil ? 0 : 2.9 * sc) + bob, cz, sc, sc, sc, rodYaw, 0, 0);
+        setInst3(V3.heads, bodyCount, cx, cy + (glbVil ? 6.15 : 6.9) * sc + bob, cz, sc, sc, sc, rodYaw, 0, 0);
         V3.bodies.setColorAt(bodyCount, col.clone().lerp(new THREE.Color(0xfff0d4), 0.16));
-        V3.heads.setColorAt(bodyCount, col.clone().lerp(new THREE.Color(0xf6dac0), 0.45));
+        V3.heads.setColorAt(bodyCount, new THREE.Color(0xebbf98));
         bodyCount++;
         // Tiny second fishing twig when child sits beside adult at the pool
         if (atBank && cargoWCount < maxW) {
