@@ -16091,13 +16091,39 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo, isMob 
   const craftTex = srgb(makeCraftTex(T)), craftBump = mkBump(craftTex);
 
   const snowUniform = { value: 0 };
-  const applySnowShader = (mat, cap = 0.88) => {
+  const windUniform = { value: new T.Vector4(0, 0.7, 0.4, 0.5) }; // x=time, y=windX, z=windZ, w=strength
+  const windVertChunk = (amp, y0, y1, freq, isBanner) => isBanner
+    ? `
+vec4 wOrigin = vec4(0.0, 0.0, 0.0, 1.0);
+#ifdef USE_INSTANCING
+wOrigin = instanceMatrix * wOrigin;
+#endif
+vec3 wWorld = (modelMatrix * wOrigin).xyz;
+float wPin = smoothstep(${y0.toFixed(2)}, ${y1.toFixed(2)}, transformed.x);
+float wWave = sin(transformed.x * 0.72 - uWind.x * 6.4 + wWorld.x * 0.09) * 0.75 + sin(transformed.x * 1.45 - uWind.x * 10.2) * 0.25;
+transformed.z += wWave * wPin * ${amp.toFixed(3)} * (0.65 + uWind.w * 0.55);
+transformed.y += cos(transformed.x * 0.55 - uWind.x * 5.2) * wPin * ${(amp * 0.22).toFixed(3)};`
+    : `
+vec4 wOrigin = vec4(0.0, 0.0, 0.0, 1.0);
+#ifdef USE_INSTANCING
+wOrigin = instanceMatrix * wOrigin;
+#endif
+vec3 wWorld = (modelMatrix * wOrigin).xyz;
+float wMask = smoothstep(${y0.toFixed(2)}, ${y1.toFixed(2)}, transformed.y);
+float wPhase = wWorld.x * ${(0.068 * freq).toFixed(4)} + wWorld.z * ${(0.052 * freq).toFixed(4)} - uWind.x * ${(2.35 * freq).toFixed(3)};
+float wGust = sin(wPhase) * 0.68 + sin(wPhase * 2.13 + wWorld.z * 0.04) * 0.32;
+float wShift = wGust * wMask * ${amp.toFixed(3)} * uWind.w;
+transformed.x += uWind.y * wShift;
+transformed.z += uWind.z * wShift;`;
+
+  const applySnowShader = (mat, cap = 0.88, windAmp = 0, windY0 = 0.0, windY1 = 1.6, windFreq = 1.0) => {
     if (isMob || !mat) return mat;
     mat.onBeforeCompile = shader => {
       shader.uniforms.uSnow = snowUniform;
+      if (windAmp > 0) shader.uniforms.uWind = windUniform;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vSnowWPos;\nvarying float vSnowUp;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
+        .replace('#include <common>', `#include <common>\n${windAmp > 0 ? 'uniform vec4 uWind;\n' : ''}varying vec3 vSnowWPos;\nvarying float vSnowUp;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>${windAmp > 0 ? windVertChunk(windAmp, windY0, windY1, windFreq, false) : ''}
 vec4 snowWP = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
 snowWP = instanceMatrix * snowWP;
@@ -16113,6 +16139,17 @@ if (uSnow > 0.01) {
   float snowK = clamp(upK * uSnow * sPatch, 0.0, ${cap.toFixed(2)});
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.92, 0.97), snowK);
 }`);
+    };
+    return mat;
+  };
+
+  const applyWindShader = (mat, windAmp = 0.35, windY0 = 0.05, windY1 = 1.0, freq = 1.0, isBanner = false) => {
+    if (isMob || !mat) return mat;
+    mat.onBeforeCompile = shader => {
+      shader.uniforms.uWind = windUniform;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform vec4 uWind;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>${windVertChunk(windAmp, windY0, windY1, freq, isBanner)}`);
     };
     return mat;
   };
@@ -16139,7 +16176,7 @@ if (uSnow > 0.01) {
     charredVC: matFn({ map: charredTex, vertexColors: true }, 0.92),
     accentVC: matFn({ vertexColors: true }, 0.90),
     craftVC: applySnowShader(matFn({ map: craftTex, bumpMap: craftBump, bumpScale: 0.24, vertexColors: true }, 0.89), 0.84),
-    glowVC: new T.MeshBasicMaterial({ color: 0xffffff, vertexColors: true })
+    glowVC: new T.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, toneMapped: false, fog: false })
   };
 
   const dummy = new T.Object3D();
@@ -16308,7 +16345,7 @@ if (uSnow > 0.01) {
   }
 
   return {
-    T, mats, pools, pal, snowUniform, applySnowShader, smokes: [],
+    T, mats, pools, pal, snowUniform, windUniform, applySnowShader, applyWindShader, smokes: [],
     reset() {
       for (const k in pools) pools[k].reset();
       this.smokes.length = 0;
@@ -23122,46 +23159,58 @@ function renderSeaVessels3D(W0, now) {
   const colShipHull = new T.Color(0x4a2f1b);
   const colShipSail = new T.Color(0xf4d28c);
 
-  // 1. Settler / emigrant boats (curved clinker hull + wind-billowed cream square sail)
+  // 1. Settler / emigrant boats (curved clinker hull + wind-billowed cream square sail, weather-reactive wave heave & pitch)
   const wy = typeof WATER_Y === 'number' ? WATER_Y : -3.6;
   const glbBoat = typeof GLB3D !== 'undefined' && !!GLB3D.boat?.hull;
+  const wk = W0.weather?.kind || 'clear';
+  const seaSwell = W0.frozen || reduce ? 0 : wk === 'storm' ? 1.95 : wk === 'rain' ? 1.38 : 1.0;
   for (const b of W0.boats || []) {
     const p = boatPos(b, W0.tick);
     if (!p || hb >= maxH) continue;
-    const bob = p.beached || reduce ? 0 : Math.sin(now / 520 + b.t) * 0.45;
+    const ph = now / 520 + b.t * 0.7;
+    const bob = p.beached ? 0 : Math.sin(ph) * 0.45 * seaSwell;
+    const pitch = p.beached ? 0 : Math.cos(ph * 0.85) * 0.045 * seaSwell;
+    const roll = p.beached ? 0 : Math.sin(ph * 1.15 + 1.1) * 0.065 * seaSwell;
     const afloat = wy + (glbBoat ? -0.25 : 0.5) + bob;
     const hullY = p.beached ? Math.max(wy + 0.1, gh(p.x, p.y)) : afloat;
     const sc = p.fade * 0.92;
-    setInst3(V3.hull, hb, p.x, hullY + (glbBoat ? 0 : 1.4), p.y, sc, sc * 0.95, sc * 0.95, -p.a, 0, 0);
+    setInst3(V3.hull, hb, p.x, hullY + (glbBoat ? 0 : 1.4), p.y, sc, sc * 0.95, sc * 0.95, -p.a, pitch, roll);
     V3.hull.setColorAt(hb++, colSettlerHull);
     if (!p.beached && sl < maxS) {
-      setInst3(V3.sail, sl, p.x, afloat + 10.8, p.y, sc, sc, sc, -p.a, 0, 0);
+      const billow = 1 + Math.sin(ph * 1.3) * 0.05 * seaSwell;
+      setInst3(V3.sail, sl, p.x, afloat + 10.8, p.y, sc, sc, sc * billow, -p.a, pitch * 0.65, roll * 0.85);
       V3.sail.setColorAt(sl++, colSettlerSail);
     }
   }
 
-  // 2. Village sea fishing boats (curved open clinker skiff, NO sail, gentle wave bob & pitch)
+  // 2. Village sea fishing boats (curved open clinker skiff — gentle pier ripple when moored, full wave roll/pitch at sea!)
   for (const b of collectFishingBoats(W0, now)) {
     if (hb >= maxH) break;
     const phase = now / 580 + b.x * 0.09 + b.y * 0.05;
-    const bob = b.atSea && !reduce ? Math.sin(phase) * 0.35 : 0;
-    const roll = b.atSea && !reduce ? Math.cos(phase * 0.8) * 0.08 : 0;
+    const rockK = b.atSea ? seaSwell : (b.pier ? seaSwell * 0.34 : 0);
+    const bob = rockK > 0 ? Math.sin(phase) * 0.35 * rockK : 0;
+    const roll = rockK > 0 ? Math.cos(phase * 0.85) * 0.085 * rockK : 0;
+    const pitch = rockK > 0 ? Math.sin(phase * 0.65 + 0.7) * 0.045 * rockK : 0;
     const hullY = b.atSea
       ? (wy + (glbBoat ? -0.18 : 0.05) + bob)
-      : (b.pier ? wy + (glbBoat ? -0.12 : 0.25) : Math.max(wy + 0.05, gh(b.x, b.y)));
-    setInst3(V3.hull, hb, b.x, hullY + (glbBoat ? 0 : 0.45), b.y, 0.56, 0.58, 0.60, -b.a, 0, roll);
+      : (b.pier ? wy + (glbBoat ? -0.12 : 0.25) + bob : Math.max(wy + 0.05, gh(b.x, b.y)));
+    setInst3(V3.hull, hb, b.x, hullY + (glbBoat ? 0 : 0.45), b.y, 0.56, 0.58, 0.60, -b.a, pitch, roll);
     V3.hull.setColorAt(hb++, colFishHull);
   }
 
   // 3. Overseas trading ships (large broad clinker merchant cog + tall warm ochre-cream sail)
   for (const sh of collectOverseasShips(W0, now)) {
     if (hb >= maxH) break;
-    const bob = reduce ? 0 : Math.sin(now / 700 + sh.x * 0.04) * 0.55;
+    const ph = now / 700 + sh.x * 0.04;
+    const bob = Math.sin(ph) * 0.55 * seaSwell;
+    const pitch = Math.cos(ph * 0.75) * 0.038 * seaSwell;
+    const roll = Math.sin(ph * 0.95 + 0.9) * 0.055 * seaSwell;
     const sc = sh.fade;
-    setInst3(V3.hull, hb, sh.x, wy + (glbBoat ? -0.45 : 3.0) + bob, sh.y, sc * 1.48, sc * 1.38, sc * 1.52, -sh.a, 0, 0);
+    setInst3(V3.hull, hb, sh.x, wy + (glbBoat ? -0.45 : 3.0) + bob, sh.y, sc * 1.48, sc * 1.38, sc * 1.52, -sh.a, pitch, roll);
     V3.hull.setColorAt(hb++, colShipHull);
     if (sl < maxS) {
-      setInst3(V3.sail, sl, sh.x, wy + bob + 16.0, sh.y, sc * 1.35, sc * 1.48, sc * 1.48, -sh.a, 0, 0);
+      const billow = 1 + Math.sin(ph * 1.2) * 0.045 * seaSwell;
+      setInst3(V3.sail, sl, sh.x, wy + bob + 16.0, sh.y, sc * 1.35, sc * 1.48, sc * 1.48 * billow, -sh.a, pitch * 0.6, roll * 0.8);
       V3.sail.setColorAt(sl++, colShipSail);
     }
   }
@@ -25292,14 +25341,16 @@ function makeSkyDome(T) {
   mesh.frustumCulled = false;
   return { mesh, mat };
 }
-function makeSmokeSystem(T, maxPts = 480) {
+function makeSmokeSystem(T, maxPts = 560) {
   const pos = new Float32Array(maxPts * 3);
   const sizes = new Float32Array(maxPts);
   const alphas = new Float32Array(maxPts);
+  const darks = new Float32Array(maxPts);
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.BufferAttribute(pos, 3));
   geo.setAttribute('aSize', new T.BufferAttribute(sizes, 1));
   geo.setAttribute('aAlpha', new T.BufferAttribute(alphas, 1));
+  geo.setAttribute('aDark', new T.BufferAttribute(darks, 1));
   const mat = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -25310,23 +25361,28 @@ function makeSmokeSystem(T, maxPts = 480) {
     vertexShader: `
       attribute float aSize;
       attribute float aAlpha;
+      attribute float aDark;
       varying float vAlpha;
+      varying float vDark;
       void main() {
         vAlpha = aAlpha;
+        vDark = aDark;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(aSize * (520.0 / max(18.0, -mv.z)), 1.5, 92.0);
+        gl_PointSize = clamp(aSize * (520.0 / max(18.0, -mv.z)), 1.5, 96.0);
       }
     `,
     fragmentShader: `
       uniform sampler2D uMap;
       uniform vec3 uColor;
       varying float vAlpha;
+      varying float vDark;
       void main() {
         vec4 tex = texture2D(uMap, gl_PointCoord);
         float a = tex.a * vAlpha;
         if (a < 0.008) discard;
-        gl_FragColor = vec4(uColor * tex.rgb, a);
+        vec3 baseCol = mix(uColor, vec3(0.14, 0.12, 0.11), vDark);
+        gl_FragColor = vec4(baseCol * tex.rgb, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -25334,7 +25390,88 @@ function makeSmokeSystem(T, maxPts = 480) {
   });
   const pts = new T.Points(geo, mat);
   pts.frustumCulled = false;
-  return { pts, geo, mat, pos, sizes, alphas, max: maxPts };
+  return { pts, geo, mat, pos, sizes, alphas, darks, max: maxPts };
+}
+function makeEmberSystem(T, maxPts = 320) {
+  // Glowing rising sparks & flames for active raids/fires, ceremonial bonfires (S.rites) & working smithy forges (+1 call only when active)
+  const pos = new Float32Array(maxPts * 3);
+  const sizes = new Float32Array(maxPts);
+  const alphas = new Float32Array(maxPts);
+  const heat = new Float32Array(maxPts);
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  geo.setAttribute('aSize', new T.BufferAttribute(sizes, 1));
+  geo.setAttribute('aAlpha', new T.BufferAttribute(alphas, 1));
+  geo.setAttribute('aHeat', new T.BufferAttribute(heat, 1));
+  const mat = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    uniforms: {
+      uMap: { value: makeParticleTex(T) }
+    },
+    vertexShader: `
+      attribute float aSize;
+      attribute float aAlpha;
+      attribute float aHeat;
+      varying float vAlpha;
+      varying float vHeat;
+      void main() {
+        vAlpha = aAlpha;
+        vHeat = aHeat;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(aSize * (520.0 / max(18.0, -mv.z)), 2.0, 68.0);
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D uMap;
+      varying float vAlpha;
+      varying float vHeat;
+      void main() {
+        vec4 tex = texture2D(uMap, gl_PointCoord);
+        float a = tex.a * vAlpha;
+        if (a < 0.01) discard;
+        vec3 col = mix(vec3(1.0, 0.34, 0.08), vec3(1.0, 0.86, 0.42), vHeat);
+        gl_FragColor = vec4(col * 1.15, a);
+      }
+    `
+  });
+  const pts = new T.Points(geo, mat);
+  pts.frustumCulled = false;
+  pts.visible = false;
+  return { pts, geo, mat, pos, sizes, alphas, heat, max: maxPts };
+}
+function makePennantGeo(T) {
+  // Segmented medieval swallowtail war pennant pinned at x=0 for GPU cloth wave animation
+  const segs = 6, len = 13.5, h0 = 6.4;
+  const pos = [], uvs = [], cols = [], idx = [];
+  for (let i = 0; i <= segs; i++) {
+    const u = i / segs;
+    const x = u * len;
+    const halfH = h0 * 0.5 * (1 - u * 0.36);
+    const notch = i === segs ? -2.8 : 0;
+    // Top, middle, bottom vertices so last column forms a clean swallowtail notch
+    pos.push(x, halfH, 0, x + notch, 0, 0, x, -halfH, 0);
+    uvs.push(u, 1, u, 0.5, u, 0);
+    // Warm gilded/crimson trim along borders & swallowtail tips, bright heraldic cloth center
+    const tip = u > 0.7 ? 0.85 : 1.0;
+    cols.push(1.0, 0.72 * tip, 0.58 * tip, 1.0, 1.0, 1.0, 1.0, 0.72 * tip, 0.58 * tip);
+  }
+  for (let i = 0; i < segs; i++) {
+    const a = i * 3, b = (i + 1) * 3;
+    // Upper ribbon strip
+    idx.push(a, a + 1, b, b, a + 1, b + 1);
+    // Lower ribbon strip
+    idx.push(a + 1, a + 2, b + 1, b + 1, a + 2, b + 2);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute('uv', new T.BufferAttribute(new Float32Array(uvs), 2));
+  g.setAttribute('color', new T.BufferAttribute(new Float32Array(cols), 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
 }
 function makeParticleTex(T) {
   const c = document.createElement('canvas'); c.width = c.height = 32;
@@ -25605,9 +25742,14 @@ if (gRDet > 0.005) {
   const roofZGeo = gableRoofGeo(T, true, 0.12, 0.06);
   V3.kit = createBuildKit3D(T, V3.scene, V3.wallTex, V3.roofTex, roofXGeo, roofZGeo, isMob3);
   V3.brewSmokes = [];
+  V3.forges = [];
   if (V3.kit.applySnowShader) {
-    V3.kit.applySnowShader(V3.trees.material, 0.74);
-    V3.kit.applySnowShader(V3.bushes.material, 0.62);
+    V3.kit.applySnowShader(V3.trees.material, 0.74, 0.14, 0.0, 2.2, 0.85);
+    V3.kit.applySnowShader(V3.bushes.material, 0.62, 0.10, -0.4, 1.4, 0.95);
+  }
+  if (V3.kit.applyWindShader) {
+    if (V3.flora) V3.kit.applyWindShader(V3.flora.material, 0.16, 0.02, 0.75, 1.25, false);
+    if (V3.reeds) V3.kit.applyWindShader(V3.reeds.material, 0.30, 0.04, 1.4, 1.32, false);
   }
   // Warm reusable village hearth PointLights for cozy dusk/night glow (+0 draw calls!)
   V3.nightLights = [];
@@ -25644,8 +25786,14 @@ if (gRDet > 0.005) {
   const cartG = (hasGLB && GLB3D.cart?.cart) || new T.BoxGeometry(7, 4, 10);
   V3.cartGLB = !!(hasGLB && GLB3D.cart?.cart);
   V3.carts = mk(cartG, lam(V3.cartGLB ? 0xffffff : 0x8a5a2b, { vertexColors: hasVC(cartG) }, 0.88), 80, true, false);
-  V3.flags = mk(new T.ConeGeometry(4, 10, 3), lam(0xffffff), 20, true, false);
-  V3.poles = mk(new T.CylinderGeometry(0.6, 0.6, 30, 4), lam(0x2a2a2a), 20, true, false);
+  // Stage Д1: Segmented double-sided swallowtail war pennant waving in the wind (+0 draw calls, replaces cone)
+  const flagMat = lam(0xffffff, { vertexColors: true, side: T.DoubleSide }, 0.82);
+  if (V3.kit.applyWindShader) V3.kit.applyWindShader(flagMat, 1.15, 0.0, 11.5, 1.0, true);
+  V3.flags = mk(makePennantGeo(T), flagMat, 24, true, false);
+  V3.poles = mk(new T.CylinderGeometry(0.32, 0.42, 26, 5), lam(0x523c26, {}, 0.88), 24, true, false);
+  // Stage Д1: Ceremonial 3D rite rings (wedding/feast gold ring, funeral silver-slate ring; +1 draw call ONLY when S.rites active!)
+  const riteRingMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.48, side: T.DoubleSide, depthWrite: false, toneMapped: false });
+  V3.riteRings = mk(new T.RingGeometry(0.89, 1.0, 36).rotateX(-Math.PI / 2), riteRingMat, 16, false, false);
 
   // Sculpted carried loads (tied firewood bundle, burlap grain sack, hewn stone block, wooden pail)
   const logG = (hasGLB && GLB3D.props?.bundleWood) || (() => { const g0 = new T.CylinderGeometry(1, 1, 8, 6); g0.rotateZ(Math.PI / 2); return g0; })();
@@ -25662,10 +25810,14 @@ if (gRDet > 0.005) {
   V3.bridges = mk(bridgeG, bridgeMat, 80, true, true);
   V3.rails = V3.bridgeGLB ? null : mk(new T.BoxGeometry(24, 2.2, 0.7), lam(0x664628), 160, true, false);
   const wheatG = (hasGLB && (GLB3D.wheat?.stalks || GLB3D.wheat?.sheaf)) || wheatGeo(T);
-  V3.crops = mk(wheatG, lam(0xffffff, { vertexColors: hasVC(wheatG) }, 0.94), 4800, false, true);
-  // Soft billboarded chimney smoke wisps (1 draw call, replaces opaque ping-pong spheres)
-  V3.smokeSys = makeSmokeSystem(T, 480);
+  const wheatMat = lam(0xffffff, { vertexColors: hasVC(wheatG) }, 0.94);
+  if (V3.kit.applyWindShader) V3.kit.applyWindShader(wheatMat, 0.42, 0.05, 0.95, 1.15, false);
+  V3.crops = mk(wheatG, wheatMat, 4800, false, true);
+  // Soft billboarded chimney & dark raid smoke wisps (1 draw call, per-particle tint) + additive sparks/flames (1 draw call only when active)
+  V3.smokeSys = makeSmokeSystem(T, 560);
   V3.scene.add(V3.smokeSys.pts);
+  V3.emberSys = makeEmberSystem(T, 320);
+  V3.scene.add(V3.emberSys.pts);
   V3.bucket = mk(new T.CylinderGeometry(0.72, 0.55, 1.35, 8), lam(0x765638), 200);
   V3.springM = mk(new T.CylinderGeometry(6.5, 6.5, 0.6, 16), lam(0x529dc8), 64, false, true);
   const hullG = (hasGLB && GLB3D.boat?.hull) || new T.BoxGeometry(26, 5, 10);
@@ -25713,7 +25865,7 @@ if (gRDet > 0.005) {
   V3.scene.add(V3.rainLines);
 
   V3.dummy = new T.Object3D(); V3.col = new T.Color();
-  for (const m of [V3.trees, V3.trunks, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.cloaks, V3.hats, V3.flags, V3.crops, V3.goat, V3.cow, V3.sheep, V3.deer, V3.flora, V3.reeds, V3.birds, V3.hull, V3.sail]) {
+  for (const m of [V3.trees, V3.trunks, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.cloaks, V3.hats, V3.flags, V3.riteRings, V3.crops, V3.goat, V3.cow, V3.sheep, V3.deer, V3.flora, V3.reeds, V3.birds, V3.hull, V3.sail]) {
     if (m) m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
   }
   V3.atmoKey = '';
@@ -26427,10 +26579,14 @@ function rebuildStatic(W0, now) {
   const nightGlow = dayWatch && dailyNight > 0.16;
   const hayBucket = (season === 2 || season === 3) ? Math.floor(W0.tick / 15) : 0;
   const wreck = firstWreck(W0);
-  const objSig = `${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}`;
+  const activeRites = (W0.rites || []).filter(r => W0.tick < r.until);
+  const riteSig = activeRites.map(r => `${r.kind}:${Math.round(r.x)},${Math.round(r.y)}`).join(';');
+  const objSig = `${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}|${riteSig}`;
   if (objSig === V3.objKey) return;
   V3.objKey = objSig;
   V3.objBuilds = (V3.objBuilds || 0) + 1;
+  const forges = [];
+  const bonfires = [];
 
   // Sync exact building/well obstacle grid immediately with static geometry!
   if (typeof rebuildObstacles3D === 'function') rebuildObstacles3D(W0);
@@ -26465,6 +26621,9 @@ function rebuildStatic(W0, now) {
     for (const bd of publicBuildsOf(g)) {
       if (bd.state !== 'ruin' && (bd.kind === 'castle' || bd.kind === 'tower')) hasBannerAnchor = true;
       renderBuilding3D(kit, bd, g, W0, { fill, roofC, bannerCol, hasCrafter, nightGlow, lod });
+      if (hasCrafter && bd.state !== 'ruin' && bd.state !== 'burned' && (bd.kind === 'smithy' || bd.kind === 'workshop' || bd.kind === 'furnace')) {
+        forges.push([bd.x, gh(bd.x, bd.y) + (bd.kind === 'furnace' ? 6.5 : 8.5), bd.y]);
+      }
       // Warm night lantern / window glow on taverns, inns, temples & castles (+0 draw calls!)
       if (nightGlow && lod >= 1 && bd.state !== 'ruin' && bd.state !== 'burned') {
         if (bd.kind === 'tavern' || bd.kind === 'inn' || bd.kind === 'hostel' || bd.kind === 'castle' || bd.kind === 'temple') {
@@ -26481,6 +26640,7 @@ function rebuildStatic(W0, now) {
         kit.pools.stoneBox.add(fx, fy + 0.25, fz, 2.5, 0.5, 2.5, 0.4, P.stone);
         kit.pools.glowBox.add(fx, fy + 0.95, fz, 1.35, 1.15, 1.35, 0.6);
         kit.smokes.push([fx, fy + 1.8, fz, 0.68]);
+        bonfires.push([fx, fy + 1.1, fz, 0.72]);
       }
     }
     // Village banner pole near village green/center when there is no hall/castle/tower carrying the pennant
@@ -26526,8 +26686,41 @@ function rebuildStatic(W0, now) {
   if (typeof buildLivestock3D === 'function') buildLivestock3D(kit, W0, season, P, lod);
   if (typeof buildRiverFishing3D === 'function') buildRiverFishing3D(kit, W0, season, P, lod);
   if (typeof buildSketes3D === 'function') buildSketes3D(kit, W0, P);
+  // Stage Д1: Ceremonial rite bonfire & perimeter torches for active feasts/weddings/assemblies (S.rites, +0 draw calls)
+  for (const r of activeRites) {
+    // Place ceremonial bonfire beside any central well/building so it never clips inside a well!
+    let fx = r.x, fz = r.y;
+    if (typeof isPointInsideBuilding3D === 'function' && isPointInsideBuilding3D(fx, fz, 2.6)) {
+      for (const [ox, oz] of [[6.8, 4.6], [-6.8, 4.6], [6.8, -4.6], [-6.8, -4.6], [0, 8.2]]) {
+        if (!isPointInsideBuilding3D(r.x + ox, r.y + oz, 2.2) && gh(r.x + ox, r.y + oz) >= WATER_Y + 0.6) {
+          fx = r.x + ox; fz = r.y + oz; break;
+        }
+      }
+    }
+    const ry = gh(fx, fz);
+    if (ry < WATER_Y + 0.5) continue;
+    if (r.kind === 'funeral') {
+      kit.pools.stoneBox.add(fx, ry + 0.3, fz, 2.2, 0.6, 2.2, 0.2, P.stone);
+      kit.pools.glowBox.add(fx, ry + 0.85, fz, 0.85, 0.75, 0.85, 0.4);
+    } else {
+      // Feast / wedding / harvest ceremonial bonfire + 4 perimeter torches
+      kit.pools.stoneBox.add(fx, ry + 0.35, fz, 3.4, 0.7, 3.4, 0.3, P.stone);
+      kit.pools.glowBox.add(fx, ry + 1.35, fz, 1.9, 1.75, 1.9, 0.7);
+      const tRad = r.kind === 'feast' ? 14 : 9.5;
+      for (let ti = 0; ti < 4; ti++) {
+        const ang = ti * Math.PI * 0.5 + 0.4;
+        const tx = r.x + Math.cos(ang) * tRad, tz = r.y + Math.sin(ang) * tRad, ty = gh(tx, tz);
+        if (ty < WATER_Y + 0.5) continue;
+        if (typeof isPointInsideBuilding3D === 'function' && isPointInsideBuilding3D(tx, tz, 1.0)) continue;
+        kit.pools.woodCyl.add(tx, ty + 2.6, tz, 0.36, 5.2, 0.36, 0, P.palisade);
+        kit.pools.glowBox.add(tx, ty + 5.5, tz, 0.85, 0.95, 0.85, ang);
+      }
+    }
+  }
   kit.commit();
   V3.brewSmokes = kit.smokes;
+  V3.forges = forges;
+  V3.bonfires = bonfires;
 
   let bi = 0, ri = 0;
   for (const { a, b: b0 } of bridgeSpans(W0)) {
@@ -26695,8 +26888,14 @@ function updateAtmosphere3D(W0, now) {
     su.uSunGlow.value = (rain ? 0.12 : 0.55) * (1 - night * 0.9);
   }
 
-  // Update animated water shader, seasonal roof/foliage snow cover & warm night village lights
+  // Update animated water shader, seasonal snow, GPU foliage/wheat wind & warm fire/forge lights
   if (V3.cloudUniform) V3.cloudUniform.value = reduce ? 4.2 : now * 0.001;
+  if (V3.kit?.windUniform) {
+    const wx0 = W0.wind?.x ?? 0.72, wz0 = W0.wind?.y ?? 0.42;
+    const wl = Math.hypot(wx0, wz0) || 1;
+    const wStr = reduce ? 0 : (storm ? 2.05 : rain ? 1.22 : drought ? 0.42 : 0.62);
+    V3.kit.windUniform.value.set(reduce ? 0 : now * 0.001, wx0 / wl, wz0 / wl, wStr);
+  }
   if (V3.kit?.snowUniform) {
     const doy = W0.tick % 360;
     let snowK = winter ? 1.0 : 0.0;
@@ -26705,29 +26904,48 @@ function updateAtmosphere3D(W0, now) {
     V3.kit.snowUniform.value = snowK;
   }
   if (V3.kit?.mats?.glow) {
-    const flicker = reduce ? 1 : (0.94 + Math.sin(now * 0.0065) * 0.06);
+    const flicker = reduce ? 1 : (0.93 + Math.sin(now * 0.0065) * 0.07);
     V3.kit.mats.glow.color.setRGB(1.0 * flicker, 0.72 * flicker, 0.30 * flicker);
   }
+  if (V3.kit?.mats?.glowVC) {
+    // Active smithy forge bellows breathing (warm orange-amber glow pulse, +0 draw calls!)
+    const fPulse = reduce ? 1.0 : (0.86 + Math.sin(now * 0.0052) * 0.14 + Math.sin(now * 0.0137) * 0.06);
+    V3.kit.mats.glowVC.color.setRGB(1.12 * fPulse, 0.78 * fPulse, 0.44 * fPulse);
+  }
   if (V3.nightLights && V3.nightLights.length) {
-    const nlOn = night > 0.14;
-    if (!nlOn) {
-      for (const pl of V3.nightLights) { pl.visible = false; pl.intensity = 0; }
-    } else {
-      const nearV = (W0.groups || [])
-        .filter(g => g.home && g.members.length >= 2)
-        .map(g => ({ g, d2: (g.home.x - tg.x) ** 2 + (g.home.y - tg.z) ** 2 }))
-        .sort((a, b) => a.d2 - b.d2);
-      const flick = reduce ? 1 : (0.92 + Math.sin(now * 0.0073) * 0.08);
-      for (let i = 0; i < V3.nightLights.length; i++) {
-        const pl = V3.nightLights[i], pick = nearV[i];
-        if (pick) {
-          const hx = pick.g.home.x - 4.2, hz = pick.g.home.y + 3.6;
-          pl.position.set(hx, gh(hx, hz) + 14, hz);
-          pl.intensity = night * 420 * flick;
-          pl.visible = true;
-        } else {
-          pl.visible = false; pl.intensity = 0;
-        }
+    const flick = reduce ? 1 : (0.91 + Math.sin(now * 0.0073) * 0.09);
+    const hotSpots = [];
+    // 1. Active raids / fresh fires & active ceremonial feast bonfires emit warm orange light even at dusk/day!
+    for (const r of W0.rites || []) {
+      if (W0.tick >= r.until || r.kind === 'funeral') continue;
+      hotSpots.push({ x: r.x, z: r.y, yOff: 12, pwr: (260 + night * 220) * flick, prio: 0 });
+    }
+    for (const r of W0.ruins || []) {
+      if (r.cause !== 'burnt' || W0.tick - r.t >= 35) continue;
+      hotSpots.push({ x: r.x, z: r.y, yOff: 13, pwr: (320 + night * 240) * flick, prio: 0 });
+    }
+    // 2. Evening village bonfires at dusk/night
+    if (night > 0.14) {
+      for (const g of W0.groups || []) {
+        if (!g.home || g.members.length < 2) continue;
+        hotSpots.push({ x: g.home.x - 4.2, z: g.home.y + 3.6, yOff: 14, pwr: night * 420 * flick, prio: 1 });
+      }
+    }
+    // 3. Close-up working smithy forge glow
+    if (dist < 280) {
+      for (const fg of V3.forges || []) {
+        hotSpots.push({ x: fg[0], z: fg[2], yOff: 8.5, pwr: (140 + night * 220) * flick, prio: 2 });
+      }
+    }
+    hotSpots.sort((a, b) => a.prio - b.prio || ((a.x - tg.x) ** 2 + (a.z - tg.z) ** 2) - ((b.x - tg.x) ** 2 + (b.z - tg.z) ** 2));
+    for (let i = 0; i < V3.nightLights.length; i++) {
+      const pl = V3.nightLights[i], pick = hotSpots[i];
+      if (pick) {
+        pl.position.set(pick.x, gh(pick.x, pick.z) + pick.yOff, pick.z);
+        pl.intensity = pick.pwr;
+        pl.visible = true;
+      } else {
+        pl.visible = false; pl.intensity = 0;
       }
     }
   }
@@ -27062,13 +27280,33 @@ function render3D(now) {
     }
   }
 
-  // Soft billboarded chimney smoke wisps drifting gently with wind (replaces opaque ping-pong balls)
+  // Soft billboarded chimney & dark raid smoke wisps + additive sparks/flames (S.wars, S.rites, S.ruins, smithies)
+  const activeRitesNow = effectiveMode === 'centuries' ? [] : (W0.rites || []).filter(r => W0.tick < r.until);
+  const fireSites = [];
+  if (effectiveMode !== 'centuries') {
+    for (const r of W0.ruins || []) {
+      if (r.cause === 'burnt' && W0.tick - r.t < 45) fireSites.push({ x: r.x, z: r.y, k: 1.25 });
+    }
+    for (const g of W0.groups || []) {
+      if (!g.home) continue;
+      if (g.burnedAt && W0.tick - g.burnedAt < 24) fireSites.push({ x: g.home.x, z: g.home.y, k: 1.15 });
+      for (const bd of g.builds || []) {
+        if (bd.state === 'burned' && (!bd.t || W0.tick - bd.t < 60)) fireSites.push({ x: bd.x, z: bd.y, k: 1.1 });
+      }
+    }
+    for (const w of W0.wars || []) {
+      if (w.phase === 'fight' || w.phase === 'raid') {
+        const B = W0._g.get(w.def);
+        if (B?.home) fireSites.push({ x: B.home.x, z: B.home.y, k: 1.3 });
+      }
+    }
+  }
   if (V3.smokeSys) {
-    const ss = V3.smokeSys, pos = ss.pos, sizes = ss.sizes, alphas = ss.alphas;
+    const ss = V3.smokeSys, pos = ss.pos, sizes = ss.sizes, alphas = ss.alphas, darks = ss.darks;
     let sm = 0;
     const winter = SIM.seasonOf(W0.tick, W0.climate) === 0, tt = reduce ? 0.35 : now / 2400;
     const wx = (W0.wind?.x ?? 0.65) * 9.5, wz = (W0.wind?.y ?? 0.35) * 9.5;
-    const emitWisp = (cx, cy, cz, k, salt, rise, puffs = 5) => {
+    const emitWisp = (cx, cy, cz, k, salt, rise, puffs = 5, darkK = 0, alphaK = 0.34) => {
       for (let i = 0; i < puffs && sm < ss.max; i++) {
         const p = (tt + i / puffs + salt) % 1;
         const sway = Math.sin(p * 5.2 + salt * 11) * (1.2 + p * 2.4);
@@ -27076,20 +27314,28 @@ function render3D(now) {
         pos[sm * 3 + 1] = cy + p * rise;
         pos[sm * 3 + 2] = cz + wz * p + sway * 0.35;
         sizes[sm] = (3.4 + p * 11.2) * k;
-        alphas[sm] = Math.sin(p * Math.PI) * 0.34 * (1 - p * 0.38);
+        alphas[sm] = Math.sin(p * Math.PI) * alphaK * (1 - p * 0.38);
+        darks[sm] = darkK;
         sm++;
       }
     };
+    for (const fs of fireSites.slice(0, 8)) {
+      emitWisp(fs.x, gh(fs.x, fs.z) + 4.5, fs.z, 1.35 * fs.k, fs.x * 0.023, 36, lod === 0 ? 5 : 8, 0.92, 0.56);
+    }
+    for (const r of activeRitesNow.slice(0, 6)) {
+      const isFun = r.kind === 'funeral';
+      emitWisp(r.x, gh(r.x, r.y) + 2.4, r.y, isFun ? 0.75 : 1.05, r.x * 0.017, isFun ? 20 : 28, lod === 0 ? 3 : 6, isFun ? 0.35 : 0.12, isFun ? 0.28 : 0.38);
+    }
     for (const g of W0.groups) {
       if (!g.home) continue;
       if (winter) for (const hh of g.houses.slice(0, lod === 0 ? 4 : 12)) {
         if (hh.ruined || hh.kind === 'hut') continue;
         const kh = hh.kind === 'hall' ? 19.2 : 12.2;
-        emitWisp(hh.x, gh(hh.x, hh.y) + kh, hh.y, hh.kind === 'hall' ? 0.95 : 0.76, hh.x * 0.013, 24, lod === 0 ? 3 : 5);
+        emitWisp(hh.x, gh(hh.x, hh.y) + kh, hh.y, hh.kind === 'hall' ? 0.95 : 0.76, hh.x * 0.013, 24, lod === 0 ? 3 : 5, 0, 0.34);
       }
     }
     for (const [x, y, z, k] of V3.brewSmokes || []) {
-      emitWisp(x, y, z, k * 0.88, x * 0.019 + z * 0.007, 19, lod === 0 ? 3 : 5);
+      emitWisp(x, y, z, k * 0.88, x * 0.019 + z * 0.007, 19, lod === 0 ? 3 : 5, 0, 0.34);
     }
     ss.geo.setDrawRange(0, sm);
     ss.pts.visible = sm > 0;
@@ -27097,7 +27343,64 @@ function render3D(now) {
       ss.geo.attributes.position.needsUpdate = true;
       ss.geo.attributes.aSize.needsUpdate = true;
       ss.geo.attributes.aAlpha.needsUpdate = true;
+      ss.geo.attributes.aDark.needsUpdate = true;
     }
+  }
+  if (V3.emberSys) {
+    const es = V3.emberSys, pos = es.pos, sizes = es.sizes, alphas = es.alphas, heat = es.heat;
+    let em = 0;
+    const tEm = reduce ? 0.32 : now / 1150;
+    const wx = (W0.wind?.x ?? 0.65) * 6.5, wz = (W0.wind?.y ?? 0.35) * 6.5;
+    const emitSparks = (cx, cy, cz, spread, rise, sz, count, salt) => {
+      for (let i = 0; i < count && em < es.max; i++) {
+        const p = (tEm * (0.85 + (i % 3) * 0.18) + i / count + salt) % 1;
+        const ang = i * 2.399 + salt * 7 + p * 3.8;
+        const rad = spread * (0.25 + p * 0.9);
+        pos[em * 3] = cx + Math.cos(ang) * rad + wx * p * 0.55;
+        pos[em * 3 + 1] = cy + p * rise;
+        pos[em * 3 + 2] = cz + Math.sin(ang) * rad + wz * p * 0.55;
+        sizes[em] = sz * (1.15 - p * 0.72);
+        alphas[em] = Math.sin(p * Math.PI) * 0.92;
+        heat[em] = Math.max(0, 1 - p * 1.15);
+        em++;
+      }
+    };
+    for (const fs of fireSites.slice(0, 6)) {
+      emitSparks(fs.x, gh(fs.x, fs.z) + 2.2, fs.z, 4.2, 22, 5.2 * fs.k, lod === 0 ? 8 : 16, fs.x * 0.031);
+    }
+    for (const r of activeRitesNow.slice(0, 6)) {
+      const isFun = r.kind === 'funeral';
+      emitSparks(r.x, gh(r.x, r.y) + 1.6, r.y, isFun ? 1.4 : 2.8, isFun ? 9 : 16, isFun ? 3.2 : 4.6, isFun ? 4 : 12, r.x * 0.043);
+    }
+    if (lod >= 1) {
+      for (const [bx, by, bz, k] of (V3.bonfires || []).slice(0, 8)) {
+        emitSparks(bx, by, bz, 1.8, 12, 3.8 * k, 7, bx * 0.027);
+      }
+      for (const [fx, fy, fz] of (V3.forges || []).slice(0, 10)) {
+        emitSparks(fx, fy, fz, 1.5, 10, 2.9, 5, fx * 0.053);
+      }
+    }
+    es.geo.setDrawRange(0, em);
+    es.pts.visible = em > 0;
+    if (em > 0) {
+      es.geo.attributes.position.needsUpdate = true;
+      es.geo.attributes.aSize.needsUpdate = true;
+      es.geo.attributes.aAlpha.needsUpdate = true;
+      es.geo.attributes.aHeat.needsUpdate = true;
+    }
+  }
+  if (V3.riteRings) {
+    let rr = 0;
+    const goldCol = new THREE.Color(0xf4c864), funCol = new THREE.Color(0x9fb2c8);
+    const rPulse = reduce ? 1 : (0.97 + Math.sin(now * 0.0038) * 0.03);
+    for (const r of activeRitesNow) {
+      if (rr >= 16) break;
+      const rad = (r.kind === 'feast' ? 20 : 12) * rPulse;
+      setInst3(V3.riteRings, rr, r.x, gh(r.x, r.y) + 0.55, r.y, rad, 1, rad, 0);
+      V3.riteRings.setColorAt(rr++, r.kind === 'funeral' ? funCol : goldCol);
+    }
+    V3.riteRings.count = rr; V3.riteRings.visible = rr > 0;
+    if (rr > 0) { V3.riteRings.instanceMatrix.needsUpdate = true; V3.riteRings.instanceColor.needsUpdate = true; }
   }
 
   if (typeof renderSeaVessels3D === 'function') renderSeaVessels3D(W0, now);
@@ -27166,11 +27469,21 @@ function render3D(now) {
     const error = overview ? Math.hypot(x + range * 0.07 - pos.x, range * 0.73 - pos.y, z + range * 0.68 - pos.z) : Math.abs(range - current);
     if (Math.hypot(dx, dy, dz) < 2 && error < 3) { V3.fly = null; syncCameraZoom(); }
   }
+  const windYaw = Math.atan2(-(W0.wind?.y ?? 0.4), W0.wind?.x ?? 0.7);
   for (const w of effectiveMode === 'centuries' ? [] : W0.wars || []) {
-    if (f >= 20) break;
-    const band = (w.fighters || []).map(id => D.get(id)).filter(Boolean), A = W0._g.get(w.att); if (!band.length || !A) continue;
+    if (f >= 24) break;
+    const band = (w.fighters || []).map(id => {
+      const act = V3.actors && V3.actors.get(id);
+      return act ? { x: act.x, y: act.z } : D.get(id);
+    }).filter(Boolean);
+    const A = W0._g.get(w.att); if (!band.length || !A) continue;
     let fx = 0, fz = 0; for (const p of band) { fx += p.x; fz += p.y; } fx /= band.length; fz /= band.length;
-    const y = gh(fx, fz); setInst(V3.poles, f, fx, y + 15, fz); setInst(V3.flags, f, fx + 3, y + 26, fz, 1, Math.PI / 2); V3.flags.setColorAt(f, hsl3(A.hue)); f++;
+    const y = gh(fx, fz);
+    const swayP = reduce ? 0 : Math.sin(now * 0.004 + w.id) * 0.04;
+    setInst3(V3.poles, f, fx, y + 13, fz, 1, 1, 1, 0, swayP, 0);
+    setInst3(V3.flags, f, fx, y + 22.8, fz, 1, 1, 1, windYaw, 0, swayP);
+    V3.flags.setColorAt(f, hsl3(A.hue, 4));
+    f++;
   }
   for (const [m, k] of [[V3.bodies, bodyCount], [V3.heads, bodyCount], [V3.carts, c], [V3.flags, f], [V3.poles, f]]) {
     m.count = k; m.visible = k > 0;
