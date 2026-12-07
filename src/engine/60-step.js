@@ -164,7 +164,7 @@ function move(S, plans, light, season, traders) {
     if (!costs[cellAt(tx, ty)] && (wp || cp)) { tx = (wp || cp).x; ty = (wp || cp).y; }
     const trip = wp ? 'war' : cp ? 'caravan' : a.scout ? 'scout' : a.pilgrim && gH?.home ? 'pilgrim' : a.relocation && gH?.home ? 'relocation' : escape ? 'escape' : null;
     const home = !trip && gH?.home ? (a.job === 'herd' && shepherdCamp(S, gH)) || (assignedHouse === undefined ? houseOf(gH, a.house) : assignedHouse) : null;
-    const shelter = !trip && gH?.home && (home && !home.ruined ? home : gH.home);
+    const shelter = !trip && gH?.home && roofOf(gH, a, home);
     // Seasonal pauses apply to travel as well as work at the destination.
     const resting = restAtHome && !!shelter;
     planMovement(S, a, resting ? shelter.x : tx, resting ? shelter.y : ty,
