@@ -87,19 +87,29 @@ registerBuildingKind('shrine', {
     }
 
     if (form === 'temple') {
-      // Grand temple: stone base, tall ornate timber sanctuary, upper lantern & tall faith-colored spire/dome
+      // Grand temple: sculpted early-medieval stone-and-timber sanctuary (temple.glb) + faith-colored spire & gold cross
       if (ruined) {
         B.put('stoneBox', 0, 1.3, 0, 12.2, 2.6, 12.2, P.stone);
         buildGenericRuin3D(B, 10, 10, state, P);
         return;
       }
       const hs = worn ? 0.88 : 1;
+      if (B.kit.pools.temple) {
+        const tint = worn ? new B.kit.T.Color(0xa69b8a) : null;
+        B.put('temple', 0, 0, 0, 1, hs, 1, tint, 0, 0, worn ? 0.05 : 0);
+        // Faith-dyed spire/tent cap atop lantern tambour + gold finial cross
+        B.put('accentCone', 0, 22.8 * hs, 0, 6.9, 8.8 * hs, 6.9, worn ? P.rot : fCol, Math.PI / 4);
+        if (!worn) {
+          B.put('accentBox', 0, 28.0 * hs, 0, 0.7, 3.4, 0.7, P.gold);
+          B.put('accentBox', 0, 28.6 * hs, 0, 2.4, 0.65, 0.65, P.gold);
+        }
+        return;
+      }
       const wCol = worn ? P.rot : P.stone;
       const rCol = worn ? P.rot : P.tesDark;
       B.put('stoneBox', 0, 1.5, 0, 12.6, 3.0, 12.6, P.stone);
       B.put(worn ? 'wornBox' : 'stoneBox', 0, 3.0 + 4.4 * hs, 0, 10.4, 8.8 * hs, 10.4, wCol);
       B.put(worn ? 'wornRoof' : 'shingleX', 0, 3.0 + 8.6 * hs, 0, 11.2, 5.2 * hs, 11.2, rCol, 0, 0, worn ? 0.08 : 0);
-      // Upper tambour + tall spire/tent dome in weathered timber/faith dye
       B.put(worn ? 'wornBox' : 'stoneBox', 0, 3.0 + 13.4 * hs, 0, 5.4, 4.2 * hs, 5.4, wCol);
       B.put('accentCone', 0, 3.0 + 19.6 * hs, 0, 6.8, 9.2 * hs, 6.8, worn ? P.rot : fCol, Math.PI / 4);
       if (!worn) {
@@ -109,17 +119,15 @@ registerBuildingKind('shrine', {
       return;
     }
 
-    // Default 'hall': timber shrine-hall with steep тёс roof and carved faith-dyed ridge crest
+    // Default 'hall': timber shrine-hall on notched-log house.glb with steep тёс roof & faith-dyed gable finials
     if (ruined) { buildGenericRuin3D(B, 10, 11, state, P); return; }
     const hs = worn ? 0.86 : 1;
     const wCol = worn ? P.rot : P.hallWall;
     const rCol = worn ? P.rot : P.tesRoof;
-    B.put(worn ? 'wornBox' : 'woodBox', 0, 3.7 * hs, 0, 9.0, 7.4 * hs, 11.2, wCol);
-    B.put(worn ? 'wornRoof' : 'shingleZ', 0, 7.2 * hs, 0, 9.6, 7.0 * hs, 11.8, rCol, 0, 0, worn ? 0.08 : 0);
+    putLogBuilding3D(B, 0, 0, 0, 11.2, 6.8, 9.0, wCol, rCol, 'shingle', Math.PI / 2, worn, false, P);
     if (!worn) {
-      B.put('woodBox', 0, 14.3 * hs, 0, 1.1, 1.2, 12.2, P.hallWall);
-      B.put('accentCone', 0, 15.6 * hs, -5.8, 1.5, 2.4, 1.5, fCol);
-      B.put('accentCone', 0, 15.6 * hs, 5.8, 1.5, 2.4, 1.5, fCol);
+      B.put('accentCone', 0, 14.0 * hs, -5.6, 1.5, 2.5, 1.5, fCol);
+      B.put('accentCone', 0, 14.0 * hs, 5.6, 1.5, 2.5, 1.5, fCol);
     }
   },
   draw2D(c, bd, state, { g, W0, px, zoom }) {
@@ -202,11 +210,10 @@ registerBuildingKind('priesthouse', {
   build3D(B, bd, state, { P, g, W0 }) {
     const { width: w, depth: d } = buildFootprint(bd);
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
-    const worn = state === 'worn', hs = worn ? 0.85 : 1;
-    B.put(worn ? 'wornBox' : 'woodBox', 0, 2.6 * hs, 0, w, 5.2 * hs, d, worn ? P.rot : P.midWall);
-    B.put(worn ? 'wornRoof' : 'shingleX', 0, 5.0 * hs, 0, w + 0.4, 4.4 * hs, d + 0.4, worn ? P.rot : P.tesRoof, 0, 0, worn ? 0.1 : 0);
+    const worn = state === 'worn', hs = worn ? 0.86 : 1;
+    putLogBuilding3D(B, 0, 0, 0, w, 5.0, d, worn ? P.rot : P.midWall, worn ? P.rot : P.tesRoof, 'shingle', 0, worn, false, P);
     if (!worn) {
-      B.put('accentBox', 0, 9.6 * hs, 0, w * 0.86, 0.6, 0.6, P.gold);
+      B.put('accentBox', 0, 9.8 * hs, 0, w * 0.82, 0.52, 0.52, P.gold);
       B.put('stoneBox', w * 0.25, 8.2 * hs, -d * 0.2, 1.3, 3.0, 1.3, P.chimney);
     }
   },
@@ -225,14 +232,13 @@ registerBuildingKind('chapel', {
   label: 'часовня у тропы', fp: { width: 5, depth: 6 }, minZoom2D: 0.95,
   build3D(B, bd, state, { P, g, W0 }) {
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, 5, 6, state, P); return; }
-    const worn = state === 'worn', hs = worn ? 0.85 : 1;
-    B.put('woodBox', 0, 0.45, 0, 5.6, 0.9, 6.4, P.longWall);
-    B.put(worn ? 'wornBox' : 'woodBox', 0, 0.9 + 2.2 * hs, 0, 4.8, 4.4 * hs, 5.6, worn ? P.rot : P.logWall);
-    B.put(worn ? 'wornRoof' : 'shingleZ', 0, 0.9 + 4.2 * hs, 0, 5.4, 3.8 * hs, 6.2, worn ? P.rot : P.tesRoof, 0, 0, worn ? 0.1 : 0);
+    const worn = state === 'worn', hs = worn ? 0.86 : 1;
+    B.put('stoneBox', 0, 0.45, 0, 5.6, 0.9, 6.4, P.stone);
+    putLogBuilding3D(B, 0, 0.85, 0, 5.6, 4.2, 4.8, worn ? P.rot : P.logWall, worn ? P.rot : P.tesRoof, 'shingle', Math.PI / 2, worn, false, P);
     if (!worn) {
       // Small standing cross atop the chapel gable
-      B.put('accentBox', 0, 1.1 + 9.2 * hs, 0, 0.55, 2.8, 0.55, P.gold);
-      B.put('accentBox', 0, 1.1 + 9.7 * hs, 0, 1.9, 0.5, 0.5, P.gold);
+      B.put('accentBox', 0, 9.6 * hs, 0, 0.55, 2.8, 0.55, P.gold);
+      B.put('accentBox', 0, 10.1 * hs, 0, 1.9, 0.5, 0.5, P.gold);
     }
   },
   draw2D(c, bd, state, { g, W0, px }) {
@@ -256,14 +262,19 @@ registerBuildingKind('hostel', {
     const { width: w, depth: d } = buildFootprint(bd);
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
     const worn = state === 'worn', hs = worn ? 0.86 : 1;
-    B.put(worn ? 'wornBox' : 'woodBox', 0, 2.6 * hs, -0.8, w, 5.2 * hs, d - 1.8, worn ? P.rot : P.logWall);
-    B.put(worn ? 'wornRoof' : 'shingleX', 0, 5.0 * hs, -0.8, w + 0.5, 4.2 * hs, d - 1.2, worn ? P.rot : P.shingle, 0, 0, worn ? 0.09 : 0);
-    // Covered pilgrim porch canopy along the front
-    for (const px0 of [-w * 0.42, -w * 0.14, w * 0.14, w * 0.42]) {
-      B.put('woodCyl', px0, 1.9 * hs, d * 0.46, 0.65, 3.8 * hs, 0.65, P.fence);
+    if (B.kit.pools.tavern) {
+      const tint = new B.kit.T.Color(worn ? 0xa09686 : 0xe4d7c2);
+      B.put('tavern', 0, 0, 0, w / 11, hs, d / 8, tint, 0, 0, worn ? 0.06 : 0);
+      if (!worn) B.put('accentBox', 0, 10.6 * hs, -0.4, 0.9, 1.4, 0.9, P.gold);
+    } else {
+      B.put(worn ? 'wornBox' : 'woodBox', 0, 2.6 * hs, -0.8, w, 5.2 * hs, d - 1.8, worn ? P.rot : P.logWall);
+      B.put(worn ? 'wornRoof' : 'shingleX', 0, 5.0 * hs, -0.8, w + 0.5, 4.2 * hs, d - 1.2, worn ? P.rot : P.shingle, 0, 0, worn ? 0.09 : 0);
+      for (const px0 of [-w * 0.42, -w * 0.14, w * 0.14, w * 0.42]) {
+        B.put('woodCyl', px0, 1.9 * hs, d * 0.46, 0.65, 3.8 * hs, 0.65, P.fence);
+      }
+      B.put(worn ? 'wornBox' : 'woodBox', 0, 3.8 * hs, d * 0.34, w, 0.55, 2.6, worn ? P.rot : P.storeRoof, 0, 0.25, 0);
+      if (!worn) B.put('accentBox', 0, 9.4 * hs, -0.8, 1.0, 1.4, 1.0, P.gold);
     }
-    B.put(worn ? 'wornBox' : 'woodBox', 0, 3.8 * hs, d * 0.34, w, 0.55, 2.6, worn ? P.rot : P.storeRoof, 0, 0.25, 0);
-    if (!worn) B.put('accentBox', 0, 9.4 * hs, -0.8, 1.0, 1.4, 1.0, P.gold);
   },
   draw2D(c, bd, state, { g, W0, px }) {
     const { width: w, depth: d } = buildFootprint(bd);
@@ -308,28 +319,38 @@ registerBuildingKind('cloister', {
       return;
     }
 
-    // 2. Monk cells lining left & right cloister walls
+    // 2. Monk cells lining left & right cloister walls (notched-log house.glb wings, 0 extra draw calls)
     const rCol = worn ? P.rot : P.tesDark;
     for (const side of [-1, 1]) {
-      B.put(worn ? 'wornBox' : 'woodBox', side * (half - 3.2), 2.3, 1.2, 4.4, 4.6, 18.0, worn ? P.rot : P.daubWall);
-      B.put(worn ? 'wornRoof' : 'shingleZ', side * (half - 3.2), 4.5, 1.2, 4.8, 2.8, 18.6, rCol, 0, 0, worn ? 0.08 : 0);
+      putLogBuilding3D(B, side * (half - 3.2), 0, 1.2, 18.0, 4.2, 4.4, worn ? P.rot : P.daubWall, rCol, 'shingle', Math.PI / 2, worn, false, P);
     }
 
-    // 3. Monastery church (stone walls + dark тёс nave + restrained faith-dyed spire)
+    // 3. Monastery church (sculpted temple.glb sanctuary + restrained faith-dyed spire + gold cross)
     const hs = worn ? 0.88 : 1;
-    B.put('stoneBox', 0, 1.3, -4.2, 10.6, 2.6, 13.6, P.stone);
-    B.put(worn ? 'wornBox' : 'stoneBox', 0, 2.6 + 4.4 * hs, -4.2, 8.8, 8.8 * hs, 11.8, worn ? P.rot : P.stone);
-    B.put(worn ? 'wornRoof' : 'shingleZ', 0, 2.6 + 8.6 * hs, -4.2, 9.4, 5.2 * hs, 12.4, rCol);
-    // Bell/spire drum + faith-colored dome + gold cross
-    B.put('stoneBox', 0, 2.6 + 13.4 * hs, -5.8, 5.0, 4.6 * hs, 5.0, P.stone);
-    B.put('accentCone', 0, 2.6 + 19.6 * hs, -5.8, 6.2, 8.8 * hs, 6.2, worn ? P.rot : fCol, Math.PI / 4);
-    if (!worn) {
-      B.put('accentBox', 0, 2.6 + 24.8 * hs, -5.8, 0.7, 3.2, 0.7, P.gold);
-      B.put('accentBox', 0, 2.6 + 25.4 * hs, -5.8, 2.4, 0.6, 0.6, P.gold);
-      // Courtyard well / cross
-      B.put('stoneCyl', 0, 0.8, 6.5, 3.4, 1.6, 3.4, P.stone);
-      B.put('accentBox', 0, 3.0, 6.5, 0.5, 3.0, 0.5, P.gold);
-      B.put('accentBox', 0, 3.5, 6.5, 1.7, 0.45, 0.45, P.gold);
+    if (B.kit.pools.temple) {
+      const tint = worn ? new B.kit.T.Color(0xa69b8a) : null;
+      B.put('temple', 0, 0, -4.2, 0.88, hs, 1.04, tint, 0, 0, worn ? 0.05 : 0);
+      B.put('accentCone', 0, 22.8 * hs, -4.2, 6.0, 8.6 * hs, 6.0, worn ? P.rot : fCol, Math.PI / 4);
+      if (!worn) {
+        B.put('accentBox', 0, 27.8 * hs, -4.2, 0.7, 3.2, 0.7, P.gold);
+        B.put('accentBox', 0, 28.4 * hs, -4.2, 2.4, 0.6, 0.6, P.gold);
+        B.put('stoneCyl', 0, 0.8, 6.5, 3.4, 1.6, 3.4, P.stone);
+        B.put('accentBox', 0, 3.0, 6.5, 0.5, 3.0, 0.5, P.gold);
+        B.put('accentBox', 0, 3.5, 6.5, 1.7, 0.45, 0.45, P.gold);
+      }
+    } else {
+      B.put('stoneBox', 0, 1.3, -4.2, 10.6, 2.6, 13.6, P.stone);
+      B.put(worn ? 'wornBox' : 'stoneBox', 0, 2.6 + 4.4 * hs, -4.2, 8.8, 8.8 * hs, 11.8, worn ? P.rot : P.stone);
+      B.put(worn ? 'wornRoof' : 'shingleZ', 0, 2.6 + 8.6 * hs, -4.2, 9.4, 5.2 * hs, 12.4, rCol);
+      B.put('stoneBox', 0, 2.6 + 13.4 * hs, -5.8, 5.0, 4.6 * hs, 5.0, P.stone);
+      B.put('accentCone', 0, 2.6 + 19.6 * hs, -5.8, 6.2, 8.8 * hs, 6.2, worn ? P.rot : fCol, Math.PI / 4);
+      if (!worn) {
+        B.put('accentBox', 0, 2.6 + 24.8 * hs, -5.8, 0.7, 3.2, 0.7, P.gold);
+        B.put('accentBox', 0, 2.6 + 25.4 * hs, -5.8, 2.4, 0.6, 0.6, P.gold);
+        B.put('stoneCyl', 0, 0.8, 6.5, 3.4, 1.6, 3.4, P.stone);
+        B.put('accentBox', 0, 3.0, 6.5, 0.5, 3.0, 0.5, P.gold);
+        B.put('accentBox', 0, 3.5, 6.5, 1.7, 0.45, 0.45, P.gold);
+      }
     }
   },
   site3D(B, st, { P, g, W0 }) {

@@ -97,7 +97,16 @@ registerBuildingKind('tower', {
       B.put('wornBox', 1.4, 0.9, 0.4, 8.5, 0.9, 0.9, P.rot, 0.4, 0, 0.18);
       return;
     }
-    const worn = state === 'worn', hs = worn ? 0.86 : 1;
+    const worn = state === 'worn', hs = worn ? 0.88 : 1;
+    if (B.kit.pools.tower) {
+      const tint = worn ? new B.kit.T.Color(0xa29686) : null;
+      B.put('tower', 0, 0, 0, 1, hs, 1, tint, 0, worn ? 0.04 : 0, worn ? -0.06 : 0);
+      if (!worn && bannerCol) {
+        B.put('woodCyl', 0, 23.4, 0, 0.35, 3.6, 0.35, P.palisade);
+        B.put('accentBox', 1.1, 24.4, 0, 2.2, 1.3, 0.2, bannerCol);
+      }
+      return;
+    }
     const wCol = worn ? P.rot : P.logWall;
     const rCol = worn ? P.rot : P.tesDark;
     const h = 14.5 * hs;
@@ -283,12 +292,11 @@ registerBuildingKind('hillfort', {
         if (!ruined) B.put('woodCone', px, bankH + ph * 0.92 + 0.4, pz, 1.35, 0.95, 1.35, postCol, 0, 0, 0, true);
       }
     }
-    // Interior refuge sheds (2 simple timber shelters inside the ring)
+    // Interior refuge sheds (2 notched-log timber shelters inside the ring on house.glb)
     if (!ruined) {
       const rCol = worn ? P.rot : P.thatch;
       for (const [sx, sz, rot] of [[-5.5, -5.2, 0.25], [5.2, 5.5, -0.3]]) {
-        B.put(worn ? 'wornBox' : 'woodBox', sx, 1.8, sz, 7.2, 3.6, 4.4, worn ? P.rot : P.barnWall, rot, 0, 0, true);
-        B.put(worn ? 'wornRoof' : 'roofX', sx, 3.5, sz, 7.6, 2.6, 4.8, rCol, rot, 0, worn ? 0.1 : 0, true);
+        putLogBuilding3D(B, sx, 0, sz, 7.2, 3.4, 4.4, worn ? P.rot : P.barnWall, rCol, 'thatch', rot, worn, true, P);
       }
     } else if (burned) {
       B.put('charBox', -5.2, 0.8, -4.8, 6.2, 1.5, 3.8, P.burnt, 0.2, 0, 0, true);
@@ -395,18 +403,27 @@ registerBuildingKind('castle', {
       if (!worn) B.put('woodCone', rx, motteH + 4.2, rz, 1.1, 0.85, 1.1, postCol);
     }
 
-    // 3. Keep / Donjon tower atop the motte (stone plinth + timber hoarding + dark тёс roof + lord's pennant)
+    // 3. Keep / Donjon tower atop the motte (sculpted castle.glb keep + lord's pennant)
     const kh = ruined ? 2.6 : worn ? 8.6 : 10.8;
     const kCol = ruined ? P.rubble : worn ? P.rot : P.stone;
     const rCol = worn ? P.rot : P.tesDark;
-    B.put(worn || ruined ? 'wornBox' : 'stoneBox', mx, motteH + kh * 0.48, mz, 7.6, kh, 7.6, kCol);
-    if (!ruined) {
-      // Overhanging timber hoarding gallery + steep gable тёс roof + lord's finial banner
-      B.put(worn ? 'wornBox' : 'woodBox', mx, motteH + kh + 0.9, mz, 9.0, 2.3, 9.0, worn ? P.rot : P.hallWall);
-      B.put(worn ? 'wornRoof' : 'shingleX', mx, motteH + kh + 2.0, mz, 9.4, 5.2, 9.4, rCol, 0, worn ? 0.05 : 0, worn ? 0.12 : 0);
+    if (!ruined && B.kit.pools.castle) {
+      const sy = worn ? 0.88 : 1.0;
+      const tint = worn ? new B.kit.T.Color(0xa69b8a) : null;
+      B.put('castle', mx, motteH - 0.4, mz, 1, sy, 1, tint, 0, 0, worn ? 0.05 : 0);
       if (!worn) {
-        B.put('woodCyl', mx, motteH + kh + 9.2, mz, 0.55, 5.5, 0.55, P.palisade);
-        B.put('accentCone', mx + 1.4, motteH + kh + 10.8, mz, 3.6, 5.8, 1.2, lordCol, 0, 0, -Math.PI / 2);
+        B.put('woodCyl', mx, motteH + 20.4, mz, 0.52, 5.2, 0.52, P.palisade);
+        B.put('accentCone', mx + 1.4, motteH + 21.8, mz, 3.6, 5.8, 1.2, lordCol, 0, 0, -Math.PI / 2);
+      }
+    } else {
+      B.put(worn || ruined ? 'wornBox' : 'stoneBox', mx, motteH + kh * 0.48, mz, 7.6, kh, 7.6, kCol);
+      if (!ruined) {
+        B.put(worn ? 'wornBox' : 'woodBox', mx, motteH + kh + 0.9, mz, 9.0, 2.3, 9.0, worn ? P.rot : P.hallWall);
+        B.put(worn ? 'wornRoof' : 'shingleX', mx, motteH + kh + 2.0, mz, 9.4, 5.2, 9.4, rCol, 0, worn ? 0.05 : 0, worn ? 0.12 : 0);
+        if (!worn) {
+          B.put('woodCyl', mx, motteH + kh + 9.2, mz, 0.55, 5.5, 0.55, P.palisade);
+          B.put('accentCone', mx + 1.4, motteH + kh + 10.8, mz, 3.6, 5.8, 1.2, lordCol, 0, 0, -Math.PI / 2);
+        }
       }
     }
 
@@ -441,10 +458,9 @@ registerBuildingKind('castle', {
     addBaileyEdge(xR, zT, xR, zB, true);
     addBaileyEdge(xR, zB, xL, zB, false);
 
-    // Timber hall / barracks inside the bailey
+    // Timber hall / barracks inside the bailey (notched-log house.glb, 0 new draw calls)
     if (!ruined) {
-      B.put(worn ? 'wornBox' : 'woodBox', bx + 0.5, 2.3, bz, 6.2, 4.6, 8.6, worn ? P.rot : P.longWall, 0, 0, 0, true);
-      B.put(worn ? 'wornRoof' : 'roofZ', bx + 0.5, 4.5, bz, 6.6, 3.4, 9.0, rCol, 0, 0, worn ? 0.08 : 0, true);
+      putLogBuilding3D(B, bx + 0.5, 0, bz, 8.6, 4.3, 6.2, worn ? P.rot : P.longWall, rCol, 'shingle', Math.PI / 2, worn, true, P);
     }
   },
   site3D(B, st, { P }) {
