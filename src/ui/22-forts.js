@@ -580,10 +580,11 @@ function appendCastleCorvee3D(W0, now, startBodyIdx, startCargoIdx) {
       const wy = gh(wx, wz) + climb * mh * 0.85;
       const col = vg ? hsl3(vg.hue, 0) : new THREE.Color(0x9a8870);
       const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
-      setInst3(V3.bodies, bi, wx, wy + (glbVil ? 0 : 2.7), wz, 0.92, 0.92, 0.92, -ang);
-      setInst3(V3.heads, bi, wx, wy + (glbVil ? 6.05 : 6.4), wz, 0.92, 0.92, 0.92, -ang);
+      const sc = 0.64;
+      setInst3(V3.bodies, bi, wx, wy + (glbVil ? 0 : 2.7 * sc), wz, sc, sc, sc, -ang);
+      setInst3(V3.heads, bi, wx, wy + (glbVil ? 6.15 : 6.4) * sc, wz, sc, sc, sc, -ang);
       V3.bodies.setColorAt(bi, col);
-      V3.heads.setColorAt(bi, col.clone().lerp(new THREE.Color(0xf0d2b0), 0.35));
+      V3.heads.setColorAt(bi, new THREE.Color(0xe6b890));
       bi++;
       if (p < 0.5 && ci < V3.cargoS.instanceMatrix.count) {
         setInst(V3.cargoS, ci++, wx + Math.sin(-ang) * 1.1, wy + 3.5, wz + Math.cos(-ang) * 1.1, 0.72, -ang);

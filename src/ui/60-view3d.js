@@ -248,20 +248,23 @@ function makeWaterShaderMat(T) {
         vec3 H = normalize(uSunDir + V);
         float spec = pow(max(dot(N, H), 0.0), mix(132.0, 32.0, uFrozen)) * (1.0 - uNight * 0.85);
 
-        // Depth ramp (linear RGB): translucent turquoise shallows -> rich mid cerulean -> sunlit deep sea
-        vec3 col = mix(uShallowCol, uMidCol, smoothstep(0.03, 0.30, depth));
-        col = mix(col, uDeepCol, smoothstep(0.26, 0.84, depth));
-        col *= 0.97 + waveH * 0.020 * (0.2 + 0.8 * distFade);
-        col = mix(col, uSkyCol, fres * mix(0.30, 0.48, uFrozen));
-        col += uSunCol * spec * mix(0.62 * (0.35 + 0.65 * distFade), 0.30, uFrozen);
+        // Depth ramp (linear RGB): luminous turquoise shallows -> rich mid cerulean -> sunlit deep sea
+        vec3 col = mix(uShallowCol, uMidCol, smoothstep(0.02, 0.28, depth));
+        col = mix(col, uDeepCol, smoothstep(0.24, 0.82, depth));
+        col *= 0.96 + waveH * 0.028 * (0.25 + 0.75 * distFade);
+        col = mix(col, uSkyCol, fres * mix(0.32, 0.50, uFrozen));
+        // Crisp warm golden sun sparkle dancing across wave ripples (like concept-3d-village.jpg!)
+        float glint = pow(max(dot(N, H), 0.0), mix(92.0, 28.0, uFrozen)) * (1.0 - uNight * 0.85);
+        col += uSunCol * (spec * 0.58 + glint * 0.48) * mix(0.40 + 0.60 * distFade, 0.30, uFrozen);
 
-        // Animated shoreline surf foam along beaches and riverbanks
-        float shoreZone = (1.0 - smoothstep(0.01, 0.17, depth)) * inMap;
-        float edgeRim = (1.0 - smoothstep(0.0, 0.044, depth)) * inMap;
-        float surfWave = sin(depth * 48.0 - uTime * 1.9 + w1 * 1.4 + warp * 0.8);
-        float surfCrest = smoothstep(0.42, 0.92, surfWave) * shoreZone * 0.54;
-        float foam = clamp((edgeRim * 0.66 + surfCrest) * (1.0 - uFrozen * 0.75), 0.0, 0.84);
-        vec3 foamCol = mix(vec3(0.80, 0.87, 0.90), vec3(0.18, 0.24, 0.34), uNight * 0.75);
+        // Crisp multi-band animated white surf foam rolling onto beaches and riverbanks (concept-3d-village.jpg!)
+        float shoreZone = (1.0 - smoothstep(0.005, 0.30, depth)) * inMap;
+        float edgeRim = (1.0 - smoothstep(0.0, 0.068, depth)) * inMap;
+        float surf1 = sin(depth * 44.0 - uTime * 2.0 + w1 * 1.7 + warp * 0.9);
+        float surf2 = sin(depth * 24.0 - uTime * 1.25 - w2 * 1.4 + warp * 0.6);
+        float surfCrest = (smoothstep(0.24, 0.82, surf1) * 0.68 + smoothstep(0.42, 0.90, surf2) * 0.42) * shoreZone;
+        float foam = clamp((edgeRim * 0.85 + surfCrest) * (1.0 - uFrozen * 0.75), 0.0, 0.96);
+        vec3 foamCol = mix(vec3(0.95, 0.98, 0.99), vec3(0.22, 0.28, 0.38), uNight * 0.75);
         col = mix(col, foamCol, foam);
 
         // Frozen winter sea/river ice blend
@@ -269,7 +272,7 @@ function makeWaterShaderMat(T) {
         iceCol *= 0.94 + (w3 + w4) * 0.08;
         col = mix(col, iceCol, uFrozen * 0.86);
 
-        float alpha = mix(smoothstep(0.002, 0.055, depth) * 0.93 + smoothstep(0.35, 0.72, depth) * 0.07 + foam * 0.25, 0.98, uFrozen);
+        float alpha = mix(max(smoothstep(0.002, 0.055, depth) * 0.93 + smoothstep(0.35, 0.72, depth) * 0.07, foam * 0.92), 0.98, uFrozen);
         alpha = clamp(alpha, 0.0, 1.0);
 
         float fogF = smoothstep(uFogNear, uFogFar, vDist);
@@ -520,10 +523,44 @@ function init3D() {
 
   const lam = (c, opts = {}, rough = 0.90) => isMob3
     ? new T.MeshLambertMaterial({ color: c, ...opts })
-    : new T.MeshStandardMaterial({ color: c, roughness: rough, metalness: 0.0, envMapIntensity: 0.30, ...opts });
+    : new T.MeshStandardMaterial({ color: c, roughness: rough, metalness: 0.0, envMapIntensity: 0.32, ...opts });
+  const hasVC = geo => !!(geo && geo.attributes && geo.attributes.color);
 
   V3.groundGeo = new T.PlaneGeometry(1000, 1000, 150, 150); V3.groundGeo.rotateX(-Math.PI / 2); V3.groundGeo.translate(500, 0, 500);
-  V3.ground = new T.Mesh(V3.groundGeo, lam(0xffffff, { map: V3.tex }, 0.96));
+  const groundMat = lam(0xffffff, { map: V3.tex }, 0.94);
+  if (!isMob3) {
+    // High-frequency world-space procedural micro-detail (grass tufts, dirt-road grit, beach sand grain)
+    // Eliminates blurry 2px/m ground close-up while fading smoothly out at island overview (0 extra draw calls!)
+    groundMat.onBeforeCompile = shader => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vGndWPos;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGndWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+varying vec3 vGndWPos;
+float gHash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
+float gNoise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gHash2(i),gHash2(i+vec2(1.0,0.0)),f.x),mix(gHash2(i+vec2(0.0,1.0)),gHash2(i+vec2(1.0,1.0)),f.x),f.y);}`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+float gCamD = length(cameraPosition - vGndWPos);
+float gDetF = 1.0 - smoothstep(85.0, 440.0, gCamD);
+if (gDetF > 0.005) {
+  vec2 wp = vGndWPos.xz;
+  float nLo = gNoise2(wp * 0.22) - 0.5;
+  float nMid = gNoise2(wp * 0.88 + vec2(17.3, 9.1)) - 0.5;
+  float nHi = gNoise2(wp * 2.65 + vec2(4.7, 31.4)) - 0.5;
+  float micro = nLo * 0.46 + nMid * 0.36 + nHi * 0.18;
+  diffuseColor.rgb *= 1.0 + micro * 0.28 * gDetF;
+  diffuseColor.rgb += vec3(0.016, 0.013, 0.004) * max(0.0, nMid + nHi * 0.5) * gDetF;
+}`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+float gRDet = 1.0 - smoothstep(85.0, 380.0, length(cameraPosition - vGndWPos));
+if (gRDet > 0.005) {
+  float rn = gNoise2(vGndWPos.xz * 1.35 + vec2(8.1, 22.4)) - 0.5;
+  roughnessFactor = clamp(roughnessFactor - rn * 0.16 * gRDet, 0.70, 0.99);
+}`);
+    };
+  }
+  V3.ground = new T.Mesh(V3.groundGeo, groundMat);
   V3.ground.receiveShadow = true;
   V3.scene.add(V3.ground);
 
@@ -544,33 +581,43 @@ function init3D() {
     V3.scene.add(m); return m;
   };
 
-  // Living forest (Л1 stages: mature, young, scrub, stumps) & coastal/hill rocks (backed by CC0 GLBs!)
+  // Living forest (Л1 stages: mature, young, scrub, stumps) & coastal/hill rocks (backed by CC0 GLBs with COLOR_0 AO!)
   const hasGLB = typeof GLB3D !== 'undefined';
-  V3.trees = mk((hasGLB && GLB3D.pine?.foliage) || pineGeo(T), lam(0xffffff, {}, 0.92), 3000, true, true);
-  V3.trunks = mk((hasGLB && GLB3D.pine?.trunk) || new T.CylinderGeometry(0.95, 1.4, 4.6, 5), lam(0x5e4025, {}, 0.94), 3200, true, false);
+  const pineGeoG = (hasGLB && GLB3D.pine?.foliage) || pineGeo(T);
+  const trunkGeoG = (hasGLB && GLB3D.pine?.trunk) || new T.CylinderGeometry(0.95, 1.4, 4.6, 5);
+  V3.trees = mk(pineGeoG, lam(0xffffff, { vertexColors: hasVC(pineGeoG) }, 0.91), 3000, true, true);
+  V3.trunks = mk(trunkGeoG, lam(0x6c4c2e, { vertexColors: hasVC(trunkGeoG) }, 0.94), 3200, true, false);
   const bushGeo = (hasGLB && GLB3D.bush?.foliage) || (() => {
     const g0 = typeof makeLeafClusterGeo === 'function' ? makeLeafClusterGeo(T) : new T.DodecahedronGeometry(0.5, 0);
     g0.scale(7.8, 7.6, 7.8); return g0;
   })();
-  V3.bushes = mk(bushGeo, lam(0xffffff, {}, 0.92), 2800, true, true);
+  V3.bushes = mk(bushGeo, lam(0xffffff, { vertexColors: hasVC(bushGeo) }, 0.92), 2800, true, true);
   V3.stumps = mk(new T.CylinderGeometry(1.2, 1.55, 2.0, 6), lam(0x765636, {}, 0.94), 2600, false, true);
-  V3.hills = mk((hasGLB && GLB3D.shoreRock?.rock) || new T.DodecahedronGeometry(4.4, 0), lam(0xffffff, {}, 0.84), 720, true, true);
+  const rockGeoG = (hasGLB && GLB3D.shoreRock?.rock) || new T.DodecahedronGeometry(4.4, 0);
+  V3.hills = mk(rockGeoG, lam(0xffffff, { vertexColors: hasVC(rockGeoG) }, 0.84), 720, true, true);
 
-  // Package 0 + Stage B2: Unified Building Model Kit (shared materials + embedded CC0 GLB pools)
+  // Package 0 + Stage B2/B3: Unified Building Model Kit (shared PBR bump materials + embedded CC0 GLB pools)
   const roofXGeo = gableRoofGeo(T, false, 0.08, 0.12);
   const roofZGeo = gableRoofGeo(T, true, 0.12, 0.06);
   V3.kit = createBuildKit3D(T, V3.scene, V3.wallTex, V3.roofTex, roofXGeo, roofZGeo, isMob3);
   V3.brewSmokes = [];
 
-  // Villagers & children (villager.glb — real tunic, arms, boots & faceted head, 1600 capacity, +0 draw calls)
-  V3.bodies = mk((hasGLB && GLB3D.villager?.body) || new T.CylinderGeometry(1.05, 1.65, 5.6, 7), lam(0xffffff, {}, 0.89), 1600, true, false);
-  V3.heads = mk((hasGLB && GLB3D.villager?.head) || new T.SphereGeometry(1.45, 8, 6), lam(0xffffff, {}, 0.86), 1600, true, false);
+  // Villagers & children (villager.glb — multi-color medieval tunic, belt, boots, hair cap & warm face, 0 extra draw calls)
+  const vilBodyG = (hasGLB && GLB3D.villager?.body) || new T.CylinderGeometry(1.05, 1.65, 5.6, 7);
+  const vilHeadG = (hasGLB && GLB3D.villager?.head) || new T.SphereGeometry(1.45, 8, 6);
+  V3.bodies = mk(vilBodyG, lam(0xffffff, { vertexColors: hasVC(vilBodyG) }, 0.88), 1600, true, false);
+  V3.heads = mk(vilHeadG, lam(0xffffff, { vertexColors: hasVC(vilHeadG) }, 0.84), 1600, true, false);
   V3.frustum = new T.Frustum(); V3.projMat = new T.Matrix4(); V3.pt = new T.Vector3(); V3.lod = 1;
   V3.selRing = new T.Mesh(
-    new T.RingGeometry(3.0, 4.4, 28).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({ color: 0xf6cf62, transparent: true, opacity: 0.9, side: T.DoubleSide, depthWrite: false })
+    new T.RingGeometry(2.3, 3.4, 28).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ color: 0xf6d56c, transparent: true, opacity: 0.92, side: T.DoubleSide, depthWrite: false })
   );
   V3.selRing.visible = false; V3.scene.add(V3.selRing);
+  // Glowing 3D relationship arcs above the selected villager (teal = kin/friend, crimson = enemy/rival; 0 draw calls when unselected!)
+  V3.bondArcs = new T.Group();
+  V3.bondArcs.visible = false;
+  V3.bondArcKey = '';
+  V3.scene.add(V3.bondArcs);
 
   V3.carts = mk(new T.BoxGeometry(7, 4, 10), lam(0x8a5a2b), 80, true, false);
   V3.flags = mk(new T.ConeGeometry(4, 10, 3), lam(0xffffff), 20, true, false);
@@ -583,15 +630,19 @@ function init3D() {
   V3.cargoF = mk(new T.DodecahedronGeometry(0.95, 1), lam(0xc6ae80), 600);
   V3.bridges = mk(new T.BoxGeometry(24, 2.2, 11), lam(0x8a653e, { map: V3.wallTex }), 80, true, true);
   V3.rails = mk(new T.BoxGeometry(24, 2.2, 0.7), lam(0x664628), 160, true, false);
-  V3.crops = mk((hasGLB && GLB3D.wheat?.sheaf) || wheatGeo(T), lam(0xffffff, {}, 0.94), 1800, false, true);
+  const wheatG = (hasGLB && (GLB3D.wheat?.stalks || GLB3D.wheat?.sheaf)) || wheatGeo(T);
+  V3.crops = mk(wheatG, lam(0xffffff, { vertexColors: hasVC(wheatG) }, 0.94), 4800, false, true);
   // Soft billboarded chimney smoke wisps (1 draw call, replaces opaque ping-pong spheres)
   V3.smokeSys = makeSmokeSystem(T, 480);
   V3.scene.add(V3.smokeSys.pts);
   V3.bucket = mk(new T.CylinderGeometry(0.72, 0.55, 1.35, 8), lam(0x765638), 200);
   V3.springM = mk(new T.CylinderGeometry(6.5, 6.5, 0.6, 16), lam(0x529dc8), 64, false, true);
-  V3.hull = mk((hasGLB && GLB3D.boat?.hull) || new T.BoxGeometry(26, 5, 10), lam(0xffffff, {}, 0.84), 80, true, false);
-  V3.sail = mk((hasGLB && GLB3D.boat?.sail) || new T.BoxGeometry(1, 18, 12), lam(0xffffff, {}, 0.92), 80, true, false);
-  V3.goat = mk((hasGLB && GLB3D.livestock?.animal) || new T.BoxGeometry(3.4, 2.6, 2), lam(0xffffff, {}, 0.90), 400, true, false);
+  const hullG = (hasGLB && GLB3D.boat?.hull) || new T.BoxGeometry(26, 5, 10);
+  const sailG = (hasGLB && GLB3D.boat?.sail) || new T.BoxGeometry(1, 18, 12);
+  const goatG = (hasGLB && GLB3D.livestock?.animal) || new T.BoxGeometry(3.4, 2.6, 2);
+  V3.hull = mk(hullG, lam(0xffffff, { vertexColors: hasVC(hullG) }, 0.84), 80, true, false);
+  V3.sail = mk(sailG, lam(0xffffff, { vertexColors: hasVC(sailG) }, 0.92), 80, true, false);
+  V3.goat = mk(goatG, lam(0xffffff, { vertexColors: hasVC(goatG) }, 0.90), 400, true, false);
   V3.garden = mk(new T.BoxGeometry(7.6, 0.24, 5.4), lam(0x566c3e), 900, false, true);
   V3.wreckWood = mk(new T.BoxGeometry(14, 2.4, 3.6), lam(0x946641), 3, true, true);
   V3.deer = mk(new T.BoxGeometry(2.8, 3, 6.5), lam(0x9a6a3e), 80, true, false);
@@ -847,21 +898,33 @@ function paint3DTexture(W0) {
   // Subtle natural early-medieval dirt/corduroy road width (0.72 instead of oversized 1.25)
   drawNet(t, W0, 0.72);
 
-  // Soft packed-earth village pads, commons & lanes (grounded warm ochre dirt with feathered edges)
-  const earthCol = winter ? 'rgba(156,148,136,0.52)' : 'rgba(158,134,94,0.58)';
-  const greenCol = winter ? 'rgba(176,188,190,0.45)' : 'rgba(118,144,82,0.52)';
-  const laneCol = winter ? 'rgba(166,158,144,0.56)' : 'rgba(172,146,102,0.68)';
+  // Soft packed-earth village pads, warm sandy-ochre streets & subtle building contact AO (grounded like concept-3d-village.jpg)
+  const earthCol = winter ? 'rgba(156,148,136,0.52)' : 'rgba(164,138,96,0.62)';
+  const greenCol = winter ? 'rgba(176,188,190,0.45)' : 'rgba(114,140,78,0.50)';
+  const laneCol = winter ? 'rgba(168,160,146,0.58)' : 'rgba(182,154,108,0.74)';
+  const laneRim = winter ? 'rgba(146,138,126,0.28)' : 'rgba(142,118,78,0.34)';
   for (const g of W0.groups) {
     if (!g.home) continue;
-    // Soft earthen yard pads directly under houses so buildings feel seated in the ground
+    // Soft earthen yard pads + warm contact-shadow darkening directly under houses so cabins sit planted in earth
     for (const h of g.houses || []) {
       if (h.ruined) continue;
       const rad = h.kind === 'hall' ? 16 : h.kind === 'long' ? 13 : 10.5;
-      const gr = t.createRadialGradient(h.x, h.y, rad * 0.25, h.x, h.y, rad);
-      gr.addColorStop(0, winter ? 'rgba(140,132,120,0.48)' : 'rgba(146,122,84,0.52)');
-      gr.addColorStop(1, 'rgba(146,122,84,0)');
+      const gr = t.createRadialGradient(h.x, h.y, rad * 0.18, h.x, h.y, rad);
+      gr.addColorStop(0, winter ? 'rgba(84,78,72,0.42)' : 'rgba(72,58,38,0.42)');
+      gr.addColorStop(0.45, winter ? 'rgba(140,132,120,0.46)' : 'rgba(154,128,88,0.50)');
+      gr.addColorStop(1, 'rgba(154,128,88,0)');
       t.fillStyle = gr;
       t.beginPath(); t.arc(h.x, h.y, rad, 0, Math.PI * 2); t.fill();
+    }
+    for (const b of publicBuildsOf(g)) {
+      if (b.state === 'ruin' || b.state === 'burned' || b.kind === 'pier') continue;
+      const rad = b.kind === 'castle' ? 18 : 11;
+      const gr = t.createRadialGradient(b.x, b.y, rad * 0.2, b.x, b.y, rad);
+      gr.addColorStop(0, winter ? 'rgba(76,72,68,0.38)' : 'rgba(68,54,36,0.38)');
+      gr.addColorStop(0.55, winter ? 'rgba(144,136,124,0.38)' : 'rgba(152,128,88,0.40)');
+      gr.addColorStop(1, 'rgba(152,128,88,0)');
+      t.fillStyle = gr;
+      t.beginPath(); t.arc(b.x, b.y, rad, 0, Math.PI * 2); t.fill();
     }
     if (typeof SIM.planGeometry === 'function') {
       const pg = SIM.planGeometry(W0, g);
@@ -876,11 +939,15 @@ function paint3DTexture(W0) {
       }
       for (const p of pg.paths || []) {
         if (!p.points || p.points.length < 2) continue;
-        t.strokeStyle = p.kind === 'yard' ? earthCol : laneCol;
-        t.lineWidth = Math.max(1.8, (p.width || 3) * 0.92);
+        // Soft feathered sandy-ochre road verge + warm worn center track
+        t.strokeStyle = laneRim;
+        t.lineWidth = Math.max(3.2, (p.width || 3) * 1.45);
         t.beginPath();
         t.moveTo(p.points[0].x, p.points[0].y);
         for (let i = 1; i < p.points.length; i++) t.lineTo(p.points[i].x, p.points[i].y);
+        t.stroke();
+        t.strokeStyle = p.kind === 'yard' ? earthCol : laneCol;
+        t.lineWidth = Math.max(1.8, (p.width || 3) * 0.92);
         t.stroke();
       }
     }
@@ -922,15 +989,15 @@ function paint3DTexture(W0) {
     t.beginPath(); t.arc(n.x, n.y, 17, 0, Math.PI * 2); t.fill();
   }
 
-  // Scorched ash patches under burned castles & burned buildings
+  // Scorched ash patches ONLY under genuinely burned castles & buildings (not natural old-age wear >= 1 ruins!)
   for (const g of W0.groups) {
-    for (const b of g.builds || []) {
-      if ((b.state === 'ruin' || b.ruined) && !b.rotted) {
-        const rad = b.kind === 'castle' ? 22 : 12;
+    for (const b of publicBuildsOf(g)) {
+      if (normalizeBuildState(b) === 'burned') {
+        const rad = b.kind === 'castle' ? 22 : 11;
         const gr = t.createRadialGradient(b.x, b.y, rad * 0.2, b.x, b.y, rad);
-        gr.addColorStop(0, 'rgba(28,24,22,0.68)');
-        gr.addColorStop(0.6, 'rgba(42,36,32,0.38)');
-        gr.addColorStop(1, 'rgba(42,36,32,0)');
+        gr.addColorStop(0, 'rgba(34,29,26,0.58)');
+        gr.addColorStop(0.6, 'rgba(48,41,36,0.30)');
+        gr.addColorStop(1, 'rgba(48,41,36,0)');
         t.fillStyle = gr;
         t.beginPath(); t.arc(b.x, b.y, rad, 0, Math.PI * 2); t.fill();
       }
@@ -1004,13 +1071,13 @@ function rebuildStatic(W0, now) {
       : season === 3
         ? [0xc6852a, 0xd4a138, 0xb05a26, 0x748436]
         : season === 1
-          ? [0x4d8e3e, 0x62a248, 0x417c34]
-          : [0x346b2f, 0x417b37, 0x2c5e28];
+          ? [0x507d38, 0x628e42, 0x446d30]
+          : [0x3d632e, 0x4c7235, 0x355828];
     const scrubPal = winter
       ? [0x5e6e6a, 0x707f7b]
       : season === 3
         ? [0x8b6a2c, 0x745e28, 0x5c662c]
-        : [0x2d5e30, 0x386c36, 0x26522a];
+        : [0x375d2e, 0x446b34, 0x2f5228];
     const hasForest = Array.isArray(W0.forest) && W0.forest.length === 2500;
     for (let c = 0; c < 2500; c++) {
       if (coppiceCells && coppiceCells.has(c)) continue;
@@ -1099,12 +1166,12 @@ function rebuildStatic(W0, now) {
   kit.reset();
 
   let cr = 0;
-  const sh = [0, 0.38, 0.92, 1.25][season];
+  const sh = [0, 0.42, 0.96, 1.28][season];
   const ccol = season === 3
-    ? new THREE.Color(C.dark ? 0xd8ae42 : 0xe8be4c)
+    ? new THREE.Color(C.dark ? 0xe4b848 : 0xf2c856)
     : season === 2
-      ? new THREE.Color(C.dark ? 0xb4a442 : 0xc9b84a)
-      : new THREE.Color(C.dark ? 0x629442 : 0x7eb44e);
+      ? new THREE.Color(C.dark ? 0xd2b44e : 0xe4c65a)
+      : new THREE.Color(C.dark ? 0x6fa048 : 0x88bc54);
 
   const lod = V3.lod ?? 2;
   const nightGlow = dayWatch && dailyNight > 0.25;
@@ -1135,13 +1202,17 @@ function rebuildStatic(W0, now) {
     if (g.site) renderSite3D(kit, g.site, g, W0, { fill, roofC, lod });
     if (sh > 0 && lod >= 1) for (const f of g.fields) {
       const ca = Math.cos(f.angle || 0), sa = Math.sin(f.angle || 0);
-      for (let i = 0; i < 8 && cr < 1800; i++) {
-        const lx = -6.2 + (i % 4) * 4.1, lz = -2.8 + Math.floor(i / 4) * 5.6;
+      // Lush dense golden wheat carpet (15 overlapping billowing tufts per cell, 0 extra draw calls!)
+      for (let i = 0; i < 15 && cr < 4800; i++) {
+        const colI = i % 5, rowI = Math.floor(i / 5);
+        const h0 = Math.abs(Math.round(f.x * 11 + f.y * 17 + i * 31));
+        const jx = ((h0 % 9) / 8 - 0.5) * 1.4, jz = (((h0 >> 3) % 9) / 8 - 0.5) * 1.3;
+        const lx = -6.6 + colI * 3.3 + jx, lz = -4.2 + rowI * 4.2 + jz;
         const fx = f.x + lx * ca - lz * sa, fz = f.y + lx * sa + lz * ca;
-        const jitter = 0.85 + ((i * 19 + Math.round(f.x)) % 4) * 0.1;
-        setInst(V3.crops, cr, fx, gh(fx, fz), fz, 1.05, -(f.angle || 0) + i * 0.7, sh * 3.9 * jitter);
+        const jitter = 0.86 + (h0 % 5) * 0.085;
+        setInst(V3.crops, cr, fx, gh(fx, fz) - 0.05, fz, 0.98 + ((h0 >> 5) % 4) * 0.08, -(f.angle || 0) + (h0 % 628) / 100, sh * 4.2 * jitter);
         const wc = ccol.clone();
-        wc.offsetHSL(0, 0, (((i + Math.round(f.y)) % 3) - 1) * 0.035);
+        wc.offsetHSL((((h0 % 5) - 2) * 0.008), (((h0 >> 2) % 3) - 1) * 0.03, (((h0 >> 4) % 5) - 2) * 0.028);
         V3.crops.setColorAt(cr++, wc);
       }
     }
@@ -1238,20 +1309,20 @@ function updateAtmosphere3D(W0, now) {
   V3.scene.fog.near = rain ? 700 : 1350;
   V3.scene.fog.far = storm ? 2100 : rain ? 2650 : 3700;
 
-  // Golden-hour physically-based sun, cool sky hemisphere & subtle IBL bounce (three.js r170 units)
-  const sunCol = new THREE.Color(winter ? 0xf2f7ff : 0xfff0d4);
-  if (golden > 0.1 && !winter) sunCol.lerp(new THREE.Color(0xffc478), golden * 0.56);
+  // Golden-hour physically-based sun, warm ochre ground bounce & subtle IBL (tuned to concept-3d-village.jpg)
+  const sunCol = new THREE.Color(winter ? 0xf2f7ff : 0xffe8c0);
+  if (golden > 0.1 && !winter) sunCol.lerp(new THREE.Color(0xffbd68), golden * 0.62);
   if (rain) sunCol.lerp(new THREE.Color(0xc0d2e2), storm ? 0.65 : 0.45);
   V3.sun.color.copy(sunCol);
-  const baseSun = (C.dark ? 2.55 : 2.75) * (storm ? 0.44 : rain ? 0.64 : 1) * (1 - night * 0.88);
+  const baseSun = (C.dark ? 2.75 : 2.95) * (storm ? 0.44 : rain ? 0.64 : 1) * (1 - night * 0.88);
   V3.sun.intensity = baseSun;
 
-  V3.hemi.color.setHex(rain ? 0xa8bccd : winter ? 0xdcecf8 : 0xc4e2ff);
-  V3.hemi.groundColor.setHex(winter ? 0x627078 : season === 3 ? 0x826846 : 0x726a4a);
-  V3.hemi.intensity = (C.dark ? 1.28 : 1.42) * (storm ? 0.72 : rain ? 0.85 : 1) * (1 - night * 0.68);
-  V3.fillLight.intensity = (C.dark ? 0.50 : 0.56) * (1 - night * 0.75);
+  V3.hemi.color.setHex(rain ? 0xa8bccd : winter ? 0xdcecf8 : 0xc0e0ff);
+  V3.hemi.groundColor.setHex(winter ? 0x627078 : season === 3 ? 0x947448 : 0x86744e);
+  V3.hemi.intensity = (C.dark ? 1.18 : 1.32) * (storm ? 0.72 : rain ? 0.85 : 1) * (1 - night * 0.68);
+  V3.fillLight.intensity = (C.dark ? 0.46 : 0.52) * (1 - night * 0.75);
   if ('environmentIntensity' in V3.scene) {
-    V3.scene.environmentIntensity = (C.dark ? 0.24 : 0.28) * (storm ? 0.65 : 1) * (1 - night * 0.72);
+    V3.scene.environmentIntensity = (C.dark ? 0.22 : 0.26) * (storm ? 0.65 : 1) * (1 - night * 0.72);
   }
 
   // Keep directional shadow box centered on camera target and snapped to texels (zero shimmer)
@@ -1267,9 +1338,10 @@ function updateAtmosphere3D(W0, now) {
   const texel = (half * 2) / 2048;
   const sx = Math.round(tg.x / texel) * texel, sz = Math.round(tg.z / texel) * texel;
   const sunAngle = (sunHour - 12) * Math.PI / 12;
-  const ox = dayWatch ? Math.sin(sunAngle) * 520 : -410;
-  const oy = dayWatch ? Math.max(90, Math.cos(sunAngle) * 520) : 265;
-  const oz = dayWatch ? 260 : 320;
+  // Sculptural diagonal shadows (never flat noon overhead — golden-hour raking light across the village!)
+  const ox = dayWatch ? Math.sin(sunAngle) * 480 - 210 : -430;
+  const oy = dayWatch ? Math.max(105, Math.cos(sunAngle) * 330) : 235;
+  const oz = dayWatch ? 275 : 310;
   V3.sun.target.position.set(sx, 0, sz);
   V3.sun.position.set(sx + ox, oy, sz + oz);
   V3.sun.target.updateMatrixWorld();
@@ -1382,14 +1454,15 @@ function render3D(now) {
   const useFrustum = lod >= 1;
   for (let i = 0; i < n && vi < maxB; i++) {
     const a = W0.agents[i], d = D.get(a.id); if (!d) continue;
-    const g = a.group && W0._g.get(a.group), s = a.role === 'leader' ? 1.22 : 1;
+    // Realistic human proportions (~0.68x of old pawns -> ~4.2 units tall, cleanly below house eaves & doorways!)
+    const g = a.group && W0._g.get(a.group), s = (a.role === 'leader' ? 1.14 : 1) * 0.68;
     const plan = (dayWatch || effectiveMode === 'days') && hasDailyView() && dailyRoutes.get(a.id);
     const life = plan && typeof agentLifeState === 'function' ? agentLifeState(plan, S.minute) : { doing: null, pose: 'stand' };
     const aboard = plan && plan.kind === 'seaFish' && plan.sea && S.minute >= plan.sea.sail && S.minute <= plan.sea.land;
     let px3 = d.x, pz3 = d.y;
     if (aboard && plan.sea.crew && plan.sea.crew.length > 1) {
       const slot = plan.sea.crew.indexOf(a.id);
-      px3 += (slot === 0 ? -2.8 : 2.8);
+      px3 += (slot === 0 ? -2.2 : 2.2);
     }
     const y = aboard ? WATER_Y + 0.65 : gh(px3, pz3);
     // Ж3: pose 'inside' (in bathhouse or eating indoors) — do not draw figure outdoors
@@ -1397,13 +1470,13 @@ function render3D(now) {
       if (a.id === sel) {
         selFound = true;
         V3.selRing.visible = true;
-        V3.selRing.position.set(d.x, y + 0.55, d.y);
+        V3.selRing.position.set(d.x, y + 0.45, d.y);
         const pulse = reduce ? 1 : 1 + Math.sin(now / 260) * 0.08;
-        V3.selRing.scale.set(pulse * s, 1, pulse * s);
+        V3.selRing.scale.set(pulse * 1.15, 1, pulse * 1.15);
       }
       continue;
     }
-    if (useFrustum && a.id !== sel && !V3.frustum.containsPoint(V3.pt.set(px3, y + 4, pz3))) continue;
+    if (useFrustum && a.id !== sel && !V3.frustum.containsPoint(V3.pt.set(px3, y + 3, pz3))) continue;
     let prev = V3.prevPos.get(a.id);
     if (!prev) { prev = [d.x, d.y, (a.id * 1.7) % 6.28, 0]; V3.prevPos.set(a.id, prev); }
     const dx = d.x - prev[0], dz = d.y - prev[1], stepDist = Math.hypot(dx, dz);
@@ -1414,54 +1487,54 @@ function render3D(now) {
     prev[0] = d.x; prev[1] = d.y;
     const seated = !aboard && life.pose === 'sit';
     const moving = !reduce && !seated && stepDist > 0.03;
-    const bob = moving ? Math.abs(Math.sin(prev[2])) * 0.8 * s : 0;
-    const sway = moving ? Math.sin(prev[2]) * 0.08 : 0;
+    const bob = moving ? Math.abs(Math.sin(prev[2])) * 0.65 * s : 0;
+    const sway = moving ? Math.sin(prev[2]) * 0.09 : 0;
     const yaw = prev[3];
     const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
     if (seated) {
       // Ж3 seated pose (bench at gate, kin visit, tavern/inn, spinning bee, field lunch)
       setInst3(V3.bodies, vi, px3, y + (glbVil ? -0.15 : 1.85) * s, pz3, s * 1.06, s * 0.68, s * 1.12, yaw, 0.08, 0);
-      setInst3(V3.heads, vi, px3, y + (glbVil ? 4.45 : 4.85) * s, pz3, s, s, s, yaw, 0.04, 0);
+      setInst3(V3.heads, vi, px3, y + (glbVil ? 4.30 : 4.85) * s, pz3, s, s, s, yaw, 0.04, 0);
     } else {
       setInst3(V3.bodies, vi, px3, y + (glbVil ? 0 : 2.9 * s) + bob, pz3, s, s, s, yaw, 0, sway);
-      setInst3(V3.heads, vi, px3, y + (glbVil ? 6.55 : 6.9) * s + bob * 1.04, pz3, s, s, s, yaw, 0, sway * 0.5);
+      setInst3(V3.heads, vi, px3, y + (glbVil ? 6.15 : 6.9) * s + bob * 1.04, pz3, s, s, s, yaw, 0, sway * 0.5);
     }
     const gHue = g && g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : (g ? g.hue : 0);
-    // Authentic early-medieval plant-dyed wool & unbleached linen (russet, walnut, ochre, moss, madder, woad)
-    const woolHex = [0x8c5634, 0x5c4936, 0x9c743e, 0x4b5f42, 0x7a4638, 0x566472][a.id % 6];
+    // Warm natural medieval clothing dyes (unbleached linen, russet, ochre, moss, madder, woad) — multiplied with baked belt/trousers/boots!
+    const woolHex = [0xb27b4b, 0x7c6044, 0xc49c62, 0x5c744c, 0x9c5644, 0x6a7c8c, 0xd0be9c][a.id % 7];
     const col = a.thrall
-      ? new THREE.Color(0x63666b)
+      ? new THREE.Color(0x787c82)
       : a.captive
-        ? new THREE.Color(0x5e4f44)
+        ? new THREE.Color(0x746254)
         : g
-          ? new THREE.Color(woolHex).lerp(new THREE.Color().setHSL(((gHue % 360) + 360) % 360 / 360, a.war ? 0.44 : 0.34, a.war ? 0.34 : 0.38), a.war ? 0.62 : 0.30)
+          ? new THREE.Color(woolHex).lerp(new THREE.Color().setHSL(((gHue % 360) + 360) % 360 / 360, a.war ? 0.48 : 0.34, a.war ? 0.38 : 0.46), a.war ? 0.58 : 0.26)
           : new THREE.Color(woolHex);
     V3.bodies.setColorAt(vi, col);
-    V3.heads.setColorAt(vi, a.war ? new THREE.Color(0xa84034) : new THREE.Color(0xd2976e).lerp(col, 0.08));
+    // Warm skin tone (contrasts naturally with baked chestnut hair cap in villager.glb!)
+    V3.heads.setColorAt(vi, a.war ? new THREE.Color(0xb84638) : new THREE.Color(0xe6b890).lerp(col, 0.04));
     if (a.id === sel) {
       selFound = true;
       V3.selRing.visible = true;
-      V3.selRing.position.set(d.x, y + 0.55, d.y);
+      V3.selRing.position.set(d.x, y + 0.45, d.y);
       const pulse = reduce ? 1 : 1 + Math.sin(now / 260) * 0.08;
-      V3.selRing.scale.set(pulse * s, 1, pulse * s);
+      V3.selRing.scale.set(pulse * 1.15, 1, pulse * 1.15);
     }
     V3.ids[vi] = a.id;
     vi++;
     if (a.car && c < 80) { setInst(V3.carts, c++, d.x + 6, y + 3, d.y, 1, Math.atan2(a.x - d.x, a.y - d.y)); }
     const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
     if (lod >= 1 && ((a.job === 'water' && a.wc) || life.doing === 'water') && bk < 200) {
-      setInst(V3.bucket, bk++, d.x + rx * 1.55, y + 2.1 * s + bob, d.y + rz * 1.55, s);
+      setInst(V3.bucket, bk++, d.x + rx * 1.35 * s, y + 2.1 * s + bob, d.y + rz * 1.35 * s, s * 1.05);
     }
     if (lod >= 1 && !seated) {
       const cargo = a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null;
       if (cargo === 'wood' && cw < 600) {
-        // Modest firewood/timber bundle carried on shoulder (never floating above head)
-        setInst3(V3.cargoW, cw++, d.x + rx * 1.0, y + 4.3 * s + bob, d.y + rz * 1.0, 0.52 * s, 0.46 * s, 0.46 * s, yaw + 1.45, 0, 0.16);
+        setInst3(V3.cargoW, cw++, d.x + rx * 0.95 * s, y + 4.3 * s + bob, d.y + rz * 0.95 * s, 0.55 * s, 0.48 * s, 0.48 * s, yaw + 1.45, 0, 0.16);
       } else if (cargo === 'stone' && cs < 600) {
-        setInst3(V3.cargoS, cs++, d.x + fx * 1.25, y + 3.4 * s + bob, d.y + fz * 1.25, 1.05 * s, 0.78 * s, 0.95 * s, yaw);
+        setInst3(V3.cargoS, cs++, d.x + fx * 1.2 * s, y + 3.4 * s + bob, d.y + fz * 1.2 * s, 1.05 * s, 0.80 * s, 0.95 * s, yaw);
       } else if (cargo && cf < 600) {
-        // Burlap grain sack carried on the back/shoulder
-        setInst3(V3.cargoF, cf++, d.x - fx * 1.35, y + 3.9 * s + bob, d.y - fz * 1.35, 0.95 * s, 1.32 * s, 0.80 * s, yaw, 0.18, 0);
+        // Burlap grain sack carried on the shoulder (like concept-3d-village.jpg!)
+        setInst3(V3.cargoF, cf++, d.x - fx * 1.15 * s, y + 4.1 * s + bob, d.y - fz * 1.15 * s, 1.05 * s, 1.38 * s, 0.88 * s, yaw, 0.18, 0);
       }
     }
   }
@@ -1470,16 +1543,16 @@ function render3D(now) {
     const kids = collectDailyKids(W0);
     for (let i = 0; i < kids.length && vi < maxB; i++) {
       const kd = kids[i], age = kd.kid.age || 0;
-      const s = age < 6 ? 0.50 : age < 12 ? 0.62 : 0.76;
+      const s = (age < 6 ? 0.52 : age < 12 ? 0.64 : 0.78) * 0.68;
       const seed = (kd.kid.born * 0.13 + (kd.kid.mother || 0) * 1.7 + i * 2.1);
       let kx = kd.x, kz = kd.y, hop = 0, tilt = 0, yaw = seed % 6.28;
       if (kd.pose === 'play') {
         const ang = (reduce ? 0 : now * 0.0022) + seed;
-        const rad = age < 6 ? 1.1 : 1.7;
+        const rad = age < 6 ? 1.0 : 1.5;
         kx += Math.cos(ang) * rad;
         kz += Math.sin(ang) * rad;
         yaw = -ang;
-        hop = reduce ? 0 : Math.abs(Math.sin(now * 0.0062 + seed)) * 0.85 * s;
+        hop = reduce ? 0 : Math.abs(Math.sin(now * 0.0062 + seed)) * 0.75 * s;
         tilt = reduce ? 0 : Math.sin(now * 0.0062 + seed) * 0.11;
       } else {
         let prev = V3.prevPos.get(kd.key);
@@ -1492,32 +1565,90 @@ function render3D(now) {
         prev[0] = kx; prev[1] = kz;
         yaw = prev[3];
         if (!reduce && kd.pose !== 'sit' && stepDist > 0.03) {
-          hop = Math.abs(Math.sin(prev[2])) * 0.7 * s;
+          hop = Math.abs(Math.sin(prev[2])) * 0.65 * s;
           tilt = Math.sin(prev[2]) * 0.09;
         }
       }
       const ky = gh(kx, kz);
-      if (useFrustum && !V3.frustum.containsPoint(V3.pt.set(kx, ky + 3, kz))) continue;
+      if (useFrustum && !V3.frustum.containsPoint(V3.pt.set(kx, ky + 2.5, kz))) continue;
       const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
       if (kd.pose === 'sit') {
         setInst3(V3.bodies, vi, kx, ky + (glbVil ? -0.15 : 1.85) * s, kz, s * 1.06, s * 0.68, s * 1.1, yaw, 0.07, 0);
-        setInst3(V3.heads, vi, kx, ky + (glbVil ? 4.45 : 4.85) * s, kz, s, s, s, yaw, 0.04, 0);
+        setInst3(V3.heads, vi, kx, ky + (glbVil ? 4.30 : 4.85) * s, kz, s, s, s, yaw, 0.04, 0);
       } else {
         setInst3(V3.bodies, vi, kx, ky + (glbVil ? 0 : 2.9 * s) + hop, kz, s, s, s, yaw, 0, tilt);
-        setInst3(V3.heads, vi, kx, ky + (glbVil ? 6.55 : 6.9) * s + hop * 1.04, kz, s, s, s, yaw, 0, tilt * 0.5);
+        setInst3(V3.heads, vi, kx, ky + (glbVil ? 6.15 : 6.9) * s + hop * 1.04, kz, s, s, s, yaw, 0, tilt * 0.5);
       }
       const g = kd.g;
-      const woolHex = [0xa67442, 0x88563c, 0x5c744c, 0x9c824c, 0x7c4e42][i % 5];
+      const woolHex = [0xc2925a, 0xa26c48, 0x6e8858, 0xb89a5c, 0x9a6452, 0xd4c2a0][i % 6];
       const col = g
-        ? new THREE.Color(woolHex).lerp(new THREE.Color().setHSL(((g.hue % 360) + 360) % 360 / 360, 0.36, 0.46), 0.28)
+        ? new THREE.Color(woolHex).lerp(new THREE.Color().setHSL(((g.hue % 360) + 360) % 360 / 360, 0.34, 0.50), 0.24)
         : new THREE.Color(woolHex);
       V3.bodies.setColorAt(vi, col);
-      V3.heads.setColorAt(vi, new THREE.Color(0xd8a078).lerp(col, 0.06));
+      V3.heads.setColorAt(vi, new THREE.Color(0xebbf98).lerp(col, 0.04));
       V3.ids[vi] = null;
       vi++;
     }
   }
   if (!selFound) V3.selRing.visible = false;
+  // Glowing 3D relationship arcs above the selected villager (concept-3d-village.jpg; 0 draw calls when unselected!)
+  if (V3.bondArcs) {
+    const selA = sel != null ? W0._a.get(sel) : null;
+    const selD = selA ? D.get(selA.id) : null;
+    if (!selA || !selD || effectiveMode === 'centuries') {
+      V3.bondArcs.visible = false;
+      V3.bondArcKey = '';
+    } else {
+      const aKey = `${selA.id}|${Math.round(selD.x)}|${Math.round(selD.y)}|${Math.floor(W0.tick / 20)}`;
+      if (aKey !== V3.bondArcKey) {
+        V3.bondArcKey = aKey;
+        while (V3.bondArcs.children.length) {
+          const ch = V3.bondArcs.children.pop();
+          if (ch.geometry) ch.geometry.dispose();
+          if (ch.material) ch.material.dispose();
+        }
+        const links = [];
+        const addLink = (otherId, colHex, dashed) => {
+          if (!otherId || otherId === selA.id || links.some(l => l.id === otherId)) return;
+          const od = D.get(otherId);
+          if (!od) return;
+          const dd = Math.hypot(od.x - selD.x, od.y - selD.y);
+          if (dd < 3 || dd > 180) return;
+          links.push({ id: otherId, x: od.x, z: od.y, dd, colHex, dashed });
+        };
+        if (selA.sp) addLink(selA.sp, 0x52e5d2, false);
+        for (const [oidStr, b] of Object.entries(selA.bonds || {})) {
+          const bk = Array.isArray(b) ? b[0] : b?.kind;
+          const host = bk === 'enemy' || bk === 'rival' || bk === 'feud' || bk === 'blood';
+          addLink(+oidStr, host ? 0xe8644c : 0x4cdcc8, host);
+          if (links.length >= 4) break;
+        }
+        const y0 = gh(selD.x, selD.y) + 3.2;
+        for (const lk of links) {
+          const y1 = gh(lk.x, lk.z) + 3.2;
+          const mx = (selD.x + lk.x) * 0.5, mz = (selD.y + lk.z) * 0.5;
+          const archH = Math.max(y0, y1) + Math.min(28, 7 + lk.dd * 0.28);
+          const curve = new THREE.QuadraticBezierCurve3(
+            new THREE.Vector3(selD.x, y0, selD.y),
+            new THREE.Vector3(mx, archH, mz),
+            new THREE.Vector3(lk.x, y1, lk.z)
+          );
+          if (lk.dashed) {
+            const pts = curve.getPoints(28);
+            const gL = new THREE.BufferGeometry().setFromPoints(pts);
+            const line = new THREE.Line(gL, new THREE.LineDashedMaterial({ color: lk.colHex, dashSize: 2.2, gapSize: 1.4, transparent: true, opacity: 0.85 }));
+            line.computeLineDistances();
+            V3.bondArcs.add(line);
+          } else {
+            const tubeG = new THREE.TubeGeometry(curve, 24, 0.32, 6, false);
+            const tubeM = new THREE.MeshBasicMaterial({ color: lk.colHex, transparent: true, opacity: 0.62, depthWrite: false });
+            V3.bondArcs.add(new THREE.Mesh(tubeG, tubeM));
+          }
+        }
+      }
+      V3.bondArcs.visible = V3.bondArcs.children.length > 0;
+    }
+  }
 
   // Soft billboarded chimney smoke wisps drifting gently with wind (replaces opaque ping-pong balls)
   if (V3.smokeSys) {
