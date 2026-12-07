@@ -226,7 +226,7 @@ function dayLife(S, plans) {
       const n = (ord.get(k.mo + ':' + k.t) || 0); ord.set(k.mo + ':' + k.t, n + 1);
       const carer = S._a.get(k.mo) || S._a.get(k.fa); if (!carer) continue;
       const age = (day - k.t) / 360, mother = byId.get(k.mo), father = byId.get(k.fa), parent = mother || father;
-      const h = houseOf(g, carer.house), home = h && !h.ruined ? h : g.home, seed = (k.mo || 0) * 31 + k.t * 7 + n;
+      const h = houseOf(g, carer.house), home = roofOf(g, carer, h), seed = (k.mo || 0) * 31 + k.t * 7 + n;
       const yard = lifeNear(S, lifeGate(S, g, home, false), 3, seed);
       const base = { kind: 'yard', home: h ? h.id : null, origin: yard, destination: yard, route: null, distance: 0, depart: 0, arrive: 0, leave: null, finish: DAY_MINUTES,
         kid: { born: k.t, mother: k.mo || null, father: k.fa || null, sex: k.sex, age: Math.floor(age) } };

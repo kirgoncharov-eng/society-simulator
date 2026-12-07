@@ -65,7 +65,7 @@ function householdsMonth(S) {
     for (const id of g.members) { const a = S._a.get(id); const h = houseOf(g, a.house); if (!h || h.ruined) { a.house = null; a.lodger = false; } }
     // each family keeps the house its head (or anyone of them) already owns; others take a free house or lodge with kin
     const owned = new Set(live.filter(h => h.owner && S._a.has(h.owner) && S._a.get(h.owner).group === g.id).map(h => h.id));
-    const homeless = [];
+    const homeless = [], roofless = [];
     for (const [k, ms] of fam) {
       let h = live.find(x => x.owner && ms.some(m => m.id === x.owner));
       if (h) { for (const m of ms) { m.house = h.id; m.lodger = false; } continue; }
@@ -90,7 +90,9 @@ function householdsMonth(S) {
       if (!hid) { const kn = ms.length ? g.members.map(id => S._a.get(id)).find(o => o && o.house && !o.lodger && kin(o, H)) : null; hid = kn ? kn.house : null; }
       if (!hid) { const room = live.map(x => [x, g.members.filter(id => S._a.get(id).house === x.id).length]).sort((p, q) => p[1] - q[1])[0]; hid = room ? room[0].id : null; }
       for (const m of ms) { m.house = hid; m.lodger = !!hid; }
+      if (!hid) roofless.push([k, ms]);
     }
+    if (roofless.length || g.shelters) sheltersMonth(S, g, roofless); // a lean-to till the house stands
     // a house nobody has lived in for years falls into ruin
     for (const h of live) if (!h.owner && h.emptyT && S.tick - h.emptyT > 360 * 4 && !g.members.some(id => S._a.get(id).house === h.id)) { h.ruined = true; h.rotted = true; h.ruinT = S.tick; h.ruin = 'empty'; h.emptyT = null; }
     yardsMonth(S, g, fam); // Б1: the house fits its family, ages, is mended and rebuilt
