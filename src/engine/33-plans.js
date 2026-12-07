@@ -162,7 +162,7 @@ function plotCandidates(S, g) {
     if (!fpClear(S, [fpRect(p.x, p.y, hw, hd, p.angle ?? 0, FP_GAP)], { taken })) return false; // Ф4: a cottage's contour fits
     if (layout.common && dist(layout.common, p) < layout.common.radius + 7) return false;
     if (live.some(h => dist(h, p) < 22)) return false;
-    return plotOk(S, g, p) && localPlanPath(S, g, p.entrance, p.frontage);
+    return plotOk(S, g, p) && !houseForestBlocked(S, g, p) && localPlanPath(S, g, p.entrance, p.frontage);
   });
 }
 
