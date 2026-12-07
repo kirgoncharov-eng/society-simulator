@@ -201,8 +201,10 @@ function chapelsYear(S) {
     // a chapel already stands by this way (raised for another): it serves this one too
     const near = chapels.find(b => wayNear(w, b.x, b.y, 40)); if (near) { w.chapel = near.id; continue; }
     const A = S._g.get(w.a); if (!A || A.dead || !A.home || !A.faith || (A.wood || 0) < BUILD_KINDS.chapel.wood + 4 || rnd(S) > 0.3) continue;
-    const pts = wayPts(w); let at = null;
-    for (let i = Math.floor(pts.length / 2), k = 0; k < pts.length / 2 && !at; k++) for (const j of [i + k, i - k]) { const q = pts[j]; if (q && 'grf'.includes(S.ter[cellAt(q.x, q.y)] || '') && !S.occ[cellAt(q.x, q.y)]) { at = q; break; } }
+    const pts = wayPts(w); let at = null, taken = null, dry = null;
+    // Ф4: on free ground by the way, and reached from the village without a ford
+    const free = q => { const c = { kind: 'chapel', x: q.x + 6, y: q.y, angle: 0 }; return siteClear(S, A, c, taken ||= fpTaken(S)) && (dry ||= dryApproaches(S))(A.home, c); };
+    for (let i = Math.floor(pts.length / 2), k = 0; k < pts.length / 2 && !at; k++) for (const j of [i + k, i - k]) { const q = pts[j]; if (q && 'grf'.includes(S.ter[cellAt(q.x, q.y)] || '') && !S.occ[cellAt(q.x, q.y)] && free(q)) { at = q; break; } }
     if (!at || chapels.some(b => Math.hypot(b.x - at.x, b.y - at.y) < 150)) continue;
     A.wood -= BUILD_KINDS.chapel.wood;
     const b = addBuilding(S, A, { kind: 'chapel', x: at.x + 6, y: at.y, angle: 0 }, { owner: { type: 'faith', id: A.faith }, way: w.id });

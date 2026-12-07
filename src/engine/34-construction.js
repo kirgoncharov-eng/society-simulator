@@ -37,6 +37,7 @@ function beginSite(S, g, site, wood = site?.wood ?? BUILD_KINDS[site?.kind]?.woo
   if (!buildAllowed(S, g, site, constructionSeason(S, g), phases?.[0][0])) return false;
   const K = BUILD_KINDS[site.hk] || BUILD_KINDS[site.kind];
   if (K?.window && buildWindow(S, g) < K.window) return false;
+  if (!siteClear(S, g, site)) return false; // Ф4: nothing is begun on ground another building takes, or in water
   if (wood) g.wood -= wood;
   if (stone) g.stone -= stone;
   if (wattles) g.fuel -= wattles;

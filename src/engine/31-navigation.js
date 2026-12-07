@@ -63,9 +63,14 @@ function walkingEdges(S, c, costs, walls, edges) {
     edges.cost[slot] = 0;
     if (nx < 0 || ny < 0 || nx >= N || ny >= N || !costs[nc]) continue;
     const nextWet = tiles[nc] === 'w';
+    // a diagonal step does not cut the corner of an unfrozen river cell, a bridge's included: the walked line (walkingChord)
+    // would clip the water there, and the route would break where the grid had let it through (Ф4)
     if (dx && dy && (!costs[c + dx] || !costs[nc - dx] ||
-        (wet || nextWet) && (!S.frozen || S.bridge[c] || S.bridge[nc]))) continue;
-    if (dy && !S.frozen && wet && nextWet) continue;
+        (wet || nextWet) && (!S.frozen || S.bridge[c] || S.bridge[nc]) ||
+        !S.frozen && (tiles[c + dx] === 'w' || tiles[nc - dx] === 'w'))) continue;
+    // a river is crossed along a row only (a ford, a bridge deck): unfrozen water is not stepped into or out of from above
+    // or below, as the walked line does not allow it either
+    if (dy && !S.frozen && (wet || nextWet)) continue;
     if (walls[c] || walls[nc]) {
       const from = cellCenter(c), to = cellCenter(nc);
       if (wallBetween(walls, from, to) && !bestGate(S, from, to, costs, walls)) continue;
@@ -232,8 +237,7 @@ function toLand(S, a) {
   }
 }
 function bridgeSpot(S, g) {
-  let best = null, bv = -1e9;
-  const K = BUILD_KINDS.bridge;
+  const K = BUILD_KINDS.bridge, spans = [];
   for (let j = 0; j < N; j++) {
     const ws = []; for (let i = 0; i < N; i++) if (S.ter[j * N + i] === 'w') ws.push(j * N + i);
     if (!ws.length || ws.some(c => S.bridge[c])) continue;
@@ -255,9 +259,14 @@ function bridgeSpot(S, g) {
     const traffic = Math.min(S.wear[lo], S.wear[hi], 450) / 12;
     const ford = ws.some(c => S.ford[c]) ? 60 : 0;
     const v = -ws.length * 60 - d / 4 + (S.road[lo] + S.road[hi]) * 20 + ford + traffic;
-    if (v > bv) { bv = v; best = { kind: 'bridge', cells: ws, approaches, ...here, angle: 0, footprint: { width: dist(...approaches), depth: K.fp[1] }, prog: 0, need: K.need + ws.length * K.spanWork, wood: K.wood + ws.length * K.spanWood }; }
+    spans.push({ v, site: { kind: 'bridge', cells: ws, approaches, ...here, angle: 0, footprint: { width: dist(...approaches), depth: K.fp[1] }, prog: 0, need: K.need + ws.length * K.spanWork, wood: K.wood + ws.length * K.spanWood } });
   }
-  return best;
+  // Ф4: the best span whose deck and banks are free; a span that would run into a house on the bank is passed over for
+  // the next one up or down the river, not tried again and again while the village keeps wading
+  spans.sort((a, b) => b.v - a.v);
+  let taken = null;
+  for (const { site } of spans) if (siteClear(S, g, site, taken ||= fpTaken(S))) return site;
+  return null;
 }
 function planOf(S, g) {
   if (g.plan) { if (!g.plan.street) g.plan.street = streetFor(S, g); return g.plan; }

@@ -189,3 +189,21 @@ function walkPoints(S, start, end) {
   }
   return points;
 }
+
+
+// Permanent building access uses the same routing with fords closed.
+// This copy owns its navigation caches; checking it leaves the world alone.
+// With `wall` ({ g, segments }) the copy has one more wall of village g: what a new wall would cut off.
+function dryApproaches(S, wall = null) {
+  const land = Object.fromEntries(Object.entries(S).filter(([key]) => !key.startsWith('_')));
+  if (wall) land.groups = S.groups.map(o => o !== wall.g ? o :
+    Object.create(o, { fortifications: { value: (o.fortifications || []).concat([{ segments: wall.segments }]) } }));
+  land.riverPassage = 'flood';
+  land.frozen = false;
+  const dry = c => !!land.ter[c] && land.ter[c] !== 's' && (land.ter[c] !== 'w' || !!land.bridge[c]);
+  return (start, end) => {
+    if (!dry(cellAt(start.x, start.y)) || !dry(cellAt(end.x, end.y))) return false;
+    const points = walkPoints(land, start, end);
+    return !!points && points.slice(1).every((point, i) => visitLine(points[i], point, CS, N, dry));
+  };
+}
