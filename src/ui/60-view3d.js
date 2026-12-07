@@ -696,11 +696,19 @@ if (gRDet > 0.005) {
     V3.ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
     V3.ray.setFromCamera(V3.ptr, V3.cam);
     const hit = V3.ray.intersectObjects([V3.bodies, V3.heads])[0];
-    if (hit && V3.ids && V3.ids[hit.instanceId] !== undefined) {
+    if (hit && V3.ids && V3.ids[hit.instanceId] != null) {
       if (typeof hideWayTip === 'function') hideWayTip(true);
+      if (typeof selHouse !== 'undefined') selHouse = null;
       sel = V3.ids[hit.instanceId]; card();
-    } else if (typeof handle3DWayClick === 'function') {
-      handle3DWayClick(e);
+    } else {
+      const hitG = V3.ground && V3.ray.intersectObject(V3.ground)[0];
+      const hitH = hitG && typeof pickHouseAt === 'function' ? pickHouseAt(hitG.point.x, hitG.point.z) : null;
+      if (hitH && typeof selectHouseCard === 'function') {
+        if (typeof hideWayTip === 'function') hideWayTip(true);
+        selectHouseCard(hitH.gid, hitH.hid);
+      } else if (typeof handle3DWayClick === 'function') {
+        handle3DWayClick(e);
+      }
     }
   });
   new ResizeObserver(size3D).observe(plate);
@@ -939,21 +947,24 @@ function paint3DTexture(W0) {
       }
       for (const p of pg.paths || []) {
         if (!p.points || p.points.length < 2) continue;
-        // Soft feathered sandy-ochre road verge + warm worn center track
+        // Ж4: Distinct main street, parallel lanes, cross-alley, and narrow yard doorpaths with soft grass verges
+        const isMain = p.kind === 'street';
+        const isYard = p.kind === 'yard';
+        const baseW = isMain ? Math.max(4.6, p.width || 6) : isYard ? Math.max(1.6, p.width || 2) : Math.max(3.2, p.width || 4.8);
         t.strokeStyle = laneRim;
-        t.lineWidth = Math.max(3.2, (p.width || 3) * 1.45);
+        t.lineWidth = baseW * (isMain ? 1.48 : 1.38);
         t.beginPath();
         t.moveTo(p.points[0].x, p.points[0].y);
         for (let i = 1; i < p.points.length; i++) t.lineTo(p.points[i].x, p.points[i].y);
         t.stroke();
-        t.strokeStyle = p.kind === 'yard' ? earthCol : laneCol;
-        t.lineWidth = Math.max(1.8, (p.width || 3) * 0.92);
+        t.strokeStyle = isYard ? earthCol : laneCol;
+        t.lineWidth = baseW * (isMain ? 0.96 : 0.88);
         t.stroke();
       }
     }
   }
 
-  // Seasonal fields strictly on their exact cell (f.x, f.y, f.angle) with soft organic margins & varied crop tones
+  // Ф3: Seasonal fields strictly along their 6-point contour strips (f.strip.points) with parallel furrows along strip.angle
   const fieldPal = winter
     ? ['#b8b2a2', '#ada899', '#c2bcb0']
     : season === 1
@@ -961,22 +972,51 @@ function paint3DTexture(W0) {
       : season === 2
         ? ['#b8a44a', '#a89b44', '#c5ae52']
         : ['#d4ae4c', '#c69d42', '#deb958'];
-  const edgeSoil = winter ? 'rgba(138,132,120,0.45)' : 'rgba(112,92,58,0.42)';
-  for (const g of W0.groups) for (const f of g.fields || []) {
-    const fi = Math.abs(Math.round(f.x * 7 + f.y * 13)) % fieldPal.length;
-    t.save();
-    t.translate(f.x, f.y);
-    if (f.angle) t.rotate(f.angle);
-    // Soft rounded plowed patch strictly within 18x14 cell footprint with authentic medieval furrow strips
-    t.fillStyle = edgeSoil;
-    t.beginPath(); t.roundRect(-9.0, -7.0, 18.0, 14.0, 3.0); t.fill();
-    t.fillStyle = fieldPal[fi];
-    t.beginPath(); t.roundRect(-8.2, -6.2, 16.4, 12.4, 2.2); t.fill();
-    t.strokeStyle = winter ? 'rgba(255,255,255,0.14)' : 'rgba(72,52,22,0.24)'; t.lineWidth = 0.85;
-    t.beginPath(); for (let i = -5.2; i <= 5.2; i += 1.75) { t.moveTo(-7.6, i); t.lineTo(7.6, i); } t.stroke();
-    t.strokeStyle = winter ? 'rgba(220,226,232,0.12)' : 'rgba(248,224,142,0.16)'; t.lineWidth = 0.55;
-    t.beginPath(); for (let i = -4.3; i <= 4.3; i += 1.75) { t.moveTo(-7.4, i); t.lineTo(7.4, i); } t.stroke();
-    t.restore();
+  const edgeSoil = winter ? 'rgba(138,132,120,0.45)' : 'rgba(112,92,58,0.44)';
+  for (const g of W0.groups) {
+    for (const f of g.fields || []) {
+      const fi = Math.abs(Math.round(f.x * 7 + f.y * 13)) % fieldPal.length;
+      const pts = typeof fieldStripPoints === 'function' ? fieldStripPoints(f) : null;
+      const ang = (f.strip?.angle ?? f.angle) || 0;
+      t.save();
+      if (pts && pts.length >= 3 && typeof traceFieldPoly === 'function') {
+        const halfL = ((f.strip?.length || 18) * 0.56) + 2;
+        const halfW = ((f.strip?.width || 14) * 0.56) + 2;
+        // Soft tilled soil border just outside strip
+        traceFieldPoly(t, pts, f.x, f.y, -0.55);
+        t.fillStyle = edgeSoil; t.fill();
+        // Main contour strip fill + clipped parallel furrows along slope contour (strip.angle)
+        traceFieldPoly(t, pts, f.x, f.y, 0.25);
+        t.fillStyle = fieldPal[fi]; t.fill();
+        t.save();
+        t.clip();
+        t.translate(f.x, f.y);
+        if (ang) t.rotate(ang);
+        t.strokeStyle = winter ? 'rgba(255,255,255,0.14)' : 'rgba(72,52,22,0.24)'; t.lineWidth = 0.80;
+        t.beginPath(); for (let i = -halfW; i <= halfW; i += 1.65) { t.moveTo(-halfL, i); t.lineTo(halfL, i); } t.stroke();
+        t.strokeStyle = winter ? 'rgba(220,226,232,0.12)' : 'rgba(248,224,142,0.16)'; t.lineWidth = 0.50;
+        t.beginPath(); for (let i = -halfW + 0.8; i <= halfW; i += 1.65) { t.moveTo(-halfL, i); t.lineTo(halfL, i); } t.stroke();
+        t.restore();
+      } else {
+        t.translate(f.x, f.y);
+        if (ang) t.rotate(ang);
+        t.fillStyle = edgeSoil;
+        t.beginPath(); t.roundRect(-9.0, -7.0, 18.0, 14.0, 3.0); t.fill();
+        t.fillStyle = fieldPal[fi];
+        t.beginPath(); t.roundRect(-8.2, -6.2, 16.4, 12.4, 2.2); t.fill();
+        t.strokeStyle = winter ? 'rgba(255,255,255,0.14)' : 'rgba(72,52,22,0.24)'; t.lineWidth = 0.85;
+        t.beginPath(); for (let i = -5.2; i <= 5.2; i += 1.75) { t.moveTo(-7.6, i); t.lineTo(7.6, i); } t.stroke();
+      }
+      t.restore();
+    }
+    // Active field clearing/plowing site along its real Ф3 strip contour
+    if (g.site && g.site.kind === 'field' && g.site.strip?.points?.length >= 3 && typeof traceFieldPoly === 'function') {
+      t.save();
+      traceFieldPoly(t, g.site.strip.points, g.site.x, g.site.y, 0.2);
+      t.fillStyle = winter ? 'rgba(148,142,130,0.45)' : 'rgba(128,102,64,0.52)';
+      t.fill();
+      t.restore();
+    }
   }
 
   // Soft mossy grove beds under berry/game nodes
@@ -1201,19 +1241,30 @@ function rebuildStatic(W0, now) {
     }
     if (g.site) renderSite3D(kit, g.site, g, W0, { fill, roofC, lod });
     if (sh > 0 && lod >= 1) for (const f of g.fields) {
-      const ca = Math.cos(f.angle || 0), sa = Math.sin(f.angle || 0);
-      // Lush dense golden wheat carpet (15 overlapping billowing tufts per cell, 0 extra draw calls!)
-      for (let i = 0; i < 15 && cr < 4800; i++) {
-        const colI = i % 5, rowI = Math.floor(i / 5);
-        const h0 = Math.abs(Math.round(f.x * 11 + f.y * 17 + i * 31));
-        const jx = ((h0 % 9) / 8 - 0.5) * 1.4, jz = (((h0 >> 3) % 9) / 8 - 0.5) * 1.3;
-        const lx = -6.6 + colI * 3.3 + jx, lz = -4.2 + rowI * 4.2 + jz;
-        const fx = f.x + lx * ca - lz * sa, fz = f.y + lx * sa + lz * ca;
-        const jitter = 0.86 + (h0 % 5) * 0.085;
-        setInst(V3.crops, cr, fx, gh(fx, fz) - 0.05, fz, 0.98 + ((h0 >> 5) % 4) * 0.08, -(f.angle || 0) + (h0 % 628) / 100, sh * 4.2 * jitter);
-        const wc = ccol.clone();
-        wc.offsetHSL((((h0 % 5) - 2) * 0.008), (((h0 >> 2) % 3) - 1) * 0.03, (((h0 >> 4) % 5) - 2) * 0.028);
-        V3.crops.setColorAt(cr++, wc);
+      const ang = (f.strip?.angle ?? f.angle) || 0;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const pts = f.strip?.points?.length >= 3 ? f.strip.points : null;
+      const len = f.strip?.length || 16.4, wid = f.strip?.width || 12.4;
+      const nCols = Math.max(3, Math.min(7, Math.round(len / 3.2)));
+      const nRows = Math.max(2, Math.min(4, Math.round(wid / 3.2)));
+      // Lush dense golden wheat carpet strictly inside Ф3 contour strip (f.strip.points), 0 extra draw calls!
+      let idx = 0;
+      for (let rI = 0; rI < nRows && cr < 4800; rI++) {
+        for (let cI = 0; cI < nCols && cr < 4800; cI++) {
+          const h0 = Math.abs(Math.round(f.x * 11 + f.y * 17 + (idx++) * 31));
+          const u = nCols > 1 ? (cI / (nCols - 1) - 0.5) : 0;
+          const v = nRows > 1 ? (rI / (nRows - 1) - 0.5) : 0;
+          const jx = ((h0 % 9) / 8 - 0.5) * 1.1, jz = (((h0 >> 3) % 9) / 8 - 0.5) * 0.9;
+          const lx = u * (len * 0.78) + jx, lz = v * (wid * 0.72) + jz;
+          const fx = f.x + lx * ca - lz * sa, fz = f.y + lx * sa + lz * ca;
+          if (pts && typeof pointInPoly2D === 'function' && !pointInPoly2D(fx, fz, pts)) continue;
+          const jitter = 0.86 + (h0 % 5) * 0.085;
+          const tScale = Math.min(1.06, Math.max(0.68, wid / 10.5)) * (0.94 + ((h0 >> 5) % 4) * 0.06);
+          setInst(V3.crops, cr, fx, gh(fx, fz) - 0.05, fz, tScale, -ang + (h0 % 628) / 100, sh * 4.0 * jitter);
+          const wc = ccol.clone();
+          wc.offsetHSL((((h0 % 5) - 2) * 0.008), (((h0 >> 2) % 3) - 1) * 0.03, (((h0 >> 4) % 5) - 2) * 0.028);
+          V3.crops.setColorAt(cr++, wc);
+        }
       }
     }
   }
@@ -1590,7 +1641,19 @@ function render3D(now) {
       vi++;
     }
   }
-  if (!selFound) V3.selRing.visible = false;
+  if (!selFound) {
+    const shObj = typeof selectedHouseObj === 'function' ? selectedHouseObj() : null;
+    if (shObj) {
+      const fp = typeof houseFootprint === 'function' ? houseFootprint(shObj.h) : { width: 10, depth: 10 };
+      const rad = Math.max(fp.width, fp.depth) * 0.24;
+      const pulse = reduce ? 1 : 1 + Math.sin(now / 320) * 0.04;
+      V3.selRing.visible = true;
+      V3.selRing.position.set(shObj.h.x, gh(shObj.h.x, shObj.h.y) + 0.55, shObj.h.y);
+      V3.selRing.scale.set(rad * pulse, 1, rad * pulse);
+    } else {
+      V3.selRing.visible = false;
+    }
+  }
   // Glowing 3D relationship arcs above the selected villager (concept-3d-village.jpg; 0 draw calls when unselected!)
   if (V3.bondArcs) {
     const selA = sel != null ? W0._a.get(sel) : null;
@@ -1690,7 +1753,7 @@ function render3D(now) {
 
   { if (typeof renderSeaVessels3D === 'function') renderSeaVessels3D(W0, now);
     if (typeof updateHerds3D === 'function') updateHerds3D(W0, now, SIM.seasonOf(W0.tick, W0.climate));
-    { let gd = 0; if (lod >= 1) for (const g of W0.groups) { if (g.home) { const P = g.plan; for (const h of g.houses) { if (h.ruined || gd >= 900) continue; let ox = 0, oz = 7; if (P) { const side = Math.sign((h.x - g.home.x) * -P.uy + (h.y - g.home.y) * P.ux) || 1; ox = -P.uy * side * 9; oz = P.ux * side * 9; } setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.14, h.y + oz); } } } V3.garden.count = gd; V3.garden.visible = gd > 0; if (gd > 0) V3.garden.instanceMatrix.needsUpdate = true; }
+    { let gd = 0; if (lod >= 1) for (const g of W0.groups) { if (g.home) { const P = g.plan; for (const h of g.houses) { if (h.ruined || gd >= 900) continue; let ox = 0, oz = 7; if ((h.entrance || h.frontage) && typeof yardBackDir === 'function') { const bd = yardBackDir(h), fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { depth: 10 }; const dist = fp.depth * 0.5 + 4.5; ox = bd.x * dist; oz = bd.y * dist; } else if (P) { const side = Math.sign((h.x - g.home.x) * -P.uy + (h.y - g.home.y) * P.ux) || 1; ox = -P.uy * side * 9; oz = P.ux * side * 9; } setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.14, h.y + oz); } } } V3.garden.count = gd; V3.garden.visible = gd > 0; if (gd > 0) V3.garden.instanceMatrix.needsUpdate = true; }
   }
   const landing = firstLanding(W0);
   let wreckCount = 0;

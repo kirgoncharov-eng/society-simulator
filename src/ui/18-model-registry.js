@@ -51,6 +51,39 @@ function yardBackDir(h) {
   return { x: -Math.sin(a), y: Math.cos(a) };
 }
 
+/* ---------- Ф3 Field Strip Geometry Helpers (6-point contour strips + legacy rectangle fallback) ---------- */
+function fieldStripPoints(f) {
+  if (f && f.strip && Array.isArray(f.strip.points) && f.strip.points.length >= 3) return f.strip.points;
+  const ang = (f && (f.strip?.angle ?? f.angle)) || 0;
+  const hw = ((f && f.strip?.length) || 18) * 0.5, hh = ((f && f.strip?.width) || 14) * 0.5;
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  return [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([lx, ly]) => ({
+    x: f.x + lx * ca - ly * sa,
+    y: f.y + lx * sa + ly * ca
+  }));
+}
+function pointInPoly2D(px, py, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i].x, yi = pts[i].y, xj = pts[j].x, yj = pts[j].y;
+    if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / ((yj - yi) || 1e-9) + xi)) inside = !inside;
+  }
+  return inside;
+}
+function traceFieldPoly(c, pts, cx, cy, inset = 0) {
+  c.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    let x = pts[i].x, y = pts[i].y;
+    if (inset) {
+      const dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy) || 1;
+      const k = Math.max(0.25, (l - inset) / l);
+      x = cx + dx * k; y = cy + dy * k;
+    }
+    if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+  }
+  c.closePath();
+}
+
 function publicBuildsOf(g) {
   if (!g) return [];
   if (g.builds && g.builds.length) {
@@ -719,14 +752,21 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
   }
   const tiltX = worn ? -0.05 : 0, tiltZ = worn ? 0.11 : 0;
   const roofY = spec.isHut ? wallH * 0.72 : wallH - 0.15;
-  // Stage B2: Sculpted early-medieval log cabin (house.glb) & turf dugout (hut.glb) keeping exact h.roof & h.roofT colors!
+  // Ж4: Orient front doorway, doorstep, windows & barrels strictly toward hh.entrance / street on BOTH sides of every street!
+  let faceFlip = 0;
+  const ent = hh && (hh.entrance || hh.frontage);
+  if (ent && !spec.alongZ) {
+    const ex = ent.x - hh.x, ey = ent.y - hh.y;
+    if (ex * (-B.sa) + ey * B.ca < 0) faceFlip = Math.PI;
+  }
+  // Stage B2/B3 + Ж4: Sculpted early-medieval log cabin (house.glb) & turf dugout (hut.glb) keeping exact h.roof & h.roofT colors!
   if (spec.isHut && B.kit.pools.hutWall) {
     const sy = (wallH + roofH) * 0.88;
-    B.put('hutWall', 0, 0, 0, w, sy, d, wc, 0, tiltX, tiltZ);
-    B.put('hutRoof', 0, 0, 0, w, sy, d, rc, 0, tiltX, tiltZ);
-    B.put('hutTrim', 0, 0, 0, w, sy, d, worn ? P.rot : P.darkTimber, 0, tiltX, tiltZ);
+    B.put('hutWall', 0, 0, 0, w, sy, d, wc, faceFlip, tiltX, tiltZ);
+    B.put('hutRoof', 0, 0, 0, w, sy, d, rc, faceFlip, tiltX, tiltZ);
+    B.put('hutTrim', 0, 0, 0, w, sy, d, worn ? P.rot : P.darkTimber, faceFlip, tiltX, tiltZ);
   } else if (!spec.isHut && B.kit.pools.houseWall) {
-    const yaw0 = spec.alongZ ? Math.PI / 2 : 0;
+    const yaw0 = spec.alongZ ? Math.PI / 2 : faceFlip;
     const sx0 = spec.alongZ ? d : w, sz0 = spec.alongZ ? w : d;
     const wPool = hh.earth ? 'houseEarthWall' : 'houseWall';
     const rPool = mat.roofType === 'shingle' ? 'houseRoofShingle' : 'houseRoofThatch';
@@ -757,9 +797,10 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
   if (!spec.isHut && !worn) {
     const chimY = B.kit.pools.houseWall ? wallH * 1.62 : (roofY + roofH * 0.85 + 0.6);
     B.put('stoneBox', w * 0.22, chimY, -d * 0.16, 1.35, 3.2, 1.35, P.chimney);
-    // Warm glowing hearth window at dusk/night
+    // Warm glowing hearth window on street-facing side at dusk/night
     if (ctx.nightGlow && (ctx.lod ?? 2) >= 1) {
-      B.put('glowBox', w * 0.27, wallH * 0.54, d * 0.47, 1.35, 1.1, 0.22);
+      const winZ = faceFlip ? -d * 0.47 : d * 0.47;
+      B.put('glowBox', w * 0.27, wallH * 0.54, winZ, 1.35, 1.1, 0.22);
     }
   }
   if ((ctx.lod ?? 2) >= 1) renderYard3D(B.kit, hh, P);

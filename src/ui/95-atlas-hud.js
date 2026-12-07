@@ -102,7 +102,7 @@
       else if ($('indPop') && !$('indPop').hidden) $('indPopX')?.click();
       else if (!$('vhist').hidden) $('vhistx')?.click();
       else if (!$('focus').hidden) closeFocus();
-      else if (sel != null) $('cardx')?.click();
+      else if (sel != null || (typeof selHouse !== 'undefined' && selHouse)) $('cardx')?.click();
       else document.body.classList.add('drawer-closed');
     }
   });

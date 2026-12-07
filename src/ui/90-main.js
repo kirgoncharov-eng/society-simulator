@@ -84,7 +84,7 @@ document.querySelectorAll('.ptabs [data-p]').forEach(b => b.addEventListener('cl
   document.querySelectorAll('.ptabs [data-p]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); $('p-' + x.dataset.p).hidden = !on; });
   sizeCanvas(); portKey = ''; ui(true); if (b.dataset.p === 'fates') drawFates(true);
 }));
-$('cardx').addEventListener('click', () => { sel = followVillage = directed = null; follow = false; $('card').innerHTML = EMPTY; });
+$('cardx').addEventListener('click', () => { sel = followVillage = directed = null; if (typeof selHouse !== 'undefined') selHouse = null; follow = false; $('card').innerHTML = EMPTY; });
 $('card').addEventListener('click', e => {
   if (!e.target.closest('#cfollow')) return;
   if (follow) {
@@ -178,9 +178,18 @@ cv.addEventListener('pointerup', e => {
   if (effectiveMode !== 'centuries') {
     for (const a of S.agents) { const d = D.get(a.id); if (!d) continue; const dd = Math.hypot(d.x - x, d.y - y); if (dd < bd) { bd = dd; best = a; } }
   }
+  if (!best && typeof pickHouseAt === 'function') {
+    const hitH = pickHouseAt(x, y);
+    if (hitH && typeof selectHouseCard === 'function') {
+      if (typeof hideWayTip === 'function') hideWayTip(true);
+      selectHouseCard(hitH.gid, hitH.hid);
+      return;
+    }
+  }
   if (!best && typeof handle2DWayClick === 'function' && handle2DWayClick(x, y, e.clientX, e.clientY)) return;
   if (typeof hideWayTip === 'function') hideWayTip(true);
   if (effectiveMode === 'centuries') return;
+  if (typeof selHouse !== 'undefined') selHouse = null;
   sel = best ? best.id : null;
   followVillage = directed = null;
   if (!sel) $('card').innerHTML = EMPTY;
@@ -230,7 +239,8 @@ function start(data) {
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.__lab = () => S; window.__v3 = () => V3;
-window.__labSelect = id => { sel = id; follow = false; card(); updateChronicle(true); };
+window.__labSelect = id => { if (typeof selHouse !== 'undefined') selHouse = null; sel = id; follow = false; card(); updateChronicle(true); };
+window.__labSelectHouse = (gid, hid) => { if (typeof selectHouseCard === 'function') selectHouseCard(gid, hid); };
 window.__labView = () => ({ mode: effectiveMode, flashes: F.map(f => f.id), night: dailyNight });
 window.__labAdvance = async days => {
   playing = false;

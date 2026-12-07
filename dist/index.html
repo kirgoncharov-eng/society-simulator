@@ -15684,6 +15684,39 @@ function yardBackDir(h) {
   return { x: -Math.sin(a), y: Math.cos(a) };
 }
 
+/* ---------- Ф3 Field Strip Geometry Helpers (6-point contour strips + legacy rectangle fallback) ---------- */
+function fieldStripPoints(f) {
+  if (f && f.strip && Array.isArray(f.strip.points) && f.strip.points.length >= 3) return f.strip.points;
+  const ang = (f && (f.strip?.angle ?? f.angle)) || 0;
+  const hw = ((f && f.strip?.length) || 18) * 0.5, hh = ((f && f.strip?.width) || 14) * 0.5;
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  return [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([lx, ly]) => ({
+    x: f.x + lx * ca - ly * sa,
+    y: f.y + lx * sa + ly * ca
+  }));
+}
+function pointInPoly2D(px, py, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const xi = pts[i].x, yi = pts[i].y, xj = pts[j].x, yj = pts[j].y;
+    if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / ((yj - yi) || 1e-9) + xi)) inside = !inside;
+  }
+  return inside;
+}
+function traceFieldPoly(c, pts, cx, cy, inset = 0) {
+  c.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    let x = pts[i].x, y = pts[i].y;
+    if (inset) {
+      const dx = x - cx, dy = y - cy, l = Math.hypot(dx, dy) || 1;
+      const k = Math.max(0.25, (l - inset) / l);
+      x = cx + dx * k; y = cy + dy * k;
+    }
+    if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+  }
+  c.closePath();
+}
+
 function publicBuildsOf(g) {
   if (!g) return [];
   if (g.builds && g.builds.length) {
@@ -16352,14 +16385,21 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
   }
   const tiltX = worn ? -0.05 : 0, tiltZ = worn ? 0.11 : 0;
   const roofY = spec.isHut ? wallH * 0.72 : wallH - 0.15;
-  // Stage B2: Sculpted early-medieval log cabin (house.glb) & turf dugout (hut.glb) keeping exact h.roof & h.roofT colors!
+  // Ж4: Orient front doorway, doorstep, windows & barrels strictly toward hh.entrance / street on BOTH sides of every street!
+  let faceFlip = 0;
+  const ent = hh && (hh.entrance || hh.frontage);
+  if (ent && !spec.alongZ) {
+    const ex = ent.x - hh.x, ey = ent.y - hh.y;
+    if (ex * (-B.sa) + ey * B.ca < 0) faceFlip = Math.PI;
+  }
+  // Stage B2/B3 + Ж4: Sculpted early-medieval log cabin (house.glb) & turf dugout (hut.glb) keeping exact h.roof & h.roofT colors!
   if (spec.isHut && B.kit.pools.hutWall) {
     const sy = (wallH + roofH) * 0.88;
-    B.put('hutWall', 0, 0, 0, w, sy, d, wc, 0, tiltX, tiltZ);
-    B.put('hutRoof', 0, 0, 0, w, sy, d, rc, 0, tiltX, tiltZ);
-    B.put('hutTrim', 0, 0, 0, w, sy, d, worn ? P.rot : P.darkTimber, 0, tiltX, tiltZ);
+    B.put('hutWall', 0, 0, 0, w, sy, d, wc, faceFlip, tiltX, tiltZ);
+    B.put('hutRoof', 0, 0, 0, w, sy, d, rc, faceFlip, tiltX, tiltZ);
+    B.put('hutTrim', 0, 0, 0, w, sy, d, worn ? P.rot : P.darkTimber, faceFlip, tiltX, tiltZ);
   } else if (!spec.isHut && B.kit.pools.houseWall) {
-    const yaw0 = spec.alongZ ? Math.PI / 2 : 0;
+    const yaw0 = spec.alongZ ? Math.PI / 2 : faceFlip;
     const sx0 = spec.alongZ ? d : w, sz0 = spec.alongZ ? w : d;
     const wPool = hh.earth ? 'houseEarthWall' : 'houseWall';
     const rPool = mat.roofType === 'shingle' ? 'houseRoofShingle' : 'houseRoofThatch';
@@ -16390,9 +16430,10 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
   if (!spec.isHut && !worn) {
     const chimY = B.kit.pools.houseWall ? wallH * 1.62 : (roofY + roofH * 0.85 + 0.6);
     B.put('stoneBox', w * 0.22, chimY, -d * 0.16, 1.35, 3.2, 1.35, P.chimney);
-    // Warm glowing hearth window at dusk/night
+    // Warm glowing hearth window on street-facing side at dusk/night
     if (ctx.nightGlow && (ctx.lod ?? 2) >= 1) {
-      B.put('glowBox', w * 0.27, wallH * 0.54, d * 0.47, 1.35, 1.1, 0.22);
+      const winZ = faceFlip ? -d * 0.47 : d * 0.47;
+      B.put('glowBox', w * 0.27, wallH * 0.54, winZ, 1.35, 1.1, 0.22);
     }
   }
   if ((ctx.lod ?? 2) >= 1) renderYard3D(B.kit, hh, P);
@@ -17384,9 +17425,25 @@ function fishBoats(W0, now) {
   return out;
 }
 function drawLife(c, W0, now, px = v => v) {
-  // gardens behind houses
+  // gardens behind houses (respects Ж4 entrance/frontage so gardens never spill into the street!)
   c.fillStyle = C.dark ? 'rgba(90,140,70,.55)' : 'rgba(120,170,90,.6)';
-  for (const g of W0.groups) { if (!g.home) continue; const P = g.plan; for (const h of g.houses) { if (h.ruined) continue; let ox = 0, oy = 7; if (P) { const side = Math.sign((h.x - g.home.x) * -P.uy + (h.y - g.home.y) * P.ux) || 1; ox = -P.uy * side * 9; oy = P.ux * side * 9; } c.fillRect(h.x + ox - 4, h.y + oy - 3, 8, 6); } }
+  for (const g of W0.groups) {
+    if (!g.home) continue;
+    const P = g.plan;
+    for (const h of g.houses) {
+      if (h.ruined) continue;
+      let ox = 0, oy = 7;
+      if ((h.entrance || h.frontage) && typeof yardBackDir === 'function') {
+        const bd = yardBackDir(h), fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { depth: 10 };
+        const dist = fp.depth * 0.5 + 4.5;
+        ox = bd.x * dist; oy = bd.y * dist;
+      } else if (P) {
+        const side = Math.sign((h.x - g.home.x) * -P.uy + (h.y - g.home.y) * P.ux) || 1;
+        ox = -P.uy * side * 9; oy = P.ux * side * 9;
+      }
+      c.fillRect(h.x + ox - 4, h.y + oy - 3, 8, 6);
+    }
+  }
   // Package 5: meadows, haystacks, summer pasture vs autumn forest pig foraging & clustered herds
   if (typeof drawLivestock2D === 'function') drawLivestock2D(c, W0, now, px);
   else for (const g of W0.groups) { if (!g.goats || !g.pasture) continue; const k = Math.min(g.goats, 24); for (let i = 0; i < k; i++) { const a = i * 2.4 + g.id, r = 6 + (i * 7) % 22, gx = g.pasture.x + Math.cos(a + now / 9000) * r, gy = g.pasture.y + Math.sin(a + now / 9000) * r * 0.7; c.fillStyle = C.dark ? '#e8e4da' : '#f7f5ef'; c.beginPath(); c.ellipse(gx, gy, 3.2, 2.2, a, 0, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 0.6; c.stroke(); } }
@@ -17564,7 +17621,59 @@ function quarryGlyph(x, y, px) {
   for (const [dx, dy, r, c] of [[-5, 3, 4.5, c1], [3, 4, 3.8, c2], [0, -2, 4, c2], [6, -3, 3, c1]]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + dx, y + dy, r, 0, 7); ctx.fill(); }
   ctx.strokeStyle = rgba(C.ink, .4); ctx.lineWidth = px(1); ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.stroke();
 }
+function drawTownStreets2D(c, W0, winter) {
+  if (typeof SIM.planGeometry !== 'function') return;
+  const sqCol = winter ? (C.dark ? 'rgba(136,132,126,.45)' : 'rgba(182,176,166,.52)') : (C.dark ? 'rgba(148,126,90,.42)' : 'rgba(196,170,124,.56)');
+  const stCol = winter ? (C.dark ? 'rgba(148,144,136,.52)' : 'rgba(176,170,158,.62)') : (C.dark ? 'rgba(164,138,98,.58)' : 'rgba(184,154,104,.72)');
+  const lnCol = winter ? (C.dark ? 'rgba(132,128,120,.42)' : 'rgba(166,160,150,.50)') : (C.dark ? 'rgba(144,122,88,.48)' : 'rgba(172,144,98,.58)');
+  c.save();
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  for (const g of W0.groups || []) {
+    if (!g.home) continue;
+    const pg = SIM.planGeometry(W0, g);
+    if (!pg) continue;
+    if (pg.common) {
+      c.fillStyle = sqCol;
+      c.beginPath(); c.arc(pg.common.x, pg.common.y, pg.common.radius, 0, Math.PI * 2); c.fill();
+    }
+    for (const p of pg.paths || []) {
+      if (!p.points || p.points.length < 2) continue;
+      c.strokeStyle = p.kind === 'street' ? stCol : lnCol;
+      c.lineWidth = p.kind === 'street' ? Math.max(4.2, p.width || 6) : p.kind === 'yard' ? Math.max(1.6, p.width || 2) : Math.max(3.0, p.width || 4.5);
+      c.beginPath();
+      c.moveTo(p.points[0].x, p.points[0].y);
+      for (let i = 1; i < p.points.length; i++) c.lineTo(p.points[i].x, p.points[i].y);
+      c.stroke();
+    }
+  }
+  c.restore();
+}
 function fieldGlyph(f, col, edge, winter, px) {
+  const pts = typeof fieldStripPoints === 'function' ? fieldStripPoints(f) : null;
+  if (pts && pts.length >= 3) {
+    const ang = (f.strip?.angle ?? f.angle) || 0;
+    const halfL = ((f.strip?.length || 18) * 0.58) + 2;
+    const halfW = ((f.strip?.width || 14) * 0.55) + 2;
+    ctx.save();
+    traceFieldPoly(ctx, pts, f.x, f.y, 0);
+    ctx.fillStyle = col; ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.translate(f.x, f.y);
+    if (ang) ctx.rotate(ang);
+    ctx.strokeStyle = winter ? rgba(C.muted, .32) : 'rgba(54,38,14,.20)';
+    ctx.lineWidth = px(0.95);
+    ctx.beginPath();
+    for (let y = -halfW; y <= halfW; y += 2.6) { ctx.moveTo(-halfL, y); ctx.lineTo(halfL, y); }
+    ctx.stroke();
+    ctx.restore();
+    if (edge) {
+      traceFieldPoly(ctx, pts, f.x, f.y, 0);
+      ctx.strokeStyle = edge; ctx.lineWidth = px(1.1); ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = col; ctx.fillRect(f.x - 9, f.y - 7, 18, 14);
   ctx.strokeStyle = winter ? rgba(C.muted, .35) : 'rgba(0,0,0,.12)'; ctx.lineWidth = px(1);
   ctx.beginPath(); for (let i = -6; i <= 6; i += 3) { ctx.moveTo(f.x - 8, f.y + i); ctx.lineTo(f.x + 8, f.y + i); } ctx.stroke();
@@ -17610,7 +17719,7 @@ function draw(now) {
     ctx.fillRect(0, 0, 1000, 1000);
   }
   const wheat = winter ? (C.dark ? '#4a3d2c' : '#c9b392') : season === 1 ? (C.dark ? '#3e5a2c' : '#b9d28b') : (C.dark ? '#8a7434' : '#ddbb5c');
-  drawWater(ctx, S); drawNet(ctx, S, 1, true); drawBoats(ctx, S); drawLife(ctx, S, now, px);
+  drawWater(ctx, S); drawNet(ctx, S, 1, true); drawTownStreets2D(ctx, S, winter); drawBoats(ctx, S); drawLife(ctx, S, now, px);
   for (const r of S.ruins || []) {
     const fade = Math.max(.15, 1 - (S.tick - r.t) / (360 * 40));
     ctx.globalAlpha = .65 * fade;
@@ -17623,7 +17732,13 @@ function draw(now) {
     const dim = fgs && !fgs.has(g.id) ? .45 : 1;
     ctx.globalAlpha = dim;
     for (const f of g.fields) fieldGlyph(f, wheat, hueC(g.hue, .8), winter, px);
-    if (g.site && g.site.kind === 'field') { ctx.setLineDash([px(3), px(2)]); ctx.strokeStyle = hueC(g.hue, .9); ctx.lineWidth = px(1.2); ctx.strokeRect(g.site.x - 9, g.site.y - 7, 18, 14); ctx.setLineDash([]); }
+    if (g.site && g.site.kind === 'field') {
+      ctx.setLineDash([px(3), px(2)]); ctx.strokeStyle = hueC(g.hue, .9); ctx.lineWidth = px(1.2);
+      if (g.site.strip?.points?.length >= 3 && typeof traceFieldPoly === 'function') {
+        traceFieldPoly(ctx, g.site.strip.points, g.site.x, g.site.y, 0); ctx.stroke();
+      } else ctx.strokeRect(g.site.x - 9, g.site.y - 7, 18, 14);
+      ctx.setLineDash([]);
+    }
     ctx.globalAlpha = 1;
   }
   if (typeof drawPlantings2D === 'function') drawPlantings2D(ctx, S, px, view.z, season);
@@ -17677,7 +17792,18 @@ function draw(now) {
     const fill = hueC(gHue, 1, C.dark ? -6 : 12), roof = hueC(gHue, 1, C.dark ? -22 : -14);
     if (g.stoneCell !== null && g.stoneCell !== undefined && (g.workshop || g.stone > 0.5)) quarryGlyph((g.stoneCell % 50) * 20 + 10, Math.floor(g.stoneCell / 50) * 20 + 10, px);
     if (showYards) for (const hh of g.houses) drawYardDetails2D(hh, px, now);
-    for (const hh of g.houses) drawHouse2D(hh, g, fill, roof, px);
+    for (const hh of g.houses) {
+      drawHouse2D(hh, g, fill, roof, px);
+      if (typeof selHouse !== 'undefined' && selHouse && selHouse.gid === g.id && selHouse.hid === hh.id) {
+        const fp = typeof houseFootprint === 'function' ? houseFootprint(hh) : { width: 10, depth: 10 };
+        const ang = typeof houseAngle2D === 'function' ? houseAngle2D(hh, g) : (hh.angle || 0);
+        ctx.save();
+        ctx.translate(hh.x, hh.y); ctx.rotate(ang);
+        ctx.strokeStyle = '#f6d56c'; ctx.lineWidth = px(2.4);
+        ctx.strokeRect(-fp.width * 0.5 - 1.2, -fp.depth * 0.5 - 1.2, fp.width + 2.4, fp.depth + 2.4);
+        ctx.restore();
+      }
+    }
     const hasCrafter = g.members.some(id => { const m = S._a.get(id); return m && m.job === 'craft'; });
     for (const bd of publicBuildsOf(g)) {
       if (bd.kind === 'well' && g.well && bd.x === g.well.x && bd.y === g.well.y) continue; // primary well already drawn in drawWater
@@ -18072,7 +18198,9 @@ function drawRealmDetailsWorld(c, W0, px) {
       const ownA = W0._a.get(f.owner);
       const lh = ownA && ownA.lin ? (ownA.lin * 67) % 360 : g.hue;
       c.strokeStyle = hueC(lh, .95, 10); c.lineWidth = px(2);
-      c.strokeRect(f.x - 9.5, f.y - 7.5, 19, 15);
+      if (f.strip?.points?.length >= 3 && typeof traceFieldPoly === 'function') {
+        traceFieldPoly(c, f.strip.points, f.x, f.y, -0.5); c.stroke();
+      } else c.strokeRect(f.x - 9.5, f.y - 7.5, 19, 15);
     }
   }
 }
@@ -20157,9 +20285,9 @@ function buildPlantings3D(kit, W0, season, P, lod = 2) {
         const yaw = ((hSeed % 628) / 100);
         const sc = 0.86 + ((hSeed >> 8) % 7) * 0.055;
         if (!o.bears) {
-          // Young sapling twigs
-          woodCyl.add(tx, ty + 1.5 * sc, tz, 0.38, 3.0 * sc, 0.38, yaw, barkCol);
-          if (!winter) foliage.add(tx, ty + 3.0 * sc, tz, 2.2 * sc, 2.0 * sc, 2.2 * sc, yaw, youngLeafCol);
+          // Young orchard sapling (organic leafy shoot with gentle height/lean variety)
+          woodCyl.add(tx, ty + 1.2 * sc, tz, 0.30, 2.4 * sc, 0.30, yaw, barkCol, 0.05, -0.04);
+          if (!winter) foliage.add(tx, ty + 2.5 * sc, tz, 2.7 * sc, 2.1 * sc, 2.6 * sc, yaw, youngLeafCol);
         } else {
           // Mature bearing fruit tree: gnarled forked trunk + lush asymmetrical 13-lobe canopy (no lollipop uniformity!)
           const trPool = kit.pools.treeTrunk;
@@ -20185,21 +20313,39 @@ function buildPlantings3D(kit, W0, season, P, lod = 2) {
       }
     }
 
-    // 3. Field hedges along rotated field edges (18x14, f.angle) — skip sub-pixel tufts at high overview
+    // 3. Field hedges along Ф3 field strip edges (f.strip.points, or fallback 18x14) — skip sub-pixel tufts at high overview
     if (lod >= 1) for (const f of g.fields || []) {
       if (!f.hedge) continue;
       const grown = (W0.tick - f.hedge) > HEDGE_GROWN_TICKS;
-      const ang = f.angle || 0, ca = Math.cos(ang), sa = Math.sin(ang);
-      const putEdge = (lx, lz, s) => {
-        const wx = f.x + lx * ca - lz * sa, wz = f.y + lx * sa + lz * ca;
-        foliage.add(wx, gh(wx, wz) + s * 0.45, wz, s * 1.15, s * 0.85, s * 1.15, -ang + lx * 0.3, grown ? hedgeGrownCol : hedgeYoungCol);
-      };
-      if (grown) {
-        for (let lx = -8.5; lx <= 8.5; lx += 3.4) { putEdge(lx, -7.2, 2.5); putEdge(lx, 7.2, 2.5); }
-        for (let lz = -4.2; lz <= 4.2; lz += 4.2) { putEdge(-9.2, lz, 2.5); putEdge(9.2, lz, 2.5); }
+      const pts = typeof fieldStripPoints === 'function' ? fieldStripPoints(f) : null;
+      const hCol = grown ? hedgeGrownCol : hedgeYoungCol;
+      const sz = grown ? 2.25 : 1.35;
+      const step = grown ? 3.5 : 5.5;
+      if (pts && pts.length >= 3) {
+        for (let i = 0; i < pts.length; i++) {
+          const p0 = pts[i], p1 = pts[(i + 1) % pts.length];
+          const dx = p1.x - p0.x, dy = p1.y - p0.y, len = Math.hypot(dx, dy);
+          if (len < 1.2) continue;
+          const cnt = Math.max(1, Math.round(len / step));
+          for (let k = 0; k < cnt; k++) {
+            const u = (k + 0.5) / cnt;
+            const wx = p0.x + dx * u, wz = p0.y + dy * u;
+            foliage.add(wx, gh(wx, wz) + sz * 0.42, wz, sz * 1.12, sz * 0.84, sz * 1.12, Math.atan2(dy, dx) + k * 0.5, hCol);
+          }
+        }
       } else {
-        for (const lx of [-8.0, 0, 8.0]) { putEdge(lx, -7.2, 1.45); putEdge(lx, 7.2, 1.45); }
-        putEdge(-9.2, 0, 1.45); putEdge(9.2, 0, 1.45);
+        const ang = f.angle || 0, ca = Math.cos(ang), sa = Math.sin(ang);
+        const putEdge = (lx, lz, s) => {
+          const wx = f.x + lx * ca - lz * sa, wz = f.y + lx * sa + lz * ca;
+          foliage.add(wx, gh(wx, wz) + s * 0.45, wz, s * 1.15, s * 0.85, s * 1.15, -ang + lx * 0.3, hCol);
+        };
+        if (grown) {
+          for (let lx = -8.5; lx <= 8.5; lx += 3.4) { putEdge(lx, -7.2, 2.5); putEdge(lx, 7.2, 2.5); }
+          for (let lz = -4.2; lz <= 4.2; lz += 4.2) { putEdge(-9.2, lz, 2.5); putEdge(9.2, lz, 2.5); }
+        } else {
+          for (const lx of [-8.0, 0, 8.0]) { putEdge(lx, -7.2, 1.45); putEdge(lx, 7.2, 1.45); }
+          putEdge(-9.2, 0, 1.45); putEdge(9.2, 0, 1.45);
+        }
       }
     }
   }
@@ -20299,13 +20445,11 @@ function drawPlantings2D(c, W0, px, zoom, season) {
       c.restore();
     }
 
-    // 3. Field hedges along rotated fields
+    // 3. Field hedges along Ф3 field strip contours
     for (const f of g.fields || []) {
       if (!f.hedge) continue;
       const grown = (W0.tick - f.hedge) > HEDGE_GROWN_TICKS;
       c.save();
-      c.translate(f.x, f.y);
-      if (f.angle) c.rotate(f.angle);
       c.strokeStyle = winter
         ? (C.dark ? '#6a7870' : '#78867e')
         : autumn
@@ -20313,7 +20457,14 @@ function drawPlantings2D(c, W0, px, zoom, season) {
           : (C.dark ? '#56a04a' : '#3d8234');
       c.lineWidth = px(grown ? 2.3 : 1.5);
       if (!grown) c.setLineDash([px(2.2), px(2.6)]);
-      c.strokeRect(-9.5, -7.5, 19, 15);
+      if (f.strip?.points?.length >= 3 && typeof traceFieldPoly === 'function') {
+        traceFieldPoly(c, f.strip.points, f.x, f.y, -0.5);
+        c.stroke();
+      } else {
+        c.translate(f.x, f.y);
+        if (f.angle) c.rotate(f.angle);
+        c.strokeRect(-9.5, -7.5, 19, 15);
+      }
       c.setLineDash([]);
       c.restore();
     }
@@ -20877,6 +21028,7 @@ document.addEventListener('click', ev => {
   if (!a) return;
   ev.preventDefault(); ev.stopPropagation();
   const vh = $('vhist'); if (vh && b.closest('#vhist')) vh.hidden = true;
+  if (typeof selHouse !== 'undefined') selHouse = null;
   sel = id; follow = false; followVillage = directed = null;
   card();
   const pos = (typeof D !== 'undefined' && D.get(id)) || a;
@@ -22929,9 +23081,101 @@ function dailyPlanText(a) {
   return parts.length ? `<p class="rel">${parts.join(' ')}</p>` : '';
 }
 
+/* ---------- Ж4: Clickable House Card (SIM.houseView) & Village Plan Line ---------- */
+let selHouse = null;
+
+function selectedHouseObj() {
+  if (!selHouse || !S || !S._g) return null;
+  const g = S._g.get(selHouse.gid);
+  if (!g || !g.houses) return null;
+  const h = g.houses.find(x => x.id === selHouse.hid);
+  return h ? { g, h } : null;
+}
+
+function pickHouseAt(wx, wy) {
+  if (!S || !S.groups) return null;
+  let best = null, bestD = Infinity;
+  for (const g of S.groups) {
+    if (!g.home || !g.houses) continue;
+    for (const h of g.houses) {
+      const fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { width: 10, depth: 10 };
+      const ang = typeof houseAngle2D === 'function' ? houseAngle2D(h, g) : (h.angle || 0);
+      const dx = wx - h.x, dy = wy - h.y;
+      const ca = Math.cos(-ang), sa = Math.sin(-ang);
+      const lx = dx * ca - dy * sa, ly = dx * sa + dy * ca;
+      if (Math.abs(lx) <= fp.width * 0.5 + 1.8 && Math.abs(ly) <= fp.depth * 0.5 + 1.8) {
+        const d = Math.hypot(dx, dy);
+        if (d < bestD) { bestD = d; best = { gid: g.id, hid: h.id, h, g }; }
+      }
+    }
+  }
+  return best;
+}
+
+function selectHouseCard(gid, hid) {
+  sel = null; follow = false; followVillage = directed = null;
+  selHouse = { gid, hid };
+  renderHouseCard();
+}
+
+function townPlanLine(g) {
+  if (!g || !g.home || typeof SIM.planView !== 'function') return '';
+  const pv = SIM.planView(S, g);
+  const t = pv && pv.town;
+  if (!t) return '';
+  const plSt = n => n % 10 === 1 && n % 100 !== 11 ? 'улица' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'улицы' : 'улиц';
+  const who = t.keeper ? `${esc(t.word)} ${t.keeperId ? `<button type="button" class="evlink" data-person="${t.keeperId}">${esc(t.keeper)}</button>` : esc(t.keeper)}` : esc(t.word);
+  return `План ведёт ${who} (с г.${Math.floor((t.since || 0) / 360)}): ${t.streets} ${plSt(t.streets)}, занято ${t.held} из ${t.lots} участков.`;
+}
+
+function renderHouseCard() {
+  const el = $('card');
+  if (!selHouse || typeof SIM.houseView !== 'function') return;
+  const hv = SIM.houseView(S, selHouse.gid, selHouse.hid);
+  const obj = selectedHouseObj();
+  if (!hv || !obj) { selHouse = null; el.innerHTML = EMPTY; return; }
+  const title = (hv.word ? hv.word[0].toUpperCase() + hv.word.slice(1) : 'Дом');
+  const yrB = Math.floor((hv.built || 0) / 360), yr0 = Math.floor((hv.yard0 || 0) / 360);
+  const statusBits = [];
+  if (obj.h.ruined) statusBits.push(obj.h.rotted ? 'развалины' : 'погорелец');
+  else if (hv.worn) statusBits.push('обветшал');
+  else statusBits.push(`стоит с г.${yrB}`);
+  if (hv.gen > 1) statusBits.push(`${hv.gen}-й дом на дворе (двор с г.${yr0})`);
+  if (hv.builder) statusBits.push(`строил ${esc(hv.builder)}`);
+
+  const lotTxt = hv.lot
+    ? `<p class="rel"><b>Участок №${hv.lot.id}</b> · ${hv.lot.street === 0 ? 'главная улица' : `улица ${hv.lot.street + 1}`}${hv.lot.by ? ` · отвёл ${esc(hv.lot.word || 'староста')} ${esc(hv.lot.by)} в г.${Math.floor((hv.lot.given || 0) / 360)}` : ` · отведён в г.${Math.floor((hv.lot.given || 0) / 360)}`}.</p>`
+    : '';
+  const peopleHtml = (hv.people && hv.people.length)
+    ? `<p class="rel"><b>Живут (${hv.people.length}${hv.kids ? ` и ${hv.kids} ${hv.kids === 1 ? 'ребёнок' : hv.kids < 5 ? 'ребёнка' : 'детей'}` : ''}):</b> ${hv.people.map(p => `<button type="button" class="evlink" data-person="${p.id}">${esc(p.name)}</button> <small>(${p.age} л., ${esc(p.role)}${p.job && JOB[p.job] ? `, ${esc(JOB[p.job])}` : ''})</small>`).join(', ')}.</p>`
+    : `<p class="rel">${hv.kids ? `Малых детей: ${hv.kids}.` : 'Сейчас дом пустует.'}</p>`;
+  const roof = hv.roof;
+  const roofHtml = roof
+    ? `<p class="rel"><b>Крыша:</b> ${esc(roof.word)} (с г.${Math.floor((roof.since || 0) / 360)}).${roof.history && roof.history.length ? `<br><small>${roof.history.map(r => `г.${Math.floor((r.t || 0) / 360)} ${esc(r.atWord)} — ${esc(r.word)} (${esc(r.whyWord)})`).join('; ')}.</small>` : ''}</p>`
+    : '';
+  const outHtml = hv.out && hv.out.length ? `<p class="rel"><b>Во дворе:</b> ${esc(hv.out.join(', '))}.</p>` : '';
+  const evHtml = hv.events && hv.events.length
+    ? `<div class="rel"><b>События дома</b><ul>${hv.events.slice(-6).reverse().map(e => `<li>г.${Math.floor((e.t || 0) / 360)}: ${esc(e.text || e.what || '')}${e.id ? evLink(e.id) : ''}</li>`).join('')}</ul></div>`
+    : '';
+
+  el.innerHTML = `<h3>${esc(title)} · «${esc(hv.village)}»</h3>
+    <p class="role">${statusBits.join(' · ')}.</p>
+    ${lotTxt}
+    ${hv.owner ? `<p class="rel"><b>Хозяин:</b> ${hv.ownerId ? `<button type="button" class="evlink" data-person="${hv.ownerId}">${esc(hv.owner)}</button>` : esc(hv.owner)}</p>` : ''}
+    ${peopleHtml}
+    ${roofHtml}
+    ${outHtml}
+    ${evHtml}
+    <div class="fbtn"><button type="button" data-orbit="${selHouse.gid}">Облёт деревни</button><button type="button" data-vh="${selHouse.gid}">Как «${esc(hv.village)}» стала такой</button></div>`;
+}
+
 function card() {
   const el = $('card');
-  if (!sel) return;
+  if (!sel) {
+    if (selHouse) renderHouseCard();
+    return;
+  }
+  selHouse = null;
   const a = S._a.get(sel);
   if (!a) { el.innerHTML = `<p class="empty">Этого человека больше нет в живых или на острове. Выберите другого.</p>`; sel = null; return; }
   const g = a.group && S._g.get(a.group), boss = a.boss && S._a.get(a.boss), L = g && S._a.get(g.leader);
@@ -23106,8 +23350,11 @@ function vhCulture(gid) {
 function villageHistoryHtml(gid) {
   const h = SIM.villageHistory(S, gid);
   if (!h) return '<p class="empty">Этой деревни больше нет.</p>';
+  const gObj = S._g && S._g.get(gid);
+  const tLine = typeof townPlanLine === 'function' ? townPlanLine(gObj) : '';
   return `<h3>Как «${esc(h.name)}» стала такой</h3>
     <p class="role">Основана в г.${vhYear(h.founded)}${h.founder ? `, основатель ${esc(h.founder)}` : ''}. Сейчас: ${esc((h.rtype || '').toLowerCase())}. <button type="button" class="evlink" data-orbit="${gid}">Облёт деревни</button></p>
+    ${tLine ? `<p class="vh-path"><b>Устройство деревни:</b> ${tLine}</p>` : ''}
     ${vhPath(h)}${vhCulture(gid)}${typeof vhHoly === 'function' ? vhHoly(gid) : ''}${typeof vhForts === 'function' ? vhForts(gid) : ''}${typeof vhPlantings === 'function' ? vhPlantings(gid) : ''}${typeof vhLivestock === 'function' ? vhLivestock(gid) : ''}${typeof vhInnAndCrafts === 'function' ? vhInnAndCrafts(gid) : ''}${typeof vhWays === 'function' ? vhWays(gid) : ''}${vhMyths(h)}${vhMemory(h)}${vhLand(h)}${vhPower(h)}
     <details class="vh-more"><summary>По десятилетиям</summary>${vhTable(h)}</details>
     <h4>Поворотные события</h4>${vhTurns(h)}`;
@@ -24363,11 +24610,19 @@ if (gRDet > 0.005) {
     V3.ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
     V3.ray.setFromCamera(V3.ptr, V3.cam);
     const hit = V3.ray.intersectObjects([V3.bodies, V3.heads])[0];
-    if (hit && V3.ids && V3.ids[hit.instanceId] !== undefined) {
+    if (hit && V3.ids && V3.ids[hit.instanceId] != null) {
       if (typeof hideWayTip === 'function') hideWayTip(true);
+      if (typeof selHouse !== 'undefined') selHouse = null;
       sel = V3.ids[hit.instanceId]; card();
-    } else if (typeof handle3DWayClick === 'function') {
-      handle3DWayClick(e);
+    } else {
+      const hitG = V3.ground && V3.ray.intersectObject(V3.ground)[0];
+      const hitH = hitG && typeof pickHouseAt === 'function' ? pickHouseAt(hitG.point.x, hitG.point.z) : null;
+      if (hitH && typeof selectHouseCard === 'function') {
+        if (typeof hideWayTip === 'function') hideWayTip(true);
+        selectHouseCard(hitH.gid, hitH.hid);
+      } else if (typeof handle3DWayClick === 'function') {
+        handle3DWayClick(e);
+      }
     }
   });
   new ResizeObserver(size3D).observe(plate);
@@ -24606,21 +24861,24 @@ function paint3DTexture(W0) {
       }
       for (const p of pg.paths || []) {
         if (!p.points || p.points.length < 2) continue;
-        // Soft feathered sandy-ochre road verge + warm worn center track
+        // Ж4: Distinct main street, parallel lanes, cross-alley, and narrow yard doorpaths with soft grass verges
+        const isMain = p.kind === 'street';
+        const isYard = p.kind === 'yard';
+        const baseW = isMain ? Math.max(4.6, p.width || 6) : isYard ? Math.max(1.6, p.width || 2) : Math.max(3.2, p.width || 4.8);
         t.strokeStyle = laneRim;
-        t.lineWidth = Math.max(3.2, (p.width || 3) * 1.45);
+        t.lineWidth = baseW * (isMain ? 1.48 : 1.38);
         t.beginPath();
         t.moveTo(p.points[0].x, p.points[0].y);
         for (let i = 1; i < p.points.length; i++) t.lineTo(p.points[i].x, p.points[i].y);
         t.stroke();
-        t.strokeStyle = p.kind === 'yard' ? earthCol : laneCol;
-        t.lineWidth = Math.max(1.8, (p.width || 3) * 0.92);
+        t.strokeStyle = isYard ? earthCol : laneCol;
+        t.lineWidth = baseW * (isMain ? 0.96 : 0.88);
         t.stroke();
       }
     }
   }
 
-  // Seasonal fields strictly on their exact cell (f.x, f.y, f.angle) with soft organic margins & varied crop tones
+  // Ф3: Seasonal fields strictly along their 6-point contour strips (f.strip.points) with parallel furrows along strip.angle
   const fieldPal = winter
     ? ['#b8b2a2', '#ada899', '#c2bcb0']
     : season === 1
@@ -24628,22 +24886,51 @@ function paint3DTexture(W0) {
       : season === 2
         ? ['#b8a44a', '#a89b44', '#c5ae52']
         : ['#d4ae4c', '#c69d42', '#deb958'];
-  const edgeSoil = winter ? 'rgba(138,132,120,0.45)' : 'rgba(112,92,58,0.42)';
-  for (const g of W0.groups) for (const f of g.fields || []) {
-    const fi = Math.abs(Math.round(f.x * 7 + f.y * 13)) % fieldPal.length;
-    t.save();
-    t.translate(f.x, f.y);
-    if (f.angle) t.rotate(f.angle);
-    // Soft rounded plowed patch strictly within 18x14 cell footprint with authentic medieval furrow strips
-    t.fillStyle = edgeSoil;
-    t.beginPath(); t.roundRect(-9.0, -7.0, 18.0, 14.0, 3.0); t.fill();
-    t.fillStyle = fieldPal[fi];
-    t.beginPath(); t.roundRect(-8.2, -6.2, 16.4, 12.4, 2.2); t.fill();
-    t.strokeStyle = winter ? 'rgba(255,255,255,0.14)' : 'rgba(72,52,22,0.24)'; t.lineWidth = 0.85;
-    t.beginPath(); for (let i = -5.2; i <= 5.2; i += 1.75) { t.moveTo(-7.6, i); t.lineTo(7.6, i); } t.stroke();
-    t.strokeStyle = winter ? 'rgba(220,226,232,0.12)' : 'rgba(248,224,142,0.16)'; t.lineWidth = 0.55;
-    t.beginPath(); for (let i = -4.3; i <= 4.3; i += 1.75) { t.moveTo(-7.4, i); t.lineTo(7.4, i); } t.stroke();
-    t.restore();
+  const edgeSoil = winter ? 'rgba(138,132,120,0.45)' : 'rgba(112,92,58,0.44)';
+  for (const g of W0.groups) {
+    for (const f of g.fields || []) {
+      const fi = Math.abs(Math.round(f.x * 7 + f.y * 13)) % fieldPal.length;
+      const pts = typeof fieldStripPoints === 'function' ? fieldStripPoints(f) : null;
+      const ang = (f.strip?.angle ?? f.angle) || 0;
+      t.save();
+      if (pts && pts.length >= 3 && typeof traceFieldPoly === 'function') {
+        const halfL = ((f.strip?.length || 18) * 0.56) + 2;
+        const halfW = ((f.strip?.width || 14) * 0.56) + 2;
+        // Soft tilled soil border just outside strip
+        traceFieldPoly(t, pts, f.x, f.y, -0.55);
+        t.fillStyle = edgeSoil; t.fill();
+        // Main contour strip fill + clipped parallel furrows along slope contour (strip.angle)
+        traceFieldPoly(t, pts, f.x, f.y, 0.25);
+        t.fillStyle = fieldPal[fi]; t.fill();
+        t.save();
+        t.clip();
+        t.translate(f.x, f.y);
+        if (ang) t.rotate(ang);
+        t.strokeStyle = winter ? 'rgba(255,255,255,0.14)' : 'rgba(72,52,22,0.24)'; t.lineWidth = 0.80;
+        t.beginPath(); for (let i = -halfW; i <= halfW; i += 1.65) { t.moveTo(-halfL, i); t.lineTo(halfL, i); } t.stroke();
+        t.strokeStyle = winter ? 'rgba(220,226,232,0.12)' : 'rgba(248,224,142,0.16)'; t.lineWidth = 0.50;
+        t.beginPath(); for (let i = -halfW + 0.8; i <= halfW; i += 1.65) { t.moveTo(-halfL, i); t.lineTo(halfL, i); } t.stroke();
+        t.restore();
+      } else {
+        t.translate(f.x, f.y);
+        if (ang) t.rotate(ang);
+        t.fillStyle = edgeSoil;
+        t.beginPath(); t.roundRect(-9.0, -7.0, 18.0, 14.0, 3.0); t.fill();
+        t.fillStyle = fieldPal[fi];
+        t.beginPath(); t.roundRect(-8.2, -6.2, 16.4, 12.4, 2.2); t.fill();
+        t.strokeStyle = winter ? 'rgba(255,255,255,0.14)' : 'rgba(72,52,22,0.24)'; t.lineWidth = 0.85;
+        t.beginPath(); for (let i = -5.2; i <= 5.2; i += 1.75) { t.moveTo(-7.6, i); t.lineTo(7.6, i); } t.stroke();
+      }
+      t.restore();
+    }
+    // Active field clearing/plowing site along its real Ф3 strip contour
+    if (g.site && g.site.kind === 'field' && g.site.strip?.points?.length >= 3 && typeof traceFieldPoly === 'function') {
+      t.save();
+      traceFieldPoly(t, g.site.strip.points, g.site.x, g.site.y, 0.2);
+      t.fillStyle = winter ? 'rgba(148,142,130,0.45)' : 'rgba(128,102,64,0.52)';
+      t.fill();
+      t.restore();
+    }
   }
 
   // Soft mossy grove beds under berry/game nodes
@@ -24868,19 +25155,30 @@ function rebuildStatic(W0, now) {
     }
     if (g.site) renderSite3D(kit, g.site, g, W0, { fill, roofC, lod });
     if (sh > 0 && lod >= 1) for (const f of g.fields) {
-      const ca = Math.cos(f.angle || 0), sa = Math.sin(f.angle || 0);
-      // Lush dense golden wheat carpet (15 overlapping billowing tufts per cell, 0 extra draw calls!)
-      for (let i = 0; i < 15 && cr < 4800; i++) {
-        const colI = i % 5, rowI = Math.floor(i / 5);
-        const h0 = Math.abs(Math.round(f.x * 11 + f.y * 17 + i * 31));
-        const jx = ((h0 % 9) / 8 - 0.5) * 1.4, jz = (((h0 >> 3) % 9) / 8 - 0.5) * 1.3;
-        const lx = -6.6 + colI * 3.3 + jx, lz = -4.2 + rowI * 4.2 + jz;
-        const fx = f.x + lx * ca - lz * sa, fz = f.y + lx * sa + lz * ca;
-        const jitter = 0.86 + (h0 % 5) * 0.085;
-        setInst(V3.crops, cr, fx, gh(fx, fz) - 0.05, fz, 0.98 + ((h0 >> 5) % 4) * 0.08, -(f.angle || 0) + (h0 % 628) / 100, sh * 4.2 * jitter);
-        const wc = ccol.clone();
-        wc.offsetHSL((((h0 % 5) - 2) * 0.008), (((h0 >> 2) % 3) - 1) * 0.03, (((h0 >> 4) % 5) - 2) * 0.028);
-        V3.crops.setColorAt(cr++, wc);
+      const ang = (f.strip?.angle ?? f.angle) || 0;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const pts = f.strip?.points?.length >= 3 ? f.strip.points : null;
+      const len = f.strip?.length || 16.4, wid = f.strip?.width || 12.4;
+      const nCols = Math.max(3, Math.min(7, Math.round(len / 3.2)));
+      const nRows = Math.max(2, Math.min(4, Math.round(wid / 3.2)));
+      // Lush dense golden wheat carpet strictly inside Ф3 contour strip (f.strip.points), 0 extra draw calls!
+      let idx = 0;
+      for (let rI = 0; rI < nRows && cr < 4800; rI++) {
+        for (let cI = 0; cI < nCols && cr < 4800; cI++) {
+          const h0 = Math.abs(Math.round(f.x * 11 + f.y * 17 + (idx++) * 31));
+          const u = nCols > 1 ? (cI / (nCols - 1) - 0.5) : 0;
+          const v = nRows > 1 ? (rI / (nRows - 1) - 0.5) : 0;
+          const jx = ((h0 % 9) / 8 - 0.5) * 1.1, jz = (((h0 >> 3) % 9) / 8 - 0.5) * 0.9;
+          const lx = u * (len * 0.78) + jx, lz = v * (wid * 0.72) + jz;
+          const fx = f.x + lx * ca - lz * sa, fz = f.y + lx * sa + lz * ca;
+          if (pts && typeof pointInPoly2D === 'function' && !pointInPoly2D(fx, fz, pts)) continue;
+          const jitter = 0.86 + (h0 % 5) * 0.085;
+          const tScale = Math.min(1.06, Math.max(0.68, wid / 10.5)) * (0.94 + ((h0 >> 5) % 4) * 0.06);
+          setInst(V3.crops, cr, fx, gh(fx, fz) - 0.05, fz, tScale, -ang + (h0 % 628) / 100, sh * 4.0 * jitter);
+          const wc = ccol.clone();
+          wc.offsetHSL((((h0 % 5) - 2) * 0.008), (((h0 >> 2) % 3) - 1) * 0.03, (((h0 >> 4) % 5) - 2) * 0.028);
+          V3.crops.setColorAt(cr++, wc);
+        }
       }
     }
   }
@@ -25257,7 +25555,19 @@ function render3D(now) {
       vi++;
     }
   }
-  if (!selFound) V3.selRing.visible = false;
+  if (!selFound) {
+    const shObj = typeof selectedHouseObj === 'function' ? selectedHouseObj() : null;
+    if (shObj) {
+      const fp = typeof houseFootprint === 'function' ? houseFootprint(shObj.h) : { width: 10, depth: 10 };
+      const rad = Math.max(fp.width, fp.depth) * 0.24;
+      const pulse = reduce ? 1 : 1 + Math.sin(now / 320) * 0.04;
+      V3.selRing.visible = true;
+      V3.selRing.position.set(shObj.h.x, gh(shObj.h.x, shObj.h.y) + 0.55, shObj.h.y);
+      V3.selRing.scale.set(rad * pulse, 1, rad * pulse);
+    } else {
+      V3.selRing.visible = false;
+    }
+  }
   // Glowing 3D relationship arcs above the selected villager (concept-3d-village.jpg; 0 draw calls when unselected!)
   if (V3.bondArcs) {
     const selA = sel != null ? W0._a.get(sel) : null;
@@ -25357,7 +25667,7 @@ function render3D(now) {
 
   { if (typeof renderSeaVessels3D === 'function') renderSeaVessels3D(W0, now);
     if (typeof updateHerds3D === 'function') updateHerds3D(W0, now, SIM.seasonOf(W0.tick, W0.climate));
-    { let gd = 0; if (lod >= 1) for (const g of W0.groups) { if (g.home) { const P = g.plan; for (const h of g.houses) { if (h.ruined || gd >= 900) continue; let ox = 0, oz = 7; if (P) { const side = Math.sign((h.x - g.home.x) * -P.uy + (h.y - g.home.y) * P.ux) || 1; ox = -P.uy * side * 9; oz = P.ux * side * 9; } setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.14, h.y + oz); } } } V3.garden.count = gd; V3.garden.visible = gd > 0; if (gd > 0) V3.garden.instanceMatrix.needsUpdate = true; }
+    { let gd = 0; if (lod >= 1) for (const g of W0.groups) { if (g.home) { const P = g.plan; for (const h of g.houses) { if (h.ruined || gd >= 900) continue; let ox = 0, oz = 7; if ((h.entrance || h.frontage) && typeof yardBackDir === 'function') { const bd = yardBackDir(h), fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { depth: 10 }; const dist = fp.depth * 0.5 + 4.5; ox = bd.x * dist; oz = bd.y * dist; } else if (P) { const side = Math.sign((h.x - g.home.x) * -P.uy + (h.y - g.home.y) * P.ux) || 1; ox = -P.uy * side * 9; oz = P.ux * side * 9; } setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.14, h.y + oz); } } } V3.garden.count = gd; V3.garden.visible = gd > 0; if (gd > 0) V3.garden.instanceMatrix.needsUpdate = true; }
   }
   const landing = firstLanding(W0);
   let wreckCount = 0;
@@ -25837,7 +26147,7 @@ document.querySelectorAll('.ptabs [data-p]').forEach(b => b.addEventListener('cl
   document.querySelectorAll('.ptabs [data-p]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); $('p-' + x.dataset.p).hidden = !on; });
   sizeCanvas(); portKey = ''; ui(true); if (b.dataset.p === 'fates') drawFates(true);
 }));
-$('cardx').addEventListener('click', () => { sel = followVillage = directed = null; follow = false; $('card').innerHTML = EMPTY; });
+$('cardx').addEventListener('click', () => { sel = followVillage = directed = null; if (typeof selHouse !== 'undefined') selHouse = null; follow = false; $('card').innerHTML = EMPTY; });
 $('card').addEventListener('click', e => {
   if (!e.target.closest('#cfollow')) return;
   if (follow) {
@@ -25931,9 +26241,18 @@ cv.addEventListener('pointerup', e => {
   if (effectiveMode !== 'centuries') {
     for (const a of S.agents) { const d = D.get(a.id); if (!d) continue; const dd = Math.hypot(d.x - x, d.y - y); if (dd < bd) { bd = dd; best = a; } }
   }
+  if (!best && typeof pickHouseAt === 'function') {
+    const hitH = pickHouseAt(x, y);
+    if (hitH && typeof selectHouseCard === 'function') {
+      if (typeof hideWayTip === 'function') hideWayTip(true);
+      selectHouseCard(hitH.gid, hitH.hid);
+      return;
+    }
+  }
   if (!best && typeof handle2DWayClick === 'function' && handle2DWayClick(x, y, e.clientX, e.clientY)) return;
   if (typeof hideWayTip === 'function') hideWayTip(true);
   if (effectiveMode === 'centuries') return;
+  if (typeof selHouse !== 'undefined') selHouse = null;
   sel = best ? best.id : null;
   followVillage = directed = null;
   if (!sel) $('card').innerHTML = EMPTY;
@@ -25983,7 +26302,8 @@ function start(data) {
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.__lab = () => S; window.__v3 = () => V3;
-window.__labSelect = id => { sel = id; follow = false; card(); updateChronicle(true); };
+window.__labSelect = id => { if (typeof selHouse !== 'undefined') selHouse = null; sel = id; follow = false; card(); updateChronicle(true); };
+window.__labSelectHouse = (gid, hid) => { if (typeof selectHouseCard === 'function') selectHouseCard(gid, hid); };
 window.__labView = () => ({ mode: effectiveMode, flashes: F.map(f => f.id), night: dailyNight });
 window.__labAdvance = async days => {
   playing = false;
@@ -26104,7 +26424,7 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
       else if ($('indPop') && !$('indPop').hidden) $('indPopX')?.click();
       else if (!$('vhist').hidden) $('vhistx')?.click();
       else if (!$('focus').hidden) closeFocus();
-      else if (sel != null) $('cardx')?.click();
+      else if (sel != null || (typeof selHouse !== 'undefined' && selHouse)) $('cardx')?.click();
       else document.body.classList.add('drawer-closed');
     }
   });

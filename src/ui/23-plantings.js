@@ -129,9 +129,9 @@ function buildPlantings3D(kit, W0, season, P, lod = 2) {
         const yaw = ((hSeed % 628) / 100);
         const sc = 0.86 + ((hSeed >> 8) % 7) * 0.055;
         if (!o.bears) {
-          // Young sapling twigs
-          woodCyl.add(tx, ty + 1.5 * sc, tz, 0.38, 3.0 * sc, 0.38, yaw, barkCol);
-          if (!winter) foliage.add(tx, ty + 3.0 * sc, tz, 2.2 * sc, 2.0 * sc, 2.2 * sc, yaw, youngLeafCol);
+          // Young orchard sapling (organic leafy shoot with gentle height/lean variety)
+          woodCyl.add(tx, ty + 1.2 * sc, tz, 0.30, 2.4 * sc, 0.30, yaw, barkCol, 0.05, -0.04);
+          if (!winter) foliage.add(tx, ty + 2.5 * sc, tz, 2.7 * sc, 2.1 * sc, 2.6 * sc, yaw, youngLeafCol);
         } else {
           // Mature bearing fruit tree: gnarled forked trunk + lush asymmetrical 13-lobe canopy (no lollipop uniformity!)
           const trPool = kit.pools.treeTrunk;
@@ -157,21 +157,39 @@ function buildPlantings3D(kit, W0, season, P, lod = 2) {
       }
     }
 
-    // 3. Field hedges along rotated field edges (18x14, f.angle) — skip sub-pixel tufts at high overview
+    // 3. Field hedges along Ф3 field strip edges (f.strip.points, or fallback 18x14) — skip sub-pixel tufts at high overview
     if (lod >= 1) for (const f of g.fields || []) {
       if (!f.hedge) continue;
       const grown = (W0.tick - f.hedge) > HEDGE_GROWN_TICKS;
-      const ang = f.angle || 0, ca = Math.cos(ang), sa = Math.sin(ang);
-      const putEdge = (lx, lz, s) => {
-        const wx = f.x + lx * ca - lz * sa, wz = f.y + lx * sa + lz * ca;
-        foliage.add(wx, gh(wx, wz) + s * 0.45, wz, s * 1.15, s * 0.85, s * 1.15, -ang + lx * 0.3, grown ? hedgeGrownCol : hedgeYoungCol);
-      };
-      if (grown) {
-        for (let lx = -8.5; lx <= 8.5; lx += 3.4) { putEdge(lx, -7.2, 2.5); putEdge(lx, 7.2, 2.5); }
-        for (let lz = -4.2; lz <= 4.2; lz += 4.2) { putEdge(-9.2, lz, 2.5); putEdge(9.2, lz, 2.5); }
+      const pts = typeof fieldStripPoints === 'function' ? fieldStripPoints(f) : null;
+      const hCol = grown ? hedgeGrownCol : hedgeYoungCol;
+      const sz = grown ? 2.25 : 1.35;
+      const step = grown ? 3.5 : 5.5;
+      if (pts && pts.length >= 3) {
+        for (let i = 0; i < pts.length; i++) {
+          const p0 = pts[i], p1 = pts[(i + 1) % pts.length];
+          const dx = p1.x - p0.x, dy = p1.y - p0.y, len = Math.hypot(dx, dy);
+          if (len < 1.2) continue;
+          const cnt = Math.max(1, Math.round(len / step));
+          for (let k = 0; k < cnt; k++) {
+            const u = (k + 0.5) / cnt;
+            const wx = p0.x + dx * u, wz = p0.y + dy * u;
+            foliage.add(wx, gh(wx, wz) + sz * 0.42, wz, sz * 1.12, sz * 0.84, sz * 1.12, Math.atan2(dy, dx) + k * 0.5, hCol);
+          }
+        }
       } else {
-        for (const lx of [-8.0, 0, 8.0]) { putEdge(lx, -7.2, 1.45); putEdge(lx, 7.2, 1.45); }
-        putEdge(-9.2, 0, 1.45); putEdge(9.2, 0, 1.45);
+        const ang = f.angle || 0, ca = Math.cos(ang), sa = Math.sin(ang);
+        const putEdge = (lx, lz, s) => {
+          const wx = f.x + lx * ca - lz * sa, wz = f.y + lx * sa + lz * ca;
+          foliage.add(wx, gh(wx, wz) + s * 0.45, wz, s * 1.15, s * 0.85, s * 1.15, -ang + lx * 0.3, hCol);
+        };
+        if (grown) {
+          for (let lx = -8.5; lx <= 8.5; lx += 3.4) { putEdge(lx, -7.2, 2.5); putEdge(lx, 7.2, 2.5); }
+          for (let lz = -4.2; lz <= 4.2; lz += 4.2) { putEdge(-9.2, lz, 2.5); putEdge(9.2, lz, 2.5); }
+        } else {
+          for (const lx of [-8.0, 0, 8.0]) { putEdge(lx, -7.2, 1.45); putEdge(lx, 7.2, 1.45); }
+          putEdge(-9.2, 0, 1.45); putEdge(9.2, 0, 1.45);
+        }
       }
     }
   }
@@ -271,13 +289,11 @@ function drawPlantings2D(c, W0, px, zoom, season) {
       c.restore();
     }
 
-    // 3. Field hedges along rotated fields
+    // 3. Field hedges along Ф3 field strip contours
     for (const f of g.fields || []) {
       if (!f.hedge) continue;
       const grown = (W0.tick - f.hedge) > HEDGE_GROWN_TICKS;
       c.save();
-      c.translate(f.x, f.y);
-      if (f.angle) c.rotate(f.angle);
       c.strokeStyle = winter
         ? (C.dark ? '#6a7870' : '#78867e')
         : autumn
@@ -285,7 +301,14 @@ function drawPlantings2D(c, W0, px, zoom, season) {
           : (C.dark ? '#56a04a' : '#3d8234');
       c.lineWidth = px(grown ? 2.3 : 1.5);
       if (!grown) c.setLineDash([px(2.2), px(2.6)]);
-      c.strokeRect(-9.5, -7.5, 19, 15);
+      if (f.strip?.points?.length >= 3 && typeof traceFieldPoly === 'function') {
+        traceFieldPoly(c, f.strip.points, f.x, f.y, -0.5);
+        c.stroke();
+      } else {
+        c.translate(f.x, f.y);
+        if (f.angle) c.rotate(f.angle);
+        c.strokeRect(-9.5, -7.5, 19, 15);
+      }
       c.setLineDash([]);
       c.restore();
     }

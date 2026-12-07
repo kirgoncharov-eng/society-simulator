@@ -37,6 +37,7 @@ document.addEventListener('click', ev => {
   if (!a) return;
   ev.preventDefault(); ev.stopPropagation();
   const vh = $('vhist'); if (vh && b.closest('#vhist')) vh.hidden = true;
+  if (typeof selHouse !== 'undefined') selHouse = null;
   sel = id; follow = false; followVillage = directed = null;
   card();
   const pos = (typeof D !== 'undefined' && D.get(id)) || a;
