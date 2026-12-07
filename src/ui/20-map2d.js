@@ -245,9 +245,25 @@ function fishBoats(W0, now) {
   return out;
 }
 function drawLife(c, W0, now, px = v => v) {
-  // gardens behind houses
+  // gardens behind houses (respects Ж4 entrance/frontage so gardens never spill into the street!)
   c.fillStyle = C.dark ? 'rgba(90,140,70,.55)' : 'rgba(120,170,90,.6)';
-  for (const g of W0.groups) { if (!g.home) continue; const P = g.plan; for (const h of g.houses) { if (h.ruined) continue; let ox = 0, oy = 7; if (P) { const side = Math.sign((h.x - g.home.x) * -P.uy + (h.y - g.home.y) * P.ux) || 1; ox = -P.uy * side * 9; oy = P.ux * side * 9; } c.fillRect(h.x + ox - 4, h.y + oy - 3, 8, 6); } }
+  for (const g of W0.groups) {
+    if (!g.home) continue;
+    const P = g.plan;
+    for (const h of g.houses) {
+      if (h.ruined) continue;
+      let ox = 0, oy = 7;
+      if ((h.entrance || h.frontage) && typeof yardBackDir === 'function') {
+        const bd = yardBackDir(h), fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { depth: 10 };
+        const dist = fp.depth * 0.5 + 4.5;
+        ox = bd.x * dist; oy = bd.y * dist;
+      } else if (P) {
+        const side = Math.sign((h.x - g.home.x) * -P.uy + (h.y - g.home.y) * P.ux) || 1;
+        ox = -P.uy * side * 9; oy = P.ux * side * 9;
+      }
+      c.fillRect(h.x + ox - 4, h.y + oy - 3, 8, 6);
+    }
+  }
   // Package 5: meadows, haystacks, summer pasture vs autumn forest pig foraging & clustered herds
   if (typeof drawLivestock2D === 'function') drawLivestock2D(c, W0, now, px);
   else for (const g of W0.groups) { if (!g.goats || !g.pasture) continue; const k = Math.min(g.goats, 24); for (let i = 0; i < k; i++) { const a = i * 2.4 + g.id, r = 6 + (i * 7) % 22, gx = g.pasture.x + Math.cos(a + now / 9000) * r, gy = g.pasture.y + Math.sin(a + now / 9000) * r * 0.7; c.fillStyle = C.dark ? '#e8e4da' : '#f7f5ef'; c.beginPath(); c.ellipse(gx, gy, 3.2, 2.2, a, 0, 7); c.fill(); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 0.6; c.stroke(); } }
@@ -425,7 +441,59 @@ function quarryGlyph(x, y, px) {
   for (const [dx, dy, r, c] of [[-5, 3, 4.5, c1], [3, 4, 3.8, c2], [0, -2, 4, c2], [6, -3, 3, c1]]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + dx, y + dy, r, 0, 7); ctx.fill(); }
   ctx.strokeStyle = rgba(C.ink, .4); ctx.lineWidth = px(1); ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.stroke();
 }
+function drawTownStreets2D(c, W0, winter) {
+  if (typeof SIM.planGeometry !== 'function') return;
+  const sqCol = winter ? (C.dark ? 'rgba(136,132,126,.45)' : 'rgba(182,176,166,.52)') : (C.dark ? 'rgba(148,126,90,.42)' : 'rgba(196,170,124,.56)');
+  const stCol = winter ? (C.dark ? 'rgba(148,144,136,.52)' : 'rgba(176,170,158,.62)') : (C.dark ? 'rgba(164,138,98,.58)' : 'rgba(184,154,104,.72)');
+  const lnCol = winter ? (C.dark ? 'rgba(132,128,120,.42)' : 'rgba(166,160,150,.50)') : (C.dark ? 'rgba(144,122,88,.48)' : 'rgba(172,144,98,.58)');
+  c.save();
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  for (const g of W0.groups || []) {
+    if (!g.home) continue;
+    const pg = SIM.planGeometry(W0, g);
+    if (!pg) continue;
+    if (pg.common) {
+      c.fillStyle = sqCol;
+      c.beginPath(); c.arc(pg.common.x, pg.common.y, pg.common.radius, 0, Math.PI * 2); c.fill();
+    }
+    for (const p of pg.paths || []) {
+      if (!p.points || p.points.length < 2) continue;
+      c.strokeStyle = p.kind === 'street' ? stCol : lnCol;
+      c.lineWidth = p.kind === 'street' ? Math.max(4.2, p.width || 6) : p.kind === 'yard' ? Math.max(1.6, p.width || 2) : Math.max(3.0, p.width || 4.5);
+      c.beginPath();
+      c.moveTo(p.points[0].x, p.points[0].y);
+      for (let i = 1; i < p.points.length; i++) c.lineTo(p.points[i].x, p.points[i].y);
+      c.stroke();
+    }
+  }
+  c.restore();
+}
 function fieldGlyph(f, col, edge, winter, px) {
+  const pts = typeof fieldStripPoints === 'function' ? fieldStripPoints(f) : null;
+  if (pts && pts.length >= 3) {
+    const ang = (f.strip?.angle ?? f.angle) || 0;
+    const halfL = ((f.strip?.length || 18) * 0.58) + 2;
+    const halfW = ((f.strip?.width || 14) * 0.55) + 2;
+    ctx.save();
+    traceFieldPoly(ctx, pts, f.x, f.y, 0);
+    ctx.fillStyle = col; ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.translate(f.x, f.y);
+    if (ang) ctx.rotate(ang);
+    ctx.strokeStyle = winter ? rgba(C.muted, .32) : 'rgba(54,38,14,.20)';
+    ctx.lineWidth = px(0.95);
+    ctx.beginPath();
+    for (let y = -halfW; y <= halfW; y += 2.6) { ctx.moveTo(-halfL, y); ctx.lineTo(halfL, y); }
+    ctx.stroke();
+    ctx.restore();
+    if (edge) {
+      traceFieldPoly(ctx, pts, f.x, f.y, 0);
+      ctx.strokeStyle = edge; ctx.lineWidth = px(1.1); ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = col; ctx.fillRect(f.x - 9, f.y - 7, 18, 14);
   ctx.strokeStyle = winter ? rgba(C.muted, .35) : 'rgba(0,0,0,.12)'; ctx.lineWidth = px(1);
   ctx.beginPath(); for (let i = -6; i <= 6; i += 3) { ctx.moveTo(f.x - 8, f.y + i); ctx.lineTo(f.x + 8, f.y + i); } ctx.stroke();
@@ -471,7 +539,7 @@ function draw(now) {
     ctx.fillRect(0, 0, 1000, 1000);
   }
   const wheat = winter ? (C.dark ? '#4a3d2c' : '#c9b392') : season === 1 ? (C.dark ? '#3e5a2c' : '#b9d28b') : (C.dark ? '#8a7434' : '#ddbb5c');
-  drawWater(ctx, S); drawNet(ctx, S, 1, true); drawBoats(ctx, S); drawLife(ctx, S, now, px);
+  drawWater(ctx, S); drawNet(ctx, S, 1, true); drawTownStreets2D(ctx, S, winter); drawBoats(ctx, S); drawLife(ctx, S, now, px);
   for (const r of S.ruins || []) {
     const fade = Math.max(.15, 1 - (S.tick - r.t) / (360 * 40));
     ctx.globalAlpha = .65 * fade;
@@ -484,7 +552,13 @@ function draw(now) {
     const dim = fgs && !fgs.has(g.id) ? .45 : 1;
     ctx.globalAlpha = dim;
     for (const f of g.fields) fieldGlyph(f, wheat, hueC(g.hue, .8), winter, px);
-    if (g.site && g.site.kind === 'field') { ctx.setLineDash([px(3), px(2)]); ctx.strokeStyle = hueC(g.hue, .9); ctx.lineWidth = px(1.2); ctx.strokeRect(g.site.x - 9, g.site.y - 7, 18, 14); ctx.setLineDash([]); }
+    if (g.site && g.site.kind === 'field') {
+      ctx.setLineDash([px(3), px(2)]); ctx.strokeStyle = hueC(g.hue, .9); ctx.lineWidth = px(1.2);
+      if (g.site.strip?.points?.length >= 3 && typeof traceFieldPoly === 'function') {
+        traceFieldPoly(ctx, g.site.strip.points, g.site.x, g.site.y, 0); ctx.stroke();
+      } else ctx.strokeRect(g.site.x - 9, g.site.y - 7, 18, 14);
+      ctx.setLineDash([]);
+    }
     ctx.globalAlpha = 1;
   }
   if (typeof drawPlantings2D === 'function') drawPlantings2D(ctx, S, px, view.z, season);
@@ -538,7 +612,18 @@ function draw(now) {
     const fill = hueC(gHue, 1, C.dark ? -6 : 12), roof = hueC(gHue, 1, C.dark ? -22 : -14);
     if (g.stoneCell !== null && g.stoneCell !== undefined && (g.workshop || g.stone > 0.5)) quarryGlyph((g.stoneCell % 50) * 20 + 10, Math.floor(g.stoneCell / 50) * 20 + 10, px);
     if (showYards) for (const hh of g.houses) drawYardDetails2D(hh, px, now);
-    for (const hh of g.houses) drawHouse2D(hh, g, fill, roof, px);
+    for (const hh of g.houses) {
+      drawHouse2D(hh, g, fill, roof, px);
+      if (typeof selHouse !== 'undefined' && selHouse && selHouse.gid === g.id && selHouse.hid === hh.id) {
+        const fp = typeof houseFootprint === 'function' ? houseFootprint(hh) : { width: 10, depth: 10 };
+        const ang = typeof houseAngle2D === 'function' ? houseAngle2D(hh, g) : (hh.angle || 0);
+        ctx.save();
+        ctx.translate(hh.x, hh.y); ctx.rotate(ang);
+        ctx.strokeStyle = '#f6d56c'; ctx.lineWidth = px(2.4);
+        ctx.strokeRect(-fp.width * 0.5 - 1.2, -fp.depth * 0.5 - 1.2, fp.width + 2.4, fp.depth + 2.4);
+        ctx.restore();
+      }
+    }
     const hasCrafter = g.members.some(id => { const m = S._a.get(id); return m && m.job === 'craft'; });
     for (const bd of publicBuildsOf(g)) {
       if (bd.kind === 'well' && g.well && bd.x === g.well.x && bd.y === g.well.y) continue; // primary well already drawn in drawWater
@@ -933,7 +1018,9 @@ function drawRealmDetailsWorld(c, W0, px) {
       const ownA = W0._a.get(f.owner);
       const lh = ownA && ownA.lin ? (ownA.lin * 67) % 360 : g.hue;
       c.strokeStyle = hueC(lh, .95, 10); c.lineWidth = px(2);
-      c.strokeRect(f.x - 9.5, f.y - 7.5, 19, 15);
+      if (f.strip?.points?.length >= 3 && typeof traceFieldPoly === 'function') {
+        traceFieldPoly(c, f.strip.points, f.x, f.y, -0.5); c.stroke();
+      } else c.strokeRect(f.x - 9.5, f.y - 7.5, 19, 15);
     }
   }
 }

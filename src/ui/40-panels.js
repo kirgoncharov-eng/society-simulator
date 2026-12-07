@@ -191,9 +191,101 @@ function dailyPlanText(a) {
   return parts.length ? `<p class="rel">${parts.join(' ')}</p>` : '';
 }
 
+/* ---------- Ж4: Clickable House Card (SIM.houseView) & Village Plan Line ---------- */
+let selHouse = null;
+
+function selectedHouseObj() {
+  if (!selHouse || !S || !S._g) return null;
+  const g = S._g.get(selHouse.gid);
+  if (!g || !g.houses) return null;
+  const h = g.houses.find(x => x.id === selHouse.hid);
+  return h ? { g, h } : null;
+}
+
+function pickHouseAt(wx, wy) {
+  if (!S || !S.groups) return null;
+  let best = null, bestD = Infinity;
+  for (const g of S.groups) {
+    if (!g.home || !g.houses) continue;
+    for (const h of g.houses) {
+      const fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { width: 10, depth: 10 };
+      const ang = typeof houseAngle2D === 'function' ? houseAngle2D(h, g) : (h.angle || 0);
+      const dx = wx - h.x, dy = wy - h.y;
+      const ca = Math.cos(-ang), sa = Math.sin(-ang);
+      const lx = dx * ca - dy * sa, ly = dx * sa + dy * ca;
+      if (Math.abs(lx) <= fp.width * 0.5 + 1.8 && Math.abs(ly) <= fp.depth * 0.5 + 1.8) {
+        const d = Math.hypot(dx, dy);
+        if (d < bestD) { bestD = d; best = { gid: g.id, hid: h.id, h, g }; }
+      }
+    }
+  }
+  return best;
+}
+
+function selectHouseCard(gid, hid) {
+  sel = null; follow = false; followVillage = directed = null;
+  selHouse = { gid, hid };
+  renderHouseCard();
+}
+
+function townPlanLine(g) {
+  if (!g || !g.home || typeof SIM.planView !== 'function') return '';
+  const pv = SIM.planView(S, g);
+  const t = pv && pv.town;
+  if (!t) return '';
+  const plSt = n => n % 10 === 1 && n % 100 !== 11 ? 'улица' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'улицы' : 'улиц';
+  const who = t.keeper ? `${esc(t.word)} ${t.keeperId ? `<button type="button" class="evlink" data-person="${t.keeperId}">${esc(t.keeper)}</button>` : esc(t.keeper)}` : esc(t.word);
+  return `План ведёт ${who} (с г.${Math.floor((t.since || 0) / 360)}): ${t.streets} ${plSt(t.streets)}, занято ${t.held} из ${t.lots} участков.`;
+}
+
+function renderHouseCard() {
+  const el = $('card');
+  if (!selHouse || typeof SIM.houseView !== 'function') return;
+  const hv = SIM.houseView(S, selHouse.gid, selHouse.hid);
+  const obj = selectedHouseObj();
+  if (!hv || !obj) { selHouse = null; el.innerHTML = EMPTY; return; }
+  const title = (hv.word ? hv.word[0].toUpperCase() + hv.word.slice(1) : 'Дом');
+  const yrB = Math.floor((hv.built || 0) / 360), yr0 = Math.floor((hv.yard0 || 0) / 360);
+  const statusBits = [];
+  if (obj.h.ruined) statusBits.push(obj.h.rotted ? 'развалины' : 'погорелец');
+  else if (hv.worn) statusBits.push('обветшал');
+  else statusBits.push(`стоит с г.${yrB}`);
+  if (hv.gen > 1) statusBits.push(`${hv.gen}-й дом на дворе (двор с г.${yr0})`);
+  if (hv.builder) statusBits.push(`строил ${esc(hv.builder)}`);
+
+  const lotTxt = hv.lot
+    ? `<p class="rel"><b>Участок №${hv.lot.id}</b> · ${hv.lot.street === 0 ? 'главная улица' : `улица ${hv.lot.street + 1}`}${hv.lot.by ? ` · отвёл ${esc(hv.lot.word || 'староста')} ${esc(hv.lot.by)} в г.${Math.floor((hv.lot.given || 0) / 360)}` : ` · отведён в г.${Math.floor((hv.lot.given || 0) / 360)}`}.</p>`
+    : '';
+  const peopleHtml = (hv.people && hv.people.length)
+    ? `<p class="rel"><b>Живут (${hv.people.length}${hv.kids ? ` и ${hv.kids} ${hv.kids === 1 ? 'ребёнок' : hv.kids < 5 ? 'ребёнка' : 'детей'}` : ''}):</b> ${hv.people.map(p => `<button type="button" class="evlink" data-person="${p.id}">${esc(p.name)}</button> <small>(${p.age} л., ${esc(p.role)}${p.job && JOB[p.job] ? `, ${esc(JOB[p.job])}` : ''})</small>`).join(', ')}.</p>`
+    : `<p class="rel">${hv.kids ? `Малых детей: ${hv.kids}.` : 'Сейчас дом пустует.'}</p>`;
+  const roof = hv.roof;
+  const roofHtml = roof
+    ? `<p class="rel"><b>Крыша:</b> ${esc(roof.word)} (с г.${Math.floor((roof.since || 0) / 360)}).${roof.history && roof.history.length ? `<br><small>${roof.history.map(r => `г.${Math.floor((r.t || 0) / 360)} ${esc(r.atWord)} — ${esc(r.word)} (${esc(r.whyWord)})`).join('; ')}.</small>` : ''}</p>`
+    : '';
+  const outHtml = hv.out && hv.out.length ? `<p class="rel"><b>Во дворе:</b> ${esc(hv.out.join(', '))}.</p>` : '';
+  const evHtml = hv.events && hv.events.length
+    ? `<div class="rel"><b>События дома</b><ul>${hv.events.slice(-6).reverse().map(e => `<li>г.${Math.floor((e.t || 0) / 360)}: ${esc(e.text || e.what || '')}${e.id ? evLink(e.id) : ''}</li>`).join('')}</ul></div>`
+    : '';
+
+  el.innerHTML = `<h3>${esc(title)} · «${esc(hv.village)}»</h3>
+    <p class="role">${statusBits.join(' · ')}.</p>
+    ${lotTxt}
+    ${hv.owner ? `<p class="rel"><b>Хозяин:</b> ${hv.ownerId ? `<button type="button" class="evlink" data-person="${hv.ownerId}">${esc(hv.owner)}</button>` : esc(hv.owner)}</p>` : ''}
+    ${peopleHtml}
+    ${roofHtml}
+    ${outHtml}
+    ${evHtml}
+    <div class="fbtn"><button type="button" data-orbit="${selHouse.gid}">Облёт деревни</button><button type="button" data-vh="${selHouse.gid}">Как «${esc(hv.village)}» стала такой</button></div>`;
+}
+
 function card() {
   const el = $('card');
-  if (!sel) return;
+  if (!sel) {
+    if (selHouse) renderHouseCard();
+    return;
+  }
+  selHouse = null;
   const a = S._a.get(sel);
   if (!a) { el.innerHTML = `<p class="empty">Этого человека больше нет в живых или на острове. Выберите другого.</p>`; sel = null; return; }
   const g = a.group && S._g.get(a.group), boss = a.boss && S._a.get(a.boss), L = g && S._a.get(g.leader);
