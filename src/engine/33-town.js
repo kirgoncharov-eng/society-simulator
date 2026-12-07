@@ -71,8 +71,15 @@ function townReach(S, g, T, k, from, to, dir) {
   return end;
 }
 // a street to open (k new) or to lengthen (k open): its new ends and the lots it would bring
+function townStreetForestCells(T, plan) {
+  const { k, lo, hi } = plan;
+  const rects = [fpSegment(townAt(T, k, -lo), townAt(T, k, hi), TOWN.half * 2)];
+  if (k && !plan.longer) rects.push(fpSegment(townAt(T, k - Math.sign(k), 0), townAt(T, k, 0), TOWN.lane));
+  return settlementForestCells(rects);
+}
 function townStreet(S, g, T, k, longer = false) {
   const st = T.streets.find(s => s.k === k);
+  let plan;
   if (!st) {
     if (k) { // the lane must reach it across dry ground
       const a = townAt(T, k - Math.sign(k), 0), b = townAt(T, k, 0);
@@ -81,12 +88,16 @@ function townStreet(S, g, T, k, longer = false) {
     const open = (k ? TOWN.lane / 2 + 1 : T.sq + 1) + TOWN.open * TOWN.lot;
     const lo = townReach(S, g, T, k, 0, open, -1), hi = townReach(S, g, T, k, 0, open, 1);
     const lots = townLots(S, g, T, k, 0, lo, 0, hi);
-    return lots.length ? { k, lo, hi, lots } : null;
+    plan = { k, lo, hi, lots };
+  } else {
+    if (!longer) return null;
+    const lo = townReach(S, g, T, k, st.lo, Math.min(TOWN.max, st.lo + TOWN.more), -1), hi = townReach(S, g, T, k, st.hi, Math.min(TOWN.max, st.hi + TOWN.more), 1);
+    plan = { k, lo, hi, lots: townLots(S, g, T, k, st.lo, lo, st.hi, hi), longer: true };
   }
-  if (!longer) return null;
-  const lo = townReach(S, g, T, k, st.lo, Math.min(TOWN.max, st.lo + TOWN.more), -1), hi = townReach(S, g, T, k, st.hi, Math.min(TOWN.max, st.hi + TOWN.more), 1);
-  const lots = townLots(S, g, T, k, st.lo, lo, st.hi, hi);
-  return lots.length ? { k, lo, hi, lots, longer: true } : null;
+  if (!plan.lots.length) return null;
+  plan.forestCells = townStreetForestCells(T, plan);
+  for (const c of plan.forestCells) if (settlementForestBlocked(S, g, c)) return null;
+  return plan;
 }
 // the lots between the old and the new ends of both halves of street k, both sides; a lot is kept only where a house
 // and its yard would stand on dry ground away from the river
@@ -123,6 +134,7 @@ function townCommit(S, g, T, plan) {
   // the old single street of the village is the main street now: gates in a palisade and the street score follow it
   const m = T.streets.find(s => s.k === 0);
   if (m && g.plan) g.plan.street = { a: townAt(T, 0, -m.lo), b: townAt(T, 0, m.hi), width: TOWN.half * 2 };
+  clearSettlementForest(S, g, plan.forestCells, 'улицу', townAt(T, plan.k, 0));
   const Z = townStats(S); Z.lots += plan.lots.length; if (plan.longer) Z.longer++; else Z.streets++;
   T.side = townSide(S, g, T);
 }
@@ -222,7 +234,7 @@ function townCandidates(S, g) {
     const order = T.lots.filter(l => townLotFree(g, l)).sort((a, b) => townRank(a) - townRank(b) || a.id - b.id);
     for (const l of order) {
       const p = townLotSite(S, g, T, l, 10, 10, taken);
-      if (p && out.push(p) >= TOWN_CHOICE) break;
+      if (p && !houseForestBlocked(S, g, p) && out.push(p) >= TOWN_CHOICE) break;
     }
     if (!out.length && !townGrow(S, g)) break;
   }

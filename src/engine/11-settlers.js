@@ -98,7 +98,7 @@ function sitePrefs(S, g) { return (g && g.origin && ORIGINS[g.origin] && ORIGINS
 // people want; returns the parts too, for the chronicle
 function siteWorth(S, g, x, y, o) {
   const c = cellAt(x, y), tt = S.ter[c];
-  if (tt === 'w' || tt === 'h' || tt === 's' || tt === 'b' || riverDist(S, x, y) < 45) return null;
+  if (tt === 'w' || tt === 'h' || tt === 's' || tt === 'b' || riverDist(S, x, y) < 45 || settlementForestBlocked(S, g, c)) return null;
   let fert = 0, forest = 0, water = 0, coast = 0, hill = 0;
   const ci = c % N, cj = Math.floor(c / N);
   for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) {

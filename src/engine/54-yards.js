@@ -148,7 +148,9 @@ function newHouseSite(S, g) {
     const extra = (K.fp[1] - 10) / 2;
     if (extra > 0 && p.frontage) {
       const q = shiftPlace(p, backDir(p), extra); q.entrance = p.entrance;
-      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6) && fpClear(S, [fpRect(q.x, q.y, K.fp[0], K.fp[1], q.angle ?? 0, FP_GAP)])) site = q; else return { ...p, hk: 'house', wood: HOUSE_KIND.house.wood - (g.workshop ? 1 : 0), need: HOUSE_KIND.house.need, forH: nx && nx.head, zone: nx && nx.q ? nx.q.zone : 'any' };
+      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6) && !houseForestBlocked(S, g, q, hk)
+          && fpClear(S, [fpRect(q.x, q.y, K.fp[0], K.fp[1], q.angle ?? 0, FP_GAP)])) site = q;
+      else return { ...p, hk: 'house', wood: HOUSE_KIND.house.wood - (g.workshop ? 1 : 0), need: HOUSE_KIND.house.need, forH: nx && nx.head, zone: nx && nx.q ? nx.q.zone : 'any' };
     }
   }
   return { ...site, kind: 'house', hk, wood, need: K.need, forH: nx && nx.head, inYard, parentH: inYard ? parent.id : undefined, zone: inYard ? 'kin' : nx && nx.q ? nx.q.zone : 'any' };
@@ -158,7 +160,7 @@ function yardSpot(S, g, ph, hk) {
   const d = backDir(ph), K = HOUSE_KIND[hk], pd = (ph.footprint && ph.footprint.depth) || 10;
   const p = shiftPlace({ x: ph.x, y: ph.y, angle: ph.angle, frontage: ph.frontage }, d, pd / 2 + K.fp[1] / 2 + 4);
   p.entrance = { x: p.x - d.x * (K.fp[1] / 2 + 1), y: p.y - d.y * (K.fp[1] / 2 + 1) };
-  if (!plotOk(S, g, p, Math.max(6, K.fp[1] / 2)) || !landOk(S, g, p, K.fp[1] / 2)) return null;
+  if (!plotOk(S, g, p, Math.max(6, K.fp[1] / 2)) || !landOk(S, g, p, K.fp[1] / 2) || houseForestBlocked(S, g, p, hk)) return null;
   if (!fpClear(S, [fpRect(p.x, p.y, K.fp[0], K.fp[1], p.angle ?? 0, FP_GAP)], { skipYard: ph })) return null; // Ф4: in the parents' own yard, clear of their outbuildings
   p.prog = 0; return p;
 }

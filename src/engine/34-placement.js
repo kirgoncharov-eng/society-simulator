@@ -46,6 +46,7 @@ function placeBy(S, g, kind, focus = g.home) {
     cands.sort((a, b) => b.score - a.score);
     for (const { p } of cands) {
       const st = siteAt(p);
+      if (kind === 'house' && houseForestBlocked(S, g, st)) continue;
       if ((dry ||= dryApproaches(S))(g.home, st.entrance || st)) return st;
     }
     cands.length = 0;
