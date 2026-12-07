@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm70', date: '2026-12-07', note: 'деревня по плану старосты: улицы, участки, дворы фасадом к улице' };
+const MODEL = { v: 'm71', date: '2026-12-07', note: 'деревня по плану старосты и лес от живых корней' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -1376,11 +1376,9 @@ function nearestForest(S, p, g, fuel = false) {
     search = { x: p.x, y: p.y, cells };
     forestSearches.set(p, search);
   }
-  const wood = S.wood, forest = S.forest, occupied = S.occ;
   for (const c of search.cells) {
-    const stage = forest[c];
-    if (wood[c] <= 0.25 || (fuel ? stage < FOREST.scrub : stage !== FOREST.mature)) continue;
-    if (occupied[c] || !usable(S, c, g) || forestClosed(S, c, g) ||
+    if (forestAvailable(S, c, fuel) <= 0.25) continue;
+    if (S.occ[c] || !usable(S, c, g) || forestClosed(S, c, g) ||
         (g && !reach(S, p.x, p.y, searchCellX[c], searchCellY[c]))) continue;
     return c;
   }
@@ -3797,7 +3795,7 @@ function craftOrders(S, g, plan, lean) {
 function craftFirewood(S, g, building) {
   const c = g.charCell;
   if (c == null) return null;
-  if (!S.occ[c] && S.wood[c] > 0.25 && usable(S, c, g) && !forestClosed(S, c, g)) return c;
+  if (!S.occ[c] && forestAvailable(S, c, true) > 0.25 && usable(S, c, g) && !forestClosed(S, c, g)) return c;
   return g.charCell = nearestForest(S, building, g, true);
 }
 function craftTarget(S, g, job) {
@@ -3829,13 +3827,11 @@ function craftWork(S, g, worker, effort) {
   }
   if (job === 'burnCharcoal' && g.charWood < 4) {
     if (worker.load && worker.lk !== 'charWood') return false;
-    const c = g.charCell, before = S.forest[c];
-    const cut = cutWood(S, g, c, effort * 0.85, true, 'углежоги вырубили деревья на уголь');
+    const cut = cutWood(S, g, g.charCell, effort * 0.85, true);
     if (!cut) return false;
     load(worker, 'charWood', cut);
     const stats = craftStats(S);
     stats.charWoodCut = (stats.charWoodCut || 0) + cut;
-    if (before >= FOREST.young && S.forest[c] === FOREST.stumps) stats.charcoalFelled = (stats.charcoalFelled || 0) + 1;
     return true;
   }
   const recipe = CRAFT_RECIPES[job];
@@ -3923,21 +3919,34 @@ function foodSpoilage(S, g, adults) {
     stats.winterFoodSaved = (stats.winterFoodSaved || 0) + saved;
   }
 }
-/* Forest stock is shared by timber and fuel. Only mature trees supply construction timber and seeds. */
+/* Mature trunks supply timber and seeds. Copses and branches supply fuel. */
 const FOREST_STAGE = Object.freeze({ open: 0, meadow: 1, stumps: 2, scrub: 3, young: 4, mature: 5 });
 const FOREST = FOREST_STAGE;
 const FOREST_STOCK = [0, 0, 0, 7, 26, 60];
 const FOREST_MONTHS = [0, 60, 60, 240, 456, 0];
+const SPROUT_MONTHS = 144;
+// In a standing wood the fuel cutters take brush and branches. Felling for
+// timber takes the trunks as well. Young trees leave less for firewood.
+const BRANCH_CAP = [0, 0, 0, 0, 10, 16];
+const BRANCH_GROWTH = [0, 0, 0, 0, 0.22, 0.32];
+
+function initialBranches(S) {
+  return S.forest.map((stage, c) => stage >= FOREST.young
+    ? BRANCH_CAP[stage] * clamp(S.wood[c] / FOREST_STOCK[stage], 0, 1)
+    : 0);
+}
 const forestWord = ['открытая земля', 'луг', 'пни', 'кустарник', 'молодой лес', 'зрелый лес'];
 
 function forestInit(S) {
   S.forest = Array.from(S.ter, (t, c) => t !== 'f' ? FOREST.open : S.wood[c] > 0 ? FOREST.mature : FOREST.stumps);
   S.forestAge = new Array(S.forest.length).fill(0);
   S.forestCuts = {};
+  S.forestStools = {};
+  S.forestBranches = initialBranches(S);
 }
 function forestPlot(S, c) {
   if (!Number.isInteger(c) || c < 0 || c >= N * N) return null;
-  return { stage: S.forest[c], stock: S.wood[c], months: S.forestAge[c], cut: S.forestCuts[c] };
+  return { stage: S.forest[c], stock: S.wood[c], fuel: forestAvailable(S, c, true), months: S.forestAge[c], cut: S.forestCuts[c] };
 }
 function clearanceOf(S, c) {
   if (!Number.isInteger(c) || c < 0 || c >= N * N || S.occ[c] || !'gfmr'.includes(S.ter[c])) return null;
@@ -3947,26 +3956,39 @@ function clearanceOf(S, c) {
 }
 function forestLand(S, c, stage, stock = 0) {
   S.forest[c] = stage; S.forestAge[c] = 0; S.wood[c] = stock;
+  S.forestBranches[c] = BRANCH_CAP[stage] / 2;
+  if (stage === FOREST.open || stage >= FOREST.young) delete S.forestStools[c];
 }
 function abandonForestPlot(S, c) {
   if (c === null || c === undefined || S.occ[c] || !'gr'.includes(S.ter[c]) || S.forest[c] !== FOREST.open) return;
   forestLand(S, c, FOREST.meadow);
 }
-function cutWood(S, g, c, amount, fuel, reason) {
-  const take = Math.min(S.wood[c], amount);
-  S.wood[c] = Math.max(0, S.wood[c] - take);
+function forestAvailable(S, c, fuel) {
   const stage = S.forest[c];
-  if (take <= 0 || S.wood[c] > 0.25) return take;
+  if (!fuel) return stage === FOREST.mature ? S.wood[c] : 0;
+  if (stage < FOREST.scrub) return 0;
+  return stage === FOREST.scrub ? S.wood[c] : S.forestBranches[c];
+}
+function cutWood(S, g, c, amount, fuel) {
+  const stage = S.forest[c], take = Math.min(forestAvailable(S, c, fuel), amount);
+  if (take <= 0) return 0;
+  if (fuel && stage >= FOREST.young) {
+    S.forestBranches[c] -= take;
+    return take;
+  }
+  S.wood[c] -= take;
+  if (S.wood[c] > 0.25) return take;
   if (stage < FOREST.young) {
     forestLand(S, c, FOREST.scrub);
     return take;
   }
   forestLand(S, c, FOREST.stumps);
+  S.forestStools[c] = true;
   S.ter = S.ter.slice(0, c) + 'g' + S.ter.slice(c + 1);
   S.navV++;
   const { x, y } = cellCenter(c);
   const ev = log(S, 'forest', `«${g.name}» вырубает участок леса`, x, y, g.hue, {
-    why: sent([stage === FOREST.mature ? 'здесь стоял зрелый лес' : 'лес ещё был молод', reason || (fuel ? 'вырубили на дрова для очагов' : 'дерево пошло на стройку и ремесло'), 'на участке остались пни']), gs: [g.id]
+    why: sent([stage === FOREST.mature ? 'здесь стоял зрелый лес' : 'лес ещё был молод', 'дерево пошло на стройку и ремесло', 'на участке остались пни']), gs: [g.id]
   });
   S.forestCuts[c] = cite(S, ev.id);
   if (S.groves && S.groves[c]) groveCut(S, g, c, ev.id); // Л3: a grove felled
@@ -4004,12 +4026,15 @@ function forestMonth(S) {
     if (stage === FOREST.open || S.occ[c]) continue;
     if (stage >= FOREST.scrub) {
       const growth = stage === FOREST.mature ? 0.035 : stage === FOREST.young ? 0.08 : grazed[c] ? 0.012 : 0.07;
+      if (stage >= FOREST.young)
+        S.forestBranches[c] = Math.min(BRANCH_CAP[stage], S.forestBranches[c] + BRANCH_GROWTH[stage]);
       S.wood[c] = Math.min(FOREST_STOCK[stage], S.wood[c] + growth);
     }
     if (stage === FOREST.mature) { mature++; continue; }
     if (grazed[c] && (stage < FOREST.young || S.forestAge[c] < 120)) continue;
-    if (stage === FOREST.scrub && !seedTreesNear(prior, c)) { S.forestAge[c] = 0; continue; }
-    if (++S.forestAge[c] < FOREST_MONTHS[stage]) continue;
+    const sprouts = stage === FOREST.scrub && S.forestStools[c];
+    if (stage === FOREST.scrub && !sprouts && !seedTreesNear(prior, c)) { S.forestAge[c] = 0; continue; }
+    if (++S.forestAge[c] < (sprouts ? SPROUT_MONTHS : FOREST_MONTHS[stage])) continue;
     const next = stage === FOREST.young ? FOREST.mature : stage === FOREST.scrub ? FOREST.young : FOREST.scrub;
     const stock = next === FOREST.mature ? Math.max(32, S.wood[c]) : next === FOREST.young ? Math.max(8, S.wood[c]) : 1;
     forestLand(S, c, next, stock);
@@ -4029,7 +4054,7 @@ function forestMonth(S) {
 function forestTarget(S, g, fuel = false) {
   const key = fuel ? 'fuelCell' : 'woodCell', c = g[key];
   if (c == null) return null;
-  if (!S.occ[c] && usable(S, c, g) && !forestClosed(S, c, g) && S.wood[c] > 0.25 && (fuel ? S.forest[c] >= FOREST.scrub : S.forest[c] === FOREST.mature)) return c; // Л3: bans and groves
+  if (!S.occ[c] && usable(S, c, g) && !forestClosed(S, c, g) && forestAvailable(S, c, fuel) > 0.25) return c; // Л3: bans and groves
   return g[key] = nearestForest(S, g.home, g, fuel);
 }
 /* Village hearths share firewood. Straw from harvest and dry dung can only partly replace it. */
@@ -10632,9 +10657,9 @@ function woodlandMonth(S, g) {
   // poaching in a closed forest: a poor family that has nothing to burn
   if (g.forestBan && short && rnd(S) < 0.3) {
     const p = mem.filter(m => m.age >= 16 && m.wealth < 5 && m.id !== g.forestBan.by).sort((a, b) => a.wealth - b.wealth)[0];
-    const c = p && g.forestBan.cells.find(x => S.wood[x] > 1);
+    const c = p && g.forestBan.cells.find(x => forestAvailable(S, x, true) > 1);
     if (p && c !== undefined) {
-      W.poach++; const take = cutWood(S, g, c, 1.5, true); g.wood = (g.wood || 0) + take;
+      W.poach++; const take = cutWood(S, g, c, 1.5, true); g.fuel = (g.fuel || 0) + take;
       if (rnd(S) < (g.forestBan.kind === 'lord' ? 0.45 : 0.3)) {
         W.caught++;
         const by = S._a.get(g.forestBan.by), fine = Math.min(Math.max(0, p.wealth), 3);
@@ -10652,13 +10677,13 @@ function woodlandMonth(S, g) {
   else if (short && g.woodCell == null && g.fuelCell == null && rnd(S) < 0.35) {
     let best = null, bd = 300;
     for (let c = 0; c < S.forest.length; c++) {
-      if (S.forest[c] < FOREST.scrub || S.wood[c] < 2 || (S.groves && S.groves[c])) continue;
+      if (forestAvailable(S, c, true) < 2 || (S.groves && S.groves[c])) continue;
       const o = S.own && S.own[c]; if (!o || o === g.id || usable(S, c, g)) continue;
       const { x, y } = cellXY(c), d = Math.hypot(x - g.home.x, y - g.home.y); if (d < bd) { bd = d; best = c; }
     }
     if (best !== null) {
       const o = S._g.get(S.own[best]); W.trespass++;
-      const take = cutWood(S, g, best, 3, true); g.wood = (g.wood || 0) + take;
+      const take = cutWood(S, g, best, 3, true); g.fuel = (g.fuel || 0) + take;
       if (o && rnd(S) < 0.5) {
         W.trespassSeen++;
         const k = key(g.id, o.id); S.hostility[k] = clamp((S.hostility[k] || 0) + 0.05, 0, 1);
@@ -10748,7 +10773,8 @@ function clearFire(S, g, st, H, ev) {
     const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= N || j >= N || (!di && !dj)) continue;
     const c = j * N + i; if (S.forest[c] < FOREST.scrub || (Math.abs(di) + Math.abs(dj) > 2) || rnd(S) > 0.55) continue;
     if (S.groves && S.groves[c]) groveCut(S, g, c, ev);
-    forestLand(S, c, FOREST.stumps); if (S.ter[c] === 'f') S.ter = S.ter.slice(0, c) + 'g' + S.ter.slice(c + 1);
+    forestLand(S, c, FOREST.stumps); delete S.forestStools[c];
+    if (S.ter[c] === 'f') S.ter = S.ter.slice(0, c) + 'g' + S.ter.slice(c + 1);
     burnt.push(c);
   }
   S.navV++; W.fireCells += burnt.length;
@@ -12527,6 +12553,8 @@ function restore(str) {
   const S = JSON.parse(str); index(S);
   S.wind ||= newWind(S);
   if (!S.forest) forestInit(S);
+  S.forestStools ??= {};
+  S.forestBranches ??= initialBranches(S);
   S.deposits ??= geology(S);
   if (!Number.isInteger(S.minute) || S.minute < 0 || S.minute >= DAY_MINUTES) S.minute = 0;
   for (const g of S.groups) {
