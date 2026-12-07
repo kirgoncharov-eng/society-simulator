@@ -2266,7 +2266,9 @@ function wallSite(S, g) {
   const street = planOf(S, g).street;
   const core = g.houses.filter(h => !h.ruined && dist(h, g.home) < 50);
   if (g.granary && dist(g.granary, g.home) < 65) core.push(g.granary);
-  const buildings = g.houses.concat(g.builds.filter(b => pointBuilding(b) && b.state !== 'ruin'));
+  // what the wall keeps a step clear of: houses, their store-rooms, byres and brewhouses (Ф4), and the village's buildings
+  const buildings = g.houses.concat(g.houses.filter(h => !h.ruined).flatMap(h => yardLayout(h).out.map(o => ({ ...o, footprint: { width: o.width, depth: o.depth } }))),
+    g.builds.filter(b => pointBuilding(b) && b.state !== 'ruin'));
   let dry = null, taken = null, reached = null;
   // the ways in to every standing building, outbuilding and house of the village (a bridge: either bank)
   const parts = () => g.houses.filter(h => !h.ruined).flatMap(h => [[h.entrance || h], ...yardLayout(h).out.map(o => [o])])
