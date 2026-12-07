@@ -1,0 +1,713 @@
+/* ---------- Stage В1в: Stateful 3D Visual Actors, Building Obstacle Field & Living Wildlife ---------- */
+// Pure visual/presentation layer for 3D mode (never mutates engine state S or S.rng!).
+// Solves:
+//   1. Wall-clipping & standing inside solid buildings (exact rotated OBB + circular obstacle field)
+//   2. Jerky stepping & 180-deg yaw snaps (dt-independent exponential damping + shortest-angle yaw)
+//   3. Indoor sleep/shelter vs front-doorstep anchoring (h.entrance)
+//   4. Stateless jittering livestock & teleporting spooked deer (stateful steering agents: walk/graze/rest/alert/flee)
+
+const OBS_CELL = 40;
+const OBS_N = 25;
+
+function resetActors3D() {
+  if (!V3) return;
+  if (V3.actors) V3.actors.clear();
+  if (V3.kidActors) V3.kidActors.clear();
+  if (V3.herdActors) V3.herdActors.clear();
+  if (V3.deerActors) V3.deerActors.clear();
+  V3.obstacles = [];
+  V3.obsGrid = null;
+  if (V3.houseById) V3.houseById.clear();
+  V3.actorSeed = null;
+}
+
+function ensureActorStores3D(W0) {
+  if (!V3.actors) V3.actors = new Map();
+  if (!V3.kidActors) V3.kidActors = new Map();
+  if (!V3.herdActors) V3.herdActors = new Map();
+  if (!V3.deerActors) V3.deerActors = new Map();
+  if (!V3.houseById) V3.houseById = new Map();
+  if (V3.actorSeed !== W0.seed) {
+    V3.actors.clear();
+    V3.kidActors.clear();
+    V3.herdActors.clear();
+    V3.deerActors.clear();
+    V3.actorSeed = W0.seed;
+  }
+}
+
+function angleWrap3D(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+function lerpAngle3D(cur, target, alpha) {
+  return angleWrap3D(cur + angleWrap3D(target - cur) * alpha);
+}
+
+// Fast deterministic visual-only PRNG step (integer LCG — never touches S.rng!)
+function actorRand3D(st) {
+  st.s = (Math.imul(st.s, 1664525) + 1013904223) >>> 0;
+  return st.s / 4294967296;
+}
+
+/* ---------- 1. Exact Spatial Obstacle Grid (Houses OBB + Public Buildings + Wells) ---------- */
+function rebuildObstacles3D(W0) {
+  const list = [];
+  const grid = new Array(OBS_N * OBS_N);
+  const houseMap = new Map();
+
+  const insert = obs => {
+    const idx = list.length;
+    list.push(obs);
+    const rr = obs.boundR + 3.5;
+    const minI = Math.max(0, Math.min(OBS_N - 1, Math.floor((obs.x - rr) / OBS_CELL)));
+    const maxI = Math.max(0, Math.min(OBS_N - 1, Math.floor((obs.x + rr) / OBS_CELL)));
+    const minJ = Math.max(0, Math.min(OBS_N - 1, Math.floor((obs.z - rr) / OBS_CELL)));
+    const maxJ = Math.max(0, Math.min(OBS_N - 1, Math.floor((obs.z + rr) / OBS_CELL)));
+    for (let j = minJ; j <= maxJ; j++) {
+      for (let i = minI; i <= maxI; i++) {
+        const c = j * OBS_N + i;
+        if (!grid[c]) grid[c] = [idx];
+        else grid[c].push(idx);
+      }
+    }
+  };
+
+  for (const g of W0.groups || []) {
+    if (!g.home) continue;
+    for (const h of g.houses || []) {
+      if (h.ruined) continue;
+      const fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { width: 10, depth: 10 };
+      const ang = typeof houseAngle2D === 'function' ? houseAngle2D(h, g) : (h.angle || 0);
+      const hw = Math.max(3.2, fp.width * 0.46);
+      const hd = Math.max(3.2, fp.depth * 0.46);
+      const obs = {
+        key: `h:${g.id}:${h.id}`,
+        kind: 'house',
+        gid: g.id,
+        hid: h.id,
+        x: h.x,
+        z: h.y,
+        shape: 'obb',
+        hw,
+        hd,
+        ca: Math.cos(ang),
+        sa: Math.sin(ang),
+        ang,
+        boundR: Math.hypot(hw, hd),
+        entrance: h.entrance || h.frontage || null
+      };
+      insert(obs);
+      houseMap.set(`${g.id}:${h.id}`, obs);
+    }
+    for (const b of publicBuildsOf(g)) {
+      const st = typeof normalizeBuildState === 'function' ? normalizeBuildState(b) : (b.state || 'standing');
+      if (st === 'ruin' || st === 'burned' || b.kind === 'pier') continue;
+      const fp = typeof buildFootprint === 'function' ? buildFootprint(b) : { width: 10, depth: 10 };
+      const isRound = b.kind === 'well' || b.kind === 'mill' || b.kind === 'tower' || b.kind === 'kiln' || b.kind === 'furnace' || b.kind === 'shrine';
+      if (isRound) {
+        const r = b.kind === 'well' ? 4.6 : b.kind === 'mill' ? 5.8 : b.kind === 'tower' ? 4.6 : Math.max(3.6, Math.max(fp.width, fp.depth) * 0.46);
+        insert({
+          key: `b:${g.id}:${b.id || b.kind}:${Math.round(b.x)}:${Math.round(b.y)}`,
+          kind: b.kind,
+          gid: g.id,
+          x: b.x,
+          z: b.y,
+          shape: 'circle',
+          r,
+          boundR: r
+        });
+      } else {
+        const ang = b.angle || (g.plan ? Math.atan2(g.plan.uy || 0, g.plan.ux || 1) : 0);
+        const hw = Math.max(3.4, fp.width * 0.46);
+        const hd = Math.max(3.4, fp.depth * 0.46);
+        insert({
+          key: `b:${g.id}:${b.id || b.kind}:${Math.round(b.x)}:${Math.round(b.y)}`,
+          kind: b.kind,
+          gid: g.id,
+          x: b.x,
+          z: b.y,
+          shape: 'obb',
+          hw,
+          hd,
+          ca: Math.cos(ang),
+          sa: Math.sin(ang),
+          ang,
+          boundR: Math.hypot(hw, hd)
+        });
+      }
+    }
+  }
+  V3.obstacles = list;
+  V3.obsGrid = grid;
+  V3.houseById = houseMap;
+}
+
+function isInsideObs3D(x, z, obs, pad = 0) {
+  const dx = x - obs.x, dz = z - obs.z;
+  const maxR = obs.boundR + pad;
+  if (dx * dx + dz * dz > maxR * maxR) return false;
+  if (obs.shape === 'circle') {
+    const r = obs.r + pad;
+    return dx * dx + dz * dz < r * r;
+  }
+  const lx = dx * obs.ca + dz * obs.sa;
+  const lz = -dx * obs.sa + dz * obs.ca;
+  return Math.abs(lx) < obs.hw + pad && Math.abs(lz) < obs.hd + pad;
+}
+
+function isPointInsideBuilding3D(x, z, pad = 0.2) {
+  const grid = V3.obsGrid, list = V3.obstacles;
+  if (!grid || !list || !list.length) return false;
+  const ci = Math.max(0, Math.min(OBS_N - 1, Math.floor(x / OBS_CELL)));
+  const cj = Math.max(0, Math.min(OBS_N - 1, Math.floor(z / OBS_CELL)));
+  const bucket = grid[cj * OBS_N + ci];
+  if (!bucket) return false;
+  for (let k = 0; k < bucket.length; k++) {
+    if (isInsideObs3D(x, z, list[bucket[k]], pad)) return true;
+  }
+  return false;
+}
+
+function pushOutOfObstacles3D(x, z, pad = 1.35, ignoreKey = null, out = { x: 0, z: 0 }) {
+  out.x = x; out.z = z;
+  const grid = V3.obsGrid, list = V3.obstacles;
+  if (!grid || !list || !list.length) return false;
+  let pushed = false;
+  for (let pass = 0; pass < 3; pass++) {
+    const ci = Math.max(0, Math.min(OBS_N - 1, Math.floor(out.x / OBS_CELL)));
+    const cj = Math.max(0, Math.min(OBS_N - 1, Math.floor(out.z / OBS_CELL)));
+    const bucket = grid[cj * OBS_N + ci];
+    if (!bucket) break;
+    let moved = false;
+    for (let k = 0; k < bucket.length; k++) {
+      const obs = list[bucket[k]];
+      if (ignoreKey && obs.key === ignoreKey) continue;
+      const dx = out.x - obs.x, dz = out.z - obs.z;
+      const maxR = obs.boundR + pad;
+      if (dx * dx + dz * dz >= maxR * maxR) continue;
+      let nx = out.x, nz = out.z;
+      if (obs.shape === 'circle') {
+        const d = Math.hypot(dx, dz);
+        const minR = obs.r + pad;
+        if (d >= minR) continue;
+        const ux = d > 0.05 ? dx / d : 1;
+        const uz = d > 0.05 ? dz / d : 0;
+        nx = obs.x + ux * (minR + 0.12);
+        nz = obs.z + uz * (minR + 0.12);
+      } else {
+        const lx = dx * obs.ca + dz * obs.sa;
+        const lz = -dx * obs.sa + dz * obs.ca;
+        const ex = obs.hw + pad, ez = obs.hd + pad;
+        if (Math.abs(lx) >= ex || Math.abs(lz) >= ez) continue;
+        const penX = ex - Math.abs(lx);
+        const penZ = ez - Math.abs(lz);
+        let nlx = lx, nlz = lz;
+        if (penX < penZ) nlx = (lx >= 0 ? 1 : -1) * (ex + 0.12);
+        else nlz = (lz >= 0 ? 1 : -1) * (ez + 0.12);
+        nx = obs.x + nlx * obs.ca - nlz * obs.sa;
+        nz = obs.z + nlx * obs.sa + nlz * obs.ca;
+      }
+      if (gh(nx, nz) >= WATER_Y + 0.35) {
+        out.x = nx; out.z = nz;
+        pushed = true; moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  return pushed;
+}
+
+function houseDoorPoint3D(obs, salt, out) {
+  let ux, uz;
+  if (obs.entrance) {
+    const dx = obs.entrance.x - obs.x, dz = obs.entrance.y - obs.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 0.3) { ux = dx / d; uz = dz / d; }
+  }
+  if (ux === undefined) {
+    // Front facade is -Z in local house frame (matches yardBackDir + house.glb doorway)
+    ux = obs.sa;
+    uz = -obs.ca;
+  }
+  const px = -uz, pz = ux;
+  const spread = ((salt % 5) - 2) * 1.15;
+  const distOut = Math.max(obs.hd, obs.hw) + 1.85;
+  let tx = obs.x + ux * distOut + px * spread;
+  let tz = obs.z + uz * distOut + pz * spread;
+  if (gh(tx, tz) < WATER_Y + 0.4) {
+    tx = obs.x - ux * distOut + px * spread;
+    tz = obs.z - uz * distOut + pz * spread;
+  }
+  out.x = tx; out.z = tz;
+  out.yaw = Math.atan2(ux, uz);
+  return out;
+}
+
+/* ---------- 2. Stateful Villager & Child Visual Actors ---------- */
+const _tmpObs = { x: 0, z: 0 };
+const _tmpDoor = { x: 0, z: 0, yaw: 0 };
+
+function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
+  ensureActorStores3D(W0);
+  const g = a.group && W0._g.get(a.group);
+  const myHouse = (!aboard && g && a.house && V3.houseById) ? V3.houseById.get(`${g.id}:${a.house}`) : null;
+  const wk = W0.weather?.kind || 'clear';
+  const isNight = dayWatch && dailyNight > 0.34;
+
+  // Determine hidden (indoors) vs clean outdoor target
+  let hidden = !aboard && life.pose === 'inside';
+  let tx = rawX, tz = rawZ, preferYaw = null;
+
+  if (!hidden && !aboard) {
+    const atOwnHouse = myHouse && isInsideObs3D(tx, tz, myHouse, 0.75);
+    if (atOwnHouse) {
+      const restingHome = !plan || !life.doing || life.doing === 'home' || life.doing === 'sleep' || life.doing === 'meal' || life.pose === 'sit';
+      if (isNight || wk === 'storm' || (wk === 'rain' && restingHome)) {
+        hidden = true;
+      } else {
+        houseDoorPoint3D(myHouse, a.id, _tmpDoor);
+        tx = _tmpDoor.x; tz = _tmpDoor.z;
+        preferYaw = _tmpDoor.yaw;
+      }
+    }
+    if (!hidden && pushOutOfObstacles3D(tx, tz, 1.45, null, _tmpObs)) {
+      tx = _tmpObs.x; tz = _tmpObs.z;
+    }
+  }
+
+  let act = V3.actors.get(a.id);
+  const snapDist = effectiveMode === 'years' ? 40 : 185;
+  if (!act) {
+    act = {
+      x: tx, z: tz,
+      yaw: preferYaw !== null ? preferYaw : ((a.id * 1.7) % (Math.PI * 2)) - Math.PI,
+      phase: (a.id * 0.9) % (Math.PI * 2),
+      walkMix: 0,
+      hidden,
+      lastSeen: now
+    };
+    V3.actors.set(a.id, act);
+    return act;
+  }
+
+  act.lastSeen = now;
+  act.hidden = hidden;
+  if (hidden) {
+    // Keep actor synced near doorway while indoors so emerging later starts at the doorstep!
+    act.x = tx; act.z = tz;
+    act.walkMix = 0;
+    return act;
+  }
+
+  const dxT = tx - act.x, dzT = tz - act.z, distT = Math.hypot(dxT, dzT);
+  if (reduce || distT > snapDist) {
+    act.x = tx; act.z = tz;
+    act.walkMix = 0;
+    if (preferYaw !== null) act.yaw = preferYaw;
+    return act;
+  }
+
+  const prevX = act.x, prevZ = act.z;
+  const smoothRate = aboard ? 11.0 : (effectiveMode === 'scene' ? 7.5 : 10.0);
+  const alpha = 1 - Math.exp(-dt * smoothRate);
+  let moveX = dxT * alpha, moveZ = dzT * alpha;
+  const maxStep = (aboard ? 95 : (effectiveMode === 'scene' ? 45 : 75)) * dt;
+  const moveLen = Math.hypot(moveX, moveZ);
+  if (moveLen > maxStep && maxStep > 0.05) {
+    const sc = maxStep / moveLen;
+    moveX *= sc; moveZ *= sc;
+  }
+  act.x += moveX;
+  act.z += moveZ;
+
+  // Slide smoothly around solid building & well footprints during movement!
+  if (!aboard && pushOutOfObstacles3D(act.x, act.z, 1.45, null, _tmpObs)) {
+    act.x = _tmpObs.x; act.z = _tmpObs.z;
+  }
+
+  const stepDx = act.x - prevX, stepDz = act.z - prevZ;
+  const stepDist = Math.hypot(stepDx, stepDz);
+  const speed = stepDist / Math.max(0.004, dt);
+  const isMoving = !aboard && life.pose !== 'sit' && speed > 0.55;
+
+  if (stepDist > 0.025) {
+    const targetYaw = Math.atan2(stepDx, stepDz);
+    act.yaw = lerpAngle3D(act.yaw, targetYaw, 1 - Math.exp(-dt * 10.5));
+  } else if (preferYaw !== null) {
+    act.yaw = lerpAngle3D(act.yaw, preferYaw, 1 - Math.exp(-dt * 4.5));
+  }
+
+  const targetWalk = isMoving ? Math.min(1, speed / 3.5) : 0;
+  act.walkMix += (targetWalk - act.walkMix) * (1 - Math.exp(-dt * 12));
+  if (act.walkMix > 0.04) {
+    act.phase += Math.min(0.55, Math.max(0.08, speed * dt * 0.48));
+  }
+  return act;
+}
+
+function stepKidActor3D(W0, kd, idx, dt, now) {
+  ensureActorStores3D(W0);
+  const age = kd.kid.age || 0;
+  const seed = (kd.kid.born * 0.13 + (kd.kid.mother || 0) * 1.7 + idx * 2.1);
+  let tx = kd.x, tz = kd.y;
+  if (kd.pose === 'play') {
+    const ang = (reduce ? 0 : now * 0.0020) + seed;
+    const rad = age < 6 ? 1.0 : 1.5;
+    tx += Math.cos(ang) * rad;
+    tz += Math.sin(ang) * rad;
+  }
+  if (pushOutOfObstacles3D(tx, tz, 1.25, null, _tmpObs)) {
+    tx = _tmpObs.x; tz = _tmpObs.z;
+  }
+  let act = V3.kidActors.get(kd.key);
+  if (!act) {
+    act = { x: tx, z: tz, yaw: angleWrap3D(seed), phase: seed % 6.28, walkMix: 0, lastSeen: now };
+    V3.kidActors.set(kd.key, act);
+    return act;
+  }
+  act.lastSeen = now;
+  const dxT = tx - act.x, dzT = tz - act.z, distT = Math.hypot(dxT, dzT);
+  if (reduce || distT > 70) {
+    act.x = tx; act.z = tz; act.walkMix = 0;
+    return act;
+  }
+  const prevX = act.x, prevZ = act.z;
+  const alpha = 1 - Math.exp(-dt * 9.0);
+  act.x += dxT * alpha; act.z += dzT * alpha;
+  if (pushOutOfObstacles3D(act.x, act.z, 1.25, null, _tmpObs)) {
+    act.x = _tmpObs.x; act.z = _tmpObs.z;
+  }
+  const stepDx = act.x - prevX, stepDz = act.z - prevZ;
+  const stepDist = Math.hypot(stepDx, stepDz);
+  const speed = stepDist / Math.max(0.004, dt);
+  if (stepDist > 0.02) {
+    act.yaw = lerpAngle3D(act.yaw, Math.atan2(stepDx, stepDz), 1 - Math.exp(-dt * 10));
+  }
+  const moving = kd.pose !== 'sit' && (kd.pose === 'play' || speed > 0.5);
+  const targetWalk = moving ? Math.min(1, Math.max(kd.pose === 'play' ? 0.85 : 0, speed / 3.0)) : 0;
+  act.walkMix += (targetWalk - act.walkMix) * (1 - Math.exp(-dt * 11));
+  if (act.walkMix > 0.04) {
+    act.phase += Math.min(0.6, Math.max(0.1, (kd.pose === 'play' ? 5.8 : speed * 0.55) * dt));
+  }
+  return act;
+}
+
+/* ---------- 3. Stateful Living Farm Animals (walk / graze / rest / alert, zero teleports!) ---------- */
+function pickDryAnimalTarget3D(cx, cz, rad, st) {
+  for (let tries = 0; tries < 8; tries++) {
+    const a = actorRand3D(st) * Math.PI * 2;
+    const r = (0.2 + 0.8 * Math.sqrt(actorRand3D(st))) * rad;
+    const tx = Math.max(12, Math.min(988, cx + Math.cos(a) * r));
+    const tz = Math.max(12, Math.min(988, cz + Math.sin(a) * r));
+    const h = gh(tx, tz);
+    if (h < WATER_Y + 0.85) continue;
+    const sl = Math.hypot(gh(tx + 3, tz) - gh(tx - 3, tz), gh(tx, tz + 3) - gh(tx, tz - 3)) / 6;
+    if (sl > 0.42) continue;
+    if (isPointInsideBuilding3D(tx, tz, 1.8)) continue;
+    return [tx, tz];
+  }
+  if (pushOutOfObstacles3D(cx, cz, 2.0, null, _tmpObs)) return [_tmpObs.x, _tmpObs.z];
+  return [cx, cz];
+}
+
+function updateHerdsActors3D(W0, now, dt, season) {
+  if (!V3.goat) return;
+  ensureActorStores3D(W0);
+  const T = THREE;
+  const winter = season === 0, autumn = season === 3;
+  const nightRest = typeof dayWatch !== 'undefined' && dayWatch && typeof dailyNight !== 'undefined' && dailyNight > 0.35;
+
+  const colCow = [new T.Color(0xf6eee4), new T.Color(0xdcc2a8), new T.Color(0xc4a288), new T.Color(0xe8d8c4)];
+  const colSheep = [new T.Color(0xfbf8f0), new T.Color(0xefe9dc), new T.Color(0xe2dad0), new T.Color(0xf4efe2)];
+  const colPig = new T.Color(C.dark ? 0xc28a74 : 0xd99e86);
+  const colGoat = new T.Color(C.dark ? 0xc8c0ae : 0xded7c6);
+
+  const hasCow = !!V3.cow, hasSheep = !!V3.sheep;
+  const glbAnim = typeof GLB3D !== 'undefined' && !!GLB3D.livestock?.animal;
+  let ci = 0, si = 0, gi = 0;
+
+  for (const g of W0.groups) {
+    if (!g.home) continue;
+    const lv = typeof SIM.livestockView === 'function' ? SIM.livestockView(W0, g) : null;
+    const animals = lv ? lv.animals : { goat: g.goats || 0, sheep: 0, cow: 0, pig: 0 };
+    const pasture = lv ? lv.pasture : g.pasture;
+    const pigRange = lv ? lv.pigRange : g.pigRange;
+    const huddle = winter || nightRest;
+
+    const specs = [
+      { kind: 'cow', kIdx: 1, n: animals.cow || 0, cap: 8, at: huddle ? g.home : pasture, ox: -8, oz: -5, sc: 1.05, spd: 2.3 },
+      { kind: 'sheep', kIdx: 2, n: animals.sheep || 0, cap: 12, at: huddle ? g.home : pasture, ox: 8, oz: -4, sc: 0.96, spd: 2.9 },
+      { kind: 'goat', kIdx: 3, n: animals.goat || 0, cap: 10, at: huddle ? g.home : pasture, ox: 0, oz: 7, sc: 0.92, spd: 3.2 },
+      { kind: 'pig', kIdx: 4, n: animals.pig || 0, cap: 8, at: autumn && pigRange && !nightRest ? pigRange : (huddle ? g.home : pasture || g.home), ox: 0, oz: 0, sc: 0.86, spd: 2.7 }
+    ];
+
+    for (const sp of specs) {
+      if (sp.n < 0.5 || !sp.at) continue;
+      const k = Math.min(sp.cap, Math.max(1, Math.ceil(sp.n / (sp.kind === 'cow' ? 1.5 : 2.2))));
+      const cx = sp.at.x + (huddle ? sp.ox * 1.35 : sp.ox), cz = sp.at.y + (huddle ? sp.oz * 1.35 : sp.oz);
+      const radMax = huddle ? 15 : 18;
+
+      for (let i = 0; i < k; i++) {
+        const key = `${g.id}:${sp.kind}:${i}`;
+        const sid = (g.id * 97 + sp.kIdx * 31 + i * 17) & 1023;
+        let act = V3.herdActors.get(key);
+        if (!act) {
+          const st = { s: ((g.id * 73856093) ^ (sp.kIdx * 19349663) ^ ((i + 1) * 83492791)) >>> 0 };
+          const [ix, iz] = pickDryAnimalTarget3D(cx, cz, radMax, st);
+          const initRoll = actorRand3D(st);
+          const initState = nightRest ? 'rest' : initRoll < 0.55 ? 'graze' : initRoll < 0.78 ? 'rest' : 'walk';
+          const [tx, tz] = initState === 'walk' ? pickDryAnimalTarget3D(cx, cz, radMax, st) : [ix, iz];
+          act = {
+            x: ix, z: iz, tx, tz,
+            yaw: actorRand3D(st) * Math.PI * 2 - Math.PI,
+            state: initState,
+            timer: 2.5 + actorRand3D(st) * 6.5,
+            stride: actorRand3D(st) * 6.28,
+            pitch: initState === 'graze' ? 0.25 : 0,
+            restMix: initState === 'rest' ? 1 : 0,
+            st, lastSeen: now
+          };
+          V3.herdActors.set(key, act);
+        }
+        act.lastSeen = now;
+
+        // If herd anchor shifted (season/night transition), walk there smoothly if near, else relocate cleanly
+        const distAnchor = Math.hypot(act.x - cx, act.z - cz);
+        if (distAnchor > radMax + 58) {
+          const [nx, nz] = pickDryAnimalTarget3D(cx, cz, radMax, act.st);
+          act.x = nx; act.z = nz; act.tx = nx; act.tz = nz;
+        } else if (distAnchor > radMax + 6 && act.state !== 'walk') {
+          const [nx, nz] = pickDryAnimalTarget3D(cx, cz, radMax * 0.8, act.st);
+          act.tx = nx; act.tz = nz; act.state = 'walk'; act.timer = 6.0;
+        }
+
+        if (!reduce && dt > 0) {
+          act.timer -= dt;
+          if (nightRest && act.state !== 'rest' && distAnchor <= radMax + 6) {
+            act.state = 'rest'; act.timer = 8.0;
+          } else if (act.timer <= 0) {
+            const roll = actorRand3D(act.st);
+            if (nightRest) {
+              act.state = 'rest'; act.timer = 6 + actorRand3D(act.st) * 6;
+            } else if (roll < 0.44) {
+              act.state = 'graze'; act.timer = 4.5 + actorRand3D(act.st) * 5.5;
+            } else if (roll < 0.78) {
+              const [nx, nz] = pickDryAnimalTarget3D(cx, cz, radMax, act.st);
+              act.tx = nx; act.tz = nz;
+              act.state = 'walk'; act.timer = 4.0 + actorRand3D(act.st) * 5.0;
+            } else if (roll < 0.90) {
+              act.state = 'rest'; act.timer = 5.5 + actorRand3D(act.st) * 6.5;
+            } else {
+              act.state = 'alert'; act.timer = 2.0 + actorRand3D(act.st) * 2.5;
+            }
+          }
+
+          if (act.state === 'walk') {
+            const dx = act.tx - act.x, dz = act.tz - act.z, d = Math.hypot(dx, dz);
+            if (d < 0.75) {
+              act.state = 'graze'; act.timer = 4.0 + actorRand3D(act.st) * 4.5;
+            } else {
+              const step = Math.min(d, sp.spd * dt);
+              const nx = act.x + (dx / d) * step, nz = act.z + (dz / d) * step;
+              if (gh(nx, nz) >= WATER_Y + 0.70) {
+                act.x = nx; act.z = nz;
+              } else {
+                const [altX, altZ] = pickDryAnimalTarget3D(cx, cz, radMax * 0.75, act.st);
+                act.tx = altX; act.tz = altZ;
+              }
+              if (pushOutOfObstacles3D(act.x, act.z, 1.65, null, _tmpObs)) {
+                act.x = _tmpObs.x; act.z = _tmpObs.z;
+              }
+              act.yaw = lerpAngle3D(act.yaw, Math.atan2(dx, dz), 1 - Math.exp(-dt * 4.5));
+              act.stride += dt * (sp.kind === 'cow' ? 5.0 : 6.4);
+            }
+          } else if (act.state === 'alert') {
+            act.yaw = angleWrap3D(act.yaw + Math.sin(now * 0.0014 + sid) * 0.35 * dt);
+          }
+
+          const targetPitch = act.state === 'graze' ? (0.25 + Math.sin(now * 0.0042 + sid) * 0.045) : 0;
+          const targetRest = act.state === 'rest' ? 1 : 0;
+          act.pitch += (targetPitch - act.pitch) * (1 - Math.exp(-dt * 5.0));
+          act.restMix += (targetRest - act.restMix) * (1 - Math.exp(-dt * 4.0));
+        }
+
+        const gy = Math.max(WATER_Y + 0.65, gh(act.x, act.z));
+        const moving = !reduce && act.state === 'walk';
+        const yOff = (moving ? Math.abs(Math.sin(act.stride)) * 0.13 : 0) - act.restMix * 0.17;
+        const roll = moving ? Math.sin(act.stride) * 0.045 : 0;
+        const syMult = 1 - act.restMix * 0.30;
+        const szVar = 0.92 + (sid % 5) * 0.04;
+        const s = sp.sc * szVar;
+
+        if (sp.kind === 'cow' && hasCow && ci < 240) {
+          setInst3(V3.cow, ci, act.x, gy + yOff, act.z, s, s * syMult, s, act.yaw, act.pitch, roll);
+          V3.cow.setColorAt(ci++, colCow[sid % colCow.length]);
+        } else if (sp.kind === 'sheep' && hasSheep && si < 300) {
+          setInst3(V3.sheep, si, act.x, gy + yOff, act.z, s, s * syMult, s, act.yaw, act.pitch, roll);
+          V3.sheep.setColorAt(si++, colSheep[sid % colSheep.length]);
+        } else if (gi < 400) {
+          const sx = sp.kind === 'cow' ? 1.45 : sp.kind === 'pig' ? 0.90 : 0.92;
+          const sy = (sp.kind === 'cow' ? 1.35 : sp.kind === 'pig' ? 0.72 : 0.92) * syMult;
+          const sz = sp.kind === 'cow' ? 1.52 : sp.kind === 'pig' ? 1.06 : 0.92;
+          const col = sp.kind === 'cow' ? colCow[0] : sp.kind === 'sheep' ? colSheep[0] : sp.kind === 'pig' ? colPig : colGoat;
+          setInst3(V3.goat, gi, act.x, gy + (glbAnim ? yOff : 1.4 * sy), act.z, sx * szVar, sy * szVar, sz * szVar, act.yaw, act.pitch, roll);
+          V3.goat.setColorAt(gi++, col);
+        }
+      }
+    }
+  }
+  if (hasCow) {
+    V3.cow.count = ci; V3.cow.visible = ci > 0;
+    if (ci > 0) { V3.cow.instanceMatrix.needsUpdate = true; if (V3.cow.instanceColor) V3.cow.instanceColor.needsUpdate = true; }
+  }
+  if (hasSheep) {
+    V3.sheep.count = si; V3.sheep.visible = si > 0;
+    if (si > 0) { V3.sheep.instanceMatrix.needsUpdate = true; if (V3.sheep.instanceColor) V3.sheep.instanceColor.needsUpdate = true; }
+  }
+  V3.goat.count = gi; V3.goat.visible = gi > 0;
+  if (gi > 0) { V3.goat.instanceMatrix.needsUpdate = true; if (V3.goat.instanceColor) V3.goat.instanceColor.needsUpdate = true; }
+}
+
+/* ---------- 4. Stateful Wild Forest Deer (smooth fleeing into forest cover, ZERO oscillation!) ---------- */
+function updateDeerActors3D(W0, now, dt, lod) {
+  ensureActorStores3D(W0);
+  let dr = 0;
+  if (lod < 1) return 0;
+
+  const deerCol = [new THREE.Color(0xf6eee4), new THREE.Color(0xdcc6ae), new THREE.Color(0xe8d6c0)];
+  for (const nd of W0.nodes || []) {
+    if (nd.kind === 'fish') continue;
+    const nn = nd.amt / nd.cap > 0.65 ? 3 : nd.amt / nd.cap > 0.3 ? 2 : 1;
+    for (let i = 0; i < nn && dr < 90; i++) {
+      const key = `${nd.id}:${i}`;
+      const sid = (nd.id * 43 + i * 19) & 1023;
+      let act = V3.deerActors.get(key);
+      if (!act) {
+        const st = { s: ((nd.id * 2654435761) ^ ((i + 1) * 1597334677)) >>> 0 };
+        const [ix, iz] = pickDryAnimalTarget3D(nd.x, nd.y, 24, st);
+        const initState = actorRand3D(st) < 0.60 ? 'graze' : 'alert';
+        act = {
+          x: ix, z: iz, tx: ix, tz: iz,
+          yaw: actorRand3D(st) * Math.PI * 2 - Math.PI,
+          state: initState,
+          timer: 2.5 + actorRand3D(st) * 5.0,
+          stride: actorRand3D(st) * 6.28,
+          pitch: initState === 'graze' ? 0.27 : 0,
+          fleeCD: 0,
+          st, lastSeen: now
+        };
+        V3.deerActors.set(key, act);
+      }
+      act.lastSeen = now;
+
+      if (!reduce && dt > 0) {
+        act.timer -= dt;
+        act.fleeCD = Math.max(0, act.fleeCD - dt);
+
+        // Check if any villager approaches close — trigger smooth velocity-based fleeing!
+        if (act.state !== 'flee' && act.fleeCD <= 0) {
+          for (let k = 0; k < W0.agents.length && k < 160; k += 2) {
+            const ag = W0.agents[k];
+            const aPos = V3.actors.get(ag.id) || D.get(ag.id);
+            if (!aPos) continue;
+            const ax = aPos.x, az = aPos.z !== undefined ? aPos.z : aPos.y;
+            const ddx = act.x - ax, ddz = act.z - az, dd = Math.hypot(ddx, ddz);
+            if (dd < 20 && dd > 0.3) {
+              const ux = ddx / dd, uz = ddz / dd;
+              const fleeDist = 26 + actorRand3D(act.st) * 12;
+              let fx = Math.max(15, Math.min(985, act.x + ux * fleeDist));
+              let fz = Math.max(15, Math.min(985, act.z + uz * fleeDist));
+              if (gh(fx, fz) < WATER_Y + 0.9 || isPointInsideBuilding3D(fx, fz, 2.0)) {
+                [fx, fz] = pickDryAnimalTarget3D(nd.x, nd.y, 30, act.st);
+              }
+              act.tx = fx; act.tz = fz;
+              act.state = 'flee';
+              act.timer = 3.2 + actorRand3D(act.st) * 1.4;
+              act.fleeCD = 5.5;
+              break;
+            }
+          }
+        }
+
+        if (act.timer <= 0) {
+          const distHome = Math.hypot(act.x - nd.x, act.z - nd.y);
+          if (act.state === 'flee') {
+            act.state = 'alert'; act.timer = 2.5 + actorRand3D(act.st) * 2.5;
+          } else if (distHome > 34) {
+            const [nx, nz] = pickDryAnimalTarget3D(nd.x, nd.y, 20, act.st);
+            act.tx = nx; act.tz = nz; act.state = 'walk'; act.timer = 5.5;
+          } else {
+            const roll = actorRand3D(act.st);
+            if (roll < 0.48) {
+              act.state = 'graze'; act.timer = 4.0 + actorRand3D(act.st) * 5.0;
+            } else if (roll < 0.80) {
+              const [nx, nz] = pickDryAnimalTarget3D(nd.x, nd.y, 26, act.st);
+              act.tx = nx; act.tz = nz; act.state = 'walk'; act.timer = 4.0 + actorRand3D(act.st) * 4.5;
+            } else {
+              act.state = 'alert'; act.timer = 2.2 + actorRand3D(act.st) * 2.6;
+            }
+          }
+        }
+
+        if (act.state === 'walk' || act.state === 'flee') {
+          const dx = act.tx - act.x, dz = act.tz - act.z, d = Math.hypot(dx, dz);
+          if (d < 1.0) {
+            act.state = act.state === 'flee' ? 'alert' : 'graze';
+            act.timer = 2.8 + actorRand3D(act.st) * 3.5;
+          } else {
+            const spd = act.state === 'flee' ? 10.5 : 3.4;
+            const step = Math.min(d, spd * dt);
+            const nx = act.x + (dx / d) * step, nz = act.z + (dz / d) * step;
+            if (gh(nx, nz) >= WATER_Y + 0.75) {
+              act.x = nx; act.z = nz;
+            } else {
+              const [altX, altZ] = pickDryAnimalTarget3D(nd.x, nd.y, 24, act.st);
+              act.tx = altX; act.tz = altZ;
+            }
+            if (pushOutOfObstacles3D(act.x, act.z, 1.8, null, _tmpObs)) {
+              act.x = _tmpObs.x; act.z = _tmpObs.z;
+            }
+            act.yaw = lerpAngle3D(act.yaw, Math.atan2(dx, dz), 1 - Math.exp(-dt * (act.state === 'flee' ? 9.0 : 5.0)));
+            act.stride += dt * (act.state === 'flee' ? 11.5 : 6.5);
+          }
+        } else if (act.state === 'alert') {
+          act.yaw = angleWrap3D(act.yaw + Math.sin(now * 0.0015 + sid) * 0.42 * dt);
+        }
+
+        const targetPitch = act.state === 'graze' ? (0.28 + Math.sin(now * 0.0045 + sid) * 0.045) : 0;
+        act.pitch += (targetPitch - act.pitch) * (1 - Math.exp(-dt * 5.5));
+      }
+
+      const y = Math.max(WATER_Y + 0.75, gh(act.x, act.z));
+      const fleeing = !reduce && act.state === 'flee';
+      const moving = fleeing || (!reduce && act.state === 'walk');
+      const yOff = moving ? Math.abs(Math.sin(act.stride)) * (fleeing ? 0.42 : 0.17) : 0;
+      const roll = moving ? Math.sin(act.stride) * (fleeing ? 0.08 : 0.05) : 0;
+      const sc = (i === 0 ? 1.05 : 0.86) + (sid % 4) * 0.04;
+
+      if (V3.deerGLB) {
+        setInst3(V3.deer, dr, act.x, y + yOff, act.z, sc, sc, sc, act.yaw, act.pitch, roll);
+        if (V3.deer.instanceColor) V3.deer.setColorAt(dr, deerCol[sid % deerCol.length]);
+      } else {
+        setInst(V3.deer, dr, act.x, y + 3.2, act.z, 1, act.yaw);
+        if (V3.deerH) setInst(V3.deerH, dr, act.x + Math.sin(act.yaw) * 3.8, y + 5.7, act.z + Math.cos(act.yaw) * 3.8, 1, act.yaw);
+      }
+      dr++;
+    }
+  }
+  return dr;
+}
+
+function pruneActors3D(now) {
+  if (!V3._lastPrune) V3._lastPrune = now;
+  if (now - V3._lastPrune < 3000) return;
+  V3._lastPrune = now;
+  const cutoff = now - 3500;
+  for (const map of [V3.actors, V3.kidActors, V3.herdActors, V3.deerActors]) {
+    if (!map) continue;
+    for (const [k, v] of map) if (v.lastSeen < cutoff) map.delete(k);
+  }
+}

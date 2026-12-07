@@ -233,9 +233,16 @@ function appendPersonLabels3D(W0, w, h, placed3D, out, hit3D) {
   const v = new THREE.Vector3();
   const selA = sel && W0._a.get(sel);
 
+  const posOf = id => {
+    const act = V3.actors && V3.actors.get(id);
+    if (act) return { x: act.x, y: act.z, hidden: act.hidden };
+    const d = D.get(id);
+    return d ? { x: d.x, y: d.y, hidden: false } : null;
+  };
+
   // 1. Followed / selected person label ALWAYS visible (priority over everything)
   if (selA) {
-    const d = D.get(selA.id) || selA;
+    const d = posOf(selA.id) || selA;
     const y = Math.max(-0.5, gh(d.x, d.y)) + 11.5;
     v.set(d.x, y, d.y).project(V3.cam);
     if (v.z <= 1 && Math.abs(v.x) <= 1.0 && Math.abs(v.y) <= 1.0) {
@@ -252,7 +259,7 @@ function appendPersonLabels3D(W0, w, h, placed3D, out, hit3D) {
   const cands = [];
   for (const a of W0.agents) {
     if (a.id === sel) continue;
-    const d = D.get(a.id); if (!d) continue;
+    const d = posOf(a.id); if (!d || d.hidden) continue;
     const dist2 = (d.x - tg.x) * (d.x - tg.x) + (d.y - tg.z) * (d.y - tg.z);
     if (dist2 > 110 * 110) continue;
     cands.push({ a, d, dist2 });
