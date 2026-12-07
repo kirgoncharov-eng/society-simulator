@@ -1,12 +1,19 @@
 const MODE_DAY_MS = { scene: 600000, days: 1000, years: 30000 / 360, centuries: 1500 / 360 };
-const WALK_LIMIT_PX = 18;
 const dayClock = $('dayClock'), nightShade = $('nightShade');
 const campfires = new Map(), markedFlashes = new Set();
 const clockNow = () => S.tick * SIM.DAY_MINUTES + S.minute;
 let viewMode = 'years', effectiveMode = viewMode, clockCredit = 0;
-let routineWorld, routineTick, projection, dailyRoutes = new Map(), dailyKidKeys = [];
+let routineWorld, routineTick, routineSeed = null, dailyRoutesTick = -1, projection, dailyRoutes = new Map(), dailyKidKeys = [];
 let dailyNight = 0, dayWatch = false, directed, ignoredDirection, followVillage = null;
 let chronicle, flashFloor = 0;
+
+function hasExactDailyView() { return routineWorld === S && routineTick === S.tick && !!projection; }
+function hasDailyView() {
+  if (hasExactDailyView()) return true;
+  // Double-buffered visual plans: keep yesterday's plans alive across the 1-3 frame worker forecast gap
+  // so villagers, kids, and boats NEVER flicker or teleport on day boundaries!
+  return dailyRoutes.size > 0 && routineSeed === S?.seed && Math.abs((S?.tick ?? -99) - dailyRoutesTick) <= 2;
+}
 
 function clockTime(minute) {
   return String(Math.floor(minute / 60)).padStart(2, '0') + ':' + String(minute % 60).padStart(2, '0');
@@ -20,20 +27,22 @@ function eventDate(event) {
 
 function visibleEvents() {
   const time = clockNow();
-  const today = projection?.events || [];
+  const exactProj = hasExactDailyView() ? projection : null;
+  const today = exactProj?.events || [];
   const shown = today.filter(e => SIM.eventTime(e) <= time);
   if (chronicle?.world === S && chronicle.tick === S.tick && chronicle.id === S.evId &&
-      chronicle.projection === projection && chronicle.shown === shown.length) return chronicle.events;
+      chronicle.projection === exactProj && chronicle.shown === shown.length) return chronicle.events;
   const events = new Map();
   for (const e of S.events) if (SIM.eventTime(e) <= time) events.set(e.id, e);
   for (const e of shown) events.set(e.id, e);
   const ordered = [...events.values()].sort((a, b) => SIM.eventTime(b) - SIM.eventTime(a) || b.id - a.id);
-  chronicle = { world: S, tick: S.tick, id: S.evId, projection, shown: shown.length, events: ordered };
+  chronicle = { world: S, tick: S.tick, id: S.evId, projection: exactProj, shown: shown.length, events: ordered };
   return ordered;
 }
 
 function visibleEvent(id) {
-  const event = SIM.eventById(S, id) || projection?.events.find(e => e.id === id);
+  const exactProj = hasExactDailyView() ? projection : null;
+  const event = SIM.eventById(S, id) || exactProj?.events.find(e => e.id === id);
   return event && SIM.eventTime(event) <= clockNow() ? event : null;
 }
 
@@ -55,6 +64,8 @@ function addFlashes(entries, now) {
 
 function resetPlayback() {
   routineWorld = undefined;
+  routineSeed = null;
+  dailyRoutesTick = -1;
   projection = chronicle = directed = ignoredDirection = null;
   dailyRoutes = new Map();
   dailyKidKeys = [];
@@ -62,6 +73,7 @@ function resetPlayback() {
   markedFlashes.clear();
   flashFloor = clockNow();
   clockCredit = 0;
+  if (typeof resetActors3D === 'function') resetActors3D();
 }
 
 function watchTarget() {
@@ -73,7 +85,12 @@ function watchTarget() {
 
 function followedPlace() {
   if (!follow) return null;
-  return S._g.get(followVillage)?.home || D.get(sel);
+  if (followVillage != null) return S._g.get(followVillage)?.home || null;
+  if (V3.on && V3.actors) {
+    const act = V3.actors.get(sel);
+    if (act) return { x: act.x, y: act.z };
+  }
+  return D.get(sel);
 }
 
 function considerDirection(event) {
@@ -125,21 +142,28 @@ function syncMode() {
 }
 
 function requestDailyView() {
-  routineWorld = S;
-  routineTick = S.tick;
-  projection = null;
-  dailyRoutes = new Map();
-  dailyKidKeys = [];
-  campfires.clear();
   const opening = S, tick = S.tick;
+  routineWorld = opening;
+  routineTick = tick;
+  projection = null;
+  // Clear stale plans only when switching islands or jumping far across days;
+  // keep previous day's plans buffered across consecutive day transitions!
+  if (routineSeed !== opening.seed || Math.abs(tick - dailyRoutesTick) > 2) {
+    dailyRoutes = new Map();
+    dailyKidKeys = [];
+    campfires.clear();
+  }
   mainRunner.forecast(result => {
     if (opening !== S || tick !== S.tick || !result) {
       if (routineWorld === opening && routineTick === tick) routineWorld = null;
       return;
     }
     projection = result;
+    routineSeed = opening.seed;
+    dailyRoutesTick = tick;
     dailyRoutes = result.plans;
     dailyKidKeys = result.kidKeys || [];
+    campfires.clear();
     for (const a of S.agents) {
       const plan = dailyRoutes.get(a.id);
       if (plan && !plan.home && plan.leave !== null && a.group) campfires.set(a.group, plan.origin);
@@ -148,8 +172,6 @@ function requestDailyView() {
     card();
   });
 }
-
-function hasDailyView() { return routineWorld === S && routineTick === S.tick && !!projection; }
 
 function advanceViewClock(dt) {
   syncMode();
@@ -161,7 +183,7 @@ function advanceViewClock(dt) {
   if (target <= time) return;
   const targetDay = Math.floor(target / SIM.DAY_MINUTES);
   if (targetDay === S.tick) {
-    if (!hasDailyView()) return;
+    if (!hasExactDailyView()) return;
     S.minute = target % SIM.DAY_MINUTES;
     clockCredit = Math.max(0, clockCredit - (target - time));
     syncMode();
@@ -179,7 +201,10 @@ function advanceViewClock(dt) {
     clockCredit = Math.max(0, clockCredit - (clockNow() - time));
     considerDirection(result?.event);
     addFlashes(result?.flashes || [], performance.now());
-    if (S.tick !== startDay) dayAdvanced(true);
+    if (S.tick !== startDay) {
+      dayAdvanced(true);
+      if (!mainRunner.busy && (dayWatch || effectiveMode === 'days')) requestDailyView();
+    }
   }, { watch: directed ? null : watchTarget() });
 }
 
@@ -244,17 +269,25 @@ function drawAgentPosition(a, plan, p) {
   const activeVisit = hasVisits && plan.visits.some(v => S.minute > v.go && S.minute < v.end);
   const travelling = plan.kind === 'caravan' || plan.kind === 'war' || plan.kind === 'relocation' || plan.kind === 'escape';
   const fishTrip = plan.kind === 'riverFish' || plan.kind === 'seaFish';
-  const leg = S.minute >= (plan.leave ?? Infinity) ? plan.finish - plan.leave : plan.arrive - plan.depart;
-  const pixelsPerSecond = plan.distance * routePixels(a) * (SIM.DAY_MINUTES * 1000 / MODE_DAY_MS[effectiveMode]) / Math.max(1, leg);
-  if ((dayWatch || effectiveMode === 'days') && hasVisits && (activeVisit || !plan.route)) {
-    SIM.routinePosition(plan, S.minute, p);
-  } else if ((dayWatch || effectiveMode === 'days' && (travelling || fishTrip)) && (plan.route || plan.sea) && (fishTrip || pixelsPerSecond <= WALK_LIMIT_PX)) {
-    SIM.routinePosition(plan, S.minute, p);
+  // Camera-independent smooth routing (zero zoom-triggered teleports!)
+  if (dayWatch) {
+    if (plan.route || plan.sea || hasVisits) SIM.routinePosition(plan, S.minute, p);
+    else {
+      const at = (S.minute < plan.arrive || (plan.leave !== null && S.minute >= plan.finish)) ? plan.origin : plan.destination;
+      p.x = at.x; p.y = at.y;
+    }
+  } else if (effectiveMode === 'days') {
+    if (hasVisits && (activeVisit || !plan.route)) {
+      SIM.routinePosition(plan, S.minute, p);
+    } else if (plan.route || plan.sea) {
+      SIM.routinePosition(plan, S.minute, p);
+    } else {
+      const at = plan.destination || plan.origin || a;
+      p.x = at.x; p.y = at.y;
+    }
   } else {
-    const at = dayWatch && (S.minute < plan.arrive || (plan.leave !== null && S.minute >= plan.finish))
-      ? plan.origin : plan.destination;
-    p.x = at.x;
-    p.y = at.y;
+    const at = plan.destination || a;
+    p.x = at.x; p.y = at.y;
   }
 }
 
@@ -271,10 +304,11 @@ function updateDailyView(now) {
   nightShade.hidden = dailyNight <= 0;
   nightShade.style.opacity = dailyNight * 0.48;
   if (D.size > S.agents.length) for (const id of D.keys()) if (!S._a.has(id)) D.delete(id);
+  const useDaily = (dayWatch || effectiveMode === 'days') && hasDailyView();
   for (const a of S.agents) {
     let p = D.get(a.id);
     if (!p) { p = { x: a.x, y: a.y }; D.set(a.id, p); }
-    const plan = (dayWatch || effectiveMode === 'days') && hasDailyView() && dailyRoutes.get(a.id);
+    const plan = useDaily && dailyRoutes.get(a.id);
     if (effectiveMode === 'years') {
       const village = S._g.get(a.group), house = a.house && village?.houses.find(h => h.id === a.house && !h.ruined);
       const here = house || village?.home || a;
@@ -282,7 +316,7 @@ function updateDailyView(now) {
     } else drawAgentPosition(a, plan, p);
   }
   addFlashes(S.flashes, now);
-  if (projection) addFlashes(projection.flashes, now);
+  if (hasExactDailyView() && projection) addFlashes(projection.flashes, now);
   if (visibleEvents()[0]?.id !== lastEvt) updateChronicle();
 }
 

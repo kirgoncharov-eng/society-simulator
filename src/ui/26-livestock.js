@@ -144,7 +144,11 @@ function animalWanderU(tSec, period, offset) {
   return n + u * u * (3 - 2 * u);
 }
 
-function updateHerds3D(W0, now, season) {
+function updateHerds3D(W0, now, season, dt = 0.016) {
+  if (typeof updateHerdsActors3D === 'function') {
+    updateHerdsActors3D(W0, now, dt, season);
+    return;
+  }
   if (!V3.goat) return;
   const T = THREE;
   const winter = season === 0, autumn = season === 3;
