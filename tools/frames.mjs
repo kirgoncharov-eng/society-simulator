@@ -4,8 +4,9 @@
 // Usage: node tools/frames.mjs [islands=12] [year=80] [--offset=N] [--save=DIR]; FRAMES_SEED=N for one island
 //   --save=DIR  writes the chosen moment as a saved world DIR/frame-<seed>.json for the page (see docs/FRAMES.md)
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { runIslands } from './islands.mjs';
 
 const require = createRequire(import.meta.url);
@@ -126,7 +127,7 @@ export function runIsland(i) {
 }
 function pos(g, kind) { const b = nearest(g, kind); return b ? { x: Math.round(b.x), y: Math.round(b.y) } : null; }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const rows = [];
   await runIslands(import.meta.url, runIsland, ONLY ? 1 : ISLANDS, YEAR, r => {
     rows.push(r);
