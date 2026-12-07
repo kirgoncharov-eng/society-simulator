@@ -68,6 +68,7 @@ function shorePlan(S, g, landing) {
 }
 
 function villageLayout(S, g) {
+  if (townable(g)) return townLayout(S, g); // Ж4: the elder's streets and lots
   const plan = planOf(S, g), type = g.planType || 'street', since = g.planSince || 0;
   const previous = g.geometry;
   const priorLane = previous?.type === type && previous.since === since && previous.phase;
@@ -139,6 +140,7 @@ function radialPlots(g, layout) {
 
 function plotCandidates(S, g) {
   if (!g?.home) return [];
+  if (townable(g)) return townCandidates(S, g).filter(p => localPlanPath(S, g, p.entrance, p.frontage)); // Ж4
   const layout = villageLayout(S, g), sites = [];
   if (layout.type === 'street') {
     for (let i = 0; i < 32; i++) { const site = plotPos(g, i); if (site) sites.push(site); }
@@ -165,8 +167,9 @@ function plotCandidates(S, g) {
 }
 
 function planGeometry(S, g) {
-  if (!g?.geometry) return null;
-  const { type, since, common, row, paths } = g.geometry;
+  const geo = g?.town && g.town.o.x === g.home?.x && g.town.o.y === g.home?.y ? (g.geometry?.town === g.town.v && g.geometry.type === (g.planType || 'street') ? g.geometry : townGeometry(g)) : g?.geometry; // Ж4
+  if (!geo) return null;
+  const { type, since, common, row, paths } = geo;
   const approaches = [];
   for (const h of livingHouses(g)) {
     if (!h.entrance || !h.frontage) continue;

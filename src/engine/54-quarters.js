@@ -32,7 +32,10 @@ function planScores(S, g) {
   return sc;
 }
 function bestPlan(sc, g) {
-  let best = null; for (const k of Object.keys(PLAN_KIND)) { const v = sc[k][0] + hash01(g.id * 7 + k.length) * 0.05; if (!best || v > best[1]) best = [k, v]; }
+  let best = null; for (const k of Object.keys(PLAN_KIND)) {
+    if (k === 'hamlets' && g.town) continue; // Ж4: a village laid out in streets does not break up into farmsteads
+    const v = sc[k][0] + hash01(g.id * 7 + k.length) * 0.05; if (!best || v > best[1]) best = [k, v];
+  }
   return best;
 }
 // the first plan at founding; later the village changes its plan only for a real and lasting reason (three years)
@@ -103,5 +106,5 @@ function plotChoice(S, g, q, depth) {
 // for the observer
 function planView(S, g) {
   if (!g || !g.planType) return null;
-  return { type: g.planType, word: PLAN_KIND[g.planType].word, how: PLAN_KIND[g.planType].how, why: g.planWhy, since: g.planSince, next: g.planNext ? g.planNext.k : null };
+  return { type: g.planType, word: PLAN_KIND[g.planType].word, how: PLAN_KIND[g.planType].how, why: g.planWhy, since: g.planSince, next: g.planNext ? g.planNext.k : null, town: townView(S, g) };
 }

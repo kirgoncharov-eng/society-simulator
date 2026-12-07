@@ -9,7 +9,7 @@
 const COPPICE_GROW = 0.45, COPPICE_CUT = 30, COPPICE_MAX = 40, ORCHARD_BEARS = 8, ORCHARD_LIFE = 50, HEDGE_GROWN = 7;
 function plantStats(S) { return S.stats.plant || (S.stats.plant = { coppiceCells: 0, coppiceCuts: 0, coppiceFuel: 0, orchards: 0, orchardHarvest: 0, orchardsCut: 0, orchardsOld: 0, hedges: 0, hedgeFuel: 0, trees: 0 }); }
 const plotXY = c => ({ x: (c % N) * CS + 10, y: Math.floor(c / N) * CS + 10 });
-function freePlantCell(S, g, c) { return !S.occ[c] && !(S.own && S.own[c] && S.own[c] !== g.id) && !(S.groves && S.groves[c]); }
+function freePlantCell(S, g, c) { return !S.occ[c] && !(S.own && S.own[c] && S.own[c] !== g.id) && !(S.groves && S.groves[c]) && !townKeepsOut(S, cellCenter(c)); } // Ж4
 // once a year: what each village plants
 function plantingsYear(S, g) {
   if (!g.home || g.dead) return;

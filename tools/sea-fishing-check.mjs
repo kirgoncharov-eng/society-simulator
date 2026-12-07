@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const SIM = createRequire(import.meta.url)('../dist/sim.cjs');
 const S = SIM.newWorld(12919, {});
-const gid = 69, day = 221; // m69: a pier and two boats with crews on the same day
+const gid = 47, day = 249; // m70: a pier and two boats with crews on the same day
 const voyages = d => [...new Map([...d.plans.values()].filter(p => p.sea?.village === gid)
   .map(p => [p.sea.boat, p.sea])).values()];
 const cell = p => Math.floor(p.y / 20) * 50 + Math.floor(p.x / 20);
