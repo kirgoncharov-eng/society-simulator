@@ -215,3 +215,13 @@ function dryApproaches(S, wall = null) {
     return !!points && points.slice(1).every((point, i) => visitLine(points[i], point, CS, N, dry));
   };
 }
+
+// Placements in a day's construction search share a dry copy and its path caches.
+const siteApproaches = new WeakMap();
+function siteApproach(S) {
+  const prior = siteApproaches.get(S);
+  if (prior?.tick === S.tick && prior.nav === S.navV && prior.wall === S.wallV) return prior.dry;
+  const dry = dryApproaches(S);
+  siteApproaches.set(S, { tick: S.tick, nav: S.navV, wall: S.wallV, dry });
+  return dry;
+}

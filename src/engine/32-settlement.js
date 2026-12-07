@@ -13,7 +13,14 @@ function settle(S, g) {
     const r = best; S.ruins = S.ruins.filter(x => x !== r);
     g.home = { x: r.x, y: r.y }; g.cx = r.x; g.cy = r.y;
     g.houses = r.houses.slice(0, 16).map(h => ({ ...h, ruined: true }));
-    for (const f of r.fields) { const c = cellAt(f.x, f.y); if (S.occ[c] || (S.own && S.own[c])) continue; S.occ[c] = g.id; g.fields.push({ x: f.x, y: f.y, c, fert: S.ter[c] === 'r' ? 0.9 : 0.55 }); }
+    for (const f of r.fields) {
+      const c = cellAt(f.x, f.y);
+      if (S.occ[c] || (S.own && S.own[c])) continue;
+      const strip = f.strip || fieldStrip(S, c, f, planAngle(g.home, f));
+      if (!fieldFits(S, g, f, strip)) continue;
+      S.occ[c] = g.id;
+      g.fields.push({ x: f.x, y: f.y, c, fert: S.ter[c] === 'r' ? 0.9 : 0.55, angle: strip.angle, strip });
+    }
     if (r.plan) g.plan = Object.assign({}, r.plan);
     if (r.fortifications?.length) {
       for (const wall of r.fortifications) g.builds.push(buildingRecord(g, 'palisade', { ...wall, owner: { type: 'community', id: g.id } }, wall.built));
@@ -57,15 +64,34 @@ function houseSpot(S, g) {
   }
   return placeBy(S, g, 'house');
 }
-// A strip is worked for years. It needs an approach that survives the spring flood.
-function fieldAccess(S, homeCell, plotCell) {
-  if (!S.river) {
-    const land = comps(S);
-    return !!land[homeCell] && land[homeCell] === land[plotCell];
-  }
-  const path = getPath(S, homeCell, plotCell);
-  return path && path.every(c => S.ter[c] !== 'w' || S.bridge[c]);
+// The furrows follow the contour across the fall line. On flat land they follow the village plan.
+function fieldStrip(S, c, p, direction, yard, plan) {
+  const i = c % N, j = Math.floor(c / N), h = S.relief;
+  const dx = h[j * N + Math.min(N - 1, i + 1)] - h[j * N + Math.max(0, i - 1)];
+  const dy = h[Math.min(N - 1, j + 1) * N + i] - h[Math.max(0, j - 1) * N + i];
+  const contour = Math.atan2(dy, dx) + Math.PI / 2;
+  const slope = clamp((Math.hypot(dx, dy) - 5) / 24, 0, 1);
+  // A furrow has an axis, so opposite compass directions are equivalent.
+  const turn = Math.atan2(Math.sin(2 * (contour - direction)), Math.cos(2 * (contour - direction))) / 2;
+  const angle = direction + turn * slope, ux = Math.cos(angle), uy = Math.sin(angle);
+  const seed = (S.seed + c * 131) | 0;
+  const width = 7 + 3 * hash01(seed), length = 19 + 4 * hash01(seed + 17);
+  const scale = Math.min(1, (CS - 2) / Math.max(length * Math.abs(ux) + width * Math.abs(uy),
+    length * Math.abs(uy) + width * Math.abs(ux)));
+  const taper = 0.44 + 0.46 * hash01(seed + 51), skew = hash01(seed + 83) - 0.5;
+  const sides = [[-0.5, -0.46], [0.04, -0.5], [0.5, skew * 0.3 - taper * 0.34],
+    [0.44 + skew * 0.1, skew * 0.3 + taper * 0.48], [-0.13, 0.48], [-0.48, 0.42]];
+  const points = sides.map(([a, b]) => ({ x: p.x + scale * (a * length * ux - b * width * uy),
+    y: p.y + scale * (a * length * uy + b * width * ux) }));
+  return { angle, width: width * scale, length: length * scale, points,
+    ...(yard === undefined ? {} : { yard }), ...(plan ? { plan } : {}) };
 }
+
+function fieldFits(S, g, p, strip) {
+  return fpClear(S, [fieldContour(p, strip, FP_GAP)], { taken: fpTakenCached(S) })
+    && siteApproach(S)(g.home, p);
+}
+
 function fieldSpot(S, g) {
   const layout = villageLayout(S, g);
   const hc = cellAt(g.home.x, g.home.y), ci = hc % N, cj = Math.floor(hc / N);
@@ -79,9 +105,6 @@ function fieldSpot(S, g) {
     if (d > 186 || !streetClear(g, p, 10)) continue;
     const strip = fieldPlan(g, layout, p);
     if (!strip) continue;
-    if (g.houses.some(h => Math.abs(h.x - x) < 16 && Math.abs(h.y - y) < 16)
-      || g.builds.some(p => pointBuilding(p) && p.state !== 'ruin' && dist(p, { x, y }) < 17)) continue;
-    if (g.fortifications?.some(w => w.segments.some(({ a, b }) => distanceToSegment({ x, y }, a, b) < 10))) continue;
     const sx = Math.cos(strip.angle), sy = Math.sin(strip.angle);
     let adj = 0;
     for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -89,7 +112,9 @@ function fieldSpot(S, g) {
       adj += 0.12 + 0.45 * Math.abs(ox * sx + oy * sy);
     }
     const fert = t === 'r' ? 1 : 0.6, v = fert * 2 - d / 110 + adj + strip.fit - (S.road[c] ? 1 : 0);
-    if (v > bv && fieldAccess(S, hc, c)) { bv = v; best = { kind: 'field', x, y, c, fert, prog: 0, need: 40, strip: { angle: strip.angle, width: 7, length: 17, yard: strip.yard, plan: layout.type } }; }
+    if (v <= bv) continue;
+    const shape = fieldStrip(S, c, p, strip.angle, strip.yard, layout.type);
+    if (fieldFits(S, g, p, shape)) { bv = v; best = { kind: 'field', x, y, c, fert, prog: 0, need: 40, strip: shape }; }
   }
   if (best) { forestLand(S, best.c, FOREST.open); S.occ[best.c] = g.id; if (S.own) S.own[best.c] = g.id; best.owner = g.land === 'private' ? g.leader : null; }
   return best;
@@ -179,7 +204,7 @@ function finishSite(S, g) {
     addBuilding(S, g, st);
     const first = !S.firstGranary; S.firstGranary = true;
     log(S, 'tech', first ? `Первый амбар в мире: «${g.name}» учится хранить урожай` : `«${g.name}» строит амбар`, st.x, st.y, g.hue, { why: `Без амбара запасы гниют: полтора процента в месяц. В амбаре — в пять раз медленнее, и урожай доживает до весны. В «${g.name}» скопилось ${Math.round(g.treasury)} еды.`, gs: [g.id] });
-  } else g.fields.push({ x: st.x, y: st.y, c: st.c, fert: st.fert, ...(st.strip ? { strip: st.strip } : {}) });
+  } else g.fields.push({ x: st.x, y: st.y, c: st.c, fert: st.fert, ...(st.strip ? { angle: st.strip.angle, strip: st.strip } : {}) });
 }
 function nearestHill(S, p, g) {
   let best = null, bd = 1e9;
