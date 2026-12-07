@@ -789,17 +789,35 @@ if (gRDet > 0.005) {
   if (hasGLB && GLB3D.reeds?.reeds) V3.reeds = mk(GLB3D.reeds.reeds, lam(0xffffff, { vertexColors: true }, 0.92), 950, false, true);
   if (hasGLB && GLB3D.bird?.bird) V3.birds = mk(GLB3D.bird.bird, lam(0xffffff, { vertexColors: true }, 0.86), 32, false, false);
 
-  // Package 0 + Stage B2/B3: Unified Building Model Kit (shared PBR bump materials + embedded CC0 GLB pools)
+  // Package 0 + Stage B2/B3/C2: Unified Building Model Kit (shared PBR bump materials + snow shader + embedded CC0 GLB pools)
   const roofXGeo = gableRoofGeo(T, false, 0.08, 0.12);
   const roofZGeo = gableRoofGeo(T, true, 0.12, 0.06);
   V3.kit = createBuildKit3D(T, V3.scene, V3.wallTex, V3.roofTex, roofXGeo, roofZGeo, isMob3);
   V3.brewSmokes = [];
+  if (V3.kit.applySnowShader) {
+    V3.kit.applySnowShader(V3.trees.material, 0.74);
+    V3.kit.applySnowShader(V3.bushes.material, 0.62);
+  }
+  // Warm reusable village hearth PointLights for cozy dusk/night glow (+0 draw calls!)
+  V3.nightLights = [];
+  if (!isMob3) {
+    for (let i = 0; i < 2; i++) {
+      const pl = new T.PointLight(0xffa43c, 0, 155, 1.45);
+      pl.visible = false;
+      V3.scene.add(pl);
+      V3.nightLights.push(pl);
+    }
+  }
 
   // Villagers & children (villager.glb — multi-color medieval tunic, belt, boots, hair cap & warm face, 0 extra draw calls)
   const vilBodyG = (hasGLB && GLB3D.villager?.body) || new T.CylinderGeometry(1.05, 1.65, 5.6, 7);
   const vilHeadG = (hasGLB && GLB3D.villager?.head) || new T.SphereGeometry(1.45, 8, 6);
   V3.bodies = mk(vilBodyG, lam(0xffffff, { vertexColors: hasVC(vilBodyG) }, 0.88), 1600, true, false);
   V3.heads = mk(vilHeadG, lam(0xffffff, { vertexColors: hasVC(vilHeadG) }, 0.84), 1600, true, false);
+  // Stage C2: Distinct role silhouettes (warrior shield+spear, leader/priest/merchant cloaks, helmets & winter caps)
+  if (hasGLB && GLB3D.props?.warriorGear) V3.wGear = mk(GLB3D.props.warriorGear, lam(0xffffff, { vertexColors: true }, 0.82), 400, true, false);
+  if (hasGLB && GLB3D.props?.roleCloak) V3.cloaks = mk(GLB3D.props.roleCloak, lam(0xffffff, { vertexColors: true }, 0.90), 260, true, false);
+  if (hasGLB && GLB3D.props?.headgear) V3.hats = mk(GLB3D.props.headgear, lam(0xffffff, { vertexColors: true }, 0.84), 900, true, false);
   V3.frustum = new T.Frustum(); V3.projMat = new T.Matrix4(); V3.pt = new T.Vector3(); V3.lod = 1;
   V3.selRing = new T.Mesh(
     new T.RingGeometry(2.3, 3.4, 28).rotateX(-Math.PI / 2),
@@ -812,17 +830,26 @@ if (gRDet > 0.005) {
   V3.bondArcKey = '';
   V3.scene.add(V3.bondArcs);
 
-  V3.carts = mk(new T.BoxGeometry(7, 4, 10), lam(0x8a5a2b), 80, true, false);
+  const cartG = (hasGLB && GLB3D.cart?.cart) || new T.BoxGeometry(7, 4, 10);
+  V3.cartGLB = !!(hasGLB && GLB3D.cart?.cart);
+  V3.carts = mk(cartG, lam(V3.cartGLB ? 0xffffff : 0x8a5a2b, { vertexColors: hasVC(cartG) }, 0.88), 80, true, false);
   V3.flags = mk(new T.ConeGeometry(4, 10, 3), lam(0xffffff), 20, true, false);
   V3.poles = mk(new T.CylinderGeometry(0.6, 0.6, 30, 4), lam(0x2a2a2a), 20, true, false);
 
-  // Realistic modest carried loads (back sacks, shoulder firewood, chest stones, hand pails — no giant floating spheres!)
-  const logG = new T.CylinderGeometry(1, 1, 8, 6); logG.rotateZ(Math.PI / 2);
-  V3.cargoW = mk(logG, lam(0x7c532c), 600);
-  V3.cargoS = mk(new T.DodecahedronGeometry(0.92, 0), lam(0x8d887e), 600);
-  V3.cargoF = mk(new T.DodecahedronGeometry(0.95, 1), lam(0xc6ae80), 600);
-  V3.bridges = mk(new T.BoxGeometry(24, 2.2, 11), lam(0x8a653e, { map: V3.wallTex }), 80, true, true);
-  V3.rails = mk(new T.BoxGeometry(24, 2.2, 0.7), lam(0x664628), 160, true, false);
+  // Sculpted carried loads (tied firewood bundle, burlap grain sack, hewn stone block, wooden pail)
+  const logG = (hasGLB && GLB3D.props?.bundleWood) || (() => { const g0 = new T.CylinderGeometry(1, 1, 8, 6); g0.rotateZ(Math.PI / 2); return g0; })();
+  const stoneG = (hasGLB && GLB3D.props?.stoneBlock) || new T.DodecahedronGeometry(0.92, 0);
+  const sackG = (hasGLB && GLB3D.props?.grainSack) || new T.DodecahedronGeometry(0.95, 1);
+  V3.propsGLB = !!(hasGLB && GLB3D.props?.grainSack);
+  V3.cargoW = mk(logG, lam(V3.propsGLB ? 0xffffff : 0x7c532c, { vertexColors: hasVC(logG) }, 0.90), 600);
+  V3.cargoS = mk(stoneG, lam(V3.propsGLB ? 0xffffff : 0x8d887e, { vertexColors: hasVC(stoneG) }, 0.86), 600);
+  V3.cargoF = mk(sackG, lam(V3.propsGLB ? 0xffffff : 0xc6ae80, { vertexColors: hasVC(sackG) }, 0.92), 600);
+  const bridgeG = (hasGLB && GLB3D.bridge?.bridge) || new T.BoxGeometry(24, 2.2, 11);
+  V3.bridgeGLB = !!(hasGLB && GLB3D.bridge?.bridge);
+  const bridgeMat = lam(V3.bridgeGLB ? 0xffffff : 0x8a653e, V3.bridgeGLB ? { vertexColors: hasVC(bridgeG) } : { map: V3.wallTex }, 0.88);
+  if (V3.kit.applySnowShader) V3.kit.applySnowShader(bridgeMat, 0.78);
+  V3.bridges = mk(bridgeG, bridgeMat, 80, true, true);
+  V3.rails = V3.bridgeGLB ? null : mk(new T.BoxGeometry(24, 2.2, 0.7), lam(0x664628), 160, true, false);
   const wheatG = (hasGLB && (GLB3D.wheat?.stalks || GLB3D.wheat?.sheaf)) || wheatGeo(T);
   V3.crops = mk(wheatG, lam(0xffffff, { vertexColors: hasVC(wheatG) }, 0.94), 4800, false, true);
   // Soft billboarded chimney smoke wisps (1 draw call, replaces opaque ping-pong spheres)
@@ -875,7 +902,7 @@ if (gRDet > 0.005) {
   V3.scene.add(V3.rainLines);
 
   V3.dummy = new T.Object3D(); V3.col = new T.Color();
-  for (const m of [V3.trees, V3.trunks, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.flags, V3.crops, V3.goat, V3.cow, V3.sheep, V3.deer, V3.flora, V3.reeds, V3.birds, V3.hull, V3.sail]) {
+  for (const m of [V3.trees, V3.trunks, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.cloaks, V3.hats, V3.flags, V3.crops, V3.goat, V3.cow, V3.sheep, V3.deer, V3.flora, V3.reeds, V3.birds, V3.hull, V3.sail]) {
     if (m) m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
   }
   V3.atmoKey = '';
@@ -1586,7 +1613,7 @@ function rebuildStatic(W0, now) {
   }
 
   const lod = V3.lod ?? 2;
-  const nightGlow = dayWatch && dailyNight > 0.25;
+  const nightGlow = dayWatch && dailyNight > 0.16;
   const hayBucket = (season === 2 || season === 3) ? Math.floor(W0.tick / 15) : 0;
   const wreck = firstWreck(W0);
   const objSig = `${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}`;
@@ -1627,6 +1654,23 @@ function rebuildStatic(W0, now) {
     for (const bd of publicBuildsOf(g)) {
       if (bd.state !== 'ruin' && (bd.kind === 'castle' || bd.kind === 'tower')) hasBannerAnchor = true;
       renderBuilding3D(kit, bd, g, W0, { fill, roofC, bannerCol, hasCrafter, nightGlow, lod });
+      // Warm night lantern / window glow on taverns, inns, temples & castles (+0 draw calls!)
+      if (nightGlow && lod >= 1 && bd.state !== 'ruin' && bd.state !== 'burned') {
+        if (bd.kind === 'tavern' || bd.kind === 'inn' || bd.kind === 'hostel' || bd.kind === 'castle' || bd.kind === 'temple') {
+          const by0 = gh(bd.x, bd.y);
+          kit.pools.glowBox.add(bd.x, by0 + (bd.kind === 'castle' ? 7.2 : 3.4), bd.y + 4.8, 1.8, 1.3, 0.4);
+          kit.pools.glowBox.add(bd.x + 4.6, by0 + (bd.kind === 'castle' ? 7.2 : 3.4), bd.y, 0.4, 1.3, 1.8);
+        }
+      }
+    }
+    // Warm village evening hearth / bonfire near village square at dusk & night (+0 draw calls!)
+    if (nightGlow && lod >= 1 && g.members.length >= 2) {
+      const fx = g.home.x - 4.2, fz = g.home.y + 3.6, fy = gh(fx, fz);
+      if (fy >= WATER_Y + 0.6 && (!isPointInsideBuilding3D || !isPointInsideBuilding3D(fx, fz, 1.2))) {
+        kit.pools.stoneBox.add(fx, fy + 0.25, fz, 2.5, 0.5, 2.5, 0.4, P.stone);
+        kit.pools.glowBox.add(fx, fy + 0.95, fz, 1.35, 1.15, 1.35, 0.6);
+        kit.smokes.push([fx, fy + 1.8, fz, 0.68]);
+      }
     }
     // Village banner pole near village green/center when there is no hall/castle/tower carrying the pennant
     if (!hasBannerAnchor && g.houses.length > 0 && lod >= 1) {
@@ -1678,14 +1722,18 @@ function rebuildStatic(W0, now) {
   for (const { a, b: b0 } of bridgeSpans(W0)) {
     if (bi >= 80) break;
     const len = (b0.x - a.x) / 24, x = (a.x + b0.x) / 2, z = a.y;
-    const y = Math.max(gh(a.x, z), gh(b0.x, z), 0) + 1.5;
+    const y = V3.bridgeGLB
+      ? Math.max(gh(a.x, z), gh(b0.x, z), WATER_Y + 0.6)
+      : (Math.max(gh(a.x, z), gh(b0.x, z), 0) + 1.5);
     V3.bridges.setMatrixAt(bi++, V3.dummy.matrix.compose(V3.dummy.position.set(x, y, z), V3.dummy.quaternion.identity(), V3.dummy.scale.set(len, 1, 1)));
-    if (ri < 158) for (const dz of [-5, 5]) V3.rails.setMatrixAt(ri++, V3.dummy.matrix.compose(V3.dummy.position.set(x, y + 2.2, z + dz), V3.dummy.quaternion.identity(), V3.dummy.scale.set(len, 1, 1)));
+    if (V3.rails && ri < 158) for (const dz of [-5, 5]) V3.rails.setMatrixAt(ri++, V3.dummy.matrix.compose(V3.dummy.position.set(x, y + 2.2, z + dz), V3.dummy.quaternion.identity(), V3.dummy.scale.set(len, 1, 1)));
   }
   V3.bridges.count = bi; V3.bridges.visible = bi > 0;
-  V3.rails.count = ri; V3.rails.visible = ri > 0;
   if (bi > 0) V3.bridges.instanceMatrix.needsUpdate = true;
-  if (ri > 0) V3.rails.instanceMatrix.needsUpdate = true;
+  if (V3.rails) {
+    V3.rails.count = ri; V3.rails.visible = ri > 0;
+    if (ri > 0) V3.rails.instanceMatrix.needsUpdate = true;
+  }
   V3.crops.count = cr; V3.crops.visible = cr > 0;
   if (cr > 0) { V3.crops.instanceMatrix.needsUpdate = true; V3.crops.instanceColor.needsUpdate = true; }
 
@@ -1836,8 +1884,42 @@ function updateAtmosphere3D(W0, now) {
     su.uSunGlow.value = (rain ? 0.12 : 0.55) * (1 - night * 0.9);
   }
 
-  // Update animated water shader & soft drifting cloud shadow uniforms
+  // Update animated water shader, seasonal roof/foliage snow cover & warm night village lights
   if (V3.cloudUniform) V3.cloudUniform.value = reduce ? 4.2 : now * 0.001;
+  if (V3.kit?.snowUniform) {
+    const doy = W0.tick % 360;
+    let snowK = winter ? 1.0 : 0.0;
+    if (season === 1 && doy < 120) snowK = Math.max(0, 0.38 * (1 - (doy - 90) / 30));
+    else if (season === 3 && doy > 340 && frost) snowK = 0.28;
+    V3.kit.snowUniform.value = snowK;
+  }
+  if (V3.kit?.mats?.glow) {
+    const flicker = reduce ? 1 : (0.94 + Math.sin(now * 0.0065) * 0.06);
+    V3.kit.mats.glow.color.setRGB(1.0 * flicker, 0.72 * flicker, 0.30 * flicker);
+  }
+  if (V3.nightLights && V3.nightLights.length) {
+    const nlOn = night > 0.14;
+    if (!nlOn) {
+      for (const pl of V3.nightLights) { pl.visible = false; pl.intensity = 0; }
+    } else {
+      const nearV = (W0.groups || [])
+        .filter(g => g.home && g.members.length >= 2)
+        .map(g => ({ g, d2: (g.home.x - tg.x) ** 2 + (g.home.y - tg.z) ** 2 }))
+        .sort((a, b) => a.d2 - b.d2);
+      const flick = reduce ? 1 : (0.92 + Math.sin(now * 0.0073) * 0.08);
+      for (let i = 0; i < V3.nightLights.length; i++) {
+        const pl = V3.nightLights[i], pick = nearV[i];
+        if (pick) {
+          const hx = pick.g.home.x - 4.2, hz = pick.g.home.y + 3.6;
+          pl.position.set(hx, gh(hx, hz) + 14, hz);
+          pl.intensity = night * 420 * flick;
+          pl.visible = true;
+        } else {
+          pl.visible = false; pl.intensity = 0;
+        }
+      }
+    }
+  }
   if (V3.waterMat?.uniforms) {
     const wu = V3.waterMat.uniforms;
     wu.uTime.value = reduce ? 1.5 : now * 0.001;
@@ -1934,10 +2016,17 @@ function render3D(now) {
 
   const maxB = V3.bodies ? V3.bodies.instanceMatrix.count : 1600;
   const n = effectiveMode === 'centuries' ? 0 : Math.min(maxB, W0.agents.length); V3.ids = [];
-  let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, selFound = false;
+  let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, wg = 0, cl = 0, ht = 0, selFound = false;
   const useFrustum = lod >= 1;
   const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
   const useDaily3 = (dayWatch || effectiveMode === 'days') && hasDailyView();
+  const winterNow = SIM.seasonOf(W0.tick, W0.climate) === 0;
+  const colSteelHelm = new THREE.Color(0xa6b0bc);
+  const colLeaderCloak = new THREE.Color(0x9e322e);
+  const colLeaderHat = new THREE.Color(0x7c3e2c);
+  const colPriestCloak = new THREE.Color(0xe6dfd0);
+  const colMerchantCloak = new THREE.Color(0x3a6e4c);
+  const colWinterHats = [new THREE.Color(0x6c543c), new THREE.Color(0x52463c), new THREE.Color(0x8a6c4c), new THREE.Color(0x4a5a4e), new THREE.Color(0x7c4a3e)];
 
   for (let i = 0; i < n && vi < maxB; i++) {
     const a = W0.agents[i], d = D.get(a.id); if (!d) continue;
@@ -2008,20 +2097,50 @@ function render3D(now) {
     }
     V3.ids[vi] = a.id;
     vi++;
-    if (a.car && c < 80) { setInst(V3.carts, c++, px3 + 6, y + 3, pz3, 1, yaw); }
     const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    // Stage C2: Distinct role silhouettes (warriors/guards with round shield & spear, leader/priest/merchant cloaks, helmets & winter fur caps!)
+    const isWar = !!(a.war || a.job === 'guard');
+    const isLeader = a.role === 'leader';
+    const isPriest = a.job === 'pray';
+    const isMerchant = !!(a.car || a.job === 'trade');
+    if (lod >= 1 && !seated && !aboard) {
+      if (isWar && V3.wGear && wg < 400) {
+        setInst3(V3.wGear, wg++, px3, y + bob, pz3, s, s, s, yaw, 0, sway);
+      }
+      if ((isLeader || isPriest || isMerchant) && V3.cloaks && cl < 260) {
+        setInst3(V3.cloaks, cl, px3, y + bob, pz3, s, s, s, yaw, 0, sway * 0.8);
+        const clCol = isLeader ? colLeaderCloak : isPriest ? colPriestCloak : colMerchantCloak;
+        V3.cloaks.setColorAt(cl++, clCol);
+      }
+    }
+    if (lod >= 1 && V3.hats && ht < 900 && (isWar || isLeader || isPriest || winterNow)) {
+      const headY = seated ? y + (glbVil ? 4.30 : 4.85) * s : y + (glbVil ? 6.15 : 6.9) * s + bob * 1.04;
+      setInst3(V3.hats, ht, px3, headY, pz3, s, s, s, yaw, seated ? 0.04 : 0, seated ? 0 : sway * 0.5);
+      const hCol = isWar ? colSteelHelm : isLeader ? colLeaderHat : isPriest ? colPriestCloak : colWinterHats[a.id % colWinterHats.length];
+      V3.hats.setColorAt(ht++, hCol);
+    }
+    if (a.car && c < 80) {
+      if (V3.cartGLB) {
+        const cx3 = px3 - fx * 4.4, cz3 = pz3 - fz * 4.4;
+        setInst3(V3.carts, c++, cx3, gh(cx3, cz3), cz3, 0.88, 0.88, 0.88, yaw, 0, 0);
+      } else {
+        setInst(V3.carts, c++, px3 + 6, y + 3, pz3, 1, yaw);
+      }
+    }
     if (lod >= 1 && ((a.job === 'water' && a.wc) || life.doing === 'water') && bk < 200) {
       setInst(V3.bucket, bk++, px3 + rx * 1.35 * s, y + 2.1 * s + bob, pz3 + rz * 1.35 * s, s * 1.05);
     }
     if (lod >= 1 && !seated) {
       const cargo = a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null;
       if (cargo === 'wood' && cw < 600) {
-        setInst3(V3.cargoW, cw++, px3 + rx * 0.95 * s, y + 4.3 * s + bob, pz3 + rz * 0.95 * s, 0.55 * s, 0.48 * s, 0.48 * s, yaw + 1.45, 0, 0.16);
+        if (V3.propsGLB) setInst3(V3.cargoW, cw++, px3 + rx * 1.05 * s, y + 4.45 * s + bob, pz3 + rz * 1.05 * s, 0.92 * s, 0.92 * s, 0.92 * s, yaw + 1.48, 0, 0.14);
+        else setInst3(V3.cargoW, cw++, px3 + rx * 0.95 * s, y + 4.3 * s + bob, pz3 + rz * 0.95 * s, 0.55 * s, 0.48 * s, 0.48 * s, yaw + 1.45, 0, 0.16);
       } else if (cargo === 'stone' && cs < 600) {
-        setInst3(V3.cargoS, cs++, px3 + fx * 1.2 * s, y + 3.4 * s + bob, pz3 + fz * 1.2 * s, 1.05 * s, 0.80 * s, 0.95 * s, yaw);
+        setInst3(V3.cargoS, cs++, px3 + fx * 1.25 * s, y + 3.45 * s + bob, pz3 + fz * 1.25 * s, 1.08 * s, 0.86 * s, 0.98 * s, yaw);
       } else if (cargo && cf < 600) {
-        // Burlap grain sack carried on the shoulder (like concept-3d-village.jpg!)
-        setInst3(V3.cargoF, cf++, px3 - fx * 1.15 * s, y + 4.1 * s + bob, pz3 - fz * 1.15 * s, 1.05 * s, 1.38 * s, 0.88 * s, yaw, 0.18, 0);
+        // Sculpted tied burlap grain sack carried on the shoulder (like concept-3d-village.jpg!)
+        if (V3.propsGLB) setInst3(V3.cargoF, cf++, px3 - fx * 1.15 * s, y + 4.15 * s + bob, pz3 - fz * 1.15 * s, 1.05 * s, 1.08 * s, 1.02 * s, yaw, 0.18, 0);
+        else setInst3(V3.cargoF, cf++, px3 - fx * 1.15 * s, y + 4.1 * s + bob, pz3 - fz * 1.15 * s, 1.05 * s, 1.38 * s, 0.88 * s, yaw, 0.18, 0);
       }
     }
   }
@@ -2152,10 +2271,10 @@ function render3D(now) {
     };
     for (const g of W0.groups) {
       if (!g.home) continue;
-      if (winter) for (const hh of g.houses.slice(0, lod === 0 ? 3 : 6)) {
+      if (winter) for (const hh of g.houses.slice(0, lod === 0 ? 4 : 12)) {
         if (hh.ruined || hh.kind === 'hut') continue;
         const kh = hh.kind === 'hall' ? 19.2 : 12.2;
-        emitWisp(hh.x, gh(hh.x, hh.y) + kh, hh.y, hh.kind === 'hall' ? 0.95 : 0.72, hh.x * 0.013, 22, lod === 0 ? 3 : 5);
+        emitWisp(hh.x, gh(hh.x, hh.y) + kh, hh.y, hh.kind === 'hall' ? 0.95 : 0.76, hh.x * 0.013, 24, lod === 0 ? 3 : 5);
       }
     }
     for (const [x, y, z, k] of V3.brewSmokes || []) {
@@ -2208,7 +2327,7 @@ function render3D(now) {
   if (effectiveMode !== 'centuries' && typeof appendRiverFishing3D === 'function') {
     [bodyCount, cw] = appendRiverFishing3D(W0, now, bodyCount, cw);
   }
-  for (const [m, k] of [[V3.bucket, bk], [V3.cargoW, cw], [V3.cargoS, cs], [V3.cargoF, cf], [V3.deer, dr], [V3.deerH, dr]]) {
+  for (const [m, k] of [[V3.bucket, bk], [V3.cargoW, cw], [V3.cargoS, cs], [V3.cargoF, cf], [V3.wGear, wg], [V3.cloaks, cl], [V3.hats, ht], [V3.deer, dr], [V3.deerH, dr]]) {
     if (!m) continue;
     const cnt = Math.min(k, m.instanceMatrix.count); m.count = cnt; m.visible = cnt > 0;
     if (cnt > 0) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }

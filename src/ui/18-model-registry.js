@@ -324,28 +324,55 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo, isMob 
   const wornTex = srgb(makeWornTex(T));
   const craftTex = srgb(makeCraftTex(T)), craftBump = mkBump(craftTex);
 
+  const snowUniform = { value: 0 };
+  const applySnowShader = (mat, cap = 0.88) => {
+    if (isMob || !mat) return mat;
+    mat.onBeforeCompile = shader => {
+      shader.uniforms.uSnow = snowUniform;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vSnowWPos;\nvarying float vSnowUp;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+vec4 snowWP = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+snowWP = instanceMatrix * snowWP;
+#endif
+vSnowWPos = (modelMatrix * snowWP).xyz;
+vSnowUp = objectNormal.y;`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uSnow;\nvarying vec3 vSnowWPos;\nvarying float vSnowUp;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+if (uSnow > 0.01) {
+  float upK = smoothstep(0.28, 0.58, vSnowUp);
+  float sPatch = 0.88 + 0.12 * sin(vSnowWPos.x * 0.36 + vSnowWPos.z * 0.32);
+  float snowK = clamp(upK * uSnow * sPatch, 0.0, ${cap.toFixed(2)});
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.92, 0.97), snowK);
+}`);
+    };
+    return mat;
+  };
+
   const matFn = (opts = {}, rough = 0.90) => isMob
     ? new T.MeshLambertMaterial({ color: 0xffffff, map: opts.map || null, vertexColors: !!opts.vertexColors })
     : new T.MeshStandardMaterial({ color: 0xffffff, roughness: rough, metalness: 0.0, envMapIntensity: 0.36, ...opts });
   const mats = {
     wood: matFn({ map: logTex, bumpMap: logBump, bumpScale: 0.28 }, 0.87),
-    thatch: matFn({ map: thatchTex, bumpMap: thatchBump, bumpScale: 0.42 }, 0.95),
-    shingle: matFn({ map: shingleTex, bumpMap: shingleBump, bumpScale: 0.34 }, 0.88),
+    thatch: applySnowShader(matFn({ map: thatchTex, bumpMap: thatchBump, bumpScale: 0.42 }, 0.95), 0.90),
+    shingle: applySnowShader(matFn({ map: shingleTex, bumpMap: shingleBump, bumpScale: 0.34 }, 0.88), 0.86),
     stone: matFn({ map: stoneTex, bumpMap: stoneBump, bumpScale: 0.36 }, 0.84),
     earth: matFn({ map: earthTex }, 0.95),
     charred: matFn({ map: charredTex }, 0.96),
     worn: matFn({ map: wornTex, bumpMap: logBump, bumpScale: 0.24 }, 0.94),
     accent: matFn({}, 0.90),
-    glow: new T.MeshBasicMaterial({ color: 0xffb24c }),
+    glow: new T.MeshBasicMaterial({ color: 0xffc65a, toneMapped: false, fog: false }),
     // Vertex-colored variants (multiplies glTF COLOR_0 baked AO & accents with instanceColor & bumpMap!)
     woodVC: matFn({ map: logTex, bumpMap: logBump, bumpScale: 0.30, vertexColors: true }, 0.87),
-    thatchVC: matFn({ map: thatchTex, bumpMap: thatchBump, bumpScale: 0.46, vertexColors: true }, 0.95),
-    shingleVC: matFn({ map: shingleTex, bumpMap: shingleBump, bumpScale: 0.36, vertexColors: true }, 0.88),
+    thatchVC: applySnowShader(matFn({ map: thatchTex, bumpMap: thatchBump, bumpScale: 0.46, vertexColors: true }, 0.95), 0.90),
+    shingleVC: applySnowShader(matFn({ map: shingleTex, bumpMap: shingleBump, bumpScale: 0.36, vertexColors: true }, 0.88), 0.86),
     stoneVC: matFn({ map: stoneTex, bumpMap: stoneBump, bumpScale: 0.38, vertexColors: true }, 0.84),
     earthVC: matFn({ map: earthTex, vertexColors: true }, 0.95),
     charredVC: matFn({ map: charredTex, vertexColors: true }, 0.92),
     accentVC: matFn({ vertexColors: true }, 0.90),
-    craftVC: matFn({ map: craftTex, bumpMap: craftBump, bumpScale: 0.24, vertexColors: true }, 0.89),
+    craftVC: applySnowShader(matFn({ map: craftTex, bumpMap: craftBump, bumpScale: 0.24, vertexColors: true }, 0.89), 0.84),
     glowVC: new T.MeshBasicMaterial({ color: 0xffffff, vertexColors: true })
   };
 
@@ -368,6 +395,12 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo, isMob 
         dummy.scale.set(sx, sy, sz);
         dummy.updateMatrix();
         mesh.setMatrixAt(pool.count, dummy.matrix);
+        if (colored) mesh.setColorAt(pool.count, col || oneCol);
+        pool.count++;
+      },
+      addMat(mat4, col = oneCol) {
+        if (pool.count >= cap) return;
+        mesh.setMatrixAt(pool.count, mat4);
         if (colored) mesh.setColorAt(pool.count, col || oneCol);
         pool.count++;
       },
@@ -413,7 +446,7 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo, isMob 
     accentBox: mkPool(boxG, mats.accent, 600, true, false, true),
     accentCone: mkPool(cone4G, mats.accent, 240, true, true, true),
     foliage: mkPool(foliageG, hasBroadleafGLB ? mats.accentVC : mats.accent, 8000, true, true, true),
-    glowBox: mkPool(boxG, mats.glow, 480, false, false, false)
+    glowBox: mkPool(boxG, mats.glow, 960, false, false, false)
   };
   // Stage B2/B3: Instanced pools backed by embedded CC0-1.0 GLB models with baked linear COLOR_0 AO
   if (typeof GLB3D !== 'undefined') {
@@ -509,7 +542,7 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo, isMob 
   }
 
   return {
-    T, mats, pools, pal, smokes: [],
+    T, mats, pools, pal, snowUniform, applySnowShader, smokes: [],
     reset() {
       for (const k in pools) pools[k].reset();
       this.smokes.length = 0;
@@ -653,28 +686,68 @@ function renderSite2D(c, st, g, W0, opts = {}) {
   return true;
 }
 
-/* ---------- Shared terrain-hugging wattle fence helper (zero floating planks on hillsides!) ---------- */
-function addSlopeFence3D(kit, a, b0, P, railH = 1.18) {
+/* ---------- Shared terrain-hugging open rail wattle fence (true 3D basis — ZERO Euler flip bugs, zero cliff/house clipping!) ---------- */
+let _fenceM4 = null, _fenceVx = null, _fenceVy = null, _fenceVz = null;
+function addSlopeFence3D(kit, a, b0, P, railH = 0.96, skipKey = null) {
   const totalLen = Math.hypot(b0.x - a.x, b0.y - a.y); if (totalLen < 0.8) return;
-  const fy = Math.atan2(b0.y - a.y, b0.x - a.x);
-  const nSub = Math.max(1, Math.min(6, Math.ceil(totalLen / 4.8)));
+  const T = kit.T;
+  if (!_fenceM4) {
+    _fenceM4 = new T.Matrix4();
+    _fenceVx = new T.Vector3();
+    _fenceVy = new T.Vector3();
+    _fenceVz = new T.Vector3();
+  }
+  const waterFloor = (typeof WATER_Y === 'number' ? WATER_Y : -3.6) + 0.45;
+  const nSub = Math.max(1, Math.min(6, Math.ceil(totalLen / 4.4)));
+  const checkOther = typeof isPointInsideOtherBuilding3D === 'function';
+  let placedEnd = false;
   for (let i = 0; i < nSub; i++) {
     const t0 = i / nSub, t1 = (i + 1) / nSub;
     const ax = a.x + (b0.x - a.x) * t0, az = a.y + (b0.y - a.y) * t0;
     const bx = a.x + (b0.x - a.x) * t1, bz = a.y + (b0.y - a.y) * t1;
     const yA = gh(ax, az), yB = gh(bx, bz);
     const segLen = totalLen / nSub;
-    const slopePitch = Math.atan2(yB - yA, segLen);
-    const hyp = Math.hypot(segLen, yB - yA);
+    // Skip segments entering water, scaling steep rock cliffs, or cutting through a neighbor's house/building!
+    if (yA < waterFloor || yB < waterFloor) { placedEnd = false; continue; }
+    if (Math.abs(yB - yA) / Math.max(0.5, segLen) > 0.62) { placedEnd = false; continue; }
     const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5, my = (yA + yB) * 0.5;
-    kit.pools.woodBox.add(mx, my + railH * 0.48, mz, hyp + 0.14, railH, 0.26, -fy, P.fence, 0, slopePitch);
-    kit.pools.woodCyl.add(ax, yA + railH * 0.45, az, 0.28, railH + 0.65, 0.28, 0, P.palisade);
+    if (checkOther && (isPointInsideOtherBuilding3D(mx, mz, skipKey, 0.35) || isPointInsideOtherBuilding3D(ax, az, skipKey, 0.15) || isPointInsideOtherBuilding3D(bx, bz, skipKey, 0.15))) {
+      placedEnd = false;
+      continue;
+    }
+    // Build true orthonormal 3D basis: X along segment (A -> B), Z horizontal normal, Y perpendicular up
+    _fenceVx.set(bx - ax, yB - yA, bz - az);
+    const hyp = _fenceVx.length();
+    if (hyp < 0.3) continue;
+    _fenceVx.multiplyScalar(1 / hyp);
+    _fenceVz.set(-_fenceVx.z, 0, _fenceVx.x);
+    if (_fenceVz.lengthSq() < 1e-6) _fenceVz.set(0, 0, 1);
+    else _fenceVz.normalize();
+    _fenceVy.crossVectors(_fenceVz, _fenceVx).normalize();
+
+    // Two airy rustic timber rails (open pastoral fence, NOT a solid dark wall!) + slender posts
+    const lenScale = hyp + 0.16;
+    for (const hFrac of [0.38, 0.80]) {
+      const e = _fenceM4.elements;
+      e[0] = _fenceVx.x * lenScale; e[1] = _fenceVx.y * lenScale; e[2] = _fenceVx.z * lenScale; e[3] = 0;
+      e[4] = _fenceVy.x * 0.16;     e[5] = _fenceVy.y * 0.16;     e[6] = _fenceVy.z * 0.16;     e[7] = 0;
+      e[8] = _fenceVz.x * 0.14;     e[9] = _fenceVz.y * 0.14;     e[10] = _fenceVz.z * 0.14;    e[11] = 0;
+      e[12] = mx; e[13] = my + railH * hFrac; e[14] = mz; e[15] = 1;
+      kit.pools.woodBox.addMat(_fenceM4, P.fence);
+    }
+    kit.pools.woodCyl.add(ax, yA + railH * 0.48, az, 0.22, railH + 0.38, 0.22, 0, P.palisade);
+    placedEnd = true;
   }
-  kit.pools.woodCyl.add(b0.x, gh(b0.x, b0.y) + railH * 0.45, b0.y, 0.28, railH + 0.65, 0.28, 0, P.palisade);
+  if (placedEnd) {
+    const yEnd = gh(b0.x, b0.y);
+    if (yEnd >= waterFloor && (!checkOther || !isPointInsideOtherBuilding3D(b0.x, b0.y, skipKey, 0.15))) {
+      kit.pools.woodCyl.add(b0.x, yEnd + railH * 0.48, b0.y, 0.22, railH + 0.38, 0.22, 0, P.palisade);
+    }
+  }
 }
 
 /* ---------- Yard outbuildings & fence (B1 / B3a) ---------- */
-function renderYard3D(kit, hh, P) {
+function renderYard3D(kit, hh, P, g = null) {
   if (!hh || hh.ruined || !hh.out || typeof SIM.yardLayout !== 'function') return;
   const lay = SIM.yardLayout(hh);
   if (!lay) return;
@@ -686,17 +759,23 @@ function renderYard3D(kit, hh, P) {
     }
   }
   if (lay.fence && lay.fence.length === 4) {
+    const skipKey = g ? `h:${g.id}:${hh.id}` : null;
     const [p0, p1, p2, p3] = lay.fence, gate = lay.gate;
-    addSlopeFence3D(kit, p1, p2, P, 1.18);
-    addSlopeFence3D(kit, p2, p3, P, 1.18);
-    addSlopeFence3D(kit, p3, p0, P, 1.18);
+    addSlopeFence3D(kit, p1, p2, P, 0.96, skipKey);
+    addSlopeFence3D(kit, p2, p3, P, 0.96, skipKey);
+    addSlopeFence3D(kit, p3, p0, P, 0.96, skipKey);
     if (gate) {
-      const dx = p1.x - p0.x, dy = p1.y - p0.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, gap = Math.min(2.2, l * 0.22);
+      const dx = p1.x - p0.x, dy = p1.y - p0.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, gap = Math.min(2.4, l * 0.26);
       const gL = { x: gate.x - ux * gap, y: gate.y - uy * gap }, gR = { x: gate.x + ux * gap, y: gate.y + uy * gap };
-      addSlopeFence3D(kit, p0, gL, P, 1.18);
-      addSlopeFence3D(kit, gR, p1, P, 1.18);
-      for (const gp of [gL, gR]) kit.pools.woodCyl.add(gp.x, gh(gp.x, gp.y) + 0.72, gp.y, 0.42, 2.1, 0.42, 0, P.palisade);
-    } else addSlopeFence3D(kit, p0, p1, P, 1.18);
+      addSlopeFence3D(kit, p0, gL, P, 0.96, skipKey);
+      addSlopeFence3D(kit, gR, p1, P, 0.96, skipKey);
+      for (const gp of [gL, gR]) {
+        const yG = gh(gp.x, gp.y);
+        if (yG >= (typeof WATER_Y === 'number' ? WATER_Y : -3.6) + 0.45) {
+          kit.pools.woodCyl.add(gp.x, yG + 0.65, gp.y, 0.34, 1.65, 0.34, 0, P.palisade);
+        }
+      }
+    } else addSlopeFence3D(kit, p0, p1, P, 0.96, skipKey);
   }
 }
 
@@ -864,13 +943,20 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
   if (!spec.isHut && !worn) {
     const chimY = B.kit.pools.houseWall ? wallH * 1.62 : (roofY + roofH * 0.85 + 0.6);
     B.put('stoneBox', w * 0.22, chimY, -d * 0.16, 1.35, 3.2, 1.35, P.chimney);
-    // Warm glowing hearth window on street-facing side at dusk/night
+    // Warm glowing hearth windows seated cleanly on house.glb log walls (wall face is at +-0.44) at dusk/night!
     if (ctx.nightGlow && (ctx.lod ?? 2) >= 1) {
-      const winZ = faceFlip ? -d * 0.47 : d * 0.47;
-      B.put('glowBox', w * 0.27, wallH * 0.54, winZ, 1.35, 1.1, 0.22);
+      const winZ = faceFlip ? -d * 0.455 : d * 0.455;
+      const winY = wallH * 0.46;
+      B.put('glowBox', w * 0.22, winY, winZ, 1.55, 1.15, 0.36);
+      B.put('glowBox', -w * 0.22, winY, -winZ, 1.45, 1.05, 0.36);
+      if (spec.isHall || hh.kind === 'long') {
+        B.put('glowBox', -w * 0.22, winY, winZ, 1.55, 1.15, 0.36);
+      }
+      B.put('glowBox', w * 0.455, winY, 0, 0.36, 1.05, 1.40);
+      B.put('glowBox', -w * 0.455, winY, 0, 0.36, 1.05, 1.40);
     }
   }
-  if ((ctx.lod ?? 2) >= 1) renderYard3D(B.kit, hh, P);
+  if ((ctx.lod ?? 2) >= 1) renderYard3D(B.kit, hh, P, ctx.g);
 }
 
 function drawHouseRuin2D(c, w, d, state, px) {

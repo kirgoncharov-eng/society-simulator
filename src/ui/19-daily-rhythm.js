@@ -301,7 +301,7 @@ function updateDailyView(now) {
   const label = dayWatch ? `${clockTime(S.minute)} · ${name}` : '';
   if (dayClock.textContent !== label) dayClock.textContent = label;
   dayClock.hidden = !dayWatch;
-  nightShade.hidden = dailyNight <= 0;
+  nightShade.hidden = (typeof V3 !== 'undefined' && V3.on) || dailyNight <= 0;
   nightShade.style.opacity = dailyNight * 0.48;
   if (D.size > S.agents.length) for (const id of D.keys()) if (!S._a.has(id)) D.delete(id);
   const useDaily = (dayWatch || effectiveMode === 'days') && hasDailyView();
