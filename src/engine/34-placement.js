@@ -1,4 +1,8 @@
 /* ---------- site choice by land, access and the needs of the building ---------- */
+// does the straight way between two points run over the river (a bridge's cells count as dry)
+function riverBetween(S, a, b) {
+  return !visitLine(a, b, CS, N, c => S.ter[c] !== 'w' || !!S.bridge[c]);
+}
 function placeBy(S, g, kind, focus = g.home) {
   const K = BUILD_KINDS[kind];
   if (!K || !g.home) return null;
@@ -61,6 +65,7 @@ function placeBy(S, g, kind, focus = g.home) {
       if (reserved && dist(p, common) < common.radius + radius) continue;
       if (otherWells.some(b => dist(p, b) < 45) || !plotOk(S, g, p, radius, hill)) continue;
       if (!fpClear(S, [fpRect(p.x, p.y, fw, fd, angle, FP_GAP)], { taken })) continue;
+      if (kind === 'house' && riverBetween(S, g.home, p)) continue; // a family settles on the village's own bank, not across a ford from it
       const street = distanceToSegment(p, plan.street.a, plan.street.b);
       const river = riverDist(S, p.x, p.y), tile = S.ter[cellAt(p.x, p.y)];
       if ((hill && tile !== 'h') || (shore && tile !== 'b') || (riverbank && river > 85) || (downstream && p.y <= g.home.y)) continue;

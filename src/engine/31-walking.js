@@ -153,7 +153,7 @@ function walkPoints(S, start, end) {
             Number.isFinite(costOf(previous, center, previousCell * 2, midCode))) add(previous, previousCell * 2);
         else {
           const gate = bestGate(S, last, center, costs, walls);
-          if (!gate) return null;
+          if (!gate) return centreRoute(S, start, end, cells, costs, walls);
           add(gate);
         }
       }
@@ -167,7 +167,7 @@ function walkPoints(S, start, end) {
         Number.isFinite(walkingChord(S, center, end, costs, walls))) add(center, c1 * 2);
     else {
       const gate = bestGate(S, last, end, costs, walls);
-      if (!gate) return null;
+      if (!gate) return centreRoute(S, start, end, cells, costs, walls);
       add(gate);
     }
   }
@@ -190,6 +190,14 @@ function walkPoints(S, start, end) {
   return points;
 }
 
+
+// A trail's guide point can lie on the far side of a wall's end from the next step: the smoothed line then finds no way
+// on, though the grid path goes round the end. Such a walk keeps to the centres of the path's cells, as the grid did (Ф4).
+function centreRoute(S, start, end, cells, costs, walls) {
+  const points = [start, ...cells.map(cellCenter), end];
+  for (let i = 1; i < points.length; i++) if (!Number.isFinite(walkingChord(S, points[i - 1], points[i], costs, walls))) return null;
+  return points;
+}
 
 // Permanent building access uses the same routing with fords closed.
 // This copy owns its navigation caches; checking it leaves the world alone.

@@ -1160,7 +1160,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm67', date: '2026-12-06', note: 'постройки по настоящему контуру: без наложений и без воды' };
+const MODEL = { v: 'm68', date: '2026-12-07', note: 'дом на своём берегу, путь в обход конца частокола' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -3055,7 +3055,7 @@ function walkPoints(S, start, end) {
             Number.isFinite(costOf(previous, center, previousCell * 2, midCode))) add(previous, previousCell * 2);
         else {
           const gate = bestGate(S, last, center, costs, walls);
-          if (!gate) return null;
+          if (!gate) return centreRoute(S, start, end, cells, costs, walls);
           add(gate);
         }
       }
@@ -3069,7 +3069,7 @@ function walkPoints(S, start, end) {
         Number.isFinite(walkingChord(S, center, end, costs, walls))) add(center, c1 * 2);
     else {
       const gate = bestGate(S, last, end, costs, walls);
-      if (!gate) return null;
+      if (!gate) return centreRoute(S, start, end, cells, costs, walls);
       add(gate);
     }
   }
@@ -3092,6 +3092,14 @@ function walkPoints(S, start, end) {
   return points;
 }
 
+
+// A trail's guide point can lie on the far side of a wall's end from the next step: the smoothed line then finds no way
+// on, though the grid path goes round the end. Such a walk keeps to the centres of the path's cells, as the grid did (Ф4).
+function centreRoute(S, start, end, cells, costs, walls) {
+  const points = [start, ...cells.map(cellCenter), end];
+  for (let i = 1; i < points.length; i++) if (!Number.isFinite(walkingChord(S, points[i - 1], points[i], costs, walls))) return null;
+  return points;
+}
 
 // Permanent building access uses the same routing with fords closed.
 // This copy owns its navigation caches; checking it leaves the world alone.
@@ -4121,6 +4129,10 @@ function ruinSite(S, g) {
   return null;
 }
 /* ---------- site choice by land, access and the needs of the building ---------- */
+// does the straight way between two points run over the river (a bridge's cells count as dry)
+function riverBetween(S, a, b) {
+  return !visitLine(a, b, CS, N, c => S.ter[c] !== 'w' || !!S.bridge[c]);
+}
 function placeBy(S, g, kind, focus = g.home) {
   const K = BUILD_KINDS[kind];
   if (!K || !g.home) return null;
@@ -4183,6 +4195,7 @@ function placeBy(S, g, kind, focus = g.home) {
       if (reserved && dist(p, common) < common.radius + radius) continue;
       if (otherWells.some(b => dist(p, b) < 45) || !plotOk(S, g, p, radius, hill)) continue;
       if (!fpClear(S, [fpRect(p.x, p.y, fw, fd, angle, FP_GAP)], { taken })) continue;
+      if (kind === 'house' && riverBetween(S, g.home, p)) continue; // a family settles on the village's own bank, not across a ford from it
       const street = distanceToSegment(p, plan.street.a, plan.street.b);
       const river = riverDist(S, p.x, p.y), tile = S.ter[cellAt(p.x, p.y)];
       if ((hill && tile !== 'h') || (shore && tile !== 'b') || (riverbank && river > 85) || (downstream && p.y <= g.home.y)) continue;
