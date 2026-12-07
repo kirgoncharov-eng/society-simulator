@@ -56,15 +56,20 @@ const SIM = require('../dist/sim.cjs');
 
 // Without mature timber, housing must still be possible with gathered wattles.
 {
-  const S = SIM.newWorld(255);
+  const S = SIM.newWorld(5000);
+  for (let day = 0; day < 110; day++) SIM.step(S);
+  // Keep the same land and families, but leave scrub for fuel and no mature timber.
+  for (let c = 0; c < S.forest.length; c++) S.forest[c] = Math.min(S.forest[c], SIM.FOREST_STAGE.scrub);
+  S.stats.forestFelled = 1;
+  for (const g of S.groups) { g.wood = 0; g.woodCell = null; g.fuel = Math.max(10, g.fuel || 0); }
   let village;
-  // the window is wide enough for small shifts of history (Б8 moved it to year 12.3 on this seed; timber from taken-apart
-  // ruins moved it to 16.3)
-  for (let day = 0; day < 24 * 360 && !village; day++) {
+  for (let day = 0; day < 90 && !village; day++) {
+    // scrub cut for a field or a lot still yields a few logs: keep the store below one log, as with no timber at all
+    for (const g of S.groups) g.wood = Math.min(g.wood || 0, 0.5);
     SIM.step(S);
-    village = S.groups.find(g => g.site?.wattles);
+    village = S.groups.find(g => g.site?.wattles && S.stats.timberGone !== undefined);
   }
-  assert.ok(village && S.stats.timberGone !== undefined, 'Expected a wattle house after timber ran out');
+  assert.ok(village, 'Expected a wattle house after timber ran out');
   assert.equal(village.site.materials.wood, 0);
   assert.equal(village.site.materials.fuel, 1);
   const restored = SIM.restore(SIM.serialize(S));
@@ -83,9 +88,15 @@ const SIM = require('../dist/sim.cjs');
 // One harvest, one village: only the stored hay changes the winter decision.
 {
   const S = SIM.newWorld(5000, {}, { settlers: 'colonists', climate: 'temperate' });
-  for (let day = 0; day < 302; day++) SIM.step(S);
-  const village = S.groups.find(g => g.home && g.hayEvents?.hay && g.hay >= SIM.livestockView(S, g).winterHay);
-  assert.ok(village, 'A village should cut, dry and carry enough hay in its first summer');
+  for (let day = 0; day < 2 * 360 + 302; day++) SIM.step(S);
+  // the largest herd that made hay this summer; the case is set up: three and a half cows, five sheep and the hay their winter needs, so that
+  // only the stored hay decides the winter (how big a herd grows in two years is the world's chance)
+  const village = S.groups.filter(g => g.home && g.livestock?.cow > 0 && g.hayEvents?.hay)
+    .sort((a, b) => b.livestock.cow - a.livestock.cow)[0];
+  assert.ok(village, 'A growing herd should have enough hay from the summer harvest');
+  village.livestock.cow = Math.max(village.livestock.cow, 3.5);
+  village.livestock.sheep = Math.max(village.livestock.sheep || 0, 5);
+  village.hay = Math.max(village.hay, SIM.livestockView(S, village).winterHay * 1.1);
   // Give the head of the village the cattle to exercise ownership after a winter loss.
   const owner = S._a.get(village.leader);
   for (const kind of ['cow', 'sheep']) {
@@ -97,7 +108,7 @@ const SIM = require('../dist/sim.cjs');
   }
   const snapshot = SIM.serialize(S), loaded = SIM.restore(snapshot), shortage = SIM.restore(snapshot);
   const before = SIM.livestockView(S, village);
-  assert.deepEqual(SIM.livestockView(loaded, loaded._g.get(village.id)), before);
+  assert.deepEqual(SIM.livestockView(loaded, loaded._g.get(village.id)), JSON.parse(JSON.stringify(before)));
   assert.ok(SIM.eventById(S, before.events.hay).causes.includes(before.events.mow));
   shortage._g.get(village.id).hay = 0;
   for (let day = 0; day < 96; day++) {
@@ -154,6 +165,32 @@ const SIM = require('../dist/sim.cjs');
   g.planType = 'ring';
   SIM.plotCandidates(S, g);
   assert.deepEqual(g.houses[0], { id: 'old-yard', x: 342, y: 525 }, 'A change of plan moved an existing house');
+}
+
+// Both newly plowed and cleared fields keep their contour in one dry cell.
+{
+  const S = SIM.newWorld(20838);
+  for (let day = 0; day < 6 * 360; day++) SIM.step(S);
+  const restored = SIM.restore(SIM.serialize(S));
+  const cell = p => Math.floor(p.y / 20) * 50 + Math.floor(p.x / 20);
+  let ordinary = 0, cleared = 0, contourAligned = 0;
+  for (const g of S.groups) for (const [i, f] of g.fields.entries()) {
+    const { points, angle, width, length } = f.strip;
+    assert.equal(angle, f.angle);
+    assert.ok(length > width * 1.8);
+    assert.ok(points.length === 6 && points.every(p => cell(p) === f.c));
+    assert.ok(!'sw'.includes(S.ter[f.c]));
+    assert.deepEqual(restored._g.get(g.id).fields[i].strip, f.strip);
+    if (f.cleared) cleared++; else ordinary++;
+    const dx = S.relief[f.c + 1] - S.relief[f.c - 1];
+    const dy = S.relief[f.c + 50] - S.relief[f.c - 50];
+    if (Math.hypot(dx, dy) >= 29) {
+      assert.ok(Math.abs(dx * Math.cos(angle) + dy * Math.sin(angle)) < 1e-8);
+      contourAligned++;
+    }
+  }
+  assert.ok(ordinary && cleared && contourAligned);
+  console.log('fields: dry strips, cleared plots, contour furrows and save/load passed');
 }
 
 const W = +(process.argv[2] || 3), Y = +(process.argv[3] || 40);

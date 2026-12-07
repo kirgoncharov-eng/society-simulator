@@ -124,6 +124,20 @@ function townCommit(S, g, T, plan) {
   const m = T.streets.find(s => s.k === 0);
   if (m && g.plan) g.plan.street = { a: townAt(T, 0, -m.lo), b: townAt(T, 0, m.hi), width: TOWN.half * 2 };
   const Z = townStats(S); Z.lots += plan.lots.length; if (plan.longer) Z.longer++; else Z.streets++;
+  T.side = townSide(S, g, T);
+}
+// where the next street will go: the side with more lots to give (not the water's side by the shore); the land for it
+// is kept from the fields, the rest round the village is ploughed up to the yards
+function townSide(S, g, T) {
+  const ks = T.streets.map(s => s.k);
+  const sea = g.planType === 'shore' && g.landing ? (g.landing.x - T.o.x) * -T.uy + (g.landing.y - T.o.y) * T.ux : 0;
+  let best = null, most = 0;
+  for (const k of [Math.max(...ks) + 1, Math.min(...ks) - 1]) {
+    if (Math.abs(k) > 3 || (sea && Math.sign(k) === Math.sign(sea))) continue;
+    const p = townStreet(S, g, T, k), n = p ? p.lots.length : 0;
+    if (n > most) { most = n; best = k; }
+  }
+  return best;
 }
 
 // who keeps the plan: the assembly where it rules; else the chief, or the elder he names — the oldest of the first
@@ -165,7 +179,7 @@ function townGrow(S, g) {
   const sea = g.planType === 'shore' && g.landing ? (g.landing.x - T.o.x) * -T.uy + (g.landing.y - T.o.y) * T.ux : 0; // which side the water is on
   for (const k of [Math.max(...ks) + 1, Math.min(...ks) - 1]) {
     if (Math.abs(k) > 3 || (sea && Math.sign(k) === Math.sign(sea))) continue;
-    const p = townStreet(S, g, T, k); if (p) opts.push({ p, v: townFree(S, g, T, p.lots) * (grand ? 0.6 : 1) });
+    const p = townStreet(S, g, T, k); if (p) opts.push({ p, v: townFree(S, g, T, p.lots) * (grand ? 0.6 : 1) * (k === T.side ? 1.25 : 1) });
   }
   for (const s of T.streets) {
     const p = townStreet(S, g, T, s.k, true); if (p) opts.push({ p, v: townFree(S, g, T, p.lots) * (grand && !s.k ? 1.4 : 0.55) });
@@ -269,15 +283,15 @@ function townReserved(g, p, margin = 0, ahead = false) {
   const T = g.town; if (!T) return false;
   const x = p.x - T.o.x, y = p.y - T.o.y, along = x * T.ux + y * T.uy, across = -x * T.uy + y * T.ux;
   if (Math.hypot(x, y) < T.sq + margin) return true;
-  const more = ahead ? TOWN.more : 0;
   for (const s of T.streets) {
-    if (along < -Math.min(TOWN.max, s.lo + more) - margin || along > Math.min(TOWN.max, s.hi + more) + margin) continue;
+    if (along < -s.lo - margin || along > s.hi + margin) continue;
     if (Math.abs(across - s.k * TOWN.gap) <= TOWN.gap / 2 + margin) return true;
   }
-  if (ahead && T.streets.length) {
-    const ks = T.streets.map(s => s.k), reach = Math.max(TOWN.lane / 2 + 1 + TOWN.open * TOWN.lot, ...T.streets.map(s => Math.max(s.lo, s.hi)));
-    for (const k of [Math.max(...ks) + 1, Math.min(...ks) - 1])
-      if (Math.abs(k) <= 3 && Math.abs(along) <= reach + margin && Math.abs(across - k * TOWN.gap) <= TOWN.gap / 2 + margin) return true;
+  // the land of the next street on its one side, as long as the streets are now (Ж4: more kept back pushed the
+  // fields out past the fords)
+  if (ahead && T.streets.length && T.side != null) {
+    const reach = Math.max(TOWN.lane / 2 + 1 + TOWN.open * TOWN.lot, ...T.streets.map(s => Math.max(s.lo, s.hi)));
+    if (Math.abs(along) <= reach + margin && Math.abs(across - T.side * TOWN.gap) <= TOWN.gap / 2 + margin) return true;
   }
   const ks = T.streets.map(s => s.k);
   return Math.abs(along) <= TOWN.lane / 2 + margin && across >= Math.min(...ks) * TOWN.gap - margin && across <= Math.max(...ks) * TOWN.gap + margin;
@@ -354,9 +368,12 @@ function townWalk(S, start, end, from, to) {
   for (const p of points.slice(1)) if (dist(p, out.at(-1)) > 0.01) out.push(p);
   // the streets were laid on dry land and a door opens on its own street: only a palisade (its own or a neighbour's)
   // can stand across the way
+  // the last step from a street to a door, a pier or a field gate goes straight: it must be on ground one can walk now
+  const costs = navigationCosts(S);
+  for (let i = 1; i < out.length; i++) if (visitLine(out[i - 1], out[i], CS, N, c => costs[c] > 0) === false) return null;
   const walled = t => t?.town && S.groups.some(o => o.fortifications?.length && o.home && dist(o.home, t.town.o) < 260);
   if (walled(from) || walled(to)) {
-    const costs = navigationCosts(S), walls = wallCells(S);
+    const walls = wallCells(S);
     for (let i = 1; i < out.length; i++) if (!Number.isFinite(walkingChord(S, out[i - 1], out[i], costs, walls))) return null;
   }
   return out.length > 1 ? out : null;

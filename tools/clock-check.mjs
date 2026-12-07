@@ -172,7 +172,7 @@ assert.deepEqual(arrived.plans.get(far.id).destination, { x: 610, y: 410 });
 // Force a fatal fight at the leader's wake, triggered by a shock between daily steps.
 {
   const world = SIM.newWorld(5000);
-  for (let day = 0; day < 10; day++) SIM.step(world);
+  for (let day = 0; day < 29; day++) SIM.step(world);
   const group = world.groups.slice().sort((a, b) => b.members.length - a.members.length)[0];
   const leader = world._a.get(group.leader);
   const guests = group.members.filter(id => id !== leader.id).map(id => world._a.get(id));

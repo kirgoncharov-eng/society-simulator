@@ -222,3 +222,23 @@ function dryApproaches(S, wall = null) {
     return !!points && points.slice(1).every((point, i) => visitLine(points[i], point, CS, N, dry));
   };
 }
+
+// Placements in a day's construction search share a dry copy and its path caches.
+const siteApproaches = new WeakMap();
+// does the ordinary walk from a to b wade a river (a ford or the ice): a field there costs a crossing every working day
+function fordOnWay(S, a, b) {
+  if (!S.river) return false;
+  const points = walkPoints(S, a, b); if (!points) return false;
+  let wet = false;
+  for (let i = 1; i < points.length && !wet; i++) visitLine(points[i - 1], points[i], CS, N, (c, at, end, corner) => {
+    if (!corner && S.ter[c] === 'w' && !S.bridge[c]) wet = true;
+  });
+  return wet;
+}
+function siteApproach(S) {
+  const prior = siteApproaches.get(S);
+  if (prior?.tick === S.tick && prior.nav === S.navV && prior.wall === S.wallV) return prior.dry;
+  const dry = dryApproaches(S);
+  siteApproaches.set(S, { tick: S.tick, nav: S.navV, wall: S.wallV, dry });
+  return dry;
+}

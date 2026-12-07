@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm69', date: '2026-12-07', note: 'деревня по плану старосты: улицы, участки, дворы фасадом к улице' };
+const MODEL = { v: 'm70', date: '2026-12-07', note: 'деревня по плану старосты: улицы, участки, дворы фасадом к улице' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -752,7 +752,7 @@ function dissolve(S, g, silent) {
   if (S.arch && S.arch[g.id]) S.arch[g.id].end = S.tick;
   if (g.home) {
     S.ruins = S.ruins || [];
-    S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built, kind }) => ({ x, y, angle, footprint, entrance, frontage, earth, built, ...(kind && kind !== 'workshop' && kind !== 'granary' ? { kind } : {}), rotted: true, ruinT: S.tick, ruin: 'left' }) /* no undefined keys: a reload would reorder them; a house left behind falls in, it is not burnt */), fields: g.fields.map(f => ({ x: f.x, y: f.y })), plan: g.plan || null, town: g.town ? JSON.parse(JSON.stringify({ ...g.town, elder: null })) : null, fortifications: g.fortifications });
+    S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built, kind }) => ({ x, y, angle, footprint, entrance, frontage, earth, built, ...(kind && kind !== 'workshop' && kind !== 'granary' ? { kind } : {}), rotted: true, ruinT: S.tick, ruin: 'left' }) /* no undefined keys: a reload would reorder them; a house left behind falls in, it is not burnt */), fields: g.fields.map(f => ({ x: f.x, y: f.y, ...(f.strip ? { strip: f.strip } : {}) })), plan: g.plan || null, town: g.town ? JSON.parse(JSON.stringify({ ...g.town, elder: null })) : null, fortifications: g.fortifications });
     if (g.fortifications?.length) S.wallV = (S.wallV || 0) + 1;
     if (S.ruins.length > 14) S.ruins.shift();
     for (const f of g.fields) { delete S.occ[f.c]; abandonForestPlot(S, f.c); }
@@ -968,10 +968,14 @@ function genTerrain(S) {
     } else {
       land = 428 - Math.hypot(dx, dy);
     }
+    // Broad headlands and bays break the shared oval; the isthmus keeps its low neck.
+    const headland = Math.cos(a - phase[1]), bay = Math.cos(a - phase[2]);
+    const lobes = (type === 'isthmus' ? 0.3 : 1) *
+      (64 * Math.max(0, headland) ** 8 - 81 * Math.max(0, bay) ** 9 + 8);
     const coastNoise = amplitude[0] * Math.sin(2 * a + phase[0]) * (type === 'isthmus' ? 0.35 : 1)
       + amplitude[1] * Math.sin(3 * a + phase[1]) + amplitude[2] * Math.sin(5 * a + phase[2])
       + (vn(E2, x / 1000, y / 1000, 6) - 0.5) * 34;
-    return Math.max(land + coastNoise, neck);
+    return Math.max(land + lobes + coastNoise, neck);
   }
 
   const pts = type === 'springs' ? null : [];
@@ -1746,6 +1750,9 @@ function trailMask(S) {
     const rects = [];
     for (const h of g.houses) if (!h.ruined) rects.push(...houseContours(h, 2));
     for (const b of g.builds) if (b.state !== 'ruin' && b.kind !== 'bridge' && b.kind !== 'palisade') rects.push(...buildContours(b, 2));
+    // a house or a building going up: the trail of last month does not run on through it when it is done
+    const st = g.site;
+    if (st && Number.isFinite(st.x) && BUILD_KINDS[st.kind] && !['bridge', 'palisade', 'field', 'clear', 'upkeep'].includes(st.kind)) rects.push(...buildContours(st, 2));
     for (const R of rects) fill(R.minX, R.minY, R.maxX, R.maxY, p => {
       const dx = p.x - R.x, dy = p.y - R.y;
       return Math.abs(dx * R.u0 + dy * R.u1) <= R.w && Math.abs(-dx * R.u1 + dy * R.u0) <= R.d;
@@ -2023,6 +2030,26 @@ function dryApproaches(S, wall = null) {
     return !!points && points.slice(1).every((point, i) => visitLine(points[i], point, CS, N, dry));
   };
 }
+
+// Placements in a day's construction search share a dry copy and its path caches.
+const siteApproaches = new WeakMap();
+// does the ordinary walk from a to b wade a river (a ford or the ice): a field there costs a crossing every working day
+function fordOnWay(S, a, b) {
+  if (!S.river) return false;
+  const points = walkPoints(S, a, b); if (!points) return false;
+  let wet = false;
+  for (let i = 1; i < points.length && !wet; i++) visitLine(points[i - 1], points[i], CS, N, (c, at, end, corner) => {
+    if (!corner && S.ter[c] === 'w' && !S.bridge[c]) wet = true;
+  });
+  return wet;
+}
+function siteApproach(S) {
+  const prior = siteApproaches.get(S);
+  if (prior?.tick === S.tick && prior.nav === S.navV && prior.wall === S.wallV) return prior.dry;
+  const dry = dryApproaches(S);
+  siteApproaches.set(S, { tick: S.tick, nav: S.navV, wall: S.wallV, dry });
+  return dry;
+}
 function settle(S, g) {
   const L = S._a.get(g.leader), o = { x: g.cx, y: g.cy };
   let best = null, bv = -1e9, info = null;
@@ -2038,7 +2065,14 @@ function settle(S, g) {
     const r = best; S.ruins = S.ruins.filter(x => x !== r);
     g.home = { x: r.x, y: r.y }; g.cx = r.x; g.cy = r.y;
     g.houses = r.houses.slice(0, 16).map(h => ({ ...h, ruined: true }));
-    for (const f of r.fields) { const c = cellAt(f.x, f.y); if (S.occ[c] || (S.own && S.own[c])) continue; S.occ[c] = g.id; g.fields.push({ x: f.x, y: f.y, c, fert: S.ter[c] === 'r' ? 0.9 : 0.55 }); }
+    for (const f of r.fields) {
+      const c = cellAt(f.x, f.y);
+      if (S.occ[c] || (S.own && S.own[c])) continue;
+      const strip = f.strip || fieldStrip(S, c, f, planAngle(g.home, f));
+      if (!fieldFits(S, g, f, strip)) continue;
+      S.occ[c] = g.id;
+      g.fields.push({ x: f.x, y: f.y, c, fert: S.ter[c] === 'r' ? 0.9 : 0.55, angle: strip.angle, strip });
+    }
     if (r.plan) g.plan = Object.assign({}, r.plan);
     if (r.town && r.town.o.x === r.x && r.town.o.y === r.y) { g.town = r.town; townElder(S, g, true); } // Ж4: the old streets and lots
     if (r.fortifications?.length) {
@@ -2083,15 +2117,34 @@ function houseSpot(S, g) {
   }
   return placeBy(S, g, 'house');
 }
-// A strip is worked for years. It needs an approach that survives the spring flood.
-function fieldAccess(S, homeCell, plotCell) {
-  if (!S.river) {
-    const land = comps(S);
-    return !!land[homeCell] && land[homeCell] === land[plotCell];
-  }
-  const path = getPath(S, homeCell, plotCell);
-  return path && path.every(c => S.ter[c] !== 'w' || S.bridge[c]);
+// The furrows follow the contour across the fall line. On flat land they follow the village plan.
+function fieldStrip(S, c, p, direction, yard, plan) {
+  const i = c % N, j = Math.floor(c / N), h = S.relief;
+  const dx = h[j * N + Math.min(N - 1, i + 1)] - h[j * N + Math.max(0, i - 1)];
+  const dy = h[Math.min(N - 1, j + 1) * N + i] - h[Math.max(0, j - 1) * N + i];
+  const contour = Math.atan2(dy, dx) + Math.PI / 2;
+  const slope = clamp((Math.hypot(dx, dy) - 5) / 24, 0, 1);
+  // A furrow has an axis, so opposite compass directions are equivalent.
+  const turn = Math.atan2(Math.sin(2 * (contour - direction)), Math.cos(2 * (contour - direction))) / 2;
+  const angle = direction + turn * slope, ux = Math.cos(angle), uy = Math.sin(angle);
+  const seed = (S.seed + c * 131) | 0;
+  const width = 7 + 3 * hash01(seed), length = 19 + 4 * hash01(seed + 17);
+  const scale = Math.min(1, (CS - 2) / Math.max(length * Math.abs(ux) + width * Math.abs(uy),
+    length * Math.abs(uy) + width * Math.abs(ux)));
+  const taper = 0.44 + 0.46 * hash01(seed + 51), skew = hash01(seed + 83) - 0.5;
+  const sides = [[-0.5, -0.46], [0.04, -0.5], [0.5, skew * 0.3 - taper * 0.34],
+    [0.44 + skew * 0.1, skew * 0.3 + taper * 0.48], [-0.13, 0.48], [-0.48, 0.42]];
+  const points = sides.map(([a, b]) => ({ x: p.x + scale * (a * length * ux - b * width * uy),
+    y: p.y + scale * (a * length * uy + b * width * ux) }));
+  return { angle, width: width * scale, length: length * scale, points,
+    ...(yard === undefined ? {} : { yard }), ...(plan ? { plan } : {}) };
 }
+
+function fieldFits(S, g, p, strip) {
+  return fpClear(S, [fieldContour(p, strip, FP_GAP)], { taken: fpTakenCached(S) })
+    && siteApproach(S)(g.home, p);
+}
+
 function fieldSpot(S, g) {
   const layout = villageLayout(S, g);
   const hc = cellAt(g.home.x, g.home.y), ci = hc % N, cj = Math.floor(hc / N);
@@ -2105,17 +2158,18 @@ function fieldSpot(S, g) {
     if (d > 186 || !streetClear(g, p, 10) || townKeepsOut(S, p)) continue; // Ж4
     const strip = fieldPlan(g, layout, p);
     if (!strip) continue;
-    if (g.houses.some(h => Math.abs(h.x - x) < 16 && Math.abs(h.y - y) < 16)
-      || g.builds.some(p => pointBuilding(p) && p.state !== 'ruin' && dist(p, { x, y }) < 17)) continue;
-    if (g.fortifications?.some(w => w.segments.some(({ a, b }) => distanceToSegment({ x, y }, a, b) < 10))) continue;
     const sx = Math.cos(strip.angle), sy = Math.sin(strip.angle);
     let adj = 0;
     for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       if (i + ox < 0 || i + ox >= N || j + oy < 0 || j + oy >= N || S.occ[c + ox + oy * N] !== g.id) continue;
       adj += 0.12 + 0.45 * Math.abs(ox * sx + oy * sy);
     }
-    const fert = t === 'r' ? 1 : 0.6, v = fert * 2 - d / 110 + adj + strip.fit - (S.road[c] ? 1 : 0);
-    if (v > bv && fieldAccess(S, hc, c)) { bv = v; best = { kind: 'field', x, y, c, fert, prog: 0, need: 40, strip: { angle: strip.angle, width: 7, length: 17, yard: strip.yard, plan: layout.type } }; }
+    const fert = t === 'r' ? 1 : 0.6;
+    let v = fert * 2 - d / 110 + adj + strip.fit - (S.road[c] ? 1 : 0);
+    if (v <= bv) continue;
+    if (fordOnWay(S, g.home, p) && (v -= 1.5) <= bv) continue; // Ж4: the ploughmen would wade the river each day
+    const shape = fieldStrip(S, c, p, strip.angle, strip.yard, layout.type);
+    if (fieldFits(S, g, p, shape)) { bv = v; best = { kind: 'field', x, y, c, fert, prog: 0, need: 40, strip: shape }; }
   }
   if (best) { forestLand(S, best.c, FOREST.open); S.occ[best.c] = g.id; if (S.own) S.own[best.c] = g.id; best.owner = g.land === 'private' ? g.leader : null; }
   return best;
@@ -2206,7 +2260,7 @@ function finishSite(S, g) {
     addBuilding(S, g, st);
     const first = !S.firstGranary; S.firstGranary = true;
     log(S, 'tech', first ? `Первый амбар в мире: «${g.name}» учится хранить урожай` : `«${g.name}» строит амбар`, st.x, st.y, g.hue, { why: `Без амбара запасы гниют: полтора процента в месяц. В амбаре — в пять раз медленнее, и урожай доживает до весны. В «${g.name}» скопилось ${Math.round(g.treasury)} еды.`, gs: [g.id] });
-  } else g.fields.push({ x: st.x, y: st.y, c: st.c, fert: st.fert, ...(st.strip ? { strip: st.strip } : {}) });
+  } else g.fields.push({ x: st.x, y: st.y, c: st.c, fert: st.fert, ...(st.strip ? { angle: st.strip.angle, strip: st.strip } : {}) });
 }
 function nearestHill(S, p, g) {
   let best = null, bd = 1e9;
@@ -2764,6 +2818,20 @@ function townCommit(S, g, T, plan) {
   const m = T.streets.find(s => s.k === 0);
   if (m && g.plan) g.plan.street = { a: townAt(T, 0, -m.lo), b: townAt(T, 0, m.hi), width: TOWN.half * 2 };
   const Z = townStats(S); Z.lots += plan.lots.length; if (plan.longer) Z.longer++; else Z.streets++;
+  T.side = townSide(S, g, T);
+}
+// where the next street will go: the side with more lots to give (not the water's side by the shore); the land for it
+// is kept from the fields, the rest round the village is ploughed up to the yards
+function townSide(S, g, T) {
+  const ks = T.streets.map(s => s.k);
+  const sea = g.planType === 'shore' && g.landing ? (g.landing.x - T.o.x) * -T.uy + (g.landing.y - T.o.y) * T.ux : 0;
+  let best = null, most = 0;
+  for (const k of [Math.max(...ks) + 1, Math.min(...ks) - 1]) {
+    if (Math.abs(k) > 3 || (sea && Math.sign(k) === Math.sign(sea))) continue;
+    const p = townStreet(S, g, T, k), n = p ? p.lots.length : 0;
+    if (n > most) { most = n; best = k; }
+  }
+  return best;
 }
 
 // who keeps the plan: the assembly where it rules; else the chief, or the elder he names — the oldest of the first
@@ -2805,7 +2873,7 @@ function townGrow(S, g) {
   const sea = g.planType === 'shore' && g.landing ? (g.landing.x - T.o.x) * -T.uy + (g.landing.y - T.o.y) * T.ux : 0; // which side the water is on
   for (const k of [Math.max(...ks) + 1, Math.min(...ks) - 1]) {
     if (Math.abs(k) > 3 || (sea && Math.sign(k) === Math.sign(sea))) continue;
-    const p = townStreet(S, g, T, k); if (p) opts.push({ p, v: townFree(S, g, T, p.lots) * (grand ? 0.6 : 1) });
+    const p = townStreet(S, g, T, k); if (p) opts.push({ p, v: townFree(S, g, T, p.lots) * (grand ? 0.6 : 1) * (k === T.side ? 1.25 : 1) });
   }
   for (const s of T.streets) {
     const p = townStreet(S, g, T, s.k, true); if (p) opts.push({ p, v: townFree(S, g, T, p.lots) * (grand && !s.k ? 1.4 : 0.55) });
@@ -2909,15 +2977,15 @@ function townReserved(g, p, margin = 0, ahead = false) {
   const T = g.town; if (!T) return false;
   const x = p.x - T.o.x, y = p.y - T.o.y, along = x * T.ux + y * T.uy, across = -x * T.uy + y * T.ux;
   if (Math.hypot(x, y) < T.sq + margin) return true;
-  const more = ahead ? TOWN.more : 0;
   for (const s of T.streets) {
-    if (along < -Math.min(TOWN.max, s.lo + more) - margin || along > Math.min(TOWN.max, s.hi + more) + margin) continue;
+    if (along < -s.lo - margin || along > s.hi + margin) continue;
     if (Math.abs(across - s.k * TOWN.gap) <= TOWN.gap / 2 + margin) return true;
   }
-  if (ahead && T.streets.length) {
-    const ks = T.streets.map(s => s.k), reach = Math.max(TOWN.lane / 2 + 1 + TOWN.open * TOWN.lot, ...T.streets.map(s => Math.max(s.lo, s.hi)));
-    for (const k of [Math.max(...ks) + 1, Math.min(...ks) - 1])
-      if (Math.abs(k) <= 3 && Math.abs(along) <= reach + margin && Math.abs(across - k * TOWN.gap) <= TOWN.gap / 2 + margin) return true;
+  // the land of the next street on its one side, as long as the streets are now (Ж4: more kept back pushed the
+  // fields out past the fords)
+  if (ahead && T.streets.length && T.side != null) {
+    const reach = Math.max(TOWN.lane / 2 + 1 + TOWN.open * TOWN.lot, ...T.streets.map(s => Math.max(s.lo, s.hi)));
+    if (Math.abs(along) <= reach + margin && Math.abs(across - T.side * TOWN.gap) <= TOWN.gap / 2 + margin) return true;
   }
   const ks = T.streets.map(s => s.k);
   return Math.abs(along) <= TOWN.lane / 2 + margin && across >= Math.min(...ks) * TOWN.gap - margin && across <= Math.max(...ks) * TOWN.gap + margin;
@@ -2994,9 +3062,12 @@ function townWalk(S, start, end, from, to) {
   for (const p of points.slice(1)) if (dist(p, out.at(-1)) > 0.01) out.push(p);
   // the streets were laid on dry land and a door opens on its own street: only a palisade (its own or a neighbour's)
   // can stand across the way
+  // the last step from a street to a door, a pier or a field gate goes straight: it must be on ground one can walk now
+  const costs = navigationCosts(S);
+  for (let i = 1; i < out.length; i++) if (visitLine(out[i - 1], out[i], CS, N, c => costs[c] > 0) === false) return null;
   const walled = t => t?.town && S.groups.some(o => o.fortifications?.length && o.home && dist(o.home, t.town.o) < 260);
   if (walled(from) || walled(to)) {
-    const costs = navigationCosts(S), walls = wallCells(S);
+    const walls = wallCells(S);
     for (let i = 1; i < out.length; i++) if (!Number.isFinite(walkingChord(S, out[i - 1], out[i], costs, walls))) return null;
   }
   return out.length > 1 ? out : null;
@@ -3407,6 +3478,10 @@ function houseYard(h) {
   const d = backDir(h), [w, dp] = fpSize(h, h.kind || 'house');
   return fpRect(h.x + d.x * (dp / 2 + 6), h.y + d.y * (dp / 2 + 6), Math.max(w, 15), 12, h.angle ?? 0);
 }
+// A conservative rotated hull covers the seeded margins of the cultivated strip.
+function fieldContour(f, strip = f.strip, gap = 0) {
+  return fpRect(f.x, f.y, strip?.length ?? 18, strip?.width ?? 14, strip?.angle ?? 0, gap);
+}
 // what a building site will take when it is done (null: nothing new on the ground)
 function siteContours(S, g, st, gap = 0) {
   if (!st) return null;
@@ -3417,7 +3492,8 @@ function siteContours(S, g, st, gap = 0) {
   if (k === 'extend' && h) { const p = shiftPlace(h, backDir(h), EXT_DEPTH / 2); return houseContours({ ...h, x: p.x, y: p.y, footprint: { width: h.footprint?.width ?? 10, depth: (h.footprint?.depth ?? 10) + EXT_DEPTH } }, gap); }
   if (k === 'yardOut' && h) return houseContours({ ...h, out: { ...(h.out || {}), [st.part]: S.tick } }, gap).slice(1);
   if (k === 'repair' && h) return houseContours(h, gap);
-  if (k === 'field' || k === 'fboat' || k === 'upkeep' || k === 'mend' || !BUILD_KINDS[k]) return null;
+  if (k === 'field' || k === 'clear') return [fieldContour(st, st.strip, gap)];
+  if (k === 'fboat' || k === 'upkeep' || k === 'mend' || !BUILD_KINDS[k]) return null;
   return buildContours({ ...st, layout: st.layout, segments: st.layout?.segments }, gap);
 }
 // the ground taken on the island now: a cell index of contours with their owners
@@ -3427,6 +3503,7 @@ function fpTaken(S) {
     if (!g.home || g.dead) continue;
     for (const h of g.houses) if (!h.ruined) { for (const r of houseContours(h)) add(r, h); if (h.angle !== undefined) add(houseYard(h), h, true); }
     for (const b of g.builds) if (b.state !== 'ruin') for (const r of buildContours(b)) add(r, b);
+    for (const f of g.fields) add(fieldContour(f), f);
     if (g.site) for (const r of siteContours(S, g, g.site) || []) add(r, g.site.hid !== undefined ? houseOf(g, g.site.hid) || g.site : g.site);
   }
   return cells;
@@ -3434,7 +3511,7 @@ function fpTaken(S) {
 // a candidate scan looks at the ground many times in a row: it is read once while nothing has been built or begun
 function fpTakenCached(S) {
   let key = S.tick;
-  for (const g of S.groups) if (g.home && !g.dead) key = key * 31 + g.houses.length * 7 + g.builds.length * 13 + (g.site ? g.site.started + 1 : 0) | 0;
+  for (const g of S.groups) if (g.home && !g.dead) key = key * 31 + g.houses.length * 7 + g.builds.length * 13 + g.fields.length * 17 + (g.site ? g.site.started + 1 : 0) | 0;
   if (S._fpTaken?.key !== key) S._fpTaken = { key, cells: fpTaken(S) };
   return S._fpTaken.cells;
 }
@@ -6572,7 +6649,8 @@ function yardFinish(S, g, st) {
     const p = shiftPlace(h, backDir(h), EXT_DEPTH / 2); h.x = p.x; h.y = p.y; Y.extend++;
     if (ow) bio(S, ow, 'house', 'Пристраивает к дому прируб: семья выросла');
   } else if (st.kind === 'yardOut') {
-    (h.out ||= {})[st.part] = S.tick; Y[st.part]++;
+    (h.out ||= {})[st.part] = S.tick;
+    Y[st.part] = (Y[st.part] || 0) + 1;
     if (ow && st.part !== 'fence') bio(S, ow, 'house', st.part === 'store' ? 'Ставит во дворе клеть для запасов' : st.part === 'brew' ? 'Ставит во дворе пивоварню' : st.part === 'hives' ? 'Ставит у двора колоды-ульи' : 'Ставит во дворе хлев для скота');
   }
 }
@@ -10611,6 +10689,7 @@ function woodlandMonth(S, g) {
 // a forest cell to clear for a field, when the village needs fields and no open land is left
 function clearSpot(S, g) {
   const hc = cellAt(g.home.x, g.home.y), ci = hc % N, cj = Math.floor(hc / N);
+  const layout = villageLayout(S, g);
   let best = null, bv = -1e9;
   for (let dj = -8; dj <= 8; dj++) for (let di = -8; di <= 8; di++) {
     const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue;
@@ -10619,10 +10698,15 @@ function clearSpot(S, g) {
     const cl = clearanceOf(S, c); if (!cl) continue;
     const { x, y } = cellXY(c), d = Math.hypot(x - g.home.x, y - g.home.y);
     if (d < 48 || d > 190 || riverDist(S, x, y) < 28 || onMonument(S, x, y) || dreadAt(S, x, y, 40) || !streetClear(g, { x, y }, 10) || townKeepsOut(S, { x, y })) continue; // Ж4
-    if (g.houses.some(h => Math.abs(h.x - x) < 16 && Math.abs(h.y - y) < 16)) continue;
     let adj = 0; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = c + ox + oy * N; if (S.occ[q] === g.id) adj++; }
-    const v = -cl.work / 40 - d / 110 + adj * 0.45;
-    if (v > bv && fieldAccess(S, hc, c)) { bv = v; best = { c, x, y, cl, stage }; }
+    let v = -cl.work / 40 - d / 110 + adj * 0.45;
+    if (v <= bv) continue;
+    const p = { x, y };
+    if (fordOnWay(S, g.home, p) && (v -= 1.5) <= bv) continue; // Ж4: not across a ford from the village
+    const plan = fieldPlan(g, layout, p);
+    if (!plan) continue;
+    const strip = fieldStrip(S, c, p, plan.angle, plan.yard, layout.type);
+    if (fieldFits(S, g, p, strip)) { bv = v; best = { c, x, y, cl, stage, strip }; }
   }
   if (!best) return null;
   // who clears: the family with the most hands and the fewest fields of its own; the field will be theirs
@@ -10633,7 +10717,7 @@ function clearSpot(S, g) {
   // any time of tilling); grubbing out the stumps of a cut-over otherwise
   const summer = seasonOf(S.tick, S.climate) === 2, method = best.stage >= FOREST.scrub && (summer || S.climate === 'north') ? 'burn' : 'grub';
   S.occ[best.c] = g.id; if (S.own) S.own[best.c] = g.id;
-  return { kind: 'clear', x: best.x, y: best.y, c: best.c, method, by: clearer ? clearer.id : null, stage0: best.stage, prog: 0, need: Math.round(best.cl.work * (method === 'burn' ? 0.6 : 1)) };
+  return { kind: 'clear', x: best.x, y: best.y, c: best.c, strip: best.strip, method, by: clearer ? clearer.id : null, stage0: best.stage, prog: 0, need: Math.round(best.cl.work * (method === 'burn' ? 0.6 : 1)) };
 }
 function clearFinish(S, g, st) {
   const W = woodStats(S), c = st.c, stage = S.forest[c], wood = S.wood[c] || 0;
@@ -10644,6 +10728,7 @@ function clearFinish(S, g, st) {
   if (S.ter[c] === 'f') { S.ter = S.ter.slice(0, c) + 'g' + S.ter.slice(c + 1); S.navV++; }
   const H = st.by && S._a.get(st.by), mine = H && H.group === g.id;
   const f = { x: st.x, y: st.y, c, fert: st.method === 'burn' ? 1.3 : 0.75, cleared: S.tick, method: st.method, owner: mine ? H.id : g.land === 'private' ? g.leader : null, assart: !!mine };
+  if (st.strip) { f.angle = st.strip.angle; f.strip = st.strip; }
   if (st.method === 'burn') f.ashUntil = S.tick + 360 * 3; else f.stumpsUntil = S.tick + 360 * 5;
   g.fields.push(f); if (mine) W.assart++;
   const first = !g.cleared; g.cleared = (g.cleared || 0) + 1;

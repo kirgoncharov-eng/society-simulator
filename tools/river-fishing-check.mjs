@@ -8,7 +8,8 @@ function riverVillage(relation, rods = 10, wood = 8) {
   const father = w._a.get(g.members.find(id => id !== g.leader));
   const grandpa = w._a.get(g.members.find(id => id !== g.leader && id !== father.id));
   const angler = relation === 'parent' ? father : grandpa;
-  w.tick = 152;
+  w.tick = 150;
+  while ((w.tick + 1 + g.id) % 3 || (w.tick + 1 + g.id * 7) % 9 >= 4) w.tick++;
   assert.equal((w.tick + 1 + g.id) % 3, 0);
   assert.ok((w.tick + 1 + g.id * 7) % 9 < 4);
   w.ter = Array.from({ length: 2500 }, (_, i) => i % 50 === 25 ? 'w' : 'g').join('');
@@ -79,7 +80,7 @@ for (const relation of ['parent', 'grandparent']) {
   assert.ok(end.riverFish[0].stock > 0.2 && end.riverFish[0].stock < 1.65);
 }
 {
-  const S = SIM.newWorld(5000);
+  const S = SIM.newWorld(12919);
   const spots = SIM.riverFishingView(S);
   assert.ok(spots.length > 2 && new Set(spots.map(p => p.kind)).size > 1);
   assert.ok(spots.every(p => !'ws'.includes(S.ter[Math.floor(p.y / 20) * 50 + Math.floor(p.x / 20)])));

@@ -362,6 +362,9 @@ function trailMask(S) {
     const rects = [];
     for (const h of g.houses) if (!h.ruined) rects.push(...houseContours(h, 2));
     for (const b of g.builds) if (b.state !== 'ruin' && b.kind !== 'bridge' && b.kind !== 'palisade') rects.push(...buildContours(b, 2));
+    // a house or a building going up: the trail of last month does not run on through it when it is done
+    const st = g.site;
+    if (st && Number.isFinite(st.x) && BUILD_KINDS[st.kind] && !['bridge', 'palisade', 'field', 'clear', 'upkeep'].includes(st.kind)) rects.push(...buildContours(st, 2));
     for (const R of rects) fill(R.minX, R.minY, R.maxX, R.maxY, p => {
       const dx = p.x - R.x, dy = p.y - R.y;
       return Math.abs(dx * R.u0 + dy * R.u1) <= R.w && Math.abs(-dx * R.u1 + dy * R.u0) <= R.d;

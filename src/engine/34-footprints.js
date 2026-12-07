@@ -54,6 +54,10 @@ function houseYard(h) {
   const d = backDir(h), [w, dp] = fpSize(h, h.kind || 'house');
   return fpRect(h.x + d.x * (dp / 2 + 6), h.y + d.y * (dp / 2 + 6), Math.max(w, 15), 12, h.angle ?? 0);
 }
+// A conservative rotated hull covers the seeded margins of the cultivated strip.
+function fieldContour(f, strip = f.strip, gap = 0) {
+  return fpRect(f.x, f.y, strip?.length ?? 18, strip?.width ?? 14, strip?.angle ?? 0, gap);
+}
 // what a building site will take when it is done (null: nothing new on the ground)
 function siteContours(S, g, st, gap = 0) {
   if (!st) return null;
@@ -64,7 +68,8 @@ function siteContours(S, g, st, gap = 0) {
   if (k === 'extend' && h) { const p = shiftPlace(h, backDir(h), EXT_DEPTH / 2); return houseContours({ ...h, x: p.x, y: p.y, footprint: { width: h.footprint?.width ?? 10, depth: (h.footprint?.depth ?? 10) + EXT_DEPTH } }, gap); }
   if (k === 'yardOut' && h) return houseContours({ ...h, out: { ...(h.out || {}), [st.part]: S.tick } }, gap).slice(1);
   if (k === 'repair' && h) return houseContours(h, gap);
-  if (k === 'field' || k === 'fboat' || k === 'upkeep' || k === 'mend' || !BUILD_KINDS[k]) return null;
+  if (k === 'field' || k === 'clear') return [fieldContour(st, st.strip, gap)];
+  if (k === 'fboat' || k === 'upkeep' || k === 'mend' || !BUILD_KINDS[k]) return null;
   return buildContours({ ...st, layout: st.layout, segments: st.layout?.segments }, gap);
 }
 // the ground taken on the island now: a cell index of contours with their owners
@@ -74,6 +79,7 @@ function fpTaken(S) {
     if (!g.home || g.dead) continue;
     for (const h of g.houses) if (!h.ruined) { for (const r of houseContours(h)) add(r, h); if (h.angle !== undefined) add(houseYard(h), h, true); }
     for (const b of g.builds) if (b.state !== 'ruin') for (const r of buildContours(b)) add(r, b);
+    for (const f of g.fields) add(fieldContour(f), f);
     if (g.site) for (const r of siteContours(S, g, g.site) || []) add(r, g.site.hid !== undefined ? houseOf(g, g.site.hid) || g.site : g.site);
   }
   return cells;
@@ -81,7 +87,7 @@ function fpTaken(S) {
 // a candidate scan looks at the ground many times in a row: it is read once while nothing has been built or begun
 function fpTakenCached(S) {
   let key = S.tick;
-  for (const g of S.groups) if (g.home && !g.dead) key = key * 31 + g.houses.length * 7 + g.builds.length * 13 + (g.site ? g.site.started + 1 : 0) | 0;
+  for (const g of S.groups) if (g.home && !g.dead) key = key * 31 + g.houses.length * 7 + g.builds.length * 13 + g.fields.length * 17 + (g.site ? g.site.started + 1 : 0) | 0;
   if (S._fpTaken?.key !== key) S._fpTaken = { key, cells: fpTaken(S) };
   return S._fpTaken.cells;
 }

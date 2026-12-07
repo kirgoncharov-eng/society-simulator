@@ -158,6 +158,7 @@ function woodlandMonth(S, g) {
 // a forest cell to clear for a field, when the village needs fields and no open land is left
 function clearSpot(S, g) {
   const hc = cellAt(g.home.x, g.home.y), ci = hc % N, cj = Math.floor(hc / N);
+  const layout = villageLayout(S, g);
   let best = null, bv = -1e9;
   for (let dj = -8; dj <= 8; dj++) for (let di = -8; di <= 8; di++) {
     const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue;
@@ -166,10 +167,15 @@ function clearSpot(S, g) {
     const cl = clearanceOf(S, c); if (!cl) continue;
     const { x, y } = cellXY(c), d = Math.hypot(x - g.home.x, y - g.home.y);
     if (d < 48 || d > 190 || riverDist(S, x, y) < 28 || onMonument(S, x, y) || dreadAt(S, x, y, 40) || !streetClear(g, { x, y }, 10) || townKeepsOut(S, { x, y })) continue; // Ж4
-    if (g.houses.some(h => Math.abs(h.x - x) < 16 && Math.abs(h.y - y) < 16)) continue;
     let adj = 0; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = c + ox + oy * N; if (S.occ[q] === g.id) adj++; }
-    const v = -cl.work / 40 - d / 110 + adj * 0.45;
-    if (v > bv && fieldAccess(S, hc, c)) { bv = v; best = { c, x, y, cl, stage }; }
+    let v = -cl.work / 40 - d / 110 + adj * 0.45;
+    if (v <= bv) continue;
+    const p = { x, y };
+    if (fordOnWay(S, g.home, p) && (v -= 1.5) <= bv) continue; // Ж4: not across a ford from the village
+    const plan = fieldPlan(g, layout, p);
+    if (!plan) continue;
+    const strip = fieldStrip(S, c, p, plan.angle, plan.yard, layout.type);
+    if (fieldFits(S, g, p, strip)) { bv = v; best = { c, x, y, cl, stage, strip }; }
   }
   if (!best) return null;
   // who clears: the family with the most hands and the fewest fields of its own; the field will be theirs
@@ -180,7 +186,7 @@ function clearSpot(S, g) {
   // any time of tilling); grubbing out the stumps of a cut-over otherwise
   const summer = seasonOf(S.tick, S.climate) === 2, method = best.stage >= FOREST.scrub && (summer || S.climate === 'north') ? 'burn' : 'grub';
   S.occ[best.c] = g.id; if (S.own) S.own[best.c] = g.id;
-  return { kind: 'clear', x: best.x, y: best.y, c: best.c, method, by: clearer ? clearer.id : null, stage0: best.stage, prog: 0, need: Math.round(best.cl.work * (method === 'burn' ? 0.6 : 1)) };
+  return { kind: 'clear', x: best.x, y: best.y, c: best.c, strip: best.strip, method, by: clearer ? clearer.id : null, stage0: best.stage, prog: 0, need: Math.round(best.cl.work * (method === 'burn' ? 0.6 : 1)) };
 }
 function clearFinish(S, g, st) {
   const W = woodStats(S), c = st.c, stage = S.forest[c], wood = S.wood[c] || 0;
@@ -191,6 +197,7 @@ function clearFinish(S, g, st) {
   if (S.ter[c] === 'f') { S.ter = S.ter.slice(0, c) + 'g' + S.ter.slice(c + 1); S.navV++; }
   const H = st.by && S._a.get(st.by), mine = H && H.group === g.id;
   const f = { x: st.x, y: st.y, c, fert: st.method === 'burn' ? 1.3 : 0.75, cleared: S.tick, method: st.method, owner: mine ? H.id : g.land === 'private' ? g.leader : null, assart: !!mine };
+  if (st.strip) { f.angle = st.strip.angle; f.strip = st.strip; }
   if (st.method === 'burn') f.ashUntil = S.tick + 360 * 3; else f.stumpsUntil = S.tick + 360 * 5;
   g.fields.push(f); if (mine) W.assart++;
   const first = !g.cleared; g.cleared = (g.cleared || 0) + 1;

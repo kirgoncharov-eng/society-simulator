@@ -249,7 +249,8 @@ function yardFinish(S, g, st) {
     const p = shiftPlace(h, backDir(h), EXT_DEPTH / 2); h.x = p.x; h.y = p.y; Y.extend++;
     if (ow) bio(S, ow, 'house', 'Пристраивает к дому прируб: семья выросла');
   } else if (st.kind === 'yardOut') {
-    (h.out ||= {})[st.part] = S.tick; Y[st.part]++;
+    (h.out ||= {})[st.part] = S.tick;
+    Y[st.part] = (Y[st.part] || 0) + 1;
     if (ow && st.part !== 'fence') bio(S, ow, 'house', st.part === 'store' ? 'Ставит во дворе клеть для запасов' : st.part === 'brew' ? 'Ставит во дворе пивоварню' : st.part === 'hives' ? 'Ставит у двора колоды-ульи' : 'Ставит во дворе хлев для скота');
   }
 }
