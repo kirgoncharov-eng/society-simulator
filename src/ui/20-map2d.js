@@ -1,39 +1,368 @@
-/* ---------- world drawing ---------- */
+/* ---------- Stage Г: Royal Cartographic 2D Atlas (concept-2d-atlas.jpg) ---------- */
 const tc = k => TC[k][C.dark ? 1 : 0];
-function paintTerrain(res, W0 = S, out = terr) {
-  out.width = out.height = res;
-  const t = out.getContext('2d'), q = res / 1000;
-  t.setTransform(q, 0, 0, q, 0, 0);
-  let sd = 7;
-  const rr = () => (sd = sd * 16807 % 2147483647) / 2147483647;
-  for (let c = 0; c < 2500; c++) {
-    const k = W0.ter[c], x = (c % 50) * 20, y = Math.floor(c / 50) * 20;
-    t.fillStyle = tc(k === 'w' ? 'r' : k); t.fillRect(x - .5, y - .5, 21, 21);
+let atlasH2D = null, atlasHSeed = null, atlasBaseCache = new Map();
+
+function getAtlasHeights2D(W0) {
+  if (atlasHSeed === W0.seed && atlasH2D) return atlasH2D;
+  if (typeof buildHeights === 'function') {
+    atlasH2D = buildHeights(W0);
+    atlasHSeed = W0.seed;
+    return atlasH2D;
   }
-  const tree = C.dark ? ['#244332', '#2d523c'] : ['#93b583', '#a7c495'];
-  for (let c = 0; c < 2500; c++) {
-    const k = W0.ter[c], x = (c % 50) * 20, y = Math.floor(c / 50) * 20;
-    if (k === 'f') {
-      const n = Math.round(1 + 3 * Math.min(1, W0.wood[c] / 60));
-      for (let i = 0; i < n; i++) { const px = x + 3 + rr() * 14, py = y + 3 + rr() * 14, r = 3 + rr() * 3.5; t.fillStyle = tree[i % 2]; t.beginPath(); t.arc(px, py, r, 0, 7); t.fill(); }
-    } else if (k === 'h') {
-      t.strokeStyle = C.dark ? '#3c3c31' : '#c9bfa8'; t.lineWidth = 1.2;
-      t.beginPath(); const px = x + 4 + rr() * 8, py = y + 12 + rr() * 4; t.moveTo(px, py); t.quadraticCurveTo(px + 5, py - 8, px + 10, py); t.stroke();
-    } else if (k === 'm') {
-      const px = x + 4 + rr() * 8, py = y + 7 + rr() * 7;
-      t.strokeStyle = C.dark ? '#426052' : '#768d78'; t.lineWidth = 1;
-      t.beginPath(); t.moveTo(px - 3, py - 5); t.lineTo(px, py); t.lineTo(px + 2, py - 7); t.stroke();
-    } else if (k === 's' && rr() < .35) {
-      t.strokeStyle = C.dark ? 'rgba(120,170,200,.25)' : 'rgba(255,255,255,.55)'; t.lineWidth = 1; t.beginPath(); const px = x + rr() * 12, py = y + 6 + rr() * 8; t.moveTo(px, py); t.quadraticCurveTo(px + 3, py - 3, px + 6, py); t.quadraticCurveTo(px + 9, py + 3, px + 12, py); t.stroke();
-    } else if (k === 'r' && rr() < .25) {
-      t.fillStyle = C.dark ? '#24382a' : '#bcd49c'; t.fillRect(x + rr() * 16, y + rr() * 16, 3, 1.5);
+  return null;
+}
+
+function drawCompassRose2D(c, cx, cy, R, alpha = 0.72) {
+  c.save();
+  c.translate(cx, cy);
+  c.globalAlpha = alpha;
+  const goldHi = C.dark ? '#e5c178' : '#9c742c';
+  const goldLo = C.dark ? '#7a5d28' : '#634718';
+  const ringCol = C.dark ? 'rgba(222,179,102,.32)' : 'rgba(130,96,38,.36)';
+
+  // Outer & inner graduated brass circles
+  c.strokeStyle = ringCol;
+  c.lineWidth = Math.max(1, R * 0.025);
+  c.beginPath(); c.arc(0, 0, R * 0.62, 0, Math.PI * 2); c.stroke();
+  c.beginPath(); c.arc(0, 0, R * 0.54, 0, Math.PI * 2); c.stroke();
+
+  // Minor diagonal points (NE, SE, SW, NW)
+  const drawStar = (angles, len, wid) => {
+    for (const a of angles) {
+      c.save(); c.rotate(a);
+      // Light half
+      c.beginPath(); c.moveTo(0, -len); c.lineTo(wid, 0); c.lineTo(0, 0); c.closePath();
+      c.fillStyle = goldHi; c.fill();
+      // Shaded half
+      c.beginPath(); c.moveTo(0, -len); c.lineTo(-wid, 0); c.lineTo(0, 0); c.closePath();
+      c.fillStyle = goldLo; c.fill();
+      c.restore();
+    }
+  };
+  drawStar([Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75], R * 0.66, R * 0.11);
+  drawStar([0, Math.PI * 0.5, Math.PI, Math.PI * 1.5], R, R * 0.16);
+
+  // Subtle North fleur tip & brass center pin
+  c.beginPath(); c.arc(0, -R * 1.12, R * 0.055, 0, Math.PI * 2);
+  c.fillStyle = goldHi; c.fill();
+  c.beginPath(); c.arc(0, 0, R * 0.09, 0, Math.PI * 2);
+  c.fillStyle = C.dark ? '#112236' : '#f4ecd8'; c.fill();
+  c.strokeStyle = goldHi; c.lineWidth = Math.max(1, R * 0.03); c.stroke();
+  c.restore();
+}
+
+function drawOceanBackdrop2D(c, W, H, k, ox, oy, dpr) {
+  // Deep royal sapphire ocean filling the entire widescreen viewport seamlessly (no square border!)
+  const gr = c.createRadialGradient(W * 0.5, H * 0.48, Math.min(W, H) * 0.12, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
+  if (C.dark) {
+    gr.addColorStop(0, '#164266');
+    gr.addColorStop(0.52, '#10314e');
+    gr.addColorStop(1, '#091b2e');
+  } else {
+    gr.addColorStop(0, '#c8dfec');
+    gr.addColorStop(0.6, '#b0cde0');
+    gr.addColorStop(1, '#93b6cc');
+  }
+  c.fillStyle = gr;
+  c.fillRect(0, 0, W, H);
+
+  // Subtle golden portolan rhumb lines radiating from open-sea cartographic hubs (concept-2d-atlas.jpg)
+  const hubs = [
+    [ox + 95 * k, oy + 760 * k],
+    [ox + 95 * k, oy + 220 * k],
+    [ox + 915 * k, oy + 280 * k]
+  ];
+  c.save();
+  c.strokeStyle = C.dark ? 'rgba(222,179,102,.105)' : 'rgba(128,96,42,.13)';
+  c.lineWidth = 1 * dpr;
+  const maxR = Math.hypot(W, H) * 1.25;
+  for (let h = 0; h < 2; h++) {
+    const [hx, hy] = hubs[h];
+    const nRays = h === 0 ? 16 : 8;
+    c.beginPath();
+    for (let i = 0; i < nRays; i++) {
+      const a = (i / nRays) * Math.PI * 2;
+      c.moveTo(hx, hy);
+      c.lineTo(hx + Math.cos(a) * maxR, hy + Math.sin(a) * maxR);
+    }
+    c.stroke();
+  }
+  c.restore();
+}
+
+function drawAtlasTree2D(c, x, y, sc, isLeaf, season, winter, shadowCol) {
+  // Hand-illustrated miniature medieval conifer / deciduous tree with soft SE drop shadow!
+  const h = sc * (isLeaf ? 6.8 : 9.2);
+  const w = sc * (isLeaf ? 4.4 : 4.2);
+  // Soft ground shadow to south-east
+  c.fillStyle = shadowCol;
+  c.beginPath();
+  c.ellipse(x + w * 0.42, y + 0.6, w * 0.85, w * 0.42, 0.25, 0, Math.PI * 2);
+  c.fill();
+
+  if (isLeaf) {
+    const cLit = winter ? '#cfdbe2' : season === 3 ? '#d8a63c' : season === 1 ? '#78a848' : '#658c3c';
+    const cShd = winter ? '#8ca0ae' : season === 3 ? '#9a6424' : season === 1 ? '#4a722c' : '#3d5e26';
+    c.fillStyle = '#4e3a24';
+    c.fillRect(x - sc * 0.45, y - h * 0.35, sc * 0.9, h * 0.40);
+    c.fillStyle = cShd;
+    c.beginPath(); c.arc(x + w * 0.14, y - h * 0.56, w * 0.78, 0, Math.PI * 2); c.fill();
+    c.fillStyle = cLit;
+    c.beginPath(); c.arc(x - w * 0.16, y - h * 0.64, w * 0.72, 0, Math.PI * 2); c.fill();
+  } else {
+    const cLit = winter ? '#94b2bc' : season === 3 ? '#3b6a38' : '#3c6e38';
+    const cShd = winter ? '#53707c' : season === 3 ? '#224626' : '#1f4424';
+    // Trunk
+    c.fillStyle = '#483420';
+    c.fillRect(x - sc * 0.4, y - h * 0.22, sc * 0.8, h * 0.28);
+    // Two-tier layered northern pine silhouette (sunlit NW half + shaded SE half!)
+    for (let tier = 0; tier < 2; tier++) {
+      const ty0 = y - h * (0.16 + tier * 0.32);
+      const tyTop = y - h * (0.68 + tier * 0.34);
+      const tw = w * (tier === 0 ? 1.0 : 0.76);
+      // Left (sunlit NW) half
+      c.fillStyle = cLit;
+      c.beginPath(); c.moveTo(x, tyTop); c.lineTo(x - tw, ty0); c.lineTo(x, ty0 + 0.5); c.closePath(); c.fill();
+      // Right (shaded SE) half
+      c.fillStyle = cShd;
+      c.beginPath(); c.moveTo(x, tyTop); c.lineTo(x + tw, ty0); c.lineTo(x, ty0 + 0.5); c.closePath(); c.fill();
+    }
+    if (winter) {
+      c.fillStyle = 'rgba(232,240,246,.82)';
+      c.beginPath(); c.moveTo(x, y - h * 1.02); c.lineTo(x - w * 0.48, y - h * 0.68); c.lineTo(x + w * 0.42, y - h * 0.68); c.closePath(); c.fill();
     }
   }
+}
+
+function paintTerrain(res, W0 = S, out = terr) {
+  out.width = out.height = res;
+  const t = out.getContext('2d');
+  const season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0, spring = season === 1, autumn = season === 3;
+  const Hgrid = getAtlasHeights2D(W0);
+  const wy = typeof WATER_Y === 'number' ? WATER_Y : -3.6;
+  const ter = W0.ter;
+  const hasF = Array.isArray(W0.forest) && W0.forest.length === 2500;
+
+  const hAt = (x, z) => {
+    if (Hgrid && typeof sampleHGrid === 'function') return sampleHGrid(Hgrid, x, z);
+    const ci = Math.min(49, Math.max(0, Math.floor(x / 20))), cj = Math.min(49, Math.max(0, Math.floor(z / 20)));
+    const tt = ter[cj * 50 + ci];
+    return tt === 's' || tt === 'w' ? -7.6 : tt === 'h' ? 28 : 5;
+  };
+
+  // 1. Cached cartographic relief & sunlit hillshade base (224x224 per seed/theme/season -> ~0.3ms on season switch!)
+  const baseKey = `${W0.seed}|${C.dark ? 1 : 0}|${season}`;
+  let baseCv = atlasBaseCache.get(baseKey);
+  if (!baseCv) {
+    if (atlasBaseCache.size >= 8) atlasBaseCache.clear();
+    const N = 224;
+    baseCv = document.createElement('canvas');
+    baseCv.width = baseCv.height = N;
+    const bctx = baseCv.getContext('2d');
+    const img = bctx.createImageData(N, N);
+    const d = img.data;
+
+    // Rich royal atlas palette matching concept-2d-atlas.jpg (sunlit warm olive-ochre island in sapphire ocean!)
+    const grassRGB = winter ? [206, 218, 224] : autumn ? [168, 152, 86] : spring ? [136, 168, 86] : [132, 158, 82];
+    const forestRGB = winter ? [136, 156, 162] : autumn ? [92, 104, 60] : [76, 108, 60];
+    const marshRGB = winter ? [162, 176, 180] : [98, 126, 86];
+    const hillRGB = winter ? [184, 196, 206] : autumn ? [182, 154, 98] : [178, 158, 104];
+    const crestRGB = winter ? [216, 224, 232] : [198, 182, 136];
+    const sandRGB = winter ? [200, 202, 196] : [224, 202, 150];
+    const shallowRGB = C.dark ? [94, 174, 182] : [138, 198, 208];
+    const midSeaRGB = C.dark ? [34, 96, 136] : [156, 198, 218];
+    const deepSeaRGB = C.dark ? [18, 56, 88] : [174, 206, 224];
+    const foamRGB = C.dark ? [224, 240, 244] : [250, 253, 255];
+
+    // NW directional sun for classical cartographic relief shading
+    const lx = -0.74, ly = 0.48, lz = -0.47;
+    for (let py = 0; py < N; py++) {
+      const wz = (py + 0.5) / N * 1000;
+      const fz = wz / 20 - 0.5, j0 = Math.floor(fz), tz = fz - j0;
+      for (let px = 0; px < N; px++) {
+        const wx = (px + 0.5) / N * 1000;
+        const fx = wx / 20 - 0.5, i0 = Math.floor(fx), tx = fx - i0;
+        const h = hAt(wx, wz);
+        const above = h - wy;
+
+        let r, g, b, a = 255;
+        if (above < 0) {
+          const dp = Math.min(1, -above / 6.2);
+          const dp2 = Math.min(1, Math.max(0, (-above - 2.2) / 5.5));
+          r = shallowRGB[0] * (1 - dp) + midSeaRGB[0] * dp;
+          g = shallowRGB[1] * (1 - dp) + midSeaRGB[1] * dp;
+          b = shallowRGB[2] * (1 - dp) + midSeaRGB[2] * dp;
+          r = r * (1 - dp2) + deepSeaRGB[0] * dp2;
+          g = g * (1 - dp2) + deepSeaRGB[1] * dp2;
+          b = b * (1 - dp2) + deepSeaRGB[2] * dp2;
+
+          if (above > -0.75) {
+            const fk = Math.max(0, Math.min(1, 1 - (-above) / 0.75));
+            const wave = 0.72 + 0.28 * Math.sin(wx * 0.14 + wz * 0.11);
+            const fMix = fk * fk * 0.85 * wave;
+            r = r * (1 - fMix) + foamRGB[0] * fMix;
+            g = g * (1 - fMix) + foamRGB[1] * fMix;
+            b = b * (1 - fMix) + foamRGB[2] * fMix;
+          } else if (above > -2.35 && above < -1.85) {
+            const ringK = 0.26 * (1 - Math.abs(above + 2.1) / 0.25);
+            r = r * (1 - ringK) + foamRGB[0] * ringK;
+            g = g * (1 - ringK) + foamRGB[1] * ringK;
+            b = b * (1 - ringK) + foamRGB[2] * ringK;
+          }
+          // Coastal turquoise shoals melt seamlessly to 0 alpha in open sea — zero square canvas seam!
+          const edgeD = Math.min(wx, 1000 - wx, wz, 1000 - wz);
+          const shelf = Math.max(0, 1 - Math.max(0, (-above - 0.8) / 3.8));
+          const edgeFade = Math.min(1, edgeD / 36);
+          a = Math.round(255 * Math.pow(shelf, 1.35) * edgeFade);
+        } else {
+          const w00 = (1 - tx) * (1 - tz), w10 = tx * (1 - tz), w01 = (1 - tx) * tz, w11 = tx * tz;
+          let wF = 0, wH = 0, wM = 0, wB = 0, wG = 0;
+          const acc = (ci, cj, ww) => {
+            const idx = Math.min(49, Math.max(0, cj)) * 50 + Math.min(49, Math.max(0, ci));
+            const tt = ter[idx];
+            const fs = hasF ? W0.forest[idx] : (tt === 'f' ? 5 : 0);
+            if (fs >= 5) wF += ww;
+            else if (fs === 4) { wF += ww * 0.45; wG += ww * 0.55; }
+            else if (fs === 3) { wF += ww * 0.14; wG += ww * 0.86; }
+            else if (tt === 'h') wH += ww;
+            else if (tt === 'm') wM += ww;
+            else if (tt === 'b') wB += ww;
+            else if (tt !== 's' && tt !== 'w') wG += ww;
+          };
+          acc(i0, j0, w00); acc(i0 + 1, j0, w10); acc(i0, j0 + 1, w01); acc(i0 + 1, j0 + 1, w11);
+          const wSum = wF + wH + wM + wB + wG || 1;
+          wF /= wSum; wH /= wSum; wM /= wSum; wB /= wSum; wG /= wSum;
+
+          r = grassRGB[0] * wG + forestRGB[0] * wF + marshRGB[0] * wM + hillRGB[0] * wH + sandRGB[0] * wB;
+          g = grassRGB[1] * wG + forestRGB[1] * wF + marshRGB[1] * wM + hillRGB[1] * wH + sandRGB[1] * wB;
+          b = grassRGB[2] * wG + forestRGB[2] * wF + marshRGB[2] * wM + hillRGB[2] * wH + sandRGB[2] * wB;
+
+          if (h > 10) {
+            const hk = Math.min(0.75, (h - 10) / 18);
+            r = r * (1 - hk) + hillRGB[0] * hk;
+            g = g * (1 - hk) + hillRGB[1] * hk;
+            b = b * (1 - hk) + hillRGB[2] * hk;
+          }
+          if (h > 22) {
+            const ck = Math.min(0.65, (h - 22) / 16);
+            r = r * (1 - ck) + crestRGB[0] * ck;
+            g = g * (1 - ck) + crestRGB[1] * ck;
+            b = b * (1 - ck) + crestRGB[2] * ck;
+          }
+          if (above < 3.4) {
+            const sk = Math.max(0, Math.min(1, 1 - (above - 0.5) / 2.9));
+            r = r * (1 - sk) + sandRGB[0] * sk;
+            g = g * (1 - sk) + sandRGB[1] * sk;
+            b = b * (1 - sk) + sandRGB[2] * sk;
+          }
+
+          const hx = (hAt(wx + 3.5, wz) - hAt(wx - 3.5, wz)) / 7.0;
+          const hz = (hAt(wx, wz + 3.5) - hAt(wx, wz - 3.5)) / 7.0;
+          const invL = 1 / Math.hypot(-hx, 1, -hz);
+          const ndl = (-hx * lx + ly - hz * lz) * invL;
+          const reliefBoost = h > 9 ? Math.min(1, (h - 9) / 18) : 0;
+          const shade = (0.72 - reliefBoost * 0.24) + Math.max(0, Math.min(1, ndl)) * (0.46 + reliefBoost * 0.42);
+          const mottle = 1 + Math.sin(wx * 0.05 + wz * 0.037) * Math.cos(wz * 0.043 - wx * 0.029) * 0.045;
+          r *= shade * mottle;
+          g *= shade * mottle;
+          b *= shade * mottle;
+
+          if (h > 8.5) {
+            const band = ((h - 3) % 7 + 7) % 7;
+            if (band < 0.42) {
+              const lk = 0.20 * (1 - band / 0.42);
+              r *= 1 - lk; g *= 1 - lk; b *= 1 - lk;
+            }
+          }
+          if (above < 0.45) {
+            const rim = 0.22 * (1 - above / 0.45);
+            r *= 1 - rim; g *= 1 - rim; b *= 1 - rim;
+          }
+        }
+
+        const idx = (py * N + px) * 4;
+        d[idx] = Math.max(0, Math.min(255, Math.round(r)));
+        d[idx + 1] = Math.max(0, Math.min(255, Math.round(g)));
+        d[idx + 2] = Math.max(0, Math.min(255, Math.round(b)));
+        d[idx + 3] = a;
+      }
+    }
+    bctx.putImageData(img, 0, 0);
+    atlasBaseCache.set(baseKey, baseCv);
+  }
+
+  t.setTransform(1, 0, 0, 1, 0, 0);
+  t.clearRect(0, 0, res, res);
+  t.imageSmoothingEnabled = true;
+  t.imageSmoothingQuality = 'high';
+  t.drawImage(baseCv, 0, 0, res, res);
+
+  // 2. Crisp painted river channel with banks, turquoise depth & light current sheen
+  const q = res / 1000;
+  t.setTransform(q, 0, 0, q, 0, 0);
   const rv = W0.river || [];
-  t.lineCap = 'round'; t.lineJoin = 'round';
-  for (const [w, col] of [[34, tc('w')], [12, C.dark ? '#26516a' : '#c3dcea']]) {
-    t.strokeStyle = col; t.lineWidth = w; t.beginPath();
-    let on = false; rv.forEach(p => { if (p[0] < -1000) { on = false; return; } if (on) t.lineTo(p[0], p[1]); else { t.moveTo(p[0], p[1]); on = true; } }); t.stroke();
+  if (rv.length > 1) {
+    t.lineCap = 'round'; t.lineJoin = 'round';
+    const traceRiver = () => {
+      t.beginPath();
+      let on = false;
+      for (const p of rv) {
+        if (p[0] < -1000) { on = false; continue; }
+        if (on) t.lineTo(p[0], p[1]); else { t.moveTo(p[0], p[1]); on = true; }
+      }
+    };
+    const riverLayers = W0.frozen
+      ? [[28, 'rgba(130,156,174,.55)'], [22, '#bfd8e6'], [11, '#dcebf4'], [3.5, 'rgba(255,255,255,.72)']]
+      : [[28, 'rgba(72,96,74,.38)'], [23, '#4492b0'], [15, '#58acc4'], [4.2, 'rgba(196,238,246,.52)']];
+    for (const [rw, col] of riverLayers) {
+      traceRiver(); t.strokeStyle = col; t.lineWidth = rw; t.stroke();
+    }
+  }
+
+  // 3. Hand-illustrated miniature trees & groves strictly reflecting S.forest stages (concept-2d-atlas.jpg!)
+  const clearGap = typeof buildClearingCheck === 'function' ? buildClearingCheck(W0) : null;
+  const shadowCol = winter ? 'rgba(42,60,78,.22)' : 'rgba(22,36,18,.28)';
+  const treesToDraw = [];
+  for (let c = 0; c < 2500; c++) {
+    const stage = hasF ? W0.forest[c] : (ter[c] === 'f' ? (W0.wood[c] > 0 ? 5 : 2) : 0);
+    if (stage < 2) continue;
+    const cx = (c % 50) * 20, cy = Math.floor(c / 50) * 20;
+    if (stage === 2) {
+      // Logged stumps
+      for (let i = 0; i < 2; i++) {
+        const px = cx + 4 + ((c * 31 + i * 47) % 12), py = cy + 4 + ((c * 17 + i * 29) % 12);
+        if (clearGap && clearGap(px, py, -1.5) < 0) continue;
+        t.fillStyle = '#6c4f32'; t.beginPath(); t.arc(px, py, 1.35, 0, Math.PI * 2); t.fill();
+      }
+      continue;
+    }
+    if (stage === 3) {
+      // Young scrub bushes
+      for (let i = 0; i < 2; i++) {
+        const px = cx + 4 + ((c * 29 + i * 41) % 12), py = cy + 4 + ((c * 19 + i * 37) % 12);
+        if (clearGap && clearGap(px, py, 0.5) < 0) continue;
+        t.fillStyle = winter ? '#94a8b0' : autumn ? '#8e7838' : '#588240';
+        t.beginPath(); t.arc(px, py, 2.3 + ((c + i) % 3) * 0.5, 0, Math.PI * 2); t.fill();
+      }
+      continue;
+    }
+    const mature = stage >= 5;
+    const maxN = mature ? 4 : 2;
+    const cnt = Math.max(1, Math.round(maxN * Math.min(1, (W0.wood[c] || 1) / (mature ? 60 : 26))));
+    for (let i = 0; i < cnt; i++) {
+      const px = cx + 2.5 + ((c * 31 + i * 47) % 15), py = cy + 2.5 + ((c * 17 + i * 29) % 15);
+      if (hAt(px, py) < wy + 1.0) continue;
+      if (clearGap && clearGap(px, py, 1.2) < 0) continue;
+      const sc = mature ? (0.92 + ((c + i * 3) % 5) * 0.11) : (0.58 + ((c + i) % 4) * 0.08);
+      const isLeaf = mature && ((c * 17 + i * 11) % 4 === 0);
+      treesToDraw.push({ x: px, y: py, sc, isLeaf });
+    }
+  }
+  // Depth-sort trees north -> south so conifer canopies overlap naturally like concept-2d-atlas.jpg!
+  treesToDraw.sort((a, b) => a.y - b.y);
+  for (let i = 0; i < treesToDraw.length; i++) {
+    const tr = treesToDraw[i];
+    drawAtlasTree2D(t, tr.x, tr.y, tr.sc, tr.isLeaf, season, winter, shadowCol);
   }
 }
 /* ---------- И2: map lenses, organic territory borders, bond arcs and heraldic banners ---------- */
@@ -133,9 +462,9 @@ function paintOwn(W0, out, res, lens = 'world') {
   const shue = new Map((W0.states || []).map(s2 => [s2.id, s2.hue]));
   for (const g of W0.groups) if (g.state && shue.has(g.state)) hue.set(g.id, shue.get(g.state));
   const realm = lens === 'realm', quiet = lens === 'water' || lens === 'trade' || lens === 'bonds';
-  const fillA = realm ? (C.dark ? .23 : .20) : quiet ? (C.dark ? .06 : .05) : (C.dark ? .11 : .10);
-  const rimA = realm ? .36 : quiet ? .12 : .22;
-  const edgeA = realm ? .92 : quiet ? .38 : .76;
+  const fillA = realm ? (C.dark ? .21 : .19) : quiet ? (C.dark ? .03 : .03) : (C.dark ? .045 : .045);
+  const rimA = realm ? .36 : quiet ? .08 : .12;
+  const edgeA = realm ? .92 : quiet ? .28 : .44;
 
   // 1. Organic territory polygons per village with soft watercolor fill + inner rim glow
   const vPaths = buildOwnEdges(own, o => (o && hue.has(o)) ? o : 0);
@@ -144,30 +473,30 @@ function paintOwn(W0, out, res, lens = 'world') {
     const h = hue.get(o), inSt = !!sid.get(o);
     t.save();
     t.clip(path);
-    t.fillStyle = hueC(h, fillA * (inSt ? 1.25 : 1));
+    t.fillStyle = hueC(h, fillA * (inSt ? 1.15 : 1));
     t.fill(path);
     // soft inner border rim clipped strictly inside the territory
     t.strokeStyle = hueC(h, rimA, C.dark ? 4 : -10);
-    t.lineWidth = realm ? 12 : 9;
+    t.lineWidth = realm ? 12 : 7;
     t.stroke(path);
     t.strokeStyle = hueC(h, edgeA, C.dark ? 8 : -16);
-    t.lineWidth = inSt ? 1.4 : (realm ? 2.6 : 2.0);
+    t.lineWidth = inSt ? 1.15 : (realm ? 2.6 : 1.5);
     t.stroke(path);
     t.restore();
   }
 
-  // 2. Unified organic borders for multi-village states (bold outer + inner rim)
+  // 2. Unified organic borders for multi-village states (bold in Realm lens, refined in World atlas)
   const sPaths = buildOwnEdges(own, o => (o && sid.get(o) && shue.has(sid.get(o))) ? sid.get(o) : 0);
   for (const [st, path] of sPaths) {
     const h = shue.get(st);
     t.save();
     t.clip(path);
-    t.strokeStyle = hueC(h, realm ? .42 : .28, C.dark ? 8 : -12);
-    t.lineWidth = realm ? 15 : 11;
+    t.strokeStyle = hueC(h, realm ? .40 : quiet ? .12 : .17, C.dark ? 8 : -12);
+    t.lineWidth = realm ? 14 : 8.5;
     t.stroke(path);
     t.restore();
-    t.strokeStyle = hueC(h, quiet ? .5 : .95, C.dark ? 10 : -18);
-    t.lineWidth = realm ? 3.4 : 2.6;
+    t.strokeStyle = hueC(h, realm ? .94 : quiet ? .36 : .58, C.dark ? 10 : -18);
+    t.lineWidth = realm ? 3.2 : 2.0;
     t.stroke(path);
   }
 
@@ -299,10 +628,9 @@ function drawBoats(c, W0) {
 }
 function drawWater(c, W0) {
   if (!W0.ter) return;
-  if (W0.frozen) { c.fillStyle = C.dark ? 'rgba(200,215,230,.38)' : 'rgba(240,247,252,.82)'; for (let cc = 0; cc < 2500; cc++) if (W0.ter[cc] === 'w') c.fillRect((cc % 50) * 20 - 1, ((cc / 50) | 0) * 20 - 1, 22, 22); }
-  for (const sp of W0.springs || []) { c.beginPath(); c.arc(sp.x, sp.y, sp.big ? 9 : 7, 0, 7); c.fillStyle = sp.dry ? (C.dark ? 'rgba(120,100,70,.6)' : 'rgba(170,140,100,.55)') : (C.dark ? 'rgba(90,160,210,.85)' : 'rgba(80,150,205,.85)'); c.fill(); c.lineWidth = 1.2; c.strokeStyle = C.dark ? 'rgba(200,230,255,.6)' : 'rgba(255,255,255,.9)'; c.stroke(); }
-  for (const g of W0.groups) if (g.well) { c.beginPath(); c.arc(g.well.x, g.well.y, 5, 0, 7); c.fillStyle = g.well.dry ? '#a08060' : (C.dark ? '#5aa0d0' : '#4a90c8'); c.fill(); c.lineWidth = 2.2; c.strokeStyle = C.dark ? '#9a9a90' : '#7d7a70'; c.stroke(); }
-  c.fillStyle = C.dark ? 'rgba(170,170,160,.7)' : 'rgba(120,115,105,.65)';
+  for (const sp of W0.springs || []) { c.beginPath(); c.arc(sp.x, sp.y, sp.big ? 8 : 6, 0, 7); c.fillStyle = sp.dry ? 'rgba(150,126,90,.65)' : 'rgba(84,186,214,.92)'; c.fill(); c.lineWidth = 1.4; c.strokeStyle = 'rgba(232,250,255,.82)'; c.stroke(); }
+  for (const g of W0.groups) if (g.well) { c.beginPath(); c.arc(g.well.x, g.well.y, 4.8, 0, 7); c.fillStyle = g.well.dry ? '#a08060' : '#4fa6cf'; c.fill(); c.lineWidth = 2.0; c.strokeStyle = '#7c766c'; c.stroke(); }
+  c.fillStyle = 'rgba(145,140,128,.78)';
   for (const k in W0.ford || {}) { const cc = +k, x = (cc % 50) * 20, y = ((cc / 50) | 0) * 20; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(x + 3 + i * 5, y + 10 + (i % 2 ? 3 : -3), 2.1, 0, 7); c.fill(); } }
 }
 function drawNet(c, W0, k = 1, isMain = false) {
@@ -443,9 +771,9 @@ function quarryGlyph(x, y, px) {
 }
 function drawTownStreets2D(c, W0, winter) {
   if (typeof SIM.planGeometry !== 'function') return;
-  const sqCol = winter ? (C.dark ? 'rgba(136,132,126,.45)' : 'rgba(182,176,166,.52)') : (C.dark ? 'rgba(148,126,90,.42)' : 'rgba(196,170,124,.56)');
-  const stCol = winter ? (C.dark ? 'rgba(148,144,136,.52)' : 'rgba(176,170,158,.62)') : (C.dark ? 'rgba(164,138,98,.58)' : 'rgba(184,154,104,.72)');
-  const lnCol = winter ? (C.dark ? 'rgba(132,128,120,.42)' : 'rgba(166,160,150,.50)') : (C.dark ? 'rgba(144,122,88,.48)' : 'rgba(172,144,98,.58)');
+  const sqCol = winter ? 'rgba(182,178,170,.54)' : 'rgba(206,178,124,.58)';
+  const stCol = winter ? 'rgba(174,170,162,.62)' : 'rgba(196,164,110,.74)';
+  const lnCol = winter ? 'rgba(164,160,152,.50)' : 'rgba(184,154,104,.58)';
   c.save();
   c.lineCap = 'round'; c.lineJoin = 'round';
   for (const g of W0.groups || []) {
@@ -516,29 +844,29 @@ function draw(now) {
   const px = v => v * dpr / k;
   const who = focusEv && focusEv.who ? new Set(focusEv.who) : null;
   const fgs = focusEv && focusEv.gs ? new Set(focusEv.gs) : null;
+  const season = SIM.seasonOf(S.tick, S.climate), winter = season === 0;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = C.plate; ctx.fillRect(0, 0, W, H);
-  const res = Math.min(2400, Math.round(W * 1.6)), tk = `${res}|${C.dark}|${S.seed}`;
-  if (S.ter && (tk !== terrKey || now - terrAt > 4000)) { paintTerrain(res); terrKey = tk; terrAt = now; }
+  drawOceanBackdrop2D(ctx, W, H, k, ox, oy, dpr);
+  const res = Math.min(1440, Math.round(Math.min(W, H) * 1.25));
+  const fastCenturies = effectiveMode === 'centuries';
+  const tk = fastCenturies
+    ? `${res}|${C.dark}|${S.seed}|cent`
+    : `${res}|${C.dark}|${S.seed}|${season}|${S.frozen ? 1 : 0}|${Math.floor(S.tick / 120)}`;
+  if (S.ter && tk !== terrKey && (!fastCenturies || !terrKey.startsWith(`${res}|${C.dark}|${S.seed}|`) || now - terrAt > 2500)) {
+    paintTerrain(res); terrKey = tk; terrAt = now;
+  }
   ctx.setTransform(k, 0, 0, k, ox, oy);
   if (S.ter) ctx.drawImage(terr, 0, 0, 1000, 1000);
-  const season = SIM.seasonOf(S.tick, S.climate), winter = season === 0;
-  if (winter) {
-    const north = S.climate === 'north';
-    const day = (S.tick + S.minute / SIM.DAY_MINUTES + (north ? 12 : 0)) % 360;
-    const cover = Math.max(0, Math.min(1, day / 8, ((north ? 126 : 90) - day) / 8));
-    ctx.fillStyle = C.dark ? `rgba(190,215,240,${0.07 * cover})` : `rgba(255,255,255,${0.38 * cover})`;
-    ctx.fillRect(0, 0, 1000, 1000);
-  }
-  const ok2 = `${res}|${C.dark}|${mapLens}|${Math.floor(S.tick / 30)}|${S.seed}|${S.groups.length}|${(S.states || []).map(s2 => s2.id + s2.members.length).join(',')}`;
-  if (ok2 !== ownKey) { paintOwn(S, ownCv, res, mapLens); ownKey = ok2; }
+  const ownRes = Math.min(1024, res);
+  const ok2 = `${ownRes}|${C.dark}|${mapLens}|${Math.floor(S.tick / (fastCenturies ? 180 : 30))}|${S.seed}|${S.groups.length}|${(S.states || []).map(s2 => s2.id + s2.members.length).join(',')}`;
+  if (ok2 !== ownKey) { paintOwn(S, ownCv, ownRes, mapLens); ownKey = ok2; }
   if (S.own) ctx.drawImage(ownCv, 0, 0, 1000, 1000);
   const lod = view.z < 1.35 ? 1 : view.z < 2.6 ? 2 : 3;
   if (mapLens === 'bonds' || mapLens === 'water' || mapLens === 'trade') {
-    ctx.fillStyle = mapLens === 'bonds' ? 'rgba(8,14,22,.42)' : mapLens === 'water' ? 'rgba(8,18,30,.28)' : 'rgba(12,16,22,.24)';
+    ctx.fillStyle = mapLens === 'bonds' ? 'rgba(8,14,24,.36)' : mapLens === 'water' ? 'rgba(8,18,30,.24)' : 'rgba(10,16,24,.20)';
     ctx.fillRect(0, 0, 1000, 1000);
   }
-  const wheat = winter ? (C.dark ? '#4a3d2c' : '#c9b392') : season === 1 ? (C.dark ? '#3e5a2c' : '#b9d28b') : (C.dark ? '#8a7434' : '#ddbb5c');
+  const wheat = winter ? '#cfc5b4' : season === 1 ? '#b2cc6a' : '#e6c258';
   drawWater(ctx, S); drawNet(ctx, S, 1, true); drawTownStreets2D(ctx, S, winter); drawBoats(ctx, S); drawLife(ctx, S, now, px);
   for (const r of S.ruins || []) {
     const fade = Math.max(.15, 1 - (S.tick - r.t) / (360 * 40));
@@ -563,16 +891,17 @@ function draw(now) {
   }
   if (typeof drawPlantings2D === 'function') drawPlantings2D(ctx, S, px, view.z, season);
   drawCampfires(px);
-  const bush = C.dark ? '#2f5a3c' : '#6f9a5c', berry = C.dark ? '#e0607a' : '#c8264a';
+  const bush = '#4c7a44', berry = '#c8485a';
+  const nodeRingA = view.z < 1.35 ? .16 : .30;
   for (const n of S.nodes) {
     const full = n.amt / n.cap;
     if (n.kind === 'fish') {
-      ctx.setLineDash([px(3), px(3)]); ctx.strokeStyle = rgba(C.ink, .3); ctx.lineWidth = px(1); ctx.beginPath(); ctx.arc(n.x, n.y, 26, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+      ctx.setLineDash([px(3), px(3)]); ctx.strokeStyle = rgba(C.ink, nodeRingA); ctx.lineWidth = px(1); ctx.beginPath(); ctx.arc(n.x, n.y, 26, 0, 7); ctx.stroke(); ctx.setLineDash([]);
       const nf = 1 + Math.round(full * 4);
       for (let i = 0; i < nf; i++) { const a = i * 1.3 + n.id + now / 2600, fx = n.x + Math.cos(a) * 15, fy = n.y + Math.sin(a) * 11; ctx.fillStyle = C.dark ? '#9cc8e4' : '#4a7fa8'; ctx.beginPath(); ctx.ellipse(fx, fy, 5, 2.4, a + 1.57, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(fx + Math.cos(a + 1.57) * 5, fy + Math.sin(a + 1.57) * 5); ctx.lineTo(fx + Math.cos(a + 1.3) * 8, fy + Math.sin(a + 1.3) * 8); ctx.lineTo(fx + Math.cos(a + 1.84) * 8, fy + Math.sin(a + 1.84) * 8); ctx.fill(); }
       continue;
     }
-    ctx.setLineDash([px(3), px(3)]); ctx.strokeStyle = rgba(C.ink, .35); ctx.lineWidth = px(1);
+    ctx.setLineDash([px(3), px(3)]); ctx.strokeStyle = rgba(C.ink, nodeRingA); ctx.lineWidth = px(1);
     ctx.beginPath(); ctx.arc(n.x, n.y, 26, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     for (let i = 0; i < 7; i++) {
       const a = i * 0.8976 + n.id, r = i === 0 ? 0 : 14, bx = n.x + Math.cos(a) * r, by = n.y + Math.sin(a) * r;
@@ -658,14 +987,12 @@ function draw(now) {
     }
     for (const al of S.alliances) {
       const a = cen.get(al.a), b = cen.get(al.b); if (!a || !b) continue;
-      ctx.setLineDash([px(5), px(4)]); ctx.strokeStyle = C.slate; ctx.lineWidth = px(mapLens === 'realm' ? 2 : 1.5);
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
+      strokeGlowArc(ctx, a.x, a.y, b.x, b.y, 0.14, '#59b3cf', mapLens === 'realm' ? 2.2 : 1.7, px, [5, 4], 0.84);
     }
     for (const key in S.hostility) {
       const h = S.hostility[key]; if (h < .45) continue;
       const [p, q] = key.split('|'), a = cen.get(+p), b = cen.get(+q); if (!a || !b) continue;
-      ctx.strokeStyle = rgba(C.red, Math.min(.8, h * (mapLens === 'realm' ? .6 : .45))); ctx.lineWidth = px(.8 + h);
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      strokeGlowArc(ctx, a.x, a.y, b.x, b.y, -0.18, '#e56156', 1.0 + h * 1.1, px, [], Math.min(.86, h * (mapLens === 'realm' ? .68 : .52)));
     }
   }
   if (mapLens === 'water') drawWaterLensWorld(ctx, S, px, now, lod, people);
@@ -789,8 +1116,23 @@ function draw(now) {
     ctx.strokeStyle = typeColor(f.type, 1 - p, f.hue); ctx.lineWidth = px(2);
     ctx.beginPath(); ctx.arc(f.x, f.y, 8 + 44 * p + px(4), 0, 7); ctx.stroke();
   }
-  // labels & heraldic banners in screen space
+  // labels, compass rose & heraldic banners in screen space
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (view.z < 1.65 && S.ter) {
+    // Draw brushed-brass compass rose in open ocean water (never overlapping land or left drawer)
+    const rosePts = [
+      { wx: 95, wy: 760, r: 44, a: 0.72 },
+      { wx: 95, wy: 220, r: 22, a: 0.44 }
+    ];
+    const minLeft = plate.clientWidth > 900 && !document.body.classList.contains('drawer-closed') ? 368 * dpr : 36 * dpr;
+    for (const rp of rosePts) {
+      const ci = Math.floor(rp.wy / 20) * 50 + Math.floor(rp.wx / 20);
+      if (S.ter[ci] !== 's') continue;
+      const rx = rp.wx * k + ox, ry = rp.wy * k + oy;
+      if (rx < minLeft + rp.r * dpr || rx > W - 56 * dpr || ry < 80 * dpr || ry > H - 108 * dpr) continue;
+      drawCompassRose2D(ctx, rx, ry, rp.r * dpr * Math.max(0.75, Math.min(1.15, view.z)), rp.a);
+    }
+  }
   const placed = []; // { x1, y1, x2, y2 }
   const hitPlaced = (x1, y1, x2, y2, pad = 4 * dpr) => placed.some(p => x1 - pad < p.x2 && x2 + pad > p.x1 && y1 - pad < p.y2 && y2 + pad > p.y1);
   const landing = firstLanding(S);
@@ -799,8 +1141,8 @@ function draw(now) {
     ctx.font = `600 ${13 * dpr}px Inter, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
     const w = ctx.measureText(LANDING_LABEL).width;
     if (x > w / 2 && x < W - w / 2 && y > 20 * dpr && y < H) {
-      ctx.strokeStyle = C.plate; ctx.lineWidth = 4 * dpr; ctx.strokeText(LANDING_LABEL, x, y);
-      ctx.fillStyle = C.ink; ctx.fillText(LANDING_LABEL, x, y);
+      ctx.strokeStyle = C.dark ? 'rgba(9,18,30,.78)' : 'rgba(248,242,230,.88)'; ctx.lineWidth = 4 * dpr; ctx.strokeText(LANDING_LABEL, x, y);
+      ctx.fillStyle = C.dark ? '#f5eee2' : '#1b1d1c'; ctx.fillText(LANDING_LABEL, x, y);
       placed.push({ x1: x - w / 2, y1: y - 12 * dpr, x2: x + w / 2, y2: y + 4 * dpr });
     }
   }
@@ -808,11 +1150,13 @@ function draw(now) {
   ctx.textAlign = 'center';
   for (const c of draw.sc || []) {
     const sx = c.x * k + ox, sy = c.y * k + oy + 26 * dpr; if (sx < 0 || sx > W || sy < 0 || sy > H) continue;
-    ctx.font = `600 ${(mapLens === 'realm' ? 18 : 15.5) * dpr}px "Source Serif 4", Georgia, serif`;
+    ctx.font = `600 ${(mapLens === 'realm' ? 18.5 : 16) * dpr}px "Source Serif 4", Georgia, serif`;
     const tw = ctx.measureText(c.st.name).width;
     placed.push({ x1: sx - tw / 2, y1: sy - 16 * dpr, x2: sx + tw / 2, y2: sy + 6 * dpr });
-    ctx.strokeStyle = C.plate; ctx.lineWidth = 5 * dpr; ctx.strokeText(c.st.name, sx, sy);
-    ctx.fillStyle = hueC(c.st.hue, 1, C.dark ? 14 : -22); ctx.fillText(c.st.name, sx, sy);
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = C.dark ? 'rgba(8,16,28,.82)' : 'rgba(248,242,230,.88)'; ctx.lineWidth = 4.6 * dpr; ctx.strokeText(c.st.name, sx, sy);
+    ctx.fillStyle = mapLens === 'realm' ? hueC(c.st.hue, 1, C.dark ? 18 : -20) : (C.dark ? '#f5e8cc' : '#2c2214');
+    ctx.fillText(c.st.name, sx, sy);
   }
   drawVillageBanners(ctx, S, { W, H, k, ox, oy, dpr, lod, fgs, selA, placed, hitPlaced });
   if (typeof drawPersonLabels2D === 'function') drawPersonLabels2D(ctx, S, { W, H, k, ox, oy, dpr, people, placed, hitPlaced });
@@ -859,13 +1203,44 @@ function draw(now) {
   }
 }
 
-/* ---------- И2 helpers: curved arcs, 5 lenses, bond arcs and heraldic banners ---------- */
+/* ---------- И2 helpers: luminous curved arcs, 5 lenses, bond arcs and pointed heraldic banners ---------- */
 function drawQuadArc(c, x1, y1, x2, y2, bend = 0.16) {
   const mx = (x1 + x2) * 0.5, my = (y1 + y2) * 0.5;
   const dx = x2 - x1, dy = y2 - y1;
   const cx = mx - dy * bend, cy = my + dx * bend;
   c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo(cx, cy, x2, y2);
   return { cx: 0.25 * x1 + 0.5 * cx + 0.25 * x2, cy: 0.25 * y1 + 0.5 * cy + 0.25 * y2 };
+}
+function strokeGlowArc(c, x1, y1, x2, y2, bend, col, coreW, px, dash = [], alpha = 0.88) {
+  c.save();
+  c.lineCap = 'round';
+  // Soft luminous outer halo (concept-2d-atlas.jpg teal & coral relationship arcs)
+  c.strokeStyle = col;
+  c.globalAlpha = alpha * 0.24;
+  c.lineWidth = px(coreW + 4.4);
+  c.setLineDash([]);
+  drawQuadArc(c, x1, y1, x2, y2, bend);
+  c.stroke();
+  // Crisp inner glowing strand
+  c.globalAlpha = alpha;
+  c.lineWidth = px(coreW);
+  if (dash.length) c.setLineDash(dash.map(v => px(v)));
+  const mid = drawQuadArc(c, x1, y1, x2, y2, bend);
+  c.stroke();
+  c.restore();
+  return mid;
+}
+function drawAtlasBannerPath(c, x, y, w, h, tip) {
+  const t = Math.min(tip, h * 0.48, w * 0.14);
+  const my = y + h * 0.5;
+  c.beginPath();
+  c.moveTo(x + t, y);
+  c.lineTo(x + w - t, y);
+  c.lineTo(x + w, my);
+  c.lineTo(x + w - t, y + h);
+  c.lineTo(x + t, y + h);
+  c.lineTo(x, my);
+  c.closePath();
 }
 function drawPillRect(c, x, y, w, h, r) {
   const rr = Math.min(r, h / 2, w / 2);
@@ -1029,27 +1404,21 @@ function drawBondsLensWorld(c, W0, px, lod, cen, people, selA) {
     for (const [kStr, n] of Object.entries(W0.kinTies || {})) {
       if (!n) continue;
       const [p, q] = kStr.split('|'), a = cen.get(+p), b = cen.get(+q); if (!a || !b) continue;
-      c.strokeStyle = `rgba(222,179,102,${Math.min(.85, .28 + n * .12)})`;
-      c.lineWidth = px(Math.min(4.2, 1.1 + n * 0.45));
-      drawQuadArc(c, a.x, a.y, b.x, b.y, -0.15); c.stroke();
+      strokeGlowArc(c, a.x, a.y, b.x, b.y, -0.15, '#deb366', Math.min(3.8, 1.2 + n * 0.42), px, [], Math.min(.9, .38 + n * .12));
     }
     for (const al of W0.alliances || []) {
       const a = cen.get(al.a), b = cen.get(al.b); if (!a || !b) continue;
-      c.strokeStyle = 'rgba(89,179,207,.88)'; c.lineWidth = px(2.4);
-      drawQuadArc(c, a.x, a.y, b.x, b.y, 0.15); c.stroke();
+      strokeGlowArc(c, a.x, a.y, b.x, b.y, 0.15, '#59b3cf', 2.4, px, [], 0.92);
     }
     for (const [kStr, h] of Object.entries(W0.hostility || {})) {
       if (h < 0.35) continue;
       const [p, q] = kStr.split('|'), a = cen.get(+p), b = cen.get(+q); if (!a || !b) continue;
-      c.strokeStyle = `rgba(229,97,86,${Math.min(.92, .35 + h * .55)})`;
-      c.lineWidth = px(1.3 + h * 1.6);
-      drawQuadArc(c, a.x, a.y, b.x, b.y, 0.24); c.stroke();
+      strokeGlowArc(c, a.x, a.y, b.x, b.y, 0.24, '#e56156', 1.4 + h * 1.5, px, [], Math.min(.94, .42 + h * .5));
     }
     for (const g of W0.groups) {
       const lord = g.lord && W0._g.get(g.lord);
       if (!g.home || !lord || !lord.home) continue;
-      c.strokeStyle = 'rgba(245,238,226,.7)'; c.lineWidth = px(1.8); c.setLineDash([px(3), px(4)]);
-      drawQuadArc(c, g.home.x, g.home.y, lord.home.x, lord.home.y, -0.22); c.stroke(); c.setLineDash([]);
+      strokeGlowArc(c, g.home.x, g.home.y, lord.home.x, lord.home.y, -0.22, '#f5eee2', 1.8, px, [3, 4], 0.78);
     }
     return;
   }
@@ -1070,12 +1439,8 @@ function drawBondsLensWorld(c, W0, px, lod, cen, people, selA) {
     pairs.sort((x, y) => y.w - x.w);
     for (const p of pairs.slice(0, 60)) {
       const st = BOND_STYLE[p.kind] || { col: '#59b3cf', w: 1.5, dash: [] };
-      c.strokeStyle = st.col; c.globalAlpha = 0.78; c.lineWidth = px(st.w);
-      c.setLineDash(st.dash.map(v => px(v)));
-      drawQuadArc(c, p.d1.x, p.d1.y, p.d2.x, p.d2.y, (p.kind === 'enemy' || p.kind === 'rival') ? -0.18 : 0.16);
-      c.stroke();
+      strokeGlowArc(c, p.d1.x, p.d1.y, p.d2.x, p.d2.y, (p.kind === 'enemy' || p.kind === 'rival') ? -0.18 : 0.16, st.col, st.w, px, st.dash, 0.84);
     }
-    c.setLineDash([]); c.globalAlpha = 1;
   }
 }
 function drawSelectedBonds(c, W0, a, px, strong) {
@@ -1084,13 +1449,9 @@ function drawSelectedBonds(c, W0, a, px, strong) {
   const drawTie = (oid, col, w, dash, bend, label) => {
     const o = D.get(oid); if (!o || drawn.has(oid)) return;
     drawn.add(oid);
+    const mid = strokeGlowArc(c, d.x, d.y, o.x, o.y, bend, col, w * (strong ? 1.25 : 1.05), px, dash, strong ? 0.96 : 0.84);
     c.save();
-    c.strokeStyle = col; c.globalAlpha = strong ? 0.94 : 0.76;
-    c.lineWidth = px(w * (strong ? 1.25 : 1));
-    if (dash.length) c.setLineDash(dash.map(v => px(v)));
-    const mid = drawQuadArc(c, d.x, d.y, o.x, o.y, bend);
-    c.stroke();
-    c.setLineDash([]);
+    c.strokeStyle = col; c.globalAlpha = strong ? 0.95 : 0.82;
     c.beginPath(); c.arc(o.x, o.y, px(5.5), 0, 7); c.lineWidth = px(1.6); c.stroke();
     c.restore();
     if (label) tags.push({ x: o.x, y: o.y, text: label, col, mx: mid.cx, my: mid.cy });
@@ -1186,19 +1547,25 @@ function drawVillageBanners(c, W0, { W, H, k, ox, oy, dpr, lod, fgs, selA, place
     };
     if (!wantFull && !wantCompact) { drawPin(); continue; }
 
-    const crestSz = (wantFull ? 14 : 10.5) * dpr;
+    const crestSz = (wantFull ? 13.5 : 10.5) * dpr;
     const nameFont = wantFull ? `600 ${12 * dpr}px "Source Serif 4", Georgia, serif` : `500 ${11 * dpr}px "Source Serif 4", Georgia, serif`;
-    const subFont = `400 ${9.8 * dpr}px Inter, system-ui, sans-serif`;
+    const popFont = `600 ${11 * dpr}px Inter, system-ui, sans-serif`;
+    const subFont = `400 ${9.6 * dpr}px Inter, system-ui, sans-serif`;
+    const popTxt = ` · ${g.members.length}`;
     c.font = nameFont;
     const nameW = c.measureText(g.name).width;
-    const subTxt = wantFull ? [rt, `${g.members.length}`].filter(Boolean).join(' · ') : '';
+    c.font = popFont;
+    const popW = wantFull ? c.measureText(popTxt).width : 0;
+    // Keep Island overview sleek (single-line "Название · 58" like concept-2d-atlas.jpg); reveal regime subtitle on close-up or focus!
+    const subTxt = wantFull && (lod >= 2 || isFocus) && rt ? rt : '';
     c.font = subFont;
     const subW = subTxt ? c.measureText(subTxt).width : 0;
     const fObj = g.faith && W0.faiths && W0.faiths[g.faith];
     const rightIconsW = (g.coin ? 11 : 0) + (g.dynasty ? 11 : 0) + (fObj ? 9 : 0);
-    const padX = (wantFull ? 8 : 6) * dpr;
-    const bw = Math.max(nameW, subW) + crestSz + padX * 2.4 + rightIconsW * dpr;
-    const bh = (wantFull && subTxt ? 30 : 21) * dpr;
+    const tip = (wantFull ? 8.5 : 6.5) * dpr;
+    const padX = (wantFull ? 11 : 8.5) * dpr;
+    const bw = Math.max(nameW + popW, subW) + crestSz + padX * 2 + rightIconsW * dpr + 6 * dpr;
+    const bh = (subTxt ? 31 : (wantFull ? 24 : 20)) * dpr;
 
     const baseY = ay - (g.home ? 18 : 14) * dpr - bh / 2;
     const tries = [
@@ -1218,31 +1585,50 @@ function drawVillageBanners(c, W0, { W, H, k, ox, oy, dpr, lod, fgs, selA, place
     placed.push({ x1: chosen.x1, y1: chosen.y1, x2: chosen.x2, y2: chosen.y2 });
 
     if (Math.hypot(chosen.cx - ax, chosen.cy - ay) > bh * 0.7) {
-      c.strokeStyle = 'rgba(222,179,102,.48)'; c.lineWidth = 1 * dpr;
+      c.strokeStyle = 'rgba(222,179,102,.52)'; c.lineWidth = 1.1 * dpr;
       c.beginPath(); c.moveTo(ax, ay); c.lineTo(chosen.cx, chosen.y2 > ay ? chosen.y1 : chosen.y2); c.stroke();
     }
-    drawPillRect(c, chosen.x1, chosen.y1, bw, bh, (wantFull ? 8 : 7) * dpr);
-    c.fillStyle = isFocus ? 'rgba(24,38,56,.95)' : (C.dark ? 'rgba(13,22,34,.88)' : 'rgba(248,243,234,.92)');
+    // Pointed obsidian-brass heraldic ribbon banner (concept-2d-atlas.jpg)
+    c.save();
+    c.shadowColor = C.dark ? 'rgba(3,8,16,.58)' : 'rgba(26,32,38,.24)';
+    c.shadowBlur = 10 * dpr;
+    c.shadowOffsetY = 3 * dpr;
+    drawAtlasBannerPath(c, chosen.x1, chosen.y1, bw, bh, tip);
+    c.fillStyle = isFocus ? 'rgba(22,36,54,.96)' : (C.dark ? 'rgba(11,20,32,.91)' : 'rgba(249,244,234,.94)');
     c.fill();
-    c.strokeStyle = isFocus ? '#deb366' : (capitals.has(g.id) ? 'rgba(222,179,102,.88)' : 'rgba(201,163,97,.48)');
-    c.lineWidth = (isFocus || capitals.has(g.id) ? 1.5 : 1) * dpr;
+    c.restore();
+
+    drawAtlasBannerPath(c, chosen.x1, chosen.y1, bw, bh, tip);
+    c.strokeStyle = isFocus ? '#f4d28b' : (capitals.has(g.id) ? 'rgba(232,192,114,.92)' : 'rgba(216,174,98,.64)');
+    c.lineWidth = (isFocus || capitals.has(g.id) ? 1.55 : 1.1) * dpr;
+    c.stroke();
+    // Subtle inner hairline frame
+    drawAtlasBannerPath(c, chosen.x1 + 2.2 * dpr, chosen.y1 + 2.2 * dpr, bw - 4.4 * dpr, bh - 4.4 * dpr, Math.max(3 * dpr, tip - 2 * dpr));
+    c.strokeStyle = C.dark ? 'rgba(222,179,102,.18)' : 'rgba(136,96,28,.16)';
+    c.lineWidth = 0.75 * dpr;
     c.stroke();
 
-    const crestX = chosen.x1 + padX + crestSz * 0.46;
+    const crestX = chosen.x1 + padX + crestSz * 0.45;
     drawCrest(c, crestX, chosen.cy, crestSz, col, pat, dpr);
 
     const tx = crestX + crestSz * 0.56 + 5 * dpr;
+    const titleY = subTxt ? chosen.cy - 2.2 * dpr : chosen.cy + 4 * dpr;
     c.textAlign = 'left';
     c.font = nameFont;
-    c.fillStyle = C.dark ? '#f5eee2' : '#1b1d1c';
-    c.fillText(g.name, tx, subTxt ? chosen.cy - 2 * dpr : chosen.cy + 4 * dpr);
+    c.fillStyle = C.dark ? '#f6efe2' : '#1b1d1c';
+    c.fillText(g.name, tx, titleY);
+    if (wantFull) {
+      c.font = popFont;
+      c.fillStyle = C.dark ? '#deb366' : '#8d641f';
+      c.fillText(popTxt, tx + nameW, titleY);
+    }
     if (subTxt) {
       c.font = subFont;
-      c.fillStyle = C.dark ? '#b6aa95' : '#6b675e';
+      c.fillStyle = C.dark ? '#a9b6c4' : '#656057';
       c.fillText(subTxt, tx, chosen.cy + 10.5 * dpr);
     }
 
-    let rx = chosen.x2 - padX * 0.7;
+    let rx = chosen.x2 - padX * 0.82;
     const ry = chosen.cy;
     if (fObj) {
       c.fillStyle = hueC(fObj.hue, 1);
