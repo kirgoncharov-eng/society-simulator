@@ -183,12 +183,27 @@ function yardSite(S, g, urgent, season) {
       for (const at of [p, h]) {
         const c = { ...st, hk, nx: at.x, ny: at.y, ne: at.entrance, footprint: { width: HOUSE_KIND[hk].fp[0], depth: HOUSE_KIND[hk].fp[1] } };
         if (hk !== st.hk) Object.assign(c, { hall: false, wood: Math.min(st.wood, HOUSE_KIND[hk].wood), need: HOUSE_KIND[hk].need });
-        if (siteClear(S, g, c, taken)) return c;
+        if (siteClear(S, g, c, taken) && yardKeepsReach(S, g, h, c)) return c;
       }
     }
     return null;
   }
-  return siteClear(S, g, st, taken) ? st : null;
+  return siteClear(S, g, st, taken) && yardKeepsReach(S, g, h, st) ? st : null;
+}
+// m73: a rebuilt or longer house moves its outbuildings deeper into the yard; the work is not begun if the house or one
+// of them would then be cut off on foot (a palisade raised since behind the yard, the water)
+function yardKeepsReach(S, g, h, st) {
+  if (st.kind === 'mend') return true;
+  const hyp = { ...h, out: { ...(h.out || {}) } };
+  if (st.kind === 'rebuild') {
+    if (st.nx !== undefined) Object.assign(hyp, { x: st.nx, y: st.ny, entrance: st.ne || h.entrance });
+    Object.assign(hyp, { kind: st.hk, ext: 0 }); setFootprint(hyp, st.hk, 0);
+  } else if (st.kind === 'extend') {
+    hyp.ext = (h.ext || 0) + 1; setFootprint(hyp, h.kind, hyp.ext);
+    const p = shiftPlace(h, backDir(h), EXT_DEPTH / 2); hyp.x = p.x; hyp.y = p.y;
+  } else if (st.kind === 'yardOut') hyp.out[st.part] = S.tick;
+  const dry = siteApproach(S);
+  return dry(g.home, hyp.entrance || hyp) && yardLayout(hyp).out.every(o => dry(g.home, o));
 }
 // where a rebuilt house stands: a few steps aside from the old one along the street, reaching back as far as it needs
 function rebuildPlace(h, hk) {
