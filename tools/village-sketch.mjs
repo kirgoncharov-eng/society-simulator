@@ -3,13 +3,27 @@
 // of the same number of yards on plots of one width along a street that bends with the land, a square with the well
 // and the shrine, common buildings at the square and the ends of the street, trails ending where the street ends.
 // Usage: node tools/village-sketch.mjs [seed=84190] [year=80] [--village=ID] [--out=docs/screenshots/zh4-sketch.svg]
+//   --engine=PATH --panel   write only the left panel ("now") of that engine build as JSON (for a before → after)
+//   --compose=A.json,B.json write the two panels side by side to --out
 import { createRequire } from 'node:module';
-import { writeFileSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 
 const require = createRequire(import.meta.url);
-const SIM = require('../dist/sim.cjs');
 const flag = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
+if (flag('compose')) {
+  const [A, B] = flag('compose').split(',').map(f => JSON.parse(readFileSync(f, 'utf8'))), out = flag('out');
+  const head = (x, p) => `<text x="${x}" y="22" font-size="16" font-weight="600" fill="#2b2419">${p.title}</text><text x="${x}" y="40" font-size="11.5" fill="#5a4e3c">${p.sub}</text>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="640" font-family="Helvetica, Arial, sans-serif" style="background:#f6f1e4">
+${head(20, A)}${head(560, B)}
+<g transform="translate(20,52)"><clipPath id="c1"><rect width="520" height="520"/></clipPath><g clip-path="url(#c1)">${A.body}</g><rect width="520" height="520" fill="none" stroke="#5a4e3c"/></g>
+<g transform="translate(560,52)"><clipPath id="c2"><rect width="520" height="520"/></clipPath><g clip-path="url(#c2)">${B.body}</g><rect width="520" height="520" fill="none" stroke="#5a4e3c"/></g>
+<text x="20" y="595" font-size="11.5" fill="#5a4e3c">Жёлтое — дом, светло-коричневое — клеть и хлев, синее — колодец, серое — кузня, бурое — тропы и дороги, бежевое — улица и площадь, полосы — поля.</text>
+<text x="20" y="613" font-size="11.5" fill="#5a4e3c">Обе панели — настоящий движок, тот же остров и тот же год. Миры расходятся с первых лет, поэтому самая большая деревня в них разная.</text>
+</svg>`;
+  mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, svg); console.log('→', out); process.exit(0);
+}
+const SIM = require(flag('engine') ? resolve(flag('engine')) : '../dist/sim.cjs');
 const nums = process.argv.slice(2).filter(a => /^\d+$/.test(a)).map(Number);
 const SEED = nums[0] || 84190, YEAR = nums[1] || 80, OUT = flag('out') || `docs/screenshots/zh4-sketch-${SEED}.svg`;
 const N = 50, CS = 20;
@@ -67,6 +81,10 @@ function nowPanel() {
     const P = pts(t.pts); if (!P?.some(p => dist(p, g.home) < reach * 1.3)) continue;
     s += line(P, '#9c7b52', Math.max(2, t.width), 'opacity="0.85"');
   }
+  // the streets and the square of the village's plan, as the maps draw them (Ж4)
+  const pg = SIM.planGeometry(S, g);
+  if (pg?.common) s += `<circle cx="${sx(pg.common.x)}" cy="${sy(pg.common.y)}" r="${(pg.common.radius * PX).toFixed(1)}" fill="#d6b98a" stroke="#b89466" stroke-width="1"/>`;
+  for (const p of pg?.paths || []) if (p.kind !== 'yard') s += line(p.points, '#b89466', p.width + 1) + line(p.points, '#d6b98a', p.width - 0.5);
   for (const b of builds) {
     if (b.kind === 'palisade') { for (const { a, b: e } of b.segments || b.layout?.segments || []) s += line([a, e], '#6b4f2f', 2.5); continue; }
     if (b.kind === 'bridge') continue;
@@ -192,7 +210,14 @@ function planPanel() {
   return { s, placed: homes.length, commons: commons.length, spread: far2 };
 }
 
-const now = nowPanel(), plan = planPanel();
+const now = nowPanel();
+if (process.argv.includes('--panel')) {
+  const n = houses.length, far = Math.round(Math.max(...houses.map(h => dist(h, g.home)))), lots = houses.filter(h => h.lot).length;
+  writeFileSync(OUT, JSON.stringify({ title: `${SIM.MODEL.v}: «${g.name}», ${YEAR}-й год`, sub: `${n} дворов${lots ? `, на участках ${lots}` : ''}, дальний — в ${far} ед. от середины`, body: now }));
+  console.log(`${SIM.MODEL.v} «${g.name}»: ${n} дворов, на участках ${lots}, дальний ${far} → ${OUT}`);
+  process.exit(0);
+}
+const plan = planPanel();
 const spread = Math.round(Math.max(...houses.map(h => dist(h, g.home))));
 const W = 520, H = 520;
 const label = (x, t, sub) => `<text x="${x}" y="22" font-size="16" font-weight="600" fill="#2b2419">${t}</text><text x="${x}" y="40" font-size="11.5" fill="#5a4e3c">${sub}</text>`;

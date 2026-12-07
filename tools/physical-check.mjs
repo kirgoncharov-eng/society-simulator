@@ -96,4 +96,20 @@ export function checkPhysical(SIM, S, report) {
       }
     }
   }
+  // Ж4: no trail or road is drawn under a building (a bridge carries its road, a palisade is crossed at its gate). A
+  // point counts when it is a step inside the contour: the drawn line is smoothed by up to a step.
+  for (const trail of S.trails || []) {
+    if (trail.trace) continue;
+    const pts = trail.pts;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2));
+      for (let j = 0; j <= n; j++) {
+        const p = { x: a.x + (b.x - a.x) * j / n, y: a.y + (b.y - a.y) * j / n };
+        const c = Math.floor(p.y / TILE) * SIZE + Math.floor(p.x / TILE);
+        const under = (bins.get(c) || []).find(({ label, rect: r }) => !/мост|частокол/.test(label) &&
+          Math.abs((p.x - r.x) * r.u[0] + (p.y - r.y) * r.u[1]) < r.w - 1 && Math.abs((p.x - r.x) * r.v[0] + (p.y - r.y) * r.v[1]) < r.d - 1);
+        if (under) { report(`trail/${trail.id}/${under.label}`, `тропа ${trail.id} проходит под постройкой: ${under.label}`); j = n; i = pts.length; }
+      }
+    }
+  }
 }

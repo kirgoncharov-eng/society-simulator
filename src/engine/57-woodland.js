@@ -165,7 +165,7 @@ function clearSpot(S, g) {
     if (stage < FOREST.stumps || (S.own && S.own[c] && S.own[c] !== g.id) || forestClosed(S, c, g) || (S.groves && S.groves[c])) continue;
     const cl = clearanceOf(S, c); if (!cl) continue;
     const { x, y } = cellXY(c), d = Math.hypot(x - g.home.x, y - g.home.y);
-    if (d < 48 || d > 190 || riverDist(S, x, y) < 28 || onMonument(S, x, y) || dreadAt(S, x, y, 40) || !streetClear(g, { x, y }, 10)) continue;
+    if (d < 48 || d > 190 || riverDist(S, x, y) < 28 || onMonument(S, x, y) || dreadAt(S, x, y, 40) || !streetClear(g, { x, y }, 10) || townKeepsOut(S, { x, y })) continue; // Ж4
     if (g.houses.some(h => Math.abs(h.x - x) < 16 && Math.abs(h.y - y) < 16)) continue;
     let adj = 0; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = c + ox + oy * N; if (S.occ[q] === g.id) adj++; }
     const v = -cl.work / 40 - d / 110 + adj * 0.45;

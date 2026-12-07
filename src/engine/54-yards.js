@@ -51,6 +51,7 @@ function yardsMonth(S, g, fam) {
   if (g.home && (!g.planType || S.tick % 360 < 30)) {
     planYear(S, g); // Б8а: decide which plan the village keeps
     villageLayout(S, g);
+    if (g.town) townElder(S, g); // Ж4: who keeps the plan this year
   }
   for (const h of g.houses) {
     if (!h.kind) h.kind = 'house';

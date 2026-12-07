@@ -116,7 +116,8 @@ const SIM = require('../dist/sim.cjs');
   console.log('livestock: harvest, winter decision, chronicle and save/load passed');
 }
 
-// One controlled coast exercises five plans without choosing a village's social rules.
+// One controlled coast exercises five plans without choosing a village's social rules. Ж4: the four village plans
+// lay streets and lots by the elder's plan (the plan type sets the square and the axis); farmsteads keep the old rules.
 {
   const S = SIM.newWorld(5000);
   S.ter = Array.from({ length: 2500 }, (_, i) => i % 50 < 12 ? 's' : i % 50 === 12 ? 'b' : 'g').join('');
@@ -128,15 +129,21 @@ const SIM = require('../dist/sim.cjs');
   g.plan = { ux: 0, uy: 1, street: { a: { x: 325, y: 366 }, b: { x: 325, y: 654 }, width: 6 }, k: 0 };
   for (const type of ['street', 'shore', 'cluster', 'ring', 'hamlets']) {
     g.planType = type;
+    if (type === 'hamlets' || type === 'ring') { delete g.town; delete g.geometry; } // a new village of this plan
     const plots = SIM.plotCandidates(S, g), layout = SIM.planGeometry(S, g);
-    assert.ok(plots.length >= 8, `too few valid plots for ${type}`);
+    assert.ok(plots.length >= 6, `too few valid plots for ${type}`);
     assert.equal(layout.type, type);
     assert.ok(plots.every(p => p.x >= 246 && p.entrance.x >= 240 && p.frontage.x >= 240));
-    if (type === 'shore') assert.ok(layout.row.length >= 8 && plots.every(p => p.x > p.entrance.x && p.entrance.x > p.frontage.x));
+    if (type !== 'hamlets') {
+      // the main street runs along the shore; every lot faces its street: the door between the house and the street
+      const main = layout.paths.find(p => p.kind === 'street'), [a, b] = main.points;
+      assert.ok(Math.abs(a.x - b.x) < 1 && plots.every(p => p.lot && Math.hypot(p.entrance.x - p.frontage.x, p.entrance.y - p.frontage.y) < Math.hypot(p.x - p.frontage.x, p.y - p.frontage.y)));
+      assert.ok(plots.every(p => Math.abs(p.angle - Math.atan2(b.y - a.y, b.x - a.x)) % Math.PI < 1e-9), `${type}: a house turned off its street`);
+    }
     if (type === 'ring') {
-      assert.ok(layout.common.kind === 'pen' && layout.paths.filter(p => p.kind === 'exit').length === 2);
+      assert.ok(layout.common.kind === 'pen');
       const granary = SIM.placeBy(S, g, 'granary');
-      assert.ok(granary && Math.hypot(granary.x - layout.common.x, granary.y - layout.common.y) >= layout.common.radius);
+      assert.ok(granary && granary.lots && Math.hypot(granary.x - layout.common.x, granary.y - layout.common.y) >= layout.common.radius);
     }
     if (type === 'cluster') assert.equal(layout.common.kind, 'green');
     if (type === 'hamlets') assert.ok(Math.min(...plots.map(p => Math.hypot(p.x - g.home.x, p.y - g.home.y))) > 28);

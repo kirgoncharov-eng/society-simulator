@@ -93,9 +93,15 @@ function wallSite(S, g) {
   const buildings = g.houses.concat(g.houses.filter(h => !h.ruined).flatMap(h => yardLayout(h).out.map(o => ({ ...o, footprint: { width: o.width, depth: o.depth } }))),
     g.builds.filter(b => pointBuilding(b) && b.state !== 'ruin'));
   let dry = null, taken = null, reached = null;
-  // the ways in to every standing building, outbuilding and house of the village (a bridge: either bank)
-  const parts = () => g.houses.filter(h => !h.ruined).flatMap(h => [[h.entrance || h], ...yardLayout(h).out.map(o => [o])])
-    .concat(g.builds.filter(b => b.state !== 'ruin' && b.kind !== 'palisade').map(b => b.kind === 'bridge' && b.approaches?.length ? b.approaches : [b.entrance || b]));
+  // Ф4/Ж4: a neighbour's palisade still building counts as standing: two walls laid apart must not close a way together
+  const pending = S.groups.filter(o => o !== g && o.home && !o.dead && o.site?.kind === 'palisade' && o.site.layout?.segments?.length &&
+    dist(o.home, g.home) < 200).map(o => ({ g: o, segments: o.site.layout.segments }));
+  // the ways in to every standing building, outbuilding and house of the village and of any village close by (a
+  // bridge: either bank), each reached from the middle of its own village
+  const parts = () => S.groups.filter(o => o.home && !o.dead && dist(o.home, g.home) < 200).flatMap(o =>
+    o.houses.filter(h => !h.ruined).flatMap(h => [[h.entrance || h], ...yardLayout(h).out.map(x => [x])])
+      .concat(o.builds.filter(b => b.state !== 'ruin').map(b => b.kind === 'bridge' && b.approaches?.length ? b.approaches : [b.entrance || b]))
+      .map(way => ({ home: o.home, way })));
   for (const { o } of candidates) {
     const d = dist(g.home, o.home), ux = (o.home.x - g.home.x) / d, uy = (o.home.y - g.home.y) / d;
     if (existing.some(w => w.facing && w.facing.x * ux + w.facing.y * uy > 0.7)) continue;
@@ -124,7 +130,7 @@ function wallSite(S, g) {
         const mid = at(0.5), work = gates[0] || { x: mid.x - ux * 3, y: mid.y - uy * 3 };
         const entrance = gates[0] ? { x: gates[0].x, y: gates[0].y } : { x: mid.x - ux * 12, y: mid.y - uy * 12 };
         if (!usable(S, cellAt(work.x, work.y), g) || !reach(S, g.home.x, g.home.y, work.x, work.y)) continue;
-        if (!(dry ||= dryApproaches(S))(g.home, entrance)) continue; // Ф4: the wall is reached without a ford, in any season
+        if (!(dry ||= dryApproaches(S, pending))(g.home, entrance)) continue; // Ф4: the wall is reached without a ford, in any season
         if (buildings.some(p => distanceToSegment(p, a, b) < (p.footprint ? Math.hypot(p.footprint.width, p.footprint.depth) / 2 + 2 : 10))) continue;
         if (g.fields.some(p => distanceToSegment(p, a, b) < 13)) continue;
         if (g.cemetery && distanceToSegment(g.cemetery, a, b) < 14) continue;
@@ -150,9 +156,9 @@ function wallSite(S, g) {
           need: K.need + posts * K.postWork, wood: Math.ceil(posts / K.postsPerWood) + (gates.length ? K.gateWood : 0), layout };
         if (!siteClear(S, g, site, taken ||= fpTaken(S))) continue; // Ф4: the posts keep off every building and yard
         // Ф4: the wall leaves every building of the village it reaches now in reach on foot, round its ends or through its gate
-        reached ||= parts().filter(way => way.some(q => dry(g.home, q)));
-        const walled = dryApproaches(S, { g, segments });
-        if (!reached.every(way => way.some(q => walled(g.home, q)))) continue;
+        reached ||= parts().filter(({ home, way }) => way.some(q => dry(home, q)));
+        const walled = dryApproaches(S, pending.concat([{ g, segments }]));
+        if (!reached.every(({ home, way }) => way.some(q => walled(home, q)))) continue;
         bestScore = score;
         best = site;
       }
