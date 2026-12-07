@@ -144,7 +144,7 @@ function craftOrders(S, g, plan, lean) {
 function craftFirewood(S, g, building) {
   const c = g.charCell;
   if (c == null) return null;
-  if (!S.occ[c] && S.wood[c] > 0.25 && usable(S, c, g) && !forestClosed(S, c, g)) return c;
+  if (!S.occ[c] && forestAvailable(S, c, true) > 0.25 && usable(S, c, g) && !forestClosed(S, c, g)) return c;
   return g.charCell = nearestForest(S, building, g, true);
 }
 function craftTarget(S, g, job) {
@@ -176,13 +176,11 @@ function craftWork(S, g, worker, effort) {
   }
   if (job === 'burnCharcoal' && g.charWood < 4) {
     if (worker.load && worker.lk !== 'charWood') return false;
-    const c = g.charCell, before = S.forest[c];
-    const cut = cutWood(S, g, c, effort * 0.85, true, 'углежоги вырубили деревья на уголь');
+    const cut = cutWood(S, g, g.charCell, effort * 0.85, true);
     if (!cut) return false;
     load(worker, 'charWood', cut);
     const stats = craftStats(S);
     stats.charWoodCut = (stats.charWoodCut || 0) + cut;
-    if (before >= FOREST.young && S.forest[c] === FOREST.stumps) stats.charcoalFelled = (stats.charcoalFelled || 0) + 1;
     return true;
   }
   const recipe = CRAFT_RECIPES[job];

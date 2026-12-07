@@ -113,6 +113,8 @@ function restore(str) {
   const S = JSON.parse(str); index(S);
   S.wind ||= newWind(S);
   if (!S.forest) forestInit(S);
+  S.forestStools ??= {};
+  S.forestBranches ??= initialBranches(S);
   S.deposits ??= geology(S);
   if (!Number.isInteger(S.minute) || S.minute < 0 || S.minute >= DAY_MINUTES) S.minute = 0;
   for (const g of S.groups) {

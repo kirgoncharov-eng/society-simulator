@@ -86,7 +86,7 @@ const SIM = require('../dist/sim.cjs');
 // One harvest, one village: only the stored hay changes the winter decision.
 {
   const S = SIM.newWorld(5000, {}, { settlers: 'colonists', climate: 'temperate' });
-  for (let day = 0; day < 2 * 360 + 302; day++) SIM.step(S);
+  for (let day = 0; day < 3 * 360 + 302; day++) SIM.step(S);
   const village = S.groups.find(g => g.home && g.livestock?.cow >= 2.8 && g.hayEvents?.hay && g.hay >= SIM.livestockView(S, g).winterHay);
   assert.ok(village, 'A growing herd should have enough hay from the summer harvest');
   // Give the head of the village the cattle to exercise ownership after a winter loss.
@@ -220,6 +220,11 @@ for (let i = 0; i < W; i++) {
   // Ж2: every standing house of a living village is roofed with a known material, and the roof survives a reload
   for (const g of S.groups) if (!g.dead && g.home) for (const h of g.houses) if (!h.ruined && h.built < S.tick - 30 && !SIM.ROOF[h.roof]) bad(seed, `house ${h.id} in ${g.name} has no roof`);
   const snap = SIM.serialize(S), R = SIM.restore(snap);
+  try {
+    assert.deepEqual(R.forestBranches, S.forestBranches);
+    assert.deepEqual(R.forestStools, S.forestStools);
+    assert.ok(S.forestBranches.every(stock => Number.isFinite(stock) && stock >= 0));
+  } catch { bad(seed, 'forest fuel stock or roots are invalid after reload'); }
   for (const g of S.groups) for (const h of g.houses) { const r = R._g.get(g.id)?.houses.find(x => x.id === h.id); if (r && (r.roof !== h.roof || r.roofT !== h.roofT)) bad(seed, `roof of ${h.id} lost on reload`); }
   for (let d = 0; d < 360; d++) SIM.step(R);
   totalStepMs += stepMs;

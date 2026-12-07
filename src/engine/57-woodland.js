@@ -101,9 +101,9 @@ function woodlandMonth(S, g) {
   // poaching in a closed forest: a poor family that has nothing to burn
   if (g.forestBan && short && rnd(S) < 0.3) {
     const p = mem.filter(m => m.age >= 16 && m.wealth < 5 && m.id !== g.forestBan.by).sort((a, b) => a.wealth - b.wealth)[0];
-    const c = p && g.forestBan.cells.find(x => S.wood[x] > 1);
+    const c = p && g.forestBan.cells.find(x => forestAvailable(S, x, true) > 1);
     if (p && c !== undefined) {
-      W.poach++; const take = cutWood(S, g, c, 1.5, true); g.wood = (g.wood || 0) + take;
+      W.poach++; const take = cutWood(S, g, c, 1.5, true); g.fuel = (g.fuel || 0) + take;
       if (rnd(S) < (g.forestBan.kind === 'lord' ? 0.45 : 0.3)) {
         W.caught++;
         const by = S._a.get(g.forestBan.by), fine = Math.min(Math.max(0, p.wealth), 3);
@@ -121,13 +121,13 @@ function woodlandMonth(S, g) {
   else if (short && g.woodCell == null && g.fuelCell == null && rnd(S) < 0.35) {
     let best = null, bd = 300;
     for (let c = 0; c < S.forest.length; c++) {
-      if (S.forest[c] < FOREST.scrub || S.wood[c] < 2 || (S.groves && S.groves[c])) continue;
+      if (forestAvailable(S, c, true) < 2 || (S.groves && S.groves[c])) continue;
       const o = S.own && S.own[c]; if (!o || o === g.id || usable(S, c, g)) continue;
       const { x, y } = cellXY(c), d = Math.hypot(x - g.home.x, y - g.home.y); if (d < bd) { bd = d; best = c; }
     }
     if (best !== null) {
       const o = S._g.get(S.own[best]); W.trespass++;
-      const take = cutWood(S, g, best, 3, true); g.wood = (g.wood || 0) + take;
+      const take = cutWood(S, g, best, 3, true); g.fuel = (g.fuel || 0) + take;
       if (o && rnd(S) < 0.5) {
         W.trespassSeen++;
         const k = key(g.id, o.id); S.hostility[k] = clamp((S.hostility[k] || 0) + 0.05, 0, 1);
@@ -215,7 +215,8 @@ function clearFire(S, g, st, H, ev) {
     const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= N || j >= N || (!di && !dj)) continue;
     const c = j * N + i; if (S.forest[c] < FOREST.scrub || (Math.abs(di) + Math.abs(dj) > 2) || rnd(S) > 0.55) continue;
     if (S.groves && S.groves[c]) groveCut(S, g, c, ev);
-    forestLand(S, c, FOREST.stumps); if (S.ter[c] === 'f') S.ter = S.ter.slice(0, c) + 'g' + S.ter.slice(c + 1);
+    forestLand(S, c, FOREST.stumps); delete S.forestStools[c];
+    if (S.ter[c] === 'f') S.ter = S.ter.slice(0, c) + 'g' + S.ter.slice(c + 1);
     burnt.push(c);
   }
   S.navV++; W.fireCells += burnt.length;
