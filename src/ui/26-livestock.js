@@ -49,8 +49,12 @@ registerBuildingKind('haybarn', {
     }
     // Stacked hay bale mass underneath the roof
     B.put('earthBox', 0, 1.5 * hs, 0, w * 0.78, 2.6 * hs, d * 0.74, worn ? P.rot : hayCol);
-    // Steep thatch gable roof
-    B.put(worn ? 'wornRoof' : 'roofX', 0, 4.4 * hs, 0, w + 0.8, 3.4 * hs, d + 0.8, worn ? P.rot : P.thatch, 0, 0, worn ? 0.09 : 0);
+    // Layered golden thatch gable roof (reuses houseRoofThatch GLB -> 0 extra draw calls)
+    if (B.kit.pools.houseRoofThatch) {
+      B.put('houseRoofThatch', 0, 0.3 * hs, 0, w + 0.6, 4.5 * hs, d + 0.6, worn ? P.rot : P.thatch, 0, 0, worn ? 0.08 : 0);
+    } else {
+      B.put(worn ? 'wornRoof' : 'roofX', 0, 4.4 * hs, 0, w + 0.8, 3.4 * hs, d + 0.8, worn ? P.rot : P.thatch, 0, 0, worn ? 0.09 : 0);
+    }
   },
   draw2D(c, bd, state, { px }) {
     const { width: w, depth: d } = buildFootprint(bd);
@@ -69,10 +73,9 @@ registerBuildingKind('shepherdHut', {
   build3D(B, bd, state, { P }) {
     const { width: w, depth: d } = buildFootprint(bd);
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
-    const worn = state === 'worn', hs = worn ? 0.86 : 1;
-    // Compact shepherd timber shelter + small wattle fold beside it
-    B.put(worn ? 'wornBox' : 'woodBox', 0, 1.5 * hs, 0, w * 0.9, 3.0 * hs, d * 0.85, worn ? P.rot : P.logWall);
-    B.put(worn ? 'wornRoof' : 'roofX', 0, 2.9 * hs, 0, w + 0.4, 2.3 * hs, d + 0.4, worn ? P.rot : P.thatch);
+    const worn = state === 'worn';
+    // Compact notched-log shepherd shelter (house.glb) + small wattle fold beside it
+    putLogBuilding3D(B, 0, 0, 0, w * 0.96, 3.0, d * 0.9, worn ? P.rot : P.logWall, worn ? P.rot : P.thatch, 'thatch', 0, worn, false, P);
     // Attached small wooden pen rails
     B.put('woodBox', w * 0.85, 0.75, 0, 0.45, 1.5, d * 1.15, P.fence);
     B.put('woodBox', w * 0.42, 0.75, d * 0.56, w * 0.88, 1.5, 0.45, P.fence);

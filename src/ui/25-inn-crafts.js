@@ -53,13 +53,23 @@ registerBuildingKind('inn', {
     const worn = state === 'worn', closed = !!bd.closed, hs = worn ? 0.86 : 1;
     const wCol = worn || closed ? P.rot : P.hallWall;
     const rCol = worn || closed ? P.rot : P.shingleWarm;
-    // Main long timber inn house shifted back to leave front wagon courtyard
-    B.put(worn || closed ? 'wornBox' : 'woodBox', 0, 2.8 * hs, -1.5, w, 5.6 * hs, d * 0.62, wCol);
-    B.put(worn || closed ? 'wornRoof' : 'shingleX', 0, 5.4 * hs, -1.5, w + 0.5, 4.4 * hs, d * 0.68, rCol, 0, 0, worn ? 0.08 : 0);
-    B.put('stoneBox', w * 0.28, 9.2 * hs, -2.2, 1.5, 4.0, 1.5, P.chimney);
-    if (!closed && !worn) {
-      B.smoke(w * 0.28, 11.8 * hs, -2.2, 0.85);
-      B.put('glowBox', -w * 0.18, 2.4 * hs, -1.5 + d * 0.315, 1.6, 1.3, 0.3);
+    // Main long timber inn house shifted back to leave front wagon courtyard (tavern.glb)
+    if (B.kit.pools.tavern) {
+      const sx = w / 11, sz = (d * 0.68) / 8;
+      const tint = new B.kit.T.Color(worn || closed ? 0x9b9082 : 0xf2e8d8);
+      B.put('tavern', 0, 0, -1.5, sx, hs, sz, tint, 0, 0, worn ? 0.06 : 0);
+      if (!closed && !worn) {
+        B.smoke(3.1 * sx, 11.7 * hs, -1.5 - 1.5 * sz, 0.85);
+        B.put('glowBox', -3.2 * sx, 3.05 * hs, -1.5 + 3.45 * sz, 1.3 * sx, 0.95 * hs, 0.25);
+      }
+    } else {
+      B.put(worn || closed ? 'wornBox' : 'woodBox', 0, 2.8 * hs, -1.5, w, 5.6 * hs, d * 0.62, wCol);
+      B.put(worn || closed ? 'wornRoof' : 'shingleX', 0, 5.4 * hs, -1.5, w + 0.5, 4.4 * hs, d * 0.68, rCol, 0, 0, worn ? 0.08 : 0);
+      B.put('stoneBox', w * 0.28, 9.2 * hs, -2.2, 1.5, 4.0, 1.5, P.chimney);
+      if (!closed && !worn) {
+        B.smoke(w * 0.28, 11.8 * hs, -2.2, 0.85);
+        B.put('glowBox', -w * 0.18, 2.4 * hs, -1.5 + d * 0.315, 1.6, 1.3, 0.3);
+      }
     }
     // Courtyard wattle fence with wide wagon gate in front (+Z)
     const fy = d * 0.52;
@@ -175,12 +185,20 @@ registerBuildingKind('kiln', {
   label: 'гончарная печь', fp: { width: 8, depth: 8 }, minZoom2D: 1.25,
   build3D(B, bd, state, { P }) {
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, 8, 8, state, P); return; }
-    const clay = new B.kit.T.Color(C.dark ? 0xb46d44 : 0xc97b4c);
-    B.put('earthCone', -1.2, 2.2, 0, 6.4, 4.4, 6.4, clay);
-    B.put('stoneCyl', -1.2, 4.8, 0, 2.0, 2.6, 2.0, clay);
-    B.put('woodBox', 2.8, 1.6, 0, 3.6, 3.2, 5.2, P.storeWall);
-    B.put('roofX', 2.8, 3.1, 0, 4.0, 2.0, 5.6, P.storeRoof);
-    B.smoke(-1.2, 6.8, 0, 0.72);
+    const worn = state === 'worn', hs = worn ? 0.88 : 1;
+    if (B.kit.pools.furnace) {
+      const tint = new B.kit.T.Color(worn ? 0xa69888 : 0xf4e4d6);
+      B.put('furnace', 0, 0, 0, 1, hs, 1, tint, 0, 0, worn ? 0.05 : 0);
+      if (!worn) B.put('glowBox', -1.2, 1.15, 3.25, 1.25, 1.1, 0.35);
+      B.smoke(-1.2, 8.6 * hs, 0, 0.72);
+    } else {
+      const clay = new B.kit.T.Color(C.dark ? 0xb46d44 : 0xc97b4c);
+      B.put('earthCone', -1.2, 2.2, 0, 6.4, 4.4, 6.4, clay);
+      B.put('stoneCyl', -1.2, 4.8, 0, 2.0, 2.6, 2.0, clay);
+      B.put('woodBox', 2.8, 1.6, 0, 3.6, 3.2, 5.2, P.storeWall);
+      B.put('roofX', 2.8, 3.1, 0, 4.0, 2.0, 5.6, P.storeRoof);
+      B.smoke(-1.2, 6.8, 0, 0.72);
+    }
   },
   draw2D(c, bd, state, { px }) {
     if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, 8, 8, state, px); return; }
@@ -195,12 +213,21 @@ registerBuildingKind('bloomery', {
   label: 'сыродутный горн', fp: { width: 9, depth: 8 }, minZoom2D: 1.25,
   build3D(B, bd, state, { P }) {
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, 9, 8, state, P); return; }
-    const clay = new B.kit.T.Color(C.dark ? 0x8a5b44 : 0x9e6a50);
-    B.put('earthCone', 0, 3.0, 0, 5.4, 6.0, 5.4, clay);
-    B.put('stoneCyl', 0, 6.4, 0, 2.4, 2.6, 2.4, P.chimney);
-    B.put('glowBox', 0, 1.3, 2.4, 1.8, 1.6, 1.0);
-    B.put('charBox', -3.6, 0.9, 1.4, 2.8, 1.8, 2.8, P.burnt); // charcoal stack
-    B.smoke(0, 8.6, 0, 1.0);
+    const worn = state === 'worn', hs = worn ? 0.88 : 1;
+    if (B.kit.pools.furnace) {
+      const tint = new B.kit.T.Color(worn ? 0x8a8078 : 0xb8aca4);
+      B.put('furnace', 0, 0, 0, 1.06, 1.08 * hs, 1.04, tint, 0, 0, worn ? 0.05 : 0);
+      if (!worn) B.put('glowBox', -1.28, 1.25 * hs, 3.38, 1.45, 1.3, 0.4);
+      B.put('charBox', -4.2, 0.85, 1.6, 2.6, 1.7, 2.6, P.burnt); // charcoal stack
+      B.smoke(-1.28, 9.2 * hs, 0, 1.0);
+    } else {
+      const clay = new B.kit.T.Color(C.dark ? 0x8a5b44 : 0x9e6a50);
+      B.put('earthCone', 0, 3.0, 0, 5.4, 6.0, 5.4, clay);
+      B.put('stoneCyl', 0, 6.4, 0, 2.4, 2.6, 2.4, P.chimney);
+      B.put('glowBox', 0, 1.3, 2.4, 1.8, 1.6, 1.0);
+      B.put('charBox', -3.6, 0.9, 1.4, 2.8, 1.8, 2.8, P.burnt);
+      B.smoke(0, 8.6, 0, 1.0);
+    }
   },
   draw2D(c, bd, state, { px }) {
     if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, 9, 8, state, px); return; }
@@ -217,9 +244,9 @@ registerBuildingKind('saltern', {
   build3D(B, bd, state, { P }) {
     const { width: w, depth: d } = buildFootprint(bd);
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
+    const worn = state === 'worn';
     const saltWhite = new B.kit.T.Color(0xeeece4);
-    B.put('woodBox', -1.2, 2.1, 0, w * 0.72, 4.2, d * 0.84, P.logWall);
-    B.put('roofX', -1.2, 4.1, 0, w * 0.76, 3.0, d * 0.88, P.daubRoof);
+    putLogBuilding3D(B, -1.2, 0, 0, w * 0.72, 4.0, d * 0.84, worn ? P.rot : P.logWall, worn ? P.rot : P.daubRoof, 'thatch', 0, worn, false, P);
     B.put('stoneBox', 3.2, 0.8, 0, 3.8, 1.6, 4.8, P.stone);
     B.put('accentBox', 3.2, 1.7, 0, 3.0, 0.5, 4.0, saltWhite); // white salt crystals in pan
     B.put('accentBox', -4.2, 0.8, d * 0.45, 2.0, 1.6, 1.8, saltWhite); // salt sacks
@@ -234,17 +261,28 @@ registerBuildingKind('saltern', {
   }
 });
 
-// Compact silhouettes for B5 & B3b builds (tavern, bath, thing, mill) so village centers feel rich
+// Sculpted early-medieval silhouettes for B5 & B3b builds (tavern, bath, thing, mill)
 registerBuildingKind('tavern', {
   label: 'корчма', fp: { width: 11, depth: 8 }, minZoom2D: 1.3,
   build3D(B, bd, state, { P }) {
     const { width: w, depth: d } = buildFootprint(bd);
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
-    B.put('woodBox', 0, 2.6, 0, w, 5.2, d, P.brewWall);
-    B.put('shingleX', 0, 5.1, 0, w + 0.4, 3.8, d + 0.4, P.tesRoof);
-    B.put('glowBox', w * 0.18, 2.1, d * 0.505, 1.6, 1.2, 0.25);
-    B.put('woodCyl', -w * 0.35, 1.0, d * 0.58, 1.8, 2.0, 1.8, P.barrel);
-    B.smoke(w * 0.25, 9.6, 0, 0.78);
+    const worn = state === 'worn', hs = worn ? 0.86 : 1;
+    if (B.kit.pools.tavern) {
+      const sx = w / 11, sz = d / 8;
+      const tint = worn ? new B.kit.T.Color(0xa69b8a) : null;
+      B.put('tavern', 0, 0, 0, sx, hs, sz, tint, 0, 0, worn ? 0.06 : 0);
+      if (!worn) {
+        B.put('glowBox', 3.2 * sx, 3.05 * hs, 3.45 * sz, 1.3 * sx, 0.95 * hs, 0.25);
+        B.smoke(3.1 * sx, 11.8 * hs, -1.5 * sz, 0.78);
+      }
+    } else {
+      B.put('woodBox', 0, 2.6, 0, w, 5.2, d, P.brewWall);
+      B.put('shingleX', 0, 5.1, 0, w + 0.4, 3.8, d + 0.4, P.tesRoof);
+      B.put('glowBox', w * 0.18, 2.1, d * 0.505, 1.6, 1.2, 0.25);
+      B.put('woodCyl', -w * 0.35, 1.0, d * 0.58, 1.8, 2.0, 1.8, P.barrel);
+      B.smoke(w * 0.25, 9.6, 0, 0.78);
+    }
   },
   draw2D(c, bd, state, { px }) {
     const { width: w, depth: d } = buildFootprint(bd);
@@ -258,9 +296,10 @@ registerBuildingKind('bath', {
   label: 'баня', fp: { width: 6, depth: 5 }, minZoom2D: 1.4,
   build3D(B, bd, state, { P }) {
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, 6, 5, state, P); return; }
-    B.put('woodBox', 0, 1.7, 0, 6, 3.4, 5, P.logWall);
-    B.put('roofX', 0, 3.3, 0, 6.4, 2.4, 5.4, P.storeRoof);
-    B.smoke(0, 6.2, 0, 0.55);
+    const worn = state === 'worn';
+    putLogBuilding3D(B, 0, 0, 0, 6.2, 3.3, 5.2, worn ? P.rot : P.logWall, worn ? P.rot : P.storeRoof, 'shingle', 0, worn, false, P);
+    B.put('stoneBox', 1.4, 5.2, -0.9, 1.15, 2.6, 1.15, P.chimney);
+    B.smoke(1.4, 6.8, -0.9, 0.55);
   },
   draw2D(c, bd, state, { px }) {
     if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, 6, 5, state, px); return; }
@@ -294,10 +333,15 @@ registerBuildingKind('mill', {
   build3D(B, bd, state, { P }) {
     const { width: w, depth: d } = buildFootprint(bd);
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
-    B.put('woodBox', 0, 2.7, 0, w, 5.4, d, P.logWall);
-    B.put('shingleX', 0, 5.3, 0, w + 0.4, 4.0, d + 0.4, P.shingle);
-    // Side waterwheel
-    B.put('woodCyl', w * 0.56, 2.2, 0, 4.8, 1.1, 4.8, P.palisade, 0, 0, Math.PI / 2);
+    const worn = state === 'worn', hs = worn ? 0.88 : 1;
+    if (B.kit.pools.mill) {
+      const tint = worn ? new B.kit.T.Color(0xa69b8a) : null;
+      B.put('mill', 0, 0, 0, w / 10, hs, d / 8, tint, 0, 0, worn ? 0.05 : 0);
+    } else {
+      B.put('woodBox', 0, 2.7, 0, w, 5.4, d, P.logWall);
+      B.put('shingleX', 0, 5.3, 0, w + 0.4, 4.0, d + 0.4, P.shingle);
+      B.put('woodCyl', w * 0.56, 2.2, 0, 4.8, 1.1, 4.8, P.palisade, 0, 0, Math.PI / 2);
+    }
   },
   draw2D(c, bd, state, { px, roof }) {
     const { width: w, depth: d } = buildFootprint(bd);

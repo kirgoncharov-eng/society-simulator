@@ -264,6 +264,27 @@ function makeWornTex(T) {
   return tex;
 }
 
+function makeCraftTex(T) {
+  // Subtle neutral organic micro-grain for unified multi-material COLOR_0 GLBs (timber, stone, thatch, clay)
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ece9e2'; g.fillRect(0, 0, 128, 128);
+  let seed = 5171;
+  const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 360; i++) {
+    const v = 216 + Math.floor(r() * 34);
+    g.fillStyle = `rgba(${v},${v - 2},${v - 5},0.34)`;
+    g.fillRect(Math.floor(r() * 128), Math.floor(r() * 128), 2 + Math.floor(r() * 8), 1 + Math.floor(r() * 3));
+  }
+  for (let y = 0; y < 128; y += 16) {
+    g.fillStyle = 'rgba(42,36,28,0.08)';
+    g.fillRect(0, y, 128, 1);
+  }
+  const tex = new T.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.anisotropy = 4;
+  return tex;
+}
+
 function makeLeafClusterGeo(T) {
   // 3 overlapping low-poly leafy lobes merged into 1 BufferGeometry (0 extra draw calls)
   const parts = [
@@ -301,6 +322,7 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo, isMob 
   const earthTex = srgb(makeEarthTex(T));
   const charredTex = srgb(makeCharredTex(T));
   const wornTex = srgb(makeWornTex(T));
+  const craftTex = srgb(makeCraftTex(T)), craftBump = mkBump(craftTex);
 
   const matFn = (opts = {}, rough = 0.90) => isMob
     ? new T.MeshLambertMaterial({ color: 0xffffff, map: opts.map || null, vertexColors: !!opts.vertexColors })
@@ -323,6 +345,7 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo, isMob 
     earthVC: matFn({ map: earthTex, vertexColors: true }, 0.95),
     charredVC: matFn({ map: charredTex, vertexColors: true }, 0.92),
     accentVC: matFn({ vertexColors: true }, 0.90),
+    craftVC: matFn({ map: craftTex, bumpMap: craftBump, bumpScale: 0.24, vertexColors: true }, 0.89),
     glowVC: new T.MeshBasicMaterial({ color: 0xffffff, vertexColors: true })
   };
 
@@ -426,6 +449,14 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo, isMob 
     if (GLB3D.broadleaf?.trunk) {
       pools.treeTrunk = mkPool(GLB3D.broadleaf.trunk, vc(GLB3D.broadleaf.trunk, mats.woodVC, mats.wood), 1800, true, false, true);
     }
+    // Stage C1: Sculpted early-medieval hero building pools (1 unified COLOR_0 mesh each -> max +1 draw call when present)
+    if (GLB3D.granary?.body) pools.granary = mkPool(GLB3D.granary.body, vc(GLB3D.granary.body, mats.craftVC, mats.wood), 64, true, true, true);
+    if (GLB3D.mill?.body) pools.mill = mkPool(GLB3D.mill.body, vc(GLB3D.mill.body, mats.craftVC, mats.wood), 48, true, true, true);
+    if (GLB3D.tavern?.body) pools.tavern = mkPool(GLB3D.tavern.body, vc(GLB3D.tavern.body, mats.craftVC, mats.wood), 96, true, true, true);
+    if (GLB3D.temple?.body) pools.temple = mkPool(GLB3D.temple.body, vc(GLB3D.temple.body, mats.craftVC, mats.stone), 48, true, true, true);
+    if (GLB3D.castle?.body) pools.castle = mkPool(GLB3D.castle.body, vc(GLB3D.castle.body, mats.craftVC, mats.stone), 32, true, true, true);
+    if (GLB3D.tower?.body) pools.tower = mkPool(GLB3D.tower.body, vc(GLB3D.tower.body, mats.craftVC, mats.wood), 64, true, true, true);
+    if (GLB3D.furnace?.body) pools.furnace = mkPool(GLB3D.furnace.body, vc(GLB3D.furnace.body, mats.craftVC, mats.earth), 64, true, true, true);
   }
 
   const palCache = { dark: null, light: null };
@@ -732,6 +763,24 @@ function houseMat3D(hh, g, W0, P, medW = 4) {
   return { wallCol, roofCol, roofType };
 }
 
+/* ---------- Shared Stage C1 helper: place any notched-log rectangular building using house.glb (0 extra draw calls) ---------- */
+function putLogBuilding3D(B, x, y, z, w, wallH, d, wCol, rCol, roofType = 'thatch', yaw = 0, worn = false, seat = false, P = null) {
+  const hs = worn ? 0.86 : 1;
+  const tilt = worn ? 0.08 : 0;
+  const trimCol = worn ? (P ? P.rot : wCol) : (P ? P.darkTimber : wCol);
+  if (B.kit.pools.houseWall) {
+    const rPool = roofType === 'shingle' ? 'houseRoofShingle' : 'houseRoofThatch';
+    B.put('houseWall', x, y, z, w, wallH * hs, d, wCol, yaw, 0, tilt, seat);
+    B.put(rPool, x, y, z, w, wallH * hs, d, rCol, yaw, 0, tilt, seat);
+    B.put('houseTrim', x, y, z, w, wallH * hs, d, trimCol, yaw, 0, tilt, seat);
+    return true;
+  }
+  B.put(worn ? 'wornBox' : 'woodBox', x, y + wallH * 0.5 * hs, z, w, wallH * hs, d, wCol, yaw, 0, 0, seat);
+  const rPool = worn ? 'wornRoof' : (roofType === 'shingle' ? 'shingleX' : 'roofX');
+  B.put(rPool, x, y + wallH * 0.96 * hs, z, w + 0.4, wallH * 0.72 * hs, d + 0.4, rCol, yaw, 0, tilt, seat);
+  return false;
+}
+
 /* ---------- Register B1 Houses (hut, house, long, hall) ---------- */
 function buildHouseCommon3D(B, hh, state, ctx, spec) {
   const { width: w, depth: d } = houseFootprint(hh);
@@ -943,8 +992,7 @@ registerBuildingKind('store', {
   label: 'клеть', fp: { width: 5, depth: 5 },
   build3D(B, o, _state, { P }) {
     const w = o.width || 5, d = o.depth || 5;
-    B.put('woodBox', 0, 1.9, 0, w, 3.8, d, P.storeWall);
-    B.put('roofX', 0, 3.7, 0, w, 2.6, d, P.storeRoof);
+    putLogBuilding3D(B, 0, 0, 0, w, 3.6, d, P.storeWall, P.storeRoof, 'shingle', 0, false, false, P);
   },
   draw2D(c, o, _state, { px }) {
     const w = o.width || 5, d = o.depth || 5;
@@ -958,8 +1006,7 @@ registerBuildingKind('barn', {
   label: 'хлев', fp: { width: 6, depth: 5 },
   build3D(B, o, _state, { P }) {
     const w = o.width || 6, d = o.depth || 5;
-    B.put('woodBox', 0, 1.3, 0, w, 2.6, d, P.barnWall);
-    B.put('roofX', 0, 2.5, 0, w, 2.2, d, P.barnRoof);
+    putLogBuilding3D(B, 0, 0, 0, w, 2.7, d, P.barnWall, P.barnRoof, 'thatch', 0, false, false, P);
   },
   draw2D(c, o, _state, { px }) {
     const w = o.width || 6, d = o.depth || 5;
@@ -973,11 +1020,10 @@ registerBuildingKind('brew', {
   label: 'пивоварня', fp: { width: 6, depth: 5 },
   build3D(B, o, _state, { P }) {
     const w = o.width || 6, d = o.depth || 5;
-    B.put('woodBox', 0, 2.2, 0, w, 4.4, d, P.brewWall);
-    B.put('roofX', 0, 4.3, 0, w, 3.2, d, P.brewRoof);
-    B.put('stoneCyl', w * 0.26, 6.6, -d * 0.2, 2.2, 8.2, 2.2, P.brewChim);
-    B.smoke(w * 0.26, 10.8, -d * 0.2, 0.95);
-    for (const side of [-1.35, 1.35]) B.put('woodCyl', side, 1.0, -d * 0.5 - 1.35, 2.2, 2.3, 2.2, P.barrel, 0, 0, 0, true);
+    putLogBuilding3D(B, 0, 0, 0, w, 4.0, d, P.brewWall, P.brewRoof, 'shingle', 0, false, false, P);
+    B.put('stoneBox', w * 0.24, 6.2, -d * 0.18, 1.5, 4.8, 1.5, P.brewChim);
+    B.smoke(w * 0.24, 9.0, -d * 0.18, 0.90);
+    for (const side of [-1.35, 1.35]) B.put('woodCyl', side, 1.0, -d * 0.5 - 1.35, 2.0, 2.2, 2.0, P.barrel, 0, 0, 0, true);
   },
   draw2D(c, o, _state, { px, now }) {
     const w = o.width || 6, d = o.depth || 5;
@@ -1002,16 +1048,24 @@ registerBuildingKind('workshop', {
     const { width: w, depth: d } = buildFootprint(bd);
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
     const worn = state === 'worn', hs = worn ? 0.86 : 1;
-    // Early-medieval timber workshop (stone reserved for temples & castles; stone hearth/chimney only)
-    const wCol = P.longWall.clone();
-    const rCol = P.tesDark.clone();
-    if (worn) { wCol.lerp(P.rot, 0.55); rCol.lerp(P.rot, 0.55); }
-    B.put(worn ? 'wornBox' : 'woodBox', 0, 4.4 * hs, 0, w, 8.8 * hs, d, wCol);
-    B.put('stoneCyl', w * 0.31, 11.5 * hs, 0, 3.2, 10.2, 3.2, P.chimney);
-    B.put(worn ? 'wornRoof' : 'shingleX', 0, 8.6 * hs, 0, w + 0.4, 5.2 * hs, d + 0.4, rCol, 0, worn ? -0.04 : 0, worn ? 0.09 : 0);
-    if (hasCrafter) {
-      B.put('glowBox', w * 0.38, 2.2, d * 0.32, 3.2, 2.6, 2.0);
-      B.smoke(w * 0.31, 17.2 * hs, 0, 1.15);
+    if (B.kit.pools.tavern) {
+      const sx = w / 11, sz = d / 8, sy = 1.18 * hs;
+      const tint = new B.kit.T.Color(worn ? 0x9b9182 : 0xdccbb4);
+      B.put('tavern', 0, 0, 0, sx, sy, sz, tint, 0, worn ? -0.03 : 0, worn ? 0.08 : 0);
+      if (hasCrafter) {
+        B.put('glowBox', 3.2 * sx, 3.05 * sy, 3.45 * sz, 1.35 * sx, 1.0 * sy, 0.25);
+        B.smoke(3.1 * sx, 11.9 * sy, -1.5 * sz, 1.12);
+      }
+    } else {
+      const wCol = P.longWall.clone(), rCol = P.tesDark.clone();
+      if (worn) { wCol.lerp(P.rot, 0.55); rCol.lerp(P.rot, 0.55); }
+      B.put(worn ? 'wornBox' : 'woodBox', 0, 4.4 * hs, 0, w, 8.8 * hs, d, wCol);
+      B.put('stoneCyl', w * 0.31, 11.5 * hs, 0, 3.2, 10.2, 3.2, P.chimney);
+      B.put(worn ? 'wornRoof' : 'shingleX', 0, 8.6 * hs, 0, w + 0.4, 5.2 * hs, d + 0.4, rCol, 0, worn ? -0.04 : 0, worn ? 0.09 : 0);
+      if (hasCrafter) {
+        B.put('glowBox', w * 0.38, 2.2, d * 0.32, 3.2, 2.6, 2.0);
+        B.smoke(w * 0.31, 17.2 * hs, 0, 1.15);
+      }
     }
   },
   draw2D(c, bd, state, { fill, roof, px, now, hasCrafter }) {
@@ -1044,10 +1098,16 @@ registerBuildingKind('granary', {
       return;
     }
     const worn = state === 'worn', hs = worn ? 0.86 : 1;
-    const gCol = P.logWall.clone(), rCol = P.thatch.clone().lerp(P.shingle, 0.3);
-    if (worn) { gCol.lerp(P.rot, 0.55); rCol.lerp(P.rot, 0.55); }
-    B.put(worn ? 'wornBox' : 'woodCyl', 0, 5.0 * hs, 0, dia * (worn ? 0.85 : 1), 10 * hs, dia * (worn ? 0.85 : 1), gCol);
-    B.put('roofCone', 0, 12.2 * hs, 0, dia * 1.24, 5.2 * hs, dia * 1.24, rCol, 0, 0, worn ? 0.1 : 0);
+    if (B.kit.pools.granary) {
+      const sc = dia / 11;
+      const tint = worn ? new B.kit.T.Color(0xa69b8a) : null;
+      B.put('granary', 0, 0, 0, sc, sc * hs, sc, tint, 0, 0, worn ? 0.08 : 0);
+    } else {
+      const gCol = P.logWall.clone(), rCol = P.thatch.clone().lerp(P.shingle, 0.3);
+      if (worn) { gCol.lerp(P.rot, 0.55); rCol.lerp(P.rot, 0.55); }
+      B.put(worn ? 'wornBox' : 'woodCyl', 0, 5.0 * hs, 0, dia * (worn ? 0.85 : 1), 10 * hs, dia * (worn ? 0.85 : 1), gCol);
+      B.put('roofCone', 0, 12.2 * hs, 0, dia * 1.24, 5.2 * hs, dia * 1.24, rCol, 0, 0, worn ? 0.1 : 0);
+    }
   },
   draw2D(c, bd, state, { fill, roof, px }) {
     const { width: w, depth: d } = buildFootprint(bd);
