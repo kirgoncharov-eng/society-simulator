@@ -354,6 +354,7 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo, isMob 
   const mkPool = (geo, mat, cap, cast = true, recv = true, colored = true) => {
     const mesh = new T.InstancedMesh(geo, mat, cap);
     mesh.count = 0; mesh.visible = false;
+    mesh.frustumCulled = false;
     mesh.castShadow = cast; mesh.receiveShadow = recv;
     if (colored) mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
     scene.add(mesh);

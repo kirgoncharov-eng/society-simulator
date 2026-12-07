@@ -1,6 +1,7 @@
 /* ---------- 3D view (Stage 2.1 — sunlit diorama, shadows, living water, Л1 forest, weather & village life) ---------- */
 const V3 = {
-  on: false, ready: false, loading: false, texAt: 0, texKey: '', objAt: 0, treeKey: '', wallsKey: '',
+  on: false, ready: false, loading: false, texAt: 0, texKey: '', terrBaseKey: '', objAt: 0, objKey: '', treeKey: '', wallsKey: '',
+  objBuilds: 0, texBuilds: 0, terrBaseBuilds: 0,
   heights: null, seed: null, shHalf: 0, prevPos: new Map(), lastRender: 0
 };
 async function loadThree3D() {
@@ -30,6 +31,7 @@ function set3D(on) {
       if (typeof loadEmbeddedModels3D === 'function') await loadEmbeddedModels3D(window.THREE);
       if (V3.wanted) {
         init3D();
+        if (S) rebuildStatic(S, performance.now());
         V3.ready = true;
         set3D(true);
       }
@@ -626,6 +628,19 @@ function init3D() {
   V3.ren.toneMapping = T.ACESFilmicToneMapping;
   V3.ren.toneMappingExposure = 1.04;
   V3.ren.domElement.className = 'v3c'; V3.ren.domElement.style.touchAction = 'none';
+  V3.ctxLost = false;
+  V3.ren.domElement.addEventListener('webglcontextlost', e => {
+    e.preventDefault();
+    V3.ctxLost = true;
+  }, false);
+  V3.ren.domElement.addEventListener('webglcontextrestored', () => {
+    V3.ctxLost = false;
+    V3.texKey = ''; V3.terrBaseKey = ''; V3.treeKey = ''; V3.objKey = ''; V3.atmoKey = '';
+    if (V3.tex) V3.tex.needsUpdate = true;
+    if (V3.depthTex) V3.depthTex.needsUpdate = true;
+    if (V3.wallTex) V3.wallTex.needsUpdate = true;
+    if (V3.roofTex) V3.roofTex.needsUpdate = true;
+  }, false);
   plate.insertBefore(V3.ren.domElement, $('v3lab'));
   V3.ctl = new T.OrbitControls(V3.cam, V3.ren.domElement);
   V3.ctl.target.set(500, 0, 520); V3.ctl.enableDamping = true; V3.ctl.dampingFactor = 0.08;
@@ -751,7 +766,7 @@ if (gRDet > 0.005) {
 
   const mk = (geo, mat, n, cast = false, recv = false) => {
     const m = new T.InstancedMesh(geo, mat, n);
-    m.count = 0; m.castShadow = cast; m.receiveShadow = recv;
+    m.count = 0; m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = recv;
     V3.scene.add(m); return m;
   };
 
@@ -913,8 +928,11 @@ function fly3D(x, z, now, distance = 420, overview = false) {
   if (!V3.ctl) return;
   V3.fly = { x, z, distance, overview };
   if (now || reduce) {
-    V3.ctl.target.set(x, 0, z);
-    V3.cam.position.set(x + distance * 0.07, distance * 0.73, z + distance * 0.68);
+    const ty = overview ? 0 : Math.max(0, V3.heights ? gh(x, z) : 0);
+    const cx = x + distance * 0.07, cz = z + distance * 0.68;
+    const floorY = V3.heights ? Math.max(WATER_Y + 8, gh(cx, cz) + 14) : 14;
+    V3.ctl.target.set(x, ty, z);
+    V3.cam.position.set(cx, Math.max(ty + distance * 0.73, floorY), cz);
     V3.ctl.update(); V3.fly = null; syncCameraZoom();
   }
 }
@@ -1067,7 +1085,14 @@ function paint3DGroundBase(W0, out, season) {
 }
 function paint3DTexture(W0) {
   const res = 2048, t = V3.texCv.getContext('2d'), season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0;
-  paint3DGroundBase(W0, V3.terrCv, season);
+  const fBucket = Math.floor(W0.tick / 120);
+  const tbKey = `${W0.seed}|${season}|${C.dark ? 1 : 0}|${V3.padKey || ''}|${fBucket}`;
+  if (V3.terrBaseKey !== tbKey || !V3.terrCv.width) {
+    V3.terrBaseKey = tbKey;
+    V3.terrBaseBuilds = (V3.terrBaseBuilds || 0) + 1;
+    paint3DGroundBase(W0, V3.terrCv, season);
+  }
+  V3.texBuilds = (V3.texBuilds || 0) + 1;
   t.setTransform(1, 0, 0, 1, 0, 0);
   t.imageSmoothingEnabled = true;
   t.imageSmoothingQuality = 'high';
@@ -1274,7 +1299,7 @@ function rebuildStatic(W0, now) {
       V3.depthTex = buildWaterDepthTex(THREE);
       if (V3.waterMat?.uniforms?.uDepth) V3.waterMat.uniforms.uDepth.value = V3.depthTex;
     }
-    V3.texKey = ''; V3.treeKey = '';
+    V3.texKey = ''; V3.terrBaseKey = ''; V3.treeKey = ''; V3.objKey = '';
   }
 
   // Living forest (Л1 stages: stumps=2, scrub=3, young=4, mature=5) + clean village clearings + birches + boulders + flora + reeds!
@@ -1293,16 +1318,16 @@ function rebuildStatic(W0, now) {
       const hh = (c * 2246822519) >>> 0;
       const t0 = W0.ter[c], ci = c % 50, cj = Math.floor(c / 50);
       if (t0 === 'h' && ((c * 2654435761) >>> 0) % 3 === 0) {
-        // Dramatic craggy mountain outcrops & ridge boulders
+        // Natural northern granite outcrops & ridge boulders (never oversized white blocks!)
         const nCrag = ((hh >>> 4) % 2) + 1;
         for (let k = 0; k < nCrag && hi < 1400; k++) {
           const h2 = (hh ^ (k * 1597334677)) >>> 0;
           const x = ci * 20 + 2 + (h2 % 16), z = cj * 20 + 2 + ((h2 >>> 8) % 16);
-          if (clearGap(x, z, 2.5) < 0) continue;
-          const s = (glbRock ? 1.35 : 0.9) + ((h2 >>> 16) % 7) * 0.28;
-          setInst3(V3.hills, hi, x, gh(x, z) - 0.45, z, s * 1.25, s * (0.85 + (k % 2) * 0.35), s * 1.0, (h2 % 628) / 100);
-          const shade = 0.50 + ((h2 >>> 20) % 18) / 100;
-          rockBase.setRGB(shade * 0.96, shade * 0.97, shade * 0.99);
+          if (clearGap(x, z, 3.5) < 0) continue;
+          const s = (glbRock ? 0.68 : 0.65) + ((h2 >>> 16) % 6) * 0.11;
+          setInst3(V3.hills, hi, x, gh(x, z) - 0.55, z, s * 1.18, s * (0.68 + (k % 2) * 0.24), s * 0.96, (h2 % 628) / 100);
+          const shade = 0.34 + ((h2 >>> 20) % 12) / 100;
+          rockBase.setRGB(shade * 0.94, shade * 0.95, shade * 0.92);
           V3.hills.setColorAt(hi++, rockBase);
         }
       } else if (glbRock && (t0 === 'b' || t0 === 'r') && ((c * 1597334677) >>> 0) % 2 === 0) {
@@ -1539,11 +1564,38 @@ function rebuildStatic(W0, now) {
   }
 
   const curLens = typeof mapLens !== 'undefined' ? mapLens : 'world';
-  const xk = `${Math.floor(W0.tick / 30)}|${season}|${C.dark}|${curLens}|${W0.groups.length}|${(W0.states || []).length}|${W0.frozen}|${W0.roadV}|${W0.trailV || 0}|${typeof wayStateSig === 'function' ? wayStateSig(W0) : ''}|${Object.keys(W0.bridge || {}).length}`;
-  const texAge = now - V3.texAt;
-  if (!V3.texKey || texAge > 8000 || (xk !== V3.texKey && texAge >= 200)) { V3.texKey = xk; V3.texAt = now; paint3DTexture(W0); }
-  if (now - V3.objAt < 500) return;
-  V3.objAt = now;
+  let fieldTotal = 0, fortTotal = 0, wearTotal = 0, siteSig = '', hasFieldSite = 0;
+  for (const g of W0.groups) {
+    if (!g.home) continue;
+    fieldTotal += (g.fields || []).length;
+    fortTotal += (g.fortifications || []).length;
+    for (const hh of g.houses || []) if (hh.ruined || hh.rot || hh.ext) wearTotal += (hh.ruined ? 1 : 0) + (hh.rot ? 3 : 0) + (hh.ext || 0) * 5;
+    for (const bd of g.builds || []) if (bd.state === 'worn' || bd.state === 'ruin' || bd.state === 'burned') wearTotal += 7;
+    if (g.site) {
+      const p8 = Math.floor(((g.site.prog || 0) / Math.max(1, g.site.need || 1)) * 8);
+      siteSig += `${g.id}:${g.site.kind}:${p8};`;
+      if (g.site.kind === 'field') hasFieldSite++;
+    }
+  }
+  const bridgeCnt = Object.keys(W0.bridge || {}).length;
+  const xk = `${W0.seed}|${Math.floor(W0.tick / 30)}|${season}|${C.dark ? 1 : 0}|${curLens}|${V3.padKey}|${fieldTotal}|${hasFieldSite}|${(W0.states || []).length}|${W0.frozen ? 1 : 0}|${W0.roadV}|${W0.trailV || 0}|${typeof wayStateSig === 'function' ? wayStateSig(W0) : ''}|${bridgeCnt}`;
+  const texAge = now - (V3.texAt || 0);
+  if (!V3.texKey || (xk !== V3.texKey && (texAge >= 250 || curLens !== V3._lastLens))) {
+    V3.texKey = xk; V3._lastLens = curLens; V3.texAt = now;
+    paint3DTexture(W0);
+  }
+
+  const lod = V3.lod ?? 2;
+  const nightGlow = dayWatch && dailyNight > 0.25;
+  const hayBucket = (season === 2 || season === 3) ? Math.floor(W0.tick / 15) : 0;
+  const wreck = firstWreck(W0);
+  const objSig = `${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}`;
+  if (objSig === V3.objKey) return;
+  V3.objKey = objSig;
+  V3.objBuilds = (V3.objBuilds || 0) + 1;
+
+  // Sync exact building/well obstacle grid immediately with static geometry!
+  if (typeof rebuildObstacles3D === 'function') rebuildObstacles3D(W0);
 
   // Package 0: rebuild all buildings, yards, B0 structures, sites and palisades via MODEL_REGISTRY + shared instanced pools
   const kit = V3.kit;
@@ -1558,8 +1610,6 @@ function rebuildStatic(W0, now) {
       ? new THREE.Color(C.dark ? 0xd2b44e : 0xe4c65a)
       : new THREE.Color(C.dark ? 0x6fa048 : 0x88bc54);
 
-  const lod = V3.lod ?? 2;
-  const nightGlow = dayWatch && dailyNight > 0.25;
   const stateHue = new Map((W0.states || []).map(st => [st.id, st.hue]));
   for (const g of W0.groups) {
     if (!g.home) continue;
@@ -1638,6 +1688,39 @@ function rebuildStatic(W0, now) {
   if (ri > 0) V3.rails.instanceMatrix.needsUpdate = true;
   V3.crops.count = cr; V3.crops.visible = cr > 0;
   if (cr > 0) { V3.crops.instanceMatrix.needsUpdate = true; V3.crops.instanceColor.needsUpdate = true; }
+
+  // Static kitchen gardens & landing shipwreck timbers (rebuilt only when objKey changes, not 60x/sec!)
+  let gd = 0;
+  if (lod >= 1) {
+    for (const g of W0.groups) {
+      if (!g.home) continue;
+      const P0 = g.plan;
+      for (const h of g.houses) {
+        if (h.ruined || gd >= 900) continue;
+        let ox = 0, oz = 7;
+        if ((h.entrance || h.frontage) && typeof yardBackDir === 'function') {
+          const bd = yardBackDir(h), fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { depth: 10 };
+          const dist = fp.depth * 0.5 + 4.5;
+          ox = bd.x * dist; oz = bd.y * dist;
+        } else if (P0) {
+          const side = Math.sign((h.x - g.home.x) * -P0.uy + (h.y - g.home.y) * P0.ux) || 1;
+          ox = -P0.uy * side * 9; oz = P0.ux * side * 9;
+        }
+        setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.14, h.y + oz);
+      }
+    }
+  }
+  V3.garden.count = gd; V3.garden.visible = gd > 0;
+  if (gd > 0) V3.garden.instanceMatrix.needsUpdate = true;
+
+  let wreckCount = 0;
+  if (wreck) {
+    for (const plank of wreckTimbers(wreck)) {
+      setInst(V3.wreckWood, wreckCount++, plank.x, Math.max(-2, gh(plank.x, plank.y)) + 1, plank.y, 1, -plank.angle);
+    }
+  }
+  V3.wreckWood.count = wreckCount; V3.wreckWood.visible = wreckCount > 0;
+  if (wreckCount > 0) V3.wreckWood.instanceMatrix.needsUpdate = true;
 }
 function buildPalisades3D(kit, W0, P) {
   const active = W0.groups.filter(g => g.site?.kind === 'palisade').map(g => g.site);
@@ -1830,11 +1913,12 @@ function updateAtmosphere3D(W0, now) {
   }
 }
 function render3D(now) {
+  if (V3.ctxLost) return;
   const W0 = S;
   const camDist = V3.cam.position.distanceTo(V3.ctl.target);
   const lod = camDist > 920 ? 0 : camDist > 460 ? 1 : 2;
   if (lod !== V3.lod) {
-    V3.lod = lod; V3.objAt = 0;
+    V3.lod = lod; V3.objKey = '';
     if (V3.flora) { V3.flora.count = lod >= 1 ? (V3.flora.userData.fullCount || 0) : 0; V3.flora.visible = V3.flora.count > 0; }
     if (V3.reeds) { V3.reeds.count = lod >= 1 ? (V3.reeds.userData.fullCount || 0) : 0; V3.reeds.visible = V3.reeds.count > 0; }
   }
@@ -1851,47 +1935,49 @@ function render3D(now) {
   const maxB = V3.bodies ? V3.bodies.instanceMatrix.count : 1600;
   const n = effectiveMode === 'centuries' ? 0 : Math.min(maxB, W0.agents.length); V3.ids = [];
   let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, selFound = false;
-  if (V3.prevPos.size > 2400) V3.prevPos.clear();
   const useFrustum = lod >= 1;
+  const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
+  const useDaily3 = (dayWatch || effectiveMode === 'days') && hasDailyView();
+
   for (let i = 0; i < n && vi < maxB; i++) {
     const a = W0.agents[i], d = D.get(a.id); if (!d) continue;
     // Realistic human proportions (~0.68x of old pawns -> ~4.2 units tall, cleanly below house eaves & doorways!)
     const g = a.group && W0._g.get(a.group), s = (a.role === 'leader' ? 1.14 : 1) * 0.68;
-    const plan = (dayWatch || effectiveMode === 'days') && hasDailyView() && dailyRoutes.get(a.id);
+    const plan = useDaily3 && dailyRoutes.get(a.id);
     const life = plan && typeof agentLifeState === 'function' ? agentLifeState(plan, S.minute) : { doing: null, pose: 'stand' };
     const aboard = plan && plan.kind === 'seaFish' && plan.sea && S.minute >= plan.sea.sail && S.minute <= plan.sea.land;
-    let px3 = d.x, pz3 = d.y;
+    let rawX = d.x, rawZ = d.y;
     if (aboard && plan.sea.crew && plan.sea.crew.length > 1) {
       const slot = plan.sea.crew.indexOf(a.id);
-      px3 += (slot === 0 ? -2.2 : 2.2);
+      rawX += (slot === 0 ? -2.2 : 2.2);
     }
+
+    // Stateful smooth actor with indoor hiding, doorstep anchoring & solid building obstacle sliding!
+    const act = typeof stepVillagerActor3D === 'function'
+      ? stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now)
+      : { x: rawX, z: rawZ, yaw: 0, phase: 0, walkMix: 0, hidden: !aboard && life.pose === 'inside' };
+
+    const px3 = act.x, pz3 = act.z;
     const y = aboard ? WATER_Y + 0.65 : gh(px3, pz3);
-    // Ж3: pose 'inside' (in bathhouse or eating indoors) — do not draw figure outdoors
-    if (!aboard && life.pose === 'inside') {
+
+    if (act.hidden) {
       if (a.id === sel) {
         selFound = true;
         V3.selRing.visible = true;
-        V3.selRing.position.set(d.x, y + 0.45, d.y);
+        V3.selRing.position.set(px3, y + 0.45, pz3);
         const pulse = reduce ? 1 : 1 + Math.sin(now / 260) * 0.08;
         V3.selRing.scale.set(pulse * 1.15, 1, pulse * 1.15);
       }
       continue;
     }
     if (useFrustum && a.id !== sel && !V3.frustum.containsPoint(V3.pt.set(px3, y + 3, pz3))) continue;
-    let prev = V3.prevPos.get(a.id);
-    if (!prev) { prev = [d.x, d.y, (a.id * 1.7) % 6.28, 0]; V3.prevPos.set(a.id, prev); }
-    const dx = d.x - prev[0], dz = d.y - prev[1], stepDist = Math.hypot(dx, dz);
-    if (stepDist > 0.03) {
-      prev[3] = Math.atan2(dx, dz);
-      prev[2] += Math.min(1.6, stepDist * 0.9 + dt * 9.5);
-    }
-    prev[0] = d.x; prev[1] = d.y;
+
     const seated = !aboard && life.pose === 'sit';
-    const moving = !reduce && !seated && stepDist > 0.03;
-    const bob = moving ? Math.abs(Math.sin(prev[2])) * 0.65 * s : 0;
-    const sway = moving ? Math.sin(prev[2]) * 0.09 : 0;
-    const yaw = prev[3];
-    const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
+    const wMix = reduce || seated ? 0 : (act.walkMix || 0);
+    const bob = wMix > 0.02 ? Math.abs(Math.sin(act.phase)) * 0.58 * s * wMix : 0;
+    const sway = wMix > 0.02 ? Math.sin(act.phase) * 0.085 * wMix : 0;
+    const yaw = act.yaw;
+
     if (seated) {
       // Ж3 seated pose (bench at gate, kin visit, tavern/inn, spinning bee, field lunch)
       setInst3(V3.bodies, vi, px3, y + (glbVil ? -0.15 : 1.85) * s, pz3, s * 1.06, s * 0.68, s * 1.12, yaw, 0.08, 0);
@@ -1916,26 +2002,26 @@ function render3D(now) {
     if (a.id === sel) {
       selFound = true;
       V3.selRing.visible = true;
-      V3.selRing.position.set(d.x, y + 0.45, d.y);
+      V3.selRing.position.set(px3, y + 0.45, pz3);
       const pulse = reduce ? 1 : 1 + Math.sin(now / 260) * 0.08;
       V3.selRing.scale.set(pulse * 1.15, 1, pulse * 1.15);
     }
     V3.ids[vi] = a.id;
     vi++;
-    if (a.car && c < 80) { setInst(V3.carts, c++, d.x + 6, y + 3, d.y, 1, Math.atan2(a.x - d.x, a.y - d.y)); }
+    if (a.car && c < 80) { setInst(V3.carts, c++, px3 + 6, y + 3, pz3, 1, yaw); }
     const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
     if (lod >= 1 && ((a.job === 'water' && a.wc) || life.doing === 'water') && bk < 200) {
-      setInst(V3.bucket, bk++, d.x + rx * 1.35 * s, y + 2.1 * s + bob, d.y + rz * 1.35 * s, s * 1.05);
+      setInst(V3.bucket, bk++, px3 + rx * 1.35 * s, y + 2.1 * s + bob, pz3 + rz * 1.35 * s, s * 1.05);
     }
     if (lod >= 1 && !seated) {
       const cargo = a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null;
       if (cargo === 'wood' && cw < 600) {
-        setInst3(V3.cargoW, cw++, d.x + rx * 0.95 * s, y + 4.3 * s + bob, d.y + rz * 0.95 * s, 0.55 * s, 0.48 * s, 0.48 * s, yaw + 1.45, 0, 0.16);
+        setInst3(V3.cargoW, cw++, px3 + rx * 0.95 * s, y + 4.3 * s + bob, pz3 + rz * 0.95 * s, 0.55 * s, 0.48 * s, 0.48 * s, yaw + 1.45, 0, 0.16);
       } else if (cargo === 'stone' && cs < 600) {
-        setInst3(V3.cargoS, cs++, d.x + fx * 1.2 * s, y + 3.4 * s + bob, d.y + fz * 1.2 * s, 1.05 * s, 0.80 * s, 0.95 * s, yaw);
+        setInst3(V3.cargoS, cs++, px3 + fx * 1.2 * s, y + 3.4 * s + bob, pz3 + fz * 1.2 * s, 1.05 * s, 0.80 * s, 0.95 * s, yaw);
       } else if (cargo && cf < 600) {
         // Burlap grain sack carried on the shoulder (like concept-3d-village.jpg!)
-        setInst3(V3.cargoF, cf++, d.x - fx * 1.15 * s, y + 4.1 * s + bob, d.y - fz * 1.15 * s, 1.05 * s, 1.38 * s, 0.88 * s, yaw, 0.18, 0);
+        setInst3(V3.cargoF, cf++, px3 - fx * 1.15 * s, y + 4.1 * s + bob, pz3 - fz * 1.15 * s, 1.05 * s, 1.38 * s, 0.88 * s, yaw, 0.18, 0);
       }
     }
   }
@@ -1945,34 +2031,15 @@ function render3D(now) {
     for (let i = 0; i < kids.length && vi < maxB; i++) {
       const kd = kids[i], age = kd.kid.age || 0;
       const s = (age < 6 ? 0.52 : age < 12 ? 0.64 : 0.78) * 0.68;
-      const seed = (kd.kid.born * 0.13 + (kd.kid.mother || 0) * 1.7 + i * 2.1);
-      let kx = kd.x, kz = kd.y, hop = 0, tilt = 0, yaw = seed % 6.28;
-      if (kd.pose === 'play') {
-        const ang = (reduce ? 0 : now * 0.0022) + seed;
-        const rad = age < 6 ? 1.0 : 1.5;
-        kx += Math.cos(ang) * rad;
-        kz += Math.sin(ang) * rad;
-        yaw = -ang;
-        hop = reduce ? 0 : Math.abs(Math.sin(now * 0.0062 + seed)) * 0.75 * s;
-        tilt = reduce ? 0 : Math.sin(now * 0.0062 + seed) * 0.11;
-      } else {
-        let prev = V3.prevPos.get(kd.key);
-        if (!prev) { prev = [kx, kz, seed % 6.28, yaw]; V3.prevPos.set(kd.key, prev); }
-        const dx = kx - prev[0], dz = kz - prev[1], stepDist = Math.hypot(dx, dz);
-        if (stepDist > 0.03) {
-          prev[3] = Math.atan2(dx, dz);
-          prev[2] += Math.min(1.8, stepDist * 1.1 + dt * 11);
-        }
-        prev[0] = kx; prev[1] = kz;
-        yaw = prev[3];
-        if (!reduce && kd.pose !== 'sit' && stepDist > 0.03) {
-          hop = Math.abs(Math.sin(prev[2])) * 0.65 * s;
-          tilt = Math.sin(prev[2]) * 0.09;
-        }
-      }
+      const kAct = typeof stepKidActor3D === 'function'
+        ? stepKidActor3D(W0, kd, i, dt, now)
+        : { x: kd.x, z: kd.y, yaw: 0, phase: 0, walkMix: 0 };
+      const kx = kAct.x, kz = kAct.z, yaw = kAct.yaw;
+      const wMix = reduce || kd.pose === 'sit' ? 0 : (kAct.walkMix || 0);
+      const hop = wMix > 0.02 ? Math.abs(Math.sin(kAct.phase)) * (kd.pose === 'play' ? 0.72 : 0.58) * s * wMix : 0;
+      const tilt = wMix > 0.02 ? Math.sin(kAct.phase) * (kd.pose === 'play' ? 0.10 : 0.08) * wMix : 0;
       const ky = gh(kx, kz);
       if (useFrustum && !V3.frustum.containsPoint(V3.pt.set(kx, ky + 2.5, kz))) continue;
-      const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
       if (kd.pose === 'sit') {
         setInst3(V3.bodies, vi, kx, ky + (glbVil ? -0.15 : 1.85) * s, kz, s * 1.06, s * 0.68, s * 1.1, yaw, 0.07, 0);
         setInst3(V3.heads, vi, kx, ky + (glbVil ? 4.30 : 4.85) * s, kz, s, s, s, yaw, 0.04, 0);
@@ -2007,7 +2074,8 @@ function render3D(now) {
   // Glowing 3D relationship arcs above the selected villager (concept-3d-village.jpg; 0 draw calls when unselected!)
   if (V3.bondArcs) {
     const selA = sel != null ? W0._a.get(sel) : null;
-    const selD = selA ? D.get(selA.id) : null;
+    const selAct = selA && V3.actors ? V3.actors.get(selA.id) : null;
+    const selD = selAct ? { x: selAct.x, y: selAct.z } : (selA ? D.get(selA.id) : null);
     if (!selA || !selD || effectiveMode === 'centuries') {
       V3.bondArcs.visible = false;
       V3.bondArcKey = '';
@@ -2023,7 +2091,8 @@ function render3D(now) {
         const links = [];
         const addLink = (otherId, colHex, dashed) => {
           if (!otherId || otherId === selA.id || links.some(l => l.id === otherId)) return;
-          const od = D.get(otherId);
+          const oAct = V3.actors && V3.actors.get(otherId);
+          const od = oAct ? { x: oAct.x, y: oAct.z } : D.get(otherId);
           if (!od) return;
           const dd = Math.hypot(od.x - selD.x, od.y - selD.y);
           if (dd < 3 || dd > 180) return;
@@ -2101,81 +2170,10 @@ function render3D(now) {
     }
   }
 
-  { if (typeof renderSeaVessels3D === 'function') renderSeaVessels3D(W0, now);
-    if (typeof updateHerds3D === 'function') updateHerds3D(W0, now, SIM.seasonOf(W0.tick, W0.climate));
-    { let gd = 0; if (lod >= 1) for (const g of W0.groups) { if (g.home) { const P = g.plan; for (const h of g.houses) { if (h.ruined || gd >= 900) continue; let ox = 0, oz = 7; if ((h.entrance || h.frontage) && typeof yardBackDir === 'function') { const bd = yardBackDir(h), fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { depth: 10 }; const dist = fp.depth * 0.5 + 4.5; ox = bd.x * dist; oz = bd.y * dist; } else if (P) { const side = Math.sign((h.x - g.home.x) * -P.uy + (h.y - g.home.y) * P.ux) || 1; ox = -P.uy * side * 9; oz = P.ux * side * 9; } setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.14, h.y + oz); } } } V3.garden.count = gd; V3.garden.visible = gd > 0; if (gd > 0) V3.garden.instanceMatrix.needsUpdate = true; }
-  }
-  const landing = firstLanding(W0);
-  let wreckCount = 0;
-  const wreck = firstWreck(W0);
-  if (wreck) for (const plank of wreckTimbers(wreck)) {
-    setInst(V3.wreckWood, wreckCount++, plank.x, Math.max(-2, gh(plank.x, plank.y)) + 1, plank.y, 1, -plank.angle);
-  }
-  V3.wreckWood.count = wreckCount; V3.wreckWood.visible = wreckCount > 0; if (wreckCount > 0) V3.wreckWood.instanceMatrix.needsUpdate = true;
-  // Wild antlered forest deer (deer.glb — natural grazing, strolling, alert pauses & fleeing gently from nearby villagers!)
-  let dr = 0;
-  if (lod >= 1) {
-    const tSec = reduce ? 12.0 : now * 0.001;
-    const deerCol = [new THREE.Color(0xf6eee4), new THREE.Color(0xdcc6ae), new THREE.Color(0xe8d6c0)];
-    for (const nd of W0.nodes) {
-      if (nd.kind === 'fish') continue;
-      const nn = nd.amt / nd.cap > 0.65 ? 3 : nd.amt / nd.cap > 0.3 ? 2 : 1;
-      for (let i = 0; i < nn && dr < 90; i++) {
-        const sid = (nd.id * 43 + i * 19) & 1023;
-        const period = 20 + (sid % 9);
-        const phaseOff = (sid * 0.193) % 1;
-        const cyc = tSec / period + phaseOff;
-        const phase = cyc - Math.floor(cyc);
-        const u = typeof animalWanderU === 'function' ? animalWanderU(tSec, period, phaseOff) * 1.25 + sid * 0.7 : (tSec * 0.12 + sid);
-        const u2 = u + 0.05;
-        const baseA = (i / Math.max(1, nn)) * Math.PI * 2 + nd.id * 0.8;
-        const posAt = uu => [
-          nd.x + Math.cos(baseA) * 11 + Math.sin(uu * 0.85 + sid) * 12 + Math.cos(uu * 0.41 - sid) * 6,
-          nd.y + Math.sin(baseA) * 11 + Math.cos(uu * 0.73 + sid) * 12 + Math.sin(uu * 0.47 + sid) * 6
-        ];
-        let [x, z] = posAt(u), [nx, nz] = posAt(u2);
-        // Alert wildlife: if a villager passes close by, shyly step away into forest cover!
-        let spooked = false;
-        for (let k = 0; k < W0.agents.length && k < 120; k += 2) {
-          const dp = D.get(W0.agents[k].id);
-          if (!dp) continue;
-          const ddx = x - dp.x, ddz = z - dp.y, dd = Math.hypot(ddx, ddz);
-          if (dd < 22 && dd > 0.5) {
-            const push = (22 - dd) * 0.55;
-            x += (ddx / dd) * push; z += (ddz / dd) * push;
-            nx = x + ddx / dd; nz = z + ddz / dd;
-            spooked = true;
-            break;
-          }
-        }
-        let y = gh(x, z);
-        if (y < WATER_Y + 0.75) { x = nd.x + (x - nd.x) * 0.35; z = nd.y + (z - nd.y) * 0.35; y = Math.max(WATER_Y + 0.75, gh(x, z)); }
-        let ry = Math.atan2(nx - x, nz - z);
-        let pitch = 0, roll = 0, yOff = 0;
-        const moving = spooked || (!reduce && phase < 0.44);
-        const grazing = !spooked && phase >= 0.48 && phase < 0.84;
-        if (moving) {
-          const stride = tSec * (spooked ? 11.5 : 6.8) + sid;
-          yOff = Math.abs(Math.sin(stride)) * (spooked ? 0.42 : 0.18);
-          roll = Math.sin(stride) * 0.06;
-        } else if (grazing) {
-          const gEase = Math.sin(Math.min(1, (phase - 0.48) / 0.36) * Math.PI);
-          pitch = (0.28 + Math.sin(tSec * 4.5 + sid) * 0.05) * Math.min(1, gEase * 2.2);
-        } else {
-          ry += Math.sin(tSec * 1.4 + sid) * 0.32;
-        }
-        const sc = (i === 0 ? 1.05 : 0.86) + (sid % 4) * 0.04; // stag slightly larger than does!
-        if (V3.deerGLB) {
-          setInst3(V3.deer, dr, x, y + yOff, z, sc, sc, sc, ry, pitch, roll);
-          if (V3.deer.instanceColor) V3.deer.setColorAt(dr, deerCol[sid % deerCol.length]);
-        } else {
-          setInst(V3.deer, dr, x, y + 3.2, z, 1, ry);
-          if (V3.deerH) setInst(V3.deerH, dr, x + Math.sin(ry) * 3.8, y + 5.7, z + Math.cos(ry) * 3.8, 1, ry);
-        }
-        dr++;
-      }
-    }
-  }
+  if (typeof renderSeaVessels3D === 'function') renderSeaVessels3D(W0, now);
+  if (typeof updateHerds3D === 'function') updateHerds3D(W0, now, SIM.seasonOf(W0.tick, W0.climate), dt);
+  const dr = typeof updateDeerActors3D === 'function' ? updateDeerActors3D(W0, now, dt, lod) : 0;
+  if (typeof pruneActors3D === 'function') pruneActors3D(now);
   // Soaring coastal gulls & woodland birds (bird.glb — gentle thermal arcs over bays, hills & fields!)
   if (V3.birds) {
     let biB = 0;
@@ -2223,7 +2221,8 @@ function render3D(now) {
   }
   if (!orbiting && V3.fly) {
     const { x, z, distance, overview } = V3.fly, tg = V3.ctl.target, pos = V3.cam.position;
-    const dx = x - tg.x, dz = z - tg.z, dy = -tg.y, f0 = reduce ? 1 : 0.10;
+    const targetY = overview ? 0 : Math.max(0, gh(x, z));
+    const dx = x - tg.x, dz = z - tg.z, dy = targetY - tg.y, f0 = reduce ? 1 : 0.10;
     const current = pos.distanceTo(tg), range = distance ?? current;
     tg.x += dx * f0; tg.y += dy * f0; tg.z += dz * f0;
     if (overview) {
@@ -2248,6 +2247,14 @@ function render3D(now) {
     if (k > 0) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
   V3.ctl.update();
+  // Terrain collision floor: camera can NEVER clip underneath a hillside/mountain and expose the seabed!
+  if (V3.heights) {
+    const camFloor = Math.max(WATER_Y + 8, gh(V3.cam.position.x, V3.cam.position.z) + 14);
+    if (V3.cam.position.y < camFloor) {
+      V3.cam.position.y = camFloor;
+      V3.cam.lookAt(V3.ctl.target);
+    }
+  }
   V3.ren.render(V3.scene, V3.cam);
   if (!V3.lf || now - V3.lf > 60) { labels3D(W0); V3.lf = now; }
 }
