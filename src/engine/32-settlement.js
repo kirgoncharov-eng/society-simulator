@@ -22,6 +22,7 @@ function settle(S, g) {
       g.fields.push({ x: f.x, y: f.y, c, fert: S.ter[c] === 'r' ? 0.9 : 0.55, angle: strip.angle, strip });
     }
     if (r.plan) g.plan = Object.assign({}, r.plan);
+    if (r.town && r.town.o.x === r.x && r.town.o.y === r.y) { g.town = r.town; townElder(S, g, true); } // Ж4: the old streets and lots
     if (r.fortifications?.length) {
       for (const wall of r.fortifications) g.builds.push(buildingRecord(g, 'palisade', { ...wall, owner: { type: 'community', id: g.id } }, wall.built));
       refreshBuildViews(g);
@@ -52,7 +53,7 @@ function settle(S, g) {
 function houseSpot(S, g) {
   // plotChoice has already considered the plots of the current layout; when none of them is free (Ф4: a plot that would
   // run into a standing house is not free), the family builds on the nearest free ground around the village
-  if (g.planType) return placeBy(S, g, 'house');
+  if (g.planType || g.town) return placeBy(S, g, 'house');
   const plan = planOf(S, g);
   for (let t = 0; t < 32; t++) {
     const p = plotPos(g, plan.k);
@@ -102,7 +103,7 @@ function fieldSpot(S, g) {
     const x = i * CS + 10, y = j * CS + 10, d = Math.hypot(x - g.home.x, y - g.home.y);
     if (riverDist(S, x, y) < 28 || onMonument(S, x, y) || dreadAt(S, x, y, 40)) continue;
     const p = { x, y };
-    if (d > 186 || !streetClear(g, p, 10)) continue;
+    if (d > 186 || !streetClear(g, p, 10) || townKeepsOut(S, p)) continue; // Ж4
     const strip = fieldPlan(g, layout, p);
     if (!strip) continue;
     const sx = Math.cos(strip.angle), sy = Math.sin(strip.angle);
@@ -111,8 +112,10 @@ function fieldSpot(S, g) {
       if (i + ox < 0 || i + ox >= N || j + oy < 0 || j + oy >= N || S.occ[c + ox + oy * N] !== g.id) continue;
       adj += 0.12 + 0.45 * Math.abs(ox * sx + oy * sy);
     }
-    const fert = t === 'r' ? 1 : 0.6, v = fert * 2 - d / 110 + adj + strip.fit - (S.road[c] ? 1 : 0);
+    const fert = t === 'r' ? 1 : 0.6;
+    let v = fert * 2 - d / 110 + adj + strip.fit - (S.road[c] ? 1 : 0);
     if (v <= bv) continue;
+    if (fordOnWay(S, g.home, p) && (v -= 1.5) <= bv) continue; // Ж4: the ploughmen would wade the river each day
     const shape = fieldStrip(S, c, p, strip.angle, strip.yard, layout.type);
     if (fieldFits(S, g, p, shape)) { bv = v; best = { kind: 'field', x, y, c, fert, prog: 0, need: 40, strip: shape }; }
   }
@@ -132,7 +135,8 @@ function finishSite(S, g) {
   if (HERD_WORKS.has(st.kind)) { finishHerdSite(S, g, st); return; } // Б2б
   if (HOLY_WORKS.has(st.kind)) { holyFinish(S, g, st); return; } // Б7
   if (st.kind === 'house') {
-    g.houses.push({ ...placedSite(st), built: S.tick, ...(st.plotPlan ? { plotPlan: st.plotPlan } : {}), ...(st.earth ? { earth: true } : {}) });
+    g.houses.push({ ...placedSite(st), built: S.tick, ...(st.plotPlan ? { plotPlan: st.plotPlan } : {}), ...(st.earth ? { earth: true } : {}), ...(st.lot ? { lot: st.lot } : {}) });
+    if (st.lot) townHold(S, g, g.houses[g.houses.length - 1]); // Ж4
     yardFinish(S, g, st);
     if (st.wattles) {
       g.wattleHomes = (g.wattleHomes || 0) + 1;

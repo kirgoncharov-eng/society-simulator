@@ -120,6 +120,11 @@ function corridorChords(S) {
 }
 
 function walkPoints(S, start, end) {
+  const from = townAtPoint(S, start), to = townAtPoint(S, end);
+  if (from || to) { const r = townWalk(S, start, end, from, to); if (r) return r; } // Ж4: by the streets of the village
+  return walkGrid(S, start, end);
+}
+function walkGrid(S, start, end) {
   const c0 = cellAt(start.x, start.y), c1 = cellAt(end.x, end.y);
   const costs = navigationCosts(S), walls = wallCells(S);
   if (!costs[c0] || !costs[c1]) return null;
@@ -204,8 +209,10 @@ function centreRoute(S, start, end, cells, costs, walls) {
 // With `wall` ({ g, segments }) the copy has one more wall of village g: what a new wall would cut off.
 function dryApproaches(S, wall = null) {
   const land = Object.fromEntries(Object.entries(S).filter(([key]) => !key.startsWith('_')));
-  if (wall) land.groups = S.groups.map(o => o !== wall.g ? o :
-    Object.create(o, { fortifications: { value: (o.fortifications || []).concat([{ segments: wall.segments }]) } }));
+  // walls not standing yet (a chosen line, a neighbour's palisade still building): one, or a list
+  const extra = wall ? [].concat(wall).filter(w => w.segments?.length) : [];
+  if (extra.length) land.groups = S.groups.map(o => !extra.some(w => w.g === o) ? o :
+    Object.create(o, { fortifications: { value: (o.fortifications || []).concat(extra.filter(w => w.g === o).map(w => ({ segments: w.segments }))) } }));
   land.riverPassage = 'flood';
   land.frozen = false;
   const dry = c => !!land.ter[c] && land.ter[c] !== 's' && (land.ter[c] !== 'w' || !!land.bridge[c]);
@@ -218,6 +225,16 @@ function dryApproaches(S, wall = null) {
 
 // Placements in a day's construction search share a dry copy and its path caches.
 const siteApproaches = new WeakMap();
+// does the ordinary walk from a to b wade a river (a ford or the ice): a field there costs a crossing every working day
+function fordOnWay(S, a, b) {
+  if (!S.river) return false;
+  const points = walkPoints(S, a, b); if (!points) return false;
+  let wet = false;
+  for (let i = 1; i < points.length && !wet; i++) visitLine(points[i - 1], points[i], CS, N, (c, at, end, corner) => {
+    if (!corner && S.ter[c] === 'w' && !S.bridge[c]) wet = true;
+  });
+  return wet;
+}
 function siteApproach(S) {
   const prior = siteApproaches.get(S);
   if (prior?.tick === S.tick && prior.nav === S.navV && prior.wall === S.wallV) return prior.dry;

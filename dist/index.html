@@ -1160,7 +1160,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm70', date: '2026-12-07', note: 'дрова из поросли, живые корни леса' };
+const MODEL = { v: 'm71', date: '2026-12-07', note: 'деревня по плану старосты и лес от живых корней' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -1909,7 +1909,7 @@ function dissolve(S, g, silent) {
   if (S.arch && S.arch[g.id]) S.arch[g.id].end = S.tick;
   if (g.home) {
     S.ruins = S.ruins || [];
-    S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built, kind }) => ({ x, y, angle, footprint, entrance, frontage, earth, built, ...(kind && kind !== 'workshop' && kind !== 'granary' ? { kind } : {}), rotted: true, ruinT: S.tick, ruin: 'left' }) /* no undefined keys: a reload would reorder them; a house left behind falls in, it is not burnt */), fields: g.fields.map(f => ({ x: f.x, y: f.y, ...(f.strip ? { strip: f.strip } : {}) })), plan: g.plan || null, fortifications: g.fortifications });
+    S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built, kind }) => ({ x, y, angle, footprint, entrance, frontage, earth, built, ...(kind && kind !== 'workshop' && kind !== 'granary' ? { kind } : {}), rotted: true, ruinT: S.tick, ruin: 'left' }) /* no undefined keys: a reload would reorder them; a house left behind falls in, it is not burnt */), fields: g.fields.map(f => ({ x: f.x, y: f.y, ...(f.strip ? { strip: f.strip } : {}) })), plan: g.plan || null, town: g.town ? JSON.parse(JSON.stringify({ ...g.town, elder: null })) : null, fortifications: g.fortifications });
     if (g.fortifications?.length) S.wallV = (S.wallV || 0) + 1;
     if (S.ruins.length > 14) S.ruins.shift();
     for (const f of g.fields) { delete S.occ[f.c]; abandonForestPlot(S, f.c); }
@@ -2696,7 +2696,8 @@ function trailGuides(S) {
     if (layout.common) add(layout.common.x, layout.common.y, 0.2, 2);
     for (const path of layout.paths) for (let i = 1; i < path.points.length; i++) {
       const a = path.points[i - 1], b = path.points[i], steps = Math.max(1, Math.ceil(dist(a, b) / 8));
-      for (let j = 0; j <= steps; j++) add(a.x + (b.x - a.x) * j / steps, a.y + (b.y - a.y) * j / steps, 0.18, 2);
+      // Ж4: inside a village laid out by plan the street leads, not the ground worn across the yards
+      for (let j = 0; j <= steps; j++) add(a.x + (b.x - a.x) * j / steps, a.y + (b.y - a.y) * j / steps, layout.town ? 0.45 : 0.18, layout.town ? 4000 : 2);
     }
   }
   for (const p of S._trailActive) {
@@ -2876,8 +2877,66 @@ function projectTrails(S, lines) {
   S.wear = wear;
 }
 
+// Ж4: the ground where no trail is drawn: the yards and streets of a village laid out by plan (its streets are drawn
+// as streets) and the contour of every standing building
+function trailMask(S) {
+  const mask = new Uint8Array(TRAIL_SIZE), half = TRAIL_STEP / 2, out = [];
+  const fill = (minX, minY, maxX, maxY, inside, keep = false) => {
+    for (let j = Math.max(0, Math.floor(minY / TRAIL_STEP)); j <= Math.min(TRAIL_N - 1, Math.floor(maxY / TRAIL_STEP)); j++)
+      for (let i = Math.max(0, Math.floor(minX / TRAIL_STEP)); i <= Math.min(TRAIL_N - 1, Math.floor(maxX / TRAIL_STEP)); i++)
+        if (inside({ x: i * TRAIL_STEP + half, y: j * TRAIL_STEP + half })) { mask[j * TRAIL_N + i] = 1; if (keep) out.push(j * TRAIL_N + i); }
+  };
+  const towns = S._townPix || (S._townPix = new Map());
+  for (const g of S.groups) {
+    if (!g.home || g.dead) continue;
+    const T = g.town;
+    if (T && T.streets.length) {
+      // the yards and streets of a village change only when its plan does
+      let c = towns.get(g.id);
+      if (!c || c.T !== T || c.v !== T.v) {
+        out.length = 0;
+        const corners = [];
+        for (const s of T.streets) for (const t of [-s.lo, s.hi]) for (const a of [-1, 1]) corners.push(townAt(T, s.k, t, a * TOWN.gap / 2));
+        fill(Math.min(...corners.map(p => p.x)) - T.sq, Math.min(...corners.map(p => p.y)) - T.sq, Math.max(...corners.map(p => p.x)) + T.sq, Math.max(...corners.map(p => p.y)) + T.sq, p => townReserved(g, p), true);
+        towns.set(g.id, c = { T, v: T.v, pixels: Int32Array.from(out) });
+      } else for (const p of c.pixels) mask[p] = 1;
+    }
+    // a contour and two steps round it: a trail drawn past a corner does not cut it
+    const rects = [];
+    for (const h of g.houses) if (!h.ruined) rects.push(...houseContours(h, 2));
+    for (const b of g.builds) if (b.state !== 'ruin' && b.kind !== 'bridge' && b.kind !== 'palisade') rects.push(...buildContours(b, 2));
+    // a house or a building going up: the trail of last month does not run on through it when it is done
+    const st = g.site;
+    if (st && Number.isFinite(st.x) && BUILD_KINDS[st.kind] && !['bridge', 'palisade', 'field', 'clear', 'upkeep'].includes(st.kind)) rects.push(...buildContours(st, 2));
+    for (const R of rects) fill(R.minX, R.minY, R.maxX, R.maxY, p => {
+      const dx = p.x - R.x, dy = p.y - R.y;
+      return Math.abs(dx * R.u0 + dy * R.u1) <= R.w && Math.abs(-dx * R.u1 + dy * R.u0) <= R.d;
+    });
+  }
+  return mask;
+}
+
+// does a drawn trail run through this contour now (the trails are redrawn monthly: a building raised at once must keep
+// off the line already there)
+function trailUnder(S, R) {
+  for (const trail of S.trails || []) {
+    if (trail.trace) continue;
+    const pts = trail.pts;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      if (Math.max(a.x, b.x) < R.minX || Math.min(a.x, b.x) > R.maxX || Math.max(a.y, b.y) < R.minY || Math.min(a.y, b.y) > R.maxY) continue;
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2));
+      for (let j = 0; j <= n; j++) {
+        const dx = a.x + (b.x - a.x) * j / n - R.x, dy = a.y + (b.y - a.y) * j / n - R.y;
+        if (Math.abs(dx * R.u0 + dy * R.u1) <= R.w && Math.abs(-dx * R.u1 + dy * R.u0) <= R.d) return true;
+      }
+    }
+  }
+  return false;
+}
+
 function trailsMonth(S) {
-  const g = S.trailGround, ink = new Uint8Array(TRAIL_SIZE), drawn = [], active = S._trailActive;
+  const g = S.trailGround, ink = new Uint8Array(TRAIL_SIZE), drawn = [], active = S._trailActive, mask = trailMask(S);
   let n = 0;
   active.sort((a, b) => a - b);
   for (const p of active) {
@@ -2891,7 +2950,7 @@ function trailsMonth(S) {
     if (!g.cut[p] && !g.wear[p]) { g.first[p] = 0; g.last[p] = 0; g.support[p] = 0; g.use[p] = 0; g.transitSupport[p] = 0; g.transit[p] = 0; continue; }
     active[n++] = p;
     if ((g.wear[p] >= PATH_WEAR || g.cut[p] >= OLD_TRACE) && t !== 's' &&
-        (t !== 'w' || S.bridge[c] || S.ford[c])) { ink[p] = 1; drawn.push(p); }
+        (t !== 'w' || S.bridge[c] || S.ford[c]) && !mask[p]) { ink[p] = 1; drawn.push(p); }
   }
   active.length = n;
   const lines = monthlyTrailGraph(S, traceTrails(S, ink, drawn));
@@ -3024,6 +3083,11 @@ function corridorChords(S) {
 }
 
 function walkPoints(S, start, end) {
+  const from = townAtPoint(S, start), to = townAtPoint(S, end);
+  if (from || to) { const r = townWalk(S, start, end, from, to); if (r) return r; } // Ж4: by the streets of the village
+  return walkGrid(S, start, end);
+}
+function walkGrid(S, start, end) {
   const c0 = cellAt(start.x, start.y), c1 = cellAt(end.x, end.y);
   const costs = navigationCosts(S), walls = wallCells(S);
   if (!costs[c0] || !costs[c1]) return null;
@@ -3108,8 +3172,10 @@ function centreRoute(S, start, end, cells, costs, walls) {
 // With `wall` ({ g, segments }) the copy has one more wall of village g: what a new wall would cut off.
 function dryApproaches(S, wall = null) {
   const land = Object.fromEntries(Object.entries(S).filter(([key]) => !key.startsWith('_')));
-  if (wall) land.groups = S.groups.map(o => o !== wall.g ? o :
-    Object.create(o, { fortifications: { value: (o.fortifications || []).concat([{ segments: wall.segments }]) } }));
+  // walls not standing yet (a chosen line, a neighbour's palisade still building): one, or a list
+  const extra = wall ? [].concat(wall).filter(w => w.segments?.length) : [];
+  if (extra.length) land.groups = S.groups.map(o => !extra.some(w => w.g === o) ? o :
+    Object.create(o, { fortifications: { value: (o.fortifications || []).concat(extra.filter(w => w.g === o).map(w => ({ segments: w.segments }))) } }));
   land.riverPassage = 'flood';
   land.frozen = false;
   const dry = c => !!land.ter[c] && land.ter[c] !== 's' && (land.ter[c] !== 'w' || !!land.bridge[c]);
@@ -3122,6 +3188,16 @@ function dryApproaches(S, wall = null) {
 
 // Placements in a day's construction search share a dry copy and its path caches.
 const siteApproaches = new WeakMap();
+// does the ordinary walk from a to b wade a river (a ford or the ice): a field there costs a crossing every working day
+function fordOnWay(S, a, b) {
+  if (!S.river) return false;
+  const points = walkPoints(S, a, b); if (!points) return false;
+  let wet = false;
+  for (let i = 1; i < points.length && !wet; i++) visitLine(points[i - 1], points[i], CS, N, (c, at, end, corner) => {
+    if (!corner && S.ter[c] === 'w' && !S.bridge[c]) wet = true;
+  });
+  return wet;
+}
 function siteApproach(S) {
   const prior = siteApproaches.get(S);
   if (prior?.tick === S.tick && prior.nav === S.navV && prior.wall === S.wallV) return prior.dry;
@@ -3153,6 +3229,7 @@ function settle(S, g) {
       g.fields.push({ x: f.x, y: f.y, c, fert: S.ter[c] === 'r' ? 0.9 : 0.55, angle: strip.angle, strip });
     }
     if (r.plan) g.plan = Object.assign({}, r.plan);
+    if (r.town && r.town.o.x === r.x && r.town.o.y === r.y) { g.town = r.town; townElder(S, g, true); } // Ж4: the old streets and lots
     if (r.fortifications?.length) {
       for (const wall of r.fortifications) g.builds.push(buildingRecord(g, 'palisade', { ...wall, owner: { type: 'community', id: g.id } }, wall.built));
       refreshBuildViews(g);
@@ -3183,7 +3260,7 @@ function settle(S, g) {
 function houseSpot(S, g) {
   // plotChoice has already considered the plots of the current layout; when none of them is free (Ф4: a plot that would
   // run into a standing house is not free), the family builds on the nearest free ground around the village
-  if (g.planType) return placeBy(S, g, 'house');
+  if (g.planType || g.town) return placeBy(S, g, 'house');
   const plan = planOf(S, g);
   for (let t = 0; t < 32; t++) {
     const p = plotPos(g, plan.k);
@@ -3233,7 +3310,7 @@ function fieldSpot(S, g) {
     const x = i * CS + 10, y = j * CS + 10, d = Math.hypot(x - g.home.x, y - g.home.y);
     if (riverDist(S, x, y) < 28 || onMonument(S, x, y) || dreadAt(S, x, y, 40)) continue;
     const p = { x, y };
-    if (d > 186 || !streetClear(g, p, 10)) continue;
+    if (d > 186 || !streetClear(g, p, 10) || townKeepsOut(S, p)) continue; // Ж4
     const strip = fieldPlan(g, layout, p);
     if (!strip) continue;
     const sx = Math.cos(strip.angle), sy = Math.sin(strip.angle);
@@ -3242,8 +3319,10 @@ function fieldSpot(S, g) {
       if (i + ox < 0 || i + ox >= N || j + oy < 0 || j + oy >= N || S.occ[c + ox + oy * N] !== g.id) continue;
       adj += 0.12 + 0.45 * Math.abs(ox * sx + oy * sy);
     }
-    const fert = t === 'r' ? 1 : 0.6, v = fert * 2 - d / 110 + adj + strip.fit - (S.road[c] ? 1 : 0);
+    const fert = t === 'r' ? 1 : 0.6;
+    let v = fert * 2 - d / 110 + adj + strip.fit - (S.road[c] ? 1 : 0);
     if (v <= bv) continue;
+    if (fordOnWay(S, g.home, p) && (v -= 1.5) <= bv) continue; // Ж4: the ploughmen would wade the river each day
     const shape = fieldStrip(S, c, p, strip.angle, strip.yard, layout.type);
     if (fieldFits(S, g, p, shape)) { bv = v; best = { kind: 'field', x, y, c, fert, prog: 0, need: 40, strip: shape }; }
   }
@@ -3263,7 +3342,8 @@ function finishSite(S, g) {
   if (HERD_WORKS.has(st.kind)) { finishHerdSite(S, g, st); return; } // Б2б
   if (HOLY_WORKS.has(st.kind)) { holyFinish(S, g, st); return; } // Б7
   if (st.kind === 'house') {
-    g.houses.push({ ...placedSite(st), built: S.tick, ...(st.plotPlan ? { plotPlan: st.plotPlan } : {}), ...(st.earth ? { earth: true } : {}) });
+    g.houses.push({ ...placedSite(st), built: S.tick, ...(st.plotPlan ? { plotPlan: st.plotPlan } : {}), ...(st.earth ? { earth: true } : {}), ...(st.lot ? { lot: st.lot } : {}) });
+    if (st.lot) townHold(S, g, g.houses[g.houses.length - 1]); // Ж4
     yardFinish(S, g, st);
     if (st.wattles) {
       g.wattleHomes = (g.wattleHomes || 0) + 1;
@@ -3464,9 +3544,15 @@ function wallSite(S, g) {
   const buildings = g.houses.concat(g.houses.filter(h => !h.ruined).flatMap(h => yardLayout(h).out.map(o => ({ ...o, footprint: { width: o.width, depth: o.depth } }))),
     g.builds.filter(b => pointBuilding(b) && b.state !== 'ruin'));
   let dry = null, taken = null, reached = null;
-  // the ways in to every standing building, outbuilding and house of the village (a bridge: either bank)
-  const parts = () => g.houses.filter(h => !h.ruined).flatMap(h => [[h.entrance || h], ...yardLayout(h).out.map(o => [o])])
-    .concat(g.builds.filter(b => b.state !== 'ruin' && b.kind !== 'palisade').map(b => b.kind === 'bridge' && b.approaches?.length ? b.approaches : [b.entrance || b]));
+  // Ф4/Ж4: a neighbour's palisade still building counts as standing: two walls laid apart must not close a way together
+  const pending = S.groups.filter(o => o !== g && o.home && !o.dead && o.site?.kind === 'palisade' && o.site.layout?.segments?.length &&
+    dist(o.home, g.home) < 200).map(o => ({ g: o, segments: o.site.layout.segments }));
+  // the ways in to every standing building, outbuilding and house of the village and of any village close by (a
+  // bridge: either bank), each reached from the middle of its own village
+  const parts = () => S.groups.filter(o => o.home && !o.dead && dist(o.home, g.home) < 200).flatMap(o =>
+    o.houses.filter(h => !h.ruined).flatMap(h => [[h.entrance || h], ...yardLayout(h).out.map(x => [x])])
+      .concat(o.builds.filter(b => b.state !== 'ruin').map(b => b.kind === 'bridge' && b.approaches?.length ? b.approaches : [b.entrance || b]))
+      .map(way => ({ home: o.home, way })));
   for (const { o } of candidates) {
     const d = dist(g.home, o.home), ux = (o.home.x - g.home.x) / d, uy = (o.home.y - g.home.y) / d;
     if (existing.some(w => w.facing && w.facing.x * ux + w.facing.y * uy > 0.7)) continue;
@@ -3495,7 +3581,7 @@ function wallSite(S, g) {
         const mid = at(0.5), work = gates[0] || { x: mid.x - ux * 3, y: mid.y - uy * 3 };
         const entrance = gates[0] ? { x: gates[0].x, y: gates[0].y } : { x: mid.x - ux * 12, y: mid.y - uy * 12 };
         if (!usable(S, cellAt(work.x, work.y), g) || !reach(S, g.home.x, g.home.y, work.x, work.y)) continue;
-        if (!(dry ||= dryApproaches(S))(g.home, entrance)) continue; // Ф4: the wall is reached without a ford, in any season
+        if (!(dry ||= dryApproaches(S, pending))(g.home, entrance)) continue; // Ф4: the wall is reached without a ford, in any season
         if (buildings.some(p => distanceToSegment(p, a, b) < (p.footprint ? Math.hypot(p.footprint.width, p.footprint.depth) / 2 + 2 : 10))) continue;
         if (g.fields.some(p => distanceToSegment(p, a, b) < 13)) continue;
         if (g.cemetery && distanceToSegment(g.cemetery, a, b) < 14) continue;
@@ -3521,9 +3607,9 @@ function wallSite(S, g) {
           need: K.need + posts * K.postWork, wood: Math.ceil(posts / K.postsPerWood) + (gates.length ? K.gateWood : 0), layout };
         if (!siteClear(S, g, site, taken ||= fpTaken(S))) continue; // Ф4: the posts keep off every building and yard
         // Ф4: the wall leaves every building of the village it reaches now in reach on foot, round its ends or through its gate
-        reached ||= parts().filter(way => way.some(q => dry(g.home, q)));
-        const walled = dryApproaches(S, { g, segments });
-        if (!reached.every(way => way.some(q => walled(g.home, q)))) continue;
+        reached ||= parts().filter(({ home, way }) => way.some(q => dry(home, q)));
+        const walled = dryApproaches(S, pending.concat([{ g, segments }]));
+        if (!reached.every(({ home, way }) => way.some(q => walled(home, q)))) continue;
         bestScore = score;
         best = site;
       }
@@ -3620,6 +3706,7 @@ function shorePlan(S, g, landing) {
 }
 
 function villageLayout(S, g) {
+  if (townable(g)) return townLayout(S, g); // Ж4: the elder's streets and lots
   const plan = planOf(S, g), type = g.planType || 'street', since = g.planSince || 0;
   const previous = g.geometry;
   const priorLane = previous?.type === type && previous.since === since && previous.phase;
@@ -3691,6 +3778,7 @@ function radialPlots(g, layout) {
 
 function plotCandidates(S, g) {
   if (!g?.home) return [];
+  if (townable(g)) return townCandidates(S, g).filter(p => localPlanPath(S, g, p.entrance, p.frontage)); // Ж4
   const layout = villageLayout(S, g), sites = [];
   if (layout.type === 'street') {
     for (let i = 0; i < 32; i++) { const site = plotPos(g, i); if (site) sites.push(site); }
@@ -3717,8 +3805,9 @@ function plotCandidates(S, g) {
 }
 
 function planGeometry(S, g) {
-  if (!g?.geometry) return null;
-  const { type, since, common, row, paths } = g.geometry;
+  const geo = g?.town && g.town.o.x === g.home?.x && g.town.o.y === g.home?.y ? (g.geometry?.town === g.town.v && g.geometry.type === (g.planType || 'street') ? g.geometry : townGeometry(g)) : g?.geometry; // Ж4
+  if (!geo) return null;
+  const { type, since, common, row, paths } = geo;
   const approaches = [];
   for (const h of livingHouses(g)) {
     if (!h.entrance || !h.frontage) continue;
@@ -3757,6 +3846,455 @@ function fieldPlan(g, layout, p) {
   }
   const edge = type === 'ring' ? 61 : 48;
   return d < edge ? null : { angle: planAngle(center, p), fit: 0 };
+}
+/* ---------- Ж4 (Claude): the village by its elder's plan ---------- */
+// A village that kept growing by "the best free place for the next house" looked scattered: every house had its own
+// distance from the street and its own turn, the trodden ways ran between and under the houses. A real village of the
+// period was laid out by its community: a street with yards of one width along it (the toft-and-croft rows of English
+// and the Straßendorf and Angerdorf plans of German villages, Roberts 1996; Hamerow 2002), a green or a square by the
+// well, and when one street was full a second one behind and parallel to it, yards back to back. Who keeps the plan is
+// a person: the chief or an elder he names, the assembly where the assembly rules, a reeve under a prince. He decides
+// where the next street goes and which plot a family gets; his character shows in the plan.
+//
+// Geometry: the streets run along one axis (u) through the square in the middle of the village (o = g.home). Street k
+// lies k * gap across the axis; a lane across the axis through the square joins them. A street holds lots of one width
+// on both sides; a house stands on its lot facing the street, its front on one line with its neighbours', its yard
+// behind it. Lots are laid when a street is opened or lengthened and kept: they are data, the same on every page.
+const TOWN = {
+  lot: 16,        // the width of a lot along the street: the widest house (12) and a step on either side
+  half: 3,        // half the width of a street
+  setback: 3,     // from the edge of the street to the front of a house
+  gap: 84,        // between two parallel streets: two rows of yards back to back, 39 deep each
+  lane: 4,        // the width of the lane across the streets
+  open: 3,        // how many lots each half of a new street holds on either side
+  max: 112,       // and how far a street may be lengthened
+  more: 32        // a street is lengthened by two lots on each end
+};
+const ELDER_WORD = { chief: 'староста', monarch: 'тиун', assembly: 'сход' };
+function townStats(S) { return S.stats.town || (S.stats.town = { towns: 0, streets: 0, longer: 0, lots: 0, off: 0, commons: 0, commonsOff: 0, elders: 0 }); }
+function townable(g) { return !!g.home && (!!g.town || g.planType !== 'hamlets'); }
+
+// the axis of the streets: along the shore where the village lives by the sea, else the way the first street runs
+function townAxis(S, g) {
+  const plan = planOf(S, g);
+  let a = Math.atan2(plan.uy, plan.ux);
+  if (g.planType === 'shore' && g.landing && dist(g.landing, g.home) < 140) a = Math.atan2(g.landing.y - g.home.y, g.landing.x - g.home.x) + Math.PI / 2;
+  return a;
+}
+const townAt = (T, k, t, across = 0) => ({ x: T.o.x + T.ux * t - T.uy * (k * TOWN.gap + across), y: T.o.y + T.uy * t + T.ux * (k * TOWN.gap + across) });
+
+function townOf(S, g) {
+  if (g.town && g.town.o.x === g.home?.x && g.town.o.y === g.home?.y) return g.town;
+  if (!townable(g)) return null;
+  const a = townAxis(S, g), sq = g.planType === 'ring' ? 20 : g.planType === 'cluster' ? 14 : 11;
+  const T = g.town = { v: 0, o: { x: g.home.x, y: g.home.y }, ux: Math.cos(a), uy: Math.sin(a), sq, streets: [], lots: [], next: 1, elder: null, since: S.tick, word: ELDER_WORD.chief, full: -1e9 };
+  townElder(S, g, true);
+  townMain(S, g, T, a);
+  townStats(S).towns++;
+  return T;
+}
+
+// the main street: the way the village faces, or, where the land does not allow it, the turn that gives it most lots
+function townMain(S, g, T, a) {
+  let best = null;
+  for (const turn of [0, Math.PI / 2, Math.PI / 4, -Math.PI / 4, Math.PI / 8, -Math.PI / 8, 3 * Math.PI / 8, -3 * Math.PI / 8]) {
+    T.ux = Math.cos(a + turn); T.uy = Math.sin(a + turn);
+    const p = townStreet(S, g, T, 0);
+    if (p && (!best || p.lots.length > best.p.lots.length + 3)) best = { p, ux: T.ux, uy: T.uy };
+    if (best && best.p.lots.length >= 10) break;
+  }
+  if (!best) { T.ux = Math.cos(a); T.uy = Math.sin(a); return false; }
+  T.ux = best.ux; T.uy = best.uy;
+  townCommit(S, g, T, best.p);
+  return true;
+}
+// the halves of street k that can be laid on the land now: each half from the lane outward, a lot at a time
+function townReach(S, g, T, k, from, to, dir) {
+  const start = k ? TOWN.lane / 2 + 1 : T.sq + 1;
+  let end = Math.max(start, from);
+  while (end + TOWN.lot <= to) {
+    const a = townAt(T, k, dir * end), b = townAt(T, k, dir * (end + TOWN.lot));
+    if (!lineOnLand(S, a, b) || !usable(S, cellAt(b.x, b.y), g) || riverDist(S, b.x, b.y) < 14) break;
+    end += TOWN.lot;
+  }
+  return end;
+}
+// a street to open (k new) or to lengthen (k open): its new ends and the lots it would bring
+function townStreet(S, g, T, k, longer = false) {
+  const st = T.streets.find(s => s.k === k);
+  if (!st) {
+    if (k) { // the lane must reach it across dry ground
+      const a = townAt(T, k - Math.sign(k), 0), b = townAt(T, k, 0);
+      if (!lineOnLand(S, a, b) || !usable(S, cellAt(b.x, b.y), g)) return null;
+    }
+    const open = (k ? TOWN.lane / 2 + 1 : T.sq + 1) + TOWN.open * TOWN.lot;
+    const lo = townReach(S, g, T, k, 0, open, -1), hi = townReach(S, g, T, k, 0, open, 1);
+    const lots = townLots(S, g, T, k, 0, lo, 0, hi);
+    return lots.length ? { k, lo, hi, lots } : null;
+  }
+  if (!longer) return null;
+  const lo = townReach(S, g, T, k, st.lo, Math.min(TOWN.max, st.lo + TOWN.more), -1), hi = townReach(S, g, T, k, st.hi, Math.min(TOWN.max, st.hi + TOWN.more), 1);
+  const lots = townLots(S, g, T, k, st.lo, lo, st.hi, hi);
+  return lots.length ? { k, lo, hi, lots, longer: true } : null;
+}
+// the lots between the old and the new ends of both halves of street k, both sides; a lot is kept only where a house
+// and its yard would stand on dry ground away from the river
+function townLots(S, g, T, k, lo0, lo, hi0, hi) {
+  const out = [], start = k ? TOWN.lane / 2 + 1 : T.sq + 1;
+  for (const [dir, from, to] of [[-1, lo0, lo], [1, hi0, hi]]) {
+    for (let t = start; t + TOWN.lot <= to; t += TOWN.lot) {
+      if (t + TOWN.lot <= from) continue;
+      for (const s of [1, -1]) {
+        const lot = { k, s, t: dir * (t + TOWN.lot / 2) };
+        if (townLotLand(S, g, T, lot)) out.push(lot);
+      }
+    }
+  }
+  return out;
+}
+function townLotLand(S, g, T, lot) {
+  const front = TOWN.half + TOWN.setback, back = TOWN.gap / 2 - 2, w = TOWN.lot / 2 - 1;
+  for (const [u, v] of [[-w, front], [w, front], [-w, back], [w, back], [0, (front + back) / 2]]) {
+    const p = townAt(T, lot.k, lot.t + u, lot.s * v);
+    // the beach stays free for the boats, the landing and the pier
+    if (!siteLand(S, p.x, p.y) || S.ter[cellAt(p.x, p.y)] === 'b' || riverDist(S, p.x, p.y) < 16 || !usable(S, cellAt(p.x, p.y), g)) return false;
+  }
+  return true;
+}
+function townCommit(S, g, T, plan) {
+  let st = T.streets.find(s => s.k === plan.k);
+  if (!st) { st = { k: plan.k, lo: plan.lo, hi: plan.hi, t: S.tick, by: T.elder }; T.streets.push(st); }
+  else { st.lo = plan.lo; st.hi = plan.hi; }
+  for (const l of plan.lots) T.lots.push({ id: T.next++, k: l.k, s: l.s, t: l.t, at: S.tick, by: T.elder, held: null });
+  T.v++;
+  S.townV = (S.townV || 0) + 1;
+  S.navV++; // the walks by the new street
+  // the old single street of the village is the main street now: gates in a palisade and the street score follow it
+  const m = T.streets.find(s => s.k === 0);
+  if (m && g.plan) g.plan.street = { a: townAt(T, 0, -m.lo), b: townAt(T, 0, m.hi), width: TOWN.half * 2 };
+  const Z = townStats(S); Z.lots += plan.lots.length; if (plan.longer) Z.longer++; else Z.streets++;
+  T.side = townSide(S, g, T);
+}
+// where the next street will go: the side with more lots to give (not the water's side by the shore); the land for it
+// is kept from the fields, the rest round the village is ploughed up to the yards
+function townSide(S, g, T) {
+  const ks = T.streets.map(s => s.k);
+  const sea = g.planType === 'shore' && g.landing ? (g.landing.x - T.o.x) * -T.uy + (g.landing.y - T.o.y) * T.ux : 0;
+  let best = null, most = 0;
+  for (const k of [Math.max(...ks) + 1, Math.min(...ks) - 1]) {
+    if (Math.abs(k) > 3 || (sea && Math.sign(k) === Math.sign(sea))) continue;
+    const p = townStreet(S, g, T, k), n = p ? p.lots.length : 0;
+    if (n > most) { most = n; best = k; }
+  }
+  return best;
+}
+
+// who keeps the plan: the assembly where it rules; else the chief, or the elder he names — the oldest of the first
+// people of the village who is not the chief himself, when there is one of fifty and more
+function townElder(S, g, quiet = false) {
+  const T = g.town; if (!T) return;
+  const word = ELDER_WORD[g.gov] || ELDER_WORD.chief;
+  if (g.gov === 'assembly') {
+    if (T.elder !== null || T.word !== word) { T.elder = null; T.word = word; T.since = S.tick; }
+    return;
+  }
+  const cur = T.elder && S._a.get(T.elder);
+  if (cur && cur.group === g.id && T.word === word) return;
+  const L = S._a.get(g.leader);
+  let best = null;
+  for (const id of g.members) {
+    const a = S._a.get(id);
+    if (!a || a === L || a.age < 50 || (a.status || 0) < 2) continue;
+    if (!best || a.status + a.age / 40 > best.status + best.age / 40 || (a.status + a.age / 40 === best.status + best.age / 40 && a.id < best.id)) best = a;
+  }
+  const E = best || L;
+  if (!E) return;
+  const was = cur;
+  T.elder = E.id; T.word = word; T.since = S.tick; townStats(S).elders++;
+  if (quiet || !g.houses.some(h => !h.ruined)) return;
+  note(S, 'plan', `${E === L ? (g.gov === 'monarch' ? 'Князь' : 'Вождь') : word[0].toUpperCase() + word.slice(1)} ${E.name} теперь ведёт план «${g.name}»`, g.home.x, g.home.y, g.hue, {
+    why: sent([was ? `прежде план вёл ${was.name}` : '', E === L ? 'деревня невелика: где кому строиться, решает сам вождь' : `${E.name} — из первых людей деревни, ${Math.floor(E.age)} ${pl(Math.floor(E.age), 'год', 'года', 'лет')}`, 'новые дворы встают там, где он отведёт участок; поставленные дома остаются на своих местах']),
+    who: [E.id], gs: [g.id]
+  });
+}
+// the elder's choice when the open streets are full: a new street behind the last one, or the old ones made longer.
+// Most keep the village close and open a new street; one who seeks power (ambition) makes the main street long and
+// grand first. Nothing is tried again for a year once nothing could be laid.
+function townGrow(S, g) {
+  const T = townOf(S, g); if (!T || S.tick - T.full < 360) return false;
+  const E = T.elder && S._a.get(T.elder), grand = !!E && E.ambition > 0.7;
+  if (!T.streets.length) { if (!townMain(S, g, T, townAxis(S, g))) { T.full = S.tick; return false; } return true; }
+  const ks = T.streets.map(s => s.k), opts = [];
+  const sea = g.planType === 'shore' && g.landing ? (g.landing.x - T.o.x) * -T.uy + (g.landing.y - T.o.y) * T.ux : 0; // which side the water is on
+  for (const k of [Math.max(...ks) + 1, Math.min(...ks) - 1]) {
+    if (Math.abs(k) > 3 || (sea && Math.sign(k) === Math.sign(sea))) continue;
+    const p = townStreet(S, g, T, k); if (p) opts.push({ p, v: townFree(S, g, T, p.lots) * (grand ? 0.6 : 1) * (k === T.side ? 1.25 : 1) });
+  }
+  for (const s of T.streets) {
+    const p = townStreet(S, g, T, s.k, true); if (p) opts.push({ p, v: townFree(S, g, T, p.lots) * (grand && !s.k ? 1.4 : 0.55) });
+  }
+  opts.sort((a, b) => b.v - a.v || a.p.k - b.p.k);
+  if (!opts.length || opts[0].v < 2) { T.full = S.tick; return false; }
+  const { p } = opts[0];
+  townCommit(S, g, T, p);
+  const n = T.streets.length, who = E ? `${T.word[0].toUpperCase() + T.word.slice(1)} ${E.name}` : 'Сход';
+  log(S, 'plan', p.longer ? `${who} удлиняет ${p.k ? 'улицу' : 'главную улицу'} «${g.name}»` : `${who} прокладывает в «${g.name}» ${['', 'вторую', 'третью', 'четвёртую', 'пятую', 'шестую', 'седьмую'][n - 1] || 'новую'} улицу`, townAt(T, p.k, 0).x, townAt(T, p.k, 0).y, g.hue, {
+    why: sent([`свободных участков на старых улицах не осталось, а семей без двора прибавляется`, p.longer ? (grand && !p.k ? 'главная улица должна быть длинной и людной, как у сильных' : 'за деревней нет места под новую улицу') : 'новая улица идёт за дворами прежней, огороды спина к спине: деревня остаётся тесной и до колодца близко', `отведено ${p.lots.length} ${pl(p.lots.length, 'участок', 'участка', 'участков')}`]),
+    who: E ? [E.id] : undefined, gs: [g.id]
+  });
+  return true;
+}
+// how many of these lots a house could take now
+function townFree(S, g, T, lots) { const taken = fpTakenCached(S); return lots.filter(l => townLotSite(S, g, T, l, 10, 10, taken)).length; }
+
+// a house (width w, depth d) on lot l: its front on the street's line, its door toward the street; null if the lot
+// is taken or its ground is not free now
+function townLotSite(S, g, T, l, w = 10, d = 10, taken = fpTakenCached(S)) {
+  const front = TOWN.half + TOWN.setback, at = townAt(T, l.k, l.t, l.s * (front + d / 2));
+  const frontage = townAt(T, l.k, l.t), entrance = townAt(T, l.k, l.t, l.s * (front - 1));
+  const p = { x: at.x, y: at.y, angle: Math.atan2(T.uy, T.ux), entrance, frontage, lot: l.id };
+  if (!fpClear(S, [fpRect(p.x, p.y, w, d, p.angle, FP_GAP)], { taken })) return null;
+  if (!plotOk(S, g, p)) return null;
+  return p;
+}
+function lotOf(T, id) { return T && id ? T.lots.find(l => l.id === id) : null; }
+function townLotFree(g, l) { if (!l.held) return true; const h = houseOf(g, l.held); return !h; }
+// the plots a new house may take: the elder gives the free lots in order from the square, so the streets fill up
+// from the middle and the village stays close; kin, newcomers and the chief's people (Б8) choose among the next few.
+// When none is left, the elder lays more.
+const TOWN_CHOICE = 6;
+const townRank = l => Math.abs(l.t) + Math.abs(l.k) * TOWN.gap * 0.8;
+function townCandidates(S, g) {
+  const T = townOf(S, g); if (!T) return [];
+  const taken = fpTakenCached(S), out = [];
+  for (let round = 0; round < 2 && !out.length; round++) {
+    const order = T.lots.filter(l => townLotFree(g, l)).sort((a, b) => townRank(a) - townRank(b) || a.id - b.id);
+    for (const l of order) {
+      const p = townLotSite(S, g, T, l, 10, 10, taken);
+      if (p && out.push(p) >= TOWN_CHOICE) break;
+    }
+    if (!out.length && !townGrow(S, g)) break;
+  }
+  if (!out.length) townStats(S).off++;
+  return out;
+}
+// a house built on a lot holds it: the lot remembers whom the elder gave it to
+function townHold(S, g, h) {
+  const T = g.town, l = lotOf(T, h.lot); if (!l) return;
+  const E = T.elder && S._a.get(T.elder);
+  l.held = h.id; l.at = S.tick; l.by = T.elder; l.word = T.word; l.byName = E ? E.name : T.word === 'сход' ? 'сход' : null;
+}
+
+// the common buildings of the village: those of its middle face the square; a smithy or a tavern takes the last lots of a
+// street; the rest the next free lots. A building wider than a lot takes two or three lots side by side.
+const TOWN_COMMON = { granary: 'center', shrine: 'center', priesthouse: 'center', hall: 'center', hostel: 'road', workshop: 'road', smithy: 'edge', tavern: 'edge' };
+function townSite(S, g, kind) {
+  const T = townOf(S, g), where = TOWN_COMMON[kind]; if (!T || !where) return null;
+  const K = BUILD_KINDS[kind], [w, d] = K.fp, span = Math.ceil((w + 2) / TOWN.lot), taken = fpTakenCached(S);
+  const front = TOWN.half + TOWN.setback, angle = Math.atan2(T.uy, T.ux), dry = dryApproaches(S);
+  const order = T.lots.slice().sort((a, b) => {
+    const da = Math.abs(a.t) + Math.abs(a.k) * TOWN.gap, db = Math.abs(b.t) + Math.abs(b.k) * TOWN.gap;
+    return (where === 'edge' ? db - da : da - db) || a.id - b.id;
+  });
+  for (const l of order) {
+    // the lots side by side outward from this one on the same street and side
+    const dir = Math.sign(l.t), row = [l];
+    for (let i = 1; i < span; i++) { const n = T.lots.find(o => o.k === l.k && o.s === l.s && Math.abs(o.t - (l.t + dir * i * TOWN.lot)) < 0.5); if (n) row.push(n); }
+    if (row.length < span || row.some(o => !townLotFree(g, o))) continue;
+    const t = (row[0].t + row.at(-1).t) / 2, at = townAt(T, l.k, t, l.s * (front + d / 2));
+    const st = { kind, x: at.x, y: at.y, angle, entrance: townAt(T, l.k, t, l.s * (front - 1)), frontage: townAt(T, l.k, t), prog: 0, need: K.need, lots: row.map(o => o.id) };
+    if (!fpClear(S, [fpRect(st.x, st.y, w, d, angle, FP_GAP)], { taken }) || !plotOk(S, g, st, Math.ceil(Math.min(8, Math.min(w, d) / 2 + 1)))) continue;
+    if (!dry(g.home, st.entrance)) continue;
+    townStats(S).commons++;
+    return st;
+  }
+  townStats(S).commonsOff++;
+  return null;
+}
+// a well on the square, where the ground holds water; the square of a ring village is the cattle pen and has none
+function townWell(S, g) {
+  const T = townOf(S, g); if (!T || g.planType === 'ring') return null;
+  const K = BUILD_KINDS.well, taken = fpTakenCached(S), angle = Math.atan2(T.uy, T.ux);
+  let best = null;
+  for (const [u, v] of [[0, 0], [T.sq * 0.5, 0], [-T.sq * 0.5, 0], [0, T.sq * 0.5], [0, -T.sq * 0.5]]) {
+    const p = townAt(T, 0, u, v), ok = wellOk(S, p.x, p.y);
+    if (ok < 0.5 || (best && ok <= best.ok)) continue;
+    if ((g._buildingViews?.well || []).some(b => dist(p, b) < 45)) continue;
+    if (!fpClear(S, [fpRect(p.x, p.y, K.fp[0], K.fp[1], angle, FP_GAP)], { taken })) continue;
+    best = { ok, st: { kind: 'well', x: p.x, y: p.y, angle, prog: 0, need: K.need } };
+  }
+  return best ? best.st : null;
+}
+// is this point within the yards and streets of the village (no trail is drawn there); with `ahead`, also within the
+// ground the elder keeps for the next street on either side and for the ends of the streets to grow (no field is laid
+// there: fields that hug the first street would leave the village nowhere to grow but the far edge)
+function townReserved(g, p, margin = 0, ahead = false) {
+  const T = g.town; if (!T) return false;
+  const x = p.x - T.o.x, y = p.y - T.o.y, along = x * T.ux + y * T.uy, across = -x * T.uy + y * T.ux;
+  if (Math.hypot(x, y) < T.sq + margin) return true;
+  for (const s of T.streets) {
+    if (along < -s.lo - margin || along > s.hi + margin) continue;
+    if (Math.abs(across - s.k * TOWN.gap) <= TOWN.gap / 2 + margin) return true;
+  }
+  // the land of the next street on its one side, as long as the streets are now (Ж4: more kept back pushed the
+  // fields out past the fords)
+  if (ahead && T.streets.length && T.side != null) {
+    const reach = Math.max(TOWN.lane / 2 + 1 + TOWN.open * TOWN.lot, ...T.streets.map(s => Math.max(s.lo, s.hi)));
+    if (Math.abs(along) <= reach + margin && Math.abs(across - T.side * TOWN.gap) <= TOWN.gap / 2 + margin) return true;
+  }
+  const ks = T.streets.map(s => s.k);
+  return Math.abs(along) <= TOWN.lane / 2 + margin && across >= Math.min(...ks) * TOWN.gap - margin && across <= Math.max(...ks) * TOWN.gap + margin;
+}
+// Ж4: walking in a village laid out by plan. A walk that starts or ends in the yards and streets of a village goes
+// from the door out to its street, along the street and the lane across the streets, and leaves the village where a
+// street ends nearest to where it is going; outside it goes on as any walk does.
+function townAtPoint(S, p) {
+  let M = S._townCells;
+  if (!M || M.v !== S.townV) {
+    M = S._townCells = { v: S.townV, cells: new Map() };
+    for (const g of S.groups) {
+      const T = g.town;
+      if (!T || !T.streets.length || g.dead || !g.home || T.o.x !== g.home.x || T.o.y !== g.home.y) continue;
+      const r = Math.max(...T.streets.map(s => Math.max(s.lo, s.hi))) + Math.max(...T.streets.map(s => Math.abs(s.k))) * TOWN.gap + TOWN.gap;
+      for (let j = Math.max(0, Math.floor((T.o.y - r) / CS)); j <= Math.min(N - 1, Math.floor((T.o.y + r) / CS)); j++)
+        for (let i = Math.max(0, Math.floor((T.o.x - r) / CS)); i <= Math.min(N - 1, Math.floor((T.o.x + r) / CS)); i++)
+          if (townReserved(g, { x: (i + 0.5) * CS, y: (j + 0.5) * CS }, CS)) (M.cells.get(j * N + i) || M.cells.set(j * N + i, []).get(j * N + i)).push(g);
+    }
+  }
+  for (const g of M.cells.get(cellAt(p.x, p.y)) || []) if (townReserved(g, p, 2)) return g;
+  return null;
+}
+// where on its streets a point is: the nearest open street and the spot on it
+function townPlace(T, p) {
+  const x = p.x - T.o.x, y = p.y - T.o.y, along = x * T.ux + y * T.uy, across = -x * T.uy + y * T.ux;
+  let best = null;
+  for (const s of T.streets) {
+    const t = clamp(along, -s.lo, s.hi), d = Math.abs(across - s.k * TOWN.gap) + Math.abs(along - t);
+    if (!best || d < best.d) best = { k: s.k, t, d };
+  }
+  return best;
+}
+// the turns of a walk along the streets from one spot to another: along the first street to the lane, across, along
+function townTurns(T, a, b) {
+  if (a.k === b.k) return [townAt(T, a.k, a.t), townAt(T, b.k, b.t)];
+  return [townAt(T, a.k, a.t), townAt(T, a.k, 0), townAt(T, b.k, 0), townAt(T, b.k, b.t)];
+}
+const townLength = (a, b) => a.k === b.k ? Math.abs(a.t - b.t) : Math.abs(a.t) + Math.abs(a.k - b.k) * TOWN.gap + Math.abs(b.t);
+// the street end by which to leave a village for point q (or come into it from q)
+function townGate(T, at, q) {
+  let best = null;
+  for (const s of T.streets) for (const t of [-s.lo, s.hi]) {
+    const end = { k: s.k, t }, p = townAt(T, s.k, t), v = townLength(at, end) + dist(p, q);
+    if (!best || v < best.v) best = { end, v };
+  }
+  return best.end;
+}
+function townWalk(S, start, end, from, to) {
+  const inner = (g, a, b) => { const T = g.town, pa = townPlace(T, a), pb = townPlace(T, b); return pa && pb ? [a, ...townTurns(T, pa, pb), b] : null; };
+  let points;
+  if (from && from === to) points = inner(from, start, end);
+  else {
+    const T0 = from && from.town, T1 = to && to.town;
+    const exit = T0 && townGate(T0, townPlace(T0, start), end), entry = T1 && townGate(T1, townPlace(T1, end), start);
+    const head = T0 ? inner(from, start, townAt(T0, exit.k, exit.t)) : [start];
+    const tail = T1 ? inner(to, townAt(T1, entry.k, entry.t), end) : [end];
+    if (!head || !tail) return null;
+    // many walks leave by the same street end for the same field: the way between is kept until the ground changes
+    let cache = S._townRoutes;
+    if (!cache || cache.nav !== S.navV || cache.wall !== S.wallV) cache = S._townRoutes = { nav: S.navV, wall: S.wallV, routes: new Map() };
+    const a = head.at(-1), b = tail[0], key = a.x + ',' + a.y + ',' + b.x + ',' + b.y;
+    let middle = cache.routes.get(key);
+    if (middle === undefined) {
+      middle = walkGrid(S, a, b);
+      if (cache.routes.size >= 8192) cache.routes.clear();
+      cache.routes.set(key, middle);
+    }
+    if (!middle) return null;
+    points = head.concat(middle.slice(1, -1), tail);
+  }
+  if (!points) return null;
+  const out = [points[0]];
+  for (const p of points.slice(1)) if (dist(p, out.at(-1)) > 0.01) out.push(p);
+  // the streets were laid on dry land and a door opens on its own street: only a palisade (its own or a neighbour's)
+  // can stand across the way
+  // the last step from a street to a door, a pier or a field gate goes straight: it must be on ground one can walk now
+  const costs = navigationCosts(S);
+  for (let i = 1; i < out.length; i++) if (visitLine(out[i - 1], out[i], CS, N, c => costs[c] > 0) === false) return null;
+  const walled = t => t?.town && S.groups.some(o => o.fortifications?.length && o.home && dist(o.home, t.town.o) < 260);
+  if (walled(from) || walled(to)) {
+    const walls = wallCells(S);
+    for (let i = 1; i < out.length; i++) if (!Number.isFinite(walkingChord(S, out[i - 1], out[i], costs, walls))) return null;
+  }
+  return out.length > 1 ? out : null;
+}
+// does a building of radius r at p reach into a lot, a street or the square (what is not built by the plan keeps off)
+function townLotHit(g, p, r = 0) {
+  const T = g.town; if (!T || !T.streets.length) return false;
+  const x = p.x - T.o.x, y = p.y - T.o.y, along = x * T.ux + y * T.uy, across = -x * T.uy + y * T.ux;
+  if (Math.hypot(x, y) < T.sq + r) return true;
+  for (const s of T.streets) if (along >= -s.lo - r && along <= s.hi + r && Math.abs(across - s.k * TOWN.gap) < TOWN.half + r) return true;
+  const ks = T.streets.map(s => s.k);
+  if (Math.abs(along) < TOWN.lane / 2 + r && across >= Math.min(...ks) * TOWN.gap - r && across <= Math.max(...ks) * TOWN.gap + r) return true;
+  for (const l of T.lots) {
+    const off = (across - l.k * TOWN.gap) * l.s;
+    if (Math.abs(along - l.t) < TOWN.lot / 2 + r && off > TOWN.half - r && off < TOWN.gap / 2 - 2 + r) return true;
+  }
+  return false;
+}
+// may a field, a clearing, a coppice or an orchard take the cell around p: not within any village's yards and streets,
+// nor on the ground kept for its next street
+function townKeepsOut(S, p) {
+  for (const o of S.groups) if (o.town && o.home && !o.dead && Math.abs(o.home.x - p.x) < 420 && Math.abs(o.home.y - p.y) < 420 && townReserved(o, p, 10, true)) return true;
+  return false;
+}
+// the plan for the maps and the walkers: the streets, the lane across them and the square
+function townLayout(S, g) {
+  const T = townOf(S, g), prev = g.geometry;
+  if (prev?.town === T.v && prev.type === (g.planType || 'street')) return prev;
+  return g.geometry = townGeometry(g);
+}
+// the same, read without writing anything (for the page)
+function townGeometry(g) {
+  const T = g.town;
+  if (!T.streets.length) return { type: g.planType || 'street', since: g.planSince || 0, phase: 0, town: T.v, center: { ...T.o }, angle: Math.atan2(T.uy, T.ux), landing: g.landing || null, paths: [], row: [], common: null };
+  const paths = T.streets.map(s => ({ kind: s.k ? 'lane' : 'street', points: [townAt(T, s.k, -s.lo), townAt(T, s.k, s.hi)], width: TOWN.half * 2, k: s.k }));
+  const ks = T.streets.map(s => s.k), k0 = Math.min(...ks), k1 = Math.max(...ks);
+  if (k1 > k0) paths.push({ kind: 'lane', points: [townAt(T, k0, 0), townAt(T, k1, 0)], width: TOWN.lane, cross: true });
+  return {
+    type: g.planType || 'street', since: g.planSince || 0, phase: T.v, town: T.v, center: { ...T.o }, angle: Math.atan2(T.uy, T.ux),
+    landing: g.landing || null, paths, row: [], common: { ...T.o, radius: T.sq, kind: g.planType === 'ring' ? 'pen' : 'green' }
+  };
+}
+// for the observer: who keeps the plan, since when, how many streets and lots
+function townView(S, g) {
+  const T = g?.town; if (!T) return null;
+  const E = T.elder && S._a.get(T.elder);
+  const held = T.lots.filter(l => !townLotFree(g, l)).length;
+  return { keeper: E ? E.name : null, keeperId: E ? E.id : null, word: T.word, since: T.since, streets: T.streets.length, lots: T.lots.length, held, free: T.lots.length - held };
+}
+// Ж4: everything the page shows when a house is clicked — who lives there, whose it is, who gave the plot and who built it
+function houseView(S, gid, hid) {
+  const g = S._g.get(gid), h = g && houseOf(g, hid); if (!h) return null;
+  const owner = h.owner && S._a.get(h.owner);
+  const live = g.members.map(id => S._a.get(id)).filter(a => a && a.house === h.id);
+  const rel = a => {
+    if (!owner || a === owner) return a === owner ? (a.sex === 'f' ? 'хозяйка' : 'хозяин') : '';
+    if (a.id === owner.spouse) return a.sex === 'f' ? 'жена' : 'муж';
+    if (a.mother === owner.id || a.father === owner.id) return a.sex === 'f' ? 'дочь' : 'сын';
+    if (owner.mother === a.id || owner.father === a.id) return a.sex === 'f' ? 'мать' : 'отец';
+    if (a.spouse && S._a.get(a.spouse) && (S._a.get(a.spouse).mother === owner.id || S._a.get(a.spouse).father === owner.id)) return a.sex === 'f' ? 'невестка' : 'зять';
+    if ((a.mother && a.mother === owner.mother) || (a.father && a.father === owner.father)) return a.sex === 'f' ? 'сестра' : 'брат';
+    return a.lodger ? 'постоялец' : 'родня';
+  };
+  const people = live.map(a => ({ id: a.id, name: a.name, age: Math.floor(a.age), sex: a.sex, role: rel(a), job: a.job || null })).sort((a, b) => (b.role.startsWith('хозя') - a.role.startsWith('хозя')) || b.age - a.age);
+  const kids = S.kids.filter(k => k.g === g.id && live.some(a => a.id === k.mo || a.id === k.fa)).length;
+  const l = lotOf(g.town, h.lot);
+  const ev = S.events.filter(e => e.gs && e.gs.includes(g.id) && e.who && e.who.some(id => live.some(a => a.id === id) || id === h.owner)).slice(0, 6).map(e => ({ id: e.id, t: e.t, text: e.text }));
+  return {
+    id: h.id, village: g.name, ...yardView(S, g, h), owner: owner ? owner.name : null, ownerId: owner ? owner.id : null,
+    people, kids, lot: l ? { id: l.id, street: l.k, given: l.at, by: l.byName || null, word: l.word || null } : null,
+    events: ev
+  };
 }
 /* ---------- building kinds, geometry and maintenance (Б0–Б1) ---------- */
 // Footprints are width along the street and depth into the yard.
@@ -4184,6 +4722,10 @@ function placeBy(S, g, kind, focus = g.home) {
   if (kind === 'bridge') return bridgeSpot(S, g);
   if (kind === 'palisade') return wallSite(S, g);
   if (kind === 'fboat') return g.landing ? { kind, x: g.landing.x, y: g.landing.y, prog: 0, need: K.need } : null;
+  if (focus === g.home && townable(g) && (kind === 'well' || TOWN_COMMON[kind])) { // Ж4: by the square or on the street
+    const st = kind === 'well' ? townWell(S, g) : townSite(S, g, kind);
+    if (st) return st;
+  }
   const tags = K.place;
   if ((tags.includes('river') || tags.includes('downstream')) && !S.river) return null;
   const plan = planOf(S, g), angle = Math.atan2(plan.uy, plan.ux);
@@ -4238,6 +4780,7 @@ function placeBy(S, g, kind, focus = g.home) {
       const a = i * Math.PI / 6 + angle;
       const p = { x: g.home.x + r * Math.cos(a), y: g.home.y + r * Math.sin(a) };
       if (reserved && dist(p, common) < common.radius + radius) continue;
+      if (g.town && townLotHit(g, p, radius)) continue; // Ж4: what is not built by the plan keeps off its yards and streets
       if (otherWells.some(b => dist(p, b) < 45) || !plotOk(S, g, p, radius, hill)) continue;
       if (!fpClear(S, [fpRect(p.x, p.y, fw, fd, angle, FP_GAP)], { taken })) continue;
       if (kind === 'house' && riverBetween(S, g.home, p)) continue; // a family settles on the village's own bank, not across a ford from it
@@ -6898,7 +7441,10 @@ function planScores(S, g) {
   return sc;
 }
 function bestPlan(sc, g) {
-  let best = null; for (const k of Object.keys(PLAN_KIND)) { const v = sc[k][0] + hash01(g.id * 7 + k.length) * 0.05; if (!best || v > best[1]) best = [k, v]; }
+  let best = null; for (const k of Object.keys(PLAN_KIND)) {
+    if (k === 'hamlets' && g.town) continue; // Ж4: a village laid out in streets does not break up into farmsteads
+    const v = sc[k][0] + hash01(g.id * 7 + k.length) * 0.05; if (!best || v > best[1]) best = [k, v];
+  }
   return best;
 }
 // the first plan at founding; later the village changes its plan only for a real and lasting reason (three years)
@@ -6969,7 +7515,7 @@ function plotChoice(S, g, q, depth) {
 // for the observer
 function planView(S, g) {
   if (!g || !g.planType) return null;
-  return { type: g.planType, word: PLAN_KIND[g.planType].word, how: PLAN_KIND[g.planType].how, why: g.planWhy, since: g.planSince, next: g.planNext ? g.planNext.k : null };
+  return { type: g.planType, word: PLAN_KIND[g.planType].word, how: PLAN_KIND[g.planType].how, why: g.planWhy, since: g.planSince, next: g.planNext ? g.planNext.k : null, town: townView(S, g) };
 }
 /* ---------- Ж2: what a house is roofed with ---------- */
 // An early medieval roof is laid with what is at hand and what the family can afford. Straw comes from the village's own
@@ -7087,6 +7633,7 @@ function yardsMonth(S, g, fam) {
   if (g.home && (!g.planType || S.tick % 360 < 30)) {
     planYear(S, g); // Б8а: decide which plan the village keeps
     villageLayout(S, g);
+    if (g.town) townElder(S, g); // Ж4: who keeps the plan this year
   }
   for (const h of g.houses) {
     if (!h.kind) h.kind = 'house';
@@ -9838,12 +10385,18 @@ function chapelsYear(S) {
     const near = chapels.find(b => wayNear(w, b.x, b.y, 40)); if (near) { w.chapel = near.id; continue; }
     const A = S._g.get(w.a); if (!A || A.dead || !A.home || !A.faith || (A.wood || 0) < BUILD_KINDS.chapel.wood + 4 || rnd(S) > 0.3) continue;
     const pts = wayPts(w); let at = null, taken = null, dry = null;
-    // Ф4: on free ground by the way, and reached from the village without a ford
-    const free = q => { const c = { kind: 'chapel', x: q.x + 6, y: q.y, angle: 0 }; return siteClear(S, A, c, taken ||= fpTaken(S)) && (dry ||= dryApproaches(S))(A.home, c); };
-    for (let i = Math.floor(pts.length / 2), k = 0; k < pts.length / 2 && !at; k++) for (const j of [i + k, i - k]) { const q = pts[j]; if (q && 'grf'.includes(S.ter[cellAt(q.x, q.y)] || '') && !S.occ[cellAt(q.x, q.y)] && free(q)) { at = q; break; } }
+    // Ф4: on free ground by the way, and reached from the village without a ford; Ж4: beside the trail, not on it
+    const free = q => {
+      for (const [dx, dy] of [[6, 0], [-6, 0], [0, 6], [0, -6], [9, 0], [-9, 0], [0, 9], [0, -9]]) {
+        const c = { kind: 'chapel', x: q.x + dx, y: q.y + dy, angle: 0 };
+        if (siteClear(S, A, c, taken ||= fpTaken(S)) && !buildContours(c, 1).some(R => trailUnder(S, R)) && (dry ||= dryApproaches(S))(A.home, c)) return c;
+      }
+      return null;
+    };
+    for (let i = Math.floor(pts.length / 2), k = 0; k < pts.length / 2 && !at; k++) for (const j of [i + k, i - k]) { const q = pts[j]; if (q && 'grf'.includes(S.ter[cellAt(q.x, q.y)] || '') && !S.occ[cellAt(q.x, q.y)] && (at = free(q))) break; }
     if (!at || chapels.some(b => Math.hypot(b.x - at.x, b.y - at.y) < 150)) continue;
     A.wood -= BUILD_KINDS.chapel.wood;
-    const b = addBuilding(S, A, { kind: 'chapel', x: at.x + 6, y: at.y, angle: 0 }, { owner: { type: 'faith', id: A.faith }, way: w.id });
+    const b = addBuilding(S, A, at, { owner: { type: 'faith', id: A.faith }, way: w.id });
     w.chapel = b.id; H.chapels++; chapels.push(b);
     const f = faithOf(S, A.faith);
     note(S, 'faith', `Паломники из «${A.name}» ставят часовню у тропы: ${w.name}`, at.x, at.y, f ? f.hue : A.hue, { why: sent(['на полпути к святому месту — помолиться и передохнуть', w.robbers ? 'на этой тропе грабили: у часовни разбойники не трогают путников' : '']), gs: [A.id] });
@@ -10867,7 +11420,7 @@ function inheritMyths(S, mother, child) {
 const COPPICE_GROW = 0.45, COPPICE_CUT = 30, COPPICE_MAX = 40, ORCHARD_BEARS = 8, ORCHARD_LIFE = 50, HEDGE_GROWN = 7;
 function plantStats(S) { return S.stats.plant || (S.stats.plant = { coppiceCells: 0, coppiceCuts: 0, coppiceFuel: 0, orchards: 0, orchardHarvest: 0, orchardsCut: 0, orchardsOld: 0, hedges: 0, hedgeFuel: 0, trees: 0 }); }
 const plotXY = c => ({ x: (c % N) * CS + 10, y: Math.floor(c / N) * CS + 10 });
-function freePlantCell(S, g, c) { return !S.occ[c] && !(S.own && S.own[c] && S.own[c] !== g.id) && !(S.groves && S.groves[c]); }
+function freePlantCell(S, g, c) { return !S.occ[c] && !(S.own && S.own[c] && S.own[c] !== g.id) && !(S.groves && S.groves[c]) && !townKeepsOut(S, cellCenter(c)); } // Ж4
 // once a year: what each village plants
 function plantingsYear(S, g) {
   if (!g.home || g.dead) return;
@@ -11326,11 +11879,13 @@ function clearSpot(S, g) {
     if (stage < FOREST.stumps || (S.own && S.own[c] && S.own[c] !== g.id) || forestClosed(S, c, g) || (S.groves && S.groves[c])) continue;
     const cl = clearanceOf(S, c); if (!cl) continue;
     const { x, y } = cellXY(c), d = Math.hypot(x - g.home.x, y - g.home.y);
-    if (d < 48 || d > 190 || riverDist(S, x, y) < 28 || onMonument(S, x, y) || dreadAt(S, x, y, 40) || !streetClear(g, { x, y }, 10)) continue;
+    if (d < 48 || d > 190 || riverDist(S, x, y) < 28 || onMonument(S, x, y) || dreadAt(S, x, y, 40) || !streetClear(g, { x, y }, 10) || townKeepsOut(S, { x, y })) continue; // Ж4
     let adj = 0; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = c + ox + oy * N; if (S.occ[q] === g.id) adj++; }
-    const v = -cl.work / 40 - d / 110 + adj * 0.45;
+    let v = -cl.work / 40 - d / 110 + adj * 0.45;
     if (v <= bv) continue;
-    const p = { x, y }, plan = fieldPlan(g, layout, p);
+    const p = { x, y };
+    if (fordOnWay(S, g.home, p) && (v -= 1.5) <= bv) continue; // Ж4: not across a ford from the village
+    const plan = fieldPlan(g, layout, p);
     if (!plan) continue;
     const strip = fieldStrip(S, c, p, plan.angle, plan.yard, layout.type);
     if (fieldFits(S, g, p, strip)) { bv = v; best = { c, x, y, cl, stage, strip }; }
@@ -13183,7 +13738,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, dryApproaches, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, dryApproaches, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step, shock, serialize, restore, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

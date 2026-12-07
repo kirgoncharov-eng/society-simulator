@@ -9,6 +9,10 @@ function placeBy(S, g, kind, focus = g.home) {
   if (kind === 'bridge') return bridgeSpot(S, g);
   if (kind === 'palisade') return wallSite(S, g);
   if (kind === 'fboat') return g.landing ? { kind, x: g.landing.x, y: g.landing.y, prog: 0, need: K.need } : null;
+  if (focus === g.home && townable(g) && (kind === 'well' || TOWN_COMMON[kind])) { // Ж4: by the square or on the street
+    const st = kind === 'well' ? townWell(S, g) : townSite(S, g, kind);
+    if (st) return st;
+  }
   const tags = K.place;
   if ((tags.includes('river') || tags.includes('downstream')) && !S.river) return null;
   const plan = planOf(S, g), angle = Math.atan2(plan.uy, plan.ux);
@@ -63,6 +67,7 @@ function placeBy(S, g, kind, focus = g.home) {
       const a = i * Math.PI / 6 + angle;
       const p = { x: g.home.x + r * Math.cos(a), y: g.home.y + r * Math.sin(a) };
       if (reserved && dist(p, common) < common.radius + radius) continue;
+      if (g.town && townLotHit(g, p, radius)) continue; // Ж4: what is not built by the plan keeps off its yards and streets
       if (otherWells.some(b => dist(p, b) < 45) || !plotOk(S, g, p, radius, hill)) continue;
       if (!fpClear(S, [fpRect(p.x, p.y, fw, fd, angle, FP_GAP)], { taken })) continue;
       if (kind === 'house' && riverBetween(S, g.home, p)) continue; // a family settles on the village's own bank, not across a ford from it

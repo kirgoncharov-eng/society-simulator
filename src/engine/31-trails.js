@@ -153,7 +153,8 @@ function trailGuides(S) {
     if (layout.common) add(layout.common.x, layout.common.y, 0.2, 2);
     for (const path of layout.paths) for (let i = 1; i < path.points.length; i++) {
       const a = path.points[i - 1], b = path.points[i], steps = Math.max(1, Math.ceil(dist(a, b) / 8));
-      for (let j = 0; j <= steps; j++) add(a.x + (b.x - a.x) * j / steps, a.y + (b.y - a.y) * j / steps, 0.18, 2);
+      // Ж4: inside a village laid out by plan the street leads, not the ground worn across the yards
+      for (let j = 0; j <= steps; j++) add(a.x + (b.x - a.x) * j / steps, a.y + (b.y - a.y) * j / steps, layout.town ? 0.45 : 0.18, layout.town ? 4000 : 2);
     }
   }
   for (const p of S._trailActive) {
@@ -333,8 +334,66 @@ function projectTrails(S, lines) {
   S.wear = wear;
 }
 
+// Ж4: the ground where no trail is drawn: the yards and streets of a village laid out by plan (its streets are drawn
+// as streets) and the contour of every standing building
+function trailMask(S) {
+  const mask = new Uint8Array(TRAIL_SIZE), half = TRAIL_STEP / 2, out = [];
+  const fill = (minX, minY, maxX, maxY, inside, keep = false) => {
+    for (let j = Math.max(0, Math.floor(minY / TRAIL_STEP)); j <= Math.min(TRAIL_N - 1, Math.floor(maxY / TRAIL_STEP)); j++)
+      for (let i = Math.max(0, Math.floor(minX / TRAIL_STEP)); i <= Math.min(TRAIL_N - 1, Math.floor(maxX / TRAIL_STEP)); i++)
+        if (inside({ x: i * TRAIL_STEP + half, y: j * TRAIL_STEP + half })) { mask[j * TRAIL_N + i] = 1; if (keep) out.push(j * TRAIL_N + i); }
+  };
+  const towns = S._townPix || (S._townPix = new Map());
+  for (const g of S.groups) {
+    if (!g.home || g.dead) continue;
+    const T = g.town;
+    if (T && T.streets.length) {
+      // the yards and streets of a village change only when its plan does
+      let c = towns.get(g.id);
+      if (!c || c.T !== T || c.v !== T.v) {
+        out.length = 0;
+        const corners = [];
+        for (const s of T.streets) for (const t of [-s.lo, s.hi]) for (const a of [-1, 1]) corners.push(townAt(T, s.k, t, a * TOWN.gap / 2));
+        fill(Math.min(...corners.map(p => p.x)) - T.sq, Math.min(...corners.map(p => p.y)) - T.sq, Math.max(...corners.map(p => p.x)) + T.sq, Math.max(...corners.map(p => p.y)) + T.sq, p => townReserved(g, p), true);
+        towns.set(g.id, c = { T, v: T.v, pixels: Int32Array.from(out) });
+      } else for (const p of c.pixels) mask[p] = 1;
+    }
+    // a contour and two steps round it: a trail drawn past a corner does not cut it
+    const rects = [];
+    for (const h of g.houses) if (!h.ruined) rects.push(...houseContours(h, 2));
+    for (const b of g.builds) if (b.state !== 'ruin' && b.kind !== 'bridge' && b.kind !== 'palisade') rects.push(...buildContours(b, 2));
+    // a house or a building going up: the trail of last month does not run on through it when it is done
+    const st = g.site;
+    if (st && Number.isFinite(st.x) && BUILD_KINDS[st.kind] && !['bridge', 'palisade', 'field', 'clear', 'upkeep'].includes(st.kind)) rects.push(...buildContours(st, 2));
+    for (const R of rects) fill(R.minX, R.minY, R.maxX, R.maxY, p => {
+      const dx = p.x - R.x, dy = p.y - R.y;
+      return Math.abs(dx * R.u0 + dy * R.u1) <= R.w && Math.abs(-dx * R.u1 + dy * R.u0) <= R.d;
+    });
+  }
+  return mask;
+}
+
+// does a drawn trail run through this contour now (the trails are redrawn monthly: a building raised at once must keep
+// off the line already there)
+function trailUnder(S, R) {
+  for (const trail of S.trails || []) {
+    if (trail.trace) continue;
+    const pts = trail.pts;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      if (Math.max(a.x, b.x) < R.minX || Math.min(a.x, b.x) > R.maxX || Math.max(a.y, b.y) < R.minY || Math.min(a.y, b.y) > R.maxY) continue;
+      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2));
+      for (let j = 0; j <= n; j++) {
+        const dx = a.x + (b.x - a.x) * j / n - R.x, dy = a.y + (b.y - a.y) * j / n - R.y;
+        if (Math.abs(dx * R.u0 + dy * R.u1) <= R.w && Math.abs(-dx * R.u1 + dy * R.u0) <= R.d) return true;
+      }
+    }
+  }
+  return false;
+}
+
 function trailsMonth(S) {
-  const g = S.trailGround, ink = new Uint8Array(TRAIL_SIZE), drawn = [], active = S._trailActive;
+  const g = S.trailGround, ink = new Uint8Array(TRAIL_SIZE), drawn = [], active = S._trailActive, mask = trailMask(S);
   let n = 0;
   active.sort((a, b) => a - b);
   for (const p of active) {
@@ -348,7 +407,7 @@ function trailsMonth(S) {
     if (!g.cut[p] && !g.wear[p]) { g.first[p] = 0; g.last[p] = 0; g.support[p] = 0; g.use[p] = 0; g.transitSupport[p] = 0; g.transit[p] = 0; continue; }
     active[n++] = p;
     if ((g.wear[p] >= PATH_WEAR || g.cut[p] >= OLD_TRACE) && t !== 's' &&
-        (t !== 'w' || S.bridge[c] || S.ford[c])) { ink[p] = 1; drawn.push(p); }
+        (t !== 'w' || S.bridge[c] || S.ford[c]) && !mask[p]) { ink[p] = 1; drawn.push(p); }
   }
   active.length = n;
   const lines = monthlyTrailGraph(S, traceTrails(S, ink, drawn));
