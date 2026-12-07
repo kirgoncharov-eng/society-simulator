@@ -4,8 +4,22 @@ function settlementForestBlocked(S, g, c) {
     (!!S.groves?.[c] || forestClosed(S, c, g) || !!(S.own?.[c] && S.own[c] !== g.id));
 }
 
+// the cells the street or the yards really take: two-fifths of the cell and more (sampled 5 × 5). A street six steps
+// wide only passes through a forest cell as a woodland way; a yard clears its ground. Clearing every cell a contour
+// touched took a sixth of the land of seed 5000 by year 60 and undid the regrowth of Ф5 (m73).
+const SETTLE_COVER = 0.4;
 function settlementForestCells(rects) {
-  return new Set(rects.flatMap(fpCells));
+  const out = new Set();
+  for (const c of new Set(rects.flatMap(fpCells))) {
+    const x0 = (c % N) * CS, y0 = Math.floor(c / N) * CS;
+    let n = 0;
+    for (let j = 0; j < 5; j++) for (let i = 0; i < 5; i++) {
+      const px = x0 + (i + 0.5) * CS / 5, py = y0 + (j + 0.5) * CS / 5;
+      if (rects.some(R => { const dx = px - R.x, dy = py - R.y; return Math.abs(dx * R.u0 + dy * R.u1) <= R.w && Math.abs(-dx * R.u1 + dy * R.u0) <= R.d; })) n++;
+    }
+    if (n >= SETTLE_COVER * 25) out.add(c);
+  }
+  return out;
 }
 
 function settlementSiteClearing(S, g, site) {
