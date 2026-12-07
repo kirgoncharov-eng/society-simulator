@@ -48,7 +48,9 @@ function settle(S, g) {
   claim(S, g, 20, 20);
   pickTarget(S, g);
   const first = !S.settledOnce; S.settledOnce = true;
-  log(S, 'settle', first ? `Первое поселение в мире: «${g.name}» перестаёт кочевать${info.water ? ' и оседает у реки' : ''}` : `«${g.name}» основывает поселение${info.water ? ' у реки' : ''}`, best.x, best.y, g.hue, { first, why: sent([g.chosenWhy || '', info.fert ? `рядом ${info.fert} клеток плодородной земли под поля` : 'плодородной земли мало, придётся жить собирательством', info.forest ? `лес в шаге: ${info.forest} клеток на брёвна` : 'леса рядом нет, брёвна носить издалека', info.water ? 'вода под боком' : '', g.plan.toward ? `первая улица идёт к ${g.plan.toward}` : '', info.near < 1e8 ? `ближайшие соседи в ${cells(info.near)}` : 'соседей поблизости нет']), who: [L.id], gs: [g.id] }); if (!g.powerEv) powerEvent(S, g, S.events[0].id);
+  const founded = log(S, 'settle', first ? `Первое поселение в мире: «${g.name}» перестаёт кочевать${info.water ? ' и оседает у реки' : ''}` : `«${g.name}» основывает поселение${info.water ? ' у реки' : ''}`, best.x, best.y, g.hue, { first, why: sent([g.chosenWhy || '', info.fert ? `рядом ${info.fert} клеток плодородной земли под поля` : 'плодородной земли мало, придётся жить собирательством', info.forest ? `лес в шаге: ${info.forest} клеток на брёвна` : 'леса рядом нет, брёвна носить издалека', info.water ? 'вода под боком' : '', g.plan.toward ? `первая улица идёт к ${g.plan.toward}` : '', info.near < 1e8 ? `ближайшие соседи в ${cells(info.near)}` : 'соседей поблизости нет']), who: [L.id], gs: [g.id] });
+  if (!g.powerEv) powerEvent(S, g, founded.id);
+  clearSettlementForest(S, g, [cellAt(best.x, best.y)], 'деревню', best, founded.id);
 }
 function houseSpot(S, g) {
   // plotChoice has already considered the plots of the current layout; when none of them is free (Ф4: a plot that would
@@ -59,6 +61,7 @@ function houseSpot(S, g) {
     const p = plotPos(g, plan.k);
     plan.k = (plan.k + 1) % 32;
     if (p && plotOk(S, g, p) && lineOnLand(S, p.entrance, p.frontage) && fpClear(S, [fpRect(p.x, p.y, 10, 10, p.angle ?? 0, FP_GAP)])
+      && !houseForestBlocked(S, g, p)
       && !g.fortifications?.some(w => w.segments.some(({ a, b }) => lineCrossing(p.entrance, p.frontage, a, b) !== null))) {
       return { kind: 'house', ...p, prog: 0, need: BUILD_KINDS.house.need };
     }

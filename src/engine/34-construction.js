@@ -38,6 +38,11 @@ function beginSite(S, g, site, wood = site?.wood ?? BUILD_KINDS[site?.kind]?.woo
   const K = BUILD_KINDS[site.hk] || BUILD_KINDS[site.kind];
   if (K?.window && buildWindow(S, g) < K.window) return false;
   if (!siteClear(S, g, site)) return false; // Ф4: nothing is begun on ground another building takes, or in water
+  const clearing = settlementSiteClearing(S, g, site);
+  if (clearing.some(c => settlementForestBlocked(S, g, c))) return false;
+  // Foundations and yards take only part of a forest cell, unlike clearing it for a field.
+  const work = clearing.reduce((sum, c) => sum + (clearanceOf(S, c)?.work || 0) / 8, 0);
+  if (work > 0) site.clearing = { cells: clearing, work };
   if (wood) g.wood -= wood;
   if (stone) g.stone -= stone;
   if (wattles) g.fuel -= wattles;
@@ -87,6 +92,14 @@ function workSite(S, g, worker, effort, season) {
   }
   if (!nearSite(worker, siteTarget(g, worker))) return false;
   if (worker.siteTrip) worker.siteTrip = null;
+  if (site.clearing) {
+    site.clearing.work -= effort;
+    if (site.clearing.work <= 0) {
+      clearSettlementForest(S, g, site.clearing.cells, 'двор', site);
+      delete site.clearing;
+    }
+    return true;
+  }
   const phases = buildingPhases(site.kind);
   if (!phases) { site.prog += effort; }
   else {

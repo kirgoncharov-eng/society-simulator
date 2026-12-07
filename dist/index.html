@@ -1160,7 +1160,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm71', date: '2026-12-07', note: 'деревня по плану старосты и лес от живых корней' };
+const MODEL = { v: 'm72', date: '2026-12-07', note: 'жители расчищают лес для деревни' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -1672,7 +1672,7 @@ function sitePrefs(S, g) { return (g && g.origin && ORIGINS[g.origin] && ORIGINS
 // people want; returns the parts too, for the chronicle
 function siteWorth(S, g, x, y, o) {
   const c = cellAt(x, y), tt = S.ter[c];
-  if (tt === 'w' || tt === 'h' || tt === 's' || tt === 'b' || riverDist(S, x, y) < 45) return null;
+  if (tt === 'w' || tt === 'h' || tt === 's' || tt === 'b' || riverDist(S, x, y) < 45 || settlementForestBlocked(S, g, c)) return null;
   let fert = 0, forest = 0, water = 0, coast = 0, hill = 0;
   const ci = c % N, cj = Math.floor(c / N);
   for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) {
@@ -3255,7 +3255,9 @@ function settle(S, g) {
   claim(S, g, 20, 20);
   pickTarget(S, g);
   const first = !S.settledOnce; S.settledOnce = true;
-  log(S, 'settle', first ? `Первое поселение в мире: «${g.name}» перестаёт кочевать${info.water ? ' и оседает у реки' : ''}` : `«${g.name}» основывает поселение${info.water ? ' у реки' : ''}`, best.x, best.y, g.hue, { first, why: sent([g.chosenWhy || '', info.fert ? `рядом ${info.fert} клеток плодородной земли под поля` : 'плодородной земли мало, придётся жить собирательством', info.forest ? `лес в шаге: ${info.forest} клеток на брёвна` : 'леса рядом нет, брёвна носить издалека', info.water ? 'вода под боком' : '', g.plan.toward ? `первая улица идёт к ${g.plan.toward}` : '', info.near < 1e8 ? `ближайшие соседи в ${cells(info.near)}` : 'соседей поблизости нет']), who: [L.id], gs: [g.id] }); if (!g.powerEv) powerEvent(S, g, S.events[0].id);
+  const founded = log(S, 'settle', first ? `Первое поселение в мире: «${g.name}» перестаёт кочевать${info.water ? ' и оседает у реки' : ''}` : `«${g.name}» основывает поселение${info.water ? ' у реки' : ''}`, best.x, best.y, g.hue, { first, why: sent([g.chosenWhy || '', info.fert ? `рядом ${info.fert} клеток плодородной земли под поля` : 'плодородной земли мало, придётся жить собирательством', info.forest ? `лес в шаге: ${info.forest} клеток на брёвна` : 'леса рядом нет, брёвна носить издалека', info.water ? 'вода под боком' : '', g.plan.toward ? `первая улица идёт к ${g.plan.toward}` : '', info.near < 1e8 ? `ближайшие соседи в ${cells(info.near)}` : 'соседей поблизости нет']), who: [L.id], gs: [g.id] });
+  if (!g.powerEv) powerEvent(S, g, founded.id);
+  clearSettlementForest(S, g, [cellAt(best.x, best.y)], 'деревню', best, founded.id);
 }
 function houseSpot(S, g) {
   // plotChoice has already considered the plots of the current layout; when none of them is free (Ф4: a plot that would
@@ -3266,6 +3268,7 @@ function houseSpot(S, g) {
     const p = plotPos(g, plan.k);
     plan.k = (plan.k + 1) % 32;
     if (p && plotOk(S, g, p) && lineOnLand(S, p.entrance, p.frontage) && fpClear(S, [fpRect(p.x, p.y, 10, 10, p.angle ?? 0, FP_GAP)])
+      && !houseForestBlocked(S, g, p)
       && !g.fortifications?.some(w => w.segments.some(({ a, b }) => lineCrossing(p.entrance, p.frontage, a, b) !== null))) {
       return { kind: 'house', ...p, prog: 0, need: BUILD_KINDS.house.need };
     }
@@ -3800,7 +3803,7 @@ function plotCandidates(S, g) {
     if (!fpClear(S, [fpRect(p.x, p.y, hw, hd, p.angle ?? 0, FP_GAP)], { taken })) return false; // Ф4: a cottage's contour fits
     if (layout.common && dist(layout.common, p) < layout.common.radius + 7) return false;
     if (live.some(h => dist(h, p) < 22)) return false;
-    return plotOk(S, g, p) && localPlanPath(S, g, p.entrance, p.frontage);
+    return plotOk(S, g, p) && !houseForestBlocked(S, g, p) && localPlanPath(S, g, p.entrance, p.frontage);
   });
 }
 
@@ -3920,8 +3923,15 @@ function townReach(S, g, T, k, from, to, dir) {
   return end;
 }
 // a street to open (k new) or to lengthen (k open): its new ends and the lots it would bring
+function townStreetForestCells(T, plan) {
+  const { k, lo, hi } = plan;
+  const rects = [fpSegment(townAt(T, k, -lo), townAt(T, k, hi), TOWN.half * 2)];
+  if (k && !plan.longer) rects.push(fpSegment(townAt(T, k - Math.sign(k), 0), townAt(T, k, 0), TOWN.lane));
+  return settlementForestCells(rects);
+}
 function townStreet(S, g, T, k, longer = false) {
   const st = T.streets.find(s => s.k === k);
+  let plan;
   if (!st) {
     if (k) { // the lane must reach it across dry ground
       const a = townAt(T, k - Math.sign(k), 0), b = townAt(T, k, 0);
@@ -3930,12 +3940,16 @@ function townStreet(S, g, T, k, longer = false) {
     const open = (k ? TOWN.lane / 2 + 1 : T.sq + 1) + TOWN.open * TOWN.lot;
     const lo = townReach(S, g, T, k, 0, open, -1), hi = townReach(S, g, T, k, 0, open, 1);
     const lots = townLots(S, g, T, k, 0, lo, 0, hi);
-    return lots.length ? { k, lo, hi, lots } : null;
+    plan = { k, lo, hi, lots };
+  } else {
+    if (!longer) return null;
+    const lo = townReach(S, g, T, k, st.lo, Math.min(TOWN.max, st.lo + TOWN.more), -1), hi = townReach(S, g, T, k, st.hi, Math.min(TOWN.max, st.hi + TOWN.more), 1);
+    plan = { k, lo, hi, lots: townLots(S, g, T, k, st.lo, lo, st.hi, hi), longer: true };
   }
-  if (!longer) return null;
-  const lo = townReach(S, g, T, k, st.lo, Math.min(TOWN.max, st.lo + TOWN.more), -1), hi = townReach(S, g, T, k, st.hi, Math.min(TOWN.max, st.hi + TOWN.more), 1);
-  const lots = townLots(S, g, T, k, st.lo, lo, st.hi, hi);
-  return lots.length ? { k, lo, hi, lots, longer: true } : null;
+  if (!plan.lots.length) return null;
+  plan.forestCells = townStreetForestCells(T, plan);
+  for (const c of plan.forestCells) if (settlementForestBlocked(S, g, c)) return null;
+  return plan;
 }
 // the lots between the old and the new ends of both halves of street k, both sides; a lot is kept only where a house
 // and its yard would stand on dry ground away from the river
@@ -3972,6 +3986,7 @@ function townCommit(S, g, T, plan) {
   // the old single street of the village is the main street now: gates in a palisade and the street score follow it
   const m = T.streets.find(s => s.k === 0);
   if (m && g.plan) g.plan.street = { a: townAt(T, 0, -m.lo), b: townAt(T, 0, m.hi), width: TOWN.half * 2 };
+  clearSettlementForest(S, g, plan.forestCells, 'улицу', townAt(T, plan.k, 0));
   const Z = townStats(S); Z.lots += plan.lots.length; if (plan.longer) Z.longer++; else Z.streets++;
   T.side = townSide(S, g, T);
 }
@@ -4071,7 +4086,7 @@ function townCandidates(S, g) {
     const order = T.lots.filter(l => townLotFree(g, l)).sort((a, b) => townRank(a) - townRank(b) || a.id - b.id);
     for (const l of order) {
       const p = townLotSite(S, g, T, l, 10, 10, taken);
-      if (p && out.push(p) >= TOWN_CHOICE) break;
+      if (p && !houseForestBlocked(S, g, p) && out.push(p) >= TOWN_CHOICE) break;
     }
     if (!out.length && !townGrow(S, g)) break;
   }
@@ -4511,6 +4526,11 @@ function beginSite(S, g, site, wood = site?.wood ?? BUILD_KINDS[site?.kind]?.woo
   const K = BUILD_KINDS[site.hk] || BUILD_KINDS[site.kind];
   if (K?.window && buildWindow(S, g) < K.window) return false;
   if (!siteClear(S, g, site)) return false; // Ф4: nothing is begun on ground another building takes, or in water
+  const clearing = settlementSiteClearing(S, g, site);
+  if (clearing.some(c => settlementForestBlocked(S, g, c))) return false;
+  // Foundations and yards take only part of a forest cell, unlike clearing it for a field.
+  const work = clearing.reduce((sum, c) => sum + (clearanceOf(S, c)?.work || 0) / 8, 0);
+  if (work > 0) site.clearing = { cells: clearing, work };
   if (wood) g.wood -= wood;
   if (stone) g.stone -= stone;
   if (wattles) g.fuel -= wattles;
@@ -4560,6 +4580,14 @@ function workSite(S, g, worker, effort, season) {
   }
   if (!nearSite(worker, siteTarget(g, worker))) return false;
   if (worker.siteTrip) worker.siteTrip = null;
+  if (site.clearing) {
+    site.clearing.work -= effort;
+    if (site.clearing.work <= 0) {
+      clearSettlementForest(S, g, site.clearing.cells, 'двор', site);
+      delete site.clearing;
+    }
+    return true;
+  }
   const phases = buildingPhases(site.kind);
   if (!phases) { site.prog += effort; }
   else {
@@ -4759,6 +4787,7 @@ function placeBy(S, g, kind, focus = g.home) {
     cands.sort((a, b) => b.score - a.score);
     for (const { p } of cands) {
       const st = siteAt(p);
+      if (kind === 'house' && houseForestBlocked(S, g, st)) continue;
       if ((dry ||= dryApproaches(S))(g.home, st.entrance || st)) return st;
     }
     cands.length = 0;
@@ -5284,6 +5313,58 @@ function timberShortage(S, g, needsTimber) {
     why: sent([cut ? `ближний лес вырубили в ${Math.floor(cut.t / 360)}-м году` : 'ближний лес сведён', 'запас брёвен иссяк, а молодые деревья ещё тонки', 'для новых срубов и починки нужны брёвна']),
     gs: [g.id], causes: [cause]
   });
+}
+/* Ф6: occupied ground has a different future from a woodland harvest. */
+function settlementForestBlocked(S, g, c) {
+  return S.forest[c] >= FOREST.stumps &&
+    (!!S.groves?.[c] || forestClosed(S, c, g) || !!(S.own?.[c] && S.own[c] !== g.id));
+}
+
+function settlementForestCells(rects) {
+  return new Set(rects.flatMap(fpCells));
+}
+
+function settlementSiteClearing(S, g, site) {
+  if (!['house', 'repair', 'rebuild', 'extend', 'yardOut'].includes(site.kind)) return [];
+  const rects = siteContours(S, g, site) || [];
+  if (site.kind === 'house') rects.push(houseYard({ ...site, kind: site.hk || 'house' }));
+  return [...settlementForestCells(rects)].filter(c => S.forest[c] >= FOREST.stumps && !S.occ[c]);
+}
+
+function houseForestBlocked(S, g, p, hk) {
+  return settlementSiteClearing(S, g, { ...p, kind: 'house', hk }).some(c => settlementForestBlocked(S, g, c));
+}
+
+function clearSettlementForest(S, g, cells, why, point, cause) {
+  const cleared = [];
+  let wood = 0, fuel = 0, felled = 0, terrain;
+  for (const c of cells) {
+    const stage = S.forest[c];
+    if (stage < FOREST.stumps || S.occ[c] || settlementForestBlocked(S, g, c) || !'gfmr'.includes(S.ter[c])) continue;
+    const stock = S.wood[c], branches = S.forestBranches[c];
+    if (stage === FOREST.mature) wood += stock * 0.6;
+    if (stage >= FOREST.young) felled++;
+    fuel += branches + (stage === FOREST.scrub || stage === FOREST.young ? stock * 0.6 : 0);
+    forestLand(S, c, FOREST.open);
+    if (S.ter[c] === 'f') (terrain ||= S.ter.split(''))[c] = 'g';
+    cleared.push(c);
+  }
+  if (!cleared.length) return;
+  if (terrain) { S.ter = terrain.join(''); S.navV++; }
+  g.wood = (g.wood || 0) + wood;
+  g.fuel = (g.fuel || 0) + fuel;
+  S.stats.settlementCleared = (S.stats.settlementCleared || 0) + cleared.length;
+  const ev = log(S, 'forest', `«${g.name}» расчищает место под ${why}`, point.x, point.y, g.hue, {
+    why: sent([wood > 0 ? 'годные стволы оставили на стройку' : '', fuel > 0 ? 'ветки и тонкое дерево собрали на дрова' : '', 'на расчищенной земле убрали пни и корни']),
+    gs: [g.id], causes: cause ? [cause] : undefined
+  });
+  const id = cite(S, ev.id);
+  for (const c of cleared) S.forestCuts[c] = id;
+  if (felled) {
+    S.stats.forestFelled = (S.stats.forestFelled || 0) + felled;
+    S.lastForestCut = g.forestCut = id;
+    g.forestCutTick = S.tick;
+  }
 }
 /* ---------- weather and the agricultural year ---------- */
 const STORM_CHANCE = [0.09, 0.045, 0.02, 0.06];
@@ -7730,7 +7811,9 @@ function newHouseSite(S, g) {
     const extra = (K.fp[1] - 10) / 2;
     if (extra > 0 && p.frontage) {
       const q = shiftPlace(p, backDir(p), extra); q.entrance = p.entrance;
-      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6) && fpClear(S, [fpRect(q.x, q.y, K.fp[0], K.fp[1], q.angle ?? 0, FP_GAP)])) site = q; else return { ...p, hk: 'house', wood: HOUSE_KIND.house.wood - (g.workshop ? 1 : 0), need: HOUSE_KIND.house.need, forH: nx && nx.head, zone: nx && nx.q ? nx.q.zone : 'any' };
+      if (landOk(S, g, q, K.fp[1] / 2) && plotOk(S, g, q, 6) && !houseForestBlocked(S, g, q, hk)
+          && fpClear(S, [fpRect(q.x, q.y, K.fp[0], K.fp[1], q.angle ?? 0, FP_GAP)])) site = q;
+      else return { ...p, hk: 'house', wood: HOUSE_KIND.house.wood - (g.workshop ? 1 : 0), need: HOUSE_KIND.house.need, forH: nx && nx.head, zone: nx && nx.q ? nx.q.zone : 'any' };
     }
   }
   return { ...site, kind: 'house', hk, wood, need: K.need, forH: nx && nx.head, inYard, parentH: inYard ? parent.id : undefined, zone: inYard ? 'kin' : nx && nx.q ? nx.q.zone : 'any' };
@@ -7740,7 +7823,7 @@ function yardSpot(S, g, ph, hk) {
   const d = backDir(ph), K = HOUSE_KIND[hk], pd = (ph.footprint && ph.footprint.depth) || 10;
   const p = shiftPlace({ x: ph.x, y: ph.y, angle: ph.angle, frontage: ph.frontage }, d, pd / 2 + K.fp[1] / 2 + 4);
   p.entrance = { x: p.x - d.x * (K.fp[1] / 2 + 1), y: p.y - d.y * (K.fp[1] / 2 + 1) };
-  if (!plotOk(S, g, p, Math.max(6, K.fp[1] / 2)) || !landOk(S, g, p, K.fp[1] / 2)) return null;
+  if (!plotOk(S, g, p, Math.max(6, K.fp[1] / 2)) || !landOk(S, g, p, K.fp[1] / 2) || houseForestBlocked(S, g, p, hk)) return null;
   if (!fpClear(S, [fpRect(p.x, p.y, K.fp[0], K.fp[1], p.angle ?? 0, FP_GAP)], { skipYard: ph })) return null; // Ф4: in the parents' own yard, clear of their outbuildings
   p.prog = 0; return p;
 }
