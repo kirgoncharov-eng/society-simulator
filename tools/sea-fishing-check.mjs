@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 const SIM = createRequire(import.meta.url)('../dist/sim.cjs');
-const S = SIM.newWorld(76271, {});
-const gid = 81;
+const S = SIM.newWorld(12919, {});
+const gid = 69, day = 221; // m69: a pier and two boats with crews on the same day
 const voyages = d => [...new Map([...d.plans.values()].filter(p => p.sea?.village === gid)
   .map(p => [p.sea.boat, p.sea])).values()];
 const cell = p => Math.floor(p.y / 20) * 50 + Math.floor(p.x / 20);
-while (S.tick < 317) SIM.step(S);
+while (S.tick < day) SIM.step(S);
 
 const g = S._g.get(gid), view = SIM.seaFishingView(S, gid), saved = SIM.serialize(S);
 const pier = g.builds.find(b => b.id === view.launch.pier);
@@ -58,7 +58,7 @@ for (const v of trips) {
     assert.deepEqual(a, p.origin);
   }
   assert.ok(v.catch > 0);
-  assert.equal(forecast.end._g.get(gid).fishingBoats.find(b => b.id === v.boat).last.tick, 318);
+  assert.equal(forecast.end._g.get(gid).fishingBoats.find(b => b.id === v.boat).last.tick, day + 1);
 }
 const dayCatch = [...new Map([...forecast.plans.values()].filter(p => p.sea)
   .map(p => [p.sea.boat, p.sea])).values()].reduce((n, v) => n + (v.catch || 0), 0);
@@ -66,7 +66,7 @@ assert.ok(Math.abs((forecast.end.stats.seaCatch - S.stats.seaCatch) - dayCatch) 
 assert.equal(SIM.serialize(S), saved); // Looking ahead never pays the catch.
 const mid = Math.min(...trips.map(t => t.fishAt));
 SIM.advanceMinutes(S, mid);
-assert.equal(S.tick, 317);
+assert.equal(S.tick, day);
 assert.equal(S.stats.seaCatch, JSON.parse(saved).stats.seaCatch);
 const loaded = SIM.restore(SIM.serialize(S));
 assert.deepEqual(voyages(SIM.prepareDay(loaded)), trips);
