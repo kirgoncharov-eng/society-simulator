@@ -1,0 +1,2221 @@
+{
+  "model": "m70",
+  "date": "2026-12-07",
+  "islands": 24,
+  "years": 80,
+  "offset": 24,
+  "deaths": {
+    "war": 8.1,
+    "waterSea": 4,
+    "river": 0.8,
+    "sea": 3.2,
+    "hunger": 0.1,
+    "oldAgeSickness": 69.2
+  },
+  "minPop": 55,
+  "water": {
+    "river": {
+      "ford": 24,
+      "flood": 0,
+      "ice": 30,
+      "thinIce": 0,
+      "loaded": 38,
+      "atNight": 0,
+      "riverFish": 0,
+      "byActivity": {
+        "gather": 21,
+        "farm": 4,
+        "wood": 18,
+        "stone": 3,
+        "water": 4,
+        "caravan": 1,
+        "delivery": 1,
+        "fish": 1,
+        "burnCharcoal": 1
+      },
+      "unknown": 0
+    },
+    "sea": {
+      "seaVoyages": 2292844,
+      "lostBoats": 117,
+      "deaths": 215
+    }
+  },
+  "harvest": {
+    "villagerDays": 6784351,
+    "farmDays": 3315345,
+    "buildDays": 6309,
+    "ordinaryBuildDays": 0,
+    "farmShare": 48.9
+  },
+  "feedRites": 26.8,
+  "familyInStory": 100,
+  "daughterWeddings": 100,
+  "faithSchisms": 3.7,
+  "warsHostileFaith": 4.2,
+  "warsOpenFaith": 1.2,
+  "heroCults": 1.9,
+  "unbelievers": 26.4,
+  "priestRuleFanatic": 39,
+  "priestRuleWarm": 7.2,
+  "yardKinds": {
+    "hut": 2,
+    "house": 71.6,
+    "long": 22.1,
+    "hall": 4.3
+  },
+  "yardRebuilt": 29.9,
+  "yardInParent": 1.4,
+  "inns": 5,
+  "innGuests": 1619.5,
+  "baths": 13,
+  "things": 8.9,
+  "fairsHeld": 155.5,
+  "fairMarriages": 25.4,
+  "temples": 0,
+  "sketes": 0.3,
+  "monasteries": 0.3,
+  "chapels": 4.8,
+  "hostels": 3.2,
+  "vowed": 42,
+  "coppice": 101.5,
+  "coppiceFuel": 7827,
+  "orchards": 46.9,
+  "hedges": 68.3,
+  "fuelShortMonths": 4134,
+  "captives": 2.3,
+  "ransomed": 0.7,
+  "thralls": 1.3,
+  "smithOwn": 7.8,
+  "ironTrades": 489,
+  "saltTrades": 189.1,
+  "potTrades": 388.3,
+  "ironDeps": 5.5,
+  "overseasShips": 5.7,
+  "saltRoads": 0.3,
+  "towers": 5.8,
+  "hillforts": 0.8,
+  "castles": 0.6,
+  "castlesStormed": 0.1,
+  "roads": 39.8,
+  "roadsNamed": 17.1,
+  "robberies": 4.2,
+  "corvee": 22.2,
+  "mills": 2.1,
+  "millsLord": 1,
+  "taverns": 8.5,
+  "drunkards": 9.5,
+  "meadFeasts": 379,
+  "cutRights": 8.1,
+  "cleared": 27.6,
+  "slashBurn": 13,
+  "forestFires": 0.8,
+  "banCommon": 4.4,
+  "banLord": 6.8,
+  "poach": 42.6,
+  "leftForWood": 42.9,
+  "plans": {
+    "shore": 28.3,
+    "ring": 23.6,
+    "cluster": 22.6,
+    "street": 21.7,
+    "hamlets": 3.8
+  },
+  "planChanges": 5.8,
+  "kinDist": 59,
+  "blindDist": 92,
+  "herdOwners": 5.3,
+  "herdTop10": 94.9,
+  "cattleRaids": 4.8,
+  "herdLoans": 2.8,
+  "beerBrews": 846.8,
+  "brawls": 108.9,
+  "brawlKills": 3.6,
+  "brewhouses": 7.4,
+  "peoplesPerIsland": 2.7,
+  "endogamy": 70.5,
+  "endogamyChance": 58.8,
+  "mythsPerIsland": 52.8,
+  "mythVersions": 6.6,
+  "mythWithDiff": 100,
+  "placesPerIsland": 47.6,
+  "grudgeAfterBattle": 36.4,
+  "namedFor": 75.6,
+  "buildingDays": {
+    "well": {
+      "days": 8,
+      "count": 454
+    },
+    "granary": {
+      "days": 22,
+      "count": 360
+    },
+    "workshop": {
+      "days": 15,
+      "count": 289
+    },
+    "bridge": {
+      "days": 20,
+      "count": 65
+    }
+  },
+  "buildingLife": {
+    "secondWells": 143,
+    "publicRepairs": 3218,
+    "publicRuins": 605
+  },
+  "timedEvents": 90.6,
+  "busiestDay": 18.4,
+  "pregnancy": 270,
+  "houseDays": 58,
+  "campaignDays": 2,
+  "forest": {
+    "maturePct": [
+      26,
+      21.41,
+      12.44
+    ],
+    "stages": {
+      "0": {
+        "open": 22738,
+        "meadow": 0,
+        "stumps": 0,
+        "scrub": 0,
+        "young": 0,
+        "mature": 8160
+      },
+      "20": {
+        "open": 22627,
+        "meadow": 88,
+        "stumps": 95,
+        "scrub": 382,
+        "young": 90,
+        "mature": 7616
+      },
+      "40": {
+        "open": 22388,
+        "meadow": 141,
+        "stumps": 182,
+        "scrub": 1061,
+        "young": 369,
+        "mature": 6757
+      },
+      "80": {
+        "open": 21733,
+        "meadow": 205,
+        "stumps": 375,
+        "scrub": 3244,
+        "young": 1254,
+        "mature": 4087
+      }
+    },
+    "islands": [
+      {
+        "seed": 195056,
+        "stages": {
+          "0": {
+            "open": 1271,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 189
+          },
+          "20": {
+            "open": 1271,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 8,
+            "young": 3,
+            "mature": 178
+          },
+          "40": {
+            "open": 1263,
+            "meadow": 8,
+            "stumps": 1,
+            "scrub": 19,
+            "young": 4,
+            "mature": 165
+          },
+          "80": {
+            "open": 1251,
+            "meadow": 13,
+            "stumps": 4,
+            "scrub": 96,
+            "young": 39,
+            "mature": 57
+          }
+        }
+      },
+      {
+        "seed": 202975,
+        "stages": {
+          "0": {
+            "open": 879,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 0
+          },
+          "20": {
+            "open": 870,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 9,
+            "young": 0,
+            "mature": 0
+          },
+          "40": {
+            "open": 870,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 6,
+            "young": 3,
+            "mature": 0
+          },
+          "80": {
+            "open": 842,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 26,
+            "young": 11,
+            "mature": 0
+          }
+        }
+      },
+      {
+        "seed": 210894,
+        "stages": {
+          "0": {
+            "open": 1074,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 393
+          },
+          "20": {
+            "open": 1059,
+            "meadow": 0,
+            "stumps": 2,
+            "scrub": 23,
+            "young": 1,
+            "mature": 382
+          },
+          "40": {
+            "open": 1059,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 42,
+            "young": 13,
+            "mature": 353
+          },
+          "80": {
+            "open": 1064,
+            "meadow": 14,
+            "stumps": 7,
+            "scrub": 138,
+            "young": 38,
+            "mature": 206
+          }
+        }
+      },
+      {
+        "seed": 218813,
+        "stages": {
+          "0": {
+            "open": 1380,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 58
+          },
+          "20": {
+            "open": 1377,
+            "meadow": 3,
+            "stumps": 2,
+            "scrub": 7,
+            "young": 1,
+            "mature": 48
+          },
+          "40": {
+            "open": 1377,
+            "meadow": 0,
+            "stumps": 2,
+            "scrub": 23,
+            "young": 2,
+            "mature": 34
+          },
+          "80": {
+            "open": 1333,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 82,
+            "young": 17,
+            "mature": 6
+          }
+        }
+      },
+      {
+        "seed": 226732,
+        "stages": {
+          "0": {
+            "open": 980,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 456
+          },
+          "20": {
+            "open": 978,
+            "meadow": 0,
+            "stumps": 4,
+            "scrub": 4,
+            "young": 6,
+            "mature": 444
+          },
+          "40": {
+            "open": 964,
+            "meadow": 9,
+            "stumps": 14,
+            "scrub": 30,
+            "young": 7,
+            "mature": 412
+          },
+          "80": {
+            "open": 975,
+            "meadow": 0,
+            "stumps": 8,
+            "scrub": 101,
+            "young": 19,
+            "mature": 333
+          }
+        }
+      },
+      {
+        "seed": 234651,
+        "stages": {
+          "0": {
+            "open": 675,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 774
+          },
+          "20": {
+            "open": 663,
+            "meadow": 9,
+            "stumps": 1,
+            "scrub": 9,
+            "young": 2,
+            "mature": 765
+          },
+          "40": {
+            "open": 665,
+            "meadow": 0,
+            "stumps": 11,
+            "scrub": 33,
+            "young": 4,
+            "mature": 736
+          },
+          "80": {
+            "open": 646,
+            "meadow": 0,
+            "stumps": 53,
+            "scrub": 127,
+            "young": 56,
+            "mature": 567
+          }
+        }
+      },
+      {
+        "seed": 242570,
+        "stages": {
+          "0": {
+            "open": 865,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 571
+          },
+          "20": {
+            "open": 863,
+            "meadow": 3,
+            "stumps": 3,
+            "scrub": 16,
+            "young": 3,
+            "mature": 548
+          },
+          "40": {
+            "open": 821,
+            "meadow": 28,
+            "stumps": 21,
+            "scrub": 68,
+            "young": 11,
+            "mature": 487
+          },
+          "80": {
+            "open": 765,
+            "meadow": 63,
+            "stumps": 65,
+            "scrub": 188,
+            "young": 96,
+            "mature": 259
+          }
+        }
+      },
+      {
+        "seed": 250489,
+        "stages": {
+          "0": {
+            "open": 748,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 709
+          },
+          "20": {
+            "open": 752,
+            "meadow": 5,
+            "stumps": 9,
+            "scrub": 34,
+            "young": 3,
+            "mature": 654
+          },
+          "40": {
+            "open": 757,
+            "meadow": 0,
+            "stumps": 1,
+            "scrub": 79,
+            "young": 21,
+            "mature": 599
+          },
+          "80": {
+            "open": 738,
+            "meadow": 22,
+            "stumps": 18,
+            "scrub": 125,
+            "young": 90,
+            "mature": 464
+          }
+        }
+      },
+      {
+        "seed": 258408,
+        "stages": {
+          "0": {
+            "open": 1129,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 321
+          },
+          "20": {
+            "open": 1127,
+            "meadow": 3,
+            "stumps": 5,
+            "scrub": 28,
+            "young": 3,
+            "mature": 284
+          },
+          "40": {
+            "open": 1126,
+            "meadow": 0,
+            "stumps": 11,
+            "scrub": 101,
+            "young": 40,
+            "mature": 172
+          },
+          "80": {
+            "open": 1037,
+            "meadow": 11,
+            "stumps": 14,
+            "scrub": 287,
+            "young": 95,
+            "mature": 6
+          }
+        }
+      },
+      {
+        "seed": 266327,
+        "stages": {
+          "0": {
+            "open": 1384,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 48
+          },
+          "20": {
+            "open": 1367,
+            "meadow": 12,
+            "stumps": 2,
+            "scrub": 8,
+            "young": 0,
+            "mature": 43
+          },
+          "40": {
+            "open": 1352,
+            "meadow": 0,
+            "stumps": 1,
+            "scrub": 29,
+            "young": 17,
+            "mature": 33
+          },
+          "80": {
+            "open": 1302,
+            "meadow": 7,
+            "stumps": 2,
+            "scrub": 78,
+            "young": 32,
+            "mature": 11
+          }
+        }
+      },
+      {
+        "seed": 274246,
+        "stages": {
+          "0": {
+            "open": 404,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 448
+          },
+          "20": {
+            "open": 403,
+            "meadow": 11,
+            "stumps": 7,
+            "scrub": 16,
+            "young": 1,
+            "mature": 414
+          },
+          "40": {
+            "open": 414,
+            "meadow": 0,
+            "stumps": 8,
+            "scrub": 72,
+            "young": 11,
+            "mature": 347
+          },
+          "80": {
+            "open": 412,
+            "meadow": 0,
+            "stumps": 59,
+            "scrub": 180,
+            "young": 57,
+            "mature": 144
+          }
+        }
+      },
+      {
+        "seed": 282165,
+        "stages": {
+          "0": {
+            "open": 763,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 688
+          },
+          "20": {
+            "open": 755,
+            "meadow": 15,
+            "stumps": 7,
+            "scrub": 17,
+            "young": 9,
+            "mature": 648
+          },
+          "40": {
+            "open": 756,
+            "meadow": 5,
+            "stumps": 8,
+            "scrub": 41,
+            "young": 19,
+            "mature": 622
+          },
+          "80": {
+            "open": 768,
+            "meadow": 16,
+            "stumps": 42,
+            "scrub": 143,
+            "young": 76,
+            "mature": 406
+          }
+        }
+      },
+      {
+        "seed": 290084,
+        "stages": {
+          "0": {
+            "open": 762,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 112
+          },
+          "20": {
+            "open": 746,
+            "meadow": 0,
+            "stumps": 2,
+            "scrub": 26,
+            "young": 10,
+            "mature": 90
+          },
+          "40": {
+            "open": 714,
+            "meadow": 27,
+            "stumps": 4,
+            "scrub": 42,
+            "young": 11,
+            "mature": 76
+          },
+          "80": {
+            "open": 651,
+            "meadow": 1,
+            "stumps": 1,
+            "scrub": 203,
+            "young": 18,
+            "mature": 0
+          }
+        }
+      },
+      {
+        "seed": 298003,
+        "stages": {
+          "0": {
+            "open": 1104,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 333
+          },
+          "20": {
+            "open": 1105,
+            "meadow": 9,
+            "stumps": 10,
+            "scrub": 22,
+            "young": 10,
+            "mature": 281
+          },
+          "40": {
+            "open": 1098,
+            "meadow": 9,
+            "stumps": 49,
+            "scrub": 117,
+            "young": 38,
+            "mature": 126
+          },
+          "80": {
+            "open": 1111,
+            "meadow": 4,
+            "stumps": 0,
+            "scrub": 224,
+            "young": 97,
+            "mature": 1
+          }
+        }
+      },
+      {
+        "seed": 305922,
+        "stages": {
+          "0": {
+            "open": 1047,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 408
+          },
+          "20": {
+            "open": 1072,
+            "meadow": 0,
+            "stumps": 4,
+            "scrub": 12,
+            "young": 5,
+            "mature": 362
+          },
+          "40": {
+            "open": 1065,
+            "meadow": 8,
+            "stumps": 4,
+            "scrub": 17,
+            "young": 10,
+            "mature": 351
+          },
+          "80": {
+            "open": 1050,
+            "meadow": 1,
+            "stumps": 7,
+            "scrub": 77,
+            "young": 30,
+            "mature": 290
+          }
+        }
+      },
+      {
+        "seed": 313841,
+        "stages": {
+          "0": {
+            "open": 1356,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 96
+          },
+          "20": {
+            "open": 1356,
+            "meadow": 0,
+            "stumps": 1,
+            "scrub": 11,
+            "young": 0,
+            "mature": 84
+          },
+          "40": {
+            "open": 1329,
+            "meadow": 18,
+            "stumps": 6,
+            "scrub": 18,
+            "young": 14,
+            "mature": 67
+          },
+          "80": {
+            "open": 1284,
+            "meadow": 7,
+            "stumps": 3,
+            "scrub": 67,
+            "young": 51,
+            "mature": 40
+          }
+        }
+      },
+      {
+        "seed": 321760,
+        "stages": {
+          "0": {
+            "open": 1341,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 115
+          },
+          "20": {
+            "open": 1340,
+            "meadow": 0,
+            "stumps": 12,
+            "scrub": 14,
+            "young": 6,
+            "mature": 84
+          },
+          "40": {
+            "open": 1326,
+            "meadow": 6,
+            "stumps": 2,
+            "scrub": 40,
+            "young": 17,
+            "mature": 65
+          },
+          "80": {
+            "open": 1275,
+            "meadow": 29,
+            "stumps": 8,
+            "scrub": 84,
+            "young": 54,
+            "mature": 6
+          }
+        }
+      },
+      {
+        "seed": 329679,
+        "stages": {
+          "0": {
+            "open": 814,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 662
+          },
+          "20": {
+            "open": 801,
+            "meadow": 13,
+            "stumps": 0,
+            "scrub": 11,
+            "young": 3,
+            "mature": 648
+          },
+          "40": {
+            "open": 800,
+            "meadow": 0,
+            "stumps": 4,
+            "scrub": 28,
+            "young": 16,
+            "mature": 628
+          },
+          "80": {
+            "open": 724,
+            "meadow": 4,
+            "stumps": 25,
+            "scrub": 157,
+            "young": 75,
+            "mature": 491
+          }
+        }
+      },
+      {
+        "seed": 337598,
+        "stages": {
+          "0": {
+            "open": 655,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 204
+          },
+          "20": {
+            "open": 641,
+            "meadow": 0,
+            "stumps": 8,
+            "scrub": 31,
+            "young": 0,
+            "mature": 179
+          },
+          "40": {
+            "open": 629,
+            "meadow": 3,
+            "stumps": 4,
+            "scrub": 51,
+            "young": 8,
+            "mature": 164
+          },
+          "80": {
+            "open": 611,
+            "meadow": 0,
+            "stumps": 16,
+            "scrub": 77,
+            "young": 39,
+            "mature": 116
+          }
+        }
+      },
+      {
+        "seed": 345517,
+        "stages": {
+          "0": {
+            "open": 790,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 683
+          },
+          "20": {
+            "open": 792,
+            "meadow": 0,
+            "stumps": 4,
+            "scrub": 17,
+            "young": 2,
+            "mature": 658
+          },
+          "40": {
+            "open": 781,
+            "meadow": 6,
+            "stumps": 7,
+            "scrub": 35,
+            "young": 16,
+            "mature": 628
+          },
+          "80": {
+            "open": 744,
+            "meadow": 0,
+            "stumps": 23,
+            "scrub": 163,
+            "young": 50,
+            "mature": 493
+          }
+        }
+      },
+      {
+        "seed": 353436,
+        "stages": {
+          "0": {
+            "open": 581,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 444
+          },
+          "20": {
+            "open": 577,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 17,
+            "young": 7,
+            "mature": 424
+          },
+          "40": {
+            "open": 568,
+            "meadow": 7,
+            "stumps": 9,
+            "scrub": 33,
+            "young": 15,
+            "mature": 393
+          },
+          "80": {
+            "open": 578,
+            "meadow": 2,
+            "stumps": 13,
+            "scrub": 215,
+            "young": 32,
+            "mature": 185
+          }
+        }
+      },
+      {
+        "seed": 361355,
+        "stages": {
+          "0": {
+            "open": 1301,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 163
+          },
+          "20": {
+            "open": 1286,
+            "meadow": 0,
+            "stumps": 9,
+            "scrub": 25,
+            "young": 8,
+            "mature": 136
+          },
+          "40": {
+            "open": 1253,
+            "meadow": 3,
+            "stumps": 4,
+            "scrub": 76,
+            "young": 39,
+            "mature": 89
+          },
+          "80": {
+            "open": 1217,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 179,
+            "young": 65,
+            "mature": 3
+          }
+        }
+      },
+      {
+        "seed": 369274,
+        "stages": {
+          "0": {
+            "open": 834,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 30
+          },
+          "20": {
+            "open": 825,
+            "meadow": 5,
+            "stumps": 2,
+            "scrub": 15,
+            "young": 0,
+            "mature": 17
+          },
+          "40": {
+            "open": 814,
+            "meadow": 0,
+            "stumps": 2,
+            "scrub": 28,
+            "young": 13,
+            "mature": 7
+          },
+          "80": {
+            "open": 783,
+            "meadow": 1,
+            "stumps": 0,
+            "scrub": 60,
+            "young": 20,
+            "mature": 0
+          }
+        }
+      },
+      {
+        "seed": 377193,
+        "stages": {
+          "0": {
+            "open": 601,
+            "meadow": 0,
+            "stumps": 0,
+            "scrub": 0,
+            "young": 0,
+            "mature": 255
+          },
+          "20": {
+            "open": 601,
+            "meadow": 0,
+            "stumps": 1,
+            "scrub": 2,
+            "young": 7,
+            "mature": 245
+          },
+          "40": {
+            "open": 587,
+            "meadow": 4,
+            "stumps": 9,
+            "scrub": 33,
+            "young": 20,
+            "mature": 203
+          },
+          "80": {
+            "open": 572,
+            "meadow": 10,
+            "stumps": 7,
+            "scrub": 167,
+            "young": 97,
+            "mature": 3
+          }
+        }
+      }
+    ],
+    "distanceKm": 1.87,
+    "fuelShortVillageMonths": 99222,
+    "cutCells": 3671,
+    "fuelHarvestPct": 76.7,
+    "wattleHomes": 192,
+    "timberGone": [
+      [
+        290084,
+        68
+      ],
+      [
+        298003,
+        53
+      ],
+      [
+        369274,
+        43
+      ]
+    ]
+  },
+  "crafts": {
+    "buildMean": {
+      "kiln": 13.7,
+      "charcoal": 11.3,
+      "bloomery": 11,
+      "smithy": 10.6,
+      "saltern": 10.1
+    },
+    "ironTotal": 9054,
+    "saltTotal": 51838,
+    "ironProduction": 21,
+    "ironIslands": 21,
+    "saltProduction": 22,
+    "saltIslands": 22,
+    "villagesWithIronTools": 185,
+    "villages": 212,
+    "forest": {
+      "iron": [
+        18.08,
+        8.36
+      ],
+      "other": [
+        12.79,
+        6.22
+      ]
+    },
+    "charcoalFelled": 0,
+    "charcoalWood": 45545.5,
+    "winterFoodSaved": 23616.4,
+    "extinctIslands": 0,
+    "islands": [
+      {
+        "seed": 195056,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 6,
+        "built": {
+          "kiln": 9,
+          "charcoal": 8,
+          "bloomery": 8,
+          "smithy": 8,
+          "saltern": 7
+        },
+        "standing": {
+          "kiln": 7,
+          "charcoal": 6,
+          "bloomery": 6,
+          "smithy": 6,
+          "saltern": 5
+        },
+        "iron": 390,
+        "salt": 1690,
+        "ironTools": 588,
+        "pots": 1368,
+        "charcoalFelled": 0,
+        "charcoalWood": 1940.8579245355302,
+        "winterFoodSaved": 763.9,
+        "villages": 9,
+        "villagesWithIronTools": 8,
+        "forest": {
+          "iron": {
+            "cells": 852,
+            "before": 10140,
+            "after": 3895.2608358822577
+          },
+          "other": {
+            "cells": 422,
+            "before": 0,
+            "after": 0
+          }
+        }
+      },
+      {
+        "seed": 202975,
+        "extinctionDays": 0,
+        "oreDeposits": 0,
+        "saltSources": 33,
+        "exhausted": 0,
+        "built": {
+          "kiln": 10,
+          "charcoal": 0,
+          "bloomery": 0,
+          "smithy": 0,
+          "saltern": 10
+        },
+        "standing": {
+          "kiln": 4,
+          "charcoal": 0,
+          "bloomery": 0,
+          "smithy": 0,
+          "saltern": 3
+        },
+        "iron": 0,
+        "salt": 474,
+        "ironTools": 0,
+        "pots": 444,
+        "charcoalFelled": 0,
+        "charcoalWood": 0,
+        "winterFoodSaved": 244.8,
+        "villages": 4,
+        "villagesWithIronTools": 3,
+        "forest": {
+          "iron": {
+            "cells": 0,
+            "before": 0,
+            "after": 0
+          },
+          "other": {
+            "cells": 542,
+            "before": 0,
+            "after": 276.47872002499975
+          }
+        }
+      },
+      {
+        "seed": 210894,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 1,
+        "built": {
+          "kiln": 13,
+          "charcoal": 12,
+          "bloomery": 11,
+          "smithy": 11,
+          "saltern": 11
+        },
+        "standing": {
+          "kiln": 6,
+          "charcoal": 6,
+          "bloomery": 5,
+          "smithy": 5,
+          "saltern": 6
+        },
+        "iron": 356,
+        "salt": 4134,
+        "ironTools": 522,
+        "pots": 1272,
+        "charcoalFelled": 0,
+        "charcoalWood": 1839.6317178721208,
+        "winterFoodSaved": 1827.2,
+        "villages": 8,
+        "villagesWithIronTools": 8,
+        "forest": {
+          "iron": {
+            "cells": 618,
+            "before": 7740,
+            "after": 3234.2349167738753
+          },
+          "other": {
+            "cells": 417,
+            "before": 7620,
+            "after": 588.2109050243765
+          }
+        }
+      },
+      {
+        "seed": 218813,
+        "extinctionDays": 0,
+        "oreDeposits": 10,
+        "saltSources": 32,
+        "exhausted": 0,
+        "built": {
+          "kiln": 10,
+          "charcoal": 8,
+          "bloomery": 8,
+          "smithy": 7,
+          "saltern": 12
+        },
+        "standing": {
+          "kiln": 7,
+          "charcoal": 5,
+          "bloomery": 5,
+          "smithy": 5,
+          "saltern": 8
+        },
+        "iron": 200,
+        "salt": 678,
+        "ironTools": 328,
+        "pots": 500,
+        "charcoalFelled": 0,
+        "charcoalWood": 1031.451059072321,
+        "winterFoodSaved": 322.6,
+        "villages": 8,
+        "villagesWithIronTools": 6,
+        "forest": {
+          "iron": {
+            "cells": 507,
+            "before": 720,
+            "after": 595.8811529783437
+          },
+          "other": {
+            "cells": 355,
+            "before": 180,
+            "after": 125.43424207091765
+          }
+        }
+      },
+      {
+        "seed": 226732,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 1,
+        "built": {
+          "kiln": 12,
+          "charcoal": 12,
+          "bloomery": 11,
+          "smithy": 11,
+          "saltern": 7
+        },
+        "standing": {
+          "kiln": 8,
+          "charcoal": 8,
+          "bloomery": 8,
+          "smithy": 8,
+          "saltern": 3
+        },
+        "iron": 466,
+        "salt": 3388,
+        "ironTools": 588,
+        "pots": 1512,
+        "charcoalFelled": 0,
+        "charcoalWood": 2355.982957250662,
+        "winterFoodSaved": 1316.2,
+        "villages": 8,
+        "villagesWithIronTools": 8,
+        "forest": {
+          "iron": {
+            "cells": 1081,
+            "before": 23340,
+            "after": 17624.031601254217
+          },
+          "other": {
+            "cells": 0,
+            "before": 0,
+            "after": 0
+          }
+        }
+      },
+      {
+        "seed": 234651,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 3,
+        "built": {
+          "kiln": 15,
+          "charcoal": 13,
+          "bloomery": 13,
+          "smithy": 13,
+          "saltern": 14
+        },
+        "standing": {
+          "kiln": 6,
+          "charcoal": 5,
+          "bloomery": 5,
+          "smithy": 5,
+          "saltern": 5
+        },
+        "iron": 504,
+        "salt": 5334,
+        "ironTools": 698,
+        "pots": 1288,
+        "charcoalFelled": 0,
+        "charcoalWood": 2493.3218725470274,
+        "winterFoodSaved": 2107.1,
+        "villages": 6,
+        "villagesWithIronTools": 5,
+        "forest": {
+          "iron": {
+            "cells": 577,
+            "before": 21480,
+            "after": 12510.874304702842
+          },
+          "other": {
+            "cells": 138,
+            "before": 180,
+            "after": 226.42230499999985
+          }
+        }
+      },
+      {
+        "seed": 242570,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 5,
+        "built": {
+          "kiln": 21,
+          "charcoal": 21,
+          "bloomery": 21,
+          "smithy": 21,
+          "saltern": 16
+        },
+        "standing": {
+          "kiln": 10,
+          "charcoal": 11,
+          "bloomery": 11,
+          "smithy": 11,
+          "saltern": 7
+        },
+        "iron": 702,
+        "salt": 5760,
+        "ironTools": 982,
+        "pots": 2088,
+        "charcoalFelled": 0,
+        "charcoalWood": 3633.1000821483794,
+        "winterFoodSaved": 2620.4,
+        "villages": 11,
+        "villagesWithIronTools": 11,
+        "forest": {
+          "iron": {
+            "cells": 1267,
+            "before": 32040,
+            "after": 12540.224234215228
+          },
+          "other": {
+            "cells": 134,
+            "before": 4980,
+            "after": 3218.3173832000007
+          }
+        }
+      },
+      {
+        "seed": 250489,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 0,
+        "exhausted": 3,
+        "built": {
+          "kiln": 15,
+          "charcoal": 14,
+          "bloomery": 14,
+          "smithy": 14,
+          "saltern": 0
+        },
+        "standing": {
+          "kiln": 7,
+          "charcoal": 7,
+          "bloomery": 7,
+          "smithy": 7,
+          "saltern": 0
+        },
+        "iron": 634,
+        "salt": 0,
+        "ironTools": 910,
+        "pots": 1512,
+        "charcoalFelled": 0,
+        "charcoalWood": 3194.6092024063373,
+        "winterFoodSaved": 0,
+        "villages": 8,
+        "villagesWithIronTools": 8,
+        "forest": {
+          "iron": {
+            "cells": 983,
+            "before": 31320,
+            "after": 18379.046857169335
+          },
+          "other": {
+            "cells": 153,
+            "before": 3600,
+            "after": 1781.6067063128255
+          }
+        }
+      },
+      {
+        "seed": 258408,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 7,
+        "built": {
+          "kiln": 17,
+          "charcoal": 16,
+          "bloomery": 16,
+          "smithy": 14,
+          "saltern": 9
+        },
+        "standing": {
+          "kiln": 7,
+          "charcoal": 8,
+          "bloomery": 8,
+          "smithy": 7,
+          "saltern": 2
+        },
+        "iron": 758,
+        "salt": 1480,
+        "ironTools": 1032,
+        "pots": 1856,
+        "charcoalFelled": 0,
+        "charcoalWood": 3655.632175683972,
+        "winterFoodSaved": 931.4,
+        "villages": 11,
+        "villagesWithIronTools": 9,
+        "forest": {
+          "iron": {
+            "cells": 937,
+            "before": 12240,
+            "after": 2360.474520280402
+          },
+          "other": {
+            "cells": 467,
+            "before": 11580,
+            "after": 1823.9372842073892
+          }
+        }
+      },
+      {
+        "seed": 266327,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 1,
+        "built": {
+          "kiln": 16,
+          "charcoal": 13,
+          "bloomery": 13,
+          "smithy": 13,
+          "saltern": 8
+        },
+        "standing": {
+          "kiln": 10,
+          "charcoal": 9,
+          "bloomery": 9,
+          "smithy": 9,
+          "saltern": 5
+        },
+        "iron": 238,
+        "salt": 848,
+        "ironTools": 384,
+        "pots": 864,
+        "charcoalFelled": 0,
+        "charcoalWood": 1188.9872683358763,
+        "winterFoodSaved": 612.4,
+        "villages": 10,
+        "villagesWithIronTools": 10,
+        "forest": {
+          "iron": {
+            "cells": 916,
+            "before": 2460,
+            "after": 1245.2190473145156
+          },
+          "other": {
+            "cells": 393,
+            "before": 0,
+            "after": 150.18066000006462
+          }
+        }
+      },
+      {
+        "seed": 274246,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 31,
+        "exhausted": 3,
+        "built": {
+          "kiln": 14,
+          "charcoal": 14,
+          "bloomery": 14,
+          "smithy": 13,
+          "saltern": 11
+        },
+        "standing": {
+          "kiln": 9,
+          "charcoal": 9,
+          "bloomery": 9,
+          "smithy": 8,
+          "saltern": 7
+        },
+        "iron": 504,
+        "salt": 3088,
+        "ironTools": 674,
+        "pots": 1380,
+        "charcoalFelled": 0,
+        "charcoalWood": 2543.821442934433,
+        "winterFoodSaved": 1250.2,
+        "villages": 9,
+        "villagesWithIronTools": 9,
+        "forest": {
+          "iron": {
+            "cells": 1145,
+            "before": 39840,
+            "after": 11261.920459032282
+          },
+          "other": {
+            "cells": 0,
+            "before": 0,
+            "after": 0
+          }
+        }
+      },
+      {
+        "seed": 282165,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 0,
+        "exhausted": 2,
+        "built": {
+          "kiln": 14,
+          "charcoal": 16,
+          "bloomery": 16,
+          "smithy": 16,
+          "saltern": 0
+        },
+        "standing": {
+          "kiln": 9,
+          "charcoal": 11,
+          "bloomery": 11,
+          "smithy": 11,
+          "saltern": 0
+        },
+        "iron": 476,
+        "salt": 0,
+        "ironTools": 674,
+        "pots": 1500,
+        "charcoalFelled": 0,
+        "charcoalWood": 2523.0227145833546,
+        "winterFoodSaved": 0,
+        "villages": 14,
+        "villagesWithIronTools": 14,
+        "forest": {
+          "iron": {
+            "cells": 1227,
+            "before": 32940,
+            "after": 18090.406224379934
+          },
+          "other": {
+            "cells": 534,
+            "before": 14820,
+            "after": 12479.662819808971
+          }
+        }
+      },
+      {
+        "seed": 290084,
+        "extinctionDays": 0,
+        "oreDeposits": 11,
+        "saltSources": 33,
+        "exhausted": 1,
+        "built": {
+          "kiln": 14,
+          "charcoal": 12,
+          "bloomery": 12,
+          "smithy": 12,
+          "saltern": 15
+        },
+        "standing": {
+          "kiln": 6,
+          "charcoal": 6,
+          "bloomery": 6,
+          "smithy": 6,
+          "saltern": 7
+        },
+        "iron": 404,
+        "salt": 1028,
+        "ironTools": 680,
+        "pots": 716,
+        "charcoalFelled": 0,
+        "charcoalWood": 2018.7297773262233,
+        "winterFoodSaved": 409.9,
+        "villages": 12,
+        "villagesWithIronTools": 7,
+        "forest": {
+          "iron": {
+            "cells": 646,
+            "before": 480,
+            "after": 281.1880499999996
+          },
+          "other": {
+            "cells": 715,
+            "before": 9480,
+            "after": 404.84440001599967
+          }
+        }
+      },
+      {
+        "seed": 298003,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 33,
+        "exhausted": 3,
+        "built": {
+          "kiln": 11,
+          "charcoal": 11,
+          "bloomery": 11,
+          "smithy": 10,
+          "saltern": 8
+        },
+        "standing": {
+          "kiln": 7,
+          "charcoal": 7,
+          "bloomery": 7,
+          "smithy": 6,
+          "saltern": 4
+        },
+        "iron": 458,
+        "salt": 1852,
+        "ironTools": 730,
+        "pots": 1164,
+        "charcoalFelled": 0,
+        "charcoalWood": 2334.1678781634573,
+        "winterFoodSaved": 1227.4,
+        "villages": 9,
+        "villagesWithIronTools": 6,
+        "forest": {
+          "iron": {
+            "cells": 831,
+            "before": 13920,
+            "after": 2144.6419012684028
+          },
+          "other": {
+            "cells": 166,
+            "before": 1860,
+            "after": 302.66199999999975
+          }
+        }
+      },
+      {
+        "seed": 305922,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 0,
+        "built": {
+          "kiln": 14,
+          "charcoal": 13,
+          "bloomery": 12,
+          "smithy": 12,
+          "saltern": 13
+        },
+        "standing": {
+          "kiln": 6,
+          "charcoal": 6,
+          "bloomery": 6,
+          "smithy": 6,
+          "saltern": 6
+        },
+        "iron": 412,
+        "salt": 5208,
+        "ironTools": 514,
+        "pots": 1264,
+        "charcoalFelled": 0,
+        "charcoalWood": 2036.692306793258,
+        "winterFoodSaved": 2122.6,
+        "villages": 6,
+        "villagesWithIronTools": 6,
+        "forest": {
+          "iron": {
+            "cells": 761,
+            "before": 16080,
+            "after": 10443.516478405556
+          },
+          "other": {
+            "cells": 0,
+            "before": 0,
+            "after": 0
+          }
+        }
+      },
+      {
+        "seed": 313841,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 33,
+        "exhausted": 3,
+        "built": {
+          "kiln": 15,
+          "charcoal": 12,
+          "bloomery": 12,
+          "smithy": 12,
+          "saltern": 10
+        },
+        "standing": {
+          "kiln": 8,
+          "charcoal": 8,
+          "bloomery": 8,
+          "smithy": 8,
+          "saltern": 4
+        },
+        "iron": 362,
+        "salt": 1146,
+        "ironTools": 496,
+        "pots": 1140,
+        "charcoalFelled": 0,
+        "charcoalWood": 1790.2537829881267,
+        "winterFoodSaved": 448.6,
+        "villages": 9,
+        "villagesWithIronTools": 9,
+        "forest": {
+          "iron": {
+            "cells": 1107,
+            "before": 5940,
+            "after": 3405.8501700055676
+          },
+          "other": {
+            "cells": 154,
+            "before": 0,
+            "after": 67.47699999999996
+          }
+        }
+      },
+      {
+        "seed": 321760,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 1,
+        "built": {
+          "kiln": 17,
+          "charcoal": 16,
+          "bloomery": 16,
+          "smithy": 16,
+          "saltern": 12
+        },
+        "standing": {
+          "kiln": 10,
+          "charcoal": 9,
+          "bloomery": 9,
+          "smithy": 9,
+          "saltern": 7
+        },
+        "iron": 348,
+        "salt": 1954,
+        "ironTools": 552,
+        "pots": 1140,
+        "charcoalFelled": 0,
+        "charcoalWood": 1748.9294107746964,
+        "winterFoodSaved": 822.2,
+        "villages": 11,
+        "villagesWithIronTools": 11,
+        "forest": {
+          "iron": {
+            "cells": 1065,
+            "before": 8700,
+            "after": 2140.732303095621
+          },
+          "other": {
+            "cells": 419,
+            "before": 480,
+            "after": 402.8847015000099
+          }
+        }
+      },
+      {
+        "seed": 329679,
+        "extinctionDays": 0,
+        "oreDeposits": 0,
+        "saltSources": 33,
+        "exhausted": 3,
+        "built": {
+          "kiln": 15,
+          "charcoal": 0,
+          "bloomery": 0,
+          "smithy": 0,
+          "saltern": 11
+        },
+        "standing": {
+          "kiln": 7,
+          "charcoal": 0,
+          "bloomery": 0,
+          "smithy": 0,
+          "saltern": 5
+        },
+        "iron": 0,
+        "salt": 2578,
+        "ironTools": 0,
+        "pots": 1524,
+        "charcoalFelled": 0,
+        "charcoalWood": 0,
+        "winterFoodSaved": 1456.9,
+        "villages": 11,
+        "villagesWithIronTools": 6,
+        "forest": {
+          "iron": {
+            "cells": 0,
+            "before": 0,
+            "after": 0
+          },
+          "other": {
+            "cells": 1394,
+            "before": 35880,
+            "after": 24649.93542627682
+          }
+        }
+      },
+      {
+        "seed": 337598,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 30,
+        "exhausted": 0,
+        "built": {
+          "kiln": 14,
+          "charcoal": 13,
+          "bloomery": 12,
+          "smithy": 10,
+          "saltern": 14
+        },
+        "standing": {
+          "kiln": 4,
+          "charcoal": 4,
+          "bloomery": 4,
+          "smithy": 4,
+          "saltern": 4
+        },
+        "iron": 326,
+        "salt": 2610,
+        "ironTools": 466,
+        "pots": 812,
+        "charcoalFelled": 0,
+        "charcoalWood": 1642.4042005058432,
+        "winterFoodSaved": 964,
+        "villages": 5,
+        "villagesWithIronTools": 5,
+        "forest": {
+          "iron": {
+            "cells": 530,
+            "before": 7140,
+            "after": 4437.029106458552
+          },
+          "other": {
+            "cells": 106,
+            "before": 1260,
+            "after": 584.4786742155941
+          }
+        }
+      },
+      {
+        "seed": 345517,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 0,
+        "built": {
+          "kiln": 11,
+          "charcoal": 11,
+          "bloomery": 11,
+          "smithy": 11,
+          "saltern": 11
+        },
+        "standing": {
+          "kiln": 5,
+          "charcoal": 6,
+          "bloomery": 6,
+          "smithy": 6,
+          "saltern": 5
+        },
+        "iron": 346,
+        "salt": 3606,
+        "ironTools": 428,
+        "pots": 876,
+        "charcoalFelled": 0,
+        "charcoalWood": 1739.3662130436187,
+        "winterFoodSaved": 1723.8,
+        "villages": 7,
+        "villagesWithIronTools": 6,
+        "forest": {
+          "iron": {
+            "cells": 815,
+            "before": 23880,
+            "after": 15577.096941684891
+          },
+          "other": {
+            "cells": 91,
+            "before": 2220,
+            "after": 2140.9177676285663
+          }
+        }
+      },
+      {
+        "seed": 353436,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 5,
+        "built": {
+          "kiln": 12,
+          "charcoal": 12,
+          "bloomery": 12,
+          "smithy": 12,
+          "saltern": 11
+        },
+        "standing": {
+          "kiln": 7,
+          "charcoal": 7,
+          "bloomery": 7,
+          "smithy": 7,
+          "saltern": 5
+        },
+        "iron": 426,
+        "salt": 2086,
+        "ironTools": 542,
+        "pots": 1376,
+        "charcoalFelled": 0,
+        "charcoalWood": 2107.050872902397,
+        "winterFoodSaved": 782.9,
+        "villages": 7,
+        "villagesWithIronTools": 7,
+        "forest": {
+          "iron": {
+            "cells": 929,
+            "before": 24180,
+            "after": 9901.321800245823
+          },
+          "other": {
+            "cells": 0,
+            "before": 0,
+            "after": 0
+          }
+        }
+      },
+      {
+        "seed": 361355,
+        "extinctionDays": 0,
+        "oreDeposits": 12,
+        "saltSources": 32,
+        "exhausted": 2,
+        "built": {
+          "kiln": 16,
+          "charcoal": 16,
+          "bloomery": 14,
+          "smithy": 13,
+          "saltern": 12
+        },
+        "standing": {
+          "kiln": 10,
+          "charcoal": 9,
+          "bloomery": 9,
+          "smithy": 8,
+          "saltern": 6
+        },
+        "iron": 436,
+        "salt": 784,
+        "ironTools": 724,
+        "pots": 852,
+        "charcoalFelled": 0,
+        "charcoalWood": 2214.053243125435,
+        "winterFoodSaved": 601.5,
+        "villages": 11,
+        "villagesWithIronTools": 10,
+        "forest": {
+          "iron": {
+            "cells": 1154,
+            "before": 7440,
+            "after": 1714.4418914967778
+          },
+          "other": {
+            "cells": 226,
+            "before": 2160,
+            "after": 402.2030000003861
+          }
+        }
+      },
+      {
+        "seed": 369274,
+        "extinctionDays": 0,
+        "oreDeposits": 0,
+        "saltSources": 32,
+        "exhausted": 0,
+        "built": {
+          "kiln": 14,
+          "charcoal": 0,
+          "bloomery": 0,
+          "smithy": 0,
+          "saltern": 12
+        },
+        "standing": {
+          "kiln": 7,
+          "charcoal": 0,
+          "bloomery": 0,
+          "smithy": 0,
+          "saltern": 6
+        },
+        "iron": 0,
+        "salt": 756,
+        "ironTools": 0,
+        "pots": 528,
+        "charcoalFelled": 0,
+        "charcoalWood": 0,
+        "winterFoodSaved": 381.2,
+        "villages": 9,
+        "villagesWithIronTools": 6,
+        "forest": {
+          "iron": {
+            "cells": 0,
+            "before": 0,
+            "after": 0
+          },
+          "other": {
+            "cells": 1007,
+            "before": 1740,
+            "after": 786.1852122128292
+          }
+        }
+      },
+      {
+        "seed": 377193,
+        "extinctionDays": 0,
+        "oreDeposits": 8,
+        "saltSources": 32,
+        "exhausted": 2,
+        "built": {
+          "kiln": 9,
+          "charcoal": 7,
+          "bloomery": 7,
+          "smithy": 6,
+          "saltern": 8
+        },
+        "standing": {
+          "kiln": 4,
+          "charcoal": 4,
+          "bloomery": 4,
+          "smithy": 4,
+          "saltern": 4
+        },
+        "iron": 308,
+        "salt": 1356,
+        "ironTools": 410,
+        "pots": 740,
+        "charcoalFelled": 0,
+        "charcoalWood": 1513.4796563631503,
+        "winterFoodSaved": 679.2,
+        "villages": 9,
+        "villagesWithIronTools": 7,
+        "forest": {
+          "iron": {
+            "cells": 458,
+            "before": 10680,
+            "after": 2079.056066053174
+          },
+          "other": {
+            "cells": 461,
+            "before": 8040,
+            "after": 1173.443380059999
+          }
+        }
+      }
+    ]
+  },
+  "livestock": {
+    "standing": {
+      "goat": 2920.1,
+      "sheep": 569.2,
+      "cow": 11.6,
+      "pig": 1824
+    },
+    "villages": {
+      "goat": 146,
+      "sheep": 42,
+      "cow": 4,
+      "pig": 35
+    },
+    "made": {
+      "mown": 305195.4,
+      "hay": 241018,
+      "fed": 153665.3,
+      "spoiled": 82317.5,
+      "milk": 91062.8,
+      "wool": 22268.6,
+      "meat": 449725.7,
+      "cull": 57703.9,
+      "cullEvents": 1817,
+      "winter": 4483.2,
+      "winterEvents": 1194,
+      "haybarn": 207,
+      "shepherdHut": 205
+    },
+    "arrivals": {
+      "sheep": 237,
+      "cow": 72,
+      "pig": 132
+    },
+    "offspring": {
+      "goat": 19585,
+      "sheep": 8931.3,
+      "cow": 443.4,
+      "pig": 55499.3
+    }
+  },
+  "childMortality": 0.4,
+  "medianVillage": 20,
+  "housesPerFamily": 1.01,
+  "bondsPerAdult": 2.8,
+  "arcsOver40": 41.9,
+  "dramaRepeats": 38,
+  "hereditary": 60.6,
+  "assembly": 15.2,
+  "overlord": 21.9,
+  "lawsAuthor": 84.4,
+  "lawsOpponent": 77.4,
+  "lawsCause": 86.7,
+  "politicalOver30": 35,
+  "dependants": 26.3,
+  "characterChanged": 28.7,
+  "driftPer40": 0.15,
+  "workNear": 8.2,
+  "workFar": 6.1
+}
