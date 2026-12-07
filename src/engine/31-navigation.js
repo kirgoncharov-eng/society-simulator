@@ -330,11 +330,9 @@ function nearestForest(S, p, g, fuel = false) {
     search = { x: p.x, y: p.y, cells };
     forestSearches.set(p, search);
   }
-  const wood = S.wood, forest = S.forest, occupied = S.occ;
   for (const c of search.cells) {
-    const stage = forest[c];
-    if (wood[c] <= 0.25 || (fuel ? stage < FOREST.scrub : stage !== FOREST.mature)) continue;
-    if (occupied[c] || !usable(S, c, g) || forestClosed(S, c, g) ||
+    if (forestAvailable(S, c, fuel) <= 0.25) continue;
+    if (S.occ[c] || !usable(S, c, g) || forestClosed(S, c, g) ||
         (g && !reach(S, p.x, p.y, searchCellX[c], searchCellY[c]))) continue;
     return c;
   }
