@@ -133,16 +133,32 @@ function buildLivestock3D(kit, W0, season, P, lod = 2) {
   }
 }
 
-/* ---------- 3. 3D Clustered Herds (reuses V3.goat with instanceColor, +0 draw calls) ---------- */
+/* ---------- 3. 3D Living Herds (distinct cow.glb, sheep.glb, livestock.glb + natural grazing, strolling & resting!) ---------- */
+function animalWanderU(tSec, period, offset) {
+  // Smooth monotonic time parameter: advances gently during stroll [0..0.44], pauses smoothly during graze/rest [0.44..1.0]
+  const cyc = tSec / period + offset;
+  const n = Math.floor(cyc), f = cyc - n;
+  const moveFrac = 0.44;
+  if (f >= moveFrac) return n + 1;
+  const u = f / moveFrac;
+  return n + u * u * (3 - 2 * u);
+}
+
 function updateHerds3D(W0, now, season) {
   if (!V3.goat) return;
-  let gi = 0;
   const T = THREE;
-  const colCow = new T.Color(C.dark ? 0x7c5132 : 0x8d5d3a);
-  const colSheep = new T.Color(C.dark ? 0xe4e0d2 : 0xf6f3ea);
+  const winter = season === 0, autumn = season === 3;
+  const nightRest = typeof dayWatch !== 'undefined' && dayWatch && typeof dailyNight !== 'undefined' && dailyNight > 0.35;
+  const tSec = reduce ? 14.5 : now * 0.001;
+
+  const colCow = [new T.Color(0xf6eee4), new T.Color(0xdcc2a8), new T.Color(0xc4a288), new T.Color(0xe8d8c4)];
+  const colSheep = [new T.Color(0xfbf8f0), new T.Color(0xefe9dc), new T.Color(0xe2dad0), new T.Color(0xf4efe2)];
   const colPig = new T.Color(C.dark ? 0xc28a74 : 0xd99e86);
   const colGoat = new T.Color(C.dark ? 0xc8c0ae : 0xded7c6);
-  const winter = season === 0, autumn = season === 3;
+
+  const hasCow = !!V3.cow, hasSheep = !!V3.sheep;
+  const glbAnim = typeof GLB3D !== 'undefined' && !!GLB3D.livestock?.animal;
+  let ci = 0, si = 0, gi = 0;
 
   for (const g of W0.groups) {
     if (!g.home) continue;
@@ -150,35 +166,98 @@ function updateHerds3D(W0, now, season) {
     const animals = lv ? lv.animals : { goat: g.goats || 0, sheep: 0, cow: 0, pig: 0 };
     const pasture = lv ? lv.pasture : g.pasture;
     const pigRange = lv ? lv.pigRange : g.pigRange;
+    const huddle = winter || nightRest;
 
     const specs = [
-      { kind: 'cow', n: animals.cow || 0, col: colCow, sx: 1.48, sy: 1.38, sz: 1.55, cap: 8, at: winter ? g.home : pasture, ox: -8, oz: -5 },
-      { kind: 'sheep', n: animals.sheep || 0, col: colSheep, sx: 0.95, sy: 0.92, sz: 1.0, cap: 10, at: winter ? g.home : pasture, ox: 8, oz: -4 },
-      { kind: 'goat', n: animals.goat || 0, col: colGoat, sx: 0.9, sy: 0.92, sz: 0.9, cap: 10, at: winter ? g.home : pasture, ox: 0, oz: 7 },
-      { kind: 'pig', n: animals.pig || 0, col: colPig, sx: 0.88, sy: 0.72, sz: 1.05, cap: 8, at: autumn && pigRange ? pigRange : (winter ? g.home : pasture || g.home), ox: 0, oz: 0 }
+      { kind: 'cow', kIdx: 1, n: animals.cow || 0, cap: 8, at: huddle ? g.home : pasture, ox: -8, oz: -5, sc: 1.05, per: 24 },
+      { kind: 'sheep', kIdx: 2, n: animals.sheep || 0, cap: 12, at: huddle ? g.home : pasture, ox: 8, oz: -4, sc: 0.96, per: 19 },
+      { kind: 'goat', kIdx: 3, n: animals.goat || 0, cap: 10, at: huddle ? g.home : pasture, ox: 0, oz: 7, sc: 0.92, per: 17 },
+      { kind: 'pig', kIdx: 4, n: animals.pig || 0, cap: 8, at: autumn && pigRange && !nightRest ? pigRange : (huddle ? g.home : pasture || g.home), ox: 0, oz: 0, sc: 0.86, per: 15 }
     ];
+
     for (const sp of specs) {
-      if (sp.n < 0.5 || !sp.at || gi >= 400) continue;
-      // Clustered groups: 1 instance per ~2-3 heads, capped per village & species so herds read clearly
-      const k = Math.min(sp.cap, Math.max(1, Math.ceil(sp.n / (sp.kind === 'cow' ? 1.6 : 2.5))));
-      const cx = sp.at.x + (winter ? sp.ox * 1.4 : sp.ox), cz = sp.at.y + (winter ? sp.oz * 1.4 : sp.oz);
-      for (let i = 0; i < k && gi < 400; i++) {
-        const a = i * 2.35 + g.id + sp.ox * 0.13;
-        const r = (winter ? 10 : 4) + (i * 5.7) % (winter ? 14 : 11);
-        const drift = reduce ? 0 : now / (sp.kind === 'cow' ? 14000 : 9500);
-        const gx = cx + Math.cos(a + drift) * r, gz = cz + Math.sin(a + drift) * r * 0.75;
-        const glbAnim = typeof GLB3D !== 'undefined' && !!GLB3D.livestock?.animal;
-        setInst3(V3.goat, gi, gx, gh(gx, gz) + (glbAnim ? 0 : 1.4 * sp.sy), gz, sp.sx, sp.sy, sp.sz, a, 0, 0);
-        V3.goat.setColorAt(gi, sp.col);
-        gi++;
+      if (sp.n < 0.5 || !sp.at) continue;
+      const k = Math.min(sp.cap, Math.max(1, Math.ceil(sp.n / (sp.kind === 'cow' ? 1.5 : 2.2))));
+      const cx = sp.at.x + (huddle ? sp.ox * 1.35 : sp.ox), cz = sp.at.y + (huddle ? sp.oz * 1.35 : sp.oz);
+      const radMax = huddle ? 15 : 17;
+
+      for (let i = 0; i < k; i++) {
+        const sid = (g.id * 97 + sp.kIdx * 31 + i * 17) & 1023;
+        const period = sp.per + (sid % 9);
+        const phaseOff = (sid * 0.137) % 1;
+        const cyc = tSec / period + phaseOff;
+        const phase = cyc - Math.floor(cyc);
+        const u = animalWanderU(tSec, period, phaseOff) * 1.15 + sid * 0.61;
+        const u2 = u + 0.04;
+
+        // Smooth natural meandering within herd radius (spaced per animal so animals don't stack!)
+        const baseA = (i / Math.max(1, k)) * Math.PI * 2 + sp.kIdx * 1.2;
+        const baseR = (huddle ? 5.5 : 4.2) + ((sid * 7) % 10) * (radMax / 14);
+        const posAt = uu => {
+          const wx = Math.sin(uu * 0.9 + sid) * 5.2 + Math.cos(uu * 0.43 - sid * 0.5) * 3.4;
+          const wz = Math.cos(uu * 0.77 + sid * 1.3) * 4.8 + Math.sin(uu * 0.51 + sid) * 3.2;
+          return [cx + Math.cos(baseA) * baseR * 0.65 + wx, cz + Math.sin(baseA) * baseR * 0.65 + wz];
+        };
+        let [gx, gz] = posAt(u);
+        const [nx, nz] = posAt(u2);
+        let gy = gh(gx, gz);
+        // Never wade into rivers or sea — pull gently back to dry pasture anchor
+        if (gy < WATER_Y + 0.65) {
+          gx = cx + (gx - cx) * 0.35; gz = cz + (gz - cz) * 0.35;
+          gy = Math.max(WATER_Y + 0.65, gh(gx, gz));
+        }
+
+        let yaw = Math.atan2(nx - gx, nz - gz);
+        let pitch = 0, roll = 0, yOff = 0, syMult = 1;
+        const isMoving = !reduce && phase < 0.44;
+        const isGrazing = phase >= 0.46 && phase < 0.82 && !nightRest;
+        const isResting = (nightRest || (phase >= 0.84 && (sid % 3 === 0)));
+
+        if (isMoving) {
+          const stride = tSec * (sp.kind === 'cow' ? 5.2 : 6.8) + sid;
+          yOff = Math.abs(Math.sin(stride)) * 0.14;
+          roll = Math.sin(stride) * 0.05;
+        } else if (isGrazing) {
+          // Head dipped naturally toward grass with gentle chewing bob!
+          const gEase = Math.sin(Math.min(1, (phase - 0.46) / 0.36) * Math.PI);
+          pitch = (0.24 + Math.sin(tSec * 4.2 + sid) * 0.055) * Math.min(1, gEase * 2.2);
+          yaw += Math.sin(tSec * 0.7 + sid) * 0.12;
+        } else if (isResting) {
+          // Lying peacefully in the grass or huddling at night/winter
+          syMult = 0.68;
+          yOff = -0.18;
+        } else {
+          // Alert pause looking around
+          yaw += Math.sin(tSec * 1.3 + sid) * 0.28;
+        }
+
+        const szVar = 0.92 + (sid % 5) * 0.04;
+        const s = sp.sc * szVar;
+        if (sp.kind === 'cow' && hasCow && ci < 240) {
+          setInst3(V3.cow, ci, gx, gy + yOff, gz, s, s * syMult, s, yaw, pitch, roll);
+          V3.cow.setColorAt(ci++, colCow[sid % colCow.length]);
+        } else if (sp.kind === 'sheep' && hasSheep && si < 300) {
+          setInst3(V3.sheep, si, gx, gy + yOff, gz, s, s * syMult, s, yaw, pitch, roll);
+          V3.sheep.setColorAt(si++, colSheep[sid % colSheep.length]);
+        } else if (gi < 400) {
+          const sx = sp.kind === 'cow' ? 1.45 : sp.kind === 'pig' ? 0.90 : 0.92;
+          const sy = (sp.kind === 'cow' ? 1.35 : sp.kind === 'pig' ? 0.72 : 0.92) * syMult;
+          const sz = sp.kind === 'cow' ? 1.52 : sp.kind === 'pig' ? 1.06 : 0.92;
+          const col = sp.kind === 'cow' ? colCow[0] : sp.kind === 'sheep' ? colSheep[0] : sp.kind === 'pig' ? colPig : colGoat;
+          setInst3(V3.goat, gi, gx, gy + (glbAnim ? yOff : 1.4 * sy), gz, sx * szVar, sy * szVar, sz * szVar, yaw, pitch, roll);
+          V3.goat.setColorAt(gi++, col);
+        }
       }
     }
   }
-  V3.goat.count = gi;
-  V3.goat.visible = gi > 0;
-  if (gi > 0) {
-    V3.goat.instanceMatrix.needsUpdate = true;
-    if (V3.goat.instanceColor) V3.goat.instanceColor.needsUpdate = true;
+
+  for (const [m, cnt] of [[V3.cow, ci], [V3.sheep, si], [V3.goat, gi]]) {
+    if (!m) continue;
+    m.count = cnt; m.visible = cnt > 0;
+    if (cnt > 0) {
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
   }
 }
 

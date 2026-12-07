@@ -68,13 +68,19 @@ function buildPlantings3D(kit, W0, season, P, lod = 2) {
         }
         continue;
       }
-      // Slender early-medieval wattle hurdle around managed coppice cell (data-backed enclosure)
-      woodBox.add(cx, gh(cx, cz - half) + 0.45, cz - half, 18.0, 0.9, 0.24, 0, P.fence);
-      woodBox.add(cx, gh(cx, cz + half) + 0.45, cz + half, 18.0, 0.9, 0.24, 0, P.fence);
-      woodBox.add(cx - half, gh(cx - half, cz) + 0.45, cz, 0.24, 0.9, 18.0, 0, P.fence);
-      woodBox.add(cx + half, gh(cx + half, cz) + 0.45, cz, 0.24, 0.9, 18.0, 0, P.fence);
-      for (const sx of [-half, half]) for (const sz of [-half, half]) {
-        woodCyl.add(cx + sx, gh(cx + sx, cz + sz) + 0.72, cz + sz, 0.42, 1.45, 0.42, 0, P.palisade);
+      // Terrain-hugging early-medieval wattle hurdle around managed coppice cell (zero floating planks on slopes!)
+      const c0 = { x: cx - half, y: cz - half }, c1 = { x: cx + half, y: cz - half };
+      const c2 = { x: cx + half, y: cz + half }, c3 = { x: cx - half, y: cz + half };
+      if (typeof addSlopeFence3D === 'function') {
+        addSlopeFence3D(kit, c0, c1, P, 0.92);
+        addSlopeFence3D(kit, c1, c2, P, 0.92);
+        addSlopeFence3D(kit, c2, c3, P, 0.92);
+        addSlopeFence3D(kit, c3, c0, P, 0.92);
+      } else {
+        woodBox.add(cx, gh(cx, cz - half) + 0.45, cz - half, 18.0, 0.9, 0.24, 0, P.fence);
+        woodBox.add(cx, gh(cx, cz + half) + 0.45, cz + half, 18.0, 0.9, 0.24, 0, P.fence);
+        woodBox.add(cx - half, gh(cx - half, cz) + 0.45, cz, 0.24, 0.9, 18.0, 0, P.fence);
+        woodBox.add(cx + half, gh(cx + half, cz) + 0.45, cz, 0.24, 0.9, 18.0, 0, P.fence);
       }
 
       // Organic stools («пни-головы») with multi-stem shoots & varied natural foliage crowns (no rigid lollipop grid!)
