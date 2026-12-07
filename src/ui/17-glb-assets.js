@@ -24,7 +24,13 @@ async function loadEmbeddedModels3D(T) {
     ['temple', 'temple.glb'],
     ['castle', 'castle.glb'],
     ['tower', 'tower.glb'],
-    ['furnace', 'furnace.glb']
+    ['furnace', 'furnace.glb'],
+    ['flora', 'flora.glb'],
+    ['reeds', 'reeds.glb'],
+    ['deer', 'deer.glb'],
+    ['cow', 'cow.glb'],
+    ['sheep', 'sheep.glb'],
+    ['bird', 'bird.glb']
   ];
 
   const parseOne = (key, file) => new Promise(resolve => {

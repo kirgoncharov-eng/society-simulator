@@ -42,16 +42,17 @@ function set3D(on) {
 }
 const WATER_Y = -3.6;
 const HEIGHT_N = 151;
-function cellH(t) { return t === 's' ? -6.8 : t === 'b' ? 4.4 : t === 'h' ? 35.0 : t === 'f' ? 6.2 : t === 'w' ? -6.8 : t === 'r' ? 4.5 : t === 'm' ? 4.0 : 4.6; }
+function cellH(t) { return t === 's' ? -7.6 : t === 'b' ? 3.2 : t === 'h' ? 38.5 : t === 'f' ? 7.4 : t === 'w' ? -7.6 : t === 'r' ? 4.2 : t === 'm' ? 3.5 : 5.3; }
 function buildHeights(W0) {
   const n = HEIGHT_N, step = 1000 / (n - 1), H = new Float32Array(n * n);
-  const inv2Sig2 = 1 / (2 * 10.6 * 10.6);
+  const inv2Sig2 = 1 / (2 * 9.8 * 9.8);
   const r = W0.river;
+  const sd = ((W0.seed || 1) % 997) * 0.17;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = i * step, z = j * step;
     const ownCi = Math.min(49, Math.max(0, Math.floor(x / 20))), ownCj = Math.min(49, Math.max(0, Math.floor(z / 20)));
-    let s = 0, w = 0;
-    // Isotropic 5x5 Gaussian kernel eliminates 20-unit coastal/river staircase edges while keeping dry cells safely above WATER_Y
+    let s = 0, w = 0, landW = 0;
+    // Isotropic 5x5 Gaussian kernel eliminates 20-unit staircase edges while preserving crisp bluffs & valleys
     for (let dj = -2; dj <= 2; dj++) {
       const cj = ownCj + dj;
       if (cj < 0 || cj > 49) continue;
@@ -61,22 +62,31 @@ function buildHeights(W0) {
         if (ci < 0 || ci > 49) continue;
         const cx = ci * 20 + 10, dx = cx - x;
         const ww = Math.exp(-(dx * dx + dz * dz) * inv2Sig2);
-        s += cellH(W0.ter[cj * 50 + ci]) * ww;
+        const ct = W0.ter[cj * 50 + ci];
+        s += cellH(ct) * ww;
+        if (ct !== 's' && ct !== 'w') landW += ww;
         w += ww;
       }
     }
     let h = s / (w || 1);
-    // Organic ridge relief on hills & subtle natural shoreline meander
-    const ridge = Math.sin(x * 0.031 + z * 0.017) * 0.65 + Math.cos(z * 0.027 - x * 0.013) * 0.65;
+    const inland = Math.max(0, Math.min(1, (landW / (w || 1) - 0.55) / 0.45));
+    // Expressive rolling northern island swells + sculpted craggy mountain ridges (never a flat pancake!)
+    const swell = Math.sin(x * 0.014 + sd) * Math.cos(z * 0.013 - sd * 0.7) * 2.9
+      + Math.sin((x + z) * 0.022 - sd) * 1.45;
+    const ridge = Math.sin(x * 0.033 + z * 0.019 + sd) * 0.95 + Math.cos(z * 0.029 - x * 0.015) * 0.95;
     const coastCurve = Math.sin(x * 0.055 + z * 0.037) * 0.35 + Math.cos(x * 0.031 - z * 0.061) * 0.30;
-    if (h > 9) {
-      const hillK = Math.min(1, (h - 9) / 22);
-      const peak = Math.sin(x * 0.062 - z * 0.041) * Math.cos(z * 0.055 + x * 0.029);
-      h += ridge * (1 + hillK * 1.5) + peak * 5.2 * hillK;
+    if (h > 9.5) {
+      const hillK = Math.min(1, (h - 9.5) / 24);
+      const crag1 = 1 - Math.abs(Math.sin(x * 0.044 - z * 0.031 + sd) * Math.cos(z * 0.039 + x * 0.027));
+      const crag2 = Math.sin(x * 0.088 + z * 0.071) * Math.cos(z * 0.082 - x * 0.063);
+      h += swell * 0.8 + ridge * (1.1 + hillK * 1.9) + (crag1 * 6.5 + crag2 * 2.6) * hillK;
+    } else if (h > WATER_Y + 0.6) {
+      h += Math.max(-1.6, swell * inland) + ridge * (0.45 + 0.45 * inland) + coastCurve;
+      if (h < WATER_Y + 0.55) h = WATER_Y + 0.55;
     } else {
-      h += ridge * 0.38 + coastCurve;
+      h += coastCurve * 0.7;
     }
-    // Smooth linearly interpolated river channel (no 20-unit staircase snapping along riverbanks!)
+    // Smooth linearly interpolated river channel with sculpted mossy banks
     if (r && r.length > 1) {
       const rk = Math.min(r.length - 1.001, Math.max(0, (z + 20) / 20));
       const k0 = Math.floor(rk), k1 = Math.min(r.length - 1, k0 + 1), tf = rk - k0;
@@ -84,10 +94,10 @@ function buildHeights(W0) {
       if (rx0 > -1000 && rx1 > -1000) {
         const rx = rx0 + (rx1 - rx0) * tf;
         const d = Math.abs(x - rx);
-        if (d < 14.5) {
-          const u = d / 14.5;
+        if (d < 16.0) {
+          const u = d / 16.0;
           const sm = u * u * (3 - 2 * u);
-          h = Math.min(h, -8.5 * (1 - sm) + h * sm);
+          h = Math.min(h, -8.8 * (1 - sm) + h * sm);
         }
       }
     }
@@ -95,12 +105,155 @@ function buildHeights(W0) {
   }
   return H;
 }
-function gh(x, z) {
-  const H = V3.heights; if (!H) return 0;
+function sampleHGrid(H, x, z) {
   const n = HEIGHT_N, maxIdx = n - 1.0001;
   const fx = Math.min(maxIdx, Math.max(0, x / 1000 * (n - 1))), fz = Math.min(maxIdx, Math.max(0, z / 1000 * (n - 1)));
   const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
   return H[j * n + i] * (1 - u) * (1 - v) + H[j * n + i + 1] * u * (1 - v) + H[(j + 1) * n + i] * (1 - u) * v + H[(j + 1) * n + i + 1] * u * v;
+}
+function collectBuildingPads(W0) {
+  const pads = [];
+  for (const sp of W0.springs || []) {
+    if (!sp.dry) pads.push({ x: sp.x, z: sp.y, rIn: 6.8, rOut: 14.5 });
+  }
+  for (const g of W0.groups || []) {
+    if (!g.home) continue;
+    for (const hh of g.houses || []) {
+      if (hh.ruined) continue;
+      const fp = typeof houseFootprint === 'function' ? houseFootprint(hh) : { width: 10, depth: 10 };
+      const rH = Math.max(fp.width, fp.depth) * 0.64 + 2.4;
+      pads.push({ x: hh.x, z: hh.y, rIn: rH, rOut: rH + 10.5 });
+      if (hh.out && typeof SIM.yardLayout === 'function') {
+        const lay = SIM.yardLayout(hh);
+        for (const o of (lay && lay.out) || []) {
+          pads.push({ x: o.x, z: o.y, rIn: 4.8, rOut: 11.5 });
+        }
+        if (lay && lay.fence && lay.fence.length === 4) {
+          const cx = (lay.fence[0].x + lay.fence[1].x + lay.fence[2].x + lay.fence[3].x) * 0.25;
+          const cz = (lay.fence[0].y + lay.fence[1].y + lay.fence[2].y + lay.fence[3].y) * 0.25;
+          pads.push({ x: cx, z: cz, rIn: 9.5, rOut: 18.5, targetX: hh.x, targetZ: hh.y });
+        }
+      }
+    }
+    for (const bd of publicBuildsOf(g)) {
+      if (bd.state === 'ruin' || bd.state === 'burned') continue;
+      if (bd.kind === 'pier' || bd.kind === 'bridge' || bd.kind === 'rampart' || bd.kind === 'hillfort' || bd.kind === 'castle') continue;
+      const fp = typeof buildFootprint === 'function' ? buildFootprint(bd) : { width: 10, depth: 10 };
+      const rad = bd.kind === 'well' ? 6.2 : Math.max(fp.width, fp.depth) * 0.60 + 2.2;
+      pads.push({ x: bd.x, z: bd.y, rIn: rad, rOut: rad + 9.5 });
+    }
+  }
+  return pads;
+}
+function terraceHeights(W0, baseH) {
+  // Visual micro-terracing under standing buildings, yards, wells & springs -> dead-level pads on hillsides!
+  const n = HEIGHT_N, step = 1000 / (n - 1);
+  const H = new Float32Array(baseH);
+  const pads = collectBuildingPads(W0);
+  if (!pads.length) return H;
+  const sumW = new Float32Array(n * n);
+  const sumH = new Float32Array(n * n);
+  const maxW = new Float32Array(n * n);
+  for (const p of pads) {
+    const th = sampleHGrid(baseH, p.targetX !== undefined ? p.targetX : p.x, p.targetZ !== undefined ? p.targetZ : p.z);
+    if (th < WATER_Y + 0.65) continue;
+    const i0 = Math.max(0, Math.floor((p.x - p.rOut) / step));
+    const i1 = Math.min(n - 1, Math.ceil((p.x + p.rOut) / step));
+    const j0 = Math.max(0, Math.floor((p.z - p.rOut) / step));
+    const j1 = Math.min(n - 1, Math.ceil((p.z + p.rOut) / step));
+    for (let j = j0; j <= j1; j++) {
+      const dz = j * step - p.z;
+      for (let i = i0; i <= i1; i++) {
+        const dx = i * step - p.x;
+        const d = Math.hypot(dx, dz);
+        if (d >= p.rOut) continue;
+        const idx = j * n + i;
+        if (baseH[idx] < WATER_Y + 0.35) continue; // never raise seabed/riverbed!
+        let w = 1;
+        if (d > p.rIn) {
+          const u = (d - p.rIn) / (p.rOut - p.rIn);
+          w = 0.5 * (1 + Math.cos(Math.PI * u));
+        }
+        sumW[idx] += w;
+        sumH[idx] += th * w;
+        if (w > maxW[idx]) maxW[idx] = w;
+      }
+    }
+  }
+  for (let idx = 0; idx < H.length; idx++) {
+    const sw = sumW[idx];
+    if (sw > 0.001) {
+      const a = Math.min(1, maxW[idx]);
+      const leveled = sumH[idx] / sw;
+      H[idx] = Math.max(WATER_Y + 0.55, baseH[idx] * (1 - a) + leveled * a);
+    }
+  }
+  return H;
+}
+function buildClearingCheck(W0) {
+  // Fast spatial clearing mask so trees NEVER poke through houses, yards, streets, public buildings or fields!
+  const circles = [];
+  for (const g of W0.groups || []) {
+    if (!g.home) continue;
+    circles.push({ x: g.home.x, z: g.home.y, r: 9.5 });
+    for (const hh of g.houses || []) {
+      if (hh.ruined) continue;
+      const fp = typeof houseFootprint === 'function' ? houseFootprint(hh) : { width: 10, depth: 10 };
+      circles.push({ x: hh.x, z: hh.y, r: Math.max(fp.width, fp.depth) * 0.62 + 4.0 });
+      if (hh.out && typeof SIM.yardLayout === 'function') {
+        const lay = SIM.yardLayout(hh);
+        for (const o of (lay && lay.out) || []) circles.push({ x: o.x, z: o.y, r: 6.5 });
+      }
+    }
+    for (const bd of publicBuildsOf(g)) {
+      if (bd.state === 'ruin' || bd.state === 'burned') continue;
+      if (bd.kind === 'shrine' && bd.form === 'grove') continue;
+      const fp = typeof buildFootprint === 'function' ? buildFootprint(bd) : { width: 10, depth: 10 };
+      circles.push({ x: bd.x, z: bd.y, r: Math.max(fp.width, fp.depth) * 0.62 + 4.5 });
+    }
+    if (g.site && g.site.x != null) circles.push({ x: g.site.x, z: g.site.y, r: 10.0 });
+    for (const f of g.fields || []) circles.push({ x: f.x, z: f.y, r: Math.max(f.strip?.length || 18, f.strip?.width || 14) * 0.52 });
+    if (typeof SIM.planGeometry === 'function') {
+      const pg = SIM.planGeometry(W0, g);
+      if (pg && pg.square) circles.push({ x: pg.square.x, z: pg.square.y, r: (pg.square.r || 12) + 2 });
+      for (const p of (pg && pg.paths) || []) {
+        if (!p.points || p.points.length < 2) continue;
+        for (let k = 0; k < p.points.length - 1; k++) {
+          const a = p.points[k], b = p.points[k + 1], len = Math.hypot(b.x - a.x, b.y - a.y);
+          const steps = Math.max(1, Math.ceil(len / 9));
+          for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            circles.push({ x: a.x + (b.x - a.x) * t, z: a.y + (b.y - a.y) * t, r: p.kind === 'yard' ? 4.5 : 6.5 });
+          }
+        }
+      }
+    }
+  }
+  for (const { a, b } of bridgeSpans(W0)) {
+    circles.push({ x: (a.x + b.x) * 0.5, z: a.y, r: Math.abs(b.x - a.x) * 0.55 + 6 });
+  }
+  // Spatial bucket (25x25 cells of 40 units) for O(1) lookup!
+  const B = 25, buckets = Array.from({ length: B * B }, () => []);
+  for (const c of circles) {
+    const r = c.r + 12;
+    const x0 = Math.max(0, Math.floor((c.x - r) / 40)), x1 = Math.min(B - 1, Math.floor((c.x + r) / 40));
+    const z0 = Math.max(0, Math.floor((c.z - r) / 40)), z1 = Math.min(B - 1, Math.floor((c.z + r) / 40));
+    for (let bz = z0; bz <= z1; bz++) for (let bx = x0; bx <= x1; bx++) buckets[bz * B + bx].push(c);
+  }
+  return (x, z, pad = 0) => {
+    const bx = Math.min(B - 1, Math.max(0, Math.floor(x / 40)));
+    const bz = Math.min(B - 1, Math.max(0, Math.floor(z / 40)));
+    let minGap = 999;
+    for (const c of buckets[bz * B + bx]) {
+      const gap = Math.hypot(x - c.x, z - c.z) - (c.r + pad);
+      if (gap < minGap) minGap = gap;
+    }
+    return minGap; // < 0 means inside cleared zone; 0..4 means freshly cleared edge (good for stumps!)
+  };
+}
+function gh(x, z) {
+  const H = V3.heights; if (!H) return 0;
+  return sampleHGrid(H, x, z);
 }
 function makeGrainTex(T, vertical = false, strength = 18) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -528,30 +681,51 @@ function init3D() {
 
   V3.groundGeo = new T.PlaneGeometry(1000, 1000, 150, 150); V3.groundGeo.rotateX(-Math.PI / 2); V3.groundGeo.translate(500, 0, 500);
   const groundMat = lam(0xffffff, { map: V3.tex }, 0.94);
+  V3.cloudUniform = { value: 0 };
   if (!isMob3) {
-    // High-frequency world-space procedural micro-detail (grass tufts, dirt-road grit, beach sand grain)
-    // Eliminates blurry 2px/m ground close-up while fading smoothly out at island overview (0 extra draw calls!)
+    // High-frequency world-space detail + sharp granite cliff strata on steep slopes + soft drifting cloud shadows (0 extra draw calls!)
     groundMat.onBeforeCompile = shader => {
+      shader.uniforms.uCloudTime = V3.cloudUniform;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vGndWPos;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGndWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        .replace('#include <common>', '#include <common>\nvarying vec3 vGndWPos;\nvarying vec3 vGndWNorm;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGndWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvGndWNorm = normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz);');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
+uniform float uCloudTime;
 varying vec3 vGndWPos;
+varying vec3 vGndWNorm;
 float gHash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
 float gNoise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gHash2(i),gHash2(i+vec2(1.0,0.0)),f.x),mix(gHash2(i+vec2(0.0,1.0)),gHash2(i+vec2(1.0,1.0)),f.x),f.y);}`)
         .replace('#include <map_fragment>', `#include <map_fragment>
+vec2 gWP = vGndWPos.xz;
+float gSlope = 1.0 - clamp(vGndWNorm.y, 0.0, 1.0);
+// Smooth multi-octave northern granite-slate rock on genuinely steep cliff faces (zero zebra banding!)
+float cliffK = smoothstep(0.16, 0.42, gSlope) * smoothstep(-1.5, 4.5, vGndWPos.y);
+if (cliffK > 0.005) {
+  float r1 = gNoise2(gWP * 0.16 + vec2(vGndWPos.y * 0.22, -vGndWPos.y * 0.14));
+  float r2 = gNoise2(gWP * 0.58 + vec2(11.3, vGndWPos.y * 0.48));
+  float r3 = gNoise2(gWP * 1.9 + vec2(4.1, 19.7));
+  float grain = r1 * 0.52 + r2 * 0.32 + r3 * 0.16;
+  vec3 granite = mix(vec3(0.24, 0.25, 0.24), vec3(0.46, 0.45, 0.41), grain);
+  diffuseColor.rgb = mix(diffuseColor.rgb, granite, cliffK * 0.72);
+}
+// Close-up micro-grain (grass tufts, dirt grit, sand & moss)
 float gCamD = length(cameraPosition - vGndWPos);
-float gDetF = 1.0 - smoothstep(85.0, 440.0, gCamD);
+float gDetF = 1.0 - smoothstep(90.0, 480.0, gCamD);
 if (gDetF > 0.005) {
-  vec2 wp = vGndWPos.xz;
-  float nLo = gNoise2(wp * 0.22) - 0.5;
-  float nMid = gNoise2(wp * 0.88 + vec2(17.3, 9.1)) - 0.5;
-  float nHi = gNoise2(wp * 2.65 + vec2(4.7, 31.4)) - 0.5;
-  float micro = nLo * 0.46 + nMid * 0.36 + nHi * 0.18;
-  diffuseColor.rgb *= 1.0 + micro * 0.28 * gDetF;
-  diffuseColor.rgb += vec3(0.016, 0.013, 0.004) * max(0.0, nMid + nHi * 0.5) * gDetF;
-}`)
+  float nLo = gNoise2(gWP * 0.22) - 0.5;
+  float nMid = gNoise2(gWP * 0.88 + vec2(17.3, 9.1)) - 0.5;
+  float nHi = gNoise2(gWP * 2.65 + vec2(4.7, 31.4)) - 0.5;
+  float micro = nLo * 0.44 + nMid * 0.38 + nHi * 0.18;
+  diffuseColor.rgb *= 1.0 + micro * 0.30 * gDetF;
+  diffuseColor.rgb += vec3(0.018, 0.015, 0.005) * max(0.0, nMid + nHi * 0.5) * gDetF;
+}
+// Soft slow-drifting cloud shadows gliding gently across the island!
+vec2 cUV = gWP * 0.0055 + vec2(uCloudTime * 0.016, uCloudTime * 0.009);
+float c1 = gNoise2(cUV);
+float c2 = gNoise2(cUV * 2.15 + vec2(5.3, -2.7));
+float cloudShade = smoothstep(0.48, 0.84, c1 * 0.65 + c2 * 0.35);
+diffuseColor.rgb *= 1.03 - cloudShade * 0.15;`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
 float gRDet = 1.0 - smoothstep(85.0, 380.0, length(cameraPosition - vGndWPos));
 if (gRDet > 0.005) {
@@ -586,7 +760,7 @@ if (gRDet > 0.005) {
   const pineGeoG = (hasGLB && GLB3D.pine?.foliage) || pineGeo(T);
   const trunkGeoG = (hasGLB && GLB3D.pine?.trunk) || new T.CylinderGeometry(0.95, 1.4, 4.6, 5);
   V3.trees = mk(pineGeoG, lam(0xffffff, { vertexColors: hasVC(pineGeoG) }, 0.91), 3000, true, true);
-  V3.trunks = mk(trunkGeoG, lam(0x6c4c2e, { vertexColors: hasVC(trunkGeoG) }, 0.94), 3200, true, false);
+  V3.trunks = mk(trunkGeoG, lam(0xffffff, { vertexColors: hasVC(trunkGeoG) }, 0.94), 3200, true, false);
   const bushGeo = (hasGLB && GLB3D.bush?.foliage) || (() => {
     const g0 = typeof makeLeafClusterGeo === 'function' ? makeLeafClusterGeo(T) : new T.DodecahedronGeometry(0.5, 0);
     g0.scale(7.8, 7.6, 7.8); return g0;
@@ -594,7 +768,11 @@ if (gRDet > 0.005) {
   V3.bushes = mk(bushGeo, lam(0xffffff, { vertexColors: hasVC(bushGeo) }, 0.92), 2800, true, true);
   V3.stumps = mk(new T.CylinderGeometry(1.2, 1.55, 2.0, 6), lam(0x765636, {}, 0.94), 2600, false, true);
   const rockGeoG = (hasGLB && GLB3D.shoreRock?.rock) || new T.DodecahedronGeometry(4.4, 0);
-  V3.hills = mk(rockGeoG, lam(0xffffff, { vertexColors: hasVC(rockGeoG) }, 0.84), 720, true, true);
+  V3.hills = mk(rockGeoG, lam(0xffffff, { vertexColors: hasVC(rockGeoG) }, 0.84), 1400, true, true);
+  // Stage C1b: Meadow wildflowers/ferns (flora.glb), riverbank reeds/cattails (reeds.glb) & soaring birds (bird.glb)
+  if (hasGLB && GLB3D.flora?.tuft) V3.flora = mk(GLB3D.flora.tuft, lam(0xffffff, { vertexColors: true }, 0.94), 2600, false, true);
+  if (hasGLB && GLB3D.reeds?.reeds) V3.reeds = mk(GLB3D.reeds.reeds, lam(0xffffff, { vertexColors: true }, 0.92), 950, false, true);
+  if (hasGLB && GLB3D.bird?.bird) V3.birds = mk(GLB3D.bird.bird, lam(0xffffff, { vertexColors: true }, 0.86), 32, false, false);
 
   // Package 0 + Stage B2/B3: Unified Building Model Kit (shared PBR bump materials + embedded CC0 GLB pools)
   const roofXGeo = gableRoofGeo(T, false, 0.08, 0.12);
@@ -640,13 +818,17 @@ if (gRDet > 0.005) {
   const hullG = (hasGLB && GLB3D.boat?.hull) || new T.BoxGeometry(26, 5, 10);
   const sailG = (hasGLB && GLB3D.boat?.sail) || new T.BoxGeometry(1, 18, 12);
   const goatG = (hasGLB && GLB3D.livestock?.animal) || new T.BoxGeometry(3.4, 2.6, 2);
+  const deerG = (hasGLB && GLB3D.deer?.deer) || new T.BoxGeometry(2.8, 3, 6.5);
   V3.hull = mk(hullG, lam(0xffffff, { vertexColors: hasVC(hullG) }, 0.84), 80, true, false);
   V3.sail = mk(sailG, lam(0xffffff, { vertexColors: hasVC(sailG) }, 0.92), 80, true, false);
   V3.goat = mk(goatG, lam(0xffffff, { vertexColors: hasVC(goatG) }, 0.90), 400, true, false);
+  if (hasGLB && GLB3D.cow?.cow) V3.cow = mk(GLB3D.cow.cow, lam(0xffffff, { vertexColors: true }, 0.88), 240, true, false);
+  if (hasGLB && GLB3D.sheep?.sheep) V3.sheep = mk(GLB3D.sheep.sheep, lam(0xffffff, { vertexColors: true }, 0.94), 300, true, false);
   V3.garden = mk(new T.BoxGeometry(7.6, 0.24, 5.4), lam(0x566c3e), 900, false, true);
   V3.wreckWood = mk(new T.BoxGeometry(14, 2.4, 3.6), lam(0x946641), 3, true, true);
-  V3.deer = mk(new T.BoxGeometry(2.8, 3, 6.5), lam(0x9a6a3e), 80, true, false);
-  V3.deerH = mk(new T.BoxGeometry(1.8, 2.4, 2.2), lam(0x8a5a32), 80, true, false);
+  V3.deer = mk(deerG, lam(0xffffff, { vertexColors: hasVC(deerG) }, 0.88), 90, true, false);
+  V3.deerGLB = !!(hasGLB && GLB3D.deer?.deer);
+  V3.deerH = V3.deerGLB ? null : mk(new T.BoxGeometry(1.8, 2.4, 2.2), lam(0x8a5a32), 80, true, false);
 
   // Weather precipitation: crisp slanted rain streaks (LineSegments) + soft winter snowflakes (Points)
   const pCount = 900, pPos = new Float32Array(pCount * 3);
@@ -678,8 +860,8 @@ if (gRDet > 0.005) {
   V3.scene.add(V3.rainLines);
 
   V3.dummy = new T.Object3D(); V3.col = new T.Color();
-  for (const m of [V3.trees, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.flags, V3.crops, V3.goat, V3.hull, V3.sail]) {
-    m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
+  for (const m of [V3.trees, V3.trunks, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.flags, V3.crops, V3.goat, V3.cow, V3.sheep, V3.deer, V3.flora, V3.reeds, V3.birds, V3.hull, V3.sail]) {
+    if (m) m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
   }
   V3.atmoKey = '';
   V3.ray = new T.Raycaster(); V3.ptr = new T.Vector2();
@@ -768,10 +950,12 @@ function paint3DGroundBase(W0, out, season) {
   const grassRGB = winter ? [188, 198, 200] : autumn ? [138, 134, 74] : spring ? [120, 152, 76] : [114, 142, 74];
   const forestRGB = winter ? [118, 134, 132] : autumn ? [76, 86, 52] : [58, 88, 50];
   const marshRGB = winter ? [146, 158, 156] : [78, 106, 72];
-  const hillRGB = winter ? [168, 176, 182] : autumn ? [148, 126, 84] : [142, 132, 92];
-  const rockRGB = winter ? [150, 158, 164] : [132, 118, 94];
+  const hillRGB = winter ? [168, 176, 184] : autumn ? [136, 114, 78] : [126, 122, 86];
+  const heatherRGB = winter ? [154, 162, 170] : autumn ? [126, 94, 72] : [116, 108, 86];
+  const rockRGB = winter ? [136, 146, 156] : [104, 108, 112];
+  const bankMossRGB = winter ? [128, 140, 140] : [76, 112, 62];
   const sandRGB = winter ? [184, 182, 174] : [214, 194, 150];
-  const wetSandRGB = winter ? [136, 140, 138] : [164, 146, 108];
+  const wetSandRGB = winter ? [136, 140, 138] : [156, 140, 104];
   const bedShallowRGB = [138, 162, 154];
   const bedDeepRGB = [38, 96, 132];
 
@@ -790,13 +974,13 @@ function paint3DGroundBase(W0, out, season) {
       const hz = (gh(wx, wz + 4) - gh(wx, wz - 4)) * 0.125;
       const invLen = 1 / Math.hypot(-hx, 1, -hz);
       const ndl = (-hx * lx + ly - hz * lz) * invLen;
-      const hillBoost = h > 8 ? Math.min(1, (h - 8) / 18) : 0;
-      const shade = (0.72 - hillBoost * 0.16) + Math.max(0, Math.min(1, ndl)) * (0.46 + hillBoost * 0.24);
+      const hillBoost = h > 8 ? Math.min(1, (h - 8) / 20) : 0;
+      const shade = (0.70 - hillBoost * 0.20) + Math.max(0, Math.min(1, ndl)) * (0.48 + hillBoost * 0.28);
 
       // Subtle deterministic multi-octave organic pasture/soil mottling
       const n1 = Math.sin(wx * 0.045 + wz * 0.031) * Math.cos(wz * 0.039 - wx * 0.023);
       const n2 = Math.sin(wx * 0.115 - wz * 0.087) * 0.5;
-      const mottle = 1 + (n1 * 0.055 + n2 * 0.032);
+      const mottle = 1 + (n1 * 0.068 + n2 * 0.036);
 
       let r, g, b;
       if (h < WATER_Y) {
@@ -832,26 +1016,40 @@ function paint3DGroundBase(W0, out, season) {
         g = grassRGB[1] * wG + forestRGB[1] * wF + marshRGB[1] * wM + hillRGB[1] * wH + sandRGB[1] * wB;
         b = grassRGB[2] * wG + forestRGB[2] * wF + marshRGB[2] * wM + hillRGB[2] * wH + sandRGB[2] * wB;
 
-        // Exposed rocky crags on steep hill faces only (keeps upper ridges warm highland ochre, not concrete grey)
+        // Highland heather & moss patches on upland shoulders (h > 14)
+        const heathK = Math.max(0, Math.min(0.55, (h - 14) * 0.032)) * (0.55 + 0.45 * n1);
+        if (heathK > 0.01) {
+          r = r * (1 - heathK) + heatherRGB[0] * heathK;
+          g = g * (1 - heathK) + heatherRGB[1] * heathK;
+          b = b * (1 - heathK) + heatherRGB[2] * heathK;
+        }
+
+        // Exposed northern granite-slate cliff faces on steep slopes & high mountain crests!
         const slope = Math.hypot(hx, hz);
-        const rockK = Math.max(0, Math.min(0.65, (slope - 0.36) * 0.95 + Math.max(0, h - 22) * 0.025));
+        const rockK = Math.max(0, Math.min(0.84, (slope - 0.24) * 1.45 + Math.max(0, h - 26) * 0.030));
         if (rockK > 0.01) {
           r = r * (1 - rockK) + rockRGB[0] * rockK;
           g = g * (1 - rockK) + rockRGB[1] * rockK;
           b = b * (1 - rockK) + rockRGB[2] * rockK;
         }
 
-        // Smooth natural sandy shore band hugging exact waterline gh(x,z) >= WATER_Y
+        // Smooth natural sandy shore & lush mossy riverbanks hugging exact waterline gh(x,z) >= WATER_Y
         const above = h - WATER_Y;
-        if (above < 3.6) {
-          const shoreK = Math.max(0, Math.min(1, 1 - (above - 0.9) / 2.7));
-          const wetK = Math.max(0, Math.min(1, 1 - above / 1.15));
+        if (above < 4.2) {
+          const shoreK = Math.max(0, Math.min(1, 1 - (above - 0.85) / 2.75));
+          const wetK = Math.max(0, Math.min(1, 1 - above / 1.25));
+          const mossK = Math.max(0, Math.min(0.45, (1 - Math.abs(above - 2.6) / 1.6) * (1 - wB)));
           const sr = sandRGB[0] * (1 - wetK) + wetSandRGB[0] * wetK;
           const sg = sandRGB[1] * (1 - wetK) + wetSandRGB[1] * wetK;
           const sb = sandRGB[2] * (1 - wetK) + wetSandRGB[2] * wetK;
           r = r * (1 - shoreK) + sr * shoreK;
           g = g * (1 - shoreK) + sg * shoreK;
           b = b * (1 - shoreK) + sb * shoreK;
+          if (mossK > 0.01) {
+            r = r * (1 - mossK) + bankMossRGB[0] * mossK;
+            g = g * (1 - mossK) + bankMossRGB[1] * mossK;
+            b = b * (1 - mossK) + bankMossRGB[2] * mossK;
+          }
         }
 
         r *= shade * mottle * dk;
@@ -1051,56 +1249,95 @@ function setInst3(mesh, i, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
   const d = V3.dummy; d.position.set(x, y, z); d.rotation.set(rx, ry, rz); d.scale.set(sx, sy, sz); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix);
 }
 function rebuildStatic(W0, now) {
-  if (V3.seed !== W0.seed) {
-    V3.seed = W0.seed; V3.heights = buildHeights(W0);
+  let padSig = '';
+  for (const g of W0.groups || []) {
+    if (!g.home) continue;
+    let hc = 0, bc = 0;
+    for (const h of g.houses || []) if (!h.ruined) hc++;
+    for (const b of g.builds || []) if (b.state !== 'ruin' && b.state !== 'burned') bc++;
+    padSig += `${g.id}:${hc}:${bc}|`;
+  }
+  const seedChanged = V3.seed !== W0.seed;
+  if (seedChanged) {
+    V3.seed = W0.seed;
+    V3.baseHeights = buildHeights(W0);
+    V3.padKey = '';
+  }
+  if (seedChanged || V3.padKey !== padSig) {
+    V3.padKey = padSig;
+    V3.heights = terraceHeights(W0, V3.baseHeights);
     const pos = V3.groundGeo.attributes.position;
     for (let k = 0; k < pos.count; k++) pos.setY(k, gh(pos.getX(k), pos.getZ(k)));
     pos.needsUpdate = true; V3.groundGeo.computeVertexNormals();
-    // Bake depth texture from terrain heightfield for animated water shallows & shoreline surf foam
-    if (V3.depthTex) V3.depthTex.dispose();
-    V3.depthTex = buildWaterDepthTex(THREE);
-    if (V3.waterMat?.uniforms?.uDepth) V3.waterMat.uniforms.uDepth.value = V3.depthTex;
-    let hi = 0;
-    const rockBase = new THREE.Color();
-    const glbRock = typeof GLB3D !== 'undefined' && !!GLB3D.shoreRock?.rock;
-    for (let c = 0; c < 2500 && hi < 720; c++) {
-      const hh = (c * 2246822519) >>> 0;
-      const t0 = W0.ter[c];
-      if (t0 === 'h' && ((c * 2654435761) >>> 0) % 6 === 0) {
-        const x = (c % 50) * 20 + 2 + (hh % 16), z = Math.floor(c / 50) * 20 + 2 + ((hh >>> 8) % 16);
-        const s = (glbRock ? 1.25 : 0.85) + ((hh >>> 16) % 6) * 0.24;
-        setInst3(V3.hills, hi, x, gh(x, z) + (glbRock ? -0.2 : 0.4 * s), z, s * 1.15, s * 0.85, s * 0.95, (hh % 628) / 100);
-        const shade = 0.56 + ((hh >>> 20) % 16) / 100;
-        rockBase.setRGB(shade, shade * 0.97, shade * 0.91);
-        V3.hills.setColorAt(hi++, rockBase);
-      } else if (glbRock && t0 === 'b' && ((c * 1597334677) >>> 0) % 3 === 0) {
-        // Organic coastal granite boulders along rocky beach edges (strictly decorative, zero coordinate shift)
-        const ci = c % 50, cj = Math.floor(c / 50);
-        const nearSea = (ci > 0 && W0.ter[c - 1] === 's') || (ci < 49 && W0.ter[c + 1] === 's') || (cj > 0 && W0.ter[c - 50] === 's') || (cj < 49 && W0.ter[c + 50] === 's');
-        if (nearSea) {
-          const x = ci * 20 + 3 + (hh % 14), z = cj * 20 + 3 + ((hh >>> 8) % 14), h0 = gh(x, z);
-          if (h0 > WATER_Y + 0.1 && h0 < WATER_Y + 3.8) {
-            const s = 0.72 + ((hh >>> 16) % 5) * 0.16;
-            setInst3(V3.hills, hi, x, h0 - 0.35, z, s * 1.1, s * 0.78, s * 0.95, (hh % 628) / 100);
-            const shade = 0.48 + ((hh >>> 20) % 14) / 100;
-            rockBase.setRGB(shade * 0.96, shade * 0.95, shade * 0.92);
-            V3.hills.setColorAt(hi++, rockBase);
-          }
-        }
-      }
+    if (seedChanged) {
+      if (V3.depthTex) V3.depthTex.dispose();
+      V3.depthTex = buildWaterDepthTex(THREE);
+      if (V3.waterMat?.uniforms?.uDepth) V3.waterMat.uniforms.uDepth.value = V3.depthTex;
     }
-    V3.hills.count = hi; V3.hills.instanceMatrix.needsUpdate = true; V3.hills.instanceColor.needsUpdate = true;
     V3.texKey = ''; V3.treeKey = '';
   }
 
-  // Living forest (Л1 stages: stumps=2, scrub=3, young=4, mature=5) + seasonal palette + berry groves
+  // Living forest (Л1 stages: stumps=2, scrub=3, young=4, mature=5) + clean village clearings + birches + boulders + flora + reeds!
   const season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0;
   const coppiceCells = typeof coppiceCellSet === 'function' ? coppiceCellSet(W0) : null;
-  const tk = `${Math.floor(W0.tick / 120)}|${season}|${C.dark}|${W0.navV || 0}|${coppiceCells ? coppiceCells.size : 0}`;
+  const tk = `${Math.floor(W0.tick / 120)}|${season}|${C.dark}|${W0.navV || 0}|${coppiceCells ? coppiceCells.size : 0}|${V3.padKey}`;
   if (tk !== V3.treeKey) {
     V3.treeKey = tk;
+    const clearGap = buildClearingCheck(W0);
+
+    // 1. Rugged mountain crags, cliff outcrops, coastal granite boulders & mossy riverbank stones (V3.hills, +0 draw calls!)
+    let hi = 0;
+    const rockBase = new THREE.Color();
+    const glbRock = typeof GLB3D !== 'undefined' && !!GLB3D.shoreRock?.rock;
+    for (let c = 0; c < 2500 && hi < 1400; c++) {
+      const hh = (c * 2246822519) >>> 0;
+      const t0 = W0.ter[c], ci = c % 50, cj = Math.floor(c / 50);
+      if (t0 === 'h' && ((c * 2654435761) >>> 0) % 3 === 0) {
+        // Dramatic craggy mountain outcrops & ridge boulders
+        const nCrag = ((hh >>> 4) % 2) + 1;
+        for (let k = 0; k < nCrag && hi < 1400; k++) {
+          const h2 = (hh ^ (k * 1597334677)) >>> 0;
+          const x = ci * 20 + 2 + (h2 % 16), z = cj * 20 + 2 + ((h2 >>> 8) % 16);
+          if (clearGap(x, z, 2.5) < 0) continue;
+          const s = (glbRock ? 1.35 : 0.9) + ((h2 >>> 16) % 7) * 0.28;
+          setInst3(V3.hills, hi, x, gh(x, z) - 0.45, z, s * 1.25, s * (0.85 + (k % 2) * 0.35), s * 1.0, (h2 % 628) / 100);
+          const shade = 0.50 + ((h2 >>> 20) % 18) / 100;
+          rockBase.setRGB(shade * 0.96, shade * 0.97, shade * 0.99);
+          V3.hills.setColorAt(hi++, rockBase);
+        }
+      } else if (glbRock && (t0 === 'b' || t0 === 'r') && ((c * 1597334677) >>> 0) % 2 === 0) {
+        // Coastal granite boulders & mossy riverbank stones
+        const nearSea = (ci > 0 && W0.ter[c - 1] === 's') || (ci < 49 && W0.ter[c + 1] === 's') || (cj > 0 && W0.ter[c - 50] === 's') || (cj < 49 && W0.ter[c + 50] === 's');
+        if (nearSea || t0 === 'r') {
+          const x = ci * 20 + 3 + (hh % 14), z = cj * 20 + 3 + ((hh >>> 8) % 14), h0 = gh(x, z);
+          if (h0 > WATER_Y - 0.1 && h0 < WATER_Y + 4.8 && clearGap(x, z, 1.5) >= 0) {
+            const s = (t0 === 'r' ? 0.52 : 0.78) + ((hh >>> 16) % 5) * 0.18;
+            setInst3(V3.hills, hi, x, h0 - 0.35, z, s * 1.15, s * 0.72, s * 0.95, (hh % 628) / 100);
+            const shade = 0.48 + ((hh >>> 20) % 16) / 100;
+            if (t0 === 'r') rockBase.setRGB(shade * 0.86, shade * 0.94, shade * 0.82); // mossy river rock!
+            else rockBase.setRGB(shade * 0.96, shade * 0.95, shade * 0.93);
+            V3.hills.setColorAt(hi++, rockBase);
+          }
+        }
+      } else if (glbRock && t0 !== 's' && t0 !== 'w' && ((c * 1103515245) >>> 0) % 17 === 0) {
+        // Occasional mossy glacial erratics in forest clearings & hills
+        const x = ci * 20 + 4 + (hh % 12), z = cj * 20 + 4 + ((hh >>> 8) % 12), h0 = gh(x, z);
+        if (h0 > WATER_Y + 1.8 && clearGap(x, z, 2.0) >= 0) {
+          const s = 0.62 + ((hh >>> 16) % 4) * 0.18;
+          setInst3(V3.hills, hi, x, h0 - 0.3, z, s * 1.1, s * 0.7, s * 0.95, (hh % 628) / 100);
+          const shade = 0.52 + ((hh >>> 20) % 14) / 100;
+          rockBase.setRGB(shade * 0.88, shade * 0.94, shade * 0.84);
+          V3.hills.setColorAt(hi++, rockBase);
+        }
+      }
+    }
+    V3.hills.count = hi; V3.hills.visible = hi > 0;
+    if (hi > 0) { V3.hills.instanceMatrix.needsUpdate = true; V3.hills.instanceColor.needsUpdate = true; }
+
+    // 2. Forests with automatic clearings around houses/streets + silver-bark birches + edge stumps!
     let ti = 0, trI = 0, bi0 = 0, st0 = 0;
     const tc = new THREE.Color();
+    const barkPine = new THREE.Color(0x6e4e30), barkBirch = new THREE.Color(0xdad4c6), barkOak = new THREE.Color(0x7c5d3e);
     const pinePal = winter
       ? [0x4c6b6e, 0x5d7c7e, 0x7e999c, 0x3e5c60]
       : season === 3
@@ -1113,6 +1350,13 @@ function rebuildStatic(W0, now) {
         : season === 1
           ? [0x507d38, 0x628e42, 0x446d30]
           : [0x3d632e, 0x4c7235, 0x355828];
+    const birchPal = winter
+      ? [0x8e9ea4, 0x9aa8ae]
+      : season === 3
+        ? [0xe2b438, 0xd49c2a]
+        : season === 1
+          ? [0x6ca444, 0x7eb24e]
+          : [0x5d8d3c, 0x6e9c44];
     const scrubPal = winter
       ? [0x5e6e6a, 0x707f7b]
       : season === 3
@@ -1124,16 +1368,16 @@ function rebuildStatic(W0, now) {
       const stage = hasForest ? W0.forest[c] : (W0.ter[c] === 'f' ? (W0.wood[c] > 0 ? 5 : 2) : 0);
       if (stage < 2) continue;
       if (stage === 2) {
-        // Freshly felled stumps
         for (let i = 0; i < 2 && st0 < 2600; i++) {
           const x = (c % 50) * 20 + 4 + ((c * 31 + i * 47) % 12), z = Math.floor(c / 50) * 20 + 4 + ((c * 17 + i * 29) % 12);
+          if (clearGap(x, z, -1.5) < 0) continue;
           setInst(V3.stumps, st0++, x, gh(x, z) + 0.9, z, 0.85 + ((c + i) % 3) * 0.15, (c + i) * 1.1);
         }
       } else if (stage === 3) {
-        // Scrub (поросль): honest low bushes (bush.glb), no fake forest canopy
         const glbBush = typeof GLB3D !== 'undefined' && !!GLB3D.bush?.foliage;
         for (let i = 0; i < 2 && bi0 < 2800; i++) {
           const x = (c % 50) * 20 + 4 + ((c * 29 + i * 41) % 12), z = Math.floor(c / 50) * 20 + 4 + ((c * 19 + i * 37) % 12);
+          if (clearGap(x, z, 0.5) < 0) continue;
           const s = (glbBush ? 0.62 : 0.42) + ((c * 7 + i) % 4) * (glbBush ? 0.09 : 0.06);
           setInst3(V3.bushes, bi0, x, gh(x, z) + (glbBush ? 0 : 1.15 * s), z, s * 0.95, s * (glbBush ? 0.78 : 0.58), s * 0.92, (c + i) * 1.4);
           tc.setHex(scrubPal[(c + i) % scrubPal.length]);
@@ -1141,7 +1385,6 @@ function rebuildStatic(W0, now) {
           V3.bushes.setColorAt(bi0++, tc);
         }
       } else {
-        // Strictly stage-faithful forest: young (4) = low saplings, mature (5) = tall full canopies (pine.glb / bush.glb)
         const glbPine = typeof GLB3D !== 'undefined' && !!GLB3D.pine?.foliage;
         const glbBush = typeof GLB3D !== 'undefined' && !!GLB3D.bush?.foliage;
         const mature = stage >= 5;
@@ -1150,19 +1393,30 @@ function rebuildStatic(W0, now) {
         const cnt = Math.max(1, Math.round(maxTrees * Math.min(1, (W0.wood[c] || 1) / maxStock)));
         for (let i = 0; i < maxTrees; i++) {
           const x = (c % 50) * 20 + 3 + ((c * 31 + i * 47) % 14), z = Math.floor(c / 50) * 20 + 3 + ((c * 17 + i * 29) % 14);
+          const gap = clearGap(x, z, 1.8);
           const h0 = gh(x, z), var0 = ((c * 13 + i * 7) % 5) * 0.10;
+          if (gap < 0) {
+            // Tree cleared for village house/street/yard: leave an authentic cut stump right outside the immediate building edge!
+            if (gap > -3.5 && st0 < 2600 && ((c + i) % 2 === 0)) {
+              setInst(V3.stumps, st0++, x, h0 + 0.85, z, 0.8 + var0 * 0.3, (c + i));
+            }
+            continue;
+          }
           if (i < cnt) {
-            const isLeaf = mature && ((c * 17 + i * 11) % 5 === 0);
+            const isLeaf = mature && ((c * 17 + i * 11) % 4 === 0);
+            const isBirch = isLeaf && ((c * 23 + i * 13) % 3 === 0);
             if (isLeaf && bi0 < 2800 && trI < 3200) {
-              const s = 0.98 + var0 * 1.1;
-              setInst3(V3.trunks, trI++, x, h0 + (glbPine ? 0 : 3.4 * s), z, s * 0.9, s * 1.55, s * 0.9, (c + i));
-              setInst3(V3.bushes, bi0, x, h0 + (glbBush ? 6.2 * s : 9.0 * s), z, s * (glbBush ? 1.65 : 1.42), s * (glbBush ? 1.85 : 1.22), s * (glbBush ? 1.6 : 1.38), (c + i) * 0.9);
-              tc.setHex(leafPal[(c + i) % leafPal.length]);
+              const s = 0.96 + var0 * 1.1;
+              setInst3(V3.trunks, trI, x, h0 + (glbPine ? 0 : 3.4 * s), z, s * (isBirch ? 0.72 : 0.9), s * 1.55, s * (isBirch ? 0.72 : 0.9), (c + i));
+              V3.trunks.setColorAt(trI++, isBirch ? barkBirch : barkOak);
+              setInst3(V3.bushes, bi0, x, h0 + (glbBush ? 6.2 * s : 9.0 * s), z, s * (glbBush ? 1.60 : 1.40), s * (glbBush ? 1.80 : 1.22), s * (glbBush ? 1.55 : 1.36), (c + i) * 0.9);
+              tc.setHex(isBirch ? birchPal[(c + i) % birchPal.length] : leafPal[(c + i) % leafPal.length]);
               if (!C.dark) tc.offsetHSL(0, 0.03, 0.05);
               V3.bushes.setColorAt(bi0++, tc);
             } else if (ti < 3000 && trI < 3200) {
               const s = mature ? (0.96 + var0 * 1.1) : (0.50 + var0 * 0.45);
-              setInst(V3.trunks, trI++, x, h0 + (glbPine ? 0 : 1.8 * s), z, s);
+              setInst(V3.trunks, trI, x, h0 + (glbPine ? 0 : 1.8 * s), z, s);
+              V3.trunks.setColorAt(trI++, barkPine);
               setInst3(V3.trees, ti, x, h0 + 2.8 * s, z, s, s * (0.95 + ((c + i) % 3) * 0.08), s, (c + i) * 1.3);
               tc.setHex(pinePal[(c + i) % pinePal.length]);
               if (!C.dark) tc.offsetHSL(0, 0.03, 0.05);
@@ -1174,12 +1428,13 @@ function rebuildStatic(W0, now) {
         }
       }
     }
-    // Berry & hunting groves (W0.nodes) as clustered 3D orchard/shrub trees
+    // Berry & hunting groves (W0.nodes) as clustered 3D orchard/shrub trees (respecting village clearings)
     for (const nd of W0.nodes || []) {
       if (nd.kind === 'fish') continue;
       for (let i = 0; i < 6 && bi0 < 2800; i++) {
         const a = i * 1.047 + nd.id, r = i ? 12.5 : 0;
         const bx = nd.x + Math.cos(a) * r, bz = nd.y + Math.sin(a) * r, s = i ? 0.62 : 0.78;
+        if (clearGap(bx, bz, 0.5) < 0) continue;
         setInst3(V3.bushes, bi0, bx, gh(bx, bz) + 2.2 * s, bz, s * 1.1, s * 0.9, s * 1.1, a);
         tc.setHex(winter ? 0x7c8f88 : season === 3 ? 0xb86636 : 0x4b8744);
         if (!C.dark) tc.offsetHSL(0, 0.04, 0.06);
@@ -1190,6 +1445,96 @@ function rebuildStatic(W0, now) {
     for (const m of [V3.trees, V3.trunks, V3.bushes, V3.stumps]) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+
+    // 3. Meadow wildflowers, grass tufts & woodland ferns (V3.flora -> flora.glb, +1 draw call!)
+    if (V3.flora) {
+      let fi = 0;
+      const flCol = new THREE.Color();
+      const meadowPal = winter
+        ? [0x9aa4a2, 0x8b9694]
+        : season === 3
+          ? [0xc89a44, 0xae7c3a, 0x948c44]
+          : season === 1
+            ? [0x8ec458, 0xb8d46e, 0xd8d688, 0x72aa4a]
+            : [0x7eb24e, 0xc8be5c, 0xd4d098, 0x6c9c44];
+      const heatherPal = winter ? [0x8d959a] : season === 3 ? [0x9e6a56, 0x8c5a4c] : [0x9c7ea6, 0x8a7498, 0x8c965c];
+      for (let c = 0; c < 2500 && fi < 2600; c++) {
+        const t0 = W0.ter[c];
+        if (t0 === 's' || t0 === 'w') continue;
+        const hh = (c * 1664525 + 1013904223) >>> 0;
+        const ci = c % 50, cj = Math.floor(c / 50);
+        const density = t0 === 'b' ? 1 : t0 === 'h' ? 2 : 3;
+        for (let k = 0; k < density && fi < 2600; k++) {
+          const h2 = (hh ^ ((k + 1) * 2654435761)) >>> 0;
+          const x = ci * 20 + 2 + (h2 % 16), z = cj * 20 + 2 + ((h2 >>> 8) % 16);
+          const h0 = gh(x, z);
+          if (h0 < WATER_Y + 1.4 || h0 > 32) continue;
+          // Skip steep cliff faces & cleared village interiors/fields/streets
+          const sl = Math.hypot(gh(x + 3, z) - gh(x - 3, z), gh(x, z + 3) - gh(x, z - 3)) / 6;
+          if (sl > 0.34 || clearGap(x, z, -1.2) < 0) continue;
+          const s = (winter ? 0.65 : 0.85) + ((h2 >>> 16) % 6) * 0.14;
+          setInst3(V3.flora, fi, x, h0, z, s, s * (0.85 + ((h2 >>> 20) % 4) * 0.12), s, (h2 % 628) / 100);
+          const pal = h0 > 13.5 ? heatherPal : meadowPal;
+          flCol.setHex(pal[(h2 >>> 4) % pal.length]);
+          V3.flora.setColorAt(fi++, flCol);
+        }
+      }
+      V3.flora.userData.fullCount = fi;
+      V3.flora.count = (V3.lod ?? 2) >= 1 ? fi : 0;
+      V3.flora.visible = V3.flora.count > 0;
+      if (fi > 0) { V3.flora.instanceMatrix.needsUpdate = true; V3.flora.instanceColor.needsUpdate = true; }
+    }
+
+    // 4. Riverbank & cove reeds/cattails (V3.reeds -> reeds.glb, +1 draw call!)
+    if (V3.reeds) {
+      let ri0 = 0;
+      const rdCol = new THREE.Color();
+      const rdPal = winter ? [0x8c8a78, 0x7c7a6c] : season === 3 ? [0xb8964c, 0x9c8644] : [0x8cb25c, 0xa2be66, 0x789e4e];
+      // Line both riverbanks smoothly along W0.river!
+      const rv = W0.river;
+      if (rv && rv.length > 1) {
+        for (let k = 0; k < rv.length - 1 && ri0 < 950; k++) {
+          const rx0 = rv[k][0], rx1 = rv[k + 1][0];
+          if (rx0 < -900 || rx1 < -900) continue;
+          for (let sub = 0; sub < 4 && ri0 < 950; sub++) {
+            const tf = (sub + 0.25) / 4;
+            const rz = (k + tf) * 20 - 20;
+            const rx = rx0 + (rx1 - rx0) * tf;
+            for (const side of [-1, 1]) {
+              if (ri0 >= 950) break;
+              const h2 = ((k * 31 + sub * 17 + (side > 0 ? 7 : 13)) * 2654435761) >>> 0;
+              if ((h2 % 4) === 0) continue; // natural gaps
+              const x = rx + side * (11.2 + (h2 % 6) * 0.95), z = rz + (((h2 >>> 8) % 5) - 2) * 1.4;
+              if (x < 8 || x > 992 || z < 8 || z > 992) continue;
+              const h0 = gh(x, z);
+              if (h0 < WATER_Y - 0.55 || h0 > WATER_Y + 3.4 || clearGap(x, z, -0.5) < 0) continue;
+              const s = 0.82 + ((h2 >>> 16) % 5) * 0.14;
+              setInst3(V3.reeds, ri0, x, h0, z, s, s * (0.9 + ((h2 >>> 20) % 3) * 0.15), s, (h2 % 628) / 100);
+              rdCol.setHex(rdPal[h2 % rdPal.length]);
+              V3.reeds.setColorAt(ri0++, rdCol);
+            }
+          }
+        }
+      }
+      // Plus marsh & sheltered cove reed clumps
+      for (let c = 0; c < 2500 && ri0 < 950; c++) {
+        const t0 = W0.ter[c];
+        if (t0 !== 'm' && t0 !== 'b') continue;
+        const hh = (c * 2246822519) >>> 0;
+        if (t0 === 'b' && (hh % 4) !== 0) continue;
+        const ci = c % 50, cj = Math.floor(c / 50);
+        const x = ci * 20 + 3 + (hh % 14), z = cj * 20 + 3 + ((hh >>> 8) % 14), h0 = gh(x, z);
+        if (h0 < WATER_Y - 0.15 || h0 > WATER_Y + 2.1 || clearGap(x, z, 0.5) < 0) continue;
+        const s = 0.85 + ((hh >>> 16) % 5) * 0.14;
+        setInst3(V3.reeds, ri0, x, h0, z, s, s, s, (hh % 628) / 100);
+        rdCol.setHex(rdPal[hh % rdPal.length]);
+        V3.reeds.setColorAt(ri0++, rdCol);
+      }
+      V3.reeds.userData.fullCount = ri0;
+      V3.reeds.count = (V3.lod ?? 2) >= 1 ? ri0 : 0;
+      V3.reeds.visible = V3.reeds.count > 0;
+      if (ri0 > 0) { V3.reeds.instanceMatrix.needsUpdate = true; V3.reeds.instanceColor.needsUpdate = true; }
     }
   }
 
@@ -1408,7 +1753,8 @@ function updateAtmosphere3D(W0, now) {
     su.uSunGlow.value = (rain ? 0.12 : 0.55) * (1 - night * 0.9);
   }
 
-  // Update animated water shader uniforms (depth shallows, shoreline foam, sunlit glints, wind & ice)
+  // Update animated water shader & soft drifting cloud shadow uniforms
+  if (V3.cloudUniform) V3.cloudUniform.value = reduce ? 4.2 : now * 0.001;
   if (V3.waterMat?.uniforms) {
     const wu = V3.waterMat.uniforms;
     wu.uTime.value = reduce ? 1.5 : now * 0.001;
@@ -1487,7 +1833,11 @@ function render3D(now) {
   const W0 = S;
   const camDist = V3.cam.position.distanceTo(V3.ctl.target);
   const lod = camDist > 920 ? 0 : camDist > 460 ? 1 : 2;
-  if (lod !== V3.lod) { V3.lod = lod; V3.objAt = 0; }
+  if (lod !== V3.lod) {
+    V3.lod = lod; V3.objAt = 0;
+    if (V3.flora) { V3.flora.count = lod >= 1 ? (V3.flora.userData.fullCount || 0) : 0; V3.flora.visible = V3.flora.count > 0; }
+    if (V3.reeds) { V3.reeds.count = lod >= 1 ? (V3.reeds.userData.fullCount || 0) : 0; V3.reeds.visible = V3.reeds.count > 0; }
+  }
   rebuildStatic(W0, now);
   updateAtmosphere3D(W0, now);
 
@@ -1762,11 +2112,95 @@ function render3D(now) {
     setInst(V3.wreckWood, wreckCount++, plank.x, Math.max(-2, gh(plank.x, plank.y)) + 1, plank.y, 1, -plank.angle);
   }
   V3.wreckWood.count = wreckCount; V3.wreckWood.visible = wreckCount > 0; if (wreckCount > 0) V3.wreckWood.instanceMatrix.needsUpdate = true;
+  // Wild antlered forest deer (deer.glb — natural grazing, strolling, alert pauses & fleeing gently from nearby villagers!)
   let dr = 0;
-  if (lod >= 1) for (const nd of W0.nodes) {
-    if (nd.kind === 'fish') continue;
-    const nn = nd.amt / nd.cap > 0.6 ? 2 : nd.amt / nd.cap > 0.3 ? 1 : 0;
-    for (let i = 0; i < nn && dr < 80; i++) { const ang = (reduce ? 0 : now / 5000) * (i ? -1 : 1) + nd.id + i * 3, x = nd.x + Math.cos(ang) * 24, z = nd.y + Math.sin(ang) * 24, y = gh(x, z), ry = -ang + (i ? 0 : Math.PI); setInst(V3.deer, dr, x, y + 3.2, z, 1, ry); const hx = x + Math.cos(ang + (i ? -1.57 : 1.57)) * 3.8, hz = z + Math.sin(ang + (i ? -1.57 : 1.57)) * 3.8; setInst(V3.deerH, dr, hx, y + 5.7, hz, 1, ry); dr++; }
+  if (lod >= 1) {
+    const tSec = reduce ? 12.0 : now * 0.001;
+    const deerCol = [new THREE.Color(0xf6eee4), new THREE.Color(0xdcc6ae), new THREE.Color(0xe8d6c0)];
+    for (const nd of W0.nodes) {
+      if (nd.kind === 'fish') continue;
+      const nn = nd.amt / nd.cap > 0.65 ? 3 : nd.amt / nd.cap > 0.3 ? 2 : 1;
+      for (let i = 0; i < nn && dr < 90; i++) {
+        const sid = (nd.id * 43 + i * 19) & 1023;
+        const period = 20 + (sid % 9);
+        const phaseOff = (sid * 0.193) % 1;
+        const cyc = tSec / period + phaseOff;
+        const phase = cyc - Math.floor(cyc);
+        const u = typeof animalWanderU === 'function' ? animalWanderU(tSec, period, phaseOff) * 1.25 + sid * 0.7 : (tSec * 0.12 + sid);
+        const u2 = u + 0.05;
+        const baseA = (i / Math.max(1, nn)) * Math.PI * 2 + nd.id * 0.8;
+        const posAt = uu => [
+          nd.x + Math.cos(baseA) * 11 + Math.sin(uu * 0.85 + sid) * 12 + Math.cos(uu * 0.41 - sid) * 6,
+          nd.y + Math.sin(baseA) * 11 + Math.cos(uu * 0.73 + sid) * 12 + Math.sin(uu * 0.47 + sid) * 6
+        ];
+        let [x, z] = posAt(u), [nx, nz] = posAt(u2);
+        // Alert wildlife: if a villager passes close by, shyly step away into forest cover!
+        let spooked = false;
+        for (let k = 0; k < W0.agents.length && k < 120; k += 2) {
+          const dp = D.get(W0.agents[k].id);
+          if (!dp) continue;
+          const ddx = x - dp.x, ddz = z - dp.y, dd = Math.hypot(ddx, ddz);
+          if (dd < 22 && dd > 0.5) {
+            const push = (22 - dd) * 0.55;
+            x += (ddx / dd) * push; z += (ddz / dd) * push;
+            nx = x + ddx / dd; nz = z + ddz / dd;
+            spooked = true;
+            break;
+          }
+        }
+        let y = gh(x, z);
+        if (y < WATER_Y + 0.75) { x = nd.x + (x - nd.x) * 0.35; z = nd.y + (z - nd.y) * 0.35; y = Math.max(WATER_Y + 0.75, gh(x, z)); }
+        let ry = Math.atan2(nx - x, nz - z);
+        let pitch = 0, roll = 0, yOff = 0;
+        const moving = spooked || (!reduce && phase < 0.44);
+        const grazing = !spooked && phase >= 0.48 && phase < 0.84;
+        if (moving) {
+          const stride = tSec * (spooked ? 11.5 : 6.8) + sid;
+          yOff = Math.abs(Math.sin(stride)) * (spooked ? 0.42 : 0.18);
+          roll = Math.sin(stride) * 0.06;
+        } else if (grazing) {
+          const gEase = Math.sin(Math.min(1, (phase - 0.48) / 0.36) * Math.PI);
+          pitch = (0.28 + Math.sin(tSec * 4.5 + sid) * 0.05) * Math.min(1, gEase * 2.2);
+        } else {
+          ry += Math.sin(tSec * 1.4 + sid) * 0.32;
+        }
+        const sc = (i === 0 ? 1.05 : 0.86) + (sid % 4) * 0.04; // stag slightly larger than does!
+        if (V3.deerGLB) {
+          setInst3(V3.deer, dr, x, y + yOff, z, sc, sc, sc, ry, pitch, roll);
+          if (V3.deer.instanceColor) V3.deer.setColorAt(dr, deerCol[sid % deerCol.length]);
+        } else {
+          setInst(V3.deer, dr, x, y + 3.2, z, 1, ry);
+          if (V3.deerH) setInst(V3.deerH, dr, x + Math.sin(ry) * 3.8, y + 5.7, z + Math.cos(ry) * 3.8, 1, ry);
+        }
+        dr++;
+      }
+    }
+  }
+  // Soaring coastal gulls & woodland birds (bird.glb — gentle thermal arcs over bays, hills & fields!)
+  if (V3.birds) {
+    let biB = 0;
+    const tSec = reduce ? 16.0 : now * 0.001;
+    const isNight = dayWatch && dailyNight > 0.45;
+    const birdWhite = new THREE.Color(0xf6f8fa), birdDark = new THREE.Color(0x6e7680);
+    const nBirds = isNight ? 0 : (lod === 0 ? 14 : 24);
+    for (let i = 0; i < nBirds && biB < 32; i++) {
+      const grp = i % 4;
+      const cx = (grp === 0 ? 280 : grp === 1 ? 720 : grp === 2 ? 420 : 620) + Math.sin(i * 1.7) * 90;
+      const cz = (grp === 0 ? 220 : grp === 1 ? 310 : grp === 2 ? 700 : 540) + Math.cos(i * 2.1) * 90;
+      const rad = 65 + (i % 5) * 28;
+      const spd = (0.14 + (i % 4) * 0.03) * (i % 2 ? 1 : -1);
+      const a = tSec * spd + i * 1.37;
+      const bx = cx + Math.cos(a) * rad, bz = cz + Math.sin(a) * rad * 0.78;
+      const vx = -Math.sin(a) * rad * spd, vz = Math.cos(a) * rad * 0.78 * spd;
+      const by = Math.max(58, gh(bx, bz) + 52) + Math.sin(tSec * 0.55 + i) * 7.5;
+      const yaw = Math.atan2(vx, vz);
+      const bank = (spd > 0 ? -0.22 : 0.22) + Math.sin(tSec * 2.6 + i) * 0.07;
+      const sc = 0.42 + (i % 3) * 0.08;
+      setInst3(V3.birds, biB, bx, by, bz, sc, sc, sc, yaw, Math.cos(tSec * 0.55 + i) * 0.08, bank);
+      V3.birds.setColorAt(biB++, i % 3 === 0 ? birdDark : birdWhite);
+    }
+    V3.birds.count = biB; V3.birds.visible = biB > 0;
+    if (biB > 0) { V3.birds.instanceMatrix.needsUpdate = true; V3.birds.instanceColor.needsUpdate = true; }
   }
   { let si2 = 0; for (const sp of W0.springs || []) if (!sp.dry && si2 < 20) setInst(V3.springM, si2++, sp.x, gh(sp.x, sp.y) + 0.6, sp.y, sp.big ? 1.25 : 1); if (lod >= 1 && typeof appendRiverRipples3D === 'function') si2 = appendRiverRipples3D(W0, now, si2); V3.springM.count = si2; V3.springM.visible = si2 > 0; if (si2 > 0) V3.springM.instanceMatrix.needsUpdate = true; }
   let bodyCount = vi;
@@ -1777,7 +2211,9 @@ function render3D(now) {
     [bodyCount, cw] = appendRiverFishing3D(W0, now, bodyCount, cw);
   }
   for (const [m, k] of [[V3.bucket, bk], [V3.cargoW, cw], [V3.cargoS, cs], [V3.cargoF, cf], [V3.deer, dr], [V3.deerH, dr]]) {
-    const cnt = Math.min(k, m.instanceMatrix.count); m.count = cnt; m.visible = cnt > 0; if (cnt > 0) m.instanceMatrix.needsUpdate = true;
+    if (!m) continue;
+    const cnt = Math.min(k, m.instanceMatrix.count); m.count = cnt; m.visible = cnt > 0;
+    if (cnt > 0) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
   const orbiting = typeof stepVillageOrbit3D === 'function' && stepVillageOrbit3D(now);
   const tracked = !orbiting ? followedPlace() : null;

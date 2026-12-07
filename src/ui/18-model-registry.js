@@ -652,6 +652,26 @@ function renderSite2D(c, st, g, W0, opts = {}) {
   return true;
 }
 
+/* ---------- Shared terrain-hugging wattle fence helper (zero floating planks on hillsides!) ---------- */
+function addSlopeFence3D(kit, a, b0, P, railH = 1.18) {
+  const totalLen = Math.hypot(b0.x - a.x, b0.y - a.y); if (totalLen < 0.8) return;
+  const fy = Math.atan2(b0.y - a.y, b0.x - a.x);
+  const nSub = Math.max(1, Math.min(6, Math.ceil(totalLen / 4.8)));
+  for (let i = 0; i < nSub; i++) {
+    const t0 = i / nSub, t1 = (i + 1) / nSub;
+    const ax = a.x + (b0.x - a.x) * t0, az = a.y + (b0.y - a.y) * t0;
+    const bx = a.x + (b0.x - a.x) * t1, bz = a.y + (b0.y - a.y) * t1;
+    const yA = gh(ax, az), yB = gh(bx, bz);
+    const segLen = totalLen / nSub;
+    const slopePitch = Math.atan2(yB - yA, segLen);
+    const hyp = Math.hypot(segLen, yB - yA);
+    const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5, my = (yA + yB) * 0.5;
+    kit.pools.woodBox.add(mx, my + railH * 0.48, mz, hyp + 0.14, railH, 0.26, -fy, P.fence, 0, slopePitch);
+    kit.pools.woodCyl.add(ax, yA + railH * 0.45, az, 0.28, railH + 0.65, 0.28, 0, P.palisade);
+  }
+  kit.pools.woodCyl.add(b0.x, gh(b0.x, b0.y) + railH * 0.45, b0.y, 0.28, railH + 0.65, 0.28, 0, P.palisade);
+}
+
 /* ---------- Yard outbuildings & fence (B1 / B3a) ---------- */
 function renderYard3D(kit, hh, P) {
   if (!hh || hh.ruined || !hh.out || typeof SIM.yardLayout !== 'function') return;
@@ -666,19 +686,16 @@ function renderYard3D(kit, hh, P) {
   }
   if (lay.fence && lay.fence.length === 4) {
     const [p0, p1, p2, p3] = lay.fence, gate = lay.gate;
-    // Early-medieval low wattle fence (плетень), rendered strictly when hh.out.fence exists in data
-    const addSeg = (a, b0) => {
-      const len = Math.hypot(b0.x - a.x, b0.y - a.y); if (len < 0.8) return;
-      const mx = (a.x + b0.x) * 0.5, mz = (a.y + b0.y) * 0.5, fy = Math.atan2(b0.y - a.y, b0.x - a.x);
-      kit.pools.woodBox.add(mx, gh(mx, mz) + 0.58, mz, len, 1.15, 0.28, -fy, P.fence);
-    };
-    addSeg(p1, p2); addSeg(p2, p3); addSeg(p3, p0);
+    addSlopeFence3D(kit, p1, p2, P, 1.18);
+    addSlopeFence3D(kit, p2, p3, P, 1.18);
+    addSlopeFence3D(kit, p3, p0, P, 1.18);
     if (gate) {
       const dx = p1.x - p0.x, dy = p1.y - p0.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, gap = Math.min(2.2, l * 0.22);
       const gL = { x: gate.x - ux * gap, y: gate.y - uy * gap }, gR = { x: gate.x + ux * gap, y: gate.y + uy * gap };
-      addSeg(p0, gL); addSeg(gR, p1);
-      for (const gp of [gL, gR]) kit.pools.woodCyl.add(gp.x, gh(gp.x, gp.y) + 0.85, gp.y, 0.42, 1.7, 0.42, 0, P.palisade);
-    } else addSeg(p0, p1);
+      addSlopeFence3D(kit, p0, gL, P, 1.18);
+      addSlopeFence3D(kit, gR, p1, P, 1.18);
+      for (const gp of [gL, gR]) kit.pools.woodCyl.add(gp.x, gh(gp.x, gp.y) + 0.72, gp.y, 0.42, 2.1, 0.42, 0, P.palisade);
+    } else addSlopeFence3D(kit, p0, p1, P, 1.18);
   }
 }
 
