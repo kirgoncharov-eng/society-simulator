@@ -30,7 +30,10 @@ async function loadEmbeddedModels3D(T) {
     ['deer', 'deer.glb'],
     ['cow', 'cow.glb'],
     ['sheep', 'sheep.glb'],
-    ['bird', 'bird.glb']
+    ['bird', 'bird.glb'],
+    ['bridge', 'bridge.glb'],
+    ['cart', 'cart.glb'],
+    ['props', 'props.glb']
   ];
 
   const parseOne = (key, file) => new Promise(resolve => {

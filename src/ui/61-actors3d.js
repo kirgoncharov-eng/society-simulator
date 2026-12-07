@@ -159,6 +159,10 @@ function isInsideObs3D(x, z, obs, pad = 0) {
 }
 
 function isPointInsideBuilding3D(x, z, pad = 0.2) {
+  return isPointInsideOtherBuilding3D(x, z, null, pad);
+}
+
+function isPointInsideOtherBuilding3D(x, z, skipKey = null, pad = 0.2) {
   const grid = V3.obsGrid, list = V3.obstacles;
   if (!grid || !list || !list.length) return false;
   const ci = Math.max(0, Math.min(OBS_N - 1, Math.floor(x / OBS_CELL)));
@@ -166,7 +170,9 @@ function isPointInsideBuilding3D(x, z, pad = 0.2) {
   const bucket = grid[cj * OBS_N + ci];
   if (!bucket) return false;
   for (let k = 0; k < bucket.length; k++) {
-    if (isInsideObs3D(x, z, list[bucket[k]], pad)) return true;
+    const obs = list[bucket[k]];
+    if (skipKey && obs.key === skipKey) continue;
+    if (isInsideObs3D(x, z, obs, pad)) return true;
   }
   return false;
 }
