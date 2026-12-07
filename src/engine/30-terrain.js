@@ -60,10 +60,14 @@ function genTerrain(S) {
     } else {
       land = 428 - Math.hypot(dx, dy);
     }
+    // Broad headlands and bays break the shared oval; the isthmus keeps its low neck.
+    const headland = Math.cos(a - phase[1]), bay = Math.cos(a - phase[2]);
+    const lobes = (type === 'isthmus' ? 0.3 : 1) *
+      (64 * Math.max(0, headland) ** 8 - 81 * Math.max(0, bay) ** 9 + 8);
     const coastNoise = amplitude[0] * Math.sin(2 * a + phase[0]) * (type === 'isthmus' ? 0.35 : 1)
       + amplitude[1] * Math.sin(3 * a + phase[1]) + amplitude[2] * Math.sin(5 * a + phase[2])
       + (vn(E2, x / 1000, y / 1000, 6) - 0.5) * 34;
-    return Math.max(land + coastNoise, neck);
+    return Math.max(land + lobes + coastNoise, neck);
   }
 
   const pts = type === 'springs' ? null : [];
