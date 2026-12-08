@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Мельница на троих — прототип КМ1.0</title>
+<meta name="claude:search" content="Текстовый прототип переговоров: за 150 дней до зимы договориться с дворами трёх деревень о лесе, работе и праве на берег и поставить общую мельницу. Карта острова, список людей с причинами расположения, предложения «что просишь — что даёшь», ответы утром, большая вода. Тёмная страница в духе стратегии-песочницы.">
 <style>
   :root { --bg:#1c1a17; --panel:#26231f; --line:#3b362f; --ink:#ece4d6; --dim:#a89f90; --gold:#d8b46a; --ok:#86b77a; --bad:#d9705f; --water:#5aa6c8; }
   * { box-sizing: border-box; }
@@ -56,6 +57,7 @@
   <h1>Мельница на троих</h1>
   <span class="badge" id="verOffice"></span>
   <span class="badge" id="verInfo"></span>
+  <span class="badge">версия: <a href="#free-A">без должности A</a> · <a href="#free-B">без должности B</a> · <a href="#office-A">с должностью A</a> · <a href="#office-B">с должностью B</a></span>
   <span class="badge day" id="dayLbl"></span>
   <span class="badge" id="grainLbl"></span>
   <button class="primary" id="endDay">Закончить день</button>
@@ -79,6 +81,7 @@
       <h2>Где ты сегодня</h2>
       <div class="places row" id="places"></div>
       <div class="help" id="placeHelp"></div>
+      <div class="offer" id="note" style="display:none"></div>
       <div id="people"></div>
       <div id="incoming"></div>
       <div id="deal"></div>
@@ -103,9 +106,12 @@
 // КМ1.0 — одноразовый прототип. Правила сделок здесь упрощённые и в движок не переносятся: переносятся выводы.
 // Люди, дворы, запасы, доверие, рельеф и река взяты из настоящего мира (tools/mill-scenario.mjs).
 const SC = window.SCENARIO;
-const Q = new URLSearchParams(location.search);
-const OFFICE = Q.get('office') === '1';           // с должностью: герою поручена общинная стройка
-const INFO = Q.get('info') === 'B' ? 'B' : 'A';   // A — отметку разлива знают все; B — только один двор
+// версия: ?office=1&info=B в адресе файла или #office-B (в рамке артефакта доходит только #)
+const Q = new URLSearchParams(location.search), H = location.hash.slice(1);
+const OFFICE = Q.get('office') === '1' || /^office/.test(H);   // с должностью: герою поручена общинная стройка
+const INFO = Q.get('info') === 'B' || /-B$/.test(H) ? 'B' : 'A';  // A — отметку разлива знают все; B — только один двор
+addEventListener('hashchange', () => location.reload());
+const note = t => { G.noteKeep = !!t; const n = document.getElementById('note'); if (n) { n.textContent = t; n.style.display = t ? 'block' : 'none'; } };
 const DAYS = 150;
 const SEASONS = [[0, 'весна, сев'], [26, 'весна'], [45, 'лето, путина'], [95, 'лето, сенокос'], [110, 'осень, жатва'], [135, 'осень, перед зимой']];
 const BUSY = { // доля дня, занятая своим хозяйством, по занятию и дню
@@ -339,8 +345,8 @@ function woodCapLabor() { // without timber on site the workers stand idle
 
 // --- actions
 function propose(p, o) {
-  if (G.workToday) { alert('Сегодня ты на стройке — переговоры завтра.'); return; }
-  if (G.queue.some(x => x.who === p.id)) { alert('Этому человеку ты уже сделал предложение сегодня — ответ будет утром.'); return; }
+  if (G.workToday) { note('Сегодня ты на стройке — переговоры завтра.'); return; }
+  if (G.queue.some(x => x.who === p.id)) { note('Этому человеку ты уже сделал предложение сегодня — ответ будет утром.'); return; }
   G.queue.push({ who: p.id, o });
   say(`Ты предлагаешь ${p.name}: ${offerText(o)}. Ответ — утром`);
   ev('propose', { who: p.name, o });
@@ -356,7 +362,7 @@ function takeIncoming(i, yes) {
   render();
 }
 function chooseSite(key) {
-  if (G.site && G.site !== key && (G.wood || G.labor)) { if (!confirm('Перенести стройку? Половина сделанной работы пропадёт, лес перевезут.')) return; G.labor = Math.round(G.labor / 2); }
+  if (G.site && G.site !== key && (G.wood || G.labor)) { if (G.moveAsk !== key) { G.moveAsk = key; note('Перенести стройку? Половина сделанной работы пропадёт, лес перевезут. Нажми место ещё раз, чтобы перенести.'); return; } G.labor = Math.round(G.labor / 2); say('Стройку переносят: половина работы пропала', 'no'); G.moveAsk = null; }
   G.site = key; ev('site', { key }); say(`Ты выбираешь место: «${SC.sites.find(s => s.key === key).label}»`); render();
 }
 function callCommonWork() {
@@ -409,6 +415,7 @@ function near(c, N) { // only the river valley floods, not every low cell of the
 
 function el(tag, attrs = {}, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'onclick') e.onclick = v; else if (k === 'html') e.innerHTML = v; else e.setAttribute(k, v); } for (const c of kids) e.append(c); return e; }
 function render() {
+  if (G.noteKeep) G.noteKeep = false; else note('');
   document.getElementById('verOffice').innerHTML = G.office ? 'с должностью: тебе поручена общинная стройка' : (OFFICE ? 'должность отобрана сходом' : 'без должности');
   document.getElementById('verInfo').innerHTML = `сведение ${INFO}: ${INFO === 'A' ? 'отметку разлива знают все' : 'отметку разлива знает один двор'}`;
   document.getElementById('dayLbl').textContent = `${fmtDay(G.day)} · ${seasonOf(G.day)} · до зимы ${DAYS - G.day}`;
@@ -437,7 +444,7 @@ function render() {
   const box = document.getElementById('people'); box.innerHTML = '';
   if (G.place === 'site') {
     ph.innerHTML = G.site ? 'Можно поработать самому: +1 день работы к вечеру. В день работы на стройке переговоров нет.' : 'Сначала выбери место.';
-    if (G.site) box.append(el('button', { onclick: () => { if (G.queue.length) { alert('Сегодня ты уже вёл переговоры.'); return; } G.workToday = true; say('Ты весь день работаешь на стройке'); ev('work'); render(); }, ...(G.workToday ? { disabled: '' } : {}) }, G.workToday ? 'Сегодня ты на стройке' : 'Работать здесь сегодня'));
+    if (G.site) box.append(el('button', { onclick: () => { if (G.queue.length) { note('Сегодня ты уже вёл переговоры — на стройку завтра.'); return; } G.workToday = true; say('Ты весь день работаешь на стройке'); ev('work'); render(); }, ...(G.workToday ? { disabled: '' } : {}) }, G.workToday ? 'Сегодня ты на стройке' : 'Работать здесь сегодня'));
     if (G.office) box.append(el('button', { onclick: callCommonWork }, `Созвать общинную работу «${homeV.name}»`));
   } else {
     const v = W(G.place);
@@ -487,8 +494,8 @@ function renderDeal() {
   box.append(el('div', { class: 'row' }, el('button', { class: 'primary', onclick: () => {
     const v = id => +(document.getElementById(id)?.value || 0), c = id => !!document.getElementById(id)?.checked;
     const o = { wood: v('fWood'), laborDays: v('fLabor'), laborFrom: Math.max(G.day + 1, v('fFrom') - 1), right: c('fRight'), grain: v('fGrain'), share: v('fShare'), freeGrind: c('fFree'), returnDays: v('fRet') };
-    if (!o.wood && !o.laborDays && !o.right) { alert('Попроси хотя бы лес, работу или право на берег.'); return; }
-    if (o.grain > availGrain() - queued('grain') || o.share > G.share - queued('share')) { alert('Столько у тебя нет (с учётом уже сделанных сегодня предложений).'); return; }
+    if (!o.wood && !o.laborDays && !o.right) { note('Попроси хотя бы лес, работу или право на берег.'); return; }
+    if (o.grain > availGrain() - queued('grain') || o.share > G.share - queued('share')) { note('Столько у тебя нет (с учётом уже сделанных сегодня предложений).'); return; }
     propose(p, o);
   } }, 'Предложить (ответ утром)')));
 }
@@ -509,12 +516,15 @@ function openQuestions() {
     <p>2. Хотелось ли договариваться дальше? (1 — нет, 5 — очень)</p><input type="number" id="q2" min="1" max="5">
     <p>3. Повлияла ли отметка разлива на выбор места или условий? Как?</p><textarea id="q3"></textarea>
     <p>4. Что было непонятно или скучно?</p><textarea id="q4"></textarea>
-    <div class="row" style="margin-top:10px"><button class="primary" id="save">Сохранить ответы и журнал (файл)</button><button id="copy">Скопировать в буфер</button><button id="close">Вернуться к игре</button></div>`;
+    <div class="row" style="margin-top:10px"><button class="primary" id="copy">Скопировать ответы и журнал</button><button id="save">Сохранить файлом</button><button id="close">Вернуться к игре</button></div>`;
   document.getElementById('modal').style.display = 'flex';
   const pack = () => JSON.stringify({ version: { office: OFFICE, info: INFO }, scenario: { seed: SC.seed, year: SC.year, model: SC.model }, outcome: G.done || 'stopped', day: G.day, site: G.site, wood: G.wood, labor: G.labor, deals: G.deals, failures: G.failures, floodDay: G.floodDay, answers: { q1: q('q1'), q2: q('q2'), q3: q('q3'), q4: q('q4') }, events: G.events, log: G.log.slice().reverse() }, null, 1);
   const q = id => document.getElementById(id).value;
-  document.getElementById('save').onclick = () => { G.answered = true; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([pack()], { type: 'application/json' })); a.download = `mill-${OFFICE ? 'office' : 'free'}-${INFO}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`; a.click(); };
-  document.getElementById('copy').onclick = () => navigator.clipboard.writeText(pack()).then(() => alert('Скопировано'));
+  const show = () => { let t = document.getElementById('dump'); if (!t) { t = document.createElement('textarea'); t.id = 'dump'; t.readOnly = true; t.style.minHeight = '120px'; box.append(t); } t.value = pack(); t.select(); };
+  let framed = true; try { framed = window.top !== window; } catch (e) {}
+  if (framed) document.getElementById('save').remove(); // in the artifact frame downloads do nothing: copy only
+  else document.getElementById('save').onclick = () => { G.answered = true; show(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([pack()], { type: 'application/json' })); a.download = `mill-${OFFICE ? 'office' : 'free'}-${INFO}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`; a.click(); };
+  document.getElementById('copy').onclick = () => { G.answered = true; show(); try { navigator.clipboard.writeText(pack()).then(() => { document.getElementById('copy').textContent = 'Скопировано — вставь в чат или в PR'; }, () => { document.getElementById('copy').textContent = 'Не вышло: скопируй текст из поля ниже'; }); } catch (e) { document.getElementById('copy').textContent = 'Скопируй текст из поля ниже'; } };
   document.getElementById('close').onclick = () => { document.getElementById('modal').style.display = 'none'; };
 }
 
