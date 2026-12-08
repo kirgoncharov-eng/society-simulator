@@ -197,46 +197,58 @@ function renderSeaVessels3D(W0, now) {
   const colShipHull = new T.Color(0x4a2f1b);
   const colShipSail = new T.Color(0xf4d28c);
 
-  // 1. Settler / emigrant boats (curved clinker hull + wind-billowed cream square sail)
+  // 1. Settler / emigrant boats (curved clinker hull + wind-billowed cream square sail, weather-reactive wave heave & pitch)
   const wy = typeof WATER_Y === 'number' ? WATER_Y : -3.6;
   const glbBoat = typeof GLB3D !== 'undefined' && !!GLB3D.boat?.hull;
+  const wk = W0.weather?.kind || 'clear';
+  const seaSwell = W0.frozen || reduce ? 0 : wk === 'storm' ? 1.95 : wk === 'rain' ? 1.38 : 1.0;
   for (const b of W0.boats || []) {
     const p = boatPos(b, W0.tick);
     if (!p || hb >= maxH) continue;
-    const bob = p.beached || reduce ? 0 : Math.sin(now / 520 + b.t) * 0.45;
+    const ph = now / 520 + b.t * 0.7;
+    const bob = p.beached ? 0 : Math.sin(ph) * 0.45 * seaSwell;
+    const pitch = p.beached ? 0 : Math.cos(ph * 0.85) * 0.045 * seaSwell;
+    const roll = p.beached ? 0 : Math.sin(ph * 1.15 + 1.1) * 0.065 * seaSwell;
     const afloat = wy + (glbBoat ? -0.25 : 0.5) + bob;
     const hullY = p.beached ? Math.max(wy + 0.1, gh(p.x, p.y)) : afloat;
     const sc = p.fade * 0.92;
-    setInst3(V3.hull, hb, p.x, hullY + (glbBoat ? 0 : 1.4), p.y, sc, sc * 0.95, sc * 0.95, -p.a, 0, 0);
+    setInst3(V3.hull, hb, p.x, hullY + (glbBoat ? 0 : 1.4), p.y, sc, sc * 0.95, sc * 0.95, -p.a, pitch, roll);
     V3.hull.setColorAt(hb++, colSettlerHull);
     if (!p.beached && sl < maxS) {
-      setInst3(V3.sail, sl, p.x, afloat + 10.8, p.y, sc, sc, sc, -p.a, 0, 0);
+      const billow = 1 + Math.sin(ph * 1.3) * 0.05 * seaSwell;
+      setInst3(V3.sail, sl, p.x, afloat + 10.8, p.y, sc, sc, sc * billow, -p.a, pitch * 0.65, roll * 0.85);
       V3.sail.setColorAt(sl++, colSettlerSail);
     }
   }
 
-  // 2. Village sea fishing boats (curved open clinker skiff, NO sail, gentle wave bob & pitch)
+  // 2. Village sea fishing boats (curved open clinker skiff — gentle pier ripple when moored, full wave roll/pitch at sea!)
   for (const b of collectFishingBoats(W0, now)) {
     if (hb >= maxH) break;
     const phase = now / 580 + b.x * 0.09 + b.y * 0.05;
-    const bob = b.atSea && !reduce ? Math.sin(phase) * 0.35 : 0;
-    const roll = b.atSea && !reduce ? Math.cos(phase * 0.8) * 0.08 : 0;
+    const rockK = b.atSea ? seaSwell : (b.pier ? seaSwell * 0.34 : 0);
+    const bob = rockK > 0 ? Math.sin(phase) * 0.35 * rockK : 0;
+    const roll = rockK > 0 ? Math.cos(phase * 0.85) * 0.085 * rockK : 0;
+    const pitch = rockK > 0 ? Math.sin(phase * 0.65 + 0.7) * 0.045 * rockK : 0;
     const hullY = b.atSea
       ? (wy + (glbBoat ? -0.18 : 0.05) + bob)
-      : (b.pier ? wy + (glbBoat ? -0.12 : 0.25) : Math.max(wy + 0.05, gh(b.x, b.y)));
-    setInst3(V3.hull, hb, b.x, hullY + (glbBoat ? 0 : 0.45), b.y, 0.56, 0.58, 0.60, -b.a, 0, roll);
+      : (b.pier ? wy + (glbBoat ? -0.12 : 0.25) + bob : Math.max(wy + 0.05, gh(b.x, b.y)));
+    setInst3(V3.hull, hb, b.x, hullY + (glbBoat ? 0 : 0.45), b.y, 0.56, 0.58, 0.60, -b.a, pitch, roll);
     V3.hull.setColorAt(hb++, colFishHull);
   }
 
   // 3. Overseas trading ships (large broad clinker merchant cog + tall warm ochre-cream sail)
   for (const sh of collectOverseasShips(W0, now)) {
     if (hb >= maxH) break;
-    const bob = reduce ? 0 : Math.sin(now / 700 + sh.x * 0.04) * 0.55;
+    const ph = now / 700 + sh.x * 0.04;
+    const bob = Math.sin(ph) * 0.55 * seaSwell;
+    const pitch = Math.cos(ph * 0.75) * 0.038 * seaSwell;
+    const roll = Math.sin(ph * 0.95 + 0.9) * 0.055 * seaSwell;
     const sc = sh.fade;
-    setInst3(V3.hull, hb, sh.x, wy + (glbBoat ? -0.45 : 3.0) + bob, sh.y, sc * 1.48, sc * 1.38, sc * 1.52, -sh.a, 0, 0);
+    setInst3(V3.hull, hb, sh.x, wy + (glbBoat ? -0.45 : 3.0) + bob, sh.y, sc * 1.48, sc * 1.38, sc * 1.52, -sh.a, pitch, roll);
     V3.hull.setColorAt(hb++, colShipHull);
     if (sl < maxS) {
-      setInst3(V3.sail, sl, sh.x, wy + bob + 16.0, sh.y, sc * 1.35, sc * 1.48, sc * 1.48, -sh.a, 0, 0);
+      const billow = 1 + Math.sin(ph * 1.2) * 0.045 * seaSwell;
+      setInst3(V3.sail, sl, sh.x, wy + bob + 16.0, sh.y, sc * 1.35, sc * 1.48, sc * 1.48 * billow, -sh.a, pitch * 0.6, roll * 0.8);
       V3.sail.setColorAt(sl++, colShipSail);
     }
   }
