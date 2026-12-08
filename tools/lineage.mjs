@@ -30,7 +30,7 @@ const POLICIES = ['eldest', 'family', 'youngest', 'best'];
 export function runIsland(i, years, check = false) {
   const seed = 5000 + (i + OFF) * 7919, S = SIM.newWorld(seed, {});
   const people = [], byAgent = new Map(), byKid = new Map();
-  const person = (born, sex, mo, fa) => { const r = { n: people.length, born, sex, mo, fa, died: null, why: null }; people.push(r); return r; };
+  const person = (born, sex, mo, fa) => { const r = { n: people.length, born, sex, mo, fa, died: null, why: null, wed: null }; people.push(r); return r; };
   const parentOf = id => (id != null && byAgent.has(id) ? byAgent.get(id).n : null);
   const addAgent = a => byAgent.set(a.id, person(a.bornT ?? Math.round(S.tick - a.age * DAY), a.sex, parentOf(a.mother), parentOf(a.father)));
   const addKid = k => byKid.set(k, person(k.t, k.sex, parentOf(k.mo), parentOf(k.fa)));
@@ -57,6 +57,7 @@ export function runIsland(i, years, check = false) {
     }
     for (const a of fresh) if (!taken.has(a.id)) addAgent(a);
     for (const k of S.kids) if (!byKid.has(k)) addKid(k);
+    for (const a of S.agents) if (a.spouse) { const r = byAgent.get(a.id); if (r && r.wed == null) r.wed = t; }
     if (t === HERO_DAY) {
       heroes = [];
       for (const a of S.agents) if (a.age >= 18 && a.age < 30) {
@@ -122,7 +123,7 @@ function follow(people, n0, end, policy) {
     if (!L.length) {
       const age = (T - r.born) / DAY;
       const reason = age < ADULT ? 'heirDiedYoung' : !all.length ? 'childless' : all.every(c => c.born > T) ? 'childless' : all.some(c => c.why === 'emigr' && c.died <= T) ? 'kidsLeft' : 'kidsDied';
-      return { hand: depth, end: 'broken', first, reason, why: r.why, age };
+      return { hand: depth, end: 'broken', first, reason, why: r.why, age, sex: r.sex, wed: r.wed != null };
     }
     let next;
     if (policy === 'best') {
@@ -158,7 +159,9 @@ async function main() {
     }
     const br = set.map(l => l.eldest).filter(x => x.end === 'broken');
     const tally = k => Object.entries(br.reduce((m, x) => ((m[x[k]] = (m[x[k]] || 0) + 1), m), {})).sort((a, b) => b[1] - a[1]).map(([k2, v]) => `${k2} ${v}`).join(', ');
-    console.log(`eldest, why the line broke: ${tally('reason')}; at which hand-over: ${tally('hand')}; how the last one died: ${tally('why')}\n`);
+    console.log(`eldest, why the line broke: ${tally('reason')}; at which hand-over: ${tally('hand')}; how the last one died: ${tally('why')}`);
+    const cl = br.filter(x => x.reason === 'childless'), old = cl.filter(x => x.age >= 40);
+    console.log(`childless: ${cl.length}; never married ${cl.filter(x => !x.wed).length} (women ${cl.filter(x => !x.wed && x.sex === 'f').length}), married without children ${cl.filter(x => x.wed).length}; lived to 40+: ${old.length}, of them never married ${old.filter(x => !x.wed).length}\n`);
   }
   if (JSON_OUT) writeFileSync(JSON_OUT, JSON.stringify({ W, Y, OFF, node: process.version, results: results.map(({ lines, ...r }) => ({ ...r, lines })) }, null, 1));
 }
