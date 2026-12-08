@@ -325,13 +325,39 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo, isMob 
   const craftTex = srgb(makeCraftTex(T)), craftBump = mkBump(craftTex);
 
   const snowUniform = { value: 0 };
-  const applySnowShader = (mat, cap = 0.88) => {
+  const windUniform = { value: new T.Vector4(0, 0.7, 0.4, 0.5) }; // x=time, y=windX, z=windZ, w=strength
+  const windVertChunk = (amp, y0, y1, freq, isBanner) => isBanner
+    ? `
+vec4 wOrigin = vec4(0.0, 0.0, 0.0, 1.0);
+#ifdef USE_INSTANCING
+wOrigin = instanceMatrix * wOrigin;
+#endif
+vec3 wWorld = (modelMatrix * wOrigin).xyz;
+float wPin = smoothstep(${y0.toFixed(2)}, ${y1.toFixed(2)}, transformed.x);
+float wWave = sin(transformed.x * 0.72 - uWind.x * 6.4 + wWorld.x * 0.09) * 0.75 + sin(transformed.x * 1.45 - uWind.x * 10.2) * 0.25;
+transformed.z += wWave * wPin * ${amp.toFixed(3)} * (0.65 + uWind.w * 0.55);
+transformed.y += cos(transformed.x * 0.55 - uWind.x * 5.2) * wPin * ${(amp * 0.22).toFixed(3)};`
+    : `
+vec4 wOrigin = vec4(0.0, 0.0, 0.0, 1.0);
+#ifdef USE_INSTANCING
+wOrigin = instanceMatrix * wOrigin;
+#endif
+vec3 wWorld = (modelMatrix * wOrigin).xyz;
+float wMask = smoothstep(${y0.toFixed(2)}, ${y1.toFixed(2)}, transformed.y);
+float wPhase = wWorld.x * ${(0.068 * freq).toFixed(4)} + wWorld.z * ${(0.052 * freq).toFixed(4)} - uWind.x * ${(2.35 * freq).toFixed(3)};
+float wGust = sin(wPhase) * 0.68 + sin(wPhase * 2.13 + wWorld.z * 0.04) * 0.32;
+float wShift = wGust * wMask * ${amp.toFixed(3)} * uWind.w;
+transformed.x += uWind.y * wShift;
+transformed.z += uWind.z * wShift;`;
+
+  const applySnowShader = (mat, cap = 0.88, windAmp = 0, windY0 = 0.0, windY1 = 1.6, windFreq = 1.0) => {
     if (isMob || !mat) return mat;
     mat.onBeforeCompile = shader => {
       shader.uniforms.uSnow = snowUniform;
+      if (windAmp > 0) shader.uniforms.uWind = windUniform;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vSnowWPos;\nvarying float vSnowUp;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>
+        .replace('#include <common>', `#include <common>\n${windAmp > 0 ? 'uniform vec4 uWind;\n' : ''}varying vec3 vSnowWPos;\nvarying float vSnowUp;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>${windAmp > 0 ? windVertChunk(windAmp, windY0, windY1, windFreq, false) : ''}
 vec4 snowWP = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
 snowWP = instanceMatrix * snowWP;
@@ -347,6 +373,17 @@ if (uSnow > 0.01) {
   float snowK = clamp(upK * uSnow * sPatch, 0.0, ${cap.toFixed(2)});
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.92, 0.97), snowK);
 }`);
+    };
+    return mat;
+  };
+
+  const applyWindShader = (mat, windAmp = 0.35, windY0 = 0.05, windY1 = 1.0, freq = 1.0, isBanner = false) => {
+    if (isMob || !mat) return mat;
+    mat.onBeforeCompile = shader => {
+      shader.uniforms.uWind = windUniform;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform vec4 uWind;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>${windVertChunk(windAmp, windY0, windY1, freq, isBanner)}`);
     };
     return mat;
   };
@@ -373,7 +410,7 @@ if (uSnow > 0.01) {
     charredVC: matFn({ map: charredTex, vertexColors: true }, 0.92),
     accentVC: matFn({ vertexColors: true }, 0.90),
     craftVC: applySnowShader(matFn({ map: craftTex, bumpMap: craftBump, bumpScale: 0.24, vertexColors: true }, 0.89), 0.84),
-    glowVC: new T.MeshBasicMaterial({ color: 0xffffff, vertexColors: true })
+    glowVC: new T.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, toneMapped: false, fog: false })
   };
 
   const dummy = new T.Object3D();
@@ -542,7 +579,7 @@ if (uSnow > 0.01) {
   }
 
   return {
-    T, mats, pools, pal, snowUniform, applySnowShader, smokes: [],
+    T, mats, pools, pal, snowUniform, windUniform, applySnowShader, applyWindShader, smokes: [],
     reset() {
       for (const k in pools) pools[k].reset();
       this.smokes.length = 0;
