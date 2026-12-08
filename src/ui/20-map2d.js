@@ -953,6 +953,9 @@ function draw(now) {
         ctx.restore();
       }
     }
+    for (const sh of g.shelters || []) {
+      renderBuilding2D(ctx, { kind: 'shelter', ...sh }, g, S, { fill, roof, px, now, zoom: view.z, angle: sh.angle || 0 });
+    }
     const hasCrafter = g.members.some(id => { const m = S._a.get(id); return m && m.job === 'craft'; });
     for (const bd of publicBuildsOf(g)) {
       if (bd.kind === 'well' && g.well && bd.x === g.well.x && bd.y === g.well.y) continue; // primary well already drawn in drawWater

@@ -528,6 +528,7 @@ if (uSnow > 0.01) {
     if (GLB3D.castle?.body) pools.castle = mkPool(GLB3D.castle.body, vc(GLB3D.castle.body, mats.craftVC, mats.stone), 32, true, true, true);
     if (GLB3D.tower?.body) pools.tower = mkPool(GLB3D.tower.body, vc(GLB3D.tower.body, mats.craftVC, mats.wood), 64, true, true, true);
     if (GLB3D.furnace?.body) pools.furnace = mkPool(GLB3D.furnace.body, vc(GLB3D.furnace.body, mats.craftVC, mats.earth), 64, true, true, true);
+    if (GLB3D.shelter?.body) pools.shelter = mkPool(GLB3D.shelter.body, vc(GLB3D.shelter.body, mats.craftVC, mats.thatch), 160, true, true, true);
   }
 
   const palCache = { dark: null, light: null };
@@ -1022,6 +1023,39 @@ function drawWornCrack2D(c, w, d, px) {
   c.beginPath(); c.moveTo(-w * 0.38, -d * 0.28); c.lineTo(w * 0.34, d * 0.32); c.stroke();
   c.setLineDash([]);
 }
+
+/* ---------- Register Shelter (m74 temporary family lean-to of poles, boughs & turf) ---------- */
+registerBuildingKind('shelter', {
+  label: 'шалаш', fp: { width: 4, depth: 3 },
+  build3D(B, sh, _state, { P, nightGlow, winter }) {
+    if (B.kit.pools.shelter) {
+      const tint = new B.kit.T.Color(winter ? 0xe8ece8 : 0xf7f2e8);
+      B.put('shelter', 0, 0, 0, 1.12, 1.12, 1.12, tint);
+    } else {
+      B.put('thatchX', 0, 1.4, 0, 5.2, 3.2, 4.4, P.hutRoof);
+      B.put('woodCyl', 0, 1.6, 2.2, 0.35, 3.2, 0.35, P.palisade);
+    }
+    // Cozy small hearth ember & wispy smoke in the front fire ring during dusk/night or winter (+0 draw calls)
+    if (nightGlow || winter) {
+      B.put('glowBox', 0, 0.48, 3.36, 0.82, 0.66, 0.82, 0.5);
+      B.smoke(0, 1.25, 3.36, 0.48);
+    }
+  },
+  draw2D(c, _sh, _state, { px }) {
+    // Handmade early-medieval A-frame lean-to: earthy base, thatched spruce gable, wooden ridgepole & small hearth dot
+    c.fillStyle = C.dark ? '#5a5038' : '#7b6b4a';
+    c.fillRect(-3.6, -2.8, 7.2, 5.6);
+    c.fillStyle = C.dark ? '#9c8b52' : '#baa364';
+    c.beginPath(); c.moveTo(-3.4, -2.6); c.lineTo(3.4, -2.6); c.lineTo(0, 0); c.closePath(); c.fill();
+    c.fillStyle = C.dark ? '#73683f' : '#8f7d4c';
+    c.beginPath(); c.moveTo(-3.4, 2.6); c.lineTo(3.4, 2.6); c.lineTo(0, 0); c.closePath(); c.fill();
+    c.strokeStyle = C.dark ? '#46331e' : '#583f24'; c.lineWidth = px(1.1);
+    c.beginPath(); c.moveTo(-3.8, 0); c.lineTo(3.8, 0); c.stroke();
+    // Small hearth campfire dot in front of entrance
+    c.fillStyle = '#e8963e';
+    c.beginPath(); c.arc(0, 4.1, 1.15, 0, 7); c.fill();
+  }
+});
 
 registerBuildingKind('hut', {
   label: 'землянка', fp: { width: 8, depth: 7 },

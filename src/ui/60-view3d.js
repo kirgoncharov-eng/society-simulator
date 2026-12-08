@@ -207,6 +207,9 @@ function buildClearingCheck(W0) {
         for (const o of (lay && lay.out) || []) circles.push({ x: o.x, z: o.y, r: 6.5 });
       }
     }
+    for (const sh of g.shelters || []) {
+      circles.push({ x: sh.x, z: sh.y, r: 5.5 });
+    }
     for (const bd of publicBuildsOf(g)) {
       if (bd.state === 'ruin' || bd.state === 'burned') continue;
       if (bd.kind === 'shrine' && bd.form === 'grove') continue;
@@ -1721,7 +1724,8 @@ function rebuildStatic(W0, now) {
   const wreck = firstWreck(W0);
   const activeRites = (W0.rites || []).filter(r => W0.tick < r.until);
   const riteSig = activeRites.map(r => `${r.kind}:${Math.round(r.x)},${Math.round(r.y)}`).join(';');
-  const objSig = `${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}|${riteSig}`;
+  const shSig = (W0.groups || []).map(g => (g.shelters || []).map(sh => `${sh.id}:${Math.round(sh.x)},${Math.round(sh.y)}`).join(',')).filter(Boolean).join(';');
+  const objSig = `${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}|${riteSig}|${shSig}`;
   if (objSig === V3.objKey) return;
   V3.objKey = objSig;
   V3.objBuilds = (V3.objBuilds || 0) + 1;
@@ -1757,6 +1761,14 @@ function rebuildStatic(W0, now) {
     for (const hh of g.houses) {
       if (!hh.ruined && hh.kind === 'hall') hasBannerAnchor = true;
       renderBuilding3D(kit, hh, g, W0, { fill, roofC, bannerCol, nightGlow, medW, lod });
+    }
+    // Stage Д2: Temporary family lean-to shelters (m74, g.shelters) with cozy hearth glow/sparks at dusk or winter
+    for (const sh of g.shelters || []) {
+      renderBuilding3D(kit, { kind: 'shelter', ...sh }, g, W0, { fill, roofC, bannerCol, nightGlow, winter: season === 0, lod });
+      if ((nightGlow || season === 0) && lod >= 1) {
+        const ang = sh.angle || 0, fx = sh.x - Math.sin(ang) * 3.36, fz = sh.y + Math.cos(ang) * 3.36;
+        bonfires.push([fx, gh(fx, fz) + 0.75, fz, 0.44]);
+      }
     }
     for (const bd of publicBuildsOf(g)) {
       if (bd.state !== 'ruin' && (bd.kind === 'castle' || bd.kind === 'tower')) hasBannerAnchor = true;
