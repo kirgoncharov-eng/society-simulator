@@ -118,6 +118,14 @@ function vhCulture(gid) {
   return `<h4>Культура</h4>${vhFaith(g)}<p>${p ? `Народ: <b>${esc(p.self)}</b> — так они зовут себя; соседи зовут их ${esc(p.exo)}. Деревни народа: ${p.villages.map(id => S._g.get(id)).filter(Boolean).map(v => `«${esc(v.name)}»`).join(', ')}.` : 'Своего народа у деревни нет: ни с кем из соседей у неё нет общего знака и обычаев.'}</p>
     <ul class="vh-turns">${rows.join('')}</ul>${nb.length ? `<p class="who">Пришлые взрослые: ${nb.map(([n, k]) => `из «${esc(n)}» — ${k}`).join(', ')}.</p>` : ''}`;
 }
+function vhShelters(gObj) {
+  if (!gObj || typeof SIM.sheltersView !== 'function') return '';
+  const list = SIM.sheltersView(S, gObj);
+  if (!list.length) return '';
+  const peopleCnt = list.reduce((s, x) => s + (x.people ? x.people.length : 0), 0);
+  const names = list.slice(0, 4).map(x => `${esc(x.head || 'семья')} (${x.where === 'двор' ? 'на участке' : 'на краю'}, с г.${vhYear(x.since || 0)})`);
+  return `<p class="vh-path"><b>Временные шалаши:</b> сейчас ${list.length} (${peopleCnt} чел. ждут постройки дома) — ${names.join('; ')}${list.length > 4 ? '…' : ''}.</p>`;
+}
 function villageHistoryHtml(gid) {
   const h = SIM.villageHistory(S, gid);
   if (!h) return '<p class="empty">Этой деревни больше нет.</p>';
@@ -125,7 +133,7 @@ function villageHistoryHtml(gid) {
   const tLine = typeof townPlanLine === 'function' ? townPlanLine(gObj) : '';
   return `<h3>Как «${esc(h.name)}» стала такой</h3>
     <p class="role">Основана в г.${vhYear(h.founded)}${h.founder ? `, основатель ${esc(h.founder)}` : ''}. Сейчас: ${esc((h.rtype || '').toLowerCase())}. <button type="button" class="evlink" data-orbit="${gid}">Облёт деревни</button></p>
-    ${tLine ? `<p class="vh-path"><b>Устройство деревни:</b> ${tLine}</p>` : ''}
+    ${tLine ? `<p class="vh-path"><b>Устройство деревни:</b> ${tLine}</p>` : ''}${vhShelters(gObj)}
     ${vhPath(h)}${vhCulture(gid)}${typeof vhHoly === 'function' ? vhHoly(gid) : ''}${typeof vhForts === 'function' ? vhForts(gid) : ''}${typeof vhPlantings === 'function' ? vhPlantings(gid) : ''}${typeof vhLivestock === 'function' ? vhLivestock(gid) : ''}${typeof vhInnAndCrafts === 'function' ? vhInnAndCrafts(gid) : ''}${typeof vhWays === 'function' ? vhWays(gid) : ''}${vhMyths(h)}${vhMemory(h)}${vhLand(h)}${vhPower(h)}
     <details class="vh-more"><summary>По десятилетиям</summary>${vhTable(h)}</details>
     <h4>Поворотные события</h4>${vhTurns(h)}`;

@@ -102,6 +102,30 @@ function rebuildObstacles3D(W0) {
       insert(obs);
       houseMap.set(`${g.id}:${h.id}`, obs);
     }
+    for (const sh of g.shelters || []) {
+      const ang = sh.angle || 0;
+      const hw = 2.65, hd = 2.45;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      // Open front entrance of shelter.glb faces +Z in local frame -> world (-sin(ang), cos(ang))
+      const obs = {
+        key: `sh:${g.id}:${sh.id}`,
+        kind: 'shelter',
+        gid: g.id,
+        sid: sh.id,
+        x: sh.x,
+        z: sh.y,
+        shape: 'obb',
+        hw,
+        hd,
+        ca,
+        sa,
+        ang,
+        boundR: Math.hypot(hw, hd),
+        entrance: { x: sh.x - sa * 3.0, y: sh.y + ca * 3.0 }
+      };
+      insert(obs);
+      houseMap.set(`sh:${g.id}:${sh.id}`, obs);
+    }
     for (const b of publicBuildsOf(g)) {
       const st = typeof normalizeBuildState === 'function' ? normalizeBuildState(b) : (b.state || 'standing');
       if (st === 'ruin' || st === 'burned' || b.kind === 'pier') continue;
@@ -259,7 +283,9 @@ const _tmpDoor = { x: 0, z: 0, yaw: 0 };
 function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
   ensureActorStores3D(W0);
   const g = a.group && W0._g.get(a.group);
-  const myHouse = (!aboard && g && a.house && V3.houseById) ? V3.houseById.get(`${g.id}:${a.house}`) : null;
+  const myHouse = (!aboard && g && V3.houseById)
+    ? (a.house ? V3.houseById.get(`${g.id}:${a.house}`) : (a.shelter ? V3.houseById.get(`sh:${g.id}:${a.shelter}`) : null))
+    : null;
   const wk = W0.weather?.kind || 'clear';
   const isNight = dayWatch && dailyNight > 0.34;
 

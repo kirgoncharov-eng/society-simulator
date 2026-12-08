@@ -79,13 +79,27 @@ function yardHouse(v) {
   if (typeof yardAnimalsLines === 'function') out.push(...yardAnimalsLines(v));
   return out;
 }
+function yardShelter(a) {
+  if (!a || !a.shelter || !a.group || typeof SIM.sheltersView !== 'function') return [];
+  const g = S._g && S._g.get(a.group);
+  const sh = g && SIM.sheltersView(S, g).find(x => x.id === a.shelter);
+  if (!sh) return [];
+  const whereTxt = sh.where === 'двор' ? 'в глубине будущего двора' : 'на краю деревни';
+  const sinceTxt = sh.since !== undefined ? `с г.${Math.floor(sh.since / 360)}` : '';
+  const mates = (sh.people || []).map(p => `${esc(p.name)} (${p.age})`);
+  const out = [`Шалаш из жердей, веток и дёрна — ${whereTxt}${sinceTxt ? `, ${sinceTxt}` : ''}`];
+  if (mates.length > 1) out.push(`Живут вместе: ${mates.join(', ')}`);
+  out.push('Разберут, как только семья обретёт крышу в избе');
+  return out;
+}
 function yardHtml(a) {
   const v = SIM.householdView(S, a.id);
   if (!v || !v.village) return '';
   const li = xs => xs.map(x => `<li>${x}</li>`).join('');
   const yh = yardHouse(v);
+  const ys = !yh.length ? yardShelter(a) : [];
   return `<div class="yard"><b>Двор</b>
-    ${yh.length ? `<p class="yard-q">Дом и двор</p><ul>${li(yh)}</ul>` : ''}
+    ${yh.length ? `<p class="yard-q">Дом и двор</p><ul>${li(yh)}</ul>` : ys.length ? `<p class="yard-q">Шалаш</p><ul>${li(ys)}</ul>` : ''}
     <p class="yard-q">Чьё поле</p><ul>${li(yardFields(v))}</ul>
     <p class="yard-q">Кому отдают часть урожая</p><ul>${li(yardTake(v))}</ul>
     <p class="yard-q">К кому идут судиться</p><ul><li>${yardCourt(v)}</li></ul>

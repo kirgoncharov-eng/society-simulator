@@ -33,7 +33,8 @@ async function loadEmbeddedModels3D(T) {
     ['bird', 'bird.glb'],
     ['bridge', 'bridge.glb'],
     ['cart', 'cart.glb'],
-    ['props', 'props.glb']
+    ['props', 'props.glb'],
+    ['shelter', 'shelter.glb']
   ];
 
   const parseOne = (key, file) => new Promise(resolve => {
