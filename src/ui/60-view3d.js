@@ -662,6 +662,46 @@ function gableRoofGeo(T, ridgeAlongZ, overX = 0.08, overZ = 0.12) {
   g.computeVertexNormals();
   return g;
 }
+function makeGardenBedGeo(T) {
+  // Sculpted medieval furrowed kitchen garden (low split-log frame + 4 tilled loam soil ridges + leafy cabbage/herb clusters, snow-ready!)
+  const pos = [], norm = [], col = [];
+  const pushBox = (cx, cy, cz, sx, sy, sz, cr, cg, cb) => {
+    const g0 = new T.BoxGeometry(sx, sy, sz);
+    const nonIdx = g0.index ? g0.toNonIndexed() : g0;
+    const pa = nonIdx.attributes.position, na = nonIdx.attributes.normal;
+    for (let i = 0; i < pa.count; i++) {
+      pos.push(pa.getX(i) + cx, pa.getY(i) + cy, pa.getZ(i) + cz);
+      norm.push(na.getX(i), na.getY(i), na.getZ(i));
+      const shade = na.getY(i) > 0.5 ? 1.06 : 0.82;
+      col.push(cr * shade, cg * shade, cb * shade);
+    }
+    if (nonIdx !== g0) nonIdx.dispose();
+    g0.dispose();
+  };
+  // Low weathered split-log edging around 7.2 x 5.0 plot
+  pushBox(0, 0.14, -2.45, 7.3, 0.28, 0.26, 0.26, 0.18, 0.11);
+  pushBox(0, 0.14,  2.45, 7.3, 0.28, 0.26, 0.26, 0.18, 0.11);
+  pushBox(-3.55, 0.14, 0, 0.26, 0.28, 5.1, 0.26, 0.18, 0.11);
+  pushBox( 3.55, 0.14, 0, 0.26, 0.28, 5.1, 0.26, 0.18, 0.11);
+  // Tilled dark-loam base + 4 raised soil ridges
+  pushBox(0, 0.05, 0, 7.0, 0.12, 4.7, 0.14, 0.095, 0.058);
+  for (let r = 0; r < 4; r++) {
+    const rz = -1.62 + r * 1.08;
+    pushBox(0, 0.16, rz, 6.4, 0.18, 0.58, 0.18, 0.125, 0.075);
+    // Clustered kitchen herbs / cabbages nestled along the furrow
+    for (let k = 0; k < 5; k++) {
+      const kx = -2.45 + k * 1.22 + ((r % 2) * 0.28 - 0.14);
+      const sz = 0.44 + ((r * 3 + k) % 3) * 0.09;
+      const gVar = ((r + k) % 2) ? [0.16, 0.28, 0.09] : [0.21, 0.33, 0.11];
+      pushBox(kx, 0.30, rz, sz, sz * 0.52, sz * 0.92, gVar[0], gVar[1], gVar[2]);
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3));
+  geo.setAttribute('normal', new T.BufferAttribute(new Float32Array(norm), 3));
+  geo.setAttribute('color', new T.BufferAttribute(new Float32Array(col), 3));
+  return geo;
+}
 function pineGeo(T) {
   // Two-tier low-poly alpine conifer merged into one BufferGeometry (1 draw call for entire forest)
   const tris = [];
@@ -973,7 +1013,8 @@ if (gRDet > 0.005) {
   V3.goat = mk(goatG, lam(0xffffff, { vertexColors: hasVC(goatG) }, 0.90), 400, true, false);
   if (hasGLB && GLB3D.cow?.cow) V3.cow = mk(GLB3D.cow.cow, lam(0xffffff, { vertexColors: true }, 0.88), 240, true, false);
   if (hasGLB && GLB3D.sheep?.sheep) V3.sheep = mk(GLB3D.sheep.sheep, lam(0xffffff, { vertexColors: true }, 0.94), 300, true, false);
-  V3.garden = mk(new T.BoxGeometry(7.6, 0.24, 5.4), lam(0x566c3e), 900, false, true);
+  V3.garden = mk(makeGardenBedGeo(T), lam(0xffffff, { vertexColors: true }, 0.95), 900, false, true);
+  if (V3.kit && V3.kit.applySnowShader) V3.kit.applySnowShader(V3.garden.material, 0.88);
   V3.wreckWood = mk(new T.BoxGeometry(14, 2.4, 3.6), lam(0x946641), 3, true, true);
   V3.deer = mk(deerG, lam(0xffffff, { vertexColors: hasVC(deerG) }, 0.88), 90, true, false);
   V3.deerGLB = !!(hasGLB && GLB3D.deer?.deer);
@@ -1913,7 +1954,8 @@ function rebuildStatic(W0, now) {
           const side = Math.sign((h.x - g.home.x) * -P0.uy + (h.y - g.home.y) * P0.ux) || 1;
           ox = -P0.uy * side * 9; oz = P0.ux * side * 9;
         }
-        setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.14, h.y + oz);
+        const gAng = typeof houseAngle2D === 'function' ? -houseAngle2D(h, g) : 0;
+        setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.06, h.y + oz, 1, gAng);
       }
     }
   }
