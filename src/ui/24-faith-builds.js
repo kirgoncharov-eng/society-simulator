@@ -62,8 +62,9 @@ registerBuildingKind('shrine', {
           B.put('charCyl', tx, 2.2 * sc, tz, 1.1 * sc, 4.4 * sc, 1.1 * sc, P.burnt);
         } else {
           B.put('woodCyl', tx, 3.6 * sc, tz, 1.3 * sc, 7.2 * sc, 1.3 * sc, P.longWall);
-          // Faith-colored sacred ribbon tied around each old trunk
-          B.put('accentBox', tx, 4.0 * sc, tz, 1.65 * sc, 0.75, 1.65 * sc, fCol);
+          // Graceful faith-colored cloth band & hanging sacred ribbon tied around each old trunk
+          B.put('accentBox', tx, 4.1 * sc, tz, 1.38 * sc, 0.22, 1.38 * sc, fCol);
+          B.put('accentBox', tx + 0.78 * sc, 3.55 * sc, tz + 0.18 * sc, 0.18, 1.05 * sc, 0.10, fCol, 0.35, 0, -0.18);
           if (B.kit.pools.foliage) B.put('foliage', tx, 8.2 * sc, tz, 5.6 * sc, 4.8 * sc, 5.6 * sc, leafC, tx);
         }
       }
