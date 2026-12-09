@@ -103,6 +103,7 @@ function archiveGC(S) {
   for (const id in S.shades || {}) refs(S.shades[id].bio); // the chronicle of the dead, while someone still names them
   for (const id of S.secrets || []) keep.add(id);
   for (const d of S.deals || []) { if (d.ev) keep.add(d.ev); if (d.builtEv) keep.add(d.builtEv); if (d.endEv) keep.add(d.endEv); } // КМ1.1
+  for (const r of S.rights || []) if (r.end === undefined && r.basis) keep.add(r.basis); // КМ1.3: a standing right keeps its basis
   // First production is part of the world's history, even if its village disappears.
   for (const id of Object.values(S.craftFirst || {})) if (id) keep.add(id);
   for (const g of S.groups) {
@@ -11228,6 +11229,7 @@ function dealsMillBuilt(S, g, b, millEv) {
       why: sent([d.rentGot < d.rent ? `отработано ${d.worked} из ${d.days} ${pl(d.days, 'дня', 'дней', 'дней')}: плата меньше обещанной ${fmtM(d.rent)}` : 'вклад отдан сполна', L && a && L !== a ? `${L.name} теперь ${fem(L, 'обязан', 'обязана')} ${nameCase(a, 'dative')}` : '']),
       who: [a && a.id, L && L.id].filter(Boolean), gs: [g.id], deal: d.id, causes: [d.ev, millEv].filter(Boolean) });
     d.builtEv = ev.id;
+    d.right = grantRight(S, d.from, 'rent', g.id, ev.id, { deal: d.id, amount: d.rentGot, years: d.years }).id; // КМ1.3
     if (a) bio(S, a, 'deal', `Мельница «${g.name}» поставлена с его вкладом`, ev.id);
   }
 }
@@ -11240,6 +11242,7 @@ function payRent(S, d) {
     const id = d.holder, heir = g.members.map(i => S._a.get(i)).filter(m => m && m.age >= 16 && (m.spouse === id || m.father === id || m.mother === id)).sort((x, y) => (y.spouse === id) - (x.spouse === id) || y.age - x.age)[0];
     if (!heir) { endDeal(S, d, 'void', null, 'получать плату больше некому'); return; }
     d.holder = heir.id; who = heir; bio(S, heir, 'inherit', `Наследует плату за вклад в мельницу «${g.name}»`);
+    passRight(S, rightById(S, d.right), heir.id);
   }
   if (!millOf(g)) { endDeal(S, d, 'broken', 'village', `мельницы в «${g.name}» больше нет`); return; }
   const spare = Math.max(0, g.treasury - g.members.length * 2), pay = Math.min(d.rentGot, spare);
@@ -11283,6 +11286,7 @@ function endDeal(S, d, state, fault, why, cause) {
     why: sent([why, back ? `${a.name} ${fem(a, 'получает', 'получает')} назад ${fmtM(back)} зерна` : building && state === 'broken' && d.grain ? 'зерно назад не вернуть: его уже съели' : '']),
     who: [a && a.id, L && L.id].filter(Boolean), gs: g ? [g.id] : undefined, deal: d.id, causes: [d.ev, d.builtEv, cause].filter(Boolean) });
   d.endEv = ev.id;
+  if (d.right) endRight(S, rightById(S, d.right), ev.id);
   if (a) bio(S, a, 'deal', state === 'kept' ? `Договор о мельнице ${name} выполнен` : state === 'void' ? `Договор о мельнице ${name} кончается` : `Договор о мельнице ${name} сорван: ${why}`, ev.id);
 }
 // for the page and the tools: a deal in words
@@ -11506,6 +11510,97 @@ function returnStep(S, a, x) {
   S.stats.homecomings = (S.stats.homecomings || 0) + 1;
   bio(S, a, 'returned', `Возвращается в «${g.name}»: ${L.name} ${fem(L, 'принимает', 'принимает')} обратно`, ev.id);
   goalEnd(S, a, x, 'done', `Снова живёт в «${g.name}»`, ev.id, true);
+}
+/* ---------- КМ1.3: what the hero knows, and the register of rights ---------- */
+// The world is whole (S); the player sees it through one person. S.hero exists only after a command (SIM.setHero), so a
+// world without commands is the world as it was; every hook is behind S.hero or S.rights.
+// The hero knows an event: one he took part in (self), one of his own community (home), one he saw nearby (saw), news
+// of another community that reached him later (heard), a secret someone told him (told), his own deals (deal).
+// Each entry keeps the day he learned it and how. Nothing is ever read from the world that he could not know:
+// a secret is known only once its knowers include him, a quiet small deed elsewhere is never known.
+const KNOW_SIGHT = 160;          // how far a person sees what happens (world units; a cell is 20)
+const KNOW_WALK = 60;            // news walks so far a day between communities
+const KNOW_HOW = { self: 'сам участвовал', home: 'случилось в своей общине', saw: 'видел своими глазами', heard: 'дошли вести', told: 'рассказали', deal: 'его договор' };
+function setHero(S, id) {
+  const a = S._a.get(id);
+  if (!a) return { ok: false, why: 'нет такого человека' };
+  S.hero = { id, since: S.tick, last: S.evId || 0, ev: {}, far: [] };
+  return { ok: true };
+}
+const knowsEv = (S, id) => !!(S.hero && S.hero.ev[id]);
+// what concerns him himself (his deeds, his deals, a secret he was told) he keeps in his own memory; the rest fades with
+// the chronicle. His memory is a copy: it never keeps an event in the world's archive, because the archive feeds the
+// world's own decisions (precedents, legends), and a hero who only looks must not change the world.
+const KNOW_KEEP = new Set(['self', 'told', 'deal']);
+function heroLearn(S, H, id, t, how) {
+  if (H.ev[id]) return;
+  H.ev[id] = [t, how];
+  if (KNOW_KEEP.has(how)) { const ev = eventById(S, id); if (ev) (H.mem || (H.mem = {}))[id] = { t: ev.t, type: ev.type, text: ev.text, why: ev.why || '' }; }
+}
+// the end of every day: what the hero came to know today
+function heroDay(S) {
+  const H = S.hero, a = S._a.get(H.id);
+  if (!a) { if (!H.dead) H.dead = S.tick; return; }
+  const g = a.group && S._g.get(a.group);
+  for (let id = H.last + 1; id <= (S.evId || 0); id++) {
+    const ev = eventById(S, id); if (!ev) continue;
+    if (ev.secret) { if (ev.know && ev.know.includes(a.id)) heroLearn(S, H, id, S.tick, (ev.guilty || []).includes(a.id) ? 'self' : 'told'); continue; }
+    const how = heroSees(S, a, ev);
+    if (how) heroLearn(S, H, id, S.tick, how);
+    else if (!ev.quiet && ev.x !== undefined) {
+      // news of another community walks to him; a quiet small deed never does
+      const from = g && g.home ? g.home : a;
+      H.far.push([id, S.tick + 2 + Math.ceil(Math.hypot(ev.x - from.x, ev.y - from.y) / KNOW_WALK)]);
+    }
+  }
+  H.last = S.evId || 0;
+  // secrets he was told since: the gossip of the world added him to the knowers
+  for (const id of S.secrets || []) { const ev = S.evArch && S.evArch[id]; if (ev && !H.ev[id] && ev.know.includes(a.id)) heroLearn(S, H, id, S.tick, 'told'); }
+  // news that has walked far enough; news of an event the chronicle has already dropped never comes
+  if (H.far.length) {
+    const keep = [];
+    for (const f of H.far) {
+      if (f[1] > S.tick) { keep.push(f); continue; }
+      if (eventById(S, f[0])) heroLearn(S, H, f[0], S.tick, 'heard');
+    }
+    H.far = keep;
+  }
+}
+function heroSees(S, a, ev) {
+  if (ev.deal) { const d = dealById(S, ev.deal); if (d && (d.from === a.id || d.holder === a.id)) return 'deal'; }
+  if (ev.who && ev.who.includes(a.id)) return 'self';
+  if (a.group && ev.gs && ev.gs.includes(a.group)) return 'home';
+  if (ev.x !== undefined && Math.hypot(ev.x - a.x, ev.y - a.y) < KNOW_SIGHT) return 'saw';
+  return null;
+}
+// for the page and the tools: what the hero knows, in words, newest first; ids are left out on purpose,
+// so two worlds can be compared by what is known, not by how events were numbered
+function heroKnowledge(S, n = 200) {
+  const H = S.hero; if (!H) return [];
+  const out = [];
+  for (const id in H.ev) { const ev = eventById(S, +id) || (H.mem && H.mem[id]); if (!ev) continue; const k = H.ev[id]; out.push({ id: +id, learned: k[0], how: k[1], howWord: KNOW_HOW[k[1]], t: ev.t, type: ev.type, text: ev.text, why: ev.why || '' }); }
+  out.sort((x, y) => y.learned - x.learned || y.t - x.t || (x.text < y.text ? -1 : 1));
+  return out.slice(0, n);
+}
+/* ---------- the register of rights: who has a right to what, and the chronicle event it rests on ---------- */
+// S.rights = [{ id, who, what, of, amount, since, basis, end, endEv }]. Its basis is never dropped while the right
+// stands, even when everyone who saw it has died and the feed has long moved on (see archiveGC).
+const RIGHT_WORD = { rent: 'плата зерном за вклад в мельницу' };
+function grantRight(S, who, what, of, basis, extra) {
+  const R = S.rights || (S.rights = []);
+  S.rightId = (S.rightId || 0) + 1;
+  const r = Object.assign({ id: S.rightId, who, what, of, since: S.tick, basis: cite(S, basis) }, extra || {});
+  R.push(r);
+  return r;
+}
+const rightById = (S, id) => (S.rights || []).find(r => r.id === id) || null;
+function endRight(S, r, endEv) { if (!r || r.end !== undefined) return; r.end = S.tick; if (endEv) r.endEv = cite(S, endEv); }
+function passRight(S, r, heir) { if (!r) return; (r.was || (r.was = [])).push([r.who, S.tick]); r.who = heir; }
+function rightsOf(S, id, all) {
+  return (S.rights || []).filter(r => r.who === id && (all || r.end === undefined)).map(r => {
+    const g = S._g.get(r.of), b = eventById(S, r.basis);
+    return { ...r, word: RIGHT_WORD[r.what] || r.what, ofName: g ? g.name : null, basisText: b ? b.text : null, basisT: b ? b.t : null };
+  });
 }
 /* ---------- the observer (Н2): what matters to the whole island, and the story of the one you follow ---------- */
 // Rites and border skirmishes of other people's villages fill the common feed: a harvest feast every few years in every
@@ -11786,6 +11881,7 @@ function step(S, plans) {
   inflow(S);
   resolveBeerDeaths(S);
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
+  if (S.hero) heroDay(S); // КМ1.3: what the hero came to know today
 }
 
 function nodeOf(S, id) {
@@ -13048,7 +13144,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, dryApproaches, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, dryApproaches, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, setHero, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

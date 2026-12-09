@@ -1,0 +1,90 @@
+// КМ1.3 acceptance check: what the hero knows, and the register of rights.
+// 1. A hero who only looks does not change the world: with and without SIM.setHero the world runs the same.
+// 2. Two worlds that differ only by a hidden secret give the hero the same knowledge until the news reaches him;
+//    once someone tells him, he knows it, from that day, and how.
+// 3. A standing right keeps its basis in the chronicle when nothing else remembers it: after the feed overflows, the
+//    yearly archive cleaning and save/load. A right that has ended does not.
+// Usage: node tools/know-check.mjs
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const SIM = require('../dist/sim.cjs');
+const hash = s => createHash('sha256').update(s).digest('hex').slice(0, 16);
+const run = (S, days) => { for (let i = 0; i < days; i++) SIM.step(S); };
+const clone = S => SIM.restore(SIM.serialize(S));
+const worldOnly = S => { const o = JSON.parse(SIM.serialize(S)); delete o.hero; return JSON.stringify(o); };
+// knowledge by what is known, not by event numbers (a hidden event shifts the numbering of all later ones)
+const known = S => JSON.stringify(SIM.heroKnowledge(S, 1e9).map(k => [k.learned, k.how, k.t, k.type, k.text]));
+
+const base = SIM.newWorld(5000, {}); run(base, 360 * 10);
+const olro = base.groups.find(g => g.name === 'Престол Олро'), isan = base.groups.find(g => g.name === 'Артель Исан');
+const roin = base.agents.find(a => a.name === 'Роин' && a.group === olro.id);
+const thief = base.agents.find(a => a.name === 'Хаям' && a.group === isan.id);
+assert.ok(roin && thief, 'the scene has changed');
+
+// 1. the hero does not change the world
+{
+  const A = clone(base), B = clone(base);
+  assert.equal(SIM.setHero(B, roin.id).ok, true);
+  run(A, 720); run(B, 720);
+  assert.equal(hash(worldOnly(A)), hash(worldOnly(B)), 'a hero who only looks changed the world');
+  const K = SIM.heroKnowledge(B, 1e9), by = h => K.filter(k => k.how === h).length;
+  assert.ok(by('home') && by('heard') && by('saw'), 'the hero knows his community, what he saw and news from afar');
+  console.log(`2 years: the world is the same with a hero; he knows ${K.length} events (сам ${by('self')}, своя община ${by('home')}, видел ${by('saw')}, вести ${by('heard')}, рассказали ${by('told')})`);
+}
+
+// 2. a hidden secret
+{
+  const A = clone(base), B = clone(base), C = clone(base);
+  for (const W of [A, B, C]) SIM.setHero(W, roin.id);
+  // the same theft in B and C, as the world opens one (openSecret): known in B only to the thief; in C the thief
+  // also tells the hero at once
+  const secret = (W, know) => {
+    W.evId++;
+    const ev = { id: W.evId, t: W.tick, type: 'secret', text: `${thief.name} крадёт зерно из амбара «${olro.name}»`, x: thief.x, y: thief.y, hue: olro.hue, quiet: true, secret: 'theft', guilty: [thief.id], know, who: [thief.id], victimG: olro.id, amount: 2 };
+    (W.evArch || (W.evArch = {}))[ev.id] = ev; (W.secrets || (W.secrets = [])).push(ev.id);
+    return ev.id;
+  };
+  secret(B, [thief.id]); const told = secret(C, [thief.id, roin.id]);
+  for (let day = 1; day <= 360; day++) {
+    SIM.step(A); SIM.step(B); SIM.step(C);
+    assert.equal(known(A), known(B), `day ${day}: a secret the hero was never told changed what he knows`);
+  }
+  assert.ok(!SIM.heroKnowledge(B, 1e9).some(k => k.type === 'secret'), 'the hero does not know the hidden theft');
+  const k = SIM.heroKnowledge(C, 1e9).find(x => x.type === 'secret');
+  assert.ok(k && k.how === 'told' && k.learned === base.tick + 1 && SIM.knowsEv(C, told), 'the hero told of the theft knows it from that day');
+  console.log(`a year: the hidden theft leaves the hero's knowledge the same; told of it, he knows it from day ${k.learned} (${k.howWord})`);
+}
+
+// 3. the register of rights
+{
+  const S = clone(base);
+  SIM.setHero(S, thief.id);
+  const r = SIM.propose(S, { from: thief.id, to: isan.id, kind: 'mill', grain: 10, days: 30, rent: 5, years: 4, until: S.tick + 360 });
+  assert.ok(r.ok);
+  for (let i = 0; i < 400 && SIM.dealView(S, r.id).state !== 'paying'; i++) SIM.step(S);
+  const d = SIM.dealView(S, r.id);
+  assert.equal(d.state, 'paying', 'the mill is built');
+  const [right] = SIM.rightsOf(S, thief.id);
+  assert.ok(right && right.what === 'rent' && right.basis === d.builtEv && right.basisText, 'the right is registered with its basis in the chronicle');
+  assert.ok(SIM.heroKnowledge(S, 1e9).some(k => k.how === 'deal' && k.text === right.basisText), 'the hero knows his own deal');
+  // nothing but the register remembers the basis: the deal record, biographies and other events forget it
+  const forget = (W, ended) => {
+    const o = JSON.parse(SIM.serialize(W)), b = right.basis;
+    for (const x of o.deals) for (const k of ['ev', 'builtEv', 'endEv']) if (x[k] === b) delete x[k];
+    for (const a of o.agents) { a.bio = (a.bio || []).filter(e => e[3] !== b); for (const id in a.bonds || {}) if (a.bonds[id][5] === b) a.bonds[id].length = 5; }
+    for (const e of [...o.events, ...Object.values(o.evArch || {})]) if (e.causes) e.causes = e.causes.filter(c => c !== b);
+    o.events = o.events.filter(e => e.id !== b);
+    if (ended) for (const x of o.rights) x.end = o.tick;
+    return SIM.restore(JSON.stringify(o));
+  };
+  const keep = forget(S, false), lose = forget(S, true);
+  run(keep, 720); run(lose, 720);
+  const K2 = SIM.restore(SIM.serialize(keep));
+  assert.ok(SIM.eventById(K2, right.basis), 'a standing right keeps its basis after the feed, two archive cleanings and save/load');
+  assert.equal(SIM.rightsOf(K2, thief.id)[0].basisText, right.basisText);
+  assert.ok(!SIM.eventById(lose, right.basis), 'control: once the right has ended and nothing remembers its basis, the archive drops it');
+  console.log(`right: ${right.word} from «${right.ofName}», since day ${right.since}, basis «${right.basisText}» — kept 2 years with nothing else remembering it`);
+}
+console.log('know: ok');
