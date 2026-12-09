@@ -109,7 +109,10 @@ console.log(`day ${evE.t}: ${evE.text} — ${evE.why}`);
     const Q = SIM.restore(before), day = Q.tick;
     assert.ok(SIM.queueDayIntent(Q, { id: 'three-1', day, revision: 1, kind: 'mill', offer: { from: roin.id, to: isan.id, grain: 10, rent: 3, years: 4, until: day + 360, partner: { group: elan.id, wood: 6, grain: 10 } } }));
     SIM.step(Q);
-    const q = SIM.dealView(Q, SIM.dayIntentView(Q, 'three-1').result.id);
+    const qid = SIM.dayIntentView(Q, 'three-1').result.id;
+    assert.equal(SIM.dealView(Q, qid).state, 'offer', 'a queued offer is made at the day boundary and answered at the next');
+    SIM.step(Q);
+    const q = SIM.dealView(Q, qid);
     assert.ok(q && q.partner && q.partner.group === elan.id && q.partner.wood === 6 && q.state === 'open', 'a queued offer carries the neighbours\' share');
   }
   const rNo = SIM.propose(S, draft);
