@@ -50,7 +50,7 @@ Web Worker возвращает планы и датированные собы�
 ```js
 SIM.queueDayIntent(S, {
   id, day: S.tick, revision, kind: 'mill',
-  offer: { from, to, grain, days, rent, years, until }
+  offer: { from, to, grain, days, rent, years, until, partner }   // partner: { group, wood, grain } — КМ1.6
 })
 SIM.cancelDayIntent(S, { id, day, revision })
 SIM.dayIntentView(S, id)

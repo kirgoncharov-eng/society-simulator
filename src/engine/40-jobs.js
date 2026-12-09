@@ -31,6 +31,8 @@ function jobs(S, g, chooseSite = true) {
     else if (window >= bridge.window && g.bridgeAt == null && n >= 8 && houseCount >= 3 &&
         g.wood >= bridge.wood + bridge.spanWood && (Math.max(g.cross || 0, g.cross12 || 0) >= 10 || g.drowned) &&
         (site = placeBy(S, g, 'bridge')) && beginSite(S, g, site)) g.bridgeAt = -1;
+    // КМ1.6: a mill promised by a deal comes before boats and piers once every family has a roof
+    else if (g.millDeal && !lean0 && buildingSeason !== 'frozen' && g.houses.length >= wantH && g.wood >= BUILD_KINDS.mill.wood && (g.stone || 0) >= BUILD_KINDS.mill.stone && (site = pledgedMillSite(S, g)) && beginSite(S, g, site)) {}
     else if (open && g.landing && (g.fboats || 0) < Math.ceil(n / 8) && g.houses.length >= 2 && g.wood >= fboat.wood && n >= 4) {
       beginSite(S, g, placeBy(S, g, 'fboat'));
     } else if (open && (g.fboats || 0) >= 2 && n >= 9 && g.wood >= BUILD_KINDS.pier.wood + 4 &&
