@@ -662,6 +662,46 @@ function gableRoofGeo(T, ridgeAlongZ, overX = 0.08, overZ = 0.12) {
   g.computeVertexNormals();
   return g;
 }
+function makeGardenBedGeo(T) {
+  // Sculpted medieval furrowed kitchen garden (low split-log frame + 4 tilled loam soil ridges + leafy cabbage/herb clusters, snow-ready!)
+  const pos = [], norm = [], col = [];
+  const pushBox = (cx, cy, cz, sx, sy, sz, cr, cg, cb) => {
+    const g0 = new T.BoxGeometry(sx, sy, sz);
+    const nonIdx = g0.index ? g0.toNonIndexed() : g0;
+    const pa = nonIdx.attributes.position, na = nonIdx.attributes.normal;
+    for (let i = 0; i < pa.count; i++) {
+      pos.push(pa.getX(i) + cx, pa.getY(i) + cy, pa.getZ(i) + cz);
+      norm.push(na.getX(i), na.getY(i), na.getZ(i));
+      const shade = na.getY(i) > 0.5 ? 1.06 : 0.82;
+      col.push(cr * shade, cg * shade, cb * shade);
+    }
+    if (nonIdx !== g0) nonIdx.dispose();
+    g0.dispose();
+  };
+  // Low weathered split-log edging around 7.2 x 5.0 plot
+  pushBox(0, 0.14, -2.45, 7.3, 0.28, 0.26, 0.26, 0.18, 0.11);
+  pushBox(0, 0.14,  2.45, 7.3, 0.28, 0.26, 0.26, 0.18, 0.11);
+  pushBox(-3.55, 0.14, 0, 0.26, 0.28, 5.1, 0.26, 0.18, 0.11);
+  pushBox( 3.55, 0.14, 0, 0.26, 0.28, 5.1, 0.26, 0.18, 0.11);
+  // Tilled dark-loam base + 4 raised soil ridges
+  pushBox(0, 0.05, 0, 7.0, 0.12, 4.7, 0.14, 0.095, 0.058);
+  for (let r = 0; r < 4; r++) {
+    const rz = -1.62 + r * 1.08;
+    pushBox(0, 0.16, rz, 6.4, 0.18, 0.58, 0.18, 0.125, 0.075);
+    // Clustered kitchen herbs / cabbages nestled along the furrow
+    for (let k = 0; k < 5; k++) {
+      const kx = -2.45 + k * 1.22 + ((r % 2) * 0.28 - 0.14);
+      const sz = 0.44 + ((r * 3 + k) % 3) * 0.09;
+      const gVar = ((r + k) % 2) ? [0.16, 0.28, 0.09] : [0.21, 0.33, 0.11];
+      pushBox(kx, 0.30, rz, sz, sz * 0.52, sz * 0.92, gVar[0], gVar[1], gVar[2]);
+    }
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3));
+  geo.setAttribute('normal', new T.BufferAttribute(new Float32Array(norm), 3));
+  geo.setAttribute('color', new T.BufferAttribute(new Float32Array(col), 3));
+  return geo;
+}
 function pineGeo(T) {
   // Two-tier low-poly alpine conifer merged into one BufferGeometry (1 draw call for entire forest)
   const tris = [];
@@ -813,19 +853,19 @@ if (cliffK > 0.005) {
   float r2 = gNoise2(gWP * 0.58 + vec2(11.3, vGndWPos.y * 0.48));
   float r3 = gNoise2(gWP * 1.9 + vec2(4.1, 19.7));
   float grain = r1 * 0.52 + r2 * 0.32 + r3 * 0.16;
-  vec3 granite = mix(vec3(0.24, 0.25, 0.24), vec3(0.46, 0.45, 0.41), grain);
-  diffuseColor.rgb = mix(diffuseColor.rgb, granite, cliffK * 0.72);
+  vec3 granite = mix(vec3(0.28, 0.27, 0.24), vec3(0.50, 0.47, 0.41), grain);
+  diffuseColor.rgb = mix(diffuseColor.rgb, granite, cliffK * 0.70);
 }
-// Close-up micro-grain (grass tufts, dirt grit, sand & moss)
+// Close-up watercolor meadow & soil micro-grain (warm grass brushwork, dirt grit, sand & moss)
 float gCamD = length(cameraPosition - vGndWPos);
-float gDetF = 1.0 - smoothstep(90.0, 480.0, gCamD);
+float gDetF = 1.0 - smoothstep(90.0, 520.0, gCamD);
 if (gDetF > 0.005) {
-  float nLo = gNoise2(gWP * 0.22) - 0.5;
-  float nMid = gNoise2(gWP * 0.88 + vec2(17.3, 9.1)) - 0.5;
-  float nHi = gNoise2(gWP * 2.65 + vec2(4.7, 31.4)) - 0.5;
-  float micro = nLo * 0.44 + nMid * 0.38 + nHi * 0.18;
-  diffuseColor.rgb *= 1.0 + micro * 0.30 * gDetF;
-  diffuseColor.rgb += vec3(0.018, 0.015, 0.005) * max(0.0, nMid + nHi * 0.5) * gDetF;
+  float nLo = gNoise2(gWP * 0.16) - 0.5;
+  float nMid = gNoise2(gWP * 0.72 + vec2(17.3, 9.1)) - 0.5;
+  float nHi = gNoise2(gWP * 2.40 + vec2(4.7, 31.4)) - 0.5;
+  float micro = nLo * 0.46 + nMid * 0.36 + nHi * 0.18;
+  diffuseColor.rgb *= 1.0 + micro * 0.32 * gDetF;
+  diffuseColor.rgb += vec3(0.022, 0.017, 0.005) * max(0.0, nLo * 0.6 + nMid + nHi * 0.4) * gDetF;
 }
 // Soft slow-drifting cloud shadows gliding gently across the island!
 vec2 cUV = gWP * 0.0055 + vec2(uCloudTime * 0.016, uCloudTime * 0.009);
@@ -973,7 +1013,8 @@ if (gRDet > 0.005) {
   V3.goat = mk(goatG, lam(0xffffff, { vertexColors: hasVC(goatG) }, 0.90), 400, true, false);
   if (hasGLB && GLB3D.cow?.cow) V3.cow = mk(GLB3D.cow.cow, lam(0xffffff, { vertexColors: true }, 0.88), 240, true, false);
   if (hasGLB && GLB3D.sheep?.sheep) V3.sheep = mk(GLB3D.sheep.sheep, lam(0xffffff, { vertexColors: true }, 0.94), 300, true, false);
-  V3.garden = mk(new T.BoxGeometry(7.6, 0.24, 5.4), lam(0x566c3e), 900, false, true);
+  V3.garden = mk(makeGardenBedGeo(T), lam(0xffffff, { vertexColors: true }, 0.95), 900, false, true);
+  if (V3.kit && V3.kit.applySnowShader) V3.kit.applySnowShader(V3.garden.material, 0.88);
   V3.wreckWood = mk(new T.BoxGeometry(14, 2.4, 3.6), lam(0x946641), 3, true, true);
   V3.deer = mk(deerG, lam(0xffffff, { vertexColors: hasVC(deerG) }, 0.88), 90, true, false);
   V3.deerGLB = !!(hasGLB && GLB3D.deer?.deer);
@@ -1101,12 +1142,13 @@ function paint3DGroundBase(W0, out, season) {
   const cellT = (ci, cj) => ter[Math.min(49, Math.max(0, cj)) * 50 + Math.min(49, Math.max(0, ci))];
   // Natural sunlit medieval northern island palette (warm olive-ochre hills, rich deep conifer forest floor)
   const dk = C.dark ? 0.92 : 1.0;
-  const grassRGB = winter ? [188, 198, 200] : autumn ? [138, 134, 74] : spring ? [120, 152, 76] : [114, 142, 74];
+  const grassRGB = winter ? [188, 198, 200] : autumn ? [142, 136, 72] : spring ? [124, 154, 76] : [118, 144, 74];
+  const warmMeadowRGB = winter ? [180, 190, 194] : autumn ? [168, 148, 78] : spring ? [146, 166, 82] : [144, 154, 78];
   const forestRGB = winter ? [118, 134, 132] : autumn ? [76, 86, 52] : [58, 88, 50];
   const marshRGB = winter ? [146, 158, 156] : [78, 106, 72];
-  const hillRGB = winter ? [168, 176, 184] : autumn ? [136, 114, 78] : [126, 122, 86];
-  const heatherRGB = winter ? [154, 162, 170] : autumn ? [126, 94, 72] : [116, 108, 86];
-  const rockRGB = winter ? [136, 146, 156] : [104, 108, 112];
+  const hillRGB = winter ? [168, 176, 184] : autumn ? [142, 118, 80] : [132, 126, 88];
+  const heatherRGB = winter ? [154, 162, 170] : autumn ? [132, 98, 74] : [122, 112, 88];
+  const rockRGB = winter ? [138, 146, 154] : [114, 112, 106];
   const bankMossRGB = winter ? [128, 140, 140] : [76, 112, 62];
   const sandRGB = winter ? [184, 182, 174] : [214, 194, 150];
   const wetSandRGB = winter ? [136, 140, 138] : [156, 140, 104];
@@ -1165,10 +1207,14 @@ function paint3DGroundBase(W0, out, season) {
         const wSum = wF + wH + wM + wB + wG || 1;
         wF /= wSum; wH /= wSum; wM /= wSum; wB /= wSum; wG /= wSum;
 
-        // Blend base land biomes
-        r = grassRGB[0] * wG + forestRGB[0] * wF + marshRGB[0] * wM + hillRGB[0] * wH + sandRGB[0] * wB;
-        g = grassRGB[1] * wG + forestRGB[1] * wF + marshRGB[1] * wM + hillRGB[1] * wH + sandRGB[1] * wB;
-        b = grassRGB[2] * wG + forestRGB[2] * wF + marshRGB[2] * wM + hillRGB[2] * wH + sandRGB[2] * wB;
+        // Blend base land biomes + organic sunlit golden-meadow watercolor blooms
+        const meadowBloom = Math.max(0, Math.min(1, 0.5 + n1 * 0.52 + n2 * 0.35)) * wG;
+        const gR = grassRGB[0] * (1 - meadowBloom * 0.55) + warmMeadowRGB[0] * (meadowBloom * 0.55);
+        const gG = grassRGB[1] * (1 - meadowBloom * 0.55) + warmMeadowRGB[1] * (meadowBloom * 0.55);
+        const gB = grassRGB[2] * (1 - meadowBloom * 0.55) + warmMeadowRGB[2] * (meadowBloom * 0.55);
+        r = gR * wG + forestRGB[0] * wF + marshRGB[0] * wM + hillRGB[0] * wH + sandRGB[0] * wB;
+        g = gG * wG + forestRGB[1] * wF + marshRGB[1] * wM + hillRGB[1] * wH + sandRGB[1] * wB;
+        b = gB * wG + forestRGB[2] * wF + marshRGB[2] * wM + hillRGB[2] * wH + sandRGB[2] * wB;
 
         // Highland heather & moss patches on upland shoulders (h > 14)
         const heathK = Math.max(0, Math.min(0.55, (h - 14) * 0.032)) * (0.55 + 0.45 * n1);
@@ -1304,21 +1350,46 @@ function paint3DTexture(W0) {
         t.fillStyle = gr;
         t.beginPath(); t.arc(pg.common.x, pg.common.y, pg.common.radius + 4, 0, Math.PI * 2); t.fill();
       }
+      // Organic hand-painted watercolor dirt lanes (gentle deterministic curve wobble + 3-layer sunlit track!)
+      const traceOrganicLane = (pts, wobble) => {
+        t.beginPath();
+        t.moveTo(pts[0].x, pts[0].y);
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1];
+          const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+          if (len < 7 || wobble <= 0) { t.lineTo(b.x, b.y); continue; }
+          const steps = Math.min(8, Math.max(2, Math.round(len / 9)));
+          const nx = -dy / len, ny = dx / len;
+          for (let s = 1; s < steps; s++) {
+            const u = s / steps;
+            const px = a.x + dx * u, py = a.y + dy * u;
+            const env = Math.sin(u * Math.PI);
+            const off = Math.sin(px * 0.17 + py * 0.13) * wobble * env;
+            t.lineTo(px + nx * off, py + ny * off);
+          }
+          t.lineTo(b.x, b.y);
+        }
+      };
+      const trackCenter = winter ? 'rgba(182,176,166,0.44)' : 'rgba(216,192,144,0.46)';
       for (const p of pg.paths || []) {
         if (!p.points || p.points.length < 2) continue;
-        // Ж4: Distinct main street, parallel lanes, cross-alley, and narrow yard doorpaths with soft grass verges
+        // Ж4 + Style V: Organic main street, parallel lanes & yard paths with soft mossy verges and sunlit sandy center
         const isMain = p.kind === 'street';
         const isYard = p.kind === 'yard';
         const baseW = isMain ? Math.max(4.6, p.width || 6) : isYard ? Math.max(1.6, p.width || 2) : Math.max(3.2, p.width || 4.8);
+        const wob = isYard ? 0.25 : isMain ? 0.62 : 0.45;
+        traceOrganicLane(p.points, wob);
         t.strokeStyle = laneRim;
-        t.lineWidth = baseW * (isMain ? 1.48 : 1.38);
-        t.beginPath();
-        t.moveTo(p.points[0].x, p.points[0].y);
-        for (let i = 1; i < p.points.length; i++) t.lineTo(p.points[i].x, p.points[i].y);
+        t.lineWidth = baseW * (isMain ? 1.56 : 1.44);
         t.stroke();
         t.strokeStyle = isYard ? earthCol : laneCol;
         t.lineWidth = baseW * (isMain ? 0.96 : 0.88);
         t.stroke();
+        if (!isYard) {
+          t.strokeStyle = trackCenter;
+          t.lineWidth = baseW * 0.42;
+          t.stroke();
+        }
       }
     }
   }
@@ -1913,7 +1984,8 @@ function rebuildStatic(W0, now) {
           const side = Math.sign((h.x - g.home.x) * -P0.uy + (h.y - g.home.y) * P0.ux) || 1;
           ox = -P0.uy * side * 9; oz = P0.ux * side * 9;
         }
-        setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.14, h.y + oz);
+        const gAng = typeof houseAngle2D === 'function' ? -houseAngle2D(h, g) : 0;
+        setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.06, h.y + oz, 1, gAng);
       }
     }
   }
