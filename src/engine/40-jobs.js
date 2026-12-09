@@ -65,7 +65,7 @@ function jobs(S, g, chooseSite = true) {
   const L = S._a.get(g.leader);
   const pool = mem.filter(m => !(m === L && n > 4) && !m.car && !m.war);
   if (L && n > 4) L.job = 'lead';
-  const woodNeed = houseCount < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < 20) || (needGR && g.wood < granary.wood) || (needWS && g.wood < workshop.wood) || (g.workshop && g.wood < 6) || !!(g.millDeal && g.wood < BUILD_KINDS.mill.wood + 2);
+  const woodNeed = houseCount < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < Math.max(20, g.wallWood || 0)) || (needGR && g.wood < granary.wood) || (needWS && g.wood < workshop.wood) || (g.workshop && g.wood < 6) || !!(g.millDeal && g.wood < BUILD_KINDS.mill.wood + 2);
   const stoneNeed = g.stoneCell !== null && ((needWS && g.stone < workshop.stone) || (g.workshop && g.stone < 6) || !!(g.millDeal && (g.stone || 0) < BUILD_KINDS.mill.stone));
   const lean = lean0, wellCrew = g.site?.kind === 'well';
   g.craftOrders = craftOrders(S, g, industry, lean);
@@ -85,9 +85,10 @@ function jobs(S, g, chooseSite = true) {
     (!harvesting || urgentBuild(S, g, g.site)) &&
     (!lean || wellCrew || siteKind === 'field' || siteKind === 'clear' || (siteKind === 'house' && houseCount < wantH * 0.67));
   const workshopCrew = siteKind === 'workshop';
-  const crew = workshopCrew ? (n >= 8 ? 3 : 2) : 1;
+  const crew = workshopCrew ? (n >= 8 ? 3 : 2) : siteKind === 'palisade' ? 2 : 1;
   const quota = {
-    build: canBuild ? Math.max(crew, Math.round(n * 0.2)) : 0,
+    // Ф7: a stockade is raised by the whole village turning out, not by a couple of builders
+    build: canBuild ? Math.max(crew, Math.round(n * (siteKind === 'palisade' ? 0.45 : 0.2))) : 0,
     wood: fuelCrew + timberCrew,
     stone: stoneNeed ? Math.max(1, Math.round(n * 0.12)) : 0,
     craft: lean ? 0 : (g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n * 1.2) || (n >= 5 && ((g.wool >= 1 || (g.goats || 0) >= 4) && (g.cloth || 0) < n * 0.6)) ? Math.max(1, Math.round(n * 0.1)) : 0,

@@ -124,7 +124,10 @@ function move(S, plans, light, season, traders) {
         else if (g.fortifications?.length) {
           const wall = g.fortifications[(a.id + guardWall) % g.fortifications.length];
           const { a: from, b: to } = wall.segments[a.id % wall.segments.length];
-          p = { x: (from.x + to.x) / 2 - (wall.facing?.x || 0) * 5, y: (from.y + to.y) / 2 - (wall.facing?.y || 0) * 5 };
+          const mx = (from.x + to.x) / 2, my = (from.y + to.y) / 2;
+          // Ф7: a guard of the ring stands a few steps inside it, toward the middle of the village
+          if (wall.ring) { const d = Math.hypot(g.home.x - mx, g.home.y - my) || 1; p = { x: mx + (g.home.x - mx) / d * 5, y: my + (g.home.y - my) / d * 5 }; }
+          else p = { x: mx - (wall.facing?.x || 0) * 5, y: my - (wall.facing?.y || 0) * 5 };
         } else { const ang = a.id * 1.7 + tick / 140; p = { x: g.home.x + Math.cos(ang) * 34, y: g.home.y + Math.sin(ang) * 34 }; }
       }
       else if (a.job === 'gather') p = nodeOf(S, g.target);
