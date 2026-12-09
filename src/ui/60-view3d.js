@@ -49,6 +49,7 @@ function buildHeights(W0) {
   const n = HEIGHT_N, step = 1000 / (n - 1), H = new Float32Array(n * n);
   const inv2Sig2 = 1 / (2 * 9.8 * 9.8);
   const r = W0.river;
+  const sculpted = W0.islandType === 'bays' && W0.relief;
   const sd = ((W0.seed || 1) % 997) * 0.17;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = i * step, z = j * step;
@@ -64,8 +65,13 @@ function buildHeights(W0) {
         if (ci < 0 || ci > 49) continue;
         const cx = ci * 20 + 10, dx = cx - x;
         const ww = Math.exp(-(dx * dx + dz * dz) * inv2Sig2);
-        const ct = W0.ter[cj * 50 + ci];
-        s += cellH(ct) * ww;
+        const cell = cj * 50 + ci, ct = W0.ter[cell];
+        let height = cellH(ct);
+        if (sculpted && ct !== 's' && ct !== 'w' && ct !== 'b') {
+          const rise = Math.max(0, (sculpted[cell] - 285) / 635);
+          height = 3.8 + 21 * rise + 100 * rise * rise;
+        }
+        s += height * ww;
         if (ct !== 's' && ct !== 'w') landW += ww;
         w += ww;
       }
@@ -77,7 +83,14 @@ function buildHeights(W0) {
       + Math.sin((x + z) * 0.022 - sd) * 1.45;
     const ridge = Math.sin(x * 0.033 + z * 0.019 + sd) * 0.95 + Math.cos(z * 0.029 - x * 0.015) * 0.95;
     const coastCurve = Math.sin(x * 0.055 + z * 0.037) * 0.35 + Math.cos(x * 0.031 - z * 0.061) * 0.30;
-    if (h > 9.5) {
+    if (sculpted && h > WATER_Y + 0.6) {
+      const rock = Math.max(0, Math.min(1, (h - 25) / 65));
+      const folds = Math.sin(x * 0.035 + z * 0.051 + 2 * Math.sin(z * 0.021 - sd))
+        + 0.55 * Math.cos(x * 0.072 - z * 0.044 + sd);
+      const strata = Math.sin(h * 0.34 + x * 0.058 - z * 0.034 + folds);
+      h = Math.max(WATER_Y + 0.55, h + ((swell * 0.23 + ridge * 0.34) +
+        rock * (folds * 9.0 + strata * 2.6)) * inland);
+    } else if (h > 9.5) {
       const hillK = Math.min(1, (h - 9.5) / 24);
       const crag1 = 1 - Math.abs(Math.sin(x * 0.044 - z * 0.031 + sd) * Math.cos(z * 0.039 + x * 0.027));
       const crag2 = Math.sin(x * 0.088 + z * 0.071) * Math.cos(z * 0.082 - x * 0.063);
@@ -92,7 +105,9 @@ function buildHeights(W0) {
     if (r && r.length > 1) {
       const rk = Math.min(r.length - 1.001, Math.max(0, (z + 20) / 20));
       const k0 = Math.floor(rk), k1 = Math.min(r.length - 1, k0 + 1), tf = rk - k0;
-      const rx0 = r[k0][0], rx1 = r[k1][0];
+      const rx0 = r[k0][0], nextX = r[k1][0];
+      // One last span meets the sea below the mouth cell.
+      const rx1 = sculpted && nextX < -1000 ? rx0 : nextX;
       if (rx0 > -1000 && rx1 > -1000) {
         const rx = rx0 + (rx1 - rx0) * tf;
         const d = Math.abs(x - rx);
@@ -1139,6 +1154,7 @@ function paint3DGroundBase(W0, out, season) {
   const d = img.data;
   const winter = season === 0, spring = season === 1, autumn = season === 3;
   const ter = W0.ter;
+  const mountainIsland = W0.islandType === 'bays';
   const cellT = (ci, cj) => ter[Math.min(49, Math.max(0, cj)) * 50 + Math.min(49, Math.max(0, ci))];
   // Natural sunlit medieval northern island palette (warm olive-ochre hills, rich deep conifer forest floor)
   const dk = C.dark ? 0.92 : 1.0;
@@ -1231,6 +1247,20 @@ function paint3DGroundBase(W0, out, season) {
           r = r * (1 - rockK) + rockRGB[0] * rockK;
           g = g * (1 - rockK) + rockRGB[1] * rockK;
           b = b * (1 - rockK) + rockRGB[2] * rockK;
+        }
+
+        if (mountainIsland && h > 14) {
+          const slopeCover = Math.max(0, Math.min(1, (slope - 0.32) * 1.3));
+          const heightCover = Math.max(0, Math.min(1, (h - 25) / 75));
+          const layer = Math.sin(h * 0.40 + wx * 0.061 - wz * 0.047 + n1 * 2.4);
+          const fissure = Math.max(0, layer * 0.72 + n2 * 0.53 - 0.39);
+          const ochre = Math.max(0, n1 * 0.73 + layer * 0.32 + 0.18);
+          const cover = Math.min(0.84, slopeCover * 0.56 + heightCover * 0.58);
+          const frost = winter ? 29 : 0;
+          // Blue-grey rock, dark seams and ochre lichen follow the same slopes seen in the scene.
+          r += (93 + frost + ochre * 60 - fissure * 43 - r) * cover;
+          g += (107 + frost + ochre * 29 - fissure * 43 - g) * cover;
+          b += (115 + frost - ochre * 20 - fissure * 39 - b) * cover;
         }
 
         // Smooth natural sandy shore & lush mossy riverbanks hugging exact waterline gh(x,z) >= WATER_Y

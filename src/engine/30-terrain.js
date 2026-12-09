@@ -2,8 +2,10 @@ const N = 50, CS = 20;
 const ISLANDS = Object.freeze({
   large: 'Большой остров', isthmus: 'Два холма с перешейком', ridge: 'Длинный хребет',
   springs: 'Остров на родниках', wooded: 'Лесистый остров', rocky: 'Каменистый остров',
-  marsh: 'Болотистый остров'
+  marsh: 'Болотистый остров', bays: 'Хребет и две бухты'
 });
+// The new profile is an explicit start; old seed links keep their geography.
+const RANDOM_ISLANDS = Object.keys(ISLANDS).filter(type => type !== 'bays');
 const CLIMATES = Object.freeze({
   temperate: 'Обычный климат', north: 'Северный климат', south: 'Сухой южный климат'
 });
@@ -21,7 +23,7 @@ function seasonOf(t, climate) {
 function chooseGeography(S, setup) {
   // Draw both defaults even when the user supplies both settings.
   const geography = { rng: (S.seed ^ 0x47cd83f1) | 0 };
-  const island = pick(geography, Object.keys(ISLANDS));
+  const island = pick(geography, RANDOM_ISLANDS);
   const climate = pick(geography, Object.keys(CLIMATES));
   S.islandType = Object.hasOwn(ISLANDS, setup?.island) ? setup.island : island;
   S.climate = Object.hasOwn(CLIMATES, setup?.climate) ? setup.climate : climate;
@@ -49,6 +51,10 @@ function genTerrain(S) {
     if (Math.min(x, y, 1000 - x, 1000 - y) < 40) return -100;
     const dx = x - cx, dy = y - cy, a = Math.atan2(dy, dx);
     const u = dx * cos + dy * sin, v = dy * cos - dx * sin;
+    if (type === 'bays') {
+      return twoBayShore(dx, dy) + (vn(E2, x / 1000, y / 1000, 7) - 0.5) * 40
+        + Math.sin(5 * a + phase[1]) * 9;
+    }
     let land, neck = -Infinity;
     if (type === 'isthmus') {
       const left = 238 * (1 - Math.hypot((u + 206) / 238, v / 256));
@@ -71,12 +77,13 @@ function genTerrain(S) {
   }
 
   const pts = type === 'springs' ? null : [];
-  let source = cy - 110 - rnd(S) * 55;
+  let source = cy - (type === 'bays' ? 169 : 110) - rnd(S) * 55;
   if (pts) {
-    let x = cx + gauss(S) * 45, dx = 0, ended = false;
+    const valley = type === 'bays' ? y => cx + twoBayRiver(y - cy, phase[0]) : null;
+    let x = valley ? valley(source) : cx + gauss(S) * 45, dx = 0, started = false, ended = false;
     // A bay can reach inland beside the isthmus. Start the stream away from the shoreline.
     const inlandStart = (xx, y) => [0, 20, 40, 60, 80, 100].every(d => coast(xx, y + d) >= 30);
-    if (!inlandStart(x, source)) {
+    if (!valley && !inlandStart(x, source)) {
       let best = Infinity, bestX = x, bestY = source;
       for (let y = Math.ceil(source / CS) * CS; y < cy + 80; y += CS) {
         for (let xx = 80; xx <= 920; xx += CS) {
@@ -89,11 +96,18 @@ function genTerrain(S) {
     }
     for (let y = -20; y <= 1020; y += CS) {
       if (ended || y < source) { pts.push([-10000, y]); continue; }
-      dx = clamp(dx * 0.78 + gauss(S) * 14, -10, 10);
-      if (y < source + 80 && coast(x + dx, y + CS) < 20) dx = 0;
-      x += dx;
+      if (valley) {
+        // Keep the first continuous reach on land if this seed cuts deeper into the coast.
+        if (!started && coast(valley(y), y) < 20) { pts.push([-10000, y]); continue; }
+        x = valley(y);
+      } else {
+        dx = clamp(dx * 0.78 + gauss(S) * 14, -10, 10);
+        if (y < source + 80 && coast(x + dx, y + CS) < 20) dx = 0;
+        x += dx;
+      }
       pts.push([Math.round(x), y]);
-      ended = coast(x, y + CS) < 0;
+      started = true;
+      ended = coast(valley ? valley(y + CS) : x, y + CS) < 0;
     }
   }
   S.river = pts;
@@ -109,8 +123,9 @@ function genTerrain(S) {
     const across = (y - cy) * cos - (x - cx) * sin;
     const ridge = type === 'ridge' ? 0.16 * Math.exp(-((across / 105) ** 2))
       : type === 'isthmus' ? 0.13 * Math.exp(-(((Math.abs(along) - 206) / 125) ** 2) - (across / 137) ** 2) : 0;
-    const el = vn(E1, u, v, 3) * 0.6 + vn(E2, u, v, 7) * 0.32
-      + clamp(inland / 430, 0, 1) * 0.14 + ridge;
+    const el = type === 'bays' ? twoBayRelief(x - cx, y - cy, inland, vn(E1, u, v, 7))
+      : vn(E1, u, v, 3) * 0.6 + vn(E2, u, v, 7) * 0.32
+        + clamp(inland / 430, 0, 1) * 0.14 + ridge;
     const rx = pts?.[Math.round((y + CS) / CS)]?.[0] ?? -10000;
     const dr = Math.abs(x - rx);
     let tile = 'g';
