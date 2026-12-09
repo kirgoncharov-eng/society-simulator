@@ -731,6 +731,7 @@ function init3D() {
     if (V3.depthTex) V3.depthTex.needsUpdate = true;
     if (V3.wallTex) V3.wallTex.needsUpdate = true;
     if (V3.roofTex) V3.roofTex.needsUpdate = true;
+    if (V3.paperTex) V3.paperTex.needsUpdate = true;
   }, false);
   plate.insertBefore(V3.ren.domElement, $('v3lab'));
   V3.ctl = new T.OrbitControls(V3.cam, V3.ren.domElement);
@@ -1041,6 +1042,7 @@ if (gRDet > 0.005) {
       }
     }
   });
+  if (typeof initPainterly3D === 'function') initPainterly3D(T);
   new ResizeObserver(size3D).observe(plate);
   size3D();
   const landing = introOpen && firstLanding(S);
@@ -1083,6 +1085,7 @@ function size3D() {
   V3.ren.setSize(w, h, false); V3.ren.domElement.style.width = w + 'px'; V3.ren.domElement.style.height = h + 'px';
   V3.cam.aspect = Math.max(1, w) / Math.max(1, h); V3.cam.updateProjectionMatrix();
   V3.ctl.maxDistance = Math.max(3200, overviewDistance());
+  if (typeof sizePainterly3D === 'function') sizePainterly3D(w, h);
 }
 function hexOf(css) { V3.col.setStyle(css); return V3.col; }
 function hsl3(h, dl = 0) { return new THREE.Color().setHSL(((h % 360) + 360) % 360 / 360, 0.58, ((C.dark ? 58 : 44) + dl) / 100); }
@@ -2650,7 +2653,11 @@ function render3D(now) {
       V3.cam.lookAt(V3.ctl.target);
     }
   }
-  V3.ren.render(V3.scene, V3.cam);
+  if (typeof renderPainterlyFrame3D === 'function') {
+    renderPainterlyFrame3D(dayWatch ? dailyNight : 0, SIM.seasonOf(W0.tick, W0.climate) === 0);
+  } else {
+    V3.ren.render(V3.scene, V3.cam);
+  }
   if (!V3.lf || now - V3.lf > 60) { labels3D(W0); V3.lf = now; }
 }
 function labels3D(W0) {
