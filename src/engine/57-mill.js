@@ -102,7 +102,6 @@ function millMonth(S, g) {
     const [mg, mb] = use, rate = MILL_TOLL[mb.owner.type], toll = Math.min(g.treasury * 0.2, Math.min(g.grainM, mem.length * 1.6) * rate), ow = ownerOf(S, mb);
     if (toll > 0 && mb.owner.type !== 'community') { g.treasury -= toll; if (ow) ow.wealth += toll; M.toll += toll; }
     if (mg !== g) { M.served++; g.millAt = mg.id; }
-    if (mb.shares && mg === g) dealShares(S, g, mb, Math.min(g.grainM, mem.length * 1.6) * rate); // КМ1.1: shareholders take their part
     // the miller is trusted less; now and then the village says he takes more than his share
     const miller = ow || (mb.miller && S._a.get(mb.miller));
     if (miller && mg === g) for (const m of mem) if (m !== miller && rnd(S) < 0.05) bump(m, miller, -0.02);

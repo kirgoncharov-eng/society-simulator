@@ -1265,7 +1265,7 @@ function archiveGC(S) {
   for (const l of S.legends || []) { refs(l.bio); goalRefs(l.goals); }
   for (const id in S.shades || {}) refs(S.shades[id].bio); // the chronicle of the dead, while someone still names them
   for (const id of S.secrets || []) keep.add(id);
-  for (const d of S.deals || []) { if (d.ev) keep.add(d.ev); if (d.endEv) keep.add(d.endEv); } // КМ1.1
+  for (const d of S.deals || []) { if (d.ev) keep.add(d.ev); if (d.builtEv) keep.add(d.builtEv); if (d.endEv) keep.add(d.endEv); } // КМ1.1
   // First production is part of the world's history, even if its village disappears.
   for (const id of Object.values(S.craftFirst || {})) if (id) keep.add(id);
   for (const g of S.groups) {
@@ -11330,7 +11330,6 @@ function millMonth(S, g) {
     const [mg, mb] = use, rate = MILL_TOLL[mb.owner.type], toll = Math.min(g.treasury * 0.2, Math.min(g.grainM, mem.length * 1.6) * rate), ow = ownerOf(S, mb);
     if (toll > 0 && mb.owner.type !== 'community') { g.treasury -= toll; if (ow) ow.wealth += toll; M.toll += toll; }
     if (mg !== g) { M.served++; g.millAt = mg.id; }
-    if (mb.shares && mg === g) dealShares(S, g, mb, Math.min(g.grainM, mem.length * 1.6) * rate); // КМ1.1: shareholders take their part
     // the miller is trusted less; now and then the village says he takes more than his share
     const miller = ow || (mb.miller && S._a.get(mb.miller));
     if (miller && mg === g) for (const m of mem) if (m !== miller && rnd(S) < 0.05) bump(m, miller, -0.02);
@@ -12193,13 +12192,15 @@ function woodlandView(S, g) {
 }
 /* ---------- КМ1.1: a deal, from the offer to the end ---------- */
 // One action through the whole world: a person offers the head of their community a contribution to a common water mill
-// (grain now and days of work) for a share of the mill's toll. The head answers by the same rule for anyone; a deal
-// that is taken is kept or broken by what really happens in the world, and the rest is returned.
+// (grain now and days of work) for grain back every year after the harvest, for so many years. The head answers by the
+// same rule for anyone; a deal that is taken is kept or broken by what really happens in the world, and the rest is
+// returned. A community mill takes no toll from its own families (see millMonth), so a share of the toll or free
+// grinding would give the contributor nothing: he is paid in grain, and the head owes him gratitude.
 // In this first version only commands make offers (SIM.propose): people of the world answer, they do not propose.
 // A world without commands has no S.deals and runs exactly as before; every hook below is behind S.deals or g.millDeal.
 // Offers are answered at the next day boundary (dealsMorning), work is counted at the end of the day (dealsEvening).
 const DEAL_DAY = 0.6;            // what a day of work on the mill is worth to the village, in grain
-const DEAL_YEARS = 8;            // how many years of toll a head weighs when giving a share away
+const DEAL_MAX_YEARS = 20;       // the longest a village binds itself to pay
 const DEAL_MIN_DAYS = 45;        // less time than this to the deadline: the mill cannot be put up
 const DEAL_WHY = {
   // a refusal: the reasons the head gives
@@ -12211,7 +12212,7 @@ const DEAL_WHY = {
   cantPay: () => 'обещанного зерна у предлагающего нет',
   outsider: g => `работать на мельницу «${g.name}» могут только свои`,
   tooLate: () => 'до срока мельницу не поставить',
-  little: () => 'мало за такую долю помола',
+  little: () => 'мало за такую плату',
   distrust: () => 'не верит предлагающему',
   enemy: (g, x) => `для главы он ${x}`,
   greed: () => 'глава хочет держать мельницу в своих руках',
@@ -12220,14 +12221,14 @@ const DEAL_WHY = {
   wantMill: g => `зерна в «${g.name}» больше, чем успевают смолоть руками`,
   trusts: () => 'глава ему доверяет',
   friend: (g, x) => `для главы он ${x}`,
-  fair: () => 'вклад стоит такой доли'
+  fair: () => 'вклад стоит такой платы'
 };
 const BOND_RU = { friend: 'друг', sworn: 'побратим', love: 'любимый', rival: 'соперник', enemy: 'враг', debt: 'тот, кому он обязан', mentor: 'наставник', pupil: 'ученик' };
 const dealWhy = (S, g, keys) => keys.map(([k, x]) => DEAL_WHY[k](g, x));
 const dealById = (S, id) => (S.deals || []).find(d => d.id === id) || null;
 const openMillDeals = (S, g) => (S.deals || []).filter(d => d.to === g.id && d.state === 'open');
-// a year of toll of a community mill in this village, in grain (see millMonth: the month's shares are 1.6 a head)
-const yearToll = g => g.members.length * 1.6 * 12 * MILL_TOLL.community;
+// what the village weighs against a contribution: all the grain it will pay, a greedy head weighs it heavier
+const rentWeight = (d, L) => d.years * (1 + 0.5 * L.ambition);
 
 // A command: a person offers. Returns { ok, id } or { ok: false, why } for an offer that cannot even be made.
 function propose(S, o) {
@@ -12235,14 +12236,15 @@ function propose(S, o) {
   if (!a || !g || g.dead || !g.home) return { ok: false, why: 'нет такого человека или общины' };
   if (a.id === g.leader) return { ok: false, why: 'глава не предлагает сам себе' };
   if (o.kind !== 'mill') return { ok: false, why: 'пока бывает только вклад в мельницу' };
-  const grain = Math.max(0, +o.grain || 0), days = Math.max(0, Math.round(+o.days || 0)), share = +o.share || 0;
+  const grain = Math.max(0, +o.grain || 0), days = Math.max(0, Math.round(+o.days || 0)), rent = +o.rent || 0, years = Math.round(+o.years || 0);
   if (!grain && !days) return { ok: false, why: 'вклад пуст: нужно зерно или дни работы' };
-  if (!(share > 0 && share <= 0.5)) return { ok: false, why: 'доля помола — больше нуля и не больше половины' };
+  if (!(rent > 0)) return { ok: false, why: 'плата — сколько мер зерна в год, больше нуля' };
+  if (!(years >= 1 && years <= DEAL_MAX_YEARS)) return { ok: false, why: `платить можно от 1 до ${DEAL_MAX_YEARS} лет` };
   const until = Math.round(+o.until || S.tick + 360);
   const D = S.deals || (S.deals = []);
-  if (D.some(d => d.from === a.id && d.to === g.id && (d.state === 'offer' || d.state === 'open'))) return { ok: false, why: 'с этой общиной договор уже есть' };
+  if (D.some(d => d.from === a.id && d.to === g.id && (d.state === 'offer' || d.state === 'open' || d.state === 'paying'))) return { ok: false, why: 'с этой общиной договор уже есть' };
   S.dealId = (S.dealId || 0) + 1;
-  const d = { id: S.dealId, kind: 'mill', t: S.tick, from: a.id, to: g.id, grain, days, share, until, state: 'offer' };
+  const d = { id: S.dealId, kind: 'mill', t: S.tick, from: a.id, to: g.id, grain, days, rent, years, until, state: 'offer' };
   D.push(d);
   return { ok: true, id: d.id };
 }
@@ -12260,16 +12262,17 @@ function judgeDeal(S, d) {
   if (a.wealth < d.grain) hard.push(['cantPay']);
   if (d.days && a.group !== g.id) hard.push(['outsider']);
   if (d.until - S.tick < DEAL_MIN_DAYS) hard.push(['tooLate']);
-  // value: what the village gets; cost: the toll it gives away; both in grain
-  const value = d.grain + d.days * DEAL_DAY;
-  const cost = d.share * yearToll(g) * DEAL_YEARS * (1 + 0.5 * L.ambition);
+  // value: what the village gets, more where the mill is wanted; cost: the grain it will pay back; both in grain
+  const want = (g.grain || 0) > g.members.length * 2;
+  const value = (d.grain + d.days * DEAL_DAY) * (want ? 1.5 : 1.2);
+  const cost = d.rent * rentWeight(d, L);
   const trust = (L.trust && L.trust[a.id]) || 0, bw = bondW(L, a), bk = bondOf(L, a);
   const record = (a.dealsKept || 0) * 0.1 - (a.dealsBroken || 0) * 0.35;
   const lean = 1 + 1.2 * trust + bw + 0.4 * (L.coop - 0.5) + record;
   const got = value * Math.max(0.05, lean);
   if (trust > 0.15) plus.push(['trusts']);
   if (bk && BOND_W[bk[0]] > 0) plus.push(['friend', BOND_RU[bk[0]] || bk[0]]);
-  if ((g.grain || 0) > g.members.length * 2) plus.push(['wantMill']);
+  if (want) plus.push(['wantMill']);
   if (got < cost) {
     if (bk && BOND_W[bk[0]] < 0) soft.push(['enemy', BOND_RU[bk[0]] || bk[0]]);
     if (trust < -0.1) soft.push(['distrust']);
@@ -12278,10 +12281,9 @@ function judgeDeal(S, d) {
     soft.push(['little']);
   } else plus.push(['fair']);
   const ok = !hard.length && got >= cost;
-  // the counter-condition: the largest whole share the head would give for this contribution
-  const per = yearToll(g) * DEAL_YEARS * (1 + 0.5 * L.ambition);
-  const counter = !ok && !hard.length && per > 0 ? Math.floor(got / per * 100) / 100 : 0;
-  return { ok, hard, soft, plus, value, cost, got, counter: counter >= 0.01 && counter < d.share ? counter : 0 };
+  // the counter-condition: the most grain a year the head would pay for this contribution, as long
+  const counter = !ok && !hard.length ? Math.floor(got / rentWeight(d, L) * 10) / 10 : 0;
+  return { ok, hard, soft, plus, value, cost, got, counter: counter >= 0.5 && counter < d.rent ? counter : 0 };
 }
 
 // the day boundary: answers to yesterday's offers
@@ -12293,13 +12295,13 @@ function answerDeal(S, d) {
   d.answered = S.tick;
   if (j.gone) { d.state = 'void'; return; }
   d.by = L.id;
-  const pct = Math.round(d.share * 100), what = dealWhat(d);
+  const pay = dealPay(d), what = dealWhat(d);
   if (!j.ok) {
     d.state = 'refused'; d.why = [...j.hard, ...j.soft].map(x => x[0]);
     if (j.counter) d.counter = j.counter;
     const reasons = dealWhy(S, g, [...j.hard, ...j.soft]); d.reasons = reasons;
-    const ev = log(S, 'deal', `${L.name} отказывает ${nameCase(a, 'dative')}: ${what} за ${pct} % помола будущей мельницы «${g.name}»`, g.home.x, g.home.y, g.hue, {
-      why: sent([...reasons, j.counter ? `за ${Math.round(j.counter * 100)} % помола согласился бы` : '']), who: [L.id, a.id], gs: [g.id], deal: d.id });
+    const ev = log(S, 'deal', `${L.name} отказывает ${nameCase(a, 'dative')}: ${what} в будущую мельницу «${g.name}» за ${pay}`, g.home.x, g.home.y, g.hue, {
+      why: sent([...reasons, j.counter ? `за ${fmtM(j.counter)} в год согласился бы` : '']), who: [L.id, a.id], gs: [g.id], deal: d.id });
     d.ev = ev.id;
     bio(S, a, 'deal', `${L.name} отказывает в договоре о мельнице: ${reasons[0]}`, ev.id);
     return;
@@ -12309,19 +12311,23 @@ function answerDeal(S, d) {
   if (d.days) a.dealWork = d.id;
   g.millDeal = (g.millDeal || 0) + 1;
   bump(L, a, 0.05); bump(a, L, 0.05);
-  const ev = log(S, 'deal', `${L.name} принимает вклад ${nameCase(a, 'genitive')} в мельницу «${g.name}»: ${what} за ${pct} % помола`, g.home.x, g.home.y, g.hue, {
+  const ev = log(S, 'deal', `${L.name} принимает вклад ${nameCase(a, 'genitive')} в мельницу «${g.name}»: ${what} за ${pay}`, g.home.x, g.home.y, g.hue, {
     why: sent([...dealWhy(S, g, j.plus), `срок — ${date(d.until, S.climate)}`]), who: [L.id, a.id], gs: [g.id], deal: d.id });
   d.ev = ev.id;
-  bio(S, a, 'deal', `Договаривается с ${nameCase(L, 'instrumental')} о мельнице: ${what} за ${pct} % помола`, ev.id);
+  bio(S, a, 'deal', `Договаривается с ${nameCase(L, 'instrumental')} о мельнице: ${what} за ${pay}`, ev.id);
   bio(S, L, 'deal', `Берёт вклад ${nameCase(a, 'genitive')} в мельницу «${g.name}»`, ev.id);
   // the contributor goes to the mill works at once, not at the next monthly plan
   if (d.days && a.group === g.id) dealJob(S, g, a, constructionSeason(S, g), inHarvest(S.tick));
 }
+const fmtM = v => { const r = Math.round(v * 10) / 10, n = Math.round(r); return `${String(r).replace('.', ',')} ${r === n ? pl(n, 'меру', 'меры', 'мер') : 'меры'}`; };
+const dealPay = d => `${fmtM(d.rent)} зерна в год ${d.years} ${pl(d.years, 'год', 'года', 'лет')} после жатвы`;
 const dealWhat = d => [d.grain ? `${Math.round(d.grain)} мер зерна` : '', d.days ? `${d.days} ${pl(d.days, 'день', 'дня', 'дней')} работы` : ''].filter(Boolean).join(' и ');
 
 // the end of the day: a day of work counted, deaths and departures, deadlines
 function dealsEvening(S) {
+  const harvestEnd = S.tick % 360 === HARVEST_END;
   for (const d of S.deals) {
+    if (d.state === 'paying' && harvestEnd) { payRent(S, d); continue; }
     if (d.state !== 'open') continue;
     const a = S._a.get(d.from), g = S._g.get(d.to);
     if (!g || g.dead) { endDeal(S, d, 'broken', 'village', 'общины больше нет'); continue; }
@@ -12370,24 +12376,60 @@ function pledgedMillSite(S, g) {
   const site = placeBy(S, g, 'mill'); if (!site) return null;
   return { ...site, owner: { type: 'community', id: g.id } };
 }
-// from millFinish: the mill stands; every open contribution to it is kept, the share by what was really given
+// from millFinish: the mill stands; every open contribution now waits for its pay, scaled by what was really given,
+// and the head owes the contributor gratitude
 function dealsMillBuilt(S, g, b, millEv) {
+  const L = S._a.get(g.leader);
   for (const d of openMillDeals(S, g)) {
-    const promised = d.grain + d.days * DEAL_DAY, given = d.grain + Math.min(d.worked, d.days) * DEAL_DAY;
-    d.got = Math.round(d.share * Math.min(1, given / promised) * 1000) / 1000;
-    (b.shares || (b.shares = {}))[d.from] = (b.shares[d.from] || 0) + d.got;
-    d.mill = b.id || true;
-    endDeal(S, d, 'kept', null, d.got < d.share ? `отработано ${d.worked} из ${d.days} ${pl(d.days, 'дня', 'дней', 'дней')}: доля ${Math.round(d.got * 1000) / 10} % вместо ${Math.round(d.share * 100)} %` : `доля — ${Math.round(d.got * 100)} % помола`, millEv);
+    const a = S._a.get(d.from), promised = d.grain + d.days * DEAL_DAY, given = d.grain + Math.min(d.worked, d.days) * DEAL_DAY;
+    d.rentGot = Math.round(d.rent * Math.min(1, given / promised) * 10) / 10;
+    d.state = 'paying'; d.built = S.tick; d.paidYears = 0; d.paid = 0; d.unpaid = 0; d.holder = d.from;
+    if (a && a.dealWork === d.id) a.dealWork = null;
+    g.millDeal = Math.max(0, (g.millDeal || 0) - 1); if (!g.millDeal) delete g.millDeal;
+    if (a && L && L !== a) bond(S, L, a, 'debt', `вложил${fem(a, 'ся', 'ась')} в мельницу «${g.name}»`, 0.5, false, millEv);
+    const ev = log(S, 'deal', `Мельница «${g.name}» стоит: ${a ? a.name : 'вкладчик'} будет получать ${fmtM(d.rentGot)} зерна в год ${d.years} ${pl(d.years, 'год', 'года', 'лет')}`, g.home.x, g.home.y, g.hue, {
+      why: sent([d.rentGot < d.rent ? `отработано ${d.worked} из ${d.days} ${pl(d.days, 'дня', 'дней', 'дней')}: плата меньше обещанной ${fmtM(d.rent)}` : 'вклад отдан сполна', L && a && L !== a ? `${L.name} теперь ${fem(L, 'обязан', 'обязана')} ${nameCase(a, 'dative')}` : '']),
+      who: [a && a.id, L && L.id].filter(Boolean), gs: [g.id], deal: d.id, causes: [d.ev, millEv].filter(Boolean) });
+    d.builtEv = ev.id;
+    if (a) bio(S, a, 'deal', `Мельница «${g.name}» поставлена с его вкладом`, ev.id);
   }
+}
+// after the harvest: the village pays what it owes, out of what it can spare above the people's bread
+function payRent(S, d) {
+  const g = S._g.get(d.to);
+  if (!g || g.dead) { endDeal(S, d, 'broken', 'village', 'общины больше нет'); return; }
+  let who = S._a.get(d.holder);
+  if (!who) { // the pay goes to the spouse or the eldest child in the village, as a mill does (buildingHeir)
+    const id = d.holder, heir = g.members.map(i => S._a.get(i)).filter(m => m && m.age >= 16 && (m.spouse === id || m.father === id || m.mother === id)).sort((x, y) => (y.spouse === id) - (x.spouse === id) || y.age - x.age)[0];
+    if (!heir) { endDeal(S, d, 'void', null, 'получать плату больше некому'); return; }
+    d.holder = heir.id; who = heir; bio(S, heir, 'inherit', `Наследует плату за вклад в мельницу «${g.name}»`);
+  }
+  if (!millOf(g)) { endDeal(S, d, 'broken', 'village', `мельницы в «${g.name}» больше нет`); return; }
+  const spare = Math.max(0, g.treasury - g.members.length * 2), pay = Math.min(d.rentGot, spare);
+  if (pay >= d.rentGot * 0.5) {
+    g.treasury -= pay; g.grain = Math.max(0, (g.grain || 0) - pay); who.wealth += pay;
+    d.paid = Math.round((d.paid + pay) * 10) / 10; d.paidYears++; d.unpaid = 0;
+    const ev = note(S, 'deal', `«${g.name}» отдаёт ${nameCase(who, 'dative')} ${fmtM(pay)} зерна за мельницу`, g.home.x, g.home.y, g.hue, { why: sent([`год ${d.paidYears} из ${d.years}`, pay < d.rentGot ? 'в скудный год — сколько смогли' : '']), who: [who.id], gs: [g.id], deal: d.id });
+    bio(S, who, 'deal', `Получает ${fmtM(pay)} зерна за мельницу «${g.name}»`, ev.id);
+    if (d.paidYears >= d.years) endDeal(S, d, 'kept', null, `за ${d.years} ${pl(d.years, 'год', 'года', 'лет')} отдано ${fmtM(d.paid)} зерна`);
+    return;
+  }
+  d.unpaid++;
+  const L = S._a.get(g.leader);
+  if (L && L !== who) bump(who, L, -0.08);
+  if (d.unpaid >= 2) { endDeal(S, d, 'broken', 'village', `второй год подряд «${g.name}» не платит за мельницу`); return; }
+  const ev = log(S, 'deal', `«${g.name}» не платит ${nameCase(who, 'dative')} за мельницу`, g.home.x, g.home.y, g.hue, { why: sent(['зерна едва хватает на своих', 'ещё год без платы — и договор сорван']), who: [who.id, L && L.id].filter(Boolean), gs: [g.id], deal: d.id, causes: d.builtEv ? [d.builtEv] : undefined });
+  bio(S, who, 'deal', `«${g.name}» не платит за мельницу: зерна нет`, ev.id);
 }
 // kept or broken; the rest is returned
 function endDeal(S, d, state, fault, why, cause) {
-  const a = S._a.get(d.from), g = S._g.get(d.to), L = g && S._a.get(g.leader);
+  const g = S._g.get(d.to), L = g && S._a.get(g.leader), building = d.state === 'open';
+  const a = S._a.get(building ? d.from : d.holder || d.from);
   d.state = state; d.end = S.tick; if (fault) d.fault = fault;
   if (a && a.dealWork === d.id) a.dealWork = null;
-  if (g) { g.millDeal = Math.max(0, (g.millDeal || 0) - 1); if (!g.millDeal) delete g.millDeal; }
+  if (building && g) { g.millDeal = Math.max(0, (g.millDeal || 0) - 1); if (!g.millDeal) delete g.millDeal; }
   let back = 0;
-  if (state === 'broken' && d.grain && a && g && !g.dead) {
+  if (building && state === 'broken' && d.grain && a && g && !g.dead) {
     // the grain not yet eaten goes back; the village pays out of what it has
     back = Math.min(d.grain, Math.max(0, g.treasury) * 0.5);
     g.treasury -= back; g.grain = Math.max(0, (g.grain || 0) - back); a.wealth += back; d.back = Math.round(back * 10) / 10;
@@ -12397,28 +12439,14 @@ function endDeal(S, d, state, fault, why, cause) {
     if (fault === 'from') bump(L, a, -0.15); else bump(a, L, -0.15);
   }
   const name = g ? `«${g.name}»` : 'общины', x = g && g.home ? g.home.x : undefined, y = g && g.home ? g.home.y : undefined;
-  const text = state === 'kept'
-    ? `Договор о мельнице ${name} выполнен: ${a ? a.name : 'вкладчик'} ${a ? fem(a, 'получает', 'получает') : 'получает'} долю помола`
+  const text = state === 'kept' ? `Договор о мельнице ${name} выполнен: плата отдана сполна`
+    : state === 'void' ? `Договор о мельнице ${name} кончается сам собой`
     : `Договор о мельнице ${name} сорван${fault === 'from' ? ` по вине ${a ? nameCase(a, 'genitive') : 'вкладчика'}` : fault === 'village' ? ' по вине общины' : ''}`;
   const ev = log(S, 'deal', text, x, y, g ? g.hue : 0, {
-    why: sent([why, back ? `${a.name} ${fem(a, 'получает', 'получает')} назад ${Math.round(back)} мер зерна` : state === 'broken' && d.grain ? 'зерно назад не вернуть: его уже съели' : '']),
-    who: [a && a.id, L && L.id].filter(Boolean), gs: g ? [g.id] : undefined, deal: d.id, causes: [d.ev, cause].filter(Boolean) });
+    why: sent([why, back ? `${a.name} ${fem(a, 'получает', 'получает')} назад ${fmtM(back)} зерна` : building && state === 'broken' && d.grain ? 'зерно назад не вернуть: его уже съели' : '']),
+    who: [a && a.id, L && L.id].filter(Boolean), gs: g ? [g.id] : undefined, deal: d.id, causes: [d.ev, d.builtEv, cause].filter(Boolean) });
   d.endEv = ev.id;
-  if (a) bio(S, a, 'deal', state === 'kept' ? `Получает долю помола мельницы ${name}` : `Договор о мельнице ${name} сорван: ${why}`, ev.id);
-}
-// from millMonth: the shareholders take their part of the toll out of the village's store
-function dealShares(S, g, mb, toll) {
-  for (const id in mb.shares) {
-    let who = S._a.get(+id);
-    if (!who) { // the share goes to the spouse or the eldest child in the village, as a mill does (buildingHeir)
-      const heir = g.members.map(i => S._a.get(i)).filter(m => m && m.age >= 16 && (m.spouse === +id || m.father === +id || m.mother === +id)).sort((x, y) => (y.spouse === +id) - (x.spouse === +id) || y.age - x.age)[0];
-      const part = mb.shares[id]; delete mb.shares[id];
-      if (heir) { mb.shares[heir.id] = (mb.shares[heir.id] || 0) + part; who = heir; bio(S, heir, 'inherit', `Наследует долю помола мельницы «${g.name}»`); }
-      else continue;
-    }
-    const pay = Math.min(toll * mb.shares[who.id], Math.max(0, g.treasury) * 0.1);
-    if (pay > 0) { g.treasury -= pay; who.wealth += pay; who.tollGot = (who.tollGot || 0) + pay; }
-  }
+  if (a) bio(S, a, 'deal', state === 'kept' ? `Договор о мельнице ${name} выполнен` : state === 'void' ? `Договор о мельнице ${name} кончается` : `Договор о мельнице ${name} сорван: ${why}`, ev.id);
 }
 // for the page and the tools: a deal in words
 function dealView(S, id) {
