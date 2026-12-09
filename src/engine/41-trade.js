@@ -13,7 +13,7 @@ const addStock = (g, k, q) => { if (k === 'food') g.treasury += q; else if (k ==
 function needOf(g, k) {
   const n = g.members.length;
   if (k === 'food') return n * 6;
-  if (k === 'wood') return 8 + Math.max(0, Math.ceil(n / 4) - g.houses.length) * 6 + (g.granary ? 0 : 8) + (g.workshop ? 6 : 0);
+  if (k === 'wood') return 8 + Math.max(0, Math.ceil(n / 4) - g.houses.length) * 6 + (g.granary ? 0 : 8) + (g.workshop ? 6 : 0) + (g.millDeal ? BUILD_KINDS.mill.wood + 2 : 0); // КМ1.6: the timber promised to the mill is not sold
   if (k === 'stone') return g.workshop ? 8 : n >= 5 ? 6 : 0;
   if (k === 'iron') return craftBuilding(g, 'smithy') ? Math.max(2, n * 0.3) : 0;
   if (k === 'ironTools') return n * 0.65;

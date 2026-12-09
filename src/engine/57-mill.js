@@ -25,6 +25,8 @@ const ownerOf = (S, b) => b && b.owner && b.owner.type !== 'community' ? S._a.ge
 // the mill a village grinds at: its own, else a friendly neighbour's within a short cart ride
 function millFor(S, g) {
   const own = millOf(g); if (own) return [g, own];
+  // КМ1.6: a village with a right to grind at a neighbour's mill grinds there, feud or no feud
+  if (g.millRight) { const o = S._g.get(g.millRight), m = o && !o.dead && millOf(o); if (m) return [o, m]; }
   let best = null, bd = 220;
   for (const o of S.groups) { if (o === g || o.dead || !o.home) continue; const m = millOf(o); if (!m) continue; const d = Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y); if (d < bd && (S.hostility[key(g.id, o.id)] || 0) < 0.3) { bd = d; best = [o, m]; } }
   return best;
