@@ -199,6 +199,7 @@ function dealsMillBuilt(S, g, b, millEv) {
       why: sent([d.rentGot < d.rent ? `отработано ${d.worked} из ${d.days} ${pl(d.days, 'дня', 'дней', 'дней')}: плата меньше обещанной ${fmtM(d.rent)}` : 'вклад отдан сполна', L && a && L !== a ? `${L.name} теперь ${fem(L, 'обязан', 'обязана')} ${nameCase(a, 'dative')}` : '']),
       who: [a && a.id, L && L.id].filter(Boolean), gs: [g.id], deal: d.id, causes: [d.ev, millEv].filter(Boolean) });
     d.builtEv = ev.id;
+    d.right = grantRight(S, d.from, 'rent', g.id, ev.id, { deal: d.id, amount: d.rentGot, years: d.years }).id; // КМ1.3
     if (a) bio(S, a, 'deal', `Мельница «${g.name}» поставлена с его вкладом`, ev.id);
   }
 }
@@ -211,6 +212,7 @@ function payRent(S, d) {
     const id = d.holder, heir = g.members.map(i => S._a.get(i)).filter(m => m && m.age >= 16 && (m.spouse === id || m.father === id || m.mother === id)).sort((x, y) => (y.spouse === id) - (x.spouse === id) || y.age - x.age)[0];
     if (!heir) { endDeal(S, d, 'void', null, 'получать плату больше некому'); return; }
     d.holder = heir.id; who = heir; bio(S, heir, 'inherit', `Наследует плату за вклад в мельницу «${g.name}»`);
+    passRight(S, rightById(S, d.right), heir.id);
   }
   if (!millOf(g)) { endDeal(S, d, 'broken', 'village', `мельницы в «${g.name}» больше нет`); return; }
   const spare = Math.max(0, g.treasury - g.members.length * 2), pay = Math.min(d.rentGot, spare);
@@ -254,6 +256,7 @@ function endDeal(S, d, state, fault, why, cause) {
     why: sent([why, back ? `${a.name} ${fem(a, 'получает', 'получает')} назад ${fmtM(back)} зерна` : building && state === 'broken' && d.grain ? 'зерно назад не вернуть: его уже съели' : '']),
     who: [a && a.id, L && L.id].filter(Boolean), gs: g ? [g.id] : undefined, deal: d.id, causes: [d.ev, d.builtEv, cause].filter(Boolean) });
   d.endEv = ev.id;
+  if (d.right) endRight(S, rightById(S, d.right), ev.id);
   if (a) bio(S, a, 'deal', state === 'kept' ? `Договор о мельнице ${name} выполнен` : state === 'void' ? `Договор о мельнице ${name} кончается` : `Договор о мельнице ${name} сорван: ${why}`, ev.id);
 }
 // for the page and the tools: a deal in words
