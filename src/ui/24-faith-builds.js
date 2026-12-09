@@ -75,15 +75,17 @@ registerBuildingKind('shrine', {
     }
 
     if (form === 'ring') {
-      // Stone circle: 7 standing monoliths in a ring + flat altar slab in the center
+      // Ancient weathered northern standing-stone circle: slightly leaning tapered boulders + mossy altar slab
       const rad = 6.8, n = 7;
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2;
-        const h = (ruined ? 2.4 : 5.6) + (i % 3) * 1.1;
-        B.put('stoneBox', Math.cos(a) * rad, h * 0.48, Math.sin(a) * rad, 2.1, h, 1.4, P.stone, a + Math.PI / 2, ruined ? 0.35 : 0, 0, true);
+        const a = (i / n) * Math.PI * 2 + ((i % 2) ? 0.08 : -0.06);
+        const h = (ruined ? 2.2 : 4.8) + (i % 3) * 1.15;
+        const lean = ruined ? 0.38 : (((i % 3) - 1) * 0.075);
+        const sx = 1.65 + (i % 2) * 0.45, sz = 1.15 + ((i + 1) % 2) * 0.35;
+        B.put('stoneCyl', Math.cos(a) * rad, h * 0.46, Math.sin(a) * rad, sx, h, sz, P.stone, a + Math.PI / 2, lean, (i % 2 ? 0.04 : -0.04), true);
       }
-      B.put('stoneBox', 0, 0.9, 0, 4.4, 1.8, 3.0, P.stone);
-      if (!ruined) B.put('accentBox', 0, 2.05, 0, 2.2, 0.45, 1.8, fCol);
+      B.put('stoneCyl', 0, 0.72, 0, 4.1, 1.45, 3.2, P.stone, 0.3);
+      if (!ruined) B.put('accentBox', 0, 1.54, 0, 2.0, 0.22, 1.5, fCol, 0.3);
       return;
     }
 
