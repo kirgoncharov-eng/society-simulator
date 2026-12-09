@@ -1285,7 +1285,7 @@ function archiveGC(S) {
   for (const l of S.legends || []) { refs(l.bio); goalRefs(l.goals); }
   for (const id in S.shades || {}) refs(S.shades[id].bio); // the chronicle of the dead, while someone still names them
   for (const id of S.secrets || []) keep.add(id);
-  for (const d of S.deals || []) { if (d.ev) keep.add(d.ev); if (d.builtEv) keep.add(d.builtEv); if (d.endEv) keep.add(d.endEv); } // КМ1.1
+  for (const d of S.deals || []) { if (d.ev) keep.add(d.ev); if (d.builtEv) keep.add(d.builtEv); if (d.endEv) keep.add(d.endEv); if (d.partner && d.partner.endEv) keep.add(d.partner.endEv); } // КМ1.1, КМ1.6
   for (const r of S.rights || []) if (r.end === undefined && r.basis) keep.add(r.basis); // КМ1.3: a standing right keeps its basis
   // First production is part of the world's history, even if its village disappears.
   for (const id of Object.values(S.craftFirst || {})) if (id) keep.add(id);
@@ -2095,8 +2095,10 @@ const N = 50, CS = 20;
 const ISLANDS = Object.freeze({
   large: 'Большой остров', isthmus: 'Два холма с перешейком', ridge: 'Длинный хребет',
   springs: 'Остров на родниках', wooded: 'Лесистый остров', rocky: 'Каменистый остров',
-  marsh: 'Болотистый остров'
+  marsh: 'Болотистый остров', bays: 'Хребет и две бухты'
 });
+// The new profile is an explicit start; old seed links keep their geography.
+const RANDOM_ISLANDS = Object.keys(ISLANDS).filter(type => type !== 'bays');
 const CLIMATES = Object.freeze({
   temperate: 'Обычный климат', north: 'Северный климат', south: 'Сухой южный климат'
 });
@@ -2114,7 +2116,7 @@ function seasonOf(t, climate) {
 function chooseGeography(S, setup) {
   // Draw both defaults even when the user supplies both settings.
   const geography = { rng: (S.seed ^ 0x47cd83f1) | 0 };
-  const island = pick(geography, Object.keys(ISLANDS));
+  const island = pick(geography, RANDOM_ISLANDS);
   const climate = pick(geography, Object.keys(CLIMATES));
   S.islandType = Object.hasOwn(ISLANDS, setup?.island) ? setup.island : island;
   S.climate = Object.hasOwn(CLIMATES, setup?.climate) ? setup.climate : climate;
@@ -2142,6 +2144,10 @@ function genTerrain(S) {
     if (Math.min(x, y, 1000 - x, 1000 - y) < 40) return -100;
     const dx = x - cx, dy = y - cy, a = Math.atan2(dy, dx);
     const u = dx * cos + dy * sin, v = dy * cos - dx * sin;
+    if (type === 'bays') {
+      return twoBayShore(dx, dy) + (vn(E2, x / 1000, y / 1000, 7) - 0.5) * 40
+        + Math.sin(5 * a + phase[1]) * 9;
+    }
     let land, neck = -Infinity;
     if (type === 'isthmus') {
       const left = 238 * (1 - Math.hypot((u + 206) / 238, v / 256));
@@ -2164,12 +2170,13 @@ function genTerrain(S) {
   }
 
   const pts = type === 'springs' ? null : [];
-  let source = cy - 110 - rnd(S) * 55;
+  let source = cy - (type === 'bays' ? 169 : 110) - rnd(S) * 55;
   if (pts) {
-    let x = cx + gauss(S) * 45, dx = 0, ended = false;
+    const valley = type === 'bays' ? y => cx + twoBayRiver(y - cy, phase[0]) : null;
+    let x = valley ? valley(source) : cx + gauss(S) * 45, dx = 0, started = false, ended = false;
     // A bay can reach inland beside the isthmus. Start the stream away from the shoreline.
     const inlandStart = (xx, y) => [0, 20, 40, 60, 80, 100].every(d => coast(xx, y + d) >= 30);
-    if (!inlandStart(x, source)) {
+    if (!valley && !inlandStart(x, source)) {
       let best = Infinity, bestX = x, bestY = source;
       for (let y = Math.ceil(source / CS) * CS; y < cy + 80; y += CS) {
         for (let xx = 80; xx <= 920; xx += CS) {
@@ -2182,11 +2189,18 @@ function genTerrain(S) {
     }
     for (let y = -20; y <= 1020; y += CS) {
       if (ended || y < source) { pts.push([-10000, y]); continue; }
-      dx = clamp(dx * 0.78 + gauss(S) * 14, -10, 10);
-      if (y < source + 80 && coast(x + dx, y + CS) < 20) dx = 0;
-      x += dx;
+      if (valley) {
+        // Keep the first continuous reach on land if this seed cuts deeper into the coast.
+        if (!started && coast(valley(y), y) < 20) { pts.push([-10000, y]); continue; }
+        x = valley(y);
+      } else {
+        dx = clamp(dx * 0.78 + gauss(S) * 14, -10, 10);
+        if (y < source + 80 && coast(x + dx, y + CS) < 20) dx = 0;
+        x += dx;
+      }
       pts.push([Math.round(x), y]);
-      ended = coast(x, y + CS) < 0;
+      started = true;
+      ended = coast(valley ? valley(y + CS) : x, y + CS) < 0;
     }
   }
   S.river = pts;
@@ -2202,8 +2216,9 @@ function genTerrain(S) {
     const across = (y - cy) * cos - (x - cx) * sin;
     const ridge = type === 'ridge' ? 0.16 * Math.exp(-((across / 105) ** 2))
       : type === 'isthmus' ? 0.13 * Math.exp(-(((Math.abs(along) - 206) / 125) ** 2) - (across / 137) ** 2) : 0;
-    const el = vn(E1, u, v, 3) * 0.6 + vn(E2, u, v, 7) * 0.32
-      + clamp(inland / 430, 0, 1) * 0.14 + ridge;
+    const el = type === 'bays' ? twoBayRelief(x - cx, y - cy, inland, vn(E1, u, v, 7))
+      : vn(E1, u, v, 3) * 0.6 + vn(E2, u, v, 7) * 0.32
+        + clamp(inland / 430, 0, 1) * 0.14 + ridge;
     const rx = pts?.[Math.round((y + CS) / CS)]?.[0] ?? -10000;
     const dr = Math.abs(x - rx);
     let tile = 'g';
@@ -2228,6 +2243,30 @@ function genTerrain(S) {
   S.ter = tiles.join('');
   S.wood = wood;
   S.relief = relief;
+}
+/* ---------- feature geography: two southern bays, one watershed ---------- */
+
+function twoBayShore(x, y) {
+  const land = 390 * (1 - Math.hypot((x + 12) / 447, (y + 32) / 420));
+  const westBay = Math.hypot((x + 204) / 1.04, (y - 303) / 1.11) - 145;
+  const eastBay = Math.hypot((x - 195) / 1.15, (y - 290) / 1.06) - 132;
+  return Math.min(land, westBay, eastBay);
+}
+
+function twoBayRiver(y, phase) {
+  return 158 + Math.sin(y * 0.012 + phase) * 24 + Math.sin(y * 0.021) * 5;
+}
+
+function twoBayRelief(x, y, inland, texture) {
+  const spine = x - (14 - y * 0.19 + Math.sin(y / 89) * 20);
+  const ridge = Math.exp(-((spine / 102) ** 2));
+  const north = Math.exp(-(((y + 170) / 132) ** 2));
+  const south = Math.exp(-(((y - 101) / 126) ** 2));
+  const pass = 1 - 0.72 * Math.exp(-(((y + 28) / 58) ** 2));
+  const coast = clamp(inland / 155, 0, 1);
+  const foothills = Math.exp(-((spine / 224) ** 2)) * 0.11;
+  return 0.27 + coast * (0.08 + foothills + 0.50 * ridge * Math.max(north, south) * pass)
+    + (texture - 0.5) * (0.08 + 0.05 * coast);
 }
 /* ---------- navigation: relief, river, fords, bridges, roads ---------- */
 function navInit(S) {
@@ -5860,6 +5899,8 @@ function jobs(S, g, chooseSite = true) {
     else if (window >= bridge.window && g.bridgeAt == null && n >= 8 && houseCount >= 3 &&
         g.wood >= bridge.wood + bridge.spanWood && (Math.max(g.cross || 0, g.cross12 || 0) >= 10 || g.drowned) &&
         (site = placeBy(S, g, 'bridge')) && beginSite(S, g, site)) g.bridgeAt = -1;
+    // КМ1.6: a mill promised by a deal comes before boats and piers once every family has a roof
+    else if (g.millDeal && !lean0 && buildingSeason !== 'frozen' && g.houses.length >= wantH && g.wood >= BUILD_KINDS.mill.wood && (g.stone || 0) >= BUILD_KINDS.mill.stone && (site = pledgedMillSite(S, g)) && beginSite(S, g, site)) {}
     else if (open && g.landing && (g.fboats || 0) < Math.ceil(n / 8) && g.houses.length >= 2 && g.wood >= fboat.wood && n >= 4) {
       beginSite(S, g, placeBy(S, g, 'fboat'));
     } else if (open && (g.fboats || 0) >= 2 && n >= 9 && g.wood >= BUILD_KINDS.pier.wood + 4 &&
@@ -5990,7 +6031,7 @@ const addStock = (g, k, q) => { if (k === 'food') g.treasury += q; else if (k ==
 function needOf(g, k) {
   const n = g.members.length;
   if (k === 'food') return n * 6;
-  if (k === 'wood') return 8 + Math.max(0, Math.ceil(n / 4) - g.houses.length) * 6 + (g.granary ? 0 : 8) + (g.workshop ? 6 : 0);
+  if (k === 'wood') return 8 + Math.max(0, Math.ceil(n / 4) - g.houses.length) * 6 + (g.granary ? 0 : 8) + (g.workshop ? 6 : 0) + (g.millDeal ? BUILD_KINDS.mill.wood + 2 : 0); // КМ1.6: the timber promised to the mill is not sold
   if (k === 'stone') return g.workshop ? 8 : n >= 5 ? 6 : 0;
   if (k === 'iron') return craftBuilding(g, 'smithy') ? Math.max(2, n * 0.3) : 0;
   if (k === 'ironTools') return n * 0.65;
@@ -11275,6 +11316,8 @@ const ownerOf = (S, b) => b && b.owner && b.owner.type !== 'community' ? S._a.ge
 // the mill a village grinds at: its own, else a friendly neighbour's within a short cart ride
 function millFor(S, g) {
   const own = millOf(g); if (own) return [g, own];
+  // КМ1.6: a village with a right to grind at a neighbour's mill grinds there, feud or no feud
+  if (g.millRight) { const o = S._g.get(g.millRight), m = o && !o.dead && millOf(o); if (m) return [o, m]; }
   let best = null, bd = 220;
   for (const o of S.groups) { if (o === g || o.dead || !o.home) continue; const m = millOf(o); if (!m) continue; const d = Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y); if (d < bd && (S.hostility[key(g.id, o.id)] || 0) < 0.3) { bd = d; best = [o, m]; } }
   return best;
@@ -12224,6 +12267,12 @@ function woodlandView(S, g) {
 const DEAL_DAY = 0.6;            // what a day of work on the mill is worth to the village, in grain
 const DEAL_MAX_YEARS = 20;       // the longest a village binds itself to pay
 const DEAL_MIN_DAYS = 45;        // less time than this to the deadline: the mill cannot be put up
+// КМ1.6: a neighbouring village in the deal. It gives timber or grain now and in return grinds at the new mill for the
+// years of the deal, even in a feud. What grinding is worth to it: a mill adds some 4 % to the harvest (60-step.js),
+// a field gives some 80 measures a year, and what is far off is weighed at half.
+const DEAL_REACH = 220;          // as far as a village carts its grain to a neighbour's mill (millFor)
+const DEAL_FIELD_YIELD = 80;
+const DEAL_MILL_GAIN = 0.04;
 const DEAL_WHY = {
   // a refusal: the reasons the head gives
   hasMill: g => `в «${g.name}» мельница уже стоит`,
@@ -12243,12 +12292,29 @@ const DEAL_WHY = {
   wantMill: g => `зерна в «${g.name}» больше, чем успевают смолоть руками`,
   trusts: () => 'глава ему доверяет',
   friend: (g, x) => `для главы он ${x}`,
-  fair: () => 'вклад стоит такой платы'
+  fair: () => 'вклад стоит такой платы',
+  // КМ1.6: the host's head about the neighbours in the deal
+  feud: (g, x) => `с «${x}» вражда: давать ей право молоть глава не хочет`,
+  partnerGives: (g, x) => `«${x}» тоже вкладывается`,
+  // КМ1.6: the neighbours' head
+  pHasMill: g => `в «${g.name}» своя мельница`,
+  pGrinds: (g, x) => `«${g.name}» и так мелет в «${x}»`,
+  pFar: (g, x) => `от «${g.name}» до «${x}» далеко возить зерно`,
+  pCantGive: g => `у «${g.name}» нет столько леса и зерна`,
+  pFeud: (g, x) => `«${g.name}» во вражде с «${x}»`,
+  pDistrust: g => `глава «${g.name}» не верит предлагающему`,
+  pUnreliable: g => `глава «${g.name}» помнит, что прошлый договор он не выполнил`,
+  pLittle: g => `«${g.name}» мало проку за такой вклад`,
+  pNeed: g => `«${g.name}» мелет руками, а мельница будет рядом`,
+  pTrusts: g => `глава «${g.name}» ему доверяет`,
+  pOwn: g => `он сам глава «${g.name}»`
 };
 const BOND_RU = { friend: 'друг', sworn: 'побратим', love: 'любимый', rival: 'соперник', enemy: 'враг', debt: 'тот, кому он обязан', mentor: 'наставник', pupil: 'ученик' };
 const dealWhy = (S, g, keys) => keys.map(([k, x]) => DEAL_WHY[k](g, x));
 const dealById = (S, id) => (S.deals || []).find(d => d.id === id) || null;
 const openMillDeals = (S, g) => (S.deals || []).filter(d => d.to === g.id && d.state === 'open');
+const homeDist = (g, o) => Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y);
+const hostilityOf = (S, g, o) => S.hostility[key(g.id, o.id)] || 0;
 // what the village weighs against a contribution: all the grain it will pay, a greedy head weighs it heavier
 const rentWeight = (d, L) => d.years * (1 + 0.5 * L.ambition);
 
@@ -12259,14 +12325,25 @@ function propose(S, o) {
   if (a.id === g.leader) return { ok: false, why: 'глава не предлагает сам себе' };
   if (o.kind !== 'mill') return { ok: false, why: 'пока бывает только вклад в мельницу' };
   const grain = Math.max(0, +o.grain || 0), days = Math.max(0, Math.round(+o.days || 0)), rent = +o.rent || 0, years = Math.round(+o.years || 0);
-  if (!grain && !days) return { ok: false, why: 'вклад пуст: нужно зерно или дни работы' };
-  if (!(rent > 0)) return { ok: false, why: 'плата — сколько мер зерна в год, больше нуля' };
+  // КМ1.6: a neighbouring village gives its share too
+  let partner = null;
+  if (o.partner) {
+    const b = S._g.get(o.partner.group), wood = Math.max(0, Math.round(+o.partner.wood || 0)), pg = Math.max(0, +o.partner.grain || 0);
+    if (!b || b.dead || !b.home) return { ok: false, why: 'нет такой соседней общины' };
+    if (b === g) return { ok: false, why: 'соседняя община — не та, что ставит мельницу' };
+    if (!wood && !pg) return { ok: false, why: 'доля соседей пуста: нужен лес или зерно' };
+    partner = { group: b.id, wood, grain: pg };
+  }
+  if (!grain && !days && !partner) return { ok: false, why: 'вклад пуст: нужно зерно или дни работы' };
+  if (partner && !grain && !days) { if (rent) return { ok: false, why: 'сам ничего не вкладываешь — платы не будет' }; }
+  else if (!(rent > 0)) return { ok: false, why: 'плата — сколько мер зерна в год, больше нуля' };
   if (!(years >= 1 && years <= DEAL_MAX_YEARS)) return { ok: false, why: `платить можно от 1 до ${DEAL_MAX_YEARS} лет` };
   const until = Math.round(+o.until || S.tick + 360);
   const D = S.deals || (S.deals = []);
   if (D.some(d => d.from === a.id && d.to === g.id && (d.state === 'offer' || d.state === 'open' || d.state === 'paying'))) return { ok: false, why: 'с этой общиной договор уже есть' };
   S.dealId = (S.dealId || 0) + 1;
   const d = { id: S.dealId, kind: 'mill', t: S.tick, from: a.id, to: g.id, grain, days, rent, years, until, state: 'offer' };
+  if (partner) d.partner = partner;
   D.push(d);
   return { ok: true, id: d.id };
 }
@@ -12280,14 +12357,19 @@ function judgeDeal(S, d) {
   else { const nb = millFor(S, g); if (nb) hard.push(['neighbourMill', nb[0].name]); }
   if (!S.river) hard.push(['noRiver']);
   else if (!hard.length && !placeBy(S, g, 'mill')) hard.push(['noPlace']);
-  if (g.members.length < 5 || g.fields.length < 3) hard.push(['small']);
+  const pb = d.partner && S._g.get(d.partner.group), pAlive = pb && !pb.dead && pb.home;
+  // with neighbours in the deal the mill has their grain to grind too
+  if (g.members.length + (pAlive ? pb.members.length : 0) < 5 || g.fields.length + (pAlive ? pb.fields.length : 0) < 3) hard.push(['small']);
   if (a.wealth < d.grain) hard.push(['cantPay']);
   if (d.days && a.group !== g.id) hard.push(['outsider']);
   if (d.until - S.tick < DEAL_MIN_DAYS) hard.push(['tooLate']);
   // value: what the village gets, more where the mill is wanted; cost: the grain it will pay back; both in grain
   const want = (g.grain || 0) > g.members.length * 2;
-  const value = (d.grain + d.days * DEAL_DAY) * (want ? 1.5 : 1.2);
-  const cost = d.rent * rentWeight(d, L);
+  const pGive = d.partner ? (d.partner.grain || 0) + (d.partner.wood || 0) * woodPrice(S) : 0;
+  const value = (d.grain + d.days * DEAL_DAY + pGive) * (want ? 1.5 : 1.2);
+  // a right to grind given to the neighbours binds the village: more so to a greedy head, much more in a feud
+  const feud = pAlive ? hostilityOf(S, g, pb) : 0;
+  const cost = d.rent * rentWeight(d, L) + (d.partner ? d.years * (0.5 * (1 + L.ambition) + 6 * feud) : 0);
   const trust = (L.trust && L.trust[a.id]) || 0, bw = bondW(L, a), bk = bondOf(L, a);
   const record = (a.dealsKept || 0) * 0.1 - (a.dealsBroken || 0) * 0.35;
   const lean = 1 + 1.2 * trust + bw + 0.4 * (L.coop - 0.5) + record;
@@ -12295,7 +12377,9 @@ function judgeDeal(S, d) {
   if (trust > 0.15) plus.push(['trusts']);
   if (bk && BOND_W[bk[0]] > 0) plus.push(['friend', BOND_RU[bk[0]] || bk[0]]);
   if (want) plus.push(['wantMill']);
+  if (pAlive) plus.push(['partnerGives', pb.name]);
   if (got < cost) {
+    if (feud >= 0.3) soft.push(['feud', pb.name]);
     if (bk && BOND_W[bk[0]] < 0) soft.push(['enemy', BOND_RU[bk[0]] || bk[0]]);
     if (trust < -0.1) soft.push(['distrust']);
     if (a.dealsBroken) soft.push(['unreliable']);
@@ -12304,8 +12388,46 @@ function judgeDeal(S, d) {
   } else plus.push(['fair']);
   const ok = !hard.length && got >= cost;
   // the counter-condition: the most grain a year the head would pay for this contribution, as long
-  const counter = !ok && !hard.length ? Math.floor(got / rentWeight(d, L) * 10) / 10 : 0;
-  return { ok, hard, soft, plus, value, cost, got, counter: counter >= 0.5 && counter < d.rent ? counter : 0 };
+  const counter = !ok && !hard.length && d.rent ? Math.floor((got - (cost - d.rent * rentWeight(d, L))) / rentWeight(d, L) * 10) / 10 : 0;
+  const j = { ok, hard, soft, plus, value, cost, got, counter: counter >= 0.5 && counter < d.rent ? counter : 0 };
+  if (d.partner) { j.host = { ok }; j.p = judgePartner(S, d); j.ok = ok && j.p.ok; }
+  return j;
+}
+const woodPrice = S => (S.price && S.price.wood) || 1.5;
+// КМ1.6: the neighbours' head answers by the same kind of rule: what grinding at the new mill is worth to the village
+// for the years of the deal, weighed by how he stands to the one who offers and to the village that builds,
+// against the timber and grain it gives now
+function judgePartner(S, d) {
+  const a = S._a.get(d.from), g = S._g.get(d.to), b = S._g.get(d.partner.group), Lb = b && S._a.get(b.leader);
+  const P = { wood: d.partner.wood || 0, grain: d.partner.grain || 0 };
+  const hard = [], soft = [], plus = [];
+  if (!a || !g || !b || b.dead || !b.home || !Lb) return { ok: false, gone: true, hard, soft, plus };
+  if (millOf(b)) hard.push(['pHasMill']);
+  else { const nb = millFor(S, b); if (nb) hard.push(['pGrinds', nb[0].name]); }
+  if (homeDist(g, b) >= DEAL_REACH) hard.push(['pFar', g.name]);
+  if ((b.wood || 0) < P.wood || (b.treasury || 0) < P.grain) hard.push(['pCantGive']);
+  const cost = P.wood * woodPrice(S) + P.grain;
+  const value = DEAL_MILL_GAIN * b.fields.length * DEAL_FIELD_YIELD * d.years * 0.5;
+  if (Lb === a) { plus.push(['pOwn']); return { ok: !hard.length, hard, soft, plus, value, cost, got: value, by: Lb.id }; }
+  const L = S._a.get(g.leader), feud = hostilityOf(S, g, b);
+  const trust = (Lb.trust && Lb.trust[a.id]) || 0, toL = L && Lb.trust ? (Lb.trust[L.id] || 0) : 0, bk = bondOf(Lb, a);
+  const record = (a.dealsKept || 0) * 0.1 - (a.dealsBroken || 0) * 0.35;
+  const lean = 1 + 1.2 * trust + bondW(Lb, a) + 0.6 * toL + 0.4 * (Lb.coop - 0.5) + record - 1.5 * feud;
+  const got = value * Math.max(0.05, lean);
+  if (trust > 0.15) plus.push(['pTrusts']);
+  if (bk && BOND_W[bk[0]] > 0) plus.push(['friend', BOND_RU[bk[0]] || bk[0]]);
+  plus.push(['pNeed']);
+  if (got < cost) {
+    if (bk && BOND_W[bk[0]] < 0) soft.push(['enemy', BOND_RU[bk[0]] || bk[0]]);
+    if (feud >= 0.3) soft.push(['pFeud', g.name]);
+    if (trust < -0.1) soft.push(['pDistrust']);
+    if (a.dealsBroken) soft.push(['pUnreliable']);
+    soft.push(['pLittle']);
+  }
+  const ok = !hard.length && got >= cost;
+  // the counter-condition: the most timber the village would give for this, with the same grain
+  const wc = !ok && !hard.length && P.wood ? Math.floor((got - P.grain) / woodPrice(S)) : 0;
+  return { ok, hard, soft, plus, value, cost, got, by: Lb.id, counter: wc >= 1 && wc < P.wood ? wc : 0 };
 }
 
 // the day boundary: answers to yesterday's offers
@@ -12315,7 +12437,8 @@ function dealsMorning(S) {
 function answerDeal(S, d) {
   const a = S._a.get(d.from), g = S._g.get(d.to), L = g && S._a.get(g.leader), j = judgeDeal(S, d);
   d.answered = S.tick;
-  if (j.gone) { d.state = 'void'; return; }
+  if (j.gone || (j.p && j.p.gone)) { d.state = 'void'; return; }
+  if (d.partner) { answerThree(S, d, a, g, L, j); return; }
   d.by = L.id;
   const pay = dealPay(d), what = dealWhat(d);
   if (!j.ok) {
@@ -12341,14 +12464,62 @@ function answerDeal(S, d) {
   // the contributor goes to the mill works at once, not at the next monthly plan
   if (d.days && a.group === g.id) dealJob(S, g, a, constructionSeason(S, g), inHarvest(S.tick));
 }
+// КМ1.6: the mill for three: both heads answer; either may refuse, each with his reasons
+function answerThree(S, d, a, g, L, j) {
+  const b = S._g.get(d.partner.group), Lb = S._a.get(b.leader), P = d.partner;
+  d.by = L.id; P.by = Lb.id;
+  const pay = dealPay(d), what = dealWhatAll(S, d), place = `мельница «${g.name}» вместе с «${b.name}»`;
+  if (!j.ok) {
+    const hostNo = !j.host.ok, partNo = !j.p.ok;
+    d.state = 'refused'; d.refused = hostNo && partNo ? 'both' : hostNo ? 'to' : 'partner';
+    d.why = hostNo ? [...j.hard, ...j.soft].map(x => x[0]) : []; P.why = partNo ? [...j.p.hard, ...j.p.soft].map(x => x[0]) : [];
+    if (hostNo && j.counter) d.counter = j.counter;
+    if (partNo && j.p.counter) P.counter = j.p.counter;
+    const rh = hostNo ? dealWhy(S, g, [...j.hard, ...j.soft]) : [], rp = partNo ? dealWhy(S, b, [...j.p.hard, ...j.p.soft]) : [];
+    d.reasons = rh; P.reasons = rp;
+    const no = [hostNo && L, partNo && Lb !== a && Lb].filter(Boolean);
+    const ev = log(S, 'deal', `${no.length ? `${no.map(x => x.name).join(' и ')} ${no.length > 1 ? 'отказывают' : 'отказывает'} ${nameCase(a, 'dative')}` : 'Не выходит'}: ${place} — ${what}`, g.home.x, g.home.y, g.hue, {
+      why: sent([...rh.map(r => `${L.name}: ${r}`), ...rp.map(r => `${Lb.name}: ${r}`), d.counter ? `за ${fmtM(d.counter)} в год ${L.name} согласился бы` : '', P.counter ? `${Lb.name} дал бы ${P.counter} ${pl(P.counter, 'бревно', 'бревна', 'брёвен')}` : '']),
+      who: [L.id, Lb.id, a.id].filter((x, i, A) => A.indexOf(x) === i), gs: [g.id, b.id], deal: d.id });
+    d.ev = ev.id;
+    bio(S, a, 'deal', `Мельницы на троих не будет: ${[...rh, ...rp][0]}`, ev.id);
+    return;
+  }
+  d.state = 'open'; d.why = j.plus.map(x => x[0]); P.why = j.p.plus.map(x => x[0]); d.worked = 0;
+  d.reasons = dealWhy(S, g, j.plus); P.reasons = dealWhy(S, b, j.p.plus);
+  const said = [...d.reasons.map(r => `${L.name}: ${r}`), ...P.reasons.map(r => `${Lb.name}: ${r}`)];
+  if (d.grain) { a.wealth -= d.grain; g.treasury += d.grain; g.grain = (g.grain || 0) + d.grain; }
+  if (P.wood) { b.wood -= P.wood; g.wood += P.wood; }
+  if (P.grain) { b.treasury -= P.grain; b.grain = Math.max(0, (b.grain || 0) - P.grain); g.treasury += P.grain; g.grain = (g.grain || 0) + P.grain; }
+  if (d.days) a.dealWork = d.id;
+  g.millDeal = (g.millDeal || 0) + 1;
+  if (L !== a) { bump(L, a, 0.05); bump(a, L, 0.05); }
+  if (Lb !== a) { bump(Lb, a, 0.05); bump(a, Lb, 0.05); }
+  if (Lb !== L) { bump(L, Lb, 0.05); bump(Lb, L, 0.05); }
+  const ev = log(S, 'deal', `${L.name} и ${Lb.name} сговариваются ставить мельницу «${g.name}» на троих с ${nameCase(a, 'instrumental')}: ${what}`, g.home.x, g.home.y, g.hue, {
+    why: sent([...said, d.rent ? `${a.name} будет получать ${pay}` : '', `«${b.name}» будет молоть на ней ${d.years} ${pl(d.years, 'год', 'года', 'лет')}`, `срок — ${date(d.until, S.climate)}`]),
+    who: [L.id, Lb.id, a.id].filter((x, i, A) => A.indexOf(x) === i), gs: [g.id, b.id], deal: d.id });
+  d.ev = ev.id;
+  bio(S, a, 'deal', `Сводит «${g.name}» и «${b.name}» ставить мельницу на троих`, ev.id);
+  if (L !== a) bio(S, L, 'deal', `Сговаривается с «${b.name}» ставить мельницу «${g.name}»`, ev.id);
+  if (Lb !== a) bio(S, Lb, 'deal', `Даёт долю «${b.name}» на мельницу «${g.name}»`, ev.id);
+  if (d.days && a.group === g.id) dealJob(S, g, a, constructionSeason(S, g), inHarvest(S.tick));
+}
 const fmtM = v => { const r = Math.round(v * 10) / 10, n = Math.round(r); return `${String(r).replace('.', ',')} ${r === n ? pl(n, 'меру', 'меры', 'мер') : 'меры'}`; };
 const dealPay = d => `${fmtM(d.rent)} зерна в год ${d.years} ${pl(d.years, 'год', 'года', 'лет')} после жатвы`;
 const dealWhat = d => [d.grain ? `${Math.round(d.grain)} мер зерна` : '', d.days ? `${d.days} ${pl(d.days, 'день', 'дня', 'дней')} работы` : ''].filter(Boolean).join(' и ');
+const partWhat = P => [P.wood ? `${P.wood} ${pl(P.wood, 'бревно', 'бревна', 'брёвен')}` : '', P.grain ? `${Math.round(P.grain)} мер зерна` : ''].filter(Boolean).join(' и ');
+// the whole three-way deal in words: who gives what
+function dealWhatAll(S, d) {
+  const a = S._a.get(d.from), b = S._g.get(d.partner.group), mine = dealWhat(d);
+  return [mine ? `${a ? a.name : 'вкладчик'} даёт ${mine}` : `${a ? a.name : 'вкладчик'} сводит стороны`, `«${b ? b.name : '?'}» даёт ${partWhat(d.partner)}`].join('; ');
+}
 
 // the end of the day: a day of work counted, deaths and departures, deadlines
 function dealsEvening(S) {
   const harvestEnd = S.tick % 360 === HARVEST_END;
   for (const d of S.deals) {
+    if (harvestEnd && d.partner && d.partner.right && d.partner.over === undefined) grindYear(S, d);
     if (d.state === 'paying' && harvestEnd) { payRent(S, d); continue; }
     if (d.state !== 'open') continue;
     const a = S._a.get(d.from), g = S._g.get(d.to);
@@ -12404,18 +12575,55 @@ function dealsMillBuilt(S, g, b, millEv) {
   const L = S._a.get(g.leader);
   for (const d of openMillDeals(S, g)) {
     const a = S._a.get(d.from), promised = d.grain + d.days * DEAL_DAY, given = d.grain + Math.min(d.worked, d.days) * DEAL_DAY;
+    if (d.partner && !d.rent) { threeBuilt(S, d, g, L, a, millEv); continue; } // КМ1.6: he only brought the sides together
     d.rentGot = Math.round(d.rent * Math.min(1, given / promised) * 10) / 10;
     d.state = 'paying'; d.built = S.tick; d.paidYears = 0; d.paid = 0; d.unpaid = 0; d.holder = d.from;
     if (a && a.dealWork === d.id) a.dealWork = null;
     g.millDeal = Math.max(0, (g.millDeal || 0) - 1); if (!g.millDeal) delete g.millDeal;
     if (a && L && L !== a) bond(S, L, a, 'debt', `вложил${fem(a, 'ся', 'ась')} в мельницу «${g.name}»`, 0.5, false, millEv);
     const ev = log(S, 'deal', `Мельница «${g.name}» стоит: ${a ? a.name : 'вкладчик'} будет получать ${fmtM(d.rentGot)} зерна в год ${d.years} ${pl(d.years, 'год', 'года', 'лет')}`, g.home.x, g.home.y, g.hue, {
-      why: sent([d.rentGot < d.rent ? `отработано ${d.worked} из ${d.days} ${pl(d.days, 'дня', 'дней', 'дней')}: плата меньше обещанной ${fmtM(d.rent)}` : 'вклад отдан сполна', L && a && L !== a ? `${L.name} теперь ${fem(L, 'обязан', 'обязана')} ${nameCase(a, 'dative')}` : '']),
+      why: sent([d.rentGot < d.rent ? `отработано ${d.worked} из ${d.days} ${pl(d.days, 'дня', 'дней', 'дней')}: плата меньше обещанной ${fmtM(d.rent)}` : 'вклад отдан сполна', L && a && L !== a ? `${L.name} теперь ${fem(L, 'обязан', 'обязана')} ${nameCase(a, 'dative')}` : '', d.partner && S._g.get(d.partner.group) ? `«${S._g.get(d.partner.group).name}» будет молоть на ней ${d.years} ${pl(d.years, 'год', 'года', 'лет')}` : '']),
       who: [a && a.id, L && L.id].filter(Boolean), gs: [g.id], deal: d.id, causes: [d.ev, millEv].filter(Boolean) });
     d.builtEv = ev.id;
     d.right = grantRight(S, d.from, 'rent', g.id, ev.id, { deal: d.id, amount: d.rentGot, years: d.years }).id; // КМ1.3
     if (a) bio(S, a, 'deal', `Мельница «${g.name}» поставлена с его вкладом`, ev.id);
+    if (d.partner) grindRight(S, d, g, ev.id);
   }
+}
+// КМ1.6: the neighbours' right to grind at the mill, for the years of the deal, whatever comes between the villages
+function grindRight(S, d, g, basis) {
+  const b = S._g.get(d.partner.group); if (!b || b.dead) return;
+  b.millRight = g.id;
+  d.partner.right = grantRight(S, null, 'grind', g.id, basis, { group: b.id, deal: d.id, years: d.years }).id;
+  d.partner.years = 0;
+}
+// a deal where he gave nothing himself: the mill stands and the deal is done; the neighbours' right runs on
+function threeBuilt(S, d, g, L, a, millEv) {
+  const b = S._g.get(d.partner.group);
+  d.state = 'kept'; d.built = S.tick; d.end = S.tick; d.rentGot = 0;
+  g.millDeal = Math.max(0, (g.millDeal || 0) - 1); if (!g.millDeal) delete g.millDeal;
+  if (a) a.dealsKept = (a.dealsKept || 0) + 1;
+  if (a && L && L !== a) bump(L, a, 0.1);
+  const ev = log(S, 'deal', `Мельница «${g.name}» стоит: «${b ? b.name : 'соседи'}» будет молоть на ней ${d.years} ${pl(d.years, 'год', 'года', 'лет')}`, g.home.x, g.home.y, g.hue, {
+    why: sent([a ? `стороны свёл ${a.name}` : '', b ? `«${b.name}» дала ${partWhat(d.partner)}` : '']), who: [a && a.id, L && L.id].filter(Boolean), gs: [g.id, b && b.id].filter(Boolean), deal: d.id, causes: [d.ev, millEv].filter(Boolean) });
+  d.builtEv = ev.id; d.endEv = ev.id;
+  if (a) bio(S, a, 'deal', `Мельница «${g.name}» поставлена: свёл стороны`, ev.id);
+  grindRight(S, d, g, ev.id);
+}
+// after each harvest: a year of grinding used up; the right ends with its years, or when there is no mill or no village
+function grindYear(S, d) {
+  const P = d.partner, g = S._g.get(d.to), b = S._g.get(P.group);
+  let why = null;
+  if (!b || b.dead) why = 'общины больше нет';
+  else if (!g || g.dead || !millOf(g)) why = `мельницы в «${g ? g.name : '?'}» больше нет`;
+  else if (++P.years >= d.years) why = `${d.years} ${pl(d.years, 'год', 'года', 'лет')} прошли`;
+  if (!why) return;
+  P.over = S.tick;
+  if (b && b.millRight === d.to) delete b.millRight;
+  const x = g && g.home ? g.home.x : undefined, y = g && g.home ? g.home.y : undefined;
+  const ev = note(S, 'deal', `Право «${b ? b.name : 'соседей'}» молоть на мельнице «${g ? g.name : '?'}» кончилось`, x, y, g ? g.hue : 0, { why: sent([why]), gs: [g && g.id, b && b.id].filter(Boolean), deal: d.id, causes: d.builtEv ? [d.builtEv] : undefined });
+  P.endEv = ev.id;
+  endRight(S, rightById(S, P.right), ev.id);
 }
 // after the harvest: the village pays what it owes, out of what it can spare above the people's bread
 function payRent(S, d) {
@@ -12458,6 +12666,16 @@ function endDeal(S, d, state, fault, why, cause) {
     back = Math.min(d.grain, Math.max(0, g.treasury) * 0.5);
     g.treasury -= back; g.grain = Math.max(0, (g.grain || 0) - back); a.wealth += back; d.back = Math.round(back * 10) / 10;
   }
+  const pb = d.partner && S._g.get(d.partner.group), Lb = pb && S._a.get(pb.leader);
+  let pBack = '';
+  if (building && state === 'broken' && pb && !pb.dead && g && !g.dead) {
+    // КМ1.6: the neighbours get back what is left of their share
+    const P = d.partner, w = Math.min(P.wood, Math.floor(Math.max(0, g.wood) * 0.5)), gr = Math.min(P.grain, Math.max(0, g.treasury) * 0.5);
+    g.wood -= w; pb.wood += w; g.treasury -= gr; g.grain = Math.max(0, (g.grain || 0) - gr); pb.treasury += gr; pb.grain = (pb.grain || 0) + gr;
+    P.back = { wood: w, grain: Math.round(gr * 10) / 10 };
+    pBack = w || gr ? `«${pb.name}» получает назад ${partWhat({ wood: w, grain: gr })}` : `«${pb.name}» назад ничего не получает: всё ушло в дело`;
+    if (Lb) { if (fault === 'from' && a && Lb !== a) bump(Lb, a, -0.15); else if (fault === 'village' && L && Lb !== L) bump(Lb, L, -0.15); }
+  }
   if (a) { if (state === 'kept') a.dealsKept = (a.dealsKept || 0) + 1; else if (fault === 'from') a.dealsBroken = (a.dealsBroken || 0) + 1; }
   if (state === 'broken' && a && L) {
     if (fault === 'from') bump(L, a, -0.15); else bump(a, L, -0.15);
@@ -12467,8 +12685,8 @@ function endDeal(S, d, state, fault, why, cause) {
     : state === 'void' ? `Договор о мельнице ${name} кончается сам собой`
     : `Договор о мельнице ${name} сорван${fault === 'from' ? ` по вине ${a ? nameCase(a, 'genitive') : 'вкладчика'}` : fault === 'village' ? ' по вине общины' : ''}`;
   const ev = log(S, 'deal', text, x, y, g ? g.hue : 0, {
-    why: sent([why, back ? `${a.name} ${fem(a, 'получает', 'получает')} назад ${fmtM(back)} зерна` : building && state === 'broken' && d.grain ? 'зерно назад не вернуть: его уже съели' : '']),
-    who: [a && a.id, L && L.id].filter(Boolean), gs: g ? [g.id] : undefined, deal: d.id, causes: [d.ev, d.builtEv, cause].filter(Boolean) });
+    why: sent([why, back ? `${a.name} ${fem(a, 'получает', 'получает')} назад ${fmtM(back)} зерна` : building && state === 'broken' && d.grain ? 'зерно назад не вернуть: его уже съели' : '', pBack]),
+    who: [a && a.id, L && L.id].filter(Boolean), gs: g ? (pb ? [g.id, pb.id] : [g.id]) : undefined, deal: d.id, causes: [d.ev, d.builtEv, cause].filter(Boolean) });
   d.endEv = ev.id;
   if (d.right) endRight(S, rightById(S, d.right), ev.id);
   if (a) bio(S, a, 'deal', state === 'kept' ? `Договор о мельнице ${name} выполнен` : state === 'void' ? `Договор о мельнице ${name} кончается` : `Договор о мельнице ${name} сорван: ${why}`, ev.id);
@@ -12477,7 +12695,9 @@ function endDeal(S, d, state, fault, why, cause) {
 function dealView(S, id) {
   const d = dealById(S, id); if (!d) return null;
   const a = S._a.get(d.from), g = S._g.get(d.to);
-  return { ...d, fromName: a ? a.name : null, toName: g ? g.name : null, what: dealWhat(d), reasons: d.reasons || [] };
+  const v = { ...d, fromName: a ? a.name : null, toName: g ? g.name : null, what: dealWhat(d), reasons: d.reasons || [] };
+  if (d.partner) { const b = S._g.get(d.partner.group); v.partner = { ...d.partner, name: b ? b.name : null, what: partWhat(d.partner), reasons: d.partner.reasons || [] }; v.whatAll = dealWhatAll(S, d); }
+  return v;
 }
 /* ---------- goals and arcs: what a person wants, the road to it and how it ends ---------- */
 // a.goals: [{ k, t, txt, ev, turns: [[t, txt, ev]], end, out, endTxt, endEv, ...data }]
@@ -12769,7 +12989,7 @@ function heroKnowledge(S, n = 200) {
 /* ---------- the register of rights: who has a right to what, and the chronicle event it rests on ---------- */
 // S.rights = [{ id, who, what, of, amount, since, basis, end, endEv }]. Its basis is never dropped while the right
 // stands, even when everyone who saw it has died and the feed has long moved on (see archiveGC).
-const RIGHT_WORD = { rent: 'плата зерном за вклад в мельницу' };
+const RIGHT_WORD = { rent: 'плата зерном за вклад в мельницу', grind: 'право молоть на мельнице соседей' };
 function grantRight(S, who, what, of, basis, extra) {
   const R = S.rights || (S.rights = []);
   S.rightId = (S.rightId || 0) + 1;
@@ -12780,8 +13000,10 @@ function grantRight(S, who, what, of, basis, extra) {
 const rightById = (S, id) => (S.rights || []).find(r => r.id === id) || null;
 function endRight(S, r, endEv) { if (!r || r.end !== undefined) return; r.end = S.tick; if (endEv) r.endEv = cite(S, endEv); }
 function passRight(S, r, heir) { if (!r) return; (r.was || (r.was = [])).push([r.who, S.tick]); r.who = heir; }
+// a person's rights; with { group } a village's (КМ1.6: the right to grind at a neighbour's mill)
 function rightsOf(S, id, all) {
-  return (S.rights || []).filter(r => r.who === id && (all || r.end === undefined)).map(r => {
+  const gid = id && typeof id === 'object' ? id.group : null;
+  return (S.rights || []).filter(r => (gid != null ? r.group === gid : r.who === id) && (all || r.end === undefined)).map(r => {
     const g = S._g.get(r.of), b = eventById(S, r.basis);
     return { ...r, word: RIGHT_WORD[r.what] || r.what, ofName: g ? g.name : null, basisText: b ? b.text : null, basisT: b ? b.t : null };
   });
@@ -12967,7 +13189,7 @@ function dayIntentView(S, id) {
   const result = savedIntent(S, id);
   if (result) return { ...result, result: { ...result.result } };
   const draft = S.dayIntents?.find(intent => intent.id === id);
-  return draft ? { ...draft, ...(draft.offer && { offer: { ...draft.offer } }) } : null;
+  return draft ? { ...draft, ...(draft.offer && { offer: { ...draft.offer, ...(draft.offer.partner && { partner: { ...draft.offer.partner } }) } }) } : null;
 }
 
 function stageDayIntent(S, command, cancelled) {
@@ -12981,11 +13203,18 @@ function stageDayIntent(S, command, cancelled) {
   const draft = { id, day, revision, status: cancelled ? 'cancelled' : 'draft' };
   if (!cancelled) {
     if (command.kind !== 'mill' || !command.offer) return null;
-    const { from, to, grain = 0, days = 0, rent, years, until } = command.offer;
+    const { from, to, grain = 0, days = 0, rent, years, until, partner } = command.offer;
     if (![from, to].every(value => Number.isSafeInteger(value) && value > 0) ||
         ![grain, days, rent, years].every(Number.isFinite) ||
         (until !== undefined && !Number.isSafeInteger(until))) return null;
-    draft.offer = { kind: 'mill', from, to, grain, days, rent, years, ...(until !== undefined && { until }) };
+    // КМ1.6: a neighbouring village's share in the mill
+    let share;
+    if (partner !== undefined) {
+      const { group, wood = 0, grain: pg = 0 } = partner || {};
+      if (!Number.isSafeInteger(group) || group <= 0 || ![wood, pg].every(Number.isFinite)) return null;
+      share = { group, wood, grain: pg };
+    }
+    draft.offer = { kind: 'mill', from, to, grain, days, rent, years, ...(until !== undefined && { until }), ...(share && { partner: share }) };
   }
   if (index >= 0) S.dayIntents[index] = draft;
   else (S.dayIntents ||= []).push(draft);
@@ -25959,6 +26188,7 @@ function buildHeights(W0) {
   const n = HEIGHT_N, step = 1000 / (n - 1), H = new Float32Array(n * n);
   const inv2Sig2 = 1 / (2 * 9.8 * 9.8);
   const r = W0.river;
+  const sculpted = W0.islandType === 'bays' && W0.relief;
   const sd = ((W0.seed || 1) % 997) * 0.17;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = i * step, z = j * step;
@@ -25974,8 +26204,13 @@ function buildHeights(W0) {
         if (ci < 0 || ci > 49) continue;
         const cx = ci * 20 + 10, dx = cx - x;
         const ww = Math.exp(-(dx * dx + dz * dz) * inv2Sig2);
-        const ct = W0.ter[cj * 50 + ci];
-        s += cellH(ct) * ww;
+        const cell = cj * 50 + ci, ct = W0.ter[cell];
+        let height = cellH(ct);
+        if (sculpted && ct !== 's' && ct !== 'w' && ct !== 'b') {
+          const rise = Math.max(0, (sculpted[cell] - 285) / 635);
+          height = 3.8 + 21 * rise + 100 * rise * rise;
+        }
+        s += height * ww;
         if (ct !== 's' && ct !== 'w') landW += ww;
         w += ww;
       }
@@ -25987,7 +26222,14 @@ function buildHeights(W0) {
       + Math.sin((x + z) * 0.022 - sd) * 1.45;
     const ridge = Math.sin(x * 0.033 + z * 0.019 + sd) * 0.95 + Math.cos(z * 0.029 - x * 0.015) * 0.95;
     const coastCurve = Math.sin(x * 0.055 + z * 0.037) * 0.35 + Math.cos(x * 0.031 - z * 0.061) * 0.30;
-    if (h > 9.5) {
+    if (sculpted && h > WATER_Y + 0.6) {
+      const rock = Math.max(0, Math.min(1, (h - 25) / 65));
+      const folds = Math.sin(x * 0.035 + z * 0.051 + 2 * Math.sin(z * 0.021 - sd))
+        + 0.55 * Math.cos(x * 0.072 - z * 0.044 + sd);
+      const strata = Math.sin(h * 0.34 + x * 0.058 - z * 0.034 + folds);
+      h = Math.max(WATER_Y + 0.55, h + ((swell * 0.23 + ridge * 0.34) +
+        rock * (folds * 9.0 + strata * 2.6)) * inland);
+    } else if (h > 9.5) {
       const hillK = Math.min(1, (h - 9.5) / 24);
       const crag1 = 1 - Math.abs(Math.sin(x * 0.044 - z * 0.031 + sd) * Math.cos(z * 0.039 + x * 0.027));
       const crag2 = Math.sin(x * 0.088 + z * 0.071) * Math.cos(z * 0.082 - x * 0.063);
@@ -26002,7 +26244,9 @@ function buildHeights(W0) {
     if (r && r.length > 1) {
       const rk = Math.min(r.length - 1.001, Math.max(0, (z + 20) / 20));
       const k0 = Math.floor(rk), k1 = Math.min(r.length - 1, k0 + 1), tf = rk - k0;
-      const rx0 = r[k0][0], rx1 = r[k1][0];
+      const rx0 = r[k0][0], nextX = r[k1][0];
+      // One last span meets the sea below the mouth cell.
+      const rx1 = sculpted && nextX < -1000 ? rx0 : nextX;
       if (rx0 > -1000 && rx1 > -1000) {
         const rx = rx0 + (rx1 - rx0) * tf;
         const d = Math.abs(x - rx);
@@ -27049,6 +27293,7 @@ function paint3DGroundBase(W0, out, season) {
   const d = img.data;
   const winter = season === 0, spring = season === 1, autumn = season === 3;
   const ter = W0.ter;
+  const mountainIsland = W0.islandType === 'bays';
   const cellT = (ci, cj) => ter[Math.min(49, Math.max(0, cj)) * 50 + Math.min(49, Math.max(0, ci))];
   // Natural sunlit medieval northern island palette (warm olive-ochre hills, rich deep conifer forest floor)
   const dk = C.dark ? 0.92 : 1.0;
@@ -27141,6 +27386,20 @@ function paint3DGroundBase(W0, out, season) {
           r = r * (1 - rockK) + rockRGB[0] * rockK;
           g = g * (1 - rockK) + rockRGB[1] * rockK;
           b = b * (1 - rockK) + rockRGB[2] * rockK;
+        }
+
+        if (mountainIsland && h > 14) {
+          const slopeCover = Math.max(0, Math.min(1, (slope - 0.32) * 1.3));
+          const heightCover = Math.max(0, Math.min(1, (h - 25) / 75));
+          const layer = Math.sin(h * 0.40 + wx * 0.061 - wz * 0.047 + n1 * 2.4);
+          const fissure = Math.max(0, layer * 0.72 + n2 * 0.53 - 0.39);
+          const ochre = Math.max(0, n1 * 0.73 + layer * 0.32 + 0.18);
+          const cover = Math.min(0.84, slopeCover * 0.56 + heightCover * 0.58);
+          const frost = winter ? 29 : 0;
+          // Blue-grey rock, dark seams and ochre lichen follow the same slopes seen in the scene.
+          r += (93 + frost + ochre * 60 - fissure * 43 - r) * cover;
+          g += (107 + frost + ochre * 29 - fissure * 43 - g) * cover;
+          b += (115 + frost - ochre * 20 - fissure * 39 - b) * cover;
         }
 
         // Smooth natural sandy shore & lush mossy riverbanks hugging exact waterline gh(x,z) >= WATER_Y
