@@ -5,6 +5,9 @@
 //    a deal is kept or broken by what happens; a mill built with a contribution pays grain after every harvest;
 //    the end of a deal is in the chronicle too, with its causes.
 // 3. Save and load in the middle of a deal: the loaded world goes on exactly as the one that was never saved.
+// 4. КМ1.6, the mill for three: a man of one village brings two others together; either head may refuse, each with
+//    his reasons; the neighbours give timber and grain, grind at the new mill even in a feud, and their right to it
+//    stands in the register with its basis until its years run out.
 // Usage: node tools/deals-check.mjs [--old path/to/old/sim.cjs] [years=30]
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -85,4 +88,71 @@ run(S, 400);
 const S3 = SIM.restore(SIM.serialize(S));
 assert.ok(SIM.eventById(S3, end.ev) && SIM.eventById(S3, end.endEv), 'the events of the deal outlive the archive cleaning and save/load');
 console.log(`day ${evE.t}: ${evE.text} — ${evE.why}`);
+
+// 4. the mill for three (seed 5000, year 10): Роин of «Престол Олро» brings «Артель Исан» (the river) and
+//    «Синдикат Элан» (no place for a mill of its own) together
+{
+  const S = SIM.newWorld(5000, {}); run(S, 360 * 10);
+  const G = n => S.groups.find(g => g.name === n);
+  const olro = G('Престол Олро'), isan = G('Артель Исан'), elan = G('Синдикат Элан'), nuto = G('Община Нуто');
+  const roin = S.agents.find(a => a.name === 'Роин' && a.group === olro.id);
+  assert.ok(olro && isan && elan && nuto && roin, 'the scene of the mill for three has changed');
+  assert.equal(SIM.propose(S, { from: roin.id, to: isan.id, kind: 'mill', rent: 2, years: 4, partner: { group: elan.id, wood: 6 } }).ok, false, 'he gives nothing himself: he cannot ask to be paid');
+  assert.equal(SIM.propose(S, { from: roin.id, to: isan.id, kind: 'mill', grain: 5, rent: 2, years: 4, partner: { group: isan.id, wood: 6 } }).ok, false, 'the neighbours are another village');
+  // a preview changes nothing and tells who would refuse
+  const draft = { from: roin.id, to: olro.id, kind: 'mill', grain: 0, days: 0, rent: 0, years: 5, until: S.tick + 360, partner: { group: nuto.id, wood: 30 } };
+  const before = SIM.serialize(S), jp = SIM.judgeDeal(S, draft);
+  assert.equal(SIM.serialize(S), before, 'judging a draft changes nothing');
+  assert.ok(!jp.ok && jp.p && !jp.p.ok && jp.p.hard.some(h => h[0] === 'pCantGive'), 'the neighbours cannot give timber they do not have');
+  // the same offer through the queue at the day boundary (КМ1.2) keeps the neighbours' share
+  {
+    const Q = SIM.restore(before), day = Q.tick;
+    assert.ok(SIM.queueDayIntent(Q, { id: 1, day, revision: 1, kind: 'mill', offer: { from: roin.id, to: isan.id, grain: 10, rent: 3, years: 4, until: day + 360, partner: { group: elan.id, wood: 6, grain: 10 } } }));
+    SIM.step(Q);
+    const q = SIM.dealView(Q, SIM.dayIntentView(Q, 1).result.id);
+    assert.ok(q && q.partner && q.partner.group === elan.id && q.partner.wood === 6 && q.state === 'open', 'a queued offer carries the neighbours\' share');
+  }
+  const rNo = SIM.propose(S, draft);
+  const rYes = SIM.propose(S, { from: roin.id, to: isan.id, kind: 'mill', grain: 10, rent: 3, years: 4, until: S.tick + 360, partner: { group: elan.id, wood: 6, grain: 10 } });
+  assert.ok(rNo.ok && rYes.ok);
+  const woodE = elan.wood, woodI = isan.wood, t0 = S.tick;
+  SIM.step(S);
+  const no = SIM.dealView(S, rNo.id), yes = SIM.dealView(S, rYes.id);
+  assert.equal(no.state, 'refused'); assert.equal(no.refused, 'partner', 'the refusal says whose it is');
+  assert.ok(no.partner.reasons.length && SIM.eventById(S, no.ev).why.includes(S._a.get(nuto.leader).name), 'the head who refused is named with his reasons');
+  assert.equal(yes.state, 'open');
+  assert.ok(Math.abs(elan.wood - (woodE - 6)) < 1e-9 || elan.wood < woodE, 'the neighbours gave their timber');
+  const evY = SIM.eventById(S, yes.ev);
+  assert.ok(evY && evY.t === t0 + 1 && evY.gs.includes(elan.id) && evY.who.includes(S._a.get(elan.leader).id), 'the deal of three is in the chronicle with both villages and both heads');
+  console.log(`day ${evY.t}: ${evY.text} — ${evY.why}`);
+  console.log(`day ${evY.t}: ${SIM.eventById(S, no.ev).text} — ${SIM.eventById(S, no.ev).why}`);
+  // the mill goes up; the neighbours grind at it
+  let k = 0; while (SIM.dealView(S, rYes.id).state === 'open' && k++ < 400) SIM.step(S);
+  const built = SIM.dealView(S, rYes.id);
+  assert.equal(built.state, 'paying', `the mill for three is built (${built.state})`);
+  const right = SIM.rightsOf(S, { group: elan.id });
+  assert.equal(right.length, 1); assert.equal(right[0].what, 'grind'); assert.equal(right[0].of, isan.id);
+  assert.equal(SIM.millView(S, elan).grindsAt, isan.name, 'the neighbours grind at the new mill');
+  console.log(`day ${built.built}: ${SIM.eventById(S, built.builtEv).text} — ${SIM.eventById(S, built.builtEv).why}`);
+  // a feud between the villages: without the right the neighbours would lose the mill; with it they keep grinding
+  S.hostility[SIM.key(isan.id, elan.id)] = 0.6;
+  run(S, 31);
+  assert.equal(SIM.millView(S, elan).grindsAt, isan.name, 'in a feud the neighbours still grind: they have the right');
+  // save and load with the right standing; the basis outlives the archive cleaning
+  const L = SIM.restore(SIM.serialize(S));
+  run(S, 360 * 2); run(L, 360 * 2);
+  assert.equal(hash(SIM.serialize(S)), hash(SIM.serialize(L)), 'a world loaded with a standing right goes on as the one never saved');
+  assert.ok(SIM.eventById(L, SIM.rightsOf(L, { group: elan.id })[0].basis), 'the basis of the neighbours\' right is alive after two years and save/load');
+  // the right runs out with its years, and then the feud keeps them from the mill
+  S.hostility[SIM.key(isan.id, elan.id)] = 0.6;
+  run(S, 360 * 3);
+  const over = SIM.dealView(S, rYes.id);
+  assert.ok(over.partner.over, 'the right ends with its years');
+  assert.equal(SIM.rightsOf(S, { group: elan.id }).length, 0);
+  assert.ok(SIM.rightsOf(S, { group: elan.id }, true)[0].endEv, 'the end of the right is in the chronicle');
+  S.hostility[SIM.key(isan.id, elan.id)] = 0.6; run(S, 31);
+  assert.notEqual(SIM.millView(S, elan).grindsAt, isan.name, 'with the right gone, a feud keeps the neighbours from the mill');
+  const evO = SIM.eventById(S, over.partner.endEv);
+  console.log(`day ${evO.t}: ${evO.text} — ${evO.why}`);
+}
 console.log('deals: ok');

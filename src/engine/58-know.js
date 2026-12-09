@@ -72,7 +72,7 @@ function heroKnowledge(S, n = 200) {
 /* ---------- the register of rights: who has a right to what, and the chronicle event it rests on ---------- */
 // S.rights = [{ id, who, what, of, amount, since, basis, end, endEv }]. Its basis is never dropped while the right
 // stands, even when everyone who saw it has died and the feed has long moved on (see archiveGC).
-const RIGHT_WORD = { rent: 'плата зерном за вклад в мельницу' };
+const RIGHT_WORD = { rent: 'плата зерном за вклад в мельницу', grind: 'право молоть на мельнице соседей' };
 function grantRight(S, who, what, of, basis, extra) {
   const R = S.rights || (S.rights = []);
   S.rightId = (S.rightId || 0) + 1;
@@ -83,8 +83,10 @@ function grantRight(S, who, what, of, basis, extra) {
 const rightById = (S, id) => (S.rights || []).find(r => r.id === id) || null;
 function endRight(S, r, endEv) { if (!r || r.end !== undefined) return; r.end = S.tick; if (endEv) r.endEv = cite(S, endEv); }
 function passRight(S, r, heir) { if (!r) return; (r.was || (r.was = [])).push([r.who, S.tick]); r.who = heir; }
+// a person's rights; with { group } a village's (КМ1.6: the right to grind at a neighbour's mill)
 function rightsOf(S, id, all) {
-  return (S.rights || []).filter(r => r.who === id && (all || r.end === undefined)).map(r => {
+  const gid = id && typeof id === 'object' ? id.group : null;
+  return (S.rights || []).filter(r => (gid != null ? r.group === gid : r.who === id) && (all || r.end === undefined)).map(r => {
     const g = S._g.get(r.of), b = eventById(S, r.basis);
     return { ...r, word: RIGHT_WORD[r.what] || r.what, ofName: g ? g.name : null, basisText: b ? b.text : null, basisT: b ? b.t : null };
   });
