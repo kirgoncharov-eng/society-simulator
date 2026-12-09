@@ -40,6 +40,8 @@ function jobs(S, g, chooseSite = true) {
     } else if (buildingSeason !== 'frozen' && g.houses.length < wantH && (site = newHouseSite(S, g)) && beginSite(S, g, site)) {}
     else if (buildingSeason !== 'frozen' && houseCount < wantH && g.wood < house.wood
       && (g.woodCell == null || houseCount <= wantH - 2) && beginEarthHouse(S, g)) {}
+    // КМ1.1: a village that took a contribution to its mill puts it up once the timber and stone are there
+    else if (g.millDeal && !lean0 && buildingSeason !== 'frozen' && g.wood >= BUILD_KINDS.mill.wood && (g.stone || 0) >= BUILD_KINDS.mill.stone && (site = pledgedMillSite(S, g)) && beginSite(S, g, site)) {}
     else if ((site = yardSite(S, g, true, buildingSeason)) && beginSite(S, g, site)) {}
     else if (g.fields.length < wantF && season !== 0 && (site = fieldSpot(S, g) || clearSpot(S, g))) g.site = site; // Л2: no open land, clear the forest
     else if (!lean0 && open && (site = herdSite(S, g, season)) && beginSite(S, g, site)) {}
@@ -61,8 +63,8 @@ function jobs(S, g, chooseSite = true) {
   const L = S._a.get(g.leader);
   const pool = mem.filter(m => !(m === L && n > 4) && !m.car && !m.war);
   if (L && n > 4) L.job = 'lead';
-  const woodNeed = houseCount < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < 20) || (needGR && g.wood < granary.wood) || (needWS && g.wood < workshop.wood) || (g.workshop && g.wood < 6);
-  const stoneNeed = g.stoneCell !== null && ((needWS && g.stone < workshop.stone) || (g.workshop && g.stone < 6));
+  const woodNeed = houseCount < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < 20) || (needGR && g.wood < granary.wood) || (needWS && g.wood < workshop.wood) || (g.workshop && g.wood < 6) || !!(g.millDeal && g.wood < BUILD_KINDS.mill.wood + 2);
+  const stoneNeed = g.stoneCell !== null && ((needWS && g.stone < workshop.stone) || (g.workshop && g.stone < 6) || !!(g.millDeal && (g.stone || 0) < BUILD_KINDS.mill.stone));
   const lean = lean0, wellCrew = g.site?.kind === 'well';
   g.craftOrders = craftOrders(S, g, industry, lean);
   const craftFuel = (g.craftOrders.boilSalt ? 3 : 0) + (g.craftOrders.firePots ? 2 : 0);
@@ -124,6 +126,7 @@ function jobs(S, g, chooseSite = true) {
   assignFields(S, g, mem);
   // the old who are not needed elsewhere sit by the house, mind the children and the garden
   for (const m of free) m.job = m.age > 62 && m.house ? 'home' : 'gather';
+  if (S.deals) dealJobs(S, g, mem, buildingSeason, harvesting); // КМ1.1: a contributor works for the mill
 }
 
 

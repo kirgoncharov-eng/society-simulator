@@ -67,6 +67,7 @@ function millFinish(S, g, st) {
     const ev = log(S, 'tech', `${first ? 'Первая водяная мельница в мире' : 'Водяная мельница'}: «${g.name}» ставит ${MILL_OWNER_ACC[t]} мельницу на реке`, st.x, st.y, g.hue, { first, why: sent([`зерна с ${g.fields.length} полей больше, чем успевают смолоть ручными жерновами`, ow ? `${ow.name} ${fem(ow, 'платит', 'платит')} за жернова и колесо и будет брать долю муки — ${Math.round(MILL_TOLL[t] * 100)} %` : `мельница общая: доля мельника идёт на её починку`, 'женщины больше не мелют дома часами']), who: ow ? [ow.id] : [], gs: [g.id] }).id;
     b.ev = ev;
     if (ow) bio(S, ow, 'build', `Ставит на реке мельницу и становится ${fem(ow, 'мельником', 'мельничихой')}`, ev);
+    if (g.millDeal) dealsMillBuilt(S, g, b, ev); // КМ1.1
     // a lord's mill: grinding at home is forbidden
     // (the ruler who ordered it may have died while it was built: then it is no lord's mill any more)
     if (t === 'chief' && !ow) { b.owner = { type: 'community', id: g.id }; }
@@ -101,6 +102,7 @@ function millMonth(S, g) {
     const [mg, mb] = use, rate = MILL_TOLL[mb.owner.type], toll = Math.min(g.treasury * 0.2, Math.min(g.grainM, mem.length * 1.6) * rate), ow = ownerOf(S, mb);
     if (toll > 0 && mb.owner.type !== 'community') { g.treasury -= toll; if (ow) ow.wealth += toll; M.toll += toll; }
     if (mg !== g) { M.served++; g.millAt = mg.id; }
+    if (mb.shares && mg === g) dealShares(S, g, mb, Math.min(g.grainM, mem.length * 1.6) * rate); // КМ1.1: shareholders take their part
     // the miller is trusted less; now and then the village says he takes more than his share
     const miller = ow || (mb.miller && S._a.get(mb.miller));
     if (miller && mg === g) for (const m of mem) if (m !== miller && rnd(S) < 0.05) bump(m, miller, -0.02);

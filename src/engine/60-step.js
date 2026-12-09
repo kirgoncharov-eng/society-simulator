@@ -9,6 +9,7 @@ function step(S, plans) {
   const passage = riverPassage(S.tick, S.climate, frozen);
   if (S.riverPassage !== passage) { S.riverPassage = passage; S.navV++; }
   S.frozen = frozen;
+  if (S.deals) dealsMorning(S); // КМ1.1: offers made yesterday are answered at the day boundary
   if (day === HARVEST_START || day === HARVEST_END)
     for (const g of S.groups) if (g.home && !g.dead && g.fields.length) jobs(S, g, false);
   const P = S.params;
@@ -40,6 +41,7 @@ function step(S, plans) {
   if (day >= 200 && day < 260) pilgrimages(S);
   inflow(S);
   resolveBeerDeaths(S);
+  if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
 }
 
 function nodeOf(S, id) {
