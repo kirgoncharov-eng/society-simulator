@@ -42,8 +42,7 @@ function applyDayIntents(S) {
   const drafts = S.dayIntents.slice().sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   for (const { id, day, revision, status, offer } of drafts) {
     if (status !== 'draft' || day !== S.tick - 1 || savedIntent(S, id)) continue;
-    // КМ1.1 supplies the same entry point used by people of the world.
-    const result = typeof propose === 'function' ? propose(S, offer) : { ok: false, why: 'договор о мельнице пока недоступен' };
+    const result = propose(S, offer);
     (S.intentResults ||= Object.create(null))[id] = {
       id, day, revision, status: result.ok ? 'submitted' : 'rejected', result
     };

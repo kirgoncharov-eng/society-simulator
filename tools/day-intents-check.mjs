@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 
 const require = createRequire(import.meta.url);
 const SIM = require(process.argv[2] ? resolve(process.argv[2]) : '../dist/sim.cjs');
-const hasDeals = typeof SIM.propose === 'function';
+assert.equal(typeof SIM.propose, 'function', 'the queue needs the mill deal from КМ1.1');
 
 const original = SIM.newWorld(5000, {});
 for (let day = 0; day < 3600; day++) SIM.step(original);
@@ -35,7 +35,7 @@ const command = { id: 'mill-1', day, revision: 1, kind: 'mill', offer };
   const entered = SIM.queueDayIntent(S, command);
   entered.offer.grain = 500;
   assert.equal(SIM.dayIntentView(S, command.id).offer.grain, 1, 'public view mutated queue');
-  const revised = { ...command, revision: 2, offer: { ...offer, grain: 3 } };
+  const revised = { ...command, revision: 2, offer: { ...offer, grain: 3, rent: 2.5, years: 4 } };
   assert.equal(SIM.queueDayIntent(S, revised).offer.grain, 3);
   assert.equal(SIM.queueDayIntent(S, command).revision, 2);
   assert.equal(SIM.queueDayIntent(S, revised).revision, 2);
@@ -60,20 +60,19 @@ const command = { id: 'mill-1', day, revision: 1, kind: 'mill', offer };
   assert.deepEqual(SIM.cancelDayIntent(afterLoad, { ...revised, day: day + 1, revision: 3 }), receipt);
   assert.equal(SIM.serialize(afterLoad), SIM.serialize(committed), 'repeat delivery changed the result');
 
-  if (hasDeals) {
-    assert.equal(receipt.status, 'submitted');
-    assert.equal(committed.deals.length, 1);
-    assert.equal(committed.deals[0].grain, 3);
-    assert.equal(committed.deals[0].state, 'offer');
-    const next = SIM.prepareDay(committed).end;
-    assert.equal(next.deals[0].id, receipt.result.id);
-    assert.equal(next.deals[0].answered, day + 2);
-    SIM.step(afterLoad);
-    assert.equal(SIM.serialize(SIM.commitPreparedDay(committed, next)), SIM.serialize(afterLoad));
-  } else {
-    assert.equal(receipt.status, 'rejected');
-    assert.equal(committed.deals, undefined);
+  assert.equal(receipt.status, 'submitted');
+  assert.equal(committed.deals.length, 1);
+  const deal = committed.deals[0];
+  for (const field of ['from', 'to', 'grain', 'days', 'rent', 'years', 'until']) {
+    assert.equal(deal[field], revised.offer[field], `the queue changed ${field}`);
   }
+  assert.equal(deal.kind, 'mill');
+  assert.equal(deal.state, 'offer');
+  const next = SIM.prepareDay(committed).end;
+  assert.equal(next.deals[0].id, receipt.result.id);
+  assert.equal(next.deals[0].answered, day + 2);
+  SIM.step(afterLoad);
+  assert.equal(SIM.serialize(SIM.commitPreparedDay(committed, next)), SIM.serialize(afterLoad));
 }
 
 {
@@ -85,4 +84,4 @@ const command = { id: 'mill-1', day, revision: 1, kind: 'mill', offer };
   assert.equal(SIM.commitPreparedDay(S, latest), null, 'a forecast from different settings was accepted');
 }
 
-console.log(`day intents: cancellation, latest revision, save/load, duplicate deliveries and forecast parity passed (${hasDeals ? 'mill deal' : 'pre-deal engine'})`);
+console.log('day intents: cancellation, latest revision, save/load, duplicate deliveries, annual grain payment and forecast parity passed');
