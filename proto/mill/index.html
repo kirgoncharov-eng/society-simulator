@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мельница на троих — прототип КМ1.0</title>
+<meta name="claude:search" content="Текстовый прототип переговоров: за 150 дней до зимы договориться с дворами трёх деревень о лесе, работе и праве на берег и поставить общую мельницу. Карта острова, список людей с причинами расположения, предложения «что просишь — что даёшь», ответы утром, большая вода. Тёмная страница в духе стратегии-песочницы.">
+<style>
+  :root { --bg:#1c1a17; --panel:#26231f; --line:#3b362f; --ink:#ece4d6; --dim:#a89f90; --gold:#d8b46a; --ok:#86b77a; --bad:#d9705f; --water:#5aa6c8; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:10px 14px; border-bottom:1px solid var(--line); background:#211e1a; position:sticky; top:0; z-index:5; }
+  header h1 { font-size:16px; margin:0 8px 0 0; color:var(--gold); }
+  .badge { padding:2px 8px; border:1px solid var(--line); border-radius:10px; color:var(--dim); font-size:12px; }
+  .badge a { color:var(--gold); }
+  .day { font-weight:600; }
+  button { background:#3a342b; color:var(--ink); border:1px solid #574e40; border-radius:6px; padding:5px 10px; cursor:pointer; font:inherit; }
+  button:hover { background:#4a4236; }
+  button.primary { background:#6b5a33; border-color:#8c7746; }
+  button:disabled { opacity:.45; cursor:default; }
+  main { display:grid; grid-template-columns: 520px minmax(320px,1fr) minmax(300px,1fr); gap:12px; padding:12px; }
+  @media (max-width: 1250px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  h2 { font-size:14px; margin:0 0 8px; color:var(--gold); font-weight:600; }
+  canvas { width:500px; height:500px; display:block; border-radius:6px; image-rendering:pixelated; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:4px 0; }
+  .muted { color:var(--dim); }
+  .bar { height:8px; background:#3a342b; border-radius:4px; overflow:hidden; flex:1; min-width:120px; }
+  .bar > i { display:block; height:100%; background:var(--gold); }
+  .places button.on { background:#6b5a33; }
+  .person { border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin:6px 0; cursor:pointer; }
+  .person:hover, .person.sel { border-color:var(--gold); }
+  .att { font-size:12px; }
+  .att.good { color:var(--ok); } .att.bad { color:var(--bad); }
+  .deal { border-top:1px solid var(--line); margin-top:10px; padding-top:10px; }
+  .deal .cols { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .deal fieldset { border:1px solid var(--line); border-radius:6px; padding:6px 8px; margin:0; }
+  .deal legend { color:var(--gold); font-size:12px; }
+  .deal label { display:flex; justify-content:space-between; gap:6px; align-items:center; margin:4px 0; font-size:13px; }
+  input[type=number] { width:64px; background:#1c1a17; color:var(--ink); border:1px solid var(--line); border-radius:4px; padding:2px 4px; }
+  select { background:#1c1a17; color:var(--ink); border:1px solid var(--line); border-radius:4px; }
+  .log { max-height:420px; overflow:auto; font-size:13px; }
+  .log p { margin:3px 0; }
+  .log .d { color:var(--dim); font-variant-numeric:tabular-nums; margin-right:6px; }
+  .log .no { color:var(--bad); } .log .yes { color:var(--ok); } .log .world { color:#c9a6e0; } .log .water { color:var(--water); }
+  .item { border-left:3px solid var(--line); padding:2px 8px; margin:4px 0; font-size:13px; }
+  .item.ok { border-color:var(--ok); } .item.bad { border-color:var(--bad); } .item.wait { border-color:var(--gold); }
+  .offer { border:1px solid #8c7746; border-radius:6px; padding:8px; margin:8px 0; background:#2f2a22; }
+  #modal { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; z-index:10; }
+  #modal .box { background:var(--panel); border:1px solid var(--gold); border-radius:10px; padding:16px; width:min(720px, 94vw); max-height:90vh; overflow:auto; }
+  textarea { width:100%; min-height:60px; background:#1c1a17; color:var(--ink); border:1px solid var(--line); border-radius:4px; padding:6px; font:inherit; }
+  .help { font-size:13px; color:var(--dim); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Мельница на троих</h1>
+  <span class="badge" id="verOffice"></span>
+  <span class="badge" id="verInfo"></span>
+  <span class="badge">версия: <a href="#free-A">без должности A</a> · <a href="#free-B">без должности B</a> · <a href="#office-A">с должностью A</a> · <a href="#office-B">с должностью B</a></span>
+  <span class="badge day" id="dayLbl"></span>
+  <span class="badge" id="grainLbl"></span>
+  <button class="primary" id="endDay">Закончить день</button>
+  <button id="waitEvent">Ждать до события</button>
+  <button id="finish">Завершить и ответить на вопросы</button>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>Остров</h2>
+      <canvas id="map" width="500" height="500"></canvas>
+      <div class="help" id="mapHelp"></div>
+    </section>
+    <section style="margin-top:12px">
+      <h2>Стройка</h2>
+      <div id="build"></div>
+    </section>
+  </div>
+  <div>
+    <section>
+      <h2>Где ты сегодня</h2>
+      <div class="places row" id="places"></div>
+      <div class="help" id="placeHelp"></div>
+      <div class="offer" id="note" style="display:none"></div>
+      <div id="people"></div>
+      <div id="incoming"></div>
+      <div id="deal"></div>
+    </section>
+  </div>
+  <div>
+    <section>
+      <h2>Ждут ответа и договоры</h2>
+      <div id="deals"></div>
+    </section>
+    <section style="margin-top:12px">
+      <h2>Летопись</h2>
+      <div class="log" id="log"></div>
+    </section>
+  </div>
+</main>
+<div id="modal"><div class="box" id="modalBox"></div></div>
+
+<script src="scenario.js"></script>
+<script>
+'use strict';
+// КМ1.0 — одноразовый прототип. Правила сделок здесь упрощённые и в движок не переносятся: переносятся выводы.
+// Люди, дворы, запасы, доверие, рельеф и река взяты из настоящего мира (tools/mill-scenario.mjs).
+const SC = window.SCENARIO;
+// версия: ?office=1&info=B в адресе файла или #office-B (в рамке артефакта доходит только #)
+const Q = new URLSearchParams(location.search), H = location.hash.slice(1);
+const OFFICE = Q.get('office') === '1' || /^office/.test(H);   // с должностью: герою поручена общинная стройка
+const INFO = Q.get('info') === 'B' || /-B$/.test(H) ? 'B' : 'A';  // A — отметку разлива знают все; B — только один двор
+addEventListener('hashchange', () => location.reload());
+const note = t => { G.noteKeep = !!t; const n = document.getElementById('note'); if (n) { n.textContent = t; n.style.display = t ? 'block' : 'none'; } };
+const DAYS = 150;
+const SEASONS = [[0, 'весна, сев'], [26, 'весна'], [45, 'лето, путина'], [95, 'лето, сенокос'], [110, 'осень, жатва'], [135, 'осень, перед зимой']];
+const BUSY = { // доля дня, занятая своим хозяйством, по занятию и дню
+  'пахарь': d => (d < 26 ? 0.8 : d >= 110 && d < 135 ? 0.85 : d >= 95 ? 0.5 : 0.2),
+  'рыбак': d => (d >= 45 && d < 95 ? 0.7 : 0.25),
+  'пастух': d => (d >= 95 && d < 110 ? 0.6 : 0.35),
+  'солевар': d => (d >= 45 && d < 110 ? 0.6 : 0.2),
+  'глава': () => 0.4, 'торговец': () => 0.3,
+};
+const busy = (p, d) => (BUSY[p.job] || (() => 0.3))(d);
+const SITE_NEED = { low: { wood: 45, labor: 110 }, mid: { wood: 55, labor: 140 }, high: { wood: 65, labor: 190 } };
+const W = s => SC.villages.find(v => v.id === s);
+const fmtDay = d => `день ${d + 1} из ${DAYS}`;
+const seasonOf = d => SEASONS.filter(s => d >= s[0]).pop()[1];
+
+// --- seeded randomness, so a playtest can be repeated
+let seed = (SC.seed ^ (OFFICE ? 0x9e37 : 0) ^ (INFO === 'B' ? 0x51ed : 0)) >>> 0;
+const rnd = () => { seed = (seed + 0x6D2B79F5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+// --- people of the scene: the heads of households
+const hero = SC.hero, homeV = W(hero.village);
+const people = [];
+for (const v of SC.villages) for (const h of v.households) {
+  if (h.id === hero.id) continue;
+  const isLeader = h.id === v.leaderId;
+  people.push({ ...h, v: v.id, isLeader,
+    woodCap: Math.max(2, Math.round(v.wood / v.households.length + v.forest / 20)),
+    laborUsed: 0, woodGiven: 0, trust: h.trustHero, knowsMark: INFO === 'A', rival: false });
+}
+const P = id => people.find(p => p.id === id);
+// in version B the oldest fisher of the village whose land is by the water remembers how high the water came
+const lowSite = SC.sites.find(s => s.key === 'low');
+let markKeeper = null;
+if (INFO === 'B') {
+  const vill = people.filter(p => p.v === lowSite.owner);
+  markKeeper = (vill.filter(p => p.job === 'рыбак').sort((a, b) => b.age - a.age)[0]) || vill.sort((a, b) => b.age - a.age)[0];
+  markKeeper.knowsMark = true;
+}
+
+// --- state
+const G = {
+  day: 0, place: homeV.id, site: null, wood: 0, labor: 0, ownGrain: Math.round(hero.wealth), commonGrain: OFFICE ? homeV.grain : 0,
+  share: 100, heroKnowsMark: INFO === 'A', rights: new Set(OFFICE ? [hero.village] : []), office: OFFICE, grumble: 0,
+  queue: [], deals: [], incoming: [], log: [], failures: 0, flooded: false, done: false, floodDay: 85 + Math.floor(rnd() * 25),
+  rival: { started: false, wood: 0, labor: 0, built: false, buildFrom: null }, selected: null, counter: null, workToday: false,
+  t0: Date.now(), events: [], answered: false,
+};
+const ev = (type, data = {}) => G.events.push({ ms: Date.now() - G.t0, day: G.day, type, ...data });
+const say = (text, cls = '') => { G.log.unshift({ d: G.day, text, cls }); };
+
+// --- attitude: why a person leans towards the hero or away
+function attitude(p) {
+  let a = p.trust * 1.5 + (p.coop - 0.5) * 0.6, why = [];
+  if (p.trust > 0.15) why.push('доверяет тебе');
+  if (p.trust < -0.05) why.push('не доверяет тебе');
+  const b = p.bondBack;
+  if (b) { const m = { enemy: -0.6, rival: -0.35, friend: 0.35, sworn: 0.5, love: 0.3, debt: 0.3 }[b.kind] || 0; a += m; why.push(`для него ты ${b.ru}${b.why ? ` (${b.why})` : ''}`); }
+  if (p.kin) { a += 0.4; why.push('родня'); }
+  if (p.rival) { a -= 0.3; why.push('уже работает на Дарзора'); }
+  if (p.v === hero.village && G.grumble > 2) { a -= 0.1 * (G.grumble - 2); why.push('ворчит на общинные работы'); }
+  return { a: Math.max(-0.85, Math.min(0.85, a)), why };
+}
+function credibility() {
+  const need = G.site ? SITE_NEED[G.site] : SITE_NEED.mid;
+  const prog = G.site ? (Math.min(1, G.wood / need.wood) + Math.min(1, G.labor / need.labor)) / 2 : 0;
+  const late = DAYS - G.day < 40 ? 0.2 : 0;
+  return Math.max(0.2, Math.min(1, 0.45 + 0.45 * prog + 0.05 * G.deals.filter(d => d.state !== 'failed').length - 0.12 * G.failures - late));
+}
+const grainNeed = p => (W(p.v).grain / W(p.v).people < 20 ? 1.4 : 0.8);
+const woodCost = p => (W(p.v).wood > 40 ? 1.0 : 2.0);
+function laborCost(p, from, days) { let c = 0; for (let d = from; d < from + days; d++) c += 1 + 2 * busy(p, Math.min(DAYS - 1, d)); return c; }
+const siteFloods = key => SC.sites.find(s => s.key === key).relief < SC.floodMark;
+
+// value and cost of an offer, from the side of the person who answers
+function judge(p, o) {
+  const { a, why } = attitude(p), c = credibility();
+  const flood = G.site === 'low' && p.knowsMark;
+  let value = o.grain * grainNeed(p) + o.share * 2.0 * c * (flood ? 0.4 : 1) + (o.freeGrind ? (6 + 2 * p.adults) * c * (flood ? 0.4 : 1) : 0) + o.returnDays * 2.2;
+  let cost = o.wood * woodCost(p) + (o.laborDays ? laborCost(p, o.laborFrom, o.laborDays) * (flood ? 1.6 : 1) : 0) + (o.right ? 15 + (p.bondBack && p.bondBack.kind === 'enemy' ? 20 : 0) : 0);
+  const need = cost * (1.1 + 0.3 * p.ambition), got = value * (1 + a);
+  const reasons = [];
+  if (o.wood > p.woodCap - p.woodGiven) reasons.push({ k: 'woodCap', t: `столько леса нет: может дать не больше ${p.woodCap - p.woodGiven}` });
+  if (o.laborDays && o.laborDays > p.adults * 40 - p.laborUsed) reasons.push({ k: 'hands', t: `рук не хватит: во дворе ${p.adults} взрослых` });
+  if (o.right && !p.isLeader) reasons.push({ k: 'right', t: 'не ему решать: берег отдаёт глава общины' });
+  if (flood && (o.laborDays || o.share || o.freeGrind)) reasons.push({ k: 'flood', t: 'у воды мельницу зальёт: вода доходит выше этого места' });
+  const busyShare = o.laborDays ? (laborCost(p, o.laborFrom, o.laborDays) - o.laborDays) / (2 * o.laborDays) : 0;
+  if (busyShare > 0.45) reasons.push({ k: 'season', t: `в эти дни у него своя страда (${p.job})` });
+  if (c < 0.45 && (o.share || o.freeGrind)) reasons.push({ k: 'doubt', t: 'не верит, что ты успеешь до зимы' });
+  if (a < -0.2) reasons.push({ k: 'grudge', t: why.filter(w => /враг|соперник|не доверяет|ворчит|Дарзора/.test(w)).join('; ') || 'не расположен к тебе' });
+  const ok = got >= need && !reasons.some(r => ['woodCap', 'hands', 'right'].includes(r.k));
+  if (!ok && !reasons.length) reasons.push({ k: 'little', t: 'мало за такую просьбу' });
+  return { ok, got, need, deficit: need - got, a, c, reasons, flood };
+}
+// one counter-condition: the cheapest change that turns «no» into «yes»
+function counter(p, o, j) {
+  if (j.reasons.some(r => ['woodCap', 'hands', 'right'].includes(r.k))) {
+    const o2 = { ...o };
+    if (o.wood > p.woodCap - p.woodGiven) o2.wood = Math.max(0, p.woodCap - p.woodGiven);
+    if (o.right && !p.isLeader) o2.right = false;
+    if (o2.wood === o.wood && o2.right === o.right) return null;
+    return judge(p, o2).ok ? { o: o2, text: o2.right !== o.right ? 'без права на берег' : `леса — ${o2.wood}` } : null;
+  }
+  if (j.flood && p.knowsMark && !G.heroKnowsMark) return { learn: true, text: 'поставишь мельницу выше отметки разлива — тогда поговорим (он покажет, докуда доходит вода)' };
+  if (j.flood) return { o: null, text: 'стройся выше отметки разлива — у воды работать не станет' };
+  if (o.laborDays) {
+    for (const from of [26, 45, 95, 135]) if (from > o.laborFrom && from + o.laborDays <= DAYS) {
+      const o2 = { ...o, laborFrom: from };
+      if (judge(p, o2).ok) return { o: o2, text: `работать не сразу, а с ${from + 1}-го дня` };
+    }
+  }
+  const per = (1 + j.a);
+  if (per > 0.15) {
+    const addShare = Math.ceil(j.deficit / (per * 2.0 * j.c));
+    if (addShare > 0 && o.share + addShare <= G.share + o.share && addShare <= 25) { const o2 = { ...o, share: o.share + addShare }; if (judge(p, o2).ok) return { o: o2, text: `доля помола ${o2.share} %` }; }
+    const addGrain = Math.ceil(j.deficit / (per * grainNeed(p)));
+    if (addGrain > 0 && addGrain <= availGrain() - o.grain) { const o2 = { ...o, grain: o.grain + addGrain }; if (judge(p, o2).ok) return { o: o2, text: `зерна ${o2.grain} мер` }; }
+  }
+  return null;
+}
+const availGrain = () => G.ownGrain + (G.office ? G.commonGrain : 0);
+const queued = k => G.queue.reduce((s, q) => s + (q.o[k] || 0), 0);
+const offerText = o => [
+  o.wood ? `${o.wood} брёвен` : '', o.laborDays ? `${o.laborDays} дней работы с ${o.laborFrom + 1}-го дня` : '', o.right ? 'право ставить мельницу на их берегу' : '',
+].filter(Boolean).join(', ') + ' — за ' + ([
+  o.grain ? `${o.grain} мер зерна` : '', o.share ? `${o.share} % помола` : '', o.freeGrind ? 'помол без пошлины' : '', o.returnDays ? `${o.returnDays} дней отработки в жатву` : '',
+].filter(Boolean).join(', ') || 'спасибо');
+
+// --- the day boundary: answers come in the morning, work and deliveries happen, the world moves
+function endDay() {
+  if (G.done) return;
+  const day = G.day;
+  // the hero's own work on the site
+  if (G.workToday && G.site) { G.labor += 1; }
+  G.workToday = false;
+  // deliveries and workers of accepted deals
+  if (G.built != null) { /* the mill stands: deliveries are no longer needed */ }
+  else for (const d of G.deals) if (d.state === 'running') {
+    const p = P(d.who);
+    if (d.woodLeft > 0) { const n = Math.min(d.woodLeft, 1 + Math.floor(rnd() * 2)); d.woodLeft -= n; G.wood += n; if (d.woodLeft <= 0) say(`${p.name} довёз весь лес по договору`, 'yes'); }
+    if (d.laborLeft > 0 && day >= d.o.laborFrom) {
+      const show = 1 - busy(p, day) * 0.45 - (attitude(p).a < -0.2 ? 0.15 : 0) - (G.site === 'low' && G.flooded ? 0.3 : 0);
+      const n = Math.min(d.laborLeft, p.adults);
+      if (!G.site) { /* nothing to work on yet */ }
+      else if (rnd() < show) { d.laborLeft -= n; G.labor += n; p.laborUsed += n; if (d.laborLeft <= 0) say(`${p.name} отработал все дни по договору`, 'yes'); }
+      else { d.missed = (d.missed || 0) + 1; say(`${p.name} не пришёл на стройку: ${busy(p, day) > 0.5 ? `своя страда (${p.job})` : 'дела по дому'}`, 'no'); ev('noShow', { who: p.name }); if (d.missed >= 4) { d.state = 'failed'; G.failures++; say(`Договор с ${p.name} сорван: четыре раза не пришёл. Остаток работы не будет`, 'no'); ev('dealFailed', { who: p.name }); } }
+    }
+    if (d.woodLeft <= 0 && d.laborLeft <= 0 && d.state === 'running') d.state = 'done';
+  }
+  woodCapLabor();
+  G.day++;
+  // answers to yesterday's proposals
+  const q = G.queue; G.queue = [];
+  for (const it of q) answer(it);
+  world();
+  checkEnd();
+  render();
+}
+function answer(it) {
+  const p = P(it.who), j = judge(p, it.o);
+  ev('answer', { who: p.name, ok: j.ok, reasons: j.reasons.map(r => r.k) });
+  if (j.ok) { accept(p, it.o, 'соглашается'); return; }
+  const why = j.reasons.map(r => r.t).join('; ');
+  const ctr = counter(p, it.o, j);
+  say(`${p.name} отказывает: ${why}${ctr ? `. Согласится, если ${ctr.text}` : ''}`, 'no');
+  if (ctr) G.incoming.push({ kind: 'counter', who: p.id, o: ctr.o, learn: ctr.learn, text: ctr.text, orig: it.o });
+}
+function accept(p, o, verb) {
+  if (o.share > G.share || o.grain > availGrain()) { say(`Договор с ${p.name} не состоялся: столько ${o.share > G.share ? 'доли помола' : 'зерна'} у тебя уже нет`, 'no'); ev('cannotPay', { who: p.name }); return false; }
+  if (o.grain) { const own = Math.min(G.ownGrain, o.grain); G.ownGrain -= own; G.commonGrain -= o.grain - own; if (o.grain - own > 0) { G.grumble += (o.grain - own) / 40; } }
+  G.share -= o.share;
+  p.woodGiven += o.wood;
+  if (o.right) { G.rights.add(p.v); }
+  const d = { who: p.id, o, state: 'running', woodLeft: o.wood, laborLeft: o.laborDays, day: G.day };
+  if (!o.wood && !o.laborDays) d.state = 'done';
+  G.deals.push(d);
+  p.trust += 0.05;
+  say(`${p.name} ${verb}: ${offerText(o)}`, 'yes');
+  ev('deal', { who: p.name, o });
+}
+
+// --- the world does not wait: a rival plan, people who come with their own offers, the water
+function world() {
+  const d = G.day;
+  // people come to the hero with their own offers
+  if (d === 12 || d === 58) {
+    const cand = people.filter(p => !p.rival && attitude(p).a > -0.1 && !G.deals.some(x => x.who === p.id)).sort((a, b) => attitude(b).a - attitude(a).a)[0];
+    if (cand) {
+      const o = { wood: 0, laborDays: Math.min(10, cand.adults * 6), laborFrom: Math.max(d + 1, busy(cand, d) > 0.5 ? 95 : d + 1), right: false, grain: 0, share: 0, freeGrind: true, returnDays: 0 };
+      G.incoming.push({ kind: 'offer', who: cand.id, o, text: `${cand.name} сам приходит: ${o.laborDays} дней работы с ${o.laborFrom + 1}-го дня за помол без пошлины для своего двора` });
+      say(`${cand.name} приходит к тебе с предложением`, 'world'); ev('npcOffer', { who: cand.name });
+    }
+  }
+  // Darzor of the village on the water plans his own mill if nobody has dealt with him
+  const dar = people.find(p => p.v === lowSite.owner && p.isLeader);
+  if (dar && d >= 30 && !G.deals.some(x => x.who === dar.id && x.state !== 'failed') && !G.rival.built) {
+    if (!G.rival.started) { G.rival.started = true; say(`${dar.name}, глава «${W(dar.v).name}», решает ставить свою мельницу на своём берегу и ищет людей`, 'world'); ev('rivalStart'); }
+    if (d % 6 === 0) {
+      const free = people.filter(p => p !== dar && !p.rival && !G.deals.some(x => x.who === p.id && x.state === 'running') && p.v !== hero.village);
+      const p = free[Math.floor(rnd() * free.length)];
+      if (p && rnd() < 0.6) { p.rival = true; const w = Math.min(8, p.woodCap - p.woodGiven); p.woodGiven += w; G.rival.wood += w + 4; G.rival.labor += p.adults * 10; say(`${dar.name} договорился с ${p.name}: ${w} брёвен и ${p.adults * 10} дней работы на его мельницу`, 'world'); ev('rivalDeal', { who: p.name }); }
+    }
+    if (G.rival.wood >= 30 && G.rival.labor >= 50 && G.rival.buildFrom == null) { G.rival.buildFrom = d; say(`${dar.name} собрал лес и людей: его мельница строится`, 'world'); }
+    if (G.rival.buildFrom != null && d - G.rival.buildFrom >= 20) { G.rival.built = true; say(`Мельница ${dar.name} готова. Дворы, что с ним договорились, мелют у него`, 'world'); ev('rivalBuilt'); }
+  }
+  // the water
+  if (d === G.floodDay) {
+    say('Большая вода: река выходит из берегов и стоит три дня', 'water'); ev('flood', { site: G.site });
+    if (G.site && siteFloods(G.site)) {
+      const lostL = Math.round(G.labor * 0.5), lostW = Math.round(G.wood * 0.3);
+      G.labor -= lostL; G.wood -= lostW; G.flooded = true; G.heroKnowsMark = true;
+      if (G.built != null) { G.built = null; G.noRightSaid = false; say('Готовую мельницу подмыло: колесо снесло, сруб повело. Без починки она не мелет', 'no'); ev('millWashed'); }
+      say(`Вода заливает стройку «${SC.sites.find(s => s.key === G.site).label}»: смыто ${lostW} брёвен, пропало ${lostL} дней работы. Теперь видно, докуда доходит вода`, 'no');
+    } else if (G.site) say('Твою стройку вода не достала', 'yes');
+    if (!G.heroKnowsMark) { G.heroKnowsMark = true; say('После большой воды на берегу видна отметка разлива', 'water'); }
+  }
+  // office: the assembly takes the work back when the village grumbles too much
+  if (G.office && G.grumble > 5) { G.office = false; say(`Сход «${homeV.name}» отбирает у тебя общинную стройку: слишком много общих работ и зерна. Твои договоры остаются, общий запас — нет`, 'no'); ev('officeLost'); }
+}
+function checkEnd() {
+  const need = G.site && SITE_NEED[G.site];
+  if (G.built == null && need && G.wood >= need.wood && G.labor >= need.labor && G.rights.has(SC.sites.find(s => s.key === G.site).owner)) { G.built = G.day; say(`Мельница готова! Первый помол. До зимы ${DAYS - G.day} дней — можно ждать («Ждать до события») или завершить`, 'yes'); ev('built'); }
+  else if (G.built == null && need && G.wood >= need.wood && G.labor >= need.labor && !G.noRightSaid) { G.noRightSaid = true; say(`Лес и работа есть, но ставить нельзя: нет согласия главы «${W(SC.sites.find(s => s.key === G.site).owner).name}» на берег`, 'no'); }
+  if (G.day >= DAYS) { G.done = G.built != null ? 'built' : 'winter'; say(G.built != null ? 'Пришла зима. Мельница стоит и мелет' : 'Пришла зима. Стройка встаёт', G.built != null ? 'yes' : 'no'); ev('winter', { built: G.built != null }); }
+  if (G.done) setTimeout(openQuestions, 300);
+}
+function woodCapLabor() { // without timber on site the workers stand idle
+  if (!G.site) return;
+  const n = SITE_NEED[G.site], cap = n.labor * Math.min(1, G.wood / n.wood) + 8;
+  if (G.labor > cap) { G.labor = cap; if (!G.idle) say('Работа простаивает: на стройке не хватает леса. Пока лес не подвезут, люди стоят', 'no'); G.idle = true; ev('idle'); } else G.idle = false;
+}
+
+// --- actions
+function propose(p, o) {
+  if (G.workToday) { note('Сегодня ты на стройке — переговоры завтра.'); return; }
+  if (G.queue.some(x => x.who === p.id)) { note('Этому человеку ты уже сделал предложение сегодня — ответ будет утром.'); return; }
+  G.queue.push({ who: p.id, o });
+  say(`Ты предлагаешь ${p.name}: ${offerText(o)}. Ответ — утром`);
+  ev('propose', { who: p.name, o });
+  render();
+}
+function takeIncoming(i, yes) {
+  const it = G.incoming[i]; G.incoming.splice(i, 1);
+  const p = P(it.who);
+  ev('incoming', { who: p.name, kind: it.kind, yes });
+  if (!yes) { say(`Ты отказываешь ${p.name}`); p.trust -= 0.03; render(); return; }
+  if (it.learn) { G.heroKnowsMark = true; say(`${p.name} показывает отметку разлива: место «У воды» ниже неё`, 'water'); ev('learnMark'); render(); return; }
+  if (it.o) accept(p, it.o, 'договор заключён');
+  render();
+}
+function chooseSite(key) {
+  if (G.site && G.site !== key && (G.wood || G.labor)) { if (G.moveAsk !== key) { G.moveAsk = key; note('Перенести стройку? Половина сделанной работы пропадёт, лес перевезут. Нажми место ещё раз, чтобы перенести.'); return; } G.labor = Math.round(G.labor / 2); say('Стройку переносят: половина работы пропала', 'no'); G.moveAsk = null; }
+  G.site = key; ev('site', { key }); say(`Ты выбираешь место: «${SC.sites.find(s => s.key === key).label}»`); render();
+}
+function callCommonWork() {
+  const mine = people.filter(p => p.v === hero.village);
+  let got = 0;
+  for (const p of mine) { const n = Math.round(p.adults * 5 * (1 - busy(p, G.day))); got += n; p.laborUsed += n; p.trust -= 0.04; }
+  G.labor += G.site ? got : 0; G.grumble += 1.2;
+  say(`Ты созываешь общинную работу в «${homeV.name}»: пришли на ${got} человеко-дней. Люди ворчат`, got ? 'yes' : 'no'); ev('commonWork', { got });
+  render();
+}
+
+// --- drawing
+const TER = { s: '#1f3d52', b: '#bba77a', w: '#3e86b0', h: '#7c7466', f: '#2f5a33', r: '#6f8d4a', g: '#8a9a5b', m: '#4e6650' };
+// the map shows only the part of the island where the scene happens
+const VIEW = (() => {
+  const pts = [...SC.villages, ...SC.sites], xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+  const side = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) + 260;
+  return { x0: (Math.min(...xs) + Math.max(...xs) - side) / 2, y0: (Math.min(...ys) + Math.max(...ys) - side) / 2, z: 500 / side };
+})();
+const vx = wx => (wx - VIEW.x0) * VIEW.z, vy = wy => (wy - VIEW.y0) * VIEW.z;
+function drawMap() {
+  const cv = document.getElementById('map'), x = cv.getContext('2d'), N = SC.island.N, CS = SC.island.CS, k = CS * VIEW.z;
+  x.fillStyle = '#1f3d52'; x.fillRect(0, 0, 500, 500);
+  for (let c = 0; c < N * N; c++) {
+    const t = SC.island.ter[c], r = SC.island.relief[c], px = vx((c % N) * CS), py = vy(Math.floor(c / N) * CS);
+    if (px < -k || py < -k || px > 500 || py > 500) continue;
+    x.fillStyle = TER[t] || '#555'; x.fillRect(px, py, k + 0.5, k + 0.5);
+    if (t !== 's' && t !== 'w') { x.fillStyle = `rgba(255,255,255,${Math.max(0, (r - 500) / 2500)})`; x.fillRect(px, py, k + 0.5, k + 0.5); }
+    if (G.heroKnowsMark && t !== 's' && t !== 'w' && r < SC.floodMark && near(c, N)) { x.fillStyle = 'rgba(90,166,200,.5)'; x.fillRect(px, py, k + 0.5, k + 0.5); }
+  }
+  x.font = '13px system-ui'; x.textAlign = 'center'; x.lineJoin = 'round';
+  const label = (t, X, Y, col) => { x.lineWidth = 4; x.strokeStyle = '#000'; x.strokeText(t, X, Y); x.fillStyle = col; x.fillText(t, X, Y); };
+  for (const v of SC.villages) {
+    x.fillStyle = `hsl(${v.hue},60%,60%)`; x.strokeStyle = '#000'; x.lineWidth = 2; x.beginPath(); x.arc(vx(v.x), vy(v.y), 8, 0, 7); x.fill(); x.stroke();
+    label(`«${v.name}»`, vx(v.x), vy(v.y) - 13, '#fff');
+  }
+  for (const s of SC.sites) {
+    const on = G.site === s.key;
+    x.fillStyle = on ? '#d8b46a' : '#fff'; x.strokeStyle = '#000'; x.lineWidth = 2;
+    x.beginPath(); x.rect(vx(s.x) - 7, vy(s.y) - 7, 14, 14); x.fill(); x.stroke();
+    label(s.label, vx(s.x), vy(s.y) + 22, on ? '#d8b46a' : '#fff');
+  }
+  if (G.rival.started) { x.fillStyle = G.rival.built ? '#c9a6e0' : 'rgba(201,166,224,.6)'; x.beginPath(); x.arc(vx(lowSite.x) + 16, vy(lowSite.y) - 12, 6, 0, 7); x.fill(); label(G.rival.built ? 'мельница Дарзора' : 'стройка Дарзора', vx(lowSite.x) + 16, vy(lowSite.y) - 22, '#c9a6e0'); }
+}
+function near(c, N) { // only the river valley floods, not every low cell of the island
+  const i = c % N, j = Math.floor(c / N);
+  for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) { const cc = (j + dj) * N + (i + di); if (SC.island.ter[cc] === 'w') return true; }
+  return false;
+}
+
+function el(tag, attrs = {}, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'onclick') e.onclick = v; else if (k === 'html') e.innerHTML = v; else e.setAttribute(k, v); } for (const c of kids) e.append(c); return e; }
+function render() {
+  if (G.noteKeep) G.noteKeep = false; else note('');
+  document.getElementById('verOffice').innerHTML = G.office ? 'с должностью: тебе поручена общинная стройка' : (OFFICE ? 'должность отобрана сходом' : 'без должности');
+  document.getElementById('verInfo').innerHTML = `сведение ${INFO}: ${INFO === 'A' ? 'отметку разлива знают все' : 'отметку разлива знает один двор'}`;
+  document.getElementById('dayLbl').textContent = `${fmtDay(G.day)} · ${seasonOf(G.day)} · до зимы ${DAYS - G.day}`;
+  document.getElementById('grainLbl').textContent = `зерно: своё ${G.ownGrain}${G.office ? `, общинное ${G.commonGrain}` : ''} · свободная доля помола ${G.share} %`;
+  document.getElementById('mapHelp').innerHTML = G.heroKnowsMark ? `Голубым — земля ниже отметки разлива (${SC.floodMark}). ` : 'Докуда доходит большая вода, ты не знаешь. ';
+  drawMap();
+  // build panel
+  const b = document.getElementById('build'); b.innerHTML = '';
+  for (const s of SC.sites) {
+    const n = SITE_NEED[s.key], o = W(s.owner), right = G.rights.has(s.owner);
+    b.append(el('div', { class: 'row' },
+      el('button', { onclick: () => chooseSite(s.key), ...(G.site === s.key ? { class: 'primary' } : {}) }, s.label),
+      el('span', { class: 'muted', html: `лес ${n.wood}, работа ${n.labor} дней · земля «${o.name}» (${right ? 'право есть' : `нужно согласие ${o.leader}`})${G.heroKnowsMark && siteFloods(s.key) ? ' · <span style="color:#5aa6c8">ниже отметки разлива</span>' : ''}` })));
+  }
+  if (G.site) {
+    const n = SITE_NEED[G.site];
+    b.append(el('div', { class: 'row' }, el('span', {}, `Лес ${Math.round(G.wood)}/${n.wood}`), el('div', { class: 'bar', html: `<i style="width:${Math.min(100, G.wood / n.wood * 100)}%"></i>` })));
+    b.append(el('div', { class: 'row' }, el('span', {}, `Работа ${Math.round(G.labor)}/${n.labor}`), el('div', { class: 'bar', html: `<i style="width:${Math.min(100, G.labor / n.labor * 100)}%"></i>` })));
+    b.append(el('div', { class: 'help', html: `Верят, что успеешь: ${Math.round(credibility() * 100)} %. ${G.office ? `Ворчание схода: ${G.grumble.toFixed(1)} из 5.` : ''}` }));
+  } else b.append(el('div', { class: 'help' }, 'Место ещё не выбрано. Работа без места не идёт; лес копится.'));
+  // places
+  const pl = document.getElementById('places'); pl.innerHTML = '';
+  for (const v of SC.villages) pl.append(el('button', { onclick: () => { G.place = v.id; G.selected = null; ev('go', { to: v.name }); render(); }, ...(G.place === v.id ? { class: 'on' } : {}) }, v.id === hero.village ? `Дома, «${v.name}»` : `«${v.name}»`));
+  pl.append(el('button', { onclick: () => { G.place = 'site'; G.selected = null; render(); }, ...(G.place === 'site' ? { class: 'on' } : {}) }, 'На стройке'));
+  const ph = document.getElementById('placeHelp');
+  const box = document.getElementById('people'); box.innerHTML = '';
+  if (G.place === 'site') {
+    ph.innerHTML = G.site ? 'Можно поработать самому: +1 день работы к вечеру. В день работы на стройке переговоров нет.' : 'Сначала выбери место.';
+    if (G.site) box.append(el('button', { onclick: () => { if (G.queue.length) { note('Сегодня ты уже вёл переговоры — на стройку завтра.'); return; } G.workToday = true; say('Ты весь день работаешь на стройке'); ev('work'); render(); }, ...(G.workToday ? { disabled: '' } : {}) }, G.workToday ? 'Сегодня ты на стройке' : 'Работать здесь сегодня'));
+    if (G.office) box.append(el('button', { onclick: callCommonWork }, `Созвать общинную работу «${homeV.name}»`));
+  } else {
+    const v = W(G.place);
+    ph.innerHTML = `«${v.name}»: ${v.people} человек, глава ${v.leader}${v.gov === 'monarch' ? ' (правит единолично)' : ''}. Лес у общины: ${v.wood}, зерно: ${v.grain}. Говорить можно с главами дворов, ответ придёт утром.`;
+    for (const p of people.filter(p => p.v === G.place)) {
+      const { a, why } = attitude(p);
+      box.append(el('div', { class: `person${G.selected === p.id ? ' sel' : ''}`, onclick: () => { G.selected = p.id; ev('open', { who: p.name }); render(); } },
+        el('div', { html: `<b>${p.name}</b>${p.isLeader ? ' — глава общины' : ''}, ${p.age}, ${p.job}. Во дворе взрослых ${p.adults}${p.kids ? `, детей ${p.kids}` : ''}` }),
+        el('div', { class: `att ${a > 0.15 ? 'good' : a < -0.15 ? 'bad' : ''}`, html: `${a > 0.15 ? 'расположен' : a < -0.15 ? 'настроен против' : 'держится ровно'}${why.length ? ': ' + why.join('; ') : ''}${p.rival ? '' : ''} · занят своим: ${Math.round(busy(p, G.day) * 100)} %` })));
+    }
+  }
+  // incoming offers and counters
+  const inc = document.getElementById('incoming'); inc.innerHTML = '';
+  G.incoming.forEach((it, i) => inc.append(el('div', { class: 'offer' },
+    el('div', { html: it.kind === 'counter' ? `<b>${P(it.who).name}</b> согласится, если ${it.text}` : it.text }),
+    el('div', { class: 'row' }, el('button', { class: 'primary', onclick: () => takeIncoming(i, true) }, it.learn ? 'Спросить про отметку' : 'Принять'), el('button', { onclick: () => takeIncoming(i, false) }, 'Отказать')))));
+  renderDeal();
+  // deals
+  const dl = document.getElementById('deals'); dl.innerHTML = '';
+  for (const q of G.queue) dl.append(el('div', { class: 'item wait' }, `${P(q.who).name}: ${offerText(q.o)} — ответ утром`));
+  for (const d of G.deals) dl.append(el('div', { class: `item ${d.state === 'failed' ? 'bad' : 'ok'}` }, `${P(d.who).name}: ${offerText(d.o)} — ${d.state === 'done' ? 'выполнен' : d.state === 'failed' ? 'сорван' : `исполняется (лес ${d.woodLeft}, работа ${d.laborLeft})`}`));
+  if (!G.queue.length && !G.deals.length) dl.append(el('div', { class: 'help' }, 'Пока ни одного договора.'));
+  const lg = document.getElementById('log'); lg.innerHTML = '';
+  for (const l of G.log) lg.append(el('p', { class: l.cls, html: `<span class="d">д.${l.d + 1}</span>${l.text}` }));
+}
+function renderDeal() {
+  const box = document.getElementById('deal'); box.innerHTML = '';
+  const p = G.selected && P(G.selected); if (!p || G.place === 'site') return;
+  const isOwner = p.isLeader && !G.rights.has(p.v) && SC.sites.some(s => s.owner === p.v);
+  box.append(el('div', { class: 'deal', html: `
+    <b>Предложение: ${p.name}</b>
+    <div class="cols">
+      <fieldset><legend>Что просишь</legend>
+        <label>Брёвен <input type="number" id="fWood" min="0" max="${p.woodCap - p.woodGiven}" value="0"></label>
+        <label>Дней работы <input type="number" id="fLabor" min="0" max="80" value="0"></label>
+        <label>Начать с дня <input type="number" id="fFrom" min="${G.day + 2}" max="${DAYS}" value="${G.day + 2}"></label>
+        ${isOwner ? '<label>Право на берег общины <input type="checkbox" id="fRight"></label>' : ''}
+      </fieldset>
+      <fieldset><legend>Что даёшь</legend>
+        <label>Зерна, мер <input type="number" id="fGrain" min="0" max="${availGrain()}" value="0"></label>
+        <label>Доля помола, % <input type="number" id="fShare" min="0" max="${G.share}" value="0"></label>
+        <label>Помол без пошлины <input type="checkbox" id="fFree"></label>
+        <label>Отработать в жатву, дней <input type="number" id="fRet" min="0" max="20" value="0"></label>
+      </fieldset>
+    </div>
+    <div class="help">Может дать леса: до ${p.woodCap - p.woodGiven}. Сейчас занят своим хозяйством на ${Math.round(busy(p, G.day) * 100)} %.</div>` }));
+  box.append(el('div', { class: 'row' }, el('button', { class: 'primary', onclick: () => {
+    const v = id => +(document.getElementById(id)?.value || 0), c = id => !!document.getElementById(id)?.checked;
+    const o = { wood: v('fWood'), laborDays: v('fLabor'), laborFrom: Math.max(G.day + 1, v('fFrom') - 1), right: c('fRight'), grain: v('fGrain'), share: v('fShare'), freeGrind: c('fFree'), returnDays: v('fRet') };
+    if (!o.wood && !o.laborDays && !o.right) { note('Попроси хотя бы лес, работу или право на берег.'); return; }
+    if (o.grain > availGrain() - queued('grain') || o.share > G.share - queued('share')) { note('Столько у тебя нет (с учётом уже сделанных сегодня предложений).'); return; }
+    propose(p, o);
+  } }, 'Предложить (ответ утром)')));
+}
+
+// --- the end: what happened and the playtest questions
+function openQuestions() {
+  if (G.answered) return;
+  const need = G.site && SITE_NEED[G.site];
+  const refused = G.log.filter(l => l.cls === 'no' && / отказывает/.test(l.text)).length;
+  const sum = G.built != null
+    ? `Мельница стоит на месте «${SC.sites.find(s => s.key === G.site).label}». Доли помола: ${G.deals.filter(d => d.o.share).map(d => `${P(d.who).name} ${d.o.share} %`).join(', ') || 'никому'}; тебе — ${G.share} %. Без пошлины мелют: ${G.deals.filter(d => d.o.freeGrind).map(d => P(d.who).name).join(', ') || 'никто'}.`
+    : `Мельница не достроена: лес ${Math.round(G.wood)}${need ? `/${need.wood}` : ''}, работа ${Math.round(G.labor)}${need ? `/${need.labor}` : ''}.${G.rival.built ? ' Свою мельницу успел поставить Дарзор.' : ''}`;
+  const box = document.getElementById('modalBox');
+  box.innerHTML = `<h2>Итог: ${fmtDay(Math.min(G.day, DAYS - 1))}</h2><p>${sum}</p>
+    <p class="muted">Договоров: ${G.deals.length}, сорвано: ${G.failures}, отказов: ${refused}. Большая вода: ${G.day >= G.floodDay ? `была на ${G.floodDay + 1}-й день` : 'ещё не приходила'}.</p>
+    <h2>Вопросы</h2>
+    <p>1. Кто тебе отказал и почему? Своими словами, без летописи.</p><textarea id="q1"></textarea>
+    <p>2. Хотелось ли договариваться дальше? (1 — нет, 5 — очень)</p><input type="number" id="q2" min="1" max="5">
+    <p>3. Повлияла ли отметка разлива на выбор места или условий? Как?</p><textarea id="q3"></textarea>
+    <p>4. Что было непонятно или скучно?</p><textarea id="q4"></textarea>
+    <div class="row" style="margin-top:10px"><button class="primary" id="copy">Скопировать ответы и журнал</button><button id="save">Сохранить файлом</button><button id="close">Вернуться к игре</button></div>`;
+  document.getElementById('modal').style.display = 'flex';
+  const pack = () => JSON.stringify({ version: { office: OFFICE, info: INFO }, scenario: { seed: SC.seed, year: SC.year, model: SC.model }, outcome: G.done || 'stopped', day: G.day, site: G.site, wood: G.wood, labor: G.labor, deals: G.deals, failures: G.failures, floodDay: G.floodDay, answers: { q1: q('q1'), q2: q('q2'), q3: q('q3'), q4: q('q4') }, events: G.events, log: G.log.slice().reverse() }, null, 1);
+  const q = id => document.getElementById(id).value;
+  const show = () => { let t = document.getElementById('dump'); if (!t) { t = document.createElement('textarea'); t.id = 'dump'; t.readOnly = true; t.style.minHeight = '120px'; box.append(t); } t.value = pack(); t.select(); };
+  let framed = true; try { framed = window.top !== window; } catch (e) {}
+  if (framed) document.getElementById('save').remove(); // in the artifact frame downloads do nothing: copy only
+  else document.getElementById('save').onclick = () => { G.answered = true; show(); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([pack()], { type: 'application/json' })); a.download = `mill-${OFFICE ? 'office' : 'free'}-${INFO}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.json`; a.click(); };
+  document.getElementById('copy').onclick = () => { G.answered = true; show(); try { navigator.clipboard.writeText(pack()).then(() => { document.getElementById('copy').textContent = 'Скопировано — вставь в чат или в PR'; }, () => { document.getElementById('copy').textContent = 'Не вышло: скопируй текст из поля ниже'; }); } catch (e) { document.getElementById('copy').textContent = 'Скопируй текст из поля ниже'; } };
+  document.getElementById('close').onclick = () => { document.getElementById('modal').style.display = 'none'; };
+}
+
+// --- buttons
+document.getElementById('endDay').onclick = () => { ev('endDay'); endDay(); };
+document.getElementById('waitEvent').onclick = () => {
+  ev('wait'); const n0 = G.log.length;
+  for (let i = 0; i < 30 && !G.done; i++) { endDay(); if (G.log.length > n0 || G.incoming.length) break; }
+};
+document.getElementById('finish').onclick = () => { ev('finish'); openQuestions(); };
+say(`Весна, ${SC.year}-й год острова. Ты — ${hero.name}, ${hero.age} лет, ${hero.job} из «${homeV.name}». ${G.office ? 'Сход поручил тебе общинную стройку мельницы: можешь брать общее зерно и созывать общие работы, но люди будут ворчать.' : 'Должности у тебя нет: всё, что получишь, — через договоры с дворами.'} До зимы ${DAYS} дней: поставь мельницу на троих.`);
+render();
+</script>
+</body>
+</html>
