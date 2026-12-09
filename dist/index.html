@@ -621,6 +621,15 @@ body.flat #cv:active{cursor:grabbing}
 .world-start #islandIdentity{font-size:12px;color:var(--brass-hi);width:100%;font-weight:500}
 .world-start a{color:var(--brass);font-size:12.5px;text-decoration:none;padding:4px 2px}
 .world-start a:hover{text-decoration:underline}
+.save-acts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.save-acts button{padding:6px 10px;font-size:12px}
+.save-slots{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.save-slot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border:1px solid var(--brass-line);border-radius:8px;background:var(--soft)}
+.save-slot-meta{min-width:0;display:flex;flex-direction:column;gap:2px}
+.save-slot-meta b{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.save-slot-meta small{font-size:11px;color:var(--muted)}
+.save-slot-acts{display:flex;gap:4px;flex-shrink:0}
+.save-slot-acts button{padding:3px 8px;font-size:11px}
 .world-setup,.howto{margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--soft);border:1px solid var(--brass-line)}
 .world-setup summary,.howto summary{cursor:pointer;font-size:13px;font-weight:500;color:var(--ink)}
 .world-setup form{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:10px}
@@ -1127,6 +1136,17 @@ body.exp .solo,body.atl .solo{display:none !important}
               <button class="main" type="submit">Начать с этими настройками</button>
             </form>
           </details>
+        </div>
+        <div>
+          <h2>Сохранения</h2>
+          <div class="save-acts">
+            <button type="button" id="saveBrowserBtn" class="main">Сохранить в браузере</button>
+            <button type="button" id="saveFileBtn">В файл</button>
+            <button type="button" id="loadFileBtn">Из файла</button>
+            <input type="file" id="loadFileInput" accept=".json,.isleborn.json,application/json" hidden>
+          </div>
+          <p class="note" id="saveStatus" role="status" aria-live="polite"></p>
+          <div class="save-slots" id="saveSlotsList"></div>
         </div>
         <div>
           <h2>Вводные</h2>
@@ -14559,17 +14579,17 @@ function watchedEvent(event, watch) {
   return gathering && (event.who?.includes(watch.person) || event.gs?.includes(watch.village));
 }
 
-function stepPlayback(world, days, watch, predicted, deadline = Infinity) {
+function stepPlayback(world, days, watch, committed, deadline = Infinity) {
   const opening = watch ? SIM.serialize(world) : null;
   const flashes = [];
   for (let day = 0; day < days; day++) {
     const tick = world.tick;
-    if (day === 0 && predicted) world = predicted;
+    if (day === 0 && committed) world = committed;
     else SIM.step(world);
     if (watch) {
       const event = timedDuringDay(world.events, tick).find(e => watchedEvent(e, watch));
       if (event) {
-        // A rare match needs one replay to stop at its day's opening snapshot.
+        // A rare match needs one replay to stop at its day's opening snapshot (keeping open-day drafts intact!).
         world = SIM.restore(opening);
         for (let passed = 0; passed < day; passed++) SIM.step(world);
         return { world, event, flashes };
@@ -14587,12 +14607,25 @@ function stepPlayback(world, days, watch, predicted, deadline = Infinity) {
 }
 
 function backgroundWorlds(read, display) {
-  let worker, pending, forecast, revision = 0;
+  let worker, pending, localPrepared = null, revision = 0, nextReqId = 1;
+  let forecastWaiters = [];
+  const cmdPending = new Map();
+
+  function flushForecast(val) {
+    const list = forecastWaiters;
+    forecastWaiters = [];
+    for (const fn of list) fn?.(val);
+  }
+  function clearCmds() {
+    for (const { resolve } of cmdPending.values()) resolve(null);
+    cmdPending.clear();
+  }
   function reset() {
     pending?.finish(false);
     pending = null;
-    forecast?.(null);
-    forecast = null;
+    flushForecast(null);
+    localPrepared = null;
+    clearCmds();
     revision++;
     if (worker) worker.postMessage({ revision, snapshots: read().map(SIM.serialize) });
   }
@@ -14601,9 +14634,18 @@ function backgroundWorlds(read, display) {
     worker = null;
     pending?.finish(false);
     pending = null;
-    forecast?.(null);
-    forecast = null;
+    flushForecast(null);
+    localPrepared = null;
+    clearCmds();
   }
+  function mirrorIntents(dayIntents, intentResults) {
+    const w = read()[0];
+    if (!w) return;
+    if (dayIntents && dayIntents.length) w.dayIntents = dayIntents;
+    else delete w.dayIntents;
+    if (intentResults) w.intentResults = intentResults;
+  }
+
   if (typeof Worker !== 'undefined') {
     const code = `
       let worlds, prepared;
@@ -14617,6 +14659,37 @@ function backgroundWorlds(read, display) {
           prepared = null;
           return;
         }
+        if (data.cmd) {
+          const w0 = worlds && worlds[0];
+          if (!w0) { postMessage({ revision: data.revision, reqId: data.reqId, view: null }); return; }
+          if (data.cmd === 'queueIntent') {
+            const view = SIM.queueDayIntent(w0, data.command);
+            postMessage({ revision: data.revision, reqId: data.reqId, view,
+              dayIntents: w0.dayIntents || null, intentResults: w0.intentResults || null });
+            return;
+          }
+          if (data.cmd === 'cancelIntent') {
+            const view = SIM.cancelDayIntent(w0, data.command);
+            postMessage({ revision: data.revision, reqId: data.reqId, view,
+              dayIntents: w0.dayIntents || null, intentResults: w0.intentResults || null });
+            return;
+          }
+          if (data.cmd === 'setHero') {
+            const hero = SIM.setHero(w0, data.heroId);
+            prepared = null;
+            postMessage({ revision: data.revision, reqId: data.reqId, hero });
+            return;
+          }
+          if (data.cmd === 'snapshot') {
+            const prevMin = w0.minute;
+            if (Number.isFinite(data.minute)) w0.minute = data.minute;
+            const snapshot = SIM.serialize(w0);
+            w0.minute = prevMin;
+            postMessage({ revision: data.revision, reqId: data.reqId, snapshot });
+            return;
+          }
+          return;
+        }
         worlds.forEach((world, i) => { world.params = data.params[i]; });
         if (data.forecast) {
           const { end, plans } = SIM.prepareDay(worlds[0]);
@@ -14628,13 +14701,16 @@ function backgroundWorlds(read, display) {
           return;
         }
         let days = data.days;
-        const predicted = prepared && prepared.params === JSON.stringify(worlds[0].params) && prepared.end;
+        // КМ1.2: Commit prepared forecast through SIM.commitPreparedDay so latest dayIntents & cancels apply atomically!
+        const committed = days > 0 && prepared && prepared.params === JSON.stringify(worlds[0].params)
+          ? SIM.commitPreparedDay(worlds[0], prepared.end)
+          : null;
         let playback;
         if (data.playback) {
-          playback = stepPlayback(worlds[0], days, data.playback.watch, predicted);
+          playback = stepPlayback(worlds[0], days, data.playback.watch, committed);
           worlds[0] = playback.world;
         } else {
-          if (days > 0 && predicted) { worlds[0] = predicted; days--; }
+          if (days > 0 && committed) { worlds[0] = committed; days--; }
           stepWorlds(worlds, days);
         }
         prepared = null;
@@ -14649,10 +14725,24 @@ function backgroundWorlds(read, display) {
       worker.onmessageerror = fallback;
       worker.onmessage = ({ data }) => {
         if (data.revision !== revision) return;
+        if (data.reqId) {
+          const slot = cmdPending.get(data.reqId);
+          if (!slot) return;
+          cmdPending.delete(data.reqId);
+          if (slot.kind === 'intent') {
+            mirrorIntents(data.dayIntents, data.intentResults);
+            slot.resolve(data.view);
+          } else if (slot.kind === 'hero') {
+            const w0 = read()[0];
+            if (w0 && typeof SIM.setHero === 'function') SIM.setHero(w0, slot.heroId);
+            slot.resolve(data.hero);
+          } else if (slot.kind === 'snapshot') {
+            slot.resolve(data.snapshot);
+          }
+          return;
+        }
         if (data.plans) {
-          const finish = forecast;
-          forecast = null;
-          finish?.({ plans: data.plans, kidKeys: data.kidKeys || [], events: data.events, flashes: data.flashes });
+          flushForecast({ plans: data.plans, kidKeys: data.kidKeys || [], events: data.events, flashes: data.flashes });
           return;
         }
         if (!pending) return;
@@ -14670,15 +14760,74 @@ function backgroundWorlds(read, display) {
     } catch (error) { fallback(); }
     finally { URL.revokeObjectURL(url); }
   }
+
   return {
     reset,
     get busy() { return !!pending; },
+    get hasWorker() { return !!worker; },
+    queueIntent(command) {
+      if (worker) {
+        return new Promise(resolve => {
+          const reqId = nextReqId++;
+          cmdPending.set(reqId, { kind: 'intent', resolve });
+          worker.postMessage({ revision, cmd: 'queueIntent', command, reqId });
+        });
+      }
+      const w0 = read()[0];
+      return Promise.resolve(w0 ? SIM.queueDayIntent(w0, command) : null);
+    },
+    cancelIntent(command) {
+      if (worker) {
+        return new Promise(resolve => {
+          const reqId = nextReqId++;
+          cmdPending.set(reqId, { kind: 'intent', resolve });
+          worker.postMessage({ revision, cmd: 'cancelIntent', command, reqId });
+        });
+      }
+      const w0 = read()[0];
+      return Promise.resolve(w0 ? SIM.cancelDayIntent(w0, command) : null);
+    },
+    setHero(heroId) {
+      if (worker) {
+        return new Promise(resolve => {
+          const reqId = nextReqId++;
+          cmdPending.set(reqId, { kind: 'hero', heroId, resolve });
+          worker.postMessage({ revision, cmd: 'setHero', heroId, reqId });
+        });
+      }
+      const w0 = read()[0];
+      localPrepared = null;
+      return Promise.resolve(w0 ? SIM.setHero(w0, heroId) : null);
+    },
+    snapshot(minute) {
+      if (worker) {
+        return new Promise(resolve => {
+          const reqId = nextReqId++;
+          cmdPending.set(reqId, { kind: 'snapshot', resolve });
+          worker.postMessage({ revision, cmd: 'snapshot', minute, reqId });
+        });
+      }
+      const w0 = read()[0];
+      if (!w0) return Promise.resolve(null);
+      const prevMin = w0.minute;
+      if (Number.isFinite(minute)) w0.minute = minute;
+      const snap = SIM.serialize(w0);
+      w0.minute = prevMin;
+      return Promise.resolve(snap);
+    },
+    viewIntent(id) {
+      const w0 = read()[0];
+      return w0 ? SIM.dayIntentView(w0, id) : null;
+    },
     forecast(finish) {
       if (worker) {
-        forecast = finish;
-        worker.postMessage({ revision, forecast: true, params: read().map(world => world.params) });
+        forecastWaiters.push(finish);
+        if (forecastWaiters.length === 1) {
+          worker.postMessage({ revision, forecast: true, params: read().map(world => world.params) });
+        }
       } else {
         const world = read()[0], { end, plans } = SIM.prepareDay(world);
+        localPrepared = { world, end, params: JSON.stringify(world.params) };
         const kidKeys = typeof SIM.kidPlanKeys === 'function' ? SIM.kidPlanKeys(end) : [];
         finish({ plans, kidKeys, events: timedDuringDay(end.events, world.tick), flashes: timedDuringDay(end.flashes, world.tick) });
       }
@@ -14688,12 +14837,19 @@ function backgroundWorlds(read, display) {
         pending = { finish };
         worker.postMessage({ revision, days, playback, params: read().map(world => world.params) });
       } else {
+        const worlds = read(), w0 = worlds[0];
+        const committed = localPrepared && localPrepared.world === w0 && localPrepared.params === JSON.stringify(w0.params)
+          ? SIM.commitPreparedDay(w0, localPrepared.end)
+          : null;
+        localPrepared = null;
         if (playback) {
-          const result = stepPlayback(read()[0], days, playback.watch, null, performance.now() + 8);
+          const result = stepPlayback(w0, days, playback.watch, committed, performance.now() + 8);
           display([result.world]);
           finish(true, result);
         } else {
-          stepWorlds(read(), days, performance.now() + 8);
+          let rem = days;
+          if (rem > 0 && committed) { worlds[0] = committed; display(worlds); rem--; }
+          stepWorlds(read(), rem, performance.now() + 8);
           finish(true);
         }
       }
@@ -14702,6 +14858,309 @@ function backgroundWorlds(read, display) {
 }
 
 const mainRunner = backgroundWorlds(() => [S], ([world]) => { S = world; });
+/* ---------- КМ1.2 / КМ1.4: Authoritative World & Campaign Saves (IndexedDB + File, zero localStorage) ---------- */
+const WORLD_STORE = (() => {
+  const DB_NAME = 'isleborn-saves';
+  const DB_VER = 1;
+  const STORE_NAME = 'slots';
+  const FORMAT = 'isleborn-save-v1';
+  let dbPromise = null;
+
+  function supported() {
+    return typeof indexedDB !== 'undefined';
+  }
+
+  function openDB() {
+    if (!supported()) return Promise.reject(new Error('IndexedDB недоступна в этом браузере'));
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, DB_VER);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => { dbPromise = null; reject(req.error || new Error('Не удалось открыть хранилище')); };
+    });
+    return dbPromise;
+  }
+
+  function txOp(mode, fn) {
+    return openDB().then(db => new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, mode);
+      const store = tx.objectStore(STORE_NAME);
+      let out;
+      try { out = fn(store); } catch (e) { reject(e); return; }
+      tx.oncomplete = () => resolve(out && out.result !== undefined ? out.result : out);
+      tx.onerror = () => reject(tx.error || new Error('Ошибка чтения или записи сохранения'));
+      tx.onabort = () => reject(tx.error || new Error('Сохранение прервано'));
+    }));
+  }
+
+  function metaOf(rec) {
+    return {
+      id: rec.id,
+      title: rec.title || '',
+      savedAt: rec.savedAt || 0,
+      seed: rec.seed || 0,
+      tick: rec.tick || 0,
+      year: rec.year || 0,
+      minute: rec.minute || 0,
+      mode: rec.mode || 'observer',
+      heroId: rec.heroId ?? null,
+      heroName: rec.heroName || '',
+      bytes: rec.bytes || (rec.w ? rec.w.length : 0)
+    };
+  }
+
+  async function buildRecord(slotId = 'slot-1', opts = {}) {
+    // Always read the confirmed state from the single authoritative executor (worker or fallback)!
+    const w = await mainRunner.snapshot(S ? S.minute : 0);
+    if (!w) throw new Error('Мир ещё не готов к сохранению');
+    const year = Math.floor((S.tick || 0) / 360);
+    const heroId = S.hero?.id ?? null;
+    const heroAgent = heroId != null && S._a ? S._a.get(heroId) : null;
+    const heroName = heroAgent ? heroAgent.name : '';
+    const dateStr = SIM.date ? SIM.date(S.tick, S.climate) : `Год ${year}`;
+    const defaultTitle = heroName
+      ? `${heroName} · ${dateStr}`
+      : `Остров #${S.seed} · ${dateStr}`;
+    return {
+      format: FORMAT,
+      id: slotId,
+      title: opts.title || defaultTitle,
+      savedAt: Date.now(),
+      seed: S.seed,
+      tick: S.tick,
+      year,
+      minute: S.minute || 0,
+      mode: opts.mode || (heroId != null ? 'campaign' : 'observer'),
+      viewMode: typeof viewMode !== 'undefined' ? viewMode : 'years',
+      director: !!($('director')?.checked ?? true),
+      heroId,
+      heroName,
+      bytes: w.length,
+      w,
+      fork: typeof forkSnap !== 'undefined' ? forkSnap : null,
+      forkLabel: typeof forkLabel !== 'undefined' ? forkLabel : ''
+    };
+  }
+
+  async function saveSlot(slotId = 'slot-1', opts = {}) {
+    const rec = await buildRecord(slotId, opts);
+    await txOp('readwrite', store => store.put(rec));
+    return metaOf(rec);
+  }
+
+  async function loadSlot(slotId = 'slot-1') {
+    const rec = await txOp('readonly', store => store.get(slotId));
+    return rec || null;
+  }
+
+  async function listSlots() {
+    if (!supported()) return [];
+    const all = await txOp('readonly', store => store.getAll());
+    return (all || []).map(metaOf).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+  }
+
+  async function deleteSlot(slotId) {
+    await txOp('readwrite', store => store.delete(slotId));
+  }
+
+  function exportFile(rec) {
+    const json = JSON.stringify(rec);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const slug = rec.heroName ? rec.heroName.toLowerCase().replace(/[^a-zа-яё0-9]+/gi, '-') : `island-${rec.seed || 0}`;
+    a.href = url;
+    a.download = `isleborn-${slug}-y${rec.year || 0}.isleborn.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return { filename: a.download, bytes: json.length };
+  }
+
+  function parseFileText(text) {
+    try {
+      const parsed = JSON.parse(text);
+      let rec;
+      if (parsed && typeof parsed.w === 'string') {
+        rec = parsed;
+      } else if (parsed && typeof parsed === 'object' && parsed.seed != null && Array.isArray(parsed.agents)) {
+        rec = {
+          format: FORMAT,
+          id: 'imported',
+          title: `Остров #${parsed.seed}`,
+          savedAt: Date.now(),
+          seed: parsed.seed,
+          tick: parsed.tick || 0,
+          year: Math.floor((parsed.tick || 0) / 360),
+          minute: parsed.minute || 0,
+          w: text,
+          bytes: text.length
+        };
+      } else {
+        return { ok: false, error: 'Файл не похож на сохранение Isleborn.' };
+      }
+      // Validate restore round-trip before mutating active world
+      const check = SIM.restore(rec.w);
+      if (!check || !check.ter || !Array.isArray(check.groups)) {
+        return { ok: false, error: 'Сохранение повреждено или от несовместимой версии.' };
+      }
+      return { ok: true, record: rec };
+    } catch (e) {
+      return { ok: false, error: 'Не удалось прочитать файл сохранения.' };
+    }
+  }
+
+  function restoreRecord(rec) {
+    if (!rec || typeof rec.w !== 'string') return { ok: false, error: 'Пустое сохранение.' };
+    let next;
+    try { next = SIM.restore(rec.w); }
+    catch (e) { return { ok: false, error: 'Не удалось загрузить сохранение: несовместимый формат.' }; }
+    playing = false;
+    clockCredit = 0;
+    S = next;
+    if (typeof viewMode !== 'undefined' && rec.viewMode && typeof MODE_DAY_MS !== 'undefined' && Object.hasOwn(MODE_DAY_MS, rec.viewMode)) {
+      viewMode = rec.viewMode;
+      const rad = document.querySelector(`input[name=sp][value="${viewMode}"]`);
+      if (rad) rad.checked = true;
+    }
+    if ($('director') && rec.director !== undefined) $('director').checked = !!rec.director;
+    if (typeof forkSnap !== 'undefined') {
+      forkSnap = rec.fork || null;
+      forkLabel = rec.forkLabel || '';
+      if ($('back')) {
+        $('back').disabled = !forkSnap;
+        $('back').textContent = forkSnap ? `Вернуться к ${forkLabel}` : 'Вернуться';
+      }
+    }
+    if (typeof introOpen !== 'undefined' && introOpen) {
+      introOpen = false;
+      if ($('focus')) $('focus').hidden = true;
+    }
+    resetView();
+    if (typeof syncPlay === 'function') syncPlay();
+    if (typeof V3 !== 'undefined' && V3.ready && typeof rebuildStatic === 'function') {
+      rebuildStatic(S, performance.now());
+    }
+    return { ok: true, seed: S.seed, tick: S.tick, minute: S.minute || 0 };
+  }
+
+  function fmtSize(bytes) {
+    if (!bytes) return '0 КБ';
+    return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(2)} МБ` : `${Math.max(1, Math.round(bytes / 1024))} КБ`;
+  }
+
+  async function refreshPanel() {
+    const listEl = $('saveSlotsList');
+    if (!listEl) return;
+    if (!supported()) {
+      listEl.innerHTML = '<p class="note">В этом браузере хранилище недоступно — пользуйтесь сохранением в файл.</p>';
+      return;
+    }
+    try {
+      const slots = await listSlots();
+      if (!slots.length) {
+        listEl.innerHTML = '<p class="note">В браузере пока нет сохранённых миров.</p>';
+        return;
+      }
+      listEl.innerHTML = slots.map(s => {
+        const dt = s.savedAt ? new Date(s.savedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
+        return `<div class="save-slot">
+          <div class="save-slot-meta"><b>${esc(s.title)}</b><small>${fmtSize(s.bytes)}${dt ? ` · ${dt}` : ''}</small></div>
+          <div class="save-slot-acts">
+            <button type="button" data-load-slot="${esc(s.id)}">Загрузить</button>
+            <button type="button" data-del-slot="${esc(s.id)}" title="Удалить">×</button>
+          </div>
+        </div>`;
+      }).join('');
+    } catch (e) {
+      listEl.innerHTML = '<p class="note">Не удалось прочитать сохранённые миры.</p>';
+    }
+  }
+
+  function setStatus(msg) {
+    const el = $('saveStatus');
+    if (el) el.textContent = msg || '';
+  }
+
+  function bindPanel() {
+    const saveBtn = $('saveBrowserBtn'), fileOutBtn = $('saveFileBtn');
+    const fileInBtn = $('loadFileBtn'), fileInput = $('loadFileInput'), listEl = $('saveSlotsList');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', async () => {
+        setStatus('Сохраняю…');
+        try {
+          const slotId = `slot-${S.seed}-${Date.now()}`;
+          const meta = await saveSlot(slotId);
+          setStatus(`Сохранено в браузере (${fmtSize(meta.bytes)}).`);
+          refreshPanel();
+        } catch (e) {
+          setStatus(e.message || 'Не удалось сохранить.');
+        }
+      });
+    }
+    if (fileOutBtn) {
+      fileOutBtn.addEventListener('click', async () => {
+        setStatus('Готовлю файл…');
+        try {
+          const rec = await buildRecord(`file-${S.seed}`);
+          const info = exportFile(rec);
+          setStatus(`Скачан файл (${fmtSize(info.bytes)}).`);
+        } catch (e) {
+          setStatus(e.message || 'Не удалось выгрузить файл.');
+        }
+      });
+    }
+    if (fileInBtn && fileInput) {
+      fileInBtn.addEventListener('click', () => { fileInput.value = ''; fileInput.click(); });
+      fileInput.addEventListener('change', async () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        setStatus('Загружаю файл…');
+        try {
+          const text = await file.text();
+          const parsed = parseFileText(text);
+          if (!parsed.ok) { setStatus(parsed.error); return; }
+          const res = restoreRecord(parsed.record);
+          setStatus(res.ok ? `Загружен мир #${res.seed} (${SIM.date(res.tick, S.climate)}).` : res.error);
+        } catch (e) {
+          setStatus('Не удалось прочитать выбранный файл.');
+        }
+      });
+    }
+    if (listEl) {
+      listEl.addEventListener('click', async e => {
+        const loadBtn = e.target.closest('[data-load-slot]');
+        if (loadBtn) {
+          setStatus('Загружаю…');
+          const rec = await loadSlot(loadBtn.dataset.loadSlot);
+          if (!rec) { setStatus('Сохранение не найдено.'); return; }
+          const res = restoreRecord(rec);
+          setStatus(res.ok ? `Загружен мир #${res.seed} (${SIM.date(res.tick, S.climate)}).` : res.error);
+          return;
+        }
+        const delBtn = e.target.closest('[data-del-slot]');
+        if (delBtn) {
+          await deleteSlot(delBtn.dataset.delSlot);
+          setStatus('Сохранение удалено.');
+          refreshPanel();
+        }
+      });
+      refreshPanel();
+    }
+  }
+
+  return {
+    FORMAT, supported, buildRecord, saveSlot, loadSlot, listSlots, deleteSlot,
+    exportFile, parseFileText, restoreRecord, refreshPanel, bindPanel
+  };
+})();
 /* ---------- Package 0: unified outline SVG icons for chronicle, focus, and cards ---------- */
 // One dictionary of 16x16 thin outline SVGs and one selector function eventIcon(e).
 // Matches UI_VISION.md (no emojis in chronicle; thin brass/semantic outline strokes).
@@ -29824,10 +30283,13 @@ function start(data) {
   if (restored && data?.fork) { forkSnap = data.fork; forkLabel = data.forkLabel || ''; $('back').disabled = false; $('back').textContent = `Вернуться к ${forkLabel}`; }
   window.claude?.hot?.snapshot?.(() => ({ w: SIM.serialize(S), fork: forkSnap, forkLabel, mode: viewMode, director: $('director').checked }));
   if (!restored) intro();
+  if (typeof WORLD_STORE !== 'undefined') WORLD_STORE.bindPanel();
   set3D(true);
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 window.__lab = () => S; window.__v3 = () => V3;
+window.__labRunner = () => mainRunner;
+window.__labStore = () => WORLD_STORE;
 window.__labSelect = id => { if (typeof selHouse !== 'undefined') selHouse = null; sel = id; follow = false; card(); updateChronicle(true); };
 window.__labSelectHouse = (gid, hid) => { if (typeof selectHouseCard === 'function') selectHouseCard(gid, hid); };
 window.__labView = () => ({ mode: effectiveMode, flashes: F.map(f => f.id), night: dailyNight });

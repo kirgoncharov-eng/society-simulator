@@ -21,17 +21,17 @@ function watchedEvent(event, watch) {
   return gathering && (event.who?.includes(watch.person) || event.gs?.includes(watch.village));
 }
 
-function stepPlayback(world, days, watch, predicted, deadline = Infinity) {
+function stepPlayback(world, days, watch, committed, deadline = Infinity) {
   const opening = watch ? SIM.serialize(world) : null;
   const flashes = [];
   for (let day = 0; day < days; day++) {
     const tick = world.tick;
-    if (day === 0 && predicted) world = predicted;
+    if (day === 0 && committed) world = committed;
     else SIM.step(world);
     if (watch) {
       const event = timedDuringDay(world.events, tick).find(e => watchedEvent(e, watch));
       if (event) {
-        // A rare match needs one replay to stop at its day's opening snapshot.
+        // A rare match needs one replay to stop at its day's opening snapshot (keeping open-day drafts intact!).
         world = SIM.restore(opening);
         for (let passed = 0; passed < day; passed++) SIM.step(world);
         return { world, event, flashes };
@@ -49,12 +49,25 @@ function stepPlayback(world, days, watch, predicted, deadline = Infinity) {
 }
 
 function backgroundWorlds(read, display) {
-  let worker, pending, forecast, revision = 0;
+  let worker, pending, localPrepared = null, revision = 0, nextReqId = 1;
+  let forecastWaiters = [];
+  const cmdPending = new Map();
+
+  function flushForecast(val) {
+    const list = forecastWaiters;
+    forecastWaiters = [];
+    for (const fn of list) fn?.(val);
+  }
+  function clearCmds() {
+    for (const { resolve } of cmdPending.values()) resolve(null);
+    cmdPending.clear();
+  }
   function reset() {
     pending?.finish(false);
     pending = null;
-    forecast?.(null);
-    forecast = null;
+    flushForecast(null);
+    localPrepared = null;
+    clearCmds();
     revision++;
     if (worker) worker.postMessage({ revision, snapshots: read().map(SIM.serialize) });
   }
@@ -63,9 +76,18 @@ function backgroundWorlds(read, display) {
     worker = null;
     pending?.finish(false);
     pending = null;
-    forecast?.(null);
-    forecast = null;
+    flushForecast(null);
+    localPrepared = null;
+    clearCmds();
   }
+  function mirrorIntents(dayIntents, intentResults) {
+    const w = read()[0];
+    if (!w) return;
+    if (dayIntents && dayIntents.length) w.dayIntents = dayIntents;
+    else delete w.dayIntents;
+    if (intentResults) w.intentResults = intentResults;
+  }
+
   if (typeof Worker !== 'undefined') {
     const code = `
       let worlds, prepared;
@@ -79,6 +101,37 @@ function backgroundWorlds(read, display) {
           prepared = null;
           return;
         }
+        if (data.cmd) {
+          const w0 = worlds && worlds[0];
+          if (!w0) { postMessage({ revision: data.revision, reqId: data.reqId, view: null }); return; }
+          if (data.cmd === 'queueIntent') {
+            const view = SIM.queueDayIntent(w0, data.command);
+            postMessage({ revision: data.revision, reqId: data.reqId, view,
+              dayIntents: w0.dayIntents || null, intentResults: w0.intentResults || null });
+            return;
+          }
+          if (data.cmd === 'cancelIntent') {
+            const view = SIM.cancelDayIntent(w0, data.command);
+            postMessage({ revision: data.revision, reqId: data.reqId, view,
+              dayIntents: w0.dayIntents || null, intentResults: w0.intentResults || null });
+            return;
+          }
+          if (data.cmd === 'setHero') {
+            const hero = SIM.setHero(w0, data.heroId);
+            prepared = null;
+            postMessage({ revision: data.revision, reqId: data.reqId, hero });
+            return;
+          }
+          if (data.cmd === 'snapshot') {
+            const prevMin = w0.minute;
+            if (Number.isFinite(data.minute)) w0.minute = data.minute;
+            const snapshot = SIM.serialize(w0);
+            w0.minute = prevMin;
+            postMessage({ revision: data.revision, reqId: data.reqId, snapshot });
+            return;
+          }
+          return;
+        }
         worlds.forEach((world, i) => { world.params = data.params[i]; });
         if (data.forecast) {
           const { end, plans } = SIM.prepareDay(worlds[0]);
@@ -90,13 +143,16 @@ function backgroundWorlds(read, display) {
           return;
         }
         let days = data.days;
-        const predicted = prepared && prepared.params === JSON.stringify(worlds[0].params) && prepared.end;
+        // КМ1.2: Commit prepared forecast through SIM.commitPreparedDay so latest dayIntents & cancels apply atomically!
+        const committed = days > 0 && prepared && prepared.params === JSON.stringify(worlds[0].params)
+          ? SIM.commitPreparedDay(worlds[0], prepared.end)
+          : null;
         let playback;
         if (data.playback) {
-          playback = stepPlayback(worlds[0], days, data.playback.watch, predicted);
+          playback = stepPlayback(worlds[0], days, data.playback.watch, committed);
           worlds[0] = playback.world;
         } else {
-          if (days > 0 && predicted) { worlds[0] = predicted; days--; }
+          if (days > 0 && committed) { worlds[0] = committed; days--; }
           stepWorlds(worlds, days);
         }
         prepared = null;
@@ -111,10 +167,24 @@ function backgroundWorlds(read, display) {
       worker.onmessageerror = fallback;
       worker.onmessage = ({ data }) => {
         if (data.revision !== revision) return;
+        if (data.reqId) {
+          const slot = cmdPending.get(data.reqId);
+          if (!slot) return;
+          cmdPending.delete(data.reqId);
+          if (slot.kind === 'intent') {
+            mirrorIntents(data.dayIntents, data.intentResults);
+            slot.resolve(data.view);
+          } else if (slot.kind === 'hero') {
+            const w0 = read()[0];
+            if (w0 && typeof SIM.setHero === 'function') SIM.setHero(w0, slot.heroId);
+            slot.resolve(data.hero);
+          } else if (slot.kind === 'snapshot') {
+            slot.resolve(data.snapshot);
+          }
+          return;
+        }
         if (data.plans) {
-          const finish = forecast;
-          forecast = null;
-          finish?.({ plans: data.plans, kidKeys: data.kidKeys || [], events: data.events, flashes: data.flashes });
+          flushForecast({ plans: data.plans, kidKeys: data.kidKeys || [], events: data.events, flashes: data.flashes });
           return;
         }
         if (!pending) return;
@@ -132,15 +202,74 @@ function backgroundWorlds(read, display) {
     } catch (error) { fallback(); }
     finally { URL.revokeObjectURL(url); }
   }
+
   return {
     reset,
     get busy() { return !!pending; },
+    get hasWorker() { return !!worker; },
+    queueIntent(command) {
+      if (worker) {
+        return new Promise(resolve => {
+          const reqId = nextReqId++;
+          cmdPending.set(reqId, { kind: 'intent', resolve });
+          worker.postMessage({ revision, cmd: 'queueIntent', command, reqId });
+        });
+      }
+      const w0 = read()[0];
+      return Promise.resolve(w0 ? SIM.queueDayIntent(w0, command) : null);
+    },
+    cancelIntent(command) {
+      if (worker) {
+        return new Promise(resolve => {
+          const reqId = nextReqId++;
+          cmdPending.set(reqId, { kind: 'intent', resolve });
+          worker.postMessage({ revision, cmd: 'cancelIntent', command, reqId });
+        });
+      }
+      const w0 = read()[0];
+      return Promise.resolve(w0 ? SIM.cancelDayIntent(w0, command) : null);
+    },
+    setHero(heroId) {
+      if (worker) {
+        return new Promise(resolve => {
+          const reqId = nextReqId++;
+          cmdPending.set(reqId, { kind: 'hero', heroId, resolve });
+          worker.postMessage({ revision, cmd: 'setHero', heroId, reqId });
+        });
+      }
+      const w0 = read()[0];
+      localPrepared = null;
+      return Promise.resolve(w0 ? SIM.setHero(w0, heroId) : null);
+    },
+    snapshot(minute) {
+      if (worker) {
+        return new Promise(resolve => {
+          const reqId = nextReqId++;
+          cmdPending.set(reqId, { kind: 'snapshot', resolve });
+          worker.postMessage({ revision, cmd: 'snapshot', minute, reqId });
+        });
+      }
+      const w0 = read()[0];
+      if (!w0) return Promise.resolve(null);
+      const prevMin = w0.minute;
+      if (Number.isFinite(minute)) w0.minute = minute;
+      const snap = SIM.serialize(w0);
+      w0.minute = prevMin;
+      return Promise.resolve(snap);
+    },
+    viewIntent(id) {
+      const w0 = read()[0];
+      return w0 ? SIM.dayIntentView(w0, id) : null;
+    },
     forecast(finish) {
       if (worker) {
-        forecast = finish;
-        worker.postMessage({ revision, forecast: true, params: read().map(world => world.params) });
+        forecastWaiters.push(finish);
+        if (forecastWaiters.length === 1) {
+          worker.postMessage({ revision, forecast: true, params: read().map(world => world.params) });
+        }
       } else {
         const world = read()[0], { end, plans } = SIM.prepareDay(world);
+        localPrepared = { world, end, params: JSON.stringify(world.params) };
         const kidKeys = typeof SIM.kidPlanKeys === 'function' ? SIM.kidPlanKeys(end) : [];
         finish({ plans, kidKeys, events: timedDuringDay(end.events, world.tick), flashes: timedDuringDay(end.flashes, world.tick) });
       }
@@ -150,12 +279,19 @@ function backgroundWorlds(read, display) {
         pending = { finish };
         worker.postMessage({ revision, days, playback, params: read().map(world => world.params) });
       } else {
+        const worlds = read(), w0 = worlds[0];
+        const committed = localPrepared && localPrepared.world === w0 && localPrepared.params === JSON.stringify(w0.params)
+          ? SIM.commitPreparedDay(w0, localPrepared.end)
+          : null;
+        localPrepared = null;
         if (playback) {
-          const result = stepPlayback(read()[0], days, playback.watch, null, performance.now() + 8);
+          const result = stepPlayback(w0, days, playback.watch, committed, performance.now() + 8);
           display([result.world]);
           finish(true, result);
         } else {
-          stepWorlds(read(), days, performance.now() + 8);
+          let rem = days;
+          if (rem > 0 && committed) { worlds[0] = committed; display(worlds); rem--; }
+          stepWorlds(read(), rem, performance.now() + 8);
           finish(true);
         }
       }
