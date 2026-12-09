@@ -101,6 +101,7 @@ function archiveGC(S) {
   for (const l of S.legends || []) { refs(l.bio); goalRefs(l.goals); }
   for (const id in S.shades || {}) refs(S.shades[id].bio); // the chronicle of the dead, while someone still names them
   for (const id of S.secrets || []) keep.add(id);
+  for (const d of S.deals || []) { if (d.ev) keep.add(d.ev); if (d.builtEv) keep.add(d.builtEv); if (d.endEv) keep.add(d.endEv); } // КМ1.1
   // First production is part of the world's history, even if its village disappears.
   for (const id of Object.values(S.craftFirst || {})) if (id) keep.add(id);
   for (const g of S.groups) {

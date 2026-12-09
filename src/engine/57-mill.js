@@ -67,6 +67,7 @@ function millFinish(S, g, st) {
     const ev = log(S, 'tech', `${first ? 'Первая водяная мельница в мире' : 'Водяная мельница'}: «${g.name}» ставит ${MILL_OWNER_ACC[t]} мельницу на реке`, st.x, st.y, g.hue, { first, why: sent([`зерна с ${g.fields.length} полей больше, чем успевают смолоть ручными жерновами`, ow ? `${ow.name} ${fem(ow, 'платит', 'платит')} за жернова и колесо и будет брать долю муки — ${Math.round(MILL_TOLL[t] * 100)} %` : `мельница общая: доля мельника идёт на её починку`, 'женщины больше не мелют дома часами']), who: ow ? [ow.id] : [], gs: [g.id] }).id;
     b.ev = ev;
     if (ow) bio(S, ow, 'build', `Ставит на реке мельницу и становится ${fem(ow, 'мельником', 'мельничихой')}`, ev);
+    if (g.millDeal) dealsMillBuilt(S, g, b, ev); // КМ1.1
     // a lord's mill: grinding at home is forbidden
     // (the ruler who ordered it may have died while it was built: then it is no lord's mill any more)
     if (t === 'chief' && !ow) { b.owner = { type: 'community', id: g.id }; }
