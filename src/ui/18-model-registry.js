@@ -763,23 +763,23 @@ function addSlopeFence3D(kit, a, b0, P, railH = 0.96, skipKey = null) {
     else _fenceVz.normalize();
     _fenceVy.crossVectors(_fenceVz, _fenceVx).normalize();
 
-    // Two airy rustic timber rails (open pastoral fence, NOT a solid dark wall!) + slender posts
-    const lenScale = hyp + 0.16;
-    for (const hFrac of [0.38, 0.80]) {
+    // Three rustic woven-wattle / split-rail timber bars + sturdy weathered posts (matches Style V concept-v2!)
+    const lenScale = hyp + 0.18;
+    for (const hFrac of [0.27, 0.56, 0.85]) {
       const e = _fenceM4.elements;
       e[0] = _fenceVx.x * lenScale; e[1] = _fenceVx.y * lenScale; e[2] = _fenceVx.z * lenScale; e[3] = 0;
-      e[4] = _fenceVy.x * 0.16;     e[5] = _fenceVy.y * 0.16;     e[6] = _fenceVy.z * 0.16;     e[7] = 0;
-      e[8] = _fenceVz.x * 0.14;     e[9] = _fenceVz.y * 0.14;     e[10] = _fenceVz.z * 0.14;    e[11] = 0;
+      e[4] = _fenceVy.x * 0.17;     e[5] = _fenceVy.y * 0.17;     e[6] = _fenceVy.z * 0.17;     e[7] = 0;
+      e[8] = _fenceVz.x * 0.16;     e[9] = _fenceVz.y * 0.16;     e[10] = _fenceVz.z * 0.16;    e[11] = 0;
       e[12] = mx; e[13] = my + railH * hFrac; e[14] = mz; e[15] = 1;
       kit.pools.woodBox.addMat(_fenceM4, P.fence);
     }
-    kit.pools.woodCyl.add(ax, yA + railH * 0.48, az, 0.22, railH + 0.38, 0.22, 0, P.palisade);
+    kit.pools.woodCyl.add(ax, yA + railH * 0.52, az, 0.27, railH + 0.44, 0.27, 0, P.palisade);
     placedEnd = true;
   }
   if (placedEnd) {
     const yEnd = gh(b0.x, b0.y);
     if (yEnd >= waterFloor && (!checkOther || !isPointInsideOtherBuilding3D(b0.x, b0.y, skipKey, 0.15))) {
-      kit.pools.woodCyl.add(b0.x, yEnd + railH * 0.48, b0.y, 0.22, railH + 0.38, 0.22, 0, P.palisade);
+      kit.pools.woodCyl.add(b0.x, yEnd + railH * 0.52, b0.y, 0.27, railH + 0.44, 0.27, 0, P.palisade);
     }
   }
 }
@@ -799,21 +799,27 @@ function renderYard3D(kit, hh, P, g = null) {
   if (lay.fence && lay.fence.length === 4) {
     const skipKey = g ? `h:${g.id}:${hh.id}` : null;
     const [p0, p1, p2, p3] = lay.fence, gate = lay.gate;
-    addSlopeFence3D(kit, p1, p2, P, 0.96, skipKey);
-    addSlopeFence3D(kit, p2, p3, P, 0.96, skipKey);
-    addSlopeFence3D(kit, p3, p0, P, 0.96, skipKey);
+    addSlopeFence3D(kit, p1, p2, P, 1.05, skipKey);
+    addSlopeFence3D(kit, p2, p3, P, 1.05, skipKey);
+    addSlopeFence3D(kit, p3, p0, P, 1.05, skipKey);
     if (gate) {
       const dx = p1.x - p0.x, dy = p1.y - p0.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, gap = Math.min(2.4, l * 0.26);
       const gL = { x: gate.x - ux * gap, y: gate.y - uy * gap }, gR = { x: gate.x + ux * gap, y: gate.y + uy * gap };
-      addSlopeFence3D(kit, p0, gL, P, 0.96, skipKey);
-      addSlopeFence3D(kit, gR, p1, P, 0.96, skipKey);
-      for (const gp of [gL, gR]) {
-        const yG = gh(gp.x, gp.y);
-        if (yG >= (typeof WATER_Y === 'number' ? WATER_Y : -3.6) + 0.45) {
-          kit.pools.woodCyl.add(gp.x, yG + 0.65, gp.y, 0.34, 1.65, 0.34, 0, P.palisade);
-        }
+      addSlopeFence3D(kit, p0, gL, P, 1.05, skipKey);
+      addSlopeFence3D(kit, gR, p1, P, 1.05, skipKey);
+      const waterFloor = (typeof WATER_Y === 'number' ? WATER_Y : -3.6) + 0.45;
+      const yL = gh(gL.x, gL.y), yR = gh(gR.x, gR.y);
+      const okL = yL >= waterFloor && (!skipKey || !isPointInsideOtherBuilding3D(gL.x, gL.y, skipKey, 0.2));
+      const okR = yR >= waterFloor && (!skipKey || !isPointInsideOtherBuilding3D(gR.x, gR.y, skipKey, 0.2));
+      if (okL) kit.pools.woodCyl.add(gL.x, yL + 1.12, gL.y, 0.36, 2.30, 0.36, 0, P.palisade);
+      if (okR) kit.pools.woodCyl.add(gR.x, yR + 1.12, gR.y, 0.36, 2.30, 0.36, 0, P.palisade);
+      // Classic early-medieval post-and-lintel timber yard gate crossbar (ворота — like Ваш двор in 01-explore-clean.jpg!)
+      if (okL && okR && gap >= 0.7 && Math.abs(yL - yR) < 1.2) {
+        const mx = (gL.x + gR.x) * 0.5, mz = (gL.y + gR.y) * 0.5, my = Math.max(yL, yR) + 2.18;
+        const gYaw = -Math.atan2(uy, ux);
+        kit.pools.woodBox.add(mx, my, mz, gap * 2 + 0.75, 0.26, 0.30, gYaw, P.darkTimber);
       }
-    } else addSlopeFence3D(kit, p0, p1, P, 0.96, skipKey);
+    } else addSlopeFence3D(kit, p0, p1, P, 1.05, skipKey);
   }
 }
 

@@ -45,6 +45,9 @@
   const toggleClean = () => document.body.classList.toggle('clean-hud');
   $('cleanBtn')?.addEventListener('click', toggleClean);
   $('exitClean')?.addEventListener('click', toggleClean);
+  $('painterly3d')?.addEventListener('change', e => {
+    if (typeof setPainterly3D === 'function') setPainterly3D(e.target.checked);
+  });
 
   // Compact camera options menu («режиссёр», «стоп-кадры», «бабочка» moved into popover without removing)
   const camOptsBtn = $('camOptsBtn'), camOptsMenu = $('camOptsMenu');
@@ -94,6 +97,9 @@
     if (e.code === 'Space') { e.preventDefault(); $('play')?.click(); }
     else if (e.key >= '1' && e.key <= '5' && !e.metaKey && !e.ctrlKey && !e.altKey) setLens(LENS_KEYS[+e.key - 1]);
     else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') toggleClean();
+    else if ((e.key === 'p' || e.key === 'P' || e.key === 'з' || e.key === 'З') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (typeof setPainterly3D === 'function') setPainterly3D(!V3.painterly);
+    }
     else if (e.key === 'Escape') {
       if (typeof villageOrbit !== 'undefined' && villageOrbit && typeof stopVillageOrbit === 'function') stopVillageOrbit();
       else if (document.body.classList.contains('clean-hud')) toggleClean();
