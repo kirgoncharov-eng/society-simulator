@@ -20,13 +20,14 @@ function prepareDay(S) {
   const end = restore(serialize(S)), plans = new Map();
   step(end, plans);
   dayLife(end, plans); // Ж3: errands, meals, visits, evenings and children of the watched day (55-day-life.js)
+  preparedDayEnds.set(S, { end, params: JSON.stringify(S.params) });
   return { end, plans };
 }
 
 function advanceMinutes(S, elapsed) {
   if (!Number.isSafeInteger(elapsed) || elapsed < 0) throw new RangeError('Expected nonnegative whole minutes');
   const total = S.minute + elapsed;
-  for (let days = Math.floor(total / DAY_MINUTES); days > 0; days--) step(S);
+  for (let days = Math.floor(total / DAY_MINUTES); days > 0; days--) advanceDay(S);
   S.minute = total % DAY_MINUTES;
 }
 

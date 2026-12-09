@@ -7095,13 +7095,14 @@ function prepareDay(S) {
   const end = restore(serialize(S)), plans = new Map();
   step(end, plans);
   dayLife(end, plans); // Ж3: errands, meals, visits, evenings and children of the watched day (55-day-life.js)
+  preparedDayEnds.set(S, { end, params: JSON.stringify(S.params) });
   return { end, plans };
 }
 
 function advanceMinutes(S, elapsed) {
   if (!Number.isSafeInteger(elapsed) || elapsed < 0) throw new RangeError('Expected nonnegative whole minutes');
   const total = S.minute + elapsed;
-  for (let days = Math.floor(total / DAY_MINUTES); days > 0; days--) step(S);
+  for (let days = Math.floor(total / DAY_MINUTES); days > 0; days--) advanceDay(S);
   S.minute = total % DAY_MINUTES;
 }
 
@@ -11771,6 +11772,75 @@ function householdView(S, id) {
   const court = g ? { by: g.gov === 'assembly' ? 'assembly' : 'leader', leader: L ? L.name : null, nid: L ? L.id : null, customs, elders: g.members.filter(id => { const m = S._a.get(id); return m && m.age > 55; }).length } : null;
   return { name: a.name, village: g ? g.name : null, people: people.map(p => ({ id: p.id, name: p.name, age: Math.floor(p.age), sex: p.sex })), house, work, owned, fields: g ? g.fields.length : 0, land: g ? g.land || 'common' : null, take, owes, owed, obliged: obliged.slice(0, 4), court };
 }
+/* ---------- КМ1.2: player intentions at the day boundary ---------- */
+const preparedDayEnds = new WeakMap();
+
+function savedIntent(S, id) {
+  const results = S.intentResults;
+  return results && Object.hasOwn(results, id) ? results[id] : null;
+}
+
+function dayIntentView(S, id) {
+  const result = savedIntent(S, id);
+  if (result) return { ...result, result: { ...result.result } };
+  const draft = S.dayIntents?.find(intent => intent.id === id);
+  return draft ? { ...draft, ...(draft.offer && { offer: { ...draft.offer } }) } : null;
+}
+
+function stageDayIntent(S, command, cancelled) {
+  const { id, day, revision } = command ?? {};
+  if (typeof id !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,79}$/.test(id)) return null;
+  if (savedIntent(S, id)) return dayIntentView(S, id);
+  if (day !== S.tick || !Number.isSafeInteger(revision) || revision < 1) return null;
+  const index = S.dayIntents?.findIndex(intent => intent.id === id) ?? -1;
+  if (index >= 0 && S.dayIntents[index].revision >= revision) return dayIntentView(S, id);
+
+  const draft = { id, day, revision, status: cancelled ? 'cancelled' : 'draft' };
+  if (!cancelled) {
+    if (command.kind !== 'mill' || !command.offer) return null;
+    const { from, to, grain = 0, days = 0, rent, years, until } = command.offer;
+    if (![from, to].every(value => Number.isSafeInteger(value) && value > 0) ||
+        ![grain, days, rent, years].every(Number.isFinite) ||
+        (until !== undefined && !Number.isSafeInteger(until))) return null;
+    draft.offer = { kind: 'mill', from, to, grain, days, rent, years, ...(until !== undefined && { until }) };
+  }
+  if (index >= 0) S.dayIntents[index] = draft;
+  else (S.dayIntents ||= []).push(draft);
+  return dayIntentView(S, id);
+}
+
+function queueDayIntent(S, command) { return stageDayIntent(S, command, false); }
+function cancelDayIntent(S, command) { return stageDayIntent(S, command, true); }
+
+function applyDayIntents(S) {
+  const drafts = S.dayIntents.slice().sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  for (const { id, day, revision, status, offer } of drafts) {
+    if (status !== 'draft' || day !== S.tick - 1 || savedIntent(S, id)) continue;
+    const result = propose(S, offer);
+    (S.intentResults ||= Object.create(null))[id] = {
+      id, day, revision, status: result.ok ? 'submitted' : 'rejected', result
+    };
+  }
+  delete S.dayIntents;
+}
+
+function advanceDay(S, plans) {
+  step(S, plans);
+  if (S.dayIntents) applyDayIntents(S);
+}
+
+function commitPreparedDay(S, end) {
+  const prepared = preparedDayEnds.get(S);
+  if (!prepared || prepared.end !== end || end.tick !== S.tick + 1 ||
+      prepared.params !== JSON.stringify(S.params)) return null;
+  preparedDayEnds.delete(S);
+  // A draft may have arrived or changed since the copy was made in prepareDay.
+  if (S.dayIntents) {
+    end.dayIntents = S.dayIntents;
+    applyDayIntents(end);
+  } else if (end.dayIntents) delete end.dayIntents;
+  return end;
+}
 /* ---------- lineages: a line from a founder, its head, and how lines take sides (П1, see docs/POLITICS.md) ---------- */
 // a.lin: the lineage, the id of its founder (whoever landed or came from outside); children take the father's line,
 // or the mother's when the father is unknown. S.lins[id] = { n: founder's name, t: tick }.
@@ -13144,7 +13214,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, dryApproaches, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, setHero, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, dryApproaches, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, setHero, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
