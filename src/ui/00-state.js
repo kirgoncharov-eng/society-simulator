@@ -128,6 +128,7 @@ function world(seed, setup, params = S?.params) {
 }
 function resetView() {
   mainRunner.reset();
+  if (typeof resetChoiceUi === 'function') resetChoiceUi();
   D = new Map(); F = []; sel = followVillage = null; follow = false; closeFocus(true);
   if (typeof hideWayTip === 'function') hideWayTip(true);
   resetPlayback();
