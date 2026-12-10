@@ -116,7 +116,7 @@ function memFamine(S, g, hungry, n, ev) { remember(S, g, { ev: ev.id, kind: 'woe
 function memFounding(S, g, L, ev, how) {
   if (!g || !L) return;
   // К2: a daughter village carries its mother's legends
-  if (how === 'colony' || how === 'schism') { const mother = ev.gs && S._g.get(ev.gs.find(id => id !== g.id)); inheritMyths(S, mother, g); inheritCulture(S, mother, g, how, ev); }
+  if (how === 'colony' || how === 'schism') { const mother = ev.gs && S._g.get(ev.gs.find(id => id !== g.id)); inheritMyths(S, mother, g); inheritSayings(S, mother, g); inheritCulture(S, mother, g, how, ev); }
   const at = g.home || { x: g.cx, y: g.cy };
   const place = g.home ? namePlace(S, { name: `Камень ${nameCase(L, 'genitive')}`, kind: 'origin', x: at.x - 14, y: at.y + 10, ev: ev.id, g: g.id, mon: 'stone' }) : null;
   remember(S, g, { ev: ev.id, kind: 'origin', tone: 'pride', w: 1, what: `основание деревни ${L.name}`, place: place && place.id, mon: place && 'stone', hero: L.id, lin: L.lin, how: how || (S.tick < 360 * 8 ? 'landing' : 'found'), from: ev.gs && ev.gs.length > 1 ? (S._g.get(ev.gs.find(id => id !== g.id)) || {}).name : undefined });

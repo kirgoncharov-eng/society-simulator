@@ -6,6 +6,7 @@
 //    and the line of tension when two or three homelands land.
 // 3. ЛМ2: the ages come in order, each with its signs, never sooner than the gap after the previous one; they survive
 //    serialize/restore.
+// ЛМ4–ЛМ7: see the comments at each part below.
 // 4. ЛМ3: an epitaph is made of the life's own lines; no forbidden words (AGENTS.md rule 8).
 // Usage: node tools/lore-check.mjs [--old path/to/old/sim.cjs] [years=40]
 import assert from 'node:assert/strict';
@@ -53,6 +54,20 @@ for (const seed of SEEDS) {
     assert.ok(p.old === 'ford' ? S.ford[P.c] : !'sw'.includes(S.ter[P.c]), `seed ${seed}: ${p.name} in the water`);
     for (const t of p.tales) assert.ok(Object.values(SIM.OLD_TALE).includes(t.tale), `seed ${seed}: a tale without a version`);
     if (p.sacred && P.hero === 'Прежних') assert.ok(S.groups.some(g => g.oldTales && g.oldTales[p.id] && g.oldTales[p.id].v === 'oath'), `seed ${seed}: ${p.name} holy without an oath tale`);
+  }
+  // ЛМ5: the three shores have a state each; a later boat's reason is its shore's news; ships bring news to a village
+  const C = SIM.circleView(S);
+  assert.equal(C.length, 3, `seed ${seed}: three shores`);
+  for (const c of C) assert.ok(c.word && c.news, `seed ${seed}: shore ${c.name} without a state`);
+  const ships = S.events.filter(e => /пристаёт заморский корабль\. (Кормчий|Кормчий удивился)/.test(e.text));
+  for (const e of ships) assert.ok(e.gs && e.gs.length === 1, `seed ${seed}: a news ship lands nowhere`);
+  // ЛМ6: every reading of a sign in the chronicle leads to its sign
+  const omenIds = new Set((S.omens || []).map(o => o.ev));
+  for (const e of S.events.filter(e => /видит в беде кару|беду предрекали|вот и пришла беда/.test(e.text))) assert.ok(e.causes && e.causes.some(c => omenIds.has(c)), `seed ${seed}: «${e.text}» without its sign`);
+  // ЛМ7: every saying is one of the catalogue and was taught by something (a memory, a deal, a ruin), or came from a mother
+  for (const g of S.groups) for (const x of g.sayings || []) {
+    assert.ok(SIM.SAYINGS[x.k], `seed ${seed}: unknown saying ${x.k}`);
+    assert.ok(x.from || x.sev, `seed ${seed}: «${g.name}» says «${SIM.SAYINGS[x.k].text}» with no cause`);
   }
   // ЛМ3
   const people = S.agents.filter(a => a.age >= 30).slice(0, 20).concat((S.legends || []).slice(-10));
