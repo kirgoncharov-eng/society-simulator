@@ -87,16 +87,19 @@ function waysYear(S) {
 function waysMonth(S) {
   if (!S.ways || !S.ways.length) return;
   const W = wayStats(S);
-  const outlaws = S.agents.filter(a => !a.group && a.age >= 18 && a.age < 55 && a.sex === 'm' && (a.exiledFrom || (a.exiled && Object.keys(a.exiled).length)) && (a.coop === undefined || a.coop < 0.45));
+  // КМ3: a guide does not rob; one who has chosen the road himself (the hero's order) robs whatever his temper
+  const outlaws = S.agents.filter(a => !a.group && !a.guide && a.age >= 18 && a.age < 55 && (a.robWill !== undefined || (a.sex === 'm' && (a.exiledFrom || (a.exiled && Object.keys(a.exiled).length)) && (a.coop === undefined || a.coop < 0.45) && !(S.hero && S.hero.id === a.id && S.hero.honest))));
   if (!outlaws.length) return;
   for (const w of S.ways) {
     // a chapel by the way (Б7): robbers keep off it
     if (w.kind === 'tribute' || rnd(S) > (w.chapel ? 0.04 : 0.08)) continue;
+    if (w.guided && S.tick - w.guided < 60 && rnd(S) < 0.6) continue; // КМ3: a guide walks this way and knows the bad places
     const r = outlaws.find(a => wayNear(w, a.x, a.y, 120)); if (!r) continue;
     const A = S._g.get(w.a); if (!A || !A.home) continue;
     const v = A.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16 && m.wealth > 3).sort((p, q) => q.wealth - p.wealth)[0]; if (!v) continue;
     const take = Math.min(v.wealth * 0.3, 4); v.wealth -= take; r.wealth = (r.wealth || 0) + take; w.robbers++; W.robbed++;
     if (!r.robber) { r.robber = S.tick; W.robbers++; }
+    r.robs = (r.robs || 0) + 1; (r.robbedFrom || (r.robbedFrom = {}))[A.id] = ((r.robbedFrom[A.id] || 0) + take);
     const pts = wayPts(w), at = pts[Math.floor(pts.length / 2)];
     const ev = note(S, 'theft', `На дороге «${w.name}» ${r.name} грабит ${nameCase(v, 'accusative')} из «${A.name}»`, at.x, at.y, A.hue, { why: sent([w.kind === 'pilgrim' ? 'паломники шли без охраны' : 'торговый путь идёт через безлюдные места', `${r.name} живёт один, ${fem(r, 'изгнан', 'изгнана')} из своей деревни`, `отнято ${qty(take, 'food')}`]), who: [r.id, v.id], gs: [A.id] }).id;
     bio(S, v, 'theft', `На дороге «${w.name}» ${fem(v, 'его', 'её')} грабит ${r.name}`, ev); bio(S, r, 'theft', `Грабит на дороге ${nameCase(v, 'accusative')}`, ev);
@@ -107,11 +110,42 @@ function waysMonth(S) {
     if (rnd(S) < 0.25 + 0.1 * w.robbers) {
       W.caught++; const L = S._a.get(A.leader);
       const kev = log(S, 'law', `Люди «${A.name}» ловят разбойника ${nameCase(r, 'accusative')} на дороге «${w.name}»`, at.x, at.y, A.hue, { why: sent([`${r.name} ${fem(r, 'грабил', 'грабила')} путников`, L ? `${L.name} ${fem(L, 'велел', 'велела')} ловить` : '']), who: [r.id].concat(L ? [L.id] : []), gs: [A.id], causes: [ev] }).id;
-      bio(S, r, 'law', 'Пойман за разбой на дороге и казнён', kev); w.robbers = 0; w.name = wayName(S, w);
-      removeAgent(S, r, 'killed');
-      outlaws.splice(outlaws.indexOf(r), 1); if (!outlaws.length) return;
+      w.robbers = 0; w.name = wayName(S, w);
+      // КМ3: the chase does not always end on the gallows
+      if (robberFate(S, r, A, L, at, kev) === 'hanged') { outlaws.splice(outlaws.indexOf(r), 1); if (!outlaws.length) return; }
     }
   }
+}
+// КМ3: what becomes of a caught robber. He may slip away into the forest; the village may take the вира from what he has
+// robbed, beat him and drive him off; a robber taken again, or caught by a hard head, is hanged as before.
+function robberFate(S, r, A, L, at, kev) {
+  const St = ownStats(S), hard = L && (L.ambition > 0.65 || (L.norm || 0.5) < 0.3);
+  const forest = nearTer(S, cellAt(r.x, r.y), ['f'], 3);
+  if (rnd(S) < (forest ? 0.35 : 0.15)) {
+    St.escaped++; r.hunted = A.id; r.x += forest ? 0 : 20;
+    const ev = log(S, 'law', `${r.name} уходит от погони ${forest ? 'в лес' : 'в холмы'}`, at.x, at.y, A.hue, { who: [r.id], gs: [A.id], causes: [kev], why: forest ? 'в чаще его не найти' : 'бежал быстрее' });
+    bio(S, r, 'law', `Уходит от погони людей «${A.name}»`, ev.id);
+    return 'escaped';
+  }
+  if (hard || (r.robs || 0) >= 3 || r.caught) {
+    St.hanged++;
+    bio(S, r, 'law', 'Пойман за разбой на дороге и казнён', kev);
+    removeAgent(S, r, 'killed');
+    return 'hanged';
+  }
+  r.caught = S.tick;
+  const owe = (r.robbedFrom && r.robbedFrom[A.id]) || 2;
+  if (r.wealth >= owe) {
+    St.vira++; r.wealth -= owe; A.treasury += owe; if (r.robbedFrom) delete r.robbedFrom[A.id];
+    const ev = log(S, 'case', `С разбойника ${nameCase(r, 'genitive')} берут виру — всё отнятое — и отпускают с позором`, at.x, at.y, A.hue, { who: [r.id].concat(L ? [L.id] : []), gs: [A.id], causes: [kev], why: sent([L ? `${L.name} не хочет крови` : 'сход не хочет крови', `отдано ${qty(owe, 'food')}`, 'попадётся ещё раз — висеть']) });
+    bio(S, r, 'law', `Пойман: платит виру и ${fem(r, 'отпущен', 'отпущена')}`, ev.id);
+  } else {
+    St.beaten++; r.energy = Math.max(0.1, r.energy - 0.3);
+    const ev = log(S, 'case', `Разбойника ${nameCase(r, 'accusative')} бьют батогами и гонят прочь от «${A.name}»`, at.x, at.y, A.hue, { who: [r.id].concat(L ? [L.id] : []), gs: [A.id], causes: [kev], why: sent(['платить виру ему нечем', L ? `${L.name} не хочет крови` : 'сход не хочет крови', 'попадётся ещё раз — висеть']) });
+    bio(S, r, 'law', `Пойман, бит батогами и ${fem(r, 'прогнан', 'прогнана')}`, ev.id);
+  }
+  (r.exiled = r.exiled || {})[A.id] = S.tick;
+  return 'freed';
 }
 // for the observer and the map
 function wayView(S) {

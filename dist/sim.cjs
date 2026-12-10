@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm78', date: '2026-12-10', note: 'ряд: жители сами рядятся о поле, береге и постое, ряд можно нарушить, обиженный идёт на суд' };
+const MODEL = { v: 'm80', date: '2026-12-10', note: 'род и наследник: мужчина тоже сватается, сироту берёт родня или названный опекун; своё дело: Запертый родник, проводник, жизнь разбойника' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -686,6 +686,7 @@ function newWorld(seed, params, setup) {
   const water = S.river ? 'есть река и родники' : 'пресная вода из родников';
   log(S, 'genesis', `${ISLANDS[S.islandType]}. Дикие угодья: ${S.nodes.filter(n => n.kind !== 'fish').length}, рыбные места: ${S.nodes.filter(n => n.kind === 'fish').length}. На острове ${water}.`);
   oldTraces(S); // ЛМ4: the Shadow of the Former
+  sealedInit(S); // КМ3: «Запертый родник» under the Former's stones
   // the first boats land on the island; more arrive over the first decades
   S.boats = []; S.waves = [];
   // С2: the first boats, each with its homeland and its story (setup chooses them, or chance does)
@@ -5804,7 +5805,7 @@ function waterSrc(S, g) {
     const d = dist(o, well);
     if (d < bd) { bd = d; best = { x: well.x, y: well.y, kind: 'well', id: well.id }; }
   }
-  for (const sp of S.springs || []) { if (sp.dry) continue; const d = Math.hypot(sp.x - o.x, sp.y - o.y); if (d < bd && reach(S, o.x, o.y, sp.x, sp.y)) { bd = d; best = { x: sp.x, y: sp.y, kind: 'spring', id: sp.id }; } }
+  for (const sp of S.springs || []) { if (sp.dry || !springOpen(sp, g)) continue; const d = Math.hypot(sp.x - o.x, sp.y - o.y); if (d < bd && reach(S, o.x, o.y, sp.x, sp.y)) { bd = d; best = { x: sp.x, y: sp.y, kind: 'spring', id: sp.id }; } }
   const r = S.river; if (r) { const k = clamp(Math.round((o.y + 20) / 20), 0, r.length - 1), rx = r[k][0], bx = rx + (o.x < rx ? -22 : 22), d = Math.abs(o.x - bx); if (d < bd && reach(S, o.x, o.y, bx, o.y)) { bd = d; best = { x: bx, y: o.y, kind: 'river' }; } }
   if (best) best.d = bd;
   return best;
@@ -6109,7 +6110,7 @@ function families(S) {
       if (m.spouse || Math.abs(m.age - f.age) > 14 || kin(m, f)) continue;
       const d = Math.hypot(m.x - f.x, m.y - f.y), gm = S._g.get(m.group), gf = S._g.get(f.group);
       if (m.group !== f.group && d > 320) continue;
-      const v = peopleBond(S, f, m) + (m.group && m.group === f.group ? 0.8 : 0) + (f.trust[m.id] || 0) + bondW(f, m) + Math.min(0, bondW(S._a.get(f.father), m), bondW(S._a.get(f.mother), m)) + 0.3 * (m.rep || 0) + 0.02 * m.status + matchPull(S, f, m) + marriageWorth(S, f, m) + meetPull(S, f, m) - d / 600 - (gm && gf && gm !== gf ? cdist(gm, gf) * 0.6 : 0);
+      const v = matchScore(S, f, m, d, gm, gf);
       if (v > bv) { bv = v; best = m; }
     }
     if (!best || bv < -0.4) continue;
@@ -6117,6 +6118,7 @@ function families(S) {
     if (hh > 0.55) { if (f.trust[best.id] !== undefined && (f.trust[best.id] || 0) > -0.1 && f.age < 32 && best.age < 36 && f.role !== 'leader' && best.role !== 'leader' && rnd(S) < 0.35) elope(S, f, best); continue; }
     marry(S, f, best);
   }
+  courtMonth(S, singles, men); // КМ4: a man seeks a wife too; the woman and her kin answer by the same reckoning
   // births
   for (const a of S.agents) {
     if (a.sex !== 'f' || !a.spouse || a.age < 17 || a.age > 42) continue;
@@ -6132,11 +6134,14 @@ function families(S) {
   for (const k of S.kids) {
     const mo = S._a.get(k.mo), fa = S._a.get(k.fa);
     let carer = mo || fa;
-    if (!carer && S.tick % 90 === 0) { const sib = S.agents.find(o => (k.mo && o.mother === k.mo) || (k.fa && o.father === k.fa)); if (sib) { k.mo = sib.id; k.fa = sib.spouse || null; carer = sib; } }
+    // КМ4: an orphan is taken in — by the guardian his parents named, a grown brother or sister, a grandparent, an aunt or
+    // an uncle (the old check ran on a day families() never sees, so orphans were never taken in)
+    if (!carer) { const gd = guardianFor(S, k); if (gd) { if (k.mo0 === undefined) { k.mo0 = k.mo; k.fa0 = k.fa; } k.mo = gd.id; k.fa = gd.spouse || null; carer = gd; wardNote(S, k, gd); } }
     if (carer) { k.g = carer.group; k.x = carer.x; k.y = carer.y; }
     const g = S._g.get(k.g);
     let hungry = false;
-    if (g && g.home && g.treasury > g.members.length * 1.5) g.treasury -= 0.33;
+    if (carer && carer.feedKids && carer.wealth > 0.5) carer.wealth -= 0.33; // КМ4: fed from the parent's own store first
+    else if (g && g.home && g.treasury > g.members.length * 1.5) g.treasury -= 0.33;
     else if (carer && carer.wealth > 0.5) carer.wealth -= 0.33;
     else if (g && g.treasury > 1) g.treasury -= 0.33;
     else hungry = true;
@@ -6195,7 +6200,9 @@ function growUp(S, k, mo, fa, g) {
   { const pf = (mo && mo.faith) || (fa && fa.faith); if (pf) { a.faith = pf; a.piety = clamp(((mo && mo.piety) || 0.5) * 0.5 + ((fa && fa.piety) || 0.5) * 0.5 + gauss(S) * 0.15, 0, 1); } }
   // К1: named after someone the village remembers
   const nm = memoryName(S, a, g); if (nm) { a.name = nm.name; a.namedFor = nm.hero; S.stats.namedFor = (S.stats.namedFor || 0) + 1; }
-  const par = [S._a.get(k.mo0 || k.mo), S._a.get(k.fa)].filter(Boolean);
+  if (k.mo0 !== undefined) { a.mother = k.mo0 || null; a.father = k.fa0 || null; a.raisedBy = p && p.id; } // КМ4: the true parents, not the guardian
+  if (k.heir) heirGrown(S, k, a); // КМ4: the hero's minor heir has grown up
+  const par = (k.mo0 !== undefined ? [S._a.get(k.mo0), S._a.get(k.fa0)] : [S._a.get(k.mo), S._a.get(k.fa)]).filter(Boolean);
   a.bio = [[k.t, 'born', `Рождается${g ? ` в «${g.name}»` : ' в пути'}${mo || fa ? `, ${a.sex === 'f' ? 'дочь' : 'сын'} ${[mo, fa].filter(Boolean).map(x => nameCase(x, 'genitive')).join(' и ')}` : ''}`]]; a.drama = 1;
   if (nm) bio(S, a, 'named', `${fem(a, 'Назван', 'Названа')} ${nm.why}`, nm.ev);
   if (!mo && !fa) bio(S, a, 'orphan', 'Растёт сиротой: родителей уже нет в живых');
@@ -6706,7 +6713,7 @@ function sheltersMonth(S, g, roofless) {
     for (const m of ms) m.shelter = sh.id;
   }
   for (const id of g.members) { const a = S._a.get(id); if (a && a.house) a.shelter = null; }
-  g.shelters = keep.length ? keep : undefined;
+  if (keep.length) g.shelters = keep; else delete g.shelters; // delete, not undefined: the key order must survive save/load
   if (!made) return;
   const Z = shelterStats(S); Z.made += made; Z.most = Math.max(Z.most, keep.length);
   // the chronicle: once, when a village first lives in lean-tos
@@ -8221,7 +8228,7 @@ function monthDays(S) {
   if (d === 6) { families(S); S._births = null; }
   if (d === 12) plagueMonth(S);
   if (d === 18) { affairsMonth(S); gossipMonth(S); goalsMonth(S); }
-  if (d === 24) { relations(S); tradeMonth(S); warMonth(S); marketWatch(S); waysMonth(S); }
+  if (d === 24) { relations(S); tradeMonth(S); warMonth(S); marketWatch(S); waysMonth(S); ownMonth(S); }
 }
 
 /* ---------- how long things take (Ч4): measured in the world, compared in the audit with real references ---------- */
@@ -11330,16 +11337,19 @@ function waysYear(S) {
 function waysMonth(S) {
   if (!S.ways || !S.ways.length) return;
   const W = wayStats(S);
-  const outlaws = S.agents.filter(a => !a.group && a.age >= 18 && a.age < 55 && a.sex === 'm' && (a.exiledFrom || (a.exiled && Object.keys(a.exiled).length)) && (a.coop === undefined || a.coop < 0.45));
+  // КМ3: a guide does not rob; one who has chosen the road himself (the hero's order) robs whatever his temper
+  const outlaws = S.agents.filter(a => !a.group && !a.guide && a.age >= 18 && a.age < 55 && (a.robWill !== undefined || (a.sex === 'm' && (a.exiledFrom || (a.exiled && Object.keys(a.exiled).length)) && (a.coop === undefined || a.coop < 0.45) && !(S.hero && S.hero.id === a.id && S.hero.honest))));
   if (!outlaws.length) return;
   for (const w of S.ways) {
     // a chapel by the way (Б7): robbers keep off it
     if (w.kind === 'tribute' || rnd(S) > (w.chapel ? 0.04 : 0.08)) continue;
+    if (w.guided && S.tick - w.guided < 60 && rnd(S) < 0.6) continue; // КМ3: a guide walks this way and knows the bad places
     const r = outlaws.find(a => wayNear(w, a.x, a.y, 120)); if (!r) continue;
     const A = S._g.get(w.a); if (!A || !A.home) continue;
     const v = A.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16 && m.wealth > 3).sort((p, q) => q.wealth - p.wealth)[0]; if (!v) continue;
     const take = Math.min(v.wealth * 0.3, 4); v.wealth -= take; r.wealth = (r.wealth || 0) + take; w.robbers++; W.robbed++;
     if (!r.robber) { r.robber = S.tick; W.robbers++; }
+    r.robs = (r.robs || 0) + 1; (r.robbedFrom || (r.robbedFrom = {}))[A.id] = ((r.robbedFrom[A.id] || 0) + take);
     const pts = wayPts(w), at = pts[Math.floor(pts.length / 2)];
     const ev = note(S, 'theft', `На дороге «${w.name}» ${r.name} грабит ${nameCase(v, 'accusative')} из «${A.name}»`, at.x, at.y, A.hue, { why: sent([w.kind === 'pilgrim' ? 'паломники шли без охраны' : 'торговый путь идёт через безлюдные места', `${r.name} живёт один, ${fem(r, 'изгнан', 'изгнана')} из своей деревни`, `отнято ${qty(take, 'food')}`]), who: [r.id, v.id], gs: [A.id] }).id;
     bio(S, v, 'theft', `На дороге «${w.name}» ${fem(v, 'его', 'её')} грабит ${r.name}`, ev); bio(S, r, 'theft', `Грабит на дороге ${nameCase(v, 'accusative')}`, ev);
@@ -11350,11 +11360,42 @@ function waysMonth(S) {
     if (rnd(S) < 0.25 + 0.1 * w.robbers) {
       W.caught++; const L = S._a.get(A.leader);
       const kev = log(S, 'law', `Люди «${A.name}» ловят разбойника ${nameCase(r, 'accusative')} на дороге «${w.name}»`, at.x, at.y, A.hue, { why: sent([`${r.name} ${fem(r, 'грабил', 'грабила')} путников`, L ? `${L.name} ${fem(L, 'велел', 'велела')} ловить` : '']), who: [r.id].concat(L ? [L.id] : []), gs: [A.id], causes: [ev] }).id;
-      bio(S, r, 'law', 'Пойман за разбой на дороге и казнён', kev); w.robbers = 0; w.name = wayName(S, w);
-      removeAgent(S, r, 'killed');
-      outlaws.splice(outlaws.indexOf(r), 1); if (!outlaws.length) return;
+      w.robbers = 0; w.name = wayName(S, w);
+      // КМ3: the chase does not always end on the gallows
+      if (robberFate(S, r, A, L, at, kev) === 'hanged') { outlaws.splice(outlaws.indexOf(r), 1); if (!outlaws.length) return; }
     }
   }
+}
+// КМ3: what becomes of a caught robber. He may slip away into the forest; the village may take the вира from what he has
+// robbed, beat him and drive him off; a robber taken again, or caught by a hard head, is hanged as before.
+function robberFate(S, r, A, L, at, kev) {
+  const St = ownStats(S), hard = L && (L.ambition > 0.65 || (L.norm || 0.5) < 0.3);
+  const forest = nearTer(S, cellAt(r.x, r.y), ['f'], 3);
+  if (rnd(S) < (forest ? 0.35 : 0.15)) {
+    St.escaped++; r.hunted = A.id; r.x += forest ? 0 : 20;
+    const ev = log(S, 'law', `${r.name} уходит от погони ${forest ? 'в лес' : 'в холмы'}`, at.x, at.y, A.hue, { who: [r.id], gs: [A.id], causes: [kev], why: forest ? 'в чаще его не найти' : 'бежал быстрее' });
+    bio(S, r, 'law', `Уходит от погони людей «${A.name}»`, ev.id);
+    return 'escaped';
+  }
+  if (hard || (r.robs || 0) >= 3 || r.caught) {
+    St.hanged++;
+    bio(S, r, 'law', 'Пойман за разбой на дороге и казнён', kev);
+    removeAgent(S, r, 'killed');
+    return 'hanged';
+  }
+  r.caught = S.tick;
+  const owe = (r.robbedFrom && r.robbedFrom[A.id]) || 2;
+  if (r.wealth >= owe) {
+    St.vira++; r.wealth -= owe; A.treasury += owe; if (r.robbedFrom) delete r.robbedFrom[A.id];
+    const ev = log(S, 'case', `С разбойника ${nameCase(r, 'genitive')} берут виру — всё отнятое — и отпускают с позором`, at.x, at.y, A.hue, { who: [r.id].concat(L ? [L.id] : []), gs: [A.id], causes: [kev], why: sent([L ? `${L.name} не хочет крови` : 'сход не хочет крови', `отдано ${qty(owe, 'food')}`, 'попадётся ещё раз — висеть']) });
+    bio(S, r, 'law', `Пойман: платит виру и ${fem(r, 'отпущен', 'отпущена')}`, ev.id);
+  } else {
+    St.beaten++; r.energy = Math.max(0.1, r.energy - 0.3);
+    const ev = log(S, 'case', `Разбойника ${nameCase(r, 'accusative')} бьют батогами и гонят прочь от «${A.name}»`, at.x, at.y, A.hue, { who: [r.id].concat(L ? [L.id] : []), gs: [A.id], causes: [kev], why: sent(['платить виру ему нечем', L ? `${L.name} не хочет крови` : 'сход не хочет крови', 'попадётся ещё раз — висеть']) });
+    bio(S, r, 'law', `Пойман, бит батогами и ${fem(r, 'прогнан', 'прогнана')}`, ev.id);
+  }
+  (r.exiled = r.exiled || {})[A.id] = S.tick;
+  return 'freed';
 }
 // for the observer and the map
 function wayView(S) {
@@ -12299,6 +12340,190 @@ function returnStep(S, a, x) {
   bio(S, a, 'returned', `Возвращается в «${g.name}»: ${L.name} ${fem(L, 'принимает', 'принимает')} обратно`, ev.id);
   goalEnd(S, a, x, 'done', `Снова живёт в «${g.name}»`, ev.id, true);
 }
+/* ---------- КМ4 «Род и наследник»: сватовство, опека, забота о детях, передача знания (модель m80) ---------- */
+// The author's rule stands: the heir is only one's own living child. What the measure КМ0.2 showed missing (LINEAGE.md):
+// two thirds of broken lines are a hero dead without children, most of them men never married, because in the world
+// only a woman chose a husband. So:
+// - a man seeks a wife too (courtMonth): he goes to the woman he likes best, she and her kin answer by the same reckoning a
+//   woman uses (matchScore); a refusal says why. The hero courts by the same rule (SIM order «court»).
+// - an orphan is taken in by a guardian named in advance (a ряд of care, right «ward»), a grown brother or sister, a
+//   grandparent, an aunt or an uncle (guardianFor);
+// - a hero may feed his children from his own store first, and take his family to a village that will have them (move);
+// - at the hero's death his child carries on what concerns the family: his own deeds, his deals, the secrets told him
+//   (knowledge «kin»), and a minor heir may be named: play resumes when the child is grown.
+const COURT_P = 0.07;            // a single man's chance in a month to go courting (a woman's to choose is 0.14)
+const COURT_MIN = -0.4;          // the same threshold a woman's own choice uses
+function matchScore(S, f, m, d, gm, gf) {
+  return peopleBond(S, f, m) + (m.group && m.group === f.group ? 0.8 : 0) + (f.trust[m.id] || 0) + bondW(f, m) + Math.min(0, bondW(S._a.get(f.father), m), bondW(S._a.get(f.mother), m)) + 0.3 * (m.rep || 0) + 0.02 * m.status + matchPull(S, f, m) + marriageWorth(S, f, m) + meetPull(S, f, m) - d / 600 - (gm && gf && gm !== gf ? cdist(gm, gf) * 0.6 : 0);
+}
+const kinStats = S => S.stats.kin || (S.stats.kin = { courted: 0, wed: 0, refused: 0, ward: 0, wardKin: 0, wardNamed: 0, wardVillage: 0, moved: 0, fed: 0, heirs: 0 });
+// why she says no, in words (for the chronicle and the hero)
+function courtWhy(S, f, m) {
+  const why = [], d = Math.hypot(m.x - f.x, m.y - f.y), gf = S._g.get(f.group), gm = S._g.get(m.group);
+  if (f.spouse) why.push(`${f.name} уже замужем`);
+  if (kin(m, f)) why.push('они родня');
+  if (Math.abs(m.age - f.age) > 14) why.push('слишком велика разница в годах');
+  if (m.group !== f.group && d > 320) why.push('живут слишком далеко');
+  if (bondW(f, m) < 0) why.push(`${f.name} держит на него обиду`);
+  if (Math.min(0, bondW(S._a.get(f.father), m), bondW(S._a.get(f.mother), m)) < 0) why.push('её родня против');
+  if (gf && gm && gf !== gm && (S.hostility[key(gf.id, gm.id)] || 0) > 0.55) why.push('между их деревнями вражда');
+  if ((f.trust[m.id] || 0) < -0.1) why.push(`${f.name} ему не верит`);
+  if ((m.rep || 0) < -0.3) why.push('о нём дурная слава');
+  return why;
+}
+// a man goes to the woman he likes best of a few he knows; she and her kin answer
+function courtMonth(S, singles, men) {
+  const women = singles.filter(a => a.sex === 'f' && !a.spouse);
+  if (!women.length) return;
+  for (const m of men) {
+    if (m.spouse || m.vow || rnd(S) > COURT_P) continue;
+    let best = null, bv = -9;
+    for (let t = 0; t < 8; t++) {
+      const f = women[Math.floor(rnd(S) * women.length)];
+      if (f.spouse || Math.abs(m.age - f.age) > 14 || kin(m, f)) continue;
+      const d = Math.hypot(m.x - f.x, m.y - f.y); if (m.group !== f.group && d > 320) continue;
+      // what he looks for: whom he trusts and likes, near, of good name
+      const v = (m.trust[f.id] || 0) + bondW(m, f) + (f.group === m.group ? 0.6 : 0) + 0.2 * (f.rep || 0) - d / 600;
+      if (v > bv) { bv = v; best = f; }
+    }
+    if (!best) continue;
+    const r = courtAnswer(S, best, m);
+    if (r.ok) marry(S, best, m);
+  }
+}
+// her answer, by the reckoning a woman uses to choose (matchScore), and the hostility of the villages
+function courtAnswer(S, f, m, loud) {
+  const St = kinStats(S); St.courted++;
+  const gf = S._g.get(f.group), gm = S._g.get(m.group), d = Math.hypot(m.x - f.x, m.y - f.y);
+  const v = f.spouse || kin(m, f) || Math.abs(m.age - f.age) > 14 || (m.group !== f.group && d > 320) ? -9 : matchScore(S, f, m, d, gm, gf);
+  const hh = gf && gm && gf !== gm ? (S.hostility[key(gf.id, gm.id)] || 0) : 0;
+  const ok = v >= COURT_MIN && hh <= 0.55;
+  if (ok) { St.wed++; return { ok: true }; }
+  St.refused++;
+  const why = courtWhy(S, f, m);
+  if (!why.length) why.push(`${f.name} не по сердцу этот жених`);
+  if (loud) {
+    const ev = note(S, 'marriage', `${m.name} сватается к ${nameCase(f, 'dative')} — отказ`, f.x, f.y, gf ? gf.hue : 0, { who: [m.id, f.id], gs: [f.group, m.group].filter(Boolean), why: sent(why) });
+    bio(S, m, 'love', `Сватается к ${nameCase(f, 'dative')}: отказ`, ev.id);
+    return { ok: false, why, ev: ev.id };
+  }
+  return { ok: false, why };
+}
+
+/* ----- guardianship: who takes in an orphan ----- */
+function guardianFor(S, k) {
+  const ok = o => o && o.age >= 18 && o.age < 65 && !o.captive;
+  delete k.wardHow;
+  // a guardian his parents named (a ряд of care)
+  for (const r of S.rights || []) if (r.what === 'ward' && r.end === undefined && (r.of === k.mo || r.of === k.fa || r.of === k.mo0 || r.of === k.fa0)) { const o = S._a.get(r.who); if (ok(o)) { kinStats(S).wardNamed++; k.wardHow = 'named'; return o; } }
+  const par = [k.mo0 ?? k.mo, k.fa0 ?? k.fa].filter(id => id != null);
+  // a grown brother or sister
+  for (const o of S.agents) if (ok(o) && ((k.mo && o.mother === k.mo) || (k.fa && o.father === k.fa) || par.some(p => o.mother === p || o.father === p))) return o;
+  // grandparents and the parents' brothers and sisters
+  const gp = new Set();
+  for (const p of par) { const sh = S._a.get(p) || (S.shades && S.shades[p]); if (sh) { if (sh.mother) gp.add(sh.mother); if (sh.father) gp.add(sh.father); } }
+  for (const id of gp) { const o = S._a.get(id); if (ok(o)) { kinStats(S).wardKin++; return o; } }
+  if (gp.size) for (const o of S.agents) if (ok(o) && !par.includes(o.id) && (gp.has(o.mother) || gp.has(o.father))) { kinStats(S).wardKin++; return o; }
+  // no kin left: the village takes the orphan in — the head's house, or a married woman of the village
+  const g = S._g.get(k.g);
+  if (!g || g.dead || !g.home) return null;
+  const L = S._a.get(g.leader);
+  if (ok(L)) { kinStats(S).wardVillage++; k.wardHow = 'village'; return L; }
+  for (const id of g.members) { const o = S._a.get(id); if (ok(o) && o.sex === 'f' && o.spouse) { kinStats(S).wardVillage++; k.wardHow = 'village'; return o; } }
+  return null;
+}
+function wardNote(S, k, gd) {
+  kinStats(S).ward++;
+  if (k.wardEv) return;
+  const par = [k.mo0, k.fa0].map(id => id != null && (S._a.get(id) || (S.shades && S.shades[id]))).filter(Boolean);
+  const ev = note(S, 'rite', `${gd.name} ${fem(gd, 'берёт', 'берёт')} к себе ${k.sex === 'f' ? 'осиротевшую дочь' : 'осиротевшего сына'}${par.length ? ` ${par.map(p => nameCase(p, 'genitive')).join(' и ')}` : ''}`, gd.x, gd.y, (S._g.get(gd.group) || {}).hue || 0, { who: [gd.id].concat(par.map(p => p.id)), gs: gd.group ? [gd.group] : undefined, why: k.wardHow === 'named' ? 'так было обещано родителям' : k.wardHow === 'village' ? 'родни не осталось: сироту не оставляют одного, берёт деревня' : 'сироту не оставляют одного: берёт родня' });
+  k.wardEv = cite(S, ev.id);
+  bio(S, gd, 'child', `Берёт к себе сироту`, ev.id);
+}
+
+/* ----- the hero's family orders ----- */
+// court: ask a woman (or, for a heroine, accept a man's suit) — answered at the day boundary by her reckoning
+function courtCmd(S, o) {
+  const a = S._a.get(o.by), b = S._a.get(o.to);
+  if (!a || !b || a === b) return { ok: false, why: 'нет такого человека' };
+  if (a.spouse) return { ok: false, why: 'он уже в браке' };
+  if (a.sex === b.sex) return { ok: false, why: 'сватаются к мужчине или к женщине другого пола' };
+  if (a.age < 16 || b.age < 16) return { ok: false, why: 'рано ещё' };
+  if (S.tick - (a.widowT || -1e9) < 360) return { ok: false, why: 'год траура ещё не прошёл' };
+  const f = a.sex === 'f' ? a : b, m = a.sex === 'f' ? b : a;
+  if (m.spouse || f.spouse) return { ok: false, why: `${b.name} уже в браке` };
+  // a heroine asks a man to court her: he weighs her as a man does, she answers as a woman does
+  const r = courtAnswer(S, f, m, true);
+  if (r.ok) { marry(S, f, m); return { ok: true, wed: true }; }
+  return { ok: true, wed: false, why: r.why.join('; ') };
+}
+// name a guardian for one's children: the person agrees if he is kin or trusts the asker; a right «ward» in the register
+function guardianCmd(S, o) {
+  const a = S._a.get(o.by), b = S._a.get(o.to);
+  if (!a || !b || a === b) return { ok: false, why: 'нет такого человека' };
+  if (b.age < 18) return { ok: false, why: 'опекун должен быть взрослым' };
+  const yes = kin(a, b) || (b.trust[a.id] || 0) > 0.15 || bondW(b, a) > 0;
+  const g = S._g.get(a.group);
+  if (!yes) { const ev = note(S, 'rite', `${b.name} не берётся быть опекуном детей ${nameCase(a, 'genitive')}`, b.x, b.y, g ? g.hue : 0, { who: [a.id, b.id], why: `${b.name} не так ${fem(b, 'близок', 'близка')} ${nameCase(a, 'dative')}` }); return { ok: true, agreed: false, ev: ev.id }; }
+  for (const r of S.rights || []) if (r.what === 'ward' && r.of === a.id && r.end === undefined) endRight(S, r);
+  const ev = log(S, 'rite', `${b.name} ${fem(b, 'обещает', 'обещает')} ${nameCase(a, 'dative')} взять ${fem(a, 'его', 'её')} детей, если ${fem(a, 'он', 'она')} умрёт`, a.x, a.y, g ? g.hue : 0, { who: [a.id, b.id], gs: g ? [g.id] : undefined, why: kin(a, b) ? 'родная кровь' : `${b.name} ${fem(b, 'доверяет', 'доверяет')} ${nameCase(a, 'dative')}` });
+  grantRight(S, b.id, 'ward', a.id, ev.id);
+  return { ok: true, agreed: true };
+}
+// feed one's children from one's own store before the common one
+function feedCmd(S, o) { const a = S._a.get(o.by); if (!a) return { ok: false, why: 'нет такого человека' }; if (o.stop) delete a.feedKids; else a.feedKids = 1; return { ok: true }; }
+// take one's family to another village: it takes them if it has bread to spare and has not cast them out
+function moveCmd(S, o) {
+  const a = S._a.get(o.by), g = S._g.get(o.to);
+  if (!a || !g || g.dead || !g.home) return { ok: false, why: 'нет такой деревни' };
+  if (a.group === g.id) return { ok: false, why: 'он и так там' };
+  const og = a.group && S._g.get(a.group);
+  if (og && og.leader === a.id) return { ok: false, why: 'глава не уходит от своих' };
+  const sp = a.spouse && S._a.get(a.spouse), fam = [a].concat(sp && sp.group === a.group ? [sp] : []);
+  const L = S._a.get(g.leader), why = [];
+  if (fam.some(m => exiledBy(S, m, g.id))) why.push(`«${g.name}» их уже прогоняла`);
+  if (g.treasury < (g.members.length + fam.length + kidsOf(S, a)) * 2) why.push(`в «${g.name}» самим хлеба мало`);
+  if (og && (S.hostility[key(og.id, g.id)] || 0) > 0.55) why.push(`«${g.name}» во вражде с их деревней`);
+  if (why.length) { const ev = note(S, 'quit', `«${g.name}» не принимает семью ${nameCase(a, 'genitive')}`, g.home.x, g.home.y, g.hue, { who: [a.id].concat(L ? [L.id] : []), gs: [g.id], why: sent(why) }); return { ok: true, moved: false, why: why.join('; '), ev: ev.id }; }
+  kinStats(S).moved++;
+  const ev = log(S, 'quit', `Семья ${nameCase(a, 'genitive')} перебирается ${og ? `из «${og.name}» ` : ''}в «${g.name}»`, g.home.x, g.home.y, g.hue, { who: fam.map(m => m.id).concat(L ? [L.id] : []), gs: [g.id].concat(og ? [og.id] : []), why: sent([og && og.thirst ? `в «${og.name}» жажда` : og && og.sick ? `в «${og.name}» мор` : 'ищут лучшей доли', L ? `${L.name} ${fem(L, 'принимает', 'принимает')} их` : '']) });
+  for (const m of fam) { if (og) (m.quit = m.quit || {})[og.id] = S.tick; join(S, m, g, L ? L.id : null); bio(S, m, 'move', `Перебирается с семьёй в «${g.name}»`, ev.id); }
+  return { ok: true, moved: true };
+}
+// a minor heir: the hero's line resumes in this child when he or she is grown (kids have no id until then)
+function heirCmd(S, o) {
+  const H = S.hero; if (!H) return { ok: false, why: 'героя нет' };
+  const k = (S.kids || []).find(x => (x.mo === H.id || x.fa === H.id || x.mo0 === H.id || x.fa0 === H.id) && x.t === o.t && x.sex === o.sex);
+  if (!k) return { ok: false, why: 'такого ребёнка нет' };
+  for (const x of S.kids) if (x.heir === H.id) delete x.heir;
+  k.heir = H.id; H.waitHeir = 1;
+  return { ok: true };
+}
+function heirGrown(S, k, a) {
+  const H = S.hero; if (!H || H.id !== k.heir) return;
+  kinStats(S).heirs++;
+  setHero(S, a.id, 'heir');
+}
+// at the hero's death: his child carries on what concerns the family. The register already passes rights to heirs.
+function heroInherit(S, H0, H) {
+  for (const id in H0.ev) { const k = H0.ev[id]; if (k[1] === 'self' || k[1] === 'deal' || k[1] === 'told' || k[1] === 'kin') H.ev[id] = [S.tick, 'kin']; }
+  H.mem = Object.assign({}, H0.mem || {});
+  H.line = (H0.line || []).concat([{ id: H0.id, since: H0.since, dead: H0.dead || S.tick }]);
+  if (H0.onWrong) H.onWrong = H0.onWrong;
+}
+// the scripted «player» of tools/lineage-play.mjs and the hint on the page: the best match a person could court now
+function courtChoices(S, id, n = 5) {
+  const a = S._a.get(id); if (!a || a.spouse) return [];
+  const out = [];
+  for (const b of S.agents) {
+    if (b.sex === a.sex || b.spouse || b.age < 16 || b.age >= 52 || b.vow || b.captive || kin(a, b) || Math.abs(a.age - b.age) > 14) continue;
+    const d = Math.hypot(a.x - b.x, a.y - b.y); if (a.group !== b.group && d > 320) continue;
+    const f = a.sex === 'f' ? a : b, m = a.sex === 'f' ? b : a, gf = S._g.get(f.group), gm = S._g.get(m.group);
+    const v = matchScore(S, f, m, d, gm, gf);
+    out.push({ id: b.id, name: b.name, age: Math.floor(b.age), group: b.group, v, likely: v >= COURT_MIN, f, m });
+  }
+  return out.sort((x, y) => y.v - x.v).slice(0, n).map(c => { const why = c.likely ? [] : courtWhy(S, c.f, c.m); delete c.f; delete c.m; c.why = why; return c; });
+}
 /* ---------- КМ1.3: what the hero knows, and the register of rights ---------- */
 // The world is whole (S); the player sees it through one person. S.hero exists only after a command (SIM.setHero), so a
 // world without commands is the world as it was; every hook is behind S.hero or S.rights.
@@ -12308,18 +12533,21 @@ function returnStep(S, a, x) {
 // a secret is known only once its knowers include him, a quiet small deed elsewhere is never known.
 const KNOW_SIGHT = 160;          // how far a person sees what happens (world units; a cell is 20)
 const KNOW_WALK = 60;            // news walks so far a day between communities
-const KNOW_HOW = { self: 'сам участвовал', home: 'случилось в своей общине', saw: 'видел своими глазами', heard: 'дошли вести', told: 'рассказали', deal: 'его договор' };
-function setHero(S, id) {
+const KNOW_HOW = { kin: 'рассказали в семье', self: 'сам участвовал', home: 'случилось в своей общине', saw: 'видел своими глазами', heard: 'дошли вести', told: 'рассказали', deal: 'его договор' };
+function setHero(S, id, inherit) {
   const a = S._a.get(id);
   if (!a) return { ok: false, why: 'нет такого человека' };
+  const H0 = S.hero;
   S.hero = { id, since: S.tick, last: S.evId || 0, ev: {}, far: [] };
+  // КМ4: a child of the hero carries on what concerns the family
+  if (inherit && H0 && (inherit === 'heir' || a.mother === H0.id || a.father === H0.id)) heroInherit(S, H0, S.hero);
   return { ok: true };
 }
 const knowsEv = (S, id) => !!(S.hero && S.hero.ev[id]);
 // what concerns him himself (his deeds, his deals, a secret he was told) he keeps in his own memory; the rest fades with
 // the chronicle. His memory is a copy: it never keeps an event in the world's archive, because the archive feeds the
 // world's own decisions (precedents, legends), and a hero who only looks must not change the world.
-const KNOW_KEEP = new Set(['self', 'told', 'deal']);
+const KNOW_KEEP = new Set(['self', 'told', 'deal', 'kin']);
 function heroLearn(S, H, id, t, how) {
   if (H.ev[id]) return;
   H.ev[id] = [t, how];
@@ -12374,7 +12602,7 @@ function heroKnowledge(S, n = 200) {
 // S.rights = [{ id, who, what, of, amount, since, basis, end, endEv }]. Its basis is never dropped while the right
 // stands, even when everyone who saw it has died and the feed has long moved on (see archiveGC).
 const RIGHT_WORD = { rent: 'плата зерном за вклад в мельницу', grind: 'право молоть на мельнице соседей',
-  redeem: 'право выкупить заложенное', hold: 'держит в закладе', share: 'поле исполу', shore: 'право спускать лодки у чужого берега', lodge: 'постой' }; // КМ2
+  redeem: 'право выкупить заложенное', hold: 'держит в закладе', share: 'поле исполу', shore: 'право спускать лодки у чужого берега', lodge: 'постой', water: 'право брать воду из ключа Прежних', ward: 'взять детей под опеку' }; // КМ4: ward // КМ2, КМ3
 function grantRight(S, who, what, of, basis, extra) {
   const R = S.rights || (S.rights = []);
   S.rightId = (S.rightId || 0) + 1;
@@ -12561,6 +12789,397 @@ function householdView(S, id) {
   const customs = Object.entries((g && g.customs) || {}).map(([k, o]) => ({ kind: k, outcome: o, ev: g.customEv && g.customEv[k] }));
   const court = g ? { by: g.gov === 'assembly' ? 'assembly' : 'leader', leader: L ? L.name : null, nid: L ? L.id : null, customs, elders: g.members.filter(id => { const m = S._a.get(id); return m && m.age > 55; }).length } : null;
   return { name: a.name, village: g ? g.name : null, people: people.map(p => ({ id: p.id, name: p.name, age: Math.floor(p.age), sex: p.sex })), house, work, owned, fields: g ? g.fields.length : 0, land: g ? g.land || 'common' : null, take, owes, owed, obliged: obliged.slice(0, 4), court };
+}
+/* ---------- КМ3 «Своё дело»: Запертый родник, проводник у родника, жизнь разбойника (модель m79) ---------- */
+// Life without an office (stage 2 of the campaign). Three things a person can make his own, on the rules of the world,
+// the same for the hero and for anybody:
+// 1. «Запертый родник» — a spring the Former sealed under stones, from the first day (a trace of ЛМ4). Two checks, apart:
+//    the stones lifted and the water fresh (physical), and the right to draw it granted and kept (legal). A spring can run
+//    sweet and still be lost at the meeting of two heads; a village whose tale says the Former broke their oath to the water
+//    will not touch the stones.
+// 2. The guide by the spring: a person who has left his community lives at a spring or a ford on the ways, knows the water,
+//    leads newcomers to a village that takes them, walks caravans past the robbers' places and pilgrims to the holy ones,
+//    and lives on what they pay. His own result is the road walked: how many he led, and the place that takes his name.
+// 3. The robber's life (in 57-ways.js): a caught robber is not always put to death; he can run, pay the вира, be beaten and
+//    driven out. After that he asks shelter; refused, he can ask elsewhere, keep to the forest, or come back and confess.
+// Placement uses hashes of the seed (as ЛМ4), so the landing is the same as without the spring.
+const SEAL_NEED = 240;           // man-days of work to lift the Former's stones (a village alone needs two winters)
+const SEAL_DAY = 0.25;           // how much of a man-day a digger gives in a month of spare days
+const SEAL_BITTER = 120;         // days the water runs bitter before it clears (or not)
+const GUIDE_REACH = 420;         // how far a guide walks for a client
+const GUIDE_WAY = 160;           // a guide's stan this near a way walks its travellers
+const ownStats = S => S.stats.own || (S.stats.own = { sealed: 0, dug: 0, fresh: 0, salt: 0, granted: 0, refused: 0, blocked: 0, guides: 0, led: 0, caravans: 0, pilgrims: 0, fees: 0,
+  escaped: 0, vira: 0, beaten: 0, hanged: 0, asked: 0, taken: 0, turned: 0, confessed: 0, pardoned: 0 });
+const SEAL_TALE = { plague: 'под камнями лежат умершие от мора', feud: 'родник завалили, чтобы враги не пили', sea: 'уходя за море, Прежние закрыли воду', oath: 'Прежние нарушили клятву воде, и вода ушла под камень' };
+
+/* ----- the sealed spring, from the first day ----- */
+function sealedInit(S) {
+  const h = k => hash01((S.seed | 0) * 53 + k * 1231), cand = [];
+  // under a hill, away from the river and the open springs: the water there went under the stones
+  for (const [hill, far] of [[1, 140], [2, 90], [3, 60]]) {
+    for (let c = 0; c < N * N; c++) {
+      const t = S.ter[c]; if (!'grf'.includes(t) || !nearTer(S, c, ['h'], hill)) continue;
+      const x = (c % N) * CS + 10, y = ((c / N) | 0) * CS + 10;
+      if ((S.springs || []).some(p => Math.hypot(p.x - x, p.y - y) < far + 20) || riverDist(S, x, y) < far) continue;
+      cand.push(c);
+    }
+    if (cand.length) break;
+  }
+  if (!cand.length) return;
+  const c = cand[Math.floor(h(1) * cand.length) % cand.length], x = (c % N) * CS + 10, y = ((c / N) | 0) * CS + 10;
+  const p = namePlace(S, { name: 'Запертый родник', kind: 'spring', old: 'spring', c, x, y, seal: { st: 'sealed', dug: 0, salt: nearTer(S, c, ['s'], 4) } });
+  ownStats(S).sealed++;
+  return p;
+}
+const sealedPlace = S => (S.places || []).find(p => p.old === 'spring' && p.seal);
+// a village that tells the Former broke their oath to the water and whose faith holds the old in awe does not dig; nor do
+// the people of a faith that has made the place holy
+function sealAwe(S, g, p) {
+  const tl = g.oldTales && g.oldTales[p.id], f = faithOf(S, g.faith);
+  return (tl && tl.v === 'oath' && awes(f)) || (p.sacred && p.sacred === g.faith);
+}
+// whose land the spring lies on: the nearest village close enough to call it its own
+function sealHost(S, p) {
+  let best = null, bd = 230;
+  for (const g of S.groups) { if (g.dead || !g.home) continue; const d = Math.hypot(g.home.x - p.x, g.home.y - p.y); if (d < bd && reach(S, g.home.x, g.home.y, p.x, p.y)) { bd = d; best = g; } }
+  return best;
+}
+function sealMonth(S) {
+  const p = sealedPlace(S); if (!p) return;
+  const s = p.seal, St = ownStats(S), season = seasonOf(S.tick, S.climate);
+  if (s.st === 'sealed' || s.st === 'digging') {
+    // villages that need water and are near: their men lift the stones in the spare months (not in the harvest)
+    let work = 0;
+    if (season !== 3) for (const g of S.groups) {
+      if (g.dead || !g.home || Math.hypot(g.home.x - p.x, g.home.y - p.y) > OLD_REACH || !reach(S, g.home.x, g.home.y, p.x, p.y)) continue;
+      // only a village that knows the place (it tells of the Former) and has lived here a while; only real want of water
+      if (!(g.oldTales && g.oldTales[p.id]) || S.tick - (g.founded || 0) < 360 * 3) continue;
+      const need = g.thirst || g.wShort > 1 || S.tick < (S.drought || 0) || ((g.dirty || 0) > 0.45 && (g.wd || 0) > 80);
+      if (!need || sealAwe(S, g, p)) continue;
+      const men = g.members.map(id => S._a.get(id)).filter(m => m && m.sex === 'm' && m.age >= 16 && m.age < 50 && !m.war).slice(0, 3);
+      if (men.length < 2) continue;
+      for (const m of men) m.energy = Math.max(0.1, m.energy - 0.01);
+      const w = men.length * 30 * SEAL_DAY * 0.5; work += w;
+      (s.by || (s.by = {}))[g.id] = (s.by[g.id] || 0) + w;
+      if (s.st === 'sealed') {
+        s.st = 'digging'; s.since = S.tick;
+        const tl = g.oldTales && g.oldTales[p.id];
+        s.ev = cite(S, log(S, 'well', `«${g.name}» разбирает камни Прежних над сухим ключом: ${p.name}`, p.x, p.y, g.hue, { gs: [g.id], who: men.map(m => m.id),
+          why: sent([g.thirst ? 'в деревне мучаются жаждой' : (g.wd || 0) > 110 ? 'воду носят издалека' : 'своя вода плохая', tl ? `старики говорят: ${SEAL_TALE[tl.v]}` : 'кто и зачем завалил ключ, не помнит никто']) }).id);
+      }
+      // stones of a holy place lifted by strangers: those who hold it holy remember the outrage
+      if (p.sacred && p.sacred !== g.faith && !s.defiled) {
+        s.defiled = S.tick;
+        for (const o of S.groups) if (!o.dead && o.home && o.faith === p.sacred) remember(S, o, { ev: s.ev, kind: 'blood', tone: 'loss', w: 0.8, what: 'осквернение святого ключа Прежних', other: g.id, place: p.id });
+      }
+    }
+    // the hero digs by himself (his order, КМ3): a month of his spare days
+    const H = S.hero, ha = H && !H.dead && H.dig === p.id && S._a.get(H.id);
+    if (ha && ha.dig && season !== 3) {
+      // he works his spare days, and those who stand by him come too: the spouse, grown children, close friends of his village
+      const help = S.agents.filter(m => m !== ha && m.age >= 16 && m.age < 55 && !m.war && (m.id === ha.spouse || m.father === ha.id || m.mother === ha.id || ((m.trust[ha.id] || 0) > 0.4 && m.group && m.group === ha.group))).slice(0, 3);
+      const w = 30 * SEAL_DAY * (1.2 + ha.energy * 0.8 + help.length * 0.6); work += w; s.hero = (s.hero || 0) + w; (s.heroIds || (s.heroIds = {}))[ha.id] = 1;
+      for (const m of help) m.energy = Math.max(0.1, m.energy - 0.005);
+      ha.energy = Math.max(0.1, ha.energy - 0.01);
+      if (s.st === 'sealed') { s.st = 'digging'; s.since = S.tick; s.ev = cite(S, log(S, 'well', `${ha.name} в одиночку разбирает камни Прежних: ${p.name}`, p.x, p.y, 40, { who: [ha.id], why: sent(['говорят, под камнями был ключ', 'никто из деревень за это не взялся']) }).id); }
+    }
+    s.dug += work;
+    if (s.dug >= SEAL_NEED) {
+      s.st = 'bitter'; s.until = S.tick + SEAL_BITTER; St.dug++;
+      if (S.hero && S.hero.dig) { delete S.hero.dig; const h = S._a.get(S.hero.id); if (h) delete h.dig; }
+      // the opener: the village that did the most of the work and still stands, or the hero who did more than any
+      const top = Object.entries(s.by || {}).filter(([id]) => { const o = S._g.get(+id); return o && !o.dead && o.home; }).sort((a, b) => b[1] - a[1])[0], g = top && S._g.get(+top[0]);
+      const heroBy = (s.hero || 0) > (top ? top[1] : 0) && Object.keys(s.heroIds || {}).some(id => S._a.has(+id));
+      s.opener = heroBy ? { who: +Object.keys(s.heroIds)[0] } : g ? { g: g.id } : null;
+      s.dugEv = cite(S, log(S, 'well', `Из-под камней Прежних пошла вода: ${p.name} открыт, но вода пока горькая`, p.x, p.y, g ? g.hue : 40, { gs: g ? [g.id] : undefined, who: heroBy ? Object.keys(s.heroIds).map(Number) : undefined, causes: s.ev ? [s.ev] : undefined,
+        why: 'камни сняли, ключ бьёт; в первый сезон вода несёт соль и муть, станет ли она пресной — покажет время' }).id);
+    }
+    return;
+  }
+  if (s.st === 'bitter' && S.tick >= s.until) {
+    // the physical check: far from the sea the water clears; by the sea it may stay salt
+    const fresh = !s.salt || hash01((S.seed | 0) * 71 + p.id * 13) < 0.4;
+    if (!fresh) { s.st = 'salt'; St.salt++; s.endEv = cite(S, log(S, 'well', `${p.name} так и остался солёным: море подходит под камни`, p.x, p.y, 40, { causes: s.dugEv ? [s.dugEv] : undefined, why: 'ключ слишком близко к берегу; пить эту воду нельзя' }).id); return; }
+    s.st = 'fresh'; St.fresh++;
+    const sp = { id: S.nextId++, c: p.c, x: p.x, y: p.y, big: true, perennial: true, dry: false, sealed: p.id };
+    (S.springs || (S.springs = [])).push(sp);
+    s.spring = sp.id;
+    s.freshEv = cite(S, log(S, 'well', `${p.name} дал пресную воду: ключ Прежних бьёт и не сохнет в засуху`, p.x, p.y, 40, { causes: s.dugEv ? [s.dugEv] : undefined, why: 'соль вышла за сезон; ключ глубокий, его кормит гора' }).id);
+    sealRight(S, p);
+  }
+}
+// the legal check: whose the water is. The opener asks the head of the village on whose land the spring lies.
+function sealRight(S, p) {
+  const s = p.seal, sp = (S.springs || []).find(x => x.id === s.spring), St = ownStats(S);
+  const host = sealHost(S, p), op = s.opener || {}, og = op.g && S._g.get(op.g), oa = op.who && S._a.get(op.who);
+  const ogid = og ? og.id : oa && oa.group;
+  if (!og && !oa) { if (sp) delete sp.allow; return; } // nobody left to claim it: the water is everybody's
+  if (!host || (og && host.id === og.id) || (oa && host.id === oa.group)) {
+    // on its own land, or on no one's: the opener holds it
+    const r = og ? grantRight(S, null, 'water', og.id, s.freshEv, { group: og.id }) : oa ? grantRight(S, oa.id, 'water', host ? host.id : null, s.freshEv) : null;
+    s.right = r && r.id; St.granted++;
+    if (sp && og) sp.allow = [og.id].concat(host && host !== og ? [host.id] : []);
+    return;
+  }
+  const L = S._a.get(host.leader), asker = og ? S._a.get(og.leader) : oa;
+  if (!L || !asker) return;
+  const hostil = og ? S.hostility[key(host.id, og.id)] || 0 : 0;
+  const trust = (L.trust[asker.id] || 0) + bondW(L, asker);
+  const why = [], plus = [];
+  if (hostil > 0.4) why.push(`с «${og.name}» вражда`);
+  if (host.thirst || host.wShort > 1) why.push(`«${host.name}» и самим воды мало`);
+  if (sealAwe(S, host, p)) why.push(`для «${host.name}» это место Прежних, его нельзя было трогать`);
+  if (trust < -0.1) why.push(`${L.name} не верит ${nameCase(asker, 'dative')}`);
+  if (trust > 0.15) plus.push(`${L.name} доверяет ${nameCase(asker, 'dative')}`);
+  if (og && allied(S, host.id, og.id)) plus.push('деревни в союзе');
+  plus.push('без чужих рук ключ так бы и лежал под камнем');
+  const ok = !why.length && L.ambition < 0.75 + trust;
+  if (!ok && !why.length) why.push(`${L.name} хочет держать воду своей деревни в своих руках`);
+  const who = [L.id, asker.id], gs = [host.id].concat(og ? [og.id] : []);
+  if (ok) {
+    St.granted++;
+    const ev = log(S, 'law', `${L.name} признаёт право ${og ? `«${og.name}»` : nameCase(asker, 'genitive')} брать воду из ключа Прежних на земле «${host.name}»`, p.x, p.y, host.hue, { who, gs, causes: [s.freshEv], why: sent(plus) });
+    const r = og ? grantRight(S, null, 'water', host.id, ev.id, { group: og.id }) : grantRight(S, asker.id, 'water', host.id, ev.id);
+    s.right = r.id; s.host = host.id;
+    if (sp) sp.allow = [host.id].concat(ogid ? [ogid] : []);
+    if (og) { bump(L, S._a.get(og.leader), 0.1); }
+  } else {
+    St.refused++;
+    const ev = log(S, 'law', `«${host.name}» не признаёт права ${og ? `«${og.name}»` : nameCase(asker, 'genitive')} на ключ Прежних: вода на нашей земле`, p.x, p.y, host.hue, { who, gs, causes: [s.freshEv], why: sent(why) });
+    s.host = host.id; s.refusedEv = cite(S, ev.id);
+    if (sp) sp.allow = [host.id];
+    if (og) { S.hostility[key(host.id, og.id)] = (S.hostility[key(host.id, og.id)] || 0) + 0.25; remember(S, og, { ev: ev.id, kind: 'blood', tone: 'loss', w: 0.6, what: 'отнятый ключ Прежних', other: host.id, place: p.id }); }
+    if (oa) { bump(oa, L, -0.3); bond(S, oa, L, 'enemy', 'отнял ключ, который я открыл', 0.4, false, ev.id); bio(S, oa, 'lawLost', `«${host.name}» не признаёт ${fem(oa, 'его', 'её')} права на открытый ${fem(oa, 'им', 'ею')} ключ`, ev.id); }
+  }
+}
+// in a drought a thirsty host may shut the spring to those it once allowed: the right is broken, the old grievance remembered
+function sealYear(S) {
+  const p = sealedPlace(S); if (!p || p.seal.st !== 'fresh') return;
+  const s = p.seal, host = s.host && S._g.get(s.host), r = s.right && rightById(S, s.right), sp = (S.springs || []).find(x => x.id === s.spring);
+  if (!host || host.dead || !r || r.end !== undefined || r.broken || !sp) return;
+  const L = S._a.get(host.leader);
+  if (!L || !(host.thirst || S.tick < (S.drought || 0))) return;
+  if (hash01((S.seed | 0) * 7 + S.tick) > 0.3 + 0.5 * L.ambition) return;
+  r.broken = S.tick; ownStats(S).blocked++;
+  sp.allow = [host.id];
+  const og = r.group && S._g.get(r.group), oa = r.who && S._a.get(r.who);
+  const ev = log(S, 'law', `В засуху ${L.name} закрывает ключ Прежних для ${og ? `«${og.name}»` : oa ? nameCase(oa, 'genitive') : 'чужих'}: самим не хватает`, p.x, p.y, host.hue, { who: [L.id].concat(oa ? [oa.id] : []), gs: [host.id].concat(og ? [og.id] : []), causes: [r.basis], why: 'право признано, но в засуху своя жажда ближе' });
+  r.breachEv = cite(S, ev.id);
+  if (og) { S.hostility[key(host.id, og.id)] = (S.hostility[key(host.id, og.id)] || 0) + 0.3; remember(S, og, { ev: ev.id, kind: 'blood', tone: 'loss', w: 0.7, what: 'закрытый в засуху ключ', other: host.id, place: p.id }); }
+  if (oa) bond(S, oa, L, 'enemy', 'закрыл мне воду в засуху', 0.5, false, ev.id);
+}
+// a spring that is not open to a village (its right refused or broken) is not its water (50-water.js)
+const springOpen = (sp, g) => !sp.allow || sp.allow.includes(g.id);
+
+/* ----- the guide by the spring ----- */
+// the stan: a spring, a ford or the opened ключ on or near the ways between villages, as far as possible from villages
+function guideSpot(S, a) {
+  const spots = [];
+  for (const sp of S.springs || []) if (!sp.dry) spots.push({ x: sp.x, y: sp.y, kind: 'spring', id: sp.id });
+  for (const p of S.places || []) if (p.kind === 'ford' || p.old === 'ford') spots.push({ x: p.x, y: p.y, kind: 'ford', id: p.id, name: p.name });
+  let best = null, bv = -1e9;
+  for (const o of spots) {
+    if (!reach(S, a.x, a.y, o.x, o.y)) continue;
+    const near = S.groups.reduce((m, g) => g.home && !g.dead ? Math.min(m, Math.hypot(g.home.x - o.x, g.home.y - o.y)) : m, 1e9);
+    if (near < 90) continue; // in a village's yard there is nobody to guide
+    const ways = (S.ways || []).filter(w => wayNear(w, o.x, o.y, GUIDE_WAY)).length;
+    const taken = S.agents.some(m => m.guide && Math.hypot(m.guide.x - o.x, m.guide.y - o.y) < 60);
+    const v = ways * 3 - Math.hypot(a.x - o.x, a.y - o.y) / 120 + (o.kind === 'ford' ? 1 : 0) - (taken ? 10 : 0) - (near > 500 ? 3 : 0);
+    if (v > bv) { bv = v; best = o; }
+  }
+  return best;
+}
+function becomeGuide(S, a, why, causes) {
+  const o = guideSpot(S, a); if (!o) return null;
+  const g = a.group && S._g.get(a.group);
+  if (g) { (a.quit = a.quit || {})[g.id] = S.tick; leave(S, a, 'move'); }
+  const sp = o.kind === 'spring' ? (S.places || []).find(p => p.seal && p.seal.spring === o.id) : null;
+  const where = o.name || (sp ? sp.name : 'родника');
+  a.guide = { x: o.x, y: o.y, kind: o.kind, id: o.id, since: S.tick, led: 0, fees: 0, where };
+  ownStats(S).guides++;
+  const at = o.kind === 'ford' ? `брода${o.name ? ` «${o.name}»` : ''}` : sp ? `ключа «${where}»` : 'родника';
+  const ev = log(S, 'quit', `${a.name} ${g ? `уходит из «${g.name}» и ` : ''}ставит стан у ${at}: будет водить путников`, o.x, o.y, g ? g.hue : 40, { who: [a.id], gs: g ? [g.id] : undefined, causes, why: sent([why, 'знает, где вода и где броды', 'кто ведёт других, тот сыт и без своего поля']) });
+  a.guide.ev = cite(S, ev.id);
+  bio(S, a, 'quit', `${g ? `Уходит из «${g.name}». ` : ''}Ставит стан проводника у ${at}`, ev.id);
+  return ev;
+}
+// who of the world becomes a guide: one who has left or lost his village, knows the land and is not a robber; rare
+function guideCall(S) {
+  if (S.agents.filter(m => m.guide).length >= 2) return;
+  for (const a of S.agents) {
+    if (a.group || a.guide || a.robber || a.age < 20 || a.age > 55 || a.skill < 0.5 || (a.coop || 0) < 0.4) continue;
+    if (!(a.quit || a.exiledFrom || a.exiled)) continue;
+    if (hash01(a.id * 131 + S.tick) > 0.015) continue;
+    if (becomeGuide(S, a, `${a.name} ${fem(a, 'остался', 'осталась')} без своей деревни`)) return;
+  }
+}
+function guideMonth(S) {
+  const St = ownStats(S);
+  for (const a of S.agents) {
+    const G = a.guide; if (!G) continue;
+    if (a.group) { delete a.guide; continue; }
+    a.wealth += 0.8 + 0.8 * a.skill; // berries, game and fish by the stan
+    // newcomers without a village: he leads them to one that takes them in
+    for (const m of S.agents) {
+      if (m === a || m.group || m.guide || m.robber || m.age < 15 || m.led || Math.hypot(m.x - G.x, m.y - G.y) > GUIDE_REACH) continue;
+      let best = null, bv = -1e9;
+      for (const g of S.groups) {
+        if (!g.home || g.dead || g.members.length < 4 || exiledBy(S, m, g.id) || !reach(S, m.x, m.y, g.home.x, g.home.y)) continue;
+        const v = g.treasury / Math.max(1, g.members.length) + (g.room || 0.5) * 4 - Math.hypot(g.home.x - G.x, g.home.y - G.y) / 100;
+        if (v > bv) { bv = v; best = g; }
+      }
+      if (!best || best.treasury < (best.members.length + 1) * 2) continue;
+      const fee = Math.min(Math.max(0, m.wealth) * 0.3, 2);
+      m.wealth -= fee; a.wealth += fee; G.fees += fee; G.led++; St.led++; St.fees += fee; m.led = a.id;
+      join(S, m, best, best.leader); bump(m, a, 0.3);
+      const ev = note(S, 'scout', `Проводник ${a.name} выводит ${nameCase(m, 'accusative')} к воде и в «${best.name}»`, G.x, G.y, best.hue, { who: [a.id, m.id], gs: [best.id], why: sent([`${m.name} ${fem(m, 'пришёл', 'пришла')} без своих и не ${fem(m, 'знал', 'знала')} дороги`, fee > 0.05 ? `за дорогу ${fem(m, 'отдал', 'отдала')} ${qty(fee, 'food')}` : 'платить было нечем: отплатит добром']) });
+      bio(S, a, 'scout', `Выводит ${nameCase(m, 'accusative')} в «${best.name}»`, ev.id); bio(S, m, 'move', `Проводник ${a.name} ${fem(a, 'вывел', 'вывела')} ${fem(m, 'его', 'её')} в «${best.name}»`, ev.id);
+      if (fee < 0.05) bond(S, m, a, 'debt', 'вывел к своим, когда я не знал дороги', 0.4, false, ev.id);
+      break;
+    }
+    // caravans and pilgrims on the ways by his stan: a few a month pay to be walked past the bad places
+    let walked = 0;
+    for (const [i, w] of (S.ways || []).entries()) {
+      if (w.kind === 'tribute' || walked >= 2 || !wayNear(w, G.x, G.y, GUIDE_WAY) || hash01(i * 29 + S.tick * 7 + a.id) > 0.5) continue;
+      const fee = w.kind === 'trade' ? 0.4 : 0.2;
+      a.wealth += fee; G.fees += fee; St.fees += fee; walked++;
+      if (w.kind === 'trade') St.caravans++; else St.pilgrims++;
+      w.guided = S.tick; // robbers keep off a way a guide walks (57-ways.js)
+    }
+    // the road walked: after many led the stan takes his name
+    if (G.led >= 4 && !G.place) {
+      const p = namePlace(S, { name: `Стан ${nameCase(a, 'genitive')}`, kind: 'camp', c: cellAt(G.x, G.y), x: G.x, y: G.y, guide: a.id });
+      G.place = p.id;
+      const ev = log(S, 'scout', `Место у ${G.kind === 'ford' ? 'брода' : 'родника'}, где живёт проводник ${a.name}, зовут теперь «${p.name}»`, G.x, G.y, 40, { who: [a.id], causes: G.ev ? [G.ev] : undefined, why: sent([`${fem(a, 'он', 'она')} ${fem(a, 'вывел', 'вывела')} к своим уже ${G.led} ${pl(G.led, 'человека', 'человек', 'человек')}`, 'дорогу к стану знают все путники']) });
+      p.ev = cite(S, ev.id); bio(S, a, 'master', `Место ${fem(a, 'его', 'её')} стана зовут «${p.name}»`, ev.id);
+    }
+  }
+}
+function ownMonth(S) { sealMonth(S); guideCall(S); guideMonth(S); outlawMonth(S); }
+function ownYear(S) { sealYear(S); }
+
+/* ----- the robber after the chase: shelter, the forest, a confession ----- */
+// asked each month by an outlaw who has robbed: a village takes him in if he has kin there, if it is at feud with the one he
+// robbed, or if it is small and its head is open-handed; it turns him away otherwise
+function asylumJudge(S, a, g) {
+  const L = S._a.get(g.leader); if (!L) return { ok: false, why: ['там нет главы'] };
+  const why = [], plus = [];
+  const kinThere = g.members.some(id => { const k = S._a.get(id); return k && kin(a, k); });
+  const robbed = a.robbedFrom ? Object.keys(a.robbedFrom).map(Number) : [];
+  const feud = robbed.some(r => (S.hostility[key(g.id, r)] || 0) > 0.35);
+  if (kinThere) plus.push('там его родня');
+  if (feud) plus.push('там рады всякому, кто бил их врагов');
+  if (g.members.length < 12 && L.coop > 0.55) plus.push('деревня мала, глава добр к пришлым');
+  if (exiledBy(S, a, g.id)) why.push('эта деревня его уже прогнала');
+  if (robbed.includes(g.id)) why.push('он грабил её же людей');
+  if ((a.rep || 0) < -0.5 && !kinThere) why.push('о нём дурная слава');
+  if (!plus.length && !why.length) why.push(`${L.name} не берёт к себе разбойника`);
+  return { ok: !why.length && plus.length > 0, why, plus, L };
+}
+function askAsylum(S, a, g, causes) {
+  const J = asylumJudge(S, a, g), St = ownStats(S); St.asked++;
+  (a.asked || (a.asked = {}))[g.id] = S.tick;
+  if (J.ok) {
+    St.taken++;
+    const ev = log(S, 'exile', `«${g.name}» принимает разбойника ${nameCase(a, 'accusative')}: ${J.plus[0]}`, g.home.x, g.home.y, g.hue, { who: [a.id, J.L.id], gs: [g.id], causes, why: sent(J.plus) });
+    bio(S, a, 'returned', `Находит приют в «${g.name}»`, ev.id);
+    delete a.robber; a.rep = (a.rep || 0) - 0.2; join(S, a, g, J.L.id);
+    return { ok: true, ev };
+  }
+  St.turned++;
+  const ev = note(S, 'exile', `${a.name} просит приюта в «${g.name}» — отказ`, g.home.x, g.home.y, g.hue, { who: [a.id, J.L ? J.L.id : a.id], gs: [g.id], causes, why: sent(J.why) });
+  bio(S, a, 'exiled', `В приюте в «${g.name}» ${fem(a, 'ему', 'ей')} отказали`, ev.id);
+  return { ok: false, ev, why: J.why };
+}
+// a confession: the robber comes back to the village he robbed and offers the вира. Paid, he is forgiven and may live on.
+function confess(S, a, g, causes) {
+  const L = S._a.get(g.leader), St = ownStats(S); if (!L) return { ok: false };
+  const owe = (a.robbedFrom && a.robbedFrom[g.id]) || 2, vira = owe * 2;
+  St.confessed++;
+  const can = a.wealth >= vira, soft = L.coop > 0.5 || (L.norm || 0.5) > 0.55;
+  if (can || soft) {
+    St.pardoned++;
+    const pay = Math.min(a.wealth, vira); a.wealth -= pay; g.treasury += pay;
+    delete a.robber; if (a.robbedFrom) delete a.robbedFrom[g.id]; if (a.exiled) delete a.exiled[g.id]; if (a.exiledFrom === g.id) delete a.exiledFrom;
+    const ev = log(S, 'case', `${a.name} приходит с повинной в «${g.name}» и ${can ? `платит виру ${qty(pay, 'food')}` : 'отдаёт всё, что есть'}: ${L.name} ${fem(L, 'прощает', 'прощает')}`, g.home.x, g.home.y, g.hue, { who: [a.id, L.id], gs: [g.id], causes, why: sent([can ? 'вира вдвое против отнятого' : `${L.name} не хочет крови`, 'обида закрыта']) });
+    bio(S, a, 'freed', `Приходит с повинной в «${g.name}»: ${fem(a, 'прощён', 'прощена')}`, ev.id);
+    return { ok: true, ev };
+  }
+  const ev = log(S, 'case', `${a.name} приходит с повинной в «${g.name}», но платить виру нечем: ${L.name} гонит ${fem(a, 'его', 'её')} прочь`, g.home.x, g.home.y, g.hue, { who: [a.id, L.id], gs: [g.id], causes, why: `вира — ${qty(vira, 'food')}, а у ${nameCase(a, 'genitive')} столько нет` });
+  bio(S, a, 'exiled', `Приходит с повинной в «${g.name}», но платить нечем`, ev.id);
+  return { ok: false, ev };
+}
+// each month an outlaw who has robbed and is not hiding asks shelter of the nearest village that has not turned him away
+function outlawMonth(S) {
+  for (const a of S.agents) {
+    if (a.group || !a.robber || a.guide || (S.hero && S.hero.id === a.id)) continue;
+    if (hash01(a.id * 17 + S.tick) > 0.25) continue;
+    let best = null, bd = 1e9;
+    for (const g of S.groups) {
+      if (!g.home || g.dead || (a.asked && a.asked[g.id] && S.tick - a.asked[g.id] < 360 * 3)) continue;
+      const d = Math.hypot(g.home.x - a.x, g.home.y - a.y); if (d < bd && d < 600 && reach(S, a.x, a.y, g.home.x, g.home.y)) { bd = d; best = g; }
+    }
+    if (best) askAsylum(S, a, best);
+  }
+}
+
+/* ----- the hero's orders for his own trade ----- */
+function leaveCmd(S, o) {
+  const a = S._a.get(o.by), g = a && a.group && S._g.get(a.group);
+  if (!a || !g) return { ok: false, why: 'он и так без общины' };
+  if (g.leader === a.id) return { ok: false, why: 'глава не уходит от своих' };
+  (a.quit = a.quit || {})[g.id] = S.tick;
+  const ev = note(S, 'quit', `${a.name} уходит из «${g.name}»: ${fem(a, 'решил', 'решила')} жить своим умом`, a.x, a.y, g.hue, { who: [a.id], gs: [g.id] });
+  bio(S, a, 'quit', `Уходит из «${g.name}»`, ev.id); leave(S, a, 'move');
+  return { ok: true };
+}
+function guideCmd(S, o) {
+  const a = S._a.get(o.by); if (!a) return { ok: false, why: 'нет такого человека' };
+  if (a.guide) return { ok: false, why: 'он уже проводник' };
+  if (a.group && S._g.get(a.group).leader === a.id) return { ok: false, why: 'глава не уходит от своих' };
+  const ev = becomeGuide(S, a, `${a.name} ${fem(a, 'решил', 'решила')} водить путников`);
+  return ev ? { ok: true } : { ok: false, why: 'нет свободного родника или брода у дорог' };
+}
+function digCmd(S, o) {
+  const p = sealedPlace(S), a = S._a.get(o.by);
+  if (!p || !a) return { ok: false, why: 'запертого ключа нет' };
+  if (!(p.seal.st === 'sealed' || p.seal.st === 'digging')) return { ok: false, why: 'камни уже сняты' };
+  if (!S.hero || S.hero.id !== a.id) return { ok: false, why: 'копать велят только себе' };
+  if (o.stop) { delete S.hero.dig; delete a.dig; } else { S.hero.dig = p.id; a.dig = { x: p.x, y: p.y }; }
+  return { ok: true };
+}
+function robCmd(S, o) {
+  const a = S._a.get(o.by); if (!a) return { ok: false, why: 'нет такого человека' };
+  if (a.group) return { ok: false, why: 'сначала надо уйти из общины' };
+  if (a.guide) return { ok: false, why: 'проводник путников не грабит' };
+  if (o.stop) { delete a.robWill; delete a.robAt; return { ok: true }; }
+  // he goes to sit by the nearest way that people walk
+  let best = null, bd = 1e9;
+  for (const w of S.ways || []) { if (w.kind === 'tribute') continue; const pts = wayPts(w), m = pts[Math.floor(pts.length / 2)]; const d = Math.hypot(m.x - a.x, m.y - a.y); if (d < bd && reach(S, a.x, a.y, m.x, m.y)) { bd = d; best = m; } }
+  if (!best) return { ok: false, why: 'рядом нет дорог, где ходят люди' };
+  a.robWill = S.tick; a.robAt = { x: best.x, y: best.y };
+  return { ok: true };
+}
+function asylumCmd(S, o) {
+  const a = S._a.get(o.by), g = S._g.get(o.to);
+  if (!a || !g || !g.home || g.dead) return { ok: false, why: 'нет такой деревни' };
+  if (a.group) return { ok: false, why: 'он и так в общине' };
+  const r = askAsylum(S, a, g); return { ok: true, taken: r.ok };
+}
+function confessCmd(S, o) {
+  const a = S._a.get(o.by), g = S._g.get(o.to);
+  if (!a || !g || !g.home || g.dead) return { ok: false, why: 'нет такой деревни' };
+  const r = confess(S, a, g); return { ok: true, pardoned: r.ok };
+}
+// for the page: the sealed spring, the guides, the outlaws
+function ownView(S) {
+  const p = sealedPlace(S), s = p && p.seal;
+  return {
+    sealed: p ? { id: p.id, name: p.name, x: p.x, y: p.y, st: s.st, dug: Math.round(s.dug), need: SEAL_NEED, host: s.host ? (S._g.get(s.host) || {}).name || null : null,
+      opener: s.opener ? (s.opener.g ? (S._g.get(s.opener.g) || {}).name : (S._a.get(s.opener.who) || {}).name) || null : null, right: s.right || null, ev: s.freshEv || s.dugEv || s.ev || null } : null,
+    guides: S.agents.filter(a => a.guide).map(a => ({ id: a.id, name: a.name, x: a.guide.x, y: a.guide.y, where: a.guide.where, led: a.guide.led, since: a.guide.since, place: a.guide.place || null })),
+    outlaws: S.agents.filter(a => a.robber && !a.group).map(a => ({ id: a.id, name: a.name, robs: a.robs || 0, asked: Object.keys(a.asked || {}).length }))
+  };
 }
 /* ---------- «Ряд»: deals as a system (КМ2) ---------- */
 // A ряд is the old word for a deal. One frame for every deal of the world: an offer, an answer with its reasons, the
@@ -13560,7 +14179,20 @@ const HERO_CMD = {
   ryad: { args: { kind: ['pledge', 'share', 'shore', 'lodge'], from: 'id', to: 'id', field: 'id', house: 'key', grain: 'num', years: 'num', rent: 'num' },
     run: (S, o) => propose(S, o) },
   breach: { args: { deal: 'id', by: 'id' }, run: (S, o) => breachCmd(S, o) },
-  grieve: { args: { deal: 'id', how: ['sue', 'feud', 'bear'] }, run: (S, o) => grieveCmd(S, o) }
+  grieve: { args: { deal: 'id', how: ['sue', 'feud', 'bear'] }, run: (S, o) => grieveCmd(S, o) },
+  // КМ3: one's own trade — leave the community, keep a guide's stan, dig the sealed spring, take to the road, ask shelter, confess
+  leave: { args: { by: 'id' }, run: (S, o) => leaveCmd(S, o) },
+  guide: { args: { by: 'id' }, run: (S, o) => guideCmd(S, o) },
+  dig: { args: { by: 'id', stop: 'bool' }, run: (S, o) => digCmd(S, o) },
+  rob: { args: { by: 'id', stop: 'bool' }, run: (S, o) => robCmd(S, o) },
+  asylum: { args: { by: 'id', to: 'id' }, run: (S, o) => asylumCmd(S, o) },
+  confess: { args: { by: 'id', to: 'id' }, run: (S, o) => confessCmd(S, o) },
+  // КМ4: the family — court, name a guardian, feed the children first, take the family elsewhere, name a minor heir
+  court: { args: { by: 'id', to: 'id' }, run: (S, o) => courtCmd(S, o) },
+  guardian: { args: { by: 'id', to: 'id' }, run: (S, o) => guardianCmd(S, o) },
+  feed: { args: { by: 'id', stop: 'bool' }, run: (S, o) => feedCmd(S, o) },
+  move: { args: { by: 'id', to: 'id' }, run: (S, o) => moveCmd(S, o) },
+  heir: { args: { t: 'num', sex: ['m', 'f'] }, run: (S, o) => heirCmd(S, o) }
 };
 function queueDayIntent(S, command) { return stageDayIntent(S, command, false); }
 function cancelDayIntent(S, command) { return stageDayIntent(S, command, true); }
@@ -13747,6 +14379,7 @@ function move(S, plans, light, season, traders) {
     if (outing) { tx = outing.spot.x; ty = outing.spot.y; }
     else if (wp) { tx = wp.x + ((a.id * 7) % 15 - 7); ty = wp.y + ((a.id * 11) % 15 - 7); }
     else if (cp) { tx = cp.x + ((a.id * 7) % 9 - 4); ty = cp.y + ((a.id * 11) % 9 - 4); }
+    else if (a.dig && seasonOf(tick, S.climate) !== 3) { tx = a.dig.x + ((a.id * 7) % 9 - 4); ty = a.dig.y + ((a.id * 11) % 9 - 4); } // КМ3: the hero at the Former's stones
     else if (a.relocation && gH?.home) { tx = gH.home.x; ty = gH.home.y; }
     else if (escape) { tx = escape.x; ty = escape.y; }
     else if (a.pilgrim && gH?.home) { tx = a.pilgrim.back ? gH.home.x : a.pilgrim.x; ty = a.pilgrim.back ? gH.home.y : a.pilgrim.y; } // В2: the walk to a holy place and back
@@ -13817,6 +14450,11 @@ function move(S, plans, light, season, traders) {
         const r = 26 + (a.id % 3) * 9;
         tx = b.x + Math.cos(ang) * r; ty = b.y + Math.sin(ang) * r;
       }
+    } else if (a.robAt) {
+      tx = a.robAt.x + Math.cos(tick / 29 + a.id) * 30; ty = a.robAt.y + Math.sin(tick / 31 + a.id) * 30; // КМ3: by the way, waiting
+    } else if (a.guide) {
+      // КМ3: a guide keeps to his stan by the spring or the ford
+      tx = a.guide.x + Math.cos(tick / 37 + a.id) * 16; ty = a.guide.y + Math.sin(tick / 41 + a.id) * 16;
     } else {
       let n = nodeOf(S, a.tnode);
       if (!n || n.amt < 4 || (tick + a.id) % 90 === 0) {
@@ -13915,7 +14553,7 @@ function interact(S, a, b) {
     }
   } else if (!ga && !gb) {
     const d = 0.08 * (a.coop + b.coop) / 2 - 0.012; bump(a, b, d); bump(b, a, d);
-    if ((a.trust[b.id] || 0) > 0.22 && (b.trust[a.id] || 0) > 0.22 && rnd(S) < 0.05) {
+    if (!a.guide && !b.guide && (a.trust[b.id] || 0) > 0.22 && (b.trust[a.id] || 0) > 0.22 && rnd(S) < 0.05) {
       const sc = m => m.ambition * 0.7 + m.skill * 0.3 + m.status * 0.05;
       const L = sc(a) >= sc(b) ? a : b, o = L === a ? b : a;
       const g = createGroup(S, L, [o]);
@@ -13926,7 +14564,7 @@ function interact(S, a, b) {
     const s = ga ? b : a, m = ga ? a : b, g = S._groupsById[m.group], L = S._agentsById[g.leader];
     bump(s, m, 0.035 * s.coop + 0.008); bump(m, s, 0.02 * m.coop);
     const open = 0.18 + 0.5 * L.coop - 0.004 * g.members.length;
-    if ((s.trust[m.id] || 0) > (s.wealth < 1 ? 0.12 : 0.22) && rnd(S) < open * (s.wealth < 1 ? 0.9 : 0.5)) { join(S, s, g, m.id); s.trust[g.leader] = Math.max(s.trust[g.leader] || 0, 0.1); }
+    if (!s.guide && (s.trust[m.id] || 0) > (s.wealth < 1 ? 0.12 : 0.22) && rnd(S) < open * (s.wealth < 1 ? 0.9 : 0.5)) { join(S, s, g, m.id); s.trust[g.leader] = Math.max(s.trust[g.leader] || 0, 0.1); }
   } else {
     const h = S.hostility[key(ga, gb)] || 0, al = allied(S, ga, gb);
     const d = al ? 0.02 : h > 0.4 ? -0.03 * h : 0.012 * (a.coop + b.coop) / 2 - 0.004;
@@ -14197,7 +14835,7 @@ function monthly(S) {
     }
   }
   for (const a of S.agents) {
-    if (a.wealth > 1 || a.age < 15 || a.war) continue;
+    if (a.wealth > 1 || a.age < 15 || a.war || (a.guide && a.wealth > -3)) continue;
     const g0 = a.group && S._g.get(a.group);
     if (g0 && (a.role === 'leader' || g0.treasury > g0.members.length * (g0.members.length > 4 ? 1.2 : 2) || (g0.members.length > 4 && a.wealth > -0.4))) continue;
     let best = null, bv = -1e9, usual = null, usualScore = -1e9, memory = null;
@@ -14834,6 +15472,7 @@ function yearly(S) {
   archiveGC(S);
   ageYear(S);
   oldYear(S);
+  ownYear(S); // КМ3: a thirsty host may shut the opened spring
   circleYear(S);
   newsShipYear(S);
   omenYear(S);
@@ -14979,7 +15618,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

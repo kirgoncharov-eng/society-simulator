@@ -40,7 +40,7 @@ function monthly(S) {
     }
   }
   for (const a of S.agents) {
-    if (a.wealth > 1 || a.age < 15 || a.war) continue;
+    if (a.wealth > 1 || a.age < 15 || a.war || (a.guide && a.wealth > -3)) continue;
     const g0 = a.group && S._g.get(a.group);
     if (g0 && (a.role === 'leader' || g0.treasury > g0.members.length * (g0.members.length > 4 ? 1.2 : 2) || (g0.members.length > 4 && a.wealth > -0.4))) continue;
     let best = null, bv = -1e9, usual = null, usualScore = -1e9, memory = null;

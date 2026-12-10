@@ -85,6 +85,7 @@ function move(S, plans, light, season, traders) {
     if (outing) { tx = outing.spot.x; ty = outing.spot.y; }
     else if (wp) { tx = wp.x + ((a.id * 7) % 15 - 7); ty = wp.y + ((a.id * 11) % 15 - 7); }
     else if (cp) { tx = cp.x + ((a.id * 7) % 9 - 4); ty = cp.y + ((a.id * 11) % 9 - 4); }
+    else if (a.dig && seasonOf(tick, S.climate) !== 3) { tx = a.dig.x + ((a.id * 7) % 9 - 4); ty = a.dig.y + ((a.id * 11) % 9 - 4); } // КМ3: the hero at the Former's stones
     else if (a.relocation && gH?.home) { tx = gH.home.x; ty = gH.home.y; }
     else if (escape) { tx = escape.x; ty = escape.y; }
     else if (a.pilgrim && gH?.home) { tx = a.pilgrim.back ? gH.home.x : a.pilgrim.x; ty = a.pilgrim.back ? gH.home.y : a.pilgrim.y; } // В2: the walk to a holy place and back
@@ -155,6 +156,11 @@ function move(S, plans, light, season, traders) {
         const r = 26 + (a.id % 3) * 9;
         tx = b.x + Math.cos(ang) * r; ty = b.y + Math.sin(ang) * r;
       }
+    } else if (a.robAt) {
+      tx = a.robAt.x + Math.cos(tick / 29 + a.id) * 30; ty = a.robAt.y + Math.sin(tick / 31 + a.id) * 30; // КМ3: by the way, waiting
+    } else if (a.guide) {
+      // КМ3: a guide keeps to his stan by the spring or the ford
+      tx = a.guide.x + Math.cos(tick / 37 + a.id) * 16; ty = a.guide.y + Math.sin(tick / 41 + a.id) * 16;
     } else {
       let n = nodeOf(S, a.tnode);
       if (!n || n.amt < 4 || (tick + a.id) % 90 === 0) {
@@ -253,7 +259,7 @@ function interact(S, a, b) {
     }
   } else if (!ga && !gb) {
     const d = 0.08 * (a.coop + b.coop) / 2 - 0.012; bump(a, b, d); bump(b, a, d);
-    if ((a.trust[b.id] || 0) > 0.22 && (b.trust[a.id] || 0) > 0.22 && rnd(S) < 0.05) {
+    if (!a.guide && !b.guide && (a.trust[b.id] || 0) > 0.22 && (b.trust[a.id] || 0) > 0.22 && rnd(S) < 0.05) {
       const sc = m => m.ambition * 0.7 + m.skill * 0.3 + m.status * 0.05;
       const L = sc(a) >= sc(b) ? a : b, o = L === a ? b : a;
       const g = createGroup(S, L, [o]);
@@ -264,7 +270,7 @@ function interact(S, a, b) {
     const s = ga ? b : a, m = ga ? a : b, g = S._groupsById[m.group], L = S._agentsById[g.leader];
     bump(s, m, 0.035 * s.coop + 0.008); bump(m, s, 0.02 * m.coop);
     const open = 0.18 + 0.5 * L.coop - 0.004 * g.members.length;
-    if ((s.trust[m.id] || 0) > (s.wealth < 1 ? 0.12 : 0.22) && rnd(S) < open * (s.wealth < 1 ? 0.9 : 0.5)) { join(S, s, g, m.id); s.trust[g.leader] = Math.max(s.trust[g.leader] || 0, 0.1); }
+    if (!s.guide && (s.trust[m.id] || 0) > (s.wealth < 1 ? 0.12 : 0.22) && rnd(S) < open * (s.wealth < 1 ? 0.9 : 0.5)) { join(S, s, g, m.id); s.trust[g.leader] = Math.max(s.trust[g.leader] || 0, 0.1); }
   } else {
     const h = S.hostility[key(ga, gb)] || 0, al = allied(S, ga, gb);
     const d = al ? 0.02 : h > 0.4 ? -0.03 * h : 0.012 * (a.coop + b.coop) / 2 - 0.004;
