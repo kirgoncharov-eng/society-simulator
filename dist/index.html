@@ -266,6 +266,34 @@ body.flat #cv:active{cursor:grabbing}
 }
 .cardbox:has(.empty){display:none}
 .cardbox .card{margin:0;background:transparent;border:0;padding:16px 16px 18px;font-size:13.5px}
+.say-card{margin:2px 0 12px;padding:10px 12px 9px;border-left:3px solid var(--brass);border-radius:0 10px 10px 0;background:rgba(222,179,102,.09)}
+.say-card q{display:block;font:italic 500 15px/1.4 "Source Serif 4",Georgia,serif;color:var(--ink);quotes:"«" "»"}
+.say-card.small q{font-size:13.5px}
+.say-card .say-saw{margin:6px 0 0;font:italic 13px/1.35 "Source Serif 4",Georgia,serif;color:var(--brass-hi)}
+.say-card .say-why{margin:5px 0 0;font-size:11.5px;color:var(--muted)}
+.say-bubble{position:absolute;z-index:24;max-width:290px;padding:9px 12px 8px;border-radius:12px;background:var(--card-bg);border:1px solid var(--brass-line-hi);box-shadow:var(--shadow);pointer-events:none;font:italic 500 14px/1.38 "Source Serif 4",Georgia,serif;color:var(--ink);animation:sayIn .25s ease-out}
+.say-bubble::after{content:"";position:absolute;left:50%;bottom:-7px;width:12px;height:12px;margin-left:-6px;background:var(--card-bg);border-right:1px solid var(--brass-line-hi);border-bottom:1px solid var(--brass-line-hi);transform:rotate(45deg)}
+.say-bubble b{display:block;font:600 11.5px Inter,system-ui,sans-serif;color:var(--brass-hi);margin-bottom:2px;font-style:normal}
+.say-bubble span{display:block}
+.say-bubble i{display:block;margin-top:5px;font-size:12.5px;color:var(--brass-hi)}
+.say-bubble small{display:block;margin-top:5px;font:400 10.5px Inter,system-ui,sans-serif;color:var(--muted);font-style:normal}
+.say-bubble[hidden]{display:none}
+@keyframes sayIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.say-bubble{animation:none}}
+.v3lab .l3 .l3plaque{pointer-events:auto;cursor:pointer}
+.v3lab .l3 .l3plaque:hover{border-color:var(--brass-hi)}
+/* Летопись (#log): погодные статьи */
+.log .annal-y{padding:12px 4px 10px;border-bottom:1px solid var(--brass-line)}
+.annal-h{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;font:600 15px/1.2 "Source Serif 4",Georgia,serif;color:var(--brass-hi);letter-spacing:.02em}
+.annal-h small{font:italic 400 11.5px "Source Serif 4",Georgia,serif;color:var(--muted);letter-spacing:0}
+.annal{margin:0;font:400 14px/1.55 "Source Serif 4",Georgia,serif;color:var(--ink);text-align:left;hyphens:auto}
+.annal .cap{float:left;font:600 36px/.86 "Source Serif 4",Georgia,serif;color:var(--brass-hi);margin:4px 6px 0 0}
+.annal .ann{display:inline;padding:0;margin:0;min-height:0;border:0;border-radius:3px;background:none;font:inherit;color:inherit;text-align:inherit;cursor:pointer}
+.annal .ann:hover{background:rgba(222,179,102,.14);color:var(--ink)}
+.annal .ann.big{font-weight:600}
+.annal .ann-why{font-style:italic;font-weight:400;color:var(--muted)}
+.annal .story-tag{font:600 10.5px Inter,system-ui,sans-serif;color:var(--brass-hi)}
+.log .annal-quiet{padding:7px 4px;font:italic 12.5px "Source Serif 4",Georgia,serif;color:var(--muted);border-bottom:1px solid var(--brass-line)}
 .cx{
   position:absolute;right:8px;top:8px;min-height:30px;width:30px;padding:0;border:1px solid transparent;
   border-radius:8px;background:transparent;font-size:20px;line-height:1;color:var(--muted);z-index:2;
@@ -14528,6 +14556,157 @@ function dealsOf(S, who, all) {
   return (S.deals || []).filter(d => (all || d.state === 'offer' || d.state === 'open' || d.state === 'paying') &&
     (gid != null ? d.g === gid || d.from === gid || d.to === gid : dealParty(S, d, who))).sort((x, y) => y.t - x.t).map(d => dealView(S, d.id));
 }
+/* ---------- Голос жителя: что человек скажет, если к нему подойти ---------- */
+// Read-only: a person's words are drawn from the state of the world and change nothing in it. No S.rng: the choice of
+// wording uses a hash of the person and the month, so the same person says the same thing within a month and a seed
+// still gives the same world. What matters most to them comes first: war, plague, thirst, hunger, a blood feud, a
+// fresh grave, a ряд broken against them, debt, their own plans, a grudge against the chief, love and enmity, the
+// house they live in, signs in the sky, news from the old shore, memory of the landing, and last of all the day's work.
+// Each line knows why it is said (a short cause) and, when there is one, the chronicle event behind it.
+// The village speaks through its sayings (ЛМ7): when a saying fits the matter, the person ends with it.
+const VOICE_SAYING = { hunger: 'granary', famine: 'granary', word: 'word', deal: 'word', war: 'bound', tribute: 'bound', plague: 'pit', sea: 'sea', old: 'stones', memory: 'stones' };
+const VOICE_WORK = {
+  farm: [['Зимой в поле делать нечего: чиню сбрую да точу серп.'], ['Земля оттаяла — пора пахать, пока не пересохла.', 'Сеять надо вовремя: день весной год кормит.'], ['Хлеб наливается. Лишь бы град не побил.', 'Полоть да полоть, а сорняк всё одно лезет.'], ['Жнём, пока погода держит.', 'Снопы в овин — тогда и вздохнуть можно.']],
+  fish: [['Лёд у берега, сети сушатся. Жду весны.'], ['Рыба нынче глубоко ходит.'], ['С рассвета в море. К вечеру бы с уловом.'], ['Осенний шторм лодки не жалеет — гляжу на небо.']],
+  herd: [['Скотину бы до весны дотянуть, сена в обрез.'], ['Телята пошли — глаз да глаз.'], ['Пасу на дальнем лугу: там трава гуще.'], ['Скоро резать часть стада — всех не прокормить.']],
+  hay: [['Сено кончается, а до травы далеко.'], ['Трава поднимается.'], ['Коси коса, пока роса.'], ['Стога сметали — зимовать можно.']],
+  wood: [['Лес рубить — не языком молоть.', 'Без дров зиму не пережить.']],
+  water: [['Воду ношу с утра до ночи. Колодец бы ближе.']],
+  gather: [['Ягоды, коренья, птица в силках — лес кормит, если знать места.']],
+  build: [['Брёвна сами в сруб не лягут.']],
+  stone: [['Камень тяжёл, да стоит века.']],
+  craft: [['Руки заняты — голова спокойна.']],
+  trade: [['Где купец прошёл, там и дорога.', 'Сегодня мена хорошая была.']],
+  guard: [['Стою на страже. Чужих у межи не видно — и ладно.']],
+  pray: [['Служу у святилища. Люди приходят со своими бедами.']],
+  lead: [['На мне вся деревня. Каждый идёт со своей нуждой.']],
+  home: [['Дом, дети, огород — день и прошёл.']]
+};
+const voicePick = (a, S, arr, k = 0) => arr[Math.floor(hash01((a.id | 0) * 7919 + Math.floor(S.tick / 30) * 131 + k * 977) * arr.length)];
+// the person's line about grief, read from their life chronicle (the last year and a half)
+function voiceGrief(S, a, add) {
+  const bio = a.bio || [];
+  for (let i = bio.length - 1; i >= 0 && S.tick - bio[i][0] < 540; i--) {
+    const [t, k, txt, ev] = bio[i], f = a.sex === 'f';
+    if (k === 'spouseDied') {
+      const m = /(муж|жена)\s+(\S+)/.exec(txt || '');
+      add(82, 'grief', m ? `Как схоронил${f ? 'а' : ''} ${m[2]}, всё из рук валится. Дом пустой.` : 'Дом без хозяина пустой.', ev, 'недавно овдовел' + (f ? 'а' : ''));
+      return;
+    }
+    if (k === 'childDied') {
+      const son = /сын/.test(txt || '');
+      add(84, 'grief', `Схоронили ${son ? 'сына' : 'дочку'}${/мор/.test(txt || '') ? ' — мор забрал' : /голод/.test(txt || '') ? ' — от голода' : ''}. На пустую люльку смотреть не могу.`, ev, `умер${son ? '' : 'ла'} ${son ? 'сын' : 'дочь'}`);
+      return;
+    }
+    if (k === 'orphan') { add(72, 'grief', `Остал${f ? 'ась' : 'ся'} без отца и матери. Теперь сам${f ? 'а' : ''} за себя.`, ev, 'осиротел' + (f ? 'а' : '')); return; }
+    if (k === 'marry' && S.tick - t < 360) { add(52, 'marry', voicePick(a, S, ['Свадьбу сыграли — теперь свой угол ставить.', 'Женаты недавно, а уже про детей думаем.']), ev, 'недавняя свадьба'); return; }
+  }
+}
+function voiceDeals(S, a, add) {
+  for (const d of S.deals || []) {
+    if (!isRyad(d) || !dealParty(S, d, a.id)) continue;
+    const v = ryadView(S, d), asker = ryadAsker(S, d), holder = ryadHolder(S, d), mine = asker && asker.id === a.id;
+    const oth = mine ? holder : asker, other = mine ? v.holderName : v.askerName, otherI = oth ? nameCase(oth, 'instrumental') : null, what = String(v.what || '').split(':')[0], wit = v.witnesses && v.witnesses.length ? v.witnesses.join(' и ') : null;
+    if (d.breach && !d.breach.done && S.tick - d.breach.t < 720) {
+      if (d.breach.victim === a.id) add(80, 'word', `${v.breach.byName || 'Он'} нарушил ряд: ${what}. ${wit ? `Видоки ${wit} помнят, о чём рядились. ` : ''}Пойду к старейшинам.`, d.breach.ev || d.ev, 'ряд нарушен против него');
+      else if (d.breach.by === a.id) add(74, 'word', `Не сдержал${a.sex === 'f' ? 'а' : ''} я ряда с ${d.breach.victim != null && S._a.get(d.breach.victim) ? nameCase(S._a.get(d.breach.victim), 'instrumental') : 'соседом'}. Люди косо смотрят — и правы.`, d.breach.ev || d.ev, 'сам нарушил ряд');
+      continue;
+    }
+    if (d.state === 'offer' && mine) add(54, 'deal', `Просил${a.sex === 'f' ? 'а' : ''} ${other || 'хозяина'} о ряде: ${what}. Жду, что скажет.`, d.ev, 'ждёт ответа на ряд');
+    else if (d.state === 'open' || d.state === 'paying') add(46, 'deal', mine ? `Рядились мы с ${otherI || 'хозяином'}: ${what}. Слово дано при видоках — держу.` : `${other || 'Сосед'} у меня по ряду: ${what}. Посмотрим, как сдержит слово.`, d.ev, 'живёт по ряду');
+  }
+}
+function voiceConcerns(S, a) {
+  const out = [], add = (score, topic, text, ev, why) => { if (text) out.push({ score, topic, text, ev: ev || null, why: why || '' }); };
+  const g = a.group != null ? S._g.get(a.group) : null, f = a.sex === 'f', season = seasonOf(S.tick, S.climate), yr = Math.floor(S.tick / 360);
+  const n = g ? g.members.length : 0, L = g && S._a.get(g.leader), lead = L === a;
+  // war and the march
+  if (a.war) {
+    const w = (S.wars || []).find(x => x.id === a.war), B = w && S._g.get(w.def);
+    add(95, 'war', w && w.phase === 'march' ? `Идём на «${B ? B.name : 'соседей'}». Копьё наточено, а сердце не на месте.` : 'Возвращаемся из похода. Скорее бы домой.', w && w.ev, 'в походе');
+  }
+  if (g && g.sick) add(92, 'plague', voicePick(a, S, ['Мор ходит по дворам. Детей из дому не выпускаю.', 'Мор у нас. Каждое утро считаю, кто не встал.']), null, 'в деревне мор');
+  if (g && g.thirst) add(90, 'thirst', 'Воды нет. Губы трескаются, а до воды полдня ходу.', null, 'в деревне нет воды');
+  if (a.wealth < 0) add(season === 0 ? 88 : 80, 'hunger', season === 0 ? 'Живот подводит. До весны бы дотянуть.' : voicePick(a, S, ['Третий день на кореньях да ракушках.', 'Есть нечего. Последнее детям отдаю.']), null, 'голодает');
+  else if (g && g.home && g.famY === yr) add(68, 'famine', 'Голодная зима у нас. Кто сыт — тот молчит, кто голоден — тот считает.', null, 'голодная зима в деревне');
+  else if (g && g.home && (season === 3 || season === 0) && g.treasury < n * 2) add(lead ? 76 : 56, 'hunger', lead ? `Амбар почти пуст, а ртов ${n}. Придётся просить у соседей или резать скот.` : 'Запаса до весны мало. Считаю каждую меру.', null, 'мало еды до весны');
+  if (g && (g.coldRun || 0) >= 2) add((season === 0 ? 50 : 36) + (lead ? 20 : 0), 'cold', voicePick(a, S, lead ? ['Дров на зиму не хватит. Надо гнать людей в лес, пока снег не лёг.'] : a.job === 'wood' ? ['Рублю с утра до темна, а дров всё одно не хватает.'] : ['Дров не хватает, топим соломой. В избе дым, дети кашляют.', 'Очаг еле тлеет. Спим одетыми.', 'Лес вырубили, за дровами ходим всё дальше.'], 3), null, 'в деревне не хватает дров');
+  // the blood feud
+  if (a.feud && !a.feud.done) add(84, 'feud', `За ${a.feud.rel} ${a.feud.v} я не забыл${f ? 'а' : ''}. ${a.feud.personal ? a.feud.Lname : `«${a.feud.gname}»`} ещё ответ${a.feud.personal ? 'ит' : 'ят'}.`, a.feud.ev, 'ждёт мести');
+  voiceGrief(S, a, add);
+  voiceDeals(S, a, add);
+  if (a.bond || a.debt) {
+    const cr = a.cred != null ? S._a.get(a.cred) : null;
+    if (a.bond) add(78, 'debt', `Всё, что сверх хлеба, уходит ${cr ? cr.name : 'заимодавцу'}. Когда же кончится эта кабала?`, null, 'в кабале');
+    else add(52, 'debt', `Должен${f ? 'на' : ''} ${cr ? cr.name : 'соседу'} ${Math.round(a.debt)} ${pl(Math.round(a.debt), 'меру', 'меры', 'мер')}. Спать не даёт.`, null, 'в долгу');
+  }
+  // what they want for themselves
+  for (const x of a.goals || []) {
+    if (x.end) continue;
+    if (x.k === 'power') add(58, 'goal', 'Придёт день — и мне держать слово на сходе.', x.ev, 'хочет власти');
+    else if (x.k === 'match') add(58, 'goal', `Хочу выдать ${x.dName || 'дочь'} за сына вождя. Тогда и наш род поднимется.`, x.ev, 'задумал выгодную партию');
+    else if (x.k === 'return') add(56, 'goal', 'Тянет меня назад, туда, откуда ушёл. Не тут моё место.', x.ev, 'хочет вернуться');
+    else if (x.k === 'house') add(62, 'goal', 'Отцовский дом у нас отняли. Верну, чего бы ни стоило.', x.ev, 'хочет вернуть отцовский дом');
+  }
+  // the chief and how the village is ruled
+  if (g && L && !lead) {
+    const why = resWhy(S, a);
+    if ((a.intr || 0) > 2) add(62, 'leader', `Пора бы «${g.name}» другого вождя. Я не ${f ? 'одна' : 'один'} так думаю.`, null, 'плетёт интриги против вождя');
+    else if (why.length && (a.res || 0) > 0.35) add(52, 'leader', voiceGrudge(why[0][0], L, f), why[0][1], 'недоволен' + (f ? 'а' : '') + ' вождём');
+  }
+  if (g && g.lord) { const lord = S._g.get(g.lord); if (lord) add(lead ? 62 : 44, 'tribute', `Каждый год возим дань в «${lord.name}». Сколько можно?`, null, 'деревня платит дань'); }
+  if (lead && g.site) { const K = BUILD_KINDS[g.site.kind]; add(45, 'build', `Достроим ${K ? K.word : 'начатое'} — тогда заживём.`, null, 'деревня строится'); }
+  // the people closest to them
+  for (const [id, b] of Object.entries(a.bonds || {})) {
+    const o = S._a.get(+id); if (!o) continue;
+    if (b[0] === 'love') add(50, 'love', voicePick(a, S, [`${o.name} из головы не идёт.`, `Как ${o.name} мимо пройдёт — сердце в пятки.`], 1), b[5], 'влюблен' + (f ? 'а' : ''));
+    else if (b[0] === 'enemy') add(57, 'enemy', `С ${nameCase(o, 'instrumental')} нам на одной земле тесно${b[3] ? `: ${b[3]}` : ''}.`, b[5], 'вражда');
+    else if (b[0] === 'rival') add(40, 'enemy', `${o.name} всё норовит меня обойти.`, b[5], 'соперничество');
+    else if (b[0] === 'mentor') add(34, 'mentor', `Учусь у ${nameCase(o, 'genitive')}. Руки у ${o.sex === 'f' ? 'неё' : 'него'} золотые.`, b[5], 'учится ремеслу');
+  }
+  if (a.preg) add(54, 'child', 'Жду ребёнка. Лишь бы зима была сытая.', null, 'ждёт ребёнка');
+  if (g && g.home && !a.shel) add(a.shelter ? (season === 0 ? 66 : 48) : 64, 'roof', a.shelter ? 'Живём в шалаше. Ветер насквозь — до зимы бы избу.' : 'Своего угла нет. Где ночь застанет, там и сплю.', null, a.shelter ? 'живёт в шалаше' : 'без крыши');
+  // signs, the old shore, the island's memory
+  const om = (S.omens || []).filter(o => S.tick - o.t < 360).pop();
+  if (om) add(47, 'omen', om.k === 'comet' ? `Видел${f ? 'а' : ''} хвостатую звезду над морем. Не к добру это.` : om.k === 'plague' ? 'Мор — это нам за грехи. Боги не просто так гневаются.' : 'Засуха — знак. Кто-то прогневил богов, а платим все.', om.ev, 'недавнее знамение');
+  const hl = a.born !== 'child' && (S.homelands || []).find(h => h.id === a.homeland);
+  const key = hl && (ORIGINS[hl.origin] || {}).shore, C = key && S.circle ? S.circle[key] : null;
+  if (C && S.tick - C.t < 720 && CIRCLE[key] && CIRCLE[key][C.s]) add(42, 'circle', `С родины вести: ${CIRCLE[key][C.s]}.`, null, 'вести со старого берега');
+  if (a.born !== 'child' && a.born !== 'out' && a.age > 45) add(36, 'memory', 'Я ещё помню, как наша лодка ткнулась в этот берег. Тут тогда один лес стоял.', null, 'из первых поселенцев');
+  if (g && g.home && g.oldTales) for (const p of S.places || []) {
+    const tl = p.old && g.oldTales[p.id];
+    if (tl && OLD_TALE[tl.v]) { add(34, 'old', `Про ${p.name} у нас говорят: ${OLD_TALE[tl.v]}.`, p.ev, 'след Прежних рядом'); break; }
+  }
+  // the day's work: always there to say
+  const work = VOICE_WORK[a.job] || VOICE_WORK.home, row = work[Math.min(work.length - 1, work.length === 4 ? season : 0)];
+  add(10, 'work', voicePick(a, S, row, 2), null, 'дневная работа');
+  // matters of equal weight take turns from person to person and month to month
+  for (const c of out) if (c.score < 85) c.score += (hash01((a.id | 0) * 31 + c.topic.length * 7 + Math.floor(S.tick / 30) * 13 + c.score) - 0.5) * 14;
+  out.sort((x, y) => y.score - x.score);
+  return out;
+}
+// a grudge in the person's own words: «вождь забирает себе 32% общего урожая» → «Вождь Ромир треть урожая себе гребёт»
+const VOICE_PART = p => p >= 45 ? 'половину' : p >= 30 ? 'треть' : p >= 20 ? 'четверть' : 'пятую часть';
+function voiceGrudge(w, L, f) {
+  const take = /(\d+)% общего урожая/.exec(w);
+  if (take) return `Вождь ${L.name} ${VOICE_PART(+take[1])} урожая себе гребёт. Терпим, да долго ли?`;
+  if (/своего поля нет/.test(w)) return `Своего поля нет, батрачу на чужом. Разве за этим мы сюда плыли?`;
+  if (/с вождём вражда/.test(w)) return `С вождём у меня счёты: ${w.replace(/^с вождём вражда:\s*/, '')}. Такое не забывают.`;
+  return `Не по правде у нас: ${w}. Терпим, да долго ли?`;
+}
+// what the person says: the i-th most pressing matter (a second click asks about the next one)
+function voiceOf(S, who, i = 0) {
+  const a = typeof who === 'object' ? who : S._a.get(who);
+  if (!a) return null;
+  const all = voiceConcerns(S, a);
+  // the same matter is not said twice in a row in different words
+  const seen = new Set(), list = all.filter(c => !seen.has(c.topic) && seen.add(c.topic));
+  const c = list[((i % list.length) + list.length) % list.length];
+  const g = a.group != null ? S._g.get(a.group) : null, ks = new Set(((g && g.sayings) || []).map(x => x.k));
+  const sk = VOICE_SAYING[c.topic];
+  const saying = sk && ks.has(sk) ? SAYINGS[sk].text : null;
+  return { text: c.text, topic: c.topic, why: c.why, ev: c.ev, saying, i: ((i % list.length) + list.length) % list.length, n: list.length, topics: list.map(x => x.topic) };
+}
 /* ---------- КМ1.2: player intentions at the day boundary ---------- */
 const preparedDayEnds = new WeakMap();
 
@@ -15989,7 +16168,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -22178,8 +22357,18 @@ function drawTrailsAndWays(c, W0, k = 1, isMain = false) {
     c.stroke(cache.pRoad);
   }
 
-  // 2. L6 road meaning overlays
-  if (cache.hasWays) {
+  // 2. L6 road meaning overlays. Живой мир: on the plain map a road is packed earth; its meaning (trade, pilgrims,
+  // tribute, robbers, salt and iron) is coloured only under the lenses that ask about it, so nothing glows for no reason
+  const meaning = typeof mapLens === 'undefined' || mapLens === 'trade' || mapLens === 'realm' || mapLens === 'bonds';
+  if (cache.hasWays && !meaning) {
+    c.strokeStyle = C.dark ? 'rgba(150,126,92,.62)' : 'rgba(146,112,68,.62)';
+    c.lineWidth = 3.0 * k;
+    for (const path of [cache.ovTribute, cache.ovTrade, cache.ovPilgrim, cache.ovRobber, cache.ovSalt, cache.ovIron]) c.stroke(path);
+    c.strokeStyle = C.dark ? '#7d735f' : '#a89b82';
+    c.lineWidth = 3.6 * k;
+    c.stroke(cache.ovPaved);
+  }
+  if (cache.hasWays && meaning) {
     // Tribute road (unpaved): muted, subdued tone
     c.strokeStyle = C.dark ? 'rgba(146,154,158,.46)' : 'rgba(116,118,112,.48)';
     c.lineWidth = 3.2 * k;
@@ -22651,13 +22840,8 @@ function handle2DWayHover(e) {
   const wy = ((e.clientY - r.top) * dpr - T.oy) / T.k;
   const tol = Math.max(6, Math.min(18, (10 * dpr) / T.k));
   const hit = findWaysAt(S, wx, wy, tol);
-  if (hit && hit.ways.length) {
-    cv.style.cursor = 'pointer';
-    showWayTip(hit.ways[0], hit.ways, e.clientX, e.clientY, false);
-  } else {
-    cv.style.cursor = '';
-    if (wayHover.activeId) scheduleHideWayTip();
-  }
+  // Живой мир: a road no longer lights up and opens under a passing pointer; it answers a click
+  cv.style.cursor = hit && hit.ways.length ? 'pointer' : '';
 }
 
 function handle2DWayClick(wx, wy, clientX, clientY) {
@@ -22689,13 +22873,7 @@ function handle3DWayHover(e) {
   const camDist = V3.cam.position.distanceTo(hitG.point);
   const tol = Math.max(7, Math.min(20, camDist * 0.016));
   const hit = findWaysAt(S, hitG.point.x, hitG.point.z, tol);
-  if (hit && hit.ways.length) {
-    V3.ren.domElement.style.cursor = 'pointer';
-    showWayTip(hit.ways[0], hit.ways, e.clientX, e.clientY, false);
-  } else {
-    V3.ren.domElement.style.cursor = '';
-    if (wayHover.activeId) scheduleHideWayTip();
-  }
+  V3.ren.domElement.style.cursor = hit && hit.ways.length ? 'pointer' : '';
 }
 
 function handle3DWayClick(e) {
@@ -26527,7 +26705,7 @@ function storyList() {
   if (!c) return '<li class="empty">Выберите человека на карте или в списке деревень: здесь будет его история — его события, его семьи, рода и деревни.</li>';
   const items = SIM.storyOf(S, sel, 60);
   return `<li class="empty">История: ${esc(c.a.name)}${c.a.alive === false || !S._a.has(sel) ? ' (умер' + (c.a.sex === 'f' ? 'ла' : '') + ')' : ''}</li>` +
-    (items.map(({ ev, why, rel }) => chronicleEntry(ev, why === 'family' ? esc(relWord(rel)) : STORY_TAG[why] || '')).join('') || '<li class="empty">Пока ничего.</li>');
+    ((typeof annalHtml === 'function' ? (() => { const tags = new Map(items.map(({ ev, why, rel }) => [ev.id, why === 'family' ? esc(relWord(rel)) : STORY_TAG[why] || ''])); return annalHtml(items.map(x => x.ev), e => tags.get(e.id)); })() : items.map(({ ev, why, rel }) => chronicleEntry(ev, why === 'family' ? esc(relWord(rel)) : STORY_TAG[why] || '')).join('')) || '<li class="empty">Пока ничего.</li>');
 }
 function chronicleEntry(e, tag) {
   const major = isMajor(e);
@@ -26574,7 +26752,7 @@ function updateChronicle(force) {
   if (force || events[0]?.id !== lastEvt) {
     lastEvt = events[0]?.id;
     const list = events.filter(e => logAll ? shownInAll(e) : isKey(e)).slice(0, 50);
-    $('log').innerHTML = list.map(e => chronicleEntry(e)).join('') || '<li class="empty">Пока ничего важного.</li>';
+    $('log').innerHTML = (typeof annalHtml === 'function' ? annalHtml(list) : list.map(e => chronicleEntry(e)).join('')) || '<li class="empty">Пока ничего важного.</li>';
   }
 }
 // a trait in words: «Властолюбие — честолюбив», a small bar, and on hover what it is and what it changes
@@ -26739,6 +26917,7 @@ function card() {
   const el = $('card');
   if (!sel) {
     if (selHouse) renderHouseCard();
+    else if (typeof selThing !== 'undefined' && selThing && typeof renderThingCard === 'function') renderThingCard();
     return;
   }
   selHouse = null;
@@ -26751,6 +26930,7 @@ function card() {
   const en = rel.filter(r => r[1] < -.2).sort((x, y) => x[1] - y[1]).slice(0, 3).map(r => r[0].name);
   const life = (a.master ? ` · ${TITLE[a.master]}` : '') + (a.brewed !== undefined ? ' · пивовар' : '') + (g && g.home ? ` · ${JOB[a.job] || 'без дела'} · ${a.shel ? 'живёт в доме' : a.shelter ? 'живёт в шалаше' : 'без крыши'}` : g ? ' · кочует' : '');
   el.innerHTML = `<h3>${esc(a.name)}</h3><p class="role">${role}${boss && boss !== L ? `, подчиняется ${esc(boss.name)}` : ''}${life} · ${Math.floor(a.age)} ${Math.floor(a.age) % 10 === 1 && Math.floor(a.age) % 100 !== 11 ? 'год' : Math.floor(a.age) % 10 > 1 && Math.floor(a.age) % 10 < 5 && (Math.floor(a.age) % 100 < 12 || Math.floor(a.age) % 100 > 14) ? 'года' : 'лет'} · ${a.born === 'child' ? (a.sex === 'f' ? 'родилась здесь' : 'родился здесь') : a.born === 'out' ? (a.sex === 'f' ? 'пришла извне' : 'пришёл извне') : 'из первых поселенцев'}</p>
+  ${typeof voiceCardHtml === 'function' ? voiceCardHtml(a) : ''}
   ${typeof captivePersonTxt === 'function' ? captivePersonTxt(a) : ''}
   ${typeof riverFishCardTxt === 'function' ? riverFishCardTxt(a) : ''}
   ${typeof seaFishCardTxt === 'function' ? seaFishCardTxt(a) : ''}
@@ -27354,6 +27534,329 @@ document.addEventListener('click', ev => {
   if (typeof gotoMapPoint === 'function') gotoMapPoint(p.x, p.y, 2.6, 260);
   else { vt = { x: p.x, y: p.y, z: 2.6 }; if (typeof fly3D === 'function' && V3.on) fly3D(p.x, p.y); }
 });
+/* ---------- Живой мир: на карте кликается всё, люди отвечают, когда к ним подходишь ---------- */
+// One picker for the 2D map and the 3D ground: a person, a house, any village building (кузня, амбар, колодец, мельница,
+// святилище…), a field, a place of memory or a trace of the Former, a ruin, the village itself. Each has a card that
+// reads the world (SIM views); nothing here changes it. A person clicked on the map says what matters to them right
+// now (SIM.voiceOf): the words appear over their head and at the top of their card; a second click asks about the next.
+let selThing = null;
+const SAY = { id: null, i: 0, v: null, until: 0, el: null };
+const THING_WORD = { cemetery: 'кладбище', thing: 'место схода', castle: 'деревянный замок на насыпи', hillfort: 'городище' };
+const thingWord = k => BUILD_LABEL[k] || THING_WORD[k] || SIM.BUILD_KINDS?.[k]?.word || 'постройка';
+const capWord = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const yrOf = t => Math.floor((t || 0) / 360);
+// who works at a building: the job that belongs to it
+const WORK_AT = { smithy: ['forgeIron', 'craft'], bloomery: ['forgeIron'], kiln: ['firePots'], saltern: ['boilSalt'], charcoal: ['burnCharcoal'], shrine: ['pray'], priesthouse: ['pray'], chapel: ['pray'], temple: ['pray'], well: ['water'], workshop: ['craft'], pier: ['fish'], haybarn: ['hay'], shepherdHut: ['herd'], granary: ['farm'], inn: ['trade'], tavern: ['trade'], mill: ['farm'] };
+
+function inRect(wx, wy, b, ang, pad) {
+  const fp = b.footprint || { width: 8, depth: 8 }, dx = wx - b.x, dy = wy - b.y, ca = Math.cos(-ang), sa = Math.sin(-ang);
+  const lx = dx * ca - dy * sa, ly = dx * sa + dy * ca;
+  return Math.abs(lx) <= fp.width * 0.5 + pad && Math.abs(ly) <= fp.depth * 0.5 + pad;
+}
+function inPoly(x, y, pts) {
+  let c = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i], b = pts[j];
+    if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c;
+  }
+  return c;
+}
+// the nearest thing under the pointer; tol is in world units (grows when the camera is far)
+function pickWorld(x, y, tol) {
+  if (!S) return null;
+  let best = null, bd = Infinity;
+  const take = (d, hit) => { if (d < bd) { bd = d; best = hit; } };
+  for (const g of S.groups) {
+    if (!g.home || Math.hypot(g.home.x - x, g.home.y - y) > 320) continue;
+    for (const b of g.builds || []) {
+      if (b.kind === 'palisade' || b.kind === 'bridge' || b.x == null) continue;
+      if (inRect(x, y, b, b.angle || 0, 1.5 + tol * 0.15)) take(Math.hypot(b.x - x, b.y - y) * 0.6, { kind: 'build', gid: g.id, bid: b.id });
+    }
+    (g.fields || []).forEach((f, i) => {
+      const pts = f.strip && f.strip.points;
+      const on = pts && pts.length > 2 ? inPoly(x, y, pts) : Math.hypot(f.x - x, f.y - y) < 8;
+      if (on) take(6 + Math.hypot(f.x - x, f.y - y) * 0.3, { kind: 'field', gid: g.id, fi: i });
+    });
+    const dv = Math.hypot(g.home.x - x, g.home.y - y);
+    if (dv < 16 + tol) take(14 + dv, { kind: 'village', gid: g.id });
+  }
+  for (const p of S.places || []) { const d = Math.hypot(p.x - x, p.y - y); if (d < 10 + tol) take(d + 2, { kind: 'place', id: p.id }); }
+  (S.ruins || []).forEach((r, i) => { const d = Math.hypot(r.x - x, r.y - y); if (d < 26 + tol) take(d + 8, { kind: 'ruin', i }); });
+  return best;
+}
+// the person nearest the pointer on the ground, within tol
+function pickPersonNear(x, y, tol) {
+  let best = null, bd = tol;
+  for (const a of S.agents) {
+    const p3 = V3.on && V3.actors && V3.actors.get(a.id), d0 = p3 ? { x: p3.x, y: p3.z } : D.get(a.id);
+    if (!d0) continue;
+    const d = Math.hypot(d0.x - x, d0.y - y);
+    if (d < bd) { bd = d; best = a; }
+  }
+  return best;
+}
+
+/* ---------- the person speaks ---------- */
+function speak(id) {
+  if (!SIM.voiceOf) return;
+  const again = SAY.id === id && performance.now() < SAY.until;
+  SAY.i = again ? SAY.i + 1 : 0;
+  SAY.id = id;
+  SAY.v = SIM.voiceOf(S, id, SAY.i);
+  SAY.until = performance.now() + 9000;
+  if (!SAY.el) {
+    SAY.el = document.createElement('div');
+    SAY.el.className = 'say-bubble';
+    SAY.el.setAttribute('aria-live', 'polite');
+    plate.appendChild(SAY.el);
+  }
+  const a = S._a.get(id), v = SAY.v;
+  SAY.el.innerHTML = v ? `<b>${esc(a ? a.name : '')}</b><span>${esc(v.text)}</span>${v.saying ? `<i>Как у нас говорят: «${esc(v.saying)}»</i>` : ''}${v.n > 1 ? `<small>${SAY.i + 1} из ${v.n} · нажмите ещё раз — расскажет другое</small>` : ''}` : '';
+  SAY.el.hidden = !v;
+}
+function voiceCardHtml(a) {
+  if (!SIM.voiceOf) return '';
+  const v = SAY.id === a.id && SAY.v ? SAY.v : SIM.voiceOf(S, a.id, 0);
+  if (!v) return '';
+  return `<div class="say-card"><q>${esc(v.text)}</q>${v.saying ? `<p class="say-saw">Как у нас говорят: «${esc(v.saying)}»</p>` : ''}<p class="say-why">${esc(capWord(v.why))}${evLink(v.ev)}${v.n > 1 ? ` · <button type="button" class="evlink" data-say="${a.id}">Спросить о другом</button>` : ''}</p></div>`;
+}
+function placeSayBubble() {
+  requestAnimationFrame(placeSayBubble);
+  const el = SAY.el;
+  if (!el || el.hidden) return;
+  const a = SAY.id != null && S && S._a.get(SAY.id);
+  if (!a || performance.now() > SAY.until) { el.hidden = true; return; }
+  let sx, sy;
+  if (V3.on && V3.cam) {
+    const p3 = V3.actors && V3.actors.get(a.id), d = p3 ? { x: p3.x, y: p3.z } : D.get(a.id) || a;
+    const v = new THREE.Vector3(d.x, Math.max(0, gh(d.x, d.y)) + 7.5, d.y).project(V3.cam);
+    if (v.z > 1) { el.style.visibility = 'hidden'; return; }
+    sx = (v.x + 1) / 2 * plate.clientWidth; sy = (1 - v.y) / 2 * plate.clientHeight;
+  } else {
+    const d = D.get(a.id) || a, r = cv.getBoundingClientRect(), k = cv.width / Math.max(1, r.width);
+    sx = (d.x * T.k + T.ox) / k; sy = (d.y * T.k + T.oy) / k - 10;
+  }
+  const w = el.offsetWidth, h = el.offsetHeight;
+  el.style.visibility = '';
+  el.style.left = `${Math.round(Math.max(8, Math.min(plate.clientWidth - w - 8, sx - w / 2)))}px`;
+  el.style.top = `${Math.round(Math.max(8, sy - h - 12))}px`;
+}
+requestAnimationFrame(placeSayBubble);
+
+/* ---------- cards of things ---------- */
+const personBtn = id => { const p = id != null && S._a.get(id); return p ? `<button type="button" class="evlink" data-person="${p.id}">${esc(p.name)}</button>` : ''; };
+function eventsNear(x, y, r, gid, n = 4) {
+  return S.events.filter(e => e.x != null && Math.hypot(e.x - x, e.y - y) < r && (!gid || !e.gs || e.gs.includes(gid))).slice(0, n);
+}
+const evList = list => list.length ? `<div class="rel"><b>Что здесь было</b><ul>${list.map(e => `<li>г.${yrOf(e.t)}: ${esc(e.text)}${evLink(e.id)}</li>`).join('')}</ul></div>` : '';
+// a worker here says a word: the place is lived in
+function voiceAt(people, title) {
+  const p = people.find(o => SIM.voiceOf);
+  if (!p) return '';
+  const v = SIM.voiceOf(S, p.id, 0);
+  return v ? `<div class="say-card"><q>${esc(v.text)}</q><p class="say-why">${title ? `${esc(title)} ` : ''}${personBtn(p.id)}${evLink(v.ev)}</p></div>` : '';
+}
+function buildCard(g, b) {
+  const word = thingWord(b.kind), yrB = yrOf(b.built);
+  const bits = [b.state === 'ruin' ? 'развалины' : b.state === 'burned' ? 'сгорел' : (b.wear || 0) > 0.75 ? 'обветшал, просит починки' : `стоит с г.${yrB}`];
+  if (b.approvedBy != null && S._a.get(b.approvedBy)) bits.push(`ставить велел ${esc(S._a.get(b.approvedBy).name)}`);
+  const own = b.owner?.type === 'family' && S._a.get(b.owner.id) ? `Хозяин: ${personBtn(b.owner.id)}.` : b.owner?.type === 'faith' ? 'Принадлежит вере деревни.' : 'Общее, всей деревни.';
+  const lines = [];
+  const cv0 = SIM.craftView ? SIM.craftView(S, g) : null, st = cv0 && cv0.stocks;
+  if (b.kind === 'granary') lines.push(`В общем амбаре ${goodsTxt(g.treasury, 'food')} на ${g.members.length} едоков.`);
+  if (b.kind === 'well' && g.wsrc) lines.push(`До воды ${Math.round(g.wd || 0)} шагов${g.wNeed ? `, воду носят ${g.wNeed}` : ''}${g.dirty > 0.35 ? '; вода мутная' : ''}.`);
+  if (st && b.kind === 'kiln' && st.pots >= 1) lines.push(`Горшков в деревне: ${Math.round(st.pots)}.`);
+  if (st && b.kind === 'saltern' && st.salt >= 1) lines.push(`Соли наварено: ${goodsTxt(st.salt, 'salt')}.`);
+  if (st && b.kind === 'bloomery' && st.iron >= 1) lines.push(`Железа в крицах: ${goodsTxt(st.iron, 'iron')}.`);
+  if (cv0 && b.kind === 'smithy' && cv0.tools) lines.push(`Орудий в деревне: каменных ${Math.round(cv0.tools.stone || 0)}, железных ${Math.round(cv0.tools.iron || 0)}.`);
+  const meet = SIM.meetView ? SIM.meetView(S, g) : null, mill = SIM.millView ? SIM.millView(S, g) : null, holy = SIM.holyView ? SIM.holyView(S, g) : null;
+  if (b.kind === 'inn' && meet?.inn?.keeper) lines.push(`Держит постоялый двор ${esc(meet.inn.keeper)}.`);
+  if (b.kind === 'thing' && meet?.thing) lines.push(meet.thing.overgrown ? 'Камни схода зарастают: сход давно не собирался.' : 'Здесь собирается сход: все взрослые решают дела деревни.');
+  if (b.kind === 'tavern' && mill?.tavern) lines.push(`Корчму держит ${esc(mill.tavern.keeper)}.`);
+  if (b.kind === 'mill' && mill?.mill) lines.push(`Мельница ${mill.mill.owner ? `в руках ${esc(String(mill.mill.owner))}` : 'общая'}.`);
+  if ((b.kind === 'shrine' || b.kind === 'temple') && holy?.shrine) lines.push(`${capWord(holy.shrine.word)}${g.faith && S.faiths?.[g.faith] ? ` · ${esc(S.faiths[g.faith].name)}` : ''}.`);
+  const jobs = WORK_AT[b.kind] || [];
+  const workers = g.members.map(id => S._a.get(id)).filter(a => a && jobs.includes(a.job));
+  const near = workers.length ? workers : [];
+  return `<h3>${esc(capWord(word))} · «${esc(g.name)}»</h3>
+    <p class="role">${bits.join(' · ')}.</p>
+    <p class="rel">${own}</p>
+    ${lines.map(t => `<p class="rel">${t}</p>`).join('')}
+    ${near.length ? `<p class="rel"><b>Здесь трудятся:</b> ${near.slice(0, 6).map(a => personBtn(a.id)).join(', ')}${near.length > 6 ? ` и ещё ${near.length - 6}` : ''}.</p>` : ''}
+    ${voiceAt(near, near.length ? '' : '')}
+    ${evList(eventsNear(b.x, b.y, 14, g.id))}
+    <div class="fbtn"><button type="button" data-vcard="${g.id}">О деревне</button><button type="button" data-vh="${g.id}">Как «${esc(g.name)}» стала такой</button></div>`;
+}
+function fieldCard(g, f, i) {
+  const o = f.owner != null && S._a.get(f.owner);
+  const fert = (f.fert || 0) >= 0.75 ? 'тучная земля' : (f.fert || 0) >= 0.45 ? 'добрая земля' : 'скудная земля';
+  const yr0 = yrOf(S.tick), sown = f.cropYear === yr0 && f.sown, season = SIM.seasonOf(S.tick, S.climate);
+  const crop = sown ? (season === 3 ? (f.tended ? 'хлеб убирают' : 'урожай поспел') : f.tended ? 'засеяно и прополото' : 'засеяно') : season === 0 ? 'под снегом, ждёт весны' : season === 1 ? 'ещё не засеяно' : 'в этом году не засеяно';
+  const share = f.share && SIM.dealView ? SIM.dealView(S, f.share) : null, pledge = f.pledge && SIM.dealView ? SIM.dealView(S, f.pledge) : null;
+  const workers = (o ? [o] : []).concat(g.members.map(id => S._a.get(id)).filter(a => a && a !== o && a.job === 'farm' && (o ? a.house === o.house : true))).slice(0, 4);
+  return `<h3>Поле · «${esc(g.name)}»</h3>
+    <p class="role">${fert} · ${crop}.</p>
+    <p class="rel">${o ? `Хозяин поля — ${personBtn(o.id)}.` : g.land === 'private' ? 'Поле без хозяина.' : 'Поле общее: урожай идёт в общий амбар.'}</p>
+    ${share ? `<p class="rel">Отдано исполу по ряду: ${esc(share.what || '')}${share.askerName ? ` — пашет ${esc(share.askerName)}` : ''}.${evLink(share.ev)}</p>` : ''}
+    ${pledge ? `<p class="rel"><b>В залоге:</b> ${esc(pledge.what || '')}.${evLink(pledge.ev)}</p>` : ''}
+    ${voiceAt(workers, 'Говорит')}
+    <div class="fbtn"><button type="button" data-vcard="${g.id}">О деревне</button></div>`;
+}
+function placeCard(p) {
+  const ov = p.old && SIM.oldView ? SIM.oldView(S).find(o => o.id === p.id) : null;
+  const kind = ov ? ({ ring: 'каменный круг Прежних', ford: 'старый брод Прежних', mound: 'курган Прежних' }[ov.old] || 'след Прежних') : (PLACE_KIND[p.kind] || 'место памяти');
+  const myths = (S.events || []).filter(e => e.type === 'myth' && e.text && e.text.includes(p.name)).slice(0, 3);
+  return `<h3>${esc(p.name)}</h3>
+    <p class="role">${esc(kind)}${ov?.sacred ? ' · святое место' : ''}${ov?.defiled ? ' · осквернено' : ''} · ${p.t > 0 ? `с г.${yrOf(p.t)}` : 'стояло до людей'}.${evLink(p.ev)}</p>
+    ${ov && ov.tales.length ? `<div class="rel"><b>Что говорят деревни</b><ul>${ov.tales.map(t => `<li>«${esc(t.village)}»: ${esc(t.tale)}</li>`).join('')}</ul></div>` : ''}
+    ${myths.length ? `<div class="rel"><b>Предания</b><ul>${myths.map(e => `<li>${esc(e.text)}${evLink(e.id)}</li>`).join('')}</ul></div>` : ''}`;
+}
+function ruinCard(r) {
+  const end = S.events.find(e => (e.type === 'collapse' || e.type === 'quit' || e.type === 'abandon') && e.text && e.text.includes(r.name));
+  return `<h3>Развалины «${esc(r.name)}»</h3>
+    <p class="role">опустела в г.${yrOf(r.t)} · домов ${(r.houses || []).length}, полей ${(r.fields || []).length}.</p>
+    ${end ? `<p class="rel">${esc(end.text)}.${end.why ? ` <small>${esc(end.why)}</small>` : ''}${evLink(end.id)}</p>` : ''}
+    ${evList(eventsNear(r.x, r.y, 40, null, 3))}`;
+}
+function villageCard(g) {
+  const r = RC.get(g.id) || (SIM.regime ? SIM.regime(S, g) : null), L = S._a.get(g.leader);
+  const says = SIM.sayingsView ? SIM.sayingsView(S, g.id) : [];
+  const age = SIM.ageView ? SIM.ageView(S).now : null;
+  const tales = (S.places || []).filter(p => p.old && g.oldTales && g.oldTales[p.id]).map(p => ({ p, t: SIM.OLD_TALE[g.oldTales[p.id].v] })).filter(x => x.t);
+  // three people of the village, three different worries
+  const seen = new Set(), voices = [];
+  const people = g.members.map(id => S._a.get(id)).filter(Boolean).sort((x, y) => ((x.id * 2654435761) >>> 0) % 97 - ((y.id * 2654435761) >>> 0) % 97);
+  for (const a of people) {
+    if (voices.length >= 3) break;
+    const v = SIM.voiceOf ? SIM.voiceOf(S, a.id, 0) : null;
+    if (!v || seen.has(v.topic)) continue;
+    seen.add(v.topic); voices.push([a, v]);
+  }
+  return `<h3>«${esc(g.name)}»</h3>
+    <p class="role">${r ? esc(r.type.toLowerCase()) : 'деревня'} · ${g.members.length} ${g.members.length % 10 === 1 && g.members.length % 100 !== 11 ? 'житель' : 'жителей'} · с г.${yrOf(g.founded)}${L ? ` · вождь ${personBtn(L.id)}` : ''}</p>
+    ${age ? `<p class="rel">${esc(age.name)}: ${esc(age.question)}</p>` : ''}
+    ${voices.length ? `<div class="rel"><b>О чём говорят на улице</b>${voices.map(([a, v]) => `<div class="say-card small"><q>${esc(v.text)}</q><p class="say-why">${personBtn(a.id)}${evLink(v.ev)}</p></div>`).join('')}</div>` : ''}
+    ${says.length ? `<div class="rel"><b>Присловья деревни</b><ul>${says.map(x => `<li>«${esc(x.text)}» <small>— ${x.from ? `принесли из «${esc(x.from)}»` : `помнят ${esc(x.why)}`}</small>${evLink(x.sev || x.ev)}</li>`).join('')}</ul></div>` : ''}
+    ${tales.length ? `<div class="rel"><b>Про Прежних</b><ul>${tales.map(x => `<li>${esc(x.p.name)}: ${esc(x.t)} <button type="button" class="evlink" data-place="${x.p.id}">на карте</button></li>`).join('')}</ul></div>` : ''}
+    <div class="fbtn"><button type="button" data-orbit="${g.id}">Облёт деревни</button><button type="button" data-vh="${g.id}">Как «${esc(g.name)}» стала такой</button></div>`;
+}
+function renderThingCard() {
+  const el = $('card'), t = selThing;
+  if (!t) return;
+  let html = '';
+  if (t.kind === 'build' || t.kind === 'field' || t.kind === 'village') {
+    const g = S._g.get(t.gid);
+    if (g && g.home) {
+      if (t.kind === 'village') html = villageCard(g);
+      else if (t.kind === 'build') { const b = (g.builds || []).find(x => x.id === t.bid); if (b) html = buildCard(g, b); }
+      else { const f = g.fields[t.fi]; if (f) html = fieldCard(g, f, t.fi); }
+    }
+  } else if (t.kind === 'place') { const p = (S.places || []).find(x => x.id === t.id); if (p) html = placeCard(p); }
+  else if (t.kind === 'ruin') { const r = (S.ruins || [])[t.i]; if (r) html = ruinCard(r); }
+  if (!html) { selThing = null; el.innerHTML = EMPTY; return; }
+  el.innerHTML = html;
+}
+function selectThing(hit) {
+  sel = null; follow = false; followVillage = directed = null;
+  if (typeof selHouse !== 'undefined') selHouse = null;
+  selThing = hit;
+  renderThingCard();
+}
+// one answer for a click on the map, the same in 2D and 3D: a person first, then a house, a building, a field, a place,
+// a village; a road only when nothing else is under the pointer
+function clickWorld(x, y, tol, person) {
+  if (typeof hideWayTip === 'function') hideWayTip(true);
+  if (!person) { SAY.id = null; if (SAY.el) SAY.el.hidden = true; }
+  if (person) {
+    if (typeof selHouse !== 'undefined') selHouse = null;
+    selThing = null; sel = person.id; followVillage = directed = null;
+    speak(person.id); card();
+    return true;
+  }
+  const hitH = typeof pickHouseAt === 'function' ? pickHouseAt(x, y) : null;
+  if (hitH) { selThing = null; selectHouseCard(hitH.gid, hitH.hid); return true; }
+  const hit = pickWorld(x, y, tol);
+  if (hit && hit.kind !== 'village') { selectThing(hit); return true; }
+  return hit ? (selectThing(hit), true) : false;
+}
+document.addEventListener('click', ev => {
+  const s = ev.target.closest && ev.target.closest('[data-say]');
+  if (s) { ev.preventDefault(); speak(+s.dataset.say); card(); return; }
+  const v = ev.target.closest && ev.target.closest('[data-vcard]');
+  if (v) { ev.preventDefault(); ev.stopPropagation(); const vh = $('vhist'); if (vh && v.closest('#vhist')) vh.hidden = true; selectThing({ kind: 'village', gid: +v.dataset.vcard }); }
+  if (ev.target.closest && ev.target.closest('#cardx')) { selThing = null; SAY.id = null; if (SAY.el) SAY.el.hidden = true; }
+});
+// the village plaques over the 3D map are rebuilt every frame: catch the press, not the click
+$('v3lab').addEventListener('pointerdown', ev => {
+  const v = ev.target.closest && ev.target.closest('[data-vcard]');
+  if (!v) return;
+  ev.preventDefault(); ev.stopPropagation();
+  selectThing({ kind: 'village', gid: +v.dataset.vcard });
+});
+/* ---------- Летопись: хроника читается погодно, как летописный свод ---------- */
+// The same events, told the way an annal tells them: «Лето 14-е» heads each year, the year's entries run in their own
+// order with the season named once («Осенью…», «Той же осенью…»), quiet years are noted («В лета 9–11-е тихо было»),
+// and a great event carries its reason after «ибо». The clock time and the icons stay in the event card, not here.
+const ANNAL_SEASON = [['Зимою', 'Той же зимою'], ['Весною', 'Той же весною'], ['Летом', 'Тем же летом'], ['Осенью', 'Той же осенью']];
+const annalOrd = y => `${y}-е`;
+function annalAgeAt(y) {
+  const v = SIM.ageView ? SIM.ageView(S) : null;
+  if (!v || !v.ages) return null;
+  let cur = null;
+  for (const a of v.ages) if (a.year != null && a.year <= y) cur = a;
+  return cur;
+}
+// the first word stays capital when it is a name (of someone in the event, or a quoted village)
+function annalLower(e, text) {
+  const t = String(text || '').replace(/\s*→\s*/g, ' — отныне ').trim();
+  const first = (/^[^\s:,.«]+/.exec(t) || [''])[0];
+  if (!first || t[0] === '«') return t;
+  const names = new Set((e.who || []).map(id => { const p = SIM.personOf(S, id); return p && p.name; }).filter(Boolean));
+  if (names.has(first) || (S.lins && Object.values(S.lins).some(l => l && l.n === first))) return t;
+  // a lone capital word that is not a common noun is likely a name too («Ремир нарушает…»)
+  if (S._a && S.agents.some(a => a.name === first)) return t;
+  return t[0].toLowerCase() + t.slice(1);
+}
+const ANNAL_WHY = new Set(['coup', 'regime', 'law', 'famine', 'quit', 'collapse', 'exile', 'succession', 'state', 'merge', 'alliance', 'gov', 'well', 'schism', 'revolt', 'emigr', 'case']);
+function annalWhy(e) {
+  if (!e.why || !ANNAL_WHY.has(e.type)) return '';
+  const w = String(e.why).split(/[;.]/)[0].trim();
+  return w && w.length < 140 ? ` <span class="ann-why">— ибо ${esc(annalLower(e, w))}</span>` : '';
+}
+function annalYearHead(y) {
+  const age = annalAgeAt(y);
+  return `<h4 class="annal-h"><span>Лето ${annalOrd(y)}</span>${age && age.year === y ? `<small>начало: ${esc(age.name)}</small>` : ''}</h4>`;
+}
+// list: events newest first (as the feed keeps them); tagOf(e) → a short tag or ''
+function annalHtml(list, tagOf) {
+  if (!list.length) return '';
+  const years = new Map();
+  for (const e of list) { const y = Math.floor(SIM.eventTime(e) / SIM.DAY_MINUTES / 360); if (!years.has(y)) years.set(y, []); years.get(y).push(e); }
+  const ys = [...years.keys()].sort((a, b) => b - a), out = [];
+  ys.forEach((y, yi) => {
+    const evs = years.get(y).slice().sort((a, b) => SIM.eventTime(a) - SIM.eventTime(b));
+    let lastS = -1, k = 0, parts0 = 0;
+    const parts = evs.map(e => {
+      const s = SIM.seasonOf(Math.floor(SIM.eventTime(e) / SIM.DAY_MINUTES), S.climate);
+      const era0 = e.type === 'era';
+      const lead = s !== lastS ? ANNAL_SEASON[s][0] : (k++ % 2 ? 'И' : ANNAL_SEASON[s][1]);
+      if (!era0) lastS = s;
+      const tag = tagOf ? tagOf(e) : '';
+      const big = isMajor(e) || e.type === 'era';
+      const era = e.type === 'era' && /^Годы\s/.test(e.text || '');
+      const body = era ? esc(String(e.text).replace(/^Годы/, 'Минули годы')).replace(/\.$/, '') : `${lead} ${esc(annalLower(e, e.text)).replace(/\.$/, '')}${annalWhy(e)}`;
+      const first = !parts0++;
+      return `<button class="ann${big ? ' big' : ''}" data-event="${e.id}">${first ? `<span class="cap">${body[0]}</span>${body.slice(1)}` : body}.${tag ? ` <b class="story-tag">${tag}</b>` : ''}</button>`;
+    });
+    out.push(`<li class="annal-y">${annalYearHead(y)}<p class="annal">${parts.join(' ')}</p></li>`);
+    const next = ys[yi + 1];
+    if (next != null && y - next > 1) {
+      const a = next + 1, b = y - 1;
+      out.push(`<li class="annal-quiet">${a === b ? `В лето ${annalOrd(a)}` : `В лета ${a}–${annalOrd(b)}`} ничего памятного не записано.</li>`);
+    }
+  });
+  return out.join('');
+}
 /* ---------- two worlds ---------- */
 const EX = { on: false, A: null, B: null, k: 'scarcity', va: 0.3, vb: 0.8, playing: true, speed: 16, acc: 0, seed: null, tA: { terr: document.createElement('canvas'), key: '', at: 0, id: 'A' }, tB: { terr: document.createElement('canvas'), key: '', at: 0, id: 'B' }, lastUi: 0 };
 const experimentRunner = backgroundWorlds(() => [EX.A, EX.B], ([a, b]) => { EX.A = a; EX.B = b; });
@@ -28585,20 +29088,13 @@ if (gRDet > 0.005) {
     V3.ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
     V3.ray.setFromCamera(V3.ptr, V3.cam);
     const hit = V3.ray.intersectObjects([V3.bodies, V3.heads])[0];
-    if (hit && V3.ids && V3.ids[hit.instanceId] != null) {
-      if (typeof hideWayTip === 'function') hideWayTip(true);
-      if (typeof selHouse !== 'undefined') selHouse = null;
-      sel = V3.ids[hit.instanceId]; card();
-    } else {
-      const hitG = V3.ground && V3.ray.intersectObject(V3.ground)[0];
-      const hitH = hitG && typeof pickHouseAt === 'function' ? pickHouseAt(hitG.point.x, hitG.point.z) : null;
-      if (hitH && typeof selectHouseCard === 'function') {
-        if (typeof hideWayTip === 'function') hideWayTip(true);
-        selectHouseCard(hitH.gid, hitH.hid);
-      } else if (typeof handle3DWayClick === 'function') {
-        handle3DWayClick(e);
-      }
-    }
+    const hitG = V3.ground && V3.ray.intersectObject(V3.ground)[0];
+    let person = hit && V3.ids && V3.ids[hit.instanceId] != null ? S._a.get(V3.ids[hit.instanceId]) : null;
+    // Живой мир: people are small from afar, so a press near one on the ground counts too
+    const camDist = hitG ? V3.cam.position.distanceTo(hitG.point) : 400;
+    if (!person && hitG && typeof pickPersonNear === 'function') person = pickPersonNear(hitG.point.x, hitG.point.z, Math.max(3, Math.min(14, camDist * 0.012)));
+    if (typeof clickWorld === 'function' && (person || hitG) && clickWorld(hitG ? hitG.point.x : 0, hitG ? hitG.point.z : 0, Math.max(2, Math.min(18, camDist * 0.01)), person)) return;
+    if (typeof handle3DWayClick === 'function') handle3DWayClick(e);
   });
   if (typeof initPainterly3D === 'function') initPainterly3D(T);
   new ResizeObserver(size3D).observe(plate);
@@ -30290,7 +30786,7 @@ function labels3D(W0) {
     const shCol = hueC(ghue, 1, C.dark ? 4 : -6);
     const pop = g.members.length;
     const sub = g.sick > 0 ? '<small class="sick">мор</small>' : r && pop >= 5 ? `<small>${esc(SHORT[r.type] || '')}</small>` : '';
-    const html = `<span class="l3plaque"><i class="l3sh" style="background:${shCol}"></i><b>${esc(g.name)}</b><em class="l3pop">${pop}</em></span>${sub}`;
+    const html = `<span class="l3plaque" data-vcard="${g.id}" title="О деревне"><i class="l3sh" style="background:${shCol}"></i><b>${esc(g.name)}</b><em class="l3pop">${pop}</em></span>${sub}`;
     put(g.home.x, gh(g.home.x, g.home.y) + 27, g.home.y, html, 'l3', Math.max(88, g.name.length * 8 + 34), 32);
   }
   if (typeof wayLabels3D === 'function') out.push(...wayLabels3D(W0, w, h, placed3D));
@@ -31848,21 +32344,16 @@ cv.addEventListener('pointerup', e => {
   if (effectiveMode !== 'centuries') {
     for (const a of S.agents) { const d = D.get(a.id); if (!d) continue; const dd = Math.hypot(d.x - x, d.y - y); if (dd < bd) { bd = dd; best = a; } }
   }
-  if (!best && typeof pickHouseAt === 'function') {
-    const hitH = pickHouseAt(x, y);
-    if (hitH && typeof selectHouseCard === 'function') {
-      if (typeof hideWayTip === 'function') hideWayTip(true);
-      selectHouseCard(hitH.gid, hitH.hid);
-      return;
-    }
-  }
+  // Живой мир: a person speaks, any building, field, place or village opens its card
+  if (typeof clickWorld === 'function' && clickWorld(x, y, 10 / view.z, best)) return;
   if (!best && typeof handle2DWayClick === 'function' && handle2DWayClick(x, y, e.clientX, e.clientY)) return;
   if (typeof hideWayTip === 'function') hideWayTip(true);
   if (effectiveMode === 'centuries') return;
   if (typeof selHouse !== 'undefined') selHouse = null;
-  sel = best ? best.id : null;
+  if (typeof selThing !== 'undefined') selThing = null;
+  sel = null;
   followVillage = directed = null;
-  if (!sel) $('card').innerHTML = EMPTY;
+  $('card').innerHTML = EMPTY;
   card();
 });
 new MutationObserver(readColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });

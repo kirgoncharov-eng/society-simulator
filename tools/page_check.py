@@ -183,7 +183,8 @@ async def check_clock_modes(pg, url, errs):
     late = scene.locator(f"#log [data-event='{fixture['late']['id']}']")
     await late.wait_for(state='visible')
     ordered = await scene.locator('#log [data-event]').evaluate_all("buttons => buttons.map(b => +b.dataset.event)")
-    assert ordered.index(fixture['late']['id']) < ordered.index(fixture['wedding']['id'])
+    # the chronicle is an annal: years newest first, a year's entries in the order they happened
+    assert ordered.index(fixture['wedding']['id']) < ordered.index(fixture['late']['id'])
     after = await scene.evaluate('() => SIM.serialize(__lab())')
     await scene.close()
 

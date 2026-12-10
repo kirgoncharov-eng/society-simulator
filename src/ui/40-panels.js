@@ -71,7 +71,7 @@ function storyList() {
   if (!c) return '<li class="empty">Выберите человека на карте или в списке деревень: здесь будет его история — его события, его семьи, рода и деревни.</li>';
   const items = SIM.storyOf(S, sel, 60);
   return `<li class="empty">История: ${esc(c.a.name)}${c.a.alive === false || !S._a.has(sel) ? ' (умер' + (c.a.sex === 'f' ? 'ла' : '') + ')' : ''}</li>` +
-    (items.map(({ ev, why, rel }) => chronicleEntry(ev, why === 'family' ? esc(relWord(rel)) : STORY_TAG[why] || '')).join('') || '<li class="empty">Пока ничего.</li>');
+    ((typeof annalHtml === 'function' ? (() => { const tags = new Map(items.map(({ ev, why, rel }) => [ev.id, why === 'family' ? esc(relWord(rel)) : STORY_TAG[why] || ''])); return annalHtml(items.map(x => x.ev), e => tags.get(e.id)); })() : items.map(({ ev, why, rel }) => chronicleEntry(ev, why === 'family' ? esc(relWord(rel)) : STORY_TAG[why] || '')).join('')) || '<li class="empty">Пока ничего.</li>');
 }
 function chronicleEntry(e, tag) {
   const major = isMajor(e);
@@ -118,7 +118,7 @@ function updateChronicle(force) {
   if (force || events[0]?.id !== lastEvt) {
     lastEvt = events[0]?.id;
     const list = events.filter(e => logAll ? shownInAll(e) : isKey(e)).slice(0, 50);
-    $('log').innerHTML = list.map(e => chronicleEntry(e)).join('') || '<li class="empty">Пока ничего важного.</li>';
+    $('log').innerHTML = (typeof annalHtml === 'function' ? annalHtml(list) : list.map(e => chronicleEntry(e)).join('')) || '<li class="empty">Пока ничего важного.</li>';
   }
 }
 // a trait in words: «Властолюбие — честолюбив», a small bar, and on hover what it is and what it changes
@@ -283,6 +283,7 @@ function card() {
   const el = $('card');
   if (!sel) {
     if (selHouse) renderHouseCard();
+    else if (typeof selThing !== 'undefined' && selThing && typeof renderThingCard === 'function') renderThingCard();
     return;
   }
   selHouse = null;
@@ -295,6 +296,7 @@ function card() {
   const en = rel.filter(r => r[1] < -.2).sort((x, y) => x[1] - y[1]).slice(0, 3).map(r => r[0].name);
   const life = (a.master ? ` · ${TITLE[a.master]}` : '') + (a.brewed !== undefined ? ' · пивовар' : '') + (g && g.home ? ` · ${JOB[a.job] || 'без дела'} · ${a.shel ? 'живёт в доме' : a.shelter ? 'живёт в шалаше' : 'без крыши'}` : g ? ' · кочует' : '');
   el.innerHTML = `<h3>${esc(a.name)}</h3><p class="role">${role}${boss && boss !== L ? `, подчиняется ${esc(boss.name)}` : ''}${life} · ${Math.floor(a.age)} ${Math.floor(a.age) % 10 === 1 && Math.floor(a.age) % 100 !== 11 ? 'год' : Math.floor(a.age) % 10 > 1 && Math.floor(a.age) % 10 < 5 && (Math.floor(a.age) % 100 < 12 || Math.floor(a.age) % 100 > 14) ? 'года' : 'лет'} · ${a.born === 'child' ? (a.sex === 'f' ? 'родилась здесь' : 'родился здесь') : a.born === 'out' ? (a.sex === 'f' ? 'пришла извне' : 'пришёл извне') : 'из первых поселенцев'}</p>
+  ${typeof voiceCardHtml === 'function' ? voiceCardHtml(a) : ''}
   ${typeof captivePersonTxt === 'function' ? captivePersonTxt(a) : ''}
   ${typeof riverFishCardTxt === 'function' ? riverFishCardTxt(a) : ''}
   ${typeof seaFishCardTxt === 'function' ? seaFishCardTxt(a) : ''}

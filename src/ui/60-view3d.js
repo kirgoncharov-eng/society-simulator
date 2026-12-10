@@ -1083,20 +1083,13 @@ if (gRDet > 0.005) {
     V3.ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
     V3.ray.setFromCamera(V3.ptr, V3.cam);
     const hit = V3.ray.intersectObjects([V3.bodies, V3.heads])[0];
-    if (hit && V3.ids && V3.ids[hit.instanceId] != null) {
-      if (typeof hideWayTip === 'function') hideWayTip(true);
-      if (typeof selHouse !== 'undefined') selHouse = null;
-      sel = V3.ids[hit.instanceId]; card();
-    } else {
-      const hitG = V3.ground && V3.ray.intersectObject(V3.ground)[0];
-      const hitH = hitG && typeof pickHouseAt === 'function' ? pickHouseAt(hitG.point.x, hitG.point.z) : null;
-      if (hitH && typeof selectHouseCard === 'function') {
-        if (typeof hideWayTip === 'function') hideWayTip(true);
-        selectHouseCard(hitH.gid, hitH.hid);
-      } else if (typeof handle3DWayClick === 'function') {
-        handle3DWayClick(e);
-      }
-    }
+    const hitG = V3.ground && V3.ray.intersectObject(V3.ground)[0];
+    let person = hit && V3.ids && V3.ids[hit.instanceId] != null ? S._a.get(V3.ids[hit.instanceId]) : null;
+    // Живой мир: people are small from afar, so a press near one on the ground counts too
+    const camDist = hitG ? V3.cam.position.distanceTo(hitG.point) : 400;
+    if (!person && hitG && typeof pickPersonNear === 'function') person = pickPersonNear(hitG.point.x, hitG.point.z, Math.max(3, Math.min(14, camDist * 0.012)));
+    if (typeof clickWorld === 'function' && (person || hitG) && clickWorld(hitG ? hitG.point.x : 0, hitG ? hitG.point.z : 0, Math.max(2, Math.min(18, camDist * 0.01)), person)) return;
+    if (typeof handle3DWayClick === 'function') handle3DWayClick(e);
   });
   if (typeof initPainterly3D === 'function') initPainterly3D(T);
   new ResizeObserver(size3D).observe(plate);
@@ -2788,7 +2781,7 @@ function labels3D(W0) {
     const shCol = hueC(ghue, 1, C.dark ? 4 : -6);
     const pop = g.members.length;
     const sub = g.sick > 0 ? '<small class="sick">мор</small>' : r && pop >= 5 ? `<small>${esc(SHORT[r.type] || '')}</small>` : '';
-    const html = `<span class="l3plaque"><i class="l3sh" style="background:${shCol}"></i><b>${esc(g.name)}</b><em class="l3pop">${pop}</em></span>${sub}`;
+    const html = `<span class="l3plaque" data-vcard="${g.id}" title="О деревне"><i class="l3sh" style="background:${shCol}"></i><b>${esc(g.name)}</b><em class="l3pop">${pop}</em></span>${sub}`;
     put(g.home.x, gh(g.home.x, g.home.y) + 27, g.home.y, html, 'l3', Math.max(88, g.name.length * 8 + 34), 32);
   }
   if (typeof wayLabels3D === 'function') out.push(...wayLabels3D(W0, w, h, placed3D));
