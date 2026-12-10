@@ -657,6 +657,39 @@ body.flat #cv:active{cursor:grabbing}
 .hero-msg{color:var(--slate)}
 .hero-know small{color:var(--muted)}
 .focus .epitaph{font-style:italic}
+/* Понятная игра: start choice, hero picks, the goal bar, campaign declutter */
+.start-choice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 8px}
+.start-big{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:12px 14px;min-height:0;border-radius:12px;white-space:normal}
+.start-big b{font:600 18px/1.2 "Source Serif 4",Georgia,serif}
+.start-big span{font-size:12.5px;font-weight:400;line-height:1.4;opacity:.9}
+.lore-more{margin-top:6px}.lore-more summary{cursor:pointer;color:var(--brass);font-size:12.5px}
+.hero-picks{display:grid;gap:8px;margin:10px 0}
+.hero-pick{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;padding:10px 12px;min-height:0;border-radius:10px;white-space:normal}
+.hero-pick b{font:600 16px/1.2 "Source Serif 4",Georgia,serif;color:var(--ink)}
+.hero-pick .hp-tag{font-size:11.5px;color:var(--brass);font-weight:600}
+.hero-pick span:last-child{font-size:12.5px;font-weight:400;color:var(--muted);line-height:1.4}
+.hero-how{margin:4px 0 8px;padding-left:18px}.hero-how li{margin:3px 0}
+.hero-goal{position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:27;width:min(560px,calc(100vw - 760px));min-width:340px;
+  padding:9px 14px 10px;border-radius:14px;background:var(--card-bg);border:1px solid var(--brass-line-hi);border-left:4px solid var(--brass);
+  box-shadow:var(--shadow);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font-size:13px;line-height:1.45;color:var(--ink)}
+.hero-goal[hidden]{display:none}
+.hero-goal .hg-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.hero-goal em{font-style:normal;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--brass);font-weight:600}
+.hero-goal .hg-top b{font:600 16px/1.2 "Source Serif 4",Georgia,serif}
+.hg-dots{margin-left:auto;display:inline-flex;gap:4px}.hg-dots i{width:9px;height:9px;border-radius:50%;border:1px solid var(--brass-line-hi)}
+.hg-dots i.done{background:var(--brass)}.hg-dots i.now{border-color:var(--brass);box-shadow:0 0 0 2px var(--brass-line)}
+.hero-goal p{margin:5px 0 0}.hg-text{color:var(--muted)}
+.hg-toast{color:#8fc27f;font-weight:600}.hg-trouble{color:var(--red);font-weight:600}.hg-wait{color:var(--brass-hi)}
+.hg-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.hg-acts button{min-height:30px;padding:0 12px;font-size:12.5px}
+.hero-path ol{list-style:none;padding-left:0}.hero-path li{color:var(--muted)}.hero-path li.done{color:var(--ink);opacity:.75}
+.hero-path li.now{color:var(--ink);font-weight:600}.hero-path li.now small{font-weight:400;color:var(--muted)}
+.hero-more{margin-top:8px}.hero-more summary{cursor:pointer;font-size:12px;color:var(--muted)}
+body.campaign:not(.full-ui) #indBar,body.campaign:not(.full-ui) #indPop,body.campaign:not(.full-ui) .top-left .tabs,body.campaign:not(.full-ui) .lens-wrap,
+body.campaign:not(.full-ui) #fork,body.campaign:not(.full-ui) #back,
+body.campaign:not(.full-ui) .ptabs [data-p="soc"],body.campaign:not(.full-ui) .ptabs [data-p="river"],body.campaign:not(.full-ui) .ptabs [data-p="market"],body.campaign:not(.full-ui) .ptabs [data-p="ctl"]{display:none!important}
+body.campaign.hero-sel:not(.full-ui) #cardbox{display:none}
+@media (max-width:1100px){.hero-goal{width:calc(100vw - 28px);min-width:0}}
+@media (max-width:760px){.start-choice{grid-template-columns:1fr}.hero-goal{position:static;transform:none;margin:8px 10px 0;width:auto}}
 body.campaign .shocks{opacity:.45;pointer-events:none}
 body.campaign .shocks::after{content:'В игре за человека шоков нет: мир живёт сам.';font-size:11px;color:var(--muted)}
 .world-setup,.howto{margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--soft);border:1px solid var(--brass-line)}
@@ -837,21 +870,21 @@ body.exp .solo,body.atl .solo{display:none !important}
     </div>
     <span class="tsep"></span>
     <div class="tabs" role="group" aria-label="Режим">
-      <button id="t1" class="on" aria-pressed="true">Один мир</button>
-      <button id="t2" aria-pressed="false">Два мира</button>
-      <button id="t3" aria-pressed="false">Атлас</button>
+      <button id="t1" class="on" aria-pressed="true" title="Один остров — основная игра">Один мир</button>
+      <button id="t2" aria-pressed="false" title="Опыт: два острова с одним отличием рядом">Два мира</button>
+      <button id="t3" aria-pressed="false" title="Сто готовых миров: чем они кончились">Атлас</button>
     </div>
   </div>
 
   <div class="top-mid solo-only">
     <div class="scale-seg" role="group" aria-label="Масштаб камеры">
-      <button type="button" data-scale="island" class="on">Остров</button>
-      <button type="button" data-scale="village">Деревня</button>
-      <button type="button" data-scale="yard">Двор</button>
+      <button type="button" data-scale="island" class="on" title="Камера: весь остров">Остров</button>
+      <button type="button" data-scale="village" title="Камера: ближе, видна деревня">Деревня</button>
+      <button type="button" data-scale="yard" title="Камера: совсем близко, видны люди у домов">Двор</button>
     </div>
     <div class="vt" role="group" aria-label="Вид">
-      <button id="v2d" class="on" aria-pressed="true">2D</button>
-      <button id="v3d" aria-pressed="false">3D</button>
+      <button id="v2d" class="on" aria-pressed="true" title="Плоская карта">2D</button>
+      <button id="v3d" aria-pressed="false" title="Объёмный вид">3D</button>
     </div>
   </div>
 
@@ -955,19 +988,22 @@ body.exp .solo,body.atl .solo{display:none !important}
     <div class="focus" id="focus" hidden aria-live="polite"></div>
   </div>
 
+  <!-- Campaign: the hero's goal and next step, always in view -->
+  <div class="hero-goal hud-chrome solo-only" id="heroGoal" hidden role="region" aria-label="Цель героя" aria-live="polite"></div>
+
   <!-- Top-Center Live Indicators from S (И3): Era, Society Compass, Smoldering Embers -->
   <div class="ind-bar hud-chrome solo-only" id="indBar" role="group" aria-label="Живые индикаторы мира">
-    <button type="button" class="ind-btn" id="indEraBtn" data-ind="era" aria-expanded="false" title="Текущая и складывающаяся эпоха">
+    <button type="button" class="ind-btn" id="indEraBtn" data-ind="era" aria-expanded="false" title="Эпоха острова: как сейчас живут люди. Меняется, когда меняется жизнь. Нажмите, чтобы узнать больше">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12M6 21h12M7 3v4a5 5 0 0 0 5 5 5 5 0 0 0 5-5V3M7 21v-4a5 5 0 0 1 5-5 5 5 0 0 1 5 5v4"/></svg>
       <span class="ind-era-name" id="indEraName">Тихие годы</span>
       <span class="ind-era-next" id="indEraNext"></span>
     </button>
-    <button type="button" class="ind-btn" id="indCompassBtn" data-ind="compass" aria-expanded="false" title="Компас уклада всех деревень с хвостами пути">
+    <button type="button" class="ind-btn" id="indCompassBtn" data-ind="compass" aria-expanded="false" title="Уклад: как устроены деревни — кто правит и как делят хлеб. Число — сколько деревень. Нажмите, чтобы увидеть">
       <svg class="ind-mini-svg" id="indCompassMini" viewBox="0 0 20 20" aria-hidden="true"></svg>
       <span>Уклад</span>
       <span class="ind-cnt" id="indCompassCnt">0</span>
     </button>
-    <button type="button" class="ind-btn" id="indEmbersBtn" data-ind="embers" data-heat="calm" aria-expanded="false" title="Тлеющие угли: назревающие события и их исходы">
+    <button type="button" class="ind-btn" id="indEmbersBtn" data-ind="embers" data-heat="calm" aria-expanded="false" title="Угли: что назревает — обиды, голод, жажда, заговоры. Число — сколько бед тлеет сейчас">
       <i class="ind-dot" aria-hidden="true"></i>
       <span>Угли</span>
       <span class="ind-cnt" id="indEmbersCnt">0</span>
@@ -1026,13 +1062,13 @@ body.exp .solo,body.atl .solo{display:none !important}
   <div class="time-dock hud-chrome">
     <div class="time-strip">
       <div class="seg" role="radiogroup" aria-label="Скорость">
-        <input type="radio" name="sp" id="spScene" value="scene"><label for="spScene" title="Сутки около десяти минут">Сцена</label>
-        <input type="radio" name="sp" id="spDays" value="days"><label for="spDays" title="Сутки около секунды">Дни</label>
-        <input type="radio" name="sp" id="spYears" value="years" checked><label for="spYears" title="Год около тридцати секунд">Годы</label>
-        <input type="radio" name="sp" id="spCenturies" value="centuries"><label for="spCenturies" title="Год около полутора секунд">Века</label>
+        <input type="radio" name="sp" id="spScene" value="scene"><label for="spScene" title="Очень медленно: сутки около десяти минут, видно, что делает каждый">Сцена</label>
+        <input type="radio" name="sp" id="spDays" value="days"><label for="spDays" title="Медленно: сутки около секунды">Дни</label>
+        <input type="radio" name="sp" id="spYears" value="years" checked><label for="spYears" title="Быстро: год около тридцати секунд">Годы</label>
+        <input type="radio" name="sp" id="spCenturies" value="centuries"><label for="spCenturies" title="Очень быстро: год около полутора секунд">Века</label>
       </div>
       <span class="tsep" style="height:16px"></span>
-      <button id="fork" class="fork-btn" title="Запомнить развилку мира">Развилка</button>
+      <button id="fork" class="fork-btn" title="Запомнить этот миг мира, чтобы потом вернуться и прожить иначе">Развилка</button>
       <button id="back" class="fork-btn" disabled>Вернуться</button>
     </div>
     <div class="medallion-wrap" id="medallionWrap" data-playing="true">
