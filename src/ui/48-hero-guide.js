@@ -26,7 +26,7 @@ function heroPath(a, g) {
     key: 'home', title: 'Осесть на острове', done: !!(g && g.home),
     doneText: g ? `Община «${g.name}» осела и ставит деревню.` : '',
     now: !g ? (a.guide ? `Вы живёте своим станом. Можно жить так или просить приюта в деревне.` : 'У вас нет своих. Без общины нет ни поля, ни крова, ни защиты. Попросите приюта у ближней деревни: кнопки во вкладке «Герой».')
-      : 'Ваша община ещё кочует и ищет место у воды. Пустите время: через несколько дней она осядет. Мир не будет решать за вас: свадьба, крыша, служба, вера — на каждой развилке время остановится и спросит вас.',
+      : 'Пока община ищет берег, можно пустить время. На первом важном выборе игра остановится.',
     acts: !g && !a.guide ? `<button type="button" class="main" data-hero-open>Просить приюта</button>` : PLAY_BTN('Пустить время'),
   });
   // 2. a family: without it the line ends with the hero
@@ -35,7 +35,7 @@ function heroPath(a, g) {
     key: 'spouse', title: a.sex === 'f' ? 'Выйти замуж' : 'Жениться', done: !!a.spouse,
     doneText: a.spouse ? `${sexW(a, 'Вы женаты', 'Вы замужем')}: ${(S._a.get(a.spouse) || {}).name || ''}.` : '',
     now: `Без ${sexW(a, 'жены', 'мужа')} не будет детей, а дети — это продолжение игры: когда вы умрёте, вы продолжите за ребёнком. ${a.sex === 'f' ? 'Женихи приходят сами, и решать вам, за кого идти. Можно и самой искать мужа.' : 'Свататься нужно самому: нажмите «Свататься» и выберите, к кому идти. Бывает, что и невеста сама захочет пойти за вас — решать вам.'} Ответ придёт на рассвете.`,
-    acts: court ? `<button type="button" class="main" data-hero-form="court">${a.sex === 'f' ? 'Искать мужа' : 'Свататься'}</button>${PLAY_BTN('Пусть идёт само')}` : PLAY_BTN('Пустить время'),
+    acts: court ? `<button type="button" class="main" data-hero-form="court">${a.sex === 'f' ? 'Искать мужа' : 'Свататься'}</button><button type="button" data-hero-ff>Ждать предложения</button>` : PLAY_BTN('Пустить время'),
   });
   // 3. a roof: houses are raised by the whole community over months; a lodging is quicker
   const hosts = lodgeHosts(a, g);

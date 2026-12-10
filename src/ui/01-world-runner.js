@@ -25,7 +25,7 @@ function stepPlayback(world, days, watch, committed, deadline = Infinity) {
   const opening = watch ? SIM.serialize(world) : null;
   const flashes = [];
   for (let day = 0; day < days; day++) {
-    const tick = world.tick;
+    const tick = world.tick, askId = world.hero?.askId || 0;
     if (day === 0 && committed) world = committed;
     else SIM.step(world);
     if (watch) {
@@ -42,6 +42,10 @@ function stepPlayback(world, days, watch, committed, deadline = Infinity) {
       const time = SIM.eventTime(f);
       if ((time > start && time <= end) || (f.t === world.tick && time === start)) flashes.push(f);
     }
+    // A proposal may appear and expire in the same fast batch. Return its opening
+    // dawn before advancing again; previously seen/postponed questions do not stop time.
+    const ask = world.hero?.asks?.find(x => x.id > askId);
+    if (ask) return { world, flashes, ask: ask.id };
     if (performance.now() >= deadline) break;
   }
   flashes.sort((a, b) => SIM.eventTime(a) - SIM.eventTime(b) || a.id - b.id);
@@ -157,7 +161,7 @@ function backgroundWorlds(read, display) {
         }
         prepared = null;
         postMessage({ revision: data.revision, snapshots: worlds.map(SIM.serialize),
-          event: playback?.event, flashes: playback?.flashes });
+          event: playback?.event, flashes: playback?.flashes, ask: playback?.ask });
       };
     `;
     const url = URL.createObjectURL(new Blob([engineSource(), code], { type: 'text/javascript' }));

@@ -204,6 +204,8 @@ function advanceViewClock(dt) {
     clockCredit = Math.max(0, clockCredit - (clockNow() - time));
     considerDirection(result?.event);
     addFlashes(result?.flashes || [], performance.now());
+    // Pause in the worker reply, not on the next (slower) panel refresh.
+    if (result?.ask != null && typeof stopForChoice === 'function') stopForChoice(result.ask);
     if (S.tick !== startDay) {
       dayAdvanced(true);
       if (!mainRunner.busy && (dayWatch || effectiveMode === 'days')) requestDailyView();
