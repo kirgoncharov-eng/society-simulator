@@ -61,7 +61,7 @@ function faithYear(S) {
         const ev = note(S, 'faith', `${a.name} ${fem(a, 'изгнан', 'изгнана')} из «${g.name}»: ${fem(a, 'он', 'она')} не отрекается от своей веры`, a.x, a.y, g.hue, { who: [a.id], gs: [g.id], why: `${f.name} — вера ${FAITH_CHAR.zeal.words[f.zeal]} и ${FAITH_CHAR.stance.words[f.stance]}` });
         bio(S, a, 'exiled', `Изгнан${fem(a, '', 'а')} из «${g.name}» за чужую веру`, ev.id); leave(S, a, 'move'); S.stats.faithExiled = (S.stats.faithExiled || 0) + 1; continue;
       }
-      if (hash01(a.id * 17 + S.tick) < press * (1 - 0.6 * (a.piety || 0))) { joinFaith(S, a, g.faith, 'pressure'); S.stats.faithConverted = (S.stats.faithConverted || 0) + 1; }
+      if (hash01(a.id * 17 + S.tick) < press * (1 - 0.6 * (a.piety || 0)) && !askFaith(S, a, g, g.faith)) { joinFaith(S, a, g.faith, 'pressure'); S.stats.faithConverted = (S.stats.faithConverted || 0) + 1; }
     }
     // devotion drifts toward the faith's zeal
     // a temple (Б7) keeps the faithful a little more devout

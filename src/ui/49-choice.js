@@ -1,0 +1,118 @@
+/* ---------- Решать вам: развилки жизни героя (движок — src/engine/58-choice.js, модель m81) ---------- */
+// The world no longer chooses for the hero: when a rule would marry him, take him into a retinue, turn his faith, put him
+// up as a lodger, pledge his land, or bring a neighbour to his door, the engine asks (SIM.heroAsks). The page stops time
+// on every new question and shows it as a card: why it comes, what each answer costs. The answer goes through the
+// day-boundary queue (order «answer»). What came of it is greeted in the goal bar.
+const CHOICE = { shown: new Set(), sent: new Set(), saidT: null, open: null };
+const ASK_ICON = { wed: '❦', retainer: '⚔', faith: '✶', lodge: '⌂', pledge: '⚖', ryadIn: '⚖', feud: '✠' };
+
+function choiceAsks() { return heroOn() && typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S).asks : []; }
+function choiceWaiting() { return choiceAsks().filter(x => !CHOICE.sent.has(x.id)); }
+function choiceCard(x) {
+  playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
+  CHOICE.shown.add(x.id); CHOICE.open = x.id;
+  const box = $('focus'); box.style.setProperty('--c', C.slate);
+  const days = x.left, def = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
+  const who = x.who != null && S._a.get(x.who);
+  box.innerHTML = `<em>${ASK_ICON[x.k] || '◆'} Решать вам</em><strong>${esc(x.title)}</strong>
+    ${x.why && x.why.length ? `<ul class="choice-why">${x.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
+    <div class="hero-picks choice-opts">${x.opts.map(([k, label, then]) => `<button type="button" class="hero-pick${k === x.def ? ' def' : ''}" data-ask-opt="${x.id}:${k}"><b>${esc(label)}</b><span>${esc(then)}</span></button>`).join('')}</div>
+    <p class="who">Мир не ждёт: если не решите за ${esc(dayWord(days))}, будет так: «${esc(def)}».${who ? ` <button type="button" class="evlink" data-person="${who.id}">Кто ${sexW(who, 'он', 'она')}?</button>` : ''}</p>
+    <div class="acts"><button type="button" id="go">Подумать потом</button></div>`;
+  box.hidden = false;
+  $('go').onclick = () => { box.hidden = true; CHOICE.open = null; heroGuideRender(true); };
+}
+function dayWord(n) { n = Math.max(1, Math.round(n)); return `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'день' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'дня' : 'дней'}`; }
+// every tick of the page: a new question stops time and opens its card; the last answer is greeted
+function choiceTick() {
+  yearTick();
+  if (!heroOn()) return;
+  ffTick();
+  if ($('focus').hidden && !focusEv) { const x = choiceWaiting().find(y => !CHOICE.shown.has(y.id)); if (x) choiceCard(x); }
+  const last = SIM.heroAsks(S).last;
+  if (last && last.t !== CHOICE.saidT) { CHOICE.saidT = last.t; if (S.tick - last.t < 3) { GUIDE.toast = `${last.late ? 'Решилось само' : 'Решено'}: ${last.label}. ${last.txt || ''}`.trim(); GUIDE.toastAt = S.tick; heroGuideRender(true); } }
+}
+// the goal bar names the questions still open
+function choiceBar() {
+  const w = choiceWaiting(); if (!w.length) return '';
+  return `<p class="hg-ask">${w.map(x => `<button type="button" class="main" data-ask-open="${x.id}">${ASK_ICON[x.k] || '◆'} Решить: ${esc(x.title)}</button>`).join('')}</p>`;
+}
+const HERO_REP = ['о вас дурная слава', 'о вас шепчутся', 'слава обычная', 'о вас добрая слава'];
+const HERO_ST = ['вас не замечают', 'вес как у всех', 'к вашему слову прислушиваются', 'вы из первых людей'];
+// what people think of the hero: the counts a player can move with his answers
+function heroStanding(a) {
+  const B = a.bonds || {}, friends = Object.entries(B).filter(([id, b]) => S._a.has(+id) && ['friend', 'sworn', 'love', 'debt', 'mentor', 'pupil'].includes(b[0])).length;
+  const foes = Object.entries(B).filter(([id, b]) => S._a.has(+id) && ['enemy', 'rival'].includes(b[0])).length;
+  const rep = HERO_REP[Math.min(3, Math.floor(((a.rep || 0) + 1) / 2 * 4))], st = HERO_ST[Math.min(3, Math.floor(a.status / (a.status + 10) * 4))];
+  return `<p class="hero-stand"><span title="Что о вас говорят соседи: голоса на выборах, женихи и невесты, изгнание">${esc(rep)}</span> · <span title="Вес в деревне: растёт делом, щедростью и должностью">${esc(st)}</span> · <span title="Друзья, побратимы, любимые">друзей ${friends}</span> · <span title="Враги и соперники">врагов ${foes}</span></p>`;
+}
+document.addEventListener('click', ev => {
+  const t = ev.target.closest && ev.target.closest('[data-ask-opt],[data-ask-open]');
+  if (!t || !S || !heroOn()) return;
+  if (t.dataset.askOpen) { const x = choiceAsks().find(y => y.id === +t.dataset.askOpen); if (x) choiceCard(x); return; }
+  const [id, opt] = t.dataset.askOpt.split(':'), x = choiceAsks().find(y => y.id === +id);
+  if (!x) return;
+  const label = (x.opts.find(o => o[0] === opt) || [])[1] || opt;
+  CHOICE.sent.add(x.id); CHOICE.open = null;
+  $('focus').hidden = true;
+  heroOrder('answer', { ask: x.id, opt }, label);
+  // the answer is given: life goes on at once
+  lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true);
+});
+
+/* ----- Замысел: дорога к власти. The meter of who stands with the hero, and the three orders that move it ----- */
+function heroPowerHtml(a, g) {
+  if (typeof SIM.heroPower !== 'function' || a.age < 18) return '';
+  const P = SIM.heroPower(S);
+  if (!P || !P.L) return P && P.leader ? `<div class="rel hero-power"><b>Вы — глава «${esc(g.name)}»</b><p class="note">За вами ${P.n} ${P.n % 10 === 1 && P.n % 100 !== 11 ? 'человек' : 'человек'}. Держите их: недовольные уходят или ищут нового вождя.</p></div>` : '';
+  const needN = Math.floor(P.need * P.of) + 1, pct = Math.min(100, Math.round(100 * P.frac / Math.max(0.01, P.need)));
+  const names = P.sup.slice(0, 6).map(id => personBtn(id)).join(', ');
+  const acts = [
+    P.feastWait ? `<button type="button" disabled title="Пир задают не чаще раза в сезон">Пир — через ${esc(dayWord(P.feastWait))}</button>`
+      : `<button type="button" data-hero-cmd="feast" ${a.wealth < P.feast ? 'disabled' : ''} title="Позвать всю деревню на пир: доверие к вам растёт">Задать пир (${esc(measW(P.feast))})</button>`,
+    P.cool ? `<button type="button" disabled>После переворота деревня ждёт</button>` : heroTwoStep('challenge', 'Выйти против вождя', P.frac > P.need ? 'Сейчас за вас больше, чем нужно: власть ваша' : 'За вас пока мало людей: проиграете — вождь станет врагом и может изгнать'),
+    P.canSplit ? heroTwoStep('split', 'Увести своих', 'Уйти с теми, кто за вас, и поставить свою деревню. Старая станет врагом') : ''
+  ].filter(Boolean).join('');
+  return `<div class="rel hero-power"><b>Дорога к власти</b> <small class="note">во главе «${esc(g.name)}» — ${esc(P.Lname)}</small>
+    <div class="hp-meter" title="Сколько людей встанут за вас против вождя"><i style="width:${pct}%"></i></div>
+    <p class="note">За вас встанут ${P.n} из ${P.of}${names ? `: ${names}` : ''}. Чтобы взять власть, нужно ${needN}${P.rets ? ` — у вождя ${P.rets} в дружине, они за него` : ''}. Доверие растёт от пиров, от помощи в голод и честных рядов; падает от отказов и обид.</p>
+    <div class="fbtn">${acts}</div></div>`;
+}
+
+/* ----- the rhythm of a life: a page of the year, and «live on to the next turn» ----- */
+function heroSnap(a) {
+  const B = a.bonds || {}, cnt = ks => Object.entries(B).filter(([id, b]) => S._a.has(+id) && ks.includes(b[0])).length;
+  return { y: Math.floor(S.tick / 360), w: a.wealth, rep: a.rep || 0, st: a.status, f: cnt(['friend', 'sworn', 'love', 'debt', 'mentor', 'pupil']), e: cnt(['enemy', 'rival']), bio: (a.bio || []).length, id: a.id };
+}
+function yearCard(a, s0) {
+  const s1 = heroSnap(a), lines = (a.bio || []).filter(b => b[0] >= s0.y * 360 && b[0] < s1.y * 360).slice(-8);
+  const d = (v, w) => v > 0.05 ? `<b class="up">▲ ${w}</b>` : v < -0.05 ? `<b class="down">▼ ${w}</b>` : '';
+  const moves = [
+    `запас ${measW(s1.w)} ${d(s1.w - s0.w, `${Math.round(Math.abs(s1.w - s0.w))}`)}`,
+    `${HERO_REP[Math.min(3, Math.floor((s1.rep + 1) / 2 * 4))]} ${d(s1.rep - s0.rep, '')}`,
+    `друзей ${s1.f}${s1.f !== s0.f ? ` ${d(s1.f - s0.f, Math.abs(s1.f - s0.f))}` : ''}`,
+    `врагов ${s1.e}${s1.e !== s0.e ? ` ${s1.e > s0.e ? '<b class="down">+' + (s1.e - s0.e) + '</b>' : '<b class="up">−' + (s0.e - s1.e) + '</b>'}` : ''}`
+  ];
+  playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
+  const box = $('focus'); box.style.setProperty('--c', C.slate);
+  const g = a.group && S._g.get(a.group), steps = heroPath(a, g), next = steps.find(x => !x.done), P = SIM.heroPower(S);
+  box.innerHTML = `<em>Год ${s0.y} позади · ${esc(yearsW(a.age))}</em><strong>${esc(a.name)}: что было за год</strong>
+    ${lines.length ? `<ul class="choice-why">${lines.map(b => `<li>${esc(b[2])}</li>`).join('')}</ul>` : '<p class="note">Тихий год: работа, жатва, зима.</p>'}
+    <p class="year-moves">${moves.join(' · ')}</p>
+    <p>${next ? `<b>Дальше — ${esc(next.title.toLowerCase())}.</b> ${esc(next.now)}` : P && P.L ? `<b>Дальше — ваша воля.</b> За вас в деревне ${P.n} из ${P.of}; чтобы встать во главе, нужно ${Math.floor(P.need * P.of) + 1}.` : '<b>Дальше — ваша воля.</b>'}</p>
+    <div class="acts"><button type="button" class="main" id="go">Жить дальше</button><button type="button" id="ff">До следующего решения ⏩</button></div>`;
+  box.hidden = false;
+  $('go').onclick = () => { box.hidden = true; lastStop = performance.now(); playing = true; syncPlay(); };
+  $('ff').onclick = () => { box.hidden = true; fastForward(); };
+}
+// run fast until something asks the hero (a question, a milestone, the page of the year)
+function fastForward() { CHOICE.ff = true; speedTo('centuries'); lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); }
+function yearTick() {
+  if (!heroOn()) { CHOICE.snap = null; return; }
+  const a = heroA(), y = Math.floor(S.tick / 360);
+  if (!CHOICE.snap || CHOICE.snap.id !== a.id) { CHOICE.snap = heroSnap(a); return; }
+  if (y > CHOICE.snap.y && $('focus').hidden && !focusEv) { const s0 = CHOICE.snap; CHOICE.snap = heroSnap(a); if (CHOICE.ff) { CHOICE.ff = false; speedTo('years'); } yearCard(a, s0); }
+}
+// a card of any kind ends the fast run
+function ffTick() { if (CHOICE.ff && !$('focus').hidden) { CHOICE.ff = false; speedTo('years'); } }
+window.__labChoice = CHOICE;

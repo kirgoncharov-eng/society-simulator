@@ -139,6 +139,7 @@ function goalsMonth(S) {
       if (f && f.t === rv.ft && f.done) {
         if (f.out === 'done') goalEnd(S, a, rv, 'done', `Месть за ${feudKin(f)} свершилась`, f.endEv, true);
         else if (f.settled) goalEnd(S, a, rv, 'settled', `Берёт виру за ${feudKin(f)} вместо крови`, f.endEv, true);
+        else if (f.out === 'forgiven') goalEnd(S, a, rv, 'abandoned', `Отпускает обиду за ${feudKin(f)}`, null, true);
         else if (f.out === 'faded') goalEnd(S, a, rv, 'failed', `Обидчики из «${f.gname}» сошли со сцены`, null, true);
         else goalEnd(S, a, rv, 'failed', `${f.Lname || 'Обидчик'} умирает раньше, чем ${a.name} ${fem(a, 'успевает', 'успевает')} отомстить`);
       } else if (f && !f.done && (S.tick - f.t > 360 * 25 || a.age > 68)) {

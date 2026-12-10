@@ -29,6 +29,7 @@ function families(S) {
     if (!best || bv < -0.4) continue;
     const gf0 = S._g.get(f.group), gm0 = S._g.get(best.group), hh = gf0 && gm0 && gf0 !== gm0 ? (S.hostility[key(gf0.id, gm0.id)] || 0) : 0;
     if (hh > 0.55) { if (f.trust[best.id] !== undefined && (f.trust[best.id] || 0) > -0.1 && f.age < 32 && best.age < 36 && f.role !== 'leader' && best.role !== 'leader' && rnd(S) < 0.35) elope(S, f, best); continue; }
+    if (askWed(S, f, best)) continue; // the hero chooses for himself (58-choice.js)
     marry(S, f, best);
   }
   courtMonth(S, singles, men); // КМ4: a man seeks a wife too; the woman and her kin answer by the same reckoning

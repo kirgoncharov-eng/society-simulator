@@ -26,7 +26,7 @@ function heroPath(a, g) {
     key: 'home', title: 'Осесть на острове', done: !!(g && g.home),
     doneText: g ? `Община «${g.name}» осела и ставит деревню.` : '',
     now: !g ? (a.guide ? `Вы живёте своим станом. Можно жить так или просить приюта в деревне.` : 'У вас нет своих. Без общины нет ни поля, ни крова, ни защиты. Попросите приюта у ближней деревни: кнопки во вкладке «Герой».')
-      : 'Ваша община ещё кочует и ищет место у воды. Делать ничего не нужно: пустите время, и через несколько дней она осядет.',
+      : 'Ваша община ещё кочует и ищет место у воды. Пустите время: через несколько дней она осядет. Мир не будет решать за вас: свадьба, крыша, служба, вера — на каждой развилке время остановится и спросит вас.',
     acts: !g && !a.guide ? `<button type="button" class="main" data-hero-open>Просить приюта</button>` : PLAY_BTN('Пустить время'),
   });
   // 2. a family: without it the line ends with the hero
@@ -34,7 +34,7 @@ function heroPath(a, g) {
   steps.push({
     key: 'spouse', title: a.sex === 'f' ? 'Выйти замуж' : 'Жениться', done: !!a.spouse,
     doneText: a.spouse ? `${sexW(a, 'Вы женаты', 'Вы замужем')}: ${(S._a.get(a.spouse) || {}).name || ''}.` : '',
-    now: `Без ${sexW(a, 'жены', 'мужа')} не будет детей, а дети — это продолжение игры: когда вы умрёте, вы продолжите за ребёнком. Нажмите «${a.sex === 'f' ? 'Искать мужа' : 'Свататься'}» и выберите, к кому идти. Ответ придёт на рассвете.`,
+    now: `Без ${sexW(a, 'жены', 'мужа')} не будет детей, а дети — это продолжение игры: когда вы умрёте, вы продолжите за ребёнком. ${a.sex === 'f' ? 'Женихи приходят сами, и решать вам, за кого идти. Можно и самой искать мужа.' : 'Свататься нужно самому: нажмите «Свататься» и выберите, к кому идти. Бывает, что и невеста сама захочет пойти за вас — решать вам.'} Ответ придёт на рассвете.`,
     acts: court ? `<button type="button" class="main" data-hero-form="court">${a.sex === 'f' ? 'Искать мужа' : 'Свататься'}</button>${PLAY_BTN('Пусть идёт само')}` : PLAY_BTN('Пустить время'),
   });
   // 3. a roof: houses are raised by the whole community over months; a lodging is quicker
@@ -99,7 +99,8 @@ function heroGuideRender(force) {
   const a = heroA(), g = a.group && S._g.get(a.group);
   const steps = heroPath(a, g), cur = steps.find(s => !s.done), i = cur ? steps.indexOf(cur) : steps.length;
   const trouble = heroTrouble(a, g), wait = heroWaiting();
-  const k = `${a.id}|${steps.map(s => +s.done).join('')}|${Math.floor(S.tick / 30)}|${trouble}|${wait}|${playing}|${GUIDE.toast}|${Math.round(a.wealth)}`;
+  const askBar = typeof choiceBar === 'function' ? choiceBar() : '';
+  const k = `${a.id}|${steps.map(s => +s.done).join('')}|${Math.floor(S.tick / 30)}|${trouble}|${wait}|${playing}|${typeof CHOICE !== 'undefined' && CHOICE.ff}|${GUIDE.toast}|${Math.round(a.wealth)}|${askBar}`;
   if (!force && k === guideKey) return;
   guideKey = k;
   el.hidden = false;
@@ -108,10 +109,11 @@ function heroGuideRender(force) {
   const text = cur ? cur.now : 'Главное сделано: у вас есть семья и взрослый наследник. Дальше — ваша воля: мельница, поле, своё дело, переезд. Всё это — во вкладке «Герой».';
   el.innerHTML = `<div class="hg-top">${head}<span class="hg-dots" aria-label="Путь жизни">${dots}</span></div>
     ${GUIDE.toast ? `<p class="hg-toast">✓ ${esc(GUIDE.toast)}</p>` : ''}
+    ${askBar}
     ${trouble ? `<p class="hg-trouble">${esc(trouble)}</p>` : ''}
     <p class="hg-text">${esc(text)}</p>
     ${wait ? `<p class="hg-wait">${esc(wait)}</p>` : ''}
-    <div class="hg-acts">${cur ? cur.acts : PLAY_BTN('Пустить время')}${playing ? '<button type="button" data-hero-stop>Пауза</button>' : ''}<button type="button" data-hero-open title="Всё о вашем герое: семья, дела, права и вести">Мой герой</button></div>`;
+    <div class="hg-acts">${cur ? cur.acts : PLAY_BTN('Пустить время')}${typeof CHOICE !== 'undefined' && CHOICE.ff ? '<button type="button" disabled>⏩ Быстро до решения…</button>' : '<button type="button" data-hero-ff title="Время бежит быстро и само остановится, когда жизнь спросит вас: свадьба, служба, беда, итоги года">До следующего решения ⏩</button>'}${playing ? '<button type="button" data-hero-stop>Пауза</button>' : ''}<button type="button" data-hero-open title="Всё о вашем герое: семья, дела, права и вести">Мой герой</button></div>`;
   // the play button says what it does
   for (const b of el.querySelectorAll('[data-hero-live]')) if (playing) { b.textContent = 'Время идёт…'; b.disabled = true; b.classList.remove('main'); }
 }
@@ -182,11 +184,12 @@ function heroStopOk(e) {
 
 /* ----- clicks of the guide ----- */
 document.addEventListener('click', ev => {
-  const t = ev.target.closest && ev.target.closest('[data-hero-live],[data-hero-stop],[data-hero-open],[data-hero-choose],[data-full-ui]');
+  const t = ev.target.closest && ev.target.closest('[data-hero-live],[data-hero-ff],[data-hero-stop],[data-hero-open],[data-hero-choose],[data-full-ui]');
   if (!t || !S) return;
   const ds = t.dataset;
   if (ds.heroLive !== undefined) { if (focusEv || !$('focus').hidden) { if (typeof closeFocus === 'function') closeFocus(); } lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); return; }
-  if (ds.heroStop !== undefined) { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); heroGuideRender(true); return; }
+  if (ds.heroFf !== undefined) { if (typeof fastForward === 'function') fastForward(); return; }
+  if (ds.heroStop !== undefined) { if (typeof CHOICE !== 'undefined' && CHOICE.ff) { CHOICE.ff = false; speedTo('years'); } playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); heroGuideRender(true); return; }
   if (ds.heroOpen !== undefined) { openHeroPane(); return; }
   if (ds.heroChoose !== undefined) { heroChooser(); return; }
   if (ds.fullUi !== undefined) { document.body.classList.toggle('full-ui'); heroRender(true); }

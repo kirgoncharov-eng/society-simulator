@@ -1,0 +1,326 @@
+/* ---------- Выбор героя: мир больше не решает за игрока (модель m81) ---------- */
+// The author played and found the hero a spectator of his own life: the world married him, put him up as a lodger, took
+// him into a retinue and turned his faith before he could act. Here every such turn, where a rule of the world would
+// choose for the hero, becomes the player's choice (S.hero.asks). Nothing new is invented: the question comes from the
+// same cause the rule would act on (a woman chooses him, the leader wants another sword, the village presses an
+// unbeliever, a neighbour comes for grain), the options are the ones the rule itself knows, and each says what it costs.
+// - Only a hero who decides (order «decide», which the page gives at once) is asked: a hero who only looks changes nothing
+//   (КМ1.3), and the tools keep their measured worlds.
+// - An unanswered question falls to the rule's own answer when its days run out: the world does not wait (the page stops
+//   time on every new question, so a player always answers).
+// - Answers go through the day-boundary queue (order «answer»): one seed with one record of intentions is one world.
+// - The world never breaks the hero's word or goes courting for him: those he does by his own orders.
+const ASK_DAYS = { wed: 12, retainer: 20, faith: 30, lodge: 20, pledge: 20, ryadIn: 15, feud: 20 };
+const ASK_COOL = 360 * 2;        // a refusal is not asked again of the same person for two years
+const ASK_OPT = ['yes', 'no', 'gift', 'wait'];
+
+const deciding = (S, a) => !!(a && S.hero && S.hero.decide && !S.hero.dead && S.hero.id === a.id);
+const heroDeciding = S => (S.hero && S.hero.decide && !S.hero.dead ? S._a.get(S.hero.id) || null : null);
+function askOpen(S, k, pred) { for (const x of (S.hero && S.hero.asks) || []) if (x.k === k && (!pred || pred(x))) return x; return null; }
+function askRefused(S, k, who) { const t = S.hero && S.hero.no && S.hero.no[k + ':' + (who || 0)]; return t !== undefined && S.tick - t < ASK_COOL; }
+function askNo(S, k, who) { (S.hero.no || (S.hero.no = {}))[k + ':' + (who || 0)] = S.tick; }
+// a question to the hero: why it comes (a chronicle line if there is one), the options and what the rule would do
+function ask(S, k, o) {
+  const H = S.hero;
+  H.askId = (H.askId || 0) + 1;
+  const x = Object.assign({ id: H.askId, k, t: S.tick, until: S.tick + (ASK_DAYS[k] || 15) }, o);
+  if (o.ev && eventById(S, o.ev)) x.ev = cite(S, o.ev); else delete x.ev;
+  (H.asks || (H.asks = [])).push(x);
+  const St = S.stats.asks || (S.stats.asks = {}); St[k] = (St[k] || 0) + 1;
+  return x;
+}
+
+/* --- where the world would choose for the hero --- */
+// a wedding: the woman chooses the man (families) or answers his courting (courtMonth); one of them is the hero
+function askWed(S, f, m) {
+  const a = deciding(S, f) ? f : deciding(S, m) ? m : null;
+  if (!a) return false;
+  const o = a === f ? m : f;
+  if (askRefused(S, 'wed', o.id) || askOpen(S, 'wed')) return true;
+  const og = o.group && S._g.get(o.group), away = o.group && o.group !== a.group;
+  const why = [
+    `${yrsOld(o)}, ${og ? `из «${og.name}»` : 'без общины'}`,
+    trustLine(a, o),
+    away && a === f ? `жить придётся в «${og.name}», у мужа` : '',
+    bondLine(S, a, o)
+  ].filter(Boolean);
+  ask(S, 'wed', {
+    title: a === f ? `${o.name} сватается к вам` : `${o.name} хочет пойти за вас`,
+    why, who: o.id, f: f.id, m: m.id, def: 'yes',
+    opts: [['yes', a === f ? 'Пойти за него' : 'Жениться', 'Свадьба, общий двор, дети — род продолжится.'],
+      ['no', 'Отказать', `${o.name} обидится. Ждать другого — время уходит, а без ${a === f ? 'мужа' : 'жены'} нет наследника.`]]
+  });
+  return true;
+}
+// the leader wants the hero in his retinue
+function askRetainer(S, c, L, g) {
+  if (!deciding(S, c)) return false;
+  if (askRefused(S, 'retainer', L.id) || askOpen(S, 'retainer')) return true;
+  ask(S, 'retainer', {
+    title: `Вождь ${L.name} зовёт вас в дружину`,
+    why: [`вождь богат и держит при себе людей с оружием`, trustLine(c, L), `в «${g.name}» ${g.members.length} ${pl(g.members.length, 'человек', 'человека', 'человек')}`].filter(Boolean),
+    who: L.id, L: L.id, g: g.id, def: 'yes',
+    opts: [['yes', 'Пойти в дружину', 'Вождь кормит: около 7 мер в год. Зато в сечу идёте по его слову, а враги вождя — ваши враги.'],
+      ['no', 'Остаться при своём хозяйстве', `Вы вольны, но ${L.name} это запомнит.`]]
+  });
+  return true;
+}
+// the village presses an unbeliever
+function askFaith(S, a, g, fid) {
+  if (!deciding(S, a)) return false;
+  if (askRefused(S, 'faith', fid) || askOpen(S, 'faith')) return true;
+  const f = faithOf(S, fid), mine = a.faith && faithOf(S, a.faith);
+  ask(S, 'faith', {
+    title: `В «${g.name}» косятся на вашу веру`,
+    why: [`деревня держится ${f ? faithCase(f, 'gen') : 'своей веры'}`, mine ? `вы держитесь ${faithCase(mine, 'gen')}` : '', 'иноверцу в деревне живётся тяжело'].filter(Boolean),
+    who: g.leader, fid, g: g.id, def: 'yes',
+    opts: [['yes', `Принять ${f ? faithCase(f, 'acc') : 'их веру'}`, 'Соседи перестанут коситься. Вера отцов уйдёт из вашего рода.'],
+      ['no', 'Держаться веры отцов', 'Вы останетесь чужим в своей деревне: доверие к вам упадёт. Через пару лет спросят снова.']]
+  });
+  return true;
+}
+// no free house: whom to ask for a roof
+function askLodge(S, H, O, h, rent) {
+  if (!deciding(S, H) || H.house === h.id) return false; // the term ran out where he already lives: the same host renews
+  if (askOpen(S, 'lodge')) return true;
+  ask(S, 'lodge', {
+    title: 'Своей избы пока нет',
+    why: [`свободной избы в деревне нет, изба на всех ставится месяцами`, `у ${nameCase(O, 'genitive')} есть место`, trustLine(H, O)].filter(Boolean),
+    who: O.id, O: O.id, h: h.id, rent, def: 'yes',
+    opts: [['yes', `Проситься на постой к ${nameCase(O, 'dative')}`, `Крыша над головой за ${fmtM(rent)} зерна в год. ${O.name} может и отказать.`],
+      ['no', 'Жить в шалаше', 'Ничего не платите, но зимой в шалаше болеют. Через полгода можно попроситься снова.']]
+  });
+  return true;
+}
+// the hero is in want: the world would pledge his field or yard for grain
+function askPledge(S, m, L, g, o) {
+  if (!deciding(S, m)) return false;
+  if (askOpen(S, 'pledge')) return true;
+  ask(S, 'pledge', {
+    title: 'Зерно кончилось',
+    why: [`ваш запас — ${fmtM(m.wealth)}`, `${L.name} даст ${fmtM(o.grain)} зерна под ${o.field != null ? 'ваше поле' : 'ваш двор'}`, `выкупить можно за ${fmtM(o.price)} в ${PLEDGE_YEARS} ${pl(PLEDGE_YEARS, 'год', 'года', 'лет')}, иначе ${o.field != null ? 'поле' : 'двор'} останется у него`],
+    who: L.id, offer: o, g: g.id, def: 'yes',
+    opts: [['yes', `Заложить ${o.field != null ? 'поле' : 'двор'}`, 'Хлеб сейчас. Не выкупите — потеряете землю.'],
+      ['no', 'Затянуть пояс', 'Земля останется при вас, но голод бьёт и по детям.']]
+  });
+  return true;
+}
+// a neighbour comes to the hero: to pledge for his grain, to take his field on half-shares, to lodge in his house
+function askRyadIn(S, d, j) {
+  const J = S._a.get(j.by), a = S._a.get(j.asker);
+  if (!deciding(S, J) || d.cmd || d.heroSay || j.hard.length) return false;
+  if (!askOpen(S, 'ryadIn', x => x.deal === d.id)) {
+    const what = d.kind === 'pledge' ? `просит ${fmtM(d.grain)} зерна под ${d.field != null ? 'своё поле' : 'свой двор'}`
+      : d.kind === 'share' ? 'просит ваше поле исполу' : d.kind === 'lodge' ? `просится к вам на постой за ${fmtM(d.rent)} в год` : 'рядится с вами';
+    const opts = [['yes', d.kind === 'pledge' ? 'Дать зерно под заклад' : d.kind === 'share' ? 'Отдать поле исполу' : 'Пустить', d.kind === 'pledge' ? `Не выкупит за ${fmtM(d.price)} — ${d.field != null ? 'поле' : 'двор'} ваш. Зато в деревне скажут, что вы наживаетесь на беде.` : d.kind === 'share' ? 'Половина урожая с поля ваша, работа — его.' : 'Плата зерном каждый год, но в доме станет теснее.'],
+      ['no', 'Отказать', `${a.name} запомнит отказ.`]];
+    if (d.kind === 'pledge' && J.wealth >= d.grain * 0.5 + 6) opts.splice(1, 0, ['gift', `Дать ${fmtM(Math.round(d.grain * 5) / 10)} даром`, 'Свои меры не вернутся, зато друг на всю жизнь и добрая слава в деревне.']);
+    ask(S, 'ryadIn', { title: `${a.name} ${what}`, why: [a.wealth < 0 ? `у ${nameCase(a, 'genitive')} нет хлеба` : '', `ваш запас — ${fmtM(J.wealth)}`, trustLine(J, a)].filter(Boolean),
+      who: a.id, deal: d.id, def: j.ok ? 'yes' : 'no', opts });
+  }
+  if (!(S.dealQ || []).some(q => q[0] === 'offer' && q[1] === d.id)) (S.dealQ || (S.dealQ = [])).push(['offer', d.id]);
+  return true;
+}
+// the hero's kin was killed: the world swore revenge for him; the player may let it go
+function askFeud(S, a) {
+  const f = a.feud;
+  if (!f || f.done || f.asked) return;
+  f.asked = S.tick;
+  ask(S, 'feud', {
+    title: `Убит ${f.rel === 'мать' ? 'ваша мать' : f.rel === 'отца' ? 'ваш отец' : 'ваш родич'} ${f.v}`,
+    why: [`${f.Lname ? `виновен ${f.Lname}` : `виновны люди «${f.gname}»`}`, 'по обычаю родня клянётся мстить'], ev: f.ev, who: f.L || null, def: 'yes',
+    opts: [['yes', 'Поклясться отомстить', 'Кровь за кровь. Месть может стоить вам жизни и начать войну деревень.'],
+      ['no', 'Отпустить обиду', 'Вражда кончится на вас. Кто-то в роду скажет, что вы слабы.']]
+  });
+}
+
+/* --- the answers --- */
+function answerCmd(S, o) {
+  const H = S.hero, a = H && S._a.get(H.id);
+  if (!a || H.dead) return { ok: false, why: 'героя нет' };
+  const i = (H.asks || []).findIndex(x => x.id === o.ask);
+  if (i < 0) return { ok: false, why: 'этот вопрос уже решён' };
+  const x = H.asks[i];
+  if (!x.opts.some(p => p[0] === o.opt)) return { ok: false, why: 'такого ответа нет' };
+  H.asks.splice(i, 1);
+  return askResolve(S, a, x, o.opt, false);
+}
+function decideCmd(S, o) { if (!S.hero) return { ok: false, why: 'героя нет' }; if (o.on === false) delete S.hero.decide; else S.hero.decide = 1; return { ok: true }; }
+// the days of a question ran out: the rule's own answer
+function askDay(S) {
+  const H = S.hero, a = H && S._a.get(H.id);
+  if (!a) return;
+  if (H.decide && a.feud && !a.feud.done && !a.feud.asked && S.tick - a.feud.t < 30) askFeud(S, a);
+  if (!H.asks || !H.asks.length) return;
+  for (const x of H.asks.slice()) if (S.tick >= x.until) { H.asks.splice(H.asks.indexOf(x), 1); askResolve(S, a, x, x.def, true); }
+}
+function askResolve(S, a, x, opt, late) {
+  const H = S.hero, o = x.who != null ? S._a.get(x.who) : null, St = S.stats.asks || (S.stats.asks = {});
+  St[x.k + '_' + opt + (late ? '_late' : '')] = (St[x.k + '_' + opt + (late ? '_late' : '')] || 0) + 1;
+  H.last1 = { k: x.k, opt, t: S.tick, title: x.title, label: (x.opts.find(p => p[0] === opt) || [])[1] || '', late: late ? 1 : 0 };
+  const said = (txt, ok) => { H.last1.txt = txt; return { ok: ok !== false, said: txt }; };
+  const g = a.group && S._g.get(a.group);
+  if (x.k === 'wed') {
+    const f = S._a.get(x.f), m = S._a.get(x.m);
+    if (opt === 'yes') {
+      if (!f || !m || f.spouse || m.spouse || kin(f, m)) return said('Поздно: свадьбе не бывать', false);
+      marry(S, f, m);
+      return said(`Свадьба: ${f.name} и ${m.name}`);
+    }
+    askNo(S, 'wed', x.who);
+    if (o) { bump(o, a, -0.15); const ev = note(S, 'marriage', `${a.name} ${fem(a, 'отказывает', 'отказывает')} ${nameCase(o, 'dative')}`, a.x, a.y, g ? g.hue : 0, { who: [a.id, o.id], gs: [a.group, o.group].filter(Boolean) }).id; bio(S, a, 'love', `Отказывает ${nameCase(o, 'dative')}`, ev); }
+    return said(o ? `${o.name} уходит ни с чем и затаивает обиду` : 'Отказ');
+  }
+  if (x.k === 'retainer') {
+    const L = S._a.get(x.L), G = S._g.get(x.g);
+    if (opt === 'yes') {
+      if (!L || !G || L.id !== G.leader || a.group !== G.id) return said('Поздно: место в дружине занято', false);
+      a.patron = L.id; bump(a, L, 0.2); a.lastPatron = L.id; a.retG = G.id;
+      const ev = note(S, 'arc', `${a.name} ${fem(a, 'поступает', 'поступает')} в дружину вождя ${nameCase(L, 'genitive')}`, a.x, a.y, G.hue, { who: [a.id, L.id], gs: [G.id] }).id;
+      bio(S, a, 'retainer', `Поступает в дружину вождя ${nameCase(L, 'genitive')} в «${G.name}»`, ev);
+      return said(`Вы в дружине ${nameCase(L, 'genitive')}: ${fem(L, 'он', 'она')} кормит, вы служите`);
+    }
+    askNo(S, 'retainer', x.L); if (L) bump(L, a, -0.08);
+    return said(L ? `${L.name} ${fem(L, 'недоволен', 'недовольна')}, но берёт другого` : 'Вы остаётесь при своём');
+  }
+  if (x.k === 'faith') {
+    if (opt === 'yes') { joinFaith(S, a, x.fid, 'pressure'); S.stats.faithConverted = (S.stats.faithConverted || 0) + 1; return said('Вы приняли веру деревни: соседи смягчились'); }
+    askNo(S, 'faith', x.fid); a.piety = Math.min(1, (a.piety || 0.4) + 0.1);
+    const G = S._g.get(x.g); if (G) for (const id of G.members) { const m = S._a.get(id); if (m && m !== a && m.faith === x.fid && rnd(S) < 0.3) bump(m, a, -0.05); }
+    return said('Вы держитесь веры отцов. Соседи косятся');
+  }
+  if (x.k === 'lodge') {
+    if (opt === 'yes') {
+      const r = ryadPropose(S, { kind: 'lodge', from: a.id, to: x.O, years: LODGE_YEARS, rent: x.rent });
+      return said(r.ok ? `Вы проситесь на постой к ${o ? nameCase(o, 'dative') : 'хозяину'}: ответ — на рассвете` : `Не вышло: ${r.why}`, r.ok);
+    }
+    a.askT = S.tick + 180; // not asked again for a year
+    return said('Вы остаётесь в шалаше');
+  }
+  if (x.k === 'pledge') {
+    const O = x.offer, L = S._a.get(O.lender);
+    if (opt === 'yes') {
+      if (!L || L.group !== a.group || !g) return said('Поздно: давать зерно некому', false);
+      ryadOffer(S, O);
+      return said(`Вы закладываете ${O.field != null ? 'поле' : 'двор'} ${nameCase(L, 'dative')}: ответ — на рассвете`);
+    }
+    a.askT = S.tick;
+    return said('Вы затягиваете пояс и не отдаёте землю');
+  }
+  if (x.k === 'ryadIn') {
+    const d = dealById(S, x.deal);
+    if (!d || d.state !== 'offer') return said('Поздно: ряд уже не нужен', false);
+    if (opt === 'gift') {
+      const asker = S._a.get(d.from), give = Math.round(d.grain * 5) / 10;
+      if (!asker || a.wealth < give) { d.heroSay = 'no'; return said('Дать нечего', false); }
+      a.wealth -= give; asker.wealth += give; bump(asker, a, 0.45); a.rep = clamp((a.rep || 0) + 0.08, -1, 1);
+      bond(S, asker, a, 'friend', `${fem(a, 'дал', 'дала')} хлеба в голод даром`, 0.5, true);
+      d.state = 'void'; d.answered = S.tick;
+      const ev = log(S, 'deal', `${a.name} ${fem(a, 'даёт', 'даёт')} ${nameCase(asker, 'dative')} ${fmtM(give)} зерна даром, без заклада`, a.x, a.y, g ? g.hue : 0, { who: [a.id, asker.id], gs: g ? [g.id] : [], why: sent([`${asker.name} пришёл просить под заклад`, 'в деревне это запомнят']) }).id;
+      bio(S, a, 'gift', `Даёт ${nameCase(asker, 'dative')} хлеба даром`, ev); bio(S, asker, 'gift', `${a.name} даёт хлеба даром, без заклада`, ev);
+      return said(`${asker.name} — ваш друг. О вас говорят доброе`);
+    }
+    d.heroSay = opt === 'yes' ? 'yes' : 'no';
+    return said(opt === 'yes' ? 'Вы согласны: ряд кладут на рассвете' : 'Вы отказываете');
+  }
+  if (x.k === 'feud') {
+    const f = a.feud;
+    if (opt === 'no' && f && !f.done) {
+      f.done = S.tick; f.out = 'forgiven';
+      const ev = note(S, 'arc', `${a.name} ${fem(a, 'отпускает', 'отпускает')} обиду за ${feudKin(f)}`, a.x, a.y, g ? g.hue : 0, { who: [a.id], gs: g ? [g.id] : [], causes: f.ev ? [f.ev] : undefined }).id;
+      bio(S, a, 'reconcile', `Отпускает обиду за ${feudKin(f)}: мести не будет`, ev);
+      return said('Мести не будет. Вражда кончилась на вас');
+    }
+    return said('Вы поклялись отомстить');
+  }
+  return said('');
+}
+// helpers for the reasons, in words
+function yrsOld(o) { const n = Math.floor(o.age); return `${n} ${pl(n, 'год', 'года', 'лет')}`; }
+function trustLine(a, o) { const t = (a.trust && a.trust[o.id]) || 0; return t > 0.3 ? `${o.name} вам по душе` : t > 0.1 ? `вы с ${nameCase(o, 'instrumental')} ладите` : t < -0.2 ? `${o.name} вам не по душе` : t < -0.05 ? `вы с ${nameCase(o, 'instrumental')} не ладите` : `вы почти не знаете ${nameCase(o, 'accusative')}`; }
+function bondLine(S, a, o) { const b = bondOf(a, o); return b ? `${BOND_RU[b[0]] || b[0]}` : ''; }
+// for the page: the open questions, the last answer
+function heroAsks(S) { const H = S.hero; if (!H) return { asks: [], last: null }; return { asks: (H.asks || []).map(x => ({ ...x, left: Math.max(0, x.until - S.tick) })), last: H.last1 || null, decide: !!H.decide }; }
+
+/* ---------- Замысел: дорога к власти (m81) ---------- */
+// The world already raises leaders by its rules: the one with weight and ambition gathers those who trust him more than
+// the leader, and when enough stand with him there is a coup, or a split if they are few (61-monthly). The hero walks
+// the same road by his own orders, and the world no longer stages a coup in his name:
+// - a feast (пир, литки) costs grain and wins trust; a feast is given at most once a season;
+// - a challenge at the gathering succeeds only by the rule's own measure (supportOf, coupNeed): the share of the
+//   village that stands with him must pass what the leader's retinue and custom demand. A failed challenge makes the
+//   leader his enemy and may get him driven out;
+// - a split: with three or more who stand with him in a village of eight, he leads them off to found a village.
+const FEAST_COOL = 90;
+const feastCost = g => Math.round((2 + 0.6 * Math.max(0, g.members.length - 1)) * 10) / 10;
+function heroPower(S) {
+  const a = heroDeciding(S); if (!a) return null;
+  const g = a.group && S._g.get(a.group);
+  if (!g || !g.home || g.dead) return { why: 'нет своей деревни' };
+  const L = S._a.get(g.leader);
+  if (!L || L === a) return { leader: true, n: g.members.length };
+  const cur = g.members.map(id => S._a.get(id)).filter(m => m && m !== L);
+  const sup = supportOf(S, L, a, cur), of = Math.max(1, cur.length - 1), { need } = coupNeed(S, g, L, a, cur);
+  const cool = Math.max(0, (g.coupCool || 0) - S.tick), fc = Math.max(0, (S.hero.feastT || -1e9) + FEAST_COOL - S.tick);
+  return { L: L.id, Lname: L.name, sup: sup.map(m => m.id), n: sup.length, of, need: Math.min(1, need), frac: sup.length / of, cool,
+    feast: feastCost(g), feastWait: fc, canSplit: sup.length >= 3 && g.members.length >= 8, rets: cur.filter(m => m.patron === L.id).length };
+}
+function feastCmd(S, o) {
+  const a = S._a.get(o.by), g = a && a.group && S._g.get(a.group);
+  if (!a || !deciding(S, a)) return { ok: false, why: 'пир задаёт сам герой' };
+  if (!g || !g.home) return { ok: false, why: 'звать на пир некого: нет своей деревни' };
+  if (S.hero.feastT && S.tick - S.hero.feastT < FEAST_COOL) return { ok: false, why: 'пир был недавно' };
+  const cost = feastCost(g);
+  if (a.wealth < cost) return { ok: false, why: `на пир нужно ${fmtM(cost)} зерна` };
+  a.wealth -= cost; S.hero.feastT = S.tick; a.status += 1; a.rep = clamp((a.rep || 0) + 0.03, -1, 1);
+  let warm = 0;
+  for (const id of g.members) { const m = S._a.get(id); if (!m || m === a) continue; const w = 0.05 + 0.05 * rnd(S) + (kin(m, a) ? 0.03 : 0) - (bondW(m, a) < 0 ? 0.04 : 0); bump(m, a, w); if (w > 0.07) warm++; }
+  const ev = note(S, 'arc', `${a.name} ${fem(a, 'задаёт', 'задаёт')} пир в «${g.name}»`, a.x, a.y, g.hue, { who: [a.id], gs: [g.id], why: sent([`на столы ушло ${fmtM(cost)} зерна`, `${warm} ${pl(warm, 'человек', 'человека', 'человек')} уходят с пира ${pl(warm, 'другом', 'друзьями', 'друзьями')}`]) }).id;
+  bio(S, a, 'feast', `Задаёт пир для всей «${g.name}»`, ev);
+  const St = S.stats.asks || (S.stats.asks = {}); St.feast = (St.feast || 0) + 1;
+  return { ok: true, warm };
+}
+function challengeCmd(S, o) {
+  const a = S._a.get(o.by), P = heroPower(S);
+  if (!a || !deciding(S, a)) return { ok: false, why: 'выйти против вождя может только сам герой' };
+  if (!P || !P.L) return { ok: false, why: P && P.leader ? 'вы и так во главе' : 'нет своей деревни' };
+  if (P.cool) return { ok: false, why: 'после недавнего переворота деревня не пойдёт за новым' };
+  const g = S._g.get(a.group), L = S._a.get(P.L), cur = g.members.map(id => S._a.get(id)).filter(m => m && m !== L);
+  const sup = supportOf(S, L, a, cur), St = S.stats.asks || (S.stats.asks = {});
+  if (g.members.length >= 4 && P.frac > P.need) {
+    St.coupWon = (St.coupWon || 0) + 1;
+    coup(S, g, L, a, sup, cur, `${a.name} ${fem(a, 'выходит', 'выходит')} против вождя на сходе, и деревня ${fem(a, 'его', 'её')} поддерживает: за ${fem(a, 'него', 'неё')} ${sup.length} из ${P.of}.`);
+    return { ok: true, won: true };
+  }
+  St.coupLost = (St.coupLost || 0) + 1;
+  const ev = log(S, 'coup', `${a.name} ${fem(a, 'выходит', 'выходит')} против вождя ${nameCase(L, 'genitive')} на сходе — и проигрывает`, a.x, a.y, g.hue, { who: [a.id, L.id, ...sup.map(m => m.id)], gs: [g.id],
+    why: sent([`за ${fem(a, 'него', 'неё')} встали ${sup.length} из ${P.of}`, `чтобы взять власть, нужно больше ${Math.round(P.need * P.of)}`, P.rets ? `у вождя ${P.rets} ${pl(P.rets, 'дружинник', 'дружинника', 'дружинников')}` : '']) }).id;
+  bond(S, L, a, 'enemy', `${fem(a, 'вышел', 'вышла')} против меня на сходе`, 0.7, false, ev); bump(L, a, -0.4);
+  a.rep = clamp((a.rep || 0) - 0.08, -1, 1);
+  bio(S, a, 'coup', `Выходит против вождя ${nameCase(L, 'genitive')} и проигрывает`, ev);
+  powerLost(S, a, g, L, ev);
+  // a hard leader drives the loser out
+  if (rnd(S) < 0.6 * (1 - L.coop)) {
+    const xev = note(S, 'exile', `${L.name} изгоняет ${nameCase(a, 'accusative')} из «${g.name}» за смуту`, a.x, a.y, g.hue, { who: [L.id, a.id], gs: [g.id], causes: [ev] }).id;
+    bond(S, a, L, 'enemy', `${fem(L, 'изгнал', 'изгнала')} меня из «${g.name}»`, 0.6, false, xev); bio(S, a, 'exiled', `${fem(a, 'Изгнан', 'Изгнана')} из «${g.name}» за смуту`, xev);
+    a.exiledFrom = g.id; (a.exiled = a.exiled || {})[g.id] = S.tick; returnGoal(S, a, g, L, xev, 'exile'); leave(S, a, 'move'); a.x += 40;
+    S.stats.exiles = (S.stats.exiles || 0) + 1;
+    return { ok: true, won: false, exiled: true };
+  }
+  return { ok: true, won: false };
+}
+function splitCmd(S, o) {
+  const a = S._a.get(o.by), P = heroPower(S);
+  if (!a || !deciding(S, a)) return { ok: false, why: 'увести людей может только сам герой' };
+  if (!P || !P.L) return { ok: false, why: 'уводить некого' };
+  if (!P.canSplit) return { ok: false, why: 'за вами слишком мало людей, чтобы ставить свою деревню' };
+  const g = S._g.get(a.group), L = S._a.get(P.L), sup = P.sup.map(id => S._a.get(id)).filter(Boolean);
+  const ng = createGroup(S, a, sup, g.id);
+  S.hostility[key(g.id, ng.id)] = 0.6; bump(a, L, -0.5); bump(L, a, -0.5); bond(S, L, a, 'enemy', `${fem(a, 'расколол', 'расколола')} «${g.name}» и ${fem(a, 'увёл', 'увела')} людей`, 0.6); S.stats.schisms++;
+  const sev = log(S, 'schism', `Раскол в «${g.name}»: ${a.name} уводит ${sup.length} ${pl(sup.length, 'человека', 'человек', 'человек')} и основывает «${ng.name}»`, a.x, a.y, ng.hue, { sides: 1, who: [a.id, L.id, ...sup.map(m => m.id)], gs: [g.id, ng.id],
+    why: sent([`${a.name} не ${fem(a, 'стал', 'стала')} ждать, пока деревня созреет для переворота`, `с ${fem(a, 'ним', 'ней')} уходят те, кто верит ${fem(a, 'ему', 'ей')} больше, чем вождю`]) });
+  if (!ng.powerEv) powerEvent(S, ng, sev.id);
+  memFounding(S, ng, a, sev, 'schism');
+  refBond(S, L, a, sev.id); refLast(S, a, 'schism', sev.id);
+  return { ok: true, g: ng.id };
+}

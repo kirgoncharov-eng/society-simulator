@@ -75,7 +75,14 @@ const HERO_CMD = {
   guardian: { args: { by: 'id', to: 'id' }, run: (S, o) => guardianCmd(S, o) },
   feed: { args: { by: 'id', stop: 'bool' }, run: (S, o) => feedCmd(S, o) },
   move: { args: { by: 'id', to: 'id' }, run: (S, o) => moveCmd(S, o) },
-  heir: { args: { t: 'num', sex: ['m', 'f'] }, run: (S, o) => heirCmd(S, o) }
+  heir: { args: { t: 'num', sex: ['m', 'f'] }, run: (S, o) => heirCmd(S, o) },
+  // m81: the hero chooses where the world would have chosen for him
+  decide: { args: { on: 'bool' }, run: (S, o) => decideCmd(S, o) },
+  answer: { args: { ask: 'id', opt: ASK_OPT }, run: (S, o) => answerCmd(S, o) },
+  // m81: the road to power — win people over with a feast, stand against the leader at the gathering, lead your own away
+  feast: { args: { by: 'id' }, run: (S, o) => feastCmd(S, o) },
+  challenge: { args: { by: 'id' }, run: (S, o) => challengeCmd(S, o) },
+  split: { args: { by: 'id' }, run: (S, o) => splitCmd(S, o) }
 };
 function queueDayIntent(S, command) { return stageDayIntent(S, command, false); }
 function cancelDayIntent(S, command) { return stageDayIntent(S, command, true); }
