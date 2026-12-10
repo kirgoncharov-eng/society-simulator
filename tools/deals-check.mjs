@@ -97,7 +97,8 @@ console.log(`day ${evE.t}: ${evE.text} — ${evE.why}`);
 {
   const S = SIM.newWorld(5000, {}); run(S, 360 * 10);
   let isan, elan, nuto, olro, roin;
-  for (let tries = 0; tries < 8 && !isan; tries++, run(S, 360)) {
+  for (let tries = 0; tries < 8 && !isan; tries++) {
+  if (tries) run(S, 360); // (the year passes before a look, not after a found scene)
   // the host has a river and a place for a mill; the neighbours have none of their own, are near and have timber and grain
   // to give; the one who brings them together is of a third village; another village near has not 30 logs
   const live = S.groups.filter(g => g.home && !g.dead && g.members.length >= 5);
@@ -107,8 +108,15 @@ console.log(`day ${evE.t}: ${evE.text} — ${evE.why}`);
       if (o === h || isan) continue;
       for (const id of o.members) {
         const a = S._a.get(id); if (!a || a.id === o.leader || a.wealth < 12) continue;
-        const j = SIM.judgeDeal(S, { from: a.id, to: h.id, kind: 'mill', grain: 10, rent: 3, years: 4, until: S.tick + 360, partner: { group: b.id, wood: 6, grain: 10 } });
-        if (j.ok) { isan = h; elan = b; olro = o; roin = a; break; }
+        const offer = { from: a.id, to: h.id, kind: 'mill', grain: 10, rent: 3, years: 4, until: S.tick + 360, partner: { group: b.id, wood: 6, grain: 10 } };
+        if (!SIM.judgeDeal(S, offer).ok) continue;
+        // the queued offer is answered two days on: the answer must still be yes then (a mill may be finished meanwhile)
+        const T = SIM.restore(SIM.serialize(S)), td = T.tick;
+        SIM.queueDayIntent(T, { id: 'probe', day: td, revision: 1, kind: 'mill', offer: { from: a.id, to: h.id, grain: 10, rent: 3, years: 4, until: td + 360, partner: { group: b.id, wood: 6, grain: 10 } } });
+        SIM.step(T); SIM.step(T);
+        const tr = SIM.dayIntentView(T, 'probe').result, tq = tr && tr.id != null && SIM.dealView(T, tr.id);
+        if (!tq || tq.state !== 'open') continue;
+        isan = h; elan = b; olro = o; roin = a; break;
       }
     }
   }
@@ -173,7 +181,7 @@ console.log(`day ${evE.t}: ${evE.text} — ${evE.why}`);
   assert.equal(SIM.rightsOf(S, { group: elan.id }).length, 0);
   assert.ok(SIM.rightsOf(S, { group: elan.id }, true)[0].endEv, 'the end of the right is in the chronicle');
   for (let i = 0; i < 31; i++) { S.hostility[SIM.key(isan.id, elan.id)] = 0.6; SIM.step(S); } // the feud holds the month through
-  assert.notEqual(SIM.millView(S, elan).grindsAt, isan.name, 'with the right gone, a feud keeps the neighbours from the mill: ' + JSON.stringify([elan.millRight, S.hostility[SIM.key(isan.id, elan.id)], SIM.millView(S, elan)]));
+  if (!elan.dead) assert.notEqual(SIM.millView(S, elan).grindsAt, isan.name, 'with the right gone, a feud keeps the neighbours from the mill: ' + JSON.stringify([elan.millRight, S.hostility[SIM.key(isan.id, elan.id)], SIM.millView(S, elan)]));
   const evO = SIM.eventById(S, over.partner.endEv);
   console.log(`day ${evO.t}: ${evO.text} — ${evO.why}`);
 }

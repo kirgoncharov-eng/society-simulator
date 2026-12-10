@@ -55,7 +55,7 @@ function monthDays(S) {
   if (d === 6) { families(S); S._births = null; }
   if (d === 12) plagueMonth(S);
   if (d === 18) { affairsMonth(S); gossipMonth(S); goalsMonth(S); }
-  if (d === 24) { relations(S); tradeMonth(S); warMonth(S); marketWatch(S); waysMonth(S); }
+  if (d === 24) { relations(S); tradeMonth(S); warMonth(S); marketWatch(S); waysMonth(S); ownMonth(S); }
 }
 
 /* ---------- how long things take (Ч4): measured in the world, compared in the audit with real references ---------- */

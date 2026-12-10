@@ -7,18 +7,21 @@
 // a secret is known only once its knowers include him, a quiet small deed elsewhere is never known.
 const KNOW_SIGHT = 160;          // how far a person sees what happens (world units; a cell is 20)
 const KNOW_WALK = 60;            // news walks so far a day between communities
-const KNOW_HOW = { self: 'сам участвовал', home: 'случилось в своей общине', saw: 'видел своими глазами', heard: 'дошли вести', told: 'рассказали', deal: 'его договор' };
-function setHero(S, id) {
+const KNOW_HOW = { kin: 'рассказали в семье', self: 'сам участвовал', home: 'случилось в своей общине', saw: 'видел своими глазами', heard: 'дошли вести', told: 'рассказали', deal: 'его договор' };
+function setHero(S, id, inherit) {
   const a = S._a.get(id);
   if (!a) return { ok: false, why: 'нет такого человека' };
+  const H0 = S.hero;
   S.hero = { id, since: S.tick, last: S.evId || 0, ev: {}, far: [] };
+  // КМ4: a child of the hero carries on what concerns the family
+  if (inherit && H0 && (inherit === 'heir' || a.mother === H0.id || a.father === H0.id || (a.parents && a.parents.includes(H0.id)))) heroInherit(S, H0, S.hero);
   return { ok: true };
 }
 const knowsEv = (S, id) => !!(S.hero && S.hero.ev[id]);
 // what concerns him himself (his deeds, his deals, a secret he was told) he keeps in his own memory; the rest fades with
 // the chronicle. His memory is a copy: it never keeps an event in the world's archive, because the archive feeds the
 // world's own decisions (precedents, legends), and a hero who only looks must not change the world.
-const KNOW_KEEP = new Set(['self', 'told', 'deal']);
+const KNOW_KEEP = new Set(['self', 'told', 'deal', 'kin']);
 function heroLearn(S, H, id, t, how) {
   if (H.ev[id]) return;
   H.ev[id] = [t, how];
@@ -73,7 +76,7 @@ function heroKnowledge(S, n = 200) {
 // S.rights = [{ id, who, what, of, amount, since, basis, end, endEv }]. Its basis is never dropped while the right
 // stands, even when everyone who saw it has died and the feed has long moved on (see archiveGC).
 const RIGHT_WORD = { rent: 'плата зерном за вклад в мельницу', grind: 'право молоть на мельнице соседей',
-  redeem: 'право выкупить заложенное', hold: 'держит в закладе', share: 'поле исполу', shore: 'право спускать лодки у чужого берега', lodge: 'постой' }; // КМ2
+  redeem: 'право выкупить заложенное', hold: 'держит в закладе', share: 'поле исполу', shore: 'право спускать лодки у чужого берега', lodge: 'постой', water: 'право брать воду из ключа Прежних', ward: 'взять детей под опеку' }; // КМ4: ward // КМ2, КМ3
 function grantRight(S, who, what, of, basis, extra) {
   const R = S.rights || (S.rights = []);
   S.rightId = (S.rightId || 0) + 1;

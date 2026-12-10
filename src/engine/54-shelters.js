@@ -24,7 +24,7 @@ function sheltersMonth(S, g, roofless) {
     for (const m of ms) m.shelter = sh.id;
   }
   for (const id of g.members) { const a = S._a.get(id); if (a && a.house) a.shelter = null; }
-  g.shelters = keep.length ? keep : undefined;
+  if (keep.length) g.shelters = keep; else delete g.shelters; // delete, not undefined: the key order must survive save/load
   if (!made) return;
   const Z = shelterStats(S); Z.made += made; Z.most = Math.max(Z.most, keep.length);
   // the chronicle: once, when a village first lives in lean-tos

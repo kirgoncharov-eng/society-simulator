@@ -62,7 +62,20 @@ const HERO_CMD = {
   ryad: { args: { kind: ['pledge', 'share', 'shore', 'lodge'], from: 'id', to: 'id', field: 'id', house: 'key', grain: 'num', years: 'num', rent: 'num' },
     run: (S, o) => propose(S, o) },
   breach: { args: { deal: 'id', by: 'id' }, run: (S, o) => breachCmd(S, o) },
-  grieve: { args: { deal: 'id', how: ['sue', 'feud', 'bear'] }, run: (S, o) => grieveCmd(S, o) }
+  grieve: { args: { deal: 'id', how: ['sue', 'feud', 'bear'] }, run: (S, o) => grieveCmd(S, o) },
+  // КМ3: one's own trade — leave the community, keep a guide's stan, dig the sealed spring, take to the road, ask shelter, confess
+  leave: { args: { by: 'id' }, run: (S, o) => leaveCmd(S, o) },
+  guide: { args: { by: 'id' }, run: (S, o) => guideCmd(S, o) },
+  dig: { args: { by: 'id', stop: 'bool' }, run: (S, o) => digCmd(S, o) },
+  rob: { args: { by: 'id', stop: 'bool' }, run: (S, o) => robCmd(S, o) },
+  asylum: { args: { by: 'id', to: 'id' }, run: (S, o) => asylumCmd(S, o) },
+  confess: { args: { by: 'id', to: 'id' }, run: (S, o) => confessCmd(S, o) },
+  // КМ4: the family — court, name a guardian, feed the children first, take the family elsewhere, name a minor heir
+  court: { args: { by: 'id', to: 'id' }, run: (S, o) => courtCmd(S, o) },
+  guardian: { args: { by: 'id', to: 'id' }, run: (S, o) => guardianCmd(S, o) },
+  feed: { args: { by: 'id', stop: 'bool' }, run: (S, o) => feedCmd(S, o) },
+  move: { args: { by: 'id', to: 'id' }, run: (S, o) => moveCmd(S, o) },
+  heir: { args: { t: 'num', sex: ['m', 'f'] }, run: (S, o) => heirCmd(S, o) }
 };
 function queueDayIntent(S, command) { return stageDayIntent(S, command, false); }
 function cancelDayIntent(S, command) { return stageDayIntent(S, command, true); }

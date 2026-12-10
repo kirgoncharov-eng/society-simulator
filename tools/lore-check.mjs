@@ -46,7 +46,7 @@ for (const seed of SEEDS) {
   }
   const R = SIM.restore(SIM.serialize(S)); assert.deepEqual(SIM.ageView(R), A, `seed ${seed}: ages lost on restore`);
   // ЛМ4: traces of the Former from year 0, on land; every tale has a version; a holy trace was made so by an oath tale
-  const olds = SIM.oldView(S);
+  const olds = SIM.oldView(S).filter(p => p.old !== 'spring'); // КМ3's sealed spring is checked in own-check
   assert.ok(olds.length >= 2 && olds.length <= 4, `seed ${seed}: ${olds.length} traces of the Former`);
   for (const p of olds) {
     const P = S.places.find(q => q.id === p.id);

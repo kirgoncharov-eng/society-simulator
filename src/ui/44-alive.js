@@ -170,10 +170,13 @@ function fieldCard(g, f, i) {
 }
 function placeCard(p) {
   const ov = p.old && SIM.oldView ? SIM.oldView(S).find(o => o.id === p.id) : null;
-  const kind = ov ? ({ ring: 'каменный круг Прежних', ford: 'старый брод Прежних', mound: 'курган Прежних' }[ov.old] || 'след Прежних') : (PLACE_KIND[p.kind] || 'место памяти');
+  const kind = ov ? ({ ring: 'каменный круг Прежних', ford: 'старый брод Прежних', mound: 'курган Прежних', spring: 'ключ, заваленный камнями Прежних' }[ov.old] || 'след Прежних') : p.guide ? 'стан проводника' : (PLACE_KIND[p.kind] || 'место памяти');
+  const sv = p.seal && SIM.ownView ? SIM.ownView(S).sealed : null;
   const myths = (S.events || []).filter(e => e.type === 'myth' && e.text && e.text.includes(p.name)).slice(0, 3);
   return `<h3>${esc(p.name)}</h3>
     <p class="role">${esc(kind)}${ov?.sacred ? ' · святое место' : ''}${ov?.defiled ? ' · осквернено' : ''} · ${p.t > 0 ? `с г.${yrOf(p.t)}` : 'стояло до людей'}.${evLink(p.ev)}</p>
+    ${sv ? `<p class="rel">${esc({ sealed: 'Ключ завален: воды нет. Кто разберёт камни, тот откроет воду, если она пресная.', digging: `Камни разбирают: сделано ${Math.round(100 * sv.dug / sv.need)} %.`, bitter: 'Вода пошла, но пока горькая.', fresh: `Вода пресная, не сохнет в засуху.${sv.host ? ` Земля «${sv.host}».` : ''}`, salt: 'Вода так и осталась солёной.' }[sv.st] || '')}${evLink(sv.ev)}</p>` : ''}
+    ${typeof heroPlaceActs === 'function' && sv ? heroPlaceActs(null, 'sealed', sv) : ''}
     ${ov && ov.tales.length ? `<div class="rel"><b>Что говорят деревни</b><ul>${ov.tales.map(t => `<li>«${esc(t.village)}»: ${esc(t.tale)}</li>`).join('')}</ul></div>` : ''}
     ${myths.length ? `<div class="rel"><b>Предания</b><ul>${myths.map(e => `<li>${esc(e.text)}${evLink(e.id)}</li>`).join('')}</ul></div>` : ''}`;
 }

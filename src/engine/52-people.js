@@ -23,7 +23,7 @@ function families(S) {
       if (m.spouse || Math.abs(m.age - f.age) > 14 || kin(m, f)) continue;
       const d = Math.hypot(m.x - f.x, m.y - f.y), gm = S._g.get(m.group), gf = S._g.get(f.group);
       if (m.group !== f.group && d > 320) continue;
-      const v = peopleBond(S, f, m) + (m.group && m.group === f.group ? 0.8 : 0) + (f.trust[m.id] || 0) + bondW(f, m) + Math.min(0, bondW(S._a.get(f.father), m), bondW(S._a.get(f.mother), m)) + 0.3 * (m.rep || 0) + 0.02 * m.status + matchPull(S, f, m) + marriageWorth(S, f, m) + meetPull(S, f, m) - d / 600 - (gm && gf && gm !== gf ? cdist(gm, gf) * 0.6 : 0);
+      const v = matchScore(S, f, m, d, gm, gf);
       if (v > bv) { bv = v; best = m; }
     }
     if (!best || bv < -0.4) continue;
@@ -31,6 +31,7 @@ function families(S) {
     if (hh > 0.55) { if (f.trust[best.id] !== undefined && (f.trust[best.id] || 0) > -0.1 && f.age < 32 && best.age < 36 && f.role !== 'leader' && best.role !== 'leader' && rnd(S) < 0.35) elope(S, f, best); continue; }
     marry(S, f, best);
   }
+  courtMonth(S, singles, men); // КМ4: a man seeks a wife too; the woman and her kin answer by the same reckoning
   // births
   for (const a of S.agents) {
     if (a.sex !== 'f' || !a.spouse || a.age < 17 || a.age > 42) continue;
@@ -46,11 +47,14 @@ function families(S) {
   for (const k of S.kids) {
     const mo = S._a.get(k.mo), fa = S._a.get(k.fa);
     let carer = mo || fa;
-    if (!carer && S.tick % 90 === 0) { const sib = S.agents.find(o => (k.mo && o.mother === k.mo) || (k.fa && o.father === k.fa)); if (sib) { k.mo = sib.id; k.fa = sib.spouse || null; carer = sib; } }
+    // КМ4: an orphan is taken in — by the guardian his parents named, a grown brother or sister, a grandparent, an aunt or
+    // an uncle (the old check ran on a day families() never sees, so orphans were never taken in)
+    if (!carer) { const gd = guardianFor(S, k); if (gd) { if (k.mo0 === undefined) { k.mo0 = k.mo; k.fa0 = k.fa; } k.mo = gd.id; k.fa = gd.spouse || null; carer = gd; wardNote(S, k, gd); } }
     if (carer) { k.g = carer.group; k.x = carer.x; k.y = carer.y; }
     const g = S._g.get(k.g);
     let hungry = false;
-    if (g && g.home && g.treasury > g.members.length * 1.5) g.treasury -= 0.33;
+    if (carer && carer.feedKids && carer.wealth > 0.5) carer.wealth -= 0.33; // КМ4: fed from the parent's own store first
+    else if (g && g.home && g.treasury > g.members.length * 1.5) g.treasury -= 0.33;
     else if (carer && carer.wealth > 0.5) carer.wealth -= 0.33;
     else if (g && g.treasury > 1) g.treasury -= 0.33;
     else hungry = true;
@@ -109,7 +113,10 @@ function growUp(S, k, mo, fa, g) {
   { const pf = (mo && mo.faith) || (fa && fa.faith); if (pf) { a.faith = pf; a.piety = clamp(((mo && mo.piety) || 0.5) * 0.5 + ((fa && fa.piety) || 0.5) * 0.5 + gauss(S) * 0.15, 0, 1); } }
   // К1: named after someone the village remembers
   const nm = memoryName(S, a, g); if (nm) { a.name = nm.name; a.namedFor = nm.hero; S.stats.namedFor = (S.stats.namedFor || 0) + 1; }
-  const par = [S._a.get(k.mo0 || k.mo), S._a.get(k.fa)].filter(Boolean);
+  if (k.mo0 !== undefined) { a.mother = k.mo0 || null; a.father = k.fa0 || null; a.raisedBy = p && p.id; } // КМ4: the true parents, not the guardian
+  { const tm = k.mo0 !== undefined ? k.mo0 : k.mo, tf = k.fa0 !== undefined ? k.fa0 : k.fa; if ((tm && a.mother !== tm) || (tf && a.father !== tf)) a.parents = [tm || null, tf || null]; } // КМ4: a parent who died before he grew up
+  if (k.heir) heirGrown(S, k, a); // КМ4: the hero's minor heir has grown up
+  const par = (k.mo0 !== undefined ? [S._a.get(k.mo0), S._a.get(k.fa0)] : [S._a.get(k.mo), S._a.get(k.fa)]).filter(Boolean);
   a.bio = [[k.t, 'born', `Рождается${g ? ` в «${g.name}»` : ' в пути'}${mo || fa ? `, ${a.sex === 'f' ? 'дочь' : 'сын'} ${[mo, fa].filter(Boolean).map(x => nameCase(x, 'genitive')).join(' и ')}` : ''}`]]; a.drama = 1;
   if (nm) bio(S, a, 'named', `${fem(a, 'Назван', 'Названа')} ${nm.why}`, nm.ev);
   if (!mo && !fa) bio(S, a, 'orphan', 'Растёт сиротой: родителей уже нет в живых');

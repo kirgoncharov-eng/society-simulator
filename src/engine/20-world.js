@@ -46,6 +46,7 @@ function newWorld(seed, params, setup) {
   const water = S.river ? 'есть река и родники' : 'пресная вода из родников';
   log(S, 'genesis', `${ISLANDS[S.islandType]}. Дикие угодья: ${S.nodes.filter(n => n.kind !== 'fish').length}, рыбные места: ${S.nodes.filter(n => n.kind === 'fish').length}. На острове ${water}.`);
   oldTraces(S); // ЛМ4: the Shadow of the Former
+  sealedInit(S); // КМ3: «Запертый родник» under the Former's stones
   // the first boats land on the island; more arrive over the first decades
   S.boats = []; S.waves = [];
   // С2: the first boats, each with its homeland and its story (setup chooses them, or chance does)

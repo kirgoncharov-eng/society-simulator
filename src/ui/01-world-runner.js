@@ -117,7 +117,7 @@ function backgroundWorlds(read, display) {
             return;
           }
           if (data.cmd === 'setHero') {
-            const hero = SIM.setHero(w0, data.heroId);
+            const hero = SIM.setHero(w0, data.heroId, data.inherit);
             prepared = null;
             postMessage({ revision: data.revision, reqId: data.reqId, hero });
             return;
@@ -176,7 +176,7 @@ function backgroundWorlds(read, display) {
             slot.resolve(data.view);
           } else if (slot.kind === 'hero') {
             const w0 = read()[0];
-            if (w0 && typeof SIM.setHero === 'function') SIM.setHero(w0, slot.heroId);
+            if (w0 && typeof SIM.setHero === 'function') SIM.setHero(w0, slot.heroId, slot.inherit);
             slot.resolve(data.hero);
           } else if (slot.kind === 'snapshot') {
             slot.resolve(data.snapshot);
@@ -229,17 +229,17 @@ function backgroundWorlds(read, display) {
       const w0 = read()[0];
       return Promise.resolve(w0 ? SIM.cancelDayIntent(w0, command) : null);
     },
-    setHero(heroId) {
+    setHero(heroId, inherit) {
       if (worker) {
         return new Promise(resolve => {
           const reqId = nextReqId++;
-          cmdPending.set(reqId, { kind: 'hero', heroId, resolve });
-          worker.postMessage({ revision, cmd: 'setHero', heroId, reqId });
+          cmdPending.set(reqId, { kind: 'hero', heroId, inherit, resolve });
+          worker.postMessage({ revision, cmd: 'setHero', heroId, inherit, reqId });
         });
       }
       const w0 = read()[0];
       localPrepared = null;
-      return Promise.resolve(w0 ? SIM.setHero(w0, heroId) : null);
+      return Promise.resolve(w0 ? SIM.setHero(w0, heroId, inherit) : null);
     },
     snapshot(minute) {
       if (worker) {
