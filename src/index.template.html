@@ -642,6 +642,21 @@ body.flat #cv:active{cursor:grabbing}
 .save-slot-meta small{font-size:11px;color:var(--muted)}
 .save-slot-acts{display:flex;gap:4px;flex-shrink:0}
 .save-slot-acts button{padding:3px 8px;font-size:11px}
+.hero-pane{padding:4px 2px}
+.hero-pane .hero-name{margin:0 0 2px}
+.hero-pane ul,.hero-pane ol{margin:4px 0 0;padding-left:18px}
+.hero-pane li{margin:2px 0;font-size:12.5px}
+.hero-form{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0;padding:8px 10px;border-radius:10px;background:var(--soft);border:1px solid var(--brass-line)}
+.hero-form>b,.hero-form>.note,.hero-form>.fbtn,.hero-form>.hero-judge{grid-column:1/-1}
+.hero-form label,.hero-wrong{display:grid;gap:3px;font-size:11.5px;color:var(--muted)}
+.hero-judge{font-size:12px;padding:6px 8px;border-radius:8px;border-left:3px solid var(--muted)}
+.hero-judge.ok{border-left-color:#6a9a5b}.hero-judge.no{border-left-color:var(--red)}
+.hero-acts{display:inline-flex;gap:4px;margin-left:6px}.hero-acts button,.hero-acts select{font-size:11px}
+.hero-msg{color:var(--slate)}
+.hero-know small{color:var(--muted)}
+.focus .epitaph{font-style:italic}
+body.campaign .shocks{opacity:.45;pointer-events:none}
+body.campaign .shocks::after{content:'В игре за человека шоков нет: мир живёт сам.';font-size:11px;color:var(--muted)}
 .world-setup,.howto{margin-top:10px;padding:8px 10px;border-radius:10px;background:var(--soft);border:1px solid var(--brass-line)}
 .world-setup summary,.howto summary{cursor:pointer;font-size:13px;font-weight:500;color:var(--ink)}
 .world-setup form{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-top:10px}
@@ -1034,6 +1049,10 @@ body.exp .solo,body.atl .solo{display:none !important}
 <!-- Left Icon Rail + Collapsible Obsidian-Brass Drawer -->
 <section class="solo panes"><div class="wrap wide">
   <div class="ptabs" role="tablist" aria-label="Панели">
+    <button role="tab" data-p="hero" aria-selected="false" title="Играть за человека: семья, права, договоры и то, что он знает">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M5 21c0-4 3.1-7 7-7s7 3 7 7"/></svg>
+      <span class="pt-lbl">Герой</span>
+    </button>
     <button role="tab" data-p="chron" class="on" aria-selected="true" title="Хроника и поиск">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h11M8 12h11M8 18h7M4 6h.01M4 12h.01M4 18h.01"/></svg>
       <span class="pt-lbl">Хроника</span>
@@ -1070,6 +1089,7 @@ body.exp .solo,body.atl .solo{display:none !important}
       <button type="button" class="cx" id="drawerClose" style="position:static" aria-label="Свернуть панель">×</button>
     </div>
     <div class="drawer-scroll">
+      <div class="pane" id="p-hero" hidden><div class="hero-pane card" id="heroPane"></div></div>
       <div class="pane" id="p-chron">
         <div class="chron">
           <div>

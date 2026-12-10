@@ -76,6 +76,7 @@ startForm.addEventListener('submit', e => {
   startIsland(randomSeed(), startSetup(key => fields.get(key)));
 });
 document.querySelectorAll('[data-shock]').forEach(b => b.addEventListener('click', () => {
+  if (typeof heroOn === 'function' && heroOn()) return; // КМ1.4: the hero lives by the world's rules, no shocks from above
   SIM.shock(S, b.dataset.shock); mainRunner.reset(); routineWorld = null; projection = chronicle = directed = null; seenEv = S.evId || 0; ui(true);
   if (S.events[0] && S.events[0].type !== 'genesis') { focus(S.events[0], false); plate.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }); }
 }));
@@ -208,8 +209,9 @@ function intro() {
   const arrival = S.events.find(event => event.type === 'boat' && event.first);
   const opening = arrival?.why || 'Первые поселенцы ищут пресную воду и место для ночлега.';
   const landingTxt = typeof landingHtml === 'function' ? landingHtml() : '';
-  box.innerHTML = `${landingTxt ? `<div class="lore-landing">${landingTxt}</div>` : `<em>Год 0</em><strong>Первая высадка</strong><p>${esc(opening)}</p>`}<div class="acts"><button class="main" id="go">Смотреть</button></div>`;
+  box.innerHTML = `${landingTxt ? `<div class="lore-landing">${landingTxt}</div>` : `<em>Год 0</em><strong>Первая высадка</strong><p>${esc(opening)}</p>`}<div class="acts"><button class="main" id="go">Смотреть</button><button id="goHero" title="Проживите жизнь одного из первых поселенцев">Играть за человека</button></div>`;
   box.hidden = false;
+  $('goHero').onclick = () => { introOpen = false; box.hidden = true; islandCamera(); if (typeof openHeroPane === 'function') openHeroPane(); };
   $('go').onclick = () => { introOpen = false; box.hidden = true; islandCamera(); lastStop = performance.now(); playing = true; syncPlay(); };
 }
 function start(data) {

@@ -20,6 +20,7 @@ const goodsTxt = (q, k) => { const n = Math.max(1, Math.round(q)), f = QF[k] || 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pct = v => Math.round(v * 100);
 function ui(force) {
+  if (typeof heroTick === 'function') heroTick();
   RC.clear(); for (const g of S.groups) if (g.home) RC.set(g.id, SIM.regime(S, g));
   $('year').textContent = `Год ${Math.floor(S.tick / 360)}`;
   const weather = S.weather?.kind;
@@ -316,6 +317,7 @@ function card() {
   ${bondsTxt(a)}
   ${a.goals && a.goals.length ? `<div class="rel"><b>Цели и дуги</b>${arcsHtml(a.goals, true)}</div>` : ''}
   ${a.feud && !a.feud.done ? `<p class="rel"><b>Ждёт мести</b> за ${esc(a.feud.rel)} ${esc(a.feud.v)}: ${a.feud.personal ? esc(a.feud.Lname) : `«${esc(a.feud.gname)}»`}.</p>` : ''}
+  ${typeof heroPersonActs === 'function' ? heroPersonActs(a) : ''}
   <div class="fbtn"><button id="cfollow" aria-pressed="${follow}">${follow ? 'Не следить' : followVillage ? 'Следить за деревней' : 'Следить'}</button>${g && g.home ? `<button data-orbit="${g.id}">Облёт деревни</button><button data-vh="${g.id}">Как «${esc(g.name)}» стала такой</button>` : ''}</div>
   ${a.bio && a.bio.length > 1 ? `<details class="chron1"><summary>Летопись жизни · ${arcOf({ bio: a.bio })}</summary>${storyText({ bio: a.bio }, true)}</details>` : ''}
   ${a.load > 0.3 ? `<p class="rel">${a.haul ? 'Несёт на склад' : 'Набирает груз'}: ${goodsTxt(a.load, a.lk)}.</p>` : ''}

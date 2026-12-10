@@ -35,14 +35,16 @@ function visibleEvents() {
   const events = new Map();
   for (const e of S.events) if (SIM.eventTime(e) <= time) events.set(e.id, e);
   for (const e of shown) events.set(e.id, e);
-  const ordered = [...events.values()].sort((a, b) => SIM.eventTime(b) - SIM.eventTime(a) || b.id - a.id);
+  let ordered = [...events.values()].sort((a, b) => SIM.eventTime(b) - SIM.eventTime(a) || b.id - a.id);
+  if (typeof heroSeen === 'function') ordered = heroSeen(ordered); // КМ1.4: in the campaign, only what the hero knows
   chronicle = { world: S, tick: S.tick, id: S.evId, projection: exactProj, shown: shown.length, events: ordered };
   return ordered;
 }
 
 function visibleEvent(id) {
   const exactProj = hasExactDailyView() ? projection : null;
-  const event = SIM.eventById(S, id) || exactProj?.events.find(e => e.id === id);
+  let event = SIM.eventById(S, id) || exactProj?.events.find(e => e.id === id);
+  if (typeof heroEvent === 'function') event = heroEvent(id, event);
   return event && SIM.eventTime(event) <= clockNow() ? event : null;
 }
 
@@ -77,8 +79,9 @@ function resetPlayback() {
 }
 
 function watchTarget() {
-  if (!follow || !$('director').checked) return null;
   const time = clockNow(), ignored = ignoredDirection;
+  if (typeof heroWatch === 'function') { const h = heroWatch(time, ignored); if (h !== undefined) return h; } // КМ1.4
+  if (!follow || !$('director').checked) return null;
   if (followVillage != null && S._g.has(followVillage)) return { village: followVillage, time, ignored };
   return S._a.has(sel) ? { person: sel, time, ignored } : null;
 }

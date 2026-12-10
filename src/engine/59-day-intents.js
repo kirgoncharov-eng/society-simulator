@@ -10,7 +10,7 @@ function dayIntentView(S, id) {
   const result = savedIntent(S, id);
   if (result) return { ...result, result: { ...result.result } };
   const draft = S.dayIntents?.find(intent => intent.id === id);
-  return draft ? { ...draft, ...(draft.offer && { offer: { ...draft.offer, ...(draft.offer.partner && { partner: { ...draft.offer.partner } }) } }) } : null;
+  return draft ? { ...draft, ...(draft.args && { args: { ...draft.args } }), ...(draft.offer && { offer: { ...draft.offer, ...(draft.offer.partner && { partner: { ...draft.offer.partner } }) } }) } : null;
 }
 
 function stageDayIntent(S, command, cancelled) {
@@ -22,8 +22,21 @@ function stageDayIntent(S, command, cancelled) {
   if (index >= 0 && S.dayIntents[index].revision >= revision) return dayIntentView(S, id);
 
   const draft = { id, day, revision, status: cancelled ? 'cancelled' : 'draft' };
-  if (!cancelled) {
-    if (command.kind !== 'mill' || !command.offer) return null;
+  if (!cancelled && command.kind !== 'mill') {
+    // КМ1.4: the hero's other commands go through the same queue: a ряд, a breach, how to answer a wrong, and the rest
+    const spec = HERO_CMD[command.kind], args = command.args;
+    if (!spec || !args || typeof args !== 'object') return null;
+    const clean = {};
+    for (const [k, type] of Object.entries(spec.args)) {
+      const v = args[k];
+      if (v === undefined || v === null) continue;
+      if (type === 'id' ? !(Number.isSafeInteger(v) && v >= 0) : type === 'num' ? !Number.isFinite(v) :
+          type === 'bool' ? typeof v !== 'boolean' : type === 'key' ? !(typeof v === 'string' && /^[0-9:]{1,40}$/.test(v)) : !(Array.isArray(type) && type.includes(v))) return null;
+      clean[k] = v;
+    }
+    draft.kind = command.kind; draft.args = clean;
+  } else if (!cancelled) {
+    if (!command.offer) return null;
     const { from, to, grain = 0, days = 0, rent, years, until, partner } = command.offer;
     if (![from, to].every(value => Number.isSafeInteger(value) && value > 0) ||
         ![grain, days, rent, years].every(Number.isFinite) ||
@@ -42,14 +55,23 @@ function stageDayIntent(S, command, cancelled) {
   return dayIntentView(S, id);
 }
 
+// What the hero may order, and the argument types the queue accepts (anything else is refused before it is stored).
+// Every command is applied at the day boundary by the same engine call a tool would use, so one seed with one record of
+// intentions gives one world.
+const HERO_CMD = {
+  ryad: { args: { kind: ['pledge', 'share', 'shore', 'lodge'], from: 'id', to: 'id', field: 'id', house: 'key', grain: 'num', years: 'num', rent: 'num' },
+    run: (S, o) => propose(S, o) },
+  breach: { args: { deal: 'id', by: 'id' }, run: (S, o) => breachCmd(S, o) },
+  grieve: { args: { deal: 'id', how: ['sue', 'feud', 'bear'] }, run: (S, o) => grieveCmd(S, o) }
+};
 function queueDayIntent(S, command) { return stageDayIntent(S, command, false); }
 function cancelDayIntent(S, command) { return stageDayIntent(S, command, true); }
 
 function applyDayIntents(S) {
   const drafts = S.dayIntents.slice().sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  for (const { id, day, revision, status, offer } of drafts) {
+  for (const { id, day, revision, status, offer, kind, args } of drafts) {
     if (status !== 'draft' || day !== S.tick - 1 || savedIntent(S, id)) continue;
-    const result = propose(S, offer);
+    const result = args ? HERO_CMD[kind].run(S, args) : propose(S, offer);
     (S.intentResults ||= Object.create(null))[id] = {
       id, day, revision, status: result.ok ? 'submitted' : 'rejected', result
     };
