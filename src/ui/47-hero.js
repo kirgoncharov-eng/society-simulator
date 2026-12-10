@@ -65,6 +65,7 @@ async function heroOrder(kind, payload, label) {
   if (view) { (S.heroOrders || (S.heroOrders = [])).push([id, label]); if (S.heroOrders.length > 40) S.heroOrders.shift(); }
   HERO_UI.form = null;
   heroRender(true);
+  return !!view;
 }
 async function heroCancel(id) {
   const d = (S.dayIntents || []).find(x => x.id === id);
@@ -79,6 +80,7 @@ function orderResult(id) {
   if (!r.result) return 'отменено';
   const x = r.result;
   if (!x.ok) return `не вышло: ${x.why}`;
+  if (Number.isFinite(x.warm)) return x.warm ? `пир состоялся, к вам теплее относятся: ${x.warm}. Это ещё не голоса на сходе` : 'пир состоялся, но заметной поддержки не прибавил';
   if (x.wed) return 'согласие, свадьба';
   if (x.wed === false || x.agreed === false || x.moved === false) return `отказ${x.why ? `: ${x.why}` : ''}`;
   if (x.agreed) return 'согласие';
@@ -356,6 +358,7 @@ async function heroBecome(id, inherit) {
   if (mainRunner.busy) mainRunner.reset();
   playing = false; syncPlay();
   await mainRunner.setHero(id, inherit);
+  if (typeof resetChoiceUi === 'function') resetChoiceUi();
   // m81: the hero chooses himself where the world would have chosen for him (an order, so the seed and the record of
   // intentions still give one world)
   if (!inherit) await mainRunner.queueIntent({ id: `d${S.tick}-${id}`, day: S.tick, revision: 1, kind: 'decide', args: { on: true } });

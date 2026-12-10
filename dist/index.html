@@ -17408,6 +17408,7 @@ function world(seed, setup, params = S?.params) {
 }
 function resetView() {
   mainRunner.reset();
+  if (typeof resetChoiceUi === 'function') resetChoiceUi();
   D = new Map(); F = []; sel = followVillage = null; follow = false; closeFocus(true);
   if (typeof hideWayTip === 'function') hideWayTip(true);
   resetPlayback();
@@ -17444,7 +17445,7 @@ function stepPlayback(world, days, watch, committed, deadline = Infinity) {
   const opening = watch ? SIM.serialize(world) : null;
   const flashes = [];
   for (let day = 0; day < days; day++) {
-    const tick = world.tick;
+    const tick = world.tick, askId = world.hero?.askId || 0;
     if (day === 0 && committed) world = committed;
     else SIM.step(world);
     if (watch) {
@@ -17461,6 +17462,10 @@ function stepPlayback(world, days, watch, committed, deadline = Infinity) {
       const time = SIM.eventTime(f);
       if ((time > start && time <= end) || (f.t === world.tick && time === start)) flashes.push(f);
     }
+    // A proposal may appear and expire in the same fast batch. Return its opening
+    // dawn before advancing again; previously seen/postponed questions do not stop time.
+    const ask = world.hero?.asks?.find(x => x.id > askId);
+    if (ask) return { world, flashes, ask: ask.id };
     if (performance.now() >= deadline) break;
   }
   flashes.sort((a, b) => SIM.eventTime(a) - SIM.eventTime(b) || a.id - b.id);
@@ -17576,7 +17581,7 @@ function backgroundWorlds(read, display) {
         }
         prepared = null;
         postMessage({ revision: data.revision, snapshots: worlds.map(SIM.serialize),
-          event: playback?.event, flashes: playback?.flashes });
+          event: playback?.event, flashes: playback?.flashes, ask: playback?.ask });
       };
     `;
     const url = URL.createObjectURL(new Blob([engineSource(), code], { type: 'text/javascript' }));
@@ -21304,6 +21309,8 @@ function advanceViewClock(dt) {
     clockCredit = Math.max(0, clockCredit - (clockNow() - time));
     considerDirection(result?.event);
     addFlashes(result?.flashes || [], performance.now());
+    // Pause in the worker reply, not on the next (slower) panel refresh.
+    if (result?.ask != null && typeof stopForChoice === 'function') stopForChoice(result.ask);
     if (S.tick !== startDay) {
       dayAdvanced(true);
       if (!mainRunner.busy && (dayWatch || effectiveMode === 'days')) requestDailyView();
@@ -29112,6 +29119,7 @@ async function heroOrder(kind, payload, label) {
   if (view) { (S.heroOrders || (S.heroOrders = [])).push([id, label]); if (S.heroOrders.length > 40) S.heroOrders.shift(); }
   HERO_UI.form = null;
   heroRender(true);
+  return !!view;
 }
 async function heroCancel(id) {
   const d = (S.dayIntents || []).find(x => x.id === id);
@@ -29126,6 +29134,7 @@ function orderResult(id) {
   if (!r.result) return 'отменено';
   const x = r.result;
   if (!x.ok) return `не вышло: ${x.why}`;
+  if (Number.isFinite(x.warm)) return x.warm ? `пир состоялся, к вам теплее относятся: ${x.warm}. Это ещё не голоса на сходе` : 'пир состоялся, но заметной поддержки не прибавил';
   if (x.wed) return 'согласие, свадьба';
   if (x.wed === false || x.agreed === false || x.moved === false) return `отказ${x.why ? `: ${x.why}` : ''}`;
   if (x.agreed) return 'согласие';
@@ -29403,6 +29412,7 @@ async function heroBecome(id, inherit) {
   if (mainRunner.busy) mainRunner.reset();
   playing = false; syncPlay();
   await mainRunner.setHero(id, inherit);
+  if (typeof resetChoiceUi === 'function') resetChoiceUi();
   // m81: the hero chooses himself where the world would have chosen for him (an order, so the seed and the record of
   // intentions still give one world)
   if (!inherit) await mainRunner.queueIntent({ id: `d${S.tick}-${id}`, day: S.tick, revision: 1, kind: 'decide', args: { on: true } });
@@ -29591,6 +29601,118 @@ function heroTick() {
 }
 window.__labHero = id => heroBecome(id);
 window.__labPause = () => { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); };
+/* ---------- КМ1.5: короткий вход «Первая крыша» в обычную кампанию ---------- */
+const FIRST_ROOF = { seed: 5000, day: 210, hero: 64, host: 66, rent: 1.5 };
+let roofRun = null;
+function roofCard(title, details, actions = '') {
+  const box = $('focus');
+  focusEv = null;
+  box.style.setProperty('--c', C.slate);
+  box.innerHTML = `<em>Сто зим · Первая крыша</em><strong>${esc(title)}</strong>${details}<div class="acts">${actions}</div>`;
+  box.hidden = false;
+}
+function roofButton(action, label, primary = false) {
+  return `<button type="button" data-roof="${action}"${primary ? ' class="main"' : ''}>${esc(label)}</button>`;
+}
+async function roofAdvance(run, days) {
+  const target = S.tick + days;
+  while (roofRun === run && S.tick < target) {
+    const ok = await new Promise(resolve => mainRunner.advance(Math.min(30, target - S.tick), resolve));
+    if (!ok || S.seed !== FIRST_ROOF.seed) {
+      run.busy = false;
+      if (S.seed === FIRST_ROOF.seed) roofFallback(run, 'Время остановилось до завершения хода.');
+      else if (roofRun === run) roofRun = null;
+      return false;
+    }
+  }
+  routineWorld = null; projection = null; chronicle = null;
+  return roofRun === run;
+}
+function roofStop() {
+  playing = false; clockCredit = 0; introOpen = false;
+  if (mainRunner.busy) mainRunner.reset();
+  syncPlay();
+}
+function roofFallback(run, message) {
+  if (roofRun !== run) return;
+  roofCard('Не вышло начать эту сцену', `<p>${esc(message)}</p>`, roofButton('back', 'К первой высадке', true));
+}
+async function startFirstRoof() {
+  if (roofRun?.busy) return;
+  const run = roofRun = { phase: 'load', busy: true };
+  roofStop(); world(FIRST_ROOF.seed, {}, {});
+  roofCard('Артель Исан обживается', '<p>Остров проживает первые месяцы. Вы начнёте у шалаша Рохи.</p>');
+  if (!await roofAdvance(run, FIRST_ROOF.day)) return;
+  const { hero, host, rent } = FIRST_ROOF, a = S._a.get(hero), b = S._a.get(host);
+  const g = a && S._g.get(a.group);
+  if (!a || a.name !== 'Роха' || !g?.home || !a.shelter || a.house || b?.name !== 'Миро' ||
+      b.group !== g.id || !g.houses.some(h => h.id === b.house && h.owner === b.id)) {
+    run.busy = false; roofFallback(run, 'На этом острове Роха и Миро уже живут иначе. Можно начать обычную кампанию.'); return;
+  }
+  await mainRunner.setHero(hero, false);
+  if (typeof resetChoiceUi === 'function') resetChoiceUi();
+  const decide = await mainRunner.queueIntent({ id: `roof-decide-${S.tick}`, day: S.tick, revision: 1, kind: 'decide', args: { on: true } });
+  if (!decide || roofRun !== run) {
+    run.busy = false; roofFallback(run, 'Не получилось передать управление Рохой. Обычный старт доступен.'); return;
+  }
+  startPersonFollow(hero); openHeroPane(); ui(true);
+  run.phase = 'choose'; run.busy = false;
+  roofCard('До холодов нужна крыша',
+    `<p>Вы Роха из «${esc(g.name)}». Пока вы живёте в шалаше. В запасе: <b>${esc(measW(a.wealth))} зерна</b>.</p>
+     <p>У Миро своя изба. Можно попросить пустить вас. Если он согласится, переедете сразу, а <b>${esc(measW(rent))} зерна отдадите после жатвы</b>. Или оставьте запас себе и пока ночуйте в шалаше.</p>`,
+    roofButton('offer', 'Попроситься к Миро', true) + roofButton('stay', 'Остаться в шалаше'));
+}
+function roofOutcome(run, deal, requested, rejection) {
+  const a = heroA();
+  const lodged = deal?.state === 'open' && a?.lodger && a.house === deal.house;
+  const place = lodged ? 'в избе Миро' : a?.house ? 'в доме' : a?.shelter ? 'в шалаше' : 'без крова';
+  const detail = lodged ? `<p>Миро согласился. Сегодня вы ночуете <b>${place}</b>. После жатвы нужно отдать ${esc(measW(deal.rent))} зерна.</p>`
+    : `<p>${requested ? 'Постоя не получилось.' : 'Вы не стали просить Миро и никому не должны за постой.'} Сейчас вы ${place}.</p>`;
+  const why = (deal?.reasons || []).filter(x => typeof x === 'string').join('; ');
+  const reason = !lodged && requested && (why || rejection);
+  roofCard(lodged ? 'Ночь под крышей' : requested ? 'Ответ Миро' : 'Пока в шалаше', detail +
+    (reason ? `<p>${esc(reason)}</p>` : '') +
+    (a ? `<p>В запасе: <b>${esc(measW(a.wealth))} зерна</b>. ${lodged ? 'Плата ещё не списана.' : 'Дальше решаете вы.'}</p>` : ''),
+    roofButton('continue', 'Продолжить за Роху', true));
+  run.phase = 'done'; run.busy = false; ui(true);
+}
+document.addEventListener('click', async ev => {
+  const t = ev.target.closest?.('[data-roof]');
+  if (!t) return;
+  const action = t.dataset.roof, run = roofRun;
+  if (action === 'start') { await startFirstRoof(); return; }
+  if (!run || run.busy) return;
+  if (action === 'back') {
+    roofRun = null; world(FIRST_ROOF.seed, {}, {}); intro(); return;
+  }
+  if (action === 'continue' && run.phase === 'done') {
+    roofRun = null; $('focus').hidden = true; openHeroPane(); ui(true); return;
+  }
+  if (!((run.phase === 'choose' && (action === 'offer' || action === 'stay')) ||
+        (run.phase === 'waiting' && action === 'answer'))) return;
+  run.busy = true; roofStop();
+  for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
+  const a = heroA(), b = S._a.get(FIRST_ROOF.host);
+  if (!a || !b) { run.busy = false; roofFallback(run, 'Рохи или Миро больше нет в этой деревне.'); return; }
+  if (action === 'stay') {
+    if (await roofAdvance(run, 2)) roofOutcome(run, null, false);
+  } else if (action === 'offer') {
+    run.intent = `roof-lodge-${S.tick}`;
+    const view = await mainRunner.queueIntent({ id: run.intent, day: S.tick, revision: 1, kind: 'ryad',
+      args: { kind: 'lodge', from: a.id, to: b.id, house: b.house, rent: FIRST_ROOF.rent, years: 1 } });
+    if (!view) { roofOutcome(run, null, true, 'Просьбу записать не удалось.'); return; }
+    (S.heroOrders ||= []).push([run.intent, 'попроситься на постой к Миро']);
+    if (!await roofAdvance(run, 1)) return;
+    const r = SIM.dayIntentView(S, run.intent)?.result;
+    if (!r?.ok) { roofOutcome(run, null, true, r?.why); return; }
+    run.deal = r.id; run.phase = 'waiting'; run.busy = false;
+    roofCard('Миро услышал вашу просьбу',
+      '<p>Просьба об избе записана. Миро ещё не ответил. Его ответ придёт на следующем рассвете.</p>',
+      roofButton('answer', 'До ответа Миро', true));
+  } else if (await roofAdvance(run, 1)) {
+    roofOutcome(run, SIM.dealView(S, run.deal), true);
+  }
+});
 /* ---------- Понятная игра: цель жизни, следующий шаг и первый год с подсказками ---------- */
 // The author tried the campaign and found nothing understandable. A new player needs, at every moment: who am I, what is
 // my goal, what is the next step and which button does it. The path of a life is read from the world (UI only, the
@@ -29619,7 +29741,7 @@ function heroPath(a, g) {
     key: 'home', title: 'Осесть на острове', done: !!(g && g.home),
     doneText: g ? `Община «${g.name}» осела и ставит деревню.` : '',
     now: !g ? (a.guide ? `Вы живёте своим станом. Можно жить так или просить приюта в деревне.` : 'У вас нет своих. Без общины нет ни поля, ни крова, ни защиты. Попросите приюта у ближней деревни: кнопки во вкладке «Герой».')
-      : 'Ваша община ещё кочует и ищет место у воды. Пустите время: через несколько дней она осядет. Мир не будет решать за вас: свадьба, крыша, служба, вера — на каждой развилке время остановится и спросит вас.',
+      : 'Пока община ищет берег, можно пустить время. На первом важном выборе игра остановится.',
     acts: !g && !a.guide ? `<button type="button" class="main" data-hero-open>Просить приюта</button>` : PLAY_BTN('Пустить время'),
   });
   // 2. a family: without it the line ends with the hero
@@ -29628,7 +29750,7 @@ function heroPath(a, g) {
     key: 'spouse', title: a.sex === 'f' ? 'Выйти замуж' : 'Жениться', done: !!a.spouse,
     doneText: a.spouse ? `${sexW(a, 'Вы женаты', 'Вы замужем')}: ${(S._a.get(a.spouse) || {}).name || ''}.` : '',
     now: `Без ${sexW(a, 'жены', 'мужа')} не будет детей, а дети — это продолжение игры: когда вы умрёте, вы продолжите за ребёнком. ${a.sex === 'f' ? 'Женихи приходят сами, и решать вам, за кого идти. Можно и самой искать мужа.' : 'Свататься нужно самому: нажмите «Свататься» и выберите, к кому идти. Бывает, что и невеста сама захочет пойти за вас — решать вам.'} Ответ придёт на рассвете.`,
-    acts: court ? `<button type="button" class="main" data-hero-form="court">${a.sex === 'f' ? 'Искать мужа' : 'Свататься'}</button>${PLAY_BTN('Пусть идёт само')}` : PLAY_BTN('Пустить время'),
+    acts: court ? `<button type="button" class="main" data-hero-form="court">${a.sex === 'f' ? 'Искать мужа' : 'Свататься'}</button><button type="button" data-hero-ff>Ждать предложения</button>` : PLAY_BTN('Пустить время'),
   });
   // 3. a roof: houses are raised by the whole community over months; a lodging is quicker
   const hosts = lodgeHosts(a, g);
@@ -29796,7 +29918,15 @@ const CHOICE = { shown: new Set(), sent: new Set(), saidT: null, open: null };
 const ASK_ICON = { wed: '❦', retainer: '⚔', faith: '✶', lodge: '⌂', pledge: '⚖', ryadIn: '⚖', feud: '✠' };
 
 function choiceAsks() { return heroOn() && typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S).asks : []; }
-function choiceWaiting() { return choiceAsks().filter(x => !CHOICE.sent.has(x.id)); }
+function resetChoiceUi() {
+  CHOICE.shown.clear(); CHOICE.sent.clear();
+  CHOICE.open = CHOICE.saidT = CHOICE.snap = null; CHOICE.ff = false;
+}
+function choiceWaiting() {
+  const drafts = S.dayIntents || [];
+  return choiceAsks().filter(x => !CHOICE.sent.has(x.id) &&
+    !drafts.some(d => d.status === 'draft' && d.kind === 'answer' && d.args?.ask === x.id));
+}
 function choiceCard(x) {
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   CHOICE.shown.add(x.id); CHOICE.open = x.id;
@@ -29812,12 +29942,19 @@ function choiceCard(x) {
   $('go').onclick = () => { box.hidden = true; CHOICE.open = null; heroGuideRender(true); };
 }
 function dayWord(n) { n = Math.max(1, Math.round(n)); return `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'день' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'дня' : 'дней'}`; }
-// every tick of the page: a new question stops time and opens its card; the last answer is greeted
+// Present the actual question before milestone/year cards and before another frame advances.
+function stopForChoice(id) {
+  const x = choiceWaiting().find(y => id == null ? !CHOICE.shown.has(y.id) : y.id === id);
+  if (!x) return false;
+  focusEv = null;
+  choiceCard(x); ffTick(); heroGuideRender(true);
+  return true;
+}
 function choiceTick() {
+  if (!heroOn()) { yearTick(); return; }
+  if ($('focus').hidden && !focusEv && stopForChoice()) return;
   yearTick();
-  if (!heroOn()) return;
   ffTick();
-  if ($('focus').hidden && !focusEv) { const x = choiceWaiting().find(y => !CHOICE.shown.has(y.id)); if (x) choiceCard(x); }
   const last = SIM.heroAsks(S).last;
   if (last && last.t !== CHOICE.saidT) { CHOICE.saidT = last.t; if (S.tick - last.t < 3) { GUIDE.toast = `${last.late ? 'Решилось само' : 'Решено'}: ${last.label}. ${last.txt || ''}`.trim(); GUIDE.toastAt = S.tick; heroGuideRender(true); } }
 }
@@ -29835,17 +29972,27 @@ function heroStanding(a) {
   const rep = HERO_REP[Math.min(3, Math.floor(((a.rep || 0) + 1) / 2 * 4))], st = HERO_ST[Math.min(3, Math.floor(a.status / (a.status + 10) * 4))];
   return `<p class="hero-stand"><span title="Что о вас говорят соседи: голоса на выборах, женихи и невесты, изгнание">${esc(rep)}</span> · <span title="Вес в деревне: растёт делом, щедростью и должностью">${esc(st)}</span> · <span title="Друзья, побратимы, любимые">друзей ${friends}</span> · <span title="Враги и соперники">врагов ${foes}</span></p>`;
 }
-document.addEventListener('click', ev => {
+document.addEventListener('click', async ev => {
   const t = ev.target.closest && ev.target.closest('[data-ask-opt],[data-ask-open]');
   if (!t || !S || !heroOn()) return;
   if (t.dataset.askOpen) { const x = choiceAsks().find(y => y.id === +t.dataset.askOpen); if (x) choiceCard(x); return; }
   const [id, opt] = t.dataset.askOpt.split(':'), x = choiceAsks().find(y => y.id === +id);
-  if (!x) return;
+  if (!x || CHOICE.sent.has(x.id)) return;
   const label = (x.opts.find(o => o[0] === opt) || [])[1] || opt;
   CHOICE.sent.add(x.id); CHOICE.open = null;
+  for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
+  const queued = await heroOrder('answer', { ask: x.id, opt }, label);
+  if (!queued) {
+    CHOICE.sent.delete(x.id);
+    choiceCard(x);
+    const note = document.createElement('p'); note.className = 'who';
+    note.textContent = 'Ответ не записался. Попробуйте ещё раз.';
+    $('focus').append(note);
+    return;
+  }
   $('focus').hidden = true;
-  heroOrder('answer', { ask: x.id, opt }, label);
-  // the answer is given: life goes on at once
+  if (stopForChoice()) return;
+  // The worker acknowledged the answer; only now can time advance.
   lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true);
 });
 
@@ -29895,7 +30042,7 @@ function yearCard(a, s0) {
   $('ff').onclick = () => { box.hidden = true; fastForward(); };
 }
 // run fast until something asks the hero (a question, a milestone, the page of the year)
-function fastForward() { CHOICE.ff = true; speedTo('centuries'); lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); }
+function fastForward() { if (stopForChoice()) return; CHOICE.ff = true; speedTo('centuries'); lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); }
 function yearTick() {
   if (!heroOn()) { CHOICE.snap = null; return; }
   const a = heroA(), y = Math.floor(S.tick / 360);
@@ -34924,6 +35071,7 @@ function intro() {
       <button type="button" class="main start-big" id="goHero"><b>Играть</b><span>Прожить жизнь одного поселенца: семья, крыша, дети. После смерти — за своего ребёнка.</span></button>
       <button type="button" class="start-big" id="go"><b>Смотреть</b><span>Остров живёт сам, а вы наблюдаете и читаете хронику.</span></button>
     </div>
+    <div class="acts">${roofButton('start', 'Первая крыша · короткая игра')}</div>
     ${landingTxt ? `<details class="lore-more"><summary>Предание: кто приплыл и почему</summary><div class="lore-landing">${landingTxt}</div></details>` : `<p class="who">${esc(opening)}</p>`}`;
   box.hidden = false;
   $('goHero').onclick = () => { introOpen = false; islandCamera(); if (typeof heroChooser === 'function') heroChooser(); else { box.hidden = true; openHeroPane(); } };
@@ -34951,6 +35099,7 @@ function start(data) {
   if (typeof WORLD_STORE !== 'undefined') WORLD_STORE.bindPanel();
   set3D(true);
   requestAnimationFrame(t => { last = t; frame(t); });
+  if (new URL(location.href).searchParams.get('roof') === '1') startFirstRoof();
 }
 window.__lab = () => S; window.__v3 = () => V3;
 window.__labRunner = () => mainRunner;

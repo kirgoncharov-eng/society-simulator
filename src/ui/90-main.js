@@ -216,6 +216,7 @@ function intro() {
       <button type="button" class="main start-big" id="goHero"><b>Играть</b><span>Прожить жизнь одного поселенца: семья, крыша, дети. После смерти — за своего ребёнка.</span></button>
       <button type="button" class="start-big" id="go"><b>Смотреть</b><span>Остров живёт сам, а вы наблюдаете и читаете хронику.</span></button>
     </div>
+    <div class="acts">${roofButton('start', 'Первая крыша · короткая игра')}</div>
     ${landingTxt ? `<details class="lore-more"><summary>Предание: кто приплыл и почему</summary><div class="lore-landing">${landingTxt}</div></details>` : `<p class="who">${esc(opening)}</p>`}`;
   box.hidden = false;
   $('goHero').onclick = () => { introOpen = false; islandCamera(); if (typeof heroChooser === 'function') heroChooser(); else { box.hidden = true; openHeroPane(); } };
@@ -243,6 +244,7 @@ function start(data) {
   if (typeof WORLD_STORE !== 'undefined') WORLD_STORE.bindPanel();
   set3D(true);
   requestAnimationFrame(t => { last = t; frame(t); });
+  if (new URL(location.href).searchParams.get('roof') === '1') startFirstRoof();
 }
 window.__lab = () => S; window.__v3 = () => V3;
 window.__labRunner = () => mainRunner;
