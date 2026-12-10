@@ -17,7 +17,7 @@ const require = createRequire(import.meta.url);
 const SIM = require('../dist/sim.cjs');
 const args = process.argv.slice(2), oi = args.indexOf('--old');
 const OLD = oi >= 0 ? require(resolve(args[oi + 1])) : null;
-const rest = args.filter((x, i) => i !== oi && i !== oi + 1), YEARS = +(rest[0] || 30);
+const rest = oi < 0 ? args : args.filter((x, i) => i !== oi && i !== oi + 1), YEARS = +(rest[0] || 30);
 const hash = s => createHash('sha256').update(s).digest('hex').slice(0, 16);
 const run = (S, days) => { for (let i = 0; i < days; i++) SIM.step(S); };
 
