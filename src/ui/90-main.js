@@ -207,7 +207,8 @@ function intro() {
   const box = $('focus'); box.style.setProperty('--c', C.slate);
   const arrival = S.events.find(event => event.type === 'boat' && event.first);
   const opening = arrival?.why || 'Первые поселенцы ищут пресную воду и место для ночлега.';
-  box.innerHTML = `<em>Год 0</em><strong>Первая высадка</strong><p>${esc(opening)}</p><div class="acts"><button class="main" id="go">Смотреть</button></div>`;
+  const landingTxt = typeof landingHtml === 'function' ? landingHtml() : '';
+  box.innerHTML = `${landingTxt ? `<div class="lore-landing">${landingTxt}</div>` : `<em>Год 0</em><strong>Первая высадка</strong><p>${esc(opening)}</p>`}<div class="acts"><button class="main" id="go">Смотреть</button></div>`;
   box.hidden = false;
   $('go').onclick = () => { introOpen = false; box.hidden = true; islandCamera(); lastStop = performance.now(); playing = true; syncPlay(); };
 }

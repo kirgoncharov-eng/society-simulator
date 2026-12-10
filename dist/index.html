@@ -266,6 +266,15 @@ body.flat #cv:active{cursor:grabbing}
 }
 .cardbox:has(.empty){display:none}
 .cardbox .card{margin:0;background:transparent;border:0;padding:16px 16px 18px;font-size:13.5px}
+.lore-landing{max-height:min(62vh,560px);overflow:auto;padding-right:4px}
+.lore-landing .lore-saw{font:italic 14px/1.4 "Source Serif 4",Georgia,serif;color:var(--brass-hi)}
+.lore-boat{margin:10px 0;padding:8px 10px;border-left:3px solid var(--brass);background:rgba(222,179,102,.08);border-radius:0 8px 8px 0}
+.lore-boat b{display:block;font:600 15px "Source Serif 4",Georgia,serif}
+.lore-boat small{display:block;color:var(--muted);font-size:11.5px;margin-bottom:4px}
+.lore-boat p{margin:0;font:14px/1.45 "Source Serif 4",Georgia,serif}
+.lore-tension{font:italic 14px/1.45 "Source Serif 4",Georgia,serif;color:var(--brass-hi)}
+.lore-q{font:italic 14px/1.4 "Source Serif 4",Georgia,serif;color:var(--brass-hi);margin:0 0 6px}
+.lore-epi li{font:italic 13.5px/1.45 "Source Serif 4",Georgia,serif}
 .say-card{margin:2px 0 12px;padding:10px 12px 9px;border-left:3px solid var(--brass);border-radius:0 10px 10px 0;background:rgba(222,179,102,.09)}
 .say-card q{display:block;font:italic 500 15px/1.4 "Source Serif 4",Georgia,serif;color:var(--ink);quotes:"«" "»"}
 .say-card.small q{font-size:13.5px}
@@ -26922,7 +26931,7 @@ function card() {
   }
   selHouse = null;
   const a = S._a.get(sel);
-  if (!a) { el.innerHTML = `<p class="empty">Этого человека больше нет в живых или на острове. Выберите другого.</p>`; sel = null; return; }
+  if (!a) { const gone = typeof goneCardHtml === 'function' ? goneCardHtml(sel) : ''; el.innerHTML = gone || `<p class="empty">Этого человека больше нет в живых или на острове. Выберите другого.</p>`; sel = null; return; }
   const g = a.group && S._g.get(a.group), boss = a.boss && S._a.get(a.boss), L = g && S._a.get(g.leader);
   const role = !g ? 'одиночка' : a.role === 'leader' ? `${g.home ? 'вождь' : 'вожак'} «${g.name}»` : a.role === 'lt' ? `${a.sex === 'f' ? 'старшая' : 'старший'} в «${g.name}», ${a.sex === 'f' ? 'помощница' : 'помощник'} вождя` : `${g.home ? (a.sex === 'f' ? 'общинница' : 'общинник') : 'в ватаге'} «${g.name}»`;
   const rel = Object.entries(a.trust).map(([id, v]) => [S._a.get(+id), v]).filter(([o]) => o);
@@ -27518,7 +27527,7 @@ function lore(force) {
   const box = $('lore'); if (!box || $('p-lore').hidden) return;
   const k = `${Math.floor(S.tick / 360)}:${(S.peoples || []).length}:${Object.keys(S.faiths || {}).length}:${(S.places || []).length}:${typeof wayStateSig === 'function' ? wayStateSig(S) : 0}:${S.evId || 0}:${loreCmp.join(',')}:${loreShowPlaces}`;
   if (!force && k === loreKey) return; loreKey = k;
-  box.innerHTML = `<section><h3>Народы</h3>${lorePeoples()}${loreCompare()}</section>
+  box.innerHTML = `${typeof loreTopHtml === 'function' ? loreTopHtml() : ''}<section><h3>Народы</h3>${lorePeoples()}${loreCompare()}</section>
     <section><h3>Веры</h3>${loreFaiths()}</section>
     <section><h3>Предания острова</h3>${loreMyths()}</section>
     <section><h3>Места памяти</h3><label class="chk"><input type="checkbox" id="loreShow"${loreShowPlaces ? ' checked' : ''}> показывать имена мест на карте при любом приближении</label>${lorePlaces()}</section>
@@ -27856,6 +27865,47 @@ function annalHtml(list, tagOf) {
     }
   });
   return out.join('');
+}
+/* ---------- Лор на экране: Год Нулевой, век острова, Старый Круг, знамения, эпитафии ---------- */
+// The lore fields of docs/LORE.md (ЛМ1–ЛМ7) shown to the player. Only reads SIM views; nothing here changes the world.
+function landingHtml() {
+  const L = SIM.landingView ? SIM.landingView(S) : null;
+  if (!L) return '';
+  const boats = (L.boats || []).map(b => `<div class="lore-boat"><b>${esc(b.title)}</b><small>${esc(b.kind)} с родины ${esc(b.name)}${b.shore ? `, ${esc(b.shore)}` : ''}</small><p>${esc(b.text)}</p></div>`).join('');
+  return `<em>${esc(L.year0.title)}</em><strong>Первая высадка</strong><p>${esc(L.year0.text)}</p><p class="lore-saw">«${esc(L.year0.saying)}»</p>${boats}${L.tension ? `<p class="lore-tension">${esc(L.tension)}</p>` : ''}`;
+}
+function loreAgeHtml() {
+  const v = SIM.ageView ? SIM.ageView(S) : null;
+  if (!v || !v.now) return '';
+  const past = v.ages.map(a => `<li><b>${esc(a.name)}</b> — с ${a.year}-го года${a.signs && a.signs.length ? `: ${esc(a.signs.join('; '))}` : ''}</li>`).join('');
+  const next = v.next ? `<p class="rel">До «${esc(v.next.name)}» не хватает: ${esc(v.next.signs.join('; '))} (нужно признаков: ${v.next.need}).</p>` : '';
+  return `<section><h3>${esc(v.now.name)}</h3><p class="lore-q">${esc(v.now.question)}</p><ul>${past}</ul>${next}</section>`;
+}
+function loreCircleHtml() {
+  const c = SIM.circleView ? SIM.circleView(S) : [];
+  if (!c.length) return '';
+  return `<section><h3>За морем: Старый Круг</h3><ul>${c.map(x => `<li><b>${esc(x.name)}</b> — ${esc(x.word)} (с ${x.since}-го года): ${esc(x.news)}.</li>`).join('')}</ul></section>`;
+}
+function loreOmensHtml() {
+  const o = SIM.omenView ? SIM.omenView(S).slice(-6).reverse() : [];
+  if (!o.length) return '';
+  const ev = id => { const e = id && visibleEvent(id); return e ? `${esc(e.text)}${evLink(id)}` : ''; };
+  return `<section><h3>Знамения</h3><ul>${o.map(x => `<li>${x.year}-й год: ${ev(x.ev) || `знак ${esc(x.word)}`}</li>`).join('')}</ul></section>`;
+}
+function loreEpitaphsHtml() {
+  const ls = (S.legends || []).slice(-6).reverse();
+  if (!ls.length || !SIM.epitaph) return '';
+  const rows = ls.map(l => { const e = SIM.epitaph(S, l.id); return e && e.text ? `<li>${esc(e.text)}</li>` : ''; }).filter(Boolean);
+  return rows.length ? `<section><h3>Память ушедших</h3><ul class="lore-epi">${rows.join('')}</ul></section>` : '';
+}
+// the lore tab opens with the island's age, the old shores, the signs and the dead
+function loreTopHtml() { return loreAgeHtml() + loreCircleHtml() + loreOmensHtml() + loreEpitaphsHtml(); }
+// a person who is gone: the card keeps their epitaph
+function goneCardHtml(id) {
+  const e = SIM.epitaph && SIM.epitaph(S, id);
+  const p = SIM.personOf && SIM.personOf(S, id);
+  if (!e || !e.text) return '';
+  return `<h3>${esc(p ? p.name : '')}</h3><p class="role">${p && p.sex === 'f' ? 'Её' : 'Его'} больше нет на острове.</p><div class="say-card"><q>${esc(e.text)}</q><p class="say-why">Эпитафия рода</p></div>`;
 }
 /* ---------- two worlds ---------- */
 const EX = { on: false, A: null, B: null, k: 'scarcity', va: 0.3, vb: 0.8, playing: true, speed: 16, acc: 0, seed: null, tA: { terr: document.createElement('canvas'), key: '', at: 0, id: 'A' }, tB: { terr: document.createElement('canvas'), key: '', at: 0, id: 'B' }, lastUi: 0 };
@@ -32373,7 +32423,8 @@ function intro() {
   const box = $('focus'); box.style.setProperty('--c', C.slate);
   const arrival = S.events.find(event => event.type === 'boat' && event.first);
   const opening = arrival?.why || 'Первые поселенцы ищут пресную воду и место для ночлега.';
-  box.innerHTML = `<em>Год 0</em><strong>Первая высадка</strong><p>${esc(opening)}</p><div class="acts"><button class="main" id="go">Смотреть</button></div>`;
+  const landingTxt = typeof landingHtml === 'function' ? landingHtml() : '';
+  box.innerHTML = `${landingTxt ? `<div class="lore-landing">${landingTxt}</div>` : `<em>Год 0</em><strong>Первая высадка</strong><p>${esc(opening)}</p>`}<div class="acts"><button class="main" id="go">Смотреть</button></div>`;
   box.hidden = false;
   $('go').onclick = () => { introOpen = false; box.hidden = true; islandCamera(); lastStop = performance.now(); playing = true; syncPlay(); };
 }

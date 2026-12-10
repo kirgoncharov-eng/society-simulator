@@ -288,7 +288,7 @@ function card() {
   }
   selHouse = null;
   const a = S._a.get(sel);
-  if (!a) { el.innerHTML = `<p class="empty">Этого человека больше нет в живых или на острове. Выберите другого.</p>`; sel = null; return; }
+  if (!a) { const gone = typeof goneCardHtml === 'function' ? goneCardHtml(sel) : ''; el.innerHTML = gone || `<p class="empty">Этого человека больше нет в живых или на острове. Выберите другого.</p>`; sel = null; return; }
   const g = a.group && S._g.get(a.group), boss = a.boss && S._a.get(a.boss), L = g && S._a.get(g.leader);
   const role = !g ? 'одиночка' : a.role === 'leader' ? `${g.home ? 'вождь' : 'вожак'} «${g.name}»` : a.role === 'lt' ? `${a.sex === 'f' ? 'старшая' : 'старший'} в «${g.name}», ${a.sex === 'f' ? 'помощница' : 'помощник'} вождя` : `${g.home ? (a.sex === 'f' ? 'общинница' : 'общинник') : 'в ватаге'} «${g.name}»`;
   const rel = Object.entries(a.trust).map(([id, v]) => [S._a.get(+id), v]).filter(([o]) => o);
