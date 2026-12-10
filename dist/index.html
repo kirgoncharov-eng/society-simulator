@@ -17407,6 +17407,7 @@ function world(seed, setup, params = S?.params) {
 }
 function resetView() {
   mainRunner.reset();
+  if (typeof resetChoiceUi === 'function') resetChoiceUi();
   D = new Map(); F = []; sel = followVillage = null; follow = false; closeFocus(true);
   if (typeof hideWayTip === 'function') hideWayTip(true);
   resetPlayback();
@@ -17443,7 +17444,7 @@ function stepPlayback(world, days, watch, committed, deadline = Infinity) {
   const opening = watch ? SIM.serialize(world) : null;
   const flashes = [];
   for (let day = 0; day < days; day++) {
-    const tick = world.tick;
+    const tick = world.tick, askId = world.hero?.askId || 0;
     if (day === 0 && committed) world = committed;
     else SIM.step(world);
     if (watch) {
@@ -17460,6 +17461,10 @@ function stepPlayback(world, days, watch, committed, deadline = Infinity) {
       const time = SIM.eventTime(f);
       if ((time > start && time <= end) || (f.t === world.tick && time === start)) flashes.push(f);
     }
+    // A proposal may appear and expire in the same fast batch. Return its opening
+    // dawn before advancing again; previously seen/postponed questions do not stop time.
+    const ask = world.hero?.asks?.find(x => x.id > askId);
+    if (ask) return { world, flashes, ask: ask.id };
     if (performance.now() >= deadline) break;
   }
   flashes.sort((a, b) => SIM.eventTime(a) - SIM.eventTime(b) || a.id - b.id);
@@ -17575,7 +17580,7 @@ function backgroundWorlds(read, display) {
         }
         prepared = null;
         postMessage({ revision: data.revision, snapshots: worlds.map(SIM.serialize),
-          event: playback?.event, flashes: playback?.flashes });
+          event: playback?.event, flashes: playback?.flashes, ask: playback?.ask });
       };
     `;
     const url = URL.createObjectURL(new Blob([engineSource(), code], { type: 'text/javascript' }));
@@ -21303,6 +21308,8 @@ function advanceViewClock(dt) {
     clockCredit = Math.max(0, clockCredit - (clockNow() - time));
     considerDirection(result?.event);
     addFlashes(result?.flashes || [], performance.now());
+    // Pause in the worker reply, not on the next (slower) panel refresh.
+    if (result?.ask != null && typeof stopForChoice === 'function') stopForChoice(result.ask);
     if (S.tick !== startDay) {
       dayAdvanced(true);
       if (!mainRunner.busy && (dayWatch || effectiveMode === 'days')) requestDailyView();
@@ -29111,6 +29118,7 @@ async function heroOrder(kind, payload, label) {
   if (view) { (S.heroOrders || (S.heroOrders = [])).push([id, label]); if (S.heroOrders.length > 40) S.heroOrders.shift(); }
   HERO_UI.form = null;
   heroRender(true);
+  return !!view;
 }
 async function heroCancel(id) {
   const d = (S.dayIntents || []).find(x => x.id === id);
@@ -29125,6 +29133,7 @@ function orderResult(id) {
   if (!r.result) return 'отменено';
   const x = r.result;
   if (!x.ok) return `не вышло: ${x.why}`;
+  if (Number.isFinite(x.warm)) return x.warm ? `пир состоялся, к вам теплее относятся: ${x.warm}. Это ещё не голоса на сходе` : 'пир состоялся, но заметной поддержки не прибавил';
   if (x.wed) return 'согласие, свадьба';
   if (x.wed === false || x.agreed === false || x.moved === false) return `отказ${x.why ? `: ${x.why}` : ''}`;
   if (x.agreed) return 'согласие';
@@ -29402,6 +29411,7 @@ async function heroBecome(id, inherit) {
   if (mainRunner.busy) mainRunner.reset();
   playing = false; syncPlay();
   await mainRunner.setHero(id, inherit);
+  if (typeof resetChoiceUi === 'function') resetChoiceUi();
   // m81: the hero chooses himself where the world would have chosen for him (an order, so the seed and the record of
   // intentions still give one world)
   if (!inherit) await mainRunner.queueIntent({ id: `d${S.tick}-${id}`, day: S.tick, revision: 1, kind: 'decide', args: { on: true } });
@@ -29618,7 +29628,7 @@ function heroPath(a, g) {
     key: 'home', title: 'Осесть на острове', done: !!(g && g.home),
     doneText: g ? `Община «${g.name}» осела и ставит деревню.` : '',
     now: !g ? (a.guide ? `Вы живёте своим станом. Можно жить так или просить приюта в деревне.` : 'У вас нет своих. Без общины нет ни поля, ни крова, ни защиты. Попросите приюта у ближней деревни: кнопки во вкладке «Герой».')
-      : 'Ваша община ещё кочует и ищет место у воды. Пустите время: через несколько дней она осядет. Мир не будет решать за вас: свадьба, крыша, служба, вера — на каждой развилке время остановится и спросит вас.',
+      : 'Пока община ищет берег, можно пустить время. На первом важном выборе игра остановится.',
     acts: !g && !a.guide ? `<button type="button" class="main" data-hero-open>Просить приюта</button>` : PLAY_BTN('Пустить время'),
   });
   // 2. a family: without it the line ends with the hero
@@ -29627,7 +29637,7 @@ function heroPath(a, g) {
     key: 'spouse', title: a.sex === 'f' ? 'Выйти замуж' : 'Жениться', done: !!a.spouse,
     doneText: a.spouse ? `${sexW(a, 'Вы женаты', 'Вы замужем')}: ${(S._a.get(a.spouse) || {}).name || ''}.` : '',
     now: `Без ${sexW(a, 'жены', 'мужа')} не будет детей, а дети — это продолжение игры: когда вы умрёте, вы продолжите за ребёнком. ${a.sex === 'f' ? 'Женихи приходят сами, и решать вам, за кого идти. Можно и самой искать мужа.' : 'Свататься нужно самому: нажмите «Свататься» и выберите, к кому идти. Бывает, что и невеста сама захочет пойти за вас — решать вам.'} Ответ придёт на рассвете.`,
-    acts: court ? `<button type="button" class="main" data-hero-form="court">${a.sex === 'f' ? 'Искать мужа' : 'Свататься'}</button>${PLAY_BTN('Пусть идёт само')}` : PLAY_BTN('Пустить время'),
+    acts: court ? `<button type="button" class="main" data-hero-form="court">${a.sex === 'f' ? 'Искать мужа' : 'Свататься'}</button><button type="button" data-hero-ff>Ждать предложения</button>` : PLAY_BTN('Пустить время'),
   });
   // 3. a roof: houses are raised by the whole community over months; a lodging is quicker
   const hosts = lodgeHosts(a, g);
@@ -29795,7 +29805,15 @@ const CHOICE = { shown: new Set(), sent: new Set(), saidT: null, open: null };
 const ASK_ICON = { wed: '❦', retainer: '⚔', faith: '✶', lodge: '⌂', pledge: '⚖', ryadIn: '⚖', feud: '✠' };
 
 function choiceAsks() { return heroOn() && typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S).asks : []; }
-function choiceWaiting() { return choiceAsks().filter(x => !CHOICE.sent.has(x.id)); }
+function resetChoiceUi() {
+  CHOICE.shown.clear(); CHOICE.sent.clear();
+  CHOICE.open = CHOICE.saidT = CHOICE.snap = null; CHOICE.ff = false;
+}
+function choiceWaiting() {
+  const drafts = S.dayIntents || [];
+  return choiceAsks().filter(x => !CHOICE.sent.has(x.id) &&
+    !drafts.some(d => d.status === 'draft' && d.kind === 'answer' && d.args?.ask === x.id));
+}
 function choiceCard(x) {
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   CHOICE.shown.add(x.id); CHOICE.open = x.id;
@@ -29811,12 +29829,19 @@ function choiceCard(x) {
   $('go').onclick = () => { box.hidden = true; CHOICE.open = null; heroGuideRender(true); };
 }
 function dayWord(n) { n = Math.max(1, Math.round(n)); return `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'день' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'дня' : 'дней'}`; }
-// every tick of the page: a new question stops time and opens its card; the last answer is greeted
+// Present the actual question before milestone/year cards and before another frame advances.
+function stopForChoice(id) {
+  const x = choiceWaiting().find(y => id == null ? !CHOICE.shown.has(y.id) : y.id === id);
+  if (!x) return false;
+  focusEv = null;
+  choiceCard(x); ffTick(); heroGuideRender(true);
+  return true;
+}
 function choiceTick() {
+  if (!heroOn()) { yearTick(); return; }
+  if ($('focus').hidden && !focusEv && stopForChoice()) return;
   yearTick();
-  if (!heroOn()) return;
   ffTick();
-  if ($('focus').hidden && !focusEv) { const x = choiceWaiting().find(y => !CHOICE.shown.has(y.id)); if (x) choiceCard(x); }
   const last = SIM.heroAsks(S).last;
   if (last && last.t !== CHOICE.saidT) { CHOICE.saidT = last.t; if (S.tick - last.t < 3) { GUIDE.toast = `${last.late ? 'Решилось само' : 'Решено'}: ${last.label}. ${last.txt || ''}`.trim(); GUIDE.toastAt = S.tick; heroGuideRender(true); } }
 }
@@ -29834,17 +29859,27 @@ function heroStanding(a) {
   const rep = HERO_REP[Math.min(3, Math.floor(((a.rep || 0) + 1) / 2 * 4))], st = HERO_ST[Math.min(3, Math.floor(a.status / (a.status + 10) * 4))];
   return `<p class="hero-stand"><span title="Что о вас говорят соседи: голоса на выборах, женихи и невесты, изгнание">${esc(rep)}</span> · <span title="Вес в деревне: растёт делом, щедростью и должностью">${esc(st)}</span> · <span title="Друзья, побратимы, любимые">друзей ${friends}</span> · <span title="Враги и соперники">врагов ${foes}</span></p>`;
 }
-document.addEventListener('click', ev => {
+document.addEventListener('click', async ev => {
   const t = ev.target.closest && ev.target.closest('[data-ask-opt],[data-ask-open]');
   if (!t || !S || !heroOn()) return;
   if (t.dataset.askOpen) { const x = choiceAsks().find(y => y.id === +t.dataset.askOpen); if (x) choiceCard(x); return; }
   const [id, opt] = t.dataset.askOpt.split(':'), x = choiceAsks().find(y => y.id === +id);
-  if (!x) return;
+  if (!x || CHOICE.sent.has(x.id)) return;
   const label = (x.opts.find(o => o[0] === opt) || [])[1] || opt;
   CHOICE.sent.add(x.id); CHOICE.open = null;
+  for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
+  const queued = await heroOrder('answer', { ask: x.id, opt }, label);
+  if (!queued) {
+    CHOICE.sent.delete(x.id);
+    choiceCard(x);
+    const note = document.createElement('p'); note.className = 'who';
+    note.textContent = 'Ответ не записался. Попробуйте ещё раз.';
+    $('focus').append(note);
+    return;
+  }
   $('focus').hidden = true;
-  heroOrder('answer', { ask: x.id, opt }, label);
-  // the answer is given: life goes on at once
+  if (stopForChoice()) return;
+  // The worker acknowledged the answer; only now can time advance.
   lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true);
 });
 
@@ -29894,7 +29929,7 @@ function yearCard(a, s0) {
   $('ff').onclick = () => { box.hidden = true; fastForward(); };
 }
 // run fast until something asks the hero (a question, a milestone, the page of the year)
-function fastForward() { CHOICE.ff = true; speedTo('centuries'); lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); }
+function fastForward() { if (stopForChoice()) return; CHOICE.ff = true; speedTo('centuries'); lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); }
 function yearTick() {
   if (!heroOn()) { CHOICE.snap = null; return; }
   const a = heroA(), y = Math.floor(S.tick / 360);

@@ -7,7 +7,15 @@ const CHOICE = { shown: new Set(), sent: new Set(), saidT: null, open: null };
 const ASK_ICON = { wed: '❦', retainer: '⚔', faith: '✶', lodge: '⌂', pledge: '⚖', ryadIn: '⚖', feud: '✠' };
 
 function choiceAsks() { return heroOn() && typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S).asks : []; }
-function choiceWaiting() { return choiceAsks().filter(x => !CHOICE.sent.has(x.id)); }
+function resetChoiceUi() {
+  CHOICE.shown.clear(); CHOICE.sent.clear();
+  CHOICE.open = CHOICE.saidT = CHOICE.snap = null; CHOICE.ff = false;
+}
+function choiceWaiting() {
+  const drafts = S.dayIntents || [];
+  return choiceAsks().filter(x => !CHOICE.sent.has(x.id) &&
+    !drafts.some(d => d.status === 'draft' && d.kind === 'answer' && d.args?.ask === x.id));
+}
 function choiceCard(x) {
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   CHOICE.shown.add(x.id); CHOICE.open = x.id;
@@ -23,12 +31,19 @@ function choiceCard(x) {
   $('go').onclick = () => { box.hidden = true; CHOICE.open = null; heroGuideRender(true); };
 }
 function dayWord(n) { n = Math.max(1, Math.round(n)); return `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'день' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'дня' : 'дней'}`; }
-// every tick of the page: a new question stops time and opens its card; the last answer is greeted
+// Present the actual question before milestone/year cards and before another frame advances.
+function stopForChoice(id) {
+  const x = choiceWaiting().find(y => id == null ? !CHOICE.shown.has(y.id) : y.id === id);
+  if (!x) return false;
+  focusEv = null;
+  choiceCard(x); ffTick(); heroGuideRender(true);
+  return true;
+}
 function choiceTick() {
+  if (!heroOn()) { yearTick(); return; }
+  if ($('focus').hidden && !focusEv && stopForChoice()) return;
   yearTick();
-  if (!heroOn()) return;
   ffTick();
-  if ($('focus').hidden && !focusEv) { const x = choiceWaiting().find(y => !CHOICE.shown.has(y.id)); if (x) choiceCard(x); }
   const last = SIM.heroAsks(S).last;
   if (last && last.t !== CHOICE.saidT) { CHOICE.saidT = last.t; if (S.tick - last.t < 3) { GUIDE.toast = `${last.late ? 'Решилось само' : 'Решено'}: ${last.label}. ${last.txt || ''}`.trim(); GUIDE.toastAt = S.tick; heroGuideRender(true); } }
 }
@@ -46,17 +61,27 @@ function heroStanding(a) {
   const rep = HERO_REP[Math.min(3, Math.floor(((a.rep || 0) + 1) / 2 * 4))], st = HERO_ST[Math.min(3, Math.floor(a.status / (a.status + 10) * 4))];
   return `<p class="hero-stand"><span title="Что о вас говорят соседи: голоса на выборах, женихи и невесты, изгнание">${esc(rep)}</span> · <span title="Вес в деревне: растёт делом, щедростью и должностью">${esc(st)}</span> · <span title="Друзья, побратимы, любимые">друзей ${friends}</span> · <span title="Враги и соперники">врагов ${foes}</span></p>`;
 }
-document.addEventListener('click', ev => {
+document.addEventListener('click', async ev => {
   const t = ev.target.closest && ev.target.closest('[data-ask-opt],[data-ask-open]');
   if (!t || !S || !heroOn()) return;
   if (t.dataset.askOpen) { const x = choiceAsks().find(y => y.id === +t.dataset.askOpen); if (x) choiceCard(x); return; }
   const [id, opt] = t.dataset.askOpt.split(':'), x = choiceAsks().find(y => y.id === +id);
-  if (!x) return;
+  if (!x || CHOICE.sent.has(x.id)) return;
   const label = (x.opts.find(o => o[0] === opt) || [])[1] || opt;
   CHOICE.sent.add(x.id); CHOICE.open = null;
+  for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
+  const queued = await heroOrder('answer', { ask: x.id, opt }, label);
+  if (!queued) {
+    CHOICE.sent.delete(x.id);
+    choiceCard(x);
+    const note = document.createElement('p'); note.className = 'who';
+    note.textContent = 'Ответ не записался. Попробуйте ещё раз.';
+    $('focus').append(note);
+    return;
+  }
   $('focus').hidden = true;
-  heroOrder('answer', { ask: x.id, opt }, label);
-  // the answer is given: life goes on at once
+  if (stopForChoice()) return;
+  // The worker acknowledged the answer; only now can time advance.
   lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true);
 });
 
@@ -106,7 +131,7 @@ function yearCard(a, s0) {
   $('ff').onclick = () => { box.hidden = true; fastForward(); };
 }
 // run fast until something asks the hero (a question, a milestone, the page of the year)
-function fastForward() { CHOICE.ff = true; speedTo('centuries'); lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); }
+function fastForward() { if (stopForChoice()) return; CHOICE.ff = true; speedTo('centuries'); lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); }
 function yearTick() {
   if (!heroOn()) { CHOICE.snap = null; return; }
   const a = heroA(), y = Math.floor(S.tick / 360);
