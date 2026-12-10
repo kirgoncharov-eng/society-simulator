@@ -377,6 +377,7 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
   if (act.walkMix > 0.04) {
     act.phase += Math.min(0.55, Math.max(0.08, speed * dt * 0.48));
   }
+  if (typeof neighbourLook3D === 'function') neighbourLook3D(a, act, dt, isMoving); // neighbours turn to the hero (64-neighbours)
   return act;
 }
 
