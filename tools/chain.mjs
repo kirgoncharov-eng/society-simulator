@@ -51,6 +51,9 @@ function noDangling(S, where) {
   // К1: every memory, forgotten memory and named place opens its event
   for (const g of S.groups) for (const m of [...(g.mem || []), ...(g.memGone || [])]) check(m.ev, `memory of «${g.name}»`);
   for (const p of S.places || []) check(p.ev, `place ${p.name}`);
+  // ЛМ4–ЛМ7: tales of the Former, signs and sayings open what taught them
+  for (const g of S.groups) { for (const k in g.oldTales || {}) if (g.oldTales[k].ev) check(g.oldTales[k].ev, `tale of the Former in «${g.name}»`); for (const x of g.sayings || []) { if (x.ev) check(x.ev, `saying of «${g.name}»`); if (x.sev) check(x.sev, `saying of «${g.name}»`); } }
+  for (const o of S.omens || []) check(o.ev, `sign ${o.k}`);
   // К2: every legend opens its true event; a Great War opens each of its battles
   for (const g of S.groups) for (const y of g.myths || []) { check(y.ev, `legend of «${g.name}»`); for (const e of y.merged || []) check(e[0], `Great War of «${g.name}»`); }
   // Н3: every turning point a village keeps for its history page opens

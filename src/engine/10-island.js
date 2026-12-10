@@ -17,7 +17,7 @@ function landBoat(S, size, first, home) {
   if (S.boats.length > 30) S.boats.shift();
   S.stats.arrived = (S.stats.arrived || 0) + band.length;
   const firstEver = !S.firstBoat; S.firstBoat = true;
-  const bev = log(S, 'boat', `${firstEver ? 'Первая лодка пристаёт к острову' : 'К берегу пристаёт лодка'}: ${band.length} ${pl(band.length, 'человек', 'человека', 'человек')}, ${o.name} с родины ${home.name} ${homeShore(home).loc}`, b.x, b.y, g ? g.hue : 200, { first: firstEver, why: sent([o.story, first ? 'остров пуст: ни домов, ни троп' : `на острове уже ${popOf(S) - band.length} ${pl(popOf(S) - band.length, 'человек', 'человека', 'человек')}`, 'в лодке одна семья или род: родители, дети, братья и сёстры', 'с собой немного зерна на первое время, а дальше — как сложится', !first ? 'новички будут искать свободную землю у воды или проситься к соседям' : '']), who: band.map(a => a.id), gs: g ? [g.id] : [] });
+  const bev = log(S, 'boat', `${firstEver ? 'Первая лодка пристаёт к острову' : 'К берегу пристаёт лодка'}: ${band.length} ${pl(band.length, 'человек', 'человека', 'человек')}, ${o.name} с родины ${home.name} ${homeShore(home).loc}`, b.x, b.y, g ? g.hue : 200, { first: firstEver, why: sent([o.story, first ? null : circleWhy(S, home), first ? 'остров пуст: ни домов, ни троп' : `на острове уже ${popOf(S) - band.length} ${pl(popOf(S) - band.length, 'человек', 'человека', 'человек')}`, 'в лодке одна семья или род: родители, дети, братья и сёстры', 'с собой немного зерна на первое время, а дальше — как сложится', !first ? 'новички будут искать свободную землю у воды или проситься к соседям' : '']), who: band.map(a => a.id), gs: g ? [g.id] : [] });
   settleBoat(S, g, band, home, bev);
   makeCamp(S, g, b.x - ux * 10, b.y - uy * 10);
 }
@@ -40,7 +40,7 @@ function seaRegen(S) { for (const sec of S.seaFish || []) sec.amt = Math.min(sec
 function seaMonth(S) {
   seaRegen(S);
   while (S.waves && S.waves.length && S.waves[0] <= S.tick) { S.waves.shift(); landBoat(S, 6 + Math.floor(rnd(S) * 5), false); }
-  if (S.tick % 360 === 180 && S.tick > 360 * 35 && popOf(S) < 420 && rnd(S) < 0.1) landBoat(S, 4 + Math.floor(rnd(S) * 4), false);
+  if (S.tick % 360 === 180 && S.tick > 360 * 35 && popOf(S) < 420 && rnd(S) < 0.1 * circleBoats(S)) landBoat(S, 4 + Math.floor(rnd(S) * 4), false);
   // emigration: crowded, hungry or thirsty coastal villages send families away by boat
   if (S.tick % 360 !== 240) return;
   for (const g of S.groups.slice()) {

@@ -97,7 +97,7 @@ function settleBoat(S, g, band, home, ev) {
 function laterHomeland(S) {
   const hs = S.homelands || [];
   if (hs.length && rnd(S) < 0.4) return hs[Math.floor(rnd(S) * hs.length)];
-  return makeHomeland(S, rnd(S) < 0.5 ? 'refugees' : rnd(S) < 0.5 ? 'traders' : ORIGIN_KEYS[Math.floor(rnd(S) * ORIGIN_KEYS.length)]);
+  return makeHomeland(S, circleOrigin(S)); // ЛМ5: the shore in trouble sends its people
 }
 
 /* ---------- the camp, the scouts and the choice of a place (С3) ---------- */
