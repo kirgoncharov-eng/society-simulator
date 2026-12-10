@@ -187,7 +187,7 @@ function lore(force) {
   const box = $('lore'); if (!box || $('p-lore').hidden) return;
   const k = `${Math.floor(S.tick / 360)}:${(S.peoples || []).length}:${Object.keys(S.faiths || {}).length}:${(S.places || []).length}:${typeof wayStateSig === 'function' ? wayStateSig(S) : 0}:${S.evId || 0}:${loreCmp.join(',')}:${loreShowPlaces}`;
   if (!force && k === loreKey) return; loreKey = k;
-  box.innerHTML = `<section><h3>Народы</h3>${lorePeoples()}${loreCompare()}</section>
+  box.innerHTML = `${typeof loreTopHtml === 'function' ? loreTopHtml() : ''}<section><h3>Народы</h3>${lorePeoples()}${loreCompare()}</section>
     <section><h3>Веры</h3>${loreFaiths()}</section>
     <section><h3>Предания острова</h3>${loreMyths()}</section>
     <section><h3>Места памяти</h3><label class="chk"><input type="checkbox" id="loreShow"${loreShowPlaces ? ' checked' : ''}> показывать имена мест на карте при любом приближении</label>${lorePlaces()}</section>
