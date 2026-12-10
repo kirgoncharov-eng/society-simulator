@@ -25,7 +25,7 @@ async def check(browser, worker, response):
             return {tick:W.tick, opened:x.t, spouse:W._a.get(W.hero.id).spouse}; }""")
         assert first["tick"] == first["opened"] and not first["spouse"], first
         # Confirm time stays paused even under fast playback.
-        assert await p.locator('#play').inner_text() == "Пуск"
+        assert await p.locator('#play').text_content() == "Пуск"
         assert await p.evaluate('() => __lab().tick') == first['tick']
         await card.get_by_role("button", name=response, exact=False).click()
         await p.wait_for_function("() => !!__lab().hero?.last1 && __lab().hero.last1.k === 'wed'")
