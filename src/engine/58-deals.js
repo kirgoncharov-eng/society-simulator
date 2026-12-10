@@ -54,8 +54,8 @@ const DEAL_WHY = {
 };
 const BOND_RU = { friend: 'друг', sworn: 'побратим', love: 'любимый', rival: 'соперник', enemy: 'враг', debt: 'тот, кому он обязан', mentor: 'наставник', pupil: 'ученик' };
 const dealWhy = (S, g, keys) => keys.map(([k, x]) => DEAL_WHY[k](g, x));
-const dealById = (S, id) => (S.deals || []).find(d => d.id === id) || null;
-const openMillDeals = (S, g) => (S.deals || []).filter(d => d.to === g.id && d.state === 'open');
+const dealById = (S, id) => (S.deals && dealIndex(S).get(id)) || null;
+const openMillDeals = (S, g) => (S.deals || []).filter(d => d.kind === 'mill' && d.to === g.id && d.state === 'open');
 const homeDist = (g, o) => Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y);
 const hostilityOf = (S, g, o) => S.hostility[key(g.id, o.id)] || 0;
 // what the village weighs against a contribution: all the grain it will pay, a greedy head weighs it heavier
@@ -66,7 +66,7 @@ function propose(S, o) {
   const a = S._a.get(o.from), g = S._g.get(o.to);
   if (!a || !g || g.dead || !g.home) return { ok: false, why: 'нет такого человека или общины' };
   if (a.id === g.leader) return { ok: false, why: 'глава не предлагает сам себе' };
-  if (o.kind !== 'mill') return { ok: false, why: 'пока бывает только вклад в мельницу' };
+  if (o.kind !== 'mill') return ryadPropose(S, o); // КМ2: the other kinds of ряд
   const grain = Math.max(0, +o.grain || 0), days = Math.max(0, Math.round(+o.days || 0)), rent = +o.rent || 0, years = Math.round(+o.years || 0);
   // КМ1.6: a neighbouring village gives its share too
   let partner = null;
@@ -83,16 +83,18 @@ function propose(S, o) {
   if (!(years >= 1 && years <= DEAL_MAX_YEARS)) return { ok: false, why: `платить можно от 1 до ${DEAL_MAX_YEARS} лет` };
   const until = Math.round(+o.until || S.tick + 360);
   const D = S.deals || (S.deals = []);
-  if (D.some(d => d.from === a.id && d.to === g.id && (d.state === 'offer' || d.state === 'open' || d.state === 'paying'))) return { ok: false, why: 'с этой общиной договор уже есть' };
+  if (D.some(d => d.kind === 'mill' && d.from === a.id && d.to === g.id && (d.state === 'offer' || d.state === 'open' || d.state === 'paying'))) return { ok: false, why: 'с этой общиной договор уже есть' };
   S.dealId = (S.dealId || 0) + 1;
   const d = { id: S.dealId, kind: 'mill', t: S.tick, from: a.id, to: g.id, grain, days, rent, years, until, state: 'offer' };
   if (partner) d.partner = partner;
   D.push(d);
+  (S.dealQ || (S.dealQ = [])).push(['offer', d.id]); // answered at the next day boundary
   return { ok: true, id: d.id };
 }
 
 // The rule a head answers by. Pure: it reads the world and changes nothing.
 function judgeDeal(S, d) {
+  if (d.kind && d.kind !== 'mill') return judgeRyad(S, d); // КМ2
   const a = S._a.get(d.from), g = S._g.get(d.to), L = g && S._a.get(g.leader);
   const hard = [], soft = [], plus = [];
   if (!a || !g || g.dead || !L) return { ok: false, gone: true, hard: [], soft: [], plus: [] };
@@ -173,9 +175,11 @@ function judgePartner(S, d) {
   return { ok, hard, soft, plus, value, cost, got, by: Lb.id, counter: wc >= 1 && wc < P.wood ? wc : 0 };
 }
 
-// the day boundary: answers to yesterday's offers
+// the day boundary: answers to yesterday's offers; КМ2: the hero's breaches and answers to wrongs (ryadMorning)
 function dealsMorning(S) {
-  for (const d of S.deals) if (d.state === 'offer') answerDeal(S, d);
+  const Q = S.dealQ; if (!Q || !Q.length) return;
+  S.dealQ = [];
+  for (const q of Q) if (!ryadMorning(S, q)) S.dealQ.push(q);
 }
 function answerDeal(S, d) {
   const a = S._a.get(d.from), g = S._g.get(d.to), L = g && S._a.get(g.leader), j = judgeDeal(S, d);
@@ -261,7 +265,9 @@ function dealWhatAll(S, d) {
 // the end of the day: a day of work counted, deaths and departures, deadlines
 function dealsEvening(S) {
   const harvestEnd = S.tick % 360 === HARVEST_END;
+  if (harvestEnd) ryadHarvest(S); // КМ2: what is owed after the harvest, pledges bought back or lost
   for (const d of S.deals) {
+    if (d.kind !== 'mill') continue;
     if (harvestEnd && d.partner && d.partner.right && d.partner.over === undefined) grindYear(S, d);
     if (d.state === 'paying' && harvestEnd) { payRent(S, d); continue; }
     if (d.state !== 'open') continue;
@@ -437,6 +443,7 @@ function endDeal(S, d, state, fault, why, cause) {
 // for the page and the tools: a deal in words
 function dealView(S, id) {
   const d = dealById(S, id); if (!d) return null;
+  if (isRyad(d)) return ryadView(S, d); // КМ2
   const a = S._a.get(d.from), g = S._g.get(d.to);
   const v = { ...d, fromName: a ? a.name : null, toName: g ? g.name : null, what: dealWhat(d), reasons: d.reasons || [] };
   if (d.partner) { const b = S._g.get(d.partner.group); v.partner = { ...d.partner, name: b ? b.name : null, what: partWhat(d.partner), reasons: d.partner.reasons || [] }; v.whatAll = dealWhatAll(S, d); }

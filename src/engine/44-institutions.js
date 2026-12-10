@@ -19,18 +19,11 @@ function institutions(S, g, L) {
     imNote(S, g);
   }
   if (g.land === 'private') {
-    const poor = mem.filter(m => m.wealth < 0 && g.fields.some(f => f.owner === m.id));
-    const rich = mem.slice().sort((a, b) => b.wealth - a.wealth)[0];
-    for (const p of poor) {
-      if (!rich || rich === p || rich.wealth < 25 || rnd(S) > 0.3) continue;
-      const f = g.fields.find(x => x.owner === p.id); if (!f) continue;
-      f.owner = rich.id; rich.wealth -= 15; p.wealth += 15; bump(p, rich, -0.1);
-      g.landSales = (g.landSales || 0) + 1;
-    }
+    // КМ2: a hungry owner no longer sells his field outright: he pledges it and may buy it back (ryadMonth)
     const top = landTop(g);
     if (top && top.share >= 0.4 && top.n >= 3 && g.fields.length >= 6 && !g.bigLord) {
       g.bigLord = true; const T = S._a.get(top.id);
-      if (T) log(S, 'land', `${T.name} владеет ${top.n} ${pl(top.n, 'полем', 'полями', 'полями')} из ${g.fields.length}: в «${g.name}» появляется крупный землевладелец`, g.home.x, g.home.y, g.hue, { why: sent([g.landSales ? `за голодные годы бедные хозяева продали ${g.landSales} ${pl(g.landSales, 'поле', 'поля', 'полей')} за еду` : '', 'поля наследуются, и у одних семей их становится всё больше', `всего хозяев земли: ${top.owners}, остальные — батраки`, 'так рождается земельная знать']), who: [T.id], gs: [g.id] });
+      if (T) log(S, 'land', `${T.name} владеет ${top.n} ${pl(top.n, 'полем', 'полями', 'полями')} из ${g.fields.length}: в «${g.name}» появляется крупный землевладелец`, g.home.x, g.home.y, g.hue, { why: sent([g.landSales ? `за голодные годы бедные хозяева заложили и не выкупили ${g.landSales} ${pl(g.landSales, 'поле', 'поля', 'полей')}` : '', 'поля наследуются, и у одних семей их становится всё больше', `всего хозяев земли: ${top.owners}, остальные — батраки`, 'так рождается земельная знать']), who: [T.id], gs: [g.id] });
     }
   }
   // assembly

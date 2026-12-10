@@ -244,6 +244,7 @@ function groupMonth(S, g) {
     const rich = mem.filter(m => m.wealth > 20 && m.coop > 0.25).sort((a, b) => b.wealth - a.wealth);
     if (rich.length) for (const m of mem) {
       if (m.wealth > 0.5 || m.patron) continue;
+      if (pledgeForBread(S, g, m, rich)) continue; // КМ2: an owner pledges a field or a yard rather than become somebody's man
       const pt = rich.find(r => r !== m && r.wealth > 14); if (!pt) break;
       pt.wealth -= 3; m.wealth += 3; m.patron = pt.id; bump(m, pt, 0.25); const pev = note(S, 'aid', `${pt.name} кормит семью ${nameCase(m, 'genitive')} в голод`, m.x, m.y, g.hue, { who: [pt.id, m.id], gs: [g.id] }).id; bond(S, m, pt, 'debt', `${fem(pt, 'кормил', 'кормила')} семью в голод`, 0.5, false, pev); bio(S, m, 'client', `В голод ${pt.name} кормит ${m.sex === 'f' ? 'её' : 'его'} семью: теперь ${m.sex === 'f' ? 'она' : 'он'} клиент ${nameCase(pt, 'genitive')}`, pev); pt.status += 0.15; pt.rep = clamp((pt.rep || 0) + 0.04, -1, 1);
       S.stats.clients = (S.stats.clients || 0) + 1;
@@ -362,6 +363,7 @@ function groupMonth(S, g) {
   if (g.shrine && g.shrine.form === 'temple' && g.legit < 0.95) g.legit += 0.003; // Б7
   const L2 = S._a.get(g.leader);
   institutions(S, g, L2);
+  ryadMonth(S, g); // КМ2: people make deals themselves, and break them
   priestMonth(S, g, L2);
   money(S, g, L2);
   // a long, trusted rule turns hereditary only when the ruler's line is a real force in the village

@@ -67,7 +67,7 @@ function householdsMonth(S) {
     const owned = new Set(live.filter(h => h.owner && S._a.has(h.owner) && S._a.get(h.owner).group === g.id).map(h => h.id));
     const homeless = [], roofless = [];
     for (const [k, ms] of fam) {
-      let h = live.find(x => x.owner && ms.some(m => m.id === x.owner));
+      let h = live.find(x => x.owner && ms.some(m => m.id === x.owner) && ms.some(m => m.house === x.id && !m.lodger)) || live.find(x => x.owner && ms.some(m => m.id === x.owner)); // КМ2: an owner of two yards stays where he lives
       if (h) { for (const m of ms) { m.house = h.id; m.lodger = false; } continue; }
       homeless.push([k, ms]);
     }
@@ -88,7 +88,7 @@ function householdsMonth(S) {
       const sp = H.spouse && S._a.get(H.spouse);
       let hid = kinHome(H) || (sp && kinHome(sp));
       if (!hid) { const kn = ms.length ? g.members.map(id => S._a.get(id)).find(o => o && o.house && !o.lodger && kin(o, H)) : null; hid = kn ? kn.house : null; }
-      if (!hid) { const room = live.map(x => [x, g.members.filter(id => S._a.get(id).house === x.id).length]).sort((p, q) => p[1] - q[1])[0]; hid = room ? room[0].id : null; }
+      if (!hid) hid = lodgeHouse(S, g, H, ms, live); // КМ2: a stranger's roof only by a deal (постой); refused, a lean-to
       for (const m of ms) { m.house = hid; m.lodger = !!hid; }
       if (!hid) roofless.push([k, ms]);
     }

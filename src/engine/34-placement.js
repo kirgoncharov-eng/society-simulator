@@ -8,7 +8,7 @@ function placeBy(S, g, kind, focus = g.home) {
   if (!K || !g.home) return null;
   if (kind === 'bridge') return bridgeSpot(S, g);
   if (kind === 'palisade') return wallSite(S, g);
-  if (kind === 'fboat') return g.landing ? { kind, x: g.landing.x, y: g.landing.y, prog: 0, need: K.need } : null;
+  if (kind === 'fboat') { const l = g.landing || (g.shoreAt && shoreLanding(S, g)); return l ? { kind, x: l.x, y: l.y, prog: 0, need: K.need } : null; } // КМ2: or a neighbour's beach by a deal
   if (focus === g.home && townable(g) && (kind === 'well' || TOWN_COMMON[kind])) { // Ж4: by the square or on the street
     const st = kind === 'well' ? townWell(S, g) : townSite(S, g, kind);
     if (st) return st;

@@ -1,7 +1,7 @@
 /* ---------- disputes and customs: a village remembers its cases, and a repeated ruling becomes a custom ---------- */
 // g.cases: last rulings [kind, outcome, tick, eventId]; g.customs[kind] = outcome the village now holds to.
 // Kinds: 'inherit' (heirs quarrel over a house: 'eldest' or 'share') and 'blood' (a killing: 'revenge' or 'wergild').
-const CASE_LABEL = { inherit: { eldest: 'дом старшему', share: 'поделиться с младшими' }, blood: { revenge: 'кровь за кровь', wergild: 'выкуп вместо мести' }, theft: { fine: 'вор возвращает вдвое', ban: 'вору закрыты ворота' } };
+const CASE_LABEL = { inherit: { eldest: 'дом старшему', share: 'поделиться с младшими' }, blood: { revenge: 'кровь за кровь', wergild: 'выкуп вместо мести' }, theft: { fine: 'вор возвращает вдвое', ban: 'вору закрыты ворота' }, ryad: { restore: 'ряд держат: что обещано, то отдают', strong: 'кто сильнее, тот и прав' } };
 function elders(S, g) { return g.members.map(id => S._a.get(id)).filter(m => m && m.age > 55).length / Math.max(1, g.members.length); }
 // record a ruling; when the same ruling keeps coming back, it becomes the village's custom
 function ruling(S, g, kind, outcome, ev) {
@@ -87,7 +87,11 @@ function bloodOrWergild(S, g, avenger, killer) {
   const kinK = kinOf(S, killer).filter(o => o.group === g.id);
   // blood money is a bargain: the killer's kin pay what they can, the community adds from the common store
   // (by custom it must); by custom even a token price closes the feud, without one it must be a real price
-  const kinPurse = Math.max(0, killer.wealth) + kinK.reduce((s, o) => s + Math.max(0, o.wealth - 2), 0) + GOAT_VALUE * [killer, ...kinK].reduce((s, o) => s + Math.floor(herdOf(o)), 0); // Б2: cattle pays too
+  const purse = () => Math.max(0, killer.wealth) + kinK.reduce((s, o) => s + Math.max(0, o.wealth - 2), 0) + GOAT_VALUE * [killer, ...kinK].reduce((s, o) => s + Math.floor(herdOf(o)), 0); // Б2: cattle pays too
+  let kinPurse = purse();
+  // КМ2: what the kin lack they raise by pledging a field or a yard to a rich neighbour
+  const help0 = custom || (L && L.coop > 0.5) ? Math.max(0, Math.min(12 - kinPurse, g.treasury * (custom ? 0.5 : 0.25))) : 0;
+  if (kinPurse + help0 < (custom ? 4 : 7) && (g.customs || {}).blood !== 'revenge' && pledgeForBlood(S, g, killer, kinK, (custom ? 4 : 7) - kinPurse - help0 + 1, avenger.feud && avenger.feud.ev)) kinPurse = purse();
   const help = custom || (L && L.coop > 0.5) ? Math.max(0, Math.min(12 - kinPurse, g.treasury * (custom ? 0.5 : 0.25))) : 0;
   const price = Math.min(12, kinPurse + help);
   const vendetta = (g.customs || {}).blood === 'revenge'; // where blood for blood is the custom, taking money is shameful
@@ -128,12 +132,12 @@ function bloodShed(S, g, ev) {
 function customsYear(S) {
   for (const g of S.groups) {
     if (!g.home || g.dead || g.members.length < 5) continue;
-    for (const kind of ['blood', 'inherit']) {
+    for (const kind of ['blood', 'inherit', 'ryad']) {
       if ((g.customs || {})[kind]) continue;
       const im = imitP(S, g, o => !!(o.customs || {})[kind]);
       if (!im.from || rnd(S) > im.p * 6) continue;
       const o = im.from, outcome = o.customs[kind];
-      const text = kind === 'blood' ? `«${g.name}» перенимает у «${o.name}» ${outcome === 'wergild' ? 'обычай виры: за кровь платят' : 'обычай мести: кровь за кровь'}` : `«${g.name}» перенимает у «${o.name}» обычай наследства: ${CASE_LABEL.inherit[outcome]}`;
+      const text = kind === 'blood' ? `«${g.name}» перенимает у «${o.name}» ${outcome === 'wergild' ? 'обычай виры: за кровь платят' : 'обычай мести: кровь за кровь'}` : kind === 'ryad' ? `«${g.name}» перенимает у «${o.name}» обычай: ${CASE_LABEL.ryad[outcome]}` : `«${g.name}» перенимает у «${o.name}» обычай наследства: ${CASE_LABEL.inherit[outcome]}`;
       g.customs = g.customs || {}; g.customs[kind] = outcome; S.stats.customs = (S.stats.customs || 0) + 1; S.stats.customsCopied = (S.stats.customsCopied || 0) + 1;
       const L = S._a.get(g.leader);
       const A = L || topBy(adultsOf(S, g), m => m.age, 1)[0]; if (!A) continue;
