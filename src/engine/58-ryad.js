@@ -249,7 +249,7 @@ function answerRyad(S, d) {
     S.stats['ryadNo_' + d.kind] = (S.stats['ryadNo_' + d.kind] || 0) + 1;
     d.state = 'refused'; d.why = [...j.hard, ...j.soft].map(x => x[0]);
     d.reasons = ryadWhy(g, [...j.hard, ...j.soft]);
-    const ev = (loud ? log : note)(S, 'deal', `${J.name} отказывает ${nameCase(a, 'dative')}: ${what}`, P.x, P.y, g.hue, { why: sent(d.reasons), who: [J.id, a.id], gs: d.kind === 'shore' ? [g.id, d.from] : [g.id], deal: d.id });
+    const ev = (loud ? log : note)(S, 'deal', `${J.name} отказывает ${nameCase(a, 'dative')}: ${what}`, P.x, P.y, g.hue, { why: sent([...d.reasons, saidBy(J, g, 'refuse')]), who: [J.id, a.id], gs: d.kind === 'shore' ? [g.id, d.from] : [g.id], deal: d.id });
     d.ev = ev.id;
     if (loud) bio(S, a, 'deal', `${J.name} отказывает в ряду (${RYAD_WORD[d.kind]}): ${d.reasons[0]}`, ev.id);
     return;
