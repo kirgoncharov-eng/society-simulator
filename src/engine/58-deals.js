@@ -63,10 +63,10 @@ const rentWeight = (d, L) => d.years * (1 + 0.5 * L.ambition);
 
 // A command: a person offers. Returns { ok, id } or { ok: false, why } for an offer that cannot even be made.
 function propose(S, o) {
+  if (o.kind !== 'mill') return ryadPropose(S, o); // КМ2: the other kinds of ряд
   const a = S._a.get(o.from), g = S._g.get(o.to);
   if (!a || !g || g.dead || !g.home) return { ok: false, why: 'нет такого человека или общины' };
   if (a.id === g.leader) return { ok: false, why: 'глава не предлагает сам себе' };
-  if (o.kind !== 'mill') return ryadPropose(S, o); // КМ2: the other kinds of ряд
   const grain = Math.max(0, +o.grain || 0), days = Math.max(0, Math.round(+o.days || 0)), rent = +o.rent || 0, years = Math.round(+o.years || 0);
   // КМ1.6: a neighbouring village gives its share too
   let partner = null;
@@ -111,7 +111,7 @@ function judgeDeal(S, d) {
   // value: what the village gets, more where the mill is wanted; cost: the grain it will pay back; both in grain
   const want = (g.grain || 0) > g.members.length * 2;
   const pGive = d.partner ? (d.partner.grain || 0) + (d.partner.wood || 0) * woodPrice(S) : 0;
-  const value = (d.grain + d.days * DEAL_DAY + pGive) * (want ? 1.5 : 1.2);
+  const value = ((d.grain || 0) + (d.days || 0) * DEAL_DAY + pGive) * (want ? 1.5 : 1.2); // a draft may leave out what it does not give
   // a right to grind given to the neighbours binds the village: more so to a greedy head, much more in a feud
   const feud = pAlive ? hostilityOf(S, g, pb) : 0;
   const cost = d.rent * rentWeight(d, L) + (d.partner ? d.years * (0.5 * (1 + L.ambition) + 6 * feud) : 0);

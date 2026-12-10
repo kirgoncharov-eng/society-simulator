@@ -87,6 +87,7 @@ function money(S, g, L) {
     const keep = m.bond ? 1 : 7;
     if (m.wealth > keep + 1) { const pay = Math.min(m.wealth - keep, m.debt); m.wealth -= pay; cr.wealth += pay; m.debt -= pay; }
     if (m.debt < 0.5) { m.debt = 0; m.cred = null; m.bond = false; continue; }
+    if (!m.bond && m.rate > 0 && (m.debt > 14 || (S.tick - m.dt > 540 && m.debt > 6)) && pledgeForDebt(S, g, m, cr)) continue; // КМ2: a field or a yard in pledge rather than bondage
     if (!m.bond && m.rate > 0 && (m.debt > 14 || (S.tick - m.dt > 540 && m.debt > 6))) {
       m.bond = true; S.stats.bonds = (S.stats.bonds || 0) + 1; bio(S, m, 'bond', `Попадает в кабалу к ${nameCase(cr, 'dative')}: долг ${Math.round(m.debt)}`); bond(S, m, cr, 'enemy', `держит в кабале за долг ${Math.round(m.debt)}`, 0.6);
       if ((g.bondLog || 0) < S.tick) {

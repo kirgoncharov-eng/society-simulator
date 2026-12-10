@@ -21,30 +21,33 @@ const rest = args.filter((x, i) => i !== oi && i !== oi + 1), YEARS = +(rest[0] 
 const hash = s => createHash('sha256').update(s).digest('hex').slice(0, 16);
 const run = (S, days) => { for (let i = 0; i < days; i++) SIM.step(S); };
 
-// 1. without commands
-if (OLD) {
-  for (const seed of [5000, 12919, 20838]) {
-    const A = SIM.newWorld(seed, {}), B = OLD.newWorld(seed, {});
-    for (let y = 1; y <= YEARS; y++) {
-      for (let i = 0; i < 360; i++) { SIM.step(A); OLD.step(B); }
-      assert.equal(hash(SIM.serialize(A)), hash(OLD.serialize(B)), `seed ${seed}, year ${y}: the world without commands changed`);
-    }
-    assert.ok(!('deals' in A), `seed ${seed}: a world without commands got deals`);
-    console.log(`seed ${seed}: ${YEARS} yearly snapshots match the old engine (${hash(SIM.serialize(A))})`);
-  }
+// 1. without commands. КМ2 (m76): people of the world make deals of their own (ряд), so a world without commands has
+//    deals too; the mill deals stay the commands' own: no mill deal appears by itself.
+if (OLD) console.log('КМ2: the world without commands changed on purpose (m76): the byte-for-byte check against the old engine is retired');
+{
+  const A = SIM.newWorld(5000, {}); run(A, 360 * 20);
+  assert.ok(!(A.deals || []).some(d => d.kind === 'mill'), 'no mill deal appears without a command');
 }
 
-// 2. with a command: the scene of «Мельница на троих» (seed 5000, year 10)
+// 2. with a command: the scene of «Мельница на троих» (seed 5000, year 10). The sides are picked by the heads' own
+//    rule (judgeDeal): one whose head is against him, one whose head would take his contribution
 const S = SIM.newWorld(5000, {}); run(S, 360 * 10);
-const byName = (n, g) => S.agents.find(a => a.name === n && a.group === g.id);
-const olro = S.groups.find(g => g.name === 'Престол Олро'), isan = S.groups.find(g => g.name === 'Артель Исан');
-const roin = byName('Роин', olro), hayam = byName('Хаям', isan);
-assert.ok(roin && hayam, 'the scene has changed: no Роин in «Престол Олро» or Хаям in «Артель Исан»');
+const millDraft = (a, g, rent) => ({ from: a.id, to: g.id, kind: 'mill', grain: 10, days: 20, rent, years: 5, until: S.tick + 300 });
+const towns = S.groups.filter(g => g.home && !g.dead && g.members.length >= 5);
+let olro, roin, isan, hayam;
+for (const g of towns) for (const id of g.members) {
+  const a = S._a.get(id); if (!a || a.id === g.leader || a.wealth < 12) continue;
+  const j = SIM.judgeDeal(S, millDraft(a, g, 15));
+  if (!roin && !j.ok && !j.hard.length && j.counter > 0) { olro = g; roin = a; }
+  const k = SIM.judgeDeal(S, { ...millDraft(a, g, 5), days: 30, years: 4, until: S.tick + 360 });
+  if (!hayam && k.ok && g !== olro) { isan = g; hayam = a; }
+}
+assert.ok(roin && hayam, 'the scene has changed: nobody to refuse or nobody to take a contribution to a mill');
 const bad = SIM.propose(S, { from: isan.leader, to: isan.id, kind: 'mill', grain: 5, rent: 1, years: 3 });
 assert.equal(bad.ok, false, 'a head offering to himself must be turned down before the world sees it');
-// Роин is the enemy of his head: a large pay is refused, with reasons and a counter-condition
-const r1 = SIM.propose(S, { from: roin.id, to: olro.id, kind: 'mill', grain: 10, days: 20, rent: 15, years: 5, until: S.tick + 300 });
-// Хаям's contribution in «Артель Исан» is taken
+// a large pay asked of a head who is against him is refused, with reasons and a counter-condition
+const r1 = SIM.propose(S, millDraft(roin, olro, 15));
+// the other's contribution is taken
 const r2 = SIM.propose(S, { from: hayam.id, to: isan.id, kind: 'mill', grain: 10, days: 30, rent: 5, years: 4, until: S.tick + 360 });
 assert.ok(r1.ok && r2.ok);
 const t0 = S.tick;
@@ -93,14 +96,31 @@ console.log(`day ${evE.t}: ${evE.text} — ${evE.why}`);
 //    «Синдикат Элан» (no place for a mill of its own) together
 {
   const S = SIM.newWorld(5000, {}); run(S, 360 * 10);
-  const G = n => S.groups.find(g => g.name === n);
-  const olro = G('Престол Олро'), isan = G('Артель Исан'), elan = G('Синдикат Элан'), nuto = G('Община Нуто');
-  const roin = S.agents.find(a => a.name === 'Роин' && a.group === olro.id);
+  let isan, elan, nuto, olro, roin;
+  for (let tries = 0; tries < 8 && !isan; tries++, run(S, 360)) {
+  // the host has a river and a place for a mill; the neighbours have none of their own, are near and have timber and grain
+  // to give; the one who brings them together is of a third village; another village near has not 30 logs
+  const live = S.groups.filter(g => g.home && !g.dead && g.members.length >= 5);
+  for (const h of live) for (const b of live) {
+    if (isan || h === b || (b.wood || 0) < 14 || (b.treasury || 0) < 25) continue; // timber to spare: the queued offer is answered two days on
+    for (const o of live) {
+      if (o === h || isan) continue;
+      for (const id of o.members) {
+        const a = S._a.get(id); if (!a || a.id === o.leader || a.wealth < 12) continue;
+        const j = SIM.judgeDeal(S, { from: a.id, to: h.id, kind: 'mill', grain: 10, rent: 3, years: 4, until: S.tick + 360, partner: { group: b.id, wood: 6, grain: 10 } });
+        if (j.ok) { isan = h; elan = b; olro = o; roin = a; break; }
+      }
+    }
+  }
+  }
+  const live = S.groups.filter(g => g.home && !g.dead && g.members.length >= 5);
+  nuto = live.find(g => g !== isan && g !== elan && g !== olro && (g.wood || 0) < 30) || live.find(g => g !== elan && g !== olro && (g.wood || 0) < 30);
   assert.ok(olro && isan && elan && nuto && roin, 'the scene of the mill for three has changed');
   assert.equal(SIM.propose(S, { from: roin.id, to: isan.id, kind: 'mill', rent: 2, years: 4, partner: { group: elan.id, wood: 6 } }).ok, false, 'he gives nothing himself: he cannot ask to be paid');
   assert.equal(SIM.propose(S, { from: roin.id, to: isan.id, kind: 'mill', grain: 5, rent: 2, years: 4, partner: { group: isan.id, wood: 6 } }).ok, false, 'the neighbours are another village');
   // a preview changes nothing and tells who would refuse
-  const draft = { from: roin.id, to: olro.id, kind: 'mill', grain: 0, days: 0, rent: 0, years: 5, until: S.tick + 360, partner: { group: nuto.id, wood: 30 } };
+  const other = S.agents.find(a => a !== roin && a.group && a.id !== S._g.get(a.group).leader && a.wealth >= 1 && a.group !== nuto.id) || roin;
+  const draft = { from: other.id, to: isan.id, kind: 'mill', grain: 0, days: 0, rent: 0, years: 5, until: S.tick + 360, partner: { group: nuto.id, wood: 30 } };
   const before = SIM.serialize(S), jp = SIM.judgeDeal(S, draft);
   assert.equal(SIM.serialize(S), before, 'judging a draft changes nothing');
   assert.ok(!jp.ok && jp.p && !jp.p.ok && jp.p.hard.some(h => h[0] === 'pCantGive'), 'the neighbours cannot give timber they do not have');
@@ -113,7 +133,7 @@ console.log(`day ${evE.t}: ${evE.text} — ${evE.why}`);
     assert.equal(SIM.dealView(Q, qid).state, 'offer', 'a queued offer is made at the day boundary and answered at the next');
     SIM.step(Q);
     const q = SIM.dealView(Q, qid);
-    assert.ok(q && q.partner && q.partner.group === elan.id && q.partner.wood === 6 && q.state === 'open', 'a queued offer carries the neighbours\' share');
+    assert.ok(q && q.partner && q.partner.group === elan.id && q.partner.wood === 6 && q.state === 'open', 'a queued offer carries the neighbours\' share: ' + JSON.stringify([q.state, q.reasons, q.partner && q.partner.reasons]));
   }
   const rNo = SIM.propose(S, draft);
   const rYes = SIM.propose(S, { from: roin.id, to: isan.id, kind: 'mill', grain: 10, rent: 3, years: 4, until: S.tick + 360, partner: { group: elan.id, wood: 6, grain: 10 } });
@@ -138,8 +158,7 @@ console.log(`day ${evE.t}: ${evE.text} — ${evE.why}`);
   assert.equal(SIM.millView(S, elan).grindsAt, isan.name, 'the neighbours grind at the new mill');
   console.log(`day ${built.built}: ${SIM.eventById(S, built.builtEv).text} — ${SIM.eventById(S, built.builtEv).why}`);
   // a feud between the villages: without the right the neighbours would lose the mill; with it they keep grinding
-  S.hostility[SIM.key(isan.id, elan.id)] = 0.6;
-  run(S, 31);
+  for (let i = 0; i < 31; i++) { S.hostility[SIM.key(isan.id, elan.id)] = 0.6; SIM.step(S); }
   assert.equal(SIM.millView(S, elan).grindsAt, isan.name, 'in a feud the neighbours still grind: they have the right');
   // save and load with the right standing; the basis outlives the archive cleaning
   const L = SIM.restore(SIM.serialize(S));
@@ -153,8 +172,8 @@ console.log(`day ${evE.t}: ${evE.text} — ${evE.why}`);
   assert.ok(over.partner.over, 'the right ends with its years');
   assert.equal(SIM.rightsOf(S, { group: elan.id }).length, 0);
   assert.ok(SIM.rightsOf(S, { group: elan.id }, true)[0].endEv, 'the end of the right is in the chronicle');
-  S.hostility[SIM.key(isan.id, elan.id)] = 0.6; run(S, 31);
-  assert.notEqual(SIM.millView(S, elan).grindsAt, isan.name, 'with the right gone, a feud keeps the neighbours from the mill');
+  for (let i = 0; i < 31; i++) { S.hostility[SIM.key(isan.id, elan.id)] = 0.6; SIM.step(S); } // the feud holds the month through
+  assert.notEqual(SIM.millView(S, elan).grindsAt, isan.name, 'with the right gone, a feud keeps the neighbours from the mill: ' + JSON.stringify([elan.millRight, S.hostility[SIM.key(isan.id, elan.id)], SIM.millView(S, elan)]));
   const evO = SIM.eventById(S, over.partner.endEv);
   console.log(`day ${evO.t}: ${evO.text} — ${evO.why}`);
 }

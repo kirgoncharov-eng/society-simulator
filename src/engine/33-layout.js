@@ -207,7 +207,8 @@ function wallSite(S, g) {
     const gates = [];
     for (const { p, w } of ways.sort((a, b) => b.w - a.w || a.p.s - b.p.s)) {
       if (S.ter[cellAt(p.x, p.y)] === 's') continue;
-      if (gates.some(q => Math.min(Math.abs(q.s - p.s), length - Math.abs(q.s - p.s)) < 16)) continue;
+      // two crossings close together share a gate; a road farther along than the gate's own width gets its own (m76)
+      if (gates.some(q => Math.min(Math.abs(q.s - p.s), length - Math.abs(q.s - p.s)) < (w >= 2 ? RING_GATE / 2 + 2 : 16))) continue;
       if (cuts.some(([c0, c1]) => p.s > c0 - RING_GATE && p.s < c1 + RING_GATE)) continue;
       if (w < 2 && gates.length >= 4) continue; // a track gets a gate while there are few; a road always does
       gates.push(p);

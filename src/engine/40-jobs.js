@@ -126,6 +126,8 @@ function jobs(S, g, chooseSite = true) {
     if (job === 'water') g.wGot = q;
   }
   if (!quota.water) g.wGot = 0;
+  // КМ2: one who took a field исполу ploughs it in the field season, whatever else the village would have him do
+  if (S.deals && quota.farm) for (const f of g.fields) { const t = f.share && shareTenant(S, f), m = t && S._a.get(t); if (m && m.group === g.id && m.job !== 'guard' && m.job !== 'water' && m.id !== g.leader) { m.job = 'farm'; free.delete(m); } }
   assignFields(S, g, mem);
   // the old who are not needed elsewhere sit by the house, mind the children and the garden
   for (const m of free) m.job = m.age > 62 && m.house ? 'home' : 'gather';

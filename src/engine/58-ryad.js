@@ -16,7 +16,7 @@
 // weighs what breaking gains against the name it costs, the same rule for anybody. The one wronged goes to the
 // judge (the assembly or the head), takes it on himself (honour) or bears it; a repeated ruling becomes the village's
 // custom, and the custom changes how often deals are broken there. The hero breaks a deal or answers a wrong only by
-// his own command (SIM.breach, SIM.grieve); everything else of his follows the same rules.
+// his own command (SIM.breach, SIM.grieve); until he commands, he follows the same rules as anybody.
 const RYAD_KEEP = 360 * 30;        // a finished deal is forgotten by the world after so many years
 const FIELD_YEAR = 90;             // what a field gives a year, all told (measured on m75: about 92)
 const PLEDGE_FIELD = 18;           // what a lender gives for a field
@@ -191,7 +191,7 @@ function judgeRyad(S, d) {
     a = S._a.get(d.from); J = S._a.get(d.kind === 'pledge' ? d.lender || d.to : d.to);
     if (!a || !J || a.group !== g.id || J.group !== g.id) return { ok: false, gone: true, hard, soft, plus };
     if (d.kind === 'pledge') {
-      if (J.wealth < d.grain + 10) hard.push(['cantLend']);
+      if (!d.debt && J.wealth < d.grain + 10) hard.push(['cantLend']);
       if (d.field != null) { const f = fieldOf(S, d); if (!f || f.owner !== a.id) hard.push(['notHis']); else if (f.pledge || f.share) hard.push(['pledged']); }
       else { const h = houseOfDeal(S, d); if (!h || h.owner !== a.id) hard.push(['notHis']); else if (h.pledge) hard.push(['pledged']); lean -= 0.2; if (d.grain > houseWorth(h) * 1.2) hard.push(['noHouse']); }
       // a lender who wants land is glad of a field to work meanwhile, and of the chance to keep it
@@ -242,7 +242,7 @@ function answerRyad(S, d) {
   const j = judgeRyad(S, d), g = S._g.get(d.g);
   d.answered = S.tick;
   if (j.gone) { d.state = 'void'; return; }
-  const J = S._a.get(j.by), a = S._a.get(j.asker), loud = d.cmd || heroIn(S, d);
+  const J = S._a.get(j.by), a = S._a.get(j.asker), loud = d.cmd; // a hero's knowledge does not depend on loudness: he knows his deals (heroSees)
   d.by = J.id;
   const P = dealXY(S, d), what = ryadWhat(S, d);
   if (!j.ok) {
@@ -266,7 +266,7 @@ function answerRyad(S, d) {
     : d.kind === 'shore' ? `«${g.name}» пускает лодки «${S._g.get(d.from).name}» к своему берегу за пятую часть улова`
     : `${J.name} пускает ${nameCase(a, 'accusative')} на постой за ${fmtM(d.rent)} зерна в год`;
   const ev = (loud ? log : note)(S, 'deal', text, P.x, P.y, g.hue, {
-    why: sent([...d.reasons, d.kind === 'pledge' ? `выкупить можно за ${fmtM(d.price)} после любой жатвы до ${date(d.until, S.climate)}` : `до ${date(d.until, S.climate)}`, wit.length ? `ряд положен на сходе, видоки — ${wit.join(' и ')}, литки выпиты` : 'ряд положен с глазу на глаз, без видоков']),
+    why: sent([d.debt ? `долг ${fmtM(d.grain)} засчитан в заклад: ${a.name} не идёт в кабалу` : d.blood ? 'зерно нужно на виру' : '', ...d.reasons, d.kind === 'pledge' ? `выкупить можно за ${fmtM(d.price)} после любой жатвы до ${date(d.until, S.climate)}` : `до ${date(d.until, S.climate)}`, wit.length ? `ряд положен на сходе, видоки — ${wit.join(' и ')}, литки выпиты` : 'ряд положен с глазу на глаз, без видоков']),
     who: [a.id, J.id, ...(d.mir || [])], gs: d.kind === 'shore' ? [g.id, d.from] : [g.id], deal: d.id, causes: d.cause ? [d.cause] : undefined });
   d.ev = ev.id;
   const kindBio = d.kind === 'pledge' ? 'pledge' : 'ryad';
@@ -285,7 +285,8 @@ function witnessesFor(S, g, sides) {
 // what changes hands when a deal is taken
 function ryadOpen(S, d, g, J, a) {
   if (d.kind === 'pledge') {
-    J.wealth -= d.grain; a.wealth += d.grain;
+    if (d.debt) { a.debt = Math.max(0, (a.debt || 0) - d.grain); if (a.debt < 0.5) { a.debt = 0; a.cred = null; } }
+    else { J.wealth -= d.grain; a.wealth += d.grain; }
     if (d.field != null) { const f = fieldOf(S, d); f.owner = J.id; f.pledge = d.id; } else houseOfDeal(S, d).pledge = d.id;
     d.holder = a.id;
   } else if (d.kind === 'share') { fieldOf(S, d).share = d.id; d.due = 0; d.paid = 0; }
@@ -300,7 +301,6 @@ function ryadRights(S, d, g, J, a, basis) {
   else if (d.kind === 'lodge') R.push(grantRight(S, a.id, 'lodge', g.id, basis, { deal: d.id, house: d.house, years: d.years }));
   d.rights = R.map(r => r.id);
 }
-const heroIn = (S, d) => !!(S.hero && dealParty(S, d, S.hero.id));
 
 /* ---------- people of the world make offers (once a month, from groupMonth) ---------- */
 function ryadMonth(S, g) {
@@ -308,11 +308,10 @@ function ryadMonth(S, g) {
   const mem = g.members.map(id => S._a.get(id)).filter(Boolean);
   const busy = new Set();
   for (const d of S.deals || []) if (d.g === g.id && (d.state === 'offer' || d.state === 'open')) { busy.add(d.from); if (d.holder) busy.add(d.holder); }
-  const hero = S.hero && S.hero.id;
   // a hungry owner pledges a field, or, if he has none, his yard
   const lenders = mem.filter(m => m.age >= 18 && m.wealth >= 25).sort((x, y) => y.wealth - x.wealth || x.id - y.id);
   if (lenders.length) for (const m of mem) {
-    if (m.wealth >= 0 || m.age < 18 || m.id === hero || busy.has(m.id) || (m.askT && S.tick - m.askT < 180) || rnd(S) > 0.3) continue;
+    if (m.wealth >= 0 || m.age < 18 || busy.has(m.id) || (m.askT && S.tick - m.askT < 180) || rnd(S) > 0.3) continue;
     const f = g.fields.find(x => x.owner === m.id && !x.pledge && !x.share);
     const h = !f && m.house ? houseOf(g, m.house) : null;
     if (!f && !(h && !h.ruined && h.owner === m.id && !h.pledge)) continue;
@@ -326,7 +325,7 @@ function ryadMonth(S, g) {
   if (g.land === 'private' && S.tick % 360 >= 30 && S.tick % 360 < 120) {
     const owners = mem.filter(O => ownFields(g, O) > ownHands(S, g, O));
     if (owners.length) for (const m of mem) {
-      if (m.age < 18 || m.age > 55 || m.id === hero || busy.has(m.id) || m.captive || m.patron === g.leader || (m.askT && S.tick - m.askT < 360) || rnd(S) > 0.15) continue;
+      if (m.age < 18 || m.age > 55 || busy.has(m.id) || m.captive || m.patron === g.leader || (m.askT && S.tick - m.askT < 360) || rnd(S) > 0.15) continue;
       if (g.fields.some(f => f.owner === m.id || (m.house && f.owner && (S._a.get(f.owner) || {}).house === m.house))) continue;
       const O = bestOf(owners.filter(x => x !== m), x => seen(x, m) * 2 + bondW(x, m) + (kin(x, m) ? 1 : 0));
       const f = O && g.fields.find(x => x.owner === O.id && !x.pledge && !x.share);
@@ -336,7 +335,7 @@ function ryadMonth(S, g) {
     }
   }
   // a village with no beach asks a neighbour to let its boats out; fishermen born ask sooner
-  if (!g.landing && !g.shoreAt && g.members.length >= 8 && g.leader !== hero && (g.wood || 0) >= BUILD_KINDS.fboat.wood && !busy.has(g.leader)) {
+  if (!g.landing && !g.shoreAt && g.members.length >= 8 && (g.wood || 0) >= BUILD_KINDS.fboat.wood && !busy.has(g.leader)) {
     const sea = originOf(S, g) === 'fishers';
     if (rnd(S) < (sea ? 0.08 : 0.025) && !(S.deals || []).some(d => d.kind === 'shore' && d.from === g.id && (d.state === 'offer' || d.state === 'open'))) {
       const A = bestOf(S.groups.filter(o => o !== g && o.home && !o.dead && o.landing && homeDist(g, o) <= SHORE_REACH && hostilityOf(S, g, o) < 0.5), o => -homeDist(g, o) / 100 - 2 * hostilityOf(S, g, o) + seen(S._a.get(o.leader), S._a.get(g.leader)));
@@ -350,7 +349,7 @@ const bestOf = (xs, f) => { let b = null, s = -Infinity; for (const x of xs) { c
 /* ---------- bread: in a hard season a hungry owner pledges a field or his yard rather than become a rich man's client
    (from the patrons' round in groupMonth); the lender is the richest who will take it ---------- */
 function pledgeForBread(S, g, m, rich) {
-  if (m.age < 18 || (S.hero && m.id === S.hero.id) || (m.askT && S.tick - m.askT < 180)) return false;
+  if (m.age < 18 || (m.askT && S.tick - m.askT < 180)) return false;
   if ((S.deals || []).some(d => d.kind === 'pledge' && d.state === 'open' && d.holder === m.id)) return false;
   const f = g.fields.find(x => x.owner === m.id && !x.pledge && !x.share);
   const h = !f && m.house ? houseOf(g, m.house) : null;
@@ -365,12 +364,27 @@ function pledgeForBread(S, g, m, rich) {
   return false;
 }
 
+/* ---------- a debt about to make a man a bondsman: he pledges a field or his yard to his creditor for what he owes
+   (from the money round in institutions); the debt is set against the pledge, no grain changes hands ---------- */
+function pledgeForDebt(S, g, m, cr) {
+  if (!cr || cr === m || (m.askT && S.tick - m.askT < 360)) return false;
+  const f = g.fields.find(x => x.owner === m.id && !x.pledge && !x.share);
+  const h = !f && m.house ? houseOf(g, m.house) : null;
+  if (!f && !(h && !h.ruined && h.owner === m.id && !h.pledge)) return false;
+  m.askT = S.tick;
+  const grain = Math.round(Math.min(m.debt, f ? PLEDGE_FIELD * 1.5 : houseWorth(h) * 1.5) * 10) / 10;
+  if (grain < 3) return false;
+  const d = ryadOffer(S, { kind: 'pledge', from: m.id, to: cr.id, lender: cr.id, g: g.id, field: f ? f.c : null, house: f ? null : h.id, grain, years: PLEDGE_YEARS, until: harvestAfter(S, PLEDGE_YEARS), price: f ? grain : Math.round(grain * PLEDGE_REZ * 10) / 10, debt: 1 });
+  S.dealQ.pop(); answerRyad(S, d);
+  return d.state === 'open';
+}
+
 /* ---------- the blood money: the killer's kin pledge a field or a yard to the richest neighbour (from bloodOrWergild) ---------- */
 function pledgeForBlood(S, g, killer, kinK, short, cause) {
   if (short < 2 || !S._a.has(killer.id)) return 0;
-  const hero = S.hero && S.hero.id, kinSet = new Set([killer, ...kinK]);
+  const kinSet = new Set([killer, ...kinK]);
   for (const o of [killer, ...kinK]) {
-    if (o.id === hero || o.age < 18) continue;
+    if (o.age < 18) continue;
     const f = g.fields.find(x => x.owner === o.id && !x.pledge && !x.share);
     const h = !f && o.house ? houseOf(g, o.house) : null;
     if (!f && !(h && !h.ruined && h.owner === o.id && !h.pledge)) continue;
@@ -419,7 +433,7 @@ function pledgeGain(S, d) {
   const h = houseOfDeal(S, d); return (h ? houseWorth(h) * 2 : 0) - d.price;
 }
 function redeem(S, d, g, H, L) {
-  H.wealth -= d.price; L.wealth += d.price;
+  H.wealth -= d.price; L.wealth += d.price; d.lender = L.id; // whoever holds it now (a field passes with its owner's death)
   const obj = d.field != null ? fieldOf(S, d) : houseOfDeal(S, d);
   if (d.field != null) obj.owner = H.id;
   delete obj.pledge;
@@ -433,7 +447,7 @@ function forfeit(S, d, g, H, L) {
   d.state = 'lost';
   const P = dealXY(S, d), who = H || S._a.get(d.holder);
   const ev = log(S, 'deal', `${who ? who.name : 'Хозяин'} не ${who ? fem(who, 'выкупил', 'выкупила') : 'выкупил'} ${fieldWord(S, d)}: ${fieldWord(S, d) === 'поле' ? 'оно' : 'он'} переходит к ${nameCase(L, 'dative')}`, P.x, P.y, g.hue, {
-    why: sent([`срок выкупа вышел ${date(d.until, S.climate)}`, `нужно было ${fmtM(d.price)} зерна`, d.blood ? 'заложено было на виру' : 'заложено было в голод', 'уступишь межу — уступишь двор']), who: [who && who.id, L.id].filter(Boolean), gs: [g.id], deal: d.id, causes: [d.ev].filter(Boolean) });
+    why: sent([`срок выкупа вышел ${date(d.until, S.climate)}`, `нужно было ${fmtM(d.price)} зерна`, d.blood ? 'заложено было на виру' : d.debt ? 'заложено было за долг, чтобы не идти в кабалу' : 'заложено было в голод', 'уступишь межу — уступишь двор']), who: [who && who.id, L.id].filter(Boolean), gs: [g.id], deal: d.id, causes: [d.ev].filter(Boolean) });
   d.end = S.tick; d.endEv = ev.id;
   for (const id of d.rights || []) endRight(S, rightById(S, id), ev.id);
   if (who) { bio(S, who, 'lostPledge', `Теряет заложенное ${fieldWord(S, d)}: не ${fem(who, 'смог', 'смогла')} выкупить`, ev.id); who.res = clamp((who.res || 0) + 0.15, 0, 1); bond(S, who, L, 'rival', `забрал${fem(L, '', 'а')} моё ${fieldWord(S, d)} за долги`, 0.3, false, ev.id); }
@@ -445,7 +459,8 @@ function shareHarvest(S, d, g) {
   if (!T || T.group !== g.id) { ryadEnd(S, d, 'void', null, 'взявшего поле больше нет в общине'); return; }
   const due = d.due || 0;
   if (due > 0.1) {
-    if (d.heroWithhold || breakChoice(S, T, O, d, due, T.wealth - due < 3)) { ryadBreak(S, d, T, O, 'withhold'); return; }
+    const poor = T.wealth - due < 3;
+    if (d.heroWithhold || breakChoice(S, T, O, d, due, poor)) { ryadBreak(S, d, T, O, 'withhold', poor); return; }
     const pay = Math.min(due, Math.max(0, T.wealth)); T.wealth -= pay; O.wealth += pay; d.paid = Math.round(((d.paid || 0) + pay) * 10) / 10; d.due = 0;
   }
   if (S.tick >= d.until) ryadEnd(S, d, 'kept', null, `${d.years} ${pl(d.years, 'год', 'года', 'лет')} прошли, хозяину отдано ${fmtM(d.paid || 0)} зерна`);
@@ -455,7 +470,8 @@ function shoreHarvest(S, d, g) {
   if (!B || B.dead || B.shoreAt !== g.id || !LA || !LB) { ryadEnd(S, d, 'void', null, 'общины больше нет'); return; }
   const due = d.due || 0;
   if (due > 0.1) {
-    if (d.heroWithhold || breakChoice(S, LB, LA, d, due, B.treasury - due < B.members.length * 1.2)) { ryadBreak(S, d, LB, LA, 'withhold'); return; }
+    const lean = B.treasury - due < B.members.length * 1.2;
+    if (d.heroWithhold || breakChoice(S, LB, LA, d, due, lean)) { ryadBreak(S, d, LB, LA, 'withhold', lean); return; }
     const pay = Math.min(due, Math.max(0, B.treasury)); B.treasury -= pay; g.treasury += pay; d.paid = Math.round(((d.paid || 0) + pay) * 10) / 10; d.due = 0;
   }
   if (S.tick >= d.until) ryadEnd(S, d, 'kept', null, `${d.years} ${pl(d.years, 'год', 'года', 'лет')} прошли, «${g.name}» получила ${fmtM(d.paid || 0)} улова`);
@@ -464,7 +480,7 @@ function lodgeHarvest(S, d, g) {
   const T = S._a.get(d.from), O = ryadHolder(S, d);
   if (!T || T.group !== g.id || !O || T.house !== d.house) { ryadEnd(S, d, 'void', null, 'постой кончился сам собой'); return; }
   if (d.rent > 0) {
-    if (d.heroWithhold || T.wealth < d.rent + 1 && breakChoice(S, T, O, d, d.rent, true)) { ryadBreak(S, d, T, O, 'withhold'); return; }
+    if (d.heroWithhold || T.wealth < d.rent + 1 && breakChoice(S, T, O, d, d.rent, true)) { ryadBreak(S, d, T, O, 'withhold', T.wealth < d.rent + 1); return; }
     const pay = Math.min(d.rent, Math.max(0, T.wealth)); T.wealth -= pay; O.wealth += pay; d.paid = Math.round(((d.paid || 0) + pay) * 10) / 10;
   }
   if (S.tick >= d.until) ryadEnd(S, d, 'kept', null, 'срок постоя вышел');
@@ -473,9 +489,9 @@ function lodgeHarvest(S, d, g) {
 /* ---------- breaking a deal ---------- */
 // The rule anybody breaks by: what it gains (in grain, counted as a share of a good year) against the name it costs.
 // Witnesses, the village's custom, trust and friendship, kinship and the wronged one's standing make it dearer; the
-// head breaks more easily (who will judge him?), and so does one in need. The hero never breaks by this rule.
+// head breaks more easily (who will judge him?), and so does one in need.
 function breakChoice(S, by, victim, d, gain, need) {
-  if (!by || !victim || (S.hero && by.id === S.hero.id)) return false;
+  if (!by || !victim) return false;
   const g = S._g.get(d.kind === 'shore' && by.group !== d.g ? by.group : d.g), cu = ((S._g.get(d.g) || {}).customs || {}).ryad;
   const wit = (d.mir || []).filter(id => S._a.has(id)).length, o = ORIGIN_RYAD(originOf(S, g));
   const tempt = Math.min(Math.max(0, gain), 40) / 12 * (0.5 + by.ambition) * (1.3 - 0.6 * by.coop) * (1.2 - 0.4 * (by.norm || 0.5));
@@ -502,7 +518,7 @@ function ryadBreakMonth(S, g) {
   }
 }
 // the deal is broken: what the breaker does, who saw it, and how the wronged one answers
-function ryadBreak(S, d, by, victim, how) {
+function ryadBreak(S, d, by, victim, how, need) {
   const g = S._g.get(d.g), P = dealXY(S, d);
   d.breach = { t: S.tick, by: by.id, victim: victim.id, how };
   if (how === 'evict' && d.kind === 'share') { const f = fieldOf(S, d); if (f) delete f.share; }
@@ -515,19 +531,20 @@ function ryadBreak(S, d, by, victim, how) {
     : d.kind === 'shore' ? `не отдаёт «${g.name}» пятую часть улова` : d.kind === 'lodge' ? `не платит ${nameCase(victim, 'dative')} за постой` : `не отдаёт ${nameCase(victim, 'dative')} хозяйскую половину`;
   const wit = (d.mir || []).map(id => S._a.get(id)).filter(Boolean);
   const ev = log(S, 'deal', `${by.name} нарушает ряд: ${deed}`, P.x, P.y, g.hue, {
-    why: sent([`ряд: ${ryadWhat(S, d)}`, wit.length ? `видоки ${wit.map(w => w.name).join(' и ')} помнят, о чём рядились` : 'видоков не было: слово против слова', how === 'withhold' ? 'зерна в этот год мало' : '']),
+    why: sent([`ряд: ${ryadWhat(S, d)}`, wit.length ? `видоки ${wit.map(w => w.name).join(' и ')} помнят, о чём рядились` : 'видоков не было: слово против слова', need ? 'зерна в этот год мало' : '']),
     who: [by.id, victim.id, ...wit.map(w => w.id)], gs: d.kind === 'shore' ? [g.id, d.from] : [g.id], deal: d.id, causes: [d.ev].filter(Boolean), breach: true });
   d.breach.ev = ev.id;
   for (const id of d.rights || []) { const r = rightById(S, id); if (r && r.end === undefined && (r.who === victim.id || (r.group && r.group !== by.group))) { r.broken = S.tick; r.breachEv = cite(S, ev.id); } }
   for (const w of wit) bump(w, by, -0.12);
+  if (d.kind === 'shore') { const k = key(d.g, d.from); S.hostility[k] = clamp((S.hostility[k] || 0) + 0.12, 0, 1); }
   bump(victim, by, -0.25);
   by.rep = clamp((by.rep || 0) - 0.06, -1, 1);
   bio(S, by, 'ryad', `Нарушает ряд с ${nameCase(victim, 'instrumental')}`, ev.id);
   bio(S, victim, 'wronged', `${by.name} нарушает с ${fem(victim, 'ним', 'ней')} ряд (${RYAD_WORD[d.kind]})`, ev.id);
   S.stats.ryadBroken = (S.stats.ryadBroken || 0) + 1; S.stats['ryadBroken_' + d.kind] = (S.stats['ryadBroken_' + d.kind] || 0) + 1;
-  // the hero answers a wrong himself, within some days; otherwise the rule
-  if (S.hero && victim.id === S.hero.id) { d.grief = S.tick + 20; (S.dealQ || (S.dealQ = [])).push(['grief', d.id]); return; }
-  grieve(S, d, grievanceRule(S, d, by, victim));
+  // the hero answers a wrong as he has said beforehand (SIM.grieve), otherwise by the rule as anybody
+  const said = S.hero && victim.id === S.hero.id && (d.griefHow || S.hero.onWrong);
+  grieve(S, d, said || grievanceRule(S, d, by, victim));
 }
 // how the wronged one answers: to the judge, on his own, or bears it
 function grievanceRule(S, d, by, victim) {
@@ -542,7 +559,7 @@ function grievanceRule(S, d, by, victim) {
 }
 function grieve(S, d, how) {
   const g = S._g.get(d.g), by = S._a.get(d.breach.by), victim = S._a.get(d.breach.victim);
-  d.breach.resp = how; delete d.grief;
+  d.breach.resp = how;
   if (!by || !victim) { ryadEnd(S, d, 'broken', 'by', 'нарушивший или обиженный ушёл'); return; }
   if (how === 'sue') { ryadSuit(S, d, g, by, victim); return; }
   const P = dealXY(S, d);
@@ -563,22 +580,23 @@ function grieve(S, d, how) {
 // the judge: the assembly, or the head; a head who judges his own or his kin's case leans his way
 function ryadSuit(S, d, g, by, victim) {
   const L = S._a.get(g.leader), assembly = g.gov === 'assembly', cu = (g.customs || {}).ryad;
-  const wit = (d.mir || []).filter(id => S._a.has(id)).length, own = L && (L === by || kin(L, by)) && !assembly;
+  const wit = (d.mir || []).filter(id => S._a.has(id)).length, own = L && L !== victim && (L === by || kin(L, by)) && !assembly;
   const o = ORIGIN_RYAD(originOf(S, g));
   const p = 0.45 + 0.15 * wit + (cu === 'restore' ? 0.35 : cu === 'strong' ? -0.35 : 0) + (assembly ? 0.15 : 0) + (L ? 0.3 * ((L.norm || 0.5) - 0.5) : 0)
     - (own ? 0.4 : 0) + (L && !assembly && kin(L, victim) ? 0.2 : 0) + clamp(((victim.status || 0) - (by.status || 0)) / 60, -0.2, 0.2) + (o === 'plough' && (d.kind === 'share' || d.field != null) ? 0.1 : 0);
   const custom = cu && rnd(S) < 0.85 ? cu : null;
   const outcome = custom || (rnd(S) < clamp(p, 0.05, 0.95) ? 'restore' : 'strong');
   const judge = assembly ? `вече «${g.name}»` : L && L !== by && L !== victim ? `вождь ${L.name}` : L === by ? `${L.name}, сам себе судья,` : 'старейшины';
+  const many = judge === 'старейшины', bids = many ? 'велят' : 'велит', leaves = many ? 'оставляют' : 'оставляет';
   const P = dealXY(S, d), wits = (d.mir || []).map(id => S._a.get(id)).filter(Boolean);
   let text, why;
   if (outcome === 'restore') {
     const fine = Math.min(3, Math.max(0, by.wealth));
     by.wealth -= fine; victim.wealth += fine; by.rep = clamp((by.rep || 0) - 0.1, -1, 1); by.dealsBroken = (by.dealsBroken || 0) + 1;
-    text = `Суд о ряде в «${g.name}»: ${judge} ${custom ? 'по обычаю ' : ''}велит ${nameCase(by, 'dative')} исполнить ряд с ${nameCase(victim, 'instrumental')}`;
+    text = `Суд о ряде в «${g.name}»: ${judge} ${custom ? 'по обычаю ' : ''}${bids} ${nameCase(by, 'dative')} исполнить ряд с ${nameCase(victim, 'instrumental')}`;
     why = sent([wits.length ? `видоки ${wits.map(w => w.name).join(' и ')} подтверждают, о чём рядились` : `${victim.name} ${fem(victim, 'доказал', 'доказала')} своё и без видоков`, fine >= 0.5 ? `${by.name} платит ${fmtM(fine)} продажи` : '', custom ? 'так здесь решают давно' : 'слово старше серебра, да уговор крепче на миру']);
   } else {
-    text = `Суд о ряде в «${g.name}»: ${judge} ${custom ? 'по обычаю ' : ''}оставляет правду за ${nameCase(by, 'instrumental')}`;
+    text = `Суд о ряде в «${g.name}»: ${judge} ${custom ? 'по обычаю ' : ''}${leaves} правду за ${nameCase(by, 'instrumental')}`;
     why = sent([wits.length ? 'видоки говорят надвое' : 'видоков не было: слово против слова', own ? `судит ${L.sex === 'f' ? 'своя' : 'свой'} же` : '', by.status > victim.status ? `${by.name} сильнее и богаче` : '', `${victim.name} уходит ни с чем и затаивает обиду`]);
   }
   const ev = log(S, 'case', text, P.x, P.y, g.hue, { why, who: [victim.id, by.id, L && L.id, ...wits.map(w => w.id)].filter((x, i, A) => x && A.indexOf(x) === i), gs: [g.id], deal: d.id, causes: [d.breach.ev] });
@@ -625,16 +643,20 @@ function ryadEnd(S, d, state, fault, why) {
       if (d.field == null && state === 'broken' && d.breach && d.breach.how === 'keep' && L && L.group === d.g) { obj.owner = L.id; obj.oname = L.name; obj.spouseOf = null; }
     }
   }
-  const a = ryadAsker(S, d), J = ryadHolder(S, d), b = d.breach && S._a.get(d.breach.by);
+  const a = ryadAsker(S, d), J = d.kind === 'pledge' ? S._a.get(d.lender) : ryadHolder(S, d), b = d.breach && S._a.get(d.breach.by);
   if (state === 'kept') { for (const x of [a, J]) if (x) x.dealsKept = (x.dealsKept || 0) + 1; }
   if (state === 'broken' && b) b.dealsBroken = (b.dealsBroken || 0) + (d.breach.suit === 'restore' ? 0 : 1);
-  const P = dealXY(S, d), loud = d.cmd || heroIn(S, d) || state === 'broken';
-  const text = state === 'kept' ? `Ряд исполнен: ${RYAD_WORD[d.kind]}${a ? `, ${a.name}` : ''}${J ? ` и ${J.name}` : ''}`
+  const P = dealXY(S, d), loud = d.cmd || state === 'broken';
+  const B = d.kind === 'shore' && S._g.get(d.from);
+  const text = state === 'kept' ? (d.kind === 'pledge' ? `${a ? a.name : 'Хозяин'} выкупает ${fieldWord(S, d)}${J ? ` у ${nameCase(J, 'genitive')}` : ''}`
+      : d.kind === 'share' ? `Ряд исполу исполнен: ${a ? a.name : 'взявший'} отработал${a ? fem(a, '', 'а') : ''} поле${J ? ` ${nameCase(J, 'genitive')}` : ''}`
+      : d.kind === 'shore' ? `Ряд о береге исполнен: «${g ? g.name : '?'}» и «${B ? B.name : '?'}»`
+      : `Постой ${a ? nameCase(a, 'genitive') : ''}${J ? ` у ${nameCase(J, 'genitive')}` : ''} кончается миром`)
     : state === 'void' ? `Ряд (${RYAD_WORD[d.kind]}) кончается сам собой` : `Ряд (${RYAD_WORD[d.kind]}) расторгнут${b ? `: нарушил${fem(b, '', 'а')} ${b.name}` : ''}`;
   const ev = (loud ? log : note)(S, 'deal', text, P.x, P.y, g ? g.hue : 0, { why: sent([why]), who: [a && a.id, J && J.id].filter(Boolean), gs: g ? [g.id] : undefined, deal: d.id, causes: [d.ev, d.breach && (d.breach.suitEv || d.breach.respEv || d.breach.ev)].filter(Boolean) });
   d.endEv = ev.id;
   for (const id of d.rights || []) endRight(S, rightById(S, id), ev.id);
-  if (d.cmd || heroIn(S, d)) for (const x of [a, J]) if (x) bio(S, x, 'ryad', state === 'kept' ? `Ряд исполнен (${RYAD_WORD[d.kind]})` : state === 'void' ? `Ряд кончается (${RYAD_WORD[d.kind]})` : `Ряд расторгнут (${RYAD_WORD[d.kind]})`, ev.id);
+  if (d.cmd) for (const x of [a, J]) if (x) bio(S, x, 'ryad', state === 'kept' ? `Ряд исполнен (${RYAD_WORD[d.kind]})` : state === 'void' ? `Ряд кончается (${RYAD_WORD[d.kind]})` : `Ряд расторгнут (${RYAD_WORD[d.kind]})`, ev.id);
 }
 
 /* ---------- the field, the beach and the house use their deals ---------- */
@@ -672,7 +694,6 @@ function lodgeHouse(S, g, H, ms, live) {
       if (open.state === 'open' && (!open.breach || open.breach.done)) return h.id;
     } else ryadEnd(S, open, 'void', null, 'дома больше нет');
   }
-  if (H.id === (S.hero && S.hero.id)) return null; // the hero asks for lodging himself (SIM.propose)
   if (H.askT && S.tick - H.askT < 180) return null; // refused not long ago: a lean-to till spring
   // strangers with room, the least crowded first
   const cands = live.filter(h => h.owner && S._a.has(h.owner) && S._a.get(h.owner).group === g.id && !ms.some(m => m.id === h.owner))
@@ -688,7 +709,7 @@ function lodgeHouse(S, g, H, ms, live) {
   return null;
 }
 
-/* ---------- the hero's commands: break a deal, answer a wrong ---------- */
+/* ---------- the hero's commands: break a deal, say how he answers a wrong ---------- */
 // SIM.breach(S, { deal, by }): a side of a deal breaks it at the next day boundary (or, for what is due after a harvest,
 // at that harvest: a pledge kept from its buyer, a share or a fifth of the catch not given)
 function breachCmd(S, o) {
@@ -699,12 +720,16 @@ function breachCmd(S, o) {
   (S.dealQ || (S.dealQ = [])).push(['breach', d.id, by.id]);
   return { ok: true };
 }
-// SIM.grieve(S, { deal, how: 'sue' | 'feud' | 'bear' }): the hero answers a wrong done to him
+// SIM.grieve(S, { deal, how: 'sue' | 'feud' | 'bear' }): how the hero will answer if this deal is broken against him;
+// without deal, for every deal (S.hero.onWrong); how: null goes back to the rule. A hero who has said nothing answers
+// by the same rule as anybody, so a hero who only looks does not change the world.
 function grieveCmd(S, o) {
+  if (o.how != null && !['sue', 'feud', 'bear'].includes(o.how)) return { ok: false, why: 'ответить можно судом, самому или стерпеть' };
+  if (!S.hero) return { ok: false, why: 'героя нет' };
+  if (o.deal == null) { if (o.how) S.hero.onWrong = o.how; else delete S.hero.onWrong; return { ok: true }; }
   const d = dealById(S, o.deal);
-  if (!d || !d.grief) return { ok: false, why: 'обиды по этому ряду нет' };
-  if (!['sue', 'feud', 'bear'].includes(o.how)) return { ok: false, why: 'ответить можно судом, сам или стерпеть' };
-  d.griefHow = o.how;
+  if (!d || !isRyad(d) || (d.state !== 'open' && d.state !== 'offer') || !dealParty(S, d, S.hero.id)) return { ok: false, why: 'такого ряда у героя нет' };
+  if (o.how) d.griefHow = o.how; else delete d.griefHow;
   return { ok: true };
 }
 function heroBreach(S, d, by) {
@@ -720,26 +745,19 @@ function ryadMorning(S, q) {
   const d = dealById(S, q[1]); if (!d) return true;
   if (q[0] === 'offer') { if (d.state === 'offer') { if (isRyad(d)) answerRyad(S, d); else answerDeal(S, d); } return true; }
   if (q[0] === 'breach') { const by = S._a.get(q[2]); if (by && d.state === 'open' && !d.breach) heroBreach(S, d, by); return true; }
-  if (q[0] === 'grief') {
-    if (!d.grief || !d.breach) return true;
-    if (d.griefHow) { grieve(S, d, d.griefHow); return true; }
-    if (S.tick >= d.grief) { const by = S._a.get(d.breach.by), v = S._a.get(d.breach.victim); grieve(S, d, by && v ? grievanceRule(S, d, by, v) : 'bear'); return true; }
-    return false;
-  }
   return true;
 }
 
 /* ---------- the world forgets what it no longer needs ---------- */
-// once a year: a finished deal long past, of nobody the hero is, is dropped (its events go with the archive's own rules)
+// once a year: a finished deal long past is dropped (the hero keeps what concerns him in his own memory, KM1.3)
 function ryadYear(S) {
   if (!S.deals) return;
-  const H = S.hero && S.hero.id;
   // a refusal or a deal that came to nothing is forgotten in two years, a kept or broken one in thirty
-  const keep = d => d.state === 'offer' || d.state === 'open' || d.state === 'paying' || !isRyad(d) || d.cmd || (H && dealParty(S, d, H)) ||
+  const keep = d => d.state === 'offer' || d.state === 'open' || d.state === 'paying' || !isRyad(d) || d.cmd ||
     S.tick - (d.end || d.answered || d.t) < (d.state === 'refused' || d.state === 'void' ? 720 : RYAD_KEEP);
   const before = S.deals.length;
   S.deals = S.deals.filter(keep);
-  if (S.deals.length !== before) { S._dIx = null; const ids = new Set(S.deals.flatMap(d => d.rights || [])); if (S.rights) S.rights = S.rights.filter(r => !r.deal || r.end === undefined || ids.has(r.id) || (H && r.who === H) || !isRyadRight(r)); }
+  if (S.deals.length !== before) { S._dIx = null; const ids = new Set(S.deals.flatMap(d => d.rights || [])); if (S.rights) S.rights = S.rights.filter(r => !r.deal || r.end === undefined || ids.has(r.id) || !isRyadRight(r)); }
 }
 const isRyadRight = r => r.what === 'redeem' || r.what === 'hold' || r.what === 'share' || r.what === 'shore' || r.what === 'lodge';
 // a deal by its id, through an index built on demand (S.deals can hold hundreds)
