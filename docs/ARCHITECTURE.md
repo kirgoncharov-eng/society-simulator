@@ -112,6 +112,7 @@ SIM.commitPreparedDay(S, prepared.end)
 | 55-river-fishing | береговые места, запас и клёв, удочки, семейные выходы, проекция маршрута ребёнка |
 | 56-secrets | тайны и слухи: `openSecret`, `learn`, пересказ (`gossipMonth`), тайная связь (`affairsMonth`), реакция того, кого касается (`react`) |
 | 57-rites | обряды: свадебный пир (`weddingFeast`), похороны и кладбище (`funeral`, `cemeteryOf`), праздник урожая (`harvestFestival`), сходы на карте (`S.rites`) |
+| 57-lore | лор ISLEBORN в игре ([LORE.md](LORE.md)): три берега Старого Круга (`SHORES`, `homeShore`), лист Первой высадки (`landingView`), Четыре Века острова (`AGES`, `ageYear`, `ageView`, запись `S.ages`), эпитафия рода (`epitaph`). Только читает мир |
 | 60-step | `step`, `move`, `interact`, `produce`, `lifecycle` (смерть по причинам), `removeAgent` |
 | 61-monthly | месяц деревни: еда, доли, переворот, обиды; помощь голодной деревне (`aidMonth`) |
 | 62-politics | власть, отношения, слияние, покровительство, государства, строй (`regime`) |
