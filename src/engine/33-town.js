@@ -324,7 +324,8 @@ function townAtPoint(S, p) {
           if (townReserved(g, { x: (i + 0.5) * CS, y: (j + 0.5) * CS }, CS)) (M.cells.get(j * N + i) || M.cells.set(j * N + i, []).get(j * N + i)).push(g);
     }
   }
-  for (const g of M.cells.get(cellAt(p.x, p.y)) || []) if (townReserved(g, p, 2)) return g;
+  // a village that died or left its place since the cells were laid keeps no streets (it may not have bumped townV)
+  for (const g of M.cells.get(cellAt(p.x, p.y)) || []) if (!g.dead && g.home && g.town && g.town.o.x === g.home.x && g.town.o.y === g.home.y && townReserved(g, p, 2)) return g;
   return null;
 }
 // where on its streets a point is: the nearest open street and the spot on it

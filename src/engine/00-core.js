@@ -2,7 +2,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm77', date: '2026-12-10', note: 'Большой Мир за морем и знамения: берега Старого Круга решают, кто приплывает; беды толкуют веры' };
+const MODEL = { v: 'm78', date: '2026-12-10', note: 'ряд: жители сами рядятся о поле, береге и постое, ряд можно нарушить, обиженный идёт на суд' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -101,7 +101,7 @@ function archiveGC(S) {
   for (const l of S.legends || []) { refs(l.bio); goalRefs(l.goals); }
   for (const id in S.shades || {}) refs(S.shades[id].bio); // the chronicle of the dead, while someone still names them
   for (const id of S.secrets || []) keep.add(id);
-  for (const d of S.deals || []) { if (d.ev) keep.add(d.ev); if (d.builtEv) keep.add(d.builtEv); if (d.endEv) keep.add(d.endEv); if (d.partner && d.partner.endEv) keep.add(d.partner.endEv); } // КМ1.1, КМ1.6
+  for (const d of S.deals || []) { if (d.ev) keep.add(d.ev); if (d.builtEv) keep.add(d.builtEv); if (d.endEv) keep.add(d.endEv); if (d.partner && d.partner.endEv) keep.add(d.partner.endEv); if (d.breach) { for (const k of ['ev', 'suitEv', 'respEv']) if (d.breach[k]) keep.add(d.breach[k]); } } // КМ1.1, КМ1.6, КМ2
   for (const r of S.rights || []) if (r.end === undefined && r.basis) keep.add(r.basis); // КМ1.3: a standing right keeps its basis
   // First production is part of the world's history, even if its village disappears.
   for (const id of Object.values(S.craftFirst || {})) if (id) keep.add(id);

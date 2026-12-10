@@ -359,7 +359,7 @@ async function main() {
       for (const [f, e] of h.states) { hist.stBorn++; if (e) { hist.stFell++; hist.stLen.push((e - f) / 360); } } }
     for (const k in power) power[k] += island.power[k]; heredBy.push(island.power.vy ? Math.round(100 * island.power.hered / island.power.vy) : 0);
     for (const key of causes) tot[key] = (tot[key] || 0) + (st[key] || 0);
-    for (const key in st) if (key.startsWith('case_')) caseN[key] = (caseN[key] || 0) + st[key];
+    for (const key in st) if (key.startsWith('case_') || key.startsWith('ryad')) caseN[key] = (caseN[key] || 0) + st[key];
     for (const key in island.bondK) bondK[key] = (bondK[key] || 0) + island.bondK[key];
     mergeRefs(refK, island.refK);
     mergeRefs(bondRef, island.bondRef);
@@ -403,6 +403,9 @@ async function main() {
   console.log(`households: living houses per family ${(houseN / Math.max(1, famN)).toFixed(2)} (${houseN} houses, ${famN} families); villagers under a roof ${Math.round(roofN / Math.max(1, villN) * 100)}%, living with kin or as hands ${Math.round(lodgerN / Math.max(1, villN) * 100)}%`);
   { const cs = caseN;
     console.log(`disputes: inheritance — house to the eldest ${cs.case_inherit_eldest || 0}, shared ${cs.case_inherit_share || 0}; blood — revenge ${cs.case_blood_revenge || 0}, blood money ${cs.case_blood_wergild || 0}; customs formed ${customN} (wergild ${customW}, inheritance ${customI})`); }
+  { const cs = caseN, n = k => cs[k] || 0, kinds = ['pledge', 'share', 'shore', 'lodge'];
+    rec.ryad = Object.fromEntries(Object.keys(cs).filter(k => k.startsWith('ryad')).sort().map(k => [k, cs[k]]));
+    console.log(`ryad (deals between residents): made ${kinds.map(k => `${k} ${n('ryad_' + k)}`).join(', ')}; refused ${kinds.map(k => n('ryadNo_' + k)).reduce((x, y) => x + y, 0)}; before witnesses ${n('ryadMir')}; pledges lost ${n('ryadLost')}; broken ${n('ryadBroken')} (${kinds.map(k => `${k} ${n('ryadBroken_' + k)}`).join(', ')}); suits ${Object.keys(cs).filter(k => k.startsWith('ryadSuit_')).map(k => `${k.slice(9)} ${cs[k]}`).join(', ') || '-'}`); }
   { const pc = (o, k) => o[k] ? `${k} ${Math.round(o[k][1] / o[k][0] * 100)}%` : `${k} -`;
     console.log(`linked chronicle (share with a cause): ${['coup', 'deposed', 'exiled', 'quit', 'feud', 'revenge', 'marry', 'house', 'inheritHouse', 'dispute', 'wergild', 'aidReceived', 'client'].map(k => pc(refK, k)).join(', ')}; ties: ${['enemy', 'sworn', 'rival', 'debt', 'love', 'friend'].map(k => pc(bondRef, k)).join(', ')}`); }
   console.log(`bonds: ${(bondN / Math.max(1, adultN)).toFixed(1)} per adult (${Object.entries(bondK).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}); enmities (trust < -0.3) with a named cause ${Math.round(feudsNamed / Math.max(1, feuds) * 100)}% of ${feuds}`);

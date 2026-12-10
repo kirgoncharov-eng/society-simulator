@@ -20,7 +20,7 @@ function absorb(S, big, sm, keepLand) {
   // the old fields close enough to walk to stay in use; empty houses are taken apart for timber
   if (sm.home && big.home) {
     const keep = sm.fields.filter(f => Math.hypot(f.x - big.home.x, f.y - big.home.y) < 280);
-    for (const f of keep) { S.occ[f.c] = big.id; if (S.own) S.own[f.c] = big.id; f.owner = null; big.fields.push(f); }
+    for (const f of keep) { S.occ[f.c] = big.id; if (S.own) S.own[f.c] = big.id; f.owner = null; delete f.pledge; delete f.share; big.fields.push(f); }
     sm.fields = sm.fields.filter(f => !keep.includes(f));
     big.wood = (big.wood || 0) + sm.houses.length * 3; sm.houses = []; // taken apart: no ruin is left to lure the next band
   }

@@ -19,18 +19,11 @@ function institutions(S, g, L) {
     imNote(S, g);
   }
   if (g.land === 'private') {
-    const poor = mem.filter(m => m.wealth < 0 && g.fields.some(f => f.owner === m.id));
-    const rich = mem.slice().sort((a, b) => b.wealth - a.wealth)[0];
-    for (const p of poor) {
-      if (!rich || rich === p || rich.wealth < 25 || rnd(S) > 0.3) continue;
-      const f = g.fields.find(x => x.owner === p.id); if (!f) continue;
-      f.owner = rich.id; rich.wealth -= 15; p.wealth += 15; bump(p, rich, -0.1);
-      g.landSales = (g.landSales || 0) + 1;
-    }
+    // КМ2: a hungry owner no longer sells his field outright: he pledges it and may buy it back (ryadMonth)
     const top = landTop(g);
     if (top && top.share >= 0.4 && top.n >= 3 && g.fields.length >= 6 && !g.bigLord) {
       g.bigLord = true; const T = S._a.get(top.id);
-      if (T) log(S, 'land', `${T.name} владеет ${top.n} ${pl(top.n, 'полем', 'полями', 'полями')} из ${g.fields.length}: в «${g.name}» появляется крупный землевладелец`, g.home.x, g.home.y, g.hue, { why: sent([g.landSales ? `за голодные годы бедные хозяева продали ${g.landSales} ${pl(g.landSales, 'поле', 'поля', 'полей')} за еду` : '', 'поля наследуются, и у одних семей их становится всё больше', `всего хозяев земли: ${top.owners}, остальные — батраки`, 'так рождается земельная знать']), who: [T.id], gs: [g.id] });
+      if (T) log(S, 'land', `${T.name} владеет ${top.n} ${pl(top.n, 'полем', 'полями', 'полями')} из ${g.fields.length}: в «${g.name}» появляется крупный землевладелец`, g.home.x, g.home.y, g.hue, { why: sent([g.landSales ? `за голодные годы бедные хозяева заложили и не выкупили ${g.landSales} ${pl(g.landSales, 'поле', 'поля', 'полей')}` : '', 'поля наследуются, и у одних семей их становится всё больше', `всего хозяев земли: ${top.owners}, остальные — батраки`, 'так рождается земельная знать']), who: [T.id], gs: [g.id] });
     }
   }
   // assembly
@@ -94,6 +87,7 @@ function money(S, g, L) {
     const keep = m.bond ? 1 : 7;
     if (m.wealth > keep + 1) { const pay = Math.min(m.wealth - keep, m.debt); m.wealth -= pay; cr.wealth += pay; m.debt -= pay; }
     if (m.debt < 0.5) { m.debt = 0; m.cred = null; m.bond = false; continue; }
+    if (!m.bond && m.rate > 0 && (m.debt > 14 || (S.tick - m.dt > 540 && m.debt > 6)) && pledgeForDebt(S, g, m, cr)) continue; // КМ2: a field or a yard in pledge rather than bondage
     if (!m.bond && m.rate > 0 && (m.debt > 14 || (S.tick - m.dt > 540 && m.debt > 6))) {
       m.bond = true; S.stats.bonds = (S.stats.bonds || 0) + 1; bio(S, m, 'bond', `Попадает в кабалу к ${nameCase(cr, 'dative')}: долг ${Math.round(m.debt)}`); bond(S, m, cr, 'enemy', `держит в кабале за долг ${Math.round(m.debt)}`, 0.6);
       if ((g.bondLog || 0) < S.tick) {

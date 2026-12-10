@@ -54,7 +54,7 @@ function heroDay(S) {
   }
 }
 function heroSees(S, a, ev) {
-  if (ev.deal) { const d = dealById(S, ev.deal); if (d && (d.from === a.id || d.holder === a.id)) return 'deal'; }
+  if (ev.deal) { const d = dealById(S, ev.deal); if (d && dealParty(S, d, a.id)) return 'deal'; }
   if (ev.who && ev.who.includes(a.id)) return 'self';
   if (a.group && ev.gs && ev.gs.includes(a.group)) return 'home';
   if (ev.x !== undefined && Math.hypot(ev.x - a.x, ev.y - a.y) < KNOW_SIGHT) return 'saw';
@@ -72,7 +72,8 @@ function heroKnowledge(S, n = 200) {
 /* ---------- the register of rights: who has a right to what, and the chronicle event it rests on ---------- */
 // S.rights = [{ id, who, what, of, amount, since, basis, end, endEv }]. Its basis is never dropped while the right
 // stands, even when everyone who saw it has died and the feed has long moved on (see archiveGC).
-const RIGHT_WORD = { rent: 'плата зерном за вклад в мельницу', grind: 'право молоть на мельнице соседей' };
+const RIGHT_WORD = { rent: 'плата зерном за вклад в мельницу', grind: 'право молоть на мельнице соседей',
+  redeem: 'право выкупить заложенное', hold: 'держит в закладе', share: 'поле исполу', shore: 'право спускать лодки у чужого берега', lodge: 'постой' }; // КМ2
 function grantRight(S, who, what, of, basis, extra) {
   const R = S.rights || (S.rights = []);
   S.rightId = (S.rightId || 0) + 1;

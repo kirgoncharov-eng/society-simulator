@@ -33,7 +33,7 @@ function jobs(S, g, chooseSite = true) {
         (site = placeBy(S, g, 'bridge')) && beginSite(S, g, site)) g.bridgeAt = -1;
     // КМ1.6: a mill promised by a deal comes before boats and piers once every family has a roof
     else if (g.millDeal && !lean0 && buildingSeason !== 'frozen' && g.houses.length >= wantH && g.wood >= BUILD_KINDS.mill.wood && (g.stone || 0) >= BUILD_KINDS.mill.stone && (site = pledgedMillSite(S, g)) && beginSite(S, g, site)) {}
-    else if (open && g.landing && (g.fboats || 0) < Math.ceil(n / 8) && g.houses.length >= 2 && g.wood >= fboat.wood && n >= 4) {
+    else if (open && (g.landing || g.shoreAt && shoreLanding(S, g)) && (g.fboats || 0) < Math.ceil(n / 8) && g.houses.length >= 2 && g.wood >= fboat.wood && n >= 4) {
       beginSite(S, g, placeBy(S, g, 'fboat'));
     } else if (open && (g.fboats || 0) >= 2 && n >= 9 && g.wood >= BUILD_KINDS.pier.wood + 4 &&
         (site = fishingPierSite(S, g)) && beginSite(S, g, site)) {}
@@ -95,7 +95,7 @@ function jobs(S, g, chooseSite = true) {
     farm: farmQuota(season, g.fields.length, pool.length),
     pray: g.shrine ? 1 : 0,
     water: g.wNeed || 0,
-    fish: g.fboats && g.landing ? Math.min(g.fboats * 2, Math.ceil(n * 0.3)) : 0,
+    fish: g.fboats && (g.landing || g.shoreAt && shoreLanding(S, g)) ? Math.min(g.fboats * 2, Math.ceil(n * 0.3)) : 0,
     herd: herdSize > 0 && season !== 0 ? Math.max(pigWatch, Math.round(herdSize / 15)) : 0,
     hay: season === 2 && g.meadows?.some(p => openHayPlot(S, g, p)) ? Math.min(g.meadows.length + 1, Math.max(1, Math.round(n * (lean ? 0.09 : 0.23)))) : 0,
     guard: threat > 0.5 || S.tick - g.raided < 720 || g.lord ? Math.max(1, Math.round(n * (0.08 + 0.18 * Math.min(1.5, threat)))) : 0
@@ -126,6 +126,8 @@ function jobs(S, g, chooseSite = true) {
     if (job === 'water') g.wGot = q;
   }
   if (!quota.water) g.wGot = 0;
+  // КМ2: one who took a field исполу ploughs it in the field season, whatever else the village would have him do
+  if (S.deals && quota.farm) for (const f of g.fields) { const t = f.share && shareTenant(S, f), m = t && S._a.get(t); if (m && m.group === g.id && m.job !== 'guard' && m.job !== 'water' && m.id !== g.leader) { m.job = 'farm'; free.delete(m); } }
   assignFields(S, g, mem);
   // the old who are not needed elsewhere sit by the house, mind the children and the garden
   for (const m of free) m.job = m.age > 62 && m.house ? 'home' : 'gather';
@@ -142,6 +144,7 @@ function assignFields(S, g, mem) {
   const farmers = mem.filter(m => m && m.job === 'farm'); if (!farmers.length) return;
   const taken = new Set(), slot = new Map(), houseOf = id => { const o = S._a.get(id); return o && o.house; };
   const take = (m, test) => { const i = g.fields.findIndex((f, k) => !taken.has(k) && test(f)); if (i >= 0) { taken.add(i); slot.set(m, i); } };
+  if (S.deals) for (const m of farmers) take(m, f => shareTenant(S, f) === m.id); // КМ2: a field taken исполу goes to its tenant
   for (const m of farmers) take(m, f => own(f) === m.id);
   for (const m of farmers) if (!slot.has(m) && m.house) take(m, f => own(f) && houseOf(own(f)) === m.house);
   const rest = g.fields.map((f, k) => k).filter(k => !taken.has(k)).sort((a, b) => (own(g.fields[a]) ? 1 : 0) - (own(g.fields[b]) ? 1 : 0) || a - b);

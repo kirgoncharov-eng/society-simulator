@@ -22,7 +22,7 @@ function settle(S, g) {
       g.fields.push({ x: f.x, y: f.y, c, fert: S.ter[c] === 'r' ? 0.9 : 0.55, angle: strip.angle, strip });
     }
     if (r.plan) g.plan = Object.assign({}, r.plan);
-    if (r.town && r.town.o.x === r.x && r.town.o.y === r.y) { g.town = r.town; townElder(S, g, true); } // Ж4: the old streets and lots
+    if (r.town && r.town.o.x === r.x && r.town.o.y === r.y) { g.town = r.town; S.townV = (S.townV || 0) + 1; townElder(S, g, true); } // the cached town cells must see the old streets again (townAtPoint) // Ж4: the old streets and lots
     if (r.fortifications?.length) {
       for (const wall of r.fortifications) g.builds.push(buildingRecord(g, 'palisade', { ...wall, owner: { type: 'community', id: g.id } }, wall.built));
       refreshBuildViews(g);

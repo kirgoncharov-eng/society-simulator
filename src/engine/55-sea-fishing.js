@@ -21,8 +21,9 @@ function launchPoint(S, g) {
   const pier = g.builds.find(b => b.kind === 'pier' && b.state !== 'ruin');
   if (pier && reach(S, g.home.x, g.home.y, pier.x, pier.y) && S.ter[pier.water] === 's')
     return { x: pier.x, y: pier.y, water: pier.water, pier: pier.id };
-  if (!g.landing) return null;
-  const { x, y } = g.landing, base = cellAt(x, y);
+  const landing = g.landing || (g.shoreAt && shoreLanding(S, g)); // КМ2: a neighbour's beach by a deal
+  if (!landing) return null;
+  const { x, y } = landing, base = cellAt(x, y);
   const candidates = [base, ...seaNeighbours(base)];
   for (const c of candidates) {
     const p = cellCenter(c), water = seaNeighbours(c).find(i => S.ter[i] === 's');
@@ -93,7 +94,7 @@ function planSeaFishing(S, light, plans) {
   const winter = seasonOf(S.tick, S.climate) === 0;
   const byPerson = new Map(), voyages = [], traffic = new Uint16Array(12);
   for (const g of S.groups) {
-    if (!g.home || !g.landing || !g.fboats || (S.tick + g.id) % 3 ||
+    if (!g.home || !(g.landing || g.shoreAt) || !g.fboats || (S.tick + g.id) % 3 ||
         (winter && g.treasury >= (g.members.length + 1) * 2)) continue;
     const base = launchPoint(S, g);
     if (!base) continue;
@@ -179,6 +180,7 @@ function settleSeaFishing(S, trips) {
       (0.3 + 0.7 * stock.amt / stock.cap) * (season === 0 ? 0.45 : 1));
     stock.amt -= amount * 0.55;
     animalFoodIn(g, amount);
+    if (g.shoreDeal) shoreCatch(S, g, amount); // КМ2: a fifth is owed to the beach's village
     v.catch = amount;
     boat.last = { tick: S.tick, ...v };
     S.stats.seaCatch = (S.stats.seaCatch || 0) + amount;
