@@ -1,4 +1,4 @@
-const MODE_DAY_MS = { scene: 600000, days: 1000, years: 30000 / 360, centuries: 1500 / 360 };
+const MODE_DAY_MS = { chapter: 600000, scene: 600000, days: 1000, years: 30000 / 360, centuries: 1500 / 360 };
 const dayClock = $('dayClock'), nightShade = $('nightShade');
 const campfires = new Map(), markedFlashes = new Set();
 const clockNow = () => S.tick * SIM.DAY_MINUTES + S.minute;
@@ -117,7 +117,7 @@ function directedCamera() { return !!directed?.camera; }
 
 function syncMode() {
   if (directed && (!watchTarget() || clockNow() >= directed.end)) directed = null;
-  let mode = viewMode;
+  let mode = viewMode === 'chapter' && typeof chapterMode === 'function' ? chapterMode() : viewMode; // С3 (66-chapters)
   if (directed && clockNow() >= directed.days) {
     if (clockNow() >= directed.scene) {
       mode = 'scene';
@@ -180,9 +180,11 @@ function advanceViewClock(dt) {
   syncMode();
   if (!playing) return;
   const time = clockNow();
-  clockCredit = Math.min(30 * SIM.DAY_MINUTES, clockCredit + dt * SIM.DAY_MINUTES / MODE_DAY_MS[effectiveMode]);
+  const tempo = typeof chapterTempo === 'function' ? chapterTempo() : 1; // С3: daylight slow, night quick
+  clockCredit = Math.min(30 * SIM.DAY_MINUTES, clockCredit + dt * tempo * SIM.DAY_MINUTES / MODE_DAY_MS[effectiveMode]);
   if (mainRunner.busy) return;
-  const target = directionTime(time + Math.floor(clockCredit));
+  let target = directionTime(time + Math.floor(clockCredit));
+  if (typeof chapterClamp === 'function') target = chapterClamp(target); // С3: the rewind stops before the next live day
   if (target <= time) return;
   const targetDay = Math.floor(target / SIM.DAY_MINUTES);
   if (targetDay === S.tick) {
