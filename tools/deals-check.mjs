@@ -21,9 +21,9 @@ const rest = oi < 0 ? args : args.filter((x, i) => i !== oi && i !== oi + 1), YE
 const hash = s => createHash('sha256').update(s).digest('hex').slice(0, 16);
 const run = (S, days) => { for (let i = 0; i < days; i++) SIM.step(S); };
 
-// 1. without commands. КМ2 (m76): people of the world make deals of their own (ряд), so a world without commands has
+// 1. without commands. КМ2 (m78): people of the world make deals of their own (ряд), so a world without commands has
 //    deals too; the mill deals stay the commands' own: no mill deal appears by itself.
-if (OLD) console.log('КМ2: the world without commands changed on purpose (m76): the byte-for-byte check against the old engine is retired');
+if (OLD) console.log('КМ2: the world without commands changed on purpose (m78): the byte-for-byte check against the old engine is retired');
 {
   const A = SIM.newWorld(5000, {}); run(A, 360 * 20);
   assert.ok(!(A.deals || []).some(d => d.kind === 'mill'), 'no mill deal appears without a command');
