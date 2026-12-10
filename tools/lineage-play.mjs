@@ -26,7 +26,7 @@ export function runIsland(i, years) {
   let n = 0;
   const order = (kind, args) => SIM.queueDayIntent(S, { id: `p${++n}`, day: S.tick, revision: 1, kind, args });
   const heroes = [];
-  const kidsOf = id => S.agents.filter(a => a.mother === id || a.father === id);
+  const kidsOf = id => S.agents.filter(a => a.mother === id || a.father === id || (a.parents && a.parents.includes(id)));
   const smallOf = id => (S.kids || []).filter(k => k.mo === id || k.fa === id || k.mo0 === id || k.fa0 === id);
   for (let d = 0; d < DAY * years; d++) {
     SIM.step(S);
@@ -46,7 +46,7 @@ export function runIsland(i, years) {
       if (h.heir) {
         const k = h.heir;
         if (S.kids.includes(k)) continue;
-        const a = S.agents.find(x => x.bornT === k.t && x.sex === k.sex && (x.mother === h.id || x.father === h.id));
+        const a = S.agents.find(x => x.bornT === k.t && x.sex === k.sex && (x.mother === h.id || x.father === h.id || (x.parents && x.parents.includes(h.id))));
         if (!a) { h.end = 'broken'; h.reason = 'heirDiedYoung'; continue; }
         h.id = a.id; h.line.push(a.id); h.hand++; h.heir = null; h.last = {};
         if (h.hand >= GOAL) { h.end = 'done'; continue; }

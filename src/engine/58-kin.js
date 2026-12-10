@@ -129,7 +129,7 @@ function guardianCmd(S, o) {
   return { ok: true, agreed: true };
 }
 // feed one's children from one's own store before the common one
-function feedCmd(S, o) { const a = S._a.get(o.by); if (!a) return { ok: false, why: 'нет такого человека' }; if (o.stop) delete a.feedKids; else a.feedKids = 1; return { ok: true }; }
+function feedCmd(S, o) { const a = S._a.get(o.by); if (!a) return { ok: false, why: 'нет такого человека' }; if (o.stop) delete a.feedKids; else { a.feedKids = 1; kinStats(S).fed++; } return { ok: true }; }
 // take one's family to another village: it takes them if it has bread to spare and has not cast them out
 function moveCmd(S, o) {
   const a = S._a.get(o.by), g = S._g.get(o.to);

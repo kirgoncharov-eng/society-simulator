@@ -114,6 +114,7 @@ function growUp(S, k, mo, fa, g) {
   // К1: named after someone the village remembers
   const nm = memoryName(S, a, g); if (nm) { a.name = nm.name; a.namedFor = nm.hero; S.stats.namedFor = (S.stats.namedFor || 0) + 1; }
   if (k.mo0 !== undefined) { a.mother = k.mo0 || null; a.father = k.fa0 || null; a.raisedBy = p && p.id; } // КМ4: the true parents, not the guardian
+  { const tm = k.mo0 !== undefined ? k.mo0 : k.mo, tf = k.fa0 !== undefined ? k.fa0 : k.fa; if ((tm && a.mother !== tm) || (tf && a.father !== tf)) a.parents = [tm || null, tf || null]; } // КМ4: a parent who died before he grew up
   if (k.heir) heirGrown(S, k, a); // КМ4: the hero's minor heir has grown up
   const par = (k.mo0 !== undefined ? [S._a.get(k.mo0), S._a.get(k.fa0)] : [S._a.get(k.mo), S._a.get(k.fa)]).filter(Boolean);
   a.bio = [[k.t, 'born', `Рождается${g ? ` в «${g.name}»` : ' в пути'}${mo || fa ? `, ${a.sex === 'f' ? 'дочь' : 'сын'} ${[mo, fa].filter(Boolean).map(x => nameCase(x, 'genitive')).join(' и ')}` : ''}`]]; a.drama = 1;

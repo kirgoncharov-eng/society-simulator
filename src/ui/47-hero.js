@@ -380,7 +380,7 @@ function heroDeath() {
   HERO_UI.deathSeen = H.since;
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   const ep = SIM.epitaph(S, p) || SIM.epitaph(S, H.id);
-  const heirs = S.agents.filter(o => o.mother === H.id || o.father === H.id);
+  const heirs = S.agents.filter(o => o.mother === H.id || o.father === H.id || (o.parents && o.parents.includes(H.id)));
   const small = heroSmall(H.id);
   const box = $('focus'); box.style.setProperty('--c', C.ink);
   box.innerHTML = `<em>${esc(SIM.date(H.dead, S.climate))}</em><strong>${esc(p.name)} ${sexW(p, 'умер', 'умерла')}</strong>
@@ -502,7 +502,7 @@ document.addEventListener('change', ev => {
 // the heir: a living child of the hero (the author's rule)
 async function heroInherit(id) {
   const H = S.hero, c = S._a.get(id);
-  if (!c || !(c.mother === H.id || c.father === H.id)) return;
+  if (!c || !(c.mother === H.id || c.father === H.id || (c.parents && c.parents.includes(H.id)))) return;
   await heroBecome(id, true);
 }
 // called from ui(): the pane, the opening and the end

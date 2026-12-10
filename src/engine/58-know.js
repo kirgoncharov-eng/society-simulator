@@ -14,7 +14,7 @@ function setHero(S, id, inherit) {
   const H0 = S.hero;
   S.hero = { id, since: S.tick, last: S.evId || 0, ev: {}, far: [] };
   // КМ4: a child of the hero carries on what concerns the family
-  if (inherit && H0 && (inherit === 'heir' || a.mother === H0.id || a.father === H0.id)) heroInherit(S, H0, S.hero);
+  if (inherit && H0 && (inherit === 'heir' || a.mother === H0.id || a.father === H0.id || (a.parents && a.parents.includes(H0.id)))) heroInherit(S, H0, S.hero);
   return { ok: true };
 }
 const knowsEv = (S, id) => !!(S.hero && S.hero.ev[id]);

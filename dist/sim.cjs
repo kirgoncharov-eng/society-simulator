@@ -6201,6 +6201,7 @@ function growUp(S, k, mo, fa, g) {
   // К1: named after someone the village remembers
   const nm = memoryName(S, a, g); if (nm) { a.name = nm.name; a.namedFor = nm.hero; S.stats.namedFor = (S.stats.namedFor || 0) + 1; }
   if (k.mo0 !== undefined) { a.mother = k.mo0 || null; a.father = k.fa0 || null; a.raisedBy = p && p.id; } // КМ4: the true parents, not the guardian
+  { const tm = k.mo0 !== undefined ? k.mo0 : k.mo, tf = k.fa0 !== undefined ? k.fa0 : k.fa; if ((tm && a.mother !== tm) || (tf && a.father !== tf)) a.parents = [tm || null, tf || null]; } // КМ4: a parent who died before he grew up
   if (k.heir) heirGrown(S, k, a); // КМ4: the hero's minor heir has grown up
   const par = (k.mo0 !== undefined ? [S._a.get(k.mo0), S._a.get(k.fa0)] : [S._a.get(k.mo), S._a.get(k.fa)]).filter(Boolean);
   a.bio = [[k.t, 'born', `Рождается${g ? ` в «${g.name}»` : ' в пути'}${mo || fa ? `, ${a.sex === 'f' ? 'дочь' : 'сын'} ${[mo, fa].filter(Boolean).map(x => nameCase(x, 'genitive')).join(' и ')}` : ''}`]]; a.drama = 1;
@@ -12471,7 +12472,7 @@ function guardianCmd(S, o) {
   return { ok: true, agreed: true };
 }
 // feed one's children from one's own store before the common one
-function feedCmd(S, o) { const a = S._a.get(o.by); if (!a) return { ok: false, why: 'нет такого человека' }; if (o.stop) delete a.feedKids; else a.feedKids = 1; return { ok: true }; }
+function feedCmd(S, o) { const a = S._a.get(o.by); if (!a) return { ok: false, why: 'нет такого человека' }; if (o.stop) delete a.feedKids; else { a.feedKids = 1; kinStats(S).fed++; } return { ok: true }; }
 // take one's family to another village: it takes them if it has bread to spare and has not cast them out
 function moveCmd(S, o) {
   const a = S._a.get(o.by), g = S._g.get(o.to);
@@ -12540,7 +12541,7 @@ function setHero(S, id, inherit) {
   const H0 = S.hero;
   S.hero = { id, since: S.tick, last: S.evId || 0, ev: {}, far: [] };
   // КМ4: a child of the hero carries on what concerns the family
-  if (inherit && H0 && (inherit === 'heir' || a.mother === H0.id || a.father === H0.id)) heroInherit(S, H0, S.hero);
+  if (inherit && H0 && (inherit === 'heir' || a.mother === H0.id || a.father === H0.id || (a.parents && a.parents.includes(H0.id)))) heroInherit(S, H0, S.hero);
   return { ok: true };
 }
 const knowsEv = (S, id) => !!(S.hero && S.hero.ev[id]);
