@@ -33925,12 +33925,15 @@ function renderPainterlyFrame3D(night, winter) {
 // По человеку — подойти к нему и открыть его карточку. Shift-щелчок — смотреть, не двигаясь (как раньше).
 // Повёл героя — он твой до конца суток; с новым днём он снова живёт по своему плану, пока ты его не позовёшь.
 const HW = { id: null, seed: null, led: false, day: -1, x: 0, y: 0, tx: null, ty: null, near: null,
-  walking: false, follow: false, zoomOnce: false, last: 0, mark: null };
+  walking: false, follow: false, zoomOnce: false, last: 0, mark: null, framed: null, iso: 0 };
 const HW_PACE = 6;      // единиц карты в секунду: человек ростом ~4 единицы идёт обычным шагом
 const HW_STOP = 0.7;    // ближе этого — пришёл
 const HW_NEAR = 5.5;    // на таком расстоянии останавливается перед человеком
 const HW_DOOR = 12;     // ближе этого к избе — уже у порога
 const HW_VIEW = 130;    // расстояние камеры, когда игрок впервые повёл героя (двор и соседи в кадре)
+// С2: войдя в кампанию, камера встаёт у двора героя под изометрическим углом (с юго-востока, 55° от отвеса)
+const HW_ISO = { x: 0.579, y: 0.574, z: 0.579 };
+const HW_ISO_MS = 1400;
 
 function heroWalkReady() {
   return typeof heroOn === 'function' && heroOn() && dayWatch && V3.on && V3.ready;
@@ -33998,6 +34001,7 @@ function heroWalkClick(hitG, person, ev) {
 function heroWalkApply(now) {
   const dt = HW.last ? Math.min(0.1, Math.max(0, (now - HW.last) / 1000)) : 0;
   HW.last = now;
+  heroWalkFrame(now); // С2: settle the camera at the hero's yard once
   if (!heroWalkReady() || !HW.led || HW.id !== S.hero.id || HW.seed !== S.seed) {
     if (HW.led) heroWalkReset();
     return;
@@ -34037,6 +34041,34 @@ function heroWalkApply(now) {
     mark.visible = HW.tx != null && HW.near == null;
     if (mark.visible) mark.position.set(HW.tx, gh(HW.tx, HW.ty) + 0.25, HW.ty);
   }
+}
+
+// С2: once per hero, when the live day first shows in 3D, the camera settles at the hero's yard
+function heroWalkYard() {
+  const a = heroA(), g = a && a.group && S._g.get(a.group);
+  const h = g && a.house && V3.houseById && V3.houseById.get(`${g.id}:${a.house}`);
+  if (h && typeof houseDoorPoint3D === 'function') { const d = {}; houseDoorPoint3D(h, a.id, d); if (Number.isFinite(d.x)) return { x: d.x, y: d.z }; }
+  const act = a && V3.actors && V3.actors.get(a.id);
+  return act ? { x: act.x, y: act.z } : (a && D.get(a.id)) || null;
+}
+function heroWalkFrame(now) {
+  if (!heroWalkReady()) return;
+  const key = `${S.seed}:${S.hero.id}`;
+  if (HW.framed !== key && !(typeof directedCamera === 'function' && directedCamera())) {
+    const at = heroWalkYard();
+    if (!at) return;
+    HW.framed = key; HW.iso = now + HW_ISO_MS;
+    if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
+    follow = false;
+    V3.fly = { x: at.x, z: at.y, distance: HW_VIEW };
+  }
+  if (HW.iso && now < HW.iso && V3.fly && !V3.dragging) {
+    // turn the view toward the isometric angle while flying in; the fly keeps the direction we leave it
+    const tg = V3.ctl.target, pos = V3.cam.position, r = pos.distanceTo(tg), k = reduce ? 1 : 0.12;
+    const o = pos.clone().sub(tg).divideScalar(r || 1);
+    o.x += (HW_ISO.x - o.x) * k; o.y += (HW_ISO.y - o.y) * k; o.z += (HW_ISO.z - o.z) * k;
+    pos.copy(o.normalize().multiplyScalar(r).add(tg));
+  } else if (HW.iso) HW.iso = 0;
 }
 
 // the camera stays with the hero while the player leads him (dragging the map lets go until the next step)
