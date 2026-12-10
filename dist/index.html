@@ -1186,7 +1186,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm75', date: '2026-12-09', note: 'частокол — замкнутое кольцо с воротами' };
+const MODEL = { v: 'm77', date: '2026-12-10', note: 'Большой Мир за морем и знамения: берега Старого Круга решают, кто приплывает; беды толкуют веры' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -1304,6 +1304,9 @@ function archiveGC(S) {
   }
   for (const e of S.events) for (const c of e.causes || []) keep.add(c);
   for (const p of S.places || []) if (p.ev) keep.add(p.ev);
+  // ЛМ4–ЛМ7: the tales of the Former, the signs and the sayings keep what taught them
+  for (const g of S.groups) { for (const k in g.oldTales || {}) if (g.oldTales[k].ev) keep.add(g.oldTales[k].ev); for (const x of g.sayings || []) { if (x.ev) keep.add(x.ev); if (x.sev) keep.add(x.sev); } }
+  for (const o of S.omens || []) keep.add(o.ev);
   const stack = [...keep];
   while (stack.length) { const e = A[stack.pop()]; for (const c of (e && e.causes) || []) if (!keep.has(c)) { keep.add(c); stack.push(c); } }
   for (const id in A) if (!keep.has(+id)) delete A[id];
@@ -1535,7 +1538,7 @@ function landBoat(S, size, first, home) {
   if (S.boats.length > 30) S.boats.shift();
   S.stats.arrived = (S.stats.arrived || 0) + band.length;
   const firstEver = !S.firstBoat; S.firstBoat = true;
-  const bev = log(S, 'boat', `${firstEver ? 'Первая лодка пристаёт к острову' : 'К берегу пристаёт лодка'}: ${band.length} ${pl(band.length, 'человек', 'человека', 'человек')}, ${o.name} с родины ${home.name} ${homeShore(home).loc}`, b.x, b.y, g ? g.hue : 200, { first: firstEver, why: sent([o.story, first ? 'остров пуст: ни домов, ни троп' : `на острове уже ${popOf(S) - band.length} ${pl(popOf(S) - band.length, 'человек', 'человека', 'человек')}`, 'в лодке одна семья или род: родители, дети, братья и сёстры', 'с собой немного зерна на первое время, а дальше — как сложится', !first ? 'новички будут искать свободную землю у воды или проситься к соседям' : '']), who: band.map(a => a.id), gs: g ? [g.id] : [] });
+  const bev = log(S, 'boat', `${firstEver ? 'Первая лодка пристаёт к острову' : 'К берегу пристаёт лодка'}: ${band.length} ${pl(band.length, 'человек', 'человека', 'человек')}, ${o.name} с родины ${home.name} ${homeShore(home).loc}`, b.x, b.y, g ? g.hue : 200, { first: firstEver, why: sent([o.story, first ? null : circleWhy(S, home), first ? 'остров пуст: ни домов, ни троп' : `на острове уже ${popOf(S) - band.length} ${pl(popOf(S) - band.length, 'человек', 'человека', 'человек')}`, 'в лодке одна семья или род: родители, дети, братья и сёстры', 'с собой немного зерна на первое время, а дальше — как сложится', !first ? 'новички будут искать свободную землю у воды или проситься к соседям' : '']), who: band.map(a => a.id), gs: g ? [g.id] : [] });
   settleBoat(S, g, band, home, bev);
   makeCamp(S, g, b.x - ux * 10, b.y - uy * 10);
 }
@@ -1558,7 +1561,7 @@ function seaRegen(S) { for (const sec of S.seaFish || []) sec.amt = Math.min(sec
 function seaMonth(S) {
   seaRegen(S);
   while (S.waves && S.waves.length && S.waves[0] <= S.tick) { S.waves.shift(); landBoat(S, 6 + Math.floor(rnd(S) * 5), false); }
-  if (S.tick % 360 === 180 && S.tick > 360 * 35 && popOf(S) < 420 && rnd(S) < 0.1) landBoat(S, 4 + Math.floor(rnd(S) * 4), false);
+  if (S.tick % 360 === 180 && S.tick > 360 * 35 && popOf(S) < 420 && rnd(S) < 0.1 * circleBoats(S)) landBoat(S, 4 + Math.floor(rnd(S) * 4), false);
   // emigration: crowded, hungry or thirsty coastal villages send families away by boat
   if (S.tick % 360 !== 240) return;
   for (const g of S.groups.slice()) {
@@ -1699,7 +1702,7 @@ function settleBoat(S, g, band, home, ev) {
 function laterHomeland(S) {
   const hs = S.homelands || [];
   if (hs.length && rnd(S) < 0.4) return hs[Math.floor(rnd(S) * hs.length)];
-  return makeHomeland(S, rnd(S) < 0.5 ? 'refugees' : rnd(S) < 0.5 ? 'traders' : ORIGIN_KEYS[Math.floor(rnd(S) * ORIGIN_KEYS.length)]);
+  return makeHomeland(S, circleOrigin(S)); // ЛМ5: the shore in trouble sends its people
 }
 
 /* ---------- the camp, the scouts and the choice of a place (С3) ---------- */
@@ -1865,6 +1868,7 @@ function newWorld(seed, params, setup) {
   }
   const water = S.river ? 'есть река и родники' : 'пресная вода из родников';
   log(S, 'genesis', `${ISLANDS[S.islandType]}. Дикие угодья: ${S.nodes.filter(n => n.kind !== 'fish').length}, рыбные места: ${S.nodes.filter(n => n.kind === 'fish').length}. На острове ${water}.`);
+  oldTraces(S); // ЛМ4: the Shadow of the Former
   // the first boats land on the island; more arrive over the first decades
   S.boats = []; S.waves = [];
   // С2: the first boats, each with its homeland and its story (setup chooses them, or chance does)
@@ -10939,7 +10943,7 @@ function overseasYear(S) {
   const shore = S.groups.filter(g => g.home && !g.dead && g.landing && g.members.length >= 8 && ironToolsOf(g) < g.members.length * 0.4 && g.treasury > g.members.length * 6 + 25);
   for (const g of shore) {
     if (rnd(S) > 0.2) continue;
-    const price = BASE.ironTools * 2, q = Math.min(4, Math.floor((g.treasury - g.members.length * 6) / price));
+    const price = BASE.ironTools * 2 * circleIronPrice(S), q = Math.min(4, Math.floor((g.treasury - g.members.length * 6) / price));
     if (q < 1) continue;
     g.treasury -= q * price; g.ironTools = ironToolsOf(g) + q; g.tools = (g.tools || 0) + q;
     I.overseas++; I.overseasTools += q;
@@ -11137,6 +11141,300 @@ function epitaph(S, who) {
     refs.push({ what: 'связи', friends, enemies });
   }
   return { text, refs };
+}
+
+// ЛМ4: the Shadow of the Former (WORLD_LORE §3). In year 0 the island is empty but not blank: a weathered ring of stones
+// above a bay, an old ford, a mossy mound or two — left by ordinary people who lived here centuries before. Nobody knows
+// where they went. Each village that settles within sight of a trace tells its own answer, from what it carries: those who
+// fled a war say the Former killed each other in a blood feud; a zealous faith says they broke their oath to the land and
+// the water; fishers and traders say they sailed away when the forest ran out; the others that a plague mowed them down in
+// three long winters. A village that tells of a broken oath holds the stones and the mound in awe: where its faith keeps the
+// ancestors, the mountain or rare strong rites, the place becomes holy to it and pilgrims walk there (В2). A mound that is
+// ploughed over is defiled: the devout of the village blame their leader, and those who hold it holy remember the outrage.
+// Placement uses hashes of the seed, not the world's random stream, so the landing is the same as without the Former.
+const OLD_TALE = {
+  plague: 'их выкосил мор в три долгие зимы',
+  feud: 'они перебили друг друга в кровной вражде родов',
+  sea: 'они ушли назад за море, когда иссяк лес',
+  oath: 'они нарушили клятву земле и воде'
+};
+const OLD_NAME = { ring: 'Камни Прежних', ford: 'Старый брод', mound: 'Курган Прежних', mound2: 'Мшистый курган' };
+const OLD_REACH = 300;
+function loreStats(S) { return S.stats.lore || (S.stats.lore = { traces: 0, tales: 0, plague: 0, feud: 0, sea: 0, oath: 0, holy: 0, defiled: 0, ships: 0 }); }
+const oldPlaces = S => (S.places || []).filter(p => p.old);
+function nearTer(S, c, set, r) {
+  const i = c % N, j = (c / N) | 0;
+  for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < N && jj < N && set.includes(S.ter[jj * N + ii])) return true; }
+  return false;
+}
+function oldTraces(S) {
+  const h = k => hash01((S.seed | 0) * 31 + k * 977), cells = [];
+  for (let c = 0; c < N * N; c++) cells.push(c);
+  const pick = (list, k) => list.length ? list[Math.floor(h(k) * list.length) % list.length] : null;
+  const ring = pick(cells.filter(c => S.ter[c] === 'h' && nearTer(S, c, ['s'], 4)), 1) ?? pick(cells.filter(c => S.ter[c] === 'h'), 2) ?? pick(cells.filter(c => 'gr'.includes(S.ter[c]) && nearTer(S, c, ['s'], 2)), 3);
+  const fords = Object.keys(S.ford || {}).map(Number).sort((a, b) => a - b), ford = fords.length ? fords[Math.floor(fords.length / 2)] : null;
+  const inland = cells.filter(c => 'gr'.includes(S.ter[c]) && !nearTer(S, c, ['s', 'w'], 3));
+  const mound = pick(inland, 4), mound2 = h(5) < 0.5 ? pick(inland.filter(c => mound === null || Math.hypot((c % N) - (mound % N), ((c / N) | 0) - ((mound / N) | 0)) > 12), 6) : null;
+  const set = [['ring', ring], ['ford', ford], ['mound', mound], ['mound2', mound2]].filter(([, c]) => c !== null && c !== undefined);
+  if (!set.length) return;
+  const what = set.map(([k]) => ({ ring: 'выветренный каменный круг над бухтой', ford: 'старый брод', mound: 'безымянный мшистый курган', mound2: 'ещё один курган' })[k]);
+  const ev = cite(S, log(S, 'genesis', `На пустом острове молча стоят следы Прежних: ${what.join(', ')}. Кто здесь жил и куда ушёл, не знает никто.`, ((set[0][1] % N) + 0.5) * CS, (((set[0][1] / N) | 0) + 0.5) * CS, 40).id);
+  for (const [k, c] of set) {
+    namePlace(S, { name: OLD_NAME[k], kind: k === 'ford' ? 'ford' : k === 'ring' ? 'hill' : 'field', old: k === 'mound2' ? 'mound' : k, c, x: ((c % N) + 0.5) * CS, y: (((c / N) | 0) + 0.5) * CS, ev });
+    loreStats(S).traces++;
+  }
+}
+// which answer a village tells, from what it carries
+function oldTaleOf(S, g) {
+  const f = faithOf(S, g.faith), h = k => hash01(g.id * 17 + (S.seed | 0) * 3 + k * 101) * 1.6;
+  const score = {
+    oath: (f && (f.zeal === 'zealous' || f.zeal === 'fanatic') ? 1.2 : 0) + h(1),
+    feud: (g.origin === 'refugees' ? 0.8 : 0) + ((g.mem || []).some(m => m.kind === 'blood' && m.w > 0.8) ? 0.8 : 0) + h(2),
+    sea: (g.origin === 'fishers' || g.origin === 'traders' ? 1.2 : 0) + h(3),
+    plague: ((g.mem || []).some(m => m.sub === 'plague' || m.kind === 'plague') ? 1.2 : 0) + h(4) + 0.2
+  };
+  return Object.keys(score).sort((x, y) => score[y] - score[x])[0];
+}
+const awes = f => f && (f.base === 'культ Предков' || f.base === 'культ Горы' || f.mode === 'rites');
+function oldYear(S) {
+  const ps = oldPlaces(S); if (!ps.length) return;
+  const L = loreStats(S);
+  for (const g of S.groups) {
+    if (g.dead || !g.home) continue;
+    for (const p of ps) {
+      if (Math.hypot(p.x - g.home.x, p.y - g.home.y) > OLD_REACH) continue;
+      const tales = g.oldTales || (g.oldTales = {});
+      if (tales[p.id]) continue;
+      const v = oldTaleOf(S, g), first = !Object.keys(tales).length;
+      tales[p.id] = { v, t: S.tick };
+      L.tales++; L[v]++;
+      let ev = null;
+      if (first) ev = log(S, 'myth', `В «${g.name}» рассказывают о Прежних: ${OLD_TALE[v]}. Вон ${p.name} — память о них`, p.x, p.y, g.hue, { gs: [g.id], why: sent([`деревня стоит в виду места ${p.name}`, { feud: 'сами бежали от войны и помнят кровь', oath: 'их вера строга к клятвам', sea: 'сами пришли с моря', plague: 'так говорят старики у костра' }[v]]) });
+      if (ev) tales[p.id].ev = cite(S, ev.id);
+    }
+  }
+  // a generation of telling of a broken oath: the stones or a mound become holy, one place of the Former for each faith
+  for (const g of S.groups) {
+    if (g.dead || !g.home || !g.oldTales) continue;
+    const f = faithOf(S, g.faith); if (!awes(f) || ps.some(q => q.sacred === g.faith && q.old)) continue;
+    for (const p of ps) {
+      const tl = g.oldTales[p.id];
+      if (!tl || tl.v !== 'oath' || S.tick - tl.t < 360 * 15 || p.old === 'ford' || p.sacred || p.defiled) continue;
+      p.sacred = g.faith; p.hero = 'Прежних'; p.cultSince = S.tick; L.holy++;
+      const hev = log(S, 'faith', `«${g.name}» почитает ${p.name}: здесь лежат Прежние, что нарушили клятву, и их надо задабривать`, p.x, p.y, f.hue, { gs: [g.id], causes: tl.ev ? [tl.ev] : undefined, why: sent(['о Прежних здесь рассказывают уже поколение', `${f.name} чтит ${f.base === 'культ Горы' ? 'гору' : f.base === 'культ Предков' ? 'предков' : 'редкие сильные обряды'}`]) });
+      p.cultEv = hev.id;
+      break;
+    }
+  }
+  // a mound under the plough
+  for (const p of ps) {
+    if (p.old !== 'mound' || p.defiled) continue;
+    const g = S.groups.find(o => !o.dead && o.home && o.fields.some(f => f.c === p.c)); if (!g) continue;
+    p.defiled = S.tick; L.defiled++;
+    const Ld = S._a.get(g.leader), tale = g.oldTales && g.oldTales[p.id];
+    const dev = log(S, 'faith', `«${g.name}» распахивает ${p.name}${tale && tale.v === 'oath' ? ' — старики говорят, быть беде' : ''}`, p.x, p.y, g.hue, { gs: [g.id], why: sent([`земли у деревни мало хорошей`, Ld ? `${Ld.name} ${fem(Ld, 'велел', 'велела')} пахать` : null].filter(Boolean)) });
+    if (Ld) for (const id of g.members) { const a = S._a.get(id); if (a && a !== Ld && (a.piety || 0) > 0.6 && awes(faithOf(S, a.faith))) bump(a, Ld, -0.15); }
+    if (p.sacred) for (const o of S.groups) if (!o.dead && o.home && o.faith === p.sacred) remember(S, o, { ev: dev.id, kind: 'blood', tone: 'loss', w: o === g ? 0.6 : 0.9, what: `осквернение кургана Прежних`, other: o === g ? undefined : g.id, place: p.id });
+  }
+}
+function oldView(S) {
+  return oldPlaces(S).map(p => ({ id: p.id, name: p.name, old: p.old, x: p.x, y: p.y, sacred: p.sacred ? ((S.faiths || {})[p.sacred] || {}).name || null : null, defiled: p.defiled ? Math.floor(p.defiled / 360) : null,
+    tales: S.groups.filter(g => g.oldTales && g.oldTales[p.id]).map(g => ({ g: g.id, village: g.name, tale: OLD_TALE[g.oldTales[p.id].v], since: Math.floor(g.oldTales[p.id].t / 360) })) }));
+}
+
+// ЛМ5: the Big World over the sea (WORLD_LORE §2, §6). The three shores of the Old Circle live slowly and out of sight:
+// strife, peace, hungry years, a long summer. In year 0 all three are in the Troubles (the Smuta): war on the Iron Creeks,
+// the priests' schism on the Royal Shore, hungry years in the Salt Marches. Each year a shore may change its state, a
+// troubled one more readily settling down. What happens there decides who comes in a later boat and how many: a war
+// sends refugees, a schism exiles, hungry years colonists, a long summer traders. The Iron Creeks decide what overseas
+// iron costs. Ships bring the news; a ship that lands at a village is how the island (and the hero) learns of the world.
+const CIRCLE = {
+  stolny: { calm: 'на Стольном Берегу новый князь мирит жрецов, подати стали легче', schism: 'на Стольном Берегу снова спор жрецов, корабли уходят полные беглецов', hunger: 'на Стольном Берегу тиуны выгребают амбары, люди продают семенное зерно' },
+  zavodi: { calm: 'на Железных Заводях дружины разошлись по домам, железо подешевело', war: 'на Железных Заводях западные князья опять жгут посады', hunger: 'с Железных Заводей дошёл слух о большом пожаре на верфях: железо и смола там нынче в цене' },
+  solyanye: { calm: 'в Соляных Пределах торг идёт ровно, соль в обычной цене', boom: 'в проливе нынче чистая вода — лето обещало быть долгим', hunger: 'в Соляных Пределах падёж скота, артели сидят без рыбы' }
+};
+const CIRCLE_WORD = { calm: 'мир', schism: 'раскол жрецов', war: 'междоусобица', hunger: 'голодные годы', boom: 'долгое лето' };
+const CIRCLE0 = { stolny: 'schism', zavodi: 'war', solyanye: 'hunger' };
+// the Old Circle draws its chances from hashes of the seed and the day, not from the world's random stream: the island's
+// own history is moved only by what the shores actually do to it
+const crnd = (S, k) => hash01((S.seed | 0) * 7919 + S.tick * 131 + k * 977);
+function circleOf(S) { if (!S.circle) { S.circle = {}; for (const k in CIRCLE0) S.circle[k] = { s: CIRCLE0[k], t: 0 }; } return S.circle; }
+const turmoil = (S, k) => circleOf(S)[k].s !== 'calm';
+function circleYear(S) {
+  const C = circleOf(S);
+  for (const k in CIRCLE) {
+    const c = C[k], p = c.s === 'calm' ? 0.08 : 0.14, i = Object.keys(CIRCLE).indexOf(k) * 3;
+    if (crnd(S, i + 1) >= p) continue;
+    const opts = Object.keys(CIRCLE[k]).filter(s => s !== c.s);
+    const s = c.s !== 'calm' && crnd(S, i + 2) < 0.7 ? 'calm' : opts[Math.floor(crnd(S, i + 3) * opts.length)];
+    C[k] = { s, t: S.tick };
+  }
+}
+// who comes in a later boat: the shores in trouble send their people
+function circleOrigin(S) {
+  if (rnd(S) >= 0.5 && rnd(S) >= 0.5) rnd(S); // the draws the old choice made, so the world's random stream stays in step
+  const C = circleOf(S), w = {
+    refugees: C.zavodi.s === 'war' ? 3 : 0.4, exiles: C.stolny.s === 'schism' ? 1.6 : 0.15,
+    colonists: C.stolny.s === 'hunger' ? 2 : C.solyanye.s === 'hunger' ? 1 : 0.4, traders: C.solyanye.s === 'boom' ? 2 : 0.6, fishers: 0.4
+  };
+  let r = crnd(S, 20 + (S.homelands || []).length) * Object.values(w).reduce((a, b) => a + b, 0);
+  for (const k in w) { r -= w[k]; if (r <= 0) return k; }
+  return 'traders';
+}
+// how many boats: an island far into its history still gets them when the Old Circle is in trouble
+function circleBoats(S) { let n = 0; for (const k in CIRCLE) if (turmoil(S, k)) n++; return [0.5, 1, 1.6, 2.2][n]; }
+// overseas iron is dearer when the Iron Creeks burn or starve
+function circleIronPrice(S) { const s = circleOf(S).zavodi.s; return s === 'war' ? 1.4 : s === 'hunger' ? 1.2 : 1; }
+// why the boat came: the news of its shore
+const CIRCLE_WHY = { stolny: { schism: 'дома снова гонят несогласных с жрецами', hunger: 'дома тиуны выгребли амбары до дна' }, zavodi: { war: 'дома князья опять жгут посады', hunger: 'дома голод и пожары на верфях' }, solyanye: { boom: 'в проливе чистая вода, плыть легко', hunger: 'дома падёж скота и пустые сети' } };
+function circleWhy(S, home) { const o = ORIGINS[home.origin], c = circleOf(S)[o.shore]; return (c && CIRCLE_WHY[o.shore][c.s]) || null; }
+// a ship with news: now and then a ship from the Salt Marches (more often in a long summer) puts in at a village on the
+// shore; it trades a little salt and cloth for food and leaves the news of one shore in the chronicle
+function newsShipYear(S) {
+  const C = circleOf(S), L = loreStats(S);
+  const p = C.solyanye.s === 'boom' ? 0.25 : C.solyanye.s === 'hunger' ? 0.06 : 0.12;
+  // the island is unknown at first: ships put in once it has yards worth trading with (the Age of Yards, ЛМ2)
+  if (!S.ages || S.ages.length < 2 || crnd(S, 30) >= p) return;
+  const shore = S.groups.filter(g => g.home && !g.dead && g.landing && g.members.length >= 6);
+  if (!shore.length) return;
+  const g = shore[Math.floor(crnd(S, 31) * shore.length)], ks = Object.keys(CIRCLE), k = ks[Math.floor(crnd(S, 32) * ks.length)];
+  let news = `Кормчий передал: ${CIRCLE[k][C[k].s]}.`;
+  if (crnd(S, 33) < 0.25) news = 'Кормчий удивился нашим срубам у реки: на Старом Берегу всё ещё верят, что здесь лишь туман да камни Прежних.';
+  // a little trade: salt and cloth for food, if the village can spare it
+  let trade = '';
+  if (g.treasury > g.members.length * 8 + 20) { g.treasury -= 6; g.cloth = (g.cloth || 0) + 1; g.salt = (g.salt || 0) + 2; trade = ' Взяли две меры соли и кусок сукна за шесть мер еды.'; }
+  L.ships++;
+  log(S, 'trade', `К берегу «${g.name}» пристаёт заморский корабль. ${news}${trade}`, g.landing.x, g.landing.y, g.hue, { gs: [g.id], why: sent([`корабль из Соляных Пределов`, C.solyanye.s === 'boom' ? 'в проливе чистая вода, суда ходят часто' : 'суда к Мглистым Островам ходят редко']) });
+}
+function circleView(S) {
+  const C = circleOf(S);
+  return Object.keys(CIRCLE).map(k => ({ key: k, name: SHORES[k].name, state: C[k].s, word: CIRCLE_WORD[C[k].s], since: Math.floor(C[k].t / 360), news: CIRCLE[k][C[k].s] }));
+}
+
+// ЛМ6: omens (WORLD_LORE §3, docs/FAITH.md). The world has no wonders, but people see signs: a dry year, a plague, a tailed
+// star over the sea. Each faith reads the sign by its character. A zealous or fanatic faith calls it a punishment: its
+// people grow more devout, and where unbelievers live among them the believers turn from them. A warm faith gives no
+// answer: in a village the sign struck, people of little devotion turn to the most zealous faith nearby, the one that
+// "foretold" it. And where a mound of the Former was ploughed up within twenty years, the villages that hold the oath tale
+// or the mound holy lay the disaster at the ploughmen's door. A comet harms nobody; it only stirs the faithful.
+// Signs are read once a year from the chronicle (droughts and plagues are logged where they begin), so the files of water
+// and plague are not touched. S.omens: [{ k, t, ev }].
+const OMEN_WORD = { drought: 'засухи', plague: 'мора', comet: 'хвостатой звезды' };
+function omenStats(S) { return S.stats.omens || (S.stats.omens = { drought: 0, plague: 0, comet: 0, devout: 0, blamed: 0, converted: 0, mound: 0 }); }
+const gByName = (S, text) => { const m = /«([^»]+)»/.exec(text || ''); return m ? S.groups.find(g => g.name === m[1] && !g.dead) : null; };
+function omenYear(S) {
+  const seen = S.omenSeen || 0, fresh = [];
+  for (const e of S.events) if (e.id > seen && ((e.type === 'drought') || (e.type === 'plague' && /^Мор в «/.test(e.text)))) fresh.push([e.type, e, e.type === 'plague' ? gByName(S, e.text) : null]);
+  S.omenSeen = S.evId || 0;
+  if (S.tick > 360 * 3 && crnd(S, 40) < 0.02) {
+    const ev = log(S, 'omen', 'В небе встаёт хвостатая звезда: сорок ночей она висит над морем', undefined, undefined, 50, { why: sent(['так бывает раз в жизни', 'жрецы и старики толкуют её каждый по-своему']) });
+    S.omenSeen = ev.id; fresh.push(['comet', ev, null]);
+  }
+  for (const [k, ev, g0] of fresh.sort((a, b) => a[1].id - b[1].id)) omen(S, k, ev, g0);
+}
+function omen(S, k, ev, g0) {
+  const O = omenStats(S); O[k]++;
+  (S.omens || (S.omens = [])).push({ k, t: S.tick, ev: cite(S, ev.id) }); if (S.omens.length > 30) S.omens.shift();
+  const live = S.groups.filter(g => g.home && !g.dead), blame = [];
+  for (const g of live) {
+    const f = faithOf(S, g.faith), hit = k === 'drought' || (k === 'plague' && g0 && (g === g0 || Math.hypot(g.home.x - g0.home.x, g.home.y - g0.home.y) < 250));
+    if (!f || (k !== 'comet' && !hit)) continue;
+    const mem = g.members.map(id => S._a.get(id)).filter(a => a && a.age >= 16);
+    if (f.zeal === 'zealous' || f.zeal === 'fanatic') {
+      // a punishment: the faithful grow more devout, and turn from the unbelievers among them
+      const up = f.zeal === 'fanatic' ? 0.07 : 0.04;
+      for (const a of mem) if (a.faith === g.faith) a.piety = Math.min(1, (a.piety || 0.5) + up);
+      O.devout++;
+      const un = mem.filter(a => a.faith && a.faith !== g.faith);
+      if (un.length && k !== 'comet') {
+        for (const a of mem) if (a.faith === g.faith && (a.piety || 0) > 0.5) for (const b of un) bump(a, b, -0.08);
+        O.blamed++; blame.push([g, f, un.length]);
+      }
+    } else if (hit) {
+      // a warm faith has no answer: the lukewarm turn to the most zealous faith nearby, the one that foretold it
+      const near = live.filter(o => o !== g && o.faith && o.faith !== g.faith && Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y) < 300)
+        .map(o => faithOf(S, o.faith)).filter(x => x && (x.zeal === 'zealous' || x.zeal === 'fanatic'))
+        .sort((x, y) => (y.zeal === 'fanatic') - (x.zeal === 'fanatic'))[0];
+      if (!near) continue;
+      const fid = Object.keys(S.faiths).find(id => S.faiths[id] === near);
+      const go = mem.filter(a => a.faith === g.faith && (a.piety || 0) < 0.45 && a.id !== g.leader && hash01(a.id * 37 + S.tick) < 0.2);
+      if (!go.length) continue;
+      const cev = log(S, 'faith', `После ${OMEN_WORD[k]} ${go.length} ${pl(go.length, 'человек', 'человека', 'человек')} из «${g.name}» ${go.length > 1 ? 'обращаются' : 'обращается'} к ${faithCase(near, 'dat')}: там беду предрекали`, g.home.x, g.home.y, near.hue, { gs: [g.id], causes: [ev.id], who: go.map(a => a.id).slice(0, 6), why: sent([`${f.name} ${FAITH_CHAR.zeal.words[f.zeal || 'warm']}, ответа у неё нет`, `рядом ${FAITH_CHAR.zeal.words[near.zeal]} вера`]) });
+      for (const a of go) joinFaith(S, a, fid, 'omen', cev.id);
+      O.converted += go.length;
+    }
+  }
+  // the chronicle tells of the village that turned from the most unbelievers (the others felt it too, quietly)
+  const top = blame.sort((a, b) => b[2] - a[2])[0];
+  if (top) { const [g, f, n] = top; log(S, 'faith', `«${g.name}» видит в беде кару: ${f.name} ${f.zeal === 'fanatic' ? 'требует' : 'велит'} сторониться иноверцев — их в деревне ${n}${blame.length > 1 ? `; так толкуют и ещё в ${blame.length - 1} ${pl(blame.length - 1, 'деревне', 'деревнях', 'деревнях')}` : ''}`, g.home.x, g.home.y, f.hue, { gs: blame.map(b => b[0].id), causes: [ev.id], why: sent([`вера ${FAITH_CHAR.zeal.words[f.zeal]}`, `знак ${OMEN_WORD[k]} толкуют как гнев за чужих богов`]) }); }
+  // a mound of the Former ploughed up within twenty years: the disaster is laid at the ploughmen's door
+  if (k === 'comet') return;
+  for (const p of oldPlaces(S)) {
+    if (!p.defiled || S.tick - p.defiled > 360 * 20) continue;
+    const plower = S.groups.find(o => !o.dead && o.home && o.fields.some(fl => fl.c === p.c)); if (!plower) continue;
+    for (const g of live) {
+      if (g === plower) continue;
+      const tl = g.oldTales && g.oldTales[p.id];
+      if (!(tl && tl.v === 'oath') && p.sacred !== g.faith) continue;
+      const hk = key(g.id, plower.id); S.hostility[hk] = Math.min(1, (S.hostility[hk] || 0) + 0.15);
+      O.mound++;
+      log(S, 'faith', `«${g.name}» винит «${plower.name}»: распахали ${p.name} — вот и пришла беда`, p.x, p.y, g.hue, { gs: [g.id, plower.id], causes: [ev.id], why: sent([`курган распахали в ${Math.floor(p.defiled / 360)}-м году`, tl && tl.v === 'oath' ? 'здесь верят, что Прежние нарушили клятву земле и были наказаны' : 'курган свят для их веры']) });
+    }
+  }
+}
+function omenView(S) { return (S.omens || []).map(o => ({ k: o.k, word: OMEN_WORD[o.k], year: Math.floor(o.t / 360), ev: o.ev })); }
+
+// ЛМ7: sayings from experience (WORLD_LORE §6). A village coins a saying when its experience teaches it something: the
+// hungry winter, the grain a neighbour sent, the boats that did not come back, the battles lost, a deal broken on its
+// ground, a neighbouring village gone to ruin, a plague pit. The saying stays with the village and its daughters carry
+// it away. Each saying points to the memory or event that taught it. For now sayings are words only: the head of a
+// village speaks them when he answers a deal (after the deals task), and nothing in the world yet reads them.
+const SAYINGS = {
+  granary: { text: 'За проливом обещали много, а зиму держит амбар.', why: 'голодная зима' },
+  aid: { text: 'Чужой берег — чужая правда; сначала глянь, чем человек платил в голодный год.', why: 'зерно от соседей в голод' },
+  bound: { text: 'Сегодня уступишь межу — завтра уступишь двор.', why: 'проигранные сечи' },
+  word: { text: 'Слово старше серебра, да уговор крепче на миру.', why: 'сорванный уговор' },
+  stones: { text: 'Прежние тоже думали, что их камни простоят вечно.', why: 'соседняя деревня ушла в запустение' },
+  sea: { text: 'Море кормит рыбака, да море его и хоронит.', why: 'лодки, что не вернулись' },
+  pit: { text: 'Мор в ворота не стучит.', why: 'моровая яма' }
+};
+function sayingYear(S) {
+  for (const g of S.groups) {
+    if (g.dead || !g.home) continue;
+    const has = new Set((g.sayings || []).map(x => x.k)), mem = g.mem || [];
+    const cand = [];
+    const fam = mem.find(m => m.sub === 'famine'); if (fam) cand.push(['granary', fam.ev]);
+    const aid = mem.find(m => m.kind === 'good'); if (aid) cand.push(['aid', aid.ev]);
+    const lost = mem.filter(m => m.kind === 'blood' && m.tone === 'loss'); if (lost.length >= 2) cand.push(['bound', lost[1].ev]);
+    const sea = mem.filter(m => m.sub === 'sea'); if (sea.length >= 2) cand.push(['sea', sea[1].ev]);
+    const pit = mem.find(m => m.mon === 'massgrave' && m.kind === 'woe'); if (pit) cand.push(['pit', pit.ev]);
+    const br = (S.deals || []).find(d => d.to === g.id && d.state === 'broken' && d.endEv); if (br) cand.push(['word', br.endEv]);
+    const ru = (S.ruins || []).find(r => r.t > (g.founded || 0) && Math.hypot(r.x - g.home.x, r.y - g.home.y) < 300); if (ru) cand.push(['stones', null, ru.name]);
+    for (const [k, ev, ruin] of cand) {
+      if (has.has(k)) continue;
+      (g.sayings || (g.sayings = [])).push({ k, t: S.tick, ev: ev || null, g: g.id });
+      loreStats(S).sayings = (loreStats(S).sayings || 0) + 1;
+      const sev = log(S, 'myth', `В «${g.name}» теперь говорят: «${SAYINGS[k].text}»`, g.home.x, g.home.y, g.hue, { gs: [g.id], causes: ev ? [ev] : undefined, why: sent([ruin ? `деревня «${ruin}» опустела по соседству` : `деревня помнит: ${SAYINGS[k].why}`]) });
+      g.sayings[g.sayings.length - 1].sev = cite(S, sev.id); if (ev) cite(S, ev);
+      break; // one new saying a year: a village does not grow wise all at once
+    }
+  }
+}
+// a daughter village carries its mother's sayings away
+function inheritSayings(S, mother, child) {
+  if (!mother || !child || !mother.sayings) return;
+  const own = new Set((child.sayings || []).map(x => x.k));
+  for (const x of mother.sayings) if (!own.has(x.k)) (child.sayings || (child.sayings = [])).push({ k: x.k, t: S.tick, ev: x.ev, g: mother.id, from: mother.name });
+}
+// the saying a head speaks about a deal: the one that fits the answer, if the village has it
+function sayingFor(g, kind) {
+  const ks = new Set((g && g.sayings || []).map(x => x.k));
+  const order = { refuse: ['word', 'granary', 'bound', 'aid'], accept: ['word', 'aid', 'granary'] }[kind] || [];
+  const k = order.find(x => ks.has(x)); return k ? SAYINGS[k].text : null;
+}
+function sayingsView(S, gid) {
+  const g = S._g.get(gid); if (!g) return [];
+  return (g.sayings || []).map(x => ({ k: x.k, text: SAYINGS[x.k].text, why: SAYINGS[x.k].why, year: Math.floor(x.t / 360), from: x.from || null, ev: x.ev, sev: x.sev || null }));
 }
 /* ---------- Б5: places of meeting — the bath, the assembly ground, the fair, the games, the winter evenings ---------- */
 // The bathhouse (the Slavic «баня», the Norse sauna) keeps the body clean and was part of rites before a wedding and
@@ -11414,7 +11712,7 @@ function memFamine(S, g, hungry, n, ev) { remember(S, g, { ev: ev.id, kind: 'woe
 function memFounding(S, g, L, ev, how) {
   if (!g || !L) return;
   // К2: a daughter village carries its mother's legends
-  if (how === 'colony' || how === 'schism') { const mother = ev.gs && S._g.get(ev.gs.find(id => id !== g.id)); inheritMyths(S, mother, g); inheritCulture(S, mother, g, how, ev); }
+  if (how === 'colony' || how === 'schism') { const mother = ev.gs && S._g.get(ev.gs.find(id => id !== g.id)); inheritMyths(S, mother, g); inheritSayings(S, mother, g); inheritCulture(S, mother, g, how, ev); }
   const at = g.home || { x: g.cx, y: g.cy };
   const place = g.home ? namePlace(S, { name: `Камень ${nameCase(L, 'genitive')}`, kind: 'origin', x: at.x - 14, y: at.y + 10, ev: ev.id, g: g.id, mon: 'stone' }) : null;
   remember(S, g, { ev: ev.id, kind: 'origin', tone: 'pride', w: 1, what: `основание деревни ${L.name}`, place: place && place.id, mon: place && 'stone', hero: L.id, lin: L.lin, how: how || (S.tick < 360 * 8 ? 'landing' : 'found'), from: ev.gs && ev.gs.length > 1 ? (S._g.get(ev.gs.find(id => id !== g.id)) || {}).name : undefined });
@@ -12139,7 +12437,7 @@ function placeAcc(name) {
 }
 function wayName(S, w) {
   const A = S._g.get(w.a), B = w.kind === 'pilgrim' ? null : S._g.get(w.b), P = w.kind === 'pilgrim' ? (S.places || []).find(p => p.id === w.b) : null;
-  const ends = w.kind === 'pilgrim' ? `из «${w.aName}» к ${P ? P.name : 'святому месту'}` : `«${w.aName}» — «${w.bName}»`;
+  const ends = w.kind === 'pilgrim' ? `из «${w.aName}» к ${P ? `месту «${P.name}»` : 'святому месту'}` : `«${w.aName}» — «${w.bName}»`;
   if (w.robbers >= 3) return `Разбойничья тропа (${ends})`;
   if (w.paved) return `Господская дорога ${ends}`;
   if (w.ware) return `${w.ware === 'salt' ? 'Соляной' : 'Железный'} путь ${ends}`; // Б4б
@@ -14744,6 +15042,11 @@ function regime(S, g) {
 function yearly(S) {
   archiveGC(S);
   ageYear(S);
+  oldYear(S);
+  circleYear(S);
+  newsShipYear(S);
+  omenYear(S);
+  sayingYear(S);
   customsYear(S);
   droughtYear(S);
   for (const g of S.groups) { g.cross12 = g.cross || 0; g.cross = 0; }
@@ -14885,7 +15188,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, SHORES, landingView, AGES, ageView, epitaph, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, setHero, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, setHero, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

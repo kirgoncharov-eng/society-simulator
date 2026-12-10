@@ -135,7 +135,7 @@ function overseasYear(S) {
   const shore = S.groups.filter(g => g.home && !g.dead && g.landing && g.members.length >= 8 && ironToolsOf(g) < g.members.length * 0.4 && g.treasury > g.members.length * 6 + 25);
   for (const g of shore) {
     if (rnd(S) > 0.2) continue;
-    const price = BASE.ironTools * 2, q = Math.min(4, Math.floor((g.treasury - g.members.length * 6) / price));
+    const price = BASE.ironTools * 2 * circleIronPrice(S), q = Math.min(4, Math.floor((g.treasury - g.members.length * 6) / price));
     if (q < 1) continue;
     g.treasury -= q * price; g.ironTools = ironToolsOf(g) + q; g.tools = (g.tools || 0) + q;
     I.overseas++; I.overseasTools += q;

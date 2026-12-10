@@ -2,7 +2,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm75', date: '2026-12-09', note: 'частокол — замкнутое кольцо с воротами' };
+const MODEL = { v: 'm77', date: '2026-12-10', note: 'Большой Мир за морем и знамения: берега Старого Круга решают, кто приплывает; беды толкуют веры' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -120,6 +120,9 @@ function archiveGC(S) {
   }
   for (const e of S.events) for (const c of e.causes || []) keep.add(c);
   for (const p of S.places || []) if (p.ev) keep.add(p.ev);
+  // ЛМ4–ЛМ7: the tales of the Former, the signs and the sayings keep what taught them
+  for (const g of S.groups) { for (const k in g.oldTales || {}) if (g.oldTales[k].ev) keep.add(g.oldTales[k].ev); for (const x of g.sayings || []) { if (x.ev) keep.add(x.ev); if (x.sev) keep.add(x.sev); } }
+  for (const o of S.omens || []) keep.add(o.ev);
   const stack = [...keep];
   while (stack.length) { const e = A[stack.pop()]; for (const c of (e && e.causes) || []) if (!keep.has(c)) { keep.add(c); stack.push(c); } }
   for (const id in A) if (!keep.has(+id)) delete A[id];
