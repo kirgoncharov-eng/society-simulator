@@ -142,12 +142,12 @@ const DEAL_STATE = { offer: 'ждёт ответа', open: 'в силе', paying
 function heroDeals(a) {
   const ds = SIM.dealsOf(S, a.id, true).slice(0, 8);
   if (!ds.length) return '';
-  return `<div class="rel"><b>Договоры и ряды</b><ul class="hero-deals">${ds.map(d => {
+  return `<div class="rel"><b>Мои уговоры</b><ul class="hero-deals">${ds.map(d => {
     const v = d.kind === 'mill' ? `вклад в мельницу «${esc(d.gName || (S._g.get(d.to) || {}).name || '?')}»` : `${esc(d.word || d.kind)}: ${esc(d.what || '')}`;
     const acts = d.kind !== 'mill' && d.state === 'open' && !d.breach ? `<span class="hero-acts"><button type="button" data-hero-breach="${d.id}">Нарушить</button><select data-hero-grieve="${d.id}" aria-label="Если нарушат">${[['', 'если нарушат — как все'], ['sue', 'если нарушат — в суд'], ['feud', 'если нарушат — сам'], ['bear', 'если нарушат — стерпеть']].map(([k, l]) => `<option value="${k}"${(d.griefHow || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></span>` : '';
     const why = d.state === 'refused' && d.reasons && d.reasons.length ? ` <small>${esc(d.reasons.slice(0, 2).join('; '))}</small>` : '';
     return `<li>${v} — <i>${esc(DEAL_STATE[d.state] || d.state)}</i>${d.breach ? ` <b>нарушил ${esc(d.breach.byName || '')}</b>` : ''}${why}${evLink(d.ev)}${acts}</li>`;
-  }).join('')}</ul></div>`;
+  }).join('')}</ul>${heroWrongHtml()}</div>`;
 }
 function heroOrdersHtml() {
   const list = (S.heroOrders || []).slice(-6).reverse().map(([id, label]) => [id, label, orderResult(id)]).filter(x => x[2]);
@@ -155,7 +155,7 @@ function heroOrdersHtml() {
   return `<div class="rel"><b>Мои распоряжения</b><ul>${list.map(([id, label, r]) => `<li>${esc(label)} — <i>${esc(r)}</i>${r === 'ждёт рассвета' ? ` <button type="button" data-hero-cancel="${esc(id)}">Отменить</button>` : ''}</li>`).join('')}</ul></div>`;
 }
 function heroKnows() {
-  const k = SIM.heroKnowledge(S, 12);
+  const k = SIM.heroKnowledge(S, 6);
   if (!k.length) return '<p class="note">Пока ничего не узнал.</p>';
   return `<ol class="hero-know">${k.map(e => `<li><button type="button" class="evlink" data-ev="${e.id}">${esc(e.text)}</button> <small>${esc(SIM.date(e.t, S.climate))} · ${esc(e.howWord)}</small></li>`).join('')}</ol>`;
 }
@@ -187,7 +187,7 @@ function heroFamily(a, g) {
     } else if (g) acts.push(`<button type="button" data-hero-form="guardian">Назвать опекуна</button>`);
     acts.push(a.feedKids ? `<button type="button" data-hero-cmd="feed:stop" title="Дети едят из общего амбара, как все">Кормить из общего</button>` : `<button type="button" data-hero-cmd="feed" title="Дети едят из вашего запаса прежде общего амбара">Кормить детей из своего</button>`);
   }
-  if (g && g.home && g.leader !== a.id && (a.spouse || k.small.length)) {
+  if (g && g.home && g.leader !== a.id && (a.spouse || k.small.length) && (g.thirst || g.sick || form === 'move')) { // a move is for a village in trouble; otherwise it waits under «Другие пути»
     if (form === 'move') {
       const vs = S.groups.filter(o => o.home && !o.dead && o.id !== g.id).sort((x, y) => Math.hypot(x.home.x - a.x, x.home.y - a.y) - Math.hypot(y.home.x - a.x, y.home.y - a.y)).slice(0, 5);
       lines.push(`<p class="rel"><b>Куда перебраться:</b></p><ul>${vs.map(o => { const bad = [o.thirst ? 'жажда' : '', o.sick ? 'мор' : '', o.treasury < o.members.length * 2 ? 'мало хлеба' : '', (S.hostility[SIM.key ? SIM.key(o.id, g.id) : ''] || 0) > 0.55 ? 'вражда с нами' : ''].filter(Boolean); return `<li><button type="button" class="evlink" data-hero-cmd="move:${o.id}">«${esc(o.name)}»</button>, ${o.members.length} чел.${bad.length ? ` <small>${esc(bad.join(', '))}</small>` : ''}</li>`; }).join('')}</ul>`);
@@ -242,16 +242,22 @@ function heroActions(a, g) {
   const acts = [];
   if (g && g.home) {
     const mill = SIM.millView ? SIM.millView(S, g) : null;
-    if (!(mill && mill.mill) && S.river) acts.push(`<button type="button" data-hero-form="mill">Вклад в мельницу</button>`);
-    if (!a.shel && !a.house) acts.push(`<button type="button" data-hero-pick="lodge">Проситься на постой</button>`);
-    if (g.fields.some(x => x.owner != null && x.owner !== a.id && !x.pledge && !x.share)) acts.push(`<button type="button" data-hero-pick="share">Поле исполу</button>`);
-    if (g.fields.some(x => x.owner === a.id && !x.pledge && !x.share) || a.house) acts.push(`<button type="button" data-hero-pick="pledge">Заложить за зерно</button>`);
+    if (!a.shel && !a.house && lodgeHosts(a, g).length) acts.push(`<button type="button" data-hero-pick="lodge" title="Жить в чужой избе и платить хозяину зерном, пока нет своей">Проситься на постой</button>`);
+    if (g.fields.some(x => x.owner != null && x.owner !== a.id && !x.pledge && !x.share)) acts.push(`<button type="button" data-hero-pick="share" title="Пахать чужое поле за половину урожая">Взять поле исполу</button>`);
+    if (g.fields.some(x => x.owner === a.id && !x.pledge && !x.share) || a.house) acts.push(`<button type="button" data-hero-pick="pledge" title="Занять зерна у богатого соседа под залог своего поля или двора">Занять зерна под залог</button>`);
+    if (!(mill && mill.mill) && S.river && g.fields.length && a.wealth >= 2) acts.push(`<button type="button" data-hero-form="mill" title="Вложить зерно и работу в общую мельницу; община будет платить вам зерном каждый год">Вклад в мельницу</button>`);
   }
   const own = heroOwnActs(a, g);
+  // leaving one's people, the road and the guide's stan are a different life: folded away, not the first thing a new player sees
+  const canMove = g && g.home && g.leader !== a.id && (a.spouse || heroKids(a).small.length) && !(g.thirst || g.sick);
+  const moreActs = `${canMove ? '<button type="button" data-hero-form="move" title="Уйти всей семьёй в другую деревню">Перебраться с семьёй</button>' : ''}${own.acts}`;
+  const risky = g && moreActs ? `<details class="hero-more"><summary>Другие пути — переехать, уйти из общины, стать проводником</summary><div class="fbtn">${moreActs}</div></details>` : '';
+  return `<div class="rel"><b>Что можно сделать</b>${acts.length || (!g && own.acts) ? `<div class="fbtn">${acts.join('')}${g ? '' : own.acts}</div>` : '<p class="note">Пока своим нечего предложить: живите и ждите, цель вверху подскажет следующий шаг.</p>'}${own.html}
+    ${HERO_UI.pick ? `<p class="note">Выберите человека на карте или в списке: ${HERO_UI.pickList || ''}</p>` : ''}${risky}</div>`;
+}
+function heroWrongHtml() {
   const how = S.hero.onWrong || '';
-  return `<div class="rel"><b>Что можно сделать</b><div class="fbtn">${acts.join('') || (own.acts ? '' : '<span class="note">Сейчас нечего предложить своим.</span>')}${own.acts}</div>${own.html}
-    ${HERO_UI.pick ? `<p class="note">Выберите человека на карте или в списке: ${HERO_UI.pickList || ''}</p>` : ''}
-    <label class="hero-wrong">Если меня обидят по ряду <select data-hero-wrong>${[['', 'поступлю, как принято'], ['sue', 'пойду в суд'], ['feud', 'отвечу сам'], ['bear', 'стерплю']].map(([k, l]) => `<option value="${k}"${how === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>`;
+  return `<label class="hero-wrong" title="Ряд — уговор с соседом: поле исполу, постой, заклад. Если сосед его нарушит, как вы поступите?">Если сосед нарушит уговор <select data-hero-wrong>${[['', 'поступлю, как принято'], ['sue', 'пойду в суд'], ['feud', 'отвечу сам'], ['bear', 'стерплю']].map(([k, l]) => `<option value="${k}"${how === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
 }
 // КМ3: one's own trade — the sealed spring, the guide's stan, the road, shelter and a confession
 function heroKnowsSealed(a, v) {
@@ -311,25 +317,29 @@ function heroRender(force) {
   if (!S.hero || (S.hero.dead && !heroDeathPending())) { el.innerHTML = heroStartHtml(); return; }
   if (S.hero.dead) { el.innerHTML = '<p class="note">Жизнь героя окончена. Выберите, за кого из детей продолжить.</p><div class="fbtn"><button type="button" data-hero-death>Открыть</button></div>'; return; }
   const a = heroA(), g = a.group && S._g.get(a.group);
-  const needs = heroNeeds(a, g);
+  // the path of a life is the plan; here only what it does not say (debt, a blood feud, no people, thirst)
+  const needs = heroNeeds(a, g).filter(n => !['Семья', 'Дети', 'Нет крыши', 'Хлеб'].includes(n[0]));
+  const path = typeof heroPath === 'function' ? heroPath(a, g) : [], cur = path.find(x => !x.done);
   el.innerHTML = `${heroHead(a, g)}
-    ${typeof voiceCardHtml === 'function' ? voiceCardHtml(a) : ''}
-    ${needs.length ? `<div class="rel"><b>Что нужно</b><ul>${needs.map(([t, w]) => `<li><b>${esc(t)}.</b> ${esc(w)}</li>`).join('')}</ul></div>` : ''}
+    ${path.length ? `<div class="rel hero-path"><b>Путь жизни</b><ol>${path.map(x => `<li class="${x.done ? 'done' : x === cur ? 'now' : ''}">${x.done ? '✓ ' : ''}${esc(x.title)}${x === cur ? ` <small>— ${esc(x.now)}</small>` : ''}</li>`).join('')}</ol></div>` : ''}
     ${HERO_UI.msg ? `<p class="note hero-msg">${esc(HERO_UI.msg)}</p>` : ''}
+    ${needs.length ? `<div class="rel"><b>Беды</b><ul>${needs.map(([t, w]) => `<li><b>${esc(t)}.</b> ${esc(w)}</li>`).join('')}</ul></div>` : ''}
+    ${typeof voiceCardHtml === 'function' ? voiceCardHtml(a) : ''}
     ${heroFamily(a, g)}
     ${heroActions(a, g)}
     ${heroOrdersHtml()}
     ${heroDeals(a)}
     ${heroRights(a)}
-    <div class="rel"><b>Что я знаю</b>${heroKnows()}</div>
-    <div class="fbtn"><button type="button" data-hero-follow>Показать ${sexW(a, 'его', 'её')}</button><button type="button" data-hero-intro>Кто я</button></div>`;
+    <div class="rel"><b>Последние вести</b> <small class="note">что дошло до вас</small>${heroKnows()}</div>
+    <div class="fbtn"><button type="button" data-hero-follow title="Камера летит к герою">Показать ${sexW(a, 'его', 'её')}</button><button type="button" data-hero-intro title="Кто вы и как играть">Как играть</button><button type="button" data-full-ui title="Показать или скрыть панели наблюдателя: эпохи, уклад, линзы, рынок, развилки">${document.body.classList.contains('full-ui') ? 'Скрыть лишние панели' : 'Все панели'}</button></div>`;
 }
 function heroStartHtml() {
   const ended = S.hero && S.hero.dead;
   const cand = S.agents.filter(a => a.age >= 16 && a.age < 40).sort((x, y) => x.id - y.id).slice(0, 12);
   return `${ended ? `<p class="rel">${esc(heroEndText())}</p>` : ''}
     <p class="rel">Проживите жизнь одного жителя острова. Герой живёт по тем же правилам, что и все: мир не ждёт и не подыгрывает. Когда герой умрёт, вы продолжите за одним из его детей.</p>
-    <p class="note">Выберите человека на карте и нажмите «Играть за него» в его карточке, или любого из этих:</p>
+    ${typeof heroChooser === 'function' ? '<div class="fbtn"><button type="button" class="main" data-hero-choose>Выбрать героя</button></div>' : ''}
+    <p class="note">Или выберите человека на карте и нажмите «Играть за него» в его карточке, или любого из этих:</p>
     <p class="rel">${cand.map(a => `<button type="button" class="evlink" data-hero-be="${a.id}">${esc(a.name)}, ${esc(yearsW(a.age))}${a.group && S._g.get(a.group) ? `, «${esc(S._g.get(a.group).name)}»` : ''}${a.spouse ? `, ${sexW(a, 'женат', 'замужем')}` : ''}</button>`).join(' ')}</p>`;
 }
 function heroEndText() {
@@ -363,14 +373,20 @@ function heroIntro() {
   const land = SIM.landingView ? SIM.landingView(S) : null;
   const boat = land && land.boats.find(b => b.key === a.homeland || b.name === a.homeland) || (land && land.boats[0]);
   const first = a.bio && a.bio[0] && /Приплыва/.test(a.bio[0][2] || '');
-  const needs = heroNeeds(a, g);
+  const path = typeof heroPath === 'function' ? heroPath(a, g) : [], cur = path.find(x => !x.done);
   const box = $('focus'); box.style.setProperty('--c', C.slate);
-  box.innerHTML = `<em>Кто вы</em><strong>${esc(a.name)}, ${esc(yearsW(a.age))}</strong>
-    <p>${first ? `${sexW(a, 'Сошёл', 'Сошла')} на этот берег с первыми лодками${boat && boat.shore ? `, родом с ${esc(boat.shore)}` : ''}.` : ''} ${g ? `${sexW(a, 'Живёт', 'Живёт')} в «${esc(g.name)}»${g.home ? '' : ', которая ещё ищет место'}.` : 'Своих у вас нет.'}</p>
+  box.innerHTML = `<em>${S.hero.line && S.hero.line.length ? 'Род продолжается' : 'Кто вы'}</em><strong>${esc(a.name)}, ${esc(yearsW(a.age))}</strong>
+    <p>${first ? `${sexW(a, 'Сошёл', 'Сошла')} на этот берег с первыми лодками${boat && boat.shore ? `, родом с ${esc(boat.shore)}` : ''}.` : ''} ${g ? `Ваша община — «${esc(g.name)}»${g.home ? '' : ', она ещё ищет место для деревни'}.` : 'Своих у вас нет.'}</p>
     ${S.hero.line && S.hero.line.length ? `<p>Вы продолжаете род: ${esc(S.hero.line.map(x => (SIM.personOf(S, x.id) || {}).name).filter(Boolean).join(' → '))} → ${esc(a.name)}. Что знали в семье, знаете и вы.</p>` : ''}
-    ${needs.length ? `<p><b>Что нужно:</b> ${esc(needs.map(n => n[0].toLowerCase()).join(', '))}.</p>` : ''}
-    <p><b>Первые шаги.</b> Слева во вкладке «Герой» — ваша семья, права, договоры и то, что вы знаете. Хроника теперь показывает только то, что дошло до вас. Нажмите на соседа, поле или мельницу: с ними можно рядиться. Решение исполнится на рассвете, ответ придёт в хронику. «Дни» — чтобы прожить неделю, «Годы» — чтобы дождаться жатвы.</p>
-    <div class="acts"><button class="main" id="go">Жить</button></div>`;
+    <p><b>Ваша цель:</b> выжить, завести семью и вырастить детей. Когда вы умрёте, игра продолжится за вашим взрослым ребёнком.</p>
+    <ul class="hero-how">
+      <li><b>Вверху</b> — ваша цель сейчас и кнопка, которая делает следующий шаг.</li>
+      <li><b>Справа внизу</b> — время: круглая кнопка «Пуск/Пауза», рядом скорость («Дни» — медленно, «Годы» — быстро).</li>
+      <li><b>Слева, вкладка «Герой»</b> — всё о вас: семья, дела, права и вести. Хроника показывает только то, что дошло до вас.</li>
+      <li><b>Мир не ждёт:</b> соседи живут сами, многое случится без вас. Ваши решения исполняются на рассвете.</li>
+    </ul>
+    ${cur ? `<p><b>Сейчас — ${esc(cur.title.toLowerCase())}.</b> ${esc(cur.now)}</p>` : ''}
+    <div class="acts"><button class="main" id="go">Начать жить</button></div>`;
   box.hidden = false;
   $('go').onclick = () => { box.hidden = true; lastStop = performance.now(); playing = true; syncPlay(); };
 }
@@ -517,6 +533,7 @@ function heroTick() {
   }
   if (heroDeathPending() && $('focus').hidden) heroDeath();
   heroRender(false);
+  if (typeof heroGuideTick === 'function') heroGuideTick();
 }
 window.__labHero = id => heroBecome(id);
 window.__labPause = () => { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); };

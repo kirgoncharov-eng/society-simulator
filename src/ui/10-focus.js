@@ -86,7 +86,7 @@ function checkStops(now) {
   seenEv = Math.max(seenEv, ...fresh.map(e => e.id));
   if (!$('stops').checked || focusEv) return;
   if (now - lastStop < 9000 || S.tick - lastStopTick < 360) return;
-  const e = fresh.find(isMajor);
+  const e = fresh.find(typeof heroStopOk === 'function' && heroOn() ? heroStopOk : isMajor); // in the campaign: only the hero's own
   if (!e) return;
   lastStop = now; lastStopTick = S.tick;
   focus(e, true);

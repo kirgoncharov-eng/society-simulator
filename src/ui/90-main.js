@@ -209,9 +209,16 @@ function intro() {
   const arrival = S.events.find(event => event.type === 'boat' && event.first);
   const opening = arrival?.why || 'Первые поселенцы ищут пресную воду и место для ночлега.';
   const landingTxt = typeof landingHtml === 'function' ? landingHtml() : '';
-  box.innerHTML = `${landingTxt ? `<div class="lore-landing">${landingTxt}</div>` : `<em>Год 0</em><strong>Первая высадка</strong><p>${esc(opening)}</p>`}<div class="acts"><button class="main" id="go">Смотреть</button><button id="goHero" title="Проживите жизнь одного из первых поселенцев">Играть за человека</button></div>`;
+  // the author found the start unclear: a choice first, in plain words; the legend of the landing under a fold
+  box.innerHTML = `<em>Год нулевой</em><strong>К пустому острову пристают первые лодки</strong>
+    <p>Пролив, век закрытый льдом и туманом, открылся. Несколько семей сходят на пустой берег. Дальше всё пойдёт само: деревни, свадьбы, голод, вожди, войны.</p>
+    <div class="start-choice">
+      <button type="button" class="main start-big" id="goHero"><b>Играть</b><span>Прожить жизнь одного поселенца: семья, крыша, дети. После смерти — за своего ребёнка.</span></button>
+      <button type="button" class="start-big" id="go"><b>Смотреть</b><span>Остров живёт сам, а вы наблюдаете и читаете хронику.</span></button>
+    </div>
+    ${landingTxt ? `<details class="lore-more"><summary>Предание: кто приплыл и почему</summary><div class="lore-landing">${landingTxt}</div></details>` : `<p class="who">${esc(opening)}</p>`}`;
   box.hidden = false;
-  $('goHero').onclick = () => { introOpen = false; box.hidden = true; islandCamera(); if (typeof openHeroPane === 'function') openHeroPane(); };
+  $('goHero').onclick = () => { introOpen = false; islandCamera(); if (typeof heroChooser === 'function') heroChooser(); else { box.hidden = true; openHeroPane(); } };
   $('go').onclick = () => { introOpen = false; box.hidden = true; islandCamera(); lastStop = performance.now(); playing = true; syncPlay(); };
 }
 function start(data) {
