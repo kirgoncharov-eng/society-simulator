@@ -44,6 +44,7 @@ const RYAD_WHY = {
   distrust: () => 'не верит ему',
   unreliable: () => 'прошлый ряд он нарушил',
   little: () => 'не стоит того',
+  heroNo: () => 'не захотел',
   // acceptances
   trusts: () => 'доверяет ему',
   friend: (g, x) => `для него это ${x}`,
@@ -240,6 +241,8 @@ function ownHands(S, g, O) {
 /* ---------- the answer ---------- */
 function answerRyad(S, d) {
   const j = judgeRyad(S, d), g = S._g.get(d.g);
+  if (!j.gone && askRyadIn(S, d, j)) return; // a neighbour comes to the hero: the player answers (58-choice.js)
+  if (d.heroSay && !j.gone) { if (d.heroSay === 'no') { j.ok = false; j.soft = [['heroNo']]; } else if (!j.hard.length) { j.ok = true; if (!j.plus.length) j.plus.push(['fair']); } }
   d.answered = S.tick;
   if (j.gone) { d.state = 'void'; return; }
   const J = S._a.get(j.by), a = S._a.get(j.asker), loud = d.cmd; // a hero's knowledge does not depend on loudness: he knows his deals (heroSees)
@@ -318,7 +321,8 @@ function ryadMonth(S, g) {
     const L = bestOf(lenders.filter(x => x !== m && !kin(x, m)), x => x.wealth * 0.01 + seen(m, x) * 2 + bondW(m, x));
     if (!L) continue;
     const grain = f ? PLEDGE_FIELD : Math.round(houseWorth(h) * 10) / 10;
-    ryadOffer(S, { kind: 'pledge', from: m.id, to: L.id, lender: L.id, g: g.id, field: f ? f.c : null, house: f ? null : h.id, grain, years: PLEDGE_YEARS, until: harvestAfter(S, PLEDGE_YEARS), price: f ? grain : Math.round(grain * PLEDGE_REZ * 10) / 10 });
+    const po = { kind: 'pledge', from: m.id, to: L.id, lender: L.id, g: g.id, field: f ? f.c : null, house: f ? null : h.id, grain, years: PLEDGE_YEARS, until: harvestAfter(S, PLEDGE_YEARS), price: f ? grain : Math.round(grain * PLEDGE_REZ * 10) / 10 };
+    if (!askPledge(S, m, L, g, po)) ryadOffer(S, po);
     busy.add(m.id); m.askT = S.tick;
   }
   // a landless head asks for a field the owner's household cannot plough
@@ -357,7 +361,9 @@ function pledgeForBread(S, g, m, rich) {
   m.askT = S.tick;
   const grain = f ? PLEDGE_FIELD : Math.round(houseWorth(h) * 10) / 10;
   for (const L of rich.filter(r => r !== m && !kin(r, m) && r.wealth >= grain + 10).slice(0, 2)) {
-    const d = ryadOffer(S, { kind: 'pledge', from: m.id, to: L.id, lender: L.id, g: g.id, field: f ? f.c : null, house: f ? null : h.id, grain, years: PLEDGE_YEARS, until: harvestAfter(S, PLEDGE_YEARS), price: f ? grain : Math.round(grain * PLEDGE_REZ * 10) / 10 });
+    const po = { kind: 'pledge', from: m.id, to: L.id, lender: L.id, g: g.id, field: f ? f.c : null, house: f ? null : h.id, grain, years: PLEDGE_YEARS, until: harvestAfter(S, PLEDGE_YEARS), price: f ? grain : Math.round(grain * PLEDGE_REZ * 10) / 10 };
+    if (askPledge(S, m, L, g, po)) return true; // the hero decides whether to give up his land
+    const d = ryadOffer(S, po);
     S.dealQ.pop(); answerRyad(S, d);
     if (d.state === 'open') return true;
   }
@@ -491,7 +497,7 @@ function lodgeHarvest(S, d, g) {
 // Witnesses, the village's custom, trust and friendship, kinship and the wronged one's standing make it dearer; the
 // head breaks more easily (who will judge him?), and so does one in need.
 function breakChoice(S, by, victim, d, gain, need) {
-  if (!by || !victim) return false;
+  if (!by || !victim || deciding(S, by)) return false; // the world never breaks the hero's word for him: that is his own order
   const g = S._g.get(d.kind === 'shore' && by.group !== d.g ? by.group : d.g), cu = ((S._g.get(d.g) || {}).customs || {}).ryad;
   const wit = (d.mir || []).filter(id => S._a.has(id)).length, o = ORIGIN_RYAD(originOf(S, g));
   const tempt = Math.min(Math.max(0, gain), 40) / 12 * (0.5 + by.ambition) * (1.3 - 0.6 * by.coop) * (1.2 - 0.4 * (by.norm || 0.5));
@@ -701,6 +707,8 @@ function lodgeHouse(S, g, H, ms, live) {
   const grown = ms.filter(m => m.age >= 16).length;
   for (const [h] of cands) {
     const O = S._a.get(h.owner);
+    // the hero asks for a roof himself, at a house the host's own measure finds room in
+    if (deciding(S, H)) { if (H.house !== h.id && houseFolk(S, g, h).length + lodgersOf(S, g, H).length > houseRoom(h)) continue; if (askLodge(S, H, O, h, Math.round(LODGE_RENT * Math.max(1, grown) * 10) / 10)) return null; }
     const d = ryadOffer(S, { kind: 'lodge', from: H.id, to: O.id, g: g.id, house: h.id, years: LODGE_YEARS, until: harvestAfter(S, LODGE_YEARS), rent: Math.round(LODGE_RENT * Math.max(1, grown) * 10) / 10 });
     S.dealQ.pop(); answerRyad(S, d);
     if (d.state === 'open') return h.id;

@@ -61,7 +61,7 @@ async function heroOrder(kind, payload, label) {
   const id = `h${S.tick}-${++HERO_UI.cmd}-${(S.evId || 0) % 997}`;
   const cmd = kind === 'mill' ? { id, day: S.tick, revision: 1, kind, offer: payload } : { id, day: S.tick, revision: 1, kind, args: payload };
   const view = await mainRunner.queueIntent(cmd);
-  HERO_UI.msg = view ? `Записано: ${label}. Решится на рассвете.` : 'Это сейчас не сделать.';
+  HERO_UI.msg = view ? `Записано: ${label}. Решится на рассвете.` : 'Это сейчас не сделать.'; HERO_UI.msgT = S.tick;
   if (view) { (S.heroOrders || (S.heroOrders = [])).push([id, label]); if (S.heroOrders.length > 40) S.heroOrders.shift(); }
   HERO_UI.form = null;
   heroRender(true);
@@ -131,6 +131,7 @@ function heroHead(a, g) {
     k.small.length ? `малых детей ${k.small.length}` : ''].filter(Boolean).join(' · ');
   return `<h3 class="hero-name">${esc(a.name)}</h3>
     <p class="role">${esc(role)} · ${esc(yearsW(a.age))}${job ? ` · ${esc(job)}` : ''} · запас ${esc(measW(a.wealth))}</p>
+    ${typeof heroStanding === 'function' ? heroStanding(a) : ''}
     <p class="rel">${fam}</p>`;
 }
 function heroRights(a) {
@@ -294,7 +295,7 @@ function heroOwnActs(a, g) {
 function heroTwoStep(cmd, label, ask) {
   return HERO_UI.sure === cmd ? `<button type="button" class="main" data-hero-cmd="${cmd}" title="${esc(ask)}">Да: ${esc(label.toLowerCase())}</button>` : `<button type="button" data-hero-sure="${cmd}" title="${esc(ask)}">${esc(label)}</button>`;
 }
-const OWN_LABEL = { court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной' };
+const OWN_LABEL = { feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной' };
 // a pick of whom to deal with: from the hero's own community
 function pickList(kind, a, g) {
   const ms = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 16);
@@ -310,6 +311,7 @@ function heroRender(force) {
   const el = $('heroPane'); if (!el || !S) return;
   document.body.classList.toggle('campaign', heroOn());
   if (!force && el.contains(document.activeElement) && document.activeElement !== el) return; // do not pull a select from under the hand
+  if (HERO_UI.msg && S.tick - (HERO_UI.msgT || 0) > 3) HERO_UI.msg = ''; // the answer has come: the note is stale
   const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}`;
   if (!force && k === heroKey) return;
   heroKey = k;
@@ -326,6 +328,7 @@ function heroRender(force) {
     ${needs.length ? `<div class="rel"><b>Беды</b><ul>${needs.map(([t, w]) => `<li><b>${esc(t)}.</b> ${esc(w)}</li>`).join('')}</ul></div>` : ''}
     ${typeof voiceCardHtml === 'function' ? voiceCardHtml(a) : ''}
     ${heroFamily(a, g)}
+    ${typeof heroPowerHtml === 'function' ? heroPowerHtml(a, g) : ''}
     ${heroActions(a, g)}
     ${heroOrdersHtml()}
     ${heroDeals(a)}
@@ -353,6 +356,9 @@ async function heroBecome(id, inherit) {
   if (mainRunner.busy) mainRunner.reset();
   playing = false; syncPlay();
   await mainRunner.setHero(id, inherit);
+  // m81: the hero chooses himself where the world would have chosen for him (an order, so the seed and the record of
+  // intentions still give one world)
+  if (!inherit) await mainRunner.queueIntent({ id: `d${S.tick}-${id}`, day: S.tick, revision: 1, kind: 'decide', args: { on: true } });
   chronicle = null; seenEv = S.evId || 0;
   HERO_UI.form = null; HERO_UI.msg = ''; HERO_UI.introSeen = null;
   startPersonFollow(id);
@@ -534,6 +540,7 @@ function heroTick() {
   if (heroDeathPending() && $('focus').hidden) heroDeath();
   heroRender(false);
   if (typeof heroGuideTick === 'function') heroGuideTick();
+  if (typeof choiceTick === 'function') choiceTick();
 }
 window.__labHero = id => heroBecome(id);
 window.__labPause = () => { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); };

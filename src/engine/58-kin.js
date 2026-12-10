@@ -34,7 +34,7 @@ function courtMonth(S, singles, men) {
   const women = singles.filter(a => a.sex === 'f' && !a.spouse);
   if (!women.length) return;
   for (const m of men) {
-    if (m.spouse || m.vow || rnd(S) > COURT_P) continue;
+    if (m.spouse || m.vow || rnd(S) > COURT_P || deciding(S, m)) continue; // a hero who decides goes courting by his own order
     let best = null, bv = -9;
     for (let t = 0; t < 8; t++) {
       const f = women[Math.floor(rnd(S) * women.length)];
@@ -46,7 +46,7 @@ function courtMonth(S, singles, men) {
     }
     if (!best) continue;
     const r = courtAnswer(S, best, m);
-    if (r.ok) marry(S, best, m);
+    if (r.ok && !askWed(S, best, m)) marry(S, best, m);
   }
 }
 // her answer, by the reckoning a woman uses to choose (matchScore), and the hostility of the villages
@@ -168,6 +168,7 @@ function heroInherit(S, H0, H) {
   H.mem = Object.assign({}, H0.mem || {});
   H.line = (H0.line || []).concat([{ id: H0.id, since: H0.since, dead: H0.dead || S.tick }]);
   if (H0.onWrong) H.onWrong = H0.onWrong;
+  if (H0.decide) H.decide = 1;
 }
 // the scripted «player» of tools/lineage-play.mjs and the hint on the page: the best match a person could court now
 function courtChoices(S, id, n = 5) {
