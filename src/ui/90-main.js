@@ -178,21 +178,16 @@ cv.addEventListener('pointerup', e => {
   if (effectiveMode !== 'centuries') {
     for (const a of S.agents) { const d = D.get(a.id); if (!d) continue; const dd = Math.hypot(d.x - x, d.y - y); if (dd < bd) { bd = dd; best = a; } }
   }
-  if (!best && typeof pickHouseAt === 'function') {
-    const hitH = pickHouseAt(x, y);
-    if (hitH && typeof selectHouseCard === 'function') {
-      if (typeof hideWayTip === 'function') hideWayTip(true);
-      selectHouseCard(hitH.gid, hitH.hid);
-      return;
-    }
-  }
+  // Живой мир: a person speaks, any building, field, place or village opens its card
+  if (typeof clickWorld === 'function' && clickWorld(x, y, 10 / view.z, best)) return;
   if (!best && typeof handle2DWayClick === 'function' && handle2DWayClick(x, y, e.clientX, e.clientY)) return;
   if (typeof hideWayTip === 'function') hideWayTip(true);
   if (effectiveMode === 'centuries') return;
   if (typeof selHouse !== 'undefined') selHouse = null;
-  sel = best ? best.id : null;
+  if (typeof selThing !== 'undefined') selThing = null;
+  sel = null;
   followVillage = directed = null;
-  if (!sel) $('card').innerHTML = EMPTY;
+  $('card').innerHTML = EMPTY;
   card();
 });
 new MutationObserver(readColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });

@@ -357,8 +357,18 @@ function drawTrailsAndWays(c, W0, k = 1, isMain = false) {
     c.stroke(cache.pRoad);
   }
 
-  // 2. L6 road meaning overlays
-  if (cache.hasWays) {
+  // 2. L6 road meaning overlays. Живой мир: on the plain map a road is packed earth; its meaning (trade, pilgrims,
+  // tribute, robbers, salt and iron) is coloured only under the lenses that ask about it, so nothing glows for no reason
+  const meaning = typeof mapLens === 'undefined' || mapLens === 'trade' || mapLens === 'realm' || mapLens === 'bonds';
+  if (cache.hasWays && !meaning) {
+    c.strokeStyle = C.dark ? 'rgba(150,126,92,.62)' : 'rgba(146,112,68,.62)';
+    c.lineWidth = 3.0 * k;
+    for (const path of [cache.ovTribute, cache.ovTrade, cache.ovPilgrim, cache.ovRobber, cache.ovSalt, cache.ovIron]) c.stroke(path);
+    c.strokeStyle = C.dark ? '#7d735f' : '#a89b82';
+    c.lineWidth = 3.6 * k;
+    c.stroke(cache.ovPaved);
+  }
+  if (cache.hasWays && meaning) {
     // Tribute road (unpaved): muted, subdued tone
     c.strokeStyle = C.dark ? 'rgba(146,154,158,.46)' : 'rgba(116,118,112,.48)';
     c.lineWidth = 3.2 * k;
@@ -830,13 +840,8 @@ function handle2DWayHover(e) {
   const wy = ((e.clientY - r.top) * dpr - T.oy) / T.k;
   const tol = Math.max(6, Math.min(18, (10 * dpr) / T.k));
   const hit = findWaysAt(S, wx, wy, tol);
-  if (hit && hit.ways.length) {
-    cv.style.cursor = 'pointer';
-    showWayTip(hit.ways[0], hit.ways, e.clientX, e.clientY, false);
-  } else {
-    cv.style.cursor = '';
-    if (wayHover.activeId) scheduleHideWayTip();
-  }
+  // Живой мир: a road no longer lights up and opens under a passing pointer; it answers a click
+  cv.style.cursor = hit && hit.ways.length ? 'pointer' : '';
 }
 
 function handle2DWayClick(wx, wy, clientX, clientY) {
@@ -868,13 +873,7 @@ function handle3DWayHover(e) {
   const camDist = V3.cam.position.distanceTo(hitG.point);
   const tol = Math.max(7, Math.min(20, camDist * 0.016));
   const hit = findWaysAt(S, hitG.point.x, hitG.point.z, tol);
-  if (hit && hit.ways.length) {
-    V3.ren.domElement.style.cursor = 'pointer';
-    showWayTip(hit.ways[0], hit.ways, e.clientX, e.clientY, false);
-  } else {
-    V3.ren.domElement.style.cursor = '';
-    if (wayHover.activeId) scheduleHideWayTip();
-  }
+  V3.ren.domElement.style.cursor = hit && hit.ways.length ? 'pointer' : '';
 }
 
 function handle3DWayClick(e) {
