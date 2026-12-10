@@ -34055,11 +34055,13 @@ function heroWalkPlace3D() {
 // Только показ. Когда герой кампании проходит рядом, житель на улице поворачивает к нему голову. Дальше — по тому,
 // кто ему герой: родня и друзья здороваются первыми, незнакомый кивает, недруг отворачивается. Слова выбираются
 // по хэшу от людей и дня, без S.rng, мир от этого не меняется.
-const NB = { at: 0, look: new Map(), met: new Map(), day: -1, el: null, who: null, until: 0 };
+const NB = { at: 0, look: new Map(), pair: new Map(), met: new Map(), day: -1, el: null, who: null, until: 0 };
 const NB_SEE = 9;        // с такого расстояния житель замечает героя
 const NB_TALK = 6;       // а с такого заговаривает
 const NB_LOOK_MS = 3200; // сколько держит взгляд
 const NB_SAY_MS = 3600;  // сколько висит приветствие
+const NB_PAIR = 4.2;     // двое стоящих рядом знакомых поворачиваются друг к другу
+const NB_AROUND = 90;    // пары ищем только вокруг того, на что смотрит камера
 
 const nbHash = (a, b, c) => { let n = (a * 374761393 + b * 668265263 + c * 1442695041) | 0; n = (n ^ (n >>> 13)) * 1274126177; return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 const nbPick = (list, a, b) => list[Math.floor(nbHash(a, b, S.tick) * list.length) % list.length];
@@ -34101,8 +34103,9 @@ function neighboursNotice(now) {
   if (now - NB.at < 250) return;
   NB.at = now;
   const on = typeof heroOn === 'function' && heroOn() && dayWatch && V3.on && V3.actors;
-  if (!on) { NB.look.clear(); return; }
+  if (!on) { NB.look.clear(); NB.pair.clear(); return; }
   if (NB.day !== S.tick) { NB.met.clear(); NB.day = S.tick; }
+  neighboursPair(now);
   const h = heroA(), ha = V3.actors.get(h.id);
   if (!ha || ha.hidden) return;
   for (const [id, act] of V3.actors) {
@@ -34121,15 +34124,40 @@ function neighboursNotice(now) {
   }
 }
 
+// two acquaintances standing close turn to each other, as if talking; nearest such neighbour wins
+const nbKnows = (a, b) => a.spouse === b.id || a.mother === b.id || a.father === b.id || b.mother === a.id || b.father === a.id || (a.trust && a.trust[b.id] > 0.1);
+function neighboursPair(now) {
+  NB.pair.clear();
+  const c = V3.ctl && V3.ctl.target;
+  if (!c) return;
+  const still = [];
+  for (const [id, act] of V3.actors) {
+    if (act.hidden || act.walkMix > 0.12 || now - act.lastSeen > 500) continue;
+    if (Math.abs(act.x - c.x) > NB_AROUND || Math.abs(act.z - c.z) > NB_AROUND) continue;
+    const a = S._a.get(id);
+    if (a && a.age >= 12) still.push([a, act]);
+  }
+  for (let i = 0; i < still.length; i++) {
+    const [a, act] = still[i];
+    let best = null, bd = NB_PAIR;
+    for (let j = 0; j < still.length; j++) {
+      if (i === j) continue;
+      const [b, bct] = still[j], d = Math.hypot(bct.x - act.x, bct.z - act.z);
+      if (d < bd && d > 0.6 && (nbKnows(a, b) || nbKnows(b, a))) { bd = d; best = bct; }
+    }
+    if (best) NB.pair.set(a.id, { x: best.x, z: best.z });
+  }
+}
+
 // called from the villager step (61-actors3d): a standing villager turns to the hero, a foe turns away
 function neighbourLook3D(a, act, dt, moving) {
-  const l = NB.look.get(a.id);
-  if (!l) return;
-  if (performance.now() > l.until) { NB.look.delete(a.id); return; }
-  if (moving) return;
+  let l = NB.look.get(a.id);
+  if (l && performance.now() > l.until) { NB.look.delete(a.id); l = null; }
+  if (!l) l = NB.pair.get(a.id);
+  if (!l || moving) return;
   let yaw = Math.atan2(l.x - act.x, l.z - act.z);
   if (l.away) yaw += Math.PI;
-  act.yaw = lerpAngle3D(act.yaw, yaw, 1 - Math.exp(-dt * 5));
+  act.yaw = lerpAngle3D(act.yaw, yaw, 1 - Math.exp(-dt * 8));
 }
 
 function placeNeighbourBubble(now) {
