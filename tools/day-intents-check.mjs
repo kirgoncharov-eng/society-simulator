@@ -61,16 +61,17 @@ const command = { id: 'mill-1', day, revision: 1, kind: 'mill', offer };
   assert.equal(SIM.serialize(afterLoad), SIM.serialize(committed), 'repeat delivery changed the result');
 
   assert.equal(receipt.status, 'submitted');
-  assert.equal(committed.deals.length, 1);
-  const deal = committed.deals[0];
+  // КМ2: people make ряды of their own, so the hero's deal is found by its kind and author
+  const mine = committed.deals.filter(d => d.kind === 'mill' && d.from === member);
+  assert.equal(mine.length, 1);
+  const deal = mine[0];
   for (const field of ['from', 'to', 'grain', 'days', 'rent', 'years', 'until']) {
     assert.equal(deal[field], revised.offer[field], `the queue changed ${field}`);
   }
   assert.equal(deal.kind, 'mill');
   assert.equal(deal.state, 'offer');
   const next = SIM.prepareDay(committed).end;
-  assert.equal(next.deals[0].id, receipt.result.id);
-  assert.equal(next.deals[0].answered, day + 2);
+  assert.equal(next.deals.find(d => d.id === receipt.result.id).answered, day + 2);
   SIM.step(afterLoad);
   assert.equal(SIM.serialize(SIM.commitPreparedDay(committed, next)), SIM.serialize(afterLoad));
 }
@@ -82,6 +83,21 @@ const command = { id: 'mill-1', day, revision: 1, kind: 'mill', offer };
   assert.equal(SIM.commitPreparedDay(S, discarded), null, 'an older forecast replaced a newer one');
   S.params.scarcity += 0.1;
   assert.equal(SIM.commitPreparedDay(S, latest), null, 'a forecast from different settings was accepted');
+}
+
+// КМ1.4: the hero's other commands go through the same queue and are applied at the boundary
+{
+  const S = SIM.restore(baseline);
+  const ryad = { id: 'ryad-1', day, revision: 1, kind: 'ryad', args: { kind: 'lodge', from: member, to: village.leader, years: 2, junk: 'x' } };
+  const view = SIM.queueDayIntent(S, ryad);
+  assert.equal(view.kind, 'ryad');
+  assert.equal(view.args.junk, undefined, 'unknown arguments are dropped');
+  assert.equal(SIM.queueDayIntent(S, { ...ryad, id: 'bad-1', args: { kind: 'steal', from: member } }), null, 'unknown ряд kind accepted');
+  assert.equal(SIM.queueDayIntent(S, { ...ryad, id: 'bad-2', kind: 'fly', args: {} }), null, 'unknown command accepted');
+  const copy = SIM.restore(SIM.serialize(S));
+  SIM.step(S); SIM.step(copy);
+  assert.equal(SIM.serialize(S), SIM.serialize(copy), 'a queued command changed with save/load');
+  assert.ok(SIM.dayIntentView(S, 'ryad-1').result, 'the command was not applied at the boundary');
 }
 
 console.log('day intents: cancellation, latest revision, save/load, duplicate deliveries, annual grain payment and forecast parity passed');

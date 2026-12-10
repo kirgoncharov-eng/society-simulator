@@ -1,6 +1,6 @@
 /* ---------- И1: Atlas of Epochs HUD controller (scale pills, collapsible drawer, 4-season medallion, clean view) ---------- */
 (() => {
-  const TITLES = { chron: 'Хроника', fates: 'Судьбы', soc: 'Общества', lore: 'Предания, вера и народы', river: 'Река истории', market: 'Рынок', ctl: 'Деревни и вводные' };
+  const TITLES = { hero: 'Герой', chron: 'Хроника', fates: 'Судьбы', soc: 'Общества', lore: 'Предания, вера и народы', river: 'Река истории', market: 'Рынок', ctl: 'Деревни и вводные' };
   const WIDE = new Set(['soc', 'lore', 'river', 'market']);
   let activePane = 'chron';
 

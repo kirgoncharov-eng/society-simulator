@@ -275,7 +275,8 @@
     }
 
     out.sort((a, b) => STAGE_RANK[b.stage] - STAGE_RANK[a.stage] || b.score - a.score);
-    return out.slice(0, 14);
+    // КМ1.4: in the campaign only what the hero can know smoulders
+    return (typeof heroEmberFilter === 'function' ? heroEmberFilter(out) : out).slice(0, 14);
   }
 
   function syncEmberOutcomes(W0, current) {

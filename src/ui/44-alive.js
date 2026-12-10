@@ -148,6 +148,7 @@ function buildCard(g, b) {
     ${lines.map(t => `<p class="rel">${t}</p>`).join('')}
     ${near.length ? `<p class="rel"><b>Здесь трудятся:</b> ${near.slice(0, 6).map(a => personBtn(a.id)).join(', ')}${near.length > 6 ? ` и ещё ${near.length - 6}` : ''}.</p>` : ''}
     ${voiceAt(near, near.length ? '' : '')}
+    ${typeof heroPlaceActs === 'function' ? heroPlaceActs(g, b.kind) : ''}
     ${evList(eventsNear(b.x, b.y, 14, g.id))}
     <div class="fbtn"><button type="button" data-vcard="${g.id}">О деревне</button><button type="button" data-vh="${g.id}">Как «${esc(g.name)}» стала такой</button></div>`;
 }
@@ -164,6 +165,7 @@ function fieldCard(g, f, i) {
     ${share ? `<p class="rel">Отдано исполу по ряду: ${esc(share.what || '')}${share.askerName ? ` — пашет ${esc(share.askerName)}` : ''}.${evLink(share.ev)}</p>` : ''}
     ${pledge ? `<p class="rel"><b>В залоге:</b> ${esc(pledge.what || '')}.${evLink(pledge.ev)}</p>` : ''}
     ${voiceAt(workers, 'Говорит')}
+    ${typeof heroPlaceActs === 'function' ? heroPlaceActs(g, 'field', f) : ''}
     <div class="fbtn"><button type="button" data-vcard="${g.id}">О деревне</button></div>`;
 }
 function placeCard(p) {
