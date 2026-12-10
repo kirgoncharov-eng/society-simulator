@@ -5,23 +5,36 @@
 // the island starts with two or three peoples. Each homeland has its own sound of names.
 // setup (newWorld's third argument): { settlers: 'auto' | an ORIGINS key, homelands: 'auto' | 1 | 2 | 3, island: … }
 const ORIGINS = {
-  refugees: { name: 'беглецы от войны', story: 'бегут от войны за морем', size: [8, 12], fem: 0.4, kids: 0.3, food: 4, goats: 0, tools: 1,
+  refugees: { name: 'беглецы от войны', shore: 'zavodi', lore: { title: 'Уцелевшие с пепелища', text: 'Когда на Старом Берегу сожгли их посад, они ушли ночью на двух тяжёлых ладьях — без скота, почти без зерна, но с топорами, щитами и именами мёртвых на губах. Они ищут не лучшей жизни. Они ищут холм, с которого видно чужие паруса за версту.' }, story: 'бегут от войны за морем', size: [8, 12], fem: 0.4, kids: 0.3, food: 4, goats: 0, tools: 1,
     traits: { ambition: 0.1, coop: -0.1, norm: -0.05, skill: 0 }, xp: { guard: 0.6 }, cult: { pride: 'honor', day: 'fallen' },
     prefs: { shore: 0, fert: 0.8, hill: 1.2, far: 1, near: -0.5 }, memory: { tone: 'loss', w: 1.2, what: 'войну за морем, от которой бежали' } },
-  colonists: { name: 'колонисты', story: 'ищут новую землю для своих семей', size: [10, 14], fem: 0.5, kids: 0.8, food: 12, goats: 4, tools: 3, animals: { cow: 2, sheep: 3 },
+  colonists: { name: 'колонисты', shore: 'stolny', lore: { title: 'Ушедшие за волей', text: 'Третью осень подряд княжеские тиуны выгребали их амбары до дна. Тогда несколько семей продали всё лишнее, погрузили в лодки мешки семенного зерна, скот и топоры — и вышли в туман, пока не встал лёд. Их надежда проста: земля, где урожай принадлежит тому, кто её пахал.' }, story: 'ищут новую землю для своих семей', size: [10, 14], fem: 0.5, kids: 0.8, food: 12, goats: 4, tools: 3, animals: { cow: 2, sheep: 3 },
     traits: { ambition: 0, coop: 0.1, norm: 0.05, skill: 0.08 }, xp: { farm: 0.6, build: 0.4 }, cult: { day: 'founding', names: 'ancestors' },
     prefs: { shore: 0.3, fert: 1.6, hill: 0, far: 0, near: 0 }, memory: { tone: 'pride', w: 1, what: 'переход через море на новую землю' } },
-  fishers: { name: 'рыбаки, унесённые штормом', story: 'шторм унёс их лодки от родного берега', size: [6, 9], fem: 0.3, kids: 0.2, food: 5, goats: 0, tools: 1, fboats: 1,
+  fishers: { name: 'рыбаки, унесённые штормом', shore: 'solyanye', lore: { title: 'Дети бури', text: 'Они выходили на рассвете за рыбой и собирались вернуться к ужину. Три дня чёрный шквал гнал их в открытое море, пока кили не скрежетнули по чужой гальке. Дороги назад сквозь пролив нет — остаётся сушить сети на незнакомом берегу и учиться жить на этой земле.' }, story: 'шторм унёс их лодки от родного берега', size: [6, 9], fem: 0.3, kids: 0.2, food: 5, goats: 0, tools: 1, fboats: 1,
     traits: { ambition: -0.05, coop: 0.05, norm: 0.05, skill: 0 }, xp: { fish: 0.8 }, cult: { burial: 'sea' },
     prefs: { shore: 2, fert: 0.6, hill: 0, far: 0, near: 0.3 }, memory: { tone: 'grief', w: 1, what: 'шторм, что унёс их от родного берега' } },
-  exiles: { name: 'изгнанники за веру', story: 'изгнаны с родины за свою веру', size: [9, 13], fem: 0.5, kids: 0.6, food: 7, goats: 2, tools: 1, animals: { sheep: 3 },
+  exiles: { name: 'изгнанники за веру', shore: 'stolny', lore: { title: 'Хранители старого слова', text: 'На родине их обряд объявили скверной, а святилище предали огню. Им дали один отлив, чтобы собрать детей и священные знаки. Они выходят на пустой берег не как беглецы, а как избранные: здесь, вдали от чужих судей, их слово останется чистым — чего бы это ни стоило.' }, story: 'изгнаны с родины за свою веру', size: [9, 13], fem: 0.5, kids: 0.6, food: 7, goats: 2, tools: 1, animals: { sheep: 3 },
     traits: { ambition: -0.1, coop: 0.2, norm: 0.15, skill: 0 }, xp: { pray: 0.5, farm: 0.3 }, cult: { pride: 'peace', names: 'ancestors' }, faith: true,
     prefs: { shore: 0, fert: 1, hill: 0.4, far: 1.2, near: -0.6 }, memory: { tone: 'pride', w: 1.3, what: 'изгнание за веру и переход через море' } },
-  traders: { name: 'торговцы', story: 'торговое судно разбилось у берега', size: [6, 9], fem: 0.35, kids: 0.3, food: 8, goats: 0, tools: 4, cloth: 6, animals: { pig: 2 },
+  traders: { name: 'торговцы', shore: 'solyanye', lore: { title: 'Потерпевшие у рифов', text: 'Купеческое судно шло с железом, сукном и солью вдоль туманной гряды, но ночной вал разбил борт о прибрежные камни. На берег вынесло обломки, сундуки с инструментом, пару свиней и горстку упрямых людей, привыкших считать выгоду быстрее, чем махать сохой. Даже из крушения они попробуют сделать дело.' }, story: 'торговое судно разбилось у берега', size: [6, 9], fem: 0.35, kids: 0.3, food: 8, goats: 0, tools: 4, cloth: 6, animals: { pig: 2 },
     traits: { ambition: 0.15, coop: 0, norm: -0.1, skill: 0.1 }, xp: { craft: 0.6 }, cult: { names: 'new' },
     prefs: { shore: 1.2, fert: 0.8, hill: 0, far: -0.5, near: 0.8 }, memory: { tone: 'grief', w: 0.9, what: 'гибель торгового судна у берега' } }
 };
 const ORIGIN_KEYS = Object.keys(ORIGINS);
+// ЛМ1: the Old Circle — three shores round the Grey Sea that the boats come from (docs/WORLD_LORE.md §2). Each landing
+// story belongs to one shore: refugees flee the burnt towns of the Iron Creeks, colonists and exiles leave the tax and the
+// Great Schism of the Royal Shore, fishers and traders are blown or wrecked from the Salt Marches. The shore is read from
+// the origin, so it is not stored and the world does not change.
+const SHORES = {
+  stolny: { name: 'Стольный Берег', side: 'юг', loc: 'на Стольном Берегу', from: 'со Стольного Берега',
+    about: 'Старая земля каменных пристаней, книжных жрецов, княжеских тиунов и тяжёлых податей. В годы Смуты здесь вспыхнул Большой Раскол: одних объявили еретиками и выгнали к причалам, других обложили непосильной данью.' },
+  zavodi: { name: 'Железные Заводи', side: 'запад', loc: 'на Железных Заводях', from: 'с Железных Заводей',
+    about: 'Скалистые заливы, рудники, воинские дружины и суровые роды, для которых честь и кровная месть важнее хлеба. Когда Старый Круг ослаб, западные князья пошли жечь соседние посады.' },
+  solyanye: { name: 'Соляные Пределы', side: 'восток', loc: 'в Соляных Пределах', from: 'из Соляных Пределов',
+    about: 'Вольные торговые посады, верфи, богатые пастбища и рыбацкие артели. Здесь привыкли договариваться на сходе, считать серебро и ходить в море.' }
+};
+const homeShore = home => SHORES[(ORIGINS[home && home.origin] || {}).shore] || null;
 // a homeland: a name, the sound of its names (a share of the syllables), a culture template
 function makeHomeland(S, origin) {
   const k = (S.homelands || (S.homelands = [])).length, h = (S.seed | 0) * 7 + k * 131 + 17;
@@ -56,7 +69,7 @@ function settleBoat(S, g, band, home, ev) {
     a.name = mkNameIn(S, home.syl);
     for (const t in o.traits) a[t] = clamp(a[t] + o.traits[t], t === 'skill' ? 0.15 : 0, 1);
     for (const j in o.xp) if (rnd(S) < 0.6) a.xp[j] = (a.xp[j] || 0) + o.xp[j];
-    a.bio[0][2] = `Приплывает на остров: ${o.story}, с родины ${home.name}`;
+    a.bio[0][2] = `Приплывает на остров: ${o.story}. Родина — ${home.name}, ${homeShore(home).name}`;
     a.homeland = home.id;
   }
   if (!g) return;
