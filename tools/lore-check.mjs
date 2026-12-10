@@ -1,0 +1,57 @@
+// ЛМ1–ЛМ3 acceptance check: the lore reads the world and never changes it.
+// 1. With --old <sim.cjs> (the engine before the change): on three seeds the yearly snapshots match the old engine in
+//    everything but text and the record of ages (S.ages): every number, id and structure is the same.
+// 2. ЛМ1: every homeland is named by its shore of the Old Circle; the landing sheet has the story of each first boat
+//    and the line of tension when two or three homelands land.
+// 3. ЛМ2: the ages come in order, each with its signs, never sooner than the gap after the previous one; they survive
+//    serialize/restore.
+// 4. ЛМ3: an epitaph is made of the life's own lines; no forbidden words (AGENTS.md rule 8).
+// Usage: node tools/lore-check.mjs [--old path/to/old/sim.cjs] [years=40]
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+const require = createRequire(import.meta.url);
+const SIM = require('../dist/sim.cjs');
+const args = process.argv.slice(2), oi = args.indexOf('--old');
+const OLD = oi >= 0 ? require(resolve(args[oi + 1])) : null;
+const rest = args.filter((x, i) => i !== oi && i !== oi + 1), YEARS = +(rest[0] || 40);
+const strip = v => Array.isArray(v) ? v.map(strip) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== 'ages').map(([k, x]) => [k, strip(x)])) : typeof v === 'string' ? '' : v;
+const shape = s => createHash('sha256').update(JSON.stringify(strip(JSON.parse(s)))).digest('hex').slice(0, 16);
+const BAD = /агент|модификатор|фракци|ресурс|экономик|эффективн|инфраструктур|энтропи|мана|эльф|избранный герой|%/i;
+
+const SEEDS = [5000, 12919, 20838];
+for (const seed of SEEDS) {
+  const S = SIM.newWorld(seed, {}), O = OLD && OLD.newWorld(seed, {});
+  for (let y = 1; y <= YEARS; y++) {
+    for (let i = 0; i < 360; i++) { SIM.step(S); if (O) OLD.step(O); }
+    if (O) assert.equal(shape(SIM.serialize(S)), shape(OLD.serialize(O)), `seed ${seed}, year ${y}: the lore changed the world`);
+  }
+  // ЛМ1
+  const L = SIM.landingView(S);
+  assert.ok(L.boats.length >= 1 && L.boats.length <= 3, `seed ${seed}: first homelands`);
+  for (const h of L.boats.concat(L.later)) { assert.ok(h.shore && SIM.SHORES[h.shoreKey], `seed ${seed}: homeland ${h.name} has no shore`); assert.ok(h.title && h.text, `seed ${seed}: homeland ${h.name} has no story`); }
+  assert.equal(!!L.tension, L.boats.length > 1, `seed ${seed}: the line of tension`);
+  const firstBio = S.agents.concat(S.legends || []).find(a => a.bio && a.bio[0] && /Родина —/.test(a.bio[0][2]));
+  assert.ok(!O || firstBio || !S.agents.some(a => a.bio[0][0] === 0), `seed ${seed}: the shore is in the life chronicle`);
+  // ЛМ2
+  const A = SIM.ageView(S), ks = SIM.AGES.map(x => x.k);
+  assert.equal(A.ages[0].k, 'huts');
+  for (let i = 1; i < A.ages.length; i++) {
+    assert.equal(ks.indexOf(A.ages[i].k), i, `seed ${seed}: ages out of order`);
+    assert.ok(A.ages[i].year - A.ages[i - 1].year >= SIM.AGES[i].after, `seed ${seed}: age ${A.ages[i].k} too soon`);
+    assert.ok(A.ages[i].signs.length >= SIM.AGES[i].need, `seed ${seed}: age ${A.ages[i].k} without its signs`);
+  }
+  const R = SIM.restore(SIM.serialize(S)); assert.deepEqual(SIM.ageView(R), A, `seed ${seed}: ages lost on restore`);
+  // ЛМ3
+  const people = S.agents.filter(a => a.age >= 30).slice(0, 20).concat((S.legends || []).slice(-10));
+  let n = 0;
+  for (const p of people) {
+    const e = SIM.epitaph(S, p.id); if (!e) continue; n++;
+    assert.ok(!BAD.test(e.text), `seed ${seed}: forbidden word in «${e.text}»`);
+    for (const r of e.refs) if (r.line) assert.ok(p.bio.includes(r.line) || p.bio.some(l => l[0] === r.line[0] && l[1] === r.line[1]), `seed ${seed}: «${r.what}» is not in the life of ${p.name}`);
+  }
+  assert.ok(n >= 5, `seed ${seed}: too few epitaphs`);
+  console.log(`seed ${seed}: ${O ? YEARS + ' years same world; ' : ''}${L.boats.map(h => h.name + ' (' + h.shore + ')').join(', ')}; ${A.ages.map(x => x.name + ' с ' + x.year).join(' → ')}; «${SIM.epitaph(S, people[0].id).text}»`);
+}
+console.log('lore-check: ok');
