@@ -198,10 +198,19 @@ function walkGrid(S, start, end) {
 
 // A trail's guide point can lie on the far side of a wall's end from the next step: the smoothed line then finds no way
 // on, though the grid path goes round the end. Such a walk keeps to the centres of the path's cells, as the grid did (Ф4).
+// Ф7: where two cell centres are parted by a wall the grid let through at a gate, the walk goes by that gate.
 function centreRoute(S, start, end, cells, costs, walls) {
-  const points = [start, ...cells.map(cellCenter), end];
-  for (let i = 1; i < points.length; i++) if (!Number.isFinite(walkingChord(S, points[i - 1], points[i], costs, walls))) return null;
-  return points;
+  const points = [start, ...cells.map(cellCenter), end], out = [start];
+  for (let i = 1; i < points.length; i++) {
+    const a = out[out.length - 1], b = points[i];
+    if (!Number.isFinite(walkingChord(S, a, b, costs, walls))) {
+      const gate = bestGate(S, a, b, costs, walls);
+      if (!gate) return null;
+      out.push(gate);
+    }
+    out.push(b);
+  }
+  return out;
 }
 
 // Permanent building access uses the same routing with fords closed.

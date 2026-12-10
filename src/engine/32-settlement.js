@@ -158,8 +158,10 @@ function finishSite(S, g) {
   } else if (st.kind === 'palisade') {
     addBuilding(S, g, st, st.layout);
     S.wallV = (S.wallV || 0) + 1;
-    log(S, 'tech', `«${g.name}» заканчивает участок частокола`, st.x, st.y, g.hue, {
-      why: sent([`ограда прикрывает жилые дворы со стороны «${st.layout.threatName}»`, `${st.layout.posts} кольев из ${st.wood} заготовок дерева`, st.layout.gates.length ? 'на улице оставили проезд' : 'тропы остались открыты']),
+    const ring = st.layout.ring, gn = st.layout.gates.length;
+    log(S, 'tech', ring ? `«${g.name}» обносит дворы частоколом` : `«${g.name}» заканчивает участок частокола`, st.x, st.y, g.hue, {
+      why: sent(ring ? [`боятся «${st.layout.threatName}»`, `${st.layout.posts} кольев из ${st.wood} заготовок дерева`, `ворота в ${gn} ${pl(gn, 'месте', 'местах', 'местах')}: там, где улица и дороги выходят в поле`, 'теперь в деревню входят только через ворота']
+        : [`ограда прикрывает жилые дворы со стороны «${st.layout.threatName}»`, `${st.layout.posts} кольев из ${st.wood} заготовок дерева`, st.layout.gates.length ? 'на улице оставили проезд' : 'тропы остались открыты']),
       gs: [g.id],
     });
   } else if (st.kind === 'shrine') {
