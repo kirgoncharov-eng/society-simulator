@@ -432,6 +432,8 @@ function sayingFor(g, kind) {
   const order = { refuse: ['word', 'granary', 'bound', 'aid'], accept: ['word', 'aid', 'granary'] }[kind] || [];
   const k = order.find(x => ks.has(x)); return k ? SAYINGS[k].text : null;
 }
+// the head's answer carries his village's saying: «Ролан приговаривает: «Слово старше серебра, да уговор крепче на миру.»»
+function saidBy(L, g, kind) { const t = sayingFor(g, kind); return t && L ? `${L.name} приговаривает: «${t.replace(/\.$/, "")}»` : null; }
 function sayingsView(S, gid) {
   const g = S._g.get(gid); if (!g) return [];
   return (g.sayings || []).map(x => ({ k: x.k, text: SAYINGS[x.k].text, why: SAYINGS[x.k].why, year: Math.floor(x.t / 360), from: x.from || null, ev: x.ev, sev: x.sev || null }));
