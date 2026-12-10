@@ -18,7 +18,7 @@ function placeAcc(name) {
 }
 function wayName(S, w) {
   const A = S._g.get(w.a), B = w.kind === 'pilgrim' ? null : S._g.get(w.b), P = w.kind === 'pilgrim' ? (S.places || []).find(p => p.id === w.b) : null;
-  const ends = w.kind === 'pilgrim' ? `из «${w.aName}» к ${P ? P.name : 'святому месту'}` : `«${w.aName}» — «${w.bName}»`;
+  const ends = w.kind === 'pilgrim' ? `из «${w.aName}» к ${P ? `месту «${P.name}»` : 'святому месту'}` : `«${w.aName}» — «${w.bName}»`;
   if (w.robbers >= 3) return `Разбойничья тропа (${ends})`;
   if (w.paved) return `Господская дорога ${ends}`;
   if (w.ware) return `${w.ware === 'salt' ? 'Соляной' : 'Железный'} путь ${ends}`; // Б4б

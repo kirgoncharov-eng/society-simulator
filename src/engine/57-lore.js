@@ -142,3 +142,102 @@ function epitaph(S, who) {
   }
   return { text, refs };
 }
+
+// ЛМ4: the Shadow of the Former (WORLD_LORE §3). In year 0 the island is empty but not blank: a weathered ring of stones
+// above a bay, an old ford, a mossy mound or two — left by ordinary people who lived here centuries before. Nobody knows
+// where they went. Each village that settles within sight of a trace tells its own answer, from what it carries: those who
+// fled a war say the Former killed each other in a blood feud; a zealous faith says they broke their oath to the land and
+// the water; fishers and traders say they sailed away when the forest ran out; the others that a plague mowed them down in
+// three long winters. A village that tells of a broken oath holds the stones and the mound in awe: where its faith keeps the
+// ancestors, the mountain or rare strong rites, the place becomes holy to it and pilgrims walk there (В2). A mound that is
+// ploughed over is defiled: the devout of the village blame their leader, and those who hold it holy remember the outrage.
+// Placement uses hashes of the seed, not the world's random stream, so the landing is the same as without the Former.
+const OLD_TALE = {
+  plague: 'их выкосил мор в три долгие зимы',
+  feud: 'они перебили друг друга в кровной вражде родов',
+  sea: 'они ушли назад за море, когда иссяк лес',
+  oath: 'они нарушили клятву земле и воде'
+};
+const OLD_NAME = { ring: 'Камни Прежних', ford: 'Старый брод', mound: 'Курган Прежних', mound2: 'Мшистый курган' };
+const OLD_REACH = 300;
+function loreStats(S) { return S.stats.lore || (S.stats.lore = { traces: 0, tales: 0, plague: 0, feud: 0, sea: 0, oath: 0, holy: 0, defiled: 0, ships: 0 }); }
+const oldPlaces = S => (S.places || []).filter(p => p.old);
+function nearTer(S, c, set, r) {
+  const i = c % N, j = (c / N) | 0;
+  for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const ii = i + di, jj = j + dj; if (ii >= 0 && jj >= 0 && ii < N && jj < N && set.includes(S.ter[jj * N + ii])) return true; }
+  return false;
+}
+function oldTraces(S) {
+  const h = k => hash01((S.seed | 0) * 31 + k * 977), cells = [];
+  for (let c = 0; c < N * N; c++) cells.push(c);
+  const pick = (list, k) => list.length ? list[Math.floor(h(k) * list.length) % list.length] : null;
+  const ring = pick(cells.filter(c => S.ter[c] === 'h' && nearTer(S, c, ['s'], 4)), 1) ?? pick(cells.filter(c => S.ter[c] === 'h'), 2) ?? pick(cells.filter(c => 'gr'.includes(S.ter[c]) && nearTer(S, c, ['s'], 2)), 3);
+  const fords = Object.keys(S.ford || {}).map(Number).sort((a, b) => a - b), ford = fords.length ? fords[Math.floor(fords.length / 2)] : null;
+  const inland = cells.filter(c => 'gr'.includes(S.ter[c]) && !nearTer(S, c, ['s', 'w'], 3));
+  const mound = pick(inland, 4), mound2 = h(5) < 0.5 ? pick(inland.filter(c => mound === null || Math.hypot((c % N) - (mound % N), ((c / N) | 0) - ((mound / N) | 0)) > 12), 6) : null;
+  const set = [['ring', ring], ['ford', ford], ['mound', mound], ['mound2', mound2]].filter(([, c]) => c !== null && c !== undefined);
+  if (!set.length) return;
+  const what = set.map(([k]) => ({ ring: 'выветренный каменный круг над бухтой', ford: 'старый брод', mound: 'безымянный мшистый курган', mound2: 'ещё один курган' })[k]);
+  const ev = log(S, 'genesis', `На пустом острове молча стоят следы Прежних: ${what.join(', ')}. Кто здесь жил и куда ушёл, не знает никто.`, ((set[0][1] % N) + 0.5) * CS, (((set[0][1] / N) | 0) + 0.5) * CS, 40);
+  for (const [k, c] of set) {
+    namePlace(S, { name: OLD_NAME[k], kind: k === 'ford' ? 'ford' : k === 'ring' ? 'hill' : 'field', old: k === 'mound2' ? 'mound' : k, c, x: ((c % N) + 0.5) * CS, y: (((c / N) | 0) + 0.5) * CS, ev: ev.id });
+    loreStats(S).traces++;
+  }
+}
+// which answer a village tells, from what it carries
+function oldTaleOf(S, g) {
+  const f = faithOf(S, g.faith), h = k => hash01(g.id * 17 + (S.seed | 0) * 3 + k * 101) * 1.6;
+  const score = {
+    oath: (f && (f.zeal === 'zealous' || f.zeal === 'fanatic') ? 1.2 : 0) + h(1),
+    feud: (g.origin === 'refugees' ? 0.8 : 0) + ((g.mem || []).some(m => m.kind === 'blood' && m.w > 0.8) ? 0.8 : 0) + h(2),
+    sea: (g.origin === 'fishers' || g.origin === 'traders' ? 1.2 : 0) + h(3),
+    plague: ((g.mem || []).some(m => m.sub === 'plague' || m.kind === 'plague') ? 1.2 : 0) + h(4) + 0.2
+  };
+  return Object.keys(score).sort((x, y) => score[y] - score[x])[0];
+}
+const awes = f => f && (f.base === 'культ Предков' || f.base === 'культ Горы' || f.mode === 'rites');
+function oldYear(S) {
+  const ps = oldPlaces(S); if (!ps.length) return;
+  const L = loreStats(S);
+  for (const g of S.groups) {
+    if (g.dead || !g.home) continue;
+    for (const p of ps) {
+      if (Math.hypot(p.x - g.home.x, p.y - g.home.y) > OLD_REACH) continue;
+      const tales = g.oldTales || (g.oldTales = {});
+      if (tales[p.id]) continue;
+      const v = oldTaleOf(S, g), first = !Object.keys(tales).length;
+      tales[p.id] = { v, t: S.tick };
+      L.tales++; L[v]++;
+      let ev = null;
+      if (first) ev = log(S, 'myth', `В «${g.name}» рассказывают о Прежних: ${OLD_TALE[v]}. Вон ${p.name} — память о них`, p.x, p.y, g.hue, { gs: [g.id], why: sent([`деревня стоит в виду места ${p.name}`, { feud: 'сами бежали от войны и помнят кровь', oath: 'их вера строга к клятвам', sea: 'сами пришли с моря', plague: 'так говорят старики у костра' }[v]]) });
+      if (ev) tales[p.id].ev = ev.id;
+    }
+  }
+  // a generation of telling of a broken oath: the stones or a mound become holy, one place of the Former for each faith
+  for (const g of S.groups) {
+    if (g.dead || !g.home || !g.oldTales) continue;
+    const f = faithOf(S, g.faith); if (!awes(f) || ps.some(q => q.sacred === g.faith && q.old)) continue;
+    for (const p of ps) {
+      const tl = g.oldTales[p.id];
+      if (!tl || tl.v !== 'oath' || S.tick - tl.t < 360 * 15 || p.old === 'ford' || p.sacred || p.defiled) continue;
+      p.sacred = g.faith; p.hero = 'Прежних'; p.cultSince = S.tick; L.holy++;
+      const hev = log(S, 'faith', `«${g.name}» почитает ${p.name}: здесь лежат Прежние, что нарушили клятву, и их надо задабривать`, p.x, p.y, f.hue, { gs: [g.id], causes: tl.ev ? [tl.ev] : undefined, why: sent(['о Прежних здесь рассказывают уже поколение', `${f.name} чтит ${f.base === 'культ Горы' ? 'гору' : f.base === 'культ Предков' ? 'предков' : 'редкие сильные обряды'}`]) });
+      p.cultEv = hev.id;
+      break;
+    }
+  }
+  // a mound under the plough
+  for (const p of ps) {
+    if (p.old !== 'mound' || p.defiled) continue;
+    const g = S.groups.find(o => !o.dead && o.home && o.fields.some(f => f.c === p.c)); if (!g) continue;
+    p.defiled = S.tick; L.defiled++;
+    const Ld = S._a.get(g.leader), tale = g.oldTales && g.oldTales[p.id];
+    const dev = log(S, 'faith', `«${g.name}» распахивает ${p.name}${tale && tale.v === 'oath' ? ' — старики говорят, быть беде' : ''}`, p.x, p.y, g.hue, { gs: [g.id], why: sent([`земли у деревни мало хорошей`, Ld ? `${Ld.name} ${fem(Ld, 'велел', 'велела')} пахать` : null].filter(Boolean)) });
+    if (Ld) for (const id of g.members) { const a = S._a.get(id); if (a && a !== Ld && (a.piety || 0) > 0.6 && awes(faithOf(S, a.faith))) bump(a, Ld, -0.15); }
+    if (p.sacred) for (const o of S.groups) if (!o.dead && o.home && o.faith === p.sacred) remember(S, o, { ev: dev.id, kind: 'blood', tone: 'loss', w: o === g ? 0.6 : 0.9, what: `осквернение кургана Прежних`, other: o === g ? undefined : g.id, place: p.id });
+  }
+}
+function oldView(S) {
+  return oldPlaces(S).map(p => ({ id: p.id, name: p.name, old: p.old, x: p.x, y: p.y, sacred: p.sacred ? ((S.faiths || {})[p.sacred] || {}).name || null : null, defiled: p.defiled ? Math.floor(p.defiled / 360) : null,
+    tales: S.groups.filter(g => g.oldTales && g.oldTales[p.id]).map(g => ({ g: g.id, village: g.name, tale: OLD_TALE[g.oldTales[p.id].v], since: Math.floor(g.oldTales[p.id].t / 360) })) }));
+}
