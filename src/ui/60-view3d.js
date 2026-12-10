@@ -1088,6 +1088,7 @@ if (gRDet > 0.005) {
     // Живой мир: people are small from afar, so a press near one on the ground counts too
     const camDist = hitG ? V3.cam.position.distanceTo(hitG.point) : 400;
     if (!person && hitG && typeof pickPersonNear === 'function') person = pickPersonNear(hitG.point.x, hitG.point.z, Math.max(3, Math.min(14, camDist * 0.012)));
+    if (typeof heroWalkClick === 'function' && heroWalkClick(hitG, person, e)) return;
     if (typeof clickWorld === 'function' && (person || hitG) && clickWorld(hitG ? hitG.point.x : 0, hitG ? hitG.point.z : 0, Math.max(2, Math.min(18, camDist * 0.01)), person)) return;
     if (typeof handle3DWayClick === 'function') handle3DWayClick(e);
   });
@@ -2276,6 +2277,7 @@ function updateAtmosphere3D(W0, now) {
 function render3D(now) {
   if (V3.ctxLost) return;
   const W0 = S;
+  if (typeof heroWalkApply === 'function') heroWalkApply(now); // the hero the player leads by hand (63-hero-walk)
   const camDist = V3.cam.position.distanceTo(V3.ctl.target);
   const lod = camDist > 920 ? 0 : camDist > 460 ? 1 : 2;
   if (lod !== V3.lod) {
@@ -2311,7 +2313,8 @@ function render3D(now) {
     const a = W0.agents[i], d = D.get(a.id); if (!d) continue;
     // Realistic human proportions (~0.68x of old pawns -> ~4.2 units tall, cleanly below house eaves & doorways!)
     const g = a.group && W0._g.get(a.group), s = (a.role === 'leader' ? 1.14 : 1) * 0.68;
-    const plan = useDaily3 && dailyRoutes.get(a.id);
+    // a hero the player leads walks where he is led, not by his day plan
+    const plan = useDaily3 && !(typeof heroWalkLed === 'function' && heroWalkLed(a.id)) && dailyRoutes.get(a.id);
     const life = plan && typeof agentLifeState === 'function' ? agentLifeState(plan, S.minute) : { doing: null, pose: 'stand' };
     const aboard = plan && plan.kind === 'seaFish' && plan.sea && S.minute >= plan.sea.sail && S.minute <= plan.sea.land;
     let rawX = d.x, rawZ = d.y;
@@ -2697,7 +2700,7 @@ function render3D(now) {
     if (cnt > 0) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
   const orbiting = typeof stepVillageOrbit3D === 'function' && stepVillageOrbit3D(now);
-  const tracked = !orbiting ? followedPlace() : null;
+  const tracked = !orbiting ? ((typeof heroWalkPlace3D === 'function' && heroWalkPlace3D()) || followedPlace()) : null;
   if (tracked && !directedCamera()) {
     if (V3.fly && V3.fly.distance !== undefined) { V3.fly.x = tracked.x; V3.fly.z = tracked.y; }
     else V3.fly = { x: tracked.x, z: tracked.y };
