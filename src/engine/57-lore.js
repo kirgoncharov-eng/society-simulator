@@ -178,9 +178,9 @@ function oldTraces(S) {
   const set = [['ring', ring], ['ford', ford], ['mound', mound], ['mound2', mound2]].filter(([, c]) => c !== null && c !== undefined);
   if (!set.length) return;
   const what = set.map(([k]) => ({ ring: 'выветренный каменный круг над бухтой', ford: 'старый брод', mound: 'безымянный мшистый курган', mound2: 'ещё один курган' })[k]);
-  const ev = log(S, 'genesis', `На пустом острове молча стоят следы Прежних: ${what.join(', ')}. Кто здесь жил и куда ушёл, не знает никто.`, ((set[0][1] % N) + 0.5) * CS, (((set[0][1] / N) | 0) + 0.5) * CS, 40);
+  const ev = cite(S, log(S, 'genesis', `На пустом острове молча стоят следы Прежних: ${what.join(', ')}. Кто здесь жил и куда ушёл, не знает никто.`, ((set[0][1] % N) + 0.5) * CS, (((set[0][1] / N) | 0) + 0.5) * CS, 40).id);
   for (const [k, c] of set) {
-    namePlace(S, { name: OLD_NAME[k], kind: k === 'ford' ? 'ford' : k === 'ring' ? 'hill' : 'field', old: k === 'mound2' ? 'mound' : k, c, x: ((c % N) + 0.5) * CS, y: (((c / N) | 0) + 0.5) * CS, ev: ev.id });
+    namePlace(S, { name: OLD_NAME[k], kind: k === 'ford' ? 'ford' : k === 'ring' ? 'hill' : 'field', old: k === 'mound2' ? 'mound' : k, c, x: ((c % N) + 0.5) * CS, y: (((c / N) | 0) + 0.5) * CS, ev });
     loreStats(S).traces++;
   }
 }
@@ -210,7 +210,7 @@ function oldYear(S) {
       L.tales++; L[v]++;
       let ev = null;
       if (first) ev = log(S, 'myth', `В «${g.name}» рассказывают о Прежних: ${OLD_TALE[v]}. Вон ${p.name} — память о них`, p.x, p.y, g.hue, { gs: [g.id], why: sent([`деревня стоит в виду места ${p.name}`, { feud: 'сами бежали от войны и помнят кровь', oath: 'их вера строга к клятвам', sea: 'сами пришли с моря', plague: 'так говорят старики у костра' }[v]]) });
-      if (ev) tales[p.id].ev = ev.id;
+      if (ev) tales[p.id].ev = cite(S, ev.id);
     }
   }
   // a generation of telling of a broken oath: the stones or a mound become holy, one place of the Former for each faith
@@ -334,7 +334,7 @@ function omenYear(S) {
 }
 function omen(S, k, ev, g0) {
   const O = omenStats(S); O[k]++;
-  (S.omens || (S.omens = [])).push({ k, t: S.tick, ev: ev.id }); if (S.omens.length > 30) S.omens.shift();
+  (S.omens || (S.omens = [])).push({ k, t: S.tick, ev: cite(S, ev.id) }); if (S.omens.length > 30) S.omens.shift();
   const live = S.groups.filter(g => g.home && !g.dead), blame = [];
   for (const g of live) {
     const f = faithOf(S, g.faith), hit = k === 'drought' || (k === 'plague' && g0 && (g === g0 || Math.hypot(g.home.x - g0.home.x, g.home.y - g0.home.y) < 250));
@@ -415,7 +415,7 @@ function sayingYear(S) {
       (g.sayings || (g.sayings = [])).push({ k, t: S.tick, ev: ev || null, g: g.id });
       loreStats(S).sayings = (loreStats(S).sayings || 0) + 1;
       const sev = log(S, 'myth', `В «${g.name}» теперь говорят: «${SAYINGS[k].text}»`, g.home.x, g.home.y, g.hue, { gs: [g.id], causes: ev ? [ev] : undefined, why: sent([ruin ? `деревня «${ruin}» опустела по соседству` : `деревня помнит: ${SAYINGS[k].why}`]) });
-      g.sayings[g.sayings.length - 1].sev = sev.id;
+      g.sayings[g.sayings.length - 1].sev = cite(S, sev.id); if (ev) cite(S, ev);
       break; // one new saying a year: a village does not grow wise all at once
     }
   }
