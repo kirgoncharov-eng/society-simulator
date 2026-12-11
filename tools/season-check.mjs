@@ -28,7 +28,7 @@ function play(seed, pick, years = 3, sex = 'm') {
         log.picks[opt] = (log.picks[opt] || 0) + 1;
         order(S, 'answer', { ask: x.id, opt });
       } else if (x.k === 'wed') { log.wedAsk ??= S.tick; order(S, 'answer', { ask: x.id, opt: 'yes' }); }
-      else order(S, 'answer', { ask: x.id, opt: x.def });
+      else { if (x.k === 'case') CASES[x.c] = (CASES[x.c] || 0) + 1; order(S, 'answer', { ask: x.id, opt: x.def }); }
     }
     SIM.step(S);
     const a = S._a.get(h.id); if (!a) break;
@@ -43,6 +43,7 @@ function play(seed, pick, years = 3, sex = 'm') {
   log.owed = a ? S.agents.filter(o => o.bonds && o.bonds[a.id] && o.bonds[a.id][0] === 'debt').length : 0;
   return { S, h, log };
 }
+const CASES = {};
 const yr = t => (t == null ? '—' : (t / 360).toFixed(1));
 
 // 1. the question comes every season, with the village's work as the default
@@ -88,4 +89,6 @@ console.log(`season: своя изба за 3 года — ${share(r => r.roof.r
 assert.ok(share(r => r.roof.roofT != null) >= Math.ceil(rows.length / 2), 'own timber rarely brings an own house');
 assert.ok(share(r => r.court.wedT != null) >= share(r => r.serve.wedT != null), 'the gatherings do not help to marry');
 assert.ok(share(r => r.help.owed > r.serve.owed) === rows.length, 'help does not make anyone owe the hero');
+console.log(`season: случаи — ${Object.entries(CASES).sort((p, q) => q[1] - p[1]).map(([c, n]) => `${c} ${n}`).join(', ')}`);
+assert.ok(Object.keys(CASES).length >= 8, `too few kinds of cases: ${Object.keys(CASES)}`);
 console.log('season-check: ok');
