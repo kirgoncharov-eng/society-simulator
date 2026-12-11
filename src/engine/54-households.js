@@ -31,7 +31,7 @@ function householdsMonth(S) {
     // someone else's home (unless they already own one, like a widow who stays)
     const kidsOf1 = new Set((S.kids || []).flatMap(k => [k.mo, k.fa]));
     const ownsHouse = new Set(live.map(h => h.owner));
-    const settled = ms => ms.length > 1 || kidsOf1.has(ms[0].id) || ownsHouse.has(ms[0].id);
+    const settled = ms => ms.length > 1 || kidsOf1.has(ms[0].id) || ownsHouse.has(ms[0].id) || (!!S.hero && heroSetsUp(S, ms)); // m82: his own timber
     g.wantH = [...fam.values()].filter(settled).length;
     // houses whose owner is gone: the widow keeps it, else the eldest child in the village, else it stands empty
     for (const h of live) {

@@ -132,6 +132,7 @@ function jobs(S, g, chooseSite = true) {
   // the old who are not needed elsewhere sit by the house, mind the children and the garden
   for (const m of free) m.job = m.age > 62 && m.house ? 'home' : 'gather';
   if (S.deals) dealJobs(S, g, mem, buildingSeason, harvesting); // КМ1.1: a contributor works for the mill
+  if (S.hero && S.hero.task) heroTaskJob(S, g); // m82: the hero's work for the season
 }
 
 

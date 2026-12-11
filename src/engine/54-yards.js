@@ -129,6 +129,7 @@ function yardsMonth(S, g, fam) {
     if (custom !== 'eldest' && (custom === 'share' || hash01(next.head) < 0.5)) for (const pid of [H.father, H.mother, sp && sp.father, sp && sp.mother]) { const p = pid && S._a.get(pid); const ph = p && p.group === g.id && houseOf(g, p.house); if (ph && !ph.ruined && ph.owner === p.id) { parent = ph; break; } }
     g.yardNext = { head: next.head, hk: kindFor(S, g, next.ms, kidsBy, mid), parent: parent ? parent.id : null, q: quarterFor(S, g, next.ms, H) };
   } else g.yardNext = null;
+  if (S.hero) heroRoofNext(S, g, fam); // m82: whoever brought his own timber is not made to wait his turn
 }
 /* ---------- choosing the works (from jobs) ---------- */
 // a new house for the family next in line: its kind, cost and place

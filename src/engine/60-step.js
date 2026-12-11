@@ -42,7 +42,7 @@ function step(S, plans) {
   inflow(S);
   resolveBeerDeaths(S);
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
-  if (S.hero) { heroDay(S); askDay(S); } // КМ1.3: what the hero came to know today
+  if (S.hero) { heroDay(S); seasonDay(S); askDay(S); } // КМ1.3: what the hero came to know today
 }
 
 function nodeOf(S, id) {
@@ -347,6 +347,7 @@ function produce(S, fishing, light, season) {
             const v = cutWood(S, g, c, (m.firewood ? 0.29 : 0.1) * e * syn * HAUL * ironBonus, m.firewood);
             if (v > 0) {
               load(m, kind, v); worked = true;
+              if (m.htask && !m.firewood) heroLogs(S, m, v); // m82: the hero's own timber
               const harvest = S.stats.forestTrips ||= [0, 0];
               harvest[0]++; harvest[1] += dist(g.home, point);
               const stock = m.firewood ? 'fuelCut' : 'timberCut';
@@ -416,7 +417,7 @@ function produce(S, fishing, light, season) {
     for (const c of list) {
       const v = c.pot * f;
       if (c.g) {
-        if (c.g.home && c.g._gath && c.g._gath.length) { const tot2 = c.g._gath.reduce((s2, x) => s2 + x[1], 0) || 1; for (const [m, pt] of c.g._gath) load(m, 'food', v * pt / tot2); }
+        if (c.g.home && c.g._gath && c.g._gath.length) { const tot2 = c.g._gath.reduce((s2, x) => s2 + x[1], 0) || 1; for (const [m, pt] of c.g._gath) { const x = m.htask ? heroCatch(S, m, v * pt / tot2) : v * pt / tot2; if (x > 0 || !m.htask) load(m, 'food', x); } }
         else c.g.treasury += v;
         if (gs.length > 1) { c.g.rivals = c.g.rivals || {}; for (const o of gs) if (o !== c) c.g.rivals[o.g.id] = (c.g.rivals[o.g.id] || 0) + (1.2 - f); }
       }
