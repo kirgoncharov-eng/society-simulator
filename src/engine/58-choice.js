@@ -10,9 +10,9 @@
 //   time on every new question, so a player always answers).
 // - Answers go through the day-boundary queue (order «answer»): one seed with one record of intentions is one world.
 // - The world never breaks the hero's word or goes courting for him: those he does by his own orders.
-const ASK_DAYS = { wed: 12, retainer: 20, faith: 30, lodge: 20, pledge: 20, ryadIn: 15, feud: 20 };
+const ASK_DAYS = { season: 6, wed: 12, retainer: 20, faith: 30, lodge: 20, pledge: 20, ryadIn: 15, feud: 20 };
 const ASK_COOL = 360 * 2;        // a refusal is not asked again of the same person for two years
-const ASK_OPT = ['yes', 'no', 'gift', 'wait'];
+const ASK_OPT = ['yes', 'no', 'gift', 'wait', 'serve', 'roof', 'field', 'hunt', 'court', 'help', 'help2']; // m82: the season's work
 
 const deciding = (S, a) => !!(a && S.hero && S.hero.decide && !S.hero.dead && S.hero.id === a.id);
 const heroDeciding = S => (S.hero && S.hero.decide && !S.hero.dead ? S._a.get(S.hero.id) || null : null);
@@ -160,6 +160,7 @@ function askResolve(S, a, x, opt, late) {
   H.last1 = { k: x.k, opt, t: S.tick, title: x.title, label: (x.opts.find(p => p[0] === opt) || [])[1] || '', late: late ? 1 : 0 };
   const said = (txt, ok) => { H.last1.txt = txt; return { ok: ok !== false, said: txt }; };
   const g = a.group && S._g.get(a.group);
+  if (x.k === 'season') return seasonPick(S, a, x, opt, said); // m82
   if (x.k === 'wed') {
     const f = S._a.get(x.f), m = S._a.get(x.m);
     if (opt === 'yes') {

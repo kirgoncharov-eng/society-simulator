@@ -26,7 +26,7 @@ function heroPath(a, g) {
     key: 'home', title: 'Осесть на острове', done: !!(g && g.home),
     doneText: g ? `Община «${g.name}» осела и ставит деревню.` : '',
     now: !g ? (a.guide ? `Вы живёте своим станом. Можно жить так или просить приюта в деревне.` : 'У вас нет своих. Без общины нет ни поля, ни крова, ни защиты. Попросите приюта у ближней деревни: кнопки во вкладке «Герой».')
-      : 'Пока община ищет берег, можно пустить время. На первом важном выборе игра остановится.',
+      : 'Пока община ищет берег, пустите время. Когда она осядет, вы выберете, чем займётесь в этот сезон.',
     acts: !g && !a.guide ? `<button type="button" class="main" data-hero-open>Просить приюта</button>` : PLAY_BTN('Пустить время'),
   });
   // 2. a family: without it the line ends with the hero
@@ -34,7 +34,7 @@ function heroPath(a, g) {
   steps.push({
     key: 'spouse', title: a.sex === 'f' ? 'Выйти замуж' : 'Жениться', done: !!a.spouse,
     doneText: a.spouse ? `${sexW(a, 'Вы женаты', 'Вы замужем')}: ${(S._a.get(a.spouse) || {}).name || ''}.` : '',
-    now: `Без ${sexW(a, 'жены', 'мужа')} не будет детей, а дети — это продолжение игры: когда вы умрёте, вы продолжите за ребёнком. ${a.sex === 'f' ? 'Женихи приходят сами, и решать вам, за кого идти. Можно и самой искать мужа.' : 'Свататься нужно самому: нажмите «Свататься» и выберите, к кому идти. Бывает, что и невеста сама захочет пойти за вас — решать вам.'} Ответ придёт на рассвете.`,
+    now: `Без ${sexW(a, 'жены', 'мужа')} не будет детей, а дети — это продолжение игры: когда вы умрёте, вы продолжите за ребёнком. Вернее всего — выбрать на сезон «Ходить на посиделки»: кому приглянетесь, ${a.sex === 'f' ? 'тот посватается' : 'та сама захочет пойти за вас'}. ${a.sex === 'f' ? 'Можно и самой искать мужа.' : 'Можно и свататься самому.'} Ответ придёт на рассвете.`,
     acts: court ? `<button type="button" class="main" data-hero-form="court">${a.sex === 'f' ? 'Искать мужа' : 'Свататься'}</button><button type="button" data-hero-ff>Ждать предложения</button>` : PLAY_BTN('Пустить время'),
   });
   // 3. a roof: houses are raised by the whole community over months; a lodging is quicker
@@ -42,8 +42,7 @@ function heroPath(a, g) {
   steps.push({
     key: 'roof', title: 'Своя крыша', done: !!(a.shel || a.house),
     doneText: 'У вас есть крыша над головой.',
-    now: hosts.length ? 'Вы живёте в шалаше, а зимой в нём болеют. Избы ставят всей общиной. Быстрее — проситься на постой к хозяину избы и платить ему зерном.'
-      : 'Вы живёте в шалаше. Избы ставят всей общиной, это займёт месяцы; вам изба достанется в свой черёд. Пустите время.',
+    now: `Вы живёте в шалаше, а зимой в нём болеют. Выберите на сезон «Ставить свою избу»: навозите брёвен — и деревня поставит избу вам следующей.${hosts.length ? ' Быстрее — проситься на постой к хозяину избы и платить ему зерном.' : ''}`,
     acts: hosts.length ? `<button type="button" class="main" data-hero-pick="lodge">Проситься на постой</button>${PLAY_BTN('Ждать своей избы')}` : PLAY_BTN('Ждать своей избы'),
   });
   // 4. the first year: work, harvest, winter
@@ -51,7 +50,7 @@ function heroPath(a, g) {
   steps.push({
     key: 'year', title: 'Прожить первый год', done: lived >= 360,
     doneText: 'Первый год позади.',
-    now: `Община сама решает, кому рубить лес, кому пахать и рыбачить; хлеб приходит с жатвой осенью. Ваш запас — ${measW(a.wealth)}. ${share.length ? 'Чтобы хлеба было больше, можно взять у соседа поле исполу: половина урожая ваша.' : ''} До конца года ${yearsLeft(360 - lived)}.`,
+    now: `В начале каждого сезона вы решаете, чем заняться: работать на общину, промышлять для себя, помогать соседям, ставить свою избу. Ваш запас — ${measW(a.wealth)}. ${share.length ? 'Можно и взять у соседа поле исполу: половина урожая ваша.' : ''} До конца года ${yearsLeft(360 - lived)}.`,
     acts: `${share.length ? `<button type="button" data-hero-pick="share">Взять поле исполу</button>` : ''}${PLAY_BTN('Жить дальше')}`,
   });
   // 5. children
@@ -100,7 +99,8 @@ function heroGuideRender(force) {
   const steps = heroPath(a, g), cur = steps.find(s => !s.done), i = cur ? steps.indexOf(cur) : steps.length;
   const trouble = heroTrouble(a, g), wait = heroWaiting();
   const askBar = typeof choiceBar === 'function' ? choiceBar() : '';
-  const k = `${a.id}|${steps.map(s => +s.done).join('')}|${Math.floor(S.tick / 30)}|${trouble}|${wait}|${playing}|${typeof CHOICE !== 'undefined' && CHOICE.ff}|${GUIDE.toast}|${Math.round(a.wealth)}|${askBar}`;
+  const seasonB = typeof seasonBar === 'function' ? seasonBar(a) : '';
+  const k = `${a.id}|${steps.map(s => +s.done).join('')}|${Math.floor(S.tick / 30)}|${trouble}|${wait}|${playing}|${typeof CHOICE !== 'undefined' && CHOICE.ff}|${GUIDE.toast}|${Math.round(a.wealth)}|${askBar}|${seasonB}`;
   if (!force && k === guideKey) return;
   guideKey = k;
   el.hidden = false;
@@ -110,6 +110,7 @@ function heroGuideRender(force) {
   el.innerHTML = `<div class="hg-top">${head}<span class="hg-dots" aria-label="Путь жизни">${dots}</span></div>
     ${GUIDE.toast ? `<p class="hg-toast">✓ ${esc(GUIDE.toast)}</p>` : ''}
     ${askBar}
+    ${seasonB}
     ${trouble ? `<p class="hg-trouble">${esc(trouble)}</p>` : ''}
     <p class="hg-text">${esc(text)}</p>
     ${wait ? `<p class="hg-wait">${esc(wait)}</p>` : ''}
