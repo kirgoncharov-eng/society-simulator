@@ -40,3 +40,18 @@ assert(!body.innerHTML.includes('data-act="stand"'));
 x=play('pin/3 ferry pin/0 stand');
 assert(x.chief&&!x.broken);
 console.log('Нарушенное слово нельзя выкупить голосами. Арли вернулся после работы на переправе.');
+
+// Отдельно сверяем основу вступления с первым годом без героя.
+const {default:M}=await import('../../dist/sim.cjs');
+assert.equal(M.MODEL.v,'m84');
+const world=M.newWorld(5000,{});
+while(world.tick<360)M.step(world);
+const diary=world.events.filter(x=>x.gs?.includes(47));
+for(const [day,fragment] of [[0,'9 человек'],[29,'основывает'],[36,'Данро'],[207,'рыбацкая лодка'],[210,'не хватает дров'],[360,'иссяк лес. Вон Старый брод']]){
+  assert(diary.some(x=>x.t===day&&x.text.includes(fragment)),fragment);
+}
+assert.equal(diary.filter(x=>x.t===55&&x.text.includes('торговый путь')).length,2);
+for(const name of ['Камни Прежних','Старый брод','Курган Прежних'])assert(world.places.some(x=>x.name===name));
+for(const [id,name] of [[41,'Нуми'],[38,'Ромир'],[44,'Арли'],[51,'Риви'],[32,'Роорар']])assert.equal(world._a.get(id).name,name);
+assert.equal(Math.floor(world._a.get(41).age),34);
+console.log('Имена, места, события и предание совпали с первым годом острова 5000.');
