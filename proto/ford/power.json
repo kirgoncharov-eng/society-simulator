@@ -1,0 +1,815 @@
+[
+  {
+    "seed": 5000,
+    "eligible": 3,
+    "name": "Нуми",
+    "by": 41,
+    "village": "Дело Ютла",
+    "vote": [
+      4,
+      6,
+      "Ромир"
+    ],
+    "win": true,
+    "low": {
+      "end": "left",
+      "days": 1138,
+      "offered": 12,
+      "ordered": [
+        "bath",
+        "bath",
+        "fboat",
+        "granary",
+        "granary",
+        "shrine",
+        "granary",
+        "granary",
+        "field",
+        "field",
+        "field",
+        "granary"
+      ],
+      "begun": [
+        539,
+        599,
+        629
+      ]
+    },
+    "high": {
+      "end": "left",
+      "days": 1468,
+      "offered": 16,
+      "ordered": [
+        "shrine",
+        "fboat",
+        "granary",
+        "fboat",
+        "workshop",
+        "granary",
+        "workshop",
+        "shrine",
+        "shrine",
+        "shrine",
+        "shrine",
+        "granary",
+        "granary",
+        "granary",
+        "granary",
+        "granary"
+      ],
+      "begun": [
+        539
+      ]
+    }
+  },
+  {
+    "seed": 12919,
+    "eligible": 0,
+    "name": "Данол",
+    "by": 45,
+    "village": "Братство Лату",
+    "low": {
+      "end": "chief",
+      "days": 2520,
+      "other": "Данол",
+      "offered": 14,
+      "ordered": [
+        "tower",
+        "workshop",
+        "granary",
+        "bath",
+        "fboat",
+        "shrine",
+        "tower",
+        "field",
+        "fboat",
+        "field",
+        "field",
+        "fboat",
+        "field",
+        "field"
+      ],
+      "begun": [
+        509,
+        569,
+        659,
+        869,
+        929,
+        1019,
+        1289,
+        1379,
+        1619,
+        1649
+      ]
+    },
+    "high": {
+      "end": "chief",
+      "days": 2520,
+      "other": "Данол",
+      "offered": 12,
+      "ordered": [
+        "tower",
+        "fboat",
+        "workshop",
+        "granary",
+        "tower",
+        "granary",
+        "shrine",
+        "tower",
+        "bath",
+        "field",
+        "bath",
+        "bath"
+      ],
+      "begun": [
+        509,
+        569,
+        869,
+        929,
+        1019,
+        1259,
+        1379
+      ]
+    }
+  },
+  {
+    "seed": 20838,
+    "eligible": 0,
+    "name": "Виар",
+    "by": 71,
+    "village": "Совет Дарми",
+    "low": {
+      "end": "chief",
+      "days": 2520,
+      "other": "Виар",
+      "offered": 9,
+      "ordered": [
+        "workshop",
+        "granary",
+        "shrine",
+        "bath",
+        "workshop",
+        "workshop",
+        "field",
+        "field",
+        "field"
+      ],
+      "begun": [
+        465,
+        555,
+        675,
+        855,
+        915,
+        1005,
+        1185
+      ]
+    },
+    "high": {
+      "end": "chief",
+      "days": 2520,
+      "other": "Виар",
+      "offered": 10,
+      "ordered": [
+        "workshop",
+        "granary",
+        "workshop",
+        "field",
+        "bath",
+        "bath",
+        "field",
+        "field",
+        "shrine",
+        "shrine"
+      ],
+      "begun": [
+        465,
+        555,
+        645,
+        855,
+        915,
+        1005,
+        1215
+      ]
+    }
+  },
+  {
+    "seed": 28757,
+    "eligible": 1,
+    "name": "Фака",
+    "by": 50,
+    "village": "Артель Анол",
+    "vote": [
+      4,
+      6,
+      "Тудар"
+    ],
+    "win": true,
+    "low": {
+      "end": "chief",
+      "days": 2520,
+      "other": "Фака",
+      "offered": 12,
+      "ordered": [
+        "granary",
+        "shrine",
+        "field",
+        "bath",
+        "fboat",
+        "bath",
+        "field",
+        "field",
+        "field",
+        "fboat",
+        "fboat",
+        "fboat"
+      ],
+      "begun": [
+        496,
+        556,
+        646,
+        856,
+        916,
+        1726,
+        1966,
+        1996,
+        2086,
+        2686
+      ]
+    },
+    "high": {
+      "end": "chief",
+      "days": 2520,
+      "other": "Фака",
+      "offered": 7,
+      "ordered": [
+        "granary",
+        "bath",
+        "fboat",
+        "shrine",
+        "field",
+        "shrine",
+        "field"
+      ],
+      "begun": [
+        496,
+        556,
+        646,
+        826,
+        916,
+        1906
+      ]
+    }
+  },
+  {
+    "seed": 36676,
+    "eligible": 0,
+    "name": "Нуисэл",
+    "by": 68,
+    "village": "Братство Венсеор",
+    "low": {
+      "end": "left",
+      "days": 148,
+      "other": "Иска",
+      "offered": 2,
+      "ordered": [
+        "granary",
+        "field"
+      ],
+      "begun": []
+    },
+    "high": {
+      "end": "left",
+      "days": 838,
+      "other": "Иска",
+      "offered": 10,
+      "ordered": [
+        "granary",
+        "field",
+        "shrine",
+        "granary",
+        "bath",
+        "workshop",
+        "workshop",
+        "granary",
+        "granary",
+        "granary"
+      ],
+      "begun": [
+        509,
+        569,
+        899,
+        929
+      ]
+    }
+  },
+  {
+    "seed": 44595,
+    "eligible": 0,
+    "name": "Даран",
+    "by": 52,
+    "village": "Совет Мэре",
+    "low": {
+      "end": "chief",
+      "days": 2520,
+      "other": "Даран",
+      "offered": 14,
+      "ordered": [
+        "bath",
+        "granary",
+        "bath",
+        "fboat",
+        "shrine",
+        "field",
+        "workshop",
+        "field",
+        "shrine",
+        "shrine",
+        "shrine",
+        "field",
+        "field",
+        "field"
+      ],
+      "begun": [
+        524,
+        554,
+        644,
+        824,
+        914,
+        1004,
+        1244,
+        1274,
+        1724,
+        2624,
+        2714
+      ]
+    },
+    "high": {
+      "end": "chief",
+      "days": 2520,
+      "other": "Даран",
+      "offered": 12,
+      "ordered": [
+        "bath",
+        "bath",
+        "workshop",
+        "shrine",
+        "granary",
+        "shrine",
+        "field",
+        "field",
+        "granary",
+        "field",
+        "granary",
+        "field"
+      ],
+      "begun": [
+        524,
+        554,
+        854,
+        914,
+        1004,
+        1184,
+        1274,
+        2804
+      ]
+    }
+  },
+  {
+    "seed": 52514,
+    "eligible": 11,
+    "name": "Лейвел",
+    "by": 67,
+    "village": "Артель Каса",
+    "vote": [
+      6,
+      6,
+      "Элвел"
+    ],
+    "win": true,
+    "low": {
+      "end": "chief",
+      "days": 2520,
+      "other": "Лейвел",
+      "offered": 14,
+      "ordered": [
+        "field",
+        "workshop",
+        "fboat",
+        "granary",
+        "granary",
+        "granary",
+        "shrine",
+        "bath",
+        "bath",
+        "bath",
+        "field",
+        "field",
+        "field",
+        "field"
+      ],
+      "begun": [
+        495,
+        555,
+        645,
+        945,
+        1005,
+        1245,
+        1905
+      ]
+    },
+    "high": {
+      "end": "out",
+      "days": 2173,
+      "other": "Элвен",
+      "denial": {
+        "ok": false,
+        "why": "долю в общем хлебе назначает глава деревни"
+      },
+      "offered": 24,
+      "ordered": [
+        "workshop",
+        "shrine",
+        "granary",
+        "granary",
+        "granary",
+        "fboat",
+        "granary",
+        "granary",
+        "granary",
+        "granary",
+        "granary",
+        "granary",
+        "granary",
+        "granary",
+        "granary",
+        "granary",
+        "granary",
+        "granary",
+        "granary",
+        "granary",
+        "fboat",
+        "fboat",
+        "fboat",
+        "fboat"
+      ],
+      "begun": [
+        495,
+        555
+      ]
+    }
+  },
+  {
+    "seed": 60433,
+    "eligible": 0,
+    "name": "Ямми",
+    "by": 36,
+    "village": "Артель Боор",
+    "low": {
+      "end": "chief",
+      "days": 2520,
+      "other": "Ямми",
+      "offered": 23,
+      "ordered": [
+        "workshop",
+        "granary",
+        "fboat",
+        "field",
+        "shrine",
+        "field",
+        "shrine",
+        "workshop",
+        "workshop",
+        "fboat",
+        "bath",
+        "workshop",
+        "workshop",
+        "workshop",
+        "workshop",
+        "field",
+        "field",
+        "field",
+        "field",
+        "fboat",
+        "fboat",
+        "field",
+        "field"
+      ],
+      "begun": [
+        509,
+        629,
+        719,
+        899,
+        959,
+        1259,
+        1319,
+        1619,
+        1739,
+        1979,
+        2009,
+        2099,
+        2339,
+        2369,
+        2459
+      ]
+    },
+    "high": {
+      "end": "chief",
+      "days": 2520,
+      "other": "Ямми",
+      "offered": 19,
+      "ordered": [
+        "workshop",
+        "field",
+        "shrine",
+        "field",
+        "bath",
+        "workshop",
+        "bath",
+        "granary",
+        "granary",
+        "granary",
+        "field",
+        "granary",
+        "granary",
+        "field",
+        "field",
+        "granary",
+        "granary",
+        "field",
+        "granary"
+      ],
+      "begun": [
+        509,
+        569,
+        899,
+        929,
+        1319,
+        1649,
+        1979,
+        2039
+      ]
+    }
+  },
+  {
+    "seed": 68352,
+    "eligible": 4,
+    "name": "Рери",
+    "by": 69,
+    "village": "Братство Велну",
+    "vote": [
+      3,
+      4,
+      "Олми"
+    ],
+    "win": true,
+    "low": {
+      "end": "chief",
+      "days": 2520,
+      "other": "Рери",
+      "offered": 28,
+      "ordered": [
+        "granary",
+        "shrine",
+        "fboat",
+        "tower",
+        "fboat",
+        "tower",
+        "field",
+        "tower",
+        "field",
+        "tower",
+        "tower",
+        "tower",
+        "field",
+        "field",
+        "tower",
+        "tower",
+        "field",
+        "field",
+        "tower",
+        "tower",
+        "tower",
+        "tower",
+        "field",
+        "tower",
+        "tower",
+        "tower",
+        "tower",
+        "tower"
+      ],
+      "begun": [
+        495,
+        585,
+        705,
+        915
+      ]
+    },
+    "high": {
+      "end": "chief",
+      "days": 2520,
+      "other": "Рери",
+      "offered": 9,
+      "ordered": [
+        "shrine",
+        "tower",
+        "field",
+        "fboat",
+        "field",
+        "fboat",
+        "fboat",
+        "fboat",
+        "fboat"
+      ],
+      "begun": [
+        495,
+        585,
+        825,
+        975,
+        1245
+      ]
+    }
+  },
+  {
+    "seed": 76271,
+    "eligible": 1,
+    "name": "Литу",
+    "by": 74,
+    "village": "Совет Лаисин",
+    "vote": [
+      5,
+      7,
+      "Мирка"
+    ],
+    "win": true,
+    "low": {
+      "end": "out",
+      "days": 1015,
+      "other": "Орфа",
+      "denial": {
+        "ok": false,
+        "why": "долю в общем хлебе назначает глава деревни"
+      },
+      "offered": 11,
+      "ordered": [
+        "field",
+        "field",
+        "bath",
+        "granary",
+        "granary",
+        "granary",
+        "field",
+        "shrine",
+        "shrine",
+        "field",
+        "workshop"
+      ],
+      "begun": [
+        507,
+        567,
+        627,
+        897,
+        927,
+        987,
+        1227,
+        1287
+      ]
+    },
+    "high": {
+      "end": "dead",
+      "days": 743,
+      "other": "Орфа",
+      "offered": 7,
+      "ordered": [
+        "granary",
+        "workshop",
+        "shrine",
+        "bath",
+        "field",
+        "shrine",
+        "field"
+      ],
+      "begun": [
+        507,
+        837,
+        957
+      ]
+    }
+  },
+  {
+    "seed": 84190,
+    "eligible": 1,
+    "name": "Товелфа",
+    "by": 43,
+    "village": "Община Села",
+    "vote": [
+      2,
+      2,
+      "Серо"
+    ],
+    "win": true,
+    "low": {
+      "end": "left",
+      "days": 448,
+      "offered": 4,
+      "ordered": [
+        "granary",
+        "field",
+        "granary",
+        "granary"
+      ],
+      "begun": [
+        583
+      ]
+    },
+    "high": {
+      "end": "left",
+      "days": 658,
+      "offered": 7,
+      "ordered": [
+        "granary",
+        "granary",
+        "granary",
+        "granary",
+        "granary",
+        "field",
+        "field"
+      ],
+      "begun": [
+        883,
+        973
+      ]
+    }
+  },
+  {
+    "seed": 92109,
+    "eligible": 3,
+    "name": "Мирин",
+    "by": 69,
+    "village": "Артель Олан",
+    "vote": [
+      4,
+      5,
+      "Нудан"
+    ],
+    "win": true,
+    "low": {
+      "end": "chief",
+      "days": 2520,
+      "other": "Мирин",
+      "offered": 10,
+      "ordered": [
+        "granary",
+        "fboat",
+        "shrine",
+        "bath",
+        "bath",
+        "field",
+        "shrine",
+        "workshop",
+        "workshop",
+        "field"
+      ],
+      "begun": [
+        520,
+        550,
+        850,
+        910,
+        1000,
+        1210,
+        1270
+      ]
+    },
+    "high": {
+      "end": "chief",
+      "days": 2520,
+      "other": "Мирин",
+      "offered": 13,
+      "ordered": [
+        "workshop",
+        "granary",
+        "shrine",
+        "fboat",
+        "shrine",
+        "fboat",
+        "fboat",
+        "bath",
+        "field",
+        "field",
+        "field",
+        "bath",
+        "bath"
+      ],
+      "begun": [
+        520,
+        550,
+        640,
+        880,
+        970,
+        1210,
+        1330,
+        1360,
+        1570
+      ]
+    }
+  }
+]

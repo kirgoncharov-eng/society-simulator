@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сто зим · Старый брод</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#112c30;color:#f2e7ca;font:16px/1.45 system-ui,sans-serif}
+main{max-width:1230px;margin:auto;padding:1.6vw}header,.row{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+header{padding:12px 0 20px}b,h1,h2,h3{font-family:Georgia,serif;font-weight:normal}
+h1,h2,h3,p{margin:0 0 10px}h1{font-size:clamp(27px,3vw,45px);line-height:1.1}h2{font-size:30px;line-height:1.12}h3{font-size:20px}
+small,.cap{font:600 12px/1.5 system-ui;letter-spacing:1.4px;text-transform:uppercase;color:#debb76}
+.grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(360px,1fr);gap:20px;align-items:start}
+.map{background:#204649;border:1px solid #688782;border-radius:8px;overflow:hidden}
+svg{width:100%;display:block}svg text{font:600 16px Georgia;fill:#faf0d3;paint-order:stroke;stroke:#193732;stroke-width:5;stroke-linejoin:round;text-anchor:middle}
+svg .sea{font:italic 18px Georgia;stroke:none;opacity:.64}
+svg .site{cursor:pointer}svg .site:hover circle,svg .site:focus circle{stroke:white;stroke-width:5}
+aside{padding:21px;background:#f4e8cc;color:#27372e;border-radius:8px;border-top:5px solid #d19d51}
+aside small{color:#825026}button{font:inherit;font-weight:550;cursor:pointer;color:inherit;border:1px solid #849989;background:transparent;border-radius:5px;padding:8px 11px}
+button:hover{background:#556f671f;border-color:#d99d52}button:disabled{opacity:.58;cursor:default}
+aside button{display:block;width:100%;text-align:left;margin:6px 0;font-size:15px;border-color:#b8aa8c}
+button.main{background:#215858;color:#fff1d3}button.main:hover{background:#326968}
+button.danger{color:#963b1e;border-color:#b37f61}
+.row button{flex:1 0 42%;margin:0;font-size:14px}.row{gap:6px;margin:7px 0}.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{text-align:center}
+.note{background:#e6d6b7;padding:10px 12px;border-left:3px solid #aa713c;font:17px/1.4 Georgia;margin:12px 0}
+.log{padding:14px 18px;font-size:15px}.log div{padding:4px 0}.log span{color:#c5ccad;font-size:13px;display:inline-block;min-width:54px}
+.muted,footer{font-size:14px;opacity:.84}footer{padding:15px 0}hr{border:none;border-top:1px solid #b9a887;margin:15px 0}
+.stats{display:flex;gap:12px;flex-wrap:wrap;padding:10px 15px;background:#173b3b;font-size:15px}
+.stats strong{color:#f6ca82}.intro{font:21px/1.45 Georgia;margin:22px 0}
+@media(max-width:820px){.grid{grid-template-columns:1fr;gap:10px}main{padding:12px}.log div:nth-child(n+3){display:none}aside{padding:14px}.stats{gap:8px;font-size:14px}svg text{font-size:20px}}
+</style>
+<main id="game"></main>
+<script>
+const places=[
+ ['Дело Ютла',178,300,'У смоляного костра сохнут сети. Арли ждёт, когда освободится лодка.'],
+ ['Община Нуто',113,149,'Под навесом сушат поленья. Риви примеряет к веслу чужую рукоять.'],
+ ['Курган Прежних',314,91,'В траве белеет ребро лодки. До моря отсюда полдня ходьбы.'],
+ ['Старый брод',336,388,'Из чёрной воды торчат два ряда камней. Говорят, здесь Прежние в последний раз тащили лодки к морю. Уж не с кургана ли?'],
+ ['Камни Прежних',512,162,'Между плитами лежит перевёрнутый челнок. В днище вырезана птица.'],
+ ['Дом Толей',566,292,'Роорар сушит на жердях рыбу. За домом уже тесно от новых лодок.']
+];
+const roads=[[0,1],[0,3],[1,2],[2,4],[4,5],[3,5]];
+const sites={0:['Амбар',4,'Вмещает 24 меры вместо 12.'],1:['Лесная пристань',4,'Риви присылает по 2 бревна в неделю за меру рыбы.'],3:['Переправа',6,'Связывает берега. Дорога из дома к Роорару займёт неделю вместо двух.'],5:['Рыбный торг',5,'Привозят 2 меры в неделю. С пошлиной — меру и бревно. С обходом дают одну меру, пока не открыт волок.']};
+const intro=[
+ ['Год 0 · Соляные Пределы','Девять в лодке','Соль въелась в швы. Нас девять. На дне лодки кто-то нацарапал название нашего дома. Олну. Ещё не знаем, что обратно никто сегодня не поплывёт.'],
+ ['Дни 29–55 · Дело Ютла','Первая тропа','Мы поставили дома. Данро ушла к Дармиру в Общину Нуто. А следом потянулись торговцы. Ещё недавно я знал каждого, кто шёл по этой тропе.'],
+ ['Дни 207–360 · Берег','Лодка есть. Дров нет.','Первую рыбацкую лодку спустили на воду. Через три дня стало нечем топить. К зиме у нас уже рассказывали, что Прежние ушли за море, когда кончился лес. А Старый брод остался.']
+];
+function start(){return {page:0,w:0,at:0,sel:0,chief:false,plan:false,food:8,wood:3,crew:1,job:null,built:{},votes:2,law:null,backer:null,loss:0,envoys:{},toll:false,log:[],rival:0,cash:2,met:{},next:0,starved:0}}
+let s=start();
+function log(t){s.log.unshift([s.w,t])}
+function active(i){return !!s.built[i]}
+function links(){return roads.concat(s.trail?[[2,5]]:[],active(3)?[[0,5]]:[])}
+function around(){return links().flatMap(([a,b])=>a===s.at?[b]:b===s.at?[a]:[])}
+function winter(w){return (w-1)%16>=12}
+// Уговор деревни переживает смену главы. На первом сходе условия ставят поручители.
+function hands(){return s.law==='wood'?2:1}
+function mayCharge(){return s.chief&&active(3)&&s.law==='wood'}
+function canStand(){return !s.chief&&s.at===0&&!!s.backer&&s.votes>=4&&s.w>=s.next}
+function endorse(who){
+ s.backer=who;s.votes+=2;
+ log(who==='fish'?'Арли и ещё один двор за тебя. Их условие — свободный проход.':'Плотники получили лес. Два двора поручатся за тебя, если пошлина пойдёт на стройки.');
+}
+function charter(){
+ return s.law==='wood'?'Уговор плотников. В лес можно отправить до двух человек. С торговых лодок можно брать бревно в общий запас.':'Уговор рыбаков. Двое остаются на ловле. За проход не берут платы.';
+}
+function flow(){
+ const cold=winter(s.w+1),trade=active(5)&&active(3),buy=active(1)&&s.food>0;
+ return {food:(3-s.crew)*(cold?1:2)-4+(trade?(s.toll||s.bypass&&!s.trail?1:2):0)-(buy?1:0),
+ wood:s.crew-(s.job&&s.crew?1:0)+(buy?2:0)+(s.toll&&trade?1:0)}
+}
+function canBuild(i){
+ if(i===1&&!s.oar)return 'Спроси Риви о весле и найди лопасть';
+ if(i===5&&!s.met[5])return 'Сначала познакомься с Роораром';
+ if(i===5&&!active(3))return 'Нужна переправа';
+ if(s.job)return 'Сначала закончи стройку';
+ if(!s.crew)return 'Нужен хотя бы один плотник';
+ if(s.wood<sites[i][1])return 'Нужно брёвен — '+sites[i][1];
+ return ''
+}
+function tick(){
+ const f=flow();s.w++;s.food+=f.food;s.wood+=f.wood;
+ if(s.job&&s.crew&&!--s.job.time){
+   const i=s.job.i;s.built[i]=s.w;s.job=null;
+   log('Готово. '+sites[i][0]+' · '+places[i][0]+'.');
+ }
+ if(s.food<0){
+   s.food=0;s.starved++;
+   if(s.chief){s.votes--;s.loss++;log('Не всем хватило рыбы. Один двор отказал тебе в поддержке.')}
+   else log('Сегодня не всем хватило рыбы.');
+ }
+ s.food=Math.min(active(0)?24:12,s.food);
+ if(!s.chief){
+   if(!s.job&&!active(0)&&s.wood>=4){s.wood-=4;s.job={i:0,time:2};log('Ромир отдала лес на амбар.')}
+   s.crew=s.food<7&&!s.job?0:1;
+ }
+ if(!s.bypass&&!active(5)){
+   s.rival+=s.toll?2:1;
+   if(s.rival>=12){s.bypass=true;log('Роорар вывел лодки в обход брода. По старому волоку можно вернуть торговлю.')}
+ }
+ if(s.chief&&s.votes<4){
+   s.chief=s.plan=false;s.crew=1;s.next=s.w+3;s.fell=true;
+   log('За тобой '+s.votes+' из шести. Выбрали Ромир. Она оставила прежний уговор в силе.');
+ }
+ if(s.w%16===13)log('Лёд. Теперь каждый рыбак приносит одну меру вместо двух.');
+ if(s.w%16===0){
+   if(!s.starved&&s.built[1]<=s.w-3&&s.built[5]<=s.w-3){s.union=true;log('Три деревни прошли зиму вместе. Риви предлагает построить общий корабль.')}
+   else log('Зима позади. Недель без ужина — '+s.starved+'.');
+   s.starved=0;
+ }
+}
+function act(k){
+ const [cmd,n]=k.split('/'),i=Number(n);
+ switch(cmd){
+ case 'reset':s=start();return;
+ case 'next':s.page++;return;
+ case 'skip':s.page=3;return;
+ case 'personal':s.plan=false;return;
+ case 'plan':if(s.chief){s.plan=true;s.sel=0}return;
+ case 'pin':if(s.plan){s.sel=i;return}
+   if(!around().includes(i))return;
+   s.at=i;
+   log('Ты пришёл в «'+places[i][0]+'».');break;
+ case 'meet':
+   s.met[s.at]=true;
+   log(({0:'Арли просит перевезти сети через брод. «Если однажды станешь вождём, оставь проход свободным».',1:'Риви дал тебе рукоять с птицей. «Найдёшь лопасть у кургана — возвращайся. Дам лес для твоей деревни».',5:'Роорар помнит ту птицу. «Ищи такой же знак на камнях к северу. Дед говорил, там тащили лодки волоком».'})[s.at]);break;
+ case 'promise':
+   if(s.at!==0||s.timber||s.backer||!s.met[0]||s.pledge)return;
+   s.pledge=true;log('Арли отдал тебе сети. Он ждёт тебя на Старом броду.');break;
+ case 'ferry':
+   if(s.at!==3||!s.pledge||s.backer)return;
+   endorse('fish');break;
+ case 'timber':
+   if(s.at!==1||s.pledge||s.backer||!s.oar||s.timber)return;
+   s.timber=true;log('Риви связал плот. Сплавь его домой и передай плотникам.');break;
+ case 'deliver':
+   if(s.at!==0||!s.timber||s.backer||s.pledge)return;
+   s.timber=false;s.wood+=4;endorse('wood');break;
+ case 'find':s.oar=true;log('Под дёрном нашлась лопасть весла. Трещина в точности совпала. У птицы две головы.');break;
+ case 'read':s.mark=true;log('На днище тот же узор. Один клюв указывает на курган, второй — на Дом Толей.');break;
+ case 'trail':s.trail=true;s.cash+=3;log('Ты прошёл старый волок. Теперь можно ходить прямо от кургана к Дому Толей. Роорар заплатил за дорогу.');break;
+ case 'carry':s.cash+=2;s.cargo=false;s.carrier=true;log('Риви принял рыбу. У тебя своё дело между берегами.');break;
+ case 'load':s.cargo=true;log('Роорар отдал тебе рыбу для Риви. Доход за рейс — две меры.');break;
+ case 'stand':
+   if(!canStand())return;
+   s.chief=s.plan=true;s.sel=0;s.law ||= s.backer;s.crew=Math.min(s.crew,hands());
+   log('Сход выбрал тебя. Ромир уступила место. '+charter());break;
+ case 'relief':
+   if(s.at!==0||!s.loss||s.cash<2)return;
+   s.cash-=2;s.food+=2;s.votes++;s.loss--;log('Ты возместил рыбакам недостачу из своего запаса. Двор снова за тебя.');break;
+ case 'revise':
+   if(!s.chief||s.at!==0||s.law!=='fish'||!active(3)||!s.oar||s.wood<4)return;
+   s.wood-=4;s.law='wood';s.exempt=true;
+   log('За четыре бревна рыбаки получили лодку. На сходе разрешили брать плату с торговцев и снимать с ловли двоих. Рыбаки ходят бесплатно.');break;
+ case 'envoy':
+   if(!s.chief||!s.union||s.envoys[s.at])return;
+   if(s.at===1&&s.wood>=6){s.wood-=6;s.envoys[1]=true;log('Риви заложил киль. Община Нуто даст корабельного мастера.')}
+   else if(s.at===5&&!s.toll){s.envoys[5]=true;log('Роорар согласен дать команду, пока проход свободен.')}
+   else return;
+   break;
+ case 'launch':
+   if(!s.chief||s.at!==0||s.fleet||!s.envoys[1]||!s.envoys[5]||s.toll||s.food<8)return;
+   s.food-=8;s.fleet=true;log('Первый общий корабль ушёл к Соляным Пределам. На парусе три знака.');break;
+ case 'work':s.cash++;log('За починку сети тебе дали меру рыбы.');break;
+ case 'crew':if(s.chief&&Number.isInteger(i)&&i>=0&&i<=hands())s.crew=i;return;
+ case 'build':if(!s.chief||canBuild(i)||active(i))return;
+   s.wood-=sites[i][1];s.job={i,time:2};log('Плотники начали работу. '+sites[i][0]+' · '+places[i][0]+'.');break;
+ case 'toll':
+   if(!mayCharge())return;
+   s.toll=!s.toll;
+   if(s.toll&&s.envoys[5]&&!s.fleet){delete s.envoys[5];log('Роорар отозвал команду. Придётся договориться заново.')}
+   log(s.toll?'Торговые лодки отдают бревно в общий запас.':'За проход снова не берут плату.');break;
+ case 'wait':log('Прошла неделя.');break;
+ default:return;
+ }
+ tick()
+}
+function btn(k,title,style='',off=false){return '<button data-act="'+k+'" class="'+style+'" '+(off?'disabled':'')+'>'+title+'</button>'}
+function map(){
+ const hill='<path d="M-25 10L-3 -23L23 10L-3 2Z" fill="#847b60"/><path d="M-12 -9L-3 -23L7 -10L-3 -13Z" fill="#faf0d3"/>';
+ const house='<path d="M-9 8V-4H9V8Z" fill="#f8dfa5"/><path d="M-14 -2L0 -14L14 -2Z" fill="#9b4c32"/><path d="M-2 8V0H2V8" fill="#694e38"/>';
+ let a='<svg viewBox="0 0 690 455" aria-label="Карта побережья. Пути можно выбрать и в списке."><defs><pattern id="rip" width="42" height="32" patternUnits="userSpaceOnUse"><path d="M1 9q5 3 11 0m8 16q6 3 13 0" fill="none" stroke="#a0c7bb" opacity=".23"/></pattern></defs><rect width="690" height="455" fill="url(#rip)"/>'+
+ '<path d="M29 195Q69 175 52 116T172 65Q228 9 343 39T470 60Q585 57 586 132T658 245Q629 366 573 350T442 396Q315 442 255 371T124 334Q80 311 69 252Z" fill="'+(winter(s.w+1)?'#acb6a2':'#91a77c')+'" stroke="#ded09c" stroke-width="8" stroke-linejoin="round"/>'+
+ '<path d="M316 151C408 180 254 208 338 261S286 359 355 414" fill="none" stroke="#407778" stroke-width="15"/>'+
+ '<text x="115" y="409" class="sea">Олну · за морем</text>';
+ for(let j=0;j<76;j++){
+  let x=129+(j*127)%429,y=96+(j*j*23)%198;
+  a+='<path d="M'+x+' '+y+'l6 -14 6 14Z" fill="#285749" opacity=".52"/>';
+ }
+ for(const [x,y] of [[230,122],[257,113],[427,204],[461,211],[448,229]])a+='<g transform="translate('+x+' '+y+')">'+hill+'</g>';
+ for(const [i,j] of links()){
+   const [,x,y]=places[i],[,u,v]=places[j],on=i===s.at||j===s.at;
+   a+='<path d="M'+x+' '+y+' Q'+((x+u)/2+16)+' '+((y+v)/2+17)+' '+u+' '+v+'" fill="none" stroke="'+(s.plan||on?'#ffe393':'#524d3b')+'" stroke-width="'+(s.plan||on?4:2)+'" stroke-dasharray="'+((i===0&&j===5)||i===2&&j===5?'none':'7 6')+'"/>';
+ }
+ if(s.bypass)a+='<path d="M572 307 Q656 397 479 437" fill="none" stroke="#ffe393" stroke-width="3" stroke-dasharray="4 6"/><text x="570" y="432">Путь Роорара</text>';
+ places.forEach(([name,x,y],i)=>{
+   const here=s.at===i,chosen=s.plan?s.sel===i:here,can=s.page>=3&&(s.plan||around().includes(i));
+   a+='<g '+(can?'class="site" data-act="pin/'+i+'"':'')+' transform="translate('+x+' '+y+')"><circle r="23" fill="'+(chosen?'#c97839':'#274840')+'" stroke="'+(chosen||can?'#ffe19a':'#91aa88')+'" stroke-width="3"/>';
+   a+=i===2||i===4?hill:i===3?'<path d="M-14 5L14 5M-13 -4H13M-9 -9V11M9 -9V11" stroke="#e7cb92" stroke-width="4"/>':house;
+   a+='<text y="43">'+name+'</text>';
+   if(here)a+='<path d="M-8 -45L8 -45L0 -30Z" fill="#ffe6a0"/>';
+   if(active(i)||s.job?.i===i)a+='<text y="-'+(here?53:31)+'">'+sites[i][0]+(active(i)?' ✓':' · '+s.job.time)+'</text>';
+   a+='</g>'
+ });
+ return a+'</svg>'
+}
+function walk(){
+ let i=s.at, a='<small>Нуми · '+(s.chief?'вождь':s.fell?'бывший вождь':'рыбак')+' · личный запас · '+s.cash+'</small><h2>'+places[i][0]+'</h2><p>'+places[i][3]+'</p>';
+ if(active(i))a+='<div class="note">'+sites[i][0]+' здесь с недели '+s.built[i]+'. '+sites[i][2]+'</div>';
+ if([0,1,5].includes(i)&&!s.met[i])a+=btn('meet','Заговорить · '+({0:'Арли',1:'Риви',5:'Роорар'})[i],'main');
+ if(s.met[i])a+='<p class="muted">'+({0:s.pledge?'Арли помнит обещание о свободном проходе.':'Арли хочет ходить через брод без платы.',1:s.carrier?'Риви оставил тебе место у своего огня.':s.oar?'Риви готов возить лес к новой пристани.':'Риви верит, что весло лежит под курганом.',5:s.bypass?'Роорар показывает собственный путь в море.':s.trail?'Роорар доверит тебе груз.':'Роорар ищет выход к морю.'})[i]+'</p>';
+ if(!s.backer){
+   if(s.pledge){
+     a+='<div class="note">Нужно перевезти сети на Старом броду. За это два двора поддержат тебя на сходе.</div>';
+     if(i===3)a+=btn('ferry','Перевезти сети Арли','main')
+   }else if(s.timber){
+     a+='<div class="note">Отвези лес плотникам в Дело Ютла. Два двора поддержат тебя на сходе.</div>';
+     if(i===0)a+=btn('deliver','Отдать плотникам 4 бревна','main')
+   }else{
+     a+='<div class="note">Два двора за тебя, нужны ещё два. Рыбаки просят перевезти сети и сохранить свободный брод. Плотникам нужен лес от Риви и право брать плату с торговцев.</div>';
+     if(i===0&&s.met[0])a+=btn('promise','Взять сети и обещать свободный проход');
+     if(s.oar&&i!==1)a+='<p>За плотом теперь можно вернуться к Риви в Нуто.</p>';
+     if(i===1&&s.oar)a+=btn('timber','Взять лес для плотников · согласиться на платный торг');
+   }
+ }else if(!s.chief){
+   a+='<div class="note">'+(s.law?charter():s.backer==='fish'?'Рыбаки за тебя. Двое останутся на ловле, брод будет свободным.':'Плотники за тебя. В лес можно отправить двоих, с торговцев брать плату.')+' '+(i===0?'':'Сход собирается дома.')+'</div>';
+   if(i===0){
+     if(s.loss)a+=btn('relief','Вернуть в общий запас 2 меры за голодную неделю','',s.cash<2);
+     a+=btn('stand',s.w<s.next?'Новый сход через '+(s.next-s.w)+' нед.':s.votes<4?'Для схода нужны 4 голоса':'Созвать сход на этих условиях','main',!canStand());
+   }
+ }
+ if(i===0){
+   if(s.chief&&s.law==='fish'&&active(3))a+=btn('revise',!s.oar?'Для переговоров найди лопасть у кургана':'Дать рыбакам лодку за 4 бревна · согласовать плату только с торговцев','',!s.oar||s.wood<4);
+   a+=btn('work','Чинить сети · себе 1 меру')
+ }
+ if(s.union&&!s.fleet&&s.chief){
+   if(i===1&&!s.envoys[1])a+=btn('envoy','Заложить корабль с Риви · 6 брёвен','main',s.wood<6);
+   if(i===5&&!s.envoys[5])a+=btn('envoy',s.toll?'Роорар просит отменить пошлину':'Взять в команду людей Роорара','main',s.toll);
+   if(i===0&&s.envoys[1]&&s.envoys[5])a+=btn('launch','Отправить корабль · 8 мер из общего запаса','main',s.food<8);
+ }
+ if(i===2&&s.met[1]&&!s.oar)a+=btn('find','Примерить рукоять Риви','main');
+ if(i===4&&s.met[5]&&!s.mark)a+=btn('read','Проверить рассказ Роорара','main');
+ if(s.oar&&s.mark&&!s.trail&&[2,4].includes(i))a+=btn('trail','Проложить волок · получить 3 меры','main');
+ if(i===5&&s.trail&&!s.cargo)a+=btn('load','Взять рыбу для Риви','main');
+ if(i===1&&s.cargo)a+=btn('carry','Передать груз · себе 2 меры','main');
+ let clue=s.trail?(s.cargo?'Риви ждёт рыбу в Общине Нуто.':'В Доме Толей можно взять груз для Риви.'):[!s.met[1]?'В Нуто спроси Риви о весле.':!s.oar?'Под курганом ищи лопасть.':'Лопасть найдена.',!s.met[5]?'Роорар живёт в Доме Толей.':!s.mark?'Проверь знак у Камней.':'Знак прочитан.'].join(' ');
+ a+='<div class="note">'+clue+'</div><small>Идти · неделя в пути</small>';
+ for(const j of around())a+=btn('pin/'+j,places[j][0]+(i+j===5&&[0,5].includes(i)?' · по переправе':''));
+ return a
+}
+function plan(){
+ const i=s.sel,b=sites[i],f=flow(),fmt=n=>n>0?'+'+n:n;
+ let a='<small>Дело Ютла · три работника</small><h2>За следующую неделю</h2><p>Рыба '+fmt(f.food)+' · лес '+fmt(f.wood)+'. На еду уходит 4 меры. Летом рыбак приносит две, зимой одну.</p>';
+ a+='<div class="note">'+charter()+(s.exempt?' Рыбаки освобождены от пошлины.':'')+'</div>';
+ for(let n=0;n<=2;n++)a+=btn('crew/'+n,'Рыбаки · '+(3-n)+'     /     Плотники · '+n+(n===s.crew?' ✓':''),n===s.crew?'main':'',n>hands());
+ a+='<p class="muted">Плотник приносит бревно. На стройке один занят два хода. Без плотников работа встанет.</p>'+btn('wait','Прожить неделю','main')+'<hr><small>Где строить · выбери на карте</small>';
+ a+='<div class="row">'+[0,1,3,5].map(j=>btn('pin/'+j,sites[j][0]+(active(j)?' ✓':''),i===j?'main':'')).join('')+'</div>';
+ a+='<h3>'+places[i][0]+'</h3>';
+ if(b){
+   a+='<p>'+b[2]+'</p>';
+   if(!active(i))a+=btn('build/'+i,canBuild(i)||'Начать · '+b[1]+' брёвен, 2 недели','main',!!canBuild(i));
+ }else a+='<p>Здесь ищут следы Прежних. Приди сюда сам.</p>';
+ if(active(3)){
+   a+=btn('toll',!mayCharge()?'Сход сохранил бесплатный проход':s.toll?'Снять пошлину':'Брать пошлину с торговцев','',!mayCharge());
+   if(!mayCharge())a+='<p class="muted">Хочешь изменить уговор? Найди лопасть у кургана. Вернись домой и предложи рыбакам лодку за четыре бревна.</p>';
+ }
+ return a
+}
+function render(){
+ const pro=s.page<3,scene=intro[s.page];
+ let a=pro?'<small>'+scene[0]+'</small><h2>'+scene[1]+'</h2><p class="intro">'+scene[2]+'</p>'+btn('next',s.page===2?'Конец года · играть за Нуми':'Дальше →','main')+btn('skip','Пропустить рассказ'):
+ (s.chief?'<div class="tabs">'+btn('plan','Деревня',s.plan?'main':'')+btn('personal','Идти самому',!s.plan?'main':'')+'</div>':'')+(s.plan?plan():walk());
+ if(!pro&&s.log.length)a='<div class="note">'+s.log.filter(([w])=>w===s.w).map(x=>x[1]).reverse().join(' ')+'</div>'+a;
+ if(!pro)a+='<hr><small>Дела острова</small><p>'+(s.carrier?'✓ Первый груз доставлен.':'Раскрой тайну лодки и доставь рыбу Риви.')+'<br>'+(s.union?'✓ Три деревни пережили зиму вместе.':'Свяжи три деревни пристанью и торгом. Открой оба пути к первой неделе льда. Весь год корми всех дома.')+'</p><p class="muted">На сходе нужны 4 голоса из 6. У вождя голодная неделя отнимает голос. Каждый поступок занимает неделю. Осмотр и расстановка людей времени не берут.</p>';
+ if(!pro&&s.union)a+='<div class="note">'+(s.fleet?'✓ Три деревни отправили первый общий корабль.':(s.chief?'Первое общее плавание. Иди сам.':'Нужно вновь заручиться поддержкой схода.')+'<br>'+(s.envoys[1]?'✓ Киль заложен.':'В Нуто нужны 6 брёвен для киля.')+'<br>'+(s.envoys[5]?'✓ Команда готова.':'В Доме Толей нужна команда. Отмени пошлину.')+'<br>Дома приготовь 8 мер для плавания.')+'</div>';
+ const stats=pro?'Остров 5000 · первые поселения':'<strong>Неделя '+(s.w+1)+'</strong> '+(winter(s.w+1)?'Лёд': 'Лёд через '+(12-s.w%16)+' нед.')+'<span>Рыба <strong>'+s.food+'/'+(active(0)?24:12)+'</strong></span><span>Лес <strong>'+s.wood+'</strong></span><span>За тебя <strong>'+s.votes+'/6</strong></span>';
+ const logbook=pro?'Из жизни острова · год первый':(s.log.slice(0,5).map(([w,t])=>'<div><span>Нед. '+w+'</span>'+t+'</div>').join('')||'Тебе 34. Вождь — Ромир. Два двора готовы тебя поддержать. Поговори с Арли или сходи в Нуто за лесом.')+
+ '<p class="muted">'+(s.bypass?'У Роорара свой путь в море.':active(5)?'Роорар торгует на твоём берегу.':'Роорар готовит обходной путь · '+s.rival+' из 12. С пошлиной дело пойдёт вдвое быстрее.')+(s.job?' Строится · '+sites[s.job.i][0]+', осталось недель — '+s.job.time+'.':'')+'</p>';
+ document.getElementById('game').innerHTML='<header><div><small>Сто зим &nbsp; / &nbsp; Проба</small><h1>Старый брод</h1></div>'+btn('reset','Сначала')+'</header><div class="grid"><div class="map"><div class="stats">'+stats+'</div>'+map()+'<div class="log" aria-live="polite">'+logbook+'</div></div><aside>'+a+'</aside></div><footer>Имена, места и события вступления взяты с острова 5000. Карта условная. Голос Нуми и всё после вступления придуманы для этой пробы.</footer>'
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
+ act(b.dataset.act);render()
+});
+render()
+</script></html>
