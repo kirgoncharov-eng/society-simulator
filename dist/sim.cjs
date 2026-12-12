@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm86', date: '2026-12-12', note: 'собиратели подходят к складу и сдают полную ношу' };
+const MODEL = { v: 'm87', date: '2026-12-12', note: 'власть по укладу: при вече большую стройку, набег, откуп и союз утверждает сход, сильный вождь решает сам, но несогласные копят обиду' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -3535,6 +3535,7 @@ function beginSite(S, g, site, wood = site?.wood ?? BUILD_KINDS[site?.kind]?.woo
   if (!siteClear(S, g, site)) return false; // Ф4: nothing is begun on ground another building takes, or in water
   const clearing = settlementSiteClearing(S, g, site);
   if (clearing.some(c => settlementForestBlocked(S, g, c))) return false;
+  if (!assentBuild(S, g, site)) return false; // КМ9.4: a big building where there is a veche needs the gathering
   // Foundations and yards take only part of a forest cell, unlike clearing it for a field.
   const work = clearing.reduce((sum, c) => sum + (clearanceOf(S, c)?.work || 0) / 8, 0);
   if (work > 0) site.clearing = { cells: clearing, work };
@@ -5185,11 +5186,13 @@ function warMonth(S) {
     if (!best) continue;
     const hungry = A.famY === Math.floor(S.tick / 360);
     const young = A.members.filter(id => { const m = S._a.get(id); return m && m.age < 28; }).length / A.members.length, elders = A.members.filter(id => { const m = S._a.get(id); return m && m.age > 55; }).length / A.members.length;
-    if (rnd(S) > (0.12 + 0.35 * LA.ambition + (hungry ? 0.2 : 0) + 0.4 * Math.max(0, young - 0.35) - 0.3 * elders) * (A.gov === 'assembly' && !hungry ? 0.45 : 1)) continue;
+    if (rnd(S) > (0.12 + 0.35 * LA.ambition + (hungry ? 0.2 : 0) + 0.4 * Math.max(0, young - 0.35) - 0.3 * elders) ) continue; // КМ9.4: a veche no longer damps the wish; it votes on the raid below
     const { B, fighters } = best;
     if (fighters.length < 3) continue;
     // m84: a hero at the head of either village decides: to go, or to pay
     if (deciding(S, LA)) { askWar(S, A, best); continue; }
+    // КМ9.4: where there is a veche, the gathering says whether they go; a strong chief goes, and the ones against remember
+    const vo = { B, odds: best.odds, hungry }; if (!assent(S, A, 'raid', vo)) continue; best.vote = vo.vote;
     if (heroThreat(S, A, B, LA, best)) continue;
     if (parley(S, A, B, LA, best, best.av)) continue;
     startWar(S, A, best, LA, hungry);
@@ -5209,6 +5212,7 @@ function startWar(S, A, best, LA, hungry) {
   const gm = (A.mem || []).filter(m => m.kind === 'blood' && m.other === B.id).sort((p, q) => q.w - p.w)[0];
   if (gm) reasons.push(`в «${A.name}» помнят ${gm.what}${gm.tone === 'loss' ? ' и своё поражение' : ''}${gm.unburied ? ', когда павших оставили без погребения' : ''}`);
   if (best.hw && best.hw.why) { reasons.push(best.hw.why); }
+  if (best.vote) reasons.push(best.vote.gov === 'veche' ? `вече «${A.name}» за поход: ${best.vote.yes} из ${best.vote.yes + best.vote.no}` : best.vote.over ? `${LA.name} ведёт воинов против воли большинства: против ${best.vote.no} из ${best.vote.yes + best.vote.no}` : ''); // КМ9.4
   if (best.hw && best.hw.holy) { const fz = (faithOf(S, A.faith) || {}).stance || 'none'; S.stats['holyWar_' + fz] = (S.stats['holyWar_' + fz] || 0) + 1; }
   { const fz = (faithOf(S, A.faith) || {}).stance || 'none'; S.stats['warBy_' + fz] = (S.stats['warBy_' + fz] || 0) + 1; }
   w.why = sent(reasons);
@@ -5221,6 +5225,7 @@ function parley(S, A, B, LA, best, av) {
   if (!LB || (B.treasury < B.members.length * 3 && (B.goats || 0) < 6 && (B.tools || 0) < 4)) return false;
   const p = (0.5 + 0.3 * LB.coop + 0.4 * Math.max(0, best.oddsR - 0.45) + (A.lord === B.id ? -0.25 : 0) + (B.gov === 'assembly' ? 0.1 : 0)) * (av >= 2 ? 0.35 : 1) * (1 - 0.35 * LA.ambition);
   if (rnd(S) > p) return false;
+  if (!deciding(S, LB) && !assent(S, B, 'pay', { A, oddsR: best.oddsR })) return false; // КМ9.4: the veche may refuse to pay
   return parleyPay(S, A, B, LA, LB, best);
 }
 // the weaker side pays: food, tools and goats by the odds, and three years of peace
@@ -11723,6 +11728,141 @@ function woodlandView(S, g) {
   const cr = g.cutRight && g.cutRight.until > S.tick ? { from: (S._g.get(g.cutRight.o) || {}).name || null, until: g.cutRight.until } : null;
   return { cutRight: cr, ban: ban ? { kind: ban.kind, since: ban.t, cells: ban.cells.length, by: (S._a.get(ban.by) || {}).name || null } : null, grove: gr ? { place: ((S.places || []).find(p => p.id === gr.place) || {}).name, since: gr.t } : null, assarts: g.fields.filter(f => f.assart).length, cleared: g.cleared || 0, cold: g.coldRun || 0 };
 }
+// КМ9.4: power by the village's rule (for every chief). What a chief may do alone depends on how the village is ruled.
+// Where there is a veche (g.gov === 'assembly') a big building, a raid, buying peace and an alliance go to the gathering:
+// every free grown-up says yes or no for reasons of his own (kin over there, fear of losses, a blood feud, hunger, an
+// empty granary, trust in the chief), the majority decides, and a refusal goes into the chronicle with its reasons.
+// A strong chief or a lord decides alone, but those firmly against hold it against him (trust and resentment, which
+// feed the coups of 61-monthly). The votes use no S.rng.
+
+// the buildings that are the gathering's business: not a house, a field, a well or a boat
+const ASSENT_BIG = new Set(['granary', 'workshop', 'shrine', 'palisade', 'bridge', 'pier', 'mill', 'tavern', 'inn', 'tower', 'rampart', 'hillfort', 'castle', 'temple', 'chapel', 'cloister', 'priesthouse', 'hostel', 'bath', 'thing', 'smithy']);
+const ASSENT_WALLS = new Set(['palisade', 'tower', 'rampart', 'hillfort', 'castle']);
+const ASSENT_HOLY = new Set(['shrine', 'temple', 'chapel', 'cloister', 'priesthouse', 'hostel']);
+const ASSENT_COOL = { build: 360, raid: 180, pay: 0, ally: 360 }; // after a refusal the same thing is not put again so soon
+const ASSENT_KEEP = 6;                                           // the village remembers its last gatherings
+const ASSENT_GRUDGE = 0.03, ASSENT_HARD = -0.25;               // what each one firmly against a strong chief's will holds against him
+
+const assentVoters = (S, g) => g.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16 && !unfree(m));
+const assentKin = (S, m, B) => !!B && B.members.some(id => { const o = S._a.get(id); return o && kin(m, o); });
+const feudOn = (m, B) => !!B && !!m.feud && !m.feud.done && m.feud.g === B.id;
+
+// one voter: the score (yes above 0) and the reasons that moved him, strongest first
+function assentVote(S, g, m, kind, o) {
+  const L = S._a.get(g.leader), r = [];
+  const add = (v, why) => { if (v) r.push([v, why]); };
+  if (L && m !== L) add(0.3 * ((m.trust && m.trust[L.id]) || 0), (m.trust && m.trust[L.id] || 0) > 0 ? 'верят вождю' : 'не верят вождю');
+  const B = o.B;
+  if (kind === 'raid') {
+    add(-0.12, 'война — это смерти');
+    add(0.4 * ((S.hostility[key(g.id, B.id)] || 0) - 0.7), (S.hostility[key(g.id, B.id)] || 0) > 0.7 ? `обида на «${B.name}»` : `с «${B.name}» нечего делить`);
+    add(0.9 * (m.ambition - 0.45), m.ambition > 0.45 ? 'ищут добычи и славы' : 'не любят войны');
+    if (m.sex === 'm' && m.age < 30) add(0.35, 'молодые рвутся в бой');
+    if (m.sex === 'f' && !o.hungry) add(-0.15, 'матери боятся за сыновей');
+    if (o.hungry) add(0.4, `голод: у «${B.name}» есть хлеб`);
+    if (feudOn(m, B)) add(0.7, `кровная месть «${B.name}»`);
+    if (m.age > 55) add(-0.35, 'старики против крови');
+    if (assentKin(S, m, B)) add(-0.6, `родня в «${B.name}»`);
+    if (o.odds < 0.65) add(-2 * (0.65 - o.odds), 'боятся потерь: силы почти равны');
+  } else if (kind === 'pay') { // buy peace from A, who comes with an army
+    const A = o.A;
+    add(0.25 + 0.5 * (m.coop - 0.5), 'мир дороже хлеба');
+    add(-0.8 * (m.ambition - 0.5), m.ambition > 0.5 ? 'стыдно платить' : 'не хотят драться');
+    if (o.oddsR > 0.6) add(0.3, `против войска «${A.name}» не выстоять`);
+    if (feudOn(m, A)) add(-0.7, `платить убийцам из «${A.name}»?`);
+    if (g.treasury < g.members.length * 4) add(-0.3, 'отдать последний хлеб');
+    if (assentKin(S, m, A)) add(0.2, `родня в «${A.name}»`);
+  } else if (kind === 'ally') {
+    add(0.3 + 0.4 * (m.coop - 0.5), 'с соседом лучше дружить');
+    if (feudOn(m, B)) add(-0.6, `кровная месть «${B.name}»`);
+    if (B.faith && g.faith && B.faith !== g.faith) add(-0.2, `у «${B.name}» чужая вера`);
+    if (assentKin(S, m, B)) add(0.3, `родня в «${B.name}»`);
+  } else { // build
+    const k = o.k, n = g.members.length;
+    add(-0.12, 'стройка — тяжкий труд');
+    if (g.treasury < n * 1.5) add(-0.45, 'амбар пуст — не до стройки');
+    if (g.wantH !== undefined && livingHouses(g).length < g.wantH && k !== 'palisade') add(-0.3, 'сперва избы: живут по чужим углам');
+    if (k === 'granary') add(0.4, 'зерно сбережём');
+    else if (ASSENT_WALLS.has(k)) add((g.threat || 0) > 0.3 ? 0.9 * (g.threat || 0) + 0.1 : -0.15, (g.threat || 0) > 0.3 ? 'враг рядом' : 'врага не видно — зачем стены');
+    else if (k === 'workshop' || k === 'smithy') add(m.job === 'craft' || ((m.xp && m.xp.craft) || 0) > 0.3 ? 0.4 : 0.08, m.job === 'craft' ? 'мастерам нужна мастерская' : 'нужны орудия');
+    else if (ASSENT_HOLY.has(k)) add(m.age > 45 || m.job === 'pray' ? 0.35 : 0.05, m.age > 45 ? 'старшие хотят святилище' : 'боги подождут');
+    else if (k === 'mill') add(m.job === 'farm' ? 0.4 : 0.12, 'муку молоть легче');
+    else if (k === 'tavern' || k === 'inn') add(m.age < 35 ? 0.2 : -0.1, m.age < 35 ? 'молодым есть где сойтись' : 'корчма — пьянство');
+    else if (k === 'bath') add(0.18, 'баня всем в радость');
+    else if (k === 'thing') add(g.gov === 'assembly' ? 0.4 : 0.1, 'место схода нужно всем');
+    else add(0.25, 'деревне польза');
+  }
+  const s = r.reduce((t, [v]) => t + v, 0);
+  return { s, why: r.filter(([v]) => (s > 0) === (v > 0)).sort((p, q) => Math.abs(q[0]) - Math.abs(p[0])).map(([, w]) => w) };
+}
+// the gathering: who is for and against and why (the chief who puts it is for it)
+function assentCount(S, g, kind, o) {
+  const L = S._a.get(g.leader), yes = [], no = [], forW = {}, agW = {};
+  const hard = [];
+  for (const m of assentVoters(S, g)) {
+    if (m === L) { yes.push(m); continue; }
+    const v = assentVote(S, g, m, kind, o), W = v.s > 0 ? forW : agW;
+    (v.s > 0 ? yes : no).push(m);
+    if (v.s < ASSENT_HARD) hard.push(m);
+    if (v.why[0]) W[v.why[0]] = (W[v.why[0]] || 0) + 1;
+  }
+  const top = W => Object.entries(W).sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1)).slice(0, 3);
+  return { yes, no, hard, n: yes.length + no.length, forW: top(forW), agW: top(agW) };
+}
+const assentWhy = W => W.map(([w, c]) => `${w} (${c})`).join('; ');
+const ASSENT_ACC = { workshop: 'мастерскую', mill: 'мельницу', tavern: 'корчму', tower: 'дозорную вышку', chapel: 'часовню у дороги', bath: 'баню', smithy: 'кузню' };
+const assentWhat = (kind, o) => kind === 'raid' ? `поход на «${o.B.name}»` : kind === 'pay' ? `откуп от «${o.A.name}»` : kind === 'ally' ? `союз с «${o.B.name}»` : (BUILD_KINDS[o.k] && BUILD_KINDS[o.k].word) || o.k;
+const assentKey = (kind, o) => kind === 'build' ? `build:${o.k}` : kind === 'pay' ? `pay:${o.A.id}` : `${kind}:${o.B.id}`;
+
+// may the chief of g do it? true or false; the gathering, the chronicle line and the grudges are done here
+function assent(S, g, kind, o) {
+  const L = S._a.get(g.leader); if (!L || !g.home) return true;
+  const key = assentKey(kind, o), V = g.veto || (g.veto = {});
+  if (V[key] && V[key].until > S.tick) return false;
+  const c = assentCount(S, g, kind, o), pass = c.yes.length > c.no.length, what = assentWhat(kind, o);
+  const St = S.stats.assent || (S.stats.assent = {}), sk = `${kind}_${g.gov === 'assembly' ? 'veche' : 'chief'}`;
+  St[sk] = St[sk] || { n: 0, no: 0, against: 0 }; St[sk].n++;
+  const rec = { t: S.tick, kind, what, yes: c.yes.length, no: c.no.length, gov: g.gov === 'assembly' ? 'veche' : 'chief', forW: c.forW, agW: c.agW };
+  if (g.gov === 'assembly') {
+    rec.pass = pass ? 1 : 0;
+    if (!pass) {
+      St[sk].no++;
+      const why = [`против ${c.no.length} из ${c.n}: ${assentWhy(c.agW)}`, c.forW.length ? `за: ${assentWhy(c.forW)}` : ''];
+      rec.ev = log(S, 'gov', `Вече «${g.name}» ${kind === 'raid' ? `не пускает ${nameCase(L, 'accusative')} в поход на «${o.B.name}»` : kind === 'pay' ? `не хочет платить «${o.A.name}» за мир` : kind === 'ally' ? `отвергает союз с «${o.B.name}»` : `не даёт ставить ${ASSENT_ACC[o.k] || what}`}`,
+        g.home.x, g.home.y, g.hue, { why: sent(why.filter(Boolean)), who: [L.id, ...c.no.slice(0, 4).map(m => m.id)], gs: [g.id, (o.B || o.A || {}).id].filter(x => x != null) }).id;
+      if (ASSENT_COOL[kind]) V[key] = { until: S.tick + ASSENT_COOL[kind], why: `против ${c.no.length} из ${c.n}: ${c.agW.map(([w]) => w).slice(0, 2).join(', ')}`, ev: rec.ev };
+    }
+  } else {
+    rec.pass = 1;
+    // a strong chief does it anyway; the ones against remember
+    if (!pass) {
+      St[sk].against++; rec.over = 1;
+      for (const m of c.hard) { m.res = Math.min(1, (m.res || 0) + ASSENT_GRUDGE); bump(m, L, -ASSENT_GRUDGE); }
+      rec.hard = c.hard.length;
+    }
+  }
+  (g.votes || (g.votes = [])).push(rec); if (g.votes.length > ASSENT_KEEP) g.votes.shift();
+  o.vote = rec;
+  return rec.pass === 1;
+}
+// beginSite: a big building in a village with a veche is begun only if the gathering agrees
+function assentBuild(S, g, site) {
+  if (!site || !ASSENT_BIG.has(site.kind) || site.repair || !g.members) return true;
+  return assent(S, g, 'build', { k: site.kind });
+}
+// the rights of the chief of g, in words (the hero's tab)
+function chiefRights(S, g, you) {
+  const L = S._a.get(g.leader), V = g.veto || {}, out = { gov: g.gov === 'assembly' ? 'veche' : 'chief', lines: [], votes: (g.votes || []).slice().reverse(), veto: [] };
+  if (g.gov === 'assembly') out.lines.push('большую стройку, набег, откуп и союз утверждает вече: решает большинство взрослых', 'отказ вече — на полгода или год: о том же снова не спрашивают', 'долю вождя вече держит малой');
+  else out.lines.push(you ? 'вы решаете сами: стройку, набег, откуп и союз' : `${L ? L.name : 'вождь'} решает сам: стройку, набег, откуп и союз`, `кто решительно против, копит обиду на ${you ? 'вас' : 'вождя'} — из обиженных собираются перевороты`);
+  for (const k in V) if (V[k].until > S.tick) out.veto.push({ key: k, until: V[k].until, why: V[k].why });
+  return out;
+}
+// both villages agree to an alliance (a hero chief's own word goes through roleEnd)
+function allyAssent(S, A, B) {
+  const LA = S._a.get(A.leader), LB = S._a.get(B.leader);
+  return (deciding(S, LA) || assent(S, A, 'ally', { B })) && (deciding(S, LB) || assent(S, B, 'ally', { B: A }));
+}
 /* ---------- Выбор героя: мир больше не решает за игрока (модель m81) ---------- */
 // The author played and found the hero a spectator of his own life: the world married him, put him up as a lodger, took
 // him into a retinue and turned his faith before he could act. Here every such turn, where a rule of the world would
@@ -13575,6 +13715,8 @@ function buildWait(S, g, O) {
   }
   if (K.stone && (g.stone || 0) < K.stone) return [`ждёт камня: ${Math.floor(g.stone || 0)} из ${K.stone}`, 'stone'];
   const cs = constructionSeason(S, g);
+  const vt = (g.veto || {})['build:' + k]; // КМ9.4
+  if (vt && vt.until > S.tick) return [`вече против: ${vt.why}; спросят снова ${ordYear(vt.until) === ordYear(S.tick) ? 'в этом году' : `в ${ordYear(vt.until)}`}`, 'veto'];
   if (cs === 'frozen') return ['ждёт оттепели: в мороз не строят', 'thaw'];
   if (g.site) return [`ждёт очереди: сейчас ставят ${siteWord(S, g.site)}`, 'queue'];
   if (cs === 'fieldRush') return [inHarvest(S.tick) ? 'ждёт конца жатвы: все руки в поле' : 'ждёт конца сева: все руки в поле', 'rush'];
@@ -14249,6 +14391,7 @@ function placeTake(S, g, B) {
 // beginSite refused the chosen place though timber, stone and the season allow: the ground is taken
 function placeGround(S, g, site) {
   const K = BUILD_KINDS[site.kind] || {};
+  const vt = g.veto && g.veto['build:' + site.kind]; if (vt && vt.until > S.tick) return false; // КМ9.4: the veche said no, the ground is not the matter
   return g.wood >= (site.wood ?? K.wood ?? 0) && (g.stone || 0) >= (K.stone || 0) && !g.site
     && buildAllowed(S, g, site, constructionSeason(S, g), buildingPhases(site.kind)?.[0][0]) && !(K.window && buildWindow(S, g) < K.window);
 }
@@ -14522,7 +14665,11 @@ function roleEnd(S, a, g, T, lines) {
     const B = S._g.get(T.g2), LB = B && S._a.get(B.leader);
     if (B && LB && g && !B.dead) {
       const k = key(g.id, B.id), h = S.hostility[k] || 0, mutual = ((a.trust[LB.id] || 0) + (LB.trust[a.id] || 0)) / 2;
-      if (!allied(S, g.id, B.id) && h < 0.3 && mutual > 0.05) {
+      const can = !allied(S, g.id, B.id) && h < 0.3 && mutual > 0.05;
+      if (can && !(assent(S, g, 'ally', { B }) && (deciding(S, LB) || assent(S, B, 'ally', { B: g })))) { // КМ9.4
+        const v = (g.veto || {})[`ally:${B.id}`], v2 = (B.veto || {})[`ally:${g.id}`];
+        lines.push(v ? `союза с «${B.name}» не будет: вече против (${v.why})` : `союза с «${B.name}» не будет: их вече против${v2 ? ` (${v2.why})` : ''}`);
+      } else if (can) {
         S.alliances.push({ a: g.id, b: B.id, since: S.tick });
         const ev = log(S, 'alliance', `«${g.name}» и «${B.name}» заключают союз`, (g.cx + B.cx) / 2, (g.cy + B.cy) / 2, g.hue, { why: sent([`${a.name} весь сезон ${fem(a, 'слал', 'слала')} к ${nameCase(LB, 'dative')} дары и послов`, `${LB.name} ${fem(LB, 'согласился', 'согласилась')}: союзники не воюют и помогают друг другу`]), who: [a.id, LB.id], gs: [g.id, B.id] });
         bio(S, a, 'alliance', `Заключает союз с «${B.name}»`, ev.id);
@@ -14623,6 +14770,10 @@ function roleResolve(S, a, x, opt, said) {
     if (opt === 'a' && !a.car && !a.war) best.fighters.unshift(a);
     best.pa = best.fighters.reduce((s, m) => s + fightPow(m, g), 0);
     if (best.fighters.length < 3) return said('Воинов слишком мало', false);
+    // КМ9.4: where there is a veche, the gathering decides; a strong chief goes, and the ones against remember
+    const vo = { B, odds: best.odds, hungry: g.famY === Math.floor(S.tick / 360) };
+    if (!assent(S, g, 'raid', vo)) { if (T && T.k === 'raid') T.off = 1; const v = (g.veto || {})[`raid:${B.id}`]; return said(`Вече не пускает в поход${v ? `: ${v.why}` : ''}`, false); }
+    best.vote = vo.vote;
     const track = w => { if (T) { T.war = w; T.warT = S.tick; T.wg = g.id; T.war2 = B.id; } };
     if (parley(S, g, B, a, best, 0)) { track(-1); if (T) { T.warSaid = 1; caseNote(T, S.events[0].text.replace(/^«/, '«')); } return said(`«${B.name}» откупается, не дожидаясь войска`); }
     const w = startWar(S, g, best, a, g.famY === Math.floor(S.tick / 360));
@@ -14635,6 +14786,8 @@ function roleResolve(S, a, x, opt, said) {
     if (S.wars.some(w => w.att === A.id || w.def === A.id)) return said('Их войско ушло на другую войну');
     const d = Math.hypot(A.home.x - g.home.x, A.home.y - g.home.y), best = warCalc(S, A, g, LA, S.hostility[key(A.id, g.id)] || 0, d, 0);
     if (best.fighters.length < 3) return said('Их войско разошлось по домам');
+    const payOk = opt !== 'a' || assent(S, g, 'pay', { A, oddsR: best.oddsR }); // КМ9.4: a veche may refuse to pay
+    if (!payOk) { startWar(S, A, best, LA, A.famY === Math.floor(S.tick / 360)); return said(`Вече не хочет платить «${A.name}»: идут войной`); }
     if (opt === 'a' && parleyPay(S, A, g, LA, a, best)) { bio(S, a, 'ransom', `Откупается от войны с «${A.name}»`, S.events[0].id); return said(`Вы откупились от «${A.name}»: три года мира`); }
     startWar(S, A, best, LA, A.famY === Math.floor(S.tick / 360));
     return said(`«${A.name}» идёт на вас войной: ${best.fighters.length} ${pl(best.fighters.length, 'воин', 'воина', 'воинов')}`);
@@ -17530,7 +17683,7 @@ function relations(S) {
     } else if (h > 1 && rnd(S) < 0.12) { conflict(S, A, B); h = 0.3; }
     if (A.dead || B.dead) continue;
     if (h < 0.01) delete S.hostility[k]; else S.hostility[k] = h;
-    if (!al && mutual + 0.3 * (MT.thanks[k] || 0) + (A.people && A.people === B.people ? 0.1 : 0) > 0.2 && h < 0.3 && d < 450 && rnd(S) < 0.12) {
+    if (!al && mutual + 0.3 * (MT.thanks[k] || 0) + (A.people && A.people === B.people ? 0.1 : 0) > 0.2 && h < 0.3 && d < 450 && rnd(S) < 0.12 && allyAssent(S, A, B)) { // КМ9.4: each veche says its word
       S.alliances.push({ a: A.id, b: B.id, since: S.tick });
       const alev = log(S, 'alliance', `«${A.name}» и «${B.name}» заключают союз`, (A.cx + B.cx) / 2, (A.cy + B.cy) / 2, A.hue, { why: `Вожди ${LA.name} и ${LB.name} ${trustWord(mutual)}, а вражды между деревнями почти нет. Союзники не воюют и помогают друг другу в стычках.`, who: [LA.id, LB.id], gs: [A.id, B.id] });
       { const [weak, strong] = A.members.length < B.members.length ? [A, B] : [B, A]; convertForAlliance(S, weak, strong, alev.id); } // В3
@@ -17865,7 +18018,7 @@ function restore(str) {
   return S;
 }
 
-return { MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroRoles, heroOrders, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
