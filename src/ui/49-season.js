@@ -1,8 +1,8 @@
 /* ---------- Дело на сезон: что герой делает сейчас и что дали прошлые сезоны (движок — src/engine/58-season.js, m82) ---------- */
 // The question itself comes as a «Решать вам» card (49-choice). Here: one line in the goal bar — what the hero is busy
 // with this season and how far it has gone — and a block in the «Герой» tab with the past seasons.
-ASK_ICON.season = '☘';
-const SEASON_WORK = { serve: 'Работаете на общину', roof: 'Ставите свою избу', field: 'Пашете своё поле', hunt: 'Промысел: охота и сбор', court: 'Ходите на посиделки', help: 'Помогаете соседям' };
+ASK_ICON.season = '☘'; ASK_ICON.case = '✦';
+const SEASON_WORK = { learn: 'Учитесь у мастера', canvass: 'Ходите по дворам, собираете своих', serve: 'Работаете на общину', roof: 'Ставите свою избу', field: 'Пашете своё поле', hunt: 'Промысел: охота и сбор', court: 'Ходите на посиделки', help: 'Помогаете соседям' };
 const SEASON_NAME = ['Зима', 'Весна', 'Лето', 'Осень'];
 const numW = v => String(Math.round(v * 10) / 10).replace('.', ',');
 
@@ -13,13 +13,16 @@ function seasonLine(a) {
   const who = id => S._a.get(id);
   let tail = '';
   if (T.k === 'roof') tail = T.frame != null ? `сруб вашей избы поднят на ${T.frame} из ста` : T.logs >= T.need ? 'брёвен хватает: ваша изба — следующая' : `брёвен ${numW(T.logs)} из ${T.need} возов`;
-  else if (T.k === 'hunt') tail = `добыто ${measW(T.got)}`;
+  else if (T.k === 'hunt') tail = `добыто ${measW(T.got)}${T.luck ? `, ${T.luck}` : ''}`;
   else if (T.k === 'court') {
     const liked = (T.liked || []).filter(x => x.t > 0.2).map(x => x.name), seen = (T.liked || []).map(x => x.name);
     tail = liked.length ? `вы ${sexW(a, 'приглянулись', 'приглянулись')}: ${liked.join(', ')}` : seen.length ? `присматриваетесь: ${seen.join(', ')}` : 'пока никого';
   } else if (T.k === 'help') { const o = who((T.who || [])[0]); tail = o ? `семье ${nameGen(o)}` : ''; }
+  else if (T.k === 'learn') tail = `${T.teacher} учит ${T.craft}: вы ${T.skill}`;
+  else if (T.k === 'canvass') tail = T.sup != null ? `за вас ${T.sup} из ${T.of}, нужно ${T.need}` : '';
   else if (T.k === 'serve') tail = T.leader && T.leader !== a.name ? `староста ${T.leader} посылает, куда нужно` : 'дел хватает';
-  return `${SEASON_WORK[T.k] || T.k}${tail ? ` — ${tail}` : ''}.`;
+  const last = (T.notes || []).slice(-1)[0];
+  return `${SEASON_WORK[T.k] || T.k}${tail ? ` — ${tail}` : ''}.${last ? ` Недавно: ${last}.` : ''}`;
 }
 const nameGen = o => (typeof SIM.nameCase === 'function' ? SIM.nameCase(o, 'genitive') : o.name);
 // the goal bar: the work of this season
