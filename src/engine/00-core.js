@@ -119,7 +119,13 @@ function archiveGC(S) {
     for (const y of g.myths || []) { keep.add(y.ev); if (y.born) keep.add(y.born); for (const e of y.merged || []) keep.add(e[0]); }
   }
   for (const e of S.events) for (const c of e.causes || []) keep.add(c);
-  for (const p of S.places || []) if (p.ev) keep.add(p.ev);
+  for (const p of S.places || []) {
+    if (p.ev) keep.add(p.ev);
+    const seal = p.seal;
+    if (seal) {
+      for (const id of [seal.ev, seal.dugEv, seal.freshEv, seal.endEv, seal.refusedEv]) if (id) keep.add(id);
+    }
+  }
   // ЛМ4–ЛМ7: the tales of the Former, the signs and the sayings keep what taught them
   for (const g of S.groups) { for (const k in g.oldTales || {}) if (g.oldTales[k].ev) keep.add(g.oldTales[k].ev); for (const x of g.sayings || []) { if (x.ev) keep.add(x.ev); if (x.sev) keep.add(x.sev); } }
   for (const o of S.omens || []) keep.add(o.ev);

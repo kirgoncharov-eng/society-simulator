@@ -3,15 +3,19 @@
 function riverBetween(S, a, b) {
   return !visitLine(a, b, CS, N, c => S.ter[c] !== 'w' || !!S.bridge[c]);
 }
-function placeBy(S, g, kind, focus = g.home) {
+// many > 0 (КМ9.2, the hero chief chooses the place): up to `many` places, the first the one placeBy would choose,
+// the others at least PLACE_APART apart — the same rules, read only
+function placeBy(S, g, kind, focus = g.home, many = 0) {
   const K = BUILD_KINDS[kind];
   if (!K || !g.home) return null;
   if (kind === 'bridge') return bridgeSpot(S, g);
   if (kind === 'palisade') return wallSite(S, g);
   if (kind === 'fboat') { const l = g.landing || (g.shoreAt && shoreLanding(S, g)); return l ? { kind, x: l.x, y: l.y, prog: 0, need: K.need } : null; } // КМ2: or a neighbour's beach by a deal
+  let town = null;
   if (focus === g.home && townable(g) && (kind === 'well' || TOWN_COMMON[kind])) { // Ж4: by the square or on the street
     const st = kind === 'well' ? townWell(S, g) : townSite(S, g, kind);
-    if (st) return st;
+    if (st && !many) return st;
+    town = st;
   }
   const tags = K.place;
   if ((tags.includes('river') || tags.includes('downstream')) && !S.river) return null;
@@ -92,5 +96,18 @@ function placeBy(S, g, kind, focus = g.home) {
     }
     if (kind === 'house' && cands.length && (site = pick())) return site; // a house takes the nearest ring with room
   }
+  if (many) return pickMany(many, town);
   return cands.length ? pick() : null;
+  function pickMany(n, first) {
+    const out = first ? [first] : [];
+    cands.sort((a, b) => b.score - a.score);
+    for (const { p } of cands) {
+      if (out.length >= n) break;
+      if (out.some(o => dist(o, p) < PLACE_APART)) continue;
+      const st = siteAt(p);
+      if ((dry ||= dryApproaches(S))(g.home, st.entrance || st)) out.push(st);
+    }
+    return out;
+  }
 }
+const PLACE_APART = 36;          // КМ9.2: places offered to a chief lie at least ~1.8 cells (about 430 m) apart

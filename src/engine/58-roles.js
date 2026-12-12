@@ -71,10 +71,11 @@ const buildNeed = (g, k) => { const K = BUILD_KINDS[k]; return k === 'field' || 
 function heroBuildSite(S, g) {
   const B = S.hero.build, a = heroDeciding(S);
   if (!a || B.begun || B.g !== g.id || g.leader !== a.id) return false;
-  const site = chiefSite(S, g, B.k);
+  const mine = B.at ? placeTake(S, g, B) : null; // КМ9.2: the place the chief chose, if it is still free
+  const site = mine || chiefSite(S, g, B.k);
   if (!site) { orderBuildTry(S, g, B, null, false); return false; } // КМ9.1: why it was not begun goes into the journal
   if (B.k === 'field') g.site = site;
-  else if (!beginSite(S, g, site)) { orderBuildTry(S, g, B, site, false); return false; }
+  else if (!beginSite(S, g, site)) { if (mine && placeGround(S, g, site)) placeLost(S, B, 'место заняли'); orderBuildTry(S, g, B, site, false); return false; }
   B.begun = S.tick; B.site = g.site && g.site.id;
   orderBuildTry(S, g, B, site, true);
   return true;
@@ -164,7 +165,11 @@ function rolePick(S, a, g, x, opt, T) {
   if (opt === 'rule') { T.un0 = unhappy(S, g); return null; }
   if (opt === 'build' || opt === 'build2') {
     const k = (x.build || [])[opt === 'build2' ? 1 : 0]; if (!k || g.leader !== a.id) return 'Поздно: вы больше не глава';
-    H.build = { k, t: S.tick, g: g.id }; T.k = 'build'; T.bk = k; orderBuild(S, a, g, H.build); return null; // КМ9.1
+    const prev = H.build; H.build = { k, t: S.tick, g: g.id }; T.k = 'build'; T.bk = k;
+    if (prev && !prev.begun && prev.k === k && prev.g === g.id && prev.at) H.build.at = prev.at; // the same order again keeps its place
+    orderBuild(S, a, g, H.build); // КМ9.1
+    askPlace(S, a, g, H.build); // КМ9.2: where it goes
+    return null;
   }
   if (opt === 'raid') { const B = S._g.get(x.raid); if (!B || !B.home || B.dead) return 'Поздно: идти некуда'; T.g2 = B.id; return null; }
   if (opt === 'peace') {

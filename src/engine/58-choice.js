@@ -10,7 +10,7 @@
 //   time on every new question, so a player always answers).
 // - Answers go through the day-boundary queue (order «answer»): one seed with one record of intentions is one world.
 // - The world never breaks the hero's word or goes courting for him: those he does by his own orders.
-const ASK_DAYS = { season: 6, case: 5, war: 10, threat: 8, exile: 20, hered: 30, band: 20, wed: 12, retainer: 20, faith: 30, lodge: 20, pledge: 20, ryadIn: 15, feud: 20 };
+const ASK_DAYS = { place: 6, season: 6, case: 5, war: 10, threat: 8, exile: 20, hered: 30, band: 20, wed: 12, retainer: 20, faith: 30, lodge: 20, pledge: 20, ryadIn: 15, feud: 20 };
 const ASK_COOL = 360 * 2;        // a refusal is not asked again of the same person for two years
 const ASK_OPT = ['yes', 'no', 'gift', 'wait', 'serve', 'roof', 'field', 'hunt', 'court', 'help', 'help2', 'learn', 'canvass', 'a', 'b', 'c', 'rule', 'build', 'build2', 'raid', 'peace', 'retinue', 'guard', 'trade', 'teach', 'elder']; // m82–m84: the season's work, its cases, the works of a role
 
@@ -164,6 +164,7 @@ function askResolve(S, a, x, opt, late) {
   const g = a.group && S._g.get(a.group);
   if (x.k === 'season') return seasonPick(S, a, x, opt, said); // m82
   if (x.k === 'case') return caseResolve(S, a, x, opt, said); // m83
+  if (x.k === 'place') return placeResolve(S, a, x, opt, late, said); // КМ9.2
   if (x.k === 'war' || x.k === 'threat' || x.k === 'exile' || x.k === 'hered' || x.k === 'band') { const r = roleResolve(S, a, x, opt, said); orderAsk(S, a, x, opt, r, late); return r; } // m84, КМ9.1
   if (x.k === 'wed') {
     const f = S._a.get(x.f), m = S._a.get(x.m);
