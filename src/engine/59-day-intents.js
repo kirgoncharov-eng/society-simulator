@@ -78,7 +78,9 @@ const HERO_CMD = {
   heir: { args: { t: 'num', sex: ['m', 'f'] }, run: (S, o) => heirCmd(S, o) },
   // m81: the hero chooses where the world would have chosen for him
   decide: { args: { on: 'bool' }, run: (S, o) => decideCmd(S, o) },
-  answer: { args: { ask: 'id', opt: ASK_OPT }, run: (S, o) => answerCmd(S, o) },
+  answer: { args: { ask: 'id', opt: ASK_OPT, keep: 'bool' }, run: (S, o) => answerCmd(S, o) },
+  // КМ8: keep to the season's work without being asked every season — or give it up, or say when to be called
+  habit: { args: { by: 'id', off: 'bool', low: 'num', till: 'num' }, run: (S, o) => habitCmd(S, o) },
   // m81: the road to power — win people over with a feast, stand against the leader at the gathering, lead your own away
   feast: { args: { by: 'id' }, run: (S, o) => feastCmd(S, o) },
   challenge: { args: { by: 'id' }, run: (S, o) => challengeCmd(S, o) },

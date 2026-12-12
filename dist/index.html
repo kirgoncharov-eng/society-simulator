@@ -712,6 +712,10 @@ body.flat #cv:active{cursor:grabbing}
 .hero-pick.def{border-color:var(--brass-line-hi)}
 .hg-ask{display:flex;flex-wrap:wrap;gap:6px}.hg-ask button{min-height:30px;padding:0 12px;font-size:12.5px}
 .hg-season{color:var(--ink,#e8dcc0);margin:2px 0}.hg-season b{color:var(--brass-hi)}
+.hg-path{font-size:11.5px;color:var(--brass)}
+body.campaign.talk .hero-goal,body.campaign.talk:not(.peek) .panes{visibility:hidden}
+.choice-keep{display:flex;gap:8px;align-items:flex-start;margin:4px 0 8px;font-size:12.5px;line-height:1.4;color:var(--muted);cursor:pointer}.choice-keep input{margin-top:2px}.choice-keep b{color:var(--ink)}
+.habit-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.habit-acts button.on{border-color:var(--brass)}
 .hero-season .hs-past{margin:4px 0 0;padding-left:16px;font-size:12.5px;opacity:.85}.hero-season p{margin:4px 0}
 .hero-stand{margin:2px 0 4px;font-size:12px;color:var(--brass)}.hero-stand span{cursor:help}
 .hp-meter{height:8px;border-radius:4px;background:var(--soft);border:1px solid var(--brass-line);margin:6px 0 4px;overflow:hidden}.hp-meter i{display:block;height:100%;background:var(--brass)}
@@ -1291,7 +1295,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm84', date: '2026-12-12', note: 'положение героя: роль открывает свои дела и решения — глава деревни (стройки, походы, мир, дружина, доля, суд), дружинник, мастер, старейшина' };
+const MODEL = { v: 'm85', date: '2026-12-12', note: 'без однообразия: герой держится выбранного дела, пока что-то не изменится, а прежняя просьба того же соседа не повторяется три года' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -13131,7 +13135,9 @@ function answerCmd(S, o) {
   const x = H.asks[i];
   if (!x.opts.some(p => p[0] === o.opt)) return { ok: false, why: 'такого ответа нет' };
   H.asks.splice(i, 1);
-  return askResolve(S, a, x, o.opt, false);
+  const r = askResolve(S, a, x, o.opt, false);
+  if (x.k === 'season' && o.keep !== undefined) { if (o.keep && r.ok) habitSet(S, a, o.opt); else habitDrop(S, 'off'); } // КМ8
+  return r;
 }
 function decideCmd(S, o) { if (!S.hero) return { ok: false, why: 'героя нет' }; if (o.on === false) delete S.hero.decide; else S.hero.decide = 1; return { ok: true }; }
 // the days of a question ran out: the rule's own answer
@@ -13982,6 +13988,118 @@ function returnStep(S, a, x) {
   S.stats.homecomings = (S.stats.homecomings || 0) + 1;
   bio(S, a, 'returned', `Возвращается в «${g.name}»: ${L.name} ${fem(L, 'принимает', 'принимает')} обратно`, ev.id);
   goalEnd(S, a, x, 'done', `Снова живёт в «${g.name}»`, ev.id, true);
+}
+/* ---------- Привычка: игрок не отвечает каждый сезон на один и тот же вопрос (КМ8, модель m85) ---------- */
+// GPT-6.3 Astra played 120 lives (PR #176): in 75 % of neighbouring seasons the hero's set of work was the same, and the
+// game asked again and again «are you still a hunter?». The author: «однообразно». Now the player may say once «I keep
+// to this» (the answer to the season's question with keep), and when the season turns the hero goes on with it without a
+// question — the way a settler who has chosen his trade does not choose it again every spring. The player is called back
+// only when something has changed, and the season's question then names what:
+// - the work is done or impossible: the house is built, he is married, the teacher is gone or nothing is left to learn,
+//   the family he helped no longer needs him, the leader he canvassed against is gone;
+// - his place in the village has changed: he became the chief, or lost it, or took service with the chief;
+// - his store fell below the mark he named (3 measures unless he says otherwise), or reached the one he hunts for;
+// - his village is in trouble: thirst, plague, hunger;
+// - the people who would stand with him are already enough to take power.
+// Cases of the season (58-season-cases) still come: they are the life of the village, not a repeated question.
+// A habit is an order of the player (through the day-boundary queue), so one seed with one record of intentions is one
+// world; the world without a playing hero never has one.
+
+const HABIT_LOW = 3;            // call the player when his store falls below this, unless he named another mark
+// the works one can keep to: the ones that are a way of life, not a single undertaking (a building, a raid, a peace)
+const HABIT_OK = { serve: 1, roof: 1, field: 1, hunt: 1, court: 1, help: 1, learn: 1, canvass: 1, rule: 1, guard: 1, trade: 1, teach: 1, elder: 1 };
+const HABIT_WORK = { serve: 'работать на общину', roof: 'ставить свою избу', field: 'пахать своё поле', hunt: 'промышлять', court: 'ходить на посиделки', help: 'помогать соседям', learn: 'учиться у мастера', canvass: 'собирать своих', rule: 'править', guard: 'служить в дружине', trade: 'торговать', teach: 'учить', elder: 'сидеть со стариками' };
+const lessM = v => `${String(Math.round(v * 10) / 10).replace('.', ',')} ${v === Math.round(v) && v % 10 === 1 && v % 100 !== 11 ? 'меры' : 'мер'}`; // «меньше 3 мер», «меньше 1 меры»
+const placeOf = (S, a, g) => { const R = rolesOf(S, a, g); return R.includes('chief') ? 'chief' : R.includes('retainer') ? 'retainer' : ''; };
+
+// the player keeps to the work he has just chosen (answer with keep) — or gives the habit up
+function habitSet(S, a, opt) {
+  const H = S.hero, k = opt === 'help2' ? 'help' : opt, T = H.task;
+  if (!HABIT_OK[k] || !T || T.k !== k) { delete H.habit; return; }
+  const g = a.group && S._g.get(a.group), old = H.habit;
+  H.habit = { k, hid: a.id, t: S.tick, low: old && old.low != null ? old.low : HABIT_LOW, place: placeOf(S, a, g), n: 0 };
+  if (old && old.till != null && k === 'hunt') H.habit.till = old.till;
+  if (k === 'help') H.habit.who = T.who;
+  if (k === 'learn') H.habit.who = T.who;
+  const St = S.stats.asks || (S.stats.asks = {}); St.habitSet = (St.habitSet || 0) + 1;
+}
+// order «habit»: give it up, or change when to be called back
+function habitCmd(S, o) {
+  const H = S.hero, a = H && !H.dead && S._a.get(H.id);
+  if (!a || !H.decide || o.by !== a.id) return { ok: false, why: 'привычку меняет сам герой' };
+  if (o.off) { if (!H.habit) return { ok: false, why: 'привычки нет' }; habitDrop(S, 'off'); return { ok: true }; }
+  if (!H.habit) return { ok: false, why: 'привычки нет: выберите дело на сезон и держитесь его' };
+  if (o.low != null) { if (!(o.low >= 0 && o.low <= 100)) return { ok: false, why: 'такой меры нет' }; H.habit.low = Math.round(o.low * 10) / 10; }
+  if (o.till != null) { if (o.till > 0 && o.till <= 1000) H.habit.till = Math.round(o.till * 10) / 10; else delete H.habit.till; }
+  return { ok: true };
+}
+function habitDrop(S, why) {
+  const H = S.hero;
+  if (!H.habit) return;
+  const St = S.stats.asks || (S.stats.asks = {}); St['habitStop_' + why] = (St['habitStop_' + why] || 0) + 1;
+  delete H.habit;
+}
+
+// what has changed since the player chose: a line for the season's question, or '' when nothing has
+function habitChange(S, a, g, Hb, opts) {
+  const k = Hb.k, has = key => opts.some(p => p[0] === key), place = placeOf(S, a, g);
+  if (place !== Hb.place) return ['place', place === 'chief' ? `вы теперь во главе «${g.name}»` : Hb.place === 'chief' ? 'вы больше не глава деревни' : place === 'retainer' ? 'вы теперь в дружине вождя' : 'вы больше не в дружине'];
+  if (g.thirst) return ['trouble', `«${g.name}» мучается жаждой`];
+  if (g.sick) return ['trouble', `в «${g.name}» мор`];
+  if (S.events.some(e => e.type === 'famine' && S.tick - e.t < 90 && (e.gs || []).includes(g.id))) return ['trouble', `в «${g.name}» голод`];
+  if (Hb.low > 0 && a.wealth < Hb.low) return ['low', `ваш запас меньше ${lessM(Hb.low)}`];
+  if (k === 'hunt' && Hb.till && a.wealth >= Hb.till) return ['till', `вы накопили ${fmtM(Hb.till)}, как хотели`];
+  if (k === 'roof' && !has('roof')) return ['done', 'изба готова — вы живёте в своём доме'];
+  if (k === 'court' && !has('court')) return ['done', a.spouse ? `вы ${fem(a, 'женаты', 'замужем')}` : 'на посиделки ходить больше не к кому'];
+  if (k === 'learn') {
+    const M = S._a.get(Hb.who), L = opts.find(p => p[0] === 'learn');
+    if (!M || M.group !== a.group || !L) return ['done', M && (a.xp && a.xp[M.master] || 0) >= 0.95 ? `вы выучились ремеслу у ${nameCase(M, 'genitive')}` : 'учиться больше не у кого'];
+  }
+  if (k === 'help') {
+    const o = S._a.get(Hb.who), i = (g._habitHelp || []).indexOf(Hb.who);
+    if (!o || o.group !== a.group || i < 0) return ['done', o ? `семье ${nameCase(o, 'genitive')} помощь больше не нужна` : 'помогать больше некому'];
+  }
+  if (k === 'canvass') {
+    if (!has('canvass')) return ['done', 'собирать своих больше не против кого'];
+    const P = heroPower(S); if (P && P.L && P.frac > P.need) return ['ready', `за вас уже ${P.n} из ${P.of} — этого хватит, чтобы взять власть`];
+  }
+  if (k === 'field' && !has('field') && seasonOf(S.tick, S.climate) !== 0) return ['done', 'своего поля больше нет'];
+  if (!has(k) && !(k === 'field' && seasonOf(S.tick, S.climate) === 0)) return ['done', `${HABIT_WORK[k] || 'это дело'} больше нельзя`];
+  return null;
+}
+
+// the season turns: go on with the habit, or call the player and tell him why. Returns true when the hero went on.
+function habitSeason(S, a, g) {
+  const H = S.hero, Hb = H.habit;
+  if (!Hb) return false;
+  if (Hb.hid !== a.id) { habitDrop(S, 'heir'); return false; } // the heir chooses his own way of life
+  const { opts, help, data } = seasonOptions(S, a, g);
+  g._habitHelp = help.map(t => t.head);
+  const ch = habitChange(S, a, g, Hb, opts);
+  delete g._habitHelp;
+  if (ch) { H.habitWhy = ch[1]; habitDrop(S, ch[0]); return false; }
+  // the field sleeps in winter: the hero works for the village until spring, and goes back to his field after
+  let opt = Hb.k === 'field' && seasonOf(S.tick, S.climate) === 0 ? 'serve' : Hb.k;
+  if (opt === 'help') opt = help.findIndex(t => t.head === Hb.who) === 1 ? 'help2' : 'help';
+  if (!opts.some(p => p[0] === opt)) { H.habitWhy = `${HABIT_WORK[Hb.k] || 'это дело'} больше нельзя`; habitDrop(S, 'done'); return false; }
+  const x = { ...data, k: 'season', opts, help: help.map(t => t.head), s: seasonOf(S.tick, S.climate) };
+  const r = seasonPick(S, a, x, opt, (txt, ok) => ({ ok: ok !== false, said: txt }));
+  if (!r.ok || !H.task) { H.habitWhy = r.said || 'дело не задалось'; habitDrop(S, 'done'); return false; }
+  H.task.habit = 1; Hb.n++;
+  const St = S.stats.asks || (S.stats.asks = {}); St.habitAuto = (St.habitAuto || 0) + 1;
+  return true;
+}
+
+// for the page: the habit and when the player will be called
+function habitView(S) {
+  const H = S.hero, Hb = H && H.habit;
+  if (!Hb) return H && H.habitWhy ? { why: H.habitWhy } : null;
+  const calls = ['дело кончится или станет невозможно', 'изменится ваше место в деревне', 'в деревню придёт беда'];
+  if (Hb.low > 0) calls.unshift(`запас станет меньше ${lessM(Hb.low)}`);
+  if (Hb.k === 'hunt' && Hb.till) calls.unshift(`накопите ${fmtM(Hb.till)}`);
+  if (Hb.k === 'canvass') calls.unshift('за вас встанет достаточно людей');
+  const o = Hb.who != null && S._a.get(Hb.who);
+  return { k: Hb.k, work: HABIT_WORK[Hb.k] || Hb.k, who: o ? o.name : '', since: Hb.t, seasons: Hb.n, low: Hb.low, till: Hb.till || null, calls };
 }
 /* ---------- КМ4 «Род и наследник»: сватовство, опека, забота о детях, передача знания (модель m80) ---------- */
 // The author's rule stands: the heir is only one's own living child. What the measure КМ0.2 showed missing (LINEAGE.md):
@@ -16076,6 +16194,7 @@ const CASE_GAP = 18;        // days between cases (and from the season's start)
 const CASE_P = 0.07;        // the daily chance once the gap has passed
 const CASE_MAX = 2;         // cases in one season
 const CASE_COOL = 360;      // the same case does not come again within a year (a big beast: half a year)
+const CASE_SAME = 360 * 3;  // КМ8: the same request from the same person (or village) — not again for three years
 const BEAST = [['медведь-шатун', 'медведя', 5, 0.25], ['кабан', 'кабана', 3, 0.4], ['кабан', 'кабана', 3, 0.4], ['лось', 'лося', 4, 0.35]];
 const QUARREL = ['о меже', 'о потраве: чужая скотина вытоптала посев', 'о долге зерном', 'о том, чья очередь сторожить'];
 
@@ -16398,6 +16517,10 @@ function seasonCase(S, a, g, T) {
   for (let i = can.length - 1; i > 0; i--) { const j = Math.floor(rnd(S) * (i + 1)); [can[i], can[j]] = [can[j], can[i]]; }
   for (const c of can) {
     const q = CASES[c].make(S, a, g, T); if (!q) continue;
+    // КМ8: the same neighbour with the same request is no news: let someone else, or something else, come
+    const whoK = q.who != null ? c + ':' + q.who : q.g2 != null ? c + ':g' + q.g2 : null, same = S.hero.caseWho || (S.hero.caseWho = {});
+    if (whoK && same[whoK] !== undefined && S.tick - same[whoK] < CASE_SAME) continue;
+    if (whoK) { same[whoK] = S.tick; for (const k in same) if (S.tick - same[k] >= CASE_SAME) delete same[k]; }
     T.cases = (T.cases || 0) + 1; T.caseT = S.tick; seen[c] = S.tick;
     ask(S, 'case', Object.assign(q, { c }));
     return;
@@ -16519,6 +16642,7 @@ function askSeason(S, a, g) {
   const H = S.hero, s = seasonOf(S.tick, S.climate), { opts, help, data, chief } = seasonOptions(S, a, g);
   const last = H.seasons && H.seasons[H.seasons.length - 1];
   const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0]}`, ...last.lines.slice(1)] : [];
+  if (H.habitWhy) { why.unshift(`вас позвали: ${H.habitWhy}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
   why.push(`ваш запас — ${fmtM(a.wealth)}; ${SEASON_FLAVOR[s]}`);
   ask(S, 'season', { ...data, title: `${SEASON_NOM[s]} ${Math.floor(S.tick / 360)}-го года: чем займётесь?`, why, def: chief ? 'rule' : 'serve', opts, help: help.map(t => t.head), s });
 }
@@ -16607,7 +16731,7 @@ function seasonDay(S) {
   if (H.logs && g && g.home && S.tick % 30 === 0 && hasOwnRoof(S, g, heroFamily(S, g, a)[1]) && !(T && T.k === 'roof')) H.logs = 0; // the timber went into his house
   if (T && (T.key !== k || !g || !g.home || g.id !== (T.g ?? g.id))) seasonEnd(S, a, g, T);
   else if (T) { seasonWork(S, a, g, T); if (H.task === T) seasonCase(S, a, g, T); }
-  if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season')) { H.seasonAsked = k; askSeason(S, a, g); }
+  if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season')) { H.seasonAsked = k; if (!habitSeason(S, a, g)) askSeason(S, a, g); } // КМ8: a kept habit goes on without the question
 }
 function seasonWork(S, a, g, T) {
   T.hid = a.id; T.g = g.id; T.days++;
@@ -16693,7 +16817,7 @@ function seasonEnd(S, a, g, T) {
   }
   for (const n of T.notes || []) lines.push(n);
   if (Math.abs(gain) >= 0.5) lines.push(`запас ${gain > 0 ? 'вырос' : 'убыл'} на ${fmtM(Math.abs(gain))}`);
-  const rec = { key: T.key, s: T.s, k: T.k, lines };
+  const rec = { key: T.key, s: T.s, k: T.k, lines, ...(T.habit && { habit: 1 }) };
   (H.seasons || (H.seasons = [])).push(rec); if (H.seasons.length > 8) H.seasons.shift();
   H.task = null; a.htask = null;
 }
@@ -16705,7 +16829,7 @@ function heroSeason(S) {
   if (T && a) {
     const L = T.L != null && S._a.get(T.L);
     now = { k: T.k, s: T.s, days: T.days, got: Math.round(T.got * 10) / 10, who: T.k === 'help' ? [T.who] : T.k === 'court' ? T.who || [] : [] };
-    now.notes = (T.notes || []).slice();
+    now.notes = (T.notes || []).slice(); if (T.habit) now.habit = 1;
     if (T.k === 'hunt' && T.days >= 20) now.luck = T.luck > 1.15 ? 'зверя много' : T.luck < 0.8 ? 'зверя мало' : '';
     if (T.k === 'learn') { const M = S._a.get(T.who); now.teacher = M ? M.name : ''; now.craft = CRAFT_WORD[T.job] || ''; now.skill = SKILL_WORD((a.xp && a.xp[T.job]) || 0); }
     if (T.k === 'canvass') { const P = heroPower(S); if (P && P.L) { now.sup = P.n; now.of = P.of; now.need = (Math.floor(P.need * P.of) + 1); } }
@@ -16718,7 +16842,7 @@ function heroSeason(S) {
     if (L) now.leader = L.name;
     if (ROLE_SEASON[T.k]) now.tail = roleTail(S, a, g, T); // m84
   }
-  return { now, past: (H.seasons || []).slice(), name: SEASON_ACC };
+  return { now, past: (H.seasons || []).slice(), name: SEASON_ACC, habit: habitView(S) };
 }
 /* ---------- Голос жителя: что человек скажет, если к нему подойти ---------- */
 // Read-only: a person's words are drawn from the state of the world and change nothing in it. No S.rng: the choice of
@@ -16951,7 +17075,9 @@ const HERO_CMD = {
   heir: { args: { t: 'num', sex: ['m', 'f'] }, run: (S, o) => heirCmd(S, o) },
   // m81: the hero chooses where the world would have chosen for him
   decide: { args: { on: 'bool' }, run: (S, o) => decideCmd(S, o) },
-  answer: { args: { ask: 'id', opt: ASK_OPT }, run: (S, o) => answerCmd(S, o) },
+  answer: { args: { ask: 'id', opt: ASK_OPT, keep: 'bool' }, run: (S, o) => answerCmd(S, o) },
+  // КМ8: keep to the season's work without being asked every season — or give it up, or say when to be called
+  habit: { args: { by: 'id', off: 'bool', low: 'num', till: 'num' }, run: (S, o) => habitCmd(S, o) },
   // m81: the road to power — win people over with a feast, stand against the leader at the gathering, lead your own away
   feast: { args: { by: 'id' }, run: (S, o) => feastCmd(S, o) },
   challenge: { args: { by: 'id' }, run: (S, o) => challengeCmd(S, o) },
@@ -30216,7 +30342,8 @@ const heroOn = () => !!(S && S.hero && !S.hero.dead && S._a.has(S.hero.id));
 const heroA = () => (S && S.hero ? S._a.get(S.hero.id) : null);
 const sexW = (a, m, f) => (a && a.sex === 'f' ? f : m);
 const yearsW = n => { n = Math.floor(n); const d = n % 10, h = n % 100; return `${n} ${d === 1 && h !== 11 ? 'год' : d > 1 && d < 5 && (h < 12 || h > 14) ? 'года' : 'лет'}`; };
-const measW = v => `${Math.round(v * 10) / 10} ${Math.round(v) % 10 === 1 && Math.round(v) % 100 !== 11 ? 'мера' : 'мер'}`;
+// «3,8 меры», «1 мера», «5 мер»: a comma, as the engine writes it, and the case by the number (КМ8: Astra saw «6,4» beside «6,5»)
+const measW = v => { const r = Math.round(v * 10) / 10, n = Math.abs(r); return `${String(r).replace('.', ',')} ${n !== Math.round(n) ? 'меры' : n % 10 === 1 && n % 100 !== 11 ? 'мера' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'меры' : 'мер'}`; };
 
 /* ----- what the hero may see ----- */
 // the chronicle in the campaign: only events he knows (an event the world has dropped stays in his own memory)
@@ -30533,11 +30660,16 @@ function heroRender(force) {
   // the path of a life is the plan; here only what it does not say (debt, a blood feud, no people, thirst)
   const needs = heroNeeds(a, g).filter(n => !['Семья', 'Дети', 'Нет крыши', 'Хлеб'].includes(n[0]));
   const path = typeof heroPath === 'function' ? heroPath(a, g) : [], cur = path.find(x => !x.done);
+  // КМ8: the work the player chose comes first; the path of a life folds into one line under it
+  const work = typeof seasonParts === 'function' && seasonParts(a), list = `<ol>${path.map(x => `<li class="${x.done ? 'done' : x === cur ? 'now' : ''}">${x.done ? '✓ ' : ''}${esc(x.title)}${x === cur ? ` <small>— ${esc(x.now)}</small>` : ''}</li>`).join('')}</ol>`;
+  const pathHtml = !path.length ? '' : work ? `<details class="rel hero-path"><summary><b>Путь жизни</b> <small class="note">${cur ? `веха ${path.indexOf(cur) + 1} из ${path.length}: ${esc(cur.title.toLowerCase())}` : 'пройден'}</small></summary>${list}</details>`
+    : `<div class="rel hero-path"><b>Путь жизни</b>${list}</div>`;
   el.innerHTML = `${heroHead(a, g)}
-    ${path.length ? `<div class="rel hero-path"><b>Путь жизни</b><ol>${path.map(x => `<li class="${x.done ? 'done' : x === cur ? 'now' : ''}">${x.done ? '✓ ' : ''}${esc(x.title)}${x === cur ? ` <small>— ${esc(x.now)}</small>` : ''}</li>`).join('')}</ol></div>` : ''}
     ${HERO_UI.msg ? `<p class="note hero-msg">${esc(HERO_UI.msg)}</p>` : ''}
+    ${work && typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
+    ${pathHtml}
     ${typeof heroRolesHtml === 'function' ? heroRolesHtml(a, g) : ''}
-    ${typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
+    ${!work && typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
     ${needs.length ? `<div class="rel"><b>Беды</b><ul>${needs.map(([t, w]) => `<li><b>${esc(t)}.</b> ${esc(w)}</li>`).join('')}</ul></div>` : ''}
     ${typeof voiceCardHtml === 'function' ? voiceCardHtml(a) : ''}
     ${heroFamily(a, g)}
@@ -30972,21 +31104,27 @@ function heroGuideRender(force) {
   const trouble = heroTrouble(a, g), wait = heroWaiting();
   const askBar = typeof choiceBar === 'function' ? choiceBar() : '';
   const seasonB = typeof seasonBar === 'function' ? seasonBar(a) : '';
-  const k = `${a.id}|${steps.map(s => +s.done).join('')}|${Math.floor(S.tick / 30)}|${trouble}|${wait}|${playing}|${typeof CHOICE !== 'undefined' && CHOICE.ff}|${GUIDE.toast}|${Math.round(a.wealth)}|${askBar}|${seasonB}`;
+  const k = `${a.id}|${JSON.stringify(typeof seasonParts === 'function' ? seasonParts(a) : null)}|${steps.map(s => +s.done).join('')}|${Math.floor(S.tick / 30)}|${trouble}|${wait}|${playing}|${typeof CHOICE !== 'undefined' && CHOICE.ff}|${GUIDE.toast}|${Math.round(a.wealth)}|${askBar}|${seasonB}`;
   if (!force && k === guideKey) return;
   guideKey = k;
   el.hidden = false;
-  const dots = steps.map((s, j) => `<i class="${s.done ? 'done' : j === i ? 'now' : ''}" title="${esc(s.title)}${s.done ? ' — сделано' : ''}"></i>`).join('');
-  const head = cur ? `<em>Цель ${i + 1} из ${steps.length}</em><b>${esc(cur.title)}</b>` : '<em>Путь пройден</em><b>Живите своей жизнью</b>';
-  const text = cur ? cur.now : 'Главное сделано: у вас есть семья и взрослый наследник. Дальше — ваша воля: мельница, поле, своё дело, переезд. Всё это — во вкладке «Герой».';
+  const dots = steps.map((s, j) => `<i class="${s.done ? 'done' : j === i ? 'now' : ''}" title="${esc(s.title)}${s.done ? ' — сделано' : j === i ? ` — ${s.now}` : ''}"></i>`).join('');
+  // КМ8: what the hero has chosen to do leads; the path of a life stays below, as a reminder, not as an order
+  const W = typeof seasonParts === 'function' ? seasonParts(a) : null;
+  const head = W ? `<em>Ваше дело · ${esc(SEASON_NAME[W.s] || 'сезон')}</em><b>${esc(W.label)}</b>`
+    : cur ? `<em>Цель ${i + 1} из ${steps.length}</em><b>${esc(cur.title)}</b>` : '<em>Путь пройден</em><b>Живите своей жизнью</b>';
+  const text = W ? [W.tail ? W.tail[0].toUpperCase() + W.tail.slice(1) + '.' : '', W.last ? `Недавно: ${W.last}.` : '', W.habit ? habitWords(W.habit) : 'Это дело на один сезон.'].filter(Boolean).join(' ')
+    : cur ? cur.now : 'Главное сделано: у вас есть семья и взрослый наследник. Дальше — ваша воля: мельница, поле, своё дело, переезд. Всё это — во вкладке «Герой».';
+  const pathLine = W && cur ? `<p class="hg-path">Путь жизни, веха ${i + 1} из ${steps.length}: ${esc(cur.title.toLowerCase())}</p>` : '';
   el.innerHTML = `<div class="hg-top">${head}<span class="hg-dots" aria-label="Путь жизни">${dots}</span></div>
     ${GUIDE.toast ? `<p class="hg-toast">✓ ${esc(GUIDE.toast)}</p>` : ''}
     ${askBar}
     ${seasonB}
     ${trouble ? `<p class="hg-trouble">${esc(trouble)}</p>` : ''}
     <p class="hg-text">${esc(text)}</p>
+    ${pathLine}
     ${wait ? `<p class="hg-wait">${esc(wait)}</p>` : ''}
-    <div class="hg-acts">${cur ? cur.acts : PLAY_BTN('Пустить время')}${typeof CHOICE !== 'undefined' && CHOICE.ff ? '<button type="button" disabled>⏩ Быстро до решения…</button>' : '<button type="button" data-hero-ff title="Время бежит быстро и само остановится, когда жизнь спросит вас: свадьба, служба, беда, итоги года">До следующего решения ⏩</button>'}${playing ? '<button type="button" data-hero-stop>Пауза</button>' : ''}<button type="button" data-hero-open title="Всё о вашем герое: семья, дела, права и вести">Мой герой</button></div>`;
+    <div class="hg-acts">${cur ? cur.acts : PLAY_BTN('Пустить время')}${typeof CHOICE !== 'undefined' && CHOICE.ff ? '<button type="button" disabled>⏩ Быстро до решения…</button>' : `<button type="button" data-hero-ff title="Время бежит быстро и само остановится, когда жизнь спросит вас: свадьба, служба, беда, итоги года">${W && W.habit ? 'До перемены ⏩' : 'До следующего решения ⏩'}</button>`}${playing ? '<button type="button" data-hero-stop>Пауза</button>' : ''}<button type="button" data-hero-open title="Всё о вашем герое: семья, дела, права и вести">Мой герой</button></div>`;
   // the play button says what it does
   for (const b of el.querySelectorAll('[data-hero-live]')) if (playing) { b.textContent = 'Время идёт…'; b.disabled = true; b.classList.remove('main'); }
 }
@@ -31072,7 +31210,7 @@ document.addEventListener('click', ev => {
 // up as a lodger, pledge his land, or bring a neighbour to his door, the engine asks (SIM.heroAsks). The page stops time
 // on every new question and shows it as a card: why it comes, what each answer costs. The answer goes through the
 // day-boundary queue (order «answer»). What came of it is greeted in the goal bar.
-const CHOICE = { shown: new Set(), sent: new Set(), saidT: null, open: null };
+const CHOICE = { shown: new Set(), sent: new Set(), saidT: null, open: null, keep: true }; // keep: КМ8, the player's last word on «keep to it»
 const ASK_ICON = { wed: '❦', retainer: '⚔', faith: '✶', lodge: '⌂', pledge: '⚖', ryadIn: '⚖', feud: '✠' };
 
 function choiceAsks() { return heroOn() && typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S).asks : []; }
@@ -31093,11 +31231,16 @@ function choiceCard(x) {
   const who = x.who != null && S._a.get(x.who);
   box.innerHTML = `<em>${ASK_ICON[x.k] || '◆'} Решать вам</em><strong>${esc(x.title)}</strong>
     ${x.why && x.why.length ? `<ul class="choice-why">${x.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
+    ${x.k === 'season' ? keepBox() : ''}
     <div class="hero-picks choice-opts">${x.opts.map(([k, label, then]) => `<button type="button" class="hero-pick${k === x.def ? ' def' : ''}" data-ask-opt="${x.id}:${k}"><b>${esc(label)}</b><span>${esc(then)}</span></button>`).join('')}</div>
     <p class="who">Мир не ждёт: если не решите за ${esc(dayWord(days))}, будет так: «${esc(def)}».${who ? ` <button type="button" class="evlink" data-person="${who.id}">Кто ${sexW(who, 'он', 'она')}?</button>` : ''}</p>
     <div class="acts"><button type="button" id="go">Подумать потом</button></div>`;
   box.hidden = false;
   $('go').onclick = () => { box.hidden = true; CHOICE.open = null; heroGuideRender(true); };
+}
+// КМ8: keep to the chosen work, and be called back only when something changes
+function keepBox() {
+  return `<label class="choice-keep"><input type="checkbox" id="askKeep"${CHOICE.keep ? ' checked' : ''}> <span><b>Держаться этого дела</b> и не спрашивать каждый сезон. Позовём, когда что-то изменится: дело кончится, запас станет меньше 3 мер, в деревню придёт беда или изменится ваше место в ней.</span></label>`;
 }
 function dayWord(n) { n = Math.max(1, Math.round(n)); return `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'день' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'дня' : 'дней'}`; }
 // Present the actual question before milestone/year cards and before another frame advances.
@@ -31137,9 +31280,11 @@ document.addEventListener('click', async ev => {
   const [id, opt] = t.dataset.askOpt.split(':'), x = choiceAsks().find(y => y.id === +id);
   if (!x || CHOICE.sent.has(x.id)) return;
   const label = (x.opts.find(o => o[0] === opt) || [])[1] || opt;
+  const kb = x.k === 'season' && $('askKeep'), keep = kb ? kb.checked : undefined;
+  if (kb) CHOICE.keep = keep;
   CHOICE.sent.add(x.id); CHOICE.open = null;
   for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
-  const queued = await heroOrder('answer', { ask: x.id, opt }, label);
+  const queued = await heroOrder('answer', keep === undefined ? { ask: x.id, opt } : { ask: x.id, opt, keep }, keep ? `${label} — и держаться этого` : label);
   if (!queued) {
     CHOICE.sent.delete(x.id);
     choiceCard(x);
@@ -31210,6 +31355,16 @@ function yearTick() {
 // a card of any kind ends the fast run
 function ffTick() { if (CHOICE.ff && !$('focus').hidden) { CHOICE.ff = false; speedTo('years'); } }
 window.__labChoice = CHOICE;
+// КМ8 (замечание GPT-6.3 Astra): a conversation is not covered by panels. While a card is open in the campaign, the side
+// panel and the goal bar step aside: what is left is the people, the place, the price and the pause.
+(function talkWatch() {
+  const box = document.getElementById('focus');
+  if (!box) { document.addEventListener('DOMContentLoaded', talkWatch, { once: true }); return; }
+  const sync = () => { document.body.classList.toggle('talk', !box.hidden); document.body.classList.remove('peek'); };
+  new MutationObserver(sync).observe(box, { attributes: true, attributeFilter: ['hidden'] }); sync();
+  // «Кто он?» asks for the side panel: let it come back while the card stays open
+  document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('#focus [data-person]')) document.body.classList.add('peek'); }, true);
+})();
 /* ---------- Дело на сезон: что герой делает сейчас и что дали прошлые сезоны (движок — src/engine/58-season.js, m82) ---------- */
 // The question itself comes as a «Решать вам» card (49-choice). Here: one line in the goal bar — what the hero is busy
 // with this season and how far it has gone — and a block in the «Герой» tab with the past seasons.
@@ -31219,9 +31374,9 @@ const SEASON_NAME = ['Зима', 'Весна', 'Лето', 'Осень'];
 const numW = v => String(Math.round(v * 10) / 10).replace('.', ',');
 
 function seasonNow() { return heroOn() && typeof SIM.heroSeason === 'function' ? SIM.heroSeason(S) : null; }
-// what the season's work has come to so far, in one line
-function seasonLine(a) {
-  const v = seasonNow(), T = v && v.now; if (!T) return '';
+// what the season's work has come to so far: its name, how far it has gone, the latest case
+function seasonParts(a) {
+  const v = seasonNow(), T = v && v.now; if (!T) return null;
   const who = id => S._a.get(id);
   let tail = '';
   if (T.k === 'roof') tail = T.frame != null ? `сруб вашей избы поднят на ${T.frame} из ста` : T.logs >= T.need ? 'брёвен хватает: ваша изба — следующая' : `брёвен ${numW(T.logs)} из ${T.need} возов`;
@@ -31234,24 +31389,43 @@ function seasonLine(a) {
   else if (T.k === 'canvass') tail = T.sup != null ? `за вас ${T.sup} из ${T.of}, нужно ${T.need}` : '';
   else if (T.tail != null) tail = T.tail; // m84: the works of a role say themselves
   else if (T.k === 'serve') tail = T.leader && T.leader !== a.name ? `староста ${T.leader} посылает, куда нужно` : 'дел хватает';
-  const last = (T.notes || []).slice(-1)[0];
-  return `${SEASON_WORK[T.k] || T.k}${tail ? ` — ${tail}` : ''}.${last ? ` Недавно: ${last}.` : ''}`;
+  return { label: SEASON_WORK[T.k] || T.k, tail, last: (T.notes || []).slice(-1)[0] || '', s: T.s, habit: v.habit && v.habit.k ? v.habit : null };
 }
+// …and in one line
+function seasonLine(a) {
+  const p = seasonParts(a); if (!p) return '';
+  return `${p.label}${p.tail ? ` — ${p.tail}` : ''}.${p.last ? ` Недавно: ${p.last}.` : ''}`;
+}
+// КМ8: the habit in words — what the hero keeps to and when the player will be called
+function habitWords(h) { return h ? `Вы держитесь этого дела${h.seasons ? ` уже ${h.seasons} ${h.seasons % 10 === 1 && h.seasons % 100 !== 11 ? 'сезон' : h.seasons % 10 > 1 && h.seasons % 10 < 5 && (h.seasons % 100 < 12 || h.seasons % 100 > 14) ? 'сезона' : 'сезонов'}` : ''}. Позовём, если ${h.calls.join(', ')}.` : ''; }
 const nameGen = o => (typeof SIM.nameCase === 'function' ? SIM.nameCase(o, 'genitive') : o.name);
 // the goal bar: the work of this season
 function seasonBar(a) {
+  if (seasonParts(a)) return ''; // КМ8: the goal bar now leads with the work itself (48-hero-guide)
   const line = seasonLine(a);
   return line ? `<p class="hg-season"><b>${esc(SEASON_NAME[(seasonNow().now || {}).s] || 'Сезон')}:</b> ${esc(line)}</p>` : '';
 }
 // the «Герой» tab: this season and the ones behind
 function seasonPaneHtml(a) {
   const v = seasonNow(); if (!v) return '';
-  const line = seasonLine(a), past = v.past.slice(-4).reverse();
+  const line = seasonLine(a), past = v.past.slice(-4).reverse(), h = v.habit && v.habit.k ? v.habit : null;
   if (!line && !past.length) return '';
-  return `<div class="rel hero-season"><b>Дело на сезон</b> <small class="note">выбираете в начале каждого сезона</small>
+  const lows = [3, 6, 10].map(m => `<button type="button" data-habit-low="${m}"${h && h.low === m ? ' class="on" disabled' : ''}>${m} мер</button>`).join('');
+  const tills = h && h.k === 'hunt' ? `<span class="note">Копить до:</span>${[20, 50].map(m => `<button type="button" data-habit-till="${m}"${h.till === m ? ' class="on" disabled' : ''}>${m} мер</button>`).join('')}${h.till ? '<button type="button" data-habit-till="0">не копить</button>' : ''}` : '';
+  return `<div class="rel hero-season"><b>Дело на сезон</b> <small class="note">${h ? 'вы держитесь этого дела' : 'выбираете в начале сезона'}</small>
     ${line ? `<p>${esc(line)}</p>` : '<p class="note">Новый сезон: выберите, чем займётесь.</p>'}
-    ${past.length ? `<ul class="hs-past">${past.map(r => `<li><b>${esc(SEASON_NAME[r.s])}:</b> ${esc(r.lines.join('; '))}.</li>`).join('')}</ul>` : ''}</div>`;
+    ${h ? `<p class="note">${esc(habitWords(h))}</p><div class="fbtn habit-acts"><span class="note">Звать, если запас меньше:</span>${lows}${tills}<button type="button" data-habit-off>Бросить привычку</button></div>`
+      : '<p class="note">Чтобы не отвечать каждый сезон, отметьте в вопросе о сезоне «Держаться этого дела».</p>'}
+    ${past.length ? `<ul class="hs-past">${past.map(r => `<li><b>${esc(SEASON_NAME[r.s])}${r.habit ? ' (по привычке)' : ''}:</b> ${esc(r.lines.join('; '))}.</li>`).join('')}</ul>` : ''}</div>`;
 }
+document.addEventListener('click', ev => {
+  const t = ev.target.closest && ev.target.closest('[data-habit-low],[data-habit-till],[data-habit-off]');
+  if (!t || !S || !heroOn()) return;
+  const a = heroA(), d = t.dataset;
+  if (d.habitOff !== undefined) heroOrder('habit', { by: a.id, off: true }, 'бросить привычку');
+  else if (d.habitLow) heroOrder('habit', { by: a.id, low: +d.habitLow }, `звать, если запас меньше ${d.habitLow} мер`);
+  else heroOrder('habit', { by: a.id, till: +d.habitTill }, +d.habitTill ? `копить до ${d.habitTill} мер` : 'не копить');
+});
 /* ---------- Положение героя: что даёт его место в деревне (движок — src/engine/58-roles.js, m84) ---------- */
 // The hero tab names the hero's places (head of the village, retainer, master, elder) and what each opens. A chief also
 // sees his village as a chief: the unhappy, his retinue, his allies and his enemy, the building he ordered, and the share

@@ -7,7 +7,8 @@ const heroOn = () => !!(S && S.hero && !S.hero.dead && S._a.has(S.hero.id));
 const heroA = () => (S && S.hero ? S._a.get(S.hero.id) : null);
 const sexW = (a, m, f) => (a && a.sex === 'f' ? f : m);
 const yearsW = n => { n = Math.floor(n); const d = n % 10, h = n % 100; return `${n} ${d === 1 && h !== 11 ? 'год' : d > 1 && d < 5 && (h < 12 || h > 14) ? 'года' : 'лет'}`; };
-const measW = v => `${Math.round(v * 10) / 10} ${Math.round(v) % 10 === 1 && Math.round(v) % 100 !== 11 ? 'мера' : 'мер'}`;
+// «3,8 меры», «1 мера», «5 мер»: a comma, as the engine writes it, and the case by the number (КМ8: Astra saw «6,4» beside «6,5»)
+const measW = v => { const r = Math.round(v * 10) / 10, n = Math.abs(r); return `${String(r).replace('.', ',')} ${n !== Math.round(n) ? 'меры' : n % 10 === 1 && n % 100 !== 11 ? 'мера' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'меры' : 'мер'}`; };
 
 /* ----- what the hero may see ----- */
 // the chronicle in the campaign: only events he knows (an event the world has dropped stays in his own memory)
@@ -324,11 +325,16 @@ function heroRender(force) {
   // the path of a life is the plan; here only what it does not say (debt, a blood feud, no people, thirst)
   const needs = heroNeeds(a, g).filter(n => !['Семья', 'Дети', 'Нет крыши', 'Хлеб'].includes(n[0]));
   const path = typeof heroPath === 'function' ? heroPath(a, g) : [], cur = path.find(x => !x.done);
+  // КМ8: the work the player chose comes first; the path of a life folds into one line under it
+  const work = typeof seasonParts === 'function' && seasonParts(a), list = `<ol>${path.map(x => `<li class="${x.done ? 'done' : x === cur ? 'now' : ''}">${x.done ? '✓ ' : ''}${esc(x.title)}${x === cur ? ` <small>— ${esc(x.now)}</small>` : ''}</li>`).join('')}</ol>`;
+  const pathHtml = !path.length ? '' : work ? `<details class="rel hero-path"><summary><b>Путь жизни</b> <small class="note">${cur ? `веха ${path.indexOf(cur) + 1} из ${path.length}: ${esc(cur.title.toLowerCase())}` : 'пройден'}</small></summary>${list}</details>`
+    : `<div class="rel hero-path"><b>Путь жизни</b>${list}</div>`;
   el.innerHTML = `${heroHead(a, g)}
-    ${path.length ? `<div class="rel hero-path"><b>Путь жизни</b><ol>${path.map(x => `<li class="${x.done ? 'done' : x === cur ? 'now' : ''}">${x.done ? '✓ ' : ''}${esc(x.title)}${x === cur ? ` <small>— ${esc(x.now)}</small>` : ''}</li>`).join('')}</ol></div>` : ''}
     ${HERO_UI.msg ? `<p class="note hero-msg">${esc(HERO_UI.msg)}</p>` : ''}
+    ${work && typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
+    ${pathHtml}
     ${typeof heroRolesHtml === 'function' ? heroRolesHtml(a, g) : ''}
-    ${typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
+    ${!work && typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
     ${needs.length ? `<div class="rel"><b>Беды</b><ul>${needs.map(([t, w]) => `<li><b>${esc(t)}.</b> ${esc(w)}</li>`).join('')}</ul></div>` : ''}
     ${typeof voiceCardHtml === 'function' ? voiceCardHtml(a) : ''}
     ${heroFamily(a, g)}

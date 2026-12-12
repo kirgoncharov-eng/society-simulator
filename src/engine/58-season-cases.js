@@ -12,6 +12,7 @@ const CASE_GAP = 18;        // days between cases (and from the season's start)
 const CASE_P = 0.07;        // the daily chance once the gap has passed
 const CASE_MAX = 2;         // cases in one season
 const CASE_COOL = 360;      // the same case does not come again within a year (a big beast: half a year)
+const CASE_SAME = 360 * 3;  // КМ8: the same request from the same person (or village) — not again for three years
 const BEAST = [['медведь-шатун', 'медведя', 5, 0.25], ['кабан', 'кабана', 3, 0.4], ['кабан', 'кабана', 3, 0.4], ['лось', 'лося', 4, 0.35]];
 const QUARREL = ['о меже', 'о потраве: чужая скотина вытоптала посев', 'о долге зерном', 'о том, чья очередь сторожить'];
 
@@ -334,6 +335,10 @@ function seasonCase(S, a, g, T) {
   for (let i = can.length - 1; i > 0; i--) { const j = Math.floor(rnd(S) * (i + 1)); [can[i], can[j]] = [can[j], can[i]]; }
   for (const c of can) {
     const q = CASES[c].make(S, a, g, T); if (!q) continue;
+    // КМ8: the same neighbour with the same request is no news: let someone else, or something else, come
+    const whoK = q.who != null ? c + ':' + q.who : q.g2 != null ? c + ':g' + q.g2 : null, same = S.hero.caseWho || (S.hero.caseWho = {});
+    if (whoK && same[whoK] !== undefined && S.tick - same[whoK] < CASE_SAME) continue;
+    if (whoK) { same[whoK] = S.tick; for (const k in same) if (S.tick - same[k] >= CASE_SAME) delete same[k]; }
     T.cases = (T.cases || 0) + 1; T.caseT = S.tick; seen[c] = S.tick;
     ask(S, 'case', Object.assign(q, { c }));
     return;
