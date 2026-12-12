@@ -334,6 +334,7 @@ function heroRender(force) {
     ${work && typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
     ${pathHtml}
     ${typeof heroRolesHtml === 'function' ? heroRolesHtml(a, g) : ''}
+    ${typeof chiefRightsHtml === 'function' ? chiefRightsHtml() : ''}
     ${typeof chiefOrdersHtml === 'function' ? chiefOrdersHtml() : ''}
     ${!work && typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
     ${needs.length ? `<div class="rel"><b>Беды</b><ul>${needs.map(([t, w]) => `<li><b>${esc(t)}.</b> ${esc(w)}</li>`).join('')}</ul></div>` : ''}

@@ -50,11 +50,13 @@ function warMonth(S) {
     if (!best) continue;
     const hungry = A.famY === Math.floor(S.tick / 360);
     const young = A.members.filter(id => { const m = S._a.get(id); return m && m.age < 28; }).length / A.members.length, elders = A.members.filter(id => { const m = S._a.get(id); return m && m.age > 55; }).length / A.members.length;
-    if (rnd(S) > (0.12 + 0.35 * LA.ambition + (hungry ? 0.2 : 0) + 0.4 * Math.max(0, young - 0.35) - 0.3 * elders) * (A.gov === 'assembly' && !hungry ? 0.45 : 1)) continue;
+    if (rnd(S) > (0.12 + 0.35 * LA.ambition + (hungry ? 0.2 : 0) + 0.4 * Math.max(0, young - 0.35) - 0.3 * elders) ) continue; // КМ9.4: a veche no longer damps the wish; it votes on the raid below
     const { B, fighters } = best;
     if (fighters.length < 3) continue;
     // m84: a hero at the head of either village decides: to go, or to pay
     if (deciding(S, LA)) { askWar(S, A, best); continue; }
+    // КМ9.4: where there is a veche, the gathering says whether they go; a strong chief goes, and the ones against remember
+    const vo = { B, odds: best.odds, hungry }; if (!assent(S, A, 'raid', vo)) continue; best.vote = vo.vote;
     if (heroThreat(S, A, B, LA, best)) continue;
     if (parley(S, A, B, LA, best, best.av)) continue;
     startWar(S, A, best, LA, hungry);
@@ -74,6 +76,7 @@ function startWar(S, A, best, LA, hungry) {
   const gm = (A.mem || []).filter(m => m.kind === 'blood' && m.other === B.id).sort((p, q) => q.w - p.w)[0];
   if (gm) reasons.push(`в «${A.name}» помнят ${gm.what}${gm.tone === 'loss' ? ' и своё поражение' : ''}${gm.unburied ? ', когда павших оставили без погребения' : ''}`);
   if (best.hw && best.hw.why) { reasons.push(best.hw.why); }
+  if (best.vote) reasons.push(best.vote.gov === 'veche' ? `вече «${A.name}» за поход: ${best.vote.yes} из ${best.vote.yes + best.vote.no}` : best.vote.over ? `${LA.name} ведёт воинов против воли большинства: против ${best.vote.no} из ${best.vote.yes + best.vote.no}` : ''); // КМ9.4
   if (best.hw && best.hw.holy) { const fz = (faithOf(S, A.faith) || {}).stance || 'none'; S.stats['holyWar_' + fz] = (S.stats['holyWar_' + fz] || 0) + 1; }
   { const fz = (faithOf(S, A.faith) || {}).stance || 'none'; S.stats['warBy_' + fz] = (S.stats['warBy_' + fz] || 0) + 1; }
   w.why = sent(reasons);
@@ -86,6 +89,7 @@ function parley(S, A, B, LA, best, av) {
   if (!LB || (B.treasury < B.members.length * 3 && (B.goats || 0) < 6 && (B.tools || 0) < 4)) return false;
   const p = (0.5 + 0.3 * LB.coop + 0.4 * Math.max(0, best.oddsR - 0.45) + (A.lord === B.id ? -0.25 : 0) + (B.gov === 'assembly' ? 0.1 : 0)) * (av >= 2 ? 0.35 : 1) * (1 - 0.35 * LA.ambition);
   if (rnd(S) > p) return false;
+  if (!deciding(S, LB) && !assent(S, B, 'pay', { A, oddsR: best.oddsR })) return false; // КМ9.4: the veche may refuse to pay
   return parleyPay(S, A, B, LA, LB, best);
 }
 // the weaker side pays: food, tools and goats by the odds, and three years of peace
