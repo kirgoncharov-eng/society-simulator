@@ -296,7 +296,8 @@ function groupMonth(S, g) {
   want += 0.3 * (1 - room) * L.ambition + 0.45 * retShare * L.ambition + (g.dynasty ? 0.04 : 0);
   if (g.scarce > S.tick) want -= 0.08;
   if (g.gov === 'assembly') want = Math.min(want, 0.1);
-  g.take = clamp(g.take + (want - g.take) * 0.1, 0.03, 0.6);
+  const own = heroShare(S, g, L); if (own != null) want = own; // m84: a hero chief sets his share himself
+  g.take = clamp(g.take + (want - g.take) * (own != null ? 0.3 : 0.1), 0.03, 0.6);
   shareFelt(S, g, L);
   // reform
   if (g.entropy > 0.9 && g.cool <= S.tick && L.energy > 0.4 && n >= 6 && rnd(S) < 0.08 + 0.25 * L.ambition * L.skill) {
@@ -351,7 +352,7 @@ function groupMonth(S, g) {
       if (kinLeftIn(S, m, g)) returnGoal(S, m, g, L, qev, 'quit');
       gone.push(m.id); leave(S, m, 'move'); exits++; if (g.dead) return;
       const sp = m.spouse && S._a.get(m.spouse); if (sp && sp.group === g.id && sp.id !== g.leader && rnd(S) < 0.75) { bio(S, sp, 'quit', `Уходит из «${g.name}» вслед за ${fem(m, 'мужем', 'женой')} ${nameCase(m, 'instrumental')}`, qev); (sp.quit = sp.quit || {})[g.id] = S.tick; leave(S, sp, 'move'); exits++; if (g.dead) return; }
-    } else if ((m.rep || 0) < -0.45 && L.coop > 0.35 && S.tick - (m.joined || 0) > 360 && bondW(L, m) < 0.2 && rnd(S) < 0.15) { const xev = note(S, 'exile', `${L.name} изгоняет ${nameCase(m, 'accusative')} из «${g.name}»: дурная слава`, m.x, m.y, g.hue, { who: [L.id, m.id], gs: [g.id] }).id; bond(S, m, L, 'enemy', `${fem(L, 'изгнал', 'изгнала')} меня из «${g.name}»`, 0.5, false, xev); bio(S, m, 'exiled', `${m.sex === 'f' ? 'Изгнана' : 'Изгнан'} из «${g.name}»: дурная слава`, xev); m.exiledFrom = g.id; (m.exiled = m.exiled || {})[g.id] = S.tick; returnGoal(S, m, g, L, xev, 'exile'); leave(S, m, 'move'); m.x += 40; S.stats.exiles = (S.stats.exiles || 0) + 1; if (g.dead) return; }
+    } else if ((m.rep || 0) < -0.45 && (L.coop > 0.35 || deciding(S, L)) && S.tick - (m.joined || 0) > 360 && bondW(L, m) < 0.2 && rnd(S) < 0.15) { if (deciding(S, L)) { askExile(S, g, L, m); continue; } exileBad(S, g, L, m); if (g.dead) return; }
   }
   if (exits >= 3) log(S, 'exodus', `Из «${g.name}» разом уходят ${exits} недовольных`, g.cx, g.cy, g.hue, { why: `Все они кипят от обиды и не верят вождю ${nameCase(L, 'dative')}, но вожака среди них нет, поэтому они расходятся поодиночке. ${L.name} забирает себе ${P0(g.take)} общего урожая.`, who: gone, gs: [g.id] });
   if (g.shrine) g.treasury *= 0.99;
@@ -364,10 +365,7 @@ function groupMonth(S, g) {
   money(S, g, L2);
   // a long, trusted rule turns hereditary only when the ruler's line is a real force in the village
   if (L2 && !g.dynasty && g.gov !== 'assembly' && g.home && S.tick - (g.since || 0) > 360 * 8 && g.legit > 0.55 && g.members.length >= 8 && (linStrong(S, g, linOf(S, L2)) || g.members.some(id => { const k = S._a.get(id); return k && (k.father === L2.id || k.mother === L2.id) && k.age >= 15; })) && rnd(S) < 0.05) {
-    g.dynasty = true; g.dynLin = linOf(S, L2); g.dynName = clanName(S, g.dynLin, true); g.dynGen = 1; g.gov = 'monarch'; g.linId = g.dynLin;
-    const rivals = rivalHeads(S, g, g.dynLin);
-    enact(S, g, { kind: 'hered', author: L2, backers: linMembers(S, g, g.dynLin), against: rivals, propose: 'объявляет', text: `«${g.name}» вводит наследование: после ${nameCase(L2, 'genitive')} власть будет передаваться в роду ${g.dynName}`, why: [`${L2.name} правит ${yrs(Math.round((S.tick - g.since) / 360))}, и деревня привыкла к ${fem(L2, 'нему', 'ней')}`, word('legit', g.legit, null, true), 'закон избавляет от кризисов преемственности, но наследник может оказаться слабым'],
-      authorLine: `Закрепляет власть в «${g.name}» за своим родом`, lostLine: p => `Род ${clanName(S, linOf(S, p), true)} теряет надежду на власть в «${g.name}»: она закреплена за ${g.dynName}`, grudge: `${fem(L2, 'закрепил', 'закрепила')} власть за своим родом` });
+    if (deciding(S, L2)) askHered(S, g, L2); else makeHered(S, g, L2);
   }
   let imK;
   if (L2 && !g.code && g.home && g.members.length >= 12 && g.entropy > 0.75 && (g.reforms >= 1 || S.tick - g.founded > 360 * 15) && (imK = imitP(S, g, o => !!o.code), rnd(S) < 0.015 + imK.p)) {
@@ -381,6 +379,25 @@ function groupMonth(S, g) {
   if ((S.tick - monthDay(g)) % 90 === 0 || !g.target) pickTarget(S, g);
 }
 
+// a leader drives out one of ill fame (the rule's own exile, and the hero chief's answer, m84)
+function exileBad(S, g, L, m) {
+  const xev = note(S, 'exile', `${L.name} изгоняет ${nameCase(m, 'accusative')} из «${g.name}»: дурная слава`, m.x, m.y, g.hue, { who: [L.id, m.id], gs: [g.id] }).id;
+  bond(S, m, L, 'enemy', `${fem(L, 'изгнал', 'изгнала')} меня из «${g.name}»`, 0.5, false, xev);
+  bio(S, m, 'exiled', `${m.sex === 'f' ? 'Изгнана' : 'Изгнан'} из «${g.name}»: дурная слава`, xev);
+  m.exiledFrom = g.id;
+  (m.exiled = m.exiled || {})[g.id] = S.tick;
+  returnGoal(S, m, g, L, xev, 'exile');
+  leave(S, m, 'move');
+  m.x += 40;
+  S.stats.exiles = (S.stats.exiles || 0) + 1;
+}
+// the ruler's line takes the office for good (the rule's own law, and the hero chief's answer, m84)
+function makeHered(S, g, L2) {
+  g.dynasty = true; g.dynLin = linOf(S, L2); g.dynName = clanName(S, g.dynLin, true); g.dynGen = 1; g.gov = 'monarch'; g.linId = g.dynLin;
+  const rivals = rivalHeads(S, g, g.dynLin);
+  enact(S, g, { kind: 'hered', author: L2, backers: linMembers(S, g, g.dynLin), against: rivals, propose: 'объявляет', text: `«${g.name}» вводит наследование: после ${nameCase(L2, 'genitive')} власть будет передаваться в роду ${g.dynName}`, why: [`${L2.name} правит ${yrs(Math.round((S.tick - g.since) / 360))}, и деревня привыкла к ${fem(L2, 'нему', 'ней')}`, word('legit', g.legit, null, true), 'закон избавляет от кризисов преемственности, но наследник может оказаться слабым'],
+    authorLine: `Закрепляет власть в «${g.name}» за своим родом`, lostLine: p => `Род ${clanName(S, linOf(S, p), true)} теряет надежду на власть в «${g.name}»: она закреплена за ${g.dynName}`, grudge: `${fem(L2, 'закрепил', 'закрепила')} власть за своим родом` });
+}
 // who would stand with ch against the leader L (the coups and schisms of the world, and the hero's challenge, m81)
 function supportOf(S, L, ch, cur) {
   return cur.filter(m => m !== ch && m.patron !== L.id && ((m.trust[ch.id] || 0) - (m.trust[L.id] || 0) + 0.6 * m.res - 0.3 + (kin(m, ch) || m.patron === ch.id ? 0.5 : 0) - (kin(m, L) ? 0.5 : 0) + linPull(S, m, ch) - linPull(S, m, L) + bondW(m, ch) - bondW(m, L)) > 0);

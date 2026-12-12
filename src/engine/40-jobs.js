@@ -24,6 +24,7 @@ function jobs(S, g, chooseSite = true) {
   g.threat = threat;
   // in a lean season the first thing to build is another field, not a house
   const lean0 = ((n <= 6 && g.treasury < n * 3) || g.treasury < n * 1.2) && season !== 0;
+  if (chooseSite && !g.site && S.hero && S.hero.build) heroBuildSite(S, g); // m84: what a hero chief ordered comes first
   if (chooseSite && !g.site && lean0 && g.fields.length < wantF) g.site = fieldSpot(S, g) || (season !== 0 ? clearSpot(S, g) : null); // Л2: no open land, clear the forest
   if (chooseSite && !g.site) {
     if (threat > 0.6 && g.houses.length >= 3 && buildingSeason !== 'frozen' && g.wood >= palisade.wood && (site = placeBy(S, g, 'palisade')) && beginSite(S, g, site)) {}
@@ -65,7 +66,7 @@ function jobs(S, g, chooseSite = true) {
   const L = S._a.get(g.leader);
   const pool = mem.filter(m => !(m === L && n > 4) && !m.car && !m.war);
   if (L && n > 4) L.job = 'lead';
-  const woodNeed = houseCount < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < Math.max(20, g.wallWood || 0)) || (needGR && g.wood < granary.wood) || (needWS && g.wood < workshop.wood) || (g.workshop && g.wood < 6) || !!(g.millDeal && g.wood < BUILD_KINDS.mill.wood + 2);
+  const woodNeed = houseCount < wantH || yardWood(g) > g.wood || (threat > 0.6 && g.houses.length >= 3 && !g.walls && g.wood < Math.max(20, g.wallWood || 0)) || (needGR && g.wood < granary.wood) || (needWS && g.wood < workshop.wood) || (g.workshop && g.wood < 6) || !!(g.millDeal && g.wood < BUILD_KINDS.mill.wood + 2) || (!!S.hero && !!S.hero.build && heroBuildWood(S, g));
   const stoneNeed = g.stoneCell !== null && ((needWS && g.stone < workshop.stone) || (g.workshop && g.stone < 6) || !!(g.millDeal && (g.stone || 0) < BUILD_KINDS.mill.stone));
   const lean = lean0, wellCrew = g.site?.kind === 'well';
   g.craftOrders = craftOrders(S, g, industry, lean);

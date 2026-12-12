@@ -73,7 +73,9 @@ function courtPicks(S, a) {
 /* --- the question when a season turns --- */
 function seasonOptions(S, a, g) {
   const [, ms] = heroFamily(S, g, a), s = seasonOf(S.tick, S.climate), L = S._a.get(g.leader), opts = [];
-  opts.push(['serve', 'Работать на общину', `${L && L.id !== a.id ? `Староста ${L.name} пошлёт, куда нужно.` : 'Вы сами решаете, кому что делать.'} Вас ценят, к вашему слову прислушиваются. Своего не прибавится.`]);
+  const R = roleOptions(S, a, g); // m84: what the hero's place opens comes first
+  if (!R.chief) opts.push(['serve', 'Работать на общину', `${L ? `Староста ${L.name} пошлёт, куда нужно.` : 'Община пошлёт, куда нужно.'} Вас ценят, к вашему слову прислушиваются. Своего не прибавится.`]);
+  opts.push(...R.opts);
   if (!hasOwnRoof(S, g, ms)) {
     const H = S.hero, logs = (H.logs || 0), need = roofCost(g);
     opts.push(['roof', 'Ставить свою избу', logs >= need ? 'Брёвна уже есть: деревня поставит избу вам следующей, а вы рубите сруб сами. Зимой не строят.'
@@ -81,7 +83,7 @@ function seasonOptions(S, a, g) {
   }
   if (s !== 0 && g.fields.some(f => f.owner === a.id && (g.land === 'private' || f.assart) && !f.pledge && !f.share))
     opts.push(['field', 'Пахать своё поле', 'Половина урожая с вашего поля ваша. Хлеб приходит с жатвой.']);
-  opts.push(['hunt', 'Промысел: охота и сбор', `${HUNT_SEASON[s]} Четверть добычи — ваша; сколько будет — как повезёт. Староста ворчит: на общину вы не работали.`]);
+  opts.push(['hunt', 'Промысел: охота и сбор', `${HUNT_SEASON[s]} Четверть добычи — ваша; сколько будет — как повезёт.${R.chief ? '' : ' Староста ворчит: на общину вы не работали.'}`]);
   const M = teacherFor(S, g, a);
   if (M) { const x = (a.xp && a.xp[M.master]) || 0; opts.push(['learn', `Учиться у ${nameCase(M, 'genitive')}`, `${M.name} — ${TITLE[M.master]}. Рядом с мастером учатся втрое быстрее, чем сами. Сейчас вы ${CRAFT_WORD[M.master]}: ${SKILL_WORD(x)}.`]); }
   if (L && L !== a && g.members.length >= 5 && a.age >= 20) {
@@ -98,14 +100,14 @@ function seasonOptions(S, a, g) {
     opts.push([i ? 'help2' : 'help', t.why === 'site' ? `Помогать ставить избу ${nameCase(o, 'dative')}` : `Помогать семье ${nameCase(o, 'genitive')}`,
       `${t.why === 'site' ? 'Работаете на их срубе.' : 'Беднейший двор: им не хватает рук.'} Своего не прибавится, зато вам будут обязаны, и о вас пойдёт добрая слава.`]);
   });
-  return { opts, help };
+  return { opts, help, data: R.data, chief: R.chief };
 }
 function askSeason(S, a, g) {
-  const H = S.hero, s = seasonOf(S.tick, S.climate), { opts, help } = seasonOptions(S, a, g);
+  const H = S.hero, s = seasonOf(S.tick, S.climate), { opts, help, data, chief } = seasonOptions(S, a, g);
   const last = H.seasons && H.seasons[H.seasons.length - 1];
   const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0]}`, ...last.lines.slice(1)] : [];
   why.push(`ваш запас — ${fmtM(a.wealth)}; ${SEASON_FLAVOR[s]}`);
-  ask(S, 'season', { title: `${SEASON_NOM[s]} ${Math.floor(S.tick / 360)}-го года: чем займётесь?`, why, def: 'serve', opts, help: help.map(t => t.head), s });
+  ask(S, 'season', { ...data, title: `${SEASON_NOM[s]} ${Math.floor(S.tick / 360)}-го года: чем займётесь?`, why, def: chief ? 'rule' : 'serve', opts, help: help.map(t => t.head), s });
 }
 
 /* --- the answer --- */
@@ -118,6 +120,7 @@ function seasonPick(S, a, x, opt, said) {
   if (opt === 'hunt') T.luck = Math.round((0.55 + rnd(S) * 0.9) * 100) / 100; // a fat season or a lean one: nobody knows beforehand
   if (opt === 'learn') { const M = teacherFor(S, g, a); if (!M) return said('Поздно: учиться не у кого', false); T.who = M.id; T.job = M.master; T.xp0 = (a.xp && a.xp[M.master]) || 0; }
   if (opt === 'canvass') { const P = heroPower(S); T.sup0 = P && P.n || 0; }
+  if (ROLE_SEASON[opt]) { const err = rolePick(S, a, g, x, opt, T); if (err) return said(err, false); } // m84
   const L = S._a.get(g.leader); if (L && L !== a) T.L = L.id, T.lt0 = L.trust[a.id] || 0;
   if (T.k === 'help' && (T.who == null || !S._a.has(T.who))) return said('Поздно: помогать некому', false);
   H.task = T; a.htask = T.k;
@@ -136,6 +139,7 @@ function heroTaskJob(S, g) {
     if (mine) a.job = 'build';
     else if (g.woodCell != null) { a.job = 'wood'; a.firewood = false; }
   } else if (T.k === 'hunt') a.job = 'gather';
+  else if (ROLE_SEASON[T.k]) roleJob(S, a, g, T); // m84
   else if (T.k === 'learn') {
     const M = S._a.get(T.who);
     if (M && M.group === g.id) { a.job = T.job; if (T.job === 'farm') a.slot = M.slot; if (T.job === 'wood') a.firewood = false; if (T.job === 'hay') a.haySlot = M.haySlot; }
@@ -195,7 +199,9 @@ function seasonDay(S) {
 function seasonWork(S, a, g, T) {
   T.hid = a.id; T.g = g.id; T.days++;
   const L = T.L != null && S._a.get(T.L);
-  if (T.k === 'serve') {
+  roleWarDay(S, T); // m84: a war he sent or led
+  if (ROLE_SEASON[T.k]) roleWork(S, a, g, T);
+  else if (T.k === 'serve') {
     a.status += 0.012;
     if (L && L !== a) bump(L, a, 0.003);
   } else if (T.k === 'hunt') {
@@ -232,7 +238,8 @@ function seasonWork(S, a, g, T) {
 function seasonEnd(S, a, g, T) {
   const H = S.hero, lines = [], L = T.L != null && S._a.get(T.L);
   const gain = a.wealth - T.w0, lt = L ? (L.trust[a.id] || 0) - (T.lt0 || 0) : 0;
-  if (T.k === 'serve') {
+  if (ROLE_SEASON[T.k]) roleEnd(S, a, g, T, lines); // m84
+  else if (T.k === 'serve') {
     lines.push(`вы работали на общину${T.days ? ` ${T.days} ${pl(T.days, 'день', 'дня', 'дней')}` : ''}`);
     if (L && lt > 0.1) lines.push(`староста ${L.name} вами ${fem(L, 'доволен', 'довольна')}`);
     if (Math.floor(T.st0 / (T.st0 + 10) * 4) < Math.floor(a.status / (a.status + 10) * 4)) lines.push('к вашему слову стали прислушиваться');
@@ -260,7 +267,7 @@ function seasonEnd(S, a, g, T) {
     lines.push(`вы учились у ${M ? nameCase(M, 'genitive') : 'мастера'} ${CRAFT_WORD[T.job] || ''}: теперь вы ${SKILL_WORD(x)}`);
   } else if (T.k === 'canvass') {
     const P = heroPower(S);
-    lines.push(P && P.L ? `за вас встанут ${P.n} из ${P.of}${P.n > (T.sup0 || 0) ? `, было ${T.sup0 || 0}` : ''}; чтобы взять власть, нужно ${Math.ceil(P.need * P.of)}` : 'собирать своих больше не нужно');
+    lines.push(P && P.L ? `за вас встанут ${P.n} из ${P.of}${P.n > (T.sup0 || 0) ? `, было ${T.sup0 || 0}` : ''}; чтобы взять власть, нужно ${(Math.floor(P.need * P.of) + 1)}` : 'собирать своих больше не нужно');
     if (L && lt < -0.08) lines.push(`староста ${L.name} косится на вас`);
   } else if (T.k === 'help') {
     const o = S._a.get(T.who);
@@ -288,7 +295,7 @@ function heroSeason(S) {
     now.notes = (T.notes || []).slice();
     if (T.k === 'hunt' && T.days >= 20) now.luck = T.luck > 1.15 ? 'зверя много' : T.luck < 0.8 ? 'зверя мало' : '';
     if (T.k === 'learn') { const M = S._a.get(T.who); now.teacher = M ? M.name : ''; now.craft = CRAFT_WORD[T.job] || ''; now.skill = SKILL_WORD((a.xp && a.xp[T.job]) || 0); }
-    if (T.k === 'canvass') { const P = heroPower(S); if (P && P.L) { now.sup = P.n; now.of = P.of; now.need = Math.ceil(P.need * P.of); } }
+    if (T.k === 'canvass') { const P = heroPower(S); if (P && P.L) { now.sup = P.n; now.of = P.of; now.need = (Math.floor(P.need * P.of) + 1); } }
     if (T.k === 'roof' && g) {
       const [k] = heroFamily(S, g, a);
       now.logs = Math.round((H.logs || 0) * 10) / 10; now.need = roofCost(g);
@@ -296,6 +303,7 @@ function heroSeason(S) {
     }
     if (T.k === 'court') now.liked = (T.who || []).map(id => S._a.get(id)).filter(Boolean).map(o => ({ id: o.id, name: o.name, t: Math.round((o.trust[a.id] || 0) * 100) / 100 }));
     if (L) now.leader = L.name;
+    if (ROLE_SEASON[T.k]) now.tail = roleTail(S, a, g, T); // m84
   }
   return { now, past: (H.seasons || []).slice(), name: SEASON_ACC };
 }

@@ -23,6 +23,16 @@ function warTarget(S, a) {
   if (!T || !T.home) { a.war = null; return null; }
   return T.home;
 }
+// the war council's reckoning for one target: the band, the odds as the chiefs see them and as they are, the prize
+function warCalc(S, A, B, LA, h, d, av) {
+  const fighters = warband(S, A);
+  let pa = 0; for (const m of fighters) pa += fightPow(m, A);
+  const pdR = defence(S, B, A.home), pd = pdR * Math.exp(gauss(S) * 0.35) * (1 - 0.25 * LA.ambition) * (1 + 0.2 * ((S._a.get(B.leader) || {}).rep || 0)), odds = pa * pa / (pa * pa + pd * pd + 1e-6), oddsR = pa * pa / (pa * pa + pdR * pdR + 1e-6);
+  const prize = B.treasury + (B.tools || 0) * 4 + (A.lord === B.id ? 40 : 0);
+  const hw = holyWar(S, A, B); // В3: a hostile faith finds war on unbelievers worth more, an open one less
+  const v = hw.k * (A.people && B.people && A.people !== B.people ? 1.15 : 1) * odds * (prize + 10) * h / (1 + d / 300) * (1 + av * 0.3);
+  return { B, fighters, pa, pd: pdR, odds, oddsR, h, d, av, hw, v };
+}
 function warMonth(S) {
   for (const A of S.groups) {
     if (!A.home || A.dead || A.monastery || A.members.length < 5 || S.wars.some(w => w.att === A.id || w.def === A.id)) continue;
@@ -34,13 +44,8 @@ function warMonth(S) {
       const av = A.members.reduce((q, id) => { const m = S._a.get(id); return q + (m && m.feud && !m.feud.done && m.feud.g === B.id ? (m.id === A.leader ? 3 : 1) : 0); }, 0);
       if (h < (av >= 2 ? 0.65 : 0.8) || (S.truce[k] || 0) > S.tick) continue;
       const d = Math.hypot(A.home.x - B.home.x, A.home.y - B.home.y); if (d > 460 || !reach(S, A.home.x, A.home.y, B.home.x, B.home.y)) continue;
-      const fighters = warband(S, A);
-      let pa = 0; for (const m of fighters) pa += fightPow(m, A);
-      const pdR = defence(S, B, A.home), pd = pdR * Math.exp(gauss(S) * 0.35) * (1 - 0.25 * LA.ambition) * (1 + 0.2 * ((S._a.get(B.leader) || {}).rep || 0)), odds = pa * pa / (pa * pa + pd * pd + 1e-6), oddsR = pa * pa / (pa * pa + pdR * pdR + 1e-6);
-      const prize = B.treasury + (B.tools || 0) * 4 + (A.lord === B.id ? 40 : 0);
-      const hw = holyWar(S, A, B); // В3: a hostile faith finds war on unbelievers worth more, an open one less
-      const v = hw.k * (A.people && B.people && A.people !== B.people ? 1.15 : 1) * odds * (prize + 10) * h / (1 + d / 300) * (1 + av * 0.3);
-      if (odds > 0.42 && v > bv) { bv = v; best = { B, fighters, pa, pd: pdR, odds, oddsR, h, d, av, hw }; }
+      const c = warCalc(S, A, B, LA, h, d, av), { odds, v } = c;
+      if (odds > 0.42 && v > bv) { bv = v; best = c; }
     }
     if (!best) continue;
     const hungry = A.famY === Math.floor(S.tick / 360);
@@ -48,23 +53,32 @@ function warMonth(S) {
     if (rnd(S) > (0.12 + 0.35 * LA.ambition + (hungry ? 0.2 : 0) + 0.4 * Math.max(0, young - 0.35) - 0.3 * elders) * (A.gov === 'assembly' && !hungry ? 0.45 : 1)) continue;
     const { B, fighters } = best;
     if (fighters.length < 3) continue;
+    // m84: a hero at the head of either village decides: to go, or to pay
+    if (deciding(S, LA)) { askWar(S, A, best); continue; }
+    if (heroThreat(S, A, B, LA, best)) continue;
     if (parley(S, A, B, LA, best, best.av)) continue;
-    const w = { id: S.warId++, att: A.id, def: B.id, phase: 'march', t: S.tick, fighters: fighters.map(m => m.id), pa: best.pa, pd: best.pd, oddsE: best.odds, oddsR: best.oddsR };
-    for (const m of fighters) { m.war = w.id; m.job = 'war'; }
-    S.wars.push(w); S.stats.wars++;
-    const pa0 = A.treasury / A.members.length, pb0 = B.treasury / Math.max(1, B.members.length);
-    const blen = (S.borders || {})[key(A.id, B.id)] || 0;
-    const reasons = [blen > 6 ? `спор за межу: общая граница ${blen} ${pl(blen, 'клетка', 'клетки', 'клеток')}` : '', hungry ? `в «${A.name}» голодная зима, а у «${B.name}» ${Math.round(B.treasury)} еды` : pb0 > pa0 * 2 ? `«${B.name}» вдвое богаче на человека` : '', S.arch[A.id] && S.arch[A.id].parent === B.id ? `«${A.name}» когда-то откололась от «${B.name}»` : S.arch[B.id] && S.arch[B.id].parent === A.id ? `«${B.name}» когда-то откололась от «${A.name}»` : '', A.lord === B.id ? `«${A.name}» платит «${B.name}» дань и хочет свободы` : '', `между деревнями ${hostWord(best.h)}`, `${LA.name} ${word('ambition', LA.ambition, LA)}`, `вожди считают, что победят ${best.odds > 0.75 ? 'наверняка' : best.odds > 0.55 ? 'скорее всего' : 'если повезёт'}`];
-    // К1: an old battle the village still remembers is named among the reasons, and the war points to it
-    const gm = (A.mem || []).filter(m => m.kind === 'blood' && m.other === B.id).sort((p, q) => q.w - p.w)[0];
-    if (gm) reasons.push(`в «${A.name}» помнят ${gm.what}${gm.tone === 'loss' ? ' и своё поражение' : ''}${gm.unburied ? ', когда павших оставили без погребения' : ''}`);
-    if (best.hw && best.hw.why) { reasons.push(best.hw.why); }
-    if (best.hw && best.hw.holy) { const fz = (faithOf(S, A.faith) || {}).stance || 'none'; S.stats['holyWar_' + fz] = (S.stats['holyWar_' + fz] || 0) + 1; }
-    { const fz = (faithOf(S, A.faith) || {}).stance || 'none'; S.stats['warBy_' + fz] = (S.stats['warBy_' + fz] || 0) + 1; }
-    w.why = sent(reasons);
-    log(S, 'war', `«${A.name}» идёт войной на «${B.name}»: ${fighters.length} ${pl(fighters.length, 'воин', 'воина', 'воинов')}`, A.home.x, A.home.y, A.hue, { why: w.why, who: [LA.id, ...w.fighters], gs: [A.id, B.id], causes: [gm && gm.ev, best.hw && best.hw.ev].filter(Boolean) });
+    startWar(S, A, best, LA, hungry);
   }
   for (const w of S.wars.slice()) if (S.tick - w.t > 420) endWar(S, w);
+}
+// the war begins: the band marches (the rule's own war, and the one a hero chief leads, m84)
+function startWar(S, A, best, LA, hungry) {
+  const { B, fighters } = best;
+  const w = { id: S.warId++, att: A.id, def: B.id, phase: 'march', t: S.tick, fighters: fighters.map(m => m.id), pa: best.pa, pd: best.pd, oddsE: best.odds, oddsR: best.oddsR };
+  for (const m of fighters) { m.war = w.id; m.job = 'war'; }
+  S.wars.push(w); S.stats.wars++;
+  const pa0 = A.treasury / A.members.length, pb0 = B.treasury / Math.max(1, B.members.length);
+  const blen = (S.borders || {})[key(A.id, B.id)] || 0;
+  const reasons = [blen > 6 ? `спор за межу: общая граница ${blen} ${pl(blen, 'клетка', 'клетки', 'клеток')}` : '', hungry ? `в «${A.name}» голодная зима, а у «${B.name}» ${Math.round(B.treasury)} еды` : pb0 > pa0 * 2 ? `«${B.name}» вдвое богаче на человека` : '', S.arch[A.id] && S.arch[A.id].parent === B.id ? `«${A.name}» когда-то откололась от «${B.name}»` : S.arch[B.id] && S.arch[B.id].parent === A.id ? `«${B.name}» когда-то откололась от «${A.name}»` : '', A.lord === B.id ? `«${A.name}» платит «${B.name}» дань и хочет свободы` : '', `между деревнями ${hostWord(best.h)}`, `${LA.name} ${word('ambition', LA.ambition, LA)}`, `вожди считают, что победят ${best.odds > 0.75 ? 'наверняка' : best.odds > 0.55 ? 'скорее всего' : 'если повезёт'}`];
+  // К1: an old battle the village still remembers is named among the reasons, and the war points to it
+  const gm = (A.mem || []).filter(m => m.kind === 'blood' && m.other === B.id).sort((p, q) => q.w - p.w)[0];
+  if (gm) reasons.push(`в «${A.name}» помнят ${gm.what}${gm.tone === 'loss' ? ' и своё поражение' : ''}${gm.unburied ? ', когда павших оставили без погребения' : ''}`);
+  if (best.hw && best.hw.why) { reasons.push(best.hw.why); }
+  if (best.hw && best.hw.holy) { const fz = (faithOf(S, A.faith) || {}).stance || 'none'; S.stats['holyWar_' + fz] = (S.stats['holyWar_' + fz] || 0) + 1; }
+  { const fz = (faithOf(S, A.faith) || {}).stance || 'none'; S.stats['warBy_' + fz] = (S.stats['warBy_' + fz] || 0) + 1; }
+  w.why = sent(reasons);
+  log(S, 'war', `«${A.name}» идёт войной на «${B.name}»: ${fighters.length} ${pl(fighters.length, 'воин', 'воина', 'воинов')}`, A.home.x, A.home.y, A.hue, { why: w.why, who: [LA.id, ...w.fighters], gs: [A.id, B.id], causes: [gm && gm.ev, best.hw && best.hw.ev].filter(Boolean) });
+  return w;
 }
 // talks before a war: the weaker side usually buys peace with a ransom instead of fighting
 function parley(S, A, B, LA, best, av) {
@@ -72,6 +86,10 @@ function parley(S, A, B, LA, best, av) {
   if (!LB || (B.treasury < B.members.length * 3 && (B.goats || 0) < 6 && (B.tools || 0) < 4)) return false;
   const p = (0.5 + 0.3 * LB.coop + 0.4 * Math.max(0, best.oddsR - 0.45) + (A.lord === B.id ? -0.25 : 0) + (B.gov === 'assembly' ? 0.1 : 0)) * (av >= 2 ? 0.35 : 1) * (1 - 0.35 * LA.ambition);
   if (rnd(S) > p) return false;
+  return parleyPay(S, A, B, LA, LB, best);
+}
+// the weaker side pays: food, tools and goats by the odds, and three years of peace
+function parleyPay(S, A, B, LA, LB, best) {
   const rate = clamp(0.15 + 0.25 * best.oddsR, 0.15, 0.4), food = Math.max(0, B.treasury - B.members.length * 1.5) * rate * 1.5, tools = (B.tools || 0) * rate * 0.5, goats = B.goats > 4 ? Math.floor(B.goats * rate * 0.8) : 0;
   const paid = [food >= 1 ? qty(food, 'food') : '', tools >= 1 ? qty(tools, 'tools') : '', goats ? `${goats} ${pl(goats, 'коза', 'козы', 'коз')}` : ''].filter(Boolean);
   if (!paid.length) return false;

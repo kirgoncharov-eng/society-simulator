@@ -20,6 +20,7 @@ function seasonLine(a) {
   } else if (T.k === 'help') { const o = who((T.who || [])[0]); tail = o ? `семье ${nameGen(o)}` : ''; }
   else if (T.k === 'learn') tail = `${T.teacher} учит ${T.craft}: вы ${T.skill}`;
   else if (T.k === 'canvass') tail = T.sup != null ? `за вас ${T.sup} из ${T.of}, нужно ${T.need}` : '';
+  else if (T.tail != null) tail = T.tail; // m84: the works of a role say themselves
   else if (T.k === 'serve') tail = T.leader && T.leader !== a.name ? `староста ${T.leader} посылает, куда нужно` : 'дел хватает';
   const last = (T.notes || []).slice(-1)[0];
   return `${SEASON_WORK[T.k] || T.k}${tail ? ` — ${tail}` : ''}.${last ? ` Недавно: ${last}.` : ''}`;

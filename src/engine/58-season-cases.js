@@ -196,15 +196,15 @@ const CASES = {
     bump(L, a, -0.1); return `вы не послушали старосту ${acc(L)}`;
   } },
   /* ---- working for the village ---- */
-  dispute: { on: ['serve', 'canvass'], make(S, a, g, T) {
+  dispute: { on: ['serve', 'canvass', 'rule', 'elder'], make(S, a, g, T) {
     const ms = caseAdults(S, g, a).filter(m => m.id !== g.leader); if (ms.length < 3) return null;
     let best = null, bv = 9;
     for (let i = 0; i < 6; i++) { const p = pickOne(S, ms), q = pickOne(S, ms); if (!p || !q || p === q || kin(p, q)) continue; const v = (p.trust[q.id] || 0) + (q.trust[p.id] || 0); if (v < bv) { bv = v; best = [p, q]; } }
     if (!best) return null;
-    const [p, q] = best, what = QUARREL[Math.floor(rnd(S) * QUARREL.length)];
+    const [p, q] = best, what = QUARREL[Math.floor(rnd(S) * QUARREL.length)], judgeW = g.leader === a.id || T.k === 'elder';
     return { who: p.id, w2: q.id, title: `${p.name} и ${q.name} спорят ${what}`, def: 'c',
-      why: [g.leader !== a.id ? 'староста велит вам рассудить' : 'рассудить должны вы', trustLine(a, p), trustLine(a, q)],
-      opts: [['a', `Встать за ${acc(p)}`, `${p.name} — друг, ${q.name} — недруг.`], ['b', `Встать за ${acc(q)}`, `${q.name} — друг, ${p.name} — недруг.`],
+      why: [g.leader === a.id ? 'спорщики пришли к вам на суд' : T.k === 'elder' ? 'спорщики пришли к старейшинам' : 'староста велит вам рассудить', trustLine(a, p), trustLine(a, q)],
+      opts: [['a', judgeW ? `Рассудить в пользу ${gnC(p)}` : `Встать за ${acc(p)}`, `${p.name} — друг, ${q.name} — недруг.`], ['b', judgeW ? `Рассудить в пользу ${gnC(q)}` : `Встать за ${acc(q)}`, `${q.name} — друг, ${p.name} — недруг.`],
         ['c', 'Помирить', 'Выйдет — уважение всей деревни. Не выйдет — оба будут недовольны.']] };
   }, run(S, a, g, T, x, opt) {
     const p = S._a.get(x.who), q = S._a.get(x.w2); if (!p || !q) return 'спор кончился сам';
@@ -233,6 +233,72 @@ const CASES = {
     for (const m of ms) if (rnd(S) < 0.4) { bump(m, a, 0.06); bump(a, m, 0.04); }
     const L2 = S._a.get(o.leader); if (L2) bump(L2, a, 0.1);
     return `вы побывали в «${o.name}» и завели там знакомых`;
+  } },
+  /* ---- the hero's place (m84): a chief, a retainer, a master ---- */
+  hungryVillage: { on: ['rule', 'build', 'peace', 'retinue', 'raid'], make(S, a, g, T) {
+    if (g.leader !== a.id || g.treasury < g.members.length * 2) return null;
+    const o = S.groups.filter(o => o !== g && o.home && !o.dead && o.treasury < o.members.length * 0.8 && S._a.get(o.leader) && hostOf(S, g, o) < 0.9 && Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y) < 460)[0];
+    if (!o) return null;
+    const give = Math.round(Math.min(5, g.treasury * 0.15) * 10) / 10, LO = S._a.get(o.leader);
+    return { g2: o.id, who: LO.id, give, title: `«${o.name}» голодает и просит хлеба`, def: 'b', why: [`у них в амбаре ${fmtM(Math.max(0, o.treasury))} на ${o.members.length} едоков`, `у вас — ${fmtM(g.treasury)}`, `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
+      opts: [['a', `Дать ${fmtM(give)} из общего амбара`, 'Вражда остынет, их вождь запомнит добро. Своим достанется меньше.'], ['b', 'Отказать', 'Свой хлеб — своим. Они запомнят и это.']] };
+  }, run(S, a, g, T, x, opt) {
+    const o = S._g.get(x.g2), LO = S._a.get(x.who); if (!o || o.dead) return '';
+    if (opt === 'a') { const v = Math.min(x.give, g.treasury * 0.3); g.treasury -= v; o.treasury += v; const k = key(g.id, o.id); if (S.hostility[k]) S.hostility[k] *= 0.6; if (LO) { bump(LO, a, 0.25); bond(S, LO, a, 'debt', `${a.name} ${fem(a, 'прислал', 'прислала')} хлеба в голод`, 0.6); } a.rep = Math.min(1, (a.rep || 0) + 0.04); return `вы послали хлеба голодной «${o.name}»`; }
+    hostAdd(S, g, o, 0.05); if (LO) bump(LO, a, -0.1); return `вы отказали «${o.name}» в хлебе`;
+  } },
+  shareGrumble: { on: ['rule', 'build', 'peace', 'retinue', 'raid'], make(S, a, g, T) {
+    if (g.leader !== a.id || g.take < 0.14) return null;
+    const o = caseAdults(S, g, a).filter(m => m.age >= 40 && m.patron !== a.id).sort((p, q) => q.status - p.status)[0]; if (!o) return null;
+    return { who: o.id, title: `${o.name} говорит за всех: вождь берёт слишком много`, def: 'b', why: [`вы берёте себе ${shareWord(g.take)} общего хлеба`, `недовольных в деревне ${unhappy(S, g)}`, trustLine(a, o)],
+      opts: [['a', 'Убавить свою долю', 'Деревня успокоится, ваш запас будет расти медленнее.'], ['b', 'Стоять на своём', `${o.name} станет вам недругом, недовольные запомнят.`]] };
+  }, run(S, a, g, T, x, opt) {
+    const o = S._a.get(x.who); if (!o) return '';
+    if (opt === 'a') { S.hero.share = 'low'; for (const id of g.members) { const m = S._a.get(id); if (m && m !== a) { bump(m, a, 0.03); m.res = Math.max(0, m.res - 0.05); } } return 'вы убавили свою долю в общем хлебе'; }
+    bump(o, a, -0.15); bond(S, o, a, 'rival', `${fem(a, 'не захотел', 'не захотела')} делиться общим хлебом`, 0.4); return `вы не уступили ${dat(o)}`;
+  } },
+  thief: { on: ['rule', 'build', 'peace', 'retinue', 'raid', 'elder'], make(S, a, g, T) {
+    if (g.leader !== a.id && T.k !== 'elder') return null;
+    const o = pickOne(S, caseAdults(S, g, a).filter(m => m.wealth < 1 && !kin(m, a) && m.patron !== a.id)); if (!o) return null;
+    return { who: o.id, title: `${o.name} ${fem(o, 'пойман', 'поймана')} на краже из общего амбара`, def: 'a', why: [`${fem(o, 'унёс', 'унесла')} меру зерна`, `у ${gnC(o)} пустой сусек`, trustLine(a, o)],
+      opts: [['a', 'Вернуть вдвое', `Так велит обычай. ${o.name} затаит обиду.`], ['b', g.leader === a.id ? 'Изгнать' : 'Просить вождя изгнать', 'Другим неповадно будет. Родня не простит.'], ['c', 'Простить', 'Голод не тётка. Но иные решат, что воровать можно.']] };
+  }, run(S, a, g, T, x, opt) {
+    const o = S._a.get(x.who); if (!o || o.group !== g.id) return '';
+    if (opt === 'a') { o.wealth -= 2; g.treasury += 2; bump(o, a, -0.1); a.rep = Math.min(1, (a.rep || 0) + 0.01); return `${o.name} ${fem(o, 'вернул', 'вернула')} украденное вдвое`; }
+    if (opt === 'b') { const L = S._a.get(g.leader); if (L) exileBad(S, g, L, o); return `${o.name} ${fem(o, 'изгнан', 'изгнана')} за кражу`; }
+    bond(S, o, a, 'debt', `${a.name} ${fem(a, 'простил', 'простила')} мне кражу`, 0.5); a.rep = Math.max(-1, (a.rep || 0) - 0.01); return `вы простили ${acc(o)}`;
+  } },
+  offering: { on: ['rule', 'build', 'peace', 'retinue', 'raid'], make(S, a, g, T) {
+    if (g.leader !== a.id || !g.faith || g.treasury < 4) return null;
+    const pr = caseAdults(S, g, a).find(m => m.job === 'pray'); if (!pr) return null;
+    return { who: pr.id, title: `${pr.name} требует жертвы богам`, def: 'a', why: ['чтобы год был урожайным', `в амбаре ${fmtM(g.treasury)}`, trustLine(a, pr)],
+      opts: [['a', 'Принести жертву: 2 меры', 'Боги довольны, жрец за вас, деревня крепче держится вместе.'], ['b', 'Отказать', `${pr.name} станет говорить против вас.`]] };
+  }, run(S, a, g, T, x, opt) {
+    const pr = S._a.get(x.who); if (!pr) return '';
+    if (opt === 'a') { g.treasury -= 2; g.legit = Math.min(1, (g.legit || 0) + 0.06); bump(pr, a, 0.15); return 'вы принесли жертву богам'; }
+    bump(pr, a, -0.2); bond(S, pr, a, 'rival', 'не дал жертвы богам', 0.4); g.legit = Math.max(0.1, (g.legit || 0) - 0.03); return `вы отказали ${dat(pr)} в жертве`;
+  } },
+  collect: { on: ['guard'], make(S, a, g, T) {
+    const L = S._a.get(g.leader); if (!L || L === a) return null;
+    const o = caseAdults(S, g, a).filter(m => m !== L && m.wealth > 3 && (m.trust[L.id] || 0) < 0 && !kin(m, a)).sort((p, q) => q.wealth - p.wealth)[0]; if (!o) return null;
+    return { who: o.id, w2: L.id, title: `${L.name} велит взыскать долг с ${gnC(o)}`, def: 'a', why: [`${o.name} не отдаёт общине полторы меры`, trustLine(a, o)],
+      opts: [['a', 'Взыскать силой', `Вождь будет доволен. ${o.name} станет вам врагом.`], ['b', 'Уговорить миром', 'Может, отдаст половину. Может, ничего.'], ['c', 'Отказаться', 'Вождь запомнит.']] };
+  }, run(S, a, g, T, x, opt) {
+    const o = S._a.get(x.who), L = S._a.get(x.w2); if (!o || !L) return '';
+    if (opt === 'a') { const v = Math.min(1.5, Math.max(0, o.wealth)); o.wealth -= v; g.treasury += v; bump(L, a, 0.1); bond(S, o, a, 'enemy', `${fem(a, 'отнял', 'отняла')} у меня зерно силой`, 0.5); return `вы взыскали с ${gnC(o)} долг силой`; }
+    if (opt === 'b') { if (rnd(S) < 0.5 + 0.3 * (o.trust[a.id] || 0)) { o.wealth -= 0.75; g.treasury += 0.75; bump(L, a, 0.04); return `${o.name} ${fem(o, 'отдал', 'отдала')} половину миром`; } bump(L, a, -0.03); return `${o.name} не ${fem(o, 'отдал', 'отдала')} ничего`; }
+    bump(L, a, -0.12); return `вы отказались взыскивать долг для ${gnC(L)}`;
+  } },
+  order: { on: ['trade', 'teach'], make(S, a, g, T) {
+    const o = neighbourVillage(S, g, 500); if (!o) return null;
+    const pay = Math.round((1.5 + 2 * a.skill) * 10) / 10;
+    return { g2: o.id, pay, title: `Заказ из «${o.name}»`, def: 'a', why: [`там нужен ${TITLE[a.master] || 'мастер'}`, `платят ${fmtM(pay)}`, energyWord(a)],
+      opts: [['a', 'Взять заказ', 'Зерно ваше, и о вас узнают в чужой деревне. Неделя уйдёт на дорогу.'], ['b', 'Отказаться', 'Своих заказов хватает.']] };
+  }, run(S, a, g, T, x, opt) {
+    const o = S._g.get(x.g2); if (!o || opt === 'b') return 'вы отказались от чужого заказа';
+    a.wealth += x.pay; T.got = (T.got || 0) + x.pay; a.energy = Math.max(0.1, a.energy - 0.05);
+    for (const m of o.members.map(id => S._a.get(id))) if (m && rnd(S) < 0.3) bump(m, a, 0.05);
+    return `вы выполнили заказ «${o.name}» за ${fmtM(x.pay)}`;
   } },
   /* ---- any season ---- */
   sickKin: { on: 'any', make(S, a, g, T) {

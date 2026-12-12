@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
-    "test": "node tools/build.mjs && node tools/clock-check.mjs && node tools/day-life-check.mjs && node tools/river-fishing-check.mjs && node tools/sea-fishing-check.mjs && node tools/deals-check.mjs && node tools/day-intents-check.mjs && node tools/know-check.mjs && node tools/ryad-check.mjs && node tools/own-check.mjs && node tools/kin-check.mjs && node tools/choice-check.mjs && node tools/season-check.mjs 2 && node tools/campaign-clock-check.mjs && node tools/f7-check.mjs && node tools/lore-check.mjs 25 && node tools/voice-check.mjs 15 && node tools/smoke.mjs 3 40",
+    "test": "node tools/build.mjs && node tools/clock-check.mjs && node tools/day-life-check.mjs && node tools/river-fishing-check.mjs && node tools/sea-fishing-check.mjs && node tools/deals-check.mjs && node tools/day-intents-check.mjs && node tools/know-check.mjs && node tools/ryad-check.mjs && node tools/own-check.mjs && node tools/kin-check.mjs && node tools/choice-check.mjs && node tools/season-check.mjs 2 && node tools/roles-check.mjs 2 && node tools/campaign-clock-check.mjs && node tools/f7-check.mjs && node tools/lore-check.mjs 25 && node tools/voice-check.mjs 15 && node tools/smoke.mjs 3 40",
     "audit": "node tools/build.mjs && node tools/audit.mjs",
     "audit:quick": "node tools/build.mjs && node tools/audit.mjs 8 40",
     "audit:long": "node tools/build.mjs && node tools/audit.mjs 12 80",
