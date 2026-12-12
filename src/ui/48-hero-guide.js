@@ -100,7 +100,8 @@ function heroGuideRender(force) {
   const trouble = heroTrouble(a, g), wait = heroWaiting();
   const askBar = typeof choiceBar === 'function' ? choiceBar() : '';
   const seasonB = typeof seasonBar === 'function' ? seasonBar(a) : '';
-  const k = `${a.id}|${JSON.stringify(typeof seasonParts === 'function' ? seasonParts(a) : null)}|${steps.map(s => +s.done).join('')}|${Math.floor(S.tick / 30)}|${trouble}|${wait}|${playing}|${typeof CHOICE !== 'undefined' && CHOICE.ff}|${GUIDE.toast}|${Math.round(a.wealth)}|${askBar}|${seasonB}`;
+  const orderB = typeof chiefOrderBar === 'function' ? chiefOrderBar() : ''; // КМ9.1
+  const k = `${a.id}|${JSON.stringify(typeof seasonParts === 'function' ? seasonParts(a) : null)}|${steps.map(s => +s.done).join('')}|${Math.floor(S.tick / 30)}|${trouble}|${wait}|${playing}|${typeof CHOICE !== 'undefined' && CHOICE.ff}|${GUIDE.toast}|${Math.round(a.wealth)}|${askBar}|${seasonB}|${orderB}`;
   if (!force && k === guideKey) return;
   guideKey = k;
   el.hidden = false;
@@ -116,6 +117,7 @@ function heroGuideRender(force) {
     ${GUIDE.toast ? `<p class="hg-toast">✓ ${esc(GUIDE.toast)}</p>` : ''}
     ${askBar}
     ${seasonB}
+    ${orderB}
     ${trouble ? `<p class="hg-trouble">${esc(trouble)}</p>` : ''}
     <p class="hg-text">${esc(text)}</p>
     ${pathLine}
