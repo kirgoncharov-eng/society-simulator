@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Кто сильнее · Сто зим</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#142d30;color:#faefd7;font:17px/1.48 Georgia,serif}
+main{width:min(940px,94%);margin:3vh auto}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header,footer{padding:12px 0;color:#dcc59b}
+small,header,footer,nav,summary{font:13px/1.5 system-ui,sans-serif}
+header b{font: bold 18px Georgia;letter-spacing:.18em}
+button{cursor:pointer;font:inherit;transition:background .16s;color:inherit}
+nav button,footer button{border:0;border-bottom:1px solid transparent;background:none;padding:7px 2px}
+nav button:hover,nav button.active,footer button:hover{border-color:#e7b874;color:white}
+article{background:#f1e6cf;color:#273531;border-radius:4px;overflow:hidden;box-shadow:0 16px 40px #081e2044}
+svg{width:100%;display:block;height:clamp(95px,19vh,200px);background:#b9c7bd}
+section{padding:clamp(20px,4vw,44px) clamp(18px,7vw,82px)}
+h1{font-weight:400;font-size:clamp(29px,5vw,48px);letter-spacing:-.035em;line-height:1.04;margin:12px 0 19px}
+p{margin:10px 0 16px;max-width:66ch}
+small{color:#924829;font-weight:650;letter-spacing:.1em;text-transform:uppercase}
+aside{border-left:3px solid #a6542f;padding:6px 16px;margin:18px 0;color:#754127}
+.choices{display:grid;gap:9px;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));margin-top:22px}
+.choices button{text-align:left;padding:13px 16px;border:1px solid #af9f7d;border-radius:3px;background:#fff8e74f}
+.choices button:hover,.choices button:focus-visible{background:#fff8e7}
+.choices button:first-child{background:#264c49;color:#fff4d8;border-color:#264c49}
+.choices button:first-child:hover{background:#37625c}
+.choices button span{display:block;font:14px/1.4 system-ui,sans-serif;margin-top:5px;opacity:.87}
+button:focus-visible,summary:focus-visible{outline:3px solid #dc963f;outline-offset:3px}
+details{margin-top:18px;font-size:15px}summary{cursor:pointer;color:#724025}
+footer span{max-width:68ch}
+@media(max-width:600px){main{margin:6px auto}body{font-size:16px}nav{gap:12px}header{gap:2px}svg{height:92px}section{padding:20px}}
+</style>
+<main>
+<header><b>СТО ЗИМ</b><nav aria-label="Главы">
+<button data-to="court">Суд</button><button data-to="kin">Дочери</button><button data-to="roof">Постой</button>
+</nav></header>
+<article>
+<svg viewBox="0 0 940 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#99b2b0"/><stop offset="1" stop-color="#f7dea8"/></linearGradient>
+<g id="fir"><path fill="#224442" d="M0 0l-11 31 6-3-11 22 8-3-14 26h43L9 47l7 3-11-22 6 3Z"/><path fill="#58716a" d="M0 0l-11 31 9-5-14 24 12-6-18 29 21-8Z"/></g>
+<g id="hut"><path fill="#644433" d="M0 0h80v33H0z"/><path fill="#935e3a" d="M0 33V0l20-26L39 0v33"/><path fill="#293d39" d="M-6 3l25-33h45L88 3H39L19-23 1 3"/><path stroke="#e8be7b" stroke-width="3" d="M18 13v10m35-10v9m13-9v9"/><path fill="none" stroke="#fff0d1" opacity=".55" stroke-width="4" d="M48-26q-18-14 0-22t-6-18"/></g>
+</defs>
+<rect width="940" height="180" fill="url(#sky)"/><circle cx="580" cy="62" r="41" fill="#ffe8af"/>
+<path fill="#96a49a" d="M0 90L124 35 187 66 286 16 462 94 500 74 562 93 700 34 829 83 940 10V146H0"/>
+<path fill="#687e76" d="M0 64Q120 53 251 78T540 100Q756 44 940 71V135H0"/>
+<path fill="#567d7b" d="M0 113h940v67H0z"/><path stroke="#edd399" opacity=".9" stroke-width="2" d="M492 118h157m-130 7h90m-106 9h42m-38 14h120m-144 14h80m-17-23h42m-7 21h62"/>
+<path fill="#ac925e" d="M0 98Q165 80 331 114L493 135 0 197M940 85L634 132 858 180H940"/>
+<g transform="translate(126 41) scale(.95)"><use href="#fir"/><use href="#fir" x="48" y="8"/><use href="#fir" x="191" y="22"/><use href="#fir" x="213" y="20"/></g>
+<use href="#hut" transform="translate(335 106) scale(.6)"/><use href="#hut" transform="translate(212 92) scale(.85)"/><use href="#hut" transform="translate(120 114) scale(1.12)"/>
+<path fill="#264b47" d="M0 112L265 142 394 156 218 180H0M940 82L675 140 746 180H940"/>
+<g transform="translate(835 12) scale(1.9)"><use href="#fir"/><use href="#fir" x="28" y="12"/><use href="#fir" x="-26" y="24"/><use href="#fir" x="52" y="-11"/></g>
+<use href="#fir" transform="translate(67 -8) scale(2.5)"/><use href="#fir" transform="translate(17 51) scale(1.8)"/>
+<path fill="none" stroke="#2c4945" stroke-width="2" d="M441 43q8-2 11 4 3-7 10-7m20-9q6-1 8 3 4-6 9-5m-26 28q6-1 8 3 4-6 9-5"/>
+</svg>
+<section id="story" aria-live="polite"></section></article>
+<footer><span>Один остров. Три главы из его летописи. Исходы заранее просчитаны в игре.</span><button data-to="court">Сначала ↺</button></footer>
+</main>
+<script>
+const data = {"roofs":{"paid":{"paid":1.5,"grain":6.9,"enemy":false,"winterHouse":false,"back":true,"refusals":[],"next":["Встаёт на постой к Миро"]},"broken":{"paid":0,"grain":8.4,"enemy":true,"winterHouse":false,"back":false,"refusals":[411,441,471,501,531],"next":["Встаёт на постой к Дарзору"]},"stay":{"paid":0,"grain":8.4,"enemy":false,"winterHouse":false,"back":false,"refusals":[],"next":[]}},"trials":{"strong":{"paid":0,"breach":true,"suit":"strong","text":"Суд о ряде в «Артель Исан»: старейшины по обычаю оставляют правду за Рехамэ"},"none":{"paid":103.7,"breach":true,"suit":"restore","text":"Суд о ряде в «Артель Исан»: старейшины велят Рехамэ исполнить ряд с Рилили"},"restore":{"paid":103.7,"breach":false,"suit":null,"text":null}},"daughters":[{"name":"Рови","age":38,"place":"Синдикат Олвенре","custom":3008,"family":["kin","kin","kin"],"legacy":"Наследует от отца Рилили запас 41","pupil":"Дармир","child":false,"results":{"trade":{"day":18834,"grain":154.6,"farm":0.1089,"lines":[["заказы дали вам 3,3 меры","вы выполнили заказ «Артель Исан» за 2,5 меры","запас вырос на 3,3 меры"]]},"teach":{"day":18834,"grain":153.8,"farm":0.1789,"lines":[["Дармир учится у вас: новичок","вы выполнили заказ «Артель Исан» за 2,5 меры","запас вырос на 2,5 меры"]]}}},{"name":"Мэви","age":36,"place":"Братство Дарзор","custom":2128,"family":["kin","kin","kin"],"legacy":"Наследует от отца Рилили запас 41","pupil":"Олромир","child":true,"goal":"Задумывает выдать дочь Олромир за сына вождя","results":{"trade":{"day":18834,"grain":101,"farm":0.1089,"lines":[["заказы дали вам 3,3 меры","вы выполнили заказ «Престол Олро» за 2,5 меры","запас вырос на 3 меры"]]},"teach":{"day":18834,"grain":97.7,"farm":0.1789,"lines":[["Олромир учится у вас: новичок"]]}}}],"events":[{"id":1351,"t":7890,"text":"Суд о ряде в «Община Нуто»: старейшины оставляют правду за Хаинзор","causes":[1350],"who":[44,49,54,51],"gs":[55]},{"id":1564,"t":8696,"text":"Арли отдаёт Саин поле исполу на 4 года","causes":[],"who":[113,44,51,62],"gs":[55]},{"id":1620,"t":8970,"text":"Саин нарушает ряд: не отдаёт Арли хозяйскую половину","causes":[1564],"who":[113,44,51,62],"gs":[55]},{"id":1621,"t":8970,"text":"Суд о ряде в «Община Нуто»: вождь Рилили оставляет правду за Саин","causes":[1620],"who":[44,113,95,51,62],"gs":[55]},{"id":1622,"t":8970,"text":"В «Община Нуто» складывается обычай: кто сильнее, тот и прав","causes":[1351,1621],"who":[95,36],"gs":[55]},{"id":1890,"t":9720,"text":"«Престол Олро» перенимает у «Община Нуто» обычай: кто сильнее, тот и прав","causes":[1622],"who":[137,40],"gs":[63,55]},{"id":2127,"t":10440,"text":"«Артель Исан» перенимает у «Престол Олро» обычай: кто сильнее, тот и прав","causes":[1890],"who":[68,52],"gs":[70,63]},{"id":2128,"t":10440,"text":"«Братство Дарзор» перенимает у «Артель Исан» обычай: кто сильнее, тот и прав","causes":[2127],"who":[110,77],"gs":[134,70]},{"id":2244,"t":10800,"text":"«Круг Венис» перенимает у «Братство Дарзор» обычай: кто сильнее, тот и прав","causes":[2128],"who":[61,42],"gs":[82,134]},{"id":3008,"t":12960,"text":"«Синдикат Олвенре» перенимает у «Община Нуто» обычай: кто сильнее, тот и прав","causes":[1622],"who":[114,200],"gs":[260,55]},{"id":3440,"t":14081,"text":"Рилили отдаёт Рехамэ поле исполу на 4 года","causes":[],"who":[124,95,162,178],"gs":[70]},{"id":3612,"t":14730,"text":"Рехамэ нарушает ряд: не отдаёт Рилили хозяйскую половину","causes":[3440],"who":[124,95,162,178],"gs":[70]},{"id":3613,"t":14730,"text":"Суд о ряде в «Артель Исан»: старейшины по обычаю оставляют правду за Рехамэ","causes":[3612],"who":[95,124,162,178],"gs":[70]},{"id":6869,"t":21960,"text":"«Синдикат Орре» перенимает у «Круг Венис» обычай: кто сильнее, тот и прав","causes":[2244],"who":[294,163],"gs":[490,82]},{"id":10409,"t":28800,"text":"«Братство Кавелли» перенимает у «Синдикат Орре» обычай: кто сильнее, тот и прав","causes":[6869],"who":[460,243],"gs":[714,490]}],"replies":{"sue":{"suit":"strong","bond":"rival"},"bear":{"suit":null,"bond":"rival"},"feud":{"suit":null,"bond":"enemy"}}}; // m84
+const grain=n=>String(n).replace('.',',');
+function page(chapter,when,title,body,options,more=''){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.to===chapter));
+  document.getElementById('story').innerHTML='<small>'+when+'</small><h1>'+title+'</h1>'+body+
+    '<div class="choices">'+options.map(([to,label,hint])=>'<button data-to="'+to+'"><b>'+label+'</b>'+(hint?'<span>'+hint+'</span>':'')+'</button>').join('')+'</div>'+
+    (more?'<details><summary>Заглянуть в летопись</summary>'+more+'</details>':'');
+  window.scrollTo(0,0);
+}
+function record(...ids){
+ return ids.map(id=>data.events.find(e=>e.id===id)).map(e=>'<p><b>Год '+Math.floor(e.t/360)+'</b> · '+e.text+'</p>').join('');
+}
+function show(to){
+ const [key,part,act]=to.split('-');
+ if(key==='court')return page('court','Год 24 · Община Нуто','Кому отдать хлеб?',
+ '<p>Арли отдаёт поле на четыре года. Саин берётся его пахать за половину урожая. Жатва позади, но Арли не досталось ни зерна.</p><p>Двое свидетелей помнят уговор. На суде их слова расходятся. Три года назад Арли уже ушёл с такого суда ни с чем.</p><aside>Попробуйте угадать, как рассудит вождь Рилили.</aside>',
+ [['guess-pay','Велит заплатить','Уговор слышала вся деревня.'],['guess-keep','Оставит хлеб у Саин','Свидетели не согласны.']],record(1351,1564,1620));
+ if(key==='guess')return page('court','Год 24 · '+(part==='keep'?'Вы угадали':'Вождь решил иначе'),'Арли опять уходит ни с чем',
+ '<p>Рилили встал на сторону Саин. Уже дважды из трёх споров побеждал тот, кто не отдал обещанного. Рилили объявляет обычай.</p><aside>Кто сильнее, тот и прав.</aside><p>Данхадан против. Но через три года обычай принимают в соседнем селении, ещё через два — в артели Исан.</p>',
+ [['reply','Стать Рилили через 16 лет'],['spread','Проследить обычай до 80-го года']],record(1351,1621,1622,1890,2127));
+ if(key==='spread')return page('court','Год 80 · Братство Кавелли','Судьи давно нет в живых',
+ '<p>В Братстве Кавелли переняли обычай у соседей. Оттуда по памяти деревень можно дойти до первого спора. Между Нуто и Кавелли шесть передач из рук в руки.</p><aside>Вождь умер в 52-м году. Его решение всё ещё путешествует.</aside>',
+ [['return','Что случилось с самим Рилили?'],['kin','Вернуться к дочерям']],record(1622,1890,2127,2128,2244,6869,10409));
+ if(key==='reply')return page('court','Год 40 · Артель Исан','Теперь хозяин поля — вы',
+   '<p>Вы Рилили. Рехамэ пашет ваше поле за половину урожая. До расчёта два дня. Старейшины здесь судят по тому самому обычаю из Нуто.</p><aside>Что сделаете, если Рехамэ не отдаст вашу долю?</aside>',
+   [['answer-sue','Пойду судиться','У меня двое свидетелей.'],['answer-bear','Стерплю','Не хочу огласки.'],['answer-feud','Не прощу','Будем врагами.']],record(3440,2127));
+ if(key==='answer'){
+   const a=data.replies[part];
+   return page('court','Год 40 · Жатва',a.suit?'Вы проиграли свой суд':a.bond==='enemy'?'Рехамэ теперь вам враг':'Вы промолчали',
+    '<p>Рехамэ оставила вашу долю себе. '+(a.suit?'Старейшины встали за неё по обычаю, который вы объявили в Нуто.':a.bond==='enemy'?'Вы не простили ей обмана.':'До суда дело не дошло. Обиду вы запомнили.')+'</p><aside>А если бы деревня когда-то приняла другой обычай?</aside>',
+    [['return','Проверить на той же жатве'],['reply','Ответить иначе'],['kin','К дочерям Рилили','Дальше по исходной летописи.']]);
+ }
+ if(key==='return')return page('court','Год 40 · Артель Исан','Теперь хозяин поля — Рилили',
+ '<p>Рехамэ взяла у него поле на четыре года за половину урожая. Виол и Мэдан были при уговоре. Завтра расчёт.</p><aside>Переиграйте одно утро. Можно оставить всё как было или на день заменить обычай в Исане. Остальное в начале дня одинаково.</aside>',
+ [['trial-strong','Кто сильнее, тот и прав','Так было в летописи.'],['trial-none','Судить с чистого листа','У деревни нет обычая.'],['trial-restore','Держать слово','Обещанное надо отдать.']],record(3440,2127));
+ if(key==='trial'){
+   const t=data.trials[part];
+   return page('court','Год 40 · '+(part==='strong'?'Как было':'Как могло быть'),
+    t.suit==='strong'?'Рилили проиграл свой суд':t.breach?'Суд обязал Рехамэ заплатить':'Никто не пришёл судиться',
+    '<p>'+(t.suit==='strong'?'Рехамэ оставила хлеб себе. Старейшины встали за неё по обычаю, который сам Рилили когда-то объявил в Нуто.':t.breach?'Рехамэ удержала долю. На этот раз суд велел вернуть зерно и взыскал ещё три меры.':'Рехамэ сама отдала долю. Обычай успел повлиять на неё ещё до спора.')+'</p><aside>За поле в этот день Рилили получил '+grain(t.paid)+' '+(t.paid?'меры':'мер')+' зерна.</aside><p>Дальше идём по настоящей летописи. В ней Рилили остался без платы.</p>',
+    [['return','Сменить обычай'],['kin','Кому достанется память?'],['spread','Куда дошёл обычай?']],part==='strong'?record(1622,1890,2127,3612,3613):'');
+ }
+ if(key==='kin')return page('kin','Год 52 · Зима','После отца',
+   '<p>Рилили умер. Каждой дочери досталась 41 мера зерна. В обеих деревнях судят по отцовскому обычаю. Кто продолжит сагу?</p>',
+   data.daughters.map((d,i)=>['sister-'+i,d.name+' · '+d.age+' лет',d.place+'. '+(i?'В дружине Вихи. Хочет выдать дочь за сына вождя.':'Живёт с мужем Лиором. Может начать свою избу.')]),record(3008,2128));
+ if(key==='sister'){
+   const d=data.daughters[part],child=d.child;
+   return page('kin','Год 52 · '+d.place,'Вы — '+d.name,
+    '<p>В семье помнят, как отец отказал Арли и как сам ушёл с суда без хлеба. Что оставить после себя вам?</p><aside>'+(child?'Вашей дочери Олромир шестнадцать. Она уже служит в дружине. Вы можете научить её своему ремеслу.':'Дармиру шестнадцать. Он пришёл в вашу деревню с проводником. Вы можете научить его своему ремеслу.')+'</aside><p>До конца зимы осталось чуть больше месяца. Выберите одно из двух дел мастера.</p>',
+    [['work-'+part+'-teach',child?'Учить дочь земледелию':'Взять Дармира в ученики'],['work-'+part+'-trade','Брать заказы за зерно']],record(1621,1622,3613));
+ }
+ if(key==='work'){
+   const d=data.daughters[part],r=d.results[act],taught=act==='teach';
+   return page('kin','Год 52 · Конец зимы',taught?d.pupil+' учится у вас':'Вы работали на заказ',
+    '<p>'+r.lines.flat().map(s=>s[0].toUpperCase()+s.slice(1)+'.').join(' ')+'</p><aside>В запасе '+grain(r.grain)+' '+(Number.isInteger(r.grain)?'мера':'меры')+' зерна.</aside><p>'+(taught?'За зиму '+(d.child?'дочь стала':'ученик стал')+' лучше работать в поле.':'До весны умение '+(d.child?'дочери':'Дармира')+' работать в поле не изменилось.')+'</p>',
+    [['sister-'+part,'Переиграть зиму'],['kin','Жить за сестру'],['roof','У другой двери','Другая семья на этом острове.']]);
+ }
+ if(key==='roof')return page('roof','Год 0 · Артель Исан · До жатвы','Место у печи',
+   '<p>Вы Роха. Вы живёте в шалаше. У Миро в избе есть место. У вас шесть с половиной мер зерна. Можно предложить полторы после жатвы.</p>',
+   [['promise','Попроситься к Миро'],['end-stay','Остаться в шалаше','Ничего не обещать.']]);
+ if(key==='promise')return page('roof','Год 0 · Артель Исан · Осень','День расчёта близко',
+   '<p>Миро пустил вас в избу. Вы прожили у него почти четыре месяца. Зерна хватает, чтобы отдать обещанное. Но после жатвы придётся снова искать крышу.</p>',
+   [['end-paid','Отдать полторы меры'],['end-broken','Удержать зерно','Оставить на зиму.']]);
+ if(key==='end'){
+   const r=data.roofs[part];
+   return page('roof','Год 0 · После жатвы',r.enemy?'Миро вам этого не простил':r.paid?'Долг уплачен':'Вы никому не должны',
+     '<p>В запасе '+grain(r.grain)+' меры зерна. В начале зимы вы без избы.</p><aside>Что будет, когда снова понадобится ночлег?</aside>',
+     [['door-'+part,'Переждать зиму','Дальше ответы выбирает сама игра.']]);
+ }
+ if(key==='door'){
+   const r=data.roofs[part];
+   return page('roof','Год 1 · Артель Исан',r.enemy?'Пять отказов подряд':r.back?'Миро снова открыл дверь':'Пока в шалаше',
+   '<p>'+(r.enemy?'Миро каждый месяц отказывал по одной причине. Теперь вы для него враг. Только на шестой раз нашлось место у Дарзора.':r.back?'В конце зимы Роха снова встал на постой к Миро. За прошлый постой он отдал полторы меры.':'К середине лета в записях Рохи так и нет договора о постое. С Миро он не поссорился.')+'</p><aside>Отказаться сразу и обмануть хозяина — в обоих случаях к жатве в запасе 8,4 меры. Разница в том, кто вас пустит.</aside>',
+   [['roof','Прожить иначе'],['court','К суду в Нуто'],['kin','К дочерям Рилили']]);
+ }
+ throw Error('Нет такой главы');
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-to]');if(b)show(b.dataset.to)});
+show('court');
+</script>
+</html>
