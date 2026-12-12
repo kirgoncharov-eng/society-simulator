@@ -125,6 +125,7 @@ function seasonPick(S, a, x, opt, said) {
   const L = S._a.get(g.leader); if (L && L !== a) T.L = L.id, T.lt0 = L.trust[a.id] || 0;
   if (T.k === 'help' && (T.who == null || !S._a.has(T.who))) return said('Поздно: помогать некому', false);
   H.task = T; a.htask = T.k;
+  if (ROLE_SEASON[T.k]) orderPick(S, a, g, T); // КМ9.1: a raid, peace or a retinue goes into the journal
   heroTaskJob(S, g);
   return said('');
 }
@@ -239,7 +240,7 @@ function seasonWork(S, a, g, T) {
 function seasonEnd(S, a, g, T) {
   const H = S.hero, lines = [], L = T.L != null && S._a.get(T.L);
   const gain = a.wealth - T.w0, lt = L ? (L.trust[a.id] || 0) - (T.lt0 || 0) : 0;
-  if (ROLE_SEASON[T.k]) roleEnd(S, a, g, T, lines); // m84
+  if (ROLE_SEASON[T.k]) { roleEnd(S, a, g, T, lines); orderSeasonEnd(S, T, lines); } // m84, КМ9.1
   else if (T.k === 'serve') {
     lines.push(`вы работали на общину${T.days ? ` ${T.days} ${pl(T.days, 'день', 'дня', 'дней')}` : ''}`);
     if (L && lt > 0.1) lines.push(`староста ${L.name} вами ${fem(L, 'доволен', 'довольна')}`);

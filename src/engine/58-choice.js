@@ -164,7 +164,7 @@ function askResolve(S, a, x, opt, late) {
   const g = a.group && S._g.get(a.group);
   if (x.k === 'season') return seasonPick(S, a, x, opt, said); // m82
   if (x.k === 'case') return caseResolve(S, a, x, opt, said); // m83
-  if (x.k === 'war' || x.k === 'threat' || x.k === 'exile' || x.k === 'hered' || x.k === 'band') return roleResolve(S, a, x, opt, said); // m84
+  if (x.k === 'war' || x.k === 'threat' || x.k === 'exile' || x.k === 'hered' || x.k === 'band') { const r = roleResolve(S, a, x, opt, said); orderAsk(S, a, x, opt, r, late); return r; } // m84, КМ9.1
   if (x.k === 'wed') {
     const f = S._a.get(x.f), m = S._a.get(x.m);
     if (opt === 'yes') {

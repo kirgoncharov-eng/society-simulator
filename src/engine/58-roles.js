@@ -71,10 +71,12 @@ const buildNeed = (g, k) => { const K = BUILD_KINDS[k]; return k === 'field' || 
 function heroBuildSite(S, g) {
   const B = S.hero.build, a = heroDeciding(S);
   if (!a || B.begun || B.g !== g.id || g.leader !== a.id) return false;
-  const site = chiefSite(S, g, B.k); if (!site) return false;
+  const site = chiefSite(S, g, B.k);
+  if (!site) { orderBuildTry(S, g, B, null, false); return false; } // КМ9.1: why it was not begun goes into the journal
   if (B.k === 'field') g.site = site;
-  else if (!beginSite(S, g, site)) return false;
+  else if (!beginSite(S, g, site)) { orderBuildTry(S, g, B, site, false); return false; }
   B.begun = S.tick; B.site = g.site && g.site.id;
+  orderBuildTry(S, g, B, site, true);
   return true;
 }
 function heroBuildWood(S, g) { const B = S.hero.build; return !B.begun && B.g === g.id && g.wood < buildNeed(g, B.k) + 1; }
@@ -121,9 +123,10 @@ function roleOptions(S, a, g) {
     const un = unhappy(S, g);
     opts.push(['rule', 'Править: держать порядок', `Разбирать ссоры, следить за работой, говорить с недовольными. Сейчас недовольных ${un} из ${n - 1}.`]);
     const bs = chiefBuilds(S, g); data.build = bs;
+    const HB = S.hero.build, pend = HB && !HB.begun && HB.g === g.id ? orderOpen(S, O => O.n === HB.o) : null; // КМ9.1
     bs.forEach((k, i) => {
       const need = buildNeed(g, k);
-      opts.push([i ? 'build2' : 'build', `Затеять ${BUILD_ACC[k]}`, `${BUILD_WHY[k]} ${k === 'field' ? 'Работают все свободные руки.' : g.wood >= need ? `Брёвен хватает: нужно ${need}, в общине ${Math.floor(g.wood)}.` : `Нужно ${need} ${pl(need, 'воз', 'воза', 'возов')} брёвен, в общине ${Math.floor(g.wood)}: сперва навозят.`}${seasonOf(S.tick, S.climate) === 0 && k !== 'field' ? ' Зимой не строят: начнут, как сойдёт мороз.' : ''}`]);
+      opts.push([i ? 'build2' : 'build', `Затеять ${BUILD_ACC[k]}`, `${BUILD_WHY[k]} ${k === 'field' ? 'Работают все свободные руки.' : g.wood >= need ? `Брёвен хватает: нужно ${need}, в общине ${Math.floor(g.wood)}.` : `Нужно ${need} ${pl(need, 'воз', 'воза', 'возов')} брёвен, в общине ${Math.floor(g.wood)}: сперва навозят.`}${seasonOf(S.tick, S.climate) === 0 && k !== 'field' ? ' Зимой не строят: начнут, как сойдёт мороз.' : ''}${pend ? pend.bk === k ? ` Это ваше прежнее слово: ${pend.why}.` : ` Прежнее ваше слово — ${pend.what} (${pend.why}) — будет снято.` : ''}`]);
     });
     const B = raidTarget(S, g);
     if (B && n >= 5) {
@@ -161,7 +164,7 @@ function rolePick(S, a, g, x, opt, T) {
   if (opt === 'rule') { T.un0 = unhappy(S, g); return null; }
   if (opt === 'build' || opt === 'build2') {
     const k = (x.build || [])[opt === 'build2' ? 1 : 0]; if (!k || g.leader !== a.id) return 'Поздно: вы больше не глава';
-    H.build = { k, t: S.tick, g: g.id }; T.k = 'build'; T.bk = k; return null;
+    H.build = { k, t: S.tick, g: g.id }; T.k = 'build'; T.bk = k; orderBuild(S, a, g, H.build); return null; // КМ9.1
   }
   if (opt === 'raid') { const B = S._g.get(x.raid); if (!B || !B.home || B.dead) return 'Поздно: идти некуда'; T.g2 = B.id; return null; }
   if (opt === 'peace') {
@@ -174,7 +177,7 @@ function rolePick(S, a, g, x, opt, T) {
     let k = 0;
     for (const id of x.ret || []) {
       const m = S._a.get(id); if (!m || m.group !== g.id || m.patron === a.id || a.wealth < RET_GIFT) continue;
-      a.wealth -= RET_GIFT; m.wealth += RET_GIFT; m.patron = a.id; bump(m, a, 0.2); k++;
+      a.wealth -= RET_GIFT; m.wealth += RET_GIFT; m.patron = a.id; bump(m, a, 0.2); k++; (T.names || (T.names = [])).push(m.name);
       bio(S, m, 'retainer', `Поступает в дружину ${nameCase(a, 'genitive')} в «${g.name}»`); m.lastPatron = a.id; m.retG = g.id;
     }
     if (!k) return 'Поздно: брать в дружину некого';
@@ -245,7 +248,8 @@ function roleEnd(S, a, g, T, lines) {
       H.build = null;
     } else if (B && B.k === k) {
       const need = g ? buildNeed(g, k) : 0;
-      lines.push(g && g.wood < need ? `${BUILD_NOM[k]}: брёвен ${Math.floor(g.wood)} из ${need}, ждут леса` : T.s === 0 ? `${BUILD_NOM[k]}: начнут, как сойдёт мороз` : `${BUILD_NOM[k]}: пока не начали — ждут очереди`);
+      const ot = orderTail(S, B.o); // КМ9.1: the journal's reason
+      if (ot) lines.push(ot); else lines.push(g && g.wood < need ? `${BUILD_NOM[k]}: брёвен ${Math.floor(g.wood)} из ${need}, ждут леса` : T.s === 0 ? `${BUILD_NOM[k]}: начнут, как сойдёт мороз` : `${BUILD_NOM[k]}: пока не начали — ждут очереди`);
     } else lines.push('ваше распоряжение о стройке отменено');
   } else if (T.k === 'raid') {
     if (!T.war && !(T.notes || []).length) lines.push(T.off ? 'вы отложили поход' : 'поход не собрался');
@@ -283,6 +287,7 @@ function shareCmd(S, o) {
   if (!a || !deciding(S, a)) return { ok: false, why: 'долю назначает сам герой' };
   if (!g || g.leader !== a.id) return { ok: false, why: 'долю в общем хлебе назначает глава деревни' };
   if (o.lvl === 'mid') delete S.hero.share; else S.hero.share = o.lvl;
+  orderShare(S, a, g, o.lvl); // КМ9.1
   return { ok: true };
 }
 const shareWord = t => (t < 0.07 ? 'малую долю' : t < 0.15 ? 'обычную долю' : t < 0.25 ? 'большую долю' : 'львиную долю');
@@ -428,6 +433,7 @@ function roleTail(S, a, g, T) {
   if (T.k === 'rule') return `недовольных ${unhappy(S, g)} из ${g.members.length - 1}`;
   if (T.k === 'build') {
     const B = S.hero.build; if (!B || B.k !== T.bk) return '';
+    const ot = orderTail(S, B.o); if (ot) return ot; // КМ9.1: the journal's reason
     if (B.begun) { const st = g.site && g.site.id === B.site ? g.site : null; return st && st.need ? `${BUILD_NOM[B.k]}: готово ${Math.round(100 * Math.min(1, st.prog / st.need))} из ста` : `${BUILD_NOM[B.k]}: начали`; }
     const need = buildNeed(g, B.k); return g.wood < need ? `${BUILD_NOM[B.k]}: брёвен ${Math.floor(g.wood)} из ${need}` : `${BUILD_NOM[B.k]}: скоро начнут`;
   }
