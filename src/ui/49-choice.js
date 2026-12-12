@@ -89,7 +89,7 @@ document.addEventListener('click', async ev => {
 function heroPowerHtml(a, g) {
   if (typeof SIM.heroPower !== 'function' || a.age < 18) return '';
   const P = SIM.heroPower(S);
-  if (!P || !P.L) return P && P.leader ? `<div class="rel hero-power"><b>Вы — глава «${esc(g.name)}»</b><p class="note">За вами ${P.n} ${P.n % 10 === 1 && P.n % 100 !== 11 ? 'человек' : 'человек'}. Держите их: недовольные уходят или ищут нового вождя.</p></div>` : '';
+  if (!P || !P.L) return P && P.leader ? `<div class="rel hero-power"><b>Вы — глава «${esc(g.name)}»</b><p class="note">Держите людей: недовольные уходят или ищут нового вождя. Дружина и порядок берегут от переворота, а слишком большая доля в общем хлебе — копит обиду.</p></div>` : '';
   const needN = Math.floor(P.need * P.of) + 1, pct = Math.min(100, Math.round(100 * P.frac / Math.max(0.01, P.need)));
   const names = P.sup.slice(0, 6).map(id => personBtn(id)).join(', ');
   const acts = [

@@ -68,7 +68,9 @@ function hamletsMonth(S) {
     // a small band that has wandered a year joins a village instead of founding its own
     if (!g.home && !g.monastery && (n <= 4 || (!g.origin && n <= 7)) && age > 360 && rnd(S) < 0.08) {
       const h = hostFor(S, g.cx, g.cy, g, null, 5); if (!h) continue;
-      const HL = S._a.get(h.o.leader); if (!HL || rnd(S) > 0.3 + 0.5 * HL.coop) continue;
+      const HL = S._a.get(h.o.leader); if (!HL) continue;
+      if (deciding(S, HL)) { askBand(S, h.o, g); continue; } // m84: a hero chief decides who is taken in
+      if (rnd(S) > 0.3 + 0.5 * HL.coop) continue;
       for (const m of g.members.map(id => S._a.get(id))) if (m) bio(S, m, 'move', `Ватага «${g.name}» прибивается к «${h.o.name}»`);
       log(S, 'merge', `Ватага «${g.name}» (${n} ${pl(n, 'человек', 'человека', 'человек')}) прибивается к «${h.o.name}»`, g.cx, g.cy, h.o.hue, { why: sent([`${yrs(Math.round(age / 360))} кочевья, а людей так и не прибавилось`, 'чтобы поднять деревню, нужно хотя бы пять пар рук', h.k ? `в «${h.o.name}» у них родня` : `${HL.name} готов${HL.sex === 'f' ? 'а' : ''} принять работников`]), who: [L.id, HL.id], gs: [g.id, h.o.id] });
       absorb(S, h.o, g, false); continue;

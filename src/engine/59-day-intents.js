@@ -82,7 +82,9 @@ const HERO_CMD = {
   // m81: the road to power — win people over with a feast, stand against the leader at the gathering, lead your own away
   feast: { args: { by: 'id' }, run: (S, o) => feastCmd(S, o) },
   challenge: { args: { by: 'id' }, run: (S, o) => challengeCmd(S, o) },
-  split: { args: { by: 'id' }, run: (S, o) => splitCmd(S, o) }
+  split: { args: { by: 'id' }, run: (S, o) => splitCmd(S, o) },
+  // m84: a chief sets his own share of the common grain
+  share: { args: { by: 'id', lvl: ['low', 'mid', 'high'] }, run: (S, o) => shareCmd(S, o) }
 };
 function queueDayIntent(S, command) { return stageDayIntent(S, command, false); }
 function cancelDayIntent(S, command) { return stageDayIntent(S, command, true); }
