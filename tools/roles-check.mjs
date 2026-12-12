@@ -15,7 +15,7 @@ const order = (S, kind, args) => { const id = `r${++n}`; assert.ok(SIM.queueDayI
 const hash = S => createHash('md5').update(JSON.stringify(SIM.serialize(S))).digest('hex');
 const ANS = { war: 'b', exile: 'a', hered: 'a', band: 'a' };
 
-// answers every question: the season by the strategy (first offered wins, in turn), the rest by a fixed answer or the default
+// Try a raid whenever offered. Rotate the other season choices to exercise the rest of the chief's role.
 function answer(S, seen, pick, log) {
   for (const x of SIM.heroAsks(S).asks) {
     if (seen.has(x.id)) continue;
@@ -25,7 +25,7 @@ function answer(S, seen, pick, log) {
     if (x.k === 'season') {
       for (const o of x.opts) log.offered[o[0]] = (log.offered[o[0]] || 0) + 1;
       const rot = pick.slice(log.turn % pick.length).concat(pick.slice(0, log.turn % pick.length)); log.turn++;
-      opt = rot.find(k => x.opts.some(o => o[0] === k)) || x.def;
+      opt = x.opts.some(o => o[0] === 'raid') ? 'raid' : rot.find(k => x.opts.some(o => o[0] === k)) || x.def;
       log.picks[opt] = (log.picks[opt] || 0) + 1;
     } else if (x.k === 'case') log.cases[x.c] = (log.cases[x.c] || 0) + 1;
     else if (x.k === 'wed') opt = 'yes';
