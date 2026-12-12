@@ -106,6 +106,7 @@ function askSeason(S, a, g) {
   const H = S.hero, s = seasonOf(S.tick, S.climate), { opts, help, data, chief } = seasonOptions(S, a, g);
   const last = H.seasons && H.seasons[H.seasons.length - 1];
   const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0]}`, ...last.lines.slice(1)] : [];
+  if (H.habitWhy) { why.unshift(`вас позвали: ${H.habitWhy}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
   why.push(`ваш запас — ${fmtM(a.wealth)}; ${SEASON_FLAVOR[s]}`);
   ask(S, 'season', { ...data, title: `${SEASON_NOM[s]} ${Math.floor(S.tick / 360)}-го года: чем займётесь?`, why, def: chief ? 'rule' : 'serve', opts, help: help.map(t => t.head), s });
 }
@@ -194,7 +195,7 @@ function seasonDay(S) {
   if (H.logs && g && g.home && S.tick % 30 === 0 && hasOwnRoof(S, g, heroFamily(S, g, a)[1]) && !(T && T.k === 'roof')) H.logs = 0; // the timber went into his house
   if (T && (T.key !== k || !g || !g.home || g.id !== (T.g ?? g.id))) seasonEnd(S, a, g, T);
   else if (T) { seasonWork(S, a, g, T); if (H.task === T) seasonCase(S, a, g, T); }
-  if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season')) { H.seasonAsked = k; askSeason(S, a, g); }
+  if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season')) { H.seasonAsked = k; if (!habitSeason(S, a, g)) askSeason(S, a, g); } // КМ8: a kept habit goes on without the question
 }
 function seasonWork(S, a, g, T) {
   T.hid = a.id; T.g = g.id; T.days++;
@@ -280,7 +281,7 @@ function seasonEnd(S, a, g, T) {
   }
   for (const n of T.notes || []) lines.push(n);
   if (Math.abs(gain) >= 0.5) lines.push(`запас ${gain > 0 ? 'вырос' : 'убыл'} на ${fmtM(Math.abs(gain))}`);
-  const rec = { key: T.key, s: T.s, k: T.k, lines };
+  const rec = { key: T.key, s: T.s, k: T.k, lines, ...(T.habit && { habit: 1 }) };
   (H.seasons || (H.seasons = [])).push(rec); if (H.seasons.length > 8) H.seasons.shift();
   H.task = null; a.htask = null;
 }
@@ -292,7 +293,7 @@ function heroSeason(S) {
   if (T && a) {
     const L = T.L != null && S._a.get(T.L);
     now = { k: T.k, s: T.s, days: T.days, got: Math.round(T.got * 10) / 10, who: T.k === 'help' ? [T.who] : T.k === 'court' ? T.who || [] : [] };
-    now.notes = (T.notes || []).slice();
+    now.notes = (T.notes || []).slice(); if (T.habit) now.habit = 1;
     if (T.k === 'hunt' && T.days >= 20) now.luck = T.luck > 1.15 ? 'зверя много' : T.luck < 0.8 ? 'зверя мало' : '';
     if (T.k === 'learn') { const M = S._a.get(T.who); now.teacher = M ? M.name : ''; now.craft = CRAFT_WORD[T.job] || ''; now.skill = SKILL_WORD((a.xp && a.xp[T.job]) || 0); }
     if (T.k === 'canvass') { const P = heroPower(S); if (P && P.L) { now.sup = P.n; now.of = P.of; now.need = (Math.floor(P.need * P.of) + 1); } }
@@ -305,5 +306,5 @@ function heroSeason(S) {
     if (L) now.leader = L.name;
     if (ROLE_SEASON[T.k]) now.tail = roleTail(S, a, g, T); // m84
   }
-  return { now, past: (H.seasons || []).slice(), name: SEASON_ACC };
+  return { now, past: (H.seasons || []).slice(), name: SEASON_ACC, habit: habitView(S) };
 }

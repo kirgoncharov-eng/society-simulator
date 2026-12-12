@@ -3,7 +3,7 @@
 // up as a lodger, pledge his land, or bring a neighbour to his door, the engine asks (SIM.heroAsks). The page stops time
 // on every new question and shows it as a card: why it comes, what each answer costs. The answer goes through the
 // day-boundary queue (order «answer»). What came of it is greeted in the goal bar.
-const CHOICE = { shown: new Set(), sent: new Set(), saidT: null, open: null };
+const CHOICE = { shown: new Set(), sent: new Set(), saidT: null, open: null, keep: true }; // keep: КМ8, the player's last word on «keep to it»
 const ASK_ICON = { wed: '❦', retainer: '⚔', faith: '✶', lodge: '⌂', pledge: '⚖', ryadIn: '⚖', feud: '✠' };
 
 function choiceAsks() { return heroOn() && typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S).asks : []; }
@@ -24,11 +24,16 @@ function choiceCard(x) {
   const who = x.who != null && S._a.get(x.who);
   box.innerHTML = `<em>${ASK_ICON[x.k] || '◆'} Решать вам</em><strong>${esc(x.title)}</strong>
     ${x.why && x.why.length ? `<ul class="choice-why">${x.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
+    ${x.k === 'season' ? keepBox() : ''}
     <div class="hero-picks choice-opts">${x.opts.map(([k, label, then]) => `<button type="button" class="hero-pick${k === x.def ? ' def' : ''}" data-ask-opt="${x.id}:${k}"><b>${esc(label)}</b><span>${esc(then)}</span></button>`).join('')}</div>
     <p class="who">Мир не ждёт: если не решите за ${esc(dayWord(days))}, будет так: «${esc(def)}».${who ? ` <button type="button" class="evlink" data-person="${who.id}">Кто ${sexW(who, 'он', 'она')}?</button>` : ''}</p>
     <div class="acts"><button type="button" id="go">Подумать потом</button></div>`;
   box.hidden = false;
   $('go').onclick = () => { box.hidden = true; CHOICE.open = null; heroGuideRender(true); };
+}
+// КМ8: keep to the chosen work, and be called back only when something changes
+function keepBox() {
+  return `<label class="choice-keep"><input type="checkbox" id="askKeep"${CHOICE.keep ? ' checked' : ''}> <span><b>Держаться этого дела</b> и не спрашивать каждый сезон. Позовём, когда что-то изменится: дело кончится, запас станет меньше 3 мер, в деревню придёт беда или изменится ваше место в ней.</span></label>`;
 }
 function dayWord(n) { n = Math.max(1, Math.round(n)); return `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'день' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'дня' : 'дней'}`; }
 // Present the actual question before milestone/year cards and before another frame advances.
@@ -68,9 +73,11 @@ document.addEventListener('click', async ev => {
   const [id, opt] = t.dataset.askOpt.split(':'), x = choiceAsks().find(y => y.id === +id);
   if (!x || CHOICE.sent.has(x.id)) return;
   const label = (x.opts.find(o => o[0] === opt) || [])[1] || opt;
+  const kb = x.k === 'season' && $('askKeep'), keep = kb ? kb.checked : undefined;
+  if (kb) CHOICE.keep = keep;
   CHOICE.sent.add(x.id); CHOICE.open = null;
   for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
-  const queued = await heroOrder('answer', { ask: x.id, opt }, label);
+  const queued = await heroOrder('answer', keep === undefined ? { ask: x.id, opt } : { ask: x.id, opt, keep }, keep ? `${label} — и держаться этого` : label);
   if (!queued) {
     CHOICE.sent.delete(x.id);
     choiceCard(x);
@@ -141,3 +148,13 @@ function yearTick() {
 // a card of any kind ends the fast run
 function ffTick() { if (CHOICE.ff && !$('focus').hidden) { CHOICE.ff = false; speedTo('years'); } }
 window.__labChoice = CHOICE;
+// КМ8 (замечание GPT-6.3 Astra): a conversation is not covered by panels. While a card is open in the campaign, the side
+// panel and the goal bar step aside: what is left is the people, the place, the price and the pause.
+(function talkWatch() {
+  const box = document.getElementById('focus');
+  if (!box) { document.addEventListener('DOMContentLoaded', talkWatch, { once: true }); return; }
+  const sync = () => { document.body.classList.toggle('talk', !box.hidden); document.body.classList.remove('peek'); };
+  new MutationObserver(sync).observe(box, { attributes: true, attributeFilter: ['hidden'] }); sync();
+  // «Кто он?» asks for the side panel: let it come back while the card stays open
+  document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('#focus [data-person]')) document.body.classList.add('peek'); }, true);
+})();

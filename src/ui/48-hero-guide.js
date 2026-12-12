@@ -100,21 +100,27 @@ function heroGuideRender(force) {
   const trouble = heroTrouble(a, g), wait = heroWaiting();
   const askBar = typeof choiceBar === 'function' ? choiceBar() : '';
   const seasonB = typeof seasonBar === 'function' ? seasonBar(a) : '';
-  const k = `${a.id}|${steps.map(s => +s.done).join('')}|${Math.floor(S.tick / 30)}|${trouble}|${wait}|${playing}|${typeof CHOICE !== 'undefined' && CHOICE.ff}|${GUIDE.toast}|${Math.round(a.wealth)}|${askBar}|${seasonB}`;
+  const k = `${a.id}|${JSON.stringify(typeof seasonParts === 'function' ? seasonParts(a) : null)}|${steps.map(s => +s.done).join('')}|${Math.floor(S.tick / 30)}|${trouble}|${wait}|${playing}|${typeof CHOICE !== 'undefined' && CHOICE.ff}|${GUIDE.toast}|${Math.round(a.wealth)}|${askBar}|${seasonB}`;
   if (!force && k === guideKey) return;
   guideKey = k;
   el.hidden = false;
-  const dots = steps.map((s, j) => `<i class="${s.done ? 'done' : j === i ? 'now' : ''}" title="${esc(s.title)}${s.done ? ' — сделано' : ''}"></i>`).join('');
-  const head = cur ? `<em>Цель ${i + 1} из ${steps.length}</em><b>${esc(cur.title)}</b>` : '<em>Путь пройден</em><b>Живите своей жизнью</b>';
-  const text = cur ? cur.now : 'Главное сделано: у вас есть семья и взрослый наследник. Дальше — ваша воля: мельница, поле, своё дело, переезд. Всё это — во вкладке «Герой».';
+  const dots = steps.map((s, j) => `<i class="${s.done ? 'done' : j === i ? 'now' : ''}" title="${esc(s.title)}${s.done ? ' — сделано' : j === i ? ` — ${s.now}` : ''}"></i>`).join('');
+  // КМ8: what the hero has chosen to do leads; the path of a life stays below, as a reminder, not as an order
+  const W = typeof seasonParts === 'function' ? seasonParts(a) : null;
+  const head = W ? `<em>Ваше дело · ${esc(SEASON_NAME[W.s] || 'сезон')}</em><b>${esc(W.label)}</b>`
+    : cur ? `<em>Цель ${i + 1} из ${steps.length}</em><b>${esc(cur.title)}</b>` : '<em>Путь пройден</em><b>Живите своей жизнью</b>';
+  const text = W ? [W.tail ? W.tail[0].toUpperCase() + W.tail.slice(1) + '.' : '', W.last ? `Недавно: ${W.last}.` : '', W.habit ? habitWords(W.habit) : 'Это дело на один сезон.'].filter(Boolean).join(' ')
+    : cur ? cur.now : 'Главное сделано: у вас есть семья и взрослый наследник. Дальше — ваша воля: мельница, поле, своё дело, переезд. Всё это — во вкладке «Герой».';
+  const pathLine = W && cur ? `<p class="hg-path">Путь жизни, веха ${i + 1} из ${steps.length}: ${esc(cur.title.toLowerCase())}</p>` : '';
   el.innerHTML = `<div class="hg-top">${head}<span class="hg-dots" aria-label="Путь жизни">${dots}</span></div>
     ${GUIDE.toast ? `<p class="hg-toast">✓ ${esc(GUIDE.toast)}</p>` : ''}
     ${askBar}
     ${seasonB}
     ${trouble ? `<p class="hg-trouble">${esc(trouble)}</p>` : ''}
     <p class="hg-text">${esc(text)}</p>
+    ${pathLine}
     ${wait ? `<p class="hg-wait">${esc(wait)}</p>` : ''}
-    <div class="hg-acts">${cur ? cur.acts : PLAY_BTN('Пустить время')}${typeof CHOICE !== 'undefined' && CHOICE.ff ? '<button type="button" disabled>⏩ Быстро до решения…</button>' : '<button type="button" data-hero-ff title="Время бежит быстро и само остановится, когда жизнь спросит вас: свадьба, служба, беда, итоги года">До следующего решения ⏩</button>'}${playing ? '<button type="button" data-hero-stop>Пауза</button>' : ''}<button type="button" data-hero-open title="Всё о вашем герое: семья, дела, права и вести">Мой герой</button></div>`;
+    <div class="hg-acts">${cur ? cur.acts : PLAY_BTN('Пустить время')}${typeof CHOICE !== 'undefined' && CHOICE.ff ? '<button type="button" disabled>⏩ Быстро до решения…</button>' : `<button type="button" data-hero-ff title="Время бежит быстро и само остановится, когда жизнь спросит вас: свадьба, служба, беда, итоги года">${W && W.habit ? 'До перемены ⏩' : 'До следующего решения ⏩'}</button>`}${playing ? '<button type="button" data-hero-stop>Пауза</button>' : ''}<button type="button" data-hero-open title="Всё о вашем герое: семья, дела, права и вести">Мой герой</button></div>`;
   // the play button says what it does
   for (const b of el.querySelectorAll('[data-hero-live]')) if (playing) { b.textContent = 'Время идёт…'; b.disabled = true; b.classList.remove('main'); }
 }

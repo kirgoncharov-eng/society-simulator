@@ -143,7 +143,9 @@ function answerCmd(S, o) {
   const x = H.asks[i];
   if (!x.opts.some(p => p[0] === o.opt)) return { ok: false, why: 'такого ответа нет' };
   H.asks.splice(i, 1);
-  return askResolve(S, a, x, o.opt, false);
+  const r = askResolve(S, a, x, o.opt, false);
+  if (x.k === 'season' && o.keep !== undefined) { if (o.keep && r.ok) habitSet(S, a, o.opt); else habitDrop(S, 'off'); } // КМ8
+  return r;
 }
 function decideCmd(S, o) { if (!S.hero) return { ok: false, why: 'героя нет' }; if (o.on === false) delete S.hero.decide; else S.hero.decide = 1; return { ok: true }; }
 // the days of a question ran out: the rule's own answer

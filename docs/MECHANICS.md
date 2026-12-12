@@ -927,6 +927,13 @@ Total output lines: 1067
 - Перехваты правил (только у героя, который решает): `warMonth` → `askWar` (рвутся в набег; отказ — молодым доверие −0,04, повтор через два года) и `heroThreat` (откуп `parleyPay` или война `startWar`); изгнание дурной славы → `askExile` (`exileBad`); ватага → `askBand` (`absorb`); наследование → `askHered` (`makeHered`). `warCalc`, `startWar`, `parleyPay`, `exileBad`, `makeHered` вынесены из правил без изменений: мир без героя тот же.
 - Случаи главы: `hungryVillage`, `shareGrumble`, `thief`, `offering`; дружинника — `collect`; мастера — `order`; `dispute` и для главы и старейшины.
 
+### Привычка (`src/engine/58-habit.js`, КМ8, модель m85)
+- Ответ на вопрос `season` с `keep: true` (приказ `answer`) ставит `S.hero.habit = { k, hid, t, low, place, n, who?, till? }`; `keep: false` — снимает. Держаться можно `HABIT_OK`: `serve roof field hunt court help learn canvass rule guard trade teach elder`; `help` и `learn` — той же семьи и того же мастера (`who`).
+- Поворот сезона (`seasonDay`): если привычка есть, `habitSeason` строит те же варианты (`seasonOptions`) и проверяет `habitChange`: другое место (`chief`/`retainer`), жажда или мор в деревне, событие `famine` деревни за 90 дней, запас < `low` (по умолчанию 3), для промысла запас ≥ `till`, дело кончилось (нет варианта: изба есть, женат, мастер ушёл или выучился, семье помощь не нужна, некого свергать), а для `canvass` — сторонников уже больше нужного. Есть перемена — привычка снимается, причина идёт первой строкой вопроса («вас позвали: …»). Нет — тот же `seasonPick`, `task.habit = 1`. `field` зимой — `serve`, привычка остаётся.
+- Приказ `habit` (`by`, `off`, `low`, `till`): бросить привычку или сменить меры. Наследник привычку не наследует (`hid`).
+- Случаи сезона: та же просьба (вид случая + человек или деревня, `S.hero.caseWho`) не повторяется 3 года (`CASE_SAME`); вместо неё берётся следующий подходящий случай.
+- Счётчики: `S.stats.asks.habitSet`, `habitAuto`, `habitStop_<причина>` (`place`, `trouble`, `low`, `till`, `done`, `ready`, `off`, `heir`).
+
 ## Сверка с реальностью — коридоры для `npm run audit`
 | показатель | сейчас (m14, 6 островов × 80 лет) | реальность | коридор |
 |---|---|---|---|
