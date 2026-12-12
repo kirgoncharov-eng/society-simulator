@@ -20,6 +20,8 @@ function choiceCard(x) {
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   CHOICE.shown.add(x.id); CHOICE.open = x.id;
   const box = $('focus'); box.style.setProperty('--c', C.slate);
+  box.classList.toggle('dock-side', x.k === 'place'); // КМ9.2: the places on the map stay in view
+  if (x.k === 'place' && typeof placeLook === 'function') placeLook(x);
   const days = x.left, def = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
   const who = x.who != null && S._a.get(x.who);
   box.innerHTML = `<em>${ASK_ICON[x.k] || '◆'} Решать вам</em><strong>${esc(x.title)}</strong>
@@ -127,6 +129,8 @@ function yearCard(a, s0) {
   ];
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   const box = $('focus'); box.style.setProperty('--c', C.slate);
+  box.classList.toggle('dock-side', x.k === 'place'); // КМ9.2: the places on the map stay in view
+  if (x.k === 'place' && typeof placeLook === 'function') placeLook(x);
   const g = a.group && S._g.get(a.group), steps = heroPath(a, g), next = steps.find(x => !x.done), P = SIM.heroPower(S);
   box.innerHTML = `<em>Год ${s0.y} позади · ${esc(yearsW(a.age))}</em><strong>${esc(a.name)}: что было за год</strong>
     ${lines.length ? `<ul class="choice-why">${lines.map(b => `<li>${esc(b[2])}</li>`).join('')}</ul>` : '<p class="note">Тихий год: работа, жатва, зима.</p>'}

@@ -14,7 +14,13 @@ const oldArg = process.argv.find(x => x.startsWith('--old='));
 const OLD = oldArg ? require(resolve(oldArg.slice(6))) : null;
 const nums = process.argv.slice(2).filter(x => /^\d+$/.test(x)).map(Number);
 const ISL = nums[0] || 4, YEARS = nums[1] || 4;
-const hashWorld = (M, S) => { const o = JSON.parse(M.serialize(S)); delete o.hero; return createHash('md5').update(JSON.stringify(o)).digest('hex'); };
+// the world without S.hero; КМ9.2 adds only bookkeeping: the questions «where?» counted, the town lots it weighed, and the
+// answers' own results
+const hashWorld = (M, S) => {
+  const o = JSON.parse(M.serialize(S)); delete o.hero; delete o.intentResults;
+  if (o.stats) { delete o.stats.town; for (const k in o.stats.asks || {}) if (k.startsWith('place')) delete o.stats.asks[k]; }
+  return createHash('md5').update(JSON.stringify(o)).digest('hex');
+};
 const hashAll = (M, S) => createHash('md5').update(M.serialize(S)).digest('hex');
 
 function play(M, seed, plan, journal) {
@@ -44,6 +50,7 @@ function play(M, seed, plan, journal) {
   while (S.tick - t0 < 360 * YEARS) {
     for (const x of (S.hero.asks || []).slice()) {
       if (seen.has(x.id)) continue; seen.add(x.id);
+      if (x.k === 'place') continue; // КМ9.2: the place is left to the village's rule (the question lapses)
       let opt = x.def;
       if (x.k === 'season') {
         const ks = x.opts.map(o => o[0]);

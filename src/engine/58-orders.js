@@ -58,7 +58,7 @@ function orderBuildTry(S, g, B, site, ok) {
   if (!ok) { O.miss = site ? 'ground' : 'site'; return; }
   delete O.miss;
   O.begun = S.tick; O.site = g.site && g.site.id; O.c = g.site && g.site.c; O.fb0 = g.fboats || 0;
-  orderSet(S, O, 'work', `начали в ${ordYear(S.tick)}`, 'begun');
+  orderSet(S, O, 'work', `начали в ${ordYear(S.tick)}${O.at && B.at ? `, ${O.at.word}` : ''}`, 'begun');
 }
 const siteWord = (S, st) => {
   if (!st) return '';
@@ -247,7 +247,7 @@ function ordersDay(S) {
 /* --- for the page --- */
 function heroOrders(S) {
   const H = S.hero; if (!H) return null;
-  const v = O => ({ n: O.n, k: O.k, t: O.t, what: O.what, rep: O.rep || 0, st: O.st, stWord: O.k === 'share' && O.st === 'work' ? 'в силе' : ORD_ST[O.st], why: O.why, end: O.end, late: O.late ? 1 : 0, ch: O.ch || O.t, h: O.h.map(([t, st, why]) => ({ t, st, why })) });
+  const v = O => ({ n: O.n, k: O.k, t: O.t, what: O.what, rep: O.rep || 0, st: O.st, stWord: O.k === 'share' && O.st === 'work' ? 'в силе' : ORD_ST[O.st], why: O.why, end: O.end, late: O.late ? 1 : 0, at: O.at || null, lost: O.lost ? 1 : 0, ch: O.ch || O.t, h: O.h.map(([t, st, why]) => ({ t, st, why })) });
   const all = (H.orders || []).map(v), open = all.filter(O => O.end == null).reverse(), closed = all.filter(O => O.end != null).sort((p, q) => q.end - p.end || q.n - p.n);
   // the line for the goal bar: the open order whose state changed last, or one that has just ended
   const fresh = closed.find(O => S.tick - O.end <= 20), top = fresh || open.slice().sort((p, q) => q.ch - p.ch || q.n - p.n)[0] || null;
