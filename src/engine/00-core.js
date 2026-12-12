@@ -2,7 +2,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm86', date: '2026-12-12', note: 'власть по укладу: при вече большую стройку, набег, откуп и союз утверждает сход, сильный вождь решает сам, но несогласные копят обиду' };
+const MODEL = { v: 'm87', date: '2026-12-12', note: 'власть по укладу: при вече большую стройку, набег, откуп и союз утверждает сход, сильный вождь решает сам, но несогласные копят обиду' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -119,7 +119,13 @@ function archiveGC(S) {
     for (const y of g.myths || []) { keep.add(y.ev); if (y.born) keep.add(y.born); for (const e of y.merged || []) keep.add(e[0]); }
   }
   for (const e of S.events) for (const c of e.causes || []) keep.add(c);
-  for (const p of S.places || []) if (p.ev) keep.add(p.ev);
+  for (const p of S.places || []) {
+    if (p.ev) keep.add(p.ev);
+    const seal = p.seal;
+    if (seal) {
+      for (const id of [seal.ev, seal.dugEv, seal.freshEv, seal.endEv, seal.refusedEv]) if (id) keep.add(id);
+    }
+  }
   // ЛМ4–ЛМ7: the tales of the Former, the signs and the sayings keep what taught them
   for (const g of S.groups) { for (const k in g.oldTales || {}) if (g.oldTales[k].ev) keep.add(g.oldTales[k].ev); for (const x of g.sayings || []) { if (x.ev) keep.add(x.ev); if (x.sev) keep.add(x.sev); } }
   for (const o of S.omens || []) keep.add(o.ev);

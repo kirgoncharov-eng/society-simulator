@@ -29,9 +29,9 @@ if (OLD) console.log('КМ2: the world without commands changed on purpose (m78)
   assert.ok(!(A.deals || []).some(d => d.kind === 'mill'), 'no mill deal appears without a command');
 }
 
-// 2. with a command: the scene of «Мельница на троих» (seed 5000, year 10). The sides are picked by the heads' own
+// 2. with a command: the scene of «Мельница на троих» (seed 28757, year 10). The sides are picked by the heads' own
 //    rule (judgeDeal): one whose head is against him, one whose head would take his contribution
-const S = SIM.newWorld(5000, {}); run(S, 360 * 10);
+const S = SIM.newWorld(28757, {}); run(S, 360 * 10);
 const millDraft = (a, g, rent) => ({ from: a.id, to: g.id, kind: 'mill', grain: 10, days: 20, rent, years: 5, until: S.tick + 300 });
 const towns = S.groups.filter(g => g.home && !g.dead && g.members.length >= 5);
 let olro, roin, isan, hayam;
@@ -92,10 +92,9 @@ const S3 = SIM.restore(SIM.serialize(S));
 assert.ok(SIM.eventById(S3, end.ev) && SIM.eventById(S3, end.endEv), 'the events of the deal outlive the archive cleaning and save/load');
 console.log(`day ${evE.t}: ${evE.text} — ${evE.why}`);
 
-// 4. the mill for three (seed 5000, year 10): Роин of «Престол Олро» brings «Артель Исан» (the river) and
-//    «Синдикат Элан» (no place for a mill of its own) together
+// 4. the mill for three: a resident brings a river village and neighbours without a mill together.
 {
-  const S = SIM.newWorld(5000, {}); run(S, 360 * 10);
+  const S = SIM.newWorld(28757, {}); run(S, 360 * 10);
   let isan, elan, nuto, olro, roin;
   for (let tries = 0; tries < 8 && !isan; tries++) {
   if (tries) run(S, 360); // (the year passes before a look, not after a found scene)

@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm86', date: '2026-12-12', note: 'власть по укладу: при вече большую стройку, набег, откуп и союз утверждает сход, сильный вождь решает сам, но несогласные копят обиду' };
+const MODEL = { v: 'm87', date: '2026-12-12', note: 'власть по укладу: при вече большую стройку, набег, откуп и союз утверждает сход, сильный вождь решает сам, но несогласные копят обиду' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -120,7 +120,13 @@ function archiveGC(S) {
     for (const y of g.myths || []) { keep.add(y.ev); if (y.born) keep.add(y.born); for (const e of y.merged || []) keep.add(e[0]); }
   }
   for (const e of S.events) for (const c of e.causes || []) keep.add(c);
-  for (const p of S.places || []) if (p.ev) keep.add(p.ev);
+  for (const p of S.places || []) {
+    if (p.ev) keep.add(p.ev);
+    const seal = p.seal;
+    if (seal) {
+      for (const id of [seal.ev, seal.dugEv, seal.freshEv, seal.endEv, seal.refusedEv]) if (id) keep.add(id);
+    }
+  }
   // ЛМ4–ЛМ7: the tales of the Former, the signs and the sayings keep what taught them
   for (const g of S.groups) { for (const k in g.oldTales || {}) if (g.oldTales[k].ev) keep.add(g.oldTales[k].ev); for (const x of g.sayings || []) { if (x.ev) keep.add(x.ev); if (x.sev) keep.add(x.sev); } }
   for (const o of S.omens || []) keep.add(o.ev);
@@ -11070,7 +11076,8 @@ function mythYear(S, g) {
     // a memory turns into a legend once a generation has passed and few of those who saw it are left (a quarter, at most two)
     const live = witnesses(S, m); if (m.lastWit === null && live > Math.max(2, m.wit.length * 0.25)) continue;
     m.myth = true;
-    newMyth(S, g, { ev: m.ev, kind: m.villain || m.mon === 'mound' ? 'power' : m.kind, tone: m.tone, villain: m.villain, hero: m.hero, heroName: m.heroName, heroSex: m.heroSex, heroLin: m.heroLin, other: m.other, otherName: m.otherName, place: m.place, placeName: m.placeName, lin: m.lin, src: m });
+    // Preserve the memory as it was when the myth was born, including across save/load.
+    newMyth(S, g, { ev: m.ev, kind: m.villain || m.mon === 'mound' ? 'power' : m.kind, tone: m.tone, villain: m.villain, hero: m.hero, heroName: m.heroName, heroSex: m.heroSex, heroLin: m.heroLin, other: m.other, otherName: m.otherName, place: m.place, placeName: m.placeName, lin: m.lin, src: { ...m } });
   }
   for (const m of g.memGone || []) {
     if (m.named || !m.place || S.tick - m.gone < 360 * 5) continue;
@@ -11803,6 +11810,7 @@ function assentCount(S, g, kind, o) {
   return { yes, no, hard, n: yes.length + no.length, forW: top(forW), agW: top(agW) };
 }
 const assentWhy = W => W.map(([w, c]) => `${w} (${c})`).join('; ');
+const ASSENT_ACC = { workshop: 'мастерскую', mill: 'мельницу', tavern: 'корчму', tower: 'дозорную вышку', chapel: 'часовню у дороги', bath: 'баню', smithy: 'кузню' };
 const assentWhat = (kind, o) => kind === 'raid' ? `поход на «${o.B.name}»` : kind === 'pay' ? `откуп от «${o.A.name}»` : kind === 'ally' ? `союз с «${o.B.name}»` : (BUILD_KINDS[o.k] && BUILD_KINDS[o.k].word) || o.k;
 const assentKey = (kind, o) => kind === 'build' ? `build:${o.k}` : kind === 'pay' ? `pay:${o.A.id}` : `${kind}:${o.B.id}`;
 
@@ -11820,7 +11828,7 @@ function assent(S, g, kind, o) {
     if (!pass) {
       St[sk].no++;
       const why = [`против ${c.no.length} из ${c.n}: ${assentWhy(c.agW)}`, c.forW.length ? `за: ${assentWhy(c.forW)}` : ''];
-      rec.ev = log(S, 'gov', `Вече «${g.name}» ${kind === 'raid' ? `не пускает ${nameCase(L, 'accusative')} в поход на «${o.B.name}»` : kind === 'pay' ? `не хочет платить «${o.A.name}» за мир` : kind === 'ally' ? `отвергает союз с «${o.B.name}»` : `не даёт ставить ${(BUILD_ACC[o.k] || what)}`}`,
+      rec.ev = log(S, 'gov', `Вече «${g.name}» ${kind === 'raid' ? `не пускает ${nameCase(L, 'accusative')} в поход на «${o.B.name}»` : kind === 'pay' ? `не хочет платить «${o.A.name}» за мир` : kind === 'ally' ? `отвергает союз с «${o.B.name}»` : `не даёт ставить ${ASSENT_ACC[o.k] || what}`}`,
         g.home.x, g.home.y, g.hue, { why: sent(why.filter(Boolean)), who: [L.id, ...c.no.slice(0, 4).map(m => m.id)], gs: [g.id, (o.B || o.A || {}).id].filter(x => x != null) }).id;
       if (ASSENT_COOL[kind]) V[key] = { until: S.tick + ASSENT_COOL[kind], why: `против ${c.no.length} из ${c.n}: ${c.agW.map(([w]) => w).slice(0, 2).join(', ')}`, ev: rec.ev };
     }
@@ -16793,7 +16801,8 @@ function move(S, plans, light, season, traders) {
       else if (g.craftOrders?.[a.job]) p = craftTarget(S, g, a.job);
       if (!p || a.role === 'leader' || a.job === 'lead') { const ang = a.id * 2.39996, r = a.role === 'leader' ? 4 : 10 + (a.id % 4) * 6; p = { x: g.home.x + Math.cos(ang) * r, y: g.home.y + Math.sin(ang) * r }; }
       if (a.rite && tick < a.rite.until) { p = a.rite; restAtHome = false; }
-      const spread = a.job === 'gather' ? 3 : a.job === 'build' ? 0.45 : 1.2;
+      // Scatter foragers in the hunting grounds. A delivery must stop within 16 steps of the store.
+      const spread = a.job === 'gather' && !a.haul ? 3 : a.job === 'build' ? 0.45 : 1.2;
       tx = p.x + j * spread; ty = p.y + j2 * spread;
       if (a.job === 'home' || !costs[cellAt(tx, ty)]) { tx = p.x; ty = p.y; }
     } else if (a.group && a.scout && homes[a.group].camp) {

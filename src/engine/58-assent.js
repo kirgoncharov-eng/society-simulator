@@ -80,6 +80,7 @@ function assentCount(S, g, kind, o) {
   return { yes, no, hard, n: yes.length + no.length, forW: top(forW), agW: top(agW) };
 }
 const assentWhy = W => W.map(([w, c]) => `${w} (${c})`).join('; ');
+const ASSENT_ACC = { workshop: 'мастерскую', mill: 'мельницу', tavern: 'корчму', tower: 'дозорную вышку', chapel: 'часовню у дороги', bath: 'баню', smithy: 'кузню' };
 const assentWhat = (kind, o) => kind === 'raid' ? `поход на «${o.B.name}»` : kind === 'pay' ? `откуп от «${o.A.name}»` : kind === 'ally' ? `союз с «${o.B.name}»` : (BUILD_KINDS[o.k] && BUILD_KINDS[o.k].word) || o.k;
 const assentKey = (kind, o) => kind === 'build' ? `build:${o.k}` : kind === 'pay' ? `pay:${o.A.id}` : `${kind}:${o.B.id}`;
 
@@ -97,7 +98,7 @@ function assent(S, g, kind, o) {
     if (!pass) {
       St[sk].no++;
       const why = [`против ${c.no.length} из ${c.n}: ${assentWhy(c.agW)}`, c.forW.length ? `за: ${assentWhy(c.forW)}` : ''];
-      rec.ev = log(S, 'gov', `Вече «${g.name}» ${kind === 'raid' ? `не пускает ${nameCase(L, 'accusative')} в поход на «${o.B.name}»` : kind === 'pay' ? `не хочет платить «${o.A.name}» за мир` : kind === 'ally' ? `отвергает союз с «${o.B.name}»` : `не даёт ставить ${(BUILD_ACC[o.k] || what)}`}`,
+      rec.ev = log(S, 'gov', `Вече «${g.name}» ${kind === 'raid' ? `не пускает ${nameCase(L, 'accusative')} в поход на «${o.B.name}»` : kind === 'pay' ? `не хочет платить «${o.A.name}» за мир` : kind === 'ally' ? `отвергает союз с «${o.B.name}»` : `не даёт ставить ${ASSENT_ACC[o.k] || what}`}`,
         g.home.x, g.home.y, g.hue, { why: sent(why.filter(Boolean)), who: [L.id, ...c.no.slice(0, 4).map(m => m.id)], gs: [g.id, (o.B || o.A || {}).id].filter(x => x != null) }).id;
       if (ASSENT_COOL[kind]) V[key] = { until: S.tick + ASSENT_COOL[kind], why: `против ${c.no.length} из ${c.n}: ${c.agW.map(([w]) => w).slice(0, 2).join(', ')}`, ev: rec.ev };
     }
