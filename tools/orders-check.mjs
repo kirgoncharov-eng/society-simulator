@@ -18,7 +18,7 @@ const ISL = nums[0] || 4, YEARS = nums[1] || 4;
 // answers' own results
 const hashWorld = (M, S) => {
   const o = JSON.parse(M.serialize(S)); delete o.hero; delete o.intentResults;
-  if (o.stats) { delete o.stats.town; for (const k in o.stats.asks || {}) if (k.startsWith('place')) delete o.stats.asks[k]; }
+  if (o.stats) { delete o.stats.town; for (const k in o.stats.asks || {}) if (/^(place|hands|boss)/.test(k)) delete o.stats.asks[k]; }
   return createHash('md5').update(JSON.stringify(o)).digest('hex');
 };
 const hashAll = (M, S) => createHash('md5').update(M.serialize(S)).digest('hex');
@@ -50,7 +50,7 @@ function play(M, seed, plan, journal) {
   while (S.tick - t0 < 360 * YEARS) {
     for (const x of (S.hero.asks || []).slice()) {
       if (seen.has(x.id)) continue; seen.add(x.id);
-      if (x.k === 'place') continue; // КМ9.2: the place is left to the village's rule (the question lapses)
+      if (x.k === 'place' || x.k === 'hands' || x.k === 'boss') continue; // КМ9.2, КМ9.3: the place, the hands and the foreman are left to the village's rule (the questions lapse)
       let opt = x.def;
       if (x.k === 'season') {
         const ks = x.opts.map(o => o[0]);

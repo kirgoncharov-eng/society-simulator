@@ -78,6 +78,7 @@ function heroBuildSite(S, g) {
   else if (!beginSite(S, g, site)) { if (mine && placeGround(S, g, site)) placeLost(S, B, 'место заняли'); orderBuildTry(S, g, B, site, false); return false; }
   B.begun = S.tick; B.site = g.site && g.site.id;
   orderBuildTry(S, g, B, site, true);
+  B.handsAsk = 1; // КМ9.3: how many hands, and who leads — asked once jobs() has set the village to work
   return true;
 }
 function heroBuildWood(S, g) { const B = S.hero.build; return !B.begun && B.g === g.id && g.wood < buildNeed(g, B.k) + 1; }
