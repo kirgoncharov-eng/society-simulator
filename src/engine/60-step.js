@@ -42,7 +42,7 @@ function step(S, plans) {
   inflow(S);
   resolveBeerDeaths(S);
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
-  if (S.hero) { heroDay(S); seasonDay(S); askDay(S); ordersDay(S); } // КМ1.3: what the hero came to know today
+  if (S.hero) { heroDay(S); seasonDay(S); askDay(S); ordersDay(S); bossDay(S); } // КМ1.3: what the hero came to know today
 }
 
 function nodeOf(S, id) {
@@ -359,7 +359,7 @@ function produce(S, fishing, light, season) {
         const site = g.site;
         const countBuild = harvest && site && site.kind !== 'field' && site.kind !== 'clear';
         const ordinary = countBuild && !urgentBuild(S, g, site);
-        worked = !!site && workSite(S, g, m, e * syn, buildingSeason);
+        worked = !!site && workSite(S, g, m, e * syn * (site.bossF || 1), buildingSeason); // КМ9.3: the foreman's pace
         if (worked && countBuild) {
           harvest.buildDays++;
           if (ordinary) harvest.ordinaryBuildDays++;

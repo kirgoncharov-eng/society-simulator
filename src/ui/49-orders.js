@@ -9,7 +9,7 @@ const ordCap = s => (s ? s[0].toUpperCase() + s.slice(1) : '');
 function chiefOrderLi(O) {
   const hist = O.h.length > 1 ? `<details class="ho-hist"><summary>как шло</summary><ol>${O.h.map(x => `<li><small>${esc(ordDate(x.t))}:</small> ${esc(x.why)}</li>`).join('')}</ol></details>` : '';
   const when = O.end != null ? `${ordDate(O.t)} — ${ordDate(O.end)}` : `с ${ordDate(O.t)}`;
-  return `<li class="${ORD_CLASS[O.st] || ''}"><b>${esc(ordCap(O.what))}</b>${O.at ? ` <small class="note">(место ${O.at.n}: ${esc(O.at.word)})</small>` : ''} <i>${esc(O.stWord)}</i> — ${esc(O.why)}${O.late ? ' <small class="note">(решено без вас: срок вышел)</small>' : ''}${O.rep ? ` <small class="note">(повторено ${O.rep})</small>` : ''}
+  return `<li class="${ORD_CLASS[O.st] || ''}"><b>${esc(ordCap(O.what))}</b>${O.at ? ` <small class="note">(место ${O.at.n}: ${esc(O.at.word)})</small>` : ''}${O.hands || O.boss ? ` <small class="note">(${[O.hands ? (O.hands === 'c' ? 'все свободные руки' : 'больше рук') : '', O.boss ? `старший ${esc(O.boss)}` : ''].filter(Boolean).join(', ')})</small>` : ''} <i>${esc(O.stWord)}</i> — ${esc(O.why)}${O.late ? ' <small class="note">(решено без вас: срок вышел)</small>' : ''}${O.rep ? ` <small class="note">(повторено ${O.rep})</small>` : ''}
     <small class="note"> · ${esc(when)}</small>${hist}</li>`;
 }
 // the «Герой» tab
