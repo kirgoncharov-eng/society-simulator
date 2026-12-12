@@ -37,7 +37,7 @@ const same = (S, days) => {
 
 // 2. the hero courts, names a guardian, feeds the children, moves the family
 {
-  const S = SIM.newWorld(5000, {}); run(S, 360 * 20);
+  const S = SIM.newWorld(28757, {}); run(S, 360 * 20);
   const single = S.agents.find(a => !a.spouse && S.tick - (a.widowT || -1e9) >= 360 && a.age >= 17 && a.age < 45 && SIM.courtChoices(S, a.id, 3).length);
   assert.ok(single, 'no single man to play');
   SIM.setHero(S, single.id);
@@ -74,7 +74,7 @@ const same = (S, days) => {
 
 // 3. a named guardian takes the orphans; a minor heir carries the line on when grown
 {
-  const S = SIM.newWorld(5000, {}); run(S, 360 * 15);
+  const S = SIM.newWorld(28757, {}); run(S, 360 * 15);
   const par = S.agents.find(a => a.group && (S.kids || []).some(k => (k.mo === a.id || k.fa === a.id) && S.tick - k.t < 360 * 4));
   assert.ok(par, 'no parent of a small child');
   SIM.setHero(S, par.id);

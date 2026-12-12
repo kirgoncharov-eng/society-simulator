@@ -136,7 +136,8 @@ function move(S, plans, light, season, traders) {
       else if (g.craftOrders?.[a.job]) p = craftTarget(S, g, a.job);
       if (!p || a.role === 'leader' || a.job === 'lead') { const ang = a.id * 2.39996, r = a.role === 'leader' ? 4 : 10 + (a.id % 4) * 6; p = { x: g.home.x + Math.cos(ang) * r, y: g.home.y + Math.sin(ang) * r }; }
       if (a.rite && tick < a.rite.until) { p = a.rite; restAtHome = false; }
-      const spread = a.job === 'gather' ? 3 : a.job === 'build' ? 0.45 : 1.2;
+      // Scatter foragers in the hunting grounds. A delivery must stop within 16 steps of the store.
+      const spread = a.job === 'gather' && !a.haul ? 3 : a.job === 'build' ? 0.45 : 1.2;
       tx = p.x + j * spread; ty = p.y + j2 * spread;
       if (a.job === 'home' || !costs[cellAt(tx, ty)]) { tx = p.x; ty = p.y; }
     } else if (a.group && a.scout && homes[a.group].camp) {

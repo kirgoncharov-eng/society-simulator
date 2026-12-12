@@ -17,7 +17,8 @@ const worldOnly = S => { const o = JSON.parse(SIM.serialize(S)); delete o.hero; 
 // knowledge by what is known, not by event numbers (a hidden event shifts the numbering of all later ones)
 const known = S => JSON.stringify(SIM.heroKnowledge(S, 1e9).map(k => [k.learned, k.how, k.t, k.type, k.text]));
 
-const base = SIM.newWorld(5000, {}); run(base, 360 * 10);
+// The contributor must live to see the mill built so the hero can learn about his right.
+const base = SIM.newWorld(28757, {}); run(base, 360 * 10);
 // the scene (КМ2: picked by the rule, not by names, since people of the world now make deals of their own): the thief
 // is one whose head would take his contribution to a mill; the hero lives in another village
 let isan, thief;

@@ -50,7 +50,13 @@ function noDangling(S, where) {
   }
   // К1: every memory, forgotten memory and named place opens its event
   for (const g of S.groups) for (const m of [...(g.mem || []), ...(g.memGone || [])]) check(m.ev, `memory of «${g.name}»`);
-  for (const p of S.places || []) check(p.ev, `place ${p.name}`);
+  for (const p of S.places || []) {
+    check(p.ev, `place ${p.name}`);
+    const seal = p.seal;
+    if (seal) {
+      for (const id of [seal.ev, seal.dugEv, seal.freshEv, seal.endEv, seal.refusedEv]) check(id, `spring ${p.name}`);
+    }
+  }
   // ЛМ4–ЛМ7: tales of the Former, signs and sayings open what taught them
   for (const g of S.groups) { for (const k in g.oldTales || {}) if (g.oldTales[k].ev) check(g.oldTales[k].ev, `tale of the Former in «${g.name}»`); for (const x of g.sayings || []) { if (x.ev) check(x.ev, `saying of «${g.name}»`); if (x.sev) check(x.sev, `saying of «${g.name}»`); } }
   for (const o of S.omens || []) check(o.ev, `sign ${o.k}`);

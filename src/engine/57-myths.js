@@ -163,7 +163,8 @@ function mythYear(S, g) {
     // a memory turns into a legend once a generation has passed and few of those who saw it are left (a quarter, at most two)
     const live = witnesses(S, m); if (m.lastWit === null && live > Math.max(2, m.wit.length * 0.25)) continue;
     m.myth = true;
-    newMyth(S, g, { ev: m.ev, kind: m.villain || m.mon === 'mound' ? 'power' : m.kind, tone: m.tone, villain: m.villain, hero: m.hero, heroName: m.heroName, heroSex: m.heroSex, heroLin: m.heroLin, other: m.other, otherName: m.otherName, place: m.place, placeName: m.placeName, lin: m.lin, src: m });
+    // Preserve the memory as it was when the myth was born, including across save/load.
+    newMyth(S, g, { ev: m.ev, kind: m.villain || m.mon === 'mound' ? 'power' : m.kind, tone: m.tone, villain: m.villain, hero: m.hero, heroName: m.heroName, heroSex: m.heroSex, heroLin: m.heroLin, other: m.other, otherName: m.otherName, place: m.place, placeName: m.placeName, lin: m.lin, src: { ...m } });
   }
   for (const m of g.memGone || []) {
     if (m.named || !m.place || S.tick - m.gone < 360 * 5) continue;
