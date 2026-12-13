@@ -97,6 +97,7 @@ function addBuilding(S, g, st, data = {}) {
   const b = buildingRecord(g, st.kind, { ...placedSite(st), ...data }, S.tick);
   if (b.kind === 'well' && g.well) S.stats.secondWells = (S.stats.secondWells || 0) + 1;
   g.builds.push(b);
+  S._walkingBuildings = null;
   refreshBuildViews(g);
   return b;
 }

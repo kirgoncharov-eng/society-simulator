@@ -28,7 +28,7 @@ function riverFishInit(S) {
 
 function riverFisherHome(g, a) {
   const h = houseOf(g, a.house);
-  return h && !h.ruined ? h : g.home;
+  return h && !h.ruined ? h.entrance || h : g.home;
 }
 
 function fishingRelatives(S) {

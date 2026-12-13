@@ -1307,7 +1307,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm88', date: '2026-12-13', note: 'приговор становится обычаем: споры о меже, потраве, долге и очереди судят все вожди, повторённое решение становится обычаем и может ударить по самому судье' };
+const MODEL = { v: 'm89', date: '2026-12-13', note: 'жители выходят из дома через дверь и обходят постройки' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -2081,6 +2081,7 @@ function dissolve(S, g, silent) {
   for (const k of g.coppice || []) S.occ[k.c] = 0; for (const o of g.orchards || []) S.occ[o.c] = 0; g.coppice = null; g.orchards = null;
   if (S.arch && S.arch[g.id]) S.arch[g.id].end = S.tick;
   if (g.home) {
+    S._walkingBuildings = null;
     S.ruins = S.ruins || [];
     S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built, kind }) => ({ x, y, angle, footprint, entrance, frontage, earth, built, ...(kind && kind !== 'workshop' && kind !== 'granary' ? { kind } : {}), rotted: true, ruinT: S.tick, ruin: 'left' }) /* no undefined keys: a reload would reorder them; a house left behind falls in, it is not burnt */), fields: g.fields.map(f => ({ x: f.x, y: f.y, ...(f.strip ? { strip: f.strip } : {}) })), plan: g.plan || null, town: g.town ? JSON.parse(JSON.stringify({ ...g.town, elder: null })) : null, fortifications: g.fortifications });
     if (g.fortifications?.length) S.wallV = (S.wallV || 0) + 1;
@@ -3173,6 +3174,157 @@ function trailsMonth(S) {
   }
   if (S.tick % 90 === 0) trailGuides(S);
 }
+/* A house has a door. Standing buildings take up ground even inside a passable tile. */
+const WALK_MARGIN = 0.4;
+const WALK_OPEN_BUILDINGS = new Set(['bridge', 'palisade', 'pier', 'rampart', 'cemetery', 'thing']);
+
+function walkingBuildings(S) {
+  if (S._walkingBuildings) return S._walkingBuildings;
+  const cells = new Map();
+  const add = (r, door) => {
+    const obstacle = { r, door };
+    for (const c of fpCells(r)) (cells.get(c) || cells.set(c, []).get(c)).push(obstacle);
+  };
+  for (const g of S.groups) {
+    if (!g.home || g.dead) continue;
+    for (const h of g.houses) {
+      if (h.ruined) continue;
+      const [body, ...out] = houseContours(h);
+      add(body, h.entrance);
+      for (const shed of out) add(shed);
+    }
+    for (const b of g.builds) {
+      if (b.state === 'ruin' || WALK_OPEN_BUILDINGS.has(b.kind)) continue;
+      for (const r of buildContours(b)) add(r, b.entrance);
+    }
+  }
+  return S._walkingBuildings = cells;
+}
+
+function crossesBuilding(a, b, r) {
+  if (Math.max(a.x, b.x) <= r.minX || Math.min(a.x, b.x) >= r.maxX ||
+      Math.max(a.y, b.y) <= r.minY || Math.min(a.y, b.y) >= r.maxY) return false;
+  const x = a.x - r.x, y = a.y - r.y, dx = b.x - a.x, dy = b.y - a.y;
+  const u = x * r.u0 + y * r.u1, v = y * r.u0 - x * r.u1;
+  const du = dx * r.u0 + dy * r.u1, dv = dy * r.u0 - dx * r.u1;
+  let lo = 0, hi = 1;
+  if (du) {
+    const t0 = (-r.w - u) / du, t1 = (r.w - u) / du;
+    lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1));
+  } else if (Math.abs(u) >= r.w) return false;
+  if (dv) {
+    const t0 = (-r.d - v) / dv, t1 = (r.d - v) / dv;
+    lo = Math.max(lo, Math.min(t0, t1)); hi = Math.min(hi, Math.max(t0, t1));
+  } else if (Math.abs(v) >= r.d) return false;
+  return hi - lo > 1e-8;
+}
+
+function walkBlocker(cells, a, b = a) {
+  if (!cells.size) return null;
+  const hit = c => cells.get(c)?.find(o => crossesBuilding(a, b, o.r));
+  const from = cellAt(a.x, a.y);
+  if (from === cellAt(b.x, b.y)) return hit(from) || null;
+  let obstacle = null;
+  visitLine(a, b, CS, N, c => {
+    obstacle = hit(c);
+    return !obstacle;
+  });
+  return obstacle || null;
+}
+
+function walkDryPoint(S, p) {
+  if (p.x < 0 || p.y < 0 || p.x >= N * CS || p.y >= N * CS) return false;
+  const c = cellAt(p.x, p.y);
+  return S.ter[c] !== 'w' && !!navigationCosts(S)[c];
+}
+
+const byBuilding = (r, u, v) => ({ x: r.x + u * r.u0 - v * r.u1, y: r.y + u * r.u1 + v * r.u0 });
+
+// The door, or the nearest outside face for a legacy house or a workplace without a recorded door.
+function walkPoint(S, cells, p) {
+  const obstacle = walkBlocker(cells, p);
+  if (!obstacle) return p;
+  const { r, door } = obstacle;
+  const clear = q => walkDryPoint(S, q) && !walkBlocker(cells, q);
+  if (door && clear(door)) return door;
+  const x = p.x - r.x, y = p.y - r.y;
+  const u = x * r.u0 + y * r.u1, v = y * r.u0 - x * r.u1;
+  const w = r.w + WALK_MARGIN, d = r.d + WALK_MARGIN;
+  const points = [[-w, v], [w, v], [u, -d], [u, d], [-w, -d], [-w, d], [w, -d], [w, d]];
+  let best = null, distance = Infinity;
+  for (const [cu, cv] of points) {
+    const off = (u - cu) ** 2 + (v - cv) ** 2;
+    if (off >= distance) continue;
+    const q = byBuilding(r, cu, cv);
+    if (clear(q)) { best = q; distance = off; }
+  }
+  return best;
+}
+
+// Search around the corners near the blocked segment, adding adjacent buildings if they block the way out.
+function walkAroundBuilding(S, cells, start, end, obstacle) {
+  const points = [start, end], known = new Set();
+  const costs = navigationCosts(S), walls = wallCells(S);
+  const add = o => {
+    known.add(o);
+    const r = o.r, w = r.w + WALK_MARGIN, d = r.d + WALK_MARGIN;
+    for (const [u, v] of [[-w, -d], [-w, d], [w, -d], [w, d]]) {
+      const p = byBuilding(r, u, v);
+      if (walkDryPoint(S, p) && !walkBlocker(cells, p)) points.push(p);
+    }
+  };
+  let nearby = new Set([obstacle]);
+  while (nearby.size) {
+    for (const o of nearby) add(o);
+    nearby = new Set();
+    const distance = points.map(() => Infinity), previous = points.map(() => -1), settled = new Set();
+    distance[0] = 0;
+    for (;;) {
+      let best = -1;
+      for (let i = 0; i < points.length; i++)
+        if (Number.isFinite(distance[i]) && !settled.has(i) && (best < 0 || distance[i] < distance[best])) best = i;
+      if (best < 0) break;
+      if (best === 1) {
+        const route = [];
+        for (let i = 1; i > 0; i = previous[i]) route.push(points[i]);
+        return route.reverse();
+      }
+      settled.add(best);
+      const a = points[best];
+      for (let i = 1; i < points.length; i++) {
+        if (settled.has(i)) continue;
+        const b = points[i], length = distance[best] + dist(a, b);
+        if (length >= distance[i]) continue;
+        const o = walkBlocker(cells, a, b);
+        if (o) {
+          if (!known.has(o)) nearby.add(o);
+          continue;
+        }
+        if (!Number.isFinite(walkingChord(S, a, b, costs, walls))) continue;
+        distance[i] = length; previous[i] = best;
+      }
+    }
+  }
+  return null;
+}
+
+function walkPastBuildings(S, cells, points) {
+  const route = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    const a = route[route.length - 1], b = points[i];
+    if (i < points.length - 1 && walkBlocker(cells, b)) continue;
+    const obstacle = walkBlocker(cells, a, b);
+    if (obstacle) {
+      const around = walkAroundBuilding(S, cells, a, b, obstacle);
+      if (!around) return null;
+      route.push(...around);
+    } else {
+      if (a !== points[i - 1] && !Number.isFinite(walkingChord(S, a, b, navigationCosts(S), wallCells(S)))) return null;
+      route.push(b);
+    }
+  }
+  return route;
+}
 /* Land routing. The coarse search supplies a corridor. Chords are checked against
    every crossed tile and costed before they replace a section of that corridor. */
 function visitLine(a, b, size, row, visit) {
@@ -3294,7 +3446,20 @@ function corridorChords(S) {
   return cache.costs;
 }
 
-function walkPoints(S, start, end) {
+function walkPoints(S, start, end, buildings = walkingBuildings(S)) {
+  if (!buildings.size) return terrainWalk(S, start, end);
+  start = walkPoint(S, buildings, start); end = walkPoint(S, buildings, end);
+  if (!start || !end) return null;
+  const from = townAtPoint(S, start), to = townAtPoint(S, end);
+  if (from || to) {
+    const street = townWalk(S, start, end, from, to);
+    const route = street && walkPastBuildings(S, buildings, street);
+    if (route) return route;
+  }
+  const points = walkGrid(S, start, end);
+  return points && walkPastBuildings(S, buildings, points);
+}
+function terrainWalk(S, start, end) {
   const from = townAtPoint(S, start), to = townAtPoint(S, end);
   if (from || to) { const r = townWalk(S, start, end, from, to); if (r) return r; } // Ж4: by the streets of the village
   return walkGrid(S, start, end);
@@ -3402,7 +3567,7 @@ function dryApproaches(S, wall = null) {
   const dry = c => !!land.ter[c] && land.ter[c] !== 's' && (land.ter[c] !== 'w' || !!land.bridge[c]);
   return (start, end) => {
     if (!dry(cellAt(start.x, start.y)) || !dry(cellAt(end.x, end.y))) return false;
-    const points = walkPoints(land, start, end);
+    const points = terrainWalk(land, start, end);
     return !!points && points.slice(1).every((point, i) => visitLine(points[i], point, CS, N, dry));
   };
 }
@@ -3412,7 +3577,7 @@ const siteApproaches = new WeakMap();
 // does the ordinary walk from a to b wade a river (a ford or the ice): a field there costs a crossing every working day
 function fordOnWay(S, a, b) {
   if (!S.river) return false;
-  const points = walkPoints(S, a, b); if (!points) return false;
+  const points = terrainWalk(S, a, b); if (!points) return false;
   let wet = false;
   for (let i = 1; i < points.length && !wet; i++) visitLine(points[i - 1], points[i], CS, N, (c, at, end, corner) => {
     if (!corner && S.ter[c] === 'w' && !S.bridge[c]) wet = true;
@@ -3555,6 +3720,7 @@ function fieldSpot(S, g) {
 }
 function finishSite(S, g) {
   const st = g.site; g.site = null;
+  if (st.kind === 'house' || st.kind === 'repair' || YARD_WORKS.has(st.kind)) S._walkingBuildings = null;
   if (st.started !== undefined) durNote(S, 'build_' + st.kind, S.tick - st.started);
   if (st.kind === 'upkeep') { finishUpkeep(S, g, st); return; }
   if (YARD_WORKS.has(st.kind)) { yardFinish(S, g, st); return; }
@@ -4721,6 +4887,7 @@ function addBuilding(S, g, st, data = {}) {
   const b = buildingRecord(g, st.kind, { ...placedSite(st), ...data }, S.tick);
   if (b.kind === 'well' && g.well) S.stats.secondWells = (S.stats.secondWells || 0) + 1;
   g.builds.push(b);
+  S._walkingBuildings = null;
   refreshBuildViews(g);
   return b;
 }
@@ -8658,13 +8825,15 @@ function cellCenter(c) {
 }
 
 function walkingRoute(S, a, x0, y0, x1, y1) {
+  const buildings = walkingBuildings(S);
   const saved = a._walkRoute;
-  const same = saved && saved.x0 === x0 && saved.y0 === y0 && saved.x1 === x1 && saved.y1 === y1;
+  const same = saved && saved.buildings === buildings && saved.x0 === x0 && saved.y0 === y0 && saved.x1 === x1 && saved.y1 === y1;
   if (same && saved.nav === S.navV && saved.wall === S.wallV) return saved.route;
 
   const c0 = cellAt(x0, y0), c1 = cellAt(x1, y1);
   const costs = navigationCosts(S), walls = wallCells(S);
-  const direct = c0 === c1 && !!costs[c0] && S.ter[c0] !== 'w' && !walls[c0];
+  const direct = c0 === c1 && !!costs[c0] && S.ter[c0] !== 'w' && !walls[c0] &&
+    (!buildings.has(c0) || !walkBlocker(buildings, { x: x0, y: y0 }, { x: x1, y: y1 }));
   let route;
   // A dry same-tile walk is independent of changes to remote tiles.
   if (direct) {
@@ -8677,19 +8846,19 @@ function walkingRoute(S, a, x0, y0, x1, y1) {
       distances: [0, length], length, crossings: [], backCrossings: [] };
   } else {
     let shared = S._walkRoutes;
-    if (!shared || shared.nav !== S.navV || shared.wall !== S.wallV) {
-      shared = S._walkRoutes = { nav: S.navV, wall: S.wallV, routes: new Map() };
+    if (!shared || shared.nav !== S.navV || shared.wall !== S.wallV || shared.buildings !== buildings) {
+      shared = S._walkRoutes = { nav: S.navV, wall: S.wallV, buildings, routes: new Map() };
     }
     const key = x0 + ',' + y0 + ',' + x1 + ',' + y1;
     route = shared.routes.get(key);
     if (route === undefined) {
-      const points = walkPoints(S, { x: x0, y: y0 }, { x: x1, y: y1 });
+      const points = walkPoints(S, { x: x0, y: y0 }, { x: x1, y: y1 }, buildings);
       route = points && measureWalk(S, points);
       if (shared.routes.size >= 4096) shared.routes.clear();
       shared.routes.set(key, route);
     }
   }
-  a._walkRoute = { nav: S.navV, wall: S.wallV, x0, y0, x1, y1, route, direct };
+  a._walkRoute = { nav: S.navV, wall: S.wallV, buildings, x0, y0, x1, y1, route, direct };
   return route;
 }
 
@@ -8748,9 +8917,9 @@ function walkedNear(a, place, radius) {
 }
 
 function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans, outing, resting = false) {
-  const x = a.x, y = a.y;
-  const originX = shelter?.x ?? x, originY = shelter?.y ?? y;
-  const route = walkingRoute(S, a, originX, originY, tx, ty);
+  const door = shelter?.entrance || shelter || a;
+  const route = walkingRoute(S, a, door.x, door.y, resting ? door.x : tx, resting ? door.y : ty);
+  const origin = route?.points[0] || walkPoint(S, walkingBuildings(S), door) || door;
   const start = Math.ceil(light.sunrise * 60 + a.id % 11 * 2) + (outing?.child?.minutes || 0);
   const finish = Math.floor(light.sunset * 60) - (outing?.child?.minutes || 0);
   const laden = !!(a.haul || a.car);
@@ -8799,9 +8968,9 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
       if (trip === 'relocation') delete a.relocation;
       if (trip === 'escape') delete a.escape;
     }
-  } else if (local && navigationCosts(S)[cellAt(originX, originY)]) {
-    a.x = originX;
-    a.y = originY;
+  } else if (local && navigationCosts(S)[cellAt(origin.x, origin.y)]) {
+    a.x = origin.x;
+    a.y = origin.y;
   }
 
   if (trip) a._travel = { route, distance, arrived: !!route && distance === route.length };
@@ -8809,7 +8978,7 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
     plans.set(a.id, {
       kind: outing ? 'riverFish' : trip || (resting || a._workBlocked ? 'home' : a.haul ? 'delivery' : a.rite && S.tick < a.rite.until ? 'rite' : a.job || 'gather'),
       home: house && !house.ruined ? house.id : null,
-      origin: { x: originX, y: originY },
+      origin: { x: origin.x, y: origin.y },
       destination: { x: a.x, y: a.y },
       route: distance > 0 ? { points: route.points, distances: route.distances, length: route.length } : null,
       distance, depart: start, arrive: start + Math.ceil(distance / speed),
@@ -8882,12 +9051,14 @@ function lifeHash(a, b, c) {
 }
 // a walking route for an errand; routes that wade a river are not taken on an errand
 function lifeRoute(S, from, to) {
+  const buildings = walkingBuildings(S);
   let cache = S._lifeRoutes;
-  if (!cache || cache.nav !== S.navV || cache.wall !== S.wallV) cache = S._lifeRoutes = { nav: S.navV, wall: S.wallV, routes: new Map() };
+  if (!cache || cache.nav !== S.navV || cache.wall !== S.wallV || cache.buildings !== buildings)
+    cache = S._lifeRoutes = { nav: S.navV, wall: S.wallV, buildings, routes: new Map() };
   const key = from.x + ',' + from.y + ',' + to.x + ',' + to.y;
   let route = cache.routes.get(key);
   if (route === undefined) {
-    const points = walkPoints(S, { x: from.x, y: from.y }, { x: to.x, y: to.y }), m = points && measureWalk(S, points);
+    const points = walkPoints(S, from, to, buildings), m = points && measureWalk(S, points);
     route = m && !m.crossings.length ? { points: m.points, distances: m.distances, length: m.length } : null;
     if (cache.routes.size >= 8192) cache.routes.clear();
     cache.routes.set(key, route);
@@ -8897,13 +9068,15 @@ function lifeRoute(S, from, to) {
 const lifeLand = (S, p) => p.x > 4 && p.y > 4 && p.x < 996 && p.y < 996 && !!navigationCosts(S)[cellAt(p.x, p.y)] && S.ter[cellAt(p.x, p.y)] !== 'w';
 // a point near a place, on land, the same for the same person and place
 function lifeNear(S, p, r, seed) {
-  if (!r) return { x: p.x, y: p.y };
+  const buildings = walkingBuildings(S), base = p.entrance || p;
+  if (!r) return walkPoint(S, buildings, base) || base;
   const ang = lifeHash(seed, 11, 0) * Math.PI * 2, d = r * Math.sqrt(lifeHash(seed, 13, 0));
-  const q = { x: Math.round((p.x + Math.cos(ang) * d) * 10) / 10, y: Math.round((p.y + Math.sin(ang) * d) * 10) / 10 };
-  return lifeLand(S, q) ? q : { x: p.x, y: p.y };
+  const q = { x: Math.round((base.x + Math.cos(ang) * d) * 10) / 10, y: Math.round((base.y + Math.sin(ang) * d) * 10) / 10 };
+  return lifeLand(S, q) && !walkBlocker(buildings, q) ? q : walkPoint(S, buildings, base) || base;
 }
 // the gate of a yard faces the middle of the village; the yard itself lies behind the house
 function lifeGate(S, g, h, out) {
+  if (out && h.entrance && lifeLand(S, h.entrance)) return h.entrance;
   const c = g.geometry?.center || g.home, dx = c.x - h.x, dy = c.y - h.y, d = Math.hypot(dx, dy);
   const ux = d > 1 ? dx / d : 1, uy = d > 1 ? dy / d : 0, r = out ? 7 : -6;
   const p = { x: Math.round((h.x + ux * r) * 10) / 10, y: Math.round((h.y + uy * r) * 10) / 10 };
@@ -8933,7 +9106,8 @@ function addVisit(S, plan, kind, place, t, stay, where) {
     if (go < s.from || end > s.to || go < 0 || end >= DAY_MINUTES) continue;
     const V = plan.visits || [];
     if (V.some(v => go < v.end + 2 && end > v.go - 2)) return null;
-    const v = { kind, place: { x: place.x, y: place.y }, go, at: go + out, back: go + out + stay, end, route, pose: LIFE_POSE[kind] || 'stand' };
+    const stop = route ? route.points[route.points.length - 1] : place;
+    const v = { kind, place: { x: stop.x, y: stop.y }, go, at: go + out, back: go + out + stay, end, route, pose: LIFE_POSE[kind] || 'stand' };
     V.push(v); V.sort((x, y) => x.go - y.go); plan.visits = V;
     return v;
   }
@@ -9164,7 +9338,7 @@ function riverFishInit(S) {
 
 function riverFisherHome(g, a) {
   const h = houseOf(g, a.house);
-  return h && !h.ruined ? h : g.home;
+  return h && !h.ruined ? h.entrance || h : g.home;
 }
 
 function fishingRelatives(S) {
@@ -10555,7 +10729,7 @@ function fortFinish(S, g, st) {
 // a tributary throws off the yoke (from tribute): those who raised the castle may storm it
 function fortRevolt(S, g, lord, ev) {
   const c = fortOf(lord, 'castle'); if (!c || !(c.corvee || []).includes(g.id) || rnd(S) > 0.3) return;
-  c.state = 'ruin'; fortStats(S).stormed++; refreshBuildViews(lord);
+  c.state = 'ruin'; S._walkingBuildings = null; fortStats(S).stormed++; refreshBuildViews(lord);
   log(S, 'revolt', `Восставшие из «${g.name}» штурмуют и жгут замок «${lord.name}»`, c.x, c.y, g.hue, { why: sent(['этот замок они сами насыпали на барщине', 'первым горит то, что строили из-под палки']), gs: [g.id, lord.id], causes: ev ? [ev] : undefined });
 }
 // a coup in a castle's village: the castle may burn with the old ruler's power
@@ -10563,7 +10737,7 @@ function fortCoup(S, g, ev) {
   // the treasure: half is scattered among the rebels, the rest the new ruler keeps
   if ((g.hoard || 0) > 2) { const L = S._a.get(g.leader), half = g.hoard * 0.5, mem = g.members.map(id => S._a.get(id)).filter(m => m && m !== L && m.age >= 16); for (const m of mem) m.wealth += half / Math.max(1, mem.length); g.hoard -= half; fortStats(S).hoardSeized += half; }
   const c = fortOf(g, 'castle'); if (!c || rnd(S) > 0.25) return;
-  c.state = 'ruin'; fortStats(S).stormed++; refreshBuildViews(g);
+  c.state = 'ruin'; S._walkingBuildings = null; fortStats(S).stormed++; refreshBuildViews(g);
   log(S, 'revolt', `При перевороте в «${g.name}» горит замок`, c.x, c.y, g.hue, { why: 'замок был опорой свергнутой власти', gs: [g.id], causes: ev ? [ev] : undefined });
 }
 // for the observer
@@ -12995,6 +13169,7 @@ function clearFire(S, g, st, H, ev) {
   // houses next to the burning wood
   const lost = [];
   for (const o of S.groups) { if (!o.home || o.dead) continue; for (const h of o.houses) if (!h.ruined && burnt.some(c => { const q = cellXY(c); return Math.hypot(q.x - h.x, q.y - h.y) < 22; })) { h.ruined = true; h.ruinT = S.tick; h.ruin = 'burnt'; lost.push([o, h]); } }
+  if (lost.length) S._walkingBuildings = null;
   W.fireHouses += lost.length;
   const hit = [...new Set(lost.map(([o]) => o))];
   const fev = log(S, 'fire', `Подсека ${H ? nameCase(H, 'genitive') : `«${g.name}»`} уходит огнём в лес${burnt.length ? `: выгорает ${burnt.length} ${pl(burnt.length, 'участок', 'участка', 'участков')}` : ''}${lost.length ? `, сгорает ${lost.length} ${pl(lost.length, 'дом', 'дома', 'домов')}` : ''}`, st.x, st.y, g.hue, {
@@ -18542,8 +18717,7 @@ function move(S, plans, light, season, traders) {
     const shelter = !trip && gH?.home && roofOf(gH, a, home);
     // Seasonal pauses apply to travel as well as work at the destination.
     const resting = restAtHome && !!shelter;
-    planMovement(S, a, resting ? shelter.x : tx, resting ? shelter.y : ty,
-      trip, shelter, home, light, fordRisk, plans, outing, resting);
+    planMovement(S, a, tx, ty, trip, shelter, home, light, fordRisk, plans, outing, resting);
   }
   if (S._drown?.length) {
     for (const death of S._drown) drown(S, death);
@@ -18968,6 +19142,7 @@ function monthly(S) {
   hamletsMonth(S);
   bondsMonth(S);
   householdsMonth(S);
+  S._walkingBuildings = null; // buildings can fall into ruin at the monthly boundary
   disputesMonth(S); // КМ9.5: disputes over a field edge, trampled crops, a debt, the house queue
   sample(S);
   if (S.tick % 360 === 0) yearly(S);

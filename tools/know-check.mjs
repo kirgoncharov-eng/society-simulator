@@ -17,7 +17,6 @@ const worldOnly = S => { const o = JSON.parse(SIM.serialize(S)); delete o.hero; 
 // knowledge by what is known, not by event numbers (a hidden event shifts the numbering of all later ones)
 const known = S => JSON.stringify(SIM.heroKnowledge(S, 1e9).map(k => [k.learned, k.how, k.t, k.type, k.text]));
 
-// The contributor must live to see the mill built so the hero can learn about his right.
 const base = SIM.newWorld(28757, {}); run(base, 360 * 10);
 // the scene (КМ2: picked by the rule, not by names, since people of the world now make deals of their own): the thief
 // is one whose head would take his contribution to a mill; the hero lives in another village
@@ -67,13 +66,18 @@ assert.ok(roin && thief, 'the scene has changed');
 // 3. the register of rights
 {
   const S = clone(base);
-  SIM.setHero(S, thief.id);
-  const r = SIM.propose(S, { from: thief.id, to: isan.id, kind: 'mill', grain: 10, days: 30, rent: 5, years: 4, until: S.tick + 360 });
+  // Use the mill that is built on this island. The observer and theft scenes can use other villagers.
+  const host = S.groups.find(g => g.name === 'Дело Севи' && g.home && !g.dead);
+  assert.ok(host, 'the mill village has changed');
+  const contributor = S.agents.find(a => a.group === host.id && a.name === 'Олха');
+  assert.ok(contributor, 'the mill contributor has changed');
+  SIM.setHero(S, contributor.id);
+  const r = SIM.propose(S, { from: contributor.id, to: host.id, kind: 'mill', grain: 10, days: 30, rent: 5, years: 4, until: S.tick + 360 });
   assert.ok(r.ok);
   for (let i = 0; i < 400 && SIM.dealView(S, r.id).state !== 'paying'; i++) SIM.step(S);
   const d = SIM.dealView(S, r.id);
   assert.equal(d.state, 'paying', 'the mill is built');
-  const right = SIM.rightsOf(S, thief.id).find(x => x.what === 'rent');
+  const right = SIM.rightsOf(S, contributor.id).find(x => x.what === 'rent');
   assert.ok(right && right.what === 'rent' && right.basis === d.builtEv && right.basisText, 'the right is registered with its basis in the chronicle');
   assert.ok(SIM.heroKnowledge(S, 1e9).some(k => k.how === 'deal' && k.text === right.basisText), 'the hero knows his own deal');
   // nothing but the register remembers the basis: the deal record, biographies and other events forget it
@@ -90,7 +94,7 @@ assert.ok(roin && thief, 'the scene has changed');
   run(keep, 720); run(lose, 720);
   const K2 = SIM.restore(SIM.serialize(keep));
   assert.ok(SIM.eventById(K2, right.basis), 'a standing right keeps its basis after the feed, two archive cleanings and save/load');
-  assert.equal(SIM.rightsOf(K2, thief.id).find(x => x.what === 'rent').basisText, right.basisText);
+  assert.equal(SIM.rightsOf(K2, contributor.id).find(x => x.what === 'rent').basisText, right.basisText);
   assert.ok(!SIM.eventById(lose, right.basis), 'control: once the right has ended and nothing remembers its basis, the archive drops it');
   console.log(`right: ${right.word} from «${right.ofName}», since day ${right.since}, basis «${right.basisText}» — kept 2 years with nothing else remembering it`);
 }

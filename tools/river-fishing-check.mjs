@@ -16,8 +16,8 @@ function riverVillage(relation, rods = 10, wood = 8) {
   w.riverFish = [{ id: 1024, x: 496, y: 410, kind: 'pool', cap: 1.65, stock: 1.65 }];
   w.ford = {};
   g.home = { x: 450, y: 410 };
-  const childHome = { id: 1, ...g.home, owner: father.id };
-  g.houses = [childHome, { id: 2, x: 430, y: 410, owner: grandpa.id }];
+  const childHome = { id: 1, ...g.home, entrance: { x: 456, y: 410 }, owner: father.id };
+  g.houses = [childHome, { id: 2, x: 430, y: 410, entrance: { x: 436, y: 410 }, owner: grandpa.id }];
   g.wood = wood;
   for (const id of g.members) Object.assign(w._a.get(id), {
     ...g.home, age: 24, energy: 0.95, job: 'farm', house: 1, haul: false, load: 0,
@@ -48,7 +48,7 @@ for (const relation of ['parent', 'grandparent']) {
     assert.deepEqual(child, adult);
   }
   SIM.riverFishingChildPosition(trip, trip.finish + trip.fishing.child.minutes, child);
-  assert.deepEqual(child, { x: childHome.x, y: childHome.y });
+  assert.deepEqual(child, childHome.entrance);
   assert.equal(end._a.get(angler.id).rod, 9);
   assert.equal(end.kids.find(k => k.t === born).riverFishSkill, 0.04);
   assert.equal(end.stats.riverFamilyTrips, 1);
