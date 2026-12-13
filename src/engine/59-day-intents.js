@@ -80,6 +80,7 @@ const HERO_CMD = {
   decide: { args: { on: 'bool' }, run: (S, o) => decideCmd(S, o) },
   answer: { args: { ask: 'id', opt: ASK_OPT, keep: 'bool' }, run: (S, o) => answerCmd(S, o) },
   // КМ8: keep to the season's work without being asked every season — or give it up, or say when to be called
+  work: { args: { by: 'id', since: 'id', opt: CHANGE_WORK, who: 'id' }, run: changeWork },
   habit: { args: { by: 'id', off: 'bool', low: 'num', till: 'num' }, run: (S, o) => habitCmd(S, o) },
   // m81: the road to power — win people over with a feast, stand against the leader at the gathering, lead your own away
   feast: { args: { by: 'id' }, run: (S, o) => feastCmd(S, o) },

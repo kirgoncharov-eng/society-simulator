@@ -17064,7 +17064,7 @@ function seasonPick(S, a, x, opt, said) {
   }
   if (opt === 'help' || opt === 'help2') T.who = (x.help || [])[opt === 'help2' ? 1 : 0];
   if (opt === 'court') T.who = courtPicks(S, a);
-  if (opt === 'hunt') T.luck = Math.round((0.55 + rnd(S) * 0.9) * 100) / 100; // a fat season or a lean one: nobody knows beforehand
+  if (opt === 'hunt') T.luck = x.huntLuck ?? Math.round((0.55 + rnd(S) * 0.9) * 100) / 100; // a fat season or a lean one: nobody knows beforehand
   if (opt === 'learn') { const M = teacherFor(S, g, a); if (!M) return said('Поздно: учиться не у кого', false); T.who = M.id; T.job = M.master; T.xp0 = (a.xp && a.xp[M.master]) || 0; }
   if (opt === 'canvass') { const P = heroPower(S); T.sup0 = P && P.n || 0; }
   if (ROLE_SEASON[opt]) { const err = rolePick(S, a, g, x, opt, T); if (err) return said(err, false); } // m84
@@ -17222,8 +17222,8 @@ function seasonEnd(S, a, g, T) {
   } else if (T.k === 'help') {
     const o = S._a.get(T.who);
     if (T.favor && o && T.days >= 30) favorSeasonEnd(S, a, g, T, o, lines); // КМ10.1: a season's work for one who needed hands
-    else if (o && (o.trust[a.id] || 0) > 0.3) {
-      bond(S, o, a, 'debt', `${a.name} помогал${fem(a, '', 'а')} весь сезон`, 0.6);
+    else if (o && (!T.changed || T.days >= 30) && (o.trust[a.id] || 0) > 0.3) {
+      bond(S, o, a, 'debt', `${a.name} помогал${fem(a, '', 'а')} ${T.changed ? 'двору' : 'весь сезон'}`, 0.6);
       a.rep = Math.min(1, (a.rep || 0) + 0.05);
       lines.push(`семья ${nameCase(o, 'genitive')} вам обязана, о вас добрая молва`);
     } else if (o) lines.push(`семья ${nameCase(o, 'genitive')} стала вам ближе`);
@@ -17413,6 +17413,61 @@ function voiceOf(S, who, i = 0) {
   const saying = sk && ks.has(sk) ? SAYINGS[sk].text : null;
   return { text: c.text, topic: c.topic, why: c.why, ev: c.ev, saying, i: ((i % list.length) + list.length) % list.length, n: list.length, topics: list.map(x => x.topic) };
 }
+// КМ8.1. Voluntary work only. A new order never settles a whole season or releases a promise.
+const CHANGE_WORK = ['roof', 'hunt', 'field', 'learn', 'help', 'help2', 'serve', 'court', 'canvass'];
+
+function heroWork(S, applying = false) {
+  const a = heroDeciding(S), T = S.hero?.task, g = a && S._g.get(a.group);
+  const blocked = why => ({ why, opts: [] });
+  if (!a || !T || !g?.home || T.key !== seasonKey(S) || (T.g != null && T.g !== a.group))
+    return blocked('Сначала выберите дело на сезон в своей деревне.');
+  if (T.favor) return blocked('Вы обещали помочь двору. Сначала надо исполнить обещание.');
+  if (!CHANGE_WORK.includes(T.k)) return blocked('Это дело связано с вашей должностью. Закончите его до смены занятия.');
+  if (a.war || a.car || unfree(a)) return blocked('Сейчас вы не вольны выбирать работу в деревне.');
+  if (a.job === 'guard' || a.job === 'water') return blocked(a.job === 'guard' ? 'Сначала дождитесь смены на страже.' : 'Сегодня ваша очередь носить воду.');
+  if (askOpen(S, 'case') || askOpen(S, 'season')) return blocked('Сначала ответьте на открытый вопрос о вашем деле.');
+  if (!applying && seasonKey({ tick: S.tick + 1, climate: S.climate }) !== T.key)
+    return blocked('Завтра новый сезон. Тогда можно выбрать дело заново.');
+  const { opts, help } = seasonOptions(S, a, g);
+  const choices = [];
+  for (const [opt, label, detail] of opts) {
+    if (!CHANGE_WORK.includes(opt) || opt === T.k || (T.k === 'help' && opt === 'help2')) continue;
+    if (opt === 'roof' && g.woodCell == null && !(g.site?.kind === 'house' && g.site.forH === heroFamily(S, g, a)[0])) continue;
+    const who = opt === 'learn' ? teacherFor(S, g, a)?.id : opt === 'help' || opt === 'help2' ? help[opt === 'help' ? 0 : 1]?.head : undefined;
+    choices.push({ opt, label, detail, who });
+  }
+  const cost = T.stayDeal && !T.offered ? 'Если уйдёте сейчас, не закончите месяц помощи хозяину.'
+    : T.cutter ? 'Совместная рубка закончится. Уже купленные брёвна останутся у вас.'
+    : T.k === 'roof' ? ((S.hero.logs || 0) >= roofCost(g) ? 'Леса хватает. Можно заняться другим делом, очередь на избу сохранится.' : 'Собранные брёвна останутся у вас.')
+    : T.k === 'help' ? 'Вы прекратите помогать двору. Заработанное доверие останется.' : '';
+  return { opts: choices, cost, since: T.t };
+}
+
+function changeWork(S, o) {
+  const H = S.hero, a = heroDeciding(S), old = H?.task;
+  if (!a || a.id !== o.by || !old || old.t !== o.since || old.t >= S.tick)
+    return { ok: false, why: 'герой или дело уже сменились' };
+  const view = heroWork(S, true);
+  const pick = view.opts.find(p => p.opt === o.opt && p.who === o.who);
+  if (!pick) return { ok: false, why: view.why || 'это дело больше недоступно' };
+  const x = { s: old.s, help: [], huntLuck: old.k === 'hunt' ? old.luck : old.huntLuck };
+  x.help[o.opt === 'help2' ? 1 : 0] = pick.who;
+  const r = seasonPick(S, a, x, o.opt, (why, ok) => ({ ok: ok !== false, why }));
+  if (!r.ok) return r;
+  const T = H.task;
+  T.hid = a.id; T.g = a.group; T.changed = true;
+  // Keep the previous material result visible without awarding end-of-season benefits.
+  if (old.k === 'roof') caseNote(T, 'лес на избу — ' + String(Math.round((H.logs || 0) * 10) / 10).replace('.', ',') + ' из ' + roofCost(S._g.get(a.group)));
+  if (old.k === 'hunt') caseNote(T, 'на промысле добыто ' + fmtM(old.got));
+  // No rerolling a lean hunt or resetting the season's incident budget.
+  T.huntLuck = x.huntLuck;
+  T.cases = old.cases || 0;
+  T.caseT = old.caseT ?? old.t;
+  if (old.cutter) caseNote(T, timberAccount(S, old));
+  if (old.k !== 'roof' && old.k !== 'hunt' && !old.cutter) caseNote(T, 'с рассвета новое дело — ' + pick.label);
+  habitDrop(S, 'off');
+  return { ok: true };
+}
 /* ---------- КМ1.2: player intentions at the day boundary ---------- */
 const preparedDayEnds = new WeakMap();
 
@@ -17495,6 +17550,7 @@ const HERO_CMD = {
   decide: { args: { on: 'bool' }, run: (S, o) => decideCmd(S, o) },
   answer: { args: { ask: 'id', opt: ASK_OPT, keep: 'bool' }, run: (S, o) => answerCmd(S, o) },
   // КМ8: keep to the season's work without being asked every season — or give it up, or say when to be called
+  work: { args: { by: 'id', since: 'id', opt: CHANGE_WORK, who: 'id' }, run: changeWork },
   habit: { args: { by: 'id', off: 'bool', low: 'num', till: 'num' }, run: (S, o) => habitCmd(S, o) },
   // m81: the road to power — win people over with a feast, stand against the leader at the gathering, lead your own away
   feast: { args: { by: 'id' }, run: (S, o) => feastCmd(S, o) },
@@ -18968,7 +19024,7 @@ function restore(str) {
   return S;
 }
 
-return { heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

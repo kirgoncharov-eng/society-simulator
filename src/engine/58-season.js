@@ -141,7 +141,7 @@ function seasonPick(S, a, x, opt, said) {
   }
   if (opt === 'help' || opt === 'help2') T.who = (x.help || [])[opt === 'help2' ? 1 : 0];
   if (opt === 'court') T.who = courtPicks(S, a);
-  if (opt === 'hunt') T.luck = Math.round((0.55 + rnd(S) * 0.9) * 100) / 100; // a fat season or a lean one: nobody knows beforehand
+  if (opt === 'hunt') T.luck = x.huntLuck ?? Math.round((0.55 + rnd(S) * 0.9) * 100) / 100; // a fat season or a lean one: nobody knows beforehand
   if (opt === 'learn') { const M = teacherFor(S, g, a); if (!M) return said('Поздно: учиться не у кого', false); T.who = M.id; T.job = M.master; T.xp0 = (a.xp && a.xp[M.master]) || 0; }
   if (opt === 'canvass') { const P = heroPower(S); T.sup0 = P && P.n || 0; }
   if (ROLE_SEASON[opt]) { const err = rolePick(S, a, g, x, opt, T); if (err) return said(err, false); } // m84
@@ -299,8 +299,8 @@ function seasonEnd(S, a, g, T) {
   } else if (T.k === 'help') {
     const o = S._a.get(T.who);
     if (T.favor && o && T.days >= 30) favorSeasonEnd(S, a, g, T, o, lines); // КМ10.1: a season's work for one who needed hands
-    else if (o && (o.trust[a.id] || 0) > 0.3) {
-      bond(S, o, a, 'debt', `${a.name} помогал${fem(a, '', 'а')} весь сезон`, 0.6);
+    else if (o && (!T.changed || T.days >= 30) && (o.trust[a.id] || 0) > 0.3) {
+      bond(S, o, a, 'debt', `${a.name} помогал${fem(a, '', 'а')} ${T.changed ? 'двору' : 'весь сезон'}`, 0.6);
       a.rep = Math.min(1, (a.rep || 0) + 0.05);
       lines.push(`семья ${nameCase(o, 'genitive')} вам обязана, о вас добрая молва`);
     } else if (o) lines.push(`семья ${nameCase(o, 'genitive')} стала вам ближе`);
