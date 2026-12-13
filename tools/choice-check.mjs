@@ -58,7 +58,8 @@ const heroOf = (S, f) => S.agents.filter(a => a.age >= 17 && a.age < 30 && a.gro
 {
   const S = SIM.newWorld(12919, {});
   for (let d = 0; d < 360 * 3; d++) SIM.step(S);
-  const g = S.groups.filter(x => x.home && !x.dead && x.members.length >= 6).sort((x, y) => y.members.length - x.members.length)[0];
+  // a village not just after a coup: there nobody follows a new man (m88: the biggest one on this seed had one)
+  const g = S.groups.filter(x => x.home && !x.dead && x.members.length >= 6 && !(x.coupCool > S.tick + 2)).sort((x, y) => y.members.length - x.members.length)[0];
   const h = g.members.map(id => S._a.get(id)).filter(a => a.id !== g.leader && a.age >= 18).sort((x, y) => x.id - y.id)[0];
   h.wealth = 60;
   SIM.setHero(S, h.id); order(S, 'decide', { on: true }); SIM.step(S);

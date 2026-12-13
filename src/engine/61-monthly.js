@@ -103,6 +103,7 @@ function monthly(S) {
   hamletsMonth(S);
   bondsMonth(S);
   householdsMonth(S);
+  disputesMonth(S); // КМ9.5: disputes over a field edge, trampled crops, a debt, the house queue
   sample(S);
   if (S.tick % 360 === 0) yearly(S);
 }

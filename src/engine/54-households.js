@@ -71,6 +71,10 @@ function householdsMonth(S) {
       if (h) { for (const m of ms) { m.house = h.id; m.lodger = false; } continue; }
       homeless.push([k, ms]);
     }
+    if (g.queueFirst) { // КМ9.5: the house queue as the judge ruled it; the ruling lasts two years
+      const i = homeless.findIndex(([k]) => k === g.queueFirst);
+      if (i < 0 || S.tick - (g.queueT || 0) > 720) { g.queueFirst = null; g.queueT = null; } else if (i > 0) homeless.unshift(homeless.splice(i, 1)[0]);
+    }
     for (const [k, ms] of homeless) {
       const H = S._a.get(k);
       let h = settled(ms) ? live.find(x => !owned.has(x.id) && !x.owner && x.forH === H.id) || live.find(x => !owned.has(x.id) && !x.owner) : null;
