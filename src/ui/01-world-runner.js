@@ -53,7 +53,7 @@ function stepPlayback(world, days, watch, committed, deadline = Infinity) {
 }
 
 function backgroundWorlds(read, display) {
-  let worker, pending, localPrepared = null, revision = 0, nextReqId = 1;
+  let worker, pending, localPrepared = null, revision = 0, forecastGen = 0, nextReqId = 1;
   let forecastWaiters = [];
   const cmdPending = new Map();
 
@@ -69,6 +69,7 @@ function backgroundWorlds(read, display) {
   function reset() {
     pending?.finish(false);
     pending = null;
+    forecastGen++;
     flushForecast(null);
     localPrepared = null;
     clearCmds();
@@ -80,6 +81,7 @@ function backgroundWorlds(read, display) {
     worker = null;
     pending?.finish(false);
     pending = null;
+    forecastGen++;
     flushForecast(null);
     localPrepared = null;
     clearCmds();
@@ -90,6 +92,12 @@ function backgroundWorlds(read, display) {
     if (dayIntents && dayIntents.length) w.dayIntents = dayIntents;
     else delete w.dayIntents;
     if (intentResults) w.intentResults = intentResults;
+  }
+  function mirrorDayWork(dayWork) {
+    const w = read()[0];
+    if (!w) return;
+    if (dayWork != null && (!Array.isArray(dayWork) || dayWork.length)) w.dayWork = dayWork;
+    else delete w.dayWork;
   }
 
   if (typeof Worker !== 'undefined') {
@@ -126,6 +134,24 @@ function backgroundWorlds(read, display) {
             postMessage({ revision: data.revision, reqId: data.reqId, hero });
             return;
           }
+          if (data.cmd === 'orderDayWork') {
+            if (typeof SIM.orderDayWork !== 'function') {
+              postMessage({ revision: data.revision, reqId: data.reqId,
+                result: { ok: false, why: 'Действия в течение дня пока не подключены в движке.' },
+                dayWork: w0.dayWork ?? null });
+              return;
+            }
+            const cmd = data.command && typeof data.command === 'object' ? { ...data.command } : {};
+            if (!Number.isFinite(cmd.day)) cmd.day = w0.tick;
+            if (Number.isFinite(data.minute)) cmd.minute = Math.floor(data.minute);
+            const prevMin = w0.minute;
+            if (Number.isFinite(cmd.minute)) w0.minute = cmd.minute;
+            const result = SIM.orderDayWork(w0, cmd);
+            w0.minute = prevMin;
+            if (result && result.ok) prepared = null;
+            postMessage({ revision: data.revision, reqId: data.reqId, result, dayWork: w0.dayWork ?? null });
+            return;
+          }
           if (data.cmd === 'snapshot') {
             const prevMin = w0.minute;
             if (Number.isFinite(data.minute)) w0.minute = data.minute;
@@ -143,7 +169,7 @@ function backgroundWorlds(read, display) {
           const events = timedDuringDay(end.events, worlds[0].tick);
           const flashes = timedDuringDay(end.flashes, worlds[0].tick);
           const kidKeys = typeof SIM.kidPlanKeys === 'function' ? SIM.kidPlanKeys(end) : [];
-          postMessage({ revision: data.revision, plans, kidKeys, events, flashes });
+          postMessage({ revision: data.revision, forecastGen: data.forecastGen, plans, kidKeys, events, flashes });
           return;
         }
         let days = data.days;
@@ -178,6 +204,10 @@ function backgroundWorlds(read, display) {
           if (slot.kind === 'intent') {
             mirrorIntents(data.dayIntents, data.intentResults);
             slot.resolve(data.view);
+          } else if (slot.kind === 'dayWork') {
+            mirrorDayWork(data.dayWork);
+            if (data.result && data.result.ok) localPrepared = null;
+            slot.resolve(data.result);
           } else if (slot.kind === 'hero') {
             const w0 = read()[0];
             if (w0 && typeof SIM.setHero === 'function') SIM.setHero(w0, slot.heroId, slot.inherit);
@@ -188,6 +218,7 @@ function backgroundWorlds(read, display) {
           return;
         }
         if (data.plans) {
+          if (data.forecastGen != null && data.forecastGen !== forecastGen) return;
           flushForecast({ plans: data.plans, kidKeys: data.kidKeys || [], events: data.events, flashes: data.flashes });
           return;
         }
@@ -261,6 +292,30 @@ function backgroundWorlds(read, display) {
       w0.minute = prevMin;
       return Promise.resolve(snap);
     },
+    orderDayWork(command, minute) {
+      const cmd = command && typeof command === 'object' ? { ...command } : {};
+      if (Number.isFinite(minute)) cmd.minute = Math.floor(minute);
+      forecastGen++;
+      flushForecast(null);
+      if (worker) {
+        return new Promise(resolve => {
+          const reqId = nextReqId++;
+          cmdPending.set(reqId, { kind: 'dayWork', resolve });
+          worker.postMessage({ revision, cmd: 'orderDayWork', command: cmd, minute: cmd.minute, reqId });
+        });
+      }
+      const w0 = read()[0];
+      if (!w0 || typeof SIM.orderDayWork !== 'function') {
+        return Promise.resolve({ ok: false, why: 'Действия в течение дня пока не подключены в движке.' });
+      }
+      if (!Number.isFinite(cmd.day)) cmd.day = w0.tick;
+      const prevMin = w0.minute;
+      if (Number.isFinite(cmd.minute)) w0.minute = cmd.minute;
+      const result = SIM.orderDayWork(w0, cmd);
+      w0.minute = prevMin;
+      if (result && result.ok) localPrepared = null;
+      return Promise.resolve(result);
+    },
     viewIntent(id) {
       const w0 = read()[0];
       return w0 ? SIM.dayIntentView(w0, id) : null;
@@ -269,7 +324,7 @@ function backgroundWorlds(read, display) {
       if (worker) {
         forecastWaiters.push(finish);
         if (forecastWaiters.length === 1) {
-          worker.postMessage({ revision, forecast: true, params: read().map(world => world.params) });
+          worker.postMessage({ revision, forecast: true, forecastGen, params: read().map(world => world.params) });
         }
       } else {
         const world = read()[0], { end, plans } = SIM.prepareDay(world);

@@ -1117,8 +1117,14 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   V3.ren.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; V3.dragging = true; });
   window.addEventListener('pointerup', () => { V3.dragging = false; });
   window.addEventListener('pointercancel', () => { V3.dragging = false; });
-  V3.ren.domElement.addEventListener('pointermove', e => { if (typeof handle3DWayHover === 'function') handle3DWayHover(e); });
-  V3.ren.domElement.addEventListener('pointerleave', () => { if (typeof scheduleHideWayTip === 'function') scheduleHideWayTip(); });
+  V3.ren.domElement.addEventListener('pointermove', e => {
+    if (typeof handle3DWayHover === 'function') handle3DWayHover(e);
+    if (typeof DAY_SCENE !== 'undefined') DAY_SCENE.onHover3D(e);
+  });
+  V3.ren.domElement.addEventListener('pointerleave', () => {
+    if (typeof scheduleHideWayTip === 'function') scheduleHideWayTip();
+    if (typeof DAY_SCENE !== 'undefined') DAY_SCENE.onLeave();
+  });
   V3.ren.domElement.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     const r = V3.ren.domElement.getBoundingClientRect();
@@ -2915,6 +2921,7 @@ function render3D(now) {
       V3.cam.lookAt(V3.ctl.target);
     }
   }
+  if (typeof DAY_SCENE !== 'undefined') DAY_SCENE.render3D(W0, now);
   if (typeof renderPainterlyFrame3D === 'function') {
     renderPainterlyFrame3D(dayWatch ? dailyNight : 0, SIM.seasonOf(W0.tick, W0.climate) === 0, V3.atmoMood);
   } else {

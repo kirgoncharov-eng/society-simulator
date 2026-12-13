@@ -237,6 +237,7 @@ function clickWorld(x, y, tol, person) {
   if (typeof hideWayTip === 'function') hideWayTip(true);
   if (!person) { SAY.id = null; if (SAY.el) SAY.el.hidden = true; }
   if (person) {
+    if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onPersonClick && DAY_SCENE.onPersonClick(person)) return true;
     if (typeof selHouse !== 'undefined') selHouse = null;
     selThing = null; sel = person.id; followVillage = directed = null;
     speak(person.id); card();
