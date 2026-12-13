@@ -1419,7 +1419,131 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
   }
   body.campaign:not(.full-ui).drawer-closed .drawer-shell{display:none}
   body.campaign:not(.full-ui) .drawer-top{display:flex;padding:7px 10px}
+  body.campaign:not(.full-ui) .cardbox{
+    position:fixed;inset:54px 8px 106px 8px;width:auto;max-height:none;margin:0;z-index:35;
+    background:linear-gradient(180deg,#f8f2e2,#f0e5cb);
+    border:1.5px solid rgba(154,114,54,.68);border-radius:12px;
+    box-shadow:0 16px 40px rgba(28,20,8,.34);overflow-y:auto;
+  }
 }
+
+/* ---------- И4.2 (Шаг 2): Style V Character & Building Inspector Cards (concept-v2/03 & 04) ---------- */
+body.campaign:not(.full-ui) .cardbox:has(.empty){display:none}
+.ci-wrap{display:flex;flex-direction:column;gap:10px;color:#2c241b;font:400 13px/1.42 Inter,system-ui,sans-serif}
+.ci-head{display:flex;align-items:center;gap:12px;padding-right:24px}
+.ci-port{
+  width:70px;height:70px;border-radius:12px;overflow:hidden;flex-shrink:0;
+  border:2px solid #b68332;background:#ede1c4;
+  box-shadow:0 4px 12px rgba(34,24,10,.18),inset 0 0 0 2px #faf4e6;
+}
+.ci-meta{min-width:0;display:flex;flex-direction:column;gap:3px}
+.ci-name{margin:0;font:700 21px/1.12 "Source Serif 4",Georgia,serif;color:#241a10}
+.ci-sub{margin:0;font-size:12px;color:#6a5a46}
+.ci-rel,.ci-badge{
+  display:inline-flex;align-items:center;width:fit-content;
+  padding:2px 9px;border-radius:5px;font:600 11.5px/1.3 Inter,system-ui,sans-serif;
+  border:1px solid transparent;
+}
+.ci-rel{margin-top:2px}
+.tone-gold{background:rgba(218,170,76,.24);border-color:rgba(164,118,40,.52);color:#6e470c}
+.tone-good{background:rgba(82,138,88,.18);border-color:rgba(68,122,74,.45);color:#295730}
+.tone-bad{background:rgba(182,66,54,.17);border-color:rgba(166,55,46,.45);color:#8a231b}
+.tone-warn{background:rgba(210,148,54,.20);border-color:rgba(178,118,36,.48);color:#7c4d0e}
+.tone-neutral{background:rgba(138,104,56,.11);border-color:rgba(154,114,54,.34);color:#5c4b37}
+
+/* 4 Parchment Tabs */
+.ci-tabs{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:2px;
+  border-bottom:1.5px solid rgba(154,114,54,.36);padding-bottom:0;margin:2px 0;
+}
+.ci-tab{
+  min-height:30px;padding:4px 4px 6px;border:0;border-bottom:2.5px solid transparent;border-radius:6px 6px 0 0;
+  background:transparent!important;color:#6a5a46!important;font:600 12px Inter,system-ui,sans-serif;cursor:pointer;
+  transition:color .12s,border-color .12s,background .12s;
+}
+.ci-tab:hover{color:#241a10!important;background:rgba(164,122,58,.08)!important}
+.ci-tab.on{
+  color:#241a10!important;border-bottom-color:#a87628!important;
+  background:rgba(218,170,76,.14)!important;
+}
+
+/* Verbal trait pills */
+.ci-tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:2px}
+.ci-tag{
+  padding:3px 10px;border-radius:999px;font:600 11.5px Inter,system-ui,sans-serif;
+  background:#efe4ca;border:1px solid rgba(154,114,54,.44);color:#3c2d1b;
+}
+
+/* Sections, Facts & Actions */
+.ci-body{display:flex;flex-direction:column;gap:10px}
+.ci-sec{display:flex;flex-direction:column;gap:6px}
+.ci-kicker{
+  margin:0;font:700 10.5px/1.2 Inter,system-ui,sans-serif;
+  text-transform:uppercase;letter-spacing:.08em;color:#7a6345;
+  display:flex;align-items:center;gap:8px;
+}
+.ci-kicker::after{content:"";flex:1;height:1px;background:rgba(154,114,54,.28)}
+.ci-facts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ci-facts li{display:flex;align-items:flex-start;gap:8px;font-size:12.5px;line-height:1.38;color:#2c241b}
+.ci-fico{width:15px;height:15px;margin-top:2px;flex-shrink:0;color:#8c6122}
+.ci-fico svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+.ci-facts li.is-need{background:rgba(218,170,76,.16);padding:6px 8px;border-radius:8px;border:1px solid rgba(164,118,40,.36)}
+.ci-facts li.is-need .ci-fico{color:#9a6618}
+.ci-facts li.is-rumor{font-style:italic;color:#6c5a44}
+.ci-facts li.is-warn{color:#8c2820;font-weight:500}
+.ci-facts li.is-warn .ci-fico{color:#a6372e}
+
+.ci-acts{display:flex;flex-direction:column;gap:6px}
+.ci-act{
+  display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;
+  width:100%;padding:8px 12px;border-radius:8px;cursor:pointer;min-height:42px;
+  background:linear-gradient(180deg,#fbf6ea,#f1e5ca)!important;
+  border:1.2px solid rgba(154,114,54,.55)!important;color:#2c2217!important;
+  box-shadow:0 2px 6px rgba(34,24,10,.08),inset 0 1px 0 rgba(255,252,244,.8);
+}
+.ci-act:hover:not(:disabled){border-color:#966820!important;background:linear-gradient(180deg,#fffdf6,#f6ebd2)!important}
+.ci-act b{display:inline-flex;align-items:center;gap:5px;font:600 13.5px/1.2 "Source Serif 4",Georgia,serif}
+.ci-act b svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+.ci-act small{font:400 11.5px/1.3 Inter,system-ui,sans-serif;color:#6a5a46}
+.ci-act.primary{
+  background:linear-gradient(180deg,#efd187,#d7aa52)!important;
+  border-color:#8f621c!important;color:#241809!important;
+  box-shadow:0 4px 12px rgba(124,84,22,.22),inset 0 1px 0 rgba(255,248,224,.75);
+}
+.ci-act.primary:hover:not(:disabled){background:linear-gradient(180deg,#f5dc9b,#e0b45d)!important}
+.ci-act.primary small{color:#4d3512}
+.ci-act.locked{opacity:.72;cursor:not-allowed;background:#ebe2cd!important;border-color:rgba(138,104,56,.34)!important}
+.ci-acts-raw .fbtn{margin-top:0;flex-direction:column}
+.ci-acts-raw .fbtn button{
+  width:100%;min-height:38px;border-radius:8px;font:600 13.5px "Source Serif 4",Georgia,serif;
+  background:linear-gradient(180deg,#efd187,#d7aa52)!important;border-color:#8f621c!important;color:#241809!important;
+}
+
+.ci-foot-acts{
+  display:flex;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px solid rgba(154,114,54,.25);
+}
+.ci-foot-acts button{flex:1;min-height:30px;padding:0 8px;font-size:12px;border-radius:7px}
+
+.ci-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ci-list li{padding:5px 7px;border-radius:7px;background:rgba(138,104,56,.07);border:1px solid rgba(154,114,54,.2);font-size:12.5px}
+.ci-list li small{color:#6a5a46}
+.ci-bio{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.ci-bio li{display:grid;grid-template-columns:3.2em 1fr;gap:6px;font-size:12.5px;padding-bottom:4px;border-bottom:1px dashed rgba(154,114,54,.22)}
+.ci-bio time{color:#8a5b16;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* Building / Place Inspector Vignette & Bullets (04-building-inspector.jpg) */
+.ci-vig{width:100%;margin:-2px 0 2px}
+.ci-vig svg{display:block;width:100%;height:auto;border-radius:10px}
+.ci-phead{text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}
+.ci-psub{margin:0;font-size:12px;color:#6a5a46;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+.ci-bullets{margin:2px 0 0;padding-left:16px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;line-height:1.4}
+.ci-bullets li::marker{color:#a87628}
+.ci-warn{
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;
+  background:rgba(210,148,54,.17);border:1px solid rgba(178,118,36,.48);
+  color:#7a4508;font:600 12px/1.35 Inter,system-ui,sans-serif;
+}
+.ci-warn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0}
 </style>
 </head>
 <body>
