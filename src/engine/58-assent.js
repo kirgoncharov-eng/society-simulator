@@ -126,6 +126,8 @@ function chiefRights(S, g, you) {
   if (g.gov === 'assembly') out.lines.push('большую стройку, набег, откуп и союз утверждает вече: решает большинство взрослых', 'отказ вече — на полгода или год: о том же снова не спрашивают', 'долю вождя вече держит малой');
   else out.lines.push(you ? 'вы решаете сами: стройку, набег, откуп и союз' : `${L ? L.name : 'вождь'} решает сам: стройку, набег, откуп и союз`, `кто решительно против, копит обиду на ${you ? 'вас' : 'вождя'} — из обиженных собираются перевороты`);
   for (const k in V) if (V[k].until > S.tick) out.veto.push({ key: k, until: V[k].until, why: V[k].why });
+  out.customs = courtCustoms(S, g); // КМ9.5
+  if (g.gov === 'assembly') out.lines.push('споры о меже, потраве, долге и очереди судит вече'); else out.lines.push(`споры о меже, потраве, долге и очереди судит ${you ? 'глава — вы' : 'вождь'}; обычай решает за судью, но и судью он не щадит`);
   return out;
 }
 // both villages agree to an alliance (a hero chief's own word goes through roleEnd)

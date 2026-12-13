@@ -107,11 +107,16 @@ if (d1.state === 'open' && !d1.breach) {
   if (d2.breach.suitEv) console.log(`  ${ev(S, d2.breach.suitEv).text} — ${ev(S, d2.breach.suitEv).why}`);
 }
 
-// the pledge: the hero pledges a field of his own (given to him for the check) and buys it back after the harvest
-{
+// the pledge: the hero pledges a field of his own (given to him for the check) and buys it back after the harvest. A hero
+// who dies before the harvest cannot buy it back: then another grown man or woman of the village plays the scene
+// (m88: on this seed the first hero dies in that month)
+let pledgeDone = false;
+const pledgers = [H.id, ...g.members.filter(id => { const m = S._a.get(id); return m && m !== H && m !== O && m.id !== g.leader && m.age >= 20 && m.age < 45; }).sort((p, q) => p - q)];
+for (let late = 0; late < Math.min(4, pledgers.length) && !pledgeDone; late++) {
   const P = SIM.restore(before);
   while (P.tick % 360 !== 300) SIM.step(P); // a month before the harvest ends
-  const Hp = P._a.get(H.id), Op = P._a.get(O.id), gp = P._g.get(g.id);
+  const Hp = P._a.get(pledgers[late]), Op = P._a.get(O.id), gp = P._g.get(g.id);
+  if (!Hp || !Op || !gp || Hp.group !== gp.id) continue;
   const fp = gp.fields.find(x => x.owner === Op.id && !x.pledge && !x.share) || gp.fields.find(x => x.owner && x.owner !== Hp.id && !x.pledge && !x.share);
   assert.ok(Hp.group === gp.id && fp, 'the hero is still in his village and there is a field to give him');
   fp.owner = Hp.id;
@@ -130,7 +135,10 @@ if (d1.state === 'open' && !d1.breach) {
   Hp.wealth += 30; // he has the grain to buy it back
   for (let i = 0; i < 400 && SIM.dealView(P, rp.id).state === 'open' && !SIM.dealView(P, rp.id).breach; i++) SIM.step(P);
   const dq = SIM.dealView(P, rp.id);
+  if (!P._a.has(Hp.id) || Hp.group !== gp.id) { console.log(`  ${Hp.name}: ${P._a.has(Hp.id) ? 'не в деревне' : 'нет в живых'} к выкупу; сценку играет другой`); continue; }
+  pledgeDone = true;
   if (dq.state === 'kept') { assert.equal(fp.owner, Hp.id, 'bought back, the field is his again'); console.log(`  ${ev(P, dq.endEv).text} — ${ev(P, dq.endEv).why}`); }
   else { assert.ok(dq.breach, 'pledge: ' + JSON.stringify([dq.state, dq.breach, P.tick, dq.until, Hp.wealth, fp.owner, lender.id, Hp.id, gp.fields.find(x => x.c === fp.c), Hp.group, gp.id, P._a.has(lender.id)])); assert.ok(dq.breach && dq.breach.how === 'keep' && dq.breach.resp === 'sue', 'the lender kept the field and the hero went to the judge, as he said'); console.log(`  ${ev(P, dq.breach.ev).text}; ${ev(P, dq.breach.suitEv).text}`); }
 }
+assert.ok(pledgeDone, 'no hero lived to buy back the pledge');
 console.log('ryad: ok');
