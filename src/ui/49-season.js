@@ -45,9 +45,9 @@ function seasonPaneHtml(a) {
   if (!line && !past.length) return '';
   const lows = [3, 6, 10].map(m => `<button type="button" data-habit-low="${m}"${h && h.low === m ? ' class="on" disabled' : ''}>${m} мер</button>`).join('');
   const tills = h && h.k === 'hunt' ? `<span class="note">Копить до:</span>${[20, 50].map(m => `<button type="button" data-habit-till="${m}"${h.till === m ? ' class="on" disabled' : ''}>${m} мер</button>`).join('')}${h.till ? '<button type="button" data-habit-till="0">не копить</button>' : ''}` : '';
-  return `<div class="rel hero-season"><b>Дело на сезон</b> <small class="note">${h ? 'вы держитесь этого дела' : 'выбираете в начале сезона'}</small>
-    ${line ? `<p>${esc(line)}</p>` : '<p class="note">Новый сезон: выберите, чем займётесь.</p>'}
-    ${h ? `<p class="note">${esc(habitWords(h))}</p><div class="fbtn habit-acts"><span class="note">Звать, если запас меньше:</span>${lows}${tills}<button type="button" data-habit-off>Бросить привычку</button></div>`
+  return `<div class="rel hero-season"><b>Дело на сезон</b> <small class="note">${h ? 'вы держитесь этого дела' : 'до конца сезона'}</small>
+    ${line ? `<p>${esc(line)}</p><button type="button" data-change-work>${pendingWork() ? "Решение на завтра" : "Сменить дело"}</button>` : '<p class="note">Новый сезон: выберите, чем займётесь.</p>'}
+    ${h ? `<p class="note">${esc(habitWords(h))}</p><div class="fbtn habit-acts"><span class="note">Звать, если запас меньше:</span>${lows}${tills}<button type="button" data-habit-off>Не повторять в следующем сезоне</button></div>`
       : '<p class="note">Чтобы не отвечать каждый сезон, отметьте в вопросе о сезоне «Держаться этого дела».</p>'}
     ${past.length ? `<ul class="hs-past">${past.map(r => `<li><b>${esc(SEASON_NAME[r.s])}${r.habit ? ' (по привычке)' : ''}:</b> ${esc(r.lines.join('; '))}.</li>`).join('')}</ul>` : ''}</div>`;
 }
@@ -55,7 +55,53 @@ document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-habit-low],[data-habit-till],[data-habit-off]');
   if (!t || !S || !heroOn()) return;
   const a = heroA(), d = t.dataset;
-  if (d.habitOff !== undefined) heroOrder('habit', { by: a.id, off: true }, 'бросить привычку');
+  if (d.habitOff !== undefined) heroOrder('habit', { by: a.id, off: true }, 'не повторять дело в следующем сезоне');
   else if (d.habitLow) heroOrder('habit', { by: a.id, low: +d.habitLow }, `звать, если запас меньше ${d.habitLow} мер`);
   else heroOrder('habit', { by: a.id, till: +d.habitTill }, +d.habitTill ? `копить до ${d.habitTill} мер` : 'не копить');
+});
+
+// КМ8.1. A voluntary change uses the same dawn queue as every other decision.
+function pendingWork() {
+  return S.dayIntents?.find(d => d.kind === 'work' && d.status === 'draft' && d.args.by === S.hero.id);
+}
+function workCard() {
+  const a = heroA(), w = seasonParts(a), box = $('focus');
+  if (!a || !w || !box.hidden) return;
+  if (CHOICE.ff) { CHOICE.ff = false; speedTo('years'); }
+  playing = false; clockCredit = 0;
+  if (mainRunner.busy) mainRunner.reset();
+  syncPlay();
+  const v = SIM.heroWork(S), draft = pendingWork();
+  const job = a.war ? 'в походе' : a.car ? 'в пути' : JOB[a.job] || 'без дела';
+  const next = draft && (S.heroOrders || []).find(([id]) => id === draft.id);
+  const desc = draft ? 'На рассвете — ' + (next?.[1] || 'смена дела') : v.why ||
+    [v.cost, 'Новое дело начнётся на рассвете. В следующем сезоне вы снова выберете занятие.'].filter(Boolean).join(' ');
+  box.classList.remove('dock-side');
+  box.style.setProperty('--c', C.slate);
+  box.innerHTML = `<em>Сегодня · ${esc(a.name)} ${esc(job)}</em><strong>${esc(w.label)}</strong>
+    <p>${esc(w.tail)}${w.last ? ' · ' + esc(w.last) : ''}</p>
+    <p class="who">${esc(desc)}</p>
+    <div class="hero-picks choice-opts">${draft ? '<button type="button" class="hero-pick" data-undo-work>Отменить смену дела</button>' :
+      v.opts.map(p => `<button type="button" class="hero-pick" data-work-pick="${p.opt}"><b>${esc(p.label)}</b><span>${esc(p.detail)}</span></button>`).join('')}</div>
+    <div class="acts"><button type="button" id="go">${draft ? 'Закрыть' : 'Оставить как есть'}</button></div>`;
+  box.hidden = false;
+  $('go').onclick = () => { box.hidden = true; };
+  const undo = box.querySelector('[data-undo-work]');
+  if (undo) undo.onclick = async () => { await heroCancel(draft.id); box.hidden = true; ui(true); };
+  for (const b of box.querySelectorAll('[data-work-pick]')) b.onclick = async () => {
+    const p = v.opts.find(p => p.opt === b.dataset.workPick);
+    for (const btn of box.querySelectorAll('button')) btn.disabled = true;
+    const ok = await heroOrder('work', { by: a.id, since: v.since, opt: p.opt, who: p.who }, p.label);
+    if (!ok) {
+      box.querySelector('.who').textContent = 'Не удалось записать решение. Попробуйте ещё раз.';
+      for (const btn of box.querySelectorAll('button')) btn.disabled = false;
+      return;
+    }
+    box.hidden = true;
+    if (stopForChoice()) return;
+    lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true);
+  };
+}
+document.addEventListener('click', ev => {
+  if (ev.target.closest?.('[data-change-work]') && heroOn()) workCard();
 });

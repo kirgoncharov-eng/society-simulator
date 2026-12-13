@@ -439,7 +439,7 @@ const CAMP_HUD = (() => {
       a.id, Math.round((a.wealth || 0) * 10), Math.floor(a.age), a.role, a.job, a.house, a.lodger, a.shel,
       g ? `${g.id}:${g.name}:${g.members.length}:${!!g.home}` : '0',
       asks.map(x => x.id).join(','), trouble, embersCnt, openOrds, drafts,
-      work.text, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
+      work.text, work.tip, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
       drawerClosed, activeTab, menuOpen
     ].join('|');
 
@@ -559,7 +559,9 @@ const CAMP_HUD = (() => {
               </span>
             </div>
             <div class="chc-foot">
-              <button type="button" class="chc-now" data-camp="tab:hero" title="${esc(work.tip)}"><em>Сейчас:</em> ${esc(work.text)}</button>
+              ${S.hero.task && S.hero.decide
+                ? `<button type="button" class="chc-now" data-change-work title="${esc(work.tip)}"><em>${pendingWork() ? 'Решение на завтра' : 'Сменить дело'}</em> · ${esc(work.text)}</button>`
+                : `<button type="button" class="chc-now" data-camp="tab:hero" title="${esc(work.tip)}">${esc(work.text)}</button>` }
               <div class="chc-btns">
                 <button type="button" class="chc-ico${openHero ? ' on' : ''}" data-camp="tab:hero" title="Мой герой: дела, семья, приказы и права">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg>
