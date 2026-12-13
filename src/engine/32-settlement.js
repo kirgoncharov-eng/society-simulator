@@ -127,6 +127,7 @@ function fieldSpot(S, g) {
 }
 function finishSite(S, g) {
   const st = g.site; g.site = null;
+  if (st.kind === 'house' || st.kind === 'repair' || YARD_WORKS.has(st.kind)) S._walkingBuildings = null;
   if (st.started !== undefined) durNote(S, 'build_' + st.kind, S.tick - st.started);
   if (st.kind === 'upkeep') { finishUpkeep(S, g, st); return; }
   if (YARD_WORKS.has(st.kind)) { yardFinish(S, g, st); return; }

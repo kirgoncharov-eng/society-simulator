@@ -49,6 +49,32 @@ assert.deepEqual(position, crossing.destination);
 SIM.routinePosition(crossing, crossing.finish, position);
 assert.deepEqual(position, crossing.origin);
 
+// The shortest chord from the doorstep to the fields would cut through a workshop.
+{
+  const town = copy(winter), g = town._g.get(village.id), home = g.houses[0];
+  home.entrance = { x: 416, y: 410 };
+  g.workshop = { x: 421, y: 410, footprint: { width: 6, depth: 8 } };
+  const goal = { x: 430, y: 410 };
+  const path = SIM.walkPoints(town, home, goal);
+  assert.deepEqual(path[0], home.entrance);
+  assert.deepEqual(path.at(-1), goal);
+  let length = 0;
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1], b = path[i];
+    const segment = Math.hypot(b.x - a.x, b.y - a.y);
+    length += segment;
+    const samples = Math.ceil(segment * 5);
+    for (let j = 0; j <= samples; j++) {
+      const x = a.x + (b.x - a.x) * j / samples, y = a.y + (b.y - a.y) * j / samples;
+      assert.ok(Math.abs(x - 421) >= 3 || Math.abs(y - 410) >= 4, 'The walk went through the workshop');
+    }
+  }
+  assert.ok(length > 14, 'The detour must contribute to the walk distance');
+  const plan = SIM.prepareDay(town).plans.get(far.id);
+  assert.deepEqual(plan.origin, home.entrance);
+  assert.deepEqual(SIM.prepareDay(copy(town)).plans.get(far.id), plan);
+}
+
 // A stale farm assignment must not send people to unworked fields in winter.
 const dormant = copy(winter);
 dormant.tick = 4;

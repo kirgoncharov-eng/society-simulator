@@ -84,9 +84,17 @@ for (let i = 0; i < ISL; i++) {
   const seed = 5000 + 7919 * i, { S, a } = chief(seed), seen = new Set();
   const x = live(S, seen, S.tick + 360 * 4, 'hands');
   if (!x) { out.lines.push(`  ${seed} ${a.name}: вопроса о руках не было`); continue; }
-  out.asked++;
   assert.ok(x.opts.length >= 2 && x.opts.every(o => /дней|месяц|года|ждёт|весной/.test(o[2])), `${seed}: the price of hands is not in words`);
   const snap = SIM.serialize(S), res = [];
+  const preview = SIM.restore(snap);
+  const ordinary = act(preview, 'answer', { ask: x.id, opt: 'a' });
+  if (!ordinary.ok) {
+    assert.equal(ordinary.said, 'Поздно: стройку уже кончили или бросили');
+    assert.equal(siteOf(preview._g.get(x.g2), x), null);
+    out.lines.push(`  ${seed} ${a.name}: к ответу стройка уже закрылась`);
+    continue;
+  }
+  out.asked++;
   out.lines.push(`  ${seed} ${a.name}: «${x.title}» в ${Math.floor(S.tick / 360)}-м году, день ${S.tick % 360}`);
   for (const [opt, label, then] of x.opts) {
     const R = SIM.restore(snap), sn = new Set(seen); sn.add(x.id);

@@ -119,7 +119,20 @@ function corridorChords(S) {
   return cache.costs;
 }
 
-function walkPoints(S, start, end) {
+function walkPoints(S, start, end, buildings = walkingBuildings(S)) {
+  if (!buildings.size) return terrainWalk(S, start, end);
+  start = walkPoint(S, buildings, start); end = walkPoint(S, buildings, end);
+  if (!start || !end) return null;
+  const from = townAtPoint(S, start), to = townAtPoint(S, end);
+  if (from || to) {
+    const street = townWalk(S, start, end, from, to);
+    const route = street && walkPastBuildings(S, buildings, street);
+    if (route) return route;
+  }
+  const points = walkGrid(S, start, end);
+  return points && walkPastBuildings(S, buildings, points);
+}
+function terrainWalk(S, start, end) {
   const from = townAtPoint(S, start), to = townAtPoint(S, end);
   if (from || to) { const r = townWalk(S, start, end, from, to); if (r) return r; } // Ж4: by the streets of the village
   return walkGrid(S, start, end);
@@ -227,7 +240,7 @@ function dryApproaches(S, wall = null) {
   const dry = c => !!land.ter[c] && land.ter[c] !== 's' && (land.ter[c] !== 'w' || !!land.bridge[c]);
   return (start, end) => {
     if (!dry(cellAt(start.x, start.y)) || !dry(cellAt(end.x, end.y))) return false;
-    const points = walkPoints(land, start, end);
+    const points = terrainWalk(land, start, end);
     return !!points && points.slice(1).every((point, i) => visitLine(points[i], point, CS, N, dry));
   };
 }
@@ -237,7 +250,7 @@ const siteApproaches = new WeakMap();
 // does the ordinary walk from a to b wade a river (a ford or the ice): a field there costs a crossing every working day
 function fordOnWay(S, a, b) {
   if (!S.river) return false;
-  const points = walkPoints(S, a, b); if (!points) return false;
+  const points = terrainWalk(S, a, b); if (!points) return false;
   let wet = false;
   for (let i = 1; i < points.length && !wet; i++) visitLine(points[i - 1], points[i], CS, N, (c, at, end, corner) => {
     if (!corner && S.ter[c] === 'w' && !S.bridge[c]) wet = true;
