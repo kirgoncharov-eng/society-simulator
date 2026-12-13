@@ -883,6 +883,543 @@ body.exp .solo,body.atl .solo{display:none !important}
   .top h1,.ver,.top-pop-pill{display:none}
   .hud.tick{display:none}
 }
+
+/* ---------- И4 (Шаг 1): Титульный экран и пергаментный HUD кампании (Стиль В) ---------- */
+/* Hide laboratory chrome during title screen & hero setup */
+body.title-screen header.top,
+body.title-screen .panes,
+body.title-screen .lens-wrap,
+body.title-screen .cam-dock,
+body.title-screen .time-dock,
+body.title-screen #indBar,
+body.title-screen #indPop,
+body.title-screen #heroGoal,
+body.title-screen #ticker,
+body.title-screen #cardbox,
+body.title-screen #focus,
+body.title-screen #campHud,
+body.title-screen .v3lab,
+body.camp-setup header.top,
+body.camp-setup .panes,
+body.camp-setup .lens-wrap,
+body.camp-setup .cam-dock,
+body.camp-setup .time-dock,
+body.camp-setup #indBar,
+body.camp-setup #indPop,
+body.camp-setup #heroGoal,
+body.camp-setup #ticker,
+body.camp-setup #cardbox{display:none!important}
+
+/* Title screen full-bleed overlay over live 3D island */
+.title-screen-ui{
+  position:fixed;inset:0;z-index:42;pointer-events:none;
+  display:flex;align-items:center;
+  background:linear-gradient(96deg,rgba(244,236,218,.97) 0%,rgba(244,236,218,.92) 26%,rgba(244,236,218,.58) 44%,rgba(244,236,218,.12) 60%,rgba(244,236,218,0) 74%);
+  color:#2c241b;
+}
+.title-screen-ui[hidden]{display:none}
+.ts-col{
+  pointer-events:auto;
+  width:min(420px,90vw);
+  margin-left:clamp(28px,6.5vw,92px);
+  display:flex;flex-direction:column;gap:14px;
+}
+.ts-brand{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:6px}
+.ts-logo{
+  margin:0;
+  font:700 clamp(44px,5vw,64px)/1.0 "Source Serif 4",Georgia,serif;
+  letter-spacing:.07em;text-transform:uppercase;
+  color:#4c3416;
+  text-shadow:0 1px 0 rgba(255,250,238,.9),0 3px 14px rgba(138,94,30,.22);
+}
+.ts-orn{width:230px;height:22px;color:#a87930;margin:4px 0 8px}
+.ts-sub{
+  display:inline-block;
+  padding:5px 18px;
+  font:500 13.5px/1.3 "Source Serif 4",Georgia,serif;
+  color:#4a3925;
+  background:linear-gradient(180deg,#f9f3e4,#efe3c7);
+  border:1px solid rgba(154,114,54,.52);
+  border-radius:4px;
+  box-shadow:0 2px 10px rgba(44,32,16,.10),inset 0 0 0 1px rgba(255,252,244,.7);
+}
+.ts-nav{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.ts-btn{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  width:100%;min-height:52px;padding:10px 18px;
+  border-radius:8px;cursor:pointer;
+  font:600 18px/1.2 "Source Serif 4",Georgia,serif;
+  color:#2c2217;
+  background:linear-gradient(180deg,#faf4e6,#efe3c8);
+  border:1px solid rgba(150,114,58,.62);
+  box-shadow:0 4px 14px rgba(44,32,16,.12),inset 0 0 0 2px rgba(255,251,242,.72),inset 0 0 0 3px rgba(164,126,64,.22);
+  transition:transform .12s ease,box-shadow .15s ease,border-color .15s ease,background .15s ease;
+}
+.ts-btn:hover{
+  transform:translateY(-1px);
+  border-color:#9e6f24;
+  background:linear-gradient(180deg,#fdf9ef,#f3e8ce);
+  box-shadow:0 6px 18px rgba(44,32,16,.16),inset 0 0 0 2px rgba(255,252,245,.82),inset 0 0 0 3px rgba(178,132,56,.34);
+}
+.ts-btn small{font:400 12px/1.3 Inter,system-ui,sans-serif;color:#6c5a44}
+.ts-btn.ts-primary{
+  background:linear-gradient(180deg,#efd187,#d7ab54);
+  border-color:#966820;
+  color:#25190a;
+  box-shadow:0 6px 20px rgba(124,84,22,.28),inset 0 1px 0 rgba(255,248,224,.75),inset 0 0 0 3px rgba(140,96,28,.22);
+}
+.ts-btn.ts-primary:hover{
+  background:linear-gradient(180deg,#f4da98,#dfb45e);
+  box-shadow:0 8px 24px rgba(124,84,22,.34),inset 0 1px 0 rgba(255,250,232,.85),inset 0 0 0 3px rgba(140,96,28,.28);
+}
+.ts-btn.ts-primary small{color:#4d3614}
+.ts-btn.ts-quiet{min-height:44px;font-size:15.5px;background:rgba(248,242,228,.84)}
+.ts-ver{
+  position:fixed;left:clamp(20px,3vw,36px);bottom:18px;
+  font:500 11.5px Inter,system-ui,sans-serif;color:#6b5942;opacity:.85;
+}
+.ts-slots{
+  margin-top:2px;padding:10px 12px;border-radius:10px;
+  background:#f7f0df;border:1px solid rgba(154,114,54,.55);
+  box-shadow:0 10px 26px rgba(36,26,12,.18);
+}
+.ts-slots[hidden]{display:none}
+.ts-slots-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font:600 13.5px "Source Serif 4",Georgia,serif;color:#3c2d1b}
+.ts-slots-hd button{min-height:24px;padding:0 8px;font-size:12px;background:transparent;border:1px solid rgba(154,114,54,.4);color:#5c4830;border-radius:6px}
+.ts-slot-row{display:flex;gap:6px;margin-bottom:6px}
+.ts-slot-load{
+  flex:1;min-width:0;text-align:left;padding:7px 10px;border-radius:7px;
+  background:#fbf6ea;border:1px solid rgba(154,114,54,.38);color:#2c2217;
+  display:flex;flex-direction:column;gap:2px;min-height:0;
+}
+.ts-slot-load:hover{border-color:#a87930;background:#fffdf7}
+.ts-slot-load b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ts-slot-load small{font-size:11px;color:#6c5a44}
+.ts-slot-del{min-width:30px;padding:0;border-radius:7px;background:#f4ead3;border:1px solid rgba(154,114,54,.36);color:#8a3b32}
+.ts-slots-ft{margin-top:6px;padding-top:6px;border-top:1px solid rgba(154,114,54,.25);display:flex;justify-content:flex-end}
+.ts-slots-ft button{min-height:28px;font-size:12px;padding:0 10px;background:#efe4ca;border:1px solid rgba(154,114,54,.45);color:#3c2d1b;border-radius:6px}
+.ts-empty{margin:4px 0;font-size:12px;color:#6c5a44}
+
+/* ---------- Style V Parchment Theme for Campaign & Hero Setup (leaves Observer «Атлас Эпох» untouched) ---------- */
+body.campaign:not(.full-ui),
+body.camp-setup{
+  --panel:#f5eedc;
+  --panel-solid:#f3ead4;
+  --card-bg:rgba(246,239,221,.96);
+  --soft:rgba(138,104,56,.09);
+  --rule:rgba(138,104,56,.22);
+  --ink:#2c241b;
+  --muted:#6a5a46;
+  --brass:#b68332;
+  --brass-hi:#8a5b16;
+  --brass-ink:#24190a;
+  --brass-line:rgba(154,116,58,.36);
+  --brass-line-hi:rgba(162,118,48,.68);
+  --red:#a6372e;
+  --sage:#3c7146;
+  --teal:#376b80;
+  --slate:#3d6378;
+  --shadow:0 14px 36px rgba(34,24,10,.26);
+  --frame-inset:inset 0 0 0 1px rgba(255,251,240,.75),inset 0 0 0 4px rgba(245,238,220,.88),inset 0 0 0 5px rgba(164,124,62,.24);
+}
+
+/* Hide legacy laboratory chrome in clean campaign mode (keep all elements in DOM) */
+body.campaign:not(.full-ui) header.top,
+body.campaign:not(.full-ui) #heroGoal,
+body.campaign:not(.full-ui) #ticker,
+body.campaign:not(.full-ui) .cam-dock,
+body.campaign:not(.full-ui) .time-dock,
+body.campaign:not(.full-ui) .ptabs{display:none!important}
+
+/* Hide 4-bullet tutorial wall in heroIntro — the HUD is self-explanatory */
+body.campaign:not(.full-ui) .hero-how,
+body.camp-setup .hero-how{display:none}
+
+/* Parchment styling for #focus, .cardbox, .drawer-shell, #indPop, .vhist in campaign */
+body.campaign:not(.full-ui) .focus,
+body.camp-setup .focus{
+  background:linear-gradient(180deg,#f9f3e4 0%,#f2e8cf 100%);
+  border:1.5px solid rgba(154,114,54,.68);
+  box-shadow:0 18px 48px rgba(28,20,8,.36),var(--frame-inset);
+  color:#2c241b;
+  padding:22px 24px 20px;
+}
+body.campaign:not(.full-ui) .focus strong,
+body.camp-setup .focus strong{color:#261d13}
+body.campaign:not(.full-ui) .focus button,
+body.camp-setup .focus button,
+body.campaign:not(.full-ui) .cardbox button,
+body.campaign:not(.full-ui) .drawer-shell button{
+  background:#faf4e6;
+  border-color:rgba(154,114,54,.48);
+  color:#2c241b;
+}
+body.campaign:not(.full-ui) .focus button:hover,
+body.camp-setup .focus button:hover,
+body.campaign:not(.full-ui) .cardbox button:hover,
+body.campaign:not(.full-ui) .drawer-shell button:hover{
+  background:#fffcf4;border-color:#9e6f24;
+}
+body.campaign:not(.full-ui) .focus button.main,
+body.camp-setup .focus button.main,
+body.campaign:not(.full-ui) .cardbox button.main,
+body.campaign:not(.full-ui) .drawer-shell button.main{
+  background:linear-gradient(180deg,#edd085,#d6a952);
+  border-color:#966820;color:#241809;font-weight:600;
+}
+body.campaign:not(.full-ui) .focus button.main:hover,
+body.camp-setup .focus button.main:hover{background:linear-gradient(180deg,#f3da97,#dfb35d)}
+body.campaign:not(.full-ui) .focus .evlink,
+body.campaign:not(.full-ui) .cardbox .evlink,
+body.campaign:not(.full-ui) .drawer-shell .evlink{
+  background:rgba(164,122,58,.12);border-color:rgba(154,114,54,.36);color:#6e4710;
+}
+body.campaign:not(.full-ui) .hero-pick,
+body.camp-setup .hero-pick{
+  background:linear-gradient(180deg,#fcf8ee,#f4ebd6);
+  border:1px solid rgba(154,114,54,.46);
+  border-radius:10px;
+}
+body.campaign:not(.full-ui) .hero-pick:hover,
+body.camp-setup .hero-pick:hover{border-color:#9e6f24;background:#fffdf7}
+body.campaign:not(.full-ui) .hero-pick.has-port,
+body.camp-setup .hero-pick.has-port{
+  flex-direction:row;align-items:center;gap:12px;padding:10px 12px;
+}
+.camp-pick-port{
+  width:56px;height:56px;border-radius:50%;overflow:hidden;flex-shrink:0;
+  border:2px solid #b68332;box-shadow:0 2px 8px rgba(40,28,12,.18),inset 0 0 0 2px #f9f3e4;
+}
+.camp-pick-body{display:flex;flex-direction:column;gap:2px;min-width:0}
+.camp-focus-port{
+  float:right;width:62px;height:62px;margin:0 0 8px 14px;border-radius:50%;overflow:hidden;
+  border:2px solid #b68332;box-shadow:0 3px 10px rgba(40,28,12,.2),inset 0 0 0 2px #f9f3e4;
+}
+.camp-port-svg{display:block;width:100%;height:100%}
+
+/* Wax-seal close button in campaign parchment panels */
+body.campaign:not(.full-ui) .cardbox .cx,
+body.campaign:not(.full-ui) .drawer-top .cx,
+body.campaign:not(.full-ui) #indPopX,
+body.campaign:not(.full-ui) #vhistx{
+  background:radial-gradient(circle at 35% 30%,#bc483c,#8d2921);
+  border:1.5px solid #6b1d16;color:#fbf3e2;
+  border-radius:50%;width:28px;height:28px;min-height:28px;
+  box-shadow:0 2px 6px rgba(58,18,12,.32);
+}
+
+/* Campaign parchment drawer sits cleanly above bottom-left Hero Card */
+@media(min-width:901px){
+  body.title-screen:not(.exp):not(.atl) .stageband,
+  body.camp-setup:not(.exp):not(.atl) .stageband,
+  body.campaign:not(.full-ui):not(.exp):not(.atl) .stageband{inset:0!important}
+  body.campaign:not(.full-ui):not(.exp):not(.atl) .panes{
+    left:16px;top:16px;bottom:136px;z-index:29;
+  }
+  body.campaign:not(.full-ui) .drawer-shell{
+    width:min(380px,calc(100vw - 440px));
+    background:linear-gradient(180deg,#f8f2e2 0%,#f0e5cb 100%);
+    border:1.5px solid rgba(154,114,54,.62);
+    box-shadow:0 16px 40px rgba(28,20,8,.28),var(--frame-inset);
+    border-radius:12px;
+  }
+  body.campaign:not(.full-ui) .drawer-top{
+    padding:9px 12px;
+    background:linear-gradient(180deg,rgba(182,131,50,.14),transparent);
+    border-bottom:1px solid rgba(154,114,54,.36);
+  }
+  body.campaign:not(.full-ui) .drawer-top h2{display:none}
+  body.campaign:not(.full-ui) .cardbox{
+    top:68px;right:16px;max-height:calc(100vh - 190px);z-index:29;
+    background:linear-gradient(180deg,#f8f2e2 0%,#f0e5cb 100%);
+    border:1.5px solid rgba(154,114,54,.62);
+    box-shadow:0 16px 40px rgba(28,20,8,.28),var(--frame-inset);
+    border-radius:12px;
+  }
+  body.campaign:not(.full-ui) #indPop{
+    top:72px;z-index:30;
+    background:linear-gradient(180deg,#f8f2e2 0%,#f0e5cb 100%);
+    border:1.5px solid rgba(154,114,54,.65);
+    box-shadow:0 16px 40px rgba(28,20,8,.28),var(--frame-inset);
+  }
+}
+body.campaign:not(.full-ui) .v3lab .l3 .l3plaque,
+body.campaign:not(.full-ui) .v3lab .l3person.is-sel,
+body.campaign:not(.full-ui) .v3lab .l3old{
+  background:rgba(249,243,229,.94)!important;
+  color:#2b2116!important;
+  border:1.2px solid rgba(154,114,54,.68)!important;
+  box-shadow:0 3px 10px rgba(34,24,10,.20)!important;
+  text-shadow:none!important;
+}
+body.campaign:not(.full-ui) .v3lab .l3 .l3pop{color:#7a5614!important}
+body.campaign:not(.full-ui) .v3lab .l3 small{color:rgba(44,34,22,.85)!important;text-shadow:0 1px 2px rgba(249,243,229,.9)}
+.camp-dtabs{display:none}
+body.campaign:not(.full-ui) .camp-dtabs{display:flex;gap:4px;flex-wrap:wrap}
+body.campaign:not(.full-ui) .camp-dtabs button{
+  min-height:28px;padding:0 10px;border-radius:7px;font:600 12px Inter,system-ui,sans-serif;
+  background:rgba(138,104,56,.08);border:1px solid transparent;color:#5d4b36;
+}
+body.campaign:not(.full-ui) .camp-dtabs button:hover{color:#2c241b;border-color:rgba(154,114,54,.38)}
+body.campaign:not(.full-ui) .camp-dtabs button.on{
+  background:linear-gradient(180deg,#ecd086,#d5a852);border-color:#966820;color:#241809;
+}
+body.campaign:not(.full-ui) .vhist{
+  background:linear-gradient(180deg,#f8f2e2 0%,#f0e5cb 100%);
+  border:1.5px solid rgba(154,114,54,.65);color:#2c241b;
+}
+body.campaign:not(.full-ui) .say-card{background:rgba(154,114,54,.1);border-color:rgba(154,114,54,.35)}
+body.campaign:not(.full-ui) #archive-query{background:#fbf6ea;color:#2c241b;border-color:rgba(154,114,54,.45)}
+body.campaign:not(.full-ui) .lf button.on{background:linear-gradient(180deg,#ecd086,#d5a852);border-color:#966820;color:#241809}
+
+/* ---------- Campaign HUD: 4 quiet parchment anchors (~85% live world) ---------- */
+.camp-hud{position:fixed;inset:0;z-index:28;pointer-events:none;color:#2c241b}
+.camp-hud[hidden]{display:none}
+body.clean-hud .camp-hud{display:none}
+body.campaign.talk .camp-top,
+body.campaign.talk .camp-hero-card{visibility:hidden}
+
+/* Anchor 1: Top-Center Village Ribbon + CK3-style Situation Medallions */
+.camp-top{
+  position:fixed;top:14px;left:50%;transform:translateX(-50%);
+  display:flex;flex-direction:column;align-items:center;gap:7px;
+  pointer-events:none;max-width:min(560px,calc(100vw - 360px));
+}
+.cr-banner{
+  pointer-events:auto;display:inline-flex;align-items:center;gap:8px;
+  min-height:36px;padding:5px 22px;border-radius:7px;
+  background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);
+  border:1.5px solid rgba(150,112,54,.68);
+  box-shadow:0 6px 20px rgba(34,24,10,.22),inset 0 0 0 2px rgba(255,252,244,.75);
+  color:#2b2116;font:600 17px/1.15 "Source Serif 4",Georgia,serif;cursor:pointer;
+}
+.cr-banner:hover{border-color:#966820;background:linear-gradient(180deg,#fffbf0,#f4ead1)}
+.cr-dot{color:#a87930;font-weight:700}
+.cr-pop{font:600 14px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#5e4930}
+.camp-alerts{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;pointer-events:none}
+.ca-pill{
+  pointer-events:auto;display:inline-flex;align-items:center;gap:6px;
+  min-height:30px;padding:3px 12px 3px 6px;border-radius:999px;
+  font:600 12.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer;
+  background:linear-gradient(180deg,#faf4e5,#efe3c7);
+  border:1.2px solid rgba(154,114,54,.62);color:#2c2217;
+  box-shadow:0 4px 14px rgba(34,24,10,.2);
+}
+.ca-pill:hover{transform:translateY(-1px);border-color:#966820}
+.ca-ico{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:20px;height:20px;border-radius:50%;font-style:normal;font-size:12px;font-weight:700;
+}
+.ca-ask{background:linear-gradient(180deg,#f3d88e,#d8ab54);border-color:#8f621c;color:#241809;animation:campPulse 2.2s ease-in-out infinite}
+.ca-ask .ca-ico{background:#8f2b22;color:#fff7e8}
+.ca-danger{border-color:#a6372e;color:#7a1f18}
+.ca-danger .ca-ico{background:#a6372e;color:#fff7e8}
+.ca-order .ca-ico{background:#b68332;color:#fff8ea;font-size:11px}
+.ca-ember{border-color:rgba(166,55,46,.55)}
+.ca-ember .ca-dot{width:10px;height:10px;border-radius:50%;background:#b33b30;box-shadow:0 0 0 3px rgba(179,59,48,.2);margin-left:4px}
+.ca-toast{
+  pointer-events:none;padding:4px 12px;border-radius:999px;
+  background:rgba(244,248,238,.95);border:1px solid rgba(60,113,70,.5);
+  color:#2b5433;font:600 12px Inter,system-ui,sans-serif;box-shadow:0 4px 12px rgba(24,36,20,.15);
+}
+@keyframes campPulse{0%,100%{box-shadow:0 4px 14px rgba(150,104,32,.28)}50%{box-shadow:0 4px 20px rgba(182,131,50,.55)}}
+
+/* Anchor 2: Top-Right Date, Weather & Compact Menu */
+.camp-top-right{
+  position:fixed;top:14px;right:16px;pointer-events:auto;
+  display:flex;align-items:center;gap:6px;
+}
+.ctr-date{
+  display:inline-flex;align-items:center;gap:7px;
+  min-height:36px;padding:4px 13px 4px 10px;border-radius:9px;
+  background:linear-gradient(180deg,#faf4e5,#efe3c7);
+  border:1.3px solid rgba(154,114,54,.64);
+  box-shadow:0 5px 16px rgba(34,24,10,.2),inset 0 0 0 1.5px rgba(255,252,244,.7);
+  font:500 13px Inter,system-ui,sans-serif;color:#2c2217;font-variant-numeric:tabular-nums;
+}
+.ctr-date b{font:600 14px "Source Serif 4",Georgia,serif;color:#241a10}
+.ctr-date small{color:#6a5a46;font-size:12px}
+.ctr-w{display:inline-flex;width:18px;height:18px;color:#8c5e1a}
+.ctr-w svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ctr-tools{
+  display:inline-flex;align-items:center;gap:3px;padding:3px;border-radius:9px;
+  background:linear-gradient(180deg,#faf4e5,#efe3c7);
+  border:1.3px solid rgba(154,114,54,.64);
+  box-shadow:0 5px 16px rgba(34,24,10,.2);
+}
+.ctr-btn{
+  min-height:28px;min-width:28px;padding:0 7px;border-radius:6px;
+  background:transparent;border:1px solid transparent;color:#4e3d28;
+  font:600 12px Inter,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.ctr-btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ctr-btn:hover{background:rgba(164,122,58,.14);color:#241a10}
+.ctr-btn.on{background:linear-gradient(180deg,#ecd086,#d5a852);border-color:#966820;color:#241809}
+.ctr-menu{
+  position:absolute;top:calc(100% + 7px);right:0;min-width:220px;padding:6px;
+  border-radius:10px;background:linear-gradient(180deg,#faf4e5,#f0e5cb);
+  border:1.5px solid rgba(154,114,54,.68);
+  box-shadow:0 14px 34px rgba(28,20,8,.28),inset 0 0 0 1.5px rgba(255,252,244,.75);
+  display:flex;flex-direction:column;gap:2px;z-index:5;
+}
+.ctr-menu[hidden]{display:none}
+.ctr-menu button{
+  text-align:left;min-height:32px;padding:5px 10px;border-radius:6px;
+  background:transparent;border:0;color:#2c241b;font:500 12.5px Inter,system-ui,sans-serif;cursor:pointer;
+}
+.ctr-menu button:hover{background:rgba(164,122,58,.15)}
+.ctr-menu hr{border:0;border-top:1px solid rgba(154,114,54,.28);margin:4px 6px}
+
+/* Anchor 3: Bottom-Left Hero Anchor Card («Вы» — concept-v2/01-explore-clean.jpg) */
+.camp-hero-card{
+  position:fixed;left:16px;bottom:16px;pointer-events:auto;
+  display:flex;flex-direction:column;align-items:flex-start;
+}
+.chc-intents{
+  margin-left:82px;margin-bottom:-2px;padding:3px 12px;border-radius:7px 7px 0 0;
+  background:linear-gradient(180deg,#f3d88e,#dfb45f);
+  border:1.2px solid #966820;border-bottom:0;color:#25190a;
+  font:600 11.5px Inter,system-ui,sans-serif;cursor:pointer;min-height:24px;
+  box-shadow:0 -2px 8px rgba(34,24,10,.14);
+}
+.chc-body{
+  display:flex;align-items:center;gap:12px;
+  padding:9px 12px 9px 10px;border-radius:12px;
+  background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);
+  border:1.5px solid rgba(154,114,54,.70);
+  box-shadow:0 12px 30px rgba(28,20,8,.28),inset 0 0 0 2px rgba(255,252,244,.75),inset 0 0 0 3px rgba(164,124,62,.20);
+  min-width:348px;max-width:min(410px,calc(100vw - 320px));
+}
+.chc-port{
+  position:relative;width:68px;height:68px;padding:0;border-radius:50%;overflow:visible;flex-shrink:0;
+  border:2.5px solid #b68332;background:#ede1c4;cursor:pointer;
+  box-shadow:0 4px 12px rgba(34,24,10,.22),0 0 0 2px rgba(255,250,238,.85);
+}
+.chc-port svg{border-radius:50%}
+.chc-port:hover{border-color:#8a5b16;transform:scale(1.03)}
+.chc-you{
+  position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);
+  padding:1px 7px;border-radius:999px;
+  background:linear-gradient(180deg,#efd187,#c9953c);border:1px solid #8a5b16;
+  color:#241809;font:700 9.5px/1.25 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;
+}
+.chc-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.chc-head{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}
+.chc-name{font:700 18px/1.1 "Source Serif 4",Georgia,serif;color:#241a10}
+.chc-sub{font:500 12px Inter,system-ui,sans-serif;color:#6a5a46}
+.chc-res{display:flex;flex-wrap:wrap;gap:4px 10px;font:600 12px Inter,system-ui,sans-serif;color:#3d3022;font-variant-numeric:tabular-nums}
+.chc-r{display:inline-flex;align-items:center;gap:4px}
+.chc-r svg{width:13px;height:13px;stroke:#8c6122;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.chc-r.warn{color:#9e2f26}
+.chc-r.warn svg{stroke:#9e2f26}
+.chc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;padding-top:4px;border-top:1px solid rgba(154,114,54,.26)}
+.chc-now{
+  flex:1;min-width:0;text-align:left;padding:0;border:0;background:transparent;cursor:pointer;
+  font:500 12px/1.25 Inter,system-ui,sans-serif;color:#4a3b2a;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:24px;
+}
+.chc-now em{font-style:normal;color:#7a6750}
+.chc-now:hover,.chc-now:focus-visible{background:transparent!important;border-color:transparent!important;color:#241a10;text-decoration:underline;text-underline-offset:2px}
+.chc-btns{display:flex;gap:4px;flex-shrink:0}
+.chc-ico{
+  width:28px;height:28px;min-height:28px;padding:0;border-radius:7px;
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+  background:#f6eedb;border:1px solid rgba(154,114,54,.5);color:#4f3e29;
+}
+.chc-ico svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+.chc-ico:hover{background:#fffdf6;border-color:#966820;color:#241809}
+.chc-ico.on{background:linear-gradient(180deg,#edd085,#d5a852);border-color:#8f621c;color:#241809}
+
+/* Anchor 4: Bottom-Right 4-Season Parchment Time Medallion (concept-v2/01-explore-clean.jpg) */
+.camp-time-dock{
+  position:fixed;right:16px;bottom:16px;pointer-events:auto;
+  display:flex;align-items:center;
+}
+.ctd-panel{
+  display:flex;flex-direction:column;gap:6px;
+  padding:8px 24px 8px 12px;margin-right:-16px;border-radius:11px 0 0 11px;
+  background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);
+  border:1.5px solid rgba(154,114,54,.70);border-right:0;
+  box-shadow:0 10px 26px rgba(28,20,8,.24),inset 0 0 0 1.5px rgba(255,252,244,.72);
+}
+.ctd-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ctd-season{font:600 13px "Source Serif 4",Georgia,serif;color:#3c2d1b;white-space:nowrap}
+.ctd-speeds{
+  display:inline-flex;gap:2px;padding:2px;border-radius:7px;
+  background:rgba(138,104,56,.11);border:1px solid rgba(154,114,54,.32);
+}
+.ctd-sp{
+  min-height:22px;padding:0 7px;border-radius:5px;border:0;background:transparent;
+  font:600 11px Inter,system-ui,sans-serif;color:#62503a;cursor:pointer;
+}
+.ctd-sp:hover{color:#241a10}
+.ctd-sp.on{background:linear-gradient(180deg,#edd085,#d5a852);color:#241809}
+.ctd-acts{display:flex;gap:6px}
+.ctd-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-height:28px;padding:0 11px;border-radius:7px;cursor:pointer;
+  background:#fbf6ea;border:1px solid rgba(154,114,54,.55);color:#2c2217;
+  font:600 12px Inter,system-ui,sans-serif;white-space:nowrap;
+}
+.ctd-btn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.ctd-btn:hover{background:#fffdf7;border-color:#966820}
+.ctd-btn.live{background:rgba(164,122,58,.14)}
+.ctd-ff{background:linear-gradient(180deg,#f3d88e,#d7aa52);border-color:#8f621c;color:#241809}
+.ctd-ff:hover{background:linear-gradient(180deg,#f7e0a0,#e0b560)}
+.ctd-ff.active{background:linear-gradient(180deg,#c85b4c,#a6372e);border-color:#782018;color:#fff8ea}
+.ctd-disc{
+  position:relative;width:82px;height:82px;padding:0;border:0;border-radius:50%;
+  background:transparent;cursor:pointer;flex-shrink:0;
+  filter:drop-shadow(0 8px 18px rgba(28,20,8,.30));
+  transition:transform .12s ease;
+}
+.ctd-disc:hover{transform:scale(1.04)}
+.ctd-svg{display:block;width:100%;height:100%}
+.ctd-q{opacity:.28;transition:opacity .25s}
+.ctd-q.on{opacity:.72}
+.q-win{fill:#7eaec9}.q-spr{fill:#79ab78}.q-sum{fill:#dfb155}.q-aut{fill:#cc7f47}
+.ctd-glyph{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  color:#3c2a12;pointer-events:none;
+}
+.ctd-glyph svg{width:19px;height:19px;fill:currentColor}
+
+/* Mobile responsive layout for Title Screen & Campaign HUD */
+@media(max-width:900px){
+  .title-screen-ui{
+    justify-content:center;
+    background:radial-gradient(circle at 50% 45%,rgba(244,236,218,.95) 0%,rgba(244,236,218,.84) 65%,rgba(244,236,218,.55) 100%);
+  }
+  .ts-col{margin-left:0;padding:18px;width:min(360px,92vw)}
+  .ts-ver{left:50%;transform:translateX(-50%);bottom:10px}
+  .camp-top-right{top:8px;left:8px;right:8px;justify-content:space-between}
+  .ctr-date{padding:3px 9px;font-size:12px;min-height:32px}
+  .ctr-date b{font-size:13px}
+  .camp-top{top:46px;left:8px;right:8px;transform:none;align-items:flex-start;max-width:none}
+  .cr-banner{padding:3px 12px;font-size:13.5px;min-height:28px;max-width:calc(100vw - 20px)}
+  .cr-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65vw}
+  .camp-hero-card{left:8px;right:8px;bottom:8px}
+  .chc-body{min-width:0;max-width:none;width:100%;padding:7px 9px;gap:9px}
+  .chc-port{width:50px;height:50px}
+  .chc-name{font-size:15.5px}
+  .chc-intents{margin-left:58px}
+  .camp-time-dock{right:8px;bottom:112px}
+  .ctd-panel{padding:6px 18px 6px 9px}
+  .ctd-season{display:none}
+  .ctd-disc{width:58px;height:58px}
+  .ctd-glyph svg{width:15px;height:15px}
+  body.title-screen .plate,
+  body.camp-setup .plate{height:100svh;min-height:100svh}
+  body.campaign:not(.full-ui) .plate{height:100svh;min-height:100svh}
+  body.campaign:not(.full-ui) .drawer-shell{
+    position:fixed;inset:54px 8px 98px 8px;width:auto;z-index:34;
+    background:linear-gradient(180deg,#f8f2e2,#f0e5cb);
+    border:1.5px solid rgba(154,114,54,.65);border-radius:12px;
+    display:flex;flex-direction:column;
+  }
+  body.campaign:not(.full-ui).drawer-closed .drawer-shell{display:none}
+  body.campaign:not(.full-ui) .drawer-top{display:flex;padding:7px 10px}
+}
 </style>
 </head>
 <body>
@@ -1267,6 +1804,61 @@ body.exp .solo,body.atl .solo{display:none !important}
     </div>
   </div>
 </div></section>
+
+<!-- И4 (Шаг 1): Full-bleed Title Screen over live 3D island (concept-v2/00-isleborn-title.jpg) -->
+<section class="title-screen-ui" id="titleScreen" hidden aria-label="Сто зим — Главное меню">
+  <div class="ts-col">
+    <div class="ts-brand">
+      <h1 class="ts-logo">Сто зим</h1>
+      <svg class="ts-orn" viewBox="0 0 240 24" aria-hidden="true">
+        <path d="M8 12 H96 M144 12 H232" stroke="currentColor" stroke-width="1.2" opacity="0.7"/>
+        <path d="M120 2 L124.5 9.5 L132 12 L124.5 14.5 L120 22 L115.5 14.5 L108 12 L115.5 9.5 Z" fill="currentColor"/>
+        <circle cx="120" cy="12" r="2.2" fill="#f7f0df"/>
+        <circle cx="96" cy="12" r="2" fill="currentColor" opacity="0.7"/>
+        <circle cx="144" cy="12" r="2" fill="currentColor" opacity="0.7"/>
+      </svg>
+      <span class="ts-sub">Сага одного острова · От первой лодки сквозь века</span>
+    </div>
+    <nav class="ts-nav" aria-label="Начало игры">
+      <button type="button" class="ts-btn ts-primary" data-ts="new">
+        <span>Новая сага</span>
+        <small>Прожить жизнь одного жителя и продолжить род за детьми</small>
+      </button>
+      <button type="button" class="ts-btn" id="tsContinue" data-ts="continue" data-mode="file">
+        <span>Продолжить род</span>
+        <small id="tsContinueSub">Загрузить сохранение из файла</small>
+      </button>
+      <div class="ts-slots" id="tsSlotsPanel" hidden>
+        <div class="ts-slots-hd">
+          <span>Сохранённые миры</span>
+          <button type="button" data-ts="closeSlots">×</button>
+        </div>
+        <div id="tsSlotsList"></div>
+        <div class="ts-slots-ft"><button type="button" data-ts="loadfile">Загрузить из файла…</button></div>
+      </div>
+      <button type="button" class="ts-btn ts-quiet" data-ts="roof">
+        <span>Первая крыша</span>
+        <small>Короткая сцена на три минуты</small>
+      </button>
+      <button type="button" class="ts-btn ts-quiet" data-ts="observe">
+        <span>Наблюдать за островом</span>
+        <small>Режим летописца, линзы карты и опыты «Атласа Эпох»</small>
+      </button>
+    </nav>
+  </div>
+  <span class="ts-ver" id="tsVer"></span>
+</section>
+
+<!-- И4 (Шаг 1): Clean 4-anchor Style V Campaign HUD (concept-v2/01-explore-clean.jpg) -->
+<div class="camp-hud" id="campHud" hidden aria-label="Интерфейс кампании">
+  <div class="camp-top" id="campTop">
+    <div id="campRibbon"></div>
+    <div class="camp-alerts" id="campAlerts"></div>
+  </div>
+  <div class="camp-top-right" id="campTopRight"></div>
+  <div class="camp-hero-card" id="campHeroCard"></div>
+  <div class="camp-time-dock" id="campTimeDock"></div>
+</div>
 
 <script id="sim-source">
 /*SIM*/
