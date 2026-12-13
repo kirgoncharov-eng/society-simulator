@@ -1018,6 +1018,8 @@ function draw(now) {
     for (let i = 0; i < k; i++) { const x = c.x - 9 + (i % cols) * 3.6, y = c.y - 5 + Math.floor(i / cols) * 3.6; ctx.fillRect(x - px(.9), y - px(1.3), px(1.8), px(2.6)); }
     ctx.strokeStyle = C.dark ? 'rgba(190,195,205,.35)' : 'rgba(110,115,125,.35)'; ctx.lineWidth = px(1); ctx.strokeRect(c.x - 12, c.y - 8, 24, 16);
   }
+  // ЛМ4: traces of the Former (stone ring, ancient barrows, old stone ford)
+  if (typeof drawOldTraces2D === 'function') drawOldTraces2D(ctx, S, px, view.z);
   // К1: monuments — a mound, a mass grave, a stone
   for (const p of S.places || []) {
     if (!p.mon) continue;
