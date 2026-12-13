@@ -1,5 +1,5 @@
 /* ---------- КМ1.5: короткий вход «Первая крыша» в обычную кампанию ---------- */
-const FIRST_ROOF = { seed: 5000, day: 210, hero: 64, host: 66, rent: 1.5 };
+const FIRST_ROOF = { seed: 5000, day: 210, hero: 64, rent: 1.5 };
 let roofRun = null;
 function roofCard(title, details, actions = '') {
   const box = $('focus');
@@ -34,18 +34,31 @@ function roofFallback(run, message) {
   if (roofRun !== run) return;
   roofCard('Не вышло начать эту сцену', `<p>${esc(message)}</p>`, roofButton('back', 'К первой высадке', true));
 }
+function firstRoofOffer(world, hero, group) {
+  for (const house of group.houses) {
+    const host = world._a.get(house.owner);
+    if (!host || host.id === hero.id || host.group !== group.id || host.house !== house.id) continue;
+    const offer = { kind: 'lodge', from: hero.id, to: host.id, house: house.id, rent: FIRST_ROOF.rent, years: 1 };
+    if (SIM.judgeDeal(world, offer).ok) return offer;
+  }
+  return null;
+}
 async function startFirstRoof() {
   if (roofRun?.busy) return;
   const run = roofRun = { phase: 'load', busy: true };
   roofStop(); world(FIRST_ROOF.seed, {}, {});
   roofCard('Артель Исан обживается', '<p>Остров проживает первые месяцы. Вы начнёте у шалаша Рохи.</p>');
   if (!await roofAdvance(run, FIRST_ROOF.day)) return;
-  const { hero, host, rent } = FIRST_ROOF, a = S._a.get(hero), b = S._a.get(host);
+  const { hero, rent } = FIRST_ROOF, a = S._a.get(hero);
   const g = a && S._g.get(a.group);
-  if (!a || a.name !== 'Роха' || !g?.home || !a.shelter || a.house || b?.name !== 'Миро' ||
-      b.group !== g.id || !g.houses.some(h => h.id === b.house && h.owner === b.id)) {
-    run.busy = false; roofFallback(run, 'На этом острове Роха и Миро уже живут иначе. Можно начать обычную кампанию.'); return;
+  const offer = a?.name === 'Роха' && a.shelter && !a.house && g?.home ? firstRoofOffer(S, a, g) : null;
+  if (!offer) {
+    run.busy = false; roofFallback(run, 'Сейчас в деревне Рохи не у кого попроситься на постой. Можно начать обычную кампанию.'); return;
   }
+  const { name, sex } = S._a.get(offer.to);
+  run.offer = offer;
+  run.host = { name, sex };
+  run.hostGen = SIM.nameCase(run.host, 'genitive');
   await mainRunner.setHero(hero, false);
   if (typeof resetChoiceUi === 'function') resetChoiceUi();
   const decide = await mainRunner.queueIntent({ id: `roof-decide-${S.tick}`, day: S.tick, revision: 1, kind: 'decide', args: { on: true } });
@@ -56,18 +69,19 @@ async function startFirstRoof() {
   run.phase = 'choose'; run.busy = false;
   roofCard('До холодов нужна крыша',
     `<p>Вы Роха из «${esc(g.name)}». Пока вы живёте в шалаше. В запасе: <b>${esc(measW(a.wealth))} зерна</b>.</p>
-     <p>У Миро своя изба. Можно попросить пустить вас. Если он согласится, переедете сразу, а <b>${esc(measW(rent))} зерна отдадите после жатвы</b>. Или оставьте запас себе и пока ночуйте в шалаше.</p>`,
-    roofButton('offer', 'Попроситься к Миро', true) + roofButton('stay', 'Остаться в шалаше'));
+     <p>У ${esc(run.hostGen)} своя изба. Можно попроситься на постой. Если ${esc(name)} согласится, переедете сразу, а <b>${esc(measW(rent))} зерна отдадите после жатвы</b>. Или оставьте запас себе и пока ночуйте в шалаше.</p>`,
+    roofButton('offer', 'Попроситься на постой', true) + roofButton('stay', 'Остаться в шалаше'));
 }
 function roofOutcome(run, deal, requested, rejection) {
   const a = heroA();
   const lodged = deal?.state === 'open' && a?.lodger && a.house === deal.house;
-  const place = lodged ? 'в избе Миро' : a?.house ? 'в доме' : a?.shelter ? 'в шалаше' : 'без крова';
-  const detail = lodged ? `<p>Миро согласился. Сегодня вы ночуете <b>${place}</b>. После жатвы нужно отдать ${esc(measW(deal.rent))} зерна.</p>`
-    : `<p>${requested ? 'Постоя не получилось.' : 'Вы не стали просить Миро и никому не должны за постой.'} Сейчас вы ${place}.</p>`;
+  const place = lodged ? `в избе ${run.hostGen}` : a?.house ? 'в доме' : a?.shelter ? 'в шалаше' : 'без крова';
+  const agreed = sexW(run.host, 'согласился', 'согласилась');
+  const detail = lodged ? `<p>${esc(run.host.name)} ${agreed}. Сегодня вы ночуете <b>${esc(place)}</b>. После жатвы нужно отдать ${esc(measW(deal.rent))} зерна.</p>`
+    : `<p>${requested ? 'Постоя не получилось.' : 'Вы не стали проситься в избу и никому не должны за постой.'} Сейчас вы ${place}.</p>`;
   const why = (deal?.reasons || []).filter(x => typeof x === 'string').join('; ');
   const reason = !lodged && requested && (why || rejection);
-  roofCard(lodged ? 'Ночь под крышей' : requested ? 'Ответ Миро' : 'Пока в шалаше', detail +
+  roofCard(lodged ? 'Ночь под крышей' : requested ? `Ответ ${run.hostGen}` : 'Пока в шалаше', detail +
     (reason ? `<p>${esc(reason)}</p>` : '') +
     (a ? `<p>В запасе: <b>${esc(measW(a.wealth))} зерна</b>. ${lodged ? 'Плата ещё не списана.' : 'Дальше решаете вы.'}</p>` : ''),
     roofButton('continue', 'Продолжить за Роху', true));
@@ -89,23 +103,21 @@ document.addEventListener('click', async ev => {
         (run.phase === 'waiting' && action === 'answer'))) return;
   run.busy = true; roofStop();
   for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
-  const a = heroA(), b = S._a.get(FIRST_ROOF.host);
-  if (!a || !b) { run.busy = false; roofFallback(run, 'Рохи или Миро больше нет в этой деревне.'); return; }
+  if (!heroA()) { run.busy = false; roofFallback(run, 'Рохи больше нет в этой деревне.'); return; }
   if (action === 'stay') {
     if (await roofAdvance(run, 2)) roofOutcome(run, null, false);
   } else if (action === 'offer') {
     run.intent = `roof-lodge-${S.tick}`;
-    const view = await mainRunner.queueIntent({ id: run.intent, day: S.tick, revision: 1, kind: 'ryad',
-      args: { kind: 'lodge', from: a.id, to: b.id, house: b.house, rent: FIRST_ROOF.rent, years: 1 } });
+    const view = await mainRunner.queueIntent({ id: run.intent, day: S.tick, revision: 1, kind: 'ryad', args: run.offer });
     if (!view) { roofOutcome(run, null, true, 'Просьбу записать не удалось.'); return; }
-    (S.heroOrders ||= []).push([run.intent, 'попроситься на постой к Миро']);
+    (S.heroOrders ||= []).push([run.intent, 'попроситься на постой']);
     if (!await roofAdvance(run, 1)) return;
     const r = SIM.dayIntentView(S, run.intent)?.result;
     if (!r?.ok) { roofOutcome(run, null, true, r?.why); return; }
     run.deal = r.id; run.phase = 'waiting'; run.busy = false;
-    roofCard('Миро услышал вашу просьбу',
-      '<p>Просьба об избе записана. Миро ещё не ответил. Его ответ придёт на следующем рассвете.</p>',
-      roofButton('answer', 'До ответа Миро', true));
+    roofCard(`${run.host.name} ${sexW(run.host, 'услышал', 'услышала')} вашу просьбу`,
+      '<p>Просьба об избе записана. Ответ придёт на следующем рассвете.</p>',
+      roofButton('answer', 'До ответа', true));
   } else if (await roofAdvance(run, 1)) {
     roofOutcome(run, SIM.dealView(S, run.deal), true);
   }

@@ -269,7 +269,7 @@ function heroPower(S) {
   const L = S._a.get(g.leader);
   if (!L || L === a) return { leader: true, n: g.members.length };
   const cur = g.members.map(id => S._a.get(id)).filter(m => m && m !== L);
-  const sup = supportOf(S, L, a, cur), of = Math.max(1, cur.length - 1), { need } = coupNeed(S, g, L, a, cur);
+  const sup = supportOf(S, L, a, cur).concat(vouchFollowers(S, g, L, a, cur, supportOf(S, L, a, cur))), of = Math.max(1, cur.length - 1), { need } = coupNeed(S, g, L, a, cur); // КМ10.2: those who follow a voucher
   const cool = Math.max(0, (g.coupCool || 0) - S.tick), fc = Math.max(0, (S.hero.feastT || -1e9) + FEAST_COOL - S.tick);
   return { L: L.id, Lname: L.name, sup: sup.map(m => m.id), n: sup.length, of, need: Math.min(1, need), frac: sup.length / of, cool,
     feast: feastCost(g), feastWait: fc, canSplit: sup.length >= 3 && g.members.length >= 8, rets: cur.filter(m => m.patron === L.id).length };
@@ -295,15 +295,16 @@ function challengeCmd(S, o) {
   if (!P || !P.L) return { ok: false, why: P && P.leader ? 'вы и так во главе' : 'нет своей деревни' };
   if (P.cool) return { ok: false, why: 'после недавнего переворота деревня не пойдёт за новым' };
   const g = S._g.get(a.group), L = S._a.get(P.L), cur = g.members.map(id => S._a.get(id)).filter(m => m && m !== L);
-  const sup = supportOf(S, L, a, cur), St = S.stats.asks || (S.stats.asks = {});
+  const sup0 = supportOf(S, L, a, cur), fol = vouchFollowers(S, g, L, a, cur, sup0), sup = sup0.concat(fol), St = S.stats.asks || (S.stats.asks = {}); // КМ10.2
+  if (fol.length) St.vouchCount = (St.vouchCount || 0) + fol.length;
   if (g.members.length >= 4 && P.frac > P.need) {
     St.coupWon = (St.coupWon || 0) + 1;
-    coup(S, g, L, a, sup, cur, `${a.name} ${fem(a, 'выходит', 'выходит')} против вождя на сходе, и деревня ${fem(a, 'его', 'её')} поддерживает: за ${fem(a, 'него', 'неё')} ${sup.length} из ${P.of}.`);
+    coup(S, g, L, a, sup, cur, `${a.name} ${fem(a, 'выходит', 'выходит')} против вождя на сходе, и деревня ${fem(a, 'его', 'её')} поддерживает: за ${fem(a, 'него', 'неё')} ${sup.length} из ${P.of}${fol.length ? `, из них ${fol.length} ${pl(fol.length, 'пошёл', 'пошли', 'пошли')} за поручителями` : ''}.`);
     return { ok: true, won: true };
   }
   St.coupLost = (St.coupLost || 0) + 1;
   const ev = log(S, 'coup', `${a.name} ${fem(a, 'выходит', 'выходит')} против вождя ${nameCase(L, 'genitive')} на сходе — и проигрывает`, a.x, a.y, g.hue, { who: [a.id, L.id, ...sup.map(m => m.id)], gs: [g.id],
-    why: sent([`за ${fem(a, 'него', 'неё')} встали ${sup.length} из ${P.of}`, `чтобы взять власть, нужно больше ${Math.round(P.need * P.of)}`, P.rets ? `у вождя ${P.rets} ${pl(P.rets, 'дружинник', 'дружинника', 'дружинников')}` : '']) }).id;
+    why: sent([`за ${fem(a, 'него', 'неё')} встали ${sup.length} из ${P.of}${fol.length ? `, из них ${fol.length} — за поручителями` : ''}`, `чтобы взять власть, нужно больше ${Math.round(P.need * P.of)}`, P.rets ? `у вождя ${P.rets} ${pl(P.rets, 'дружинник', 'дружинника', 'дружинников')}` : '']) }).id;
   bond(S, L, a, 'enemy', `${fem(a, 'вышел', 'вышла')} против меня на сходе`, 0.7, false, ev); bump(L, a, -0.4);
   a.rep = clamp((a.rep || 0) - 0.08, -1, 1);
   bio(S, a, 'coup', `Выходит против вождя ${nameCase(L, 'genitive')} и проигрывает`, ev);

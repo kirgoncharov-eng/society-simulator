@@ -80,6 +80,7 @@ const HERO_CMD = {
   decide: { args: { on: 'bool' }, run: (S, o) => decideCmd(S, o) },
   answer: { args: { ask: 'id', opt: ASK_OPT, keep: 'bool' }, run: (S, o) => answerCmd(S, o) },
   // КМ8: keep to the season's work without being asked every season — or give it up, or say when to be called
+  work: { args: { by: 'id', since: 'id', opt: CHANGE_WORK, who: 'id' }, run: changeWork },
   habit: { args: { by: 'id', off: 'bool', low: 'num', till: 'num' }, run: (S, o) => habitCmd(S, o) },
   // m81: the road to power — win people over with a feast, stand against the leader at the gathering, lead your own away
   feast: { args: { by: 'id' }, run: (S, o) => feastCmd(S, o) },
@@ -87,6 +88,8 @@ const HERO_CMD = {
   split: { args: { by: 'id' }, run: (S, o) => splitCmd(S, o) },
   // КМ10.1: help one who is close to standing with you — bread, a debt, a roof, a boat, hands, an old grudge
   favor: { args: { by: 'id', to: 'id' }, run: (S, o) => favorCmd(S, o) },
+  // КМ10.2: ask one of weight to vouch for you before the gathering
+  vouch: { args: { by: 'id', to: 'id' }, run: (S, o) => vouchCmd(S, o) },
   // m84: a chief sets his own share of the common grain
   share: { args: { by: 'id', lvl: ['low', 'mid', 'high'] }, run: (S, o) => shareCmd(S, o) }
 };

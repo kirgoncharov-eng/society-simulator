@@ -110,7 +110,25 @@ function heroPowerHtml(a, g) {
   return `<div class="rel hero-power"><b>Дорога к власти</b> <small class="note">во главе «${esc(g.name)}» — ${esc(P.Lname)}</small>
     <div class="hp-meter" title="Сколько людей встанут за вас против вождя"><i style="width:${pct}%"></i></div>
     <p class="note">За вас встанут ${P.n} из ${P.of}${names ? `: ${names}` : ''}. Чтобы взять власть, нужно ${needN}${P.rets ? ` — у вождя ${P.rets} в дружине, они за него` : ''}. Доверие растёт от пиров, от помощи в голод и честных рядов; падает от отказов и обид.</p>
-    <div class="fbtn">${acts}</div>${heroFavorsHtml(a)}</div>`;
+    <div class="fbtn">${acts}</div>${heroGatheringHtml(a)}${heroFavorsHtml(a)}</div>`;
+}
+// КМ10.2: the gathering with faces — who is for, who follows a voucher, who wavers and what sways him, who is against
+const GATH_SIDE = { for: 'За вас', follow: 'Пойдут за поручителем', waver: 'Колеблются', against: 'Против', guard: 'Дружина вождя' };
+function heroGatheringHtml(a) {
+  const G = typeof SIM.heroGathering === 'function' && SIM.heroGathering(S);
+  if (!G || !G.list.length) return '';
+  const row = x => {
+    const vb = x.canVouch && G.vouchLeft ? `<button type="button" data-hero-cmd="vouch:${x.id}" title="У ${esc(x.name)} есть вес: за ним пойдут те, кто ему верит. ${esc(G.Lname)} это запомнит">Просить поручиться</button>` : '';
+    return `<li>${personBtn(x.id)}${x.vouched ? ' <small class="gath-tag">ручается за вас</small>' : ''}${x.weight && !x.vouched && x.side !== 'guard' ? ' <small class="note">с весом</small>' : ''}
+      ${x.why.length ? `<span class="note"> — ${esc(x.why.join('; '))}</span>` : ''}${x.sway ? `<br><small class="gath-sway">Что склонит: ${esc(x.sway)}</small>` : ''}${vb ? `<div class="fbtn">${vb}</div>` : ''}</li>`;
+  };
+  const groups = ['for', 'follow', 'waver', 'against', 'guard'].map(k => {
+    const xs = G.list.filter(x => x.side === k); if (!xs.length) return '';
+    return `<div class="gath-side gath-${k}"><b>${GATH_SIDE[k]} — ${xs.length}</b><ul>${xs.map(row).join('')}</ul></div>`;
+  }).join('');
+  return `<details class="hero-gath"><summary>Сход: кто как встанет (за вас ${G.n} из ${G.of}, нужно ${G.needN})</summary>
+    <p class="note">${G.win ? 'Если выйти на сход сейчас, деревня пойдёт за вами.' : `Если выйти на сход сейчас, не хватит ${Math.max(1, G.needN - G.n)}.`} Колеблющиеся идут за теми, кому верят: человек с весом, который твёрдо за вас, может поручиться — тогда за ним пойдут и колеблющиеся. Поручителей не больше двух, слово держится полгода.</p>
+    ${groups}</details>`;
 }
 // КМ10.1: those close to standing with the hero — what each one needs, and the deed that would win him
 function heroFavorsHtml(a) {

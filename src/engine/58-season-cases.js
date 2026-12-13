@@ -346,6 +346,7 @@ function seasonCase(S, a, g, T) {
   T.caseT = S.tick; // nothing fits: wait another gap
 }
 function caseResolve(S, a, x, opt, said) {
+  if (x.c === 'winterStay') return answerWinter(S, a, x, opt, said);
   const T = S.hero.task, g = a.group && S._g.get(a.group), C = CASES[x.c];
   if (!T || !g || !C) return said('Поздно: сезон уже другой', false);
   const line = C.run(S, a, g, T, x, opt);
