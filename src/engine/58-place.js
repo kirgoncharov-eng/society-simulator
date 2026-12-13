@@ -115,6 +115,7 @@ function placeTake(S, g, B) {
 // beginSite refused the chosen place though timber, stone and the season allow: the ground is taken
 function placeGround(S, g, site) {
   const K = BUILD_KINDS[site.kind] || {};
+  const vt = g.veto && g.veto['build:' + site.kind]; if (vt && vt.until > S.tick) return false; // КМ9.4: the veche said no, the ground is not the matter
   return g.wood >= (site.wood ?? K.wood ?? 0) && (g.stone || 0) >= (K.stone || 0) && !g.site
     && buildAllowed(S, g, site, constructionSeason(S, g), buildingPhases(site.kind)?.[0][0]) && !(K.window && buildWindow(S, g) < K.window);
 }

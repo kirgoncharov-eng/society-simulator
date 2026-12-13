@@ -36,7 +36,7 @@ function answer(S, seen, pick, log) {
 const newLog = () => ({ asks: {}, offered: {}, picks: {}, cases: {}, turn: 0 });
 
 // 1. a chief: the biggest village's leader after the first year
-const T = { builds: 0, wars: 0, ransoms: 0, allies: 0, takeUp: 0, offered: {}, asks: {}, cases: {}, lines: [] };
+const T = { builds: 0, wars: 0, ransoms: 0, vetoes: 0, raids: 0, allies: 0, takeUp: 0, offered: {}, asks: {}, cases: {}, lines: [] };
 for (let seed = 5000; seed < 5000 + SEEDS; seed++) {
   const S = SIM.newWorld(seed, {});
   for (let d = 0; d < 360; d++) SIM.step(S);
@@ -64,6 +64,7 @@ for (let seed = 5000; seed < 5000 + SEEDS; seed++) {
   const evs = (S.events || []).filter(e => e.id > ev0 && e.gs && e.gs.includes(g.id));
   const wars = evs.filter(e => e.type === 'war' && e.gs[0] === g.id).length, rans = evs.filter(e => e.type === 'ransom' && e.gs[0] === g.id).length;
   const allies = evs.filter(e => e.type === 'alliance').length;
+  T.vetoes += evs.filter(e => e.type === 'gov' && e.gs[0] === g.id && /не пускает/.test(e.text)).length; T.raids += log.picks.raid || 0;
   T.builds += built; T.wars += wars; T.ransoms += rans; T.allies += allies;
   for (const [k, v] of Object.entries(log.offered)) T.offered[k] = (T.offered[k] || 0) + v;
   for (const [k, v] of Object.entries(log.asks)) T.asks[k] = (T.asks[k] || 0) + v;
@@ -73,13 +74,13 @@ for (let seed = 5000; seed < 5000 + SEEDS; seed++) {
 }
 console.log(`roles: глава — предложено ${JSON.stringify(T.offered)}`);
 console.log(`roles: вопросы ${JSON.stringify(T.asks)}; случаи ${JSON.stringify(T.cases)}`);
-console.log(`roles: стройки по слову главы ${T.builds}, походы ${T.wars}, откупы ${T.ransoms}, союзы ${T.allies}, доля убавилась ${T.takeUp}/${SEEDS}`);
+console.log(`roles: стройки по слову главы ${T.builds}, походы ${T.wars}, откупы ${T.ransoms}, набег выбран ${T.raids}, вече не пустило ${T.vetoes}, союзы ${T.allies}, доля убавилась ${T.takeUp}/${SEEDS}`);
 console.log(T.lines.join('\n'));
 for (const k of ['rule', 'build', 'peace']) assert.ok(T.offered[k] >= SEEDS, `a chief was not offered «${k}» every year`);
 assert.ok(!T.offered.serve, 'a chief was offered «work for the village»');
 assert.ok(T.builds >= SEEDS, `the chief's buildings were rarely begun: ${T.builds}`);
 assert.ok(T.takeUp >= Math.ceil(SEEDS / 2), 'the chief\'s share order did not move the take');
-assert.ok(T.wars + T.ransoms + (T.offered.raid ? 0 : 1) >= 1, 'a raid made ready never became a war or a ransom');
+assert.ok(!T.raids || T.wars + T.ransoms + T.vetoes >= 1, 'a raid made ready never became a war, a ransom or a refusal of the veche');
 
 // 2. the other places: a retainer, a master, an old man are offered their own works
 const found = { guard: 0, trade: 0, teach: 0, elder: 0 };

@@ -263,7 +263,11 @@ function roleEnd(S, a, g, T, lines) {
     const B = S._g.get(T.g2), LB = B && S._a.get(B.leader);
     if (B && LB && g && !B.dead) {
       const k = key(g.id, B.id), h = S.hostility[k] || 0, mutual = ((a.trust[LB.id] || 0) + (LB.trust[a.id] || 0)) / 2;
-      if (!allied(S, g.id, B.id) && h < 0.3 && mutual > 0.05) {
+      const can = !allied(S, g.id, B.id) && h < 0.3 && mutual > 0.05;
+      if (can && !(assent(S, g, 'ally', { B }) && (deciding(S, LB) || assent(S, B, 'ally', { B: g })))) { // КМ9.4
+        const v = (g.veto || {})[`ally:${B.id}`], v2 = (B.veto || {})[`ally:${g.id}`];
+        lines.push(v ? `союза с «${B.name}» не будет: вече против (${v.why})` : `союза с «${B.name}» не будет: их вече против${v2 ? ` (${v2.why})` : ''}`);
+      } else if (can) {
         S.alliances.push({ a: g.id, b: B.id, since: S.tick });
         const ev = log(S, 'alliance', `«${g.name}» и «${B.name}» заключают союз`, (g.cx + B.cx) / 2, (g.cy + B.cy) / 2, g.hue, { why: sent([`${a.name} весь сезон ${fem(a, 'слал', 'слала')} к ${nameCase(LB, 'dative')} дары и послов`, `${LB.name} ${fem(LB, 'согласился', 'согласилась')}: союзники не воюют и помогают друг другу`]), who: [a.id, LB.id], gs: [g.id, B.id] });
         bio(S, a, 'alliance', `Заключает союз с «${B.name}»`, ev.id);
@@ -364,6 +368,10 @@ function roleResolve(S, a, x, opt, said) {
     if (opt === 'a' && !a.car && !a.war) best.fighters.unshift(a);
     best.pa = best.fighters.reduce((s, m) => s + fightPow(m, g), 0);
     if (best.fighters.length < 3) return said('Воинов слишком мало', false);
+    // КМ9.4: where there is a veche, the gathering decides; a strong chief goes, and the ones against remember
+    const vo = { B, odds: best.odds, hungry: g.famY === Math.floor(S.tick / 360) };
+    if (!assent(S, g, 'raid', vo)) { if (T && T.k === 'raid') T.off = 1; const v = (g.veto || {})[`raid:${B.id}`]; return said(`Вече не пускает в поход${v ? `: ${v.why}` : ''}`, false); }
+    best.vote = vo.vote;
     const track = w => { if (T) { T.war = w; T.warT = S.tick; T.wg = g.id; T.war2 = B.id; } };
     if (parley(S, g, B, a, best, 0)) { track(-1); if (T) { T.warSaid = 1; caseNote(T, S.events[0].text.replace(/^«/, '«')); } return said(`«${B.name}» откупается, не дожидаясь войска`); }
     const w = startWar(S, g, best, a, g.famY === Math.floor(S.tick / 360));
@@ -376,6 +384,8 @@ function roleResolve(S, a, x, opt, said) {
     if (S.wars.some(w => w.att === A.id || w.def === A.id)) return said('Их войско ушло на другую войну');
     const d = Math.hypot(A.home.x - g.home.x, A.home.y - g.home.y), best = warCalc(S, A, g, LA, S.hostility[key(A.id, g.id)] || 0, d, 0);
     if (best.fighters.length < 3) return said('Их войско разошлось по домам');
+    const payOk = opt !== 'a' || assent(S, g, 'pay', { A, oddsR: best.oddsR }); // КМ9.4: a veche may refuse to pay
+    if (!payOk) { startWar(S, A, best, LA, A.famY === Math.floor(S.tick / 360)); return said(`Вече не хочет платить «${A.name}»: идут войной`); }
     if (opt === 'a' && parleyPay(S, A, g, LA, a, best)) { bio(S, a, 'ransom', `Откупается от войны с «${A.name}»`, S.events[0].id); return said(`Вы откупились от «${A.name}»: три года мира`); }
     startWar(S, A, best, LA, A.famY === Math.floor(S.tick / 360));
     return said(`«${A.name}» идёт на вас войной: ${best.fighters.length} ${pl(best.fighters.length, 'воин', 'воина', 'воинов')}`);

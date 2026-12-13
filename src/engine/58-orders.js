@@ -91,6 +91,8 @@ function buildWait(S, g, O) {
   }
   if (K.stone && (g.stone || 0) < K.stone) return [`ждёт камня: ${Math.floor(g.stone || 0)} из ${K.stone}`, 'stone'];
   const cs = constructionSeason(S, g);
+  const vt = (g.veto || {})['build:' + k]; // КМ9.4
+  if (vt && vt.until > S.tick) return [`вече против: ${vt.why}; спросят снова ${ordYear(vt.until) === ordYear(S.tick) ? 'в этом году' : `в ${ordYear(vt.until)}`}`, 'veto'];
   if (cs === 'frozen') return ['ждёт оттепели: в мороз не строят', 'thaw'];
   if (g.site) return [`ждёт очереди: сейчас ставят ${siteWord(S, g.site)}`, 'queue'];
   if (cs === 'fieldRush') return [inHarvest(S.tick) ? 'ждёт конца жатвы: все руки в поле' : 'ждёт конца сева: все руки в поле', 'rush'];

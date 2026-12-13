@@ -40,6 +40,7 @@ function beginSite(S, g, site, wood = site?.wood ?? BUILD_KINDS[site?.kind]?.woo
   if (!siteClear(S, g, site)) return false; // Ф4: nothing is begun on ground another building takes, or in water
   const clearing = settlementSiteClearing(S, g, site);
   if (clearing.some(c => settlementForestBlocked(S, g, c))) return false;
+  if (!assentBuild(S, g, site)) return false; // КМ9.4: a big building where there is a veche needs the gathering
   // Foundations and yards take only part of a forest cell, unlike clearing it for a field.
   const work = clearing.reduce((sum, c) => sum + (clearanceOf(S, c)?.work || 0) / 8, 0);
   if (work > 0) site.clearing = { cells: clearing, work };

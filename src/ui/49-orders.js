@@ -22,3 +22,13 @@ function chiefOrdersHtml() {
 // the goal bar
 function chiefOrderLine() { const v = chiefOrdersView(); return v && v.line && v.top !== v.cur ? v.line : ''; }
 function chiefOrderBar() { const l = chiefOrderLine(); return l ? `<p class="hg-order"><b>Ваш приказ:</b> ${esc(l)}.</p>` : ''; }
+/* ---------- КМ9.4 Права главы: что вправе вождь при этом укладе и что сказал сход (движок — src/engine/58-assent.js) ---------- */
+const VOTE_KIND = { build: 'стройка', raid: 'набег', pay: 'откуп', ally: 'союз' };
+function chiefRightsHtml() {
+  if (!heroOn() || typeof SIM.chiefRights !== 'function') return '';
+  const a = S._a.get(S.hero.id), g = a && a.group != null && S._g.get(a.group);
+  if (!g || g.leader !== a.id) return '';
+  const R = SIM.chiefRights(S, g, true);
+  const votes = R.votes.slice(0, 4).map(v => `<li class="${v.pass ? 'ho-done' : 'ho-off'}"><b>${esc(ordCap(VOTE_KIND[v.kind] || v.kind))}: ${esc(v.what)}</b> — ${v.gov === 'veche' ? (v.pass ? 'вече за' : 'вече против') : v.over ? 'вы решили сами, хотя большинство против' : 'вы решили, большинство за'}: за ${v.yes}, против ${v.no} <small class="note">· ${esc(ordDate(v.t))}</small>${v.agW && v.agW.length ? `<br><small class="note">против: ${esc(v.agW.map(([w, c]) => `${w} (${c})`).join('; '))}</small>` : ''}${v.forW && v.forW.length ? `<br><small class="note">за: ${esc(v.forW.map(([w, c]) => `${w} (${c})`).join('; '))}</small>` : ''}</li>`).join('');
+  return `<div class="rel hero-orders"><b>Права главы</b> <small class="note">${R.gov === 'veche' ? 'в деревне вече' : 'вы правите один'}</small><ul class="ho-list">${R.lines.map(l => `<li>${esc(ordCap(l))}</li>`).join('')}</ul>${votes ? `<details class="ho-closed" open><summary>Последние сходы</summary><ul class="ho-list">${votes}</ul></details>` : ''}</div>`;
+}
