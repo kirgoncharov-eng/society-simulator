@@ -40,8 +40,15 @@ function buildPlantings3D(kit, W0, season, P, lod = 2) {
   const orchardCrownCol = new T.Color(spring ? 0xeed2da : autumn ? 0x9c8e32 : 0x4f7436);
   const fruitCol = new T.Color(0xd24632);
   const fruitGoldCol = new T.Color(0xe6982e);
-  const hedgeYoungCol = new T.Color(winter ? 0x656c64 : autumn ? 0x9a7d34 : 0x567a3a);
-  const hedgeGrownCol = new T.Color(winter ? 0x55605a : spring ? 0x487234 : autumn ? 0x8e6b2c : 0x3b602c);
+  const hedgeYoungCol = new T.Color(winter ? 0x676f68 : autumn ? 0x9c7b38 : 0x5c7c40);
+  const hedgeGrownCols = winter
+    ? [new T.Color(0x5a645e), new T.Color(0x6b746e), new T.Color(0x4e5854)]
+    : spring
+      ? [new T.Color(0x52763c), new T.Color(0x65884a), new T.Color(0x476a34)]
+      : autumn
+        ? [new T.Color(0x9a7236), new T.Color(0x885830), new T.Color(0x76783c)]
+        : [new T.Color(0x426434), new T.Color(0x50723e), new T.Color(0x3a5a2e)];
+  const hedgeGrownCol = hedgeGrownCols[0];
   const memCol = new T.Color(winter ? 0x85949a : spring ? 0x58863c : autumn ? 0xd48e2c : 0x3f6830);
   if (!C.dark) {
     shootCol.offsetHSL(0, 0.04, 0.05);
@@ -163,38 +170,71 @@ function buildPlantings3D(kit, W0, season, P, lod = 2) {
       }
     }
 
-    // 3. Field hedges along Ф3 field strip edges (f.strip.points, or fallback 18x14) — skip sub-pixel tufts at high overview
+    // 3. Ф7 Field hedges along Ф3 contour edges (f.strip.points) with village-side entrance gap, gateposts & obstacle checks
+    const waterFloor = (typeof WATER_Y === 'number' ? WATER_Y : -3.6) + 0.4;
+    const checkBld = typeof isPointInsideBuilding3D === 'function';
     if (lod >= 1) for (const f of g.fields || []) {
       if (!f.hedge) continue;
       const grown = (W0.tick - f.hedge) > HEDGE_GROWN_TICKS;
       const pts = typeof fieldStripPoints === 'function' ? fieldStripPoints(f) : null;
-      const hCol = grown ? hedgeGrownCol : hedgeYoungCol;
-      const sz = grown ? 2.25 : 1.35;
-      const step = grown ? 3.5 : 5.5;
-      if (pts && pts.length >= 3) {
-        for (let i = 0; i < pts.length; i++) {
-          const p0 = pts[i], p1 = pts[(i + 1) % pts.length];
-          const dx = p1.x - p0.x, dy = p1.y - p0.y, len = Math.hypot(dx, dy);
-          if (len < 1.2) continue;
-          const cnt = Math.max(1, Math.round(len / step));
-          for (let k = 0; k < cnt; k++) {
-            const u = (k + 0.5) / cnt;
-            const wx = p0.x + dx * u, wz = p0.y + dy * u;
-            foliage.add(wx, gh(wx, wz) + sz * 0.42, wz, sz * 1.12, sz * 0.84, sz * 1.12, Math.atan2(dy, dx) + k * 0.5, hCol);
+      const poly = (pts && pts.length >= 3) ? pts : (() => {
+        const ang = f.angle || 0, ca = Math.cos(ang), sa = Math.sin(ang);
+        return [[-9.2, -7.2], [9.2, -7.2], [9.2, 7.2], [-9.2, 7.2]].map(([lx, lz]) => ({
+          x: f.x + lx * ca - lz * sa, y: f.y + lx * sa + lz * ca
+        }));
+      })();
+      // Pick the edge facing the village home to leave a clean farmer entrance gap with twin wooden gateposts
+      let gateEdge = 0, bestD = Infinity;
+      const hx = g.home ? g.home.x : f.x, hy = g.home ? g.home.y : f.y;
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length];
+        const mx = (a.x + b.x) * 0.5, my = (a.y + b.y) * 0.5;
+        const d = Math.hypot(mx - hx, my - hy);
+        if (d < bestD) { bestD = d; gateEdge = i; }
+      }
+      const step = grown ? 2.45 : 4.6;
+      for (let i = 0; i < poly.length; i++) {
+        const p0 = poly[i], p1 = poly[(i + 1) % poly.length];
+        const dx = p1.x - p0.x, dy = p1.y - p0.y, len = Math.hypot(dx, dy);
+        if (len < 1.2) continue;
+        // Outward normal nudging hedge just outside the tilled furrow border
+        const mx0 = (p0.x + p1.x) * 0.5, my0 = (p0.y + p1.y) * 0.5;
+        let nx = -dy / len, ny = dx / len;
+        if (nx * (mx0 - f.x) + ny * (my0 - f.y) < 0) { nx = -nx; ny = -ny; }
+        const outShift = 0.72;
+        const hasGate = i === gateEdge && len >= 6.5;
+        const gateHalf = 2.35;
+        const yaw = Math.atan2(dy, dx);
+        if (hasGate) {
+          for (const side of [-1, 1]) {
+            const gx = mx0 + (dx / len) * side * gateHalf + nx * outShift;
+            const gz = my0 + (dy / len) * side * gateHalf + ny * outShift;
+            const gy = gh(gx, gz);
+            if (gy >= waterFloor && (!checkBld || !isPointInsideBuilding3D(gx, gz, 0.8))) {
+              woodCyl.add(gx, gy + 0.98, gz, 0.32, 1.98, 0.32, 0, P.palisade);
+            }
           }
         }
-      } else {
-        const ang = f.angle || 0, ca = Math.cos(ang), sa = Math.sin(ang);
-        const putEdge = (lx, lz, s) => {
-          const wx = f.x + lx * ca - lz * sa, wz = f.y + lx * sa + lz * ca;
-          foliage.add(wx, gh(wx, wz) + s * 0.45, wz, s * 1.15, s * 0.85, s * 1.15, -ang + lx * 0.3, hCol);
-        };
-        if (grown) {
-          for (let lx = -8.5; lx <= 8.5; lx += 3.4) { putEdge(lx, -7.2, 2.5); putEdge(lx, 7.2, 2.5); }
-          for (let lz = -4.2; lz <= 4.2; lz += 4.2) { putEdge(-9.2, lz, 2.5); putEdge(9.2, lz, 2.5); }
-        } else {
-          for (const lx of [-8.0, 0, 8.0]) { putEdge(lx, -7.2, 1.45); putEdge(lx, 7.2, 1.45); }
-          putEdge(-9.2, 0, 1.45); putEdge(9.2, 0, 1.45);
+        const cnt = Math.max(1, Math.round(len / step));
+        for (let k = 0; k < cnt; k++) {
+          const u = (k + 0.5) / cnt;
+          const along = (u - 0.5) * len;
+          if (hasGate && Math.abs(along) < gateHalf + 0.65) continue;
+          const h0 = Math.abs(Math.round((p0.x + k * 7) * 19 + (p0.y + i * 11) * 31));
+          const jitter = ((h0 % 5) - 2) * 0.16;
+          const wx = p0.x + dx * u + nx * (outShift + jitter);
+          const wz = p0.y + dy * u + ny * (outShift + jitter);
+          const wy = gh(wx, wz);
+          if (wy < waterFloor) continue;
+          if (checkBld && isPointInsideBuilding3D(wx, wz, 1.0)) continue;
+          const hVar = 0.84 + (h0 % 5) * 0.12;
+          const sz = (grown ? 2.42 : 1.35) * hVar;
+          const col = grown ? hedgeGrownCols[h0 % hedgeGrownCols.length] : hedgeYoungCol;
+          foliage.add(wx, wy + sz * 0.38, wz, sz * 1.22, sz * (grown ? 0.92 : 0.72), sz * 1.12, yaw + (h0 % 7) * 0.45, col);
+          // Young hedgerows have rustic wooden support stakes keeping cattle out while shoots grow
+          if (!grown && (k % 2 === 0)) {
+            woodCyl.add(wx, wy + 0.65, wz, 0.22, 1.35, 0.22, 0, P.fence);
+          }
         }
       }
     }
@@ -295,27 +335,61 @@ function drawPlantings2D(c, W0, px, zoom, season) {
       c.restore();
     }
 
-    // 3. Field hedges along Ф3 field strip contours
+    // 3. Ф7 Field hedges along Ф3 contour edges with village-side entrance gap & organic leafy stipple
     for (const f of g.fields || []) {
       if (!f.hedge) continue;
       const grown = (W0.tick - f.hedge) > HEDGE_GROWN_TICKS;
+      const pts = typeof fieldStripPoints === 'function' ? fieldStripPoints(f) : null;
+      const poly = (pts && pts.length >= 3) ? pts : (() => {
+        const ang = f.angle || 0, ca = Math.cos(ang), sa = Math.sin(ang);
+        return [[-9.5, -7.5], [9.5, -7.5], [9.5, 7.5], [-9.5, 7.5]].map(([lx, ly]) => ({
+          x: f.x + lx * ca - ly * sa, y: f.y + lx * sa + ly * ca
+        }));
+      })();
+      let gateEdge = 0, bestD = Infinity;
+      const hx = g.home ? g.home.x : f.x, hy = g.home ? g.home.y : f.y;
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length];
+        const d = Math.hypot((a.x + b.x) * 0.5 - hx, (a.y + b.y) * 0.5 - hy);
+        if (d < bestD) { bestD = d; gateEdge = i; }
+      }
       c.save();
       c.strokeStyle = winter
         ? (C.dark ? '#6a7870' : '#78867e')
         : autumn
-          ? (C.dark ? '#a68236' : '#8f6c28')
-          : (C.dark ? '#56a04a' : '#3d8234');
-      c.lineWidth = px(grown ? 2.3 : 1.5);
-      if (!grown) c.setLineDash([px(2.2), px(2.6)]);
-      if (f.strip?.points?.length >= 3 && typeof traceFieldPoly === 'function') {
-        traceFieldPoly(c, f.strip.points, f.x, f.y, -0.5);
-        c.stroke();
-      } else {
-        c.translate(f.x, f.y);
-        if (f.angle) c.rotate(f.angle);
-        c.strokeRect(-9.5, -7.5, 19, 15);
+          ? (C.dark ? '#9e7a3a' : '#8a662a')
+          : (C.dark ? '#548c46' : '#3d7434');
+      c.fillStyle = c.strokeStyle;
+      c.lineWidth = px(grown ? 2.1 : 1.35);
+      if (!grown) c.setLineDash([px(2.0), px(2.4)]);
+      c.beginPath();
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length];
+        const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+        if (len < 0.5) continue;
+        if (i === gateEdge && len >= 6.5) {
+          const u1 = 0.5 - 2.2 / len, u2 = 0.5 + 2.2 / len;
+          c.moveTo(a.x, a.y); c.lineTo(a.x + dx * u1, a.y + dy * u1);
+          c.moveTo(a.x + dx * u2, a.y + dy * u2); c.lineTo(b.x, b.y);
+        } else {
+          c.moveTo(a.x, a.y); c.lineTo(b.x, b.y);
+        }
       }
+      c.stroke();
       c.setLineDash([]);
+      if (grown && detail) {
+        for (let i = 0; i < poly.length; i++) {
+          const a = poly[i], b = poly[(i + 1) % poly.length];
+          const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+          if (len < 2) continue;
+          const nDot = Math.max(1, Math.round(len / 4.2));
+          for (let k = 0; k < nDot; k++) {
+            const u = (k + 0.5) / nDot;
+            if (i === gateEdge && len >= 6.5 && Math.abs((u - 0.5) * len) < 2.4) continue;
+            c.beginPath(); c.arc(a.x + dx * u, a.y + dy * u, px(1.55), 0, Math.PI * 2); c.fill();
+          }
+        }
+      }
       c.restore();
     }
   }

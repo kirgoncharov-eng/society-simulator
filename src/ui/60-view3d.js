@@ -160,6 +160,7 @@ function collectBuildingPads(W0) {
       pads.push({ x: bd.x, z: bd.y, rIn: rad, rOut: rad + 9.5 });
     }
   }
+  if (typeof appendTracePads3D === 'function') appendTracePads3D(W0, pads);
   return pads;
 }
 function terraceHeights(W0, baseH) {
@@ -252,6 +253,7 @@ function buildClearingCheck(W0) {
   for (const { a, b } of bridgeSpans(W0)) {
     circles.push({ x: (a.x + b.x) * 0.5, z: a.y, r: Math.abs(b.x - a.x) * 0.55 + 6 });
   }
+  if (typeof appendTraceClearings3D === 'function') appendTraceClearings3D(W0, circles);
   // Spatial bucket (25x25 cells of 40 units) for O(1) lookup!
   const B = 25, buckets = Array.from({ length: B * B }, () => []);
   for (const c of circles) {
@@ -1909,7 +1911,8 @@ function rebuildStatic(W0, now) {
   const activeRites = (W0.rites || []).filter(r => W0.tick < r.until);
   const riteSig = activeRites.map(r => `${r.kind}:${Math.round(r.x)},${Math.round(r.y)}`).join(';');
   const shSig = (W0.groups || []).map(g => (g.shelters || []).map(sh => `${sh.id}:${Math.round(sh.x)},${Math.round(sh.y)}`).join(',')).filter(Boolean).join(';');
-  const objSig = `${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}|${riteSig}|${shSig}`;
+  const placeSig = (W0.places || []).filter(p => p.old || p.mon).map(p => `${p.id}:${p.sacred ? 1 : 0}${p.defiled ? 2 : 0}${p.seal?.st || ''}`).join(',');
+  const objSig = `${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}|${riteSig}|${shSig}|${placeSig}`;
   if (objSig === V3.objKey) return;
   V3.objKey = objSig;
   V3.objBuilds = (V3.objBuilds || 0) + 1;
@@ -2026,6 +2029,7 @@ function rebuildStatic(W0, now) {
   if (typeof buildLivestock3D === 'function') buildLivestock3D(kit, W0, season, P, lod);
   if (typeof buildRiverFishing3D === 'function') buildRiverFishing3D(kit, W0, season, P, lod);
   if (typeof buildSketes3D === 'function') buildSketes3D(kit, W0, P);
+  if (typeof buildTracesAndMonuments3D === 'function') buildTracesAndMonuments3D(kit, W0, season, P, lod, nightGlow, bonfires);
   // Stage Д1: Ceremonial rite bonfire & perimeter torches for active feasts/weddings/assemblies (S.rites, +0 draw calls)
   for (const r of activeRites) {
     // Place ceremonial bonfire beside any central well/building so it never clips inside a well!
@@ -2816,6 +2820,7 @@ function render3D(now) {
   }
 
   if (typeof renderSeaVessels3D === 'function') renderSeaVessels3D(W0, now);
+  if (typeof updatePlaceStakes3D === 'function') updatePlaceStakes3D(W0, now);
   if (typeof updateHerds3D === 'function') updateHerds3D(W0, now, SIM.seasonOf(W0.tick, W0.climate), dt);
   const dr = typeof updateDeerActors3D === 'function' ? updateDeerActors3D(W0, now, dt, lod) : 0;
   if (typeof pruneActors3D === 'function') pruneActors3D(now);
@@ -2947,6 +2952,7 @@ function labels3D(W0) {
     put(g.home.x, gh(g.home.x, g.home.y) + 27, g.home.y, html, 'l3', Math.max(88, g.name.length * 8 + 34), 32);
   }
   if (typeof wayLabels3D === 'function') out.push(...wayLabels3D(W0, w, h, placed3D));
+  if (typeof appendOldTraceLabels3D === 'function') appendOldTraceLabels3D(W0, w, h, placed3D, out, hit3D);
   el.innerHTML = out.join('');
 }
 $('v2d').addEventListener('click', () => set3D(false));
