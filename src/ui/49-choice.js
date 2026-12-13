@@ -110,7 +110,20 @@ function heroPowerHtml(a, g) {
   return `<div class="rel hero-power"><b>Дорога к власти</b> <small class="note">во главе «${esc(g.name)}» — ${esc(P.Lname)}</small>
     <div class="hp-meter" title="Сколько людей встанут за вас против вождя"><i style="width:${pct}%"></i></div>
     <p class="note">За вас встанут ${P.n} из ${P.of}${names ? `: ${names}` : ''}. Чтобы взять власть, нужно ${needN}${P.rets ? ` — у вождя ${P.rets} в дружине, они за него` : ''}. Доверие растёт от пиров, от помощи в голод и честных рядов; падает от отказов и обид.</p>
-    <div class="fbtn">${acts}</div></div>`;
+    <div class="fbtn">${acts}</div>${heroFavorsHtml(a)}</div>`;
+}
+// КМ10.1: those close to standing with the hero — what each one needs, and the deed that would win him
+function heroFavorsHtml(a) {
+  const F = typeof SIM.heroFavors === 'function' && SIM.heroFavors(S);
+  if (!F || !F.list.length) return '';
+  const row = x => {
+    const n = x.need, can = n && !n.busy && !F.wait && (n.give === 'work' || (n.give === 'logs' ? F.logs >= 3 : a.wealth >= n.cost));
+    const btn = n ? `<button type="button" data-hero-cmd="favor:${x.id}" ${can ? '' : 'disabled'} title="${esc(can ? 'Помощь оставит его обязанным вам' : n.busy ? n.act : F.wait ? `За один раз помогают одному: следующая помощь через ${dayWord(F.wait)}` : `Не хватает: у вас ${measW(a.wealth)}`)}">${esc(n.act)}</button>` : '';
+    return `<li>${personBtn(x.id)} <small class="note">${x.near ? 'почти за вас' : 'колеблется'}</small><br>${n ? esc(n.text) : `<span class="note">${esc(x.why)}</span>`}${btn ? `<div class="fbtn">${btn}</div>` : ''}</li>`;
+  };
+  return `<details class="hero-favors" open><summary>Кого склонить делом (${F.list.length}${F.more ? ` из ${F.list.length + F.more}` : ''})</summary>
+    <p class="note">Люди встают за того, кто их выручил. Это ещё не ваши, но и не люди ${esc(F.Lgen)}: у кого-то есть нужда, с которой вы можете помочь. Помогают по одному: одно дело в месяц${F.wait ? ` — следующее через ${esc(dayWord(F.wait))}` : ''}.</p>
+    <ul class="favor-list">${F.list.map(row).join('')}</ul></details>`;
 }
 
 /* ----- the rhythm of a life: a page of the year, and «live on to the next turn» ----- */

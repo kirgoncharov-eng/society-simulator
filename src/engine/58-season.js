@@ -194,7 +194,7 @@ function seasonDay(S) {
   if (H.task && H.task.hid !== undefined && H.task.hid !== a.id) { H.task = null; } // a new hero (the heir) chooses afresh
   const g = a.group && S._g.get(a.group), k = seasonKey(S), T = H.task;
   if (H.logs && g && g.home && S.tick % 30 === 0 && hasOwnRoof(S, g, heroFamily(S, g, a)[1]) && !(T && T.k === 'roof')) H.logs = 0; // the timber went into his house
-  if (T && (T.key !== k || !g || !g.home || g.id !== (T.g ?? g.id))) seasonEnd(S, a, g, T);
+  if (T && ((T.key !== k && !(T.favor && S.tick - T.t < FAVOR_DAYS)) || !g || !g.home || g.id !== (T.g ?? g.id))) seasonEnd(S, a, g, T); // КМ10.1: a promised work runs its days
   else if (T) { seasonWork(S, a, g, T); if (H.task === T) seasonCase(S, a, g, T); }
   if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season')) { H.seasonAsked = k; if (!habitSeason(S, a, g)) askSeason(S, a, g); } // КМ8: a kept habit goes on without the question
 }
@@ -273,7 +273,8 @@ function seasonEnd(S, a, g, T) {
     if (L && lt < -0.08) lines.push(`староста ${L.name} косится на вас`);
   } else if (T.k === 'help') {
     const o = S._a.get(T.who);
-    if (o && (o.trust[a.id] || 0) > 0.3) {
+    if (T.favor && o && T.days >= 30) favorSeasonEnd(S, a, g, T, o, lines); // КМ10.1: a season's work for one who needed hands
+    else if (o && (o.trust[a.id] || 0) > 0.3) {
       bond(S, o, a, 'debt', `${a.name} помогал${fem(a, '', 'а')} весь сезон`, 0.6);
       a.rep = Math.min(1, (a.rep || 0) + 0.05);
       lines.push(`семья ${nameCase(o, 'genitive')} вам обязана, о вас добрая молва`);

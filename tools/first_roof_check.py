@@ -16,7 +16,7 @@ async def play(browser, take):
     await p.goto(URL if take else URL + "?roof=1")
     card = p.locator("#focus")
     if take:
-        await card.get_by_role("button", name="Первая крыша · короткая игра").click(timeout=10000)
+        await p.locator('[data-ts="roof"]').click(timeout=10000)
     await card.get_by_text("До холодов нужна крыша").wait_for(timeout=30000)
     assert await p.evaluate("() => __lab().tick") == 210
     if take:
