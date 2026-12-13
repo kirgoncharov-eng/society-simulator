@@ -47,7 +47,7 @@ function orderBuild(S, a, g, B) {
   // the same building ordered again: the old order goes on, and its history says it was repeated
   if (old && old.bk === B.k && old.g === g.id) { B.o = old.n; old.h.push([S.tick, old.st, 'вы повторили распоряжение']); if (old.h.length > ORD_HIST) old.h.shift(); old.rep = (old.rep || 0) + 1; old.ch = S.tick; return old; }
   if (old) orderSet(S, old, 'off', `заменено: вы велели ставить ${BUILD_ACC[B.k]}`, 'replaced');
-  const O = orderNew(S, 'build', BUILD_NOM[B.k], { g: g.id, bk: B.k });
+  const O = orderNew(S, 'build', BUILD_NOM[B.k], { g: g.id, bk: B.k, ...(ASSENT_BIG.has(B.k) && g.wantH !== undefined && livingHouses(g).length < g.wantH && { homeless: 1 }) }); // КМ10.3: begun while families have no roof
   B.o = O.n;
   orderBuildDay(S, a, g, O);
   return O;

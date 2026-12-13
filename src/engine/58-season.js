@@ -219,6 +219,7 @@ function seasonDay(S) {
   if (H.logs && g && g.home && S.tick % 30 === 0 && hasOwnRoof(S, g, heroFamily(S, g, a)[1]) && !(T && T.k === 'roof')) H.logs = 0; // the timber went into his house
   if (T && ((T.key !== k && !(T.favor && S.tick - T.t < FAVOR_DAYS)) || !g || !g.home || g.id !== (T.g ?? g.id))) seasonEnd(S, a, g, T); // КМ10.1: a promised work runs its days
   else if (T) { seasonWork(S, a, g, T); if (H.task === T) seasonCase(S, a, g, T); }
+  if (g && g.home) promisesDay(S, a, g); // КМ10.3
   if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season')) { H.seasonAsked = k; if (!habitSeason(S, a, g)) askSeason(S, a, g); } // КМ8: a kept habit goes on without the question
 }
 function seasonWork(S, a, g, T) {
