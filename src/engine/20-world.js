@@ -131,6 +131,7 @@ function dissolve(S, g, silent) {
   for (const k of g.coppice || []) S.occ[k.c] = 0; for (const o of g.orchards || []) S.occ[o.c] = 0; g.coppice = null; g.orchards = null;
   if (S.arch && S.arch[g.id]) S.arch[g.id].end = S.tick;
   if (g.home) {
+    S._walkingBuildings = null;
     S.ruins = S.ruins || [];
     S.ruins.push({ name: g.name, t: S.tick, x: g.home.x, y: g.home.y, houses: g.houses.concat([g.workshop, g.granary].filter(Boolean)).map(({ x, y, angle, footprint, entrance, frontage, earth, built, kind }) => ({ x, y, angle, footprint, entrance, frontage, earth, built, ...(kind && kind !== 'workshop' && kind !== 'granary' ? { kind } : {}), rotted: true, ruinT: S.tick, ruin: 'left' }) /* no undefined keys: a reload would reorder them; a house left behind falls in, it is not burnt */), fields: g.fields.map(f => ({ x: f.x, y: f.y, ...(f.strip ? { strip: f.strip } : {}) })), plan: g.plan || null, town: g.town ? JSON.parse(JSON.stringify({ ...g.town, elder: null })) : null, fortifications: g.fortifications });
     if (g.fortifications?.length) S.wallV = (S.wallV || 0) + 1;

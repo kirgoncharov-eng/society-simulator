@@ -112,7 +112,7 @@ function fortFinish(S, g, st) {
 // a tributary throws off the yoke (from tribute): those who raised the castle may storm it
 function fortRevolt(S, g, lord, ev) {
   const c = fortOf(lord, 'castle'); if (!c || !(c.corvee || []).includes(g.id) || rnd(S) > 0.3) return;
-  c.state = 'ruin'; fortStats(S).stormed++; refreshBuildViews(lord);
+  c.state = 'ruin'; S._walkingBuildings = null; fortStats(S).stormed++; refreshBuildViews(lord);
   log(S, 'revolt', `Восставшие из «${g.name}» штурмуют и жгут замок «${lord.name}»`, c.x, c.y, g.hue, { why: sent(['этот замок они сами насыпали на барщине', 'первым горит то, что строили из-под палки']), gs: [g.id, lord.id], causes: ev ? [ev] : undefined });
 }
 // a coup in a castle's village: the castle may burn with the old ruler's power
@@ -120,7 +120,7 @@ function fortCoup(S, g, ev) {
   // the treasure: half is scattered among the rebels, the rest the new ruler keeps
   if ((g.hoard || 0) > 2) { const L = S._a.get(g.leader), half = g.hoard * 0.5, mem = g.members.map(id => S._a.get(id)).filter(m => m && m !== L && m.age >= 16); for (const m of mem) m.wealth += half / Math.max(1, mem.length); g.hoard -= half; fortStats(S).hoardSeized += half; }
   const c = fortOf(g, 'castle'); if (!c || rnd(S) > 0.25) return;
-  c.state = 'ruin'; fortStats(S).stormed++; refreshBuildViews(g);
+  c.state = 'ruin'; S._walkingBuildings = null; fortStats(S).stormed++; refreshBuildViews(g);
   log(S, 'revolt', `При перевороте в «${g.name}» горит замок`, c.x, c.y, g.hue, { why: 'замок был опорой свергнутой власти', gs: [g.id], causes: ev ? [ev] : undefined });
 }
 // for the observer

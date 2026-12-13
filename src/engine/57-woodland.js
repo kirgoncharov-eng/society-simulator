@@ -225,6 +225,7 @@ function clearFire(S, g, st, H, ev) {
   // houses next to the burning wood
   const lost = [];
   for (const o of S.groups) { if (!o.home || o.dead) continue; for (const h of o.houses) if (!h.ruined && burnt.some(c => { const q = cellXY(c); return Math.hypot(q.x - h.x, q.y - h.y) < 22; })) { h.ruined = true; h.ruinT = S.tick; h.ruin = 'burnt'; lost.push([o, h]); } }
+  if (lost.length) S._walkingBuildings = null;
   W.fireHouses += lost.length;
   const hit = [...new Set(lost.map(([o]) => o))];
   const fev = log(S, 'fire', `Подсека ${H ? nameCase(H, 'genitive') : `«${g.name}»`} уходит огнём в лес${burnt.length ? `: выгорает ${burnt.length} ${pl(burnt.length, 'участок', 'участка', 'участков')}` : ''}${lost.length ? `, сгорает ${lost.length} ${pl(lost.length, 'дом', 'дома', 'домов')}` : ''}`, st.x, st.y, g.hue, {

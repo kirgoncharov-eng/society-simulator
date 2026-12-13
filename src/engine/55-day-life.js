@@ -32,12 +32,14 @@ function lifeHash(a, b, c) {
 }
 // a walking route for an errand; routes that wade a river are not taken on an errand
 function lifeRoute(S, from, to) {
+  const buildings = walkingBuildings(S);
   let cache = S._lifeRoutes;
-  if (!cache || cache.nav !== S.navV || cache.wall !== S.wallV) cache = S._lifeRoutes = { nav: S.navV, wall: S.wallV, routes: new Map() };
+  if (!cache || cache.nav !== S.navV || cache.wall !== S.wallV || cache.buildings !== buildings)
+    cache = S._lifeRoutes = { nav: S.navV, wall: S.wallV, buildings, routes: new Map() };
   const key = from.x + ',' + from.y + ',' + to.x + ',' + to.y;
   let route = cache.routes.get(key);
   if (route === undefined) {
-    const points = walkPoints(S, { x: from.x, y: from.y }, { x: to.x, y: to.y }), m = points && measureWalk(S, points);
+    const points = walkPoints(S, from, to, buildings), m = points && measureWalk(S, points);
     route = m && !m.crossings.length ? { points: m.points, distances: m.distances, length: m.length } : null;
     if (cache.routes.size >= 8192) cache.routes.clear();
     cache.routes.set(key, route);
@@ -47,13 +49,15 @@ function lifeRoute(S, from, to) {
 const lifeLand = (S, p) => p.x > 4 && p.y > 4 && p.x < 996 && p.y < 996 && !!navigationCosts(S)[cellAt(p.x, p.y)] && S.ter[cellAt(p.x, p.y)] !== 'w';
 // a point near a place, on land, the same for the same person and place
 function lifeNear(S, p, r, seed) {
-  if (!r) return { x: p.x, y: p.y };
+  const buildings = walkingBuildings(S), base = p.entrance || p;
+  if (!r) return walkPoint(S, buildings, base) || base;
   const ang = lifeHash(seed, 11, 0) * Math.PI * 2, d = r * Math.sqrt(lifeHash(seed, 13, 0));
-  const q = { x: Math.round((p.x + Math.cos(ang) * d) * 10) / 10, y: Math.round((p.y + Math.sin(ang) * d) * 10) / 10 };
-  return lifeLand(S, q) ? q : { x: p.x, y: p.y };
+  const q = { x: Math.round((base.x + Math.cos(ang) * d) * 10) / 10, y: Math.round((base.y + Math.sin(ang) * d) * 10) / 10 };
+  return lifeLand(S, q) && !walkBlocker(buildings, q) ? q : walkPoint(S, buildings, base) || base;
 }
 // the gate of a yard faces the middle of the village; the yard itself lies behind the house
 function lifeGate(S, g, h, out) {
+  if (out && h.entrance && lifeLand(S, h.entrance)) return h.entrance;
   const c = g.geometry?.center || g.home, dx = c.x - h.x, dy = c.y - h.y, d = Math.hypot(dx, dy);
   const ux = d > 1 ? dx / d : 1, uy = d > 1 ? dy / d : 0, r = out ? 7 : -6;
   const p = { x: Math.round((h.x + ux * r) * 10) / 10, y: Math.round((h.y + uy * r) * 10) / 10 };
@@ -83,7 +87,8 @@ function addVisit(S, plan, kind, place, t, stay, where) {
     if (go < s.from || end > s.to || go < 0 || end >= DAY_MINUTES) continue;
     const V = plan.visits || [];
     if (V.some(v => go < v.end + 2 && end > v.go - 2)) return null;
-    const v = { kind, place: { x: place.x, y: place.y }, go, at: go + out, back: go + out + stay, end, route, pose: LIFE_POSE[kind] || 'stand' };
+    const stop = route ? route.points[route.points.length - 1] : place;
+    const v = { kind, place: { x: stop.x, y: stop.y }, go, at: go + out, back: go + out + stay, end, route, pose: LIFE_POSE[kind] || 'stand' };
     V.push(v); V.sort((x, y) => x.go - y.go); plan.visits = V;
     return v;
   }

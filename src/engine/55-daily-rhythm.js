@@ -51,13 +51,15 @@ function cellCenter(c) {
 }
 
 function walkingRoute(S, a, x0, y0, x1, y1) {
+  const buildings = walkingBuildings(S);
   const saved = a._walkRoute;
-  const same = saved && saved.x0 === x0 && saved.y0 === y0 && saved.x1 === x1 && saved.y1 === y1;
+  const same = saved && saved.buildings === buildings && saved.x0 === x0 && saved.y0 === y0 && saved.x1 === x1 && saved.y1 === y1;
   if (same && saved.nav === S.navV && saved.wall === S.wallV) return saved.route;
 
   const c0 = cellAt(x0, y0), c1 = cellAt(x1, y1);
   const costs = navigationCosts(S), walls = wallCells(S);
-  const direct = c0 === c1 && !!costs[c0] && S.ter[c0] !== 'w' && !walls[c0];
+  const direct = c0 === c1 && !!costs[c0] && S.ter[c0] !== 'w' && !walls[c0] &&
+    (!buildings.has(c0) || !walkBlocker(buildings, { x: x0, y: y0 }, { x: x1, y: y1 }));
   let route;
   // A dry same-tile walk is independent of changes to remote tiles.
   if (direct) {
@@ -70,19 +72,19 @@ function walkingRoute(S, a, x0, y0, x1, y1) {
       distances: [0, length], length, crossings: [], backCrossings: [] };
   } else {
     let shared = S._walkRoutes;
-    if (!shared || shared.nav !== S.navV || shared.wall !== S.wallV) {
-      shared = S._walkRoutes = { nav: S.navV, wall: S.wallV, routes: new Map() };
+    if (!shared || shared.nav !== S.navV || shared.wall !== S.wallV || shared.buildings !== buildings) {
+      shared = S._walkRoutes = { nav: S.navV, wall: S.wallV, buildings, routes: new Map() };
     }
     const key = x0 + ',' + y0 + ',' + x1 + ',' + y1;
     route = shared.routes.get(key);
     if (route === undefined) {
-      const points = walkPoints(S, { x: x0, y: y0 }, { x: x1, y: y1 });
+      const points = walkPoints(S, { x: x0, y: y0 }, { x: x1, y: y1 }, buildings);
       route = points && measureWalk(S, points);
       if (shared.routes.size >= 4096) shared.routes.clear();
       shared.routes.set(key, route);
     }
   }
-  a._walkRoute = { nav: S.navV, wall: S.wallV, x0, y0, x1, y1, route, direct };
+  a._walkRoute = { nav: S.navV, wall: S.wallV, buildings, x0, y0, x1, y1, route, direct };
   return route;
 }
 
@@ -141,9 +143,9 @@ function walkedNear(a, place, radius) {
 }
 
 function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans, outing, resting = false) {
-  const x = a.x, y = a.y;
-  const originX = shelter?.x ?? x, originY = shelter?.y ?? y;
-  const route = walkingRoute(S, a, originX, originY, tx, ty);
+  const door = shelter?.entrance || shelter || a;
+  const route = walkingRoute(S, a, door.x, door.y, resting ? door.x : tx, resting ? door.y : ty);
+  const origin = route?.points[0] || walkPoint(S, walkingBuildings(S), door) || door;
   const start = Math.ceil(light.sunrise * 60 + a.id % 11 * 2) + (outing?.child?.minutes || 0);
   const finish = Math.floor(light.sunset * 60) - (outing?.child?.minutes || 0);
   const laden = !!(a.haul || a.car);
@@ -192,9 +194,9 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
       if (trip === 'relocation') delete a.relocation;
       if (trip === 'escape') delete a.escape;
     }
-  } else if (local && navigationCosts(S)[cellAt(originX, originY)]) {
-    a.x = originX;
-    a.y = originY;
+  } else if (local && navigationCosts(S)[cellAt(origin.x, origin.y)]) {
+    a.x = origin.x;
+    a.y = origin.y;
   }
 
   if (trip) a._travel = { route, distance, arrived: !!route && distance === route.length };
@@ -202,7 +204,7 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
     plans.set(a.id, {
       kind: outing ? 'riverFish' : trip || (resting || a._workBlocked ? 'home' : a.haul ? 'delivery' : a.rite && S.tick < a.rite.until ? 'rite' : a.job || 'gather'),
       home: house && !house.ruined ? house.id : null,
-      origin: { x: originX, y: originY },
+      origin: { x: origin.x, y: origin.y },
       destination: { x: a.x, y: a.y },
       route: distance > 0 ? { points: route.points, distances: route.distances, length: route.length } : null,
       distance, depart: start, arrive: start + Math.ceil(distance / speed),
