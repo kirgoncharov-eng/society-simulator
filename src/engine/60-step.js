@@ -348,6 +348,7 @@ function produce(S, fishing, light, season) {
             if (v > 0) {
               load(m, kind, v); worked = true;
               if (m.htask && !m.firewood) heroLogs(S, m, v); // m82: the hero's own timber
+              if (!m.firewood && S.hero?.task?.cutter === m.id) hiredTimber(S, m, v);
               const harvest = S.stats.forestTrips ||= [0, 0];
               harvest[0]++; harvest[1] += dist(g.home, point);
               const stock = m.firewood ? 'fuelCut' : 'timberCut';

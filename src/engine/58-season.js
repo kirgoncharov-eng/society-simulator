@@ -108,6 +108,7 @@ function askSeason(S, a, g) {
   const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0]}`, ...last.lines.slice(1)] : [];
   if (H.habitWhy) { why.unshift(`вас позвали: ${H.habitWhy}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
   why.push(`ваш запас — ${fmtM(a.wealth)}; ${SEASON_FLAVOR[s]}`);
+  roofChoices(S, a, g, opts, why, data);
   ask(S, 'season', { ...data, title: `${SEASON_NOM[s]} ${Math.floor(S.tick / 360)}-го года: чем займётесь?`, why, def: chief ? 'rule' : 'serve', opts, help: help.map(t => t.head), s });
 }
 
@@ -116,6 +117,28 @@ function seasonPick(S, a, x, opt, said) {
   const H = S.hero, g = a.group && S._g.get(a.group);
   if (!g || !g.home) return said('Поздно: вы не в деревне', false);
   const T = { k: opt === 'help2' ? 'help' : opt, s: x.s, key: H.seasonAsked, t: S.tick, w0: a.wealth, got: 0, days: 0, logs0: H.logs || 0, st0: a.status };
+  if (opt === 'hostWork') {
+    const lodging = currentLodging(S, a, g);
+    if (!lodging || lodging.d.id !== x.stayDeal || lodging.host.id !== x.stayHost) {
+      delete H.seasonAsked;
+      return said('Вы уже не живёте в этом дворе.', false);
+    }
+    T.k = 'help';
+    T.who = x.stayHost;
+    T.stayDeal = x.stayDeal;
+    T.helpDays = 0;
+  }
+  if (opt === 'pairRoof') {
+    if (a.house || !a.shelter || !canHireCutter(a, S._a.get(x.cutter))) {
+      delete H.seasonAsked;
+      return said('Вместе рубить уже не получится.', false);
+    }
+    T.k = 'roof';
+    T.cutter = x.cutter;
+    T.bought = 0;
+    T.hid = a.id;
+    T.g = g.id;
+  }
   if (opt === 'help' || opt === 'help2') T.who = (x.help || [])[opt === 'help2' ? 1 : 0];
   if (opt === 'court') T.who = courtPicks(S, a);
   if (opt === 'hunt') T.luck = Math.round((0.55 + rnd(S) * 0.9) * 100) / 100; // a fat season or a lean one: nobody knows beforehand
@@ -221,6 +244,7 @@ function seasonWork(S, a, g, T) {
     if (!o || o.group !== g.id) return;
     for (const id of g.members) { const m = S._a.get(id); if (m && m.age >= 14 && (m.id === o.id || m.spouse === o.id || m.father === o.id || m.mother === o.id)) bump(m, a, 0.006); }
     bump(a, o, 0.002);
+    if (T.stayDeal) { T.helpDays++; offerWinter(S, a, g, T); }
   } else if (T.k === 'court') {
     const night = (S.tick - T.t) % 2 === 0; // every other evening at the gatherings
     if (!night) return;
@@ -281,6 +305,7 @@ function seasonEnd(S, a, g, T) {
     } else if (o) lines.push(`семья ${nameCase(o, 'genitive')} стала вам ближе`);
     else lines.push('помогать стало некому');
   }
+  if (T.cutter) lines.push(timberAccount(S, T));
   for (const n of T.notes || []) lines.push(n);
   if (Math.abs(gain) >= 0.5) lines.push(`запас ${gain > 0 ? 'вырос' : 'убыл'} на ${fmtM(Math.abs(gain))}`);
   const rec = { key: T.key, s: T.s, k: T.k, lines, ...(T.habit && { habit: 1 }) };
@@ -295,7 +320,10 @@ function heroSeason(S) {
   if (T && a) {
     const L = T.L != null && S._a.get(T.L);
     now = { k: T.k, s: T.s, days: T.days, got: Math.round(T.got * 10) / 10, who: T.k === 'help' ? [T.who] : T.k === 'court' ? T.who || [] : [] };
-    now.notes = (T.notes || []).slice(); if (T.habit) now.habit = 1;
+    now.notes = (T.notes || []).slice();
+    if (T.cutter) now.notes.push(timberAccount(S, T));
+    if (T.stayDeal && !T.offered) now.notes.push(`помогаете двору, дней — ${T.helpDays} из ${HOST_DAYS}`);
+    if (T.habit) now.habit = 1;
     if (T.k === 'hunt' && T.days >= 20) now.luck = T.luck > 1.15 ? 'зверя много' : T.luck < 0.8 ? 'зверя мало' : '';
     if (T.k === 'learn') { const M = S._a.get(T.who); now.teacher = M ? M.name : ''; now.craft = CRAFT_WORD[T.job] || ''; now.skill = SKILL_WORD((a.xp && a.xp[T.job]) || 0); }
     if (T.k === 'canvass') { const P = heroPower(S); if (P && P.L) { now.sup = P.n; now.of = P.of; now.need = (Math.floor(P.need * P.of) + 1); } }

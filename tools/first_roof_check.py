@@ -41,7 +41,9 @@ async def play(browser, take):
     else:
         assert not r["house"] and r["shelter"] and not r["deal"], r
     await card.get_by_role("button", name="Продолжить за Роху").click()
-    assert await card.is_hidden() and await p.evaluate("() => __lab().hero.id") == 64
+    option = "hostWork" if take else "pairRoof"
+    await card.locator(f'[data-ask-opt$=":{option}"]').wait_for(state="visible")
+    assert await p.evaluate("() => __lab().hero.id") == 64
     assert not errors, errors
     print("постой, Worker, десктоп" if take else "шалаш, без Worker, мобильный размер", r)
     await ctx.close()

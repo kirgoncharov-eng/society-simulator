@@ -23,7 +23,7 @@ const placeOf = (S, a, g) => { const R = rolesOf(S, a, g); return R.includes('ch
 
 // the player keeps to the work he has just chosen (answer with keep) — or gives the habit up
 function habitSet(S, a, opt) {
-  const H = S.hero, k = opt === 'help2' ? 'help' : opt, T = H.task;
+  const H = S.hero, k = opt === 'help2' ? 'help' : opt === 'pairRoof' ? 'roof' : opt, T = H.task;
   if (!HABIT_OK[k] || !T || T.k !== k) { delete H.habit; return; }
   const g = a.group && S._g.get(a.group), old = H.habit;
   H.habit = { k, hid: a.id, t: S.tick, low: old && old.low != null ? old.low : HABIT_LOW, place: placeOf(S, a, g), n: 0 };
