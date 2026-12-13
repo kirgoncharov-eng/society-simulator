@@ -1445,7 +1445,131 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
   }
   body.campaign:not(.full-ui).drawer-closed .drawer-shell{display:none}
   body.campaign:not(.full-ui) .drawer-top{display:flex;padding:7px 10px}
+  body.campaign:not(.full-ui) .cardbox{
+    position:fixed;inset:54px 8px 106px 8px;width:auto;max-height:none;margin:0;z-index:35;
+    background:linear-gradient(180deg,#f8f2e2,#f0e5cb);
+    border:1.5px solid rgba(154,114,54,.68);border-radius:12px;
+    box-shadow:0 16px 40px rgba(28,20,8,.34);overflow-y:auto;
+  }
 }
+
+/* ---------- И4.2 (Шаг 2): Style V Character & Building Inspector Cards (concept-v2/03 & 04) ---------- */
+body.campaign:not(.full-ui) .cardbox:has(.empty){display:none}
+.ci-wrap{display:flex;flex-direction:column;gap:10px;color:#2c241b;font:400 13px/1.42 Inter,system-ui,sans-serif}
+.ci-head{display:flex;align-items:center;gap:12px;padding-right:24px}
+.ci-port{
+  width:70px;height:70px;border-radius:12px;overflow:hidden;flex-shrink:0;
+  border:2px solid #b68332;background:#ede1c4;
+  box-shadow:0 4px 12px rgba(34,24,10,.18),inset 0 0 0 2px #faf4e6;
+}
+.ci-meta{min-width:0;display:flex;flex-direction:column;gap:3px}
+.ci-name{margin:0;font:700 21px/1.12 "Source Serif 4",Georgia,serif;color:#241a10}
+.ci-sub{margin:0;font-size:12px;color:#6a5a46}
+.ci-rel,.ci-badge{
+  display:inline-flex;align-items:center;width:fit-content;
+  padding:2px 9px;border-radius:5px;font:600 11.5px/1.3 Inter,system-ui,sans-serif;
+  border:1px solid transparent;
+}
+.ci-rel{margin-top:2px}
+.tone-gold{background:rgba(218,170,76,.24);border-color:rgba(164,118,40,.52);color:#6e470c}
+.tone-good{background:rgba(82,138,88,.18);border-color:rgba(68,122,74,.45);color:#295730}
+.tone-bad{background:rgba(182,66,54,.17);border-color:rgba(166,55,46,.45);color:#8a231b}
+.tone-warn{background:rgba(210,148,54,.20);border-color:rgba(178,118,36,.48);color:#7c4d0e}
+.tone-neutral{background:rgba(138,104,56,.11);border-color:rgba(154,114,54,.34);color:#5c4b37}
+
+/* 4 Parchment Tabs */
+.ci-tabs{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:2px;
+  border-bottom:1.5px solid rgba(154,114,54,.36);padding-bottom:0;margin:2px 0;
+}
+.ci-tab{
+  min-height:30px;padding:4px 4px 6px;border:0;border-bottom:2.5px solid transparent;border-radius:6px 6px 0 0;
+  background:transparent!important;color:#6a5a46!important;font:600 12px Inter,system-ui,sans-serif;cursor:pointer;
+  transition:color .12s,border-color .12s,background .12s;
+}
+.ci-tab:hover{color:#241a10!important;background:rgba(164,122,58,.08)!important}
+.ci-tab.on{
+  color:#241a10!important;border-bottom-color:#a87628!important;
+  background:rgba(218,170,76,.14)!important;
+}
+
+/* Verbal trait pills */
+.ci-tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:2px}
+.ci-tag{
+  padding:3px 10px;border-radius:999px;font:600 11.5px Inter,system-ui,sans-serif;
+  background:#efe4ca;border:1px solid rgba(154,114,54,.44);color:#3c2d1b;
+}
+
+/* Sections, Facts & Actions */
+.ci-body{display:flex;flex-direction:column;gap:10px}
+.ci-sec{display:flex;flex-direction:column;gap:6px}
+.ci-kicker{
+  margin:0;font:700 10.5px/1.2 Inter,system-ui,sans-serif;
+  text-transform:uppercase;letter-spacing:.08em;color:#7a6345;
+  display:flex;align-items:center;gap:8px;
+}
+.ci-kicker::after{content:"";flex:1;height:1px;background:rgba(154,114,54,.28)}
+.ci-facts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ci-facts li{display:flex;align-items:flex-start;gap:8px;font-size:12.5px;line-height:1.38;color:#2c241b}
+.ci-fico{width:15px;height:15px;margin-top:2px;flex-shrink:0;color:#8c6122}
+.ci-fico svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+.ci-facts li.is-need{background:rgba(218,170,76,.16);padding:6px 8px;border-radius:8px;border:1px solid rgba(164,118,40,.36)}
+.ci-facts li.is-need .ci-fico{color:#9a6618}
+.ci-facts li.is-rumor{font-style:italic;color:#6c5a44}
+.ci-facts li.is-warn{color:#8c2820;font-weight:500}
+.ci-facts li.is-warn .ci-fico{color:#a6372e}
+
+.ci-acts{display:flex;flex-direction:column;gap:6px}
+.ci-act{
+  display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;
+  width:100%;padding:8px 12px;border-radius:8px;cursor:pointer;min-height:42px;
+  background:linear-gradient(180deg,#fbf6ea,#f1e5ca)!important;
+  border:1.2px solid rgba(154,114,54,.55)!important;color:#2c2217!important;
+  box-shadow:0 2px 6px rgba(34,24,10,.08),inset 0 1px 0 rgba(255,252,244,.8);
+}
+.ci-act:hover:not(:disabled){border-color:#966820!important;background:linear-gradient(180deg,#fffdf6,#f6ebd2)!important}
+.ci-act b{display:inline-flex;align-items:center;gap:5px;font:600 13.5px/1.2 "Source Serif 4",Georgia,serif}
+.ci-act b svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+.ci-act small{font:400 11.5px/1.3 Inter,system-ui,sans-serif;color:#6a5a46}
+.ci-act.primary{
+  background:linear-gradient(180deg,#efd187,#d7aa52)!important;
+  border-color:#8f621c!important;color:#241809!important;
+  box-shadow:0 4px 12px rgba(124,84,22,.22),inset 0 1px 0 rgba(255,248,224,.75);
+}
+.ci-act.primary:hover:not(:disabled){background:linear-gradient(180deg,#f5dc9b,#e0b45d)!important}
+.ci-act.primary small{color:#4d3512}
+.ci-act.locked{opacity:.72;cursor:not-allowed;background:#ebe2cd!important;border-color:rgba(138,104,56,.34)!important}
+.ci-acts-raw .fbtn{margin-top:0;flex-direction:column}
+.ci-acts-raw .fbtn button{
+  width:100%;min-height:38px;border-radius:8px;font:600 13.5px "Source Serif 4",Georgia,serif;
+  background:linear-gradient(180deg,#efd187,#d7aa52)!important;border-color:#8f621c!important;color:#241809!important;
+}
+
+.ci-foot-acts{
+  display:flex;flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px solid rgba(154,114,54,.25);
+}
+.ci-foot-acts button{flex:1;min-height:30px;padding:0 8px;font-size:12px;border-radius:7px}
+
+.ci-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ci-list li{padding:5px 7px;border-radius:7px;background:rgba(138,104,56,.07);border:1px solid rgba(154,114,54,.2);font-size:12.5px}
+.ci-list li small{color:#6a5a46}
+.ci-bio{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.ci-bio li{display:grid;grid-template-columns:3.2em 1fr;gap:6px;font-size:12.5px;padding-bottom:4px;border-bottom:1px dashed rgba(154,114,54,.22)}
+.ci-bio time{color:#8a5b16;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* Building / Place Inspector Vignette & Bullets (04-building-inspector.jpg) */
+.ci-vig{width:100%;margin:-2px 0 2px}
+.ci-vig svg{display:block;width:100%;height:auto;border-radius:10px}
+.ci-phead{text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}
+.ci-psub{margin:0;font-size:12px;color:#6a5a46;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+.ci-bullets{margin:2px 0 0;padding-left:16px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;line-height:1.4}
+.ci-bullets li::marker{color:#a87628}
+.ci-warn{
+  display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;
+  background:rgba(210,148,54,.17);border:1px solid rgba(178,118,36,.48);
+  color:#7a4508;font:600 12px/1.35 Inter,system-ui,sans-serif;
+}
+.ci-warn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0}
 </style>
 </head>
 <body>
@@ -15466,7 +15590,7 @@ const placeOf = (S, a, g) => { const R = rolesOf(S, a, g); return R.includes('ch
 
 // the player keeps to the work he has just chosen (answer with keep) — or gives the habit up
 function habitSet(S, a, opt) {
-  const H = S.hero, k = opt === 'help2' ? 'help' : opt, T = H.task;
+  const H = S.hero, k = opt === 'help2' ? 'help' : opt === 'pairRoof' ? 'roof' : opt, T = H.task;
   if (!HABIT_OK[k] || !T || T.k !== k) { delete H.habit; return; }
   const g = a.group && S._g.get(a.group), old = H.habit;
   H.habit = { k, hid: a.id, t: S.tick, low: old && old.low != null ? old.low : HABIT_LOW, place: placeOf(S, a, g), n: 0 };
@@ -17444,6 +17568,116 @@ function roleTail(S, a, g, T) {
   if (T.k === 'elder') return 'судите и мирите';
   return '';
 }
+// КМ1.5. Two one-season bargains, available to any playing settler in the same situation.
+ASK_OPT.push('hostWork', 'pairRoof');
+const HOST_DAYS = 30;
+const PAIR_LOADS = 2;
+
+function currentLodging(S, a, g) {
+  if (!a.lodger || !a.house) return null;
+  const d = S.deals?.find(d => d.kind === 'lodge' && d.from === a.id && d.g === g.id &&
+    d.house === a.house && d.state === 'open' && !d.breach);
+  const host = d && ryadHolder(S, d);
+  if (!host || host.group !== g.id || host.house !== d.house || host.id === a.id) return null;
+  return { d, host };
+}
+
+function canHireCutter(a, m) {
+  return m && m !== a && m.group === a.group && m.age >= 16 && !unfree(m) &&
+    !m.war && !m.car && m.job === 'wood' && !m.firewood && (m.trust[a.id] || 0) >= 0;
+}
+
+function roofChoices(S, a, g, opts, why, data) {
+  const lodging = currentLodging(S, a, g);
+  if (lodging) {
+    const { d, host } = lodging;
+    why.unshift(`вы живёте у ${gnC(host)}. После жатвы надо отдать ${fmtM(d.rent)} зерна`);
+    if (d.until !== harvestAfter(S, 1) || d.until <= S.tick + HOST_DAYS ||
+        seasonKey({ tick: S.tick + HOST_DAYS + ASK_DAYS.season + ASK_DAYS.case + 1, climate: S.climate }) !== seasonKey(S)) return;
+    data.stayDeal = d.id;
+    data.stayHost = host.id;
+    opts.unshift(['hostWork', `Помочь ${dat(host)} и договориться о зимовке`,
+      `Месяц помогайте двору. Если хватит места и ${host.name} вам доверится, можно будет продлить постой ещё на год. Плата за этот год остаётся.`]);
+    return;
+  }
+  if (a.house || !a.shelter || !opts.some(p => p[0] === 'roof')) return;
+  why.unshift('вы ночуете в шалаше. За постой платить не нужно');
+  if (a.wealth < 1 || (S.hero.logs || 0) >= roofCost(g)) return;
+  const m = g.members.map(id => S._a.get(id)).find(o => canHireCutter(a, o));
+  if (!m) return;
+  data.cutter = m.id;
+  opts.unshift(['pairRoof', `Рубить лес на свою избу вместе с ${ins(m)}`,
+    `Вы рубите сами. До конца сезона ${m.name} уступит вам до двух возов из своей рубки. За каждый воз отдадите меру зерна. Можно рубить и в одиночку.`]);
+}
+
+function timberAccount(S, T) {
+  const m = S._a.get(T.cutter);
+  const amount = String(Math.round(T.bought * 10) / 10).replace('.', ',');
+  return `от ${m ? gnC(m) : 'лесоруба'} получено возов — ${amount}, отдано зерна — ${fmtM(T.bought)}`;
+}
+
+// Logs are a family's credit towards the building queue. The wood itself still goes to the village store.
+function hiredTimber(S, m, v) {
+  const H = S.hero, T = H.task, a = heroDeciding(S);
+  const g = S._g.get(T.g);
+  if (!g || T.bought >= PAIR_LOADS || !a || T.hid !== a.id || T.g !== a.group || T.key !== seasonKey(S) || !canHireCutter(a, m) ||
+      a.house || !a.shelter || hasOwnRoof(S, g, heroFamily(S, g, a)[1])) return;
+  const amount = Math.min(v, PAIR_LOADS - T.bought, a.wealth, roofCost(g) - (H.logs || 0));
+  if (amount <= 0) return;
+  a.wealth -= amount;
+  m.wealth += amount;
+  T.bought += amount;
+  H.logs = (H.logs || 0) + amount;
+}
+
+function canExtendStay(S, g, lodging, task) {
+  if (!lodging || lodging.d.id !== task.stayDeal || lodging.host.id !== task.who) return false;
+  const { d, host } = lodging;
+  const house = houseOfDeal(S, d);
+  return !!house && d.until > S.tick && d.until === harvestAfter(S, 1) && (host.trust[d.from] || 0) > 0.3 &&
+    houseFolk(S, g, house).length <= houseRoom(house);
+}
+
+function offerWinter(S, a, g, T) {
+  if (T.offered || T.helpDays < HOST_DAYS || askOpen(S, 'case')) return;
+  T.offered = true;
+  const lodging = currentLodging(S, a, g);
+  if (!canExtendStay(S, g, lodging, T)) {
+    caseNote(T, 'продлить постой не удалось. Нужны место в избе и доверие хозяина');
+    return;
+  }
+  const { d, host } = lodging;
+  ask(S, 'case', { c: 'winterStay', who: host.id, deal: d.id, ev: d.ev, def: 'b',
+    title: `${host.name} зовёт вас остаться на зиму`,
+    why: [`вы месяц помогали семье ${gnC(host)}`, `после этой жатвы с вас ${fmtM(d.rent)} зерна при любом решении`],
+    opts: [['a', 'Остаться ещё на год', `Место за вами до следующей осени. После следующей жатвы отдадите ещё ${fmtM(d.rent)}.`],
+      ['b', 'Уйти в прежний срок', 'После расчёта придётся искать другую крышу.']] });
+}
+
+function answerWinter(S, a, x, opt, said) {
+  const g = S._g.get(a.group), T = S.hero.task;
+  const lodging = g && currentLodging(S, a, g);
+  if (!T || T.stayDeal !== x.deal || T.who !== x.who || !canExtendStay(S, g, lodging, T))
+    return said('Условия изменились. Продлить постой уже нельзя.', false);
+  const { d, host } = lodging;
+  if (opt === 'b') {
+    caseNote(T, 'вы отказались продлевать постой');
+    return said('Срок постоя остался прежним.');
+  }
+  d.until += 360;
+  d.years++;
+  for (const id of d.rights || []) {
+    const right = rightById(S, id);
+    if (right?.what === 'lodge' && right.end === undefined) right.years = d.years;
+  }
+  const line = `постой у ${gnC(host)} продлён ещё на год`;
+  caseNote(T, line);
+  log(S, 'deal', `${a.name} остаётся у ${gnC(host)} ещё на год`, host.x, host.y, g.hue, {
+    who: [a.id, host.id], gs: [g.id], deal: d.id, causes: [d.ev],
+    why: `${a.name} месяц помогал${fem(a, '', 'а')} двору. За каждый год — ${fmtM(d.rent)} зерна.`
+  });
+  return said(`Договорились. Ваш ${line}.`);
+}
 /* ---------- «Ряд»: deals as a system (КМ2) ---------- */
 // A ряд is the old word for a deal. One frame for every deal of the world: an offer, an answer with its reasons, the
 // keeping of it, its end; while it stands somebody holds a right, and the right rests on an event of the chronicle.
@@ -18583,6 +18817,7 @@ function seasonCase(S, a, g, T) {
   T.caseT = S.tick; // nothing fits: wait another gap
 }
 function caseResolve(S, a, x, opt, said) {
+  if (x.c === 'winterStay') return answerWinter(S, a, x, opt, said);
   const T = S.hero.task, g = a.group && S._g.get(a.group), C = CASES[x.c];
   if (!T || !g || !C) return said('Поздно: сезон уже другой', false);
   const line = C.run(S, a, g, T, x, opt);
@@ -18699,6 +18934,7 @@ function askSeason(S, a, g) {
   const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0]}`, ...last.lines.slice(1)] : [];
   if (H.habitWhy) { why.unshift(`вас позвали: ${H.habitWhy}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
   why.push(`ваш запас — ${fmtM(a.wealth)}; ${SEASON_FLAVOR[s]}`);
+  roofChoices(S, a, g, opts, why, data);
   ask(S, 'season', { ...data, title: `${SEASON_NOM[s]} ${Math.floor(S.tick / 360)}-го года: чем займётесь?`, why, def: chief ? 'rule' : 'serve', opts, help: help.map(t => t.head), s });
 }
 
@@ -18707,6 +18943,28 @@ function seasonPick(S, a, x, opt, said) {
   const H = S.hero, g = a.group && S._g.get(a.group);
   if (!g || !g.home) return said('Поздно: вы не в деревне', false);
   const T = { k: opt === 'help2' ? 'help' : opt, s: x.s, key: H.seasonAsked, t: S.tick, w0: a.wealth, got: 0, days: 0, logs0: H.logs || 0, st0: a.status };
+  if (opt === 'hostWork') {
+    const lodging = currentLodging(S, a, g);
+    if (!lodging || lodging.d.id !== x.stayDeal || lodging.host.id !== x.stayHost) {
+      delete H.seasonAsked;
+      return said('Вы уже не живёте в этом дворе.', false);
+    }
+    T.k = 'help';
+    T.who = x.stayHost;
+    T.stayDeal = x.stayDeal;
+    T.helpDays = 0;
+  }
+  if (opt === 'pairRoof') {
+    if (a.house || !a.shelter || !canHireCutter(a, S._a.get(x.cutter))) {
+      delete H.seasonAsked;
+      return said('Вместе рубить уже не получится.', false);
+    }
+    T.k = 'roof';
+    T.cutter = x.cutter;
+    T.bought = 0;
+    T.hid = a.id;
+    T.g = g.id;
+  }
   if (opt === 'help' || opt === 'help2') T.who = (x.help || [])[opt === 'help2' ? 1 : 0];
   if (opt === 'court') T.who = courtPicks(S, a);
   if (opt === 'hunt') T.luck = Math.round((0.55 + rnd(S) * 0.9) * 100) / 100; // a fat season or a lean one: nobody knows beforehand
@@ -18812,6 +19070,7 @@ function seasonWork(S, a, g, T) {
     if (!o || o.group !== g.id) return;
     for (const id of g.members) { const m = S._a.get(id); if (m && m.age >= 14 && (m.id === o.id || m.spouse === o.id || m.father === o.id || m.mother === o.id)) bump(m, a, 0.006); }
     bump(a, o, 0.002);
+    if (T.stayDeal) { T.helpDays++; offerWinter(S, a, g, T); }
   } else if (T.k === 'court') {
     const night = (S.tick - T.t) % 2 === 0; // every other evening at the gatherings
     if (!night) return;
@@ -18872,6 +19131,7 @@ function seasonEnd(S, a, g, T) {
     } else if (o) lines.push(`семья ${nameCase(o, 'genitive')} стала вам ближе`);
     else lines.push('помогать стало некому');
   }
+  if (T.cutter) lines.push(timberAccount(S, T));
   for (const n of T.notes || []) lines.push(n);
   if (Math.abs(gain) >= 0.5) lines.push(`запас ${gain > 0 ? 'вырос' : 'убыл'} на ${fmtM(Math.abs(gain))}`);
   const rec = { key: T.key, s: T.s, k: T.k, lines, ...(T.habit && { habit: 1 }) };
@@ -18886,7 +19146,10 @@ function heroSeason(S) {
   if (T && a) {
     const L = T.L != null && S._a.get(T.L);
     now = { k: T.k, s: T.s, days: T.days, got: Math.round(T.got * 10) / 10, who: T.k === 'help' ? [T.who] : T.k === 'court' ? T.who || [] : [] };
-    now.notes = (T.notes || []).slice(); if (T.habit) now.habit = 1;
+    now.notes = (T.notes || []).slice();
+    if (T.cutter) now.notes.push(timberAccount(S, T));
+    if (T.stayDeal && !T.offered) now.notes.push(`помогаете двору, дней — ${T.helpDays} из ${HOST_DAYS}`);
+    if (T.habit) now.habit = 1;
     if (T.k === 'hunt' && T.days >= 20) now.luck = T.luck > 1.15 ? 'зверя много' : T.luck < 0.8 ? 'зверя мало' : '';
     if (T.k === 'learn') { const M = S._a.get(T.who); now.teacher = M ? M.name : ''; now.craft = CRAFT_WORD[T.job] || ''; now.skill = SKILL_WORD((a.xp && a.xp[T.job]) || 0); }
     if (T.k === 'canvass') { const P = heroPower(S); if (P && P.L) { now.sup = P.n; now.of = P.of; now.need = (Math.floor(P.need * P.of) + 1); } }
@@ -19594,6 +19857,7 @@ function produce(S, fishing, light, season) {
             if (v > 0) {
               load(m, kind, v); worked = true;
               if (m.htask && !m.firewood) heroLogs(S, m, v); // m82: the hero's own timber
+              if (!m.firewood && S.hero?.task?.cutter === m.id) hiredTimber(S, m, v);
               const harvest = S.stats.forestTrips ||= [0, 0];
               harvest[0]++; harvest[1] += dist(g.home, point);
               const stock = m.firewood ? 'fuelCut' : 'timberCut';
@@ -33463,7 +33727,7 @@ function heroTick() {
 window.__labHero = id => heroBecome(id);
 window.__labPause = () => { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); };
 /* ---------- КМ1.5: короткий вход «Первая крыша» в обычную кампанию ---------- */
-const FIRST_ROOF = { seed: 5000, day: 210, hero: 64, host: 66, rent: 1.5 };
+const FIRST_ROOF = { seed: 5000, day: 210, hero: 64, rent: 1.5 };
 let roofRun = null;
 function roofCard(title, details, actions = '') {
   const box = $('focus');
@@ -33498,18 +33762,31 @@ function roofFallback(run, message) {
   if (roofRun !== run) return;
   roofCard('Не вышло начать эту сцену', `<p>${esc(message)}</p>`, roofButton('back', 'К первой высадке', true));
 }
+function firstRoofOffer(world, hero, group) {
+  for (const house of group.houses) {
+    const host = world._a.get(house.owner);
+    if (!host || host.id === hero.id || host.group !== group.id || host.house !== house.id) continue;
+    const offer = { kind: 'lodge', from: hero.id, to: host.id, house: house.id, rent: FIRST_ROOF.rent, years: 1 };
+    if (SIM.judgeDeal(world, offer).ok) return offer;
+  }
+  return null;
+}
 async function startFirstRoof() {
   if (roofRun?.busy) return;
   const run = roofRun = { phase: 'load', busy: true };
   roofStop(); world(FIRST_ROOF.seed, {}, {});
   roofCard('Артель Исан обживается', '<p>Остров проживает первые месяцы. Вы начнёте у шалаша Рохи.</p>');
   if (!await roofAdvance(run, FIRST_ROOF.day)) return;
-  const { hero, host, rent } = FIRST_ROOF, a = S._a.get(hero), b = S._a.get(host);
+  const { hero, rent } = FIRST_ROOF, a = S._a.get(hero);
   const g = a && S._g.get(a.group);
-  if (!a || a.name !== 'Роха' || !g?.home || !a.shelter || a.house || b?.name !== 'Миро' ||
-      b.group !== g.id || !g.houses.some(h => h.id === b.house && h.owner === b.id)) {
-    run.busy = false; roofFallback(run, 'На этом острове Роха и Миро уже живут иначе. Можно начать обычную кампанию.'); return;
+  const offer = a?.name === 'Роха' && a.shelter && !a.house && g?.home ? firstRoofOffer(S, a, g) : null;
+  if (!offer) {
+    run.busy = false; roofFallback(run, 'Сейчас в деревне Рохи не у кого попроситься на постой. Можно начать обычную кампанию.'); return;
   }
+  const { name, sex } = S._a.get(offer.to);
+  run.offer = offer;
+  run.host = { name, sex };
+  run.hostGen = SIM.nameCase(run.host, 'genitive');
   await mainRunner.setHero(hero, false);
   if (typeof resetChoiceUi === 'function') resetChoiceUi();
   const decide = await mainRunner.queueIntent({ id: `roof-decide-${S.tick}`, day: S.tick, revision: 1, kind: 'decide', args: { on: true } });
@@ -33520,18 +33797,19 @@ async function startFirstRoof() {
   run.phase = 'choose'; run.busy = false;
   roofCard('До холодов нужна крыша',
     `<p>Вы Роха из «${esc(g.name)}». Пока вы живёте в шалаше. В запасе: <b>${esc(measW(a.wealth))} зерна</b>.</p>
-     <p>У Миро своя изба. Можно попросить пустить вас. Если он согласится, переедете сразу, а <b>${esc(measW(rent))} зерна отдадите после жатвы</b>. Или оставьте запас себе и пока ночуйте в шалаше.</p>`,
-    roofButton('offer', 'Попроситься к Миро', true) + roofButton('stay', 'Остаться в шалаше'));
+     <p>У ${esc(run.hostGen)} своя изба. Можно попроситься на постой. Если ${esc(name)} согласится, переедете сразу, а <b>${esc(measW(rent))} зерна отдадите после жатвы</b>. Или оставьте запас себе и пока ночуйте в шалаше.</p>`,
+    roofButton('offer', 'Попроситься на постой', true) + roofButton('stay', 'Остаться в шалаше'));
 }
 function roofOutcome(run, deal, requested, rejection) {
   const a = heroA();
   const lodged = deal?.state === 'open' && a?.lodger && a.house === deal.house;
-  const place = lodged ? 'в избе Миро' : a?.house ? 'в доме' : a?.shelter ? 'в шалаше' : 'без крова';
-  const detail = lodged ? `<p>Миро согласился. Сегодня вы ночуете <b>${place}</b>. После жатвы нужно отдать ${esc(measW(deal.rent))} зерна.</p>`
-    : `<p>${requested ? 'Постоя не получилось.' : 'Вы не стали просить Миро и никому не должны за постой.'} Сейчас вы ${place}.</p>`;
+  const place = lodged ? `в избе ${run.hostGen}` : a?.house ? 'в доме' : a?.shelter ? 'в шалаше' : 'без крова';
+  const agreed = sexW(run.host, 'согласился', 'согласилась');
+  const detail = lodged ? `<p>${esc(run.host.name)} ${agreed}. Сегодня вы ночуете <b>${esc(place)}</b>. После жатвы нужно отдать ${esc(measW(deal.rent))} зерна.</p>`
+    : `<p>${requested ? 'Постоя не получилось.' : 'Вы не стали проситься в избу и никому не должны за постой.'} Сейчас вы ${place}.</p>`;
   const why = (deal?.reasons || []).filter(x => typeof x === 'string').join('; ');
   const reason = !lodged && requested && (why || rejection);
-  roofCard(lodged ? 'Ночь под крышей' : requested ? 'Ответ Миро' : 'Пока в шалаше', detail +
+  roofCard(lodged ? 'Ночь под крышей' : requested ? `Ответ ${run.hostGen}` : 'Пока в шалаше', detail +
     (reason ? `<p>${esc(reason)}</p>` : '') +
     (a ? `<p>В запасе: <b>${esc(measW(a.wealth))} зерна</b>. ${lodged ? 'Плата ещё не списана.' : 'Дальше решаете вы.'}</p>` : ''),
     roofButton('continue', 'Продолжить за Роху', true));
@@ -33553,23 +33831,21 @@ document.addEventListener('click', async ev => {
         (run.phase === 'waiting' && action === 'answer'))) return;
   run.busy = true; roofStop();
   for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
-  const a = heroA(), b = S._a.get(FIRST_ROOF.host);
-  if (!a || !b) { run.busy = false; roofFallback(run, 'Рохи или Миро больше нет в этой деревне.'); return; }
+  if (!heroA()) { run.busy = false; roofFallback(run, 'Рохи больше нет в этой деревне.'); return; }
   if (action === 'stay') {
     if (await roofAdvance(run, 2)) roofOutcome(run, null, false);
   } else if (action === 'offer') {
     run.intent = `roof-lodge-${S.tick}`;
-    const view = await mainRunner.queueIntent({ id: run.intent, day: S.tick, revision: 1, kind: 'ryad',
-      args: { kind: 'lodge', from: a.id, to: b.id, house: b.house, rent: FIRST_ROOF.rent, years: 1 } });
+    const view = await mainRunner.queueIntent({ id: run.intent, day: S.tick, revision: 1, kind: 'ryad', args: run.offer });
     if (!view) { roofOutcome(run, null, true, 'Просьбу записать не удалось.'); return; }
-    (S.heroOrders ||= []).push([run.intent, 'попроситься на постой к Миро']);
+    (S.heroOrders ||= []).push([run.intent, 'попроситься на постой']);
     if (!await roofAdvance(run, 1)) return;
     const r = SIM.dayIntentView(S, run.intent)?.result;
     if (!r?.ok) { roofOutcome(run, null, true, r?.why); return; }
     run.deal = r.id; run.phase = 'waiting'; run.busy = false;
-    roofCard('Миро услышал вашу просьбу',
-      '<p>Просьба об избе записана. Миро ещё не ответил. Его ответ придёт на следующем рассвете.</p>',
-      roofButton('answer', 'До ответа Миро', true));
+    roofCard(`${run.host.name} ${sexW(run.host, 'услышал', 'услышала')} вашу просьбу`,
+      '<p>Просьба об избе записана. Ответ придёт на следующем рассвете.</p>',
+      roofButton('answer', 'До ответа', true));
   } else if (await roofAdvance(run, 1)) {
     roofOutcome(run, SIM.dealView(S, run.deal), true);
   }
@@ -41122,6 +41398,715 @@ const CAMP_HUD = (() => {
   else init();
 
   return { portraitSvg, openTitleScreen, closeTitleScreen, update: updateCampaignHud };
+})();
+/* ---------- И4.2 (Шаг 2): Карточки Жителя и Постройки в Стиле В (concept-v2/03 & 04) ---------- */
+// Replaces the dense observer table inside #card with parchment Style V inspector cards ONLY while
+// the player is in clean campaign mode (heroOn() && !body.full-ui).
+// Observer mode («Атлас Эпох») and src/engine/ remain 100% untouched.
+
+const CAMP_CARDS = (() => {
+  const _origCard = typeof card === 'function' ? card : null;
+  const _origHouse = typeof renderHouseCard === 'function' ? renderHouseCard : null;
+  const _origThing = typeof renderThingCard === 'function' ? renderThingCard : null;
+
+  const STATE = { personId: null, tab: 'who' };
+
+  function useCampaignCard() {
+    return typeof heroOn === 'function' && heroOn() && !document.body.classList.contains('full-ui');
+  }
+
+  function ageWords(n) {
+    return typeof yearsW === 'function' ? yearsW(n) : `${Math.floor(n)} л.`;
+  }
+
+  function nameInstr(a) {
+    if (!a) return '';
+    if (typeof SIM !== 'undefined' && typeof SIM.nameCase === 'function') {
+      try { return SIM.nameCase(a, 'instrumental'); } catch (e) {}
+    }
+    return a.name;
+  }
+
+  /* ----- 1. Clean contour SVG icons ----- */
+  const ICO = {
+    work: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3-3a6 6 0 0 1-7.8 7.8l-6.3 6.3a2 2 0 1 1-2.8-2.8l6.3-6.3a6 6 0 0 1 7.8-7.8z"/></svg>',
+    home: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>',
+    kin: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9.5" r="2.2"/><path d="M16 14.2c2.5.4 4.5 2.5 4.5 5.3"/></svg>',
+    bond: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+    clash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5L19.5 9.5M4.5 19.5L17 7M9.5 4.5L4.5 9.5M19.5 19.5L7 7"/></svg>',
+    need: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9-4.3-4.1 5.9-.9z"/></svg>',
+    rumor: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.1A10.7 10.7 0 0 1 12 5c6 0 9.5 7 9.5 7a16.8 16.8 0 0 1-3.3 4.2M6.5 6.5A16.5 16.5 0 0 0 2.5 12s3.5 7 9.5 7a9.7 9.7 0 0 0 4.6-1.1"/></svg>',
+    warn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2.5 20h19L12 3zM12 9v5M12 17h.01"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
+  };
+
+  /* ----- 2. Watercolor-ink SVG vignettes for buildings & places (04-building-inspector.jpg) ----- */
+  function placeVignetteSvg(kind, sub) {
+    const k = kind || 'house';
+    const sky = k === 'old' ? '#dce5e4' : k === 'field' ? '#efe6c6' : '#e4eadf';
+    const ground = k === 'field' ? '#dec67c' : k === 'old' ? '#c9c6b4' : '#cfd3b2';
+
+    let art = '';
+    if (k === 'mill') {
+      art = `
+        <path d="M0 78 Q70 70 135 80 T260 76 L260 104 L0 104 Z" fill="#89b0be" opacity="0.72"/>
+        <path d="M18 86 Q60 80 112 89 T240 86" fill="none" stroke="#f7f2e4" stroke-width="2" opacity="0.75"/>
+        <rect x="66" y="42" width="76" height="40" fill="#a88154" stroke="#2c241b" stroke-width="1.6"/>
+        <path d="M66 52 H142 M66 62 H142 M66 72 H142" stroke="#6f4f2f" stroke-width="1" opacity="0.6"/>
+        <path d="M58 44 L104 18 L150 44 Z" fill="#84643f" stroke="#2c241b" stroke-width="1.7"/>
+        <path d="M74 36 L104 20 L134 36" fill="none" stroke="#c8a875" stroke-width="1" opacity="0.6"/>
+        <rect x="86" y="54" width="14" height="14" fill="#ecd59a" stroke="#2c241b" stroke-width="1.3"/>
+        <circle cx="152" cy="68" r="21" fill="none" stroke="#5b3e22" stroke-width="4"/>
+        <circle cx="152" cy="68" r="14" fill="none" stroke="#7d5833" stroke-width="2"/>
+        <path d="M152 47 V89 M131 68 H173 M137 53 L167 83 M167 53 L137 83" stroke="#5b3e22" stroke-width="2"/>
+        <circle cx="152" cy="68" r="4" fill="#c79b4b" stroke="#2c241b" stroke-width="1.3"/>
+        <path d="M134 86 Q152 80 172 86" fill="none" stroke="#faf5e8" stroke-width="2.6"/>`;
+    } else if (k === 'granary') {
+      art = `
+        <path d="M0 82 Q130 75 260 83 L260 104 L0 104 Z" fill="${ground}"/>
+        <rect x="82" y="74" width="7" height="12" fill="#6b4e30" stroke="#2c241b" stroke-width="1.2"/>
+        <rect x="170" y="74" width="7" height="12" fill="#6b4e30" stroke="#2c241b" stroke-width="1.2"/>
+        <rect x="74" y="42" width="112" height="34" fill="#b08856" stroke="#2c241b" stroke-width="1.6"/>
+        <path d="M74 51 H186 M74 60 H186 M74 68 H186" stroke="#6f4f2f" stroke-width="1" opacity="0.55"/>
+        <path d="M64 44 L130 14 L196 44 Z" fill="#d8b56c" stroke="#2c241b" stroke-width="1.7"/>
+        <rect x="118" y="50" width="24" height="26" fill="#6c4d2d" stroke="#2c241b" stroke-width="1.4"/>
+        <ellipse cx="98" cy="79" rx="9" ry="7" fill="#dfd0aa" stroke="#2c241b" stroke-width="1.3"/>
+        <ellipse cx="110" cy="81" rx="8" ry="6" fill="#d2c095" stroke="#2c241b" stroke-width="1.3"/>`;
+    } else if (k === 'well') {
+      art = `
+        <path d="M0 80 Q130 74 260 80 L260 104 L0 104 Z" fill="${ground}"/>
+        <path d="M100 58 H160 V82 C160 86 100 86 100 82 Z" fill="#a29f96" stroke="#2c241b" stroke-width="1.6"/>
+        <path d="M100 66 H160 M100 74 H160 M118 58 V84 M140 58 V84" stroke="#5b574f" stroke-width="1" opacity="0.65"/>
+        <rect x="104" y="34" width="5" height="24" fill="#6e4f2f" stroke="#2c241b" stroke-width="1.3"/>
+        <rect x="151" y="34" width="5" height="24" fill="#6e4f2f" stroke="#2c241b" stroke-width="1.3"/>
+        <path d="M92 38 L130 16 L168 38 Z" fill="#8b6942" stroke="#2c241b" stroke-width="1.6"/>
+        <line x1="109" y1="45" x2="151" y2="45" stroke="#4d351e" stroke-width="2.2"/>
+        <line x1="130" y1="45" x2="130" y2="57" stroke="#4d351e" stroke-width="1.3"/>
+        <rect x="124" y="54" width="12" height="9" fill="#9c7344" stroke="#2c241b" stroke-width="1.2"/>`;
+    } else if (k === 'smithy' || k === 'kiln' || k === 'bloomery') {
+      art = `
+        <path d="M0 82 Q130 75 260 82 L260 104 L0 104 Z" fill="#c6bda5"/>
+        <path d="M158 28 Q166 16 178 14 Q172 22 182 26" fill="none" stroke="#9e9689" stroke-width="2.5" opacity="0.65"/>
+        <rect x="148" y="26" width="18" height="24" fill="#8c867c" stroke="#2c241b" stroke-width="1.4"/>
+        <rect x="76" y="44" width="94" height="38" fill="#8d6a45" stroke="#2c241b" stroke-width="1.6"/>
+        <path d="M68 46 L123 22 L178 46 Z" fill="#6b5136" stroke="#2c241b" stroke-width="1.7"/>
+        <path d="M96 82 V60 Q112 52 128 60 V82 Z" fill="#46281c" stroke="#2c241b" stroke-width="1.4"/>
+        <ellipse cx="112" cy="76" rx="11" ry="6" fill="#e58c3a" opacity="0.85"/>
+        <path d="M174 78 H194 L190 71 H178 Z" fill="#52565c" stroke="#2c241b" stroke-width="1.3"/>`;
+    } else if (k === 'shrine' || k === 'temple' || k === 'thing') {
+      art = `
+        <path d="M0 82 Q130 74 260 82 L260 104 L0 104 Z" fill="${ground}"/>
+        <path d="M84 82 L94 34 L130 14 L166 34 L176 82 Z" fill="#9a7d58" stroke="#2c241b" stroke-width="1.6"/>
+        <path d="M74 44 L130 14 L186 44 Z" fill="#7c5d3a" stroke="#2c241b" stroke-width="1.6"/>
+        <path d="M130 6 V16 M124 10 H136" stroke="#b68332" stroke-width="2" stroke-linecap="round"/>
+        <rect x="120" y="54" width="20" height="28" rx="9" fill="#4f3923" stroke="#2c241b" stroke-width="1.4"/>
+        <circle cx="130" cy="69" r="4" fill="#f0c365"/>`;
+    } else if (k === 'field') {
+      art = `
+        <path d="M0 64 Q130 56 260 64 L260 104 L0 104 Z" fill="#dfc275"/>
+        <path d="M14 74 Q130 68 246 74 M8 84 Q130 78 252 84 M16 94 Q130 89 244 94" fill="none" stroke="#b28c3e" stroke-width="1.8" opacity="0.7"/>
+        <path d="M40 62 V74 M72 60 V72 M104 59 V71 M136 59 V71 M168 60 V72 M200 62 V74 M32 66 H208" stroke="#785834" stroke-width="1.5"/>
+        <path d="M196 84 C194 68 202 60 208 60 C214 60 222 68 220 84 Z" fill="#d9ad4e" stroke="#2c241b" stroke-width="1.4"/>
+        <path d="M198 73 H218" stroke="#8a6220" stroke-width="1.5"/>
+        <circle cx="48" cy="36" r="14" fill="#e6b754" opacity="0.65"/>`;
+    } else if (k === 'old') {
+      art = `
+        <path d="M0 80 Q130 70 260 80 L260 104 L0 104 Z" fill="${ground}"/>
+        <path d="M72 82 L76 42 L88 38 L92 82 Z" fill="#9a988e" stroke="#2c241b" stroke-width="1.5"/>
+        <path d="M114 84 L118 28 L136 26 L142 84 Z" fill="#aba89e" stroke="#2c241b" stroke-width="1.6"/>
+        <path d="M162 82 L166 44 L178 40 L182 82 Z" fill="#8e8c82" stroke="#2c241b" stroke-width="1.5"/>
+        <path d="M118 38 L134 38 M122 50 L132 58 M132 50 L122 58" stroke="#626058" stroke-width="1.1" opacity="0.65"/>
+        <ellipse cx="128" cy="84" rx="54" ry="7" fill="none" stroke="#7d7a6e" stroke-width="1.2" stroke-dasharray="5 4"/>`;
+    } else if (k === 'village') {
+      art = `
+        <path d="M0 72 Q65 62 130 70 T260 66 L260 104 L0 104 Z" fill="#cfd5b2"/>
+        <path d="M0 86 Q80 78 168 88 T260 83 L260 104 L0 104 Z" fill="#89b0be" opacity="0.72"/>
+        <path d="M14 92 Q78 85 152 94 T246 90" fill="none" stroke="#faf5e8" stroke-width="1.6" opacity="0.7"/>
+        <path d="M16 62 C10 52 18 40 28 42 C34 34 46 38 46 48 C54 52 50 64 40 64 Z" fill="#d9a142" stroke="#2c241b" stroke-width="1.2"/>
+        <path d="M214 60 C210 48 218 36 228 38 C236 32 248 38 248 50 C254 56 248 64 236 64 Z" fill="#5b784e" stroke="#2c241b" stroke-width="1.2"/>
+        <path d="M142 18 Q147 11 155 10" fill="none" stroke="#9e9688" stroke-width="2" opacity="0.6"/>
+        <rect x="46" y="54" width="44" height="24" fill="#ab8356" stroke="#2c241b" stroke-width="1.4"/>
+        <path d="M46 62 H90 M46 70 H90" stroke="#6f4f2f" stroke-width="0.9" opacity="0.55"/>
+        <path d="M40 56 L68 36 L96 56 Z" fill="#d8b56c" stroke="#2c241b" stroke-width="1.5"/>
+        <rect x="61" y="61" width="12" height="10" fill="#f0d591" stroke="#2c241b" stroke-width="1.1"/>
+        <rect x="104" y="44" width="56" height="32" fill="#9d7448" stroke="#2c241b" stroke-width="1.5"/>
+        <path d="M104 52 H160 M104 60 H160 M104 68 H160" stroke="#624426" stroke-width="0.9" opacity="0.55"/>
+        <path d="M96 46 L132 22 L168 46 Z" fill="#8b6942" stroke="#2c241b" stroke-width="1.6"/>
+        <rect x="125" y="56" width="14" height="20" fill="#5e4124" stroke="#2c241b" stroke-width="1.2"/>
+        <rect x="174" y="55" width="40" height="23" fill="#b0895c" stroke="#2c241b" stroke-width="1.4"/>
+        <path d="M174 63 H214 M174 71 H214" stroke="#6f4f2f" stroke-width="0.9" opacity="0.55"/>
+        <path d="M168 57 L194 39 L220 57 Z" fill="#d9b974" stroke="#2c241b" stroke-width="1.5"/>`;
+    } else {
+      // Default: northern log house with roof by material
+      const roofCol = sub === 'тёс' ? '#8c6943' : sub === 'дранка' ? '#9e7c54' : sub === 'дёрн' ? '#7b8d56' : '#dab86f';
+      art = `
+        <path d="M0 78 Q130 70 260 78 L260 104 L0 104 Z" fill="${ground}"/>
+        <path d="M22 66 C14 54 24 40 36 42 C42 32 56 36 56 48 C62 54 56 66 44 66 Z" fill="#d8a244" stroke="#2c241b" stroke-width="1.2" opacity="0.9"/>
+        <path d="M39 66 V78" stroke="#5e4429" stroke-width="2.2"/>
+        <path d="M208 64 C202 52 212 38 224 40 C232 32 246 38 244 50 C250 56 244 66 232 66 Z" fill="#5a774e" stroke="#2c241b" stroke-width="1.2" opacity="0.9"/>
+        <path d="M225 66 V78" stroke="#5e4429" stroke-width="2.2"/>
+        <path d="M20 79 H70 M26 71 V83 M39 71 V83 M52 71 V83 M65 71 V83 M192 79 H242 M198 71 V83 M211 71 V83 M224 71 V83 M237 71 V83" stroke="#7c5d3a" stroke-width="1.4"/>
+        <path d="M162 21 Q168 12 178 10 Q173 16 182 18" fill="none" stroke="#9d9689" stroke-width="2.1" opacity="0.65"/>
+        <rect x="152" y="22" width="12" height="18" fill="#8c7d6d" stroke="#2c241b" stroke-width="1.3"/>
+        <rect x="74" y="46" width="112" height="36" fill="#ab8356" stroke="#2c241b" stroke-width="1.6"/>
+        <path d="M74 54 H186 M74 62 H186 M74 70 H186 M74 77 H186" stroke="#6d4e2d" stroke-width="1" opacity="0.6"/>
+        <path d="M62 48 L130 16 L198 48 Z" fill="${roofCol}" stroke="#2c241b" stroke-width="1.7"/>
+        <path d="M84 38 L130 18 L176 38 M96 44 L130 28 L164 44" fill="none" stroke="#4d351c" stroke-width="0.9" opacity="0.35"/>
+        <rect x="92" y="55" width="15" height="14" fill="#f0d591" stroke="#2c241b" stroke-width="1.3"/>
+        <path d="M99.5 55 V69 M92 62 H107" stroke="#6d4e2d" stroke-width="1"/>
+        <rect x="150" y="55" width="15" height="14" fill="#f0d591" stroke="#2c241b" stroke-width="1.3"/>
+        <path d="M157.5 55 V69 M150 62 H165" stroke="#6d4e2d" stroke-width="1"/>
+        <rect x="120" y="56" width="20" height="26" fill="#6f4f2f" stroke="#2c241b" stroke-width="1.4"/>`;
+    }
+
+    return `<div class="ci-vig"><svg viewBox="0 0 260 104" aria-hidden="true">
+      <defs>
+        <radialGradient id="vig_${k}" cx="50%" cy="45%" r="58%">
+          <stop offset="0%" stop-color="${sky}"/>
+          <stop offset="100%" stop-color="#f5eedc" stop-opacity="0"/>
+        </radialGradient>
+        <clipPath id="vigc_${k}"><rect x="4" y="4" width="252" height="96" rx="10"/></clipPath>
+      </defs>
+      <g clip-path="url(#vigc_${k})">
+        <rect width="260" height="104" fill="url(#vig_${k})"/>
+        ${art}
+      </g>
+      <rect x="4.5" y="4.5" width="251" height="95" rx="9.5" fill="none" stroke="rgba(154,114,54,0.42)" stroke-width="1.2"/>
+    </svg></div>`;
+  }
+
+  /* ----- 3. Direct relationship badge between hero and inspected person ----- */
+  function relationToHero(h, a) {
+    if (!h || !a) return { label: 'Житель острова', tone: 'neutral', mood: 'neutral' };
+    if (h.id === a.id) return { label: 'Это вы', tone: 'gold', mood: 'friend' };
+    if (h.spouse === a.id) return { label: a.sex === 'f' ? 'Ваша жена' : 'Ваш муж', tone: 'gold', mood: 'friend' };
+    if (a.mother === h.id || a.father === h.id) return { label: a.sex === 'f' ? 'Ваша дочь' : 'Ваш сын', tone: 'gold', mood: 'friend' };
+    if (h.mother === a.id || h.father === a.id) return { label: a.sex === 'f' ? 'Ваша мать' : 'Ваш отец', tone: 'gold', mood: 'friend' };
+    if ((h.mother && h.mother === a.mother) || (h.father && h.father === a.father)) {
+      return { label: a.sex === 'f' ? 'Ваша сестра' : 'Ваш брат', tone: 'good', mood: 'friend' };
+    }
+    const b = (a.bonds && a.bonds[h.id]) || (h.bonds && h.bonds[a.id]);
+    if (b) {
+      const kind = b[0];
+      if (kind === 'enemy') return { label: 'Ваш враг', tone: 'bad', mood: 'foe' };
+      if (kind === 'rival') return { label: a.sex === 'f' ? 'Ваша соперница' : 'Ваш соперник', tone: 'bad', mood: 'foe' };
+      if (kind === 'love') return { label: a.sex === 'f' ? 'Возлюбленная' : 'Возлюбленный', tone: 'gold', mood: 'friend' };
+      if (kind === 'sworn') return { label: 'Побратим', tone: 'good', mood: 'friend' };
+      if (kind === 'friend') return { label: a.sex === 'f' ? 'Подруга' : 'Ваш друг', tone: 'good', mood: 'friend' };
+      if (kind === 'debt') return { label: a.bonds && a.bonds[h.id] ? 'Обязан вам' : 'Вы обязаны', tone: 'gold', mood: 'friend' };
+      if (kind === 'mentor') return { label: 'Наставник', tone: 'good', mood: 'friend' };
+      if (kind === 'pupil') return { label: a.sex === 'f' ? 'Ученица' : 'Ученик', tone: 'good', mood: 'friend' };
+    }
+    const t = (a.trust && a.trust[h.id]) || 0;
+    if (t <= -0.35) return { label: a.sex === 'f' ? 'Враждебна к вам' : 'Враждебен к вам', tone: 'bad', mood: 'foe' };
+    if (t <= -0.12) return { label: a.sex === 'f' ? 'Недоверчива к вам' : 'Недоверчив к вам', tone: 'bad', mood: 'foe' };
+    if (t >= 0.32) return { label: 'Доверяет вам', tone: 'good', mood: 'friend' };
+    if (t >= 0.12) return { label: a.sex === 'f' ? 'Расположена к вам' : 'Расположен к вам', tone: 'good', mood: 'friend' };
+    if (a.group !== h.group) return { label: 'Из другой общины', tone: 'neutral', mood: 'neutral' };
+    return { label: 'Сосед по общине', tone: 'neutral', mood: 'neutral' };
+  }
+
+  /* ----- 4. Distinct verbal trait tags (replaces 8 progress bars) ----- */
+  function capFirst(s) { return s ? s[0].toUpperCase() + s.slice(1) : ''; }
+
+  function personTraitTags(a) {
+    const cands = [];
+    const add = (key, val, score) => {
+      if (typeof SIM.word !== 'function') return;
+      const w = SIM.word(key, val, a);
+      if (!w) return;
+      const short = w.split(',')[0].trim();
+      if (short.length <= 24) cands.push({ text: capFirst(short), score });
+    };
+    add('ambition', a.ambition, Math.abs((a.ambition || 0.5) - 0.45) + 0.05);
+    add('coop', a.coop, Math.abs((a.coop || 0.5) - 0.5));
+    add('skill', a.skill, Math.abs((a.skill || 0.5) - 0.5) + 0.04);
+    add('norm', a.norm, Math.abs((a.norm || 0.5) - 0.5) * 0.85);
+    if (typeof SIM.repLvl === 'function') {
+      const r = SIM.repLvl(a);
+      if (r >= 0.72 || r <= 0.28) add('rep', r, 0.48);
+    }
+    if (a.master && typeof TITLE !== 'undefined' && TITLE[a.master]) {
+      cands.push({ text: capFirst(TITLE[a.master]), score: 0.9 });
+    }
+    const seen = new Set();
+    return cands.sort((x, y) => y.score - x.score).filter(x => {
+      const k = x.text.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    }).slice(0, 3);
+  }
+
+  /* ----- 5. Honest «Что вам известно» facts (КМ1.3 compliant) ----- */
+  function knownFactsAbout(h, a, g, favorEntry) {
+    const facts = [];
+    const sameGroup = h && a.group != null && a.group === h.group;
+    const L = g && S._a.get(g.leader);
+
+    // 1. Need from КМ10.1 if applicable
+    if (favorEntry && favorEntry.need) {
+      facts.push({ icon: ICO.need, html: `<b>Нужда:</b> ${esc(favorEntry.need.text)}`, cls: 'is-need' });
+    }
+
+    // 2. Direct personal bond with hero
+    const fromHero = h && h.bonds && h.bonds[a.id];
+    const fromOther = a.bonds && a.bonds[h.id];
+    const hb = fromHero || fromOther;
+    if (hb && hb[3]) {
+      const badBond = hb[0] === 'enemy' || hb[0] === 'rival';
+      const txt = fromHero ? capFirst(esc(hb[3])) : `Помнит: «${esc(hb[3])}»`;
+      facts.push({ icon: badBond ? ICO.clash : ICO.bond, cls: badBond ? 'is-warn' : '', html: `${txt} (г. ${Math.floor((hb[1] || 0) / 360)})${typeof evLink === 'function' ? evLink(hb[5]) : ''}` });
+    }
+
+    // 3. Visible village standing / role / current work
+    if (g && g.home) {
+      const job = typeof JOB !== 'undefined' && JOB[a.job] ? JOB[a.job] : '';
+      const roof = a.house && !a.lodger ? 'свой дом' : a.house && a.lodger ? 'живёт на постое' : a.shelter ? 'живёт в шалаше' : 'без крыши';
+      if (a.role === 'leader') {
+        facts.push({ icon: ICO.work, html: `Правит общиной «${esc(g.name)}» (${g.members.length} чел.)` });
+      } else if (job || roof) {
+        facts.push({ icon: ICO.work, html: `${capFirst([job, roof].filter(Boolean).join(' · '))}` });
+      }
+    }
+
+    // 4. Family summary (visible to neighbours)
+    if (sameGroup || h.spouse === a.id) {
+      const sp = a.spouse && S._a.get(a.spouse);
+      const kids = S.agents.filter(o => o.mother === a.id || o.father === a.id).length + (S.kids || []).filter(k => k.mo === a.id || k.fa === a.id).length;
+      if (sp || kids) {
+        const spTxt = sp ? `${a.sex === 'f' ? 'Замужем за' : 'Женат на'} ${typeof personBtn === 'function' ? personBtn(sp.id) : esc(sp.name)}` : (a.sex === 'f' ? 'Не замужем' : 'Не женат');
+        facts.push({ icon: ICO.kin, html: `${spTxt}${kids ? ` · детей: ${kids}` : ''}` });
+      }
+    }
+
+    // 5. Known village events involving this person (filtered strictly by SIM.knowsEv)
+    if (typeof SIM.knowsEv === 'function' && S.events) {
+      const knownEv = S.events.find(e => e && (e.who || []).includes(a.id) && SIM.knowsEv(S, e.id) && e.type !== 'genesis' && e.type !== 'boat');
+      if (knownEv && knownEv.text && facts.length < 4) {
+        const shortTxt = knownEv.text.length > 88 ? knownEv.text.slice(0, 86) + '…' : knownEv.text;
+        facts.push({ icon: ICO.home, html: `${esc(shortTxt)} <small>(г. ${Math.floor((knownEv.t || 0) / 360)})</small>${typeof evLink === 'function' ? evLink(knownEv.id) : ''}` });
+      }
+    }
+
+    // 6. If outsider or little is known: honest rumor line (matches concept 03)
+    if (!sameGroup) {
+      facts.push({ icon: ICO.rumor, html: `О делах в «${esc(g ? g.name : 'чужой стороне')}» доходят лишь слухи`, cls: 'is-rumor' });
+    } else if (L && L === h && a !== h && a.res > 0.45) {
+      facts.push({ icon: ICO.warn, html: `Открыто ропщет на ваши порядки в деревне`, cls: 'is-warn' });
+    }
+
+    return facts.slice(0, 4);
+  }
+
+  /* ----- 6. Direct player actions right on the Character Card («Ваши дела с ...») ----- */
+  function buildPersonActions(h, a, g, favorInfo) {
+    const out = [];
+    if (!h || !a || h.id === a.id) return out;
+    const sameG = a.group != null && a.group === h.group;
+
+    // Picking a partner for a ryad from Hero pane
+    if (typeof HERO_UI !== 'undefined' && HERO_UI.pick) {
+      const title = (typeof RYAD_TITLE !== 'undefined' && RYAD_TITLE[HERO_UI.pick]) || 'Рядиться';
+      out.push(`<button type="button" class="ci-act primary" data-hero-with="${a.id}"><b>${esc(title)} с ${esc(nameInstr(a))}</b><small>Выбран для уговора</small></button>`);
+      return out;
+    }
+
+    // 1. КМ10.1 Help in need (favor)
+    if (favorInfo && favorInfo.entry && favorInfo.entry.need) {
+      const f = favorInfo.all, n = favorInfo.entry.need;
+      const can = !n.busy && !f.wait && (n.give === 'work' || (n.give === 'logs' ? f.logs >= 3 : h.wealth >= n.cost));
+      const sub = can
+        ? 'Помощь оставит человека обязанным вам'
+        : n.busy ? 'Сейчас нельзя выполнить'
+          : f.wait ? `Следующая помощь через ${typeof dayWord === 'function' ? dayWord(f.wait) : f.wait + ' дн.'}`
+            : `Не хватает запаса (у вас ${typeof measW === 'function' ? measW(h.wealth) : Math.round(h.wealth)})`;
+      out.push(`<button type="button" class="ci-act${can ? ' primary' : ' locked'}" data-hero-cmd="favor:${a.id}" ${can ? '' : 'disabled'}>
+        <b>${can ? '' : ICO.lock}${esc(n.act)}</b><small>${esc(sub)}</small>
+      </button>`);
+    }
+
+    // 2. Courtship (if hero is unmarried and candidate is eligible)
+    if (!h.spouse && h.age >= 16 && !a.spouse && a.age >= 16 && a.sex !== h.sex && typeof SIM.courtChoices === 'function') {
+      const cc = SIM.courtChoices(S, h.id, 24).find(c => c.id === a.id);
+      if (cc) {
+        const lbl = h.sex === 'f' ? `Позвать ${a.name} в мужья` : `Посвататься к ${a.name}`;
+        const sub = `${cc.likely ? 'Скорее согласится' : 'Скорее откажет'}${cc.why && cc.why.length ? ` · ${cc.why[0]}` : ''}`;
+        out.push(`<button type="button" class="ci-act primary" data-hero-cmd="court:${a.id}"><b>${esc(lbl)}</b><small>${esc(sub)}</small></button>`);
+      }
+    }
+
+    // 3. Ryads (lodge, share field, pledge) inside same village
+    if (sameG && g && g.home) {
+      if (!h.house && a.house) {
+        out.push(`<button type="button" class="ci-act${!out.length ? ' primary' : ''}" data-hero-deal="lodge:${a.id}"><b>Проситься на постой</b><small>Ночевать в избе ${esc(a.name)} за долю зерна</small></button>`);
+      }
+      if ((g.fields || []).some(x => x.owner === a.id && !x.pledge && !x.share)) {
+        out.push(`<button type="button" class="ci-act" data-hero-deal="share:${a.id}"><b>Взять поле исполу</b><small>Пахать поле за половину урожая</small></button>`);
+      }
+      if ((a.wealth || 0) > 10 && (h.house || (g.fields || []).some(x => x.owner === h.id))) {
+        out.push(`<button type="button" class="ci-act" data-hero-deal="pledge:${a.id}"><b>Попросить зерна в заклад</b><small>Под залог двора или поля</small></button>`);
+      }
+      // 4. Guardian if hero has small children and this person is not an enemy/rival
+      const hasSmall = (S.kids || []).some(k => k.mo === h.id || k.fa === h.id);
+      const curWard = typeof wardOf === 'function' ? wardOf(h) : null;
+      const rel = relationToHero(h, a);
+      if (hasSmall && rel.tone !== 'bad' && a.id !== h.spouse && a.age >= 20 && a.age < 60 && (!curWard || curWard.id !== a.id)) {
+        out.push(`<button type="button" class="ci-act" data-hero-cmd="guardian:${a.id}"><b>Назвать опекуном детей</b><small>Присмотрит за малыми, если с вами случится беда</small></button>`);
+      }
+    }
+
+    return out.slice(0, 3);
+  }
+
+  /* ----- 7. Render Character Inspector in Style V (03-character-inspector.jpg) ----- */
+  function renderCampaignPersonCard(a) {
+    const el = $('card');
+    if (!el || !a) return;
+    if (STATE.personId !== a.id) { STATE.personId = a.id; STATE.tab = 'who'; }
+
+    const h = heroA();
+    const g = a.group != null && S._g.get(a.group);
+    const L = g && S._a.get(g.leader);
+    const rel = relationToHero(h, a);
+    const tags = personTraitTags(a);
+    const sameG = h && a.group != null && a.group === h.group;
+
+    // Favor info (КМ10.1)
+    let favorInfo = null;
+    if (typeof SIM.heroFavors === 'function') {
+      const all = SIM.heroFavors(S);
+      const entry = all && (all.list || []).find(x => x.id === a.id);
+      if (entry) favorInfo = { all, entry };
+    }
+
+    const roleShort = !g ? 'Одиночка'
+      : a.role === 'leader' ? (g.home ? 'Вождь' : 'Вожак')
+        : a.role === 'lt' ? (a.sex === 'f' ? 'Старшая' : 'Старший')
+          : a.role === 'retainer' ? 'Дружинник'
+            : a.master && typeof TITLE !== 'undefined' && TITLE[a.master] ? capFirst(TITLE[a.master])
+              : (g.home ? (a.sex === 'f' ? 'Общинница' : 'Общинник') : 'В ватаге');
+
+    const port = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(a, { tag: 'insp', mood: rel.mood }) : '';
+    const whoLbl = a.sex === 'f' ? 'Кто она' : 'Кто он';
+
+    let bodyHtml = '';
+    if (STATE.tab === 'who') {
+      const voice = typeof voiceCardHtml === 'function' ? voiceCardHtml(a) : '';
+      const facts = knownFactsAbout(h, a, g, favorInfo ? favorInfo.entry : null);
+      const acts = buildPersonActions(h, a, g, favorInfo);
+      bodyHtml = `
+        ${tags.length ? `<div class="ci-tags">${tags.map(t => `<span class="ci-tag">${esc(t.text)}</span>`).join('')}</div>` : ''}
+        ${voice}
+        <div class="ci-sec">
+          <h4 class="ci-kicker">Что вам известно</h4>
+          <ul class="ci-facts">${facts.map(f => `<li class="${f.cls || ''}"><span class="ci-fico">${f.icon}</span><span>${f.html}</span></li>`).join('')}</ul>
+        </div>
+        ${acts.length ? `<div class="ci-sec"><h4 class="ci-kicker">Ваши дела с ${esc(nameInstr(a))}</h4><div class="ci-acts">${acts.join('')}</div></div>` : ''}
+        <div class="ci-foot-acts">
+          <button type="button" id="cfollow" aria-pressed="${follow}">${follow ? 'Не следить' : 'Следить'}</button>
+          ${g && g.home ? `<button type="button" data-vcard="${g.id}">Деревня</button><button type="button" data-vh="${g.id}">История</button>` : ''}
+        </div>`;
+    } else if (STATE.tab === 'ties') {
+      const fam = typeof famTxt === 'function' ? famTxt(a, g, L) : '';
+      // Filter named bonds: show own/family/same-village or known events
+      const bs = Object.entries(a.bonds || {}).map(([id, b]) => [S._a.get(+id), b])
+        .filter(([o, b]) => o && (b[0] !== 'love' || a.id === h.id || o.id === h.id || (typeof SIM.knowsEv === 'function' && b[5] && SIM.knowsEv(S, b[5]))))
+        .sort((x, y) => ((typeof BOND_ORDER !== 'undefined' ? BOND_ORDER[x[1][0]] : 5) - (typeof BOND_ORDER !== 'undefined' ? BOND_ORDER[y[1][0]] : 5)) || y[1][2] - x[1][2]);
+      const bondsHtml = bs.length
+        ? `<ul class="ci-list">${bs.slice(0, 10).map(([o, b]) => `<li>${typeof personBtn === 'function' ? personBtn(o.id) : esc(o.name)} — <b>${esc(SIM.bondLabel(a, o, b[0]))}</b><br><small>${esc(b[3])}, г. ${Math.floor((b[1] || 0) / 360)}${typeof evLink === 'function' ? evLink(b[5]) : ''}</small></li>`).join('')}</ul>`
+        : '<p class="note">Заметных личных связей пока нет.</p>';
+      const chiefLine = sameG && g && L && L !== a
+        ? (() => { const t = a.trust[L.id] || 0; return `<p class="rel">К вождю ${esc(L.name)}: <b>${t > 0.3 ? 'доверяет' : t > 0 ? 'скорее доверяет' : t > -0.2 ? 'присматривается' : 'не доверяет'}</b>.</p>`; })()
+        : '';
+      bodyHtml = `
+        ${fam ? `<div class="ci-sec"><h4 class="ci-kicker">Семья и род</h4>${fam}</div>` : ''}
+        ${chiefLine}
+        <div class="ci-sec"><h4 class="ci-kicker">Ближние и недруги</h4>${bondsHtml}</div>`;
+    } else if (STATE.tab === 'yard') {
+      const yHtml = typeof yardHtml === 'function' ? yardHtml(a) : '';
+      const fHtml = typeof faithTxt === 'function' ? faithTxt(a, g) : '';
+      const hHtml = typeof homeTxt === 'function' ? homeTxt(a, g) : '';
+      const wealthLine = sameG ? `<p class="rel"><b>Запас:</b> ${typeof measW === 'function' ? esc(measW(a.wealth)) : a.wealth.toFixed(1)}${a.made ? ` · сделал орудий: ${a.made}` : ''}.</p>` : '';
+      bodyHtml = `
+        ${wealthLine}
+        ${yHtml || '<p class="note">Своего двора в деревне пока нет.</p>'}
+        ${fHtml}${hHtml}`;
+    } else {
+      // Tab: Память (life chronicle + witness)
+      const wit = typeof witnessTxt === 'function' ? witnessTxt(a, g) : '';
+      const bio = (a.bio || []).slice(-14).reverse();
+      const bioHtml = bio.length
+        ? `<ol class="ci-bio">${bio.map(b => `<li><time>г. ${Math.floor((b[0] || 0) / 360)}</time><span>${esc(b[2])}${b[3] && typeof evLink === 'function' ? evLink(b[3]) : ''}</span></li>`).join('')}</ol>`
+        : '<p class="note">Заметных событий в памяти ещё немного.</p>';
+      bodyHtml = `
+        ${wit ? `<div class="ci-sec"><h4 class="ci-kicker">Помнит своими глазами</h4>${wit}</div>` : ''}
+        <div class="ci-sec"><h4 class="ci-kicker">Летопись жизни</h4>${bioHtml}</div>`;
+    }
+
+    const tabs = [
+      ['who', whoLbl],
+      ['ties', 'Связи'],
+      ['yard', 'Двор'],
+      ['mem', 'Память']
+    ].map(([k, lbl]) => `<button type="button" class="ci-tab${STATE.tab === k ? ' on' : ''}" data-ci-tab="${k}">${lbl}</button>`).join('');
+
+    el.innerHTML = `<div class="ci-wrap">
+      <div class="ci-head">
+        <div class="ci-port">${port}</div>
+        <div class="ci-meta">
+          <h3 class="ci-name">${esc(a.name)}</h3>
+          <p class="ci-sub">${esc(roleShort)}${g ? ` · «${esc(g.name)}»` : ''} · ${esc(ageWords(a.age))}</p>
+          <span class="ci-rel tone-${rel.tone}">${esc(rel.label)}</span>
+        </div>
+      </div>
+      <div class="ci-tabs" role="tablist">${tabs}</div>
+      <div class="ci-body">${bodyHtml}</div>
+    </div>`;
+  }
+
+  /* ----- 8. Render House & Building Cards in Style V (04-building-inspector.jpg) ----- */
+  function renderCampaignHouseCard() {
+    const el = $('card');
+    if (!el || !selHouse || typeof SIM.houseView !== 'function') return false;
+    const hv = SIM.houseView(S, selHouse.gid, selHouse.hid);
+    const obj = typeof selectedHouseObj === 'function' ? selectedHouseObj() : null;
+    if (!hv || !obj) { selHouse = null; el.innerHTML = EMPTY; return true; }
+
+    const h = heroA();
+    const isHeroHouse = h && h.house === selHouse.hid && h.group === selHouse.gid;
+    const title = capFirst(hv.word || 'Изба');
+    const yrB = Math.floor((hv.built || 0) / 360);
+    const badge = obj.h.ruined
+      ? { text: obj.h.rotted ? 'Развалины' : 'Погорелец', tone: 'bad' }
+      : isHeroHouse ? { text: 'Ваш дом', tone: 'gold' }
+        : hv.worn ? { text: 'Обветшала', tone: 'warn' }
+          : { text: 'Крепкая', tone: 'good' };
+
+    const bullets = [];
+    const roofWord = hv.roof && hv.roof.word ? hv.roof.word : 'солома';
+    bullets.push(`<b>Кровля и сруб:</b> ${esc(roofWord)} · поставлена в г. ${yrB}${hv.builder ? ` (${esc(hv.builder)})` : ''}`);
+    if (hv.owner) {
+      bullets.push(`<b>Хозяин:</b> ${hv.ownerId ? personBtn(hv.ownerId) : esc(hv.owner)}${hv.lot ? ` · ${hv.lot.street === 0 ? 'главная улица' : `улица ${hv.lot.street + 1}`}` : ''}`);
+    }
+    if (hv.people && hv.people.length) {
+      bullets.push(`<b>Живут здесь:</b> ${hv.people.map(p => personBtn(p.id)).join(', ')}${hv.kids ? ` и ${hv.kids} мал.` : ''}`);
+    } else {
+      bullets.push(`<b>Сейчас здесь:</b> дом пустует`);
+    }
+    if (hv.out && hv.out.length) bullets.push(`<b>Во дворе:</b> ${esc(hv.out.join(', '))}`);
+
+    const warn = obj.h.ruined ? 'Дом разрушен — жить в нём нельзя.'
+      : hv.worn ? 'Сруб обветшал: скоро понадобится починка.' : '';
+
+    const acts = [];
+    if (h && h.group === selHouse.gid && !h.house && hv.ownerId && hv.ownerId !== h.id && !obj.h.ruined) {
+      acts.push(`<button type="button" class="ci-act primary" data-hero-deal="lodge:${hv.ownerId}"><b>Проситься на постой</b><small>Поговорить с хозяином ${esc(hv.owner)} о крове на зиму</small></button>`);
+    }
+
+    const evs = (hv.events || []).slice(-3).reverse();
+    el.innerHTML = `<div class="ci-wrap ci-place">
+      ${placeVignetteSvg('house', roofWord)}
+      <div class="ci-phead">
+        <h3 class="ci-name">${esc(title)}</h3>
+        <p class="ci-psub">Жилой двор · «${esc(hv.village)}» <span class="ci-badge tone-${badge.tone}">${esc(badge.text)}</span></p>
+      </div>
+      <ul class="ci-bullets">${bullets.map(b => `<li>${b}</li>`).join('')}</ul>
+      ${warn ? `<div class="ci-warn">${ICO.warn}<span>${esc(warn)}</span></div>` : ''}
+      ${acts.length ? `<div class="ci-sec"><h4 class="ci-kicker">Ваши дела на этом месте</h4><div class="ci-acts">${acts.join('')}</div></div>` : ''}
+      ${evs.length ? `<div class="ci-sec"><h4 class="ci-kicker">Память двора</h4><ul class="ci-list">${evs.map(e => `<li>г. ${Math.floor((e.t || 0) / 360)} — ${esc(e.text || e.what || '')}${e.id && typeof evLink === 'function' ? evLink(e.id) : ''}</li>`).join('')}</ul></div>` : ''}
+      <div class="ci-foot-acts">
+        <button type="button" data-vcard="${selHouse.gid}">О деревне</button>
+        <button type="button" data-vh="${selHouse.gid}">История</button>
+        <button type="button" data-orbit="${selHouse.gid}">Облёт</button>
+      </div>
+    </div>`;
+    return true;
+  }
+
+  function renderCampaignThingCard() {
+    const el = $('card'), t = typeof selThing !== 'undefined' ? selThing : null;
+    if (!el || !t) return false;
+    const h = heroA();
+
+    if (t.kind === 'build') {
+      const g = S._g.get(t.gid), b = g && (g.builds || []).find(x => x.id === t.bid);
+      if (!g || !b) return false;
+      const word = typeof thingWord === 'function' ? capFirst(thingWord(b.kind)) : capFirst(b.kind);
+      const yrB = Math.floor((b.built || 0) / 360);
+      const badge = b.state === 'ruin' ? { text: 'Развалины', tone: 'bad' }
+        : b.state === 'burned' ? { text: 'Сгорела', tone: 'bad' }
+          : (b.wear || 0) > 0.72 ? { text: 'Обветшала', tone: 'warn' }
+            : { text: 'Крепкая', tone: 'good' };
+
+      const bullets = [];
+      bullets.push(`<b>Построена:</b> г. ${yrB}${b.approvedBy != null && S._a.get(b.approvedBy) ? ` · велел ${personBtn(b.approvedBy)}` : ''}`);
+      const ownTxt = b.owner?.type === 'family' && S._a.get(b.owner.id) ? `хозяин ${personBtn(b.owner.id)}` : b.owner?.type === 'faith' ? 'принадлежит вере деревни' : 'общее владение деревни';
+      bullets.push(`<b>Права и доли:</b> ${ownTxt}`);
+
+      // Rights linked to this village/mill
+      if (b.kind === 'mill' && typeof SIM.rightsOf === 'function') {
+        const rs = (SIM.rightsOf(S, { group: g.id }) || []).concat(h ? SIM.rightsOf(S, h.id).filter(r => r.of === g.id) : []).slice(0, 2);
+        for (const r of rs) {
+          bullets.push(`<b>Уговор:</b> ${esc(r.word)}${r.basisText ? ` (${esc(r.basisText)})` : ''}${r.basis && typeof evLink === 'function' ? evLink(r.basis) : ''}`);
+        }
+      }
+      if (b.kind === 'granary') bullets.push(`<b>В амбаре:</b> ${typeof goodsTxt === 'function' ? goodsTxt(g.treasury, 'food') : Math.round(g.treasury)} на ${g.members.length} едоков`);
+      if (b.kind === 'well' && g.wsrc) bullets.push(`<b>Вода:</b> ${Math.round(g.wd || 0)} шагов${g.dirty > 0.35 ? ' · вода мутная' : ' · чистая'}`);
+
+      const jobs = (typeof WORK_AT !== 'undefined' && WORK_AT[b.kind]) || [];
+      const workers = g.members.map(id => S._a.get(id)).filter(a => a && jobs.includes(a.job));
+      if (workers.length) bullets.push(`<b>Сейчас здесь:</b> ${workers.slice(0, 4).map(a => personBtn(a.id)).join(', ')}`);
+
+      const warn = b.state === 'ruin' || b.state === 'burned' ? 'Постройка не работает — нужно отстроить заново.'
+        : (b.wear || 0) > 0.72 ? 'Требуется починка, иначе обрушится.'
+          : (b.kind === 'well' && g.dirty > 0.35) ? 'Вода мутная: люди чаще болеют.' : '';
+
+      const pActs = typeof heroPlaceActs === 'function' ? heroPlaceActs(g, b.kind) : '';
+      el.innerHTML = `<div class="ci-wrap ci-place">
+        ${placeVignetteSvg(b.kind)}
+        <div class="ci-phead">
+          <h3 class="ci-name">${esc(word)}</h3>
+          <p class="ci-psub">Постройка · «${esc(g.name)}» <span class="ci-badge tone-${badge.tone}">${esc(badge.text)}</span></p>
+        </div>
+        <ul class="ci-bullets">${bullets.map(x => `<li>${x}</li>`).join('')}</ul>
+        ${warn ? `<div class="ci-warn">${ICO.warn}<span>${esc(warn)}</span></div>` : ''}
+        ${pActs ? `<div class="ci-sec"><h4 class="ci-kicker">Ваши дела на этом месте</h4><div class="ci-acts-raw">${pActs}</div></div>` : ''}
+        <div class="ci-foot-acts">
+          <button type="button" data-vcard="${g.id}">О деревне</button>
+          <button type="button" data-vh="${g.id}">История</button>
+        </div>
+      </div>`;
+      return true;
+    }
+
+    if (t.kind === 'field') {
+      const g = S._g.get(t.gid), f = g && g.fields && g.fields[t.fi];
+      if (!g || !f) return false;
+      const o = f.owner != null && S._a.get(f.owner);
+      const fert = (f.fert || 0) >= 0.75 ? { t: 'Тучное', tone: 'good' } : (f.fert || 0) >= 0.45 ? { t: 'Доброе', tone: 'gold' } : { t: 'Скудное', tone: 'warn' };
+      const yr0 = Math.floor((S.tick || 0) / 360), sown = f.cropYear === yr0 && f.sown, sIdx = SIM.seasonOf(S.tick, S.climate);
+      const crop = sown ? (sIdx === 3 ? 'хлеб поспел' : f.tended ? 'засеяно и прополото' : 'засеяно') : sIdx === 0 ? 'под снегом' : 'ждёт пахоты';
+      const share = f.share && SIM.dealView ? SIM.dealView(S, f.share) : null;
+      const pledge = f.pledge && SIM.dealView ? SIM.dealView(S, f.pledge) : null;
+
+      const bullets = [
+        `<b>Состояние:</b> ${esc(crop)}`,
+        `<b>Владелец:</b> ${o ? personBtn(o.id) : g.land === 'private' ? 'без хозяина' : 'общее поле деревни'}`
+      ];
+      if (share) bullets.push(`<b>Исполу:</b> ${esc(share.what || '')}${share.askerName ? ` — пашет ${esc(share.askerName)}` : ''}${typeof evLink === 'function' ? evLink(share.ev) : ''}`);
+      if (pledge) bullets.push(`<b>В залоге:</b> ${esc(pledge.what || '')}${typeof evLink === 'function' ? evLink(pledge.ev) : ''}`);
+
+      const pActs = typeof heroPlaceActs === 'function' ? heroPlaceActs(g, 'field', f) : '';
+      el.innerHTML = `<div class="ci-wrap ci-place">
+        ${placeVignetteSvg('field')}
+        <div class="ci-phead">
+          <h3 class="ci-name">Пашня</h3>
+          <p class="ci-psub">Угодье · «${esc(g.name)}» <span class="ci-badge tone-${fert.tone}">${esc(fert.t)}</span></p>
+        </div>
+        <ul class="ci-bullets">${bullets.map(x => `<li>${x}</li>`).join('')}</ul>
+        ${pledge ? `<div class="ci-warn">${ICO.warn}<span>Поле находится в залоге.</span></div>` : ''}
+        ${pActs ? `<div class="ci-sec"><h4 class="ci-kicker">Ваши дела на этом месте</h4><div class="ci-acts-raw">${pActs}</div></div>` : ''}
+        <div class="ci-foot-acts"><button type="button" data-vcard="${g.id}">О деревне</button></div>
+      </div>`;
+      return true;
+    }
+
+    if (t.kind === 'place') {
+      const p = (S.places || []).find(x => x.id === t.id);
+      if (!p) return false;
+      const ov = p.old && SIM.oldView ? SIM.oldView(S).find(o => o.id === p.id) : null;
+      const sv = p.seal && SIM.ownView ? SIM.ownView(S).sealed : null;
+      const kind = ov ? ({ ring: 'Каменный круг Прежних', ford: 'Старый брод Прежних', mound: 'Курган Прежних', spring: 'Запертый родник Прежних' }[ov.old] || 'След Прежних') : 'Памятное место';
+      const badge = ov?.defiled ? { text: 'Осквернено', tone: 'bad' } : ov?.sacred ? { text: 'Святое', tone: 'gold' } : { text: 'Древнее', tone: 'neutral' };
+      const bullets = [`<b>Происхождение:</b> ${p.t > 0 ? `с г. ${Math.floor(p.t / 360)}` : 'стояло на острове до первых лодок'}`];
+      if (sv) {
+        const stTxt = { sealed: 'Ключ завален камнями: воды нет', digging: `Камни разбирают: ${Math.round(100 * sv.dug / sv.need)} %`, bitter: 'Вода горькая', fresh: 'Вода пресная, не сохнет в засуху', salt: 'Вода солёная' }[sv.st];
+        if (stTxt) bullets.push(`<b>Родник:</b> ${esc(stTxt)}`);
+      }
+      if (ov && ov.tales && ov.tales.length) {
+        bullets.push(`<b>Предание:</b> «${esc(ov.tales[0].village)}» — ${esc(ov.tales[0].tale)}`);
+      }
+      const pActs = typeof heroPlaceActs === 'function' && sv ? heroPlaceActs(null, 'sealed', sv) : '';
+      el.innerHTML = `<div class="ci-wrap ci-place">
+        ${placeVignetteSvg('old')}
+        <div class="ci-phead">
+          <h3 class="ci-name">${esc(p.name)}</h3>
+          <p class="ci-psub">${esc(kind)} <span class="ci-badge tone-${badge.tone}">${esc(badge.text)}</span></p>
+        </div>
+        <ul class="ci-bullets">${bullets.map(x => `<li>${x}</li>`).join('')}</ul>
+        ${pActs ? `<div class="ci-sec"><h4 class="ci-kicker">Ваши дела на этом месте</h4><div class="ci-acts-raw">${pActs}</div></div>` : ''}
+      </div>`;
+      return true;
+    }
+
+    if (t.kind === 'village') {
+      const g = S._g.get(t.gid);
+      if (!g || !g.home) return false;
+      const r = typeof RC !== 'undefined' && RC.get(g.id) || (SIM.regime ? SIM.regime(S, g) : null);
+      const L = S._a.get(g.leader);
+      const bullets = [
+        `<b>Население:</b> ${g.members.length} чел. · основана в г. ${Math.floor((g.founded || 0) / 360)}`,
+        `<b>Глава:</b> ${L ? personBtn(L.id) : 'нет'}${r ? ` · ${esc(r.type.toLowerCase())}` : ''}`,
+        `<b>Общий амбар:</b> ${typeof goodsTxt === 'function' ? goodsTxt(g.treasury, 'food') : Math.round(g.treasury)}`
+      ];
+      const warn = g.thirst ? 'Деревня страдает от жажды!' : g.sick ? 'В деревне ходит мор!' : '';
+      el.innerHTML = `<div class="ci-wrap ci-place">
+        ${placeVignetteSvg('village')}
+        <div class="ci-phead">
+          <h3 class="ci-name">«${esc(g.name)}»</h3>
+          <p class="ci-psub">Поселение острова <span class="ci-badge tone-${h && h.group === g.id ? 'gold' : 'neutral'}">${h && h.group === g.id ? 'Ваша деревня' : 'Соседи'}</span></p>
+        </div>
+        <ul class="ci-bullets">${bullets.map(x => `<li>${x}</li>`).join('')}</ul>
+        ${warn ? `<div class="ci-warn">${ICO.warn}<span>${esc(warn)}</span></div>` : ''}
+        <div class="ci-foot-acts">
+          <button type="button" data-vh="${g.id}">Летопись деревни</button>
+          <button type="button" data-orbit="${g.id}">Облёт</button>
+        </div>
+      </div>`;
+      return true;
+    }
+
+    return false;
+  }
+
+  /* ----- 9. Wrap global card/renderHouseCard/renderThingCard cleanly ----- */
+  if (_origCard) {
+    card = function () {
+      if (!useCampaignCard()) return _origCard();
+      if (!sel) {
+        if (selHouse) { renderHouseCard(); return; }
+        if (typeof selThing !== 'undefined' && selThing) { renderThingCard(); return; }
+        return _origCard();
+      }
+      selHouse = null;
+      const a = S._a && S._a.get(sel);
+      if (!a) return _origCard();
+      renderCampaignPersonCard(a);
+    };
+  }
+  if (_origHouse) {
+    renderHouseCard = function () {
+      if (!useCampaignCard()) return _origHouse();
+      if (!renderCampaignHouseCard()) _origHouse();
+    };
+  }
+  if (_origThing) {
+    renderThingCard = function () {
+      if (!useCampaignCard()) return _origThing();
+      if (!renderCampaignThingCard()) _origThing();
+    };
+  }
+
+  /* ----- 10. Tab switch clicks inside #card ----- */
+  document.addEventListener('click', ev => {
+    const t = ev.target.closest && ev.target.closest('[data-ci-tab]');
+    if (!t || !useCampaignCard()) return;
+    STATE.tab = t.dataset.ciTab;
+    card();
+  });
+
+  return { state: STATE, placeVignetteSvg };
 })();
 }
 
