@@ -430,14 +430,14 @@ function makeWaterShaderMat(T) {
         float glint = pow(max(dot(N, H), 0.0), mix(92.0, 28.0, uFrozen)) * (1.0 - uNight * 0.85);
         col += uSunCol * (spec * 0.58 + glint * 0.48) * mix(0.40 + 0.60 * distFade, 0.30, uFrozen);
 
-        // Crisp multi-band animated white surf foam rolling onto beaches and riverbanks (concept-3d-village.jpg!)
-        float shoreZone = (1.0 - smoothstep(0.005, 0.30, depth)) * inMap;
-        float edgeRim = (1.0 - smoothstep(0.0, 0.068, depth)) * inMap;
-        float surf1 = sin(depth * 44.0 - uTime * 2.0 + w1 * 1.7 + warp * 0.9);
-        float surf2 = sin(depth * 24.0 - uTime * 1.25 - w2 * 1.4 + warp * 0.6);
-        float surfCrest = (smoothstep(0.24, 0.82, surf1) * 0.68 + smoothstep(0.42, 0.90, surf2) * 0.42) * shoreZone;
-        float foam = clamp((edgeRim * 0.85 + surfCrest) * (1.0 - uFrozen * 0.75), 0.0, 0.96);
-        vec3 foamCol = mix(vec3(0.95, 0.98, 0.99), vec3(0.22, 0.28, 0.38), uNight * 0.75);
+        // Crisp multi-band animated warm paper-cream surf foam rolling onto beaches and riverbanks (concept-v2)
+        float shoreZone = (1.0 - smoothstep(0.005, 0.28, depth)) * inMap;
+        float edgeRim = (1.0 - smoothstep(0.0, 0.062, depth)) * inMap;
+        float surf1 = sin(depth * 42.0 - uTime * 1.85 + w1 * 1.7 + warp * 0.9);
+        float surf2 = sin(depth * 22.0 - uTime * 1.15 - w2 * 1.4 + warp * 0.6);
+        float surfCrest = (smoothstep(0.28, 0.84, surf1) * 0.62 + smoothstep(0.46, 0.92, surf2) * 0.36) * shoreZone;
+        float foam = clamp((edgeRim * 0.78 + surfCrest) * (1.0 - uFrozen * 0.75), 0.0, 0.90);
+        vec3 foamCol = mix(vec3(0.95, 0.93, 0.87), vec3(0.24, 0.29, 0.38), uNight * 0.75);
         col = mix(col, foamCol, foam);
 
         // Frozen winter sea/river ice blend
@@ -844,16 +844,22 @@ function init3D() {
   V3.groundGeo = new T.PlaneGeometry(1000, 1000, 150, 150); V3.groundGeo.rotateX(-Math.PI / 2); V3.groundGeo.translate(500, 0, 500);
   const groundMat = lam(0xffffff, { map: V3.tex }, 0.94);
   V3.cloudUniform = { value: 0 };
+  V3.wetUniform = { value: 0 };
+  V3.autumnUniform = { value: 0 };
   if (!isMob3) {
-    // High-frequency world-space detail + sharp granite cliff strata on steep slopes + soft drifting cloud shadows (0 extra draw calls!)
+    // High-frequency watercolor ground brushwork + granite cliffs + rain-slick muddy wheel ruts + cloud shadows (0 extra draw calls!)
     groundMat.onBeforeCompile = shader => {
       shader.uniforms.uCloudTime = V3.cloudUniform;
+      shader.uniforms.uRainWet = V3.wetUniform;
+      shader.uniforms.uAutumn = V3.autumnUniform;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vGndWPos;\nvarying vec3 vGndWNorm;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGndWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvGndWNorm = normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz);');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
 uniform float uCloudTime;
+uniform float uRainWet;
+uniform float uAutumn;
 varying vec3 vGndWPos;
 varying vec3 vGndWNorm;
 float gHash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
@@ -871,28 +877,59 @@ if (cliffK > 0.005) {
   vec3 granite = mix(vec3(0.28, 0.27, 0.24), vec3(0.50, 0.47, 0.41), grain);
   diffuseColor.rgb = mix(diffuseColor.rgb, granite, cliffK * 0.70);
 }
-// Close-up watercolor meadow & soil micro-grain (warm grass brushwork, dirt grit, sand & moss)
+// Close-up watercolor meadow, dirt-track grit & autumn fallen leaf flecks (eliminates flat plastic ground!)
 float gCamD = length(cameraPosition - vGndWPos);
-float gDetF = 1.0 - smoothstep(90.0, 520.0, gCamD);
+float gDetF = 1.0 - smoothstep(95.0, 560.0, gCamD);
+// Detect warm sandy dirt roads, dark muddy wheel ruts & packed earth pads (higher red than green)
+float earthMask = clamp((diffuseColor.r - diffuseColor.g) * 6.2 - 0.04, 0.0, 1.0) * smoothstep(0.025, 0.14, diffuseColor.r) * (1.0 - cliffK);
 if (gDetF > 0.005) {
-  float nLo = gNoise2(gWP * 0.16) - 0.5;
-  float nMid = gNoise2(gWP * 0.72 + vec2(17.3, 9.1)) - 0.5;
-  float nHi = gNoise2(gWP * 2.40 + vec2(4.7, 31.4)) - 0.5;
-  float micro = nLo * 0.46 + nMid * 0.36 + nHi * 0.18;
-  diffuseColor.rgb *= 1.0 + micro * 0.32 * gDetF;
-  diffuseColor.rgb += vec3(0.022, 0.017, 0.005) * max(0.0, nLo * 0.6 + nMid + nHi * 0.4) * gDetF;
+  float nLo = gNoise2(gWP * 0.14) - 0.5;
+  float nMid = gNoise2(gWP * 0.68 + vec2(17.3, 9.1)) - 0.5;
+  float nHi = gNoise2(gWP * 2.55 + vec2(4.7, 31.4)) - 0.5;
+  float micro = nLo * 0.44 + nMid * 0.36 + nHi * 0.20;
+  diffuseColor.rgb *= 1.0 + micro * 0.36 * gDetF;
+  diffuseColor.rgb += vec3(0.024, 0.018, 0.004) * max(0.0, nLo * 0.5 + nMid + nHi * 0.5) * gDetF;
+  // Scattered dry rusty/golden fallen leaf specks across autumn verges & grass (concept-v2)
+  if (uAutumn > 0.01 && vGndWPos.y > -2.5) {
+    float lf1 = gNoise2(gWP * 1.55 + vec2(3.7, 14.2));
+    float lf2 = gNoise2(gWP * 4.40 + vec2(21.1, 8.3));
+    float leafPatch = smoothstep(0.60, 0.85, lf1 * 0.55 + lf2 * 0.45) * (1.0 - cliffK) * gDetF * uAutumn;
+    vec3 leafTint = mix(vec3(0.56, 0.28, 0.08), vec3(0.78, 0.50, 0.14), smoothstep(0.35, 0.72, lf2));
+    diffuseColor.rgb = mix(diffuseColor.rgb, leafTint, leafPatch * mix(0.30, 0.48, earthMask));
+  }
+}
+// Rain-darkened wet earth & glistening rainwater-filled muddy wheel tracks (мокрая колея после дождя!)
+if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
+  float p1 = gNoise2(gWP * 0.28 + vec2(9.2, 4.1));
+  float p2 = gNoise2(gWP * 1.10 + vec2(18.7, 27.3));
+  float rutDarkness = 1.0 - smoothstep(0.08, 0.32, diffuseColor.r);
+  float puddleK = clamp((smoothstep(0.40, 0.72, p1 * 0.62 + p2 * 0.38) * 0.85 + rutDarkness * 0.55) * earthMask, 0.0, 1.0) * uRainWet;
+  // Darken soaked mud on roads/yards sharply; soften damp meadow grass
+  float mudDark = mix(0.14, 0.48, earthMask) * uRainWet;
+  diffuseColor.rgb *= (1.0 - mudDark);
+  // Subtle glossy overcast-sky reflection shimmering inside rainwater puddles in the ruts!
+  vec3 vDir = normalize(cameraPosition - vGndWPos);
+  float fresW = pow(1.0 - max(vDir.y, 0.0), 2.2);
+  vec3 skySheen = mix(vec3(0.24, 0.29, 0.32), vec3(0.52, 0.58, 0.61), fresW);
+  diffuseColor.rgb = mix(diffuseColor.rgb, skySheen, puddleK * (0.42 + fresW * 0.38));
 }
 // Soft slow-drifting cloud shadows gliding gently across the island!
 vec2 cUV = gWP * 0.0055 + vec2(uCloudTime * 0.016, uCloudTime * 0.009);
 float c1 = gNoise2(cUV);
 float c2 = gNoise2(cUV * 2.15 + vec2(5.3, -2.7));
 float cloudShade = smoothstep(0.48, 0.84, c1 * 0.65 + c2 * 0.35);
-diffuseColor.rgb *= 1.03 - cloudShade * 0.15;`)
+diffuseColor.rgb *= 1.03 - cloudShade * 0.14;`)
         .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-float gRDet = 1.0 - smoothstep(85.0, 380.0, length(cameraPosition - vGndWPos));
+float gRDet = 1.0 - smoothstep(85.0, 420.0, length(cameraPosition - vGndWPos));
 if (gRDet > 0.005) {
   float rn = gNoise2(vGndWPos.xz * 1.35 + vec2(8.1, 22.4)) - 0.5;
   roughnessFactor = clamp(roughnessFactor - rn * 0.16 * gRDet, 0.70, 0.99);
+}
+if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
+  float eW = clamp((diffuseColor.r - diffuseColor.g) * 6.0 - 0.05, 0.0, 1.0);
+  float pn = gNoise2(vGndWPos.xz * 0.32 + vec2(9.2, 4.1)) * 0.65 + gNoise2(vGndWPos.xz * 1.15 + vec2(18.7, 27.3)) * 0.35;
+  float mudGloss = mix(0.60, 0.14, smoothstep(0.38, 0.76, pn) * (0.35 + 0.65 * eW));
+  roughnessFactor = mix(roughnessFactor, mudGloss, uRainWet * (0.55 + 0.45 * eW));
 }`);
     };
   }
@@ -943,18 +980,21 @@ if (gRDet > 0.005) {
   V3.brewSmokes = [];
   V3.forges = [];
   if (V3.kit.applySnowShader) {
-    V3.kit.applySnowShader(V3.trees.material, 0.74, 0.14, 0.0, 2.2, 0.85);
-    V3.kit.applySnowShader(V3.bushes.material, 0.62, 0.10, -0.4, 1.4, 0.95);
+    V3.kit.applySnowShader(V3.trees.material, 0.74, 0.14, 0.0, 2.2, 0.85, true);
+    V3.kit.applySnowShader(V3.bushes.material, 0.62, 0.10, -0.4, 1.4, 0.95, true);
+    if (V3.kit.pools?.foliage?.mesh?.material) {
+      V3.kit.applySnowShader(V3.kit.pools.foliage.mesh.material, 0.60, 0.08, -0.3, 1.3, 0.9, true);
+    }
   }
   if (V3.kit.applyWindShader) {
     if (V3.flora) V3.kit.applyWindShader(V3.flora.material, 0.16, 0.02, 0.75, 1.25, false);
     if (V3.reeds) V3.kit.applyWindShader(V3.reeds.material, 0.30, 0.04, 1.4, 1.32, false);
   }
-  // Warm reusable village hearth PointLights for cozy dusk/night glow (+0 draw calls!)
+  // Warm reusable village hearth PointLights for cozy dusk/evening glow around hero's yard & village (+0 draw calls!)
   V3.nightLights = [];
   if (!isMob3) {
-    for (let i = 0; i < 2; i++) {
-      const pl = new T.PointLight(0xffa43c, 0, 155, 1.45);
+    for (let i = 0; i < 4; i++) {
+      const pl = new T.PointLight(0xffa43c, 0, 140, 1.45);
       pl.visible = false;
       V3.scene.add(pl);
       V3.nightLights.push(pl);
@@ -1150,20 +1190,20 @@ function paint3DGroundBase(W0, out, season) {
   const ter = W0.ter;
   const mountainIsland = W0.islandType === 'bays';
   const cellT = (ci, cj) => ter[Math.min(49, Math.max(0, cj)) * 50 + Math.min(49, Math.max(0, ci))];
-  // Natural sunlit medieval northern island palette (warm olive-ochre hills, rich deep conifer forest floor)
-  const dk = C.dark ? 0.92 : 1.0;
-  const grassRGB = winter ? [188, 198, 200] : autumn ? [142, 136, 72] : spring ? [124, 154, 76] : [118, 144, 74];
-  const warmMeadowRGB = winter ? [180, 190, 194] : autumn ? [168, 148, 78] : spring ? [146, 166, 82] : [144, 154, 78];
-  const forestRGB = winter ? [118, 134, 132] : autumn ? [76, 86, 52] : [58, 88, 50];
-  const marshRGB = winter ? [146, 158, 156] : [78, 106, 72];
-  const hillRGB = winter ? [168, 176, 184] : autumn ? [142, 118, 80] : [132, 126, 88];
-  const heatherRGB = winter ? [154, 162, 170] : autumn ? [132, 98, 74] : [122, 112, 88];
-  const rockRGB = winter ? [138, 146, 154] : [114, 112, 106];
-  const bankMossRGB = winter ? [128, 140, 140] : [76, 112, 62];
-  const sandRGB = winter ? [184, 182, 174] : [214, 194, 150];
-  const wetSandRGB = winter ? [136, 140, 138] : [156, 140, 104];
-  const bedShallowRGB = [138, 162, 154];
-  const bedDeepRGB = [38, 96, 132];
+  // Natural sunlit watercolor northern island palette (warm golden-sage autumn meadows, dusty pine floor — concept-v2)
+  const dk = C.dark ? 0.95 : 1.0;
+  const grassRGB = winter ? [188, 198, 200] : autumn ? [164, 152, 92] : spring ? [130, 156, 82] : [124, 146, 80];
+  const warmMeadowRGB = winter ? [180, 190, 194] : autumn ? [190, 169, 102] : spring ? [152, 168, 88] : [150, 158, 84];
+  const forestRGB = winter ? [118, 134, 132] : autumn ? [98, 96, 62] : [68, 92, 58];
+  const marshRGB = winter ? [146, 158, 156] : autumn ? [104, 114, 78] : [84, 110, 78];
+  const hillRGB = winter ? [168, 176, 184] : autumn ? [156, 132, 92] : [138, 130, 94];
+  const heatherRGB = winter ? [154, 162, 170] : autumn ? [146, 108, 80] : [126, 116, 92];
+  const rockRGB = winter ? [138, 146, 154] : [122, 118, 110];
+  const bankMossRGB = winter ? [128, 140, 140] : autumn ? [104, 118, 70] : [82, 114, 68];
+  const sandRGB = winter ? [184, 182, 174] : [220, 201, 160];
+  const wetSandRGB = winter ? [136, 140, 138] : [162, 144, 108];
+  const bedShallowRGB = [146, 168, 162];
+  const bedDeepRGB = [56, 98, 120];
 
   // Sun direction for terrain hillshade matching our golden-hour sun
   const lx = -0.72, ly = 0.52, lz = 0.46;
@@ -1335,11 +1375,13 @@ function paint3DTexture(W0) {
   // Subtle natural early-medieval dirt/corduroy road width (0.72 instead of oversized 1.25)
   drawNet(t, W0, 0.72);
 
-  // Soft packed-earth village pads, warm sandy-ochre streets & subtle building contact AO (grounded like concept-3d-village.jpg)
-  const earthCol = winter ? 'rgba(156,148,136,0.52)' : 'rgba(164,138,96,0.62)';
-  const greenCol = winter ? 'rgba(176,188,190,0.45)' : 'rgba(114,140,78,0.50)';
-  const laneCol = winter ? 'rgba(168,160,146,0.58)' : 'rgba(182,154,108,0.74)';
-  const laneRim = winter ? 'rgba(146,138,126,0.28)' : 'rgba(142,118,78,0.34)';
+  // Soft packed-earth village pads, warm sandy-ochre rutted dirt lanes & autumn fallen-leaf verges (concept-v2)
+  const autumn = season === 3;
+  const earthCol = winter ? 'rgba(156,148,136,0.52)' : autumn ? 'rgba(176,148,104,0.68)' : 'rgba(164,138,96,0.62)';
+  const greenCol = winter ? 'rgba(176,188,190,0.45)' : autumn ? 'rgba(154,142,84,0.50)' : 'rgba(114,140,78,0.50)';
+  const laneCol = winter ? 'rgba(168,160,146,0.58)' : autumn ? 'rgba(196,168,122,0.82)' : 'rgba(182,154,108,0.74)';
+  const laneRim = winter ? 'rgba(146,138,126,0.28)' : autumn ? 'rgba(146,118,76,0.42)' : 'rgba(142,118,78,0.34)';
+  const rutCol = winter ? 'rgba(122,114,104,0.38)' : autumn ? 'rgba(116,86,52,0.50)' : 'rgba(120,94,58,0.42)';
   for (const g of W0.groups) {
     if (!g.home) continue;
     // Soft earthen yard pads + warm contact-shadow darkening directly under houses so cabins sit planted in earth
@@ -1347,9 +1389,9 @@ function paint3DTexture(W0) {
       if (h.ruined) continue;
       const rad = h.kind === 'hall' ? 16 : h.kind === 'long' ? 13 : 10.5;
       const gr = t.createRadialGradient(h.x, h.y, rad * 0.18, h.x, h.y, rad);
-      gr.addColorStop(0, winter ? 'rgba(84,78,72,0.42)' : 'rgba(72,58,38,0.42)');
-      gr.addColorStop(0.45, winter ? 'rgba(140,132,120,0.46)' : 'rgba(154,128,88,0.50)');
-      gr.addColorStop(1, 'rgba(154,128,88,0)');
+      gr.addColorStop(0, winter ? 'rgba(84,78,72,0.44)' : 'rgba(72,56,36,0.46)');
+      gr.addColorStop(0.45, winter ? 'rgba(140,132,120,0.48)' : 'rgba(166,138,96,0.56)');
+      gr.addColorStop(1, 'rgba(166,138,96,0)');
       t.fillStyle = gr;
       t.beginPath(); t.arc(h.x, h.y, rad, 0, Math.PI * 2); t.fill();
     }
@@ -1357,9 +1399,9 @@ function paint3DTexture(W0) {
       if (b.state === 'ruin' || b.state === 'burned' || b.kind === 'pier') continue;
       const rad = b.kind === 'castle' ? 18 : 11;
       const gr = t.createRadialGradient(b.x, b.y, rad * 0.2, b.x, b.y, rad);
-      gr.addColorStop(0, winter ? 'rgba(76,72,68,0.38)' : 'rgba(68,54,36,0.38)');
-      gr.addColorStop(0.55, winter ? 'rgba(144,136,124,0.38)' : 'rgba(152,128,88,0.40)');
-      gr.addColorStop(1, 'rgba(152,128,88,0)');
+      gr.addColorStop(0, winter ? 'rgba(76,72,68,0.40)' : 'rgba(68,54,36,0.42)');
+      gr.addColorStop(0.55, winter ? 'rgba(144,136,124,0.40)' : 'rgba(162,136,94,0.46)');
+      gr.addColorStop(1, 'rgba(162,136,94,0)');
       t.fillStyle = gr;
       t.beginPath(); t.arc(b.x, b.y, rad, 0, Math.PI * 2); t.fill();
     }
@@ -1370,49 +1412,79 @@ function paint3DTexture(W0) {
         const gr = t.createRadialGradient(pg.common.x, pg.common.y, pg.common.radius * 0.2, pg.common.x, pg.common.y, pg.common.radius + 4);
         gr.addColorStop(0, earthCol);
         gr.addColorStop(0.65, greenCol);
-        gr.addColorStop(1, 'rgba(118,144,82,0)');
+        gr.addColorStop(1, 'rgba(154,142,84,0)');
         t.fillStyle = gr;
         t.beginPath(); t.arc(pg.common.x, pg.common.y, pg.common.radius + 4, 0, Math.PI * 2); t.fill();
       }
-      // Organic hand-painted watercolor dirt lanes (gentle deterministic curve wobble + 3-layer sunlit track!)
-      const traceOrganicLane = (pts, wobble) => {
+      // Organic hand-painted watercolor dirt lanes (gentle curve wobble + twin wagon wheel ruts + fallen autumn leaves!)
+      const traceOrganicLane = (pts, wobble, sideOff = 0) => {
         t.beginPath();
-        t.moveTo(pts[0].x, pts[0].y);
         for (let i = 0; i < pts.length - 1; i++) {
           const a = pts[i], b = pts[i + 1];
           const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
-          if (len < 7 || wobble <= 0) { t.lineTo(b.x, b.y); continue; }
+          const nx = len > 0.01 ? -dy / len : 0, ny = len > 0.01 ? dx / len : 0;
+          if (i === 0) t.moveTo(a.x + nx * sideOff, a.y + ny * sideOff);
+          if (len < 7 || wobble <= 0) { t.lineTo(b.x + nx * sideOff, b.y + ny * sideOff); continue; }
           const steps = Math.min(8, Math.max(2, Math.round(len / 9)));
-          const nx = -dy / len, ny = dx / len;
           for (let s = 1; s < steps; s++) {
             const u = s / steps;
             const px = a.x + dx * u, py = a.y + dy * u;
             const env = Math.sin(u * Math.PI);
-            const off = Math.sin(px * 0.17 + py * 0.13) * wobble * env;
+            const off = Math.sin(px * 0.17 + py * 0.13) * wobble * env + sideOff;
             t.lineTo(px + nx * off, py + ny * off);
           }
-          t.lineTo(b.x, b.y);
+          t.lineTo(b.x + nx * sideOff, b.y + ny * sideOff);
         }
       };
-      const trackCenter = winter ? 'rgba(182,176,166,0.44)' : 'rgba(216,192,144,0.46)';
+      const trackCenter = winter ? 'rgba(182,176,166,0.44)' : 'rgba(222,198,150,0.50)';
       for (const p of pg.paths || []) {
         if (!p.points || p.points.length < 2) continue;
-        // Ж4 + Style V: Organic main street, parallel lanes & yard paths with soft mossy verges and sunlit sandy center
+        // Ж4 + Style V: Organic main street, parallel lanes & yard paths with mossy verges, twin ruts & sunlit sandy center
         const isMain = p.kind === 'street';
         const isYard = p.kind === 'yard';
-        const baseW = isMain ? Math.max(4.6, p.width || 6) : isYard ? Math.max(1.6, p.width || 2) : Math.max(3.2, p.width || 4.8);
-        const wob = isYard ? 0.25 : isMain ? 0.62 : 0.45;
-        traceOrganicLane(p.points, wob);
+        const baseW = isMain ? Math.max(4.6, p.width || 6) : isYard ? Math.max(1.8, p.width || 2.2) : Math.max(3.2, p.width || 4.8);
+        const wob = isYard ? 0.25 : isMain ? 0.65 : 0.48;
+        traceOrganicLane(p.points, wob, 0);
         t.strokeStyle = laneRim;
         t.lineWidth = baseW * (isMain ? 1.56 : 1.44);
         t.stroke();
         t.strokeStyle = isYard ? earthCol : laneCol;
-        t.lineWidth = baseW * (isMain ? 0.96 : 0.88);
+        t.lineWidth = baseW * (isMain ? 0.98 : 0.90);
         t.stroke();
         if (!isYard) {
+          // Twin parallel wagon-wheel ruts (visible both dry and slick-muddy in rain!)
+          const rutOff = baseW * 0.23;
+          t.strokeStyle = rutCol;
+          t.lineWidth = Math.max(0.75, baseW * 0.16);
+          traceOrganicLane(p.points, wob, rutOff); t.stroke();
+          traceOrganicLane(p.points, wob, -rutOff); t.stroke();
+          // Warm sandy crown strip down the middle
           t.strokeStyle = trackCenter;
-          t.lineWidth = baseW * 0.42;
-          t.stroke();
+          t.lineWidth = baseW * 0.26;
+          traceOrganicLane(p.points, wob, 0); t.stroke();
+          // In autumn, scatter warm golden & rusty fallen leaves along the grassy lane verges
+          if (autumn) {
+            const leafCols = ['rgba(196,126,44,0.52)', 'rgba(166,88,36,0.48)', 'rgba(214,162,62,0.50)', 'rgba(132,72,34,0.44)'];
+            for (let i = 0; i < p.points.length - 1; i++) {
+              const a = p.points[i], b = p.points[i + 1];
+              const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+              if (len < 3) continue;
+              const nx = -dy / len, ny = dx / len;
+              const nDot = Math.min(28, Math.max(4, Math.round(len / 2.6)));
+              for (let k = 0; k < nDot; k++) {
+                const h0 = Math.abs(Math.round((a.x + k * 7.3) * 31 + (a.y + i * 11.1) * 17));
+                const u = (k + (h0 % 5) * 0.17) / nDot;
+                const side = (h0 & 1) ? 1 : -1;
+                const dist = baseW * (0.48 + ((h0 >> 2) % 7) * 0.08);
+                const lx = a.x + dx * u + nx * side * dist;
+                const ly = a.y + dy * u + ny * side * dist;
+                t.fillStyle = leafCols[h0 % leafCols.length];
+                t.beginPath();
+                t.arc(lx, ly, 0.55 + (h0 % 3) * 0.35, 0, Math.PI * 2);
+                t.fill();
+              }
+            }
+          }
         }
       }
     }
@@ -1590,34 +1662,37 @@ function rebuildStatic(W0, now) {
     V3.hills.count = hi; V3.hills.visible = hi > 0;
     if (hi > 0) { V3.hills.instanceMatrix.needsUpdate = true; V3.hills.instanceColor.needsUpdate = true; }
 
-    // 2. Forests with automatic clearings around houses/streets + silver-bark birches + edge stumps!
+    // 2. Forests with automatic clearings around houses/streets + slender white-bark birches + rusty autumn foliage (concept-v2)!
     let ti = 0, trI = 0, bi0 = 0, st0 = 0;
     const tc = new THREE.Color();
-    const barkPine = new THREE.Color(0x6e4e30), barkBirch = new THREE.Color(0xdad4c6), barkOak = new THREE.Color(0x7c5d3e);
+    const barkPine = new THREE.Color(0x684d34), barkBirch = new THREE.Color(0xeae4d6), barkOak = new THREE.Color(0x785c42);
+    // Muted smoky northern pine-olive & dusty evergreen spruces (zero plastic emerald!)
     const pinePal = winter
-      ? [0x4c6b6e, 0x5d7c7e, 0x7e999c, 0x3e5c60]
+      ? [0x506c6e, 0x607c7e, 0x7e999c, 0x425d60]
       : season === 3
-        ? [0x214c2e, 0x2c5b36, 0x3f6632, 0x1b4027]
-        : [0x1c4829, 0x245832, 0x2d663a, 0x173c22];
+        ? [0x3b5038, 0x475c40, 0x314530, 0x50603e]
+        : [0x305234, 0x3b603d, 0x466b44, 0x28472c];
+    // Hand-tinted watercolor autumn foliage: burnished honey-ochre, rusty sienna, copper-amber, moss-gold (concept-v2!)
     const leafPal = winter
       ? [0x829399, 0x92a1a7, 0x728289]
       : season === 3
-        ? [0xc6852a, 0xd4a138, 0xb05a26, 0x748436]
+        ? [0xc27e30, 0xb05d28, 0xd09438, 0x944c26, 0x8a823c]
         : season === 1
-          ? [0x507d38, 0x628e42, 0x446d30]
-          : [0x3d632e, 0x4c7235, 0x355828];
+          ? [0x5d8444, 0x6e944e, 0x4f763a]
+          : [0x4c6e3a, 0x5c7c42, 0x426232];
+    // Golden birch crowns (золото берёз — rich warm honey-gold & amber over slender pale white trunks, never pale butter!)
     const birchPal = winter
       ? [0x8e9ea4, 0x9aa8ae]
       : season === 3
-        ? [0xe2b438, 0xd49c2a]
+        ? [0xd89c34, 0xc8822a, 0xe0ac42]
         : season === 1
-          ? [0x6ca444, 0x7eb24e]
-          : [0x5d8d3c, 0x6e9c44];
+          ? [0x74a44e, 0x86b258]
+          : [0x669244, 0x78a04c];
     const scrubPal = winter
       ? [0x5e6e6a, 0x707f7b]
       : season === 3
-        ? [0x8b6a2c, 0x745e28, 0x5c662c]
-        : [0x375d2e, 0x446b34, 0x2f5228];
+        ? [0x9a753c, 0x826234, 0x6e733b]
+        : [0x446438, 0x527240, 0x3a5830];
     const hasForest = Array.isArray(W0.forest) && W0.forest.length === 2500;
     for (let c = 0; c < 2500; c++) {
       if (coppiceCells && coppiceCells.has(c)) continue;
@@ -1634,10 +1709,10 @@ function rebuildStatic(W0, now) {
         for (let i = 0; i < 2 && bi0 < 2800; i++) {
           const x = (c % 50) * 20 + 4 + ((c * 29 + i * 41) % 12), z = Math.floor(c / 50) * 20 + 4 + ((c * 19 + i * 37) % 12);
           if (clearGap(x, z, 0.5) < 0) continue;
-          const s = (glbBush ? 0.62 : 0.42) + ((c * 7 + i) % 4) * (glbBush ? 0.09 : 0.06);
-          setInst3(V3.bushes, bi0, x, gh(x, z) + (glbBush ? 0 : 1.15 * s), z, s * 0.95, s * (glbBush ? 0.78 : 0.58), s * 0.92, (c + i) * 1.4);
+          const s = (glbBush ? 0.56 : 0.40) + ((c * 7 + i) % 4) * (glbBush ? 0.08 : 0.06);
+          setInst3(V3.bushes, bi0, x, gh(x, z) + (glbBush ? 0 : 1.15 * s), z, s * 0.92, s * (glbBush ? 0.72 : 0.56), s * 0.90, (c + i) * 1.4);
           tc.setHex(scrubPal[(c + i) % scrubPal.length]);
-          if (!C.dark) tc.offsetHSL(0, 0.04, 0.05);
+          if (!C.dark) tc.offsetHSL(0, 0.02, 0.03);
           V3.bushes.setColorAt(bi0++, tc);
         }
       } else {
@@ -1659,23 +1734,31 @@ function rebuildStatic(W0, now) {
             continue;
           }
           if (i < cnt) {
-            const isLeaf = mature && ((c * 17 + i * 11) % 4 === 0);
-            const isBirch = isLeaf && ((c * 23 + i * 13) % 3 === 0);
+            // Rich northern birch + mixed broadleaf edge near clearings/riverbanks & young woods (concept-v2!)
+            const edgeWood = gap < 22;
+            const isLeaf = mature
+              ? (((c * 17 + i * 11) % (edgeWood ? 3 : 4)) === 0)
+              : (edgeWood && ((c * 19 + i * 7) % 3 === 0));
+            const isBirch = isLeaf && (edgeWood ? ((c * 23 + i * 13) % 2 === 0) : ((c * 23 + i * 13) % 3 === 0));
             if (isLeaf && bi0 < 2800 && trI < 3200) {
-              const s = 0.96 + var0 * 1.1;
-              setInst3(V3.trunks, trI, x, h0 + (glbPine ? 0 : 3.4 * s), z, s * (isBirch ? 0.72 : 0.9), s * 1.55, s * (isBirch ? 0.72 : 0.9), (c + i));
+              const s = (mature ? 0.92 : 0.72) + var0 * (mature ? 0.95 : 0.55);
+              // Slender tall pale-white birch trunks clearly visible beneath airy golden crowns!
+              setInst3(V3.trunks, trI, x, h0 + (glbPine ? 0 : 3.4 * s), z, s * (isBirch ? 0.56 : 0.84), s * (isBirch ? 1.82 : 1.50), s * (isBirch ? 0.56 : 0.84), (c + i));
               V3.trunks.setColorAt(trI++, isBirch ? barkBirch : barkOak);
-              setInst3(V3.bushes, bi0, x, h0 + (glbBush ? 6.2 * s : 9.0 * s), z, s * (glbBush ? 1.60 : 1.40), s * (glbBush ? 1.80 : 1.22), s * (glbBush ? 1.55 : 1.36), (c + i) * 0.9);
+              const crW = glbBush ? (isBirch ? 1.24 : 1.38) : (isBirch ? 1.15 : 1.30);
+              const crH = glbBush ? (isBirch ? 1.62 : 1.58) : (isBirch ? 1.28 : 1.18);
+              const crY = glbBush ? (isBirch ? 7.2 * s : 6.1 * s) : 8.8 * s;
+              setInst3(V3.bushes, bi0, x, h0 + crY, z, s * crW, s * crH, s * crW * 0.96, (c + i) * 0.9);
               tc.setHex(isBirch ? birchPal[(c + i) % birchPal.length] : leafPal[(c + i) % leafPal.length]);
-              if (!C.dark) tc.offsetHSL(0, 0.03, 0.05);
+              if (!C.dark) tc.offsetHSL(0, 0.01, 0.03);
               V3.bushes.setColorAt(bi0++, tc);
             } else if (ti < 3000 && trI < 3200) {
-              const s = mature ? (0.96 + var0 * 1.1) : (0.50 + var0 * 0.45);
+              const s = mature ? (0.94 + var0 * 1.05) : (0.52 + var0 * 0.42);
               setInst(V3.trunks, trI, x, h0 + (glbPine ? 0 : 1.8 * s), z, s);
               V3.trunks.setColorAt(trI++, barkPine);
-              setInst3(V3.trees, ti, x, h0 + 2.8 * s, z, s, s * (0.95 + ((c + i) % 3) * 0.08), s, (c + i) * 1.3);
+              setInst3(V3.trees, ti, x, h0 + 2.8 * s, z, s * 0.94, s * (0.98 + ((c + i) % 3) * 0.09), s * 0.94, (c + i) * 1.3);
               tc.setHex(pinePal[(c + i) % pinePal.length]);
-              if (!C.dark) tc.offsetHSL(0, 0.03, 0.05);
+              if (!C.dark) tc.offsetHSL(0, 0.01, 0.03);
               V3.trees.setColorAt(ti++, tc);
             }
           } else if (st0 < 2600) {
@@ -1817,7 +1900,10 @@ function rebuildStatic(W0, now) {
   }
 
   const lod = V3.lod ?? 2;
-  const nightGlow = dayWatch && dailyNight > 0.16;
+  const lightNow = typeof SIM.daylightHours === 'function' ? SIM.daylightHours(W0.tick) : { sunrise: 6, sunset: 18 };
+  const hourNow = dayWatch ? S.minute / 60 : 12;
+  // Warm hearth windows turn on smoothly at dusk/evening (1.35h before sunset) and early dawn!
+  const nightGlow = dayWatch && (dailyNight > 0.04 || hourNow >= lightNow.sunset - 1.35 || hourNow <= lightNow.sunrise + 0.35);
   const hayBucket = (season === 2 || season === 3) ? Math.floor(W0.tick / 15) : 0;
   const wreck = firstWreck(W0);
   const activeRites = (W0.rites || []).filter(r => W0.tick < r.until);
@@ -1878,8 +1964,12 @@ function rebuildStatic(W0, now) {
       if (nightGlow && lod >= 1 && bd.state !== 'ruin' && bd.state !== 'burned') {
         if (bd.kind === 'tavern' || bd.kind === 'inn' || bd.kind === 'hostel' || bd.kind === 'castle' || bd.kind === 'temple') {
           const by0 = gh(bd.x, bd.y);
-          kit.pools.glowBox.add(bd.x, by0 + (bd.kind === 'castle' ? 7.2 : 3.4), bd.y + 4.8, 1.8, 1.3, 0.4);
-          kit.pools.glowBox.add(bd.x + 4.6, by0 + (bd.kind === 'castle' ? 7.2 : 3.4), bd.y, 0.4, 1.3, 1.8);
+          const wy = by0 + (bd.kind === 'castle' ? 7.2 : 3.6);
+          const oxW = bd.kind === 'inn' ? 6.4 : 5.4, ozW = bd.kind === 'inn' ? 5.6 : 5.4;
+          kit.pools.glowBox.add(bd.x, wy, bd.y + ozW, 2.0, 1.35, 0.45);
+          kit.pools.glowBox.add(bd.x, wy, bd.y - ozW, 2.0, 1.35, 0.45);
+          kit.pools.glowBox.add(bd.x + oxW, wy, bd.y, 0.45, 1.35, 2.0);
+          kit.pools.glowBox.add(bd.x - oxW, wy, bd.y, 0.45, 1.35, 2.0);
         }
       }
     }
@@ -2060,51 +2150,78 @@ function buildPalisades3D(kit, W0, P) {
   }
 }
 function updateAtmosphere3D(W0, now) {
-  const season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0;
+  const season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0, autumn = season === 3;
   const wk = W0.weather?.kind || 'clear';
   const storm = wk === 'storm', rain = wk === 'rain' || storm, drought = wk === 'drought', frost = wk === 'frost';
-  const sunHour = dayWatch ? S.minute / 60 : (season === 3 ? 16.4 : 15.6);
+  const light = typeof SIM.daylightHours === 'function' ? SIM.daylightHours(W0.tick) : { sunrise: 6, sunset: 18 };
+  const sunHour = dayWatch ? S.minute / 60 : (autumn ? 15.8 : 15.2);
   const night = dayWatch ? dailyNight : 0;
-  const golden = dayWatch ? Math.max(0, 1 - Math.abs(sunHour - 7) / 2.2, 1 - Math.abs(sunHour - 18.5) / 2.2) : (season === 3 ? 0.68 : 0.42);
+  // Distinct, readable morning & evening golden arcs strictly anchored to real seasonal sunrise/sunset!
+  const morningK = dayWatch ? Math.max(0, 1 - Math.abs(sunHour - (light.sunrise + 0.85)) / 2.15) : 0;
+  const eveningK = dayWatch ? Math.max(0, 1 - Math.abs(sunHour - (light.sunset - 0.55)) / 2.25) : (autumn ? 0.32 : 0.18);
+  const golden = Math.max(morningK, eveningK);
+  const rainWet = winter ? 0 : (storm ? 1.0 : rain ? 0.86 : 0.0);
+  V3.atmoMood = { night, winter, autumn, rain: rain ? (storm ? 1.0 : 0.82) : 0, morning: morningK, evening: eveningK };
 
-  // Bright sunlit horizon & sky dome matching our lighter marine-cerulean sea/river palette
-  const hor = new THREE.Color(winter ? 0xa8c0d2 : season === 3 ? 0xe0cca8 : 0xbcd8e6);
-  const mid = new THREE.Color(winter ? 0x6b8ea8 : 0x6498be);
-  const zen = new THREE.Color(winter ? 0x325674 : 0x2f5e88);
-  if (C.dark) { hor.lerp(new THREE.Color(0x4b7896), 0.34); mid.lerp(new THREE.Color(0x305e82), 0.28); zen.lerp(new THREE.Color(0x1b3c5c), 0.32); }
+  // Sunlit creamy-parchment chronicle horizon & watercolor sky dome (concept-v2)
+  const hor = new THREE.Color(winter ? 0xb4c6d4 : autumn ? 0xebe0c8 : 0xc8dce6);
+  const mid = new THREE.Color(winter ? 0x7696ae : autumn ? 0x8daec0 : 0x6ea0c0);
+  const zen = new THREE.Color(winter ? 0x3b5c78 : autumn ? 0x486e8a : 0x38668c);
+  if (C.dark) { hor.lerp(new THREE.Color(0x889ca6), 0.16); mid.lerp(new THREE.Color(0x52748a), 0.16); zen.lerp(new THREE.Color(0x2c4a64), 0.20); }
+  if (morningK > 0.05 && !rain) {
+    // Pale pearlescent golden-ivory dawn mist
+    hor.lerp(new THREE.Color(0xf2e6cc), morningK * 0.58);
+    mid.lerp(new THREE.Color(0xaec0cc), morningK * 0.42);
+  }
+  if (eveningK > 0.05 && !rain && !winter) {
+    // Warm apricot-amber autumn sunset fading into dusty slate-indigo twilight
+    hor.lerp(new THREE.Color(0xe6ad74), eveningK * 0.68);
+    mid.lerp(new THREE.Color(0x7c768e), eveningK * 0.52);
+    zen.lerp(new THREE.Color(0x2f3b58), eveningK * 0.56);
+  }
   if (rain) {
-    const rk = storm ? 0.68 : 0.45;
-    hor.lerp(new THREE.Color(0x6e7f8c), rk); mid.lerp(new THREE.Color(0x4b5c6a), rk); zen.lerp(new THREE.Color(0x2a3742), rk);
+    const rk = storm ? 0.78 : 0.64;
+    hor.lerp(new THREE.Color(0x9ea7a6), rk); mid.lerp(new THREE.Color(0x727f84), rk); zen.lerp(new THREE.Color(0x47535b), rk);
   } else if (drought) {
-    hor.lerp(new THREE.Color(0xe6d0a4), 0.38);
-  } else if (golden > 0.25 && !winter) {
-    hor.lerp(new THREE.Color(0xe6c89c), golden * 0.34);
+    hor.lerp(new THREE.Color(0xead6ac), 0.38);
   }
   if (night > 0.05) {
-    hor.lerp(new THREE.Color(0x101c2d), night * 0.85);
-    mid.lerp(new THREE.Color(0x0b1524), night * 0.88);
-    zen.lerp(new THREE.Color(0x060b14), night * 0.92);
+    hor.lerp(new THREE.Color(0x1b273b), night * 0.80);
+    mid.lerp(new THREE.Color(0x121d30), night * 0.84);
+    zen.lerp(new THREE.Color(0x0a111f), night * 0.88);
   }
   V3.scene.background = hor;
-  if (!V3.scene.fog) V3.scene.fog = new THREE.Fog(hor.clone(), 1300, 3600);
+  if (!V3.scene.fog) V3.scene.fog = new THREE.Fog(hor.clone(), 900, 3200);
   V3.scene.fog.color.copy(hor);
-  V3.scene.fog.near = rain ? 700 : 1350;
-  V3.scene.fog.far = storm ? 2100 : rain ? 2650 : 3700;
+  // Subtle watercolor distance mist: crisp at noon, misty at dawn & rain!
+  V3.scene.fog.near = storm ? 260 : rain ? 360 : morningK > 0.25 ? 420 : eveningK > 0.25 ? 540 : 880;
+  V3.scene.fog.far = storm ? 1450 : rain ? 1850 : morningK > 0.25 ? 2150 : 3200;
 
-  // Golden-hour physically-based sun, warm ochre ground bounce & subtle IBL (tuned to concept-3d-village.jpg)
-  const sunCol = new THREE.Color(winter ? 0xf2f7ff : 0xffe8c0);
-  if (golden > 0.1 && !winter) sunCol.lerp(new THREE.Color(0xffbd68), golden * 0.62);
-  if (rain) sunCol.lerp(new THREE.Color(0xc0d2e2), storm ? 0.65 : 0.45);
+  // Sunlit chronicle 3-point lighting rig: crisp low-sun morning mist, bright noon, deep cozy twilight evening, slate rain!
+  const sunCol = new THREE.Color(winter ? 0xf4f8ff : autumn ? 0xfff0d2 : 0xfff1d6);
+  if (morningK > 0.05 && !winter) sunCol.lerp(new THREE.Color(0xffc986), morningK * 0.72);
+  if (eveningK > 0.05 && !winter) sunCol.lerp(new THREE.Color(0xff8e3a), eveningK * 0.85);
+  if (rain) sunCol.lerp(new THREE.Color(0xcad4dc), storm ? 0.78 : 0.62);
   V3.sun.color.copy(sunCol);
-  const baseSun = (C.dark ? 2.75 : 2.95) * (storm ? 0.44 : rain ? 0.64 : 1) * (1 - night * 0.88);
+  const duskDim = Math.max(0.22, 1 - night * 0.84);
+  const baseSun = (C.dark ? 2.65 : 2.80) * (storm ? 0.30 : rain ? 0.44 : 1) * duskDim * (1 - morningK * 0.22);
   V3.sun.intensity = baseSun;
 
-  V3.hemi.color.setHex(rain ? 0xa8bccd : winter ? 0xdcecf8 : 0xc0e0ff);
-  V3.hemi.groundColor.setHex(winter ? 0x627078 : season === 3 ? 0x947448 : 0x86744e);
-  V3.hemi.intensity = (C.dark ? 1.18 : 1.32) * (storm ? 0.72 : rain ? 0.85 : 1) * (1 - night * 0.68);
-  V3.fillLight.intensity = (C.dark ? 0.46 : 0.52) * (1 - night * 0.75);
+  // Cool slate-lavender shadow fill vs warm ochre bounce (signature of 01-explore-clean.jpg!)
+  const hemiSky = new THREE.Color(rain ? 0xb0bcc2 : winter ? 0xdcecf8 : autumn ? 0xc8daea : 0xc2e0f6);
+  if (morningK > 0.1 && !rain) hemiSky.lerp(new THREE.Color(0xb2c8e8), morningK * 0.68);
+  if (eveningK > 0.1 && !rain) hemiSky.lerp(new THREE.Color(0x6c7cb2), eveningK * 0.74);
+  V3.hemi.color.copy(hemiSky);
+  const hemiGnd = new THREE.Color(winter ? 0x6c7a82 : autumn ? 0xa68c5e : 0x8e7c56);
+  if (rain) hemiGnd.lerp(new THREE.Color(0x5a625c), 0.52);
+  if (morningK > 0.1 && !rain) hemiGnd.lerp(new THREE.Color(0x8c8a78), morningK * 0.35);
+  if (eveningK > 0.1 && !rain) hemiGnd.lerp(new THREE.Color(0x584644), eveningK * 0.62);
+  V3.hemi.groundColor.copy(hemiGnd);
+  V3.hemi.intensity = (C.dark ? 1.24 : 1.36) * (storm ? 0.88 : rain ? 0.98 : 1) * (1 - night * 0.64);
+  V3.fillLight.color.setHex(eveningK > 0.25 ? 0x6078b0 : morningK > 0.25 ? 0x98bae8 : 0x94b8d8);
+  V3.fillLight.intensity = (C.dark ? 0.44 : 0.50) * (rain ? 0.75 : 1) * (1 - night * 0.70);
   if ('environmentIntensity' in V3.scene) {
-    V3.scene.environmentIntensity = (C.dark ? 0.22 : 0.26) * (storm ? 0.65 : 1) * (1 - night * 0.72);
+    V3.scene.environmentIntensity = (C.dark ? 0.24 : 0.28) * (rain ? 0.72 : 1) * (1 - night * 0.70);
   }
 
   // Keep directional shadow box centered on camera target and snapped to texels (zero shimmer)
@@ -2119,11 +2236,12 @@ function updateAtmosphere3D(W0, now) {
   }
   const texel = (half * 2) / 2048;
   const sx = Math.round(tg.x / texel) * texel, sz = Math.round(tg.z / texel) * texel;
-  const sunAngle = (sunHour - 12) * Math.PI / 12;
-  // Sculptural diagonal shadows (never flat noon overhead — golden-hour raking light across the village!)
-  const ox = dayWatch ? Math.sin(sunAngle) * 480 - 210 : -430;
-  const oy = dayWatch ? Math.max(105, Math.cos(sunAngle) * 330) : 235;
-  const oz = dayWatch ? 275 : 310;
+  // Real sun arc across the autumn sky: low dramatic morning sun (E), sculptural diagonal noon, low golden sunset (W)!
+  const dayFrac = Math.max(0, Math.min(1, (sunHour - light.sunrise) / Math.max(4, light.sunset - light.sunrise)));
+  const sunArc = (dayFrac - 0.5) * Math.PI * 0.90;
+  const ox = dayWatch ? -Math.sin(sunArc) * 560 - 50 : -410;
+  const oy = dayWatch ? (58 + Math.cos(sunArc) * 265) : 230;
+  const oz = dayWatch ? (245 + Math.cos(sunArc) * 105) : 300;
   V3.sun.target.position.set(sx, 0, sz);
   V3.sun.position.set(sx + ox, oy, sz + oz);
   V3.sun.target.updateMatrixWorld();
@@ -2136,11 +2254,14 @@ function updateAtmosphere3D(W0, now) {
     su.uZenith.value.copy(zen);
     su.uSunCol.value.copy(sunCol);
     su.uSunDir.value.copy(sunDir);
-    su.uSunGlow.value = (rain ? 0.12 : 0.55) * (1 - night * 0.9);
+    su.uSunGlow.value = (rain ? 0.08 : 0.45 + golden * 0.35) * (1 - night * 0.85);
   }
 
-  // Update animated water shader, seasonal snow, GPU foliage/wheat wind & warm fire/forge lights
+  // Update animated water shader, seasonal snow, rain wetness, GPU foliage/wheat wind & warm fire/forge/hearth lights
   if (V3.cloudUniform) V3.cloudUniform.value = reduce ? 4.2 : now * 0.001;
+  if (V3.wetUniform) V3.wetUniform.value = rainWet;
+  if (V3.autumnUniform) V3.autumnUniform.value = autumn ? 1.0 : 0.0;
+  if (V3.kit?.wetUniform) V3.kit.wetUniform.value = rainWet;
   if (V3.kit?.windUniform) {
     const wx0 = W0.wind?.x ?? 0.72, wz0 = W0.wind?.y ?? 0.42;
     const wl = Math.hypot(wx0, wz0) || 1;
@@ -2155,8 +2276,9 @@ function updateAtmosphere3D(W0, now) {
     V3.kit.snowUniform.value = snowK;
   }
   if (V3.kit?.mats?.glow) {
-    const flicker = reduce ? 1 : (0.93 + Math.sin(now * 0.0065) * 0.07);
-    V3.kit.mats.glow.color.setRGB(1.0 * flicker, 0.72 * flicker, 0.30 * flicker);
+    const flicker = reduce ? 1 : (0.94 + Math.sin(now * 0.0065) * 0.06);
+    const duskBoost = 1.0 + Math.max(night, eveningK * 0.7) * 0.55;
+    V3.kit.mats.glow.color.setRGB(1.12 * flicker * duskBoost, 0.72 * flicker * duskBoost, 0.26 * flicker * duskBoost);
   }
   if (V3.kit?.mats?.glowVC) {
     // Active smithy forge bellows breathing (warm orange-amber glow pulse, +0 draw calls!)
@@ -2164,7 +2286,7 @@ function updateAtmosphere3D(W0, now) {
     V3.kit.mats.glowVC.color.setRGB(1.12 * fPulse, 0.78 * fPulse, 0.44 * fPulse);
   }
   if (V3.nightLights && V3.nightLights.length) {
-    const flick = reduce ? 1 : (0.91 + Math.sin(now * 0.0073) * 0.09);
+    const flick = reduce ? 1 : (0.92 + Math.sin(now * 0.0073) * 0.08);
     const hotSpots = [];
     // 1. Active raids / fresh fires & active ceremonial feast bonfires emit warm orange light even at dusk/day!
     for (const r of W0.rites || []) {
@@ -2175,11 +2297,24 @@ function updateAtmosphere3D(W0, now) {
       if (r.cause !== 'burnt' || W0.tick - r.t >= 35) continue;
       hotSpots.push({ x: r.x, z: r.y, yOff: 13, pwr: (320 + night * 240) * flick, prio: 0 });
     }
-    // 2. Evening village bonfires at dusk/night
-    if (night > 0.14) {
+    // 2. Cozy warm hearth bounce from nearby lit village houses & evening bonfires at dusk/evening/night!
+    const hearthK = dayWatch ? Math.max(night, eveningK * 0.72) : 0;
+    if (hearthK > 0.10) {
       for (const g of W0.groups || []) {
         if (!g.home || g.members.length < 2) continue;
-        hotSpots.push({ x: g.home.x - 4.2, z: g.home.y + 3.6, yOff: 14, pwr: night * 420 * flick, prio: 1 });
+        hotSpots.push({ x: g.home.x - 4.2, z: g.home.y + 3.6, yOff: 13, pwr: hearthK * 460 * flick, prio: 1 });
+        if (dist < 280) {
+          for (const hh of g.houses || []) {
+            if (hh.ruined || hh.kind === 'hut') continue;
+            const d2 = (hh.x - tg.x) ** 2 + (hh.y - tg.z) ** 2;
+            if (d2 < 65 * 65) {
+              const ent = hh.entrance || hh.frontage;
+              const hx = ent ? (hh.x * 0.55 + ent.x * 0.45) : hh.x;
+              const hz = ent ? (hh.y * 0.55 + ent.y * 0.45) : (hh.y + 4.5);
+              hotSpots.push({ x: hx, z: hz, yOff: 7.5, pwr: hearthK * 360 * flick, prio: 1 });
+            }
+          }
+        }
       }
     }
     // 3. Close-up working smithy forge glow
@@ -2206,31 +2341,40 @@ function updateAtmosphere3D(W0, now) {
     wu.uWind.value.set(W0.wind?.x ?? 0.7, W0.wind?.y ?? 0.4);
     wu.uSunDir.value.copy(sunDir);
     wu.uSunCol.value.copy(sunCol);
-    wu.uSkyCol.value.copy(mid);
+    wu.uSkyCol.value.copy(hor);
     wu.uFogCol.value.copy(hor);
     wu.uFogNear.value = V3.scene.fog.near;
     wu.uFogFar.value = V3.scene.fog.far;
     wu.uFrozen.value = W0.frozen ? 1.0 : 0.0;
     wu.uNight.value = night;
-    // Unified sunlit cerulean-teal palette so open sea, bay, and river share ONE harmonious tone
+    // Northern slate-cerulean watercolor wash matching 00-isleborn-title.jpg & 01-explore-clean.jpg (zero swimming-pool cyan!)
     if (C.dark) {
-      wu.uDeepCol.value.setHex(0x28678a); wu.uMidCol.value.setHex(0x3a85a6); wu.uShallowCol.value.setHex(0x63aebc);
+      wu.uDeepCol.value.setHex(0x3a6276); wu.uMidCol.value.setHex(0x558094); wu.uShallowCol.value.setHex(0x84a8b0);
     } else {
-      wu.uDeepCol.value.setHex(0x2f759a); wu.uMidCol.value.setHex(0x4696b6); wu.uShallowCol.value.setHex(0x70bac6);
+      wu.uDeepCol.value.setHex(0x426d82); wu.uMidCol.value.setHex(0x608ca0); wu.uShallowCol.value.setHex(0x8fb2ba);
+    }
+    if (rain) {
+      wu.uDeepCol.value.lerp(new THREE.Color(0x384a54), 0.45);
+      wu.uMidCol.value.lerp(new THREE.Color(0x536670), 0.45);
+      wu.uShallowCol.value.lerp(new THREE.Color(0x76888e), 0.42);
+    } else if (eveningK > 0.15) {
+      wu.uShallowCol.value.lerp(new THREE.Color(0x9ea29e), eveningK * 0.35);
     }
     if (night > 0.05) {
-      wu.uDeepCol.value.lerp(new THREE.Color(0x0c1b2c), night * 0.75);
-      wu.uMidCol.value.lerp(new THREE.Color(0x142c42), night * 0.75);
-      wu.uShallowCol.value.lerp(new THREE.Color(0x224658), night * 0.75);
+      wu.uDeepCol.value.lerp(new THREE.Color(0x132234), night * 0.75);
+      wu.uMidCol.value.lerp(new THREE.Color(0x1d3448), night * 0.75);
+      wu.uShallowCol.value.lerp(new THREE.Color(0x2c4a5c), night * 0.75);
     }
   }
   if (V3.smokeSys) {
-    V3.smokeSys.mat.uniforms.uColor.value.setHex(night > 0.4 ? 0x6c7482 : winter ? 0xf2efe9 : 0xeae3d6);
+    const smCol = new THREE.Color(night > 0.4 ? 0x7c808c : rain ? 0xd2d6d4 : winter ? 0xf5f2eb : 0xf4eee0);
+    if (eveningK > 0.2 && !rain) smCol.lerp(new THREE.Color(0xf6d8b4), eveningK * 0.48);
+    V3.smokeSys.mat.uniforms.uColor.value.copy(smCol);
   }
 
-  V3.seabedMat.color.set(C.dark ? 0x225676 : 0x2e6f92);
+  V3.seabedMat.color.set(C.dark ? 0x355c70 : 0x426c80);
 
-  // 3D weather precipitation: slanted rain streaks (non-winter rain/storm) vs drifting snowflakes (winter)
+  // 3D weather precipitation: slanted watercolor rain streaks (non-winter rain/storm) vs drifting snowflakes (winter)
   const showPrecip = (rain || (winter && frost)) && dist < 1150;
   const showSnow = showPrecip && winter;
   const showRain = showPrecip && !winter;
@@ -2254,12 +2398,12 @@ function updateAtmosphere3D(W0, now) {
     }
     V3.precip.geometry.attributes.position.needsUpdate = true;
   } else if (showRain) {
-    V3.rainMat.color.setHex(C.dark ? 0xb4d2ee : 0x5c7c98);
-    V3.rainMat.opacity = storm ? 0.62 : 0.44;
-    const span = Math.max(170, Math.min(680, dist * 1.05)), topH = 140;
-    const wx = (W0.wind?.x ?? 0.65) * (storm ? 40 : 18), wz = (W0.wind?.y ?? 0.35) * (storm ? 40 : 18);
-    const streakLen = storm ? 12 : 8.5, slantX = wx * 0.08, slantZ = wz * 0.08;
-    const fallRate = storm ? 0.22 : 0.14;
+    V3.rainMat.color.setHex(C.dark ? 0xc8d2d8 : 0x768690);
+    V3.rainMat.opacity = storm ? 0.56 : 0.42;
+    const span = Math.max(150, Math.min(620, dist * 1.02)), topH = 135;
+    const wx = (W0.wind?.x ?? 0.65) * (storm ? 42 : 22), wz = (W0.wind?.y ?? 0.35) * (storm ? 42 : 22);
+    const streakLen = storm ? 11.5 : 8.0, slantX = wx * 0.11, slantZ = wz * 0.11;
+    const fallRate = storm ? 0.22 : 0.15;
     const t0 = reduce ? 0 : now * 0.001;
     const pos = V3.rainLines.geometry.attributes.position.array, sd = V3.precipSeeds;
     for (let i = 0; i < 520; i++) {
@@ -2579,12 +2723,27 @@ function render3D(now) {
       const isFun = r.kind === 'funeral';
       emitWisp(r.x, gh(r.x, r.y) + 2.4, r.y, isFun ? 0.75 : 1.05, r.x * 0.017, isFun ? 20 : 28, lod === 0 ? 3 : 6, isFun ? 0.35 : 0.12, isFun ? 0.28 : 0.38);
     }
+    const curSeason = SIM.seasonOf(W0.tick, W0.climate);
+    const autumnNow = curSeason === 3;
+    const mood = V3.atmoMood || {};
+    const cozyHearth = winter || autumnNow || (mood.morning > 0.2) || (mood.evening > 0.2) || (mood.rain > 0.2);
+    const hearthStep = winter ? 1 : (autumnNow && (mood.morning > 0.2 || mood.evening > 0.2 || mood.rain > 0.2)) ? 1 : 2;
     for (const g of W0.groups) {
       if (!g.home) continue;
-      if (winter) for (const hh of g.houses.slice(0, lod === 0 ? 4 : 12)) {
-        if (hh.ruined || hh.kind === 'hut') continue;
-        const kh = hh.kind === 'hall' ? 19.2 : 12.2;
-        emitWisp(hh.x, gh(hh.x, hh.y) + kh, hh.y, hh.kind === 'hall' ? 0.95 : 0.76, hh.x * 0.013, 24, lod === 0 ? 3 : 5, 0, 0.34);
+      if (cozyHearth) {
+        const list = g.houses.slice(0, lod === 0 ? 4 : 14);
+        for (let hi = 0; hi < list.length; hi += hearthStep) {
+          const hh = list[hi];
+          if (hh.ruined || hh.kind === 'hut') continue;
+          const ang = typeof houseAngle2D === 'function' ? houseAngle2D(hh, g) : 0;
+          const fp = typeof houseFootprint === 'function' ? houseFootprint(hh) : { width: 10, depth: 10 };
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const lx = fp.width * 0.22, lz = -fp.depth * 0.16;
+          const cx = hh.x + lx * ca - lz * sa, cz = hh.y + lx * sa + lz * ca;
+          const kh = hh.kind === 'hall' ? 16.2 : hh.kind === 'long' ? 8.8 : 11.2;
+          const aK = winter ? 0.36 : autumnNow ? 0.32 : 0.24;
+          emitWisp(cx, gh(hh.x, hh.y) + kh, cz, hh.kind === 'hall' ? 0.92 : 0.72, hh.x * 0.013, winter ? 24 : 21, lod === 0 ? 3 : 6, 0, aK);
+        }
       }
     }
     for (const [x, y, z, k] of V3.brewSmokes || []) {
@@ -2752,7 +2911,7 @@ function render3D(now) {
     }
   }
   if (typeof renderPainterlyFrame3D === 'function') {
-    renderPainterlyFrame3D(dayWatch ? dailyNight : 0, SIM.seasonOf(W0.tick, W0.climate) === 0);
+    renderPainterlyFrame3D(dayWatch ? dailyNight : 0, SIM.seasonOf(W0.tick, W0.climate) === 0, V3.atmoMood);
   } else {
     V3.ren.render(V3.scene, V3.cam);
   }

@@ -104,31 +104,33 @@ function publicBuildsOf(g) {
 
 /* ---------- Procedural early-medieval textures for shared materials ---------- */
 function makeLogWallTex(T) {
-  // Horizontal hewn timber logs (венцы сруба) — strictly early medieval, no half-timbering
+  // Horizontal hewn timber logs (венцы сруба) with ink-like chinking grooves — strictly early medieval, no half-timbering
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d');
-  g.fillStyle = '#e5dfd4'; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = '#e6dfd2'; g.fillRect(0, 0, 128, 128);
   let seed = 4219;
   const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
   const logH = 16;
   for (let row = 0; row < 8; row++) {
     const y = row * logH;
-    const base = 224 + Math.floor((r() - 0.5) * 18);
+    const base = 222 + Math.floor((r() - 0.5) * 24);
     const gr = g.createLinearGradient(0, y, 0, y + logH);
-    gr.addColorStop(0, `rgb(${base - 24},${base - 28},${base - 34})`);
-    gr.addColorStop(0.24, `rgb(${base + 6},${base + 3},${base - 2})`);
-    gr.addColorStop(0.65, `rgb(${base - 2},${base - 5},${base - 10})`);
-    gr.addColorStop(1, `rgb(${base - 34},${base - 38},${base - 44})`);
+    gr.addColorStop(0, `rgb(${base - 36},${base - 40},${base - 46})`);
+    gr.addColorStop(0.22, `rgb(${base + 12},${base + 8},${base})`);
+    gr.addColorStop(0.62, `rgb(${base - 2},${base - 6},${base - 13})`);
+    gr.addColorStop(1, `rgb(${base - 48},${base - 52},${base - 58})`);
     g.fillStyle = gr;
     g.fillRect(0, y, 128, logH);
-    // Fine horizontal wood grain streaks
-    for (let k = 0; k < 6; k++) {
-      g.fillStyle = `rgba(58,40,22,${0.05 + r() * 0.08})`;
+    // Fine horizontal wood grain & hand-drawn sepia pen streaks
+    for (let k = 0; k < 9; k++) {
+      g.fillStyle = `rgba(52,36,20,${0.06 + r() * 0.11})`;
       g.fillRect(0, y + 2 + Math.floor(r() * (logH - 4)), 128, 1);
     }
-    // Chinking shadow seam between log courses
-    g.fillStyle = 'rgba(34,24,14,0.32)';
-    g.fillRect(0, y, 128, 1.4);
+    // Warm iron-gall sepia chinking shadow seam between log courses
+    g.fillStyle = 'rgba(36,24,14,0.48)';
+    g.fillRect(0, y, 128, 1.8);
+    g.fillStyle = 'rgba(255,246,226,0.16)';
+    g.fillRect(0, y + 2, 128, 1);
   }
   const tex = new T.CanvasTexture(c);
   tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.anisotropy = 4;
@@ -136,21 +138,29 @@ function makeLogWallTex(T) {
 }
 
 function makeThatchTex(T) {
-  // Bundled early-medieval straw thatch (солома) — vertical reeds with layered eaves courses
+  // Bundled early-medieval straw thatch (солома) — crisp combed golden reeds & layered eaves courses (concept-v2)
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const g = c.getContext('2d');
-  g.fillStyle = '#e6dec9'; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = '#e8dcc0'; g.fillRect(0, 0, 128, 128);
   let seed = 9137;
   const r = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  for (let i = 0; i < 220; i++) {
-    const v = 198 + Math.floor(r() * 44);
-    g.fillStyle = `rgba(${v},${v - 8},${v - 22},0.55)`;
-    g.fillRect(Math.floor(r() * 128), Math.floor(r() * 128), 1 + Math.floor(r() * 2), 14 + Math.floor(r() * 34));
+  for (let i = 0; i < 340; i++) {
+    const dark = r() < 0.36;
+    if (dark) {
+      const v = 132 + Math.floor(r() * 44);
+      g.fillStyle = `rgba(${v},${v - 16},${v - 38},0.46)`;
+    } else {
+      const v = 212 + Math.floor(r() * 38);
+      g.fillStyle = `rgba(${v},${v - 10},${v - 30},0.62)`;
+    }
+    g.fillRect(Math.floor(r() * 128), Math.floor(r() * 128), 1 + Math.floor(r() * 2), 12 + Math.floor(r() * 36));
   }
-  // Subtle horizontal thatch course shadows
-  for (let y = 0; y < 128; y += 22) {
-    g.fillStyle = 'rgba(54,40,20,0.16)';
-    g.fillRect(0, y, 128, 2);
+  // Layered thatch course overhang shadows (gives unmistakable hand-inked reed roof texture!)
+  for (let y = 0; y < 128; y += 21) {
+    g.fillStyle = 'rgba(56,38,18,0.28)';
+    g.fillRect(0, y, 128, 2.2);
+    g.fillStyle = 'rgba(255,244,212,0.18)';
+    g.fillRect(0, y + 2.2, 128, 1.2);
   }
   const tex = new T.CanvasTexture(c);
   tex.wrapS = tex.wrapT = T.RepeatWrapping; tex.anisotropy = 4;
@@ -325,6 +335,7 @@ function createBuildKit3D(T, scene, wallTex, roofTex, roofXGeo, roofZGeo, isMob 
   const craftTex = srgb(makeCraftTex(T)), craftBump = mkBump(craftTex);
 
   const snowUniform = { value: 0 };
+  const wetUniform = { value: 0 };
   const windUniform = { value: new T.Vector4(0, 0.7, 0.4, 0.5) }; // x=time, y=windX, z=windZ, w=strength
   const windVertChunk = (amp, y0, y1, freq, isBanner) => isBanner
     ? `
@@ -350,10 +361,11 @@ float wShift = wGust * wMask * ${amp.toFixed(3)} * uWind.w;
 transformed.x += uWind.y * wShift;
 transformed.z += uWind.z * wShift;`;
 
-  const applySnowShader = (mat, cap = 0.88, windAmp = 0, windY0 = 0.0, windY1 = 1.6, windFreq = 1.0) => {
+  const applySnowShader = (mat, cap = 0.88, windAmp = 0, windY0 = 0.0, windY1 = 1.6, windFreq = 1.0, foliageDapple = false) => {
     if (isMob || !mat) return mat;
     mat.onBeforeCompile = shader => {
       shader.uniforms.uSnow = snowUniform;
+      shader.uniforms.uRainWet = wetUniform;
       if (windAmp > 0) shader.uniforms.uWind = windUniform;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\n${windAmp > 0 ? 'uniform vec4 uWind;\n' : ''}varying vec3 vSnowWPos;\nvarying float vSnowUp;`)
@@ -365,13 +377,42 @@ snowWP = instanceMatrix * snowWP;
 vSnowWPos = (modelMatrix * snowWP).xyz;
 vSnowUp = objectNormal.y;`);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uSnow;\nvarying vec3 vSnowWPos;\nvarying float vSnowUp;')
-        .replace('#include <color_fragment>', `#include <color_fragment>
+        .replace('#include <common>', `#include <common>
+uniform float uSnow;
+uniform float uRainWet;
+varying vec3 vSnowWPos;
+varying float vSnowUp;${foliageDapple ? `
+float fHash2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float fNoise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(fHash2(i),fHash2(i+vec2(1.0,0.0)),f.x),mix(fHash2(i+vec2(0.0,1.0)),fHash2(i+vec2(1.0,1.0)),f.x),f.y);}` : ''}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>${foliageDapple ? `
+// Style V painterly foliage leaf-cluster brushwork (fast 2-octave tri-angled 2D noise — 3x faster & crisp brush clusters!)
+vec2 fP1 = vSnowWPos.xz * 0.52 + vec2(vSnowWPos.y * 0.37, -vSnowWPos.y * 0.29);
+vec2 fP2 = vSnowWPos.xz * 1.75 + vec2(-vSnowWPos.y * 0.84, vSnowWPos.y * 0.62) + vec2(4.2, 7.1);
+float fl1 = fNoise2(fP1);
+float fl2 = fNoise2(fP2);
+float leafVal = clamp((fl1 * 0.56 + fl2 * 0.44 - 0.5) * 2.35, -0.55, 0.55);
+// Subtle layered horizontal bough rhythm + organic brush stipple
+float boughTier = sin(vSnowWPos.y * 1.85 + fl1 * 4.2) * 0.09;
+float crownLift = smoothstep(-0.30, 0.75, vSnowUp);
+diffuseColor.rgb *= (0.86 + crownLift * 0.24 + leafVal * 0.42 + boughTier);
+// Painterly sunlit warm-gold leaf tips vs cooler smoky shadowed interior clusters (matches 01-explore-clean.jpg)
+vec3 shadowLeaf = diffuseColor.rgb * vec3(0.76, 0.80, 0.88);
+vec3 sunlitLeaf = diffuseColor.rgb * vec3(1.12, 1.04, 0.86);
+diffuseColor.rgb = mix(shadowLeaf, sunlitLeaf, smoothstep(0.12, 0.88, crownLift * 0.72 + leafVal * 0.65 + 0.32));` : ''}
+if (uRainWet > 0.01 && uSnow < 0.35) {
+  float wetUp = smoothstep(0.05, 0.65, vSnowUp) * uRainWet * (1.0 - uSnow);
+  diffuseColor.rgb *= (1.0 - wetUp * 0.14);
+}
 if (uSnow > 0.01) {
   float upK = smoothstep(0.28, 0.58, vSnowUp);
   float sPatch = 0.88 + 0.12 * sin(vSnowWPos.x * 0.36 + vSnowWPos.z * 0.32);
   float snowK = clamp(upK * uSnow * sPatch, 0.0, ${cap.toFixed(2)});
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.92, 0.97), snowK);
+}`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+if (uRainWet > 0.01 && uSnow < 0.35) {
+  float wetR = smoothstep(0.10, 0.70, vSnowUp) * uRainWet * (1.0 - uSnow);
+  roughnessFactor = mix(roughnessFactor, ${foliageDapple ? '0.58' : '0.36'}, wetR * 0.72);
 }`);
     };
     return mat;
@@ -540,32 +581,32 @@ if (uSnow > 0.01) {
       rot: col(dark ? 0x6b6052 : 0x7a6e5e),
       burnt: col(dark ? 0x5c524c : 0x6b605a),
       rubble: col(dark ? 0x8e8374 : 0x9e9282),
-      hutWall: col(dark ? 0x5e4d3a : 0x6e5b46),
-      hutRoof: col(dark ? 0x646c44 : 0x737b4f),       // дёрн (turf)
-      logWall: col(dark ? 0xa48056 : 0xb38e62),        // светлый сруб
-      midWall: col(dark ? 0x94714a : 0xa37f56),        // крепкий сруб
-      longWall: col(dark ? 0x7d5f3e : 0x8d6c49),       // тёмный сруб
-      hallWall: col(dark ? 0xa97f4c : 0xb88c56),       // отборный дубовый сруб
-      darkTimber: col(dark ? 0x5a4635 : 0x68523f),     // копчёный сруб (кузня, мастерская)
-      daubWall: col(dark ? 0xc2af8a : 0xd0be9a),       // глина-мазанка
-      daubRoof: col(dark ? 0xb59b5c : 0xc6ac6a),       // солома на мазанке
-      thatch: col(dark ? 0xcfb466 : 0xdec474),         // свежая солома
-      thatchOld: col(dark ? 0x8b7a52 : 0x9b895f),      // старая потемневшая солома
-      shingle: col(dark ? 0x8b7b64 : 0x9b8a72),        // выветренная дранка
-      shingleWarm: col(dark ? 0xa3855d : 0xb39368),    // свежая дранка
-      tesRoof: col(dark ? 0x74583e : 0x846548),        // свежий тёс
-      tesDark: col(dark ? 0x524133 : 0x604c3c),        // старый/смолёный тёс (кузня / замок / башня)
-      storeWall: col(dark ? 0x9c7b52 : 0xad895d),
-      storeRoof: col(dark ? 0x6b543b : 0x7d6346),
-      barnWall: col(dark ? 0x7e6447 : 0x8f7354),
-      barnRoof: col(dark ? 0xb69c5b : 0xc8ad69),
-      brewWall: col(dark ? 0x8d633c : 0x9e7146),
-      brewRoof: col(dark ? 0x6e4c32 : 0x7f583a),
-      stone: col(dark ? 0x969186 : 0xa59f93),          // камень — только замок, храм, колодец, трубы
-      earth: col(dark ? 0x7c6d54 : 0x8f7e62),
-      ditch: col(dark ? 0x3b352c : 0x4f473b),
-      fence: col(dark ? 0x7e6544 : 0x8e734f),
-      palisade: col(dark ? 0x6d4f32 : 0x7e5c3b),
+      hutWall: col(dark ? 0x62503d : 0x725e48),
+      hutRoof: col(dark ? 0x6d7748 : 0x7a8452),       // мшистый дёрн (mossy turf — concept-v2)
+      logWall: col(dark ? 0xa3825c : 0xb18e66),        // светлый выветренный сруб
+      midWall: col(dark ? 0x8f704e : 0x9e7d58),        // крепкий сруб
+      longWall: col(dark ? 0x7d6144 : 0x8b6d4d),       // тёмный сруб
+      hallWall: col(dark ? 0x9f7b4f : 0xae885a),       // отборный дубовый сруб
+      darkTimber: col(dark ? 0x564332 : 0x644f3c),     // копчёный сруб (кузня, мастерская)
+      daubWall: col(dark ? 0xc4b392 : 0xd2c2a2),       // глина-мазанка
+      daubRoof: col(dark ? 0xbfa362 : 0xceb270),       // солома на мазанке
+      thatch: col(dark ? 0xd4b66c : 0xe2c47a),         // золотистая пшеничная солома (без зелени)
+      thatchOld: col(dark ? 0x968056 : 0xa58e62),      // старая потемневшая солома
+      shingle: col(dark ? 0x8c7b66 : 0x9b8a74),        // выветренная дранка
+      shingleWarm: col(dark ? 0xa38762 : 0xb2956e),    // свежая дранка
+      tesRoof: col(dark ? 0x795e44 : 0x886b4f),        // свежий тёс
+      tesDark: col(dark ? 0x584637 : 0x675342),        // старый/смолёный тёс (кузня / замок / башня)
+      storeWall: col(dark ? 0x997954 : 0xa9865f),
+      storeRoof: col(dark ? 0x725940 : 0x82674a),
+      barnWall: col(dark ? 0x7f6549 : 0x8f7455),
+      barnRoof: col(dark ? 0xbfa360 : 0xceb26e),
+      brewWall: col(dark ? 0x8d6640 : 0x9e744a),
+      brewRoof: col(dark ? 0x705036 : 0x805c3f),
+      stone: col(dark ? 0x989286 : 0xa7a194),          // камень — только замок, храм, колодец, трубы
+      earth: col(dark ? 0x817056 : 0x928064),
+      ditch: col(dark ? 0x423a2f : 0x544b3e),
+      fence: col(dark ? 0x745c40 : 0x846a4b),
+      palisade: col(dark ? 0x684e34 : 0x785a3d),
       trench: col(dark ? 0x74644e : 0x86745b),
       chimney: col(dark ? 0x746d64 : 0x847c72),
       brewChim: col(dark ? 0x5a524b : 0x696058),
@@ -580,7 +621,7 @@ if (uSnow > 0.01) {
   }
 
   return {
-    T, mats, pools, pal, snowUniform, windUniform, applySnowShader, applyWindShader, smokes: [],
+    T, mats, pools, pal, snowUniform, wetUniform, windUniform, applySnowShader, applyWindShader, smokes: [],
     reset() {
       for (const k in pools) pools[k].reset();
       this.smokes.length = 0;
@@ -987,17 +1028,33 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
   if (!spec.isHut && !worn) {
     const chimY = B.kit.pools.houseWall ? wallH * 1.62 : (roofY + roofH * 0.85 + 0.6);
     B.put('stoneBox', w * 0.22, chimY, -d * 0.16, 1.35, 3.2, 1.35, P.chimney);
-    // Warm glowing hearth windows seated cleanly on house.glb log walls (wall face is at +-0.44) at dusk/night!
+    // Warm glowing hearth windows seated cleanly on house.glb exterior window plane (±0.548, clear of log walls & shutters) at dusk/evening!
     if (ctx.nightGlow && (ctx.lod ?? 2) >= 1) {
-      const winZ = faceFlip ? -d * 0.455 : d * 0.455;
-      const winY = wallH * 0.46;
-      B.put('glowBox', w * 0.22, winY, winZ, 1.55, 1.15, 0.36);
-      B.put('glowBox', -w * 0.22, winY, -winZ, 1.45, 1.05, 0.36);
+      const yaw0 = spec.alongZ ? Math.PI / 2 : faceFlip;
+      const sx0 = spec.alongZ ? d : w, sz0 = spec.alongZ ? w : d;
+      const cY = Math.cos(yaw0), sY = Math.sin(yaw0);
+      const putWin = (ux, uy, uz, ww, wh, wd) => {
+        const lx = ux * sx0 * cY - uz * sz0 * sY;
+        const lz = ux * sx0 * sY + uz * sz0 * cY;
+        B.put('glowBox', lx, uy * wallH, lz, ww, wh, wd, null, yaw0);
+      };
+      const winH = Math.max(0.92, Math.min(1.75, wallH * 0.22));
+      const winW = Math.max(1.25, Math.min(2.25, sx0 * 0.175));
+      const sideW = Math.max(1.20, Math.min(2.15, sz0 * 0.185));
+      // Front facade windows on both sides of the doorway (+Z in house.glb, clear of wall at 0.545)
+      putWin(0.275, 0.52, 0.548, winW, winH, 0.36);
+      putWin(-0.275, 0.52, 0.548, winW, winH, 0.36);
+      // Side gable/wall windows (±X in house.glb)
+      putWin(0.548, 0.53, 0.0, 0.36, winH * 1.05, sideW);
+      putWin(-0.548, 0.53, 0.0, 0.36, winH * 1.05, sideW);
+      // Back wall warm hearth windows (-Z) + extra bays on longhouse/hall
+      putWin(-0.24, 0.52, -0.548, winW * 0.95, winH * 0.95, 0.36);
+      putWin(0.24, 0.52, -0.548, winW * 0.95, winH * 0.95, 0.36);
       if (spec.isHall || hh.kind === 'long') {
-        B.put('glowBox', -w * 0.22, winY, winZ, 1.55, 1.15, 0.36);
+        putWin(0.0, 0.52, 0.548, winW * 0.85, winH * 0.95, 0.36);
+        putWin(0.548, 0.53, 0.28, 0.36, winH * 0.95, sideW * 0.82);
+        putWin(-0.548, 0.53, -0.28, 0.36, winH * 0.95, sideW * 0.82);
       }
-      B.put('glowBox', w * 0.455, winY, 0, 0.36, 1.05, 1.40);
-      B.put('glowBox', -w * 0.455, winY, 0, 0.36, 1.05, 1.40);
     }
   }
   if ((ctx.lod ?? 2) >= 1) renderYard3D(B.kit, hh, P, ctx.g);
