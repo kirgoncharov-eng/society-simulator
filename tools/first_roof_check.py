@@ -20,21 +20,24 @@ async def play(browser, take):
     await card.get_by_text("До холодов нужна крыша").wait_for(timeout=30000)
     assert await p.evaluate("() => __lab().tick") == 210
     if take:
-        await card.get_by_role("button", name="Попроситься к Миро").click()
-        await card.get_by_text("Миро ещё не ответил", exact=False).wait_for()
+        await card.get_by_role("button", name="Попроситься на постой").click()
+        await card.get_by_text("Ответ придёт на следующем рассвете.", exact=False).wait_for()
         assert await p.evaluate("() => __lab().tick") == 211
-        await card.get_by_role("button", name="До ответа Миро").click()
+        await card.get_by_role("button", name="До ответа").click()
         await card.get_by_text("Ночь под крышей", exact=True).wait_for()
     else:
         await card.get_by_role("button", name="Остаться в шалаше").click()
         await card.get_by_text("Пока в шалаше", exact=True).wait_for()
     r = await p.evaluate("""() => { const w = __lab(), h = w._a.get(w.hero.id);
         const d = w.deals?.find(d => d.kind==='lodge' && d.from===h.id);
+        const g = w._g.get(h.group), house = g.houses.find(x => x.id === h.house);
         return {tick:w.tick, house:h.house ?? null, shelter:h.shelter, lodger:h.lodger ?? false,
-            deal:d ? [d.state,d.rent,d.paid] : null, hero:h.name}; }""")
+            deal:d ? [d.state,d.rent,d.paid] : null, actualHost:!!d && d.to === house?.owner,
+            host:d ? w._a.get(d.to)?.name : null, hero:h.name}; }""")
     assert r["tick"] == 212 and r["hero"] == "Роха", r
     if take:
         assert r["lodger"] and r["house"] and r["deal"] == ["open", 1.5, 0], r
+        assert r["actualHost"] and r["host"] in await card.inner_text(), r
     else:
         assert not r["house"] and r["shelter"] and not r["deal"], r
     await card.get_by_role("button", name="Продолжить за Роху").click()
