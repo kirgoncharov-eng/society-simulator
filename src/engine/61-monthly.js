@@ -401,7 +401,11 @@ function makeHered(S, g, L2) {
 }
 // who would stand with ch against the leader L (the coups and schisms of the world, and the hero's challenge, m81)
 function supportOf(S, L, ch, cur) {
-  return cur.filter(m => m !== ch && m.patron !== L.id && ((m.trust[ch.id] || 0) - (m.trust[L.id] || 0) + 0.6 * m.res - 0.3 + (kin(m, ch) || m.patron === ch.id ? 0.5 : 0) - (kin(m, L) ? 0.5 : 0) + linPull(S, m, ch) - linPull(S, m, L) + bondW(m, ch) - bondW(m, L)) > 0);
+  return cur.filter(m => m !== ch && m.patron !== L.id && leanOf(S, L, ch, m) > 0);
+}
+// how far m leans to ch against L: above zero he stands with ch (КМ10.1 shows the hero who is close and why)
+function leanOf(S, L, ch, m) {
+  return (m.trust[ch.id] || 0) - (m.trust[L.id] || 0) + 0.6 * m.res - 0.3 + (kin(m, ch) || m.patron === ch.id ? 0.5 : 0) - (kin(m, L) ? 0.5 : 0) + linPull(S, m, ch) - linPull(S, m, L) + bondW(m, ch) - bondW(m, L);
 }
 // the share of the village a coup needs: more where the leader keeps a retinue, an old custom of succession guards him,
 // and less where he kept his share in a famine
