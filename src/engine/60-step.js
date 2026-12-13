@@ -180,8 +180,7 @@ function move(S, plans, light, season, traders) {
     const shelter = !trip && gH?.home && roofOf(gH, a, home);
     // Seasonal pauses apply to travel as well as work at the destination.
     const resting = restAtHome && !!shelter;
-    planMovement(S, a, resting ? shelter.x : tx, resting ? shelter.y : ty,
-      trip, shelter, home, light, fordRisk, plans, outing, resting);
+    planMovement(S, a, tx, ty, trip, shelter, home, light, fordRisk, plans, outing, resting);
   }
   if (S._drown?.length) {
     for (const death of S._drown) drown(S, death);

@@ -102,7 +102,16 @@ if (d1.state === 'open' && !d1.breach) {
   const b = ev(S, d2.breach.ev);
   assert.ok(b && /нарушает ряд/.test(b.text) && (b.causes || []).includes(d2.ev), 'the breach is in the chronicle and refers to the deal');
   assert.ok(d2.breach.resp, 'the owner answered: to the judge, himself or bore it');
-  assert.ok(SIM.rightsOf(S, H.id, true).some(x => x.what === 'share' && x.end !== undefined || x.broken), 'the right shows what happened');
+  const right = SIM.rightsOf(S, H.id, true).find(x => x.what === 'share' && x.deal === r.id);
+  assert.ok(right, 'the tenant still has a record in the register');
+  if (d2.state === 'open') {
+    assert.equal(d2.breach.suit, 'restore', 'only a ruling to honour the deal keeps the right open');
+    assert.equal(right.end, undefined, 'the court kept the right to the field');
+    assert.ok(ev(S, d2.breach.suitEv)?.causes?.includes(d2.breach.ev), 'the ruling cites the breach');
+  } else {
+    assert.equal(right.end, d2.end, 'the tenant right ended with the deal');
+    assert.equal(right.endEv, d2.endEv, 'the right cites the end of the deal');
+  }
   console.log(`  ${SIM.date(b.t)}: ${b.text} — ${b.why}; ${O.name}: ${d2.breach.resp}${d2.breach.suit ? ', суд — ' + d2.breach.suit : ''}`);
   if (d2.breach.suitEv) console.log(`  ${ev(S, d2.breach.suitEv).text} — ${ev(S, d2.breach.suitEv).why}`);
 }
