@@ -298,7 +298,7 @@ function heroOwnActs(a, g) {
 function heroTwoStep(cmd, label, ask) {
   return HERO_UI.sure === cmd ? `<button type="button" class="main" data-hero-cmd="${cmd}" title="${esc(ask)}">Да: ${esc(label.toLowerCase())}</button>` : `<button type="button" data-hero-sure="${cmd}" title="${esc(ask)}">${esc(label)}</button>`;
 }
-const OWN_LABEL = { favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной' };
+const OWN_LABEL = { vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной' };
 // a pick of whom to deal with: from the hero's own community
 function pickList(kind, a, g) {
   const ms = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 16);
@@ -508,7 +508,7 @@ document.addEventListener('click', ev => {
     HERO_UI.sure = null;
     const [cmd, arg] = ds.heroCmd.split(':'), args = { by: a.id };
     if (arg === 'stop') args.stop = true; else if (arg) args.to = +arg;
-    const who = (cmd === 'court' || cmd === 'guardian' || cmd === 'favor') && S._a.get(args.to), target = !who && args.to && S._g.get(args.to);
+    const who = (cmd === 'court' || cmd === 'guardian' || cmd === 'favor' || cmd === 'vouch') && S._a.get(args.to), target = !who && args.to && S._g.get(args.to);
     HERO_UI.form = null;
     heroOrder(cmd, args, OWN_LABEL[cmd + (arg === 'stop' ? ':stop' : '')] + (who ? ` — ${who.name}` : target ? ` — «${target.name}»` : ''));
     return;

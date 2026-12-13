@@ -732,6 +732,7 @@ body.campaign.talk .hero-goal,body.campaign.talk:not(.peek) .panes{visibility:hi
 .hero-season .hs-past{margin:4px 0 0;padding-left:16px;font-size:12.5px;opacity:.85}.hero-season p{margin:4px 0}
 .hero-stand{margin:2px 0 4px;font-size:12px;color:var(--brass)}.hero-stand span{cursor:help}
 .hp-meter{height:8px;border-radius:4px;background:var(--soft);border:1px solid var(--brass-line);margin:6px 0 4px;overflow:hidden}.hp-meter i{display:block;height:100%;background:var(--brass)}
+.hero-gath summary{cursor:pointer;margin-top:6px;font-weight:600}.gath-side ul{list-style:none;padding:0;margin:2px 0 6px}.gath-side li{padding:3px 0;border-top:1px dashed var(--brass-line)}.gath-side>b{display:block;margin-top:6px}.gath-against>b,.gath-guard>b{color:var(--muted,#9a8c74)}.gath-tag{color:var(--brass)}.gath-sway{color:var(--brass)}
 .favor-list{list-style:none;padding:0;margin:4px 0}.favor-list li{padding:5px 0;border-top:1px dashed var(--brass-line)}.favor-list .fbtn{margin-top:3px}.hero-favors summary{cursor:pointer;margin-top:6px;font-weight:600}
 .year-moves{font-size:13px}.year-moves .up{color:#8fc27f}.year-moves .down{color:var(--red)}
 .hero-more{margin-top:8px}.hero-more summary{cursor:pointer;font-size:12px;color:var(--muted)}
@@ -14341,7 +14342,7 @@ function heroPower(S) {
   const L = S._a.get(g.leader);
   if (!L || L === a) return { leader: true, n: g.members.length };
   const cur = g.members.map(id => S._a.get(id)).filter(m => m && m !== L);
-  const sup = supportOf(S, L, a, cur), of = Math.max(1, cur.length - 1), { need } = coupNeed(S, g, L, a, cur);
+  const sup = supportOf(S, L, a, cur).concat(vouchFollowers(S, g, L, a, cur, supportOf(S, L, a, cur))), of = Math.max(1, cur.length - 1), { need } = coupNeed(S, g, L, a, cur); // КМ10.2: those who follow a voucher
   const cool = Math.max(0, (g.coupCool || 0) - S.tick), fc = Math.max(0, (S.hero.feastT || -1e9) + FEAST_COOL - S.tick);
   return { L: L.id, Lname: L.name, sup: sup.map(m => m.id), n: sup.length, of, need: Math.min(1, need), frac: sup.length / of, cool,
     feast: feastCost(g), feastWait: fc, canSplit: sup.length >= 3 && g.members.length >= 8, rets: cur.filter(m => m.patron === L.id).length };
@@ -14367,15 +14368,16 @@ function challengeCmd(S, o) {
   if (!P || !P.L) return { ok: false, why: P && P.leader ? 'вы и так во главе' : 'нет своей деревни' };
   if (P.cool) return { ok: false, why: 'после недавнего переворота деревня не пойдёт за новым' };
   const g = S._g.get(a.group), L = S._a.get(P.L), cur = g.members.map(id => S._a.get(id)).filter(m => m && m !== L);
-  const sup = supportOf(S, L, a, cur), St = S.stats.asks || (S.stats.asks = {});
+  const sup0 = supportOf(S, L, a, cur), fol = vouchFollowers(S, g, L, a, cur, sup0), sup = sup0.concat(fol), St = S.stats.asks || (S.stats.asks = {}); // КМ10.2
+  if (fol.length) St.vouchCount = (St.vouchCount || 0) + fol.length;
   if (g.members.length >= 4 && P.frac > P.need) {
     St.coupWon = (St.coupWon || 0) + 1;
-    coup(S, g, L, a, sup, cur, `${a.name} ${fem(a, 'выходит', 'выходит')} против вождя на сходе, и деревня ${fem(a, 'его', 'её')} поддерживает: за ${fem(a, 'него', 'неё')} ${sup.length} из ${P.of}.`);
+    coup(S, g, L, a, sup, cur, `${a.name} ${fem(a, 'выходит', 'выходит')} против вождя на сходе, и деревня ${fem(a, 'его', 'её')} поддерживает: за ${fem(a, 'него', 'неё')} ${sup.length} из ${P.of}${fol.length ? `, из них ${fol.length} ${pl(fol.length, 'пошёл', 'пошли', 'пошли')} за поручителями` : ''}.`);
     return { ok: true, won: true };
   }
   St.coupLost = (St.coupLost || 0) + 1;
   const ev = log(S, 'coup', `${a.name} ${fem(a, 'выходит', 'выходит')} против вождя ${nameCase(L, 'genitive')} на сходе — и проигрывает`, a.x, a.y, g.hue, { who: [a.id, L.id, ...sup.map(m => m.id)], gs: [g.id],
-    why: sent([`за ${fem(a, 'него', 'неё')} встали ${sup.length} из ${P.of}`, `чтобы взять власть, нужно больше ${Math.round(P.need * P.of)}`, P.rets ? `у вождя ${P.rets} ${pl(P.rets, 'дружинник', 'дружинника', 'дружинников')}` : '']) }).id;
+    why: sent([`за ${fem(a, 'него', 'неё')} встали ${sup.length} из ${P.of}${fol.length ? `, из них ${fol.length} — за поручителями` : ''}`, `чтобы взять власть, нужно больше ${Math.round(P.need * P.of)}`, P.rets ? `у вождя ${P.rets} ${pl(P.rets, 'дружинник', 'дружинника', 'дружинников')}` : '']) }).id;
   bond(S, L, a, 'enemy', `${fem(a, 'вышел', 'вышла')} против меня на сходе`, 0.7, false, ev); bump(L, a, -0.4);
   a.rep = clamp((a.rep || 0) - 0.08, -1, 1);
   bio(S, a, 'coup', `Выходит против вождя ${nameCase(L, 'genitive')} и проигрывает`, ev);
@@ -15234,6 +15236,117 @@ function favorSeasonEnd(S, a, g, T, o, lines) {
   bio(S, a, 'favor', `Сезон работает на поле ${nameCase(m, 'genitive')}`);
   lines.push(`${m.name} вам ${fem(m, 'обязан', 'обязана')}: вы работали на ${fem(m, 'него', 'неё')} ${T.days} ${pl(T.days, 'день', 'дня', 'дней')}`);
   if (L && L !== a && before <= 0 && leanOf(S, L, a, m) > 0) { lines.push(`теперь ${m.name} встанет за вас`); const St = S.stats.asks || (S.stats.asks = {}); St.favorWon = (St.favorWon || 0) + 1; }
+}
+/* ---------- КМ10.2 Сход с лицами: who stands with the hero against the chief, who against, who wavers, and what sways him ---------- */
+// A challenge at the gathering is decided by the rule of the world's coups: supportOf, i.e. leanOf > 0 for each one.
+// The hero no longer sees a bare count but faces. For each grown-up of his village the page shows:
+// - for, against or wavering;
+// - the reasons from the same terms leanOf sums: trust in the hero and in the chief, discontent, kin, line, bonds;
+// - for one who wavers, what would sway him: a need from КМ10.1, or someone of weight he trusts.
+// People follow those of weight (Boehm 1999; Bailey 1969: the leader with a following). The hero may ask one who
+// firmly stands with him and has weight to vouch for him before the gathering. Then the waverers who trust that one, or
+// are his kin, stand with the hero too. The voucher pays for it: the chief cools to him.
+// Only the hero's challenge counts the followers; the world's coups keep their rule. The world without the hero is unchanged.
+const GATH_WAVER = 0.35, VOUCH_FIRM = 0.15, VOUCH_WEIGHT = 0.3, VOUCH_DAYS = 180, VOUCH_MAX = 2;
+
+// the terms of leanOf, named; their sum is leanOf (tools/gathering-check.mjs checks it)
+function leanParts(S, L, ch, m) {
+  const r = [], add = (v, why) => { if (v) r.push([v, why]); };
+  const tc = m.trust[ch.id] || 0, tl = m.trust[L.id] || 0;
+  add(tc, tc > 0 ? 'верит вам' : 'не верит вам');
+  add(-tl, tl > 0 ? `верит ${nameCase(L, 'dative')}` : `не верит ${nameCase(L, 'dative')}`);
+  const rs = 0.6 * m.res - 0.3; add(rs, rs > 0 ? 'недоволен порядками' : 'порядками доволен');
+  if (kin(m, ch) || m.patron === ch.id) add(0.5, kin(m, ch) ? 'ваша родня' : 'ваш человек');
+  if (kin(m, L)) add(-0.5, `родня ${nameCase(L, 'dative')}`);
+  add(linPull(S, m, ch), 'ваш род');
+  add(-linPull(S, m, L), `из рода ${nameCase(L, 'genitive')}`);
+  const bc = bondW(m, ch), xc = bondOf(m, ch); if (bc) add(bc, `${bc > 0 ? 'к вам' : 'на вас'}: ${xc[3] || BOND_RU[xc[0]]}`);
+  const bl = bondW(m, L), xl = bondOf(m, L); if (bl) add(-bl, `${bl > 0 ? `к ${nameCase(L, 'dative')}` : `на ${nameCase(L, 'accusative')}`}: ${xl[3] || BOND_RU[xl[0]]}`);
+  return r;
+}
+const gathReasons = (parts, side) => parts.filter(([v]) => side > 0 ? v > 0 : v < 0).sort((p, q) => Math.abs(q[0]) - Math.abs(p[0])).slice(0, 2).map(([, w]) => w);
+
+// the vouchers the hero has now: alive, in the village, still firmly with him
+function vouchers(S, g, L, a) {
+  const H = S.hero, V = (H && H.vouch) || [];
+  return V.filter(x => S.tick - x.t < VOUCH_DAYS).map(x => S._a.get(x.id)).filter(v => v && v.group === g.id && v !== L && leanOf(S, L, a, v) > 0);
+}
+// the waverers who go where a voucher goes: [person, voucher] pairs
+function vouchPairs(S, g, L, a, cur, sup) {
+  const vs = vouchers(S, g, L, a); if (!vs.length) return [];
+  const has = new Set(sup.map(m => m.id)), out = [];
+  for (const m of cur) {
+    if (m === a || has.has(m.id) || m.patron === L.id || vs.includes(m)) continue;
+    // a voucher's word weighs as much as one trusts him: respect for his standing, trust, kinship, a bond
+    const lean = leanOf(S, L, a, m);
+    let best = null, bw = 0;
+    for (const v of vs) { const w = vouchWord(m, v); if (w > bw) { bw = w; best = v; } }
+    if (best && lean + bw > 0) out.push([m, best]);
+  }
+  return out;
+}
+const vouchWord = (m, v) => 0.08 + 0.6 * Math.max(0, m.trust[v.id] || 0) + (kin(m, v) ? 0.35 : 0) + Math.max(0, bondW(m, v));
+const vouchFollowers = (S, g, L, a, cur, sup) => vouchPairs(S, g, L, a, cur, sup).map(([m]) => m);
+// weight: among the top third of the village by standing, and of some standing at all, or of a good name
+function weightBar(S, g) { const st = g.members.map(id => S._a.get(id)).filter(Boolean).map(m => m.status).sort((p, q) => q - p); return st[Math.max(0, Math.ceil(st.length / 3) - 1)] ?? 0; }
+const vouchWeight = (m, bar) => (statusLvl(m) >= VOUCH_WEIGHT && m.status >= bar) || (m.rep || 0) > 0.4;
+
+// the gathering as the hero sees it
+function heroGathering(S) {
+  const a = heroDeciding(S); if (!a) return null;
+  const g = a.group && S._g.get(a.group);
+  if (!g || !g.home || g.dead) return null;
+  const L = S._a.get(g.leader); if (!L || L === a) return null;
+  const cur = g.members.map(id => S._a.get(id)).filter(m => m && m !== L);
+  const sup = supportOf(S, L, a, cur), pairs = vouchPairs(S, g, L, a, cur, sup), fol = pairs.map(([m]) => m), folBy = new Map(pairs.map(([m, v]) => [m.id, v])), vs = vouchers(S, g, L, a);
+  const F = typeof heroFavors === 'function' ? heroFavors(S) : null, needs = new Map(((F && F.list) || []).filter(x => x.need).map(x => [x.id, x.need]));
+  const forFirm = sup.filter(m => leanOf(S, L, a, m) > VOUCH_FIRM), out = [], bar = weightBar(S, g);
+  for (const m of cur) {
+    if (m === a) continue;
+    const lean = leanOf(S, L, a, m), parts = leanParts(S, L, a, m);
+    let side = m.patron === L.id ? 'guard' : lean > 0 ? 'for' : folBy.has(m.id) ? 'follow' : lean > -GATH_WAVER ? 'waver' : 'against';
+    const x = { id: m.id, name: m.name, side, lean: Math.round(lean * 100) / 100, why: side === 'guard' ? [`в дружине ${nameCase(L, 'genitive')}`] : gathReasons(parts, lean > 0 ? 1 : -1), weight: vouchWeight(m, bar) };
+    if (side === 'follow') { const v = folBy.get(m.id); x.why = [`идёт за ${v ? nameCase(v, 'instrumental') : 'поручителем'}`, ...gathReasons(parts, -1).slice(0, 1)]; }
+    if (side === 'waver') {
+      const need = needs.get(m.id), v = forFirm.find(v => vouchWeight(v, bar) && lean + vouchWord(m, v) > 0);
+      x.swayBy = need ? 'need' : v ? 'vouch' : 'time';
+      x.sway = need ? `${need.act.charAt(0).toLowerCase()}${need.act.slice(1)} — ${FAVOR_WORD[need.k]}` : v ? `пойдёт за ${nameCase(v, 'instrumental')}, если ${fem(v, 'тот', 'та')} поручится за вас` : lean > -0.12 ? 'совсем немного: доброе слово, пир' : 'время и дела: пир, помощь, честный ряд';
+    }
+    if (side === 'for' && lean > VOUCH_FIRM && vouchWeight(m, bar)) x.canVouch = !vs.includes(m);
+    if (vs.includes(m)) x.vouched = true;
+    out.push(x);
+  }
+  const order = { for: 0, follow: 1, waver: 2, against: 3, guard: 4 };
+  out.sort((p, q) => order[p.side] - order[q.side] || q.lean - p.lean || p.id - q.id);
+  const of = Math.max(1, cur.length - 1), { need } = coupNeed(S, g, L, a, cur), n = sup.length + fol.length;
+  const cnt = k => out.filter(x => x.side === k).length;
+  return { L: L.id, Lname: L.name, Lgen: nameCase(L, 'genitive'), list: out, n, of, needN: Math.floor(Math.min(1, need) * of) + 1, win: n / of > Math.min(1, need),
+    for: cnt('for'), follow: cnt('follow'), waver: cnt('waver'), against: cnt('against'), guard: cnt('guard'), vouchers: vs.map(v => v.id), vouchLeft: Math.max(0, VOUCH_MAX - vs.length) };
+}
+
+// the hero asks one of weight to vouch for him before the gathering
+function vouchCmd(S, o) {
+  const a = S._a.get(o.by), g = a && a.group && S._g.get(a.group), L = g && S._a.get(g.leader);
+  if (!a || !deciding(S, a)) return { ok: false, why: 'просить поручиться может только сам герой' };
+  if (!g || !g.home || !L || L === a) return { ok: false, why: 'поручители нужны тому, кто идёт против вождя' };
+  const v = S._a.get(o.to);
+  if (!v || v.group !== g.id || v === L || v === a) return { ok: false, why: 'этого человека нет в вашей деревне' };
+  const vs = vouchers(S, g, L, a);
+  if (vs.includes(v)) return { ok: false, why: `${v.name} уже ${fem(v, 'ручается', 'ручается')} за вас` };
+  if (vs.length >= VOUCH_MAX) return { ok: false, why: 'за вас уже ручаются двое: больше не нужно' };
+  if (v.patron === L.id) return { ok: false, why: `${v.name} — в дружине ${nameCase(L, 'genitive')}` };
+  const lean = leanOf(S, L, a, v);
+  if (lean <= VOUCH_FIRM) return { ok: false, why: `${v.name} не так твёрдо за вас, чтобы ручаться: ${lean > 0 ? 'пойдёт со всеми, но слова не скажет' : 'сам ещё не решил'}` };
+  if (!vouchWeight(v, weightBar(S, g))) return { ok: false, why: `за ${nameCase(v, 'instrumental')} не пойдут: у ${fem(v, 'него', 'неё')} нет веса в деревне` };
+  const H = S.hero;
+  H.vouch = (H.vouch || []).filter(x => S.tick - x.t < VOUCH_DAYS && x.id !== v.id); H.vouch.push({ id: v.id, t: S.tick });
+  bump(L, v, -0.1); bump(v, a, 0.03);
+  const cur = g.members.map(id => S._a.get(id)).filter(m => m && m !== L), sup = supportOf(S, L, a, cur), fol = vouchPairs(S, g, L, a, cur, sup).filter(([, w]) => w === v).map(([m]) => m);
+  const ev = note(S, 'arc', `${v.name} ${fem(v, 'ручается', 'ручается')} за ${nameCase(a, 'accusative')} перед сходом «${g.name}»`, v.x, v.y, g.hue,
+    { who: [v.id, a.id, L.id], gs: [g.id], why: sent([`у ${nameCase(v, 'genitive')} вес в деревне`, fol.length ? `за ${fem(v, 'ним', 'ней')} пойдут ${fol.map(m => m.name).join(', ')}` : 'за ним пока никто не колеблется', `${L.name} это ${fem(L, 'запомнит', 'запомнит')}`]) }).id;
+  bio(S, a, 'vouch', `${v.name} ${fem(v, 'ручается', 'ручается')} за вас перед сходом`, ev);
+  const St = S.stats.asks || (S.stats.asks = {}); St.vouch = (St.vouch || 0) + 1; St.vouchFol = (St.vouchFol || 0) + fol.length;
+  return { ok: true, follow: fol.map(m => m.id) };
 }
 /* ---------- goals and arcs: what a person wants, the road to it and how it ends ---------- */
 // a.goals: [{ k, t, txt, ev, turns: [[t, txt, ev]], end, out, endTxt, endEv, ...data }]
@@ -19291,6 +19404,8 @@ const HERO_CMD = {
   split: { args: { by: 'id' }, run: (S, o) => splitCmd(S, o) },
   // КМ10.1: help one who is close to standing with you — bread, a debt, a roof, a boat, hands, an old grudge
   favor: { args: { by: 'id', to: 'id' }, run: (S, o) => favorCmd(S, o) },
+  // КМ10.2: ask one of weight to vouch for you before the gathering
+  vouch: { args: { by: 'id', to: 'id' }, run: (S, o) => vouchCmd(S, o) },
   // m84: a chief sets his own share of the common grain
   share: { args: { by: 'id', lvl: ['low', 'mid', 'high'] }, run: (S, o) => shareCmd(S, o) }
 };
@@ -20753,7 +20868,7 @@ function restore(str) {
   return S;
 }
 
-return { heroFavors, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { leanParts, leanOf, heroGathering, heroFavors, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -33352,7 +33467,7 @@ function heroOwnActs(a, g) {
 function heroTwoStep(cmd, label, ask) {
   return HERO_UI.sure === cmd ? `<button type="button" class="main" data-hero-cmd="${cmd}" title="${esc(ask)}">Да: ${esc(label.toLowerCase())}</button>` : `<button type="button" data-hero-sure="${cmd}" title="${esc(ask)}">${esc(label)}</button>`;
 }
-const OWN_LABEL = { favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной' };
+const OWN_LABEL = { vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной' };
 // a pick of whom to deal with: from the hero's own community
 function pickList(kind, a, g) {
   const ms = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 16);
@@ -33562,7 +33677,7 @@ document.addEventListener('click', ev => {
     HERO_UI.sure = null;
     const [cmd, arg] = ds.heroCmd.split(':'), args = { by: a.id };
     if (arg === 'stop') args.stop = true; else if (arg) args.to = +arg;
-    const who = (cmd === 'court' || cmd === 'guardian' || cmd === 'favor') && S._a.get(args.to), target = !who && args.to && S._g.get(args.to);
+    const who = (cmd === 'court' || cmd === 'guardian' || cmd === 'favor' || cmd === 'vouch') && S._a.get(args.to), target = !who && args.to && S._g.get(args.to);
     HERO_UI.form = null;
     heroOrder(cmd, args, OWN_LABEL[cmd + (arg === 'stop' ? ':stop' : '')] + (who ? ` — ${who.name}` : target ? ` — «${target.name}»` : ''));
     return;
@@ -34052,7 +34167,25 @@ function heroPowerHtml(a, g) {
   return `<div class="rel hero-power"><b>Дорога к власти</b> <small class="note">во главе «${esc(g.name)}» — ${esc(P.Lname)}</small>
     <div class="hp-meter" title="Сколько людей встанут за вас против вождя"><i style="width:${pct}%"></i></div>
     <p class="note">За вас встанут ${P.n} из ${P.of}${names ? `: ${names}` : ''}. Чтобы взять власть, нужно ${needN}${P.rets ? ` — у вождя ${P.rets} в дружине, они за него` : ''}. Доверие растёт от пиров, от помощи в голод и честных рядов; падает от отказов и обид.</p>
-    <div class="fbtn">${acts}</div>${heroFavorsHtml(a)}</div>`;
+    <div class="fbtn">${acts}</div>${heroGatheringHtml(a)}${heroFavorsHtml(a)}</div>`;
+}
+// КМ10.2: the gathering with faces — who is for, who follows a voucher, who wavers and what sways him, who is against
+const GATH_SIDE = { for: 'За вас', follow: 'Пойдут за поручителем', waver: 'Колеблются', against: 'Против', guard: 'Дружина вождя' };
+function heroGatheringHtml(a) {
+  const G = typeof SIM.heroGathering === 'function' && SIM.heroGathering(S);
+  if (!G || !G.list.length) return '';
+  const row = x => {
+    const vb = x.canVouch && G.vouchLeft ? `<button type="button" data-hero-cmd="vouch:${x.id}" title="У ${esc(x.name)} есть вес: за ним пойдут те, кто ему верит. ${esc(G.Lname)} это запомнит">Просить поручиться</button>` : '';
+    return `<li>${personBtn(x.id)}${x.vouched ? ' <small class="gath-tag">ручается за вас</small>' : ''}${x.weight && !x.vouched && x.side !== 'guard' ? ' <small class="note">с весом</small>' : ''}
+      ${x.why.length ? `<span class="note"> — ${esc(x.why.join('; '))}</span>` : ''}${x.sway ? `<br><small class="gath-sway">Что склонит: ${esc(x.sway)}</small>` : ''}${vb ? `<div class="fbtn">${vb}</div>` : ''}</li>`;
+  };
+  const groups = ['for', 'follow', 'waver', 'against', 'guard'].map(k => {
+    const xs = G.list.filter(x => x.side === k); if (!xs.length) return '';
+    return `<div class="gath-side gath-${k}"><b>${GATH_SIDE[k]} — ${xs.length}</b><ul>${xs.map(row).join('')}</ul></div>`;
+  }).join('');
+  return `<details class="hero-gath"><summary>Сход: кто как встанет (за вас ${G.n} из ${G.of}, нужно ${G.needN})</summary>
+    <p class="note">${G.win ? 'Если выйти на сход сейчас, деревня пойдёт за вами.' : `Если выйти на сход сейчас, не хватит ${Math.max(1, G.needN - G.n)}.`} Колеблющиеся идут за теми, кому верят: человек с весом, который твёрдо за вас, может поручиться — тогда за ним пойдут и колеблющиеся. Поручителей не больше двух, слово держится полгода.</p>
+    ${groups}</details>`;
 }
 // КМ10.1: those close to standing with the hero — what each one needs, and the deed that would win him
 function heroFavorsHtml(a) {
