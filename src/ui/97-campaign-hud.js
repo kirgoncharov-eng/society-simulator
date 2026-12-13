@@ -1,0 +1,926 @@
+/* ---------- И4 (Шаг 1): Титульный экран и чистый пергаментный HUD кампании (Стиль В) ---------- */
+// Implements the «Живая летописная миниатюра» (Style V) campaign shell and full-bleed title screen
+// from docs/UI_VISION.md and docs/assets/concept-v2/00-isleborn-title.jpg + 01-explore-clean.jpg.
+// Observer mode («Атлас Эпох») and src/engine/ remain completely untouched.
+
+const CAMP_HUD = (() => {
+  /* ----- 1. Deterministic watercolor-ink SVG portrait generator ----- */
+  function hash32(n) {
+    let x = (n | 0) ^ 0x9e3779b9;
+    x = Math.imul(x ^ (x >>> 16), 0x85ebca6b);
+    x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35);
+    return (x ^ (x >>> 16)) >>> 0;
+  }
+
+  function pick(arr, h, shift) {
+    return arr[(h >>> shift) % arr.length];
+  }
+
+  // Builds an inline watercolor & iron-gall ink portrait SVG from real agent fields
+  function portraitSvg(a, opts = {}) {
+    if (!a) return '';
+    const id = Number.isFinite(a.id) ? a.id : 1;
+    const h = hash32(id * 2654435761 + (a.sex === 'f' ? 97 : 13));
+    const female = a.sex === 'f';
+    const age = Math.max(16, Math.floor(a.age || 25));
+    const isLeader = a.role === 'leader';
+    const isRetainer = a.role === 'retainer' || a.job === 'retainer';
+    const isPriest = a.role === 'priest' || a.job === 'priest';
+    const isElder = age >= 50;
+    const isGrey = age >= 46;
+    const isWhite = age >= 58;
+
+    const skins = ['#ecd0b2', '#e5c3a1', '#f0d6bc', '#ddb793', '#e8c7a6'];
+    const skin = pick(skins, h, 0);
+    const skinShade = '#c99f7a';
+
+    const youngHairs = ['#4e3524', '#6d4b2d', '#8c5a32', '#3a291e', '#9c6e3d', '#5c3c28'];
+    const hair = isWhite ? '#c9c2b6' : isGrey ? '#8a8278' : pick(youngHairs, h, 3);
+    const hairDark = isWhite ? '#9c9487' : isGrey ? '#5f5951' : '#2a1d14';
+
+    const cloaks = isLeader
+      ? ['#5a392a', '#35493a', '#4a3644', '#6b4228']
+      : isRetainer
+        ? ['#434b52', '#4c3e32', '#38464c']
+        : isPriest
+          ? ['#686153', '#49545c', '#5d4d3e']
+          : ['#4a6349', '#6e583b', '#4d5d6b', '#754e3c', '#5e6446', '#695343'];
+    const cloak = pick(cloaks, h, 6);
+    const tunic = isLeader ? '#d9caa8' : isPriest ? '#e2d7be' : pick(['#d5c5a5', '#c8b896', '#cbb694', '#d9ccb2'], h, 9);
+    const scarfColor = pick(['#d9ccb0', '#c7b089', '#9c5243', '#5f7359', '#566875'], h, 12);
+
+    const bgGrad = isLeader
+      ? ['#efe3c6', '#d8c296']
+      : female
+        ? ['#f1e7cf', '#dec9a4']
+        : ['#ede2c8', '#d5c4a1'];
+
+    const uid = `p${id}_${(opts.tag || 'h')}_${(h & 0xff)}`;
+    const hasBeard = !female && (age >= 22 || ((h >>> 15) & 3) > 0);
+    const fullBeard = hasBeard && (age >= 32 || isLeader || ((h >>> 17) & 1) === 1);
+    const hasHeadscarf = female && (!!a.spouse || age >= 30 || ((h >>> 18) & 1) === 1);
+    const hasFurCollar = isLeader || (age >= 42 && (a.wealth || 0) >= 8);
+    const browTilt = isLeader ? 1.2 : ((h >>> 20) % 3) - 1;
+    const mouthSmile = opts.mood === 'foe' ? -1.8 : opts.mood === 'friend' ? 1.6 : ((h >>> 22) % 3) - 0.5;
+    const jawW = female ? 13.5 : 15;
+    const faceTop = 21;
+
+    // Hair back layer
+    let hairBack = '';
+    if (female) {
+      if (hasHeadscarf) {
+        hairBack = `<path d="M26 42 C24 23 32 14 48 14 C64 14 72 23 70 42 C72 56 75 68 74 78 L22 78 C21 68 24 56 26 42 Z" fill="${scarfColor}" stroke="#2c241b" stroke-width="1.6"/>
+          <path d="M30 48 C34 57 40 62 48 63 C56 62 62 57 66 48" fill="none" stroke="#2c241b" stroke-width="1.1" opacity="0.55"/>`;
+      } else {
+        hairBack = `<path d="M27 40 C26 22 34 15 48 15 C62 15 70 22 69 40 C70 54 67 66 64 74 L32 74 C29 66 26 54 27 40 Z" fill="${hair}" stroke="#2c241b" stroke-width="1.6"/>`;
+      }
+    } else {
+      hairBack = `<path d="M29 38 C28 22 35 15 48 15 C61 15 68 22 67 38 C67 45 65 49 63 51 L33 51 C31 49 29 45 29 38 Z" fill="${hair}" stroke="#2c241b" stroke-width="1.6"/>`;
+    }
+
+    // Shoulders & cloak
+    const furSvg = hasFurCollar
+      ? `<path d="M21 71 C27 61 36 58 48 59 C60 58 69 61 75 71 C70 76 60 77 48 76 C36 77 26 76 21 71 Z" fill="#6f5a44" stroke="#2c241b" stroke-width="1.5"/>
+         <path d="M26 69 Q33 65 40 69 Q48 65 56 69 Q64 65 70 69" fill="none" stroke="#3c2e20" stroke-width="1.1" opacity="0.65"/>`
+      : '';
+    const fibulaSvg = isLeader
+      ? `<circle cx="57" cy="74" r="3.4" fill="#d3a349" stroke="#2c241b" stroke-width="1.2"/><circle cx="57" cy="74" r="1.1" fill="#f7e7bc"/>`
+      : '';
+    const shoulders = `
+      <path d="M12 94 C14 74 26 64 48 64 C70 64 82 74 84 94 Z" fill="${cloak}" stroke="#2c241b" stroke-width="1.7"/>
+      <path d="M36 65 L48 80 L60 65 L56 63 L48 66 L40 63 Z" fill="${tunic}" stroke="#2c241b" stroke-width="1.3"/>
+      <path d="M48 68 L48 82" stroke="#2c241b" stroke-width="1.1" opacity="0.5"/>
+      ${furSvg}${fibulaSvg}`;
+
+    // Face & neck
+    const neck = `<path d="M41 54 L41 66 C44 69 52 69 55 66 L55 54 Z" fill="${skin}" stroke="#2c241b" stroke-width="1.4"/>
+      <path d="M41 56 C44 60 52 60 55 56 L55 61 C51 64 45 64 41 61 Z" fill="${skinShade}" opacity="0.45"/>`;
+
+    const face = `
+      <ellipse cx="${48 - jawW - 0.8}" cy="41" rx="2.6" ry="4.2" fill="${skin}" stroke="#2c241b" stroke-width="1.3"/>
+      <ellipse cx="${48 + jawW + 0.8}" cy="41" rx="2.6" ry="4.2" fill="${skin}" stroke="#2c241b" stroke-width="1.3"/>
+      <path d="M${48 - jawW} 36 C${48 - jawW} ${faceTop} 37 ${faceTop - 2} 48 ${faceTop - 2} C59 ${faceTop - 2} ${48 + jawW} ${faceTop} ${48 + jawW} 36 C${48 + jawW} 49 56 59 48 59 C40 59 ${48 - jawW} 49 ${48 - jawW} 36 Z" fill="${skin}" stroke="#2c241b" stroke-width="1.6"/>
+      <path d="M${48 - jawW + 2} 44 C${48 - jawW + 3} 52 42 57 48 57.5 C51 57.5 54 55 56 52" fill="none" stroke="${skinShade}" stroke-width="2.2" opacity="0.35"/>`;
+
+    // Facial features
+    const wrinkles = isElder
+      ? `<path d="M39 30 Q48 28.5 57 30" fill="none" stroke="${skinShade}" stroke-width="0.9" opacity="0.7"/>
+         <path d="M37 42 L39 43.5 M59 42 L57 43.5" stroke="${skinShade}" stroke-width="0.9" opacity="0.65"/>`
+      : '';
+    const blush = female
+      ? `<ellipse cx="38.5" cy="44.5" rx="3.4" ry="1.8" fill="#c97768" opacity="0.22"/><ellipse cx="57.5" cy="44.5" rx="3.4" ry="1.8" fill="#c97768" opacity="0.22"/>`
+      : '';
+    const features = `
+      ${wrinkles}${blush}
+      <path d="M36.5 ${35.5 - browTilt * 0.5} Q41 ${33.8 + browTilt * 0.4} 45 ${35.4 + browTilt * 0.3}" fill="none" stroke="${hairDark}" stroke-width="${female ? 1.3 : 1.7}" stroke-linecap="round"/>
+      <path d="M51 ${35.4 + browTilt * 0.3} Q55 ${33.8 + browTilt * 0.4} 59.5 ${35.5 - browTilt * 0.5}" fill="none" stroke="${hairDark}" stroke-width="${female ? 1.3 : 1.7}" stroke-linecap="round"/>
+      <ellipse cx="41.2" cy="39.2" rx="2.1" ry="1.6" fill="#2c241b"/>
+      <ellipse cx="54.8" cy="39.2" rx="2.1" ry="1.6" fill="#2c241b"/>
+      <circle cx="40.6" cy="38.7" r="0.65" fill="#faf4e6"/>
+      <circle cx="54.2" cy="38.7" r="0.65" fill="#faf4e6"/>
+      <path d="M48 39 L47.2 45.2 Q48.2 46.2 50 45.3" fill="none" stroke="#6b4e38" stroke-width="1.25" stroke-linecap="round"/>
+      <path d="M43.2 50.6 Q48 ${50.8 + mouthSmile} 52.8 50.6" fill="none" stroke="${female ? '#8f4a40' : '#5e3c2c'}" stroke-width="1.35" stroke-linecap="round"/>`;
+
+    // Beard (men)
+    let beardSvg = '';
+    if (hasBeard) {
+      if (fullBeard) {
+        beardSvg = `
+          <path d="M33.5 44 C33.5 55 39 63 48 64 C57 63 62.5 55 62.5 44 C60 47 57 48.5 54 48 C51 47.4 45 47.4 42 48 C39 48.5 36 47 33.5 44 Z" fill="${hair}" stroke="#2c241b" stroke-width="1.45"/>
+          <path d="M41.5 48.2 Q48 46.2 54.5 48.2 Q51 50.8 48 49.6 Q45 50.8 41.5 48.2 Z" fill="${hair}" stroke="#2c241b" stroke-width="1.15"/>
+          <path d="M43.5 51.2 Q48 ${51.2 + mouthSmile * 0.5} 52.5 51.2" fill="none" stroke="#5e3c2c" stroke-width="1.1" opacity="0.7"/>`;
+      } else {
+        beardSvg = `
+          <path d="M36 48 C37 56 42 60.5 48 61 C54 60.5 59 56 60 48 C57 52 53 53.5 48 53.5 C43 53.5 39 52 36 48 Z" fill="${hair}" opacity="0.88" stroke="#2c241b" stroke-width="1.25"/>
+          <path d="M42.5 48.5 Q48 47 53.5 48.5" fill="none" stroke="${hair}" stroke-width="2" stroke-linecap="round"/>`;
+      }
+    }
+
+    // Hair front / headdress
+    let hairFront = '';
+    if (female) {
+      if (hasHeadscarf) {
+        hairFront = `
+          <path d="M32 33 C34 22 41 18 48 18 C55 18 62 22 64 33 C60 27 54 25 48 25 C42 25 36 27 32 33 Z" fill="${hair}" stroke="#2c241b" stroke-width="1.2"/>
+          <path d="M27 36 C28 19 36 13 48 13 C60 13 68 19 69 36 C65 25 57 20 48 20 C39 20 31 25 27 36 Z" fill="${scarfColor}" stroke="#2c241b" stroke-width="1.5"/>
+          <path d="M31 24 Q48 18 65 24" fill="none" stroke="#b88533" stroke-width="1.2" opacity="0.75"/>`;
+      } else {
+        hairFront = `
+          <path d="M31 36 C31 21 38 16 48 16 C58 16 65 21 65 36 C61 28 54 25 48 24 C42 25 35 28 31 36 Z" fill="${hair}" stroke="#2c241b" stroke-width="1.45"/>
+          <path d="M33 25 Q48 21 63 25" fill="none" stroke="#b88533" stroke-width="1.6" stroke-linecap="round"/>`;
+      }
+    } else {
+      const part = ((h >>> 19) & 1) ? 43 : 53;
+      hairFront = `
+        <path d="M31 35 C31 20 38 15 48 15 C58 15 65 20 65 35 C62 27 56 24 ${part} 24 C39 24 34 28 31 35 Z" fill="${hair}" stroke="#2c241b" stroke-width="1.5"/>
+        <path d="M36 23 Q48 19 60 23" fill="none" stroke="${hairDark}" stroke-width="1" opacity="0.45"/>`;
+    }
+
+    return `<svg class="camp-port-svg" viewBox="0 0 96 96" aria-hidden="true">
+      <defs>
+        <radialGradient id="${uid}" cx="45%" cy="38%" r="65%">
+          <stop offset="0%" stop-color="${bgGrad[0]}"/>
+          <stop offset="100%" stop-color="${bgGrad[1]}"/>
+        </radialGradient>
+      </defs>
+      <rect width="96" height="96" fill="url(#${uid})"/>
+      ${hairBack}${shoulders}${neck}${face}${features}${beardSvg}${hairFront}
+      <rect x="0.75" y="0.75" width="94.5" height="94.5" fill="none" stroke="rgba(44,36,27,0.14)" stroke-width="1.5"/>
+    </svg>`;
+  }
+
+  /* ----- 2. Weather & season icons (clean ink SVG) ----- */
+  const WEATHER_SVG = {
+    clear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2.5 12H5M19 12h2.5M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>',
+    rain: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 14.5h11a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.7 5.5 4.2 4.2 0 0 0 6.5 14.5z"/><path d="M8.5 17.5l-1 3M12.5 17.5l-1 3M16.5 17.5l-1 3"/></svg>',
+    storm: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 13.5h11a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.7 4.5 4.2 4.2 0 0 0 6.5 13.5z"/><path d="M13 13.5l-2.5 4.5h3l-2 4"/></svg>',
+    snow: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5L4.2 16.5M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5"/></svg>',
+    drought: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="11" r="4.5"/><path d="M12 3v2M5.5 5.5l1.5 1.5M18.5 5.5L17 7M3 11h2M19 11h2M4 19c3-1.5 5 1.5 8 0s5 1.5 8 0"/></svg>',
+    frost: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M5 7l14 10M19 7L5 17"/><circle cx="12" cy="12" r="2.2"/></svg>'
+  };
+
+  function currentSeasonIdx() {
+    if (!S) return 0;
+    return typeof SIM !== 'undefined' && typeof SIM.seasonOf === 'function'
+      ? SIM.seasonOf(S.tick, S.climate)
+      : Math.floor(((S.tick || 0) % 360) / 90);
+  }
+
+  function currentWeatherKey() {
+    if (!S) return 'clear';
+    const w = S.weather, s = currentSeasonIdx();
+    if (w === 'storm') return 'storm';
+    if (w === 'rain') return s === 0 ? 'snow' : 'rain';
+    if (w === 'frost' || w === 'snow') return 'snow';
+    if (w === 'drought') return 'drought';
+    return s === 0 ? 'snow' : 'clear';
+  }
+
+  function currentWeatherTitle() {
+    if (!S) return 'Ясно';
+    const s = currentSeasonIdx();
+    const m = { clear: 'Ясно', rain: s === 0 ? 'Снегопад' : 'Дождь', storm: 'Буря', drought: 'Засуха', frost: 'Мороз', snow: 'Снег' };
+    return m[S.weather] || (s === 0 ? 'Зима' : 'Ясно');
+  }
+
+  /* ----- 3. Title Screen controller ----- */
+  let titleSlots = [];
+  let titleActive = false;
+  let campWasOn = false;
+  let campKey = '';
+  let menuOpen = false;
+  let slotsModalOpen = false;
+
+  function shouldShowTitleOnBoot() {
+    try {
+      const sp = new URL(location.href).searchParams;
+      if (sp.has('seed') || sp.get('roof') === '1' || sp.has('island') || sp.has('climate')) return false;
+    } catch (e) {}
+    return true;
+  }
+
+  async function refreshTitleSlots() {
+    if (typeof WORLD_STORE === 'undefined' || !WORLD_STORE.supported()) {
+      titleSlots = [];
+      renderTitleSlotsButton();
+      return;
+    }
+    try {
+      titleSlots = await WORLD_STORE.listSlots();
+    } catch (e) {
+      titleSlots = [];
+    }
+    renderTitleSlotsButton();
+  }
+
+  function renderTitleSlotsButton() {
+    const btn = $('tsContinue');
+    const sub = $('tsContinueSub');
+    if (!btn) return;
+    if (heroOn()) {
+      const a = heroA();
+      const yr = Math.floor((S.tick || 0) / 360);
+      btn.dataset.mode = 'resume';
+      if (sub) sub.textContent = a ? `${a.name} · Год ${yr} (текущая партия)` : 'Вернуться в текущую партию';
+    } else if (titleSlots.length) {
+      const top = titleSlots[0];
+      btn.dataset.mode = 'slots';
+      if (sub) sub.textContent = top.title || 'Последнее сохранение';
+    } else {
+      btn.dataset.mode = 'file';
+      if (sub) sub.textContent = 'Загрузить сохранение из файла';
+    }
+  }
+
+  function openTitleScreen() {
+    const el = $('titleScreen');
+    if (!el) return;
+    titleActive = true;
+    slotsModalOpen = false;
+    const panel = $('tsSlotsPanel');
+    if (panel) panel.hidden = true;
+    el.hidden = false;
+    document.body.classList.add('title-screen');
+    document.body.classList.remove('camp-setup');
+    if (typeof sizeCanvas === 'function') requestAnimationFrame(sizeCanvas);
+    const verEl = $('tsVer');
+    if (verEl && typeof SIM !== 'undefined' && SIM.MODEL) {
+      verEl.textContent = `Сто зим · модель ${SIM.MODEL.v}`;
+    }
+    refreshTitleSlots();
+  }
+
+  function closeTitleScreen(keepSetup) {
+    const el = $('titleScreen');
+    titleActive = false;
+    if (el) el.hidden = true;
+    document.body.classList.remove('title-screen');
+    if (keepSetup) document.body.classList.add('camp-setup');
+    else document.body.classList.remove('camp-setup');
+    if (typeof sizeCanvas === 'function') requestAnimationFrame(sizeCanvas);
+  }
+
+  function renderTitleSlotsList() {
+    const list = $('tsSlotsList');
+    if (!list) return;
+    if (!titleSlots.length) {
+      list.innerHTML = '<p class="ts-empty">В браузере пока нет сохранённых миров.</p>';
+      return;
+    }
+    list.innerHTML = titleSlots.slice(0, 6).map(s => {
+      const dt = s.savedAt ? new Date(s.savedAt).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+      return `<div class="ts-slot-row">
+        <button type="button" class="ts-slot-load" data-ts-load="${esc(s.id)}">
+          <b>${esc(s.title)}</b>
+          <small>${dt}</small>
+        </button>
+        <button type="button" class="ts-slot-del" data-ts-del="${esc(s.id)}" title="Удалить">×</button>
+      </div>`;
+    }).join('');
+  }
+
+  /* ----- 4. Enrich #focus cards with portraits & clean Style V touches ----- */
+  function decorateFocusCard() {
+    const box = $('focus');
+    if (!box || box.hidden || !S) return;
+    const inCamp = document.body.classList.contains('campaign') || document.body.classList.contains('camp-setup');
+    if (!inCamp) return;
+
+    // 4a. Hero chooser cards: add watercolor portrait beside each candidate
+    box.querySelectorAll('.hero-pick[data-hero-be]').forEach(btn => {
+      if (btn.querySelector('.camp-pick-port')) return;
+      const a = S._a && S._a.get(+btn.dataset.heroBe);
+      if (!a) return;
+      btn.classList.add('has-port');
+      const wrap = document.createElement('div');
+      wrap.className = 'camp-pick-port';
+      wrap.innerHTML = portraitSvg(a, { tag: 'pick' });
+      const body = document.createElement('div');
+      body.className = 'camp-pick-body';
+      while (btn.firstChild) body.appendChild(btn.firstChild);
+      btn.appendChild(wrap);
+      btn.appendChild(body);
+    });
+
+    // 4b. Hero intro / death / choice cards: add hero portrait badge if hero is active
+    if (heroOn() && !box.querySelector('.camp-focus-port') && !box.querySelector('.hero-pick[data-hero-be]')) {
+      const a = heroA();
+      const strong = box.querySelector(':scope > strong');
+      if (a && strong && !box.querySelector('.start-choice')) {
+        const badge = document.createElement('div');
+        badge.className = 'camp-focus-port';
+        badge.innerHTML = portraitSvg(a, { tag: 'foc' });
+        strong.parentNode.insertBefore(badge, strong);
+      }
+    }
+  }
+
+  /* ----- 5. Campaign HUD rendering (4 clean Style V anchors) ----- */
+  function countDraftIntents() {
+    if (!S || !S.dayIntents) return 0;
+    return S.dayIntents.filter(d => d.status === 'draft').length;
+  }
+
+  function heroRoleShort(a, g) {
+    if (!g) return 'Одиночка';
+    if (a.role === 'leader') return `Глава`;
+    if (a.role === 'retainer') return 'Дружинник';
+    if (a.role === 'priest') return 'Жрец';
+    const jobMap = typeof JOB !== 'undefined' ? JOB : {};
+    const j = g.home && jobMap[a.job] ? jobMap[a.job] : '';
+    if (j && j !== 'без дела') return j[0].toUpperCase() + j.slice(1);
+    return g.home ? sexW(a, 'Общинник', 'Общинница') : 'Переселенец';
+  }
+
+  function heroRoofState(a, g) {
+    if (!g || !g.home) return { text: 'В пути', warn: false, tip: 'Община ищет место для деревни' };
+    if (a.house && !a.lodger) return { text: 'Свой дом', warn: false, tip: 'Своя изба защищает зимой' };
+    if (a.house && a.lodger) return { text: 'На постое', warn: false, tip: 'Живёте в чужой избе по уговору' };
+    if (a.shel || a.shelter) return { text: 'Шалаш', warn: true, tip: 'В шалаше зимой легко заболеть' };
+    return { text: 'Без крыши', warn: true, tip: 'Нет крова — нужен постой или своя изба' };
+  }
+
+  function heroCurrentWorkShort(a, g) {
+    if (typeof seasonParts === 'function') {
+      const w = seasonParts(a);
+      if (w && w.label) {
+        const short = w.label.replace(/^Править:\s*/i, 'Правит: ').replace(/^Учитесь у мастера/i, 'Учится у мастера').replace(/^Работаете на общину/i, 'На общину').replace(/^Ставите свою избу/i, 'Ставит избу').replace(/^Пашете своё поле/i, 'Пашет поле').replace(/^Промысел:.*/i, 'Промысел').replace(/^Ходите на посиделки/i, 'Посиделки').replace(/^Помогаете соседям/i, 'Помогает соседям').replace(/^Ходите по дворам.*/i, 'Собирает своих');
+        return { text: short, tip: w.tail ? `${w.label} — ${w.tail}` : w.label };
+      }
+    }
+    if (!g || !g.home) return { text: 'Ищут берег', tip: 'Община ищет место для поселения' };
+    return { text: 'Ждёт дела', tip: 'Нажмите «До вести» или откройте «Дела и род»' };
+  }
+
+  function activeCampaignSpeed() {
+    if (typeof viewMode === 'undefined') return 'days';
+    if (viewMode === 'chapter' || viewMode === 'scene') return 'chapter';
+    if (viewMode === 'days') return 'days';
+    return 'years';
+  }
+
+  function updateCampaignHud(force) {
+    const hud = $('campHud');
+    if (!hud || !S) return;
+    const isCamp = heroOn();
+    const isFull = document.body.classList.contains('full-ui');
+    const show = isCamp && !isFull && !titleActive && !document.body.classList.contains('exp') && !document.body.classList.contains('atl');
+
+    // First-time transition into campaign: close the left drawer so ~85% of the world breathes
+    if (isCamp && !campWasOn) {
+      campWasOn = true;
+      document.body.classList.remove('camp-setup');
+      closeTitleScreen(false);
+      document.body.classList.add('drawer-closed');
+      if (typeof sizeCanvas === 'function') requestAnimationFrame(sizeCanvas);
+    } else if (!isCamp && campWasOn) {
+      campWasOn = false;
+      if (typeof sizeCanvas === 'function') requestAnimationFrame(sizeCanvas);
+    }
+
+    hud.hidden = !show;
+    if (!show) return;
+
+    const a = heroA();
+    if (!a) return;
+    const g = a.group != null && S._g.get(a.group);
+    const asks = typeof choiceWaiting === 'function' ? choiceWaiting() : [];
+    const trouble = typeof heroTrouble === 'function' ? heroTrouble(a, g) : '';
+    const embersCnt = +($('indEmbersCnt')?.textContent || 0);
+    const chiefOrd = typeof chiefOrdersView === 'function' ? chiefOrdersView() : null;
+    const openOrds = chiefOrd ? chiefOrd.open.length : 0;
+    const drafts = countDraftIntents();
+    const work = heroCurrentWorkShort(a, g);
+    const roof = heroRoofState(a, g);
+    const k = typeof heroKids === 'function' ? heroKids(a) : { grown: [], small: [] };
+    const famCount = (a.spouse ? 1 : 0) + k.grown.length + k.small.length;
+    const toast = typeof GUIDE !== 'undefined' ? (GUIDE.toast || '') : '';
+    const ffOn = typeof CHOICE !== 'undefined' && !!CHOICE.ff;
+    const spKey = activeCampaignSpeed();
+    const wKey = currentWeatherKey();
+    const yr = Math.floor(S.tick / 360);
+    const sIdx = currentSeasonIdx();
+    const sNames = ['Зима', 'Весна', 'Лето', 'Осень'];
+    const sName = sNames[sIdx] || 'Зима';
+    const clk = $('dayClock') && !$('dayClock').hidden ? $('dayClock').textContent : '';
+    const is3d = typeof V3 !== 'undefined' && !!V3.on;
+    const sndOn = !!$('villageSound')?.checked;
+    const drawerClosed = document.body.classList.contains('drawer-closed');
+    const activeTab = document.querySelector('.ptabs [data-p].on')?.dataset.p || 'hero';
+
+    // Update 4-season SVG ring on every tick smoothly
+    const cRing = $('campYearRing');
+    if (cRing) {
+      const prog = ((S.tick % 360) + (S.minute || 0) / 1440) / 360;
+      cRing.setAttribute('stroke-dashoffset', (226.2 * (1 - prog)).toFixed(1));
+    }
+
+    const key = [
+      a.id, Math.round((a.wealth || 0) * 10), Math.floor(a.age), a.role, a.job, a.house, a.lodger, a.shel,
+      g ? `${g.id}:${g.name}:${g.members.length}:${!!g.home}` : '0',
+      asks.map(x => x.id).join(','), trouble, embersCnt, openOrds, drafts,
+      work.text, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
+      drawerClosed, activeTab, menuOpen
+    ].join('|');
+
+    if (!force && key === campKey) return;
+    campKey = key;
+
+    // 1. Top-Center Village Ribbon + Situation Medallions (CK3 style)
+    const ribbon = $('campRibbon');
+    if (ribbon) {
+      if (g && g.home) {
+        ribbon.innerHTML = `<button type="button" class="cr-banner" data-camp="village" title="Перейти к деревне и её истории">
+          <span class="cr-name">${esc(g.name)}</span><span class="cr-dot">·</span><span class="cr-pop">${g.members.length}</span>
+        </button>`;
+      } else if (g) {
+        ribbon.innerHTML = `<button type="button" class="cr-banner cr-roam" data-camp="follow" title="Община ищет место для деревни">
+          <span class="cr-name">«${esc(g.name)}» в пути</span><span class="cr-dot">·</span><span class="cr-pop">${g.members.length}</span>
+        </button>`;
+      } else {
+        ribbon.innerHTML = `<button type="button" class="cr-banner cr-roam" data-camp="follow"><span class="cr-name">Свободный путь</span></button>`;
+      }
+    }
+
+    const alerts = $('campAlerts');
+    if (alerts) {
+      const pills = [];
+      for (const x of asks.slice(0, 2)) {
+        pills.push(`<button type="button" class="ca-pill ca-ask" data-ask-open="${x.id}" title="Требует вашего решения">
+          <i class="ca-ico">!</i><span>${esc(x.title)}</span>
+        </button>`);
+      }
+      if (trouble) {
+        pills.push(`<button type="button" class="ca-pill ca-danger" data-camp="tab:hero" title="${esc(trouble)}">
+          <i class="ca-ico">▲</i><span>Беда</span>
+        </button>`);
+      }
+      if (openOrds > 0) {
+        const line = typeof chiefOrderLine === 'function' ? chiefOrderLine() : '';
+        pills.push(`<button type="button" class="ca-pill ca-order" data-camp="tab:hero" title="${esc(line || 'Активные приказы главы')}">
+          <i class="ca-ico">⚒</i><span>Приказы · ${openOrds}</span>
+        </button>`);
+      }
+      if (embersCnt > 0) {
+        pills.push(`<button type="button" class="ca-pill ca-ember" data-camp="embers" title="Что назревает в деревне и округе">
+          <i class="ca-dot"></i><span>Угли · ${embersCnt}</span>
+        </button>`);
+      }
+      if (toast) {
+        pills.push(`<div class="ca-toast">✓ ${esc(toast)}</div>`);
+      }
+      alerts.innerHTML = pills.join('');
+    }
+
+    // 2. Top-Right Date, Weather & Compact Menu
+    const clockEl = $('campTopRight');
+    if (clockEl) {
+      clockEl.innerHTML = `
+        <div class="ctr-date" title="${esc(currentWeatherTitle())}">
+          <span class="ctr-w">${WEATHER_SVG[wKey] || WEATHER_SVG.clear}</span>
+          <span class="ctr-txt"><b>Год ${yr}</b> · ${esc(sName)}${clk ? ` <small>${esc(clk)}</small>` : ''}</span>
+        </div>
+        <div class="ctr-tools">
+          <button type="button" class="ctr-btn" data-camp="toggle3d" title="Переключить вид 2D / 3D">${is3d ? '3D' : '2D'}</button>
+          <button type="button" class="ctr-btn${sndOn ? ' on' : ''}" data-camp="sound" title="Звуки деревни и природы">
+            <svg viewBox="0 0 24 24" aria-hidden="true">${sndOn
+              ? '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>'
+              : '<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>'}</svg>
+          </button>
+          <button type="button" class="ctr-btn${menuOpen ? ' on' : ''}" data-camp="menu" aria-expanded="${menuOpen}" title="Меню и сохранения">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+        </div>
+        <div class="ctr-menu" id="campMenu" ${menuOpen ? '' : 'hidden'}>
+          <button type="button" data-camp="save">Сохранить в браузере</button>
+          <button type="button" data-camp="savefile">Сохранить в файл…</button>
+          <button type="button" data-camp="loadfile">Загрузить из файла…</button>
+          <hr>
+          <button type="button" data-camp="island">Показать весь остров</button>
+          <button type="button" data-camp="clean">Чистый вид (H)</button>
+          <button type="button" data-camp="fullui">Все панели наблюдателя</button>
+          <hr>
+          <button type="button" data-camp="title">На титульный экран</button>
+        </div>`;
+    }
+
+    // 3. Bottom-Left Hero Anchor Card («Вы» — concept-v2/01-explore-clean.jpg)
+    const heroCard = $('campHeroCard');
+    if (heroCard) {
+      const grainLow = (a.wealth || 0) < 3;
+      const grainTxt = typeof measW === 'function' ? measW(a.wealth) : `${Math.round(a.wealth || 0)} мер`;
+      const grainTip = grainLow ? 'Запас мал: до весны может не хватить!' : 'Личный запас зерна';
+      const famTxt = a.spouse
+        ? (k.grown.length + k.small.length ? `Семья · ${1 + famCount}` : sexW(a, 'Женат', 'Замужем'))
+        : (k.grown.length + k.small.length ? `Детей · ${k.grown.length + k.small.length}` : sexW(a, 'Один', 'Одна'));
+      const portHtml = portraitSvg(a, { tag: 'hud' });
+      const openHero = !drawerClosed && activeTab === 'hero';
+      const openChron = !drawerClosed && activeTab === 'chron';
+      const openFates = !drawerClosed && activeTab === 'fates';
+
+      heroCard.innerHTML = `
+        ${drafts > 0 ? `<button type="button" class="chc-intents" data-camp="tab:hero" title="Ваши намерения исполнятся на рассвете">Намерения на завтра · <b>${drafts}</b></button>` : ''}
+        <div class="chc-body">
+          <button type="button" class="chc-port" data-camp="follow" title="Перейти камерой к герою">${portHtml}<span class="chc-you">Вы</span></button>
+          <div class="chc-info">
+            <div class="chc-head">
+              <strong class="chc-name">${esc(a.name)}</strong>
+              <span class="chc-sub">${esc(heroRoleShort(a, g))}, ${typeof yearsW === 'function' ? esc(yearsW(a.age)) : Math.floor(a.age) + ' л.'}</span>
+            </div>
+            <div class="chc-res">
+              <span class="chc-r${grainLow ? ' warn' : ''}" title="${esc(grainTip)}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9M12 13c-3 0-5-2-5-5 3 0 5 2 5 5zm0-4c3 0 5-2 5-5-3 0-5 2-5 5zm0 8c-3 0-5-2-5-5 3 0 5 2 5 5zm0-2c3 0 5-2 5-5-3 0-5 2-5 5z"/></svg>${esc(grainTxt)}
+              </span>
+              <span class="chc-r${roof.warn ? ' warn' : ''}" title="${esc(roof.tip)}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>${esc(roof.text)}
+              </span>
+              <span class="chc-r" title="Семья и наследники">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9.5" r="2.2"/><path d="M16 14.2c2.5.4 4.5 2.5 4.5 5.3"/></svg>${esc(famTxt)}
+              </span>
+            </div>
+            <div class="chc-foot">
+              <button type="button" class="chc-now" data-camp="tab:hero" title="${esc(work.tip)}"><em>Сейчас:</em> ${esc(work.text)}</button>
+              <div class="chc-btns">
+                <button type="button" class="chc-ico${openHero ? ' on' : ''}" data-camp="tab:hero" title="Мой герой: дела, семья, приказы и права">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg>
+                </button>
+                <button type="button" class="chc-ico${openChron ? ' on' : ''}" data-camp="tab:chron" title="Летопись (только то, что дошло до вас)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h4"/></svg>
+                </button>
+                <button type="button" class="chc-ico${openFates ? ' on' : ''}" data-camp="tab:fates" title="Люди и судьбы острова">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M3.5 20c0-3.2 2.5-5.8 5.5-5.8s5.5 2.6 5.5 5.8M15 14.5c2.8.4 5 2.6 5 5.5"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // 4. Bottom-Right 4-Season Parchment Time Medallion (concept-v2/01-explore-clean.jpg)
+    const timeDock = $('campTimeDock');
+    if (timeDock) {
+      const pauseTitle = playing ? 'Поставить на паузу (Пробел)' : 'Продолжить (Пробел)';
+      const playGlyph = playing
+        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1"/><rect x="13.8" y="5" width="4.2" height="14" rx="1"/></svg>'
+        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.2L19 12 7.5 18.8z"/></svg>';
+
+      const speeds = [
+        ['chapter', 'День', 'Живой день в деревне'],
+        ['days', 'Дни', 'Спокойный ход дней и строек'],
+        ['years', 'Годы', 'Быстрый ход сезонов']
+      ].map(([k2, lbl, tip]) => `<button type="button" class="ctd-sp${spKey === k2 ? ' on' : ''}" data-camp="speed:${k2}" title="${tip}">${lbl}</button>`).join('');
+
+      const qAct = idx => (sIdx === idx ? ' on' : '');
+      const prog = ((S.tick % 360) + (S.minute || 0) / 1440) / 360;
+      const dashOff = (226.2 * (1 - prog)).toFixed(1);
+
+      timeDock.innerHTML = `
+        <div class="ctd-panel">
+          <div class="ctd-top">
+            <span class="ctd-season">${esc(sName)}, г. ${yr}</span>
+            <div class="ctd-speeds" role="group" aria-label="Темп">${speeds}</div>
+          </div>
+          <div class="ctd-acts">
+            <button type="button" class="ctd-btn${playing ? ' live' : ''}" data-camp="play" title="${pauseTitle}">${playing ? 'Пауза' : 'Пуск'}</button>
+            <button type="button" class="ctd-btn ctd-ff${ffOn ? ' active' : ''}" data-camp="ff" title="Быстро промотать до ближайшего решения, ответа или вести">${ffOn ? 'К вести…' : 'До вести <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg>'}</button>
+          </div>
+        </div>
+        <button type="button" class="ctd-disc${playing ? ' playing' : ''}" data-camp="play" title="${pauseTitle}" aria-label="${pauseTitle}">
+          <svg class="ctd-svg" viewBox="0 0 84 84" aria-hidden="true">
+            <circle cx="42" cy="42" r="39" fill="#f3ebd6" stroke="#9e7434" stroke-width="1.8"/>
+            <path class="ctd-q q-win${qAct(0)}" d="M42 42 L42 6 A36 36 0 0 1 78 42 Z"/>
+            <path class="ctd-q q-spr${qAct(1)}" d="M42 42 L78 42 A36 36 0 0 1 42 78 Z"/>
+            <path class="ctd-q q-sum${qAct(2)}" d="M42 42 L42 78 A36 36 0 0 1 6 42 Z"/>
+            <path class="ctd-q q-aut${qAct(3)}" d="M42 42 L6 42 A36 36 0 0 1 42 6 Z"/>
+            <line x1="42" y1="6" x2="42" y2="78" stroke="rgba(122,90,42,0.35)" stroke-width="1"/>
+            <line x1="6" y1="42" x2="78" y2="42" stroke="rgba(122,90,42,0.35)" stroke-width="1"/>
+            <circle cx="42" cy="42" r="36" fill="none" stroke="rgba(154,116,56,0.28)" stroke-width="3.2"/>
+            <circle id="campYearRing" cx="42" cy="42" r="36" fill="none" stroke="#b88533" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="226.2" stroke-dashoffset="${dashOff}" transform="rotate(-90 42 42)"/>
+            <circle cx="42" cy="42" r="20" fill="#f7f1e1" stroke="#a67936" stroke-width="1.8"/>
+          </svg>
+          <span class="ctd-glyph">${playGlyph}</span>
+        </button>`;
+    }
+
+    // Keep drawer quick-tabs in sync when in campaign
+    syncDrawerCampTabs(activeTab);
+  }
+
+  function syncDrawerCampTabs(activeTab) {
+    const dt = document.querySelector('.drawer-top');
+    if (!dt) return;
+    let strip = $('campDrawerTabs');
+    if (!strip) {
+      strip = document.createElement('div');
+      strip.id = 'campDrawerTabs';
+      strip.className = 'camp-dtabs';
+      strip.innerHTML = [
+        ['hero', 'Герой'],
+        ['chron', 'Летопись'],
+        ['fates', 'Судьбы'],
+        ['lore', 'Предания']
+      ].map(([p, lbl]) => `<button type="button" data-camp="dtab:${p}">${lbl}</button>`).join('');
+      const closeBtn = $('drawerClose');
+      if (closeBtn) dt.insertBefore(strip, closeBtn);
+      else dt.appendChild(strip);
+    }
+    strip.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('on', b.dataset.camp === `dtab:${activeTab}`);
+    });
+  }
+
+  /* ----- 6. Event handlers ----- */
+  function openDrawerTab(pane, toggleIfOpen) {
+    const btn = document.querySelector(`.ptabs [data-p="${pane}"]`);
+    if (!btn) return;
+    const isClosed = document.body.classList.contains('drawer-closed');
+    const isSame = btn.classList.contains('on');
+    if (toggleIfOpen && !isClosed && isSame) {
+      document.body.classList.add('drawer-closed');
+    } else {
+      if (isClosed) btn.click();
+      else if (!isSame) btn.click();
+      else document.body.classList.remove('drawer-closed');
+    }
+    updateCampaignHud(true);
+  }
+
+  async function quickSaveBrowser() {
+    if (typeof WORLD_STORE === 'undefined' || !WORLD_STORE.supported()) return;
+    try {
+      const slotId = `slot-${S.seed}-${Date.now()}`;
+      const meta = await WORLD_STORE.saveSlot(slotId);
+      WORLD_STORE.refreshPanel();
+      if (typeof GUIDE !== 'undefined') {
+        GUIDE.toast = `Мир сохранён (${Math.max(1, Math.round((meta.bytes || 0) / 1024))} КБ)`;
+        GUIDE.toastAt = S.tick;
+      }
+      updateCampaignHud(true);
+    } catch (e) {
+      if (typeof GUIDE !== 'undefined') { GUIDE.toast = 'Не удалось сохранить'; GUIDE.toastAt = S.tick; }
+      updateCampaignHud(true);
+    }
+  }
+
+  function bindEvents() {
+    // Title screen buttons
+    document.addEventListener('click', async ev => {
+      const tsBtn = ev.target.closest && ev.target.closest('[data-ts]');
+      if (tsBtn) {
+        const act = tsBtn.dataset.ts;
+        if (act === 'new') {
+          if (heroOn() && typeof startIsland === 'function') {
+            world(randomSeed());
+            campWasOn = false;
+          }
+          closeTitleScreen(true);
+          introOpen = false;
+          if (typeof islandCamera === 'function') islandCamera();
+          if (typeof heroChooser === 'function') heroChooser();
+          else if (typeof openHeroPane === 'function') openHeroPane();
+          return;
+        }
+        if (act === 'continue') {
+          if (tsBtn.dataset.mode === 'resume' && heroOn()) {
+            closeTitleScreen(false);
+            updateCampaignHud(true);
+            return;
+          }
+          if (tsBtn.dataset.mode === 'slots' && titleSlots.length) {
+            const panel = $('tsSlotsPanel');
+            if (panel) {
+              slotsModalOpen = !slotsModalOpen;
+              panel.hidden = !slotsModalOpen;
+              if (slotsModalOpen) renderTitleSlotsList();
+            }
+          } else {
+            const inp = $('loadFileInput');
+            if (inp) { inp.value = ''; inp.click(); }
+          }
+          return;
+        }
+        if (act === 'loadfile') {
+          const inp = $('loadFileInput');
+          if (inp) { inp.value = ''; inp.click(); }
+          return;
+        }
+        if (act === 'roof') {
+          closeTitleScreen(true);
+          if (typeof startFirstRoof === 'function') startFirstRoof();
+          return;
+        }
+        if (act === 'observe') {
+          closeTitleScreen(false);
+          const go = $('go');
+          if (go && introOpen) go.click();
+          else {
+            introOpen = false;
+            if ($('focus')) $('focus').hidden = true;
+            if (typeof islandCamera === 'function') islandCamera();
+            lastStop = performance.now(); playing = true; syncPlay();
+          }
+          return;
+        }
+        if (act === 'closeSlots') {
+          slotsModalOpen = false;
+          const panel = $('tsSlotsPanel');
+          if (panel) panel.hidden = true;
+          return;
+        }
+      }
+
+      // Slot load / delete inside title screen
+      const loadId = ev.target.closest && ev.target.closest('[data-ts-load]')?.dataset.tsLoad;
+      if (loadId && typeof WORLD_STORE !== 'undefined') {
+        const rec = await WORLD_STORE.loadSlot(loadId);
+        if (rec) {
+          const res = WORLD_STORE.restoreRecord(rec);
+          if (res && res.ok) {
+            closeTitleScreen(false);
+            if (heroOn()) document.body.classList.add('drawer-closed');
+            updateCampaignHud(true);
+          }
+        }
+        return;
+      }
+      const delId = ev.target.closest && ev.target.closest('[data-ts-del]')?.dataset.tsDel;
+      if (delId && typeof WORLD_STORE !== 'undefined') {
+        await WORLD_STORE.deleteSlot(delId);
+        await refreshTitleSlots();
+        renderTitleSlotsList();
+        return;
+      }
+
+      // Campaign HUD actions
+      const cb = ev.target.closest && ev.target.closest('[data-camp]');
+      if (cb && S) {
+        const act = cb.dataset.camp;
+        if (act !== 'menu' && menuOpen) menuOpen = false;
+
+        if (act === 'play') {
+          if (typeof CHOICE !== 'undefined' && CHOICE.ff) { CHOICE.ff = false; if (typeof speedTo === 'function') speedTo('days'); }
+          $('play')?.click();
+          updateCampaignHud(true);
+          return;
+        }
+        if (act === 'ff') {
+          if (typeof CHOICE !== 'undefined' && CHOICE.ff) {
+            CHOICE.ff = false;
+            if (typeof speedTo === 'function') speedTo('days');
+            playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
+          } else if (typeof fastForward === 'function') {
+            fastForward();
+          }
+          updateCampaignHud(true);
+          return;
+        }
+        if (act.startsWith('speed:')) {
+          const mode = act.slice(6);
+          if (typeof CHOICE !== 'undefined') CHOICE.ff = false;
+          if (typeof speedTo === 'function') speedTo(mode);
+          updateCampaignHud(true);
+          return;
+        }
+        if (act === 'follow') {
+          const a = heroA();
+          if (a && typeof startPersonFollow === 'function') startPersonFollow(a.id);
+          return;
+        }
+        if (act === 'village') {
+          const a = heroA(), g = a && a.group != null && S._g.get(a.group);
+          if (g && g.home) {
+            if (V3.on && typeof fly3D === 'function') fly3D(g.home.x, g.home.y);
+            if (typeof openVillageHistory === 'function') openVillageHistory(g.id);
+          }
+          return;
+        }
+        if (act === 'embers') {
+          $('indEmbersBtn')?.click();
+          return;
+        }
+        if (act.startsWith('tab:')) {
+          openDrawerTab(act.slice(4), true);
+          return;
+        }
+        if (act.startsWith('dtab:')) {
+          openDrawerTab(act.slice(5), false);
+          return;
+        }
+        if (act === 'toggle3d') {
+          if (typeof V3 !== 'undefined' && V3.on) $('v2d')?.click();
+          else $('v3d')?.click();
+          updateCampaignHud(true);
+          return;
+        }
+        if (act === 'sound') {
+          const s = $('villageSound');
+          if (s) { s.checked = !s.checked; s.dispatchEvent(new Event('change', { bubbles: true })); }
+          updateCampaignHud(true);
+          return;
+        }
+        if (act === 'menu') {
+          ev.stopPropagation();
+          menuOpen = !menuOpen;
+          updateCampaignHud(true);
+          return;
+        }
+        if (act === 'save') { quickSaveBrowser(); return; }
+        if (act === 'savefile') { $('saveFileBtn')?.click(); return; }
+        if (act === 'loadfile') { $('loadFileBtn')?.click(); return; }
+        if (act === 'island') { $('camIsland')?.click(); return; }
+        if (act === 'clean') { $('cleanBtn')?.click(); return; }
+        if (act === 'fullui') { document.body.classList.toggle('full-ui'); if (typeof heroRender === 'function') heroRender(true); updateCampaignHud(true); return; }
+        if (act === 'title') {
+          playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
+          openTitleScreen();
+          return;
+        }
+      }
+
+      // Close camp menu when clicking outside
+      if (menuOpen && (!ev.target.closest || !ev.target.closest('#campTopRight'))) {
+        menuOpen = false;
+        updateCampaignHud(true);
+      }
+    });
+
+    // If external code/test clicks #go or dismisses #focus while title screen is active, release title screen cleanly
+    document.addEventListener('click', ev => {
+      const go = ev.target.closest && ev.target.closest('#go');
+      if (!go) return;
+      if (titleActive) closeTitleScreen(false);
+      else if (document.body.classList.contains('camp-setup') && !heroOn()) {
+        // User clicked «Назад, просто смотреть» in hero chooser: return to title screen if came from there
+        document.body.classList.remove('camp-setup');
+      }
+    }, true);
+
+    // If a file is loaded while on the title screen, close title screen once S restores
+    const fileInput = $('loadFileInput');
+    if (fileInput) {
+      fileInput.addEventListener('change', () => {
+        setTimeout(() => {
+          if (titleActive && !introOpen) {
+            closeTitleScreen(false);
+            updateCampaignHud(true);
+          }
+        }, 350);
+      });
+    }
+
+    // Watch #focus changes to decorate hero chooser / campaign cards & sync setup state
+    const box = $('focus');
+    if (box) {
+      new MutationObserver(() => {
+        if (titleActive && !introOpen && !box.hidden) {
+          closeTitleScreen(false);
+        }
+        if (!box.hidden) decorateFocusCard();
+        else if (document.body.classList.contains('camp-setup') && !heroOn()) {
+          document.body.classList.remove('camp-setup');
+        }
+      }).observe(box, { attributes: true, childList: true, attributeFilter: ['hidden'] });
+    }
+
+    // Periodic lightweight sync with world state (350ms, matching ui() cadence)
+    setInterval(() => {
+      updateCampaignHud(false);
+    }, 300);
+  }
+
+  function init() {
+    bindEvents();
+    // Wait a microtask after start() runs intro() so introOpen is set accurately
+    setTimeout(() => {
+      if (introOpen && shouldShowTitleOnBoot() && !heroOn()) {
+        openTitleScreen();
+      }
+      updateCampaignHud(true);
+    }, 60);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
+  else init();
+
+  return { portraitSvg, openTitleScreen, closeTitleScreen, update: updateCampaignHud };
+})();
