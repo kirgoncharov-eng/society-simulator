@@ -81,8 +81,9 @@ function rebuildObstacles3D(W0) {
       if (h.ruined) continue;
       const fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { width: 10, depth: 10 };
       const ang = typeof houseAngle2D === 'function' ? houseAngle2D(h, g) : (h.angle || 0);
-      const hw = Math.max(3.2, fp.width * 0.46);
-      const hd = Math.max(3.2, fp.depth * 0.46);
+      // Match rendered house.glb log walls + roof eaves so nobody clips into front wall or porch
+      const hw = Math.max(4.6, fp.width * 0.56);
+      const hd = Math.max(4.6, fp.depth * 0.56);
       const obs = {
         key: `h:${g.id}:${h.id}`,
         kind: 'house',
@@ -101,6 +102,21 @@ function rebuildObstacles3D(W0) {
       };
       insert(obs);
       houseMap.set(`${g.id}:${h.id}`, obs);
+      if (h.out && typeof SIM.yardLayout === 'function') {
+        const lay = SIM.yardLayout(h);
+        for (const o of (lay && lay.out) || []) {
+          insert({
+            key: `yo:${g.id}:${h.id}:${Math.round(o.x)}:${Math.round(o.y)}`,
+            kind: o.kind || 'yardOut',
+            gid: g.id,
+            x: o.x,
+            z: o.y,
+            shape: 'circle',
+            r: 2.6,
+            boundR: 2.6
+          });
+        }
+      }
     }
     for (const sh of g.shelters || []) {
       const ang = sh.angle || 0;
@@ -132,7 +148,7 @@ function rebuildObstacles3D(W0) {
       const fp = typeof buildFootprint === 'function' ? buildFootprint(b) : { width: 10, depth: 10 };
       const isRound = b.kind === 'well' || b.kind === 'mill' || b.kind === 'tower' || b.kind === 'kiln' || b.kind === 'furnace' || b.kind === 'shrine';
       if (isRound) {
-        const r = b.kind === 'well' ? 4.6 : b.kind === 'mill' ? 5.8 : b.kind === 'tower' ? 4.6 : Math.max(3.6, Math.max(fp.width, fp.depth) * 0.46);
+        const r = b.kind === 'well' ? 5.0 : b.kind === 'mill' ? 6.0 : b.kind === 'tower' ? 4.8 : Math.max(3.8, Math.max(fp.width, fp.depth) * 0.48);
         insert({
           key: `b:${g.id}:${b.id || b.kind}:${Math.round(b.x)}:${Math.round(b.y)}`,
           kind: b.kind,
@@ -145,8 +161,8 @@ function rebuildObstacles3D(W0) {
         });
       } else {
         const ang = b.angle || (g.plan ? Math.atan2(g.plan.uy || 0, g.plan.ux || 1) : 0);
-        const hw = Math.max(3.4, fp.width * 0.46);
-        const hd = Math.max(3.4, fp.depth * 0.46);
+        const hw = Math.max(3.6, fp.width * 0.48);
+        const hd = Math.max(3.6, fp.depth * 0.48);
         insert({
           key: `b:${g.id}:${b.id || b.kind}:${Math.round(b.x)}:${Math.round(b.y)}`,
           kind: b.kind,
@@ -163,6 +179,34 @@ function rebuildObstacles3D(W0) {
         });
       }
     }
+  }
+  // Р1: Springs (blue water pool), ancient kurgans/rings/monuments (W0.places), and real 3D tree trunks/stumps
+  for (const sp of W0.springs || []) {
+    if (sp.dry) continue;
+    const r = (sp.big ? 6.5 * 1.25 : 6.5) + 0.55;
+    insert({ key: `sp:${Math.round(sp.x)}:${Math.round(sp.y)}`, kind: 'spring', x: sp.x, z: sp.y, shape: 'circle', r, boundR: r });
+  }
+  for (const p of W0.places || []) {
+    let r = 0;
+    if (p.old === 'mound') r = 10.6;
+    else if (p.old === 'ring') r = 7.4;
+    else if (p.mon === 'mound') r = 6.6;
+    else if (p.mon) r = 2.6;
+    if (r > 0) {
+      insert({ key: `pl:${Math.round(p.x)}:${Math.round(p.y)}`, kind: p.old || p.mon || 'trace', x: p.x, z: p.y, shape: 'circle', r, boundR: r });
+    }
+  }
+  for (let ti = 0; ti < (V3.treeSpots || []).length; ti++) {
+    const ts = V3.treeSpots[ti];
+    insert({
+      key: ts.isStump ? `st:${ti}` : `tr:${ti}`,
+      kind: ts.isStump ? 'stump' : 'trunk',
+      x: ts.x,
+      z: ts.z,
+      shape: 'circle',
+      r: ts.r,
+      boundR: ts.r
+    });
   }
   V3.obstacles = list;
   V3.obsGrid = grid;
@@ -263,8 +307,8 @@ function houseDoorPoint3D(obs, salt, out) {
     uz = -obs.ca;
   }
   const px = -uz, pz = ux;
-  const spread = ((salt % 5) - 2) * 1.15;
-  const distOut = Math.max(obs.hd, obs.hw) + 1.85;
+  const spread = ((salt % 5) - 2) * 1.55;
+  const distOut = (obs.kind === 'house' ? Math.max(obs.hd, obs.hw) + 3.15 : Math.max(obs.hd, obs.hw) + 2.45);
   let tx = obs.x + ux * distOut + px * spread;
   let tz = obs.z + uz * distOut + pz * spread;
   if (gh(tx, tz) < WATER_Y + 0.4) {
@@ -274,6 +318,170 @@ function houseDoorPoint3D(obs, salt, out) {
   out.x = tx; out.z = tz;
   out.yaw = Math.atan2(ux, uz);
   return out;
+}
+
+// Р1: Local tangent steering around blocking obstacle so walking villagers curve smoothly instead of slamming into walls
+function steerStepAroundObs3D(x, z, moveX, moveZ, tx, tz, pad = 1.45) {
+  const nx = x + moveX, nz = z + moveZ;
+  const grid = V3.obsGrid, list = V3.obstacles;
+  if (!grid || !list || !list.length) return { x: nx, z: nz };
+  const ci = Math.max(0, Math.min(OBS_N - 1, Math.floor(nx / OBS_CELL)));
+  const cj = Math.max(0, Math.min(OBS_N - 1, Math.floor(nz / OBS_CELL)));
+  const bucket = grid[cj * OBS_N + ci];
+  if (!bucket) return { x: nx, z: nz };
+  let blocker = null;
+  for (let k = 0; k < bucket.length; k++) {
+    const obs = list[bucket[k]];
+    if (isInsideObs3D(nx, nz, obs, pad)) { blocker = obs; break; }
+  }
+  if (!blocker) return { x: nx, z: nz };
+  const stepLen = Math.hypot(moveX, moveZ);
+  if (stepLen < 1e-4) return { x, z };
+  const rx = x - blocker.x, rz = z - blocker.z;
+  const rd = Math.hypot(rx, rz) || 1;
+  const nrX = rx / rd, nrZ = rz / rd;
+  // Two tangents around obstacle center; pick the one pointing closer to goal (tx, tz)
+  const t1x = -nrZ, t1z = nrX;
+  const t2x = nrZ, t2z = -nrX;
+  const gx = tx - x, gz = tz - z;
+  const use1 = (t1x * gx + t1z * gz) >= (t2x * gx + t2z * gz);
+  const ux = use1 ? t1x : t2x, uz = use1 ? t1z : t2z;
+  // Blend tangent + slight outward push to glide around cleanly
+  const sx = x + (ux * 0.88 + nrX * 0.28) * stepLen;
+  const sz = z + (uz * 0.88 + nrZ * 0.28) * stepLen;
+  if (gh(sx, sz) >= WATER_Y + 0.35) return { x: sx, z: sz };
+  return { x: nx, z: nz };
+}
+
+// Р2: Bind woodcutters to a real 3D tree trunk (or stump fallback) so nobody ever chops air or house walls
+function findChopTarget3D(wx, wz, agentId) {
+  const spots = V3.treeSpots;
+  if (!spots || !spots.length) return null;
+  let bestTree = null, bdTree = 44 * 44;
+  let bestStump = null, bdStump = 36 * 36;
+  for (let i = 0; i < spots.length; i++) {
+    const ts = spots[i];
+    const dx = ts.x - wx, dz = ts.z - wz;
+    const d2 = dx * dx + dz * dz;
+    if (!ts.isStump) {
+      if (d2 < bdTree) { bdTree = d2; bestTree = ts; }
+    } else if (d2 < bdStump) {
+      bdStump = d2; bestStump = ts;
+    }
+  }
+  const target = bestTree || bestStump;
+  if (!target) return null;
+  // Pick a clear stand point right next to the trunk facing its center (radius + 1.95 units -> blade reaches bark!)
+  const baseAng = Math.atan2(wx - target.x, wz - target.z);
+  const slotOff = (((agentId * 7) % 5) - 2) * 0.52;
+  const standR = target.r + 1.95;
+  const tryAngles = [baseAng + slotOff, baseAng, baseAng + 0.8, baseAng - 0.8, baseAng + 1.6, baseAng - 1.6, baseAng + Math.PI];
+  let sx = target.x + Math.sin(baseAng) * standR;
+  let sz = target.z + Math.cos(baseAng) * standR;
+  for (const ang of tryAngles) {
+    const cx = target.x + Math.sin(ang) * standR;
+    const cz = target.z + Math.cos(ang) * standR;
+    if (cx < 6 || cx > 994 || cz < 6 || cz > 994) continue;
+    if (gh(cx, cz) < WATER_Y + 0.4) continue;
+    if (!isPointInsideBuilding3D(cx, cz, 1.15)) { sx = cx; sz = cz; break; }
+  }
+  const yaw = Math.atan2(target.x - sx, target.z - sz);
+  return { sx, sz, tx: target.x, tz: target.z, r: target.r, yaw };
+}
+
+function isWorkingFieldOrBuild(a, plan, life, minute) {
+  if (!plan || !Number.isFinite(minute)) return false;
+  const seg = activeWorkSegOf(plan, minute);
+  if (seg && seg.kind === 'build') return true;
+  if (life && life.doing === 'work' && minute >= plan.arrive && (plan.leave == null || minute < plan.leave)) {
+    return plan.kind === 'build' || plan.kind === 'field' || plan.kind === 'farm' || a.job === 'farm' || a.job === 'build';
+  }
+  return false;
+}
+
+// Asymmetric hoe / digging / building work cycle: lift hoe -> strike earth -> brief pause
+function workStrikePose(phase) {
+  const u = ((phase % 1) + 1) % 1;
+  if (u < 0.48) {
+    const t = u / 0.48;
+    const s = t * t * (3 - 2 * t);
+    return { bodyPitch: -0.14 * s, toolPitch: 0.25 - 1.25 * s, lift: s * 0.7, clodBurst: 0 };
+  }
+  if (u < 0.68) {
+    const t = (u - 0.48) / 0.20;
+    const s = t * t;
+    return { bodyPitch: -0.14 + 0.56 * s, toolPitch: -1.00 + 2.15 * s, lift: (1 - s) * 0.7, clodBurst: t > 0.70 ? (t - 0.70) / 0.30 : 0 };
+  }
+  const t = (u - 0.68) / 0.32;
+  const s = 1 - (1 - t) * (1 - t);
+  return { bodyPitch: 0.42 * (1 - s), toolPitch: 1.15 - 0.90 * s, lift: 0, clodBurst: t < 0.72 ? Math.max(0.06, 1 - t / 0.72) : 0 };
+}
+
+// Р1: Fast spatial-hash pairwise separation across all visible villagers so two people NEVER fuse at d = 0
+function separateVillagerActors3D(entries) {
+  const n = entries.length;
+  if (n < 2) return;
+  const minD = 2.15;
+  const minD2 = minD * minD;
+  const cellSz = 6;
+  const buckets = new Map();
+  for (let pass = 0; pass < 2; pass++) {
+    buckets.clear();
+    for (let i = 0; i < n; i++) {
+      const e = entries[i];
+      if (e.aboard || e.act.hidden) continue;
+      const cx = Math.floor(e.act.x / cellSz), cz = Math.floor(e.act.z / cellSz);
+      const k = cx + ',' + cz;
+      let arr = buckets.get(k);
+      if (!arr) { arr = []; buckets.set(k, arr); }
+      arr.push(i);
+    }
+    for (let i = 0; i < n; i++) {
+      const ea = entries[i];
+      if (ea.aboard || ea.act.hidden) continue;
+      const cx = Math.floor(ea.act.x / cellSz), cz = Math.floor(ea.act.z / cellSz);
+      for (let oz = -1; oz <= 1; oz++) {
+        for (let ox = -1; ox <= 1; ox++) {
+          const arr = buckets.get((cx + ox) + ',' + (cz + oz));
+          if (!arr) continue;
+          for (let bi = 0; bi < arr.length; bi++) {
+            const j = arr[bi];
+            if (j <= i) continue;
+            const eb = entries[j];
+            if (eb.aboard || eb.act.hidden) continue;
+            let dx = eb.act.x - ea.act.x, dz = eb.act.z - ea.act.z;
+            let d2 = dx * dx + dz * dz;
+            if (d2 >= minD2) continue;
+            let ux, uz, d;
+            if (d2 < 1e-4) {
+              const ang = (((ea.a.id * 2654435761) ^ (eb.a.id * 1597334677)) >>> 0) % 628 / 100;
+              ux = Math.cos(ang); uz = Math.sin(ang); d = 0;
+            } else {
+              d = Math.sqrt(d2); ux = dx / d; uz = dz / d;
+            }
+            const push = (minD - d) * 0.52;
+            const aPin = ea.act.chopping ? 0.18 : 0.5;
+            const bPin = eb.act.chopping ? 0.18 : 0.5;
+            const sum = aPin + bPin || 1;
+            const ax = ea.act.x - ux * push * (aPin / sum) * 2;
+            const az = ea.act.z - uz * push * (aPin / sum) * 2;
+            const bx = eb.act.x + ux * push * (bPin / sum) * 2;
+            const bz = eb.act.z + uz * push * (bPin / sum) * 2;
+            if (gh(ax, az) >= WATER_Y + 0.35) { ea.act.x = ax; ea.act.z = az; }
+            if (gh(bx, bz) >= WATER_Y + 0.35) { eb.act.x = bx; eb.act.z = bz; }
+          }
+        }
+      }
+    }
+    // Re-clamp against solid obstacles after separation so nobody is pushed into walls or trunks
+    for (let i = 0; i < n; i++) {
+      const e = entries[i];
+      if (e.aboard || e.act.hidden) continue;
+      if (pushOutOfObstacles3D(e.act.x, e.act.z, 1.35, null, _tmpObs)) {
+        e.act.x = _tmpObs.x; e.act.z = _tmpObs.z;
+      }
+    }
+  }
 }
 
 /* ---------- 2. Stateful Villager & Child Visual Actors ---------- */
@@ -327,22 +535,48 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
 
   // Determine hidden (indoors) vs clean outdoor target
   let hidden = !aboard && life.pose === 'inside';
-  let tx = rawX, tz = rawZ, preferYaw = null;
+  let tx = rawX, tz = rawZ, preferYaw = null, chopTarget = null, workTarget = null;
+  const wantsChop = !hidden && !aboard && life.pose !== 'sit' && isChoppingWood(a, plan, life, S.minute);
+  const wantsWork = !hidden && !aboard && !wantsChop && life.pose !== 'sit' && isWorkingFieldOrBuild(a, plan, life, S.minute);
 
   if (!hidden && !aboard) {
-    const atOwnHouse = myHouse && isInsideObs3D(tx, tz, myHouse, 0.75);
-    if (atOwnHouse) {
-      const restingHome = !plan || !life.doing || life.doing === 'home' || life.doing === 'sleep' || life.doing === 'meal' || life.pose === 'sit';
-      if (isNight || wk === 'storm' || (wk === 'rain' && restingHome)) {
-        hidden = true;
-      } else {
-        houseDoorPoint3D(myHouse, a.id, _tmpDoor);
-        tx = _tmpDoor.x; tz = _tmpDoor.z;
-        preferYaw = _tmpDoor.yaw;
+    if (wantsChop) {
+      // Р2: Anchor woodcutter right next to a real 3D tree trunk facing its center (never chop empty air or house walls!)
+      const ct = findChopTarget3D(tx, tz, a.id);
+      if (ct) {
+        tx = ct.sx; tz = ct.sz;
+        preferYaw = ct.yaw;
+        chopTarget = { x: ct.tx, z: ct.tz, r: ct.r };
+      }
+    } else if (wantsWork) {
+      // Spread field / site workers naturally along distinct furrows/spots facing their work patch
+      const ang = ((a.id * 1.91) % (Math.PI * 2));
+      const rad = 1.6 + (a.id % 3) * 1.25;
+      const wx0 = tx, wz0 = tz;
+      const sx = wx0 + Math.cos(ang) * rad, sz = wz0 + Math.sin(ang) * rad;
+      if (gh(sx, sz) >= WATER_Y + 0.4 && !isPointInsideBuilding3D(sx, sz, 1.35)) {
+        tx = sx; tz = sz;
+      }
+      preferYaw = Math.atan2(wx0 - tx, wz0 - tz);
+      workTarget = { x: wx0, z: wz0 };
+    } else {
+      const atOwnHouse = myHouse && isInsideObs3D(tx, tz, myHouse, 1.45);
+      if (atOwnHouse) {
+        const restingHome = !plan || !life.doing || life.doing === 'home' || life.doing === 'sleep' || life.doing === 'meal' || life.pose === 'sit';
+        if (isNight || wk === 'storm' || (wk === 'rain' && restingHome)) {
+          hidden = true;
+        } else {
+          houseDoorPoint3D(myHouse, a.id, _tmpDoor);
+          tx = _tmpDoor.x; tz = _tmpDoor.z;
+          preferYaw = _tmpDoor.yaw;
+        }
       }
     }
     if (!hidden && pushOutOfObstacles3D(tx, tz, 1.45, null, _tmpObs)) {
       tx = _tmpObs.x; tz = _tmpObs.z;
+    }
+    if (chopTarget) {
+      preferYaw = Math.atan2(chopTarget.x - tx, chopTarget.z - tz);
     }
   }
 
@@ -354,6 +588,10 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
       yaw: preferYaw !== null ? preferYaw : ((a.id * 1.7) % (Math.PI * 2)) - Math.PI,
       phase: (a.id * 0.9) % (Math.PI * 2),
       walkMix: 0,
+      chopping: wantsChop,
+      digging: wantsWork,
+      chopTarget,
+      workTarget,
       hidden,
       lastSeen: now
     };
@@ -363,10 +601,14 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
 
   act.lastSeen = now;
   act.hidden = hidden;
+  act.chopTarget = chopTarget;
+  act.workTarget = workTarget;
   if (hidden) {
     // Keep actor synced near doorway while indoors so emerging later starts at the doorstep!
     act.x = tx; act.z = tz;
     act.walkMix = 0;
+    act.chopping = false;
+    act.digging = false;
     return act;
   }
 
@@ -374,6 +616,8 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
   if (reduce || distT > snapDist) {
     act.x = tx; act.z = tz;
     act.walkMix = 0;
+    act.chopping = wantsChop;
+    act.digging = wantsWork;
     if (preferYaw !== null) act.yaw = preferYaw;
     return act;
   }
@@ -388,34 +632,51 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
     const sc = maxStep / moveLen;
     moveX *= sc; moveZ *= sc;
   }
-  act.x += moveX;
-  act.z += moveZ;
+  if (!aboard) {
+    const stp = steerStepAroundObs3D(act.x, act.z, moveX, moveZ, tx, tz, 1.40);
+    act.x = stp.x; act.z = stp.z;
+  } else {
+    act.x += moveX; act.z += moveZ;
+  }
 
-  // Slide smoothly around solid building & well footprints during movement!
-  if (!aboard && pushOutOfObstacles3D(act.x, act.z, 1.45, null, _tmpObs)) {
+  // Hard collision guarantee around all solid footprints (buildings, trunks, mounds, springs, wells)
+  if (!aboard && pushOutOfObstacles3D(act.x, act.z, 1.40, null, _tmpObs)) {
     act.x = _tmpObs.x; act.z = _tmpObs.z;
   }
 
   const stepDx = act.x - prevX, stepDz = act.z - prevZ;
   const stepDist = Math.hypot(stepDx, stepDz);
   const speed = stepDist / Math.max(0.004, dt);
-  const chopNow = !aboard && !hidden && life.pose !== 'sit'
-    && isChoppingWood(a, plan, life, S.minute) && speed < 1.2;
-  const isMoving = !aboard && life.pose !== 'sit' && !chopNow && speed > 0.55;
+  const chopNow = wantsChop && speed < 1.35 && distT < 3.5;
+  const digNow = wantsWork && speed < 1.35 && distT < 3.5;
+  const isMoving = !aboard && life.pose !== 'sit' && !chopNow && !digNow && speed > 0.55;
 
-  if (stepDist > 0.025 && !chopNow) {
+  if (chopNow && chopTarget) {
+    const faceTree = Math.atan2(chopTarget.x - act.x, chopTarget.z - act.z);
+    act.yaw = lerpAngle3D(act.yaw, faceTree, 1 - Math.exp(-dt * 12.0));
+  } else if (digNow && workTarget) {
+    const faceWork = Math.atan2(workTarget.x - act.x, workTarget.z - act.z);
+    act.yaw = lerpAngle3D(act.yaw, faceWork, 1 - Math.exp(-dt * 9.0));
+  } else if (stepDist > 0.025) {
     const targetYaw = Math.atan2(stepDx, stepDz);
     act.yaw = lerpAngle3D(act.yaw, targetYaw, 1 - Math.exp(-dt * 10.5));
-  } else if (preferYaw !== null && !chopNow) {
-    act.yaw = lerpAngle3D(act.yaw, preferYaw, 1 - Math.exp(-dt * 4.5));
+  } else if (preferYaw !== null) {
+    act.yaw = lerpAngle3D(act.yaw, preferYaw, 1 - Math.exp(-dt * 5.0));
   }
 
   act.chopping = chopNow;
+  act.digging = digNow;
   if (chopNow) {
     act.walkMix = 0;
     if (!Number.isFinite(act.chopPhase)) act.chopPhase = 0.62 + (a.id % 5) * 0.07;
     if (typeof playing !== 'undefined' && playing && !reduce) {
       act.chopPhase = (act.chopPhase + dt * 1.15) % 1;
+    }
+  } else if (digNow) {
+    act.walkMix = 0;
+    if (!Number.isFinite(act.workPhase)) act.workPhase = 0.45 + (a.id % 7) * 0.09;
+    if (typeof playing !== 'undefined' && playing && !reduce) {
+      act.workPhase = (act.workPhase + dt * 0.92) % 1;
     }
   } else {
     const targetWalk = isMoving ? Math.min(1, speed / 3.5) : 0;
@@ -424,7 +685,7 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
       act.phase += Math.min(0.55, Math.max(0.08, speed * dt * 0.48));
     }
   }
-  if (typeof neighbourLook3D === 'function') neighbourLook3D(a, act, dt, isMoving); // neighbours turn to the hero (64-neighbours)
+  if (typeof neighbourLook3D === 'function' && !chopNow && !digNow) neighbourLook3D(a, act, dt, isMoving); // neighbours turn to the hero (64-neighbours)
   return act;
 }
 

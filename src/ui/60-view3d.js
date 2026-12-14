@@ -209,46 +209,90 @@ function terraceHeights(W0, baseH) {
   return H;
 }
 function buildClearingCheck(W0) {
-  // Fast spatial clearing mask so trees NEVER poke through houses, yards, streets, public buildings or fields!
+  // Fast spatial clearing mask so trees NEVER poke through houses, yards, streets, inter-village roads, springs, or fields!
   const circles = [];
   for (const g of W0.groups || []) {
     if (!g.home) continue;
-    circles.push({ x: g.home.x, z: g.home.y, r: 9.5 });
+    circles.push({ x: g.home.x, z: g.home.y, r: 11.5 });
     for (const hh of g.houses || []) {
       if (hh.ruined) continue;
       const fp = typeof houseFootprint === 'function' ? houseFootprint(hh) : { width: 10, depth: 10 };
-      circles.push({ x: hh.x, z: hh.y, r: Math.max(fp.width, fp.depth) * 0.62 + 4.0 });
+      circles.push({ x: hh.x, z: hh.y, r: Math.max(fp.width, fp.depth) * 0.66 + 7.2 });
       if (hh.out && typeof SIM.yardLayout === 'function') {
         const lay = SIM.yardLayout(hh);
-        for (const o of (lay && lay.out) || []) circles.push({ x: o.x, z: o.y, r: 6.5 });
+        for (const o of (lay && lay.out) || []) circles.push({ x: o.x, z: o.y, r: 7.5 });
       }
     }
     for (const sh of g.shelters || []) {
-      circles.push({ x: sh.x, z: sh.y, r: 5.5 });
+      circles.push({ x: sh.x, z: sh.y, r: 7.8 });
     }
     for (const bd of publicBuildsOf(g)) {
       if (bd.state === 'ruin' || bd.state === 'burned') continue;
       if (bd.kind === 'shrine' && bd.form === 'grove') continue;
       const fp = typeof buildFootprint === 'function' ? buildFootprint(bd) : { width: 10, depth: 10 };
-      circles.push({ x: bd.x, z: bd.y, r: Math.max(fp.width, fp.depth) * 0.62 + 4.5 });
+      circles.push({ x: bd.x, z: bd.y, r: Math.max(fp.width, fp.depth) * 0.66 + 6.5 });
     }
-    if (g.site && g.site.x != null) circles.push({ x: g.site.x, z: g.site.y, r: 10.0 });
-    for (const f of g.fields || []) circles.push({ x: f.x, z: f.y, r: Math.max(f.strip?.length || 18, f.strip?.width || 14) * 0.52 });
+    if (g.site && g.site.x != null) circles.push({ x: g.site.x, z: g.site.y, r: 11.5 });
+    for (const f of g.fields || []) circles.push({ x: f.x, z: f.y, r: Math.max(f.strip?.length || 18, f.strip?.width || 14) * 0.56 });
+    if (g.plan?.street && g.plan.street.a && g.plan.street.b) {
+      const a = g.plan.street.a, b = g.plan.street.b, len = Math.hypot(b.x - a.x, b.y - a.y);
+      const steps = Math.max(1, Math.ceil(len / 8));
+      const sr = (g.plan.street.width || 8) * 0.55 + 4.5;
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        circles.push({ x: a.x + (b.x - a.x) * t, z: a.y + (b.y - a.y) * t, r: sr });
+      }
+    }
     if (typeof SIM.planGeometry === 'function') {
       const pg = SIM.planGeometry(W0, g);
-      if (pg && pg.square) circles.push({ x: pg.square.x, z: pg.square.y, r: (pg.square.r || 12) + 2 });
+      if (pg && pg.square) circles.push({ x: pg.square.x, z: pg.square.y, r: (pg.square.r || 12) + 3 });
       for (const p of (pg && pg.paths) || []) {
         if (!p.points || p.points.length < 2) continue;
         for (let k = 0; k < p.points.length - 1; k++) {
           const a = p.points[k], b = p.points[k + 1], len = Math.hypot(b.x - a.x, b.y - a.y);
-          const steps = Math.max(1, Math.ceil(len / 9));
+          const steps = Math.max(1, Math.ceil(len / 8));
           for (let s = 0; s <= steps; s++) {
             const t = s / steps;
-            circles.push({ x: a.x + (b.x - a.x) * t, z: a.y + (b.y - a.y) * t, r: p.kind === 'yard' ? 4.5 : 6.5 });
+            circles.push({ x: a.x + (b.x - a.x) * t, z: a.y + (b.y - a.y) * t, r: p.kind === 'yard' ? 5.2 : 7.5 });
           }
         }
       }
     }
+  }
+  // Р1: Clear inter-village trails & roads (SIM.trailView + W0.road) so trees NEVER grow in the middle of roads!
+  if (typeof SIM.trailView === 'function') {
+    const tv = SIM.trailView(W0);
+    for (const tr of (tv && tv.trails) || []) {
+      if (tr.trace || !tr.pts || tr.pts.length < 2) continue;
+      const rad = tr.level === 'road' ? 8.0 : tr.level === 'track' ? 6.5 : 4.5;
+      for (let k = 0; k < tr.pts.length - 1; k++) {
+        const a = tr.pts[k], b = tr.pts[k + 1], len = Math.hypot(b.x - a.x, b.y - a.y);
+        const steps = Math.max(1, Math.ceil(len / 8));
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          circles.push({ x: a.x + (b.x - a.x) * t, z: a.y + (b.y - a.y) * t, r: rad });
+        }
+      }
+    }
+  }
+  if (W0.road && W0.road.length === 2500) {
+    const R0 = W0.road;
+    for (let cc = 0; cc < 2500; cc++) {
+      if (R0[cc] < 1) continue;
+      const cx = cc % 50, cy = (cc / 50) | 0, x = cx * 20 + 10, z = cy * 20 + 10;
+      const rad = R0[cc] >= 2 ? 7.8 : 6.0;
+      circles.push({ x, z, r: rad });
+      for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || nx >= 50 || ny < 0 || ny >= 50) continue;
+        if (R0[ny * 50 + nx] >= 1) {
+          circles.push({ x: x + dx * 10, z: z + dy * 10, r: rad });
+        }
+      }
+    }
+  }
+  for (const sp of W0.springs || []) {
+    if (!sp.dry) circles.push({ x: sp.x, z: sp.y, r: sp.big ? 9.5 : 8.0 });
   }
   for (const { a, b } of bridgeSpans(W0)) {
     circles.push({ x: (a.x + b.x) * 0.5, z: a.y, r: Math.abs(b.x - a.x) * 0.55 + 6 });
@@ -1092,6 +1136,26 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
     axeGeo.setAttribute('color', new T.BufferAttribute(col, 3));
     V3.axe = mk(axeGeo, lam(0xffffff, { vertexColors: true }, 0.62), 64, true, false);
     V3.chips = mk(new T.BoxGeometry(0.62, 0.22, 0.32), lam(0xf2dca4, {}, 0.88), 160, false, false);
+    // Р2: Merged wooden hoe / mattock for field & construction site workers (+1 draw call only when digging/tilling)
+    const hoeHaft = mkColBox(0.24, 4.3, 0.24, 0, 2.05, 0, 0x8f6236);
+    const hoeBlade = mkColBox(1.15, 0.22, 0.95, 0, 3.95, 0.55, 0x8a95a0);
+    const hoeEdge = mkColBox(1.12, 0.16, 0.26, 0, 3.92, 1.05, 0xd8e0e8);
+    const hParts = [hoeHaft, hoeBlade, hoeEdge];
+    const hTot = hParts.reduce((n, g) => n + g.attributes.position.count, 0);
+    const hPos = new Float32Array(hTot * 3), hNorm = new Float32Array(hTot * 3), hCol = new Float32Array(hTot * 3);
+    let hOff = 0;
+    for (const g of hParts) {
+      const n = g.attributes.position.count;
+      hPos.set(g.attributes.position.array, hOff * 3);
+      hNorm.set(g.attributes.normal.array, hOff * 3);
+      hCol.set(g.attributes.color.array, hOff * 3);
+      hOff += n; g.dispose();
+    }
+    const hoeGeo = new T.BufferGeometry();
+    hoeGeo.setAttribute('position', new T.BufferAttribute(hPos, 3));
+    hoeGeo.setAttribute('normal', new T.BufferAttribute(hNorm, 3));
+    hoeGeo.setAttribute('color', new T.BufferAttribute(hCol, 3));
+    V3.hoe = mk(hoeGeo, lam(0xffffff, { vertexColors: true }, 0.72), 96, true, false);
   }
   V3.springM = mk(new T.CylinderGeometry(6.5, 6.5, 0.6, 16), lam(0x529dc8), 64, false, true);
   const hullG = (hasGLB && GLB3D.boat?.hull) || new T.BoxGeometry(26, 5, 10);
@@ -1582,12 +1646,42 @@ function paint3DTexture(W0) {
       }
       t.restore();
     }
-    // Active field clearing/plowing site along its real Ф3 strip contour
-    if (g.site && g.site.kind === 'field' && g.site.strip?.points?.length >= 3 && typeof traceFieldPoly === 'function') {
+    // Р2: Active field clearing/plowing site — ALWAYS show freshly turned soil & furrows even at 0% progress!
+    if (g.site && g.site.kind === 'field') {
+      const frac = Math.max(0.18, Math.min(1, (g.site.prog || 0) / Math.max(1, g.site.need || 40)));
       t.save();
-      traceFieldPoly(t, g.site.strip.points, g.site.x, g.site.y, 0.2);
-      t.fillStyle = winter ? 'rgba(148,142,130,0.45)' : 'rgba(128,102,64,0.52)';
-      t.fill();
+      if (g.site.strip?.points?.length >= 3 && typeof traceFieldPoly === 'function') {
+        traceFieldPoly(t, g.site.strip.points, g.site.x, g.site.y, 0.2);
+        t.fillStyle = winter ? 'rgba(148,142,130,0.45)' : 'rgba(116,86,48,0.68)';
+        t.fill();
+        t.clip();
+        const ang = (g.site.strip.angle ?? g.site.angle) || 0;
+        t.translate(g.site.x, g.site.y); t.rotate(ang);
+        t.strokeStyle = winter ? 'rgba(255,255,255,0.22)' : 'rgba(62,42,20,0.46)';
+        t.lineWidth = 1.05;
+        t.beginPath();
+        const fRows = Math.max(3, Math.round(7 * frac));
+        for (let r = -fRows; r <= fRows; r++) {
+          const y0 = r * 1.55;
+          t.moveTo(-10, y0); t.lineTo(10, y0);
+        }
+        t.stroke();
+      } else {
+        const sx = g.site.x, sy = g.site.y;
+        const w0 = 9.5 + frac * 6.5, h0 = 7.0 + frac * 4.5;
+        t.translate(sx, sy);
+        t.fillStyle = winter ? 'rgba(142,136,124,0.52)' : 'rgba(114,84,48,0.72)';
+        t.beginPath();
+        t.ellipse(0, 0, w0 * 0.62, h0 * 0.62, 0.22, 0, Math.PI * 2);
+        t.fill();
+        t.strokeStyle = winter ? 'rgba(255,255,255,0.22)' : 'rgba(58,38,18,0.52)';
+        t.lineWidth = 0.95;
+        t.beginPath();
+        for (let fy = -h0 * 0.36; fy <= h0 * 0.36; fy += 1.45) {
+          t.moveTo(-w0 * 0.42, fy); t.lineTo(w0 * 0.42, fy);
+        }
+        t.stroke();
+      }
       t.restore();
     }
   }
@@ -1655,10 +1749,11 @@ function rebuildStatic(W0, now) {
   // Living forest (Л1 stages: stumps=2, scrub=3, young=4, mature=5) + clean village clearings + birches + boulders + flora + reeds!
   const season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0;
   const coppiceCells = typeof coppiceCellSet === 'function' ? coppiceCellSet(W0) : null;
-  const tk = `${Math.floor(W0.tick / 120)}|${season}|${C.dark}|${W0.navV || 0}|${coppiceCells ? coppiceCells.size : 0}|${V3.padKey}`;
+  const tk = `${Math.floor(W0.tick / 120)}|${season}|${C.dark}|${W0.navV || 0}|${W0.trailV || 0}|${coppiceCells ? coppiceCells.size : 0}|${V3.padKey}`;
   if (tk !== V3.treeKey) {
     V3.treeKey = tk;
     const clearGap = buildClearingCheck(W0);
+    const treeSpots = [];
 
     // 1. Rugged mountain crags, cliff outcrops, coastal granite boulders & mossy riverbank stones (V3.hills, +0 draw calls!)
     let hi = 0;
@@ -1750,6 +1845,7 @@ function rebuildStatic(W0, now) {
           const x = (c % 50) * 20 + 4 + ((c * 31 + i * 47) % 12), z = Math.floor(c / 50) * 20 + 4 + ((c * 17 + i * 29) % 12);
           if (clearGap(x, z, -1.5) < 0) continue;
           setInst(V3.stumps, st0++, x, gh(x, z) + 0.9, z, 0.85 + ((c + i) % 3) * 0.15, (c + i) * 1.1);
+          treeSpots.push({ x, z, r: 1.25, isStump: true, cell: c });
         }
       } else if (stage === 3) {
         const glbBush = typeof GLB3D !== 'undefined' && !!GLB3D.bush?.foliage;
@@ -1777,6 +1873,7 @@ function rebuildStatic(W0, now) {
             // Tree cleared for village house/street/yard: leave an authentic cut stump right outside the immediate building edge!
             if (gap > -3.5 && st0 < 2600 && ((c + i) % 2 === 0)) {
               setInst(V3.stumps, st0++, x, h0 + 0.85, z, 0.8 + var0 * 0.3, (c + i));
+              treeSpots.push({ x, z, r: 1.25, isStump: true, cell: c });
             }
             continue;
           }
@@ -1792,6 +1889,7 @@ function rebuildStatic(W0, now) {
               // Slender tall pale-white birch trunks clearly visible beneath airy golden crowns!
               setInst3(V3.trunks, trI, x, h0 + (glbPine ? 0 : 3.4 * s), z, s * (isBirch ? 0.56 : 0.84), s * (isBirch ? 1.82 : 1.50), s * (isBirch ? 0.56 : 0.84), (c + i));
               V3.trunks.setColorAt(trI++, isBirch ? barkBirch : barkOak);
+              treeSpots.push({ x, z, r: 1.45, isStump: false, cell: c });
               const crW = glbBush ? (isBirch ? 1.24 : 1.38) : (isBirch ? 1.15 : 1.30);
               const crH = glbBush ? (isBirch ? 1.62 : 1.58) : (isBirch ? 1.28 : 1.18);
               const crY = glbBush ? (isBirch ? 7.2 * s : 6.1 * s) : 8.8 * s;
@@ -1803,6 +1901,7 @@ function rebuildStatic(W0, now) {
               const s = mature ? (0.94 + var0 * 1.05) : (0.52 + var0 * 0.42);
               setInst(V3.trunks, trI, x, h0 + (glbPine ? 0 : 1.8 * s), z, s);
               V3.trunks.setColorAt(trI++, barkPine);
+              treeSpots.push({ x, z, r: 1.55, isStump: false, cell: c });
               setInst3(V3.trees, ti, x, h0 + 2.8 * s, z, s * 0.94, s * (0.98 + ((c + i) % 3) * 0.09), s * 0.94, (c + i) * 1.3);
               tc.setHex(pinePal[(c + i) % pinePal.length]);
               if (!C.dark) tc.offsetHSL(0, 0.01, 0.03);
@@ -1810,6 +1909,7 @@ function rebuildStatic(W0, now) {
             }
           } else if (st0 < 2600) {
             setInst(V3.stumps, st0++, x, h0 + 0.9, z, 0.85 + var0 * 0.4, (c + i));
+            treeSpots.push({ x, z, r: 1.25, isStump: true, cell: c });
           }
         }
       }
@@ -1828,6 +1928,8 @@ function rebuildStatic(W0, now) {
       }
     }
     V3.trees.count = ti; V3.trunks.count = trI; V3.bushes.count = bi0; V3.stumps.count = st0;
+    V3.treeSpots = treeSpots;
+    if (typeof rebuildObstacles3D === 'function') rebuildObstacles3D(W0);
     for (const m of [V3.trees, V3.trunks, V3.bushes, V3.stumps]) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -2037,7 +2139,25 @@ function rebuildStatic(W0, now) {
       kit.pools.woodCyl.add(bx, by + 5.6, bz, 0.42, 11.2, 0.42, 0, P.palisade);
       kit.pools.accentBox.add(bx + 1.35, by + 10.1, bz, 2.7, 1.65, 0.22, 0, bannerCol);
     }
-    if (g.site) renderSite3D(kit, g.site, g, W0, { fill, roofC, lod });
+    if (g.site) {
+      renderSite3D(kit, g.site, g, W0, { fill, roofC, lod });
+      // Р2: Visible corner survey stakes & turned earth mounds on active communal field clearing (+0 draw calls!)
+      if (g.site.kind === 'field' && lod >= 1) {
+        const sx = g.site.x, sz = g.site.y;
+        const corners = [[-6.2, -4.6], [6.2, -4.6], [6.2, 4.6], [-6.2, 4.6]];
+        for (const [ox, oz] of corners) {
+          const px0 = sx + ox, pz0 = sz + oz, py0 = gh(px0, pz0);
+          if (py0 >= WATER_Y + 0.4) {
+            kit.pools.woodCyl.add(px0, py0 + 1.05, pz0, 0.24, 2.2, 0.24, 0, P.palisade);
+          }
+        }
+        const m0y = gh(sx - 4.5, sz - 2.2);
+        if (m0y >= WATER_Y + 0.4) {
+          kit.pools.earthBox.add(sx - 4.5, m0y + 0.35, sz - 2.2, 2.4, 0.75, 1.8, 0.35, P.earth || P.rot);
+          kit.pools.woodCyl.add(sx + 4.4, gh(sx + 4.4, sz + 2.4) + 0.35, sz + 2.4, 0.42, 3.2, 0.42, 1.1, P.logWall);
+        }
+      }
+    }
     if (sh > 0 && lod >= 1) for (const f of g.fields) {
       const ang = (f.strip?.angle ?? f.angle) || 0;
       const ca = Math.cos(ang), sa = Math.sin(ang);
@@ -2490,7 +2610,7 @@ function render3D(now) {
 
   const maxB = V3.bodies ? V3.bodies.instanceMatrix.count : 1600;
   const n = effectiveMode === 'centuries' ? 0 : Math.min(maxB, W0.agents.length); V3.ids = [];
-  let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, wg = 0, cl = 0, ht = 0, ax = 0, chp = 0, selFound = false;
+  let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, wg = 0, cl = 0, ht = 0, ax = 0, ho = 0, chp = 0, selFound = false;
   const useFrustum = lod >= 1;
   const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
   const useDaily3 = (dayWatch || effectiveMode === 'days') && hasDailyView();
@@ -2502,11 +2622,11 @@ function render3D(now) {
   const colMerchantCloak = new THREE.Color(0x3a6e4c);
   const colWinterHats = [new THREE.Color(0x6c543c), new THREE.Color(0x52463c), new THREE.Color(0x8a6c4c), new THREE.Color(0x4a5a4e), new THREE.Color(0x7c4a3e)];
 
-  for (let i = 0; i < n && vi < maxB; i++) {
+  // Pass 1: Step all visual villager actors, then resolve pairwise person-to-person separation (Р1: zero d=0 fusions!)
+  const stepped = [];
+  for (let i = 0; i < n; i++) {
     const a = W0.agents[i], d = D.get(a.id); if (!d) continue;
-    // Realistic human proportions (~0.68x of old pawns -> ~4.2 units tall, cleanly below house eaves & doorways!)
-    const g = a.group && W0._g.get(a.group), s = (a.role === 'leader' ? 1.14 : 1) * 0.68;
-    // a hero the player leads walks where he is led, not by his day plan
+    const g = a.group && W0._g.get(a.group);
     const plan = useDaily3 && !(typeof heroWalkLed === 'function' && heroWalkLed(a.id)) && dailyRoutes.get(a.id);
     const life = plan && typeof agentLifeState === 'function' ? agentLifeState(plan, S.minute) : { doing: null, pose: 'stand' };
     const aboard = plan && plan.kind === 'seaFish' && plan.sea && S.minute >= plan.sea.sail && S.minute <= plan.sea.land;
@@ -2515,12 +2635,17 @@ function render3D(now) {
       const slot = plan.sea.crew.indexOf(a.id);
       rawX += (slot === 0 ? -2.2 : 2.2);
     }
-
-    // Stateful smooth actor with indoor hiding, doorstep anchoring & solid building obstacle sliding!
     const act = typeof stepVillagerActor3D === 'function'
       ? stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now)
       : { x: rawX, z: rawZ, yaw: 0, phase: 0, walkMix: 0, hidden: !aboard && life.pose === 'inside' };
+    stepped.push({ a, g, plan, life, aboard, act });
+  }
+  if (typeof separateVillagerActors3D === 'function') separateVillagerActors3D(stepped);
 
+  // Pass 2: Emit instanced villager meshes, tools (axe/hoe), wood chips & carried loads
+  for (let i = 0; i < stepped.length && vi < maxB; i++) {
+    const { a, g, plan, life, aboard, act } = stepped[i];
+    const s = (a.role === 'leader' ? 1.14 : 1) * 0.68;
     const px3 = act.x, pz3 = act.z;
     const y = aboard ? WATER_Y + 0.65 : gh(px3, pz3);
 
@@ -2538,11 +2663,13 @@ function render3D(now) {
 
     const seated = !aboard && life.pose === 'sit';
     const chopping = !seated && !aboard && !!act.chopping;
+    const digging = !seated && !aboard && !chopping && !!act.digging;
     const chop = chopping && typeof chopStrikePose === 'function' ? chopStrikePose(act.chopPhase || 0.62) : null;
-    const wMix = reduce || seated || chopping ? 0 : (act.walkMix || 0);
+    const dig = digging && typeof workStrikePose === 'function' ? workStrikePose(act.workPhase || 0.45) : null;
+    const wMix = reduce || seated || chopping || digging ? 0 : (act.walkMix || 0);
     const bob = wMix > 0.02 ? Math.abs(Math.sin(act.phase)) * 0.58 * s * wMix : 0;
     const sway = wMix > 0.02 ? Math.sin(act.phase) * 0.085 * wMix : 0;
-    const bodyPitch = chop ? chop.bodyPitch : 0;
+    const bodyPitch = chop ? chop.bodyPitch : (dig ? dig.bodyPitch : 0);
     const yaw = act.yaw;
 
     if (seated) {
@@ -2605,17 +2732,26 @@ function render3D(now) {
       const axY = y + (3.45 + (chop.lift || 0) * 1.55 - Math.max(0, bodyPitch) * 0.75) * s;
       setInst3(V3.axe, ax++, axX, axY, axZ, s * 1.15, s * 1.15, s * 1.15, yaw, chop.axePitch, -0.22);
       if (lod >= 1 && chop.chipBurst > 0.02 && V3.chips) {
-        const hitX = px3 + fx * 3.2 * s, hitZ = pz3 + fz * 3.2 * s, hitY = y + 2.1 * s;
+        const ct = act.chopTarget;
+        const hitX = ct ? (ct.x - fx * (ct.r || 1.2)) : (px3 + fx * 3.2 * s);
+        const hitZ = ct ? (ct.z - fz * (ct.r || 1.2)) : (pz3 + fz * 3.2 * s);
+        const hitY = (ct ? gh(ct.x, ct.z) : y) + 2.2 * s;
         const tB = 1 - chop.chipBurst;
         for (let ci2 = 0; ci2 < 6 && chp < 160; ci2++) {
           const side = ci2 % 2 === 0 ? 1 : -1;
-          const ang = yaw + side * (0.85 + Math.floor(ci2 / 2) * 0.42);
-          const dist = (1.1 + tB * 4.4) * s;
-          const arcY = hitY + (tB * 3.4 - tB * tB * 4.0) * s + (ci2 % 3) * 0.45 * s;
-          const scC = (0.85 + chop.chipBurst * 0.7) * s;
+          const ang = yaw + Math.PI + side * (0.55 + Math.floor(ci2 / 2) * 0.38);
+          const dist = (0.7 + tB * 3.6) * s;
+          const arcY = hitY + (tB * 3.2 - tB * tB * 3.8) * s + (ci2 % 3) * 0.4 * s;
+          const scC = (0.85 + chop.chipBurst * 0.65) * s;
           setInst3(V3.chips, chp++, hitX + Math.sin(ang) * dist, Math.max(y + 0.2, arcY), hitZ + Math.cos(ang) * dist, scC, scC, scC, ang + tB * 5, tB * 6 + ci2, ci2);
         }
       }
+    }
+    if (digging && dig && V3.hoe && ho < 96) {
+      const hoX = px3 + rx * 1.25 * s + fx * (1.0 + bodyPitch * 1.4) * s;
+      const hoZ = pz3 + rz * 1.25 * s + fz * (1.0 + bodyPitch * 1.4) * s;
+      const hoY = y + (3.0 + (dig.lift || 0) * 1.25 - Math.max(0, bodyPitch) * 0.65) * s;
+      setInst3(V3.hoe, ho++, hoX, hoY, hoZ, s * 1.08, s * 1.08, s * 1.08, yaw, dig.toolPitch, -0.14);
     }
     if (a.car && c < 80) {
       if (V3.cartGLB) {
@@ -2628,7 +2764,7 @@ function render3D(now) {
     if (lod >= 1 && ((a.job === 'water' && a.wc) || life.doing === 'water') && bk < 200) {
       setInst(V3.bucket, bk++, px3 + rx * 1.35 * s, y + 2.1 * s + bob, pz3 + rz * 1.35 * s, s * 1.05);
     }
-    if (lod >= 1 && !seated && !chopping) {
+    if (lod >= 1 && !seated && !chopping && !digging) {
       const delivering = typeof isDeliveringWood === 'function' && isDeliveringWood(plan, S.minute);
       const cargo = delivering ? 'wood' : (a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null);
       if (cargo === 'wood' && cw < 600) {
@@ -2927,7 +3063,7 @@ function render3D(now) {
   if (effectiveMode !== 'centuries' && typeof appendRiverFishing3D === 'function') {
     [bodyCount, cw] = appendRiverFishing3D(W0, now, bodyCount, cw);
   }
-  for (const [m, k] of [[V3.bucket, bk], [V3.cargoW, cw], [V3.cargoS, cs], [V3.cargoF, cf], [V3.wGear, wg], [V3.cloaks, cl], [V3.hats, ht], [V3.deer, dr], [V3.deerH, dr], [V3.axe, ax], [V3.chips, chp]]) {
+  for (const [m, k] of [[V3.bucket, bk], [V3.cargoW, cw], [V3.cargoS, cs], [V3.cargoF, cf], [V3.wGear, wg], [V3.cloaks, cl], [V3.hats, ht], [V3.deer, dr], [V3.deerH, dr], [V3.axe, ax], [V3.hoe, ho], [V3.chips, chp]]) {
     if (!m) continue;
     const cnt = Math.min(k, m.instanceMatrix.count); m.count = cnt; m.visible = cnt > 0;
     if (cnt > 0) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
