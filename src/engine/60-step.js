@@ -33,7 +33,7 @@ function step(S, plans) {
   traders.length = 0;
   const fishing = move(S, plans, light, season, traders);
   const helpBack = returnToday ? planHelpBack(S, plans, ret) : null;
-  const work = draft && dayWorkPlan(S, plans, draft);
+  const work = draft && (draft.orders[0].kind === 'cutWood' ? mapWoodPlan(S, plans, draft) : dayWorkPlan(S, plans, draft));
   deliver(S);
   caravans(S, traders);
   wars(S);
@@ -403,11 +403,12 @@ function produce(S, fishing, light, season, work, helpBack) {
       }
       else if (g.craftOrders?.[job]) worked = craftWork(S, g, m, e * syn);
       const helped = split && workCommonField(S, g, m, split, fieldEffort * syn, buildingSeason);
-      if (worked || helped) {
+      const newWood = split?.newFraction ? finishMapWood(S, g, m, split, jobSkill(m, 'wood') * m.energy * tm * b.f * split.newFraction, syn, ironBonus) : 0;
+      if (worked || helped || newWood) {
         if (harvest && job === 'farm') harvest.farmDays++;
         const woodTime = worked ? (split ? split.woodFraction : 1) : 0;
-        m.eff += (worked ? e : 0) + (helped ? fieldEffort : 0);
-        m.energy -= effortCost * b.f * (woodTime + (helped ? split.fieldFraction : 0));
+        m.eff += (worked ? e : 0) + (helped ? fieldEffort : 0) + newWood;
+        m.energy -= effortCost * b.f * (woodTime + (helped ? split.fieldFraction : 0) + (newWood ? split.newFraction : 0));
         workers++;
         if (!worked) continue;
         const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009 * woodTime;

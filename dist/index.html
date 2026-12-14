@@ -2509,7 +2509,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm91', date: '2026-12-14', note: 'сосед возвращает помощь у лесосеки' };
+const MODEL = { v: 'm92', date: '2026-12-14', note: 'герой выбирает лес для рубки с карты' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -10505,7 +10505,7 @@ function visitPosition(visits, minute, position) {
 // what the person is doing at this minute: the key of LIFE_WORD
 function routineDoing(plan, minute) {
   const work = plan.workSegments?.find(s => s.start <= minute && minute < s.end);
-  if (work) return work.kind === 'walk' ? 'walk' : 'work';
+  if (work) return work.route ? 'walk' : 'work';
   for (const v of plan.visits || []) if (minute > v.go && minute < v.end) return minute < v.at || minute > v.back ? 'walk' : v.kind;
   const k = plan.kind, carried = k === 'carried';
   const at = carried ? 'carried' : k === 'yard' ? 'yard' : k === 'beside' ? 'beside' : k === 'rite' ? plan.rite || 'feast' : k === 'home' ? 'home' : 'work';
@@ -11012,10 +11012,22 @@ function dayWorkCandidate(S, o) {
   if (!o || o.day !== S.tick || !Number.isSafeInteger(o.minute) || o.minute < S.minute || o.minute >= DAY_MINUTES)
     return noDayWork('Момент для этого действия уже прошёл.');
   const a = heroDeciding(S);
-  if (!a || a.htask !== 'roof') return noDayWork('Сначала выберите рубку на свою избу.');
+  if (!a) return noDayWork('Сначала войдите в жизнь героя.');
   const before = S.dayWork;
   if (before && (before.day !== S.tick || before.by !== a.id)) return noDayWork('Герой или день уже сменился.');
   const orders = before?.orders || [];
+  if (o.kind === 'cutWood') {
+    if (orders.length) return noDayWork('У вас уже есть приказ на этот день.');
+    const g = S._g.get(a.group), { x, y } = o;
+    if (!g?.home || !MAP_WOOD_JOBS.has(a.job)) return noDayWork('Сейчас вы не можете отлучиться на рубку.');
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= N * CS || y >= N * CS)
+      return noDayWork('Выберите лес на карте острова.');
+    const cell = cellAt(x, y), warning = checkMapWood(S, g, cell);
+    if (warning) return noDayWork(warning);
+    return { ok: true, draft: { day: S.tick, by: a.id, orders: [{ kind: 'cutWood', cell, minute: o.minute }] } };
+  }
+  if (orders[0]?.kind === 'cutWood') return noDayWork('На сегодня вы уже выбрали лес для рубки.');
+  if (a.htask !== 'roof') return noDayWork('Сначала выберите рубку на свою избу.');
   if (!orders.length) {
     if (o.kind !== 'helpField' || !Number.isSafeInteger(o.who)) return noDayWork('Выберите, кому помочь на поле.');
     return { ok: true, draft: { day: S.tick, by: a.id, orders: [{ kind: 'helpField', who: o.who, minute: o.minute }] } };
@@ -11031,7 +11043,10 @@ function previewDayWork(S, o) {
   const world = restore(serialize(S));
   world.dayWork = proposed.draft;
   const work = step(world);
-  return { draft: proposed.draft, result: work?.result || noDayWork('Это дело сейчас недоступно.') };
+  const result = work?.result || noDayWork('Это дело сейчас недоступно.');
+  if (o.kind === 'cutWood' && result.ok && !result.logs)
+    return { result: noDayWork('Сегодня с этой лесосеки не получится доставить дерево.') };
+  return { draft: proposed.draft, result };
 }
 
 function dayWorkOption(S, o) { return previewDayWork(S, o).result; }
@@ -11130,6 +11145,84 @@ function births(S) {
     const tx = sx === 'f' ? 'Рождается дочь' : 'Рождается сын'; bio(S, a, 'child', tx); if (h) bio(S, h, 'child', tx);
   }
   queue.length = pending;
+}
+/* С1.5. A player may choose where to spend the rest of this day felling timber. */
+const MAP_WOOD_JOBS = new Set(['wood', 'gather', 'home']);
+const MAP_WOOD_MIN = 30;
+
+function checkMapWood(S, g, cell) {
+  if (S.occ[cell] || forestAvailable(S, cell, false) <= 0.25) return 'Здесь нет зрелого леса на брёвна.';
+  if (!usable(S, cell, g)) return 'Этот лес чужой. Сначала договоритесь о рубке.';
+  if (forestClosed(S, cell, g)) return 'В этой роще рубить нельзя.';
+  return '';
+}
+
+function mapWoodPlan(S, plans, draft) {
+  const order = draft.orders[0], a = heroDeciding(S), p = plans.get(draft.by);
+  const g = a && S._g.get(a.group), cell = order.cell;
+  const no = why => ({ result: noDayWork(why) });
+  if (!a || a.id !== draft.by || !p || !g?.home || !MAP_WOOD_JOBS.has(a.job) || p.kind !== a.job ||
+      a.haul || a._travel || p.blocked || p.sea || a.energy < 0.3 || unfree(a))
+    return no('Сейчас вы заняты или слишком устали, чтобы рубить лес.');
+  if (hasOwnRoof(S, g, heroFamily(S, g, a)[1]) || (S.hero.logs || 0) >= roofCost(g))
+    return no('Для вашей избы уже достаточно брёвен.');
+  if (a.load > 0 && a.lk !== 'wood') return no('Сначала отнесите свой груз в деревню.');
+  const warning = checkMapWood(S, g, cell);
+  if (warning) return no(warning);
+
+  const start = order.minute;
+  const light = daylightHours(S.tick);
+  const earliest = Math.ceil(light.sunrise * 60);
+  const finish = Math.min(p.finish, Math.floor(light.sunset * 60));
+  if (start < earliest || start >= finish) return no('Для рубки нужен светлый день.');
+  if (p.leave != null && start >= p.leave) return no('Сегодня вы уже возвращаетесь домой.');
+
+  const ordinary = { ...p };
+  dayLife(S, new Map([[a.id, ordinary]]));
+  if (ordinary.visits?.some(v => v.go < start && start < v.end))
+    return no('Закончите то, чем сейчас заняты, прежде чем идти в лес.');
+  const from = {};
+  routinePosition(ordinary, start, from);
+  const wood = cellCenter(cell);
+  const out = dayWorkLeg(S, a, from, wood, start, a.load > 0);
+  if (!out) return no('К этому лесу нет сухого пути.');
+  const place = out.route.points.at(-1);
+  if (cellAt(place.x, place.y) !== cell) return no('К стволам здесь не подойти.');
+  const bring = dayWorkLeg(S, a, place, storeOf(g, 'wood'), 0, true);
+  const homeFrom = bring?.route.points.at(-1);
+  const goHome = homeFrom && dayWorkLeg(S, a, homeFrom, p.origin, 0, false);
+  if (!bring || !goHome) return no('Из этого леса не получится принести брёвна в деревню.');
+  const until = finish - bring.arrive - goHome.arrive;
+  const minutes = until - out.arrive;
+  if (minutes < MAP_WOOD_MIN) return no('Сегодня не хватит света, чтобы нарубить и донести брёвна.');
+  bring.start += until; bring.arrive += until; bring.end += until;
+  bring.kind = 'delivery';
+  goHome.start += bring.end; goHome.arrive += bring.end; goHome.end += bring.end;
+  const segments = [out, { start: out.arrive, end: until, place, kind: 'wood' }, bring, goHome];
+  p.workSegments = segments;
+  const shift = Math.max(1, (p.leave ?? finish) - p.arrive);
+  const prior = a.job === 'home' ? 0 : clamp((start - p.arrive) / shift, 0, 1);
+  return { a, g, cell, minutes, woodFraction: prior, newFraction: Math.min(1 - prior, minutes / shift),
+    result: { ok: true, spot: { ...place, cell }, arrive: out.arrive, until, back: bring.end, minutes, segments } };
+}
+
+function finishMapWood(S, g, a, work, effort, syn, ironBonus) {
+  if (work?.a !== a || work.g !== g || work.cell === undefined || effort <= 0) return 0;
+  const cell = work.cell;
+  if (checkMapWood(S, g, cell)) return 0;
+  const v = cutWood(S, g, cell, 0.1 * effort * syn * HAUL * ironBonus, false);
+  if (v <= 0) return 0;
+  // The plan includes the laden route to the store. This wood never also enters the carry queue.
+  addStock(g, 'wood', v);
+  S.stats.timberCut = (S.stats.timberCut || 0) + v;
+  const harvest = S.stats.forestTrips ||= [0, 0];
+  harvest[0]++; harvest[1] += dist(g.home, work.result.spot);
+  const H = S.hero;
+  H.logs = (H.logs || 0) + v;
+  if (H.task?.k === 'roof') H.task.got += v;
+  H.woodWork = { day: S.tick - 1, cell, minutes: work.minutes, logs: v };
+  work.result.logs = v;
+  return effort;
 }
 /* ---------- secrets and rumours: an event not everybody knows, and people act on what they know ---------- */
 // A secret is a quiet event with ev.secret (kind), ev.guilty, ev.know (ids of those who know). S.secrets keeps the open ones.
@@ -20514,7 +20607,7 @@ function step(S, plans) {
   traders.length = 0;
   const fishing = move(S, plans, light, season, traders);
   const helpBack = returnToday ? planHelpBack(S, plans, ret) : null;
-  const work = draft && dayWorkPlan(S, plans, draft);
+  const work = draft && (draft.orders[0].kind === 'cutWood' ? mapWoodPlan(S, plans, draft) : dayWorkPlan(S, plans, draft));
   deliver(S);
   caravans(S, traders);
   wars(S);
@@ -20884,11 +20977,12 @@ function produce(S, fishing, light, season, work, helpBack) {
       }
       else if (g.craftOrders?.[job]) worked = craftWork(S, g, m, e * syn);
       const helped = split && workCommonField(S, g, m, split, fieldEffort * syn, buildingSeason);
-      if (worked || helped) {
+      const newWood = split?.newFraction ? finishMapWood(S, g, m, split, jobSkill(m, 'wood') * m.energy * tm * b.f * split.newFraction, syn, ironBonus) : 0;
+      if (worked || helped || newWood) {
         if (harvest && job === 'farm') harvest.farmDays++;
         const woodTime = worked ? (split ? split.woodFraction : 1) : 0;
-        m.eff += (worked ? e : 0) + (helped ? fieldEffort : 0);
-        m.energy -= effortCost * b.f * (woodTime + (helped ? split.fieldFraction : 0));
+        m.eff += (worked ? e : 0) + (helped ? fieldEffort : 0) + newWood;
+        m.energy -= effortCost * b.f * (woodTime + (helped ? split.fieldFraction : 0) + (newWood ? split.newFraction : 0));
         workers++;
         if (!worked) continue;
         const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009 * woodTime;
