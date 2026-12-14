@@ -46,7 +46,7 @@ function step(S, plans) {
   inflow(S);
   resolveBeerDeaths(S);
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
-  if (S.hero) { heroDay(S); seasonDay(S); askDay(S); ordersDay(S); bossDay(S); } // КМ1.3: what the hero came to know today
+  if (S.hero) { heroDay(S); seasonDay(S); askDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); } // КМ1.3: what the hero came to know today
   return work;
 }
 
@@ -293,6 +293,7 @@ function produce(S, fishing, light, season, work) {
   const cropScarcity = 1.2 - 0.5 * P.scarcity;
   const add = (n, c) => { if (!claims.has(n.id)) claims.set(n.id, { n, list: [] }); claims.get(n.id).list.push(c); };
   let childrenByVillage;
+  const helpBack = S.hero?.helpBack?.ret?.day === S.tick ? S.hero.helpBack.ret : null; // С1.2: a neighbour gives back part of his day
   for (const g of S.groups) {
     const k = g.members.length, syn = (1 + P.synergy * 4 * (1 - Math.exp(-(k - 1) / 6))) / (1 + g.entropy);
     const n = nodeOf(S, g.target);
@@ -330,7 +331,8 @@ function produce(S, fishing, light, season, work) {
       const job = m.job;
       const split = work?.a === m ? work : null;
       const fieldEffort = split?.helpMinutes ? jobSkill(m, 'build') * m.energy * tm * b.f * split.fieldFraction : 0;
-      const e = jobSkill(m, job) * m.energy * tm * b.f * (split ? split.woodFraction : 1);
+      let e = jobSkill(m, job) * m.energy * tm * b.f * (split ? split.woodFraction : 1);
+      if (helpBack !== null && id === helpBack.who) e *= 1 - helpBackWork(S, g, m, b, tm, syn, ironBonus);
       let worked = false;
       if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.12 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
       else if (job === 'farm') {
