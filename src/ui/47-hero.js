@@ -132,6 +132,26 @@ function heroHead(a, g) {
   const fam = [sp ? `${sexW(a, 'жена', 'муж')} ${personBtn(sp.id)}` : sexW(a, 'не женат', 'не замужем'),
     k.grown.length ? `взрослые дети: ${k.grown.map(c => personBtn(c.id)).join(', ')}` : '',
     k.small.length ? `малых детей ${k.small.length}` : ''].filter(Boolean).join(' · ');
+  if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.portraitSvg && !document.body.classList.contains('full-ui')) {
+    const roofTxt = !g || !g.home ? 'В пути' : (a.house && !a.lodger) ? 'Свой дом' : (a.house && a.lodger) ? 'На постое' : (a.shel || a.shelter) ? 'Шалаш' : 'Без крыши';
+    const roofWarn = !!(g && g.home && !a.house);
+    const grainWarn = (a.wealth || 0) < 3;
+    return `<div class="hs-hero-head">
+      <div class="hs-hero-top">
+        <div class="hs-port">${CAMP_HUD.portraitSvg(a, { tag: 'sheet' })}</div>
+        <div class="hs-id">
+          <h3 class="hero-name">${esc(a.name)}</h3>
+          <p class="role">${esc(role)} · ${esc(yearsW(a.age))}${job ? ` · ${esc(job)}` : ''}</p>
+        </div>
+      </div>
+      <div class="hs-vitals">
+        <span class="hs-pill${grainWarn ? ' is-warn' : ''}"><b>Запас:</b> ${esc(measW(a.wealth))}</span>
+        <span class="hs-pill${roofWarn ? ' is-warn' : ''}"><b>Кров:</b> ${esc(roofTxt)}</span>
+      </div>
+      ${typeof heroStanding === 'function' ? heroStanding(a) : ''}
+      <p class="hs-fam">${fam}</p>
+    </div>`;
+  }
   return `<h3 class="hero-name">${esc(a.name)}</h3>
     <p class="role">${esc(role)} · ${esc(yearsW(a.age))}${job ? ` · ${esc(job)}` : ''} · запас ${esc(measW(a.wealth))}</p>
     ${typeof heroStanding === 'function' ? heroStanding(a) : ''}

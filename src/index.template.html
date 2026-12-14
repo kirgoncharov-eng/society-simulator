@@ -977,6 +977,9 @@ body.camp-setup #cardbox{display:none!important}
 }
 .ts-btn.ts-primary small{color:#4d3614}
 .ts-btn.ts-quiet{min-height:44px;font-size:15.5px;background:rgba(248,242,228,.84)}
+.ts-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ts-pair .ts-btn{padding:8px 10px;font-size:14.5px;min-height:54px;text-align:center}
+.ts-pair .ts-btn small{font-size:11px;line-height:1.25}
 .ts-ver{
   position:fixed;left:clamp(20px,3vw,36px);bottom:18px;
   font:500 11.5px Inter,system-ui,sans-serif;color:#6b5942;opacity:.85;
@@ -1232,6 +1235,134 @@ body.campaign:not(.full-ui) .vhist{
 body.campaign:not(.full-ui) .say-card{background:rgba(154,114,54,.1);border-color:rgba(154,114,54,.35)}
 body.campaign:not(.full-ui) #archive-query{background:#fbf6ea;color:#2c241b;border-color:rgba(154,114,54,.45)}
 body.campaign:not(.full-ui) .lf button.on{background:linear-gradient(180deg,#ecd086,#d5a852);border-color:#966820;color:#241809}
+
+/* ---------- И5.2: Style V Parchment Hero Sheet, Chronicle, Fates & Lore ---------- */
+body.campaign:not(.full-ui) .hero-pane{display:flex;flex-direction:column;gap:9px;color:#2c241b}
+.hs-hero-head{
+  display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:10px;
+  background:linear-gradient(180deg,rgba(235,204,132,.22),rgba(255,251,242,.68));
+  border:1.2px solid rgba(154,114,54,.45);
+  box-shadow:inset 0 1px 0 rgba(255,252,244,.8);
+}
+.hs-hero-top{display:flex;align-items:center;gap:11px}
+.hs-port{
+  width:56px;height:56px;border-radius:10px;overflow:hidden;flex-shrink:0;
+  border:2px solid #b68332;background:#ede1c4;
+  box-shadow:0 3px 10px rgba(34,24,10,.16),inset 0 0 0 1.5px #faf4e6;
+}
+.hs-id{min-width:0;display:flex;flex-direction:column;gap:2px}
+.hs-id .hero-name{margin:0;font:700 20px/1.1 "Source Serif 4",Georgia,serif;color:#241a10}
+.hs-id .role{margin:0;font:500 12px/1.3 Inter,system-ui,sans-serif;color:#62503a}
+.hs-vitals{display:flex;flex-wrap:wrap;gap:6px}
+.hs-pill{
+  display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;
+  background:#faf4e6;border:1px solid rgba(154,114,54,.42);
+  font:500 11.5px/1.25 Inter,system-ui,sans-serif;color:#3c2d1b;font-variant-numeric:tabular-nums;
+}
+.hs-pill b{font-weight:700;color:#7a561e}
+.hs-pill.is-warn{background:rgba(166,55,46,.10);border-color:rgba(166,55,46,.42);color:#7b221a}
+.hs-pill.is-warn b{color:#9a2820}
+.hs-hero-head .hero-stand{margin:0;font:600 11.5px/1.3 Inter,system-ui,sans-serif;color:#7a561e}
+.hs-fam{margin:0;padding-top:6px;border-top:1px dashed rgba(154,114,54,.28);font:500 12px/1.35 Inter,system-ui,sans-serif;color:#4a3b2a}
+
+/* Framed parchment section cards inside #heroPane */
+body.campaign:not(.full-ui) .hero-pane > .rel,
+body.campaign:not(.full-ui) .hero-pane > details.rel,
+body.campaign:not(.full-ui) .hero-pane > .hero-form,
+body.campaign:not(.full-ui) .hero-pane > .say-card,
+body.campaign:not(.full-ui) .hero-pane > .hero-season,
+body.campaign:not(.full-ui) .hero-pane > .hero-power,
+body.campaign:not(.full-ui) .hero-pane > .hero-roles,
+body.campaign:not(.full-ui) .hero-pane > .hero-orders{
+  margin:0;padding:10px 12px;border-radius:10px;
+  background:rgba(255,251,242,.62);
+  border:1px solid rgba(154,114,54,.30);
+  box-shadow:0 2px 6px rgba(34,24,10,.05),inset 0 1px 0 rgba(255,253,248,.72);
+}
+body.campaign:not(.full-ui) .hero-pane > .rel > b:first-child,
+body.campaign:not(.full-ui) .hero-pane > details.rel > summary > b,
+body.campaign:not(.full-ui) .hero-pane > .hero-form > b:first-child,
+body.campaign:not(.full-ui) .hero-pane > .hero-season > b:first-child,
+body.campaign:not(.full-ui) .hero-pane > .hero-power > b:first-child,
+body.campaign:not(.full-ui) .hero-pane > .hero-roles > b:first-child,
+body.campaign:not(.full-ui) .hero-pane > .hero-orders > b:first-child{
+  display:inline-block;margin-bottom:5px;
+  font:700 10.5px/1.2 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.07em;color:#7a561e;
+}
+body.campaign:not(.full-ui) .hero-pane .rel p,
+body.campaign:not(.full-ui) .hero-pane .rel li{font-size:12.5px;line-height:1.42;color:#2c241b}
+body.campaign:not(.full-ui) .hero-pane .rel small,
+body.campaign:not(.full-ui) .hero-pane .note{color:#6a5a46}
+body.campaign:not(.full-ui) .hero-pane .say-card{
+  background:linear-gradient(180deg,rgba(235,204,132,.14),rgba(255,251,242,.55));
+  border-color:rgba(154,114,54,.38);
+}
+
+/* Visual Milestone Stepper for «Путь жизни» */
+body.campaign:not(.full-ui) .hero-path ol{
+  list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;
+}
+body.campaign:not(.full-ui) .hero-path li{
+  padding:4px 8px;border-radius:7px;font-size:12px;line-height:1.38;color:#6c5c48;
+  border-left:2.5px solid rgba(154,114,54,.22);
+}
+body.campaign:not(.full-ui) .hero-path li.done{
+  color:#36683f;border-left-color:#4b8455;background:rgba(75,132,85,.07);text-decoration:none;
+}
+body.campaign:not(.full-ui) .hero-path li.now{
+  color:#241a10;font-weight:600;
+  background:rgba(218,170,76,.18);border-left:3px solid #b68332;padding:6px 9px;
+}
+body.campaign:not(.full-ui) .hero-path li.now small{
+  display:block;margin-top:2px;font-weight:400;font-size:11.5px;color:#544330;line-height:1.38;
+}
+
+/* Gilded progress bar for «Дорога к власти» */
+body.campaign:not(.full-ui) .hp-meter{
+  height:9px;border-radius:999px;background:rgba(138,104,56,.15);
+  border:1px solid rgba(154,114,54,.32);margin:6px 0 6px;
+}
+body.campaign:not(.full-ui) .hp-meter i{
+  background:linear-gradient(90deg,#d8aa54,#b47e28);border-radius:999px;
+}
+
+/* Recent news timeline & collapsible secondary paths */
+body.campaign:not(.full-ui) .hero-know{
+  list-style:none;margin:5px 0 0;padding:0;display:flex;flex-direction:column;gap:5px;
+}
+body.campaign:not(.full-ui) .hero-know li{
+  padding:5px 0 5px 9px;border-left:2px solid rgba(154,114,54,.36);font-size:12px;line-height:1.36;
+}
+body.campaign:not(.full-ui) .hero-know li small{display:block;margin-top:2px;font-size:11px;color:#7a6750}
+body.campaign:not(.full-ui) .hero-more{
+  margin-top:8px;padding-top:7px;border-top:1px dashed rgba(154,114,54,.28);
+}
+body.campaign:not(.full-ui) .hero-more summary{font:600 11.5px Inter,system-ui,sans-serif;color:#7a561e}
+body.campaign:not(.full-ui) .hero-pane > .fbtn{
+  display:flex;flex-wrap:wrap;gap:6px;margin-top:2px;
+}
+body.campaign:not(.full-ui) .hero-pane > .fbtn button{flex:1;min-height:32px;font-size:12px;border-radius:8px}
+
+/* Style V Chronicle (#p-chron), Fates (#p-fates) & Lore (#p-lore) inside campaign drawer */
+body.campaign:not(.full-ui) #p-chron .log{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:0}
+body.campaign:not(.full-ui) #p-chron .log li{
+  padding:7px 9px;border-radius:8px;background:rgba(255,251,242,.60);
+  border:1px solid rgba(154,114,54,.26);border-left:3px solid #b68332;
+  color:#2c241b;font-size:12.5px;line-height:1.4;
+}
+body.campaign:not(.full-ui) #p-chron .log li time{color:#7a561e;font-weight:600}
+body.campaign:not(.full-ui) #p-fates .rhead h2,
+body.campaign:not(.full-ui) #p-lore .rhead h2{font:700 18px/1.2 "Source Serif 4",Georgia,serif;color:#241a10;margin:0 0 4px}
+body.campaign:not(.full-ui) #p-fates .rhead p,
+body.campaign:not(.full-ui) #p-lore .rhead p{color:#6a5a46;font-size:12px;line-height:1.4;margin:0 0 10px}
+body.campaign:not(.full-ui) #p-fates .fate{
+  background:rgba(255,251,242,.66);border:1px solid rgba(154,114,54,.36);border-radius:10px;
+  box-shadow:0 2px 6px rgba(34,24,10,.06);
+}
+body.campaign:not(.full-ui) #p-lore .lore h3{
+  font:700 15px/1.2 "Source Serif 4",Georgia,serif;color:#7a5116;
+  margin:12px 0 6px;padding-bottom:4px;border-bottom:1px solid rgba(154,114,54,.26);
+}
 
 /* ---------- Campaign HUD: 4 quiet parchment anchors (~85% live world) ---------- */
 .camp-hud{position:fixed;inset:0;z-index:28;pointer-events:none;color:#2c241b}
@@ -2508,10 +2639,16 @@ body.day-scene-focus .nb-hello{opacity:.85}
         <div id="tsSlotsList"></div>
         <div class="ts-slots-ft"><button type="button" data-ts="loadfile">Загрузить из файла…</button></div>
       </div>
-      <button type="button" class="ts-btn ts-quiet" data-ts="roof">
-        <span>Первая крыша</span>
-        <small>Короткая сцена на три минуты</small>
-      </button>
+      <div class="ts-pair">
+        <button type="button" class="ts-btn ts-quiet" data-ts="roof">
+          <span>Первая крыша</span>
+          <small>Постой до холодов · 3 мин</small>
+        </button>
+        <button type="button" class="ts-btn ts-quiet" data-ts="roha">
+          <span>Утро Рохи и Миро</span>
+          <small>Живой день: лес и поле</small>
+        </button>
+      </div>
       <button type="button" class="ts-btn ts-quiet" data-ts="observe">
         <span>Наблюдать за островом</span>
         <small>Режим летописца, линзы карты и опыты «Атласа Эпох»</small>

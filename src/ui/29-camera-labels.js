@@ -170,6 +170,7 @@ document.addEventListener('click', ev => {
 function drawPersonLabels2D(c, W0, { W, H, k, ox, oy, dpr, people, placed, hitPlaced }) {
   if (!W0 || !people || !people.length) return;
   const selA = sel && W0._a.get(sel);
+  const dsPinned = typeof DAY_SCENE !== 'undefined' && DAY_SCENE.pinnedPersonIds ? DAY_SCENE.pinnedPersonIds() : null;
   const showAll = view.z >= 2.2;
   if (!showAll && !(selA && follow)) return;
 
@@ -177,8 +178,8 @@ function drawPersonLabels2D(c, W0, { W, H, k, ox, oy, dpr, people, placed, hitPl
   c.textAlign = 'center';
   c.lineJoin = 'round';
 
-  // 1. Always render followed / selected person's name first (highest priority, never hidden)
-  if (selA) {
+  // 1. Always render followed / selected person's name first (highest priority, never hidden unless #dayScenePins already draws their pill)
+  if (selA && !(dsPinned && dsPinned.has(selA.id))) {
     const d = D.get(selA.id) || selA;
     const sx = d.x * k + ox, sy = d.y * k + oy - 12 * dpr;
     if (sx > 20 * dpr && sx < W - 20 * dpr && sy > 18 * dpr && sy < H - 18 * dpr) {
@@ -202,7 +203,7 @@ function drawPersonLabels2D(c, W0, { W, H, k, ox, oy, dpr, people, placed, hitPl
     const cx = W / 2, cy = H / 2;
     const cands = [];
     for (const a of people) {
-      if (a.id === sel) continue;
+      if (a.id === sel || (dsPinned && dsPinned.has(a.id))) continue;
       const d = D.get(a.id); if (!d) continue;
       const sx = d.x * k + ox, sy = d.y * k + oy - 9 * dpr;
       if (sx < 24 * dpr || sx > W - 24 * dpr || sy < 20 * dpr || sy > H - 20 * dpr) continue;
@@ -232,6 +233,7 @@ function appendPersonLabels3D(W0, w, h, placed3D, out, hit3D) {
   const dist = V3.cam.position.distanceTo(V3.ctl.target);
   const v = new THREE.Vector3();
   const selA = sel && W0._a.get(sel);
+  const dsPinned = typeof DAY_SCENE !== 'undefined' && DAY_SCENE.pinnedPersonIds ? DAY_SCENE.pinnedPersonIds() : null;
 
   const posOf = id => {
     const act = V3.actors && V3.actors.get(id);
@@ -240,8 +242,8 @@ function appendPersonLabels3D(W0, w, h, placed3D, out, hit3D) {
     return d ? { x: d.x, y: d.y, hidden: false } : null;
   };
 
-  // 1. Followed / selected person label ALWAYS visible (priority over everything)
-  if (selA) {
+  // 1. Followed / selected person label ALWAYS visible (unless #dayScenePins already displays their pill)
+  if (selA && !(dsPinned && dsPinned.has(selA.id))) {
     const d = posOf(selA.id) || selA;
     const y = Math.max(-0.5, gh(d.x, d.y)) + 6.6;
     v.set(d.x, y, d.y).project(V3.cam);
@@ -260,7 +262,7 @@ function appendPersonLabels3D(W0, w, h, placed3D, out, hit3D) {
   const tg = V3.ctl.target;
   const cands = [];
   for (const a of W0.agents) {
-    if (a.id === sel) continue;
+    if (a.id === sel || (dsPinned && dsPinned.has(a.id))) continue;
     const d = posOf(a.id); if (!d || d.hidden) continue;
     const dist2 = (d.x - tg.x) * (d.x - tg.x) + (d.y - tg.z) * (d.y - tg.z);
     if (dist2 > 110 * 110) continue;
