@@ -1,7 +1,9 @@
 function step(S, plans) {
   const draft = S.dayWork?.day === S.tick ? S.dayWork : null;
   delete S.dayWork;
-  if (draft && !plans) plans = new Map();
+  const ret = S.hero?.helpBack?.ret;
+  const returnToday = ret && !ret.done && ret.day === S.tick + 1;
+  if ((draft || returnToday) && !plans) plans = new Map();
   S.tick++;
   S.minute = 0;
   advanceWeather(S);
@@ -30,12 +32,13 @@ function step(S, plans) {
   const traders = S._movingTraders || (S._movingTraders = []);
   traders.length = 0;
   const fishing = move(S, plans, light, season, traders);
+  const helpBack = returnToday ? planHelpBack(S, plans, ret) : null;
   const work = draft && dayWorkPlan(S, plans, draft);
   deliver(S);
   caravans(S, traders);
   wars(S);
   if (S.tick % 6 === 0) patrol(S);
-  produce(S, fishing, light, season, work);
+  produce(S, fishing, light, season, work, helpBack);
   lifecycle(S, season);
   births(S);
   if (S.tick % 30 === 0) { trailsMonth(S); monthly(S); }
@@ -287,13 +290,12 @@ function interact(S, a, b) {
   }
 }
 
-function produce(S, fishing, light, season, work) {
+function produce(S, fishing, light, season, work, helpBack) {
   const P = S.params, claims = new Map(), agentsById = S._agentsById;
   const cropDrought = S.tick < S.drought ? 0.4 : 1;
   const cropScarcity = 1.2 - 0.5 * P.scarcity;
   const add = (n, c) => { if (!claims.has(n.id)) claims.set(n.id, { n, list: [] }); claims.get(n.id).list.push(c); };
   let childrenByVillage;
-  const helpBack = S.hero?.helpBack?.ret?.day === S.tick ? S.hero.helpBack.ret : null; // С1.2: a neighbour gives back part of his day
   for (const g of S.groups) {
     const k = g.members.length, syn = (1 + P.synergy * 4 * (1 - Math.exp(-(k - 1) / 6))) / (1 + g.entropy);
     const n = nodeOf(S, g.target);
@@ -332,7 +334,7 @@ function produce(S, fishing, light, season, work) {
       const split = work?.a === m ? work : null;
       const fieldEffort = split?.helpMinutes ? jobSkill(m, 'build') * m.energy * tm * b.f * split.fieldFraction : 0;
       let e = jobSkill(m, job) * m.energy * tm * b.f * (split ? split.woodFraction : 1);
-      if (helpBack !== null && id === helpBack.who) e *= 1 - helpBackWork(S, g, m, b, tm, syn, ironBonus);
+      if (helpBack !== null && id === helpBack.who) e *= 1 - helpBackWork(S, g, m, b, tm, syn, ironBonus, helpBack);
       let worked = false;
       if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.12 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
       else if (job === 'farm') {

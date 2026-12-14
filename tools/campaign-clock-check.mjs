@@ -214,3 +214,36 @@ const currentForecast = SIM.prepareDay(workday);
 assert.equal(SIM.serialize(SIM.commitPreparedDay(workday, currentForecast.end)), SIM.serialize(direct));
 console.log('Работа в течение дня, лес и поле на следующее утро',
   [stayed, helped, turned].map(w => [w.hero.logs.toFixed(3), field(w).toFixed(3)]));
+
+// Leaving partway retains earned help. Miro spends his own following morning in the woods.
+const partDay = SIM.restore(untouched);
+assert.ok(SIM.orderDayWork(partDay, help).ok);
+const leftField = SIM.orderDayWork(partDay, { day: 220, minute: preview.arrive + 49, kind: 'resumeWood' });
+assert.equal(leftField.minutes, 49);
+SIM.step(partDay);
+assert.equal(partDay.hero.fieldHelp.minutes, 49);
+assert.ok(field(partDay) > field(stayed) && field(partDay) < field(helped));
+assert.equal(SIM.helpBackView(partDay).state, 'pledged');
+assert.match(SIM.helpBackView(partDay).why, /сегодня/);
+const opened = SIM.prepareDay(partDay), worker = opened.plans.get(66);
+const [toWood, cutting, toField] = worker.workSegments;
+assert.equal(cutting.kind, 'wood');
+assert.equal(cutting.end - cutting.start, 49);
+assert.equal(toWood.end, cutting.start);
+assert.equal(toField.start, cutting.end);
+assert.equal(SIM.routineDoing(worker, (toWood.start + toWood.end) / 2), 'walk');
+const onShift = {};
+SIM.routinePosition(worker, cutting.start + 1, onShift);
+assert.deepEqual(onShift, cutting.place);
+assert.ok(Math.hypot(onShift.x - worker.destination.x, onShift.y - worker.destination.y) > 50);
+const returned = {};
+SIM.routinePosition(worker, toField.end, returned);
+assert.deepEqual(returned, worker.destination);
+const stepTomorrow = copy(partDay), stepBaseline = copy(stayed);
+SIM.step(stepTomorrow); SIM.step(stepBaseline);
+assert.equal(SIM.serialize(stepTomorrow), SIM.serialize(opened.end));
+assert.equal(SIM.helpBackView(stepTomorrow).state, 'paid');
+const normalField = field(stepBaseline) - field(stayed);
+assert.ok(field(stepTomorrow) - field(partDay) < normalField);
+assert.ok(stepTomorrow.hero.logs - partDay.hero.logs > stepBaseline.hero.logs - stayed.hero.logs);
+console.log('Ответ Миро на 49 минут: дорога, рубка, возврат на поле и совпадение после сохранения');

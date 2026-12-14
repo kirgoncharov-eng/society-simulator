@@ -282,7 +282,7 @@ function visitPosition(visits, minute, position) {
 // what the person is doing at this minute: the key of LIFE_WORD
 function routineDoing(plan, minute) {
   const work = plan.workSegments?.find(s => s.start <= minute && minute < s.end);
-  if (work) return work.kind === 'build' ? 'work' : 'walk';
+  if (work) return work.kind === 'walk' ? 'walk' : 'work';
   for (const v of plan.visits || []) if (minute > v.go && minute < v.end) return minute < v.at || minute > v.back ? 'walk' : v.kind;
   const k = plan.kind, carried = k === 'carried';
   const at = carried ? 'carried' : k === 'yard' ? 'yard' : k === 'beside' ? 'beside' : k === 'rite' ? plan.rite || 'feast' : k === 'home' ? 'home' : 'work';
