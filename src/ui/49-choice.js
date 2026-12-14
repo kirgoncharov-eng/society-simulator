@@ -190,10 +190,10 @@ function yearTick() {
   if (!heroOn()) { CHOICE.snap = null; return; }
   const a = heroA(), y = Math.floor(S.tick / 360);
   if (!CHOICE.snap || CHOICE.snap.id !== a.id) { CHOICE.snap = heroSnap(a); return; }
-  if (y > CHOICE.snap.y && $('focus').hidden && !focusEv) { const s0 = CHOICE.snap; CHOICE.snap = heroSnap(a); if (CHOICE.ff) { CHOICE.ff = false; speedTo('years'); } yearCard(a, s0); }
+  if (y > CHOICE.snap.y && $('focus').hidden && !focusEv) { const s0 = CHOICE.snap; CHOICE.snap = heroSnap(a); if (CHOICE.ff) { CHOICE.ff = false; speedTo('days'); } yearCard(a, s0); }
 }
 // a card of any kind ends the fast run
-function ffTick() { if (CHOICE.ff && !$('focus').hidden) { CHOICE.ff = false; speedTo('years'); } }
+function ffTick() { if (CHOICE.ff && !$('focus').hidden) { CHOICE.ff = false; speedTo('days'); } }
 window.__labChoice = CHOICE;
 // КМ8 (замечание GPT-6.3 Astra): a conversation is not covered by panels. While a card is open in the campaign, the side
 // panel and the goal bar step aside: what is left is the people, the place, the price and the pause.

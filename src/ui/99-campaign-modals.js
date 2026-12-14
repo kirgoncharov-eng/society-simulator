@@ -487,7 +487,7 @@ const CAMP_MODALS = (() => {
         ${H.waitHeir && HERO_UI.heirLost === H.since ? '<p class="cm-warn-line">Наследник не дожил до взрослых лет.</p>' : ''}
         ${heirs.length ? `<div class="cm-sec"><span class="cm-kicker">Кто продолжит род</span><div class="cm-heirs-grid">${heirs.slice(0, 4).map(heirCard).join('')}</div></div>` : ''}
         ${smallHtml}
-        ${!heirs.length && !small.length ? `<div class="cm-sec"><p class="cm-quiet">Род прервался. Мир продолжает жить без вас.</p><div class="cm-ev-acts"><button type="button" class="cm-btn-primary" data-hero-end>Смотреть дальше</button></div></div>` : ''}
+        ${!heirs.length && !small.length ? `<div class="cm-sec"><p class="cm-quiet">Род прервался. Мир продолжает жить без вас.</p><div class="cm-ev-acts"><button type="button" class="cm-btn-primary" data-camp="title">На титульный экран</button><button type="button" class="cm-btn-sec" data-hero-end>Наблюдать за островом</button></div></div>` : ''}
       </div>`;
       box.hidden = false;
     };

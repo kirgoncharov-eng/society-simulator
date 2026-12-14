@@ -131,8 +131,9 @@ function villageHistoryHtml(gid) {
   if (!h) return '<p class="empty">Этой деревни больше нет.</p>';
   const gObj = S._g && S._g.get(gid);
   const tLine = typeof townPlanLine === 'function' ? townPlanLine(gObj) : '';
+  const rtype = (h.rtype || '').trim().toLowerCase();
   return `<h3>Как «${esc(h.name)}» стала такой</h3>
-    <p class="role">Основана в г.${vhYear(h.founded)}${h.founder ? `, основатель ${esc(h.founder)}` : ''}. Сейчас: ${esc((h.rtype || '').toLowerCase())}. <button type="button" class="evlink" data-orbit="${gid}">Облёт деревни</button></p>
+    <p class="role">Основана в г.${vhYear(h.founded)}${h.founder ? `, основатель ${esc(h.founder)}` : ''}.${rtype ? ` Сейчас: ${esc(rtype)}.` : ''} <button type="button" class="evlink" data-orbit="${gid}">Облёт деревни</button></p>
     ${tLine ? `<p class="vh-path"><b>Устройство деревни:</b> ${tLine}</p>` : ''}${vhShelters(gObj)}
     ${vhPath(h)}${vhCulture(gid)}${typeof vhHoly === 'function' ? vhHoly(gid) : ''}${typeof vhForts === 'function' ? vhForts(gid) : ''}${typeof vhPlantings === 'function' ? vhPlantings(gid) : ''}${typeof vhLivestock === 'function' ? vhLivestock(gid) : ''}${typeof vhInnAndCrafts === 'function' ? vhInnAndCrafts(gid) : ''}${typeof vhWays === 'function' ? vhWays(gid) : ''}${vhMyths(h)}${vhMemory(h)}${vhLand(h)}${vhPower(h)}
     <details class="vh-more"><summary>По десятилетиям</summary>${vhTable(h)}</details>

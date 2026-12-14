@@ -374,8 +374,14 @@ async function heroBecome(id, inherit) {
   if (!inherit) await mainRunner.queueIntent({ id: `d${S.tick}-${id}`, day: S.tick, revision: 1, kind: 'decide', args: { on: true } });
   chronicle = null; seenEv = S.evId || 0;
   HERO_UI.form = null; HERO_UI.msg = ''; HERO_UI.introSeen = null;
+  if (!inherit && typeof speedTo === 'function' && viewMode === 'years') speedTo('days');
   startPersonFollow(id);
-  openHeroPane();
+  if (document.body.classList.contains('full-ui')) openHeroPane();
+  else {
+    document.querySelectorAll('.ptabs [data-p]').forEach(x => { const on = x.dataset.p === 'hero'; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); const pane = $('p-' + x.dataset.p); if (pane) pane.hidden = !on; });
+    document.body.classList.add('drawer-closed');
+    heroRender(true);
+  }
   heroIntro();
   ui(true);
 }
