@@ -321,6 +321,12 @@ const CAMP_HUD = (() => {
       btn.appendChild(wrap);
       btn.appendChild(body);
     });
+    if (document.body.classList.contains('camp-setup') && !heroOn() && box.querySelector('.hero-pick[data-hero-be]')) {
+      const backBtn = box.querySelector('#go');
+      if (backBtn && backBtn.textContent.trim() !== 'Назад на титульный экран') {
+        backBtn.textContent = 'Назад на титульный экран';
+      }
+    }
 
     // 4b. Hero intro / death / choice cards: add hero portrait badge if hero is active
     if (heroOn() && !box.querySelector('.camp-focus-port') && !box.querySelector('.hero-pick[data-hero-be]')) {
@@ -522,7 +528,6 @@ const CAMP_HUD = (() => {
           <hr>
           <button type="button" data-camp="island">Показать весь остров</button>
           <button type="button" data-camp="clean">Чистый вид (H)</button>
-          <button type="button" data-camp="fullui">Все панели наблюдателя</button>
           <hr>
           <button type="button" data-camp="title">На титульный экран</button>
         </div>`;
@@ -806,6 +811,13 @@ const CAMP_HUD = (() => {
           const mode = act.slice(6);
           if (typeof CHOICE !== 'undefined') CHOICE.ff = false;
           if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
+          if (mode === 'scene' && S && (S.minute || 0) < 360) {
+            const rise = typeof SIM !== 'undefined' && typeof SIM.daylightHours === 'function'
+              ? Math.round(SIM.daylightHours(S.tick).sunrise * 60)
+              : 360;
+            S.minute = Math.min(9 * 60, Math.max(420, rise + 90));
+            if (typeof refreshDailyPlan === 'function') refreshDailyPlan();
+          }
           if (typeof speedTo === 'function') speedTo(mode);
           updateCampaignHud(true);
           return;
@@ -861,6 +873,7 @@ const CAMP_HUD = (() => {
         if (act === 'fullui') { document.body.classList.toggle('full-ui'); if (typeof heroRender === 'function') heroRender(true); updateCampaignHud(true); return; }
         if (act === 'title') {
           playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
+          if ($('focus')) $('focus').hidden = true;
           openTitleScreen();
           return;
         }
@@ -879,8 +892,13 @@ const CAMP_HUD = (() => {
       if (!go) return;
       if (titleActive) closeTitleScreen(false);
       else if (document.body.classList.contains('camp-setup') && !heroOn()) {
-        // User clicked «Назад, просто смотреть» in hero chooser: return to title screen if came from there
-        document.body.classList.remove('camp-setup');
+        // User opened Hero Chooser from Title Screen and clicked Back: return to Title Screen, never old dark observer UI
+        ev.preventDefault();
+        ev.stopPropagation();
+        const box = $('focus');
+        if (box) box.hidden = true;
+        playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
+        openTitleScreen();
       }
     }, true);
 

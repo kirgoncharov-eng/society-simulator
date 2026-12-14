@@ -65,7 +65,15 @@ async function startFirstRoof() {
   if (!decide || roofRun !== run) {
     run.busy = false; roofFallback(run, 'Не получилось передать управление Рохой. Обычный старт доступен.'); return;
   }
-  startPersonFollow(hero); openHeroPane(); ui(true);
+  startPersonFollow(hero);
+  if (document.body.classList.contains('full-ui')) openHeroPane();
+  else {
+    document.querySelectorAll('.ptabs [data-p]').forEach(x => { const on = x.dataset.p === 'hero'; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); const pane = $('p-' + x.dataset.p); if (pane) pane.hidden = !on; });
+    document.body.classList.add('drawer-closed');
+    heroRender(true);
+  }
+  if (typeof speedTo === 'function' && viewMode === 'years') speedTo('days');
+  ui(true);
   run.phase = 'choose'; run.busy = false;
   roofCard('До холодов нужна крыша',
     `<p>Вы Роха из «${esc(g.name)}». Пока вы живёте в шалаше. В запасе: <b>${esc(measW(a.wealth))} зерна</b>.</p>
@@ -94,10 +102,25 @@ document.addEventListener('click', async ev => {
   if (action === 'start') { await startFirstRoof(); return; }
   if (!run || run.busy) return;
   if (action === 'back') {
-    roofRun = null; world(FIRST_ROOF.seed, {}, {}); intro(); return;
+    roofRun = null; world(FIRST_ROOF.seed, {}, {});
+    if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.openTitleScreen) { $('focus').hidden = true; CAMP_HUD.openTitleScreen(); }
+    else intro();
+    return;
   }
   if (action === 'continue' && run.phase === 'done') {
-    roofRun = null; $('focus').hidden = true; openHeroPane(); ui(true); return;
+    roofRun = null; $('focus').hidden = true;
+    if (document.body.classList.contains('full-ui')) openHeroPane();
+    else {
+      document.body.classList.add('drawer-closed');
+      if (S && (S.minute || 0) < 360) {
+        const rise = typeof SIM !== 'undefined' && typeof SIM.daylightHours === 'function'
+          ? Math.round(SIM.daylightHours(S.tick).sunrise * 60) : 360;
+        S.minute = Math.min(9 * 60, Math.max(420, rise + 90));
+      }
+      if (typeof speedTo === 'function') speedTo('scene');
+      if (typeof refreshDailyPlan === 'function') refreshDailyPlan();
+    }
+    ui(true); return;
   }
   if (!((run.phase === 'choose' && (action === 'offer' || action === 'stay')) ||
         (run.phase === 'waiting' && action === 'answer'))) return;
