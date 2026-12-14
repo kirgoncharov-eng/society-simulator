@@ -1,0 +1,122 @@
+// СХ.2 «Своё дело с первой минуты» («Сезон как ход»): приёмка обычного старта в настоящей странице.
+// Нужен браузер, поэтому не в npm test. Сначала npm run build.
+// Запуск: node tools/first-minute-check.mjs [--report] [--runs=5000:1,12919:0,20838:2] [--shots=папка]
+//   --report  только замер, без порогов (исходная цифра на нынешнем main);
+//   --runs    сид острова и номер старта в «Кем вы будете?» (0 — молодой, 1 — с семьёй, 2 — глава);
+//   --shots   куда сложить скриншоты: первый выбор и первое видимое последствие.
+// Игрок честный и простой: жмёт «Начать жить», время идёт само, в темпе по умолчанию (день — секунда). На вопросе о деле
+// на сезон он выбирает «Ставить свою избу», если она есть в списке (его цель — первая крыша), на остальных — то, что игра
+// предлагает по умолчанию. Чтобы десять минут прошли быстрее, день в странице короче, а время считается в днях игры:
+// при темпе по умолчанию день — секунда, значит минута — 60 дней, десять минут — 600 дней.
+// Пороги (решение автора и Codex, 2026-12-14):
+//   — первый осмысленный выбор (приказ или выбор, который меняет, чем занят герой; не «Начать жить» и не «Пуск»)
+//     можно сделать не позже чем через минуту после «Начать жить»;
+//   — за первые 10 минут не больше 4 остановок;
+//   — за первые 10 минут видно последствие своего приказа: брёвна на свою избу, рубка в выбранном лесу или своя изба.
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { mkdirSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const arg = k => (process.argv.find(x => x.startsWith(`--${k}=`)) || '').slice(k.length + 3);
+const report = process.argv.includes('--report');
+const runs = (arg('runs') || '5000:1,12919:0,20838:2').split(',').map(r => r.split(':').map(Number));
+const shots = arg('shots');
+if (shots) mkdirSync(shots, { recursive: true });
+const PAGE = 'file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url));
+const MINUTE = 60, TEN = 600, MAX_STOPS = 4, DAY_MS = 30;
+
+async function play(browser, seed, start) {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true });
+  await ctx.addInitScript('window.Worker = undefined');
+  const p = await ctx.newPage(), errors = [];
+  p.on('pageerror', e => errors.push(String(e)));
+  await p.goto(`${PAGE}?seed=${seed}`);
+  await p.waitForTimeout(2500);
+  await p.evaluate(() => window.__labTempo.title());
+  await p.waitForTimeout(800);
+  await p.getByText('Новая сага', { exact: true }).click();
+  await p.waitForTimeout(800);
+  const pick = p.locator('button.hero-pick').nth(start);
+  const who = (await pick.innerText()).split('\n').slice(0, 2).join(' · ');
+  await pick.click();
+  await p.waitForTimeout(1500);
+  await p.getByText('Начать жить').click();
+  await p.evaluate(ms => window.__labTempo.dayMs(ms), DAY_MS);
+  const L = () => p.evaluate(() => ({ ...window.__labTempo.state(), ask: window.__labTempo.ask(), hero: window.__labTempo.hero(),
+    card: document.getElementById('focus').hidden ? '' : document.getElementById('focus').innerText.replace(/\s+/g, ' ').slice(0, 90) }));
+  const r = { seed, who, stops: [], offer: null, choice: null, effect: null, settled: null, errors };
+  let v = await L(), last = v.tick, idle = 0, logs0 = null;
+  const d0 = v.tick, t0 = Date.now(), day = () => v.tick - d0;
+  while (day() < TEN) {
+    assert.ok(Date.now() - t0 < 15 * 60000, `сид ${seed}: десять минут игры не прошли за 15 минут (день ${day()})`);
+    v = await L();
+    if (r.settled == null && v.hero?.settled) r.settled = day();
+    if (r.choice && !r.effect) {
+      const h = v.hero, mine = h && (h.logs > logs0 + 0.01 || h.wood > 0 || h.house);
+      if (mine) {
+        r.effect = { day: day(), what: h.house ? 'своя изба' : h.wood > 0 ? `рубка в выбранном лесу: ${h.wood.toFixed(2)} воза` : `брёвна на свою избу: ${h.logs.toFixed(2)} воза` };
+      }
+    }
+    // the picture of the consequence: the first moment after it with no card over the map (what the map shows is for
+    // a person to judge — this check knows the engine's side of it)
+    if (r.effect && !r.effectShot && !v.card) {
+      r.effectShot = true;
+      if (shots) await p.screenshot({ path: `${shots}/${seed}-effect.png` });
+    }
+    if (!v.playing && v.ask) {
+      const x = v.ask, pickOpt = x.k === 'season' && x.opts.includes('roof') ? 'roof' : x.def;
+      r.stops.push({ day: day(), k: x.k, title: x.title });
+      if (x.k === 'season' && !r.offer) {
+        r.offer = { day: day(), opts: x.opts };
+        if (shots) await p.screenshot({ path: `${shots}/${seed}-first-choice.png` });
+      }
+      await p.evaluate(([id, k]) => document.querySelector(`#focus [data-ask-opt="${id}:${k}"]`)?.click(), [x.id, pickOpt]);
+      await p.waitForTimeout(400);
+      await p.evaluate(() => window.__labTempo.play());
+      if (x.k === 'season' && !r.choice) { r.choice = { day: day(), opt: pickOpt }; logs0 = v.hero?.logs || 0; }
+      idle = 0; last = v.tick;
+      continue;
+    }
+    if (!v.playing && v.tick === last && ++idle > 8) {
+      r.stops.push({ day: day(), k: 'карточка', title: v.card || '(пауза без карточки)' });
+      await p.evaluate(() => { document.getElementById('focus').hidden = true; window.__labTempo.play(); });
+      idle = 0;
+    } else if (v.playing) idle = 0;
+    last = v.tick;
+    await p.waitForTimeout(250);
+  }
+  await ctx.close();
+  return r;
+}
+
+const browser = await chromium.launch();
+const results = [];
+try {
+  for (const [seed, start] of runs) results.push(await play(browser, seed, start ?? 1));
+} finally {
+  await browser.close();
+}
+
+const sec = d => d == null ? '—' : `${d} с`;
+let bad = 0;
+for (const r of results) {
+  const stops10 = r.stops.length;
+  const fails = [];
+  if (r.offer == null || r.offer.day > MINUTE) fails.push(`первый выбор ${r.offer ? `на ${r.offer.day}-й секунде` : 'не пришёл за 10 минут'}`);
+  if (stops10 > MAX_STOPS) fails.push(`остановок ${stops10}`);
+  if (!r.effect) fails.push('нет видимого последствия своего приказа');
+  if (r.errors.length) fails.push(`ошибки страницы: ${r.errors[0]}`);
+  bad += fails.length ? 1 : 0;
+  console.log(`\nсид ${r.seed} · ${r.who}`);
+  console.log(`  община встала на берег: ${sec(r.settled)}`);
+  console.log(`  первый осмысленный выбор предложен: ${sec(r.offer?.day)}${r.offer ? ` (${r.offer.opts.join(', ')})` : ''}; сделан: ${r.choice ? `${sec(r.choice.day)}, «${r.choice.opt}»` : '—'}`);
+  console.log(`  первое последствие: ${r.effect ? `${sec(r.effect.day)} — ${r.effect.what}` : '—'}`);
+  console.log(`  остановок за 10 минут: ${stops10}`);
+  for (const s of r.stops) console.log(`    ${s.day} с · ${s.k}: ${s.title}`);
+  console.log(`  итог: ${fails.length ? 'не принято — ' + fails.join('; ') : 'принято'}`);
+}
+console.log(`\nfirst-minute: принято ${results.length - bad} из ${results.length}${report ? ' (замер, без порогов)' : ''}`);
+if (!report) assert.equal(bad, 0, 'приёмка СХ.2 не пройдена');

@@ -35663,7 +35663,15 @@ window.__labTempo = {
   dayMs: ms => { MODE_DAY_MS.days = ms; },
   play: () => { if (CHOICE.open == null && $('focus').hidden) { playing = true; syncPlay(); } },
   // the live day stays reachable: a click on the forest near the hero opens «Лесосека»
-  forest: () => { const a = heroA(); return a && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.pickForest(Math.min(990, a.x + 25), Math.min(990, a.y + 25)); }
+  forest: () => { const a = heroA(); return a && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.pickForest(Math.min(990, a.x + 25), Math.min(990, a.y + 25)); },
+  // СХ.2 (tools/first-minute-check.mjs): the open question, and what the hero has to show for his work
+  title: () => { if (typeof CAMP_HUD !== 'undefined') CAMP_HUD.openTitleScreen(); }, // a seed in the link skips the title screen
+  ask: () => { const x = CHOICE.open != null && choiceAsks().find(q => q.id === CHOICE.open); return x ? { id: x.id, k: x.k, def: x.def, opts: x.opts.map(o => o[0]), title: x.title } : null; },
+  hero: () => {
+    const a = heroA(), g = a && a.group != null && S._g.get(a.group), w = a && typeof seasonParts === 'function' ? seasonParts(a) : null;
+    return a ? { settled: !!(g && g.home), logs: S.hero.logs || 0, wood: S.hero.woodWork?.logs || 0, house: !!(a.house && !a.lodger),
+      task: S.hero.task?.k || null, work: w?.label || null } : null;
+  }
 };
 // КМ8 (замечание GPT-6.3 Astra): a conversation is not covered by panels. While a card is open in the campaign, the side
 // panel and the goal bar step aside: what is left is the people, the place, the price and the pause.
