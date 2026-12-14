@@ -290,7 +290,7 @@ function drawAgentPosition(a, plan, p) {
   const travelling = plan.kind === 'caravan' || plan.kind === 'war' || plan.kind === 'relocation' || plan.kind === 'escape';
   const fishTrip = plan.kind === 'riverFish' || plan.kind === 'seaFish';
   // Camera-independent smooth routing (zero zoom-triggered teleports!)
-  const customPlan = !!(plan.legs || plan.segments || plan.dayWork || plan.custom);
+  const customPlan = !!(plan.workSegments || plan.legs || plan.segments || plan.dayWork || plan.custom);
   if (dayWatch) {
     if (plan.route || plan.sea || hasVisits || customPlan) SIM.routinePosition(plan, S.minute, p);
     else {

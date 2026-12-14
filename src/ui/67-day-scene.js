@@ -24,6 +24,8 @@ const DAY_SCENE = (() => {
     lastBarKey: '',
     lastPopKey: '',
     candidates: [],   // [{ a, opt, isSiteWorker }]
+    optCache: new Map(),
+    lastOrderRes: null, // cached { day, kind, who, arrive, until, back, lost, minutes } while forecast recalculates
     // 3D visuals (created lazily; 0 draw calls when hidden, <= 2 draw calls when previewing/walking)
     pathMesh: null,
     pathMat: null,
@@ -49,6 +51,7 @@ const DAY_SCENE = (() => {
     const w = world || S;
     if (!w || !w.dayWork) return [];
     const dw = w.dayWork;
+    if (dw.day != null && dw.day !== w.tick) return [];
     const raw = Array.isArray(dw) ? dw : Array.isArray(dw.orders) ? dw.orders : (dw && typeof dw === 'object' && dw.kind ? [dw] : []);
     return raw.filter(o => o && (o.day == null || o.day === w.tick));
   }
@@ -58,16 +61,95 @@ const DAY_SCENE = (() => {
     return list.length ? list[list.length - 1] : null;
   }
 
+  function orderSig(world) {
+    const list = readDayWorkOrders(world);
+    return list.map(o => `${o.kind}:${o.who ?? ''}:${o.minute ?? ''}`).join(',');
+  }
+
+  function clearOptCache() {
+    st.optCache.clear();
+  }
+
+  function activeTiming() {
+    if (!S || !heroOn()) return null;
+    const h = heroA();
+    const list = readDayWorkOrders(S);
+    if (!h || !list.length) return null;
+    const ord = list[list.length - 1];
+    const helpOrd = list.find(o => o.kind === 'helpField') || null;
+    const plan = typeof dailyRoutes !== 'undefined' && dailyRoutes.get(h.id);
+    const segs = plan && Array.isArray(plan.workSegments) && plan.workSegments.length ? plan.workSegments : null;
+    const nowMin = Math.floor(S.minute || 0);
+    const cached = st.lastOrderRes && st.lastOrderRes.day === S.tick ? st.lastOrderRes : null;
+
+    let arrive = cached?.arrive, until = cached?.until, back = cached?.back;
+    let routeOut = null, routeBack = null, activeSeg = null;
+    if (segs) {
+      activeSeg = segs.find(s => s.start <= nowMin && nowMin < s.end) || null;
+      const walkTo = segs[0] && segs[0].kind === 'walk' ? segs[0] : null;
+      const buildSeg = segs.find(s => s.kind === 'build') || null;
+      const walkBack = segs.length > 1 && segs[segs.length - 1].kind === 'walk' ? segs[segs.length - 1] : null;
+      if (ord.kind === 'resumeWood') {
+        if (walkBack) { arrive = walkBack.arrive; back = walkBack.arrive; routeBack = walkBack.route || null; }
+      } else {
+        if (walkTo) { arrive = walkTo.arrive; routeOut = walkTo.route || null; }
+        if (buildSeg) until = buildSeg.end;
+        if (walkBack) { back = walkBack.arrive; routeBack = walkBack.route || null; }
+      }
+    }
+    return {
+      ord,
+      kind: ord.kind,
+      who: helpOrd ? helpOrd.who : ord.who,
+      arrive: Number.isFinite(arrive) ? arrive : (Number.isFinite(ord.arrive) ? ord.arrive : null),
+      until: Number.isFinite(until) ? until : (Number.isFinite(ord.until) ? ord.until : null),
+      back: Number.isFinite(back) ? back : (Number.isFinite(ord.back) ? ord.back : null),
+      activeSeg,
+      routeOut,
+      routeBack,
+      segs
+    };
+  }
+
+  function heroActivityLabel() {
+    if (!S || !heroOn() || !dayWatch) return '';
+    const tm = activeTiming();
+    if (!tm) return '';
+    const nowMin = Math.floor(S.minute || 0);
+    if (tm.activeSeg) {
+      if (tm.activeSeg.kind === 'build') return 'Помогает на поле';
+      if (tm.kind === 'resumeWood' || (tm.segs && tm.activeSeg === tm.segs[tm.segs.length - 1] && tm.segs.length > 1)) {
+        return 'Возвращается в лес';
+      }
+      return 'Идёт на поле';
+    }
+    if (tm.kind === 'helpField') {
+      if (tm.arrive != null && nowMin < tm.arrive) return 'Идёт на поле';
+      if (tm.until != null && nowMin < tm.until) return 'Помогает на поле';
+      if (tm.back != null && nowMin < tm.back) return 'Возвращается в лес';
+    } else if (tm.kind === 'resumeWood' && tm.back != null && nowMin < tm.back) {
+      return 'Возвращается в лес';
+    }
+    return '';
+  }
+
   function queryOption(kind, who, minute) {
     if (!S || !heroOn() || !hasContract()) return null;
-    const req = { day: S.tick, minute: Math.floor(minute != null ? minute : (S.minute || 0)), kind };
+    const min = Math.floor(minute != null ? minute : (S.minute || 0));
+    const key = `${S.seed}:${S.tick}:${min}:${orderSig(S)}:${kind}:${who ?? ''}`;
+    if (st.optCache.has(key)) return st.optCache.get(key);
+    const req = { day: S.tick, minute: min, kind };
     if (who != null) req.who = who;
+    let out = null;
     try {
       const res = SIM.dayWorkOption(S, req);
-      return res ? { ...res, req } : null;
+      out = res ? { ...res, req } : null;
     } catch (e) {
-      return { ok: false, why: 'Сейчас это дело недоступно.', req };
+      out = { ok: false, why: 'Сейчас это дело недоступно.', req };
     }
+    if (st.optCache.size > 32) st.optCache.clear();
+    st.optCache.set(key, out);
+    return out;
   }
 
   function fmtMin(m) {
@@ -128,34 +210,30 @@ const DAY_SCENE = (() => {
     return s ? s[0].toUpperCase() + s.slice(1) : '';
   }
 
-  /* ----- 2. Scan eligible neighbors on the map ----- */
+  /* ----- 2. Scan eligible neighbors on the map (only real field site workers to avoid copying the world unnecessarily) ----- */
   function scanCandidates(force) {
     const now = performance.now();
-    if (!force && now - st.lastScanMs < 240) return st.candidates;
+    if (!force && now - st.lastScanMs < 400) return st.candidates;
     st.lastScanMs = now;
     if (!S || !heroOn() || !dayWatch) { st.candidates = []; return st.candidates; }
     const h = heroA();
     const g = h && h.group != null && S._g.get(h.group);
-    if (!h || !g) { st.candidates = []; return st.candidates; }
+    if (!h || !g || !g.site || g.site.kind !== 'field' || g.site.owner) { st.candidates = []; return st.candidates; }
 
     const out = [];
     const contract = hasContract();
     for (const id of g.members || []) {
       if (id === h.id) continue;
       const a = S._a.get(id);
-      if (!a) continue;
-      const siteW = isSiteNeighbor(a, g);
+      if (!a || !isSiteNeighbor(a, g)) continue;
       if (contract) {
         const opt = queryOption('helpField', a.id);
-        if (opt && (opt.ok || siteW || a.id === st.inspectId || a.id === st.hoverId)) {
-          out.push({ a, opt, isSiteWorker: siteW });
-        }
-      } else if (siteW) {
-        // Without PR #200 merged yet, still expose the site worker for honest inspection on the map
+        out.push({ a, opt, isSiteWorker: true });
+      } else {
         out.push({ a, opt: null, isSiteWorker: true });
       }
     }
-    out.sort((x, y) => (!!y.opt?.ok - !!x.opt?.ok) || (y.isSiteWorker - x.isSiteWorker) || (x.a.id - y.a.id));
+    out.sort((x, y) => (!!y.opt?.ok - !!x.opt?.ok) || (x.a.id - y.a.id));
     st.candidates = out;
     return out;
   }
@@ -169,8 +247,9 @@ const DAY_SCENE = (() => {
     const h = heroA();
     if (!h || a.id === h.id || a.group !== h.group) return null;
     const g = S._g.get(h.group);
-    const opt = hasContract() ? queryOption('helpField', a.id) : null;
-    return { a, opt, isSiteWorker: isSiteNeighbor(a, g) };
+    const siteW = isSiteNeighbor(a, g);
+    const opt = hasContract() && siteW ? queryOption('helpField', a.id) : null;
+    return { a, opt, isSiteWorker: siteW };
   }
 
   /* ----- 3. Steady player-owned clock controls ----- */
@@ -245,6 +324,8 @@ const DAY_SCENE = (() => {
     st.busy = false;
 
     if (res && res.ok) {
+      clearOptCache();
+      st.lastOrderRes = { day: S.tick, kind, who, ...res };
       st.hoverBack = false;
       st.skipUntil = null;
       if (kind === 'helpField') {
@@ -253,7 +334,7 @@ const DAY_SCENE = (() => {
         st.feedback = target ? `Идёте подсобить ${target.name}${untilTxt}` : `Идёте на общее поле${untilTxt}`;
         st.inspectId = null;
       } else if (kind === 'resumeWood') {
-        const arrTxt = Number.isFinite(res.arrive) ? ` (в лесу к ${fmtMin(res.arrive)})` : '';
+        const arrTxt = Number.isFinite(res.back ?? res.arrive) ? ` (в лесу к ${fmtMin(res.back ?? res.arrive)})` : '';
         st.feedback = `Сворачиваете обратно в лес${arrTxt}`;
       }
       st.feedbackAt = performance.now();
@@ -261,11 +342,9 @@ const DAY_SCENE = (() => {
         GUIDE.toast = st.feedback;
         GUIDE.toastAt = S.tick;
       }
-      // Reset forecast and rebuild plans from engine SIM.prepareDay
+      // Reset forecast and rebuild plans from engine SIM.prepareDay; preserve current pause state!
       if (typeof refreshDailyPlan === 'function') refreshDailyPlan();
-      // Start steady live clock if paused so the player immediately sees the hero depart on the engine route
       if (typeof speedTo === 'function' && effectiveMode !== 'scene') speedTo('scene');
-      if (!playing) { playing = true; if (typeof syncPlay === 'function') syncPlay(); }
       if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
     } else {
       st.feedback = (res && res.why) || 'Сейчас так сделать нельзя.';
@@ -329,25 +408,42 @@ const DAY_SCENE = (() => {
       }
     }
 
-    // 3. Active order already running today: softly draw the active trail until hero finishes/returns
-    const ord = activeOrder();
-    if (ord && ord.kind === 'helpField' && ord.who != null) {
-      const until = Number.isFinite(ord.until) ? ord.until : Infinity;
-      if (nowMin <= until) {
-        const to = personPos(ord.who);
+    // 3. Active order already running today: draw the actual engine workSegments route
+    const tm = activeTiming();
+    if (tm && tm.kind === 'helpField' && tm.who != null) {
+      const endLim = tm.back ?? tm.until ?? Infinity;
+      if (nowMin <= endLim) {
+        const goingBack = tm.until != null && nowMin >= tm.until;
+        const to = goingBack ? heroWoodSpot() : personPos(tm.who);
+        const route = goingBack ? tm.routeBack : tm.routeOut;
         if (to && Math.hypot(to.x - from.x, to.y - from.y) > 4) {
           return {
             kind: 'activeHelp',
-            who: S._a.get(ord.who),
+            who: S._a.get(tm.who),
             from,
             to,
-            opt: ord,
+            opt: { ...tm, route },
             woodPos: null,
-            color: 0x6f8b52,
-            cssColor: '#6f8b52',
+            color: goingBack ? 0xb87638 : 0x6f8b52,
+            cssColor: goingBack ? '#b87638' : '#6f8b52',
             nowMin
           };
         }
+      }
+    } else if (tm && tm.kind === 'resumeWood' && tm.back != null && nowMin <= tm.back) {
+      const to = heroWoodSpot();
+      if (to && Math.hypot(to.x - from.x, to.y - from.y) > 4) {
+        return {
+          kind: 'activeHelp',
+          who: null,
+          from,
+          to,
+          opt: { ...tm, route: tm.routeBack },
+          woodPos: null,
+          color: 0xb8523d,
+          cssColor: '#b8523d',
+          nowMin
+        };
       }
     }
     return null;
@@ -555,7 +651,7 @@ const DAY_SCENE = (() => {
     lastPinMs = now;
 
     const cands = scanCandidates(false);
-    const ord = activeOrder();
+    const tm = activeTiming();
     const parts = [];
     const seen = new Set();
 
@@ -565,10 +661,10 @@ const DAY_SCENE = (() => {
       const sp = p && projectWorld(p.x, p.y, 7.5);
       if (!sp) continue;
       seen.add(c.a.id);
-      const isActive = ord && ord.kind === 'helpField' && ord.who === c.a.id;
+      const isActive = tm && tm.kind === 'helpField' && tm.who === c.a.id;
       const isHot = st.hoverId === c.a.id || st.inspectId === c.a.id;
       const sub = isActive
-        ? (Number.isFinite(ord.until) ? `До ${fmtMin(ord.until)}` : 'Помогаете')
+        ? (tm.until != null ? `До ${fmtMin(tm.until)}` : 'Помогаете')
         : (c.opt && c.opt.ok && Number.isFinite(c.opt.until) ? `До ${fmtMin(c.opt.until)}` : 'На поле');
       parts.push(`<button type="button" class="ds-pin${isActive ? ' is-active' : ''}${isHot ? ' is-hot' : ''}" data-ds-pin="${c.a.id}" style="left:${sp.x.toFixed(0)}px;top:${sp.y.toFixed(0)}px">
         <i class="ds-pin-dot"></i><b>${esc(c.a.name)}</b><span>${esc(sub)}</span>
@@ -579,8 +675,8 @@ const DAY_SCENE = (() => {
     if (pv && pv.kind === 'helpField' && (!pv.opt || pv.opt.ok) && pv.woodPos) {
       const sp = projectWorld(pv.woodPos.x, pv.woodPos.y, 4.5);
       if (sp) {
-        const lossTxt = pv.opt && Number.isFinite(pv.opt.woodLoss)
-          ? `−${pv.opt.woodLoss.toFixed(1).replace('.', ',')} воза леса`
+        const lossTxt = pv.opt && Number.isFinite(pv.opt.lost) && pv.opt.lost > 0
+          ? `Без рубки ${fmtDur(pv.opt.lost)}`
           : 'Меньше леса за сегодня';
         parts.push(`<div class="ds-wood-tag" style="left:${sp.x.toFixed(0)}px;top:${sp.y.toFixed(0)}px">${esc(lossTxt)}</div>`);
       }
@@ -625,15 +721,16 @@ const DAY_SCENE = (() => {
       };
     }
     const walkMin = Number.isFinite(opt.arrive) ? Math.max(1, Math.round(opt.arrive - nowMin)) : null;
-    const backMin = Number.isFinite(opt.returnAt) ? opt.returnAt : (Number.isFinite(opt.until) ? opt.until : null);
+    const backMin = Number.isFinite(opt.back) ? opt.back : (Number.isFinite(opt.returnAt) ? opt.returnAt : (Number.isFinite(opt.until) ? opt.until : null));
     const walk = [
       walkMin != null ? `Дорога ~${fmtDur(walkMin)}` : '',
-      backMin != null ? `вернётесь к ${fmtMin(backMin)}` : ''
+      Number.isFinite(opt.minutes) && opt.minutes > 0 ? `помощь ${fmtDur(opt.minutes)}` : '',
+      backMin != null ? `в лес к ${fmtMin(backMin)}` : ''
     ].filter(Boolean).join(' · ') || 'Путь по тропе займёт часть утра';
 
     let loss = 'Деревьев сегодня срубите меньше.';
-    if (Number.isFinite(opt.woodLoss) && opt.woodLoss > 0) {
-      loss = `Не успеете нарубить ~${opt.woodLoss.toFixed(1).replace('.', ',')} воза леса.`;
+    if (Number.isFinite(opt.lost) && opt.lost > 0) {
+      loss = `Без рубки ${fmtDur(opt.lost)} — деревьев за сегодня срубите меньше.`;
     }
     return { walk, loss };
   }
@@ -654,15 +751,15 @@ const DAY_SCENE = (() => {
     const nowMin = Math.floor(S.minute || 0);
     const contract = hasContract();
     const opt = contract ? queryOption('helpField', a.id, nowMin) : null;
-    const ord = activeOrder();
-    const alreadyHelping = ord && ord.kind === 'helpField' && ord.who === a.id && (!Number.isFinite(ord.until) || nowMin < ord.until);
+    const tm = activeTiming();
+    const alreadyHelping = tm && tm.kind === 'helpField' && tm.who === a.id && (tm.until == null || nowMin < tm.until);
     const backOpt = alreadyHelping && contract ? queryOption('resumeWood', null, nowMin) : null;
 
     const key = [
       a.id, S.tick, Math.floor(nowMin / 2), st.busy, st.feedback,
-      opt ? `${opt.ok}:${opt.why || ''}:${opt.arrive}:${opt.until}` : 'noopt',
-      alreadyHelping ? `h:${ord.arrive}:${ord.until}` : '',
-      backOpt ? `${backOpt.ok}:${backOpt.arrive}` : ''
+      opt ? `${opt.ok}:${opt.why || ''}:${opt.arrive}:${opt.until}:${opt.back}:${opt.lost}` : 'noopt',
+      alreadyHelping ? `h:${tm.arrive}:${tm.until}:${tm.back}` : '',
+      backOpt ? `${backOpt.ok}:${backOpt.arrive}:${backOpt.back}` : ''
     ].join('|');
 
     if (!force && key === st.lastPopKey && !pop.hidden) {
@@ -677,10 +774,11 @@ const DAY_SCENE = (() => {
 
     let actHtml = '';
     if (alreadyHelping) {
-      const arrTxt = Number.isFinite(ord.arrive) && nowMin < ord.arrive ? `Придёте в ${fmtMin(ord.arrive)}` : `Помогаете до ${fmtMin(ord.until)}`;
+      const arrTxt = tm.arrive != null && nowMin < tm.arrive ? `Придёте в ${fmtMin(tm.arrive)}` : `Помогаете до ${fmtMin(tm.until)}`;
       const canBack = backOpt ? !!backOpt.ok : false;
-      const backSub = backOpt && backOpt.ok && Number.isFinite(backOpt.arrive)
-        ? `Обратно ~${fmtDur(backOpt.arrive - nowMin)} · помощь на поле не засчитается`
+      const backAt = backOpt && Number.isFinite(backOpt.back ?? backOpt.arrive) ? (backOpt.back ?? backOpt.arrive) : null;
+      const backSub = backOpt && backOpt.ok && backAt != null
+        ? `Обратно ~${fmtDur(backAt - nowMin)} (в лес к ${fmtMin(backAt)}) · труд до прихода не засчитается`
         : (backOpt && backOpt.why) || 'Потраченное на дорогу время не вернётся';
       actHtml = `
         <div class="dsp-state">${esc(arrTxt)}</div>
@@ -754,36 +852,45 @@ const DAY_SCENE = (() => {
     const span = Math.max(60, set - rise);
     const pct = m => Math.max(0, Math.min(100, ((m - rise) / span) * 100));
 
-    const ord = activeOrder();
+    const tm = activeTiming();
     const contract = hasContract();
-    const isHelping = !!(ord && ord.kind === 'helpField' && (!Number.isFinite(ord.until) || nowMin < ord.until));
-    const backOpt = isHelping && contract ? queryOption('resumeWood', null, nowMin) : null;
+    const isHelping = !!(tm && tm.kind === 'helpField' && (tm.back == null ? (tm.until == null || nowMin < tm.until) : nowMin < tm.back));
+    const canTurnBackNow = !!(tm && tm.kind === 'helpField' && (tm.until == null || nowMin < tm.until));
+    const backOpt = canTurnBackNow && contract ? queryOption('resumeWood', null, nowMin) : null;
     const pv = currentPreview();
+    const hb = typeof SIM.helpBackView === 'function' ? SIM.helpBackView(S) : null;
 
     // Preview / active highlight segments on the sun bar
     let segWalk = null, segWork = null, segBack = null;
-    if (pv && pv.kind === 'resumeWood' && pv.opt && pv.opt.ok && Number.isFinite(pv.opt.arrive)) {
-      segBack = [nowMin, pv.opt.arrive];
+    if (pv && pv.kind === 'resumeWood' && pv.opt && pv.opt.ok && Number.isFinite(pv.opt.back ?? pv.opt.arrive)) {
+      segBack = [nowMin, pv.opt.back ?? pv.opt.arrive];
     } else if (pv && pv.kind === 'helpField' && pv.opt && pv.opt.ok) {
       const arr = Number.isFinite(pv.opt.arrive) ? pv.opt.arrive : nowMin + 25;
-      const unt = Number.isFinite(pv.opt.until) ? pv.opt.until : arr + 180;
+      const unt = Number.isFinite(pv.opt.until) ? pv.opt.until : arr + 90;
       segWalk = [nowMin, arr];
       segWork = [arr, unt];
+      if (Number.isFinite(pv.opt.back) && pv.opt.back > unt) segBack = [unt, pv.opt.back];
     } else if (isHelping) {
-      const arr = Number.isFinite(ord.arrive) ? ord.arrive : nowMin;
-      const unt = Number.isFinite(ord.until) ? ord.until : set;
+      const arr = tm.arrive != null ? tm.arrive : nowMin;
+      const unt = tm.until != null ? tm.until : set;
       if (nowMin < arr) segWalk = [nowMin, arr];
       if (unt > Math.max(nowMin, arr)) segWork = [Math.max(nowMin, arr), unt];
+      if (tm.back != null && tm.back > Math.max(nowMin, unt)) segBack = [Math.max(nowMin, unt), tm.back];
+    } else if (tm && tm.kind === 'resumeWood' && tm.back != null && nowMin < tm.back) {
+      segBack = [nowMin, tm.back];
     }
 
     // Can skip walk while hero is walking to Miro or returning to woods
     let skipTarget = null, skipLabel = '';
-    if (isHelping && Number.isFinite(ord.arrive) && nowMin < ord.arrive - 1) {
-      skipTarget = ord.arrive;
-      skipLabel = `К ${fmtMin(ord.arrive)}`;
-    } else if (ord && ord.kind === 'resumeWood' && Number.isFinite(ord.arrive) && nowMin < ord.arrive - 1) {
-      skipTarget = ord.arrive;
-      skipLabel = `В лес · ${fmtMin(ord.arrive)}`;
+    if (isHelping && tm.arrive != null && nowMin < tm.arrive - 1) {
+      skipTarget = tm.arrive;
+      skipLabel = `К ${fmtMin(tm.arrive)}`;
+    } else if (isHelping && tm.until != null && tm.back != null && nowMin >= tm.until && nowMin < tm.back - 1) {
+      skipTarget = tm.back;
+      skipLabel = `В лес · ${fmtMin(tm.back)}`;
+    } else if (tm && tm.kind === 'resumeWood' && tm.back != null && nowMin < tm.back - 1) {
+      skipTarget = tm.back;
+      skipLabel = `В лес · ${fmtMin(tm.back)}`;
     }
     const skipping = st.skipUntil != null;
 
@@ -793,12 +900,13 @@ const DAY_SCENE = (() => {
 
     const key = [
       S.tick, nowMin, part, st.pace, skipping, skipTarget, playing, st.busy,
-      isHelping ? `${ord.who}:${ord.arrive}:${ord.until}` : '',
-      backOpt ? `${backOpt.ok}:${backOpt.arrive}` : '',
+      tm ? `${tm.kind}:${tm.who}:${tm.arrive}:${tm.until}:${tm.back}` : '',
+      backOpt ? `${backOpt.ok}:${backOpt.back ?? backOpt.arrive}` : '',
       segWalk ? segWalk.join('-') : '',
       segWork ? segWork.join('-') : '',
       segBack ? segBack.join('-') : '',
-      pv ? `${pv.kind}:${pv.who?.id || ''}` : ''
+      pv ? `${pv.kind}:${pv.who?.id || ''}` : '',
+      hb ? `${hb.state}:${hb.why || ''}` : ''
     ].join('|');
 
     if (!force && key === st.lastBarKey && !bar.hidden) return;
@@ -812,24 +920,29 @@ const DAY_SCENE = (() => {
     };
 
     const nowP = pct(nowMin);
-    const partner = isHelping && ord.who != null ? S._a.get(ord.who) : null;
+    const partner = isHelping && tm.who != null ? S._a.get(tm.who) : null;
     const statusLine = isHelping
-      ? (Number.isFinite(ord.arrive) && nowMin < ord.arrive
-        ? `Идёте к ${partner ? partner.name : 'соседу'} · придёте в ${fmtMin(ord.arrive)}`
-        : `Помогаете ${partner ? partner.name : 'на поле'} до ${fmtMin(ord.until)}`)
-      : (ord && ord.kind === 'resumeWood' && Number.isFinite(ord.arrive) && nowMin < ord.arrive
-        ? `Возвращаетесь в лес · к ${fmtMin(ord.arrive)}`
+      ? (tm.arrive != null && nowMin < tm.arrive
+        ? `Идёте к ${partner ? partner.name : 'соседу'} · придёте в ${fmtMin(tm.arrive)}`
+        : (tm.until != null && nowMin < tm.until
+          ? `Помогаете ${partner ? partner.name : 'на поле'} до ${fmtMin(tm.until)}`
+          : `Возвращаетесь в лес · к ${fmtMin(tm.back)}`))
+      : (tm && tm.kind === 'resumeWood' && tm.back != null && nowMin < tm.back
+        ? `Возвращаетесь в лес · к ${fmtMin(tm.back)}`
         : '');
 
-    const backBtn = isHelping && backOpt && backOpt.ok
+    const backBtn = canTurnBackNow && backOpt && backOpt.ok
       ? `<button type="button" class="dsb-back" data-ds-act="resumeWood" data-ds-hover-back ${st.busy ? 'disabled' : ''} title="Развернуться обратно к рубке (время дороги потеряется)">Свернуть в лес</button>`
       : '';
 
-    const backHint = st.hoverBack && backOpt && backOpt.ok && Number.isFinite(backOpt.arrive)
-      ? `<div class="dsb-note warn">Обратно ~${fmtDur(backOpt.arrive - nowMin)} (в лесу к ${fmtMin(backOpt.arrive)}) · помощь не засчитается</div>`
+    const backAt = backOpt && Number.isFinite(backOpt.back ?? backOpt.arrive) ? (backOpt.back ?? backOpt.arrive) : null;
+    const backHint = st.hoverBack && backOpt && backOpt.ok && backAt != null
+      ? `<div class="dsb-note warn">Обратно ~${fmtDur(backAt - nowMin)} (в лесу к ${fmtMin(backAt)}) · помощь до прихода не засчитается</div>`
       : (pv && pv.kind === 'helpField' && pv.opt && pv.opt.ok
-        ? `<div class="dsb-note">Дорога к ${esc(pv.who?.name || 'полю')} до ${fmtMin(pv.opt.arrive)} · помощь до ${fmtMin(pv.opt.until)} · леса меньше</div>`
-        : '');
+        ? `<div class="dsb-note">Приход в ${fmtMin(pv.opt.arrive)} · помощь до ${fmtMin(pv.opt.until)}${Number.isFinite(pv.opt.back) ? ` · в лес к ${fmtMin(pv.opt.back)}` : ''}${Number.isFinite(pv.opt.lost) ? ` (без рубки ${fmtDur(pv.opt.lost)})` : ''}</div>`
+        : (hb && hb.why && (hb.state === 'pledged' || hb.state === 'paid' || hb.state === 'owed')
+          ? `<div class="dsb-note">${esc(hb.why)}</div>`
+          : ''));
 
     bar.innerHTML = `
       <div class="dsb-top">
@@ -861,17 +974,18 @@ const DAY_SCENE = (() => {
     const g = S._g.get(h.group);
     const nowMin = Math.floor(S.minute || 0);
     const contract = hasContract();
-    const ord = activeOrder();
-    if (ord && ord.kind === 'helpField' && ord.who === a.id && (!Number.isFinite(ord.until) || nowMin < ord.until)) {
+    const tm = activeTiming();
+    if (tm && tm.kind === 'helpField' && tm.who === a.id && (tm.until == null || nowMin < tm.until)) {
       const backOpt = contract ? queryOption('resumeWood', null, nowMin) : null;
       if (backOpt && backOpt.ok) {
-        const sub = Number.isFinite(backOpt.arrive) ? `Вернётесь в лес к ${fmtMin(backOpt.arrive)} · помощь не засчитается` : 'Время дороги не вернётся';
+        const backAt = backOpt.back ?? backOpt.arrive;
+        const sub = Number.isFinite(backAt) ? `Вернётесь в лес к ${fmtMin(backAt)} · труд до прихода не засчитается` : 'Время дороги не вернётся';
         return `<button type="button" class="ci-act" data-ds-act="resumeWood" data-ds-hover-back><b>Свернуть обратно в лес</b><small>${esc(sub)}</small></button>`;
       }
       return '';
     }
+    if (!isSiteNeighbor(a, g)) return '';
     if (!contract) {
-      if (!isSiteNeighbor(a, g)) return '';
       return `<button type="button" class="ci-act locked" disabled><b>Подсобить на общем поле</b><small>Ожидает контракт С1.1 (PR #200) в движке</small></button>`;
     }
     const opt = queryOption('helpField', a.id, nowMin);
@@ -957,6 +1071,7 @@ const DAY_SCENE = (() => {
   }
 
   function onForecast() {
+    clearOptCache();
     scanCandidates(true);
     updateInspectPop(true);
     updateDayBar(true);
@@ -1144,6 +1259,7 @@ const DAY_SCENE = (() => {
     onLeave,
     onPersonClick,
     onForecast,
+    heroActivityLabel,
     cardActionHtml,
     openRohaScene,
     issueOrder,

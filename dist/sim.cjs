@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm89', date: '2026-12-13', note: 'жители выходят из дома через дверь и обходят постройки' };
+const MODEL = { v: 'm90', date: '2026-12-14', note: 'герой может оставить рубку и помочь на поле' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -7490,7 +7490,7 @@ function prepareDay(S) {
   const end = restore(serialize(S)), plans = new Map();
   step(end, plans);
   dayLife(end, plans); // Ж3: errands, meals, visits, evenings and children of the watched day (55-day-life.js)
-  preparedDayEnds.set(S, { end, params: JSON.stringify(S.params) });
+  preparedDayEnds.set(S, { end, params: JSON.stringify(S.params), dayWork: S.dayWork });
   return { end, plans };
 }
 
@@ -7691,6 +7691,8 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
 }
 
 function routinePosition(plan, minute, position) {
+  const work = plan.workSegments?.find(s => s.start <= minute && minute < s.end);
+  if (work) { dayWorkPosition(work, minute, position); return; }
   if (plan.visits && visitPosition(plan.visits, minute, position)) return;
   if (plan.sea) {
     if (seaBoatPosition(plan.sea, minute, position)) return;
@@ -7800,6 +7802,7 @@ function addVisit(S, plan, kind, place, t, stay, where) {
     const out = route ? Math.max(1, Math.ceil(route.length / WALK_SPEED)) : 0;
     const go = Math.round(t) - out, end = Math.round(t) + stay + out;
     if (go < s.from || end > s.to || go < 0 || end >= DAY_MINUTES) continue;
+    if (plan.workSegments?.some(step => step.start < end && step.end > go)) continue;
     const V = plan.visits || [];
     if (V.some(v => go < v.end + 2 && end > v.go - 2)) return null;
     const stop = route ? route.points[route.points.length - 1] : place;
@@ -7995,6 +7998,8 @@ function visitPosition(visits, minute, position) {
 }
 // what the person is doing at this minute: the key of LIFE_WORD
 function routineDoing(plan, minute) {
+  const work = plan.workSegments?.find(s => s.start <= minute && minute < s.end);
+  if (work) return work.kind === 'build' ? 'work' : 'walk';
   for (const v of plan.visits || []) if (minute > v.go && minute < v.end) return minute < v.at || minute > v.back ? 'walk' : v.kind;
   const k = plan.kind, carried = k === 'carried';
   const at = carried ? 'carried' : k === 'yard' ? 'yard' : k === 'beside' ? 'beside' : k === 'rite' ? plan.rite || 'feast' : k === 'home' ? 'home' : 'work';
@@ -8406,6 +8411,137 @@ function seaFishingView(S, group) {
   const g = S._g.get(group);
   return g?.home ? { launch: launchPoint(S, g),
     boats: (g.fishingBoats || []).map(b => ({ ...b })), pierSite: g.site?.kind === 'pier' ? g.site : null } : null;
+}
+/* С1.1 — one detour from the hero's timber shift to an existing common field. */
+const FIELD_HELP_MINUTES = 90;
+const FIELD_HELP_END = 12 * 60;
+const noDayWork = why => ({ ok: false, why });
+
+function dayWorkLeg(S, a, from, to, start, loaded) {
+  const route = walkingRoute(S, a, from.x, from.y, to.x, to.y);
+  if (!route || route.crossings.length || route.backCrossings.length) return null;
+  const minutes = Math.ceil(route.length / (loaded ? LOAD_SPEED : WALK_SPEED));
+  return { route, start, arrive: start + minutes, end: start + minutes, kind: 'walk' };
+}
+
+function dayWorkPosition(leg, minute, point) {
+  if (leg.route) {
+    const duration = leg.arrive - leg.start;
+    positionOnRoute(leg.route, leg.route.length * (duration ? clamp((minute - leg.start) / duration, 0, 1) : 1), point);
+  } else {
+    point.x = leg.place.x;
+    point.y = leg.place.y;
+  }
+}
+
+function dayWorkPlan(S, plans, draft) {
+  const a = heroDeciding(S), p = plans?.get(draft.by);
+  const g = a && S._g.get(a.group), site = g?.site;
+  const out = draft.orders[0];
+  const result = why => ({ result: noDayWork(why) });
+  if (a?.id !== draft.by || a.htask !== 'roof' || a.job !== 'wood' || a.firewood || p?.kind !== 'wood' ||
+      !p.route || p.leave == null || p.blocked || !g?.home || unfree(a))
+    return result('Сейчас вы не рубите лес на свою избу.');
+  if (out.minute < p.arrive || out.minute >= p.leave)
+    return result('Сначала дойдите до леса, пока рабочий день ещё не закончился.');
+
+  const neighbour = S._agentsById[out.who], other = plans.get(out.who);
+  if (site?.kind !== 'field' || site.owner || !buildAllowed(S, g, site, constructionSeason(S, g)) ||
+      !neighbour || neighbour === a || neighbour.group !== g.id || other?.kind !== 'build' ||
+      other.blocked || other.leave == null || !nearSite(other.destination, site))
+    return result('На общем поле сейчас некому помочь.');
+
+  // Consult the two actors' ordinary errands. An unstarted decorative errand of the
+  // player can be dropped, but an absence already under way or the field worker's
+  // own errands must not turn into work.
+  const visits = new Map([[a.id, { ...p }], [neighbour.id, { ...other }]]);
+  dayLife(S, visits);
+  if (visits.get(a.id).visits?.some(v => v.go < out.minute && out.minute < v.end))
+    return result('Завершите текущее дело, прежде чем идти на поле.');
+  // Keep the return conservative while the hero is carrying any timber worked before the detour.
+  const loaded = (a.load || 0) > 0 || out.minute > p.arrive;
+  const toField = dayWorkLeg(S, a, p.destination, other.destination, out.minute, loaded);
+  if (!toField) return result('До поля нет сухого пути.');
+  const arrive = toField.arrive;
+  let until = Math.min(arrive + FIELD_HELP_MINUTES, other.leave, FIELD_HELP_END);
+  for (const visit of visits.get(neighbour.id).visits || []) {
+    if (visit.end > arrive) until = Math.min(until, visit.go);
+  }
+  if (arrive < other.arrive || until <= arrive) return result('Вместе поработать до обеда уже не выйдет.');
+  const helping = { start: arrive, end: until, place: other.destination, kind: 'build' };
+  let back = dayWorkLeg(S, a, other.destination, p.destination, until, loaded);
+  if (!back || back.arrive > p.leave) return result('Не успеете вернуться в лес засветло.');
+
+  const segments = [toField, helping, back];
+  let helpMinutes = until - arrive;
+  if (draft.orders.length > 1) {
+    const minute = draft.orders[1].minute;
+    const i = segments.findIndex(s => s.start <= minute && minute < s.end);
+    if (i < 0 || i === 2) return result('Вы уже возвращаетесь к рубке.');
+    const leg = segments[i], at = {};
+    dayWorkPosition(leg, minute, at);
+    back = dayWorkLeg(S, a, at, p.destination, minute, loaded);
+    if (!back || back.arrive > p.leave) return result('Отсюда не успеете вернуться в лес засветло.');
+    segments.splice(i + 1, segments.length - i - 1, back);
+    leg.end = minute;
+    helpMinutes = Math.max(0, minute - arrive);
+  }
+
+  const lost = back.arrive - out.minute;
+  const shift = p.leave - p.arrive;
+  p.workSegments = segments;
+  return {
+    a, g, site, who: out.who, helpMinutes,
+    woodFraction: clamp(1 - lost / shift, 0, 1), fieldFraction: helpMinutes / shift,
+    fieldPlace: other.destination,
+    result: { ok: true, arrive: draft.orders.length > 1 ? back.arrive : arrive,
+      until: draft.orders.length > 1 ? back.arrive : until, back: back.arrive, lost, minutes: helpMinutes }
+  };
+}
+
+function dayWorkCandidate(S, o) {
+  if (!o || o.day !== S.tick || !Number.isSafeInteger(o.minute) || o.minute < S.minute || o.minute >= DAY_MINUTES)
+    return noDayWork('Момент для этого действия уже прошёл.');
+  const a = heroDeciding(S);
+  if (!a || a.htask !== 'roof') return noDayWork('Сначала выберите рубку на свою избу.');
+  const before = S.dayWork;
+  if (before && (before.day !== S.tick || before.by !== a.id)) return noDayWork('Герой или день уже сменился.');
+  const orders = before?.orders || [];
+  if (!orders.length) {
+    if (o.kind !== 'helpField' || !Number.isSafeInteger(o.who)) return noDayWork('Выберите, кому помочь на поле.');
+    return { ok: true, draft: { day: S.tick, by: a.id, orders: [{ kind: 'helpField', who: o.who, minute: o.minute }] } };
+  }
+  if (orders.length !== 1 || o.kind !== 'resumeWood' || o.minute <= orders[0].minute)
+    return noDayWork('Сегодня вы уже меняли этот путь.');
+  return { ok: true, draft: { ...before, orders: [...orders, { kind: 'resumeWood', minute: o.minute }] } };
+}
+
+function previewDayWork(S, o) {
+  const proposed = dayWorkCandidate(S, o);
+  if (!proposed.ok) return { result: proposed };
+  const world = restore(serialize(S));
+  world.dayWork = proposed.draft;
+  const work = step(world);
+  return { draft: proposed.draft, result: work?.result || noDayWork('Это дело сейчас недоступно.') };
+}
+
+function dayWorkOption(S, o) { return previewDayWork(S, o).result; }
+
+function orderDayWork(S, o) {
+  const { draft, result } = previewDayWork(S, o);
+  if (result.ok) S.dayWork = draft;
+  return result;
+}
+
+function workCommonField(S, g, m, work, effort, season) {
+  if (work?.a !== m || work.g !== g || work.site !== g.site || !work.helpMinutes || effort <= 0)
+    return false;
+  // Only path-qualified labour at this field. Reuse workSite and its completion rules.
+  const before = g.site.prog;
+  if (!workSite(S, g, { ...m, ...work.fieldPlace }, effort, season)) return false;
+  const added = Math.min(work.site.need, work.site.prog) - before;
+  if (added > 0) S.hero.fieldHelp = { day: S.tick - 1, who: work.who, minutes: work.helpMinutes, effort: added };
+  return added > 0;
 }
 /* ---------- the hour of an event and the day of the month for decisions (Ч4) ---------- */
 // Every event gets an hour by its kind: the band strikes at dawn, the assembly meets in the morning, the dead are buried
@@ -12565,7 +12701,8 @@ function courtResolve(S, a, x, opt, late, said) {
   const g = S._g.get(x.g2), A = S._a.get(x.A), B = S._a.get(x.B), K = COURT_KINDS[x.kind];
   if (!g || !A || !B || A.group !== g.id || B.group !== g.id) return said('Спор кончился сам: одного из спорщиков уже нет в деревне', false);
   if (g.leader !== a.id) return said('Судить уже не вам', false);
-  const out = opt === 'b' ? K.b : K.a;
+  const out = opt === 'b' ? K.b : K.a, cu = courtCustom(S, g, x.kind);
+  if (cu && cu !== out) S.hero.brokeCustom = { t: S.tick, g: g.id, what: K.labels ? K.labels[cu] || x.kind : x.kind }; // КМ10.3: a promise to judge by custom
   courtRule(S, g, x.kind, A, B, out, a, true);
   return said(`${late ? 'Решили без вас, как велят старшие: ' : 'Вы рассудили: '}${(out === K.a ? A : B).name} — ${K.win[out]}`);
 }
@@ -13848,6 +13985,146 @@ function bossDay(S) {
     delete st.boss; delete st.bossF;
   }
 }
+/* ---------- С1.2 Ответная услуга: who the hero helped at his work, and the hours he gives back ---------- */
+// A neighbour who worked alone and got a hand from the hero remembers it. A day's help among equals is paid back
+// in kind and in about the same measure, when the one who owes is free (balanced reciprocity: Sahlins 1972; the
+// labour exchange of peasant households, «помочь» and «отработка»: Chayanov 1925, Gromyko 1986). It is not a contract:
+// he gives back if he is free and finds it fitting, and the reason he does not is visible.
+//
+// Contract with С1.1 (Codex, PR #200): when the hero has really worked at someone's task, the engine writes
+//   S.hero.fieldHelp = { day, who, minutes, effort }   (day of the work, the one helped, minutes worked, effort laid)
+// This file only reads it. In the evening the helped one decides whether to take the help; if he took it and is free,
+// he pledges part of his own next work day to the hero's timber:
+//   S.hero.helpBack = { day, who, minutes, effort, state, why, until, ret: { day, who, minutes, cell } }
+// On ret.day his work day is split: ret.minutes go to felling in the village wood (the same rule as any felling,
+// with his own skill and strength), the rest to his own work. The timber goes to the village store; the hero's
+// house is credited with what was really cut, as with a hired cutter. No date of the house is promised.
+const HELP_MIN = 30;          // minutes: less than this is a hand lent in passing, nobody owes for it
+const HELP_WAIT = 12;         // days he looks for a free day to give back
+const HELP_SHARE = 0.5;       // at most half of his own work day
+const HELP_STATES = { owed: 'должен', pledged: 'обещал', paid: 'отплатил', refused: 'не принял', thanks: 'поблагодарил', lapsed: 'не смог' };
+const hbMin = v => Math.round(v);
+const hbWord = min => min >= 60 ? `${Math.floor(min / 60)} ч${min % 60 ? ` ${min % 60} мин` : ''}` : `${min} мин`;
+
+// does m take the hero's help, and why (the same rule for anyone the hero helps)
+function helpTake(S, a, m, g, fh) {
+  const t = m.trust[a.id] || 0, bd = bondOf(m, a);
+  if ((bd && BOND_W[bd[0]] < 0 && bd[2] > 0.2) || t < -0.1)
+    return { take: false, why: `${m.name} не ${fem(m, 'хочет', 'хочет')} быть ${fem(m, 'обязанным', 'обязанной')} тому, кому не верит` };
+  if (fh.minutes < HELP_MIN)
+    return { take: false, thanks: true, why: `помощь была недолгой: ${m.name} ${fem(m, 'благодарит', 'благодарит')}, но ничего не ${fem(m, 'должен', 'должна')}` };
+  const site = g.site, hands = g.members.reduce((n, id) => { const o = S._a.get(id); return n + (o && o.job === 'build' && o !== a ? 1 : 0); }, 0);
+  const work = site && site.kind === 'field' ? 'готовит общее поле' : 'ведёт общую стройку';
+  return { take: true, why: hands <= 1 ? `${m.name} ${fem(m, 'один', 'одна')} ${work}, лишние руки ${fem(m, 'ему', 'ей')} кстати` : `на общем деле мало рук, ${m.name} рад${fem(m, '', 'а')} помощи` };
+}
+
+// a help the engine counted: taken (a debt) or not (and why)
+function helpTaken(S, H, fh) {
+  H.helpSeen = fh.day + ':' + fh.who;
+  const a = S._a.get(H.id), m = S._a.get(fh.who);
+  if (!a || !m || m === a || !a.group || m.group !== a.group) return;
+  const g = S._g.get(a.group); if (!g) return;
+  const r = helpTake(S, a, m, g, fh), B0 = H.helpBack;
+  // a second help to the same one before he paid back adds to what he owes
+  const more = B0 && B0.who === m.id && (B0.state === 'owed' || B0.state === 'pledged') && r.take;
+  const B = H.helpBack = more ? B0 : { day: fh.day, who: m.id, minutes: 0, effort: 0, paid: 0, logs: 0 };
+  if (more) B.day = fh.day;
+  B.minutes = hbMin(B.minutes + (r.take ? fh.minutes : 0)); B.effort += r.take ? fh.effort || 0 : 0;
+  B.state = r.take ? (B.ret && !B.ret.done ? 'pledged' : 'owed') : r.thanks ? 'thanks' : 'refused';
+  B.why = r.why; B.until = S.tick + HELP_WAIT;
+  const said = r.take ? `${m.name} ${fem(m, 'принимает', 'принимает')} помощь ${nameCase(a, 'genitive')} и ${fem(m, 'обещает', 'обещает')} ответить тем же`
+    : `${m.name} не ${fem(m, 'считает', 'считает')} себя ${fem(m, 'обязанным', 'обязанной')} ${nameCase(a, 'dative')}`;
+  B.ev = note(S, 'arc', said, m.x, m.y, g.hue, { who: [a.id, m.id], gs: [g.id], why: sent([`${a.name} ${fem(a, 'работал', 'работала')} с ${nameCase(m, 'instrumental')} ${hbWord(hbMin(fh.minutes))}`, r.why]) }).id;
+  if (r.thanks) { bump(m, a, 0.02); return; }
+  if (!r.take) return;
+  // the longer the help, the deeper the obligation (half a day is not a season)
+  bond(S, m, a, 'debt', `${a.name} ${fem(a, 'пришёл', 'пришла')} помочь на общем деле`, clamp(0.2 + 0.3 * fh.minutes / 480, 0.2, 0.5), false, B.ev);
+  bump(m, a, 0.04);
+}
+
+// why m cannot give the hero part of tomorrow, or null when he can and finds it fitting
+function helpBackBusy(S, a, m, g) {
+  if (!m.group || m.group !== a.group) return [true, `${m.name} теперь живёт в другой деревне`];
+  if (hasOwnRoof(S, g, heroFamily(S, g, a)[1]) || (S.hero.logs || 0) >= roofCost(g)) return [true, 'лес на избу вам больше не нужен'];
+  if (g.woodCell == null) return [true, 'у деревни нет своей лесосеки'];
+  if ((m.trust[a.id] || 0) < -0.1) return [true, `${m.name} больше вам не верит`];
+  if (m.war) return [false, `${m.name} в походе`];
+  if (m.rite && S.tick + 1 < m.rite.until) return [false, `у ${nameCase(m, 'genitive')} обряд`];
+  if (m.energy < 0.45) return [false, `${m.name} ${fem(m, 'выбился', 'выбилась')} из сил`];
+  if (m.wealth < 1) return [false, `${m.name} ${fem(m, 'должен', 'должна')} сперва прокормить своих`];
+  if (m.job === 'farm' && inHarvest(S.tick + 1)) return [false, `у ${nameCase(m, 'genitive')} жатва`];
+  if (g.site && m.job === 'build' && urgentBuild(S, g, g.site)) return [false, `${m.name} на срочной стройке`];
+  return null;
+}
+
+// every evening, in the hero's hour
+function helpBackEvening(S) {
+  const H = S.hero; if (!H || H.dead) return;
+  const fh = H.fieldHelp;
+  if (fh && fh.day <= S.tick && Number.isFinite(fh.minutes) && H.helpSeen !== fh.day + ':' + fh.who) helpTaken(S, H, fh);
+  const B = H.helpBack; if (!B || (B.state !== 'owed' && B.state !== 'pledged')) return;
+  const a = S._a.get(H.id), m = S._a.get(B.who), g = a && a.group && S._g.get(a.group);
+  if (!a || !m || !g) { B.state = 'lapsed'; B.why = 'уговор некому исполнить'; B.ret = null; return; }
+  // the pledged day has passed and he did not come: the reason, and he looks for another day
+  if (B.ret && !B.ret.done && B.ret.day <= S.tick) {
+    const busy = helpBackBusy(S, a, m, g);
+    B.ret.missed = busy ? busy[1] : `${m.name} в тот день не ${fem(m, 'дошёл', 'дошла')} до леса`;
+    B.why = `${m.name} не ${fem(m, 'пришёл', 'пришла')}: ${B.ret.missed}`; B.ret = null; B.state = 'owed';
+  }
+  if (B.state !== 'owed') return;
+  const left = B.minutes - B.paid;
+  if (left < HELP_MIN) { B.state = 'paid'; return; }
+  const busy = helpBackBusy(S, a, m, g);
+  if (busy && busy[0]) { B.state = 'lapsed'; B.why = busy[1]; return; }
+  if (S.tick >= B.until) { B.state = 'lapsed'; B.why = `${m.name} так и не ${fem(m, 'нашёл', 'нашла')} свободного дня`; return; }
+  if (busy) { B.why = `${m.name} пока не может: ${busy[1]}`; return; }
+  const work = m._day && m._day.work > 0 ? m._day.work : 8;
+  const minutes = hbMin(Math.min(left, HELP_SHARE * work * 60));
+  B.ret = { day: S.tick + 1, who: m.id, minutes, cell: g.woodCell };
+  B.state = 'pledged';
+  B.why = `${m.name} ${fem(m, 'обещает', 'обещает')} завтра прийти к вам в лес на ${hbWord(minutes)}`;
+}
+
+// the pledged day, inside the village's work: the part of his day he gives, felled as any felling. Returns the share
+// of his work day that went to the hero's timber (his own work keeps the rest).
+function helpBackWork(S, g, m, b, tm, syn, ironBonus) {
+  const H = S.hero, B = H.helpBack, R = B && B.ret;
+  if (!R || R.done || R.day !== S.tick || R.who !== m.id || b.work <= 0) return 0;
+  const a = S._a.get(H.id); if (!a || a.group !== g.id) return 0;
+  const need = roofCost(g) - (H.logs || 0);
+  const c = need > 0 ? forestTarget(S, g, false) : null;
+  if (c == null) return 0;
+  const share = Math.min(HELP_SHARE, R.minutes / 60 / b.work);
+  const e = jobSkill(m, 'wood') * m.energy * tm * b.f;
+  const v = cutWood(S, g, c, 0.1 * e * syn * HAUL * ironBonus * share, false);
+  if (v <= 0) return 0;
+  addStock(g, 'wood', v);
+  S.stats.timberCut = (S.stats.timberCut || 0) + v;
+  const got = Math.min(v, need);
+  H.logs = (H.logs || 0) + got;
+  R.done = true; R.logs = Math.round(got * 100) / 100; R.cell = c;
+  const minutes = hbMin(share * b.work * 60);
+  B.paid += minutes; B.logs += got;
+  B.state = B.minutes - B.paid >= HELP_MIN ? 'owed' : 'paid';
+  B.why = `${m.name} ${fem(m, 'отработал', 'отработала')} у вас в лесу ${hbWord(minutes)}`;
+  const ev = note(S, 'arc', `${m.name} ${fem(m, 'приходит', 'приходит')} рубить лес на избу ${nameCase(a, 'genitive')}`, m.x, m.y, g.hue,
+    { who: [m.id, a.id], gs: [g.id], causes: B.ev ? [B.ev] : undefined, why: sent([`${a.name} ${fem(a, 'помог', 'помогла')} ${nameCase(m, 'dative')} на общем деле`, `за ${hbWord(minutes)} ${fem(m, 'срубил', 'срубила')} ${String(R.logs).replace('.', ',')} воза`, 'на своём деле в этот день сделано меньше']) }).id;
+  // the obligation is met; the hero now trusts the one who kept his word
+  const x = bondOf(m, a);
+  if (x && x[0] === 'debt' && B.state === 'paid') x[2] *= 0.4;
+  bump(a, m, 0.06); bump(m, a, 0.02);
+  bio(S, a, 'favor', `${m.name} ${fem(m, 'отрабатывает', 'отрабатывает')} помощь у вас в лесу`, ev);
+  return share;
+}
+
+// for the hero's page: what became of the help
+function helpBackView(S) {
+  const H = S.hero, B = H && H.helpBack; if (!B) return null;
+  const m = S._a.get(B.who);
+  return { who: B.who, name: m ? m.name : '', day: B.day, state: B.state, word: HELP_STATES[B.state] || '', why: B.why || '',
+    minutes: B.minutes, paid: B.paid, logs: Math.round(B.logs * 100) / 100, until: B.until,
+    ret: B.ret ? { day: B.ret.day, minutes: B.ret.minutes, cell: B.ret.cell, done: !!B.ret.done, logs: B.ret.logs || 0 } : null };
+}
 /* ---------- КМ4 «Род и наследник»: сватовство, опека, забота о детях, передача знания (модель m80) ---------- */
 // The author's rule stands: the heir is only one's own living child. What the measure КМ0.2 showed missing (LINEAGE.md):
 // two thirds of broken lines are a hero dead without children, most of them men never married, because in the world
@@ -14348,7 +14625,7 @@ function orderBuild(S, a, g, B) {
   // the same building ordered again: the old order goes on, and its history says it was repeated
   if (old && old.bk === B.k && old.g === g.id) { B.o = old.n; old.h.push([S.tick, old.st, 'вы повторили распоряжение']); if (old.h.length > ORD_HIST) old.h.shift(); old.rep = (old.rep || 0) + 1; old.ch = S.tick; return old; }
   if (old) orderSet(S, old, 'off', `заменено: вы велели ставить ${BUILD_ACC[B.k]}`, 'replaced');
-  const O = orderNew(S, 'build', BUILD_NOM[B.k], { g: g.id, bk: B.k });
+  const O = orderNew(S, 'build', BUILD_NOM[B.k], { g: g.id, bk: B.k, ...(ASSENT_BIG.has(B.k) && g.wantH !== undefined && livingHouses(g).length < g.wantH && { homeless: 1 }) }); // КМ10.3: begun while families have no roof
   B.o = O.n;
   orderBuildDay(S, a, g, O);
   return O;
@@ -15076,6 +15353,125 @@ function placeLost(S, B, why) {
   B.at = null;
   const O = orderOpen(S, o => o.n === B.o);
   if (O) { O.h.push([S.tick, O.st, `выбранное место пропало: ${why}; поставят, где решат старшие`]); if (O.h.length > ORD_HIST) O.h.shift(); O.ch = S.tick; delete O.at; O.lost = 1; }
+}
+/* ---------- КМ10.3 Обещания — условия власти: what the hero promised his backers becomes the terms of his rule ---------- */
+// One who reaches for power promises his backers something. In a village everyone remembers what was promised. A ruler
+// who keeps his word holds his people; one who breaks it loses them (Boehm 1999 on leaders held to the group's terms;
+// Ostrom 1990 on rules kept by those they bind; Scott 1976 on the moral economy of the peasant).
+// Before the gathering the hero, who is not yet the chief, makes a promise to the village. It is a real one: he can
+// break it as chief, and the world shows when he does.
+// - Those it speaks to trust him more at once. They are written down as backers of the promise.
+// - Once he is chief, each promise is checked every day against what he actually does: his share of the common grain,
+//   the raids he orders, the customs he keeps as judge, the big buildings he begins while families have no roof.
+// - A promise broken is told in the chronicle. Its backers turn from him: trust falls, discontent grows, the bond sours.
+//   Those whose trust has fallen below 0.1 (it was the promise that held them), and who are not his kin, leave the village with their spouse for a
+//   neighbouring one.
+// Only the hero's orders and promises do this, so the world without the hero is unchanged.
+const PROMISE_MAX = 3, PROMISE_LEAVE = 0.1;
+const PROMISES = {
+  share: { word: 'не брать себе большую долю общего хлеба', short: 'малая доля',
+    appeal: (S, g, m) => 0.06 + (m.res > 0.4 ? 0.06 : 0) + (m.wealth < 6 ? 0.06 : 0),
+    broken: (S, g, a, p) => S.hero.share === 'high' ? `${a.name} ${fem(a, 'взял', 'взяла')} себе большую долю общего хлеба` : '' },
+  raid: { word: 'не водить деревню в набег', short: 'без набегов',
+    appeal: (S, g, m) => (m.sex === 'f' ? 0.08 : 0) + (m.age > 45 ? 0.08 : 0) + (m.ambition < 0.45 ? 0.05 : 0) - (m.sex === 'm' && m.age < 30 ? 0.06 : 0),
+    broken: (S, g, a, p) => { const O = (S.hero.orders || []).find(O => O.k === 'raid' && O.t > p.t && O.g === g.id); return O ? `${a.name} ${fem(a, 'собрал', 'собрала')} ${O.what}` : ''; } },
+  custom: { word: 'судить по обычаю', short: 'суд по обычаю',
+    appeal: (S, g, m) => (m.age > 45 ? 0.1 : 0.03) + (Object.keys(g.customs || {}).length ? 0.04 : 0) + 0.06 * Math.max(0, m.norm || 0),
+    broken: (S, g, a, p) => { const b = S.hero.brokeCustom; return b && b.t > p.t && b.g === g.id ? `${a.name} ${fem(a, 'рассудил', 'рассудила')} против обычая: «${b.what}»` : ''; } },
+  houses: { word: 'сперва избы — потом большие стройки', short: 'сперва избы',
+    appeal: (S, g, m, fam) => (promiseHomeless(S, g, m, fam) ? 0.16 : 0.03),
+    broken: (S, g, a, p) => { const O = (S.hero.orders || []).find(O => O.k === 'build' && O.t > p.t && O.g === g.id && O.homeless); return O ? `${a.name} ${fem(a, 'начал', 'начала')} ${(O.what || '').toLowerCase()}, когда не у всех есть изба` : ''; } }
+};
+function promiseHomeless(S, g, m, fam) { for (const [, ms] of fam) if (ms.includes(m)) return !hasOwnRoof(S, g, ms); return false; }
+
+// the hero's promises as the page shows them
+function heroPromises(S) {
+  const H = S.hero; if (!H) return null;
+  const a = S._a.get(H.id), g = a && a.group && S._g.get(a.group); if (!a || !g || !g.home) return null;
+  const L = S._a.get(g.leader), chief = g.leader === a.id, P = (H.promises || []).filter(p => p.g === g.id);
+  const list = P.map(p => {
+    const K = PROMISES[p.k], backers = p.backers.filter(id => { const m = S._a.get(id); return m && m.group === g.id; });
+    return { k: p.k, word: K.word, short: K.short, t: p.t, st: p.st, why: p.why || '', end: p.end, backers: backers.slice(0, 8), n: backers.length, left: p.left || [] };
+  });
+  const made = new Set(P.map(p => p.k));
+  const can = chief || !L || P.length >= PROMISE_MAX ? [] : Object.keys(PROMISES).filter(k => !made.has(k)).map(k => ({ k, word: PROMISES[k].word, n: promiseReach(S, g, a, L, k) }));
+  return { chief, list, can, max: PROMISE_MAX };
+}
+// how many would hear a promise as spoken to them
+function promiseReach(S, g, a, L, k) {
+  const fam = familiesOf(S, g); let n = 0;
+  for (const id of g.members) { const m = S._a.get(id); if (m && m !== a && m !== L && m.age >= 16 && m.patron !== L.id && PROMISES[k].appeal(S, g, m, fam) >= 0.1) n++; }
+  return n;
+}
+
+// the promise, made to the village before the gathering
+function promiseCmd(S, o) {
+  const a = S._a.get(o.by), g = a && a.group && S._g.get(a.group), L = g && S._a.get(g.leader), K = PROMISES[o.k], H = S.hero;
+  if (!a || !deciding(S, a)) return { ok: false, why: 'обещать может только сам герой' };
+  if (!K) return { ok: false, why: 'такого обещания нет' };
+  if (!g || !g.home || !L) return { ok: false, why: 'обещать некому: нет своей деревни' };
+  if (L === a) return { ok: false, why: 'вы уже глава: обещают до схода' };
+  const P = (H.promises || []).filter(p => p.g === g.id);
+  if (P.some(p => p.k === o.k)) return { ok: false, why: 'это вы уже обещали' };
+  if (P.length >= PROMISE_MAX) return { ok: false, why: `больше ${PROMISE_MAX} обещаний сходу не дают: не поверят` };
+  const fam = familiesOf(S, g), backers = [];
+  for (const id of g.members) {
+    const m = S._a.get(id); if (!m || m === a || m === L || m.age < 16 || m.patron === L.id) continue;
+    const w = clamp(K.appeal(S, g, m, fam), -0.1, 0.2);
+    if (w) bump(m, a, w);
+    if (w >= 0.1) backers.push(m.id);
+  }
+  const p = { k: o.k, g: g.id, t: S.tick, st: 'given', backers };
+  (H.promises || (H.promises = [])).push(p);
+  const ev = note(S, 'arc', `${a.name} ${fem(a, 'обещает', 'обещает')} «${g.name}»: ${K.word}`, a.x, a.y, g.hue,
+    { who: [a.id, ...backers.slice(0, 6)], gs: [g.id], why: sent([backers.length ? `это слово по душе ${backers.length} ${pl(backers.length, 'человеку', 'людям', 'людям')}` : 'слово никого особо не тронуло', `станет ${fem(a, 'он', 'она')} главой — с ${fem(a, 'него', 'неё')} спросят`]) }).id;
+  p.ev = ev;
+  bio(S, a, 'promise', `Обещает «${g.name}»: ${K.word}`, ev);
+  const St = S.stats.asks || (S.stats.asks = {}); St.promise = (St.promise || 0) + 1;
+  return { ok: true, backers: backers.length };
+}
+
+// every day (from seasonDay): a chief's promises against his deeds
+function promisesDay(S, a, g) {
+  const H = S.hero; if (!H.promises || !H.promises.length || !g || g.leader !== a.id) return;
+  for (const p of H.promises) {
+    if (p.g !== g.id || p.st === 'broken') continue;
+    if (p.st === 'given') { p.st = 'kept'; p.chief = S.tick; } // he is chief now: from today the word is the terms of his rule
+    const why = PROMISES[p.k].broken(S, g, a, p);
+    if (why) promiseBroken(S, a, g, p, why);
+  }
+}
+function promiseBroken(S, a, g, p, why) {
+  const K = PROMISES[p.k]; p.st = 'broken'; p.end = S.tick; p.why = why; p.left = [];
+  const backers = p.backers.map(id => S._a.get(id)).filter(m => m && m.group === g.id && m !== a);
+  const ev = log(S, 'gov', `${a.name} ${fem(a, 'нарушает', 'нарушает')} слово, данное «${g.name}»: ${K.word}`, a.x, a.y, g.hue,
+    { who: [a.id, ...backers.slice(0, 6).map(m => m.id)], gs: [g.id], why: sent([why, backers.length ? `за это слово ${fem(a, 'его', 'её')} поддержали ${backers.length} ${pl(backers.length, 'человек', 'человека', 'человек')}` : '']) }).id;
+  for (const m of backers) {
+    bump(m, a, -0.3); m.res = Math.min(1, (m.res || 0) + 0.15);
+    bond(S, m, a, 'rival', `${fem(a, 'нарушил', 'нарушила')} слово: ${K.word}`, 0.5, false, ev);
+  }
+  // those who no longer trust him at all, and are not his kin, go to a neighbour
+  for (const m of backers) {
+    if (kin(m, a) || (m.trust[a.id] || 0) >= PROMISE_LEAVE || m.group !== g.id) continue;
+    const to = promiseRefuge(S, g, m); if (!to) continue;
+    const sp = m.spouse && S._a.get(m.spouse), with_ = sp && sp.group === g.id && sp !== a && !kin(sp, a) ? sp : null;
+    const lev = note(S, 'quit', `${m.name}${with_ ? ` с ${nameCase(with_, 'instrumental')}` : ''} ${with_ ? 'уходят' : fem(m, 'уходит', 'уходит')} из «${g.name}» в «${to.name}»: ${a.name} не ${fem(a, 'сдержал', 'сдержала')} слова`, m.x, m.y, g.hue, { who: [m.id, a.id], gs: [g.id, to.id], causes: [ev] }).id;
+    bio(S, m, 'quit', `Уходит из «${g.name}»: глава не сдержал слова`, lev);
+    join(S, m, to); if (with_) join(S, with_, to);
+    p.left.push(m.id); if (with_) p.left.push(with_.id);
+  }
+  bio(S, a, 'promise', `Нарушает слово «${g.name}»: ${K.word}${p.left.length ? `; ${p.left.length} ${pl(p.left.length, 'человек уходит', 'человека уходят', 'человек уходят')}` : ''}`, ev);
+  const St = S.stats.asks || (S.stats.asks = {}); St.promiseBroken = (St.promiseBroken || 0) + 1; St.promiseLeft = (St.promiseLeft || 0) + p.left.length;
+}
+// the nearest village at peace that would take him in
+function promiseRefuge(S, g, m) {
+  let best = null, bd = 1e9;
+  for (const o of S.groups) {
+    if (o === g || o.dead || !o.home || (S.hostility[key(g.id, o.id)] || 0) > 0.55) continue;
+    const d = Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y);
+    if (d < bd) { bd = d; best = o; }
+  }
+  return best;
 }
 /* ---------- Положение героя: что даёт роль (модель m84) ---------- */
 // The author played «Дело на сезон» with its cases: better, «but still very monotonous — my status and role do not change
@@ -17022,6 +17418,7 @@ function seasonDay(S) {
   if (H.logs && g && g.home && S.tick % 30 === 0 && hasOwnRoof(S, g, heroFamily(S, g, a)[1]) && !(T && T.k === 'roof')) H.logs = 0; // the timber went into his house
   if (T && ((T.key !== k && !(T.favor && S.tick - T.t < FAVOR_DAYS)) || !g || !g.home || g.id !== (T.g ?? g.id))) seasonEnd(S, a, g, T); // КМ10.1: a promised work runs its days
   else if (T) { seasonWork(S, a, g, T); if (H.task === T) seasonCase(S, a, g, T); }
+  if (g && g.home) promisesDay(S, a, g); // КМ10.3
   if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season')) { H.seasonAsked = k; if (!habitSeason(S, a, g)) askSeason(S, a, g); } // КМ8: a kept habit goes on without the question
 }
 function seasonWork(S, a, g, T) {
@@ -17439,6 +17836,8 @@ const HERO_CMD = {
   favor: { args: { by: 'id', to: 'id' }, run: (S, o) => favorCmd(S, o) },
   // КМ10.2: ask one of weight to vouch for you before the gathering
   vouch: { args: { by: 'id', to: 'id' }, run: (S, o) => vouchCmd(S, o) },
+  // КМ10.3: promise the village something before the gathering; as chief the word is the terms of your rule
+  promise: { args: { by: 'id', k: ['share', 'raid', 'custom', 'houses'] }, run: (S, o) => promiseCmd(S, o) },
   // m84: a chief sets his own share of the common grain
   share: { args: { by: 'id', lvl: ['low', 'mid', 'high'] }, run: (S, o) => shareCmd(S, o) }
 };
@@ -17465,7 +17864,7 @@ function advanceDay(S, plans) {
 function commitPreparedDay(S, end) {
   const prepared = preparedDayEnds.get(S);
   if (!prepared || prepared.end !== end || end.tick !== S.tick + 1 ||
-      prepared.params !== JSON.stringify(S.params)) return null;
+      prepared.params !== JSON.stringify(S.params) || prepared.dayWork !== S.dayWork) return null;
   preparedDayEnds.delete(S);
   // A draft may have arrived or changed since the copy was made in prepareDay.
   if (S.dayIntents) {
@@ -17541,6 +17940,9 @@ function linHeir(S, g, old) {
   return line.length ? { W: line[0], how: 'line' } : null;
 }
 function step(S, plans) {
+  const draft = S.dayWork?.day === S.tick ? S.dayWork : null;
+  delete S.dayWork;
+  if (draft && !plans) plans = new Map();
   S.tick++;
   S.minute = 0;
   advanceWeather(S);
@@ -17569,11 +17971,12 @@ function step(S, plans) {
   const traders = S._movingTraders || (S._movingTraders = []);
   traders.length = 0;
   const fishing = move(S, plans, light, season, traders);
+  const work = draft && dayWorkPlan(S, plans, draft);
   deliver(S);
   caravans(S, traders);
   wars(S);
   if (S.tick % 6 === 0) patrol(S);
-  produce(S, fishing, light, season);
+  produce(S, fishing, light, season, work);
   lifecycle(S, season);
   births(S);
   if (S.tick % 30 === 0) { trailsMonth(S); monthly(S); }
@@ -17584,7 +17987,8 @@ function step(S, plans) {
   inflow(S);
   resolveBeerDeaths(S);
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
-  if (S.hero) { heroDay(S); seasonDay(S); askDay(S); ordersDay(S); bossDay(S); } // КМ1.3: what the hero came to know today
+  if (S.hero) { heroDay(S); seasonDay(S); askDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); } // КМ1.3: what the hero came to know today
+  return work;
 }
 
 function nodeOf(S, id) {
@@ -17824,12 +18228,13 @@ function interact(S, a, b) {
   }
 }
 
-function produce(S, fishing, light, season) {
+function produce(S, fishing, light, season, work) {
   const P = S.params, claims = new Map(), agentsById = S._agentsById;
   const cropDrought = S.tick < S.drought ? 0.4 : 1;
   const cropScarcity = 1.2 - 0.5 * P.scarcity;
   const add = (n, c) => { if (!claims.has(n.id)) claims.set(n.id, { n, list: [] }); claims.get(n.id).list.push(c); };
   let childrenByVillage;
+  const helpBack = S.hero?.helpBack?.ret?.day === S.tick ? S.hero.helpBack.ret : null; // С1.2: a neighbour gives back part of his day
   for (const g of S.groups) {
     const k = g.members.length, syn = (1 + P.synergy * 4 * (1 - Math.exp(-(k - 1) / 6))) / (1 + g.entropy);
     const n = nodeOf(S, g.target);
@@ -17865,7 +18270,10 @@ function produce(S, fishing, light, season) {
         continue;
       }
       const job = m.job;
-      const e = jobSkill(m, job) * m.energy * tm * b.f;
+      const split = work?.a === m ? work : null;
+      const fieldEffort = split?.helpMinutes ? jobSkill(m, 'build') * m.energy * tm * b.f * split.fieldFraction : 0;
+      let e = jobSkill(m, job) * m.energy * tm * b.f * (split ? split.woodFraction : 1);
+      if (helpBack !== null && id === helpBack.who) e *= 1 - helpBackWork(S, g, m, b, tm, syn, ironBonus);
       let worked = false;
       if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.12 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
       else if (job === 'farm') {
@@ -17933,10 +18341,15 @@ function produce(S, fishing, light, season) {
         }
       }
       else if (g.craftOrders?.[job]) worked = craftWork(S, g, m, e * syn);
-      if (worked) {
+      const helped = split && workCommonField(S, g, m, split, fieldEffort * syn, buildingSeason);
+      if (worked || helped) {
         if (harvest && job === 'farm') harvest.farmDays++;
-        m.eff += e; m.energy -= effortCost * b.f; workers++;
-        const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009;
+        const woodTime = worked ? (split ? split.woodFraction : 1) : 0;
+        m.eff += (worked ? e : 0) + (helped ? fieldEffort : 0);
+        m.energy -= effortCost * b.f * (woodTime + (helped ? split.fieldFraction : 0));
+        workers++;
+        if (!worked) continue;
+        const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009 * woodTime;
         if (before < 1 && m.xp[m.job] >= 1) { m.master = m.job; bio(S, m, 'master', `Становится мастером: ${TITLE[m.job]}${m.teacherName ? `, как ${m.sex === 'f' ? 'её' : 'его'} учитель ${m.teacherName}` : ''}`); if (!S.masters) S.masters = {}; if (!S.masters[m.job]) { S.masters[m.job] = 1; log(S, 'tech', `${m.name} становится первым в мире: ${TITLE[m.job]}`, m.x, m.y, g.hue, { why: `Три года одной и той же работы. Опыт поднимает выработку на 60%, поэтому вождь ставит мастера на его дело в первую очередь. Так рождается специализация.`, who: [m.id], gs: [g.id] }); } }
       }
     }
@@ -18901,7 +19314,7 @@ function restore(str) {
   return S;
 }
 
-return { leanParts, leanOf, heroGathering, heroFavors, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

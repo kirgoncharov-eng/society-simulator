@@ -98,7 +98,7 @@ document.addEventListener('click', async ev => {
 function heroPowerHtml(a, g) {
   if (typeof SIM.heroPower !== 'function' || a.age < 18) return '';
   const P = SIM.heroPower(S);
-  if (!P || !P.L) return P && P.leader ? `<div class="rel hero-power"><b>Вы — глава «${esc(g.name)}»</b><p class="note">Держите людей: недовольные уходят или ищут нового вождя. Дружина и порядок берегут от переворота, а слишком большая доля в общем хлебе — копит обиду.</p></div>` : '';
+  if (!P || !P.L) return P && P.leader ? `<div class="rel hero-power"><b>Вы — глава «${esc(g.name)}»</b><p class="note">Держите людей: недовольные уходят или ищут нового вождя. Дружина и порядок берегут от переворота, а слишком большая доля в общем хлебе — копит обиду.</p>${heroPromisesHtml(a)}</div>` : '';
   const needN = Math.floor(P.need * P.of) + 1, pct = Math.min(100, Math.round(100 * P.frac / Math.max(0.01, P.need)));
   const names = P.sup.slice(0, 6).map(id => personBtn(id)).join(', ');
   const acts = [
@@ -110,7 +110,20 @@ function heroPowerHtml(a, g) {
   return `<div class="rel hero-power"><b>Дорога к власти</b> <small class="note">во главе «${esc(g.name)}» — ${esc(P.Lname)}</small>
     <div class="hp-meter" title="Сколько людей встанут за вас против вождя"><i style="width:${pct}%"></i></div>
     <p class="note">За вас встанут ${P.n} из ${P.of}${names ? `: ${names}` : ''}. Чтобы взять власть, нужно ${needN}${P.rets ? ` — у вождя ${P.rets} в дружине, они за него` : ''}. Доверие растёт от пиров, от помощи в голод и честных рядов; падает от отказов и обид.</p>
-    <div class="fbtn">${acts}</div>${heroGatheringHtml(a)}${heroFavorsHtml(a)}</div>`;
+    <div class="fbtn">${acts}</div>${heroGatheringHtml(a)}${heroPromisesHtml(a)}${heroFavorsHtml(a)}</div>`;
+}
+// КМ10.3: the word given to the village — before the gathering a way to win people, after it the terms of the rule
+const PROMISE_ST = { given: 'дано', kept: 'держите', broken: 'нарушено' };
+function heroPromisesHtml(a) {
+  const R = typeof SIM.heroPromises === 'function' && SIM.heroPromises(S);
+  if (!R || (!R.list.length && !R.can.length)) return '';
+  const names = ids => ids.map(id => S._a.get(id)).filter(Boolean).map(m => m.name).join(', ');
+  const li = x => `<li><b>${esc(x.word.charAt(0).toUpperCase() + x.word.slice(1))}</b> <small class="prom-${x.st}">${PROMISE_ST[x.st]}</small>
+    ${x.st === 'broken' ? `<br><small class="note">${esc(x.why)}${x.left.length ? `; ушли: ${esc(names(x.left))}` : ''}</small>` : x.n ? `<br><small class="note">за это слово: ${esc(names(x.backers))}${x.n > x.backers.length ? ` и ещё ${x.n - x.backers.length}` : ''}${R.chief ? ' — нарушите, и они отвернутся, а кто вовсе перестанет верить, уйдёт' : ''}</small>` : ''}</li>`;
+  const btn = x => `<button type="button" data-hero-cmd="promise:${x.k}" title="Слово тронет ${x.n} ${x.n === 1 ? 'человека' : 'человек'}. Станете главой — с вас спросят">Обещать: ${esc(x.word)} (${x.n})</button>`;
+  return `<details class="hero-prom" ${R.list.length ? 'open' : ''}><summary>${R.chief ? 'Ваше слово деревне' : 'Обещания сходу'} (${R.list.length})</summary>
+    <p class="note">${R.chief ? 'Что вы обещали, пока шли к власти, — теперь условия вашей власти.' : `Обещание сходу привлекает тех, кому оно по душе. Станете главой — оно станет уговором: нарушите, и они отвернутся, а кто перестанет верить вовсе — уйдёт к соседям. Не больше ${R.max} обещаний.`}</p>
+    ${R.list.length ? `<ul class="favor-list">${R.list.map(li).join('')}</ul>` : ''}${R.can.length ? `<div class="fbtn">${R.can.map(btn).join('')}</div>` : ''}</details>`;
 }
 // КМ10.2: the gathering with faces — who is for, who follows a voucher, who wavers and what sways him, who is against
 const GATH_SIDE = { for: 'За вас', follow: 'Пойдут за поручителем', waver: 'Колеблются', against: 'Против', guard: 'Дружина вождя' };

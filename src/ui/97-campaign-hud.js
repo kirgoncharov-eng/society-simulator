@@ -342,6 +342,10 @@ const CAMP_HUD = (() => {
   }
 
   function heroRoleShort(a, g) {
+    if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.heroActivityLabel) {
+      const live = DAY_SCENE.heroActivityLabel();
+      if (live) return live;
+    }
     if (!g) return 'Одиночка';
     if (a.role === 'leader') return `Глава`;
     if (a.role === 'retainer') return 'Дружинник';
