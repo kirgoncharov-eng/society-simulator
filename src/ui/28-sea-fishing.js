@@ -202,21 +202,46 @@ function renderSeaVessels3D(W0, now) {
   const glbBoat = typeof GLB3D !== 'undefined' && !!GLB3D.boat?.hull;
   const wk = W0.weather?.kind || 'clear';
   const seaSwell = W0.frozen || reduce ? 0 : wk === 'storm' ? 1.95 : wk === 'rain' ? 1.38 : 1.0;
+  // Snap a resting/beached boat to actual shoreline water edge so no vessel sits stranded on dry snow/hills
+  const snapBoatToShore = (x, y, dx, dy) => {
+    const h0 = gh(x, y);
+    if (h0 <= wy + 0.65) return { x, y, yPos: Math.max(wy - 0.15, h0) };
+    const len = Math.hypot(dx, dy);
+    const dirs = len > 0.01
+      ? [[dx / len, dy / len], [1, 0], [-1, 0], [0, 1], [0, -1], [0.707, 0.707], [-0.707, 0.707], [0.707, -0.707], [-0.707, -0.707]]
+      : [[1, 0], [-1, 0], [0, 1], [0, -1], [0.707, 0.707], [-0.707, 0.707], [0.707, -0.707], [-0.707, -0.707]];
+    for (const [ux, uy] of dirs) {
+      for (let dist = 2; dist <= 26; dist += 2) {
+        const nx = x + ux * dist, ny = y + uy * dist;
+        if (nx < 6 || nx > 994 || ny < 6 || ny > 994) break;
+        const hn = gh(nx, ny);
+        if (hn <= wy + 0.55) return { x: nx, y: ny, yPos: Math.max(wy - 0.12, hn) };
+      }
+    }
+    return null;
+  };
+
   for (const b of W0.boats || []) {
     const p = boatPos(b, W0.tick);
     if (!p || hb >= maxH) continue;
+    let bx = p.x, by = p.y;
     const ph = now / 520 + b.t * 0.7;
     const bob = p.beached ? 0 : Math.sin(ph) * 0.45 * seaSwell;
     const pitch = p.beached ? 0 : Math.cos(ph * 0.85) * 0.045 * seaSwell;
     const roll = p.beached ? 0 : Math.sin(ph * 1.15 + 1.1) * 0.065 * seaSwell;
     const afloat = wy + (glbBoat ? -0.25 : 0.5) + bob;
-    const hullY = p.beached ? Math.max(wy + 0.1, gh(p.x, p.y)) : afloat;
+    let hullY = afloat;
+    if (p.beached) {
+      const snapped = snapBoatToShore(bx, by, -Math.cos(p.a), -Math.sin(p.a));
+      if (!snapped) continue;
+      bx = snapped.x; by = snapped.y; hullY = snapped.yPos;
+    }
     const sc = p.fade * 0.92;
-    setInst3(V3.hull, hb, p.x, hullY + (glbBoat ? 0 : 1.4), p.y, sc, sc * 0.95, sc * 0.95, -p.a, pitch, roll);
+    setInst3(V3.hull, hb, bx, hullY + (glbBoat ? 0 : 1.4), by, sc, sc * 0.95, sc * 0.95, -p.a, pitch, roll);
     V3.hull.setColorAt(hb++, colSettlerHull);
     if (!p.beached && sl < maxS) {
       const billow = 1 + Math.sin(ph * 1.3) * 0.05 * seaSwell;
-      setInst3(V3.sail, sl, p.x, afloat + 10.8, p.y, sc, sc, sc * billow, -p.a, pitch * 0.65, roll * 0.85);
+      setInst3(V3.sail, sl, bx, afloat + 10.8, by, sc, sc, sc * billow, -p.a, pitch * 0.65, roll * 0.85);
       V3.sail.setColorAt(sl++, colSettlerSail);
     }
   }
@@ -224,15 +249,23 @@ function renderSeaVessels3D(W0, now) {
   // 2. Village sea fishing boats (curved open clinker skiff — gentle pier ripple when moored, full wave roll/pitch at sea!)
   for (const b of collectFishingBoats(W0, now)) {
     if (hb >= maxH) break;
-    const phase = now / 580 + b.x * 0.09 + b.y * 0.05;
+    let bx = b.x, by = b.y;
+    const phase = now / 580 + bx * 0.09 + by * 0.05;
     const rockK = b.atSea ? seaSwell : (b.pier ? seaSwell * 0.34 : 0);
     const bob = rockK > 0 ? Math.sin(phase) * 0.35 * rockK : 0;
     const roll = rockK > 0 ? Math.cos(phase * 0.85) * 0.085 * rockK : 0;
     const pitch = rockK > 0 ? Math.sin(phase * 0.65 + 0.7) * 0.045 * rockK : 0;
-    const hullY = b.atSea
-      ? (wy + (glbBoat ? -0.18 : 0.05) + bob)
-      : (b.pier ? wy + (glbBoat ? -0.12 : 0.25) + bob : Math.max(wy + 0.05, gh(b.x, b.y)));
-    setInst3(V3.hull, hb, b.x, hullY + (glbBoat ? 0 : 0.45), b.y, 0.56, 0.58, 0.60, -b.a, pitch, roll);
+    let hullY;
+    if (b.atSea) {
+      hullY = wy + (glbBoat ? -0.18 : 0.05) + bob;
+    } else if (b.pier) {
+      hullY = wy + (glbBoat ? -0.12 : 0.25) + bob;
+    } else {
+      const snapped = snapBoatToShore(bx, by, Math.cos(b.a), Math.sin(b.a));
+      if (!snapped) continue;
+      bx = snapped.x; by = snapped.y; hullY = snapped.yPos;
+    }
+    setInst3(V3.hull, hb, bx, hullY + (glbBoat ? 0 : 0.45), by, 0.56, 0.58, 0.60, -b.a, pitch, roll);
     V3.hull.setColorAt(hb++, colFishHull);
   }
 
