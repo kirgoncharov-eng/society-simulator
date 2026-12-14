@@ -18,6 +18,7 @@ const DAY_SCENE = (() => {
     hoverId: null,    // hovered neighbor id on 3D/2D map or pin
     hoverBack: false, // hovering the "turn back to woods" control
     inspectId: null,  // clicked neighbor id (inspection on map; never moves hero)
+    forestPick: null, // clicked world point { x, y } on trees/forest for cutWood preview
     busy: false,
     feedback: '',
     feedbackAt: 0,
@@ -28,16 +29,19 @@ const DAY_SCENE = (() => {
     lastLeadKey: '',
     candidates: [],   // [{ a, opt, isSiteWorker }]
     optCache: new Map(),
-    lastOrderRes: null, // cached { day, kind, who, arrive, until, back, lost, minutes } while forecast recalculates
-    dayBase: null,      // { seed, day, logs, field, need, hadHelp, hadTurnBack }
-    summary: null,      // { fromDay, toDay, logsBefore, logsAfter, fieldBefore, fieldAfter, fieldNeed, hadHelp, hadTurnBack, hb }
-    // 3D visuals (created lazily; 0 draw calls when hidden, <= 4 draw calls when active)
+    lastOrderRes: null, // cached { day, kind, who, spot, arrive, until, back, lost, minutes, logs, segments } while forecast recalculates
+    dayBase: null,      // { seed, day, logs, field, need, hadHelp, hadTurnBack, hadCutWood }
+    summary: null,      // { fromDay, toDay, logsBefore, logsAfter, fieldBefore, fieldAfter, fieldNeed, hadHelp, hadTurnBack, woodWork, hb }
+    // 3D visuals (created lazily; 0 draw calls when hidden, <= 6 draw calls when previewing cutWood)
     pathMesh: null,
     pathMat: null,
+    delivMesh: null,
+    delivMat: null,
     woodGhost: null,
     woodRing: null,
     heroRing: null,
     siteRing: null,
+    forestRing: null,
     lastSceneRef: null,
     pendingCam: null
   };
@@ -70,7 +74,7 @@ const DAY_SCENE = (() => {
 
   function orderSig(world) {
     const list = readDayWorkOrders(world);
-    return list.map(o => `${o.kind}:${o.who ?? ''}:${o.minute ?? ''}`).join(',');
+    return list.map(o => `${o.kind}:${o.who ?? ''}:${o.cell ?? ''}:${o.minute ?? ''}`).join(',');
   }
 
   function clearOptCache() {
@@ -88,15 +92,23 @@ const DAY_SCENE = (() => {
     const segs = plan && Array.isArray(plan.workSegments) && plan.workSegments.length ? plan.workSegments : null;
     const nowMin = Math.floor(S.minute || 0);
     const cached = st.lastOrderRes && st.lastOrderRes.day === S.tick ? st.lastOrderRes : null;
+    const effSegs = segs || (cached && Array.isArray(cached.segments) ? cached.segments : null);
 
-    let arrive = cached?.arrive, until = cached?.until, back = cached?.back;
-    let routeOut = null, routeBack = null, activeSeg = null;
-    if (segs) {
-      activeSeg = segs.find(s => s.start <= nowMin && nowMin < s.end) || null;
-      const walkTo = segs[0] && segs[0].kind === 'walk' ? segs[0] : null;
-      const buildSeg = segs.find(s => s.kind === 'build') || null;
-      const walkBack = segs.length > 1 && segs[segs.length - 1].kind === 'walk' ? segs[segs.length - 1] : null;
-      if (ord.kind === 'resumeWood') {
+    let arrive = cached?.arrive, until = cached?.until, back = cached?.back, homeAt = null;
+    let routeOut = null, routeBack = null, routeDelivery = null, routeHome = null, activeSeg = null, spot = cached?.spot || null;
+    if (effSegs) {
+      activeSeg = effSegs.find(s => s.start <= nowMin && nowMin < s.end) || null;
+      const walkTo = effSegs[0] && effSegs[0].kind === 'walk' ? effSegs[0] : null;
+      const buildSeg = effSegs.find(s => s.kind === 'build') || null;
+      const woodSeg = effSegs.find(s => s.kind === 'wood') || null;
+      const delivSeg = effSegs.find(s => s.kind === 'delivery') || null;
+      const walkBack = effSegs.length > 1 && effSegs[effSegs.length - 1].kind === 'walk' ? effSegs[effSegs.length - 1] : null;
+      if (ord.kind === 'cutWood') {
+        if (walkTo) { arrive = walkTo.arrive ?? walkTo.end; routeOut = walkTo.route || null; }
+        if (woodSeg) { arrive = woodSeg.start; until = woodSeg.end; if (woodSeg.place) spot = { ...woodSeg.place, cell: ord.cell ?? spot?.cell }; }
+        if (delivSeg) { back = delivSeg.end ?? delivSeg.arrive; routeDelivery = delivSeg.route || null; }
+        if (walkBack && walkBack !== walkTo) { homeAt = walkBack.end ?? walkBack.arrive; routeHome = walkBack.route || null; }
+      } else if (ord.kind === 'resumeWood') {
         if (walkBack) { arrive = walkBack.arrive; back = walkBack.arrive; routeBack = walkBack.route || null; }
       } else {
         if (walkTo) { arrive = walkTo.arrive; routeOut = walkTo.route || null; }
@@ -108,14 +120,20 @@ const DAY_SCENE = (() => {
       ord,
       kind: ord.kind,
       who: helpOrd ? helpOrd.who : ord.who,
+      cell: ord.cell ?? spot?.cell ?? null,
+      spot,
       arrive: Number.isFinite(arrive) ? arrive : (Number.isFinite(ord.arrive) ? ord.arrive : null),
       until: Number.isFinite(until) ? until : (Number.isFinite(ord.until) ? ord.until : null),
       back: Number.isFinite(back) ? back : (Number.isFinite(ord.back) ? ord.back : null),
+      homeAt: Number.isFinite(homeAt) ? homeAt : null,
       activeSeg,
-      worked: segs?.filter(seg => seg.kind === 'build').reduce((n, seg) => n + seg.end - seg.start, 0) ?? cached?.minutes ?? 0,
+      worked: effSegs?.filter(seg => seg.kind === 'build').reduce((n, seg) => n + seg.end - seg.start, 0) ?? cached?.minutes ?? 0,
+      woodMinutes: effSegs?.filter(seg => seg.kind === 'wood').reduce((n, seg) => n + seg.end - seg.start, 0) ?? (ord.kind === 'cutWood' ? cached?.minutes ?? 0 : 0),
       routeOut,
       routeBack,
-      segs
+      routeDelivery,
+      routeHome,
+      segs: effSegs
     };
   }
 
@@ -124,6 +142,19 @@ const DAY_SCENE = (() => {
     const tm = activeTiming();
     if (!tm) return '';
     const nowMin = Math.floor(S.minute || 0);
+    if (tm.kind === 'cutWood') {
+      if (tm.activeSeg) {
+        if (tm.activeSeg.kind === 'wood') return 'Рубит лес топором';
+        if (tm.activeSeg.kind === 'delivery') return 'Несёт брёвна';
+        if (tm.back != null && nowMin >= tm.back) return 'Идёт домой';
+        return 'Идёт к лесу';
+      }
+      if (tm.arrive != null && nowMin < tm.arrive) return 'Идёт к лесу';
+      if (tm.until != null && nowMin < tm.until) return 'Рубит лес топором';
+      if (tm.back != null && nowMin < tm.back) return 'Несёт брёвна';
+      if (tm.homeAt != null && nowMin < tm.homeAt) return 'Идёт домой';
+      return '';
+    }
     if (tm.activeSeg) {
       if (tm.activeSeg.kind === 'build') return 'Помогает на поле';
       if (tm.kind === 'resumeWood' || (tm.segs && tm.activeSeg === tm.segs[tm.segs.length - 1] && tm.segs.length > 1)) {
@@ -139,6 +170,43 @@ const DAY_SCENE = (() => {
       return 'Возвращается в лес';
     }
     return '';
+  }
+
+  function cellOfWorld(x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x >= 1000 || y < 0 || y >= 1000) return -1;
+    const ci = Math.min(49, Math.max(0, Math.floor(x / 20)));
+    const cj = Math.min(49, Math.max(0, Math.floor(y / 20)));
+    return cj * 50 + ci;
+  }
+
+  function isForestWorldPoint(x, y) {
+    if (!S) return false;
+    const c = cellOfWorld(x, y);
+    if (c < 0) return false;
+    if (S.ter && S.ter[c] === 'f') return true;
+    if (Array.isArray(S.forest) && S.forest[c] >= 2) return true;
+    if (Array.isArray(S.wood) && S.wood[c] > 0.25) return true;
+    return false;
+  }
+
+  function queryWoodOption(x, y, minute) {
+    if (!S || !heroOn() || !hasContract()) return null;
+    const min = Math.floor(minute != null ? minute : (S.minute || 0));
+    const cell = cellOfWorld(x, y);
+    if (cell < 0) return { ok: false, why: 'Выберите лес на острове.' };
+    const key = `${S.seed}:${S.tick}:${min}:${orderSig(S)}:cutWood:${cell}`;
+    if (st.optCache.has(key)) return st.optCache.get(key);
+    const req = { day: S.tick, minute: min, kind: 'cutWood', x, y };
+    let out = null;
+    try {
+      const res = SIM.dayWorkOption(S, req);
+      out = res ? { ...res, req } : null;
+    } catch (e) {
+      out = { ok: false, why: 'Сейчас здесь рубить нельзя.', req };
+    }
+    if (st.optCache.size > 32) st.optCache.clear();
+    st.optCache.set(key, out);
+    return out;
   }
 
   function queryOption(kind, who, minute) {
@@ -211,7 +279,8 @@ const DAY_SCENE = (() => {
       field: rs.field,
       fieldNeed: rs.fieldNeed,
       hadHelp: false,
-      hadTurnBack: false
+      hadTurnBack: false,
+      hadCutWood: false
     };
   }
 
@@ -426,7 +495,65 @@ const DAY_SCENE = (() => {
     return res;
   }
 
-  /* ----- 5. Active preview state (hover or inspect on map, or hover turn-back) ----- */
+  async function issueWoodOrder(x, y) {
+    if (!S || !heroOn() || st.busy) return null;
+    if (!hasContract()) {
+      st.feedback = 'Ждёт подключения С1.5 (PR #205) в движке';
+      st.feedbackAt = performance.now();
+      updateInspectPop(true);
+      updateDayBar(true);
+      return null;
+    }
+    const min = Math.floor(S.minute || 0);
+    const cmd = { day: S.tick, minute: min, kind: 'cutWood', x, y };
+
+    st.busy = true;
+    st.feedback = '';
+    updateInspectPop(true);
+    updateDayBar(true);
+
+    let res = null;
+    try {
+      res = await mainRunner.orderDayWork(cmd, min);
+    } catch (e) {
+      res = { ok: false, why: 'Не удалось передать приказ в симуляцию.' };
+    }
+    st.busy = false;
+
+    if (res && res.ok) {
+      clearOptCache();
+      st.lastOrderRes = { day: S.tick, kind: 'cutWood', x, y, ...res };
+      if (st.dayBase && st.dayBase.day === S.tick) st.dayBase.hadCutWood = true;
+      st.forestPick = null;
+      st.inspectId = null;
+      st.hoverBack = false;
+      st.skipUntil = null;
+      const arrTxt = Number.isFinite(res.arrive) ? ` · начало в ${fmtMin(res.arrive)}` : '';
+      const backTxt = Number.isFinite(res.back) ? ` · доставка к ${fmtMin(res.back)}` : '';
+      st.feedback = `Рубите выбранный лес${arrTxt}${backTxt}`;
+      st.feedbackAt = performance.now();
+      if (typeof GUIDE !== 'undefined') {
+        GUIDE.toast = st.feedback;
+        GUIDE.toastAt = S.tick;
+      }
+      // Reset forecast and rebuild plans from engine SIM.prepareDay; preserve current pause state!
+      if (typeof refreshDailyPlan === 'function') refreshDailyPlan();
+      if (typeof speedTo === 'function' && effectiveMode !== 'scene') speedTo('scene');
+      if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
+    } else {
+      st.feedback = (res && res.why) || 'Сейчас здесь рубить нельзя.';
+      st.feedbackAt = performance.now();
+    }
+
+    scanCandidates(true);
+    updateInspectPop(true);
+    updateLead(true);
+    updateDayBar(true);
+    if (typeof card === 'function' && sel != null) card();
+    return res;
+  }
+
+  /* ----- 5. Active preview state (hover or inspect on map, forest pick, or hover turn-back) ----- */
   function currentPreview() {
     if (!S || !heroOn() || !dayWatch) return null;
     const h = heroA();
@@ -434,6 +561,27 @@ const DAY_SCENE = (() => {
     const from = personPos(h.id);
     if (!from) return null;
     const nowMin = Math.floor(S.minute || 0);
+
+    // 0. Selected forest spot for cutWood preview (shows real walk + delivery segments)
+    if (st.forestPick) {
+      const opt = queryWoodOption(st.forestPick.x, st.forestPick.y, nowMin);
+      const spot = (opt && opt.spot) || st.forestPick;
+      const segs = opt && Array.isArray(opt.segments) ? opt.segments : null;
+      const walkSeg = segs && segs.find(s => s.kind === 'walk');
+      const delivSeg = segs && segs.find(s => s.kind === 'delivery');
+      return {
+        kind: 'cutWood',
+        from,
+        to: spot,
+        spot,
+        opt: { ...(opt || {}), route: walkSeg?.route || null },
+        deliveryRoute: delivSeg?.route || null,
+        woodPos: null,
+        color: opt && !opt.ok ? 0x8a7d6a : 0xd49434,
+        cssColor: opt && !opt.ok ? '#8a7d6a' : '#c98628',
+        nowMin
+      };
+    }
 
     // 1. Hovering "turn back to woods"
     if (st.hoverBack) {
@@ -513,6 +661,29 @@ const DAY_SCENE = (() => {
           nowMin
         };
       }
+    } else if (tm && tm.kind === 'cutWood') {
+      const endLim = tm.homeAt ?? tm.back ?? tm.until ?? Infinity;
+      if (nowMin <= endLim) {
+        const walkingOut = tm.arrive != null && nowMin < tm.arrive;
+        const delivering = tm.until != null && tm.back != null && nowMin >= tm.until && nowMin < tm.back;
+        const goingHome = tm.back != null && nowMin >= tm.back;
+        const mainRoute = walkingOut ? tm.routeOut : (delivering ? tm.routeDelivery : (goingHome ? tm.routeHome : null));
+        const mainTo = mainRoute && mainRoute.points && mainRoute.points.length
+          ? mainRoute.points[mainRoute.points.length - 1]
+          : (tm.spot || from);
+        return {
+          kind: 'activeCutWood',
+          from,
+          to: mainTo,
+          spot: tm.spot,
+          opt: { ...tm, route: mainRoute },
+          deliveryRoute: walkingOut || (tm.until != null && nowMin < tm.until) ? tm.routeDelivery : null,
+          woodPos: null,
+          color: delivering ? 0xa8652c : (walkingOut ? 0x5d8446 : 0x7a6850),
+          cssColor: delivering ? '#a8652c' : (walkingOut ? '#5d8446' : '#7a6850'),
+          nowMin
+        };
+      }
     }
     return null;
   }
@@ -525,10 +696,13 @@ const DAY_SCENE = (() => {
     if (st.lastSceneRef !== V3.scene) {
       st.pathMesh = null;
       st.pathMat = null;
+      st.delivMesh = null;
+      st.delivMat = null;
       st.woodGhost = null;
       st.woodRing = null;
       st.heroRing = null;
       st.siteRing = null;
+      st.forestRing = null;
       st.lastSceneRef = V3.scene;
     }
     if (!st.pathMesh) {
@@ -546,6 +720,22 @@ const DAY_SCENE = (() => {
       st.pathMesh.visible = false;
       st.pathMesh.frustumCulled = false;
       V3.scene.add(st.pathMesh);
+    }
+    if (!st.delivMesh) {
+      const geo = new THREE.PlaneGeometry(1.55, 3.0);
+      geo.rotateX(-Math.PI / 2);
+      st.delivMat = new THREE.MeshBasicMaterial({
+        color: 0xa8652c,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      st.delivMesh = new THREE.InstancedMesh(geo, st.delivMat, PATH_DASHES);
+      st.delivMesh.renderOrder = 8;
+      st.delivMesh.visible = false;
+      st.delivMesh.frustumCulled = false;
+      V3.scene.add(st.delivMesh);
     }
     if (!st.woodGhost) {
       // Translucent "un-chopped woodpile slice" + subtle ground ring at hero's chopping spot
@@ -607,7 +797,60 @@ const DAY_SCENE = (() => {
       st.siteRing.visible = false;
       V3.scene.add(st.siteRing);
     }
+    if (!st.forestRing) {
+      const geo = new THREE.RingGeometry(4.0, 5.1, 32);
+      geo.rotateX(-Math.PI / 2);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x4e863e,
+        transparent: true,
+        opacity: 0.88,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      st.forestRing = new THREE.Mesh(geo, mat);
+      st.forestRing.renderOrder = 7;
+      st.forestRing.visible = false;
+      V3.scene.add(st.forestRing);
+    }
     return true;
+  }
+
+  function fillDashMesh(mesh, mat, pts, hexColor, opacity) {
+    if (!mesh || !pts || pts.length < 2) {
+      if (mesh) mesh.visible = false;
+      return;
+    }
+    const totalLen = pts.reduce((acc, p, i) => i ? acc + Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) : 0, 0);
+    if (totalLen < 2.5) { mesh.visible = false; return; }
+    const dashCount = Math.max(2, Math.min(PATH_DASHES, Math.floor(totalLen / 5.5)));
+    const dummy = V3.dummy || new THREE.Object3D();
+    let placed = 0;
+    for (let i = 0; i < dashCount; i++) {
+      const f = (i + 0.5) / dashCount;
+      const targetD = f * totalLen;
+      let acc = 0, px = pts[0].x, py = pts[0].y, yaw = 0;
+      for (let j = 1; j < pts.length; j++) {
+        const seg = Math.hypot(pts[j].x - pts[j - 1].x, pts[j].y - pts[j - 1].y);
+        if (acc + seg >= targetD || j === pts.length - 1) {
+          const u = seg > 1e-4 ? Math.max(0, Math.min(1, (targetD - acc) / seg)) : 0;
+          px = pts[j - 1].x + (pts[j].x - pts[j - 1].x) * u;
+          py = pts[j - 1].y + (pts[j].y - pts[j - 1].y) * u;
+          yaw = Math.atan2(pts[j].x - pts[j - 1].x, pts[j].y - pts[j - 1].y);
+          break;
+        }
+        acc += seg;
+      }
+      dummy.position.set(px, gh(px, py) + 0.55, py);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(placed++, dummy.matrix);
+    }
+    mesh.count = placed;
+    mesh.instanceMatrix.needsUpdate = true;
+    mat.color.setHex(hexColor);
+    mat.opacity = opacity;
+    mesh.visible = placed > 0;
   }
 
   function sampleRoutePoints(pv) {
@@ -651,42 +894,30 @@ const DAY_SCENE = (() => {
     const pv = currentPreview();
     if (!pv || !V3.on || !V3.ready) {
       st.pathMesh.visible = false;
+      if (st.delivMesh) st.delivMesh.visible = false;
+      if (st.forestRing) st.forestRing.visible = false;
       st.woodGhost.visible = false;
       updatePins(null);
       return;
     }
 
-    const pts = sampleRoutePoints(pv);
-    const totalLen = pts.reduce((acc, p, i) => i ? acc + Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) : 0, 0);
-    const dashCount = Math.max(2, Math.min(PATH_DASHES, Math.floor(totalLen / 5.5)));
-    const dummy = V3.dummy || new THREE.Object3D();
-    let placed = 0;
-    for (let i = 0; i < dashCount; i++) {
-      const f = (i + 0.5) / dashCount;
-      const targetD = f * totalLen;
-      let acc = 0, px = pts[0].x, py = pts[0].y, yaw = 0;
-      for (let j = 1; j < pts.length; j++) {
-        const seg = Math.hypot(pts[j].x - pts[j - 1].x, pts[j].y - pts[j - 1].y);
-        if (acc + seg >= targetD || j === pts.length - 1) {
-          const u = seg > 1e-4 ? Math.max(0, Math.min(1, (targetD - acc) / seg)) : 0;
-          px = pts[j - 1].x + (pts[j].x - pts[j - 1].x) * u;
-          py = pts[j - 1].y + (pts[j].y - pts[j - 1].y) * u;
-          yaw = Math.atan2(pts[j].x - pts[j - 1].x, pts[j].y - pts[j - 1].y);
-          break;
-        }
-        acc += seg;
+    const showMainPts = pv.kind === 'activeCutWood' && !(pv.opt && pv.opt.route && pv.opt.route.points?.length >= 2)
+      ? null
+      : sampleRoutePoints(pv);
+    fillDashMesh(st.pathMesh, st.pathMat, showMainPts, pv.color, pv.kind === 'activeHelp' || pv.kind === 'activeCutWood' ? 0.72 : 0.92);
+
+    const delivPts = pv.deliveryRoute && Array.isArray(pv.deliveryRoute.points) && pv.deliveryRoute.points.length >= 2
+      ? pv.deliveryRoute.points : null;
+    fillDashMesh(st.delivMesh, st.delivMat, delivPts, 0xa8652c, pv.kind === 'cutWood' ? 0.82 : 0.56);
+
+    if (st.forestRing) {
+      const fSpot = (pv.kind === 'cutWood' || pv.kind === 'activeCutWood') && pv.spot ? pv.spot : null;
+      st.forestRing.visible = !!fSpot;
+      if (fSpot) {
+        st.forestRing.position.set(fSpot.x, gh(fSpot.x, fSpot.y) + 0.36, fSpot.y);
+        st.forestRing.material.color.setHex(pv.kind === 'cutWood' && pv.opt && !pv.opt.ok ? 0x8a7d6a : 0x4e863e);
       }
-      dummy.position.set(px, gh(px, py) + 0.55, py);
-      dummy.rotation.set(0, yaw, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      st.pathMesh.setMatrixAt(placed++, dummy.matrix);
     }
-    st.pathMesh.count = placed;
-    st.pathMesh.instanceMatrix.needsUpdate = true;
-    st.pathMat.color.setHex(pv.color);
-    st.pathMat.opacity = pv.kind === 'activeHelp' ? 0.68 : 0.92;
-    st.pathMesh.visible = placed > 0;
 
     // Show translucent woodpile slice at hero's wood spot when previewing leaving the woods
     const showWoodLoss = pv.kind === 'helpField' && (!pv.opt || pv.opt.ok) && pv.woodPos;
@@ -706,22 +937,37 @@ const DAY_SCENE = (() => {
   function draw2D(ctx2, px) {
     const pv = currentPreview();
     if (!pv) { updatePins(null); return; }
-    const pts = sampleRoutePoints(pv);
     ctx2.save();
-    ctx2.strokeStyle = pv.cssColor;
-    ctx2.lineWidth = px(2.2);
-    ctx2.setLineDash([px(5), px(4)]);
-    ctx2.beginPath();
-    pts.forEach((p, i) => {
-      if (i === 0) ctx2.moveTo(p.x, p.y);
-      else ctx2.lineTo(p.x, p.y);
-    });
-    ctx2.stroke();
-    ctx2.setLineDash([]);
-    ctx2.fillStyle = pv.cssColor;
-    ctx2.beginPath();
-    ctx2.arc(pv.to.x, pv.to.y, px(3.8), 0, Math.PI * 2);
-    ctx2.fill();
+    const drawPts = (pts, col, wMul, dash) => {
+      if (!pts || pts.length < 2) return;
+      ctx2.strokeStyle = col;
+      ctx2.lineWidth = px(wMul);
+      ctx2.setLineDash(dash);
+      ctx2.beginPath();
+      pts.forEach((p, i) => { if (i === 0) ctx2.moveTo(p.x, p.y); else ctx2.lineTo(p.x, p.y); });
+      ctx2.stroke();
+      ctx2.setLineDash([]);
+    };
+    const showMainPts = pv.kind === 'activeCutWood' && !(pv.opt && pv.opt.route && pv.opt.route.points?.length >= 2)
+      ? null
+      : sampleRoutePoints(pv);
+    if (showMainPts) {
+      drawPts(showMainPts, pv.cssColor, 2.2, [px(5), px(4)]);
+      ctx2.fillStyle = pv.cssColor;
+      ctx2.beginPath();
+      ctx2.arc(pv.to.x, pv.to.y, px(3.8), 0, Math.PI * 2);
+      ctx2.fill();
+    }
+    if (pv.deliveryRoute && Array.isArray(pv.deliveryRoute.points) && pv.deliveryRoute.points.length >= 2) {
+      drawPts(pv.deliveryRoute.points, '#a8652c', 2.0, [px(4), px(4)]);
+    }
+    if ((pv.kind === 'cutWood' || pv.kind === 'activeCutWood') && pv.spot) {
+      ctx2.strokeStyle = pv.kind === 'cutWood' && pv.opt && !pv.opt.ok ? '#8a7d6a' : '#4a7a3e';
+      ctx2.lineWidth = px(1.8);
+      ctx2.beginPath();
+      ctx2.arc(pv.spot.x, pv.spot.y, px(6.5), 0, Math.PI * 2);
+      ctx2.stroke();
+    }
     if (pv.kind === 'helpField' && (!pv.opt || pv.opt.ok) && pv.woodPos) {
       ctx2.fillStyle = 'rgba(200,88,56,0.34)';
       ctx2.strokeStyle = '#c85838';
@@ -812,24 +1058,36 @@ const DAY_SCENE = (() => {
           : 'Меньше леса за сегодня';
         parts.push(`<div class="ds-wood-tag" style="left:${sp.x.toFixed(0)}px;top:${sp.y.toFixed(0)}px">${esc(lossTxt)}</div>`);
       }
+    } else if (pv && pv.kind === 'activeCutWood' && pv.spot && !st.forestPick && (pv.opt?.until == null || Math.floor(S.minute || 0) < pv.opt.until)) {
+      const sp = projectWorld(pv.spot.x, pv.spot.y, 4.6);
+      if (sp) {
+        const tagTxt = pv.opt && Number.isFinite(pv.opt.until) ? `Выбранный лес · до ${fmtMin(pv.opt.until)}` : 'Выбранный лес';
+        parts.push(`<div class="ds-wood-tag is-forest" style="left:${clampX(sp.x).toFixed(0)}px;top:${sp.y.toFixed(0)}px">${esc(tagTxt)}</div>`);
+      }
     }
 
     wrap.hidden = parts.length === 0;
     wrap.innerHTML = parts.join('');
 
-    // Keep the inspect pop anchored nicely near the inspected neighbor
+    // Keep the inspect pop anchored nicely near the inspected neighbor or forest spot
     positionInspectPop();
   }
 
   function positionInspectPop() {
     const pop = $('dayScenePop');
-    if (!pop || pop.hidden || st.inspectId == null) return;
+    if (!pop || pop.hidden || (st.inspectId == null && !st.forestPick)) return;
     if (window.innerWidth <= 760) {
       pop.style.left = '';
       pop.style.top = '';
       return;
     }
-    const p = personPos(st.inspectId);
+    let p = null;
+    if (st.forestPick) {
+      const opt = queryWoodOption(st.forestPick.x, st.forestPick.y);
+      p = (opt && opt.spot) || st.forestPick;
+    } else {
+      p = personPos(st.inspectId);
+    }
     const sp = p && projectWorld(p.x, p.y, 7);
     if (!sp) return;
     const pw = plate.clientWidth, ph = plate.clientHeight;
@@ -867,21 +1125,113 @@ const DAY_SCENE = (() => {
     return { walk, loss };
   }
 
+  function forestIconSvg() {
+    return `<svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+      <polygon points="18,4 9,17 14,17 8,26 28,26 22,17 27,17" fill="#4f7c3c"/>
+      <polygon points="18,6 12,16 16,16 11,24 18,24" fill="#63964a"/>
+      <rect x="16" y="25" width="4" height="7" rx="1" fill="#6e4b2a"/>
+    </svg>`;
+  }
+
   function updateInspectPop(force) {
     const pop = $('dayScenePop');
     if (!pop) return;
-    if (!S || !heroOn() || !dayWatch || st.inspectId == null || document.body.classList.contains('full-ui')) {
+    if (!S || !heroOn() || !dayWatch || (st.inspectId == null && !st.forestPick) || document.body.classList.contains('full-ui')) {
       if (!pop.hidden) pop.hidden = true;
       st.lastPopKey = '';
       return;
     }
+
+    const nowMin = Math.floor(S.minute || 0);
+    const contract = hasContract();
+
+    // Branch A: clicked trees / forest spot -> offer "Рубить здесь"
+    if (st.forestPick) {
+      const fx = st.forestPick.x, fy = st.forestPick.y;
+      const cell = cellOfWorld(fx, fy);
+      const opt = contract ? queryWoodOption(fx, fy, nowMin) : null;
+      const tm = activeTiming();
+      const sameActive = !!(tm && tm.kind === 'cutWood' && tm.cell != null && tm.cell === cell);
+      const key = [
+        'forest', cell, S.tick, Math.floor(nowMin / 2), st.busy, st.feedback,
+        sameActive ? 'same' : '',
+        opt ? `${opt.ok}:${opt.why || ''}:${opt.arrive}:${opt.until}:${opt.back}:${opt.minutes}:${opt.logs}` : 'noopt'
+      ].join('|');
+      if (!force && key === st.lastPopKey && !pop.hidden) {
+        positionInspectPop();
+        return;
+      }
+      st.lastPopKey = key;
+
+      const subHead = sameActive
+        ? 'Текущий приказ рубки'
+        : (opt && opt.ok ? 'Разрешённый лес деревни' : 'Участок леса');
+      let actHtml = '';
+      if (!contract) {
+        actHtml = `
+          <button type="button" class="dsp-btn locked" disabled>
+            <b>Рубить здесь</b>
+            <small>Ожидает подключение С1.5 (PR #205) в движке</small>
+          </button>`;
+      } else if (opt && opt.ok) {
+        const walkMin = Number.isFinite(opt.arrive) ? Math.max(0, Math.round(opt.arrive - nowMin)) : null;
+        const sched = [
+          walkMin != null && walkMin > 0 ? `Путь ~${fmtDur(walkMin)} (с ${fmtMin(opt.arrive)})` : (Number.isFinite(opt.arrive) ? `С ${fmtMin(opt.arrive)}` : ''),
+          Number.isFinite(opt.until) ? `рубка до ${fmtMin(opt.until)}` : '',
+          Number.isFinite(opt.back) ? `доставка к ${fmtMin(opt.back)}` : ''
+        ].filter(Boolean).join(' · ');
+        const yieldLine = Number.isFinite(opt.logs) && opt.logs > 0
+          ? `<p class="dsp-cost is-gain"><b>Оценка за смену:</b> ~${fmtNum(opt.logs, 2)} воза${Number.isFinite(opt.minutes) ? ` за ${fmtDur(opt.minutes)}` : ''} · пойдёт на склад и в зачёт избы.</p>`
+          : (Number.isFinite(opt.minutes) && opt.minutes > 0
+            ? `<p class="dsp-cost is-gain"><b>Работа топором:</b> ${fmtDur(opt.minutes)}, затем доставка брёвен в деревню.</p>`
+            : '');
+        actHtml = `
+          <button type="button" class="dsp-btn primary" data-ds-cut-wood data-ds-x="${fx.toFixed(1)}" data-ds-y="${fy.toFixed(1)}" ${st.busy ? 'disabled' : ''}>
+            <b>Рубить здесь</b>
+            <small>${esc(sched || 'Отправиться на эту лесосеку')}</small>
+          </button>
+          ${yieldLine}`;
+      } else {
+        const rawWhy = (opt && opt.why) || 'Сейчас здесь рубить нельзя.';
+        const why = rawWhy === 'Выберите, кому помочь на поле.'
+          ? 'Выбор лесосеки подключится вместе с С1.5 (PR #205) в движке.'
+          : rawWhy;
+        actHtml = `
+          <button type="button" class="dsp-btn locked" disabled>
+            <b>Рубить здесь</b>
+            <small>${esc(why)}</small>
+          </button>`;
+      }
+      const fb = st.feedback && (performance.now() - st.feedbackAt < 5000)
+        ? `<div class="dsp-fb">${esc(st.feedback)}</div>` : '';
+
+      pop.innerHTML = `
+        <div class="dsp-head">
+          <div class="dsp-port is-forest">${forestIconSvg()}</div>
+          <div class="dsp-meta">
+            <strong>Лесосека</strong>
+            <span>${esc(subHead)}</span>
+          </div>
+          <button type="button" class="dsp-x" data-ds-close aria-label="Закрыть">×</button>
+        </div>
+        <div class="dsp-body">
+          ${actHtml}
+          ${fb}
+        </div>
+        <div class="dsp-foot">
+          <span class="dsp-hint">Осмотр не двигает героя · пауза сохранится</span>
+        </div>`;
+      pop.hidden = false;
+      positionInspectPop();
+      return;
+    }
+
+    // Branch B: inspected neighbor (Miro on communal field)
     const cand = findCandidate(st.inspectId);
     if (!cand) { pop.hidden = true; st.inspectId = null; st.lastPopKey = ''; return; }
     const a = cand.a;
     const h = heroA();
     const g = h && h.group != null && S._g.get(h.group);
-    const nowMin = Math.floor(S.minute || 0);
-    const contract = hasContract();
     const opt = contract ? queryOption('helpField', a.id, nowMin) : null;
     const tm = activeTiming();
     const alreadyHelping = tm && tm.kind === 'helpField' && tm.who === a.id && (tm.until == null || nowMin < tm.until);
@@ -987,10 +1337,23 @@ const DAY_SCENE = (() => {
     const primary = st.candidates[0] || null;
     const inspecting = st.inspectId != null ? findCandidate(st.inspectId) : null;
     const inspOpt = inspecting && hasContract() ? queryOption('helpField', inspecting.a.id, nowMin) : null;
+    const forestOpt = st.forestPick && hasContract() ? queryWoodOption(st.forestPick.x, st.forestPick.y, nowMin) : null;
 
     let textHtml = '';
     let actHtml = '';
-    if (tm && tm.kind === 'helpField') {
+    if (st.forestPick && forestOpt && forestOpt.ok) {
+      textHtml = `<b>Выбор лесосеки:</b> придёте в ${fmtMin(forestOpt.arrive)}, рубка до ${fmtMin(forestOpt.until)}, доставка в деревню к ${fmtMin(forestOpt.back)}${Number.isFinite(forestOpt.logs) ? ` (~${fmtNum(forestOpt.logs, 2)} воза)` : ''}.`;
+    } else if (tm && tm.kind === 'cutWood') {
+      if (tm.arrive != null && nowMin < tm.arrive) {
+        textHtml = `<b>Вы идёте к выбранной лесосеке</b> — начнёте рубить в ${fmtMin(tm.arrive)}${tm.until != null ? `, до ${fmtMin(tm.until)}` : ''}.`;
+      } else if (tm.until != null && nowMin < tm.until) {
+        textHtml = `<b>Рубите лес топором на выбранном участке</b> до ${fmtMin(tm.until)}${tm.back != null ? `, потом понесёте брёвна в деревню к ${fmtMin(tm.back)}` : ''}.`;
+      } else if (tm.back != null && nowMin < tm.back) {
+        textHtml = `<b>Несёте нарубленный лес в деревню</b> — на складе к ${fmtMin(tm.back)}.`;
+      } else {
+        textHtml = `<b>Лес доставлен в деревню</b> — возвращаетесь к себе на ночлег.`;
+      }
+    } else if (tm && tm.kind === 'helpField') {
       const partner = tm.who != null ? S._a.get(tm.who) : null;
       const pname = partner ? partner.name : 'соседу';
       if (tm.arrive != null && nowMin < tm.arrive) {
@@ -1009,10 +1372,10 @@ const DAY_SCENE = (() => {
     } else if (hb && hb.state === 'paid' && hb.why) {
       textHtml = `<b>Ответная помощь состоялась:</b> ${esc(hb.why)}.`;
     } else if (primary) {
-      textHtml = `<b>Вы — ${esc(h.name)}.</b> Рубите лес на свою избу. Рядом на общем поле один работает <b>${esc(primary.a.name)}</b> — нажмите на него, чтобы прикинуть путь и цену.`;
+      textHtml = `<b>Вы — ${esc(h.name)}.</b> Рубите лес на свою избу. Нажмите на деревья, чтобы выбрать другую лесосеку, или на <b>${esc(primary.a.name)}</b> на поле.`;
       actHtml = `<button type="button" class="dsl-btn" data-ds-focus-miro="${primary.a.id}">Показать ${esc(primary.a.name)}</button>`;
     } else {
-      textHtml = `<b>Вы — ${esc(h.name)}.</b> Идёт живой день в деревне — наблюдайте или промотайте до утра.`;
+      textHtml = `<b>Вы — ${esc(h.name)}.</b> Нажмите на лес на карте, чтобы задать место рубки, или наблюдайте живой день.`;
     }
 
     const logsTxt = rs.need ? `${fmtNum(rs.logs, 2)} из ${rs.need} возов` : `${fmtNum(rs.logs, 2)} воза`;
@@ -1059,19 +1422,33 @@ const DAY_SCENE = (() => {
     const tm = activeTiming();
     const contract = hasContract();
     const isHelping = !!(tm && tm.kind === 'helpField' && (tm.back == null ? (tm.until == null || nowMin < tm.until) : nowMin < tm.back));
+    const isCutting = !!(tm && tm.kind === 'cutWood' && (tm.homeAt != null ? nowMin < tm.homeAt : (tm.back != null ? nowMin < tm.back : (tm.until == null || nowMin < tm.until))));
     const canTurnBackNow = !!(tm && tm.kind === 'helpField' && (tm.until == null || nowMin < tm.until));
     const backOpt = canTurnBackNow && contract ? queryOption('resumeWood', null, nowMin) : null;
     const pv = currentPreview();
     const hb = typeof SIM.helpBackView === 'function' ? SIM.helpBackView(S) : null;
 
     // Preview / active highlight segments on the sun bar
-    let segWalk = null, segWork = null, segBack = null;
-    if (pv && pv.kind === 'helpField' && pv.opt && pv.opt.ok) {
+    let segWalk = null, segWork = null, segBack = null, segWood = null, segDeliv = null;
+    if (pv && pv.kind === 'cutWood' && pv.opt && pv.opt.ok) {
+      const arr = Number.isFinite(pv.opt.arrive) ? pv.opt.arrive : nowMin;
+      const unt = Number.isFinite(pv.opt.until) ? pv.opt.until : set;
+      const bk = Number.isFinite(pv.opt.back) ? pv.opt.back : null;
+      if (arr > nowMin) segWalk = [nowMin, arr];
+      if (unt > arr) segWood = [arr, unt];
+      if (bk != null && bk > unt) segDeliv = [unt, bk];
+    } else if (pv && pv.kind === 'helpField' && pv.opt && pv.opt.ok) {
       const arr = Number.isFinite(pv.opt.arrive) ? pv.opt.arrive : nowMin + 25;
       const unt = Number.isFinite(pv.opt.until) ? pv.opt.until : arr + 90;
       segWalk = [nowMin, arr];
       segWork = [arr, unt];
       if (Number.isFinite(pv.opt.back) && pv.opt.back > unt) segBack = [unt, pv.opt.back];
+    } else if (isCutting) {
+      const arr = tm.arrive != null ? tm.arrive : nowMin;
+      const unt = tm.until != null ? tm.until : set;
+      if (nowMin < arr) segWalk = [nowMin, arr];
+      if (unt > Math.max(nowMin, arr)) segWood = [Math.max(nowMin, arr), unt];
+      if (tm.back != null && tm.back > Math.max(nowMin, unt)) segDeliv = [Math.max(nowMin, unt), tm.back];
     } else if (isHelping) {
       const arr = tm.arrive != null ? tm.arrive : nowMin;
       const unt = tm.until != null ? tm.until : set;
@@ -1082,9 +1459,18 @@ const DAY_SCENE = (() => {
       segBack = [nowMin, tm.back];
     }
 
-    // Can skip walk while hero is walking to Miro, helping on field, or returning to woods
+    // Can skip walk while hero is walking to Miro/forest, helping/chopping, delivering, or returning
     let skipTarget = null, skipLabel = '';
-    if (isHelping && tm.arrive != null && nowMin < tm.arrive - 1) {
+    if (isCutting && tm.arrive != null && nowMin < tm.arrive - 1) {
+      skipTarget = tm.arrive;
+      skipLabel = `К ${fmtMin(tm.arrive)}`;
+    } else if (isCutting && tm.until != null && nowMin < tm.until - 1) {
+      skipTarget = tm.until;
+      skipLabel = `До ${fmtMin(tm.until)}`;
+    } else if (isCutting && tm.back != null && nowMin < tm.back - 1) {
+      skipTarget = tm.back;
+      skipLabel = `Доставка · ${fmtMin(tm.back)}`;
+    } else if (isHelping && tm.arrive != null && nowMin < tm.arrive - 1) {
       skipTarget = tm.arrive;
       skipLabel = `К ${fmtMin(tm.arrive)}`;
     } else if (isHelping && tm.until != null && nowMin < tm.until - 1) {
@@ -1105,12 +1491,14 @@ const DAY_SCENE = (() => {
 
     const key = [
       S.tick, nowMin, part, st.pace, skipping, skipTarget, playing, st.busy,
-      tm ? `${tm.kind}:${tm.who}:${tm.arrive}:${tm.until}:${tm.back}` : '',
+      tm ? `${tm.kind}:${tm.who}:${tm.cell}:${tm.arrive}:${tm.until}:${tm.back}` : '',
       backOpt ? `${backOpt.ok}:${backOpt.back ?? backOpt.arrive}` : '',
       segWalk ? segWalk.join('-') : '',
       segWork ? segWork.join('-') : '',
+      segWood ? segWood.join('-') : '',
+      segDeliv ? segDeliv.join('-') : '',
       segBack ? segBack.join('-') : '',
-      pv?.kind === 'helpField' ? `help:${pv.who?.id || ''}` : '',
+      pv?.kind === 'helpField' ? `help:${pv.who?.id || ''}` : (pv?.kind === 'cutWood' ? `cut:${pv.spot?.cell ?? ''}:${pv.opt?.ok}` : ''),
       hb ? `${hb.state}:${hb.why || ''}` : ''
     ].join('|');
 
@@ -1126,15 +1514,23 @@ const DAY_SCENE = (() => {
 
     const nowP = pct(nowMin);
     const partner = isHelping && tm.who != null ? S._a.get(tm.who) : null;
-    const statusLine = isHelping
+    const statusLine = isCutting
       ? (tm.arrive != null && nowMin < tm.arrive
-        ? `Идёте к ${partner ? partner.name : 'соседу'} · придёте в ${fmtMin(tm.arrive)}`
+        ? `Идёте к выбранной лесосеке · начало в ${fmtMin(tm.arrive)}`
         : (tm.until != null && nowMin < tm.until
-          ? `Помогаете ${partner ? partner.name : 'на поле'} до ${fmtMin(tm.until)}`
-          : `Возвращаетесь в лес · к ${fmtMin(tm.back)}`))
-      : (tm && tm.kind === 'resumeWood' && tm.back != null && nowMin < tm.back
-        ? `Возвращаетесь в лес · к ${fmtMin(tm.back)}`
-        : '');
+          ? `Рубите лес топором · до ${fmtMin(tm.until)}`
+          : (tm.back != null && nowMin < tm.back
+            ? `Несёте брёвна в деревню · к ${fmtMin(tm.back)}`
+            : 'Идёте домой')))
+      : isHelping
+        ? (tm.arrive != null && nowMin < tm.arrive
+          ? `Идёте к ${partner ? partner.name : 'соседу'} · придёте в ${fmtMin(tm.arrive)}`
+          : (tm.until != null && nowMin < tm.until
+            ? `Помогаете ${partner ? partner.name : 'на поле'} до ${fmtMin(tm.until)}`
+            : `Возвращаетесь в лес · к ${fmtMin(tm.back)}`))
+        : (tm && tm.kind === 'resumeWood' && tm.back != null && nowMin < tm.back
+          ? `Возвращаетесь в лес · к ${fmtMin(tm.back)}`
+          : '');
 
     const backBtn = canTurnBackNow && backOpt && backOpt.ok
       ? `<button type="button" class="dsb-back" data-ds-act="resumeWood" data-ds-hover-back ${st.busy ? 'disabled' : ''} title="Развернуться обратно к рубке (время дороги потеряется)">Свернуть в лес</button>`
@@ -1143,11 +1539,13 @@ const DAY_SCENE = (() => {
     const backAt = backOpt && Number.isFinite(backOpt.back ?? backOpt.arrive) ? (backOpt.back ?? backOpt.arrive) : null;
     const backHint = backOpt && backOpt.ok && backAt != null
       ? `<div class="dsb-note warn">Обратно ~${fmtDur(backAt - nowMin)} (в лесу к ${fmtMin(backAt)}) · ${backOpt.minutes > 0 ? 'сделанное на поле сохранится' : 'до поля не дошли'}</div>`
-      : (pv && pv.kind === 'helpField' && pv.opt && pv.opt.ok
-        ? `<div class="dsb-note">Приход в ${fmtMin(pv.opt.arrive)} · помощь до ${fmtMin(pv.opt.until)}${Number.isFinite(pv.opt.back) ? ` · в лес к ${fmtMin(pv.opt.back)}` : ''}${Number.isFinite(pv.opt.lost) ? ` (без рубки ${fmtDur(pv.opt.lost)})` : ''}</div>`
-        : (hb && hb.why && (hb.state === 'pledged' || hb.state === 'paid' || hb.state === 'owed')
-          ? `<div class="dsb-note">${esc(hb.why)}</div>`
-          : ''));
+      : (pv && pv.kind === 'cutWood' && pv.opt && pv.opt.ok
+        ? `<div class="dsb-note">Начало в ${fmtMin(pv.opt.arrive)} · рубка до ${fmtMin(pv.opt.until)}${Number.isFinite(pv.opt.back) ? ` · доставка к ${fmtMin(pv.opt.back)}` : ''}${Number.isFinite(pv.opt.logs) ? ` (~${fmtNum(pv.opt.logs, 2)} воза)` : ''}</div>`
+        : (pv && pv.kind === 'helpField' && pv.opt && pv.opt.ok
+          ? `<div class="dsb-note">Приход в ${fmtMin(pv.opt.arrive)} · помощь до ${fmtMin(pv.opt.until)}${Number.isFinite(pv.opt.back) ? ` · в лес к ${fmtMin(pv.opt.back)}` : ''}${Number.isFinite(pv.opt.lost) ? ` (без рубки ${fmtDur(pv.opt.lost)})` : ''}</div>`
+          : (hb && hb.why && (hb.state === 'pledged' || hb.state === 'paid' || hb.state === 'owed')
+            ? `<div class="dsb-note">${esc(hb.why)}</div>`
+            : '')));
 
     bar.innerHTML = `
       <div class="dsb-top">
@@ -1163,6 +1561,8 @@ const DAY_SCENE = (() => {
         <span class="dsb-fill" style="width:${nowP.toFixed(1)}%"></span>
         ${spanHtml(segWalk, 'is-walk', 'Дорога')}
         ${spanHtml(segWork, 'is-work', 'Помощь на поле')}
+        ${spanHtml(segWood, 'is-wood', 'Рубка леса')}
+        ${spanHtml(segDeliv, 'is-delivery', 'Доставка брёвен')}
         ${spanHtml(segBack, 'is-back', 'Обратная дорога в лес')}
         <i class="dsb-dot" style="left:${nowP.toFixed(1)}%"></i>
       </div>
@@ -1192,7 +1592,9 @@ const DAY_SCENE = (() => {
       fieldNeed: rs.fieldNeed,
       hadHelp: st.dayBase.hadHelp,
       hadTurnBack: st.dayBase.hadTurnBack,
+      hadCutWood: st.dayBase.hadCutWood,
       worked: S.hero.fieldHelp?.day === fromDay ? S.hero.fieldHelp.minutes : 0,
+      woodWork: S.hero.woodWork?.day === fromDay ? { ...S.hero.woodWork } : null,
       hb
     };
     playing = false;
@@ -1200,6 +1602,7 @@ const DAY_SCENE = (() => {
     S.minute = 8 * 60; // clean morning 08:00
     if (typeof syncPlay === 'function') syncPlay();
     st.inspectId = null;
+    st.forestPick = null;
     updateInspectPop(true);
     updateLead(true);
     updateSummary();
@@ -1222,6 +1625,7 @@ const DAY_SCENE = (() => {
     const ords = readDayWorkOrders(S);
     if (ords.some(o => o.kind === 'helpField')) st.dayBase.hadHelp = true;
     if (ords.some(o => o.kind === 'resumeWood')) st.dayBase.hadTurnBack = true;
+    if (ords.some(o => o.kind === 'cutWood')) st.dayBase.hadCutWood = true;
 
     st.busy = true;
     st.skipUntil = null;
@@ -1259,6 +1663,8 @@ const DAY_SCENE = (() => {
     let logsNote = 'Полный день рубки на свою избу.';
     if (sm.hb && sm.hb.state === 'paid' && sm.hb.ret && sm.hb.ret.day === sm.toDay) {
       logsNote = `Из них +${fmtNum(sm.hb.logs || 0, 2)} воза срубил в ваш зачёт ${sm.hb.name}.`;
+    } else if (sm.woodWork && (sm.woodWork.minutes > 0 || sm.woodWork.logs > 0)) {
+      logsNote = `Из них с выбранного леса: +${fmtNum(sm.woodWork.logs || 0, 2)} воза за ${fmtDur(sm.woodWork.minutes)} рубки (доставлено на склад).`;
     } else if (sm.hadTurnBack) {
       logsNote = sm.worked ? 'Часть утра ушла на дорогу и работу в поле.' : 'Часть утра ушла на дорогу туда и обратно.';
     } else if (sm.hadHelp) {
@@ -1424,9 +1830,33 @@ const DAY_SCENE = (() => {
     if (!S || !heroOn() || !dayWatch || !person || document.body.classList.contains('full-ui')) return false;
     const cand = findCandidate(person.id);
     if (!cand || (!cand.opt?.ok && !cand.isSiteWorker)) return false;
+    st.forestPick = null;
     st.inspectId = person.id;
     st.hoverId = null;
     updateInspectPop(true);
+    updateLead(true);
+    updateDayBar(true);
+    return true;
+  }
+
+  // Click on trees or forest terrain in 3D/2D to preview and order "Рубить здесь" (cutWood)
+  function onForestClick(x, y, hitTree) {
+    if (!S || !heroOn() || !dayWatch || document.body.classList.contains('full-ui')) return false;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x >= 1000 || y < 0 || y >= 1000) return false;
+    if (!hitTree && !isForestWorldPoint(x, y)) {
+      if (st.forestPick) {
+        st.forestPick = null;
+        updateInspectPop(true);
+        updateLead(true);
+        updateDayBar(true);
+      }
+      return false;
+    }
+    st.inspectId = null;
+    st.hoverId = null;
+    st.forestPick = { x, y };
+    updateInspectPop(true);
+    updateLead(true);
     updateDayBar(true);
     return true;
   }
@@ -1472,6 +1902,7 @@ const DAY_SCENE = (() => {
     st.pace = 1;
     st.skipUntil = null;
     st.inspectId = null;
+    st.forestPick = null;
     st.hoverId = null;
     st.hoverBack = false;
     st.feedback = '';
@@ -1540,6 +1971,7 @@ const DAY_SCENE = (() => {
       if (focusMiro) {
         ev.preventDefault();
         const id = +focusMiro.dataset.dsFocusMiro;
+        st.forestPick = null;
         st.inspectId = id;
         st.hoverId = null;
         updateInspectPop(true);
@@ -1610,11 +2042,20 @@ const DAY_SCENE = (() => {
         ev.preventDefault();
         ev.stopPropagation();
         const id = +pin.dataset.dsPin;
+        st.forestPick = null;
         st.inspectId = st.inspectId === id ? null : id;
         st.hoverId = null;
         updateInspectPop(true);
         updateLead(true);
         updateDayBar(true);
+        return;
+      }
+      const woodBtn = ev.target.closest && ev.target.closest('[data-ds-cut-wood]');
+      if (woodBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const wx = +woodBtn.dataset.dsX, wy = +woodBtn.dataset.dsY;
+        if (Number.isFinite(wx) && Number.isFinite(wy)) issueWoodOrder(wx, wy);
         return;
       }
       const actBtn = ev.target.closest && ev.target.closest('[data-ds-act]');
@@ -1629,7 +2070,9 @@ const DAY_SCENE = (() => {
       const closeBtn = ev.target.closest && ev.target.closest('[data-ds-close]');
       if (closeBtn) {
         st.inspectId = null;
+        st.forestPick = null;
         updateInspectPop(true);
+        updateLead(true);
         updateDayBar(true);
         return;
       }
@@ -1657,10 +2100,13 @@ const DAY_SCENE = (() => {
         return;
       }
       // Close trail pop when clicking empty UI outside pop/pin
-      if (st.inspectId != null && !ev.target.closest?.('#dayScenePop') && !ev.target.closest?.('[data-ds-pin]')) {
+      if ((st.inspectId != null || st.forestPick != null) && !ev.target.closest?.('#dayScenePop') && !ev.target.closest?.('[data-ds-pin]')) {
         if (ev.target.closest?.('#campHud') || ev.target.closest?.('.drawer')) {
           st.inspectId = null;
+          st.forestPick = null;
           updateInspectPop(true);
+          updateLead(true);
+          updateDayBar(true);
         }
       }
     });
@@ -1712,18 +2158,22 @@ const DAY_SCENE = (() => {
     onHover2D,
     onLeave,
     onPersonClick,
+    onForestClick,
     onForecast,
     onDayChanged,
     heroActivityLabel,
     cardActionHtml,
     openRohaScene,
     issueOrder,
+    issueWoodOrder,
     advanceToNextMorning,
-    inspect: id => { st.inspectId = id; scanCandidates(true); updateInspectPop(true); updateDayBar(true); },
+    inspect: id => { st.forestPick = null; st.inspectId = id; scanCandidates(true); updateInspectPop(true); updateLead(true); updateDayBar(true); },
+    pickForest: (x, y) => onForestClick(x, y, true),
     state: () => ({
       pace: st.pace,
       skipUntil: st.skipUntil,
       inspectId: st.inspectId,
+      forestPick: st.forestPick,
       hoverId: st.hoverId,
       hoverBack: st.hoverBack,
       hasContract: hasContract(),

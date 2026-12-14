@@ -182,6 +182,7 @@ cv.addEventListener('pointerup', e => {
   }
   // Живой мир: a person speaks, any building, field, place or village opens its card
   if (typeof clickWorld === 'function' && clickWorld(x, y, 10 / view.z, best)) return;
+  if (!best && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onForestClick && DAY_SCENE.onForestClick(x, y, false)) return;
   if (!best && typeof handle2DWayClick === 'function' && handle2DWayClick(x, y, e.clientX, e.clientY)) return;
   if (typeof hideWayTip === 'function') hideWayTip(true);
   if (effectiveMode === 'centuries') return;

@@ -1839,6 +1839,10 @@ body.camp-setup .focus.cm-wide .cm-modal{position:relative;display:flex;flex-dir
   border:1px solid rgba(252,232,212,.55);box-shadow:0 4px 12px rgba(32,12,8,.38);
   font:600 11.5px/1.2 Inter,system-ui,sans-serif;white-space:nowrap;
 }
+.ds-wood-tag.is-forest{
+  background:rgba(63,106,52,.92);border-color:rgba(222,240,210,.55);
+  box-shadow:0 4px 12px rgba(14,28,12,.36);
+}
 
 .ds-pop{
   position:absolute;z-index:26;width:286px;max-width:calc(100vw - 24px);pointer-events:auto;
@@ -1848,8 +1852,12 @@ body.camp-setup .focus.cm-wide .cm-modal{position:relative;display:flex;flex-dir
 }
 .ds-pop[hidden]{display:none}
 .dsp-head{display:flex;align-items:center;gap:9px;margin-bottom:9px}
-.dsp-port{width:42px;height:42px;border-radius:8px;overflow:hidden;border:1.5px solid #a87f41;flex-shrink:0;background:#e8dbb8}
+.dsp-port{width:42px;height:42px;border-radius:8px;overflow:hidden;border:1.5px solid #a87f41;flex-shrink:0;background:#e8dbb8;display:flex;align-items:center;justify-content:center}
 .dsp-port svg{width:100%;height:100%;display:block}
+.dsp-port.is-forest{background:linear-gradient(180deg,#e4edd8,#cadbb8);border-color:#5a7a42}
+.dsp-port.is-forest svg{width:30px;height:30px}
+.dsp-cost.is-gain{background:rgba(74,122,62,.11);border-left-color:#4a7a3e;color:#274420}
+.dsp-cost.is-gain b{color:#2c5423}
 .dsp-meta{min-width:0;flex:1}
 .dsp-meta strong{display:block;font:700 15px/1.15 "Source Serif 4",Georgia,serif;color:#241a10}
 .dsp-meta span{display:block;margin-top:2px;font:500 11.5px/1.25 Inter,system-ui,sans-serif;color:#68543d}
@@ -1942,6 +1950,8 @@ body.day-scene-focus .nb-hello{opacity:.85}
 .dsb-seg{position:absolute;top:-1px;bottom:-1px;border-radius:999px;pointer-events:none}
 .dsb-seg.is-walk{background:rgba(212,138,44,.78);border:1px solid #9e5c14}
 .dsb-seg.is-work{background:rgba(101,134,68,.75);border:1px solid #49662d}
+.dsb-seg.is-wood{background:rgba(66,118,58,.84);border:1px solid #2d5a27}
+.dsb-seg.is-delivery{background:rgba(166,102,46,.86);border:1px solid #754217}
 .dsb-seg.is-back{background:rgba(184,82,61,.82);border:1px solid #8a2c1c}
 .dsb-dot{
   position:absolute;top:50%;width:11px;height:11px;border-radius:50%;transform:translate(-50%,-50%);
