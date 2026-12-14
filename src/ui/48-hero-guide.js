@@ -122,7 +122,7 @@ function heroGuideRender(force) {
     <p class="hg-text">${esc(text)}</p>
     ${pathLine}
     ${wait ? `<p class="hg-wait">${esc(wait)}</p>` : ''}
-    <div class="hg-acts">${cur ? cur.acts : PLAY_BTN('Пустить время')}${typeof CHOICE !== 'undefined' && CHOICE.ff ? '<button type="button" disabled>⏩ Быстро до решения…</button>' : `<button type="button" data-hero-ff title="Время бежит быстро и само остановится, когда жизнь спросит вас: свадьба, служба, беда, итоги года">${W && W.habit ? 'До перемены ⏩' : 'До следующего решения ⏩'}</button>`}${playing ? '<button type="button" data-hero-stop>Пауза</button>' : ''}<button type="button" data-hero-open title="Всё о вашем герое: семья, дела, права и вести">Мой герой</button></div>`;
+    <div class="hg-acts">${cur ? cur.acts : PLAY_BTN('Пустить время')}${typeof CHOICE !== 'undefined' && CHOICE.ff ? '<button type="button" disabled>⏩ Быстро до решения…</button>' : `<button type="button" data-hero-ff title="Время бежит быстро и вернётся к обычному ходу, когда жизнь спросит вас (свадьба, служба, беда) или кончится год">${W && W.habit ? 'До перемены ⏩' : 'До следующего решения ⏩'}</button>`}${playing ? '<button type="button" data-hero-stop>Пауза</button>' : ''}<button type="button" data-hero-open title="Всё о вашем герое: семья, дела, права и вести">Мой герой</button></div>`;
   // the play button says what it does
   for (const b of el.querySelectorAll('[data-hero-live]')) if (playing) { b.textContent = 'Время идёт…'; b.disabled = true; b.classList.remove('main'); }
 }
@@ -138,17 +138,13 @@ function heroGuideTick() {
     const last = fresh[fresh.length - 1], next = steps.find(s => !s.done);
     GUIDE.toast = last.doneText; GUIDE.toastAt = S.tick;
     if ($('focus').hidden && fresh.some(f => f.key === 'spouse' || f.key === 'kids' || f.key === 'heir' || f.key === 'year')) heroMilestone(fresh, next);
-  } else if (GUIDE.toast && S.tick - GUIDE.toastAt > 40) GUIDE.toast = null;
+  } else if (GUIDE.toast && S.tick - GUIDE.toastAt > 10) GUIDE.toast = null; // СХ.1: a word, not a sign that hangs for a season
   heroGuideRender(false);
 }
+// СХ.1: a reached goal is a letter in the corner (49-choice campNote); the clock keeps going
 function heroMilestone(done, next) {
-  playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
-  const box = $('focus'); box.style.setProperty('--c', C.slate);
-  box.innerHTML = `<em>${done.length > 1 ? 'Цели достигнуты' : 'Цель достигнута'}</em><strong>${esc(done.map(x => x.title).join(' · '))}</strong>${done.map(x => `<p>${esc(x.doneText)}</p>`).join('')}
-    ${next ? `<p><b>Следующая цель — ${esc(next.title.toLowerCase())}.</b> ${esc(next.now)}</p>` : '<p><b>Главное сделано.</b> Дальше — ваша воля.</p>'}
-  <div class="acts"><button class="main" id="go">Дальше</button></div>`;
-  box.hidden = false;
-  $('go').onclick = () => { box.hidden = true; lastStop = performance.now(); playing = true; syncPlay(); };
+  campNote(`<em>${done.length > 1 ? 'Цели достигнуты' : 'Цель достигнута'}</em><strong>${esc(done.map(x => x.title).join(' · '))}</strong>${done.map(x => `<p>${esc(x.doneText)}</p>`).join('')}
+    ${next ? `<p><b>Следующая цель — ${esc(next.title.toLowerCase())}.</b> ${esc(next.now)}</p>` : '<p><b>Главное сделано.</b> Дальше — ваша воля.</p>'}`);
 }
 
 /* ----- choosing a hero: three different starts instead of a list of names ----- */
