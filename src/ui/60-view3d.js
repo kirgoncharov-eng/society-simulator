@@ -1060,6 +1060,39 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   V3.emberSys = makeEmberSystem(T, 320);
   V3.scene.add(V3.emberSys.pts);
   V3.bucket = mk(new T.CylinderGeometry(0.72, 0.55, 1.35, 8), lam(0x765638), 200);
+  // С1.5-UI: 3D felling axe (wooden haft + steel head merged into 1 draw call) & flying wood chips (+1 draw call only when chopping)
+  {
+    const mkColBox = (w, h, d, cx, cy, cz, hex) => {
+      const g0 = new T.BoxGeometry(w, h, d);
+      g0.translate(cx, cy, cz);
+      const non = g0.index ? g0.toNonIndexed() : g0;
+      const cnt = non.attributes.position.count, col = new Float32Array(cnt * 3), c0 = new T.Color(hex);
+      for (let i = 0; i < cnt; i++) { col[i * 3] = c0.r; col[i * 3 + 1] = c0.g; col[i * 3 + 2] = c0.b; }
+      non.setAttribute('color', new T.BufferAttribute(col, 3));
+      if (non !== g0) g0.dispose();
+      return non;
+    };
+    const haft = mkColBox(0.30, 3.9, 0.30, 0, 1.85, 0, 0x9c6a38);
+    const head = mkColBox(0.26, 1.18, 1.45, 0, 3.45, 0.52, 0xd8e2ec);
+    const edge = mkColBox(0.18, 1.12, 0.32, 0, 3.45, 1.28, 0xf2f7fc);
+    const parts = [haft, head, edge];
+    const total = parts.reduce((n, g) => n + g.attributes.position.count, 0);
+    const pos = new Float32Array(total * 3), norm = new Float32Array(total * 3), col = new Float32Array(total * 3);
+    let off = 0;
+    for (const g of parts) {
+      const n = g.attributes.position.count;
+      pos.set(g.attributes.position.array, off * 3);
+      norm.set(g.attributes.normal.array, off * 3);
+      col.set(g.attributes.color.array, off * 3);
+      off += n; g.dispose();
+    }
+    const axeGeo = new T.BufferGeometry();
+    axeGeo.setAttribute('position', new T.BufferAttribute(pos, 3));
+    axeGeo.setAttribute('normal', new T.BufferAttribute(norm, 3));
+    axeGeo.setAttribute('color', new T.BufferAttribute(col, 3));
+    V3.axe = mk(axeGeo, lam(0xffffff, { vertexColors: true }, 0.62), 64, true, false);
+    V3.chips = mk(new T.BoxGeometry(0.62, 0.22, 0.32), lam(0xf2dca4, {}, 0.88), 160, false, false);
+  }
   V3.springM = mk(new T.CylinderGeometry(6.5, 6.5, 0.6, 16), lam(0x529dc8), 64, false, true);
   const hullG = (hasGLB && GLB3D.boat?.hull) || new T.BoxGeometry(26, 5, 10);
   const sailG = (hasGLB && GLB3D.boat?.sail) || new T.BoxGeometry(1, 18, 12);
@@ -1138,6 +1171,12 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
     if (!person && hitG && typeof pickPersonNear === 'function') person = pickPersonNear(hitG.point.x, hitG.point.z, Math.max(3, Math.min(14, camDist * 0.012)));
     if (typeof heroWalkClick === 'function' && heroWalkClick(hitG, person, e)) return;
     if (typeof clickWorld === 'function' && (person || hitG) && clickWorld(hitG ? hitG.point.x : 0, hitG ? hitG.point.z : 0, Math.max(2, Math.min(18, camDist * 0.01)), person)) return;
+    if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onForestClick) {
+      const treeTargets = [V3.trees, V3.trunks].filter(Boolean);
+      const hitTree = treeTargets.length ? V3.ray.intersectObjects(treeTargets)[0] : null;
+      const pt = hitTree ? hitTree.point : (hitG ? hitG.point : null);
+      if (pt && DAY_SCENE.onForestClick(pt.x, pt.z, !!hitTree)) return;
+    }
     if (typeof handle3DWayClick === 'function') handle3DWayClick(e);
   });
   if (typeof initPainterly3D === 'function') initPainterly3D(T);
@@ -2451,7 +2490,7 @@ function render3D(now) {
 
   const maxB = V3.bodies ? V3.bodies.instanceMatrix.count : 1600;
   const n = effectiveMode === 'centuries' ? 0 : Math.min(maxB, W0.agents.length); V3.ids = [];
-  let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, wg = 0, cl = 0, ht = 0, selFound = false;
+  let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, wg = 0, cl = 0, ht = 0, ax = 0, chp = 0, selFound = false;
   const useFrustum = lod >= 1;
   const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
   const useDaily3 = (dayWatch || effectiveMode === 'days') && hasDailyView();
@@ -2498,9 +2537,12 @@ function render3D(now) {
     if (useFrustum && a.id !== sel && !V3.frustum.containsPoint(V3.pt.set(px3, y + 3, pz3))) continue;
 
     const seated = !aboard && life.pose === 'sit';
-    const wMix = reduce || seated ? 0 : (act.walkMix || 0);
+    const chopping = !seated && !aboard && !!act.chopping;
+    const chop = chopping && typeof chopStrikePose === 'function' ? chopStrikePose(act.chopPhase || 0.62) : null;
+    const wMix = reduce || seated || chopping ? 0 : (act.walkMix || 0);
     const bob = wMix > 0.02 ? Math.abs(Math.sin(act.phase)) * 0.58 * s * wMix : 0;
     const sway = wMix > 0.02 ? Math.sin(act.phase) * 0.085 * wMix : 0;
+    const bodyPitch = chop ? chop.bodyPitch : 0;
     const yaw = act.yaw;
 
     if (seated) {
@@ -2508,8 +2550,9 @@ function render3D(now) {
       setInst3(V3.bodies, vi, px3, y + (glbVil ? -0.15 : 1.85) * s, pz3, s * 1.06, s * 0.68, s * 1.12, yaw, 0.08, 0);
       setInst3(V3.heads, vi, px3, y + (glbVil ? 4.30 : 4.85) * s, pz3, s, s, s, yaw, 0.04, 0);
     } else {
-      setInst3(V3.bodies, vi, px3, y + (glbVil ? 0 : 2.9 * s) + bob, pz3, s, s, s, yaw, 0, sway);
-      setInst3(V3.heads, vi, px3, y + (glbVil ? 6.15 : 6.9) * s + bob * 1.04, pz3, s, s, s, yaw, 0, sway * 0.5);
+      setInst3(V3.bodies, vi, px3, y + (glbVil ? 0 : 2.9 * s) + bob, pz3, s, s, s, yaw, bodyPitch, sway);
+      const headFwd = bodyPitch * 2.2 * s;
+      setInst3(V3.heads, vi, px3 + Math.sin(yaw) * headFwd, y + (glbVil ? 6.15 : 6.9) * s + bob * 1.04 - Math.abs(bodyPitch) * 0.45 * s, pz3 + Math.cos(yaw) * headFwd, s, s, s, yaw, bodyPitch * 0.7, sway * 0.5);
     }
     const gHue = g && g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : (g ? g.hue : 0);
     // Warm natural medieval clothing dyes (unbleached linen, russet, ochre, moss, madder, woad) — multiplied with baked belt/trousers/boots!
@@ -2550,10 +2593,29 @@ function render3D(now) {
       }
     }
     if (lod >= 1 && V3.hats && ht < 900 && (isWar || isLeader || isPriest || winterNow)) {
-      const headY = seated ? y + (glbVil ? 4.30 : 4.85) * s : y + (glbVil ? 6.15 : 6.9) * s + bob * 1.04;
-      setInst3(V3.hats, ht, px3, headY, pz3, s, s, s, yaw, seated ? 0.04 : 0, seated ? 0 : sway * 0.5);
+      const headY = seated ? y + (glbVil ? 4.30 : 4.85) * s : y + (glbVil ? 6.15 : 6.9) * s + bob * 1.04 - Math.abs(bodyPitch) * 0.45 * s;
+      const headFwd = seated ? 0 : bodyPitch * 2.2 * s;
+      setInst3(V3.hats, ht, px3 + fx * headFwd, headY, pz3 + fz * headFwd, s, s, s, yaw, seated ? 0.04 : bodyPitch * 0.7, seated ? 0 : sway * 0.5);
       const hCol = isWar ? colSteelHelm : isLeader ? colLeaderHat : isPriest ? colPriestCloak : colWinterHats[a.id % colWinterHats.length];
       V3.hats.setColorAt(ht++, hCol);
+    }
+    if (chopping && chop && V3.axe && ax < 64) {
+      const axX = px3 + rx * 1.45 * s + fx * (0.95 + bodyPitch * 1.55) * s;
+      const axZ = pz3 + rz * 1.45 * s + fz * (0.95 + bodyPitch * 1.55) * s;
+      const axY = y + (3.45 + (chop.lift || 0) * 1.55 - Math.max(0, bodyPitch) * 0.75) * s;
+      setInst3(V3.axe, ax++, axX, axY, axZ, s * 1.15, s * 1.15, s * 1.15, yaw, chop.axePitch, -0.22);
+      if (lod >= 1 && chop.chipBurst > 0.02 && V3.chips) {
+        const hitX = px3 + fx * 3.2 * s, hitZ = pz3 + fz * 3.2 * s, hitY = y + 2.1 * s;
+        const tB = 1 - chop.chipBurst;
+        for (let ci2 = 0; ci2 < 6 && chp < 160; ci2++) {
+          const side = ci2 % 2 === 0 ? 1 : -1;
+          const ang = yaw + side * (0.85 + Math.floor(ci2 / 2) * 0.42);
+          const dist = (1.1 + tB * 4.4) * s;
+          const arcY = hitY + (tB * 3.4 - tB * tB * 4.0) * s + (ci2 % 3) * 0.45 * s;
+          const scC = (0.85 + chop.chipBurst * 0.7) * s;
+          setInst3(V3.chips, chp++, hitX + Math.sin(ang) * dist, Math.max(y + 0.2, arcY), hitZ + Math.cos(ang) * dist, scC, scC, scC, ang + tB * 5, tB * 6 + ci2, ci2);
+        }
+      }
     }
     if (a.car && c < 80) {
       if (V3.cartGLB) {
@@ -2566,8 +2628,9 @@ function render3D(now) {
     if (lod >= 1 && ((a.job === 'water' && a.wc) || life.doing === 'water') && bk < 200) {
       setInst(V3.bucket, bk++, px3 + rx * 1.35 * s, y + 2.1 * s + bob, pz3 + rz * 1.35 * s, s * 1.05);
     }
-    if (lod >= 1 && !seated) {
-      const cargo = a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null;
+    if (lod >= 1 && !seated && !chopping) {
+      const delivering = typeof isDeliveringWood === 'function' && isDeliveringWood(plan, S.minute);
+      const cargo = delivering ? 'wood' : (a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null);
       if (cargo === 'wood' && cw < 600) {
         if (V3.propsGLB) setInst3(V3.cargoW, cw++, px3 + rx * 1.05 * s, y + 4.45 * s + bob, pz3 + rz * 1.05 * s, 0.92 * s, 0.92 * s, 0.92 * s, yaw + 1.48, 0, 0.14);
         else setInst3(V3.cargoW, cw++, px3 + rx * 0.95 * s, y + 4.3 * s + bob, pz3 + rz * 0.95 * s, 0.55 * s, 0.48 * s, 0.48 * s, yaw + 1.45, 0, 0.16);
@@ -2864,7 +2927,7 @@ function render3D(now) {
   if (effectiveMode !== 'centuries' && typeof appendRiverFishing3D === 'function') {
     [bodyCount, cw] = appendRiverFishing3D(W0, now, bodyCount, cw);
   }
-  for (const [m, k] of [[V3.bucket, bk], [V3.cargoW, cw], [V3.cargoS, cs], [V3.cargoF, cf], [V3.wGear, wg], [V3.cloaks, cl], [V3.hats, ht], [V3.deer, dr], [V3.deerH, dr]]) {
+  for (const [m, k] of [[V3.bucket, bk], [V3.cargoW, cw], [V3.cargoS, cs], [V3.cargoF, cf], [V3.wGear, wg], [V3.cloaks, cl], [V3.hats, ht], [V3.deer, dr], [V3.deerH, dr], [V3.axe, ax], [V3.chips, chp]]) {
     if (!m) continue;
     const cnt = Math.min(k, m.instanceMatrix.count); m.count = cnt; m.visible = cnt > 0;
     if (cnt > 0) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }

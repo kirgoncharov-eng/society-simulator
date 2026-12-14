@@ -1084,8 +1084,30 @@ function draw(now) {
     if (a.thrall) { ctx.strokeStyle = C.dark ? '#2b2f36' : '#2c3036'; ctx.lineWidth = px(1.2); ctx.beginPath(); ctx.arc(d.x, d.y, r + px(1.2), 0, 7); ctx.stroke(); }
     if (a.captive) { ctx.strokeStyle = C.dark ? '#d8c2a8' : '#3a2a20'; ctx.lineWidth = px(1.1); ctx.beginPath(); ctx.moveTo(d.x - r, d.y + r + px(1.5)); ctx.lineTo(d.x + r, d.y + r + px(1.5)); ctx.stroke(); }
     if (a.res > .6) { ctx.strokeStyle = C.red; ctx.lineWidth = px(1); ctx.stroke(); }
+    const chopping2D = typeof isChoppingWood === 'function' && isChoppingWood(a, plan, life, S.minute);
+    const delivering2D = typeof isDeliveringWood === 'function' && isDeliveringWood(plan, S.minute);
     if ((a.job === 'water' && a.wc) || life.doing === 'water') { ctx.fillStyle = C.dark ? '#6ab0e0' : '#3d86c6'; ctx.fillRect(d.x - px(2.5), d.y - r - px(6), px(5), px(4)); }
-    if (a.load > 0.3) { ctx.fillStyle = a.lk === 'wood' ? (C.dark ? '#b07a45' : '#8a5a2b') : a.lk === 'stone' ? (C.dark ? '#a8adb5' : '#7d8590') : (C.dark ? '#d6b04e' : '#c79a2e'); ctx.fillRect(d.x - px(2.5), d.y - r - px(6), px(5), px(4)); }
+    if (delivering2D || (!chopping2D && a.load > 0.3)) {
+      const lk2 = delivering2D ? 'wood' : a.lk;
+      ctx.fillStyle = lk2 === 'wood' ? (C.dark ? '#b07a45' : '#8a5a2b') : lk2 === 'stone' ? (C.dark ? '#a8adb5' : '#7d8590') : (C.dark ? '#d6b04e' : '#c79a2e');
+      ctx.fillRect(d.x - px(3), d.y - r - px(6.5), px(6), px(4));
+    }
+    if (chopping2D && view.z >= 1.35) {
+      const ph = playing && !reduce ? ((now * 0.00115 + a.id * 0.17) % 1) : 0.65;
+      const pose2 = typeof chopStrikePose === 'function' ? chopStrikePose(ph) : { axePitch: 0.4, chipBurst: 0 };
+      const ang = -0.7 + pose2.axePitch * 0.85;
+      const hx = d.x + r * 0.8, hy = d.y - r * 0.2;
+      const tx = hx + Math.cos(ang) * px(7.5), ty = hy + Math.sin(ang) * px(7.5);
+      ctx.strokeStyle = '#7e532b'; ctx.lineWidth = px(1.6);
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.fillStyle = '#d4dce4';
+      ctx.beginPath(); ctx.arc(tx, ty, px(1.8), 0, 7); ctx.fill();
+      if (pose2.chipBurst > 0.15) {
+        ctx.fillStyle = '#f0d696';
+        ctx.fillRect(tx + px(1.5), ty - px(2.2), px(1.8), px(1.4));
+        ctx.fillRect(tx + px(2.8), ty + px(0.6), px(1.6), px(1.4));
+      }
+    }
     if (a.bond) { const q = r + px(2.2); ctx.strokeStyle = C.ink; ctx.lineWidth = px(1.2); ctx.strokeRect(d.x - q, d.y - q, q * 2, q * 2); }
     if (a.role === 'leader') { ctx.strokeStyle = C.ink; ctx.lineWidth = px(1.3); ctx.beginPath(); ctx.arc(d.x, d.y, r + px(2.6), 0, 7); ctx.stroke(); }
     if (who && who.has(a.id)) { const p = reduce ? .5 : (Math.sin(now / 260) + 1) / 2; ctx.strokeStyle = typeColor(focusEv.type, .9); ctx.lineWidth = px(2); ctx.beginPath(); ctx.arc(d.x, d.y, r + px(5 + 4 * p), 0, 7); ctx.stroke(); }

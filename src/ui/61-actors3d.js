@@ -280,6 +280,42 @@ function houseDoorPoint3D(obs, salt, out) {
 const _tmpObs = { x: 0, z: 0 };
 const _tmpDoor = { x: 0, z: 0, yaw: 0 };
 
+function activeWorkSegOf(plan, minute) {
+  if (!plan || !Array.isArray(plan.workSegments)) return null;
+  return plan.workSegments.find(s => s.start <= minute && minute < s.end) || null;
+}
+
+function isChoppingWood(a, plan, life, minute) {
+  if (!plan || !Number.isFinite(minute)) return false;
+  const seg = activeWorkSegOf(plan, minute);
+  if (seg) return seg.kind === 'wood';
+  return plan.kind === 'wood' && life && life.doing === 'work'
+    && minute >= plan.arrive && (plan.leave == null || minute < plan.leave);
+}
+
+function isDeliveringWood(plan, minute) {
+  const seg = activeWorkSegOf(plan, minute);
+  return !!(seg && seg.kind === 'delivery');
+}
+
+// Asymmetric woodcutting cycle: overhead backswing -> crisp downward axe strike -> wood impact + chip burst
+function chopStrikePose(phase) {
+  const u = ((phase % 1) + 1) % 1;
+  if (u < 0.54) {
+    const t = u / 0.54;
+    const s = t * t * (3 - 2 * t);
+    return { bodyPitch: -0.24 * s, axePitch: 0.22 - 1.62 * s, lift: s, chipBurst: 0 };
+  }
+  if (u < 0.72) {
+    const t = (u - 0.54) / 0.18;
+    const s = t * t;
+    return { bodyPitch: -0.24 + 0.70 * s, axePitch: -1.40 + 2.75 * s, lift: 1 - s, chipBurst: t > 0.72 ? (t - 0.72) / 0.28 : 0 };
+  }
+  const t = (u - 0.72) / 0.28;
+  const s = 1 - (1 - t) * (1 - t);
+  return { bodyPitch: 0.46 * (1 - s), axePitch: 1.35 - 1.13 * s, lift: 0, chipBurst: t < 0.85 ? Math.max(0.08, 1 - t / 0.85) : 0 };
+}
+
 function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
   ensureActorStores3D(W0);
   const g = a.group && W0._g.get(a.group);
@@ -363,19 +399,30 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
   const stepDx = act.x - prevX, stepDz = act.z - prevZ;
   const stepDist = Math.hypot(stepDx, stepDz);
   const speed = stepDist / Math.max(0.004, dt);
-  const isMoving = !aboard && life.pose !== 'sit' && speed > 0.55;
+  const chopNow = !aboard && !hidden && life.pose !== 'sit'
+    && isChoppingWood(a, plan, life, S.minute) && speed < 1.2;
+  const isMoving = !aboard && life.pose !== 'sit' && !chopNow && speed > 0.55;
 
-  if (stepDist > 0.025) {
+  if (stepDist > 0.025 && !chopNow) {
     const targetYaw = Math.atan2(stepDx, stepDz);
     act.yaw = lerpAngle3D(act.yaw, targetYaw, 1 - Math.exp(-dt * 10.5));
-  } else if (preferYaw !== null) {
+  } else if (preferYaw !== null && !chopNow) {
     act.yaw = lerpAngle3D(act.yaw, preferYaw, 1 - Math.exp(-dt * 4.5));
   }
 
-  const targetWalk = isMoving ? Math.min(1, speed / 3.5) : 0;
-  act.walkMix += (targetWalk - act.walkMix) * (1 - Math.exp(-dt * 12));
-  if (act.walkMix > 0.04) {
-    act.phase += Math.min(0.55, Math.max(0.08, speed * dt * 0.48));
+  act.chopping = chopNow;
+  if (chopNow) {
+    act.walkMix = 0;
+    if (!Number.isFinite(act.chopPhase)) act.chopPhase = 0.62 + (a.id % 5) * 0.07;
+    if (typeof playing !== 'undefined' && playing && !reduce) {
+      act.chopPhase = (act.chopPhase + dt * 1.15) % 1;
+    }
+  } else {
+    const targetWalk = isMoving ? Math.min(1, speed / 3.5) : 0;
+    act.walkMix += (targetWalk - act.walkMix) * (1 - Math.exp(-dt * 12));
+    if (act.walkMix > 0.04) {
+      act.phase += Math.min(0.55, Math.max(0.08, speed * dt * 0.48));
+    }
   }
   if (typeof neighbourLook3D === 'function') neighbourLook3D(a, act, dt, isMoving); // neighbours turn to the hero (64-neighbours)
   return act;
