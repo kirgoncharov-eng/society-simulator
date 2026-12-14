@@ -247,3 +247,40 @@ const normalField = field(stepBaseline) - field(stayed);
 assert.ok(field(stepTomorrow) - field(partDay) < normalField);
 assert.ok(stepTomorrow.hero.logs - partDay.hero.logs > stepBaseline.hero.logs - stayed.hero.logs);
 console.log('Ответ Миро на 49 минут: дорога, рубка, возврат на поле и совпадение после сохранения');
+
+// A click on another forest tile uses it, leaves the old forest after the earned work,
+// and reaches the village store once, even when saved on the way.
+const choseWood = SIM.restore(untouched);
+const woodOrder = { day: 220, minute: 540, kind: 'cutWood', x: 370, y: 310 };
+const forestPreview = SIM.dayWorkOption(choseWood, woodOrder);
+assert.ok(forestPreview.ok, forestPreview.why);
+assert.equal(forestPreview.spot.cell, 768);
+assert.notEqual(forestPreview.spot.cell, choseWood._g.get(70).woodCell);
+assert.equal(SIM.serialize(choseWood), untouched);
+assert.equal(SIM.dayWorkOption(choseWood, { ...woodOrder, x: -1 }).ok, false);
+assert.equal(SIM.dayWorkOption(choseWood, { ...woodOrder, minute: 1180 }).ok, false);
+const barred = copy(choseWood);
+const otherGroup = barred.groups.find(g => g.id !== 70);
+barred.own[768] = otherGroup.id;
+assert.match(SIM.dayWorkOption(barred, woodOrder).why, /чужой/);
+const tooSoon = SIM.prepareDay(choseWood);
+assert.deepEqual(SIM.orderDayWork(choseWood, woodOrder), forestPreview);
+assert.equal(SIM.commitPreparedDay(choseWood, tooSoon.end), null);
+const woodForecast = SIM.prepareDay(choseWood);
+const woodPlan = woodForecast.plans.get(64), pieces = woodPlan.workSegments;
+assert.deepEqual(pieces.map(p => p.kind), ['walk', 'wood', 'delivery', 'walk']);
+assert.deepEqual(readAt(tooSoon, 539), readAt(woodForecast, 539));
+assert.deepEqual(readAt(woodForecast, pieces[1].start + 1), pieces[1].place);
+assert.equal(SIM.routineDoing(woodPlan, pieces[1].start + 1), 'work');
+assert.equal(SIM.routineDoing(woodPlan, pieces[2].start + 1), 'walk');
+const woodSaved = copy(choseWood);
+woodSaved.minute = forestPreview.arrive + 1;
+SIM.advanceMinutes(woodSaved, SIM.DAY_MINUTES - woodSaved.minute);
+assert.equal(SIM.serialize(woodSaved), SIM.serialize(woodForecast.end));
+assert.deepEqual(woodSaved.hero.woodWork, {
+  day: 220, cell: 768, minutes: forestPreview.minutes, logs: forestPreview.logs
+});
+close(stayed.wood[768] - woodSaved.wood[768], forestPreview.logs);
+close(woodSaved._g.get(70).wood - stayed._g.get(70).wood, forestPreview.logs);
+assert.ok(woodSaved.hero.logs > +JSON.parse(untouched).hero.logs);
+console.log('Рубка с карты:', forestPreview.spot.cell, forestPreview.arrive, forestPreview.until, forestPreview.back, forestPreview.logs.toFixed(3));
