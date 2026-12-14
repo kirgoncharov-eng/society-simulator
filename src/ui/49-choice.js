@@ -190,11 +190,63 @@ function yearTick() {
   if (!heroOn()) { CHOICE.snap = null; return; }
   const a = heroA(), y = Math.floor(S.tick / 360);
   if (!CHOICE.snap || CHOICE.snap.id !== a.id) { CHOICE.snap = heroSnap(a); return; }
-  if (y > CHOICE.snap.y && $('focus').hidden && !focusEv) { const s0 = CHOICE.snap; CHOICE.snap = heroSnap(a); if (CHOICE.ff) { CHOICE.ff = false; speedTo('days'); } yearCard(a, s0); }
+  if (y > CHOICE.snap.y && $('focus').hidden && !focusEv) { const s0 = CHOICE.snap; CHOICE.snap = heroSnap(a); if (CHOICE.ff) { CHOICE.ff = false; speedTo('days'); } yearNote(a, s0); }
 }
+/* ----- СХ.1 «Сезон как ход»: news that does not stop the clock ----- */
+// The page of the year and a reached goal come as a letter in the corner and go by themselves; the full page of the
+// year opens on a click (and only then stops time). Show only: neither S nor S.rng is touched.
+const NOTE = { timer: 0, year: null, ev: null };
+function campNote(html, ms = 14000) {
+  let el = $('campNote');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'campNote'; el.className = 'camp-note'; el.setAttribute('role', 'status');
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<button type="button" class="cn-x" data-note-x aria-label="Закрыть" title="Закрыть">×</button>${html}`;
+  el.hidden = false;
+  clearTimeout(NOTE.timer);
+  const hide = () => { if (el.matches(':hover')) NOTE.timer = setTimeout(hide, 3000); else el.hidden = true; };
+  NOTE.timer = setTimeout(hide, ms);
+}
+function yearNote(a, s0) {
+  const s1 = heroSnap(a), lines = (a.bio || []).filter(b => b[0] >= s0.y * 360 && b[0] < s1.y * 360).slice(-2);
+  const arrow = v => v > 0.05 ? ' ▲' : v < -0.05 ? ' ▼' : '';
+  const moves = [`запас ${measW(s1.w)}${arrow(s1.w - s0.w)}`, `друзей ${s1.f}${arrow(s1.f - s0.f)}`, s1.e !== s0.e ? `врагов ${s1.e}${arrow(s1.e - s0.e)}` : ''].filter(Boolean);
+  NOTE.year = { id: a.id, s0 };
+  campNote(`<em>Год ${s0.y} позади</em><strong>${esc(a.name)}, ${esc(yearsW(a.age))}</strong>
+    ${lines.length ? `<ul>${lines.map(b => `<li>${esc(b[2])}</li>`).join('')}</ul>` : '<p>Тихий год: работа, жатва, зима.</p>'}
+    <p class="cn-moves">${esc(moves.join(' · '))}</p>
+    <button type="button" class="cn-more" data-note-year>Страница года</button>`);
+}
+// the hero's own news (his family, a trouble in his village): a letter too; «Подробнее» opens the card and stops time
+function eventNote(e) {
+  NOTE.ev = e.id;
+  const ico = typeof eventIcon === 'function' ? eventIcon(e) : null;
+  campNote(`<em>${esc((ico && ico.label) || 'Весть')} · ${esc(eventDate(e))}</em><p>${esc(e.text)}</p>
+    <button type="button" class="cn-more" data-note-ev>Подробнее</button>`, 20000);
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('[data-note-x],[data-note-year],[data-note-ev]');
+  if (!b) return;
+  const el = $('campNote'); if (el) el.hidden = true;
+  clearTimeout(NOTE.timer);
+  const Y = NOTE.year, a = S && heroOn() && heroA();
+  if (b.dataset.noteYear !== undefined && Y && a && a.id === Y.id && $('focus').hidden) yearCard(a, Y.s0);
+  const e = b.dataset.noteEv !== undefined && NOTE.ev != null && visibleEvent(NOTE.ev);
+  if (e && $('focus').hidden) focus(e, true);
+});
 // a card of any kind ends the fast run
 function ffTick() { if (CHOICE.ff && !$('focus').hidden) { CHOICE.ff = false; speedTo('days'); } }
 window.__labChoice = CHOICE;
+// СХ.1: tools/tempo-check.mjs reads the pace of the page and shortens a day so a year passes in minutes
+window.__labTempo = {
+  state: () => ({ tick: S.tick, mode: effectiveMode, playing, ff: !!CHOICE.ff }),
+  dayMs: ms => { MODE_DAY_MS.days = ms; },
+  play: () => { if (CHOICE.open == null && $('focus').hidden) { playing = true; syncPlay(); } },
+  // the live day stays reachable: a click on the forest near the hero opens «Лесосека»
+  forest: () => { const a = heroA(); return a && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.pickForest(Math.min(990, a.x + 25), Math.min(990, a.y + 25)); }
+};
 // КМ8 (замечание GPT-6.3 Astra): a conversation is not covered by panels. While a card is open in the campaign, the side
 // panel and the goal bar step aside: what is left is the people, the place, the price and the pause.
 (function talkWatch() {
