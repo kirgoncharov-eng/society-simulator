@@ -311,6 +311,12 @@ const CAMP_CARDS = (() => {
       return out;
     }
 
+    // 0. С1.2 Live day deed right from the person card (helpField / resumeWood)
+    if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.cardActionHtml) {
+      const dsHtml = DAY_SCENE.cardActionHtml(a);
+      if (dsHtml) out.push(dsHtml);
+    }
+
     // 1. КМ10.1 Help in need (favor)
     if (favorInfo && favorInfo.entry && favorInfo.entry.need) {
       const f = favorInfo.all, n = favorInfo.entry.need;

@@ -1,0 +1,1278 @@
+/* ---------- С1.2: Интерфейс живого дня — сцена на карте, цена пути и ровные часы ---------- */
+// UI layer for the first live morning (PR #199) over the engine dayWork contract (PR #200, Codex):
+//   SIM.dayWorkOption(S, { day, minute, kind: 'helpField' | 'resumeWood', who }) -> { ok, why, arrive, until, ... }
+//   SIM.orderDayWork(S,  { day, minute, kind: 'helpField' | 'resumeWood', who }) -> { ok, why, arrive, until, ... }
+//   S.dayWork holds orders for the current day; SIM.prepareDay / SIM.routinePosition drive actual movement.
+// Never mutates wood/field progress or moves the hero figure outside the engine plan.
+
+const DAY_SCENE = (() => {
+  const ROHA_SCENE = { seed: 5000, setupDay: 210, day: 220, heroId: 64, miroId: 66, minute: 9 * 60 };
+
+  const st = {
+    sceneSeed: null,
+    sceneDay: -1,
+    pace: 1,          // 1 = steady living pace (1h ≈ 25s in scene), 3 = brisk day pace (1h ≈ 8s)
+    skipUntil: null,  // absolute minute (S.tick * 1440 + min) for smooth "skip walk" at 6x, auto-resets to 1x
+    hoverId: null,    // hovered neighbor id on 3D/2D map or pin
+    hoverBack: false, // hovering the "turn back to woods" control
+    inspectId: null,  // clicked neighbor id (inspection on map; never moves hero)
+    busy: false,
+    feedback: '',
+    feedbackAt: 0,
+    lastHoverMs: 0,
+    lastScanMs: 0,
+    lastBarKey: '',
+    lastPopKey: '',
+    candidates: [],   // [{ a, opt, isSiteWorker }]
+    optCache: new Map(),
+    lastOrderRes: null, // cached { day, kind, who, arrive, until, back, lost, minutes } while forecast recalculates
+    // 3D visuals (created lazily; 0 draw calls when hidden, <= 2 draw calls when previewing/walking)
+    pathMesh: null,
+    pathMat: null,
+    woodGhost: null,
+    woodRing: null,
+    lastSceneRef: null,
+    pendingCam: null
+  };
+
+  /* ----- 1. Contract helpers (tolerant to engine PR #200 field shapes) ----- */
+  function hasContract() {
+    return typeof SIM !== 'undefined'
+      && typeof SIM.dayWorkOption === 'function'
+      && typeof SIM.orderDayWork === 'function';
+  }
+
+  function ownsMapWalk() {
+    if (!S || !heroOn() || !dayWatch) return false;
+    return hasContract() || (st.sceneSeed === S.seed && st.sceneDay === S.tick);
+  }
+
+  function readDayWorkOrders(world) {
+    const w = world || S;
+    if (!w || !w.dayWork) return [];
+    const dw = w.dayWork;
+    if (dw.day != null && dw.day !== w.tick) return [];
+    const raw = Array.isArray(dw) ? dw : Array.isArray(dw.orders) ? dw.orders : (dw && typeof dw === 'object' && dw.kind ? [dw] : []);
+    return raw.filter(o => o && (o.day == null || o.day === w.tick));
+  }
+
+  function activeOrder(world) {
+    const list = readDayWorkOrders(world);
+    return list.length ? list[list.length - 1] : null;
+  }
+
+  function orderSig(world) {
+    const list = readDayWorkOrders(world);
+    return list.map(o => `${o.kind}:${o.who ?? ''}:${o.minute ?? ''}`).join(',');
+  }
+
+  function clearOptCache() {
+    st.optCache.clear();
+  }
+
+  function activeTiming() {
+    if (!S || !heroOn()) return null;
+    const h = heroA();
+    const list = readDayWorkOrders(S);
+    if (!h || !list.length) return null;
+    const ord = list[list.length - 1];
+    const helpOrd = list.find(o => o.kind === 'helpField') || null;
+    const plan = typeof dailyRoutes !== 'undefined' && dailyRoutes.get(h.id);
+    const segs = plan && Array.isArray(plan.workSegments) && plan.workSegments.length ? plan.workSegments : null;
+    const nowMin = Math.floor(S.minute || 0);
+    const cached = st.lastOrderRes && st.lastOrderRes.day === S.tick ? st.lastOrderRes : null;
+
+    let arrive = cached?.arrive, until = cached?.until, back = cached?.back;
+    let routeOut = null, routeBack = null, activeSeg = null;
+    if (segs) {
+      activeSeg = segs.find(s => s.start <= nowMin && nowMin < s.end) || null;
+      const walkTo = segs[0] && segs[0].kind === 'walk' ? segs[0] : null;
+      const buildSeg = segs.find(s => s.kind === 'build') || null;
+      const walkBack = segs.length > 1 && segs[segs.length - 1].kind === 'walk' ? segs[segs.length - 1] : null;
+      if (ord.kind === 'resumeWood') {
+        if (walkBack) { arrive = walkBack.arrive; back = walkBack.arrive; routeBack = walkBack.route || null; }
+      } else {
+        if (walkTo) { arrive = walkTo.arrive; routeOut = walkTo.route || null; }
+        if (buildSeg) until = buildSeg.end;
+        if (walkBack) { back = walkBack.arrive; routeBack = walkBack.route || null; }
+      }
+    }
+    return {
+      ord,
+      kind: ord.kind,
+      who: helpOrd ? helpOrd.who : ord.who,
+      arrive: Number.isFinite(arrive) ? arrive : (Number.isFinite(ord.arrive) ? ord.arrive : null),
+      until: Number.isFinite(until) ? until : (Number.isFinite(ord.until) ? ord.until : null),
+      back: Number.isFinite(back) ? back : (Number.isFinite(ord.back) ? ord.back : null),
+      activeSeg,
+      routeOut,
+      routeBack,
+      segs
+    };
+  }
+
+  function heroActivityLabel() {
+    if (!S || !heroOn() || !dayWatch) return '';
+    const tm = activeTiming();
+    if (!tm) return '';
+    const nowMin = Math.floor(S.minute || 0);
+    if (tm.activeSeg) {
+      if (tm.activeSeg.kind === 'build') return 'Помогает на поле';
+      if (tm.kind === 'resumeWood' || (tm.segs && tm.activeSeg === tm.segs[tm.segs.length - 1] && tm.segs.length > 1)) {
+        return 'Возвращается в лес';
+      }
+      return 'Идёт на поле';
+    }
+    if (tm.kind === 'helpField') {
+      if (tm.arrive != null && nowMin < tm.arrive) return 'Идёт на поле';
+      if (tm.until != null && nowMin < tm.until) return 'Помогает на поле';
+      if (tm.back != null && nowMin < tm.back) return 'Возвращается в лес';
+    } else if (tm.kind === 'resumeWood' && tm.back != null && nowMin < tm.back) {
+      return 'Возвращается в лес';
+    }
+    return '';
+  }
+
+  function queryOption(kind, who, minute) {
+    if (!S || !heroOn() || !hasContract()) return null;
+    const min = Math.floor(minute != null ? minute : (S.minute || 0));
+    const key = `${S.seed}:${S.tick}:${min}:${orderSig(S)}:${kind}:${who ?? ''}`;
+    if (st.optCache.has(key)) return st.optCache.get(key);
+    const req = { day: S.tick, minute: min, kind };
+    if (who != null) req.who = who;
+    let out = null;
+    try {
+      const res = SIM.dayWorkOption(S, req);
+      out = res ? { ...res, req } : null;
+    } catch (e) {
+      out = { ok: false, why: 'Сейчас это дело недоступно.', req };
+    }
+    if (st.optCache.size > 32) st.optCache.clear();
+    st.optCache.set(key, out);
+    return out;
+  }
+
+  function fmtMin(m) {
+    if (!Number.isFinite(m)) return '';
+    const clamped = Math.max(0, Math.min(SIM.DAY_MINUTES - 1, Math.round(m)));
+    return typeof clockTime === 'function'
+      ? clockTime(clamped)
+      : String(Math.floor(clamped / 60)).padStart(2, '0') + ':' + String(clamped % 60).padStart(2, '0');
+  }
+
+  function fmtDur(mins) {
+    const m = Math.max(1, Math.round(mins || 0));
+    if (m < 60) return `${m} мин`;
+    const h = Math.floor(m / 60), r = m % 60;
+    return r ? `${h} ч ${r} мин` : `${h} ч`;
+  }
+
+  function personPos(id) {
+    if (V3 && V3.on && V3.actors) {
+      const act = V3.actors.get(id);
+      if (act && !act.hidden && Number.isFinite(act.x) && Number.isFinite(act.z)) return { x: act.x, y: act.z };
+    }
+    const d = typeof D !== 'undefined' && D.get(id);
+    if (d && Number.isFinite(d.x) && Number.isFinite(d.y)) return { x: d.x, y: d.y };
+    const a = S && S._a && S._a.get(id);
+    return a ? { x: a.x, y: a.y } : null;
+  }
+
+  function heroWoodSpot() {
+    const h = heroA();
+    if (!h) return null;
+    const plan = typeof dailyRoutes !== 'undefined' && dailyRoutes.get(h.id);
+    if (plan && plan.woodPos && Number.isFinite(plan.woodPos.x)) return plan.woodPos;
+    if (plan && plan.kind === 'wood' && plan.destination && Number.isFinite(plan.destination.x)) return plan.destination;
+    // If hero already switched plan today, prefer first wood destination or group's nearest forest work spot
+    if (plan && plan.origin && Number.isFinite(plan.origin.x)) return plan.destination || plan.origin;
+    return personPos(h.id);
+  }
+
+  function isSiteNeighbor(a, g) {
+    if (!a || !g || !g.site) return false;
+    if (a.job === 'build') return true;
+    const p = personPos(a.id);
+    return !!(p && Math.hypot(p.x - g.site.x, p.y - g.site.y) < 38);
+  }
+
+  function neighborWorkLine(a, g) {
+    if (!a) return '';
+    if (g && g.site && isSiteNeighbor(a, g)) {
+      const what = g.site.kind === 'field' ? 'готовит общее поле' : 'трудится на общей стройке';
+      return what;
+    }
+    const j = typeof JOB !== 'undefined' && JOB[a.job] ? JOB[a.job] : '';
+    return j || 'занят по двору';
+  }
+
+  function capFirst(s) {
+    return s ? s[0].toUpperCase() + s.slice(1) : '';
+  }
+
+  /* ----- 2. Scan eligible neighbors on the map (only real field site workers to avoid copying the world unnecessarily) ----- */
+  function scanCandidates(force) {
+    const now = performance.now();
+    if (!force && now - st.lastScanMs < 400) return st.candidates;
+    st.lastScanMs = now;
+    if (!S || !heroOn() || !dayWatch) { st.candidates = []; return st.candidates; }
+    const h = heroA();
+    const g = h && h.group != null && S._g.get(h.group);
+    if (!h || !g || !g.site || g.site.kind !== 'field' || g.site.owner) { st.candidates = []; return st.candidates; }
+
+    const out = [];
+    const contract = hasContract();
+    for (const id of g.members || []) {
+      if (id === h.id) continue;
+      const a = S._a.get(id);
+      if (!a || !isSiteNeighbor(a, g)) continue;
+      if (contract) {
+        const opt = queryOption('helpField', a.id);
+        out.push({ a, opt, isSiteWorker: true });
+      } else {
+        out.push({ a, opt: null, isSiteWorker: true });
+      }
+    }
+    out.sort((x, y) => (!!y.opt?.ok - !!x.opt?.ok) || (x.a.id - y.a.id));
+    st.candidates = out;
+    return out;
+  }
+
+  function findCandidate(id) {
+    if (id == null) return null;
+    const hit = st.candidates.find(c => c.a.id === id);
+    if (hit) return hit;
+    const a = S && S._a && S._a.get(id);
+    if (!a) return null;
+    const h = heroA();
+    if (!h || a.id === h.id || a.group !== h.group) return null;
+    const g = S._g.get(h.group);
+    const siteW = isSiteNeighbor(a, g);
+    const opt = hasContract() && siteW ? queryOption('helpField', a.id) : null;
+    return { a, opt, isSiteWorker: siteW };
+  }
+
+  /* ----- 3. Steady player-owned clock controls ----- */
+  function clockScale() {
+    if (!S || !heroOn() || effectiveMode !== 'scene') return 1;
+    const nowAbs = S.tick * SIM.DAY_MINUTES + (S.minute || 0);
+    if (st.skipUntil != null) {
+      if (nowAbs >= st.skipUntil) {
+        st.skipUntil = null;
+        return st.pace;
+      }
+      return 6;
+    }
+    return st.pace;
+  }
+
+  function clampTarget(target) {
+    if (st.skipUntil == null) return target;
+    if (target >= st.skipUntil) {
+      const stop = st.skipUntil;
+      st.skipUntil = null;
+      return stop;
+    }
+    return target;
+  }
+
+  function setPace(p) {
+    st.pace = p === 3 ? 3 : 1;
+    st.skipUntil = null;
+    updateDayBar(true);
+  }
+
+  function skipToMinute(targetMinute) {
+    if (!S || !Number.isFinite(targetMinute)) return;
+    const cur = S.minute || 0;
+    if (targetMinute <= cur) return;
+    st.skipUntil = S.tick * SIM.DAY_MINUTES + Math.min(SIM.DAY_MINUTES - 1, Math.round(targetMinute));
+    if (typeof speedTo === 'function' && effectiveMode !== 'scene') speedTo('scene');
+    if (!playing) { playing = true; if (typeof syncPlay === 'function') syncPlay(); }
+    updateDayBar(true);
+  }
+
+  function resetSkip() {
+    st.skipUntil = null;
+  }
+
+  /* ----- 4. Issuing dayWork orders via worker adapter ----- */
+  async function issueOrder(kind, who) {
+    if (!S || !heroOn() || st.busy) return null;
+    if (!hasContract()) {
+      st.feedback = 'Ждёт подключения С1.1 (PR #200) в движке';
+      st.feedbackAt = performance.now();
+      updateInspectPop(true);
+      updateDayBar(true);
+      return null;
+    }
+    const min = Math.floor(S.minute || 0);
+    const cmd = { day: S.tick, minute: min, kind };
+    if (who != null) cmd.who = who;
+
+    st.busy = true;
+    st.feedback = '';
+    updateInspectPop(true);
+    updateDayBar(true);
+
+    let res = null;
+    try {
+      res = await mainRunner.orderDayWork(cmd, min);
+    } catch (e) {
+      res = { ok: false, why: 'Не удалось передать приказ в симуляцию.' };
+    }
+    st.busy = false;
+
+    if (res && res.ok) {
+      clearOptCache();
+      st.lastOrderRes = { day: S.tick, kind, who, ...res };
+      st.hoverBack = false;
+      st.skipUntil = null;
+      if (kind === 'helpField') {
+        const target = S._a.get(who);
+        const untilTxt = Number.isFinite(res.until) ? ` до ${fmtMin(res.until)}` : '';
+        st.feedback = target ? `Идёте подсобить ${target.name}${untilTxt}` : `Идёте на общее поле${untilTxt}`;
+        st.inspectId = null;
+      } else if (kind === 'resumeWood') {
+        const arrTxt = Number.isFinite(res.back ?? res.arrive) ? ` (в лесу к ${fmtMin(res.back ?? res.arrive)})` : '';
+        st.feedback = `Сворачиваете обратно в лес${arrTxt}`;
+      }
+      st.feedbackAt = performance.now();
+      if (typeof GUIDE !== 'undefined') {
+        GUIDE.toast = st.feedback;
+        GUIDE.toastAt = S.tick;
+      }
+      // Reset forecast and rebuild plans from engine SIM.prepareDay; preserve current pause state!
+      if (typeof refreshDailyPlan === 'function') refreshDailyPlan();
+      if (typeof speedTo === 'function' && effectiveMode !== 'scene') speedTo('scene');
+      if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
+    } else {
+      st.feedback = (res && res.why) || 'Сейчас так сделать нельзя.';
+      st.feedbackAt = performance.now();
+    }
+
+    scanCandidates(true);
+    updateInspectPop(true);
+    updateDayBar(true);
+    if (typeof card === 'function' && sel != null) card();
+    return res;
+  }
+
+  /* ----- 5. Active preview state (hover or inspect on map, or hover turn-back) ----- */
+  function currentPreview() {
+    if (!S || !heroOn() || !dayWatch) return null;
+    const h = heroA();
+    if (!h) return null;
+    const from = personPos(h.id);
+    if (!from) return null;
+    const nowMin = Math.floor(S.minute || 0);
+
+    // 1. Hovering "turn back to woods"
+    if (st.hoverBack) {
+      const opt = queryOption('resumeWood', null, nowMin);
+      const woodPos = (opt && opt.woodPos) || heroWoodSpot();
+      if (woodPos) {
+        return {
+          kind: 'resumeWood',
+          from,
+          to: woodPos,
+          opt,
+          woodPos,
+          color: 0xb8523d,
+          cssColor: '#b8523d',
+          nowMin
+        };
+      }
+    }
+
+    // 2. Hovering or inspecting a neighbor on the map
+    const targetId = st.hoverId != null ? st.hoverId : st.inspectId;
+    if (targetId != null) {
+      const cand = findCandidate(targetId);
+      if (cand && (cand.opt || cand.isSiteWorker)) {
+        const opt = hasContract() ? queryOption('helpField', targetId, nowMin) : null;
+        const to = (opt && opt.targetPos) || personPos(targetId);
+        if (to) {
+          return {
+            kind: 'helpField',
+            who: cand.a,
+            from,
+            to,
+            opt,
+            woodPos: (opt && opt.woodPos) || heroWoodSpot(),
+            color: opt && !opt.ok ? 0x8a7d6a : 0xd49434,
+            cssColor: opt && !opt.ok ? '#8a7d6a' : '#c98628',
+            nowMin
+          };
+        }
+      }
+    }
+
+    // 3. Active order already running today: draw the actual engine workSegments route
+    const tm = activeTiming();
+    if (tm && tm.kind === 'helpField' && tm.who != null) {
+      const endLim = tm.back ?? tm.until ?? Infinity;
+      if (nowMin <= endLim) {
+        const goingBack = tm.until != null && nowMin >= tm.until;
+        const to = goingBack ? heroWoodSpot() : personPos(tm.who);
+        const route = goingBack ? tm.routeBack : tm.routeOut;
+        if (to && Math.hypot(to.x - from.x, to.y - from.y) > 4) {
+          return {
+            kind: 'activeHelp',
+            who: S._a.get(tm.who),
+            from,
+            to,
+            opt: { ...tm, route },
+            woodPos: null,
+            color: goingBack ? 0xb87638 : 0x6f8b52,
+            cssColor: goingBack ? '#b87638' : '#6f8b52',
+            nowMin
+          };
+        }
+      }
+    } else if (tm && tm.kind === 'resumeWood' && tm.back != null && nowMin <= tm.back) {
+      const to = heroWoodSpot();
+      if (to && Math.hypot(to.x - from.x, to.y - from.y) > 4) {
+        return {
+          kind: 'activeHelp',
+          who: null,
+          from,
+          to,
+          opt: { ...tm, route: tm.routeBack },
+          woodPos: null,
+          color: 0xb8523d,
+          cssColor: '#b8523d',
+          nowMin
+        };
+      }
+    }
+    return null;
+  }
+
+  /* ----- 6. 3D path preview (InstancedMesh dashes, 1 draw call) & translucent woodpile loss ----- */
+  const PATH_DASHES = 22;
+
+  function ensure3DObjects() {
+    if (!V3 || !V3.scene || typeof THREE === 'undefined') return false;
+    if (st.lastSceneRef !== V3.scene) {
+      st.pathMesh = null;
+      st.pathMat = null;
+      st.woodGhost = null;
+      st.woodRing = null;
+      st.lastSceneRef = V3.scene;
+    }
+    if (!st.pathMesh) {
+      const geo = new THREE.PlaneGeometry(1.75, 3.4);
+      geo.rotateX(-Math.PI / 2);
+      st.pathMat = new THREE.MeshBasicMaterial({
+        color: 0xe6a83c,
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      st.pathMesh = new THREE.InstancedMesh(geo, st.pathMat, PATH_DASHES);
+      st.pathMesh.renderOrder = 8;
+      st.pathMesh.visible = false;
+      st.pathMesh.frustumCulled = false;
+      V3.scene.add(st.pathMesh);
+    }
+    if (!st.woodGhost) {
+      // Translucent "un-chopped woodpile slice" + subtle ground ring at hero's chopping spot
+      const grp = new THREE.Group();
+      const logGeo = new THREE.BoxGeometry(3.6, 1.45, 2.3);
+      const logMat = new THREE.MeshBasicMaterial({
+        color: 0xc85838,
+        transparent: true,
+        opacity: 0.48,
+        depthWrite: false
+      });
+      const block = new THREE.Mesh(logGeo, logMat);
+      block.position.y = 1.65;
+      grp.add(block);
+      const ringGeo = new THREE.RingGeometry(2.7, 3.5, 28);
+      ringGeo.rotateX(-Math.PI / 2);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0xe6a83c,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      st.woodRing = new THREE.Mesh(ringGeo, ringMat);
+      st.woodRing.position.y = 0.28;
+      grp.add(st.woodRing);
+      grp.visible = false;
+      grp.renderOrder = 7;
+      V3.scene.add(grp);
+      st.woodGhost = grp;
+    }
+    return true;
+  }
+
+  function sampleRoutePoints(pv) {
+    const raw = pv.opt && pv.opt.route && Array.isArray(pv.opt.route.points) && pv.opt.route.points.length >= 2
+      ? pv.opt.route.points
+      : null;
+    if (raw) return raw;
+    const steps = PATH_DASHES + 2;
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      pts.push({
+        x: pv.from.x + (pv.to.x - pv.from.x) * t,
+        y: pv.from.y + (pv.to.y - pv.from.y) * t
+      });
+    }
+    return pts;
+  }
+
+  function render3D(W0, now) {
+    if (!ensure3DObjects()) return;
+    if (st.pendingCam && V3.on && V3.ready && V3.ctl && typeof fly3D === 'function') {
+      const c = st.pendingCam;
+      st.pendingCam = null;
+      if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
+      fly3D(c.x, c.y, true, c.dist);
+    }
+    const pv = currentPreview();
+    if (!pv || !V3.on || !V3.ready) {
+      st.pathMesh.visible = false;
+      st.woodGhost.visible = false;
+      updatePins(null);
+      return;
+    }
+
+    const pts = sampleRoutePoints(pv);
+    const totalLen = pts.reduce((acc, p, i) => i ? acc + Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) : 0, 0);
+    const dashCount = Math.max(2, Math.min(PATH_DASHES, Math.floor(totalLen / 5.5)));
+    const dummy = V3.dummy || new THREE.Object3D();
+    let placed = 0;
+    for (let i = 0; i < dashCount; i++) {
+      const f = (i + 0.5) / dashCount;
+      const targetD = f * totalLen;
+      let acc = 0, px = pts[0].x, py = pts[0].y, yaw = 0;
+      for (let j = 1; j < pts.length; j++) {
+        const seg = Math.hypot(pts[j].x - pts[j - 1].x, pts[j].y - pts[j - 1].y);
+        if (acc + seg >= targetD || j === pts.length - 1) {
+          const u = seg > 1e-4 ? Math.max(0, Math.min(1, (targetD - acc) / seg)) : 0;
+          px = pts[j - 1].x + (pts[j].x - pts[j - 1].x) * u;
+          py = pts[j - 1].y + (pts[j].y - pts[j - 1].y) * u;
+          yaw = Math.atan2(pts[j].x - pts[j - 1].x, pts[j].y - pts[j - 1].y);
+          break;
+        }
+        acc += seg;
+      }
+      dummy.position.set(px, gh(px, py) + 0.55, py);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      st.pathMesh.setMatrixAt(placed++, dummy.matrix);
+    }
+    st.pathMesh.count = placed;
+    st.pathMesh.instanceMatrix.needsUpdate = true;
+    st.pathMat.color.setHex(pv.color);
+    st.pathMat.opacity = pv.kind === 'activeHelp' ? 0.68 : 0.92;
+    st.pathMesh.visible = placed > 0;
+
+    // Show translucent woodpile slice at hero's wood spot when previewing leaving the woods
+    const showWoodLoss = pv.kind === 'helpField' && (!pv.opt || pv.opt.ok) && pv.woodPos;
+    if (showWoodLoss) {
+      const wy = gh(pv.woodPos.x, pv.woodPos.y);
+      const pulse = reduce ? 1 : 0.92 + 0.08 * Math.sin(now * 0.005);
+      st.woodGhost.position.set(pv.woodPos.x, wy, pv.woodPos.y);
+      st.woodGhost.scale.set(1, pulse, 1);
+      st.woodGhost.visible = true;
+    } else {
+      st.woodGhost.visible = false;
+    }
+
+    updatePins(pv);
+  }
+
+  function draw2D(ctx2, px) {
+    const pv = currentPreview();
+    if (!pv) { updatePins(null); return; }
+    const pts = sampleRoutePoints(pv);
+    ctx2.save();
+    ctx2.strokeStyle = pv.cssColor;
+    ctx2.lineWidth = px(2.2);
+    ctx2.setLineDash([px(5), px(4)]);
+    ctx2.beginPath();
+    pts.forEach((p, i) => {
+      if (i === 0) ctx2.moveTo(p.x, p.y);
+      else ctx2.lineTo(p.x, p.y);
+    });
+    ctx2.stroke();
+    ctx2.setLineDash([]);
+    ctx2.fillStyle = pv.cssColor;
+    ctx2.beginPath();
+    ctx2.arc(pv.to.x, pv.to.y, px(3.8), 0, Math.PI * 2);
+    ctx2.fill();
+    if (pv.kind === 'helpField' && (!pv.opt || pv.opt.ok) && pv.woodPos) {
+      ctx2.fillStyle = 'rgba(200,88,56,0.34)';
+      ctx2.strokeStyle = '#c85838';
+      ctx2.lineWidth = px(1.4);
+      ctx2.beginPath();
+      ctx2.arc(pv.woodPos.x, pv.woodPos.y, px(6), 0, Math.PI * 2);
+      ctx2.fill();
+      ctx2.stroke();
+    }
+    ctx2.restore();
+    updatePins(pv);
+  }
+
+  /* ----- 7. Screen-space projection for pins & trail action pop ----- */
+  function projectWorld(x, y, zLift) {
+    const w = plate.clientWidth, h = plate.clientHeight;
+    if (V3 && V3.on && V3.ready && V3.cam) {
+      const v = new THREE.Vector3(x, gh(x, y) + (zLift || 6), y).project(V3.cam);
+      if (v.z > 1 || Math.abs(v.x) > 1.06 || Math.abs(v.y) > 1.06) return null;
+      return { x: (v.x + 1) * 0.5 * w, y: (1 - v.y) * 0.5 * h };
+    }
+    if (typeof T !== 'undefined' && typeof cv !== 'undefined') {
+      const r = cv.getBoundingClientRect();
+      const sc = r.width / Math.max(1, cv.width);
+      return { x: (x * T.k + T.ox) * sc, y: (y * T.k + T.oy) * sc };
+    }
+    return null;
+  }
+
+  let lastPinMs = 0;
+  function updatePins(pv) {
+    const wrap = $('dayScenePins');
+    if (!wrap) return;
+    if (!S || !heroOn() || !dayWatch || document.body.classList.contains('full-ui') || document.body.classList.contains('title-screen')) {
+      if (!wrap.hidden) wrap.hidden = true;
+      return;
+    }
+    const now = performance.now();
+    if (now - lastPinMs < 65) return;
+    lastPinMs = now;
+
+    const cands = scanCandidates(false);
+    const tm = activeTiming();
+    const parts = [];
+    const seen = new Set();
+
+    // 1. Pins above eligible neighbors (e.g., Miro on the communal field)
+    for (const c of cands.slice(0, 3)) {
+      const p = personPos(c.a.id);
+      const sp = p && projectWorld(p.x, p.y, 7.5);
+      if (!sp) continue;
+      seen.add(c.a.id);
+      const isActive = tm && tm.kind === 'helpField' && tm.who === c.a.id;
+      const isHot = st.hoverId === c.a.id || st.inspectId === c.a.id;
+      const sub = isActive
+        ? (tm.until != null ? `До ${fmtMin(tm.until)}` : 'Помогаете')
+        : (c.opt && c.opt.ok && Number.isFinite(c.opt.until) ? `До ${fmtMin(c.opt.until)}` : 'На поле');
+      parts.push(`<button type="button" class="ds-pin${isActive ? ' is-active' : ''}${isHot ? ' is-hot' : ''}" data-ds-pin="${c.a.id}" style="left:${sp.x.toFixed(0)}px;top:${sp.y.toFixed(0)}px">
+        <i class="ds-pin-dot"></i><b>${esc(c.a.name)}</b><span>${esc(sub)}</span>
+      </button>`);
+    }
+
+    // 2. Translucent woodpile caption during hover/inspect preview
+    if (pv && pv.kind === 'helpField' && (!pv.opt || pv.opt.ok) && pv.woodPos) {
+      const sp = projectWorld(pv.woodPos.x, pv.woodPos.y, 4.5);
+      if (sp) {
+        const lossTxt = pv.opt && Number.isFinite(pv.opt.lost) && pv.opt.lost > 0
+          ? `Без рубки ${fmtDur(pv.opt.lost)}`
+          : 'Меньше леса за сегодня';
+        parts.push(`<div class="ds-wood-tag" style="left:${sp.x.toFixed(0)}px;top:${sp.y.toFixed(0)}px">${esc(lossTxt)}</div>`);
+      }
+    }
+
+    wrap.hidden = parts.length === 0;
+    wrap.innerHTML = parts.join('');
+
+    // Keep the inspect pop anchored nicely near the inspected neighbor
+    positionInspectPop();
+  }
+
+  function positionInspectPop() {
+    const pop = $('dayScenePop');
+    if (!pop || pop.hidden || st.inspectId == null) return;
+    if (window.innerWidth <= 760) {
+      pop.style.left = '';
+      pop.style.top = '';
+      return;
+    }
+    const p = personPos(st.inspectId);
+    const sp = p && projectWorld(p.x, p.y, 7);
+    if (!sp) return;
+    const pw = plate.clientWidth, ph = plate.clientHeight;
+    const boxW = pop.offsetWidth || 286, boxH = pop.offsetHeight || 180;
+    let left = sp.x + 28;
+    if (left + boxW > pw - 16) left = sp.x - boxW - 28;
+    left = Math.max(14, Math.min(pw - boxW - 14, left));
+    let top = sp.y + 14;
+    if (top + boxH > ph - 134) top = sp.y - boxH - 36;
+    top = Math.max(66, Math.min(ph - boxH - 134, top));
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+  }
+
+  /* ----- 8. Trail-side inspection popover (no blocking modal!) ----- */
+  function buildCostSummary(opt, nowMin) {
+    if (!opt) {
+      return {
+        walk: 'Осмотр не сдвигает героя с места.',
+        loss: 'Приказ подключится вместе с С1.1 (PR #200).'
+      };
+    }
+    const walkMin = Number.isFinite(opt.arrive) ? Math.max(1, Math.round(opt.arrive - nowMin)) : null;
+    const backMin = Number.isFinite(opt.back) ? opt.back : (Number.isFinite(opt.returnAt) ? opt.returnAt : (Number.isFinite(opt.until) ? opt.until : null));
+    const walk = [
+      walkMin != null ? `Дорога ~${fmtDur(walkMin)}` : '',
+      Number.isFinite(opt.minutes) && opt.minutes > 0 ? `помощь ${fmtDur(opt.minutes)}` : '',
+      backMin != null ? `в лес к ${fmtMin(backMin)}` : ''
+    ].filter(Boolean).join(' · ') || 'Путь по тропе займёт часть утра';
+
+    let loss = 'Деревьев сегодня срубите меньше.';
+    if (Number.isFinite(opt.lost) && opt.lost > 0) {
+      loss = `Без рубки ${fmtDur(opt.lost)} — деревьев за сегодня срубите меньше.`;
+    }
+    return { walk, loss };
+  }
+
+  function updateInspectPop(force) {
+    const pop = $('dayScenePop');
+    if (!pop) return;
+    if (!S || !heroOn() || !dayWatch || st.inspectId == null || document.body.classList.contains('full-ui')) {
+      if (!pop.hidden) pop.hidden = true;
+      st.lastPopKey = '';
+      return;
+    }
+    const cand = findCandidate(st.inspectId);
+    if (!cand) { pop.hidden = true; st.inspectId = null; st.lastPopKey = ''; return; }
+    const a = cand.a;
+    const h = heroA();
+    const g = h && h.group != null && S._g.get(h.group);
+    const nowMin = Math.floor(S.minute || 0);
+    const contract = hasContract();
+    const opt = contract ? queryOption('helpField', a.id, nowMin) : null;
+    const tm = activeTiming();
+    const alreadyHelping = tm && tm.kind === 'helpField' && tm.who === a.id && (tm.until == null || nowMin < tm.until);
+    const backOpt = alreadyHelping && contract ? queryOption('resumeWood', null, nowMin) : null;
+
+    const key = [
+      a.id, S.tick, Math.floor(nowMin / 2), st.busy, st.feedback,
+      opt ? `${opt.ok}:${opt.why || ''}:${opt.arrive}:${opt.until}:${opt.back}:${opt.lost}` : 'noopt',
+      alreadyHelping ? `h:${tm.arrive}:${tm.until}:${tm.back}` : '',
+      backOpt ? `${backOpt.ok}:${backOpt.arrive}:${backOpt.back}` : ''
+    ].join('|');
+
+    if (!force && key === st.lastPopKey && !pop.hidden) {
+      positionInspectPop();
+      return;
+    }
+    st.lastPopKey = key;
+
+    const portHtml = typeof CAMP_HUD !== 'undefined' && CAMP_HUD.portraitSvg ? CAMP_HUD.portraitSvg(a, { tag: 'dsp' }) : '';
+    const roleLine = capFirst(neighborWorkLine(a, g));
+    const cost = buildCostSummary(opt, nowMin);
+
+    let actHtml = '';
+    if (alreadyHelping) {
+      const arrTxt = tm.arrive != null && nowMin < tm.arrive ? `Придёте в ${fmtMin(tm.arrive)}` : `Помогаете до ${fmtMin(tm.until)}`;
+      const canBack = backOpt ? !!backOpt.ok : false;
+      const backAt = backOpt && Number.isFinite(backOpt.back ?? backOpt.arrive) ? (backOpt.back ?? backOpt.arrive) : null;
+      const backSub = backOpt && backOpt.ok && backAt != null
+        ? `Обратно ~${fmtDur(backAt - nowMin)} (в лес к ${fmtMin(backAt)}) · труд до прихода не засчитается`
+        : (backOpt && backOpt.why) || 'Потраченное на дорогу время не вернётся';
+      actHtml = `
+        <div class="dsp-state">${esc(arrTxt)}</div>
+        ${canBack ? `<button type="button" class="dsp-btn secondary" data-ds-act="resumeWood" ${st.busy ? 'disabled' : ''}>
+          <b>Свернуть обратно в лес</b>
+          <small>${esc(backSub)}</small>
+        </button>` : ''}`;
+    } else if (!contract) {
+      actHtml = `
+        <button type="button" class="dsp-btn locked" disabled>
+          <b>Подсобить на поле</b>
+          <small>Ожидает контракт С1.1 (PR #200) в движке</small>
+        </button>
+        <p class="dsp-cost"><b>Цена пути:</b> дорога отнимет время от рубки; осмотр героя не двигает.</p>`;
+    } else if (opt && opt.ok) {
+      const btnTitle = Number.isFinite(opt.until) ? `Подсобить до ${fmtMin(opt.until)}` : 'Подсобить на поле';
+      actHtml = `
+        <button type="button" class="dsp-btn primary" data-ds-act="helpField" data-ds-who="${a.id}" ${st.busy ? 'disabled' : ''}>
+          <b>${esc(btnTitle)}</b>
+          <small>${esc(cost.walk)}</small>
+        </button>
+        <p class="dsp-cost"><b>Цена ухода:</b> ${esc(cost.loss)}</p>`;
+    } else {
+      const why = (opt && opt.why) || 'Сейчас помочь на поле не выйдет.';
+      actHtml = `
+        <button type="button" class="dsp-btn locked" disabled>
+          <b>Подсобить на поле</b>
+          <small>${esc(why)}</small>
+        </button>`;
+    }
+
+    const fb = st.feedback && (performance.now() - st.feedbackAt < 5000)
+      ? `<div class="dsp-fb">${esc(st.feedback)}</div>` : '';
+
+    pop.innerHTML = `
+      <div class="dsp-head">
+        <div class="dsp-port">${portHtml}</div>
+        <div class="dsp-meta">
+          <strong>${esc(a.name)}</strong>
+          <span>${esc(roleLine)}</span>
+        </div>
+        <button type="button" class="dsp-x" data-ds-close aria-label="Закрыть">×</button>
+      </div>
+      <div class="dsp-body">
+        ${actHtml}
+        ${fb}
+      </div>
+      <div class="dsp-foot">
+        <button type="button" class="dsp-link" data-ds-card="${a.id}">О жителе</button>
+        <span class="dsp-hint">Осмотр не двигает героя</span>
+      </div>`;
+    pop.hidden = false;
+    positionInspectPop();
+  }
+
+  /* ----- 9. Live Day Timeline Bar (sunrise-sunset + preview span + turn-back) ----- */
+  function updateDayBar(force) {
+    const bar = $('daySceneBar');
+    if (!bar) return;
+    const show = !!(S && heroOn() && dayWatch && !document.body.classList.contains('full-ui') && !document.body.classList.contains('title-screen'));
+    if (!show) {
+      if (!bar.hidden) bar.hidden = true;
+      st.lastBarKey = '';
+      return;
+    }
+
+    const nowMin = Math.floor(S.minute || 0);
+    const light = SIM.daylightHours(S.tick);
+    const rise = Math.round(light.sunrise * 60);
+    const set = Math.round(light.sunset * 60);
+    const span = Math.max(60, set - rise);
+    const pct = m => Math.max(0, Math.min(100, ((m - rise) / span) * 100));
+
+    const tm = activeTiming();
+    const contract = hasContract();
+    const isHelping = !!(tm && tm.kind === 'helpField' && (tm.back == null ? (tm.until == null || nowMin < tm.until) : nowMin < tm.back));
+    const canTurnBackNow = !!(tm && tm.kind === 'helpField' && (tm.until == null || nowMin < tm.until));
+    const backOpt = canTurnBackNow && contract ? queryOption('resumeWood', null, nowMin) : null;
+    const pv = currentPreview();
+    const hb = typeof SIM.helpBackView === 'function' ? SIM.helpBackView(S) : null;
+
+    // Preview / active highlight segments on the sun bar
+    let segWalk = null, segWork = null, segBack = null;
+    if (pv && pv.kind === 'resumeWood' && pv.opt && pv.opt.ok && Number.isFinite(pv.opt.back ?? pv.opt.arrive)) {
+      segBack = [nowMin, pv.opt.back ?? pv.opt.arrive];
+    } else if (pv && pv.kind === 'helpField' && pv.opt && pv.opt.ok) {
+      const arr = Number.isFinite(pv.opt.arrive) ? pv.opt.arrive : nowMin + 25;
+      const unt = Number.isFinite(pv.opt.until) ? pv.opt.until : arr + 90;
+      segWalk = [nowMin, arr];
+      segWork = [arr, unt];
+      if (Number.isFinite(pv.opt.back) && pv.opt.back > unt) segBack = [unt, pv.opt.back];
+    } else if (isHelping) {
+      const arr = tm.arrive != null ? tm.arrive : nowMin;
+      const unt = tm.until != null ? tm.until : set;
+      if (nowMin < arr) segWalk = [nowMin, arr];
+      if (unt > Math.max(nowMin, arr)) segWork = [Math.max(nowMin, arr), unt];
+      if (tm.back != null && tm.back > Math.max(nowMin, unt)) segBack = [Math.max(nowMin, unt), tm.back];
+    } else if (tm && tm.kind === 'resumeWood' && tm.back != null && nowMin < tm.back) {
+      segBack = [nowMin, tm.back];
+    }
+
+    // Can skip walk while hero is walking to Miro or returning to woods
+    let skipTarget = null, skipLabel = '';
+    if (isHelping && tm.arrive != null && nowMin < tm.arrive - 1) {
+      skipTarget = tm.arrive;
+      skipLabel = `К ${fmtMin(tm.arrive)}`;
+    } else if (isHelping && tm.until != null && tm.back != null && nowMin >= tm.until && nowMin < tm.back - 1) {
+      skipTarget = tm.back;
+      skipLabel = `В лес · ${fmtMin(tm.back)}`;
+    } else if (tm && tm.kind === 'resumeWood' && tm.back != null && nowMin < tm.back - 1) {
+      skipTarget = tm.back;
+      skipLabel = `В лес · ${fmtMin(tm.back)}`;
+    }
+    const skipping = st.skipUntil != null;
+
+    const hour = nowMin / 60;
+    const part = hour < light.sunrise - 0.5 || hour >= light.sunset + 0.5 ? 'Ночь'
+      : hour < light.sunrise + 2.5 ? 'Утро' : hour >= light.sunset - 2 ? 'Вечер' : 'День';
+
+    const key = [
+      S.tick, nowMin, part, st.pace, skipping, skipTarget, playing, st.busy,
+      tm ? `${tm.kind}:${tm.who}:${tm.arrive}:${tm.until}:${tm.back}` : '',
+      backOpt ? `${backOpt.ok}:${backOpt.back ?? backOpt.arrive}` : '',
+      segWalk ? segWalk.join('-') : '',
+      segWork ? segWork.join('-') : '',
+      segBack ? segBack.join('-') : '',
+      pv ? `${pv.kind}:${pv.who?.id || ''}` : '',
+      hb ? `${hb.state}:${hb.why || ''}` : ''
+    ].join('|');
+
+    if (!force && key === st.lastBarKey && !bar.hidden) return;
+    st.lastBarKey = key;
+
+    const spanHtml = (seg, cls, title) => {
+      if (!seg) return '';
+      const a = pct(seg[0]), b = pct(seg[1]);
+      if (b <= a + 0.2) return '';
+      return `<span class="dsb-seg ${cls}" style="left:${a.toFixed(1)}%;width:${Math.max(1.2, b - a).toFixed(1)}%" title="${esc(title)}"></span>`;
+    };
+
+    const nowP = pct(nowMin);
+    const partner = isHelping && tm.who != null ? S._a.get(tm.who) : null;
+    const statusLine = isHelping
+      ? (tm.arrive != null && nowMin < tm.arrive
+        ? `Идёте к ${partner ? partner.name : 'соседу'} · придёте в ${fmtMin(tm.arrive)}`
+        : (tm.until != null && nowMin < tm.until
+          ? `Помогаете ${partner ? partner.name : 'на поле'} до ${fmtMin(tm.until)}`
+          : `Возвращаетесь в лес · к ${fmtMin(tm.back)}`))
+      : (tm && tm.kind === 'resumeWood' && tm.back != null && nowMin < tm.back
+        ? `Возвращаетесь в лес · к ${fmtMin(tm.back)}`
+        : '');
+
+    const backBtn = canTurnBackNow && backOpt && backOpt.ok
+      ? `<button type="button" class="dsb-back" data-ds-act="resumeWood" data-ds-hover-back ${st.busy ? 'disabled' : ''} title="Развернуться обратно к рубке (время дороги потеряется)">Свернуть в лес</button>`
+      : '';
+
+    const backAt = backOpt && Number.isFinite(backOpt.back ?? backOpt.arrive) ? (backOpt.back ?? backOpt.arrive) : null;
+    const backHint = st.hoverBack && backOpt && backOpt.ok && backAt != null
+      ? `<div class="dsb-note warn">Обратно ~${fmtDur(backAt - nowMin)} (в лесу к ${fmtMin(backAt)}) · помощь до прихода не засчитается</div>`
+      : (pv && pv.kind === 'helpField' && pv.opt && pv.opt.ok
+        ? `<div class="dsb-note">Приход в ${fmtMin(pv.opt.arrive)} · помощь до ${fmtMin(pv.opt.until)}${Number.isFinite(pv.opt.back) ? ` · в лес к ${fmtMin(pv.opt.back)}` : ''}${Number.isFinite(pv.opt.lost) ? ` (без рубки ${fmtDur(pv.opt.lost)})` : ''}</div>`
+        : (hb && hb.why && (hb.state === 'pledged' || hb.state === 'paid' || hb.state === 'owed')
+          ? `<div class="dsb-note">${esc(hb.why)}</div>`
+          : ''));
+
+    bar.innerHTML = `
+      <div class="dsb-top">
+        <span class="dsb-time"><b>${fmtMin(nowMin)}</b> · ${part}${playing ? '' : ' <small>(пауза)</small>'}</span>
+        <div class="dsb-pace" role="group" aria-label="Шаг живого дня">
+          <button type="button" class="dsb-p${st.pace === 1 && !skipping ? ' on' : ''}" data-ds-pace="1" title="Ровный живой шаг (1 игровой час ≈ 25 сек)">1×</button>
+          <button type="button" class="dsb-p${st.pace === 3 && !skipping ? ' on' : ''}" data-ds-pace="3" title="Бодрый шаг внутри дня (1 игровой час ≈ 8 сек)">3×</button>
+          ${skipTarget != null ? `<button type="button" class="dsb-p dsb-skip${skipping ? ' on' : ''}" data-ds-skip="${skipTarget}" title="Плавно ускорить дорогу и вернуться к 1× на месте">${skipping ? 'В пути…' : esc(skipLabel)}</button>` : ''}
+        </div>
+      </div>
+      <div class="dsb-track" title="Светлое время суток: ${fmtMin(rise)} — ${fmtMin(set)}">
+        <span class="dsb-fill" style="width:${nowP.toFixed(1)}%"></span>
+        ${spanHtml(segWalk, 'is-walk', 'Дорога')}
+        ${spanHtml(segWork, 'is-work', 'Помощь на поле')}
+        ${spanHtml(segBack, 'is-back', 'Обратная дорога в лес')}
+        <i class="dsb-dot" style="left:${nowP.toFixed(1)}%"></i>
+      </div>
+      <div class="dsb-marks"><span>${fmtMin(rise)}</span><span>12:00</span><span>${fmtMin(set)}</span></div>
+      ${statusLine || backBtn ? `<div class="dsb-foot"><span class="dsb-st">${esc(statusLine)}</span>${backBtn}</div>` : ''}
+      ${backHint}`;
+    bar.hidden = false;
+  }
+
+  /* ----- 10. Card integration (Character card "Ваши дела с ...") ----- */
+  function cardActionHtml(a) {
+    if (!S || !heroOn() || !dayWatch || !a) return '';
+    const h = heroA();
+    if (!h || a.id === h.id || a.group !== h.group) return '';
+    const g = S._g.get(h.group);
+    const nowMin = Math.floor(S.minute || 0);
+    const contract = hasContract();
+    const tm = activeTiming();
+    if (tm && tm.kind === 'helpField' && tm.who === a.id && (tm.until == null || nowMin < tm.until)) {
+      const backOpt = contract ? queryOption('resumeWood', null, nowMin) : null;
+      if (backOpt && backOpt.ok) {
+        const backAt = backOpt.back ?? backOpt.arrive;
+        const sub = Number.isFinite(backAt) ? `Вернётесь в лес к ${fmtMin(backAt)} · труд до прихода не засчитается` : 'Время дороги не вернётся';
+        return `<button type="button" class="ci-act" data-ds-act="resumeWood" data-ds-hover-back><b>Свернуть обратно в лес</b><small>${esc(sub)}</small></button>`;
+      }
+      return '';
+    }
+    if (!isSiteNeighbor(a, g)) return '';
+    if (!contract) {
+      return `<button type="button" class="ci-act locked" disabled><b>Подсобить на общем поле</b><small>Ожидает контракт С1.1 (PR #200) в движке</small></button>`;
+    }
+    const opt = queryOption('helpField', a.id, nowMin);
+    if (!opt) return '';
+    if (opt.ok) {
+      const cost = buildCostSummary(opt, nowMin);
+      const lbl = Number.isFinite(opt.until) ? `Подсобить на поле до ${fmtMin(opt.until)}` : 'Подсобить на поле';
+      return `<button type="button" class="ci-act primary" data-ds-act="helpField" data-ds-who="${a.id}" data-ds-hover="${a.id}">
+        <b>${esc(lbl)}</b><small>${esc(cost.walk)} · ${esc(cost.loss)}</small>
+      </button>`;
+    }
+    if (opt.why && isSiteNeighbor(a, g)) {
+      return `<button type="button" class="ci-act locked" disabled><b>Подсобить на поле</b><small>${esc(opt.why)}</small></button>`;
+    }
+    return '';
+  }
+
+  /* ----- 11. Hover & click handlers on 3D & 2D maps ----- */
+  function setHover(id) {
+    if (st.hoverId === id) return;
+    st.hoverId = id;
+    updateDayBar(true);
+  }
+
+  function onHover3D(e) {
+    if (!S || !heroOn() || !dayWatch || !V3 || !V3.on || !V3.ready || V3.dragging) return;
+    const now = performance.now();
+    if (now - st.lastHoverMs < 55) return;
+    st.lastHoverMs = now;
+    const r = V3.ren.domElement.getBoundingClientRect();
+    V3.ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+    V3.ray.setFromCamera(V3.ptr, V3.cam);
+    const hit = V3.ray.intersectObjects([V3.bodies, V3.heads])[0];
+    let person = hit && V3.ids && V3.ids[hit.instanceId] != null ? S._a.get(V3.ids[hit.instanceId]) : null;
+    if (!person && V3.ground) {
+      const hitG = V3.ray.intersectObject(V3.ground)[0];
+      if (hitG && typeof pickPersonNear === 'function') {
+        const camDist = V3.cam.position.distanceTo(hitG.point);
+        person = pickPersonNear(hitG.point.x, hitG.point.z, Math.max(4, Math.min(14, camDist * 0.012)));
+      }
+    }
+    if (person) {
+      const cand = findCandidate(person.id);
+      if (cand && (cand.opt?.ok || cand.isSiteWorker)) {
+        setHover(person.id);
+        return;
+      }
+    }
+    setHover(null);
+  }
+
+  function onHover2D(e) {
+    if (!S || !heroOn() || !dayWatch || (V3 && V3.on)) return;
+    const now = performance.now();
+    if (now - st.lastHoverMs < 55) return;
+    st.lastHoverMs = now;
+    const r = cv.getBoundingClientRect(), dx = cv.width / Math.max(1, r.width);
+    const x = ((e.clientX - r.left) * dx - T.ox) / T.k, y = ((e.clientY - r.top) * dx - T.oy) / T.k;
+    let best = null, bd = 26 / Math.max(0.5, view.z);
+    for (const c of scanCandidates(false)) {
+      const p = personPos(c.a.id);
+      if (!p) continue;
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d < bd) { bd = d; best = c.a.id; }
+    }
+    setHover(best);
+  }
+
+  function onLeave() {
+    setHover(null);
+  }
+
+  // Intercept direct click on an eligible dayWork neighbor on the 3D/2D map to open trail inspection (no modal, no off-plan move)
+  function onPersonClick(person) {
+    if (!S || !heroOn() || !dayWatch || !person || document.body.classList.contains('full-ui')) return false;
+    const cand = findCandidate(person.id);
+    if (!cand || (!cand.opt?.ok && !cand.isSiteWorker)) return false;
+    st.inspectId = person.id;
+    st.hoverId = null;
+    updateInspectPop(true);
+    updateDayBar(true);
+    return true;
+  }
+
+  function onForecast() {
+    clearOptCache();
+    scanCandidates(true);
+    updateInspectPop(true);
+    updateDayBar(true);
+  }
+
+  /* ----- 12. Quick launcher for the reference Roha & Miro scene (seed 5000, day 220, 09:00) ----- */
+  function openRohaScene(opts = {}) {
+    if (typeof world !== 'function' || typeof SIM === 'undefined') return null;
+    playing = false;
+    clockCredit = 0;
+    introOpen = false;
+    if (mainRunner.busy) mainRunner.reset();
+
+    // Deterministic build matching docs/one-day-review/CHECK.md
+    const w = SIM.newWorld(ROHA_SCENE.seed);
+    while (w.tick < ROHA_SCENE.setupDay) SIM.step(w);
+    SIM.setHero(w, ROHA_SCENE.heroId);
+    const send = (kind, args) => SIM.queueDayIntent(w, { id: kind + w.tick, day: w.tick, revision: 1, kind, args });
+    send('decide', { on: true });
+    while (w.tick < ROHA_SCENE.day) {
+      const q = SIM.heroAsks(w).asks[0];
+      if (q) send('answer', { ask: q.id, opt: q.k === 'season' ? 'roof' : q.def, keep: true });
+      SIM.step(w);
+    }
+    const targetMin = Number.isFinite(opts.minute) ? Math.floor(opts.minute) : ROHA_SCENE.minute;
+    w.minute = 0;
+
+    S = w;
+    st.sceneSeed = w.seed;
+    st.sceneDay = w.tick;
+    st.pace = 1;
+    st.skipUntil = null;
+    st.inspectId = null;
+    st.hoverId = null;
+    st.hoverBack = false;
+    st.feedback = '';
+
+    if (typeof resetView === 'function') resetView();
+    S.minute = targetMin;
+    if (typeof resetChoiceUi === 'function') resetChoiceUi();
+    if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.closeTitleScreen) CAMP_HUD.closeTitleScreen(false);
+    document.body.classList.remove('camp-setup');
+    document.body.classList.add('drawer-closed');
+    if ($('focus')) $('focus').hidden = true;
+    if (typeof heroWalkReset === 'function') heroWalkReset();
+
+    // Lock steady live-day clock
+    viewMode = 'scene';
+    const spR = document.querySelector('input[name=sp][value="scene"]');
+    if (spR) spR.checked = true;
+    if (typeof syncMode === 'function') syncMode();
+    if (typeof refreshDailyPlan === 'function') refreshDailyPlan();
+
+    // Frame camera so both Roha at the forest edge and Miro at the communal field sit comfortably inside desktop & mobile viewports
+    const roha = S._a.get(ROHA_SCENE.heroId);
+    const miro = S._a.get(ROHA_SCENE.miroId);
+    const fx = roha && miro ? roha.x * 0.46 + miro.x * 0.54 : (roha ? roha.x : 408);
+    const fy = roha && miro ? roha.y * 0.46 + miro.y * 0.54 : (roha ? roha.y : 255);
+    const camDist = window.innerWidth <= 760 ? 290 : 225;
+    if (typeof HW !== 'undefined') HW.framed = `${S.seed}:${ROHA_SCENE.heroId}`;
+    follow = false;
+    sel = null;
+    st.pendingCam = { x: fx, y: fy, dist: camDist };
+    if (V3 && V3.on && V3.ready && typeof fly3D === 'function') {
+      fly3D(fx, fy, true, camDist);
+      st.pendingCam = null;
+    }
+    vt = { x: fx, y: fy, z: 3.4 };
+    view = { ...vt };
+
+    playing = !opts.paused;
+    if (typeof syncPlay === 'function') syncPlay();
+    if (typeof ui === 'function') ui(true);
+    if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
+    scanCandidates(true);
+    updateDayBar(true);
+    return { seed: S.seed, tick: S.tick, minute: S.minute, hero: ROHA_SCENE.heroId, miro: ROHA_SCENE.miroId };
+  }
+
+  /* ----- 13. DOM event delegation ----- */
+  function bindEvents() {
+    document.addEventListener('click', ev => {
+      const pin = ev.target.closest && ev.target.closest('[data-ds-pin]');
+      if (pin) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const id = +pin.dataset.dsPin;
+        st.inspectId = st.inspectId === id ? null : id;
+        st.hoverId = null;
+        updateInspectPop(true);
+        updateDayBar(true);
+        return;
+      }
+      const actBtn = ev.target.closest && ev.target.closest('[data-ds-act]');
+      if (actBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const kind = actBtn.dataset.dsAct;
+        const who = actBtn.dataset.dsWho != null ? +actBtn.dataset.dsWho : undefined;
+        issueOrder(kind, who);
+        return;
+      }
+      const closeBtn = ev.target.closest && ev.target.closest('[data-ds-close]');
+      if (closeBtn) {
+        st.inspectId = null;
+        updateInspectPop(true);
+        updateDayBar(true);
+        return;
+      }
+      const cardBtn = ev.target.closest && ev.target.closest('[data-ds-card]');
+      if (cardBtn) {
+        const id = +cardBtn.dataset.dsCard;
+        st.inspectId = null;
+        updateInspectPop(true);
+        if (typeof selHouse !== 'undefined') selHouse = null;
+        if (typeof selThing !== 'undefined') selThing = null;
+        sel = id;
+        followVillage = directed = null;
+        if (typeof card === 'function') card();
+        return;
+      }
+      const paceBtn = ev.target.closest && ev.target.closest('[data-ds-pace]');
+      if (paceBtn) {
+        setPace(+paceBtn.dataset.dsPace);
+        return;
+      }
+      const skipBtn = ev.target.closest && ev.target.closest('[data-ds-skip]');
+      if (skipBtn) {
+        if (st.skipUntil != null) { st.skipUntil = null; updateDayBar(true); }
+        else skipToMinute(+skipBtn.dataset.dsSkip);
+        return;
+      }
+      // Close trail pop when clicking empty UI outside pop/pin
+      if (st.inspectId != null && !ev.target.closest?.('#dayScenePop') && !ev.target.closest?.('[data-ds-pin]')) {
+        if (ev.target.closest?.('#campHud') || ev.target.closest?.('.drawer')) {
+          st.inspectId = null;
+          updateInspectPop(true);
+        }
+      }
+    });
+
+    document.addEventListener('pointerover', ev => {
+      const pin = ev.target.closest && ev.target.closest('[data-ds-pin]');
+      if (pin) { setHover(+pin.dataset.dsPin); return; }
+      const hov = ev.target.closest && ev.target.closest('[data-ds-hover]');
+      if (hov) { setHover(+hov.dataset.dsHover); return; }
+      if (ev.target.closest && ev.target.closest('[data-ds-hover-back]')) {
+        if (!st.hoverBack) { st.hoverBack = true; updateDayBar(true); }
+      }
+    });
+
+    document.addEventListener('pointerout', ev => {
+      if (ev.target.closest && (ev.target.closest('[data-ds-pin]') || ev.target.closest('[data-ds-hover]'))) {
+        setHover(null);
+      }
+      if (ev.target.closest && ev.target.closest('[data-ds-hover-back]')) {
+        if (st.hoverBack) { st.hoverBack = false; updateDayBar(true); }
+      }
+    });
+
+    setInterval(() => {
+      if (!S || !heroOn() || !dayWatch) {
+        updateDayBar(false);
+        updateInspectPop(false);
+        return;
+      }
+      scanCandidates(false);
+      updateDayBar(false);
+      updateInspectPop(false);
+    }, 220);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindEvents, { once: true });
+  else bindEvents();
+
+  return {
+    ownsMapWalk,
+    clockScale,
+    clampTarget,
+    resetSkip,
+    render3D,
+    draw2D,
+    onHover3D,
+    onHover2D,
+    onLeave,
+    onPersonClick,
+    onForecast,
+    heroActivityLabel,
+    cardActionHtml,
+    openRohaScene,
+    issueOrder,
+    inspect: id => { st.inspectId = id; scanCandidates(true); updateInspectPop(true); updateDayBar(true); },
+    state: () => ({
+      pace: st.pace,
+      skipUntil: st.skipUntil,
+      inspectId: st.inspectId,
+      hoverId: st.hoverId,
+      hoverBack: st.hoverBack,
+      hasContract: hasContract(),
+      activeOrder: activeOrder(),
+      candidates: st.candidates.map(c => ({ id: c.a.id, name: c.a.name, ok: !!c.opt?.ok, why: c.opt?.why || null, arrive: c.opt?.arrive ?? null, until: c.opt?.until ?? null }))
+    })
+  };
+})();

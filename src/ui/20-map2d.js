@@ -891,6 +891,7 @@ function draw(now) {
   }
   if (typeof drawPlantings2D === 'function') drawPlantings2D(ctx, S, px, view.z, season);
   drawCampfires(px);
+  if (typeof DAY_SCENE !== 'undefined') DAY_SCENE.draw2D(ctx, px);
   const bush = '#4c7a44', berry = '#c8485a';
   const nodeRingA = view.z < 1.35 ? .16 : .30;
   for (const n of S.nodes) {

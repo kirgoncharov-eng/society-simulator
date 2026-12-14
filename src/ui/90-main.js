@@ -156,6 +156,7 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => {
   if (mapDrag?.id !== e.pointerId) {
     if (typeof handle2DWayHover === 'function') handle2DWayHover(e);
+    if (typeof DAY_SCENE !== 'undefined') DAY_SCENE.onHover2D(e);
     return;
   }
   const dx = e.clientX - mapDrag.x, dy = e.clientY - mapDrag.y;
@@ -245,10 +246,16 @@ function start(data) {
   set3D(true);
   requestAnimationFrame(t => { last = t; frame(t); });
   if (new URL(location.href).searchParams.get('roof') === '1') startFirstRoof();
+  const spScene = new URL(location.href).searchParams;
+  if (spScene.get('scene') === 'roha' && typeof DAY_SCENE !== 'undefined') {
+    const paused = spScene.get('pause') === '1';
+    setTimeout(() => DAY_SCENE.openRohaScene({ paused }), 0);
+  }
 }
 window.__lab = () => S; window.__v3 = () => V3;
 window.__labRunner = () => mainRunner;
 window.__labStore = () => WORLD_STORE;
+window.__labDayScene = opts => typeof DAY_SCENE !== 'undefined' ? DAY_SCENE.openRohaScene(opts) : null;
 window.__labSelect = id => { if (typeof selHouse !== 'undefined') selHouse = null; sel = id; follow = false; card(); updateChronicle(true); };
 window.__labSelectHouse = (gid, hid) => { if (typeof selectHouseCard === 'function') selectHouseCard(gid, hid); };
 window.__labView = () => ({ mode: effectiveMode, flashes: F.map(f => f.id), night: dailyNight });

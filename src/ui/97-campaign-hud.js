@@ -214,7 +214,7 @@ const CAMP_HUD = (() => {
   function shouldShowTitleOnBoot() {
     try {
       const sp = new URL(location.href).searchParams;
-      if (sp.has('seed') || sp.get('roof') === '1' || sp.has('island') || sp.has('climate')) return false;
+      if (sp.has('seed') || sp.get('roof') === '1' || sp.has('scene') || sp.has('island') || sp.has('climate')) return false;
     } catch (e) {}
     return true;
   }
@@ -342,6 +342,10 @@ const CAMP_HUD = (() => {
   }
 
   function heroRoleShort(a, g) {
+    if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.heroActivityLabel) {
+      const live = DAY_SCENE.heroActivityLabel();
+      if (live) return live;
+    }
     if (!g) return 'Одиночка';
     if (a.role === 'leader') return `Глава`;
     if (a.role === 'retainer') return 'Дружинник';
@@ -374,7 +378,7 @@ const CAMP_HUD = (() => {
 
   function activeCampaignSpeed() {
     if (typeof viewMode === 'undefined') return 'days';
-    if (viewMode === 'chapter' || viewMode === 'scene') return 'chapter';
+    if (viewMode === 'scene' || viewMode === 'chapter') return 'scene';
     if (viewMode === 'days') return 'days';
     return 'years';
   }
@@ -587,7 +591,7 @@ const CAMP_HUD = (() => {
         : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.2L19 12 7.5 18.8z"/></svg>';
 
       const speeds = [
-        ['chapter', 'День', 'Живой день в деревне'],
+        ['scene', 'День', 'Ровный живой день без автоскачков'],
         ['days', 'Дни', 'Спокойный ход дней и строек'],
         ['years', 'Годы', 'Быстрый ход сезонов']
       ].map(([k2, lbl, tip]) => `<button type="button" class="ctd-sp${spKey === k2 ? ' on' : ''}" data-camp="speed:${k2}" title="${tip}">${lbl}</button>`).join('');
@@ -781,11 +785,13 @@ const CAMP_HUD = (() => {
 
         if (act === 'play') {
           if (typeof CHOICE !== 'undefined' && CHOICE.ff) { CHOICE.ff = false; if (typeof speedTo === 'function') speedTo('days'); }
+          if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
           $('play')?.click();
           updateCampaignHud(true);
           return;
         }
         if (act === 'ff') {
+          if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
           if (typeof CHOICE !== 'undefined' && CHOICE.ff) {
             CHOICE.ff = false;
             if (typeof speedTo === 'function') speedTo('days');
@@ -799,6 +805,7 @@ const CAMP_HUD = (() => {
         if (act.startsWith('speed:')) {
           const mode = act.slice(6);
           if (typeof CHOICE !== 'undefined') CHOICE.ff = false;
+          if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
           if (typeof speedTo === 'function') speedTo(mode);
           updateCampaignHud(true);
           return;

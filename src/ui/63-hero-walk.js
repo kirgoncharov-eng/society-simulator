@@ -19,7 +19,11 @@ const HW_ISO_MS = 1400;
 function heroWalkReady() {
   return typeof heroOn === 'function' && heroOn() && dayWatch && V3.on && V3.ready;
 }
-function heroWalkLed(id) { return HW.led && HW.id === id && heroWalkReady(); }
+function heroWalkPlanOwned() {
+  return (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.ownsMapWalk && DAY_SCENE.ownsMapWalk())
+    || (typeof SIM !== 'undefined' && typeof SIM.orderDayWork === 'function');
+}
+function heroWalkLed(id) { return !heroWalkPlanOwned() && HW.led && HW.id === id && heroWalkReady(); }
 function heroWalkReset() {
   HW.led = false; HW.tx = HW.ty = null; HW.near = null; HW.walking = false; HW.follow = false;
   if (HW.mark) HW.mark.visible = false;
@@ -48,9 +52,13 @@ function heroWalkFrom(id) {
 // a click on the 3D map; true = the click is taken (no card opens)
 function heroWalkClick(hitG, person, ev) {
   if (!heroWalkReady() || (ev && ev.shiftKey)) return false;
+  // С1.2: when engine-planned dayWork owns movement, never move the figure off-plan;
+  // inspecting a person or terrain stays an inspection until the player orders a day deed.
+  if (heroWalkPlanOwned()) return false;
+  if (typeof playing !== 'undefined' && !playing) return false;
   const id = S.hero.id;
-  if (person && person.id === id) return false;
-  if (!hitG && !person) return false;
+  if (person) return false; // inspection never drags the hero off his daily plan
+  if (!hitG) return false;
   if (!HW.led || HW.id !== id) {
     const from = heroWalkFrom(id);
     if (!from) return false;
@@ -83,8 +91,12 @@ function heroWalkApply(now) {
   const dt = HW.last ? Math.min(0.1, Math.max(0, (now - HW.last) / 1000)) : 0;
   HW.last = now;
   heroWalkFrame(now); // С2: settle the camera at the hero's yard once
-  if (!heroWalkReady() || !HW.led || HW.id !== S.hero.id || HW.seed !== S.seed) {
+  if (heroWalkPlanOwned() || !heroWalkReady() || !HW.led || HW.id !== S.hero.id || HW.seed !== S.seed) {
     if (HW.led) heroWalkReset();
+    return;
+  }
+  if (typeof playing !== 'undefined' && !playing) {
+    HW.walking = false;
     return;
   }
   if (S.tick !== HW.day) { heroWalkReset(); return; } // a new day: he lives by his own plan again

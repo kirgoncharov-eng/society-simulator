@@ -144,6 +144,12 @@ function syncMode() {
   if (hint.textContent !== label) hint.textContent = label;
 }
 
+function refreshDailyPlan() {
+  routineWorld = null;
+  projection = null;
+  if (!mainRunner.busy) requestDailyView();
+}
+
 function requestDailyView() {
   const opening = S, tick = S.tick;
   routineWorld = opening;
@@ -172,6 +178,7 @@ function requestDailyView() {
       if (plan && !plan.home && plan.leave !== null && a.group) campfires.set(a.group, plan.origin);
     }
     considerDirection(result.events.find(e => watchedEvent(e, watchTarget())));
+    if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onForecast) DAY_SCENE.onForecast(result);
     card();
   });
 }
@@ -180,11 +187,17 @@ function advanceViewClock(dt) {
   syncMode();
   if (!playing) return;
   const time = clockNow();
-  const tempo = typeof chapterTempo === 'function' ? chapterTempo() : 1; // С3: daylight slow, night quick
+  let tempo = typeof chapterTempo === 'function' ? chapterTempo() : 1; // С3: daylight slow, night quick
+  if (effectiveMode === 'scene' && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.clockScale) {
+    tempo *= DAY_SCENE.clockScale();
+  }
   clockCredit = Math.min(30 * SIM.DAY_MINUTES, clockCredit + dt * tempo * SIM.DAY_MINUTES / MODE_DAY_MS[effectiveMode]);
   if (mainRunner.busy) return;
   let target = directionTime(time + Math.floor(clockCredit));
   if (typeof chapterClamp === 'function') target = chapterClamp(target); // С3: the rewind stops before the next live day
+  if (effectiveMode === 'scene' && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.clampTarget) {
+    target = DAY_SCENE.clampTarget(target);
+  }
   if (target <= time) return;
   const targetDay = Math.floor(target / SIM.DAY_MINUTES);
   if (targetDay === S.tick) {
@@ -277,16 +290,15 @@ function drawAgentPosition(a, plan, p) {
   const travelling = plan.kind === 'caravan' || plan.kind === 'war' || plan.kind === 'relocation' || plan.kind === 'escape';
   const fishTrip = plan.kind === 'riverFish' || plan.kind === 'seaFish';
   // Camera-independent smooth routing (zero zoom-triggered teleports!)
+  const customPlan = !!(plan.workSegments || plan.legs || plan.segments || plan.dayWork || plan.custom);
   if (dayWatch) {
-    if (plan.route || plan.sea || hasVisits) SIM.routinePosition(plan, S.minute, p);
+    if (plan.route || plan.sea || hasVisits || customPlan) SIM.routinePosition(plan, S.minute, p);
     else {
       const at = (S.minute < plan.arrive || (plan.leave !== null && S.minute >= plan.finish)) ? plan.origin : plan.destination;
       p.x = at.x; p.y = at.y;
     }
   } else if (effectiveMode === 'days') {
-    if (hasVisits && (activeVisit || !plan.route)) {
-      SIM.routinePosition(plan, S.minute, p);
-    } else if (plan.route || plan.sea) {
+    if (customPlan || (hasVisits && (activeVisit || !plan.route)) || plan.route || plan.sea) {
       SIM.routinePosition(plan, S.minute, p);
     } else {
       const at = plan.destination || plan.origin || a;
