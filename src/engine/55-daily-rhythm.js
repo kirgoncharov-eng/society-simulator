@@ -20,7 +20,7 @@ function prepareDay(S) {
   const end = restore(serialize(S)), plans = new Map();
   step(end, plans);
   dayLife(end, plans); // Ж3: errands, meals, visits, evenings and children of the watched day (55-day-life.js)
-  preparedDayEnds.set(S, { end, params: JSON.stringify(S.params) });
+  preparedDayEnds.set(S, { end, params: JSON.stringify(S.params), dayWork: S.dayWork });
   return { end, plans };
 }
 
@@ -221,6 +221,8 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
 }
 
 function routinePosition(plan, minute, position) {
+  const work = plan.workSegments?.find(s => s.start <= minute && minute < s.end);
+  if (work) { dayWorkPosition(work, minute, position); return; }
   if (plan.visits && visitPosition(plan.visits, minute, position)) return;
   if (plan.sea) {
     if (seaBoatPosition(plan.sea, minute, position)) return;
