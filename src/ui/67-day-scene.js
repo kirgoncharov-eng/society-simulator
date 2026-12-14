@@ -11,6 +11,8 @@ const DAY_SCENE = (() => {
   const st = {
     sceneSeed: null,
     sceneDay: -1,
+    focusScene: false,
+    leadDismissed: false,
     pace: 1,          // 1 = steady living pace (1h ≈ 25s in scene), 3 = brisk day pace (1h ≈ 8s)
     skipUntil: null,  // absolute minute (S.tick * 1440 + min) for smooth "skip walk" at 6x, auto-resets to 1x
     hoverId: null,    // hovered neighbor id on 3D/2D map or pin
@@ -23,14 +25,19 @@ const DAY_SCENE = (() => {
     lastScanMs: 0,
     lastBarKey: '',
     lastPopKey: '',
+    lastLeadKey: '',
     candidates: [],   // [{ a, opt, isSiteWorker }]
     optCache: new Map(),
     lastOrderRes: null, // cached { day, kind, who, arrive, until, back, lost, minutes } while forecast recalculates
-    // 3D visuals (created lazily; 0 draw calls when hidden, <= 2 draw calls when previewing/walking)
+    dayBase: null,      // { seed, day, logs, field, need, hadHelp, hadTurnBack }
+    summary: null,      // { fromDay, toDay, logsBefore, logsAfter, fieldBefore, fieldAfter, fieldNeed, hadHelp, hadTurnBack, hb }
+    // 3D visuals (created lazily; 0 draw calls when hidden, <= 4 draw calls when active)
     pathMesh: null,
     pathMat: null,
     woodGhost: null,
     woodRing: null,
+    heroRing: null,
+    siteRing: null,
     lastSceneRef: null,
     pendingCam: null
   };
@@ -165,6 +172,46 @@ const DAY_SCENE = (() => {
     if (m < 60) return `${m} мин`;
     const h = Math.floor(m / 60), r = m % 60;
     return r ? `${h} ч ${r} мин` : `${h} ч`;
+  }
+
+  function fmtNum(v, digits = 2) {
+    if (!Number.isFinite(v)) return '0';
+    return v.toFixed(digits).replace('.', ',');
+  }
+
+  function heroRoofStats() {
+    if (!S || !heroOn()) return { logs: 0, need: null, field: null, fieldNeed: null };
+    const h = heroA(), g = h && h.group != null && S._g.get(h.group);
+    const logs = Number.isFinite(S.hero?.logs) ? S.hero.logs : 0;
+    let need = null;
+    try {
+      const hs = typeof SIM.heroSeason === 'function' ? SIM.heroSeason(S) : null;
+      if (hs && Number.isFinite(hs.need)) need = hs.need;
+      else if (hs && hs.task && Number.isFinite(hs.task.need)) need = hs.task.need;
+    } catch (e) {}
+    const site = g && g.site && g.site.kind === 'field' && !g.site.owner ? g.site : null;
+    return {
+      logs,
+      need,
+      field: site && Number.isFinite(site.prog) ? site.prog : null,
+      fieldNeed: site && Number.isFinite(site.need) ? site.need : null,
+      site
+    };
+  }
+
+  function snapshotDayBase() {
+    if (!S || !heroOn()) return;
+    const rs = heroRoofStats();
+    st.dayBase = {
+      seed: S.seed,
+      day: S.tick,
+      logs: rs.logs,
+      need: rs.need,
+      field: rs.field,
+      fieldNeed: rs.fieldNeed,
+      hadHelp: false,
+      hadTurnBack: false
+    };
   }
 
   function personPos(id) {
@@ -326,6 +373,10 @@ const DAY_SCENE = (() => {
     if (res && res.ok) {
       clearOptCache();
       st.lastOrderRes = { day: S.tick, kind, who, ...res };
+      if (st.dayBase && st.dayBase.day === S.tick) {
+        if (kind === 'helpField') st.dayBase.hadHelp = true;
+        if (kind === 'resumeWood') st.dayBase.hadTurnBack = true;
+      }
       st.hoverBack = false;
       st.skipUntil = null;
       if (kind === 'helpField') {
@@ -459,6 +510,8 @@ const DAY_SCENE = (() => {
       st.pathMat = null;
       st.woodGhost = null;
       st.woodRing = null;
+      st.heroRing = null;
+      st.siteRing = null;
       st.lastSceneRef = V3.scene;
     }
     if (!st.pathMesh) {
@@ -507,6 +560,36 @@ const DAY_SCENE = (() => {
       V3.scene.add(grp);
       st.woodGhost = grp;
     }
+    if (!st.heroRing) {
+      const geo = new THREE.RingGeometry(2.1, 2.85, 28);
+      geo.rotateX(-Math.PI / 2);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xe6ad3e,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      st.heroRing = new THREE.Mesh(geo, mat);
+      st.heroRing.renderOrder = 6;
+      st.heroRing.visible = false;
+      V3.scene.add(st.heroRing);
+    }
+    if (!st.siteRing) {
+      const geo = new THREE.RingGeometry(5.4, 6.4, 36);
+      geo.rotateX(-Math.PI / 2);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x769a4e,
+        transparent: true,
+        opacity: 0.72,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      st.siteRing = new THREE.Mesh(geo, mat);
+      st.siteRing.renderOrder = 6;
+      st.siteRing.visible = false;
+      V3.scene.add(st.siteRing);
+    }
     return true;
   }
 
@@ -535,6 +618,19 @@ const DAY_SCENE = (() => {
       if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
       fly3D(c.x, c.y, true, c.dist);
     }
+    const activeLive = !!(S && heroOn() && dayWatch && V3.on && V3.ready && !document.body.classList.contains('full-ui'));
+    const h = activeLive ? heroA() : null;
+    const hPos = h ? personPos(h.id) : null;
+    if (st.heroRing) {
+      st.heroRing.visible = !!hPos;
+      if (hPos) st.heroRing.position.set(hPos.x, gh(hPos.x, hPos.y) + 0.34, hPos.y);
+    }
+    if (st.siteRing) {
+      const site = activeLive ? heroRoofStats().site : null;
+      st.siteRing.visible = !!site;
+      if (site) st.siteRing.position.set(site.x, gh(site.x, site.y) + 0.32, site.y);
+    }
+
     const pv = currentPreview();
     if (!pv || !V3.on || !V3.ready) {
       st.pathMesh.visible = false;
@@ -652,21 +748,40 @@ const DAY_SCENE = (() => {
 
     const cands = scanCandidates(false);
     const tm = activeTiming();
+    const h = heroA();
+    const rs = heroRoofStats();
     const parts = [];
-    const seen = new Set();
+
+    const wPin = plate.clientWidth || window.innerWidth || 1000;
+    const clampX = x => (wPin <= 760 ? Math.max(108, Math.min(wPin - 108, x)) : x);
+
+    // 0. Clear hero pin ("Вы · Роха") so the player ALWAYS sees where they stand on the map
+    if (h) {
+      const hp = personPos(h.id);
+      const hsp = hp && projectWorld(hp.x, hp.y, 9.2);
+      if (hsp) {
+        const liveAct = heroActivityLabel();
+        const isRoof = h.htask === 'roof' || S.hero?.task === 'roof' || S.hero?.task?.k === 'roof';
+        const heroSub = liveAct || (isRoof
+          ? `Рубите лес · ${fmtNum(rs.logs, 1)}${rs.need ? '/' + rs.need : ' воза'}`
+          : 'Ваш герой');
+        parts.push(`<button type="button" class="ds-pin is-hero" data-ds-hero-pin style="left:${clampX(hsp.x).toFixed(0)}px;top:${hsp.y.toFixed(0)}px" title="Центрировать камеру на вашем герое">
+          <i class="ds-pin-dot"></i><b>Вы · ${esc(h.name)}</b><span>${esc(heroSub)}</span>
+        </button>`);
+      }
+    }
 
     // 1. Pins above eligible neighbors (e.g., Miro on the communal field)
     for (const c of cands.slice(0, 3)) {
       const p = personPos(c.a.id);
-      const sp = p && projectWorld(p.x, p.y, 7.5);
+      const sp = p && projectWorld(p.x, p.y, 8.2);
       if (!sp) continue;
-      seen.add(c.a.id);
       const isActive = tm && tm.kind === 'helpField' && tm.who === c.a.id;
       const isHot = st.hoverId === c.a.id || st.inspectId === c.a.id;
       const sub = isActive
         ? (tm.until != null ? `До ${fmtMin(tm.until)}` : 'Помогаете')
-        : (c.opt && c.opt.ok && Number.isFinite(c.opt.until) ? `До ${fmtMin(c.opt.until)}` : 'На поле');
-      parts.push(`<button type="button" class="ds-pin${isActive ? ' is-active' : ''}${isHot ? ' is-hot' : ''}" data-ds-pin="${c.a.id}" style="left:${sp.x.toFixed(0)}px;top:${sp.y.toFixed(0)}px">
+        : (c.opt && c.opt.ok ? 'Один на поле · подсобить' : 'Один на общем поле');
+      parts.push(`<button type="button" class="ds-pin${isActive ? ' is-active' : ''}${isHot ? ' is-hot' : ''}" data-ds-pin="${c.a.id}" style="left:${clampX(sp.x).toFixed(0)}px;top:${sp.y.toFixed(0)}px">
         <i class="ds-pin-dot"></i><b>${esc(c.a.name)}</b><span>${esc(sub)}</span>
       </button>`);
     }
@@ -834,11 +949,83 @@ const DAY_SCENE = (() => {
     positionInspectPop();
   }
 
-  /* ----- 9. Live Day Timeline Bar (sunrise-sunset + preview span + turn-back) ----- */
+  /* ----- 8b. Top orientation strip (#daySceneLead — no blocking modal!) ----- */
+  function updateLead(force) {
+    const el = $('daySceneLead');
+    if (!el) return;
+    const show = !!(S && heroOn() && dayWatch && !st.leadDismissed && !st.summary
+      && !document.body.classList.contains('full-ui') && !document.body.classList.contains('title-screen')
+      && (st.focusScene || st.candidates.length > 0 || activeTiming() || (typeof SIM.helpBackView === 'function' && SIM.helpBackView(S))));
+    if (!show) {
+      if (!el.hidden) el.hidden = true;
+      st.lastLeadKey = '';
+      return;
+    }
+
+    const h = heroA();
+    const rs = heroRoofStats();
+    const tm = activeTiming();
+    const nowMin = Math.floor(S.minute || 0);
+    const hb = typeof SIM.helpBackView === 'function' ? SIM.helpBackView(S) : null;
+    const primary = st.candidates[0] || null;
+    const inspecting = st.inspectId != null ? findCandidate(st.inspectId) : null;
+    const inspOpt = inspecting && hasContract() ? queryOption('helpField', inspecting.a.id, nowMin) : null;
+
+    let textHtml = '';
+    let actHtml = '';
+    if (tm && tm.kind === 'helpField') {
+      const partner = tm.who != null ? S._a.get(tm.who) : null;
+      const pname = partner ? partner.name : 'соседу';
+      if (tm.arrive != null && nowMin < tm.arrive) {
+        textHtml = `<b>Вы идёте к ${esc(pname)}</b> — придёте в ${fmtMin(tm.arrive)}. Можно дойти или свернуть обратно в лес.`;
+      } else if (tm.until != null && nowMin < tm.until) {
+        textHtml = `<b>Работаете с ${esc(pname)} на общем поле</b> до ${fmtMin(tm.until)}. Потом вернётесь к своей рубке.`;
+      } else {
+        textHtml = `<b>Помощь на поле закончена</b> — возвращаетесь в лес${tm.back != null ? ` (к ${fmtMin(tm.back)})` : ''}. Вечером узнаете ответ ${esc(pname)}.`;
+      }
+    } else if (tm && tm.kind === 'resumeWood') {
+      textHtml = `<b>Вы свернули обратно в лес</b>${tm.back != null ? ` (придёте к ${fmtMin(tm.back)})` : ''}. Время на дорогу ушло, помощь на поле не засчиталась.`;
+    } else if (inspecting && inspOpt && inspOpt.ok) {
+      textHtml = `<b>Выбор:</b> уйдёте к ${esc(inspecting.a.name)} сейчас — вернётесь в лес к ${fmtMin(inspOpt.back ?? inspOpt.until)} (без рубки ${fmtDur(inspOpt.lost)}), но сдвинете общее поле.`;
+    } else if (hb && hb.state === 'pledged' && hb.why) {
+      textHtml = `<b>Новый день · Обещание соседа:</b> ${esc(hb.why)}. Проживите этот день до утра, чтобы увидеть итог.`;
+    } else if (hb && hb.state === 'paid' && hb.why) {
+      textHtml = `<b>Ответная помощь состоялась:</b> ${esc(hb.why)}.`;
+    } else if (primary) {
+      textHtml = `<b>Вы — ${esc(h.name)}.</b> Рубите лес на свою избу. Рядом на общем поле один работает <b>${esc(primary.a.name)}</b> — нажмите на него, чтобы прикинуть путь и цену.`;
+      actHtml = `<button type="button" class="dsl-btn" data-ds-focus-miro="${primary.a.id}">Показать ${esc(primary.a.name)}</button>`;
+    } else {
+      textHtml = `<b>Вы — ${esc(h.name)}.</b> Идёт живой день в деревне — наблюдайте или промотайте до утра.`;
+    }
+
+    const logsTxt = rs.need ? `${fmtNum(rs.logs, 2)} из ${rs.need} возов` : `${fmtNum(rs.logs, 2)} воза`;
+    const fieldTxt = rs.field != null ? `${fmtNum(rs.field, 2)} из ${rs.fieldNeed}` : '';
+    const key = [S.tick, Math.floor(nowMin / 3), textHtml, logsTxt, fieldTxt, actHtml].join('|');
+    if (!force && key === st.lastLeadKey && !el.hidden) return;
+    st.lastLeadKey = key;
+
+    el.innerHTML = `
+      <div class="dsl-main">
+        <div class="dsl-text">${textHtml}</div>
+        <div class="dsl-metrics">
+          <span><i></i>Ваш лес на избу: <b>${esc(logsTxt)}</b></span>
+          ${fieldTxt ? `<span><i class="is-field"></i>Общее поле: <b>${esc(fieldTxt)}</b></span>` : ''}
+        </div>
+      </div>
+      <div class="dsl-acts">
+        ${actHtml}
+        <button type="button" class="dsp-x" data-ds-lead-hide title="Свернуть подсказку" aria-label="Свернуть">×</button>
+      </div>`;
+    el.hidden = false;
+  }
+
+  /* ----- 9. Live Day Unified Clock Bar (replaces duplicate #campTimeDock during dayWatch) ----- */
   function updateDayBar(force) {
     const bar = $('daySceneBar');
     if (!bar) return;
     const show = !!(S && heroOn() && dayWatch && !document.body.classList.contains('full-ui') && !document.body.classList.contains('title-screen'));
+    document.body.classList.toggle('day-scene-clock', show);
+    document.body.classList.toggle('day-scene-paused', show && !playing);
     if (!show) {
       if (!bar.hidden) bar.hidden = true;
       st.lastBarKey = '';
@@ -880,11 +1067,14 @@ const DAY_SCENE = (() => {
       segBack = [nowMin, tm.back];
     }
 
-    // Can skip walk while hero is walking to Miro or returning to woods
+    // Can skip walk while hero is walking to Miro, helping on field, or returning to woods
     let skipTarget = null, skipLabel = '';
     if (isHelping && tm.arrive != null && nowMin < tm.arrive - 1) {
       skipTarget = tm.arrive;
       skipLabel = `К ${fmtMin(tm.arrive)}`;
+    } else if (isHelping && tm.until != null && nowMin < tm.until - 1) {
+      skipTarget = tm.until;
+      skipLabel = `До ${fmtMin(tm.until)}`;
     } else if (isHelping && tm.until != null && tm.back != null && nowMin >= tm.until && nowMin < tm.back - 1) {
       skipTarget = tm.back;
       skipLabel = `В лес · ${fmtMin(tm.back)}`;
@@ -947,7 +1137,8 @@ const DAY_SCENE = (() => {
     bar.innerHTML = `
       <div class="dsb-top">
         <span class="dsb-time"><b>${fmtMin(nowMin)}</b> · ${part}${playing ? '' : ' <small>(пауза)</small>'}</span>
-        <div class="dsb-pace" role="group" aria-label="Шаг живого дня">
+        <div class="dsb-pace" role="group" aria-label="Управление живым днём">
+          <button type="button" class="dsb-play${playing ? ' live' : ''}" data-ds-play title="${playing ? 'Поставить на паузу (Пробел)' : 'Запустить время (Пробел)'}">${playing ? 'Пауза' : 'Пуск'}</button>
           <button type="button" class="dsb-p${st.pace === 1 && !skipping ? ' on' : ''}" data-ds-pace="1" title="Ровный живой шаг (1 игровой час ≈ 25 сек)">1×</button>
           <button type="button" class="dsb-p${st.pace === 3 && !skipping ? ' on' : ''}" data-ds-pace="3" title="Бодрый шаг внутри дня (1 игровой час ≈ 8 сек)">3×</button>
           ${skipTarget != null ? `<button type="button" class="dsb-p dsb-skip${skipping ? ' on' : ''}" data-ds-skip="${skipTarget}" title="Плавно ускорить дорогу и вернуться к 1× на месте">${skipping ? 'В пути…' : esc(skipLabel)}</button>` : ''}
@@ -962,8 +1153,162 @@ const DAY_SCENE = (() => {
       </div>
       <div class="dsb-marks"><span>${fmtMin(rise)}</span><span>12:00</span><span>${fmtMin(set)}</span></div>
       ${statusLine || backBtn ? `<div class="dsb-foot"><span class="dsb-st">${esc(statusLine)}</span>${backBtn}</div>` : ''}
-      ${backHint}`;
+      ${backHint}
+      <div class="dsb-actions">
+        <button type="button" class="dsb-next" data-ds-next-day ${st.busy ? 'disabled' : ''} title="Дожить этот день до рассвета и увидеть его итог">До утра дня ${S.tick + 1} →</button>
+        <button type="button" class="dsb-mode-link" data-ds-exit-day title="Переключиться к обычному ходу дней и сезонов">К сезонам</button>
+      </div>`;
     bar.hidden = false;
+  }
+
+  /* ----- 9b. End-of-day / next-morning summary card (day 220 -> 221 -> 222) ----- */
+  function showDaySummary(fromDay, toDay) {
+    if (!S || !heroOn() || !st.dayBase || st.dayBase.seed !== S.seed || st.dayBase.day !== fromDay) return;
+    const rs = heroRoofStats();
+    const hb = typeof SIM.helpBackView === 'function' ? SIM.helpBackView(S) : null;
+    st.summary = {
+      fromDay,
+      toDay,
+      logsBefore: st.dayBase.logs,
+      logsAfter: rs.logs,
+      logsNeed: rs.need,
+      fieldBefore: st.dayBase.field,
+      fieldAfter: rs.field,
+      fieldNeed: rs.fieldNeed,
+      hadHelp: st.dayBase.hadHelp,
+      hadTurnBack: st.dayBase.hadTurnBack,
+      hb
+    };
+    playing = false;
+    clockCredit = 0;
+    S.minute = 8 * 60; // clean morning 08:00
+    if (typeof syncPlay === 'function') syncPlay();
+    st.inspectId = null;
+    updateInspectPop(true);
+    updateLead(true);
+    updateSummary();
+    updateDayBar(true);
+  }
+
+  function onDayChanged(fromTick, toTick) {
+    if (!S || !heroOn()) return;
+    if (st.focusScene && st.dayBase && st.dayBase.seed === S.seed && st.dayBase.day === fromTick && toTick === fromTick + 1) {
+      showDaySummary(fromTick, toTick);
+    } else {
+      snapshotDayBase();
+    }
+  }
+
+  function advanceToNextMorning() {
+    if (!S || !heroOn() || st.busy || mainRunner.busy) return;
+    const fromDay = S.tick;
+    if (!st.dayBase || st.dayBase.day !== fromDay || st.dayBase.seed !== S.seed) snapshotDayBase();
+    const ords = readDayWorkOrders(S);
+    if (ords.some(o => o.kind === 'helpField')) st.dayBase.hadHelp = true;
+    if (ords.some(o => o.kind === 'resumeWood')) st.dayBase.hadTurnBack = true;
+
+    st.busy = true;
+    st.skipUntil = null;
+    playing = false;
+    clockCredit = 0;
+    if (typeof syncPlay === 'function') syncPlay();
+    updateDayBar(true);
+
+    mainRunner.advance(1, (completed) => {
+      st.busy = false;
+      if (!completed) { updateDayBar(true); return; }
+      clearOptCache();
+      st.lastOrderRes = null;
+      if (typeof dayAdvanced === 'function') dayAdvanced(true);
+      if (S.tick === fromDay + 1) {
+        showDaySummary(fromDay, S.tick);
+      }
+      if (typeof refreshDailyPlan === 'function') refreshDailyPlan();
+      if (typeof ui === 'function') ui(true);
+      if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
+    }, { watch: null });
+  }
+
+  function updateSummary() {
+    const box = $('daySceneSummary');
+    if (!box) return;
+    if (!st.summary || !S || !heroOn()) {
+      box.hidden = true;
+      return;
+    }
+    const sm = st.summary;
+    const dLogs = Math.max(0, sm.logsAfter - sm.logsBefore);
+    const dField = sm.fieldAfter != null && sm.fieldBefore != null ? Math.max(0, sm.fieldAfter - sm.fieldBefore) : null;
+
+    let logsNote = 'Полный день рубки на свою избу.';
+    if (sm.hb && sm.hb.state === 'paid' && sm.hb.ret && sm.hb.ret.day === sm.toDay) {
+      logsNote = `Из них +${fmtNum(sm.hb.logs || 0, 2)} воза срубил в ваш зачёт ${sm.hb.name}.`;
+    } else if (sm.hadTurnBack) {
+      logsNote = 'Часть утра ушла на дорогу туда и обратно.';
+    } else if (sm.hadHelp) {
+      logsNote = 'Меньше полного дня — часть утра ушла на общее поле.';
+    }
+
+    let fieldNote = 'Миро работал на поле один.';
+    if (sm.hb && sm.hb.state === 'paid' && sm.hb.ret && sm.hb.ret.day === sm.toDay) {
+      fieldNote = `${sm.hb.name} отдал часть утра вашему лесу — на поле сделано чуть меньше.`;
+    } else if (sm.hadHelp && !sm.hadTurnBack) {
+      fieldNote = 'Вы с Миро сдвинули общее поле вместе.';
+    } else if (sm.hadTurnBack) {
+      fieldNote = 'Вы свернули до конца дела — труд на поле не засчитался.';
+    }
+
+    const miro = S._a.get(sm.hb?.who || ROHA_SCENE.miroId);
+    const portHtml = miro && typeof CAMP_HUD !== 'undefined' && CAMP_HUD.portraitSvg
+      ? CAMP_HUD.portraitSvg(miro, { tag: 'dss' }) : '';
+    const quoteName = miro ? miro.name : 'Миро';
+    let quoteText = 'Миро трудился на общем поле один, а вы весь день рубили лес на свою избу.';
+    let quotePlain = true;
+    if (sm.hb && sm.hb.why) {
+      quoteText = sm.hb.why;
+      quotePlain = sm.hb.state === 'thanks' || sm.hb.state === 'refused';
+    } else if (sm.hadTurnBack) {
+      quoteText = 'Вы повернули с тропы обратно в лес. Миро справился один и ничего вам не должен.';
+    }
+
+    const isPledged = sm.hb && sm.hb.state === 'pledged';
+    const isPaid = sm.hb && sm.hb.state === 'paid' && sm.hb.ret && sm.hb.ret.day === sm.toDay;
+    const primaryAct = isPledged
+      ? `<button type="button" class="dss-btn primary" data-ds-sum-next>До утра дня ${sm.toDay + 1} · увидеть ответ ${esc(quoteName)}</button>`
+      : (isPaid
+        ? `<button type="button" class="dss-btn primary" data-ds-sum-exit>Продолжить кампанию</button>`
+        : `<button type="button" class="dss-btn primary" data-ds-sum-stay>Встретить утро дня ${sm.toDay}</button>`);
+
+    box.innerHTML = `
+      <div class="dss-card">
+        <div class="dss-kicker">Итог дня ${sm.fromDay} · Утро дня ${sm.toDay}</div>
+        <h3 class="dss-title">${isPaid ? `${esc(quoteName)} сдержал слово` : isPledged ? 'Сосед помнит вашу помощь' : 'День позади'}</h3>
+        <div class="dss-grid">
+          <div class="dss-stat">
+            <label>Ваш лес на избу</label>
+            <strong>${fmtNum(sm.logsBefore, 2)} → ${fmtNum(sm.logsAfter, 2)}</strong>
+            <small>+${fmtNum(dLogs, 2)} воза · ${esc(logsNote)}</small>
+          </div>
+          ${dField != null ? `<div class="dss-stat">
+            <label>Общее поле</label>
+            <strong>${fmtNum(sm.fieldBefore, 2)} → ${fmtNum(sm.fieldAfter, 2)}</strong>
+            <small>+${fmtNum(dField, 2)} из ${sm.fieldNeed} · ${esc(fieldNote)}</small>
+          </div>` : ''}
+        </div>
+        <div class="dss-quote${quotePlain ? ' is-plain' : ''}">
+          ${portHtml ? `<div class="dss-qport">${portHtml}</div>` : ''}
+          <div class="dss-qbody">
+            <b>${esc(quoteName)}</b>
+            <p>${esc(quoteText)}</p>
+          </div>
+        </div>
+        <div class="dss-acts">
+          <button type="button" class="dss-btn" data-ds-restart>Попробовать другой выбор</button>
+          ${isPledged ? `<button type="button" class="dss-btn" data-ds-sum-stay>Смотреть день ${sm.toDay}</button>` : ''}
+          ${primaryAct}
+        </div>
+      </div>`;
+    box.hidden = false;
   }
 
   /* ----- 10. Card integration (Character card "Ваши дела с ...") ----- */
@@ -1073,6 +1418,7 @@ const DAY_SCENE = (() => {
   function onForecast() {
     clearOptCache();
     scanCandidates(true);
+    updateLead(true);
     updateInspectPop(true);
     updateDayBar(true);
   }
@@ -1102,6 +1448,11 @@ const DAY_SCENE = (() => {
     S = w;
     st.sceneSeed = w.seed;
     st.sceneDay = w.tick;
+    st.focusScene = true;
+    st.leadDismissed = false;
+    st.summary = null;
+    st.lastOrderRes = null;
+    clearOptCache();
     st.pace = 1;
     st.skipUntil = null;
     st.inspectId = null;
@@ -1111,10 +1462,11 @@ const DAY_SCENE = (() => {
 
     if (typeof resetView === 'function') resetView();
     S.minute = targetMin;
+    if (typeof NB !== 'undefined') NB.until = 0;
     if (typeof resetChoiceUi === 'function') resetChoiceUi();
     if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.closeTitleScreen) CAMP_HUD.closeTitleScreen(false);
     document.body.classList.remove('camp-setup');
-    document.body.classList.add('drawer-closed');
+    document.body.classList.add('drawer-closed', 'day-scene-focus');
     if ($('focus')) $('focus').hidden = true;
     if (typeof heroWalkReset === 'function') heroWalkReset();
 
@@ -1125,12 +1477,16 @@ const DAY_SCENE = (() => {
     if (typeof syncMode === 'function') syncMode();
     if (typeof refreshDailyPlan === 'function') refreshDailyPlan();
 
-    // Frame camera so both Roha at the forest edge and Miro at the communal field sit comfortably inside desktop & mobile viewports
+    // Frame camera using the actual daytime spots: Miro at g.site (430, 210) and Roha at the forest edge (~381, 311)
     const roha = S._a.get(ROHA_SCENE.heroId);
     const miro = S._a.get(ROHA_SCENE.miroId);
-    const fx = roha && miro ? roha.x * 0.46 + miro.x * 0.54 : (roha ? roha.x : 408);
-    const fy = roha && miro ? roha.y * 0.46 + miro.y * 0.54 : (roha ? roha.y : 255);
-    const camDist = window.innerWidth <= 760 ? 290 : 225;
+    const gRoha = roha && S._g.get(roha.group);
+    const rx = roha ? roha.x : 381, ry = roha ? roha.y : 311;
+    const mx = gRoha && gRoha.site ? gRoha.site.x : (miro ? miro.x : 430);
+    const my = gRoha && gRoha.site ? gRoha.site.y : (miro ? miro.y : 210);
+    const fx = rx * 0.42 + mx * 0.58;
+    const fy = ry * 0.28 + my * 0.72;
+    const camDist = window.innerWidth <= 760 ? 370 : 265;
     if (typeof HW !== 'undefined') HW.framed = `${S.seed}:${ROHA_SCENE.heroId}`;
     follow = false;
     sel = null;
@@ -1139,14 +1495,17 @@ const DAY_SCENE = (() => {
       fly3D(fx, fy, true, camDist);
       st.pendingCam = null;
     }
-    vt = { x: fx, y: fy, z: 3.4 };
+    vt = { x: fx, y: fy, z: 3.2 };
     view = { ...vt };
 
+    snapshotDayBase();
     playing = !opts.paused;
     if (typeof syncPlay === 'function') syncPlay();
     if (typeof ui === 'function') ui(true);
     if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
     scanCandidates(true);
+    updateSummary();
+    updateLead(true);
     updateDayBar(true);
     return { seed: S.seed, tick: S.tick, minute: S.minute, hero: ROHA_SCENE.heroId, miro: ROHA_SCENE.miroId };
   }
@@ -1154,6 +1513,79 @@ const DAY_SCENE = (() => {
   /* ----- 13. DOM event delegation ----- */
   function bindEvents() {
     document.addEventListener('click', ev => {
+      if (ev.target.closest && ev.target.closest('[data-ds-hero-pin]')) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const h = heroA(), p = h && personPos(h.id);
+        if (p && V3 && V3.on && typeof fly3D === 'function') fly3D(p.x, p.y, false, 155);
+        return;
+      }
+      const focusMiro = ev.target.closest && ev.target.closest('[data-ds-focus-miro]');
+      if (focusMiro) {
+        ev.preventDefault();
+        const id = +focusMiro.dataset.dsFocusMiro;
+        st.inspectId = id;
+        st.hoverId = null;
+        updateInspectPop(true);
+        updateLead(true);
+        updateDayBar(true);
+        return;
+      }
+      if (ev.target.closest && ev.target.closest('[data-ds-lead-hide]')) {
+        st.leadDismissed = true;
+        updateLead(true);
+        return;
+      }
+      if (ev.target.closest && ev.target.closest('[data-ds-play]')) {
+        $('play')?.click();
+        updateDayBar(true);
+        return;
+      }
+      if (ev.target.closest && ev.target.closest('[data-ds-next-day]')) {
+        advanceToNextMorning();
+        return;
+      }
+      if (ev.target.closest && ev.target.closest('[data-ds-exit-day]')) {
+        st.focusScene = false;
+        st.summary = null;
+        document.body.classList.remove('day-scene-focus', 'day-scene-clock');
+        updateSummary();
+        updateLead(true);
+        if (typeof speedTo === 'function') speedTo('days');
+        updateDayBar(true);
+        if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
+        return;
+      }
+      if (ev.target.closest && ev.target.closest('[data-ds-restart]')) {
+        openRohaScene({ paused: false });
+        return;
+      }
+      if (ev.target.closest && ev.target.closest('[data-ds-sum-stay]')) {
+        st.summary = null;
+        snapshotDayBase();
+        updateSummary();
+        updateLead(true);
+        updateDayBar(true);
+        return;
+      }
+      if (ev.target.closest && ev.target.closest('[data-ds-sum-next]')) {
+        st.summary = null;
+        snapshotDayBase();
+        updateSummary();
+        advanceToNextMorning();
+        return;
+      }
+      if (ev.target.closest && ev.target.closest('[data-ds-sum-exit]')) {
+        st.focusScene = false;
+        st.summary = null;
+        document.body.classList.remove('day-scene-focus', 'day-scene-clock');
+        updateSummary();
+        updateLead(true);
+        if (typeof speedTo === 'function') speedTo('days');
+        updateDayBar(true);
+        if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
+        return;
+      }
       const pin = ev.target.closest && ev.target.closest('[data-ds-pin]');
       if (pin) {
         ev.preventDefault();
@@ -1162,6 +1594,7 @@ const DAY_SCENE = (() => {
         st.inspectId = st.inspectId === id ? null : id;
         st.hoverId = null;
         updateInspectPop(true);
+        updateLead(true);
         updateDayBar(true);
         return;
       }
@@ -1234,11 +1667,13 @@ const DAY_SCENE = (() => {
 
     setInterval(() => {
       if (!S || !heroOn() || !dayWatch) {
+        updateLead(false);
         updateDayBar(false);
         updateInspectPop(false);
         return;
       }
       scanCandidates(false);
+      updateLead(false);
       updateDayBar(false);
       updateInspectPop(false);
     }, 220);
@@ -1259,10 +1694,12 @@ const DAY_SCENE = (() => {
     onLeave,
     onPersonClick,
     onForecast,
+    onDayChanged,
     heroActivityLabel,
     cardActionHtml,
     openRohaScene,
     issueOrder,
+    advanceToNextMorning,
     inspect: id => { st.inspectId = id; scanCandidates(true); updateInspectPop(true); updateDayBar(true); },
     state: () => ({
       pace: st.pace,

@@ -223,6 +223,7 @@ function advanceViewClock(dt) {
     if (result?.ask != null && typeof stopForChoice === 'function') stopForChoice(result.ask);
     if (S.tick !== startDay) {
       dayAdvanced(true);
+      if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onDayChanged) DAY_SCENE.onDayChanged(startDay, S.tick);
       if (!mainRunner.busy && (dayWatch || effectiveMode === 'days')) requestDailyView();
     }
   }, { watch: directed ? null : watchTarget() });

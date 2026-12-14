@@ -2941,15 +2941,17 @@ function labels3D(W0) {
     placed3D.push({ x1, y1, x2, y2 });
     out.push(`<span class="${cls}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${html}</span>`);
   };
-  if (typeof appendPersonLabels3D === 'function') appendPersonLabels3D(W0, w, h, placed3D, out, hit3D);
+  const sceneFocus = document.body.classList.contains('day-scene-focus');
+  const focusGroup = sceneFocus && typeof heroA === 'function' ? heroA()?.group : null;
+  if (!sceneFocus && typeof appendPersonLabels3D === 'function') appendPersonLabels3D(W0, w, h, placed3D, out, hit3D);
   if (!V3.sc || performance.now() - V3.scAt > 2000) { V3.sc = stateCenters(W0); V3.scAt = performance.now(); }
-  const landing = firstLanding(W0);
+  const landing = !sceneFocus && firstLanding(W0);
   if (landing) put(landing.x1, Math.max(0, gh(landing.x1, landing.y1)) + 22, landing.y1, LANDING_LABEL, 'l3landing', 110, 26, true);
   for (const item of F) put(item.x, gh(item.x, item.y) + 32, item.y,
     `<i style="color:${typeColor(item.type, 1, item.hue)}">●</i>`, 'l3', 18, 18, true);
-  for (const c of V3.sc) put(c.x, gh(c.x, c.y) + 30, c.y, esc(c.st.name), 'l3s', Math.max(80, c.st.name.length * 10), 26);
+  if (!sceneFocus) for (const c of V3.sc) put(c.x, gh(c.x, c.y) + 30, c.y, esc(c.st.name), 'l3s', Math.max(80, c.st.name.length * 10), 26);
   const stHue3 = new Map((W0.states || []).map(st => [st.id, st.hue]));
-  for (const g of W0.groups.filter(g => g.home && (g.members.length >= 4 || g.sick > 0)).sort((a, b) => (b.sick > 0) - (a.sick > 0) || b.members.length - a.members.length).slice(0, 9)) {
+  for (const g of W0.groups.filter(g => g.home && (g.members.length >= 4 || g.sick > 0) && (!sceneFocus || g.id === focusGroup)).sort((a, b) => (b.sick > 0) - (a.sick > 0) || b.members.length - a.members.length).slice(0, 9)) {
     const r = RC.get(g.id);
     const ghue = g.state && stHue3.has(g.state) ? stHue3.get(g.state) : g.hue;
     const shCol = hueC(ghue, 1, C.dark ? 4 : -6);
@@ -2958,8 +2960,8 @@ function labels3D(W0) {
     const html = `<span class="l3plaque" data-vcard="${g.id}" title="О деревне"><i class="l3sh" style="background:${shCol}"></i><b>${esc(g.name)}</b><em class="l3pop">${pop}</em></span>${sub}`;
     put(g.home.x, gh(g.home.x, g.home.y) + 27, g.home.y, html, 'l3', Math.max(88, g.name.length * 8 + 34), 32);
   }
-  if (typeof wayLabels3D === 'function') out.push(...wayLabels3D(W0, w, h, placed3D));
-  if (typeof appendOldTraceLabels3D === 'function') appendOldTraceLabels3D(W0, w, h, placed3D, out, hit3D);
+  if (!sceneFocus && typeof wayLabels3D === 'function') out.push(...wayLabels3D(W0, w, h, placed3D));
+  if (!sceneFocus && typeof appendOldTraceLabels3D === 'function') appendOldTraceLabels3D(W0, w, h, placed3D, out, hit3D);
   el.innerHTML = out.join('');
 }
 $('v2d').addEventListener('click', () => set3D(false));
