@@ -595,11 +595,9 @@ const CAMP_HUD = (() => {
         ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1"/><rect x="13.8" y="5" width="4.2" height="14" rx="1"/></svg>'
         : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.2L19 12 7.5 18.8z"/></svg>';
 
-      const speeds = [
-        ['scene', 'День', 'Ровный живой день без автоскачков'],
-        ['days', 'Дни', 'Спокойный ход дней и строек'],
-        ['years', 'Годы', 'Быстрый ход сезонов']
-      ].map(([k2, lbl, tip]) => `<button type="button" class="ctd-sp${spKey === k2 ? ' on' : ''}" data-camp="speed:${k2}" title="${tip}">${lbl}</button>`).join('');
+      // СХ.1 «Сезон как ход» (Claude): one even pace in the campaign, no «Дни / Годы»; «Пауза», «До вести» and the way
+      // into the live day (Gemini's С1.2-UI, the scene where the hero is led on the map) stay
+      const dayBtn = `<button type="button" class="ctd-sp${spKey === 'scene' ? ' on' : ''}" data-camp="speed:scene" title="Ровный живой день: ведите героя сами, время идёт медленно">Прожить день</button>`;
 
       const qAct = idx => (sIdx === idx ? ' on' : '');
       const prog = ((S.tick % 360) + (S.minute || 0) / 1440) / 360;
@@ -609,7 +607,7 @@ const CAMP_HUD = (() => {
         <div class="ctd-panel">
           <div class="ctd-top">
             <span class="ctd-season">${esc(sName)}, г. ${yr}</span>
-            <div class="ctd-speeds" role="group" aria-label="Темп">${speeds}</div>
+            <div class="ctd-speeds" role="group" aria-label="Живой день">${dayBtn}</div>
           </div>
           <div class="ctd-acts">
             <button type="button" class="ctd-btn${playing ? ' live' : ''}" data-camp="play" title="${pauseTitle}">${playing ? 'Пауза' : 'Пуск'}</button>

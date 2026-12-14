@@ -28,8 +28,7 @@ function heroEvent(id, event) {
 // the director watches the hero himself (what concerns him he sees with his own eyes)
 function heroWatch(time, ignored) {
   if (!heroOn()) return undefined;
-  if (!$('director').checked) return null;
-  return { person: S.hero.id, time, ignored };
+  return null; // СХ.1: in the campaign the clock keeps one even pace; the director no longer drops it to the hero
 }
 // «Тлеющие угли» in the campaign: what is smouldering where he lives, and the open troubles news carries; never a plot
 // he has not been told of (two worlds that differ only by a hidden secret show the same embers)

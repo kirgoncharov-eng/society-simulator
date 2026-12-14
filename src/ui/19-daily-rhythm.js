@@ -118,6 +118,9 @@ function directedCamera() { return !!directed?.camera; }
 function syncMode() {
   if (directed && (!watchTarget() || clockNow() >= directed.end)) directed = null;
   let mode = viewMode === 'chapter' && typeof chapterMode === 'function' ? chapterMode() : viewMode; // С3 (66-chapters)
+  // СХ.1 «Сезон как ход»: the campaign has one pace, a day a second; only «До вести», the wait for an heir (centuries)
+  // and the live day scene (scene) leave it
+  if ((viewMode === 'years' || viewMode === 'chapter') && typeof heroOn === 'function' && heroOn()) mode = 'days';
   if (directed && clockNow() >= directed.days) {
     if (clockNow() >= directed.scene) {
       mode = 'scene';

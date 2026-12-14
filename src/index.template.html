@@ -1547,6 +1547,25 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 .ctd-sp:hover{color:#241a10}
 .ctd-sp.on{background:linear-gradient(180deg,#edd085,#d5a852);color:#241809}
 .ctd-acts{display:flex;gap:6px}
+/* СХ.1 «Сезон как ход»: news that does not stop the clock — a letter in the top-left corner */
+.camp-note{position:fixed;left:16px;top:16px;z-index:30;width:min(340px,calc(100vw - 32px));padding:12px 34px 12px 15px;border-radius:11px;
+  background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);border:1.5px solid rgba(154,114,54,.70);color:#2c241b;
+  box-shadow:0 10px 26px rgba(28,20,8,.24),inset 0 0 0 1.5px rgba(255,252,244,.72);font:13px/1.45 Inter,system-ui,sans-serif;
+  animation:cnIn .45s ease-out}
+.camp-note[hidden]{display:none}
+body.clean-hud .camp-note,body.exp .camp-note,body.atl .camp-note{display:none}
+.camp-note em{display:block;font:600 10.5px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;font-style:normal;color:#9a6a22}
+.camp-note strong{display:block;margin:2px 0 4px;font:600 16px "Source Serif 4",Georgia,serif;color:#2a1d10}
+.camp-note p{margin:4px 0}
+.camp-note ul{margin:4px 0;padding-left:17px}
+.camp-note .cn-moves{color:#5c4a33;font-size:12px}
+.camp-note .cn-x{position:absolute;right:8px;top:7px;width:22px;height:22px;border:0;border-radius:50%;background:transparent;color:#7a5a2a;font-size:17px;line-height:1;cursor:pointer}
+.camp-note .cn-x:hover{background:rgba(154,114,54,.16)}
+.camp-note .cn-more{margin-top:6px;min-height:26px;padding:0 10px;border-radius:7px;border:1px solid rgba(154,114,54,.55);background:#fbf6ea;color:#2c2217;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+.camp-note .cn-more:hover{background:#fffdf7;border-color:#966820}
+@keyframes cnIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.camp-note{animation:none}}
+
 .ctd-btn{
   display:inline-flex;align-items:center;justify-content:center;gap:5px;
   min-height:28px;padding:0 11px;border-radius:7px;cursor:pointer;

@@ -1572,6 +1572,25 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 .ctd-sp:hover{color:#241a10}
 .ctd-sp.on{background:linear-gradient(180deg,#edd085,#d5a852);color:#241809}
 .ctd-acts{display:flex;gap:6px}
+/* СХ.1 «Сезон как ход»: news that does not stop the clock — a letter in the top-left corner */
+.camp-note{position:fixed;left:16px;top:16px;z-index:30;width:min(340px,calc(100vw - 32px));padding:12px 34px 12px 15px;border-radius:11px;
+  background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);border:1.5px solid rgba(154,114,54,.70);color:#2c241b;
+  box-shadow:0 10px 26px rgba(28,20,8,.24),inset 0 0 0 1.5px rgba(255,252,244,.72);font:13px/1.45 Inter,system-ui,sans-serif;
+  animation:cnIn .45s ease-out}
+.camp-note[hidden]{display:none}
+body.clean-hud .camp-note,body.exp .camp-note,body.atl .camp-note{display:none}
+.camp-note em{display:block;font:600 10.5px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;font-style:normal;color:#9a6a22}
+.camp-note strong{display:block;margin:2px 0 4px;font:600 16px "Source Serif 4",Georgia,serif;color:#2a1d10}
+.camp-note p{margin:4px 0}
+.camp-note ul{margin:4px 0;padding-left:17px}
+.camp-note .cn-moves{color:#5c4a33;font-size:12px}
+.camp-note .cn-x{position:absolute;right:8px;top:7px;width:22px;height:22px;border:0;border-radius:50%;background:transparent;color:#7a5a2a;font-size:17px;line-height:1;cursor:pointer}
+.camp-note .cn-x:hover{background:rgba(154,114,54,.16)}
+.camp-note .cn-more{margin-top:6px;min-height:26px;padding:0 10px;border-radius:7px;border:1px solid rgba(154,114,54,.55);background:#fbf6ea;color:#2c2217;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+.camp-note .cn-more:hover{background:#fffdf7;border-color:#966820}
+@keyframes cnIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.camp-note{animation:none}}
+
 .ctd-btn{
   display:inline-flex;align-items:center;justify-content:center;gap:5px;
   min-height:28px;padding:0 11px;border-radius:7px;cursor:pointer;
@@ -24444,6 +24463,7 @@ function checkStops(now) {
   const e = fresh.find(typeof heroStopOk === 'function' && heroOn() ? heroStopOk : isMajor); // in the campaign: only the hero's own
   if (!e) return;
   lastStop = now; lastStopTick = S.tick;
+  if (heroOn() && typeof eventNote === 'function') { eventNote(e); return; } // СХ.1: in the campaign news is a letter, not a stop
   focus(e, true);
 }
 
@@ -26248,6 +26268,9 @@ function directedCamera() { return !!directed?.camera; }
 function syncMode() {
   if (directed && (!watchTarget() || clockNow() >= directed.end)) directed = null;
   let mode = viewMode === 'chapter' && typeof chapterMode === 'function' ? chapterMode() : viewMode; // С3 (66-chapters)
+  // СХ.1 «Сезон как ход»: the campaign has one pace, a day a second; only «До вести», the wait for an heir (centuries)
+  // and the live day scene (scene) leave it
+  if ((viewMode === 'years' || viewMode === 'chapter') && typeof heroOn === 'function' && heroOn()) mode = 'days';
   if (directed && clockNow() >= directed.days) {
     if (clockNow() >= directed.scene) {
       mode = 'scene';
@@ -34650,8 +34673,7 @@ function heroEvent(id, event) {
 // the director watches the hero himself (what concerns him he sees with his own eyes)
 function heroWatch(time, ignored) {
   if (!heroOn()) return undefined;
-  if (!$('director').checked) return null;
-  return { person: S.hero.id, time, ignored };
+  return null; // СХ.1: in the campaign the clock keeps one even pace; the director no longer drops it to the hero
 }
 // «Тлеющие угли» in the campaign: what is smouldering where he lives, and the open troubles news carries; never a plot
 // he has not been told of (two worlds that differ only by a hidden secret show the same embers)
@@ -35476,7 +35498,7 @@ function heroGuideRender(force) {
     <p class="hg-text">${esc(text)}</p>
     ${pathLine}
     ${wait ? `<p class="hg-wait">${esc(wait)}</p>` : ''}
-    <div class="hg-acts">${cur ? cur.acts : PLAY_BTN('Пустить время')}${typeof CHOICE !== 'undefined' && CHOICE.ff ? '<button type="button" disabled>⏩ Быстро до решения…</button>' : `<button type="button" data-hero-ff title="Время бежит быстро и само остановится, когда жизнь спросит вас: свадьба, служба, беда, итоги года">${W && W.habit ? 'До перемены ⏩' : 'До следующего решения ⏩'}</button>`}${playing ? '<button type="button" data-hero-stop>Пауза</button>' : ''}<button type="button" data-hero-open title="Всё о вашем герое: семья, дела, права и вести">Мой герой</button></div>`;
+    <div class="hg-acts">${cur ? cur.acts : PLAY_BTN('Пустить время')}${typeof CHOICE !== 'undefined' && CHOICE.ff ? '<button type="button" disabled>⏩ Быстро до решения…</button>' : `<button type="button" data-hero-ff title="Время бежит быстро и вернётся к обычному ходу, когда жизнь спросит вас (свадьба, служба, беда) или кончится год">${W && W.habit ? 'До перемены ⏩' : 'До следующего решения ⏩'}</button>`}${playing ? '<button type="button" data-hero-stop>Пауза</button>' : ''}<button type="button" data-hero-open title="Всё о вашем герое: семья, дела, права и вести">Мой герой</button></div>`;
   // the play button says what it does
   for (const b of el.querySelectorAll('[data-hero-live]')) if (playing) { b.textContent = 'Время идёт…'; b.disabled = true; b.classList.remove('main'); }
 }
@@ -35492,17 +35514,13 @@ function heroGuideTick() {
     const last = fresh[fresh.length - 1], next = steps.find(s => !s.done);
     GUIDE.toast = last.doneText; GUIDE.toastAt = S.tick;
     if ($('focus').hidden && fresh.some(f => f.key === 'spouse' || f.key === 'kids' || f.key === 'heir' || f.key === 'year')) heroMilestone(fresh, next);
-  } else if (GUIDE.toast && S.tick - GUIDE.toastAt > 40) GUIDE.toast = null;
+  } else if (GUIDE.toast && S.tick - GUIDE.toastAt > 10) GUIDE.toast = null; // СХ.1: a word, not a sign that hangs for a season
   heroGuideRender(false);
 }
+// СХ.1: a reached goal is a letter in the corner (49-choice campNote); the clock keeps going
 function heroMilestone(done, next) {
-  playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
-  const box = $('focus'); box.style.setProperty('--c', C.slate);
-  box.innerHTML = `<em>${done.length > 1 ? 'Цели достигнуты' : 'Цель достигнута'}</em><strong>${esc(done.map(x => x.title).join(' · '))}</strong>${done.map(x => `<p>${esc(x.doneText)}</p>`).join('')}
-    ${next ? `<p><b>Следующая цель — ${esc(next.title.toLowerCase())}.</b> ${esc(next.now)}</p>` : '<p><b>Главное сделано.</b> Дальше — ваша воля.</p>'}
-  <div class="acts"><button class="main" id="go">Дальше</button></div>`;
-  box.hidden = false;
-  $('go').onclick = () => { box.hidden = true; lastStop = performance.now(); playing = true; syncPlay(); };
+  campNote(`<em>${done.length > 1 ? 'Цели достигнуты' : 'Цель достигнута'}</em><strong>${esc(done.map(x => x.title).join(' · '))}</strong>${done.map(x => `<p>${esc(x.doneText)}</p>`).join('')}
+    ${next ? `<p><b>Следующая цель — ${esc(next.title.toLowerCase())}.</b> ${esc(next.now)}</p>` : '<p><b>Главное сделано.</b> Дальше — ваша воля.</p>'}`);
 }
 
 /* ----- choosing a hero: three different starts instead of a list of names ----- */
@@ -35749,11 +35767,63 @@ function yearTick() {
   if (!heroOn()) { CHOICE.snap = null; return; }
   const a = heroA(), y = Math.floor(S.tick / 360);
   if (!CHOICE.snap || CHOICE.snap.id !== a.id) { CHOICE.snap = heroSnap(a); return; }
-  if (y > CHOICE.snap.y && $('focus').hidden && !focusEv) { const s0 = CHOICE.snap; CHOICE.snap = heroSnap(a); if (CHOICE.ff) { CHOICE.ff = false; speedTo('days'); } yearCard(a, s0); }
+  if (y > CHOICE.snap.y && $('focus').hidden && !focusEv) { const s0 = CHOICE.snap; CHOICE.snap = heroSnap(a); if (CHOICE.ff) { CHOICE.ff = false; speedTo('days'); } yearNote(a, s0); }
 }
+/* ----- СХ.1 «Сезон как ход»: news that does not stop the clock ----- */
+// The page of the year and a reached goal come as a letter in the corner and go by themselves; the full page of the
+// year opens on a click (and only then stops time). Show only: neither S nor S.rng is touched.
+const NOTE = { timer: 0, year: null, ev: null };
+function campNote(html, ms = 14000) {
+  let el = $('campNote');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'campNote'; el.className = 'camp-note'; el.setAttribute('role', 'status');
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<button type="button" class="cn-x" data-note-x aria-label="Закрыть" title="Закрыть">×</button>${html}`;
+  el.hidden = false;
+  clearTimeout(NOTE.timer);
+  const hide = () => { if (el.matches(':hover')) NOTE.timer = setTimeout(hide, 3000); else el.hidden = true; };
+  NOTE.timer = setTimeout(hide, ms);
+}
+function yearNote(a, s0) {
+  const s1 = heroSnap(a), lines = (a.bio || []).filter(b => b[0] >= s0.y * 360 && b[0] < s1.y * 360).slice(-2);
+  const arrow = v => v > 0.05 ? ' ▲' : v < -0.05 ? ' ▼' : '';
+  const moves = [`запас ${measW(s1.w)}${arrow(s1.w - s0.w)}`, `друзей ${s1.f}${arrow(s1.f - s0.f)}`, s1.e !== s0.e ? `врагов ${s1.e}${arrow(s1.e - s0.e)}` : ''].filter(Boolean);
+  NOTE.year = { id: a.id, s0 };
+  campNote(`<em>Год ${s0.y} позади</em><strong>${esc(a.name)}, ${esc(yearsW(a.age))}</strong>
+    ${lines.length ? `<ul>${lines.map(b => `<li>${esc(b[2])}</li>`).join('')}</ul>` : '<p>Тихий год: работа, жатва, зима.</p>'}
+    <p class="cn-moves">${esc(moves.join(' · '))}</p>
+    <button type="button" class="cn-more" data-note-year>Страница года</button>`);
+}
+// the hero's own news (his family, a trouble in his village): a letter too; «Подробнее» opens the card and stops time
+function eventNote(e) {
+  NOTE.ev = e.id;
+  const ico = typeof eventIcon === 'function' ? eventIcon(e) : null;
+  campNote(`<em>${esc((ico && ico.label) || 'Весть')} · ${esc(eventDate(e))}</em><p>${esc(e.text)}</p>
+    <button type="button" class="cn-more" data-note-ev>Подробнее</button>`, 20000);
+}
+document.addEventListener('click', ev => {
+  const b = ev.target.closest && ev.target.closest('[data-note-x],[data-note-year],[data-note-ev]');
+  if (!b) return;
+  const el = $('campNote'); if (el) el.hidden = true;
+  clearTimeout(NOTE.timer);
+  const Y = NOTE.year, a = S && heroOn() && heroA();
+  if (b.dataset.noteYear !== undefined && Y && a && a.id === Y.id && $('focus').hidden) yearCard(a, Y.s0);
+  const e = b.dataset.noteEv !== undefined && NOTE.ev != null && visibleEvent(NOTE.ev);
+  if (e && $('focus').hidden) focus(e, true);
+});
 // a card of any kind ends the fast run
 function ffTick() { if (CHOICE.ff && !$('focus').hidden) { CHOICE.ff = false; speedTo('days'); } }
 window.__labChoice = CHOICE;
+// СХ.1: tools/tempo-check.mjs reads the pace of the page and shortens a day so a year passes in minutes
+window.__labTempo = {
+  state: () => ({ tick: S.tick, mode: effectiveMode, playing, ff: !!CHOICE.ff }),
+  dayMs: ms => { MODE_DAY_MS.days = ms; },
+  play: () => { if (CHOICE.open == null && $('focus').hidden) { playing = true; syncPlay(); } },
+  // the live day stays reachable: a click on the forest near the hero opens «Лесосека»
+  forest: () => { const a = heroA(); return a && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.pickForest(Math.min(990, a.x + 25), Math.min(990, a.y + 25)); }
+};
 // КМ8 (замечание GPT-6.3 Astra): a conversation is not covered by panels. While a card is open in the campaign, the side
 // panel and the goal bar step aside: what is left is the people, the place, the price and the pause.
 (function talkWatch() {
@@ -45495,11 +45565,9 @@ const CAMP_HUD = (() => {
         ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1"/><rect x="13.8" y="5" width="4.2" height="14" rx="1"/></svg>'
         : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.2L19 12 7.5 18.8z"/></svg>';
 
-      const speeds = [
-        ['scene', 'День', 'Ровный живой день без автоскачков'],
-        ['days', 'Дни', 'Спокойный ход дней и строек'],
-        ['years', 'Годы', 'Быстрый ход сезонов']
-      ].map(([k2, lbl, tip]) => `<button type="button" class="ctd-sp${spKey === k2 ? ' on' : ''}" data-camp="speed:${k2}" title="${tip}">${lbl}</button>`).join('');
+      // СХ.1 «Сезон как ход» (Claude): one even pace in the campaign, no «Дни / Годы»; «Пауза», «До вести» and the way
+      // into the live day (Gemini's С1.2-UI, the scene where the hero is led on the map) stay
+      const dayBtn = `<button type="button" class="ctd-sp${spKey === 'scene' ? ' on' : ''}" data-camp="speed:scene" title="Ровный живой день: ведите героя сами, время идёт медленно">Прожить день</button>`;
 
       const qAct = idx => (sIdx === idx ? ' on' : '');
       const prog = ((S.tick % 360) + (S.minute || 0) / 1440) / 360;
@@ -45509,7 +45577,7 @@ const CAMP_HUD = (() => {
         <div class="ctd-panel">
           <div class="ctd-top">
             <span class="ctd-season">${esc(sName)}, г. ${yr}</span>
-            <div class="ctd-speeds" role="group" aria-label="Темп">${speeds}</div>
+            <div class="ctd-speeds" role="group" aria-label="Живой день">${dayBtn}</div>
           </div>
           <div class="ctd-acts">
             <button type="button" class="ctd-btn${playing ? ' live' : ''}" data-camp="play" title="${pauseTitle}">${playing ? 'Пауза' : 'Пуск'}</button>
