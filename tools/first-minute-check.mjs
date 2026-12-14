@@ -46,14 +46,27 @@ async function play(browser, seed, start) {
   await p.getByText('Начать жить').click();
   await p.evaluate(ms => window.__labTempo.dayMs(ms), DAY_MS);
   const L = () => p.evaluate(() => ({ ...window.__labTempo.state(), ask: window.__labTempo.ask(), hero: window.__labTempo.hero(),
-    card: document.getElementById('focus').hidden ? '' : document.getElementById('focus').innerText.replace(/\s+/g, ' ').slice(0, 90) }));
-  const r = { seed, who, stops: [], offer: null, choice: null, effect: null, settled: null, errors };
+    card: document.getElementById('focus').hidden ? '' : document.getElementById('focus').innerText.replace(/\s+/g, ' ').slice(0, 90),
+    council: document.getElementById('focus').hidden ? 0 : document.querySelectorAll('#focus .cm-council .ca-row').length,
+    aside: [...document.querySelectorAll('#campAsks:not([hidden]) .ca-head b')].map(b => b.textContent) }));
+  const r = { seed, who, stops: [], offer: null, choice: null, effect: null, settled: null, errors, aside: new Set() };
+  async function councilAnswer() {
+    for (let i = 0; i < 12; i++) {
+      const more = await p.evaluate(() => { const b = document.querySelector('#focus .ca-row:not(.done) .ca-opt.is-def'); if (b && !b.disabled) { b.click(); return true; } return !!document.querySelector('#focus .ca-row:not(.done) .ca-opt'); });
+      if (!more) break;
+      await p.waitForTimeout(350);
+    }
+    await p.evaluate(() => { const go = document.querySelector('#focus .cm-council-go'); if (go && !document.getElementById('focus').hidden) go.click(); });
+    await p.waitForTimeout(300);
+  }
   let v = await L(), last = v.tick, idle = 0, logs0 = null;
   const d0 = v.tick, t0 = Date.now(), day = () => v.tick - d0;
   while (day() < TEN) {
     assert.ok(Date.now() - t0 < 15 * 60000, `сид ${seed}: десять минут игры не прошли за 15 минут (день ${day()})`);
     v = await L();
     if (r.settled == null && v.hero?.settled) r.settled = day();
+    for (const t of v.aside || []) r.aside.add(t);
+    if (shots && v.aside?.length && !v.card && !r.asideShot) { r.asideShot = true; await p.screenshot({ path: `${shots}/${seed}-aside.png` }); }
     if (r.choice && !r.effect) {
       const h = v.hero, mine = h && (h.logs > logs0 + 0.01 || h.wood > 0 || h.house);
       if (mine) {
@@ -66,15 +79,26 @@ async function play(browser, seed, start) {
       r.effectShot = true;
       if (shots) await p.screenshot({ path: `${shots}/${seed}-effect.png` });
     }
+    // СХ.3: the council of the season (with or without the season's work) is one stop; the player answers what waits
+    // there with the game's default and lives on. Questions aside do not stop time: this simple player leaves them.
+    if (!v.playing && !v.ask && v.council) {
+      r.stops.push({ day: day(), k: 'совет', title: `ждут слова: ${v.council}` });
+      if (shots && !r.councilShot) { r.councilShot = true; await p.screenshot({ path: `${shots}/${seed}-council.png` }); }
+      await councilAnswer();
+      idle = 0; last = v.tick;
+      continue;
+    }
     if (!v.playing && v.ask) {
       const x = v.ask, pickOpt = x.k === 'season' && x.opts.includes('roof') ? 'roof' : x.def;
-      r.stops.push({ day: day(), k: x.k, title: x.title });
+      r.stops.push({ day: day(), k: x.k === 'season' && v.council ? 'совет' : x.k, title: x.title + (v.council ? ` · ждут слова: ${v.council}` : '') });
+      if (shots && v.council && !r.councilShot) { r.councilShot = true; await p.screenshot({ path: `${shots}/${seed}-council.png` }); }
       if (x.k === 'season' && !r.offer) {
         r.offer = { day: day(), opts: x.opts };
         if (shots) await p.screenshot({ path: `${shots}/${seed}-first-choice.png` });
       }
       await p.evaluate(([id, k]) => document.querySelector(`#focus [data-ask-opt="${id}:${k}"]`)?.click(), [x.id, pickOpt]);
       await p.waitForTimeout(400);
+      if (v.council) await councilAnswer();
       await p.evaluate(() => window.__labTempo.play());
       if (x.k === 'season' && !r.choice) { r.choice = { day: day(), opt: pickOpt }; logs0 = v.hero?.logs || 0; }
       idle = 0; last = v.tick;
@@ -116,6 +140,7 @@ for (const r of results) {
   console.log(`  первое последствие: ${r.effect ? `${sec(r.effect.day)} — ${r.effect.what}` : '—'}`);
   console.log(`  остановок за 10 минут: ${stops10}`);
   for (const s of r.stops) console.log(`    ${s.day} с · ${s.k}: ${s.title}`);
+  console.log(`  сбоку, без остановки: ${r.aside.size}${r.aside.size ? ' — ' + [...r.aside].join('; ') : ''}`);
   console.log(`  итог: ${fails.length ? 'не принято — ' + fails.join('; ') : 'принято'}`);
 }
 console.log(`\nfirst-minute: принято ${results.length - bad} из ${results.length}${report ? ' (замер, без порогов)' : ''}`);

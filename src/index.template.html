@@ -1563,6 +1563,28 @@ body.clean-hud .camp-note,body.exp .camp-note,body.atl .camp-note{display:none}
 .camp-note .cn-x:hover{background:rgba(154,114,54,.16)}
 .camp-note .cn-more{margin-top:6px;min-height:26px;padding:0 10px;border-radius:7px;border:1px solid rgba(154,114,54,.55);background:#fbf6ea;color:#2c2217;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
 .camp-note .cn-more:hover{background:#fffdf7;border-color:#966820}
+/* СХ.3 «Совет сезона»: questions aside (over the hero's card) and the council's list */
+.camp-asks{position:fixed;left:16px;bottom:128px;z-index:29;width:min(380px,calc(100vw - 32px));max-height:46vh;overflow:auto;padding:10px 12px;border-radius:11px;
+  background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);border:1.5px solid rgba(154,114,54,.70);color:#2c241b;
+  box-shadow:0 10px 26px rgba(28,20,8,.22),inset 0 0 0 1.5px rgba(255,252,244,.72);font:13px/1.4 Inter,system-ui,sans-serif;animation:cnIn .45s ease-out}
+.camp-asks[hidden]{display:none}
+body.clean-hud .camp-asks,body.exp .camp-asks,body.atl .camp-asks,body.title-screen .camp-asks,body.full-ui .camp-asks{display:none}
+.camp-asks>em{display:block;margin-bottom:4px;font:600 10.5px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;font-style:normal;color:#9a6a22}
+.ca-row{padding:7px 0;border-top:1px solid rgba(154,114,54,.25)}
+.camp-asks .ca-row:first-of-type{border-top:0}
+.ca-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ca-head b{font:600 13.5px "Source Serif 4",Georgia,serif;color:#2a1d10}
+.ca-left{flex-shrink:0;font-size:11px;color:#8a6a3a;white-space:nowrap}
+.ca-why{margin:2px 0 0;font-size:12px;color:#5c4a33}
+.ca-opts{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.ca-opt,.ca-more{min-height:25px;padding:0 9px;border-radius:7px;border:1px solid rgba(154,114,54,.55);background:#fbf6ea;color:#2c2217;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+.ca-opt:hover{background:#fffdf7;border-color:#966820}
+.ca-opt.is-def{border-style:dashed}
+.ca-more{background:transparent;border-color:transparent;color:#7a5a2a;text-decoration:underline}
+.ca-said{font-size:12px;color:#3f6a2a;font-weight:600}
+.ca-row.done{opacity:.75}
+.cm-council{margin:12px 0 4px;padding-top:8px;border-top:1px solid rgba(154,114,54,.35);max-height:38vh;overflow:auto}
+.cm-council-go{margin-left:auto}
 @keyframes cnIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.camp-note{animation:none}}
 
