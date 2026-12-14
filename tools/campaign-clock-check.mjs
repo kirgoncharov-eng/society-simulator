@@ -159,3 +159,58 @@ assert.equal(SIM.heroWork(saved).opts.length, 0);
 playTo(saved, 360);
 assert.ok(saved._a.get(64).house && !saved._a.get(64).lodger, 'the house is built even after switching away');
 console.log('work: roof → hunt → roof, queued save, cancel, duties and house passed');
+
+// Same morning with no order, ninety minutes on the common field, and a turn on the path.
+const workday = opening('roof');
+playTo(workday, 220);
+workday.minute = 540;
+const untouched = SIM.serialize(workday);
+const help = { day: 220, minute: 540, kind: 'helpField', who: 66 };
+const preview = SIM.dayWorkOption(workday, help);
+assert.ok(preview.ok, preview.why);
+assert.equal(preview.minutes, 90);
+assert.equal(SIM.serialize(workday), untouched);
+assert.equal(SIM.dayWorkOption(workday, { ...help, who: 67 }).ok, false);
+assert.equal(SIM.dayWorkOption(workday, { ...help, minute: 539 }).ok, false);
+assert.equal(SIM.dayWorkOption(workday, { ...help, minute: 720 }).ok, false);
+
+const previousForecast = SIM.prepareDay(workday);
+assert.deepEqual(SIM.orderDayWork(workday, help), preview);
+assert.equal(SIM.commitPreparedDay(workday, previousForecast.end), null);
+const stayed = SIM.restore(untouched), turned = copy(workday);
+const halfway = Math.floor((preview.arrive + help.minute) / 2);
+const beforeTurn = SIM.prepareDay(turned);
+const returnOrder = SIM.orderDayWork(turned, { day: 220, minute: halfway, kind: 'resumeWood' });
+assert.ok(returnOrder.ok, returnOrder.why);
+assert.equal(returnOrder.minutes, 0);
+const afterTurn = SIM.prepareDay(turned);
+const readAt = (forecast, minute) => {
+  const position = {};
+  SIM.routinePosition(forecast.plans.get(64), minute, position);
+  return position;
+};
+for (const minute of [539, 540, halfway - 1])
+  assert.deepEqual(readAt(beforeTurn, minute), readAt(afterTurn, minute));
+assert.equal(SIM.routineDoing(beforeTurn.plans.get(64), 545), 'walk');
+const helped = beforeTurn.end;
+const field = w => w._g.get(workday._a.get(64).group).site.prog;
+SIM.step(stayed); SIM.step(turned);
+assert.ok(stayed.hero.logs > turned.hero.logs && turned.hero.logs > helped.hero.logs);
+assert.equal(field(stayed), field(turned));
+assert.ok(field(helped) > field(stayed));
+assert.equal(turned.hero.fieldHelp, undefined);
+const { effort: fieldEffort, ...credit } = helped.hero.fieldHelp;
+assert.deepEqual(credit, { day: 220, who: 66, minutes: 90 });
+close(fieldEffort, field(helped) - field(stayed));
+assert.equal(helped.dayWork, undefined);
+const loadedOnPath = copy(workday);
+loadedOnPath.minute = halfway;
+const direct = copy(loadedOnPath);
+SIM.step(direct);
+assert.equal(SIM.serialize(direct), SIM.serialize(helped));
+SIM.advanceMinutes(loadedOnPath, SIM.DAY_MINUTES - halfway);
+assert.equal(SIM.serialize(loadedOnPath), SIM.serialize(helped));
+const currentForecast = SIM.prepareDay(workday);
+assert.equal(SIM.serialize(SIM.commitPreparedDay(workday, currentForecast.end)), SIM.serialize(direct));
+console.log('Работа в течение дня, лес и поле на следующее утро',
+  [stayed, helped, turned].map(w => [w.hero.logs.toFixed(3), field(w).toFixed(3)]));

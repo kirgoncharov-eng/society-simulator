@@ -179,7 +179,8 @@ function courtResolve(S, a, x, opt, late, said) {
   const g = S._g.get(x.g2), A = S._a.get(x.A), B = S._a.get(x.B), K = COURT_KINDS[x.kind];
   if (!g || !A || !B || A.group !== g.id || B.group !== g.id) return said('Спор кончился сам: одного из спорщиков уже нет в деревне', false);
   if (g.leader !== a.id) return said('Судить уже не вам', false);
-  const out = opt === 'b' ? K.b : K.a;
+  const out = opt === 'b' ? K.b : K.a, cu = courtCustom(S, g, x.kind);
+  if (cu && cu !== out) S.hero.brokeCustom = { t: S.tick, g: g.id, what: K.labels ? K.labels[cu] || x.kind : x.kind }; // КМ10.3: a promise to judge by custom
   courtRule(S, g, x.kind, A, B, out, a, true);
   return said(`${late ? 'Решили без вас, как велят старшие: ' : 'Вы рассудили: '}${(out === K.a ? A : B).name} — ${K.win[out]}`);
 }

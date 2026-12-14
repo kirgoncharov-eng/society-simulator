@@ -85,6 +85,7 @@ function addVisit(S, plan, kind, place, t, stay, where) {
     const out = route ? Math.max(1, Math.ceil(route.length / WALK_SPEED)) : 0;
     const go = Math.round(t) - out, end = Math.round(t) + stay + out;
     if (go < s.from || end > s.to || go < 0 || end >= DAY_MINUTES) continue;
+    if (plan.workSegments?.some(step => step.start < end && step.end > go)) continue;
     const V = plan.visits || [];
     if (V.some(v => go < v.end + 2 && end > v.go - 2)) return null;
     const stop = route ? route.points[route.points.length - 1] : place;
@@ -280,6 +281,8 @@ function visitPosition(visits, minute, position) {
 }
 // what the person is doing at this minute: the key of LIFE_WORD
 function routineDoing(plan, minute) {
+  const work = plan.workSegments?.find(s => s.start <= minute && minute < s.end);
+  if (work) return work.kind === 'build' ? 'work' : 'walk';
   for (const v of plan.visits || []) if (minute > v.go && minute < v.end) return minute < v.at || minute > v.back ? 'walk' : v.kind;
   const k = plan.kind, carried = k === 'carried';
   const at = carried ? 'carried' : k === 'yard' ? 'yard' : k === 'beside' ? 'beside' : k === 'rite' ? plan.rite || 'feast' : k === 'home' ? 'home' : 'work';

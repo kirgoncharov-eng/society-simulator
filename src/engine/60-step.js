@@ -1,4 +1,7 @@
 function step(S, plans) {
+  const draft = S.dayWork?.day === S.tick ? S.dayWork : null;
+  delete S.dayWork;
+  if (draft && !plans) plans = new Map();
   S.tick++;
   S.minute = 0;
   advanceWeather(S);
@@ -27,11 +30,12 @@ function step(S, plans) {
   const traders = S._movingTraders || (S._movingTraders = []);
   traders.length = 0;
   const fishing = move(S, plans, light, season, traders);
+  const work = draft && dayWorkPlan(S, plans, draft);
   deliver(S);
   caravans(S, traders);
   wars(S);
   if (S.tick % 6 === 0) patrol(S);
-  produce(S, fishing, light, season);
+  produce(S, fishing, light, season, work);
   lifecycle(S, season);
   births(S);
   if (S.tick % 30 === 0) { trailsMonth(S); monthly(S); }
@@ -43,6 +47,7 @@ function step(S, plans) {
   resolveBeerDeaths(S);
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
   if (S.hero) { heroDay(S); seasonDay(S); askDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); } // КМ1.3: what the hero came to know today
+  return work;
 }
 
 function nodeOf(S, id) {
@@ -282,7 +287,7 @@ function interact(S, a, b) {
   }
 }
 
-function produce(S, fishing, light, season) {
+function produce(S, fishing, light, season, work) {
   const P = S.params, claims = new Map(), agentsById = S._agentsById;
   const cropDrought = S.tick < S.drought ? 0.4 : 1;
   const cropScarcity = 1.2 - 0.5 * P.scarcity;
@@ -324,7 +329,9 @@ function produce(S, fishing, light, season) {
         continue;
       }
       const job = m.job;
-      let e = jobSkill(m, job) * m.energy * tm * b.f;
+      const split = work?.a === m ? work : null;
+      const fieldEffort = split?.helpMinutes ? jobSkill(m, 'build') * m.energy * tm * b.f * split.fieldFraction : 0;
+      let e = jobSkill(m, job) * m.energy * tm * b.f * (split ? split.woodFraction : 1);
       if (helpBack !== null && id === helpBack.who) e *= 1 - helpBackWork(S, g, m, b, tm, syn, ironBonus);
       let worked = false;
       if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.12 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
@@ -393,10 +400,15 @@ function produce(S, fishing, light, season) {
         }
       }
       else if (g.craftOrders?.[job]) worked = craftWork(S, g, m, e * syn);
-      if (worked) {
+      const helped = split && workCommonField(S, g, m, split, fieldEffort * syn, buildingSeason);
+      if (worked || helped) {
         if (harvest && job === 'farm') harvest.farmDays++;
-        m.eff += e; m.energy -= effortCost * b.f; workers++;
-        const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009;
+        const woodTime = worked ? (split ? split.woodFraction : 1) : 0;
+        m.eff += (worked ? e : 0) + (helped ? fieldEffort : 0);
+        m.energy -= effortCost * b.f * (woodTime + (helped ? split.fieldFraction : 0));
+        workers++;
+        if (!worked) continue;
+        const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009 * woodTime;
         if (before < 1 && m.xp[m.job] >= 1) { m.master = m.job; bio(S, m, 'master', `Становится мастером: ${TITLE[m.job]}${m.teacherName ? `, как ${m.sex === 'f' ? 'её' : 'его'} учитель ${m.teacherName}` : ''}`); if (!S.masters) S.masters = {}; if (!S.masters[m.job]) { S.masters[m.job] = 1; log(S, 'tech', `${m.name} становится первым в мире: ${TITLE[m.job]}`, m.x, m.y, g.hue, { why: `Три года одной и той же работы. Опыт поднимает выработку на 60%, поэтому вождь ставит мастера на его дело в первую очередь. Так рождается специализация.`, who: [m.id], gs: [g.id] }); } }
       }
     }
