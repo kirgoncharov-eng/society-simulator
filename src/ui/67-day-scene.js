@@ -46,7 +46,11 @@ const DAY_SCENE = (() => {
     pendingCam: null,
     shownPinIds: new Set(),
     villagePinCache: null,
-    villagePinAt: 0
+    villagePinAt: 0,
+    forestEverPicked: false,
+    lastSeenLogs: null,
+    logPulse: null,
+    pileCache: null
   };
 
   /* ----- 1. Contract helpers (tolerant to engine PR #200 field shapes) ----- */
@@ -966,7 +970,138 @@ const DAY_SCENE = (() => {
     updatePins(pv);
   }
 
+  /* ----- 6b. СХ.2-3D: Growing 3D/2D timber stack beside the hero's shelter/yard (+0 draw calls) ----- */
+  function heroLogPilePos(W0) {
+    const w = W0 || S;
+    if (!w || !w.hero || w.hero.dead) return null;
+    const h = w._a && w._a.get(w.hero.id);
+    if (!h || h.house) return null;
+    const logs = w.hero.logs || 0;
+    const isRoof = h.htask === 'roof' || w.hero.task === 'roof' || w.hero.task?.k === 'roof';
+    if (logs < 0.01 && !isRoof) return null;
+    const g = h.group != null && w._g && w._g.get(h.group);
+    if (!g || !g.home) return null;
+
+    const ck = `${w.seed}:${h.id}:${g.id}:${h.shelter ?? h.shel ?? ''}`;
+    if (st.pileCache && st.pileCache.key === ck) return st.pileCache.pos;
+
+    let ax = g.home.x, ay = g.home.y, ang = 0.4;
+    const shId = h.shelter ?? h.shel;
+    const sh = (g.shelters || []).find(s => s && (s.id === shId || s.head === h.id || (s.people || []).includes(h.id)));
+    if (sh && Number.isFinite(sh.x) && Number.isFinite(sh.y)) {
+      ang = Number.isFinite(sh.angle) ? sh.angle : 0;
+      ax = sh.x + Math.cos(ang + Math.PI * 0.5) * 7.4;
+      ay = sh.y + Math.sin(ang + Math.PI * 0.5) * 7.4;
+    } else {
+      ax = g.home.x + 8.5;
+      ay = g.home.y + 6.5;
+    }
+    // Keep pile on dry land
+    if (typeof gh === 'function' && typeof WATER_Y !== 'undefined' && gh(ax, ay) < WATER_Y + 0.5) {
+      ax = g.home.x - 7.5;
+      ay = g.home.y - 5.5;
+    }
+    const pos = { x: ax, y: ay, angle: ang };
+    st.pileCache = { key: ck, pos };
+    return pos;
+  }
+
+  function appendHeroLogStack3D(W0, cw) {
+    if (!V3 || !V3.cargoW || !W0 || !W0.hero || W0.hero.dead) return cw;
+    const logs = W0.hero.logs || 0;
+    if (logs < 0.01) return cw;
+    const pos = heroLogPilePos(W0);
+    if (!pos) return cw;
+    const rs = heroRoofStats();
+    const frac = Math.max(0.08, Math.min(1, logs / Math.max(1, rs.need || 6)));
+    // Pyramid of 1..9 timber bundles (4 base + 3 mid + 2 top) reusing V3.cargoW (+0 draw calls!)
+    const nBundles = Math.max(1, Math.min(9, Math.ceil(frac * 9)));
+    const slots = [
+      [-1.55, 0.0, 0.0], [0.0, 0.0, 0.0], [1.55, 0.0, 0.0], [-0.8, 0.0, 1.45],
+      [-0.78, 0.95, 0.15], [0.78, 0.95, 0.15], [0.0, 0.95, 1.2],
+      [-0.38, 1.85, 0.35], [0.42, 1.85, 0.35]
+    ];
+    const ca = Math.cos(pos.angle), sa = Math.sin(pos.angle);
+    const baseY = typeof gh === 'function' ? gh(pos.x, pos.y) : 0;
+    const sc = V3.propsGLB ? 1.55 : 1.05;
+    const maxCap = V3.cargoW.instanceMatrix ? V3.cargoW.instanceMatrix.count : 600;
+    for (let i = 0; i < nBundles && cw < maxCap; i++) {
+      const [lx, ly, lz] = slots[i];
+      const wx = pos.x + lx * ca - lz * sa;
+      const wz = pos.y + lx * sa + lz * ca;
+      const wy = Math.max(baseY, typeof gh === 'function' ? gh(wx, wz) : baseY) + 0.55 + ly;
+      setInst3(V3.cargoW, cw++, wx, wy, wz, sc, sc, sc, pos.angle + (i % 2 ? 0.04 : -0.04), 0, 0);
+    }
+    return cw;
+  }
+
+  function trackHeroLogDelivery() {
+    if (!S || !heroOn()) { st.lastSeenLogs = null; return; }
+    const h = heroA();
+    const cur = S.hero.logs || 0;
+    if (!st.lastSeenLogs || st.lastSeenLogs.seed !== S.seed || st.lastSeenLogs.id !== h.id) {
+      st.lastSeenLogs = { seed: S.seed, id: h.id, logs: cur };
+      return;
+    }
+    const diff = cur - st.lastSeenLogs.logs;
+    if (diff >= 0.01) {
+      const rs = heroRoofStats();
+      st.logPulse = { delta: diff, total: cur, need: rs.need || 6, at: performance.now() };
+      st.lastSeenLogs.logs = cur;
+    } else if (cur < st.lastSeenLogs.logs - 0.1) {
+      st.lastSeenLogs.logs = cur;
+    }
+  }
+
+  function pickNearestForest() {
+    if (!S || !heroOn() || !hasContract()) return false;
+    const h = heroA();
+    const g = h && h.group != null && S._g.get(h.group);
+    if (!h || !g || !g.home) return false;
+    const min = workQueryMinute();
+    const cx = g.home.x, cy = g.home.y;
+    let best = null, bestD = Infinity;
+    for (let ci = 0; ci < 50; ci++) {
+      for (let cj = 0; cj < 50; cj++) {
+        const c = cj * 50 + ci;
+        if (!(S.ter && S.ter[c] === 'f') && !(Array.isArray(S.forest) && S.forest[c] >= 2)) continue;
+        const wx = ci * 20 + 10, wy = cj * 20 + 10;
+        const d = Math.hypot(wx - cx, wy - cy);
+        if (d > 220 || d >= bestD) continue;
+        const opt = queryWoodOption(wx, wy, min);
+        if (opt && opt.ok) { best = { x: opt.spot?.x ?? wx, y: opt.spot?.y ?? wy }; bestD = d; }
+      }
+    }
+    if (!best) return false;
+    st.forestEverPicked = true;
+    const mx = (cx + best.x) * 0.5, my = (cy + best.y) * 0.5;
+    if (V3 && V3.on && V3.ready && typeof fly3D === 'function') {
+      fly3D(mx, my, false, Math.max(210, Math.min(340, bestD * 2.1)));
+    } else if (typeof vt !== 'undefined') {
+      vt = { x: mx, y: my, z: 2.4 };
+    }
+    return onForestClick(best.x, best.y, true);
+  }
+
   function draw2D(ctx2, px) {
+    // 2D hero timber stack beside shelter/yard
+    const pilePos = heroLogPilePos(S);
+    if (pilePos && (S.hero?.logs || 0) >= 0.01) {
+      const rs = heroRoofStats();
+      const cnt = Math.max(1, Math.min(6, Math.ceil(((S.hero.logs || 0) / Math.max(1, rs.need || 6)) * 6)));
+      ctx2.save();
+      ctx2.translate(pilePos.x, pilePos.y);
+      ctx2.rotate(pilePos.angle);
+      ctx2.fillStyle = '#8b5a2b';
+      ctx2.strokeStyle = '#3c2510';
+      ctx2.lineWidth = px(0.9);
+      for (let i = 0; i < cnt; i++) {
+        const bx = (i % 3 - 1) * px(3.2), by = -Math.floor(i / 3) * px(2.4);
+        ctx2.fillRect(bx - px(1.4), by - px(1.0), px(2.8), px(2.0));
+        ctx2.strokeRect(bx - px(1.4), by - px(1.0), px(2.8), px(2.0));
+      }
+      ctx2.restore();
+    }
     const pv = currentPreview();
     if (!pv) { updatePins(null); return; }
     ctx2.save();
@@ -1195,16 +1330,23 @@ const DAY_SCENE = (() => {
 
     const wPin = plate.clientWidth || window.innerWidth || 1000;
     const hPin = plate.clientHeight || window.innerHeight || 700;
-    const clampX = x => (wPin <= 760 ? Math.max(108, Math.min(wPin - 108, x)) : Math.max(84, Math.min(wPin - 84, x)));
-    const tryPlace = (cx, cy, labelLen, isHero) => {
-      if (cy < (isHero ? 56 : 74) || cy > hPin - (isHero ? 96 : 112)) return false;
-      const bw = Math.min(260, Math.max(108, labelLen * 6.8 + 32)), bh = 28;
+    const isNarrow = wPin <= 760;
+    const topSafe = isNarrow ? 144 : 124;
+    const botSafe = isNarrow ? 210 : 112;
+    const clampX = (x, bw) => {
+      const half = Math.min((bw || 180) * 0.5 + 10, wPin * 0.5 - 12);
+      return Math.max(half, Math.min(wPin - half, x));
+    };
+    const tryPlace = (rawX, cy, labelLen, isHero) => {
+      if (cy < (isHero ? (isNarrow ? 116 : 64) : topSafe) || cy > hPin - (isHero ? (isNarrow ? 168 : 96) : botSafe)) return null;
+      const bw = Math.min(isNarrow ? Math.min(250, wPin - 24) : 260, Math.max(108, labelLen * 6.8 + 32)), bh = 28;
+      const cx = clampX(rawX, bw);
       const x1 = cx - bw * 0.5, y1 = cy - bh - 4, x2 = cx + bw * 0.5, y2 = cy + 4;
       for (const r of placedPins) {
-        if (x1 < r.x2 + 6 && x2 > r.x1 - 6 && y1 < r.y2 + 6 && y2 > r.y1 - 6) return false;
+        if (x1 < r.x2 + 6 && x2 > r.x1 - 6 && y1 < r.y2 + 6 && y2 > r.y1 - 6) return null;
       }
       placedPins.push({ x1, y1, x2, y2 });
-      return true;
+      return cx;
     };
 
     // 0. Clear hero pin ("Вы · Роха") so the player ALWAYS sees where they stand and what they're doing
@@ -1213,8 +1355,8 @@ const DAY_SCENE = (() => {
       const hsp = hp && projectWorld(hp.x, hp.y, 9.2);
       if (hsp) {
         const heroSub = heroLivingSub(h, g, rs);
-        const hx = clampX(hsp.x);
-        if (tryPlace(hx, hsp.y, h.name.length + heroSub.length + 5, true)) {
+        const hx = tryPlace(hsp.x, hsp.y, h.name.length + heroSub.length + 5, true);
+        if (hx != null) {
           shownIds.add(h.id);
           parts.push(`<button type="button" class="ds-pin is-hero" data-ds-hero-pin style="left:${hx.toFixed(0)}px;top:${hsp.y.toFixed(0)}px" title="Центрировать камеру на вашем герое">
             <i class="ds-pin-dot"></i><b>Вы · ${esc(h.name)}</b><span>${esc(heroSub)}</span>
@@ -1234,8 +1376,8 @@ const DAY_SCENE = (() => {
       const sub = capFirst(neighbourReturnWork(c.a.id)) || (isActive
         ? (tm.until != null ? `До ${fmtMin(tm.until)}` : 'Помогаете')
         : (c.opt && c.opt.ok ? 'Один на поле · подсобить' : 'Один на общем поле'));
-      const sx = clampX(sp.x);
-      if (!tryPlace(sx, sp.y, c.a.name.length + sub.length + 3)) continue;
+      const sx = tryPlace(sp.x, sp.y, c.a.name.length + sub.length + 3, false);
+      if (sx == null) continue;
       shownIds.add(c.a.id);
       neighborShown++;
       parts.push(`<button type="button" class="ds-pin${isActive ? ' is-active' : ''}${isHot ? ' is-hot' : ''}" data-ds-pin="${c.a.id}" style="left:${sx.toFixed(0)}px;top:${sp.y.toFixed(0)}px">
@@ -1251,8 +1393,8 @@ const DAY_SCENE = (() => {
         const p = personPos(item.a.id);
         const sp = p && projectWorld(p.x, p.y, 7.6);
         if (!sp) continue;
-        const sx = clampX(sp.x);
-        if (!tryPlace(sx, sp.y, item.a.name.length + item.sub.length + 3)) continue;
+        const sx = tryPlace(sp.x, sp.y, item.a.name.length + item.sub.length + 3, false);
+        if (sx == null) continue;
         shownIds.add(item.a.id);
         neighborShown++;
         const markHtml = item.badge
@@ -1264,7 +1406,8 @@ const DAY_SCENE = (() => {
       }
     }
 
-    // 3. Translucent woodpile caption during hover/inspect preview or active woodcut
+    // 3. Translucent woodpile caption, active woodcut badge, or growing hero log stack badge (СХ.2-3D)
+    trackHeroLogDelivery();
     if (pv && pv.kind === 'helpField' && (!pv.opt || pv.opt.ok) && pv.woodPos) {
       const sp = projectWorld(pv.woodPos.x, pv.woodPos.y, 4.5);
       if (sp) {
@@ -1278,6 +1421,28 @@ const DAY_SCENE = (() => {
       if (sp) {
         const tagTxt = pv.opt && Number.isFinite(pv.opt.until) ? `Выбранный лес · до ${fmtMin(pv.opt.until)}` : 'Выбранный лес';
         parts.push(`<div class="ds-wood-tag is-forest" style="left:${clampX(sp.x).toFixed(0)}px;top:${sp.y.toFixed(0)}px">${esc(tagTxt)}</div>`);
+      }
+    }
+    // Floating timber stack label / fresh delivery pulse beside hero's shelter
+    const pilePos = heroLogPilePos(S);
+    if (pilePos && (S.hero?.logs || 0) >= 0.01 && !st.focusScene) {
+      const psp = projectWorld(pilePos.x, pilePos.y, 4.4);
+      if (psp && psp.y >= topSafe && psp.y <= hPin - botSafe) {
+        const fresh = st.logPulse && (performance.now() - st.logPulse.at < 4500);
+        const needN = rs.need || 6;
+        const totStr = fmtNum(S.hero.logs, S.hero.logs < 0.1 ? 2 : 1);
+        const delStr = fresh ? fmtNum(st.logPulse.delta, st.logPulse.delta < 0.1 ? 2 : 1) : '';
+        const lbl = fresh
+          ? `+${delStr} воза · Изба ${totStr}/${needN}`
+          : `Брёвна на избу · ${totStr}/${needN}`;
+        const px = clampX(psp.x, lbl.length * 6.5 + 24);
+        let py = psp.y;
+        const hit = y => placedPins.some(r => px + 76 > r.x1 && px - 76 < r.x2 && y - 24 < r.y2 + 4 && y > r.y1 - 4);
+        if (hit(py)) {
+          if (!hit(py + 28) && py + 28 <= hPin - botSafe) py += 28;
+          else if (!hit(py - 28) && py - 28 >= topSafe) py -= 28;
+        }
+        parts.push(`<div class="ds-wood-tag is-pile${fresh ? ' is-pulse' : ''}" style="left:${px.toFixed(0)}px;top:${py.toFixed(0)}px">${esc(lbl)}</div>`);
       }
     }
 
@@ -2079,6 +2244,7 @@ const DAY_SCENE = (() => {
     }
     st.inspectId = null;
     st.hoverId = null;
+    st.forestEverPicked = true;
     st.forestPick = { x, y };
     updateInspectPop(true);
     updateLead(true);
@@ -2416,6 +2582,10 @@ const DAY_SCENE = (() => {
   return {
     ownsMapWalk,
     pinnedPersonIds,
+    appendHeroLogStack3D,
+    heroLogPilePos,
+    pickNearestForest,
+    forestHintAvailable: () => !st.forestEverPicked && !st.focusScene && !activeTiming(),
     clockScale,
     clampTarget,
     resetSkip,

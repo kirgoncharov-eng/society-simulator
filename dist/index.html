@@ -1434,6 +1434,8 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 .ca-order .ca-ico{background:#b68332;color:#fff8ea;font-size:11px}
 .ca-ember{border-color:rgba(166,55,46,.55)}
 .ca-ember .ca-dot{width:10px;height:10px;border-radius:50%;background:#b33b30;box-shadow:0 0 0 3px rgba(179,59,48,.2);margin-left:4px}
+.ca-forest{background:linear-gradient(180deg,#eef4e4,#dce8cc);border-color:#4d7a3c;color:#23411a}
+.ca-forest .ca-ico{background:#4d7a3c;color:#f7fbf0;font-size:10px}
 .ca-toast{
   pointer-events:none;padding:4px 12px;border-radius:999px;
   background:rgba(244,248,238,.95);border:1px solid rgba(60,113,70,.5);
@@ -1529,6 +1531,14 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 .chc-r svg{width:13px;height:13px;stroke:#8c6122;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 .chc-r.warn{color:#9e2f26}
 .chc-r.warn svg{stroke:#9e2f26}
+.chc-roof{
+  display:flex;flex-direction:column;gap:3px;width:100%;padding:4px 7px;margin-top:1px;border-radius:7px;
+  background:rgba(182,131,50,.11);border:1px solid rgba(154,114,54,.36);cursor:pointer;text-align:left;
+}
+.chc-roof:hover{background:rgba(182,131,50,.18);border-color:#966820}
+.chc-roof-lbl{font:600 11px/1.2 Inter,system-ui,sans-serif;color:#4f3a1c;font-variant-numeric:tabular-nums}
+.chc-roof-bar{display:block;width:100%;height:5px;border-radius:999px;background:rgba(138,104,56,.2);overflow:hidden}
+.chc-roof-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#d8aa54,#7b9e44);transition:width .3s ease}
 .chc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;padding-top:4px;border-top:1px solid rgba(154,114,54,.26)}
 .chc-now{
   flex:1;min-width:0;text-align:left;padding:0;border:0;background:transparent;cursor:pointer;
@@ -1640,6 +1650,10 @@ body.clean-hud .camp-note,body.exp .camp-note,body.atl .camp-note{display:none}
   .chc-name{font-size:15.5px}
   .chc-intents{margin-left:58px}
   .camp-time-dock{right:8px;bottom:112px}
+  .camp-hud.has-roof .camp-time-dock{bottom:150px}
+  .chc-roof{padding:3px 6px}
+  .ds-pin{max-width:calc(100vw - 24px)}
+  .ds-pin span{overflow:hidden;text-overflow:ellipsis}
   .ctd-panel{padding:6px 18px 6px 9px}
   .ctd-season{display:none}
   .ctd-disc{width:58px;height:58px}
@@ -2101,6 +2115,14 @@ body.camp-setup .focus.cm-wide .cm-modal{position:relative;display:flex;flex-dir
 .ds-wood-tag.is-forest{
   background:rgba(63,106,52,.92);border-color:rgba(222,240,210,.55);
   box-shadow:0 4px 12px rgba(14,28,12,.36);
+}
+.ds-wood-tag.is-pile{
+  background:rgba(96,64,32,.90);border-color:rgba(244,224,186,.62);color:#fdf6e7;
+  box-shadow:0 4px 12px rgba(32,20,8,.34);
+}
+.ds-wood-tag.is-pile.is-pulse{
+  background:linear-gradient(180deg,#5d883f,#426829);border-color:#eef6dc;
+  animation:campPulse 1.4s ease-in-out infinite;
 }
 
 .ds-pop{
@@ -39393,6 +39415,9 @@ function render3D(now) {
   if (effectiveMode !== 'centuries' && typeof appendRiverFishing3D === 'function') {
     [bodyCount, cw] = appendRiverFishing3D(W0, now, bodyCount, cw);
   }
+  if (effectiveMode !== 'centuries' && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.appendHeroLogStack3D) {
+    cw = DAY_SCENE.appendHeroLogStack3D(W0, cw);
+  }
   for (const [m, k] of [[V3.bucket, bk], [V3.cargoW, cw], [V3.cargoS, cs], [V3.cargoF, cf], [V3.wGear, wg], [V3.cloaks, cl], [V3.hats, ht], [V3.deer, dr], [V3.deerH, dr], [V3.axe, ax], [V3.hoe, ho], [V3.chips, chp], [V3.arms, ar], [V3.legs, lg]]) {
     if (!m) continue;
     const cnt = Math.min(k, m.instanceMatrix.count); m.count = cnt; m.visible = cnt > 0;
@@ -41551,7 +41576,11 @@ const DAY_SCENE = (() => {
     pendingCam: null,
     shownPinIds: new Set(),
     villagePinCache: null,
-    villagePinAt: 0
+    villagePinAt: 0,
+    forestEverPicked: false,
+    lastSeenLogs: null,
+    logPulse: null,
+    pileCache: null
   };
 
   /* ----- 1. Contract helpers (tolerant to engine PR #200 field shapes) ----- */
@@ -42471,7 +42500,138 @@ const DAY_SCENE = (() => {
     updatePins(pv);
   }
 
+  /* ----- 6b. СХ.2-3D: Growing 3D/2D timber stack beside the hero's shelter/yard (+0 draw calls) ----- */
+  function heroLogPilePos(W0) {
+    const w = W0 || S;
+    if (!w || !w.hero || w.hero.dead) return null;
+    const h = w._a && w._a.get(w.hero.id);
+    if (!h || h.house) return null;
+    const logs = w.hero.logs || 0;
+    const isRoof = h.htask === 'roof' || w.hero.task === 'roof' || w.hero.task?.k === 'roof';
+    if (logs < 0.01 && !isRoof) return null;
+    const g = h.group != null && w._g && w._g.get(h.group);
+    if (!g || !g.home) return null;
+
+    const ck = `${w.seed}:${h.id}:${g.id}:${h.shelter ?? h.shel ?? ''}`;
+    if (st.pileCache && st.pileCache.key === ck) return st.pileCache.pos;
+
+    let ax = g.home.x, ay = g.home.y, ang = 0.4;
+    const shId = h.shelter ?? h.shel;
+    const sh = (g.shelters || []).find(s => s && (s.id === shId || s.head === h.id || (s.people || []).includes(h.id)));
+    if (sh && Number.isFinite(sh.x) && Number.isFinite(sh.y)) {
+      ang = Number.isFinite(sh.angle) ? sh.angle : 0;
+      ax = sh.x + Math.cos(ang + Math.PI * 0.5) * 7.4;
+      ay = sh.y + Math.sin(ang + Math.PI * 0.5) * 7.4;
+    } else {
+      ax = g.home.x + 8.5;
+      ay = g.home.y + 6.5;
+    }
+    // Keep pile on dry land
+    if (typeof gh === 'function' && typeof WATER_Y !== 'undefined' && gh(ax, ay) < WATER_Y + 0.5) {
+      ax = g.home.x - 7.5;
+      ay = g.home.y - 5.5;
+    }
+    const pos = { x: ax, y: ay, angle: ang };
+    st.pileCache = { key: ck, pos };
+    return pos;
+  }
+
+  function appendHeroLogStack3D(W0, cw) {
+    if (!V3 || !V3.cargoW || !W0 || !W0.hero || W0.hero.dead) return cw;
+    const logs = W0.hero.logs || 0;
+    if (logs < 0.01) return cw;
+    const pos = heroLogPilePos(W0);
+    if (!pos) return cw;
+    const rs = heroRoofStats();
+    const frac = Math.max(0.08, Math.min(1, logs / Math.max(1, rs.need || 6)));
+    // Pyramid of 1..9 timber bundles (4 base + 3 mid + 2 top) reusing V3.cargoW (+0 draw calls!)
+    const nBundles = Math.max(1, Math.min(9, Math.ceil(frac * 9)));
+    const slots = [
+      [-1.55, 0.0, 0.0], [0.0, 0.0, 0.0], [1.55, 0.0, 0.0], [-0.8, 0.0, 1.45],
+      [-0.78, 0.95, 0.15], [0.78, 0.95, 0.15], [0.0, 0.95, 1.2],
+      [-0.38, 1.85, 0.35], [0.42, 1.85, 0.35]
+    ];
+    const ca = Math.cos(pos.angle), sa = Math.sin(pos.angle);
+    const baseY = typeof gh === 'function' ? gh(pos.x, pos.y) : 0;
+    const sc = V3.propsGLB ? 1.55 : 1.05;
+    const maxCap = V3.cargoW.instanceMatrix ? V3.cargoW.instanceMatrix.count : 600;
+    for (let i = 0; i < nBundles && cw < maxCap; i++) {
+      const [lx, ly, lz] = slots[i];
+      const wx = pos.x + lx * ca - lz * sa;
+      const wz = pos.y + lx * sa + lz * ca;
+      const wy = Math.max(baseY, typeof gh === 'function' ? gh(wx, wz) : baseY) + 0.55 + ly;
+      setInst3(V3.cargoW, cw++, wx, wy, wz, sc, sc, sc, pos.angle + (i % 2 ? 0.04 : -0.04), 0, 0);
+    }
+    return cw;
+  }
+
+  function trackHeroLogDelivery() {
+    if (!S || !heroOn()) { st.lastSeenLogs = null; return; }
+    const h = heroA();
+    const cur = S.hero.logs || 0;
+    if (!st.lastSeenLogs || st.lastSeenLogs.seed !== S.seed || st.lastSeenLogs.id !== h.id) {
+      st.lastSeenLogs = { seed: S.seed, id: h.id, logs: cur };
+      return;
+    }
+    const diff = cur - st.lastSeenLogs.logs;
+    if (diff >= 0.01) {
+      const rs = heroRoofStats();
+      st.logPulse = { delta: diff, total: cur, need: rs.need || 6, at: performance.now() };
+      st.lastSeenLogs.logs = cur;
+    } else if (cur < st.lastSeenLogs.logs - 0.1) {
+      st.lastSeenLogs.logs = cur;
+    }
+  }
+
+  function pickNearestForest() {
+    if (!S || !heroOn() || !hasContract()) return false;
+    const h = heroA();
+    const g = h && h.group != null && S._g.get(h.group);
+    if (!h || !g || !g.home) return false;
+    const min = workQueryMinute();
+    const cx = g.home.x, cy = g.home.y;
+    let best = null, bestD = Infinity;
+    for (let ci = 0; ci < 50; ci++) {
+      for (let cj = 0; cj < 50; cj++) {
+        const c = cj * 50 + ci;
+        if (!(S.ter && S.ter[c] === 'f') && !(Array.isArray(S.forest) && S.forest[c] >= 2)) continue;
+        const wx = ci * 20 + 10, wy = cj * 20 + 10;
+        const d = Math.hypot(wx - cx, wy - cy);
+        if (d > 220 || d >= bestD) continue;
+        const opt = queryWoodOption(wx, wy, min);
+        if (opt && opt.ok) { best = { x: opt.spot?.x ?? wx, y: opt.spot?.y ?? wy }; bestD = d; }
+      }
+    }
+    if (!best) return false;
+    st.forestEverPicked = true;
+    const mx = (cx + best.x) * 0.5, my = (cy + best.y) * 0.5;
+    if (V3 && V3.on && V3.ready && typeof fly3D === 'function') {
+      fly3D(mx, my, false, Math.max(210, Math.min(340, bestD * 2.1)));
+    } else if (typeof vt !== 'undefined') {
+      vt = { x: mx, y: my, z: 2.4 };
+    }
+    return onForestClick(best.x, best.y, true);
+  }
+
   function draw2D(ctx2, px) {
+    // 2D hero timber stack beside shelter/yard
+    const pilePos = heroLogPilePos(S);
+    if (pilePos && (S.hero?.logs || 0) >= 0.01) {
+      const rs = heroRoofStats();
+      const cnt = Math.max(1, Math.min(6, Math.ceil(((S.hero.logs || 0) / Math.max(1, rs.need || 6)) * 6)));
+      ctx2.save();
+      ctx2.translate(pilePos.x, pilePos.y);
+      ctx2.rotate(pilePos.angle);
+      ctx2.fillStyle = '#8b5a2b';
+      ctx2.strokeStyle = '#3c2510';
+      ctx2.lineWidth = px(0.9);
+      for (let i = 0; i < cnt; i++) {
+        const bx = (i % 3 - 1) * px(3.2), by = -Math.floor(i / 3) * px(2.4);
+        ctx2.fillRect(bx - px(1.4), by - px(1.0), px(2.8), px(2.0));
+        ctx2.strokeRect(bx - px(1.4), by - px(1.0), px(2.8), px(2.0));
+      }
+      ctx2.restore();
+    }
     const pv = currentPreview();
     if (!pv) { updatePins(null); return; }
     ctx2.save();
@@ -42700,16 +42860,23 @@ const DAY_SCENE = (() => {
 
     const wPin = plate.clientWidth || window.innerWidth || 1000;
     const hPin = plate.clientHeight || window.innerHeight || 700;
-    const clampX = x => (wPin <= 760 ? Math.max(108, Math.min(wPin - 108, x)) : Math.max(84, Math.min(wPin - 84, x)));
-    const tryPlace = (cx, cy, labelLen, isHero) => {
-      if (cy < (isHero ? 56 : 74) || cy > hPin - (isHero ? 96 : 112)) return false;
-      const bw = Math.min(260, Math.max(108, labelLen * 6.8 + 32)), bh = 28;
+    const isNarrow = wPin <= 760;
+    const topSafe = isNarrow ? 144 : 124;
+    const botSafe = isNarrow ? 210 : 112;
+    const clampX = (x, bw) => {
+      const half = Math.min((bw || 180) * 0.5 + 10, wPin * 0.5 - 12);
+      return Math.max(half, Math.min(wPin - half, x));
+    };
+    const tryPlace = (rawX, cy, labelLen, isHero) => {
+      if (cy < (isHero ? (isNarrow ? 116 : 64) : topSafe) || cy > hPin - (isHero ? (isNarrow ? 168 : 96) : botSafe)) return null;
+      const bw = Math.min(isNarrow ? Math.min(250, wPin - 24) : 260, Math.max(108, labelLen * 6.8 + 32)), bh = 28;
+      const cx = clampX(rawX, bw);
       const x1 = cx - bw * 0.5, y1 = cy - bh - 4, x2 = cx + bw * 0.5, y2 = cy + 4;
       for (const r of placedPins) {
-        if (x1 < r.x2 + 6 && x2 > r.x1 - 6 && y1 < r.y2 + 6 && y2 > r.y1 - 6) return false;
+        if (x1 < r.x2 + 6 && x2 > r.x1 - 6 && y1 < r.y2 + 6 && y2 > r.y1 - 6) return null;
       }
       placedPins.push({ x1, y1, x2, y2 });
-      return true;
+      return cx;
     };
 
     // 0. Clear hero pin ("Вы · Роха") so the player ALWAYS sees where they stand and what they're doing
@@ -42718,8 +42885,8 @@ const DAY_SCENE = (() => {
       const hsp = hp && projectWorld(hp.x, hp.y, 9.2);
       if (hsp) {
         const heroSub = heroLivingSub(h, g, rs);
-        const hx = clampX(hsp.x);
-        if (tryPlace(hx, hsp.y, h.name.length + heroSub.length + 5, true)) {
+        const hx = tryPlace(hsp.x, hsp.y, h.name.length + heroSub.length + 5, true);
+        if (hx != null) {
           shownIds.add(h.id);
           parts.push(`<button type="button" class="ds-pin is-hero" data-ds-hero-pin style="left:${hx.toFixed(0)}px;top:${hsp.y.toFixed(0)}px" title="Центрировать камеру на вашем герое">
             <i class="ds-pin-dot"></i><b>Вы · ${esc(h.name)}</b><span>${esc(heroSub)}</span>
@@ -42739,8 +42906,8 @@ const DAY_SCENE = (() => {
       const sub = capFirst(neighbourReturnWork(c.a.id)) || (isActive
         ? (tm.until != null ? `До ${fmtMin(tm.until)}` : 'Помогаете')
         : (c.opt && c.opt.ok ? 'Один на поле · подсобить' : 'Один на общем поле'));
-      const sx = clampX(sp.x);
-      if (!tryPlace(sx, sp.y, c.a.name.length + sub.length + 3)) continue;
+      const sx = tryPlace(sp.x, sp.y, c.a.name.length + sub.length + 3, false);
+      if (sx == null) continue;
       shownIds.add(c.a.id);
       neighborShown++;
       parts.push(`<button type="button" class="ds-pin${isActive ? ' is-active' : ''}${isHot ? ' is-hot' : ''}" data-ds-pin="${c.a.id}" style="left:${sx.toFixed(0)}px;top:${sp.y.toFixed(0)}px">
@@ -42756,8 +42923,8 @@ const DAY_SCENE = (() => {
         const p = personPos(item.a.id);
         const sp = p && projectWorld(p.x, p.y, 7.6);
         if (!sp) continue;
-        const sx = clampX(sp.x);
-        if (!tryPlace(sx, sp.y, item.a.name.length + item.sub.length + 3)) continue;
+        const sx = tryPlace(sp.x, sp.y, item.a.name.length + item.sub.length + 3, false);
+        if (sx == null) continue;
         shownIds.add(item.a.id);
         neighborShown++;
         const markHtml = item.badge
@@ -42769,7 +42936,8 @@ const DAY_SCENE = (() => {
       }
     }
 
-    // 3. Translucent woodpile caption during hover/inspect preview or active woodcut
+    // 3. Translucent woodpile caption, active woodcut badge, or growing hero log stack badge (СХ.2-3D)
+    trackHeroLogDelivery();
     if (pv && pv.kind === 'helpField' && (!pv.opt || pv.opt.ok) && pv.woodPos) {
       const sp = projectWorld(pv.woodPos.x, pv.woodPos.y, 4.5);
       if (sp) {
@@ -42783,6 +42951,28 @@ const DAY_SCENE = (() => {
       if (sp) {
         const tagTxt = pv.opt && Number.isFinite(pv.opt.until) ? `Выбранный лес · до ${fmtMin(pv.opt.until)}` : 'Выбранный лес';
         parts.push(`<div class="ds-wood-tag is-forest" style="left:${clampX(sp.x).toFixed(0)}px;top:${sp.y.toFixed(0)}px">${esc(tagTxt)}</div>`);
+      }
+    }
+    // Floating timber stack label / fresh delivery pulse beside hero's shelter
+    const pilePos = heroLogPilePos(S);
+    if (pilePos && (S.hero?.logs || 0) >= 0.01 && !st.focusScene) {
+      const psp = projectWorld(pilePos.x, pilePos.y, 4.4);
+      if (psp && psp.y >= topSafe && psp.y <= hPin - botSafe) {
+        const fresh = st.logPulse && (performance.now() - st.logPulse.at < 4500);
+        const needN = rs.need || 6;
+        const totStr = fmtNum(S.hero.logs, S.hero.logs < 0.1 ? 2 : 1);
+        const delStr = fresh ? fmtNum(st.logPulse.delta, st.logPulse.delta < 0.1 ? 2 : 1) : '';
+        const lbl = fresh
+          ? `+${delStr} воза · Изба ${totStr}/${needN}`
+          : `Брёвна на избу · ${totStr}/${needN}`;
+        const px = clampX(psp.x, lbl.length * 6.5 + 24);
+        let py = psp.y;
+        const hit = y => placedPins.some(r => px + 76 > r.x1 && px - 76 < r.x2 && y - 24 < r.y2 + 4 && y > r.y1 - 4);
+        if (hit(py)) {
+          if (!hit(py + 28) && py + 28 <= hPin - botSafe) py += 28;
+          else if (!hit(py - 28) && py - 28 >= topSafe) py -= 28;
+        }
+        parts.push(`<div class="ds-wood-tag is-pile${fresh ? ' is-pulse' : ''}" style="left:${px.toFixed(0)}px;top:${py.toFixed(0)}px">${esc(lbl)}</div>`);
       }
     }
 
@@ -43584,6 +43774,7 @@ const DAY_SCENE = (() => {
     }
     st.inspectId = null;
     st.hoverId = null;
+    st.forestEverPicked = true;
     st.forestPick = { x, y };
     updateInspectPop(true);
     updateLead(true);
@@ -43921,6 +44112,10 @@ const DAY_SCENE = (() => {
   return {
     ownsMapWalk,
     pinnedPersonIds,
+    appendHeroLogStack3D,
+    heroLogPilePos,
+    pickNearestForest,
+    forestHintAvailable: () => !st.forestEverPicked && !st.focusScene && !activeTiming(),
     clockScale,
     clampTarget,
     resetSkip,
@@ -45689,6 +45884,12 @@ const CAMP_HUD = (() => {
     const sndOn = !!$('villageSound')?.checked;
     const drawerClosed = document.body.classList.contains('drawer-closed');
     const activeTab = document.querySelector('.ptabs [data-p].on')?.dataset.p || 'hero';
+    const isRoofTask = a.htask === 'roof' || S.hero.task === 'roof' || S.hero.task?.k === 'roof';
+    const heroLogs = Number.isFinite(S.hero.logs) ? S.hero.logs : 0;
+    const ownSite = g && g.site && g.site.kind === 'house' && g.site.owner === a.id ? g.site : null;
+    const showForestHint = !a.house && g && g.home && isRoofTask
+      && typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.forestHintAvailable === 'function'
+      && DAY_SCENE.forestHintAvailable();
 
     // Update 4-season SVG ring on every tick smoothly
     const cRing = $('campYearRing');
@@ -45698,7 +45899,8 @@ const CAMP_HUD = (() => {
     }
 
     const key = [
-      a.id, Math.round((a.wealth || 0) * 10), Math.floor(a.age), a.role, a.job, a.house, a.lodger, a.shel,
+      a.id, Math.round((a.wealth || 0) * 10), Math.round(heroLogs * 100), Math.floor(a.age), a.role, a.job, a.house, a.lodger, a.shel,
+      isRoofTask, showForestHint, ownSite ? Math.round((ownSite.prog || 0) * 10) : 0,
       g ? `${g.id}:${g.name}:${g.members.length}:${!!g.home}` : '0',
       asks.map(x => x.id).join(','), trouble, embersCnt, openOrds, drafts,
       work.text, work.tip, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
@@ -45746,6 +45948,11 @@ const CAMP_HUD = (() => {
       if (embersCnt > 0) {
         pills.push(`<button type="button" class="ca-pill ca-ember" data-camp="embers" title="Что назревает в деревне и округе">
           <i class="ca-dot"></i><span>Угли · ${embersCnt}</span>
+        </button>`);
+      }
+      if (showForestHint) {
+        pills.push(`<button type="button" class="ca-pill ca-forest" data-camp="pickforest" title="Показать ближайший разрешённый лес, чтобы указать лесосеку на карте">
+          <i class="ca-ico"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" style="fill:currentColor"><path d="M8 1.5L3.5 8h2.2L2.8 12.5h4.2V15h2v-2.5h4.2L10.3 8h2.2z"/></svg></i><span>Выбрать лес на карте</span>
         </button>`);
       }
       if (toast) {
@@ -45799,6 +46006,36 @@ const CAMP_HUD = (() => {
       const openChron = !drawerClosed && activeTab === 'chron';
       const openFates = !drawerClosed && activeTab === 'fates';
 
+      let roofProgHtml = '';
+      if (!a.house && g && g.home && (isRoofTask || heroLogs >= 0.01 || ownSite)) {
+        if (ownSite) {
+          const pct = Math.max(4, Math.min(100, Math.round(((ownSite.prog || 0) / Math.max(1, ownSite.need || 1)) * 100)));
+          roofProgHtml = `<button type="button" class="chc-roof" data-camp="logpile" title="Показать стройку вашей избы на карте">
+            <span class="chc-roof-lbl">Сруб вашей избы · ${pct}\u00A0%</span>
+            <span class="chc-roof-bar"><i style="width:${pct}%"></i></span>
+          </button>`;
+        } else {
+          let needN = 6;
+          try {
+            const hs = typeof SIM !== 'undefined' && typeof SIM.heroSeason === 'function' ? SIM.heroSeason(S) : null;
+            if (hs && Number.isFinite(hs.need)) needN = hs.need;
+            else if (hs && hs.task && Number.isFinite(hs.task.need)) needN = hs.task.need;
+          } catch (e) {}
+          const pct = Math.max(0, Math.min(100, Math.round((heroLogs / Math.max(1, needN)) * 100)));
+          const logsStr = heroLogs > 0 && heroLogs < 0.1
+            ? heroLogs.toFixed(2).replace('.', ',')
+            : heroLogs.toFixed(1).replace('.', ',');
+          const lbl = heroLogs >= needN
+            ? `Леса хватает (${logsStr} из ${needN} возов) · ждём места под сруб`
+            : `Своя изба: ${logsStr} из ${needN} возов брёвен`;
+          roofProgHtml = `<button type="button" class="chc-roof" data-camp="logpile" title="Показать ваши сложенные брёвна у двора">
+            <span class="chc-roof-lbl">${esc(lbl)}</span>
+            <span class="chc-roof-bar"><i style="width:${Math.max(heroLogs > 0 ? 5 : 0, pct)}%"></i></span>
+          </button>`;
+        }
+      }
+
+      hud.classList.toggle('has-roof', !!roofProgHtml);
       heroCard.innerHTML = `
         ${drafts > 0 ? `<button type="button" class="chc-intents" data-camp="tab:hero" title="Ваши намерения исполнятся на рассвете">Намерения на завтра · <b>${drafts}</b></button>` : ''}
         <div class="chc-body">
@@ -45819,6 +46056,7 @@ const CAMP_HUD = (() => {
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9.5" r="2.2"/><path d="M16 14.2c2.5.4 4.5 2.5 4.5 5.3"/></svg>${esc(famTxt)}
               </span>
             </div>
+            ${roofProgHtml}
             <div class="chc-foot">
               ${S.hero.task && S.hero.decide
                 ? `<button type="button" class="chc-now" data-change-work title="${esc(work.tip)}"><em>${pendingWork() ? 'Решение на завтра' : 'Сменить дело'}</em> · ${esc(work.text)}</button>`
@@ -46092,6 +46330,29 @@ const CAMP_HUD = (() => {
         }
         if (act === 'embers') {
           $('indEmbersBtn')?.click();
+          return;
+        }
+        if (act === 'pickforest') {
+          if (typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.pickNearestForest === 'function') {
+            DAY_SCENE.pickNearestForest();
+            updateCampaignHud(true);
+          }
+          return;
+        }
+        if (act === 'logpile') {
+          const a = heroA(), g = a && a.group != null && S._g.get(a.group);
+          const ownSite = g && g.site && g.site.kind === 'house' && g.site.owner === a.id ? g.site : null;
+          const pos = ownSite
+            ? { x: ownSite.x, y: ownSite.y }
+            : (typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.heroLogPilePos === 'function' ? DAY_SCENE.heroLogPilePos(S) : null);
+          if (pos) {
+            if (typeof stopPersonFollow === 'function') stopPersonFollow();
+            if (typeof V3 !== 'undefined' && V3.on && typeof fly3D === 'function') {
+              fly3D(pos.x, pos.y, false, 95);
+            } else if (typeof vt !== 'undefined') {
+              vt = { x: pos.x, y: pos.y, z: 3.2 };
+            }
+          }
           return;
         }
         if (act.startsWith('tab:')) {
