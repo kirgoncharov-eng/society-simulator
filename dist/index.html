@@ -35661,7 +35661,9 @@ window.__labChoice = CHOICE;
 window.__labTempo = {
   state: () => ({ tick: S.tick, mode: effectiveMode, playing, ff: !!CHOICE.ff }),
   dayMs: ms => { MODE_DAY_MS.days = ms; },
-  play: () => { if (CHOICE.open == null && $('focus').hidden) { playing = true; syncPlay(); } }
+  play: () => { if (CHOICE.open == null && $('focus').hidden) { playing = true; syncPlay(); } },
+  // the live day stays reachable: a click on the forest near the hero opens «Лесосека»
+  forest: () => { const a = heroA(); return a && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.pickForest(Math.min(990, a.x + 25), Math.min(990, a.y + 25)); }
 };
 // КМ8 (замечание GPT-6.3 Astra): a conversation is not covered by panels. While a card is open in the campaign, the side
 // panel and the goal bar step aside: what is left is the people, the place, the price and the pause.

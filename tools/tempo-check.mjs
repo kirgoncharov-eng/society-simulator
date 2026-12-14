@@ -66,6 +66,21 @@ try {
     await p.waitForTimeout(250);
   }
 
+  // «Прожить день» (живой день С1.2-UI) остаётся: полоска дня, лесосека с карты, «К сезонам» — снова ровный темп
+  await p.evaluate(() => { document.getElementById('campNote')?.setAttribute('hidden', ''); });
+  // the HUD is redrawn every tick, so the buttons are pressed in the page itself
+  await p.evaluate(() => document.querySelector('#campTimeDock [data-camp="speed:scene"]').click());
+  await p.waitForTimeout(2500);
+  const day = await p.evaluate(() => ({ mode: window.__labTempo.state().mode, bar: !document.getElementById('daySceneBar').hidden }));
+  assert.deepEqual(day, { mode: 'scene', bar: true }, '«Прожить день» открывает живой день с полоской дня');
+  assert.ok(await p.evaluate(() => window.__labTempo.forest()), 'щелчок по лесу принят');
+  await p.waitForTimeout(1500);
+  assert.ok(await p.getByText('Рубить здесь').first().isVisible(), 'лесосека с карты: есть «Рубить здесь»');
+  await p.evaluate(() => document.querySelector('[data-ds-exit-day]').click());
+  await p.waitForTimeout(1500);
+  assert.equal((await p.evaluate(() => window.__labTempo.state())).mode, 'days', '«К сезонам» возвращает ровный темп');
+  console.log('  живой день: полоска дня, «Рубить здесь» на лесосеке, «К сезонам» → Дни');
+
   const asks = stops.filter(s => s[0] === 'вопрос'), other = stops.filter(s => s[0] !== 'вопрос');
   console.log(`tempo-check: ${years} г. игры за ${Math.round((Date.now() - t0) / 1000)} с; темп: ${[...modes].map(([m, n]) => `${m} ×${n}`).join(', ')}`);
   console.log(`  остановок: на вопросах ${asks.length}, иных ${other.length}; писем в углу: ${notes.size}`);
