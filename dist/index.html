@@ -1650,7 +1650,9 @@ body.clean-hud .camp-note,body.exp .camp-note,body.atl .camp-note{display:none}
   .chc-name{font-size:15.5px}
   .chc-intents{margin-left:58px}
   .camp-time-dock{right:8px;bottom:112px}
+  .camp-hud.has-intents .camp-time-dock{bottom:136px}
   .camp-hud.has-roof .camp-time-dock{bottom:150px}
+  .camp-hud.has-roof.has-intents .camp-time-dock{bottom:174px}
   .chc-roof{padding:3px 6px}
   .ds-pin{max-width:calc(100vw - 24px)}
   .ds-pin span{overflow:hidden;text-overflow:ellipsis}
@@ -2123,6 +2125,21 @@ body.camp-setup .focus.cm-wide .cm-modal{position:relative;display:flex;flex-dir
 .ds-wood-tag.is-pile.is-pulse{
   background:linear-gradient(180deg,#5d883f,#426829);border-color:#eef6dc;
   animation:campPulse 1.4s ease-in-out infinite;
+}
+.ds-yard-tag{
+  position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 6px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(252,246,232,.97),rgba(241,226,188,.96));
+  border:1.5px solid #b5822e;color:#2e200e;
+  box-shadow:0 4px 14px rgba(34,22,8,.30),inset 0 1px 0 rgba(255,252,244,.9);
+  font:700 11.5px/1.15 "Source Serif 4",Georgia,serif;white-space:nowrap;
+  transition:transform .12s ease,border-color .12s ease;
+}
+.ds-yard-tag:hover{transform:translate(-50%,-106%) scale(1.04);border-color:#8b5c14}
+.ds-yard-key{
+  display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;
+  background:linear-gradient(180deg,#dfb359,#b37f26);color:#fff9ec;flex-shrink:0;
+  box-shadow:inset 0 1px 0 rgba(255,250,234,.5);
 }
 
 .ds-pop{
@@ -36764,17 +36781,27 @@ function makeWaterShaderMat(T) {
           return;
         }
 
-        // Smooth domain-warped organic water ripples (fades gently with distance -> zero overview plaid!)
-        float distFade = 1.0 - smoothstep(320.0, 1250.0, vDist);
+        // Smooth domain-warped organic watercolor wavelets (short broken brush flecks, zero zebra stripes!)
+        float distFade = 1.0 - smoothstep(280.0, 1180.0, vDist);
         vec2 p = vWorld.xz * 0.068;
+        vec2 wDir = normalize(uWind + vec2(0.001));
+        vec2 wPerp = vec2(-wDir.y, wDir.x);
+        // Fine broken watercolor brush-glint coordinates (3.5x finer & organically masked into short gentle strokes!)
+        vec2 pFlow = vec2(dot(p, wDir) * 1.45 - uTime * 0.42, dot(p, wPerp) * 3.85);
         vec2 drift = uWind * uTime * 0.45;
-        float warp = sin(p.x * 0.43 + p.y * 0.61 + uTime * 0.35) * 1.1 + cos(p.x * 0.59 - p.y * 0.37 - uTime * 0.28) * 0.9;
+        float warp = sin(p.x * 0.43 + p.y * 0.61 + uTime * 0.35) * 1.15 + cos(p.x * 0.59 - p.y * 0.37 - uTime * 0.28) * 0.95;
         float w1 = sin(p.x * 1.13 + p.y * 0.41 + warp - drift.x * 1.3 + uTime * 0.72);
         float w2 = cos(p.x * 0.53 - p.y * 1.29 - warp * 0.8 + drift.y * 1.1 + uTime * 0.94);
-        float w3 = sin(p.x * 2.17 - p.y * 1.73 + warp * 0.5 + uTime * 1.35) * 0.42;
-        float w4 = cos(p.x * 3.41 + p.y * 2.83 - uTime * 1.75) * 0.22;
+        float w3 = sin(p.x * 2.17 - p.y * 1.73 + warp * 0.5 + uTime * 1.35) * 0.45;
+        float w4 = cos(p.x * 3.41 + p.y * 2.83 - uTime * 1.75) * 0.24;
+        // Organic patch envelope breaks ripples into delicate short painterly wavelets instead of long stripes
+        float patchMask = smoothstep(0.08, 0.72, sin(p.x * 0.78 - p.y * 0.92 + uTime * 0.18) * 0.55 + cos(p.x * 1.12 + p.y * 0.64 - uTime * 0.14) * 0.45);
+        float stroke1 = sin(pFlow.y * 1.35 + sin(pFlow.x * 1.15 + warp * 0.7) * 1.65 + uTime * 0.75);
+        float stroke2 = sin(pFlow.y * 2.45 - cos(pFlow.x * 1.85 - warp * 0.6) * 1.25 - uTime * 1.05);
+        float rippleRibbon = smoothstep(0.58, 0.95, stroke1 * 0.62 + stroke2 * 0.38) * (0.35 + 0.65 * patchMask) * (0.18 + 0.82 * distFade);
+        float rippleTrough = smoothstep(0.52, 0.92, -stroke1 * 0.60 - stroke2 * 0.40) * (0.30 + 0.70 * patchMask) * (0.18 + 0.82 * distFade);
         float waveH = (w1 + w2 + w3 + w4) * (1.0 - uFrozen * 0.85);
-        float nAmp = (0.044 * (0.28 + 0.72 * distFade)) * (1.0 - uFrozen * 0.85);
+        float nAmp = (0.052 * (0.28 + 0.72 * distFade)) * (1.0 - uFrozen * 0.85);
         vec3 N = normalize(vec3(
           (w1 * 0.6 + w3 * 1.1 - w4 * 0.9) * nAmp,
           1.0,
@@ -36782,33 +36809,44 @@ function makeWaterShaderMat(T) {
         ));
 
         vec3 V = normalize(cameraPosition - vWorld);
-        float fres = pow(1.0 - max(dot(N, V), 0.0), 3.4);
+        float fres = pow(1.0 - max(dot(N, V), 0.0), 3.2);
         vec3 H = normalize(uSunDir + V);
-        float spec = pow(max(dot(N, H), 0.0), mix(132.0, 32.0, uFrozen)) * (1.0 - uNight * 0.85);
+        float spec = pow(max(dot(N, H), 0.0), mix(118.0, 28.0, uFrozen)) * (1.0 - uNight * 0.85);
 
-        // Depth ramp (linear RGB): luminous turquoise shallows -> rich mid cerulean -> sunlit deep sea
-        vec3 col = mix(uShallowCol, uMidCol, smoothstep(0.02, 0.28, depth));
-        col = mix(col, uDeepCol, smoothstep(0.24, 0.82, depth));
-        col *= 0.96 + waveH * 0.028 * (0.25 + 0.75 * distFade);
-        col = mix(col, uSkyCol, fres * mix(0.32, 0.50, uFrozen));
-        // Crisp warm golden sun sparkle dancing across wave ripples (like concept-3d-village.jpg!)
-        float glint = pow(max(dot(N, H), 0.0), mix(92.0, 28.0, uFrozen)) * (1.0 - uNight * 0.85);
-        col += uSunCol * (spec * 0.58 + glint * 0.48) * mix(0.40 + 0.60 * distFade, 0.30, uFrozen);
+        // Depth ramp (linear RGB): warm sunlit sandy shoal -> luminous Nordic turquoise shallows -> cerulean-slate deep sea
+        vec3 sandShoal = mix(vec3(0.54, 0.56, 0.47), vec3(0.14, 0.19, 0.24), uNight * 0.78);
+        vec3 col = mix(sandShoal, uShallowCol, smoothstep(0.008, 0.085, depth));
+        col = mix(col, uMidCol, smoothstep(0.06, 0.32, depth));
+        col = mix(col, uDeepCol, smoothstep(0.28, 0.84, depth));
+        // Subtle painterly watercolor wavelet highlights & troughs (serene Nordic water, zero harsh stripes!)
+        col *= 0.96 + waveH * 0.036 * (0.28 + 0.72 * distFade);
+        vec3 crestTint = mix(uSkyCol * 1.12, vec3(0.26, 0.34, 0.44), uNight * 0.75);
+        col = mix(col, crestTint, rippleRibbon * 0.13 * (1.0 - uFrozen * 0.88));
+        col = mix(col, uDeepCol * 0.84, rippleTrough * 0.09 * (1.0 - uFrozen * 0.88));
+        col = mix(col, uSkyCol, fres * mix(0.34, 0.50, uFrozen));
+        // Crisp warm golden sun sparkle dancing across wave ripples (like concept-3d-village.jpg & 01-explore-clean.jpg!)
+        float glint = pow(max(dot(N, H), 0.0), mix(78.0, 24.0, uFrozen)) * (1.0 - uNight * 0.85);
+        col += uSunCol * (spec * 0.62 + glint * 0.52 + rippleRibbon * 0.06 * (1.0 - uNight)) * mix(0.42 + 0.58 * distFade, 0.30, uFrozen);
 
-        // Crisp multi-band animated warm paper-cream surf foam rolling onto beaches and riverbanks (concept-v2)
-        float shoreZone = (1.0 - smoothstep(0.005, 0.28, depth)) * inMap;
-        float edgeRim = (1.0 - smoothstep(0.0, 0.062, depth)) * inMap;
-        float surf1 = sin(depth * 42.0 - uTime * 1.85 + w1 * 1.7 + warp * 0.9);
-        float surf2 = sin(depth * 22.0 - uTime * 1.15 - w2 * 1.4 + warp * 0.6);
-        float surfCrest = (smoothstep(0.28, 0.84, surf1) * 0.62 + smoothstep(0.46, 0.92, surf2) * 0.36) * shoreZone;
-        float foam = clamp((edgeRim * 0.78 + surfCrest) * (1.0 - uFrozen * 0.75), 0.0, 0.90);
+        // Crisp multi-band animated warm paper-cream surf foam + delicate shoreline wash contour (concept-v2)
+        float shoreZone = (1.0 - smoothstep(0.006, 0.26, depth)) * inMap;
+        float edgeRim = smoothstep(0.004, 0.022, depth) * (1.0 - smoothstep(0.022, 0.068, depth)) * inMap;
+        float inkBank = smoothstep(0.014, 0.042, depth) * (1.0 - smoothstep(0.042, 0.098, depth)) * inMap * distFade;
+        float surf1 = sin(depth * 44.0 - uTime * 1.85 + w1 * 1.7 + warp * 0.9);
+        float surf2 = sin(depth * 24.0 - uTime * 1.15 - w2 * 1.4 + warp * 0.6);
+        float surfCrest = (smoothstep(0.32, 0.85, surf1) * 0.56 + smoothstep(0.48, 0.92, surf2) * 0.32) * shoreZone * smoothstep(0.015, 0.055, depth);
+        float foam = clamp((edgeRim * 0.68 + surfCrest) * (1.0 - uFrozen * 0.72), 0.0, 0.86);
         vec3 foamCol = mix(vec3(0.95, 0.93, 0.87), vec3(0.24, 0.29, 0.38), uNight * 0.75);
+        col = mix(col, col * 0.88, inkBank * 0.22 * (1.0 - uFrozen));
         col = mix(col, foamCol, foam);
 
-        // Frozen winter sea/river ice blend
-        vec3 iceCol = mix(vec3(0.54, 0.68, 0.78), vec3(0.08, 0.14, 0.22), uNight * 0.75);
-        iceCol *= 0.94 + (w3 + w4) * 0.08;
-        col = mix(col, iceCol, uFrozen * 0.86);
+        // Frozen winter sea/river ice blend with soft snowdrifts & crisp pale ice veins
+        float driftMask = smoothstep(-0.25, 0.75, w1 * 0.55 + w2 * 0.45);
+        float iceVein = smoothstep(0.86, 0.97, abs(stroke2)) * distFade;
+        vec3 iceBase = mix(vec3(0.56, 0.69, 0.80), vec3(0.76, 0.83, 0.89), driftMask * 0.65);
+        iceBase = mix(iceBase, vec3(0.88, 0.93, 0.97), iceVein * 0.42);
+        vec3 iceCol = mix(iceBase, vec3(0.08, 0.14, 0.22), uNight * 0.75);
+        col = mix(col, iceCol, uFrozen * 0.88);
 
         float alpha = mix(max(smoothstep(0.002, 0.055, depth) * 0.93 + smoothstep(0.35, 0.72, depth) * 0.07, foam * 0.92), 0.98, uFrozen);
         alpha = clamp(alpha, 0.0, 1.0);
@@ -37457,8 +37495,8 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   const wheatMat = lam(0xffffff, { vertexColors: hasVC(wheatG) }, 0.94);
   if (V3.kit.applyWindShader) V3.kit.applyWindShader(wheatMat, 0.42, 0.05, 0.95, 1.15, false);
   V3.crops = mk(wheatG, wheatMat, 4800, false, true);
-  // Soft billboarded chimney & dark raid smoke wisps (1 draw call, per-particle tint) + additive sparks/flames (1 draw call only when active)
-  V3.smokeSys = makeSmokeSystem(T, 560);
+  // Soft billboarded chimney, campfire & dark raid smoke wisps (1 draw call, per-particle tint) + additive sparks/flames (1 draw call only when active)
+  V3.smokeSys = makeSmokeSystem(T, 720);
   V3.scene.add(V3.smokeSys.pts);
   V3.emberSys = makeEmberSystem(T, 320);
   V3.scene.add(V3.emberSys.pts);
@@ -37562,6 +37600,16 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   V3.rainLines.visible = false;
   V3.scene.add(V3.rainLines);
 
+  // Р5: Tactile 3D world hover ground ring (+0 draw calls idle, +1 ONLY while hovering a clickable person/building/monument/forest)
+  const hrGeo = new T.RingGeometry(0.84, 1.0, 36).rotateX(-Math.PI / 2);
+  V3.hoverRingMat = new T.MeshBasicMaterial({ color: 0xe6be68, transparent: true, opacity: 0.78, side: T.DoubleSide, depthWrite: false, toneMapped: false });
+  V3.hoverRing = new T.Mesh(hrGeo, V3.hoverRingMat);
+  V3.hoverRing.frustumCulled = false;
+  V3.hoverRing.visible = false;
+  V3.hoverRingBaseR = 4;
+  V3.hoverAt = 0;
+  V3.scene.add(V3.hoverRing);
+
   V3.dummy = new T.Object3D(); V3.col = new T.Color();
   for (const m of [V3.trees, V3.trunks, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.cloaks, V3.hats, V3.flags, V3.riteRings, V3.crops, V3.goat, V3.cow, V3.sheep, V3.deer, V3.flora, V3.reeds, V3.birds, V3.hull, V3.sail]) {
     if (m) m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
@@ -37576,10 +37624,13 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   V3.ren.domElement.addEventListener('pointermove', e => {
     if (typeof handle3DWayHover === 'function') handle3DWayHover(e);
     if (typeof DAY_SCENE !== 'undefined') DAY_SCENE.onHover3D(e);
+    updateHoverRing3D(e);
   });
   V3.ren.domElement.addEventListener('pointerleave', () => {
     if (typeof scheduleHideWayTip === 'function') scheduleHideWayTip();
     if (typeof DAY_SCENE !== 'undefined') DAY_SCENE.onLeave();
+    if (V3.hoverRing) V3.hoverRing.visible = false;
+    if (V3.ren && V3.ren.domElement) V3.ren.domElement.style.cursor = '';
   });
   V3.ren.domElement.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
@@ -37846,12 +37897,13 @@ function paint3DTexture(W0) {
   drawNet(t, W0, 0.72);
 
   // Soft packed-earth village pads, warm sandy-ochre rutted dirt lanes & autumn fallen-leaf verges (concept-v2)
+  t.lineCap = 'round'; t.lineJoin = 'round';
   const autumn = season === 3;
-  const earthCol = winter ? 'rgba(156,148,136,0.52)' : autumn ? 'rgba(176,148,104,0.68)' : 'rgba(164,138,96,0.62)';
-  const greenCol = winter ? 'rgba(176,188,190,0.45)' : autumn ? 'rgba(154,142,84,0.50)' : 'rgba(114,140,78,0.50)';
-  const laneCol = winter ? 'rgba(168,160,146,0.58)' : autumn ? 'rgba(196,168,122,0.82)' : 'rgba(182,154,108,0.74)';
-  const laneRim = winter ? 'rgba(146,138,126,0.28)' : autumn ? 'rgba(146,118,76,0.42)' : 'rgba(142,118,78,0.34)';
-  const rutCol = winter ? 'rgba(122,114,104,0.38)' : autumn ? 'rgba(116,86,52,0.50)' : 'rgba(120,94,58,0.42)';
+  const earthCol = winter ? 'rgba(156,148,136,0.44)' : autumn ? 'rgba(176,148,104,0.66)' : 'rgba(164,138,96,0.60)';
+  const greenCol = winter ? 'rgba(176,188,190,0.40)' : autumn ? 'rgba(154,142,84,0.48)' : 'rgba(114,140,78,0.48)';
+  const laneCol = winter ? 'rgba(168,160,146,0.46)' : autumn ? 'rgba(196,168,122,0.78)' : 'rgba(182,154,108,0.70)';
+  const laneRim = winter ? 'rgba(146,138,126,0.22)' : autumn ? 'rgba(146,118,76,0.34)' : 'rgba(142,118,78,0.28)';
+  const rutCol = winter ? 'rgba(122,114,104,0.32)' : autumn ? 'rgba(116,86,52,0.46)' : 'rgba(120,94,58,0.38)';
   for (const g of W0.groups) {
     if (!g.home) continue;
     // Soft earthen yard pads + warm contact-shadow darkening directly under houses so cabins sit planted in earth
@@ -37864,6 +37916,25 @@ function paint3DTexture(W0) {
       gr.addColorStop(1, 'rgba(166,138,96,0)');
       t.fillStyle = gr;
       t.beginPath(); t.arc(h.x, h.y, rad, 0, Math.PI * 2); t.fill();
+    }
+    // Soft trampled-earth & hearth-ash pads beneath temporary lean-to shelters so camps sit grounded (Р5)
+    for (const sh of g.shelters || []) {
+      const rad = 7.2;
+      const gr = t.createRadialGradient(sh.x, sh.y, rad * 0.18, sh.x, sh.y, rad);
+      gr.addColorStop(0, winter ? 'rgba(96,88,78,0.42)' : 'rgba(88,68,44,0.44)');
+      gr.addColorStop(0.52, winter ? 'rgba(148,140,128,0.34)' : 'rgba(164,136,92,0.42)');
+      gr.addColorStop(1, 'rgba(164,136,92,0)');
+      t.fillStyle = gr;
+      t.beginPath(); t.arc(sh.x, sh.y, rad, 0, Math.PI * 2); t.fill();
+      // Small darkened hearth spot in front of the shelter door
+      const ang = sh.angle || 0;
+      const fx = sh.x - Math.sin(ang) * 3.36, fy = sh.y + Math.cos(ang) * 3.36;
+      const fg = t.createRadialGradient(fx, fy, 0.3, fx, fy, 2.2);
+      fg.addColorStop(0, 'rgba(42,32,22,0.52)');
+      fg.addColorStop(0.55, 'rgba(98,78,52,0.28)');
+      fg.addColorStop(1, 'rgba(98,78,52,0)');
+      t.fillStyle = fg;
+      t.beginPath(); t.arc(fx, fy, 2.2, 0, Math.PI * 2); t.fill();
     }
     for (const b of publicBuildsOf(g)) {
       if (b.state === 'ruin' || b.state === 'burned' || b.kind === 'pier') continue;
@@ -37886,66 +37957,88 @@ function paint3DTexture(W0) {
         t.fillStyle = gr;
         t.beginPath(); t.arc(pg.common.x, pg.common.y, pg.common.radius + 4, 0, Math.PI * 2); t.fill();
       }
-      // Organic hand-painted watercolor dirt lanes (gentle curve wobble + twin wagon wheel ruts + fallen autumn leaves!)
-      const traceOrganicLane = (pts, wobble, sideOff = 0) => {
-        t.beginPath();
+      // Р5: Organic hand-painted watercolor dirt lanes with smooth curve meander & tapered soft endpoints (no blunt planks!)
+      const sampleLane = (pts, wobble, sideOff = 0) => {
+        const out = [];
+        let total = 0;
+        const segLens = [];
         for (let i = 0; i < pts.length - 1; i++) {
-          const a = pts[i], b = pts[i + 1];
-          const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+          const l = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+          segLens.push(l); total += l;
+        }
+        let acc = 0;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1], len = segLens[i];
+          const dx = b.x - a.x, dy = b.y - a.y;
           const nx = len > 0.01 ? -dy / len : 0, ny = len > 0.01 ? dx / len : 0;
-          if (i === 0) t.moveTo(a.x + nx * sideOff, a.y + ny * sideOff);
-          if (len < 7 || wobble <= 0) { t.lineTo(b.x + nx * sideOff, b.y + ny * sideOff); continue; }
-          const steps = Math.min(8, Math.max(2, Math.round(len / 9)));
-          for (let s = 1; s < steps; s++) {
+          const steps = Math.min(14, Math.max(3, Math.round(len / 5.5)));
+          for (let s = (i === 0 ? 0 : 1); s <= steps; s++) {
             const u = s / steps;
             const px = a.x + dx * u, py = a.y + dy * u;
-            const env = Math.sin(u * Math.PI);
-            const off = Math.sin(px * 0.17 + py * 0.13) * wobble * env + sideOff;
-            t.lineTo(px + nx * off, py + ny * off);
+            const gU = total > 0.1 ? (acc + len * u) / total : 0.5;
+            const env = Math.sin(gU * Math.PI);
+            const curve = (Math.sin(px * 0.095 + py * 0.078) * 0.68 + Math.cos(px * 0.19 - py * 0.15) * 0.32) * wobble * env;
+            const off = curve + sideOff * Math.min(1, env * 2.4);
+            out.push({ x: px + nx * off, y: py + ny * off, u: gU });
           }
-          t.lineTo(b.x + nx * sideOff, b.y + ny * sideOff);
+          acc += len;
+        }
+        return out;
+      };
+      const strokeTaperedLane = (samples, maxW, col, trimEnds = 0) => {
+        if (samples.length < 2) return;
+        t.strokeStyle = col;
+        for (let i = 0; i < samples.length - 1; i++) {
+          const p0 = samples[i], p1 = samples[i + 1];
+          const uMid = (p0.u + p1.u) * 0.5;
+          if (trimEnds > 0 && (uMid < trimEnds || uMid > 1 - trimEnds)) continue;
+          const edgeU = Math.min(uMid, 1 - uMid);
+          const taper = trimEnds > 0
+            ? Math.min(1, Math.max(0.18, (edgeU - trimEnds) / 0.16))
+            : Math.min(1, 0.26 + Math.pow(Math.min(1, edgeU / 0.22), 0.72) * 0.74);
+          t.lineWidth = Math.max(0.65, maxW * taper);
+          t.beginPath();
+          t.moveTo(p0.x, p0.y);
+          t.lineTo(p1.x, p1.y);
+          t.stroke();
         }
       };
-      const trackCenter = winter ? 'rgba(182,176,166,0.44)' : 'rgba(222,198,150,0.50)';
+      const matureK = Math.min(1, 0.52 + (g.houses?.length || 0) * 0.085);
+      const trackCenter = winter ? 'rgba(182,176,166,0.34)' : 'rgba(222,198,150,0.44)';
       for (const p of pg.paths || []) {
         if (!p.points || p.points.length < 2) continue;
-        // Ж4 + Style V: Organic main street, parallel lanes & yard paths with mossy verges, twin ruts & sunlit sandy center
+        // Ж4 + Р5 Style V: Organic main street, parallel lanes & yard paths tapering gently into grass/snow
         const isMain = p.kind === 'street';
         const isYard = p.kind === 'yard';
-        const baseW = isMain ? Math.max(4.6, p.width || 6) : isYard ? Math.max(1.8, p.width || 2.2) : Math.max(3.2, p.width || 4.8);
-        const wob = isYard ? 0.25 : isMain ? 0.65 : 0.48;
-        traceOrganicLane(p.points, wob, 0);
-        t.strokeStyle = laneRim;
-        t.lineWidth = baseW * (isMain ? 1.56 : 1.44);
-        t.stroke();
-        t.strokeStyle = isYard ? earthCol : laneCol;
-        t.lineWidth = baseW * (isMain ? 0.98 : 0.90);
-        t.stroke();
+        const rawW = isMain ? Math.max(4.4, p.width || 5.6) * matureK : isYard ? Math.max(1.6, p.width || 2.1) : Math.max(2.9, p.width || 4.2) * Math.max(0.75, matureK);
+        const wob = isYard ? 0.35 : isMain ? 1.55 : 1.05;
+        const centerSamples = sampleLane(p.points, wob, 0);
+        // Soft wide grass-earth verge wash (feathered outer transition)
+        strokeTaperedLane(centerSamples, rawW * (isMain ? 1.52 : 1.38), laneRim, 0);
+        // Core packed-earth path
+        strokeTaperedLane(centerSamples, rawW * (isMain ? 0.94 : 0.86), isYard ? earthCol : laneCol, 0.03);
         if (!isYard) {
-          // Twin parallel wagon-wheel ruts (visible both dry and slick-muddy in rain!)
-          const rutOff = baseW * 0.23;
-          t.strokeStyle = rutCol;
-          t.lineWidth = Math.max(0.75, baseW * 0.16);
-          traceOrganicLane(p.points, wob, rutOff); t.stroke();
-          traceOrganicLane(p.points, wob, -rutOff); t.stroke();
-          // Warm sandy crown strip down the middle
-          t.strokeStyle = trackCenter;
-          t.lineWidth = baseW * 0.26;
-          traceOrganicLane(p.points, wob, 0); t.stroke();
+          // Twin parallel wagon-wheel ruts (fading cleanly before tapered ends!)
+          const rutOff = rawW * 0.24;
+          const rutW = Math.max(0.65, rawW * 0.14);
+          strokeTaperedLane(sampleLane(p.points, wob, rutOff), rutW, rutCol, 0.08);
+          strokeTaperedLane(sampleLane(p.points, wob, -rutOff), rutW, rutCol, 0.08);
+          // Warm sunlit sandy crown strip down the middle
+          strokeTaperedLane(centerSamples, rawW * 0.24, trackCenter, 0.06);
           // In autumn, scatter warm golden & rusty fallen leaves along the grassy lane verges
           if (autumn) {
             const leafCols = ['rgba(196,126,44,0.52)', 'rgba(166,88,36,0.48)', 'rgba(214,162,62,0.50)', 'rgba(132,72,34,0.44)'];
-            for (let i = 0; i < p.points.length - 1; i++) {
-              const a = p.points[i], b = p.points[i + 1];
+            for (let i = 0; i < centerSamples.length - 1; i++) {
+              const a = centerSamples[i], b = centerSamples[i + 1];
               const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
-              if (len < 3) continue;
+              if (len < 1.5) continue;
               const nx = -dy / len, ny = dx / len;
-              const nDot = Math.min(28, Math.max(4, Math.round(len / 2.6)));
+              const nDot = Math.min(6, Math.max(1, Math.round(len / 2.8)));
               for (let k = 0; k < nDot; k++) {
                 const h0 = Math.abs(Math.round((a.x + k * 7.3) * 31 + (a.y + i * 11.1) * 17));
                 const u = (k + (h0 % 5) * 0.17) / nDot;
                 const side = (h0 & 1) ? 1 : -1;
-                const dist = baseW * (0.48 + ((h0 >> 2) % 7) * 0.08);
+                const dist = rawW * (0.46 + ((h0 >> 2) % 7) * 0.08);
                 const lx = a.x + dx * u + nx * side * dist;
                 const ly = a.y + dy * u + ny * side * dist;
                 t.fillStyle = leafCols[h0 % leafCols.length];
@@ -38613,6 +38706,10 @@ function rebuildStatic(W0, now) {
   // Static kitchen gardens & landing shipwreck timbers (rebuilt only when objKey changes, not 60x/sec!)
   let gd = 0;
   if (lod >= 1) {
+    // Р5: Seasonal kitchen gardens — flattened frosted furrows in winter (zero neon-green boxes under snow!), tender sprouts in spring, lush summer, ochre autumn
+    const gSy = season === 0 ? 0.28 : season === 1 ? 0.72 : season === 3 ? 0.85 : 1.0;
+    const gTint = season === 0 ? 0xbab6ae : season === 1 ? 0xb4c68c : season === 3 ? 0xd8b67c : 0xffffff;
+    if (V3.garden.material?.color) V3.garden.material.color.setHex(gTint);
     for (const g of W0.groups) {
       if (!g.home) continue;
       const P0 = g.plan;
@@ -38627,8 +38724,11 @@ function rebuildStatic(W0, now) {
           const side = Math.sign((h.x - g.home.x) * -P0.uy + (h.y - g.home.y) * P0.ux) || 1;
           ox = -P0.uy * side * 9; oz = P0.ux * side * 9;
         }
+        const gx = h.x + ox, gz = h.y + oz, gy = gh(gx, gz);
+        if (gy < WATER_Y + 0.4) continue;
+        if (typeof isPointInsideBuilding3D === 'function' && isPointInsideBuilding3D(gx, gz, 2.2)) continue;
         const gAng = typeof houseAngle2D === 'function' ? -houseAngle2D(h, g) : 0;
-        setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.06, h.y + oz, 1, gAng);
+        setInst3(V3.garden, gd++, gx, gy + 0.05, gz, 1, gSy, 1, gAng, 0, 0);
       }
     }
   }
@@ -39341,24 +39441,35 @@ function render3D(now) {
     const curSeason = SIM.seasonOf(W0.tick, W0.climate);
     const autumnNow = curSeason === 3;
     const mood = V3.atmoMood || {};
-    const cozyHearth = winter || autumnNow || (mood.morning > 0.2) || (mood.evening > 0.2) || (mood.rain > 0.2);
-    const hearthStep = winter ? 1 : (autumnNow && (mood.morning > 0.2 || mood.evening > 0.2 || mood.rain > 0.2)) ? 1 : 2;
+    const coolMood = (mood.morning > 0.2) || (mood.evening > 0.2) || (mood.rain > 0.2);
+    const hearthStep = winter ? 1 : (autumnNow && coolMood) ? 1 : (autumnNow || coolMood) ? 2 : 3;
     for (const g of W0.groups) {
       if (!g.home) continue;
-      if (cozyHearth) {
-        const list = g.houses.slice(0, lod === 0 ? 4 : 14);
-        for (let hi = 0; hi < list.length; hi += hearthStep) {
-          const hh = list[hi];
-          if (hh.ruined || hh.kind === 'hut') continue;
-          const ang = typeof houseAngle2D === 'function' ? houseAngle2D(hh, g) : 0;
-          const fp = typeof houseFootprint === 'function' ? houseFootprint(hh) : { width: 10, depth: 10 };
-          const ca = Math.cos(ang), sa = Math.sin(ang);
-          const lx = fp.width * 0.22, lz = -fp.depth * 0.16;
-          const cx = hh.x + lx * ca - lz * sa, cz = hh.y + lx * sa + lz * ca;
-          const kh = hh.kind === 'hall' ? 16.2 : hh.kind === 'long' ? 8.8 : 11.2;
-          const aK = winter ? 0.36 : autumnNow ? 0.32 : 0.24;
-          emitWisp(cx, gh(hh.x, hh.y) + kh, cz, hh.kind === 'hall' ? 0.92 : 0.72, hh.x * 0.013, winter ? 24 : 21, lod === 0 ? 3 : 6, 0, aK);
-        }
+      // Р5: Year-round cozy hearth smoke from inhabited cabins (light airy curl in summer, rich cozy wisps in winter/autumn/dusk!)
+      const list = g.houses.slice(0, lod === 0 ? 4 : 14);
+      for (let hi = 0; hi < list.length; hi += hearthStep) {
+        const hh = list[hi];
+        if (hh.ruined || hh.kind === 'hut') continue;
+        const ang = typeof houseAngle2D === 'function' ? houseAngle2D(hh, g) : 0;
+        const fp = typeof houseFootprint === 'function' ? houseFootprint(hh) : { width: 10, depth: 10 };
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const lx = fp.width * 0.22, lz = -fp.depth * 0.16;
+        const cx = hh.x + lx * ca - lz * sa, cz = hh.y + lx * sa + lz * ca;
+        const kh = hh.kind === 'hall' ? 16.2 : hh.kind === 'long' ? 8.8 : 11.2;
+        const aK = winter ? 0.42 : autumnNow ? 0.34 : coolMood ? 0.28 : 0.19;
+        emitWisp(cx, gh(hh.x, hh.y) + kh, cz, hh.kind === 'hall' ? 0.94 : 0.74, hh.x * 0.013, winter ? 25 : 21, lod === 0 ? 3 : 6, 0, aK);
+      }
+      // Р5: Curling woodsmoke from lean-to shelter campfires (brings early camps & winter pioneers to life, +0 draw calls!)
+      const shStep = winter || coolMood ? 1 : 2;
+      const shList = (g.shelters || []).slice(0, lod === 0 ? 2 : 8);
+      for (let si = 0; si < shList.length; si += shStep) {
+        const sh = shList[si];
+        const ang = sh.angle || 0;
+        const fx = sh.x - Math.sin(ang) * 3.36, fz = sh.y + Math.cos(ang) * 3.36;
+        const fy = gh(fx, fz);
+        if (fy < WATER_Y + 0.3) continue;
+        const aK = winter ? 0.36 : autumnNow ? 0.28 : coolMood ? 0.24 : 0.17;
+        emitWisp(fx, fy + 1.15, fz, 0.56, (sh.x + sh.y) * 0.019, winter ? 17 : 14, lod === 0 ? 2 : 5, 0.04, aK);
       }
     }
     for (const [x, y, z, k] of V3.brewSmokes || []) {
@@ -39529,6 +39640,11 @@ function render3D(now) {
       V3.cam.lookAt(V3.ctl.target);
     }
   }
+  if (V3.hoverRing && V3.hoverRing.visible) {
+    const pulse = reduce ? 1 : (1 + Math.sin(now * 0.0052) * 0.045);
+    const sc = (V3.hoverRingBaseR || 4) * pulse;
+    V3.hoverRing.scale.set(sc, 1, sc);
+  }
   if (typeof DAY_SCENE !== 'undefined') DAY_SCENE.render3D(W0, now);
   if (typeof renderPainterlyFrame3D === 'function') {
     renderPainterlyFrame3D(dayWatch ? dailyNight : 0, SIM.seasonOf(W0.tick, W0.climate) === 0, V3.atmoMood);
@@ -39551,7 +39667,10 @@ function labels3D(W0) {
     out.push(`<span class="${cls}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${html}</span>`);
   };
   const sceneFocus = document.body.classList.contains('day-scene-focus');
-  const focusGroup = sceneFocus && typeof heroA === 'function' ? heroA()?.group : null;
+  const heroNow = typeof heroA === 'function' ? heroA() : null;
+  const focusGroup = sceneFocus && heroNow ? heroNow.group : null;
+  const campOn = typeof heroOn === 'function' && heroOn();
+  const camDistLbl = V3.cam && V3.ctl ? V3.cam.position.distanceTo(V3.ctl.target) : 400;
   if (!sceneFocus && typeof appendPersonLabels3D === 'function') appendPersonLabels3D(W0, w, h, placed3D, out, hit3D);
   if (!V3.sc || performance.now() - V3.scAt > 2000) { V3.sc = stateCenters(W0); V3.scAt = performance.now(); }
   const landing = !sceneFocus && firstLanding(W0);
@@ -39561,6 +39680,8 @@ function labels3D(W0) {
   if (!sceneFocus) for (const c of V3.sc) put(c.x, gh(c.x, c.y) + 30, c.y, esc(c.st.name), 'l3s', Math.max(80, c.st.name.length * 10), 26);
   const stHue3 = new Map((W0.states || []).map(st => [st.id, st.hue]));
   for (const g of W0.groups.filter(g => g.home && (g.members.length >= 4 || g.sick > 0) && (!sceneFocus || g.id === focusGroup)).sort((a, b) => (b.sick > 0) - (a.sick > 0) || b.members.length - a.members.length).slice(0, 9)) {
+    // Р5: At intimate yard close-up in campaign mode, hide village plaques right behind the hero's yard (#campRibbon already shows the village!)
+    if (campOn && (camDistLbl < 155 || (heroNow && g.id === heroNow.group && camDistLbl < 220))) continue;
     const r = RC.get(g.id);
     const ghue = g.state && stHue3.has(g.state) ? stHue3.get(g.state) : g.hue;
     const shCol = hueC(ghue, 1, C.dark ? 4 : -6);
@@ -39572,6 +39693,72 @@ function labels3D(W0) {
   if (!sceneFocus && typeof wayLabels3D === 'function') out.push(...wayLabels3D(W0, w, h, placed3D));
   if (!sceneFocus && typeof appendOldTraceLabels3D === 'function') appendOldTraceLabels3D(W0, w, h, placed3D, out, hit3D);
   el.innerHTML = out.join('');
+}
+function updateHoverRing3D(e) {
+  if (!V3.on || !V3.ready || !V3.hoverRing || !S) return;
+  if (V3.dragging) { V3.hoverRing.visible = false; return; }
+  const now = performance.now();
+  if (now - (V3.hoverAt || 0) < 42) return;
+  V3.hoverAt = now;
+  const dom = V3.ren && V3.ren.domElement;
+  if (!dom) return;
+  const r = dom.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  V3.ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  V3.ray.setFromCamera(V3.ptr, V3.cam);
+  const hitG = V3.ground && V3.ray.intersectObject(V3.ground)[0];
+  const camDist = hitG ? V3.cam.position.distanceTo(hitG.point) : 500;
+  let tx = null, tz = null, rad = 4, hex = 0xe6be68;
+  // 1. Villager directly under pointer
+  const hitP = V3.ray.intersectObjects([V3.bodies, V3.heads])[0];
+  let person = hitP && V3.ids && V3.ids[hitP.instanceId] != null ? S._a.get(V3.ids[hitP.instanceId]) : null;
+  if (!person && hitG && camDist < 420 && typeof pickPersonNear === 'function') {
+    person = pickPersonNear(hitG.point.x, hitG.point.z, Math.max(2.6, Math.min(8.5, camDist * 0.011)));
+  }
+  if (person) {
+    const p3 = V3.actors && V3.actors.get(person.id);
+    const dp = p3 ? { x: p3.x, y: p3.z } : (D.get(person.id) || person);
+    tx = dp.x; tz = dp.y; rad = 2.6; hex = 0xecd078;
+  } else if (hitG && camDist < 540) {
+    const wx = hitG.point.x, wz = hitG.point.z;
+    // 2. House / yard
+    const hitH = typeof pickHouseAt === 'function' ? pickHouseAt(wx, wz) : null;
+    if (hitH && hitH.h) {
+      const fp = typeof houseFootprint === 'function' ? houseFootprint(hitH.h) : { width: 10, depth: 10 };
+      tx = hitH.h.x; tz = hitH.h.y; rad = Math.max(fp.width, fp.depth) * 0.64; hex = 0xd9ad54;
+    } else if (typeof pickWorld === 'function') {
+      // 3. Public building / ancient monument / ruin
+      const hw = pickWorld(wx, wz, Math.max(2, Math.min(12, camDist * 0.01)));
+      if (hw && hw.kind === 'build') {
+        const g0 = S._g.get(hw.gid);
+        const b0 = g0 && (g0.builds || []).find(b => b.id === hw.bid);
+        if (b0) { tx = b0.x; tz = b0.y; rad = 7.4; hex = 0xd9ad54; }
+      } else if (hw && hw.kind === 'place') {
+        const p0 = (S.places || []).find(p => p.id === hw.id);
+        if (p0) { tx = p0.x; tz = p0.y; rad = 8.6; hex = 0xd9ad54; }
+      } else if (hw && hw.kind === 'ruin' && S.ruins && S.ruins[hw.i]) {
+        const r0 = S.ruins[hw.i];
+        tx = r0.x; tz = r0.y; rad = 9.0; hex = 0xc99c58;
+      }
+    }
+    // 4. Forest tree in campaign mode (signals clickable «Лесосека»)
+    if (tx == null && typeof heroOn === 'function' && heroOn() && camDist < 480) {
+      const treeTargets = [V3.trees, V3.trunks].filter(Boolean);
+      const hitT = treeTargets.length ? V3.ray.intersectObjects(treeTargets)[0] : null;
+      if (hitT) { tx = hitT.point.x; tz = hitT.point.z; rad = 5.4; hex = 0x6ea052; }
+    }
+  }
+  if (tx != null && tz != null) {
+    V3.hoverRing.position.set(tx, Math.max(WATER_Y + 0.15, gh(tx, tz)) + 0.42, tz);
+    V3.hoverRingBaseR = rad;
+    V3.hoverRing.scale.set(rad, 1, rad);
+    V3.hoverRingMat.color.setHex(hex);
+    V3.hoverRing.visible = true;
+    dom.style.cursor = 'pointer';
+  } else {
+    V3.hoverRing.visible = false;
+    dom.style.cursor = '';
+  }
 }
 $('v2d').addEventListener('click', () => set3D(false));
 $('v3d').addEventListener('click', () => set3D(true));
@@ -40886,9 +41073,9 @@ function initPainterly3D(T) {
         float dayK = 1.0 - uNight;
         float clearDayK = dayK * (1.0 - uRain * 0.68) * (1.0 - uEvening * 0.56) * (1.0 - uMorning * 0.25);
         float L = max(0.0001, luma(col));
-        // Airy sunlit vellum midtone lift at noon; soft dewy glow in morning; moody restrained overcast rain & cozy twilight evening!
-        float liftPow = mix(1.0, mix(0.90, 0.94, uWinter), clearDayK * (1.0 - isSky * 0.55));
-        float gainK = mix(1.0, mix(1.13, 1.05, uWinter), clearDayK * (1.0 - isSky * 0.5));
+        // Airy sunlit vellum midtone lift at noon; crisp luminous winter snow; moody overcast rain & cozy twilight evening!
+        float liftPow = mix(1.0, mix(0.90, 0.89, uWinter), clearDayK * (1.0 - isSky * 0.55));
+        float gainK = mix(1.0, mix(1.13, 1.11, uWinter), clearDayK * (1.0 - isSky * 0.5));
         gainK *= mix(1.0, 0.87, uRain * dayK * (1.0 - isSky * 0.4));
         gainK *= mix(1.0, 0.78, uEvening * (1.0 - isSky * 0.35) * (1.0 - isGlow));
         float Lsun = pow(L, liftPow) * gainK;
@@ -40905,7 +41092,7 @@ function initPainterly3D(T) {
 
         // Cool-warm watercolor shadow lift (warm sepia-slate in noon, misty cool-blue in morning, indigo-umber in evening/rain)
         float shMask = smoothstep(0.28, 0.0, paintL) * (1.0 - isSky) * (1.0 - isGlow);
-        vec3 baseShadow = mix(vec3(0.025, 0.021, 0.016), vec3(0.015, 0.021, 0.029), uWinter);
+        vec3 baseShadow = mix(vec3(0.025, 0.021, 0.016), vec3(0.020, 0.030, 0.046), uWinter);
         baseShadow = mix(baseShadow, vec3(0.026, 0.033, 0.050), uMorning * 0.82);
         baseShadow = mix(baseShadow, vec3(0.014, 0.018, 0.040), uEvening * 0.85);
         baseShadow = mix(baseShadow, vec3(0.020, 0.025, 0.029), uRain * 0.78);
@@ -43030,6 +43217,26 @@ const DAY_SCENE = (() => {
       }
     }
 
+    // Р5: Parchment «Ваш двор» ribbon with brass key above the hero's own house (concept-v2/01-explore-clean.jpg)
+    if (h && h.house && !h.lodger && g && !st.focusScene && camDist3d < 440) {
+      const hh = (g.houses || []).find(x => x && x.id === h.house && !x.ruined);
+      if (hh) {
+        const ysp = projectWorld(hh.x, hh.y, 13.8);
+        if (ysp && ysp.y >= topSafe && ysp.y <= hPin - botSafe) {
+          const yx = clampX(ysp.x, 118);
+          let yy = ysp.y;
+          const hitY = y => placedPins.some(r => yx + 62 > r.x1 && yx - 62 < r.x2 && y - 28 < r.y2 + 4 && y > r.y1 - 4);
+          if (hitY(yy)) {
+            if (!hitY(yy - 30) && yy - 30 >= topSafe) yy -= 30;
+            else if (!hitY(yy + 30) && yy + 30 <= hPin - botSafe) yy += 30;
+          }
+          parts.push(`<button type="button" class="ds-yard-tag" data-ds-hero-house="${g.id}:${hh.id}" style="left:${yx.toFixed(0)}px;top:${yy.toFixed(0)}px" title="Ваш двор — открыть карточку избы">
+            <i class="ds-yard-key"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><circle cx="5.5" cy="6.5" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 8.6L13.5 14M11 11.5l1.6-1.6M12.2 12.7l1.5-1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></i><span>Ваш двор</span>
+          </button>`);
+        }
+      }
+    }
+
     st.shownPinIds = shownIds;
     wrap.hidden = parts.length === 0;
     wrap.innerHTML = parts.join('');
@@ -43940,6 +44147,16 @@ const DAY_SCENE = (() => {
         ev.stopPropagation();
         const h = heroA(), p = h && personPos(h.id);
         if (p && V3 && V3.on && typeof fly3D === 'function') fly3D(p.x, p.y, false, 155);
+        return;
+      }
+      const heroYard = ev.target.closest && ev.target.closest('[data-ds-hero-house]');
+      if (heroYard) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const [gid, hid] = String(heroYard.dataset.dsHeroHouse || '').split(':').map(Number);
+        if (Number.isFinite(gid) && Number.isFinite(hid) && typeof selectHouseCard === 'function') {
+          selectHouseCard(gid, hid);
+        }
         return;
       }
       const focusMiro = ev.target.closest && ev.target.closest('[data-ds-focus-miro]');
@@ -46090,6 +46307,7 @@ const CAMP_HUD = (() => {
       }
 
       hud.classList.toggle('has-roof', !!roofProgHtml);
+      hud.classList.toggle('has-intents', drafts > 0);
       heroCard.innerHTML = `
         ${drafts > 0 ? `<button type="button" class="chc-intents" data-camp="tab:hero" title="Ваши намерения исполнятся на рассвете">Намерения на завтра · <b>${drafts}</b></button>` : ''}
         <div class="chc-body">

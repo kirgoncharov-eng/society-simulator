@@ -209,9 +209,9 @@ function initPainterly3D(T) {
         float dayK = 1.0 - uNight;
         float clearDayK = dayK * (1.0 - uRain * 0.68) * (1.0 - uEvening * 0.56) * (1.0 - uMorning * 0.25);
         float L = max(0.0001, luma(col));
-        // Airy sunlit vellum midtone lift at noon; soft dewy glow in morning; moody restrained overcast rain & cozy twilight evening!
-        float liftPow = mix(1.0, mix(0.90, 0.94, uWinter), clearDayK * (1.0 - isSky * 0.55));
-        float gainK = mix(1.0, mix(1.13, 1.05, uWinter), clearDayK * (1.0 - isSky * 0.5));
+        // Airy sunlit vellum midtone lift at noon; crisp luminous winter snow; moody overcast rain & cozy twilight evening!
+        float liftPow = mix(1.0, mix(0.90, 0.89, uWinter), clearDayK * (1.0 - isSky * 0.55));
+        float gainK = mix(1.0, mix(1.13, 1.11, uWinter), clearDayK * (1.0 - isSky * 0.5));
         gainK *= mix(1.0, 0.87, uRain * dayK * (1.0 - isSky * 0.4));
         gainK *= mix(1.0, 0.78, uEvening * (1.0 - isSky * 0.35) * (1.0 - isGlow));
         float Lsun = pow(L, liftPow) * gainK;
@@ -228,7 +228,7 @@ function initPainterly3D(T) {
 
         // Cool-warm watercolor shadow lift (warm sepia-slate in noon, misty cool-blue in morning, indigo-umber in evening/rain)
         float shMask = smoothstep(0.28, 0.0, paintL) * (1.0 - isSky) * (1.0 - isGlow);
-        vec3 baseShadow = mix(vec3(0.025, 0.021, 0.016), vec3(0.015, 0.021, 0.029), uWinter);
+        vec3 baseShadow = mix(vec3(0.025, 0.021, 0.016), vec3(0.020, 0.030, 0.046), uWinter);
         baseShadow = mix(baseShadow, vec3(0.026, 0.033, 0.050), uMorning * 0.82);
         baseShadow = mix(baseShadow, vec3(0.014, 0.018, 0.040), uEvening * 0.85);
         baseShadow = mix(baseShadow, vec3(0.020, 0.025, 0.029), uRain * 0.78);
