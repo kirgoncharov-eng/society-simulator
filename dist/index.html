@@ -20834,6 +20834,60 @@ function linHeir(S, g, old) {
   const line = mem.filter(m => m !== old && m.age >= 18 && linOf(S, m) === lin).sort((a, b) => b.age - a.age);
   return line.length ? { W: line[0], how: 'line' } : null;
 }
+/* СХ.2: join the hero on the first morning after the scouts' ordinary choice of a home. */
+const SAGA_MORNING = 9 * 60;
+const SAGA_SEARCH_DAYS = 45;
+
+function heroRoofGoal(S) {
+  const H = S.hero, a = H && S._a.get(H.id), g = a && S._g.get(a.group);
+  if (!g?.home) return null;
+  const [head, members] = heroFamily(S, g, a);
+  const site = g.site?.kind === 'house' && g.site.forH === head ? g.site : null;
+  return {
+    logs: H.logs || 0,
+    need: roofCost(g),
+    frame: site ? { done: Math.min(site.prog, site.need), need: site.need } : null,
+    built: hasOwnRoof(S, g, members)
+  };
+}
+
+function sagaWoodSpot(S, a, g) {
+  const candidates = [];
+  for (let cell = 0; cell < S.wood.length; cell++) {
+    if (checkMapWood(S, g, cell)) continue;
+    const point = cellCenter(cell);
+    const distance = (point.x - a.x) ** 2 + (point.y - a.y) ** 2;
+    candidates.push({ ...point, distance });
+  }
+  candidates.sort((left, right) => left.distance - right.distance);
+  for (const { x, y } of candidates.slice(0, 8)) {
+    const order = dayWorkOption(S, { kind: 'cutWood', day: S.tick, minute: S.minute, x, y });
+    if (order.ok) return order.spot;
+  }
+  return null;
+}
+
+function prepareSagaMorning(S, heroId) {
+  const first = S._a.get(heroId);
+  if (S.tick !== 0 || S.minute !== 0 || S.hero || !first || first.age < 16 || !first.group)
+    return noDayWork('Выберите взрослого переселенца в новой саге.');
+
+  const world = restore(serialize(S));
+  setHero(world, heroId);
+  for (let day = 0; day <= SAGA_SEARCH_DAYS; day++) {
+    const a = world._a.get(heroId), g = a && world._g.get(a.group);
+    if (!a) return noDayWork('Ваш герой не дожил до первого утра в деревне.');
+    if (g?.home) {
+      world.minute = SAGA_MORNING;
+      decideCmd(world, { on: true });
+      const roof = heroRoofGoal(world);
+      const wood = !roof.built && MAP_WOOD_JOBS.has(a.job) ? sagaWoodSpot(world, a, g) : null;
+      return { ok: true, world, wood };
+    }
+    if (day < SAGA_SEARCH_DAYS) advanceDay(world);
+  }
+  return noDayWork('У общины пока нет места для поселения.');
+}
 function step(S, plans) {
   const draft = S.dayWork?.day === S.tick ? S.dayWork : null;
   delete S.dayWork;
@@ -22212,7 +22266,7 @@ function restore(str) {
   return S;
 }
 
-return { heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
