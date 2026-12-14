@@ -738,6 +738,11 @@ const CAMP_HUD = (() => {
           if (typeof startFirstRoof === 'function') startFirstRoof();
           return;
         }
+        if (act === 'roha') {
+          closeTitleScreen(false);
+          if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.openRohaScene) DAY_SCENE.openRohaScene();
+          return;
+        }
         if (act === 'observe') {
           closeTitleScreen(false);
           const go = $('go');
