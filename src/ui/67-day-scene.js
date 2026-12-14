@@ -2147,8 +2147,18 @@ const DAY_SCENE = (() => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindEvents, { once: true });
   else bindEvents();
 
+  function pinnedPersonIds() {
+    if (!S || !heroOn() || !dayWatch || document.body.classList.contains('full-ui') || document.body.classList.contains('title-screen')) return null;
+    const ids = new Set();
+    const h = heroA();
+    if (h) ids.add(h.id);
+    for (const c of st.candidates.slice(0, 3)) if (c && c.a) ids.add(c.a.id);
+    return ids;
+  }
+
   return {
     ownsMapWalk,
+    pinnedPersonIds,
     clockScale,
     clampTarget,
     resetSkip,
