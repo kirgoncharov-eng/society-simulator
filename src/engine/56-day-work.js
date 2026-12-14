@@ -50,6 +50,9 @@ function dayWorkPlan(S, plans, draft) {
   if (!toField) return result('До поля нет сухого пути.');
   const arrive = toField.arrive;
   let until = Math.min(arrive + FIELD_HELP_MINUTES, other.leave, FIELD_HELP_END);
+  for (const segment of other.workSegments || []) {
+    if (segment.end > arrive) until = Math.min(until, segment.start);
+  }
   for (const visit of visits.get(neighbour.id).visits || []) {
     if (visit.end > arrive) until = Math.min(until, visit.go);
   }

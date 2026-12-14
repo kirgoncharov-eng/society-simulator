@@ -112,6 +112,7 @@ const DAY_SCENE = (() => {
       until: Number.isFinite(until) ? until : (Number.isFinite(ord.until) ? ord.until : null),
       back: Number.isFinite(back) ? back : (Number.isFinite(ord.back) ? ord.back : null),
       activeSeg,
+      worked: segs?.filter(seg => seg.kind === 'build').reduce((n, seg) => n + seg.end - seg.start, 0) ?? cached?.minutes ?? 0,
       routeOut,
       routeBack,
       segs
@@ -243,8 +244,24 @@ const DAY_SCENE = (() => {
     return !!(p && Math.hypot(p.x - g.site.x, p.y - g.site.y) < 38);
   }
 
+  function neighbourReturnWork(id) {
+    const ret = S?.hero?.helpBack?.ret;
+    if (ret?.who !== id || ret.day !== S.tick + 1 || ret.done) return '';
+    const plan = hasDailyView() ? dailyRoutes.get(id) : null;
+    const parts = plan?.workSegments;
+    const wood = parts?.find(seg => seg.kind === 'wood');
+    if (!wood) return '';
+    const minute = S.minute;
+    if (minute >= wood.start && minute < wood.end) return 'рубит лес для вас';
+    if (minute >= parts[0].start && minute < wood.start) return 'идёт в лес';
+    if (minute >= wood.end && minute < parts.at(-1).end) return 'возвращается на поле';
+    return '';
+  }
+
   function neighborWorkLine(a, g) {
     if (!a) return '';
+    const returning = neighbourReturnWork(a.id);
+    if (returning) return returning;
     if (g && g.site && isSiteNeighbor(a, g)) {
       const what = g.site.kind === 'field' ? 'готовит общее поле' : 'трудится на общей стройке';
       return what;
@@ -778,9 +795,9 @@ const DAY_SCENE = (() => {
       if (!sp) continue;
       const isActive = tm && tm.kind === 'helpField' && tm.who === c.a.id;
       const isHot = st.hoverId === c.a.id || st.inspectId === c.a.id;
-      const sub = isActive
+      const sub = capFirst(neighbourReturnWork(c.a.id)) || (isActive
         ? (tm.until != null ? `До ${fmtMin(tm.until)}` : 'Помогаете')
-        : (c.opt && c.opt.ok ? 'Один на поле · подсобить' : 'Один на общем поле');
+        : (c.opt && c.opt.ok ? 'Один на поле · подсобить' : 'Один на общем поле'));
       parts.push(`<button type="button" class="ds-pin${isActive ? ' is-active' : ''}${isHot ? ' is-hot' : ''}" data-ds-pin="${c.a.id}" style="left:${clampX(sp.x).toFixed(0)}px;top:${sp.y.toFixed(0)}px">
         <i class="ds-pin-dot"></i><b>${esc(c.a.name)}</b><span>${esc(sub)}</span>
       </button>`);
@@ -893,7 +910,7 @@ const DAY_SCENE = (() => {
       const canBack = backOpt ? !!backOpt.ok : false;
       const backAt = backOpt && Number.isFinite(backOpt.back ?? backOpt.arrive) ? (backOpt.back ?? backOpt.arrive) : null;
       const backSub = backOpt && backOpt.ok && backAt != null
-        ? `Обратно ~${fmtDur(backAt - nowMin)} (в лес к ${fmtMin(backAt)}) · труд до прихода не засчитается`
+        ? `Обратно ~${fmtDur(backAt - nowMin)} (в лес к ${fmtMin(backAt)}) · ${backOpt.minutes > 0 ? 'сделанное на поле сохранится' : 'до поля не дошли'}`
         : (backOpt && backOpt.why) || 'Потраченное на дорогу время не вернётся';
       actHtml = `
         <div class="dsp-state">${esc(arrTxt)}</div>
@@ -984,7 +1001,7 @@ const DAY_SCENE = (() => {
         textHtml = `<b>Помощь на поле закончена</b> — возвращаетесь в лес${tm.back != null ? ` (к ${fmtMin(tm.back)})` : ''}. Вечером узнаете ответ ${esc(pname)}.`;
       }
     } else if (tm && tm.kind === 'resumeWood') {
-      textHtml = `<b>Вы свернули обратно в лес</b>${tm.back != null ? ` (придёте к ${fmtMin(tm.back)})` : ''}. Время на дорогу ушло, помощь на поле не засчиталась.`;
+      textHtml = `<b>Вы свернули обратно в лес</b>${tm.back != null ? ` (придёте к ${fmtMin(tm.back)})` : ''}. ${tm.worked ? `Помощь на поле — ${fmtDur(tm.worked)}.` : 'Время ушло на дорогу. На поле вы не успели поработать.'}`;
     } else if (inspecting && inspOpt && inspOpt.ok) {
       textHtml = `<b>Выбор:</b> уйдёте к ${esc(inspecting.a.name)} сейчас — вернётесь в лес к ${fmtMin(inspOpt.back ?? inspOpt.until)} (без рубки ${fmtDur(inspOpt.lost)}), но сдвинете общее поле.`;
     } else if (hb && hb.state === 'pledged' && hb.why) {
@@ -1049,9 +1066,7 @@ const DAY_SCENE = (() => {
 
     // Preview / active highlight segments on the sun bar
     let segWalk = null, segWork = null, segBack = null;
-    if (pv && pv.kind === 'resumeWood' && pv.opt && pv.opt.ok && Number.isFinite(pv.opt.back ?? pv.opt.arrive)) {
-      segBack = [nowMin, pv.opt.back ?? pv.opt.arrive];
-    } else if (pv && pv.kind === 'helpField' && pv.opt && pv.opt.ok) {
+    if (pv && pv.kind === 'helpField' && pv.opt && pv.opt.ok) {
       const arr = Number.isFinite(pv.opt.arrive) ? pv.opt.arrive : nowMin + 25;
       const unt = Number.isFinite(pv.opt.until) ? pv.opt.until : arr + 90;
       segWalk = [nowMin, arr];
@@ -1095,7 +1110,7 @@ const DAY_SCENE = (() => {
       segWalk ? segWalk.join('-') : '',
       segWork ? segWork.join('-') : '',
       segBack ? segBack.join('-') : '',
-      pv ? `${pv.kind}:${pv.who?.id || ''}` : '',
+      pv?.kind === 'helpField' ? `help:${pv.who?.id || ''}` : '',
       hb ? `${hb.state}:${hb.why || ''}` : ''
     ].join('|');
 
@@ -1126,8 +1141,8 @@ const DAY_SCENE = (() => {
       : '';
 
     const backAt = backOpt && Number.isFinite(backOpt.back ?? backOpt.arrive) ? (backOpt.back ?? backOpt.arrive) : null;
-    const backHint = st.hoverBack && backOpt && backOpt.ok && backAt != null
-      ? `<div class="dsb-note warn">Обратно ~${fmtDur(backAt - nowMin)} (в лесу к ${fmtMin(backAt)}) · помощь до прихода не засчитается</div>`
+    const backHint = backOpt && backOpt.ok && backAt != null
+      ? `<div class="dsb-note warn">Обратно ~${fmtDur(backAt - nowMin)} (в лесу к ${fmtMin(backAt)}) · ${backOpt.minutes > 0 ? 'сделанное на поле сохранится' : 'до поля не дошли'}</div>`
       : (pv && pv.kind === 'helpField' && pv.opt && pv.opt.ok
         ? `<div class="dsb-note">Приход в ${fmtMin(pv.opt.arrive)} · помощь до ${fmtMin(pv.opt.until)}${Number.isFinite(pv.opt.back) ? ` · в лес к ${fmtMin(pv.opt.back)}` : ''}${Number.isFinite(pv.opt.lost) ? ` (без рубки ${fmtDur(pv.opt.lost)})` : ''}</div>`
         : (hb && hb.why && (hb.state === 'pledged' || hb.state === 'paid' || hb.state === 'owed')
@@ -1177,6 +1192,7 @@ const DAY_SCENE = (() => {
       fieldNeed: rs.fieldNeed,
       hadHelp: st.dayBase.hadHelp,
       hadTurnBack: st.dayBase.hadTurnBack,
+      worked: S.hero.fieldHelp?.day === fromDay ? S.hero.fieldHelp.minutes : 0,
       hb
     };
     playing = false;
@@ -1244,7 +1260,7 @@ const DAY_SCENE = (() => {
     if (sm.hb && sm.hb.state === 'paid' && sm.hb.ret && sm.hb.ret.day === sm.toDay) {
       logsNote = `Из них +${fmtNum(sm.hb.logs || 0, 2)} воза срубил в ваш зачёт ${sm.hb.name}.`;
     } else if (sm.hadTurnBack) {
-      logsNote = 'Часть утра ушла на дорогу туда и обратно.';
+      logsNote = sm.worked ? 'Часть утра ушла на дорогу и работу в поле.' : 'Часть утра ушла на дорогу туда и обратно.';
     } else if (sm.hadHelp) {
       logsNote = 'Меньше полного дня — часть утра ушла на общее поле.';
     }
@@ -1252,10 +1268,10 @@ const DAY_SCENE = (() => {
     let fieldNote = 'Миро работал на поле один.';
     if (sm.hb && sm.hb.state === 'paid' && sm.hb.ret && sm.hb.ret.day === sm.toDay) {
       fieldNote = `${sm.hb.name} отдал часть утра вашему лесу — на поле сделано чуть меньше.`;
-    } else if (sm.hadHelp && !sm.hadTurnBack) {
-      fieldNote = 'Вы с Миро сдвинули общее поле вместе.';
+    } else if (sm.worked > 0) {
+      fieldNote = `Вклад вашей работы за ${fmtDur(sm.worked)} вошёл в итог поля.`;
     } else if (sm.hadTurnBack) {
-      fieldNote = 'Вы свернули до конца дела — труд на поле не засчитался.';
+      fieldNote = 'Миро справился сам. Вы развернулись в пути.';
     }
 
     const miro = S._a.get(sm.hb?.who || ROHA_SCENE.miroId);
@@ -1274,7 +1290,7 @@ const DAY_SCENE = (() => {
     const isPledged = sm.hb && sm.hb.state === 'pledged';
     const isPaid = sm.hb && sm.hb.state === 'paid' && sm.hb.ret && sm.hb.ret.day === sm.toDay;
     const primaryAct = isPledged
-      ? `<button type="button" class="dss-btn primary" data-ds-sum-next>До утра дня ${sm.toDay + 1} · увидеть ответ ${esc(quoteName)}</button>`
+      ? `<button type="button" class="dss-btn primary" data-ds-sum-stay data-ds-follow-answer="${miro?.id ?? ROHA_SCENE.miroId}">Посмотреть, как ${esc(quoteName)} поможет</button>`
       : (isPaid
         ? `<button type="button" class="dss-btn primary" data-ds-sum-exit>Продолжить кампанию</button>`
         : `<button type="button" class="dss-btn primary" data-ds-sum-stay>Встретить утро дня ${sm.toDay}</button>`);
@@ -1304,7 +1320,7 @@ const DAY_SCENE = (() => {
         </div>
         <div class="dss-acts">
           <button type="button" class="dss-btn" data-ds-restart>Попробовать другой выбор</button>
-          ${isPledged ? `<button type="button" class="dss-btn" data-ds-sum-stay>Смотреть день ${sm.toDay}</button>` : ''}
+          ${isPledged ? `<button type="button" class="dss-btn" data-ds-sum-next>Перейти к итогу дня ${sm.toDay}</button>` : ''}
           ${primaryAct}
         </div>
       </div>`;
@@ -1324,7 +1340,7 @@ const DAY_SCENE = (() => {
       const backOpt = contract ? queryOption('resumeWood', null, nowMin) : null;
       if (backOpt && backOpt.ok) {
         const backAt = backOpt.back ?? backOpt.arrive;
-        const sub = Number.isFinite(backAt) ? `Вернётесь в лес к ${fmtMin(backAt)} · труд до прихода не засчитается` : 'Время дороги не вернётся';
+        const sub = Number.isFinite(backAt) ? `Вернётесь в лес к ${fmtMin(backAt)} · ${backOpt.minutes > 0 ? 'сделанное на поле сохранится' : 'до поля не дошли'}` : 'Время дороги не вернётся';
         return `<button type="button" class="ci-act" data-ds-act="resumeWood" data-ds-hover-back><b>Свернуть обратно в лес</b><small>${esc(sub)}</small></button>`;
       }
       return '';
@@ -1557,10 +1573,13 @@ const DAY_SCENE = (() => {
         return;
       }
       if (ev.target.closest && ev.target.closest('[data-ds-restart]')) {
-        openRohaScene({ paused: false });
+        openRohaScene({ paused: true });
         return;
       }
-      if (ev.target.closest && ev.target.closest('[data-ds-sum-stay]')) {
+      const stay = ev.target.closest?.('[data-ds-sum-stay]');
+      if (stay) {
+        if (stay.dataset.dsFollowAnswer && typeof startPersonFollow === 'function')
+          startPersonFollow(+stay.dataset.dsFollowAnswer);
         st.summary = null;
         snapshotDayBase();
         updateSummary();
@@ -1652,7 +1671,7 @@ const DAY_SCENE = (() => {
       const hov = ev.target.closest && ev.target.closest('[data-ds-hover]');
       if (hov) { setHover(+hov.dataset.dsHover); return; }
       if (ev.target.closest && ev.target.closest('[data-ds-hover-back]')) {
-        if (!st.hoverBack) { st.hoverBack = true; updateDayBar(true); }
+        st.hoverBack = true;
       }
     });
 
@@ -1661,7 +1680,7 @@ const DAY_SCENE = (() => {
         setHover(null);
       }
       if (ev.target.closest && ev.target.closest('[data-ds-hover-back]')) {
-        if (st.hoverBack) { st.hoverBack = false; updateDayBar(true); }
+        st.hoverBack = false;
       }
     });
 
