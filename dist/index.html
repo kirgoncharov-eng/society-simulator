@@ -2289,7 +2289,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm89', date: '2026-12-13', note: 'жители выходят из дома через дверь и обходят постройки' };
+const MODEL = { v: 'm90', date: '2026-12-14', note: 'герой может оставить рубку и помочь на поле' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -9776,7 +9776,7 @@ function prepareDay(S) {
   const end = restore(serialize(S)), plans = new Map();
   step(end, plans);
   dayLife(end, plans); // Ж3: errands, meals, visits, evenings and children of the watched day (55-day-life.js)
-  preparedDayEnds.set(S, { end, params: JSON.stringify(S.params) });
+  preparedDayEnds.set(S, { end, params: JSON.stringify(S.params), dayWork: S.dayWork });
   return { end, plans };
 }
 
@@ -9977,6 +9977,8 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
 }
 
 function routinePosition(plan, minute, position) {
+  const work = plan.workSegments?.find(s => s.start <= minute && minute < s.end);
+  if (work) { dayWorkPosition(work, minute, position); return; }
   if (plan.visits && visitPosition(plan.visits, minute, position)) return;
   if (plan.sea) {
     if (seaBoatPosition(plan.sea, minute, position)) return;
@@ -10086,6 +10088,7 @@ function addVisit(S, plan, kind, place, t, stay, where) {
     const out = route ? Math.max(1, Math.ceil(route.length / WALK_SPEED)) : 0;
     const go = Math.round(t) - out, end = Math.round(t) + stay + out;
     if (go < s.from || end > s.to || go < 0 || end >= DAY_MINUTES) continue;
+    if (plan.workSegments?.some(step => step.start < end && step.end > go)) continue;
     const V = plan.visits || [];
     if (V.some(v => go < v.end + 2 && end > v.go - 2)) return null;
     const stop = route ? route.points[route.points.length - 1] : place;
@@ -10281,6 +10284,8 @@ function visitPosition(visits, minute, position) {
 }
 // what the person is doing at this minute: the key of LIFE_WORD
 function routineDoing(plan, minute) {
+  const work = plan.workSegments?.find(s => s.start <= minute && minute < s.end);
+  if (work) return work.kind === 'build' ? 'work' : 'walk';
   for (const v of plan.visits || []) if (minute > v.go && minute < v.end) return minute < v.at || minute > v.back ? 'walk' : v.kind;
   const k = plan.kind, carried = k === 'carried';
   const at = carried ? 'carried' : k === 'yard' ? 'yard' : k === 'beside' ? 'beside' : k === 'rite' ? plan.rite || 'feast' : k === 'home' ? 'home' : 'work';
@@ -10692,6 +10697,137 @@ function seaFishingView(S, group) {
   const g = S._g.get(group);
   return g?.home ? { launch: launchPoint(S, g),
     boats: (g.fishingBoats || []).map(b => ({ ...b })), pierSite: g.site?.kind === 'pier' ? g.site : null } : null;
+}
+/* С1.1 — one detour from the hero's timber shift to an existing common field. */
+const FIELD_HELP_MINUTES = 90;
+const FIELD_HELP_END = 12 * 60;
+const noDayWork = why => ({ ok: false, why });
+
+function dayWorkLeg(S, a, from, to, start, loaded) {
+  const route = walkingRoute(S, a, from.x, from.y, to.x, to.y);
+  if (!route || route.crossings.length || route.backCrossings.length) return null;
+  const minutes = Math.ceil(route.length / (loaded ? LOAD_SPEED : WALK_SPEED));
+  return { route, start, arrive: start + minutes, end: start + minutes, kind: 'walk' };
+}
+
+function dayWorkPosition(leg, minute, point) {
+  if (leg.route) {
+    const duration = leg.arrive - leg.start;
+    positionOnRoute(leg.route, leg.route.length * (duration ? clamp((minute - leg.start) / duration, 0, 1) : 1), point);
+  } else {
+    point.x = leg.place.x;
+    point.y = leg.place.y;
+  }
+}
+
+function dayWorkPlan(S, plans, draft) {
+  const a = heroDeciding(S), p = plans?.get(draft.by);
+  const g = a && S._g.get(a.group), site = g?.site;
+  const out = draft.orders[0];
+  const result = why => ({ result: noDayWork(why) });
+  if (a?.id !== draft.by || a.htask !== 'roof' || a.job !== 'wood' || a.firewood || p?.kind !== 'wood' ||
+      !p.route || p.leave == null || p.blocked || !g?.home || unfree(a))
+    return result('Сейчас вы не рубите лес на свою избу.');
+  if (out.minute < p.arrive || out.minute >= p.leave)
+    return result('Сначала дойдите до леса, пока рабочий день ещё не закончился.');
+
+  const neighbour = S._agentsById[out.who], other = plans.get(out.who);
+  if (site?.kind !== 'field' || site.owner || !buildAllowed(S, g, site, constructionSeason(S, g)) ||
+      !neighbour || neighbour === a || neighbour.group !== g.id || other?.kind !== 'build' ||
+      other.blocked || other.leave == null || !nearSite(other.destination, site))
+    return result('На общем поле сейчас некому помочь.');
+
+  // Consult the two actors' ordinary errands. An unstarted decorative errand of the
+  // player can be dropped, but an absence already under way or the field worker's
+  // own errands must not turn into work.
+  const visits = new Map([[a.id, { ...p }], [neighbour.id, { ...other }]]);
+  dayLife(S, visits);
+  if (visits.get(a.id).visits?.some(v => v.go < out.minute && out.minute < v.end))
+    return result('Завершите текущее дело, прежде чем идти на поле.');
+  // Keep the return conservative while the hero is carrying any timber worked before the detour.
+  const loaded = (a.load || 0) > 0 || out.minute > p.arrive;
+  const toField = dayWorkLeg(S, a, p.destination, other.destination, out.minute, loaded);
+  if (!toField) return result('До поля нет сухого пути.');
+  const arrive = toField.arrive;
+  let until = Math.min(arrive + FIELD_HELP_MINUTES, other.leave, FIELD_HELP_END);
+  for (const visit of visits.get(neighbour.id).visits || []) {
+    if (visit.end > arrive) until = Math.min(until, visit.go);
+  }
+  if (arrive < other.arrive || until <= arrive) return result('Вместе поработать до обеда уже не выйдет.');
+  const helping = { start: arrive, end: until, place: other.destination, kind: 'build' };
+  let back = dayWorkLeg(S, a, other.destination, p.destination, until, loaded);
+  if (!back || back.arrive > p.leave) return result('Не успеете вернуться в лес засветло.');
+
+  const segments = [toField, helping, back];
+  let helpMinutes = until - arrive;
+  if (draft.orders.length > 1) {
+    const minute = draft.orders[1].minute;
+    const i = segments.findIndex(s => s.start <= minute && minute < s.end);
+    if (i < 0 || i === 2) return result('Вы уже возвращаетесь к рубке.');
+    const leg = segments[i], at = {};
+    dayWorkPosition(leg, minute, at);
+    back = dayWorkLeg(S, a, at, p.destination, minute, loaded);
+    if (!back || back.arrive > p.leave) return result('Отсюда не успеете вернуться в лес засветло.');
+    segments.splice(i + 1, segments.length - i - 1, back);
+    leg.end = minute;
+    helpMinutes = Math.max(0, minute - arrive);
+  }
+
+  const lost = back.arrive - out.minute;
+  const shift = p.leave - p.arrive;
+  p.workSegments = segments;
+  return {
+    a, g, site, who: out.who, helpMinutes,
+    woodFraction: clamp(1 - lost / shift, 0, 1), fieldFraction: helpMinutes / shift,
+    fieldPlace: other.destination,
+    result: { ok: true, arrive: draft.orders.length > 1 ? back.arrive : arrive,
+      until: draft.orders.length > 1 ? back.arrive : until, back: back.arrive, lost, minutes: helpMinutes }
+  };
+}
+
+function dayWorkCandidate(S, o) {
+  if (!o || o.day !== S.tick || !Number.isSafeInteger(o.minute) || o.minute < S.minute || o.minute >= DAY_MINUTES)
+    return noDayWork('Момент для этого действия уже прошёл.');
+  const a = heroDeciding(S);
+  if (!a || a.htask !== 'roof') return noDayWork('Сначала выберите рубку на свою избу.');
+  const before = S.dayWork;
+  if (before && (before.day !== S.tick || before.by !== a.id)) return noDayWork('Герой или день уже сменился.');
+  const orders = before?.orders || [];
+  if (!orders.length) {
+    if (o.kind !== 'helpField' || !Number.isSafeInteger(o.who)) return noDayWork('Выберите, кому помочь на поле.');
+    return { ok: true, draft: { day: S.tick, by: a.id, orders: [{ kind: 'helpField', who: o.who, minute: o.minute }] } };
+  }
+  if (orders.length !== 1 || o.kind !== 'resumeWood' || o.minute <= orders[0].minute)
+    return noDayWork('Сегодня вы уже меняли этот путь.');
+  return { ok: true, draft: { ...before, orders: [...orders, { kind: 'resumeWood', minute: o.minute }] } };
+}
+
+function previewDayWork(S, o) {
+  const proposed = dayWorkCandidate(S, o);
+  if (!proposed.ok) return { result: proposed };
+  const world = restore(serialize(S));
+  world.dayWork = proposed.draft;
+  const work = step(world);
+  return { draft: proposed.draft, result: work?.result || noDayWork('Это дело сейчас недоступно.') };
+}
+
+function dayWorkOption(S, o) { return previewDayWork(S, o).result; }
+
+function orderDayWork(S, o) {
+  const { draft, result } = previewDayWork(S, o);
+  if (result.ok) S.dayWork = draft;
+  return result;
+}
+
+function workCommonField(S, g, m, work, effort, season) {
+  if (work?.a !== m || work.g !== g || work.site !== g.site || !work.helpMinutes || effort <= 0)
+    return false;
+  // Only path-qualified labour at this field. Reuse workSite and its completion rules.
+  const before = g.site.prog;
+  if (!workSite(S, g, { ...m, ...work.fieldPlace }, effort, season)) return false;
+  const added = Math.min(work.site.need, work.site.prog) - before;
+  if (added > 0) S.hero.fieldHelp = { day: S.tick - 1, who: work.who, minutes: work.helpMinutes, effort: added };
+  return added > 0;
 }
 /* ---------- the hour of an event and the day of the month for decisions (Ч4) ---------- */
 // Every event gets an hour by its kind: the band strikes at dawn, the assembly meets in the morning, the dead are buried
@@ -19874,7 +20010,7 @@ function advanceDay(S, plans) {
 function commitPreparedDay(S, end) {
   const prepared = preparedDayEnds.get(S);
   if (!prepared || prepared.end !== end || end.tick !== S.tick + 1 ||
-      prepared.params !== JSON.stringify(S.params)) return null;
+      prepared.params !== JSON.stringify(S.params) || prepared.dayWork !== S.dayWork) return null;
   preparedDayEnds.delete(S);
   // A draft may have arrived or changed since the copy was made in prepareDay.
   if (S.dayIntents) {
@@ -19950,6 +20086,9 @@ function linHeir(S, g, old) {
   return line.length ? { W: line[0], how: 'line' } : null;
 }
 function step(S, plans) {
+  const draft = S.dayWork?.day === S.tick ? S.dayWork : null;
+  delete S.dayWork;
+  if (draft && !plans) plans = new Map();
   S.tick++;
   S.minute = 0;
   advanceWeather(S);
@@ -19978,11 +20117,12 @@ function step(S, plans) {
   const traders = S._movingTraders || (S._movingTraders = []);
   traders.length = 0;
   const fishing = move(S, plans, light, season, traders);
+  const work = draft && dayWorkPlan(S, plans, draft);
   deliver(S);
   caravans(S, traders);
   wars(S);
   if (S.tick % 6 === 0) patrol(S);
-  produce(S, fishing, light, season);
+  produce(S, fishing, light, season, work);
   lifecycle(S, season);
   births(S);
   if (S.tick % 30 === 0) { trailsMonth(S); monthly(S); }
@@ -19994,6 +20134,7 @@ function step(S, plans) {
   resolveBeerDeaths(S);
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
   if (S.hero) { heroDay(S); seasonDay(S); askDay(S); ordersDay(S); bossDay(S); } // КМ1.3: what the hero came to know today
+  return work;
 }
 
 function nodeOf(S, id) {
@@ -20233,7 +20374,7 @@ function interact(S, a, b) {
   }
 }
 
-function produce(S, fishing, light, season) {
+function produce(S, fishing, light, season, work) {
   const P = S.params, claims = new Map(), agentsById = S._agentsById;
   const cropDrought = S.tick < S.drought ? 0.4 : 1;
   const cropScarcity = 1.2 - 0.5 * P.scarcity;
@@ -20274,7 +20415,9 @@ function produce(S, fishing, light, season) {
         continue;
       }
       const job = m.job;
-      const e = jobSkill(m, job) * m.energy * tm * b.f;
+      const split = work?.a === m ? work : null;
+      const fieldEffort = split?.helpMinutes ? jobSkill(m, 'build') * m.energy * tm * b.f * split.fieldFraction : 0;
+      const e = jobSkill(m, job) * m.energy * tm * b.f * (split ? split.woodFraction : 1);
       let worked = false;
       if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.12 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
       else if (job === 'farm') {
@@ -20342,10 +20485,15 @@ function produce(S, fishing, light, season) {
         }
       }
       else if (g.craftOrders?.[job]) worked = craftWork(S, g, m, e * syn);
-      if (worked) {
+      const helped = split && workCommonField(S, g, m, split, fieldEffort * syn, buildingSeason);
+      if (worked || helped) {
         if (harvest && job === 'farm') harvest.farmDays++;
-        m.eff += e; m.energy -= effortCost * b.f; workers++;
-        const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009;
+        const woodTime = worked ? (split ? split.woodFraction : 1) : 0;
+        m.eff += (worked ? e : 0) + (helped ? fieldEffort : 0);
+        m.energy -= effortCost * b.f * (woodTime + (helped ? split.fieldFraction : 0));
+        workers++;
+        if (!worked) continue;
+        const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009 * woodTime;
         if (before < 1 && m.xp[m.job] >= 1) { m.master = m.job; bio(S, m, 'master', `Становится мастером: ${TITLE[m.job]}${m.teacherName ? `, как ${m.sex === 'f' ? 'её' : 'его'} учитель ${m.teacherName}` : ''}`); if (!S.masters) S.masters = {}; if (!S.masters[m.job]) { S.masters[m.job] = 1; log(S, 'tech', `${m.name} становится первым в мире: ${TITLE[m.job]}`, m.x, m.y, g.hue, { why: `Три года одной и той же работы. Опыт поднимает выработку на 60%, поэтому вождь ставит мастера на его дело в первую очередь. Так рождается специализация.`, who: [m.id], gs: [g.id] }); } }
       }
     }
@@ -21310,7 +21458,7 @@ function restore(str) {
   return S;
 }
 
-return { heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

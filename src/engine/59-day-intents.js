@@ -118,7 +118,7 @@ function advanceDay(S, plans) {
 function commitPreparedDay(S, end) {
   const prepared = preparedDayEnds.get(S);
   if (!prepared || prepared.end !== end || end.tick !== S.tick + 1 ||
-      prepared.params !== JSON.stringify(S.params)) return null;
+      prepared.params !== JSON.stringify(S.params) || prepared.dayWork !== S.dayWork) return null;
   preparedDayEnds.delete(S);
   // A draft may have arrived or changed since the copy was made in prepareDay.
   if (S.dayIntents) {
