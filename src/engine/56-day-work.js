@@ -92,10 +92,22 @@ function dayWorkCandidate(S, o) {
   if (!o || o.day !== S.tick || !Number.isSafeInteger(o.minute) || o.minute < S.minute || o.minute >= DAY_MINUTES)
     return noDayWork('Момент для этого действия уже прошёл.');
   const a = heroDeciding(S);
-  if (!a || a.htask !== 'roof') return noDayWork('Сначала выберите рубку на свою избу.');
+  if (!a) return noDayWork('Сначала войдите в жизнь героя.');
   const before = S.dayWork;
   if (before && (before.day !== S.tick || before.by !== a.id)) return noDayWork('Герой или день уже сменился.');
   const orders = before?.orders || [];
+  if (o.kind === 'cutWood') {
+    if (orders.length) return noDayWork('У вас уже есть приказ на этот день.');
+    const g = S._g.get(a.group), { x, y } = o;
+    if (!g?.home || !MAP_WOOD_JOBS.has(a.job)) return noDayWork('Сейчас вы не можете отлучиться на рубку.');
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || y < 0 || x >= N * CS || y >= N * CS)
+      return noDayWork('Выберите лес на карте острова.');
+    const cell = cellAt(x, y), warning = checkMapWood(S, g, cell);
+    if (warning) return noDayWork(warning);
+    return { ok: true, draft: { day: S.tick, by: a.id, orders: [{ kind: 'cutWood', cell, minute: o.minute }] } };
+  }
+  if (orders[0]?.kind === 'cutWood') return noDayWork('На сегодня вы уже выбрали лес для рубки.');
+  if (a.htask !== 'roof') return noDayWork('Сначала выберите рубку на свою избу.');
   if (!orders.length) {
     if (o.kind !== 'helpField' || !Number.isSafeInteger(o.who)) return noDayWork('Выберите, кому помочь на поле.');
     return { ok: true, draft: { day: S.tick, by: a.id, orders: [{ kind: 'helpField', who: o.who, minute: o.minute }] } };
@@ -111,7 +123,10 @@ function previewDayWork(S, o) {
   const world = restore(serialize(S));
   world.dayWork = proposed.draft;
   const work = step(world);
-  return { draft: proposed.draft, result: work?.result || noDayWork('Это дело сейчас недоступно.') };
+  const result = work?.result || noDayWork('Это дело сейчас недоступно.');
+  if (o.kind === 'cutWood' && result.ok && !result.logs)
+    return { result: noDayWork('Сегодня с этой лесосеки не получится доставить дерево.') };
+  return { draft: proposed.draft, result };
 }
 
 function dayWorkOption(S, o) { return previewDayWork(S, o).result; }
