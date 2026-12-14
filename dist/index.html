@@ -25076,9 +25076,12 @@ function renderBuilding3D(kit, item, g, W0, opts = {}) {
   const def = MODEL_REGISTRY[kind];
   if (!def || !def.build3D) return false;
   const ang = opts.angle !== undefined ? opts.angle : (item.angle !== undefined ? item.angle : houseAngle2D(item, g));
-  const B = makeLocalBuilder3D(kit, item.x, item.y, ang, !!def.seatEach);
+  const fit = opts.fit || null;
+  const rx = fit ? fit.x : item.x;
+  const rz = fit ? fit.y : item.y;
+  const B = makeLocalBuilder3D(kit, rx, rz, ang, !!def.seatEach);
   const state = normalizeBuildState(item);
-  def.build3D(B, item, state, { g, W0, P: kit.pal(C.dark), ...opts });
+  def.build3D(B, item, state, { g, W0, P: kit.pal(C.dark), fitScale: fit ? fit.scale : 1, ...opts });
   return true;
 }
 
@@ -25128,7 +25131,7 @@ function renderSite2D(c, st, g, W0, opts = {}) {
 
 /* ---------- Shared terrain-hugging open rail wattle fence (true 3D basis — ZERO Euler flip bugs, zero cliff/house clipping!) ---------- */
 let _fenceM4 = null, _fenceVx = null, _fenceVy = null, _fenceVz = null;
-function addSlopeFence3D(kit, a, b0, P, railH = 0.96, skipKey = null) {
+function addSlopeFence3D(kit, a, b0, P, railH = 0.96, skipKey = null, baseY = null) {
   const totalLen = Math.hypot(b0.x - a.x, b0.y - a.y); if (totalLen < 0.8) return;
   const T = kit.T;
   if (!_fenceM4) {
@@ -25147,9 +25150,10 @@ function addSlopeFence3D(kit, a, b0, P, railH = 0.96, skipKey = null) {
     const bx = a.x + (b0.x - a.x) * t1, bz = a.y + (b0.y - a.y) * t1;
     const yA = gh(ax, az), yB = gh(bx, bz);
     const segLen = totalLen / nSub;
-    // Skip segments entering water, scaling steep rock cliffs, or cutting through a neighbor's house/building!
+    // Р4: Skip segments entering water, climbing steep hillsides, floating far from house elevation, or cutting through buildings!
     if (yA < waterFloor || yB < waterFloor) { placedEnd = false; continue; }
-    if (Math.abs(yB - yA) / Math.max(0.5, segLen) > 0.62) { placedEnd = false; continue; }
+    if (Math.abs(yB - yA) / Math.max(0.5, segLen) > 0.34) { placedEnd = false; continue; }
+    if (baseY !== null && (Math.abs(yA - baseY) > 2.4 || Math.abs(yB - baseY) > 2.4)) { placedEnd = false; continue; }
     const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5, my = (yA + yB) * 0.5;
     if (checkOther && (isPointInsideOtherBuilding3D(mx, mz, skipKey, 0.35) || isPointInsideOtherBuilding3D(ax, az, skipKey, 0.15) || isPointInsideOtherBuilding3D(bx, bz, skipKey, 0.15))) {
       placedEnd = false;
@@ -25200,19 +25204,20 @@ function renderYard3D(kit, hh, P, g = null) {
   }
   if (lay.fence && lay.fence.length === 4) {
     const skipKey = g ? `h:${g.id}:${hh.id}` : null;
+    const baseY = gh(hh.x, hh.y);
     const [p0, p1, p2, p3] = lay.fence, gate = lay.gate;
-    addSlopeFence3D(kit, p1, p2, P, 1.05, skipKey);
-    addSlopeFence3D(kit, p2, p3, P, 1.05, skipKey);
-    addSlopeFence3D(kit, p3, p0, P, 1.05, skipKey);
+    addSlopeFence3D(kit, p1, p2, P, 1.05, skipKey, baseY);
+    addSlopeFence3D(kit, p2, p3, P, 1.05, skipKey, baseY);
+    addSlopeFence3D(kit, p3, p0, P, 1.05, skipKey, baseY);
     if (gate) {
       const dx = p1.x - p0.x, dy = p1.y - p0.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, gap = Math.min(2.4, l * 0.26);
       const gL = { x: gate.x - ux * gap, y: gate.y - uy * gap }, gR = { x: gate.x + ux * gap, y: gate.y + uy * gap };
-      addSlopeFence3D(kit, p0, gL, P, 1.05, skipKey);
-      addSlopeFence3D(kit, gR, p1, P, 1.05, skipKey);
+      addSlopeFence3D(kit, p0, gL, P, 1.05, skipKey, baseY);
+      addSlopeFence3D(kit, gR, p1, P, 1.05, skipKey, baseY);
       const waterFloor = (typeof WATER_Y === 'number' ? WATER_Y : -3.6) + 0.45;
       const yL = gh(gL.x, gL.y), yR = gh(gR.x, gR.y);
-      const okL = yL >= waterFloor && (!skipKey || !isPointInsideOtherBuilding3D(gL.x, gL.y, skipKey, 0.2));
-      const okR = yR >= waterFloor && (!skipKey || !isPointInsideOtherBuilding3D(gR.x, gR.y, skipKey, 0.2));
+      const okL = yL >= waterFloor && Math.abs(yL - baseY) <= 2.4 && (!skipKey || !isPointInsideOtherBuilding3D(gL.x, gL.y, skipKey, 0.2));
+      const okR = yR >= waterFloor && Math.abs(yR - baseY) <= 2.4 && (!skipKey || !isPointInsideOtherBuilding3D(gR.x, gR.y, skipKey, 0.2));
       if (okL) kit.pools.woodCyl.add(gL.x, yL + 1.12, gL.y, 0.36, 2.30, 0.36, 0, P.palisade);
       if (okR) kit.pools.woodCyl.add(gR.x, yR + 1.12, gR.y, 0.36, 2.30, 0.36, 0, P.palisade);
       // Classic early-medieval post-and-lintel timber yard gate crossbar (ворота — like Ваш двор in 01-explore-clean.jpg!)
@@ -25221,7 +25226,7 @@ function renderYard3D(kit, hh, P, g = null) {
         const gYaw = -Math.atan2(uy, ux);
         kit.pools.woodBox.add(mx, my, mz, gap * 2 + 0.75, 0.26, 0.30, gYaw, P.darkTimber);
       }
-    } else addSlopeFence3D(kit, p0, p1, P, 1.05, skipKey);
+    } else addSlopeFence3D(kit, p0, p1, P, 1.05, skipKey, baseY);
   }
 }
 
@@ -25326,7 +25331,9 @@ function putLogBuilding3D(B, x, y, z, w, wallH, d, wCol, rCol, roofType = 'thatc
 
 /* ---------- Register B1 Houses (hut, house, long, hall) ---------- */
 function buildHouseCommon3D(B, hh, state, ctx, spec) {
-  const { width: w, depth: d } = houseFootprint(hh);
+  const { width: rawW, depth: rawD } = houseFootprint(hh);
+  const fitSc = Number.isFinite(ctx.fitScale) ? ctx.fitScale : 1;
+  const w = rawW * fitSc, d = rawD * fitSc;
   const P = ctx.P;
   if (state === 'ruin' || state === 'burned') {
     buildGenericRuin3D(B, w, d, state, P);
@@ -25452,6 +25459,8 @@ function drawWornCrack2D(c, w, d, px) {
 registerBuildingKind('shelter', {
   label: 'шалаш', fp: { width: 4, depth: 3 },
   build3D(B, sh, _state, { P, nightGlow, winter }) {
+    // Р4: Low packed-earth foundation skirt so lean-to shelters on hillsides never float at corners
+    B.put('earthBox', 0, -0.78, 0, 5.2, 1.85, 4.6, P.earth || P.rot);
     if (B.kit.pools.shelter) {
       const tint = new B.kit.T.Color(winter ? 0xe8ece8 : 0xf7f2e8);
       B.put('shelter', 0, 0, 0, 1.12, 1.12, 1.12, tint);
@@ -25491,7 +25500,9 @@ registerBuildingKind('hut', {
     });
   },
   draw2D(c, hh, state, { px }) {
-    const { width: w, depth: d } = houseFootprint(hh);
+    const { width: rawW, depth: rawD } = houseFootprint(hh);
+  const fitSc = Number.isFinite(ctx.fitScale) ? ctx.fitScale : 1;
+  const w = rawW * fitSc, d = rawD * fitSc;
     if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, w, d, state, px); return; }
     const rot = state === 'worn';
     c.fillStyle = rot ? (C.dark ? '#5a4e3e' : '#736553') : (C.dark ? '#6f6548' : '#8a7e5c');
@@ -25514,7 +25525,9 @@ registerBuildingKind('house', {
     });
   },
   draw2D(c, hh, state, { fill, roof, px }) {
-    const { width: w, depth: d } = houseFootprint(hh);
+    const { width: rawW, depth: rawD } = houseFootprint(hh);
+  const fitSc = Number.isFinite(ctx.fitScale) ? ctx.fitScale : 1;
+  const w = rawW * fitSc, d = rawD * fitSc;
     if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, w, d, state, px); return; }
     const rot = state === 'worn';
     const wallCol = rot ? (C.dark ? '#584b3d' : '#736352') : (hh.earth ? (C.dark ? '#a7926e' : '#c4ae82') : fill);
@@ -25539,7 +25552,9 @@ registerBuildingKind('long', {
     });
   },
   draw2D(c, hh, state, { fill, roof, px }) {
-    const { width: w, depth: d } = houseFootprint(hh);
+    const { width: rawW, depth: rawD } = houseFootprint(hh);
+  const fitSc = Number.isFinite(ctx.fitScale) ? ctx.fitScale : 1;
+  const w = rawW * fitSc, d = rawD * fitSc;
     if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, w, d, state, px); return; }
     const rot = state === 'worn';
     const baseCol = rot ? (C.dark ? '#544739' : '#6c5c4b') : roof;
@@ -25568,7 +25583,9 @@ registerBuildingKind('hall', {
     });
   },
   draw2D(c, hh, state, { fill, roof, px }) {
-    const { width: w, depth: d } = houseFootprint(hh);
+    const { width: rawW, depth: rawD } = houseFootprint(hh);
+  const fitSc = Number.isFinite(ctx.fitScale) ? ctx.fitScale : 1;
+  const w = rawW * fitSc, d = rawD * fitSc;
     if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, w, d, state, px); return; }
     const rot = state === 'worn';
     const baseCol = rot ? (C.dark ? '#5d4d3c' : '#74614d') : roof;
@@ -30849,11 +30866,15 @@ registerBuildingKind('saltern', {
     const { width: w, depth: d } = buildFootprint(bd);
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
     const worn = state === 'worn';
-    const saltWhite = new B.kit.T.Color(0xeeece4);
+    const saltCrust = new B.kit.T.Color(0xd8d4c8);
     putLogBuilding3D(B, -1.2, 0, 0, w * 0.72, 4.0, d * 0.84, worn ? P.rot : P.logWall, worn ? P.rot : P.daubRoof, 'thatch', 0, worn, false, P);
-    B.put('stoneBox', 3.2, 0.8, 0, 3.8, 1.6, 4.8, P.stone);
-    B.put('accentBox', 3.2, 1.7, 0, 3.0, 0.5, 4.0, saltWhite); // white salt crystals in pan
-    B.put('accentBox', -4.2, 0.8, d * 0.45, 2.0, 1.6, 1.8, saltWhite); // salt sacks
+    // Stone brine-hearth pan with wooden rim and recessed pale salt crust (replaces untextured white cube!)
+    B.put('stoneBox', 3.0, 0.65, 0, 3.6, 1.3, 4.4, P.stone);
+    B.put('woodBox', 3.0, 1.32, 0, 3.3, 0.24, 4.1, P.darkTimber);
+    B.put('earthBox', 3.0, 1.42, 0, 2.7, 0.16, 3.5, saltCrust);
+    // Two weathered wooden salt barrels beside the shed
+    B.put('woodCyl', -4.2, 0.68, d * 0.36, 1.05, 1.35, 1.05, P.barrel);
+    B.put('woodCyl', -3.0, 0.62, d * 0.44, 0.92, 1.24, 0.92, P.barrel);
     B.smoke(-1.2, 7.6, 0, 0.8);
   },
   draw2D(c, bd, state, { px }) {
@@ -31189,25 +31210,40 @@ registerBuildingKind('shepherdHut', {
 function buildLivestock3D(kit, W0, season, P, lod = 2) {
   if (!W0 || typeof SIM.livestockView !== 'function') return;
   const T = kit.T;
-  const { earthBox, earthCone, woodCyl } = kit.pools;
+  const { earthBox, earthCone, woodCyl, woodBox } = kit.pools;
   const hayDryCol = new T.Color(C.dark ? 0xc8a94e : 0xe4c668);
   const hayFreshCol = new T.Color(C.dark ? 0x7e9644 : 0x9ab454);
-  const stackCol = new T.Color(C.dark ? 0xb99842 : 0xdab858);
+  const stackCol = new T.Color(season === 0 ? (C.dark ? 0x9aa09a : 0xb2b4a8) : (C.dark ? 0x9c8442 : 0xb49852));
 
   for (const g of W0.groups) {
     if (!g.home) continue;
     const lv = SIM.livestockView(W0, g);
     if (!lv) continue;
-    // Open haystack (when hay overflows haybarn or no haybarn yet)
+    // Р4: Open haystack — muted straw palette, natural scale, and pushed cleanly away from house roofs!
     if (lv.stack && lv.stack.amount > 0.5) {
-      const sx = lv.stack.x, sz = lv.stack.y;
-      // Offset slightly if a haybarn occupies the exact same coordinates
-      const hasBarn = (lv.buildings || []).some(b => b.kind === 'haybarn' && Math.hypot(b.x - sx, b.y - sz) < 5);
-      const ox = hasBarn ? 7.2 : 0, oz = hasBarn ? 4.2 : 0;
-      const x = sx + ox, z = sz + oz, y = gh(x, z);
-      const k = Math.min(1.55, 0.72 + Math.sqrt(lv.stack.amount) * 0.13);
-      earthCone.add(x, y + 2.4 * k, z, 5.4 * k, 4.8 * k, 5.4 * k, 0, stackCol);
-      woodCyl.add(x, y + 3.2 * k, z, 0.42, 6.4 * k, 0.42, 0, P.palisade);
+      let x = lv.stack.x, z = lv.stack.y;
+      const hasBarn = (lv.buildings || []).some(b => b.kind === 'haybarn' && Math.hypot(b.x - x, b.y - z) < 5);
+      if (hasBarn) { x += 7.2; z += 4.2; }
+      const blocked = (px, pz) => gh(px, pz) < (typeof WATER_Y === 'number' ? WATER_Y : -3.6) + 0.5
+        || (typeof isPointInsideBuilding3D === 'function' && isPointInsideBuilding3D(px, pz, 5.2));
+      let ok = !blocked(x, z);
+      if (!ok) {
+        for (const rad of [8, 12, 16]) {
+          for (let ai = 0; ai < 8; ai++) {
+            const a0 = ai * Math.PI * 0.25 + g.id;
+            const nx = x + Math.cos(a0) * rad, nz = z + Math.sin(a0) * rad;
+            if (!blocked(nx, nz)) { x = nx; z = nz; ok = true; break; }
+          }
+          if (ok) break;
+        }
+      }
+      if (ok) {
+        const y = gh(x, z);
+        const k = Math.min(0.96, 0.56 + Math.sqrt(lv.stack.amount) * 0.08);
+        woodBox.add(x, y + 0.35, z, 4.4 * k, 0.7, 4.4 * k, 0.3, P.palisade);
+        earthCone.add(x, y + 0.55 + 1.85 * k, z, 4.5 * k, 3.7 * k, 4.5 * k, 0, stackCol);
+        woodCyl.add(x, y + 2.5 * k, z, 0.30, 5.0 * k, 0.30, 0, P.palisade);
+      }
     }
     // Mowed drying hay windrows on meadows in summer / autumn (village & close-up LOD)
     if (lod >= 1 && (season === 2 || season === 3)) {
@@ -32400,13 +32436,15 @@ function appendPersonLabels3D(W0, w, h, placed3D, out, hit3D) {
   // 1. Followed / selected person label ALWAYS visible (priority over everything)
   if (selA) {
     const d = posOf(selA.id) || selA;
-    const y = Math.max(-0.5, gh(d.x, d.y)) + 11.5;
+    const y = Math.max(-0.5, gh(d.x, d.y)) + 6.6;
     v.set(d.x, y, d.y).project(V3.cam);
     if (v.z <= 1 && Math.abs(v.x) <= 1.0 && Math.abs(v.y) <= 1.0) {
       const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
-      const bw = Math.max(46, selA.name.length * 7.5 + 16), bh = 20;
-      placed3D.push({ x1: sx - bw * 0.5, y1: sy - bh, x2: sx + bw * 0.5, y2: sy + 2 });
-      out.push(`<span class="l3person is-sel" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${esc(selA.name)}</span>`);
+      if (sy >= 58 && sy <= h - 54) {
+        const bw = Math.max(46, selA.name.length * 7.5 + 16), bh = 20;
+        placed3D.push({ x1: sx - bw * 0.5, y1: sy - bh, x2: sx + bw * 0.5, y2: sy + 2 });
+        out.push(`<span class="l3person is-sel" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${esc(selA.name)}</span>`);
+      }
     }
   }
 
@@ -32425,13 +32463,14 @@ function appendPersonLabels3D(W0, w, h, placed3D, out, hit3D) {
   let shown = 0;
   for (const { a, d } of cands) {
     if (shown >= 5) break;
-    const y = Math.max(-0.5, gh(d.x, d.y)) + 10.5;
+    const y = Math.max(-0.5, gh(d.x, d.y)) + 6.0;
     v.set(d.x, y, d.y).project(V3.cam);
     if (v.z > 1 || Math.abs(v.x) > 0.96 || Math.abs(v.y) > 0.96) continue;
     const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
+    if (sy < 62 || sy > h - 56) continue;
     const bw = Math.max(38, a.name.length * 6.8 + 8), bh = 16;
     const x1 = sx - bw * 0.5, y1 = sy - bh, x2 = sx + bw * 0.5, y2 = sy + 2;
-    if (hit3D(x1, y1, x2, y2, 4)) continue;
+    if (hit3D(x1, y1, x2, y2, 6)) continue;
     placed3D.push({ x1, y1, x2, y2 });
     out.push(`<span class="l3person" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${esc(a.name)}</span>`);
     shown++;
@@ -36900,11 +36939,51 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
     }
   }
 
-  // Villagers & children (villager.glb — multi-color medieval tunic, belt, boots, hair cap & warm face, 0 extra draw calls)
+  // Villagers & children (villager.glb — multi-color medieval tunic, belt, boots, hair cap & warm face)
   const vilBodyG = (hasGLB && GLB3D.villager?.body) || new T.CylinderGeometry(1.05, 1.65, 5.6, 7);
   const vilHeadG = (hasGLB && GLB3D.villager?.head) || new T.SphereGeometry(1.45, 8, 6);
   V3.bodies = mk(vilBodyG, lam(0xffffff, { vertexColors: hasVC(vilBodyG) }, 0.88), 1600, true, false);
   V3.heads = mk(vilHeadG, lam(0xffffff, { vertexColors: hasVC(vilHeadG) }, 0.84), 1600, true, false);
+  // Р3: Articulated arms (sleeve + hand, shoulder-pivoted) and legs (trouser + leather boot, hip-pivoted) (+2 draw calls total!)
+  {
+    const mkLimbGeo = (parts) => {
+      const geoms = parts.map(([w, h, d, cx, cy, cz, hex]) => {
+        const g0 = new T.BoxGeometry(w, h, d);
+        g0.translate(cx, cy, cz);
+        const non = g0.index ? g0.toNonIndexed() : g0;
+        const cnt = non.attributes.position.count, col = new Float32Array(cnt * 3), c0 = new T.Color(hex);
+        for (let i = 0; i < cnt; i++) { col[i * 3] = c0.r; col[i * 3 + 1] = c0.g; col[i * 3 + 2] = c0.b; }
+        non.setAttribute('color', new T.BufferAttribute(col, 3));
+        if (non !== g0) g0.dispose();
+        return non;
+      });
+      const total = geoms.reduce((n, g) => n + g.attributes.position.count, 0);
+      const pos = new Float32Array(total * 3), norm = new Float32Array(total * 3), col = new Float32Array(total * 3);
+      let off = 0;
+      for (const g of geoms) {
+        const n = g.attributes.position.count;
+        pos.set(g.attributes.position.array, off * 3);
+        norm.set(g.attributes.normal.array, off * 3);
+        col.set(g.attributes.color.array, off * 3);
+        off += n; g.dispose();
+      }
+      const outG = new T.BufferGeometry();
+      outG.setAttribute('position', new T.BufferAttribute(pos, 3));
+      outG.setAttribute('normal', new T.BufferAttribute(norm, 3));
+      outG.setAttribute('color', new T.BufferAttribute(col, 3));
+      return outG;
+    };
+    const armGeo = mkLimbGeo([
+      [0.54, 1.72, 0.56, 0, -0.86, 0, 0xffffff], // tunic sleeve (tinted per-villager via instanceColor)
+      [0.44, 0.58, 0.46, 0, -1.96, 0.04, 0xf6dfc6] // warm hand
+    ]);
+    const legGeo = mkLimbGeo([
+      [0.56, 1.32, 0.60, 0, -0.66, 0, 0x62503e], // wool trousers
+      [0.62, 0.84, 0.88, 0, -1.72, 0.14, 0x35271c] // leather boot with forward toe
+    ]);
+    V3.arms = mk(armGeo, lam(0xffffff, { vertexColors: true }, 0.86), 3200, false, false);
+    V3.legs = mk(legGeo, lam(0xffffff, { vertexColors: true }, 0.90), 3200, false, false);
+  }
   // Stage C2: Distinct role silhouettes (warrior shield+spear, leader/priest/merchant cloaks, helmets & winter caps)
   if (hasGLB && GLB3D.props?.warriorGear) V3.wGear = mk(GLB3D.props.warriorGear, lam(0xffffff, { vertexColors: true }, 0.82), 400, true, false);
   if (hasGLB && GLB3D.props?.roleCloak) V3.cloaks = mk(GLB3D.props.roleCloak, lam(0xffffff, { vertexColors: true }, 0.90), 260, true, false);
@@ -37947,7 +38026,8 @@ function rebuildStatic(W0, now) {
     let hasBannerAnchor = false;
     for (const hh of g.houses) {
       if (!hh.ruined && hh.kind === 'hall') hasBannerAnchor = true;
-      renderBuilding3D(kit, hh, g, W0, { fill, roofC, bannerCol, nightGlow, medW, lod });
+      const fit = !hh.ruined && V3.houseFit ? V3.houseFit.get(`${g.id}:${hh.id}`) : null;
+      renderBuilding3D(kit, hh, g, W0, { fill, roofC, bannerCol, nightGlow, medW, lod, fit });
     }
     // Stage Д2: Temporary family lean-to shelters (m74, g.shelters) with cozy hearth glow/sparks at dusk or winter
     for (const sh of g.shelters || []) {
@@ -38463,7 +38543,7 @@ function render3D(now) {
 
   const maxB = V3.bodies ? V3.bodies.instanceMatrix.count : 1600;
   const n = effectiveMode === 'centuries' ? 0 : Math.min(maxB, W0.agents.length); V3.ids = [];
-  let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, wg = 0, cl = 0, ht = 0, ax = 0, ho = 0, chp = 0, selFound = false;
+  let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, wg = 0, cl = 0, ht = 0, ax = 0, ho = 0, chp = 0, ar = 0, lg = 0, selFound = false;
   const useFrustum = lod >= 1;
   const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
   const useDaily3 = (dayWatch || effectiveMode === 'days') && hasDailyView();
@@ -38520,8 +38600,8 @@ function render3D(now) {
     const chop = chopping && typeof chopStrikePose === 'function' ? chopStrikePose(act.chopPhase || 0.62) : null;
     const dig = digging && typeof workStrikePose === 'function' ? workStrikePose(act.workPhase || 0.45) : null;
     const wMix = reduce || seated || chopping || digging ? 0 : (act.walkMix || 0);
-    const bob = wMix > 0.02 ? Math.abs(Math.sin(act.phase)) * 0.58 * s * wMix : 0;
-    const sway = wMix > 0.02 ? Math.sin(act.phase) * 0.085 * wMix : 0;
+    const bob = wMix > 0.02 ? Math.abs(Math.sin(act.phase)) * 0.18 * s * wMix : 0;
+    const sway = wMix > 0.02 ? Math.sin(act.phase) * 0.042 * wMix : 0;
     const bodyPitch = chop ? chop.bodyPitch : (dig ? dig.bodyPitch : 0);
     const yaw = act.yaw;
 
@@ -38614,12 +38694,14 @@ function render3D(now) {
         setInst(V3.carts, c++, px3 + 6, y + 3, pz3, 1, yaw);
       }
     }
-    if (lod >= 1 && ((a.job === 'water' && a.wc) || life.doing === 'water') && bk < 200) {
+    const carryBucket = lod >= 1 && ((a.job === 'water' && a.wc) || life.doing === 'water');
+    if (carryBucket && bk < 200) {
       setInst(V3.bucket, bk++, px3 + rx * 1.35 * s, y + 2.1 * s + bob, pz3 + rz * 1.35 * s, s * 1.05);
     }
+    let cargo = null;
     if (lod >= 1 && !seated && !chopping && !digging) {
       const delivering = typeof isDeliveringWood === 'function' && isDeliveringWood(plan, S.minute);
-      const cargo = delivering ? 'wood' : (a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null);
+      cargo = delivering ? 'wood' : (a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null);
       if (cargo === 'wood' && cw < 600) {
         if (V3.propsGLB) setInst3(V3.cargoW, cw++, px3 + rx * 1.05 * s, y + 4.45 * s + bob, pz3 + rz * 1.05 * s, 0.92 * s, 0.92 * s, 0.92 * s, yaw + 1.48, 0, 0.14);
         else setInst3(V3.cargoW, cw++, px3 + rx * 0.95 * s, y + 4.3 * s + bob, pz3 + rz * 0.95 * s, 0.55 * s, 0.48 * s, 0.48 * s, yaw + 1.45, 0, 0.16);
@@ -38630,6 +38712,50 @@ function render3D(now) {
         if (V3.propsGLB) setInst3(V3.cargoF, cf++, px3 - fx * 1.15 * s, y + 4.15 * s + bob, pz3 - fz * 1.15 * s, 1.05 * s, 1.08 * s, 1.02 * s, yaw, 0.18, 0);
         else setInst3(V3.cargoF, cf++, px3 - fx * 1.15 * s, y + 4.1 * s + bob, pz3 - fz * 1.15 * s, 1.05 * s, 1.38 * s, 0.88 * s, yaw, 0.18, 0);
       }
+    }
+    // Р3: Articulated left & right arms (shoulder-pivoted) and legs (hip-pivoted) for natural stride, tool grip & carry!
+    if (lod >= 1 && !aboard && V3.arms && V3.legs && ar + 2 <= 3200 && lg + 2 <= 3200) {
+      const stride = wMix > 0.02 ? Math.sin(act.phase) * wMix : 0;
+      const shFwd = bodyPitch * 1.35 * s;
+      const shY = y + (seated ? 3.05 : 4.65) * s + bob - Math.abs(bodyPitch) * 0.3 * s;
+      const shSide = 1.24 * s;
+      let lArmP = -0.10 + stride * 0.64, rArmP = -0.10 - stride * 0.64;
+      let lArmR = -0.08, rArmR = 0.08;
+      if (chopping && chop) {
+        const swingP = chop.axePitch - 1.55;
+        rArmP = swingP;
+        lArmP = swingP + 0.10;
+        rArmR = -0.18;
+        lArmR = 0.32;
+      } else if (digging && dig) {
+        const digP = dig.toolPitch - 1.42;
+        rArmP = digP;
+        lArmP = digP + 0.08;
+        rArmR = -0.16;
+        lArmR = 0.28;
+      } else if (cargo === 'wood' || cargo === 'food') {
+        rArmP = -2.05; rArmR = 0.14;
+        lArmP = -0.18 + stride * 0.42;
+      } else if (cargo === 'stone') {
+        lArmP = -1.05; rArmP = -1.05;
+        lArmR = 0.24; rArmR = -0.24;
+      } else if (carryBucket) {
+        rArmP = -0.22; rArmR = 0.24;
+      } else if (seated) {
+        lArmP = -0.62; rArmP = -0.62;
+      }
+      setInst3(V3.arms, ar, px3 - rx * shSide + fx * shFwd, shY, pz3 - rz * shSide + fz * shFwd, s, s, s, yaw, lArmP, lArmR);
+      V3.arms.setColorAt(ar++, col);
+      setInst3(V3.arms, ar, px3 + rx * shSide + fx * shFwd, shY, pz3 + rz * shSide + fz * shFwd, s, s, s, yaw, rArmP, rArmR);
+      V3.arms.setColorAt(ar++, col);
+
+      const hipY = y + (seated ? 1.55 : 2.15) * s + bob * 0.35;
+      const hipSide = 0.56 * s;
+      let lLegP = -stride * 0.72, rLegP = stride * 0.72;
+      if (seated) { lLegP = -1.25; rLegP = -1.25; }
+      else if (chopping || digging) { lLegP = 0.22; rLegP = -0.24; }
+      setInst3(V3.legs, lg++, px3 - rx * hipSide, hipY, pz3 - rz * hipSide, s, s, s, yaw, lLegP, 0);
+      setInst3(V3.legs, lg++, px3 + rx * hipSide, hipY, pz3 + rz * hipSide, s, s, s, yaw, rLegP, 0);
     }
   }
   // Ж3: village children from daily plans (SIM.kidPlanKeys(end)), excluding 'carried' & 'inside' (+0 draw calls)
@@ -38916,7 +39042,7 @@ function render3D(now) {
   if (effectiveMode !== 'centuries' && typeof appendRiverFishing3D === 'function') {
     [bodyCount, cw] = appendRiverFishing3D(W0, now, bodyCount, cw);
   }
-  for (const [m, k] of [[V3.bucket, bk], [V3.cargoW, cw], [V3.cargoS, cs], [V3.cargoF, cf], [V3.wGear, wg], [V3.cloaks, cl], [V3.hats, ht], [V3.deer, dr], [V3.deerH, dr], [V3.axe, ax], [V3.hoe, ho], [V3.chips, chp]]) {
+  for (const [m, k] of [[V3.bucket, bk], [V3.cargoW, cw], [V3.cargoS, cs], [V3.cargoF, cf], [V3.wGear, wg], [V3.cloaks, cl], [V3.hats, ht], [V3.deer, dr], [V3.deerH, dr], [V3.axe, ax], [V3.hoe, ho], [V3.chips, chp], [V3.arms, ar], [V3.legs, lg]]) {
     if (!m) continue;
     const cnt = Math.min(k, m.instanceMatrix.count); m.count = cnt; m.visible = cnt > 0;
     if (cnt > 0) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
@@ -38988,6 +39114,7 @@ function labels3D(W0) {
     v.set(x, y, z).project(V3.cam);
     if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return;
     const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
+    if (!force && (sy < 62 || sy > h - 56)) return;
     const x1 = sx - bw * 0.5, y1 = sy - bh, x2 = sx + bw * 0.5, y2 = sy + 4;
     if (!force && hit3D(x1, y1, x2, y2, 3)) return;
     placed3D.push({ x1, y1, x2, y2 });
@@ -39073,10 +39200,54 @@ function actorRand3D(st) {
 }
 
 /* ---------- 1. Exact Spatial Obstacle Grid (Houses OBB + Public Buildings + Wells) ---------- */
+// Р4: Compute visual-only non-overlapping scale & micro-offset for tightly packed houses so roofs NEVER intersect
+function computeHouseVisualFit3D(W0) {
+  const fitMap = new Map();
+  for (const g of W0.groups || []) {
+    if (!g.home) continue;
+    const hs = (g.houses || []).filter(h => !h.ruined);
+    const items = hs.map(h => {
+      const fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { width: 10, depth: 10 };
+      return { h, key: `${g.id}:${h.id}`, x: h.x, y: h.y, r: Math.max(fp.width, fp.depth) * 0.66, scale: 1 };
+    });
+    for (let pass = 0; pass < 4; pass++) {
+      for (let i = 0; i < items.length; i++) {
+        for (let j = i + 1; j < items.length; j++) {
+          const a = items[i], b = items[j];
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const d = Math.hypot(dx, dy);
+          const need = (a.r * a.scale + b.r * b.scale) * 1.05;
+          if (d >= need) continue;
+          const ux = d > 0.05 ? dx / d : 1, uy = d > 0.05 ? dy / d : 0;
+          const gap = (need - d) * 0.5;
+          const push = Math.min(gap, 1.8);
+          const nax = a.x - ux * push, nay = a.y - uy * push;
+          const nbx = b.x + ux * push, nby = b.y + uy * push;
+          if (Math.hypot(nax - a.h.x, nay - a.h.y) <= 3.6 && gh(nax, nay) >= WATER_Y + 0.5) { a.x = nax; a.y = nay; }
+          if (Math.hypot(nbx - b.h.x, nby - b.h.y) <= 3.6 && gh(nbx, nby) >= WATER_Y + 0.5) { b.x = nbx; b.y = nby; }
+          const dAfter = Math.hypot(b.x - a.x, b.y - a.y);
+          const curNeed = (a.r * a.scale + b.r * b.scale) * 1.05;
+          if (dAfter < curNeed && dAfter > 2) {
+            const k = Math.max(0.68, (dAfter / curNeed) * 0.96);
+            a.scale = Math.max(0.68, a.scale * k);
+            b.scale = Math.max(0.68, b.scale * k);
+          }
+        }
+      }
+    }
+    for (const it of items) {
+      fitMap.set(it.key, { x: it.x, y: it.y, scale: it.scale });
+    }
+  }
+  V3.houseFit = fitMap;
+  return fitMap;
+}
+
 function rebuildObstacles3D(W0) {
   const list = [];
   const grid = new Array(OBS_N * OBS_N);
   const houseMap = new Map();
+  const fitMap = computeHouseVisualFit3D(W0);
 
   const insert = obs => {
     const idx = list.length;
@@ -39100,17 +39271,19 @@ function rebuildObstacles3D(W0) {
     for (const h of g.houses || []) {
       if (h.ruined) continue;
       const fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { width: 10, depth: 10 };
+      const fit = fitMap.get(`${g.id}:${h.id}`);
+      const fx = fit ? fit.x : h.x, fz = fit ? fit.y : h.y, fsc = fit ? fit.scale : 1;
       const ang = typeof houseAngle2D === 'function' ? houseAngle2D(h, g) : (h.angle || 0);
       // Match rendered house.glb log walls + roof eaves so nobody clips into front wall or porch
-      const hw = Math.max(4.6, fp.width * 0.56);
-      const hd = Math.max(4.6, fp.depth * 0.56);
+      const hw = Math.max(4.2, fp.width * fsc * 0.56);
+      const hd = Math.max(4.2, fp.depth * fsc * 0.56);
       const obs = {
         key: `h:${g.id}:${h.id}`,
         kind: 'house',
         gid: g.id,
         hid: h.id,
-        x: h.x,
-        z: h.y,
+        x: fx,
+        z: fz,
         shape: 'obb',
         hw,
         hd,

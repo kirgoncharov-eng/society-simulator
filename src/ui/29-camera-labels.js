@@ -243,13 +243,15 @@ function appendPersonLabels3D(W0, w, h, placed3D, out, hit3D) {
   // 1. Followed / selected person label ALWAYS visible (priority over everything)
   if (selA) {
     const d = posOf(selA.id) || selA;
-    const y = Math.max(-0.5, gh(d.x, d.y)) + 11.5;
+    const y = Math.max(-0.5, gh(d.x, d.y)) + 6.6;
     v.set(d.x, y, d.y).project(V3.cam);
     if (v.z <= 1 && Math.abs(v.x) <= 1.0 && Math.abs(v.y) <= 1.0) {
       const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
-      const bw = Math.max(46, selA.name.length * 7.5 + 16), bh = 20;
-      placed3D.push({ x1: sx - bw * 0.5, y1: sy - bh, x2: sx + bw * 0.5, y2: sy + 2 });
-      out.push(`<span class="l3person is-sel" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${esc(selA.name)}</span>`);
+      if (sy >= 58 && sy <= h - 54) {
+        const bw = Math.max(46, selA.name.length * 7.5 + 16), bh = 20;
+        placed3D.push({ x1: sx - bw * 0.5, y1: sy - bh, x2: sx + bw * 0.5, y2: sy + 2 });
+        out.push(`<span class="l3person is-sel" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${esc(selA.name)}</span>`);
+      }
     }
   }
 
@@ -268,13 +270,14 @@ function appendPersonLabels3D(W0, w, h, placed3D, out, hit3D) {
   let shown = 0;
   for (const { a, d } of cands) {
     if (shown >= 5) break;
-    const y = Math.max(-0.5, gh(d.x, d.y)) + 10.5;
+    const y = Math.max(-0.5, gh(d.x, d.y)) + 6.0;
     v.set(d.x, y, d.y).project(V3.cam);
     if (v.z > 1 || Math.abs(v.x) > 0.96 || Math.abs(v.y) > 0.96) continue;
     const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
+    if (sy < 62 || sy > h - 56) continue;
     const bw = Math.max(38, a.name.length * 6.8 + 8), bh = 16;
     const x1 = sx - bw * 0.5, y1 = sy - bh, x2 = sx + bw * 0.5, y2 = sy + 2;
-    if (hit3D(x1, y1, x2, y2, 4)) continue;
+    if (hit3D(x1, y1, x2, y2, 6)) continue;
     placed3D.push({ x1, y1, x2, y2 });
     out.push(`<span class="l3person" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${esc(a.name)}</span>`);
     shown++;

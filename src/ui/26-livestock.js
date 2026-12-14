@@ -99,25 +99,40 @@ registerBuildingKind('shepherdHut', {
 function buildLivestock3D(kit, W0, season, P, lod = 2) {
   if (!W0 || typeof SIM.livestockView !== 'function') return;
   const T = kit.T;
-  const { earthBox, earthCone, woodCyl } = kit.pools;
+  const { earthBox, earthCone, woodCyl, woodBox } = kit.pools;
   const hayDryCol = new T.Color(C.dark ? 0xc8a94e : 0xe4c668);
   const hayFreshCol = new T.Color(C.dark ? 0x7e9644 : 0x9ab454);
-  const stackCol = new T.Color(C.dark ? 0xb99842 : 0xdab858);
+  const stackCol = new T.Color(season === 0 ? (C.dark ? 0x9aa09a : 0xb2b4a8) : (C.dark ? 0x9c8442 : 0xb49852));
 
   for (const g of W0.groups) {
     if (!g.home) continue;
     const lv = SIM.livestockView(W0, g);
     if (!lv) continue;
-    // Open haystack (when hay overflows haybarn or no haybarn yet)
+    // Р4: Open haystack — muted straw palette, natural scale, and pushed cleanly away from house roofs!
     if (lv.stack && lv.stack.amount > 0.5) {
-      const sx = lv.stack.x, sz = lv.stack.y;
-      // Offset slightly if a haybarn occupies the exact same coordinates
-      const hasBarn = (lv.buildings || []).some(b => b.kind === 'haybarn' && Math.hypot(b.x - sx, b.y - sz) < 5);
-      const ox = hasBarn ? 7.2 : 0, oz = hasBarn ? 4.2 : 0;
-      const x = sx + ox, z = sz + oz, y = gh(x, z);
-      const k = Math.min(1.55, 0.72 + Math.sqrt(lv.stack.amount) * 0.13);
-      earthCone.add(x, y + 2.4 * k, z, 5.4 * k, 4.8 * k, 5.4 * k, 0, stackCol);
-      woodCyl.add(x, y + 3.2 * k, z, 0.42, 6.4 * k, 0.42, 0, P.palisade);
+      let x = lv.stack.x, z = lv.stack.y;
+      const hasBarn = (lv.buildings || []).some(b => b.kind === 'haybarn' && Math.hypot(b.x - x, b.y - z) < 5);
+      if (hasBarn) { x += 7.2; z += 4.2; }
+      const blocked = (px, pz) => gh(px, pz) < (typeof WATER_Y === 'number' ? WATER_Y : -3.6) + 0.5
+        || (typeof isPointInsideBuilding3D === 'function' && isPointInsideBuilding3D(px, pz, 5.2));
+      let ok = !blocked(x, z);
+      if (!ok) {
+        for (const rad of [8, 12, 16]) {
+          for (let ai = 0; ai < 8; ai++) {
+            const a0 = ai * Math.PI * 0.25 + g.id;
+            const nx = x + Math.cos(a0) * rad, nz = z + Math.sin(a0) * rad;
+            if (!blocked(nx, nz)) { x = nx; z = nz; ok = true; break; }
+          }
+          if (ok) break;
+        }
+      }
+      if (ok) {
+        const y = gh(x, z);
+        const k = Math.min(0.96, 0.56 + Math.sqrt(lv.stack.amount) * 0.08);
+        woodBox.add(x, y + 0.35, z, 4.4 * k, 0.7, 4.4 * k, 0.3, P.palisade);
+        earthCone.add(x, y + 0.55 + 1.85 * k, z, 4.5 * k, 3.7 * k, 4.5 * k, 0, stackCol);
+        woodCyl.add(x, y + 2.5 * k, z, 0.30, 5.0 * k, 0.30, 0, P.palisade);
+      }
     }
     // Mowed drying hay windrows on meadows in summer / autumn (village & close-up LOD)
     if (lod >= 1 && (season === 2 || season === 3)) {

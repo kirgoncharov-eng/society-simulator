@@ -245,11 +245,15 @@ registerBuildingKind('saltern', {
     const { width: w, depth: d } = buildFootprint(bd);
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
     const worn = state === 'worn';
-    const saltWhite = new B.kit.T.Color(0xeeece4);
+    const saltCrust = new B.kit.T.Color(0xd8d4c8);
     putLogBuilding3D(B, -1.2, 0, 0, w * 0.72, 4.0, d * 0.84, worn ? P.rot : P.logWall, worn ? P.rot : P.daubRoof, 'thatch', 0, worn, false, P);
-    B.put('stoneBox', 3.2, 0.8, 0, 3.8, 1.6, 4.8, P.stone);
-    B.put('accentBox', 3.2, 1.7, 0, 3.0, 0.5, 4.0, saltWhite); // white salt crystals in pan
-    B.put('accentBox', -4.2, 0.8, d * 0.45, 2.0, 1.6, 1.8, saltWhite); // salt sacks
+    // Stone brine-hearth pan with wooden rim and recessed pale salt crust (replaces untextured white cube!)
+    B.put('stoneBox', 3.0, 0.65, 0, 3.6, 1.3, 4.4, P.stone);
+    B.put('woodBox', 3.0, 1.32, 0, 3.3, 0.24, 4.1, P.darkTimber);
+    B.put('earthBox', 3.0, 1.42, 0, 2.7, 0.16, 3.5, saltCrust);
+    // Two weathered wooden salt barrels beside the shed
+    B.put('woodCyl', -4.2, 0.68, d * 0.36, 1.05, 1.35, 1.05, P.barrel);
+    B.put('woodCyl', -3.0, 0.62, d * 0.44, 0.92, 1.24, 0.92, P.barrel);
     B.smoke(-1.2, 7.6, 0, 0.8);
   },
   draw2D(c, bd, state, { px }) {

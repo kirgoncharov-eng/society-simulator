@@ -53,10 +53,54 @@ function actorRand3D(st) {
 }
 
 /* ---------- 1. Exact Spatial Obstacle Grid (Houses OBB + Public Buildings + Wells) ---------- */
+// Р4: Compute visual-only non-overlapping scale & micro-offset for tightly packed houses so roofs NEVER intersect
+function computeHouseVisualFit3D(W0) {
+  const fitMap = new Map();
+  for (const g of W0.groups || []) {
+    if (!g.home) continue;
+    const hs = (g.houses || []).filter(h => !h.ruined);
+    const items = hs.map(h => {
+      const fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { width: 10, depth: 10 };
+      return { h, key: `${g.id}:${h.id}`, x: h.x, y: h.y, r: Math.max(fp.width, fp.depth) * 0.66, scale: 1 };
+    });
+    for (let pass = 0; pass < 4; pass++) {
+      for (let i = 0; i < items.length; i++) {
+        for (let j = i + 1; j < items.length; j++) {
+          const a = items[i], b = items[j];
+          const dx = b.x - a.x, dy = b.y - a.y;
+          const d = Math.hypot(dx, dy);
+          const need = (a.r * a.scale + b.r * b.scale) * 1.05;
+          if (d >= need) continue;
+          const ux = d > 0.05 ? dx / d : 1, uy = d > 0.05 ? dy / d : 0;
+          const gap = (need - d) * 0.5;
+          const push = Math.min(gap, 1.8);
+          const nax = a.x - ux * push, nay = a.y - uy * push;
+          const nbx = b.x + ux * push, nby = b.y + uy * push;
+          if (Math.hypot(nax - a.h.x, nay - a.h.y) <= 3.6 && gh(nax, nay) >= WATER_Y + 0.5) { a.x = nax; a.y = nay; }
+          if (Math.hypot(nbx - b.h.x, nby - b.h.y) <= 3.6 && gh(nbx, nby) >= WATER_Y + 0.5) { b.x = nbx; b.y = nby; }
+          const dAfter = Math.hypot(b.x - a.x, b.y - a.y);
+          const curNeed = (a.r * a.scale + b.r * b.scale) * 1.05;
+          if (dAfter < curNeed && dAfter > 2) {
+            const k = Math.max(0.68, (dAfter / curNeed) * 0.96);
+            a.scale = Math.max(0.68, a.scale * k);
+            b.scale = Math.max(0.68, b.scale * k);
+          }
+        }
+      }
+    }
+    for (const it of items) {
+      fitMap.set(it.key, { x: it.x, y: it.y, scale: it.scale });
+    }
+  }
+  V3.houseFit = fitMap;
+  return fitMap;
+}
+
 function rebuildObstacles3D(W0) {
   const list = [];
   const grid = new Array(OBS_N * OBS_N);
   const houseMap = new Map();
+  const fitMap = computeHouseVisualFit3D(W0);
 
   const insert = obs => {
     const idx = list.length;
@@ -80,17 +124,19 @@ function rebuildObstacles3D(W0) {
     for (const h of g.houses || []) {
       if (h.ruined) continue;
       const fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { width: 10, depth: 10 };
+      const fit = fitMap.get(`${g.id}:${h.id}`);
+      const fx = fit ? fit.x : h.x, fz = fit ? fit.y : h.y, fsc = fit ? fit.scale : 1;
       const ang = typeof houseAngle2D === 'function' ? houseAngle2D(h, g) : (h.angle || 0);
       // Match rendered house.glb log walls + roof eaves so nobody clips into front wall or porch
-      const hw = Math.max(4.6, fp.width * 0.56);
-      const hd = Math.max(4.6, fp.depth * 0.56);
+      const hw = Math.max(4.2, fp.width * fsc * 0.56);
+      const hd = Math.max(4.2, fp.depth * fsc * 0.56);
       const obs = {
         key: `h:${g.id}:${h.id}`,
         kind: 'house',
         gid: g.id,
         hid: h.id,
-        x: h.x,
-        z: h.y,
+        x: fx,
+        z: fz,
         shape: 'obb',
         hw,
         hd,
