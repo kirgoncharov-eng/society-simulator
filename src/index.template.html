@@ -1409,6 +1409,8 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 .ca-order .ca-ico{background:#b68332;color:#fff8ea;font-size:11px}
 .ca-ember{border-color:rgba(166,55,46,.55)}
 .ca-ember .ca-dot{width:10px;height:10px;border-radius:50%;background:#b33b30;box-shadow:0 0 0 3px rgba(179,59,48,.2);margin-left:4px}
+.ca-forest{background:linear-gradient(180deg,#eef4e4,#dce8cc);border-color:#4d7a3c;color:#23411a}
+.ca-forest .ca-ico{background:#4d7a3c;color:#f7fbf0;font-size:10px}
 .ca-toast{
   pointer-events:none;padding:4px 12px;border-radius:999px;
   background:rgba(244,248,238,.95);border:1px solid rgba(60,113,70,.5);
@@ -1504,6 +1506,14 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 .chc-r svg{width:13px;height:13px;stroke:#8c6122;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 .chc-r.warn{color:#9e2f26}
 .chc-r.warn svg{stroke:#9e2f26}
+.chc-roof{
+  display:flex;flex-direction:column;gap:3px;width:100%;padding:4px 7px;margin-top:1px;border-radius:7px;
+  background:rgba(182,131,50,.11);border:1px solid rgba(154,114,54,.36);cursor:pointer;text-align:left;
+}
+.chc-roof:hover{background:rgba(182,131,50,.18);border-color:#966820}
+.chc-roof-lbl{font:600 11px/1.2 Inter,system-ui,sans-serif;color:#4f3a1c;font-variant-numeric:tabular-nums}
+.chc-roof-bar{display:block;width:100%;height:5px;border-radius:999px;background:rgba(138,104,56,.2);overflow:hidden}
+.chc-roof-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#d8aa54,#7b9e44);transition:width .3s ease}
 .chc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;padding-top:4px;border-top:1px solid rgba(154,114,54,.26)}
 .chc-now{
   flex:1;min-width:0;text-align:left;padding:0;border:0;background:transparent;cursor:pointer;
@@ -1615,6 +1625,10 @@ body.clean-hud .camp-note,body.exp .camp-note,body.atl .camp-note{display:none}
   .chc-name{font-size:15.5px}
   .chc-intents{margin-left:58px}
   .camp-time-dock{right:8px;bottom:112px}
+  .camp-hud.has-roof .camp-time-dock{bottom:150px}
+  .chc-roof{padding:3px 6px}
+  .ds-pin{max-width:calc(100vw - 24px)}
+  .ds-pin span{overflow:hidden;text-overflow:ellipsis}
   .ctd-panel{padding:6px 18px 6px 9px}
   .ctd-season{display:none}
   .ctd-disc{width:58px;height:58px}
@@ -2076,6 +2090,14 @@ body.camp-setup .focus.cm-wide .cm-modal{position:relative;display:flex;flex-dir
 .ds-wood-tag.is-forest{
   background:rgba(63,106,52,.92);border-color:rgba(222,240,210,.55);
   box-shadow:0 4px 12px rgba(14,28,12,.36);
+}
+.ds-wood-tag.is-pile{
+  background:rgba(96,64,32,.90);border-color:rgba(244,224,186,.62);color:#fdf6e7;
+  box-shadow:0 4px 12px rgba(32,20,8,.34);
+}
+.ds-wood-tag.is-pile.is-pulse{
+  background:linear-gradient(180deg,#5d883f,#426829);border-color:#eef6dc;
+  animation:campPulse 1.4s ease-in-out infinite;
 }
 
 .ds-pop{
