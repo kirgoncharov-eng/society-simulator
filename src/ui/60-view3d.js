@@ -1047,11 +1047,51 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
     }
   }
 
-  // Villagers & children (villager.glb — multi-color medieval tunic, belt, boots, hair cap & warm face, 0 extra draw calls)
+  // Villagers & children (villager.glb — multi-color medieval tunic, belt, boots, hair cap & warm face)
   const vilBodyG = (hasGLB && GLB3D.villager?.body) || new T.CylinderGeometry(1.05, 1.65, 5.6, 7);
   const vilHeadG = (hasGLB && GLB3D.villager?.head) || new T.SphereGeometry(1.45, 8, 6);
   V3.bodies = mk(vilBodyG, lam(0xffffff, { vertexColors: hasVC(vilBodyG) }, 0.88), 1600, true, false);
   V3.heads = mk(vilHeadG, lam(0xffffff, { vertexColors: hasVC(vilHeadG) }, 0.84), 1600, true, false);
+  // Р3: Articulated arms (sleeve + hand, shoulder-pivoted) and legs (trouser + leather boot, hip-pivoted) (+2 draw calls total!)
+  {
+    const mkLimbGeo = (parts) => {
+      const geoms = parts.map(([w, h, d, cx, cy, cz, hex]) => {
+        const g0 = new T.BoxGeometry(w, h, d);
+        g0.translate(cx, cy, cz);
+        const non = g0.index ? g0.toNonIndexed() : g0;
+        const cnt = non.attributes.position.count, col = new Float32Array(cnt * 3), c0 = new T.Color(hex);
+        for (let i = 0; i < cnt; i++) { col[i * 3] = c0.r; col[i * 3 + 1] = c0.g; col[i * 3 + 2] = c0.b; }
+        non.setAttribute('color', new T.BufferAttribute(col, 3));
+        if (non !== g0) g0.dispose();
+        return non;
+      });
+      const total = geoms.reduce((n, g) => n + g.attributes.position.count, 0);
+      const pos = new Float32Array(total * 3), norm = new Float32Array(total * 3), col = new Float32Array(total * 3);
+      let off = 0;
+      for (const g of geoms) {
+        const n = g.attributes.position.count;
+        pos.set(g.attributes.position.array, off * 3);
+        norm.set(g.attributes.normal.array, off * 3);
+        col.set(g.attributes.color.array, off * 3);
+        off += n; g.dispose();
+      }
+      const outG = new T.BufferGeometry();
+      outG.setAttribute('position', new T.BufferAttribute(pos, 3));
+      outG.setAttribute('normal', new T.BufferAttribute(norm, 3));
+      outG.setAttribute('color', new T.BufferAttribute(col, 3));
+      return outG;
+    };
+    const armGeo = mkLimbGeo([
+      [0.54, 1.72, 0.56, 0, -0.86, 0, 0xffffff], // tunic sleeve (tinted per-villager via instanceColor)
+      [0.44, 0.58, 0.46, 0, -1.96, 0.04, 0xf6dfc6] // warm hand
+    ]);
+    const legGeo = mkLimbGeo([
+      [0.56, 1.32, 0.60, 0, -0.66, 0, 0x62503e], // wool trousers
+      [0.62, 0.84, 0.88, 0, -1.72, 0.14, 0x35271c] // leather boot with forward toe
+    ]);
+    V3.arms = mk(armGeo, lam(0xffffff, { vertexColors: true }, 0.86), 3200, false, false);
+    V3.legs = mk(legGeo, lam(0xffffff, { vertexColors: true }, 0.90), 3200, false, false);
+  }
   // Stage C2: Distinct role silhouettes (warrior shield+spear, leader/priest/merchant cloaks, helmets & winter caps)
   if (hasGLB && GLB3D.props?.warriorGear) V3.wGear = mk(GLB3D.props.warriorGear, lam(0xffffff, { vertexColors: true }, 0.82), 400, true, false);
   if (hasGLB && GLB3D.props?.roleCloak) V3.cloaks = mk(GLB3D.props.roleCloak, lam(0xffffff, { vertexColors: true }, 0.90), 260, true, false);
@@ -2094,7 +2134,8 @@ function rebuildStatic(W0, now) {
     let hasBannerAnchor = false;
     for (const hh of g.houses) {
       if (!hh.ruined && hh.kind === 'hall') hasBannerAnchor = true;
-      renderBuilding3D(kit, hh, g, W0, { fill, roofC, bannerCol, nightGlow, medW, lod });
+      const fit = !hh.ruined && V3.houseFit ? V3.houseFit.get(`${g.id}:${hh.id}`) : null;
+      renderBuilding3D(kit, hh, g, W0, { fill, roofC, bannerCol, nightGlow, medW, lod, fit });
     }
     // Stage Д2: Temporary family lean-to shelters (m74, g.shelters) with cozy hearth glow/sparks at dusk or winter
     for (const sh of g.shelters || []) {
@@ -2610,7 +2651,7 @@ function render3D(now) {
 
   const maxB = V3.bodies ? V3.bodies.instanceMatrix.count : 1600;
   const n = effectiveMode === 'centuries' ? 0 : Math.min(maxB, W0.agents.length); V3.ids = [];
-  let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, wg = 0, cl = 0, ht = 0, ax = 0, ho = 0, chp = 0, selFound = false;
+  let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, wg = 0, cl = 0, ht = 0, ax = 0, ho = 0, chp = 0, ar = 0, lg = 0, selFound = false;
   const useFrustum = lod >= 1;
   const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
   const useDaily3 = (dayWatch || effectiveMode === 'days') && hasDailyView();
@@ -2667,8 +2708,8 @@ function render3D(now) {
     const chop = chopping && typeof chopStrikePose === 'function' ? chopStrikePose(act.chopPhase || 0.62) : null;
     const dig = digging && typeof workStrikePose === 'function' ? workStrikePose(act.workPhase || 0.45) : null;
     const wMix = reduce || seated || chopping || digging ? 0 : (act.walkMix || 0);
-    const bob = wMix > 0.02 ? Math.abs(Math.sin(act.phase)) * 0.58 * s * wMix : 0;
-    const sway = wMix > 0.02 ? Math.sin(act.phase) * 0.085 * wMix : 0;
+    const bob = wMix > 0.02 ? Math.abs(Math.sin(act.phase)) * 0.18 * s * wMix : 0;
+    const sway = wMix > 0.02 ? Math.sin(act.phase) * 0.042 * wMix : 0;
     const bodyPitch = chop ? chop.bodyPitch : (dig ? dig.bodyPitch : 0);
     const yaw = act.yaw;
 
@@ -2761,12 +2802,14 @@ function render3D(now) {
         setInst(V3.carts, c++, px3 + 6, y + 3, pz3, 1, yaw);
       }
     }
-    if (lod >= 1 && ((a.job === 'water' && a.wc) || life.doing === 'water') && bk < 200) {
+    const carryBucket = lod >= 1 && ((a.job === 'water' && a.wc) || life.doing === 'water');
+    if (carryBucket && bk < 200) {
       setInst(V3.bucket, bk++, px3 + rx * 1.35 * s, y + 2.1 * s + bob, pz3 + rz * 1.35 * s, s * 1.05);
     }
+    let cargo = null;
     if (lod >= 1 && !seated && !chopping && !digging) {
       const delivering = typeof isDeliveringWood === 'function' && isDeliveringWood(plan, S.minute);
-      const cargo = delivering ? 'wood' : (a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null);
+      cargo = delivering ? 'wood' : (a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null);
       if (cargo === 'wood' && cw < 600) {
         if (V3.propsGLB) setInst3(V3.cargoW, cw++, px3 + rx * 1.05 * s, y + 4.45 * s + bob, pz3 + rz * 1.05 * s, 0.92 * s, 0.92 * s, 0.92 * s, yaw + 1.48, 0, 0.14);
         else setInst3(V3.cargoW, cw++, px3 + rx * 0.95 * s, y + 4.3 * s + bob, pz3 + rz * 0.95 * s, 0.55 * s, 0.48 * s, 0.48 * s, yaw + 1.45, 0, 0.16);
@@ -2777,6 +2820,50 @@ function render3D(now) {
         if (V3.propsGLB) setInst3(V3.cargoF, cf++, px3 - fx * 1.15 * s, y + 4.15 * s + bob, pz3 - fz * 1.15 * s, 1.05 * s, 1.08 * s, 1.02 * s, yaw, 0.18, 0);
         else setInst3(V3.cargoF, cf++, px3 - fx * 1.15 * s, y + 4.1 * s + bob, pz3 - fz * 1.15 * s, 1.05 * s, 1.38 * s, 0.88 * s, yaw, 0.18, 0);
       }
+    }
+    // Р3: Articulated left & right arms (shoulder-pivoted) and legs (hip-pivoted) for natural stride, tool grip & carry!
+    if (lod >= 1 && !aboard && V3.arms && V3.legs && ar + 2 <= 3200 && lg + 2 <= 3200) {
+      const stride = wMix > 0.02 ? Math.sin(act.phase) * wMix : 0;
+      const shFwd = bodyPitch * 1.35 * s;
+      const shY = y + (seated ? 3.05 : 4.65) * s + bob - Math.abs(bodyPitch) * 0.3 * s;
+      const shSide = 1.24 * s;
+      let lArmP = -0.10 + stride * 0.64, rArmP = -0.10 - stride * 0.64;
+      let lArmR = -0.08, rArmR = 0.08;
+      if (chopping && chop) {
+        const swingP = chop.axePitch - 1.55;
+        rArmP = swingP;
+        lArmP = swingP + 0.10;
+        rArmR = -0.18;
+        lArmR = 0.32;
+      } else if (digging && dig) {
+        const digP = dig.toolPitch - 1.42;
+        rArmP = digP;
+        lArmP = digP + 0.08;
+        rArmR = -0.16;
+        lArmR = 0.28;
+      } else if (cargo === 'wood' || cargo === 'food') {
+        rArmP = -2.05; rArmR = 0.14;
+        lArmP = -0.18 + stride * 0.42;
+      } else if (cargo === 'stone') {
+        lArmP = -1.05; rArmP = -1.05;
+        lArmR = 0.24; rArmR = -0.24;
+      } else if (carryBucket) {
+        rArmP = -0.22; rArmR = 0.24;
+      } else if (seated) {
+        lArmP = -0.62; rArmP = -0.62;
+      }
+      setInst3(V3.arms, ar, px3 - rx * shSide + fx * shFwd, shY, pz3 - rz * shSide + fz * shFwd, s, s, s, yaw, lArmP, lArmR);
+      V3.arms.setColorAt(ar++, col);
+      setInst3(V3.arms, ar, px3 + rx * shSide + fx * shFwd, shY, pz3 + rz * shSide + fz * shFwd, s, s, s, yaw, rArmP, rArmR);
+      V3.arms.setColorAt(ar++, col);
+
+      const hipY = y + (seated ? 1.55 : 2.15) * s + bob * 0.35;
+      const hipSide = 0.56 * s;
+      let lLegP = -stride * 0.72, rLegP = stride * 0.72;
+      if (seated) { lLegP = -1.25; rLegP = -1.25; }
+      else if (chopping || digging) { lLegP = 0.22; rLegP = -0.24; }
+      setInst3(V3.legs, lg++, px3 - rx * hipSide, hipY, pz3 - rz * hipSide, s, s, s, yaw, lLegP, 0);
+      setInst3(V3.legs, lg++, px3 + rx * hipSide, hipY, pz3 + rz * hipSide, s, s, s, yaw, rLegP, 0);
     }
   }
   // Ж3: village children from daily plans (SIM.kidPlanKeys(end)), excluding 'carried' & 'inside' (+0 draw calls)
@@ -3063,7 +3150,7 @@ function render3D(now) {
   if (effectiveMode !== 'centuries' && typeof appendRiverFishing3D === 'function') {
     [bodyCount, cw] = appendRiverFishing3D(W0, now, bodyCount, cw);
   }
-  for (const [m, k] of [[V3.bucket, bk], [V3.cargoW, cw], [V3.cargoS, cs], [V3.cargoF, cf], [V3.wGear, wg], [V3.cloaks, cl], [V3.hats, ht], [V3.deer, dr], [V3.deerH, dr], [V3.axe, ax], [V3.hoe, ho], [V3.chips, chp]]) {
+  for (const [m, k] of [[V3.bucket, bk], [V3.cargoW, cw], [V3.cargoS, cs], [V3.cargoF, cf], [V3.wGear, wg], [V3.cloaks, cl], [V3.hats, ht], [V3.deer, dr], [V3.deerH, dr], [V3.axe, ax], [V3.hoe, ho], [V3.chips, chp], [V3.arms, ar], [V3.legs, lg]]) {
     if (!m) continue;
     const cnt = Math.min(k, m.instanceMatrix.count); m.count = cnt; m.visible = cnt > 0;
     if (cnt > 0) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
@@ -3135,6 +3222,7 @@ function labels3D(W0) {
     v.set(x, y, z).project(V3.cam);
     if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return;
     const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
+    if (!force && (sy < 62 || sy > h - 56)) return;
     const x1 = sx - bw * 0.5, y1 = sy - bh, x2 = sx + bw * 0.5, y2 = sy + 4;
     if (!force && hit3D(x1, y1, x2, y2, 3)) return;
     placed3D.push({ x1, y1, x2, y2 });

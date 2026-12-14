@@ -715,9 +715,12 @@ function renderBuilding3D(kit, item, g, W0, opts = {}) {
   const def = MODEL_REGISTRY[kind];
   if (!def || !def.build3D) return false;
   const ang = opts.angle !== undefined ? opts.angle : (item.angle !== undefined ? item.angle : houseAngle2D(item, g));
-  const B = makeLocalBuilder3D(kit, item.x, item.y, ang, !!def.seatEach);
+  const fit = opts.fit || null;
+  const rx = fit ? fit.x : item.x;
+  const rz = fit ? fit.y : item.y;
+  const B = makeLocalBuilder3D(kit, rx, rz, ang, !!def.seatEach);
   const state = normalizeBuildState(item);
-  def.build3D(B, item, state, { g, W0, P: kit.pal(C.dark), ...opts });
+  def.build3D(B, item, state, { g, W0, P: kit.pal(C.dark), fitScale: fit ? fit.scale : 1, ...opts });
   return true;
 }
 
@@ -767,7 +770,7 @@ function renderSite2D(c, st, g, W0, opts = {}) {
 
 /* ---------- Shared terrain-hugging open rail wattle fence (true 3D basis — ZERO Euler flip bugs, zero cliff/house clipping!) ---------- */
 let _fenceM4 = null, _fenceVx = null, _fenceVy = null, _fenceVz = null;
-function addSlopeFence3D(kit, a, b0, P, railH = 0.96, skipKey = null) {
+function addSlopeFence3D(kit, a, b0, P, railH = 0.96, skipKey = null, baseY = null) {
   const totalLen = Math.hypot(b0.x - a.x, b0.y - a.y); if (totalLen < 0.8) return;
   const T = kit.T;
   if (!_fenceM4) {
@@ -786,9 +789,10 @@ function addSlopeFence3D(kit, a, b0, P, railH = 0.96, skipKey = null) {
     const bx = a.x + (b0.x - a.x) * t1, bz = a.y + (b0.y - a.y) * t1;
     const yA = gh(ax, az), yB = gh(bx, bz);
     const segLen = totalLen / nSub;
-    // Skip segments entering water, scaling steep rock cliffs, or cutting through a neighbor's house/building!
+    // Р4: Skip segments entering water, climbing steep hillsides, floating far from house elevation, or cutting through buildings!
     if (yA < waterFloor || yB < waterFloor) { placedEnd = false; continue; }
-    if (Math.abs(yB - yA) / Math.max(0.5, segLen) > 0.62) { placedEnd = false; continue; }
+    if (Math.abs(yB - yA) / Math.max(0.5, segLen) > 0.34) { placedEnd = false; continue; }
+    if (baseY !== null && (Math.abs(yA - baseY) > 2.4 || Math.abs(yB - baseY) > 2.4)) { placedEnd = false; continue; }
     const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5, my = (yA + yB) * 0.5;
     if (checkOther && (isPointInsideOtherBuilding3D(mx, mz, skipKey, 0.35) || isPointInsideOtherBuilding3D(ax, az, skipKey, 0.15) || isPointInsideOtherBuilding3D(bx, bz, skipKey, 0.15))) {
       placedEnd = false;
@@ -839,19 +843,20 @@ function renderYard3D(kit, hh, P, g = null) {
   }
   if (lay.fence && lay.fence.length === 4) {
     const skipKey = g ? `h:${g.id}:${hh.id}` : null;
+    const baseY = gh(hh.x, hh.y);
     const [p0, p1, p2, p3] = lay.fence, gate = lay.gate;
-    addSlopeFence3D(kit, p1, p2, P, 1.05, skipKey);
-    addSlopeFence3D(kit, p2, p3, P, 1.05, skipKey);
-    addSlopeFence3D(kit, p3, p0, P, 1.05, skipKey);
+    addSlopeFence3D(kit, p1, p2, P, 1.05, skipKey, baseY);
+    addSlopeFence3D(kit, p2, p3, P, 1.05, skipKey, baseY);
+    addSlopeFence3D(kit, p3, p0, P, 1.05, skipKey, baseY);
     if (gate) {
       const dx = p1.x - p0.x, dy = p1.y - p0.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, gap = Math.min(2.4, l * 0.26);
       const gL = { x: gate.x - ux * gap, y: gate.y - uy * gap }, gR = { x: gate.x + ux * gap, y: gate.y + uy * gap };
-      addSlopeFence3D(kit, p0, gL, P, 1.05, skipKey);
-      addSlopeFence3D(kit, gR, p1, P, 1.05, skipKey);
+      addSlopeFence3D(kit, p0, gL, P, 1.05, skipKey, baseY);
+      addSlopeFence3D(kit, gR, p1, P, 1.05, skipKey, baseY);
       const waterFloor = (typeof WATER_Y === 'number' ? WATER_Y : -3.6) + 0.45;
       const yL = gh(gL.x, gL.y), yR = gh(gR.x, gR.y);
-      const okL = yL >= waterFloor && (!skipKey || !isPointInsideOtherBuilding3D(gL.x, gL.y, skipKey, 0.2));
-      const okR = yR >= waterFloor && (!skipKey || !isPointInsideOtherBuilding3D(gR.x, gR.y, skipKey, 0.2));
+      const okL = yL >= waterFloor && Math.abs(yL - baseY) <= 2.4 && (!skipKey || !isPointInsideOtherBuilding3D(gL.x, gL.y, skipKey, 0.2));
+      const okR = yR >= waterFloor && Math.abs(yR - baseY) <= 2.4 && (!skipKey || !isPointInsideOtherBuilding3D(gR.x, gR.y, skipKey, 0.2));
       if (okL) kit.pools.woodCyl.add(gL.x, yL + 1.12, gL.y, 0.36, 2.30, 0.36, 0, P.palisade);
       if (okR) kit.pools.woodCyl.add(gR.x, yR + 1.12, gR.y, 0.36, 2.30, 0.36, 0, P.palisade);
       // Classic early-medieval post-and-lintel timber yard gate crossbar (ворота — like Ваш двор in 01-explore-clean.jpg!)
@@ -860,7 +865,7 @@ function renderYard3D(kit, hh, P, g = null) {
         const gYaw = -Math.atan2(uy, ux);
         kit.pools.woodBox.add(mx, my, mz, gap * 2 + 0.75, 0.26, 0.30, gYaw, P.darkTimber);
       }
-    } else addSlopeFence3D(kit, p0, p1, P, 1.05, skipKey);
+    } else addSlopeFence3D(kit, p0, p1, P, 1.05, skipKey, baseY);
   }
 }
 
@@ -965,7 +970,9 @@ function putLogBuilding3D(B, x, y, z, w, wallH, d, wCol, rCol, roofType = 'thatc
 
 /* ---------- Register B1 Houses (hut, house, long, hall) ---------- */
 function buildHouseCommon3D(B, hh, state, ctx, spec) {
-  const { width: w, depth: d } = houseFootprint(hh);
+  const { width: rawW, depth: rawD } = houseFootprint(hh);
+  const fitSc = Number.isFinite(ctx.fitScale) ? ctx.fitScale : 1;
+  const w = rawW * fitSc, d = rawD * fitSc;
   const P = ctx.P;
   if (state === 'ruin' || state === 'burned') {
     buildGenericRuin3D(B, w, d, state, P);
@@ -1091,6 +1098,8 @@ function drawWornCrack2D(c, w, d, px) {
 registerBuildingKind('shelter', {
   label: 'шалаш', fp: { width: 4, depth: 3 },
   build3D(B, sh, _state, { P, nightGlow, winter }) {
+    // Р4: Low packed-earth foundation skirt so lean-to shelters on hillsides never float at corners
+    B.put('earthBox', 0, -0.78, 0, 5.2, 1.85, 4.6, P.earth || P.rot);
     if (B.kit.pools.shelter) {
       const tint = new B.kit.T.Color(winter ? 0xe8ece8 : 0xf7f2e8);
       B.put('shelter', 0, 0, 0, 1.12, 1.12, 1.12, tint);
@@ -1130,7 +1139,9 @@ registerBuildingKind('hut', {
     });
   },
   draw2D(c, hh, state, { px }) {
-    const { width: w, depth: d } = houseFootprint(hh);
+    const { width: rawW, depth: rawD } = houseFootprint(hh);
+  const fitSc = Number.isFinite(ctx.fitScale) ? ctx.fitScale : 1;
+  const w = rawW * fitSc, d = rawD * fitSc;
     if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, w, d, state, px); return; }
     const rot = state === 'worn';
     c.fillStyle = rot ? (C.dark ? '#5a4e3e' : '#736553') : (C.dark ? '#6f6548' : '#8a7e5c');
@@ -1153,7 +1164,9 @@ registerBuildingKind('house', {
     });
   },
   draw2D(c, hh, state, { fill, roof, px }) {
-    const { width: w, depth: d } = houseFootprint(hh);
+    const { width: rawW, depth: rawD } = houseFootprint(hh);
+  const fitSc = Number.isFinite(ctx.fitScale) ? ctx.fitScale : 1;
+  const w = rawW * fitSc, d = rawD * fitSc;
     if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, w, d, state, px); return; }
     const rot = state === 'worn';
     const wallCol = rot ? (C.dark ? '#584b3d' : '#736352') : (hh.earth ? (C.dark ? '#a7926e' : '#c4ae82') : fill);
@@ -1178,7 +1191,9 @@ registerBuildingKind('long', {
     });
   },
   draw2D(c, hh, state, { fill, roof, px }) {
-    const { width: w, depth: d } = houseFootprint(hh);
+    const { width: rawW, depth: rawD } = houseFootprint(hh);
+  const fitSc = Number.isFinite(ctx.fitScale) ? ctx.fitScale : 1;
+  const w = rawW * fitSc, d = rawD * fitSc;
     if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, w, d, state, px); return; }
     const rot = state === 'worn';
     const baseCol = rot ? (C.dark ? '#544739' : '#6c5c4b') : roof;
@@ -1207,7 +1222,9 @@ registerBuildingKind('hall', {
     });
   },
   draw2D(c, hh, state, { fill, roof, px }) {
-    const { width: w, depth: d } = houseFootprint(hh);
+    const { width: rawW, depth: rawD } = houseFootprint(hh);
+  const fitSc = Number.isFinite(ctx.fitScale) ? ctx.fitScale : 1;
+  const w = rawW * fitSc, d = rawD * fitSc;
     if (state === 'ruin' || state === 'burned') { drawHouseRuin2D(c, w, d, state, px); return; }
     const rot = state === 'worn';
     const baseCol = rot ? (C.dark ? '#5d4d3c' : '#74614d') : roof;
