@@ -1092,6 +1092,19 @@ Total output lines: 1067
 - **Наследник** получает `found`/`finds` (`heroInherit`).
 - **Мир без героя** побайтно прежний. Проверка: `node tools/find-check.mjs 6 2 --old=<sim.cjs с main>`.
 
+### Узнать построенное (`src/engine/58-built.js`, КМ11.4, модель m93 без изменений)
+- **Дни главы** (`ruledDay`, из `builtDay` ← `heroDay`): `H.ruled = [{g, from, to}]`, отрезок продлевается, пока герой глава той же деревни.
+- **Чья постройка** (`builtFor`):
+  - своя (`owner` = герой или `{type:'family', id}`) → «ваш/ваша/ваше …»;
+  - супруг, родитель, ребёнок → «… вашей семьи»;
+  - исполненное распоряжение `H.orders` (k = build, та же деревня, `bk` = kind, built ∈ [begun, end]) → «по вашему слову»;
+  - built внутри `H.ruled` → «когда вы были главой».
+  
+  Род слова — `BUILT_F`/`BUILT_N`/`BUILT_PL`. `approvedBy` (глава на день начала стройки) «вашим словом» не считается.
+- **Снимки деревень** (`seeVillage`): раз в год `{t, n, houses, works, wall, leader}` в `H.seenG[g]`, не больше `SEEN_KEEP` = 12 (первый остаётся). Видит: свою деревню, деревни ближе `SEEN_R` = 160 к герою в конце дня, деревни у дороги (`findAt` с how ≠ day).
+- **Для страницы**: `builtView(S, gid, bid)`, `builtHouseView(S, gid, hid)` → `{word, year, state, mine, line}`; `seenView(S, gid)` → `{first, years, now, fresh, gone, mine, since}`.
+- Всё — в `S.hero`. Мир без героя побайтно прежний. Проверка: `node tools/built-check.mjs 6 --old=<sim.cjs с main>`.
+
 ### Обещания — условия власти (`src/engine/58-promise.js`, КМ10.3, модель m89 без изменений)
 
 `PROMISES`: share, raid, custom, houses. У каждого есть `appeal` (сколько слово трогает человека) и `broken` (чем его нарушают).
