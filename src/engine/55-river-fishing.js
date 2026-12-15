@@ -66,12 +66,26 @@ function nearRiverSpots(spots, home) {
   return cached.near;
 }
 
-function planRiverFishing(S, light) {
+const RIVER_ROD_WOOD = 0.2;
+
+function riverFishingOpen(S) {
+  const day = S.tick % 360;
+  return !S.frozen && (day < 90 || day >= 150) && S.weather?.kind !== 'storm';
+}
+
+function makeRiverRod(S, g, a) {
+  if (g.wood < RIVER_ROD_WOOD) return false;
+  g.wood -= RIVER_ROD_WOOD;
+  a.rod = 24;
+  S.stats.riverRods = (S.stats.riverRods || 0) + 1;
+  return true;
+}
+
+function planRiverFishing(S, light, directedFisher) {
   const spots = S.riverFish ||= riverFishInit(S);
   if (!spots.length) return null;
   for (const p of spots) p.stock += (p.cap - p.stock) * (S.frozen ? 0.005 : 0.022);
-  const day = S.tick % 360;
-  if (S.frozen || (day >= 90 && day < 150) || S.weather?.kind === 'storm') return null;
+  if (!riverFishingOpen(S)) return null;
   const outings = new Map(), assignedKids = new Set();
   let relatives;
   for (const g of S.groups) {
@@ -130,10 +144,7 @@ function planRiverFishing(S, light) {
     if (!(best.rod > 0)) {
       // A straight sapling, twisted fibre and a bone/wood hook are made together.
       // The small wood cost comes from stored timber, with no iron or workshop gate.
-      if (g.wood < 0.2) continue;
-      g.wood -= 0.2;
-      best.rod = 24;
-      S.stats.riverRods = (S.stats.riverRods || 0) + 1;
+      if (best.id !== directedFisher) makeRiverRod(S, g, best);
       continue;
     }
     const spot = found.p;
@@ -171,6 +182,7 @@ function finishRiverFishing(S, a, trip, budget) {
   S.stats.riverCatch = (S.stats.riverCatch || 0) + amount;
   S.stats.riverSpotsUsed ||= {};
   S.stats.riverSpotsUsed[p.id] = (S.stats.riverSpotsUsed[p.id] || 0) + 1;
+  return amount;
 }
 
 function riverFishingView(S) {

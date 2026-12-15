@@ -2823,7 +2823,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Удел']; // СХ.5: «Удел» вместо чужого этому миру «Синдиката»
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm93', date: '2026-12-15', note: '«Ближний лес вырублен» — только когда своего леса рядом нет; «Удел» вместо «Синдиката»' };
+const MODEL = { v: 'm94', date: '2026-12-15', note: 'Героя можно отправить на рыбалку в выбранное место на реке' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -10514,6 +10514,11 @@ function routinePosition(plan, minute, position) {
   const work = plan.workSegments?.find(s => s.start <= minute && minute < s.end);
   if (work) { dayWorkPosition(work, minute, position); return; }
   if (plan.visits && visitPosition(plan.visits, minute, position)) return;
+  if (plan.mapFishing && minute >= plan.mapFishing.back) {
+    position.x = plan.origin.x;
+    position.y = plan.origin.y;
+    return;
+  }
   if (plan.sea) {
     if (seaBoatPosition(plan.sea, minute, position)) return;
     if (plan.sea.lost && minute >= plan.sea.lossAt) {
@@ -10603,6 +10608,14 @@ function lifeGate(S, g, h, out) {
 // the still parts of a plan: at home before leaving, at work, at home after coming back; work a stone's throw from
 // the house (the cattle in the yard, the loom) counts as being at home
 function lifeStays(plan) {
+  const ordinary = ordinaryLifeStays(plan);
+  if (!plan.mapFishing) return ordinary;
+  const { start, back } = plan.mapFishing;
+  return [...ordinary.filter(s => s.from < start).map(s => ({ ...s, to: Math.min(s.to, start) })),
+    { from: back, to: DAY_MINUTES, at: plan.origin, where: 'home' }];
+}
+
+function ordinaryLifeStays(plan) {
   if (!plan.route) return [{ from: 0, to: DAY_MINUTES, at: plan.origin, where: 'home' }];
   if (plan.sea) return plan.sea.lost ? [{ from: 0, to: plan.depart, at: plan.origin, where: 'home' }]
     : [{ from: 0, to: plan.depart, at: plan.origin, where: 'home' }, { from: plan.finish, to: DAY_MINUTES, at: plan.origin, where: 'home' }];
@@ -10821,6 +10834,7 @@ function routineDoing(plan, minute) {
   const work = plan.workSegments?.find(s => s.start <= minute && minute < s.end);
   if (work) return work.route ? 'walk' : 'work';
   for (const v of plan.visits || []) if (minute > v.go && minute < v.end) return minute < v.at || minute > v.back ? 'walk' : v.kind;
+  if (plan.mapFishing && minute >= plan.mapFishing.back) return 'home';
   const k = plan.kind, carried = k === 'carried';
   const at = carried ? 'carried' : k === 'yard' ? 'yard' : k === 'beside' ? 'beside' : k === 'rite' ? plan.rite || 'feast' : k === 'home' ? 'home' : 'work';
   if (!plan.route) return at;
@@ -10897,12 +10911,26 @@ function nearRiverSpots(spots, home) {
   return cached.near;
 }
 
-function planRiverFishing(S, light) {
+const RIVER_ROD_WOOD = 0.2;
+
+function riverFishingOpen(S) {
+  const day = S.tick % 360;
+  return !S.frozen && (day < 90 || day >= 150) && S.weather?.kind !== 'storm';
+}
+
+function makeRiverRod(S, g, a) {
+  if (g.wood < RIVER_ROD_WOOD) return false;
+  g.wood -= RIVER_ROD_WOOD;
+  a.rod = 24;
+  S.stats.riverRods = (S.stats.riverRods || 0) + 1;
+  return true;
+}
+
+function planRiverFishing(S, light, directedFisher) {
   const spots = S.riverFish ||= riverFishInit(S);
   if (!spots.length) return null;
   for (const p of spots) p.stock += (p.cap - p.stock) * (S.frozen ? 0.005 : 0.022);
-  const day = S.tick % 360;
-  if (S.frozen || (day >= 90 && day < 150) || S.weather?.kind === 'storm') return null;
+  if (!riverFishingOpen(S)) return null;
   const outings = new Map(), assignedKids = new Set();
   let relatives;
   for (const g of S.groups) {
@@ -10961,10 +10989,7 @@ function planRiverFishing(S, light) {
     if (!(best.rod > 0)) {
       // A straight sapling, twisted fibre and a bone/wood hook are made together.
       // The small wood cost comes from stored timber, with no iron or workshop gate.
-      if (g.wood < 0.2) continue;
-      g.wood -= 0.2;
-      best.rod = 24;
-      S.stats.riverRods = (S.stats.riverRods || 0) + 1;
+      if (best.id !== directedFisher) makeRiverRod(S, g, best);
       continue;
     }
     const spot = found.p;
@@ -11002,6 +11027,7 @@ function finishRiverFishing(S, a, trip, budget) {
   S.stats.riverCatch = (S.stats.riverCatch || 0) + amount;
   S.stats.riverSpotsUsed ||= {};
   S.stats.riverSpotsUsed[p.id] = (S.stats.riverSpotsUsed[p.id] || 0) + 1;
+  return amount;
 }
 
 function riverFishingView(S) {
@@ -11340,6 +11366,13 @@ function dayWorkCandidate(S, o) {
     if (warning) return noDayWork(warning);
     return { ok: true, draft: { day: S.tick, by: a.id, orders: [{ kind: 'cutWood', cell, minute: o.minute }] } };
   }
+  if (o.kind === 'fishRiver') {
+    if (orders.length) return noDayWork('У вас уже есть приказ на этот день.');
+    if (!Number.isSafeInteger(o.spot) || !S.riverFish?.some(p => p.id === o.spot))
+      return noDayWork('Выберите рыбное место на реке.');
+    return { ok: true, draft: { day: S.tick, by: a.id, orders: [{ kind: 'fishRiver', spot: o.spot, minute: o.minute }] } };
+  }
+  if (orders[0]?.kind === 'fishRiver') return noDayWork('На сегодня вы уже выбрали место для рыбалки.');
   if (orders[0]?.kind === 'cutWood') return noDayWork('На сегодня вы уже выбрали лес для рубки.');
   if (a.htask !== 'roof') return noDayWork('Сначала выберите рубку на свою избу.');
   if (!orders.length) {
@@ -11360,6 +11393,8 @@ function previewDayWork(S, o) {
   const result = work?.result || noDayWork('Это дело сейчас недоступно.');
   if (o.kind === 'cutWood' && result.ok && !result.logs)
     return { result: noDayWork('Сегодня с этой лесосеки не получится доставить дерево.') };
+  if (o.kind === 'fishRiver' && result.ok && result.catch === undefined)
+    return { result: noDayWork('Сегодня не получится вернуться с рыбалки.') };
   return { draft: proposed.draft, result };
 }
 
@@ -11459,6 +11494,89 @@ function births(S) {
     const tx = sx === 'f' ? 'Рождается дочь' : 'Рождается сын'; bio(S, a, 'child', tx); if (h) bio(S, h, 'child', tx);
   }
   queue.length = pending;
+}
+/* Л7а: the hero can spend part of a working day at a real fishing spot. */
+const MAP_FISH_MIN = 30;
+const MAP_FISH_MAX = 180;
+const MAP_ROD_MINUTES = 30;
+
+function mapFishingPlan(S, plans, draft, light) {
+  const order = draft.orders[0], a = heroDeciding(S), p = plans.get(draft.by);
+  const g = a && S._g.get(a.group);
+  const no = why => ({ result: noDayWork(why) });
+  if (p?.kind === 'riverFish') return no('Сегодня вы уже вышли на рыбалку.');
+  if (a?.id !== draft.by || !g?.home || !p || p.kind !== a.job || p.blocked || p.sea ||
+      a.haul || a.load > 0 || a._travel || a.energy < 0.35 || unfree(a))
+    return no('Сейчас вы заняты или слишком устали, чтобы идти на реку.');
+  if (!riverFishingOpen(S)) return no('Сейчас на реке не рыбачат: лёд, половодье или буря.');
+
+  const spot = S.riverFish.find(s => s.id === order.spot);
+  if (!spot || dist(p.origin, spot) > RIVER_FISH_DISTANCE) return no('Это рыбное место слишком далеко от дома.');
+  const { minute: start } = order;
+  if (start < Math.ceil(light.sunrise * 60) || start >= p.finish)
+    return no('Для рыбалки нужен светлый день.');
+  if (p.leave != null && start >= p.leave) return no('Сегодня вы уже возвращаетесь домой.');
+
+  const ordinary = { ...p };
+  dayLife(S, new Map([[a.id, ordinary]]));
+  if (ordinary.visits?.some(v => v.go < start && start < v.end))
+    return no('Закончите то, чем сейчас заняты, прежде чем идти к реке.');
+
+  const from = {};
+  routinePosition(ordinary, start, from);
+  const segments = [];
+  const craft = !(a.rod > 0);
+  let departure = start, outboundFrom = from;
+  if (craft) {
+    if (g.wood < RIVER_ROD_WOOD) return no('Нет удочки, а в деревне не хватает дерева на новую.');
+    const supplies = dayWorkLeg(S, a, from, storeOf(g, 'wood'), start, false);
+    if (!supplies) return no('Не добраться до дерева, чтобы сделать удочку.');
+    outboundFrom = supplies.route.points.at(-1);
+    departure = supplies.end + MAP_ROD_MINUTES;
+    segments.push(supplies, { start: supplies.end, end: departure, place: outboundFrom, kind: 'craftRod' });
+  }
+
+  const out = dayWorkLeg(S, a, outboundFrom, spot, departure, false);
+  const bank = out?.route.points.at(-1);
+  const home = bank && dayWorkLeg(S, a, bank, p.origin, 0, true);
+  if (!home || dist(bank, spot) > 1 || home.route.length > RIVER_FISH_DISTANCE * 1.4 ||
+      out.route.length > RIVER_FISH_DISTANCE * 1.4)
+    return no('К этому рыбному месту нет сухого пути туда и обратно.');
+
+  const earlierWalk = Math.max(0, Math.min(start, p.arrive) - p.depart);
+  const rodMinutes = craft ? MAP_ROD_MINUTES : 0;
+  const road = earlierWalk + (out.arrive - start - rodMinutes) + home.arrive;
+  const households = householdLoad(S, g, villageChildren(S).get(g.id));
+  const budget = dayBudget({ ...a, _day: null, commute: road }, light, households);
+  const ordinaryHours = Math.min(budget.work, a.job === 'home' ? 0 : Math.max(0, start - p.arrive) / 60);
+  const available = Math.floor((budget.work - ordinaryHours) * 60) - rodMinutes;
+  const minutes = Math.min(MAP_FISH_MAX, available, p.finish - out.arrive - home.arrive);
+  if (minutes < MAP_FISH_MIN) return no('Сегодня уже не хватает времени порыбачить и вернуться засветло.');
+
+  const until = out.arrive + minutes;
+  home.start = until;
+  home.arrive += until;
+  home.end = home.arrive;
+  home.kind = 'carryFish';
+  segments.push(out, { start: out.arrive, end: until, place: bank, kind: 'riverFish' }, home);
+  p.workSegments = segments;
+  p.mapFishing = { spot: spot.id, start, arrive: out.arrive, until, back: home.end };
+  const shift = Math.max(1, (p.leave ?? p.finish) - p.arrive) / 60;
+  return {
+    a, riverTrip: { spot, g }, craft, ordinaryHours, woodFraction: ordinaryHours / shift,
+    result: { ok: true, spot: { id: spot.id, x: spot.x, y: spot.y }, arrive: out.arrive,
+      until, back: home.end, minutes, craft, segments }
+  };
+}
+
+function finishMapFishing(S, a, work) {
+  const { riverTrip, craft, result } = work;
+  if (craft && !makeRiverRod(S, riverTrip.g, a)) return 0;
+  const hours = result.minutes / 60;
+  const amount = finishRiverFishing(S, a, riverTrip, { work: hours });
+  result.catch = amount;
+  S.hero.fishWork = { day: S.tick - 1, spot: riverTrip.spot.id, minutes: result.minutes, catch: amount };
+  return hours;
 }
 /* С1.5. A player may choose where to spend the rest of this day felling timber. */
 const MAP_WOOD_JOBS = new Set(['wood', 'gather', 'home']);
@@ -21361,9 +21479,12 @@ function step(S, plans) {
   const light = daylightHours(S.tick);
   const traders = S._movingTraders || (S._movingTraders = []);
   traders.length = 0;
-  const fishing = move(S, plans, light, season, traders);
+  const order = draft?.orders[0];
+  const directedFisher = order?.kind === 'fishRiver' ? draft.by : undefined;
+  const fishing = move(S, plans, light, season, traders, directedFisher);
   const helpBack = returnToday ? planHelpBack(S, plans, ret) : null;
-  const work = draft && (draft.orders[0].kind === 'cutWood' ? mapWoodPlan(S, plans, draft) : dayWorkPlan(S, plans, draft));
+  const work = draft && (directedFisher !== undefined ? mapFishingPlan(S, plans, draft, light)
+    : order.kind === 'cutWood' ? mapWoodPlan(S, plans, draft) : dayWorkPlan(S, plans, draft));
   deliver(S);
   caravans(S, traders);
   wars(S);
@@ -21396,13 +21517,13 @@ function moveDistance(dx, dy) {
   return Math.sqrt(1 + ratio * ratio) * max;
 }
 
-function move(S, plans, light, season, traders) {
+function move(S, plans, light, season, traders, directedFisher) {
   const A = S.agents, tick = S.tick;
   const fordRisk = S.riverPassage === 'ice' ? 0.0004 : 0.00025;
   const guardPost = Math.floor(tick / 160), guardWall = Math.floor(tick / 120);
   const winter = season === 0;
   const costs = navigationCosts(S), homes = S._groupsById;
-  const fishing = planRiverFishing(S, light), sea = planSeaFishing(S, light, plans);
+  const fishing = planRiverFishing(S, light, directedFisher), sea = planSeaFishing(S, light, plans);
   for (let i = 0; i < A.length; i++) {
     const a = A[i], car = a.car, voyage = sea?.byPerson.get(a.id);
     if (car) traders.push(a);
@@ -21660,10 +21781,12 @@ function produce(S, fishing, light, season, work, helpBack) {
         m.energy -= effortCost * Math.min(3, b.work) / WORK_REF;
         continue;
       }
-      const job = m.job;
       const split = work?.a === m ? work : null;
+      const job = split?.riverTrip && !split.ordinaryHours ? null : m.job;
       const fieldEffort = split?.helpMinutes ? jobSkill(m, 'build') * m.energy * tm * b.f * split.fieldFraction : 0;
-      let e = jobSkill(m, job) * m.energy * tm * b.f * (split ? split.woodFraction : 1);
+      const ordinaryFraction = split?.riverTrip ? split.ordinaryHours / WORK_REF : (split ? b.f * split.woodFraction : b.f);
+      const effort = jobSkill(m, m.job) * m.energy * tm;
+      let e = split?.riverTrip ? effort * ordinaryFraction : effort * b.f * (split ? split.woodFraction : 1);
       if (helpBack !== null && id === helpBack.who) e *= 1 - helpBackWork(S, g, m, b, tm, syn, ironBonus, helpBack);
       let worked = false;
       if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.12 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
@@ -21734,11 +21857,17 @@ function produce(S, fishing, light, season, work, helpBack) {
       else if (g.craftOrders?.[job]) worked = craftWork(S, g, m, e * syn);
       const helped = split && workCommonField(S, g, m, split, fieldEffort * syn, buildingSeason);
       const newWood = split?.newFraction ? finishMapWood(S, g, m, split, jobSkill(m, 'wood') * m.energy * tm * b.f * split.newFraction, syn, ironBonus) : 0;
+      if (split?.riverTrip) {
+        const fishingHours = finishMapFishing(S, m, split);
+        m.eff += fishingHours / WORK_REF;
+        m.energy -= effortCost * fishingHours / WORK_REF;
+      }
       if (worked || helped || newWood) {
         if (harvest && job === 'farm') harvest.farmDays++;
         const woodTime = worked ? (split ? split.woodFraction : 1) : 0;
         m.eff += (worked ? e : 0) + (helped ? fieldEffort : 0) + newWood;
-        m.energy -= effortCost * b.f * (woodTime + (helped ? split.fieldFraction : 0) + (newWood ? split.newFraction : 0));
+        m.energy -= split?.riverTrip ? effortCost * ordinaryFraction
+          : effortCost * b.f * (woodTime + (helped ? split.fieldFraction : 0) + (newWood ? split.newFraction : 0));
         workers++;
         if (!worked) continue;
         const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009 * woodTime;
