@@ -589,6 +589,7 @@ const CAMP_HUD = (() => {
       }
 
       hud.classList.toggle('has-roof', !!roofProgHtml);
+      hud.classList.toggle('has-intents', drafts > 0);
       heroCard.innerHTML = `
         ${drafts > 0 ? `<button type="button" class="chc-intents" data-camp="tab:hero" title="Ваши намерения исполнятся на рассвете">Намерения на завтра · <b>${drafts}</b></button>` : ''}
         <div class="chc-body">

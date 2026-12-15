@@ -1446,6 +1446,26 @@ const DAY_SCENE = (() => {
       }
     }
 
+    // Р5: Parchment «Ваш двор» ribbon with brass key above the hero's own house (concept-v2/01-explore-clean.jpg)
+    if (h && h.house && !h.lodger && g && !st.focusScene && camDist3d < 440) {
+      const hh = (g.houses || []).find(x => x && x.id === h.house && !x.ruined);
+      if (hh) {
+        const ysp = projectWorld(hh.x, hh.y, 13.8);
+        if (ysp && ysp.y >= topSafe && ysp.y <= hPin - botSafe) {
+          const yx = clampX(ysp.x, 118);
+          let yy = ysp.y;
+          const hitY = y => placedPins.some(r => yx + 62 > r.x1 && yx - 62 < r.x2 && y - 28 < r.y2 + 4 && y > r.y1 - 4);
+          if (hitY(yy)) {
+            if (!hitY(yy - 30) && yy - 30 >= topSafe) yy -= 30;
+            else if (!hitY(yy + 30) && yy + 30 <= hPin - botSafe) yy += 30;
+          }
+          parts.push(`<button type="button" class="ds-yard-tag" data-ds-hero-house="${g.id}:${hh.id}" style="left:${yx.toFixed(0)}px;top:${yy.toFixed(0)}px" title="Ваш двор — открыть карточку избы">
+            <i class="ds-yard-key"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><circle cx="5.5" cy="6.5" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 8.6L13.5 14M11 11.5l1.6-1.6M12.2 12.7l1.5-1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></i><span>Ваш двор</span>
+          </button>`);
+        }
+      }
+    }
+
     st.shownPinIds = shownIds;
     wrap.hidden = parts.length === 0;
     wrap.innerHTML = parts.join('');
@@ -2356,6 +2376,16 @@ const DAY_SCENE = (() => {
         ev.stopPropagation();
         const h = heroA(), p = h && personPos(h.id);
         if (p && V3 && V3.on && typeof fly3D === 'function') fly3D(p.x, p.y, false, 155);
+        return;
+      }
+      const heroYard = ev.target.closest && ev.target.closest('[data-ds-hero-house]');
+      if (heroYard) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const [gid, hid] = String(heroYard.dataset.dsHeroHouse || '').split(':').map(Number);
+        if (Number.isFinite(gid) && Number.isFinite(hid) && typeof selectHouseCard === 'function') {
+          selectHouseCard(gid, hid);
+        }
         return;
       }
       const focusMiro = ev.target.closest && ev.target.closest('[data-ds-focus-miro]');
