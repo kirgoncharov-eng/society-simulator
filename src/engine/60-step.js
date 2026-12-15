@@ -31,9 +31,13 @@ function step(S, plans) {
   const light = daylightHours(S.tick);
   const traders = S._movingTraders || (S._movingTraders = []);
   traders.length = 0;
-  const fishing = move(S, plans, light, season, traders);
+  const order = draft?.orders[0];
+  const directedFisher = order?.kind === 'fishRiver' ? draft.by : undefined;
+  const fishing = move(S, plans, light, season, traders, directedFisher);
   const helpBack = returnToday ? planHelpBack(S, plans, ret) : null;
-  const work = draft && (draft.orders[0].kind === 'cutWood' ? mapWoodPlan(S, plans, draft) : dayWorkPlan(S, plans, draft));
+  const work = draft && (directedFisher !== undefined ? mapFishingPlan(S, plans, draft, light)
+    : order.kind === 'cutWood' ? mapWoodPlan(S, plans, draft)
+    : order.kind === 'helpBuild' ? mapBuildHelpPlan(S, plans, draft) : dayWorkPlan(S, plans, draft));
   deliver(S);
   caravans(S, traders);
   wars(S);
@@ -66,13 +70,13 @@ function moveDistance(dx, dy) {
   return Math.sqrt(1 + ratio * ratio) * max;
 }
 
-function move(S, plans, light, season, traders) {
+function move(S, plans, light, season, traders, directedFisher) {
   const A = S.agents, tick = S.tick;
   const fordRisk = S.riverPassage === 'ice' ? 0.0004 : 0.00025;
   const guardPost = Math.floor(tick / 160), guardWall = Math.floor(tick / 120);
   const winter = season === 0;
   const costs = navigationCosts(S), homes = S._groupsById;
-  const fishing = planRiverFishing(S, light), sea = planSeaFishing(S, light, plans);
+  const fishing = planRiverFishing(S, light, directedFisher), sea = planSeaFishing(S, light, plans);
   for (let i = 0; i < A.length; i++) {
     const a = A[i], car = a.car, voyage = sea?.byPerson.get(a.id);
     if (car) traders.push(a);
@@ -330,10 +334,12 @@ function produce(S, fishing, light, season, work, helpBack) {
         m.energy -= effortCost * Math.min(3, b.work) / WORK_REF;
         continue;
       }
-      const job = m.job;
       const split = work?.a === m ? work : null;
+      const job = split?.riverTrip && !split.ordinaryHours ? null : m.job;
       const fieldEffort = split?.helpMinutes ? jobSkill(m, 'build') * m.energy * tm * b.f * split.fieldFraction : 0;
-      let e = jobSkill(m, job) * m.energy * tm * b.f * (split ? split.woodFraction : 1);
+      const ordinaryFraction = split?.riverTrip ? split.ordinaryHours / WORK_REF : (split ? b.f * split.woodFraction : b.f);
+      const effort = jobSkill(m, m.job) * m.energy * tm;
+      let e = split?.riverTrip ? effort * ordinaryFraction : effort * b.f * (split ? split.woodFraction : 1);
       if (helpBack !== null && id === helpBack.who) e *= 1 - helpBackWork(S, g, m, b, tm, syn, ironBonus, helpBack);
       let worked = false;
       if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.12 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
@@ -402,13 +408,21 @@ function produce(S, fishing, light, season, work, helpBack) {
         }
       }
       else if (g.craftOrders?.[job]) worked = craftWork(S, g, m, e * syn);
-      const helped = split && workCommonField(S, g, m, split, fieldEffort * syn, buildingSeason);
+      const helped = split && (split.buildHelp
+        ? workBuildingHelp(S, g, m, split, fieldEffort * syn, buildingSeason)
+        : workCommonField(S, g, m, split, fieldEffort * syn, buildingSeason));
       const newWood = split?.newFraction ? finishMapWood(S, g, m, split, jobSkill(m, 'wood') * m.energy * tm * b.f * split.newFraction, syn, ironBonus) : 0;
+      if (split?.riverTrip) {
+        const fishingHours = finishMapFishing(S, m, split);
+        m.eff += fishingHours / WORK_REF;
+        m.energy -= effortCost * fishingHours / WORK_REF;
+      }
       if (worked || helped || newWood) {
         if (harvest && job === 'farm') harvest.farmDays++;
         const woodTime = worked ? (split ? split.woodFraction : 1) : 0;
         m.eff += (worked ? e : 0) + (helped ? fieldEffort : 0) + newWood;
-        m.energy -= effortCost * b.f * (woodTime + (helped ? split.fieldFraction : 0) + (newWood ? split.newFraction : 0));
+        m.energy -= split?.riverTrip ? effortCost * ordinaryFraction
+          : effortCost * b.f * (woodTime + (helped ? split.fieldFraction : 0) + (newWood ? split.newFraction : 0));
         workers++;
         if (!worked) continue;
         const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009 * woodTime;

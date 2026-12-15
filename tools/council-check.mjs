@@ -18,7 +18,7 @@ const islands = +(process.argv[2] || 2), years = +(process.argv[3] || 3);
 const oldPath = (process.argv.find(x => x.startsWith('--old=')) || '').slice(6);
 const md5 = s => createHash('md5').update(s).digest('hex');
 const SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith']);
-const KINDS = new Set(['court', 'place', 'hands', 'boss', 'season', 'case', 'war', 'threat', 'exile', 'hered', 'band', 'wed', 'retainer', 'faith', 'lodge', 'pledge', 'ryadIn', 'feud']);
+const KINDS = new Set(['court', 'place', 'hands', 'boss', 'season', 'case', 'war', 'threat', 'exile', 'hered', 'band', 'wed', 'retainer', 'faith', 'lodge', 'pledge', 'ryadIn', 'feud', 'fall']);
 const tot = { asks: 0, side: 0, council: 0, atCouncil: 0, late: 0, stops: 0, restore: 0 };
 
 for (let i = 0; i < islands; i++) {

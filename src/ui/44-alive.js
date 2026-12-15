@@ -169,6 +169,7 @@ function fieldCard(g, f, i) {
     <div class="fbtn"><button type="button" data-vcard="${g.id}">О деревне</button></div>`;
 }
 function placeCard(p) {
+  const unfound = typeof unfoundPlaceHtml === 'function' ? unfoundPlaceHtml(p) : ''; if (unfound) return unfound; // КМ11.3
   const ov = p.old && SIM.oldView ? SIM.oldView(S).find(o => o.id === p.id) : null;
   const kind = ov ? ({ ring: 'каменный круг Прежних', ford: 'старый брод Прежних', mound: 'курган Прежних', spring: 'ключ, заваленный камнями Прежних' }[ov.old] || 'след Прежних') : p.guide ? 'стан проводника' : (PLACE_KIND[p.kind] || 'место памяти');
   const sv = p.seal && SIM.ownView ? SIM.ownView(S).sealed : null;
@@ -216,8 +217,8 @@ function renderThingCard() {
   if (t.kind === 'build' || t.kind === 'field' || t.kind === 'village') {
     const g = S._g.get(t.gid);
     if (g && g.home) {
-      if (t.kind === 'village') html = villageCard(g);
-      else if (t.kind === 'build') { const b = (g.builds || []).find(x => x.id === t.bid); if (b) html = buildCard(g, b); }
+      if (t.kind === 'village') html = villageCard(g) + (typeof seenHtml === 'function' ? seenHtml(g.id) : ''); // КМ11.4
+      else if (t.kind === 'build') { const b = (g.builds || []).find(x => x.id === t.bid); if (b) html = buildCard(g, b) + (typeof builtLineHtml === 'function' ? builtLineHtml(g.id, b.id) : ''); }
       else { const f = g.fields[t.fi]; if (f) html = fieldCard(g, f, t.fi); }
     }
   } else if (t.kind === 'place') { const p = (S.places || []).find(x => x.id === t.id); if (p) html = placeCard(p); }

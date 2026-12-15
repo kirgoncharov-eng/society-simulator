@@ -217,7 +217,12 @@ function seasonDay(S) {
   if (H.task && H.task.hid !== undefined && H.task.hid !== a.id) { H.task = null; } // a new hero (the heir) chooses afresh
   const g = a.group && S._g.get(a.group), k = seasonKey(S), T = H.task;
   if (H.logs && g && g.home && S.tick % 30 === 0 && hasOwnRoof(S, g, heroFamily(S, g, a)[1]) && !(T && T.k === 'roof')) H.logs = 0; // the timber went into his house
-  if (T && ((T.key !== k && !(T.favor && S.tick - T.t < FAVOR_DAYS)) || !g || !g.home || g.id !== (T.g ?? g.id))) seasonEnd(S, a, g, T); // КМ10.1: a promised work runs its days
+  // КМ10.5: a chief's work ends with the chief's place; after the fall the season's question comes at once
+  const fell = T && !askOpen(S, 'fall') && ((CHIEF_K.includes(T.k) && g && g.leader !== a.id) || (H.fall && S.tick - H.fall.t < 60 && g && T.g != null && g.id !== T.g));
+  if (T && ((T.key !== k && !(T.favor && S.tick - T.t < FAVOR_DAYS)) || !g || !g.home || g.id !== (T.g ?? g.id) || fell)) { // КМ10.1: a promised work runs its days
+    seasonEnd(S, a, g, T);
+    if (fell && g && g.home) { delete H.seasonAsked; if (g.leader !== a.id) H.habitWhy = 'вы больше не глава деревни'; }
+  }
   else if (T) { seasonWork(S, a, g, T); if (H.task === T) seasonCase(S, a, g, T); }
   if (g && g.home) promisesDay(S, a, g); // КМ10.3
   if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season')) { H.seasonAsked = k; if (!habitSeason(S, a, g)) askSeason(S, a, g); } // КМ8: a kept habit goes on without the question

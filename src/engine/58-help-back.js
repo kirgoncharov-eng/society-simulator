@@ -27,7 +27,7 @@ function helpTake(S, a, m, g, fh) {
   if (fh.minutes < HELP_MIN)
     return { take: false, thanks: true, why: `помощь была недолгой: ${m.name} ${fem(m, 'благодарит', 'благодарит')}, но ничего не ${fem(m, 'должен', 'должна')}` };
   const site = g.site, hands = g.members.reduce((n, id) => { const o = S._a.get(id); return n + (o && o.job === 'build' && o !== a ? 1 : 0); }, 0);
-  const work = site && site.kind === 'field' ? 'готовит общее поле' : 'ведёт общую стройку';
+  const work = fh.building ? 'работает на стройке' : site && site.kind === 'field' ? 'готовит общее поле' : 'ведёт общую стройку';
   return { take: true, why: hands <= 1 ? `${m.name} ${fem(m, 'один', 'одна')} ${work}, лишние руки ${fem(m, 'ему', 'ей')} кстати` : `на общем деле мало рук, ${m.name} рад${fem(m, '', 'а')} помощи` };
 }
 
@@ -47,7 +47,11 @@ function helpTaken(S, H, fh) {
   B.why = r.why; B.until = S.tick + HELP_WAIT;
   const said = r.take ? `${m.name} ${fem(m, 'принимает', 'принимает')} помощь ${nameCase(a, 'genitive')} и ${fem(m, 'обещает', 'обещает')} ответить тем же`
     : `${m.name} не ${fem(m, 'считает', 'считает')} себя ${fem(m, 'обязанным', 'обязанной')} ${nameCase(a, 'dative')}`;
-  B.ev = note(S, 'arc', said, m.x, m.y, g.hue, { who: [a.id, m.id], gs: [g.id], why: sent([`${a.name} ${fem(a, 'работал', 'работала')} с ${nameCase(m, 'instrumental')} ${hbWord(hbMin(fh.minutes))}`, r.why]) }).id;
+  B.ev = note(S, 'arc', said, fh.building?.x ?? m.x, fh.building?.y ?? m.y, g.hue, {
+    who: [a.id, m.id], gs: [g.id],
+    why: sent([`${a.name} ${fem(a, 'работал', 'работала')} с ${nameCase(m, 'instrumental')} ${hbWord(hbMin(fh.minutes))}`,
+      fh.building && `стройка — ${fh.building.label}`, r.why].filter(Boolean))
+  }).id;
   if (r.thanks) { bump(m, a, 0.02); return; }
   if (!r.take) return;
   // the longer the help, the deeper the obligation (half a day is not a season)

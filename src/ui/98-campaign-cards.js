@@ -407,6 +407,7 @@ const CAMP_CARDS = (() => {
           <h4 class="ci-kicker">Что вам известно</h4>
           <ul class="ci-facts">${facts.map(f => `<li class="${f.cls || ''}"><span class="ci-fico">${f.icon}</span><span>${f.html}</span></li>`).join('')}</ul>
         </div>
+        ${typeof meetHtml === 'function' && a.id !== h.id ? meetHtml(a) : ''}
         ${acts.length ? `<div class="ci-sec"><h4 class="ci-kicker">Ваши дела с ${esc(nameInstr(a))}</h4><div class="ci-acts">${acts.join('')}</div></div>` : ''}
         <div class="ci-foot-acts">
           <button type="button" id="cfollow" aria-pressed="${follow}">${follow ? 'Не следить' : 'Следить'}</button>
@@ -489,6 +490,8 @@ const CAMP_CARDS = (() => {
           : { text: 'Крепкая', tone: 'good' };
 
     const bullets = [];
+    const mineH = typeof builtLineHtml === 'function' ? builtLineHtml(selHouse.gid, selHouse.hid, true) : ''; // КМ11.4
+    if (mineH && /class="hero-built mine"/.test(mineH)) bullets.push(mineH.replace(/^<p class="([^"]*)">|<\/p>$/g, (m, c) => c ? `<span class="${c}">` : '</span>'));
     const roofWord = hv.roof && hv.roof.word ? hv.roof.word : 'солома';
     bullets.push(`<b>Кровля и сруб:</b> ${esc(roofWord)} · поставлена в г. ${yrB}${hv.builder ? ` (${esc(hv.builder)})` : ''}`);
     if (hv.owner) {
@@ -545,6 +548,8 @@ const CAMP_CARDS = (() => {
             : { text: 'Крепкая', tone: 'good' };
 
       const bullets = [];
+      const mineLine = typeof builtLineHtml === 'function' ? builtLineHtml(g.id, b.id) : ''; // КМ11.4: who it is to you
+      if (mineLine) bullets.push(mineLine.replace(/^<p class="([^"]*)">|<\/p>$/g, (m, c) => c ? `<span class="${c}">` : '</span>'));
       bullets.push(`<b>Построена:</b> г. ${yrB}${b.approvedBy != null && S._a.get(b.approvedBy) ? ` · велел ${personBtn(b.approvedBy)}` : ''}`);
       const ownTxt = b.owner?.type === 'family' && S._a.get(b.owner.id) ? `хозяин ${personBtn(b.owner.id)}` : b.owner?.type === 'faith' ? 'принадлежит вере деревни' : 'общее владение деревни';
       bullets.push(`<b>Права и доли:</b> ${ownTxt}`);
@@ -620,6 +625,8 @@ const CAMP_CARDS = (() => {
     if (t.kind === 'place') {
       const p = (S.places || []).find(x => x.id === t.id);
       if (!p) return false;
+      const unfound = typeof unfoundPlaceHtml === 'function' ? unfoundPlaceHtml(p) : ''; // КМ11.3: known only once visited
+      if (unfound) { el.innerHTML = unfound; return true; }
       const ov = p.old && SIM.oldView ? SIM.oldView(S).find(o => o.id === p.id) : null;
       const sv = p.seal && SIM.ownView ? SIM.ownView(S).sealed : null;
       const kind = ov ? ({ ring: 'Каменный круг Прежних', ford: 'Старый брод Прежних', mound: 'Курган Прежних', spring: 'Запертый родник Прежних' }[ov.old] || 'След Прежних') : 'Памятное место';
@@ -664,6 +671,7 @@ const CAMP_CARDS = (() => {
         </div>
         <ul class="ci-bullets">${bullets.map(x => `<li>${x}</li>`).join('')}</ul>
         ${warn ? `<div class="ci-warn">${ICO.warn}<span>${esc(warn)}</span></div>` : ''}
+        ${typeof seenHtml === 'function' ? seenHtml(g.id) : ''}
         <div class="ci-foot-acts">
           <button type="button" data-vh="${g.id}">Летопись деревни</button>
           <button type="button" data-orbit="${g.id}">Облёт</button>

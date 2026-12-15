@@ -246,13 +246,14 @@ const DAY_SCENE = (() => {
     return out;
   }
 
-  function queryOption(kind, who, minute) {
+  function queryOption(kind, who, minute, site) {
     if (!S || !heroOn() || !hasContract()) return null;
     const min = Math.floor(minute != null ? minute : (S.minute || 0));
-    const key = `${S.seed}:${S.tick}:${min}:${orderSig(S)}:${kind}:${who ?? ''}`;
+    const key = `${S.seed}:${S.tick}:${min}:${orderSig(S)}:${kind}:${who ?? ''}:${site ?? ''}`;
     if (st.optCache.has(key)) return st.optCache.get(key);
     const req = { day: S.tick, minute: min, kind };
     if (who != null) req.who = who;
+    if (site != null) req.site = site;
     let out = null;
     try {
       const res = SIM.dayWorkOption(S, req);
@@ -467,7 +468,7 @@ const DAY_SCENE = (() => {
   }
 
   /* ----- 4. Issuing dayWork orders via worker adapter ----- */
-  async function issueOrder(kind, who) {
+  async function issueOrder(kind, who, building) {
     if (!S || !heroOn() || st.busy) return null;
     if (!hasContract()) {
       st.feedback = 'Ждёт подключения С1.1 (PR #200) в движке';
@@ -476,9 +477,10 @@ const DAY_SCENE = (() => {
       updateDayBar(true);
       return null;
     }
-    const min = Math.floor(S.minute || 0);
-    const cmd = { day: S.tick, minute: min, kind };
+    const min = building ? workQueryMinute() : Math.floor(S.minute || 0);
+    const cmd = { day: building?.day ?? S.tick, minute: min, kind };
     if (who != null) cmd.who = who;
+    if (building) cmd.site = building.id;
 
     st.busy = true;
     st.feedback = '';
@@ -507,6 +509,8 @@ const DAY_SCENE = (() => {
         const untilTxt = Number.isFinite(res.until) ? ` до ${fmtMin(res.until)}` : '';
         st.feedback = target ? `Идёте подсобить ${target.name}${untilTxt}` : `Идёте на общее поле${untilTxt}`;
         st.inspectId = null;
+      } else if (kind === 'helpBuild') {
+        st.feedback = `На стройке к ${fmtMin(res.arrive)} · обратно к своему делу в ${fmtMin(res.back)}`;
       } else if (kind === 'resumeWood') {
         const arrTxt = Number.isFinite(res.back ?? res.arrive) ? ` (в лесу к ${fmtMin(res.back ?? res.arrive)})` : '';
         st.feedback = `Сворачиваете обратно в лес${arrTxt}`;
@@ -2145,10 +2149,32 @@ const DAY_SCENE = (() => {
 
   /* ----- 10. Card integration (Character card "Ваши дела с ...") ----- */
   function cardActionHtml(a) {
-    if (!S || !heroOn() || !dayWatch || !a) return '';
+    if (!mapActionsActive() || !a) return '';
     const h = heroA();
     if (!h || a.id === h.id || a.group !== h.group) return '';
     const g = S._g.get(h.group);
+    const site = g?.site;
+    const credit = S.hero.fieldHelp;
+    const helpBack = credit?.who === a.id && credit.building && SIM.helpBackView(S);
+    const remembered = helpBack?.who === a.id
+      ? `<div class="ci-act"><b>Вы помогли на стройке</b><small>${esc(helpBack.why)}</small></div>` : '';
+    const order = activeOrder(S);
+    if (order?.kind === 'helpBuild' && order.who === a.id) {
+      const time = activeTiming();
+      const line = time?.back != null ? `Вернётесь к своему делу в ${fmtMin(time.back)}` : '';
+      return `<div class="ci-act"><b>Помощь на стройке</b><small>${esc(line)}</small></div>`;
+    }
+    if (site?.id && site.kind !== 'field' && site.kind !== 'clear' && a.job === 'build') {
+      const min = workQueryMinute();
+      const opt = queryOption('helpBuild', a.id, min, site.id);
+      if (!opt) return remembered;
+      const label = opt.ok ? `Подсобить на стройке · ${opt.building.label}` : 'Подсобить на стройке';
+      const detail = opt.ok ? `${fmtDur(opt.minutes)} работы · на своё дело на ${fmtDur(opt.lost)} меньше` : opt.why;
+      return `${remembered}<button type="button" class="ci-act ${opt.ok ? 'primary' : 'locked'}"
+        data-ds-act="helpBuild" data-ds-who="${a.id}" data-ds-site="${esc(site.id)}" data-ds-day="${S.tick}"
+        ${!opt.ok || st.busy ? 'disabled' : ''}><b>${esc(label)}</b><small>${esc(detail)}</small></button>`;
+    }
+    if (!dayWatch) return remembered;
     const nowMin = Math.floor(S.minute || 0);
     const contract = hasContract();
     const tm = activeTiming();
@@ -2161,7 +2187,7 @@ const DAY_SCENE = (() => {
       }
       return '';
     }
-    if (!isSiteNeighbor(a, g)) return '';
+    if (!isSiteNeighbor(a, g) || site.kind !== 'field') return remembered;
     if (!contract) {
       return `<button type="button" class="ci-act locked" disabled><b>Подсобить на общем поле</b><small>Ожидает контракт С1.1 (PR #200) в движке</small></button>`;
     }
@@ -2238,6 +2264,8 @@ const DAY_SCENE = (() => {
   // Intercept direct click on an eligible dayWork neighbor on the 3D/2D map to open trail inspection (no modal, no off-plan move)
   function onPersonClick(person) {
     if (!S || !heroOn() || !dayWatch || !person || document.body.classList.contains('full-ui')) return false;
+    const site = S._g.get(person.group)?.site;
+    if (site?.kind !== 'field') return false;
     const cand = findCandidate(person.id);
     if (!cand || (!cand.opt?.ok && !cand.isSiteWorker)) return false;
     st.forestPick = null;
@@ -2521,7 +2549,8 @@ const DAY_SCENE = (() => {
         ev.stopPropagation();
         const kind = actBtn.dataset.dsAct;
         const who = actBtn.dataset.dsWho != null ? +actBtn.dataset.dsWho : undefined;
-        issueOrder(kind, who);
+        const building = kind === 'helpBuild' ? { id: actBtn.dataset.dsSite, day: +actBtn.dataset.dsDay } : null;
+        issueOrder(kind, who, building);
         return;
       }
       const closeBtn = ev.target.closest && ev.target.closest('[data-ds-close]');

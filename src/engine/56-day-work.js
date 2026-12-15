@@ -106,6 +106,24 @@ function dayWorkCandidate(S, o) {
     if (warning) return noDayWork(warning);
     return { ok: true, draft: { day: S.tick, by: a.id, orders: [{ kind: 'cutWood', cell, minute: o.minute }] } };
   }
+  if (o.kind === 'helpBuild') {
+    if (orders.length) return noDayWork('У вас уже есть приказ на этот день.');
+    const g = S._g.get(a.group), site = g?.site;
+    if (!site || site.kind === 'field' || site.kind === 'clear')
+      return noDayWork('Сейчас в деревне нет подходящей стройки.');
+    if (!Number.isSafeInteger(o.who) || o.site == null || o.site !== site.id)
+      return noDayWork('Выберите соседа на действующей стройке.');
+    return { ok: true, draft: { day: S.tick, by: a.id,
+      orders: [{ kind: 'helpBuild', who: o.who, site: o.site, minute: o.minute }] } };
+  }
+  if (o.kind === 'fishRiver') {
+    if (orders.length) return noDayWork('У вас уже есть приказ на этот день.');
+    if (!Number.isSafeInteger(o.spot) || !S.riverFish?.some(p => p.id === o.spot))
+      return noDayWork('Выберите рыбное место на реке.');
+    return { ok: true, draft: { day: S.tick, by: a.id, orders: [{ kind: 'fishRiver', spot: o.spot, minute: o.minute }] } };
+  }
+  if (orders[0]?.kind === 'helpBuild') return noDayWork('На сегодня вы уже договорились помочь на стройке.');
+  if (orders[0]?.kind === 'fishRiver') return noDayWork('На сегодня вы уже выбрали место для рыбалки.');
   if (orders[0]?.kind === 'cutWood') return noDayWork('На сегодня вы уже выбрали лес для рубки.');
   if (a.htask !== 'roof') return noDayWork('Сначала выберите рубку на свою избу.');
   if (!orders.length) {
@@ -126,6 +144,10 @@ function previewDayWork(S, o) {
   const result = work?.result || noDayWork('Это дело сейчас недоступно.');
   if (o.kind === 'cutWood' && result.ok && !result.logs)
     return { result: noDayWork('Сегодня с этой лесосеки не получится доставить дерево.') };
+  if (o.kind === 'fishRiver' && result.ok && result.catch === undefined)
+    return { result: noDayWork('Сегодня не получится вернуться с рыбалки.') };
+  if (o.kind === 'helpBuild' && result.ok && !result.effort)
+    return { result: noDayWork('К вашему приходу стройка уже закончится или встанет.') };
   return { draft: proposed.draft, result };
 }
 

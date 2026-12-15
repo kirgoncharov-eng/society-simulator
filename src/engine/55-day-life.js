@@ -66,6 +66,14 @@ function lifeGate(S, g, h, out) {
 // the still parts of a plan: at home before leaving, at work, at home after coming back; work a stone's throw from
 // the house (the cattle in the yard, the loom) counts as being at home
 function lifeStays(plan) {
+  const ordinary = ordinaryLifeStays(plan);
+  if (!plan.mapFishing) return ordinary;
+  const { start, back } = plan.mapFishing;
+  return [...ordinary.filter(s => s.from < start).map(s => ({ ...s, to: Math.min(s.to, start) })),
+    { from: back, to: DAY_MINUTES, at: plan.origin, where: 'home' }];
+}
+
+function ordinaryLifeStays(plan) {
   if (!plan.route) return [{ from: 0, to: DAY_MINUTES, at: plan.origin, where: 'home' }];
   if (plan.sea) return plan.sea.lost ? [{ from: 0, to: plan.depart, at: plan.origin, where: 'home' }]
     : [{ from: 0, to: plan.depart, at: plan.origin, where: 'home' }, { from: plan.finish, to: DAY_MINUTES, at: plan.origin, where: 'home' }];
@@ -284,6 +292,7 @@ function routineDoing(plan, minute) {
   const work = plan.workSegments?.find(s => s.start <= minute && minute < s.end);
   if (work) return work.route ? 'walk' : 'work';
   for (const v of plan.visits || []) if (minute > v.go && minute < v.end) return minute < v.at || minute > v.back ? 'walk' : v.kind;
+  if (plan.mapFishing && minute >= plan.mapFishing.back) return 'home';
   const k = plan.kind, carried = k === 'carried';
   const at = carried ? 'carried' : k === 'yard' ? 'yard' : k === 'beside' ? 'beside' : k === 'rite' ? plan.rite || 'feast' : k === 'home' ? 'home' : 'work';
   if (!plan.route) return at;
