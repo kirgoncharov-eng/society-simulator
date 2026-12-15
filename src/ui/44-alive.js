@@ -278,6 +278,20 @@ $('v3lab').addEventListener('pointerdown', ev => {
     selectThing({ kind: 'build', gid: +parts[0], bid: parts.slice(1).join(':') });
     return;
   }
+  const fs = ev.target.closest && ev.target.closest('[data-fish-spot]');
+  if (fs) {
+    ev.preventDefault(); ev.stopPropagation();
+    const sid = +fs.dataset.fishSpot;
+    const sp = typeof SIM.riverFishingView === 'function' ? (SIM.riverFishingView(S) || []).find(x => x.id === sid) : null;
+    if (sp && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onRiverSpotClick) DAY_SCENE.onRiverSpotClick(sp);
+    return;
+  }
+  const my = ev.target.closest && ev.target.closest('[data-mystery-key]');
+  if (my) {
+    ev.preventDefault(); ev.stopPropagation();
+    if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onMysteryClick) DAY_SCENE.onMysteryClick(my.dataset.mysteryKey);
+    return;
+  }
   const pl = ev.target.closest && ev.target.closest('[data-place]');
   if (pl) {
     ev.preventDefault(); ev.stopPropagation();

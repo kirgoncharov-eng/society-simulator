@@ -690,22 +690,181 @@ function buildGenericRuin3D(B, w, d, state, P) {
 function defaultSite3D(B, st, ctx) {
   const { width: w, depth: d } = buildFootprint(st);
   const P = ctx.P;
-  const fh = st.kind === 'house' && st.hk === 'hall' ? 9.2 : st.kind === 'house' && st.hk === 'hut' ? 2.4 : 6.0;
-  B.put('earthBox', 0, 0.16, 0, w, 0.32, d, P.siteTimber);
-  if (st.phase === 'frame' || st.phase === 'roof') {
-    for (const dx of [-w * 0.43, w * 0.43]) for (const dz of [-d * 0.43, d * 0.43]) {
-      B.put('woodBox', dx, fh * 0.5, dz, 0.8, fh, 0.8, P.siteTimber, 0, 0, 0, true);
+  const frac = Math.max(0, Math.min(1, (st.prog || 0) / Math.max(1, st.need || 1)));
+  const isBoat = st.kind === 'boat' || st.kind === 'fboat' || st.kind === 'ship';
+  const isStone = st.kind === 'well' || st.kind === 'kiln' || st.kind === 'furnace' || st.kind === 'salt' || st.kind === 'castle' || st.kind === 'tower';
+
+  // Helper: neat stack of fresh honey-pine logs/planks beside the site
+  const putSupplyStack = (sx, sz, count) => {
+    const n = Math.max(1, Math.min(5, count));
+    for (let i = 0; i < n; i++) {
+      const row = i < 3 ? 0 : 1;
+      const colIdx = row === 0 ? i - 1 : i - 3.5;
+      B.put('woodCyl', sx + colIdx * 0.72, 0.42 + row * 0.62, sz, 0.58, Math.min(4.6, d * 0.7), 0.58, P.siteTimber, 0, Math.PI * 0.5, 0);
+    }
+  };
+
+  if (isBoat) {
+    // Boatbuilding stocks: keel -> curved oak ribs -> planked strakes -> thwarts
+    B.put('earthBox', 0, 0.14, 0, w * 1.15, 0.28, d * 1.1, P.earth);
+    for (const dx of [-w * 0.34, 0, w * 0.34]) {
+      B.put('woodBox', dx, 0.38, 0, 0.55, 0.48, d * 0.72, P.palisade);
+    }
+    B.put('woodBox', 0, 0.74, 0, w * 0.92, 0.38, 0.46, P.siteTimber); // keel
+    if (frac >= 0.18) {
+      // Stem & stern posts + oak frames rising with progress (flare outward along +/-X)
+      B.put('woodBox', -w * 0.46, 1.55, 0, 0.42, 1.85, 0.44, P.siteTimber, 0, 0, 0.34);
+      B.put('woodBox', w * 0.46, 1.55, 0, 0.42, 1.85, 0.44, P.siteTimber, 0, 0, -0.34);
+      const ribs = frac >= 0.42 ? 5 : 3;
+      for (let i = 0; i < ribs; i++) {
+        const u = ribs === 1 ? 0 : (i / (ribs - 1)) * 2 - 1;
+        const rx = u * w * 0.34;
+        const halfB = d * (0.44 - Math.abs(u) * 0.14);
+        for (const s of [-1, 1]) {
+          B.put('woodBox', rx, 1.38, s * halfB * 0.78, 0.26, 1.45, 0.28, P.siteTimber, 0, s * 0.34, 0);
+        }
+      }
+    }
+    if (frac >= 0.52) {
+      // Side hull strakes climbing up both flanks
+      const strakes = frac >= 0.74 ? 2 : 1;
+      for (let k = 0; k < strakes; k++) {
+        for (const s of [-1, 1]) {
+          B.put('woodBox', 0, 1.12 + k * 0.56, s * (d * 0.38 + k * 0.14), w * 0.84, 0.38, 0.26, P.logWall);
+        }
+      }
+    }
+    if (frac >= 0.78) {
+      for (const dx of [-w * 0.18, w * 0.18]) {
+        B.put('woodBox', dx, 1.78, 0, 0.65, 0.22, d * 0.76, P.sitePatch);
+      }
+    }
+    if (st.delivered?.wood || frac < 0.85) putSupplyStack(0, d * 0.86, frac < 0.5 ? 4 : 2);
+    return;
+  }
+
+  if (isStone) {
+    // Stone/earth construction: staked clearing -> rising stone courses -> timber cap
+    const fh = st.kind === 'castle' || st.kind === 'tower' ? 8.2 : 4.2;
+    B.put('earthBox', 0, 0.16, 0, w * 1.06, 0.32, d * 1.06, P.earth);
+    for (const dx of [-w * 0.48, w * 0.48]) for (const dz of [-d * 0.48, d * 0.48]) {
+      B.put('woodCyl', dx, 1.15, dz, 0.24, 2.3, 0.24, P.palisade);
+    }
+    if (frac >= 0.15) {
+      const hWall = Math.max(0.9, fh * Math.min(1, (frac - 0.10) / 0.75));
+      if (st.kind === 'well' || st.kind === 'kiln' || st.kind === 'furnace') {
+        B.put('stoneCyl', 0, hWall * 0.5, 0, Math.min(w, d) * 0.72, hWall, Math.min(w, d) * 0.72, P.stone);
+      } else {
+        B.put('stoneBox', 0, hWall * 0.5, -d * 0.40, w * 0.92, hWall, 0.9, P.stone);
+        B.put('stoneBox', 0, hWall * 0.5, d * 0.40, w * 0.92, hWall, 0.9, P.stone);
+        B.put('stoneBox', -w * 0.40, hWall * 0.5, 0, 0.9, hWall, d * 0.82, P.stone);
+        B.put('stoneBox', w * 0.40, hWall * 0.5, 0, 0.9, hWall, d * 0.82, P.stone);
+      }
+    }
+    if (frac >= 0.68) {
+      B.put('woodBox', 0, fh + 0.35, 0, w * 0.94, 0.55, d * 0.94, P.siteTimber);
+    }
+    if (st.delivered?.stone || frac < 0.75) {
+      B.put('stoneBox', w * 0.76, 0.65, 0.4, 2.2, 1.3, 2.4, P.rubble);
+    }
+    if (st.delivered?.wood) putSupplyStack(-w * 0.76, 0, 3);
+    return;
+  }
+
+  // Standard Northern timber log-raising (4 organic stages driven smoothly by frac = prog/need):
+  const fh = st.kind === 'house' && st.hk === 'hall' ? 7.6 : st.kind === 'house' && st.hk === 'hut' ? 3.2 : 5.4;
+  const hw = w * 0.46, hd = d * 0.46;
+
+  // Stage 0 (0-100%): Leveled earth pad, 4 corner foundation stones & corner marking stakes
+  B.put('earthBox', 0, 0.16, 0, w * 1.08, 0.32, d * 1.08, P.earth);
+  for (const dx of [-hw, hw]) for (const dz of [-hd, hd]) {
+    B.put('stoneBox', dx, 0.38, dz, 1.25, 0.72, 1.25, P.stone);
+    if (frac < 0.35) B.put('woodCyl', dx * 1.14, 1.05, dz * 1.14, 0.22, 2.1, 0.22, P.palisade);
+  }
+
+  // Stage 1 (14-56%): Interlocking horizontal log wall courses rising layer by layer with notched corners
+  if (frac >= 0.12 || st.phase === 'frame' || st.phase === 'roof' || st.phase === 'lining' || st.phase === 'finish') {
+    const wallFrac = Math.max(0.18, Math.min(1, (frac - 0.08) / 0.52));
+    const maxCourses = fh >= 6.8 ? 6 : fh <= 3.6 ? 3 : 5;
+    const courses = Math.max(1, Math.min(maxCourses, Math.ceil(wallFrac * maxCourses)));
+    const stepH = (fh - 0.55) / maxCourses;
+    const logTh = Math.min(0.86, stepH * 0.92);
+    for (let c = 0; c < courses; c++) {
+      const cy = 0.72 + c * stepH;
+      const colW = (c % 2 === 0) ? P.siteTimber : P.logWall;
+      // Back wall (continuous full span + notched corner tails)
+      B.put('woodBox', 0, cy, -hd, w + 0.9, logTh, logTh * 0.92, colW);
+      // Front wall: leave doorway opening in lower courses
+      if (c < Math.max(2, maxCourses - 2) && w >= 6.5) {
+        const segW = (w - 2.3) * 0.5;
+        B.put('woodBox', -(1.15 + segW * 0.5), cy, hd, segW + 0.45, logTh, logTh * 0.92, colW);
+        B.put('woodBox', (1.15 + segW * 0.5), cy, hd, segW + 0.45, logTh, logTh * 0.92, colW);
+      } else {
+        B.put('woodBox', 0, cy, hd, w + 0.9, logTh, logTh * 0.92, colW);
+      }
+      // Left & right side walls (interlocking half-step offset)
+      B.put('woodBox', -hw, cy + stepH * 0.35, 0, logTh * 0.92, logTh, d + 0.9, colW);
+      B.put('woodBox', hw, cy + stepH * 0.35, 0, logTh * 0.92, logTh, d + 0.9, colW);
+    }
+    // Corner upright braces visible inside the rising crib
+    const postH = courses * stepH + 0.5;
+    for (const dx of [-hw, hw]) for (const dz of [-hd, hd]) {
+      B.put('woodBox', dx, 0.4 + postH * 0.5, dz, 0.65, postH, 0.65, P.palisade);
     }
   }
-  if (st.phase === 'roof') B.put('woodBox', 0, fh, 0, w, 0.8, d, P.sitePatch);
-  if (st.phase === 'lining' || st.phase === 'finish') B.put('woodBox', 0, 0.9, 0, w, 1.8, d, P.siteTimber);
-  if (st.delivered?.wood) B.put('woodBox', w * 0.8, 0.6, 0, 2.5, 1.2, 5, P.siteTimber);
+
+  // Stage 2 (52-100%): Gable king-posts, ridgepole, angled roof rafters & rustic side scaffolding
+  if (frac >= 0.50 || st.phase === 'roof' || st.phase === 'finish') {
+    const ridgeH = fh + Math.min(3.4, d * 0.34);
+    const roofRise = ridgeH - fh;
+    const slopeLen = Math.hypot(d * 0.58, roofRise);
+    const slopeAng = Math.atan2(roofRise, d * 0.58);
+    // King-posts at both gables & ridgepole
+    B.put('woodBox', -hw, fh + roofRise * 0.5, 0, 0.58, roofRise, 0.58, P.siteTimber);
+    B.put('woodBox', hw, fh + roofRise * 0.5, 0, 0.58, roofRise, 0.58, P.siteTimber);
+    B.put('woodBox', 0, ridgeH, 0, w + 1.2, 0.48, 0.48, P.siteTimber);
+    // 3 pairs of angled rafters (rx < 0 slopes down toward -z, rx > 0 slopes down toward +z)
+    for (const rx of [-hw * 0.92, 0, hw * 0.92]) {
+      B.put('woodBox', rx, fh + roofRise * 0.5, -d * 0.28, 0.38, 0.36, slopeLen, P.siteTimber, 0, -slopeAng, 0);
+      B.put('woodBox', rx, fh + roofRise * 0.5, d * 0.28, 0.38, 0.36, slopeLen, P.siteTimber, 0, slopeAng, 0);
+    }
+    // Rustic builder's scaffold plank along right wall
+    if (frac < 0.94) {
+      const scX = hw + 1.35, scH = fh * 0.58;
+      B.put('woodCyl', scX, scH * 0.5, -hd * 0.65, 0.28, scH, 0.28, P.palisade);
+      B.put('woodCyl', scX, scH * 0.5, hd * 0.65, 0.28, scH, 0.28, P.palisade);
+      B.put('woodBox', scX, scH + 0.14, 0, 1.15, 0.24, d * 0.92, P.sitePatch);
+    }
+  }
+
+  // Stage 3 (76-100%): Roof thatch / timber decking advancing smoothly across rafters
+  if (frac >= 0.74 || st.phase === 'roof' || st.phase === 'finish') {
+    const cover = Math.max(0.28, Math.min(1, (frac - 0.70) / 0.28));
+    const ridgeH = fh + Math.min(3.4, d * 0.34);
+    const roofRise = ridgeH - fh;
+    const slopeLen = Math.hypot(d * 0.62, roofRise);
+    const slopeAng = Math.atan2(roofRise, d * 0.62);
+    const spanW = (w + 1.0) * cover;
+    const offX = -(w + 1.0) * 0.5 + spanW * 0.5;
+    B.put('woodBox', offX, fh + roofRise * 0.52 + 0.18, -d * 0.29, spanW, 0.38, slopeLen, P.sitePatch, 0, -slopeAng, 0);
+    B.put('woodBox', offX, fh + roofRise * 0.52 + 0.18, d * 0.29, spanW, 0.38, slopeLen, P.sitePatch, 0, slopeAng, 0);
+  }
+
+  // Neat fresh timber stack beside the site while materials remain
+  if (st.delivered?.wood || frac < 0.85) {
+    putSupplyStack(-hw - 2.35, 0, frac < 0.45 ? 5 : 3);
+  }
 }
 
 function defaultSite2D(c, st, ctx) {
   const { width: w, depth: d } = buildFootprint(st);
-  c.fillStyle = C.dark ? 'rgba(222,179,102,.12)' : 'rgba(180,126,52,.12)';
+  const frac = Math.max(0, Math.min(1, (st.prog || 0) / Math.max(1, st.need || 1)));
+  c.fillStyle = C.dark ? 'rgba(222,179,102,.14)' : 'rgba(180,126,52,.14)';
   c.fillRect(-w / 2, -d / 2, w, d);
+  if (frac > 0.05) {
+    c.fillStyle = C.dark ? 'rgba(224,184,108,.34)' : 'rgba(176,122,48,.30)';
+    c.fillRect(-w / 2, -d / 2, w * frac, d);
+  }
   c.strokeRect(-w / 2, -d / 2, w, d);
 }
 

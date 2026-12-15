@@ -2302,6 +2302,73 @@ button.ft-node:hover{transform:translateY(-1px);border-color:#966820!important;b
 .l3bmem{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;padding:2px 8px;border-radius:999px;border:1px solid rgba(162,120,48,.75);background:linear-gradient(180deg,rgba(253,248,233,.94),rgba(242,230,198,.92));color:#3d2b12;font:600 10.5px/1.35 Inter,system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 8px rgba(24,18,10,.26)}
 .l3bmem.is-hero{border-color:#b07c22;background:linear-gradient(180deg,rgba(255,250,234,.97),rgba(246,232,191,.95));color:#2a1b08}
 .l3bmem:hover{transform:translate(-50%,-112%) scale(1.04);border-color:#8d5a14}
+/* Л7а + КМ11.3: clickable 3D river fishing plaques & unexplored mystery "?" seals */
+.l3fish{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;padding:2px 9px;border-radius:999px;border:1px solid rgba(56,128,154,.78);background:linear-gradient(180deg,rgba(242,250,252,.95),rgba(218,236,242,.93));color:#1c4757;font:600 10.5px/1.35 Inter,system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 8px rgba(18,46,58,.24)}
+.l3fish i{font-style:normal;color:#2c7a96;font-weight:700}
+.l3fish:hover{transform:translate(-50%,-112%) scale(1.04);border-color:#266d87}
+.l3old.is-click,.l3old.is-mystery{pointer-events:auto;cursor:pointer}
+.l3old.is-mystery i{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;border:1.5px solid rgba(154,114,54,.84);background:linear-gradient(180deg,rgba(253,247,232,.96),rgba(238,223,188,.94));color:#5f3d0e;font:700 12px/1 "Source Serif 4",Georgia,serif;box-shadow:0 3px 10px rgba(32,22,8,.28);font-style:normal}
+.l3old.is-mystery.is-reach i{border-color:#b57b20;color:#4a2d05;box-shadow:0 3px 12px rgba(154,104,24,.36)}
+.l3old.is-mystery:hover i{transform:scale(1.12);border-color:#8c5610}
+.dsp-port.is-fish{background:linear-gradient(180deg,#e8f4f7,#cde4ec);border-color:rgba(56,128,154,.55)}
+.dsp-port.is-site{background:linear-gradient(180deg,#faf0dc,#ecd8b2);border-color:rgba(162,114,42,.55)}
+.dsp-port.is-mystery{background:linear-gradient(180deg,#f9f1de,#e7d5af);border-color:rgba(154,114,54,.6)}
+.dsp-prog{height:6px;border-radius:999px;background:rgba(122,94,54,.2);overflow:hidden;margin:2px 0 8px}
+.dsp-prog i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#c58d2e,#dfae4f)}
+/* КМ10.4–11.4 Style V parchment panels inside Hero Sheet & Village Cards */
+.hf-panel,.hs-panel,.hfall-panel,.hr-panel{margin:10px 0;border-radius:10px;border:1px solid rgba(154,114,54,.44);background:linear-gradient(180deg,rgba(255,251,241,.86),rgba(243,233,210,.76));box-shadow:inset 0 1px 0 rgba(255,255,255,.72);overflow:hidden}
+.hf-panel>summary,.hs-panel>summary,.hfall-panel>summary,.hr-panel>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;cursor:pointer;list-style:none;font:600 13px "Source Serif 4",Georgia,serif;color:#2f2110;background:rgba(162,120,48,.09);border-bottom:1px solid rgba(154,114,54,.2)}
+.hf-panel:not([open])>summary,.hs-panel:not([open])>summary,.hfall-panel:not([open])>summary,.hr-panel:not([open])>summary{border-bottom:0}
+.hf-count{padding:1px 7px;border-radius:999px;background:rgba(154,114,54,.16);color:#5c4218;font:600 10.5px/1.5 Inter,system-ui,sans-serif}
+.hf-body,.hs-body{padding:9px 11px;display:flex;flex-direction:column;gap:8px;font:12.5px/1.45 Inter,system-ui,sans-serif;color:#332618}
+.hf-subhead{font:700 10.5px Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8a6220;margin-top:2px}
+.hf-list,.hf-near-list,.hs-timeline,.hr-yards,.hr-acts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.hf-card,.hf-near-card{padding:7px 9px;border-radius:8px;border:1px solid rgba(154,114,54,.26);background:rgba(255,252,244,.78)}
+.hf-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.hf-card-top b{font:600 13px "Source Serif 4",Georgia,serif;color:#281c0e}
+.hf-tag{padding:1px 6px;border-radius:999px;background:rgba(138,98,32,.14);color:#654716;font:600 10px Inter,system-ui,sans-serif;white-space:nowrap}
+.hf-card-meta{font-size:11px;color:#735c3e;margin:2px 0 4px}
+.hf-card-txt{margin:0;font-size:12px;color:#3e3020}
+.hf-near-card{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hf-near-info{display:flex;flex-direction:column;gap:1px}
+.hf-near-info b{font:600 12.5px "Source Serif 4",Georgia,serif;color:#2c1f10}
+.hf-near-info span{font-size:11.5px;color:#6c573c}
+.hf-go-btn{padding:4px 10px;border-radius:7px;border:1px solid #966820;background:linear-gradient(180deg,#f5dfa3,#deba64);color:#261909;font:600 11.5px Inter,system-ui,sans-serif;cursor:pointer}
+.hf-go-btn:hover{filter:brightness(1.04)}
+.hf-far{font-size:11px;color:#7d694e}
+.hf-unfound-art,.cn-art{margin:-4px -4px 8px;border-radius:8px;overflow:hidden;border:1px solid rgba(154,114,54,.3)}
+.hf-unfound-art svg,.cn-art svg{display:block;width:100%;height:78px}
+.hs-step{display:grid;grid-template-columns:64px 1fr;gap:8px;align-items:start;padding:5px 8px;border-left:2.5px solid rgba(154,114,54,.42);background:rgba(255,252,244,.64);border-radius:0 7px 7px 0}
+.hs-step.is-now{border-left-color:#b07c22;background:rgba(255,249,232,.92)}
+.hs-yr{font:700 11px Inter,system-ui,sans-serif;color:#7c571c;padding-top:1px}
+.hs-step-body b{font-weight:600;color:#2b1e10}
+.hs-badge{display:inline-block;padding:0 5px;border-radius:4px;background:rgba(122,94,54,.16);font-size:10.5px;color:#574122}
+.hs-lead{font-size:11.5px;color:#6b5539}
+.hs-works{font-size:11.5px;color:#5a462c;margin-top:2px}
+.hs-diffs{display:flex;flex-direction:column;gap:5px}
+.hs-diff{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:11.5px}
+.hs-chip{padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600}
+.hs-chip.is-add{background:rgba(64,122,72,.14);border:1px solid rgba(64,122,72,.32);color:#24542b}
+.hs-chip.is-lost{background:rgba(162,62,48,.12);border:1px solid rgba(162,62,48,.28);color:#7a261c}
+.hs-mine{margin:0;padding:6px 9px;border-radius:7px;background:rgba(205,156,56,.14);border:1px solid rgba(176,124,34,.36);color:#5c3d0a;font-size:12px}
+.hfall-lead,.hr-head,.hr-griev{margin:0;font-size:12.5px;color:#332618}
+.hfall-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+.hfall-work{padding:6px 8px;border-radius:7px;border:1px solid rgba(154,114,54,.28);background:rgba(255,252,244,.8);display:flex;flex-direction:column;gap:2px}
+.hfall-work b{font:600 12px "Source Serif 4",Georgia,serif;color:#2c1e0f}
+.hfall-work span{font-size:11px;color:#6c583c}
+.hfall-st{font-style:normal;font-weight:600}
+.hfall-st.is-ok{color:#2d6836}
+.hfall-st.is-warn{color:#946212}
+.hfall-st.is-bad{color:#9a2f24}
+.hfall-since{margin:0}
+.hr-panel.rival-near{border-color:rgba(176,118,22,.62)}
+.hr-panel.rival-ready{border-color:rgba(162,54,40,.66)}
+.hr-badge{padding:1px 8px;border-radius:999px;font:700 10.5px/1.5 Inter,system-ui,sans-serif;white-space:nowrap}
+.hr-badge.is-far{background:rgba(154,114,54,.16);color:#5e441c}
+.hr-badge.is-near{background:rgba(204,136,28,.22);color:#754506}
+.hr-badge.is-ready{background:#a23628;color:#fff6ec}
+.hr-yard,.hr-act{padding:5px 8px;border-radius:7px;background:rgba(255,252,244,.75);border:1px solid rgba(154,114,54,.22);font-size:12px}
+.hr-thin{display:inline-block;padding:0 5px;border-radius:4px;background:rgba(196,144,44,.2);color:#6e490d;font-size:10.5px;font-weight:600}
 .ds-pins{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:18}
 .ds-pins[hidden]{display:none}
 .ds-pin{
@@ -26477,22 +26544,181 @@ function buildGenericRuin3D(B, w, d, state, P) {
 function defaultSite3D(B, st, ctx) {
   const { width: w, depth: d } = buildFootprint(st);
   const P = ctx.P;
-  const fh = st.kind === 'house' && st.hk === 'hall' ? 9.2 : st.kind === 'house' && st.hk === 'hut' ? 2.4 : 6.0;
-  B.put('earthBox', 0, 0.16, 0, w, 0.32, d, P.siteTimber);
-  if (st.phase === 'frame' || st.phase === 'roof') {
-    for (const dx of [-w * 0.43, w * 0.43]) for (const dz of [-d * 0.43, d * 0.43]) {
-      B.put('woodBox', dx, fh * 0.5, dz, 0.8, fh, 0.8, P.siteTimber, 0, 0, 0, true);
+  const frac = Math.max(0, Math.min(1, (st.prog || 0) / Math.max(1, st.need || 1)));
+  const isBoat = st.kind === 'boat' || st.kind === 'fboat' || st.kind === 'ship';
+  const isStone = st.kind === 'well' || st.kind === 'kiln' || st.kind === 'furnace' || st.kind === 'salt' || st.kind === 'castle' || st.kind === 'tower';
+
+  // Helper: neat stack of fresh honey-pine logs/planks beside the site
+  const putSupplyStack = (sx, sz, count) => {
+    const n = Math.max(1, Math.min(5, count));
+    for (let i = 0; i < n; i++) {
+      const row = i < 3 ? 0 : 1;
+      const colIdx = row === 0 ? i - 1 : i - 3.5;
+      B.put('woodCyl', sx + colIdx * 0.72, 0.42 + row * 0.62, sz, 0.58, Math.min(4.6, d * 0.7), 0.58, P.siteTimber, 0, Math.PI * 0.5, 0);
+    }
+  };
+
+  if (isBoat) {
+    // Boatbuilding stocks: keel -> curved oak ribs -> planked strakes -> thwarts
+    B.put('earthBox', 0, 0.14, 0, w * 1.15, 0.28, d * 1.1, P.earth);
+    for (const dx of [-w * 0.34, 0, w * 0.34]) {
+      B.put('woodBox', dx, 0.38, 0, 0.55, 0.48, d * 0.72, P.palisade);
+    }
+    B.put('woodBox', 0, 0.74, 0, w * 0.92, 0.38, 0.46, P.siteTimber); // keel
+    if (frac >= 0.18) {
+      // Stem & stern posts + oak frames rising with progress (flare outward along +/-X)
+      B.put('woodBox', -w * 0.46, 1.55, 0, 0.42, 1.85, 0.44, P.siteTimber, 0, 0, 0.34);
+      B.put('woodBox', w * 0.46, 1.55, 0, 0.42, 1.85, 0.44, P.siteTimber, 0, 0, -0.34);
+      const ribs = frac >= 0.42 ? 5 : 3;
+      for (let i = 0; i < ribs; i++) {
+        const u = ribs === 1 ? 0 : (i / (ribs - 1)) * 2 - 1;
+        const rx = u * w * 0.34;
+        const halfB = d * (0.44 - Math.abs(u) * 0.14);
+        for (const s of [-1, 1]) {
+          B.put('woodBox', rx, 1.38, s * halfB * 0.78, 0.26, 1.45, 0.28, P.siteTimber, 0, s * 0.34, 0);
+        }
+      }
+    }
+    if (frac >= 0.52) {
+      // Side hull strakes climbing up both flanks
+      const strakes = frac >= 0.74 ? 2 : 1;
+      for (let k = 0; k < strakes; k++) {
+        for (const s of [-1, 1]) {
+          B.put('woodBox', 0, 1.12 + k * 0.56, s * (d * 0.38 + k * 0.14), w * 0.84, 0.38, 0.26, P.logWall);
+        }
+      }
+    }
+    if (frac >= 0.78) {
+      for (const dx of [-w * 0.18, w * 0.18]) {
+        B.put('woodBox', dx, 1.78, 0, 0.65, 0.22, d * 0.76, P.sitePatch);
+      }
+    }
+    if (st.delivered?.wood || frac < 0.85) putSupplyStack(0, d * 0.86, frac < 0.5 ? 4 : 2);
+    return;
+  }
+
+  if (isStone) {
+    // Stone/earth construction: staked clearing -> rising stone courses -> timber cap
+    const fh = st.kind === 'castle' || st.kind === 'tower' ? 8.2 : 4.2;
+    B.put('earthBox', 0, 0.16, 0, w * 1.06, 0.32, d * 1.06, P.earth);
+    for (const dx of [-w * 0.48, w * 0.48]) for (const dz of [-d * 0.48, d * 0.48]) {
+      B.put('woodCyl', dx, 1.15, dz, 0.24, 2.3, 0.24, P.palisade);
+    }
+    if (frac >= 0.15) {
+      const hWall = Math.max(0.9, fh * Math.min(1, (frac - 0.10) / 0.75));
+      if (st.kind === 'well' || st.kind === 'kiln' || st.kind === 'furnace') {
+        B.put('stoneCyl', 0, hWall * 0.5, 0, Math.min(w, d) * 0.72, hWall, Math.min(w, d) * 0.72, P.stone);
+      } else {
+        B.put('stoneBox', 0, hWall * 0.5, -d * 0.40, w * 0.92, hWall, 0.9, P.stone);
+        B.put('stoneBox', 0, hWall * 0.5, d * 0.40, w * 0.92, hWall, 0.9, P.stone);
+        B.put('stoneBox', -w * 0.40, hWall * 0.5, 0, 0.9, hWall, d * 0.82, P.stone);
+        B.put('stoneBox', w * 0.40, hWall * 0.5, 0, 0.9, hWall, d * 0.82, P.stone);
+      }
+    }
+    if (frac >= 0.68) {
+      B.put('woodBox', 0, fh + 0.35, 0, w * 0.94, 0.55, d * 0.94, P.siteTimber);
+    }
+    if (st.delivered?.stone || frac < 0.75) {
+      B.put('stoneBox', w * 0.76, 0.65, 0.4, 2.2, 1.3, 2.4, P.rubble);
+    }
+    if (st.delivered?.wood) putSupplyStack(-w * 0.76, 0, 3);
+    return;
+  }
+
+  // Standard Northern timber log-raising (4 organic stages driven smoothly by frac = prog/need):
+  const fh = st.kind === 'house' && st.hk === 'hall' ? 7.6 : st.kind === 'house' && st.hk === 'hut' ? 3.2 : 5.4;
+  const hw = w * 0.46, hd = d * 0.46;
+
+  // Stage 0 (0-100%): Leveled earth pad, 4 corner foundation stones & corner marking stakes
+  B.put('earthBox', 0, 0.16, 0, w * 1.08, 0.32, d * 1.08, P.earth);
+  for (const dx of [-hw, hw]) for (const dz of [-hd, hd]) {
+    B.put('stoneBox', dx, 0.38, dz, 1.25, 0.72, 1.25, P.stone);
+    if (frac < 0.35) B.put('woodCyl', dx * 1.14, 1.05, dz * 1.14, 0.22, 2.1, 0.22, P.palisade);
+  }
+
+  // Stage 1 (14-56%): Interlocking horizontal log wall courses rising layer by layer with notched corners
+  if (frac >= 0.12 || st.phase === 'frame' || st.phase === 'roof' || st.phase === 'lining' || st.phase === 'finish') {
+    const wallFrac = Math.max(0.18, Math.min(1, (frac - 0.08) / 0.52));
+    const maxCourses = fh >= 6.8 ? 6 : fh <= 3.6 ? 3 : 5;
+    const courses = Math.max(1, Math.min(maxCourses, Math.ceil(wallFrac * maxCourses)));
+    const stepH = (fh - 0.55) / maxCourses;
+    const logTh = Math.min(0.86, stepH * 0.92);
+    for (let c = 0; c < courses; c++) {
+      const cy = 0.72 + c * stepH;
+      const colW = (c % 2 === 0) ? P.siteTimber : P.logWall;
+      // Back wall (continuous full span + notched corner tails)
+      B.put('woodBox', 0, cy, -hd, w + 0.9, logTh, logTh * 0.92, colW);
+      // Front wall: leave doorway opening in lower courses
+      if (c < Math.max(2, maxCourses - 2) && w >= 6.5) {
+        const segW = (w - 2.3) * 0.5;
+        B.put('woodBox', -(1.15 + segW * 0.5), cy, hd, segW + 0.45, logTh, logTh * 0.92, colW);
+        B.put('woodBox', (1.15 + segW * 0.5), cy, hd, segW + 0.45, logTh, logTh * 0.92, colW);
+      } else {
+        B.put('woodBox', 0, cy, hd, w + 0.9, logTh, logTh * 0.92, colW);
+      }
+      // Left & right side walls (interlocking half-step offset)
+      B.put('woodBox', -hw, cy + stepH * 0.35, 0, logTh * 0.92, logTh, d + 0.9, colW);
+      B.put('woodBox', hw, cy + stepH * 0.35, 0, logTh * 0.92, logTh, d + 0.9, colW);
+    }
+    // Corner upright braces visible inside the rising crib
+    const postH = courses * stepH + 0.5;
+    for (const dx of [-hw, hw]) for (const dz of [-hd, hd]) {
+      B.put('woodBox', dx, 0.4 + postH * 0.5, dz, 0.65, postH, 0.65, P.palisade);
     }
   }
-  if (st.phase === 'roof') B.put('woodBox', 0, fh, 0, w, 0.8, d, P.sitePatch);
-  if (st.phase === 'lining' || st.phase === 'finish') B.put('woodBox', 0, 0.9, 0, w, 1.8, d, P.siteTimber);
-  if (st.delivered?.wood) B.put('woodBox', w * 0.8, 0.6, 0, 2.5, 1.2, 5, P.siteTimber);
+
+  // Stage 2 (52-100%): Gable king-posts, ridgepole, angled roof rafters & rustic side scaffolding
+  if (frac >= 0.50 || st.phase === 'roof' || st.phase === 'finish') {
+    const ridgeH = fh + Math.min(3.4, d * 0.34);
+    const roofRise = ridgeH - fh;
+    const slopeLen = Math.hypot(d * 0.58, roofRise);
+    const slopeAng = Math.atan2(roofRise, d * 0.58);
+    // King-posts at both gables & ridgepole
+    B.put('woodBox', -hw, fh + roofRise * 0.5, 0, 0.58, roofRise, 0.58, P.siteTimber);
+    B.put('woodBox', hw, fh + roofRise * 0.5, 0, 0.58, roofRise, 0.58, P.siteTimber);
+    B.put('woodBox', 0, ridgeH, 0, w + 1.2, 0.48, 0.48, P.siteTimber);
+    // 3 pairs of angled rafters (rx < 0 slopes down toward -z, rx > 0 slopes down toward +z)
+    for (const rx of [-hw * 0.92, 0, hw * 0.92]) {
+      B.put('woodBox', rx, fh + roofRise * 0.5, -d * 0.28, 0.38, 0.36, slopeLen, P.siteTimber, 0, -slopeAng, 0);
+      B.put('woodBox', rx, fh + roofRise * 0.5, d * 0.28, 0.38, 0.36, slopeLen, P.siteTimber, 0, slopeAng, 0);
+    }
+    // Rustic builder's scaffold plank along right wall
+    if (frac < 0.94) {
+      const scX = hw + 1.35, scH = fh * 0.58;
+      B.put('woodCyl', scX, scH * 0.5, -hd * 0.65, 0.28, scH, 0.28, P.palisade);
+      B.put('woodCyl', scX, scH * 0.5, hd * 0.65, 0.28, scH, 0.28, P.palisade);
+      B.put('woodBox', scX, scH + 0.14, 0, 1.15, 0.24, d * 0.92, P.sitePatch);
+    }
+  }
+
+  // Stage 3 (76-100%): Roof thatch / timber decking advancing smoothly across rafters
+  if (frac >= 0.74 || st.phase === 'roof' || st.phase === 'finish') {
+    const cover = Math.max(0.28, Math.min(1, (frac - 0.70) / 0.28));
+    const ridgeH = fh + Math.min(3.4, d * 0.34);
+    const roofRise = ridgeH - fh;
+    const slopeLen = Math.hypot(d * 0.62, roofRise);
+    const slopeAng = Math.atan2(roofRise, d * 0.62);
+    const spanW = (w + 1.0) * cover;
+    const offX = -(w + 1.0) * 0.5 + spanW * 0.5;
+    B.put('woodBox', offX, fh + roofRise * 0.52 + 0.18, -d * 0.29, spanW, 0.38, slopeLen, P.sitePatch, 0, -slopeAng, 0);
+    B.put('woodBox', offX, fh + roofRise * 0.52 + 0.18, d * 0.29, spanW, 0.38, slopeLen, P.sitePatch, 0, slopeAng, 0);
+  }
+
+  // Neat fresh timber stack beside the site while materials remain
+  if (st.delivered?.wood || frac < 0.85) {
+    putSupplyStack(-hw - 2.35, 0, frac < 0.45 ? 5 : 3);
+  }
 }
 
 function defaultSite2D(c, st, ctx) {
   const { width: w, depth: d } = buildFootprint(st);
-  c.fillStyle = C.dark ? 'rgba(222,179,102,.12)' : 'rgba(180,126,52,.12)';
+  const frac = Math.max(0, Math.min(1, (st.prog || 0) / Math.max(1, st.need || 1)));
+  c.fillStyle = C.dark ? 'rgba(222,179,102,.14)' : 'rgba(180,126,52,.14)';
   c.fillRect(-w / 2, -d / 2, w, d);
+  if (frac > 0.05) {
+    c.fillStyle = C.dark ? 'rgba(224,184,108,.34)' : 'rgba(176,122,48,.30)';
+    c.fillRect(-w / 2, -d / 2, w * frac, d);
+  }
   c.strokeRect(-w / 2, -d / 2, w, d);
 }
 
@@ -32970,6 +33196,65 @@ function yardAnimalsLines(v) {
 // and SIM.riverFishingChildPosition(plan, minute, pos). Uses existing shared instanced pools (+0 draw calls).
 
 const RIVER_SPOT_GEN = { pool: 'заводи', mouth: 'устья', riffle: 'переката' };
+const RIVER_SPOT_CAP = { pool: 'Заводь', mouth: 'Устье реки', riffle: 'Перекат' };
+
+function riverSpotRichnessWord(s) {
+  if (!s || !s.cap) return 'тихая вода';
+  const r = Math.max(0, Math.min(1, (s.stock || 0) / s.cap));
+  if (r >= 0.72) return 'рыба плещется, клёв богатый';
+  if (r >= 0.42) return 'клёв ровный';
+  if (r >= 0.18) return 'клёв слабый';
+  return 'почти пусто, вода отдыхает';
+}
+
+function pickRiverSpotAt(W0, x, y, maxR = 24) {
+  if (!W0 || typeof SIM.riverFishingView !== 'function' || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  const spots = SIM.riverFishingView(W0);
+  if (!spots || !spots.length) return null;
+  let best = null, bestD = maxR;
+  for (const s of spots) {
+    const dir = riverWaterDir(W0, s.x, s.y);
+    const dBank = Math.hypot(s.x - x, s.y - y);
+    const dWater = Math.hypot((s.x + dir.x * 8.5) - x, (s.y + dir.y * 8.5) - y);
+    const d = Math.min(dBank, dWater);
+    if (d < bestD) { bestD = d; best = s; }
+  }
+  return best;
+}
+
+function appendRiverSpotLabels3D(W0, w, h, placed3D, out, hit3D) {
+  if (!W0 || !V3 || !V3.cam || !V3.ctl) return;
+  if (typeof heroOn !== 'function' || !heroOn()) return;
+  if (W0.frozen || W0.weather?.kind === 'storm') return;
+  if (typeof SIM.riverFishingView !== 'function') return;
+  const distCam = V3.cam.position.distanceTo(V3.ctl.target);
+  if (distCam > 460) return;
+  const ha = typeof heroA === 'function' ? heroA() : null;
+  const hg = ha && ha.group != null && W0._g && W0._g.get(ha.group);
+  const origin = (hg && hg.home) || ha;
+  if (!origin) return;
+  const spots = (SIM.riverFishingView(W0) || [])
+    .map(s => ({ s, d: Math.hypot(s.x - origin.x, s.y - origin.y) }))
+    .filter(x => x.d <= 155)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 3);
+  if (!spots.length) return;
+  const v = new THREE.Vector3();
+  for (const { s } of spots) {
+    const sy0 = Math.max(WATER_Y + 0.5, gh(s.x, s.y)) + 8.5;
+    v.set(s.x, sy0, s.y).project(V3.cam);
+    if (v.z > 1 || Math.abs(v.x) > 1.02 || Math.abs(v.y) > 1.02) continue;
+    const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
+    if (sy < 92 || sy > h - 78) continue;
+    const nm = RIVER_SPOT_CAP[s.kind] || s.label || 'Рыбное место';
+    const label = `${nm} · рыбачить`;
+    const bw = Math.max(94, label.length * 6.4 + 22), bh = 22;
+    const x1 = sx - bw * 0.5, y1 = sy - bh, x2 = sx + bw * 0.5, y2 = sy + 4;
+    if (hit3D(x1, y1, x2, y2, 4)) continue;
+    placed3D.push({ x1, y1, x2, y2 });
+    out.push(`<span class="l3fish" data-fish-spot="${s.id}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px" title="Посмотреть путь и порыбачить здесь"><i>≈</i> ${esc(label)}</span>`);
+  }
+}
 
 // Direction from a bank spot toward its nearest adjacent river/sea cell
 function riverWaterDir(W0, x, y) {
@@ -33077,20 +33362,27 @@ function appendRiverFishing3D(W0, now, bodyCount, cargoWCount) {
 
   for (const a of W0.agents) {
     const plan = dailyRoutes.get(a.id);
-    if (!plan || plan.kind !== 'riverFish') continue;
+    const seg = plan && Array.isArray(plan.workSegments)
+      ? plan.workSegments.find(s => s.start <= S.minute && S.minute < s.end)
+      : null;
+    const isMapFish = !!(plan && plan.mapFishing && seg && seg.kind === 'riverFish');
+    const isRegFish = !!(plan && plan.kind === 'riverFish');
+    if (!isRegFish && !isMapFish) continue;
     const g = a.group && W0._g.get(a.group);
     const col = g ? hsl3(g.hue, 12) : new THREE.Color(0x9aa4a8);
     const ad = D.get(a.id) || a;
-    const atBank = S.minute >= plan.arrive && S.minute <= plan.leave;
-    const spot = plan.fishing && spots.get(plan.fishing.spot);
+    const atBank = isMapFish || (S.minute >= plan.arrive && S.minute <= plan.leave);
+    const spotId = isMapFish ? plan.mapFishing.spot : (plan.fishing && plan.fishing.spot);
+    const spot = spotId != null ? spots.get(spotId) : null;
     const dir = spot ? riverWaterDir(W0, spot.x, spot.y) : { x: 1, y: 0 };
     const rodYaw = -Math.atan2(dir.y, dir.x);
+    const gentleDip = reduce ? 0 : Math.sin(now * 0.0024 + a.id * 1.3) * 0.06;
 
-    // Fishing rod for adult sitting on the bank
+    // Fishing rod for adult sitting/standing on the bank (both regular & hero map-ordered fishing!)
     if (atBank && cargoWCount < maxW) {
       const ay = gh(ad.x, ad.y);
       const rx = ad.x + dir.x * 4.8, rz = ad.y + dir.y * 4.8;
-      setInst3(V3.cargoW, cargoWCount++, rx, ay + 4.4, rz, 1.45, 0.16, 0.16, rodYaw, 0, 0.22);
+      setInst3(V3.cargoW, cargoWCount++, rx, ay + 4.4, rz, 1.48, 0.16, 0.16, rodYaw, 0, 0.22 + gentleDip);
     }
 
     // Child accompanying parent or grandparent
@@ -33180,13 +33472,19 @@ function drawRiverFishingActors2D(c, W0, now, px, base) {
   c.save();
   for (const a of W0.agents) {
     const plan = dailyRoutes.get(a.id);
-    if (!plan || plan.kind !== 'riverFish') continue;
+    const seg = plan && Array.isArray(plan.workSegments)
+      ? plan.workSegments.find(s => s.start <= S.minute && S.minute < s.end)
+      : null;
+    const isMapFish = !!(plan && plan.mapFishing && seg && (seg.kind === 'riverFish' || seg.kind === 'carryFish'));
+    const isRegFish = !!(plan && plan.kind === 'riverFish');
+    if (!isRegFish && !isMapFish) continue;
     const ad = D.get(a.id) || a;
     const g = a.group && W0._g.get(a.group);
-    const spot = plan.fishing && spots.get(plan.fishing.spot);
+    const spotId = isMapFish ? plan.mapFishing.spot : (plan.fishing && plan.fishing.spot);
+    const spot = spotId != null ? spots.get(spotId) : null;
     const dir = spot ? riverWaterDir(W0, spot.x, spot.y) : { x: 1, y: 0 };
-    const atBank = S.minute >= plan.arrive && S.minute <= plan.leave;
-    const returning = S.minute > plan.leave && S.minute < plan.finish;
+    const atBank = isMapFish ? seg.kind === 'riverFish' : (S.minute >= plan.arrive && S.minute <= plan.leave);
+    const returning = isMapFish ? seg.kind === 'carryFish' : (S.minute > plan.leave && S.minute < plan.finish);
 
     if (atBank) {
       // Curved wooden rod + line + tiny bobber on water
@@ -34214,10 +34512,19 @@ function buildHoverTipHtml3D(W0, hit) {
     const g = W0._g && W0._g.get(hit.gid);
     const st = g && g.site;
     if (!g || !st) return '';
-    const word = typeof thingWord === 'function' ? thingWord(st.kind) : st.kind;
+    const word = typeof thingWord === 'function' ? thingWord(st.hk || st.kind) : st.kind;
     const pct = Math.min(100, Math.round(100 * (st.prog || 0) / Math.max(1, st.need || 1)));
     const byHero = campOn && hero && st.orderedBy === hero.id;
-    return `<b>Строят ${esc(word)}</b><span>готово ${pct} из 100${byHero ? ' · по вашему приказу' : ''}</span>`;
+    const canHelp = campOn && hero && hero.group === g.id && st.kind !== 'field' && st.kind !== 'clear';
+    return `<b>Строят ${esc(word)}</b><span>готово ${pct} из 100${byHero ? ' · по вашему приказу' : ''}${canHelp ? ' · нажмите, чтобы подсобить' : ''}</span>`;
+  }
+
+  if (hit.kind === 'fishSpot' && hit.spot) {
+    const sp = hit.spot;
+    const nm = (typeof RIVER_SPOT_CAP !== 'undefined' && RIVER_SPOT_CAP[sp.kind]) || sp.label || 'Рыбное место';
+    const rich = typeof riverSpotRichnessWord === 'function' ? riverSpotRichnessWord(sp) : 'рыбное место';
+    const closed = W0.frozen ? 'река подо льдом' : W0.weather?.kind === 'storm' ? 'буря на воде' : 'нажмите, чтобы порыбачить';
+    return `<b>${esc(nm)} · рыбное место</b><span>${esc(rich)} · ${esc(closed)}</span>`;
   }
 
   if (hit.kind === 'place') {
@@ -34262,7 +34569,7 @@ function updateHoverTip3D(html, clientX, clientY) {
     if (el) el.hidden = true;
     return;
   }
-  const modalOpen = document.querySelector('.modal-back:not([hidden]), #campChoice:not([hidden]), #campDeath:not([hidden])');
+  const modalOpen = document.querySelector('.modal-back:not([hidden]), #campChoice:not([hidden]), #campDeath:not([hidden]), #dayScenePop:not([hidden])');
   if (modalOpen) {
     if (el) el.hidden = true;
     return;
@@ -34319,7 +34626,7 @@ function appendHeroLandmarkLabels3D(W0, w, h, placed3D, out, hit3D) {
     v.set(item.b.x, by, item.b.y).project(V3.cam);
     if (v.z > 1 || Math.abs(v.x) > 1.02 || Math.abs(v.y) > 1.02) continue;
     const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
-    if (sy < 68 || sy > h - 68) continue;
+    if (sy < 92 || sy > h - 78) continue;
     const bw = Math.max(96, item.label.length * 6.8 + 18), bh = 22;
     const x1 = sx - bw * 0.5, y1 = sy - bh, x2 = sx + bw * 0.5, y2 = sy + 4;
     if (hit3D(x1, y1, x2, y2, 4)) continue;
@@ -34895,12 +35202,15 @@ function drawOldTraces2D(c, W0, px, zoom) {
   }
 }
 
-/* ---------- 3D Subtle Chronicle Labels for Traces of the Former ---------- */
+/* ---------- 3D Subtle Chronicle Labels for Traces of the Former & КМ11.3 Mysteries ---------- */
 function appendOldTraceLabels3D(W0, w, h, placed3D, out, hit3D) {
-  if (!V3.cam || !W0.places || !W0.places.length) return;
+  if (!V3.cam) return;
   const v = new THREE.Vector3();
   const camP = V3.cam.position;
-  for (const p of W0.places) {
+  const campOn = typeof heroOn === 'function' && heroOn();
+  const drawnKeys = new Set();
+
+  for (const p of W0.places || []) {
     if (!p.old) continue;
     const py = Math.max(WATER_Y + 2, gh(p.x, p.y));
     const d = Math.hypot(p.x - camP.x, py - camP.y, p.y - camP.z);
@@ -34908,13 +35218,44 @@ function appendOldTraceLabels3D(W0, w, h, placed3D, out, hit3D) {
     v.set(p.x, py + (p.old === 'ford' ? 9 : 13), p.y).project(V3.cam);
     if (v.z > 1 || Math.abs(v.x) > 1.02 || Math.abs(v.y) > 1.02) continue;
     const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
-    const seen = typeof heroOn !== 'function' || !heroOn() || !SIM.placeFound || SIM.placeFound(S, p.id), nm = seen ? p.name : '?'; // КМ11.3
-    const bw = Math.max(seen ? 88 : 24, nm.length * 7.5 + 18), bh = 22;
+    if (sy < 54 || sy > h - 54) continue;
+    const seen = !campOn || !SIM.placeFound || SIM.placeFound(W0, p.id); // КМ11.3
+    const nm = seen ? p.name : '?';
+    const bw = Math.max(seen ? 88 : 28, nm.length * 7.5 + 18), bh = 22;
     const x1 = sx - bw * 0.5, y1 = sy - bh, x2 = sx + bw * 0.5, y2 = sy + 4;
     if (hit3D(x1, y1, x2, y2, 4)) continue;
     placed3D.push({ x1, y1, x2, y2 });
+    drawnKeys.add('p' + p.id);
     const sub = !seen ? '' : p.defiled ? ' · распахан' : p.sacred ? ' · святое' : '';
-    out.push(`<span class="l3 l3old" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px"${seen ? '' : ' title="Место, где вы не бывали"'}><i>${esc(nm)}${sub}</i></span>`);
+    if (seen) {
+      out.push(`<span class="l3 l3old is-click" data-place="${p.id}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px" title="Открыть карточку места"><i>${esc(nm)}${sub}</i></span>`);
+    } else {
+      out.push(`<span class="l3 l3old is-mystery" data-mystery-key="p${p.id}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px" title="Место, где вы не бывали — нажмите, чтобы посмотреть путь"><i>?</i></span>`);
+    }
+  }
+
+  // КМ11.3: also surface nearby unfound ruins, founder stones, bog ore & salt springs as clickable "?" badges in 3D
+  if (campOn && typeof SIM.findNear === 'function') {
+    const near = SIM.findNear(W0, 12) || [];
+    let added = 0;
+    for (const x of near) {
+      if (added >= 6 || !x || drawnKeys.has(x.key)) continue;
+      const py = Math.max(WATER_Y + 2, gh(x.x, x.y));
+      const d = Math.hypot(x.x - camP.x, py - camP.y, x.y - camP.z);
+      if (d > 520) continue;
+      v.set(x.x, py + 11, x.y).project(V3.cam);
+      if (v.z > 1 || Math.abs(v.x) > 1.02 || Math.abs(v.y) > 1.02) continue;
+      const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
+      if (sy < 54 || sy > h - 54) continue;
+      const bw = 28, bh = 22;
+      const x1 = sx - 14, y1 = sy - bh, x2 = sx + 14, y2 = sy + 4;
+      if (hit3D(x1, y1, x2, y2, 4)) continue;
+      placed3D.push({ x1, y1, x2, y2 });
+      drawnKeys.add(x.key);
+      added++;
+      const tip = x.heard ? `Слышали о «${x.heard}» (${String(x.km).replace('.', ',')} км)` : `Место, где вы не бывали (${String(x.km).replace('.', ',')} км)`;
+      out.push(`<span class="l3 l3old is-mystery${x.can ? ' is-reach' : ''}" data-mystery-key="${esc(x.key)}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px" title="${esc(tip)}"><i>?</i></span>`);
+    }
   }
 }
 
@@ -36158,6 +36499,20 @@ $('v3lab').addEventListener('pointerdown', ev => {
     selectThing({ kind: 'build', gid: +parts[0], bid: parts.slice(1).join(':') });
     return;
   }
+  const fs = ev.target.closest && ev.target.closest('[data-fish-spot]');
+  if (fs) {
+    ev.preventDefault(); ev.stopPropagation();
+    const sid = +fs.dataset.fishSpot;
+    const sp = typeof SIM.riverFishingView === 'function' ? (SIM.riverFishingView(S) || []).find(x => x.id === sid) : null;
+    if (sp && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onRiverSpotClick) DAY_SCENE.onRiverSpotClick(sp);
+    return;
+  }
+  const my = ev.target.closest && ev.target.closest('[data-mystery-key]');
+  if (my) {
+    ev.preventDefault(); ev.stopPropagation();
+    if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onMysteryClick) DAY_SCENE.onMysteryClick(my.dataset.mysteryKey);
+    return;
+  }
   const pl = ev.target.closest && ev.target.closest('[data-place]');
   if (pl) {
     ev.preventDefault(); ev.stopPropagation();
@@ -37293,14 +37648,24 @@ const housesW = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'изба' : n % 1
 function seenHtml(gid) {
   if (typeof heroOn !== 'function' || !heroOn() || typeof SIM.seenView !== 'function') return '';
   const V = SIM.seenView(S, gid);
-  if (!V) return '<p class="note hero-seen">Вы здесь не бывали: какой была эта деревня прежде, вы не знаете.</p>';
+  if (!V) return '<p class="note hero-seen hs-empty">Вы здесь не бывали: какой была эта деревня прежде, вы не знаете.</p>';
   // the first year, at most two between, and now
   const ys = V.years, pick = ys.length <= 4 ? ys : [ys[0], ys[Math.floor(ys.length / 3)], ys[Math.floor(2 * ys.length / 3)], ys[ys.length - 1]];
-  const row = (s, now) => `<li><b>${now ? 'Теперь' : `${s.y}-й год`}:</b> ${peopleW(s.n)}, ${housesW(s.houses)}${s.works.length ? `; ${esc(s.works.join(', '))}` : ''}${s.wall ? '; частокол' : ''}${s.leader ? ` · глава ${esc(s.leader)}` : ''}</li>`;
+  const row = (s, now) => `<li class="hs-step${now ? ' is-now' : ''}">
+    <span class="hs-yr">${now ? 'Теперь' : `${s.y}-й год`}</span>
+    <div class="hs-step-body">
+      <b>${peopleW(s.n)} · ${housesW(s.houses)}</b>${s.wall ? ' <span class="hs-badge">частокол</span>' : ''}${s.leader ? ` <span class="hs-lead">глава ${esc(s.leader)}</span>` : ''}
+      ${s.works.length ? `<div class="hs-works">${esc(s.works.join(', '))}</div>` : ''}
+    </div>
+  </li>`;
   const rows = pick.filter(s => s.y !== V.now.y).map(s => row(s)).join('') + row(V.now, true);
-  return `<details class="hero-seen" open><summary>Какой вы её видели</summary><ul>${rows}</ul>
-    ${V.fresh.length ? `<p class="note">С ${V.first}-го года появились: ${esc(V.fresh.join(', '))}.</p>` : ''}${V.gone.length ? `<p class="note">Не стало: ${esc(V.gone.join(', '))}.</p>` : ''}
-    ${V.mine.length ? `<p class="hero-built mine">Ваше здесь: ${esc(V.mine.slice(0, 6).join('; '))}${V.mine.length > 6 ? ` и ещё ${V.mine.length - 6}` : ''}.</p>` : ''}</details>`;
+  const diffHtml = (V.fresh.length || V.gone.length) ? `<div class="hs-diffs">
+    ${V.fresh.length ? `<div class="hs-diff is-fresh"><b>+ с ${V.first}-го года:</b> ${V.fresh.map(w => `<span class="hs-chip is-add">${esc(w)}</span>`).join('')}</div>` : ''}
+    ${V.gone.length ? `<div class="hs-diff is-gone"><b>− не стало:</b> ${V.gone.map(w => `<span class="hs-chip is-lost">${esc(w)}</span>`).join('')}</div>` : ''}
+  </div>` : '';
+  const mineHtml = V.mine.length ? `<div class="hero-built mine hs-mine"><b>★ Ваше здесь:</b> ${esc(V.mine.slice(0, 6).join('; '))}${V.mine.length > 6 ? ` и ещё ${V.mine.length - 6}` : ''}.</div>` : '';
+  return `<details class="hero-seen hs-panel" open><summary><b>Какой вы её видели</b> <span class="hf-count">с ${V.first}-го года</span></summary>
+    <div class="hs-body"><ul class="hs-timeline">${rows}</ul>${diffHtml}${mineHtml}</div></details>`;
 }
 /* ---------- Решать вам: развилки жизни героя (движок — src/engine/58-choice.js, модель m81) ---------- */
 // The world no longer chooses for the hero: when a rule would marry him, take him into a retinue, turn his faith, put him
@@ -37506,11 +37871,12 @@ function heroFallHtml(a) {
   if (F.ng) lines.push(`Ваша деревня — «${F.ng}».`);
   if (F.takeNow != null && !F.nowYou) lines.push(`Вы брали себе ${take(F.take)} общего урожая — ${F.now || 'новый глава'} берёт ${take(F.takeNow)}${F.takeNow > F.take + 0.03 ? ': людям стало тяжелее' : F.takeNow < F.take - 0.03 ? ': людям стало легче' : ''}.`);
   if (F.loyal != null) lines.push(F.loyal ? `Верны вам ${F.loyal}: они помнят, кто правил до переворота.` : 'Верных вам в деревне не осталось.');
-  const works = F.yours.length ? `<b>Построено при вас</b><ul class="favor-list">${F.yours.map(b => `<li>${esc(b.word)}${b.year != null ? ` <small class="note">${b.year}-й год</small>` : ''} — ${esc(b.state)}</li>`).join('')}</ul>` : '';
-  const orders = F.orders.length ? `<b>Ваши распоряжения</b><ul class="favor-list">${F.orders.map(o => `<li>${esc(o.what)} — <i>${esc(o.word)}</i>${o.why ? `<span class="note"> — ${esc(o.why)}</span>` : ''}</li>`).join('')}</ul>` : '';
-  const since = F.since.length ? `<p class="note">При новом главе построено: ${esc(F.since.join(', '))}.</p>` : (F.gone || F.nowYou ? '' : '<p class="note">При новом главе ничего общего пока не построено.</p>');
-  return `<details class="hero-fall" open><summary>После власти <small class="note">${F.how === 'priest' ? 'низложены жрецом' : 'свергнуты'} в ${yrs}-м году${F.opt ? ` · ${FALL_OPT[F.opt]}` : ''}</small></summary>
-    <p class="note">${esc(lines.join(' '))}</p>${works}${orders}${since}</details>`;
+  const stateCls = st => st === 'стоит' ? 'is-ok' : st === 'обветшал' ? 'is-warn' : 'is-bad';
+  const works = F.yours.length ? `<div class="hf-subhead">Построено при вас</div><div class="hfall-grid">${F.yours.map(b => `<div class="hfall-work"><b>${esc(b.word)}</b><span>${b.year != null ? `${b.year}-й год · ` : ''}<em class="hfall-st ${stateCls(b.state)}">${esc(b.state)}</em></span></div>`).join('')}</div>` : '';
+  const orders = F.orders.length ? `<div class="hf-subhead">Ваши распоряжения</div><ul class="favor-list">${F.orders.map(o => `<li>${esc(o.what)} — <i>${esc(o.word)}</i>${o.why ? `<span class="note"> — ${esc(o.why)}</span>` : ''}</li>`).join('')}</ul>` : '';
+  const since = F.since.length ? `<p class="note hfall-since">При новом главе построено: ${esc(F.since.join(', '))}.</p>` : (F.gone || F.nowYou ? '' : '<p class="note hfall-since">При новом главе ничего общего пока не построено.</p>');
+  return `<details class="hero-fall hfall-panel" open><summary><b>После власти</b> <span class="hf-count">${F.how === 'priest' ? 'низложены жрецом' : 'свергнуты'} в ${yrs}-м году${F.opt ? ` · ${FALL_OPT[F.opt]}` : ''}</span></summary>
+    <div class="hf-body"><p class="hfall-lead">${esc(lines.join(' '))}</p>${works}${orders}${since}</div></details>`;
 }
 // КМ10.4: the pretender as the world sees him — whose yards he goes round, what they resent, what may still be done
 const RIVAL_LVL = { far: 'пока далеко', near: 'близко', ready: 'людей хватает' };
@@ -37519,18 +37885,20 @@ function heroRivalHtml(a) {
   if (!R) return '';
   if (R.quiet) return R.you ? `<p class="note hero-rival-quiet">Сейчас ${esc(R.why)}.</p>` : '';
   const pct = Math.min(100, Math.round(100 * R.frac / Math.max(0.01, R.need)));
-  const yard = y => `<li>${personBtn(y.id)}${y.thin ? ' <small class="gath-tag">едва склоняется</small>' : ''}${y.why.length ? `<span class="note"> — ${esc(y.why.join('; '))}</span>` : ''}</li>`;
+  const yard = y => `<li class="hr-yard">${personBtn(y.id)}${y.thin ? ' <span class="hr-thin">едва склоняется</span>' : ''}${y.why.length ? `<span class="note"> — ${esc(y.why.join('; '))}</span>` : ''}</li>`;
   const shown = R.yards.slice(0, 8), more = R.yards.length - shown.length;
-  const can = (R.can || []).map(c => `<li>${esc(c.text.charAt(0).toUpperCase() + c.text.slice(1))}${c.k === 'share' ? `<div class="fbtn"><button type="button" data-hero-share="low">Малая доля</button><button type="button" data-hero-share="mid">Как заведено</button></div>` : ''}</li>`).join('');
+  const can = (R.can || []).map(c => `<li class="hr-act">${esc(c.text.charAt(0).toUpperCase() + c.text.slice(1))}${c.k === 'share' ? `<div class="fbtn"><button type="button" data-hero-share="low">Малая доля</button><button type="button" data-hero-share="mid">Как заведено</button></div>` : ''}</li>`).join('');
   const head = R.you ? `Под вас копает ${personBtn(R.ch)}` : `${personBtn(R.ch)} метит на место ${esc(R.Lname)}`;
-  return `<details class="hero-rival rival-${R.level}" ${R.level !== 'far' ? 'open' : ''}><summary>Претендент: ${esc(R.name)} — за него ${R.n} из ${R.of}, нужно ${R.needN} · ${RIVAL_LVL[R.level]}</summary>
-    <p class="rel">${head}.${R.motive.length ? ` <small class="note">${esc(R.motive.join('; ').replace(/^./, c => c.toUpperCase()))}.</small>` : ''}</p>
-    <div class="hp-meter rival-meter" title="Сколько людей уже за претендента — против того, сколько нужно для переворота"><i style="width:${pct}%"></i></div>
-    <p class="note">${R.level === 'ready' ? 'Людей у него уже хватает: переворот может случиться в любой месяц.' : R.level === 'near' ? `До переворота ему не хватает ${Math.max(1, R.needN - R.n)}.` : `Пока далеко: не хватает ${Math.max(1, R.needN - R.n)}.`}${R.rets ? ` В дружине ${R.you ? 'у вас' : `у ${esc(R.Lname)}`} ${R.rets} — они ${R.you ? 'за вас' : 'за главу'}.` : ''}${R.guard ? ' Обычай наследования бережёт власть рода.' : ''}${R.split ? ' Даже без переворота недовольные могут уйти с ним и поставить свою деревню.' : ''}${R.cool ? ` После недавнего переворота деревня ждёт ещё ${esc(dayWord(R.cool))}.` : ''}</p>
-    ${R.yards.length ? `<b>Обходит дворы</b><ul class="favor-list">${shown.map(yard).join('')}</ul>${more > 0 ? `<p class="note">и ещё ${more}</p>` : ''}` : '<p class="note">Пока никто не готов встать за него.</p>'}
-    <p class="note"><b>На что ропщут:</b> ${esc(R.grievances)}</p>
-    ${R.you ? (can ? `<b>Что ещё можно сделать</b><ul class="favor-list">${can}</ul>` : '') : `<p class="note">${R.lean > 0 ? 'Вы и сами склоняетесь к нему.' : 'Вы — не с ним.'}</p>`}
-    <p class="note">Переворота по счёту дней не бывает: пока за него меньше нужного, власть ${R.you ? 'ваша' : 'у главы'}.</p></details>`;
+  return `<details class="hero-rival hr-panel rival-${R.level}" ${R.level !== 'far' ? 'open' : ''}><summary><b>Претендент: ${esc(R.name)}</b> <span class="hr-badge is-${R.level}">${R.n}/${R.needN} · ${RIVAL_LVL[R.level]}</span></summary>
+    <div class="hf-body">
+      <p class="hr-head">${head}.${R.motive.length ? ` <span class="note">${esc(R.motive.join('; ').replace(/^./, c => c.toUpperCase()))}.</span>` : ''}</p>
+      <div class="hp-meter rival-meter" title="Сколько людей уже за претендента — против того, сколько нужно для переворота"><i style="width:${pct}%"></i></div>
+      <p class="note">${R.level === 'ready' ? 'Людей у него уже хватает: переворот может случиться в любой месяц.' : R.level === 'near' ? `До переворота ему не хватает ${Math.max(1, R.needN - R.n)}.` : `Пока далеко: не хватает ${Math.max(1, R.needN - R.n)}.`}${R.rets ? ` В дружине ${R.you ? 'у вас' : `у ${esc(R.Lname)}`} ${R.rets} — они ${R.you ? 'за вас' : 'за главу'}.` : ''}${R.guard ? ' Обычай наследования бережёт власть рода.' : ''}${R.split ? ' Даже без переворота недовольные могут уйти с ним и поставить свою деревню.' : ''}${R.cool ? ` После недавнего переворота деревня ждёт ещё ${esc(dayWord(R.cool))}.` : ''}</p>
+      ${R.yards.length ? `<div class="hf-subhead">Обходит дворы</div><ul class="hr-yards">${shown.map(yard).join('')}</ul>${more > 0 ? `<p class="note">и ещё ${more}</p>` : ''}` : '<p class="note">Пока никто не готов встать за него.</p>'}
+      <p class="hr-griev"><b>На что ропщут:</b> ${esc(R.grievances)}</p>
+      ${R.you ? (can ? `<div class="hf-subhead">Что ещё можно сделать</div><ul class="hr-acts">${can}</ul>` : '') : `<p class="note">${R.lean > 0 ? 'Вы и сами склоняетесь к нему.' : 'Вы — не с ним.'}</p>`}
+      <p class="note">Переворота по счёту дней не бывает: пока за него меньше нужного, власть ${R.you ? 'ваша' : 'у главы'}.</p>
+    </div></details>`;
 }
 // a letter when the pretender comes closer (the level rises): time does not stop
 function rivalTick() {
@@ -37711,20 +38079,36 @@ function heroFindHtml(a) {
   if (typeof SIM.findView !== 'function') return '';
   const V = SIM.findView(S, 6), near = SIM.findNear(S, 4);
   if (!V.list.length && !near.length) return '';
-  const li = f => `<li><b>${esc(f.name)}</b> <small>${esc(f.word)} · ${esc(SIM.date(f.t))}</small><br><span class="note">${esc(f.lines.join(' '))}</span></li>`;
-  const nl = x => `<li>${x.heard ? `«${esc(x.heard)}» — слышали, но не видели` : x.ruin ? 'Говорят, там было селище' : 'Место, где вы не бывали'}: ${String(x.km).replace('.', ',')} км ${esc(x.dir)}${x.can ? ` <button type="button" data-hero-look="${Math.round(x.x)},${Math.round(x.y)}" title="День пути туда и обратно: вернётесь усталым">Сходить посмотреть</button>` : V.away ? '' : ' <small>(за день не дойти)</small>'}</li>`;
-  return `<details class="rel hero-find"${V.list.length ? '' : ' open'}><summary><b>Тайны на местности</b> <small class="note">найдено ${V.total} из ${V.all}</small></summary>
-    ${V.list.length ? `<ul>${V.list.map(li).join('')}</ul>` : '<p class="note">Пока вы знаете только то, что видно от дома. Что за холмом — узнаешь, только придя.</p>'}
-    ${near.length ? `<p class="rel"><b>Рядом, но не видели</b></p>${V.away ? `<p class="note">Вы сами ${esc(V.away)}: что попадётся по пути, узнаете; сходить к месту нарочно можно, когда вернётесь.</p>` : ''}<ul>${near.map(nl).join('')}</ul>` : ''}</details>`;
+  const li = f => `<li class="hf-card">
+    <div class="hf-card-top"><b>${esc(f.name)}</b><span class="hf-tag">${esc(f.word)}</span></div>
+    <div class="hf-card-meta">${esc(SIM.date(f.t))}${f.x != null ? ` · <button type="button" class="evlink" data-goto="${Math.round(f.x)},${Math.round(f.y)}">на карте</button>` : ''}</div>
+    <p class="hf-card-txt">${esc(f.lines.join(' '))}</p>
+  </li>`;
+  const nl = x => `<li class="hf-near-card">
+    <div class="hf-near-info">
+      <b>${x.heard ? `«${esc(x.heard)}»` : x.ruin ? 'Заброшенное селище' : 'Неведомое место'}</b>
+      <span>${String(x.km).replace('.', ',')} км ${esc(x.dir)}${x.heard ? ' · слышали, но не видели' : ''}</span>
+    </div>
+    ${x.can
+      ? `<button type="button" class="hf-go-btn" data-hero-look="${Math.round(x.x)},${Math.round(x.y)}" title="День пути туда и обратно: вернётесь усталым">Сходить посмотреть</button>`
+      : V.away ? '' : '<small class="hf-far">за день не дойти</small>'}
+  </li>`;
+  return `<details class="rel hero-find hf-panel"${V.list.length ? '' : ' open'}><summary><b>Тайны на местности</b> <span class="hf-count">найдено ${V.total} из ${V.all}</span></summary>
+    <div class="hf-body">
+      ${V.list.length ? `<ul class="hf-list">${V.list.map(li).join('')}</ul>` : '<p class="note">Пока вы знаете только то, что видно от дома. Что за холмом — узнаешь, только придя.</p>'}
+      ${near.length ? `<div class="hf-subhead">Рядом, но не видели</div>${V.away ? `<p class="note">Вы сами ${esc(V.away)}: что попадётся по пути, узнаете; сходить к месту нарочно можно, когда вернётесь.</p>` : ''}<ul class="hf-near-list">${near.map(nl).join('')}</ul>` : ''}
+    </div></details>`;
 }
 // the card of a place the hero has not been to: only that it is there, which way, and the road
 function unfoundPlaceHtml(p) {
   if (typeof heroOn !== 'function' || !heroOn() || !SIM.placeFound || SIM.placeFound(S, p.id)) return '';
   const x = SIM.findNear(S, 999).find(z => z.key === 'p' + p.id), V = SIM.findView(S, 0);
   const how = x ? `${String(x.km).replace('.', ',')} км ${x.dir}` : '';
-  return `<div class="ci-wrap ci-place hero-unfound"><div class="ci-phead"><h3 class="ci-name">Место, где вы не бывали</h3></div>
+  const art = typeof CHRONICLE_ART !== 'undefined' && CHRONICLE_ART.sceneSvg
+    ? `<div class="hf-unfound-art">${CHRONICLE_ART.sceneSvg('omen', 'Место, где вы не бывали')}</div>` : '';
+  return `<div class="ci-wrap ci-place hero-unfound">${art}<div class="ci-phead"><h3 class="ci-name">Место, где вы не бывали</h3></div>
     <p class="note">${x && x.heard ? `Вы слышали о «${esc(x.heard)}», но своими глазами не видели. ` : 'Что здесь — узнаешь, только придя. '}${how ? `Отсюда ${esc(how)}.` : ''}</p>
-    ${V.away ? `<p class="note">Вы сами ${esc(V.away)}: сходить можно, когда вернётесь.</p>` : x && x.can ? `<div class="fbtn"><button type="button" data-hero-look="${Math.round(p.x)},${Math.round(p.y)}" title="День пути туда и обратно: вернётесь усталым">Сходить посмотреть</button></div>` : '<p class="note">За день туда и обратно не обернуться.</p>'}</div>`;
+    ${V.away ? `<p class="note">Вы сами ${esc(V.away)}: сходить можно, когда вернётесь.</p>` : x && x.can ? `<div class="fbtn"><button type="button" class="hf-go-btn" data-hero-look="${Math.round(p.x)},${Math.round(p.y)}" title="День пути туда и обратно: вернётесь усталым">Сходить посмотреть</button></div>` : '<p class="note">За день туда и обратно не обернуться.</p>'}</div>`;
 }
 // a letter for each new find (once; the first day's view from home is not news)
 function findTick() {
@@ -37736,7 +38120,10 @@ function findTick() {
   const V = SIM.findView(S, 8), low = k => k === 'ore' || k === 'salt' ? 2 : k === 'ruin' ? 1 : 0, fresh = V.list.filter(f => f.t === last.t).sort((x, y) => low(x.kind) - low(y.kind));
   if (!fresh.length) return;
   const f = fresh[0];
-  campNote(`<em>Тайна на местности · ${esc(SIM.date(S.tick))}</em><p><b>${esc(f.name)}</b> — ${esc(f.word)}. ${esc(f.lines.join(' '))}</p>${fresh.length > 1 ? `<p class="note">И ещё: ${esc(fresh.slice(1).map(x => x.name).join(', '))}.</p>` : ''}<div class="fbtn"><button type="button" data-note-find>Все находки</button></div>`, 20000);
+  const art = typeof CHRONICLE_ART !== 'undefined' && CHRONICLE_ART.sceneSvg
+    ? `<div class="cn-art">${CHRONICLE_ART.sceneSvg(f.kind === 'old' ? 'omen' : 'summer', f.name)}</div>` : '';
+  const gotoBtn = f.x != null ? `<button type="button" data-goto="${Math.round(f.x)},${Math.round(f.y)}">На карте</button>` : '';
+  campNote(`${art}<em>Тайна на местности · ${esc(SIM.date(S.tick))}</em><p><b>${esc(f.name)}</b> — ${esc(f.word)}. ${esc(f.lines.join(' '))}</p>${fresh.length > 1 ? `<p class="note">И ещё: ${esc(fresh.slice(1).map(x => x.name).join(', '))}.</p>` : ''}<div class="fbtn">${gotoBtn}<button type="button" data-note-find>Все находки</button></div>`, 20000);
 }
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-hero-look],[data-note-find]');
@@ -39454,6 +39841,11 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
     if (!person && hitG && typeof pickPersonNear === 'function') person = pickPersonNear(hitG.point.x, hitG.point.z, Math.max(3, Math.min(14, camDist * 0.012)));
     if (typeof heroWalkClick === 'function' && heroWalkClick(hitG, person, e)) return;
     if (typeof clickWorld === 'function' && (person || hitG) && clickWorld(hitG ? hitG.point.x : 0, hitG ? hitG.point.z : 0, Math.max(2, Math.min(18, camDist * 0.01)), person)) return;
+    if (hitG && typeof DAY_SCENE !== 'undefined') {
+      if (DAY_SCENE.onSiteClickAt && DAY_SCENE.onSiteClickAt(hitG.point.x, hitG.point.z)) return;
+      const rSpot = typeof pickRiverSpotAt === 'function' ? pickRiverSpotAt(S, hitG.point.x, hitG.point.z, 22) : null;
+      if (rSpot && DAY_SCENE.onRiverSpotClick && DAY_SCENE.onRiverSpotClick(rSpot)) return;
+    }
     if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onForestClick) {
       const treeTargets = [V3.trees, V3.trunks].filter(Boolean);
       const hitTree = treeTargets.length ? V3.ray.intersectObjects(treeTargets)[0] : null;
@@ -41029,11 +41421,15 @@ function render3D(now) {
         }
       }
     }
-    if (digging && dig && V3.hoe && ho < 96) {
+    if (digging && dig) {
       const hoX = px3 + rx * 1.25 * s + fx * (1.0 + bodyPitch * 1.4) * s;
       const hoZ = pz3 + rz * 1.25 * s + fz * (1.0 + bodyPitch * 1.4) * s;
       const hoY = y + (3.0 + (dig.lift || 0) * 1.25 - Math.max(0, bodyPitch) * 0.65) * s;
-      setInst3(V3.hoe, ho++, hoX, hoY, hoZ, s * 1.08, s * 1.08, s * 1.08, yaw, dig.toolPitch, -0.14);
+      if (act.carpentry && V3.axe && ax < 64) {
+        setInst3(V3.axe, ax++, hoX, hoY + 0.3 * s, hoZ, s * 1.08, s * 1.08, s * 1.08, yaw, dig.toolPitch, -0.20);
+      } else if (V3.hoe && ho < 96) {
+        setInst3(V3.hoe, ho++, hoX, hoY, hoZ, s * 1.08, s * 1.08, s * 1.08, yaw, dig.toolPitch, -0.14);
+      }
     }
     if (a.car && c < 80) {
       if (V3.cartGLB) {
@@ -41048,9 +41444,10 @@ function render3D(now) {
       setInst(V3.bucket, bk++, px3 + rx * 1.35 * s, y + 2.1 * s + bob, pz3 + rz * 1.35 * s, s * 1.05);
     }
     let cargo = null;
-    if (lod >= 1 && !seated && !chopping && !digging) {
+    if (lod >= 1 && !seated && !chopping && !digging && !act.fishing) {
       const delivering = typeof isDeliveringWood === 'function' && isDeliveringWood(plan, S.minute);
-      cargo = delivering ? 'wood' : (a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null);
+      const carryingFish = typeof isCarryingFish === 'function' && isCarryingFish(plan, S.minute);
+      cargo = delivering ? 'wood' : carryingFish ? 'food' : (a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null);
       if (cargo === 'wood' && cw < 600) {
         if (V3.propsGLB) setInst3(V3.cargoW, cw++, px3 + rx * 1.05 * s, y + 4.45 * s + bob, pz3 + rz * 1.05 * s, 0.92 * s, 0.92 * s, 0.92 * s, yaw + 1.48, 0, 0.14);
         else setInst3(V3.cargoW, cw++, px3 + rx * 0.95 * s, y + 4.3 * s + bob, pz3 + rz * 0.95 * s, 0.55 * s, 0.48 * s, 0.48 * s, yaw + 1.45, 0, 0.16);
@@ -41082,6 +41479,14 @@ function render3D(now) {
         lArmP = digP + 0.08;
         rArmR = -0.16;
         lArmR = 0.28;
+      } else if (act.fishing) {
+        const rodBob = reduce ? 0 : Math.sin(now * 0.0024 + a.id * 1.3) * 0.09;
+        lArmP = -1.04 + rodBob; rArmP = -1.16 + rodBob;
+        lArmR = 0.24; rArmR = -0.22;
+      } else if (act.crafting) {
+        const whittle = reduce ? 0 : Math.sin(now * 0.009 + a.id) * 0.22;
+        lArmP = -0.95; rArmP = -1.05 + whittle;
+        lArmR = 0.28; rArmR = -0.26;
       } else if (cargo === 'wood' || cargo === 'food') {
         rArmP = -2.05; rArmR = 0.14;
         lArmP = -0.18 + stride * 0.42;
@@ -41515,6 +41920,7 @@ function labels3D(W0) {
   if (!sceneFocus && typeof wayLabels3D === 'function') out.push(...wayLabels3D(W0, w, h, placed3D));
   if (!sceneFocus && typeof appendOldTraceLabels3D === 'function') appendOldTraceLabels3D(W0, w, h, placed3D, out, hit3D);
   if (!sceneFocus && typeof appendHeroLandmarkLabels3D === 'function') appendHeroLandmarkLabels3D(W0, w, h, placed3D, out, hit3D);
+  if (!sceneFocus && typeof appendRiverSpotLabels3D === 'function') appendRiverSpotLabels3D(W0, w, h, placed3D, out, hit3D);
   el.innerHTML = out.join('');
 }
 function updateHoverRing3D(e) {
@@ -41575,6 +41981,12 @@ function updateHoverRing3D(e) {
         const l0 = firstLandingOrigin3D(S);
         if (l0 && Math.hypot(l0.x1 - wx, l0.y1 - wz) < 15) {
           tx = l0.x1; tz = l0.y1; rad = 10.5; hex = 0xc9a25e; tipHit = { kind: 'landing' };
+        }
+      }
+      if (tx == null && typeof heroOn === 'function' && heroOn() && typeof pickRiverSpotAt === 'function') {
+        const rs = pickRiverSpotAt(S, wx, wz, 22);
+        if (rs) {
+          tx = rs.x; tz = rs.y; rad = 7.2; hex = 0x3d8ca8; tipHit = { kind: 'fishSpot', spot: rs };
         }
       }
     }
@@ -42159,6 +42571,33 @@ function isDeliveringWood(plan, minute) {
   return !!(seg && seg.kind === 'delivery');
 }
 
+function isFishingAtBank(plan, minute) {
+  if (!plan || !Number.isFinite(minute)) return false;
+  const seg = activeWorkSegOf(plan, minute);
+  if (seg) return seg.kind === 'riverFish';
+  return plan.kind === 'riverFish' && minute >= plan.arrive && (plan.leave == null || minute <= plan.leave);
+}
+
+function isCarryingFish(plan, minute) {
+  const seg = activeWorkSegOf(plan, minute);
+  return !!(seg && seg.kind === 'carryFish');
+}
+
+function isCraftingRod(plan, minute) {
+  const seg = activeWorkSegOf(plan, minute);
+  return !!(seg && seg.kind === 'craftRod');
+}
+
+function isBuildingTimberSite(W0, a, plan, minute) {
+  if (!W0 || !a || !plan) return false;
+  const g = a.group != null && W0._g && W0._g.get(a.group);
+  const st = g && g.site;
+  if (!st || st.kind === 'field' || st.kind === 'clear') return false;
+  const seg = activeWorkSegOf(plan, minute);
+  if (seg) return seg.kind === 'build';
+  return plan.kind === 'build' && minute >= plan.arrive && (plan.leave == null || minute < plan.leave);
+}
+
 // Asymmetric woodcutting cycle: overhead backswing -> crisp downward axe strike -> wood impact + chip burst
 function chopStrikePose(phase) {
   const u = ((phase % 1) + 1) % 1;
@@ -42189,11 +42628,20 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
   // Determine hidden (indoors) vs clean outdoor target
   let hidden = !aboard && life.pose === 'inside';
   let tx = rawX, tz = rawZ, preferYaw = null, chopTarget = null, workTarget = null;
-  const wantsChop = !hidden && !aboard && life.pose !== 'sit' && isChoppingWood(a, plan, life, S.minute);
-  const wantsWork = !hidden && !aboard && !wantsChop && life.pose !== 'sit' && isWorkingFieldOrBuild(a, plan, life, S.minute);
+  const wantsFish = !hidden && !aboard && isFishingAtBank(plan, S.minute);
+  const wantsCraftRod = !hidden && !aboard && !wantsFish && isCraftingRod(plan, S.minute);
+  const wantsChop = !hidden && !aboard && !wantsFish && !wantsCraftRod && life.pose !== 'sit' && isChoppingWood(a, plan, life, S.minute);
+  const wantsWork = !hidden && !aboard && !wantsFish && !wantsCraftRod && !wantsChop && life.pose !== 'sit' && isWorkingFieldOrBuild(a, plan, life, S.minute);
+  const wantsCarpentry = wantsWork && isBuildingTimberSite(W0, a, plan, S.minute);
 
   if (!hidden && !aboard) {
-    if (wantsChop) {
+    if (wantsFish) {
+      // Л7а: face the river water calmly from the bank spot
+      const spotId = plan?.mapFishing?.spot ?? plan?.fishing?.spot;
+      const spot = spotId != null && typeof riverSpotMap === 'function' ? riverSpotMap(W0).get(spotId) : null;
+      const dir = typeof riverWaterDir === 'function' ? riverWaterDir(W0, spot ? spot.x : tx, spot ? spot.y : tz) : { x: 1, y: 0 };
+      preferYaw = Math.atan2(dir.x, dir.y);
+    } else if (wantsChop) {
       // Р2: Anchor woodcutter right next to a real 3D tree trunk facing its center (never chop empty air or house walls!)
       const ct = findChopTarget3D(tx, tz, a.id);
       if (ct) {
@@ -42302,7 +42750,9 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
   const speed = stepDist / Math.max(0.004, dt);
   const chopNow = wantsChop && speed < 1.35 && distT < 3.5;
   const digNow = wantsWork && speed < 1.35 && distT < 3.5;
-  const isMoving = !aboard && life.pose !== 'sit' && !chopNow && !digNow && speed > 0.55;
+  const fishNow = wantsFish && speed < 1.35 && distT < 4.5;
+  const craftNow = wantsCraftRod && speed < 1.35 && distT < 4.5;
+  const isMoving = !aboard && life.pose !== 'sit' && !chopNow && !digNow && !fishNow && !craftNow && speed > 0.55;
 
   if (chopNow && chopTarget) {
     const faceTree = Math.atan2(chopTarget.x - act.x, chopTarget.z - act.z);
@@ -42310,6 +42760,8 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
   } else if (digNow && workTarget) {
     const faceWork = Math.atan2(workTarget.x - act.x, workTarget.z - act.z);
     act.yaw = lerpAngle3D(act.yaw, faceWork, 1 - Math.exp(-dt * 9.0));
+  } else if (fishNow && preferYaw !== null) {
+    act.yaw = lerpAngle3D(act.yaw, preferYaw, 1 - Math.exp(-dt * 9.5));
   } else if (stepDist > 0.025) {
     const targetYaw = Math.atan2(stepDx, stepDz);
     act.yaw = lerpAngle3D(act.yaw, targetYaw, 1 - Math.exp(-dt * 10.5));
@@ -42319,6 +42771,9 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
 
   act.chopping = chopNow;
   act.digging = digNow;
+  act.carpentry = digNow && wantsCarpentry;
+  act.fishing = fishNow;
+  act.crafting = craftNow;
   if (chopNow) {
     act.walkMix = 0;
     if (!Number.isFinite(act.chopPhase)) act.chopPhase = 0.62 + (a.id % 5) * 0.07;
@@ -42331,6 +42786,8 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
     if (typeof playing !== 'undefined' && playing && !reduce) {
       act.workPhase = (act.workPhase + dt * 0.92) % 1;
     }
+  } else if (fishNow || craftNow) {
+    act.walkMix = 0;
   } else {
     const targetWalk = isMoving ? Math.min(1, speed / 3.5) : 0;
     act.walkMix += (targetWalk - act.walkMix) * (1 - Math.exp(-dt * 12));
@@ -43633,6 +44090,9 @@ const DAY_SCENE = (() => {
     hoverBack: false, // hovering the "turn back to woods" control
     inspectId: null,  // clicked neighbor id (inspection on map; never moves hero)
     forestPick: null, // clicked world point { x, y } on trees/forest for cutWood preview
+    fishPick: null,   // clicked river fishing spot { id, x, y, kind, label } for Л7а fishRiver preview
+    sitePick: null,   // clicked active construction site { gid, siteId } for С1.1 helpBuild preview
+    mysteryPick: null,// clicked unexplored mystery key for КМ11.3 look preview
     busy: false,
     feedback: '',
     feedbackAt: 0,
@@ -43753,12 +44213,20 @@ const DAY_SCENE = (() => {
       const buildSeg = effSegs.find(s => s.kind === 'build') || null;
       const woodSeg = effSegs.find(s => s.kind === 'wood') || null;
       const delivSeg = effSegs.find(s => s.kind === 'delivery') || null;
+      const fishSeg = effSegs.find(s => s.kind === 'riverFish') || null;
+      const carryFishSeg = effSegs.find(s => s.kind === 'carryFish') || null;
       const walkBack = effSegs.length > 1 && effSegs[effSegs.length - 1].kind === 'walk' ? effSegs[effSegs.length - 1] : null;
       if (ord.kind === 'cutWood') {
         if (walkTo) { arrive = walkTo.arrive ?? walkTo.end; routeOut = walkTo.route || null; }
         if (woodSeg) { arrive = woodSeg.start; until = woodSeg.end; if (woodSeg.place) spot = { ...woodSeg.place, cell: ord.cell ?? spot?.cell }; }
         if (delivSeg) { back = delivSeg.end ?? delivSeg.arrive; routeDelivery = delivSeg.route || null; }
         if (walkBack && walkBack !== walkTo) { homeAt = walkBack.end ?? walkBack.arrive; routeHome = walkBack.route || null; }
+      } else if (ord.kind === 'fishRiver') {
+        const outWalks = effSegs.filter(s => s.kind === 'walk');
+        const lastWalk = outWalks.length ? outWalks[outWalks.length - 1] : null;
+        if (lastWalk) { arrive = lastWalk.arrive ?? lastWalk.end; routeOut = lastWalk.route || null; }
+        if (fishSeg) { arrive = fishSeg.start; until = fishSeg.end; if (fishSeg.place) spot = { ...fishSeg.place, id: ord.spot ?? spot?.id }; }
+        if (carryFishSeg) { back = carryFishSeg.end ?? carryFishSeg.arrive; routeDelivery = carryFishSeg.route || null; }
       } else if (ord.kind === 'resumeWood') {
         if (walkBack) { arrive = walkBack.arrive; back = walkBack.arrive; routeBack = walkBack.route || null; }
       } else {
@@ -43780,6 +44248,7 @@ const DAY_SCENE = (() => {
       activeSeg,
       worked: effSegs?.filter(seg => seg.kind === 'build').reduce((n, seg) => n + seg.end - seg.start, 0) ?? cached?.minutes ?? 0,
       woodMinutes: effSegs?.filter(seg => seg.kind === 'wood').reduce((n, seg) => n + seg.end - seg.start, 0) ?? (ord.kind === 'cutWood' ? cached?.minutes ?? 0 : 0),
+      fishMinutes: effSegs?.filter(seg => seg.kind === 'riverFish').reduce((n, seg) => n + seg.end - seg.start, 0) ?? (ord.kind === 'fishRiver' ? cached?.minutes ?? 0 : 0),
       routeOut,
       routeBack,
       routeDelivery,
@@ -43804,6 +44273,29 @@ const DAY_SCENE = (() => {
       if (tm.until != null && nowMin < tm.until) return 'Рубит лес топором';
       if (tm.back != null && nowMin < tm.back) return 'Несёт брёвна';
       if (tm.homeAt != null && nowMin < tm.homeAt) return 'Идёт домой';
+      return '';
+    }
+    if (tm.kind === 'fishRiver') {
+      if (tm.activeSeg) {
+        if (tm.activeSeg.kind === 'craftRod') return 'Ладит удочку';
+        if (tm.activeSeg.kind === 'riverFish') return 'Рыбачит у реки';
+        if (tm.activeSeg.kind === 'carryFish') return 'Несёт улов домой';
+        return 'Идёт к реке';
+      }
+      if (tm.arrive != null && nowMin < tm.arrive) return 'Идёт к реке';
+      if (tm.until != null && nowMin < tm.until) return 'Рыбачит у реки';
+      if (tm.back != null && nowMin < tm.back) return 'Несёт улов домой';
+      return '';
+    }
+    if (tm.kind === 'helpBuild') {
+      if (tm.activeSeg) {
+        if (tm.activeSeg.kind === 'build') return 'Помогает на стройке';
+        if (tm.segs && tm.activeSeg === tm.segs[tm.segs.length - 1] && tm.segs.length > 1) return 'Возвращается к делу';
+        return 'Идёт на стройку';
+      }
+      if (tm.arrive != null && nowMin < tm.arrive) return 'Идёт на стройку';
+      if (tm.until != null && nowMin < tm.until) return 'Помогает на стройке';
+      if (tm.back != null && nowMin < tm.back) return 'Возвращается к делу';
       return '';
     }
     if (tm.activeSeg) {
@@ -43860,6 +44352,50 @@ const DAY_SCENE = (() => {
     return out;
   }
 
+  function queryFishOption(spotId, minute) {
+    if (!S || !heroOn() || !hasContract()) return null;
+    const min = Math.floor(minute != null ? minute : (S.minute || 0));
+    const key = `${S.seed}:${S.tick}:${min}:${orderSig(S)}:fishRiver:${spotId}`;
+    if (st.optCache.has(key)) return st.optCache.get(key);
+    const req = { day: S.tick, minute: min, kind: 'fishRiver', spot: spotId };
+    let out = null;
+    try {
+      const res = SIM.dayWorkOption(S, req);
+      out = res ? { ...res, req } : null;
+    } catch (e) {
+      out = { ok: false, why: 'Сейчас здесь рыбачить нельзя.', req };
+    }
+    if (st.optCache.size > 32) st.optCache.clear();
+    st.optCache.set(key, out);
+    return out;
+  }
+
+  function findSiteBuilder(g, min) {
+    if (!S || !g || !g.site) return { builder: null, opt: null };
+    const h = heroA();
+    let best = null, bestOpt = null;
+    for (const id of g.members || []) {
+      if (h && id === h.id) continue;
+      const m = S._a.get(id);
+      if (!m || m.dead) continue;
+      const plan = typeof dailyRoutes !== 'undefined' && dailyRoutes.get(m.id);
+      const isB = (plan && plan.kind === 'build') || m.job === 'build';
+      if (!isB) continue;
+      const opt = hasContract() ? queryOption('helpBuild', m.id, min, g.site.id) : null;
+      if (opt && opt.ok) return { builder: m, opt };
+      if (!best) { best = m; bestOpt = opt; }
+    }
+    return { builder: best, opt: bestOpt };
+  }
+
+  function clearMapPicks() {
+    st.inspectId = null;
+    st.forestPick = null;
+    st.fishPick = null;
+    st.sitePick = null;
+    st.mysteryPick = null;
+  }
+
   function queryOption(kind, who, minute, site) {
     if (!S || !heroOn() || !hasContract()) return null;
     const min = Math.floor(minute != null ? minute : (S.minute || 0));
@@ -43878,6 +44414,50 @@ const DAY_SCENE = (() => {
     if (st.optCache.size > 32) st.optCache.clear();
     st.optCache.set(key, out);
     return out;
+  }
+
+  function queryFishOption(spotId, minute) {
+    if (!S || !heroOn() || !hasContract()) return null;
+    const min = Math.floor(minute != null ? minute : (S.minute || 0));
+    const key = `${S.seed}:${S.tick}:${min}:${orderSig(S)}:fishRiver:${spotId}`;
+    if (st.optCache.has(key)) return st.optCache.get(key);
+    const req = { day: S.tick, minute: min, kind: 'fishRiver', spot: spotId };
+    let out = null;
+    try {
+      const res = SIM.dayWorkOption(S, req);
+      out = res ? { ...res, req } : null;
+    } catch (e) {
+      out = { ok: false, why: 'Сейчас здесь рыбачить нельзя.', req };
+    }
+    if (st.optCache.size > 32) st.optCache.clear();
+    st.optCache.set(key, out);
+    return out;
+  }
+
+  function findSiteBuilder(g, min) {
+    if (!S || !g || !g.site) return { builder: null, opt: null };
+    const h = heroA();
+    let best = null, bestOpt = null;
+    for (const id of g.members || []) {
+      if (h && id === h.id) continue;
+      const m = S._a.get(id);
+      if (!m || m.dead) continue;
+      const plan = typeof dailyRoutes !== 'undefined' && dailyRoutes.get(m.id);
+      const isB = (plan && plan.kind === 'build') || m.job === 'build';
+      if (!isB) continue;
+      const opt = hasContract() ? queryOption('helpBuild', m.id, min, g.site.id) : null;
+      if (opt && opt.ok) return { builder: m, opt };
+      if (!best) { best = m; bestOpt = opt; }
+    }
+    return { builder: best, opt: bestOpt };
+  }
+
+  function clearMapPicks() {
+    st.inspectId = null;
+    st.forestPick = null;
+    st.fishPick = null;
+    st.sitePick = null;
+    st.mysteryPick = null;
   }
 
   function fmtMin(m) {
@@ -44125,6 +44705,7 @@ const DAY_SCENE = (() => {
         st.inspectId = null;
       } else if (kind === 'helpBuild') {
         st.feedback = `На стройке к ${fmtMin(res.arrive)} · обратно к своему делу в ${fmtMin(res.back)}`;
+        clearMapPicks();
       } else if (kind === 'resumeWood') {
         const arrTxt = Number.isFinite(res.back ?? res.arrive) ? ` (в лесу к ${fmtMin(res.back ?? res.arrive)})` : '';
         st.feedback = `Сворачиваете обратно в лес${arrTxt}`;
@@ -44207,6 +44788,54 @@ const DAY_SCENE = (() => {
     return res;
   }
 
+  async function issueFishOrder(spotId) {
+    if (!S || !heroOn() || st.busy || !hasContract()) return null;
+    const min = workQueryMinute();
+    if (!dayWatch && S.minute < min) S.minute = min;
+    const cmd = { day: S.tick, minute: min, kind: 'fishRiver', spot: spotId };
+    st.busy = true;
+    st.feedback = '';
+    updateInspectPop(true);
+    updateDayBar(true);
+
+    let res = null;
+    try {
+      res = await mainRunner.orderDayWork(cmd, min);
+    } catch (e) {
+      res = { ok: false, why: 'Не удалось передать приказ в симуляцию.' };
+    }
+    st.busy = false;
+
+    if (res && res.ok) {
+      clearOptCache();
+      st.lastOrderRes = { day: S.tick, kind: 'fishRiver', spot: res.spot || { id: spotId }, ...res };
+      if (st.dayBase && st.dayBase.day === S.tick) st.dayBase.hadFish = true;
+      clearMapPicks();
+      st.hoverBack = false;
+      st.skipUntil = null;
+      const arrTxt = Number.isFinite(res.arrive) ? ` · у воды в ${fmtMin(res.arrive)}` : '';
+      const backTxt = Number.isFinite(res.back) ? ` · дома к ${fmtMin(res.back)}` : '';
+      st.feedback = `Идёте на реку${res.craft ? ' (сперва сладите удочку)' : ''}${arrTxt}${backTxt}`;
+      st.feedbackAt = performance.now();
+      if (typeof GUIDE !== 'undefined') {
+        GUIDE.toast = st.feedback;
+        GUIDE.toastAt = S.tick;
+      }
+      if (typeof refreshDailyPlan === 'function') refreshDailyPlan();
+      if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
+    } else {
+      st.feedback = (res && res.why) || 'Сейчас здесь рыбачить нельзя.';
+      st.feedbackAt = performance.now();
+    }
+
+    scanCandidates(true);
+    updateInspectPop(true);
+    updateLead(true);
+    updateDayBar(true);
+    if (typeof card === 'function' && sel != null) card();
+    return res;
+  }
+
   /* ----- 5. Active preview state (hover or inspect on map, forest pick, or hover turn-back) ----- */
   function currentPreview() {
     if (!mapActionsActive()) return null;
@@ -44235,6 +44864,79 @@ const DAY_SCENE = (() => {
         cssColor: opt && !opt.ok ? '#8a7d6a' : '#c98628',
         nowMin
       };
+    }
+
+    // 0b. Л7а: Selected river fishing spot preview (real walk/craftRod + carryFish segments)
+    if (st.fishPick) {
+      const opt = queryFishOption(st.fishPick.id, nowMin);
+      const spot = (opt && opt.spot) || st.fishPick;
+      const segs = opt && Array.isArray(opt.segments) ? opt.segments : null;
+      const outPts = [];
+      if (segs) {
+        for (const sg of segs) {
+          if (sg.kind === 'walk' && sg.route?.points?.length) {
+            for (const pt of sg.route.points) outPts.push(pt);
+          }
+        }
+      }
+      const retSeg = segs && segs.find(s => s.kind === 'carryFish');
+      return {
+        kind: 'fishRiver',
+        from,
+        to: spot,
+        spot,
+        opt: { ...(opt || {}), route: outPts.length >= 2 ? { points: outPts } : null },
+        deliveryRoute: retSeg?.route || null,
+        woodPos: null,
+        color: opt && !opt.ok ? 0x8a7d6a : 0x3b8ba6,
+        cssColor: opt && !opt.ok ? '#8a7d6a' : '#327d96',
+        nowMin
+      };
+    }
+
+    // 0c. С1.1: Selected active construction site preview (real helpBuild route)
+    if (st.sitePick) {
+      const g = S._g && S._g.get(st.sitePick.gid);
+      const site = g && g.site && g.site.id === st.sitePick.siteId ? g.site : null;
+      if (site) {
+        const { opt } = findSiteBuilder(g, nowMin);
+        const segs = opt && Array.isArray(opt.segments) ? opt.segments : null;
+        const walkSeg = segs && segs.find(s => s.kind === 'walk');
+        const backSeg = segs && segs.length > 1 && segs[segs.length - 1].kind === 'walk' ? segs[segs.length - 1] : null;
+        const spot = { x: site.x, y: site.y };
+        return {
+          kind: 'helpBuild',
+          from,
+          to: spot,
+          spot,
+          opt: { ...(opt || {}), route: walkSeg?.route || null },
+          deliveryRoute: backSeg && backSeg !== walkSeg ? backSeg.route : null,
+          woodPos: null,
+          color: opt && !opt.ok ? 0x8a7d6a : 0xc88d2c,
+          cssColor: opt && !opt.ok ? '#8a7d6a' : '#b67c22',
+          nowMin
+        };
+      }
+    }
+
+    // 0d. КМ11.3: Selected unexplored mystery preview (dashed expedition line)
+    if (st.mysteryPick && typeof SIM.findNear === 'function') {
+      const mx = SIM.findNear(S, 999).find(z => z.key === st.mysteryPick);
+      if (mx) {
+        const spot = { x: mx.x, y: mx.y };
+        return {
+          kind: 'mystery',
+          from,
+          to: spot,
+          spot,
+          opt: { ok: !!mx.can },
+          deliveryRoute: null,
+          woodPos: null,
+          color: mx.can ? 0xb88432 : 0x8a7d6a,
+          cssColor: mx.can ? '#9a6a1e' : '#8a7d6a',
+          nowMin
+        };
+      }
     }
 
     // 1. Hovering "turn back to woods"
@@ -44335,6 +45037,47 @@ const DAY_SCENE = (() => {
           woodPos: null,
           color: delivering ? 0xa8652c : (walkingOut ? 0x5d8446 : 0x7a6850),
           cssColor: delivering ? '#a8652c' : (walkingOut ? '#5d8446' : '#7a6850'),
+          nowMin
+        };
+      }
+    } else if (tm && tm.kind === 'fishRiver') {
+      const endLim = tm.back ?? tm.until ?? Infinity;
+      if (nowMin <= endLim) {
+        const walkingOut = tm.arrive != null && nowMin < tm.arrive;
+        const carrying = tm.until != null && tm.back != null && nowMin >= tm.until && nowMin <= tm.back;
+        const mainRoute = walkingOut ? tm.routeOut : (carrying ? tm.routeDelivery : null);
+        const mainTo = mainRoute && mainRoute.points && mainRoute.points.length
+          ? mainRoute.points[mainRoute.points.length - 1]
+          : (tm.spot || from);
+        return {
+          kind: 'activeFishRiver',
+          from,
+          to: mainTo,
+          spot: tm.spot,
+          opt: { ...tm, route: mainRoute },
+          deliveryRoute: walkingOut || (tm.until != null && nowMin < tm.until) ? tm.routeDelivery : null,
+          woodPos: null,
+          color: carrying ? 0x5b95aa : 0x3b8ba6,
+          cssColor: carrying ? '#4e889d' : '#327d96',
+          nowMin
+        };
+      }
+    } else if (tm && tm.kind === 'helpBuild') {
+      const endLim = tm.back ?? tm.until ?? Infinity;
+      if (nowMin <= endLim) {
+        const goingBack = tm.until != null && nowMin >= tm.until;
+        const mainRoute = goingBack ? tm.routeBack : tm.routeOut;
+        const mainTo = mainRoute && mainRoute.points && mainRoute.points.length
+          ? mainRoute.points[mainRoute.points.length - 1]
+          : from;
+        return {
+          kind: 'activeHelp',
+          from,
+          to: mainTo,
+          opt: { ...tm, route: mainRoute },
+          woodPos: null,
+          color: goingBack ? 0xb87638 : 0xc88d2c,
+          cssColor: goingBack ? '#b87638' : '#b67c22',
           nowMin
         };
       }
@@ -44562,14 +45305,20 @@ const DAY_SCENE = (() => {
 
     const delivPts = pv.deliveryRoute && Array.isArray(pv.deliveryRoute.points) && pv.deliveryRoute.points.length >= 2
       ? pv.deliveryRoute.points : null;
-    fillDashMesh(st.delivMesh, st.delivMat, delivPts, 0xa8652c, pv.kind === 'cutWood' ? 0.82 : 0.56);
+    const delivCol = (pv.kind === 'fishRiver' || pv.kind === 'activeFishRiver') ? 0x5b95aa : 0xa8652c;
+    fillDashMesh(st.delivMesh, st.delivMat, delivPts, delivCol, pv.kind === 'cutWood' || pv.kind === 'fishRiver' ? 0.82 : 0.56);
 
     if (st.forestRing) {
-      const fSpot = (pv.kind === 'cutWood' || pv.kind === 'activeCutWood') && pv.spot ? pv.spot : null;
+      const ringKinds = pv.kind === 'cutWood' || pv.kind === 'activeCutWood' || pv.kind === 'fishRiver' || pv.kind === 'activeFishRiver' || pv.kind === 'helpBuild' || pv.kind === 'mystery';
+      const fSpot = ringKinds && pv.spot ? pv.spot : null;
       st.forestRing.visible = !!fSpot;
       if (fSpot) {
-        st.forestRing.position.set(fSpot.x, gh(fSpot.x, fSpot.y) + 0.36, fSpot.y);
-        st.forestRing.material.color.setHex(pv.kind === 'cutWood' && pv.opt && !pv.opt.ok ? 0x8a7d6a : 0x4e863e);
+        st.forestRing.position.set(fSpot.x, Math.max(WATER_Y + 0.15, gh(fSpot.x, fSpot.y)) + 0.36, fSpot.y);
+        const rHex = (pv.opt && pv.opt.ok === false) ? 0x8a7d6a
+          : (pv.kind === 'fishRiver' || pv.kind === 'activeFishRiver') ? 0x3b8ba6
+          : (pv.kind === 'helpBuild' || pv.kind === 'mystery') ? 0xc88d2c
+          : 0x4e863e;
+        st.forestRing.material.color.setHex(rHex);
       }
     }
 
@@ -44744,10 +45493,13 @@ const DAY_SCENE = (() => {
       ctx2.fill();
     }
     if (pv.deliveryRoute && Array.isArray(pv.deliveryRoute.points) && pv.deliveryRoute.points.length >= 2) {
-      drawPts(pv.deliveryRoute.points, '#a8652c', 2.0, [px(4), px(4)]);
+      drawPts(pv.deliveryRoute.points, (pv.kind === 'fishRiver' || pv.kind === 'activeFishRiver') ? '#4e889d' : '#a8652c', 2.0, [px(4), px(4)]);
     }
-    if ((pv.kind === 'cutWood' || pv.kind === 'activeCutWood') && pv.spot) {
-      ctx2.strokeStyle = pv.kind === 'cutWood' && pv.opt && !pv.opt.ok ? '#8a7d6a' : '#4a7a3e';
+    if ((pv.kind === 'cutWood' || pv.kind === 'activeCutWood' || pv.kind === 'fishRiver' || pv.kind === 'activeFishRiver' || pv.kind === 'helpBuild' || pv.kind === 'mystery') && pv.spot) {
+      ctx2.strokeStyle = (pv.opt && pv.opt.ok === false) ? '#8a7d6a'
+        : (pv.kind === 'fishRiver' || pv.kind === 'activeFishRiver') ? '#327d96'
+        : (pv.kind === 'helpBuild' || pv.kind === 'mystery') ? '#b67c22'
+        : '#4a7a3e';
       ctx2.lineWidth = px(1.8);
       ctx2.beginPath();
       ctx2.arc(pv.spot.x, pv.spot.y, px(6.5), 0, Math.PI * 2);
@@ -45136,7 +45888,8 @@ const DAY_SCENE = (() => {
 
   function positionInspectPop() {
     const pop = $('dayScenePop');
-    if (!pop || pop.hidden || (st.inspectId == null && !st.forestPick)) return;
+    if (!pop || pop.hidden || (st.inspectId == null && !st.forestPick && !st.fishPick && !st.sitePick && !st.mysteryPick)) return;
+    if (typeof hideHoverTip3D === 'function') hideHoverTip3D();
     if (window.innerWidth <= 760) {
       pop.style.left = '';
       pop.style.top = '';
@@ -45146,6 +45899,14 @@ const DAY_SCENE = (() => {
     if (st.forestPick) {
       const opt = queryWoodOption(st.forestPick.x, st.forestPick.y);
       p = (opt && opt.spot) || st.forestPick;
+    } else if (st.fishPick) {
+      p = st.fishPick;
+    } else if (st.sitePick) {
+      const g = S._g && S._g.get(st.sitePick.gid);
+      p = g && g.site ? { x: g.site.x, y: g.site.y } : null;
+    } else if (st.mysteryPick && typeof SIM.findNear === 'function') {
+      const mx = SIM.findNear(S, 999).find(z => z.key === st.mysteryPick);
+      p = mx ? { x: mx.x, y: mx.y } : null;
     } else {
       p = personPos(st.inspectId);
     }
@@ -45194,10 +45955,33 @@ const DAY_SCENE = (() => {
     </svg>`;
   }
 
+  function fishIconSvg() {
+    return `<svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+      <path d="M5 24c4-3 8-3 12 0s8 3 14 0" fill="none" stroke="#3b8ba6" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M9 17c4-6 12-6 18 0-6 6-14 6-18 0Z" fill="#4f97b0" stroke="#28586b" stroke-width="1.4"/>
+      <polygon points="26,17 32,12 31,22" fill="#3b8ba6"/>
+      <circle cx="14" cy="16" r="1.4" fill="#fbf5e6"/>
+    </svg>`;
+  }
+
+  function siteIconSvg() {
+    return `<svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+      <path d="M7 27h22M10 27V16l8-7 8 7v11" fill="none" stroke="#8a5a22" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M10 21h16M13 15l10 10" stroke="#b67c22" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function mysteryIconSvg() {
+    return `<svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+      <circle cx="18" cy="18" r="13" fill="rgba(162,120,48,.16)" stroke="#9a6a22" stroke-width="1.8" stroke-dasharray="3 2"/>
+      <text x="18" y="24" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="18" fill="#6e4710">?</text>
+    </svg>`;
+  }
+
   function updateInspectPop(force) {
     const pop = $('dayScenePop');
     if (!pop) return;
-    if (!mapActionsActive() || (st.inspectId == null && !st.forestPick)) {
+    if (!mapActionsActive() || (st.inspectId == null && !st.forestPick && !st.fishPick && !st.sitePick && !st.mysteryPick)) {
       if (!pop.hidden) pop.hidden = true;
       st.lastPopKey = '';
       return;
@@ -45205,6 +45989,175 @@ const DAY_SCENE = (() => {
 
     const nowMin = workQueryMinute();
     const contract = hasContract();
+
+    // Branch F: Л7а clicked river fishing spot -> offer "Рыбачить здесь"
+    if (st.fishPick) {
+      const liveSp = (typeof SIM.riverFishingView === 'function' ? (SIM.riverFishingView(S) || []).find(x => x.id === st.fishPick.id) : null) || st.fishPick;
+      const opt = contract ? queryFishOption(liveSp.id, nowMin) : null;
+      const tm = activeTiming();
+      const sameActive = !!(tm && tm.kind === 'fishRiver' && tm.ord?.spot === liveSp.id);
+      const key = [
+        'fish', liveSp.id, S.tick, Math.floor(nowMin / 2), st.busy, st.feedback, sameActive ? 'same' : '',
+        opt ? `${opt.ok}:${opt.why || ''}:${opt.arrive}:${opt.until}:${opt.back}:${opt.minutes}:${opt.craft ? 1 : 0}` : 'noopt'
+      ].join('|');
+      if (!force && key === st.lastPopKey && !pop.hidden) { positionInspectPop(); return; }
+      st.lastPopKey = key;
+
+      const title = (typeof RIVER_SPOT_CAP !== 'undefined' && RIVER_SPOT_CAP[liveSp.kind]) || liveSp.label || 'Рыбное место';
+      const rich = typeof riverSpotRichnessWord === 'function' ? riverSpotRichnessWord(liveSp) : 'рыбное место у реки';
+      let actHtml = '';
+      if (opt && opt.ok) {
+        const walkMin = Number.isFinite(opt.arrive) ? Math.max(0, Math.round(opt.arrive - nowMin)) : null;
+        const sched = [
+          walkMin != null && walkMin > 0 ? `Путь ~${fmtDur(walkMin)} (у воды в ${fmtMin(opt.arrive)})` : (Number.isFinite(opt.arrive) ? `У воды в ${fmtMin(opt.arrive)}` : ''),
+          Number.isFinite(opt.until) ? `ловля до ${fmtMin(opt.until)}` : '',
+          Number.isFinite(opt.back) ? `дома к ${fmtMin(opt.back)}` : ''
+        ].filter(Boolean).join(' · ');
+        const craftLine = opt.craft
+          ? `<p class="dsp-cost"><b>Снасть:</b> сперва зайдёте за деревом и сладите удочку (30 мин, 0,2 дерева).</p>`
+          : '';
+        const catchLine = Number.isFinite(opt.minutes) && opt.minutes > 0
+          ? `<p class="dsp-cost is-gain"><b>Ловля:</b> ${fmtDur(opt.minutes)} у берега — свежая рыба пойдёт в общий запас деревни.</p>`
+          : '';
+        actHtml = `
+          <button type="button" class="dsp-btn primary" data-ds-fish-spot="${liveSp.id}" ${st.busy ? 'disabled' : ''}>
+            <b>Рыбачить здесь</b>
+            <small>${esc(sched || 'Сходить на реку с удочкой')}</small>
+          </button>
+          ${craftLine}
+          ${catchLine}`;
+      } else {
+        const why = (opt && opt.why) || 'Сейчас здесь рыбачить нельзя.';
+        actHtml = `
+          <button type="button" class="dsp-btn locked" disabled>
+            <b>Рыбачить здесь</b>
+            <small>${esc(why)}</small>
+          </button>`;
+      }
+      const fb = st.feedback && (performance.now() - st.feedbackAt < 5000) ? `<div class="dsp-fb">${esc(st.feedback)}</div>` : '';
+      pop.innerHTML = `
+        <div class="dsp-head">
+          <div class="dsp-port is-fish">${fishIconSvg()}</div>
+          <div class="dsp-meta">
+            <strong>${esc(title)}</strong>
+            <span>${esc(sameActive ? 'Идёте сюда на рыбалку' : capFirst(rich))}</span>
+          </div>
+          <button type="button" class="dsp-x" data-ds-close aria-label="Закрыть">×</button>
+        </div>
+        <div class="dsp-body">${actHtml}${fb}</div>
+        <div class="dsp-foot"><span class="dsp-hint">Осмотр не двигает героя · пауза сохранится</span></div>`;
+      pop.hidden = false;
+      positionInspectPop();
+      return;
+    }
+
+    // Branch S: С1.1 clicked active construction site -> offer "Подсобить на стройке"
+    if (st.sitePick) {
+      const g = S._g && S._g.get(st.sitePick.gid);
+      const site = g && g.site && g.site.id === st.sitePick.siteId ? g.site : null;
+      if (!site) { st.sitePick = null; pop.hidden = true; st.lastPopKey = ''; return; }
+      const { builder, opt } = findSiteBuilder(g, nowMin);
+      const pct = Math.min(100, Math.round(100 * (site.prog || 0) / Math.max(1, site.need || 1)));
+      const word = typeof thingWord === 'function' ? thingWord(site.hk || site.kind) : site.kind;
+      const key = [
+        'site', g.id, site.id, pct, builder?.id ?? '', S.tick, Math.floor(nowMin / 2), st.busy, st.feedback,
+        opt ? `${opt.ok}:${opt.why || ''}:${opt.arrive}:${opt.until}:${opt.lost}` : 'noopt'
+      ].join('|');
+      if (!force && key === st.lastPopKey && !pop.hidden) { positionInspectPop(); return; }
+      st.lastPopKey = key;
+
+      let actHtml = '';
+      if (builder && opt && opt.ok) {
+        const sched = [
+          Number.isFinite(opt.arrive) ? `Придёте в ${fmtMin(opt.arrive)}` : '',
+          Number.isFinite(opt.minutes) ? `помощь ${fmtDur(opt.minutes)}` : '',
+          Number.isFinite(opt.back) ? `обратно к ${fmtMin(opt.back)}` : ''
+        ].filter(Boolean).join(' · ');
+        const costLine = Number.isFinite(opt.lost) && opt.lost > 0
+          ? `<p class="dsp-cost"><b>Цена времени:</b> со своего дела снимется ~${fmtDur(opt.lost)}. ${esc(builder.name)} запомнит помощь и может ответить трудом.</p>`
+          : '';
+        actHtml = `
+          <button type="button" class="dsp-btn primary" data-ds-act="helpBuild" data-ds-who="${builder.id}" data-ds-site="${esc(site.id)}" data-ds-day="${S.tick}" ${st.busy ? 'disabled' : ''}>
+            <b>Подсобить ${esc(builder.name)} на стройке</b>
+            <small>${esc(sched)}</small>
+          </button>
+          ${costLine}`;
+      } else {
+        const why = (opt && opt.why) || (!builder ? 'Сейчас на стройке никого нет — можно подсобить, когда выйдет строитель.' : 'Сейчас помочь на этой стройке нельзя.');
+        actHtml = `
+          <button type="button" class="dsp-btn locked" disabled>
+            <b>Подсобить на стройке</b>
+            <small>${esc(why)}</small>
+          </button>`;
+      }
+      const fb = st.feedback && (performance.now() - st.feedbackAt < 5000) ? `<div class="dsp-fb">${esc(st.feedback)}</div>` : '';
+      pop.innerHTML = `
+        <div class="dsp-head">
+          <div class="dsp-port is-site">${siteIconSvg()}</div>
+          <div class="dsp-meta">
+            <strong>Строят ${esc(word)}</strong>
+            <span>«${esc(g.name)}» · готово ${pct} из 100${builder ? ` · ${esc(builder.name)}` : ''}</span>
+          </div>
+          <button type="button" class="dsp-x" data-ds-close aria-label="Закрыть">×</button>
+        </div>
+        <div class="dsp-body">
+          <div class="dsp-prog"><i style="width:${pct}%"></i></div>
+          ${actHtml}
+          ${fb}
+        </div>
+        <div class="dsp-foot">
+          ${builder ? `<button type="button" class="dsp-link" data-ds-card="${builder.id}">Карточка ${esc(builder.name)}</button>` : '<span class="dsp-hint">Стройка видна на карте по ходу работ</span>'}
+        </div>`;
+      pop.hidden = false;
+      positionInspectPop();
+      return;
+    }
+
+    // Branch M: КМ11.3 clicked unexplored mystery marker on 3D map
+    if (st.mysteryPick && typeof SIM.findNear === 'function') {
+      const mx = SIM.findNear(S, 999).find(z => z.key === st.mysteryPick);
+      const V = typeof SIM.findView === 'function' ? SIM.findView(S, 0) : null;
+      if (!mx) { st.mysteryPick = null; pop.hidden = true; st.lastPopKey = ''; return; }
+      const key = ['mys', mx.key, mx.can ? 1 : 0, mx.km, V?.away || '', S.tick].join('|');
+      if (!force && key === st.lastPopKey && !pop.hidden) { positionInspectPop(); return; }
+      st.lastPopKey = key;
+
+      const kmStr = `${String(mx.km).replace('.', ',')} км ${mx.dir || ''}`.trim();
+      const desc = mx.heard
+        ? `Вы слышали о «${mx.heard}», но своими глазами здесь не бывали.`
+        : mx.ruin
+          ? 'Говорят, прежде здесь стояло селище. Что уцелело — узнаешь, только придя.'
+          : 'Неведомое место в округе. Что здесь — узнаешь, только придя.';
+      let actHtml = '';
+      if (V && V.away) {
+        actHtml = `<button type="button" class="dsp-btn locked" disabled><b>Сходить посмотреть</b><small>Вы сами ${esc(V.away)} — сходить можно по возвращении</small></button>`;
+      } else if (mx.can) {
+        actHtml = `
+          <button type="button" class="dsp-btn primary" data-hero-look="${Math.round(mx.x)},${Math.round(mx.y)}" data-ds-close-after>
+            <b>Сходить посмотреть</b>
+            <small>День пути туда и обратно (${esc(kmStr)}) · вернётесь усталым</small>
+          </button>`;
+      } else {
+        actHtml = `<button type="button" class="dsp-btn locked" disabled><b>Сходить посмотреть</b><small>За один день туда и обратно не обернуться (${esc(kmStr)})</small></button>`;
+      }
+      pop.innerHTML = `
+        <div class="dsp-head">
+          <div class="dsp-port is-mystery">${mysteryIconSvg()}</div>
+          <div class="dsp-meta">
+            <strong>Место, где вы не бывали</strong>
+            <span>${esc(kmStr)} от деревни</span>
+          </div>
+          <button type="button" class="dsp-x" data-ds-close aria-label="Закрыть">×</button>
+        </div>
+        <div class="dsp-body">
+          <p class="dsp-cost">${esc(desc)}</p>
+          ${actHtml}
+        </div>
+        <div class="dsp-foot"><span class="dsp-hint">Тайна откроется, когда побываете здесь</span></div>`;
+      pop.hidden = false;
+      positionInspectPop();
+      return;
+    }
 
     // Branch A: clicked trees / forest spot -> offer "Рубить здесь"
     if (st.forestPick) {
@@ -45665,14 +46618,15 @@ const DAY_SCENE = (() => {
       hadCutWood: st.dayBase.hadCutWood,
       worked: S.hero.fieldHelp?.day === fromDay ? S.hero.fieldHelp.minutes : 0,
       woodWork: S.hero.woodWork?.day === fromDay ? { ...S.hero.woodWork } : null,
+      fishWork: S.hero.fishWork?.day === fromDay ? { ...S.hero.fishWork } : null,
+      buildHelp: S.hero.fieldHelp?.day === fromDay && S.hero.fieldHelp.building ? { ...S.hero.fieldHelp } : null,
       hb
     };
     playing = false;
     clockCredit = 0;
     S.minute = 8 * 60; // clean morning 08:00
     if (typeof syncPlay === 'function') syncPlay();
-    st.inspectId = null;
-    st.forestPick = null;
+    clearMapPicks();
     updateInspectPop(true);
     updateLead(true);
     updateSummary();
@@ -45785,6 +46739,16 @@ const DAY_SCENE = (() => {
             <label>Общее поле</label>
             <strong>${fmtNum(sm.fieldBefore, 2)} → ${fmtNum(sm.fieldAfter, 2)}</strong>
             <small>+${fmtNum(dField, 2)} из ${sm.fieldNeed} · ${esc(fieldNote)}</small>
+          </div>` : ''}
+          ${sm.fishWork ? `<div class="dss-stat">
+            <label>Речная рыбалка</label>
+            <strong>+${fmtNum(sm.fishWork.catch || 0, 2)} мер</strong>
+            <small>${fmtDur(sm.fishWork.minutes)} у реки · свежая рыба в общем запасе</small>
+          </div>` : ''}
+          ${sm.buildHelp ? `<div class="dss-stat">
+            <label>Помощь на стройке</label>
+            <strong>${esc(capFirst(sm.buildHelp.building?.label || 'стройка'))}</strong>
+            <small>${fmtDur(sm.buildHelp.minutes)} работы · вклад +${fmtNum(sm.buildHelp.effort || 0, 2)}</small>
           </div>` : ''}
         </div>
         <div class="dss-quote${quotePlain ? ' is-plain' : ''}">
@@ -45938,18 +46902,58 @@ const DAY_SCENE = (() => {
     if (!mapActionsActive()) return false;
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x >= 1000 || y < 0 || y >= 1000) return false;
     if (!hitTree && !isForestWorldPoint(x, y)) {
-      if (st.forestPick) {
-        st.forestPick = null;
+      if (st.forestPick || st.fishPick || st.sitePick || st.mysteryPick) {
+        clearMapPicks();
         updateInspectPop(true);
         updateLead(true);
         updateDayBar(true);
       }
       return false;
     }
-    st.inspectId = null;
+    clearMapPicks();
     st.hoverId = null;
     st.forestEverPicked = true;
     st.forestPick = { x, y };
+    updateInspectPop(true);
+    updateLead(true);
+    updateDayBar(true);
+    return true;
+  }
+
+  // Л7а: Click on a river fishing spot (dock, ripples, or .l3fish plaque) to preview & order fishRiver
+  function onRiverSpotClick(spot) {
+    if (!mapActionsActive() || !spot) return false;
+    clearMapPicks();
+    st.hoverId = null;
+    st.fishPick = { id: spot.id, x: spot.x, y: spot.y, kind: spot.kind, label: spot.label };
+    updateInspectPop(true);
+    updateLead(true);
+    updateDayBar(true);
+    return true;
+  }
+
+  // С1.1: Direct click on an active non-field construction site in hero's village to preview & order helpBuild
+  function onSiteClickAt(x, y) {
+    if (!mapActionsActive() || !S || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+    const h = heroA();
+    const g = h && h.group != null && S._g && S._g.get(h.group);
+    if (!g || !g.site || g.site.kind === 'field' || g.site.kind === 'clear') return false;
+    if (Math.hypot(g.site.x - x, g.site.y - y) > 13.5) return false;
+    clearMapPicks();
+    st.hoverId = null;
+    st.sitePick = { gid: g.id, siteId: g.site.id };
+    updateInspectPop(true);
+    updateLead(true);
+    updateDayBar(true);
+    return true;
+  }
+
+  // КМ11.3: Click on an unexplored mystery "?" badge in 3D to preview expedition route & "Сходить посмотреть"
+  function onMysteryClick(key) {
+    if (!mapActionsActive() || !key) return false;
+    clearMapPicks();
+    st.hoverId = null;
+    st.mysteryPick = key;
     updateInspectPop(true);
     updateLead(true);
     updateDayBar(true);
@@ -46199,6 +47203,18 @@ const DAY_SCENE = (() => {
         if (Number.isFinite(wx) && Number.isFinite(wy)) issueWoodOrder(wx, wy);
         return;
       }
+      const fishBtn = ev.target.closest && ev.target.closest('[data-ds-fish-spot]');
+      if (fishBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const sid = +fishBtn.dataset.dsFishSpot;
+        if (Number.isFinite(sid)) issueFishOrder(sid);
+        return;
+      }
+      const closeAfter = ev.target.closest && ev.target.closest('[data-ds-close-after]');
+      if (closeAfter) {
+        setTimeout(() => { clearMapPicks(); updateInspectPop(true); updateLead(true); updateDayBar(true); }, 60);
+      }
       const actBtn = ev.target.closest && ev.target.closest('[data-ds-act]');
       if (actBtn) {
         ev.preventDefault();
@@ -46211,8 +47227,7 @@ const DAY_SCENE = (() => {
       }
       const closeBtn = ev.target.closest && ev.target.closest('[data-ds-close]');
       if (closeBtn) {
-        st.inspectId = null;
-        st.forestPick = null;
+        clearMapPicks();
         updateInspectPop(true);
         updateLead(true);
         updateDayBar(true);
@@ -46242,10 +47257,9 @@ const DAY_SCENE = (() => {
         return;
       }
       // Close trail pop when clicking empty UI outside pop/pin
-      if ((st.inspectId != null || st.forestPick != null) && !ev.target.closest?.('#dayScenePop') && !ev.target.closest?.('[data-ds-pin]')) {
+      if ((st.inspectId != null || st.forestPick != null || st.fishPick != null || st.sitePick != null || st.mysteryPick != null) && !ev.target.closest?.('#dayScenePop') && !ev.target.closest?.('[data-ds-pin]')) {
         if (ev.target.closest?.('#campHud') || ev.target.closest?.('.drawer')) {
-          st.inspectId = null;
-          st.forestPick = null;
+          clearMapPicks();
           updateInspectPop(true);
           updateLead(true);
           updateDayBar(true);
@@ -46311,6 +47325,9 @@ const DAY_SCENE = (() => {
     onLeave,
     onPersonClick,
     onForestClick,
+    onRiverSpotClick,
+    onSiteClickAt,
+    onMysteryClick,
     onForecast,
     onDayChanged,
     heroActivityLabel,
@@ -46318,14 +47335,19 @@ const DAY_SCENE = (() => {
     openRohaScene,
     issueOrder,
     issueWoodOrder,
+    issueFishOrder,
     advanceToNextMorning,
-    inspect: id => { st.forestPick = null; st.inspectId = id; scanCandidates(true); updateInspectPop(true); updateLead(true); updateDayBar(true); },
+    inspect: id => { clearMapPicks(); st.inspectId = id; scanCandidates(true); updateInspectPop(true); updateLead(true); updateDayBar(true); },
     pickForest: (x, y) => onForestClick(x, y, true),
+    pickRiverSpot: sp => onRiverSpotClick(sp),
     state: () => ({
       pace: st.pace,
       skipUntil: st.skipUntil,
       inspectId: st.inspectId,
       forestPick: st.forestPick,
+      fishPick: st.fishPick,
+      sitePick: st.sitePick,
+      mysteryPick: st.mysteryPick,
       hoverId: st.hoverId,
       hoverBack: st.hoverBack,
       hasContract: hasContract(),
@@ -46816,7 +47838,12 @@ cv.addEventListener('pointerup', e => {
   }
   // Живой мир: a person speaks, any building, field, place or village opens its card
   if (typeof clickWorld === 'function' && clickWorld(x, y, 10 / view.z, best)) return;
-  if (!best && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onForestClick && DAY_SCENE.onForestClick(x, y, false)) return;
+  if (!best && typeof DAY_SCENE !== 'undefined') {
+    if (DAY_SCENE.onSiteClickAt && DAY_SCENE.onSiteClickAt(x, y)) return;
+    const rSpot = typeof pickRiverSpotAt === 'function' ? pickRiverSpotAt(S, x, y, 22) : null;
+    if (rSpot && DAY_SCENE.onRiverSpotClick && DAY_SCENE.onRiverSpotClick(rSpot)) return;
+    if (DAY_SCENE.onForestClick && DAY_SCENE.onForestClick(x, y, false)) return;
+  }
   if (!best && typeof handle2DWayClick === 'function' && handle2DWayClick(x, y, e.clientX, e.clientY)) return;
   if (typeof hideWayTip === 'function') hideWayTip(true);
   if (effectiveMode === 'centuries') return;
