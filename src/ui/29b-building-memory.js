@@ -13,7 +13,17 @@ function buildingLineIds3D(W0) {
   return set;
 }
 
-function buildingOwnerTag3D(W0, b) {
+function heroOwnBuildingWord3D(word) {
+  const w = String(word || 'постройка');
+  if (w === 'углежоги') return `Ваши ${w}`;
+  if (w === 'святилище' || w === 'кладбище' || w === 'место схода') return `Ваше ${w}`;
+  if (/(баня|землянка|изба|заимка|клеть|пивоварня|мастерская|пристань|лодка|печь|кузня|солеварня|мельница|дорога|ограда)$/i.test(w)) {
+    return `Ваша ${w}`;
+  }
+  return `Ваш ${w}`;
+}
+
+function buildingOwnerTag3D(W0, b, gid) {
   if (!W0 || !b || !W0.hero || W0.hero.dead) return null;
   const hId = W0.hero.id;
   const line = buildingLineIds3D(W0);
@@ -23,6 +33,10 @@ function buildingOwnerTag3D(W0, b) {
   if (b.owner?.type === 'family' && b.owner.id != null && line.has(b.owner.id)) return 'line';
   const F = W0.hero.fall;
   if (F && Array.isArray(F.builds) && F.builds.includes(b.id)) return 'hero';
+  if (gid != null && typeof SIM !== 'undefined' && typeof SIM.builtView === 'function') {
+    const bv = SIM.builtView(W0, gid, b.id);
+    if (bv && bv.mine) return 'hero';
+  }
   return null;
 }
 
@@ -239,12 +253,18 @@ function buildHoverTipHtml3D(W0, hit) {
     if (!g || !b) return '';
     const word = typeof thingWord === 'function' ? thingWord(b.kind) : b.kind;
     const capW = word ? word[0].toUpperCase() + word.slice(1) : 'Постройка';
-    const tag = campOn ? buildingOwnerTag3D(W0, b) : null;
+    const bv = campOn && typeof SIM !== 'undefined' && typeof SIM.builtView === 'function' ? SIM.builtView(W0, g.id, b.id) : null;
+    const tag = campOn ? buildingOwnerTag3D(W0, b, g.id) : null;
     const yrB = Math.floor((b.built || 0) / 360);
     const ageY = buildingAgeYears3D(W0, b.built);
     const who = personNameAndVerb3D(W0, b.approvedBy);
 
-    const title = tag === 'hero' ? `★ Ваш ${word}` : tag === 'line' ? `★ ${capW} рода` : `${capW} · «${g.name}»`;
+    const title = tag === 'hero'
+      ? `★ ${bv && bv.mine ? (bv.mine[0].toUpperCase() + bv.mine.slice(1)) : heroOwnBuildingWord3D(word)}`
+      : tag === 'line' ? `★ ${capW} рода` : `${capW} · «${g.name}»`;
+    if (bv && bv.mine && bv.line) {
+      return `<b>${esc(title)}</b><span>${esc(bv.line)}</span>`;
+    }
     const subParts = [];
     if (b.state === 'ruin') subParts.push('развалины');
     else if (b.state === 'burned') subParts.push('сгорела');
@@ -271,8 +291,9 @@ function buildHoverTipHtml3D(W0, hit) {
     const own = hh.owner != null ? personNameAndVerb3D(W0, hh.owner) : null;
     const gen = hh.gen && hh.gen > 1 ? `${hh.gen}-й дом на дворе` : '';
     const title = isHeroHouse ? '⌂ Ваш двор' : own ? `Двор ${own.name}` : `Изба · «${g.name}»`;
-    const sub = hh.ruined
-      ? (hh.rotted ? 'развалины старой избы' : 'погорелец')
+    const isRuined = !!(hh.ruined || hh.ruin || hh.rot);
+    const sub = isRuined
+      ? ((hh.rotted || hh.rot) ? 'развалины старой избы' : 'погорелец')
       : [`с ${yrB}-го года`, buildingAgeWords3D(ageY), gen].filter(Boolean).join(' · ');
     return `<b>${esc(title)}</b><span>${esc(sub)}</span>`;
   }
@@ -290,6 +311,13 @@ function buildHoverTipHtml3D(W0, hit) {
   if (hit.kind === 'place') {
     const p = (W0.places || []).find(x => x.id === hit.id);
     if (!p) return '';
+    // КМ11.3: respect fog-of-war until the hero visits the place
+    if (campOn && typeof SIM !== 'undefined' && typeof SIM.placeFound === 'function' && !SIM.placeFound(W0, p.id)) {
+      const near = typeof SIM.findNear === 'function' ? SIM.findNear(W0, 999).find(z => z.key === 'p' + p.id) : null;
+      const heard = near && near.heard ? `Слышали о «${near.heard}», но не бывали` : 'Что здесь — узнаешь, только придя';
+      const distTxt = near && near.km != null ? ` · ${String(near.km).replace('.', ',')} км ${near.dir}` : '';
+      return `<b>Место, где вы не бывали</b><span>${esc(heard + distTxt)}</span>`;
+    }
     const kindTxt = { ring: 'Каменный круг Прежних', mound: 'Курган Прежних', ford: 'Старый брод Прежних', spring: 'Запертый родник Прежних' }[p.old] || 'Памятное место';
     const extra = [];
     if (p.seal) {
@@ -363,12 +391,12 @@ function appendHeroLandmarkLabels3D(W0, w, h, placed3D, out, hit3D) {
     if (!g || g.dead || !g.home) continue;
     for (const b of g.builds || []) {
       if (!b || b.state === 'ruin' || b.state === 'burned') continue;
-      const tag = buildingOwnerTag3D(W0, b);
+      const tag = buildingOwnerTag3D(W0, b, g.id);
       if (!tag) continue;
       const word = typeof thingWord === 'function' ? thingWord(b.kind) : b.kind;
       const capW = word ? word[0].toUpperCase() + word.slice(1) : 'Постройка';
       const yrB = Math.floor((b.built || 0) / 360);
-      const label = tag === 'hero' ? `★ Ваш ${word} · г.${yrB}` : `★ ${capW} рода · г.${yrB}`;
+      const label = tag === 'hero' ? `★ ${heroOwnBuildingWord3D(word)} · г.${yrB}` : `★ ${capW} рода · г.${yrB}`;
       shown.push({ g, b, label, tag });
     }
   }

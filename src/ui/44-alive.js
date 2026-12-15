@@ -126,7 +126,7 @@ function buildCard(g, b) {
   const ageStr = typeof buildingAgeWords3D === 'function' ? buildingAgeWords3D(ageY) : `стоит с г.${yrB}`;
   const bits = [b.state === 'ruin' ? 'развалины' : b.state === 'burned' ? 'сгорел' : (b.wear || 0) > 0.75 ? `обветшал, просит починки · с г.${yrB}` : `с г.${yrB} (${ageStr})`];
   const approver = typeof personNameAndVerb3D === 'function' ? personNameAndVerb3D(S, b.approvedBy) : (b.approvedBy != null && S._a.get(b.approvedBy) ? { name: S._a.get(b.approvedBy).name, verb: 'велел' } : null);
-  const bTag = typeof heroOn === 'function' && heroOn() && typeof buildingOwnerTag3D === 'function' ? buildingOwnerTag3D(S, b) : null;
+  const bTag = typeof heroOn === 'function' && heroOn() && typeof buildingOwnerTag3D === 'function' ? buildingOwnerTag3D(S, b, g.id) : null;
   if (bTag === 'hero') bits.push('★ по вашему приказу');
   else if (bTag === 'line' && approver) bits.push(`★ ${approver.verb} ваш предок ${esc(approver.name)}`);
   else if (approver) bits.push(`ставить ${approver.verb} ${esc(approver.name)}`);

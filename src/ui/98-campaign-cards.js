@@ -573,7 +573,7 @@ const CAMP_CARDS = (() => {
       if (mineLine) bullets.push(mineLine.replace(/^<p class="([^"]*)">|<\/p>$/g, (m, c) => c ? `<span class="${c}">` : '</span>'));
       const bAgeY = typeof buildingAgeYears3D === 'function' ? buildingAgeYears3D(S, b.built) : Math.max(0, Math.floor((S.tick || 0) / 360) - yrB);
       const bAgeTxt = typeof buildingAgeWords3D === 'function' ? buildingAgeWords3D(bAgeY) : '';
-      const bTag = typeof buildingOwnerTag3D === 'function' ? buildingOwnerTag3D(S, b) : null;
+      const bTag = typeof buildingOwnerTag3D === 'function' ? buildingOwnerTag3D(S, b, g.id) : null;
       const appInfo = typeof personNameAndVerb3D === 'function' ? personNameAndVerb3D(S, b.approvedBy) : null;
       const appHtml = (!mineLine && bTag === 'hero')
         ? ' · <b>★ по вашему приказу</b>'
