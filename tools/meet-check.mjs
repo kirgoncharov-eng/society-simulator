@@ -5,7 +5,7 @@
 // — к соседу по деревне — просьба идёт как раньше (усталости нет);
 // — к живущему в другой деревне — сходить и устать: сил у героя меньше, чем без похода (просьба опекунства);
 // — просьба, отклонённая по своей причине (помогать можно только своим), не утомляет: никуда не ходили;
-// — карточка человека (meetView) говорит то же, что сделает рассвет; чтение карточки мир не меняет;
+// — карточка человека (visitView) говорит то же, что сделает рассвет; чтение карточки мир не меняет;
 // — serialize/restore даёт тот же мир; с --old мир без героя побайтно как в старой сборке.
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
@@ -39,17 +39,17 @@ for (let i = 0; i < ISL; i++) {
     if (away(a)) { M.step(S); continue; }
     // кто сегодня где: в отъезде, свой, в другой деревне
     const far = S.agents.filter(o => o !== a && o.age >= 16).sort((x, y) => x.id - y.id);
-    const pick = f => far.find(o => f(o) && M.meetView(S, o.id)) || null;
+    const pick = f => far.find(o => f(o) && M.visitView(S, o.id)) || null;
     const cases = [
       ['away', pick(o => away(o))],
       ['here', pick(o => !away(o) && o.group === a.group && o.age >= 18)],
-      ['walk', pick(o => !away(o) && o.group && o.group !== a.group && o.age >= 18 && M.meetView(S, o.id).ok)]
+      ['walk', pick(o => !away(o) && o.group && o.group !== a.group && o.age >= 18 && M.visitView(S, o.id).ok)]
     ];
     let did = false;
     for (const [k, o] of cases) {
       if (!o || done[k] >= 2 || did) continue;
-      const V = M.meetView(S, o.id), h0 = md5(M.serialize(S));
-      M.meetView(S, o.id); assert.equal(md5(M.serialize(S)), h0, 'чтение карточки не меняет мир');
+      const V = M.visitView(S, o.id), h0 = md5(M.serialize(S));
+      M.visitView(S, o.id); assert.equal(md5(M.serialize(S)), h0, 'чтение карточки не меняет мир');
       if (k === 'away') { assert.ok(!V.ok && V.away, `${seed}: карточка видит отъезд ${o.name}`); }
       if (k === 'here') { assert.ok(V.ok && V.here && !V.km, `${seed}: свой — дома, вечером`); }
       if (k === 'walk') { assert.ok(V.ok && !V.here && V.km > 0 && V.gname, `${seed}: чужой — N км пути`); }
@@ -79,7 +79,7 @@ for (let i = 0; i < ISL; i++) {
   }
   assert.ok(done.away && done.here && done.walk, `${seed}: все три случая встретились: ${JSON.stringify(done)}`);
   // герой сам в пути — на копии, только карточка
-  { const C = M.restore(M.serialize(S)), a = C._a.get(hid); if (a) { a.pilgrim = { t: C.tick }; const o = C.agents.find(x => x !== a && !away(x)); const V = M.meetView(C, o.id); assert.ok(V && !V.ok && V.self && /вы сами/.test(V.why), 'сам в пути — никого не навестить'); T.self++; } }
+  { const C = M.restore(M.serialize(S)), a = C._a.get(hid); if (a) { a.pilgrim = { t: C.tick }; const o = C.agents.find(x => x !== a && !away(x)); const V = M.visitView(C, o.id); assert.ok(V && !V.ok && V.self && /вы сами/.test(V.why), 'сам в пути — никого не навестить'); T.self++; } }
   // restore даёт тот же мир
   { const snap = M.serialize(S), A = M.restore(snap), B = M.restore(snap); for (let d = 0; d < 30; d++) { M.step(A); M.step(B); } assert.equal(md5(M.serialize(A)), md5(M.serialize(B)), 'restore'); }
 }

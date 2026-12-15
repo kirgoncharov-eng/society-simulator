@@ -45,25 +45,30 @@ function meetGate(S, kind, o) {
   if (!k || !H || H.dead) return null;
   const by = o.by != null ? o.by : o.from;
   if (by !== H.id || !S._a.has(o[k])) return null;
-  const a = S._a.get(by), m = meetOf(S, a, S._a.get(o[k])), St = S.stats.meet || (S.stats.meet = { here: 0, walk: 0, away: 0, self: 0, noway: 0 });
+  const a = S._a.get(by), t = S._a.get(o[k]), m = meetOf(S, a, t), St = S.stats.meet || (S.stats.meet = { here: 0, walk: 0, away: 0, self: 0, noway: 0 });
   if (!m.ok) { St[m.away ? 'away' : m.self ? 'self' : 'noway']++; return { ok: false, why: m.why, away: m.away || null }; }
-  if (m.here) { St.here++; return null; }
-  return { ok: true, walk: m.d, a };
+  if (m.here) St.here++;
+  return { ok: true, walk: m.here ? 0 : m.d, a, t };
 }
 // the dawn queue runs a hero command through here: no visit, no request; a walk that came to something tires
 // (a request refused for its own reason — not the right man, not the right time — is not a walk the hero made)
 function meetRun(S, kind, o) {
   const gate = meetGate(S, kind, o);
   if (gate && !gate.ok) return gate;
+  const past = gate && pastOf(S, gate.a, gate.t)[0]; // КМ11.2: he opens with what lies between you, before today's word
   const r = HERO_CMD[kind].run(S, o);
   if (gate && r.ok) {
-    S.stats.meet.walk++;
-    gate.a.energy = Math.max(0.05, gate.a.energy - MEET_TIRE * Math.min(1, gate.walk / 1000) - 0.02);
+    if (gate.walk) {
+      S.stats.meet.walk++;
+      gate.a.energy = Math.max(0.05, gate.a.energy - MEET_TIRE * Math.min(1, gate.walk / 1000) - 0.02);
+    }
+    if (past) { r.past = past.said; r.pastK = past.k; }
+    metRemember(S, kind, gate.a, gate.t, r);
   }
   return r;
 }
 // the person card: where to find him today
-function meetView(S, id) {
+function visitView(S, id) {
   const H = S.hero, a = H && !H.dead && S._a.get(H.id), o = S._a.get(id);
   if (!a || !o || a === o) return null;
   const m = meetOf(S, a, o), go = o.group && S._g.get(o.group);
