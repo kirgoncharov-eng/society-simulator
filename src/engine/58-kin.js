@@ -167,6 +167,7 @@ function heroInherit(S, H0, H) {
   for (const id in H0.ev) { const k = H0.ev[id]; if (k[1] === 'self' || k[1] === 'deal' || k[1] === 'told' || k[1] === 'kin') H.ev[id] = [S.tick, 'kin']; }
   H.mem = Object.assign({}, H0.mem || {});
   if (H0.found) { H.found = Object.assign({}, H0.found); H.finds = (H0.finds || []).slice(); } // КМ11.3: the family knows the places the father walked
+  if (H0.union) H.union = H0.union; // КМ12.1: the treaty is the village's, not the father's alone
   H.line = (H0.line || []).concat([{ id: H0.id, since: H0.since, dead: H0.dead || S.tick }]);
   if (H0.onWrong) H.onWrong = H0.onWrong;
   if (H0.decide) H.decide = 1;

@@ -115,7 +115,7 @@ function choiceTick() {
   yearTick();
   ffTick();
   sideAsksRender();
-  if (S && CHOICE.rivalT !== S.tick) { CHOICE.rivalT = S.tick; rivalTick(); if (typeof findTick === 'function') findTick(); }
+  if (S && CHOICE.rivalT !== S.tick) { CHOICE.rivalT = S.tick; rivalTick(); if (typeof findTick === 'function') findTick(); if (typeof unionTick === 'function') unionTick(); }
   const last = SIM.heroAsks(S).last;
   if (last && last.t !== CHOICE.saidT) { CHOICE.saidT = last.t; if (S.tick - last.t < 3) { GUIDE.toast = `${last.late ? 'Решилось само' : 'Решено'}: ${last.label}. ${last.txt || ''}`.trim(); GUIDE.toastAt = S.tick; heroGuideRender(true); } }
 }
