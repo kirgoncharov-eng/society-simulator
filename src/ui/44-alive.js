@@ -122,8 +122,14 @@ function voiceAt(people, title) {
 }
 function buildCard(g, b) {
   const word = thingWord(b.kind), yrB = yrOf(b.built);
-  const bits = [b.state === 'ruin' ? 'развалины' : b.state === 'burned' ? 'сгорел' : (b.wear || 0) > 0.75 ? 'обветшал, просит починки' : `стоит с г.${yrB}`];
-  if (b.approvedBy != null && S._a.get(b.approvedBy)) bits.push(`ставить велел ${esc(S._a.get(b.approvedBy).name)}`);
+  const ageY = typeof buildingAgeYears3D === 'function' ? buildingAgeYears3D(S, b.built) : Math.max(0, yrOf(S.tick) - yrB);
+  const ageStr = typeof buildingAgeWords3D === 'function' ? buildingAgeWords3D(ageY) : `стоит с г.${yrB}`;
+  const bits = [b.state === 'ruin' ? 'развалины' : b.state === 'burned' ? 'сгорел' : (b.wear || 0) > 0.75 ? `обветшал, просит починки · с г.${yrB}` : `с г.${yrB} (${ageStr})`];
+  const approver = typeof personNameAndVerb3D === 'function' ? personNameAndVerb3D(S, b.approvedBy) : (b.approvedBy != null && S._a.get(b.approvedBy) ? { name: S._a.get(b.approvedBy).name, verb: 'велел' } : null);
+  const bTag = typeof heroOn === 'function' && heroOn() && typeof buildingOwnerTag3D === 'function' ? buildingOwnerTag3D(S, b) : null;
+  if (bTag === 'hero') bits.push('★ по вашему приказу');
+  else if (bTag === 'line' && approver) bits.push(`★ ${approver.verb} ваш предок ${esc(approver.name)}`);
+  else if (approver) bits.push(`ставить ${approver.verb} ${esc(approver.name)}`);
   const own = b.owner?.type === 'family' && S._a.get(b.owner.id) ? `Хозяин: ${personBtn(b.owner.id)}.` : b.owner?.type === 'faith' ? 'Принадлежит вере деревни.' : 'Общее, всей деревни.';
   const lines = [];
   const cv0 = SIM.craftView ? SIM.craftView(S, g) : null, st = cv0 && cv0.stocks;
@@ -260,7 +266,21 @@ document.addEventListener('click', ev => {
 // the village plaques over the 3D map are rebuilt every frame: catch the press, not the click
 $('v3lab').addEventListener('pointerdown', ev => {
   const v = ev.target.closest && ev.target.closest('[data-vcard]');
-  if (!v) return;
-  ev.preventDefault(); ev.stopPropagation();
-  selectThing({ kind: 'village', gid: +v.dataset.vcard });
+  if (v) {
+    ev.preventDefault(); ev.stopPropagation();
+    selectThing({ kind: 'village', gid: +v.dataset.vcard });
+    return;
+  }
+  const bc = ev.target.closest && ev.target.closest('[data-bcard]');
+  if (bc) {
+    ev.preventDefault(); ev.stopPropagation();
+    const parts = bc.dataset.bcard.split(':');
+    selectThing({ kind: 'build', gid: +parts[0], bid: parts.slice(1).join(':') });
+    return;
+  }
+  const pl = ev.target.closest && ev.target.closest('[data-place]');
+  if (pl) {
+    ev.preventDefault(); ev.stopPropagation();
+    selectThing({ kind: 'place', id: +pl.dataset.place });
+  }
 });

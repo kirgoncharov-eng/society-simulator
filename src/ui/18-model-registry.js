@@ -720,7 +720,9 @@ function renderBuilding3D(kit, item, g, W0, opts = {}) {
   const rz = fit ? fit.y : item.y;
   const B = makeLocalBuilder3D(kit, rx, rz, ang, !!def.seatEach);
   const state = normalizeBuildState(item);
-  def.build3D(B, item, state, { g, W0, P: kit.pal(C.dark), fitScale: fit ? fit.scale : 1, ...opts });
+  const basePal = kit.pal(C.dark);
+  const agedPal = typeof agedBuildingPalette3D === 'function' ? agedBuildingPalette3D(kit, item, W0, basePal) : basePal;
+  def.build3D(B, item, state, { g, W0, P: agedPal, fitScale: fit ? fit.scale : 1, ...opts });
   return true;
 }
 

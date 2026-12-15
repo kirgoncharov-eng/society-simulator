@@ -550,7 +550,16 @@ const CAMP_CARDS = (() => {
       const bullets = [];
       const mineLine = typeof builtLineHtml === 'function' ? builtLineHtml(g.id, b.id) : ''; // КМ11.4: who it is to you
       if (mineLine) bullets.push(mineLine.replace(/^<p class="([^"]*)">|<\/p>$/g, (m, c) => c ? `<span class="${c}">` : '</span>'));
-      bullets.push(`<b>Построена:</b> г. ${yrB}${b.approvedBy != null && S._a.get(b.approvedBy) ? ` · велел ${personBtn(b.approvedBy)}` : ''}`);
+      const bAgeY = typeof buildingAgeYears3D === 'function' ? buildingAgeYears3D(S, b.built) : Math.max(0, Math.floor((S.tick || 0) / 360) - yrB);
+      const bAgeTxt = typeof buildingAgeWords3D === 'function' ? buildingAgeWords3D(bAgeY) : '';
+      const bTag = typeof buildingOwnerTag3D === 'function' ? buildingOwnerTag3D(S, b) : null;
+      const appInfo = typeof personNameAndVerb3D === 'function' ? personNameAndVerb3D(S, b.approvedBy) : null;
+      const appHtml = (!mineLine && bTag === 'hero')
+        ? ' · <b>★ по вашему приказу</b>'
+        : appInfo
+          ? ` · ${appInfo.verb} ${appInfo.alive ? personBtn(b.approvedBy) : esc(appInfo.name)}${bTag === 'line' ? ' (ваш род)' : ''}`
+          : '';
+      bullets.push(`<b>Построена:</b> г. ${yrB}${bAgeTxt ? ` (${esc(bAgeTxt)})` : ''}${appHtml}`);
       const ownTxt = b.owner?.type === 'family' && S._a.get(b.owner.id) ? `хозяин ${personBtn(b.owner.id)}` : b.owner?.type === 'faith' ? 'принадлежит вере деревни' : 'общее владение деревни';
       bullets.push(`<b>Права и доли:</b> ${ownTxt}`);
 
