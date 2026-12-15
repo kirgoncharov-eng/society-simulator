@@ -175,7 +175,7 @@ document.addEventListener('click', async ev => {
 function heroPowerHtml(a, g) {
   if (typeof SIM.heroPower !== 'function' || a.age < 18) return '';
   const P = SIM.heroPower(S);
-  if (!P || !P.L) return P && P.leader ? `<div class="rel hero-power"><b>Вы — глава «${esc(g.name)}»</b><p class="note">Держите людей: недовольные уходят или ищут нового вождя. Дружина и порядок берегут от переворота, а слишком большая доля в общем хлебе — копит обиду.</p>${heroRivalHtml(a)}${heroPromisesHtml(a)}</div>` : '';
+  if (!P || !P.L) return P && P.leader ? `<div class="rel hero-power"><b>Вы — глава «${esc(g.name)}»</b><p class="note">Держите людей: недовольные уходят или ищут нового вождя. Дружина и порядок берегут от переворота, а слишком большая доля в общем хлебе — копит обиду.</p>${heroFallHtml(a)}${heroRivalHtml(a)}${heroPromisesHtml(a)}</div>` : '';
   const needN = Math.floor(P.need * P.of) + 1, pct = Math.min(100, Math.round(100 * P.frac / Math.max(0.01, P.need)));
   const names = P.sup.slice(0, 6).map(id => personBtn(id)).join(', ');
   const acts = [
@@ -187,7 +187,26 @@ function heroPowerHtml(a, g) {
   return `<div class="rel hero-power"><b>Дорога к власти</b> <small class="note">во главе «${esc(g.name)}» — ${esc(P.Lname)}</small>
     <div class="hp-meter" title="Сколько людей встанут за вас против вождя"><i style="width:${pct}%"></i></div>
     <p class="note">За вас встанут ${P.n} из ${P.of}${names ? `: ${names}` : ''}. Чтобы взять власть, нужно ${needN}${P.rets ? ` — у вождя ${P.rets} в дружине, они за него` : ''}. Доверие растёт от пиров, от помощи в голод и честных рядов; падает от отказов и обид.</p>
-    <div class="fbtn">${acts}</div>${heroRivalHtml(a)}${heroGatheringHtml(a)}${heroPromisesHtml(a)}${heroFavorsHtml(a)}</div>`;
+    <div class="fbtn">${acts}</div>${heroFallHtml(a)}${heroRivalHtml(a)}${heroGatheringHtml(a)}${heroPromisesHtml(a)}${heroFavorsHtml(a)}</div>`;
+}
+// КМ10.5: after the fall — what the hero chose, who rules now, what came of his works and his share
+const FALL_OPT = { stay: 'вы остались при семье', friend: 'вы ушли к другу', lead: 'вы увели своих', back: 'вы готовите возвращение' };
+function heroFallHtml(a) {
+  const F = typeof SIM.heroFall === 'function' && SIM.heroFall(S);
+  if (!F) return '';
+  const yrs = Math.floor(F.t / 360), take = v => `${Math.round(v * 100)}%`;
+  const lines = [];
+  if (F.gone) lines.push(`«${F.gname}» больше нет.`);
+  else if (F.nowYou) lines.push(`Вы снова во главе «${F.gname}».`);
+  else if (F.now) lines.push(`В «${F.gname}» правит ${F.now}${F.now !== F.by ? ` (после ${F.by})` : ''}.`);
+  if (F.ng) lines.push(`Ваша деревня — «${F.ng}».`);
+  if (F.takeNow != null && !F.nowYou) lines.push(`Вы брали себе ${take(F.take)} общего урожая — ${F.now || 'новый глава'} берёт ${take(F.takeNow)}${F.takeNow > F.take + 0.03 ? ': людям стало тяжелее' : F.takeNow < F.take - 0.03 ? ': людям стало легче' : ''}.`);
+  if (F.loyal != null) lines.push(F.loyal ? `Верны вам ${F.loyal}: они помнят, кто правил до переворота.` : 'Верных вам в деревне не осталось.');
+  const works = F.yours.length ? `<b>Построено при вас</b><ul class="favor-list">${F.yours.map(b => `<li>${esc(b.word)}${b.year != null ? ` <small class="note">${b.year}-й год</small>` : ''} — ${esc(b.state)}</li>`).join('')}</ul>` : '';
+  const orders = F.orders.length ? `<b>Ваши распоряжения</b><ul class="favor-list">${F.orders.map(o => `<li>${esc(o.what)} — <i>${esc(o.word)}</i>${o.why ? `<span class="note"> — ${esc(o.why)}</span>` : ''}</li>`).join('')}</ul>` : '';
+  const since = F.since.length ? `<p class="note">При новом главе построено: ${esc(F.since.join(', '))}.</p>` : (F.gone || F.nowYou ? '' : '<p class="note">При новом главе ничего общего пока не построено.</p>');
+  return `<details class="hero-fall" open><summary>После власти <small class="note">${F.how === 'priest' ? 'низложены жрецом' : 'свергнуты'} в ${yrs}-м году${F.opt ? ` · ${FALL_OPT[F.opt]}` : ''}</small></summary>
+    <p class="note">${esc(lines.join(' '))}</p>${works}${orders}${since}</details>`;
 }
 // КМ10.4: the pretender as the world sees him — whose yards he goes round, what they resent, what may still be done
 const RIVAL_LVL = { far: 'пока далеко', near: 'близко', ready: 'людей хватает' };

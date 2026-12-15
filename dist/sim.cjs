@@ -9387,6 +9387,7 @@ function priestMonth(S, g, L) {
     setLeader(S, g, P); P.wasPriest = true; g.priestRule = true; g.legit = clamp(0.5 + 0.4 * (P.piety || 0.5), 0.3, 0.95);
     powerEvent(S, g, ev.id); bio(S, P, 'coup', `Низлагает вождя ${nameCase(L, 'accusative')} именем веры`, ev.id); bio(S, L, 'deposed', `Низложен${fem(L, '', 'а')} жрецом ${nameCase(P, 'instrumental')}`, ev.id);
     S.stats.priestTakes = (S.stats.priestTakes || 0) + 1;
+    askFall(S, L, g, P, 'priest', ev.id); // КМ10.5
   }
 }
 // a strict faith keeps its people; an unbeliever leaves more readily
@@ -12292,9 +12293,9 @@ function allyAssent(S, A, B) {
 //   time on every new question that cannot wait; since СХ.3 what has no hurry waits aside, or for the council — askSide).
 // - Answers go through the day-boundary queue (order «answer»): one seed with one record of intentions is one world.
 // - The world never breaks the hero's word or goes courting for him: those he does by his own orders.
-const ASK_DAYS = { court: 5, place: 6, hands: 5, boss: 6, season: 6, case: 5, war: 10, threat: 8, exile: 20, hered: 30, band: 20, wed: 12, retainer: 20, faith: 30, lodge: 20, pledge: 20, ryadIn: 15, feud: 20 };
+const ASK_DAYS = { court: 5, place: 6, hands: 5, boss: 6, season: 6, case: 5, war: 10, threat: 8, exile: 20, hered: 30, band: 20, wed: 12, retainer: 20, faith: 30, lodge: 20, pledge: 20, ryadIn: 15, feud: 20, fall: 30 };
 const ASK_COOL = 360 * 2;        // a refusal is not asked again of the same person for two years
-const ASK_OPT = ['yes', 'no', 'gift', 'wait', 'serve', 'roof', 'field', 'hunt', 'court', 'help', 'help2', 'learn', 'canvass', 'a', 'b', 'c', 'rule', 'build', 'build2', 'raid', 'peace', 'retinue', 'guard', 'trade', 'teach', 'elder']; // m82–m84: the season's work, its cases, the works of a role
+const ASK_OPT = ['yes', 'no', 'gift', 'wait', 'serve', 'roof', 'field', 'hunt', 'court', 'help', 'help2', 'learn', 'canvass', 'a', 'b', 'c', 'rule', 'build', 'build2', 'raid', 'peace', 'retinue', 'guard', 'trade', 'teach', 'elder', 'stay', 'friend', 'lead', 'back']; // КМ10.5: after the fall; m82–m84: the season's work, its cases, the works of a role
 
 const deciding = (S, a) => !!(a && S.hero && S.hero.decide && !S.hero.dead && S.hero.id === a.id);
 const heroDeciding = S => (S.hero && S.hero.decide && !S.hero.dead ? S._a.get(S.hero.id) || null : null);
@@ -12469,6 +12470,7 @@ function askResolve(S, a, x, opt, late) {
   if (x.k === 'hands') return handsResolve(S, a, x, opt, late, said); // КМ9.3
   if (x.k === 'boss') return bossResolve(S, a, x, opt, late, said);
   if (x.k === 'court') return courtResolve(S, a, x, opt, late, said); // КМ9.5
+  if (x.k === 'fall') return fallResolve(S, a, x, opt, said); // КМ10.5
   if (x.k === 'war' || x.k === 'threat' || x.k === 'exile' || x.k === 'hered' || x.k === 'band') { const r = roleResolve(S, a, x, opt, said); orderAsk(S, a, x, opt, r, late); return r; } // m84, КМ9.1
   if (x.k === 'wed') {
     const f = S._a.get(x.f), m = S._a.get(x.m);
@@ -13282,6 +13284,108 @@ function dealView(S, id) {
   const v = { ...d, fromName: a ? a.name : null, toName: g ? g.name : null, what: dealWhat(d), reasons: d.reasons || [] };
   if (d.partner) { const b = S._g.get(d.partner.group); v.partner = { ...d.partner, name: b ? b.name : null, what: partWhat(d.partner), reasons: d.partner.reasons || [] }; v.whatAll = dealWhatAll(S, d); }
   return v;
+}
+/* ---------- КМ10.5 После потери власти: что дальше и что новый глава сделал с вашим ---------- */
+// A chief the world deposes either stays or, when he is ambitious and has people, leads the loyal off to a new village
+// on a throw of the dice (coup, 61-monthly). The hero is not thrown for: the world asks him what next
+// (the «fall» question, stops time):
+// - stay with the family: the new chief stops seeing a threat in him, the road back is the gathering again;
+// - go to a friend: the family moves to a village where someone close lives, if it takes them (moveCmd's rules);
+// - lead his own people off: those still loyal to him found a new village with him, the old one is an enemy (as the
+//   world's deposed chief does);
+// - prepare a return: he stays, his loyal people keep faith, the new chief watches him; the road back is the gathering.
+// For three years after, the hero's card shows what came of his rule: his orders (what was built, what was left), the
+// share the new chief takes against his, who is still loyal. A world without a playing hero is unchanged: the only
+// change in the coup is that the dice are not thrown for a hero (tools/fall-check.mjs).
+const FALL_SHOW = 360 * 3, FALL_LEAD = 3;
+const FALL_RISE = new Set(['leader', 'found', 'coup', 'heir']);
+const FALL_STATE = { standing: 'стоит', worn: 'обветшал', ruin: 'в развалинах' };
+const buildWordOf = b => (BUILD_KINDS[b.kind] || {}).word || b.kind;
+
+// those of the village who trust the deposed more than the new chief
+function loyalOf(S, g, L, ch) {
+  return g.members.map(id => S._a.get(id)).filter(m => m && m !== L && m !== ch && !unfree(m) && (m.trust[L.id] || 0) > (m.trust[ch.id] || 0));
+}
+// the village of the one closest to the hero outside his own: a friend, a sworn brother, kin
+function friendVillage(S, a) {
+  const og = a.group && S._g.get(a.group);
+  let best = null, bv = 0.25;
+  for (const m of S.agents) {
+    if (m === a || m.age < 18 || !m.group || m.group === a.group) continue;
+    const g = S._g.get(m.group); if (!g || g.dead || !g.home) continue;
+    if (og && (S.hostility[key(og.id, g.id)] || 0) > 0.55) continue;
+    const v = (a.trust[m.id] || 0) + Math.max(0, bondW(a, m)) + (kin(a, m) ? 0.4 : 0);
+    if (v > bv) { bv = v; best = { m, g }; }
+  }
+  return best;
+}
+
+// the question after the fall (from the coup of 61-monthly and the priest's coup of 57-faith)
+function askFall(S, L, g, ch, how, ev) {
+  if (!deciding(S, L) || L.group !== g.id || !ch) return;
+  const H = S.hero, loyal = loyalOf(S, g, L, ch), fr = friendVillage(S, L);
+  // the village's common works raised while he ruled (from his rise, or from the start of this life)
+  const from = (L.bio || []).filter(b => FALL_RISE.has(b[1])).reduce((t, b) => Math.max(t, b[0]), H.since || 0);
+  H.fall = { g: g.id, gname: g.name, t: S.tick, from, by: ch.id, byName: ch.name, how, ev, take: g.take, orders: (H.orders || []).filter(O => O.g === g.id).map(O => O.n),
+    builds: g.builds.filter(b => b.built >= from && b.built <= S.tick && !(b.owner && b.owner.type === 'family')).map(b => b.id) };
+  const opts = [['stay', 'Остаться при семье', `Жить в «${g.name}» под рукой ${nameCase(ch, 'genitive')}. Обида утихнет; вернуть власть можно будет только новым сходом.`]];
+  if (fr) opts.push(['friend', `Уйти к ${nameCase(fr.m, 'dative')} в «${fr.g.name}»`, `${fr.m.name} — ${kin(L, fr.m) ? 'ваша родня' : bondW(L, fr.m) > 0 ? 'близкий вам человек' : 'вам верит'}. Семья переберётся, если в «${fr.g.name}» примут: хлеба хватит и нет вражды.`]);
+  if (loyal.length >= FALL_LEAD) opts.push(['lead', `Увести своих (${loyal.length})`, `Поставить свою деревню с теми, кто вам верен. «${g.name}» станет врагом.`]);
+  opts.push(['back', 'Готовить возвращение', `Остаться и собирать своих: ${loyal.length ? `${loyal.length} ${pl(loyal.length, 'верный', 'верных', 'верных')} будут ждать вашего слова` : 'верных пока нет'}, а ${ch.name} будет следить за вами.`]);
+  ask(S, 'fall', { g2: g.id, who: ch.id, g3: fr ? fr.g.id : null, ev, def: 'stay', title: `Вы больше не глава «${g.name}»: что дальше?`,
+    why: [how === 'priest' ? `жрец ${ch.name} низложил вас именем веры` : `${ch.name} ${fem(ch, 'поднял', 'подняла')} переворот`, loyal.length ? `верны вам ${loyal.length} из ${Math.max(1, g.members.length - 2)}` : 'верных вам в деревне не осталось', fr ? `в «${fr.g.name}» живёт ${fr.m.name}` : 'идти не к кому'],
+    opts });
+}
+function fallResolve(S, a, x, opt, said) {
+  const g = S._g.get(x.g2), ch = S._a.get(x.who), F = S.hero.fall;
+  if (F) F.opt = opt;
+  if (!g || g.dead) return said(`«${x.title}»: деревни уже нет`, false);
+  if (opt === 'friend') {
+    const dest = x.g3 != null && S._g.get(x.g3);
+    const r = dest ? moveCmd(S, { by: a.id, to: dest.id }) : { moved: false, why: 'идти не к кому' };
+    if (r.moved) return said(`ваша семья перебирается в «${dest.name}»`);
+    if (F) F.opt = 'stay';
+    return said(`«${dest ? dest.name : 'деревня'}» не принимает: ${r.why || 'отказ'}. Вы остаётесь при семье`, false);
+  }
+  if (opt === 'lead') {
+    const loyal = ch ? loyalOf(S, g, a, ch) : [];
+    if (loyal.length < FALL_LEAD || a.group !== g.id) { if (F) F.opt = 'stay'; return said('с вами уже некому идти: вы остаётесь при семье', false); }
+    const ng = createGroup(S, a, loyal, g.id);
+    S.hostility[key(g.id, ng.id)] = 0.9; S.stats.schisms++;
+    if (ch) { bump(ch, a, -0.3); bond(S, ch, a, 'enemy', `${fem(a, 'увёл', 'увела')} людей из «${g.name}»`, 0.6); }
+    const ev = log(S, 'schism', `${a.name} ${fem(a, 'уводит', 'уводит')} ${loyal.length} ${one(loyal.length) ? 'верного' : 'верных'} из «${g.name}» и основывает «${ng.name}»`, a.x, a.y, ng.hue, { sides: 1, who: [a.id, ...(ch ? [ch.id] : []), ...loyal.map(m => m.id)], gs: [g.id, ng.id], causes: x.ev ? [x.ev] : undefined,
+      why: sent([`${a.name} ${fem(a, 'потерял', 'потеряла')} власть в «${g.name}»`, `с ${fem(a, 'ним', 'ней')} уходят те, кто ${fem(a, 'ему', 'ей')} по-прежнему верит`]) });
+    if (!ng.powerEv) powerEvent(S, ng, ev.id);
+    memFounding(S, ng, a, ev, 'schism');
+    bio(S, a, 'found', `Уводит верных из «${g.name}» и основывает «${ng.name}»`, ev.id);
+    if (F) F.ng = ng.id;
+    return said(`вы уводите ${loyal.length} ${one(loyal.length) ? 'верного' : 'верных'} и ставите «${ng.name}»`);
+  }
+  if (opt === 'back') {
+    const loyal = ch ? loyalOf(S, g, a, ch) : [];
+    if (!goalOf(a, 'power')) goalOpen(S, a, 'power', `Хочет вернуть себе власть в «${g.name}»`, x.ev, { g: g.id, back: 1 });
+    for (const m of loyal) bump(m, a, 0.08);
+    if (ch) { bump(ch, a, -0.15); if (!bondOf(ch, a)) bond(S, ch, a, 'rival', 'готовит возвращение', 0.4); }
+    return said(`вы остаётесь и собираете своих${loyal.length ? `: ${loyal.length} ${pl(loyal.length, 'верный ждёт', 'верных ждут', 'верных ждут')} вашего слова` : ''}; ${ch ? `${ch.name} следит за вами` : ''}`);
+  }
+  // stay: the new chief stops seeing a threat; the road back is closed for now
+  if (ch) { bump(ch, a, 0.25); bump(a, ch, 0.1); }
+  const P = goalOf(a, 'power'); if (P) goalEnd(S, a, P, 'abandoned', `оставляет мысль вернуть власть в «${g.name}»`, null, true);
+  return said(`вы остаётесь в «${g.name}» при семье; ${ch ? `${ch.name} больше не видит в вас угрозы` : 'обида утихает'}`);
+}
+
+// what came of the hero's rule: shown for three years after the fall
+function heroFall(S) {
+  const a = heroDeciding(S), F = S.hero && S.hero.fall;
+  if (!a || !F || S.tick - F.t > FALL_SHOW) return null;
+  const g = S._g.get(F.g), L = g && !g.dead ? S._a.get(g.leader) : null, here = !!g && a.group === g.id;
+  const ords = (S.hero.orders || []).filter(O => F.orders.includes(O.n)).map(O => ({ what: O.what, st: O.st, word: ORD_ST[O.st], why: O.why, k: O.k }));
+  const loyal = here && L && L !== a ? loyalOf(S, g, a, L).length : null;
+  const gb = g && !g.dead ? g.builds : [], byId = new Map(gb.map(b => [b.id, b]));
+  const yours = (F.builds || []).map(id => { const b = byId.get(id); return b ? { word: buildWordOf(b), state: FALL_STATE[b.state] || b.state, year: Math.floor(b.built / 360) } : { word: id.split(':')[2] ? buildWordOf({ kind: id.split(':')[2] }) : 'постройка', state: 'разобрали' }; });
+  const since = gb.filter(b => b.built > F.t && !(b.owner && b.owner.type === 'family')).map(b => buildWordOf(b));
+  return { yours, since, from: F.from, t: F.t, how: F.how, gname: F.gname, gone: !g || g.dead, by: F.byName, opt: F.opt || null, here, now: L ? L.name : null, nowYou: L === a,
+    take: F.take, takeNow: g && !g.dead ? g.take : null, orders: ords, loyal, ng: F.ng != null && S._g.has(F.ng) ? S._g.get(F.ng).name : null };
 }
 /* ---------- КМ10.1 Заслужить делом: whose voice the hero could win, what each one needs, and the deed that wins it ---------- */
 // In a village, support comes from deeds, not speeches. People stand with the one who stood by them: who fed their
@@ -17648,7 +17752,12 @@ function seasonDay(S) {
   if (H.task && H.task.hid !== undefined && H.task.hid !== a.id) { H.task = null; } // a new hero (the heir) chooses afresh
   const g = a.group && S._g.get(a.group), k = seasonKey(S), T = H.task;
   if (H.logs && g && g.home && S.tick % 30 === 0 && hasOwnRoof(S, g, heroFamily(S, g, a)[1]) && !(T && T.k === 'roof')) H.logs = 0; // the timber went into his house
-  if (T && ((T.key !== k && !(T.favor && S.tick - T.t < FAVOR_DAYS)) || !g || !g.home || g.id !== (T.g ?? g.id))) seasonEnd(S, a, g, T); // КМ10.1: a promised work runs its days
+  // КМ10.5: a chief's work ends with the chief's place; after the fall the season's question comes at once
+  const fell = T && !askOpen(S, 'fall') && ((CHIEF_K.includes(T.k) && g && g.leader !== a.id) || (H.fall && S.tick - H.fall.t < 60 && g && T.g != null && g.id !== T.g));
+  if (T && ((T.key !== k && !(T.favor && S.tick - T.t < FAVOR_DAYS)) || !g || !g.home || g.id !== (T.g ?? g.id) || fell)) { // КМ10.1: a promised work runs its days
+    seasonEnd(S, a, g, T);
+    if (fell && g && g.home) { delete H.seasonAsked; if (g.leader !== a.id) H.habitWhy = 'вы больше не глава деревни'; }
+  }
   else if (T) { seasonWork(S, a, g, T); if (H.task === T) seasonCase(S, a, g, T); }
   if (g && g.home) promisesDay(S, a, g); // КМ10.3
   if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season')) { H.seasonAsked = k; if (!habitSeason(S, a, g)) askSeason(S, a, g); } // КМ8: a kept habit goes on without the question
@@ -19195,7 +19304,7 @@ function coup(S, g, L, ch, sup, cur, why) {
   for (const m of sup) { m.res *= 0.4; bump(m, ch, 0.2); }
   const loyal = cur.filter(m => m !== ch && (m.trust[L.id] || 0) > (m.trust[ch.id] || 0));
   for (const m of loyal) bump(m, ch, -0.2);
-  if (L.ambition > 0.55 && loyal.length >= 4 && rnd(S) < 0.6 * Math.min(1, 0.3 + fissionP(S, g))) {
+  if (!deciding(S, L) && L.ambition > 0.55 && loyal.length >= 4 && rnd(S) < 0.6 * Math.min(1, 0.3 + fissionP(S, g))) { // КМ10.5: the hero is asked instead
     const ng = createGroup(S, L, loyal, g.id);
     S.hostility[key(g.id, ng.id)] = 0.9;
     cev = log(S, 'coup', `Переворот в «${g.name}»: ${ch.name} свергает ${nameCase(L, 'accusative')}. Свергнутый уводит ${loyal.length} ${one(loyal.length) ? 'верного' : 'верных'} и основывает «${ng.name}»`, ch.x, ch.y, g.hue, { why, sides: 1, who: [ch.id, L.id, ...sup.map(m => m.id)], gs: [g.id, ng.id], causes: causes0.length ? causes0 : undefined });
@@ -19206,6 +19315,7 @@ function coup(S, g, L, ch, sup, cur, why) {
   mythRewrite(S, g, L, ch, id);
   refBond(S, L, ch, id); refLast(S, ch, 'coup', id); refLast(S, L, 'deposed', id); refLast(S, ch, 'leader', id);
   if (L.group === g.id) powerDeposed(S, L, g, id);
+  askFall(S, L, g, ch, 'coup', id); // КМ10.5
   for (const o of S.agents) if ((o.mother === L.id || o.father === L.id) && o.age >= 15) { refBond(S, o, ch, id); refLast(S, o, 'feud', id); if (o.feud && o.feud.L === ch.id && !o.feud.ev) o.feud.ev = cite(S, id); }
   for (const m of sup) refBond(S, L, m, id);
 }
@@ -19608,7 +19718,7 @@ function restore(str) {
   return S;
 }
 
-return { heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
