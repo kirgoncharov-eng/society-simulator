@@ -407,6 +407,7 @@ const CAMP_CARDS = (() => {
           <h4 class="ci-kicker">Что вам известно</h4>
           <ul class="ci-facts">${facts.map(f => `<li class="${f.cls || ''}"><span class="ci-fico">${f.icon}</span><span>${f.html}</span></li>`).join('')}</ul>
         </div>
+        ${typeof meetHtml === 'function' && a.id !== h.id ? meetHtml(a) : ''}
         ${acts.length ? `<div class="ci-sec"><h4 class="ci-kicker">Ваши дела с ${esc(nameInstr(a))}</h4><div class="ci-acts">${acts.join('')}</div></div>` : ''}
         <div class="ci-foot-acts">
           <button type="button" id="cfollow" aria-pressed="${follow}">${follow ? 'Не следить' : 'Следить'}</button>

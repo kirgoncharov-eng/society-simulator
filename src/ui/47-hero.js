@@ -489,14 +489,28 @@ function heroPersonActs(o) {
   const a = heroA();
   if (o.id === a.id) return '';
   if (HERO_UI.pick) return `<div class="fbtn"><button type="button" class="main" data-hero-with="${o.id}">${esc(RYAD_TITLE[HERO_UI.pick])} — с ${sexW(o, 'ним', 'ней')}</button></div>`;
-  if (o.group !== a.group) return '';
+  const where = meetHtml(o);
+  if (o.group !== a.group) return where;
   const g = S._g.get(a.group), acts = [];
   if (g && g.home) {
     if (g.fields.some(x => x.owner === o.id && !x.pledge && !x.share)) acts.push(`<button type="button" data-hero-deal="share:${o.id}">Взять поле исполу</button>`);
     if (o.house && !a.house) acts.push(`<button type="button" data-hero-deal="lodge:${o.id}">Проситься на постой</button>`);
     if (o.wealth > 10 && (a.house || g.fields.some(x => x.owner === a.id))) acts.push(`<button type="button" data-hero-deal="pledge:${o.id}">Взять зерна в заклад</button>`);
   }
-  return acts.length ? `<div class="fbtn hero-card-acts">${acts.join('')}</div>` : '';
+  return where + (acts.length ? `<div class="fbtn hero-card-acts">${acts.join('')}</div>` : '');
+}
+// КМ11.1: where to find a person today — a request is a visit
+function meetHtml(o) {
+  const M = typeof SIM.meetView === 'function' && SIM.meetView(S, o.id);
+  if (!M) return '';
+  const uc = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const t = M.self ? `${uc(M.why)}: навестить кого-то можно, когда вернётесь.`
+    : M.away ? `${o.name} нет дома: ${M.away}. Просить, свататься и рядиться — когда ${sexW(o, 'вернётся', 'вернётся')}.`
+    : !M.ok ? `${uc(M.why)}.`
+    : M.here && M.camp ? `${o.name} идёт с вами: поговорить можно у вечернего костра.`
+    : M.here ? `Днём ${({ hay: 'на сенокосе', craft: 'за ремеслом' })[o.job] || JOB[o.job] || 'за своими делами'}; застать можно вечером, дома.`
+    : `Живёт в «${M.gname}», ${String(M.km).replace('.', ',')} км пути: чтобы о чём-то просить, придётся сходить — устанете.`;
+  return `<p class="note hero-meet">${esc(t)}</p>`;
 }
 function heroPlaceActs(g, kind, extra) {
   if (!heroOn()) return '';
