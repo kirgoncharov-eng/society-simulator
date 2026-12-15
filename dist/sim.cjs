@@ -13604,7 +13604,7 @@ function findAt(S, a, x0, y0, x1 = x0, y1 = y0, how = 'day') {
     F[f.key] = S.tick; n++;
     const L = H.finds || (H.finds = []); L.push({ key: f.key, t: S.tick, how });
     if (L.length > FIND_KEEP) L.shift();
-    const St = S.stats.find || (S.stats.find = {}), k = findKind(f); St[k] = (St[k] || 0) + 1;
+    const St = H.findN || (H.findN = {}), k = findKind(f); St[k] = (St[k] || 0) + 1; // the hero's own count: a hero who only looks leaves the world as it was (know-check)
     if (f.p && f.p.ev) heroLearn(S, H, f.p.ev, S.tick, 'saw');
   }
   return n;
@@ -13677,7 +13677,7 @@ function lookCmd(S, o) {
   const before = new Set(Object.keys(H.found || {}));
   findAt(S, a, O.x, O.y, x, y, 'look');
   a.energy = Math.max(0.05, a.energy - MEET_TIRE * 2 * Math.min(1, d / 1000) - 0.02);
-  const St = S.stats.find || (S.stats.find = {}); St.look = (St.look || 0) + 1;
+  const St = H.findN || (H.findN = {}); St.look = (St.look || 0) + 1;
   const byKey = new Map(findables(S).map(f => [f.key, f])), got = Object.keys(H.found).filter(k => !before.has(k)).map(k => findText(S, byKey.get(k)).name);
   return { ok: true, found: got, km: Math.round(d * METRES_PER_UNIT / 100) / 10 };
 }
