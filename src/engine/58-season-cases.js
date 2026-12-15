@@ -26,6 +26,18 @@ function neighbourVillage(S, g, far) {
   for (const o of S.groups) if (o !== g && o.home && !o.dead) { const d = Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y); if (d < bd) { bd = d; best = o; } }
   return best;
 }
+// СХ.5: the nearest mature wood from the village's home — its own (what it may cut) or one neighbour's (owner)
+const WOOD_NEAR = 170; // as the bans count «wood within reach of the village» (57-woodland)
+function woodFrom(S, g, owner) {
+  let best = Infinity;
+  for (let c = 0; c < S.forest.length; c++) {
+    if (forestAvailable(S, c, false) <= 0.25 || S.occ[c]) continue;
+    if (owner ? !S.own || S.own[c] !== owner.id : !usable(S, c, g) || forestClosed(S, c, g)) continue;
+    const d = Math.hypot((c % N) * CS + 10 - g.home.x, Math.floor(c / N) * CS + 10 - g.home.y);
+    if (d < best) best = d;
+  }
+  return best;
+}
 const hostOf = (S, g, o) => S.hostility[key(g.id, o.id)] || 0;
 const hostAdd = (S, g, o, d) => { const k = key(g.id, o.id); S.hostility[k] = Math.max(0, (S.hostility[k] || 0) + d); };
 const energyWord = a => (a.energy > 0.8 ? 'вы полны сил' : a.energy > 0.55 ? 'силы есть' : a.energy > 0.35 ? 'вы устали' : 'вы еле держитесь на ногах');
@@ -61,9 +73,15 @@ const CASES = {
     bump(L, a, -0.15); return `вы не отдали брёвна старосте ${dat(L)}`;
   } },
   borderWood: { on: ['roof'], make(S, a, g, T) {
-    const o = neighbourVillage(S, g, 320); if (!o) return null;
+    // СХ.5: only when the map says so — no wood of its own near the village, and the neighbour's truly twice as close
+    const own = woodFrom(S, g, null); if (own < WOOD_NEAR) return null;
+    let o = null, theirs = Infinity;
+    for (const v of S.groups) if (v !== g && v.home && !v.dead && Math.hypot(v.home.x - g.home.x, v.home.y - g.home.y) < 320) {
+      const d = woodFrom(S, g, v); if (d < theirs) { theirs = d; o = v; }
+    }
+    if (!o || theirs * 2 > own) return null;
     return { g2: o.id, title: 'Ближний лес вырублен', def: 'b',
-      why: [`до леса «${o.name}» вдвое ближе`, `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
+      why: [own === Infinity ? 'своего зрелого леса в округе не осталось' : 'свой зрелый лес — далеко за деревней', `до леса «${o.name}» ${theirs * 3 <= own ? 'втрое' : 'вдвое'} ближе`, `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
       opts: [['a', `Рубить в лесу «${o.name}»`, 'Брёвен прибавится быстро. Поймают — будет ссора между деревнями.'],
         ['b', 'Ходить в дальний лес', 'Дольше и тяжелее, зато честно.']] };
   }, run(S, a, g, T, x, opt) {
