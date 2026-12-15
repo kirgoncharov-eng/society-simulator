@@ -39,18 +39,82 @@ function keepBox() {
 }
 function dayWord(n) { n = Math.max(1, Math.round(n)); return `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'день' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'дня' : 'дней'}`; }
 // Present the actual question before milestone/year cards and before another frame advances.
+// СХ.3: a question aside (x.side) does not stop time; the council of the season does — with the season's work, or alone
+// when its day has come and something waits for it
 function stopForChoice(id) {
-  const x = choiceWaiting().find(y => id == null ? !CHOICE.shown.has(y.id) : y.id === id);
-  if (!x) return false;
+  const w = choiceWaiting();
+  const x = w.find(y => !y.side && (id == null ? !CHOICE.shown.has(y.id) : y.id === id)); // aside: only «Подробнее» opens it
+  if (!x && !councilDue(w)) return false;
   focusEv = null;
-  choiceCard(x); ffTick(); heroGuideRender(true);
+  if (x && x.k !== 'season') choiceCard(x);
+  else councilCard(x || null);
+  ffTick(); heroGuideRender(true);
   return true;
 }
+/* ----- СХ.3 «Совет сезона» ----- */
+const sideAsks = (w = choiceWaiting()) => w.filter(x => x.side);
+function councilDue(w) { return sideAsks(w).some(x => x.council != null && x.council <= S.tick && x.council > (CHOICE.councilDone ?? -1)); }
+function sideOptsHtml(x) {
+  return x.opts.map(([k, label]) => `<button type="button" class="ca-opt${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">${esc(label)}</button>`).join('');
+}
+function sideRowHtml(x) {
+  const left = Math.max(1, Math.round(x.left));
+  return `<div class="ca-row" data-ask-row="${x.id}"><div class="ca-head"><b>${esc(x.title)}</b><span class="ca-left" title="Не решите — будет «${esc((x.opts.find(o => o[0] === x.def) || [])[1] || '')}»">${x.council != null && x.council > S.tick ? 'до совета' : `ещё ${esc(dayWord(left))}`}</span></div>
+    ${x.why && x.why[0] ? `<p class="ca-why">${esc(x.why[0])}</p>` : ''}
+    <div class="ca-opts">${sideOptsHtml(x)}<button type="button" class="ca-more" data-ask-open="${x.id}">Подробнее</button></div></div>`;
+}
+// the council: the season's work (if the season asks it) and everything that waits, on one screen; one stop
+function councilCard(x) {
+  CHOICE.councilDone = S.tick;
+  const rest = sideAsks();
+  if (x) choiceCard(x);
+  else {
+    playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
+    CHOICE.open = null;
+    const box = $('focus'); box.style.setProperty('--c', C.slate);
+    box.classList.remove('dock-side'); box.classList.add('cm-wide');
+    box.innerHTML = `<div class="cm-modal"><div class="cm-eyebrow">Совет сезона · ${esc(SIM.date(S.tick, S.climate))}</div>
+      <h3 class="cm-h3">Что ждёт вашего слова</h3>
+      <div class="cm-foot"><span>Не решите сейчас — останется сбоку до своего срока.</span></div></div>`;
+    box.hidden = false;
+  }
+  const box = $('focus'), modal = box.querySelector('.cm-modal') || box;
+  if (rest.length) {
+    const sec = document.createElement('div');
+    sec.className = 'cm-council';
+    sec.innerHTML = `<span class="cm-kicker">Ждут вашего слова · ${rest.length}</span>${rest.map(sideRowHtml).join('')}`;
+    const foot = modal.querySelector('.cm-foot');
+    modal.insertBefore(sec, foot || null);
+  }
+  const go = document.createElement('button');
+  go.type = 'button'; go.className = 'cm-btn-primary cm-council-go'; go.textContent = x ? 'Остальное — потом' : 'Жить дальше';
+  if (!x || rest.length) (modal.querySelector('.cm-foot') || modal).appendChild(go);
+  go.onclick = () => { box.hidden = true; box.classList.remove('cm-wide'); CHOICE.open = null; lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); };
+}
+// the questions aside: a list over the hero's card, answered without stopping time
+function sideAsksRender() {
+  let el = $('campAsks');
+  // while the council is on screen it already lists these asks: no second copy at the side
+  const inCouncil = !!document.querySelector('#focus .cm-council');
+  const show = heroOn() && !titleActiveNow() && !inCouncil, w =show ? sideAsks().filter(x => !CHOICE.sent.has(x.id)) : [];
+  const key = w.map(x => `${x.id}:${Math.round(x.left)}:${x.council != null && x.council > S.tick}`).join(',');
+  if (el && el.dataset.key === key) return;
+  if (!el) {
+    if (!w.length) return;
+    el = document.createElement('div'); el.id = 'campAsks'; el.className = 'camp-asks'; el.setAttribute('aria-label', 'Ждут вашего слова');
+    document.body.appendChild(el);
+  }
+  el.dataset.key = key;
+  el.hidden = !w.length;
+  el.innerHTML = w.length ? `<em>Ждут вашего слова · ${w.length}</em>${w.map(sideRowHtml).join('')}` : '';
+}
+const titleActiveNow = () => document.body.classList.contains('title-screen');
 function choiceTick() {
   if (!heroOn()) { yearTick(); return; }
   if ($('focus').hidden && !focusEv && stopForChoice()) return;
   yearTick();
   ffTick();
+  sideAsksRender();
   const last = SIM.heroAsks(S).last;
   if (last && last.t !== CHOICE.saidT) { CHOICE.saidT = last.t; if (S.tick - last.t < 3) { GUIDE.toast = `${last.late ? 'Решилось само' : 'Решено'}: ${last.label}. ${last.txt || ''}`.trim(); GUIDE.toastAt = S.tick; heroGuideRender(true); } }
 }
@@ -75,10 +139,14 @@ document.addEventListener('click', async ev => {
   const [id, opt] = t.dataset.askOpt.split(':'), x = choiceAsks().find(y => y.id === +id);
   if (!x || CHOICE.sent.has(x.id)) return;
   const label = (x.opts.find(o => o[0] === opt) || [])[1] || opt;
+  // СХ.3: an answer from the list aside does not touch the clock; an answer in the council keeps the council open
+  const aside = !!t.closest('#campAsks'), council = !aside && !!$('focus').querySelector('.cm-council');
   const kb = x.k === 'season' && $('askKeep'), keep = kb ? kb.checked : undefined;
   if (kb) CHOICE.keep = keep;
   CHOICE.sent.add(x.id); CHOICE.open = null;
-  for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
+  if (aside) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
+  else if (council && x.side) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
+  else for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
   const queued = await heroOrder('answer', keep === undefined ? { ask: x.id, opt } : { ask: x.id, opt, keep }, keep ? `${label} — и держаться этого` : label);
   if (!queued) {
     CHOICE.sent.delete(x.id);
@@ -87,6 +155,14 @@ document.addEventListener('click', async ev => {
     note.textContent = 'Ответ не записался. Попробуйте ещё раз.';
     $('focus').append(note);
     return;
+  }
+  if (aside) { sideAsksRender(); heroGuideRender(true); return; }
+  if (council) {
+    const row = $('focus').querySelector(`[data-ask-row="${x.id}"]`);
+    if (row) { row.classList.add('done'); row.querySelector('.ca-opts').innerHTML = `<span class="ca-said">✓ ${esc(label)}</span>`; }
+    const more = sideAsks().some(y => !CHOICE.sent.has(y.id));
+    if (x.side && more) return;
+    if (!x.side && more) { councilCard(null); return; }
   }
   $('focus').hidden = true;
   if (stopForChoice()) return;
