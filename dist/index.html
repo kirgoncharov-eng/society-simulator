@@ -1588,7 +1588,7 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
   box-shadow:0 10px 26px rgba(28,20,8,.24),inset 0 0 0 1.5px rgba(255,252,244,.72);font:13px/1.45 Inter,system-ui,sans-serif;
   animation:cnIn .45s ease-out}
 .camp-note[hidden]{display:none}
-body.clean-hud .camp-note,body.exp .camp-note,body.atl .camp-note{display:none}
+body.clean-hud .camp-note,body.exp .camp-note,body.atl .camp-note,body.talk .camp-note,body.camp-setup .camp-note{display:none}
 .camp-note em{display:block;font:600 10.5px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;font-style:normal;color:#9a6a22}
 .camp-note strong{display:block;margin:2px 0 4px;font:600 16px "Source Serif 4",Georgia,serif;color:#2a1d10}
 .camp-note p{margin:4px 0}
@@ -1622,26 +1622,45 @@ body.clean-hud .camp-note,body.exp .camp-note,body.atl .camp-note{display:none}
 .hero-rival.rival-ready > summary { color: #a23a22; }
 .rival-meter i { background: #a23a22; }
 .hero-rival-quiet { margin-top: 6px; }
-.camp-asks{position:fixed;left:16px;bottom:128px;z-index:29;width:min(380px,calc(100vw - 32px));max-height:46vh;overflow:auto;padding:10px 12px;border-radius:11px;
-  background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);border:1.5px solid rgba(154,114,54,.70);color:#2c241b;
-  box-shadow:0 10px 26px rgba(28,20,8,.22),inset 0 0 0 1.5px rgba(255,252,244,.72);font:13px/1.4 Inter,system-ui,sans-serif;animation:cnIn .45s ease-out}
+.camp-asks{position:fixed;left:16px;bottom:146px;z-index:29;width:min(392px,calc(100vw - 32px));max-height:42vh;overflow:auto;padding:10px 12px;border-radius:11px;
+  background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);border:1.5px solid rgba(154,114,54,.76);color:#2c241b;
+  box-shadow:0 10px 26px rgba(28,20,8,.24),inset 0 0 0 1.5px rgba(255,252,244,.75);font:13px/1.4 Inter,system-ui,sans-serif;animation:cnIn .45s ease-out}
 .camp-asks[hidden]{display:none}
-body.clean-hud .camp-asks,body.exp .camp-asks,body.atl .camp-asks,body.title-screen .camp-asks,body.full-ui .camp-asks{display:none}
-.camp-asks>em{display:block;margin-bottom:4px;font:600 10.5px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;font-style:normal;color:#9a6a22}
-.ca-row{padding:7px 0;border-top:1px solid rgba(154,114,54,.25)}
-.camp-asks .ca-row:first-of-type{border-top:0}
+body.clean-hud .camp-asks,body.exp .camp-asks,body.atl .camp-asks,body.title-screen .camp-asks,body.full-ui .camp-asks,body.talk .camp-asks,body.camp-setup .camp-asks{display:none}
+.camp-asks>em{display:block;margin-bottom:6px;font:700 10.5px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;font-style:normal;color:#9a6a22}
+.ca-row{padding:8px 0;border-top:1px solid rgba(154,114,54,.26)}
+.camp-asks .ca-row:first-of-type{border-top:0;padding-top:2px}
+.ca-letter-top{display:flex;gap:9px;align-items:flex-start}
+.ca-mini-port{
+  width:38px;height:38px;border-radius:9px;overflow:hidden;padding:0;flex-shrink:0;cursor:pointer;
+  border:1.5px solid rgba(154,114,54,.62);background:#ede1c4;
+}
+.ca-mini-port svg{display:block;width:100%;height:100%}
+.ca-mini-ico{
+  width:34px;height:34px;border-radius:9px;flex-shrink:0;display:grid;place-items:center;
+  background:rgba(182,131,50,.15);border:1px solid rgba(154,114,54,.4);color:#8a5b16;font-size:15px;
+}
+.ca-letter-meta{flex:1;min-width:0}
+.ca-who-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px;font-size:11.5px;color:#5e4c36}
 .ca-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.ca-head b{font:600 13.5px "Source Serif 4",Georgia,serif;color:#2a1d10}
-.ca-left{flex-shrink:0;font-size:11px;color:#8a6a3a;white-space:nowrap}
-.ca-why{margin:2px 0 0;font-size:12px;color:#5c4a33}
-.ca-opts{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
-.ca-opt,.ca-more{min-height:25px;padding:0 9px;border-radius:7px;border:1px solid rgba(154,114,54,.55);background:#fbf6ea;color:#2c2217;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
-.ca-opt:hover{background:#fffdf7;border-color:#966820}
+.ca-head b{font:600 13.5px/1.2 "Source Serif 4",Georgia,serif;color:#2a1d10}
+.ca-left{flex-shrink:0;font-size:10.5px;font-weight:600;color:#8a6a3a;white-space:nowrap;padding:1px 6px;border-radius:999px;background:rgba(154,114,54,.12)}
+.ca-why{margin:3px 0 0;font-size:12px;line-height:1.35;color:#5c4a33}
+.ca-opts{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;align-items:center}
+.ca-opt,.ca-more{
+  display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:2px 10px;border-radius:7px;
+  border:1px solid rgba(154,114,54,.55);background:#fbf6ea;color:#2c2217;
+  font:600 11.5px Inter,system-ui,sans-serif;cursor:pointer;
+}
+.ca-opt.is-main{background:linear-gradient(180deg,#f1d68f,#d8ab54);border-color:#8f621c;color:#241809}
+.ca-opt:hover{filter:brightness(1.03);border-color:#966820}
 .ca-opt.is-def{border-style:dashed}
-.ca-more{background:transparent;border-color:transparent;color:#7a5a2a;text-decoration:underline}
+.ca-chip{font-style:normal;font-size:10px;padding:0 5px;border-radius:999px;background:rgba(44,36,27,.10);color:inherit}
+.ca-more{background:transparent!important;border-color:transparent!important;color:#7a5a2a!important;text-decoration:underline;padding:2px 6px}
+.ca-more:hover,.ca-more:focus-visible{background:rgba(154,114,54,.12)!important;border-color:transparent!important;color:#4a2f0c!important}
 .ca-said{font-size:12px;color:#3f6a2a;font-weight:600}
-.ca-row.done{opacity:.75}
-.cm-council{margin:12px 0 4px;padding-top:8px;border-top:1px solid rgba(154,114,54,.35);max-height:38vh;overflow:auto}
+.ca-row.done{opacity:.72}
+.cm-council{margin:4px 0 2px;padding-top:4px;display:flex;flex-direction:column;gap:8px}
 .cm-council-go{margin-left:auto}
 @keyframes cnIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.camp-note{animation:none}}
@@ -1993,9 +2012,9 @@ body.camp-setup .focus.cm-wide .cm-modal{position:relative;display:flex;flex-dir
 
 /* Event & Cause Chain Strip (05-event-cause-map.jpg) */
 .cm-scene-wrap{position:relative;border-radius:8px;overflow:visible;margin-bottom:2px}
-.cm-scene-wrap svg{display:block;width:100%;height:auto;border-radius:8px;box-shadow:0 4px 12px rgba(34,24,10,.16)}
+.cm-scene-wrap svg{display:block;width:100%;height:132px;border-radius:8px;box-shadow:0 4px 12px rgba(34,24,10,.16)}
 .cm-wax-seal{
-  position:absolute;right:-10px;bottom:-14px;width:40px;height:40px;border-radius:50%;
+  position:absolute;right:10px;bottom:-14px;width:40px;height:40px;border-radius:50%;
   display:grid;place-items:center;font-size:16px;color:#f5d8b2;
   background:radial-gradient(circle at 35% 30%,#c24338,#86221b);
   border:2px solid #631611;box-shadow:0 4px 12px rgba(58,18,12,.40);pointer-events:none;
@@ -2096,6 +2115,169 @@ body.camp-setup .focus.cm-wide .cm-modal{position:relative;display:flex;flex-dir
   background:linear-gradient(180deg,#efd187,#d7aa52);border:1px solid #8f621c;color:#241809;
 }
 .cm-small-heirs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;width:100%}
+.cm-dyn-foot{display:flex;justify-content:center;padding-top:4px}
+
+/* И6: Botanical parchment corner filigree, speech tail, exchange panel, seasonal council, book spread & family tree */
+.cm-ornate{position:relative;padding:4px 2px 2px}
+.cm-crn{position:absolute;width:36px;height:36px;pointer-events:none;opacity:.82;z-index:0}
+.cm-crn svg{display:block;width:100%;height:100%}
+.cm-crn.tl{top:-10px;left:-10px}
+.cm-crn.tr{top:-10px;right:-10px;transform:scaleX(-1)}
+.cm-crn.bl{bottom:-8px;left:-10px;transform:scaleY(-1)}
+.cm-crn.br{bottom:-8px;right:-10px;transform:scale(-1,-1)}
+.cm-ornate>*:not(.cm-crn):not(.cm-x){position:relative;z-index:1}
+
+.cm-scene-compact svg{height:110px}
+.cm-other-meta{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:2px}
+.cm-peek-btn{
+  padding:1px 7px!important;min-height:20px!important;border-radius:999px!important;
+  border:1px solid rgba(154,114,54,.45)!important;background:rgba(255,250,238,.85)!important;
+  color:#6c4c1b!important;font:600 10.5px Inter,system-ui,sans-serif!important;cursor:pointer;
+}
+.cm-peek-btn:hover{border-color:#966820!important;background:#fffdf6!important}
+
+/* Speech bubble with pointer tail aimed at interlocutor (02-dialogue-mill.jpg) */
+.cm-speech.has-tail::before{
+  content:"";position:absolute;top:-8px;right:23%;width:14px;height:14px;
+  background:#fbf7eb;border-left:1px solid rgba(154,114,54,.44);border-top:1px solid rgba(154,114,54,.44);
+  transform:rotate(45deg);
+}
+.cm-wtag.tone-bad{background:rgba(182,66,54,.12);border-color:rgba(166,55,46,.34);color:#78241d}
+.cm-wtag.tone-warn{background:rgba(202,148,48,.16);border-color:rgba(166,118,32,.36);color:#654310}
+.cm-wtag.tone-good{background:rgba(78,136,84,.14);border-color:rgba(64,118,70,.36);color:#24512a}
+
+/* Structured «Вы отдаёте ⇄ Вы получаете» exchange box (02-dialogue-mill.jpg) */
+.cm-exch{display:flex;flex-direction:column;gap:6px}
+.cm-exch-grid{
+  display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;
+  padding:9px 14px;border-radius:9px;
+  background:linear-gradient(180deg,rgba(255,251,240,.85),rgba(241,230,204,.7));
+  border:1px solid rgba(154,114,54,.44);
+}
+.cm-exch-col em{
+  display:block;font-style:normal;font:700 11px/1.2 Inter,system-ui,sans-serif;
+  text-transform:uppercase;letter-spacing:.06em;color:#7a5a2a;margin-bottom:3px;
+}
+.cm-exch-col ul{margin:0;padding-left:15px;font:500 12px/1.38 Inter,system-ui,sans-serif;color:#2c2217}
+.cm-exch-arr{font:700 20px/1 Inter,system-ui,sans-serif;color:#9a7030}
+
+/* Illustrated Seasonal Council Scroll (СХ.3 + И6) */
+.cm-hero-strip{
+  display:flex;align-items:center;gap:11px;padding:8px 12px;border-radius:10px;
+  background:linear-gradient(180deg,rgba(235,204,132,.18),rgba(235,204,132,.07));
+  border:1.2px solid rgba(182,131,50,.55);
+}
+.cm-hs-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.cm-hs-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.cm-hs-top b{font:700 16px/1.15 "Source Serif 4",Georgia,serif;color:#241a10}
+.cm-hs-top span{font-size:11.5px;color:#6a5a46}
+.cm-hs-res{font:600 12px/1.3 Inter,system-ui,sans-serif;color:#4a371f}
+.cm-hs-stand .hero-stand{margin:2px 0 0;font-size:11px;color:#6d5a42}
+
+.cm-pet-list{display:flex;flex-direction:column;gap:8px}
+.cm-pet-card{
+  padding:10px 12px!important;border-radius:10px;border:1.2px solid rgba(154,114,54,.46)!important;
+  background:linear-gradient(180deg,#fdf9ef,#f3e8d0);
+  box-shadow:0 2px 8px rgba(34,24,10,.07);
+}
+.cm-pet-body{display:flex;gap:10px;align-items:flex-start}
+.cm-pet-port{
+  width:48px;height:48px;border-radius:10px;overflow:hidden;padding:0;flex-shrink:0;cursor:pointer;
+  border:1.5px solid rgba(154,114,54,.65);background:#ede1c4;
+}
+.cm-pet-port svg{display:block;width:100%;height:100%}
+.cm-pet-badge{
+  width:44px;height:44px;border-radius:10px;flex-shrink:0;display:grid;place-items:center;
+  background:rgba(182,131,50,.16);border:1px solid rgba(154,114,54,.44);color:#8a5b16;font-size:18px;
+}
+.cm-pet-info{flex:1;min-width:0}
+.cm-pet-who{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px}
+.cm-pet-name{
+  padding:0!important;min-height:0!important;border:0!important;background:transparent!important;
+  font:700 12.5px "Source Serif 4",Georgia,serif!important;color:#5a3b12!important;cursor:pointer;text-decoration:underline;text-underline-offset:2px;
+}
+.cm-pet-role{font-size:11px;color:#6d5a42}
+.cm-pet-quote{margin:4px 0 0;font:italic 500 12.5px/1.38 "Source Serif 4",Georgia,serif;color:#3b2d1c}
+.cm-pet-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+
+/* Event participant portrait chips (05-event-cause-map.jpg) */
+.cm-part-row{display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
+.cm-part-chip{
+  display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 5px;border-radius:999px;cursor:pointer;
+  background:#fbf6e8!important;border:1px solid rgba(154,114,54,.50)!important;color:#2c2217!important;
+  min-height:0;text-align:left;
+}
+.cm-part-chip:hover{border-color:#966820!important;background:#fffdf6!important}
+.cm-part-port{width:28px;height:28px;border-radius:50%;overflow:hidden;flex-shrink:0;border:1px solid rgba(154,114,54,.55)}
+.cm-part-port svg{display:block;width:100%;height:100%}
+.cm-part-chip b{display:block;font:600 12px/1.15 "Source Serif 4",Georgia,serif;color:#241a10}
+.cm-part-chip small{display:block;font:500 10px/1.1 Inter,system-ui,sans-serif;color:#6d5a42}
+
+/* Year Book Spread enhancements */
+.cm-yr-title{text-align:left!important;font-size:21px!important}
+.cm-yr-sub{font-size:12px;color:#6a5a46}
+.cm-yr-timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.cm-yr-timeline li{
+  display:flex;align-items:flex-start;gap:8px;padding:5px 9px;border-radius:7px;
+  background:rgba(255,250,238,.72);border:1px solid rgba(154,114,54,.24);font-size:12.5px;line-height:1.38;color:#2c241b;
+}
+.cm-yr-s{flex-shrink:0;width:18px;text-align:center;font-size:13px;line-height:1.25}
+.cm-vpulse{display:flex;flex-direction:column;gap:4px}
+.cm-vp-item{
+  display:flex;align-items:baseline;gap:7px;width:100%;text-align:left;padding:5px 9px;border-radius:7px;cursor:pointer;
+  background:rgba(154,114,54,.08)!important;border:1px solid rgba(154,114,54,.24)!important;color:#3d2f1d!important;
+  font:500 12px/1.35 Inter,system-ui,sans-serif;min-height:0;white-space:normal;
+}
+.cm-vp-item:hover{background:rgba(235,204,132,.22)!important;border-color:#966820!important}
+.cm-vp-item i{font-style:normal;flex-shrink:0}
+.cm-compass{
+  padding:8px 12px;border-radius:8px;text-align:center;font-size:12.5px;line-height:1.4;color:#3d2d18;
+  background:linear-gradient(180deg,rgba(235,204,132,.22),rgba(235,204,132,.10));
+  border:1px solid rgba(182,131,50,.46);
+}
+
+/* Interactive Parchment Family Tree («Древо рода», 98b-family-tree.js) */
+.ft-details{
+  width:100%;margin-top:8px;padding:7px 10px;border-radius:9px;
+  background:rgba(252,246,232,.78);border:1px solid rgba(154,114,54,.38);text-align:left;
+}
+.ft-details>summary{
+  cursor:pointer;font:700 12px/1.3 "Source Serif 4",Georgia,serif;color:#5a3b12;
+  letter-spacing:.03em;list-style:none;display:flex;align-items:center;justify-content:space-between;
+}
+.ft-details>summary::after{content:"▾";font-size:12px;color:#9a7030}
+.ft-details:not([open])>summary::after{content:"▸"}
+.ft-wrap{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 2px 4px}
+.ft-gen{display:flex;flex-direction:column;align-items:center;width:100%;gap:4px}
+.ft-gen-lbl{font:700 9.5px/1.2 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.09em;color:#8a6a3a}
+.ft-row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;width:100%}
+.ft-wrap.is-compact .ft-couple{flex-wrap:nowrap;gap:4px}
+.ft-wrap.is-compact .ft-couple .ft-node{flex:1;min-width:0;max-width:none;padding:4px 6px 4px 4px}
+.ft-wrap.is-compact .ft-couple .ft-port{width:28px;height:28px}
+.ft-stem{height:14px;display:flex;justify-content:center;align-items:stretch}
+.ft-stem span{width:1.5px;background:rgba(154,114,54,.55)}
+.ft-knot{font-size:15px;color:#b48234;padding:0 2px;user-select:none}
+.ft-node{
+  display:inline-flex;align-items:center;gap:7px;padding:4px 9px 4px 5px;border-radius:9px;
+  background:#fdf8ec!important;border:1.2px solid rgba(154,114,54,.48)!important;color:#2c2217!important;
+  text-align:left;min-height:0;max-width:190px;
+}
+button.ft-node{cursor:pointer;transition:transform .1s ease,border-color .12s ease}
+button.ft-node:hover{transform:translateY(-1px);border-color:#966820!important;background:#fffdf6!important}
+.ft-node.is-hero{border:1.8px solid #b68332!important;background:linear-gradient(180deg,#fff9e6,#f4e4bd)!important}
+.ft-node.is-dead{opacity:.78;border-style:dashed!important;background:#f2ead8!important}
+.ft-port{position:relative;width:32px;height:32px;border-radius:50%;overflow:visible;flex-shrink:0}
+.ft-port svg{display:block;width:100%;height:100%;border-radius:50%;border:1px solid rgba(154,114,54,.55)}
+.ft-you,.ft-rip{
+  position:absolute;bottom:-3px;right:-3px;padding:0 4px;border-radius:999px;font-style:normal;
+  font:700 8.5px/1.3 Inter,system-ui,sans-serif;background:#d39f42;color:#241809;border:1px solid #8a5b16;
+}
+.ft-rip{background:#7d6b56;color:#f7f0e2;border-color:#4e4031}
+.ft-meta{display:flex;flex-direction:column;min-width:0}
+.ft-role{font-style:normal;font:600 9.5px/1.1 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#8a6a3a}
+.ft-name{font:700 12.5px/1.15 "Source Serif 4",Georgia,serif;color:#241a10;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ft-sub{font:500 10.5px/1.2 Inter,system-ui,sans-serif;color:#6a5a46;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ft-empty,.ft-more{margin:4px 0 0;font-size:11.5px;color:#7a6345;font-style:italic;text-align:center}
 
 @media(max-width:900px){
   body.campaign:not(.full-ui) .focus,
@@ -2110,9 +2292,21 @@ body.camp-setup .focus.cm-wide .cm-modal{position:relative;display:flex;flex-dir
   .cm-stats-row{grid-template-columns:repeat(2,1fr)}
   .cm-chain{flex-direction:column}
   .cm-arr{transform:rotate(90deg)}
+  .cm-exch-grid{grid-template-columns:1fr;text-align:center;gap:6px}
+  .cm-exch-col ul{list-style:none;padding-left:0}
+  .cm-exch-arr{transform:rotate(90deg)}
+  .cm-crn{width:26px;height:26px}
+  .camp-asks{left:8px;right:8px;width:auto;bottom:206px;max-height:30vh}
 }
 
 /* ---------- С1.2: Сцена живого дня (тропа, цена пути, осмотр Миро, шкала дня) ---------- */
+.v3tip{position:absolute;transform:translate(-50%,-100%);pointer-events:none;z-index:34;max-width:300px;padding:6px 10px;border-radius:8px;border:1px solid rgba(154,114,54,.68);background:linear-gradient(180deg,rgba(252,246,232,.97),rgba(241,230,204,.96));box-shadow:0 6px 18px rgba(24,18,10,.34);color:#2c2216;font:500 11.5px/1.35 Inter,system-ui,sans-serif;display:flex;flex-direction:column;gap:2px}
+.v3tip[hidden]{display:none}
+.v3tip b{font-weight:700;color:#24190d}
+.v3tip span{color:#665035;font-size:11px}
+.l3bmem{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;padding:2px 8px;border-radius:999px;border:1px solid rgba(162,120,48,.75);background:linear-gradient(180deg,rgba(253,248,233,.94),rgba(242,230,198,.92));color:#3d2b12;font:600 10.5px/1.35 Inter,system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 8px rgba(24,18,10,.26)}
+.l3bmem.is-hero{border-color:#b07c22;background:linear-gradient(180deg,rgba(255,250,234,.97),rgba(246,232,191,.95));color:#2a1b08}
+.l3bmem:hover{transform:translate(-50%,-112%) scale(1.04);border-color:#8d5a14}
 .ds-pins{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:18}
 .ds-pins[hidden]{display:none}
 .ds-pin{
@@ -2151,6 +2345,18 @@ body.camp-setup .focus.cm-wide .cm-modal{position:relative;display:flex;flex-dir
 .ds-pin.is-need .ds-pin-badge{background:#a6372e;color:#fff7ea}
 .ds-pin.is-ally .ds-pin-badge{background:#c58d2e;color:#fff9ec}
 .ds-pin.is-waver .ds-pin-badge{background:rgba(154,114,54,.24);color:#5c4318}
+.ds-pin.is-villager.is-rival{border-color:#9e2a24;background:linear-gradient(180deg,rgba(254,238,234,.97),rgba(244,210,202,.96));box-shadow:0 4px 14px rgba(132,32,24,.28)}
+.ds-pin.is-rival .ds-pin-badge{background:#9e2a24;color:#fff7ee}
+.ds-pin.is-villager.is-away{border-style:dashed;border-color:#8b8170;opacity:.88}
+.ds-pin.is-away .ds-pin-badge{background:rgba(104,96,82,.22);color:#4f4638}
+.ca-pill.ca-rival{border-color:#9e2a24;background:linear-gradient(180deg,#fdf0ec,#f4d4cc);color:#6e1a15}
+.ca-pill.ca-rival .ca-ico{color:#9e2a24}
+.ca-pill.ca-fall{border-color:#9a7236;background:linear-gradient(180deg,#fbf4e2,#eedfba);color:#4d3614}
+.ci-wrap .hero-meet{margin:8px 0 6px;padding:7px 10px;border-radius:8px;background:rgba(154,114,54,.1);border:1px solid rgba(154,114,54,.24);color:#4b3922;font-size:12px;line-height:1.4}
+.ci-wrap .hero-past{margin:6px 0 8px;padding:7px 10px;border-radius:8px;background:rgba(255,250,238,.72);border:1px solid rgba(154,114,54,.28);font-size:12px}
+.ci-wrap .hero-past summary{cursor:pointer;font-weight:700;color:#4a3518;list-style:none}
+.ci-wrap .hero-past-said{margin:5px 0 6px;font-style:italic;color:#2c2216}
+.ci-wrap .hero-past ul{margin:0;padding-left:16px;display:flex;flex-direction:column;gap:3px;color:#544028}
 .ds-pin b{font-weight:700}
 .ds-pin span{font:500 11px/1 Inter,system-ui,sans-serif;color:#6d573d;padding-left:5px;border-left:1px solid rgba(122,94,54,.28)}
 .ds-wood-tag{
@@ -2833,7 +3039,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Удел']; // СХ.5: «Удел» вместо чужого этому миру «Синдиката»
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm94', date: '2026-12-15', note: 'Героя можно отправить на рыбалку в выбранное место на реке' };
+const MODEL = { v: 'm95', date: '2026-12-15', note: 'Герой может помочь соседу на стройке и вернуться к своему делу' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -11376,12 +11582,23 @@ function dayWorkCandidate(S, o) {
     if (warning) return noDayWork(warning);
     return { ok: true, draft: { day: S.tick, by: a.id, orders: [{ kind: 'cutWood', cell, minute: o.minute }] } };
   }
+  if (o.kind === 'helpBuild') {
+    if (orders.length) return noDayWork('У вас уже есть приказ на этот день.');
+    const g = S._g.get(a.group), site = g?.site;
+    if (!site || site.kind === 'field' || site.kind === 'clear')
+      return noDayWork('Сейчас в деревне нет подходящей стройки.');
+    if (!Number.isSafeInteger(o.who) || o.site == null || o.site !== site.id)
+      return noDayWork('Выберите соседа на действующей стройке.');
+    return { ok: true, draft: { day: S.tick, by: a.id,
+      orders: [{ kind: 'helpBuild', who: o.who, site: o.site, minute: o.minute }] } };
+  }
   if (o.kind === 'fishRiver') {
     if (orders.length) return noDayWork('У вас уже есть приказ на этот день.');
     if (!Number.isSafeInteger(o.spot) || !S.riverFish?.some(p => p.id === o.spot))
       return noDayWork('Выберите рыбное место на реке.');
     return { ok: true, draft: { day: S.tick, by: a.id, orders: [{ kind: 'fishRiver', spot: o.spot, minute: o.minute }] } };
   }
+  if (orders[0]?.kind === 'helpBuild') return noDayWork('На сегодня вы уже договорились помочь на стройке.');
   if (orders[0]?.kind === 'fishRiver') return noDayWork('На сегодня вы уже выбрали место для рыбалки.');
   if (orders[0]?.kind === 'cutWood') return noDayWork('На сегодня вы уже выбрали лес для рубки.');
   if (a.htask !== 'roof') return noDayWork('Сначала выберите рубку на свою избу.');
@@ -11405,6 +11622,8 @@ function previewDayWork(S, o) {
     return { result: noDayWork('Сегодня с этой лесосеки не получится доставить дерево.') };
   if (o.kind === 'fishRiver' && result.ok && result.catch === undefined)
     return { result: noDayWork('Сегодня не получится вернуться с рыбалки.') };
+  if (o.kind === 'helpBuild' && result.ok && !result.effort)
+    return { result: noDayWork('К вашему приходу стройка уже закончится или встанет.') };
   return { draft: proposed.draft, result };
 }
 
@@ -11504,6 +11723,83 @@ function births(S) {
     const tx = sx === 'f' ? 'Рождается дочь' : 'Рождается сын'; bio(S, a, 'child', tx); if (h) bio(S, h, 'child', tx);
   }
   queue.length = pending;
+}
+/* С1.1: a neighbour's real building shift can take a hand from the hero. */
+const BUILD_HELP_JOBS = new Set(['farm', 'wood', 'gather', 'home', 'stone', 'hay', 'craft', 'herd']);
+const BUILD_HELP_MIN = 30;
+
+function mapBuildHelpPlan(S, plans, draft) {
+  const { who, minute: start, site: siteId } = draft.orders[0];
+  const a = heroDeciding(S), p = plans.get(draft.by);
+  const g = a && S._g.get(a.group), site = g?.site;
+  const no = why => ({ result: noDayWork(why) });
+  if (a?.id !== draft.by || !g?.home || !p || !BUILD_HELP_JOBS.has(a.job) || p.kind !== a.job ||
+      p.blocked || a.haul || a._travel || unfree(a) || a.energy < 0.35)
+    return no('Сейчас вы заняты или слишком устали, чтобы помочь на стройке.');
+  if (!site || site.id !== siteId || site.kind === 'field' || site.kind === 'clear')
+    return no('Этой стройки уже нет.');
+  if (site.forH != null && site.forH === heroFamily(S, g, a)[0])
+    return no('Это стройка вашего двора.');
+  if (!buildAllowed(S, g, site, constructionSeason(S, g)))
+    return no('Сегодня стройка стоит.');
+  if (siteMaterial(site)) return no('Стройка ждёт припасов. Пока рабочие носят их со склада.');
+  const shiftEnd = p.leave ?? p.finish, shift = shiftEnd - p.arrive;
+  if (start < p.arrive || start >= shiftEnd)
+    return no('Сходить на стройку можно в рабочее время.');
+
+  const neighbour = S._agentsById[who], other = plans.get(who);
+  if (!neighbour || neighbour === a || neighbour.group !== g.id || unfree(neighbour) ||
+      other?.kind !== 'build' || other.blocked || !nearSite(other.destination, siteTarget(g, neighbour)))
+    return no('Сейчас этого соседа на стройке нет.');
+
+  const visits = new Map([[a.id, { ...p }], [who, { ...other }]]);
+  dayLife(S, visits);
+  if (visits.get(a.id).visits?.some(v => v.go < start && start < v.end))
+    return no('Закончите то, чем сейчас заняты, прежде чем идти на стройку.');
+
+  const from = p.route ? p.destination : p.origin;
+  const loaded = a.load > 0 || (a.job === 'wood' && start > p.arrive);
+  const walk = dayWorkLeg(S, a, from, other.destination, start, loaded);
+  const place = walk?.route.points.at(-1);
+  const back = place && dayWorkLeg(S, a, place, from, 0, loaded);
+  if (!back || !nearSite(place, siteTarget(g, neighbour)))
+    return no('До стройки нет сухого пути туда и обратно.');
+  const arrive = walk.arrive, backMinutes = back.arrive;
+  if (arrive < other.arrive) return no('Сосед ещё не дошёл до стройки.');
+  let until = Math.min(arrive + FIELD_HELP_MINUTES, other.leave ?? other.finish, shiftEnd - backMinutes);
+  for (const segment of other.workSegments || []) {
+    if (segment.end > arrive) until = Math.min(until, segment.start);
+  }
+  for (const visit of visits.get(who).visits || []) {
+    if (visit.end > arrive) until = Math.min(until, visit.go);
+  }
+  const minutes = until - arrive;
+  if (minutes < BUILD_HELP_MIN) return no('Сегодня уже не хватит времени вместе поработать и вернуться.');
+  back.start = until;
+  back.arrive += until;
+  back.end = back.arrive;
+  const lost = back.end - start;
+  const building = { id: site.id, kind: site.kind, x: place.x, y: place.y,
+    label: BUILD_KINDS[site.hk || site.kind]?.word || 'деревенская стройка' };
+  const segments = [walk, { start: arrive, end: until, place, kind: 'build' }, back];
+  p.workSegments = segments;
+  return { a, g, site, who, helpMinutes: minutes, fieldPlace: place, buildHelp: building,
+    woodFraction: 1 - lost / shift, fieldFraction: minutes / shift,
+    result: { ok: true, building, arrive, until, back: back.end, lost, minutes, segments } };
+}
+
+function workBuildingHelp(S, g, a, work, effort, season) {
+  const { site } = work;
+  const neighbour = S._agentsById[work.who];
+  if (work.a !== a || work.g !== g || site !== g.site || effort <= 0 || siteMaterial(site) ||
+      !neighbour || neighbour.group !== g.id || neighbour.job !== 'build') return false;
+  const before = site.clearing?.work ?? 0, progress = site.prog;
+  if (!workSite(S, g, { ...a, ...work.fieldPlace }, effort * (site.bossF || 1), season)) return false;
+  const added = before - (site.clearing?.work ?? 0) + Math.min(site.need, site.prog) - progress;
+  if (!(added > 0)) return false;
+  work.result.effort = added;
+  S.hero.fieldHelp = { day: S.tick - 1, who: work.who, minutes: work.helpMinutes, effort: added, building: work.buildHelp };
+  return true;
 }
 /* Л7а: the hero can spend part of a working day at a real fishing spot. */
 const MAP_FISH_MIN = 30;
@@ -17401,7 +17697,7 @@ function helpTake(S, a, m, g, fh) {
   if (fh.minutes < HELP_MIN)
     return { take: false, thanks: true, why: `помощь была недолгой: ${m.name} ${fem(m, 'благодарит', 'благодарит')}, но ничего не ${fem(m, 'должен', 'должна')}` };
   const site = g.site, hands = g.members.reduce((n, id) => { const o = S._a.get(id); return n + (o && o.job === 'build' && o !== a ? 1 : 0); }, 0);
-  const work = site && site.kind === 'field' ? 'готовит общее поле' : 'ведёт общую стройку';
+  const work = fh.building ? 'работает на стройке' : site && site.kind === 'field' ? 'готовит общее поле' : 'ведёт общую стройку';
   return { take: true, why: hands <= 1 ? `${m.name} ${fem(m, 'один', 'одна')} ${work}, лишние руки ${fem(m, 'ему', 'ей')} кстати` : `на общем деле мало рук, ${m.name} рад${fem(m, '', 'а')} помощи` };
 }
 
@@ -17421,7 +17717,11 @@ function helpTaken(S, H, fh) {
   B.why = r.why; B.until = S.tick + HELP_WAIT;
   const said = r.take ? `${m.name} ${fem(m, 'принимает', 'принимает')} помощь ${nameCase(a, 'genitive')} и ${fem(m, 'обещает', 'обещает')} ответить тем же`
     : `${m.name} не ${fem(m, 'считает', 'считает')} себя ${fem(m, 'обязанным', 'обязанной')} ${nameCase(a, 'dative')}`;
-  B.ev = note(S, 'arc', said, m.x, m.y, g.hue, { who: [a.id, m.id], gs: [g.id], why: sent([`${a.name} ${fem(a, 'работал', 'работала')} с ${nameCase(m, 'instrumental')} ${hbWord(hbMin(fh.minutes))}`, r.why]) }).id;
+  B.ev = note(S, 'arc', said, fh.building?.x ?? m.x, fh.building?.y ?? m.y, g.hue, {
+    who: [a.id, m.id], gs: [g.id],
+    why: sent([`${a.name} ${fem(a, 'работал', 'работала')} с ${nameCase(m, 'instrumental')} ${hbWord(hbMin(fh.minutes))}`,
+      fh.building && `стройка — ${fh.building.label}`, r.why].filter(Boolean))
+  }).id;
   if (r.thanks) { bump(m, a, 0.02); return; }
   if (!r.take) return;
   // the longer the help, the deeper the obligation (half a day is not a season)
@@ -21894,7 +22194,8 @@ function step(S, plans) {
   const fishing = move(S, plans, light, season, traders, directedFisher);
   const helpBack = returnToday ? planHelpBack(S, plans, ret) : null;
   const work = draft && (directedFisher !== undefined ? mapFishingPlan(S, plans, draft, light)
-    : order.kind === 'cutWood' ? mapWoodPlan(S, plans, draft) : dayWorkPlan(S, plans, draft));
+    : order.kind === 'cutWood' ? mapWoodPlan(S, plans, draft)
+    : order.kind === 'helpBuild' ? mapBuildHelpPlan(S, plans, draft) : dayWorkPlan(S, plans, draft));
   deliver(S);
   caravans(S, traders);
   wars(S);
@@ -22265,7 +22566,9 @@ function produce(S, fishing, light, season, work, helpBack) {
         }
       }
       else if (g.craftOrders?.[job]) worked = craftWork(S, g, m, e * syn);
-      const helped = split && workCommonField(S, g, m, split, fieldEffort * syn, buildingSeason);
+      const helped = split && (split.buildHelp
+        ? workBuildingHelp(S, g, m, split, fieldEffort * syn, buildingSeason)
+        : workCommonField(S, g, m, split, fieldEffort * syn, buildingSeason));
       const newWood = split?.newFraction ? finishMapWood(S, g, m, split, jobSkill(m, 'wood') * m.energy * tm * b.f * split.newFraction, syn, ironBonus) : 0;
       if (split?.riverTrip) {
         const fishingHours = finishMapFishing(S, m, split);
@@ -26383,7 +26686,9 @@ function renderBuilding3D(kit, item, g, W0, opts = {}) {
   const rz = fit ? fit.y : item.y;
   const B = makeLocalBuilder3D(kit, rx, rz, ang, !!def.seatEach);
   const state = normalizeBuildState(item);
-  def.build3D(B, item, state, { g, W0, P: kit.pal(C.dark), fitScale: fit ? fit.scale : 1, ...opts });
+  const basePal = kit.pal(C.dark);
+  const agedPal = typeof agedBuildingPalette3D === 'function' ? agedBuildingPalette3D(kit, item, W0, basePal) : basePal;
+  def.build3D(B, item, state, { g, W0, P: agedPal, fitScale: fit ? fit.scale : 1, ...opts });
   return true;
 }
 
@@ -33784,6 +34089,452 @@ function appendPersonLabels3D(W0, w, h, placed3D, out, hit3D) {
     shown++;
   }
 }
+/* ---------- КМ11.4 Память построек, берег в разные годы и 3D-подсказки ---------- */
+// Pure view/rendering layer — reads S without mutating state.
+// Uses Package 0 shared instanced pools (+0 WebGL draw calls).
+
+function buildingLineIds3D(W0) {
+  const set = new Set();
+  const H = W0 && W0.hero;
+  if (!H) return set;
+  if (H.id != null) set.add(H.id);
+  for (const x of H.line || []) {
+    if (x && x.id != null) set.add(x.id);
+  }
+  return set;
+}
+
+function heroOwnBuildingWord3D(word) {
+  const w = String(word || 'постройка');
+  if (w === 'углежоги') return `Ваши ${w}`;
+  if (w === 'святилище' || w === 'кладбище' || w === 'место схода') return `Ваше ${w}`;
+  if (/(баня|землянка|изба|заимка|клеть|пивоварня|мастерская|пристань|лодка|печь|кузня|солеварня|мельница|дорога|ограда)$/i.test(w)) {
+    return `Ваша ${w}`;
+  }
+  return `Ваш ${w}`;
+}
+
+function buildingOwnerTag3D(W0, b, gid) {
+  if (!W0 || !b || !W0.hero || W0.hero.dead) return null;
+  const hId = W0.hero.id;
+  const line = buildingLineIds3D(W0);
+  if (b.approvedBy === hId) return 'hero';
+  if (b.approvedBy != null && line.has(b.approvedBy)) return 'line';
+  if (b.owner?.type === 'family' && b.owner.id === hId) return 'hero';
+  if (b.owner?.type === 'family' && b.owner.id != null && line.has(b.owner.id)) return 'line';
+  const F = W0.hero.fall;
+  if (F && Array.isArray(F.builds) && F.builds.includes(b.id)) return 'hero';
+  if (gid != null && typeof SIM !== 'undefined' && typeof SIM.builtView === 'function') {
+    const bv = SIM.builtView(W0, gid, b.id);
+    if (bv && bv.mine) return 'hero';
+  }
+  return null;
+}
+
+function buildingAgeYears3D(W0, tickBuilt) {
+  if (!W0 || tickBuilt == null) return 0;
+  return Math.max(0, Math.floor(((W0.tick || 0) - tickBuilt) / 360));
+}
+
+function buildingAgeWords3D(ageY) {
+  if (ageY <= 0) return 'поставлено в этом году';
+  const w = typeof yearsW === 'function' ? yearsW(ageY) : `${ageY} л.`;
+  return `стоит ${w}`;
+}
+
+function personNameAndVerb3D(W0, id) {
+  if (id == null || !W0) return null;
+  const p = (W0._a && W0._a.get(id)) || (typeof SIM !== 'undefined' && typeof SIM.personOf === 'function' ? SIM.personOf(W0, id) : null);
+  if (!p || !p.name) return null;
+  return { name: p.name, verb: p.sex === 'f' ? 'велела' : 'велел', alive: !!(W0._a && W0._a.get(id)) };
+}
+
+/* ---------- 1. «Один берег в разные годы» (First Landing & coastal village shores, +0 draw calls) ---------- */
+function firstLandingOrigin3D(W0) {
+  if (!W0 || !Array.isArray(W0.boats)) return null;
+  return W0.boats.find(b => b && b.t === 0 && !b.out) || null;
+}
+
+function landingShoreEra3D(W0) {
+  const yr = Math.floor(((W0 && W0.tick) || 0) / 360);
+  if (yr < 5) return 0;
+  if (yr < 15) return 1;
+  if (yr < 30) return 2;
+  return 3;
+}
+
+function shoreEvolutionSig3D(W0) {
+  if (!W0) return '';
+  const l0 = firstLandingOrigin3D(W0);
+  const parts = [l0 ? `L${landingShoreEra3D(W0)}` : ''];
+  for (const g of W0.groups || []) {
+    if (!g || g.dead || !g.home || !g.landing) continue;
+    const ageY = Math.max(0, ((W0.tick || 0) - (g.founded || 0)) / 360);
+    const era = ageY < 5 ? 0 : ageY < 15 ? 1 : ageY < 30 ? 2 : 3;
+    parts.push(`${g.id}:${era}`);
+  }
+  return parts.join(',');
+}
+
+function buildLandingShore3D(kit, W0, season, P, lod, nightGlow, bonfires) {
+  if (!kit || !W0 || lod < 1) return;
+  const T = kit.T;
+  const { woodCyl, woodBox, stoneBox, stoneCyl, accentBox, glowBox } = kit.pools;
+  const winter = season === 0;
+  const agedWood = new T.Color(winter ? 0x7b7870 : 0x6f685c);
+  const warmWood = new T.Color(winter ? 0x8d765a : 0x936e47);
+  const stoneC = new T.Color(winter ? 0x9aa2a8 : 0x86847a);
+  const mossStone = new T.Color(winter ? 0x7e8886 : 0x6c775c);
+
+  // A. First Landing shore evolution across decades (Year 0 camp → path & woodpile → jetty → memorial cairn)
+  const b0 = firstLandingOrigin3D(W0);
+  if (b0) {
+    const era = landingShoreEra3D(W0);
+    const lx = b0.x1, lz = b0.y1;
+    const ang = Math.atan2(b0.y1 - b0.y0, b0.x1 - b0.x0);
+    const ux = Math.cos(ang), uz = Math.sin(ang); // pointing inland
+    const px = -uz, pz = ux; // along shore
+
+    const safeAdd = (x, z, fn) => {
+      const y = gh(x, z);
+      if (y < WATER_Y + 0.25) return;
+      if (typeof isPointInsideBuilding3D === 'function' && isPointInsideBuilding3D(x, z, 1.4)) return;
+      fn(y);
+    };
+
+    if (era === 0) {
+      // Years 0-4: first beach camp firepit, salvaged crates & two mooring stakes
+      safeAdd(lx + ux * 7.5 + px * 4.2, lz + uz * 7.5 + pz * 4.2, y => {
+        stoneCyl.add(lx + ux * 7.5 + px * 4.2, y + 0.24, lz + uz * 7.5 + pz * 4.2, 2.3, 0.48, 2.3, 0.3, stoneC);
+        if (nightGlow || winter) {
+          glowBox.add(lx + ux * 7.5 + px * 4.2, y + 0.85, lz + uz * 7.5 + pz * 4.2, 1.15, 0.95, 1.15, 0.5);
+          kit.smokes.push([lx + ux * 7.5 + px * 4.2, y + 1.5, lz + uz * 7.5 + pz * 4.2, 0.52]);
+          if (bonfires) bonfires.push([lx + ux * 7.5 + px * 4.2, y + 0.95, lz + uz * 7.5 + pz * 4.2, 0.55]);
+        }
+      });
+      safeAdd(lx + ux * 5.2 - px * 5.8, lz + uz * 5.2 - pz * 5.8, y => {
+        woodBox.add(lx + ux * 5.2 - px * 5.8, y + 0.62, lz + uz * 5.2 - pz * 5.8, 2.2, 1.25, 1.6, -ang + 0.2, warmWood);
+        woodBox.add(lx + ux * 6.8 - px * 4.1, y + 0.48, lz + uz * 6.8 - pz * 4.1, 1.5, 0.95, 1.4, -ang - 0.4, P.plank);
+      });
+      for (const s of [-1, 1]) {
+        const mx = lx - ux * 2.0 + px * s * 6.5, mz = lz - uz * 2.0 + pz * s * 6.5;
+        const my = Math.max(WATER_Y + 0.1, gh(mx, mz));
+        woodCyl.add(mx, my + 1.15, mz, 0.34, 2.4, 0.34, 0, warmWood);
+      }
+    } else if (era === 1) {
+      // Years 5-14: mossy stone fire ring, drying rack & stacked shore timber
+      safeAdd(lx + ux * 7.5 + px * 4.2, lz + uz * 7.5 + pz * 4.2, y => {
+        stoneCyl.add(lx + ux * 7.5 + px * 4.2, y + 0.22, lz + uz * 7.5 + pz * 4.2, 2.4, 0.44, 2.4, 0.3, mossStone);
+      });
+      safeAdd(lx + ux * 6.0 - px * 6.4, lz + uz * 6.0 - pz * 6.4, y => {
+        const rx = lx + ux * 6.0 - px * 6.4, rz = lz + uz * 6.0 - pz * 6.4;
+        woodCyl.add(rx - px * 2.1, y + 1.65, rz - pz * 2.1, 0.26, 3.3, 0.26, 0, P.palisade);
+        woodCyl.add(rx + px * 2.1, y + 1.65, rz + pz * 2.1, 0.26, 3.3, 0.26, 0, P.palisade);
+        woodBox.add(rx, y + 3.1, rz, 4.8, 0.28, 0.32, -ang + Math.PI * 0.5, warmWood);
+      });
+      for (let i = 0; i < 3; i++) {
+        const sx = lx + ux * (4.5 + i * 3.8), sz = lz + uz * (4.5 + i * 3.8);
+        safeAdd(sx, sz, y => {
+          stoneBox.add(sx, y + 0.14, sz, 2.1, 0.28, 1.5, -ang + (i % 2 ? 0.15 : -0.15), mossStone);
+        });
+      }
+    } else {
+      // Years 15+ (era 2 & 3): weathered timber slipway/jetty + bollards; era 3 adds mossy landing cairn & dusk lantern
+      const deckCol = era >= 3 ? agedWood : warmWood;
+      for (let i = 0; i < 4; i++) {
+        const d = -6.5 + i * 3.6;
+        const jx = lx + ux * d, jz = lz + uz * d;
+        const jy = Math.max(WATER_Y + 0.72, gh(jx, jz) + 0.52);
+        woodBox.add(jx, jy, jz, 3.5, 0.44, 4.4, -ang, deckCol);
+        if (i === 0 || i === 3) {
+          for (const s of [-1, 1]) {
+            const bx = jx + px * s * 2.05, bz = jz + pz * s * 2.05;
+            woodCyl.add(bx, jy - 0.35, bz, 0.38, 2.8, 0.38, 0, agedWood);
+          }
+        }
+      }
+      if (era >= 3) {
+        // Memorial standing stone cairn on high bank marking the First Landing
+        const cx = lx + ux * 11.2 + px * 5.2, cz = lz + uz * 11.2 + pz * 5.2;
+        safeAdd(cx, cz, y => {
+          stoneCyl.add(cx, y + 0.55, cz, 3.1, 1.1, 3.1, 0.2, mossStone);
+          stoneBox.add(cx, y + 2.45, cz, 1.45, 3.4, 0.95, -ang + 0.3, stoneC, 0.04, -0.05);
+          if (nightGlow) {
+            const ltx = lx + ux * 5.5 - px * 3.4, ltz = lz + uz * 5.5 - pz * 3.4, lty = gh(ltx, ltz);
+            if (lty >= WATER_Y + 0.35) {
+              woodCyl.add(ltx, lty + 2.4, ltz, 0.28, 4.8, 0.28, 0, agedWood);
+              glowBox.add(ltx, lty + 4.9, ltz, 0.78, 0.86, 0.78, 0.3);
+            }
+          }
+        });
+      }
+    }
+  }
+
+  // B. Coastal village shores (g.landing) aging with each village's decades
+  for (const g of W0.groups || []) {
+    if (!g || g.dead || !g.home || !g.landing) continue;
+    const ageY = Math.max(0, ((W0.tick || 0) - (g.founded || 0)) / 360);
+    const era = ageY < 5 ? 0 : ageY < 15 ? 1 : ageY < 30 ? 2 : 3;
+    const lx = g.landing.x, lz = g.landing.y;
+    // Skip if right on top of the first landing spot
+    if (b0 && Math.hypot(lx - b0.x1, lz - b0.y1) < 18) continue;
+    const dHome = Math.hypot(g.home.x - lx, g.home.y - lz) || 1;
+    const ux = (g.home.x - lx) / dHome, uz = (g.home.y - lz) / dHome; // inland toward village
+    const px = -uz, pz = ux;
+    const ang = Math.atan2(uz, ux);
+    const col = era >= 3 ? agedWood : warmWood;
+
+    if (era === 0) {
+      // Simple beached log skids & 2 mooring posts
+      for (const s of [-1, 1]) {
+        const mx = lx + px * s * 3.8, mz = lz + pz * s * 3.8;
+        const my = Math.max(WATER_Y + 0.15, gh(mx, mz));
+        woodCyl.add(mx, my + 0.95, mz, 0.30, 2.0, 0.30, 0, warmWood);
+      }
+    } else if (era === 1) {
+      // Mooring posts + timber landing planks + shore drying frame
+      for (let i = 0; i < 2; i++) {
+        const jx = lx + ux * (-2.2 + i * 3.4), jz = lz + uz * (-2.2 + i * 3.4);
+        const jy = Math.max(WATER_Y + 0.58, gh(jx, jz) + 0.38);
+        woodBox.add(jx, jy, jz, 3.2, 0.36, 3.4, -ang, warmWood);
+      }
+      const rx = lx + ux * 5.8 + px * 4.8, rz = lz + uz * 5.8 + pz * 4.8, ry = gh(rx, rz);
+      if (ry >= WATER_Y + 0.35 && (!isPointInsideBuilding3D || !isPointInsideBuilding3D(rx, rz, 1.5))) {
+        woodCyl.add(rx - px * 1.6, ry + 1.45, rz - pz * 1.6, 0.22, 2.9, 0.22, 0, P.palisade);
+        woodCyl.add(rx + px * 1.6, ry + 1.45, rz + pz * 1.6, 0.22, 2.9, 0.22, 0, P.palisade);
+        woodBox.add(rx, ry + 2.75, rz, 3.7, 0.24, 0.26, -ang + Math.PI * 0.5, warmWood);
+      }
+    } else {
+      // Era 2 & 3: full timber jetty with bollards; era 3 adds stone abutment & dusk harbor lantern
+      for (let i = 0; i < 3; i++) {
+        const jx = lx + ux * (-4.8 + i * 3.6), jz = lz + uz * (-4.8 + i * 3.6);
+        const jy = Math.max(WATER_Y + 0.68, gh(jx, jz) + 0.45);
+        woodBox.add(jx, jy, jz, 3.5, 0.42, 4.0, -ang, col);
+        if (i === 0 || i === 2) {
+          for (const s of [-1, 1]) {
+            woodCyl.add(jx + px * s * 1.9, jy - 0.3, jz + pz * s * 1.9, 0.34, 2.6, 0.34, 0, agedWood);
+          }
+        }
+      }
+      if (era >= 3) {
+        const ax = lx + ux * 4.8, az = lz + uz * 4.8, ay = gh(ax, az);
+        if (ay >= WATER_Y + 0.25) {
+          stoneBox.add(ax, ay + 0.42, az, 3.4, 0.85, 4.6, -ang, mossStone);
+          if (nightGlow) {
+            const bx = ax + px * 2.4, bz = az + pz * 2.4;
+            woodCyl.add(bx, ay + 2.4, bz, 0.28, 4.6, 0.28, 0, agedWood);
+            glowBox.add(bx, ay + 4.85, bz, 0.72, 0.82, 0.72, 0.2);
+          }
+        }
+      }
+    }
+  }
+}
+
+/* ---------- 2. 3D Hover Memory Tooltip (.v3tip) ---------- */
+function buildHoverTipHtml3D(W0, hit) {
+  if (!W0 || !hit) return '';
+  const hero = typeof heroA === 'function' ? heroA() : null;
+  const campOn = typeof heroOn === 'function' && heroOn();
+
+  if (hit.kind === 'build') {
+    const g = W0._g && W0._g.get(hit.gid);
+    const b = g && (g.builds || []).find(x => x.id === hit.bid);
+    if (!g || !b) return '';
+    const word = typeof thingWord === 'function' ? thingWord(b.kind) : b.kind;
+    const capW = word ? word[0].toUpperCase() + word.slice(1) : 'Постройка';
+    const bv = campOn && typeof SIM !== 'undefined' && typeof SIM.builtView === 'function' ? SIM.builtView(W0, g.id, b.id) : null;
+    const tag = campOn ? buildingOwnerTag3D(W0, b, g.id) : null;
+    const yrB = Math.floor((b.built || 0) / 360);
+    const ageY = buildingAgeYears3D(W0, b.built);
+    const who = personNameAndVerb3D(W0, b.approvedBy);
+
+    const title = tag === 'hero'
+      ? `★ ${bv && bv.mine ? (bv.mine[0].toUpperCase() + bv.mine.slice(1)) : heroOwnBuildingWord3D(word)}`
+      : tag === 'line' ? `★ ${capW} рода` : `${capW} · «${g.name}»`;
+    if (bv && bv.mine && bv.line) {
+      return `<b>${esc(title)}</b><span>${esc(bv.line)}</span>`;
+    }
+    const subParts = [];
+    if (b.state === 'ruin') subParts.push('развалины');
+    else if (b.state === 'burned') subParts.push('сгорела');
+    else if ((b.wear || 0) > 0.72) subParts.push('обветшала');
+
+    if (tag === 'hero' && b.approvedBy === hero?.id) {
+      subParts.push(`по вашему приказу в ${yrB}-м году`);
+    } else if (who) {
+      subParts.push(`${who.verb} ${who.name} в ${yrB}-м году`);
+    } else if (b.built != null) {
+      subParts.push(`с ${yrB}-го года`);
+    }
+    if (b.state !== 'ruin' && b.state !== 'burned') subParts.push(buildingAgeWords3D(ageY));
+    return `<b>${esc(title)}</b><span>${esc(subParts.join(' · '))}</span>`;
+  }
+
+  if (hit.kind === 'house') {
+    const g = W0._g && W0._g.get(hit.gid);
+    const hh = g && (g.houses || []).find(x => x.id === hit.hid);
+    if (!g || !hh) return '';
+    const isHeroHouse = campOn && hero && hero.house === hh.id && hero.group === g.id;
+    const yrB = Math.floor((hh.built || 0) / 360);
+    const ageY = buildingAgeYears3D(W0, hh.built);
+    const own = hh.owner != null ? personNameAndVerb3D(W0, hh.owner) : null;
+    const gen = hh.gen && hh.gen > 1 ? `${hh.gen}-й дом на дворе` : '';
+    const title = isHeroHouse ? '⌂ Ваш двор' : own ? `Двор ${own.name}` : `Изба · «${g.name}»`;
+    const isRuined = !!(hh.ruined || hh.ruin || hh.rot);
+    const sub = isRuined
+      ? ((hh.rotted || hh.rot) ? 'развалины старой избы' : 'погорелец')
+      : [`с ${yrB}-го года`, buildingAgeWords3D(ageY), gen].filter(Boolean).join(' · ');
+    return `<b>${esc(title)}</b><span>${esc(sub)}</span>`;
+  }
+
+  if (hit.kind === 'site') {
+    const g = W0._g && W0._g.get(hit.gid);
+    const st = g && g.site;
+    if (!g || !st) return '';
+    const word = typeof thingWord === 'function' ? thingWord(st.kind) : st.kind;
+    const pct = Math.min(100, Math.round(100 * (st.prog || 0) / Math.max(1, st.need || 1)));
+    const byHero = campOn && hero && st.orderedBy === hero.id;
+    return `<b>Строят ${esc(word)}</b><span>готово ${pct} из 100${byHero ? ' · по вашему приказу' : ''}</span>`;
+  }
+
+  if (hit.kind === 'place') {
+    const p = (W0.places || []).find(x => x.id === hit.id);
+    if (!p) return '';
+    // КМ11.3: respect fog-of-war until the hero visits the place
+    if (campOn && typeof SIM !== 'undefined' && typeof SIM.placeFound === 'function' && !SIM.placeFound(W0, p.id)) {
+      const near = typeof SIM.findNear === 'function' ? SIM.findNear(W0, 999).find(z => z.key === 'p' + p.id) : null;
+      const heard = near && near.heard ? `Слышали о «${near.heard}», но не бывали` : 'Что здесь — узнаешь, только придя';
+      const distTxt = near && near.km != null ? ` · ${String(near.km).replace('.', ',')} км ${near.dir}` : '';
+      return `<b>Место, где вы не бывали</b><span>${esc(heard + distTxt)}</span>`;
+    }
+    const kindTxt = { ring: 'Каменный круг Прежних', mound: 'Курган Прежних', ford: 'Старый брод Прежних', spring: 'Запертый родник Прежних' }[p.old] || 'Памятное место';
+    const extra = [];
+    if (p.seal) {
+      const sm = { sealed: 'завален камнями', digging: 'камни разбирают', fresh: 'пресный ключ', bitter: 'горькая вода', salt: 'солёная вода' }[p.seal.st];
+      if (sm) extra.push(sm);
+    }
+    if (p.defiled) extra.push('осквернено');
+    else if (p.sacred) extra.push('святое место');
+    return `<b>${esc(p.name || kindTxt)}</b><span>${esc([kindTxt, ...extra].join(' · '))}</span>`;
+  }
+
+  if (hit.kind === 'landing') {
+    const yr = Math.floor((W0.tick || 0) / 360);
+    const era = landingShoreEra3D(W0);
+    const eraTxt = [
+      'обломки первых лодок и кострище',
+      'натоптанный сход от берега',
+      'старые мостки на месте высадки',
+      'памятный камень и старый причал'
+    ][era];
+    return `<b>Берег первой высадки</b><span>${yr > 0 ? `год ${yr} · ` : ''}${esc(eraTxt)}</span>`;
+  }
+
+  return '';
+}
+
+function updateHoverTip3D(html, clientX, clientY) {
+  let el = $('v3tip');
+  if (!html || !plate) {
+    if (el) el.hidden = true;
+    return;
+  }
+  const modalOpen = document.querySelector('.modal-back:not([hidden]), #campChoice:not([hidden]), #campDeath:not([hidden])');
+  if (modalOpen) {
+    if (el) el.hidden = true;
+    return;
+  }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'v3tip';
+    el.className = 'v3tip';
+    plate.appendChild(el);
+  }
+  const r = plate.getBoundingClientRect();
+  const lx = Math.max(110, Math.min(r.width - 110, clientX - r.left));
+  const ly = Math.max(54, Math.min(r.height - 24, clientY - r.top - 18));
+  if (el._html !== html) {
+    el.innerHTML = html;
+    el._html = html;
+  }
+  el.style.left = `${lx.toFixed(0)}px`;
+  el.style.top = `${ly.toFixed(0)}px`;
+  el.hidden = false;
+}
+
+function hideHoverTip3D() {
+  const el = $('v3tip');
+  if (el) el.hidden = true;
+}
+
+/* ---------- 3. 3D Landmark Plaques for Hero's Ordered & Dynasty Buildings ---------- */
+function appendHeroLandmarkLabels3D(W0, w, h, placed3D, out, hit3D) {
+  if (!W0 || !V3 || !V3.cam || !V3.ctl) return;
+  if (typeof heroOn !== 'function' || !heroOn()) return;
+  const dist = V3.cam.position.distanceTo(V3.ctl.target);
+  if (dist > 340) return;
+
+  const v = new THREE.Vector3();
+  const shown = [];
+  for (const g of W0.groups || []) {
+    if (!g || g.dead || !g.home) continue;
+    for (const b of g.builds || []) {
+      if (!b || b.state === 'ruin' || b.state === 'burned') continue;
+      const tag = buildingOwnerTag3D(W0, b, g.id);
+      if (!tag) continue;
+      const word = typeof thingWord === 'function' ? thingWord(b.kind) : b.kind;
+      const capW = word ? word[0].toUpperCase() + word.slice(1) : 'Постройка';
+      const yrB = Math.floor((b.built || 0) / 360);
+      const label = tag === 'hero' ? `★ ${heroOwnBuildingWord3D(word)} · г.${yrB}` : `★ ${capW} рода · г.${yrB}`;
+      shown.push({ g, b, label, tag });
+    }
+  }
+  if (!shown.length) return;
+
+  for (const item of shown.slice(0, 6)) {
+    const by = gh(item.b.x, item.b.y) + 12.5;
+    v.set(item.b.x, by, item.b.y).project(V3.cam);
+    if (v.z > 1 || Math.abs(v.x) > 1.02 || Math.abs(v.y) > 1.02) continue;
+    const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
+    if (sy < 68 || sy > h - 68) continue;
+    const bw = Math.max(96, item.label.length * 6.8 + 18), bh = 22;
+    const x1 = sx - bw * 0.5, y1 = sy - bh, x2 = sx + bw * 0.5, y2 = sy + 4;
+    if (hit3D(x1, y1, x2, y2, 4)) continue;
+    placed3D.push({ x1, y1, x2, y2 });
+    out.push(`<span class="l3bmem${item.tag === 'hero' ? ' is-hero' : ''}" data-bcard="${item.g.id}:${item.b.id}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px" title="Открыть карточку постройки">${esc(item.label)}</span>`);
+  }
+}
+
+/* ---------- 4. Aged Palette Derivation for renderBuilding3D (+0 draw calls, never mutates P!) ---------- */
+function agedBuildingPalette3D(kit, item, W0, P) {
+  if (!kit || !item || !W0 || !P || item.built == null) return P;
+  if (item.ruined || item.state === 'ruin' || item.state === 'burned') return P;
+  const ageY = Math.max(0, ((W0.tick || 0) - item.built) / 360);
+  if (ageY >= 3.5 && ageY < 12) return P;
+  const T = kit.T;
+  const out = { ...P };
+  const tint = (col, targetHex, k) => {
+    if (!col || typeof col.clone !== 'function') return col;
+    return col.clone().lerp(new T.Color(targetHex), k);
+  };
+  if (ageY < 3.5) {
+    // Fresh honey-pine timber
+    const k = Math.max(0, 1 - ageY / 3.5) * 0.22;
+    out.logWall = tint(P.logWall, 0xd8b27c, k);
+    out.plank = tint(P.plank, 0xddb982, k);
+    out.thatch = tint(P.thatch, 0xe8cc84, k * 0.7);
+  } else {
+    // Weathered silver-grey aged wood & mossy roof (12..45 years)
+    const k = Math.min(1, (ageY - 12) / 33) * 0.34;
+    out.logWall = tint(P.logWall, 0x67655e, k);
+    out.plank = tint(P.plank, 0x6c685f, k);
+    out.thatch = tint(P.thatch, 0x6e6f58, k * 0.85);
+    out.shingle = tint(P.shingle, 0x5c6058, k * 0.75);
+  }
+  return out;
+}
 /* ---------- river of history ---------- */
 let socHit = [];
 function socDraw(W0, box, c, rcm) {
@@ -35430,8 +36181,14 @@ function voiceAt(people, title) {
 }
 function buildCard(g, b) {
   const word = thingWord(b.kind), yrB = yrOf(b.built);
-  const bits = [b.state === 'ruin' ? 'развалины' : b.state === 'burned' ? 'сгорел' : (b.wear || 0) > 0.75 ? 'обветшал, просит починки' : `стоит с г.${yrB}`];
-  if (b.approvedBy != null && S._a.get(b.approvedBy)) bits.push(`ставить велел ${esc(S._a.get(b.approvedBy).name)}`);
+  const ageY = typeof buildingAgeYears3D === 'function' ? buildingAgeYears3D(S, b.built) : Math.max(0, yrOf(S.tick) - yrB);
+  const ageStr = typeof buildingAgeWords3D === 'function' ? buildingAgeWords3D(ageY) : `стоит с г.${yrB}`;
+  const bits = [b.state === 'ruin' ? 'развалины' : b.state === 'burned' ? 'сгорел' : (b.wear || 0) > 0.75 ? `обветшал, просит починки · с г.${yrB}` : `с г.${yrB} (${ageStr})`];
+  const approver = typeof personNameAndVerb3D === 'function' ? personNameAndVerb3D(S, b.approvedBy) : (b.approvedBy != null && S._a.get(b.approvedBy) ? { name: S._a.get(b.approvedBy).name, verb: 'велел' } : null);
+  const bTag = typeof heroOn === 'function' && heroOn() && typeof buildingOwnerTag3D === 'function' ? buildingOwnerTag3D(S, b, g.id) : null;
+  if (bTag === 'hero') bits.push('★ по вашему приказу');
+  else if (bTag === 'line' && approver) bits.push(`★ ${approver.verb} ваш предок ${esc(approver.name)}`);
+  else if (approver) bits.push(`ставить ${approver.verb} ${esc(approver.name)}`);
   const own = b.owner?.type === 'family' && S._a.get(b.owner.id) ? `Хозяин: ${personBtn(b.owner.id)}.` : b.owner?.type === 'faith' ? 'Принадлежит вере деревни.' : 'Общее, всей деревни.';
   const lines = [];
   const cv0 = SIM.craftView ? SIM.craftView(S, g) : null, st = cv0 && cv0.stocks;
@@ -35568,9 +36325,23 @@ document.addEventListener('click', ev => {
 // the village plaques over the 3D map are rebuilt every frame: catch the press, not the click
 $('v3lab').addEventListener('pointerdown', ev => {
   const v = ev.target.closest && ev.target.closest('[data-vcard]');
-  if (!v) return;
-  ev.preventDefault(); ev.stopPropagation();
-  selectThing({ kind: 'village', gid: +v.dataset.vcard });
+  if (v) {
+    ev.preventDefault(); ev.stopPropagation();
+    selectThing({ kind: 'village', gid: +v.dataset.vcard });
+    return;
+  }
+  const bc = ev.target.closest && ev.target.closest('[data-bcard]');
+  if (bc) {
+    ev.preventDefault(); ev.stopPropagation();
+    const parts = bc.dataset.bcard.split(':');
+    selectThing({ kind: 'build', gid: +parts[0], bid: parts.slice(1).join(':') });
+    return;
+  }
+  const pl = ev.target.closest && ev.target.closest('[data-place]');
+  if (pl) {
+    ev.preventDefault(); ev.stopPropagation();
+    selectThing({ kind: 'place', id: +pl.dataset.place });
+  }
 });
 /* ---------- Летопись: хроника читается погодно, как летописный свод ---------- */
 // The same events, told the way an annal tells them: «Лето 14-е» heads each year, the year's entries run in their own
@@ -35948,8 +36719,11 @@ function heroFamily(a, g) {
       acts.push(`<button type="button" data-hero-form="">Не сейчас</button>`);
     } else acts.push(`<button type="button" data-hero-form="move" title="Уйти всей семьёй в другую деревню: от жажды, мора или голода">Перебраться с семьёй</button>`);
   }
-  if (!lines.length && !acts.length) return '';
-  return `<div class="rel"><b>Семья</b>${lines.join('')}<div class="fbtn">${acts.join('')}</div></div>`;
+  const treeHtml = typeof FAMILY_TREE !== 'undefined'
+    ? FAMILY_TREE.renderHtml(a.id, { compact: true, hideIfEmpty: true })
+    : '';
+  if (!lines.length && !acts.length && !treeHtml) return '';
+  return `<div class="rel"><b>Семья</b>${lines.join('')}${acts.length ? `<div class="fbtn">${acts.join('')}</div>` : ''}${treeHtml ? `<details class="ft-details" open><summary>Древо рода</summary>${treeHtml}</details>` : ''}</div>`;
 }
 
 /* ----- the forms: a deal from a place or from a person ----- */
@@ -37604,7 +38378,7 @@ function set3D(on) {
   document.body.classList.toggle('flat', !on);
   V3.wanted = on;
   if (typeof hideWayTip === 'function') hideWayTip(true);
-  if (!on) { V3.on = false; $('camZoom').value = Math.round(100 * Math.log(vt.z) / Math.log(5)); cv.style.visibility = ''; if (V3.ren) V3.ren.domElement.style.display = 'none'; $('v3lab').hidden = true; $('v3msg').hidden = true; return; }
+  if (!on) { V3.on = false; if (typeof hideHoverTip3D === 'function') hideHoverTip3D(); $('camZoom').value = Math.round(100 * Math.log(vt.z) / Math.log(5)); cv.style.visibility = ''; if (V3.ren) V3.ren.domElement.style.display = 'none'; $('v3lab').hidden = true; $('v3msg').hidden = true; return; }
   if (V3.ready) { $('v3msg').hidden = true; V3.on = true; cv.style.visibility = 'hidden'; V3.ren.domElement.style.display = ''; $('v3lab').hidden = false; size3D(); syncCameraZoom(); return; }
   if (V3.loading) return;
   V3.loading = true; $('v3msg').hidden = false; $('v3msg').textContent = 'Загружаю 3D…';
@@ -38118,7 +38892,9 @@ function makeSkyDome(T) {
       uZenith: { value: new T.Color(0x27476c) },
       uSunCol: { value: new T.Color(0xffe1a8) },
       uSunDir: { value: new T.Vector3(-0.6, 0.35, 0.45).normalize() },
-      uSunGlow: { value: 0.45 }
+      uSunGlow: { value: 0.45 },
+      uComet: { value: 0.0 },
+      uCometDir: { value: new T.Vector3(0.42, 0.38, -0.82).normalize() }
     },
     vertexShader: `
       varying vec3 vDir;
@@ -38128,8 +38904,8 @@ function makeSkyDome(T) {
       }
     `,
     fragmentShader: `
-      uniform vec3 uHorizon, uMidSky, uZenith, uSunCol, uSunDir;
-      uniform float uSunGlow;
+      uniform vec3 uHorizon, uMidSky, uZenith, uSunCol, uSunDir, uCometDir;
+      uniform float uSunGlow, uComet;
       varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir);
@@ -38138,6 +38914,19 @@ function makeSkyDome(T) {
         col = mix(col, uZenith, smoothstep(0.20, 0.78, h));
         float sunAmt = max(dot(d, normalize(uSunDir)), 0.0);
         col += uSunCol * (pow(sunAmt, 14.0) * 0.38 + pow(sunAmt, 96.0) * 0.55) * uSunGlow;
+        if (uComet > 0.01) {
+          vec3 cDir = normalize(uCometDir);
+          float cCore = pow(max(dot(d, cDir), 0.0), 420.0);
+          float cHalo = pow(max(dot(d, cDir), 0.0), 64.0) * 0.38;
+          vec3 tAxis = normalize(vec3(-0.36, 0.52, -0.77));
+          vec3 rel = d - cDir;
+          float along = dot(rel, tAxis);
+          float perp = length(rel - tAxis * along);
+          float tailMask = smoothstep(0.0, 0.03, along) * (1.0 - smoothstep(0.04, 0.28, along));
+          float tailWidth = mix(0.008, 0.036, clamp(along / 0.26, 0.0, 1.0));
+          float tail = tailMask * exp(-pow(perp / tailWidth, 2.0)) * 0.55;
+          col += vec3(1.0, 0.92, 0.74) * (cCore * 1.4 + cHalo + tail) * uComet;
+        }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -39758,7 +40547,9 @@ function rebuildStatic(W0, now) {
   const riteSig = activeRites.map(r => `${r.kind}:${Math.round(r.x)},${Math.round(r.y)}`).join(';');
   const shSig = (W0.groups || []).map(g => (g.shelters || []).map(sh => `${sh.id}:${Math.round(sh.x)},${Math.round(sh.y)}`).join(',')).filter(Boolean).join(';');
   const placeSig = (W0.places || []).filter(p => p.old || p.mon).map(p => `${p.id}:${p.sacred ? 1 : 0}${p.defiled ? 2 : 0}${p.seal?.st || ''}`).join(',');
-  const objSig = `${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}|${riteSig}|${shSig}|${placeSig}`;
+  const shoreSig = typeof shoreEvolutionSig3D === 'function' ? shoreEvolutionSig3D(W0) : '';
+  const ageBucket = Math.floor((W0.tick || 0) / (360 * 3));
+  const objSig = `${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}|${riteSig}|${shSig}|${placeSig}|${shoreSig}|${ageBucket}`;
   if (objSig === V3.objKey) return;
   V3.objKey = objSig;
   V3.objBuilds = (V3.objBuilds || 0) + 1;
@@ -39895,6 +40686,7 @@ function rebuildStatic(W0, now) {
   if (typeof buildRiverFishing3D === 'function') buildRiverFishing3D(kit, W0, season, P, lod);
   if (typeof buildSketes3D === 'function') buildSketes3D(kit, W0, P);
   if (typeof buildTracesAndMonuments3D === 'function') buildTracesAndMonuments3D(kit, W0, season, P, lod, nightGlow, bonfires);
+  if (typeof buildLandingShore3D === 'function') buildLandingShore3D(kit, W0, season, P, lod, nightGlow, bonfires);
   // Stage Д1: Ceremonial rite bonfire & perimeter torches for active feasts/weddings/assemblies (S.rites, +0 draw calls)
   for (const r of activeRites) {
     // Place ceremonial bonfire beside any central well/building so it never clips inside a well!
@@ -40131,6 +40923,16 @@ function updateAtmosphere3D(W0, now) {
     su.uSunCol.value.copy(sunCol);
     su.uSunDir.value.copy(sunDir);
     su.uSunGlow.value = (rain ? 0.08 : 0.45 + golden * 0.35) * (1 - night * 0.85);
+    if (su.uComet) {
+      const comet = (W0.omens || []).find(o => o && o.k === 'comet' && W0.tick >= o.t && W0.tick - o.t <= 40);
+      if (comet) {
+        const ageF = 1 - Math.max(0, (W0.tick - comet.t) / 40);
+        const visK = (rain ? 0.22 : 1) * (0.28 + 0.72 * Math.max(night, eveningK * 0.85));
+        su.uComet.value = Math.min(1, ageF * visK * 1.25);
+      } else {
+        su.uComet.value = 0;
+      }
+    }
   }
 
   // Update animated water shader, seasonal snow, rain wetness, GPU foliage/wheat wind & warm fire/forge/hearth lights
@@ -40939,11 +41741,12 @@ function labels3D(W0) {
   }
   if (!sceneFocus && typeof wayLabels3D === 'function') out.push(...wayLabels3D(W0, w, h, placed3D));
   if (!sceneFocus && typeof appendOldTraceLabels3D === 'function') appendOldTraceLabels3D(W0, w, h, placed3D, out, hit3D);
+  if (!sceneFocus && typeof appendHeroLandmarkLabels3D === 'function') appendHeroLandmarkLabels3D(W0, w, h, placed3D, out, hit3D);
   el.innerHTML = out.join('');
 }
 function updateHoverRing3D(e) {
   if (!V3.on || !V3.ready || !V3.hoverRing || !S) return;
-  if (V3.dragging) { V3.hoverRing.visible = false; return; }
+  if (V3.dragging) { V3.hoverRing.visible = false; if (typeof hideHoverTip3D === 'function') hideHoverTip3D(); return; }
   const now = performance.now();
   if (now - (V3.hoverAt || 0) < 42) return;
   V3.hoverAt = now;
@@ -40955,7 +41758,7 @@ function updateHoverRing3D(e) {
   V3.ray.setFromCamera(V3.ptr, V3.cam);
   const hitG = V3.ground && V3.ray.intersectObject(V3.ground)[0];
   const camDist = hitG ? V3.cam.position.distanceTo(hitG.point) : 500;
-  let tx = null, tz = null, rad = 4, hex = 0xe6be68;
+  let tx = null, tz = null, rad = 4, hex = 0xe6be68, tipHit = null;
   // 1. Villager directly under pointer
   const hitP = V3.ray.intersectObjects([V3.bodies, V3.heads])[0];
   let person = hitP && V3.ids && V3.ids[hitP.instanceId] != null ? S._a.get(V3.ids[hitP.instanceId]) : null;
@@ -40973,19 +41776,33 @@ function updateHoverRing3D(e) {
     if (hitH && hitH.h) {
       const fp = typeof houseFootprint === 'function' ? houseFootprint(hitH.h) : { width: 10, depth: 10 };
       tx = hitH.h.x; tz = hitH.h.y; rad = Math.max(fp.width, fp.depth) * 0.64; hex = 0xd9ad54;
+      tipHit = { kind: 'house', gid: hitH.gid, hid: hitH.hid };
     } else if (typeof pickWorld === 'function') {
-      // 3. Public building / ancient monument / ruin
+      // 3. Public building / ancient monument / ruin / active construction site / landing shore
       const hw = pickWorld(wx, wz, Math.max(2, Math.min(12, camDist * 0.01)));
       if (hw && hw.kind === 'build') {
         const g0 = S._g.get(hw.gid);
         const b0 = g0 && (g0.builds || []).find(b => b.id === hw.bid);
-        if (b0) { tx = b0.x; tz = b0.y; rad = 7.4; hex = 0xd9ad54; }
+        if (b0) { tx = b0.x; tz = b0.y; rad = 7.4; hex = 0xd9ad54; tipHit = { kind: 'build', gid: hw.gid, bid: hw.bid }; }
       } else if (hw && hw.kind === 'place') {
         const p0 = (S.places || []).find(p => p.id === hw.id);
-        if (p0) { tx = p0.x; tz = p0.y; rad = 8.6; hex = 0xd9ad54; }
+        if (p0) { tx = p0.x; tz = p0.y; rad = 8.6; hex = 0xd9ad54; tipHit = { kind: 'place', id: hw.id }; }
       } else if (hw && hw.kind === 'ruin' && S.ruins && S.ruins[hw.i]) {
         const r0 = S.ruins[hw.i];
         tx = r0.x; tz = r0.y; rad = 9.0; hex = 0xc99c58;
+      }
+      if (tx == null) {
+        for (const g0 of S.groups || []) {
+          if (g0 && g0.site && Math.hypot(g0.site.x - wx, g0.site.y - wz) < 11) {
+            tx = g0.site.x; tz = g0.site.y; rad = 7.8; hex = 0xd9ad54; tipHit = { kind: 'site', gid: g0.id }; break;
+          }
+        }
+      }
+      if (tx == null && typeof firstLandingOrigin3D === 'function') {
+        const l0 = firstLandingOrigin3D(S);
+        if (l0 && Math.hypot(l0.x1 - wx, l0.y1 - wz) < 15) {
+          tx = l0.x1; tz = l0.y1; rad = 10.5; hex = 0xc9a25e; tipHit = { kind: 'landing' };
+        }
       }
     }
     // 4. Forest tree in campaign mode (signals clickable «Лесосека»)
@@ -41002,9 +41819,15 @@ function updateHoverRing3D(e) {
     V3.hoverRingMat.color.setHex(hex);
     V3.hoverRing.visible = true;
     dom.style.cursor = 'pointer';
+    if (tipHit && typeof buildHoverTipHtml3D === 'function' && typeof updateHoverTip3D === 'function') {
+      updateHoverTip3D(buildHoverTipHtml3D(S, tipHit), e.clientX, e.clientY);
+    } else if (typeof hideHoverTip3D === 'function') {
+      hideHoverTip3D();
+    }
   } else {
     V3.hoverRing.visible = false;
     dom.style.cursor = '';
+    if (typeof hideHoverTip3D === 'function') hideHoverTip3D();
   }
 }
 $('v2d').addEventListener('click', () => set3D(false));
@@ -43264,13 +44087,14 @@ const DAY_SCENE = (() => {
     return out;
   }
 
-  function queryOption(kind, who, minute) {
+  function queryOption(kind, who, minute, site) {
     if (!S || !heroOn() || !hasContract()) return null;
     const min = Math.floor(minute != null ? minute : (S.minute || 0));
-    const key = `${S.seed}:${S.tick}:${min}:${orderSig(S)}:${kind}:${who ?? ''}`;
+    const key = `${S.seed}:${S.tick}:${min}:${orderSig(S)}:${kind}:${who ?? ''}:${site ?? ''}`;
     if (st.optCache.has(key)) return st.optCache.get(key);
     const req = { day: S.tick, minute: min, kind };
     if (who != null) req.who = who;
+    if (site != null) req.site = site;
     let out = null;
     try {
       const res = SIM.dayWorkOption(S, req);
@@ -43485,7 +44309,7 @@ const DAY_SCENE = (() => {
   }
 
   /* ----- 4. Issuing dayWork orders via worker adapter ----- */
-  async function issueOrder(kind, who) {
+  async function issueOrder(kind, who, building) {
     if (!S || !heroOn() || st.busy) return null;
     if (!hasContract()) {
       st.feedback = 'Ждёт подключения С1.1 (PR #200) в движке';
@@ -43494,9 +44318,10 @@ const DAY_SCENE = (() => {
       updateDayBar(true);
       return null;
     }
-    const min = Math.floor(S.minute || 0);
-    const cmd = { day: S.tick, minute: min, kind };
+    const min = building ? workQueryMinute() : Math.floor(S.minute || 0);
+    const cmd = { day: building?.day ?? S.tick, minute: min, kind };
     if (who != null) cmd.who = who;
+    if (building) cmd.site = building.id;
 
     st.busy = true;
     st.feedback = '';
@@ -43525,6 +44350,8 @@ const DAY_SCENE = (() => {
         const untilTxt = Number.isFinite(res.until) ? ` до ${fmtMin(res.until)}` : '';
         st.feedback = target ? `Идёте подсобить ${target.name}${untilTxt}` : `Идёте на общее поле${untilTxt}`;
         st.inspectId = null;
+      } else if (kind === 'helpBuild') {
+        st.feedback = `На стройке к ${fmtMin(res.arrive)} · обратно к своему делу в ${fmtMin(res.back)}`;
       } else if (kind === 'resumeWood') {
         const arrTxt = Number.isFinite(res.back ?? res.arrive) ? ` (в лесу к ${fmtMin(res.back ?? res.arrive)})` : '';
         st.feedback = `Сворачиваете обратно в лес${arrTxt}`;
@@ -44275,6 +45102,21 @@ const DAY_SCENE = (() => {
     if (gath && Array.isArray(gath.list)) {
       for (const x of gath.list) if (x) sideById.set(x.id, x.side);
     }
+    const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
+    const rivalId = rival && !rival.quiet && rival.ch != null ? rival.ch : null;
+    const rivalYardById = new Map();
+    if (rival && !rival.quiet && rival.you && Array.isArray(rival.yards)) {
+      for (const y of rival.yards) if (y) rivalYardById.set(y.id, y);
+    }
+    const pastCueOf = entry => {
+      if (!entry) return '';
+      if (entry.k === 'promise') return entry.tone === 'bad' ? 'Помнит нарушенное слово' : 'Помнит обещание';
+      if (entry.k === 'ryad') return 'С вами в ряду';
+      if (entry.k === 'debt') return 'Держит должок';
+      if (entry.k === 'favor') return 'Помнит помощь';
+      if (entry.k === 'met') return entry.tone === 'bad' ? 'Помнит отказ' : 'Помнит визит';
+      return '';
+    };
     const hp = personPos(h.id) || h;
     const scored = [];
     for (const id of g.members || []) {
@@ -44288,14 +45130,39 @@ const DAY_SCENE = (() => {
       const side = sideById.get(m.id) || null;
       const isAlly = side === 'for' || side === 'follow';
       const isWaver = side === 'waver';
-      const prio = (need ? 300 : 0) + (isAlly ? 140 : isWaver ? 90 : 0) + (m.id === g.leader ? 50 : 0) - dist * 0.5;
+      const isRival = rivalId === m.id;
+      const rYard = rivalYardById.get(m.id) || null;
+      const visit = typeof SIM.visitView === 'function' ? SIM.visitView(S, m.id) : null;
+      const past = typeof SIM.pastView === 'function' ? SIM.pastView(S, m.id) : null;
+      const pastCue = past && past.list && past.list.length ? pastCueOf(past.list[0]) : '';
+      const prio = (isRival ? (rival.you ? 380 : 210) : 0)
+        + (need ? 300 : 0)
+        + (rYard && rival.level !== 'far' ? (rYard.thin ? 175 : 115) : 0)
+        + (isAlly ? 140 : isWaver ? 90 : 0)
+        + (pastCue ? 65 : 0)
+        + (m.id === g.leader ? 50 : 0)
+        - dist * 0.5;
       const act = shortVillagerActivity(m, g);
       let badge = '', cls = 'is-villager', sub = act;
-      if (need) {
+      if (isRival) {
+        badge = '⚔';
+        cls = 'is-villager is-rival';
+        sub = rival.you
+          ? (rival.level === 'ready' ? `Готов к перевороту (${rival.n}/${rival.needN})` : rival.level === 'near' ? `Претендент · близко (${rival.n}/${rival.needN})` : `Копает под вас (${rival.n}/${rival.needN})`)
+          : 'Претендент на власть';
+      } else if (visit && visit.away) {
+        badge = '↗';
+        cls = 'is-villager is-away';
+        sub = capFirst(visit.away);
+      } else if (need) {
         badge = '!';
         cls = 'is-villager is-need';
         const needTxt = LIVING_NEED[need.k] || (need.text && need.text.length <= 28 ? need.text.toLowerCase() : 'нужна помощь');
         sub = act && act !== 'В деревне' ? `${act} · ${needTxt}` : capFirst(needTxt);
+      } else if (rYard && rival.level !== 'far') {
+        badge = '⚑';
+        cls = 'is-villager is-waver';
+        sub = rYard.thin ? `Едва уходит к ${rival.name}` : `За ${rival.name}`;
       } else if (isAlly) {
         badge = '★';
         cls = 'is-villager is-ally';
@@ -44304,6 +45171,8 @@ const DAY_SCENE = (() => {
         badge = '⚖';
         cls = 'is-villager is-waver';
         sub = act && act !== 'В деревне' ? `Колеблется · ${act.toLowerCase()}` : 'Колеблется';
+      } else if (pastCue) {
+        sub = act && act !== 'В деревне' ? `${pastCue} · ${act.toLowerCase()}` : pastCue;
       }
       scored.push({ a: m, prio, badge, cls, sub });
     }
@@ -45163,10 +46032,32 @@ const DAY_SCENE = (() => {
 
   /* ----- 10. Card integration (Character card "Ваши дела с ...") ----- */
   function cardActionHtml(a) {
-    if (!S || !heroOn() || !dayWatch || !a) return '';
+    if (!mapActionsActive() || !a) return '';
     const h = heroA();
     if (!h || a.id === h.id || a.group !== h.group) return '';
     const g = S._g.get(h.group);
+    const site = g?.site;
+    const credit = S.hero.fieldHelp;
+    const helpBack = credit?.who === a.id && credit.building && SIM.helpBackView(S);
+    const remembered = helpBack?.who === a.id
+      ? `<div class="ci-act"><b>Вы помогли на стройке</b><small>${esc(helpBack.why)}</small></div>` : '';
+    const order = activeOrder(S);
+    if (order?.kind === 'helpBuild' && order.who === a.id) {
+      const time = activeTiming();
+      const line = time?.back != null ? `Вернётесь к своему делу в ${fmtMin(time.back)}` : '';
+      return `<div class="ci-act"><b>Помощь на стройке</b><small>${esc(line)}</small></div>`;
+    }
+    if (site?.id && site.kind !== 'field' && site.kind !== 'clear' && a.job === 'build') {
+      const min = workQueryMinute();
+      const opt = queryOption('helpBuild', a.id, min, site.id);
+      if (!opt) return remembered;
+      const label = opt.ok ? `Подсобить на стройке · ${opt.building.label}` : 'Подсобить на стройке';
+      const detail = opt.ok ? `${fmtDur(opt.minutes)} работы · на своё дело на ${fmtDur(opt.lost)} меньше` : opt.why;
+      return `${remembered}<button type="button" class="ci-act ${opt.ok ? 'primary' : 'locked'}"
+        data-ds-act="helpBuild" data-ds-who="${a.id}" data-ds-site="${esc(site.id)}" data-ds-day="${S.tick}"
+        ${!opt.ok || st.busy ? 'disabled' : ''}><b>${esc(label)}</b><small>${esc(detail)}</small></button>`;
+    }
+    if (!dayWatch) return remembered;
     const nowMin = Math.floor(S.minute || 0);
     const contract = hasContract();
     const tm = activeTiming();
@@ -45179,7 +46070,7 @@ const DAY_SCENE = (() => {
       }
       return '';
     }
-    if (!isSiteNeighbor(a, g)) return '';
+    if (!isSiteNeighbor(a, g) || site.kind !== 'field') return remembered;
     if (!contract) {
       return `<button type="button" class="ci-act locked" disabled><b>Подсобить на общем поле</b><small>Ожидает контракт С1.1 (PR #200) в движке</small></button>`;
     }
@@ -45256,6 +46147,8 @@ const DAY_SCENE = (() => {
   // Intercept direct click on an eligible dayWork neighbor on the 3D/2D map to open trail inspection (no modal, no off-plan move)
   function onPersonClick(person) {
     if (!S || !heroOn() || !dayWatch || !person || document.body.classList.contains('full-ui')) return false;
+    const site = S._g.get(person.group)?.site;
+    if (site?.kind !== 'field') return false;
     const cand = findCandidate(person.id);
     if (!cand || (!cand.opt?.ok && !cand.isSiteWorker)) return false;
     st.forestPick = null;
@@ -45539,7 +46432,8 @@ const DAY_SCENE = (() => {
         ev.stopPropagation();
         const kind = actBtn.dataset.dsAct;
         const who = actBtn.dataset.dsWho != null ? +actBtn.dataset.dsWho : undefined;
-        issueOrder(kind, who);
+        const building = kind === 'helpBuild' ? { id: actBtn.dataset.dsSite, day: +actBtn.dataset.dsDay } : null;
+        issueOrder(kind, who, building);
         return;
       }
       const closeBtn = ev.target.closest && ev.target.closest('[data-ds-close]');
@@ -47408,6 +48302,10 @@ const CAMP_HUD = (() => {
     const showForestHint = !a.house && g && g.home && isRoofTask
       && typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.forestHintAvailable === 'function'
       && DAY_SCENE.forestHintAvailable();
+    const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
+    const rivalAlert = rival && !rival.quiet && rival.you && (rival.level === 'ready' || rival.level === 'near' || rival.split) ? rival : null;
+    const fallInfo = typeof SIM.heroFall === 'function' ? SIM.heroFall(S) : null;
+    const fallAlert = fallInfo && !fallInfo.gone && !fallInfo.nowYou ? fallInfo : null;
 
     // Update 4-season SVG ring on every tick smoothly
     const cRing = $('campYearRing');
@@ -47421,6 +48319,8 @@ const CAMP_HUD = (() => {
       isRoofTask, showForestHint, ownSite ? Math.round((ownSite.prog || 0) * 10) : 0,
       g ? `${g.id}:${g.name}:${g.members.length}:${!!g.home}` : '0',
       asks.map(x => x.id).join(','), trouble, embersCnt, openOrds, drafts,
+      rivalAlert ? `${rivalAlert.ch}:${rivalAlert.level}:${rivalAlert.n}/${rivalAlert.needN}` : '',
+      fallAlert ? `${fallAlert.by}:${fallAlert.now || ''}` : '',
       work.text, work.tip, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
       drawerClosed, activeTab, menuOpen
     ].join('|');
@@ -47455,6 +48355,19 @@ const CAMP_HUD = (() => {
       if (trouble) {
         pills.push(`<button type="button" class="ca-pill ca-danger" data-camp="tab:hero" title="${esc(trouble)}">
           <i class="ca-ico">▲</i><span>Беда</span>
+        </button>`);
+      }
+      if (rivalAlert) {
+        const rTxt = rivalAlert.level === 'ready'
+          ? `Переворот назрел: ${rivalAlert.name}`
+          : `Претендент: ${rivalAlert.name} (${rivalAlert.n}/${rivalAlert.needN})`;
+        pills.push(`<button type="button" class="ca-pill ca-rival" data-camp="rival:${rivalAlert.ch}" title="Показать претендента на карте и открыть его карточку">
+          <i class="ca-ico">⚔</i><span>${esc(rTxt)}</span>
+        </button>`);
+      }
+      if (fallAlert) {
+        pills.push(`<button type="button" class="ca-pill ca-fall" data-camp="tab:hero" title="Судьба ваших построек и верных после потери власти">
+          <i class="ca-ico">⚑</i><span>После власти · правит ${esc(fallAlert.now || fallAlert.by)}</span>
         </button>`);
       }
       if (openOrds > 0) {
@@ -47800,6 +48713,16 @@ const CAMP_HUD = (() => {
         const act = cb.dataset.camp;
         if (act !== 'menu' && menuOpen) menuOpen = false;
 
+        if (act.startsWith('rival:')) {
+          const rid = +act.slice(6);
+          const ra = S._a && S._a.get(rid);
+          if (ra) {
+            if (typeof startPersonFollow === 'function') startPersonFollow(rid);
+            else { sel = rid; if (typeof card === 'function') card(); }
+            if (typeof openDrawer === 'function') openDrawer('card');
+          }
+          return;
+        }
         if (act === 'play') {
           if (typeof CHOICE !== 'undefined' && CHOICE.ff) { CHOICE.ff = false; if (typeof speedTo === 'function') speedTo('days'); }
           if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
@@ -48231,6 +49154,21 @@ const CAMP_CARDS = (() => {
     const sameGroup = h && a.group != null && a.group === h.group;
     const L = g && S._a.get(g.leader);
 
+    // 0. КМ10.4 Pretender & yard-visiting context right on the person card
+    const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
+    if (rival && !rival.quiet) {
+      if (rival.ch === a.id) {
+        const stTxt = rival.level === 'ready' ? 'людей хватает для переворота' : rival.level === 'near' ? 'уже близко к перевороту' : 'пока далеко';
+        facts.push({ icon: ICO.warn, cls: 'is-warn', html: `<b>Претендент на власть:</b> ${rival.n} из ${rival.needN} голосов (${stTxt})` });
+      } else if (rival.you) {
+        const ry = (rival.yards || []).find(y => y.id === a.id);
+        if (ry) {
+          const whyTxt = (ry.why || []).length ? ry.why.join(', ') : 'ропщет на порядки';
+          facts.push({ icon: ICO.warn, cls: 'is-warn', html: `<b>Склоняется к ${esc(rival.name)}:</b> ${esc(whyTxt)}${ry.thin ? ' · можно вернуть добрым делом' : ''}` });
+        }
+      }
+    }
+
     // 1. Need from КМ10.1 if applicable
     if (favorEntry && favorEntry.need) {
       facts.push({ icon: ICO.need, html: `<b>Нужда:</b> ${esc(favorEntry.need.text)}`, cls: 'is-need' });
@@ -48305,15 +49243,21 @@ const CAMP_CARDS = (() => {
       if (dsHtml) out.push(dsHtml);
     }
 
+    // КМ11.1: check if a visit is possible today (or if person/hero is away)
+    const visit = typeof SIM.visitView === 'function' ? SIM.visitView(S, a.id) : null;
+    const visitBlocked = visit && !visit.ok;
+    const blockWhy = visitBlocked ? (visit.away ? `Нет дома: ${visit.away}` : capFirst(visit.why || 'Сейчас не дойти')) : '';
+    const walkNote = visit && visit.ok && !visit.here && visit.km > 0 ? ` · идти ${String(visit.km).replace('.', ',')} км` : '';
+
     // 1. КМ10.1 Help in need (favor)
     if (favorInfo && favorInfo.entry && favorInfo.entry.need) {
       const f = favorInfo.all, n = favorInfo.entry.need;
-      const can = !n.busy && !f.wait && (n.give === 'work' || (n.give === 'logs' ? f.logs >= 3 : h.wealth >= n.cost));
-      const sub = can
-        ? 'Помощь оставит человека обязанным вам'
-        : n.busy ? 'Сейчас нельзя выполнить'
-          : f.wait ? `Следующая помощь через ${typeof dayWord === 'function' ? dayWord(f.wait) : f.wait + ' дн.'}`
-            : `Не хватает запаса (у вас ${typeof measW === 'function' ? measW(h.wealth) : Math.round(h.wealth)})`;
+      const can = !visitBlocked && !n.busy && !f.wait && (n.give === 'work' || (n.give === 'logs' ? f.logs >= 3 : h.wealth >= n.cost));
+      const sub = visitBlocked ? blockWhy
+        : can ? `Помощь оставит человека обязанным вам${walkNote}`
+          : n.busy ? 'Сейчас нельзя выполнить'
+            : f.wait ? `Следующая помощь через ${typeof dayWord === 'function' ? dayWord(f.wait) : f.wait + ' дн.'}`
+              : `Не хватает запаса (у вас ${typeof measW === 'function' ? measW(h.wealth) : Math.round(h.wealth)})`;
       out.push(`<button type="button" class="ci-act${can ? ' primary' : ' locked'}" data-hero-cmd="favor:${a.id}" ${can ? '' : 'disabled'}>
         <b>${can ? '' : ICO.lock}${esc(n.act)}</b><small>${esc(sub)}</small>
       </button>`);
@@ -48324,28 +49268,28 @@ const CAMP_CARDS = (() => {
       const cc = SIM.courtChoices(S, h.id, 24).find(c => c.id === a.id);
       if (cc) {
         const lbl = h.sex === 'f' ? `Позвать ${a.name} в мужья` : `Посвататься к ${a.name}`;
-        const sub = `${cc.likely ? 'Скорее согласится' : 'Скорее откажет'}${cc.why && cc.why.length ? ` · ${cc.why[0]}` : ''}`;
-        out.push(`<button type="button" class="ci-act primary" data-hero-cmd="court:${a.id}"><b>${esc(lbl)}</b><small>${esc(sub)}</small></button>`);
+        const sub = visitBlocked ? blockWhy : `${cc.likely ? 'Скорее согласится' : 'Скорее откажет'}${cc.why && cc.why.length ? ` · ${cc.why[0]}` : ''}${walkNote}`;
+        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : ' primary'}" data-hero-cmd="court:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}${esc(lbl)}</b><small>${esc(sub)}</small></button>`);
       }
     }
 
     // 3. Ryads (lodge, share field, pledge) inside same village
     if (sameG && g && g.home) {
       if (!h.house && a.house) {
-        out.push(`<button type="button" class="ci-act${!out.length ? ' primary' : ''}" data-hero-deal="lodge:${a.id}"><b>Проситься на постой</b><small>Ночевать в избе ${esc(a.name)} за долю зерна</small></button>`);
+        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : !out.length ? ' primary' : ''}" data-hero-deal="lodge:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}Проситься на постой</b><small>${visitBlocked ? esc(blockWhy) : `Ночевать в избе ${esc(a.name)} за долю зерна`}</small></button>`);
       }
       if ((g.fields || []).some(x => x.owner === a.id && !x.pledge && !x.share)) {
-        out.push(`<button type="button" class="ci-act" data-hero-deal="share:${a.id}"><b>Взять поле исполу</b><small>Пахать поле за половину урожая</small></button>`);
+        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : ''}" data-hero-deal="share:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}Взять поле исполу</b><small>${visitBlocked ? esc(blockWhy) : 'Пахать поле за половину урожая'}</small></button>`);
       }
       if ((a.wealth || 0) > 10 && (h.house || (g.fields || []).some(x => x.owner === h.id))) {
-        out.push(`<button type="button" class="ci-act" data-hero-deal="pledge:${a.id}"><b>Попросить зерна в заклад</b><small>Под залог двора или поля</small></button>`);
+        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : ''}" data-hero-deal="pledge:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}Попросить зерна в заклад</b><small>${visitBlocked ? esc(blockWhy) : 'Под залог двора или поля'}</small></button>`);
       }
       // 4. Guardian if hero has small children and this person is not an enemy/rival
       const hasSmall = (S.kids || []).some(k => k.mo === h.id || k.fa === h.id);
       const curWard = typeof wardOf === 'function' ? wardOf(h) : null;
       const rel = relationToHero(h, a);
       if (hasSmall && rel.tone !== 'bad' && a.id !== h.spouse && a.age >= 20 && a.age < 60 && (!curWard || curWard.id !== a.id)) {
-        out.push(`<button type="button" class="ci-act" data-hero-cmd="guardian:${a.id}"><b>Назвать опекуном детей</b><small>Присмотрит за малыми, если с вами случится беда</small></button>`);
+        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : ''}" data-hero-cmd="guardian:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}Назвать опекуном детей</b><small>${visitBlocked ? esc(blockWhy) : 'Присмотрит за малыми, если с вами случится беда'}</small></button>`);
       }
     }
 
@@ -48538,7 +49482,16 @@ const CAMP_CARDS = (() => {
       const bullets = [];
       const mineLine = typeof builtLineHtml === 'function' ? builtLineHtml(g.id, b.id) : ''; // КМ11.4: who it is to you
       if (mineLine) bullets.push(mineLine.replace(/^<p class="([^"]*)">|<\/p>$/g, (m, c) => c ? `<span class="${c}">` : '</span>'));
-      bullets.push(`<b>Построена:</b> г. ${yrB}${b.approvedBy != null && S._a.get(b.approvedBy) ? ` · велел ${personBtn(b.approvedBy)}` : ''}`);
+      const bAgeY = typeof buildingAgeYears3D === 'function' ? buildingAgeYears3D(S, b.built) : Math.max(0, Math.floor((S.tick || 0) / 360) - yrB);
+      const bAgeTxt = typeof buildingAgeWords3D === 'function' ? buildingAgeWords3D(bAgeY) : '';
+      const bTag = typeof buildingOwnerTag3D === 'function' ? buildingOwnerTag3D(S, b, g.id) : null;
+      const appInfo = typeof personNameAndVerb3D === 'function' ? personNameAndVerb3D(S, b.approvedBy) : null;
+      const appHtml = (!mineLine && bTag === 'hero')
+        ? ' · <b>★ по вашему приказу</b>'
+        : appInfo
+          ? ` · ${appInfo.verb} ${appInfo.alive ? personBtn(b.approvedBy) : esc(appInfo.name)}${bTag === 'line' ? ' (ваш род)' : ''}`
+          : '';
+      bullets.push(`<b>Построена:</b> г. ${yrB}${bAgeTxt ? ` (${esc(bAgeTxt)})` : ''}${appHtml}`);
       const ownTxt = b.owner?.type === 'family' && S._a.get(b.owner.id) ? `хозяин ${personBtn(b.owner.id)}` : b.owner?.type === 'faith' ? 'принадлежит вере деревни' : 'общее владение деревни';
       bullets.push(`<b>Права и доли:</b> ${ownTxt}`);
 
@@ -48709,15 +49662,698 @@ const CAMP_CARDS = (() => {
 
   return { state: STATE, placeVignetteSvg };
 })();
-/* ---------- И4.3 (Шаг 3): Диалоги, Выбор дела, Карта причин и Смена поколения (Стиль В) ---------- */
-// Transforms #focus modal screens in clean campaign mode to match:
-//   - docs/assets/concept-v2/02-dialogue-mill.jpg (You left ⇄ Interlocutor right)
-//   - docs/assets/concept-v2/05-event-cause-map.jpg (Scene vignette, dropcap, «Как к этому пришло» strip)
-//   - docs/assets/concept-v2/06-dynasty-succession.jpg (Laurel portrait medallion, milestones ribbon, heir cards)
+/* ---------- И6: Библиотека акварельно-гравюрных SVG-виньеток и орнаментов летописи (Стиль В) ---------- */
+// Self-contained procedural watercolor-ink SVG illustrations matching docs/assets/concept-v2/02, 05, 06
+// and docs/UI_VISION.md (early-medieval northern log cabins, thatch roofs, wooden watermills, rivers, pines, kurgans).
+// Zero external images, zero CDN dependencies, unique gradient IDs per render.
+
+const CHRONICLE_ART = (() => {
+  let _uid = 0;
+  const gid = p => `ca_${p}_${++_uid}`;
+
+  const INK = '#2c2218';
+  const FRAME = '#5a4326';
+
+  /* ----- Reusable miniature architectural & nature SVG builders ----- */
+  function pineSvg(x, y, s, fill, snow) {
+    const h = 34 * s, w = 13 * s;
+    return `<g transform="translate(${x},${y})">
+      <line x1="0" y1="0" x2="0" y2="${(6 * s).toFixed(1)}" stroke="#4a3420" stroke-width="${(2.2 * s).toFixed(1)}"/>
+      <polygon points="0,${(-h).toFixed(1)} ${(-w * 0.72).toFixed(1)},${(-h * 0.56).toFixed(1)} ${(w * 0.72).toFixed(1)},${(-h * 0.56).toFixed(1)}" fill="${fill}" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/>
+      <polygon points="0,${(-h * 0.72).toFixed(1)} ${(-w * 0.92).toFixed(1)},${(-h * 0.28).toFixed(1)} ${(w * 0.92).toFixed(1)},${(-h * 0.28).toFixed(1)}" fill="${fill}" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/>
+      <polygon points="0,${(-h * 0.44).toFixed(1)} ${(-w).toFixed(1)},0 ${(w).toFixed(1)},0" fill="${fill}" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/>
+      ${snow ? `<polygon points="0,${(-h).toFixed(1)} ${(-w * 0.46).toFixed(1)},${(-h * 0.70).toFixed(1)} ${(w * 0.46).toFixed(1)},${(-h * 0.70).toFixed(1)}" fill="#f2f5f7" opacity="0.92"/>
+      <path d="M${(-w * 0.56).toFixed(1)},${(-h * 0.52).toFixed(1)} Q0,${(-h * 0.62).toFixed(1)} ${(w * 0.56).toFixed(1)},${(-h * 0.52).toFixed(1)}" fill="none" stroke="#f2f5f7" stroke-width="${(2.2 * s).toFixed(1)}" stroke-linecap="round"/>` : ''}
+    </g>`;
+  }
+
+  function birchSvg(x, y, s, crownCol, accentCol) {
+    return `<g transform="translate(${x},${y})">
+      <path d="M0,2 Q${(1.5 * s).toFixed(1)},${(-12 * s).toFixed(1)} 0,${(-22 * s).toFixed(1)}" stroke="#e9e2d2" stroke-width="${(2.6 * s).toFixed(1)}" fill="none" stroke-linecap="round"/>
+      <path d="M0,2 Q${(1.5 * s).toFixed(1)},${(-12 * s).toFixed(1)} 0,${(-22 * s).toFixed(1)}" stroke="${INK}" stroke-width="0.7" fill="none" stroke-dasharray="1.8 3.2"/>
+      <ellipse cx="${(-4 * s).toFixed(1)}" cy="${(-25 * s).toFixed(1)}" rx="${(10 * s).toFixed(1)}" ry="${(8.5 * s).toFixed(1)}" fill="${crownCol}" stroke="${INK}" stroke-width="1"/>
+      <ellipse cx="${(5 * s).toFixed(1)}" cy="${(-27 * s).toFixed(1)}" rx="${(9 * s).toFixed(1)}" ry="${(8 * s).toFixed(1)}" fill="${accentCol}" stroke="${INK}" stroke-width="1"/>
+      <ellipse cx="0" cy="${(-32 * s).toFixed(1)}" rx="${(8.5 * s).toFixed(1)}" ry="${(7 * s).toFixed(1)}" fill="${crownCol}" stroke="${INK}" stroke-width="1"/>
+    </g>`;
+  }
+
+  function cabinSvg(x, y, s, opts = {}) {
+    const wall = opts.wall || '#9d764d';
+    const roof = opts.roof || '#c9a65d';
+    const snow = !!opts.snow;
+    const glow = !!opts.glow;
+    const smoke = !!opts.smoke;
+    const winCol = glow ? '#ffcf6b' : '#584432';
+    return `<g transform="translate(${x},${y}) scale(${s})">
+      ${smoke ? `<path d="M16,-36 C19,-46 13,-54 20,-64 C26,-72 22,-78 29,-86" fill="none" stroke="#f5f0e6" stroke-width="4.5" opacity="0.62" stroke-linecap="round"/>
+      <path d="M18,-38 C22,-48 16,-56 24,-66" fill="none" stroke="#ffffff" stroke-width="2.2" opacity="0.48" stroke-linecap="round"/>` : ''}
+      <rect x="-26" y="-18" width="52" height="24" fill="${wall}" stroke="${INK}" stroke-width="1.35"/>
+      <line x1="-26" y1="-12" x2="26" y2="-12" stroke="${INK}" stroke-width="0.65" opacity="0.45"/>
+      <line x1="-26" y1="-6" x2="26" y2="-6" stroke="${INK}" stroke-width="0.65" opacity="0.45"/>
+      <line x1="-26" y1="0" x2="26" y2="0" stroke="${INK}" stroke-width="0.65" opacity="0.45"/>
+      <rect x="11" y="-36" width="7" height="12" fill="#7c6e60" stroke="${INK}" stroke-width="1.1"/>
+      <polygon points="-32,-16 0,-38 32,-16" fill="${roof}" stroke="${INK}" stroke-width="1.45" stroke-linejoin="round"/>
+      ${snow ? `<polygon points="-31,-17 0,-37 31,-17 24,-15 0,-28 -24,-15" fill="#f3f7fa" opacity="0.95"/>` : `<line x1="-18" y1="-22" x2="-12" y2="-16" stroke="${INK}" stroke-width="0.7" opacity="0.35"/><line x1="12" y1="-22" x2="18" y2="-16" stroke="${INK}" stroke-width="0.7" opacity="0.35"/>`}
+      <rect x="-17" y="-11" width="10" height="9" rx="0.8" fill="${winCol}" stroke="${INK}" stroke-width="1.1"/>
+      ${glow ? `<rect x="-19" y="-13" width="14" height="13" rx="3" fill="#ffb84d" opacity="0.34"/>` : ''}
+      <line x1="-12" y1="-11" x2="-12" y2="-2" stroke="${INK}" stroke-width="0.9"/>
+      <line x1="-17" y1="-6.5" x2="-7" y2="-6.5" stroke="${INK}" stroke-width="0.9"/>
+      <rect x="6" y="-12" width="11" height="18" fill="#634529" stroke="${INK}" stroke-width="1.15"/>
+      <circle cx="14.5" cy="-3" r="1" fill="#d9ad54"/>
+    </g>`;
+  }
+
+  function frameOverlay(idBase) {
+    return `<rect x="0.75" y="0.75" width="458.5" height="124.5" fill="none" stroke="${FRAME}" stroke-width="1.5"/>
+      <rect x="3.5" y="3.5" width="453" height="119" fill="none" stroke="rgba(255,250,236,0.45)" stroke-width="0.8"/>`;
+  }
+
+  /* ----- 16 Hand-Crafted Style V Watercolor-Ink Chronicle Scenes (460x126) ----- */
+  const SCENES = {
+    season_winter() {
+      const sky = gid('sw');
+      return `<svg viewBox="0 0 460 126" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="${sky}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#89a3b8"/><stop offset="55%" stop-color="#c6d6e0"/><stop offset="100%" stop-color="#e5edf0"/></linearGradient></defs>
+        <rect width="460" height="126" fill="url(#${sky})"/>
+        <circle cx="382" cy="28" r="16" fill="#fff6df" opacity="0.78"/>
+        <path d="M0,78 Q110,56 225,74 T460,64 L460,126 L0,126 Z" fill="#d4dfe6" stroke="#6c8090" stroke-width="1.1"/>
+        <path d="M0,96 Q140,80 285,94 T460,88 L460,126 L0,126 Z" fill="#e9eff2" stroke="#7d909e" stroke-width="1.1"/>
+        <path d="M295,126 Q326,102 365,98 Q405,94 460,104 L460,126 Z" fill="#99b6c7" opacity="0.75"/>
+        ${pineSvg(38, 92, 1.05, '#466156', true)}${pineSvg(66, 86, 0.85, '#3b5349', true)}${pineSvg(92, 96, 0.72, '#4f6a5e', true)}
+        ${pineSvg(398, 86, 0.95, '#3b5349', true)}${pineSvg(428, 92, 1.1, '#466156', true)}
+        ${cabinSvg(185, 96, 1.05, { wall: '#7b5d40', roof: '#8c7d6b', snow: true, glow: true, smoke: true })}
+        ${cabinSvg(274, 92, 0.82, { wall: '#866646', roof: '#988875', snow: true, glow: true, smoke: true })}
+        <path d="M124,108 L156,108 M132,102 L132,112 M146,102 L146,112" stroke="#5b4632" stroke-width="1.4" stroke-linecap="round"/>
+        <g fill="#ffffff" opacity="0.82"><circle cx="48" cy="26" r="1.6"/><circle cx="112" cy="18" r="1.4"/><circle cx="164" cy="34" r="1.8"/><circle cx="240" cy="20" r="1.5"/><circle cx="312" cy="38" r="1.7"/><circle cx="352" cy="18" r="1.3"/><circle cx="420" cy="32" r="1.6"/><circle cx="88" cy="52" r="1.3"/><circle cx="290" cy="54" r="1.5"/></g>
+        ${frameOverlay(sky)}
+      </svg>`;
+    },
+
+    season_spring() {
+      const sky = gid('ssp');
+      return `<svg viewBox="0 0 460 126" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="${sky}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#8bb5cc"/><stop offset="60%" stop-color="#d2e4e4"/><stop offset="100%" stop-color="#f0ecdc"/></linearGradient></defs>
+        <rect width="460" height="126" fill="url(#${sky})"/>
+        <circle cx="96" cy="30" r="17" fill="#f7df99" opacity="0.82"/>
+        <path d="M180,28 Q204,16 228,24 Q246,18 262,30 Q242,36 184,35 Z" fill="#faf7ee" opacity="0.72"/>
+        <path d="M0,74 Q120,56 240,70 T460,62 L460,126 L0,126 Z" fill="#9fb77e" stroke="${INK}" stroke-width="1.15"/>
+        <path d="M0,98 Q115,82 230,96 T460,90 L460,126 L0,126 Z" fill="#89a567" stroke="${INK}" stroke-width="1.15"/>
+        <path d="M150,126 Q220,104 285,96 Q360,88 460,96 L460,118 Q365,108 292,114 Q240,118 210,126 Z" fill="#6f9fb0" stroke="${INK}" stroke-width="1"/>
+        <path d="M236,112 Q285,104 345,104 M360,106 Q408,104 446,108" stroke="#e9f2f2" stroke-width="1.5" fill="none" opacity="0.75" stroke-linecap="round"/>
+        <path d="M24,108 L128,108 M28,114 L124,114 M34,120 L118,120" stroke="#6c5234" stroke-width="2.2" opacity="0.58" stroke-linecap="round"/>
+        ${birchSvg(66, 88, 0.95, '#89b065', '#a6c77c')}${birchSvg(98, 92, 0.82, '#7ba358', '#9ec274')}
+        ${pineSvg(388, 86, 0.9, '#4c704c', false)}${birchSvg(420, 90, 0.92, '#8fb868', '#b0d182')}
+        ${cabinSvg(215, 92, 0.96, { wall: '#9a734a', roof: '#c3a45e', smoke: true })}
+        ${frameOverlay(sky)}
+      </svg>`;
+    },
+
+    season_summer() {
+      const sky = gid('ssu');
+      return `<svg viewBox="0 0 460 126" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="${sky}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#7caac6"/><stop offset="65%" stop-color="#cde0dc"/><stop offset="100%" stop-color="#eee5c9"/></linearGradient></defs>
+        <rect width="460" height="126" fill="url(#${sky})"/>
+        <circle cx="358" cy="28" r="19" fill="#f5cc68" opacity="0.88"/>
+        <path d="M0,74 Q120,58 240,72 T460,64 L460,126 L0,126 Z" fill="#7f9f5d" stroke="${INK}" stroke-width="1.15"/>
+        <path d="M0,96 Q150,82 290,94 T460,88 L460,126 L0,126 Z" fill="#97b065" stroke="${INK}" stroke-width="1.15"/>
+        <path d="M312,126 Q356,102 460,96 L460,126 Z" fill="#5e8fa3" stroke="${INK}" stroke-width="1"/>
+        <path d="M352,114 Q395,108 446,110" stroke="#f2efe4" stroke-width="1.8" fill="none" opacity="0.72" stroke-linecap="round"/>
+        ${pineSvg(36, 90, 1.0, '#3e6340', false)}${pineSvg(64, 84, 0.85, '#4b7349', false)}${birchSvg(98, 92, 0.9, '#6e944e', '#8bb05d')}
+        ${cabinSvg(194, 92, 1.0, { wall: '#9f764b', roof: '#d2b062', smoke: true })}
+        ${cabinSvg(276, 94, 0.78, { wall: '#8f6942', roof: '#b99954' })}
+        <path d="M126,112 Q165,104 205,112 T290,110" stroke="#d8be85" stroke-width="6" fill="none" opacity="0.72" stroke-linecap="round"/>
+        ${frameOverlay(sky)}
+      </svg>`;
+    },
+
+    season_autumn() {
+      const sky = gid('sau');
+      return `<svg viewBox="0 0 460 126" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="${sky}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#c4b292"/><stop offset="55%" stop-color="#e5d5b3"/><stop offset="100%" stop-color="#f2e4c4"/></linearGradient></defs>
+        <rect width="460" height="126" fill="url(#${sky})"/>
+        <circle cx="366" cy="32" r="20" fill="#e6a749" opacity="0.82"/>
+        <path d="M0,74 Q125,58 250,72 T460,64 L460,126 L0,126 Z" fill="#c7a963" stroke="${INK}" stroke-width="1.15"/>
+        <path d="M0,96 Q140,84 285,96 T460,90 L460,126 L0,126 Z" fill="#d8b96a" stroke="${INK}" stroke-width="1.15"/>
+        <path d="M170,126 Q230,104 300,98 Q380,92 460,100 L460,126 Z" fill="#6d92a3" stroke="${INK}" stroke-width="1.05"/>
+        <path d="M225,115 Q290,106 365,108" stroke="#f4ecd8" stroke-width="1.6" fill="none" opacity="0.75" stroke-linecap="round"/>
+        ${birchSvg(54, 90, 1.0, '#d68f36', '#e6b248')}${birchSvg(90, 92, 0.85, '#bd6430', '#d98a38')}
+        ${pineSvg(404, 86, 0.92, '#4d6546', false)}${birchSvg(432, 92, 0.88, '#d48632', '#e4b04a')}
+        ${cabinSvg(194, 92, 1.0, { wall: '#946d45', roof: '#cfa858', glow: true, smoke: true })}
+        <path d="M294,42 q4,-4 8,0 q4,-4 8,0 M316,32 q3,-3 6,0 q3,-3 6,0 M274,36 q3,-3 6,0 q3,-3 6,0" fill="none" stroke="${INK}" stroke-width="1.1" opacity="0.65" stroke-linecap="round"/>
+        ${frameOverlay(sky)}
+      </svg>`;
+    },
+
+    flood() {
+      const sky = gid('fl');
+      return `<svg viewBox="0 0 460 126" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="${sky}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4e616b"/><stop offset="55%" stop-color="#8da0a6"/><stop offset="100%" stop-color="#c3ccca"/></linearGradient></defs>
+        <rect width="460" height="126" fill="url(#${sky})"/>
+        <path d="M0,58 Q115,46 230,58 T460,52 L460,126 L0,126 Z" fill="#7c8772" stroke="${INK}" stroke-width="1.1"/>
+        <path d="M0,68 Q120,60 235,68 T460,64 L460,126 L0,126 Z" fill="#567c8c" stroke="${INK}" stroke-width="1.3"/>
+        <rect x="64" y="64" width="112" height="22" fill="#7c5d3a" stroke="${INK}" stroke-width="1.4"/>
+        <line x1="88" y1="64" x2="88" y2="86" stroke="${INK}" stroke-width="1.3"/><line x1="118" y1="64" x2="118" y2="86" stroke="${INK}" stroke-width="1.3"/><line x1="148" y1="64" x2="148" y2="86" stroke="${INK}" stroke-width="1.3"/>
+        <path d="M276,66 L366,60 L372,82 L282,86 Z" fill="#7c5d3a" stroke="${INK}" stroke-width="1.4"/>
+        <path d="M168,72 C192,66 226,64 256,74 C276,82 292,98 310,118 L142,118 C154,96 158,82 168,72 Z" fill="#dbe6e6" opacity="0.86"/>
+        <path d="M180,82 L212,68 L224,78 L192,92 Z M234,88 L268,74 L276,84 L242,98 Z" fill="#8b633c" stroke="${INK}" stroke-width="1.4"/>
+        <path d="M18,98 Q84,84 150,98 T290,94 T446,102" fill="none" stroke="#f5f0e6" stroke-width="2.6" opacity="0.88" stroke-linecap="round"/>
+        <path d="M46,112 Q125,100 205,114 T365,108 T456,114" fill="none" stroke="#eef4f4" stroke-width="2.1" opacity="0.72" stroke-linecap="round"/>
+        ${cabinSvg(404, 62, 0.52, { wall: '#876747', roof: '#a58c58' })}
+        <g stroke="#dce5e8" stroke-width="1.3" opacity="0.62" stroke-linecap="round">
+          <line x1="42" y1="8" x2="26" y2="46"/><line x1="104" y1="6" x2="88" y2="44"/><line x1="168" y1="10" x2="152" y2="48"/>
+          <line x1="234" y1="8" x2="218" y2="46"/><line x1="302" y1="12" x2="286" y2="50"/><line x1="370" y1="6" x2="354" y2="44"/><line x1="426" y1="10" x2="410" y2="48"/>
+        </g>
+        ${frameOverlay(sky)}
+      </svg>`;
+    },
+
+    blizzard() {
+      const sky = gid('bl');
+      return `<svg viewBox="0 0 460 126" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="${sky}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4e6274"/><stop offset="65%" stop-color="#8ca3b5"/><stop offset="100%" stop-color="#cedbe3"/></linearGradient></defs>
+        <rect width="460" height="126" fill="url(#${sky})"/>
+        <path d="M0,84 Q120,66 250,82 T460,74 L460,126 L0,126 Z" fill="#d5e0e8" stroke="#627788" stroke-width="1.2"/>
+        <g transform="skewX(-12)">
+          ${pineSvg(78, 96, 1.15, '#374e49', true)}${pineSvg(114, 90, 0.95, '#2f4440', true)}${pineSvg(146, 98, 0.85, '#3e5751', true)}
+          ${pineSvg(372, 94, 1.05, '#2f4440', true)}${pineSvg(406, 98, 0.9, '#374e49', true)}
+        </g>
+        <polygon points="222,98 254,68 286,98" fill="#8b7352" stroke="${INK}" stroke-width="1.4"/>
+        <polygon points="236,98 254,78 272,98" fill="#463322" stroke="${INK}" stroke-width="1.1"/>
+        <circle cx="254" cy="96" r="6" fill="#ffad42" opacity="0.88"/>
+        <circle cx="254" cy="96" r="14" fill="#ff9f36" opacity="0.28"/>
+        <g stroke="#ffffff" stroke-width="1.6" opacity="0.72" stroke-linecap="round">
+          <line x1="20" y1="22" x2="96" y2="34"/><line x1="120" y1="14" x2="218" y2="28"/><line x1="250" y1="24" x2="364" y2="38"/>
+          <line x1="56" y1="54" x2="152" y2="66"/><line x1="290" y1="58" x2="418" y2="72"/><line x1="168" y1="42" x2="246" y2="52"/>
+        </g>
+        ${frameOverlay(sky)}
+      </svg>`;
+    },
+
+    famine() {
+      const sky = gid('fm');
+      return `<svg viewBox="0 0 460 126" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="${sky}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#8b8274"/><stop offset="65%" stop-color="#c4b9a3"/><stop offset="100%" stop-color="#dfd3b8"/></linearGradient></defs>
+        <rect width="460" height="126" fill="url(#${sky})"/>
+        <circle cx="368" cy="30" r="16" fill="#ead8b2" opacity="0.65"/>
+        <path d="M0,76 Q130,64 260,76 T460,70 L460,126 L0,126 Z" fill="#a6936c" stroke="${INK}" stroke-width="1.2"/>
+        <path d="M16,96 L186,92 M24,106 L174,102 M34,116 L160,114" stroke="#6c593c" stroke-width="1.6" opacity="0.65"/>
+        ${cabinSvg(284, 92, 1.05, { wall: '#81674a', roof: '#988868' })}
+        <rect x="288" y="80" width="14" height="19" fill="#2e2217"/>
+        <path d="M84,96 L84,78 M112,95 L112,78 M140,94 L140,78 M76,84 L148,82 M76,90 L148,88" stroke="#5b462e" stroke-width="1.6"/>
+        <path d="M108,78 q4,-6 8,-2 q3,-2 5,2 M136,78 q4,-5 7,-2" fill="none" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M210,32 q5,-4 10,0 q5,-4 10,0 M240,22 q4,-3 8,0 q4,-3 8,0" fill="none" stroke="${INK}" stroke-width="1.2" opacity="0.72"/>
+        ${frameOverlay(sky)}
+      </svg>`;
+    },
+
+    plague() {
+      const sky = gid('pl');
+      return `<svg viewBox="0 0 460 126" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="${sky}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#354452"/><stop offset="60%" stop-color="#62737c"/><stop offset="100%" stop-color="#9ca9a8"/></linearGradient></defs>
+        <rect width="460" height="126" fill="url(#${sky})"/>
+        <path d="M366,18 A15,15 0 1,0 382,36 A12,12 0 1,1 366,18 Z" fill="#f3ebd2" opacity="0.88"/>
+        <path d="M0,78 Q120,66 240,78 T460,72 L460,126 L0,126 Z" fill="#52605d" stroke="${INK}" stroke-width="1.15"/>
+        ${pineSvg(54, 92, 0.95, '#2d3d39', false)}${pineSvg(84, 88, 0.8, '#263430', false)}${pineSvg(404, 92, 1.0, '#2d3d39', false)}
+        ${cabinSvg(186, 94, 0.96, { wall: '#665442', roof: '#59584d' })}
+        ${cabinSvg(276, 92, 0.85, { wall: '#5e4e3e', roof: '#525047', smoke: true })}
+        <path d="M0,104 Q115,92 230,104 T460,98 L460,126 L0,126 Z" fill="#cad4d0" opacity="0.46"/>
+        <path d="M0,114 Q140,104 280,114 T460,110 L460,126 L0,126 Z" fill="#e0e6e2" opacity="0.44"/>
+        ${frameOverlay(sky)}
+      </svg>`;
+    },
+
+    fire_raid() {
+      const sky = gid('fr');
+      return `<svg viewBox="0 0 460 126" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="${sky}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4e3533"/><stop offset="55%" stop-color="#9c5b43"/><stop offset="100%" stop-color="#d89d66"/></linearGradient></defs>
+        <rect width="460" height="126" fill="url(#${sky})"/>
+        <path d="M0,84 Q120,70 240,82 T460,76 L460,126 L0,126 Z" fill="#594a3b" stroke="${INK}" stroke-width="1.2"/>
+        <path d="M162,98 L178,44 L200,62 L218,28 L236,62 L258,44 L274,98 Z" fill="#b83e2b" opacity="0.82"/>
+        <path d="M182,98 L196,58 L212,72 L224,44 L238,72 L252,58 L262,98 Z" fill="#ec9f42" opacity="0.88"/>
+        <path d="M202,98 L212,74 L224,84 L232,66 L242,98 Z" fill="#ffe18c" opacity="0.85"/>
+        <g stroke="${INK}" stroke-width="1.3" fill="#6b4e32">
+          <rect x="64" y="72" width="8" height="32"/><rect x="74" y="70" width="8" height="34"/><rect x="84" y="73" width="8" height="31"/><rect x="94" y="71" width="8" height="33"/>
+          <rect x="336" y="72" width="8" height="32"/><rect x="346" y="70" width="8" height="34"/><rect x="356" y="73" width="8" height="31"/><rect x="366" y="71" width="8" height="33"/>
+        </g>
+        <path d="M138,108 L174,24 M180,108 L144,24 M284,108 L320,24 M326,108 L290,24" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/>
+        <polygon points="170,24 192,34 176,44" fill="#a22e24" stroke="${INK}" stroke-width="1.2"/>
+        <polygon points="316,24 338,34 322,44" fill="#a22e24" stroke="${INK}" stroke-width="1.2"/>
+        <path d="M106,36 Q130,18 164,18 M274,34 Q306,16 346,20" fill="none" stroke="#3a322d" stroke-width="6" opacity="0.34" stroke-linecap="round"/>
+        ${frameOverlay(sky)}
+      </svg>`;
+    },
+
+    forest_wood() {
+      const sky = gid('fw');
+      return `<svg viewBox="0 0 460 126" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="${sky}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#9cb9be"/><stop offset="60%" stop-color="#d4e0cf"/><stop offset="100%" stop-color="#ece2c4"/></linearGradient></defs>
+        <rect width="460" height="126" fill="url(#${sky})"/>
+        <path d="M0,78 Q120,64 240,76 T460,68 L460,126 L0,126 Z" fill="#7d965d" stroke="${INK}" stroke-width="1.15"/>
+        <path d="M0,100 Q150,88 300,100 T460,94 L460,126 L0,126 Z" fill="#94a365" stroke="${INK}" stroke-width="1.1"/>
+        ${pineSvg(44, 92, 1.15, '#3b5d3f', false)}${pineSvg(78, 86, 1.0, '#496d49', false)}${pineSvg(114, 94, 0.9, '#355439', false)}
+        ${pineSvg(352, 88, 1.0, '#496d49', false)}${pineSvg(390, 92, 1.15, '#3b5d3f', false)}${pineSvg(424, 94, 0.9, '#355439', false)}
+        <rect x="164" y="86" width="22" height="16" rx="2" fill="#8b6238" stroke="${INK}" stroke-width="1.3"/>
+        <ellipse cx="175" cy="86" rx="11" ry="4" fill="#d9b984" stroke="${INK}" stroke-width="1.1"/>
+        <line x1="176" y1="84" x2="194" y2="62" stroke="#6c4928" stroke-width="2.6" stroke-linecap="round"/>
+        <polygon points="188,63 200,58 197,70 189,69" fill="#8d969c" stroke="${INK}" stroke-width="1.1"/>
+        <g fill="#9e6d3d" stroke="${INK}" stroke-width="1.2">
+          <rect x="228" y="92" width="58" height="10" rx="3"/><rect x="234" y="83" width="52" height="10" rx="3"/><rect x="242" y="74" width="40" height="10" rx="3"/>
+        </g>
+        <g fill="#e5c88e" stroke="${INK}" stroke-width="1">
+          <circle cx="286" cy="97" r="4.5"/><circle cx="286" cy="88" r="4.5"/><circle cx="282" cy="79" r="4.5"/>
+        </g>
+        ${frameOverlay(sky)}
+      </svg>`;
+    },
+
+    mill_build() {
+      const sky = gid('mb');
+      return `<svg viewBox="0 0 460 126" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="${sky}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#c9bfa2"/><stop offset="60%" stop-color="#e7dbc0"/><stop offset="100%" stop-color="#f2e6cb"/></linearGradient></defs>
+        <rect width="460" height="126" fill="url(#${sky})"/>
+        <circle cx="90" cy="30" r="18" fill="#ecc062" opacity="0.78"/>
+        <path d="M0,74 Q120,62 230,72 T460,64 L460,126 L0,126 Z" fill="#b4aa6d" stroke="${INK}" stroke-width="1.15"/>
+        <path d="M0,96 Q150,86 300,96 T460,90 L460,126 L0,126 Z" fill="#6d95a6" stroke="${INK}" stroke-width="1.2"/>
+        <path d="M30,108 Q120,100 215,108 M305,112 Q375,104 446,110" stroke="#f5efe2" stroke-width="1.8" fill="none" opacity="0.78" stroke-linecap="round"/>
+        <path d="M68,98 Q112,78 156,98" fill="none" stroke="#7d5936" stroke-width="6" stroke-linecap="round"/>
+        <path d="M68,94 Q112,74 156,94" fill="none" stroke="${INK}" stroke-width="1.2"/>
+        ${cabinSvg(254, 86, 1.05, { wall: '#946b42', roof: '#c49d56', glow: true })}
+        <g transform="translate(292,94)">
+          <circle cx="0" cy="0" r="16" fill="none" stroke="#6c4928" stroke-width="3.4"/>
+          <circle cx="0" cy="0" r="16" fill="none" stroke="${INK}" stroke-width="1"/>
+          <circle cx="0" cy="0" r="3.5" fill="#6c4928" stroke="${INK}" stroke-width="1"/>
+          <path d="M-16,0 L16,0 M0,-16 L0,16 M-11,-11 L11,11 M-11,11 L11,-11" stroke="#5d3f22" stroke-width="1.6"/>
+        </g>
+        <path d="M276,110 Q294,104 316,112" stroke="#f8f5ec" stroke-width="3.2" fill="none" opacity="0.9" stroke-linecap="round"/>
+        ${birchSvg(392, 86, 0.92, '#d1923c', '#e4b352')}${pineSvg(426, 88, 0.9, '#486844', false)}
+        ${frameOverlay(sky)}
+      </svg>`;
+    },
+
+    council_law() {
+      const sky = gid('cl');
+      return `<svg viewBox="0 0 460 126" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="${sky}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#c0b7a0"/><stop offset="65%" stop-color="#e3d8be"/><stop offset="100%" stop-color="#f2e7ce"/></linearGradient></defs>
+        <rect width="460" height="126" fill="url(#${sky})"/>
+        <path d="M0,78 Q120,64 230,74 T460,68 L460,126 L0,126 Z" fill="#9ea672" stroke="${INK}" stroke-width="1.15"/>
+        <ellipse cx="230" cy="100" rx="110" ry="22" fill="#89925f" stroke="${INK}" stroke-width="1.2"/>
+        <rect x="225" y="42" width="10" height="44" fill="#7c5b38" stroke="${INK}" stroke-width="1.3"/>
+        <polygon points="235,44 274,52 235,62" fill="#b44234" stroke="${INK}" stroke-width="1.2"/>
+        <g stroke="${INK}" stroke-width="1.1">
+          <circle cx="164" cy="84" r="5" fill="#e5c7a2"/><path d="M156,104 L158,89 L170,89 L172,104 Z" fill="#6f8058"/>
+          <circle cx="192" cy="80" r="5" fill="#e0be96"/><path d="M184,100 L186,85 L198,85 L200,100 Z" fill="#8e623d"/>
+          <circle cx="268" cy="80" r="5" fill="#e4c49e"/><path d="M260,100 L262,85 L274,85 L276,100 Z" fill="#5e7688"/>
+          <circle cx="296" cy="84" r="5" fill="#dfb991"/><path d="M288,104 L290,89 L302,89 L304,104 Z" fill="#9a5040"/>
+        </g>
+        <circle cx="230" cy="96" r="6" fill="#eb9b3a" opacity="0.88"/>
+        ${cabinSvg(78, 86, 0.72, { wall: '#95704a', roof: '#c4a15a' })}${cabinSvg(386, 86, 0.72, { wall: '#8f6a44', roof: '#b89652' })}
+        ${frameOverlay(sky)}
+      </svg>`;
+    },
+
+    wedding_feast() {
+      const sky = gid('wf');
+      return `<svg viewBox="0 0 460 126" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="${sky}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#5d5872"/><stop offset="55%" stop-color="#b6876d"/><stop offset="100%" stop-color="#ecc786"/></linearGradient></defs>
+        <rect width="460" height="126" fill="url(#${sky})"/>
+        <path d="M0,78 Q125,64 235,74 T460,68 L460,126 L0,126 Z" fill="#777d56" stroke="${INK}" stroke-width="1.15"/>
+        <circle cx="230" cy="86" r="36" fill="#ffbf54" opacity="0.28"/>
+        <path d="M214,98 L224,72 L230,82 L236,68 L246,98 Z" fill="#df6e2c" opacity="0.88"/>
+        <path d="M220,98 L228,80 L234,86 L240,98 Z" fill="#ffe182" opacity="0.92"/>
+        <path d="M98,64 Q164,82 230,66 Q296,82 362,64" fill="none" stroke="#5a4124" stroke-width="1.3"/>
+        <g fill="#f3c65e" stroke="${INK}" stroke-width="0.9"><circle cx="132" cy="73" r="4"/><circle cx="176" cy="76" r="4"/><circle cx="284" cy="76" r="4"/><circle cx="328" cy="73" r="4"/></g>
+        ${cabinSvg(94, 92, 0.9, { wall: '#8d6540', roof: '#b7914c', glow: true })}${cabinSvg(368, 92, 0.9, { wall: '#8d6540', roof: '#b7914c', glow: true })}
+        <rect x="164" y="96" width="132" height="8" rx="1.5" fill="#7d5632" stroke="${INK}" stroke-width="1.2"/>
+        ${frameOverlay(sky)}
+      </svg>`;
+    },
+
+    sea_voyage() {
+      const sky = gid('sv');
+      return `<svg viewBox="0 0 460 126" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="${sky}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#87a6b8"/><stop offset="58%" stop-color="#cad8da"/><stop offset="100%" stop-color="#ebe4d1"/></linearGradient></defs>
+        <rect width="460" height="126" fill="url(#${sky})"/>
+        <path d="M0,74 Q82,52 150,74 L150,90 L0,90 Z" fill="#8e9c78" stroke="${INK}" stroke-width="1.15"/>
+        <rect x="0" y="76" width="460" height="50" fill="#5b8498"/>
+        <path d="M0,76 L460,76" stroke="${INK}" stroke-width="1.1"/>
+        <path d="M24,96 Q90,88 158,96 T300,94 T440,98 M58,112 Q145,104 235,112 T415,110" stroke="#e9f0f0" stroke-width="1.8" fill="none" opacity="0.65" stroke-linecap="round"/>
+        <g transform="translate(254,84)">
+          <path d="M-46,-2 C-38,14 38,14 48,-2 C44,-6 40,-10 38,-12 L34,-2 L-34,-2 L-38,-12 C-42,-10 -44,-6 -46,-2 Z" fill="#7a5330" stroke="${INK}" stroke-width="1.4"/>
+          <line x1="0" y1="-2" x2="0" y2="-52" stroke="#53371e" stroke-width="2.4"/>
+          <path d="M-24,-44 Q0,-48 24,-44 Q32,-26 22,-12 Q0,-16 -22,-12 Q-14,-28 -24,-44 Z" fill="#f2e7cf" stroke="${INK}" stroke-width="1.3"/>
+          <path d="M-12,-45 Q-4,-28 -10,-13 M8,-45 Q16,-28 10,-13" stroke="#a63c2e" stroke-width="5" opacity="0.82" fill="none"/>
+        </g>
+        <path d="M352,32 q5,-4 10,0 q5,-4 10,0 M384,42 q4,-3 8,0 q4,-3 8,0" fill="none" stroke="${INK}" stroke-width="1.1" opacity="0.65"/>
+        ${frameOverlay(sky)}
+      </svg>`;
+    },
+
+    omen_ancient() {
+      const sky = gid('om');
+      return `<svg viewBox="0 0 460 126" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="${sky}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2c3d54"/><stop offset="55%" stop-color="#5d7282"/><stop offset="100%" stop-color="#b8b7a2"/></linearGradient></defs>
+        <rect width="460" height="126" fill="url(#${sky})"/>
+        <path d="M108,24 L178,16 L172,22 Z" fill="#f7df96" opacity="0.72"/>
+        <circle cx="177" cy="18" r="3.5" fill="#fff6d4"/>
+        <g fill="#f6ebd0" opacity="0.82"><circle cx="62" cy="22" r="1.2"/><circle cx="242" cy="18" r="1.4"/><circle cx="318" cy="28" r="1.1"/><circle cx="388" cy="20" r="1.5"/><circle cx="422" cy="36" r="1.1"/></g>
+        <path d="M0,84 Q120,66 230,78 T460,74 L460,126 L0,126 Z" fill="#6f7c62" stroke="${INK}" stroke-width="1.2"/>
+        <ellipse cx="230" cy="96" rx="88" ry="20" fill="#617052" stroke="${INK}" stroke-width="1.2"/>
+        <g fill="#959388" stroke="${INK}" stroke-width="1.45" stroke-linejoin="round">
+          <polygon points="172,88 180,44 198,40 202,88"/><polygon points="214,90 220,30 242,28 248,90"/><polygon points="262,88 268,48 284,46 288,88"/>
+        </g>
+        <path d="M226,48 L236,48 M231,42 L231,64 M225,56 L237,56" stroke="#d8b566" stroke-width="1.3" opacity="0.78" stroke-linecap="round"/>
+        ${pineSvg(64, 94, 0.9, '#314438', false)}${pineSvg(394, 94, 0.95, '#314438', false)}
+        ${frameOverlay(sky)}
+      </svg>`;
+    },
+
+    court_trade() {
+      const sky = gid('ct');
+      return `<svg viewBox="0 0 460 126" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><linearGradient id="${sky}" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#c9c0a8"/><stop offset="65%" stop-color="#e8dec6"/><stop offset="100%" stop-color="#f5ecd6"/></linearGradient></defs>
+        <rect width="460" height="126" fill="url(#${sky})"/>
+        <path d="M0,80 Q130,68 260,78 T460,72 L460,126 L0,126 Z" fill="#b7ad7c" stroke="${INK}" stroke-width="1.15"/>
+        ${cabinSvg(114, 88, 0.88, { wall: '#946e47', roof: '#c49f58' })}
+        ${cabinSvg(352, 88, 0.88, { wall: '#8f6942', roof: '#b5904e' })}
+        <g transform="translate(230,78)">
+          <line x1="0" y1="-34" x2="0" y2="24" stroke="#6c4d26" stroke-width="3" stroke-linecap="round"/>
+          <line x1="-22" y1="24" x2="22" y2="24" stroke="#6c4d26" stroke-width="3" stroke-linecap="round"/>
+          <line x1="-32" y1="-26" x2="32" y2="-26" stroke="#8a6228" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M-32,-26 L-42,-4 L-22,-4 Z M32,-26 L22,-4 L42,-4 Z" fill="none" stroke="${INK}" stroke-width="1.1"/>
+          <path d="M-44,-4 Q-32,8 -20,-4 Z M20,-4 Q32,8 44,-4 Z" fill="#d4a448" stroke="${INK}" stroke-width="1.2"/>
+        </g>
+        <ellipse cx="174" cy="100" rx="11" ry="13" fill="#cdb586" stroke="${INK}" stroke-width="1.2"/>
+        <ellipse cx="286" cy="100" rx="11" ry="13" fill="#cdb586" stroke="${INK}" stroke-width="1.2"/>
+        ${frameOverlay(sky)}
+      </svg>`;
+    }
+  };
+
+  function seasonKey(w) {
+    const s = w && typeof SIM !== 'undefined' && typeof SIM.seasonOf === 'function'
+      ? SIM.seasonOf(w.tick, w.climate)
+      : Math.floor(((w?.tick || 0) % 360) / 90);
+    return ['season_winter', 'season_spring', 'season_summer', 'season_autumn'][s] || 'season_summer';
+  }
+
+  function sceneForEvent(e, w) {
+    const t = String(e?.type || '').toLowerCase();
+    const txt = `${e?.text || ''} ${e?.why || ''}`.toLowerCase();
+    if (/flood|павод|разлив|запруд/.test(t + ' ' + txt)) return SCENES.flood();
+    if (/storm|frost|cold|метел|мороз|вьюг/.test(t + ' ' + txt)) return SCENES.blizzard();
+    if (/famine|drought|thirst|голод|засух|неурож/.test(t + ' ' + txt)) return SCENES.famine();
+    if (/plague|sick|мор|хвор|болезн/.test(t + ' ' + txt)) return SCENES.plague();
+    if (/war|battle|raid|conquest|revolt|coup|revenge|feud|пожар|набег|сеч|переворот|сожг/.test(t + ' ' + txt)) return SCENES.fire_raid();
+    if (/wood|forest|лес|рубк|брёвн|бревн/.test(t + ' ' + txt)) return SCENES.forest_wood();
+    if (/mill|bridge|build|house|мельн|мост|строй|изб|амбар/.test(t + ' ' + txt)) return SCENES.mill_build();
+    if (/wed|rite|feast|свад|пир|посидел|обряд/.test(t + ' ' + txt)) return SCENES.wedding_feast();
+    if (/boat|sea|ship|pier|fleet|лодк|мор|пристан|замор|высадк/.test(t + ' ' + txt)) return SCENES.sea_voyage();
+    if (/omen|sacred|shrine|kurgan|myth|faith|знамен|курган|прежн|святил|комет|вер/.test(t + ' ' + txt)) return SCENES.omen_ancient();
+    if (/law|council|elect|veche|совет|вече|закон|сход|обыч/.test(t + ' ' + txt)) return SCENES.council_law();
+    if (/trade|debt|court|deal|ryad|торг|долг|суд|ряд|спор|сделк/.test(t + ' ' + txt)) return SCENES.court_trade();
+    return SCENES[seasonKey(w || S)]();
+  }
+
+  function sceneForChoice(x, w) {
+    if (!x) return SCENES[seasonKey(w || S)]();
+    const k = String(x.k || '');
+    const txt = `${x.title || ''} ${(x.why || []).join(' ')}`.toLowerCase();
+    if (k === 'season') return SCENES[seasonKey(w || S)]();
+    if (k === 'war' || k === 'threat' || k === 'feud' || k === 'retainer') return SCENES.fire_raid();
+    if (k === 'wed') return SCENES.wedding_feast();
+    if (k === 'faith') return SCENES.omen_ancient();
+    if (k === 'court' || k === 'pledge' || k === 'ryadIn') return SCENES.court_trade();
+    if (k === 'place' || k === 'hands' || k === 'boss') return SCENES.mill_build();
+    if (k === 'hered' || k === 'exile' || k === 'band') return SCENES.council_law();
+    if (/метел|мороз|вьюг|зим/.test(txt)) return SCENES.blizzard();
+    if (/павод|разлив|запруд|вод/.test(txt)) return SCENES.flood();
+    if (/лес|брёвн|бревн|охот|звер/.test(txt)) return SCENES.forest_wood();
+    if (/мельн|строй|изб|постой/.test(txt)) return SCENES.mill_build();
+    if (/голод|хлеб|зерн|засух/.test(txt)) return SCENES.famine();
+    if (/мор|хвор|болезн/.test(txt)) return SCENES.plague();
+    if (/лодк|море|берег|пристан/.test(txt)) return SCENES.sea_voyage();
+    return SCENES[seasonKey(w || S)]();
+  }
+
+  function sceneForSeason(w) {
+    return SCENES[seasonKey(w || S)]();
+  }
+
+  /* ----- Botanical corner filigree SVG (02-dialogue-mill.jpg & 06-dynasty-succession.jpg) ----- */
+  const CORNER_SVG = `<svg viewBox="0 0 44 44" aria-hidden="true">
+    <path d="M3,41 L3,9 C3,5 5,3 9,3 L41,3" fill="none" stroke="#9e7438" stroke-width="1.35" opacity="0.72"/>
+    <path d="M7,36 C8,22 14,12 28,8 C22,14 14,22 11,31" fill="none" stroke="#8a6228" stroke-width="1.05" opacity="0.68" stroke-linecap="round"/>
+    <path d="M13,17 C9,14 9,9 14,9 C16,12 16,15 13,17 Z M22,12 C21,8 25,6 28,9 C26,12 24,13 22,12 Z M11,26 C7,25 6,21 9,19 C12,21 12,24 11,26 Z" fill="#b48942" opacity="0.45" stroke="#8a6228" stroke-width="0.8"/>
+    <circle cx="7" cy="7" r="2.2" fill="#b48234" opacity="0.75"/>
+  </svg>`;
+
+  function cornersHtml() {
+    return `<span class="cm-crn tl" aria-hidden="true">${CORNER_SVG}</span>
+      <span class="cm-crn tr" aria-hidden="true">${CORNER_SVG}</span>
+      <span class="cm-crn bl" aria-hidden="true">${CORNER_SVG}</span>
+      <span class="cm-crn br" aria-hidden="true">${CORNER_SVG}</span>`;
+  }
+
+  function laurelWreathSvg() {
+    return `<svg class="cm-laurel" viewBox="0 0 180 112" aria-hidden="true">
+      <g fill="none" stroke="#9e722b" stroke-width="2" stroke-linecap="round">
+        <path d="M48,96 C22,78 20,38 48,14"/>
+        <path d="M132,96 C158,78 160,38 132,14"/>
+      </g>
+      <g fill="#c99b49" stroke="#7d581d" stroke-width="0.9">
+        <ellipse cx="32" cy="76" rx="8" ry="3.8" transform="rotate(-32 32 76)"/>
+        <ellipse cx="26" cy="58" rx="8.5" ry="4" transform="rotate(-12 26 58)"/>
+        <ellipse cx="28" cy="40" rx="8" ry="3.8" transform="rotate(14 28 40)"/>
+        <ellipse cx="38" cy="24" rx="7.5" ry="3.5" transform="rotate(36 38 24)"/>
+        <ellipse cx="44" cy="84" rx="7" ry="3.5" transform="rotate(-48 44 84)"/>
+        <ellipse cx="148" cy="76" rx="8" ry="3.8" transform="rotate(32 148 76)"/>
+        <ellipse cx="154" cy="58" rx="8.5" ry="4" transform="rotate(12 154 58)"/>
+        <ellipse cx="152" cy="40" rx="8" ry="3.8" transform="rotate(-14 152 40)"/>
+        <ellipse cx="142" cy="24" rx="7.5" ry="3.5" transform="rotate(-36 142 24)"/>
+        <ellipse cx="136" cy="84" rx="7" ry="3.5" transform="rotate(48 136 84)"/>
+      </g>
+    </svg>`;
+  }
+
+  return {
+    SCENES,
+    sceneForEvent,
+    sceneForChoice,
+    sceneForSeason,
+    cornersHtml,
+    laurelWreathSvg
+  };
+})();
+/* ---------- И6: Интерактивное «Древо рода» и выгрузка летописи династии (Стиль В) ---------- */
+// Renders a parchment multi-generation family tree (parents -> hero + spouse -> children -> grandchildren)
+// inside #heroPane («Семья») and on the Dynasty Succession screen (06-dynasty-succession.jpg),
+// plus «Сохранить летопись рода» plain-text saga chronicle download.
+
+const FAMILY_TREE = (() => {
+  function personById(id) {
+    if (id == null || !S) return null;
+    if (S._a && S._a.has(id)) return { ...S._a.get(id), _alive: true };
+    if (typeof SIM !== 'undefined' && typeof SIM.personOf === 'function') {
+      const p = SIM.personOf(S, id);
+      if (p) return { ...p, _alive: !!(S._a && S._a.has(p.id)) };
+    }
+    const d = (S.dead || []).find(x => x && x.id === id);
+    return d ? { ...d, _alive: false } : null;
+  }
+
+  function parentsOf(p) {
+    const out = [];
+    const seen = new Set();
+    const push = id => {
+      if (id == null || seen.has(id)) return;
+      const m = personById(id);
+      if (m) { seen.add(id); out.push(m); }
+    };
+    push(p.father);
+    push(p.mother);
+    if (Array.isArray(p.parents)) p.parents.forEach(push);
+    return out.slice(0, 2);
+  }
+
+  function childrenOf(rootId) {
+    const grown = [];
+    const seen = new Set();
+    const matches = o => o && (o.mother === rootId || o.father === rootId || (Array.isArray(o.parents) && o.parents.includes(rootId)));
+    for (const a of (S.agents || [])) {
+      if (matches(a) && !seen.has(a.id)) {
+        seen.add(a.id);
+        grown.push({ ...a, _alive: true });
+      }
+    }
+    for (const d of (S.dead || [])) {
+      if (matches(d) && !seen.has(d.id)) {
+        seen.add(d.id);
+        grown.push({ ...d, _alive: false });
+      }
+    }
+    grown.sort((a, b) => (b._alive - a._alive) || ((b.age || 0) - (a.age || 0)));
+    const small = (S.kids || []).filter(k => k && (k.mo === rootId || k.fa === rootId))
+      .map(k => ({
+        _small: true,
+        _alive: true,
+        sex: k.sex || 'm',
+        age: Math.max(0, (S.tick - (k.t || 0)) / 360),
+        t: k.t || 0
+      }));
+    return { grown, small };
+  }
+
+  function grandkidsCount(cid) {
+    let n = 0;
+    for (const a of (S.agents || [])) if (a.mother === cid || a.father === cid) n++;
+    for (const k of (S.kids || [])) if (k && (k.mo === cid || k.fa === cid)) n++;
+    return n;
+  }
+
+  function miniNodeHtml(m, opts = {}) {
+    const isHero = !!opts.isHero;
+    const tag = opts.roleTag || '';
+    const alive = m._alive !== false;
+    const isSmall = !!m._small;
+    const port = !isSmall && typeof CAMP_HUD !== 'undefined' && CAMP_HUD.portraitSvg
+      ? CAMP_HUD.portraitSvg(m, { tag: `ft_${opts.slot || ''}_${m.id ?? 'k'}` })
+      : `<svg viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" fill="#ece0c4"/><circle cx="48" cy="40" r="16" fill="#dfb995" stroke="#2c241b" stroke-width="2"/><path d="M26,82 C28,62 68,62 70,82 Z" fill="${m.sex === 'f' ? '#a56d5b' : '#6c8058'}" stroke="#2c241b" stroke-width="2"/></svg>`;
+    const name = isSmall ? (m.sex === 'f' ? 'Дочь' : 'Сын') : (m.name || 'Безымянный');
+    const ageTxt = typeof yearsW === 'function' ? yearsW(m.age || 0) : `${Math.floor(m.age || 0)} л.`;
+    const diedYr = !alive && Number.isFinite(m.died) ? `уш. г. ${Math.floor(m.died / 360)}` : (!alive ? 'в памяти' : ageTxt);
+    const gk = opts.showGrandkids && !isSmall && m.id != null ? grandkidsCount(m.id) : 0;
+    const g = !isSmall && m.group != null && S._g && S._g.get(m.group);
+    const extra = gk > 0 ? `детей: ${gk}` : (g && opts.showVillage ? `«${g.name}»` : '');
+    const cls = `ft-node${isHero ? ' is-hero' : ''}${!alive ? ' is-dead' : ''}${isSmall ? ' is-small' : ''}`;
+    const body = `<span class="ft-port">${port}${isHero ? '<i class="ft-you">Вы</i>' : !alive ? '<i class="ft-rip" title="Ушёл из жизни">✦</i>' : ''}</span>
+      <span class="ft-meta">
+        ${tag ? `<em class="ft-role">${esc(tag)}</em>` : ''}
+        <b class="ft-name">${esc(name)}</b>
+        <small class="ft-sub">${esc(diedYr)}${extra ? ` · ${esc(extra)}` : ''}</small>
+      </span>`;
+    if (alive && !isSmall && m.id != null) {
+      return `<button type="button" class="${cls}" data-person="${m.id}" title="Открыть карточку ${esc(name)}">${body}</button>`;
+    }
+    return `<div class="${cls}">${body}</div>`;
+  }
+
+  function renderHtml(rootId, opts = {}) {
+    const root = personById(rootId);
+    if (!root) return '';
+    const parents = parentsOf(root);
+    const spouse = root.spouse != null ? personById(root.spouse) : null;
+    const { grown, small } = childrenOf(root.id);
+    const kids = [...grown.slice(0, 5), ...small.slice(0, Math.max(0, 6 - Math.min(5, grown.length)))];
+    const hasLineage = parents.length > 0 || !!spouse || kids.length > 0;
+    if (!hasLineage && opts.hideIfEmpty) return '';
+
+    const parentsRow = parents.length ? `<div class="ft-gen ft-parents">
+      <span class="ft-gen-lbl">Родители</span>
+      <div class="ft-row">${parents.map((p, i) => miniNodeHtml(p, { slot: 'p' + i, roleTag: p.sex === 'f' ? 'Мать' : 'Отец' })).join('')}</div>
+      <div class="ft-stem" aria-hidden="true"><span></span></div>
+    </div>` : '';
+
+    const coupleRow = `<div class="ft-gen ft-core">
+      <div class="ft-row ft-couple">
+        ${miniNodeHtml(root, { isHero: !opts.deadRoot, slot: 'root', roleTag: opts.deadRoot ? 'Ушедший герой' : 'Ваш герой' })}
+        ${spouse ? `<span class="ft-knot" title="Брак">❦</span>${miniNodeHtml(spouse, { slot: 'sp', roleTag: spouse.sex === 'f' ? 'Жена' : 'Муж' })}` : ''}
+      </div>
+    </div>`;
+
+    const kidsRow = kids.length ? `<div class="ft-gen ft-kids">
+      <div class="ft-stem" aria-hidden="true"><span></span></div>
+      <span class="ft-gen-lbl">Дети и продолжение рода (${grown.length + small.length})</span>
+      <div class="ft-row ft-kids-row">${kids.map((c, i) => miniNodeHtml(c, {
+        slot: 'k' + i,
+        roleTag: c._small ? 'Малое дитя' : (c.sex === 'f' ? 'Дочь' : 'Сын'),
+        showVillage: true,
+        showGrandkids: true
+      })).join('')}</div>
+      ${grown.length + small.length > kids.length ? `<p class="ft-more">И ещё ${grown.length + small.length - kids.length} в роду</p>` : ''}
+    </div>` : `<p class="ft-empty">Детей пока нет — продолжить род некому.</p>`;
+
+    return `<div class="ft-wrap${opts.compact ? ' is-compact' : ''}">${parentsRow}${coupleRow}${kidsRow}</div>`;
+  }
+
+  function exportChronicle(personId) {
+    const p = personById(personId);
+    if (!p || !S) return false;
+    const g = p.group != null && S._g && S._g.get(p.group);
+    const ep = typeof SIM !== 'undefined' && typeof SIM.epitaph === 'function'
+      ? (SIM.epitaph(S, p) || SIM.epitaph(S, p.id))
+      : null;
+    const epTxt = ep ? (ep.text || ep) : '';
+    const diedTick = (S.hero && S.hero.id === p.id && S.hero.dead) ? S.hero.dead : (p.died || S.tick);
+    const bornYr = Math.max(0, Math.floor((diedTick - (p.age || 0) * 360) / 360));
+    const endYr = Math.floor(diedTick / 360);
+    const parents = parentsOf(p).map(x => x.name).join(' и ');
+    const spouse = p.spouse != null ? personById(p.spouse) : null;
+    const { grown, small } = childrenOf(p.id);
+    const lines = [
+      `================================================================`,
+      `СТО ЗИМ — ЛЕТОПИСЬ РОДА: ${(p.name || 'Герой').toUpperCase()}`,
+      `================================================================`,
+      `Остров (сид): ${S.seed}`,
+      `Годы жизни: г. ${bornYr} — г. ${endYr} (${Math.floor(p.age || 0)} лет)`,
+      g ? `Община: «${g.name}»` : `Община: вольный путь`,
+      parents ? `Родители: ${parents}` : null,
+      spouse ? `Супруг(а): ${spouse.name}` : null,
+      grown.length ? `Дети: ${grown.map(c => `${c.name} (${Math.floor(c.age || 0)} л.${c._alive ? '' : ', в памяти'})`).join(', ')}` : null,
+      small.length ? `Малые дети: ${small.length}` : null,
+      ``,
+      epTxt ? `ЭПИТАФИЯ:\n«${epTxt}»\n` : null,
+      `ХРОНИКА ЖИЗНИ:`
+    ].filter(x => x !== null);
+
+    const bio = Array.isArray(p.bio) ? p.bio : [];
+    if (!bio.length) {
+      lines.push('  Записей в летописи немного — тихая жизнь на берегу.');
+    } else {
+      for (const b of bio) {
+        if (!b || !b[2]) continue;
+        const dt = typeof SIM !== 'undefined' && typeof SIM.date === 'function'
+          ? SIM.date(b[0] || 0, S.climate)
+          : `год ${Math.floor((b[0] || 0) / 360)}`;
+        lines.push(`  • ${dt}: ${b[2]}`);
+      }
+    }
+    lines.push('', `Сохранено в год ${Math.floor((S.tick || 0) / 360)} саги Мглистого острова.`);
+
+    try {
+      const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const slug = String(p.name || 'geroj').toLowerCase().replace(/[^a-zа-яё0-9_-]+/gi, '-');
+      a.href = url;
+      a.download = `letopis-roda-${slug}-g${endYr}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  return {
+    renderHtml,
+    exportChronicle,
+    personById
+  };
+})();
+/* ---------- И6: Иллюстрированный Совет сезона, Диалоги, Карта причин, Страница года и Смена поколения (Стиль В) ---------- */
+// Transforms #focus modal screens and #campAsks in clean campaign mode to match:
+//   - docs/assets/concept-v2/02-dialogue-mill.jpg (You left ⇄ Interlocutor right, speech tail, motives, give⇄take)
+//   - docs/assets/concept-v2/05-event-cause-map.jpg (16 watercolor vignettes, wax seal, «Как к этому пришло», participant chips)
+//   - docs/assets/concept-v2/06-dynasty-succession.jpg (Oak-laurel medallion, milestones ribbon, heirs, family tree, chronicle export)
+//   - СХ.3 «Совет сезона» (unified illustrated council scroll with portraits, statuses & map-peek; preserves all test selectors!)
 // Observer mode («Атлас Эпох») and src/engine/ remain 100% untouched.
 
 const CAMP_MODALS = (() => {
   const _origChoice = typeof choiceCard === 'function' ? choiceCard : null;
+  const _origCouncil = typeof councilCard === 'function' ? councilCard : null;
+  const _origSideRow = typeof sideRowHtml === 'function' ? sideRowHtml : null;
   const _origYear = typeof yearCard === 'function' ? yearCard : null;
   const _origDeath = typeof heroDeath === 'function' ? heroDeath : null;
   const _origFocus = typeof focus === 'function' ? focus : null;
@@ -48736,7 +50372,19 @@ const CAMP_MODALS = (() => {
     return `<span class="cm-dc">${esc(first)}</span>${esc(rest)}`;
   }
 
-  /* ----- 1. Clean contour SVG icons for choice options ----- */
+  function corners() {
+    return typeof CHRONICLE_ART !== 'undefined' ? CHRONICLE_ART.cornersHtml() : '';
+  }
+
+  function eventSceneSvg(typeOrEv) {
+    if (typeof CHRONICLE_ART !== 'undefined') {
+      const e = typeof typeOrEv === 'string' ? { type: typeOrEv } : (typeOrEv || {});
+      return CHRONICLE_ART.sceneForEvent(e, S);
+    }
+    return '';
+  }
+
+  /* ----- 1. Clean contour SVG icons for choice options & seasons ----- */
   const OPT_ICO = {
     rule: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18l-2-10-4.5 4L12 5l-2.5 7L5 8z"/></svg>',
     build: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3-3a6 6 0 0 1-7.8 7.8l-6.3 6.3a2 2 0 1 1-2.8-2.8l6.3-6.3a6 6 0 0 1 7.8-7.8z"/></svg>',
@@ -48748,6 +50396,9 @@ const CAMP_MODALS = (() => {
     learn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
     star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9-4.3-4.1 5.9-.9z"/></svg>'
   };
+
+  const SEASON_GLYPH = ['❄', '🌱', '☀', '🍂'];
+  const SEASON_NAMES = ['Зима', 'Весна', 'Лето', 'Осень'];
 
   function iconForOpt(key, label) {
     const s = `${key} ${label}`.toLowerCase();
@@ -48762,7 +50413,6 @@ const CAMP_MODALS = (() => {
     return OPT_ICO.star;
   }
 
-  // Extracts compact cost/state badges from an option's prose so the eye scans it in 0.3s
   function ruPl(raw, one, few, many) {
     const n = parseFloat(String(raw).replace(',', '.'));
     if (!Number.isFinite(n)) return many;
@@ -48770,6 +50420,7 @@ const CAMP_MODALS = (() => {
     const a = Math.abs(Math.round(n)), d = a % 10, h = a % 100;
     return d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many;
   }
+
   function extractCostBadge(text) {
     const s = String(text || '');
     const mLogs = s.match(/(\d+(?:[.,]\d+)?)\s*(?:воз[а-я]*\s+)?бр[её]в[а-я]*/i);
@@ -48783,90 +50434,189 @@ const CAMP_MODALS = (() => {
     return null;
   }
 
-  /* ----- 2. Atmospheric watercolor-ink SVG scene banners for Event Focus (05-event-cause-map.jpg) ----- */
-  function eventSceneSvg(type) {
-    const t = String(type || '');
-    if (/war|battle|raid|conquest|coup|revolt|revenge|feud/.test(t)) {
-      return `<svg viewBox="0 0 460 112" aria-hidden="true">
-        <defs><linearGradient id="es_w" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#69534b"/><stop offset="100%" stop-color="#c49a74"/></linearGradient></defs>
-        <rect width="460" height="112" fill="url(#es_w)"/>
-        <path d="M0 78 Q120 62 240 74 T460 68 L460 112 L0 112 Z" fill="#5e5243" stroke="#2c241b" stroke-width="1.4"/>
-        <path d="M88 32 Q108 16 132 14 M110 40 Q132 24 156 26 M320 36 Q340 20 366 22" fill="none" stroke="#d8cfc0" stroke-width="3.5" opacity="0.55" stroke-linecap="round"/>
-        <path d="M168 90 L182 40 L204 56 L220 26 L236 56 L258 40 L272 90 Z" fill="#b44a38" opacity="0.72"/>
-        <path d="M190 90 L200 54 L214 68 L224 44 L236 68 L248 54 L256 90 Z" fill="#e6a64c" opacity="0.82"/>
-        <path d="M150 96 L186 24 M192 96 L156 24 M276 96 L312 24 M318 96 L282 24" stroke="#2c241b" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M180 24 L196 34 L184 44 Z M306 24 L322 34 L310 44 Z" fill="#9c3428" stroke="#2c241b" stroke-width="1.2"/>
-        <rect x="0.75" y="0.75" width="458.5" height="110.5" fill="none" stroke="#4a3925" stroke-width="1.5"/>
-      </svg>`;
+  /* ----- 2. Structured «Вы отдаёте ⇄ Вы получаете» exchange preview (02-dialogue-mill.jpg) ----- */
+  function extractExchangeTerms(x) {
+    if (!x || !Array.isArray(x.opts) || !x.opts.length) return null;
+    const first = x.opts[0];
+    const title = String(x.title || '');
+    const optTxt = `${first[1] || ''} ${first[2] || ''}`;
+    const termsTxt = `${title} ${optTxt}`;
+    const give = [], get = [];
+
+    if (x.k === 'lodge' || /постой/i.test(title)) {
+      give.push('Кров в вашей избе');
+      const mG = title.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i) || optTxt.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i);
+      get.push(mG ? `${mG[1]} ${ruPl(mG[1], 'мера', 'меры', 'мер')} зерна в год` : 'Плата зерном каждый год');
+      get.push('Благодарность и доверие');
+    } else if (/исполу/i.test(title)) {
+      give.push('Поле на сезон');
+      get.push('Половина урожая после жатвы');
+      get.push('Укрепление связи');
+    } else if (x.k === 'pledge' || /заклад/i.test(title)) {
+      const mG = title.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i) || optTxt.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i);
+      give.push(mG ? `${mG[1]} ${ruPl(mG[1], 'мера', 'меры', 'мер')} зерна сейчас` : 'Зерно в долг');
+      get.push('Заклад двора или поля');
+      get.push('Обязательство соседа');
+    } else if (x.k === 'ryadIn') {
+      const mG = termsTxt.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i);
+      const mL = termsTxt.match(/(\d+(?:[.,]\d+)?)\s*(?:воз[а-я]*\s+)?бр[её]в[а-я]*/i);
+      const mD = termsTxt.match(/(\d+)\s*дн[яей]*/i);
+      if (mG) give.push(`${mG[1]} ${ruPl(mG[1], 'мера', 'меры', 'мер')} зерна`);
+      if (mL) give.push(`${mL[1]} ${ruPl(mL[1], 'бревно', 'бревна', 'брёвен')}`);
+      if (mD) give.push(`${mD[1]} дн. работы`);
+      if (!give.length) give.push('Условия по ряду');
+      if (/мельниц|помол/i.test(termsTxt)) get.push('Доля помола после жатвы');
+      else if (/поле|урож/i.test(termsTxt)) get.push('Доля урожая с поля');
+      else get.push('Выгода по уговору');
+      get.push('Укрепление связи');
+    } else {
+      const mG = optTxt.match(/(?:отдать|отдадите|уйдёт|минус|−|-)\s*(\d+(?:[.,]\d+)?)\s*мер/i);
+      const mL = optTxt.match(/(\d+(?:[.,]\d+)?)\s*(?:воз[а-я]*\s+)?бр[её]в/i);
+      if (mG) give.push(`${mG[1]} ${ruPl(mG[1], 'мера', 'меры', 'мер')} зерна`);
+      if (mL) give.push(`${mL[1]} ${ruPl(mL[1], 'воз', 'воза', 'возов')} брёвен`);
+      if (give.length) {
+        if (/довер|друг|обязан|поддерж|слава|уваж/i.test(optTxt)) get.push('Доверие и добрая слава');
+        if (/долг|верн|зерн|выгод/i.test(optTxt)) get.push('Обязательство в вашу пользу');
+        if (!get.length) get.push('Ответное расположение');
+      }
     }
-    if (/famine|drought|thirst|flood|storm|plague|cold|frost/.test(t)) {
-      return `<svg viewBox="0 0 460 112" aria-hidden="true">
-        <defs><linearGradient id="es_f" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#5a6c75"/><stop offset="100%" stop-color="#b4c0be"/></linearGradient></defs>
-        <rect width="460" height="112" fill="url(#es_f)"/>
-        <path d="M0 68 Q110 52 230 66 T460 60 L460 112 L0 112 Z" fill="#638794" stroke="#2c241b" stroke-width="1.4"/>
-        <path d="M18 82 Q70 70 130 84 T260 80 T400 86 T460 80" fill="none" stroke="#f2ece0" stroke-width="2.5" opacity="0.8"/>
-        <path d="M40 96 Q110 86 190 98 T360 94 T450 98" fill="none" stroke="#f2ece0" stroke-width="2" opacity="0.65"/>
-        <path d="M140 76 L168 58 L200 66 L192 84 Z M240 62 L292 50 L300 72 L252 80 Z" fill="#8b6942" stroke="#2c241b" stroke-width="1.6"/>
-        <path d="M60 14 L46 48 M120 10 L106 44 M186 16 L172 50 M260 12 L246 46 M336 16 L322 50 M404 12 L390 46" stroke="#dce5e8" stroke-width="1.4" opacity="0.65" stroke-linecap="round"/>
-        <rect x="0.75" y="0.75" width="458.5" height="110.5" fill="none" stroke="#4a3925" stroke-width="1.5"/>
-      </svg>`;
-    }
-    if (/wed|rite|feast|harvest|birth|build|mill|bridge/.test(t)) {
-      return `<svg viewBox="0 0 460 112" aria-hidden="true">
-        <defs><linearGradient id="es_h" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#d8cca9"/><stop offset="100%" stop-color="#f0e2bc"/></linearGradient></defs>
-        <rect width="460" height="112" fill="url(#es_h)"/>
-        <circle cx="350" cy="34" r="22" fill="#e8ba58" opacity="0.75"/>
-        <path d="M0 76 Q140 62 280 74 T460 68 L460 112 L0 112 Z" fill="#c7b87a" stroke="#2c241b" stroke-width="1.3"/>
-        <rect x="148" y="46" width="84" height="38" fill="#a88154" stroke="#2c241b" stroke-width="1.6"/>
-        <path d="M136 48 L190 20 L244 48 Z" fill="#d8b56c" stroke="#2c241b" stroke-width="1.7"/>
-        <rect x="172" y="58" width="16" height="14" fill="#f3d88e" stroke="#2c241b" stroke-width="1.3"/>
-        <rect x="200" y="58" width="16" height="26" fill="#6f4f2f" stroke="#2c241b" stroke-width="1.3"/>
-        <path d="M74 68 C66 54 78 38 92 40 C100 30 116 36 116 50 C124 58 114 70 100 70 Z" fill="#d9a142" stroke="#2c241b" stroke-width="1.3"/>
-        <path d="M312 68 C306 54 318 40 330 42 C340 32 356 38 354 52 C362 58 352 70 338 70 Z" fill="#5e7c51" stroke="#2c241b" stroke-width="1.3"/>
-        <rect x="0.75" y="0.75" width="458.5" height="110.5" fill="none" stroke="#4a3925" stroke-width="1.5"/>
-      </svg>`;
-    }
-    // Default chronicle scroll landscape (laws, customs, oaths, omens)
-    return `<svg viewBox="0 0 460 112" aria-hidden="true">
-      <defs><linearGradient id="es_d" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#c9d4d4"/><stop offset="100%" stop-color="#e9dfc6"/></linearGradient></defs>
-      <rect width="460" height="112" fill="url(#es_d)"/>
-      <path d="M0 74 Q115 58 230 70 T460 64 L460 112 L0 112 Z" fill="#b9be9b" stroke="#2c241b" stroke-width="1.3"/>
-      <path d="M0 90 Q130 80 260 92 T460 86 L460 112 L0 112 Z" fill="#8bb0bd" opacity="0.68"/>
-      <path d="M188 78 L196 34 L214 30 L220 78 Z M234 80 L240 24 L262 22 L268 80 Z M282 78 L288 38 L302 36 L306 78 Z" fill="#9a988e" stroke="#2c241b" stroke-width="1.5"/>
-      <rect x="0.75" y="0.75" width="458.5" height="110.5" fill="none" stroke="#4a3925" stroke-width="1.5"/>
-    </svg>`;
+    if (!give.length || !get.length) return null;
+    return { give: give.slice(0, 2), get: get.slice(0, 2) };
   }
 
-  /* ----- 3. Helper: Hero mini-resources strip for left portrait in dialogues ----- */
+  /* ----- 3. Hero resources, relations & motive tag helpers ----- */
   function heroResourcesMini(a) {
+    if (!a) return '';
     const grain = typeof measW === 'function' ? measW(a.wealth) : `${Math.round(a.wealth || 0)} мер`;
-    const logs = S.hero && S.hero.logs ? ` · ${Math.round(S.hero.logs)} брёвен` : '';
-    return `У вас: ${grain}${logs}`;
+    const logs = S.hero && S.hero.logs >= 0.05 ? ` · ${S.hero.logs.toFixed(1).replace('.', ',')} воза брёвен` : '';
+    const roof = a.house && !a.lodger ? ' · свой дом' : a.house ? ' · на постое' : ' · шалаш';
+    return `У вас: ${grain}${logs}${roof}`;
   }
 
   function relationBadgeFor(h, who) {
     if (!h || !who) return { label: 'Собеседник', tone: 'neutral', mood: 'neutral' };
     if (h.spouse === who.id) return { label: who.sex === 'f' ? 'Ваша жена' : 'Ваш муж', tone: 'gold', mood: 'friend' };
+    if (who.mother === h.id || who.father === h.id) return { label: who.sex === 'f' ? 'Ваша дочь' : 'Ваш сын', tone: 'gold', mood: 'friend' };
+    if (h.mother === who.id || h.father === who.id) return { label: who.sex === 'f' ? 'Ваша мать' : 'Ваш отец', tone: 'gold', mood: 'friend' };
     const b = (who.bonds && who.bonds[h.id]) || (h.bonds && h.bonds[who.id]);
     if (b) {
-      if (b[0] === 'enemy') return { label: 'Ваш враг', tone: 'bad', mood: 'foe' };
-      if (b[0] === 'rival') return { label: who.sex === 'f' ? 'Ваша соперница' : 'Ваш соперник', tone: 'bad', mood: 'foe' };
-      if (b[0] === 'friend' || b[0] === 'sworn') return { label: 'Ваш друг', tone: 'good', mood: 'friend' };
-      if (b[0] === 'love') return { label: 'Возлюбленные', tone: 'gold', mood: 'friend' };
+      if (b[0] === 'enemy') return { label: 'Ваш враг', tone: 'bad', mood: 'foe', note: b[2] };
+      if (b[0] === 'rival') return { label: who.sex === 'f' ? 'Ваша соперница' : 'Ваш соперник', tone: 'bad', mood: 'foe', note: b[2] };
+      if (b[0] === 'friend' || b[0] === 'sworn') return { label: b[0] === 'sworn' ? 'Побратим' : 'Ваш друг', tone: 'good', mood: 'friend', note: b[2] };
+      if (b[0] === 'love') return { label: 'Возлюбленные', tone: 'gold', mood: 'friend', note: b[2] };
+      if (b[0] === 'debt') return { label: 'Связан долгом', tone: 'warn', mood: 'neutral', note: b[2] };
     }
     const t = (who.trust && who.trust[h.id]) || 0;
     if (t <= -0.15) return { label: who.sex === 'f' ? 'Недоверчива к вам' : 'Недоверчив к вам', tone: 'bad', mood: 'foe' };
     if (t >= 0.25) return { label: 'Доверяет вам', tone: 'good', mood: 'friend' };
+    if (who.role === 'leader' && who.group === h.group) return { label: 'Глава вашей деревни', tone: 'gold', mood: 'neutral' };
     return { label: who.group === h.group ? 'Из вашей общины' : 'Из соседей', tone: 'neutral', mood: 'neutral' };
   }
 
+  function motiveTone(txt) {
+    const s = String(txt || '').toLowerCase();
+    if (/враг|ссор|обид|недовер|голод|бед|долг|риск|боит|мор|зима|шалаш/.test(s)) return 'bad';
+    if (/довер|друг|родн|помог|благодар|верн|добр/.test(s)) return 'good';
+    return 'warn';
+  }
+
   function personRoleLine(a) {
-    const g = a && a.group != null && S._g.get(a.group);
-    const role = !g ? 'Одиночка' : a.role === 'leader' ? `Вождь «${g.name}»` : a.role === 'retainer' ? 'Дружинник' : `${a.sex === 'f' ? 'Общинница' : 'Общинник'} «${g.name}»`;
+    if (!a) return '';
+    const g = a.group != null && S._g.get(a.group);
+    const role = !g ? 'Одиночка' : a.role === 'leader' ? `Вождь «${g.name}»` : a.role === 'retainer' ? 'Дружинник' : a.role === 'priest' ? 'Жрец' : `${a.sex === 'f' ? 'Общинница' : 'Общинник'} «${g.name}»`;
     return `${role}, ${typeof yearsW === 'function' ? yearsW(a.age) : Math.floor(a.age) + ' л.'}`;
   }
 
-  /* ----- 4. Override choiceCard (Dialogue 02 + Compact 2-col Grid for Season/Choices) ----- */
+  function seasonChoiceOptionsHtml(x, isPlace) {
+    const useGrid = !isPlace && x.opts.length >= 3;
+    const h = heroA();
+    const logsNow = S.hero ? (S.hero.logs || 0) : 0;
+    const optsHtml = x.opts.map(([k, label, then], idx) => {
+      let badge = extractCostBadge(then);
+      if (x.k === 'season' && k === 'roof' && !badge && !h?.house) {
+        badge = { text: logsNow >= 0.05 ? `${logsNow.toFixed(1).replace('.', ',')}/6 возов` : 'первая крыша', tone: 'wood' };
+      }
+      const ico = iconForOpt(k, label);
+      return `<button type="button" class="cm-card-opt${idx === 0 && !useGrid ? ' primary' : ''}${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">
+        <div class="cm-co-head">
+          <span class="cm-co-ico">${isPlace ? `<i>${idx + 1}</i>` : ico}</span>
+          <b>${esc(label)}</b>
+          ${badge ? `<span class="cm-cost tone-${badge.tone}">${esc(badge.text)}</span>` : ''}
+        </div>
+        ${then ? `<span class="cm-co-sub">${esc(then)}</span>` : ''}
+      </button>`;
+    }).join('');
+    return { useGrid, optsHtml };
+  }
+
+  /* ----- 4. Styled Side Petition Card (both inside «Совет сезона» and floating #campAsks) ----- */
+  function buildPetitionRowHtml(x, inCouncil) {
+    const left = Math.max(1, Math.round(x.left || 1));
+    const h = heroA();
+    const who = x.who != null && S._a && S._a.get(x.who);
+    const rel = who ? relationBadgeFor(h, who) : null;
+    const port = who && typeof CAMP_HUD !== 'undefined' && CAMP_HUD.portraitSvg
+      ? CAMP_HUD.portraitSvg(who, { tag: `${inCouncil ? 'cn' : 'sd'}_${x.id}` })
+      : '';
+    const dueTxt = x.council != null && x.council > S.tick ? 'до совета' : `ещё ${typeof dayWord === 'function' ? dayWord(left) : left + ' дн.'}`;
+    const defLabel = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
+    const optsHtml = x.opts.map(([k, label, then], idx) => {
+      const b = inCouncil ? extractCostBadge(then) : null;
+      return `<button type="button" class="ca-opt${idx === 0 ? ' is-main' : ''}${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}" title="${esc(then || label)}">
+        <span>${esc(label)}</span>${b ? `<em class="ca-chip tone-${b.tone}">${esc(b.text)}</em>` : ''}
+      </button>`;
+    }).join('');
+
+    if (!inCouncil) {
+      // Compact Style V parchment letter in floating #campAsks
+      return `<div class="ca-row cm-aside-letter" data-ask-row="${x.id}">
+        <div class="ca-letter-top">
+          ${port ? `<button type="button" class="ca-mini-port" data-person="${who.id}" title="${esc(who.name)}">${port}</button>` : `<span class="ca-mini-ico">${ASK_ICON[x.k] || '◆'}</span>`}
+          <div class="ca-letter-meta">
+            <div class="ca-head"><b>${esc(x.title)}</b><span class="ca-left" title="Не решите — будет «${esc(defLabel)}»">${esc(dueTxt)}</span></div>
+            ${who ? `<div class="ca-who-line"><span>${esc(who.name)}</span>${rel ? `<em class="ci-rel tone-${rel.tone}">${esc(rel.label)}</em>` : ''}</div>` : ''}
+            ${x.why && x.why[0] ? `<p class="ca-why">${esc(x.why[0])}</p>` : ''}
+          </div>
+        </div>
+        <div class="ca-opts">${optsHtml}<button type="button" class="ca-more" data-ask-open="${x.id}">Подробнее</button></div>
+      </div>`;
+    }
+
+    // Rich illustrated petition card inside the Seasonal Council scroll
+    const whyMain = x.why && x.why[0] ? x.why[0] : '';
+    const whyTags = (x.why || []).slice(1, 3);
+    return `<div class="ca-row cm-pet-card" data-ask-row="${x.id}">
+      <div class="cm-pet-body">
+        ${port
+          ? `<button type="button" class="cm-pet-port" data-person="${who.id}" title="Открыть карточку ${esc(who.name)}">${port}</button>`
+          : `<div class="cm-pet-badge">${ASK_ICON[x.k] || '◆'}</div>`}
+        <div class="cm-pet-info">
+          <div class="ca-head">
+            <b>${esc(x.title)}</b>
+            <span class="ca-left" title="Не решите — будет «${esc(defLabel)}»">${esc(dueTxt)}</span>
+          </div>
+          ${who ? `<div class="cm-pet-who">
+            <button type="button" class="cm-pet-name" data-person="${who.id}">${esc(who.name)}</button>
+            <span class="cm-pet-role">${esc(personRoleLine(who))}</span>
+            ${rel ? `<span class="ci-rel tone-${rel.tone}">${esc(rel.label)}</span>` : ''}
+            <button type="button" class="cm-peek-btn" data-cm-peek="${who.id}" title="Показать ${esc(who.name)} на карте">На карте</button>
+          </div>` : ''}
+          ${whyMain ? `<p class="cm-pet-quote">«${esc(whyMain)}»</p>` : ''}
+          ${whyTags.length ? `<div class="cm-pet-tags">${whyTags.map(t => `<span class="cm-wtag tone-${motiveTone(t)}">${esc(t)}</span>`).join('')}</div>` : ''}
+          <div class="ca-opts">${optsHtml}<button type="button" class="ca-more" data-ask-open="${x.id}">Подробнее</button></div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  if (_origSideRow) {
+    sideRowHtml = function (x) {
+      if (!inCleanCampaign() || !x) return _origSideRow(x);
+      return buildPetitionRowHtml(x, false);
+    };
+  }
+
+  /* ----- 5. Override choiceCard (02-dialogue-mill.jpg + Illustrated Non-Person Choice) ----- */
   if (_origChoice) {
     choiceCard = function (x) {
       if (!inCleanCampaign() || !x) return _origChoice(x);
@@ -48885,13 +50635,17 @@ const CAMP_MODALS = (() => {
       const def = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
       const whyList = (x.why || []).filter(Boolean);
 
-      // A) Dialogue with a specific person: concept-v2/02-dialogue-mill.jpg
+      // A) Two-Portrait Illustrated Dialogue: docs/assets/concept-v2/02-dialogue-mill.jpg
       if (who && who.id !== h?.id && !isPlace) {
         const rel = relationBadgeFor(h, who);
         const heroPort = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(h, { tag: 'dlgH' }) : '';
         const whoPort = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(who, { tag: 'dlgW', mood: rel.mood }) : '';
         const speech = whyList[0] || '';
-        const tags = whyList.slice(1);
+        const tags = [...whyList.slice(1)];
+        if (rel.note && !tags.some(t => t.toLowerCase().includes(rel.note.slice(0, 14).toLowerCase()))) {
+          tags.unshift(rel.note);
+        }
+        const exch = extractExchangeTerms(x);
 
         const optsHtml = x.opts.map(([k, label, then], idx) => {
           const badge = extractCostBadge(then);
@@ -48902,7 +50656,21 @@ const CAMP_MODALS = (() => {
           </button>`;
         }).join('');
 
-        box.innerHTML = `<div class="cm-modal cm-dialogue">
+        const exchHtml = exch ? `<div class="cm-exch">
+          <span class="cm-kicker">Суть уговора</span>
+          <div class="cm-exch-grid">
+            <div class="cm-exch-col"><em>Вы отдаёте</em><ul>${exch.give.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+            <div class="cm-exch-arr" aria-hidden="true">⇄</div>
+            <div class="cm-exch-col"><em>Вы получаете</em><ul>${exch.get.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+          </div>
+        </div>` : '';
+
+        const motiveHeading = rel.tone === 'bad'
+          ? `Почему ${esc(who.name)} сомневается`
+          : `Что важно учесть`;
+
+        box.innerHTML = `<div class="cm-modal cm-dialogue cm-ornate">
+          ${corners()}
           <button type="button" class="cm-x" id="go" aria-label="Отложить разговор" title="Отложить разговор">×</button>
           <div class="cm-title-orn"><h3>${dropcapTitle(x.title)}</h3></div>
           <div class="cm-duet">
@@ -48917,11 +50685,15 @@ const CAMP_MODALS = (() => {
               <button type="button" class="cm-dframe plain" data-person="${who.id}" title="Открыть карточку ${esc(who.name)}">${whoPort}</button>
               <b class="cm-dname">${esc(who.name)}</b>
               <span class="cm-drole">${esc(personRoleLine(who))}</span>
-              <span class="ci-rel tone-${rel.tone}">${esc(rel.label)}</span>
+              <div class="cm-other-meta">
+                <span class="ci-rel tone-${rel.tone}">${esc(rel.label)}</span>
+                <button type="button" class="cm-peek-btn" data-cm-peek="${who.id}" title="Показать на карте">На карте</button>
+              </div>
             </div>
           </div>
-          ${speech ? `<div class="cm-speech"><p>${esc(speech)}</p></div>` : ''}
-          ${tags.length ? `<div class="cm-why-tags"><span class="cm-kicker">Что важно учесть</span><div>${tags.map(t => `<span class="cm-wtag">${esc(t)}</span>`).join('')}</div></div>` : ''}
+          ${speech ? `<div class="cm-speech has-tail"><p>«${esc(speech.replace(/^[«"]|[»"]$/g, ''))}»</p></div>` : ''}
+          ${tags.length ? `<div class="cm-why-tags"><span class="cm-kicker">${motiveHeading}</span><div>${tags.slice(0, 4).map(t => `<span class="cm-wtag tone-${motiveTone(t)}">${esc(t)}</span>`).join('')}</div></div>` : ''}
+          ${exchHtml}
           <div class="cm-ans">
             <span class="cm-kicker">Ваш ответ</span>
             <div class="cm-opt-stack">${optsHtml}</div>
@@ -48938,28 +50710,20 @@ const CAMP_MODALS = (() => {
         return;
       }
 
-      // B) Place selection (КМ9.2, dock-side) or Season / General choice (compact 2-column grid)
-      const useGrid = !isPlace && x.opts.length >= 3;
+      // B) Illustrated Place selection (КМ9.2, dock-side) or Season / Thematic Choice
       const keepHtml = x.k === 'season'
         ? `<label class="cm-keep"><input type="checkbox" id="askKeep"${CHOICE.keep ? ' checked' : ''}><span><b>Держаться этого дела</b> — позовём при перемене, беде или малом запасе</span></label>`
         : '';
+      const { useGrid, optsHtml } = seasonChoiceOptionsHtml(x, isPlace);
+      const sceneBanner = !isPlace && typeof CHRONICLE_ART !== 'undefined'
+        ? `<div class="cm-scene-wrap cm-scene-compact">${CHRONICLE_ART.sceneForChoice(x, S)}<span class="cm-wax-seal" aria-hidden="true">${ASK_ICON[x.k] || '❖'}</span></div>`
+        : '';
 
-      const optsHtml = x.opts.map(([k, label, then], idx) => {
-        const badge = extractCostBadge(then);
-        const ico = iconForOpt(k, label);
-        return `<button type="button" class="cm-card-opt${idx === 0 && !useGrid ? ' primary' : ''}${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">
-          <div class="cm-co-head">
-            <span class="cm-co-ico">${isPlace ? `<i>${idx + 1}</i>` : ico}</span>
-            <b>${esc(label)}</b>
-            ${badge ? `<span class="cm-cost tone-${badge.tone}">${esc(badge.text)}</span>` : ''}
-          </div>
-          ${then ? `<span class="cm-co-sub">${esc(then)}</span>` : ''}
-        </button>`;
-      }).join('');
-
-      box.innerHTML = `<div class="cm-modal${isPlace ? ' cm-place-pick' : ''}">
+      box.innerHTML = `<div class="cm-modal${isPlace ? ' cm-place-pick' : ' cm-ornate'}">
+        ${isPlace ? '' : corners()}
         <button type="button" class="cm-x" id="go" aria-label="Подумать потом" title="Подумать потом">×</button>
-        <div class="cm-eyebrow">${x.k === 'season' ? 'Дело на сезон' : isPlace ? 'Выбор места на карте' : 'Решать вам'}</div>
+        ${sceneBanner}
+        <div class="cm-eyebrow">${x.k === 'season' ? `Дело на сезон · ${esc(SIM.date(S.tick, S.climate))}` : isPlace ? 'Выбор места на карте' : 'Решать вам'}</div>
         <h3 class="cm-h3">${dropcapTitle(x.title)}</h3>
         ${whyList.length ? `<div class="cm-ctx">${whyList.map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}
         <div class="${useGrid ? 'cm-grid' : 'cm-opt-stack'}">${optsHtml}</div>
@@ -48976,15 +50740,125 @@ const CAMP_MODALS = (() => {
     };
   }
 
-  /* ----- 5. Override focus() — Event & Cause Chain Strip (concept-v2/05-event-cause-map.jpg) ----- */
+  /* ----- 6. Override councilCard — Flagship Illustrated «Совет сезона» (СХ.3) ----- */
+  if (_origCouncil) {
+    councilCard = function (x) {
+      if (!inCleanCampaign()) return _origCouncil(x);
+
+      CHOICE.councilDone = S.tick;
+      playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
+      const rest = typeof sideAsks === 'function' ? sideAsks() : [];
+      const h = heroA();
+      const g = h && h.group != null && S._g.get(h.group);
+      const box = $('focus');
+      box.style.setProperty('--c', C.slate);
+      box.classList.remove('dock-side');
+      box.classList.add('cm-wide');
+
+      if (x) { CHOICE.shown.add(x.id); CHOICE.open = x.id; }
+      else CHOICE.open = null;
+
+      const sIdx = typeof SIM.seasonOf === 'function' ? SIM.seasonOf(S.tick, S.climate) : Math.floor(((S.tick || 0) % 360) / 90);
+      const yr = Math.floor((S.tick || 0) / 360);
+      const heroPort = h && typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(h, { tag: 'cnh' }) : '';
+      const sceneSvg = typeof CHRONICLE_ART !== 'undefined' ? CHRONICLE_ART.sceneForSeason(S) : '';
+      const standing = h && typeof heroStanding === 'function' ? heroStanding(h) : '';
+
+      let workSecHtml = '';
+      if (x) {
+        const whyList = (x.why || []).filter(Boolean);
+        const { useGrid, optsHtml } = seasonChoiceOptionsHtml(x, false);
+        const keepHtml = x.k === 'season'
+          ? `<label class="cm-keep"><input type="checkbox" id="askKeep"${CHOICE.keep ? ' checked' : ''}><span><b>Держаться этого дела</b> — позовём при перемене, беде или малом запасе</span></label>`
+          : '';
+        workSecHtml = `<div class="cm-sec cm-council-work">
+          <span class="cm-kicker">${esc(x.title || 'Дело на сезон')}</span>
+          ${whyList.length ? `<div class="cm-ctx">${whyList.map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}
+          <div class="${useGrid ? 'cm-grid' : 'cm-opt-stack'}">${optsHtml}</div>
+          ${keepHtml}
+        </div>`;
+      }
+
+      const petitionsHtml = rest.length ? `<div class="cm-council">
+        <span class="cm-kicker">Ждут вашего слова · ${rest.length}</span>
+        <div class="cm-pet-list">${rest.map(r => buildPetitionRowHtml(r, true)).join('')}</div>
+      </div>` : '';
+
+      const footHint = x
+        ? `Через ${typeof dayWord === 'function' ? dayWord(Math.max(1, Math.round(x.left || 3))) : 'несколько дней'} решится само: «${(x.opts.find(o => o[0] === x.def) || [])[1] || ''}».`
+        : 'Не решите сейчас — просьбы останутся письмами сбоку до своего срока.';
+
+      box.innerHTML = `<div class="cm-modal cm-council-scroll cm-ornate">
+        ${corners()}
+        <button type="button" class="cm-x" id="go" aria-label="Закрыть совет" title="Закрыть">×</button>
+        <div class="cm-scene-wrap cm-scene-compact">
+          ${sceneSvg}
+          <span class="cm-wax-seal" aria-hidden="true">${SEASON_GLYPH[sIdx] || '❖'}</span>
+        </div>
+        <div class="cm-eyebrow">Совет сезона · ${esc(SEASON_NAMES[sIdx] || '')}, год ${yr}${g ? ` · «${esc(g.name)}»` : ''}</div>
+        <h3 class="cm-h3">${dropcapTitle(x ? 'Совет нового сезона' : 'Что ждёт вашего слова')}</h3>
+        ${h ? `<div class="cm-hero-strip">
+          <div class="cm-dframe gold small">${heroPort}</div>
+          <div class="cm-hs-info">
+            <div class="cm-hs-top"><b>${esc(h.name)}</b><span>${esc(personRoleLine(h))}</span></div>
+            <div class="cm-hs-res">${esc(heroResourcesMini(h))}</div>
+            ${standing ? `<div class="cm-hs-stand">${standing}</div>` : ''}
+          </div>
+        </div>` : ''}
+        ${workSecHtml}
+        ${petitionsHtml}
+        <div class="cm-foot">
+          <span>${esc(footHint)}</span>
+          ${(!x || rest.length) ? `<button type="button" class="cm-btn-primary cm-council-go" data-cm-council-go>${x ? 'Остальное — потом' : 'Жить дальше'}</button>` : `<button type="button" class="cm-link" data-cm-council-go>Подумать потом</button>`}
+        </div>
+      </div>`;
+      box.hidden = false;
+
+      const closeResume = () => {
+        box.hidden = true;
+        box.classList.remove('cm-wide');
+        CHOICE.open = null;
+        lastStop = performance.now();
+        playing = true;
+        syncPlay();
+        if (typeof heroGuideRender === 'function') heroGuideRender(true);
+      };
+      const closePause = () => {
+        box.hidden = true;
+        box.classList.remove('cm-wide');
+        CHOICE.open = null;
+        if (typeof heroGuideRender === 'function') heroGuideRender(true);
+      };
+      $('go').onclick = x ? closePause : closeResume;
+      box.querySelector('[data-cm-council-go]')?.addEventListener('click', closeResume);
+      if (typeof sideAsksRender === 'function') sideAsksRender();
+    };
+  }
+
+  /* ----- 7. Override focus() — Event Vignette, Cause Chain & Participant Portraits (05-event-cause-map.jpg) ----- */
   function buildCauseStrip(root) {
     if (typeof collectCauses !== 'function') return [];
     const { events } = collectCauses(root);
     const ordered = [...events.values()].sort((a, b) => (a.t - b.t) || (a.id - b.id));
     if (ordered.length <= 1) return [];
-    // Pick up to 3 steps: earliest cause, middle/previous, and current event
     if (ordered.length <= 3) return ordered;
     return [ordered[0], ordered[ordered.length - 2], ordered[ordered.length - 1]];
+  }
+
+  function eventParticipantsHtml(e) {
+    const ids = Array.isArray(e?.as) ? e.as.slice(0, 5) : [];
+    const alive = ids.map(id => S._a && S._a.get(id)).filter(Boolean);
+    if (!alive.length) return '';
+    return `<div class="cm-sec">
+      <span class="cm-kicker">Кого это задело</span>
+      <div class="cm-part-row">${alive.map(p => {
+        const port = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(p, { tag: 'evp_' + p.id }) : '';
+        return `<button type="button" class="cm-part-chip" data-event-person="${p.id}" title="Показать ${esc(p.name)} на карте">
+          <span class="cm-part-port">${port}</span>
+          <span><b>${esc(p.name)}</b><small>${esc(yearsW(p.age))}</small></span>
+        </button>`;
+      }).join('')}</div>
+    </div>`;
   }
 
   if (_origFocus) {
@@ -49014,9 +50888,10 @@ const CAMP_MODALS = (() => {
         <span class="cm-kicker">Как к этому пришло</span>
         <div class="cm-chain">${strip.map((ev, i) => {
           const isCur = ev.id === e.id;
-          const short = ev.text.length > 52 ? ev.text.slice(0, 50) + '…' : ev.text;
+          const short = ev.text.length > 54 ? ev.text.slice(0, 52) + '…' : ev.text;
+          const sI = Math.floor(((ev.t || 0) % 360) / 90);
           return `${i > 0 ? '<span class="cm-arr">→</span>' : ''}<button type="button" class="cm-cnode${isCur ? ' cur' : ''}" data-ev="${ev.id}" title="${esc(ev.text)}">
-            <b>г. ${Math.floor((ev.t || 0) / 360)}</b><span>${esc(short)}</span>
+            <b>${SEASON_GLYPH[sI] || ''} г. ${Math.floor((ev.t || 0) / 360)}</b><span>${esc(short)}</span>
           </button>`;
         }).join('')}</div>
       </div>` : '';
@@ -49025,21 +50900,25 @@ const CAMP_MODALS = (() => {
         <summary>Полная карта причин</summary><div class="cause-viewport" role="region" aria-label="Карта причин" tabindex="0"></div>
         <p class="who cause-more" hidden>На карте ближайшие причины.</p></details>` : '';
 
-      const peopleHtml = typeof eventPeople === 'function' ? eventPeople(e) : '';
+      const partChips = eventParticipantsHtml(e);
+      const peopleHtml = !partChips && typeof eventPeople === 'function' ? eventPeople(e) : '';
 
-      box.innerHTML = `<div class="cm-modal cm-event">
+      box.innerHTML = `<div class="cm-modal cm-event cm-ornate">
+        ${corners()}
         <button type="button" class="cm-x" id="cmEvX" aria-label="Закрыть">×</button>
         <div class="cm-scene-wrap">
-          ${eventSceneSvg(e.type)}
+          ${eventSceneSvg(e)}
           <span class="cm-wax-seal" aria-hidden="true">❖</span>
         </div>
         <div class="cm-ev-meta">${esc(typeof eventDate === 'function' ? eventDate(e) : '')}${gName ? ` · «${esc(gName)}»` : ''} · ${esc(ico.label || 'Событие')}</div>
         <h3 class="cm-h3 cm-ev-title">${dropcapTitle(e.text)}</h3>
         ${e.why ? `<p class="cm-ev-why">«${esc(e.why)}»</p>` : ''}
         ${stripHtml}
+        ${partChips}
         ${peopleHtml}
         ${mapHtml}
         <div class="cm-ev-acts">
+          ${e.x != null ? `<button type="button" class="cm-btn-sec" data-cm-ev-map="${e.x}:${e.y}">Показать на карте</button>` : ''}
           <button type="button" class="cm-btn-primary" id="go">${playing ? 'Закрыть' : 'Дальше'}</button>
         </div>
       </div>`;
@@ -49048,6 +50927,10 @@ const CAMP_MODALS = (() => {
       const close = () => { box.classList.remove('cm-wide'); closeFocus(); if (!playing) { playing = true; syncPlay(); } };
       $('go').onclick = close;
       $('cmEvX').onclick = close;
+      box.querySelector('[data-cm-ev-map]')?.addEventListener('click', () => {
+        if (V3 && V3.on && typeof fly3D === 'function') fly3D(e.x, e.y, false, 155);
+        box.classList.remove('cm-wide'); closeFocus();
+      });
 
       for (const button of box.querySelectorAll('[data-event-person]')) button.onclick = () => {
         const pid = +button.dataset.eventPerson;
@@ -49076,13 +50959,14 @@ const CAMP_MODALS = (() => {
     };
   }
 
-  /* ----- 6. Override yearCard — Clean Parchment Year Chronicle ----- */
+  /* ----- 8. Override yearCard — Illustrated Book Spread «Страница года» ----- */
   if (_origYear) {
     yearCard = function (a, s0) {
       if (!inCleanCampaign() || !a || !s0) return _origYear(a, s0);
 
       const s1 = heroSnap(a);
-      const lines = (a.bio || []).filter(b => b[0] >= s0.y * 360 && b[0] < s1.y * 360).slice(-6);
+      const t0 = s0.y * 360, t1 = s1.y * 360;
+      const lines = (a.bio || []).filter(b => b[0] >= t0 && b[0] < t1).slice(-8);
       const diff = (v, suffix = '') => v > 0.05 ? `<i class="up">+${Math.round(v * 10) / 10}${suffix}</i>` : v < -0.05 ? `<i class="down">−${Math.round(Math.abs(v) * 10) / 10}${suffix}</i>` : '';
       const repWord = (typeof HERO_REP !== 'undefined' && HERO_REP[Math.min(3, Math.floor((s1.rep + 1) / 2 * 4))]) || 'обычная';
 
@@ -49092,14 +50976,48 @@ const CAMP_MODALS = (() => {
       box.classList.add('cm-wide');
 
       const port = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(a, { tag: 'yr' }) : '';
-      const g = a.group && S._g.get(a.group);
+      const g = a.group != null && S._g.get(a.group);
+      const ageInfo = typeof SIM.ageView === 'function' ? SIM.ageView(S) : null;
+      const sceneSvg = typeof CHRONICLE_ART !== 'undefined' ? CHRONICLE_ART.sceneForSeason(S) : '';
 
-      box.innerHTML = `<div class="cm-modal cm-year">
+      // Notable village events known to the hero during this year
+      const vEvs = g ? (S.events || []).filter(ev => ev.t >= t0 && ev.t < t1 && Array.isArray(ev.gs) && ev.gs.includes(g.id) && (typeof visibleEvent !== 'function' || visibleEvent(ev.id))).slice(-4) : [];
+      const steps = typeof heroPath === 'function' ? heroPath(a, g) : [];
+      const next = steps.find(x => !x.done);
+      const P = typeof SIM.heroPower === 'function' ? SIM.heroPower(S) : null;
+      const compassTxt = next
+        ? `<b>Дальше — ${esc(next.title.toLowerCase())}.</b> ${esc(next.now)}`
+        : P && P.L
+          ? `<b>Дорога к власти:</b> за вас ${P.n} из ${P.of} в деревне (нужно ${Math.floor(P.need * P.of) + 1}).`
+          : '<b>Дальше — ваша воля.</b>';
+
+      const bioTimelineHtml = lines.length
+        ? `<ul class="cm-yr-timeline">${lines.map(b => {
+            const sI = Math.floor(((b[0] || 0) % 360) / 90);
+            return `<li><span class="cm-yr-s" title="${SEASON_NAMES[sI] || ''}">${SEASON_GLYPH[sI] || '•'}</span><span>${esc(b[2])}</span></li>`;
+          }).join('')}</ul>`
+        : '<p class="cm-quiet">Тихий год: работа, жатва и зима без потрясений.</p>';
+
+      const vPulseHtml = vEvs.length ? `<div class="cm-sec">
+        <span class="cm-kicker">Вести «${esc(g.name)}» за год</span>
+        <div class="cm-vpulse">${vEvs.map(ev => `<button type="button" class="cm-vp-item" data-ev="${ev.id}">
+          <i>${SEASON_GLYPH[Math.floor(((ev.t || 0) % 360) / 90)] || '•'}</i><span>${esc(ev.text)}</span>
+        </button>`).join('')}</div>
+      </div>` : '';
+
+      box.innerHTML = `<div class="cm-modal cm-year cm-ornate">
+        ${corners()}
+        <button type="button" class="cm-x" id="cmYrX" aria-label="Закрыть">×</button>
+        <div class="cm-scene-wrap cm-scene-compact">
+          ${sceneSvg}
+          <span class="cm-wax-seal" aria-hidden="true">${s0.y}</span>
+        </div>
         <div class="cm-yr-head">
           <div class="cm-dframe gold small">${port}</div>
           <div>
-            <div class="cm-eyebrow">Год ${s0.y} позади · ${esc(yearsW(a.age))}</div>
-            <h3 class="cm-h3">${esc(a.name)}${g ? ` из «${esc(g.name)}»` : ''}</h3>
+            <div class="cm-eyebrow">Страница года ${s0.y}${ageInfo && ageInfo.name ? ` · ${esc(ageInfo.name)}` : ''}</div>
+            <h3 class="cm-h3 cm-yr-title">${dropcapTitle(`${a.name}${g ? ` из «${g.name}»` : ''}`)}</h3>
+            <span class="cm-yr-sub">${esc(personRoleLine(a))}</span>
           </div>
         </div>
         <div class="cm-stats-row">
@@ -49109,21 +51027,25 @@ const CAMP_MODALS = (() => {
           <div class="cm-stat"><span>Враги</span><b>${s1.e}</b>${s1.e !== s0.e ? `<i class="${s1.e > s0.e ? 'down' : 'up'}">${s1.e > s0.e ? '+' : '−'}${Math.abs(s1.e - s0.e)}</i>` : ''}</div>
         </div>
         <div class="cm-sec">
-          <span class="cm-kicker">Что принес год</span>
-          ${lines.length ? `<ul class="cm-yr-list">${lines.map(b => `<li>${esc(b[2])}</li>`).join('')}</ul>` : '<p class="cm-quiet">Тихий год: работа, жатва и зима без потрясений.</p>'}
+          <span class="cm-kicker">Что принёс год</span>
+          ${bioTimelineHtml}
         </div>
+        ${vPulseHtml}
+        <div class="cm-compass">${compassTxt}</div>
         <div class="cm-ev-acts">
           <button type="button" class="cm-btn-primary" id="go">Жить дальше</button>
           <button type="button" class="cm-btn-sec" id="ff">До следующей вести »</button>
         </div>
       </div>`;
       box.hidden = false;
-      $('go').onclick = () => { box.hidden = true; box.classList.remove('cm-wide'); lastStop = performance.now(); playing = true; syncPlay(); };
+      const resume = () => { box.hidden = true; box.classList.remove('cm-wide'); lastStop = performance.now(); playing = true; syncPlay(); };
+      $('go').onclick = resume;
+      $('cmYrX').onclick = resume;
       $('ff').onclick = () => { box.hidden = true; box.classList.remove('cm-wide'); fastForward(); };
     };
   }
 
-  /* ----- 7. Override heroDeath — Dynasty Succession Screen (concept-v2/06-dynasty-succession.jpg) ----- */
+  /* ----- 9. Override heroDeath — Dynasty Succession Screen (06-dynasty-succession.jpg) ----- */
   if (_origDeath) {
     heroDeath = function () {
       if (!inCampaignOrDead()) return _origDeath();
@@ -49138,17 +51060,17 @@ const CAMP_MODALS = (() => {
       const small = typeof heroSmall === 'function' ? heroSmall(H.id) : [];
 
       const box = $('focus'); box.style.setProperty('--c', C.ink);
-      document.body.classList.add('camp-setup'); // keep parchment Style V & hide observer panels during succession
+      document.body.classList.add('camp-setup');
       box.classList.remove('dock-side');
       box.classList.add('cm-wide');
 
       const bornYr = Math.max(0, Math.floor(((H.dead || S.tick) - (p.age || 40) * 360) / 360));
       const diedYr = Math.floor((H.dead || S.tick) / 360);
       const deadPort = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg({ ...p, age: Math.max(p.age || 58, 58) }, { tag: 'dead' }) : '';
+      const g0 = p.group != null && S._g.get(p.group);
 
-      // Pick up to 3 notable milestones from p.bio for the ribbon
       const milestones = (p.bio || []).filter(b => b && b[2] && !/Приплыва|Рождается/.test(b[2])).slice(-3)
-        .map(b => `${b[2].length > 34 ? b[2].slice(0, 32) + '…' : b[2]} · г. ${Math.floor((b[0] || 0) / 360)}`);
+        .map(b => `${b[2].length > 36 ? b[2].slice(0, 34) + '…' : b[2]} · г. ${Math.floor((b[0] || 0) / 360)}`);
 
       const heirCard = (c, idx) => {
         const port = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(c, { tag: 'hr' + c.id }) : '';
@@ -49171,7 +51093,7 @@ const CAMP_MODALS = (() => {
             <li>Запас: ${esc(measW(c.wealth))}${c.house ? ' · свой дом' : ''}</li>
             <li>Семья: ${c.spouse ? `${sexW(c, 'женат', 'замужем')}${kids ? `, детей: ${kids}` : ''}` : sexW(c, 'не женат', 'не замужем')}</li>
           </ul>
-          <span class="cm-hcta">Продолжить за ${esc(c.name)}</span>
+          <span class="cm-hcta">Продолжить жизнь за ${esc(c.name)}</span>
         </button>`;
       };
 
@@ -49183,28 +51105,58 @@ const CAMP_MODALS = (() => {
         </button>`).join('')}</div>
       </div>` : '';
 
-      box.innerHTML = `<div class="cm-modal cm-dynasty">
+      const treeHtml = typeof FAMILY_TREE !== 'undefined'
+        ? FAMILY_TREE.renderHtml(H.id, { deadRoot: true, compact: true, hideIfEmpty: true })
+        : '';
+
+      box.innerHTML = `<div class="cm-modal cm-dynasty cm-ornate">
+        ${corners()}
         <div class="cm-laurel-wrap">
-          <svg class="cm-laurel" viewBox="0 0 140 100" aria-hidden="true">
-            <path d="M32 82 C16 64 16 32 38 16 M28 70 L18 66 M24 56 L14 54 M26 42 L17 40 M31 29 L24 25" fill="none" stroke="#a67930" stroke-width="2" stroke-linecap="round"/>
-            <path d="M108 82 C124 64 124 32 102 16 M112 70 L122 66 M116 56 L126 54 M114 42 L123 40 M109 29 L116 25" fill="none" stroke="#a67930" stroke-width="2" stroke-linecap="round"/>
-          </svg>
+          ${typeof CHRONICLE_ART !== 'undefined' ? CHRONICLE_ART.laurelWreathSvg() : ''}
           <div class="cm-dead-port">${deadPort}</div>
         </div>
         <h3 class="cm-dyn-title">Путь ${esc(typeof SIM.nameCase === 'function' ? SIM.nameCase(p, 'genitive') : p.name)} завершён</h3>
-        <p class="cm-dyn-sub">г. ${bornYr} – г. ${diedYr}${p.role === 'leader' ? ' · Глава общины' : ''}</p>
+        <p class="cm-dyn-sub">г. ${bornYr} – г. ${diedYr}${p.role === 'leader' ? ' · Глава общины' : ''}${g0 ? ` · «${esc(g0.name)}»` : ''}</p>
         ${milestones.length ? `<div class="cm-ribbon">${milestones.map(m => `<span>${esc(m)}</span>`).join('<i>•</i>')}</div>` : ''}
         ${epTxt ? `<p class="cm-epitaph">«${esc(epTxt)}»</p>` : ''}
         ${H.waitHeir && HERO_UI.heirLost === H.since ? '<p class="cm-warn-line">Наследник не дожил до взрослых лет.</p>' : ''}
         ${heirs.length ? `<div class="cm-sec"><span class="cm-kicker">Кто продолжит род</span><div class="cm-heirs-grid">${heirs.slice(0, 4).map(heirCard).join('')}</div></div>` : ''}
         ${smallHtml}
+        ${treeHtml ? `<details class="ft-details"><summary>Древо рода ${esc(p.name)}</summary>${treeHtml}</details>` : ''}
         ${!heirs.length && !small.length ? `<div class="cm-sec"><p class="cm-quiet">Род прервался. Мир продолжает жить без вас.</p><div class="cm-ev-acts"><button type="button" class="cm-btn-primary" data-camp="title">На титульный экран</button><button type="button" class="cm-btn-sec" data-hero-end>Наблюдать за островом</button></div></div>` : ''}
+        <div class="cm-dyn-foot">
+          <button type="button" class="cm-link" data-export-chronicle="${H.id}">Сохранить летопись рода</button>
+        </div>
       </div>`;
       box.hidden = false;
     };
   }
 
-  return { eventSceneSvg, dropcapTitle };
+  /* ----- 10. Global delegated handlers for map-peek & chronicle export ----- */
+  document.addEventListener('click', ev => {
+    const peek = ev.target.closest && ev.target.closest('[data-cm-peek]');
+    if (peek && S) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const pid = +peek.dataset.cmPeek;
+      const p = S._a && S._a.get(pid);
+      if (p) {
+        const p3 = typeof V3 !== 'undefined' && V3.on && V3.actors && V3.actors.get(pid);
+        const px = p3 ? p3.x : p.x, py = p3 ? p3.z : p.y;
+        if (typeof V3 !== 'undefined' && V3.on && typeof fly3D === 'function') fly3D(px, py, false, 145);
+        else if (typeof vt !== 'undefined') vt = { x: px, y: py, z: 2.6 };
+      }
+      return;
+    }
+    const exp = ev.target.closest && ev.target.closest('[data-export-chronicle]');
+    if (exp && typeof FAMILY_TREE !== 'undefined') {
+      ev.preventDefault();
+      FAMILY_TREE.exportChronicle(+exp.dataset.exportChronicle);
+      return;
+    }
+  });
+
+  return { eventSceneSvg, dropcapTitle, buildPetitionRowHtml };
 })();
 }
 

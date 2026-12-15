@@ -1092,7 +1092,7 @@ Total output lines: 1067
 - **Наследник** получает `found`/`finds` (`heroInherit`).
 - **Мир без героя** побайтно прежний. Проверка: `node tools/find-check.mjs 6 2 --old=<sim.cjs с main>`.
 
-### Договор союза (`src/engine/58-union.js`, КМ12.1, модель m93 без изменений)
+### Договор союза (`src/engine/58-union.js`, КМ12.1, модель m95 без изменений)
 - **Состояние:** `S.hero.union = {home, share, since, gs, pot, paid, got, back, join, lead, notes, levy?, ended?, endWhy?}`. Появляется только по команде `pact` героя-главы; у наследника — тот же договор (`heroInherit`).
 - **Команда** `pact {by, op: join|leave, g, share: low|high}` (`pactCmd`):
   - join — только для союзника (`allied`); согласие считает `unionWill`;

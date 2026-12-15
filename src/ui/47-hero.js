@@ -222,8 +222,11 @@ function heroFamily(a, g) {
       acts.push(`<button type="button" data-hero-form="">Не сейчас</button>`);
     } else acts.push(`<button type="button" data-hero-form="move" title="Уйти всей семьёй в другую деревню: от жажды, мора или голода">Перебраться с семьёй</button>`);
   }
-  if (!lines.length && !acts.length) return '';
-  return `<div class="rel"><b>Семья</b>${lines.join('')}<div class="fbtn">${acts.join('')}</div></div>`;
+  const treeHtml = typeof FAMILY_TREE !== 'undefined'
+    ? FAMILY_TREE.renderHtml(a.id, { compact: true, hideIfEmpty: true })
+    : '';
+  if (!lines.length && !acts.length && !treeHtml) return '';
+  return `<div class="rel"><b>Семья</b>${lines.join('')}${acts.length ? `<div class="fbtn">${acts.join('')}</div>` : ''}${treeHtml ? `<details class="ft-details" open><summary>Древо рода</summary>${treeHtml}</details>` : ''}</div>`;
 }
 
 /* ----- the forms: a deal from a place or from a person ----- */

@@ -1,12 +1,15 @@
-/* ---------- И4.3 (Шаг 3): Диалоги, Выбор дела, Карта причин и Смена поколения (Стиль В) ---------- */
-// Transforms #focus modal screens in clean campaign mode to match:
-//   - docs/assets/concept-v2/02-dialogue-mill.jpg (You left ⇄ Interlocutor right)
-//   - docs/assets/concept-v2/05-event-cause-map.jpg (Scene vignette, dropcap, «Как к этому пришло» strip)
-//   - docs/assets/concept-v2/06-dynasty-succession.jpg (Laurel portrait medallion, milestones ribbon, heir cards)
+/* ---------- И6: Иллюстрированный Совет сезона, Диалоги, Карта причин, Страница года и Смена поколения (Стиль В) ---------- */
+// Transforms #focus modal screens and #campAsks in clean campaign mode to match:
+//   - docs/assets/concept-v2/02-dialogue-mill.jpg (You left ⇄ Interlocutor right, speech tail, motives, give⇄take)
+//   - docs/assets/concept-v2/05-event-cause-map.jpg (16 watercolor vignettes, wax seal, «Как к этому пришло», participant chips)
+//   - docs/assets/concept-v2/06-dynasty-succession.jpg (Oak-laurel medallion, milestones ribbon, heirs, family tree, chronicle export)
+//   - СХ.3 «Совет сезона» (unified illustrated council scroll with portraits, statuses & map-peek; preserves all test selectors!)
 // Observer mode («Атлас Эпох») and src/engine/ remain 100% untouched.
 
 const CAMP_MODALS = (() => {
   const _origChoice = typeof choiceCard === 'function' ? choiceCard : null;
+  const _origCouncil = typeof councilCard === 'function' ? councilCard : null;
+  const _origSideRow = typeof sideRowHtml === 'function' ? sideRowHtml : null;
   const _origYear = typeof yearCard === 'function' ? yearCard : null;
   const _origDeath = typeof heroDeath === 'function' ? heroDeath : null;
   const _origFocus = typeof focus === 'function' ? focus : null;
@@ -25,7 +28,19 @@ const CAMP_MODALS = (() => {
     return `<span class="cm-dc">${esc(first)}</span>${esc(rest)}`;
   }
 
-  /* ----- 1. Clean contour SVG icons for choice options ----- */
+  function corners() {
+    return typeof CHRONICLE_ART !== 'undefined' ? CHRONICLE_ART.cornersHtml() : '';
+  }
+
+  function eventSceneSvg(typeOrEv) {
+    if (typeof CHRONICLE_ART !== 'undefined') {
+      const e = typeof typeOrEv === 'string' ? { type: typeOrEv } : (typeOrEv || {});
+      return CHRONICLE_ART.sceneForEvent(e, S);
+    }
+    return '';
+  }
+
+  /* ----- 1. Clean contour SVG icons for choice options & seasons ----- */
   const OPT_ICO = {
     rule: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18l-2-10-4.5 4L12 5l-2.5 7L5 8z"/></svg>',
     build: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3-3a6 6 0 0 1-7.8 7.8l-6.3 6.3a2 2 0 1 1-2.8-2.8l6.3-6.3a6 6 0 0 1 7.8-7.8z"/></svg>',
@@ -37,6 +52,9 @@ const CAMP_MODALS = (() => {
     learn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
     star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9-4.3-4.1 5.9-.9z"/></svg>'
   };
+
+  const SEASON_GLYPH = ['❄', '🌱', '☀', '🍂'];
+  const SEASON_NAMES = ['Зима', 'Весна', 'Лето', 'Осень'];
 
   function iconForOpt(key, label) {
     const s = `${key} ${label}`.toLowerCase();
@@ -51,7 +69,6 @@ const CAMP_MODALS = (() => {
     return OPT_ICO.star;
   }
 
-  // Extracts compact cost/state badges from an option's prose so the eye scans it in 0.3s
   function ruPl(raw, one, few, many) {
     const n = parseFloat(String(raw).replace(',', '.'));
     if (!Number.isFinite(n)) return many;
@@ -59,6 +76,7 @@ const CAMP_MODALS = (() => {
     const a = Math.abs(Math.round(n)), d = a % 10, h = a % 100;
     return d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many;
   }
+
   function extractCostBadge(text) {
     const s = String(text || '');
     const mLogs = s.match(/(\d+(?:[.,]\d+)?)\s*(?:воз[а-я]*\s+)?бр[её]в[а-я]*/i);
@@ -72,90 +90,189 @@ const CAMP_MODALS = (() => {
     return null;
   }
 
-  /* ----- 2. Atmospheric watercolor-ink SVG scene banners for Event Focus (05-event-cause-map.jpg) ----- */
-  function eventSceneSvg(type) {
-    const t = String(type || '');
-    if (/war|battle|raid|conquest|coup|revolt|revenge|feud/.test(t)) {
-      return `<svg viewBox="0 0 460 112" aria-hidden="true">
-        <defs><linearGradient id="es_w" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#69534b"/><stop offset="100%" stop-color="#c49a74"/></linearGradient></defs>
-        <rect width="460" height="112" fill="url(#es_w)"/>
-        <path d="M0 78 Q120 62 240 74 T460 68 L460 112 L0 112 Z" fill="#5e5243" stroke="#2c241b" stroke-width="1.4"/>
-        <path d="M88 32 Q108 16 132 14 M110 40 Q132 24 156 26 M320 36 Q340 20 366 22" fill="none" stroke="#d8cfc0" stroke-width="3.5" opacity="0.55" stroke-linecap="round"/>
-        <path d="M168 90 L182 40 L204 56 L220 26 L236 56 L258 40 L272 90 Z" fill="#b44a38" opacity="0.72"/>
-        <path d="M190 90 L200 54 L214 68 L224 44 L236 68 L248 54 L256 90 Z" fill="#e6a64c" opacity="0.82"/>
-        <path d="M150 96 L186 24 M192 96 L156 24 M276 96 L312 24 M318 96 L282 24" stroke="#2c241b" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M180 24 L196 34 L184 44 Z M306 24 L322 34 L310 44 Z" fill="#9c3428" stroke="#2c241b" stroke-width="1.2"/>
-        <rect x="0.75" y="0.75" width="458.5" height="110.5" fill="none" stroke="#4a3925" stroke-width="1.5"/>
-      </svg>`;
+  /* ----- 2. Structured «Вы отдаёте ⇄ Вы получаете» exchange preview (02-dialogue-mill.jpg) ----- */
+  function extractExchangeTerms(x) {
+    if (!x || !Array.isArray(x.opts) || !x.opts.length) return null;
+    const first = x.opts[0];
+    const title = String(x.title || '');
+    const optTxt = `${first[1] || ''} ${first[2] || ''}`;
+    const termsTxt = `${title} ${optTxt}`;
+    const give = [], get = [];
+
+    if (x.k === 'lodge' || /постой/i.test(title)) {
+      give.push('Кров в вашей избе');
+      const mG = title.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i) || optTxt.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i);
+      get.push(mG ? `${mG[1]} ${ruPl(mG[1], 'мера', 'меры', 'мер')} зерна в год` : 'Плата зерном каждый год');
+      get.push('Благодарность и доверие');
+    } else if (/исполу/i.test(title)) {
+      give.push('Поле на сезон');
+      get.push('Половина урожая после жатвы');
+      get.push('Укрепление связи');
+    } else if (x.k === 'pledge' || /заклад/i.test(title)) {
+      const mG = title.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i) || optTxt.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i);
+      give.push(mG ? `${mG[1]} ${ruPl(mG[1], 'мера', 'меры', 'мер')} зерна сейчас` : 'Зерно в долг');
+      get.push('Заклад двора или поля');
+      get.push('Обязательство соседа');
+    } else if (x.k === 'ryadIn') {
+      const mG = termsTxt.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i);
+      const mL = termsTxt.match(/(\d+(?:[.,]\d+)?)\s*(?:воз[а-я]*\s+)?бр[её]в[а-я]*/i);
+      const mD = termsTxt.match(/(\d+)\s*дн[яей]*/i);
+      if (mG) give.push(`${mG[1]} ${ruPl(mG[1], 'мера', 'меры', 'мер')} зерна`);
+      if (mL) give.push(`${mL[1]} ${ruPl(mL[1], 'бревно', 'бревна', 'брёвен')}`);
+      if (mD) give.push(`${mD[1]} дн. работы`);
+      if (!give.length) give.push('Условия по ряду');
+      if (/мельниц|помол/i.test(termsTxt)) get.push('Доля помола после жатвы');
+      else if (/поле|урож/i.test(termsTxt)) get.push('Доля урожая с поля');
+      else get.push('Выгода по уговору');
+      get.push('Укрепление связи');
+    } else {
+      const mG = optTxt.match(/(?:отдать|отдадите|уйдёт|минус|−|-)\s*(\d+(?:[.,]\d+)?)\s*мер/i);
+      const mL = optTxt.match(/(\d+(?:[.,]\d+)?)\s*(?:воз[а-я]*\s+)?бр[её]в/i);
+      if (mG) give.push(`${mG[1]} ${ruPl(mG[1], 'мера', 'меры', 'мер')} зерна`);
+      if (mL) give.push(`${mL[1]} ${ruPl(mL[1], 'воз', 'воза', 'возов')} брёвен`);
+      if (give.length) {
+        if (/довер|друг|обязан|поддерж|слава|уваж/i.test(optTxt)) get.push('Доверие и добрая слава');
+        if (/долг|верн|зерн|выгод/i.test(optTxt)) get.push('Обязательство в вашу пользу');
+        if (!get.length) get.push('Ответное расположение');
+      }
     }
-    if (/famine|drought|thirst|flood|storm|plague|cold|frost/.test(t)) {
-      return `<svg viewBox="0 0 460 112" aria-hidden="true">
-        <defs><linearGradient id="es_f" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#5a6c75"/><stop offset="100%" stop-color="#b4c0be"/></linearGradient></defs>
-        <rect width="460" height="112" fill="url(#es_f)"/>
-        <path d="M0 68 Q110 52 230 66 T460 60 L460 112 L0 112 Z" fill="#638794" stroke="#2c241b" stroke-width="1.4"/>
-        <path d="M18 82 Q70 70 130 84 T260 80 T400 86 T460 80" fill="none" stroke="#f2ece0" stroke-width="2.5" opacity="0.8"/>
-        <path d="M40 96 Q110 86 190 98 T360 94 T450 98" fill="none" stroke="#f2ece0" stroke-width="2" opacity="0.65"/>
-        <path d="M140 76 L168 58 L200 66 L192 84 Z M240 62 L292 50 L300 72 L252 80 Z" fill="#8b6942" stroke="#2c241b" stroke-width="1.6"/>
-        <path d="M60 14 L46 48 M120 10 L106 44 M186 16 L172 50 M260 12 L246 46 M336 16 L322 50 M404 12 L390 46" stroke="#dce5e8" stroke-width="1.4" opacity="0.65" stroke-linecap="round"/>
-        <rect x="0.75" y="0.75" width="458.5" height="110.5" fill="none" stroke="#4a3925" stroke-width="1.5"/>
-      </svg>`;
-    }
-    if (/wed|rite|feast|harvest|birth|build|mill|bridge/.test(t)) {
-      return `<svg viewBox="0 0 460 112" aria-hidden="true">
-        <defs><linearGradient id="es_h" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#d8cca9"/><stop offset="100%" stop-color="#f0e2bc"/></linearGradient></defs>
-        <rect width="460" height="112" fill="url(#es_h)"/>
-        <circle cx="350" cy="34" r="22" fill="#e8ba58" opacity="0.75"/>
-        <path d="M0 76 Q140 62 280 74 T460 68 L460 112 L0 112 Z" fill="#c7b87a" stroke="#2c241b" stroke-width="1.3"/>
-        <rect x="148" y="46" width="84" height="38" fill="#a88154" stroke="#2c241b" stroke-width="1.6"/>
-        <path d="M136 48 L190 20 L244 48 Z" fill="#d8b56c" stroke="#2c241b" stroke-width="1.7"/>
-        <rect x="172" y="58" width="16" height="14" fill="#f3d88e" stroke="#2c241b" stroke-width="1.3"/>
-        <rect x="200" y="58" width="16" height="26" fill="#6f4f2f" stroke="#2c241b" stroke-width="1.3"/>
-        <path d="M74 68 C66 54 78 38 92 40 C100 30 116 36 116 50 C124 58 114 70 100 70 Z" fill="#d9a142" stroke="#2c241b" stroke-width="1.3"/>
-        <path d="M312 68 C306 54 318 40 330 42 C340 32 356 38 354 52 C362 58 352 70 338 70 Z" fill="#5e7c51" stroke="#2c241b" stroke-width="1.3"/>
-        <rect x="0.75" y="0.75" width="458.5" height="110.5" fill="none" stroke="#4a3925" stroke-width="1.5"/>
-      </svg>`;
-    }
-    // Default chronicle scroll landscape (laws, customs, oaths, omens)
-    return `<svg viewBox="0 0 460 112" aria-hidden="true">
-      <defs><linearGradient id="es_d" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#c9d4d4"/><stop offset="100%" stop-color="#e9dfc6"/></linearGradient></defs>
-      <rect width="460" height="112" fill="url(#es_d)"/>
-      <path d="M0 74 Q115 58 230 70 T460 64 L460 112 L0 112 Z" fill="#b9be9b" stroke="#2c241b" stroke-width="1.3"/>
-      <path d="M0 90 Q130 80 260 92 T460 86 L460 112 L0 112 Z" fill="#8bb0bd" opacity="0.68"/>
-      <path d="M188 78 L196 34 L214 30 L220 78 Z M234 80 L240 24 L262 22 L268 80 Z M282 78 L288 38 L302 36 L306 78 Z" fill="#9a988e" stroke="#2c241b" stroke-width="1.5"/>
-      <rect x="0.75" y="0.75" width="458.5" height="110.5" fill="none" stroke="#4a3925" stroke-width="1.5"/>
-    </svg>`;
+    if (!give.length || !get.length) return null;
+    return { give: give.slice(0, 2), get: get.slice(0, 2) };
   }
 
-  /* ----- 3. Helper: Hero mini-resources strip for left portrait in dialogues ----- */
+  /* ----- 3. Hero resources, relations & motive tag helpers ----- */
   function heroResourcesMini(a) {
+    if (!a) return '';
     const grain = typeof measW === 'function' ? measW(a.wealth) : `${Math.round(a.wealth || 0)} мер`;
-    const logs = S.hero && S.hero.logs ? ` · ${Math.round(S.hero.logs)} брёвен` : '';
-    return `У вас: ${grain}${logs}`;
+    const logs = S.hero && S.hero.logs >= 0.05 ? ` · ${S.hero.logs.toFixed(1).replace('.', ',')} воза брёвен` : '';
+    const roof = a.house && !a.lodger ? ' · свой дом' : a.house ? ' · на постое' : ' · шалаш';
+    return `У вас: ${grain}${logs}${roof}`;
   }
 
   function relationBadgeFor(h, who) {
     if (!h || !who) return { label: 'Собеседник', tone: 'neutral', mood: 'neutral' };
     if (h.spouse === who.id) return { label: who.sex === 'f' ? 'Ваша жена' : 'Ваш муж', tone: 'gold', mood: 'friend' };
+    if (who.mother === h.id || who.father === h.id) return { label: who.sex === 'f' ? 'Ваша дочь' : 'Ваш сын', tone: 'gold', mood: 'friend' };
+    if (h.mother === who.id || h.father === who.id) return { label: who.sex === 'f' ? 'Ваша мать' : 'Ваш отец', tone: 'gold', mood: 'friend' };
     const b = (who.bonds && who.bonds[h.id]) || (h.bonds && h.bonds[who.id]);
     if (b) {
-      if (b[0] === 'enemy') return { label: 'Ваш враг', tone: 'bad', mood: 'foe' };
-      if (b[0] === 'rival') return { label: who.sex === 'f' ? 'Ваша соперница' : 'Ваш соперник', tone: 'bad', mood: 'foe' };
-      if (b[0] === 'friend' || b[0] === 'sworn') return { label: 'Ваш друг', tone: 'good', mood: 'friend' };
-      if (b[0] === 'love') return { label: 'Возлюбленные', tone: 'gold', mood: 'friend' };
+      if (b[0] === 'enemy') return { label: 'Ваш враг', tone: 'bad', mood: 'foe', note: b[2] };
+      if (b[0] === 'rival') return { label: who.sex === 'f' ? 'Ваша соперница' : 'Ваш соперник', tone: 'bad', mood: 'foe', note: b[2] };
+      if (b[0] === 'friend' || b[0] === 'sworn') return { label: b[0] === 'sworn' ? 'Побратим' : 'Ваш друг', tone: 'good', mood: 'friend', note: b[2] };
+      if (b[0] === 'love') return { label: 'Возлюбленные', tone: 'gold', mood: 'friend', note: b[2] };
+      if (b[0] === 'debt') return { label: 'Связан долгом', tone: 'warn', mood: 'neutral', note: b[2] };
     }
     const t = (who.trust && who.trust[h.id]) || 0;
     if (t <= -0.15) return { label: who.sex === 'f' ? 'Недоверчива к вам' : 'Недоверчив к вам', tone: 'bad', mood: 'foe' };
     if (t >= 0.25) return { label: 'Доверяет вам', tone: 'good', mood: 'friend' };
+    if (who.role === 'leader' && who.group === h.group) return { label: 'Глава вашей деревни', tone: 'gold', mood: 'neutral' };
     return { label: who.group === h.group ? 'Из вашей общины' : 'Из соседей', tone: 'neutral', mood: 'neutral' };
   }
 
+  function motiveTone(txt) {
+    const s = String(txt || '').toLowerCase();
+    if (/враг|ссор|обид|недовер|голод|бед|долг|риск|боит|мор|зима|шалаш/.test(s)) return 'bad';
+    if (/довер|друг|родн|помог|благодар|верн|добр/.test(s)) return 'good';
+    return 'warn';
+  }
+
   function personRoleLine(a) {
-    const g = a && a.group != null && S._g.get(a.group);
-    const role = !g ? 'Одиночка' : a.role === 'leader' ? `Вождь «${g.name}»` : a.role === 'retainer' ? 'Дружинник' : `${a.sex === 'f' ? 'Общинница' : 'Общинник'} «${g.name}»`;
+    if (!a) return '';
+    const g = a.group != null && S._g.get(a.group);
+    const role = !g ? 'Одиночка' : a.role === 'leader' ? `Вождь «${g.name}»` : a.role === 'retainer' ? 'Дружинник' : a.role === 'priest' ? 'Жрец' : `${a.sex === 'f' ? 'Общинница' : 'Общинник'} «${g.name}»`;
     return `${role}, ${typeof yearsW === 'function' ? yearsW(a.age) : Math.floor(a.age) + ' л.'}`;
   }
 
-  /* ----- 4. Override choiceCard (Dialogue 02 + Compact 2-col Grid for Season/Choices) ----- */
+  function seasonChoiceOptionsHtml(x, isPlace) {
+    const useGrid = !isPlace && x.opts.length >= 3;
+    const h = heroA();
+    const logsNow = S.hero ? (S.hero.logs || 0) : 0;
+    const optsHtml = x.opts.map(([k, label, then], idx) => {
+      let badge = extractCostBadge(then);
+      if (x.k === 'season' && k === 'roof' && !badge && !h?.house) {
+        badge = { text: logsNow >= 0.05 ? `${logsNow.toFixed(1).replace('.', ',')}/6 возов` : 'первая крыша', tone: 'wood' };
+      }
+      const ico = iconForOpt(k, label);
+      return `<button type="button" class="cm-card-opt${idx === 0 && !useGrid ? ' primary' : ''}${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">
+        <div class="cm-co-head">
+          <span class="cm-co-ico">${isPlace ? `<i>${idx + 1}</i>` : ico}</span>
+          <b>${esc(label)}</b>
+          ${badge ? `<span class="cm-cost tone-${badge.tone}">${esc(badge.text)}</span>` : ''}
+        </div>
+        ${then ? `<span class="cm-co-sub">${esc(then)}</span>` : ''}
+      </button>`;
+    }).join('');
+    return { useGrid, optsHtml };
+  }
+
+  /* ----- 4. Styled Side Petition Card (both inside «Совет сезона» and floating #campAsks) ----- */
+  function buildPetitionRowHtml(x, inCouncil) {
+    const left = Math.max(1, Math.round(x.left || 1));
+    const h = heroA();
+    const who = x.who != null && S._a && S._a.get(x.who);
+    const rel = who ? relationBadgeFor(h, who) : null;
+    const port = who && typeof CAMP_HUD !== 'undefined' && CAMP_HUD.portraitSvg
+      ? CAMP_HUD.portraitSvg(who, { tag: `${inCouncil ? 'cn' : 'sd'}_${x.id}` })
+      : '';
+    const dueTxt = x.council != null && x.council > S.tick ? 'до совета' : `ещё ${typeof dayWord === 'function' ? dayWord(left) : left + ' дн.'}`;
+    const defLabel = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
+    const optsHtml = x.opts.map(([k, label, then], idx) => {
+      const b = inCouncil ? extractCostBadge(then) : null;
+      return `<button type="button" class="ca-opt${idx === 0 ? ' is-main' : ''}${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}" title="${esc(then || label)}">
+        <span>${esc(label)}</span>${b ? `<em class="ca-chip tone-${b.tone}">${esc(b.text)}</em>` : ''}
+      </button>`;
+    }).join('');
+
+    if (!inCouncil) {
+      // Compact Style V parchment letter in floating #campAsks
+      return `<div class="ca-row cm-aside-letter" data-ask-row="${x.id}">
+        <div class="ca-letter-top">
+          ${port ? `<button type="button" class="ca-mini-port" data-person="${who.id}" title="${esc(who.name)}">${port}</button>` : `<span class="ca-mini-ico">${ASK_ICON[x.k] || '◆'}</span>`}
+          <div class="ca-letter-meta">
+            <div class="ca-head"><b>${esc(x.title)}</b><span class="ca-left" title="Не решите — будет «${esc(defLabel)}»">${esc(dueTxt)}</span></div>
+            ${who ? `<div class="ca-who-line"><span>${esc(who.name)}</span>${rel ? `<em class="ci-rel tone-${rel.tone}">${esc(rel.label)}</em>` : ''}</div>` : ''}
+            ${x.why && x.why[0] ? `<p class="ca-why">${esc(x.why[0])}</p>` : ''}
+          </div>
+        </div>
+        <div class="ca-opts">${optsHtml}<button type="button" class="ca-more" data-ask-open="${x.id}">Подробнее</button></div>
+      </div>`;
+    }
+
+    // Rich illustrated petition card inside the Seasonal Council scroll
+    const whyMain = x.why && x.why[0] ? x.why[0] : '';
+    const whyTags = (x.why || []).slice(1, 3);
+    return `<div class="ca-row cm-pet-card" data-ask-row="${x.id}">
+      <div class="cm-pet-body">
+        ${port
+          ? `<button type="button" class="cm-pet-port" data-person="${who.id}" title="Открыть карточку ${esc(who.name)}">${port}</button>`
+          : `<div class="cm-pet-badge">${ASK_ICON[x.k] || '◆'}</div>`}
+        <div class="cm-pet-info">
+          <div class="ca-head">
+            <b>${esc(x.title)}</b>
+            <span class="ca-left" title="Не решите — будет «${esc(defLabel)}»">${esc(dueTxt)}</span>
+          </div>
+          ${who ? `<div class="cm-pet-who">
+            <button type="button" class="cm-pet-name" data-person="${who.id}">${esc(who.name)}</button>
+            <span class="cm-pet-role">${esc(personRoleLine(who))}</span>
+            ${rel ? `<span class="ci-rel tone-${rel.tone}">${esc(rel.label)}</span>` : ''}
+            <button type="button" class="cm-peek-btn" data-cm-peek="${who.id}" title="Показать ${esc(who.name)} на карте">На карте</button>
+          </div>` : ''}
+          ${whyMain ? `<p class="cm-pet-quote">«${esc(whyMain)}»</p>` : ''}
+          ${whyTags.length ? `<div class="cm-pet-tags">${whyTags.map(t => `<span class="cm-wtag tone-${motiveTone(t)}">${esc(t)}</span>`).join('')}</div>` : ''}
+          <div class="ca-opts">${optsHtml}<button type="button" class="ca-more" data-ask-open="${x.id}">Подробнее</button></div>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  if (_origSideRow) {
+    sideRowHtml = function (x) {
+      if (!inCleanCampaign() || !x) return _origSideRow(x);
+      return buildPetitionRowHtml(x, false);
+    };
+  }
+
+  /* ----- 5. Override choiceCard (02-dialogue-mill.jpg + Illustrated Non-Person Choice) ----- */
   if (_origChoice) {
     choiceCard = function (x) {
       if (!inCleanCampaign() || !x) return _origChoice(x);
@@ -174,13 +291,17 @@ const CAMP_MODALS = (() => {
       const def = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
       const whyList = (x.why || []).filter(Boolean);
 
-      // A) Dialogue with a specific person: concept-v2/02-dialogue-mill.jpg
+      // A) Two-Portrait Illustrated Dialogue: docs/assets/concept-v2/02-dialogue-mill.jpg
       if (who && who.id !== h?.id && !isPlace) {
         const rel = relationBadgeFor(h, who);
         const heroPort = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(h, { tag: 'dlgH' }) : '';
         const whoPort = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(who, { tag: 'dlgW', mood: rel.mood }) : '';
         const speech = whyList[0] || '';
-        const tags = whyList.slice(1);
+        const tags = [...whyList.slice(1)];
+        if (rel.note && !tags.some(t => t.toLowerCase().includes(rel.note.slice(0, 14).toLowerCase()))) {
+          tags.unshift(rel.note);
+        }
+        const exch = extractExchangeTerms(x);
 
         const optsHtml = x.opts.map(([k, label, then], idx) => {
           const badge = extractCostBadge(then);
@@ -191,7 +312,21 @@ const CAMP_MODALS = (() => {
           </button>`;
         }).join('');
 
-        box.innerHTML = `<div class="cm-modal cm-dialogue">
+        const exchHtml = exch ? `<div class="cm-exch">
+          <span class="cm-kicker">Суть уговора</span>
+          <div class="cm-exch-grid">
+            <div class="cm-exch-col"><em>Вы отдаёте</em><ul>${exch.give.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+            <div class="cm-exch-arr" aria-hidden="true">⇄</div>
+            <div class="cm-exch-col"><em>Вы получаете</em><ul>${exch.get.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
+          </div>
+        </div>` : '';
+
+        const motiveHeading = rel.tone === 'bad'
+          ? `Почему ${esc(who.name)} сомневается`
+          : `Что важно учесть`;
+
+        box.innerHTML = `<div class="cm-modal cm-dialogue cm-ornate">
+          ${corners()}
           <button type="button" class="cm-x" id="go" aria-label="Отложить разговор" title="Отложить разговор">×</button>
           <div class="cm-title-orn"><h3>${dropcapTitle(x.title)}</h3></div>
           <div class="cm-duet">
@@ -206,11 +341,15 @@ const CAMP_MODALS = (() => {
               <button type="button" class="cm-dframe plain" data-person="${who.id}" title="Открыть карточку ${esc(who.name)}">${whoPort}</button>
               <b class="cm-dname">${esc(who.name)}</b>
               <span class="cm-drole">${esc(personRoleLine(who))}</span>
-              <span class="ci-rel tone-${rel.tone}">${esc(rel.label)}</span>
+              <div class="cm-other-meta">
+                <span class="ci-rel tone-${rel.tone}">${esc(rel.label)}</span>
+                <button type="button" class="cm-peek-btn" data-cm-peek="${who.id}" title="Показать на карте">На карте</button>
+              </div>
             </div>
           </div>
-          ${speech ? `<div class="cm-speech"><p>${esc(speech)}</p></div>` : ''}
-          ${tags.length ? `<div class="cm-why-tags"><span class="cm-kicker">Что важно учесть</span><div>${tags.map(t => `<span class="cm-wtag">${esc(t)}</span>`).join('')}</div></div>` : ''}
+          ${speech ? `<div class="cm-speech has-tail"><p>«${esc(speech.replace(/^[«"]|[»"]$/g, ''))}»</p></div>` : ''}
+          ${tags.length ? `<div class="cm-why-tags"><span class="cm-kicker">${motiveHeading}</span><div>${tags.slice(0, 4).map(t => `<span class="cm-wtag tone-${motiveTone(t)}">${esc(t)}</span>`).join('')}</div></div>` : ''}
+          ${exchHtml}
           <div class="cm-ans">
             <span class="cm-kicker">Ваш ответ</span>
             <div class="cm-opt-stack">${optsHtml}</div>
@@ -227,28 +366,20 @@ const CAMP_MODALS = (() => {
         return;
       }
 
-      // B) Place selection (КМ9.2, dock-side) or Season / General choice (compact 2-column grid)
-      const useGrid = !isPlace && x.opts.length >= 3;
+      // B) Illustrated Place selection (КМ9.2, dock-side) or Season / Thematic Choice
       const keepHtml = x.k === 'season'
         ? `<label class="cm-keep"><input type="checkbox" id="askKeep"${CHOICE.keep ? ' checked' : ''}><span><b>Держаться этого дела</b> — позовём при перемене, беде или малом запасе</span></label>`
         : '';
+      const { useGrid, optsHtml } = seasonChoiceOptionsHtml(x, isPlace);
+      const sceneBanner = !isPlace && typeof CHRONICLE_ART !== 'undefined'
+        ? `<div class="cm-scene-wrap cm-scene-compact">${CHRONICLE_ART.sceneForChoice(x, S)}<span class="cm-wax-seal" aria-hidden="true">${ASK_ICON[x.k] || '❖'}</span></div>`
+        : '';
 
-      const optsHtml = x.opts.map(([k, label, then], idx) => {
-        const badge = extractCostBadge(then);
-        const ico = iconForOpt(k, label);
-        return `<button type="button" class="cm-card-opt${idx === 0 && !useGrid ? ' primary' : ''}${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">
-          <div class="cm-co-head">
-            <span class="cm-co-ico">${isPlace ? `<i>${idx + 1}</i>` : ico}</span>
-            <b>${esc(label)}</b>
-            ${badge ? `<span class="cm-cost tone-${badge.tone}">${esc(badge.text)}</span>` : ''}
-          </div>
-          ${then ? `<span class="cm-co-sub">${esc(then)}</span>` : ''}
-        </button>`;
-      }).join('');
-
-      box.innerHTML = `<div class="cm-modal${isPlace ? ' cm-place-pick' : ''}">
+      box.innerHTML = `<div class="cm-modal${isPlace ? ' cm-place-pick' : ' cm-ornate'}">
+        ${isPlace ? '' : corners()}
         <button type="button" class="cm-x" id="go" aria-label="Подумать потом" title="Подумать потом">×</button>
-        <div class="cm-eyebrow">${x.k === 'season' ? 'Дело на сезон' : isPlace ? 'Выбор места на карте' : 'Решать вам'}</div>
+        ${sceneBanner}
+        <div class="cm-eyebrow">${x.k === 'season' ? `Дело на сезон · ${esc(SIM.date(S.tick, S.climate))}` : isPlace ? 'Выбор места на карте' : 'Решать вам'}</div>
         <h3 class="cm-h3">${dropcapTitle(x.title)}</h3>
         ${whyList.length ? `<div class="cm-ctx">${whyList.map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}
         <div class="${useGrid ? 'cm-grid' : 'cm-opt-stack'}">${optsHtml}</div>
@@ -265,15 +396,125 @@ const CAMP_MODALS = (() => {
     };
   }
 
-  /* ----- 5. Override focus() — Event & Cause Chain Strip (concept-v2/05-event-cause-map.jpg) ----- */
+  /* ----- 6. Override councilCard — Flagship Illustrated «Совет сезона» (СХ.3) ----- */
+  if (_origCouncil) {
+    councilCard = function (x) {
+      if (!inCleanCampaign()) return _origCouncil(x);
+
+      CHOICE.councilDone = S.tick;
+      playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
+      const rest = typeof sideAsks === 'function' ? sideAsks() : [];
+      const h = heroA();
+      const g = h && h.group != null && S._g.get(h.group);
+      const box = $('focus');
+      box.style.setProperty('--c', C.slate);
+      box.classList.remove('dock-side');
+      box.classList.add('cm-wide');
+
+      if (x) { CHOICE.shown.add(x.id); CHOICE.open = x.id; }
+      else CHOICE.open = null;
+
+      const sIdx = typeof SIM.seasonOf === 'function' ? SIM.seasonOf(S.tick, S.climate) : Math.floor(((S.tick || 0) % 360) / 90);
+      const yr = Math.floor((S.tick || 0) / 360);
+      const heroPort = h && typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(h, { tag: 'cnh' }) : '';
+      const sceneSvg = typeof CHRONICLE_ART !== 'undefined' ? CHRONICLE_ART.sceneForSeason(S) : '';
+      const standing = h && typeof heroStanding === 'function' ? heroStanding(h) : '';
+
+      let workSecHtml = '';
+      if (x) {
+        const whyList = (x.why || []).filter(Boolean);
+        const { useGrid, optsHtml } = seasonChoiceOptionsHtml(x, false);
+        const keepHtml = x.k === 'season'
+          ? `<label class="cm-keep"><input type="checkbox" id="askKeep"${CHOICE.keep ? ' checked' : ''}><span><b>Держаться этого дела</b> — позовём при перемене, беде или малом запасе</span></label>`
+          : '';
+        workSecHtml = `<div class="cm-sec cm-council-work">
+          <span class="cm-kicker">${esc(x.title || 'Дело на сезон')}</span>
+          ${whyList.length ? `<div class="cm-ctx">${whyList.map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}
+          <div class="${useGrid ? 'cm-grid' : 'cm-opt-stack'}">${optsHtml}</div>
+          ${keepHtml}
+        </div>`;
+      }
+
+      const petitionsHtml = rest.length ? `<div class="cm-council">
+        <span class="cm-kicker">Ждут вашего слова · ${rest.length}</span>
+        <div class="cm-pet-list">${rest.map(r => buildPetitionRowHtml(r, true)).join('')}</div>
+      </div>` : '';
+
+      const footHint = x
+        ? `Через ${typeof dayWord === 'function' ? dayWord(Math.max(1, Math.round(x.left || 3))) : 'несколько дней'} решится само: «${(x.opts.find(o => o[0] === x.def) || [])[1] || ''}».`
+        : 'Не решите сейчас — просьбы останутся письмами сбоку до своего срока.';
+
+      box.innerHTML = `<div class="cm-modal cm-council-scroll cm-ornate">
+        ${corners()}
+        <button type="button" class="cm-x" id="go" aria-label="Закрыть совет" title="Закрыть">×</button>
+        <div class="cm-scene-wrap cm-scene-compact">
+          ${sceneSvg}
+          <span class="cm-wax-seal" aria-hidden="true">${SEASON_GLYPH[sIdx] || '❖'}</span>
+        </div>
+        <div class="cm-eyebrow">Совет сезона · ${esc(SEASON_NAMES[sIdx] || '')}, год ${yr}${g ? ` · «${esc(g.name)}»` : ''}</div>
+        <h3 class="cm-h3">${dropcapTitle(x ? 'Совет нового сезона' : 'Что ждёт вашего слова')}</h3>
+        ${h ? `<div class="cm-hero-strip">
+          <div class="cm-dframe gold small">${heroPort}</div>
+          <div class="cm-hs-info">
+            <div class="cm-hs-top"><b>${esc(h.name)}</b><span>${esc(personRoleLine(h))}</span></div>
+            <div class="cm-hs-res">${esc(heroResourcesMini(h))}</div>
+            ${standing ? `<div class="cm-hs-stand">${standing}</div>` : ''}
+          </div>
+        </div>` : ''}
+        ${workSecHtml}
+        ${petitionsHtml}
+        <div class="cm-foot">
+          <span>${esc(footHint)}</span>
+          ${(!x || rest.length) ? `<button type="button" class="cm-btn-primary cm-council-go" data-cm-council-go>${x ? 'Остальное — потом' : 'Жить дальше'}</button>` : `<button type="button" class="cm-link" data-cm-council-go>Подумать потом</button>`}
+        </div>
+      </div>`;
+      box.hidden = false;
+
+      const closeResume = () => {
+        box.hidden = true;
+        box.classList.remove('cm-wide');
+        CHOICE.open = null;
+        lastStop = performance.now();
+        playing = true;
+        syncPlay();
+        if (typeof heroGuideRender === 'function') heroGuideRender(true);
+      };
+      const closePause = () => {
+        box.hidden = true;
+        box.classList.remove('cm-wide');
+        CHOICE.open = null;
+        if (typeof heroGuideRender === 'function') heroGuideRender(true);
+      };
+      $('go').onclick = x ? closePause : closeResume;
+      box.querySelector('[data-cm-council-go]')?.addEventListener('click', closeResume);
+      if (typeof sideAsksRender === 'function') sideAsksRender();
+    };
+  }
+
+  /* ----- 7. Override focus() — Event Vignette, Cause Chain & Participant Portraits (05-event-cause-map.jpg) ----- */
   function buildCauseStrip(root) {
     if (typeof collectCauses !== 'function') return [];
     const { events } = collectCauses(root);
     const ordered = [...events.values()].sort((a, b) => (a.t - b.t) || (a.id - b.id));
     if (ordered.length <= 1) return [];
-    // Pick up to 3 steps: earliest cause, middle/previous, and current event
     if (ordered.length <= 3) return ordered;
     return [ordered[0], ordered[ordered.length - 2], ordered[ordered.length - 1]];
+  }
+
+  function eventParticipantsHtml(e) {
+    const ids = Array.isArray(e?.as) ? e.as.slice(0, 5) : [];
+    const alive = ids.map(id => S._a && S._a.get(id)).filter(Boolean);
+    if (!alive.length) return '';
+    return `<div class="cm-sec">
+      <span class="cm-kicker">Кого это задело</span>
+      <div class="cm-part-row">${alive.map(p => {
+        const port = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(p, { tag: 'evp_' + p.id }) : '';
+        return `<button type="button" class="cm-part-chip" data-event-person="${p.id}" title="Показать ${esc(p.name)} на карте">
+          <span class="cm-part-port">${port}</span>
+          <span><b>${esc(p.name)}</b><small>${esc(yearsW(p.age))}</small></span>
+        </button>`;
+      }).join('')}</div>
+    </div>`;
   }
 
   if (_origFocus) {
@@ -303,9 +544,10 @@ const CAMP_MODALS = (() => {
         <span class="cm-kicker">Как к этому пришло</span>
         <div class="cm-chain">${strip.map((ev, i) => {
           const isCur = ev.id === e.id;
-          const short = ev.text.length > 52 ? ev.text.slice(0, 50) + '…' : ev.text;
+          const short = ev.text.length > 54 ? ev.text.slice(0, 52) + '…' : ev.text;
+          const sI = Math.floor(((ev.t || 0) % 360) / 90);
           return `${i > 0 ? '<span class="cm-arr">→</span>' : ''}<button type="button" class="cm-cnode${isCur ? ' cur' : ''}" data-ev="${ev.id}" title="${esc(ev.text)}">
-            <b>г. ${Math.floor((ev.t || 0) / 360)}</b><span>${esc(short)}</span>
+            <b>${SEASON_GLYPH[sI] || ''} г. ${Math.floor((ev.t || 0) / 360)}</b><span>${esc(short)}</span>
           </button>`;
         }).join('')}</div>
       </div>` : '';
@@ -314,21 +556,25 @@ const CAMP_MODALS = (() => {
         <summary>Полная карта причин</summary><div class="cause-viewport" role="region" aria-label="Карта причин" tabindex="0"></div>
         <p class="who cause-more" hidden>На карте ближайшие причины.</p></details>` : '';
 
-      const peopleHtml = typeof eventPeople === 'function' ? eventPeople(e) : '';
+      const partChips = eventParticipantsHtml(e);
+      const peopleHtml = !partChips && typeof eventPeople === 'function' ? eventPeople(e) : '';
 
-      box.innerHTML = `<div class="cm-modal cm-event">
+      box.innerHTML = `<div class="cm-modal cm-event cm-ornate">
+        ${corners()}
         <button type="button" class="cm-x" id="cmEvX" aria-label="Закрыть">×</button>
         <div class="cm-scene-wrap">
-          ${eventSceneSvg(e.type)}
+          ${eventSceneSvg(e)}
           <span class="cm-wax-seal" aria-hidden="true">❖</span>
         </div>
         <div class="cm-ev-meta">${esc(typeof eventDate === 'function' ? eventDate(e) : '')}${gName ? ` · «${esc(gName)}»` : ''} · ${esc(ico.label || 'Событие')}</div>
         <h3 class="cm-h3 cm-ev-title">${dropcapTitle(e.text)}</h3>
         ${e.why ? `<p class="cm-ev-why">«${esc(e.why)}»</p>` : ''}
         ${stripHtml}
+        ${partChips}
         ${peopleHtml}
         ${mapHtml}
         <div class="cm-ev-acts">
+          ${e.x != null ? `<button type="button" class="cm-btn-sec" data-cm-ev-map="${e.x}:${e.y}">Показать на карте</button>` : ''}
           <button type="button" class="cm-btn-primary" id="go">${playing ? 'Закрыть' : 'Дальше'}</button>
         </div>
       </div>`;
@@ -337,6 +583,10 @@ const CAMP_MODALS = (() => {
       const close = () => { box.classList.remove('cm-wide'); closeFocus(); if (!playing) { playing = true; syncPlay(); } };
       $('go').onclick = close;
       $('cmEvX').onclick = close;
+      box.querySelector('[data-cm-ev-map]')?.addEventListener('click', () => {
+        if (V3 && V3.on && typeof fly3D === 'function') fly3D(e.x, e.y, false, 155);
+        box.classList.remove('cm-wide'); closeFocus();
+      });
 
       for (const button of box.querySelectorAll('[data-event-person]')) button.onclick = () => {
         const pid = +button.dataset.eventPerson;
@@ -365,13 +615,14 @@ const CAMP_MODALS = (() => {
     };
   }
 
-  /* ----- 6. Override yearCard — Clean Parchment Year Chronicle ----- */
+  /* ----- 8. Override yearCard — Illustrated Book Spread «Страница года» ----- */
   if (_origYear) {
     yearCard = function (a, s0) {
       if (!inCleanCampaign() || !a || !s0) return _origYear(a, s0);
 
       const s1 = heroSnap(a);
-      const lines = (a.bio || []).filter(b => b[0] >= s0.y * 360 && b[0] < s1.y * 360).slice(-6);
+      const t0 = s0.y * 360, t1 = s1.y * 360;
+      const lines = (a.bio || []).filter(b => b[0] >= t0 && b[0] < t1).slice(-8);
       const diff = (v, suffix = '') => v > 0.05 ? `<i class="up">+${Math.round(v * 10) / 10}${suffix}</i>` : v < -0.05 ? `<i class="down">−${Math.round(Math.abs(v) * 10) / 10}${suffix}</i>` : '';
       const repWord = (typeof HERO_REP !== 'undefined' && HERO_REP[Math.min(3, Math.floor((s1.rep + 1) / 2 * 4))]) || 'обычная';
 
@@ -381,14 +632,48 @@ const CAMP_MODALS = (() => {
       box.classList.add('cm-wide');
 
       const port = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(a, { tag: 'yr' }) : '';
-      const g = a.group && S._g.get(a.group);
+      const g = a.group != null && S._g.get(a.group);
+      const ageInfo = typeof SIM.ageView === 'function' ? SIM.ageView(S) : null;
+      const sceneSvg = typeof CHRONICLE_ART !== 'undefined' ? CHRONICLE_ART.sceneForSeason(S) : '';
 
-      box.innerHTML = `<div class="cm-modal cm-year">
+      // Notable village events known to the hero during this year
+      const vEvs = g ? (S.events || []).filter(ev => ev.t >= t0 && ev.t < t1 && Array.isArray(ev.gs) && ev.gs.includes(g.id) && (typeof visibleEvent !== 'function' || visibleEvent(ev.id))).slice(-4) : [];
+      const steps = typeof heroPath === 'function' ? heroPath(a, g) : [];
+      const next = steps.find(x => !x.done);
+      const P = typeof SIM.heroPower === 'function' ? SIM.heroPower(S) : null;
+      const compassTxt = next
+        ? `<b>Дальше — ${esc(next.title.toLowerCase())}.</b> ${esc(next.now)}`
+        : P && P.L
+          ? `<b>Дорога к власти:</b> за вас ${P.n} из ${P.of} в деревне (нужно ${Math.floor(P.need * P.of) + 1}).`
+          : '<b>Дальше — ваша воля.</b>';
+
+      const bioTimelineHtml = lines.length
+        ? `<ul class="cm-yr-timeline">${lines.map(b => {
+            const sI = Math.floor(((b[0] || 0) % 360) / 90);
+            return `<li><span class="cm-yr-s" title="${SEASON_NAMES[sI] || ''}">${SEASON_GLYPH[sI] || '•'}</span><span>${esc(b[2])}</span></li>`;
+          }).join('')}</ul>`
+        : '<p class="cm-quiet">Тихий год: работа, жатва и зима без потрясений.</p>';
+
+      const vPulseHtml = vEvs.length ? `<div class="cm-sec">
+        <span class="cm-kicker">Вести «${esc(g.name)}» за год</span>
+        <div class="cm-vpulse">${vEvs.map(ev => `<button type="button" class="cm-vp-item" data-ev="${ev.id}">
+          <i>${SEASON_GLYPH[Math.floor(((ev.t || 0) % 360) / 90)] || '•'}</i><span>${esc(ev.text)}</span>
+        </button>`).join('')}</div>
+      </div>` : '';
+
+      box.innerHTML = `<div class="cm-modal cm-year cm-ornate">
+        ${corners()}
+        <button type="button" class="cm-x" id="cmYrX" aria-label="Закрыть">×</button>
+        <div class="cm-scene-wrap cm-scene-compact">
+          ${sceneSvg}
+          <span class="cm-wax-seal" aria-hidden="true">${s0.y}</span>
+        </div>
         <div class="cm-yr-head">
           <div class="cm-dframe gold small">${port}</div>
           <div>
-            <div class="cm-eyebrow">Год ${s0.y} позади · ${esc(yearsW(a.age))}</div>
-            <h3 class="cm-h3">${esc(a.name)}${g ? ` из «${esc(g.name)}»` : ''}</h3>
+            <div class="cm-eyebrow">Страница года ${s0.y}${ageInfo && ageInfo.name ? ` · ${esc(ageInfo.name)}` : ''}</div>
+            <h3 class="cm-h3 cm-yr-title">${dropcapTitle(`${a.name}${g ? ` из «${g.name}»` : ''}`)}</h3>
+            <span class="cm-yr-sub">${esc(personRoleLine(a))}</span>
           </div>
         </div>
         <div class="cm-stats-row">
@@ -398,21 +683,25 @@ const CAMP_MODALS = (() => {
           <div class="cm-stat"><span>Враги</span><b>${s1.e}</b>${s1.e !== s0.e ? `<i class="${s1.e > s0.e ? 'down' : 'up'}">${s1.e > s0.e ? '+' : '−'}${Math.abs(s1.e - s0.e)}</i>` : ''}</div>
         </div>
         <div class="cm-sec">
-          <span class="cm-kicker">Что принес год</span>
-          ${lines.length ? `<ul class="cm-yr-list">${lines.map(b => `<li>${esc(b[2])}</li>`).join('')}</ul>` : '<p class="cm-quiet">Тихий год: работа, жатва и зима без потрясений.</p>'}
+          <span class="cm-kicker">Что принёс год</span>
+          ${bioTimelineHtml}
         </div>
+        ${vPulseHtml}
+        <div class="cm-compass">${compassTxt}</div>
         <div class="cm-ev-acts">
           <button type="button" class="cm-btn-primary" id="go">Жить дальше</button>
           <button type="button" class="cm-btn-sec" id="ff">До следующей вести »</button>
         </div>
       </div>`;
       box.hidden = false;
-      $('go').onclick = () => { box.hidden = true; box.classList.remove('cm-wide'); lastStop = performance.now(); playing = true; syncPlay(); };
+      const resume = () => { box.hidden = true; box.classList.remove('cm-wide'); lastStop = performance.now(); playing = true; syncPlay(); };
+      $('go').onclick = resume;
+      $('cmYrX').onclick = resume;
       $('ff').onclick = () => { box.hidden = true; box.classList.remove('cm-wide'); fastForward(); };
     };
   }
 
-  /* ----- 7. Override heroDeath — Dynasty Succession Screen (concept-v2/06-dynasty-succession.jpg) ----- */
+  /* ----- 9. Override heroDeath — Dynasty Succession Screen (06-dynasty-succession.jpg) ----- */
   if (_origDeath) {
     heroDeath = function () {
       if (!inCampaignOrDead()) return _origDeath();
@@ -427,17 +716,17 @@ const CAMP_MODALS = (() => {
       const small = typeof heroSmall === 'function' ? heroSmall(H.id) : [];
 
       const box = $('focus'); box.style.setProperty('--c', C.ink);
-      document.body.classList.add('camp-setup'); // keep parchment Style V & hide observer panels during succession
+      document.body.classList.add('camp-setup');
       box.classList.remove('dock-side');
       box.classList.add('cm-wide');
 
       const bornYr = Math.max(0, Math.floor(((H.dead || S.tick) - (p.age || 40) * 360) / 360));
       const diedYr = Math.floor((H.dead || S.tick) / 360);
       const deadPort = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg({ ...p, age: Math.max(p.age || 58, 58) }, { tag: 'dead' }) : '';
+      const g0 = p.group != null && S._g.get(p.group);
 
-      // Pick up to 3 notable milestones from p.bio for the ribbon
       const milestones = (p.bio || []).filter(b => b && b[2] && !/Приплыва|Рождается/.test(b[2])).slice(-3)
-        .map(b => `${b[2].length > 34 ? b[2].slice(0, 32) + '…' : b[2]} · г. ${Math.floor((b[0] || 0) / 360)}`);
+        .map(b => `${b[2].length > 36 ? b[2].slice(0, 34) + '…' : b[2]} · г. ${Math.floor((b[0] || 0) / 360)}`);
 
       const heirCard = (c, idx) => {
         const port = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(c, { tag: 'hr' + c.id }) : '';
@@ -460,7 +749,7 @@ const CAMP_MODALS = (() => {
             <li>Запас: ${esc(measW(c.wealth))}${c.house ? ' · свой дом' : ''}</li>
             <li>Семья: ${c.spouse ? `${sexW(c, 'женат', 'замужем')}${kids ? `, детей: ${kids}` : ''}` : sexW(c, 'не женат', 'не замужем')}</li>
           </ul>
-          <span class="cm-hcta">Продолжить за ${esc(c.name)}</span>
+          <span class="cm-hcta">Продолжить жизнь за ${esc(c.name)}</span>
         </button>`;
       };
 
@@ -472,26 +761,56 @@ const CAMP_MODALS = (() => {
         </button>`).join('')}</div>
       </div>` : '';
 
-      box.innerHTML = `<div class="cm-modal cm-dynasty">
+      const treeHtml = typeof FAMILY_TREE !== 'undefined'
+        ? FAMILY_TREE.renderHtml(H.id, { deadRoot: true, compact: true, hideIfEmpty: true })
+        : '';
+
+      box.innerHTML = `<div class="cm-modal cm-dynasty cm-ornate">
+        ${corners()}
         <div class="cm-laurel-wrap">
-          <svg class="cm-laurel" viewBox="0 0 140 100" aria-hidden="true">
-            <path d="M32 82 C16 64 16 32 38 16 M28 70 L18 66 M24 56 L14 54 M26 42 L17 40 M31 29 L24 25" fill="none" stroke="#a67930" stroke-width="2" stroke-linecap="round"/>
-            <path d="M108 82 C124 64 124 32 102 16 M112 70 L122 66 M116 56 L126 54 M114 42 L123 40 M109 29 L116 25" fill="none" stroke="#a67930" stroke-width="2" stroke-linecap="round"/>
-          </svg>
+          ${typeof CHRONICLE_ART !== 'undefined' ? CHRONICLE_ART.laurelWreathSvg() : ''}
           <div class="cm-dead-port">${deadPort}</div>
         </div>
         <h3 class="cm-dyn-title">Путь ${esc(typeof SIM.nameCase === 'function' ? SIM.nameCase(p, 'genitive') : p.name)} завершён</h3>
-        <p class="cm-dyn-sub">г. ${bornYr} – г. ${diedYr}${p.role === 'leader' ? ' · Глава общины' : ''}</p>
+        <p class="cm-dyn-sub">г. ${bornYr} – г. ${diedYr}${p.role === 'leader' ? ' · Глава общины' : ''}${g0 ? ` · «${esc(g0.name)}»` : ''}</p>
         ${milestones.length ? `<div class="cm-ribbon">${milestones.map(m => `<span>${esc(m)}</span>`).join('<i>•</i>')}</div>` : ''}
         ${epTxt ? `<p class="cm-epitaph">«${esc(epTxt)}»</p>` : ''}
         ${H.waitHeir && HERO_UI.heirLost === H.since ? '<p class="cm-warn-line">Наследник не дожил до взрослых лет.</p>' : ''}
         ${heirs.length ? `<div class="cm-sec"><span class="cm-kicker">Кто продолжит род</span><div class="cm-heirs-grid">${heirs.slice(0, 4).map(heirCard).join('')}</div></div>` : ''}
         ${smallHtml}
+        ${treeHtml ? `<details class="ft-details"><summary>Древо рода ${esc(p.name)}</summary>${treeHtml}</details>` : ''}
         ${!heirs.length && !small.length ? `<div class="cm-sec"><p class="cm-quiet">Род прервался. Мир продолжает жить без вас.</p><div class="cm-ev-acts"><button type="button" class="cm-btn-primary" data-camp="title">На титульный экран</button><button type="button" class="cm-btn-sec" data-hero-end>Наблюдать за островом</button></div></div>` : ''}
+        <div class="cm-dyn-foot">
+          <button type="button" class="cm-link" data-export-chronicle="${H.id}">Сохранить летопись рода</button>
+        </div>
       </div>`;
       box.hidden = false;
     };
   }
 
-  return { eventSceneSvg, dropcapTitle };
+  /* ----- 10. Global delegated handlers for map-peek & chronicle export ----- */
+  document.addEventListener('click', ev => {
+    const peek = ev.target.closest && ev.target.closest('[data-cm-peek]');
+    if (peek && S) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const pid = +peek.dataset.cmPeek;
+      const p = S._a && S._a.get(pid);
+      if (p) {
+        const p3 = typeof V3 !== 'undefined' && V3.on && V3.actors && V3.actors.get(pid);
+        const px = p3 ? p3.x : p.x, py = p3 ? p3.z : p.y;
+        if (typeof V3 !== 'undefined' && V3.on && typeof fly3D === 'function') fly3D(px, py, false, 145);
+        else if (typeof vt !== 'undefined') vt = { x: px, y: py, z: 2.6 };
+      }
+      return;
+    }
+    const exp = ev.target.closest && ev.target.closest('[data-export-chronicle]');
+    if (exp && typeof FAMILY_TREE !== 'undefined') {
+      ev.preventDefault();
+      FAMILY_TREE.exportChronicle(+exp.dataset.exportChronicle);
+      return;
+    }
+  });
+
+  return { eventSceneSvg, dropcapTitle, buildPetitionRowHtml };
 })();

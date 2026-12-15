@@ -36,7 +36,8 @@ function step(S, plans) {
   const fishing = move(S, plans, light, season, traders, directedFisher);
   const helpBack = returnToday ? planHelpBack(S, plans, ret) : null;
   const work = draft && (directedFisher !== undefined ? mapFishingPlan(S, plans, draft, light)
-    : order.kind === 'cutWood' ? mapWoodPlan(S, plans, draft) : dayWorkPlan(S, plans, draft));
+    : order.kind === 'cutWood' ? mapWoodPlan(S, plans, draft)
+    : order.kind === 'helpBuild' ? mapBuildHelpPlan(S, plans, draft) : dayWorkPlan(S, plans, draft));
   deliver(S);
   caravans(S, traders);
   wars(S);
@@ -407,7 +408,9 @@ function produce(S, fishing, light, season, work, helpBack) {
         }
       }
       else if (g.craftOrders?.[job]) worked = craftWork(S, g, m, e * syn);
-      const helped = split && workCommonField(S, g, m, split, fieldEffort * syn, buildingSeason);
+      const helped = split && (split.buildHelp
+        ? workBuildingHelp(S, g, m, split, fieldEffort * syn, buildingSeason)
+        : workCommonField(S, g, m, split, fieldEffort * syn, buildingSeason));
       const newWood = split?.newFraction ? finishMapWood(S, g, m, split, jobSkill(m, 'wood') * m.energy * tm * b.f * split.newFraction, syn, ironBonus) : 0;
       if (split?.riverTrip) {
         const fishingHours = finishMapFishing(S, m, split);

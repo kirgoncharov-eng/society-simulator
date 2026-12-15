@@ -3,7 +3,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Удел']; // СХ.5: «Удел» вместо чужого этому миру «Синдиката»
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm94', date: '2026-12-15', note: 'Героя можно отправить на рыбалку в выбранное место на реке' };
+const MODEL = { v: 'm95', date: '2026-12-15', note: 'Герой может помочь соседу на стройке и вернуться к своему делу' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -8546,12 +8546,23 @@ function dayWorkCandidate(S, o) {
     if (warning) return noDayWork(warning);
     return { ok: true, draft: { day: S.tick, by: a.id, orders: [{ kind: 'cutWood', cell, minute: o.minute }] } };
   }
+  if (o.kind === 'helpBuild') {
+    if (orders.length) return noDayWork('У вас уже есть приказ на этот день.');
+    const g = S._g.get(a.group), site = g?.site;
+    if (!site || site.kind === 'field' || site.kind === 'clear')
+      return noDayWork('Сейчас в деревне нет подходящей стройки.');
+    if (!Number.isSafeInteger(o.who) || o.site == null || o.site !== site.id)
+      return noDayWork('Выберите соседа на действующей стройке.');
+    return { ok: true, draft: { day: S.tick, by: a.id,
+      orders: [{ kind: 'helpBuild', who: o.who, site: o.site, minute: o.minute }] } };
+  }
   if (o.kind === 'fishRiver') {
     if (orders.length) return noDayWork('У вас уже есть приказ на этот день.');
     if (!Number.isSafeInteger(o.spot) || !S.riverFish?.some(p => p.id === o.spot))
       return noDayWork('Выберите рыбное место на реке.');
     return { ok: true, draft: { day: S.tick, by: a.id, orders: [{ kind: 'fishRiver', spot: o.spot, minute: o.minute }] } };
   }
+  if (orders[0]?.kind === 'helpBuild') return noDayWork('На сегодня вы уже договорились помочь на стройке.');
   if (orders[0]?.kind === 'fishRiver') return noDayWork('На сегодня вы уже выбрали место для рыбалки.');
   if (orders[0]?.kind === 'cutWood') return noDayWork('На сегодня вы уже выбрали лес для рубки.');
   if (a.htask !== 'roof') return noDayWork('Сначала выберите рубку на свою избу.');
@@ -8575,6 +8586,8 @@ function previewDayWork(S, o) {
     return { result: noDayWork('Сегодня с этой лесосеки не получится доставить дерево.') };
   if (o.kind === 'fishRiver' && result.ok && result.catch === undefined)
     return { result: noDayWork('Сегодня не получится вернуться с рыбалки.') };
+  if (o.kind === 'helpBuild' && result.ok && !result.effort)
+    return { result: noDayWork('К вашему приходу стройка уже закончится или встанет.') };
   return { draft: proposed.draft, result };
 }
 
@@ -8674,6 +8687,83 @@ function births(S) {
     const tx = sx === 'f' ? 'Рождается дочь' : 'Рождается сын'; bio(S, a, 'child', tx); if (h) bio(S, h, 'child', tx);
   }
   queue.length = pending;
+}
+/* С1.1: a neighbour's real building shift can take a hand from the hero. */
+const BUILD_HELP_JOBS = new Set(['farm', 'wood', 'gather', 'home', 'stone', 'hay', 'craft', 'herd']);
+const BUILD_HELP_MIN = 30;
+
+function mapBuildHelpPlan(S, plans, draft) {
+  const { who, minute: start, site: siteId } = draft.orders[0];
+  const a = heroDeciding(S), p = plans.get(draft.by);
+  const g = a && S._g.get(a.group), site = g?.site;
+  const no = why => ({ result: noDayWork(why) });
+  if (a?.id !== draft.by || !g?.home || !p || !BUILD_HELP_JOBS.has(a.job) || p.kind !== a.job ||
+      p.blocked || a.haul || a._travel || unfree(a) || a.energy < 0.35)
+    return no('Сейчас вы заняты или слишком устали, чтобы помочь на стройке.');
+  if (!site || site.id !== siteId || site.kind === 'field' || site.kind === 'clear')
+    return no('Этой стройки уже нет.');
+  if (site.forH != null && site.forH === heroFamily(S, g, a)[0])
+    return no('Это стройка вашего двора.');
+  if (!buildAllowed(S, g, site, constructionSeason(S, g)))
+    return no('Сегодня стройка стоит.');
+  if (siteMaterial(site)) return no('Стройка ждёт припасов. Пока рабочие носят их со склада.');
+  const shiftEnd = p.leave ?? p.finish, shift = shiftEnd - p.arrive;
+  if (start < p.arrive || start >= shiftEnd)
+    return no('Сходить на стройку можно в рабочее время.');
+
+  const neighbour = S._agentsById[who], other = plans.get(who);
+  if (!neighbour || neighbour === a || neighbour.group !== g.id || unfree(neighbour) ||
+      other?.kind !== 'build' || other.blocked || !nearSite(other.destination, siteTarget(g, neighbour)))
+    return no('Сейчас этого соседа на стройке нет.');
+
+  const visits = new Map([[a.id, { ...p }], [who, { ...other }]]);
+  dayLife(S, visits);
+  if (visits.get(a.id).visits?.some(v => v.go < start && start < v.end))
+    return no('Закончите то, чем сейчас заняты, прежде чем идти на стройку.');
+
+  const from = p.route ? p.destination : p.origin;
+  const loaded = a.load > 0 || (a.job === 'wood' && start > p.arrive);
+  const walk = dayWorkLeg(S, a, from, other.destination, start, loaded);
+  const place = walk?.route.points.at(-1);
+  const back = place && dayWorkLeg(S, a, place, from, 0, loaded);
+  if (!back || !nearSite(place, siteTarget(g, neighbour)))
+    return no('До стройки нет сухого пути туда и обратно.');
+  const arrive = walk.arrive, backMinutes = back.arrive;
+  if (arrive < other.arrive) return no('Сосед ещё не дошёл до стройки.');
+  let until = Math.min(arrive + FIELD_HELP_MINUTES, other.leave ?? other.finish, shiftEnd - backMinutes);
+  for (const segment of other.workSegments || []) {
+    if (segment.end > arrive) until = Math.min(until, segment.start);
+  }
+  for (const visit of visits.get(who).visits || []) {
+    if (visit.end > arrive) until = Math.min(until, visit.go);
+  }
+  const minutes = until - arrive;
+  if (minutes < BUILD_HELP_MIN) return no('Сегодня уже не хватит времени вместе поработать и вернуться.');
+  back.start = until;
+  back.arrive += until;
+  back.end = back.arrive;
+  const lost = back.end - start;
+  const building = { id: site.id, kind: site.kind, x: place.x, y: place.y,
+    label: BUILD_KINDS[site.hk || site.kind]?.word || 'деревенская стройка' };
+  const segments = [walk, { start: arrive, end: until, place, kind: 'build' }, back];
+  p.workSegments = segments;
+  return { a, g, site, who, helpMinutes: minutes, fieldPlace: place, buildHelp: building,
+    woodFraction: 1 - lost / shift, fieldFraction: minutes / shift,
+    result: { ok: true, building, arrive, until, back: back.end, lost, minutes, segments } };
+}
+
+function workBuildingHelp(S, g, a, work, effort, season) {
+  const { site } = work;
+  const neighbour = S._agentsById[work.who];
+  if (work.a !== a || work.g !== g || site !== g.site || effort <= 0 || siteMaterial(site) ||
+      !neighbour || neighbour.group !== g.id || neighbour.job !== 'build') return false;
+  const before = site.clearing?.work ?? 0, progress = site.prog;
+  if (!workSite(S, g, { ...a, ...work.fieldPlace }, effort * (site.bossF || 1), season)) return false;
+  const added = before - (site.clearing?.work ?? 0) + Math.min(site.need, site.prog) - progress;
+  if (!(added > 0)) return false;
+  work.result.effort = added;
+  S.hero.fieldHelp = { day: S.tick - 1, who: work.who, minutes: work.helpMinutes, effort: added, building: work.buildHelp };
+  return true;
 }
 /* Л7а: the hero can spend part of a working day at a real fishing spot. */
 const MAP_FISH_MIN = 30;
@@ -14571,7 +14661,7 @@ function helpTake(S, a, m, g, fh) {
   if (fh.minutes < HELP_MIN)
     return { take: false, thanks: true, why: `помощь была недолгой: ${m.name} ${fem(m, 'благодарит', 'благодарит')}, но ничего не ${fem(m, 'должен', 'должна')}` };
   const site = g.site, hands = g.members.reduce((n, id) => { const o = S._a.get(id); return n + (o && o.job === 'build' && o !== a ? 1 : 0); }, 0);
-  const work = site && site.kind === 'field' ? 'готовит общее поле' : 'ведёт общую стройку';
+  const work = fh.building ? 'работает на стройке' : site && site.kind === 'field' ? 'готовит общее поле' : 'ведёт общую стройку';
   return { take: true, why: hands <= 1 ? `${m.name} ${fem(m, 'один', 'одна')} ${work}, лишние руки ${fem(m, 'ему', 'ей')} кстати` : `на общем деле мало рук, ${m.name} рад${fem(m, '', 'а')} помощи` };
 }
 
@@ -14591,7 +14681,11 @@ function helpTaken(S, H, fh) {
   B.why = r.why; B.until = S.tick + HELP_WAIT;
   const said = r.take ? `${m.name} ${fem(m, 'принимает', 'принимает')} помощь ${nameCase(a, 'genitive')} и ${fem(m, 'обещает', 'обещает')} ответить тем же`
     : `${m.name} не ${fem(m, 'считает', 'считает')} себя ${fem(m, 'обязанным', 'обязанной')} ${nameCase(a, 'dative')}`;
-  B.ev = note(S, 'arc', said, m.x, m.y, g.hue, { who: [a.id, m.id], gs: [g.id], why: sent([`${a.name} ${fem(a, 'работал', 'работала')} с ${nameCase(m, 'instrumental')} ${hbWord(hbMin(fh.minutes))}`, r.why]) }).id;
+  B.ev = note(S, 'arc', said, fh.building?.x ?? m.x, fh.building?.y ?? m.y, g.hue, {
+    who: [a.id, m.id], gs: [g.id],
+    why: sent([`${a.name} ${fem(a, 'работал', 'работала')} с ${nameCase(m, 'instrumental')} ${hbWord(hbMin(fh.minutes))}`,
+      fh.building && `стройка — ${fh.building.label}`, r.why].filter(Boolean))
+  }).id;
   if (r.thanks) { bump(m, a, 0.02); return; }
   if (!r.take) return;
   // the longer the help, the deeper the obligation (half a day is not a season)
@@ -19064,7 +19158,8 @@ function step(S, plans) {
   const fishing = move(S, plans, light, season, traders, directedFisher);
   const helpBack = returnToday ? planHelpBack(S, plans, ret) : null;
   const work = draft && (directedFisher !== undefined ? mapFishingPlan(S, plans, draft, light)
-    : order.kind === 'cutWood' ? mapWoodPlan(S, plans, draft) : dayWorkPlan(S, plans, draft));
+    : order.kind === 'cutWood' ? mapWoodPlan(S, plans, draft)
+    : order.kind === 'helpBuild' ? mapBuildHelpPlan(S, plans, draft) : dayWorkPlan(S, plans, draft));
   deliver(S);
   caravans(S, traders);
   wars(S);
@@ -19435,7 +19530,9 @@ function produce(S, fishing, light, season, work, helpBack) {
         }
       }
       else if (g.craftOrders?.[job]) worked = craftWork(S, g, m, e * syn);
-      const helped = split && workCommonField(S, g, m, split, fieldEffort * syn, buildingSeason);
+      const helped = split && (split.buildHelp
+        ? workBuildingHelp(S, g, m, split, fieldEffort * syn, buildingSeason)
+        : workCommonField(S, g, m, split, fieldEffort * syn, buildingSeason));
       const newWood = split?.newFraction ? finishMapWood(S, g, m, split, jobSkill(m, 'wood') * m.energy * tm * b.f * split.newFraction, syn, ironBonus) : 0;
       if (split?.riverTrip) {
         const fishingHours = finishMapFishing(S, m, split);
