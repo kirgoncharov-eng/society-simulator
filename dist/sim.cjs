@@ -14657,6 +14657,77 @@ function rightsOf(S, id, all) {
     return { ...r, word: RIGHT_WORD[r.what] || r.what, ofName: g ? g.name : null, basisText: b ? b.text : null, basisT: b ? b.t : null };
   });
 }
+/* ---------- КМ11.1 К человеку надо дойти: просить, свататься, рядиться — при встрече ---------- */
+// Until now the hero asked anyone anything from anywhere: a word reached a man on a caravan or in a war band at once.
+// Now a request to a person is a visit, made on the day the order goes out (the dawn queue, 59-day-intents):
+// - a man away for days — with a war band, a caravan, out scouting, on a pilgrimage, moving house, in flight — is not
+//   at home: the request does not happen, and the hero hears where he is;
+// - the hero himself away cannot visit anyone;
+// - in his own village the hero finds him in the evening, at home (by day a man is where his work is);
+// - one who lives in another village is a walk away: the hero goes there, if there is a way by land, and comes back
+//   tired (the longer the way, the more tired).
+// The requests that are visits: courting, a ряд (pledge, share, shore, lodging), a favour, asking to vouch, naming a
+// guardian, a confession. Nothing here throws the dice; a world without a playing hero is unchanged
+// (tools/meet-check.mjs).
+const MEET_CMD = { court: 'to', guardian: 'to', favor: 'to', vouch: 'to', ryad: 'to', confess: 'to' };
+const MEET_TIRE = 0.12; // the energy a walk across the island takes (by the share of the island's width)
+
+// where a man is when he is away for more than a day, in words; '' when he is about
+function awayOf(S, o) {
+  if (!o) return '';
+  if (o.war) {
+    const w = S.wars.find(x => x.id === o.war), T = w && S._g.get(w.phase === 'march' ? w.def : w.att);
+    return `в походе${T ? ` на «${T.name}»` : ''}`;
+  }
+  if (o.car) { const d = S._g.get(o.car.phase === 'go' ? o.car.to : o.car.from); return `с караваном${d ? ` ${o.car.phase === 'go' ? 'в' : 'из'} «${d.name}»` : ''}`; }
+  if (o.scout) return fem(o, 'ушёл разведывать новые земли', 'ушла разведывать новые земли');
+  if (o.pilgrim) return 'на богомолье';
+  if (o.relocation) return 'в пути на новое место';
+  if (o.escape) return 'в бегах';
+  return '';
+}
+// can the hero a meet o today; where and how far
+function meetOf(S, a, o) {
+  if (!o || !S._a.has(o.id)) return { ok: false, why: 'этого человека уже нет' };
+  const me = awayOf(S, a); if (me) return { ok: false, self: true, why: `вы сами ${me}` };
+  const away = awayOf(S, o); if (away) return { ok: false, away, why: `${o.name} нет дома: ${away}` };
+  const go = o.group && S._g.get(o.group);
+  if (go && a.group === go.id) return { ok: true, here: true };
+  const to = go && go.home ? go.home : { x: o.x, y: o.y };
+  if (!reach(S, a.x, a.y, to.x, to.y)) return { ok: false, why: `к ${go && go.home ? `«${go.name}»` : nameCase(o, 'dative')} нет сухого пути` };
+  const d = Math.hypot(to.x - a.x, to.y - a.y);
+  return { ok: true, here: false, g: go ? go.id : null, d, km: Math.round(d * METRES_PER_UNIT / 100) / 10 };
+}
+// at dawn, before a request to a person goes out: null when it may go, a refusal, or the walk it takes
+function meetGate(S, kind, o) {
+  const k = MEET_CMD[kind], H = S.hero;
+  if (!k || !H || H.dead) return null;
+  const by = o.by != null ? o.by : o.from;
+  if (by !== H.id || !S._a.has(o[k])) return null;
+  const a = S._a.get(by), m = meetOf(S, a, S._a.get(o[k])), St = S.stats.meet || (S.stats.meet = { here: 0, walk: 0, away: 0, self: 0, noway: 0 });
+  if (!m.ok) { St[m.away ? 'away' : m.self ? 'self' : 'noway']++; return { ok: false, why: m.why, away: m.away || null }; }
+  if (m.here) { St.here++; return null; }
+  return { ok: true, walk: m.d, a };
+}
+// the dawn queue runs a hero command through here: no visit, no request; a walk that came to something tires
+// (a request refused for its own reason — not the right man, not the right time — is not a walk the hero made)
+function meetRun(S, kind, o) {
+  const gate = meetGate(S, kind, o);
+  if (gate && !gate.ok) return gate;
+  const r = HERO_CMD[kind].run(S, o);
+  if (gate && r.ok) {
+    S.stats.meet.walk++;
+    gate.a.energy = Math.max(0.05, gate.a.energy - MEET_TIRE * Math.min(1, gate.walk / 1000) - 0.02);
+  }
+  return r;
+}
+// the person card: where to find him today
+function meetView(S, id) {
+  const H = S.hero, a = H && !H.dead && S._a.get(H.id), o = S._a.get(id);
+  if (!a || !o || a === o) return null;
+  const m = meetOf(S, a, o), go = o.group && S._g.get(o.group);
+  return { ok: m.ok, why: m.why || '', away: m.away || null, self: !!m.self, here: !!m.here, camp: !!(go && !go.home), gname: go ? go.name : null, km: m.km || 0, job: o.job || null };
+}
 /* ---------- the observer (Н2): what matters to the whole island, and the story of the one you follow ---------- */
 // Rites and border skirmishes of other people's villages fill the common feed: a harvest feast every few years in every
 // village, the wedding of every leader's nephew. They stay in the chronicle, but the common feed shows them only when they
@@ -18189,7 +18260,7 @@ function applyDayIntents(S) {
   const drafts = S.dayIntents.slice().sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   for (const { id, day, revision, status, offer, kind, args } of drafts) {
     if (status !== 'draft' || day !== S.tick - 1 || savedIntent(S, id)) continue;
-    const result = args ? HERO_CMD[kind].run(S, args) : propose(S, offer);
+    const result = args ? meetRun(S, kind, args) : propose(S, offer); // КМ11.1: a request to a person is a visit
     (S.intentResults ||= Object.create(null))[id] = {
       id, day, revision, status: result.ok ? 'submitted' : 'rejected', result
     };
@@ -19718,7 +19789,7 @@ function restore(str) {
   return S;
 }
 
-return { heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { meetView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

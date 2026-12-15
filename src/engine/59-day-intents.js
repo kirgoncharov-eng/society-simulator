@@ -102,7 +102,7 @@ function applyDayIntents(S) {
   const drafts = S.dayIntents.slice().sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   for (const { id, day, revision, status, offer, kind, args } of drafts) {
     if (status !== 'draft' || day !== S.tick - 1 || savedIntent(S, id)) continue;
-    const result = args ? HERO_CMD[kind].run(S, args) : propose(S, offer);
+    const result = args ? meetRun(S, kind, args) : propose(S, offer); // КМ11.1: a request to a person is a visit
     (S.intentResults ||= Object.create(null))[id] = {
       id, day, revision, status: result.ok ? 'submitted' : 'rejected', result
     };
