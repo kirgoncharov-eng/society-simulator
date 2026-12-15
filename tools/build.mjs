@@ -56,6 +56,13 @@ function embeddedAssets() {
   return JSON.stringify(Object.fromEntries(entries)).replaceAll('<', '\\u003c');
 }
 
+// one scope for all engine parts: a second top-level function of the same name silently replaces the first
+// (КМ11.1 once shadowed the village meeting's meetView this way), so the build refuses it
+{
+  const seen = new Map(), dup = [];
+  for (const m of parts('src/engine').matchAll(/^(?:async )?function ([A-Za-z0-9_$]+)/gm)) { if (seen.has(m[1])) dup.push(m[1]); seen.set(m[1], 1); }
+  if (dup.length) throw new Error(`engine: function declared twice: ${dup.join(', ')}`);
+}
 const engine = 'const SIM = (() => {\n' + parts('src/engine') + '\n})();\nif (typeof module !== \'undefined\') module.exports = SIM;\n';
 const ui = '{\n' + parts('src/ui') + '\n}\n';
 const atlas = readFileSync(join(root, 'src/ui/atlas-data.json'), 'utf8').trim();

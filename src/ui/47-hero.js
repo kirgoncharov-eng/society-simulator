@@ -80,6 +80,10 @@ function orderResult(id) {
   if (!r.result) return 'отменено';
   const x = r.result;
   if (!x.ok) return `не вышло: ${x.why}`;
+  if (x.past) return `${orderOutcome(x)}. Встретили словами: «${x.past}»`; // КМ11.2
+  return orderOutcome(x);
+}
+function orderOutcome(x) {
   if (Number.isFinite(x.warm)) return x.warm ? `пир состоялся, к вам теплее относятся: ${x.warm}. Это ещё не голоса на сходе` : 'пир состоялся, но заметной поддержки не прибавил';
   if (x.wed) return 'согласие, свадьба';
   if (x.wed === false || x.agreed === false || x.moved === false) return `отказ${x.why ? `: ${x.why}` : ''}`;
@@ -501,7 +505,7 @@ function heroPersonActs(o) {
 }
 // КМ11.1: where to find a person today — a request is a visit
 function meetHtml(o) {
-  const M = typeof SIM.meetView === 'function' && SIM.meetView(S, o.id);
+  const M = typeof SIM.visitView === 'function' && SIM.visitView(S, o.id);
   if (!M) return '';
   const uc = t => t.charAt(0).toUpperCase() + t.slice(1);
   const t = M.self ? `${uc(M.why)}: навестить кого-то можно, когда вернётесь.`
@@ -510,7 +514,15 @@ function meetHtml(o) {
     : M.here && M.camp ? `${o.name} идёт с вами: поговорить можно у вечернего костра.`
     : M.here ? `Днём ${({ hay: 'на сенокосе', craft: 'за ремеслом' })[o.job] || JOB[o.job] || 'за своими делами'}; застать можно вечером, дома.`
     : `Живёт в «${M.gname}», ${String(M.km).replace('.', ',')} км пути: чтобы о чём-то просить, придётся сходить — устанете.`;
-  return `<p class="note hero-meet">${esc(t)}</p>`;
+  return `<p class="note hero-meet">${esc(t)}</p>${pastHtml(o)}`;
+}
+// КМ11.2: what lies between you — the meeting opens with the first of it
+function pastHtml(o) {
+  const P = typeof SIM.pastView === 'function' && SIM.pastView(S, o.id);
+  if (!P || !P.list.length) return '';
+  return `<details class="hero-past" open><summary>Что было между вами</summary>
+    <p class="hero-past-said">При встрече ${esc(sexW(o, 'начнёт', 'начнёт'))} с этого: «${esc(P.said)}»</p>
+    <ul>${P.list.map(x => `<li class="past-${x.tone}">${esc(x.fact)} <small>${esc(x.when)}</small>${x.ev && typeof evLink === 'function' ? evLink(x.ev) : ''}</li>`).join('')}</ul></details>`;
 }
 function heroPlaceActs(g, kind, extra) {
   if (!heroOn()) return '';
