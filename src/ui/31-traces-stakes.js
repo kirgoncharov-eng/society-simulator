@@ -304,12 +304,13 @@ function appendOldTraceLabels3D(W0, w, h, placed3D, out, hit3D) {
     v.set(p.x, py + (p.old === 'ford' ? 9 : 13), p.y).project(V3.cam);
     if (v.z > 1 || Math.abs(v.x) > 1.02 || Math.abs(v.y) > 1.02) continue;
     const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
-    const bw = Math.max(88, p.name.length * 7.5 + 18), bh = 22;
+    const seen = typeof heroOn !== 'function' || !heroOn() || !SIM.placeFound || SIM.placeFound(S, p.id), nm = seen ? p.name : '?'; // КМ11.3
+    const bw = Math.max(seen ? 88 : 24, nm.length * 7.5 + 18), bh = 22;
     const x1 = sx - bw * 0.5, y1 = sy - bh, x2 = sx + bw * 0.5, y2 = sy + 4;
     if (hit3D(x1, y1, x2, y2, 4)) continue;
     placed3D.push({ x1, y1, x2, y2 });
-    const sub = p.defiled ? ' · распахан' : p.sacred ? ' · святое' : '';
-    out.push(`<span class="l3 l3old" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px"><i>${esc(p.name)}${sub}</i></span>`);
+    const sub = !seen ? '' : p.defiled ? ' · распахан' : p.sacred ? ' · святое' : '';
+    out.push(`<span class="l3 l3old" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px"${seen ? '' : ' title="Место, где вы не бывали"'}><i>${esc(nm)}${sub}</i></span>`);
   }
 }
 

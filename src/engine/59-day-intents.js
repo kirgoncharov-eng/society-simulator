@@ -88,6 +88,7 @@ const HERO_CMD = {
   split: { args: { by: 'id' }, run: (S, o) => splitCmd(S, o) },
   // КМ10.1: help one who is close to standing with you — bread, a debt, a roof, a boat, hands, an old grudge
   favor: { args: { by: 'id', to: 'id' }, run: (S, o) => favorCmd(S, o) },
+  look: { args: { by: 'id', x: 'num', y: 'num' }, run: (S, o) => lookCmd(S, o) }, // КМ11.3: go and see a spot
   // КМ10.2: ask one of weight to vouch for you before the gathering
   vouch: { args: { by: 'id', to: 'id' }, run: (S, o) => vouchCmd(S, o) },
   // КМ10.3: promise the village something before the gathering; as chief the word is the terms of your rule

@@ -1210,11 +1210,12 @@ function draw(now) {
   ctx.font = `italic 400 ${11.5 * dpr}px "Source Serif 4", Georgia, serif`; ctx.textAlign = 'center';
   for (const p of view.z >= 1.4 || (typeof loreShowPlaces !== 'undefined' && loreShowPlaces) ? S.places || [] : []) {
     const sx = p.x * k + ox, sy = p.y * k + oy + 14 * dpr; if (sx < 0 || sx > W || sy < 0 || sy > H) continue;
-    const tw = ctx.measureText(p.name).width;
+    const seen = typeof heroOn !== 'function' || !heroOn() || !SIM.placeFound || SIM.placeFound(S, p.id), nm = seen ? p.name : '?'; // КМ11.3: a place is named once the hero has been there
+    const tw = ctx.measureText(nm).width;
     if (hitPlaced(sx - tw / 2, sy - 11 * dpr, sx + tw / 2, sy + 3 * dpr, 3 * dpr)) continue;
     placed.push({ x1: sx - tw / 2, y1: sy - 11 * dpr, x2: sx + tw / 2, y2: sy + 3 * dpr });
-    ctx.strokeStyle = C.plate; ctx.lineWidth = 3.5 * dpr; ctx.strokeText(p.name, sx, sy);
-    ctx.fillStyle = p.forgot ? C.muted : C.ink; ctx.fillText(p.name, sx, sy);
+    ctx.strokeStyle = C.plate; ctx.lineWidth = 3.5 * dpr; ctx.strokeText(nm, sx, sy);
+    ctx.fillStyle = p.forgot || !seen ? C.muted : C.ink; ctx.fillText(nm, sx, sy);
   }
   // Resource node labels: shown in Trade lens or when zoomed in (keeps Island view clean)
   if (mapLens === 'trade' || view.z >= 1.55) {

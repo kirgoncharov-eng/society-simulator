@@ -21,7 +21,7 @@ function awayOf(S, o) {
     return `в походе${T ? ` на «${T.name}»` : ''}`;
   }
   if (o.car) { const d = S._g.get(o.car.phase === 'go' ? o.car.to : o.car.from); return `с караваном${d ? ` ${o.car.phase === 'go' ? 'в' : 'из'} «${d.name}»` : ''}`; }
-  if (o.scout) return fem(o, 'ушёл разведывать новые земли', 'ушла разведывать новые земли');
+  if (o.scout) return 'в разведке новых земель'; // reads with «X нет дома: …» and «вы сами …» alike
   if (o.pilgrim) return 'на богомолье';
   if (o.relocation) return 'в пути на новое место';
   if (o.escape) return 'в бегах';
@@ -61,6 +61,8 @@ function meetRun(S, kind, o) {
     if (gate.walk) {
       S.stats.meet.walk++;
       gate.a.energy = Math.max(0.05, gate.a.energy - MEET_TIRE * Math.min(1, gate.walk / 1000) - 0.02);
+      const go = S._g.get(gate.t.group), to = go && go.home ? go.home : gate.t;
+      findAt(S, gate.a, gate.a.x, gate.a.y, to.x, to.y, 'walk'); // КМ11.3: what lies on the way
     }
     if (past) { r.past = past.said; r.pastK = past.k; }
     metRemember(S, kind, gate.a, gate.t, r);

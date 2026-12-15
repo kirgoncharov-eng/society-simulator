@@ -55,6 +55,7 @@ function heroDay(S) {
     }
     H.far = keep;
   }
+  findDay(S); // КМ11.3: a place is known once the hero has been there
 }
 function heroSees(S, a, ev) {
   if (ev.deal) { const d = dealById(S, ev.deal); if (d && dealParty(S, d, a.id)) return 'deal'; }
