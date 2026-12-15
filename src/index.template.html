@@ -1647,7 +1647,9 @@ body.clean-hud .camp-asks,body.exp .camp-asks,body.atl .camp-asks,body.title-scr
   .chc-name{font-size:15.5px}
   .chc-intents{margin-left:58px}
   .camp-time-dock{right:8px;bottom:112px}
+  .camp-hud.has-intents .camp-time-dock{bottom:136px}
   .camp-hud.has-roof .camp-time-dock{bottom:150px}
+  .camp-hud.has-roof.has-intents .camp-time-dock{bottom:174px}
   .chc-roof{padding:3px 6px}
   .ds-pin{max-width:calc(100vw - 24px)}
   .ds-pin span{overflow:hidden;text-overflow:ellipsis}
@@ -2120,6 +2122,21 @@ body.camp-setup .focus.cm-wide .cm-modal{position:relative;display:flex;flex-dir
 .ds-wood-tag.is-pile.is-pulse{
   background:linear-gradient(180deg,#5d883f,#426829);border-color:#eef6dc;
   animation:campPulse 1.4s ease-in-out infinite;
+}
+.ds-yard-tag{
+  position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 6px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(252,246,232,.97),rgba(241,226,188,.96));
+  border:1.5px solid #b5822e;color:#2e200e;
+  box-shadow:0 4px 14px rgba(34,22,8,.30),inset 0 1px 0 rgba(255,252,244,.9);
+  font:700 11.5px/1.15 "Source Serif 4",Georgia,serif;white-space:nowrap;
+  transition:transform .12s ease,border-color .12s ease;
+}
+.ds-yard-tag:hover{transform:translate(-50%,-106%) scale(1.04);border-color:#8b5c14}
+.ds-yard-key{
+  display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;
+  background:linear-gradient(180deg,#dfb359,#b37f26);color:#fff9ec;flex-shrink:0;
+  box-shadow:inset 0 1px 0 rgba(255,250,234,.5);
 }
 
 .ds-pop{
