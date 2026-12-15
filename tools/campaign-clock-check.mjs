@@ -284,3 +284,54 @@ close(stayed.wood[768] - woodSaved.wood[768], forestPreview.logs);
 close(woodSaved._g.get(70).wood - stayed._g.get(70).wood, forestPreview.logs);
 assert.ok(woodSaved.hero.logs > +JSON.parse(untouched).hero.logs);
 console.log('Рубка с карты:', forestPreview.spot.cell, forestPreview.arrive, forestPreview.until, forestPreview.back, forestPreview.logs.toFixed(3));
+
+// Normal saga: no seasonal roof order or hand-built scene is needed to help on a real construction site.
+{
+  const w = copy(dawn);
+  while (w.tick < 231) SIM.step(w);
+  const id = 61, who = 57, minute = 540;
+  SIM.setHero(w, id);
+  w.hero.decide = true;
+  const a = w._a.get(id), g = w._g.get(a.group);
+  assert.equal(a.htask, undefined);
+  assert.equal(g.site.kind, 'fboat');
+  const order = { day: w.tick, minute, kind: 'helpBuild', who, site: g.site.id };
+  const before = SIM.serialize(w);
+  const option = SIM.dayWorkOption(w, order);
+  assert.ok(option.ok, option.why);
+  assert.equal(SIM.serialize(w), before);
+  assert.ok(option.arrive > minute && option.minutes >= 30 && option.back > option.until);
+  assert.equal(option.lost, option.back - minute);
+  assert.equal(SIM.dayWorkOption(w, { ...order, site: 'old' }).ok, false);
+  assert.equal(SIM.dayWorkOption(w, { ...order, who: id }).ok, false);
+  assert.equal(SIM.dayWorkOption(w, { ...order, minute: 60 }).ok, false);
+
+  const waiting = copy(w);
+  waiting._g.get(g.id).site.prog = g.site.need * 0.16 + 0.01;
+  assert.match(SIM.dayWorkOption(waiting, order).why, /ждёт припасов/);
+  assert.deepEqual(SIM.orderDayWork(w, order), option);
+  assert.equal(SIM.orderDayWork(w, order).ok, false);
+  w.minute = option.arrive - 1;
+  const saved = copy(w), forecast = SIM.prepareDay(w), plan = forecast.plans.get(id);
+  assert.deepEqual(SIM.prepareDay(saved).plans.get(id), plan);
+  const mid = {};
+  SIM.routinePosition(plan, option.arrive + 1, mid);
+  assert.deepEqual(mid, option.segments[1].place);
+  SIM.routinePosition(plan, option.back, mid);
+  assert.deepEqual(mid, plan.destination);
+  const after = forecast.end, ordinary = SIM.prepareDay(SIM.restore(before)).end;
+  close(after._g.get(g.id).site.prog - ordinary._g.get(g.id).site.prog, option.effort);
+  assert.ok(after._a.get(id).load < ordinary._a.get(id).load);
+  assert.equal(after.hero.fieldHelp.building.id, g.site.id);
+  assert.equal(after.hero.fieldHelp.effort, option.effort);
+  assert.equal(after._a.get(who).bonds[id][0], 'debt');
+  assert.equal(SIM.helpBackView(after).who, who);
+  SIM.advanceMinutes(saved, SIM.DAY_MINUTES - saved.minute);
+  assert.equal(SIM.serialize(saved), SIM.serialize(after));
+  assert.equal(SIM.helpBackView(after).state, 'pledged');
+  const paid = copy(after);
+  SIM.step(paid);
+  assert.equal(SIM.helpBackView(paid).state, 'paid');
+  assert.ok(SIM.helpBackView(paid).logs > 0);
+  console.log(`helpBuild: ${a.name} helped ${w._a.get(who).name}, ${option.minutes} min, +${option.effort.toFixed(3)} work; save replayed`);
+}
