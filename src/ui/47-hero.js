@@ -80,6 +80,7 @@ function orderResult(id) {
   if (!r.result) return 'отменено';
   const x = r.result;
   if (!x.ok) return `не вышло: ${x.why}`;
+  if (Array.isArray(x.found)) return x.found.length ? `сходили (${String(x.km).replace('.', ',')} км): ${x.found.join(', ')}` : `сходили (${String(x.km).replace('.', ',')} км): ничего нового`; // КМ11.3
   if (x.past) return `${orderOutcome(x)}. Встретили словами: «${x.past}»`; // КМ11.2
   return orderOutcome(x);
 }
@@ -368,6 +369,7 @@ function heroRender(force) {
     ${heroOrdersHtml()}
     ${heroDeals(a)}
     ${heroRights(a)}
+    ${typeof heroFindHtml === 'function' ? heroFindHtml(a) : ''}
     <div class="rel"><b>Последние вести</b> <small class="note">что дошло до вас</small>${heroKnows()}</div>
     <div class="fbtn"><button type="button" data-hero-follow title="Камера летит к герою">Показать ${sexW(a, 'его', 'её')}</button><button type="button" data-hero-intro title="Кто вы и как играть">Как играть</button><button type="button" data-full-ui title="Показать или скрыть панели наблюдателя: эпохи, уклад, линзы, рынок, развилки">${document.body.classList.contains('full-ui') ? 'Скрыть лишние панели' : 'Все панели'}</button></div>`;
 }

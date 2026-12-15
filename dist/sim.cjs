@@ -13570,6 +13570,135 @@ function favorSeasonEnd(S, a, g, T, o, lines) {
   lines.push(`${m.name} вам ${fem(m, 'обязан', 'обязана')}: вы работали на ${fem(m, 'него', 'неё')} ${T.days} ${pl(T.days, 'день', 'дня', 'дней')}`);
   if (L && L !== a && before <= 0 && leanOf(S, L, a, m) > 0) { lines.push(`теперь ${m.name} встанет за вас`); const St = S.stats.asks || (S.stats.asks = {}); St.favorWon = (St.favorWon || 0) + 1; }
 }
+/* ---------- КМ11.3 Тайны на местности: узнать можно, только придя ---------- */
+// The island keeps what happened on it in places: the stones and the mound of the Former, a ford of a battle, a plague pit,
+// the stone of a founder, a village gone to ruin, a vein of bog ore. Until now the map named them all at once. Now the
+// hero knows a place only when he has been there: at the end of a day he is within FIND_R of it, or his way to another
+// village (КМ11.1) passes by. Then he sees what it is and hears what is told of it — and a letter says so. Before that
+// the map shows only that something is there. Nothing here throws the dice or touches the world (tools/find-check.mjs).
+const FIND_R = 70;              // how close one must come to a place to know it (world units; a cell is 20)
+const FIND_KEEP = 80;           // the hero's list of finds, newest kept
+const FIND_ORE = { ore: 'Болотная руда: рыжая вода, ржавые кочки. С умением из неё куют железо.', spring: 'Соляной ключ: вода горькая, по краям белая корка. Соль без моря.' };
+const OLD_LOOK = {
+  ring: 'Кольцо замшелых камней на холме. Кто их поставил, на острове не знает никто.',
+  ford: 'Брод, мощёный тёсаным камнем. Так мостить здесь никто не умеет.',
+  mound: 'Высокий курган, заросший мхом и вереском. Не ваших предков.',
+  spring: 'Родник, заваленный камнями: кто-то нарочно его закрыл. Разбирать — долгая работа.'
+};
+const FIND_KIND = { old: 'след Прежних', battle: 'место сечи', sea: 'память о море', plague: 'моровое место', hunger: 'голодное место', mound: 'курган', origin: 'камень основателя', grove: 'роща', camp: 'стан', spring: 'родник', ruin: 'брошенное селище', ore: 'руда', salt: 'соляной ключ' };
+
+// everything on the island that can be found, with a key that does not change
+function findables(S) {
+  const out = [];
+  for (const p of S.places || []) out.push({ key: 'p' + p.id, x: p.x, y: p.y, p });
+  for (const r of S.ruins || []) out.push({ key: 'r' + r.t + ':' + r.name, x: r.x, y: r.y, r });
+  for (const d of S.deposits || []) if (d.source === 'ore' || d.source === 'spring') out.push({ key: 'd' + d.id, x: d.x, y: d.y, d });
+  return out;
+}
+// the hero has come by (x0,y0)–(x1,y1): what he has not known yet becomes his
+function findAt(S, a, x0, y0, x1 = x0, y1 = y0, how = 'day') {
+  const H = S.hero; if (!H || !a) return 0;
+  const F = H.found || (H.found = {}); let n = 0;
+  for (const f of findables(S)) {
+    if (F[f.key] != null || segDist(f, { x: x0, y: y0 }, { x: x1, y: y1 }) > FIND_R) continue;
+    F[f.key] = S.tick; n++;
+    const L = H.finds || (H.finds = []); L.push({ key: f.key, t: S.tick, how });
+    if (L.length > FIND_KEEP) L.shift();
+    const St = S.stats.find || (S.stats.find = {}), k = findKind(f); St[k] = (St[k] || 0) + 1;
+    if (f.p && f.p.ev) heroLearn(S, H, f.p.ev, S.tick, 'saw');
+  }
+  return n;
+}
+// the end of the hero's day (from heroDay): where he stands now
+function findDay(S) {
+  const H = S.hero, a = H && S._a.get(H.id);
+  if (!a || a.x === undefined) return;
+  findAt(S, a, a.x, a.y);
+}
+function findKind(f) {
+  if (f.r) return 'ruin';
+  if (f.d) return f.d.source === 'ore' ? 'ore' : 'salt';
+  return f.p.old ? 'old' : f.p.kind;
+}
+// what the place is, in words: its name, what one sees, what is told of it
+function findText(S, f) {
+  const k = findKind(f), lines = [];
+  if (f.r) {
+    const A = Object.values(S.arch || {}).find(x => x.name === f.r.name && x.end === f.r.t);
+    const n = (f.r.houses || []).length;
+    lines.push(`${n ? `${n} ${pl(n, 'двор', 'двора', 'дворов')} в развалинах` : 'Заросшие ямы от изб'}: здесь жила деревня «${f.r.name}»${A ? `, с ${Math.floor(A.founded / 360)}-го года` : ''}. Опустела в ${Math.floor(f.r.t / 360)}-м году.`);
+    return { name: `Брошенное селище «${f.r.name}»`, kind: k, word: FIND_KIND[k], lines };
+  }
+  if (f.d) return { name: f.d.source === 'ore' ? 'Болотная руда' : 'Соляной ключ', kind: k, word: FIND_KIND[k], lines: [FIND_ORE[f.d.source]] };
+  const p = f.p;
+  if (p.old) {
+    lines.push(OLD_LOOK[p.old] || 'Старое место, не ваших рук.');
+    for (const g of S.groups) if (!g.dead && g.oldTales && g.oldTales[p.id]) lines.push(`В «${g.name}» говорят: ${OLD_TALE[g.oldTales[p.id].v]}.`);
+    if (p.sacred) { const F = (S.faiths || {})[p.sacred]; lines.push(`Святыня${F ? ` веры «${F.name}»` : ''}: сюда ходят на богомолье.`); }
+    if (p.defiled) lines.push(`Курган распахан в ${Math.floor(p.defiled / 360)}-м году.`);
+    if (p.seal) lines.push(p.seal.st === 'open' ? 'Камни разобраны: родник снова течёт.' : p.seal.st === 'digging' ? 'Кто-то уже разбирает камни.' : '');
+  } else {
+    const ev = p.ev && eventById(S, p.ev);
+    if (ev) lines.push(`Здесь помнят: ${lowerFirst(ev.text)}${ev.t != null ? ` (${Math.floor(ev.t / 360)}-й год)` : ''}.`);
+    else if (p.ev && S.hero.mem && S.hero.mem[p.ev]) lines.push(`Здесь помнят: ${lowerFirst(S.hero.mem[p.ev].text)}.`);
+    else lines.push(`Названо в ${Math.floor(p.t / 360)}-м году; что здесь было, уже мало кто помнит.`);
+    if (p.mon === 'massgrave') lines.push('Здесь лежат мёртвые: земля ещё бугрится.');
+    if (p.sacred) { const F = (S.faiths || {})[p.sacred]; lines.push(`Святое место${F ? ` веры «${F.name}»` : ''}.`); }
+  }
+  return { name: p.name, kind: k, word: FIND_KIND[k] || 'место', lines: lines.filter(Boolean) };
+}
+// for the page: what the hero has found (newest first), and whether a place is known
+function findView(S, n = 20) {
+  const H = S.hero, a = H && S._a.get(H.id), away = a ? awayOf(S, a) : '';
+  if (!H || !H.finds) return { list: [], total: 0, all: findables(S).length, away };
+  const byKey = new Map(findables(S).map(f => [f.key, f]));
+  const list = [];
+  for (let i = H.finds.length - 1; i >= 0 && list.length < n; i--) {
+    const x = H.finds[i], f = byKey.get(x.key); if (!f) continue;
+    list.push({ key: x.key, t: x.t, how: x.how, x: f.x, y: f.y, ...findText(S, f) });
+  }
+  return { list, total: Object.keys(H.found || {}).length, all: byKey.size, away };
+}
+const placeFound = (S, id) => !S.hero || !!(S.hero.found && S.hero.found['p' + id] != null);
+// «Сходить посмотреть»: the hero walks to a spot and back in a day; all he passes within FIND_R becomes his
+const LOOK_FAR = 600;           // farther than this there and back is more than a day (world units; ~7 km one way)
+// a day's road starts at home: the village's place, or where the hero stands while his people are on the move
+const lookFrom = (S, a) => { const g = a.group && S._g.get(a.group); return g && g.home ? g.home : a; };
+const kmW = d => String(Math.round(d * METRES_PER_UNIT / 100) / 10).replace('.', ',');
+function lookCmd(S, o) {
+  const H = S.hero, a = S._a.get(o.by);
+  if (!H || !a || a.id !== H.id) return { ok: false, why: 'ходить так может только сам герой' };
+  const me = awayOf(S, a); if (me) return { ok: false, why: `вы сами ${me}` };
+  if (H.lookT === S.tick) return { ok: false, why: 'за день — одна дорога' };
+  const x = clamp(o.x, 0, N * CS - 1), y = clamp(o.y, 0, N * CS - 1), O = lookFrom(S, a), d = Math.hypot(x - O.x, y - O.y);
+  if (d > LOOK_FAR) return { ok: false, why: `далеко: ${kmW(d)} км в одну сторону — за день туда и обратно не обернуться` };
+  if (!reach(S, O.x, O.y, x, y)) return { ok: false, why: 'туда нет сухого пути' };
+  H.lookT = S.tick;
+  const before = new Set(Object.keys(H.found || {}));
+  findAt(S, a, O.x, O.y, x, y, 'look');
+  a.energy = Math.max(0.05, a.energy - MEET_TIRE * 2 * Math.min(1, d / 1000) - 0.02);
+  const St = S.stats.find || (S.stats.find = {}); St.look = (St.look || 0) + 1;
+  const byKey = new Map(findables(S).map(f => [f.key, f])), got = Object.keys(H.found).filter(k => !before.has(k)).map(k => findText(S, byKey.get(k)).name);
+  return { ok: true, found: got, km: Math.round(d * METRES_PER_UNIT / 100) / 10 };
+}
+// for the page: the nearest places the hero has not been to — that something is there, which way and how far; a name
+// only if he has heard of what happened there. Veins of ore give no sign: they are found only in passing.
+const FIND_DIR = ['к востоку', 'к юго-востоку', 'к югу', 'к юго-западу', 'к западу', 'к северо-западу', 'к северу', 'к северо-востоку'];
+function findNear(S, n = 4) {
+  const H = S.hero, a = H && !H.dead && S._a.get(H.id);
+  if (!a) return [];
+  const F = H.found || {}, out = [], O = lookFrom(S, a);
+  for (const f of findables(S)) {
+    if (F[f.key] != null || f.d) continue;
+    const d = Math.hypot(f.x - O.x, f.y - O.y);
+    const heard = f.p && f.p.ev && H.ev && H.ev[f.p.ev] ? f.p.name : null;
+    out.push({ key: f.key, x: f.x, y: f.y, d, km: Math.round(d * METRES_PER_UNIT / 100) / 10,
+      dir: FIND_DIR[(Math.round(Math.atan2(f.y - O.y, f.x - O.x) / (Math.PI / 4)) + 8) % 8], heard, ruin: !!f.r });
+  }
+  out.sort((x, y) => x.d - y.d || (x.key < y.key ? -1 : 1));
+  const away = !!awayOf(S, a);
+  return out.slice(0, n).map(({ d, ...x }) => ({ ...x, can: !away && d <= LOOK_FAR && reach(S, O.x, O.y, x.x, x.y) }));
+}
 /* ---------- КМ10.2 Сход с лицами: who stands with the hero against the chief, who against, who wavers, and what sways him ---------- */
 // A challenge at the gathering is decided by the rule of the world's coups: supportOf, i.e. leanOf > 0 for each one.
 // The hero no longer sees a bare count but faces. For each grown-up of his village the page shows:
@@ -14543,6 +14672,7 @@ function heirGrown(S, k, a) {
 function heroInherit(S, H0, H) {
   for (const id in H0.ev) { const k = H0.ev[id]; if (k[1] === 'self' || k[1] === 'deal' || k[1] === 'told' || k[1] === 'kin') H.ev[id] = [S.tick, 'kin']; }
   H.mem = Object.assign({}, H0.mem || {});
+  if (H0.found) { H.found = Object.assign({}, H0.found); H.finds = (H0.finds || []).slice(); } // КМ11.3: the family knows the places the father walked
   H.line = (H0.line || []).concat([{ id: H0.id, since: H0.since, dead: H0.dead || S.tick }]);
   if (H0.onWrong) H.onWrong = H0.onWrong;
   if (H0.decide) H.decide = 1;
@@ -14617,6 +14747,7 @@ function heroDay(S) {
     }
     H.far = keep;
   }
+  findDay(S); // КМ11.3: a place is known once the hero has been there
 }
 function heroSees(S, a, ev) {
   if (ev.deal) { const d = dealById(S, ev.deal); if (d && dealParty(S, d, a.id)) return 'deal'; }
@@ -14680,7 +14811,7 @@ function awayOf(S, o) {
     return `в походе${T ? ` на «${T.name}»` : ''}`;
   }
   if (o.car) { const d = S._g.get(o.car.phase === 'go' ? o.car.to : o.car.from); return `с караваном${d ? ` ${o.car.phase === 'go' ? 'в' : 'из'} «${d.name}»` : ''}`; }
-  if (o.scout) return fem(o, 'ушёл разведывать новые земли', 'ушла разведывать новые земли');
+  if (o.scout) return 'в разведке новых земель'; // reads with «X нет дома: …» and «вы сами …» alike
   if (o.pilgrim) return 'на богомолье';
   if (o.relocation) return 'в пути на новое место';
   if (o.escape) return 'в бегах';
@@ -14720,6 +14851,8 @@ function meetRun(S, kind, o) {
     if (gate.walk) {
       S.stats.meet.walk++;
       gate.a.energy = Math.max(0.05, gate.a.energy - MEET_TIRE * Math.min(1, gate.walk / 1000) - 0.02);
+      const go = S._g.get(gate.t.group), to = go && go.home ? go.home : gate.t;
+      findAt(S, gate.a, gate.a.x, gate.a.y, to.x, to.y, 'walk'); // КМ11.3: what lies on the way
     }
     if (past) { r.past = past.said; r.pastK = past.k; }
     metRemember(S, kind, gate.a, gate.t, r);
@@ -18349,6 +18482,7 @@ const HERO_CMD = {
   split: { args: { by: 'id' }, run: (S, o) => splitCmd(S, o) },
   // КМ10.1: help one who is close to standing with you — bread, a debt, a roof, a boat, hands, an old grudge
   favor: { args: { by: 'id', to: 'id' }, run: (S, o) => favorCmd(S, o) },
+  look: { args: { by: 'id', x: 'num', y: 'num' }, run: (S, o) => lookCmd(S, o) }, // КМ11.3: go and see a spot
   // КМ10.2: ask one of weight to vouch for you before the gathering
   vouch: { args: { by: 'id', to: 'id' }, run: (S, o) => vouchCmd(S, o) },
   // КМ10.3: promise the village something before the gathering; as chief the word is the terms of your rule
@@ -19892,7 +20026,7 @@ function restore(str) {
   return S;
 }
 
-return { pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

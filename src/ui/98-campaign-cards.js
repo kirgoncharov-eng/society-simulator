@@ -621,6 +621,8 @@ const CAMP_CARDS = (() => {
     if (t.kind === 'place') {
       const p = (S.places || []).find(x => x.id === t.id);
       if (!p) return false;
+      const unfound = typeof unfoundPlaceHtml === 'function' ? unfoundPlaceHtml(p) : ''; // КМ11.3: known only once visited
+      if (unfound) { el.innerHTML = unfound; return true; }
       const ov = p.old && SIM.oldView ? SIM.oldView(S).find(o => o.id === p.id) : null;
       const sv = p.seal && SIM.ownView ? SIM.ownView(S).sealed : null;
       const kind = ov ? ({ ring: 'Каменный круг Прежних', ford: 'Старый брод Прежних', mound: 'Курган Прежних', spring: 'Запертый родник Прежних' }[ov.old] || 'След Прежних') : 'Памятное место';

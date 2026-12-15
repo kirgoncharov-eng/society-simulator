@@ -60,8 +60,8 @@ function embeddedAssets() {
 // (КМ11.1 once shadowed the village meeting's meetView this way), so the build refuses it
 {
   const seen = new Map(), dup = [];
-  for (const m of parts('src/engine').matchAll(/^(?:async )?function ([A-Za-z0-9_$]+)/gm)) { if (seen.has(m[1])) dup.push(m[1]); seen.set(m[1], 1); }
-  if (dup.length) throw new Error(`engine: function declared twice: ${dup.join(', ')}`);
+  for (const m of parts('src/engine').matchAll(/^(?:(?:async )?function|const|let) ([A-Za-z0-9_$]+)/gm)) { if (seen.has(m[1])) dup.push(m[1]); seen.set(m[1], 1); }
+  if (dup.length) throw new Error(`engine: declared twice at the top level: ${dup.join(', ')}`);
 }
 const engine = 'const SIM = (() => {\n' + parts('src/engine') + '\n})();\nif (typeof module !== \'undefined\') module.exports = SIM;\n';
 const ui = '{\n' + parts('src/ui') + '\n}\n';

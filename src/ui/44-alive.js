@@ -169,6 +169,7 @@ function fieldCard(g, f, i) {
     <div class="fbtn"><button type="button" data-vcard="${g.id}">О деревне</button></div>`;
 }
 function placeCard(p) {
+  const unfound = typeof unfoundPlaceHtml === 'function' ? unfoundPlaceHtml(p) : ''; if (unfound) return unfound; // КМ11.3
   const ov = p.old && SIM.oldView ? SIM.oldView(S).find(o => o.id === p.id) : null;
   const kind = ov ? ({ ring: 'каменный круг Прежних', ford: 'старый брод Прежних', mound: 'курган Прежних', spring: 'ключ, заваленный камнями Прежних' }[ov.old] || 'след Прежних') : p.guide ? 'стан проводника' : (PLACE_KIND[p.kind] || 'место памяти');
   const sv = p.seal && SIM.ownView ? SIM.ownView(S).sealed : null;
