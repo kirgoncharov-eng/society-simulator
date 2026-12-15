@@ -490,6 +490,8 @@ const CAMP_CARDS = (() => {
           : { text: 'Крепкая', tone: 'good' };
 
     const bullets = [];
+    const mineH = typeof builtLineHtml === 'function' ? builtLineHtml(selHouse.gid, selHouse.hid, true) : ''; // КМ11.4
+    if (mineH && /class="hero-built mine"/.test(mineH)) bullets.push(mineH.replace(/^<p class="([^"]*)">|<\/p>$/g, (m, c) => c ? `<span class="${c}">` : '</span>'));
     const roofWord = hv.roof && hv.roof.word ? hv.roof.word : 'солома';
     bullets.push(`<b>Кровля и сруб:</b> ${esc(roofWord)} · поставлена в г. ${yrB}${hv.builder ? ` (${esc(hv.builder)})` : ''}`);
     if (hv.owner) {
@@ -546,6 +548,8 @@ const CAMP_CARDS = (() => {
             : { text: 'Крепкая', tone: 'good' };
 
       const bullets = [];
+      const mineLine = typeof builtLineHtml === 'function' ? builtLineHtml(g.id, b.id) : ''; // КМ11.4: who it is to you
+      if (mineLine) bullets.push(mineLine.replace(/^<p class="([^"]*)">|<\/p>$/g, (m, c) => c ? `<span class="${c}">` : '</span>'));
       bullets.push(`<b>Построена:</b> г. ${yrB}${b.approvedBy != null && S._a.get(b.approvedBy) ? ` · велел ${personBtn(b.approvedBy)}` : ''}`);
       const ownTxt = b.owner?.type === 'family' && S._a.get(b.owner.id) ? `хозяин ${personBtn(b.owner.id)}` : b.owner?.type === 'faith' ? 'принадлежит вере деревни' : 'общее владение деревни';
       bullets.push(`<b>Права и доли:</b> ${ownTxt}`);
@@ -667,6 +671,7 @@ const CAMP_CARDS = (() => {
         </div>
         <ul class="ci-bullets">${bullets.map(x => `<li>${x}</li>`).join('')}</ul>
         ${warn ? `<div class="ci-warn">${ICO.warn}<span>${esc(warn)}</span></div>` : ''}
+        ${typeof seenHtml === 'function' ? seenHtml(g.id) : ''}
         <div class="ci-foot-acts">
           <button type="button" data-vh="${g.id}">Летопись деревни</button>
           <button type="button" data-orbit="${g.id}">Облёт</button>

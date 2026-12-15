@@ -27,6 +27,7 @@ function findables(S) {
 function findAt(S, a, x0, y0, x1 = x0, y1 = y0, how = 'day') {
   const H = S.hero; if (!H || !a) return 0;
   const F = H.found || (H.found = {}); let n = 0;
+  if (how !== 'day') seeAt(S, x0, y0, x1, y1); // КМ11.4: the villages on the way are seen too
   for (const f of findables(S)) {
     if (F[f.key] != null || segDist(f, { x: x0, y: y0 }, { x: x1, y: y1 }) > FIND_R) continue;
     F[f.key] = S.tick; n++;
