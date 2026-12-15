@@ -90,6 +90,7 @@ function priestMonth(S, g, L) {
     setLeader(S, g, P); P.wasPriest = true; g.priestRule = true; g.legit = clamp(0.5 + 0.4 * (P.piety || 0.5), 0.3, 0.95);
     powerEvent(S, g, ev.id); bio(S, P, 'coup', `Низлагает вождя ${nameCase(L, 'accusative')} именем веры`, ev.id); bio(S, L, 'deposed', `Низложен${fem(L, '', 'а')} жрецом ${nameCase(P, 'instrumental')}`, ev.id);
     S.stats.priestTakes = (S.stats.priestTakes || 0) + 1;
+    askFall(S, L, g, P, 'priest', ev.id); // КМ10.5
   }
 }
 // a strict faith keeps its people; an unbeliever leaves more readily

@@ -7,12 +7,12 @@
 // - Only a hero who decides (order «decide», which the page gives at once) is asked: a hero who only looks changes nothing
 //   (КМ1.3), and the tools keep their measured worlds.
 // - An unanswered question falls to the rule's own answer when its days run out: the world does not wait (the page stops
-//   time on every new question, so a player always answers).
+//   time on every new question that cannot wait; since СХ.3 what has no hurry waits aside, or for the council — askSide).
 // - Answers go through the day-boundary queue (order «answer»): one seed with one record of intentions is one world.
 // - The world never breaks the hero's word or goes courting for him: those he does by his own orders.
-const ASK_DAYS = { court: 5, place: 6, hands: 5, boss: 6, season: 6, case: 5, war: 10, threat: 8, exile: 20, hered: 30, band: 20, wed: 12, retainer: 20, faith: 30, lodge: 20, pledge: 20, ryadIn: 15, feud: 20 };
+const ASK_DAYS = { court: 5, place: 6, hands: 5, boss: 6, season: 6, case: 5, war: 10, threat: 8, exile: 20, hered: 30, band: 20, wed: 12, retainer: 20, faith: 30, lodge: 20, pledge: 20, ryadIn: 15, feud: 20, fall: 30 };
 const ASK_COOL = 360 * 2;        // a refusal is not asked again of the same person for two years
-const ASK_OPT = ['yes', 'no', 'gift', 'wait', 'serve', 'roof', 'field', 'hunt', 'court', 'help', 'help2', 'learn', 'canvass', 'a', 'b', 'c', 'rule', 'build', 'build2', 'raid', 'peace', 'retinue', 'guard', 'trade', 'teach', 'elder']; // m82–m84: the season's work, its cases, the works of a role
+const ASK_OPT = ['yes', 'no', 'gift', 'wait', 'serve', 'roof', 'field', 'hunt', 'court', 'help', 'help2', 'learn', 'canvass', 'a', 'b', 'c', 'rule', 'build', 'build2', 'raid', 'peace', 'retinue', 'guard', 'trade', 'teach', 'elder', 'stay', 'friend', 'lead', 'back']; // КМ10.5: after the fall; m82–m84: the season's work, its cases, the works of a role
 
 const deciding = (S, a) => !!(a && S.hero && S.hero.decide && !S.hero.dead && S.hero.id === a.id);
 const heroDeciding = S => (S.hero && S.hero.decide && !S.hero.dead ? S._a.get(S.hero.id) || null : null);
@@ -24,10 +24,29 @@ function ask(S, k, o) {
   const H = S.hero;
   H.askId = (H.askId || 0) + 1;
   const x = Object.assign({ id: H.askId, k, t: S.tick, until: S.tick + (ASK_DAYS[k] || 15) }, o);
+  askSide(S, x);
   if (o.ev && eventById(S, o.ev)) x.ev = cite(S, o.ev); else delete x.ev;
   (H.asks || (H.asks = [])).push(x);
   const St = S.stats.asks || (S.stats.asks = {}); St[k] = (St[k] || 0) + 1;
   return x;
+}
+
+// СХ.3 «Совет сезона»: what has no hurry does not stop time (x.side: the page shows it aside, time goes on). A case of
+// the season's work waits till the season's end (it is about this season's work); a neighbour's request, a call to the
+// retinue, the village's faith wait for the council at the turn of the season (x.council), where the page gathers them
+// on one screen with the choice of the season's work. An unanswered one falls to the rule's answer, as before. A hungry
+// neighbour's pledge and the hero's own hunger do not wait for the council: they keep their days, aside.
+const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith']);
+const CASE_WAIT = 20;
+function seasonTurn(S, t) { const s = seasonOf(t, S.climate); for (let d = t + 1; d < t + 200; d++) if (seasonOf(d, S.climate) !== s) return d; return t + 90; }
+function askSide(S, x) {
+  if (!ASK_SIDE.has(x.k)) return;
+  x.side = 1;
+  const turn = seasonTurn(S, S.tick);
+  if (x.k === 'case') { x.until = Math.max(x.until, Math.min(S.tick + CASE_WAIT, turn - 1)); return; }
+  const deal = x.k === 'ryadIn' && dealById(S, x.deal);
+  if (deal && deal.kind === 'pledge') return;
+  x.council = turn; x.until = Math.max(x.until, turn + ASK_DAYS.season);
 }
 
 /* --- where the world would choose for the hero --- */
@@ -168,6 +187,7 @@ function askResolve(S, a, x, opt, late) {
   if (x.k === 'hands') return handsResolve(S, a, x, opt, late, said); // КМ9.3
   if (x.k === 'boss') return bossResolve(S, a, x, opt, late, said);
   if (x.k === 'court') return courtResolve(S, a, x, opt, late, said); // КМ9.5
+  if (x.k === 'fall') return fallResolve(S, a, x, opt, said); // КМ10.5
   if (x.k === 'war' || x.k === 'threat' || x.k === 'exile' || x.k === 'hered' || x.k === 'band') { const r = roleResolve(S, a, x, opt, said); orderAsk(S, a, x, opt, r, late); return r; } // m84, КМ9.1
   if (x.k === 'wed') {
     const f = S._a.get(x.f), m = S._a.get(x.m);

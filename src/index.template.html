@@ -1409,6 +1409,8 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 .ca-order .ca-ico{background:#b68332;color:#fff8ea;font-size:11px}
 .ca-ember{border-color:rgba(166,55,46,.55)}
 .ca-ember .ca-dot{width:10px;height:10px;border-radius:50%;background:#b33b30;box-shadow:0 0 0 3px rgba(179,59,48,.2);margin-left:4px}
+.ca-forest{background:linear-gradient(180deg,#eef4e4,#dce8cc);border-color:#4d7a3c;color:#23411a}
+.ca-forest .ca-ico{background:#4d7a3c;color:#f7fbf0;font-size:10px}
 .ca-toast{
   pointer-events:none;padding:4px 12px;border-radius:999px;
   background:rgba(244,248,238,.95);border:1px solid rgba(60,113,70,.5);
@@ -1504,6 +1506,14 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 .chc-r svg{width:13px;height:13px;stroke:#8c6122;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 .chc-r.warn{color:#9e2f26}
 .chc-r.warn svg{stroke:#9e2f26}
+.chc-roof{
+  display:flex;flex-direction:column;gap:3px;width:100%;padding:4px 7px;margin-top:1px;border-radius:7px;
+  background:rgba(182,131,50,.11);border:1px solid rgba(154,114,54,.36);cursor:pointer;text-align:left;
+}
+.chc-roof:hover{background:rgba(182,131,50,.18);border-color:#966820}
+.chc-roof-lbl{font:600 11px/1.2 Inter,system-ui,sans-serif;color:#4f3a1c;font-variant-numeric:tabular-nums}
+.chc-roof-bar{display:block;width:100%;height:5px;border-radius:999px;background:rgba(138,104,56,.2);overflow:hidden}
+.chc-roof-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#d8aa54,#7b9e44);transition:width .3s ease}
 .chc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;padding-top:4px;border-top:1px solid rgba(154,114,54,.26)}
 .chc-now{
   flex:1;min-width:0;text-align:left;padding:0;border:0;background:transparent;cursor:pointer;
@@ -1563,6 +1573,41 @@ body.clean-hud .camp-note,body.exp .camp-note,body.atl .camp-note{display:none}
 .camp-note .cn-x:hover{background:rgba(154,114,54,.16)}
 .camp-note .cn-more{margin-top:6px;min-height:26px;padding:0 10px;border-radius:7px;border:1px solid rgba(154,114,54,.55);background:#fbf6ea;color:#2c2217;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
 .camp-note .cn-more:hover{background:#fffdf7;border-color:#966820}
+/* СХ.3 «Совет сезона»: questions aside (over the hero's card) and the council's list */
+.hero-rival { margin-top: 8px; }
+.hero-past { margin: 6px 0 8px; font-size: 13px; }
+.hero-past > summary { cursor: pointer; font-weight: 600; }
+.hero-past-said { margin: 4px 0; font-style: italic; }
+.hero-past ul { margin: 4px 0 0; padding-left: 18px; }
+.hero-past small { color: var(--slate, #6b6b6b); }
+.hero-past .past-cold { color: #8a2f22; }
+.hero-past .past-warm { color: #2f6b3a; }
+.hero-rival > summary { cursor: pointer; font-weight: 600; }
+.hero-rival.rival-near > summary { color: #9a6a12; }
+.hero-rival.rival-ready > summary { color: #a23a22; }
+.rival-meter i { background: #a23a22; }
+.hero-rival-quiet { margin-top: 6px; }
+.camp-asks{position:fixed;left:16px;bottom:128px;z-index:29;width:min(380px,calc(100vw - 32px));max-height:46vh;overflow:auto;padding:10px 12px;border-radius:11px;
+  background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);border:1.5px solid rgba(154,114,54,.70);color:#2c241b;
+  box-shadow:0 10px 26px rgba(28,20,8,.22),inset 0 0 0 1.5px rgba(255,252,244,.72);font:13px/1.4 Inter,system-ui,sans-serif;animation:cnIn .45s ease-out}
+.camp-asks[hidden]{display:none}
+body.clean-hud .camp-asks,body.exp .camp-asks,body.atl .camp-asks,body.title-screen .camp-asks,body.full-ui .camp-asks{display:none}
+.camp-asks>em{display:block;margin-bottom:4px;font:600 10.5px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;font-style:normal;color:#9a6a22}
+.ca-row{padding:7px 0;border-top:1px solid rgba(154,114,54,.25)}
+.camp-asks .ca-row:first-of-type{border-top:0}
+.ca-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ca-head b{font:600 13.5px "Source Serif 4",Georgia,serif;color:#2a1d10}
+.ca-left{flex-shrink:0;font-size:11px;color:#8a6a3a;white-space:nowrap}
+.ca-why{margin:2px 0 0;font-size:12px;color:#5c4a33}
+.ca-opts{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.ca-opt,.ca-more{min-height:25px;padding:0 9px;border-radius:7px;border:1px solid rgba(154,114,54,.55);background:#fbf6ea;color:#2c2217;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+.ca-opt:hover{background:#fffdf7;border-color:#966820}
+.ca-opt.is-def{border-style:dashed}
+.ca-more{background:transparent;border-color:transparent;color:#7a5a2a;text-decoration:underline}
+.ca-said{font-size:12px;color:#3f6a2a;font-weight:600}
+.ca-row.done{opacity:.75}
+.cm-council{margin:12px 0 4px;padding-top:8px;border-top:1px solid rgba(154,114,54,.35);max-height:38vh;overflow:auto}
+.cm-council-go{margin-left:auto}
 @keyframes cnIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.camp-note{animation:none}}
 
@@ -1615,6 +1660,12 @@ body.clean-hud .camp-note,body.exp .camp-note,body.atl .camp-note{display:none}
   .chc-name{font-size:15.5px}
   .chc-intents{margin-left:58px}
   .camp-time-dock{right:8px;bottom:112px}
+  .camp-hud.has-intents .camp-time-dock{bottom:136px}
+  .camp-hud.has-roof .camp-time-dock{bottom:150px}
+  .camp-hud.has-roof.has-intents .camp-time-dock{bottom:174px}
+  .chc-roof{padding:3px 6px}
+  .ds-pin{max-width:calc(100vw - 24px)}
+  .ds-pin span{overflow:hidden;text-overflow:ellipsis}
   .ctd-panel{padding:6px 18px 6px 9px}
   .ctd-season{display:none}
   .ctd-disc{width:58px;height:58px}
@@ -2076,6 +2127,29 @@ body.camp-setup .focus.cm-wide .cm-modal{position:relative;display:flex;flex-dir
 .ds-wood-tag.is-forest{
   background:rgba(63,106,52,.92);border-color:rgba(222,240,210,.55);
   box-shadow:0 4px 12px rgba(14,28,12,.36);
+}
+.ds-wood-tag.is-pile{
+  background:rgba(96,64,32,.90);border-color:rgba(244,224,186,.62);color:#fdf6e7;
+  box-shadow:0 4px 12px rgba(32,20,8,.34);
+}
+.ds-wood-tag.is-pile.is-pulse{
+  background:linear-gradient(180deg,#5d883f,#426829);border-color:#eef6dc;
+  animation:campPulse 1.4s ease-in-out infinite;
+}
+.ds-yard-tag{
+  position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 6px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(252,246,232,.97),rgba(241,226,188,.96));
+  border:1.5px solid #b5822e;color:#2e200e;
+  box-shadow:0 4px 14px rgba(34,22,8,.30),inset 0 1px 0 rgba(255,252,244,.9);
+  font:700 11.5px/1.15 "Source Serif 4",Georgia,serif;white-space:nowrap;
+  transition:transform .12s ease,border-color .12s ease;
+}
+.ds-yard-tag:hover{transform:translate(-50%,-106%) scale(1.04);border-color:#8b5c14}
+.ds-yard-key{
+  display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;
+  background:linear-gradient(180deg,#dfb359,#b37f26);color:#fff9ec;flex-shrink:0;
+  box-shadow:inset 0 1px 0 rgba(255,250,234,.5);
 }
 
 .ds-pop{

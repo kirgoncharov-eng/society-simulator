@@ -437,6 +437,12 @@ const CAMP_HUD = (() => {
     const sndOn = !!$('villageSound')?.checked;
     const drawerClosed = document.body.classList.contains('drawer-closed');
     const activeTab = document.querySelector('.ptabs [data-p].on')?.dataset.p || 'hero';
+    const isRoofTask = a.htask === 'roof' || S.hero.task === 'roof' || S.hero.task?.k === 'roof';
+    const heroLogs = Number.isFinite(S.hero.logs) ? S.hero.logs : 0;
+    const ownSite = g && g.site && g.site.kind === 'house' && g.site.owner === a.id ? g.site : null;
+    const showForestHint = !a.house && g && g.home && isRoofTask
+      && typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.forestHintAvailable === 'function'
+      && DAY_SCENE.forestHintAvailable();
 
     // Update 4-season SVG ring on every tick smoothly
     const cRing = $('campYearRing');
@@ -446,7 +452,8 @@ const CAMP_HUD = (() => {
     }
 
     const key = [
-      a.id, Math.round((a.wealth || 0) * 10), Math.floor(a.age), a.role, a.job, a.house, a.lodger, a.shel,
+      a.id, Math.round((a.wealth || 0) * 10), Math.round(heroLogs * 100), Math.floor(a.age), a.role, a.job, a.house, a.lodger, a.shel,
+      isRoofTask, showForestHint, ownSite ? Math.round((ownSite.prog || 0) * 10) : 0,
       g ? `${g.id}:${g.name}:${g.members.length}:${!!g.home}` : '0',
       asks.map(x => x.id).join(','), trouble, embersCnt, openOrds, drafts,
       work.text, work.tip, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
@@ -494,6 +501,11 @@ const CAMP_HUD = (() => {
       if (embersCnt > 0) {
         pills.push(`<button type="button" class="ca-pill ca-ember" data-camp="embers" title="Что назревает в деревне и округе">
           <i class="ca-dot"></i><span>Угли · ${embersCnt}</span>
+        </button>`);
+      }
+      if (showForestHint) {
+        pills.push(`<button type="button" class="ca-pill ca-forest" data-camp="pickforest" title="Показать ближайший разрешённый лес, чтобы указать лесосеку на карте">
+          <i class="ca-ico"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" style="fill:currentColor"><path d="M8 1.5L3.5 8h2.2L2.8 12.5h4.2V15h2v-2.5h4.2L10.3 8h2.2z"/></svg></i><span>Выбрать лес на карте</span>
         </button>`);
       }
       if (toast) {
@@ -547,6 +559,37 @@ const CAMP_HUD = (() => {
       const openChron = !drawerClosed && activeTab === 'chron';
       const openFates = !drawerClosed && activeTab === 'fates';
 
+      let roofProgHtml = '';
+      if (!a.house && g && g.home && (isRoofTask || heroLogs >= 0.01 || ownSite)) {
+        if (ownSite) {
+          const pct = Math.max(4, Math.min(100, Math.round(((ownSite.prog || 0) / Math.max(1, ownSite.need || 1)) * 100)));
+          roofProgHtml = `<button type="button" class="chc-roof" data-camp="logpile" title="Показать стройку вашей избы на карте">
+            <span class="chc-roof-lbl">Сруб вашей избы · ${pct}\u00A0%</span>
+            <span class="chc-roof-bar"><i style="width:${pct}%"></i></span>
+          </button>`;
+        } else {
+          let needN = 6;
+          try {
+            const hs = typeof SIM !== 'undefined' && typeof SIM.heroSeason === 'function' ? SIM.heroSeason(S) : null;
+            if (hs && Number.isFinite(hs.need)) needN = hs.need;
+            else if (hs && hs.task && Number.isFinite(hs.task.need)) needN = hs.task.need;
+          } catch (e) {}
+          const pct = Math.max(0, Math.min(100, Math.round((heroLogs / Math.max(1, needN)) * 100)));
+          const logsStr = heroLogs > 0 && heroLogs < 0.1
+            ? heroLogs.toFixed(2).replace('.', ',')
+            : heroLogs.toFixed(1).replace('.', ',');
+          const lbl = heroLogs >= needN
+            ? `Леса хватает (${logsStr} из ${needN} возов) · ждём места под сруб`
+            : `Своя изба: ${logsStr} из ${needN} возов брёвен`;
+          roofProgHtml = `<button type="button" class="chc-roof" data-camp="logpile" title="Показать ваши сложенные брёвна у двора">
+            <span class="chc-roof-lbl">${esc(lbl)}</span>
+            <span class="chc-roof-bar"><i style="width:${Math.max(heroLogs > 0 ? 5 : 0, pct)}%"></i></span>
+          </button>`;
+        }
+      }
+
+      hud.classList.toggle('has-roof', !!roofProgHtml);
+      hud.classList.toggle('has-intents', drafts > 0);
       heroCard.innerHTML = `
         ${drafts > 0 ? `<button type="button" class="chc-intents" data-camp="tab:hero" title="Ваши намерения исполнятся на рассвете">Намерения на завтра · <b>${drafts}</b></button>` : ''}
         <div class="chc-body">
@@ -567,6 +610,7 @@ const CAMP_HUD = (() => {
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9.5" r="2.2"/><path d="M16 14.2c2.5.4 4.5 2.5 4.5 5.3"/></svg>${esc(famTxt)}
               </span>
             </div>
+            ${roofProgHtml}
             <div class="chc-foot">
               ${S.hero.task && S.hero.decide
                 ? `<button type="button" class="chc-now" data-change-work title="${esc(work.tip)}"><em>${pendingWork() ? 'Решение на завтра' : 'Сменить дело'}</em> · ${esc(work.text)}</button>`
@@ -840,6 +884,29 @@ const CAMP_HUD = (() => {
         }
         if (act === 'embers') {
           $('indEmbersBtn')?.click();
+          return;
+        }
+        if (act === 'pickforest') {
+          if (typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.pickNearestForest === 'function') {
+            DAY_SCENE.pickNearestForest();
+            updateCampaignHud(true);
+          }
+          return;
+        }
+        if (act === 'logpile') {
+          const a = heroA(), g = a && a.group != null && S._g.get(a.group);
+          const ownSite = g && g.site && g.site.kind === 'house' && g.site.owner === a.id ? g.site : null;
+          const pos = ownSite
+            ? { x: ownSite.x, y: ownSite.y }
+            : (typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.heroLogPilePos === 'function' ? DAY_SCENE.heroLogPilePos(S) : null);
+          if (pos) {
+            if (typeof stopPersonFollow === 'function') stopPersonFollow();
+            if (typeof V3 !== 'undefined' && V3.on && typeof fly3D === 'function') {
+              fly3D(pos.x, pos.y, false, 95);
+            } else if (typeof vt !== 'undefined') {
+              vt = { x: pos.x, y: pos.y, z: 3.2 };
+            }
+          }
           return;
         }
         if (act.startsWith('tab:')) {

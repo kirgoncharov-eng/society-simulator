@@ -88,4 +88,90 @@ for (const relation of ['parent', 'grandparent']) {
   assert.ok(S.stats.riverRods > 0 && S.stats.riverFamilyTrips > 0);
   assert.ok(Object.keys(S.stats.riverSpotsUsed).length > 1);
 }
-console.log('river fishing: rods, bank routes, parent and grandparent, river stock, food and mid-day save passed');
+// Л7а: an explicit order replaces part of the hero's working day without changing the autonomous rules.
+{
+  const w = SIM.newWorld(5000);
+  while (w.tick < 220) SIM.step(w);
+  const id = 59, spotId = 873, minute = 9 * 60;
+  SIM.setHero(w, id);
+  w.hero.decide = true;
+  const a = w._a.get(id), g = w._g.get(a.group);
+  assert.equal(a.job, 'wood');
+  assert.equal(a.rod || 0, 0);
+  const order = { day: w.tick, minute, kind: 'fishRiver', spot: spotId };
+  const initial = SIM.serialize(w);
+  const preview = SIM.dayWorkOption(w, order);
+  assert.ok(preview.ok, preview.why);
+  assert.equal(SIM.serialize(w), initial, 'a preview neither crafts a rod nor uses up fish');
+  assert.equal(preview.craft, true);
+  assert.deepEqual(preview.segments.map(s => s.kind), ['walk', 'craftRod', 'walk', 'riverFish', 'carryFish']);
+  assert.ok(minute < preview.arrive && preview.arrive < preview.until && preview.until < preview.back);
+  assert.ok(preview.catch > 0);
+
+  const unaltered = SIM.prepareDay(w).end;
+  assert.equal(unaltered.hero.fishWork, undefined);
+  assert.deepEqual(SIM.orderDayWork(w, order), preview);
+  assert.equal(SIM.orderDayWork(w, order).ok, false, 'cannot repeat the outing');
+  w.minute = preview.arrive + 10;
+  const saved = SIM.restore(SIM.serialize(w));
+  const { end, plans } = SIM.prepareDay(w);
+  const plan = plans.get(id), point = {};
+  assert.deepEqual(SIM.prepareDay(saved).plans.get(id), plan);
+  assert.equal(plan.mapFishing.spot, spotId);
+  SIM.routinePosition(plan, w.minute, point);
+  assert.deepEqual(point, { x: preview.spot.x, y: preview.spot.y });
+  SIM.routinePosition(plan, preview.back, point);
+  assert.deepEqual(point, plan.origin);
+  assert.equal(SIM.routineDoing(plan, preview.back), 'home');
+  assert.equal(end._a.get(id).rod, 23);
+  assert.ok(end._g.get(g.id).freshFood > unaltered._g.get(g.id).freshFood);
+  assert.ok(end.stats.timberCut < unaltered.stats.timberCut, 'time on the river replaces woodcutting');
+  assert.equal(end.stats.riverSpotsUsed[spotId], unaltered.stats.riverSpotsUsed[spotId] + 1);
+  const totalFish = world => world.riverFish.reduce((sum, p) => sum + p.stock, 0);
+  assert.ok(Math.abs(totalFish(unaltered) - totalFish(end) -
+    (end.stats.riverCatch - unaltered.stats.riverCatch)) < 1e-9);
+  assert.ok(end.riverFish.find(p => p.id === spotId).stock < unaltered.riverFish.find(p => p.id === spotId).stock);
+  assert.deepEqual(end.hero.fishWork, { day: 220, spot: spotId, minutes: preview.minutes, catch: preview.catch });
+  SIM.advanceMinutes(saved, SIM.DAY_MINUTES - saved.minute);
+  assert.equal(SIM.serialize(saved), SIM.serialize(end));
+  assert.ok(SIM.commitPreparedDay(w, end));
+  assert.equal(w.dayWork.orders[0].kind, 'fishRiver', 'committing a forecast returns a new world');
+
+  const ready = SIM.restore(initial);
+  ready._a.get(id).rod = 2;
+  const withRod = SIM.orderDayWork(ready, order);
+  assert.ok(withRod.ok, withRod.why);
+  assert.equal(withRod.craft, false);
+  assert.deepEqual(withRod.segments.map(s => s.kind), ['walk', 'riverFish', 'carryFish']);
+  assert.equal(SIM.prepareDay(ready).end._a.get(id).rod, 1);
+  assert.ok(withRod.arrive < preview.arrive);
+
+  const noRod = SIM.restore(initial);
+  noRod._g.get(g.id).wood = 0;
+  assert.match(SIM.dayWorkOption(noRod, order).why, /не хватает дерева/);
+  const highWater = SIM.restore(initial);
+  highWater.tick = 100;
+  assert.match(SIM.dayWorkOption(highWater, { ...order, day: 100 }).why, /половодье/);
+  const before = SIM.restore(initial);
+  assert.equal(SIM.dayWorkOption(before, { ...order, spot: -1 }).ok, false);
+  assert.equal(SIM.dayWorkOption(before, { ...order, minute: 19 * 60 }).ok, false);
+  assert.equal(before.dayWork, undefined);
+}
+
+{
+  const { w, angler } = riverVillage('parent');
+  w.tick++;
+  angler.job = 'home';
+  w.riverFish.push({ id: 1026, x: 524, y: 410, kind: 'pool', cap: 1.65, stock: 1.65 });
+  SIM.setHero(w, angler.id);
+  w.hero.decide = true;
+  const attempt = { day: w.tick, minute: 9 * 60, kind: 'fishRiver' };
+  assert.match(SIM.dayWorkOption(w, { ...attempt, spot: 1026 }).why, /сухого пути/);
+  const exact = SIM.orderDayWork(w, { ...attempt, spot: 1024 });
+  assert.ok(exact.ok, exact.why);
+  const { end } = SIM.prepareDay(w);
+  assert.ok(Math.abs(end.riverFish[0].stock + exact.catch - 1.65) < 1e-9);
+  assert.equal(end.riverFish[1].stock, 1.65);
+}
+
+console.log('river fishing: rods, bank routes, parent and grandparent, river stock, food, map order and mid-day save passed');

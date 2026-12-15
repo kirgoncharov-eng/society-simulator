@@ -39,18 +39,83 @@ function keepBox() {
 }
 function dayWord(n) { n = Math.max(1, Math.round(n)); return `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'день' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'дня' : 'дней'}`; }
 // Present the actual question before milestone/year cards and before another frame advances.
+// СХ.3: a question aside (x.side) does not stop time; the council of the season does — with the season's work, or alone
+// when its day has come and something waits for it
 function stopForChoice(id) {
-  const x = choiceWaiting().find(y => id == null ? !CHOICE.shown.has(y.id) : y.id === id);
-  if (!x) return false;
+  const w = choiceWaiting();
+  const x = w.find(y => !y.side && (id == null ? !CHOICE.shown.has(y.id) : y.id === id)); // aside: only «Подробнее» opens it
+  if (!x && !councilDue(w)) return false;
   focusEv = null;
-  choiceCard(x); ffTick(); heroGuideRender(true);
+  if (x && x.k !== 'season') choiceCard(x);
+  else councilCard(x || null);
+  ffTick(); heroGuideRender(true);
   return true;
 }
+/* ----- СХ.3 «Совет сезона» ----- */
+const sideAsks = (w = choiceWaiting()) => w.filter(x => x.side);
+function councilDue(w) { return sideAsks(w).some(x => x.council != null && x.council <= S.tick && x.council > (CHOICE.councilDone ?? -1)); }
+function sideOptsHtml(x) {
+  return x.opts.map(([k, label]) => `<button type="button" class="ca-opt${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">${esc(label)}</button>`).join('');
+}
+function sideRowHtml(x) {
+  const left = Math.max(1, Math.round(x.left));
+  return `<div class="ca-row" data-ask-row="${x.id}"><div class="ca-head"><b>${esc(x.title)}</b><span class="ca-left" title="Не решите — будет «${esc((x.opts.find(o => o[0] === x.def) || [])[1] || '')}»">${x.council != null && x.council > S.tick ? 'до совета' : `ещё ${esc(dayWord(left))}`}</span></div>
+    ${x.why && x.why[0] ? `<p class="ca-why">${esc(x.why[0])}</p>` : ''}
+    <div class="ca-opts">${sideOptsHtml(x)}<button type="button" class="ca-more" data-ask-open="${x.id}">Подробнее</button></div></div>`;
+}
+// the council: the season's work (if the season asks it) and everything that waits, on one screen; one stop
+function councilCard(x) {
+  CHOICE.councilDone = S.tick;
+  const rest = sideAsks();
+  if (x) choiceCard(x);
+  else {
+    playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
+    CHOICE.open = null;
+    const box = $('focus'); box.style.setProperty('--c', C.slate);
+    box.classList.remove('dock-side'); box.classList.add('cm-wide');
+    box.innerHTML = `<div class="cm-modal"><div class="cm-eyebrow">Совет сезона · ${esc(SIM.date(S.tick, S.climate))}</div>
+      <h3 class="cm-h3">Что ждёт вашего слова</h3>
+      <div class="cm-foot"><span>Не решите сейчас — останется сбоку до своего срока.</span></div></div>`;
+    box.hidden = false;
+  }
+  const box = $('focus'), modal = box.querySelector('.cm-modal') || box;
+  if (rest.length) {
+    const sec = document.createElement('div');
+    sec.className = 'cm-council';
+    sec.innerHTML = `<span class="cm-kicker">Ждут вашего слова · ${rest.length}</span>${rest.map(sideRowHtml).join('')}`;
+    const foot = modal.querySelector('.cm-foot');
+    modal.insertBefore(sec, foot || null);
+  }
+  const go = document.createElement('button');
+  go.type = 'button'; go.className = 'cm-btn-primary cm-council-go'; go.textContent = x ? 'Остальное — потом' : 'Жить дальше';
+  if (!x || rest.length) (modal.querySelector('.cm-foot') || modal).appendChild(go);
+  go.onclick = () => { box.hidden = true; box.classList.remove('cm-wide'); CHOICE.open = null; lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); };
+}
+// the questions aside: a list over the hero's card, answered without stopping time
+function sideAsksRender() {
+  let el = $('campAsks');
+  // while the council is on screen it already lists these asks: no second copy at the side
+  const inCouncil = !!document.querySelector('#focus .cm-council');
+  const show = heroOn() && !titleActiveNow() && !inCouncil, w =show ? sideAsks().filter(x => !CHOICE.sent.has(x.id)) : [];
+  const key = w.map(x => `${x.id}:${Math.round(x.left)}:${x.council != null && x.council > S.tick}`).join(',');
+  if (el && el.dataset.key === key) return;
+  if (!el) {
+    if (!w.length) return;
+    el = document.createElement('div'); el.id = 'campAsks'; el.className = 'camp-asks'; el.setAttribute('aria-label', 'Ждут вашего слова');
+    document.body.appendChild(el);
+  }
+  el.dataset.key = key;
+  el.hidden = !w.length;
+  el.innerHTML = w.length ? `<em>Ждут вашего слова · ${w.length}</em>${w.map(sideRowHtml).join('')}` : '';
+}
+const titleActiveNow = () => document.body.classList.contains('title-screen');
 function choiceTick() {
   if (!heroOn()) { yearTick(); return; }
   if ($('focus').hidden && !focusEv && stopForChoice()) return;
   yearTick();
   ffTick();
+  sideAsksRender();
+  if (S && CHOICE.rivalT !== S.tick) { CHOICE.rivalT = S.tick; rivalTick(); }
   const last = SIM.heroAsks(S).last;
   if (last && last.t !== CHOICE.saidT) { CHOICE.saidT = last.t; if (S.tick - last.t < 3) { GUIDE.toast = `${last.late ? 'Решилось само' : 'Решено'}: ${last.label}. ${last.txt || ''}`.trim(); GUIDE.toastAt = S.tick; heroGuideRender(true); } }
 }
@@ -75,10 +140,14 @@ document.addEventListener('click', async ev => {
   const [id, opt] = t.dataset.askOpt.split(':'), x = choiceAsks().find(y => y.id === +id);
   if (!x || CHOICE.sent.has(x.id)) return;
   const label = (x.opts.find(o => o[0] === opt) || [])[1] || opt;
+  // СХ.3: an answer from the list aside does not touch the clock; an answer in the council keeps the council open
+  const aside = !!t.closest('#campAsks'), council = !aside && !!$('focus').querySelector('.cm-council');
   const kb = x.k === 'season' && $('askKeep'), keep = kb ? kb.checked : undefined;
   if (kb) CHOICE.keep = keep;
   CHOICE.sent.add(x.id); CHOICE.open = null;
-  for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
+  if (aside) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
+  else if (council && x.side) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
+  else for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
   const queued = await heroOrder('answer', keep === undefined ? { ask: x.id, opt } : { ask: x.id, opt, keep }, keep ? `${label} — и держаться этого` : label);
   if (!queued) {
     CHOICE.sent.delete(x.id);
@@ -87,6 +156,14 @@ document.addEventListener('click', async ev => {
     note.textContent = 'Ответ не записался. Попробуйте ещё раз.';
     $('focus').append(note);
     return;
+  }
+  if (aside) { sideAsksRender(); heroGuideRender(true); return; }
+  if (council) {
+    const row = $('focus').querySelector(`[data-ask-row="${x.id}"]`);
+    if (row) { row.classList.add('done'); row.querySelector('.ca-opts').innerHTML = `<span class="ca-said">✓ ${esc(label)}</span>`; }
+    const more = sideAsks().some(y => !CHOICE.sent.has(y.id));
+    if (x.side && more) return;
+    if (!x.side && more) { councilCard(null); return; }
   }
   $('focus').hidden = true;
   if (stopForChoice()) return;
@@ -98,7 +175,7 @@ document.addEventListener('click', async ev => {
 function heroPowerHtml(a, g) {
   if (typeof SIM.heroPower !== 'function' || a.age < 18) return '';
   const P = SIM.heroPower(S);
-  if (!P || !P.L) return P && P.leader ? `<div class="rel hero-power"><b>Вы — глава «${esc(g.name)}»</b><p class="note">Держите людей: недовольные уходят или ищут нового вождя. Дружина и порядок берегут от переворота, а слишком большая доля в общем хлебе — копит обиду.</p>${heroPromisesHtml(a)}</div>` : '';
+  if (!P || !P.L) return P && P.leader ? `<div class="rel hero-power"><b>Вы — глава «${esc(g.name)}»</b><p class="note">Держите людей: недовольные уходят или ищут нового вождя. Дружина и порядок берегут от переворота, а слишком большая доля в общем хлебе — копит обиду.</p>${heroFallHtml(a)}${heroRivalHtml(a)}${heroPromisesHtml(a)}</div>` : '';
   const needN = Math.floor(P.need * P.of) + 1, pct = Math.min(100, Math.round(100 * P.frac / Math.max(0.01, P.need)));
   const names = P.sup.slice(0, 6).map(id => personBtn(id)).join(', ');
   const acts = [
@@ -110,8 +187,65 @@ function heroPowerHtml(a, g) {
   return `<div class="rel hero-power"><b>Дорога к власти</b> <small class="note">во главе «${esc(g.name)}» — ${esc(P.Lname)}</small>
     <div class="hp-meter" title="Сколько людей встанут за вас против вождя"><i style="width:${pct}%"></i></div>
     <p class="note">За вас встанут ${P.n} из ${P.of}${names ? `: ${names}` : ''}. Чтобы взять власть, нужно ${needN}${P.rets ? ` — у вождя ${P.rets} в дружине, они за него` : ''}. Доверие растёт от пиров, от помощи в голод и честных рядов; падает от отказов и обид.</p>
-    <div class="fbtn">${acts}</div>${heroGatheringHtml(a)}${heroPromisesHtml(a)}${heroFavorsHtml(a)}</div>`;
+    <div class="fbtn">${acts}</div>${heroFallHtml(a)}${heroRivalHtml(a)}${heroGatheringHtml(a)}${heroPromisesHtml(a)}${heroFavorsHtml(a)}</div>`;
 }
+// КМ10.5: after the fall — what the hero chose, who rules now, what came of his works and his share
+const FALL_OPT = { stay: 'вы остались при семье', friend: 'вы ушли к другу', lead: 'вы увели своих', back: 'вы готовите возвращение' };
+function heroFallHtml(a) {
+  const F = typeof SIM.heroFall === 'function' && SIM.heroFall(S);
+  if (!F) return '';
+  const yrs = Math.floor(F.t / 360), take = v => `${Math.round(v * 100)}%`;
+  const lines = [];
+  if (F.gone) lines.push(`«${F.gname}» больше нет.`);
+  else if (F.nowYou) lines.push(`Вы снова во главе «${F.gname}».`);
+  else if (F.now) lines.push(`В «${F.gname}» правит ${F.now}${F.now !== F.by ? ` (после ${F.by})` : ''}.`);
+  if (F.ng) lines.push(`Ваша деревня — «${F.ng}».`);
+  if (F.takeNow != null && !F.nowYou) lines.push(`Вы брали себе ${take(F.take)} общего урожая — ${F.now || 'новый глава'} берёт ${take(F.takeNow)}${F.takeNow > F.take + 0.03 ? ': людям стало тяжелее' : F.takeNow < F.take - 0.03 ? ': людям стало легче' : ''}.`);
+  if (F.loyal != null) lines.push(F.loyal ? `Верны вам ${F.loyal}: они помнят, кто правил до переворота.` : 'Верных вам в деревне не осталось.');
+  const works = F.yours.length ? `<b>Построено при вас</b><ul class="favor-list">${F.yours.map(b => `<li>${esc(b.word)}${b.year != null ? ` <small class="note">${b.year}-й год</small>` : ''} — ${esc(b.state)}</li>`).join('')}</ul>` : '';
+  const orders = F.orders.length ? `<b>Ваши распоряжения</b><ul class="favor-list">${F.orders.map(o => `<li>${esc(o.what)} — <i>${esc(o.word)}</i>${o.why ? `<span class="note"> — ${esc(o.why)}</span>` : ''}</li>`).join('')}</ul>` : '';
+  const since = F.since.length ? `<p class="note">При новом главе построено: ${esc(F.since.join(', '))}.</p>` : (F.gone || F.nowYou ? '' : '<p class="note">При новом главе ничего общего пока не построено.</p>');
+  return `<details class="hero-fall" open><summary>После власти <small class="note">${F.how === 'priest' ? 'низложены жрецом' : 'свергнуты'} в ${yrs}-м году${F.opt ? ` · ${FALL_OPT[F.opt]}` : ''}</small></summary>
+    <p class="note">${esc(lines.join(' '))}</p>${works}${orders}${since}</details>`;
+}
+// КМ10.4: the pretender as the world sees him — whose yards he goes round, what they resent, what may still be done
+const RIVAL_LVL = { far: 'пока далеко', near: 'близко', ready: 'людей хватает' };
+function heroRivalHtml(a) {
+  const R = typeof SIM.heroRival === 'function' && SIM.heroRival(S);
+  if (!R) return '';
+  if (R.quiet) return R.you ? `<p class="note hero-rival-quiet">Сейчас ${esc(R.why)}.</p>` : '';
+  const pct = Math.min(100, Math.round(100 * R.frac / Math.max(0.01, R.need)));
+  const yard = y => `<li>${personBtn(y.id)}${y.thin ? ' <small class="gath-tag">едва склоняется</small>' : ''}${y.why.length ? `<span class="note"> — ${esc(y.why.join('; '))}</span>` : ''}</li>`;
+  const shown = R.yards.slice(0, 8), more = R.yards.length - shown.length;
+  const can = (R.can || []).map(c => `<li>${esc(c.text.charAt(0).toUpperCase() + c.text.slice(1))}${c.k === 'share' ? `<div class="fbtn"><button type="button" data-hero-share="low">Малая доля</button><button type="button" data-hero-share="mid">Как заведено</button></div>` : ''}</li>`).join('');
+  const head = R.you ? `Под вас копает ${personBtn(R.ch)}` : `${personBtn(R.ch)} метит на место ${esc(R.Lname)}`;
+  return `<details class="hero-rival rival-${R.level}" ${R.level !== 'far' ? 'open' : ''}><summary>Претендент: ${esc(R.name)} — за него ${R.n} из ${R.of}, нужно ${R.needN} · ${RIVAL_LVL[R.level]}</summary>
+    <p class="rel">${head}.${R.motive.length ? ` <small class="note">${esc(R.motive.join('; ').replace(/^./, c => c.toUpperCase()))}.</small>` : ''}</p>
+    <div class="hp-meter rival-meter" title="Сколько людей уже за претендента — против того, сколько нужно для переворота"><i style="width:${pct}%"></i></div>
+    <p class="note">${R.level === 'ready' ? 'Людей у него уже хватает: переворот может случиться в любой месяц.' : R.level === 'near' ? `До переворота ему не хватает ${Math.max(1, R.needN - R.n)}.` : `Пока далеко: не хватает ${Math.max(1, R.needN - R.n)}.`}${R.rets ? ` В дружине ${R.you ? 'у вас' : `у ${esc(R.Lname)}`} ${R.rets} — они ${R.you ? 'за вас' : 'за главу'}.` : ''}${R.guard ? ' Обычай наследования бережёт власть рода.' : ''}${R.split ? ' Даже без переворота недовольные могут уйти с ним и поставить свою деревню.' : ''}${R.cool ? ` После недавнего переворота деревня ждёт ещё ${esc(dayWord(R.cool))}.` : ''}</p>
+    ${R.yards.length ? `<b>Обходит дворы</b><ul class="favor-list">${shown.map(yard).join('')}</ul>${more > 0 ? `<p class="note">и ещё ${more}</p>` : ''}` : '<p class="note">Пока никто не готов встать за него.</p>'}
+    <p class="note"><b>На что ропщут:</b> ${esc(R.grievances)}</p>
+    ${R.you ? (can ? `<b>Что ещё можно сделать</b><ul class="favor-list">${can}</ul>` : '') : `<p class="note">${R.lean > 0 ? 'Вы и сами склоняетесь к нему.' : 'Вы — не с ним.'}</p>`}
+    <p class="note">Переворота по счёту дней не бывает: пока за него меньше нужного, власть ${R.you ? 'ваша' : 'у главы'}.</p></details>`;
+}
+// a letter when the pretender comes closer (the level rises): time does not stop
+function rivalTick() {
+  const R = heroOn() && typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
+  const lvl = R && !R.quiet ? R.level : null, key = R && !R.quiet ? `${R.ch}:${lvl}` : '';
+  const rank = { far: 0, near: 1, ready: 2 };
+  if (key !== CHOICE.rival) {
+    const old = CHOICE.rival ? CHOICE.rival.split(':') : null;
+    CHOICE.rival = key;
+    if (lvl && lvl !== 'far' && (!old || +old[0] !== R.ch || rank[lvl] > rank[old[1]]))
+      campNote(`<em>Претендент · ${esc(SIM.date(S.tick))}</em><p><b>${esc(R.name)}</b> ${R.you ? 'копает под вас' : `метит на место ${esc(R.Lname)}`}: за него уже ${R.n} из ${R.of}, нужно ${R.needN}.${lvl === 'ready' ? ' Людей хватает — переворот может случиться в любой месяц.' : ''}</p><div class="fbtn"><button type="button" data-note-rival>Подробнее</button></div>`, 20000);
+  }
+}
+document.addEventListener('click', ev => {
+  const t = ev.target.closest && ev.target.closest('[data-note-rival]');
+  if (!t) return;
+  const el = $('campNote'); if (el) el.hidden = true;
+  if (typeof openHeroPane === 'function') openHeroPane();
+});
 // КМ10.3: the word given to the village — before the gathering a way to win people, after it the terms of the rule
 const PROMISE_ST = { given: 'дано', kept: 'держите', broken: 'нарушено' };
 function heroPromisesHtml(a) {

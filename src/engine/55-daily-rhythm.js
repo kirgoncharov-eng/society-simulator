@@ -224,6 +224,11 @@ function routinePosition(plan, minute, position) {
   const work = plan.workSegments?.find(s => s.start <= minute && minute < s.end);
   if (work) { dayWorkPosition(work, minute, position); return; }
   if (plan.visits && visitPosition(plan.visits, minute, position)) return;
+  if (plan.mapFishing && minute >= plan.mapFishing.back) {
+    position.x = plan.origin.x;
+    position.y = plan.origin.y;
+    return;
+  }
   if (plan.sea) {
     if (seaBoatPosition(plan.sea, minute, position)) return;
     if (plan.sea.lost && minute >= plan.sea.lossAt) {

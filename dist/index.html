@@ -1434,6 +1434,8 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 .ca-order .ca-ico{background:#b68332;color:#fff8ea;font-size:11px}
 .ca-ember{border-color:rgba(166,55,46,.55)}
 .ca-ember .ca-dot{width:10px;height:10px;border-radius:50%;background:#b33b30;box-shadow:0 0 0 3px rgba(179,59,48,.2);margin-left:4px}
+.ca-forest{background:linear-gradient(180deg,#eef4e4,#dce8cc);border-color:#4d7a3c;color:#23411a}
+.ca-forest .ca-ico{background:#4d7a3c;color:#f7fbf0;font-size:10px}
 .ca-toast{
   pointer-events:none;padding:4px 12px;border-radius:999px;
   background:rgba(244,248,238,.95);border:1px solid rgba(60,113,70,.5);
@@ -1529,6 +1531,14 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 .chc-r svg{width:13px;height:13px;stroke:#8c6122;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 .chc-r.warn{color:#9e2f26}
 .chc-r.warn svg{stroke:#9e2f26}
+.chc-roof{
+  display:flex;flex-direction:column;gap:3px;width:100%;padding:4px 7px;margin-top:1px;border-radius:7px;
+  background:rgba(182,131,50,.11);border:1px solid rgba(154,114,54,.36);cursor:pointer;text-align:left;
+}
+.chc-roof:hover{background:rgba(182,131,50,.18);border-color:#966820}
+.chc-roof-lbl{font:600 11px/1.2 Inter,system-ui,sans-serif;color:#4f3a1c;font-variant-numeric:tabular-nums}
+.chc-roof-bar{display:block;width:100%;height:5px;border-radius:999px;background:rgba(138,104,56,.2);overflow:hidden}
+.chc-roof-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#d8aa54,#7b9e44);transition:width .3s ease}
 .chc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;padding-top:4px;border-top:1px solid rgba(154,114,54,.26)}
 .chc-now{
   flex:1;min-width:0;text-align:left;padding:0;border:0;background:transparent;cursor:pointer;
@@ -1588,6 +1598,41 @@ body.clean-hud .camp-note,body.exp .camp-note,body.atl .camp-note{display:none}
 .camp-note .cn-x:hover{background:rgba(154,114,54,.16)}
 .camp-note .cn-more{margin-top:6px;min-height:26px;padding:0 10px;border-radius:7px;border:1px solid rgba(154,114,54,.55);background:#fbf6ea;color:#2c2217;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
 .camp-note .cn-more:hover{background:#fffdf7;border-color:#966820}
+/* СХ.3 «Совет сезона»: questions aside (over the hero's card) and the council's list */
+.hero-rival { margin-top: 8px; }
+.hero-past { margin: 6px 0 8px; font-size: 13px; }
+.hero-past > summary { cursor: pointer; font-weight: 600; }
+.hero-past-said { margin: 4px 0; font-style: italic; }
+.hero-past ul { margin: 4px 0 0; padding-left: 18px; }
+.hero-past small { color: var(--slate, #6b6b6b); }
+.hero-past .past-cold { color: #8a2f22; }
+.hero-past .past-warm { color: #2f6b3a; }
+.hero-rival > summary { cursor: pointer; font-weight: 600; }
+.hero-rival.rival-near > summary { color: #9a6a12; }
+.hero-rival.rival-ready > summary { color: #a23a22; }
+.rival-meter i { background: #a23a22; }
+.hero-rival-quiet { margin-top: 6px; }
+.camp-asks{position:fixed;left:16px;bottom:128px;z-index:29;width:min(380px,calc(100vw - 32px));max-height:46vh;overflow:auto;padding:10px 12px;border-radius:11px;
+  background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);border:1.5px solid rgba(154,114,54,.70);color:#2c241b;
+  box-shadow:0 10px 26px rgba(28,20,8,.22),inset 0 0 0 1.5px rgba(255,252,244,.72);font:13px/1.4 Inter,system-ui,sans-serif;animation:cnIn .45s ease-out}
+.camp-asks[hidden]{display:none}
+body.clean-hud .camp-asks,body.exp .camp-asks,body.atl .camp-asks,body.title-screen .camp-asks,body.full-ui .camp-asks{display:none}
+.camp-asks>em{display:block;margin-bottom:4px;font:600 10.5px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;font-style:normal;color:#9a6a22}
+.ca-row{padding:7px 0;border-top:1px solid rgba(154,114,54,.25)}
+.camp-asks .ca-row:first-of-type{border-top:0}
+.ca-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ca-head b{font:600 13.5px "Source Serif 4",Georgia,serif;color:#2a1d10}
+.ca-left{flex-shrink:0;font-size:11px;color:#8a6a3a;white-space:nowrap}
+.ca-why{margin:2px 0 0;font-size:12px;color:#5c4a33}
+.ca-opts{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
+.ca-opt,.ca-more{min-height:25px;padding:0 9px;border-radius:7px;border:1px solid rgba(154,114,54,.55);background:#fbf6ea;color:#2c2217;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
+.ca-opt:hover{background:#fffdf7;border-color:#966820}
+.ca-opt.is-def{border-style:dashed}
+.ca-more{background:transparent;border-color:transparent;color:#7a5a2a;text-decoration:underline}
+.ca-said{font-size:12px;color:#3f6a2a;font-weight:600}
+.ca-row.done{opacity:.75}
+.cm-council{margin:12px 0 4px;padding-top:8px;border-top:1px solid rgba(154,114,54,.35);max-height:38vh;overflow:auto}
+.cm-council-go{margin-left:auto}
 @keyframes cnIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.camp-note{animation:none}}
 
@@ -1640,6 +1685,12 @@ body.clean-hud .camp-note,body.exp .camp-note,body.atl .camp-note{display:none}
   .chc-name{font-size:15.5px}
   .chc-intents{margin-left:58px}
   .camp-time-dock{right:8px;bottom:112px}
+  .camp-hud.has-intents .camp-time-dock{bottom:136px}
+  .camp-hud.has-roof .camp-time-dock{bottom:150px}
+  .camp-hud.has-roof.has-intents .camp-time-dock{bottom:174px}
+  .chc-roof{padding:3px 6px}
+  .ds-pin{max-width:calc(100vw - 24px)}
+  .ds-pin span{overflow:hidden;text-overflow:ellipsis}
   .ctd-panel{padding:6px 18px 6px 9px}
   .ctd-season{display:none}
   .ctd-disc{width:58px;height:58px}
@@ -2101,6 +2152,29 @@ body.camp-setup .focus.cm-wide .cm-modal{position:relative;display:flex;flex-dir
 .ds-wood-tag.is-forest{
   background:rgba(63,106,52,.92);border-color:rgba(222,240,210,.55);
   box-shadow:0 4px 12px rgba(14,28,12,.36);
+}
+.ds-wood-tag.is-pile{
+  background:rgba(96,64,32,.90);border-color:rgba(244,224,186,.62);color:#fdf6e7;
+  box-shadow:0 4px 12px rgba(32,20,8,.34);
+}
+.ds-wood-tag.is-pile.is-pulse{
+  background:linear-gradient(180deg,#5d883f,#426829);border-color:#eef6dc;
+  animation:campPulse 1.4s ease-in-out infinite;
+}
+.ds-yard-tag{
+  position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;padding:3px 9px 3px 6px;border-radius:999px;
+  background:linear-gradient(180deg,rgba(252,246,232,.97),rgba(241,226,188,.96));
+  border:1.5px solid #b5822e;color:#2e200e;
+  box-shadow:0 4px 14px rgba(34,22,8,.30),inset 0 1px 0 rgba(255,252,244,.9);
+  font:700 11.5px/1.15 "Source Serif 4",Georgia,serif;white-space:nowrap;
+  transition:transform .12s ease,border-color .12s ease;
+}
+.ds-yard-tag:hover{transform:translate(-50%,-106%) scale(1.04);border-color:#8b5c14}
+.ds-yard-key{
+  display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;
+  background:linear-gradient(180deg,#dfb359,#b37f26);color:#fff9ec;flex-shrink:0;
+  box-shadow:inset 0 1px 0 rgba(255,250,234,.5);
 }
 
 .ds-pop{
@@ -2747,9 +2821,9 @@ body.day-scene-focus .nb-hello{opacity:.85}
 const SIM = (() => {
 const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан','ис','ор','ну','са','вел','ин','то','ри','ла','мэ','зор','ан','ви','лей','дар','ми','ту','ре','ол','фа','ям','бо','се','ха','ют'];
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
-const T_HI = ['Дом','Орден','Престол','Дело','Синдикат'];
+const T_HI = ['Дом','Орден','Престол','Дело','Удел']; // СХ.5: «Удел» вместо чужого этому миру «Синдиката»
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm92', date: '2026-12-14', note: 'герой выбирает лес для рубки с карты' };
+const MODEL = { v: 'm94', date: '2026-12-15', note: 'Героя можно отправить на рыбалку в выбранное место на реке' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -10440,6 +10514,11 @@ function routinePosition(plan, minute, position) {
   const work = plan.workSegments?.find(s => s.start <= minute && minute < s.end);
   if (work) { dayWorkPosition(work, minute, position); return; }
   if (plan.visits && visitPosition(plan.visits, minute, position)) return;
+  if (plan.mapFishing && minute >= plan.mapFishing.back) {
+    position.x = plan.origin.x;
+    position.y = plan.origin.y;
+    return;
+  }
   if (plan.sea) {
     if (seaBoatPosition(plan.sea, minute, position)) return;
     if (plan.sea.lost && minute >= plan.sea.lossAt) {
@@ -10529,6 +10608,14 @@ function lifeGate(S, g, h, out) {
 // the still parts of a plan: at home before leaving, at work, at home after coming back; work a stone's throw from
 // the house (the cattle in the yard, the loom) counts as being at home
 function lifeStays(plan) {
+  const ordinary = ordinaryLifeStays(plan);
+  if (!plan.mapFishing) return ordinary;
+  const { start, back } = plan.mapFishing;
+  return [...ordinary.filter(s => s.from < start).map(s => ({ ...s, to: Math.min(s.to, start) })),
+    { from: back, to: DAY_MINUTES, at: plan.origin, where: 'home' }];
+}
+
+function ordinaryLifeStays(plan) {
   if (!plan.route) return [{ from: 0, to: DAY_MINUTES, at: plan.origin, where: 'home' }];
   if (plan.sea) return plan.sea.lost ? [{ from: 0, to: plan.depart, at: plan.origin, where: 'home' }]
     : [{ from: 0, to: plan.depart, at: plan.origin, where: 'home' }, { from: plan.finish, to: DAY_MINUTES, at: plan.origin, where: 'home' }];
@@ -10747,6 +10834,7 @@ function routineDoing(plan, minute) {
   const work = plan.workSegments?.find(s => s.start <= minute && minute < s.end);
   if (work) return work.route ? 'walk' : 'work';
   for (const v of plan.visits || []) if (minute > v.go && minute < v.end) return minute < v.at || minute > v.back ? 'walk' : v.kind;
+  if (plan.mapFishing && minute >= plan.mapFishing.back) return 'home';
   const k = plan.kind, carried = k === 'carried';
   const at = carried ? 'carried' : k === 'yard' ? 'yard' : k === 'beside' ? 'beside' : k === 'rite' ? plan.rite || 'feast' : k === 'home' ? 'home' : 'work';
   if (!plan.route) return at;
@@ -10823,12 +10911,26 @@ function nearRiverSpots(spots, home) {
   return cached.near;
 }
 
-function planRiverFishing(S, light) {
+const RIVER_ROD_WOOD = 0.2;
+
+function riverFishingOpen(S) {
+  const day = S.tick % 360;
+  return !S.frozen && (day < 90 || day >= 150) && S.weather?.kind !== 'storm';
+}
+
+function makeRiverRod(S, g, a) {
+  if (g.wood < RIVER_ROD_WOOD) return false;
+  g.wood -= RIVER_ROD_WOOD;
+  a.rod = 24;
+  S.stats.riverRods = (S.stats.riverRods || 0) + 1;
+  return true;
+}
+
+function planRiverFishing(S, light, directedFisher) {
   const spots = S.riverFish ||= riverFishInit(S);
   if (!spots.length) return null;
   for (const p of spots) p.stock += (p.cap - p.stock) * (S.frozen ? 0.005 : 0.022);
-  const day = S.tick % 360;
-  if (S.frozen || (day >= 90 && day < 150) || S.weather?.kind === 'storm') return null;
+  if (!riverFishingOpen(S)) return null;
   const outings = new Map(), assignedKids = new Set();
   let relatives;
   for (const g of S.groups) {
@@ -10887,10 +10989,7 @@ function planRiverFishing(S, light) {
     if (!(best.rod > 0)) {
       // A straight sapling, twisted fibre and a bone/wood hook are made together.
       // The small wood cost comes from stored timber, with no iron or workshop gate.
-      if (g.wood < 0.2) continue;
-      g.wood -= 0.2;
-      best.rod = 24;
-      S.stats.riverRods = (S.stats.riverRods || 0) + 1;
+      if (best.id !== directedFisher) makeRiverRod(S, g, best);
       continue;
     }
     const spot = found.p;
@@ -10928,6 +11027,7 @@ function finishRiverFishing(S, a, trip, budget) {
   S.stats.riverCatch = (S.stats.riverCatch || 0) + amount;
   S.stats.riverSpotsUsed ||= {};
   S.stats.riverSpotsUsed[p.id] = (S.stats.riverSpotsUsed[p.id] || 0) + 1;
+  return amount;
 }
 
 function riverFishingView(S) {
@@ -11266,6 +11366,13 @@ function dayWorkCandidate(S, o) {
     if (warning) return noDayWork(warning);
     return { ok: true, draft: { day: S.tick, by: a.id, orders: [{ kind: 'cutWood', cell, minute: o.minute }] } };
   }
+  if (o.kind === 'fishRiver') {
+    if (orders.length) return noDayWork('У вас уже есть приказ на этот день.');
+    if (!Number.isSafeInteger(o.spot) || !S.riverFish?.some(p => p.id === o.spot))
+      return noDayWork('Выберите рыбное место на реке.');
+    return { ok: true, draft: { day: S.tick, by: a.id, orders: [{ kind: 'fishRiver', spot: o.spot, minute: o.minute }] } };
+  }
+  if (orders[0]?.kind === 'fishRiver') return noDayWork('На сегодня вы уже выбрали место для рыбалки.');
   if (orders[0]?.kind === 'cutWood') return noDayWork('На сегодня вы уже выбрали лес для рубки.');
   if (a.htask !== 'roof') return noDayWork('Сначала выберите рубку на свою избу.');
   if (!orders.length) {
@@ -11286,6 +11393,8 @@ function previewDayWork(S, o) {
   const result = work?.result || noDayWork('Это дело сейчас недоступно.');
   if (o.kind === 'cutWood' && result.ok && !result.logs)
     return { result: noDayWork('Сегодня с этой лесосеки не получится доставить дерево.') };
+  if (o.kind === 'fishRiver' && result.ok && result.catch === undefined)
+    return { result: noDayWork('Сегодня не получится вернуться с рыбалки.') };
   return { draft: proposed.draft, result };
 }
 
@@ -11385,6 +11494,89 @@ function births(S) {
     const tx = sx === 'f' ? 'Рождается дочь' : 'Рождается сын'; bio(S, a, 'child', tx); if (h) bio(S, h, 'child', tx);
   }
   queue.length = pending;
+}
+/* Л7а: the hero can spend part of a working day at a real fishing spot. */
+const MAP_FISH_MIN = 30;
+const MAP_FISH_MAX = 180;
+const MAP_ROD_MINUTES = 30;
+
+function mapFishingPlan(S, plans, draft, light) {
+  const order = draft.orders[0], a = heroDeciding(S), p = plans.get(draft.by);
+  const g = a && S._g.get(a.group);
+  const no = why => ({ result: noDayWork(why) });
+  if (p?.kind === 'riverFish') return no('Сегодня вы уже вышли на рыбалку.');
+  if (a?.id !== draft.by || !g?.home || !p || p.kind !== a.job || p.blocked || p.sea ||
+      a.haul || a.load > 0 || a._travel || a.energy < 0.35 || unfree(a))
+    return no('Сейчас вы заняты или слишком устали, чтобы идти на реку.');
+  if (!riverFishingOpen(S)) return no('Сейчас на реке не рыбачат: лёд, половодье или буря.');
+
+  const spot = S.riverFish.find(s => s.id === order.spot);
+  if (!spot || dist(p.origin, spot) > RIVER_FISH_DISTANCE) return no('Это рыбное место слишком далеко от дома.');
+  const { minute: start } = order;
+  if (start < Math.ceil(light.sunrise * 60) || start >= p.finish)
+    return no('Для рыбалки нужен светлый день.');
+  if (p.leave != null && start >= p.leave) return no('Сегодня вы уже возвращаетесь домой.');
+
+  const ordinary = { ...p };
+  dayLife(S, new Map([[a.id, ordinary]]));
+  if (ordinary.visits?.some(v => v.go < start && start < v.end))
+    return no('Закончите то, чем сейчас заняты, прежде чем идти к реке.');
+
+  const from = {};
+  routinePosition(ordinary, start, from);
+  const segments = [];
+  const craft = !(a.rod > 0);
+  let departure = start, outboundFrom = from;
+  if (craft) {
+    if (g.wood < RIVER_ROD_WOOD) return no('Нет удочки, а в деревне не хватает дерева на новую.');
+    const supplies = dayWorkLeg(S, a, from, storeOf(g, 'wood'), start, false);
+    if (!supplies) return no('Не добраться до дерева, чтобы сделать удочку.');
+    outboundFrom = supplies.route.points.at(-1);
+    departure = supplies.end + MAP_ROD_MINUTES;
+    segments.push(supplies, { start: supplies.end, end: departure, place: outboundFrom, kind: 'craftRod' });
+  }
+
+  const out = dayWorkLeg(S, a, outboundFrom, spot, departure, false);
+  const bank = out?.route.points.at(-1);
+  const home = bank && dayWorkLeg(S, a, bank, p.origin, 0, true);
+  if (!home || dist(bank, spot) > 1 || home.route.length > RIVER_FISH_DISTANCE * 1.4 ||
+      out.route.length > RIVER_FISH_DISTANCE * 1.4)
+    return no('К этому рыбному месту нет сухого пути туда и обратно.');
+
+  const earlierWalk = Math.max(0, Math.min(start, p.arrive) - p.depart);
+  const rodMinutes = craft ? MAP_ROD_MINUTES : 0;
+  const road = earlierWalk + (out.arrive - start - rodMinutes) + home.arrive;
+  const households = householdLoad(S, g, villageChildren(S).get(g.id));
+  const budget = dayBudget({ ...a, _day: null, commute: road }, light, households);
+  const ordinaryHours = Math.min(budget.work, a.job === 'home' ? 0 : Math.max(0, start - p.arrive) / 60);
+  const available = Math.floor((budget.work - ordinaryHours) * 60) - rodMinutes;
+  const minutes = Math.min(MAP_FISH_MAX, available, p.finish - out.arrive - home.arrive);
+  if (minutes < MAP_FISH_MIN) return no('Сегодня уже не хватает времени порыбачить и вернуться засветло.');
+
+  const until = out.arrive + minutes;
+  home.start = until;
+  home.arrive += until;
+  home.end = home.arrive;
+  home.kind = 'carryFish';
+  segments.push(out, { start: out.arrive, end: until, place: bank, kind: 'riverFish' }, home);
+  p.workSegments = segments;
+  p.mapFishing = { spot: spot.id, start, arrive: out.arrive, until, back: home.end };
+  const shift = Math.max(1, (p.leave ?? p.finish) - p.arrive) / 60;
+  return {
+    a, riverTrip: { spot, g }, craft, ordinaryHours, woodFraction: ordinaryHours / shift,
+    result: { ok: true, spot: { id: spot.id, x: spot.x, y: spot.y }, arrive: out.arrive,
+      until, back: home.end, minutes, craft, segments }
+  };
+}
+
+function finishMapFishing(S, a, work) {
+  const { riverTrip, craft, result } = work;
+  if (craft && !makeRiverRod(S, riverTrip.g, a)) return 0;
+  const hours = result.minutes / 60;
+  const amount = finishRiverFishing(S, a, riverTrip, { work: hours });
+  result.catch = amount;
+  S.hero.fishWork = { day: S.tick - 1, spot: riverTrip.spot.id, minutes: result.minutes, catch: amount };
+  return hours;
 }
 /* С1.5. A player may choose where to spend the rest of this day felling timber. */
 const MAP_WOOD_JOBS = new Set(['wood', 'gather', 'home']);
@@ -12133,6 +12325,7 @@ function priestMonth(S, g, L) {
     setLeader(S, g, P); P.wasPriest = true; g.priestRule = true; g.legit = clamp(0.5 + 0.4 * (P.piety || 0.5), 0.3, 0.95);
     powerEvent(S, g, ev.id); bio(S, P, 'coup', `Низлагает вождя ${nameCase(L, 'accusative')} именем веры`, ev.id); bio(S, L, 'deposed', `Низложен${fem(L, '', 'а')} жрецом ${nameCase(P, 'instrumental')}`, ev.id);
     S.stats.priestTakes = (S.stats.priestTakes || 0) + 1;
+    askFall(S, L, g, P, 'priest', ev.id); // КМ10.5
   }
 }
 // a strict faith keeps its people; an unbeliever leaves more readily
@@ -15035,12 +15228,12 @@ function allyAssent(S, A, B) {
 // - Only a hero who decides (order «decide», which the page gives at once) is asked: a hero who only looks changes nothing
 //   (КМ1.3), and the tools keep their measured worlds.
 // - An unanswered question falls to the rule's own answer when its days run out: the world does not wait (the page stops
-//   time on every new question, so a player always answers).
+//   time on every new question that cannot wait; since СХ.3 what has no hurry waits aside, or for the council — askSide).
 // - Answers go through the day-boundary queue (order «answer»): one seed with one record of intentions is one world.
 // - The world never breaks the hero's word or goes courting for him: those he does by his own orders.
-const ASK_DAYS = { court: 5, place: 6, hands: 5, boss: 6, season: 6, case: 5, war: 10, threat: 8, exile: 20, hered: 30, band: 20, wed: 12, retainer: 20, faith: 30, lodge: 20, pledge: 20, ryadIn: 15, feud: 20 };
+const ASK_DAYS = { court: 5, place: 6, hands: 5, boss: 6, season: 6, case: 5, war: 10, threat: 8, exile: 20, hered: 30, band: 20, wed: 12, retainer: 20, faith: 30, lodge: 20, pledge: 20, ryadIn: 15, feud: 20, fall: 30 };
 const ASK_COOL = 360 * 2;        // a refusal is not asked again of the same person for two years
-const ASK_OPT = ['yes', 'no', 'gift', 'wait', 'serve', 'roof', 'field', 'hunt', 'court', 'help', 'help2', 'learn', 'canvass', 'a', 'b', 'c', 'rule', 'build', 'build2', 'raid', 'peace', 'retinue', 'guard', 'trade', 'teach', 'elder']; // m82–m84: the season's work, its cases, the works of a role
+const ASK_OPT = ['yes', 'no', 'gift', 'wait', 'serve', 'roof', 'field', 'hunt', 'court', 'help', 'help2', 'learn', 'canvass', 'a', 'b', 'c', 'rule', 'build', 'build2', 'raid', 'peace', 'retinue', 'guard', 'trade', 'teach', 'elder', 'stay', 'friend', 'lead', 'back']; // КМ10.5: after the fall; m82–m84: the season's work, its cases, the works of a role
 
 const deciding = (S, a) => !!(a && S.hero && S.hero.decide && !S.hero.dead && S.hero.id === a.id);
 const heroDeciding = S => (S.hero && S.hero.decide && !S.hero.dead ? S._a.get(S.hero.id) || null : null);
@@ -15052,10 +15245,29 @@ function ask(S, k, o) {
   const H = S.hero;
   H.askId = (H.askId || 0) + 1;
   const x = Object.assign({ id: H.askId, k, t: S.tick, until: S.tick + (ASK_DAYS[k] || 15) }, o);
+  askSide(S, x);
   if (o.ev && eventById(S, o.ev)) x.ev = cite(S, o.ev); else delete x.ev;
   (H.asks || (H.asks = [])).push(x);
   const St = S.stats.asks || (S.stats.asks = {}); St[k] = (St[k] || 0) + 1;
   return x;
+}
+
+// СХ.3 «Совет сезона»: what has no hurry does not stop time (x.side: the page shows it aside, time goes on). A case of
+// the season's work waits till the season's end (it is about this season's work); a neighbour's request, a call to the
+// retinue, the village's faith wait for the council at the turn of the season (x.council), where the page gathers them
+// on one screen with the choice of the season's work. An unanswered one falls to the rule's answer, as before. A hungry
+// neighbour's pledge and the hero's own hunger do not wait for the council: they keep their days, aside.
+const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith']);
+const CASE_WAIT = 20;
+function seasonTurn(S, t) { const s = seasonOf(t, S.climate); for (let d = t + 1; d < t + 200; d++) if (seasonOf(d, S.climate) !== s) return d; return t + 90; }
+function askSide(S, x) {
+  if (!ASK_SIDE.has(x.k)) return;
+  x.side = 1;
+  const turn = seasonTurn(S, S.tick);
+  if (x.k === 'case') { x.until = Math.max(x.until, Math.min(S.tick + CASE_WAIT, turn - 1)); return; }
+  const deal = x.k === 'ryadIn' && dealById(S, x.deal);
+  if (deal && deal.kind === 'pledge') return;
+  x.council = turn; x.until = Math.max(x.until, turn + ASK_DAYS.season);
 }
 
 /* --- where the world would choose for the hero --- */
@@ -15196,6 +15408,7 @@ function askResolve(S, a, x, opt, late) {
   if (x.k === 'hands') return handsResolve(S, a, x, opt, late, said); // КМ9.3
   if (x.k === 'boss') return bossResolve(S, a, x, opt, late, said);
   if (x.k === 'court') return courtResolve(S, a, x, opt, late, said); // КМ9.5
+  if (x.k === 'fall') return fallResolve(S, a, x, opt, said); // КМ10.5
   if (x.k === 'war' || x.k === 'threat' || x.k === 'exile' || x.k === 'hered' || x.k === 'band') { const r = roleResolve(S, a, x, opt, said); orderAsk(S, a, x, opt, r, late); return r; } // m84, КМ9.1
   if (x.k === 'wed') {
     const f = S._a.get(x.f), m = S._a.get(x.m);
@@ -16009,6 +16222,108 @@ function dealView(S, id) {
   const v = { ...d, fromName: a ? a.name : null, toName: g ? g.name : null, what: dealWhat(d), reasons: d.reasons || [] };
   if (d.partner) { const b = S._g.get(d.partner.group); v.partner = { ...d.partner, name: b ? b.name : null, what: partWhat(d.partner), reasons: d.partner.reasons || [] }; v.whatAll = dealWhatAll(S, d); }
   return v;
+}
+/* ---------- КМ10.5 После потери власти: что дальше и что новый глава сделал с вашим ---------- */
+// A chief the world deposes either stays or, when he is ambitious and has people, leads the loyal off to a new village
+// on a throw of the dice (coup, 61-monthly). The hero is not thrown for: the world asks him what next
+// (the «fall» question, stops time):
+// - stay with the family: the new chief stops seeing a threat in him, the road back is the gathering again;
+// - go to a friend: the family moves to a village where someone close lives, if it takes them (moveCmd's rules);
+// - lead his own people off: those still loyal to him found a new village with him, the old one is an enemy (as the
+//   world's deposed chief does);
+// - prepare a return: he stays, his loyal people keep faith, the new chief watches him; the road back is the gathering.
+// For three years after, the hero's card shows what came of his rule: his orders (what was built, what was left), the
+// share the new chief takes against his, who is still loyal. A world without a playing hero is unchanged: the only
+// change in the coup is that the dice are not thrown for a hero (tools/fall-check.mjs).
+const FALL_SHOW = 360 * 3, FALL_LEAD = 3;
+const FALL_RISE = new Set(['leader', 'found', 'coup', 'heir']);
+const FALL_STATE = { standing: 'стоит', worn: 'обветшал', ruin: 'в развалинах' };
+const buildWordOf = b => (BUILD_KINDS[b.kind] || {}).word || b.kind;
+
+// those of the village who trust the deposed more than the new chief
+function loyalOf(S, g, L, ch) {
+  return g.members.map(id => S._a.get(id)).filter(m => m && m !== L && m !== ch && !unfree(m) && (m.trust[L.id] || 0) > (m.trust[ch.id] || 0));
+}
+// the village of the one closest to the hero outside his own: a friend, a sworn brother, kin
+function friendVillage(S, a) {
+  const og = a.group && S._g.get(a.group);
+  let best = null, bv = 0.25;
+  for (const m of S.agents) {
+    if (m === a || m.age < 18 || !m.group || m.group === a.group) continue;
+    const g = S._g.get(m.group); if (!g || g.dead || !g.home) continue;
+    if (og && (S.hostility[key(og.id, g.id)] || 0) > 0.55) continue;
+    const v = (a.trust[m.id] || 0) + Math.max(0, bondW(a, m)) + (kin(a, m) ? 0.4 : 0);
+    if (v > bv) { bv = v; best = { m, g }; }
+  }
+  return best;
+}
+
+// the question after the fall (from the coup of 61-monthly and the priest's coup of 57-faith)
+function askFall(S, L, g, ch, how, ev) {
+  if (!deciding(S, L) || L.group !== g.id || !ch) return;
+  const H = S.hero, loyal = loyalOf(S, g, L, ch), fr = friendVillage(S, L);
+  // the village's common works raised while he ruled (from his rise, or from the start of this life)
+  const from = (L.bio || []).filter(b => FALL_RISE.has(b[1])).reduce((t, b) => Math.max(t, b[0]), H.since || 0);
+  H.fall = { g: g.id, gname: g.name, t: S.tick, from, by: ch.id, byName: ch.name, how, ev, take: g.take, orders: (H.orders || []).filter(O => O.g === g.id).map(O => O.n),
+    builds: g.builds.filter(b => b.built >= from && b.built <= S.tick && !(b.owner && b.owner.type === 'family')).map(b => b.id) };
+  const opts = [['stay', 'Остаться при семье', `Жить в «${g.name}» под рукой ${nameCase(ch, 'genitive')}. Обида утихнет; вернуть власть можно будет только новым сходом.`]];
+  if (fr) opts.push(['friend', `Уйти к ${nameCase(fr.m, 'dative')} в «${fr.g.name}»`, `${fr.m.name} — ${kin(L, fr.m) ? 'ваша родня' : bondW(L, fr.m) > 0 ? 'близкий вам человек' : 'вам верит'}. Семья переберётся, если в «${fr.g.name}» примут: хлеба хватит и нет вражды.`]);
+  if (loyal.length >= FALL_LEAD) opts.push(['lead', `Увести своих (${loyal.length})`, `Поставить свою деревню с теми, кто вам верен. «${g.name}» станет врагом.`]);
+  opts.push(['back', 'Готовить возвращение', `Остаться и собирать своих: ${loyal.length ? `${loyal.length} ${pl(loyal.length, 'верный', 'верных', 'верных')} будут ждать вашего слова` : 'верных пока нет'}, а ${ch.name} будет следить за вами.`]);
+  ask(S, 'fall', { g2: g.id, who: ch.id, g3: fr ? fr.g.id : null, ev, def: 'stay', title: `Вы больше не глава «${g.name}»: что дальше?`,
+    why: [how === 'priest' ? `жрец ${ch.name} низложил вас именем веры` : `${ch.name} ${fem(ch, 'поднял', 'подняла')} переворот`, loyal.length ? `верны вам ${loyal.length} из ${Math.max(1, g.members.length - 2)}` : 'верных вам в деревне не осталось', fr ? `в «${fr.g.name}» живёт ${fr.m.name}` : 'идти не к кому'],
+    opts });
+}
+function fallResolve(S, a, x, opt, said) {
+  const g = S._g.get(x.g2), ch = S._a.get(x.who), F = S.hero.fall;
+  if (F) F.opt = opt;
+  if (!g || g.dead) return said(`«${x.title}»: деревни уже нет`, false);
+  if (opt === 'friend') {
+    const dest = x.g3 != null && S._g.get(x.g3);
+    const r = dest ? moveCmd(S, { by: a.id, to: dest.id }) : { moved: false, why: 'идти не к кому' };
+    if (r.moved) return said(`ваша семья перебирается в «${dest.name}»`);
+    if (F) F.opt = 'stay';
+    return said(`«${dest ? dest.name : 'деревня'}» не принимает: ${r.why || 'отказ'}. Вы остаётесь при семье`, false);
+  }
+  if (opt === 'lead') {
+    const loyal = ch ? loyalOf(S, g, a, ch) : [];
+    if (loyal.length < FALL_LEAD || a.group !== g.id) { if (F) F.opt = 'stay'; return said('с вами уже некому идти: вы остаётесь при семье', false); }
+    const ng = createGroup(S, a, loyal, g.id);
+    S.hostility[key(g.id, ng.id)] = 0.9; S.stats.schisms++;
+    if (ch) { bump(ch, a, -0.3); bond(S, ch, a, 'enemy', `${fem(a, 'увёл', 'увела')} людей из «${g.name}»`, 0.6); }
+    const ev = log(S, 'schism', `${a.name} ${fem(a, 'уводит', 'уводит')} ${loyal.length} ${one(loyal.length) ? 'верного' : 'верных'} из «${g.name}» и основывает «${ng.name}»`, a.x, a.y, ng.hue, { sides: 1, who: [a.id, ...(ch ? [ch.id] : []), ...loyal.map(m => m.id)], gs: [g.id, ng.id], causes: x.ev ? [x.ev] : undefined,
+      why: sent([`${a.name} ${fem(a, 'потерял', 'потеряла')} власть в «${g.name}»`, `с ${fem(a, 'ним', 'ней')} уходят те, кто ${fem(a, 'ему', 'ей')} по-прежнему верит`]) });
+    if (!ng.powerEv) powerEvent(S, ng, ev.id);
+    memFounding(S, ng, a, ev, 'schism');
+    bio(S, a, 'found', `Уводит верных из «${g.name}» и основывает «${ng.name}»`, ev.id);
+    if (F) F.ng = ng.id;
+    return said(`вы уводите ${loyal.length} ${one(loyal.length) ? 'верного' : 'верных'} и ставите «${ng.name}»`);
+  }
+  if (opt === 'back') {
+    const loyal = ch ? loyalOf(S, g, a, ch) : [];
+    if (!goalOf(a, 'power')) goalOpen(S, a, 'power', `Хочет вернуть себе власть в «${g.name}»`, x.ev, { g: g.id, back: 1 });
+    for (const m of loyal) bump(m, a, 0.08);
+    if (ch) { bump(ch, a, -0.15); if (!bondOf(ch, a)) bond(S, ch, a, 'rival', 'готовит возвращение', 0.4); }
+    return said(`вы остаётесь и собираете своих${loyal.length ? `: ${loyal.length} ${pl(loyal.length, 'верный ждёт', 'верных ждут', 'верных ждут')} вашего слова` : ''}; ${ch ? `${ch.name} следит за вами` : ''}`);
+  }
+  // stay: the new chief stops seeing a threat; the road back is closed for now
+  if (ch) { bump(ch, a, 0.25); bump(a, ch, 0.1); }
+  const P = goalOf(a, 'power'); if (P) goalEnd(S, a, P, 'abandoned', `оставляет мысль вернуть власть в «${g.name}»`, null, true);
+  return said(`вы остаётесь в «${g.name}» при семье; ${ch ? `${ch.name} больше не видит в вас угрозы` : 'обида утихает'}`);
+}
+
+// what came of the hero's rule: shown for three years after the fall
+function heroFall(S) {
+  const a = heroDeciding(S), F = S.hero && S.hero.fall;
+  if (!a || !F || S.tick - F.t > FALL_SHOW) return null;
+  const g = S._g.get(F.g), L = g && !g.dead ? S._a.get(g.leader) : null, here = !!g && a.group === g.id;
+  const ords = (S.hero.orders || []).filter(O => F.orders.includes(O.n)).map(O => ({ what: O.what, st: O.st, word: ORD_ST[O.st], why: O.why, k: O.k }));
+  const loyal = here && L && L !== a ? loyalOf(S, g, a, L).length : null;
+  const gb = g && !g.dead ? g.builds : [], byId = new Map(gb.map(b => [b.id, b]));
+  const yours = (F.builds || []).map(id => { const b = byId.get(id); return b ? { word: buildWordOf(b), state: FALL_STATE[b.state] || b.state, year: Math.floor(b.built / 360) } : { word: id.split(':')[2] ? buildWordOf({ kind: id.split(':')[2] }) : 'постройка', state: 'разобрали' }; });
+  const since = gb.filter(b => b.built > F.t && !(b.owner && b.owner.type === 'family')).map(b => buildWordOf(b));
+  return { yours, since, from: F.from, t: F.t, how: F.how, gname: F.gname, gone: !g || g.dead, by: F.byName, opt: F.opt || null, here, now: L ? L.name : null, nowYou: L === a,
+    take: F.take, takeNow: g && !g.dead ? g.take : null, orders: ords, loyal, ng: F.ng != null && S._g.has(F.ng) ? S._g.get(F.ng).name : null };
 }
 /* ---------- КМ10.1 Заслужить делом: whose voice the hero could win, what each one needs, and the deed that wins it ---------- */
 // In a village, support comes from deeds, not speeches. People stand with the one who stood by them: who fed their
@@ -17280,6 +17595,82 @@ function rightsOf(S, id, all) {
     return { ...r, word: RIGHT_WORD[r.what] || r.what, ofName: g ? g.name : null, basisText: b ? b.text : null, basisT: b ? b.t : null };
   });
 }
+/* ---------- КМ11.1 К человеку надо дойти: просить, свататься, рядиться — при встрече ---------- */
+// Until now the hero asked anyone anything from anywhere: a word reached a man on a caravan or in a war band at once.
+// Now a request to a person is a visit, made on the day the order goes out (the dawn queue, 59-day-intents):
+// - a man away for days — with a war band, a caravan, out scouting, on a pilgrimage, moving house, in flight — is not
+//   at home: the request does not happen, and the hero hears where he is;
+// - the hero himself away cannot visit anyone;
+// - in his own village the hero finds him in the evening, at home (by day a man is where his work is);
+// - one who lives in another village is a walk away: the hero goes there, if there is a way by land, and comes back
+//   tired (the longer the way, the more tired).
+// The requests that are visits: courting, a ряд (pledge, share, shore, lodging), a favour, asking to vouch, naming a
+// guardian, a confession. Nothing here throws the dice; a world without a playing hero is unchanged
+// (tools/meet-check.mjs).
+const MEET_CMD = { court: 'to', guardian: 'to', favor: 'to', vouch: 'to', ryad: 'to', confess: 'to' };
+const MEET_TIRE = 0.12; // the energy a walk across the island takes (by the share of the island's width)
+
+// where a man is when he is away for more than a day, in words; '' when he is about
+function awayOf(S, o) {
+  if (!o) return '';
+  if (o.war) {
+    const w = S.wars.find(x => x.id === o.war), T = w && S._g.get(w.phase === 'march' ? w.def : w.att);
+    return `в походе${T ? ` на «${T.name}»` : ''}`;
+  }
+  if (o.car) { const d = S._g.get(o.car.phase === 'go' ? o.car.to : o.car.from); return `с караваном${d ? ` ${o.car.phase === 'go' ? 'в' : 'из'} «${d.name}»` : ''}`; }
+  if (o.scout) return fem(o, 'ушёл разведывать новые земли', 'ушла разведывать новые земли');
+  if (o.pilgrim) return 'на богомолье';
+  if (o.relocation) return 'в пути на новое место';
+  if (o.escape) return 'в бегах';
+  return '';
+}
+// can the hero a meet o today; where and how far
+function meetOf(S, a, o) {
+  if (!o || !S._a.has(o.id)) return { ok: false, why: 'этого человека уже нет' };
+  const me = awayOf(S, a); if (me) return { ok: false, self: true, why: `вы сами ${me}` };
+  const away = awayOf(S, o); if (away) return { ok: false, away, why: `${o.name} нет дома: ${away}` };
+  const go = o.group && S._g.get(o.group);
+  if (go && a.group === go.id) return { ok: true, here: true };
+  const to = go && go.home ? go.home : { x: o.x, y: o.y };
+  if (!reach(S, a.x, a.y, to.x, to.y)) return { ok: false, why: `к ${go && go.home ? `«${go.name}»` : nameCase(o, 'dative')} нет сухого пути` };
+  const d = Math.hypot(to.x - a.x, to.y - a.y);
+  return { ok: true, here: false, g: go ? go.id : null, d, km: Math.round(d * METRES_PER_UNIT / 100) / 10 };
+}
+// at dawn, before a request to a person goes out: null when it may go, a refusal, or the walk it takes
+function meetGate(S, kind, o) {
+  const k = MEET_CMD[kind], H = S.hero;
+  if (!k || !H || H.dead) return null;
+  const by = o.by != null ? o.by : o.from;
+  if (by !== H.id || !S._a.has(o[k])) return null;
+  const a = S._a.get(by), t = S._a.get(o[k]), m = meetOf(S, a, t), St = S.stats.meet || (S.stats.meet = { here: 0, walk: 0, away: 0, self: 0, noway: 0 });
+  if (!m.ok) { St[m.away ? 'away' : m.self ? 'self' : 'noway']++; return { ok: false, why: m.why, away: m.away || null }; }
+  if (m.here) St.here++;
+  return { ok: true, walk: m.here ? 0 : m.d, a, t };
+}
+// the dawn queue runs a hero command through here: no visit, no request; a walk that came to something tires
+// (a request refused for its own reason — not the right man, not the right time — is not a walk the hero made)
+function meetRun(S, kind, o) {
+  const gate = meetGate(S, kind, o);
+  if (gate && !gate.ok) return gate;
+  const past = gate && pastOf(S, gate.a, gate.t)[0]; // КМ11.2: he opens with what lies between you, before today's word
+  const r = HERO_CMD[kind].run(S, o);
+  if (gate && r.ok) {
+    if (gate.walk) {
+      S.stats.meet.walk++;
+      gate.a.energy = Math.max(0.05, gate.a.energy - MEET_TIRE * Math.min(1, gate.walk / 1000) - 0.02);
+    }
+    if (past) { r.past = past.said; r.pastK = past.k; }
+    metRemember(S, kind, gate.a, gate.t, r);
+  }
+  return r;
+}
+// the person card: where to find him today
+function visitView(S, id) {
+  const H = S.hero, a = H && !H.dead && S._a.get(H.id), o = S._a.get(id);
+  if (!a || !o || a === o) return null;
+  const m = meetOf(S, a, o), go = o.group && S._g.get(o.group);
+  return { ok: m.ok, why: m.why || '', away: m.away || null, self: !!m.self, here: !!m.here, camp: !!(go && !go.home), gname: go ? go.name : null, km: m.km || 0, job: o.job || null };
+}
 /* ---------- the observer (Н2): what matters to the whole island, and the story of the one you follow ---------- */
 // Rites and border skirmishes of other people's villages fill the common feed: a harvest feast every few years in every
 // village, the wedding of every leader's nephew. They stay in the chronicle, but the common feed shows them only when they
@@ -18101,6 +18492,104 @@ function ownView(S) {
     outlaws: S.agents.filter(a => a.robber && !a.group).map(a => ({ id: a.id, name: a.name, robs: a.robs || 0, asked: Object.keys(a.asked || {}).length }))
   };
 }
+/* ---------- КМ11.2 Знакомства помнят: встреча начинается с прошлого ---------- */
+// When the hero comes to a man (КМ11.1, 58-meet), the man does not meet him as a stranger: he opens with what lies
+// between them. What is still open comes first — a word given to the gathering, a deal that runs to the harvest, a
+// favour owed; then the last visit; then the last thing the hero saw them both in. The same list stands in the person
+// card as «Что было между вами». Only what the hero knows (his own deeds, his deals, the events he saw or was told) is
+// said; nothing here throws the dice or touches the world (tools/past-check.mjs).
+const PAST_N = 4;
+const PAST_EV_YEARS = 12;        // a shared event older than this is not brought up at a meeting
+const MET_KEEP = 40;             // the hero remembers his last visit to this many people
+// the last visit, in his words to the hero (masc., fem. of the hero) and in the hero's own list
+const PAST_ASKED = { court: ['сватался ко мне', 'сваталась ко мне'], guardian: ['просил меня взять твоих детей под опеку', 'просила меня взять твоих детей под опеку'],
+  favor: ['приходил помочь', 'приходила помочь'], vouch: ['просил меня поручиться за тебя', 'просила меня поручиться за тебя'],
+  ryad: ['приходил рядиться', 'приходила рядиться'], confess: ['приходил исповедаться', 'приходила исповедаться'] };
+const PAST_FACT = { court: 'сватовство', guardian: 'просьба об опеке', favor: 'помощь', vouch: 'просьба поручиться', ryad: 'ряд', confess: 'исповедь' };
+const seasonAgo = (S, t0) => {
+  const t = Math.max(0, t0 || 0);
+  if (S.tick - t < 30) return 'на днях';
+  const y = Math.floor(t / 360), s = ['зимой', 'весной', 'летом', 'осенью'][seasonOf(t, S.climate)], dy = Math.floor(S.tick / 360) - y;
+  return dy === 0 ? `${s} этого года` : dy === 1 ? `${s} прошлого года` : `${s} ${y}-го года`;
+};
+
+// what lies between the hero a and the man m, most pressing first
+function pastOf(S, a, m) {
+  const H = S.hero, out = [], fa = (x, y) => fem(a, x, y), fm = (x, y) => fem(m, x, y);
+  // a word given to the gathering, m among those it moved
+  for (const p of H.promises || []) {
+    if (!(p.backers || []).includes(m.id)) continue;
+    const K = PROMISES[p.k]; if (!K) continue;
+    if (p.st === 'broken') out.push({ t: p.end || p.t, k: 'promise', tone: 'cold', ev: p.ev, fact: `Вы обещали «${K.word}» — и не сдержали; ${m.name} за вас тогда ${fm('встал', 'встала')}`,
+      said: `Ты ${fa('обещал', 'обещала')} ${K.word} — и не ${fa('сдержал', 'сдержала')}. Я помню.` });
+    else if (p.st === 'kept') out.push({ t: p.chief || p.t, k: 'promise', tone: 'due', ev: p.ev, fact: `Вы обещали «${K.word}» — теперь это условие вашей власти`,
+      said: `Ты ${fa('обещал', 'обещала')} ${K.word}. Пока держишь слово — я с тобой.` });
+    else out.push({ t: p.t, k: 'promise', tone: 'due', ev: p.ev, fact: `Вы обещали сходу «${K.word}»; ${m.name} за вас`,
+      said: `Ты ${fa('обещал', 'обещала')} ${K.word}. Я потому за тебя и ${fm('стою', 'стою')}.` });
+  }
+  // a deal between them that still runs
+  for (const d of S.deals || []) {
+    if (d.state !== 'open' || !isRyad(d) || d.kind === 'shore') continue;
+    const J = ryadHolder(S, d), Q = ryadAsker(S, d);
+    if (!J || !Q) continue;
+    const mine = Q === a && J === m, theirs = J === a && Q === m;
+    if (!mine && !theirs) continue;
+    const fw = fieldWord(S, d), till = `до ${Math.floor(d.until / 360)}-го года`;
+    const said = d.kind === 'pledge' ? (mine ? `Твоё ${fw === 'поле' ? 'поле' : 'подворье'} у меня в закладе: выкуп — ${fmtM(d.price)} ${till}. Жду.` : `Моё ${fw === 'поле' ? 'поле' : 'подворье'} у тебя в закладе — выкуплю ${till}.`)
+      : d.kind === 'share' ? (mine ? 'Ты пашешь моё поле исполу: половина твоей доли — мне, к жатве.' : 'Пашу твоё поле исполу: твоя половина будет к жатве.')
+      : (mine ? `Ты у меня на постое: ${fmtM(d.rent)} зерна в год, к жатве.` : 'Живу у тебя на постое — плату к жатве принесу.');
+    out.push({ t: d.t || d.since || S.tick, k: 'ryad', tone: 'due', ev: d.ev, fact: `Ряд: ${ryadWhat(S, d)}`, said });
+  }
+  // he owes the hero work for help in his field (С1.2)
+  const B = H.helpBack;
+  if (B && B.who === m.id && (B.state === 'owed' || B.state === 'pledged'))
+    out.push({ t: B.day, k: 'help', tone: 'warm', fact: `Вы помогли ${nameCase(m, 'dative')} на ${fm('его', 'её')} деле — ${fm('он', 'она')} обещает вернуть работой`,
+      said: `За мной должок: ты мне ${fa('помог', 'помогла')}. Приду, как выдастся свободный день.` });
+  // he is obliged to the hero for a favour (КМ10.1)
+  if (typeof favorDone === 'function' && favorDone(S, m))
+    out.push({ t: H.favors[m.id], k: 'favor', tone: 'warm', fact: `Вы помогли ${fm('его', 'её')} семье — ${fm('он', 'она')} вам ${fm('обязан', 'обязана')}`,
+      said: `Я помню, как ты нам ${fa('помог', 'помогла')}, когда было туго.` });
+  // he vouched for the hero before the gathering
+  for (const v of H.vouch || []) if (v.id === m.id)
+    out.push({ t: v.t, k: 'vouch', tone: 'warm', fact: `${m.name} ${fm('ручается', 'ручается')} за вас перед сходом`,
+      said: `Я за тебя ${fm('поручился', 'поручилась')} перед сходом — не подведи.` });
+  // the last visit (this module): what the hero came for and how it ended
+  const met = H.met && H.met[m.id];
+  if (met && !(met.k === 'favor' && out.some(o => o.k === 'favor'))) {
+    const w = (PAST_ASKED[met.k] || ['приходил', 'приходила'])[a.sex === 'f' ? 1 : 0];
+    out.push({ t: met.t, k: 'met', tone: met.ok ? 'warm' : 'plain', fact: `Последний визит: ${PAST_FACT[met.k] || 'разговор'}${met.no ? `; отказ${met.why ? ` — ${met.why}` : ''}` : '; разошлись по-доброму'}`,
+      said: `Ты ${w} ${seasonAgo(S, met.t)}${met.no ? ` — я тогда ${fm('отказал', 'отказала')}${met.why ? `: ${met.why}` : ''}` : ''}.` });
+  }
+  // the last thing the hero knows them both in
+  const known = [];
+  for (const id in H.ev || {}) {
+    const ev = eventById(S, +id) || (H.mem && H.mem[id]);
+    if (!ev || !ev.who || !ev.who.includes(m.id) || !ev.who.includes(a.id) || S.tick - ev.t > PAST_EV_YEARS * 360) continue;
+    known.push([+id, ev]);
+  }
+  known.sort((x, y) => y[1].t - x[1].t || y[0] - x[0]);
+  for (const [id, ev] of known.slice(0, 2))
+    if (!out.some(o => o.ev === id)) out.push({ t: ev.t, k: 'ev', tone: 'plain', ev: id, fact: ev.text, said: `Помню, ${seasonAgo(S, ev.t)}: ${lowerFirst(ev.text)}.` });
+  const rank = { cold: 0, due: 1, warm: 2, plain: 3 }, kr = { promise: 0, ryad: 1, help: 2, favor: 3, vouch: 4, met: 5, ev: 6 };
+  out.sort((x, y) => rank[x.tone] - rank[y.tone] || kr[x.k] - kr[y.k] || y.t - x.t);
+  return out.slice(0, PAST_N);
+}
+const lowerFirst = s => s && s.length > 1 && s[1] === s[1].toLowerCase() ? s[0].toLowerCase() + s.slice(1) : s;
+// a visit happened (58-meet): the hero remembers it; the man answers on the record
+function metRemember(S, kind, a, m, r) {
+  const H = S.hero, M = H.met || (H.met = {});
+  delete M[m.id];
+  const no = r.wed === false || r.agreed === false;
+  M[m.id] = { t: S.tick, k: kind, ok: !no, no, why: no ? r.why || '' : '' };
+  const ids = Object.keys(M); if (ids.length > MET_KEEP) for (const id of ids.sort((x, y) => M[x].t - M[y].t).slice(0, ids.length - MET_KEEP)) delete M[id];
+}
+// for the person card: what lies between you, and how he would open a meeting today
+function pastView(S, id) {
+  const H = S.hero, a = H && !H.dead && S._a.get(H.id), m = S._a.get(id);
+  if (!a || !m || a === m) return null;
+  const P = pastOf(S, a, m);
+  return { said: P.length ? P[0].said : '', list: P.map(p => ({ k: p.k, tone: p.tone, fact: p.fact, when: seasonAgo(S, p.t), ev: p.ev || null })) };
+}
 /* ---------- КМ9.2 Место выбирает игрок: где ставить то, что велел глава ---------- */
 // Astra: «as chief I want to see on the map where the building goes and who carries what from where». A chief who orders
 // a granary, a bath, a workshop, a tower, a shrine or a new field is offered two or three places the village's own rule
@@ -18345,6 +18834,74 @@ function promiseRefuge(S, g, m) {
     if (d < bd) { bd = d; best = o; }
   }
   return best;
+}
+/* ---------- КМ10.4 Претендент виден заранее: who digs under the chief, whose yards he goes round, what they resent ---------- */
+// The world's coups come from the monthly reckoning (61-monthly): the most forceful free member (pretenderOf) rises
+// when more of the village leans to him (supportOf) than the threshold (coupNeed) allows, and the dice agree. All of
+// that but the dice can be read on any day, so the page shows the hero the same pretender the world would raise:
+// - who he is and why he wants the place (his ambition, his rivalry with the chief, his whispering);
+// - whose yards he goes round: those who would stand with him, each with the reasons from the terms of leanOf;
+// - how close he is: his backers against the share he needs, and whether the discontented might go off with him;
+// - for the hero who is chief, what he may still do: the share he takes, the hungry and roofless among the backers,
+//   those who only just lean to the pretender, the retinue.
+// No coup comes on a timer and nothing here changes the world: no S.rng, no state (tools/rival-check.mjs checks it).
+const RIVAL_NEAR = 0.7, RIVAL_THIN = 0.25;
+
+// why m leans to the pretender ch rather than to the chief L: the terms of leanOf, named for the chief's eyes
+function rivalParts(S, L, ch, m, you) {
+  const r = [], add = (v, why) => { if (v) r.push([v, why]); };
+  const Ld = you ? 'вам' : nameCase(L, 'dative'), Lg = you ? 'ваш' : nameCase(L, 'genitive');
+  const tc = m.trust[ch.id] || 0, tl = m.trust[L.id] || 0;
+  add(tc, `${tc > 0 ? 'верит' : 'не верит'} ${nameCase(ch, 'dative')}`);
+  add(-tl, `${tl > 0 ? 'верит' : 'не верит'} ${Ld}`);
+  const rs = 0.6 * m.res - 0.3; add(rs, rs > 0 ? fem(m, 'недоволен порядками', 'недовольна порядками') : fem(m, 'порядками доволен', 'порядками довольна'));
+  if (kin(m, ch) || m.patron === ch.id) add(0.5, kin(m, ch) ? `родня ${nameCase(ch, 'genitive')}` : `человек ${nameCase(ch, 'genitive')}`);
+  if (kin(m, L)) add(-0.5, you ? 'ваша родня' : `родня ${Lg}`);
+  add(linPull(S, m, ch), `из рода ${nameCase(ch, 'genitive')}`);
+  add(-linPull(S, m, L), you ? 'из вашего рода' : `из рода ${Lg}`);
+  const bc = bondW(m, ch), xc = bondOf(m, ch); if (bc) add(bc, `${bc > 0 ? `к ${nameCase(ch, 'dative')}` : `на ${nameCase(ch, 'accusative')}`}: ${xc[3] || BOND_RU[xc[0]]}`);
+  const bl = bondW(m, L), xl = bondOf(m, L); if (bl) add(-bl, `${bl > 0 ? (you ? 'к вам' : `к ${Ld}`) : (you ? 'на вас' : `на ${nameCase(L, 'accusative')}`)}: ${xl[3] || BOND_RU[xl[0]]}`);
+  return r;
+}
+
+// the pretender of the hero's village as the world sees him today; null when there is no village or no chief
+function heroRival(S) {
+  const a = heroDeciding(S); if (!a) return null;
+  const g = a.group && S._g.get(a.group);
+  if (!g || !g.home || g.dead) return null;
+  const L = S._a.get(g.leader); if (!L) return null;
+  const you = L === a, n = g.members.length;
+  const cur = g.members.map(id => S._a.get(id)).filter(m => m !== L);
+  const ch = n >= 4 ? pretenderOf(S, cur) : null;
+  if (!ch || ch.ambition <= 0.4) return { you, L: L.id, Lname: L.name, quiet: true, why: n < 4 ? 'деревня мала, чтобы делить власть' : 'никто не метит на место главы' };
+  const sup = supportOf(S, L, ch, cur), of = Math.max(1, cur.length - 1), frac = sup.length / of;
+  const { guard, bread, need } = coupNeed(S, g, L, ch, cur), rets = cur.filter(m => m.patron === L.id).length, needN = Math.floor(Math.min(1, need) * of) + 1;
+  const level = frac > need ? 'ready' : frac > RIVAL_NEAR * need ? 'near' : 'far';
+  // the discontented may go off with him even when the coup is out of reach (the schism of 61-monthly)
+  const split = frac > 0.2 && sup.length >= 3 && n >= 8 && sup.reduce((s, m) => s + m.res, 0) / sup.length > 0.32;
+  const yards = sup.map(m => {
+    const parts = rivalParts(S, L, ch, m, you), lean = leanOf(S, L, ch, m);
+    return { id: m.id, name: m.name, lean: Math.round(lean * 100) / 100, why: parts.filter(([v]) => v > 0).sort((p, q) => q[0] - p[0]).slice(0, 2).map(([, w]) => w), thin: lean < RIVAL_THIN, hungry: m.wealth < 0, cold: !!g.home && !m.shel };
+  }).sort((p, q) => q.lean - p.lean || p.id - q.id);
+  const B = bondOf(L, ch), rival = !!B && B[0] === 'rival';
+  // (his ambition and whispering are in the grievances already: the motive says only what they do not)
+  const motive = [];
+  if (rival) motive.push('открыто метит на место главы');
+  if (goalOf(ch, 'power')) motive.push(`${fem(ch, 'задумал', 'задумала')} взять власть`);
+  const out = { you, L: L.id, Lname: L.name, ch: ch.id, name: ch.name, level, n: sup.length, of, needN, frac, need: Math.min(1, need),
+    rets, guard: guard > 0, bread, split, motive, yards, grievances: grievances(S, g, L, ch, sup, n), cool: Math.max(0, (g.coupCool || 0) - S.tick) };
+  if (!you) { out.lean = Math.round(leanOf(S, L, ch, a) * 100) / 100; return out; }
+  // what the hero who is chief may still do, each from a term the world counts
+  const can = [];
+  if (g.take > 0.18) can.push({ k: 'share', text: `убавить свою долю: вы берёте ${P0(g.take)} общего урожая, и это первое, на что ропщут` });
+  const hungry = yards.filter(y => y.hungry).length, cold = yards.filter(y => y.cold).length;
+  if (hungry) can.push({ k: 'bread', text: `${hungry} из тех, к кому ${fem(ch, 'он ходит', 'она ходит')}, ${one(hungry) ? 'голодает' : 'голодают'}: хлеб из общего запаса вернёт их скорее слов` });
+  if (cold) can.push({ k: 'roof', text: `${cold} ${one(cold) ? 'живёт' : 'живут'} без крыши: изба для них — и обида уходит` });
+  const thin = yards.filter(y => y.thin);
+  if (thin.length) can.push({ k: 'win', ids: thin.map(y => y.id), text: `${thin.map(y => y.name).join(', ')} — ${one(thin.length) ? 'склоняется' : 'склоняются'} к ${nameCase(ch, 'dative')} едва-едва: доброе дело, пир или честный суд вернут ${one(thin.length) ? 'его' : 'их'}` });
+  if (level !== 'far') can.push({ k: 'guard', text: rets ? `в вашей дружине ${rets}: каждый в ней — за вас и поднимает порог` : 'дружины у вас нет: каждый, кто служит вам, поднимает порог переворота' });
+  out.can = can;
+  return out;
 }
 /* ---------- Положение героя: что даёт роль (модель m84) ---------- */
 // The author played «Дело на сезон» with its cases: better, «but still very monotonous — my status and role do not change
@@ -19743,6 +20300,18 @@ function neighbourVillage(S, g, far) {
   for (const o of S.groups) if (o !== g && o.home && !o.dead) { const d = Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y); if (d < bd) { bd = d; best = o; } }
   return best;
 }
+// СХ.5: the nearest mature wood from the village's home — its own (what it may cut) or one neighbour's (owner)
+const WOOD_NEAR = 170; // as the bans count «wood within reach of the village» (57-woodland)
+function woodFrom(S, g, owner) {
+  let best = Infinity;
+  for (let c = 0; c < S.forest.length; c++) {
+    if (forestAvailable(S, c, false) <= 0.25 || S.occ[c]) continue;
+    if (owner ? !S.own || S.own[c] !== owner.id : !usable(S, c, g) || forestClosed(S, c, g)) continue;
+    const d = Math.hypot((c % N) * CS + 10 - g.home.x, Math.floor(c / N) * CS + 10 - g.home.y);
+    if (d < best) best = d;
+  }
+  return best;
+}
 const hostOf = (S, g, o) => S.hostility[key(g.id, o.id)] || 0;
 const hostAdd = (S, g, o, d) => { const k = key(g.id, o.id); S.hostility[k] = Math.max(0, (S.hostility[k] || 0) + d); };
 const energyWord = a => (a.energy > 0.8 ? 'вы полны сил' : a.energy > 0.55 ? 'силы есть' : a.energy > 0.35 ? 'вы устали' : 'вы еле держитесь на ногах');
@@ -19778,9 +20347,15 @@ const CASES = {
     bump(L, a, -0.15); return `вы не отдали брёвна старосте ${dat(L)}`;
   } },
   borderWood: { on: ['roof'], make(S, a, g, T) {
-    const o = neighbourVillage(S, g, 320); if (!o) return null;
+    // СХ.5: only when the map says so — no wood of its own near the village, and the neighbour's truly twice as close
+    const own = woodFrom(S, g, null); if (own < WOOD_NEAR) return null;
+    let o = null, theirs = Infinity;
+    for (const v of S.groups) if (v !== g && v.home && !v.dead && Math.hypot(v.home.x - g.home.x, v.home.y - g.home.y) < 320) {
+      const d = woodFrom(S, g, v); if (d < theirs) { theirs = d; o = v; }
+    }
+    if (!o || theirs * 2 > own) return null;
     return { g2: o.id, title: 'Ближний лес вырублен', def: 'b',
-      why: [`до леса «${o.name}» вдвое ближе`, `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
+      why: [own === Infinity ? 'своего зрелого леса в округе не осталось' : 'свой зрелый лес — далеко за деревней', `до леса «${o.name}» ${theirs * 3 <= own ? 'втрое' : 'вдвое'} ближе`, `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
       opts: [['a', `Рубить в лесу «${o.name}»`, 'Брёвен прибавится быстро. Поймают — будет ссора между деревнями.'],
         ['b', 'Ходить в дальний лес', 'Дольше и тяжелее, зато честно.']] };
   }, run(S, a, g, T, x, opt) {
@@ -20289,7 +20864,12 @@ function seasonDay(S) {
   if (H.task && H.task.hid !== undefined && H.task.hid !== a.id) { H.task = null; } // a new hero (the heir) chooses afresh
   const g = a.group && S._g.get(a.group), k = seasonKey(S), T = H.task;
   if (H.logs && g && g.home && S.tick % 30 === 0 && hasOwnRoof(S, g, heroFamily(S, g, a)[1]) && !(T && T.k === 'roof')) H.logs = 0; // the timber went into his house
-  if (T && ((T.key !== k && !(T.favor && S.tick - T.t < FAVOR_DAYS)) || !g || !g.home || g.id !== (T.g ?? g.id))) seasonEnd(S, a, g, T); // КМ10.1: a promised work runs its days
+  // КМ10.5: a chief's work ends with the chief's place; after the fall the season's question comes at once
+  const fell = T && !askOpen(S, 'fall') && ((CHIEF_K.includes(T.k) && g && g.leader !== a.id) || (H.fall && S.tick - H.fall.t < 60 && g && T.g != null && g.id !== T.g));
+  if (T && ((T.key !== k && !(T.favor && S.tick - T.t < FAVOR_DAYS)) || !g || !g.home || g.id !== (T.g ?? g.id) || fell)) { // КМ10.1: a promised work runs its days
+    seasonEnd(S, a, g, T);
+    if (fell && g && g.home) { delete H.seasonAsked; if (g.leader !== a.id) H.habitWhy = 'вы больше не глава деревни'; }
+  }
   else if (T) { seasonWork(S, a, g, T); if (H.task === T) seasonCase(S, a, g, T); }
   if (g && g.home) promisesDay(S, a, g); // КМ10.3
   if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season')) { H.seasonAsked = k; if (!habitSeason(S, a, g)) askSeason(S, a, g); } // КМ8: a kept habit goes on without the question
@@ -20721,7 +21301,7 @@ function applyDayIntents(S) {
   const drafts = S.dayIntents.slice().sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   for (const { id, day, revision, status, offer, kind, args } of drafts) {
     if (status !== 'draft' || day !== S.tick - 1 || savedIntent(S, id)) continue;
-    const result = args ? HERO_CMD[kind].run(S, args) : propose(S, offer);
+    const result = args ? meetRun(S, kind, args) : propose(S, offer); // КМ11.1: a request to a person is a visit
     (S.intentResults ||= Object.create(null))[id] = {
       id, day, revision, status: result.ok ? 'submitted' : 'rejected', result
     };
@@ -20899,9 +21479,12 @@ function step(S, plans) {
   const light = daylightHours(S.tick);
   const traders = S._movingTraders || (S._movingTraders = []);
   traders.length = 0;
-  const fishing = move(S, plans, light, season, traders);
+  const order = draft?.orders[0];
+  const directedFisher = order?.kind === 'fishRiver' ? draft.by : undefined;
+  const fishing = move(S, plans, light, season, traders, directedFisher);
   const helpBack = returnToday ? planHelpBack(S, plans, ret) : null;
-  const work = draft && (draft.orders[0].kind === 'cutWood' ? mapWoodPlan(S, plans, draft) : dayWorkPlan(S, plans, draft));
+  const work = draft && (directedFisher !== undefined ? mapFishingPlan(S, plans, draft, light)
+    : order.kind === 'cutWood' ? mapWoodPlan(S, plans, draft) : dayWorkPlan(S, plans, draft));
   deliver(S);
   caravans(S, traders);
   wars(S);
@@ -20934,13 +21517,13 @@ function moveDistance(dx, dy) {
   return Math.sqrt(1 + ratio * ratio) * max;
 }
 
-function move(S, plans, light, season, traders) {
+function move(S, plans, light, season, traders, directedFisher) {
   const A = S.agents, tick = S.tick;
   const fordRisk = S.riverPassage === 'ice' ? 0.0004 : 0.00025;
   const guardPost = Math.floor(tick / 160), guardWall = Math.floor(tick / 120);
   const winter = season === 0;
   const costs = navigationCosts(S), homes = S._groupsById;
-  const fishing = planRiverFishing(S, light), sea = planSeaFishing(S, light, plans);
+  const fishing = planRiverFishing(S, light, directedFisher), sea = planSeaFishing(S, light, plans);
   for (let i = 0; i < A.length; i++) {
     const a = A[i], car = a.car, voyage = sea?.byPerson.get(a.id);
     if (car) traders.push(a);
@@ -21198,10 +21781,12 @@ function produce(S, fishing, light, season, work, helpBack) {
         m.energy -= effortCost * Math.min(3, b.work) / WORK_REF;
         continue;
       }
-      const job = m.job;
       const split = work?.a === m ? work : null;
+      const job = split?.riverTrip && !split.ordinaryHours ? null : m.job;
       const fieldEffort = split?.helpMinutes ? jobSkill(m, 'build') * m.energy * tm * b.f * split.fieldFraction : 0;
-      let e = jobSkill(m, job) * m.energy * tm * b.f * (split ? split.woodFraction : 1);
+      const ordinaryFraction = split?.riverTrip ? split.ordinaryHours / WORK_REF : (split ? b.f * split.woodFraction : b.f);
+      const effort = jobSkill(m, m.job) * m.energy * tm;
+      let e = split?.riverTrip ? effort * ordinaryFraction : effort * b.f * (split ? split.woodFraction : 1);
       if (helpBack !== null && id === helpBack.who) e *= 1 - helpBackWork(S, g, m, b, tm, syn, ironBonus, helpBack);
       let worked = false;
       if (job === 'gather') { if (n && within(m.x - n.x, m.y - n.y, 70)) { const pt = 0.12 * e * syn * HAUL; gpot += pt; g._gath.push([m, pt]); worked = true; } }
@@ -21272,11 +21857,17 @@ function produce(S, fishing, light, season, work, helpBack) {
       else if (g.craftOrders?.[job]) worked = craftWork(S, g, m, e * syn);
       const helped = split && workCommonField(S, g, m, split, fieldEffort * syn, buildingSeason);
       const newWood = split?.newFraction ? finishMapWood(S, g, m, split, jobSkill(m, 'wood') * m.energy * tm * b.f * split.newFraction, syn, ironBonus) : 0;
+      if (split?.riverTrip) {
+        const fishingHours = finishMapFishing(S, m, split);
+        m.eff += fishingHours / WORK_REF;
+        m.energy -= effortCost * fishingHours / WORK_REF;
+      }
       if (worked || helped || newWood) {
         if (harvest && job === 'farm') harvest.farmDays++;
         const woodTime = worked ? (split ? split.woodFraction : 1) : 0;
         m.eff += (worked ? e : 0) + (helped ? fieldEffort : 0) + newWood;
-        m.energy -= effortCost * b.f * (woodTime + (helped ? split.fieldFraction : 0) + (newWood ? split.newFraction : 0));
+        m.energy -= split?.riverTrip ? effortCost * ordinaryFraction
+          : effortCost * b.f * (woodTime + (helped ? split.fieldFraction : 0) + (newWood ? split.newFraction : 0));
         workers++;
         if (!worked) continue;
         const before = m.xp[m.job] || 0; m.xp[m.job] = before + 0.0009 * woodTime;
@@ -21701,8 +22292,7 @@ function groupMonth(S, g) {
   // coups and schisms
   if (n >= 4) {
     const cur = g.members.map(id => S._a.get(id)).filter(m => m !== L);
-    let ch = null, cv = -1;
-    for (const m of cur) { if (unfree(m) || deciding(S, m)) continue; const v = m.status * (0.3 + m.ambition + (goalOf(m, 'power') ? 0.25 : 0)) * (0.5 + m.energy); if (v > cv) { cv = v; ch = m; } }
+    const ch = pretenderOf(S, cur); // КМ10.4: the page names the same one (heroRival)
     if (ch && ch.ambition > 0.4) {
       if (ch.ambition > 0.6 && !bondOf(L, ch) && rnd(S) < 0.08) { const why = `${fem(ch, 'метит', 'метит')} на место вождя «${g.name}»`; bond(S, L, ch, 'rival', why, 0.5); bond(S, ch, L, 'rival', `${fem(L, 'держится', 'держится')} за власть в «${g.name}»`, 0.5); powerAim(S, ch, L, g); }
       const sup = supportOf(S, L, ch, cur);
@@ -21788,6 +22378,12 @@ function makeHered(S, g, L2) {
   enact(S, g, { kind: 'hered', author: L2, backers: linMembers(S, g, g.dynLin), against: rivals, propose: 'объявляет', text: `«${g.name}» вводит наследование: после ${nameCase(L2, 'genitive')} власть будет передаваться в роду ${g.dynName}`, why: [`${L2.name} правит ${yrs(Math.round((S.tick - g.since) / 360))}, и деревня привыкла к ${fem(L2, 'нему', 'ней')}`, word('legit', g.legit, null, true), 'закон избавляет от кризисов преемственности, но наследник может оказаться слабым'],
     authorLine: `Закрепляет власть в «${g.name}» за своим родом`, lostLine: p => `Род ${clanName(S, linOf(S, p), true)} теряет надежду на власть в «${g.name}»: она закреплена за ${g.dynName}`, grudge: `${fem(L2, 'закрепил', 'закрепила')} власть за своим родом` });
 }
+// the one who would rise against the leader: the most forceful free member the player does not steer
+function pretenderOf(S, cur) {
+  let ch = null, cv = -1;
+  for (const m of cur) { if (unfree(m) || deciding(S, m)) continue; const v = m.status * (0.3 + m.ambition + (goalOf(m, 'power') ? 0.25 : 0)) * (0.5 + m.energy); if (v > cv) { cv = v; ch = m; } }
+  return ch;
+}
 // who would stand with ch against the leader L (the coups and schisms of the world, and the hero's challenge, m81)
 function supportOf(S, L, ch, cur) {
   return cur.filter(m => m !== ch && m.patron !== L.id && leanOf(S, L, ch, m) > 0);
@@ -21831,7 +22427,7 @@ function coup(S, g, L, ch, sup, cur, why) {
   for (const m of sup) { m.res *= 0.4; bump(m, ch, 0.2); }
   const loyal = cur.filter(m => m !== ch && (m.trust[L.id] || 0) > (m.trust[ch.id] || 0));
   for (const m of loyal) bump(m, ch, -0.2);
-  if (L.ambition > 0.55 && loyal.length >= 4 && rnd(S) < 0.6 * Math.min(1, 0.3 + fissionP(S, g))) {
+  if (!deciding(S, L) && L.ambition > 0.55 && loyal.length >= 4 && rnd(S) < 0.6 * Math.min(1, 0.3 + fissionP(S, g))) { // КМ10.5: the hero is asked instead
     const ng = createGroup(S, L, loyal, g.id);
     S.hostility[key(g.id, ng.id)] = 0.9;
     cev = log(S, 'coup', `Переворот в «${g.name}»: ${ch.name} свергает ${nameCase(L, 'accusative')}. Свергнутый уводит ${loyal.length} ${one(loyal.length) ? 'верного' : 'верных'} и основывает «${ng.name}»`, ch.x, ch.y, g.hue, { why, sides: 1, who: [ch.id, L.id, ...sup.map(m => m.id)], gs: [g.id, ng.id], causes: causes0.length ? causes0 : undefined });
@@ -21842,6 +22438,7 @@ function coup(S, g, L, ch, sup, cur, why) {
   mythRewrite(S, g, L, ch, id);
   refBond(S, L, ch, id); refLast(S, ch, 'coup', id); refLast(S, L, 'deposed', id); refLast(S, ch, 'leader', id);
   if (L.group === g.id) powerDeposed(S, L, g, id);
+  askFall(S, L, g, ch, 'coup', id); // КМ10.5
   for (const o of S.agents) if ((o.mother === L.id || o.father === L.id) && o.age >= 15) { refBond(S, o, ch, id); refLast(S, o, 'feud', id); if (o.feud && o.feud.L === ch.id && !o.feud.ev) o.feud.ev = cite(S, id); }
   for (const m of sup) refBond(S, L, m, id);
 }
@@ -22244,7 +22841,7 @@ function restore(str) {
   return S;
 }
 
-return { heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -34796,6 +35393,10 @@ function orderResult(id) {
   if (!r.result) return 'отменено';
   const x = r.result;
   if (!x.ok) return `не вышло: ${x.why}`;
+  if (x.past) return `${orderOutcome(x)}. Встретили словами: «${x.past}»`; // КМ11.2
+  return orderOutcome(x);
+}
+function orderOutcome(x) {
   if (Number.isFinite(x.warm)) return x.warm ? `пир состоялся, к вам теплее относятся: ${x.warm}. Это ещё не голоса на сходе` : 'пир состоялся, но заметной поддержки не прибавил';
   if (x.wed) return 'согласие, свадьба';
   if (x.wed === false || x.agreed === false || x.moved === false) return `отказ${x.why ? `: ${x.why}` : ''}`;
@@ -35205,14 +35806,36 @@ function heroPersonActs(o) {
   const a = heroA();
   if (o.id === a.id) return '';
   if (HERO_UI.pick) return `<div class="fbtn"><button type="button" class="main" data-hero-with="${o.id}">${esc(RYAD_TITLE[HERO_UI.pick])} — с ${sexW(o, 'ним', 'ней')}</button></div>`;
-  if (o.group !== a.group) return '';
+  const where = meetHtml(o);
+  if (o.group !== a.group) return where;
   const g = S._g.get(a.group), acts = [];
   if (g && g.home) {
     if (g.fields.some(x => x.owner === o.id && !x.pledge && !x.share)) acts.push(`<button type="button" data-hero-deal="share:${o.id}">Взять поле исполу</button>`);
     if (o.house && !a.house) acts.push(`<button type="button" data-hero-deal="lodge:${o.id}">Проситься на постой</button>`);
     if (o.wealth > 10 && (a.house || g.fields.some(x => x.owner === a.id))) acts.push(`<button type="button" data-hero-deal="pledge:${o.id}">Взять зерна в заклад</button>`);
   }
-  return acts.length ? `<div class="fbtn hero-card-acts">${acts.join('')}</div>` : '';
+  return where + (acts.length ? `<div class="fbtn hero-card-acts">${acts.join('')}</div>` : '');
+}
+// КМ11.1: where to find a person today — a request is a visit
+function meetHtml(o) {
+  const M = typeof SIM.visitView === 'function' && SIM.visitView(S, o.id);
+  if (!M) return '';
+  const uc = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const t = M.self ? `${uc(M.why)}: навестить кого-то можно, когда вернётесь.`
+    : M.away ? `${o.name} нет дома: ${M.away}. Просить, свататься и рядиться — когда ${sexW(o, 'вернётся', 'вернётся')}.`
+    : !M.ok ? `${uc(M.why)}.`
+    : M.here && M.camp ? `${o.name} идёт с вами: поговорить можно у вечернего костра.`
+    : M.here ? `Днём ${({ hay: 'на сенокосе', craft: 'за ремеслом' })[o.job] || JOB[o.job] || 'за своими делами'}; застать можно вечером, дома.`
+    : `Живёт в «${M.gname}», ${String(M.km).replace('.', ',')} км пути: чтобы о чём-то просить, придётся сходить — устанете.`;
+  return `<p class="note hero-meet">${esc(t)}</p>${pastHtml(o)}`;
+}
+// КМ11.2: what lies between you — the meeting opens with the first of it
+function pastHtml(o) {
+  const P = typeof SIM.pastView === 'function' && SIM.pastView(S, o.id);
+  if (!P || !P.list.length) return '';
+  return `<details class="hero-past" open><summary>Что было между вами</summary>
+    <p class="hero-past-said">При встрече ${esc(sexW(o, 'начнёт', 'начнёт'))} с этого: «${esc(P.said)}»</p>
+    <ul>${P.list.map(x => `<li class="past-${x.tone}">${esc(x.fact)} <small>${esc(x.when)}</small>${x.ev && typeof evLink === 'function' ? evLink(x.ev) : ''}</li>`).join('')}</ul></details>`;
 }
 function heroPlaceActs(g, kind, extra) {
   if (!heroOn()) return '';
@@ -35687,18 +36310,83 @@ function keepBox() {
 }
 function dayWord(n) { n = Math.max(1, Math.round(n)); return `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'день' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'дня' : 'дней'}`; }
 // Present the actual question before milestone/year cards and before another frame advances.
+// СХ.3: a question aside (x.side) does not stop time; the council of the season does — with the season's work, or alone
+// when its day has come and something waits for it
 function stopForChoice(id) {
-  const x = choiceWaiting().find(y => id == null ? !CHOICE.shown.has(y.id) : y.id === id);
-  if (!x) return false;
+  const w = choiceWaiting();
+  const x = w.find(y => !y.side && (id == null ? !CHOICE.shown.has(y.id) : y.id === id)); // aside: only «Подробнее» opens it
+  if (!x && !councilDue(w)) return false;
   focusEv = null;
-  choiceCard(x); ffTick(); heroGuideRender(true);
+  if (x && x.k !== 'season') choiceCard(x);
+  else councilCard(x || null);
+  ffTick(); heroGuideRender(true);
   return true;
 }
+/* ----- СХ.3 «Совет сезона» ----- */
+const sideAsks = (w = choiceWaiting()) => w.filter(x => x.side);
+function councilDue(w) { return sideAsks(w).some(x => x.council != null && x.council <= S.tick && x.council > (CHOICE.councilDone ?? -1)); }
+function sideOptsHtml(x) {
+  return x.opts.map(([k, label]) => `<button type="button" class="ca-opt${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">${esc(label)}</button>`).join('');
+}
+function sideRowHtml(x) {
+  const left = Math.max(1, Math.round(x.left));
+  return `<div class="ca-row" data-ask-row="${x.id}"><div class="ca-head"><b>${esc(x.title)}</b><span class="ca-left" title="Не решите — будет «${esc((x.opts.find(o => o[0] === x.def) || [])[1] || '')}»">${x.council != null && x.council > S.tick ? 'до совета' : `ещё ${esc(dayWord(left))}`}</span></div>
+    ${x.why && x.why[0] ? `<p class="ca-why">${esc(x.why[0])}</p>` : ''}
+    <div class="ca-opts">${sideOptsHtml(x)}<button type="button" class="ca-more" data-ask-open="${x.id}">Подробнее</button></div></div>`;
+}
+// the council: the season's work (if the season asks it) and everything that waits, on one screen; one stop
+function councilCard(x) {
+  CHOICE.councilDone = S.tick;
+  const rest = sideAsks();
+  if (x) choiceCard(x);
+  else {
+    playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
+    CHOICE.open = null;
+    const box = $('focus'); box.style.setProperty('--c', C.slate);
+    box.classList.remove('dock-side'); box.classList.add('cm-wide');
+    box.innerHTML = `<div class="cm-modal"><div class="cm-eyebrow">Совет сезона · ${esc(SIM.date(S.tick, S.climate))}</div>
+      <h3 class="cm-h3">Что ждёт вашего слова</h3>
+      <div class="cm-foot"><span>Не решите сейчас — останется сбоку до своего срока.</span></div></div>`;
+    box.hidden = false;
+  }
+  const box = $('focus'), modal = box.querySelector('.cm-modal') || box;
+  if (rest.length) {
+    const sec = document.createElement('div');
+    sec.className = 'cm-council';
+    sec.innerHTML = `<span class="cm-kicker">Ждут вашего слова · ${rest.length}</span>${rest.map(sideRowHtml).join('')}`;
+    const foot = modal.querySelector('.cm-foot');
+    modal.insertBefore(sec, foot || null);
+  }
+  const go = document.createElement('button');
+  go.type = 'button'; go.className = 'cm-btn-primary cm-council-go'; go.textContent = x ? 'Остальное — потом' : 'Жить дальше';
+  if (!x || rest.length) (modal.querySelector('.cm-foot') || modal).appendChild(go);
+  go.onclick = () => { box.hidden = true; box.classList.remove('cm-wide'); CHOICE.open = null; lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); };
+}
+// the questions aside: a list over the hero's card, answered without stopping time
+function sideAsksRender() {
+  let el = $('campAsks');
+  // while the council is on screen it already lists these asks: no second copy at the side
+  const inCouncil = !!document.querySelector('#focus .cm-council');
+  const show = heroOn() && !titleActiveNow() && !inCouncil, w =show ? sideAsks().filter(x => !CHOICE.sent.has(x.id)) : [];
+  const key = w.map(x => `${x.id}:${Math.round(x.left)}:${x.council != null && x.council > S.tick}`).join(',');
+  if (el && el.dataset.key === key) return;
+  if (!el) {
+    if (!w.length) return;
+    el = document.createElement('div'); el.id = 'campAsks'; el.className = 'camp-asks'; el.setAttribute('aria-label', 'Ждут вашего слова');
+    document.body.appendChild(el);
+  }
+  el.dataset.key = key;
+  el.hidden = !w.length;
+  el.innerHTML = w.length ? `<em>Ждут вашего слова · ${w.length}</em>${w.map(sideRowHtml).join('')}` : '';
+}
+const titleActiveNow = () => document.body.classList.contains('title-screen');
 function choiceTick() {
   if (!heroOn()) { yearTick(); return; }
   if ($('focus').hidden && !focusEv && stopForChoice()) return;
   yearTick();
   ffTick();
+  sideAsksRender();
+  if (S && CHOICE.rivalT !== S.tick) { CHOICE.rivalT = S.tick; rivalTick(); }
   const last = SIM.heroAsks(S).last;
   if (last && last.t !== CHOICE.saidT) { CHOICE.saidT = last.t; if (S.tick - last.t < 3) { GUIDE.toast = `${last.late ? 'Решилось само' : 'Решено'}: ${last.label}. ${last.txt || ''}`.trim(); GUIDE.toastAt = S.tick; heroGuideRender(true); } }
 }
@@ -35723,10 +36411,14 @@ document.addEventListener('click', async ev => {
   const [id, opt] = t.dataset.askOpt.split(':'), x = choiceAsks().find(y => y.id === +id);
   if (!x || CHOICE.sent.has(x.id)) return;
   const label = (x.opts.find(o => o[0] === opt) || [])[1] || opt;
+  // СХ.3: an answer from the list aside does not touch the clock; an answer in the council keeps the council open
+  const aside = !!t.closest('#campAsks'), council = !aside && !!$('focus').querySelector('.cm-council');
   const kb = x.k === 'season' && $('askKeep'), keep = kb ? kb.checked : undefined;
   if (kb) CHOICE.keep = keep;
   CHOICE.sent.add(x.id); CHOICE.open = null;
-  for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
+  if (aside) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
+  else if (council && x.side) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
+  else for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
   const queued = await heroOrder('answer', keep === undefined ? { ask: x.id, opt } : { ask: x.id, opt, keep }, keep ? `${label} — и держаться этого` : label);
   if (!queued) {
     CHOICE.sent.delete(x.id);
@@ -35735,6 +36427,14 @@ document.addEventListener('click', async ev => {
     note.textContent = 'Ответ не записался. Попробуйте ещё раз.';
     $('focus').append(note);
     return;
+  }
+  if (aside) { sideAsksRender(); heroGuideRender(true); return; }
+  if (council) {
+    const row = $('focus').querySelector(`[data-ask-row="${x.id}"]`);
+    if (row) { row.classList.add('done'); row.querySelector('.ca-opts').innerHTML = `<span class="ca-said">✓ ${esc(label)}</span>`; }
+    const more = sideAsks().some(y => !CHOICE.sent.has(y.id));
+    if (x.side && more) return;
+    if (!x.side && more) { councilCard(null); return; }
   }
   $('focus').hidden = true;
   if (stopForChoice()) return;
@@ -35746,7 +36446,7 @@ document.addEventListener('click', async ev => {
 function heroPowerHtml(a, g) {
   if (typeof SIM.heroPower !== 'function' || a.age < 18) return '';
   const P = SIM.heroPower(S);
-  if (!P || !P.L) return P && P.leader ? `<div class="rel hero-power"><b>Вы — глава «${esc(g.name)}»</b><p class="note">Держите людей: недовольные уходят или ищут нового вождя. Дружина и порядок берегут от переворота, а слишком большая доля в общем хлебе — копит обиду.</p>${heroPromisesHtml(a)}</div>` : '';
+  if (!P || !P.L) return P && P.leader ? `<div class="rel hero-power"><b>Вы — глава «${esc(g.name)}»</b><p class="note">Держите людей: недовольные уходят или ищут нового вождя. Дружина и порядок берегут от переворота, а слишком большая доля в общем хлебе — копит обиду.</p>${heroFallHtml(a)}${heroRivalHtml(a)}${heroPromisesHtml(a)}</div>` : '';
   const needN = Math.floor(P.need * P.of) + 1, pct = Math.min(100, Math.round(100 * P.frac / Math.max(0.01, P.need)));
   const names = P.sup.slice(0, 6).map(id => personBtn(id)).join(', ');
   const acts = [
@@ -35758,8 +36458,65 @@ function heroPowerHtml(a, g) {
   return `<div class="rel hero-power"><b>Дорога к власти</b> <small class="note">во главе «${esc(g.name)}» — ${esc(P.Lname)}</small>
     <div class="hp-meter" title="Сколько людей встанут за вас против вождя"><i style="width:${pct}%"></i></div>
     <p class="note">За вас встанут ${P.n} из ${P.of}${names ? `: ${names}` : ''}. Чтобы взять власть, нужно ${needN}${P.rets ? ` — у вождя ${P.rets} в дружине, они за него` : ''}. Доверие растёт от пиров, от помощи в голод и честных рядов; падает от отказов и обид.</p>
-    <div class="fbtn">${acts}</div>${heroGatheringHtml(a)}${heroPromisesHtml(a)}${heroFavorsHtml(a)}</div>`;
+    <div class="fbtn">${acts}</div>${heroFallHtml(a)}${heroRivalHtml(a)}${heroGatheringHtml(a)}${heroPromisesHtml(a)}${heroFavorsHtml(a)}</div>`;
 }
+// КМ10.5: after the fall — what the hero chose, who rules now, what came of his works and his share
+const FALL_OPT = { stay: 'вы остались при семье', friend: 'вы ушли к другу', lead: 'вы увели своих', back: 'вы готовите возвращение' };
+function heroFallHtml(a) {
+  const F = typeof SIM.heroFall === 'function' && SIM.heroFall(S);
+  if (!F) return '';
+  const yrs = Math.floor(F.t / 360), take = v => `${Math.round(v * 100)}%`;
+  const lines = [];
+  if (F.gone) lines.push(`«${F.gname}» больше нет.`);
+  else if (F.nowYou) lines.push(`Вы снова во главе «${F.gname}».`);
+  else if (F.now) lines.push(`В «${F.gname}» правит ${F.now}${F.now !== F.by ? ` (после ${F.by})` : ''}.`);
+  if (F.ng) lines.push(`Ваша деревня — «${F.ng}».`);
+  if (F.takeNow != null && !F.nowYou) lines.push(`Вы брали себе ${take(F.take)} общего урожая — ${F.now || 'новый глава'} берёт ${take(F.takeNow)}${F.takeNow > F.take + 0.03 ? ': людям стало тяжелее' : F.takeNow < F.take - 0.03 ? ': людям стало легче' : ''}.`);
+  if (F.loyal != null) lines.push(F.loyal ? `Верны вам ${F.loyal}: они помнят, кто правил до переворота.` : 'Верных вам в деревне не осталось.');
+  const works = F.yours.length ? `<b>Построено при вас</b><ul class="favor-list">${F.yours.map(b => `<li>${esc(b.word)}${b.year != null ? ` <small class="note">${b.year}-й год</small>` : ''} — ${esc(b.state)}</li>`).join('')}</ul>` : '';
+  const orders = F.orders.length ? `<b>Ваши распоряжения</b><ul class="favor-list">${F.orders.map(o => `<li>${esc(o.what)} — <i>${esc(o.word)}</i>${o.why ? `<span class="note"> — ${esc(o.why)}</span>` : ''}</li>`).join('')}</ul>` : '';
+  const since = F.since.length ? `<p class="note">При новом главе построено: ${esc(F.since.join(', '))}.</p>` : (F.gone || F.nowYou ? '' : '<p class="note">При новом главе ничего общего пока не построено.</p>');
+  return `<details class="hero-fall" open><summary>После власти <small class="note">${F.how === 'priest' ? 'низложены жрецом' : 'свергнуты'} в ${yrs}-м году${F.opt ? ` · ${FALL_OPT[F.opt]}` : ''}</small></summary>
+    <p class="note">${esc(lines.join(' '))}</p>${works}${orders}${since}</details>`;
+}
+// КМ10.4: the pretender as the world sees him — whose yards he goes round, what they resent, what may still be done
+const RIVAL_LVL = { far: 'пока далеко', near: 'близко', ready: 'людей хватает' };
+function heroRivalHtml(a) {
+  const R = typeof SIM.heroRival === 'function' && SIM.heroRival(S);
+  if (!R) return '';
+  if (R.quiet) return R.you ? `<p class="note hero-rival-quiet">Сейчас ${esc(R.why)}.</p>` : '';
+  const pct = Math.min(100, Math.round(100 * R.frac / Math.max(0.01, R.need)));
+  const yard = y => `<li>${personBtn(y.id)}${y.thin ? ' <small class="gath-tag">едва склоняется</small>' : ''}${y.why.length ? `<span class="note"> — ${esc(y.why.join('; '))}</span>` : ''}</li>`;
+  const shown = R.yards.slice(0, 8), more = R.yards.length - shown.length;
+  const can = (R.can || []).map(c => `<li>${esc(c.text.charAt(0).toUpperCase() + c.text.slice(1))}${c.k === 'share' ? `<div class="fbtn"><button type="button" data-hero-share="low">Малая доля</button><button type="button" data-hero-share="mid">Как заведено</button></div>` : ''}</li>`).join('');
+  const head = R.you ? `Под вас копает ${personBtn(R.ch)}` : `${personBtn(R.ch)} метит на место ${esc(R.Lname)}`;
+  return `<details class="hero-rival rival-${R.level}" ${R.level !== 'far' ? 'open' : ''}><summary>Претендент: ${esc(R.name)} — за него ${R.n} из ${R.of}, нужно ${R.needN} · ${RIVAL_LVL[R.level]}</summary>
+    <p class="rel">${head}.${R.motive.length ? ` <small class="note">${esc(R.motive.join('; ').replace(/^./, c => c.toUpperCase()))}.</small>` : ''}</p>
+    <div class="hp-meter rival-meter" title="Сколько людей уже за претендента — против того, сколько нужно для переворота"><i style="width:${pct}%"></i></div>
+    <p class="note">${R.level === 'ready' ? 'Людей у него уже хватает: переворот может случиться в любой месяц.' : R.level === 'near' ? `До переворота ему не хватает ${Math.max(1, R.needN - R.n)}.` : `Пока далеко: не хватает ${Math.max(1, R.needN - R.n)}.`}${R.rets ? ` В дружине ${R.you ? 'у вас' : `у ${esc(R.Lname)}`} ${R.rets} — они ${R.you ? 'за вас' : 'за главу'}.` : ''}${R.guard ? ' Обычай наследования бережёт власть рода.' : ''}${R.split ? ' Даже без переворота недовольные могут уйти с ним и поставить свою деревню.' : ''}${R.cool ? ` После недавнего переворота деревня ждёт ещё ${esc(dayWord(R.cool))}.` : ''}</p>
+    ${R.yards.length ? `<b>Обходит дворы</b><ul class="favor-list">${shown.map(yard).join('')}</ul>${more > 0 ? `<p class="note">и ещё ${more}</p>` : ''}` : '<p class="note">Пока никто не готов встать за него.</p>'}
+    <p class="note"><b>На что ропщут:</b> ${esc(R.grievances)}</p>
+    ${R.you ? (can ? `<b>Что ещё можно сделать</b><ul class="favor-list">${can}</ul>` : '') : `<p class="note">${R.lean > 0 ? 'Вы и сами склоняетесь к нему.' : 'Вы — не с ним.'}</p>`}
+    <p class="note">Переворота по счёту дней не бывает: пока за него меньше нужного, власть ${R.you ? 'ваша' : 'у главы'}.</p></details>`;
+}
+// a letter when the pretender comes closer (the level rises): time does not stop
+function rivalTick() {
+  const R = heroOn() && typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
+  const lvl = R && !R.quiet ? R.level : null, key = R && !R.quiet ? `${R.ch}:${lvl}` : '';
+  const rank = { far: 0, near: 1, ready: 2 };
+  if (key !== CHOICE.rival) {
+    const old = CHOICE.rival ? CHOICE.rival.split(':') : null;
+    CHOICE.rival = key;
+    if (lvl && lvl !== 'far' && (!old || +old[0] !== R.ch || rank[lvl] > rank[old[1]]))
+      campNote(`<em>Претендент · ${esc(SIM.date(S.tick))}</em><p><b>${esc(R.name)}</b> ${R.you ? 'копает под вас' : `метит на место ${esc(R.Lname)}`}: за него уже ${R.n} из ${R.of}, нужно ${R.needN}.${lvl === 'ready' ? ' Людей хватает — переворот может случиться в любой месяц.' : ''}</p><div class="fbtn"><button type="button" data-note-rival>Подробнее</button></div>`, 20000);
+  }
+}
+document.addEventListener('click', ev => {
+  const t = ev.target.closest && ev.target.closest('[data-note-rival]');
+  if (!t) return;
+  const el = $('campNote'); if (el) el.hidden = true;
+  if (typeof openHeroPane === 'function') openHeroPane();
+});
 // КМ10.3: the word given to the village — before the gathering a way to win people, after it the terms of the rule
 const PROMISE_ST = { given: 'дано', kept: 'держите', broken: 'нарушено' };
 function heroPromisesHtml(a) {
@@ -36742,17 +37499,27 @@ function makeWaterShaderMat(T) {
           return;
         }
 
-        // Smooth domain-warped organic water ripples (fades gently with distance -> zero overview plaid!)
-        float distFade = 1.0 - smoothstep(320.0, 1250.0, vDist);
+        // Smooth domain-warped organic watercolor wavelets (short broken brush flecks, zero zebra stripes!)
+        float distFade = 1.0 - smoothstep(280.0, 1180.0, vDist);
         vec2 p = vWorld.xz * 0.068;
+        vec2 wDir = normalize(uWind + vec2(0.001));
+        vec2 wPerp = vec2(-wDir.y, wDir.x);
+        // Fine broken watercolor brush-glint coordinates (3.5x finer & organically masked into short gentle strokes!)
+        vec2 pFlow = vec2(dot(p, wDir) * 1.45 - uTime * 0.42, dot(p, wPerp) * 3.85);
         vec2 drift = uWind * uTime * 0.45;
-        float warp = sin(p.x * 0.43 + p.y * 0.61 + uTime * 0.35) * 1.1 + cos(p.x * 0.59 - p.y * 0.37 - uTime * 0.28) * 0.9;
+        float warp = sin(p.x * 0.43 + p.y * 0.61 + uTime * 0.35) * 1.15 + cos(p.x * 0.59 - p.y * 0.37 - uTime * 0.28) * 0.95;
         float w1 = sin(p.x * 1.13 + p.y * 0.41 + warp - drift.x * 1.3 + uTime * 0.72);
         float w2 = cos(p.x * 0.53 - p.y * 1.29 - warp * 0.8 + drift.y * 1.1 + uTime * 0.94);
-        float w3 = sin(p.x * 2.17 - p.y * 1.73 + warp * 0.5 + uTime * 1.35) * 0.42;
-        float w4 = cos(p.x * 3.41 + p.y * 2.83 - uTime * 1.75) * 0.22;
+        float w3 = sin(p.x * 2.17 - p.y * 1.73 + warp * 0.5 + uTime * 1.35) * 0.45;
+        float w4 = cos(p.x * 3.41 + p.y * 2.83 - uTime * 1.75) * 0.24;
+        // Organic patch envelope breaks ripples into delicate short painterly wavelets instead of long stripes
+        float patchMask = smoothstep(0.08, 0.72, sin(p.x * 0.78 - p.y * 0.92 + uTime * 0.18) * 0.55 + cos(p.x * 1.12 + p.y * 0.64 - uTime * 0.14) * 0.45);
+        float stroke1 = sin(pFlow.y * 1.35 + sin(pFlow.x * 1.15 + warp * 0.7) * 1.65 + uTime * 0.75);
+        float stroke2 = sin(pFlow.y * 2.45 - cos(pFlow.x * 1.85 - warp * 0.6) * 1.25 - uTime * 1.05);
+        float rippleRibbon = smoothstep(0.58, 0.95, stroke1 * 0.62 + stroke2 * 0.38) * (0.35 + 0.65 * patchMask) * (0.18 + 0.82 * distFade);
+        float rippleTrough = smoothstep(0.52, 0.92, -stroke1 * 0.60 - stroke2 * 0.40) * (0.30 + 0.70 * patchMask) * (0.18 + 0.82 * distFade);
         float waveH = (w1 + w2 + w3 + w4) * (1.0 - uFrozen * 0.85);
-        float nAmp = (0.044 * (0.28 + 0.72 * distFade)) * (1.0 - uFrozen * 0.85);
+        float nAmp = (0.052 * (0.28 + 0.72 * distFade)) * (1.0 - uFrozen * 0.85);
         vec3 N = normalize(vec3(
           (w1 * 0.6 + w3 * 1.1 - w4 * 0.9) * nAmp,
           1.0,
@@ -36760,33 +37527,44 @@ function makeWaterShaderMat(T) {
         ));
 
         vec3 V = normalize(cameraPosition - vWorld);
-        float fres = pow(1.0 - max(dot(N, V), 0.0), 3.4);
+        float fres = pow(1.0 - max(dot(N, V), 0.0), 3.2);
         vec3 H = normalize(uSunDir + V);
-        float spec = pow(max(dot(N, H), 0.0), mix(132.0, 32.0, uFrozen)) * (1.0 - uNight * 0.85);
+        float spec = pow(max(dot(N, H), 0.0), mix(118.0, 28.0, uFrozen)) * (1.0 - uNight * 0.85);
 
-        // Depth ramp (linear RGB): luminous turquoise shallows -> rich mid cerulean -> sunlit deep sea
-        vec3 col = mix(uShallowCol, uMidCol, smoothstep(0.02, 0.28, depth));
-        col = mix(col, uDeepCol, smoothstep(0.24, 0.82, depth));
-        col *= 0.96 + waveH * 0.028 * (0.25 + 0.75 * distFade);
-        col = mix(col, uSkyCol, fres * mix(0.32, 0.50, uFrozen));
-        // Crisp warm golden sun sparkle dancing across wave ripples (like concept-3d-village.jpg!)
-        float glint = pow(max(dot(N, H), 0.0), mix(92.0, 28.0, uFrozen)) * (1.0 - uNight * 0.85);
-        col += uSunCol * (spec * 0.58 + glint * 0.48) * mix(0.40 + 0.60 * distFade, 0.30, uFrozen);
+        // Depth ramp (linear RGB): warm sunlit sandy shoal -> luminous Nordic turquoise shallows -> cerulean-slate deep sea
+        vec3 sandShoal = mix(vec3(0.54, 0.56, 0.47), vec3(0.14, 0.19, 0.24), uNight * 0.78);
+        vec3 col = mix(sandShoal, uShallowCol, smoothstep(0.008, 0.085, depth));
+        col = mix(col, uMidCol, smoothstep(0.06, 0.32, depth));
+        col = mix(col, uDeepCol, smoothstep(0.28, 0.84, depth));
+        // Subtle painterly watercolor wavelet highlights & troughs (serene Nordic water, zero harsh stripes!)
+        col *= 0.96 + waveH * 0.036 * (0.28 + 0.72 * distFade);
+        vec3 crestTint = mix(uSkyCol * 1.12, vec3(0.26, 0.34, 0.44), uNight * 0.75);
+        col = mix(col, crestTint, rippleRibbon * 0.13 * (1.0 - uFrozen * 0.88));
+        col = mix(col, uDeepCol * 0.84, rippleTrough * 0.09 * (1.0 - uFrozen * 0.88));
+        col = mix(col, uSkyCol, fres * mix(0.34, 0.50, uFrozen));
+        // Crisp warm golden sun sparkle dancing across wave ripples (like concept-3d-village.jpg & 01-explore-clean.jpg!)
+        float glint = pow(max(dot(N, H), 0.0), mix(78.0, 24.0, uFrozen)) * (1.0 - uNight * 0.85);
+        col += uSunCol * (spec * 0.62 + glint * 0.52 + rippleRibbon * 0.06 * (1.0 - uNight)) * mix(0.42 + 0.58 * distFade, 0.30, uFrozen);
 
-        // Crisp multi-band animated warm paper-cream surf foam rolling onto beaches and riverbanks (concept-v2)
-        float shoreZone = (1.0 - smoothstep(0.005, 0.28, depth)) * inMap;
-        float edgeRim = (1.0 - smoothstep(0.0, 0.062, depth)) * inMap;
-        float surf1 = sin(depth * 42.0 - uTime * 1.85 + w1 * 1.7 + warp * 0.9);
-        float surf2 = sin(depth * 22.0 - uTime * 1.15 - w2 * 1.4 + warp * 0.6);
-        float surfCrest = (smoothstep(0.28, 0.84, surf1) * 0.62 + smoothstep(0.46, 0.92, surf2) * 0.36) * shoreZone;
-        float foam = clamp((edgeRim * 0.78 + surfCrest) * (1.0 - uFrozen * 0.75), 0.0, 0.90);
+        // Crisp multi-band animated warm paper-cream surf foam + delicate shoreline wash contour (concept-v2)
+        float shoreZone = (1.0 - smoothstep(0.006, 0.26, depth)) * inMap;
+        float edgeRim = smoothstep(0.004, 0.022, depth) * (1.0 - smoothstep(0.022, 0.068, depth)) * inMap;
+        float inkBank = smoothstep(0.014, 0.042, depth) * (1.0 - smoothstep(0.042, 0.098, depth)) * inMap * distFade;
+        float surf1 = sin(depth * 44.0 - uTime * 1.85 + w1 * 1.7 + warp * 0.9);
+        float surf2 = sin(depth * 24.0 - uTime * 1.15 - w2 * 1.4 + warp * 0.6);
+        float surfCrest = (smoothstep(0.32, 0.85, surf1) * 0.56 + smoothstep(0.48, 0.92, surf2) * 0.32) * shoreZone * smoothstep(0.015, 0.055, depth);
+        float foam = clamp((edgeRim * 0.68 + surfCrest) * (1.0 - uFrozen * 0.72), 0.0, 0.86);
         vec3 foamCol = mix(vec3(0.95, 0.93, 0.87), vec3(0.24, 0.29, 0.38), uNight * 0.75);
+        col = mix(col, col * 0.88, inkBank * 0.22 * (1.0 - uFrozen));
         col = mix(col, foamCol, foam);
 
-        // Frozen winter sea/river ice blend
-        vec3 iceCol = mix(vec3(0.54, 0.68, 0.78), vec3(0.08, 0.14, 0.22), uNight * 0.75);
-        iceCol *= 0.94 + (w3 + w4) * 0.08;
-        col = mix(col, iceCol, uFrozen * 0.86);
+        // Frozen winter sea/river ice blend with soft snowdrifts & crisp pale ice veins
+        float driftMask = smoothstep(-0.25, 0.75, w1 * 0.55 + w2 * 0.45);
+        float iceVein = smoothstep(0.86, 0.97, abs(stroke2)) * distFade;
+        vec3 iceBase = mix(vec3(0.56, 0.69, 0.80), vec3(0.76, 0.83, 0.89), driftMask * 0.65);
+        iceBase = mix(iceBase, vec3(0.88, 0.93, 0.97), iceVein * 0.42);
+        vec3 iceCol = mix(iceBase, vec3(0.08, 0.14, 0.22), uNight * 0.75);
+        col = mix(col, iceCol, uFrozen * 0.88);
 
         float alpha = mix(max(smoothstep(0.002, 0.055, depth) * 0.93 + smoothstep(0.35, 0.72, depth) * 0.07, foam * 0.92), 0.98, uFrozen);
         alpha = clamp(alpha, 0.0, 1.0);
@@ -37435,8 +38213,8 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   const wheatMat = lam(0xffffff, { vertexColors: hasVC(wheatG) }, 0.94);
   if (V3.kit.applyWindShader) V3.kit.applyWindShader(wheatMat, 0.42, 0.05, 0.95, 1.15, false);
   V3.crops = mk(wheatG, wheatMat, 4800, false, true);
-  // Soft billboarded chimney & dark raid smoke wisps (1 draw call, per-particle tint) + additive sparks/flames (1 draw call only when active)
-  V3.smokeSys = makeSmokeSystem(T, 560);
+  // Soft billboarded chimney, campfire & dark raid smoke wisps (1 draw call, per-particle tint) + additive sparks/flames (1 draw call only when active)
+  V3.smokeSys = makeSmokeSystem(T, 720);
   V3.scene.add(V3.smokeSys.pts);
   V3.emberSys = makeEmberSystem(T, 320);
   V3.scene.add(V3.emberSys.pts);
@@ -37540,6 +38318,16 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   V3.rainLines.visible = false;
   V3.scene.add(V3.rainLines);
 
+  // Р5: Tactile 3D world hover ground ring (+0 draw calls idle, +1 ONLY while hovering a clickable person/building/monument/forest)
+  const hrGeo = new T.RingGeometry(0.84, 1.0, 36).rotateX(-Math.PI / 2);
+  V3.hoverRingMat = new T.MeshBasicMaterial({ color: 0xe6be68, transparent: true, opacity: 0.78, side: T.DoubleSide, depthWrite: false, toneMapped: false });
+  V3.hoverRing = new T.Mesh(hrGeo, V3.hoverRingMat);
+  V3.hoverRing.frustumCulled = false;
+  V3.hoverRing.visible = false;
+  V3.hoverRingBaseR = 4;
+  V3.hoverAt = 0;
+  V3.scene.add(V3.hoverRing);
+
   V3.dummy = new T.Object3D(); V3.col = new T.Color();
   for (const m of [V3.trees, V3.trunks, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.cloaks, V3.hats, V3.flags, V3.riteRings, V3.crops, V3.goat, V3.cow, V3.sheep, V3.deer, V3.flora, V3.reeds, V3.birds, V3.hull, V3.sail]) {
     if (m) m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
@@ -37554,10 +38342,13 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   V3.ren.domElement.addEventListener('pointermove', e => {
     if (typeof handle3DWayHover === 'function') handle3DWayHover(e);
     if (typeof DAY_SCENE !== 'undefined') DAY_SCENE.onHover3D(e);
+    updateHoverRing3D(e);
   });
   V3.ren.domElement.addEventListener('pointerleave', () => {
     if (typeof scheduleHideWayTip === 'function') scheduleHideWayTip();
     if (typeof DAY_SCENE !== 'undefined') DAY_SCENE.onLeave();
+    if (V3.hoverRing) V3.hoverRing.visible = false;
+    if (V3.ren && V3.ren.domElement) V3.ren.domElement.style.cursor = '';
   });
   V3.ren.domElement.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
@@ -37824,12 +38615,13 @@ function paint3DTexture(W0) {
   drawNet(t, W0, 0.72);
 
   // Soft packed-earth village pads, warm sandy-ochre rutted dirt lanes & autumn fallen-leaf verges (concept-v2)
+  t.lineCap = 'round'; t.lineJoin = 'round';
   const autumn = season === 3;
-  const earthCol = winter ? 'rgba(156,148,136,0.52)' : autumn ? 'rgba(176,148,104,0.68)' : 'rgba(164,138,96,0.62)';
-  const greenCol = winter ? 'rgba(176,188,190,0.45)' : autumn ? 'rgba(154,142,84,0.50)' : 'rgba(114,140,78,0.50)';
-  const laneCol = winter ? 'rgba(168,160,146,0.58)' : autumn ? 'rgba(196,168,122,0.82)' : 'rgba(182,154,108,0.74)';
-  const laneRim = winter ? 'rgba(146,138,126,0.28)' : autumn ? 'rgba(146,118,76,0.42)' : 'rgba(142,118,78,0.34)';
-  const rutCol = winter ? 'rgba(122,114,104,0.38)' : autumn ? 'rgba(116,86,52,0.50)' : 'rgba(120,94,58,0.42)';
+  const earthCol = winter ? 'rgba(156,148,136,0.44)' : autumn ? 'rgba(176,148,104,0.66)' : 'rgba(164,138,96,0.60)';
+  const greenCol = winter ? 'rgba(176,188,190,0.40)' : autumn ? 'rgba(154,142,84,0.48)' : 'rgba(114,140,78,0.48)';
+  const laneCol = winter ? 'rgba(168,160,146,0.46)' : autumn ? 'rgba(196,168,122,0.78)' : 'rgba(182,154,108,0.70)';
+  const laneRim = winter ? 'rgba(146,138,126,0.22)' : autumn ? 'rgba(146,118,76,0.34)' : 'rgba(142,118,78,0.28)';
+  const rutCol = winter ? 'rgba(122,114,104,0.32)' : autumn ? 'rgba(116,86,52,0.46)' : 'rgba(120,94,58,0.38)';
   for (const g of W0.groups) {
     if (!g.home) continue;
     // Soft earthen yard pads + warm contact-shadow darkening directly under houses so cabins sit planted in earth
@@ -37842,6 +38634,25 @@ function paint3DTexture(W0) {
       gr.addColorStop(1, 'rgba(166,138,96,0)');
       t.fillStyle = gr;
       t.beginPath(); t.arc(h.x, h.y, rad, 0, Math.PI * 2); t.fill();
+    }
+    // Soft trampled-earth & hearth-ash pads beneath temporary lean-to shelters so camps sit grounded (Р5)
+    for (const sh of g.shelters || []) {
+      const rad = 7.2;
+      const gr = t.createRadialGradient(sh.x, sh.y, rad * 0.18, sh.x, sh.y, rad);
+      gr.addColorStop(0, winter ? 'rgba(96,88,78,0.42)' : 'rgba(88,68,44,0.44)');
+      gr.addColorStop(0.52, winter ? 'rgba(148,140,128,0.34)' : 'rgba(164,136,92,0.42)');
+      gr.addColorStop(1, 'rgba(164,136,92,0)');
+      t.fillStyle = gr;
+      t.beginPath(); t.arc(sh.x, sh.y, rad, 0, Math.PI * 2); t.fill();
+      // Small darkened hearth spot in front of the shelter door
+      const ang = sh.angle || 0;
+      const fx = sh.x - Math.sin(ang) * 3.36, fy = sh.y + Math.cos(ang) * 3.36;
+      const fg = t.createRadialGradient(fx, fy, 0.3, fx, fy, 2.2);
+      fg.addColorStop(0, 'rgba(42,32,22,0.52)');
+      fg.addColorStop(0.55, 'rgba(98,78,52,0.28)');
+      fg.addColorStop(1, 'rgba(98,78,52,0)');
+      t.fillStyle = fg;
+      t.beginPath(); t.arc(fx, fy, 2.2, 0, Math.PI * 2); t.fill();
     }
     for (const b of publicBuildsOf(g)) {
       if (b.state === 'ruin' || b.state === 'burned' || b.kind === 'pier') continue;
@@ -37864,66 +38675,88 @@ function paint3DTexture(W0) {
         t.fillStyle = gr;
         t.beginPath(); t.arc(pg.common.x, pg.common.y, pg.common.radius + 4, 0, Math.PI * 2); t.fill();
       }
-      // Organic hand-painted watercolor dirt lanes (gentle curve wobble + twin wagon wheel ruts + fallen autumn leaves!)
-      const traceOrganicLane = (pts, wobble, sideOff = 0) => {
-        t.beginPath();
+      // Р5: Organic hand-painted watercolor dirt lanes with smooth curve meander & tapered soft endpoints (no blunt planks!)
+      const sampleLane = (pts, wobble, sideOff = 0) => {
+        const out = [];
+        let total = 0;
+        const segLens = [];
         for (let i = 0; i < pts.length - 1; i++) {
-          const a = pts[i], b = pts[i + 1];
-          const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+          const l = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
+          segLens.push(l); total += l;
+        }
+        let acc = 0;
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = pts[i], b = pts[i + 1], len = segLens[i];
+          const dx = b.x - a.x, dy = b.y - a.y;
           const nx = len > 0.01 ? -dy / len : 0, ny = len > 0.01 ? dx / len : 0;
-          if (i === 0) t.moveTo(a.x + nx * sideOff, a.y + ny * sideOff);
-          if (len < 7 || wobble <= 0) { t.lineTo(b.x + nx * sideOff, b.y + ny * sideOff); continue; }
-          const steps = Math.min(8, Math.max(2, Math.round(len / 9)));
-          for (let s = 1; s < steps; s++) {
+          const steps = Math.min(14, Math.max(3, Math.round(len / 5.5)));
+          for (let s = (i === 0 ? 0 : 1); s <= steps; s++) {
             const u = s / steps;
             const px = a.x + dx * u, py = a.y + dy * u;
-            const env = Math.sin(u * Math.PI);
-            const off = Math.sin(px * 0.17 + py * 0.13) * wobble * env + sideOff;
-            t.lineTo(px + nx * off, py + ny * off);
+            const gU = total > 0.1 ? (acc + len * u) / total : 0.5;
+            const env = Math.sin(gU * Math.PI);
+            const curve = (Math.sin(px * 0.095 + py * 0.078) * 0.68 + Math.cos(px * 0.19 - py * 0.15) * 0.32) * wobble * env;
+            const off = curve + sideOff * Math.min(1, env * 2.4);
+            out.push({ x: px + nx * off, y: py + ny * off, u: gU });
           }
-          t.lineTo(b.x + nx * sideOff, b.y + ny * sideOff);
+          acc += len;
+        }
+        return out;
+      };
+      const strokeTaperedLane = (samples, maxW, col, trimEnds = 0) => {
+        if (samples.length < 2) return;
+        t.strokeStyle = col;
+        for (let i = 0; i < samples.length - 1; i++) {
+          const p0 = samples[i], p1 = samples[i + 1];
+          const uMid = (p0.u + p1.u) * 0.5;
+          if (trimEnds > 0 && (uMid < trimEnds || uMid > 1 - trimEnds)) continue;
+          const edgeU = Math.min(uMid, 1 - uMid);
+          const taper = trimEnds > 0
+            ? Math.min(1, Math.max(0.18, (edgeU - trimEnds) / 0.16))
+            : Math.min(1, 0.26 + Math.pow(Math.min(1, edgeU / 0.22), 0.72) * 0.74);
+          t.lineWidth = Math.max(0.65, maxW * taper);
+          t.beginPath();
+          t.moveTo(p0.x, p0.y);
+          t.lineTo(p1.x, p1.y);
+          t.stroke();
         }
       };
-      const trackCenter = winter ? 'rgba(182,176,166,0.44)' : 'rgba(222,198,150,0.50)';
+      const matureK = Math.min(1, 0.52 + (g.houses?.length || 0) * 0.085);
+      const trackCenter = winter ? 'rgba(182,176,166,0.34)' : 'rgba(222,198,150,0.44)';
       for (const p of pg.paths || []) {
         if (!p.points || p.points.length < 2) continue;
-        // Ж4 + Style V: Organic main street, parallel lanes & yard paths with mossy verges, twin ruts & sunlit sandy center
+        // Ж4 + Р5 Style V: Organic main street, parallel lanes & yard paths tapering gently into grass/snow
         const isMain = p.kind === 'street';
         const isYard = p.kind === 'yard';
-        const baseW = isMain ? Math.max(4.6, p.width || 6) : isYard ? Math.max(1.8, p.width || 2.2) : Math.max(3.2, p.width || 4.8);
-        const wob = isYard ? 0.25 : isMain ? 0.65 : 0.48;
-        traceOrganicLane(p.points, wob, 0);
-        t.strokeStyle = laneRim;
-        t.lineWidth = baseW * (isMain ? 1.56 : 1.44);
-        t.stroke();
-        t.strokeStyle = isYard ? earthCol : laneCol;
-        t.lineWidth = baseW * (isMain ? 0.98 : 0.90);
-        t.stroke();
+        const rawW = isMain ? Math.max(4.4, p.width || 5.6) * matureK : isYard ? Math.max(1.6, p.width || 2.1) : Math.max(2.9, p.width || 4.2) * Math.max(0.75, matureK);
+        const wob = isYard ? 0.35 : isMain ? 1.55 : 1.05;
+        const centerSamples = sampleLane(p.points, wob, 0);
+        // Soft wide grass-earth verge wash (feathered outer transition)
+        strokeTaperedLane(centerSamples, rawW * (isMain ? 1.52 : 1.38), laneRim, 0);
+        // Core packed-earth path
+        strokeTaperedLane(centerSamples, rawW * (isMain ? 0.94 : 0.86), isYard ? earthCol : laneCol, 0.03);
         if (!isYard) {
-          // Twin parallel wagon-wheel ruts (visible both dry and slick-muddy in rain!)
-          const rutOff = baseW * 0.23;
-          t.strokeStyle = rutCol;
-          t.lineWidth = Math.max(0.75, baseW * 0.16);
-          traceOrganicLane(p.points, wob, rutOff); t.stroke();
-          traceOrganicLane(p.points, wob, -rutOff); t.stroke();
-          // Warm sandy crown strip down the middle
-          t.strokeStyle = trackCenter;
-          t.lineWidth = baseW * 0.26;
-          traceOrganicLane(p.points, wob, 0); t.stroke();
+          // Twin parallel wagon-wheel ruts (fading cleanly before tapered ends!)
+          const rutOff = rawW * 0.24;
+          const rutW = Math.max(0.65, rawW * 0.14);
+          strokeTaperedLane(sampleLane(p.points, wob, rutOff), rutW, rutCol, 0.08);
+          strokeTaperedLane(sampleLane(p.points, wob, -rutOff), rutW, rutCol, 0.08);
+          // Warm sunlit sandy crown strip down the middle
+          strokeTaperedLane(centerSamples, rawW * 0.24, trackCenter, 0.06);
           // In autumn, scatter warm golden & rusty fallen leaves along the grassy lane verges
           if (autumn) {
             const leafCols = ['rgba(196,126,44,0.52)', 'rgba(166,88,36,0.48)', 'rgba(214,162,62,0.50)', 'rgba(132,72,34,0.44)'];
-            for (let i = 0; i < p.points.length - 1; i++) {
-              const a = p.points[i], b = p.points[i + 1];
+            for (let i = 0; i < centerSamples.length - 1; i++) {
+              const a = centerSamples[i], b = centerSamples[i + 1];
               const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
-              if (len < 3) continue;
+              if (len < 1.5) continue;
               const nx = -dy / len, ny = dx / len;
-              const nDot = Math.min(28, Math.max(4, Math.round(len / 2.6)));
+              const nDot = Math.min(6, Math.max(1, Math.round(len / 2.8)));
               for (let k = 0; k < nDot; k++) {
                 const h0 = Math.abs(Math.round((a.x + k * 7.3) * 31 + (a.y + i * 11.1) * 17));
                 const u = (k + (h0 % 5) * 0.17) / nDot;
                 const side = (h0 & 1) ? 1 : -1;
-                const dist = baseW * (0.48 + ((h0 >> 2) % 7) * 0.08);
+                const dist = rawW * (0.46 + ((h0 >> 2) % 7) * 0.08);
                 const lx = a.x + dx * u + nx * side * dist;
                 const ly = a.y + dy * u + ny * side * dist;
                 t.fillStyle = leafCols[h0 % leafCols.length];
@@ -38591,6 +39424,10 @@ function rebuildStatic(W0, now) {
   // Static kitchen gardens & landing shipwreck timbers (rebuilt only when objKey changes, not 60x/sec!)
   let gd = 0;
   if (lod >= 1) {
+    // Р5: Seasonal kitchen gardens — flattened frosted furrows in winter (zero neon-green boxes under snow!), tender sprouts in spring, lush summer, ochre autumn
+    const gSy = season === 0 ? 0.28 : season === 1 ? 0.72 : season === 3 ? 0.85 : 1.0;
+    const gTint = season === 0 ? 0xbab6ae : season === 1 ? 0xb4c68c : season === 3 ? 0xd8b67c : 0xffffff;
+    if (V3.garden.material?.color) V3.garden.material.color.setHex(gTint);
     for (const g of W0.groups) {
       if (!g.home) continue;
       const P0 = g.plan;
@@ -38605,8 +39442,11 @@ function rebuildStatic(W0, now) {
           const side = Math.sign((h.x - g.home.x) * -P0.uy + (h.y - g.home.y) * P0.ux) || 1;
           ox = -P0.uy * side * 9; oz = P0.ux * side * 9;
         }
+        const gx = h.x + ox, gz = h.y + oz, gy = gh(gx, gz);
+        if (gy < WATER_Y + 0.4) continue;
+        if (typeof isPointInsideBuilding3D === 'function' && isPointInsideBuilding3D(gx, gz, 2.2)) continue;
         const gAng = typeof houseAngle2D === 'function' ? -houseAngle2D(h, g) : 0;
-        setInst(V3.garden, gd++, h.x + ox, gh(h.x + ox, h.y + oz) + 0.06, h.y + oz, 1, gAng);
+        setInst3(V3.garden, gd++, gx, gy + 0.05, gz, 1, gSy, 1, gAng, 0, 0);
       }
     }
   }
@@ -39319,24 +40159,35 @@ function render3D(now) {
     const curSeason = SIM.seasonOf(W0.tick, W0.climate);
     const autumnNow = curSeason === 3;
     const mood = V3.atmoMood || {};
-    const cozyHearth = winter || autumnNow || (mood.morning > 0.2) || (mood.evening > 0.2) || (mood.rain > 0.2);
-    const hearthStep = winter ? 1 : (autumnNow && (mood.morning > 0.2 || mood.evening > 0.2 || mood.rain > 0.2)) ? 1 : 2;
+    const coolMood = (mood.morning > 0.2) || (mood.evening > 0.2) || (mood.rain > 0.2);
+    const hearthStep = winter ? 1 : (autumnNow && coolMood) ? 1 : (autumnNow || coolMood) ? 2 : 3;
     for (const g of W0.groups) {
       if (!g.home) continue;
-      if (cozyHearth) {
-        const list = g.houses.slice(0, lod === 0 ? 4 : 14);
-        for (let hi = 0; hi < list.length; hi += hearthStep) {
-          const hh = list[hi];
-          if (hh.ruined || hh.kind === 'hut') continue;
-          const ang = typeof houseAngle2D === 'function' ? houseAngle2D(hh, g) : 0;
-          const fp = typeof houseFootprint === 'function' ? houseFootprint(hh) : { width: 10, depth: 10 };
-          const ca = Math.cos(ang), sa = Math.sin(ang);
-          const lx = fp.width * 0.22, lz = -fp.depth * 0.16;
-          const cx = hh.x + lx * ca - lz * sa, cz = hh.y + lx * sa + lz * ca;
-          const kh = hh.kind === 'hall' ? 16.2 : hh.kind === 'long' ? 8.8 : 11.2;
-          const aK = winter ? 0.36 : autumnNow ? 0.32 : 0.24;
-          emitWisp(cx, gh(hh.x, hh.y) + kh, cz, hh.kind === 'hall' ? 0.92 : 0.72, hh.x * 0.013, winter ? 24 : 21, lod === 0 ? 3 : 6, 0, aK);
-        }
+      // Р5: Year-round cozy hearth smoke from inhabited cabins (light airy curl in summer, rich cozy wisps in winter/autumn/dusk!)
+      const list = g.houses.slice(0, lod === 0 ? 4 : 14);
+      for (let hi = 0; hi < list.length; hi += hearthStep) {
+        const hh = list[hi];
+        if (hh.ruined || hh.kind === 'hut') continue;
+        const ang = typeof houseAngle2D === 'function' ? houseAngle2D(hh, g) : 0;
+        const fp = typeof houseFootprint === 'function' ? houseFootprint(hh) : { width: 10, depth: 10 };
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const lx = fp.width * 0.22, lz = -fp.depth * 0.16;
+        const cx = hh.x + lx * ca - lz * sa, cz = hh.y + lx * sa + lz * ca;
+        const kh = hh.kind === 'hall' ? 16.2 : hh.kind === 'long' ? 8.8 : 11.2;
+        const aK = winter ? 0.42 : autumnNow ? 0.34 : coolMood ? 0.28 : 0.19;
+        emitWisp(cx, gh(hh.x, hh.y) + kh, cz, hh.kind === 'hall' ? 0.94 : 0.74, hh.x * 0.013, winter ? 25 : 21, lod === 0 ? 3 : 6, 0, aK);
+      }
+      // Р5: Curling woodsmoke from lean-to shelter campfires (brings early camps & winter pioneers to life, +0 draw calls!)
+      const shStep = winter || coolMood ? 1 : 2;
+      const shList = (g.shelters || []).slice(0, lod === 0 ? 2 : 8);
+      for (let si = 0; si < shList.length; si += shStep) {
+        const sh = shList[si];
+        const ang = sh.angle || 0;
+        const fx = sh.x - Math.sin(ang) * 3.36, fz = sh.y + Math.cos(ang) * 3.36;
+        const fy = gh(fx, fz);
+        if (fy < WATER_Y + 0.3) continue;
+        const aK = winter ? 0.36 : autumnNow ? 0.28 : coolMood ? 0.24 : 0.17;
+        emitWisp(fx, fy + 1.15, fz, 0.56, (sh.x + sh.y) * 0.019, winter ? 17 : 14, lod === 0 ? 2 : 5, 0.04, aK);
       }
     }
     for (const [x, y, z, k] of V3.brewSmokes || []) {
@@ -39447,6 +40298,9 @@ function render3D(now) {
   if (effectiveMode !== 'centuries' && typeof appendRiverFishing3D === 'function') {
     [bodyCount, cw] = appendRiverFishing3D(W0, now, bodyCount, cw);
   }
+  if (effectiveMode !== 'centuries' && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.appendHeroLogStack3D) {
+    cw = DAY_SCENE.appendHeroLogStack3D(W0, cw);
+  }
   for (const [m, k] of [[V3.bucket, bk], [V3.cargoW, cw], [V3.cargoS, cs], [V3.cargoF, cf], [V3.wGear, wg], [V3.cloaks, cl], [V3.hats, ht], [V3.deer, dr], [V3.deerH, dr], [V3.axe, ax], [V3.hoe, ho], [V3.chips, chp], [V3.arms, ar], [V3.legs, lg]]) {
     if (!m) continue;
     const cnt = Math.min(k, m.instanceMatrix.count); m.count = cnt; m.visible = cnt > 0;
@@ -39504,6 +40358,11 @@ function render3D(now) {
       V3.cam.lookAt(V3.ctl.target);
     }
   }
+  if (V3.hoverRing && V3.hoverRing.visible) {
+    const pulse = reduce ? 1 : (1 + Math.sin(now * 0.0052) * 0.045);
+    const sc = (V3.hoverRingBaseR || 4) * pulse;
+    V3.hoverRing.scale.set(sc, 1, sc);
+  }
   if (typeof DAY_SCENE !== 'undefined') DAY_SCENE.render3D(W0, now);
   if (typeof renderPainterlyFrame3D === 'function') {
     renderPainterlyFrame3D(dayWatch ? dailyNight : 0, SIM.seasonOf(W0.tick, W0.climate) === 0, V3.atmoMood);
@@ -39526,7 +40385,10 @@ function labels3D(W0) {
     out.push(`<span class="${cls}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${html}</span>`);
   };
   const sceneFocus = document.body.classList.contains('day-scene-focus');
-  const focusGroup = sceneFocus && typeof heroA === 'function' ? heroA()?.group : null;
+  const heroNow = typeof heroA === 'function' ? heroA() : null;
+  const focusGroup = sceneFocus && heroNow ? heroNow.group : null;
+  const campOn = typeof heroOn === 'function' && heroOn();
+  const camDistLbl = V3.cam && V3.ctl ? V3.cam.position.distanceTo(V3.ctl.target) : 400;
   if (!sceneFocus && typeof appendPersonLabels3D === 'function') appendPersonLabels3D(W0, w, h, placed3D, out, hit3D);
   if (!V3.sc || performance.now() - V3.scAt > 2000) { V3.sc = stateCenters(W0); V3.scAt = performance.now(); }
   const landing = !sceneFocus && firstLanding(W0);
@@ -39536,6 +40398,8 @@ function labels3D(W0) {
   if (!sceneFocus) for (const c of V3.sc) put(c.x, gh(c.x, c.y) + 30, c.y, esc(c.st.name), 'l3s', Math.max(80, c.st.name.length * 10), 26);
   const stHue3 = new Map((W0.states || []).map(st => [st.id, st.hue]));
   for (const g of W0.groups.filter(g => g.home && (g.members.length >= 4 || g.sick > 0) && (!sceneFocus || g.id === focusGroup)).sort((a, b) => (b.sick > 0) - (a.sick > 0) || b.members.length - a.members.length).slice(0, 9)) {
+    // Р5: At intimate yard close-up in campaign mode, hide village plaques right behind the hero's yard (#campRibbon already shows the village!)
+    if (campOn && (camDistLbl < 155 || (heroNow && g.id === heroNow.group && camDistLbl < 220))) continue;
     const r = RC.get(g.id);
     const ghue = g.state && stHue3.has(g.state) ? stHue3.get(g.state) : g.hue;
     const shCol = hueC(ghue, 1, C.dark ? 4 : -6);
@@ -39547,6 +40411,72 @@ function labels3D(W0) {
   if (!sceneFocus && typeof wayLabels3D === 'function') out.push(...wayLabels3D(W0, w, h, placed3D));
   if (!sceneFocus && typeof appendOldTraceLabels3D === 'function') appendOldTraceLabels3D(W0, w, h, placed3D, out, hit3D);
   el.innerHTML = out.join('');
+}
+function updateHoverRing3D(e) {
+  if (!V3.on || !V3.ready || !V3.hoverRing || !S) return;
+  if (V3.dragging) { V3.hoverRing.visible = false; return; }
+  const now = performance.now();
+  if (now - (V3.hoverAt || 0) < 42) return;
+  V3.hoverAt = now;
+  const dom = V3.ren && V3.ren.domElement;
+  if (!dom) return;
+  const r = dom.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  V3.ptr.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  V3.ray.setFromCamera(V3.ptr, V3.cam);
+  const hitG = V3.ground && V3.ray.intersectObject(V3.ground)[0];
+  const camDist = hitG ? V3.cam.position.distanceTo(hitG.point) : 500;
+  let tx = null, tz = null, rad = 4, hex = 0xe6be68;
+  // 1. Villager directly under pointer
+  const hitP = V3.ray.intersectObjects([V3.bodies, V3.heads])[0];
+  let person = hitP && V3.ids && V3.ids[hitP.instanceId] != null ? S._a.get(V3.ids[hitP.instanceId]) : null;
+  if (!person && hitG && camDist < 420 && typeof pickPersonNear === 'function') {
+    person = pickPersonNear(hitG.point.x, hitG.point.z, Math.max(2.6, Math.min(8.5, camDist * 0.011)));
+  }
+  if (person) {
+    const p3 = V3.actors && V3.actors.get(person.id);
+    const dp = p3 ? { x: p3.x, y: p3.z } : (D.get(person.id) || person);
+    tx = dp.x; tz = dp.y; rad = 2.6; hex = 0xecd078;
+  } else if (hitG && camDist < 540) {
+    const wx = hitG.point.x, wz = hitG.point.z;
+    // 2. House / yard
+    const hitH = typeof pickHouseAt === 'function' ? pickHouseAt(wx, wz) : null;
+    if (hitH && hitH.h) {
+      const fp = typeof houseFootprint === 'function' ? houseFootprint(hitH.h) : { width: 10, depth: 10 };
+      tx = hitH.h.x; tz = hitH.h.y; rad = Math.max(fp.width, fp.depth) * 0.64; hex = 0xd9ad54;
+    } else if (typeof pickWorld === 'function') {
+      // 3. Public building / ancient monument / ruin
+      const hw = pickWorld(wx, wz, Math.max(2, Math.min(12, camDist * 0.01)));
+      if (hw && hw.kind === 'build') {
+        const g0 = S._g.get(hw.gid);
+        const b0 = g0 && (g0.builds || []).find(b => b.id === hw.bid);
+        if (b0) { tx = b0.x; tz = b0.y; rad = 7.4; hex = 0xd9ad54; }
+      } else if (hw && hw.kind === 'place') {
+        const p0 = (S.places || []).find(p => p.id === hw.id);
+        if (p0) { tx = p0.x; tz = p0.y; rad = 8.6; hex = 0xd9ad54; }
+      } else if (hw && hw.kind === 'ruin' && S.ruins && S.ruins[hw.i]) {
+        const r0 = S.ruins[hw.i];
+        tx = r0.x; tz = r0.y; rad = 9.0; hex = 0xc99c58;
+      }
+    }
+    // 4. Forest tree in campaign mode (signals clickable «Лесосека»)
+    if (tx == null && typeof heroOn === 'function' && heroOn() && camDist < 480) {
+      const treeTargets = [V3.trees, V3.trunks].filter(Boolean);
+      const hitT = treeTargets.length ? V3.ray.intersectObjects(treeTargets)[0] : null;
+      if (hitT) { tx = hitT.point.x; tz = hitT.point.z; rad = 5.4; hex = 0x6ea052; }
+    }
+  }
+  if (tx != null && tz != null) {
+    V3.hoverRing.position.set(tx, Math.max(WATER_Y + 0.15, gh(tx, tz)) + 0.42, tz);
+    V3.hoverRingBaseR = rad;
+    V3.hoverRing.scale.set(rad, 1, rad);
+    V3.hoverRingMat.color.setHex(hex);
+    V3.hoverRing.visible = true;
+    dom.style.cursor = 'pointer';
+  } else {
+    V3.hoverRing.visible = false;
+    dom.style.cursor = '';
+  }
 }
 $('v2d').addEventListener('click', () => set3D(false));
 $('v3d').addEventListener('click', () => set3D(true));
@@ -40861,9 +41791,9 @@ function initPainterly3D(T) {
         float dayK = 1.0 - uNight;
         float clearDayK = dayK * (1.0 - uRain * 0.68) * (1.0 - uEvening * 0.56) * (1.0 - uMorning * 0.25);
         float L = max(0.0001, luma(col));
-        // Airy sunlit vellum midtone lift at noon; soft dewy glow in morning; moody restrained overcast rain & cozy twilight evening!
-        float liftPow = mix(1.0, mix(0.90, 0.94, uWinter), clearDayK * (1.0 - isSky * 0.55));
-        float gainK = mix(1.0, mix(1.13, 1.05, uWinter), clearDayK * (1.0 - isSky * 0.5));
+        // Airy sunlit vellum midtone lift at noon; crisp luminous winter snow; moody overcast rain & cozy twilight evening!
+        float liftPow = mix(1.0, mix(0.90, 0.89, uWinter), clearDayK * (1.0 - isSky * 0.55));
+        float gainK = mix(1.0, mix(1.13, 1.11, uWinter), clearDayK * (1.0 - isSky * 0.5));
         gainK *= mix(1.0, 0.87, uRain * dayK * (1.0 - isSky * 0.4));
         gainK *= mix(1.0, 0.78, uEvening * (1.0 - isSky * 0.35) * (1.0 - isGlow));
         float Lsun = pow(L, liftPow) * gainK;
@@ -40880,7 +41810,7 @@ function initPainterly3D(T) {
 
         // Cool-warm watercolor shadow lift (warm sepia-slate in noon, misty cool-blue in morning, indigo-umber in evening/rain)
         float shMask = smoothstep(0.28, 0.0, paintL) * (1.0 - isSky) * (1.0 - isGlow);
-        vec3 baseShadow = mix(vec3(0.025, 0.021, 0.016), vec3(0.015, 0.021, 0.029), uWinter);
+        vec3 baseShadow = mix(vec3(0.025, 0.021, 0.016), vec3(0.020, 0.030, 0.046), uWinter);
         baseShadow = mix(baseShadow, vec3(0.026, 0.033, 0.050), uMorning * 0.82);
         baseShadow = mix(baseShadow, vec3(0.014, 0.018, 0.040), uEvening * 0.85);
         baseShadow = mix(baseShadow, vec3(0.020, 0.025, 0.029), uRain * 0.78);
@@ -41605,7 +42535,11 @@ const DAY_SCENE = (() => {
     pendingCam: null,
     shownPinIds: new Set(),
     villagePinCache: null,
-    villagePinAt: 0
+    villagePinAt: 0,
+    forestEverPicked: false,
+    lastSeenLogs: null,
+    logPulse: null,
+    pileCache: null
   };
 
   /* ----- 1. Contract helpers (tolerant to engine PR #200 field shapes) ----- */
@@ -42525,7 +43459,138 @@ const DAY_SCENE = (() => {
     updatePins(pv);
   }
 
+  /* ----- 6b. СХ.2-3D: Growing 3D/2D timber stack beside the hero's shelter/yard (+0 draw calls) ----- */
+  function heroLogPilePos(W0) {
+    const w = W0 || S;
+    if (!w || !w.hero || w.hero.dead) return null;
+    const h = w._a && w._a.get(w.hero.id);
+    if (!h || h.house) return null;
+    const logs = w.hero.logs || 0;
+    const isRoof = h.htask === 'roof' || w.hero.task === 'roof' || w.hero.task?.k === 'roof';
+    if (logs < 0.01 && !isRoof) return null;
+    const g = h.group != null && w._g && w._g.get(h.group);
+    if (!g || !g.home) return null;
+
+    const ck = `${w.seed}:${h.id}:${g.id}:${h.shelter ?? h.shel ?? ''}`;
+    if (st.pileCache && st.pileCache.key === ck) return st.pileCache.pos;
+
+    let ax = g.home.x, ay = g.home.y, ang = 0.4;
+    const shId = h.shelter ?? h.shel;
+    const sh = (g.shelters || []).find(s => s && (s.id === shId || s.head === h.id || (s.people || []).includes(h.id)));
+    if (sh && Number.isFinite(sh.x) && Number.isFinite(sh.y)) {
+      ang = Number.isFinite(sh.angle) ? sh.angle : 0;
+      ax = sh.x + Math.cos(ang + Math.PI * 0.5) * 7.4;
+      ay = sh.y + Math.sin(ang + Math.PI * 0.5) * 7.4;
+    } else {
+      ax = g.home.x + 8.5;
+      ay = g.home.y + 6.5;
+    }
+    // Keep pile on dry land
+    if (typeof gh === 'function' && typeof WATER_Y !== 'undefined' && gh(ax, ay) < WATER_Y + 0.5) {
+      ax = g.home.x - 7.5;
+      ay = g.home.y - 5.5;
+    }
+    const pos = { x: ax, y: ay, angle: ang };
+    st.pileCache = { key: ck, pos };
+    return pos;
+  }
+
+  function appendHeroLogStack3D(W0, cw) {
+    if (!V3 || !V3.cargoW || !W0 || !W0.hero || W0.hero.dead) return cw;
+    const logs = W0.hero.logs || 0;
+    if (logs < 0.01) return cw;
+    const pos = heroLogPilePos(W0);
+    if (!pos) return cw;
+    const rs = heroRoofStats();
+    const frac = Math.max(0.08, Math.min(1, logs / Math.max(1, rs.need || 6)));
+    // Pyramid of 1..9 timber bundles (4 base + 3 mid + 2 top) reusing V3.cargoW (+0 draw calls!)
+    const nBundles = Math.max(1, Math.min(9, Math.ceil(frac * 9)));
+    const slots = [
+      [-1.55, 0.0, 0.0], [0.0, 0.0, 0.0], [1.55, 0.0, 0.0], [-0.8, 0.0, 1.45],
+      [-0.78, 0.95, 0.15], [0.78, 0.95, 0.15], [0.0, 0.95, 1.2],
+      [-0.38, 1.85, 0.35], [0.42, 1.85, 0.35]
+    ];
+    const ca = Math.cos(pos.angle), sa = Math.sin(pos.angle);
+    const baseY = typeof gh === 'function' ? gh(pos.x, pos.y) : 0;
+    const sc = V3.propsGLB ? 1.55 : 1.05;
+    const maxCap = V3.cargoW.instanceMatrix ? V3.cargoW.instanceMatrix.count : 600;
+    for (let i = 0; i < nBundles && cw < maxCap; i++) {
+      const [lx, ly, lz] = slots[i];
+      const wx = pos.x + lx * ca - lz * sa;
+      const wz = pos.y + lx * sa + lz * ca;
+      const wy = Math.max(baseY, typeof gh === 'function' ? gh(wx, wz) : baseY) + 0.55 + ly;
+      setInst3(V3.cargoW, cw++, wx, wy, wz, sc, sc, sc, pos.angle + (i % 2 ? 0.04 : -0.04), 0, 0);
+    }
+    return cw;
+  }
+
+  function trackHeroLogDelivery() {
+    if (!S || !heroOn()) { st.lastSeenLogs = null; return; }
+    const h = heroA();
+    const cur = S.hero.logs || 0;
+    if (!st.lastSeenLogs || st.lastSeenLogs.seed !== S.seed || st.lastSeenLogs.id !== h.id) {
+      st.lastSeenLogs = { seed: S.seed, id: h.id, logs: cur };
+      return;
+    }
+    const diff = cur - st.lastSeenLogs.logs;
+    if (diff >= 0.01) {
+      const rs = heroRoofStats();
+      st.logPulse = { delta: diff, total: cur, need: rs.need || 6, at: performance.now() };
+      st.lastSeenLogs.logs = cur;
+    } else if (cur < st.lastSeenLogs.logs - 0.1) {
+      st.lastSeenLogs.logs = cur;
+    }
+  }
+
+  function pickNearestForest() {
+    if (!S || !heroOn() || !hasContract()) return false;
+    const h = heroA();
+    const g = h && h.group != null && S._g.get(h.group);
+    if (!h || !g || !g.home) return false;
+    const min = workQueryMinute();
+    const cx = g.home.x, cy = g.home.y;
+    let best = null, bestD = Infinity;
+    for (let ci = 0; ci < 50; ci++) {
+      for (let cj = 0; cj < 50; cj++) {
+        const c = cj * 50 + ci;
+        if (!(S.ter && S.ter[c] === 'f') && !(Array.isArray(S.forest) && S.forest[c] >= 2)) continue;
+        const wx = ci * 20 + 10, wy = cj * 20 + 10;
+        const d = Math.hypot(wx - cx, wy - cy);
+        if (d > 220 || d >= bestD) continue;
+        const opt = queryWoodOption(wx, wy, min);
+        if (opt && opt.ok) { best = { x: opt.spot?.x ?? wx, y: opt.spot?.y ?? wy }; bestD = d; }
+      }
+    }
+    if (!best) return false;
+    st.forestEverPicked = true;
+    const mx = (cx + best.x) * 0.5, my = (cy + best.y) * 0.5;
+    if (V3 && V3.on && V3.ready && typeof fly3D === 'function') {
+      fly3D(mx, my, false, Math.max(210, Math.min(340, bestD * 2.1)));
+    } else if (typeof vt !== 'undefined') {
+      vt = { x: mx, y: my, z: 2.4 };
+    }
+    return onForestClick(best.x, best.y, true);
+  }
+
   function draw2D(ctx2, px) {
+    // 2D hero timber stack beside shelter/yard
+    const pilePos = heroLogPilePos(S);
+    if (pilePos && (S.hero?.logs || 0) >= 0.01) {
+      const rs = heroRoofStats();
+      const cnt = Math.max(1, Math.min(6, Math.ceil(((S.hero.logs || 0) / Math.max(1, rs.need || 6)) * 6)));
+      ctx2.save();
+      ctx2.translate(pilePos.x, pilePos.y);
+      ctx2.rotate(pilePos.angle);
+      ctx2.fillStyle = '#8b5a2b';
+      ctx2.strokeStyle = '#3c2510';
+      ctx2.lineWidth = px(0.9);
+      for (let i = 0; i < cnt; i++) {
+        const bx = (i % 3 - 1) * px(3.2), by = -Math.floor(i / 3) * px(2.4);
+        ctx2.fillRect(bx - px(1.4), by - px(1.0), px(2.8), px(2.0));
+        ctx2.strokeRect(bx - px(1.4), by - px(1.0), px(2.8), px(2.0));
+      }
+      ctx2.restore();
+    }
     const pv = currentPreview();
     if (!pv) { updatePins(null); return; }
     ctx2.save();
@@ -42754,16 +43819,23 @@ const DAY_SCENE = (() => {
 
     const wPin = plate.clientWidth || window.innerWidth || 1000;
     const hPin = plate.clientHeight || window.innerHeight || 700;
-    const clampX = x => (wPin <= 760 ? Math.max(108, Math.min(wPin - 108, x)) : Math.max(84, Math.min(wPin - 84, x)));
-    const tryPlace = (cx, cy, labelLen, isHero) => {
-      if (cy < (isHero ? 56 : 74) || cy > hPin - (isHero ? 96 : 112)) return false;
-      const bw = Math.min(260, Math.max(108, labelLen * 6.8 + 32)), bh = 28;
+    const isNarrow = wPin <= 760;
+    const topSafe = isNarrow ? 144 : 124;
+    const botSafe = isNarrow ? 210 : 112;
+    const clampX = (x, bw) => {
+      const half = Math.min((bw || 180) * 0.5 + 10, wPin * 0.5 - 12);
+      return Math.max(half, Math.min(wPin - half, x));
+    };
+    const tryPlace = (rawX, cy, labelLen, isHero) => {
+      if (cy < (isHero ? (isNarrow ? 116 : 64) : topSafe) || cy > hPin - (isHero ? (isNarrow ? 168 : 96) : botSafe)) return null;
+      const bw = Math.min(isNarrow ? Math.min(250, wPin - 24) : 260, Math.max(108, labelLen * 6.8 + 32)), bh = 28;
+      const cx = clampX(rawX, bw);
       const x1 = cx - bw * 0.5, y1 = cy - bh - 4, x2 = cx + bw * 0.5, y2 = cy + 4;
       for (const r of placedPins) {
-        if (x1 < r.x2 + 6 && x2 > r.x1 - 6 && y1 < r.y2 + 6 && y2 > r.y1 - 6) return false;
+        if (x1 < r.x2 + 6 && x2 > r.x1 - 6 && y1 < r.y2 + 6 && y2 > r.y1 - 6) return null;
       }
       placedPins.push({ x1, y1, x2, y2 });
-      return true;
+      return cx;
     };
 
     // 0. Clear hero pin ("Вы · Роха") so the player ALWAYS sees where they stand and what they're doing
@@ -42772,8 +43844,8 @@ const DAY_SCENE = (() => {
       const hsp = hp && projectWorld(hp.x, hp.y, 9.2);
       if (hsp) {
         const heroSub = heroLivingSub(h, g, rs);
-        const hx = clampX(hsp.x);
-        if (tryPlace(hx, hsp.y, h.name.length + heroSub.length + 5, true)) {
+        const hx = tryPlace(hsp.x, hsp.y, h.name.length + heroSub.length + 5, true);
+        if (hx != null) {
           shownIds.add(h.id);
           parts.push(`<button type="button" class="ds-pin is-hero" data-ds-hero-pin style="left:${hx.toFixed(0)}px;top:${hsp.y.toFixed(0)}px" title="Центрировать камеру на вашем герое">
             <i class="ds-pin-dot"></i><b>Вы · ${esc(h.name)}</b><span>${esc(heroSub)}</span>
@@ -42793,8 +43865,8 @@ const DAY_SCENE = (() => {
       const sub = capFirst(neighbourReturnWork(c.a.id)) || (isActive
         ? (tm.until != null ? `До ${fmtMin(tm.until)}` : 'Помогаете')
         : (c.opt && c.opt.ok ? 'Один на поле · подсобить' : 'Один на общем поле'));
-      const sx = clampX(sp.x);
-      if (!tryPlace(sx, sp.y, c.a.name.length + sub.length + 3)) continue;
+      const sx = tryPlace(sp.x, sp.y, c.a.name.length + sub.length + 3, false);
+      if (sx == null) continue;
       shownIds.add(c.a.id);
       neighborShown++;
       parts.push(`<button type="button" class="ds-pin${isActive ? ' is-active' : ''}${isHot ? ' is-hot' : ''}" data-ds-pin="${c.a.id}" style="left:${sx.toFixed(0)}px;top:${sp.y.toFixed(0)}px">
@@ -42810,8 +43882,8 @@ const DAY_SCENE = (() => {
         const p = personPos(item.a.id);
         const sp = p && projectWorld(p.x, p.y, 7.6);
         if (!sp) continue;
-        const sx = clampX(sp.x);
-        if (!tryPlace(sx, sp.y, item.a.name.length + item.sub.length + 3)) continue;
+        const sx = tryPlace(sp.x, sp.y, item.a.name.length + item.sub.length + 3, false);
+        if (sx == null) continue;
         shownIds.add(item.a.id);
         neighborShown++;
         const markHtml = item.badge
@@ -42823,7 +43895,8 @@ const DAY_SCENE = (() => {
       }
     }
 
-    // 3. Translucent woodpile caption during hover/inspect preview or active woodcut
+    // 3. Translucent woodpile caption, active woodcut badge, or growing hero log stack badge (СХ.2-3D)
+    trackHeroLogDelivery();
     if (pv && pv.kind === 'helpField' && (!pv.opt || pv.opt.ok) && pv.woodPos) {
       const sp = projectWorld(pv.woodPos.x, pv.woodPos.y, 4.5);
       if (sp) {
@@ -42837,6 +43910,48 @@ const DAY_SCENE = (() => {
       if (sp) {
         const tagTxt = pv.opt && Number.isFinite(pv.opt.until) ? `Выбранный лес · до ${fmtMin(pv.opt.until)}` : 'Выбранный лес';
         parts.push(`<div class="ds-wood-tag is-forest" style="left:${clampX(sp.x).toFixed(0)}px;top:${sp.y.toFixed(0)}px">${esc(tagTxt)}</div>`);
+      }
+    }
+    // Floating timber stack label / fresh delivery pulse beside hero's shelter
+    const pilePos = heroLogPilePos(S);
+    if (pilePos && (S.hero?.logs || 0) >= 0.01 && !st.focusScene) {
+      const psp = projectWorld(pilePos.x, pilePos.y, 4.4);
+      if (psp && psp.y >= topSafe && psp.y <= hPin - botSafe) {
+        const fresh = st.logPulse && (performance.now() - st.logPulse.at < 4500);
+        const needN = rs.need || 6;
+        const totStr = fmtNum(S.hero.logs, S.hero.logs < 0.1 ? 2 : 1);
+        const delStr = fresh ? fmtNum(st.logPulse.delta, st.logPulse.delta < 0.1 ? 2 : 1) : '';
+        const lbl = fresh
+          ? `+${delStr} воза · Изба ${totStr}/${needN}`
+          : `Брёвна на избу · ${totStr}/${needN}`;
+        const px = clampX(psp.x, lbl.length * 6.5 + 24);
+        let py = psp.y;
+        const hit = y => placedPins.some(r => px + 76 > r.x1 && px - 76 < r.x2 && y - 24 < r.y2 + 4 && y > r.y1 - 4);
+        if (hit(py)) {
+          if (!hit(py + 28) && py + 28 <= hPin - botSafe) py += 28;
+          else if (!hit(py - 28) && py - 28 >= topSafe) py -= 28;
+        }
+        parts.push(`<div class="ds-wood-tag is-pile${fresh ? ' is-pulse' : ''}" style="left:${px.toFixed(0)}px;top:${py.toFixed(0)}px">${esc(lbl)}</div>`);
+      }
+    }
+
+    // Р5: Parchment «Ваш двор» ribbon with brass key above the hero's own house (concept-v2/01-explore-clean.jpg)
+    if (h && h.house && !h.lodger && g && !st.focusScene && camDist3d < 440) {
+      const hh = (g.houses || []).find(x => x && x.id === h.house && !x.ruined);
+      if (hh) {
+        const ysp = projectWorld(hh.x, hh.y, 13.8);
+        if (ysp && ysp.y >= topSafe && ysp.y <= hPin - botSafe) {
+          const yx = clampX(ysp.x, 118);
+          let yy = ysp.y;
+          const hitY = y => placedPins.some(r => yx + 62 > r.x1 && yx - 62 < r.x2 && y - 28 < r.y2 + 4 && y > r.y1 - 4);
+          if (hitY(yy)) {
+            if (!hitY(yy - 30) && yy - 30 >= topSafe) yy -= 30;
+            else if (!hitY(yy + 30) && yy + 30 <= hPin - botSafe) yy += 30;
+          }
+          parts.push(`<button type="button" class="ds-yard-tag" data-ds-hero-house="${g.id}:${hh.id}" style="left:${yx.toFixed(0)}px;top:${yy.toFixed(0)}px" title="Ваш двор — открыть карточку избы">
+            <i class="ds-yard-key"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><circle cx="5.5" cy="6.5" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 8.6L13.5 14M11 11.5l1.6-1.6M12.2 12.7l1.5-1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></i><span>Ваш двор</span>
+          </button>`);
+        }
       }
     }
 
@@ -43638,6 +44753,7 @@ const DAY_SCENE = (() => {
     }
     st.inspectId = null;
     st.hoverId = null;
+    st.forestEverPicked = true;
     st.forestPick = { x, y };
     updateInspectPop(true);
     updateLead(true);
@@ -43749,6 +44865,16 @@ const DAY_SCENE = (() => {
         ev.stopPropagation();
         const h = heroA(), p = h && personPos(h.id);
         if (p && V3 && V3.on && typeof fly3D === 'function') fly3D(p.x, p.y, false, 155);
+        return;
+      }
+      const heroYard = ev.target.closest && ev.target.closest('[data-ds-hero-house]');
+      if (heroYard) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const [gid, hid] = String(heroYard.dataset.dsHeroHouse || '').split(':').map(Number);
+        if (Number.isFinite(gid) && Number.isFinite(hid) && typeof selectHouseCard === 'function') {
+          selectHouseCard(gid, hid);
+        }
         return;
       }
       const focusMiro = ev.target.closest && ev.target.closest('[data-ds-focus-miro]');
@@ -43975,6 +45101,10 @@ const DAY_SCENE = (() => {
   return {
     ownsMapWalk,
     pinnedPersonIds,
+    appendHeroLogStack3D,
+    heroLogPilePos,
+    pickNearestForest,
+    forestHintAvailable: () => !st.forestEverPicked && !st.focusScene && !activeTiming(),
     clockScale,
     clampTarget,
     resetSkip,
@@ -45743,6 +46873,12 @@ const CAMP_HUD = (() => {
     const sndOn = !!$('villageSound')?.checked;
     const drawerClosed = document.body.classList.contains('drawer-closed');
     const activeTab = document.querySelector('.ptabs [data-p].on')?.dataset.p || 'hero';
+    const isRoofTask = a.htask === 'roof' || S.hero.task === 'roof' || S.hero.task?.k === 'roof';
+    const heroLogs = Number.isFinite(S.hero.logs) ? S.hero.logs : 0;
+    const ownSite = g && g.site && g.site.kind === 'house' && g.site.owner === a.id ? g.site : null;
+    const showForestHint = !a.house && g && g.home && isRoofTask
+      && typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.forestHintAvailable === 'function'
+      && DAY_SCENE.forestHintAvailable();
 
     // Update 4-season SVG ring on every tick smoothly
     const cRing = $('campYearRing');
@@ -45752,7 +46888,8 @@ const CAMP_HUD = (() => {
     }
 
     const key = [
-      a.id, Math.round((a.wealth || 0) * 10), Math.floor(a.age), a.role, a.job, a.house, a.lodger, a.shel,
+      a.id, Math.round((a.wealth || 0) * 10), Math.round(heroLogs * 100), Math.floor(a.age), a.role, a.job, a.house, a.lodger, a.shel,
+      isRoofTask, showForestHint, ownSite ? Math.round((ownSite.prog || 0) * 10) : 0,
       g ? `${g.id}:${g.name}:${g.members.length}:${!!g.home}` : '0',
       asks.map(x => x.id).join(','), trouble, embersCnt, openOrds, drafts,
       work.text, work.tip, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
@@ -45800,6 +46937,11 @@ const CAMP_HUD = (() => {
       if (embersCnt > 0) {
         pills.push(`<button type="button" class="ca-pill ca-ember" data-camp="embers" title="Что назревает в деревне и округе">
           <i class="ca-dot"></i><span>Угли · ${embersCnt}</span>
+        </button>`);
+      }
+      if (showForestHint) {
+        pills.push(`<button type="button" class="ca-pill ca-forest" data-camp="pickforest" title="Показать ближайший разрешённый лес, чтобы указать лесосеку на карте">
+          <i class="ca-ico"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" style="fill:currentColor"><path d="M8 1.5L3.5 8h2.2L2.8 12.5h4.2V15h2v-2.5h4.2L10.3 8h2.2z"/></svg></i><span>Выбрать лес на карте</span>
         </button>`);
       }
       if (toast) {
@@ -45853,6 +46995,37 @@ const CAMP_HUD = (() => {
       const openChron = !drawerClosed && activeTab === 'chron';
       const openFates = !drawerClosed && activeTab === 'fates';
 
+      let roofProgHtml = '';
+      if (!a.house && g && g.home && (isRoofTask || heroLogs >= 0.01 || ownSite)) {
+        if (ownSite) {
+          const pct = Math.max(4, Math.min(100, Math.round(((ownSite.prog || 0) / Math.max(1, ownSite.need || 1)) * 100)));
+          roofProgHtml = `<button type="button" class="chc-roof" data-camp="logpile" title="Показать стройку вашей избы на карте">
+            <span class="chc-roof-lbl">Сруб вашей избы · ${pct}\u00A0%</span>
+            <span class="chc-roof-bar"><i style="width:${pct}%"></i></span>
+          </button>`;
+        } else {
+          let needN = 6;
+          try {
+            const hs = typeof SIM !== 'undefined' && typeof SIM.heroSeason === 'function' ? SIM.heroSeason(S) : null;
+            if (hs && Number.isFinite(hs.need)) needN = hs.need;
+            else if (hs && hs.task && Number.isFinite(hs.task.need)) needN = hs.task.need;
+          } catch (e) {}
+          const pct = Math.max(0, Math.min(100, Math.round((heroLogs / Math.max(1, needN)) * 100)));
+          const logsStr = heroLogs > 0 && heroLogs < 0.1
+            ? heroLogs.toFixed(2).replace('.', ',')
+            : heroLogs.toFixed(1).replace('.', ',');
+          const lbl = heroLogs >= needN
+            ? `Леса хватает (${logsStr} из ${needN} возов) · ждём места под сруб`
+            : `Своя изба: ${logsStr} из ${needN} возов брёвен`;
+          roofProgHtml = `<button type="button" class="chc-roof" data-camp="logpile" title="Показать ваши сложенные брёвна у двора">
+            <span class="chc-roof-lbl">${esc(lbl)}</span>
+            <span class="chc-roof-bar"><i style="width:${Math.max(heroLogs > 0 ? 5 : 0, pct)}%"></i></span>
+          </button>`;
+        }
+      }
+
+      hud.classList.toggle('has-roof', !!roofProgHtml);
+      hud.classList.toggle('has-intents', drafts > 0);
       heroCard.innerHTML = `
         ${drafts > 0 ? `<button type="button" class="chc-intents" data-camp="tab:hero" title="Ваши намерения исполнятся на рассвете">Намерения на завтра · <b>${drafts}</b></button>` : ''}
         <div class="chc-body">
@@ -45873,6 +47046,7 @@ const CAMP_HUD = (() => {
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9.5" r="2.2"/><path d="M16 14.2c2.5.4 4.5 2.5 4.5 5.3"/></svg>${esc(famTxt)}
               </span>
             </div>
+            ${roofProgHtml}
             <div class="chc-foot">
               ${S.hero.task && S.hero.decide
                 ? `<button type="button" class="chc-now" data-change-work title="${esc(work.tip)}"><em>${pendingWork() ? 'Решение на завтра' : 'Сменить дело'}</em> · ${esc(work.text)}</button>`
@@ -46146,6 +47320,29 @@ const CAMP_HUD = (() => {
         }
         if (act === 'embers') {
           $('indEmbersBtn')?.click();
+          return;
+        }
+        if (act === 'pickforest') {
+          if (typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.pickNearestForest === 'function') {
+            DAY_SCENE.pickNearestForest();
+            updateCampaignHud(true);
+          }
+          return;
+        }
+        if (act === 'logpile') {
+          const a = heroA(), g = a && a.group != null && S._g.get(a.group);
+          const ownSite = g && g.site && g.site.kind === 'house' && g.site.owner === a.id ? g.site : null;
+          const pos = ownSite
+            ? { x: ownSite.x, y: ownSite.y }
+            : (typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.heroLogPilePos === 'function' ? DAY_SCENE.heroLogPilePos(S) : null);
+          if (pos) {
+            if (typeof stopPersonFollow === 'function') stopPersonFollow();
+            if (typeof V3 !== 'undefined' && V3.on && typeof fly3D === 'function') {
+              fly3D(pos.x, pos.y, false, 95);
+            } else if (typeof vt !== 'undefined') {
+              vt = { x: pos.x, y: pos.y, z: 3.2 };
+            }
+          }
           return;
         }
         if (act.startsWith('tab:')) {
@@ -46669,6 +47866,7 @@ const CAMP_CARDS = (() => {
           <h4 class="ci-kicker">Что вам известно</h4>
           <ul class="ci-facts">${facts.map(f => `<li class="${f.cls || ''}"><span class="ci-fico">${f.icon}</span><span>${f.html}</span></li>`).join('')}</ul>
         </div>
+        ${typeof meetHtml === 'function' && a.id !== h.id ? meetHtml(a) : ''}
         ${acts.length ? `<div class="ci-sec"><h4 class="ci-kicker">Ваши дела с ${esc(nameInstr(a))}</h4><div class="ci-acts">${acts.join('')}</div></div>` : ''}
         <div class="ci-foot-acts">
           <button type="button" id="cfollow" aria-pressed="${follow}">${follow ? 'Не следить' : 'Следить'}</button>
