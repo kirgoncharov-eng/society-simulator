@@ -115,6 +115,7 @@ function choiceTick() {
   yearTick();
   ffTick();
   sideAsksRender();
+  if (S && CHOICE.rivalT !== S.tick) { CHOICE.rivalT = S.tick; rivalTick(); }
   const last = SIM.heroAsks(S).last;
   if (last && last.t !== CHOICE.saidT) { CHOICE.saidT = last.t; if (S.tick - last.t < 3) { GUIDE.toast = `${last.late ? 'Решилось само' : 'Решено'}: ${last.label}. ${last.txt || ''}`.trim(); GUIDE.toastAt = S.tick; heroGuideRender(true); } }
 }
@@ -174,7 +175,7 @@ document.addEventListener('click', async ev => {
 function heroPowerHtml(a, g) {
   if (typeof SIM.heroPower !== 'function' || a.age < 18) return '';
   const P = SIM.heroPower(S);
-  if (!P || !P.L) return P && P.leader ? `<div class="rel hero-power"><b>Вы — глава «${esc(g.name)}»</b><p class="note">Держите людей: недовольные уходят или ищут нового вождя. Дружина и порядок берегут от переворота, а слишком большая доля в общем хлебе — копит обиду.</p>${heroPromisesHtml(a)}</div>` : '';
+  if (!P || !P.L) return P && P.leader ? `<div class="rel hero-power"><b>Вы — глава «${esc(g.name)}»</b><p class="note">Держите людей: недовольные уходят или ищут нового вождя. Дружина и порядок берегут от переворота, а слишком большая доля в общем хлебе — копит обиду.</p>${heroRivalHtml(a)}${heroPromisesHtml(a)}</div>` : '';
   const needN = Math.floor(P.need * P.of) + 1, pct = Math.min(100, Math.round(100 * P.frac / Math.max(0.01, P.need)));
   const names = P.sup.slice(0, 6).map(id => personBtn(id)).join(', ');
   const acts = [
@@ -186,8 +187,46 @@ function heroPowerHtml(a, g) {
   return `<div class="rel hero-power"><b>Дорога к власти</b> <small class="note">во главе «${esc(g.name)}» — ${esc(P.Lname)}</small>
     <div class="hp-meter" title="Сколько людей встанут за вас против вождя"><i style="width:${pct}%"></i></div>
     <p class="note">За вас встанут ${P.n} из ${P.of}${names ? `: ${names}` : ''}. Чтобы взять власть, нужно ${needN}${P.rets ? ` — у вождя ${P.rets} в дружине, они за него` : ''}. Доверие растёт от пиров, от помощи в голод и честных рядов; падает от отказов и обид.</p>
-    <div class="fbtn">${acts}</div>${heroGatheringHtml(a)}${heroPromisesHtml(a)}${heroFavorsHtml(a)}</div>`;
+    <div class="fbtn">${acts}</div>${heroRivalHtml(a)}${heroGatheringHtml(a)}${heroPromisesHtml(a)}${heroFavorsHtml(a)}</div>`;
 }
+// КМ10.4: the pretender as the world sees him — whose yards he goes round, what they resent, what may still be done
+const RIVAL_LVL = { far: 'пока далеко', near: 'близко', ready: 'людей хватает' };
+function heroRivalHtml(a) {
+  const R = typeof SIM.heroRival === 'function' && SIM.heroRival(S);
+  if (!R) return '';
+  if (R.quiet) return R.you ? `<p class="note hero-rival-quiet">Сейчас ${esc(R.why)}.</p>` : '';
+  const pct = Math.min(100, Math.round(100 * R.frac / Math.max(0.01, R.need)));
+  const yard = y => `<li>${personBtn(y.id)}${y.thin ? ' <small class="gath-tag">едва склоняется</small>' : ''}${y.why.length ? `<span class="note"> — ${esc(y.why.join('; '))}</span>` : ''}</li>`;
+  const shown = R.yards.slice(0, 8), more = R.yards.length - shown.length;
+  const can = (R.can || []).map(c => `<li>${esc(c.text.charAt(0).toUpperCase() + c.text.slice(1))}${c.k === 'share' ? `<div class="fbtn"><button type="button" data-hero-share="low">Малая доля</button><button type="button" data-hero-share="mid">Как заведено</button></div>` : ''}</li>`).join('');
+  const head = R.you ? `Под вас копает ${personBtn(R.ch)}` : `${personBtn(R.ch)} метит на место ${esc(R.Lname)}`;
+  return `<details class="hero-rival rival-${R.level}" ${R.level !== 'far' ? 'open' : ''}><summary>Претендент: ${esc(R.name)} — за него ${R.n} из ${R.of}, нужно ${R.needN} · ${RIVAL_LVL[R.level]}</summary>
+    <p class="rel">${head}.${R.motive.length ? ` <small class="note">${esc(R.motive.join('; ').replace(/^./, c => c.toUpperCase()))}.</small>` : ''}</p>
+    <div class="hp-meter rival-meter" title="Сколько людей уже за претендента — против того, сколько нужно для переворота"><i style="width:${pct}%"></i></div>
+    <p class="note">${R.level === 'ready' ? 'Людей у него уже хватает: переворот может случиться в любой месяц.' : R.level === 'near' ? `До переворота ему не хватает ${Math.max(1, R.needN - R.n)}.` : `Пока далеко: не хватает ${Math.max(1, R.needN - R.n)}.`}${R.rets ? ` В дружине ${R.you ? 'у вас' : `у ${esc(R.Lname)}`} ${R.rets} — они ${R.you ? 'за вас' : 'за главу'}.` : ''}${R.guard ? ' Обычай наследования бережёт власть рода.' : ''}${R.split ? ' Даже без переворота недовольные могут уйти с ним и поставить свою деревню.' : ''}${R.cool ? ` После недавнего переворота деревня ждёт ещё ${esc(dayWord(R.cool))}.` : ''}</p>
+    ${R.yards.length ? `<b>Обходит дворы</b><ul class="favor-list">${shown.map(yard).join('')}</ul>${more > 0 ? `<p class="note">и ещё ${more}</p>` : ''}` : '<p class="note">Пока никто не готов встать за него.</p>'}
+    <p class="note"><b>На что ропщут:</b> ${esc(R.grievances)}</p>
+    ${R.you ? (can ? `<b>Что ещё можно сделать</b><ul class="favor-list">${can}</ul>` : '') : `<p class="note">${R.lean > 0 ? 'Вы и сами склоняетесь к нему.' : 'Вы — не с ним.'}</p>`}
+    <p class="note">Переворота по счёту дней не бывает: пока за него меньше нужного, власть ${R.you ? 'ваша' : 'у главы'}.</p></details>`;
+}
+// a letter when the pretender comes closer (the level rises): time does not stop
+function rivalTick() {
+  const R = heroOn() && typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
+  const lvl = R && !R.quiet ? R.level : null, key = R && !R.quiet ? `${R.ch}:${lvl}` : '';
+  const rank = { far: 0, near: 1, ready: 2 };
+  if (key !== CHOICE.rival) {
+    const old = CHOICE.rival ? CHOICE.rival.split(':') : null;
+    CHOICE.rival = key;
+    if (lvl && lvl !== 'far' && (!old || +old[0] !== R.ch || rank[lvl] > rank[old[1]]))
+      campNote(`<em>Претендент · ${esc(SIM.date(S.tick))}</em><p><b>${esc(R.name)}</b> ${R.you ? 'копает под вас' : `метит на место ${esc(R.Lname)}`}: за него уже ${R.n} из ${R.of}, нужно ${R.needN}.${lvl === 'ready' ? ' Людей хватает — переворот может случиться в любой месяц.' : ''}</p><div class="fbtn"><button type="button" data-note-rival>Подробнее</button></div>`, 20000);
+  }
+}
+document.addEventListener('click', ev => {
+  const t = ev.target.closest && ev.target.closest('[data-note-rival]');
+  if (!t) return;
+  const el = $('campNote'); if (el) el.hidden = true;
+  if (typeof openHeroPane === 'function') openHeroPane();
+});
 // КМ10.3: the word given to the village — before the gathering a way to win people, after it the terms of the rule
 const PROMISE_ST = { given: 'дано', kept: 'держите', broken: 'нарушено' };
 function heroPromisesHtml(a) {
