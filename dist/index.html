@@ -21298,7 +21298,7 @@ function pactCmd(S, o) {
   U.gs.push(B.id); U.join[B.id] = S.tick; U.join[g.id] = U.join[g.id] ?? S.tick; U.lead[B.id] = B.leader;
   const names = U.gs.map(id => `«${(unionG(S, id) || {}).name}»`);
   const ev = log(S, 'alliance', U.gs.length > 2 ? `«${B.name}» входит в договор союза ${names.slice(0, -1).join(', ')}` : `${names.join(' и ')} заключают договор союза`,
-    (g.home.x + B.home.x) / 2, (g.home.y + B.home.y) / 2, g.hue, { why: sent([`${UNION_WORD[share]}: каждую весну, лето, осень и зиму деревни кладут в общий сбор ${Math.round(UNION_RATE[share] * 100)} доли из амбара`, 'кому не хватит хлеба, того кормит сбор', 'кто выйдет, заберёт то, что положил и не получил назад', ...w.yes]), who: [a.id, B.leader].filter(Boolean), gs: [g.id, B.id] });
+    (g.home.x + B.home.x) / 2, (g.home.y + B.home.y) / 2, g.hue, { why: sent([`${UNION_WORD[share]}: каждую весну, лето, осень и зиму деревни кладут в общий сбор ${Math.round(UNION_RATE[share] * 100)} ${pl(Math.round(UNION_RATE[share] * 100), 'долю', 'доли', 'долей')} из ста своего амбара`, 'кому не хватит хлеба, того кормит сбор', 'кто выйдет, заберёт то, что положил и не получил назад', ...w.yes]), who: [a.id, B.leader].filter(Boolean), gs: [g.id, B.id] });
   bio(S, a, 'alliance', `Заключает договор союза с «${B.name}»`, ev.id);
   unionNote(S, U, `«${B.name}» входит в договор: ${w.yes.join('; ') || 'согласны'}`, 'join');
   if (H.unionNo) delete H.unionNo[B.id];
@@ -37394,20 +37394,22 @@ document.addEventListener('click', ev => {
 // beforehand. A letter when the store feeds a village or a village leaves.
 const UNION_UI = { n: null };
 const unionM = v => String(Math.round(v * 10) / 10).replace('.', ',');
+const unionPl = (n, a, b, c) => { const k = Math.abs(n) % 100, j = k % 10; return k > 10 && k < 20 ? c : j === 1 ? a : j > 1 && j < 5 ? b : c; };
+const unionMer = v => { const r = Math.round(v * 10) / 10; return `${unionM(r)} ${r !== Math.round(r) ? 'меры' : unionPl(r, 'мера', 'меры', 'мер')}`; };
 function heroUnionHtml(a) {
   if (typeof SIM.unionView !== 'function') return '';
   const V = SIM.unionView(S); if (!V) return '';
   if (!V.members && !(V.offers || []).length && !V.ended && !V.notes.length) return V.chief ? '<div class="rel hero-union"><b>Договор союза</b> <p class="note">Союзников нет. Договор заключают с теми, с кем уже в союзе: сначала «Звать в союз» на совете сезона.</p></div>' : '';
   const will = w => w ? `<span class="${w.ok ? 'hu-yes' : 'hu-no'}">${w.ok ? 'согласятся' : 'откажут'}: ${esc(w.why.join('; '))}</span>` : '';
-  const mem = m => `<li><b>«${esc(m.name)}»</b>${m.self ? ' <small>(ваша)</small>' : m.lead ? ` <small>глава ${esc(m.lead)}</small>` : ''}${m.hungry ? ' <small class="hu-no">амбар пуст</small>' : ''}<br>
+  const mem = m => `<li><b>«${esc(m.name)}»</b>${m.self ? ' <small>(ваша)</small>' : m.lead ? ` <small>глава ${esc(m.lead)}</small>` : ''}${m.hungry ? ' <small class="hu-no">голодают</small>' : ''}<br>
     <span class="note">положила ${unionM(m.paid)}, получила ${unionM(m.got)}; выйдет — заберёт ${unionM(m.rest)}; в амбаре ${unionM(m.perHead)} на едока, в этот сбор положит ${unionM(m.next)}${m.gain.length ? `. Выгода: ${esc(m.gain.join('; '))}` : ''}</span>
     ${V.can && !m.self ? ` <button type="button" data-pact="leave:${m.g}" title="«${esc(m.name)}» заберёт из сбора своё: ${unionM(m.rest)} меры. Их глава вам этого не забудет">Отказать в договоре</button>` : ''}</li>`;
   const offer = o => `<li><b>«${esc(o.name)}»</b> <small>${o.n} чел., глава ${esc(o.lead)}</small>${o.hungry ? ' <small>недавно голодали</small>' : ''}<br>
     <span class="note">${V.members ? `в сбор положат ${unionM(o.pay[V.share])} за сезон` : `малый вклад: они ${unionM(o.pay.low)}, вы ${unionM(o.mine.low)} за сезон; большой: они ${unionM(o.pay.high)}, вы ${unionM(o.mine.high)}`}${o.gain.length ? `. Выгода: ${esc(o.gain.join('; '))}` : ''}</span><br>
     ${V.members ? will(o.will[V.share]) : `малый — ${will(o.will.low)}<br>большой — ${will(o.will.high)}`}${o.no ? `<br><small class="note">В этом сезоне уже отказали: ${esc(o.no)}</small>` : ''}
     ${V.can ? `<div class="fbtn">${V.members ? `<button type="button" data-pact="join:${o.g}:${V.share}">Звать в договор</button>` : `<button type="button" data-pact="join:${o.g}:low" title="Каждый сезон каждая деревня кладёт 3 доли из ста своего амбара">Договор: малый вклад</button><button type="button" data-pact="join:${o.g}:high" title="Каждый сезон каждая деревня кладёт 8 долей из ста своего амбара">Договор: большой вклад</button>`}</div>` : ''}</li>`;
-  const head = V.members ? `<p class="note">С ${esc(SIM.date(V.since))}, ${esc(V.shareWord)}: в начале каждого сезона каждая деревня кладёт ${V.rate} долей из ста своего амбара. Голодный амбар (меньше 1,2 меры на едока) кормит сбор. Кто выйдет, заберёт то, что положил и не получил назад.</p>
-    <p><b>Общий сбор: ${unionM(V.pot)} меры</b> <small class="note">полон при ${unionM(V.full)}; следующий сбор через ${V.nextLevy} ${V.nextLevy % 10 === 1 && V.nextLevy % 100 !== 11 ? 'день' : 'дней'}</small></p>
+  const head = V.members ? `<p class="note">С ${esc(SIM.date(V.since))}, ${esc(V.shareWord)}: в начале каждого сезона каждая деревня кладёт ${V.rate} ${unionPl(V.rate, 'долю', 'доли', 'долей')} из ста своего амбара. Голодный амбар (меньше 1,2 меры на едока) кормит сбор. Кто выйдет, заберёт то, что положил и не получил назад.</p>
+    <p><b>Общий сбор: ${unionMer(V.pot)}</b> <small class="note">полон при ${unionMer(V.full)}; следующий сбор через ${V.nextLevy} ${V.nextLevy % 10 === 1 && V.nextLevy % 100 !== 11 ? 'день' : 'дней'}</small></p>
     <ul>${V.members.map(mem).join('')}</ul>
     ${V.can ? `<div class="fbtn"><button type="button" data-pact="leave:${V.home}" title="Каждая деревня заберёт своё, остаток сбора — вам">Выйти из договора</button></div>` : V.why ? `<p class="note">${esc(V.why)}.</p>` : ''}`
     : V.ended ? `<p class="note">Договор кончился ${esc(SIM.date(V.ended.t))}: ${esc(V.ended.why)}.</p>` : `<p class="note">Договор — это условия союза: каждый сезон деревни кладут долю амбара в общий сбор; голодную кормит сбор; выйти может каждая и забрать своё.</p>`;

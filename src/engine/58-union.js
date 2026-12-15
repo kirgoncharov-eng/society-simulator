@@ -68,7 +68,7 @@ function pactCmd(S, o) {
   U.gs.push(B.id); U.join[B.id] = S.tick; U.join[g.id] = U.join[g.id] ?? S.tick; U.lead[B.id] = B.leader;
   const names = U.gs.map(id => `«${(unionG(S, id) || {}).name}»`);
   const ev = log(S, 'alliance', U.gs.length > 2 ? `«${B.name}» входит в договор союза ${names.slice(0, -1).join(', ')}` : `${names.join(' и ')} заключают договор союза`,
-    (g.home.x + B.home.x) / 2, (g.home.y + B.home.y) / 2, g.hue, { why: sent([`${UNION_WORD[share]}: каждую весну, лето, осень и зиму деревни кладут в общий сбор ${Math.round(UNION_RATE[share] * 100)} доли из амбара`, 'кому не хватит хлеба, того кормит сбор', 'кто выйдет, заберёт то, что положил и не получил назад', ...w.yes]), who: [a.id, B.leader].filter(Boolean), gs: [g.id, B.id] });
+    (g.home.x + B.home.x) / 2, (g.home.y + B.home.y) / 2, g.hue, { why: sent([`${UNION_WORD[share]}: каждую весну, лето, осень и зиму деревни кладут в общий сбор ${Math.round(UNION_RATE[share] * 100)} ${pl(Math.round(UNION_RATE[share] * 100), 'долю', 'доли', 'долей')} из ста своего амбара`, 'кому не хватит хлеба, того кормит сбор', 'кто выйдет, заберёт то, что положил и не получил назад', ...w.yes]), who: [a.id, B.leader].filter(Boolean), gs: [g.id, B.id] });
   bio(S, a, 'alliance', `Заключает договор союза с «${B.name}»`, ev.id);
   unionNote(S, U, `«${B.name}» входит в договор: ${w.yes.join('; ') || 'согласны'}`, 'join');
   if (H.unionNo) delete H.unionNo[B.id];
