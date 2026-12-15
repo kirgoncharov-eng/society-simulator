@@ -243,6 +243,21 @@ const CAMP_CARDS = (() => {
     const sameGroup = h && a.group != null && a.group === h.group;
     const L = g && S._a.get(g.leader);
 
+    // 0. КМ10.4 Pretender & yard-visiting context right on the person card
+    const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
+    if (rival && !rival.quiet) {
+      if (rival.ch === a.id) {
+        const stTxt = rival.level === 'ready' ? 'людей хватает для переворота' : rival.level === 'near' ? 'уже близко к перевороту' : 'пока далеко';
+        facts.push({ icon: ICO.warn, cls: 'is-warn', html: `<b>Претендент на власть:</b> ${rival.n} из ${rival.needN} голосов (${stTxt})` });
+      } else if (rival.you) {
+        const ry = (rival.yards || []).find(y => y.id === a.id);
+        if (ry) {
+          const whyTxt = (ry.why || []).length ? ry.why.join(', ') : 'ропщет на порядки';
+          facts.push({ icon: ICO.warn, cls: 'is-warn', html: `<b>Склоняется к ${esc(rival.name)}:</b> ${esc(whyTxt)}${ry.thin ? ' · можно вернуть добрым делом' : ''}` });
+        }
+      }
+    }
+
     // 1. Need from КМ10.1 if applicable
     if (favorEntry && favorEntry.need) {
       facts.push({ icon: ICO.need, html: `<b>Нужда:</b> ${esc(favorEntry.need.text)}`, cls: 'is-need' });
@@ -317,15 +332,21 @@ const CAMP_CARDS = (() => {
       if (dsHtml) out.push(dsHtml);
     }
 
+    // КМ11.1: check if a visit is possible today (or if person/hero is away)
+    const visit = typeof SIM.visitView === 'function' ? SIM.visitView(S, a.id) : null;
+    const visitBlocked = visit && !visit.ok;
+    const blockWhy = visitBlocked ? (visit.away ? `Нет дома: ${visit.away}` : capFirst(visit.why || 'Сейчас не дойти')) : '';
+    const walkNote = visit && visit.ok && !visit.here && visit.km > 0 ? ` · идти ${String(visit.km).replace('.', ',')} км` : '';
+
     // 1. КМ10.1 Help in need (favor)
     if (favorInfo && favorInfo.entry && favorInfo.entry.need) {
       const f = favorInfo.all, n = favorInfo.entry.need;
-      const can = !n.busy && !f.wait && (n.give === 'work' || (n.give === 'logs' ? f.logs >= 3 : h.wealth >= n.cost));
-      const sub = can
-        ? 'Помощь оставит человека обязанным вам'
-        : n.busy ? 'Сейчас нельзя выполнить'
-          : f.wait ? `Следующая помощь через ${typeof dayWord === 'function' ? dayWord(f.wait) : f.wait + ' дн.'}`
-            : `Не хватает запаса (у вас ${typeof measW === 'function' ? measW(h.wealth) : Math.round(h.wealth)})`;
+      const can = !visitBlocked && !n.busy && !f.wait && (n.give === 'work' || (n.give === 'logs' ? f.logs >= 3 : h.wealth >= n.cost));
+      const sub = visitBlocked ? blockWhy
+        : can ? `Помощь оставит человека обязанным вам${walkNote}`
+          : n.busy ? 'Сейчас нельзя выполнить'
+            : f.wait ? `Следующая помощь через ${typeof dayWord === 'function' ? dayWord(f.wait) : f.wait + ' дн.'}`
+              : `Не хватает запаса (у вас ${typeof measW === 'function' ? measW(h.wealth) : Math.round(h.wealth)})`;
       out.push(`<button type="button" class="ci-act${can ? ' primary' : ' locked'}" data-hero-cmd="favor:${a.id}" ${can ? '' : 'disabled'}>
         <b>${can ? '' : ICO.lock}${esc(n.act)}</b><small>${esc(sub)}</small>
       </button>`);
@@ -336,28 +357,28 @@ const CAMP_CARDS = (() => {
       const cc = SIM.courtChoices(S, h.id, 24).find(c => c.id === a.id);
       if (cc) {
         const lbl = h.sex === 'f' ? `Позвать ${a.name} в мужья` : `Посвататься к ${a.name}`;
-        const sub = `${cc.likely ? 'Скорее согласится' : 'Скорее откажет'}${cc.why && cc.why.length ? ` · ${cc.why[0]}` : ''}`;
-        out.push(`<button type="button" class="ci-act primary" data-hero-cmd="court:${a.id}"><b>${esc(lbl)}</b><small>${esc(sub)}</small></button>`);
+        const sub = visitBlocked ? blockWhy : `${cc.likely ? 'Скорее согласится' : 'Скорее откажет'}${cc.why && cc.why.length ? ` · ${cc.why[0]}` : ''}${walkNote}`;
+        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : ' primary'}" data-hero-cmd="court:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}${esc(lbl)}</b><small>${esc(sub)}</small></button>`);
       }
     }
 
     // 3. Ryads (lodge, share field, pledge) inside same village
     if (sameG && g && g.home) {
       if (!h.house && a.house) {
-        out.push(`<button type="button" class="ci-act${!out.length ? ' primary' : ''}" data-hero-deal="lodge:${a.id}"><b>Проситься на постой</b><small>Ночевать в избе ${esc(a.name)} за долю зерна</small></button>`);
+        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : !out.length ? ' primary' : ''}" data-hero-deal="lodge:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}Проситься на постой</b><small>${visitBlocked ? esc(blockWhy) : `Ночевать в избе ${esc(a.name)} за долю зерна`}</small></button>`);
       }
       if ((g.fields || []).some(x => x.owner === a.id && !x.pledge && !x.share)) {
-        out.push(`<button type="button" class="ci-act" data-hero-deal="share:${a.id}"><b>Взять поле исполу</b><small>Пахать поле за половину урожая</small></button>`);
+        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : ''}" data-hero-deal="share:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}Взять поле исполу</b><small>${visitBlocked ? esc(blockWhy) : 'Пахать поле за половину урожая'}</small></button>`);
       }
       if ((a.wealth || 0) > 10 && (h.house || (g.fields || []).some(x => x.owner === h.id))) {
-        out.push(`<button type="button" class="ci-act" data-hero-deal="pledge:${a.id}"><b>Попросить зерна в заклад</b><small>Под залог двора или поля</small></button>`);
+        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : ''}" data-hero-deal="pledge:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}Попросить зерна в заклад</b><small>${visitBlocked ? esc(blockWhy) : 'Под залог двора или поля'}</small></button>`);
       }
       // 4. Guardian if hero has small children and this person is not an enemy/rival
       const hasSmall = (S.kids || []).some(k => k.mo === h.id || k.fa === h.id);
       const curWard = typeof wardOf === 'function' ? wardOf(h) : null;
       const rel = relationToHero(h, a);
       if (hasSmall && rel.tone !== 'bad' && a.id !== h.spouse && a.age >= 20 && a.age < 60 && (!curWard || curWard.id !== a.id)) {
-        out.push(`<button type="button" class="ci-act" data-hero-cmd="guardian:${a.id}"><b>Назвать опекуном детей</b><small>Присмотрит за малыми, если с вами случится беда</small></button>`);
+        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : ''}" data-hero-cmd="guardian:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}Назвать опекуном детей</b><small>${visitBlocked ? esc(blockWhy) : 'Присмотрит за малыми, если с вами случится беда'}</small></button>`);
       }
     }
 
