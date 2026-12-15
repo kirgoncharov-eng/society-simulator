@@ -1599,6 +1599,12 @@ body.clean-hud .camp-note,body.exp .camp-note,body.atl .camp-note{display:none}
 .camp-note .cn-more{margin-top:6px;min-height:26px;padding:0 10px;border-radius:7px;border:1px solid rgba(154,114,54,.55);background:#fbf6ea;color:#2c2217;font:600 12px Inter,system-ui,sans-serif;cursor:pointer}
 .camp-note .cn-more:hover{background:#fffdf7;border-color:#966820}
 /* СХ.3 «Совет сезона»: questions aside (over the hero's card) and the council's list */
+.hero-rival { margin-top: 8px; }
+.hero-rival > summary { cursor: pointer; font-weight: 600; }
+.hero-rival.rival-near > summary { color: #9a6a12; }
+.hero-rival.rival-ready > summary { color: #a23a22; }
+.rival-meter i { background: #a23a22; }
+.hero-rival-quiet { margin-top: 6px; }
 .camp-asks{position:fixed;left:16px;bottom:128px;z-index:29;width:min(380px,calc(100vw - 32px));max-height:46vh;overflow:auto;padding:10px 12px;border-radius:11px;
   background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);border:1.5px solid rgba(154,114,54,.70);color:#2c241b;
   box-shadow:0 10px 26px rgba(28,20,8,.22),inset 0 0 0 1.5px rgba(255,252,244,.72);font:13px/1.4 Inter,system-ui,sans-serif;animation:cnIn .45s ease-out}
@@ -18426,6 +18432,74 @@ function promiseRefuge(S, g, m) {
   }
   return best;
 }
+/* ---------- КМ10.4 Претендент виден заранее: who digs under the chief, whose yards he goes round, what they resent ---------- */
+// The world's coups come from the monthly reckoning (61-monthly): the most forceful free member (pretenderOf) rises
+// when more of the village leans to him (supportOf) than the threshold (coupNeed) allows, and the dice agree. All of
+// that but the dice can be read on any day, so the page shows the hero the same pretender the world would raise:
+// - who he is and why he wants the place (his ambition, his rivalry with the chief, his whispering);
+// - whose yards he goes round: those who would stand with him, each with the reasons from the terms of leanOf;
+// - how close he is: his backers against the share he needs, and whether the discontented might go off with him;
+// - for the hero who is chief, what he may still do: the share he takes, the hungry and roofless among the backers,
+//   those who only just lean to the pretender, the retinue.
+// No coup comes on a timer and nothing here changes the world: no S.rng, no state (tools/rival-check.mjs checks it).
+const RIVAL_NEAR = 0.7, RIVAL_THIN = 0.25;
+
+// why m leans to the pretender ch rather than to the chief L: the terms of leanOf, named for the chief's eyes
+function rivalParts(S, L, ch, m, you) {
+  const r = [], add = (v, why) => { if (v) r.push([v, why]); };
+  const Ld = you ? 'вам' : nameCase(L, 'dative'), Lg = you ? 'ваш' : nameCase(L, 'genitive');
+  const tc = m.trust[ch.id] || 0, tl = m.trust[L.id] || 0;
+  add(tc, `${tc > 0 ? 'верит' : 'не верит'} ${nameCase(ch, 'dative')}`);
+  add(-tl, `${tl > 0 ? 'верит' : 'не верит'} ${Ld}`);
+  const rs = 0.6 * m.res - 0.3; add(rs, rs > 0 ? fem(m, 'недоволен порядками', 'недовольна порядками') : fem(m, 'порядками доволен', 'порядками довольна'));
+  if (kin(m, ch) || m.patron === ch.id) add(0.5, kin(m, ch) ? `родня ${nameCase(ch, 'genitive')}` : `человек ${nameCase(ch, 'genitive')}`);
+  if (kin(m, L)) add(-0.5, you ? 'ваша родня' : `родня ${Lg}`);
+  add(linPull(S, m, ch), `из рода ${nameCase(ch, 'genitive')}`);
+  add(-linPull(S, m, L), you ? 'из вашего рода' : `из рода ${Lg}`);
+  const bc = bondW(m, ch), xc = bondOf(m, ch); if (bc) add(bc, `${bc > 0 ? `к ${nameCase(ch, 'dative')}` : `на ${nameCase(ch, 'accusative')}`}: ${xc[3] || BOND_RU[xc[0]]}`);
+  const bl = bondW(m, L), xl = bondOf(m, L); if (bl) add(-bl, `${bl > 0 ? (you ? 'к вам' : `к ${Ld}`) : (you ? 'на вас' : `на ${nameCase(L, 'accusative')}`)}: ${xl[3] || BOND_RU[xl[0]]}`);
+  return r;
+}
+
+// the pretender of the hero's village as the world sees him today; null when there is no village or no chief
+function heroRival(S) {
+  const a = heroDeciding(S); if (!a) return null;
+  const g = a.group && S._g.get(a.group);
+  if (!g || !g.home || g.dead) return null;
+  const L = S._a.get(g.leader); if (!L) return null;
+  const you = L === a, n = g.members.length;
+  const cur = g.members.map(id => S._a.get(id)).filter(m => m !== L);
+  const ch = n >= 4 ? pretenderOf(S, cur) : null;
+  if (!ch || ch.ambition <= 0.4) return { you, L: L.id, Lname: L.name, quiet: true, why: n < 4 ? 'деревня мала, чтобы делить власть' : 'никто не метит на место главы' };
+  const sup = supportOf(S, L, ch, cur), of = Math.max(1, cur.length - 1), frac = sup.length / of;
+  const { guard, bread, need } = coupNeed(S, g, L, ch, cur), rets = cur.filter(m => m.patron === L.id).length, needN = Math.floor(Math.min(1, need) * of) + 1;
+  const level = frac > need ? 'ready' : frac > RIVAL_NEAR * need ? 'near' : 'far';
+  // the discontented may go off with him even when the coup is out of reach (the schism of 61-monthly)
+  const split = frac > 0.2 && sup.length >= 3 && n >= 8 && sup.reduce((s, m) => s + m.res, 0) / sup.length > 0.32;
+  const yards = sup.map(m => {
+    const parts = rivalParts(S, L, ch, m, you), lean = leanOf(S, L, ch, m);
+    return { id: m.id, name: m.name, lean: Math.round(lean * 100) / 100, why: parts.filter(([v]) => v > 0).sort((p, q) => q[0] - p[0]).slice(0, 2).map(([, w]) => w), thin: lean < RIVAL_THIN, hungry: m.wealth < 0, cold: !!g.home && !m.shel };
+  }).sort((p, q) => q.lean - p.lean || p.id - q.id);
+  const B = bondOf(L, ch), rival = !!B && B[0] === 'rival';
+  // (his ambition and whispering are in the grievances already: the motive says only what they do not)
+  const motive = [];
+  if (rival) motive.push('открыто метит на место главы');
+  if (goalOf(ch, 'power')) motive.push(`${fem(ch, 'задумал', 'задумала')} взять власть`);
+  const out = { you, L: L.id, Lname: L.name, ch: ch.id, name: ch.name, level, n: sup.length, of, needN, frac, need: Math.min(1, need),
+    rets, guard: guard > 0, bread, split, motive, yards, grievances: grievances(S, g, L, ch, sup, n), cool: Math.max(0, (g.coupCool || 0) - S.tick) };
+  if (!you) { out.lean = Math.round(leanOf(S, L, ch, a) * 100) / 100; return out; }
+  // what the hero who is chief may still do, each from a term the world counts
+  const can = [];
+  if (g.take > 0.18) can.push({ k: 'share', text: `убавить свою долю: вы берёте ${P0(g.take)} общего урожая, и это первое, на что ропщут` });
+  const hungry = yards.filter(y => y.hungry).length, cold = yards.filter(y => y.cold).length;
+  if (hungry) can.push({ k: 'bread', text: `${hungry} из тех, к кому ${fem(ch, 'он ходит', 'она ходит')}, ${one(hungry) ? 'голодает' : 'голодают'}: хлеб из общего запаса вернёт их скорее слов` });
+  if (cold) can.push({ k: 'roof', text: `${cold} ${one(cold) ? 'живёт' : 'живут'} без крыши: изба для них — и обида уходит` });
+  const thin = yards.filter(y => y.thin);
+  if (thin.length) can.push({ k: 'win', ids: thin.map(y => y.id), text: `${thin.map(y => y.name).join(', ')} — ${one(thin.length) ? 'склоняется' : 'склоняются'} к ${nameCase(ch, 'dative')} едва-едва: доброе дело, пир или честный суд вернут ${one(thin.length) ? 'его' : 'их'}` });
+  if (level !== 'far') can.push({ k: 'guard', text: rets ? `в вашей дружине ${rets}: каждый в ней — за вас и поднимает порог` : 'дружины у вас нет: каждый, кто служит вам, поднимает порог переворота' });
+  out.can = can;
+  return out;
+}
 /* ---------- Положение героя: что даёт роль (модель m84) ---------- */
 // The author played «Дело на сезон» with its cases: better, «but still very monotonous — my status and role do not change
 // what I can do; as the head of the community there must be new decisions». A chief, a retainer, a master and an old man
@@ -21799,8 +21873,7 @@ function groupMonth(S, g) {
   // coups and schisms
   if (n >= 4) {
     const cur = g.members.map(id => S._a.get(id)).filter(m => m !== L);
-    let ch = null, cv = -1;
-    for (const m of cur) { if (unfree(m) || deciding(S, m)) continue; const v = m.status * (0.3 + m.ambition + (goalOf(m, 'power') ? 0.25 : 0)) * (0.5 + m.energy); if (v > cv) { cv = v; ch = m; } }
+    const ch = pretenderOf(S, cur); // КМ10.4: the page names the same one (heroRival)
     if (ch && ch.ambition > 0.4) {
       if (ch.ambition > 0.6 && !bondOf(L, ch) && rnd(S) < 0.08) { const why = `${fem(ch, 'метит', 'метит')} на место вождя «${g.name}»`; bond(S, L, ch, 'rival', why, 0.5); bond(S, ch, L, 'rival', `${fem(L, 'держится', 'держится')} за власть в «${g.name}»`, 0.5); powerAim(S, ch, L, g); }
       const sup = supportOf(S, L, ch, cur);
@@ -21885,6 +21958,12 @@ function makeHered(S, g, L2) {
   const rivals = rivalHeads(S, g, g.dynLin);
   enact(S, g, { kind: 'hered', author: L2, backers: linMembers(S, g, g.dynLin), against: rivals, propose: 'объявляет', text: `«${g.name}» вводит наследование: после ${nameCase(L2, 'genitive')} власть будет передаваться в роду ${g.dynName}`, why: [`${L2.name} правит ${yrs(Math.round((S.tick - g.since) / 360))}, и деревня привыкла к ${fem(L2, 'нему', 'ней')}`, word('legit', g.legit, null, true), 'закон избавляет от кризисов преемственности, но наследник может оказаться слабым'],
     authorLine: `Закрепляет власть в «${g.name}» за своим родом`, lostLine: p => `Род ${clanName(S, linOf(S, p), true)} теряет надежду на власть в «${g.name}»: она закреплена за ${g.dynName}`, grudge: `${fem(L2, 'закрепил', 'закрепила')} власть за своим родом` });
+}
+// the one who would rise against the leader: the most forceful free member the player does not steer
+function pretenderOf(S, cur) {
+  let ch = null, cv = -1;
+  for (const m of cur) { if (unfree(m) || deciding(S, m)) continue; const v = m.status * (0.3 + m.ambition + (goalOf(m, 'power') ? 0.25 : 0)) * (0.5 + m.energy); if (v > cv) { cv = v; ch = m; } }
+  return ch;
 }
 // who would stand with ch against the leader L (the coups and schisms of the world, and the hero's challenge, m81)
 function supportOf(S, L, ch, cur) {
@@ -22342,7 +22421,7 @@ function restore(str) {
   return S;
 }
 
-return { heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -35861,6 +35940,7 @@ function choiceTick() {
   yearTick();
   ffTick();
   sideAsksRender();
+  if (S && CHOICE.rivalT !== S.tick) { CHOICE.rivalT = S.tick; rivalTick(); }
   const last = SIM.heroAsks(S).last;
   if (last && last.t !== CHOICE.saidT) { CHOICE.saidT = last.t; if (S.tick - last.t < 3) { GUIDE.toast = `${last.late ? 'Решилось само' : 'Решено'}: ${last.label}. ${last.txt || ''}`.trim(); GUIDE.toastAt = S.tick; heroGuideRender(true); } }
 }
@@ -35920,7 +36000,7 @@ document.addEventListener('click', async ev => {
 function heroPowerHtml(a, g) {
   if (typeof SIM.heroPower !== 'function' || a.age < 18) return '';
   const P = SIM.heroPower(S);
-  if (!P || !P.L) return P && P.leader ? `<div class="rel hero-power"><b>Вы — глава «${esc(g.name)}»</b><p class="note">Держите людей: недовольные уходят или ищут нового вождя. Дружина и порядок берегут от переворота, а слишком большая доля в общем хлебе — копит обиду.</p>${heroPromisesHtml(a)}</div>` : '';
+  if (!P || !P.L) return P && P.leader ? `<div class="rel hero-power"><b>Вы — глава «${esc(g.name)}»</b><p class="note">Держите людей: недовольные уходят или ищут нового вождя. Дружина и порядок берегут от переворота, а слишком большая доля в общем хлебе — копит обиду.</p>${heroRivalHtml(a)}${heroPromisesHtml(a)}</div>` : '';
   const needN = Math.floor(P.need * P.of) + 1, pct = Math.min(100, Math.round(100 * P.frac / Math.max(0.01, P.need)));
   const names = P.sup.slice(0, 6).map(id => personBtn(id)).join(', ');
   const acts = [
@@ -35932,8 +36012,46 @@ function heroPowerHtml(a, g) {
   return `<div class="rel hero-power"><b>Дорога к власти</b> <small class="note">во главе «${esc(g.name)}» — ${esc(P.Lname)}</small>
     <div class="hp-meter" title="Сколько людей встанут за вас против вождя"><i style="width:${pct}%"></i></div>
     <p class="note">За вас встанут ${P.n} из ${P.of}${names ? `: ${names}` : ''}. Чтобы взять власть, нужно ${needN}${P.rets ? ` — у вождя ${P.rets} в дружине, они за него` : ''}. Доверие растёт от пиров, от помощи в голод и честных рядов; падает от отказов и обид.</p>
-    <div class="fbtn">${acts}</div>${heroGatheringHtml(a)}${heroPromisesHtml(a)}${heroFavorsHtml(a)}</div>`;
+    <div class="fbtn">${acts}</div>${heroRivalHtml(a)}${heroGatheringHtml(a)}${heroPromisesHtml(a)}${heroFavorsHtml(a)}</div>`;
 }
+// КМ10.4: the pretender as the world sees him — whose yards he goes round, what they resent, what may still be done
+const RIVAL_LVL = { far: 'пока далеко', near: 'близко', ready: 'людей хватает' };
+function heroRivalHtml(a) {
+  const R = typeof SIM.heroRival === 'function' && SIM.heroRival(S);
+  if (!R) return '';
+  if (R.quiet) return R.you ? `<p class="note hero-rival-quiet">Сейчас ${esc(R.why)}.</p>` : '';
+  const pct = Math.min(100, Math.round(100 * R.frac / Math.max(0.01, R.need)));
+  const yard = y => `<li>${personBtn(y.id)}${y.thin ? ' <small class="gath-tag">едва склоняется</small>' : ''}${y.why.length ? `<span class="note"> — ${esc(y.why.join('; '))}</span>` : ''}</li>`;
+  const shown = R.yards.slice(0, 8), more = R.yards.length - shown.length;
+  const can = (R.can || []).map(c => `<li>${esc(c.text.charAt(0).toUpperCase() + c.text.slice(1))}${c.k === 'share' ? `<div class="fbtn"><button type="button" data-hero-share="low">Малая доля</button><button type="button" data-hero-share="mid">Как заведено</button></div>` : ''}</li>`).join('');
+  const head = R.you ? `Под вас копает ${personBtn(R.ch)}` : `${personBtn(R.ch)} метит на место ${esc(R.Lname)}`;
+  return `<details class="hero-rival rival-${R.level}" ${R.level !== 'far' ? 'open' : ''}><summary>Претендент: ${esc(R.name)} — за него ${R.n} из ${R.of}, нужно ${R.needN} · ${RIVAL_LVL[R.level]}</summary>
+    <p class="rel">${head}.${R.motive.length ? ` <small class="note">${esc(R.motive.join('; ').replace(/^./, c => c.toUpperCase()))}.</small>` : ''}</p>
+    <div class="hp-meter rival-meter" title="Сколько людей уже за претендента — против того, сколько нужно для переворота"><i style="width:${pct}%"></i></div>
+    <p class="note">${R.level === 'ready' ? 'Людей у него уже хватает: переворот может случиться в любой месяц.' : R.level === 'near' ? `До переворота ему не хватает ${Math.max(1, R.needN - R.n)}.` : `Пока далеко: не хватает ${Math.max(1, R.needN - R.n)}.`}${R.rets ? ` В дружине ${R.you ? 'у вас' : `у ${esc(R.Lname)}`} ${R.rets} — они ${R.you ? 'за вас' : 'за главу'}.` : ''}${R.guard ? ' Обычай наследования бережёт власть рода.' : ''}${R.split ? ' Даже без переворота недовольные могут уйти с ним и поставить свою деревню.' : ''}${R.cool ? ` После недавнего переворота деревня ждёт ещё ${esc(dayWord(R.cool))}.` : ''}</p>
+    ${R.yards.length ? `<b>Обходит дворы</b><ul class="favor-list">${shown.map(yard).join('')}</ul>${more > 0 ? `<p class="note">и ещё ${more}</p>` : ''}` : '<p class="note">Пока никто не готов встать за него.</p>'}
+    <p class="note"><b>На что ропщут:</b> ${esc(R.grievances)}</p>
+    ${R.you ? (can ? `<b>Что ещё можно сделать</b><ul class="favor-list">${can}</ul>` : '') : `<p class="note">${R.lean > 0 ? 'Вы и сами склоняетесь к нему.' : 'Вы — не с ним.'}</p>`}
+    <p class="note">Переворота по счёту дней не бывает: пока за него меньше нужного, власть ${R.you ? 'ваша' : 'у главы'}.</p></details>`;
+}
+// a letter when the pretender comes closer (the level rises): time does not stop
+function rivalTick() {
+  const R = heroOn() && typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
+  const lvl = R && !R.quiet ? R.level : null, key = R && !R.quiet ? `${R.ch}:${lvl}` : '';
+  const rank = { far: 0, near: 1, ready: 2 };
+  if (key !== CHOICE.rival) {
+    const old = CHOICE.rival ? CHOICE.rival.split(':') : null;
+    CHOICE.rival = key;
+    if (lvl && lvl !== 'far' && (!old || +old[0] !== R.ch || rank[lvl] > rank[old[1]]))
+      campNote(`<em>Претендент · ${esc(SIM.date(S.tick))}</em><p><b>${esc(R.name)}</b> ${R.you ? 'копает под вас' : `метит на место ${esc(R.Lname)}`}: за него уже ${R.n} из ${R.of}, нужно ${R.needN}.${lvl === 'ready' ? ' Людей хватает — переворот может случиться в любой месяц.' : ''}</p><div class="fbtn"><button type="button" data-note-rival>Подробнее</button></div>`, 20000);
+  }
+}
+document.addEventListener('click', ev => {
+  const t = ev.target.closest && ev.target.closest('[data-note-rival]');
+  if (!t) return;
+  const el = $('campNote'); if (el) el.hidden = true;
+  if (typeof openHeroPane === 'function') openHeroPane();
+});
 // КМ10.3: the word given to the village — before the gathering a way to win people, after it the terms of the rule
 const PROMISE_ST = { given: 'дано', kept: 'держите', broken: 'нарушено' };
 function heroPromisesHtml(a) {

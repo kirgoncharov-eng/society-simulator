@@ -15619,6 +15619,74 @@ function promiseRefuge(S, g, m) {
   }
   return best;
 }
+/* ---------- КМ10.4 Претендент виден заранее: who digs under the chief, whose yards he goes round, what they resent ---------- */
+// The world's coups come from the monthly reckoning (61-monthly): the most forceful free member (pretenderOf) rises
+// when more of the village leans to him (supportOf) than the threshold (coupNeed) allows, and the dice agree. All of
+// that but the dice can be read on any day, so the page shows the hero the same pretender the world would raise:
+// - who he is and why he wants the place (his ambition, his rivalry with the chief, his whispering);
+// - whose yards he goes round: those who would stand with him, each with the reasons from the terms of leanOf;
+// - how close he is: his backers against the share he needs, and whether the discontented might go off with him;
+// - for the hero who is chief, what he may still do: the share he takes, the hungry and roofless among the backers,
+//   those who only just lean to the pretender, the retinue.
+// No coup comes on a timer and nothing here changes the world: no S.rng, no state (tools/rival-check.mjs checks it).
+const RIVAL_NEAR = 0.7, RIVAL_THIN = 0.25;
+
+// why m leans to the pretender ch rather than to the chief L: the terms of leanOf, named for the chief's eyes
+function rivalParts(S, L, ch, m, you) {
+  const r = [], add = (v, why) => { if (v) r.push([v, why]); };
+  const Ld = you ? 'вам' : nameCase(L, 'dative'), Lg = you ? 'ваш' : nameCase(L, 'genitive');
+  const tc = m.trust[ch.id] || 0, tl = m.trust[L.id] || 0;
+  add(tc, `${tc > 0 ? 'верит' : 'не верит'} ${nameCase(ch, 'dative')}`);
+  add(-tl, `${tl > 0 ? 'верит' : 'не верит'} ${Ld}`);
+  const rs = 0.6 * m.res - 0.3; add(rs, rs > 0 ? fem(m, 'недоволен порядками', 'недовольна порядками') : fem(m, 'порядками доволен', 'порядками довольна'));
+  if (kin(m, ch) || m.patron === ch.id) add(0.5, kin(m, ch) ? `родня ${nameCase(ch, 'genitive')}` : `человек ${nameCase(ch, 'genitive')}`);
+  if (kin(m, L)) add(-0.5, you ? 'ваша родня' : `родня ${Lg}`);
+  add(linPull(S, m, ch), `из рода ${nameCase(ch, 'genitive')}`);
+  add(-linPull(S, m, L), you ? 'из вашего рода' : `из рода ${Lg}`);
+  const bc = bondW(m, ch), xc = bondOf(m, ch); if (bc) add(bc, `${bc > 0 ? `к ${nameCase(ch, 'dative')}` : `на ${nameCase(ch, 'accusative')}`}: ${xc[3] || BOND_RU[xc[0]]}`);
+  const bl = bondW(m, L), xl = bondOf(m, L); if (bl) add(-bl, `${bl > 0 ? (you ? 'к вам' : `к ${Ld}`) : (you ? 'на вас' : `на ${nameCase(L, 'accusative')}`)}: ${xl[3] || BOND_RU[xl[0]]}`);
+  return r;
+}
+
+// the pretender of the hero's village as the world sees him today; null when there is no village or no chief
+function heroRival(S) {
+  const a = heroDeciding(S); if (!a) return null;
+  const g = a.group && S._g.get(a.group);
+  if (!g || !g.home || g.dead) return null;
+  const L = S._a.get(g.leader); if (!L) return null;
+  const you = L === a, n = g.members.length;
+  const cur = g.members.map(id => S._a.get(id)).filter(m => m !== L);
+  const ch = n >= 4 ? pretenderOf(S, cur) : null;
+  if (!ch || ch.ambition <= 0.4) return { you, L: L.id, Lname: L.name, quiet: true, why: n < 4 ? 'деревня мала, чтобы делить власть' : 'никто не метит на место главы' };
+  const sup = supportOf(S, L, ch, cur), of = Math.max(1, cur.length - 1), frac = sup.length / of;
+  const { guard, bread, need } = coupNeed(S, g, L, ch, cur), rets = cur.filter(m => m.patron === L.id).length, needN = Math.floor(Math.min(1, need) * of) + 1;
+  const level = frac > need ? 'ready' : frac > RIVAL_NEAR * need ? 'near' : 'far';
+  // the discontented may go off with him even when the coup is out of reach (the schism of 61-monthly)
+  const split = frac > 0.2 && sup.length >= 3 && n >= 8 && sup.reduce((s, m) => s + m.res, 0) / sup.length > 0.32;
+  const yards = sup.map(m => {
+    const parts = rivalParts(S, L, ch, m, you), lean = leanOf(S, L, ch, m);
+    return { id: m.id, name: m.name, lean: Math.round(lean * 100) / 100, why: parts.filter(([v]) => v > 0).sort((p, q) => q[0] - p[0]).slice(0, 2).map(([, w]) => w), thin: lean < RIVAL_THIN, hungry: m.wealth < 0, cold: !!g.home && !m.shel };
+  }).sort((p, q) => q.lean - p.lean || p.id - q.id);
+  const B = bondOf(L, ch), rival = !!B && B[0] === 'rival';
+  // (his ambition and whispering are in the grievances already: the motive says only what they do not)
+  const motive = [];
+  if (rival) motive.push('открыто метит на место главы');
+  if (goalOf(ch, 'power')) motive.push(`${fem(ch, 'задумал', 'задумала')} взять власть`);
+  const out = { you, L: L.id, Lname: L.name, ch: ch.id, name: ch.name, level, n: sup.length, of, needN, frac, need: Math.min(1, need),
+    rets, guard: guard > 0, bread, split, motive, yards, grievances: grievances(S, g, L, ch, sup, n), cool: Math.max(0, (g.coupCool || 0) - S.tick) };
+  if (!you) { out.lean = Math.round(leanOf(S, L, ch, a) * 100) / 100; return out; }
+  // what the hero who is chief may still do, each from a term the world counts
+  const can = [];
+  if (g.take > 0.18) can.push({ k: 'share', text: `убавить свою долю: вы берёте ${P0(g.take)} общего урожая, и это первое, на что ропщут` });
+  const hungry = yards.filter(y => y.hungry).length, cold = yards.filter(y => y.cold).length;
+  if (hungry) can.push({ k: 'bread', text: `${hungry} из тех, к кому ${fem(ch, 'он ходит', 'она ходит')}, ${one(hungry) ? 'голодает' : 'голодают'}: хлеб из общего запаса вернёт их скорее слов` });
+  if (cold) can.push({ k: 'roof', text: `${cold} ${one(cold) ? 'живёт' : 'живут'} без крыши: изба для них — и обида уходит` });
+  const thin = yards.filter(y => y.thin);
+  if (thin.length) can.push({ k: 'win', ids: thin.map(y => y.id), text: `${thin.map(y => y.name).join(', ')} — ${one(thin.length) ? 'склоняется' : 'склоняются'} к ${nameCase(ch, 'dative')} едва-едва: доброе дело, пир или честный суд вернут ${one(thin.length) ? 'его' : 'их'}` });
+  if (level !== 'far') can.push({ k: 'guard', text: rets ? `в вашей дружине ${rets}: каждый в ней — за вас и поднимает порог` : 'дружины у вас нет: каждый, кто служит вам, поднимает порог переворота' });
+  out.can = can;
+  return out;
+}
 /* ---------- Положение героя: что даёт роль (модель m84) ---------- */
 // The author played «Дело на сезон» with its cases: better, «but still very monotonous — my status and role do not change
 // what I can do; as the head of the community there must be new decisions». A chief, a retainer, a master and an old man
@@ -18992,8 +19060,7 @@ function groupMonth(S, g) {
   // coups and schisms
   if (n >= 4) {
     const cur = g.members.map(id => S._a.get(id)).filter(m => m !== L);
-    let ch = null, cv = -1;
-    for (const m of cur) { if (unfree(m) || deciding(S, m)) continue; const v = m.status * (0.3 + m.ambition + (goalOf(m, 'power') ? 0.25 : 0)) * (0.5 + m.energy); if (v > cv) { cv = v; ch = m; } }
+    const ch = pretenderOf(S, cur); // КМ10.4: the page names the same one (heroRival)
     if (ch && ch.ambition > 0.4) {
       if (ch.ambition > 0.6 && !bondOf(L, ch) && rnd(S) < 0.08) { const why = `${fem(ch, 'метит', 'метит')} на место вождя «${g.name}»`; bond(S, L, ch, 'rival', why, 0.5); bond(S, ch, L, 'rival', `${fem(L, 'держится', 'держится')} за власть в «${g.name}»`, 0.5); powerAim(S, ch, L, g); }
       const sup = supportOf(S, L, ch, cur);
@@ -19078,6 +19145,12 @@ function makeHered(S, g, L2) {
   const rivals = rivalHeads(S, g, g.dynLin);
   enact(S, g, { kind: 'hered', author: L2, backers: linMembers(S, g, g.dynLin), against: rivals, propose: 'объявляет', text: `«${g.name}» вводит наследование: после ${nameCase(L2, 'genitive')} власть будет передаваться в роду ${g.dynName}`, why: [`${L2.name} правит ${yrs(Math.round((S.tick - g.since) / 360))}, и деревня привыкла к ${fem(L2, 'нему', 'ней')}`, word('legit', g.legit, null, true), 'закон избавляет от кризисов преемственности, но наследник может оказаться слабым'],
     authorLine: `Закрепляет власть в «${g.name}» за своим родом`, lostLine: p => `Род ${clanName(S, linOf(S, p), true)} теряет надежду на власть в «${g.name}»: она закреплена за ${g.dynName}`, grudge: `${fem(L2, 'закрепил', 'закрепила')} власть за своим родом` });
+}
+// the one who would rise against the leader: the most forceful free member the player does not steer
+function pretenderOf(S, cur) {
+  let ch = null, cv = -1;
+  for (const m of cur) { if (unfree(m) || deciding(S, m)) continue; const v = m.status * (0.3 + m.ambition + (goalOf(m, 'power') ? 0.25 : 0)) * (0.5 + m.energy); if (v > cv) { cv = v; ch = m; } }
+  return ch;
 }
 // who would stand with ch against the leader L (the coups and schisms of the world, and the hero's challenge, m81)
 function supportOf(S, L, ch, cur) {
@@ -19535,7 +19608,7 @@ function restore(str) {
   return S;
 }
 
-return { heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
