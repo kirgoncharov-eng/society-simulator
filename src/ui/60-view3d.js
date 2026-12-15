@@ -21,7 +21,7 @@ function set3D(on) {
   document.body.classList.toggle('flat', !on);
   V3.wanted = on;
   if (typeof hideWayTip === 'function') hideWayTip(true);
-  if (!on) { V3.on = false; $('camZoom').value = Math.round(100 * Math.log(vt.z) / Math.log(5)); cv.style.visibility = ''; if (V3.ren) V3.ren.domElement.style.display = 'none'; $('v3lab').hidden = true; $('v3msg').hidden = true; return; }
+  if (!on) { V3.on = false; if (typeof hideHoverTip3D === 'function') hideHoverTip3D(); $('camZoom').value = Math.round(100 * Math.log(vt.z) / Math.log(5)); cv.style.visibility = ''; if (V3.ren) V3.ren.domElement.style.display = 'none'; $('v3lab').hidden = true; $('v3msg').hidden = true; return; }
   if (V3.ready) { $('v3msg').hidden = true; V3.on = true; cv.style.visibility = 'hidden'; V3.ren.domElement.style.display = ''; $('v3lab').hidden = false; size3D(); syncCameraZoom(); return; }
   if (V3.loading) return;
   V3.loading = true; $('v3msg').hidden = false; $('v3msg').textContent = 'Загружаю 3D…';
@@ -535,7 +535,9 @@ function makeSkyDome(T) {
       uZenith: { value: new T.Color(0x27476c) },
       uSunCol: { value: new T.Color(0xffe1a8) },
       uSunDir: { value: new T.Vector3(-0.6, 0.35, 0.45).normalize() },
-      uSunGlow: { value: 0.45 }
+      uSunGlow: { value: 0.45 },
+      uComet: { value: 0.0 },
+      uCometDir: { value: new T.Vector3(0.42, 0.38, -0.82).normalize() }
     },
     vertexShader: `
       varying vec3 vDir;
@@ -545,8 +547,8 @@ function makeSkyDome(T) {
       }
     `,
     fragmentShader: `
-      uniform vec3 uHorizon, uMidSky, uZenith, uSunCol, uSunDir;
-      uniform float uSunGlow;
+      uniform vec3 uHorizon, uMidSky, uZenith, uSunCol, uSunDir, uCometDir;
+      uniform float uSunGlow, uComet;
       varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir);
@@ -555,6 +557,19 @@ function makeSkyDome(T) {
         col = mix(col, uZenith, smoothstep(0.20, 0.78, h));
         float sunAmt = max(dot(d, normalize(uSunDir)), 0.0);
         col += uSunCol * (pow(sunAmt, 14.0) * 0.38 + pow(sunAmt, 96.0) * 0.55) * uSunGlow;
+        if (uComet > 0.01) {
+          vec3 cDir = normalize(uCometDir);
+          float cCore = pow(max(dot(d, cDir), 0.0), 420.0);
+          float cHalo = pow(max(dot(d, cDir), 0.0), 64.0) * 0.38;
+          vec3 tAxis = normalize(vec3(-0.36, 0.52, -0.77));
+          vec3 rel = d - cDir;
+          float along = dot(rel, tAxis);
+          float perp = length(rel - tAxis * along);
+          float tailMask = smoothstep(0.0, 0.03, along) * (1.0 - smoothstep(0.04, 0.28, along));
+          float tailWidth = mix(0.008, 0.036, clamp(along / 0.26, 0.0, 1.0));
+          float tail = tailMask * exp(-pow(perp / tailWidth, 2.0)) * 0.55;
+          col += vec3(1.0, 0.92, 0.74) * (cCore * 1.4 + cHalo + tail) * uComet;
+        }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -2175,7 +2190,9 @@ function rebuildStatic(W0, now) {
   const riteSig = activeRites.map(r => `${r.kind}:${Math.round(r.x)},${Math.round(r.y)}`).join(';');
   const shSig = (W0.groups || []).map(g => (g.shelters || []).map(sh => `${sh.id}:${Math.round(sh.x)},${Math.round(sh.y)}`).join(',')).filter(Boolean).join(';');
   const placeSig = (W0.places || []).filter(p => p.old || p.mon).map(p => `${p.id}:${p.sacred ? 1 : 0}${p.defiled ? 2 : 0}${p.seal?.st || ''}`).join(',');
-  const objSig = `${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}|${riteSig}|${shSig}|${placeSig}`;
+  const shoreSig = typeof shoreEvolutionSig3D === 'function' ? shoreEvolutionSig3D(W0) : '';
+  const ageBucket = Math.floor((W0.tick || 0) / (360 * 3));
+  const objSig = `${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}|${riteSig}|${shSig}|${placeSig}|${shoreSig}|${ageBucket}`;
   if (objSig === V3.objKey) return;
   V3.objKey = objSig;
   V3.objBuilds = (V3.objBuilds || 0) + 1;
@@ -2312,6 +2329,7 @@ function rebuildStatic(W0, now) {
   if (typeof buildRiverFishing3D === 'function') buildRiverFishing3D(kit, W0, season, P, lod);
   if (typeof buildSketes3D === 'function') buildSketes3D(kit, W0, P);
   if (typeof buildTracesAndMonuments3D === 'function') buildTracesAndMonuments3D(kit, W0, season, P, lod, nightGlow, bonfires);
+  if (typeof buildLandingShore3D === 'function') buildLandingShore3D(kit, W0, season, P, lod, nightGlow, bonfires);
   // Stage Д1: Ceremonial rite bonfire & perimeter torches for active feasts/weddings/assemblies (S.rites, +0 draw calls)
   for (const r of activeRites) {
     // Place ceremonial bonfire beside any central well/building so it never clips inside a well!
@@ -2548,6 +2566,16 @@ function updateAtmosphere3D(W0, now) {
     su.uSunCol.value.copy(sunCol);
     su.uSunDir.value.copy(sunDir);
     su.uSunGlow.value = (rain ? 0.08 : 0.45 + golden * 0.35) * (1 - night * 0.85);
+    if (su.uComet) {
+      const comet = (W0.omens || []).find(o => o && o.k === 'comet' && W0.tick >= o.t && W0.tick - o.t <= 40);
+      if (comet) {
+        const ageF = 1 - Math.max(0, (W0.tick - comet.t) / 40);
+        const visK = (rain ? 0.22 : 1) * (0.28 + 0.72 * Math.max(night, eveningK * 0.85));
+        su.uComet.value = Math.min(1, ageF * visK * 1.25);
+      } else {
+        su.uComet.value = 0;
+      }
+    }
   }
 
   // Update animated water shader, seasonal snow, rain wetness, GPU foliage/wheat wind & warm fire/forge/hearth lights
@@ -3356,11 +3384,12 @@ function labels3D(W0) {
   }
   if (!sceneFocus && typeof wayLabels3D === 'function') out.push(...wayLabels3D(W0, w, h, placed3D));
   if (!sceneFocus && typeof appendOldTraceLabels3D === 'function') appendOldTraceLabels3D(W0, w, h, placed3D, out, hit3D);
+  if (!sceneFocus && typeof appendHeroLandmarkLabels3D === 'function') appendHeroLandmarkLabels3D(W0, w, h, placed3D, out, hit3D);
   el.innerHTML = out.join('');
 }
 function updateHoverRing3D(e) {
   if (!V3.on || !V3.ready || !V3.hoverRing || !S) return;
-  if (V3.dragging) { V3.hoverRing.visible = false; return; }
+  if (V3.dragging) { V3.hoverRing.visible = false; if (typeof hideHoverTip3D === 'function') hideHoverTip3D(); return; }
   const now = performance.now();
   if (now - (V3.hoverAt || 0) < 42) return;
   V3.hoverAt = now;
@@ -3372,7 +3401,7 @@ function updateHoverRing3D(e) {
   V3.ray.setFromCamera(V3.ptr, V3.cam);
   const hitG = V3.ground && V3.ray.intersectObject(V3.ground)[0];
   const camDist = hitG ? V3.cam.position.distanceTo(hitG.point) : 500;
-  let tx = null, tz = null, rad = 4, hex = 0xe6be68;
+  let tx = null, tz = null, rad = 4, hex = 0xe6be68, tipHit = null;
   // 1. Villager directly under pointer
   const hitP = V3.ray.intersectObjects([V3.bodies, V3.heads])[0];
   let person = hitP && V3.ids && V3.ids[hitP.instanceId] != null ? S._a.get(V3.ids[hitP.instanceId]) : null;
@@ -3390,19 +3419,33 @@ function updateHoverRing3D(e) {
     if (hitH && hitH.h) {
       const fp = typeof houseFootprint === 'function' ? houseFootprint(hitH.h) : { width: 10, depth: 10 };
       tx = hitH.h.x; tz = hitH.h.y; rad = Math.max(fp.width, fp.depth) * 0.64; hex = 0xd9ad54;
+      tipHit = { kind: 'house', gid: hitH.gid, hid: hitH.hid };
     } else if (typeof pickWorld === 'function') {
-      // 3. Public building / ancient monument / ruin
+      // 3. Public building / ancient monument / ruin / active construction site / landing shore
       const hw = pickWorld(wx, wz, Math.max(2, Math.min(12, camDist * 0.01)));
       if (hw && hw.kind === 'build') {
         const g0 = S._g.get(hw.gid);
         const b0 = g0 && (g0.builds || []).find(b => b.id === hw.bid);
-        if (b0) { tx = b0.x; tz = b0.y; rad = 7.4; hex = 0xd9ad54; }
+        if (b0) { tx = b0.x; tz = b0.y; rad = 7.4; hex = 0xd9ad54; tipHit = { kind: 'build', gid: hw.gid, bid: hw.bid }; }
       } else if (hw && hw.kind === 'place') {
         const p0 = (S.places || []).find(p => p.id === hw.id);
-        if (p0) { tx = p0.x; tz = p0.y; rad = 8.6; hex = 0xd9ad54; }
+        if (p0) { tx = p0.x; tz = p0.y; rad = 8.6; hex = 0xd9ad54; tipHit = { kind: 'place', id: hw.id }; }
       } else if (hw && hw.kind === 'ruin' && S.ruins && S.ruins[hw.i]) {
         const r0 = S.ruins[hw.i];
         tx = r0.x; tz = r0.y; rad = 9.0; hex = 0xc99c58;
+      }
+      if (tx == null) {
+        for (const g0 of S.groups || []) {
+          if (g0 && g0.site && Math.hypot(g0.site.x - wx, g0.site.y - wz) < 11) {
+            tx = g0.site.x; tz = g0.site.y; rad = 7.8; hex = 0xd9ad54; tipHit = { kind: 'site', gid: g0.id }; break;
+          }
+        }
+      }
+      if (tx == null && typeof firstLandingOrigin3D === 'function') {
+        const l0 = firstLandingOrigin3D(S);
+        if (l0 && Math.hypot(l0.x1 - wx, l0.y1 - wz) < 15) {
+          tx = l0.x1; tz = l0.y1; rad = 10.5; hex = 0xc9a25e; tipHit = { kind: 'landing' };
+        }
       }
     }
     // 4. Forest tree in campaign mode (signals clickable «Лесосека»)
@@ -3419,9 +3462,15 @@ function updateHoverRing3D(e) {
     V3.hoverRingMat.color.setHex(hex);
     V3.hoverRing.visible = true;
     dom.style.cursor = 'pointer';
+    if (tipHit && typeof buildHoverTipHtml3D === 'function' && typeof updateHoverTip3D === 'function') {
+      updateHoverTip3D(buildHoverTipHtml3D(S, tipHit), e.clientX, e.clientY);
+    } else if (typeof hideHoverTip3D === 'function') {
+      hideHoverTip3D();
+    }
   } else {
     V3.hoverRing.visible = false;
     dom.style.cursor = '';
+    if (typeof hideHoverTip3D === 'function') hideHoverTip3D();
   }
 }
 $('v2d').addEventListener('click', () => set3D(false));

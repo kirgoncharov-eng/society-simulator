@@ -1261,6 +1261,21 @@ const DAY_SCENE = (() => {
     if (gath && Array.isArray(gath.list)) {
       for (const x of gath.list) if (x) sideById.set(x.id, x.side);
     }
+    const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
+    const rivalId = rival && !rival.quiet && rival.ch != null ? rival.ch : null;
+    const rivalYardById = new Map();
+    if (rival && !rival.quiet && rival.you && Array.isArray(rival.yards)) {
+      for (const y of rival.yards) if (y) rivalYardById.set(y.id, y);
+    }
+    const pastCueOf = entry => {
+      if (!entry) return '';
+      if (entry.k === 'promise') return entry.tone === 'bad' ? 'Помнит нарушенное слово' : 'Помнит обещание';
+      if (entry.k === 'ryad') return 'С вами в ряду';
+      if (entry.k === 'debt') return 'Держит должок';
+      if (entry.k === 'favor') return 'Помнит помощь';
+      if (entry.k === 'met') return entry.tone === 'bad' ? 'Помнит отказ' : 'Помнит визит';
+      return '';
+    };
     const hp = personPos(h.id) || h;
     const scored = [];
     for (const id of g.members || []) {
@@ -1274,14 +1289,39 @@ const DAY_SCENE = (() => {
       const side = sideById.get(m.id) || null;
       const isAlly = side === 'for' || side === 'follow';
       const isWaver = side === 'waver';
-      const prio = (need ? 300 : 0) + (isAlly ? 140 : isWaver ? 90 : 0) + (m.id === g.leader ? 50 : 0) - dist * 0.5;
+      const isRival = rivalId === m.id;
+      const rYard = rivalYardById.get(m.id) || null;
+      const visit = typeof SIM.visitView === 'function' ? SIM.visitView(S, m.id) : null;
+      const past = typeof SIM.pastView === 'function' ? SIM.pastView(S, m.id) : null;
+      const pastCue = past && past.list && past.list.length ? pastCueOf(past.list[0]) : '';
+      const prio = (isRival ? (rival.you ? 380 : 210) : 0)
+        + (need ? 300 : 0)
+        + (rYard && rival.level !== 'far' ? (rYard.thin ? 175 : 115) : 0)
+        + (isAlly ? 140 : isWaver ? 90 : 0)
+        + (pastCue ? 65 : 0)
+        + (m.id === g.leader ? 50 : 0)
+        - dist * 0.5;
       const act = shortVillagerActivity(m, g);
       let badge = '', cls = 'is-villager', sub = act;
-      if (need) {
+      if (isRival) {
+        badge = '⚔';
+        cls = 'is-villager is-rival';
+        sub = rival.you
+          ? (rival.level === 'ready' ? `Готов к перевороту (${rival.n}/${rival.needN})` : rival.level === 'near' ? `Претендент · близко (${rival.n}/${rival.needN})` : `Копает под вас (${rival.n}/${rival.needN})`)
+          : 'Претендент на власть';
+      } else if (visit && visit.away) {
+        badge = '↗';
+        cls = 'is-villager is-away';
+        sub = capFirst(visit.away);
+      } else if (need) {
         badge = '!';
         cls = 'is-villager is-need';
         const needTxt = LIVING_NEED[need.k] || (need.text && need.text.length <= 28 ? need.text.toLowerCase() : 'нужна помощь');
         sub = act && act !== 'В деревне' ? `${act} · ${needTxt}` : capFirst(needTxt);
+      } else if (rYard && rival.level !== 'far') {
+        badge = '⚑';
+        cls = 'is-villager is-waver';
+        sub = rYard.thin ? `Едва уходит к ${rival.name}` : `За ${rival.name}`;
       } else if (isAlly) {
         badge = '★';
         cls = 'is-villager is-ally';
@@ -1290,6 +1330,8 @@ const DAY_SCENE = (() => {
         badge = '⚖';
         cls = 'is-villager is-waver';
         sub = act && act !== 'В деревне' ? `Колеблется · ${act.toLowerCase()}` : 'Колеблется';
+      } else if (pastCue) {
+        sub = act && act !== 'В деревне' ? `${pastCue} · ${act.toLowerCase()}` : pastCue;
       }
       scored.push({ a: m, prio, badge, cls, sub });
     }

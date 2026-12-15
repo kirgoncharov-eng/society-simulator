@@ -2270,6 +2270,13 @@ button.ft-node:hover{transform:translateY(-1px);border-color:#966820!important;b
 }
 
 /* ---------- С1.2: Сцена живого дня (тропа, цена пути, осмотр Миро, шкала дня) ---------- */
+.v3tip{position:absolute;transform:translate(-50%,-100%);pointer-events:none;z-index:34;max-width:300px;padding:6px 10px;border-radius:8px;border:1px solid rgba(154,114,54,.68);background:linear-gradient(180deg,rgba(252,246,232,.97),rgba(241,230,204,.96));box-shadow:0 6px 18px rgba(24,18,10,.34);color:#2c2216;font:500 11.5px/1.35 Inter,system-ui,sans-serif;display:flex;flex-direction:column;gap:2px}
+.v3tip[hidden]{display:none}
+.v3tip b{font-weight:700;color:#24190d}
+.v3tip span{color:#665035;font-size:11px}
+.l3bmem{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;padding:2px 8px;border-radius:999px;border:1px solid rgba(162,120,48,.75);background:linear-gradient(180deg,rgba(253,248,233,.94),rgba(242,230,198,.92));color:#3d2b12;font:600 10.5px/1.35 Inter,system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 8px rgba(24,18,10,.26)}
+.l3bmem.is-hero{border-color:#b07c22;background:linear-gradient(180deg,rgba(255,250,234,.97),rgba(246,232,191,.95));color:#2a1b08}
+.l3bmem:hover{transform:translate(-50%,-112%) scale(1.04);border-color:#8d5a14}
 .ds-pins{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:18}
 .ds-pins[hidden]{display:none}
 .ds-pin{
@@ -2308,6 +2315,18 @@ button.ft-node:hover{transform:translateY(-1px);border-color:#966820!important;b
 .ds-pin.is-need .ds-pin-badge{background:#a6372e;color:#fff7ea}
 .ds-pin.is-ally .ds-pin-badge{background:#c58d2e;color:#fff9ec}
 .ds-pin.is-waver .ds-pin-badge{background:rgba(154,114,54,.24);color:#5c4318}
+.ds-pin.is-villager.is-rival{border-color:#9e2a24;background:linear-gradient(180deg,rgba(254,238,234,.97),rgba(244,210,202,.96));box-shadow:0 4px 14px rgba(132,32,24,.28)}
+.ds-pin.is-rival .ds-pin-badge{background:#9e2a24;color:#fff7ee}
+.ds-pin.is-villager.is-away{border-style:dashed;border-color:#8b8170;opacity:.88}
+.ds-pin.is-away .ds-pin-badge{background:rgba(104,96,82,.22);color:#4f4638}
+.ca-pill.ca-rival{border-color:#9e2a24;background:linear-gradient(180deg,#fdf0ec,#f4d4cc);color:#6e1a15}
+.ca-pill.ca-rival .ca-ico{color:#9e2a24}
+.ca-pill.ca-fall{border-color:#9a7236;background:linear-gradient(180deg,#fbf4e2,#eedfba);color:#4d3614}
+.ci-wrap .hero-meet{margin:8px 0 6px;padding:7px 10px;border-radius:8px;background:rgba(154,114,54,.1);border:1px solid rgba(154,114,54,.24);color:#4b3922;font-size:12px;line-height:1.4}
+.ci-wrap .hero-past{margin:6px 0 8px;padding:7px 10px;border-radius:8px;background:rgba(255,250,238,.72);border:1px solid rgba(154,114,54,.28);font-size:12px}
+.ci-wrap .hero-past summary{cursor:pointer;font-weight:700;color:#4a3518;list-style:none}
+.ci-wrap .hero-past-said{margin:5px 0 6px;font-style:italic;color:#2c2216}
+.ci-wrap .hero-past ul{margin:0;padding-left:16px;display:flex;flex-direction:column;gap:3px;color:#544028}
 .ds-pin b{font-weight:700}
 .ds-pin span{font:500 11px/1 Inter,system-ui,sans-serif;color:#6d573d;padding-left:5px;border-left:1px solid rgba(122,94,54,.28)}
 .ds-wood-tag{

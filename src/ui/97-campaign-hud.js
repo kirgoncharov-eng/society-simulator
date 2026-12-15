@@ -443,6 +443,10 @@ const CAMP_HUD = (() => {
     const showForestHint = !a.house && g && g.home && isRoofTask
       && typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.forestHintAvailable === 'function'
       && DAY_SCENE.forestHintAvailable();
+    const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
+    const rivalAlert = rival && !rival.quiet && rival.you && (rival.level === 'ready' || rival.level === 'near' || rival.split) ? rival : null;
+    const fallInfo = typeof SIM.heroFall === 'function' ? SIM.heroFall(S) : null;
+    const fallAlert = fallInfo && !fallInfo.gone && !fallInfo.nowYou ? fallInfo : null;
 
     // Update 4-season SVG ring on every tick smoothly
     const cRing = $('campYearRing');
@@ -456,6 +460,8 @@ const CAMP_HUD = (() => {
       isRoofTask, showForestHint, ownSite ? Math.round((ownSite.prog || 0) * 10) : 0,
       g ? `${g.id}:${g.name}:${g.members.length}:${!!g.home}` : '0',
       asks.map(x => x.id).join(','), trouble, embersCnt, openOrds, drafts,
+      rivalAlert ? `${rivalAlert.ch}:${rivalAlert.level}:${rivalAlert.n}/${rivalAlert.needN}` : '',
+      fallAlert ? `${fallAlert.by}:${fallAlert.now || ''}` : '',
       work.text, work.tip, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
       drawerClosed, activeTab, menuOpen
     ].join('|');
@@ -490,6 +496,19 @@ const CAMP_HUD = (() => {
       if (trouble) {
         pills.push(`<button type="button" class="ca-pill ca-danger" data-camp="tab:hero" title="${esc(trouble)}">
           <i class="ca-ico">▲</i><span>Беда</span>
+        </button>`);
+      }
+      if (rivalAlert) {
+        const rTxt = rivalAlert.level === 'ready'
+          ? `Переворот назрел: ${rivalAlert.name}`
+          : `Претендент: ${rivalAlert.name} (${rivalAlert.n}/${rivalAlert.needN})`;
+        pills.push(`<button type="button" class="ca-pill ca-rival" data-camp="rival:${rivalAlert.ch}" title="Показать претендента на карте и открыть его карточку">
+          <i class="ca-ico">⚔</i><span>${esc(rTxt)}</span>
+        </button>`);
+      }
+      if (fallAlert) {
+        pills.push(`<button type="button" class="ca-pill ca-fall" data-camp="tab:hero" title="Судьба ваших построек и верных после потери власти">
+          <i class="ca-ico">⚑</i><span>После власти · правит ${esc(fallAlert.now || fallAlert.by)}</span>
         </button>`);
       }
       if (openOrds > 0) {
@@ -835,6 +854,16 @@ const CAMP_HUD = (() => {
         const act = cb.dataset.camp;
         if (act !== 'menu' && menuOpen) menuOpen = false;
 
+        if (act.startsWith('rival:')) {
+          const rid = +act.slice(6);
+          const ra = S._a && S._a.get(rid);
+          if (ra) {
+            if (typeof startPersonFollow === 'function') startPersonFollow(rid);
+            else { sel = rid; if (typeof card === 'function') card(); }
+            if (typeof openDrawer === 'function') openDrawer('card');
+          }
+          return;
+        }
         if (act === 'play') {
           if (typeof CHOICE !== 'undefined' && CHOICE.ff) { CHOICE.ff = false; if (typeof speedTo === 'function') speedTo('days'); }
           if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
