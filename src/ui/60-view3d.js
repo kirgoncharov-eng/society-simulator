@@ -1324,6 +1324,11 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
     if (!person && hitG && typeof pickPersonNear === 'function') person = pickPersonNear(hitG.point.x, hitG.point.z, Math.max(3, Math.min(14, camDist * 0.012)));
     if (typeof heroWalkClick === 'function' && heroWalkClick(hitG, person, e)) return;
     if (typeof clickWorld === 'function' && (person || hitG) && clickWorld(hitG ? hitG.point.x : 0, hitG ? hitG.point.z : 0, Math.max(2, Math.min(18, camDist * 0.01)), person)) return;
+    if (hitG && typeof DAY_SCENE !== 'undefined') {
+      if (DAY_SCENE.onSiteClickAt && DAY_SCENE.onSiteClickAt(hitG.point.x, hitG.point.z)) return;
+      const rSpot = typeof pickRiverSpotAt === 'function' ? pickRiverSpotAt(S, hitG.point.x, hitG.point.z, 22) : null;
+      if (rSpot && DAY_SCENE.onRiverSpotClick && DAY_SCENE.onRiverSpotClick(rSpot)) return;
+    }
     if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onForestClick) {
       const treeTargets = [V3.trees, V3.trunks].filter(Boolean);
       const hitTree = treeTargets.length ? V3.ray.intersectObjects(treeTargets)[0] : null;
@@ -2899,11 +2904,15 @@ function render3D(now) {
         }
       }
     }
-    if (digging && dig && V3.hoe && ho < 96) {
+    if (digging && dig) {
       const hoX = px3 + rx * 1.25 * s + fx * (1.0 + bodyPitch * 1.4) * s;
       const hoZ = pz3 + rz * 1.25 * s + fz * (1.0 + bodyPitch * 1.4) * s;
       const hoY = y + (3.0 + (dig.lift || 0) * 1.25 - Math.max(0, bodyPitch) * 0.65) * s;
-      setInst3(V3.hoe, ho++, hoX, hoY, hoZ, s * 1.08, s * 1.08, s * 1.08, yaw, dig.toolPitch, -0.14);
+      if (act.carpentry && V3.axe && ax < 64) {
+        setInst3(V3.axe, ax++, hoX, hoY + 0.3 * s, hoZ, s * 1.08, s * 1.08, s * 1.08, yaw, dig.toolPitch, -0.20);
+      } else if (V3.hoe && ho < 96) {
+        setInst3(V3.hoe, ho++, hoX, hoY, hoZ, s * 1.08, s * 1.08, s * 1.08, yaw, dig.toolPitch, -0.14);
+      }
     }
     if (a.car && c < 80) {
       if (V3.cartGLB) {
@@ -2918,9 +2927,10 @@ function render3D(now) {
       setInst(V3.bucket, bk++, px3 + rx * 1.35 * s, y + 2.1 * s + bob, pz3 + rz * 1.35 * s, s * 1.05);
     }
     let cargo = null;
-    if (lod >= 1 && !seated && !chopping && !digging) {
+    if (lod >= 1 && !seated && !chopping && !digging && !act.fishing) {
       const delivering = typeof isDeliveringWood === 'function' && isDeliveringWood(plan, S.minute);
-      cargo = delivering ? 'wood' : (a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null);
+      const carryingFish = typeof isCarryingFish === 'function' && isCarryingFish(plan, S.minute);
+      cargo = delivering ? 'wood' : carryingFish ? 'food' : (a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null);
       if (cargo === 'wood' && cw < 600) {
         if (V3.propsGLB) setInst3(V3.cargoW, cw++, px3 + rx * 1.05 * s, y + 4.45 * s + bob, pz3 + rz * 1.05 * s, 0.92 * s, 0.92 * s, 0.92 * s, yaw + 1.48, 0, 0.14);
         else setInst3(V3.cargoW, cw++, px3 + rx * 0.95 * s, y + 4.3 * s + bob, pz3 + rz * 0.95 * s, 0.55 * s, 0.48 * s, 0.48 * s, yaw + 1.45, 0, 0.16);
@@ -2952,6 +2962,14 @@ function render3D(now) {
         lArmP = digP + 0.08;
         rArmR = -0.16;
         lArmR = 0.28;
+      } else if (act.fishing) {
+        const rodBob = reduce ? 0 : Math.sin(now * 0.0024 + a.id * 1.3) * 0.09;
+        lArmP = -1.04 + rodBob; rArmP = -1.16 + rodBob;
+        lArmR = 0.24; rArmR = -0.22;
+      } else if (act.crafting) {
+        const whittle = reduce ? 0 : Math.sin(now * 0.009 + a.id) * 0.22;
+        lArmP = -0.95; rArmP = -1.05 + whittle;
+        lArmR = 0.28; rArmR = -0.26;
       } else if (cargo === 'wood' || cargo === 'food') {
         rArmP = -2.05; rArmR = 0.14;
         lArmP = -0.18 + stride * 0.42;
@@ -3385,6 +3403,7 @@ function labels3D(W0) {
   if (!sceneFocus && typeof wayLabels3D === 'function') out.push(...wayLabels3D(W0, w, h, placed3D));
   if (!sceneFocus && typeof appendOldTraceLabels3D === 'function') appendOldTraceLabels3D(W0, w, h, placed3D, out, hit3D);
   if (!sceneFocus && typeof appendHeroLandmarkLabels3D === 'function') appendHeroLandmarkLabels3D(W0, w, h, placed3D, out, hit3D);
+  if (!sceneFocus && typeof appendRiverSpotLabels3D === 'function') appendRiverSpotLabels3D(W0, w, h, placed3D, out, hit3D);
   el.innerHTML = out.join('');
 }
 function updateHoverRing3D(e) {
@@ -3445,6 +3464,12 @@ function updateHoverRing3D(e) {
         const l0 = firstLandingOrigin3D(S);
         if (l0 && Math.hypot(l0.x1 - wx, l0.y1 - wz) < 15) {
           tx = l0.x1; tz = l0.y1; rad = 10.5; hex = 0xc9a25e; tipHit = { kind: 'landing' };
+        }
+      }
+      if (tx == null && typeof heroOn === 'function' && heroOn() && typeof pickRiverSpotAt === 'function') {
+        const rs = pickRiverSpotAt(S, wx, wz, 22);
+        if (rs) {
+          tx = rs.x; tz = rs.y; rad = 7.2; hex = 0x3d8ca8; tipHit = { kind: 'fishSpot', spot: rs };
         }
       }
     }

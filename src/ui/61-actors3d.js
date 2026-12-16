@@ -552,6 +552,33 @@ function isDeliveringWood(plan, minute) {
   return !!(seg && seg.kind === 'delivery');
 }
 
+function isFishingAtBank(plan, minute) {
+  if (!plan || !Number.isFinite(minute)) return false;
+  const seg = activeWorkSegOf(plan, minute);
+  if (seg) return seg.kind === 'riverFish';
+  return plan.kind === 'riverFish' && minute >= plan.arrive && (plan.leave == null || minute <= plan.leave);
+}
+
+function isCarryingFish(plan, minute) {
+  const seg = activeWorkSegOf(plan, minute);
+  return !!(seg && seg.kind === 'carryFish');
+}
+
+function isCraftingRod(plan, minute) {
+  const seg = activeWorkSegOf(plan, minute);
+  return !!(seg && seg.kind === 'craftRod');
+}
+
+function isBuildingTimberSite(W0, a, plan, minute) {
+  if (!W0 || !a || !plan) return false;
+  const g = a.group != null && W0._g && W0._g.get(a.group);
+  const st = g && g.site;
+  if (!st || st.kind === 'field' || st.kind === 'clear') return false;
+  const seg = activeWorkSegOf(plan, minute);
+  if (seg) return seg.kind === 'build';
+  return plan.kind === 'build' && minute >= plan.arrive && (plan.leave == null || minute < plan.leave);
+}
+
 // Asymmetric woodcutting cycle: overhead backswing -> crisp downward axe strike -> wood impact + chip burst
 function chopStrikePose(phase) {
   const u = ((phase % 1) + 1) % 1;
@@ -582,11 +609,20 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
   // Determine hidden (indoors) vs clean outdoor target
   let hidden = !aboard && life.pose === 'inside';
   let tx = rawX, tz = rawZ, preferYaw = null, chopTarget = null, workTarget = null;
-  const wantsChop = !hidden && !aboard && life.pose !== 'sit' && isChoppingWood(a, plan, life, S.minute);
-  const wantsWork = !hidden && !aboard && !wantsChop && life.pose !== 'sit' && isWorkingFieldOrBuild(a, plan, life, S.minute);
+  const wantsFish = !hidden && !aboard && isFishingAtBank(plan, S.minute);
+  const wantsCraftRod = !hidden && !aboard && !wantsFish && isCraftingRod(plan, S.minute);
+  const wantsChop = !hidden && !aboard && !wantsFish && !wantsCraftRod && life.pose !== 'sit' && isChoppingWood(a, plan, life, S.minute);
+  const wantsWork = !hidden && !aboard && !wantsFish && !wantsCraftRod && !wantsChop && life.pose !== 'sit' && isWorkingFieldOrBuild(a, plan, life, S.minute);
+  const wantsCarpentry = wantsWork && isBuildingTimberSite(W0, a, plan, S.minute);
 
   if (!hidden && !aboard) {
-    if (wantsChop) {
+    if (wantsFish) {
+      // Л7а: face the river water calmly from the bank spot
+      const spotId = plan?.mapFishing?.spot ?? plan?.fishing?.spot;
+      const spot = spotId != null && typeof riverSpotMap === 'function' ? riverSpotMap(W0).get(spotId) : null;
+      const dir = typeof riverWaterDir === 'function' ? riverWaterDir(W0, spot ? spot.x : tx, spot ? spot.y : tz) : { x: 1, y: 0 };
+      preferYaw = Math.atan2(dir.x, dir.y);
+    } else if (wantsChop) {
       // Р2: Anchor woodcutter right next to a real 3D tree trunk facing its center (never chop empty air or house walls!)
       const ct = findChopTarget3D(tx, tz, a.id);
       if (ct) {
@@ -695,7 +731,9 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
   const speed = stepDist / Math.max(0.004, dt);
   const chopNow = wantsChop && speed < 1.35 && distT < 3.5;
   const digNow = wantsWork && speed < 1.35 && distT < 3.5;
-  const isMoving = !aboard && life.pose !== 'sit' && !chopNow && !digNow && speed > 0.55;
+  const fishNow = wantsFish && speed < 1.35 && distT < 4.5;
+  const craftNow = wantsCraftRod && speed < 1.35 && distT < 4.5;
+  const isMoving = !aboard && life.pose !== 'sit' && !chopNow && !digNow && !fishNow && !craftNow && speed > 0.55;
 
   if (chopNow && chopTarget) {
     const faceTree = Math.atan2(chopTarget.x - act.x, chopTarget.z - act.z);
@@ -703,6 +741,8 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
   } else if (digNow && workTarget) {
     const faceWork = Math.atan2(workTarget.x - act.x, workTarget.z - act.z);
     act.yaw = lerpAngle3D(act.yaw, faceWork, 1 - Math.exp(-dt * 9.0));
+  } else if (fishNow && preferYaw !== null) {
+    act.yaw = lerpAngle3D(act.yaw, preferYaw, 1 - Math.exp(-dt * 9.5));
   } else if (stepDist > 0.025) {
     const targetYaw = Math.atan2(stepDx, stepDz);
     act.yaw = lerpAngle3D(act.yaw, targetYaw, 1 - Math.exp(-dt * 10.5));
@@ -712,6 +752,9 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
 
   act.chopping = chopNow;
   act.digging = digNow;
+  act.carpentry = digNow && wantsCarpentry;
+  act.fishing = fishNow;
+  act.crafting = craftNow;
   if (chopNow) {
     act.walkMix = 0;
     if (!Number.isFinite(act.chopPhase)) act.chopPhase = 0.62 + (a.id % 5) * 0.07;
@@ -724,6 +767,8 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
     if (typeof playing !== 'undefined' && playing && !reduce) {
       act.workPhase = (act.workPhase + dt * 0.92) % 1;
     }
+  } else if (fishNow || craftNow) {
+    act.walkMix = 0;
   } else {
     const targetWalk = isMoving ? Math.min(1, speed / 3.5) : 0;
     act.walkMix += (targetWalk - act.walkMix) * (1 - Math.exp(-dt * 12));

@@ -302,10 +302,19 @@ function buildHoverTipHtml3D(W0, hit) {
     const g = W0._g && W0._g.get(hit.gid);
     const st = g && g.site;
     if (!g || !st) return '';
-    const word = typeof thingWord === 'function' ? thingWord(st.kind) : st.kind;
+    const word = typeof thingWord === 'function' ? thingWord(st.hk || st.kind) : st.kind;
     const pct = Math.min(100, Math.round(100 * (st.prog || 0) / Math.max(1, st.need || 1)));
     const byHero = campOn && hero && st.orderedBy === hero.id;
-    return `<b>Строят ${esc(word)}</b><span>готово ${pct} из 100${byHero ? ' · по вашему приказу' : ''}</span>`;
+    const canHelp = campOn && hero && hero.group === g.id && st.kind !== 'field' && st.kind !== 'clear';
+    return `<b>Строят ${esc(word)}</b><span>готово ${pct} из 100${byHero ? ' · по вашему приказу' : ''}${canHelp ? ' · нажмите, чтобы подсобить' : ''}</span>`;
+  }
+
+  if (hit.kind === 'fishSpot' && hit.spot) {
+    const sp = hit.spot;
+    const nm = (typeof RIVER_SPOT_CAP !== 'undefined' && RIVER_SPOT_CAP[sp.kind]) || sp.label || 'Рыбное место';
+    const rich = typeof riverSpotRichnessWord === 'function' ? riverSpotRichnessWord(sp) : 'рыбное место';
+    const closed = W0.frozen ? 'река подо льдом' : W0.weather?.kind === 'storm' ? 'буря на воде' : 'нажмите, чтобы порыбачить';
+    return `<b>${esc(nm)} · рыбное место</b><span>${esc(rich)} · ${esc(closed)}</span>`;
   }
 
   if (hit.kind === 'place') {
@@ -350,7 +359,7 @@ function updateHoverTip3D(html, clientX, clientY) {
     if (el) el.hidden = true;
     return;
   }
-  const modalOpen = document.querySelector('.modal-back:not([hidden]), #campChoice:not([hidden]), #campDeath:not([hidden])');
+  const modalOpen = document.querySelector('.modal-back:not([hidden]), #campChoice:not([hidden]), #campDeath:not([hidden]), #dayScenePop:not([hidden])');
   if (modalOpen) {
     if (el) el.hidden = true;
     return;
@@ -407,7 +416,7 @@ function appendHeroLandmarkLabels3D(W0, w, h, placed3D, out, hit3D) {
     v.set(item.b.x, by, item.b.y).project(V3.cam);
     if (v.z > 1 || Math.abs(v.x) > 1.02 || Math.abs(v.y) > 1.02) continue;
     const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
-    if (sy < 68 || sy > h - 68) continue;
+    if (sy < 92 || sy > h - 78) continue;
     const bw = Math.max(96, item.label.length * 6.8 + 18), bh = 22;
     const x1 = sx - bw * 0.5, y1 = sy - bh, x2 = sx + bw * 0.5, y2 = sy + 4;
     if (hit3D(x1, y1, x2, y2, 4)) continue;
