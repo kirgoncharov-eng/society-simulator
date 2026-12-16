@@ -7,7 +7,8 @@
 //    him. He names a guardian (the villager who trusts him most, as the family card advises) and answers every question
 //    with its default. A save is taken every 15 days.
 // 3. When the hero dies, the save of 40–120 days before is the one, if on that day: a small child is alive, the guardian
-//    deal holds, and a deed is open (a ряд the hero is party to, or his own deed on the main screen). It is written as an
+//    deal holds, and a deed is open (a ряд the hero is party to, or his own deed on the main screen). The first with a ряд
+//    is taken (the heir screen then has «Дело матери/отца»); else the first found. It is written as an
 //    ordinary save file (WORLD_STORE: format isleborn-save-v1), to be opened by «Загрузить из файла».
 // The hero dies in the world as it goes without the player. A player who lives differently may live longer: the file says
 // how many days were left and of what he died, so the one who runs the test knows.
@@ -66,7 +67,9 @@ function replay(seed, c, lead) {
     }
     if (named && !ward(S, a) && S.tick % 20 === 0) named = null; // refused: ask the next one later
     for (const x of SIM.heroAsks(S).asks) { if (seen.has(x.id)) continue; seen.add(x.id); q('answer', { ask: x.id, opt: x.def }); }
-    if (S.tick % 15 === 0) { snaps.push({ t: S.tick, w: SIM.serialize(S), why: fit(S, a) }); if (snaps.length > 10) snaps.shift(); }
+    // a save with an order of ours still waiting for dawn would show the player an intention he never had: wait a day
+    const drafts = (S.dayIntents || []).some(d => d.status === 'draft');
+    if (!drafts && (!snaps.length || S.tick - snaps[snaps.length - 1].t >= 15)) { snaps.push({ t: S.tick, w: SIM.serialize(S), why: fit(S, a) }); if (snaps.length > 10) snaps.shift(); }
     SIM.step(S);
   }
   if (!S.hero.dead) return { why: 'герой не умер' };
@@ -85,20 +88,26 @@ function fit(S, a) {
   return { ok: !miss, miss, kids: kids.length, guardian: w && w.who, deed };
 }
 
-let done = null;
+// the first one with a ряд open is taken; else the first found (a deed of his own on the main screen)
+let done = null, first = null;
 for (let i = FROM; i < FROM + ISL && !done; i++) {
   const seed = 5000 + 7919 * i;
   const cs = scan(seed);
   if (!cs.length) { console.log(`${seed}: одинокий родитель малого ребёнка не умер за ${YEARS} лет`); continue; }
   for (const c of cs) {
+    let r = null;
     for (const lead of [150, 130]) {
-      const r = replay(seed, c, lead);
-      if (!r.S) { console.log(`${seed}: ${c.name} (умер д${c.t} без героя), героем за ${lead} дн — ${r.why}`); continue; }
-      done = { seed, c, ...r }; break;
+      r = replay(seed, c, lead);
+      if (r.S) break;
+      console.log(`${seed}: ${c.name} (умер д${c.t} без героя), героем за ${lead} дн — ${r.why}`);
     }
-    if (done) break;
+    if (!r.S) continue;
+    console.log(`${seed}: ${c.name} подходит, открыто: ${r.snap.why.deed}`);
+    if (r.snap.why.deed === 'ряд') { done = { seed, c, ...r }; break; }
+    first = first || { seed, c, ...r };
   }
 }
+done = done || first;
 if (!done) { console.log(`не нашлось: попробуйте --from=${FROM + ISL}`); process.exit(1); }
 
 // the save, as the page writes it (src/ui/02-storage.js buildRecord)

@@ -2168,7 +2168,7 @@ body.camp-setup .focus.cm-wide .cm-modal{position:relative;display:flex;flex-dir
 .cm-hline .evlink{padding:0 4px;font-size:10.5px}
 .cm-small-row{display:flex;flex-direction:column;gap:4px;cursor:default}
 .cm-end-choice{text-align:center}
-.pt-badge{position:fixed;left:8px;bottom:8px;z-index:9999;font:11px/1.2 system-ui,sans-serif;color:#7a2b22;background:rgba(255,250,240,.82);border:1px solid rgba(122,43,34,.35);border-radius:10px;padding:3px 8px;cursor:pointer;opacity:.7}
+.pt-badge{position:fixed;right:14px;top:58px;z-index:9999;font:11px/1.2 system-ui,sans-serif;color:#7a2b22;background:rgba(255,250,240,.82);border:1px solid rgba(122,43,34,.35);border-radius:10px;padding:3px 8px;cursor:pointer;opacity:.7}
 .pt-badge:hover{opacity:1}
 .cm-end-choice .cm-quiet{margin:2px 0 6px}
 .cm-small-heirs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;width:100%}
@@ -18779,6 +18779,13 @@ function lineAhead(S) {
   if (en && small.length) gets.push({ k: 'enemy', who: +en[0], ev: en[1][5] || null, text: `Вражда с ${nameCase(S._a.get(+en[0]), 'instrumental')} перейдёт к детям, когда вырастут` });
   return { raise, gets: gets.slice(0, 4), spouse: sp ? sp.id : null };
 }
+// ИВ8: «Закончить сагу» on the death screen. The page used to write S.hero.ended into its own copy of the world, and the
+// next day from the runner wrote over it; now it is an order like the rest. The hero's layer only.
+function endCmd(S, o) {
+  if (!S.hero || !S.hero.dead) return { ok: false, why: 'сага кончается только после смерти героя' };
+  S.hero.ended = o.how === 'stop' ? 'сага окончена по вашей воле' : 'род прервался';
+  return { ok: true };
+}
 /* ---------- КМ11.1 К человеку надо дойти: просить, свататься, рядиться — при встрече ---------- */
 // Until now the hero asked anyone anything from anywhere: a word reached a man on a caravan or in a war band at once.
 // Now a request to a person is a visit, made on the day the order goes out (the dawn queue, 59-day-intents):
@@ -22664,6 +22671,8 @@ const HERO_CMD = {
   feed: { args: { by: 'id', stop: 'bool' }, run: (S, o) => feedCmd(S, o) },
   move: { args: { by: 'id', to: 'id' }, run: (S, o) => moveCmd(S, o) },
   heir: { args: { t: 'num', sex: ['m', 'f'] }, run: (S, o) => heirCmd(S, o) },
+  // ИВ8: the saga ends by the player's word (or the line is broken) — kept in the world, not in the page's copy of it
+  end: { args: { how: ['stop', 'none'] }, run: (S, o) => endCmd(S, o) },
   // m81: the hero chooses where the world would have chosen for him
   decide: { args: { on: 'bool' }, run: (S, o) => decideCmd(S, o) },
   answer: { args: { ask: 'id', opt: ASK_OPT, keep: 'bool' }, run: (S, o) => answerCmd(S, o) },
@@ -38000,10 +38009,13 @@ function heirFuture(c) {
   const g = c.group && S._g.get(c.group);
   return [c.spouse ? `${sexW(c, 'женат', 'замужем')}${kids ? `, детей ${kids}` : ', детей нет'}` : sexW(c, 'не женат', 'не замужем'), g ? `в «${g.name}»` : 'без общины', `запас ${measW(c.wealth)}`].join(' · ');
 }
-function smallFuture(k) {
-  const carer = S._a.get(k.mo) || S._a.get(k.fa);
-  const left = Math.max(0, 15 - (S.tick - k.t) / 360);
-  return [carer ? `растёт у ${carer.name}` : 'некому растить', `взрослым через ${yearsW(Math.ceil(left))}`].join(' · ');
+// ИВ8: right after a death the orphan is not yet taken in (the world does it on its next round): then the one who will
+// take him, as the heir screen says it (fate), not «некому растить»
+function smallFuture(k, fate) {
+  const carer = S._a.get(k.mo) || S._a.get(k.fa), will = !carer && fate && fate.who != null && S._a.get(fate.who);
+  const left = 15 - (S.tick - k.t) / 360, f = k.sex === 'f';
+  return [carer ? `растёт у ${carer.name}` : will ? `растить возьмёт ${will.name}` : 'кто будет растить, решат родня и деревня',
+    left > 0 ? `${f ? 'взрослой' : 'взрослым'} через ${yearsW(Math.ceil(left))}` : `вот-вот ${f ? 'станет взрослой' : 'станет взрослым'}`].join(' · ');
 }
 function speedTo(mode) { const r = document.querySelector(`input[name=sp][value="${mode}"]`); if (r && !r.checked) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); } }
 // wait for a minor heir: the order goes through the day-boundary queue; the years run fast till he or she is grown
@@ -38081,7 +38093,8 @@ document.addEventListener('click', ev => {
   if (ds.heroDeath !== undefined) { heroDeath(); return; }
   if (ds.heroHeir) { $('focus').hidden = true; heroInherit(+ds.heroHeir); return; }
   if (ds.heroWait) { const [t, sex] = ds.heroWait.split(':'); heroWait(+t, sex); return; }
-  if (ds.heroEnd !== undefined) { $('focus').hidden = true; S.hero.ended = ds.heroEnd === 'stop' ? 'сага окончена по вашей воле' : 'род прервался'; chronicle = null; heroRender(true); ui(true); playing = true; syncPlay(); return; }
+  if (ds.heroEnd !== undefined) { $('focus').hidden = true; S.hero.ended = ds.heroEnd === 'stop' ? 'сага окончена по вашей воле' : 'род прервался'; mainRunner.queueIntent({ id: `end${S.tick}`, day: S.tick, revision: 1, kind: 'end', args: { how: ds.heroEnd === 'stop' ? 'stop' : 'none' } }); // ИВ8: the world keeps it (the line above shows it at once)
+    chronicle = null; heroRender(true); ui(true); playing = true; syncPlay(); return; }
   if (!heroOn()) return;
   // a deal is thought over with the world paused
   if ((ds.heroForm || ds.heroPick || ds.heroWith || ds.heroDeal) && playing) { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); }
@@ -53012,7 +53025,7 @@ const CAMP_MODALS = (() => {
         <span class="cm-kicker">${heirs.length ? 'Или ждать взросления малых' : 'Остались малые дети'}</span>
         <div class="cm-small-heirs">${small.map(k => `<div class="cm-opt-row cm-small-row">
           <div class="cm-opt-top"><b>${k.sex === 'f' ? 'Дочь' : 'Сын'}, ${S.tick - k.t < 360 ? 'младенец' : esc(yearsW((S.tick - k.t) / 360))}</b></div>
-          <span class="cm-opt-sub">${esc(typeof smallFuture === 'function' ? smallFuture(k) : '')}</span>
+          <span class="cm-opt-sub">${esc(typeof smallFuture === 'function' ? smallFuture(k, (lineOf(k) || {}).fate) : '')}</span>
           ${lineHtml(lineOf(k))}
           <button type="button" class="cm-btn-sec" data-hero-wait="${k.t}:${k.sex}">Ждать, пока ${k.sex === 'f' ? 'она' : 'он'} вырастет</button>
         </div>`).join('')}</div>
@@ -53160,16 +53173,16 @@ const PT = (() => {
       put('hero', { id: hero, name: a ? a.name : '', age: a ? Math.floor(a.age) : null, tick: S.tick, seed: S.seed });
       st.hero = hero;
     }
-    if (!on) return;
-    const ended = S.hero.ended || null;
-    if (ended !== st.ended) { put('ended', { why: ended, tick: S.tick }); st.ended = ended; }
-    timeSeen(null); // a change made outside syncPlay: the game's
     const fv = !!$('focus') && !$('focus').hidden;
     if (fv !== st.focus) {
       if (fv) { const f = $('focus'); put('stop', { modal: modalOf(), title: text(f.querySelector('h2,h3,strong,.cm-title') || f).slice(0, 80), tick: S.tick }); }
       else put('stop-end', { tick: S.tick });
       st.focus = fv;
     }
+    const ended = (S.hero && S.hero.ended) || null;
+    if (ended !== st.ended) { put('ended', { why: ended, tick: S.tick }); st.ended = ended; }
+    if (!on) return;
+    timeSeen(null); // a change made outside syncPlay: the game's
     const L = typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S) : null;
     const asks = L ? L.asks.map(x => x.id).join(',') : '';
     if (asks !== st.asks) { put('asks', { open: L.asks.map(x => ({ id: x.id, k: x.k, title: String(x.title || '').slice(0, 60), left: x.left })), tick: S.tick }); st.asks = asks; }

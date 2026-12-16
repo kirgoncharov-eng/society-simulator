@@ -70,16 +70,16 @@ const PT = (() => {
       put('hero', { id: hero, name: a ? a.name : '', age: a ? Math.floor(a.age) : null, tick: S.tick, seed: S.seed });
       st.hero = hero;
     }
-    if (!on) return;
-    const ended = S.hero.ended || null;
-    if (ended !== st.ended) { put('ended', { why: ended, tick: S.tick }); st.ended = ended; }
-    timeSeen(null); // a change made outside syncPlay: the game's
     const fv = !!$('focus') && !$('focus').hidden;
     if (fv !== st.focus) {
       if (fv) { const f = $('focus'); put('stop', { modal: modalOf(), title: text(f.querySelector('h2,h3,strong,.cm-title') || f).slice(0, 80), tick: S.tick }); }
       else put('stop-end', { tick: S.tick });
       st.focus = fv;
     }
+    const ended = (S.hero && S.hero.ended) || null;
+    if (ended !== st.ended) { put('ended', { why: ended, tick: S.tick }); st.ended = ended; }
+    if (!on) return;
+    timeSeen(null); // a change made outside syncPlay: the game's
     const L = typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S) : null;
     const asks = L ? L.asks.map(x => x.id).join(',') : '';
     if (asks !== st.asks) { put('asks', { open: L.asks.map(x => ({ id: x.id, k: x.k, title: String(x.title || '').slice(0, 60), left: x.left })), tick: S.tick }); st.asks = asks; }
