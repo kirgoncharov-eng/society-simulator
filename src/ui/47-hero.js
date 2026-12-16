@@ -199,8 +199,16 @@ function heroDeals(a) {
     const acts = d.kind !== 'mill' && d.state === 'open' && !d.breach ? `<span class="hero-acts"><button type="button" data-hero-breach="${d.id}">Нарушить</button><select data-hero-grieve="${d.id}" aria-label="Если нарушат">${[['', 'если нарушат — как все'], ['sue', 'если нарушат — в суд'], ['feud', 'если нарушат — сам'], ['bear', 'если нарушат — стерпеть']].map(([k, l]) => `<option value="${k}"${(d.griefHow || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></span>` : '';
     const why = d.state === 'refused' && d.reasons && d.reasons.length ? ` <small>${esc(d.reasons.slice(0, 2).join('; '))}</small>` : '';
     return `<li>${v} — <i>${esc(DEAL_STATE[d.state] || d.state)}</i>${d.breach ? ` <b>нарушил ${esc(d.breach.byName || '')}</b>` : ''}${why}${evLink(d.ev)}${acts}</li>`;
-  }).join('')}</ul>${heroWrongHtml()}</div>`;
+  }).join('')}</ul></div>`;
 }
+// ИВ6: the rules the hero keeps without being asked — the thresholds of a habit, a broken word — sit deeper, under «Настройки»
+function heroSettingsHtml(a) {
+  const habit = typeof habitSettingsHtml === 'function' ? habitSettingsHtml(a) : '';
+  return `<details class="rel hero-settings"${HERO_UI.settings ? ' open' : ''}><summary><b>Настройки</b> <small class="note">привычки и правила</small></summary>
+    ${habit ? `<div class="hs-block"><b>Привычное дело</b>${habit}</div>` : '<p class="note">Привычного дела нет: в вопросе о сезоне можно отметить «Держаться этого дела».</p>'}
+    <div class="hs-block">${heroWrongHtml()}</div></details>`;
+}
+document.addEventListener('toggle', e => { if (e.target && e.target.classList && e.target.classList.contains('hero-settings')) HERO_UI.settings = e.target.open; }, true);
 function heroOrdersHtml() {
   const list = (S.heroOrders || []).slice(-6).reverse().map(([id, label]) => [id, label, orderResult(id)]).filter(x => x[2]);
   if (!list.length) return '';
@@ -226,7 +234,10 @@ function heroFamily(a, g) {
       const ch = SIM.courtChoices(S, a.id, 6);
       lines.push(ch.length ? `<p class="rel"><b>К кому свататься${a.sex === 'f' ? ' (позвать жениха)' : ''}:</b></p><ul>${ch.map(c => `<li><button type="button" class="evlink" data-hero-cmd="court:${c.id}">${esc(c.name)}, ${esc(yearsW(c.age))}${placeOf(c.group)}</button> — <i>${c.likely ? 'скорее согласится' : 'скорее откажет'}</i>${c.why.length ? ` <small>${esc(c.why.slice(0, 2).join('; '))}</small>` : ''}</li>`).join('')}</ul>` : '<p class="note">Свободных по годам и поблизости нет. Можно перебраться туда, где они есть.</p>');
       acts.push(`<button type="button" data-hero-form="">Не сейчас</button>`);
-    } else acts.push(`<button type="button" data-hero-form="court">${a.sex === 'f' ? 'Искать мужа' : 'Свататься'}</button>`);
+    } else { // ИВ6: courting is a deed with a person: it is on his or her card; the sheet only names who is near
+      const ch = SIM.courtChoices(S, a.id, 3);
+      if (ch.length) lines.push(`<p class="note hero-onpeople">${a.sex === 'f' ? 'Позвать в мужья' : 'Посвататься'} — в карточке человека: ${ch.map(c => personBtn(c.id)).join(', ')}.</p>`);
+    }
   }
   if (k.small.length) {
     const w = wardOf(a);
@@ -399,6 +410,7 @@ function heroRender(force) {
     ${heroRights(a)}
     ${typeof heroFindHtml === 'function' ? heroFindHtml(a) : ''}
     <div class="rel"><b>Последние вести</b> <small class="note">что дошло до вас</small>${heroKnows()}</div>
+    ${heroSettingsHtml(a)}
     <div class="fbtn"><button type="button" data-hero-follow title="Камера летит к герою">Показать ${sexW(a, 'его', 'её')}</button><button type="button" data-hero-intro title="Кто вы и как играть">Как играть</button><button type="button" data-full-ui title="Показать или скрыть панели наблюдателя: эпохи, уклад, линзы, рынок, развилки">${document.body.classList.contains('full-ui') ? 'Скрыть лишние панели' : 'Все панели'}</button></div>`;
 }
 function heroStartHtml() {
@@ -534,7 +546,7 @@ function heroPersonActs(o) {
   return where + (acts.length ? `<div class="fbtn hero-card-acts">${acts.join('')}</div>` : '');
 }
 // КМ11.1: where to find a person today — a request is a visit
-function meetHtml(o) {
+function meetHtml(o, noPast) {
   const M = typeof SIM.visitView === 'function' && SIM.visitView(S, o.id);
   if (!M) return '';
   const uc = t => t.charAt(0).toUpperCase() + t.slice(1);
@@ -544,13 +556,14 @@ function meetHtml(o) {
     : M.here && M.camp ? `${o.name} идёт с вами: поговорить можно у вечернего костра.`
     : M.here ? `Днём ${({ hay: 'на сенокосе', craft: 'за ремеслом' })[o.job] || JOB[o.job] || 'за своими делами'}; застать можно вечером, дома.`
     : `Живёт в «${M.gname}», ${String(M.km).replace('.', ',')} км пути: чтобы о чём-то просить, придётся сходить — устанете.`;
-  return `<p class="note hero-meet">${esc(t)}</p>${pastHtml(o)}`;
+  return `<p class="note hero-meet">${esc(t)}</p>${noPast ? '' : pastHtml(o)}`;
 }
 // КМ11.2: what lies between you — the meeting opens with the first of it
 function pastHtml(o) {
   const P = typeof SIM.pastView === 'function' && SIM.pastView(S, o.id);
   if (!P || !P.list.length) return '';
-  return `<details class="hero-past" open><summary>Что было между вами</summary>
+  // ИВ6: open when something is still between you (a word, a ряд, a debt, a visit); a shared old event stays folded
+  return `<details class="hero-past"${P.list[0].k !== 'ev' ? ' open' : ''}><summary>Что было между вами</summary>
     <p class="hero-past-said">При встрече ${esc(sexW(o, 'начнёт', 'начнёт'))} с этого: «${esc(P.said)}»</p>
     <ul>${P.list.map(x => `<li class="past-${x.tone}">${esc(x.fact)} <small>${esc(x.when)}</small>${x.ev && typeof evLink === 'function' ? evLink(x.ev) : ''}</li>`).join('')}</ul></details>`;
 }

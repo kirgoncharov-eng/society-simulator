@@ -1572,6 +1572,9 @@ const DAY_SCENE = (() => {
       if (entry.k === 'met') return entry.tone === 'bad' ? 'Помнит отказ' : 'Помнит визит';
       return '';
     };
+    // ИВ6: the people of the hero's aim and recent deeds stand out on the map; the rest are shown calmer
+    const deeds = typeof SIM.deedPeople === 'function' ? SIM.deedPeople(S) : null;
+    const linkOf = id => (deeds && deeds.ids && deeds.ids[id]) || null;
     const hp = personPos(h.id) || h;
     const scored = [];
     for (const id of g.members || []) {
@@ -1596,6 +1599,7 @@ const DAY_SCENE = (() => {
         + (isAlly ? 140 : isWaver ? 90 : 0)
         + (pastCue ? 65 : 0)
         + (m.id === g.leader ? 50 : 0)
+        + (linkOf(m.id) === 'aim' ? 260 : linkOf(m.id) ? 160 : 0)
         - dist * 0.5;
       const act = shortVillagerActivity(m, g);
       let badge = '', cls = 'is-villager', sub = act;
@@ -1629,6 +1633,10 @@ const DAY_SCENE = (() => {
       } else if (pastCue) {
         sub = act && act !== 'В деревне' ? `${pastCue} · ${act.toLowerCase()}` : pastCue;
       }
+      const link = linkOf(m.id);
+      if (link === 'aim') { cls += ' is-deed'; if (!badge) { badge = '◆'; sub = act && act !== 'В деревне' ? `По вашему делу · ${act.toLowerCase()}` : 'По вашему делу'; } }
+      else if (link) cls += ' is-deed';
+      else if (!badge && !pastCue) cls += ' is-calm';
       scored.push({ a: m, prio, badge, cls, sub });
     }
     scored.sort((x, y) => y.prio - x.prio || x.a.id - y.a.id);

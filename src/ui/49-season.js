@@ -41,16 +41,22 @@ function seasonBar(a) {
   const line = seasonLine(a);
   return line ? `<p class="hg-season"><b>${esc(SEASON_NAME[(seasonNow().now || {}).s] || 'Сезон')}:</b> ${esc(line)}</p>` : '';
 }
+// ИВ6: the thresholds of a habit are a setting, deeper down in the sheet (heroSettingsHtml)
+function habitSettingsHtml(a) {
+  const v = seasonNow(), h = v && v.habit && v.habit.k ? v.habit : null;
+  if (!h) return '';
+  const lows = [3, 6, 10].map(m => `<button type="button" data-habit-low="${m}"${h && h.low === m ? ' class="on" disabled' : ''}>${m} мер</button>`).join('');
+  const tills = h && h.k === 'hunt' ? `<span class="note">Копить до:</span>${[20, 50].map(m => `<button type="button" data-habit-till="${m}"${h.till === m ? ' class="on" disabled' : ''}>${m} мер</button>`).join('')}${h.till ? '<button type="button" data-habit-till="0">не копить</button>' : ''}` : '';
+  return `<p class="note">${esc(habitWords(h))}</p><div class="fbtn habit-acts"><span class="note">Звать, если запас меньше:</span>${lows}${tills}<button type="button" data-habit-off>Не повторять в следующем сезоне</button></div>`;
+}
 // the «Герой» tab: this season and the ones behind
 function seasonPaneHtml(a) {
   const v = seasonNow(); if (!v) return '';
   const line = seasonLine(a), past = v.past.slice(-4).reverse(), h = v.habit && v.habit.k ? v.habit : null;
   if (!line && !past.length) return '';
-  const lows = [3, 6, 10].map(m => `<button type="button" data-habit-low="${m}"${h && h.low === m ? ' class="on" disabled' : ''}>${m} мер</button>`).join('');
-  const tills = h && h.k === 'hunt' ? `<span class="note">Копить до:</span>${[20, 50].map(m => `<button type="button" data-habit-till="${m}"${h.till === m ? ' class="on" disabled' : ''}>${m} мер</button>`).join('')}${h.till ? '<button type="button" data-habit-till="0">не копить</button>' : ''}` : '';
   return `<div class="rel hero-season"><b>Дело на сезон</b> <small class="note">${h ? 'вы держитесь этого дела' : 'до конца сезона'}</small>
     ${line ? `<p>${esc(line)}</p><button type="button" data-change-work>${pendingWork() ? "Решение на завтра" : "Сменить дело"}</button>` : '<p class="note">Новый сезон: выберите, чем займётесь.</p>'}
-    ${h ? `<p class="note">${esc(habitWords(h))}</p><div class="fbtn habit-acts"><span class="note">Звать, если запас меньше:</span>${lows}${tills}<button type="button" data-habit-off>Не повторять в следующем сезоне</button></div>`
+    ${h ? `<p class="note">${esc(habitWords(h))} <small>Когда звать и копить — в «Настройках» внизу.</small></p>`
       : '<p class="note">Чтобы не отвечать каждый сезон, отметьте в вопросе о сезоне «Держаться этого дела».</p>'}
     ${past.length ? `<ul class="hs-past">${past.map(r => `<li><b>${esc(SEASON_NAME[r.s])}${r.habit ? ' (по привычке)' : ''}:</b> ${esc(r.lines.join('; '))}.</li>`).join('')}</ul>` : ''}</div>`;
 }

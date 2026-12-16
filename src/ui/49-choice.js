@@ -179,16 +179,13 @@ function heroPowerHtml(a, g) {
   if (!P || !P.L) return P && P.leader ? `<div class="rel hero-power"><b>Вы — глава «${esc(g.name)}»</b><p class="note">Держите людей: недовольные уходят или ищут нового вождя. Дружина и порядок берегут от переворота, а слишком большая доля в общем хлебе — копит обиду.</p>${heroFallHtml(a)}${heroRivalHtml(a)}${heroPromisesHtml(a)}</div>` : '';
   const needN = Math.floor(P.need * P.of) + 1, pct = Math.min(100, Math.round(100 * P.frac / Math.max(0.01, P.need)));
   const names = P.sup.slice(0, 6).map(id => personBtn(id)).join(', ');
-  const acts = [
-    P.feastWait ? `<button type="button" disabled title="Пир задают не чаще раза в сезон">Пир — через ${esc(dayWord(P.feastWait))}</button>`
-      : `<button type="button" data-hero-cmd="feast" ${a.wealth < P.feast ? 'disabled' : ''} title="Позвать всю деревню на пир: доверие к вам растёт">Задать пир (${esc(measW(P.feast))})</button>`,
-    P.cool ? `<button type="button" disabled>После переворота деревня ждёт</button>` : heroTwoStep('challenge', 'Выйти против вождя', P.frac > P.need ? 'Сейчас за вас больше, чем нужно: власть ваша' : 'За вас пока мало людей: проиграете — вождь станет врагом и может изгнать'),
-    P.canSplit ? heroTwoStep('split', 'Увести своих', 'Уйти с теми, кто за вас, и поставить свою деревню. Старая станет врагом') : ''
-  ].filter(Boolean).join('');
+  // ИВ6: the feast and the challenge are on the leader's card (and the feast on the card of a waver): deeds are done to people
+  const acts = P.canSplit ? heroTwoStep('split', 'Увести своих', 'Уйти с теми, кто за вас, и поставить свою деревню. Старая станет врагом') : '';
   return `<div class="rel hero-power"><b>Дорога к власти</b> <small class="note">во главе «${esc(g.name)}» — ${esc(P.Lname)}</small>
     <div class="hp-meter" title="Сколько людей встанут за вас против вождя"><i style="width:${pct}%"></i></div>
     <p class="note">За вас встанут ${P.n} из ${P.of}${names ? `: ${names}` : ''}. Чтобы взять власть, нужно ${needN}${P.rets ? ` — у вождя ${P.rets} в дружине, они за него` : ''}. Доверие растёт от пиров, от помощи в голод и честных рядов; падает от отказов и обид.</p>
-    <div class="fbtn">${acts}</div>${heroFallHtml(a)}${heroRivalHtml(a)}${heroGatheringHtml(a)}${heroPromisesHtml(a)}${heroFavorsHtml(a)}</div>`;
+    <p class="note hero-onpeople">Задать пир и выйти против вождя — в карточке вождя: ${personBtn(P.L)}. Помочь человеку или просить его поручиться — в его карточке: нажмите на имя.</p>
+    ${acts ? `<div class="fbtn">${acts}</div>` : ''}${heroFallHtml(a)}${heroRivalHtml(a)}${heroGatheringHtml(a)}${heroPromisesHtml(a)}${heroFavorsHtml(a)}</div>`;
 }
 // КМ10.5: after the fall — what the hero chose, who rules now, what came of his works and his share
 const FALL_OPT = { stay: 'вы остались при семье', friend: 'вы ушли к другу', lead: 'вы увели своих', back: 'вы готовите возвращение' };
@@ -269,9 +266,9 @@ function heroGatheringHtml(a) {
   const G = typeof SIM.heroGathering === 'function' && SIM.heroGathering(S);
   if (!G || !G.list.length) return '';
   const row = x => {
-    const vb = x.canVouch && G.vouchLeft ? `<button type="button" data-hero-cmd="vouch:${x.id}" title="У ${esc(x.name)} есть вес: за ним пойдут те, кто ему верит. ${esc(G.Lname)} это запомнит">Просить поручиться</button>` : '';
+    const vb = x.canVouch && G.vouchLeft ? '<small class="gath-tag">может поручиться за вас</small>' : ''; // ИВ6: the ask is on his card
     return `<li>${personBtn(x.id)}${x.vouched ? ' <small class="gath-tag">ручается за вас</small>' : ''}${x.weight && !x.vouched && x.side !== 'guard' ? ' <small class="note">с весом</small>' : ''}
-      ${x.why.length ? `<span class="note"> — ${esc(x.why.join('; '))}</span>` : ''}${x.sway ? `<br><small class="gath-sway">Что склонит: ${esc(x.sway)}</small>` : ''}${vb ? `<div class="fbtn">${vb}</div>` : ''}</li>`;
+      ${x.why.length ? `<span class="note"> — ${esc(x.why.join('; '))}</span>` : ''}${x.sway ? `<br><small class="gath-sway">Что склонит: ${esc(x.sway)}</small>` : ''}${vb ? ` ${vb}` : ''}</li>`;
   };
   const groups = ['for', 'follow', 'waver', 'against', 'guard'].map(k => {
     const xs = G.list.filter(x => x.side === k); if (!xs.length) return '';
@@ -285,13 +282,10 @@ function heroGatheringHtml(a) {
 function heroFavorsHtml(a) {
   const F = typeof SIM.heroFavors === 'function' && SIM.heroFavors(S);
   if (!F || !F.list.length) return '';
-  const row = x => {
-    const n = x.need, can = n && !n.busy && !F.wait && (n.give === 'work' || (n.give === 'logs' ? F.logs >= 3 : a.wealth >= n.cost));
-    const btn = n ? `<button type="button" data-hero-cmd="favor:${x.id}" ${can ? '' : 'disabled'} title="${esc(can ? 'Помощь оставит его обязанным вам' : n.busy ? n.act : F.wait ? `За один раз помогают одному: следующая помощь через ${dayWord(F.wait)}` : `Не хватает: у вас ${measW(a.wealth)}`)}">${esc(n.act)}</button>` : '';
-    return `<li>${personBtn(x.id)} <small class="note">${x.near ? 'почти за вас' : 'колеблется'}</small><br>${n ? esc(n.text) : `<span class="note">${esc(x.why)}</span>`}${btn ? `<div class="fbtn">${btn}</div>` : ''}</li>`;
-  };
+  // ИВ6: the deed itself is on the person's card: the name opens it
+  const row = x => `<li>${personBtn(x.id)} <small class="note">${x.near ? 'почти за вас' : 'колеблется'}</small><br>${x.need ? `${esc(x.need.text)} <small class="note">— ${esc(x.need.act.split(/: | — /)[0].toLowerCase())}</small>` : `<span class="note">${esc(x.why)}</span>`}</li>`;
   return `<details class="hero-favors" open><summary>Кого склонить делом (${F.list.length}${F.more ? ` из ${F.list.length + F.more}` : ''})</summary>
-    <p class="note">Люди встают за того, кто их выручил. Это ещё не ваши, но и не люди ${esc(F.Lgen)}: у кого-то есть нужда, с которой вы можете помочь. Помогают по одному: одно дело в месяц${F.wait ? ` — следующее через ${esc(dayWord(F.wait))}` : ''}.</p>
+    <p class="note">Люди встают за того, кто их выручил. Это ещё не ваши, но и не люди ${esc(F.Lgen)}: у кого-то есть нужда, с которой вы можете помочь. Чтобы помочь, откройте карточку человека. Помогают по одному: одно дело в месяц${F.wait ? ` — следующее через ${esc(dayWord(F.wait))}` : ''}.</p>
     <ul class="favor-list">${F.list.map(row).join('')}</ul></details>`;
 }
 

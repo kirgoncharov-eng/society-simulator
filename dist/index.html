@@ -1667,7 +1667,7 @@ body.clean-hud .camp-asks,body.exp .camp-asks,body.atl .camp-asks,body.title-scr
   background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);border:1.5px solid rgba(154,114,54,.76);color:#2c241b;
   box-shadow:0 10px 26px rgba(28,20,8,.24),inset 0 0 0 1.5px rgba(255,252,244,.75);font:13px/1.4 Inter,system-ui,sans-serif}
 .camp-aim[hidden]{display:none}
-body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen .camp-aim,body.full-ui .camp-aim,body.talk .camp-aim,body.camp-setup .camp-aim,body.day-scene-focus .camp-aim{display:none}
+body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen .camp-aim,body.full-ui .camp-aim,body.talk .camp-aim,body.camp-setup .camp-aim,body.day-scene-focus .camp-aim,body.ci-person .camp-aim{display:none}
 .aim-head{display:flex;justify-content:space-between;align-items:center}
 .aim-head em{font:700 10.5px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;font-style:normal;color:#9a6a22}
 .aim-min{width:22px;height:22px;border:0;border-radius:50%;background:transparent;color:#7a5a2a;font-size:16px;line-height:1;cursor:pointer}
@@ -1850,6 +1850,15 @@ body.campaign:not(.full-ui) .cardbox:has(.empty){display:none}
 .ci-facts li.is-warn{color:#8c2820;font-weight:500}
 .ci-facts li.is-warn .ci-fico{color:#a6372e}
 
+.ci-want p{margin:2px 0 0;font:500 13.5px/1.35 "Source Serif 4",Georgia,serif;color:#2e2416}
+.ci-want small{display:block;margin-top:3px;font:400 11.5px/1.3 Inter,system-ui,sans-serif;color:#6a5a46}
+.ci-want.is-linked{border-left:3px solid #c58d2e;padding-left:8px}
+.ci-want.is-linked small{color:#8b5d19;font-weight:600}
+.ci-act.risky small{color:#8a2f22}
+.ci-msg{margin:0 0 6px;color:#2f6b3a}
+.hero-onpeople{margin:4px 0}
+.hero-settings > summary{cursor:pointer}
+.hero-settings .hs-block{margin-top:6px}
 .ci-acts{display:flex;flex-direction:column;gap:6px}
 .ci-act{
   display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;
@@ -2452,6 +2461,10 @@ button.ft-node:hover{transform:translateY(-1px);border-color:#966820!important;b
 .ds-pin.is-waver .ds-pin-badge{background:rgba(154,114,54,.24);color:#5c4318}
 .ds-pin.is-villager.is-rival{border-color:#9e2a24;background:linear-gradient(180deg,rgba(254,238,234,.97),rgba(244,210,202,.96));box-shadow:0 4px 14px rgba(132,32,24,.28)}
 .ds-pin.is-rival .ds-pin-badge{background:#9e2a24;color:#fff7ee}
+.ds-pin.is-villager.is-deed{border-width:2px;border-color:#8b5d19;box-shadow:0 0 0 3px rgba(197,141,46,.28),0 4px 14px rgba(32,20,6,.32)}
+.ds-pin.is-deed .ds-pin-badge{background:#8b5d19;color:#fff9ec}
+.ds-pin.is-villager.is-calm{opacity:.62;box-shadow:none;transform:translate(-50%,-115%) scale(.92)}
+.ds-pin.is-villager.is-calm:hover{opacity:1}
 .ds-pin.is-villager.is-away{border-style:dashed;border-color:#8b8170;opacity:.88}
 .ds-pin.is-away .ds-pin-badge{background:rgba(104,96,82,.22);color:#4f4638}
 .ca-pill.ca-rival{border-color:#9e2a24;background:linear-gradient(180deg,#fdf0ec,#f4d4cc);color:#6e1a15}
@@ -16926,6 +16939,126 @@ function dealView(S, id) {
   if (d.partner) { const b = S._g.get(d.partner.group); v.partner = { ...d.partner, name: b ? b.name : null, what: partWhat(d.partner), reasons: d.partner.reasons || [] }; v.whatAll = dealWhatAll(S, d); }
   return v;
 }
+/* ---------- ИВ6 «Действия на людях»: what a man wants now, and the 2–3 deeds the hero can do with him ---------- */
+// The hero's deeds with people used to sit in the hero's sheet, in lists by kind: whom to help, whom to ask to vouch,
+// whom to court, the feast and the challenge. Now they open from the man himself. The person card reads, in this order:
+// what lies between you (КМ11.2), what he wants now, and the deeds that fit now. Each deed is an order the hero already
+// has (favor, vouch, court, guardian, feast, challenge) or a ряд (lodge, share, pledge).
+// What he wants is told only from what the hero can know: what the village sees (no roof, a hungry house, his side at
+// the gathering, his need the hero was shown in КМ10.1), and a road of his own only when the hero knows the event that
+// opened it. The same view marks on the map the people tied to the hero's aim and recent deeds.
+// Read-only: the world is never touched, and nothing here draws a random number (tools/deeds-check.mjs).
+const DEED_N = 3;
+const DEED_VISIT = { favor: 1, vouch: 1, court: 1, guardian: 1, deal: 1 }; // a request is a visit (КМ11.1)
+// the shared views, read once for a card or for the map
+function deedCtx(S) {
+  const a = heroDeciding(S); if (!a) return null;
+  const g = a.group && S._g.get(a.group);
+  const own = !!(g && g.home && !g.dead);
+  return { a, g: own ? g : null, P: own ? heroPower(S) : null, G: own ? heroGathering(S) : null, F: own ? heroFavors(S) : null, R: own ? heroRival(S) : null };
+}
+// what m wants now, as far as the hero can know: { k, text } or null
+function deedWant(S, c, m) {
+  const { a, g, G, F, R } = c, same = !!g && m.group === g.id;
+  const gx = G && G.list.find(x => x.id === m.id), fx = F && F.list.find(x => x.id === m.id && x.need);
+  if (R && !R.quiet && R.ch === m.id) return { k: 'power', text: `Метит на место главы: за ${fem(m, 'ним', 'ней')} ${R.n} из ${R.of}, для переворота нужно ${R.needN}` };
+  if (fx) return { k: 'need', text: fx.need.text };
+  if (gx && gx.side === 'waver') return { k: 'waver', text: `Колеблется, за кого встать на сходе: ${gx.sway}` };
+  const ry = R && !R.quiet && R.you && (R.yards || []).find(y => y.id === m.id);
+  if (ry) return { k: 'rival', text: `Склоняется к ${nameCase(S._a.get(R.ch) || m, 'dative')}${ry.why.length ? `: ${ry.why.join(', ')}` : ''}` };
+  for (const x of m.goals || []) if (!x.end && x.ev && knowsEv(S, x.ev)) return { k: 'goal', text: x.txt };
+  if (same && g.leader === m.id && m !== a) {
+    const angry = g.members.map(id => S._a.get(id)).filter(o => o && o !== m && (o.res || 0) > 0.55).length;
+    return { k: 'chief', text: angry ? `Держать деревню: ропщут ${angry} из ${g.members.length - 1}` : 'Держать деревню в руках' };
+  }
+  if (same && m.age >= 18 && !m.house && !m.lodger) return { k: 'roof', text: m.shelter ? 'Своей избы: живёт в шалаше' : 'Крыши над головой: живёт без неё' };
+  if (same && m.wealth < 0.5 && m.age >= 16) return { k: 'bread', text: 'Хлеба до жатвы: своего запаса почти нет' };
+  if (!m.spouse && m.age >= 18 && m.age < 45 && !m.vow && same) return { k: 'match', text: m.sex === 'f' ? 'Выйти замуж' : 'Жениться' };
+  if (gx && gx.side === 'for') return { k: 'for', text: 'Стоит за вас на сходе и ждёт от вас дела' };
+  return null;
+}
+// the deeds with m that fit now, the ones that can be done first; at most DEED_N
+function deedActs(S, c, m) {
+  const { a, g, P, G, F, R } = c, out = [], same = !!g && m.group === g.id;
+  const meet = meetOf(S, a, m), walk = meet.ok && !meet.here && meet.km > 0 ? `идти ${String(meet.km).replace('.', ',')} км` : '';
+  const add = x => {
+    if (DEED_VISIT[x.cmd || x.k] && !meet.ok) { x.ok = false; x.why = meet.away ? `${m.name} нет дома: ${meet.away}` : meet.why; }
+    else if (x.ok && DEED_VISIT[x.cmd || x.k] && walk) x.sub = x.sub ? `${x.sub} · ${walk}` : walk;
+    out.push(x);
+  };
+  // КМ10.1: help with his need
+  const fx = F && F.list.find(x => x.id === m.id && x.need);
+  if (fx) {
+    const n = fx.need, can = !n.busy && !F.wait && (n.give === 'work' || (n.give === 'logs' ? F.logs >= 3 : a.wealth >= n.cost));
+    add({ k: 'cmd', cmd: 'favor', to: m.id, label: n.act, ok: can, sub: can ? `${fem(m, 'Он', 'Она')} будет вам ${fem(m, 'обязан', 'обязана')}` : '',
+      why: can ? '' : n.busy ? 'вы и так работаете на них' : F.wait ? `следующая помощь через ${F.wait} ${pl(F.wait, 'день', 'дня', 'дней')}` : n.give === 'logs' ? 'своих брёвен не хватает' : `нужно ${fmtM(n.cost)} зерна, у вас ${fmtM(a.wealth)}` });
+  }
+  // КМ10.2: one of weight vouches for the hero before the gathering
+  const gx = G && G.list.find(x => x.id === m.id);
+  if (gx && gx.canVouch) add({ k: 'cmd', cmd: 'vouch', to: m.id, label: 'Просить поручиться за вас перед сходом', ok: G.vouchLeft > 0,
+    sub: `За ${fem(m, 'ним', 'ней')} пойдут колеблющиеся`, why: G.vouchLeft > 0 ? '' : 'за вас уже ручаются двое' });
+  // the gathering: stand against the leader, on the leader's own card
+  if (P && P.L === m.id && G && g.members.length >= 4) {
+    add({ k: 'sure', cmd: 'challenge', label: 'Выйти против вождя', ok: !P.cool, risky: !G.win,
+      sub: `За вас ${G.n} из ${G.of}, нужно ${G.needN}${G.win ? ': власть ваша' : ': сейчас проиграете'}`, why: P.cool ? `после переворота деревня не пойдёт за новым ещё ${Math.ceil(P.cool)} ${pl(Math.ceil(P.cool), 'день', 'дня', 'дней')}` : '' });
+  }
+  // a feast warms the whole village: on the card of the leader, of a waver, of the pretender and of those who lean to him
+  const warmTo = (P && P.L === m.id) || (gx && gx.side === 'waver') || (R && !R.quiet && R.you && (R.ch === m.id || (R.yards || []).some(y => y.id === m.id)));
+  if (same && warmTo) {
+    const cost = feastCost(g), wait = Math.max(0, (S.hero.feastT || -1e9) + FEAST_COOL - S.tick), can = !wait && a.wealth >= cost;
+    // a feast out of reach is said once, on the leader's card; on the others it would only crowd the deeds
+    if (can || (P && P.L === m.id) || (g.leader === a.id && R && R.ch === m.id)) add({ k: 'cmd', cmd: 'feast', label: `Задать пир (${String(cost).replace('.', ',')} мер)`, ok: can, sub: 'Вся деревня станет к вам теплее',
+      why: wait ? `пир был недавно: следующий через ${wait} ${pl(wait, 'день', 'дня', 'дней')}` : `нужно ${fmtM(cost)} зерна, у вас ${fmtM(a.wealth)}` });
+  }
+  // КМ4: court him or her
+  if (!a.spouse && a.age >= 16 && !m.spouse && m.age >= 16 && m.sex !== a.sex) {
+    const cc = courtChoices(S, a.id, 24).find(x => x.id === m.id), mourn = S.tick - (a.widowT || -1e9) < 360;
+    if (cc) add({ k: 'cmd', cmd: 'court', to: m.id, label: a.sex === 'f' ? `Позвать ${m.name} в мужья` : `Посвататься к ${nameCase(m, 'dative')}`, ok: !mourn,
+      sub: `${cc.likely ? 'Скорее согласится' : 'Скорее откажет'}${cc.why && cc.why.length ? `: ${cc.why[0]}` : ''}`, why: mourn ? 'год траура ещё не прошёл' : '' });
+  }
+  // a ряд inside the village
+  if (same) {
+    if (!a.house && m.house && !m.lodger) add({ k: 'deal', deal: 'lodge', to: m.id, label: 'Проситься на постой', ok: true, sub: 'Крыша на зиму за плату к жатве' });
+    if ((g.fields || []).some(x => x.owner === m.id && !x.pledge && !x.share)) add({ k: 'deal', deal: 'share', to: m.id, label: 'Взять поле исполу', ok: true, sub: 'Половина урожая — хозяину' });
+    if ((m.wealth || 0) > 10 && a.wealth < 4 && (a.house || (g.fields || []).some(x => x.owner === a.id))) add({ k: 'deal', deal: 'pledge', to: m.id, label: 'Попросить зерна в заклад', ok: true, sub: 'Своего зерна мало: под ваше поле или двор' });
+  }
+  // КМ4: a guardian for the small children
+  if ((S.kids || []).some(k => k.mo === a.id || k.fa === a.id) && m.id !== a.spouse && m.age >= 20 && m.age < 60 && bondW(m, a) >= 0 && (m.trust[a.id] || 0) > -0.12
+    && !(S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined && r.who === m.id) && (same || kin(a, m)))
+    add({ k: 'cmd', cmd: 'guardian', to: m.id, label: 'Назвать опекуном детей', ok: true, sub: kin(a, m) || (m.trust[a.id] || 0) > 0.15 || bondW(m, a) > 0 ? 'Скорее согласится' : 'Может отказать: вы не так близки' });
+  const rank = x => !x.ok ? 2 : x.risky ? 1 : 0; // what can be done, then what can be done at a risk (a challenge that loses), then what cannot
+  out.sort((p, q) => rank(p) - rank(q));
+  return out.slice(0, DEED_N);
+}
+// the people tied to the hero's aim and recent deeds: id → why, in a word (for the map)
+function deedLinks(S, c, aim) {
+  const H = S.hero, out = new Map(), put = (id, why) => { if (id != null && id !== c.a.id && !out.has(id) && S._a.has(id)) out.set(id, why); };
+  for (const id of (aim && aim.who) || []) put(id, 'aim');
+  for (const x of (aim && aim.acts) || []) if (x.k === 'cmd' && DEED_VISIT[x.cmd]) put(x.arg, 'aim'); // a deed with a man, not a move
+  if (c.R && !c.R.quiet && c.R.ch != null && (c.R.you || aim && aim.key === 'power')) put(c.R.ch, 'aim');
+  for (const x of (c.G && c.G.list) || []) if (x.side === 'waver' && x.sway && aim && aim.key === 'power') put(x.id, 'aim');
+  const T = H.task;
+  if (T && T.who != null) put(T.who, 'deed');
+  if (H.helpBack && (H.helpBack.state === 'owed' || H.helpBack.state === 'pledged')) put(H.helpBack.who, 'deed');
+  for (const v of H.vouch || []) put(v.id, 'deed');
+  const met = Object.entries(H.met || {}).filter(([, v]) => S.tick - v.t < 60).sort((p, q) => q[1].t - p[1].t);
+  for (const [id] of met.slice(0, 3)) put(+id, 'deed');
+  return out;
+}
+// the person card: what lies between you is pastView; this is what he wants and what you can do
+function personDeeds(S, id) {
+  const c = deedCtx(S), m = S._a.get(id);
+  if (!c || !m || m === c.a || m.dead) return null;
+  const aim = heroAim(S, S.hero.aim), links = deedLinks(S, c, aim);
+  return { want: deedWant(S, c, m), acts: deedActs(S, c, m), link: links.get(m.id) || null, aim: aim ? aim.title : '' };
+}
+// the map: who is tied to the aim and recent deeds; the rest are shown calmer
+function deedPeople(S) {
+  const c = deedCtx(S); if (!c) return null;
+  const aim = heroAim(S, S.hero.aim), links = deedLinks(S, c, aim), out = {};
+  for (const [id, why] of links) out[id] = why;
+  return { aim: aim ? aim.title : '', ids: out };
+}
 /* ---------- КМ10.5 После потери власти: что дальше и что новый глава сделал с вашим ---------- */
 // A chief the world deposes either stays or, when he is ambitious and has people, leads the loyal off to a new village
 // on a throw of the dice (coup, 61-monthly). The hero is not thrown for: the world asks him what next
@@ -23935,7 +24068,7 @@ function restore(str) {
   return S;
 }
 
-return { heroRoof, heroAim, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { heroRoof, heroAim, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -37384,8 +37517,16 @@ function heroDeals(a) {
     const acts = d.kind !== 'mill' && d.state === 'open' && !d.breach ? `<span class="hero-acts"><button type="button" data-hero-breach="${d.id}">Нарушить</button><select data-hero-grieve="${d.id}" aria-label="Если нарушат">${[['', 'если нарушат — как все'], ['sue', 'если нарушат — в суд'], ['feud', 'если нарушат — сам'], ['bear', 'если нарушат — стерпеть']].map(([k, l]) => `<option value="${k}"${(d.griefHow || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></span>` : '';
     const why = d.state === 'refused' && d.reasons && d.reasons.length ? ` <small>${esc(d.reasons.slice(0, 2).join('; '))}</small>` : '';
     return `<li>${v} — <i>${esc(DEAL_STATE[d.state] || d.state)}</i>${d.breach ? ` <b>нарушил ${esc(d.breach.byName || '')}</b>` : ''}${why}${evLink(d.ev)}${acts}</li>`;
-  }).join('')}</ul>${heroWrongHtml()}</div>`;
+  }).join('')}</ul></div>`;
 }
+// ИВ6: the rules the hero keeps without being asked — the thresholds of a habit, a broken word — sit deeper, under «Настройки»
+function heroSettingsHtml(a) {
+  const habit = typeof habitSettingsHtml === 'function' ? habitSettingsHtml(a) : '';
+  return `<details class="rel hero-settings"${HERO_UI.settings ? ' open' : ''}><summary><b>Настройки</b> <small class="note">привычки и правила</small></summary>
+    ${habit ? `<div class="hs-block"><b>Привычное дело</b>${habit}</div>` : '<p class="note">Привычного дела нет: в вопросе о сезоне можно отметить «Держаться этого дела».</p>'}
+    <div class="hs-block">${heroWrongHtml()}</div></details>`;
+}
+document.addEventListener('toggle', e => { if (e.target && e.target.classList && e.target.classList.contains('hero-settings')) HERO_UI.settings = e.target.open; }, true);
 function heroOrdersHtml() {
   const list = (S.heroOrders || []).slice(-6).reverse().map(([id, label]) => [id, label, orderResult(id)]).filter(x => x[2]);
   if (!list.length) return '';
@@ -37411,7 +37552,10 @@ function heroFamily(a, g) {
       const ch = SIM.courtChoices(S, a.id, 6);
       lines.push(ch.length ? `<p class="rel"><b>К кому свататься${a.sex === 'f' ? ' (позвать жениха)' : ''}:</b></p><ul>${ch.map(c => `<li><button type="button" class="evlink" data-hero-cmd="court:${c.id}">${esc(c.name)}, ${esc(yearsW(c.age))}${placeOf(c.group)}</button> — <i>${c.likely ? 'скорее согласится' : 'скорее откажет'}</i>${c.why.length ? ` <small>${esc(c.why.slice(0, 2).join('; '))}</small>` : ''}</li>`).join('')}</ul>` : '<p class="note">Свободных по годам и поблизости нет. Можно перебраться туда, где они есть.</p>');
       acts.push(`<button type="button" data-hero-form="">Не сейчас</button>`);
-    } else acts.push(`<button type="button" data-hero-form="court">${a.sex === 'f' ? 'Искать мужа' : 'Свататься'}</button>`);
+    } else { // ИВ6: courting is a deed with a person: it is on his or her card; the sheet only names who is near
+      const ch = SIM.courtChoices(S, a.id, 3);
+      if (ch.length) lines.push(`<p class="note hero-onpeople">${a.sex === 'f' ? 'Позвать в мужья' : 'Посвататься'} — в карточке человека: ${ch.map(c => personBtn(c.id)).join(', ')}.</p>`);
+    }
   }
   if (k.small.length) {
     const w = wardOf(a);
@@ -37584,6 +37728,7 @@ function heroRender(force) {
     ${heroRights(a)}
     ${typeof heroFindHtml === 'function' ? heroFindHtml(a) : ''}
     <div class="rel"><b>Последние вести</b> <small class="note">что дошло до вас</small>${heroKnows()}</div>
+    ${heroSettingsHtml(a)}
     <div class="fbtn"><button type="button" data-hero-follow title="Камера летит к герою">Показать ${sexW(a, 'его', 'её')}</button><button type="button" data-hero-intro title="Кто вы и как играть">Как играть</button><button type="button" data-full-ui title="Показать или скрыть панели наблюдателя: эпохи, уклад, линзы, рынок, развилки">${document.body.classList.contains('full-ui') ? 'Скрыть лишние панели' : 'Все панели'}</button></div>`;
 }
 function heroStartHtml() {
@@ -37719,7 +37864,7 @@ function heroPersonActs(o) {
   return where + (acts.length ? `<div class="fbtn hero-card-acts">${acts.join('')}</div>` : '');
 }
 // КМ11.1: where to find a person today — a request is a visit
-function meetHtml(o) {
+function meetHtml(o, noPast) {
   const M = typeof SIM.visitView === 'function' && SIM.visitView(S, o.id);
   if (!M) return '';
   const uc = t => t.charAt(0).toUpperCase() + t.slice(1);
@@ -37729,13 +37874,14 @@ function meetHtml(o) {
     : M.here && M.camp ? `${o.name} идёт с вами: поговорить можно у вечернего костра.`
     : M.here ? `Днём ${({ hay: 'на сенокосе', craft: 'за ремеслом' })[o.job] || JOB[o.job] || 'за своими делами'}; застать можно вечером, дома.`
     : `Живёт в «${M.gname}», ${String(M.km).replace('.', ',')} км пути: чтобы о чём-то просить, придётся сходить — устанете.`;
-  return `<p class="note hero-meet">${esc(t)}</p>${pastHtml(o)}`;
+  return `<p class="note hero-meet">${esc(t)}</p>${noPast ? '' : pastHtml(o)}`;
 }
 // КМ11.2: what lies between you — the meeting opens with the first of it
 function pastHtml(o) {
   const P = typeof SIM.pastView === 'function' && SIM.pastView(S, o.id);
   if (!P || !P.list.length) return '';
-  return `<details class="hero-past" open><summary>Что было между вами</summary>
+  // ИВ6: open when something is still between you (a word, a ряд, a debt, a visit); a shared old event stays folded
+  return `<details class="hero-past"${P.list[0].k !== 'ev' ? ' open' : ''}><summary>Что было между вами</summary>
     <p class="hero-past-said">При встрече ${esc(sexW(o, 'начнёт', 'начнёт'))} с этого: «${esc(P.said)}»</p>
     <ul>${P.list.map(x => `<li class="past-${x.tone}">${esc(x.fact)} <small>${esc(x.when)}</small>${x.ev && typeof evLink === 'function' ? evLink(x.ev) : ''}</li>`).join('')}</ul></details>`;
 }
@@ -38204,6 +38350,9 @@ function aimRender() {
   const hud = $('campHud');
   let el = $('campAim');
   const on = heroOn() && hud && typeof SIM.heroAim === 'function';
+  // ИВ6: while the card of another person is on screen it is the deed in hand: «Моё дело» steps aside
+  const ci = on && sel != null && sel !== S.hero.id && $('card')?.querySelector('.ci-wrap');
+  document.body.classList.toggle('ci-person', !!(ci && ci.getClientRects().length));
   if (!on) { if (el) { el.hidden = true; AIM.key = ''; } return; }
   const a = heroA(), H = S.hero;
   const k = [S.tick, H.id, H.aim || '', (S.dayIntents || []).filter(d => d.status === 'draft').length, Math.round((a.wealth || 0) * 10), Math.round((H.logs || 0) * 10),
@@ -38456,16 +38605,13 @@ function heroPowerHtml(a, g) {
   if (!P || !P.L) return P && P.leader ? `<div class="rel hero-power"><b>Вы — глава «${esc(g.name)}»</b><p class="note">Держите людей: недовольные уходят или ищут нового вождя. Дружина и порядок берегут от переворота, а слишком большая доля в общем хлебе — копит обиду.</p>${heroFallHtml(a)}${heroRivalHtml(a)}${heroPromisesHtml(a)}</div>` : '';
   const needN = Math.floor(P.need * P.of) + 1, pct = Math.min(100, Math.round(100 * P.frac / Math.max(0.01, P.need)));
   const names = P.sup.slice(0, 6).map(id => personBtn(id)).join(', ');
-  const acts = [
-    P.feastWait ? `<button type="button" disabled title="Пир задают не чаще раза в сезон">Пир — через ${esc(dayWord(P.feastWait))}</button>`
-      : `<button type="button" data-hero-cmd="feast" ${a.wealth < P.feast ? 'disabled' : ''} title="Позвать всю деревню на пир: доверие к вам растёт">Задать пир (${esc(measW(P.feast))})</button>`,
-    P.cool ? `<button type="button" disabled>После переворота деревня ждёт</button>` : heroTwoStep('challenge', 'Выйти против вождя', P.frac > P.need ? 'Сейчас за вас больше, чем нужно: власть ваша' : 'За вас пока мало людей: проиграете — вождь станет врагом и может изгнать'),
-    P.canSplit ? heroTwoStep('split', 'Увести своих', 'Уйти с теми, кто за вас, и поставить свою деревню. Старая станет врагом') : ''
-  ].filter(Boolean).join('');
+  // ИВ6: the feast and the challenge are on the leader's card (and the feast on the card of a waver): deeds are done to people
+  const acts = P.canSplit ? heroTwoStep('split', 'Увести своих', 'Уйти с теми, кто за вас, и поставить свою деревню. Старая станет врагом') : '';
   return `<div class="rel hero-power"><b>Дорога к власти</b> <small class="note">во главе «${esc(g.name)}» — ${esc(P.Lname)}</small>
     <div class="hp-meter" title="Сколько людей встанут за вас против вождя"><i style="width:${pct}%"></i></div>
     <p class="note">За вас встанут ${P.n} из ${P.of}${names ? `: ${names}` : ''}. Чтобы взять власть, нужно ${needN}${P.rets ? ` — у вождя ${P.rets} в дружине, они за него` : ''}. Доверие растёт от пиров, от помощи в голод и честных рядов; падает от отказов и обид.</p>
-    <div class="fbtn">${acts}</div>${heroFallHtml(a)}${heroRivalHtml(a)}${heroGatheringHtml(a)}${heroPromisesHtml(a)}${heroFavorsHtml(a)}</div>`;
+    <p class="note hero-onpeople">Задать пир и выйти против вождя — в карточке вождя: ${personBtn(P.L)}. Помочь человеку или просить его поручиться — в его карточке: нажмите на имя.</p>
+    ${acts ? `<div class="fbtn">${acts}</div>` : ''}${heroFallHtml(a)}${heroRivalHtml(a)}${heroGatheringHtml(a)}${heroPromisesHtml(a)}${heroFavorsHtml(a)}</div>`;
 }
 // КМ10.5: after the fall — what the hero chose, who rules now, what came of his works and his share
 const FALL_OPT = { stay: 'вы остались при семье', friend: 'вы ушли к другу', lead: 'вы увели своих', back: 'вы готовите возвращение' };
@@ -38546,9 +38692,9 @@ function heroGatheringHtml(a) {
   const G = typeof SIM.heroGathering === 'function' && SIM.heroGathering(S);
   if (!G || !G.list.length) return '';
   const row = x => {
-    const vb = x.canVouch && G.vouchLeft ? `<button type="button" data-hero-cmd="vouch:${x.id}" title="У ${esc(x.name)} есть вес: за ним пойдут те, кто ему верит. ${esc(G.Lname)} это запомнит">Просить поручиться</button>` : '';
+    const vb = x.canVouch && G.vouchLeft ? '<small class="gath-tag">может поручиться за вас</small>' : ''; // ИВ6: the ask is on his card
     return `<li>${personBtn(x.id)}${x.vouched ? ' <small class="gath-tag">ручается за вас</small>' : ''}${x.weight && !x.vouched && x.side !== 'guard' ? ' <small class="note">с весом</small>' : ''}
-      ${x.why.length ? `<span class="note"> — ${esc(x.why.join('; '))}</span>` : ''}${x.sway ? `<br><small class="gath-sway">Что склонит: ${esc(x.sway)}</small>` : ''}${vb ? `<div class="fbtn">${vb}</div>` : ''}</li>`;
+      ${x.why.length ? `<span class="note"> — ${esc(x.why.join('; '))}</span>` : ''}${x.sway ? `<br><small class="gath-sway">Что склонит: ${esc(x.sway)}</small>` : ''}${vb ? ` ${vb}` : ''}</li>`;
   };
   const groups = ['for', 'follow', 'waver', 'against', 'guard'].map(k => {
     const xs = G.list.filter(x => x.side === k); if (!xs.length) return '';
@@ -38562,13 +38708,10 @@ function heroGatheringHtml(a) {
 function heroFavorsHtml(a) {
   const F = typeof SIM.heroFavors === 'function' && SIM.heroFavors(S);
   if (!F || !F.list.length) return '';
-  const row = x => {
-    const n = x.need, can = n && !n.busy && !F.wait && (n.give === 'work' || (n.give === 'logs' ? F.logs >= 3 : a.wealth >= n.cost));
-    const btn = n ? `<button type="button" data-hero-cmd="favor:${x.id}" ${can ? '' : 'disabled'} title="${esc(can ? 'Помощь оставит его обязанным вам' : n.busy ? n.act : F.wait ? `За один раз помогают одному: следующая помощь через ${dayWord(F.wait)}` : `Не хватает: у вас ${measW(a.wealth)}`)}">${esc(n.act)}</button>` : '';
-    return `<li>${personBtn(x.id)} <small class="note">${x.near ? 'почти за вас' : 'колеблется'}</small><br>${n ? esc(n.text) : `<span class="note">${esc(x.why)}</span>`}${btn ? `<div class="fbtn">${btn}</div>` : ''}</li>`;
-  };
+  // ИВ6: the deed itself is on the person's card: the name opens it
+  const row = x => `<li>${personBtn(x.id)} <small class="note">${x.near ? 'почти за вас' : 'колеблется'}</small><br>${x.need ? `${esc(x.need.text)} <small class="note">— ${esc(x.need.act.split(/: | — /)[0].toLowerCase())}</small>` : `<span class="note">${esc(x.why)}</span>`}</li>`;
   return `<details class="hero-favors" open><summary>Кого склонить делом (${F.list.length}${F.more ? ` из ${F.list.length + F.more}` : ''})</summary>
-    <p class="note">Люди встают за того, кто их выручил. Это ещё не ваши, но и не люди ${esc(F.Lgen)}: у кого-то есть нужда, с которой вы можете помочь. Помогают по одному: одно дело в месяц${F.wait ? ` — следующее через ${esc(dayWord(F.wait))}` : ''}.</p>
+    <p class="note">Люди встают за того, кто их выручил. Это ещё не ваши, но и не люди ${esc(F.Lgen)}: у кого-то есть нужда, с которой вы можете помочь. Чтобы помочь, откройте карточку человека. Помогают по одному: одно дело в месяц${F.wait ? ` — следующее через ${esc(dayWord(F.wait))}` : ''}.</p>
     <ul class="favor-list">${F.list.map(row).join('')}</ul></details>`;
 }
 
@@ -39000,16 +39143,22 @@ function seasonBar(a) {
   const line = seasonLine(a);
   return line ? `<p class="hg-season"><b>${esc(SEASON_NAME[(seasonNow().now || {}).s] || 'Сезон')}:</b> ${esc(line)}</p>` : '';
 }
+// ИВ6: the thresholds of a habit are a setting, deeper down in the sheet (heroSettingsHtml)
+function habitSettingsHtml(a) {
+  const v = seasonNow(), h = v && v.habit && v.habit.k ? v.habit : null;
+  if (!h) return '';
+  const lows = [3, 6, 10].map(m => `<button type="button" data-habit-low="${m}"${h && h.low === m ? ' class="on" disabled' : ''}>${m} мер</button>`).join('');
+  const tills = h && h.k === 'hunt' ? `<span class="note">Копить до:</span>${[20, 50].map(m => `<button type="button" data-habit-till="${m}"${h.till === m ? ' class="on" disabled' : ''}>${m} мер</button>`).join('')}${h.till ? '<button type="button" data-habit-till="0">не копить</button>' : ''}` : '';
+  return `<p class="note">${esc(habitWords(h))}</p><div class="fbtn habit-acts"><span class="note">Звать, если запас меньше:</span>${lows}${tills}<button type="button" data-habit-off>Не повторять в следующем сезоне</button></div>`;
+}
 // the «Герой» tab: this season and the ones behind
 function seasonPaneHtml(a) {
   const v = seasonNow(); if (!v) return '';
   const line = seasonLine(a), past = v.past.slice(-4).reverse(), h = v.habit && v.habit.k ? v.habit : null;
   if (!line && !past.length) return '';
-  const lows = [3, 6, 10].map(m => `<button type="button" data-habit-low="${m}"${h && h.low === m ? ' class="on" disabled' : ''}>${m} мер</button>`).join('');
-  const tills = h && h.k === 'hunt' ? `<span class="note">Копить до:</span>${[20, 50].map(m => `<button type="button" data-habit-till="${m}"${h.till === m ? ' class="on" disabled' : ''}>${m} мер</button>`).join('')}${h.till ? '<button type="button" data-habit-till="0">не копить</button>' : ''}` : '';
   return `<div class="rel hero-season"><b>Дело на сезон</b> <small class="note">${h ? 'вы держитесь этого дела' : 'до конца сезона'}</small>
     ${line ? `<p>${esc(line)}</p><button type="button" data-change-work>${pendingWork() ? "Решение на завтра" : "Сменить дело"}</button>` : '<p class="note">Новый сезон: выберите, чем займётесь.</p>'}
-    ${h ? `<p class="note">${esc(habitWords(h))}</p><div class="fbtn habit-acts"><span class="note">Звать, если запас меньше:</span>${lows}${tills}<button type="button" data-habit-off>Не повторять в следующем сезоне</button></div>`
+    ${h ? `<p class="note">${esc(habitWords(h))} <small>Когда звать и копить — в «Настройках» внизу.</small></p>`
       : '<p class="note">Чтобы не отвечать каждый сезон, отметьте в вопросе о сезоне «Держаться этого дела».</p>'}
     ${past.length ? `<ul class="hs-past">${past.map(r => `<li><b>${esc(SEASON_NAME[r.s])}${r.habit ? ' (по привычке)' : ''}:</b> ${esc(r.lines.join('; '))}.</li>`).join('')}</ul>` : ''}</div>`;
 }
@@ -46426,6 +46575,9 @@ const DAY_SCENE = (() => {
       if (entry.k === 'met') return entry.tone === 'bad' ? 'Помнит отказ' : 'Помнит визит';
       return '';
     };
+    // ИВ6: the people of the hero's aim and recent deeds stand out on the map; the rest are shown calmer
+    const deeds = typeof SIM.deedPeople === 'function' ? SIM.deedPeople(S) : null;
+    const linkOf = id => (deeds && deeds.ids && deeds.ids[id]) || null;
     const hp = personPos(h.id) || h;
     const scored = [];
     for (const id of g.members || []) {
@@ -46450,6 +46602,7 @@ const DAY_SCENE = (() => {
         + (isAlly ? 140 : isWaver ? 90 : 0)
         + (pastCue ? 65 : 0)
         + (m.id === g.leader ? 50 : 0)
+        + (linkOf(m.id) === 'aim' ? 260 : linkOf(m.id) ? 160 : 0)
         - dist * 0.5;
       const act = shortVillagerActivity(m, g);
       let badge = '', cls = 'is-villager', sub = act;
@@ -46483,6 +46636,10 @@ const DAY_SCENE = (() => {
       } else if (pastCue) {
         sub = act && act !== 'В деревне' ? `${pastCue} · ${act.toLowerCase()}` : pastCue;
       }
+      const link = linkOf(m.id);
+      if (link === 'aim') { cls += ' is-deed'; if (!badge) { badge = '◆'; sub = act && act !== 'В деревне' ? `По вашему делу · ${act.toLowerCase()}` : 'По вашему делу'; } }
+      else if (link) cls += ' is-deed';
+      else if (!badge && !pastCue) cls += ' is-calm';
       scored.push({ a: m, prio, badge, cls, sub });
     }
     scored.sort((x, y) => y.prio - x.prio || x.a.id - y.a.id);
@@ -50693,14 +50850,14 @@ const CAMP_CARDS = (() => {
   }
 
   /* ----- 5. Honest «Что вам известно» facts (КМ1.3 compliant) ----- */
-  function knownFactsAbout(h, a, g, favorEntry) {
+  function knownFactsAbout(h, a, g, favorEntry, noRival) {
     const facts = [];
     const sameGroup = h && a.group != null && a.group === h.group;
     const L = g && S._a.get(g.leader);
 
     // 0. КМ10.4 Pretender & yard-visiting context right on the person card
     const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
-    if (rival && !rival.quiet) {
+    if (rival && !rival.quiet && !noRival) {
       if (rival.ch === a.id) {
         const stTxt = rival.level === 'ready' ? 'людей хватает для переворота' : rival.level === 'near' ? 'уже близко к перевороту' : 'пока далеко';
         facts.push({ icon: ICO.warn, cls: 'is-warn', html: `<b>Претендент на власть:</b> ${rival.n} из ${rival.needN} голосов (${stTxt})` });
@@ -50768,76 +50925,37 @@ const CAMP_CARDS = (() => {
     return facts.slice(0, 4);
   }
 
-  /* ----- 6. Direct player actions right on the Character Card («Ваши дела с ...») ----- */
-  function buildPersonActions(h, a, g, favorInfo) {
+  /* ----- 6. ИВ6: what he wants and the deeds with him, from the engine (SIM.personDeeds) ----- */
+  function deedBtn(x, first) {
+    const lock = !x.ok, sure = x.k === 'sure' && !lock && typeof HERO_UI !== 'undefined' && HERO_UI.sure === x.cmd;
+    const cls = `ci-act${lock ? ' locked' : (first && !x.risky) || sure ? ' primary' : ''}${x.risky && !lock ? ' risky' : ''}`;
+    const attr = x.k === 'deal' ? `data-hero-deal="${x.deal}:${x.to}"`
+      : x.k === 'sure' && !sure ? `data-hero-sure="${x.cmd}"`
+        : `data-hero-cmd="${x.cmd}${x.to != null ? `:${x.to}` : ''}"`;
+    const sub = lock ? capFirst(x.why || '') : sure ? 'Нажмите ещё раз, если решились' : x.sub;
+    return `<button type="button" class="${cls}" ${attr}${lock ? ' disabled' : ''}><b>${lock ? ICO.lock : ''}${esc(sure ? `Да: ${x.label.toLowerCase()}` : x.label)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
+  }
+  function buildPersonActions(h, a, D) {
     const out = [];
     if (!h || !a || h.id === a.id) return out;
-    const sameG = a.group != null && a.group === h.group;
-
     // Picking a partner for a ryad from Hero pane
     if (typeof HERO_UI !== 'undefined' && HERO_UI.pick) {
       const title = (typeof RYAD_TITLE !== 'undefined' && RYAD_TITLE[HERO_UI.pick]) || 'Рядиться';
       out.push(`<button type="button" class="ci-act primary" data-hero-with="${a.id}"><b>${esc(title)} с ${esc(nameInstr(a))}</b><small>Выбран для уговора</small></button>`);
       return out;
     }
-
-    // 0. С1.2 Live day deed right from the person card (helpField / resumeWood)
+    // С1.2 Live day deed right from the person card (helpField / resumeWood)
     if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.cardActionHtml) {
       const dsHtml = DAY_SCENE.cardActionHtml(a);
       if (dsHtml) out.push(dsHtml);
     }
-
-    // КМ11.1: check if a visit is possible today (or if person/hero is away)
-    const visit = typeof SIM.visitView === 'function' ? SIM.visitView(S, a.id) : null;
-    const visitBlocked = visit && !visit.ok;
-    const blockWhy = visitBlocked ? (visit.away ? `Нет дома: ${visit.away}` : capFirst(visit.why || 'Сейчас не дойти')) : '';
-    const walkNote = visit && visit.ok && !visit.here && visit.km > 0 ? ` · идти ${String(visit.km).replace('.', ',')} км` : '';
-
-    // 1. КМ10.1 Help in need (favor)
-    if (favorInfo && favorInfo.entry && favorInfo.entry.need) {
-      const f = favorInfo.all, n = favorInfo.entry.need;
-      const can = !visitBlocked && !n.busy && !f.wait && (n.give === 'work' || (n.give === 'logs' ? f.logs >= 3 : h.wealth >= n.cost));
-      const sub = visitBlocked ? blockWhy
-        : can ? `Помощь оставит человека обязанным вам${walkNote}`
-          : n.busy ? 'Сейчас нельзя выполнить'
-            : f.wait ? `Следующая помощь через ${typeof dayWord === 'function' ? dayWord(f.wait) : f.wait + ' дн.'}`
-              : `Не хватает запаса (у вас ${typeof measW === 'function' ? measW(h.wealth) : Math.round(h.wealth)})`;
-      out.push(`<button type="button" class="ci-act${can ? ' primary' : ' locked'}" data-hero-cmd="favor:${a.id}" ${can ? '' : 'disabled'}>
-        <b>${can ? '' : ICO.lock}${esc(n.act)}</b><small>${esc(sub)}</small>
-      </button>`);
-    }
-
-    // 2. Courtship (if hero is unmarried and candidate is eligible)
-    if (!h.spouse && h.age >= 16 && !a.spouse && a.age >= 16 && a.sex !== h.sex && typeof SIM.courtChoices === 'function') {
-      const cc = SIM.courtChoices(S, h.id, 24).find(c => c.id === a.id);
-      if (cc) {
-        const lbl = h.sex === 'f' ? `Позвать ${a.name} в мужья` : `Посвататься к ${a.name}`;
-        const sub = visitBlocked ? blockWhy : `${cc.likely ? 'Скорее согласится' : 'Скорее откажет'}${cc.why && cc.why.length ? ` · ${cc.why[0]}` : ''}${walkNote}`;
-        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : ' primary'}" data-hero-cmd="court:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}${esc(lbl)}</b><small>${esc(sub)}</small></button>`);
-      }
-    }
-
-    // 3. Ryads (lodge, share field, pledge) inside same village
-    if (sameG && g && g.home) {
-      if (!h.house && a.house) {
-        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : !out.length ? ' primary' : ''}" data-hero-deal="lodge:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}Проситься на постой</b><small>${visitBlocked ? esc(blockWhy) : `Ночевать в избе ${esc(a.name)} за долю зерна`}</small></button>`);
-      }
-      if ((g.fields || []).some(x => x.owner === a.id && !x.pledge && !x.share)) {
-        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : ''}" data-hero-deal="share:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}Взять поле исполу</b><small>${visitBlocked ? esc(blockWhy) : 'Пахать поле за половину урожая'}</small></button>`);
-      }
-      if ((a.wealth || 0) > 10 && (h.house || (g.fields || []).some(x => x.owner === h.id))) {
-        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : ''}" data-hero-deal="pledge:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}Попросить зерна в заклад</b><small>${visitBlocked ? esc(blockWhy) : 'Под залог двора или поля'}</small></button>`);
-      }
-      // 4. Guardian if hero has small children and this person is not an enemy/rival
-      const hasSmall = (S.kids || []).some(k => k.mo === h.id || k.fa === h.id);
-      const curWard = typeof wardOf === 'function' ? wardOf(h) : null;
-      const rel = relationToHero(h, a);
-      if (hasSmall && rel.tone !== 'bad' && a.id !== h.spouse && a.age >= 20 && a.age < 60 && (!curWard || curWard.id !== a.id)) {
-        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : ''}" data-hero-cmd="guardian:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}Назвать опекуном детей</b><small>${visitBlocked ? esc(blockWhy) : 'Присмотрит за малыми, если с вами случится беда'}</small></button>`);
-      }
-    }
-
-    return out.slice(0, 3);
+    for (const x of (D && D.acts) || []) if (out.length < 3) out.push(deedBtn(x, !out.length));
+    return out;
+  }
+  function wantHtml(D, a) {
+    if (!D || !D.want) return '';
+    const link = D.link === 'aim' ? `Это по вашему делу: «${esc(D.aim)}»` : D.link === 'deed' ? 'Вы недавно имели с ним дело'.replace('ним', a.sex === 'f' ? 'ней' : 'ним') : '';
+    return `<div class="ci-sec ci-want${D.link ? ' is-linked' : ''}"><h4 class="ci-kicker">Чего ${a.sex === 'f' ? 'она' : 'он'} хочет</h4><p>${esc(D.want.text)}</p>${link ? `<small>${link}</small>` : ''}</div>`;
   }
 
   /* ----- 7. Render Character Inspector in Style V (03-character-inspector.jpg) ----- */
@@ -50873,18 +50991,24 @@ const CAMP_CARDS = (() => {
 
     let bodyHtml = '';
     if (STATE.tab === 'who') {
+      // ИВ6: first what lies between you, what he wants, the deeds that fit now; then what else is known
       const voice = typeof voiceCardHtml === 'function' ? voiceCardHtml(a) : '';
-      const facts = knownFactsAbout(h, a, g, favorInfo ? favorInfo.entry : null);
-      const acts = buildPersonActions(h, a, g, favorInfo);
+      const D = h && a.id !== h.id && typeof SIM.personDeeds === 'function' ? SIM.personDeeds(S, a.id) : null;
+      const wk = D && D.want ? D.want.k : '';
+      const facts = knownFactsAbout(h, a, g, favorInfo && wk !== 'need' ? favorInfo.entry : null, wk === 'power' || wk === 'rival');
+      const acts = buildPersonActions(h, a, D);
+      const msg = typeof HERO_UI !== 'undefined' && HERO_UI.msg && HERO_UI.msgT === S.tick && HERO_UI.msgWho === a.id ? `<p class="note ci-msg">${esc(HERO_UI.msg)}</p>` : '';
       bodyHtml = `
-        ${tags.length ? `<div class="ci-tags">${tags.map(t => `<span class="ci-tag">${esc(t.text)}</span>`).join('')}</div>` : ''}
-        ${voice}
+        ${h && a.id !== h.id && typeof pastHtml === 'function' ? pastHtml(a) : ''}
+        ${wantHtml(D, a)}
+        ${acts.length || msg ? `<div class="ci-sec ci-deeds"><h4 class="ci-kicker">Ваши дела с ${esc(nameInstr(a))}</h4>${msg}<div class="ci-acts">${acts.join('')}</div></div>` : ''}
+        ${typeof meetHtml === 'function' && h && a.id !== h.id ? meetHtml(a, true) : ''}
         <div class="ci-sec">
           <h4 class="ci-kicker">Что вам известно</h4>
           <ul class="ci-facts">${facts.map(f => `<li class="${f.cls || ''}"><span class="ci-fico">${f.icon}</span><span>${f.html}</span></li>`).join('')}</ul>
         </div>
-        ${typeof meetHtml === 'function' && a.id !== h.id ? meetHtml(a) : ''}
-        ${acts.length ? `<div class="ci-sec"><h4 class="ci-kicker">Ваши дела с ${esc(nameInstr(a))}</h4><div class="ci-acts">${acts.join('')}</div></div>` : ''}
+        ${tags.length ? `<div class="ci-tags">${tags.map(t => `<span class="ci-tag">${esc(t.text)}</span>`).join('')}</div>` : ''}
+        ${voice}
         <div class="ci-foot-acts">
           <button type="button" id="cfollow" aria-pressed="${follow}">${follow ? 'Не следить' : 'Следить'}</button>
           ${g && g.home ? `<button type="button" data-vcard="${g.id}">Деревня</button><button type="button" data-vh="${g.id}">История</button>` : ''}
@@ -51181,6 +51305,7 @@ const CAMP_CARDS = (() => {
       const a = S._a && S._a.get(sel);
       if (!a) return _origCard();
       renderCampaignPersonCard(a);
+      if (typeof aimRender === 'function') aimRender(); // ИВ6: «Моё дело» steps aside at once
     };
   }
   if (_origHouse) {
@@ -51195,6 +51320,59 @@ const CAMP_CARDS = (() => {
       if (!renderCampaignThingCard()) _origThing();
     };
   }
+
+  /* ----- ИВ6: a deed clicked on the card — the card answers, not only the hero's sheet ----- */
+  if (typeof heroOrder === 'function') {
+    const _order = heroOrder;
+    heroOrder = async function (...args) {
+      const r = await _order(...args);
+      if (sel != null && useCampaignCard() && typeof card === 'function') card();
+      return r;
+    };
+  }
+  document.addEventListener('click', ev => {
+    const t = ev.target.closest && ev.target.closest('#card [data-hero-cmd], #card [data-hero-sure]');
+    if (!t || !useCampaignCard() || typeof HERO_UI === 'undefined') return;
+    HERO_UI.msgWho = sel;
+    if (t.dataset.heroSure) setTimeout(() => card(), 0);
+  });
+
+  // the lab (tools/deeds-check.mjs --page): the hero's sheet, a neighbour's card, a deed clicked on it
+  window.__labDeeds = {
+    sheet() {
+      if (typeof heroRender === 'function') heroRender(true);
+      const P = $('heroPane'); if (!P) return null;
+      const out = (q, inSet) => [...P.querySelectorAll(q)].some(x => inSet ? !x.closest('.hero-settings') : true);
+      return { feast: out('[data-hero-cmd="feast"]'), challenge: out('[data-hero-sure="challenge"],[data-hero-cmd="challenge"]'), court: out('[data-hero-form="court"],[data-hero-cmd^="court:"]'),
+        settings: !!P.querySelector('.hero-settings [data-hero-wrong]') && !out('[data-hero-wrong]', true) && !out('[data-habit-low]', true) };
+    },
+    peek() {
+      const h = heroA(), g = h && S._g.get(h.group);
+      return { tick: S.tick, decide: !!S.hero.decide, home: !!(g && g.home), list: g ? g.members.filter(i => i !== h.id).slice(0, 8).map(i => { const d = SIM.personDeeds(S, i); return d && [S._a.get(i).name, d.want && d.want.text, d.acts.map(x => x.label + (x.ok ? '' : ' ✗')), d.link]; }) : [] };
+    },
+    pick() {
+      const h = heroA(), g = h && S._g.get(h.group); if (!g) return null;
+      const ids = g.members.filter(id => id !== h.id);
+      const D = id => SIM.personDeeds(S, id);
+      return ids.find(id => { const d = D(id); return d && d.want && d.acts.some(x => x.ok && x.k === 'cmd'); }) ?? ids.find(id => { const d = D(id); return d && d.want && d.acts.length; }) ?? null;
+    },
+    card() {
+      const id = this.pick(); if (id == null) return null;
+      sel = id; follow = false; card();
+      const el = $('card'), secs = [...el.querySelectorAll('.ci-kicker')].map(x => x.textContent);
+      const at = re => secs.findIndex(t => re.test(t));
+      return { id, name: S._a.get(id).name, want: at(/хочет/) >= 0, wantText: (el.querySelector('.ci-want p') || {}).textContent || '', acts: at(/Ваши дела/) >= 0,
+        order: at(/Ваши дела/), facts: at(/известно/), n: el.querySelectorAll('.ci-deeds .ci-act').length };
+    },
+    async click() {
+      const b = $('card').querySelector('.ci-deeds .ci-act[data-hero-cmd]:not(:disabled)'); if (!b) return { ok: false, why: 'no deed to click' };
+      const n = (S.dayIntents || []).length, label = b.querySelector('b').textContent;
+      b.click();
+      for (let i = 0; i < 40 && !($('card').querySelector('.ci-msg')); i++) await new Promise(r => setTimeout(r, 50));
+      const d = (S.dayIntents || [])[(S.dayIntents || []).length - 1];
+      return { ok: (S.dayIntents || []).length > n, label, kind: d && d.kind, msg: ($('card').querySelector('.ci-msg') || {}).textContent || '' };
+    }
+  };
 
   /* ----- 10. Tab switch clicks inside #card ----- */
   document.addEventListener('click', ev => {
