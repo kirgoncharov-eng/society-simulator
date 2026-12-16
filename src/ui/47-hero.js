@@ -239,9 +239,15 @@ function heroFamily(a, g) {
       if (ch.length) lines.push(`<p class="note hero-onpeople">${a.sex === 'f' ? 'Позвать в мужья' : 'Посвататься'} — в карточке человека: ${ch.map(c => personBtn(c.id)).join(', ')}.</p>`);
     }
   }
+  // ИВ7: while the parent lives, the family sees who would take the small ones in and what would go to whom — by the
+  // rules the world will use (SIM.lineAhead)
+  const LA = (k.small.length || k.grown.length) && typeof SIM.lineAhead === 'function' ? SIM.lineAhead(S) : null;
+  if (LA && (LA.raise.length || LA.gets.length)) {
+    const rows = LA.raise.map(x => `<li><b>${x.sex === 'f' ? 'Дочь' : 'Сын'}, ${(S.tick - x.t) < 360 ? 'младенец' : esc(yearsW((S.tick - x.t) / 360))}:</b> ${x.who != null ? esc(x.text).replace(esc(S._a.get(x.who).name), personBtn(x.who)) : esc(x.text)}${x.ev ? evLink(x.ev) : ''}</li>`)
+      .concat(LA.gets.map(x => `<li>${esc(x.text)}${x.ev ? evLink(x.ev) : ''}</li>`));
+    lines.push(`<div class="rel hero-ahead"><b>Если вы умрёте</b><ul>${rows.join('')}</ul>${LA.raise.some(x => x.how !== 'parent' && x.how !== 'named') ? '<p class="note">Назовите опекуна, пока живы: иначе детей возьмёт родня или деревня.</p>' : ''}</div>`);
+  }
   if (k.small.length) {
-    const w = wardOf(a);
-    lines.push(`<p class="rel"><b>Если я умру,</b> детей возьмёт ${w ? personBtn(w.id) : a.spouse ? `${sexW(a, 'жена', 'муж')}, а без ${sexW(a, 'неё', 'него')} — родня или деревня` : 'родня, а нет родни — деревня'}.</p>`);
     if (form === 'guardian') {
       const near = (g ? g.members : []).map(id => S._a.get(id)).filter(o => o && o.id !== a.id && o.id !== a.spouse && o.age >= 20 && o.age < 60)
         .sort((x, y) => (y.trust[a.id] || 0) - (x.trust[a.id] || 0)).slice(0, 6);
@@ -588,7 +594,7 @@ document.addEventListener('click', ev => {
   if (ds.heroDeath !== undefined) { heroDeath(); return; }
   if (ds.heroHeir) { $('focus').hidden = true; heroInherit(+ds.heroHeir); return; }
   if (ds.heroWait) { const [t, sex] = ds.heroWait.split(':'); heroWait(+t, sex); return; }
-  if (ds.heroEnd !== undefined) { $('focus').hidden = true; S.hero.ended = 'род прервался'; chronicle = null; heroRender(true); ui(true); playing = true; syncPlay(); return; }
+  if (ds.heroEnd !== undefined) { $('focus').hidden = true; S.hero.ended = ds.heroEnd === 'stop' ? 'сага окончена по вашей воле' : 'род прервался'; chronicle = null; heroRender(true); ui(true); playing = true; syncPlay(); return; }
   if (!heroOn()) return;
   // a deal is thought over with the world paused
   if ((ds.heroForm || ds.heroPick || ds.heroWith || ds.heroDeal) && playing) { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); }

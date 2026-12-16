@@ -731,8 +731,15 @@ const CAMP_MODALS = (() => {
       const deadPort = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg({ ...p, age: Math.max(p.age || 58, 58) }, { tag: 'dead' }) : '';
       const g0 = p.group != null && S._g.get(p.group);
 
-      const milestones = (p.bio || []).filter(b => b && b[2] && !/Приплыва|Рождается/.test(b[2])).slice(-3)
-        .map(b => `${b[2].length > 36 ? b[2].slice(0, 34) + '…' : b[2]} · г. ${Math.floor((b[0] || 0) / 360)}`);
+      // ИВ7: not the last three lines of the life, but what ties it to each child: who decided the child's lot, the deed
+      // of the parent that goes on, what the heir starts with — real records, each with its event (SIM.lineView)
+      const LV = typeof SIM.lineView === 'function' ? SIM.lineView(S) : null;
+      const lineOf = c => LV && LV.heirs.find(x => c.id != null ? x.id === c.id : x.small && x.t === c.t && x.sex === c.sex);
+      const lineHtml = x => {
+        if (!x) return '';
+        const rows = [['Кто решил судьбу', x.fate], [`Дело ${p.sex === 'f' ? 'матери' : 'отца'}`, x.deed], ['Начинает с', x.start]].filter(r => r[1]);
+        return rows.length ? `<ul class="cm-hline">${rows.map(([l, f]) => `<li${f.tone ? ` class="is-${f.tone}"` : ''}><b>${l}:</b> ${esc(f.text)}${typeof evLink === 'function' ? evLink(f.ev) : ''}</li>`).join('')}</ul>` : '';
+      };
 
       const heirCard = (c, idx) => {
         const port = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(c, { tag: 'hr' + c.id }) : '';
@@ -745,7 +752,7 @@ const CAMP_MODALS = (() => {
           if (w1) tags.push(w1[0].toUpperCase() + w1.slice(1));
           if (w2) tags.push(w2[0].toUpperCase() + w2.slice(1));
         }
-        return `<button type="button" class="cm-heir-card${idx === 0 ? ' primary' : ''}" data-hero-heir="${c.id}">
+        return `<div class="cm-heir-card${idx === 0 ? ' primary' : ''}">
           ${idx === 0 ? '<span class="cm-heir-crown" title="Старший наследник">♛</span>' : ''}
           <div class="cm-dframe ${idx === 0 ? 'gold' : 'plain'}">${port}</div>
           <b class="cm-hname">${esc(c.name)} · ${esc(yearsW(c.age))}</b>
@@ -755,16 +762,19 @@ const CAMP_MODALS = (() => {
             <li>Запас: ${esc(measW(c.wealth))}${c.house ? ' · свой дом' : ''}</li>
             <li>Семья: ${c.spouse ? `${sexW(c, 'женат', 'замужем')}${kids ? `, детей: ${kids}` : ''}` : sexW(c, 'не женат', 'не замужем')}</li>
           </ul>
-          <span class="cm-hcta">Продолжить жизнь за ${esc(c.name)}</span>
-        </button>`;
+          ${lineHtml(lineOf(c))}
+          <button type="button" class="cm-hcta" data-hero-heir="${c.id}">Продолжить жизнь за ${esc(c.name)}</button>
+        </div>`;
       };
 
       const smallHtml = small.length ? `<div class="cm-sec">
         <span class="cm-kicker">${heirs.length ? 'Или ждать взросления малых' : 'Остались малые дети'}</span>
-        <div class="cm-small-heirs">${small.map(k => `<button type="button" class="cm-opt-row" data-hero-wait="${k.t}:${k.sex}">
-          <div class="cm-opt-top"><b>${k.sex === 'f' ? 'Дочь' : 'Сын'}, ${esc(yearsW((S.tick - k.t) / 360))}</b></div>
+        <div class="cm-small-heirs">${small.map(k => `<div class="cm-opt-row cm-small-row">
+          <div class="cm-opt-top"><b>${k.sex === 'f' ? 'Дочь' : 'Сын'}, ${S.tick - k.t < 360 ? 'младенец' : esc(yearsW((S.tick - k.t) / 360))}</b></div>
           <span class="cm-opt-sub">${esc(typeof smallFuture === 'function' ? smallFuture(k) : '')}</span>
-        </button>`).join('')}</div>
+          ${lineHtml(lineOf(k))}
+          <button type="button" class="cm-btn-sec" data-hero-wait="${k.t}:${k.sex}">Ждать, пока ${k.sex === 'f' ? 'она' : 'он'} вырастет</button>
+        </div>`).join('')}</div>
       </div>` : '';
 
       const treeHtml = typeof FAMILY_TREE !== 'undefined'
@@ -779,13 +789,13 @@ const CAMP_MODALS = (() => {
         </div>
         <h3 class="cm-dyn-title">Путь ${esc(typeof SIM.nameCase === 'function' ? SIM.nameCase(p, 'genitive') : p.name)} завершён</h3>
         <p class="cm-dyn-sub">г. ${bornYr} – г. ${diedYr}${p.role === 'leader' ? ' · Глава общины' : ''}${g0 ? ` · «${esc(g0.name)}»` : ''}</p>
-        ${milestones.length ? `<div class="cm-ribbon">${milestones.map(m => `<span>${esc(m)}</span>`).join('<i>•</i>')}</div>` : ''}
         ${epTxt ? `<p class="cm-epitaph">«${esc(epTxt)}»</p>` : ''}
         ${H.waitHeir && HERO_UI.heirLost === H.since ? '<p class="cm-warn-line">Наследник не дожил до взрослых лет.</p>' : ''}
         ${heirs.length ? `<div class="cm-sec"><span class="cm-kicker">Кто продолжит род</span><div class="cm-heirs-grid">${heirs.slice(0, 4).map(heirCard).join('')}</div></div>` : ''}
         ${smallHtml}
         ${treeHtml ? `<details class="ft-details"><summary>Древо рода ${esc(p.name)}</summary>${treeHtml}</details>` : ''}
         ${!heirs.length && !small.length ? `<div class="cm-sec"><p class="cm-quiet">Род прервался. Мир продолжает жить без вас.</p><div class="cm-ev-acts"><button type="button" class="cm-btn-primary" data-camp="title">На титульный экран</button><button type="button" class="cm-btn-sec" data-hero-end>Наблюдать за островом</button></div></div>` : ''}
+        ${heirs.length || small.length ? `<div class="cm-sec cm-end-choice"><span class="cm-kicker">Или закончить</span><p class="cm-quiet">Сага может кончиться здесь: мир будет жить дальше без вас. Оба пути честные.</p><button type="button" class="cm-btn-sec" data-hero-end="stop">Закончить сагу</button></div>` : ''}
         <div class="cm-dyn-foot">
           <button type="button" class="cm-link" data-export-chronicle="${H.id}">Сохранить летопись рода</button>
         </div>
@@ -793,6 +803,23 @@ const CAMP_MODALS = (() => {
       box.hidden = false;
     };
   }
+
+  // the lab (tools/line-check.mjs --page): a parent hero, his family card, an old age, the screen of the heir
+  window.__labLine = {
+    parent() {
+      const small = a => (S.kids || []).some(k => k.mo === a.id || k.fa === a.id);
+      const c = S.agents.filter(a => a.group && a.age >= 25 && a.age < 60 && small(a) && S.agents.some(o => o.mother === a.id || o.father === a.id)).sort((x, y) => y.age - x.age)[0]
+        || S.agents.filter(a => a.group && a.age >= 25 && a.age < 60 && small(a)).sort((x, y) => y.age - x.age)[0];
+      return c ? c.id : null;
+    },
+    ahead() { if (typeof heroRender === 'function') heroRender(true); const el = document.querySelector('#heroPane .hero-ahead'); return el ? el.innerText : null; },
+    old() { const a = heroA(); if (!a) return null; a.age = 104; a.energy = 0.02; a.health = 0.02; return a.id; },
+    screen() {
+      const d = $('focus') && !$('focus').hidden && $('focus').querySelector('.cm-dynasty'); if (!d) return null;
+      return { lines: [...d.querySelectorAll('.cm-hline li')].map(x => x.innerText), links: d.querySelectorAll('.cm-hline .evlink').length, ribbon: !!d.querySelector('.cm-ribbon'),
+        end: !!d.querySelector('[data-hero-end="stop"]'), heirs: d.querySelectorAll('[data-hero-heir],[data-hero-wait]').length, view: typeof SIM.lineView === 'function' ? SIM.lineView(S) : null };
+    }
+  };
 
   /* ----- 10. Global delegated handlers for map-peek & chronicle export ----- */
   document.addEventListener('click', ev => {
