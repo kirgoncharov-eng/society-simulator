@@ -513,10 +513,13 @@ function heirFuture(c) {
   const g = c.group && S._g.get(c.group);
   return [c.spouse ? `${sexW(c, 'женат', 'замужем')}${kids ? `, детей ${kids}` : ', детей нет'}` : sexW(c, 'не женат', 'не замужем'), g ? `в «${g.name}»` : 'без общины', `запас ${measW(c.wealth)}`].join(' · ');
 }
-function smallFuture(k) {
-  const carer = S._a.get(k.mo) || S._a.get(k.fa);
-  const left = Math.max(0, 15 - (S.tick - k.t) / 360);
-  return [carer ? `растёт у ${carer.name}` : 'некому растить', `взрослым через ${yearsW(Math.ceil(left))}`].join(' · ');
+// ИВ8: right after a death the orphan is not yet taken in (the world does it on its next round): then the one who will
+// take him, as the heir screen says it (fate), not «некому растить»
+function smallFuture(k, fate) {
+  const carer = S._a.get(k.mo) || S._a.get(k.fa), will = !carer && fate && fate.who != null && S._a.get(fate.who);
+  const left = 15 - (S.tick - k.t) / 360, f = k.sex === 'f';
+  return [carer ? `растёт у ${carer.name}` : will ? `растить возьмёт ${will.name}` : 'кто будет растить, решат родня и деревня',
+    left > 0 ? `${f ? 'взрослой' : 'взрослым'} через ${yearsW(Math.ceil(left))}` : `вот-вот ${f ? 'станет взрослой' : 'станет взрослым'}`].join(' · ');
 }
 function speedTo(mode) { const r = document.querySelector(`input[name=sp][value="${mode}"]`); if (r && !r.checked) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); } }
 // wait for a minor heir: the order goes through the day-boundary queue; the years run fast till he or she is grown
@@ -594,7 +597,8 @@ document.addEventListener('click', ev => {
   if (ds.heroDeath !== undefined) { heroDeath(); return; }
   if (ds.heroHeir) { $('focus').hidden = true; heroInherit(+ds.heroHeir); return; }
   if (ds.heroWait) { const [t, sex] = ds.heroWait.split(':'); heroWait(+t, sex); return; }
-  if (ds.heroEnd !== undefined) { $('focus').hidden = true; S.hero.ended = ds.heroEnd === 'stop' ? 'сага окончена по вашей воле' : 'род прервался'; chronicle = null; heroRender(true); ui(true); playing = true; syncPlay(); return; }
+  if (ds.heroEnd !== undefined) { $('focus').hidden = true; S.hero.ended = ds.heroEnd === 'stop' ? 'сага окончена по вашей воле' : 'род прервался'; mainRunner.queueIntent({ id: `end${S.tick}`, day: S.tick, revision: 1, kind: 'end', args: { how: ds.heroEnd === 'stop' ? 'stop' : 'none' } }); // ИВ8: the world keeps it (the line above shows it at once)
+    chronicle = null; heroRender(true); ui(true); playing = true; syncPlay(); return; }
   if (!heroOn()) return;
   // a deal is thought over with the world paused
   if ((ds.heroForm || ds.heroPick || ds.heroWith || ds.heroDeal) && playing) { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); }

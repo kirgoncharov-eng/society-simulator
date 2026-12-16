@@ -76,6 +76,8 @@ const HERO_CMD = {
   feed: { args: { by: 'id', stop: 'bool' }, run: (S, o) => feedCmd(S, o) },
   move: { args: { by: 'id', to: 'id' }, run: (S, o) => moveCmd(S, o) },
   heir: { args: { t: 'num', sex: ['m', 'f'] }, run: (S, o) => heirCmd(S, o) },
+  // ИВ8: the saga ends by the player's word (or the line is broken) — kept in the world, not in the page's copy of it
+  end: { args: { how: ['stop', 'none'] }, run: (S, o) => endCmd(S, o) },
   // m81: the hero chooses where the world would have chosen for him
   decide: { args: { on: 'bool' }, run: (S, o) => decideCmd(S, o) },
   answer: { args: { ask: 'id', opt: ASK_OPT, keep: 'bool' }, run: (S, o) => answerCmd(S, o) },
