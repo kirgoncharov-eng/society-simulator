@@ -23,7 +23,9 @@ const PT = (() => {
   // who set time going or stopped it: the game changes time inside the handler of a press (syncPlay is called there), so
   // the press being handled is the cause. Of a press that presses another button (Пробел → «Пуск»), the outer one.
   let curIn = null;
-  const hold = x => { if (!curIn) { curIn = x; setTimeout(() => { curIn = null; }, 0); } };
+  // a press made inside another is made in the same moment; one 150 ms later is a press of its own (a busy page may be late
+  // to clear the last one)
+  const hold = x => { if (!curIn || x.at - curIn.at > 150) { curIn = x; setTimeout(() => { if (curIn === x) curIn = null; }, 0); } };
   addEventListener('click', ev => {
     const el = ev.target.closest && ev.target.closest('button,a,[data-person],[data-ev],[role=tab],input[type=checkbox],canvas');
     if (!el || el.classList.contains('pt-badge')) return;

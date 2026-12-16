@@ -11,7 +11,8 @@
 // Из ответов — то, что нельзя увидеть в записи: история героя (события, имена), ответ про дело без меню, «где я?»,
 // понял ли перемотку, объяснение решения родителя. Где запись и ведущий считают одно и то же, видны оба числа.
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
 const OWN = new Set(['карточка', 'моё дело', 'панель героя', 'карта', 'верх', 'ящик']); // a deed the player began himself
@@ -163,7 +164,9 @@ function demo() {
   console.log(`playtest-summary: демо — ${R.M.length} записи, ${R.rows.length} пунктов приёмки; меры сходятся`);
 }
 
-if (process.argv.includes('--demo')) demo();
+const main = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url); // imported by playtest-check: no command line
+if (!main) { /* a library */ }
+else if (process.argv.includes('--demo')) demo();
 else {
   const args = process.argv.slice(2).filter(x => !x.startsWith('--'));
   const outArg = process.argv.find(x => x.startsWith('--out='));
