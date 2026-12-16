@@ -338,6 +338,22 @@ function syncCtls() {
   for (const [k] of CTL) $('c-' + k).addEventListener('input', e => { setParam(k, +e.target.value); $('o-' + k).textContent = pct(S.params[k]) + '%'; });
   for (const [k] of TOG) $('c-' + k).addEventListener('change', e => { setParam(k, e.target.checked ? 1 : 0); });
 }
-function syncPlay() { $('play').textContent = playing ? 'Пауза' : 'Пуск'; if (focusEv && $('go')) $('go').textContent = playing ? 'Закрыть' : 'Дальше'; }
+// ИВ3 «Время слушается игрока»: the player's own pause. Only the player lifts it («Идти», «До следующей сцены», «Начать жить»); closing a card,
+// a letter or a window leaves it. A stop the game made itself (a question, a scene) ends when its window closes.
+let heldByPlayer = false;
+function holdTime(on) { heldByPlayer = !!on; }
+// after a window the game opened: time goes on, unless the player had paused it
+function resumeTime() { lastStop = performance.now(); if (!heldByPlayer) playing = true; syncPlay(); return playing; }
+const goWord = (word = 'Жить дальше') => heldByPlayer ? 'Закрыть' : word;
+// a card of the chronicle: it gives back the time it took. Opened while time ran — closing lets it run again; opened on a
+// pause — closing keeps the pause. A card the game opened itself (focusFromGame) ends a fast run; one the player opened
+// to read does not (ИВ3: opening information does not change the tempo).
+let focusResume = false, focusGame = false, nextFocusGame = false;
+function focusStart(pause) { if ($('focus').hidden) { focusResume = !!pause && playing; focusGame = nextFocusGame; } nextFocusGame = false; }
+function focusFromGame(e) { nextFocusGame = true; focus(e, true); }
+function focusGoWord() { return focusResume && !playing && !heldByPlayer ? 'Дальше' : 'Закрыть'; }
+// close the card: the time as it was before it
+function endFocus() { const r = focusResume; focusResume = focusGame = false; closeFocus(); if (r) resumeTime(); else syncPlay(); return r; }
+function syncPlay() { $('play').textContent = playing ? 'Пауза' : 'Пуск'; if (focusEv && $('go')) $('go').textContent = focusGoWord(); }
 
 

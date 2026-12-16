@@ -193,9 +193,9 @@ document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-hero-live],[data-hero-ff],[data-hero-stop],[data-hero-open],[data-hero-choose],[data-full-ui]');
   if (!t || !S) return;
   const ds = t.dataset;
-  if (ds.heroLive !== undefined) { if (focusEv || !$('focus').hidden) { if (typeof closeFocus === 'function') closeFocus(); } lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); return; }
+  if (ds.heroLive !== undefined) { holdTime(false); if (focusEv || !$('focus').hidden) { if (typeof closeFocus === 'function') closeFocus(); } lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); return; }
   if (ds.heroFf !== undefined) { if (typeof fastForward === 'function') fastForward(); return; }
-  if (ds.heroStop !== undefined) { if (typeof CHOICE !== 'undefined' && CHOICE.ff) { CHOICE.ff = false; speedTo('years'); } playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); heroGuideRender(true); return; }
+  if (ds.heroStop !== undefined) { holdTime(true); if (typeof ffEnd === 'function') ffEnd(); playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); heroGuideRender(true); return; }
   if (ds.heroOpen !== undefined) { openHeroPane(); return; }
   if (ds.heroChoose !== undefined) { heroChooser(); return; }
   if (ds.fullUi !== undefined) { document.body.classList.toggle('full-ui'); heroRender(true); }

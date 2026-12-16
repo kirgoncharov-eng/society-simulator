@@ -87,9 +87,9 @@ function councilCard(x) {
     modal.insertBefore(sec, foot || null);
   }
   const go = document.createElement('button');
-  go.type = 'button'; go.className = 'cm-btn-primary cm-council-go'; go.textContent = x ? 'Остальное — потом' : 'Жить дальше';
+  go.type = 'button'; go.className = 'cm-btn-primary cm-council-go'; go.textContent = x ? 'Остальное — потом' : goWord();
   if (!x || rest.length) (modal.querySelector('.cm-foot') || modal).appendChild(go);
-  go.onclick = () => { box.hidden = true; box.classList.remove('cm-wide'); CHOICE.open = null; lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); };
+  go.onclick = () => { box.hidden = true; box.classList.remove('cm-wide'); CHOICE.open = null; resumeTime(); heroGuideRender(true); };
 }
 // the questions aside: a list over the hero's card, answered without stopping time
 function sideAsksRender() {
@@ -168,8 +168,8 @@ document.addEventListener('click', async ev => {
   }
   $('focus').hidden = true;
   if (stopForChoice()) return;
-  // The worker acknowledged the answer; only now can time advance.
-  lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true);
+  // The worker acknowledged the answer; only now can time advance (ИВ3: unless the player had paused it).
+  resumeTime(); heroGuideRender(true);
 });
 
 /* ----- Замысел: дорога к власти. The meter of who stands with the hero, and the three orders that move it ----- */
@@ -317,18 +317,20 @@ function yearCard(a, s0) {
     ${lines.length ? `<ul class="choice-why">${lines.map(b => `<li>${esc(b[2])}</li>`).join('')}</ul>` : '<p class="note">Тихий год: работа, жатва, зима.</p>'}
     <p class="year-moves">${moves.join(' · ')}</p>
     <p>${next ? `<b>Дальше — ${esc(next.title.toLowerCase())}.</b> ${esc(next.now)}` : P && P.L ? `<b>Дальше — ваша воля.</b> За вас в деревне ${P.n} из ${P.of}; чтобы встать во главе, нужно ${Math.floor(P.need * P.of) + 1}.` : '<b>Дальше — ваша воля.</b>'}</p>
-    <div class="acts"><button type="button" class="main" id="go">Жить дальше</button><button type="button" id="ff">До следующего решения ⏩</button></div>`;
+    <div class="acts"><button type="button" class="main" id="go">${goWord()}</button><button type="button" id="ff">До следующего решения ⏩</button></div>`;
   box.hidden = false;
-  $('go').onclick = () => { box.hidden = true; lastStop = performance.now(); playing = true; syncPlay(); };
+  $('go').onclick = () => { box.hidden = true; resumeTime(); };
   $('ff').onclick = () => { box.hidden = true; fastForward(); };
 }
 // run fast until something asks the hero (a question, a milestone, the page of the year)
-function fastForward() { if (stopForChoice()) return; CHOICE.ff = true; speedTo('centuries'); lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); }
+// ИВ3: «До следующей сцены» runs until a decision about the hero's work, a question that does not wait, or an event of
+// his family (ИВ1). The turn of a year and the letters do not end it: they are gathered and come as one letter at the end.
+function fastForward() { holdTime(false); if (stopForChoice()) return; if (!CHOICE.ff) { const a = heroA(); CHOICE.ffFrom = a ? { id: a.id, s0: heroSnap(a), notes: 0 } : null; } CHOICE.ff = true; speedTo('centuries'); lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); }
 function yearTick() {
   if (!heroOn()) { CHOICE.snap = null; return; }
   const a = heroA(), y = Math.floor(S.tick / 360);
   if (!CHOICE.snap || CHOICE.snap.id !== a.id) { CHOICE.snap = heroSnap(a); return; }
-  if (y > CHOICE.snap.y && $('focus').hidden && !focusEv) { const s0 = CHOICE.snap; CHOICE.snap = heroSnap(a); if (CHOICE.ff) { CHOICE.ff = false; speedTo('days'); } yearNote(a, s0); }
+  if (y > CHOICE.snap.y && $('focus').hidden && !focusEv) { const s0 = CHOICE.snap; CHOICE.snap = heroSnap(a); if (!CHOICE.ff) yearNote(a, s0); }
 }
 /* ----- СХ.1 «Сезон как ход»: news that does not stop the clock ----- */
 // The page of the year and a reached goal come as a letter in the corner and go by themselves; the full page of the
@@ -347,14 +349,14 @@ function campNote(html, ms = 14000) {
   const hide = () => { if (el.matches(':hover')) NOTE.timer = setTimeout(hide, 3000); else el.hidden = true; };
   NOTE.timer = setTimeout(hide, ms);
 }
-function yearNote(a, s0) {
+function yearNote(a, s0, more = 0) {
   const s1 = heroSnap(a), lines = (a.bio || []).filter(b => b[0] >= s0.y * 360 && b[0] < s1.y * 360).slice(-2);
   const arrow = v => v > 0.05 ? ' ▲' : v < -0.05 ? ' ▼' : '';
   const moves = [`запас ${measW(s1.w)}${arrow(s1.w - s0.w)}`, `друзей ${s1.f}${arrow(s1.f - s0.f)}`, s1.e !== s0.e ? `врагов ${s1.e}${arrow(s1.e - s0.e)}` : ''].filter(Boolean);
   NOTE.year = { id: a.id, s0 };
-  campNote(`<em>Год ${s0.y} позади</em><strong>${esc(a.name)}, ${esc(yearsW(a.age))}</strong>
+  campNote(`<em>${s1.y - s0.y > 1 ? `Годы ${s0.y}–${s1.y - 1} позади` : `Год ${s0.y} позади`}</em><strong>${esc(a.name)}, ${esc(yearsW(a.age))}</strong>
     ${lines.length ? `<ul>${lines.map(b => `<li>${esc(b[2])}</li>`).join('')}</ul>` : '<p>Тихий год: работа, жатва, зима.</p>'}
-    <p class="cn-moves">${esc(moves.join(' · '))}</p>
+    <p class="cn-moves">${esc(moves.join(' · '))}</p>${more ? `\n    <p class="cn-moves">И ещё ${newsW(more)} — в летописи.</p>` : ''}
     <button type="button" class="cn-more" data-note-year>Страница года</button>`);
 }
 // the hero's own news (his family, a trouble in his village): a letter too; «Подробнее» opens the card and stops time
@@ -375,11 +377,26 @@ document.addEventListener('click', ev => {
   if (e && $('focus').hidden) focus(e, true);
 });
 // a card of any kind ends the fast run
-function ffTick() { if (CHOICE.ff && !$('focus').hidden) { CHOICE.ff = false; speedTo('days'); } }
+function ffTick() { if (CHOICE.ff && !$('focus').hidden && (!focusEv || focusGame)) ffEnd(); } // ИВ3: not a card the player opened to read
+const newsW = n => { const d = n % 10, h = n % 100; return `${n} ${d === 1 && h !== 11 ? 'весть' : d > 1 && d < 5 && (h < 12 || h > 14) ? 'вести' : 'вестей'}`; };
+// the end of a fast run: the even pace again, and what passed meanwhile in one letter
+function ffEnd(mode = 'days') {
+  if (!CHOICE.ff) return false;
+  CHOICE.ff = false; speedTo(mode);
+  const F = CHOICE.ffFrom, a = heroA(); CHOICE.ffFrom = null;
+  if (F && a && a.id === F.id) {
+    const y = Math.floor(S.tick / 360);
+    if (y > F.s0.y) { CHOICE.snap = heroSnap(a); yearNote(a, F.s0, F.notes); }
+    else if (F.notes) campNote(`<em>Пока мотали</em><p>${newsW(F.notes)} — в летописи, во вкладке «Герой».</p>`);
+  }
+  return true;
+}
 window.__labChoice = CHOICE;
 // СХ.1: tools/tempo-check.mjs reads the pace of the page and shortens a day so a year passes in minutes
 window.__labTempo = {
-  state: () => ({ tick: S.tick, mode: effectiveMode, playing, ff: !!CHOICE.ff }),
+  state: () => ({ tick: S.tick, mode: effectiveMode, playing, ff: !!CHOICE.ff, held: heldByPlayer }),
+  // ИВ3: the live day is no longer on the main screen; the prologue and «Утро Рохи» enter it, and so does this hook
+  scene: () => { if (S && (S.minute || 0) < 360) S.minute = 450; if (typeof refreshDailyPlan === 'function') refreshDailyPlan(); speedTo('scene'); },
   dayMs: ms => { MODE_DAY_MS.days = ms; },
   play: () => { if (CHOICE.open == null && $('focus').hidden) { playing = true; syncPlay(); } },
   // the live day stays reachable: a click on the forest near the hero opens «Лесосека»
