@@ -19,6 +19,9 @@ const DAY_SCENE = (() => {
     hoverBack: false, // hovering the "turn back to woods" control
     inspectId: null,  // clicked neighbor id (inspection on map; never moves hero)
     forestPick: null, // clicked world point { x, y } on trees/forest for cutWood preview
+    fishPick: null,   // clicked river fishing spot { id, x, y, kind, label } for Л7а fishRiver preview
+    sitePick: null,   // clicked active construction site { gid, siteId } for С1.1 helpBuild preview
+    mysteryPick: null,// clicked unexplored mystery key for КМ11.3 look preview
     busy: false,
     feedback: '',
     feedbackAt: 0,
@@ -139,12 +142,20 @@ const DAY_SCENE = (() => {
       const buildSeg = effSegs.find(s => s.kind === 'build') || null;
       const woodSeg = effSegs.find(s => s.kind === 'wood') || null;
       const delivSeg = effSegs.find(s => s.kind === 'delivery') || null;
+      const fishSeg = effSegs.find(s => s.kind === 'riverFish') || null;
+      const carryFishSeg = effSegs.find(s => s.kind === 'carryFish') || null;
       const walkBack = effSegs.length > 1 && effSegs[effSegs.length - 1].kind === 'walk' ? effSegs[effSegs.length - 1] : null;
       if (ord.kind === 'cutWood') {
         if (walkTo) { arrive = walkTo.arrive ?? walkTo.end; routeOut = walkTo.route || null; }
         if (woodSeg) { arrive = woodSeg.start; until = woodSeg.end; if (woodSeg.place) spot = { ...woodSeg.place, cell: ord.cell ?? spot?.cell }; }
         if (delivSeg) { back = delivSeg.end ?? delivSeg.arrive; routeDelivery = delivSeg.route || null; }
         if (walkBack && walkBack !== walkTo) { homeAt = walkBack.end ?? walkBack.arrive; routeHome = walkBack.route || null; }
+      } else if (ord.kind === 'fishRiver') {
+        const outWalks = effSegs.filter(s => s.kind === 'walk');
+        const lastWalk = outWalks.length ? outWalks[outWalks.length - 1] : null;
+        if (lastWalk) { arrive = lastWalk.arrive ?? lastWalk.end; routeOut = lastWalk.route || null; }
+        if (fishSeg) { arrive = fishSeg.start; until = fishSeg.end; if (fishSeg.place) spot = { ...fishSeg.place, id: ord.spot ?? spot?.id }; }
+        if (carryFishSeg) { back = carryFishSeg.end ?? carryFishSeg.arrive; routeDelivery = carryFishSeg.route || null; }
       } else if (ord.kind === 'resumeWood') {
         if (walkBack) { arrive = walkBack.arrive; back = walkBack.arrive; routeBack = walkBack.route || null; }
       } else {
@@ -166,6 +177,7 @@ const DAY_SCENE = (() => {
       activeSeg,
       worked: effSegs?.filter(seg => seg.kind === 'build').reduce((n, seg) => n + seg.end - seg.start, 0) ?? cached?.minutes ?? 0,
       woodMinutes: effSegs?.filter(seg => seg.kind === 'wood').reduce((n, seg) => n + seg.end - seg.start, 0) ?? (ord.kind === 'cutWood' ? cached?.minutes ?? 0 : 0),
+      fishMinutes: effSegs?.filter(seg => seg.kind === 'riverFish').reduce((n, seg) => n + seg.end - seg.start, 0) ?? (ord.kind === 'fishRiver' ? cached?.minutes ?? 0 : 0),
       routeOut,
       routeBack,
       routeDelivery,
@@ -190,6 +202,29 @@ const DAY_SCENE = (() => {
       if (tm.until != null && nowMin < tm.until) return 'Рубит лес топором';
       if (tm.back != null && nowMin < tm.back) return 'Несёт брёвна';
       if (tm.homeAt != null && nowMin < tm.homeAt) return 'Идёт домой';
+      return '';
+    }
+    if (tm.kind === 'fishRiver') {
+      if (tm.activeSeg) {
+        if (tm.activeSeg.kind === 'craftRod') return 'Ладит удочку';
+        if (tm.activeSeg.kind === 'riverFish') return 'Рыбачит у реки';
+        if (tm.activeSeg.kind === 'carryFish') return 'Несёт улов домой';
+        return 'Идёт к реке';
+      }
+      if (tm.arrive != null && nowMin < tm.arrive) return 'Идёт к реке';
+      if (tm.until != null && nowMin < tm.until) return 'Рыбачит у реки';
+      if (tm.back != null && nowMin < tm.back) return 'Несёт улов домой';
+      return '';
+    }
+    if (tm.kind === 'helpBuild') {
+      if (tm.activeSeg) {
+        if (tm.activeSeg.kind === 'build') return 'Помогает на стройке';
+        if (tm.segs && tm.activeSeg === tm.segs[tm.segs.length - 1] && tm.segs.length > 1) return 'Возвращается к делу';
+        return 'Идёт на стройку';
+      }
+      if (tm.arrive != null && nowMin < tm.arrive) return 'Идёт на стройку';
+      if (tm.until != null && nowMin < tm.until) return 'Помогает на стройке';
+      if (tm.back != null && nowMin < tm.back) return 'Возвращается к делу';
       return '';
     }
     if (tm.activeSeg) {
@@ -246,6 +281,50 @@ const DAY_SCENE = (() => {
     return out;
   }
 
+  function queryFishOption(spotId, minute) {
+    if (!S || !heroOn() || !hasContract()) return null;
+    const min = Math.floor(minute != null ? minute : (S.minute || 0));
+    const key = `${S.seed}:${S.tick}:${min}:${orderSig(S)}:fishRiver:${spotId}`;
+    if (st.optCache.has(key)) return st.optCache.get(key);
+    const req = { day: S.tick, minute: min, kind: 'fishRiver', spot: spotId };
+    let out = null;
+    try {
+      const res = SIM.dayWorkOption(S, req);
+      out = res ? { ...res, req } : null;
+    } catch (e) {
+      out = { ok: false, why: 'Сейчас здесь рыбачить нельзя.', req };
+    }
+    if (st.optCache.size > 32) st.optCache.clear();
+    st.optCache.set(key, out);
+    return out;
+  }
+
+  function findSiteBuilder(g, min) {
+    if (!S || !g || !g.site) return { builder: null, opt: null };
+    const h = heroA();
+    let best = null, bestOpt = null;
+    for (const id of g.members || []) {
+      if (h && id === h.id) continue;
+      const m = S._a.get(id);
+      if (!m || m.dead) continue;
+      const plan = typeof dailyRoutes !== 'undefined' && dailyRoutes.get(m.id);
+      const isB = (plan && plan.kind === 'build') || m.job === 'build';
+      if (!isB) continue;
+      const opt = hasContract() ? queryOption('helpBuild', m.id, min, g.site.id) : null;
+      if (opt && opt.ok) return { builder: m, opt };
+      if (!best) { best = m; bestOpt = opt; }
+    }
+    return { builder: best, opt: bestOpt };
+  }
+
+  function clearMapPicks() {
+    st.inspectId = null;
+    st.forestPick = null;
+    st.fishPick = null;
+    st.sitePick = null;
+    st.mysteryPick = null;
+  }
+
   function queryOption(kind, who, minute, site) {
     if (!S || !heroOn() || !hasContract()) return null;
     const min = Math.floor(minute != null ? minute : (S.minute || 0));
@@ -264,6 +343,50 @@ const DAY_SCENE = (() => {
     if (st.optCache.size > 32) st.optCache.clear();
     st.optCache.set(key, out);
     return out;
+  }
+
+  function queryFishOption(spotId, minute) {
+    if (!S || !heroOn() || !hasContract()) return null;
+    const min = Math.floor(minute != null ? minute : (S.minute || 0));
+    const key = `${S.seed}:${S.tick}:${min}:${orderSig(S)}:fishRiver:${spotId}`;
+    if (st.optCache.has(key)) return st.optCache.get(key);
+    const req = { day: S.tick, minute: min, kind: 'fishRiver', spot: spotId };
+    let out = null;
+    try {
+      const res = SIM.dayWorkOption(S, req);
+      out = res ? { ...res, req } : null;
+    } catch (e) {
+      out = { ok: false, why: 'Сейчас здесь рыбачить нельзя.', req };
+    }
+    if (st.optCache.size > 32) st.optCache.clear();
+    st.optCache.set(key, out);
+    return out;
+  }
+
+  function findSiteBuilder(g, min) {
+    if (!S || !g || !g.site) return { builder: null, opt: null };
+    const h = heroA();
+    let best = null, bestOpt = null;
+    for (const id of g.members || []) {
+      if (h && id === h.id) continue;
+      const m = S._a.get(id);
+      if (!m || m.dead) continue;
+      const plan = typeof dailyRoutes !== 'undefined' && dailyRoutes.get(m.id);
+      const isB = (plan && plan.kind === 'build') || m.job === 'build';
+      if (!isB) continue;
+      const opt = hasContract() ? queryOption('helpBuild', m.id, min, g.site.id) : null;
+      if (opt && opt.ok) return { builder: m, opt };
+      if (!best) { best = m; bestOpt = opt; }
+    }
+    return { builder: best, opt: bestOpt };
+  }
+
+  function clearMapPicks() {
+    st.inspectId = null;
+    st.forestPick = null;
+    st.fishPick = null;
+    st.sitePick = null;
+    st.mysteryPick = null;
   }
 
   function fmtMin(m) {
@@ -511,6 +634,7 @@ const DAY_SCENE = (() => {
         st.inspectId = null;
       } else if (kind === 'helpBuild') {
         st.feedback = `На стройке к ${fmtMin(res.arrive)} · обратно к своему делу в ${fmtMin(res.back)}`;
+        clearMapPicks();
       } else if (kind === 'resumeWood') {
         const arrTxt = Number.isFinite(res.back ?? res.arrive) ? ` (в лесу к ${fmtMin(res.back ?? res.arrive)})` : '';
         st.feedback = `Сворачиваете обратно в лес${arrTxt}`;
@@ -593,6 +717,54 @@ const DAY_SCENE = (() => {
     return res;
   }
 
+  async function issueFishOrder(spotId) {
+    if (!S || !heroOn() || st.busy || !hasContract()) return null;
+    const min = workQueryMinute();
+    if (!dayWatch && S.minute < min) S.minute = min;
+    const cmd = { day: S.tick, minute: min, kind: 'fishRiver', spot: spotId };
+    st.busy = true;
+    st.feedback = '';
+    updateInspectPop(true);
+    updateDayBar(true);
+
+    let res = null;
+    try {
+      res = await mainRunner.orderDayWork(cmd, min);
+    } catch (e) {
+      res = { ok: false, why: 'Не удалось передать приказ в симуляцию.' };
+    }
+    st.busy = false;
+
+    if (res && res.ok) {
+      clearOptCache();
+      st.lastOrderRes = { day: S.tick, kind: 'fishRiver', spot: res.spot || { id: spotId }, ...res };
+      if (st.dayBase && st.dayBase.day === S.tick) st.dayBase.hadFish = true;
+      clearMapPicks();
+      st.hoverBack = false;
+      st.skipUntil = null;
+      const arrTxt = Number.isFinite(res.arrive) ? ` · у воды в ${fmtMin(res.arrive)}` : '';
+      const backTxt = Number.isFinite(res.back) ? ` · дома к ${fmtMin(res.back)}` : '';
+      st.feedback = `Идёте на реку${res.craft ? ' (сперва сладите удочку)' : ''}${arrTxt}${backTxt}`;
+      st.feedbackAt = performance.now();
+      if (typeof GUIDE !== 'undefined') {
+        GUIDE.toast = st.feedback;
+        GUIDE.toastAt = S.tick;
+      }
+      if (typeof refreshDailyPlan === 'function') refreshDailyPlan();
+      if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
+    } else {
+      st.feedback = (res && res.why) || 'Сейчас здесь рыбачить нельзя.';
+      st.feedbackAt = performance.now();
+    }
+
+    scanCandidates(true);
+    updateInspectPop(true);
+    updateLead(true);
+    updateDayBar(true);
+    if (typeof card === 'function' && sel != null) card();
+    return res;
+  }
+
   /* ----- 5. Active preview state (hover or inspect on map, forest pick, or hover turn-back) ----- */
   function currentPreview() {
     if (!mapActionsActive()) return null;
@@ -621,6 +793,79 @@ const DAY_SCENE = (() => {
         cssColor: opt && !opt.ok ? '#8a7d6a' : '#c98628',
         nowMin
       };
+    }
+
+    // 0b. Л7а: Selected river fishing spot preview (real walk/craftRod + carryFish segments)
+    if (st.fishPick) {
+      const opt = queryFishOption(st.fishPick.id, nowMin);
+      const spot = (opt && opt.spot) || st.fishPick;
+      const segs = opt && Array.isArray(opt.segments) ? opt.segments : null;
+      const outPts = [];
+      if (segs) {
+        for (const sg of segs) {
+          if (sg.kind === 'walk' && sg.route?.points?.length) {
+            for (const pt of sg.route.points) outPts.push(pt);
+          }
+        }
+      }
+      const retSeg = segs && segs.find(s => s.kind === 'carryFish');
+      return {
+        kind: 'fishRiver',
+        from,
+        to: spot,
+        spot,
+        opt: { ...(opt || {}), route: outPts.length >= 2 ? { points: outPts } : null },
+        deliveryRoute: retSeg?.route || null,
+        woodPos: null,
+        color: opt && !opt.ok ? 0x8a7d6a : 0x3b8ba6,
+        cssColor: opt && !opt.ok ? '#8a7d6a' : '#327d96',
+        nowMin
+      };
+    }
+
+    // 0c. С1.1: Selected active construction site preview (real helpBuild route)
+    if (st.sitePick) {
+      const g = S._g && S._g.get(st.sitePick.gid);
+      const site = g && g.site && g.site.id === st.sitePick.siteId ? g.site : null;
+      if (site) {
+        const { opt } = findSiteBuilder(g, nowMin);
+        const segs = opt && Array.isArray(opt.segments) ? opt.segments : null;
+        const walkSeg = segs && segs.find(s => s.kind === 'walk');
+        const backSeg = segs && segs.length > 1 && segs[segs.length - 1].kind === 'walk' ? segs[segs.length - 1] : null;
+        const spot = { x: site.x, y: site.y };
+        return {
+          kind: 'helpBuild',
+          from,
+          to: spot,
+          spot,
+          opt: { ...(opt || {}), route: walkSeg?.route || null },
+          deliveryRoute: backSeg && backSeg !== walkSeg ? backSeg.route : null,
+          woodPos: null,
+          color: opt && !opt.ok ? 0x8a7d6a : 0xc88d2c,
+          cssColor: opt && !opt.ok ? '#8a7d6a' : '#b67c22',
+          nowMin
+        };
+      }
+    }
+
+    // 0d. КМ11.3: Selected unexplored mystery preview (dashed expedition line)
+    if (st.mysteryPick && typeof SIM.findNear === 'function') {
+      const mx = SIM.findNear(S, 999).find(z => z.key === st.mysteryPick);
+      if (mx) {
+        const spot = { x: mx.x, y: mx.y };
+        return {
+          kind: 'mystery',
+          from,
+          to: spot,
+          spot,
+          opt: { ok: !!mx.can },
+          deliveryRoute: null,
+          woodPos: null,
+          color: mx.can ? 0xb88432 : 0x8a7d6a,
+          cssColor: mx.can ? '#9a6a1e' : '#8a7d6a',
+          nowMin
+        };
+      }
     }
 
     // 1. Hovering "turn back to woods"
@@ -721,6 +966,47 @@ const DAY_SCENE = (() => {
           woodPos: null,
           color: delivering ? 0xa8652c : (walkingOut ? 0x5d8446 : 0x7a6850),
           cssColor: delivering ? '#a8652c' : (walkingOut ? '#5d8446' : '#7a6850'),
+          nowMin
+        };
+      }
+    } else if (tm && tm.kind === 'fishRiver') {
+      const endLim = tm.back ?? tm.until ?? Infinity;
+      if (nowMin <= endLim) {
+        const walkingOut = tm.arrive != null && nowMin < tm.arrive;
+        const carrying = tm.until != null && tm.back != null && nowMin >= tm.until && nowMin <= tm.back;
+        const mainRoute = walkingOut ? tm.routeOut : (carrying ? tm.routeDelivery : null);
+        const mainTo = mainRoute && mainRoute.points && mainRoute.points.length
+          ? mainRoute.points[mainRoute.points.length - 1]
+          : (tm.spot || from);
+        return {
+          kind: 'activeFishRiver',
+          from,
+          to: mainTo,
+          spot: tm.spot,
+          opt: { ...tm, route: mainRoute },
+          deliveryRoute: walkingOut || (tm.until != null && nowMin < tm.until) ? tm.routeDelivery : null,
+          woodPos: null,
+          color: carrying ? 0x5b95aa : 0x3b8ba6,
+          cssColor: carrying ? '#4e889d' : '#327d96',
+          nowMin
+        };
+      }
+    } else if (tm && tm.kind === 'helpBuild') {
+      const endLim = tm.back ?? tm.until ?? Infinity;
+      if (nowMin <= endLim) {
+        const goingBack = tm.until != null && nowMin >= tm.until;
+        const mainRoute = goingBack ? tm.routeBack : tm.routeOut;
+        const mainTo = mainRoute && mainRoute.points && mainRoute.points.length
+          ? mainRoute.points[mainRoute.points.length - 1]
+          : from;
+        return {
+          kind: 'activeHelp',
+          from,
+          to: mainTo,
+          opt: { ...tm, route: mainRoute },
+          woodPos: null,
+          color: goingBack ? 0xb87638 : 0xc88d2c,
+          cssColor: goingBack ? '#b87638' : '#b67c22',
           nowMin
         };
       }
@@ -948,14 +1234,20 @@ const DAY_SCENE = (() => {
 
     const delivPts = pv.deliveryRoute && Array.isArray(pv.deliveryRoute.points) && pv.deliveryRoute.points.length >= 2
       ? pv.deliveryRoute.points : null;
-    fillDashMesh(st.delivMesh, st.delivMat, delivPts, 0xa8652c, pv.kind === 'cutWood' ? 0.82 : 0.56);
+    const delivCol = (pv.kind === 'fishRiver' || pv.kind === 'activeFishRiver') ? 0x5b95aa : 0xa8652c;
+    fillDashMesh(st.delivMesh, st.delivMat, delivPts, delivCol, pv.kind === 'cutWood' || pv.kind === 'fishRiver' ? 0.82 : 0.56);
 
     if (st.forestRing) {
-      const fSpot = (pv.kind === 'cutWood' || pv.kind === 'activeCutWood') && pv.spot ? pv.spot : null;
+      const ringKinds = pv.kind === 'cutWood' || pv.kind === 'activeCutWood' || pv.kind === 'fishRiver' || pv.kind === 'activeFishRiver' || pv.kind === 'helpBuild' || pv.kind === 'mystery';
+      const fSpot = ringKinds && pv.spot ? pv.spot : null;
       st.forestRing.visible = !!fSpot;
       if (fSpot) {
-        st.forestRing.position.set(fSpot.x, gh(fSpot.x, fSpot.y) + 0.36, fSpot.y);
-        st.forestRing.material.color.setHex(pv.kind === 'cutWood' && pv.opt && !pv.opt.ok ? 0x8a7d6a : 0x4e863e);
+        st.forestRing.position.set(fSpot.x, Math.max(WATER_Y + 0.15, gh(fSpot.x, fSpot.y)) + 0.36, fSpot.y);
+        const rHex = (pv.opt && pv.opt.ok === false) ? 0x8a7d6a
+          : (pv.kind === 'fishRiver' || pv.kind === 'activeFishRiver') ? 0x3b8ba6
+          : (pv.kind === 'helpBuild' || pv.kind === 'mystery') ? 0xc88d2c
+          : 0x4e863e;
+        st.forestRing.material.color.setHex(rHex);
       }
     }
 
@@ -1130,10 +1422,13 @@ const DAY_SCENE = (() => {
       ctx2.fill();
     }
     if (pv.deliveryRoute && Array.isArray(pv.deliveryRoute.points) && pv.deliveryRoute.points.length >= 2) {
-      drawPts(pv.deliveryRoute.points, '#a8652c', 2.0, [px(4), px(4)]);
+      drawPts(pv.deliveryRoute.points, (pv.kind === 'fishRiver' || pv.kind === 'activeFishRiver') ? '#4e889d' : '#a8652c', 2.0, [px(4), px(4)]);
     }
-    if ((pv.kind === 'cutWood' || pv.kind === 'activeCutWood') && pv.spot) {
-      ctx2.strokeStyle = pv.kind === 'cutWood' && pv.opt && !pv.opt.ok ? '#8a7d6a' : '#4a7a3e';
+    if ((pv.kind === 'cutWood' || pv.kind === 'activeCutWood' || pv.kind === 'fishRiver' || pv.kind === 'activeFishRiver' || pv.kind === 'helpBuild' || pv.kind === 'mystery') && pv.spot) {
+      ctx2.strokeStyle = (pv.opt && pv.opt.ok === false) ? '#8a7d6a'
+        : (pv.kind === 'fishRiver' || pv.kind === 'activeFishRiver') ? '#327d96'
+        : (pv.kind === 'helpBuild' || pv.kind === 'mystery') ? '#b67c22'
+        : '#4a7a3e';
       ctx2.lineWidth = px(1.8);
       ctx2.beginPath();
       ctx2.arc(pv.spot.x, pv.spot.y, px(6.5), 0, Math.PI * 2);
@@ -1522,7 +1817,8 @@ const DAY_SCENE = (() => {
 
   function positionInspectPop() {
     const pop = $('dayScenePop');
-    if (!pop || pop.hidden || (st.inspectId == null && !st.forestPick)) return;
+    if (!pop || pop.hidden || (st.inspectId == null && !st.forestPick && !st.fishPick && !st.sitePick && !st.mysteryPick)) return;
+    if (typeof hideHoverTip3D === 'function') hideHoverTip3D();
     if (window.innerWidth <= 760) {
       pop.style.left = '';
       pop.style.top = '';
@@ -1532,6 +1828,14 @@ const DAY_SCENE = (() => {
     if (st.forestPick) {
       const opt = queryWoodOption(st.forestPick.x, st.forestPick.y);
       p = (opt && opt.spot) || st.forestPick;
+    } else if (st.fishPick) {
+      p = st.fishPick;
+    } else if (st.sitePick) {
+      const g = S._g && S._g.get(st.sitePick.gid);
+      p = g && g.site ? { x: g.site.x, y: g.site.y } : null;
+    } else if (st.mysteryPick && typeof SIM.findNear === 'function') {
+      const mx = SIM.findNear(S, 999).find(z => z.key === st.mysteryPick);
+      p = mx ? { x: mx.x, y: mx.y } : null;
     } else {
       p = personPos(st.inspectId);
     }
@@ -1580,10 +1884,33 @@ const DAY_SCENE = (() => {
     </svg>`;
   }
 
+  function fishIconSvg() {
+    return `<svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+      <path d="M5 24c4-3 8-3 12 0s8 3 14 0" fill="none" stroke="#3b8ba6" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M9 17c4-6 12-6 18 0-6 6-14 6-18 0Z" fill="#4f97b0" stroke="#28586b" stroke-width="1.4"/>
+      <polygon points="26,17 32,12 31,22" fill="#3b8ba6"/>
+      <circle cx="14" cy="16" r="1.4" fill="#fbf5e6"/>
+    </svg>`;
+  }
+
+  function siteIconSvg() {
+    return `<svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+      <path d="M7 27h22M10 27V16l8-7 8 7v11" fill="none" stroke="#8a5a22" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M10 21h16M13 15l10 10" stroke="#b67c22" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>`;
+  }
+
+  function mysteryIconSvg() {
+    return `<svg viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+      <circle cx="18" cy="18" r="13" fill="rgba(162,120,48,.16)" stroke="#9a6a22" stroke-width="1.8" stroke-dasharray="3 2"/>
+      <text x="18" y="24" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="18" fill="#6e4710">?</text>
+    </svg>`;
+  }
+
   function updateInspectPop(force) {
     const pop = $('dayScenePop');
     if (!pop) return;
-    if (!mapActionsActive() || (st.inspectId == null && !st.forestPick)) {
+    if (!mapActionsActive() || (st.inspectId == null && !st.forestPick && !st.fishPick && !st.sitePick && !st.mysteryPick)) {
       if (!pop.hidden) pop.hidden = true;
       st.lastPopKey = '';
       return;
@@ -1591,6 +1918,175 @@ const DAY_SCENE = (() => {
 
     const nowMin = workQueryMinute();
     const contract = hasContract();
+
+    // Branch F: Л7а clicked river fishing spot -> offer "Рыбачить здесь"
+    if (st.fishPick) {
+      const liveSp = (typeof SIM.riverFishingView === 'function' ? (SIM.riverFishingView(S) || []).find(x => x.id === st.fishPick.id) : null) || st.fishPick;
+      const opt = contract ? queryFishOption(liveSp.id, nowMin) : null;
+      const tm = activeTiming();
+      const sameActive = !!(tm && tm.kind === 'fishRiver' && tm.ord?.spot === liveSp.id);
+      const key = [
+        'fish', liveSp.id, S.tick, Math.floor(nowMin / 2), st.busy, st.feedback, sameActive ? 'same' : '',
+        opt ? `${opt.ok}:${opt.why || ''}:${opt.arrive}:${opt.until}:${opt.back}:${opt.minutes}:${opt.craft ? 1 : 0}` : 'noopt'
+      ].join('|');
+      if (!force && key === st.lastPopKey && !pop.hidden) { positionInspectPop(); return; }
+      st.lastPopKey = key;
+
+      const title = (typeof RIVER_SPOT_CAP !== 'undefined' && RIVER_SPOT_CAP[liveSp.kind]) || liveSp.label || 'Рыбное место';
+      const rich = typeof riverSpotRichnessWord === 'function' ? riverSpotRichnessWord(liveSp) : 'рыбное место у реки';
+      let actHtml = '';
+      if (opt && opt.ok) {
+        const walkMin = Number.isFinite(opt.arrive) ? Math.max(0, Math.round(opt.arrive - nowMin)) : null;
+        const sched = [
+          walkMin != null && walkMin > 0 ? `Путь ~${fmtDur(walkMin)} (у воды в ${fmtMin(opt.arrive)})` : (Number.isFinite(opt.arrive) ? `У воды в ${fmtMin(opt.arrive)}` : ''),
+          Number.isFinite(opt.until) ? `ловля до ${fmtMin(opt.until)}` : '',
+          Number.isFinite(opt.back) ? `дома к ${fmtMin(opt.back)}` : ''
+        ].filter(Boolean).join(' · ');
+        const craftLine = opt.craft
+          ? `<p class="dsp-cost"><b>Снасть:</b> сперва зайдёте за деревом и сладите удочку (30 мин, 0,2 дерева).</p>`
+          : '';
+        const catchLine = Number.isFinite(opt.minutes) && opt.minutes > 0
+          ? `<p class="dsp-cost is-gain"><b>Ловля:</b> ${fmtDur(opt.minutes)} у берега — свежая рыба пойдёт в общий запас деревни.</p>`
+          : '';
+        actHtml = `
+          <button type="button" class="dsp-btn primary" data-ds-fish-spot="${liveSp.id}" ${st.busy ? 'disabled' : ''}>
+            <b>Рыбачить здесь</b>
+            <small>${esc(sched || 'Сходить на реку с удочкой')}</small>
+          </button>
+          ${craftLine}
+          ${catchLine}`;
+      } else {
+        const why = (opt && opt.why) || 'Сейчас здесь рыбачить нельзя.';
+        actHtml = `
+          <button type="button" class="dsp-btn locked" disabled>
+            <b>Рыбачить здесь</b>
+            <small>${esc(why)}</small>
+          </button>`;
+      }
+      const fb = st.feedback && (performance.now() - st.feedbackAt < 5000) ? `<div class="dsp-fb">${esc(st.feedback)}</div>` : '';
+      pop.innerHTML = `
+        <div class="dsp-head">
+          <div class="dsp-port is-fish">${fishIconSvg()}</div>
+          <div class="dsp-meta">
+            <strong>${esc(title)}</strong>
+            <span>${esc(sameActive ? 'Идёте сюда на рыбалку' : capFirst(rich))}</span>
+          </div>
+          <button type="button" class="dsp-x" data-ds-close aria-label="Закрыть">×</button>
+        </div>
+        <div class="dsp-body">${actHtml}${fb}</div>
+        <div class="dsp-foot"><span class="dsp-hint">Осмотр не двигает героя · пауза сохранится</span></div>`;
+      pop.hidden = false;
+      positionInspectPop();
+      return;
+    }
+
+    // Branch S: С1.1 clicked active construction site -> offer "Подсобить на стройке"
+    if (st.sitePick) {
+      const g = S._g && S._g.get(st.sitePick.gid);
+      const site = g && g.site && g.site.id === st.sitePick.siteId ? g.site : null;
+      if (!site) { st.sitePick = null; pop.hidden = true; st.lastPopKey = ''; return; }
+      const { builder, opt } = findSiteBuilder(g, nowMin);
+      const pct = Math.min(100, Math.round(100 * (site.prog || 0) / Math.max(1, site.need || 1)));
+      const word = typeof thingWord === 'function' ? thingWord(site.hk || site.kind) : site.kind;
+      const key = [
+        'site', g.id, site.id, pct, builder?.id ?? '', S.tick, Math.floor(nowMin / 2), st.busy, st.feedback,
+        opt ? `${opt.ok}:${opt.why || ''}:${opt.arrive}:${opt.until}:${opt.lost}` : 'noopt'
+      ].join('|');
+      if (!force && key === st.lastPopKey && !pop.hidden) { positionInspectPop(); return; }
+      st.lastPopKey = key;
+
+      let actHtml = '';
+      if (builder && opt && opt.ok) {
+        const sched = [
+          Number.isFinite(opt.arrive) ? `Придёте в ${fmtMin(opt.arrive)}` : '',
+          Number.isFinite(opt.minutes) ? `помощь ${fmtDur(opt.minutes)}` : '',
+          Number.isFinite(opt.back) ? `обратно к ${fmtMin(opt.back)}` : ''
+        ].filter(Boolean).join(' · ');
+        const costLine = Number.isFinite(opt.lost) && opt.lost > 0
+          ? `<p class="dsp-cost"><b>Цена времени:</b> со своего дела снимется ~${fmtDur(opt.lost)}. ${esc(builder.name)} запомнит помощь и может ответить трудом.</p>`
+          : '';
+        actHtml = `
+          <button type="button" class="dsp-btn primary" data-ds-act="helpBuild" data-ds-who="${builder.id}" data-ds-site="${esc(site.id)}" data-ds-day="${S.tick}" ${st.busy ? 'disabled' : ''}>
+            <b>Подсобить ${esc(builder.name)} на стройке</b>
+            <small>${esc(sched)}</small>
+          </button>
+          ${costLine}`;
+      } else {
+        const why = (opt && opt.why) || (!builder ? 'Сейчас на стройке никого нет — можно подсобить, когда выйдет строитель.' : 'Сейчас помочь на этой стройке нельзя.');
+        actHtml = `
+          <button type="button" class="dsp-btn locked" disabled>
+            <b>Подсобить на стройке</b>
+            <small>${esc(why)}</small>
+          </button>`;
+      }
+      const fb = st.feedback && (performance.now() - st.feedbackAt < 5000) ? `<div class="dsp-fb">${esc(st.feedback)}</div>` : '';
+      pop.innerHTML = `
+        <div class="dsp-head">
+          <div class="dsp-port is-site">${siteIconSvg()}</div>
+          <div class="dsp-meta">
+            <strong>Строят ${esc(word)}</strong>
+            <span>«${esc(g.name)}» · готово ${pct} из 100${builder ? ` · ${esc(builder.name)}` : ''}</span>
+          </div>
+          <button type="button" class="dsp-x" data-ds-close aria-label="Закрыть">×</button>
+        </div>
+        <div class="dsp-body">
+          <div class="dsp-prog"><i style="width:${pct}%"></i></div>
+          ${actHtml}
+          ${fb}
+        </div>
+        <div class="dsp-foot">
+          ${builder ? `<button type="button" class="dsp-link" data-ds-card="${builder.id}">Карточка ${esc(builder.name)}</button>` : '<span class="dsp-hint">Стройка видна на карте по ходу работ</span>'}
+        </div>`;
+      pop.hidden = false;
+      positionInspectPop();
+      return;
+    }
+
+    // Branch M: КМ11.3 clicked unexplored mystery marker on 3D map
+    if (st.mysteryPick && typeof SIM.findNear === 'function') {
+      const mx = SIM.findNear(S, 999).find(z => z.key === st.mysteryPick);
+      const V = typeof SIM.findView === 'function' ? SIM.findView(S, 0) : null;
+      if (!mx) { st.mysteryPick = null; pop.hidden = true; st.lastPopKey = ''; return; }
+      const key = ['mys', mx.key, mx.can ? 1 : 0, mx.km, V?.away || '', S.tick].join('|');
+      if (!force && key === st.lastPopKey && !pop.hidden) { positionInspectPop(); return; }
+      st.lastPopKey = key;
+
+      const kmStr = `${String(mx.km).replace('.', ',')} км ${mx.dir || ''}`.trim();
+      const desc = mx.heard
+        ? `Вы слышали о «${mx.heard}», но своими глазами здесь не бывали.`
+        : mx.ruin
+          ? 'Говорят, прежде здесь стояло селище. Что уцелело — узнаешь, только придя.'
+          : 'Неведомое место в округе. Что здесь — узнаешь, только придя.';
+      let actHtml = '';
+      if (V && V.away) {
+        actHtml = `<button type="button" class="dsp-btn locked" disabled><b>Сходить посмотреть</b><small>Вы сами ${esc(V.away)} — сходить можно по возвращении</small></button>`;
+      } else if (mx.can) {
+        actHtml = `
+          <button type="button" class="dsp-btn primary" data-hero-look="${Math.round(mx.x)},${Math.round(mx.y)}" data-ds-close-after>
+            <b>Сходить посмотреть</b>
+            <small>День пути туда и обратно (${esc(kmStr)}) · вернётесь усталым</small>
+          </button>`;
+      } else {
+        actHtml = `<button type="button" class="dsp-btn locked" disabled><b>Сходить посмотреть</b><small>За один день туда и обратно не обернуться (${esc(kmStr)})</small></button>`;
+      }
+      pop.innerHTML = `
+        <div class="dsp-head">
+          <div class="dsp-port is-mystery">${mysteryIconSvg()}</div>
+          <div class="dsp-meta">
+            <strong>Место, где вы не бывали</strong>
+            <span>${esc(kmStr)} от деревни</span>
+          </div>
+          <button type="button" class="dsp-x" data-ds-close aria-label="Закрыть">×</button>
+        </div>
+        <div class="dsp-body">
+          <p class="dsp-cost">${esc(desc)}</p>
+          ${actHtml}
+        </div>
+        <div class="dsp-foot"><span class="dsp-hint">Тайна откроется, когда побываете здесь</span></div>`;
+      pop.hidden = false;
+      positionInspectPop();
+      return;
+    }
 
     // Branch A: clicked trees / forest spot -> offer "Рубить здесь"
     if (st.forestPick) {
@@ -2051,14 +2547,15 @@ const DAY_SCENE = (() => {
       hadCutWood: st.dayBase.hadCutWood,
       worked: S.hero.fieldHelp?.day === fromDay ? S.hero.fieldHelp.minutes : 0,
       woodWork: S.hero.woodWork?.day === fromDay ? { ...S.hero.woodWork } : null,
+      fishWork: S.hero.fishWork?.day === fromDay ? { ...S.hero.fishWork } : null,
+      buildHelp: S.hero.fieldHelp?.day === fromDay && S.hero.fieldHelp.building ? { ...S.hero.fieldHelp } : null,
       hb
     };
     playing = false;
     clockCredit = 0;
     S.minute = 8 * 60; // clean morning 08:00
     if (typeof syncPlay === 'function') syncPlay();
-    st.inspectId = null;
-    st.forestPick = null;
+    clearMapPicks();
     updateInspectPop(true);
     updateLead(true);
     updateSummary();
@@ -2171,6 +2668,16 @@ const DAY_SCENE = (() => {
             <label>Общее поле</label>
             <strong>${fmtNum(sm.fieldBefore, 2)} → ${fmtNum(sm.fieldAfter, 2)}</strong>
             <small>+${fmtNum(dField, 2)} из ${sm.fieldNeed} · ${esc(fieldNote)}</small>
+          </div>` : ''}
+          ${sm.fishWork ? `<div class="dss-stat">
+            <label>Речная рыбалка</label>
+            <strong>+${fmtNum(sm.fishWork.catch || 0, 2)} мер</strong>
+            <small>${fmtDur(sm.fishWork.minutes)} у реки · свежая рыба в общем запасе</small>
+          </div>` : ''}
+          ${sm.buildHelp ? `<div class="dss-stat">
+            <label>Помощь на стройке</label>
+            <strong>${esc(capFirst(sm.buildHelp.building?.label || 'стройка'))}</strong>
+            <small>${fmtDur(sm.buildHelp.minutes)} работы · вклад +${fmtNum(sm.buildHelp.effort || 0, 2)}</small>
           </div>` : ''}
         </div>
         <div class="dss-quote${quotePlain ? ' is-plain' : ''}">
@@ -2324,18 +2831,58 @@ const DAY_SCENE = (() => {
     if (!mapActionsActive()) return false;
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x >= 1000 || y < 0 || y >= 1000) return false;
     if (!hitTree && !isForestWorldPoint(x, y)) {
-      if (st.forestPick) {
-        st.forestPick = null;
+      if (st.forestPick || st.fishPick || st.sitePick || st.mysteryPick) {
+        clearMapPicks();
         updateInspectPop(true);
         updateLead(true);
         updateDayBar(true);
       }
       return false;
     }
-    st.inspectId = null;
+    clearMapPicks();
     st.hoverId = null;
     st.forestEverPicked = true;
     st.forestPick = { x, y };
+    updateInspectPop(true);
+    updateLead(true);
+    updateDayBar(true);
+    return true;
+  }
+
+  // Л7а: Click on a river fishing spot (dock, ripples, or .l3fish plaque) to preview & order fishRiver
+  function onRiverSpotClick(spot) {
+    if (!mapActionsActive() || !spot) return false;
+    clearMapPicks();
+    st.hoverId = null;
+    st.fishPick = { id: spot.id, x: spot.x, y: spot.y, kind: spot.kind, label: spot.label };
+    updateInspectPop(true);
+    updateLead(true);
+    updateDayBar(true);
+    return true;
+  }
+
+  // С1.1: Direct click on an active non-field construction site in hero's village to preview & order helpBuild
+  function onSiteClickAt(x, y) {
+    if (!mapActionsActive() || !S || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+    const h = heroA();
+    const g = h && h.group != null && S._g && S._g.get(h.group);
+    if (!g || !g.site || g.site.kind === 'field' || g.site.kind === 'clear') return false;
+    if (Math.hypot(g.site.x - x, g.site.y - y) > 13.5) return false;
+    clearMapPicks();
+    st.hoverId = null;
+    st.sitePick = { gid: g.id, siteId: g.site.id };
+    updateInspectPop(true);
+    updateLead(true);
+    updateDayBar(true);
+    return true;
+  }
+
+  // КМ11.3: Click on an unexplored mystery "?" badge in 3D to preview expedition route & "Сходить посмотреть"
+  function onMysteryClick(key) {
+    if (!mapActionsActive() || !key) return false;
+    clearMapPicks();
+    st.hoverId = null;
+    st.mysteryPick = key;
     updateInspectPop(true);
     updateLead(true);
     updateDayBar(true);
@@ -2585,6 +3132,18 @@ const DAY_SCENE = (() => {
         if (Number.isFinite(wx) && Number.isFinite(wy)) issueWoodOrder(wx, wy);
         return;
       }
+      const fishBtn = ev.target.closest && ev.target.closest('[data-ds-fish-spot]');
+      if (fishBtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const sid = +fishBtn.dataset.dsFishSpot;
+        if (Number.isFinite(sid)) issueFishOrder(sid);
+        return;
+      }
+      const closeAfter = ev.target.closest && ev.target.closest('[data-ds-close-after]');
+      if (closeAfter) {
+        setTimeout(() => { clearMapPicks(); updateInspectPop(true); updateLead(true); updateDayBar(true); }, 60);
+      }
       const actBtn = ev.target.closest && ev.target.closest('[data-ds-act]');
       if (actBtn) {
         ev.preventDefault();
@@ -2597,8 +3156,7 @@ const DAY_SCENE = (() => {
       }
       const closeBtn = ev.target.closest && ev.target.closest('[data-ds-close]');
       if (closeBtn) {
-        st.inspectId = null;
-        st.forestPick = null;
+        clearMapPicks();
         updateInspectPop(true);
         updateLead(true);
         updateDayBar(true);
@@ -2628,10 +3186,9 @@ const DAY_SCENE = (() => {
         return;
       }
       // Close trail pop when clicking empty UI outside pop/pin
-      if ((st.inspectId != null || st.forestPick != null) && !ev.target.closest?.('#dayScenePop') && !ev.target.closest?.('[data-ds-pin]')) {
+      if ((st.inspectId != null || st.forestPick != null || st.fishPick != null || st.sitePick != null || st.mysteryPick != null) && !ev.target.closest?.('#dayScenePop') && !ev.target.closest?.('[data-ds-pin]')) {
         if (ev.target.closest?.('#campHud') || ev.target.closest?.('.drawer')) {
-          st.inspectId = null;
-          st.forestPick = null;
+          clearMapPicks();
           updateInspectPop(true);
           updateLead(true);
           updateDayBar(true);
@@ -2697,6 +3254,9 @@ const DAY_SCENE = (() => {
     onLeave,
     onPersonClick,
     onForestClick,
+    onRiverSpotClick,
+    onSiteClickAt,
+    onMysteryClick,
     onForecast,
     onDayChanged,
     heroActivityLabel,
@@ -2704,14 +3264,19 @@ const DAY_SCENE = (() => {
     openRohaScene,
     issueOrder,
     issueWoodOrder,
+    issueFishOrder,
     advanceToNextMorning,
-    inspect: id => { st.forestPick = null; st.inspectId = id; scanCandidates(true); updateInspectPop(true); updateLead(true); updateDayBar(true); },
+    inspect: id => { clearMapPicks(); st.inspectId = id; scanCandidates(true); updateInspectPop(true); updateLead(true); updateDayBar(true); },
     pickForest: (x, y) => onForestClick(x, y, true),
+    pickRiverSpot: sp => onRiverSpotClick(sp),
     state: () => ({
       pace: st.pace,
       skipUntil: st.skipUntil,
       inspectId: st.inspectId,
       forestPick: st.forestPick,
+      fishPick: st.fishPick,
+      sitePick: st.sitePick,
+      mysteryPick: st.mysteryPick,
       hoverId: st.hoverId,
       hoverBack: st.hoverBack,
       hasContract: hasContract(),

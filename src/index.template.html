@@ -1579,6 +1579,11 @@ body.clean-hud .camp-note,body.exp .camp-note,body.atl .camp-note,body.talk .cam
 .hero-built { margin: 4px 0; font-size: 13px; }
 .hero-built.mine { color: #7a5a10; font-weight: 600; }
 .hero-seen { margin: 6px 0 8px; font-size: 13px; }
+.hero-union ul { margin: 4px 0 6px; padding-left: 18px; }
+.hero-union li { margin-bottom: 4px; }
+.hero-union .hu-yes { color: #4f7a3a; }
+.hero-union .hu-no { color: #a0522d; }
+.hu-notes > summary { cursor: pointer; font-size: 13px; }
 .hero-seen > summary { cursor: pointer; font-weight: 600; }
 .hero-seen ul { margin: 4px 0 0; padding-left: 18px; }
 .hero-past > summary { cursor: pointer; font-weight: 600; }
@@ -2277,6 +2282,73 @@ button.ft-node:hover{transform:translateY(-1px);border-color:#966820!important;b
 .l3bmem{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;padding:2px 8px;border-radius:999px;border:1px solid rgba(162,120,48,.75);background:linear-gradient(180deg,rgba(253,248,233,.94),rgba(242,230,198,.92));color:#3d2b12;font:600 10.5px/1.35 Inter,system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 8px rgba(24,18,10,.26)}
 .l3bmem.is-hero{border-color:#b07c22;background:linear-gradient(180deg,rgba(255,250,234,.97),rgba(246,232,191,.95));color:#2a1b08}
 .l3bmem:hover{transform:translate(-50%,-112%) scale(1.04);border-color:#8d5a14}
+/* Л7а + КМ11.3: clickable 3D river fishing plaques & unexplored mystery "?" seals */
+.l3fish{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;cursor:pointer;padding:2px 9px;border-radius:999px;border:1px solid rgba(56,128,154,.78);background:linear-gradient(180deg,rgba(242,250,252,.95),rgba(218,236,242,.93));color:#1c4757;font:600 10.5px/1.35 Inter,system-ui,sans-serif;white-space:nowrap;box-shadow:0 2px 8px rgba(18,46,58,.24)}
+.l3fish i{font-style:normal;color:#2c7a96;font-weight:700}
+.l3fish:hover{transform:translate(-50%,-112%) scale(1.04);border-color:#266d87}
+.l3old.is-click,.l3old.is-mystery{pointer-events:auto;cursor:pointer}
+.l3old.is-mystery i{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;border:1.5px solid rgba(154,114,54,.84);background:linear-gradient(180deg,rgba(253,247,232,.96),rgba(238,223,188,.94));color:#5f3d0e;font:700 12px/1 "Source Serif 4",Georgia,serif;box-shadow:0 3px 10px rgba(32,22,8,.28);font-style:normal}
+.l3old.is-mystery.is-reach i{border-color:#b57b20;color:#4a2d05;box-shadow:0 3px 12px rgba(154,104,24,.36)}
+.l3old.is-mystery:hover i{transform:scale(1.12);border-color:#8c5610}
+.dsp-port.is-fish{background:linear-gradient(180deg,#e8f4f7,#cde4ec);border-color:rgba(56,128,154,.55)}
+.dsp-port.is-site{background:linear-gradient(180deg,#faf0dc,#ecd8b2);border-color:rgba(162,114,42,.55)}
+.dsp-port.is-mystery{background:linear-gradient(180deg,#f9f1de,#e7d5af);border-color:rgba(154,114,54,.6)}
+.dsp-prog{height:6px;border-radius:999px;background:rgba(122,94,54,.2);overflow:hidden;margin:2px 0 8px}
+.dsp-prog i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#c58d2e,#dfae4f)}
+/* КМ10.4–11.4 Style V parchment panels inside Hero Sheet & Village Cards */
+.hf-panel,.hs-panel,.hfall-panel,.hr-panel{margin:10px 0;border-radius:10px;border:1px solid rgba(154,114,54,.44);background:linear-gradient(180deg,rgba(255,251,241,.86),rgba(243,233,210,.76));box-shadow:inset 0 1px 0 rgba(255,255,255,.72);overflow:hidden}
+.hf-panel>summary,.hs-panel>summary,.hfall-panel>summary,.hr-panel>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;cursor:pointer;list-style:none;font:600 13px "Source Serif 4",Georgia,serif;color:#2f2110;background:rgba(162,120,48,.09);border-bottom:1px solid rgba(154,114,54,.2)}
+.hf-panel:not([open])>summary,.hs-panel:not([open])>summary,.hfall-panel:not([open])>summary,.hr-panel:not([open])>summary{border-bottom:0}
+.hf-count{padding:1px 7px;border-radius:999px;background:rgba(154,114,54,.16);color:#5c4218;font:600 10.5px/1.5 Inter,system-ui,sans-serif}
+.hf-body,.hs-body{padding:9px 11px;display:flex;flex-direction:column;gap:8px;font:12.5px/1.45 Inter,system-ui,sans-serif;color:#332618}
+.hf-subhead{font:700 10.5px Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8a6220;margin-top:2px}
+.hf-list,.hf-near-list,.hs-timeline,.hr-yards,.hr-acts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.hf-card,.hf-near-card{padding:7px 9px;border-radius:8px;border:1px solid rgba(154,114,54,.26);background:rgba(255,252,244,.78)}
+.hf-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.hf-card-top b{font:600 13px "Source Serif 4",Georgia,serif;color:#281c0e}
+.hf-tag{padding:1px 6px;border-radius:999px;background:rgba(138,98,32,.14);color:#654716;font:600 10px Inter,system-ui,sans-serif;white-space:nowrap}
+.hf-card-meta{font-size:11px;color:#735c3e;margin:2px 0 4px}
+.hf-card-txt{margin:0;font-size:12px;color:#3e3020}
+.hf-near-card{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hf-near-info{display:flex;flex-direction:column;gap:1px}
+.hf-near-info b{font:600 12.5px "Source Serif 4",Georgia,serif;color:#2c1f10}
+.hf-near-info span{font-size:11.5px;color:#6c573c}
+.hf-go-btn{padding:4px 10px;border-radius:7px;border:1px solid #966820;background:linear-gradient(180deg,#f5dfa3,#deba64);color:#261909;font:600 11.5px Inter,system-ui,sans-serif;cursor:pointer}
+.hf-go-btn:hover{filter:brightness(1.04)}
+.hf-far{font-size:11px;color:#7d694e}
+.hf-unfound-art,.cn-art{margin:-4px -4px 8px;border-radius:8px;overflow:hidden;border:1px solid rgba(154,114,54,.3)}
+.hf-unfound-art svg,.cn-art svg{display:block;width:100%;height:78px}
+.hs-step{display:grid;grid-template-columns:64px 1fr;gap:8px;align-items:start;padding:5px 8px;border-left:2.5px solid rgba(154,114,54,.42);background:rgba(255,252,244,.64);border-radius:0 7px 7px 0}
+.hs-step.is-now{border-left-color:#b07c22;background:rgba(255,249,232,.92)}
+.hs-yr{font:700 11px Inter,system-ui,sans-serif;color:#7c571c;padding-top:1px}
+.hs-step-body b{font-weight:600;color:#2b1e10}
+.hs-badge{display:inline-block;padding:0 5px;border-radius:4px;background:rgba(122,94,54,.16);font-size:10.5px;color:#574122}
+.hs-lead{font-size:11.5px;color:#6b5539}
+.hs-works{font-size:11.5px;color:#5a462c;margin-top:2px}
+.hs-diffs{display:flex;flex-direction:column;gap:5px}
+.hs-diff{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:11.5px}
+.hs-chip{padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600}
+.hs-chip.is-add{background:rgba(64,122,72,.14);border:1px solid rgba(64,122,72,.32);color:#24542b}
+.hs-chip.is-lost{background:rgba(162,62,48,.12);border:1px solid rgba(162,62,48,.28);color:#7a261c}
+.hs-mine{margin:0;padding:6px 9px;border-radius:7px;background:rgba(205,156,56,.14);border:1px solid rgba(176,124,34,.36);color:#5c3d0a;font-size:12px}
+.hfall-lead,.hr-head,.hr-griev{margin:0;font-size:12.5px;color:#332618}
+.hfall-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+.hfall-work{padding:6px 8px;border-radius:7px;border:1px solid rgba(154,114,54,.28);background:rgba(255,252,244,.8);display:flex;flex-direction:column;gap:2px}
+.hfall-work b{font:600 12px "Source Serif 4",Georgia,serif;color:#2c1e0f}
+.hfall-work span{font-size:11px;color:#6c583c}
+.hfall-st{font-style:normal;font-weight:600}
+.hfall-st.is-ok{color:#2d6836}
+.hfall-st.is-warn{color:#946212}
+.hfall-st.is-bad{color:#9a2f24}
+.hfall-since{margin:0}
+.hr-panel.rival-near{border-color:rgba(176,118,22,.62)}
+.hr-panel.rival-ready{border-color:rgba(162,54,40,.66)}
+.hr-badge{padding:1px 8px;border-radius:999px;font:700 10.5px/1.5 Inter,system-ui,sans-serif;white-space:nowrap}
+.hr-badge.is-far{background:rgba(154,114,54,.16);color:#5e441c}
+.hr-badge.is-near{background:rgba(204,136,28,.22);color:#754506}
+.hr-badge.is-ready{background:#a23628;color:#fff6ec}
+.hr-yard,.hr-act{padding:5px 8px;border-radius:7px;background:rgba(255,252,244,.75);border:1px solid rgba(154,114,54,.22);font-size:12px}
+.hr-thin{display:inline-block;padding:0 5px;border-radius:4px;background:rgba(196,144,44,.2);color:#6e490d;font-size:10.5px;font-weight:600}
 .ds-pins{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:18}
 .ds-pins[hidden]{display:none}
 .ds-pin{

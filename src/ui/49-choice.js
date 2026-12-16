@@ -115,7 +115,7 @@ function choiceTick() {
   yearTick();
   ffTick();
   sideAsksRender();
-  if (S && CHOICE.rivalT !== S.tick) { CHOICE.rivalT = S.tick; rivalTick(); if (typeof findTick === 'function') findTick(); }
+  if (S && CHOICE.rivalT !== S.tick) { CHOICE.rivalT = S.tick; rivalTick(); if (typeof findTick === 'function') findTick(); if (typeof unionTick === 'function') unionTick(); }
   const last = SIM.heroAsks(S).last;
   if (last && last.t !== CHOICE.saidT) { CHOICE.saidT = last.t; if (S.tick - last.t < 3) { GUIDE.toast = `${last.late ? 'Решилось само' : 'Решено'}: ${last.label}. ${last.txt || ''}`.trim(); GUIDE.toastAt = S.tick; heroGuideRender(true); } }
 }
@@ -202,11 +202,12 @@ function heroFallHtml(a) {
   if (F.ng) lines.push(`Ваша деревня — «${F.ng}».`);
   if (F.takeNow != null && !F.nowYou) lines.push(`Вы брали себе ${take(F.take)} общего урожая — ${F.now || 'новый глава'} берёт ${take(F.takeNow)}${F.takeNow > F.take + 0.03 ? ': людям стало тяжелее' : F.takeNow < F.take - 0.03 ? ': людям стало легче' : ''}.`);
   if (F.loyal != null) lines.push(F.loyal ? `Верны вам ${F.loyal}: они помнят, кто правил до переворота.` : 'Верных вам в деревне не осталось.');
-  const works = F.yours.length ? `<b>Построено при вас</b><ul class="favor-list">${F.yours.map(b => `<li>${esc(b.word)}${b.year != null ? ` <small class="note">${b.year}-й год</small>` : ''} — ${esc(b.state)}</li>`).join('')}</ul>` : '';
-  const orders = F.orders.length ? `<b>Ваши распоряжения</b><ul class="favor-list">${F.orders.map(o => `<li>${esc(o.what)} — <i>${esc(o.word)}</i>${o.why ? `<span class="note"> — ${esc(o.why)}</span>` : ''}</li>`).join('')}</ul>` : '';
-  const since = F.since.length ? `<p class="note">При новом главе построено: ${esc(F.since.join(', '))}.</p>` : (F.gone || F.nowYou ? '' : '<p class="note">При новом главе ничего общего пока не построено.</p>');
-  return `<details class="hero-fall" open><summary>После власти <small class="note">${F.how === 'priest' ? 'низложены жрецом' : 'свергнуты'} в ${yrs}-м году${F.opt ? ` · ${FALL_OPT[F.opt]}` : ''}</small></summary>
-    <p class="note">${esc(lines.join(' '))}</p>${works}${orders}${since}</details>`;
+  const stateCls = st => st === 'стоит' ? 'is-ok' : st === 'обветшал' ? 'is-warn' : 'is-bad';
+  const works = F.yours.length ? `<div class="hf-subhead">Построено при вас</div><div class="hfall-grid">${F.yours.map(b => `<div class="hfall-work"><b>${esc(b.word)}</b><span>${b.year != null ? `${b.year}-й год · ` : ''}<em class="hfall-st ${stateCls(b.state)}">${esc(b.state)}</em></span></div>`).join('')}</div>` : '';
+  const orders = F.orders.length ? `<div class="hf-subhead">Ваши распоряжения</div><ul class="favor-list">${F.orders.map(o => `<li>${esc(o.what)} — <i>${esc(o.word)}</i>${o.why ? `<span class="note"> — ${esc(o.why)}</span>` : ''}</li>`).join('')}</ul>` : '';
+  const since = F.since.length ? `<p class="note hfall-since">При новом главе построено: ${esc(F.since.join(', '))}.</p>` : (F.gone || F.nowYou ? '' : '<p class="note hfall-since">При новом главе ничего общего пока не построено.</p>');
+  return `<details class="hero-fall hfall-panel" open><summary><b>После власти</b> <span class="hf-count">${F.how === 'priest' ? 'низложены жрецом' : 'свергнуты'} в ${yrs}-м году${F.opt ? ` · ${FALL_OPT[F.opt]}` : ''}</span></summary>
+    <div class="hf-body"><p class="hfall-lead">${esc(lines.join(' '))}</p>${works}${orders}${since}</div></details>`;
 }
 // КМ10.4: the pretender as the world sees him — whose yards he goes round, what they resent, what may still be done
 const RIVAL_LVL = { far: 'пока далеко', near: 'близко', ready: 'людей хватает' };
@@ -215,18 +216,20 @@ function heroRivalHtml(a) {
   if (!R) return '';
   if (R.quiet) return R.you ? `<p class="note hero-rival-quiet">Сейчас ${esc(R.why)}.</p>` : '';
   const pct = Math.min(100, Math.round(100 * R.frac / Math.max(0.01, R.need)));
-  const yard = y => `<li>${personBtn(y.id)}${y.thin ? ' <small class="gath-tag">едва склоняется</small>' : ''}${y.why.length ? `<span class="note"> — ${esc(y.why.join('; '))}</span>` : ''}</li>`;
+  const yard = y => `<li class="hr-yard">${personBtn(y.id)}${y.thin ? ' <span class="hr-thin">едва склоняется</span>' : ''}${y.why.length ? `<span class="note"> — ${esc(y.why.join('; '))}</span>` : ''}</li>`;
   const shown = R.yards.slice(0, 8), more = R.yards.length - shown.length;
-  const can = (R.can || []).map(c => `<li>${esc(c.text.charAt(0).toUpperCase() + c.text.slice(1))}${c.k === 'share' ? `<div class="fbtn"><button type="button" data-hero-share="low">Малая доля</button><button type="button" data-hero-share="mid">Как заведено</button></div>` : ''}</li>`).join('');
+  const can = (R.can || []).map(c => `<li class="hr-act">${esc(c.text.charAt(0).toUpperCase() + c.text.slice(1))}${c.k === 'share' ? `<div class="fbtn"><button type="button" data-hero-share="low">Малая доля</button><button type="button" data-hero-share="mid">Как заведено</button></div>` : ''}</li>`).join('');
   const head = R.you ? `Под вас копает ${personBtn(R.ch)}` : `${personBtn(R.ch)} метит на место ${esc(R.Lname)}`;
-  return `<details class="hero-rival rival-${R.level}" ${R.level !== 'far' ? 'open' : ''}><summary>Претендент: ${esc(R.name)} — за него ${R.n} из ${R.of}, нужно ${R.needN} · ${RIVAL_LVL[R.level]}</summary>
-    <p class="rel">${head}.${R.motive.length ? ` <small class="note">${esc(R.motive.join('; ').replace(/^./, c => c.toUpperCase()))}.</small>` : ''}</p>
-    <div class="hp-meter rival-meter" title="Сколько людей уже за претендента — против того, сколько нужно для переворота"><i style="width:${pct}%"></i></div>
-    <p class="note">${R.level === 'ready' ? 'Людей у него уже хватает: переворот может случиться в любой месяц.' : R.level === 'near' ? `До переворота ему не хватает ${Math.max(1, R.needN - R.n)}.` : `Пока далеко: не хватает ${Math.max(1, R.needN - R.n)}.`}${R.rets ? ` В дружине ${R.you ? 'у вас' : `у ${esc(R.Lname)}`} ${R.rets} — они ${R.you ? 'за вас' : 'за главу'}.` : ''}${R.guard ? ' Обычай наследования бережёт власть рода.' : ''}${R.split ? ' Даже без переворота недовольные могут уйти с ним и поставить свою деревню.' : ''}${R.cool ? ` После недавнего переворота деревня ждёт ещё ${esc(dayWord(R.cool))}.` : ''}</p>
-    ${R.yards.length ? `<b>Обходит дворы</b><ul class="favor-list">${shown.map(yard).join('')}</ul>${more > 0 ? `<p class="note">и ещё ${more}</p>` : ''}` : '<p class="note">Пока никто не готов встать за него.</p>'}
-    <p class="note"><b>На что ропщут:</b> ${esc(R.grievances)}</p>
-    ${R.you ? (can ? `<b>Что ещё можно сделать</b><ul class="favor-list">${can}</ul>` : '') : `<p class="note">${R.lean > 0 ? 'Вы и сами склоняетесь к нему.' : 'Вы — не с ним.'}</p>`}
-    <p class="note">Переворота по счёту дней не бывает: пока за него меньше нужного, власть ${R.you ? 'ваша' : 'у главы'}.</p></details>`;
+  return `<details class="hero-rival hr-panel rival-${R.level}" ${R.level !== 'far' ? 'open' : ''}><summary><b>Претендент: ${esc(R.name)}</b> <span class="hr-badge is-${R.level}">${R.n}/${R.needN} · ${RIVAL_LVL[R.level]}</span></summary>
+    <div class="hf-body">
+      <p class="hr-head">${head}.${R.motive.length ? ` <span class="note">${esc(R.motive.join('; ').replace(/^./, c => c.toUpperCase()))}.</span>` : ''}</p>
+      <div class="hp-meter rival-meter" title="Сколько людей уже за претендента — против того, сколько нужно для переворота"><i style="width:${pct}%"></i></div>
+      <p class="note">${R.level === 'ready' ? 'Людей у него уже хватает: переворот может случиться в любой месяц.' : R.level === 'near' ? `До переворота ему не хватает ${Math.max(1, R.needN - R.n)}.` : `Пока далеко: не хватает ${Math.max(1, R.needN - R.n)}.`}${R.rets ? ` В дружине ${R.you ? 'у вас' : `у ${esc(R.Lname)}`} ${R.rets} — они ${R.you ? 'за вас' : 'за главу'}.` : ''}${R.guard ? ' Обычай наследования бережёт власть рода.' : ''}${R.split ? ' Даже без переворота недовольные могут уйти с ним и поставить свою деревню.' : ''}${R.cool ? ` После недавнего переворота деревня ждёт ещё ${esc(dayWord(R.cool))}.` : ''}</p>
+      ${R.yards.length ? `<div class="hf-subhead">Обходит дворы</div><ul class="hr-yards">${shown.map(yard).join('')}</ul>${more > 0 ? `<p class="note">и ещё ${more}</p>` : ''}` : '<p class="note">Пока никто не готов встать за него.</p>'}
+      <p class="hr-griev"><b>На что ропщут:</b> ${esc(R.grievances)}</p>
+      ${R.you ? (can ? `<div class="hf-subhead">Что ещё можно сделать</div><ul class="hr-acts">${can}</ul>` : '') : `<p class="note">${R.lean > 0 ? 'Вы и сами склоняетесь к нему.' : 'Вы — не с ним.'}</p>`}
+      <p class="note">Переворота по счёту дней не бывает: пока за него меньше нужного, власть ${R.you ? 'ваша' : 'у главы'}.</p>
+    </div></details>`;
 }
 // a letter when the pretender comes closer (the level rises): time does not stop
 function rivalTick() {
