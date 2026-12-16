@@ -68,7 +68,10 @@ function storyOf(S, id, limit = 80) {
   const take = ev => { if (seen.has(ev.id)) return; seen.add(ev.id); const why = storyWhy(S, ev, a, fam, lin); if (why) out.push({ ev, why, rel: why === 'family' ? relOf(ev, fam) : undefined }); };
   for (const ev of S.events) take(ev);
   for (const k in S.evArch || {}) take(S.evArch[k]);
-  out.sort((x, y) => y.ev.id - x.ev.id);
+  // ИВ1: the hero's family pages (a child born or dead, a husband or a wife dead) live in his memory, not the archive
+  const H = S.hero;
+  if (H && H.mem && H.id === id) for (const k in H.mem) if (+k < 0) take(Object.assign({ id: +k }, H.mem[k]));
+  out.sort((x, y) => (y.ev.t - x.ev.t) || (y.ev.id - x.ev.id));
   return out.slice(0, limit);
 }
 // the closest relative among the participants: spouse, then children, parents, brothers and sisters; [relation, id]

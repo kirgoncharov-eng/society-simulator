@@ -182,6 +182,7 @@ function heroChooser() {
 const HERO_STOP = new Set(['drought', 'thirst', 'revenge', 'plague', 'coup', 'schism', 'famine', 'battle', 'conquest', 'revolt', 'exodus', 'merge']);
 function heroStopOk(e) {
   const a = heroA(); if (!a) return false;
+  if (typeof lifeClaims === 'function' && lifeClaims(e)) return false; // ИВ1: its own card stops the clock, no letter
   const fam = new Set([a.id, a.spouse, ...heroKids(a).grown.map(c => c.id)].filter(Boolean));
   if ((e.who || []).some(id => fam.has(id)) && !e.first) return true;
   return HERO_STOP.has(e.type) && !!a.group && (e.gs || []).includes(a.group);

@@ -47,7 +47,7 @@ function heroEvent(id, event) {
   if (!heroOn()) return event;
   if (event && SIM.knowsEv(S, id)) return event;
   const m = S.hero.mem && S.hero.mem[id];
-  return m ? { id, t: m.t, type: m.type, text: m.text, why: m.why, mem: true } : null;
+  return m ? Object.assign({ id, mem: true }, m) : null; // ИВ1: a family page keeps its people and place
 }
 // the director watches the hero himself (what concerns him he sees with his own eyes)
 function heroWatch(time, ignored) {

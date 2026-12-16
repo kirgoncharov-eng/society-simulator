@@ -1,0 +1,107 @@
+/* ---------- ИВ1 «Вы в летописи»: what happens to the hero's own family stops the clock ---------- */
+// An event of the chronicle where the hero, a husband or a wife, or a child takes part (a wedding, a birth, a death and
+// its cause, a dispute he is a side of, his stand against the chief and what came of it, a guardian for the children)
+// and a secret someone told him: the world stops and the card «Почему + участники» opens, the same card the observer
+// has. Where the engine has an answer, the card offers it (1–3 buttons); otherwise one button. Births and deaths the
+// chronicle does not keep come from the hero's own memory (SIM: heroLife pages, negative ids).
+// Show only: neither S nor S.rng is touched; the answers go through the same commands as the hero's sheet.
+const LIFE = { key: null, ev: 0, page: 0, told: new Set(), q: [], shown: [] };
+const LIFE_WAIT = 60; // days an event may wait to reach the hero (news from another village) before it is dropped
+// the hero, a husband or a wife, the grown children (the small ones are not people of the world yet)
+function lifeFamily(a) {
+  const m = new Map([[a.id, 'self']]);
+  if (a.spouse) m.set(a.spouse, 'spouse');
+  for (const o of S.agents) if (o.mother === a.id || o.father === a.id) m.set(o.id, 'child');
+  return m;
+}
+const lifeIds = e => [...(e.who || []), ...(e.author ? [e.author] : []), ...(e.against || [])];
+const LIFE_WARD = /опекун|взять .*детей|к себе осиротевш/;
+// which of the world's events are the hero's own moments (the list of ИВ1); the hero's memory pages always are
+function lifeClaims(e) {
+  if (!e || !heroOn()) return false;
+  if (e.id < 0) return true;
+  const a = heroA(), ids = lifeIds(e);
+  if (e.secret) { const k = S.hero.ev[e.id]; return !!(k && k[1] === 'told'); }
+  if (e.type === 'marriage' || e.type === 'case') { const fam = lifeFamily(a); return ids.some(id => fam.has(id)); }
+  if (e.type === 'coup') return (e.who || [])[0] === a.id; // he stood against the chief
+  if (e.type === 'exile') return ids.includes(a.id);      // what came of it
+  if (e.type === 'rite') return ids.includes(a.id) && LIFE_WARD.test(e.text || '');
+  return false;
+}
+// once a day: what is new since the last look; a new hero, an heir or a loaded game start from now
+function lifeTick() {
+  if (!heroOn()) return;
+  const H = S.hero, key = `${H.id}:${H.since}`;
+  if (LIFE.key !== key || LIFE.S !== S) {
+    // the day the hero begins (or the heir, or a loaded game) still counts: what happened on it is not lost
+    const fresh = e => e && e.t >= S.tick - 1 && e.t >= H.since;
+    LIFE.q = [];
+    for (let id = -1; id >= (H.lifeId || 0); id--) if (fresh(H.mem && H.mem[id])) LIFE.q.push([id, S.tick]);
+    for (let id = S.evId || 0; id > 0; id--) { const e = SIM.eventById(S, id); if (e && e.t < S.tick - 1) break; if (fresh(e) && !e.secret && lifeClaims(e)) LIFE.q.unshift([id, S.tick]); }
+    Object.assign(LIFE, { key, S, ev: S.evId || 0, page: H.lifeId || 0 });
+    LIFE.told = new Set((S.secrets || []).filter(id => H.ev[id] && H.ev[id][1] === 'told'));
+    return;
+  }
+  for (let id = LIFE.ev + 1; id <= (S.evId || 0); id++) { const e = SIM.eventById(S, id); if (e && !e.secret && lifeClaims(e)) LIFE.q.push([id, S.tick]); }
+  LIFE.ev = S.evId || 0;
+  for (let id = LIFE.page - 1; id >= (H.lifeId || 0); id--) LIFE.q.push([id, S.tick]);
+  LIFE.page = H.lifeId || 0;
+  for (const id of S.secrets || []) if (!LIFE.told.has(id) && H.ev[id] && H.ev[id][1] === 'told') { LIFE.told.add(id); LIFE.q.push([id, S.tick]); }
+}
+// the first moment that has reached the hero opens its card; one that never reached him in LIFE_WAIT days is dropped
+function lifeStop() {
+  lifeTick();
+  while (LIFE.q.length) {
+    const [id, t0] = LIFE.q[0], e = visibleEvent(id);
+    if (!e) { if (S.tick - t0 > LIFE_WAIT) { LIFE.q.shift(); continue; } return false; }
+    LIFE.q.shift();
+    lifeCard(e);
+    return true;
+  }
+  return false;
+}
+// who the event is to the hero, in one line
+function lifeYou(e, a) {
+  if (e.secret) return 'Вам рассказали. Это тайна: о ней знают немногие.';
+  if (e.type === 'birth') return 'Ваш ребёнок';
+  if (e.id < 0 && e.type === 'death') return e.rel === 'spouse' ? sexW(a, 'Ваша жена', 'Ваш муж') : 'Ваш ребёнок';
+  const fam = lifeFamily(a), ids = lifeIds(e);
+  if (ids.includes(a.id)) return 'Вы — участник';
+  const id = ids.find(x => fam.has(x)), o = id != null && S._a.get(id); if (!o) return '';
+  return fam.get(id) === 'spouse' ? `${sexW(o, 'Ваш муж', 'Ваша жена')} ${o.name}` : `${sexW(o, 'Ваш сын', 'Ваша дочь')} ${o.name}`;
+}
+// the answers the engine has for this moment: [label, data attribute, keep the clock stopped]
+function lifeOpts(e, a) {
+  const out = [];
+  if (e.id < 0 && e.type === 'death' && e.rel === 'spouse' && !a.spouse && a.age >= 16) out.push([sexW(a, 'Искать новую жену', 'Искать нового мужа'), 'data-hero-form="court"', true]);
+  if (e.id < 0 && e.type === 'death' && e.hungry && !a.feedKids && heroKids(a).small.length) out.push(['Кормить детей из своего запаса', 'data-hero-cmd="feed"', false]);
+  if (e.id < 0 && e.type === 'birth' && !(S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined)) out.push(['Назвать опекуна для детей', 'data-hero-form="guardian"', true]);
+  return out.slice(0, 2);
+}
+function lifeCard(e) {
+  const a = heroA(); if (!a) return;
+  focusEv = null;
+  focus(e, true);
+  LIFE.shown.push({ id: e.id, t: S.tick, type: e.type, text: e.text });
+  if (LIFE.shown.length > 40) LIFE.shown.shift();
+  const box = $('focus'), you = lifeYou(e, a);
+  const meta = box.querySelector('.cm-ev-meta, em');
+  if (you && meta) meta.insertAdjacentHTML('afterend', `<p class="life-you">${esc(you)}</p>`);
+  const acts = box.querySelector('.cm-ev-acts, .acts'), opts = lifeOpts(e, a);
+  if (acts && opts.length) {
+    acts.insertAdjacentHTML('afterbegin', opts.map(([label, attr], i) => `<button type="button" class="cm-btn-sec life-opt" data-life-opt="${i}" ${attr}>${esc(label)}</button>`).join(''));
+    for (const b of acts.querySelectorAll('[data-life-opt]')) b.addEventListener('click', () => {
+      const stay = opts[+b.dataset.lifeOpt][2];
+      box.classList.remove('cm-wide'); closeFocus();
+      if (!stay) { playing = true; syncPlay(); }
+    });
+  }
+  ffTick(); heroGuideRender(true);
+}
+// tools/life-check.mjs --page: what was shown, a mother due soon (to become her), the hero's story
+window.__labLife = {
+  shown: () => LIFE.shown.slice(), waiting: () => LIFE.q.length,
+  hero: () => S && S.hero && { id: S.hero.id, on: heroOn(), pages: Object.keys(S.hero.mem || {}).filter(k => +k < 0), q: LIFE.q.slice(), key: LIFE.key, page: LIFE.page },
+  due: (lo, hi) => { const a = S && S.agents.find(o => o.preg && o.preg.due - S.tick > lo && o.preg.due - S.tick < hi && o.group && S._g.get(o.group).home); return a ? a.id : null; },
+  story: () => heroOn() ? SIM.storyOf(S, S.hero.id, 30).map(x => x.ev.text) : []
+};

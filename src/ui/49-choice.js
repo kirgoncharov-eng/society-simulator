@@ -112,6 +112,7 @@ const titleActiveNow = () => document.body.classList.contains('title-screen');
 function choiceTick() {
   if (!heroOn()) { yearTick(); return; }
   if ($('focus').hidden && !focusEv && stopForChoice()) return;
+  if ($('focus').hidden && !focusEv && CHOICE.open == null && typeof lifeStop === 'function' && lifeStop()) return; // ИВ1
   yearTick();
   ffTick();
   sideAsksRender();
