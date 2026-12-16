@@ -1519,7 +1519,8 @@ const DAY_SCENE = (() => {
     if (liveAct) return liveAct;
     const isRoof = h.htask === 'roof' || S.hero?.task === 'roof' || S.hero?.task?.k === 'roof';
     if (isRoof) {
-      return rs.need ? `Ставит избу · ${fmtNum(rs.logs, 1)}/${rs.need} возов` : `Рубит лес · ${fmtNum(rs.logs, 1)} воза`;
+      const b = typeof heroRoofWords === 'function' ? heroRoofWords().r?.build : null; // ИВ0: the same stages as the HUD
+      return b ? `Ставит избу · ${heroBuildLine(b).replace(/^Своя изба: |^Сруб вашей избы · /, '').replace(/\. Можно сменить дело$/, '')}` : 'Ставит избу';
     }
     if (typeof seasonParts === 'function') {
       const w = seasonParts(h);
@@ -2613,43 +2614,45 @@ const DAY_SCENE = (() => {
     const dLogs = Math.max(0, sm.logsAfter - sm.logsBefore);
     const dField = sm.fieldAfter != null && sm.fieldBefore != null ? Math.max(0, sm.fieldAfter - sm.fieldBefore) : null;
 
-    let logsNote = 'Полный день рубки на свою избу.';
-    if (sm.hb && sm.hb.state === 'paid' && sm.hb.ret && sm.hb.ret.day === sm.toDay) {
-      logsNote = `Из них +${fmtNum(sm.hb.logs || 0, 2)} воза срубил в ваш зачёт ${sm.hb.name}.`;
-    } else if (sm.woodWork && (sm.woodWork.minutes > 0 || sm.woodWork.logs > 0)) {
-      logsNote = `Из них с выбранного леса: +${fmtNum(sm.woodWork.logs || 0, 2)} воза за ${fmtDur(sm.woodWork.minutes)} рубки (доставлено на склад).`;
-    } else if (sm.hadTurnBack) {
-      logsNote = sm.worked ? 'Часть утра ушла на дорогу и работу в поле.' : 'Часть утра ушла на дорогу туда и обратно.';
-    } else if (sm.hadHelp) {
-      logsNote = 'Меньше полного дня — часть утра ушла на общее поле.';
-    }
+    // ИВ0: the summary tells only what this hero really did today. The demo morning of Roha and Miro keeps its
+    // «try another choice»; any other campaign never borrows its words, its portrait or its world.
+    const demo = st.focusScene && S.seed === ROHA_SCENE.seed && S.hero && S.hero.id === ROHA_SCENE.heroId;
+    const hb = sm.hb && sm.hb.why && S._a.get(sm.hb.who) ? sm.hb : null;
+    const isPaid = !!(hb && hb.state === 'paid' && hb.ret && hb.ret.day === sm.toDay);
+    const isPledged = !!(hb && hb.state === 'pledged');
+    const helper = hb ? S._a.get(hb.who) : null;
+    const hf = (m, f) => (helper && helper.sex === 'f' ? f : m);
+    const wood = sm.woodWork && (sm.woodWork.minutes > 0 || sm.woodWork.logs > 0) ? sm.woodWork : null;
+    const nowK = (() => { try { return SIM.heroSeason(S)?.now?.k || null; } catch (e) { return null; } })();
 
-    let fieldNote = 'Миро работал на поле один.';
-    if (sm.hb && sm.hb.state === 'paid' && sm.hb.ret && sm.hb.ret.day === sm.toDay) {
-      fieldNote = `${sm.hb.name} отдал часть утра вашему лесу — на поле сделано чуть меньше.`;
-    } else if (sm.worked > 0) {
-      fieldNote = `Вклад вашей работы за ${fmtDur(sm.worked)} вошёл в итог поля.`;
-    } else if (sm.hadTurnBack) {
-      fieldNote = 'Миро справился сам. Вы развернулись в пути.';
-    }
+    let logsNote = '';
+    if (isPaid) logsNote = `Из них +${fmtNum(hb.logs || 0, 2)} воза срубил${hf('', 'а')} в ваш зачёт ${hb.name}.`;
+    else if (wood) logsNote = `С выбранного леса: +${fmtNum(wood.logs || 0, 2)} воза за ${fmtDur(wood.minutes)} рубки (доставлено на склад).`;
+    else if (sm.hadTurnBack) logsNote = sm.worked ? 'Часть утра ушла на дорогу и работу в поле.' : 'Часть утра ушла на дорогу туда и обратно.';
+    else if (sm.hadHelp && dLogs > 0) logsNote = 'Меньше полного дня — часть утра ушла на общее поле.';
+    else if (dLogs > 0) logsNote = 'Брёвна на вашу избу.';
+    else logsNote = 'Сегодня лес на избу не прибавился.';
+    const showLogs = dLogs > 0 || !!wood || sm.hadCutWood || nowK === 'roof';
 
-    const miro = S._a.get(sm.hb?.who || ROHA_SCENE.miroId);
-    const portHtml = miro && typeof CAMP_HUD !== 'undefined' && CAMP_HUD.portraitSvg
-      ? CAMP_HUD.portraitSvg(miro, { tag: 'dss' }) : '';
-    const quoteName = miro ? miro.name : 'Миро';
-    let quoteText = 'Миро трудился на общем поле один, а вы весь день рубили лес на свою избу.';
-    let quotePlain = true;
-    if (sm.hb && sm.hb.why) {
-      quoteText = sm.hb.why;
-      quotePlain = sm.hb.state === 'thanks' || sm.hb.state === 'refused';
-    } else if (sm.hadTurnBack) {
-      quoteText = 'Вы повернули с тропы обратно в лес. Миро справился один и ничего вам не должен.';
-    }
+    let fieldNote = '';
+    if (isPaid) fieldNote = `${hb.name} отдал${hf('', 'а')} часть утра вашему лесу — на поле сделано чуть меньше.`;
+    else if (sm.worked > 0 && !sm.buildHelp) fieldNote = `Вклад вашей работы за ${fmtDur(sm.worked)} вошёл в итог поля.`;
+    const showField = dField != null && (dField > 0 || sm.worked > 0 || sm.hadHelp);
 
-    const isPledged = sm.hb && sm.hb.state === 'pledged';
-    const isPaid = sm.hb && sm.hb.state === 'paid' && sm.hb.ret && sm.hb.ret.day === sm.toDay;
+    const portHtml = helper && typeof CAMP_HUD !== 'undefined' && CAMP_HUD.portraitSvg
+      ? CAMP_HUD.portraitSvg(helper, { tag: 'dss' }) : '';
+    const quoteName = helper ? helper.name : '';
+    const quotePlain = !hb || hb.state === 'thanks' || hb.state === 'refused';
+    const work = typeof SEASON_WORK !== 'undefined' && nowK && SEASON_WORK[nowK];
+    const dayStat = !showLogs && !showField && !sm.fishWork && !sm.buildHelp
+      ? `<div class="dss-stat">
+            <label>Ваш день</label>
+            <strong>${esc(work || 'Без дела на сезон')}</strong>
+            <small>Итог дела придёт в конце сезона.</small>
+          </div>` : '';
+
     const primaryAct = isPledged
-      ? `<button type="button" class="dss-btn primary" data-ds-sum-stay data-ds-follow-answer="${miro?.id ?? ROHA_SCENE.miroId}">Посмотреть, как ${esc(quoteName)} поможет</button>`
+      ? `<button type="button" class="dss-btn primary" data-ds-sum-stay data-ds-follow-answer="${helper.id}">Посмотреть, как ${esc(quoteName)} поможет</button>`
       : (isPaid
         ? `<button type="button" class="dss-btn primary" data-ds-sum-exit>Продолжить кампанию</button>`
         : `<button type="button" class="dss-btn primary" data-ds-sum-stay>Встретить утро дня ${sm.toDay}</button>`);
@@ -2657,17 +2660,18 @@ const DAY_SCENE = (() => {
     box.innerHTML = `
       <div class="dss-card">
         <div class="dss-kicker">Итог дня ${sm.fromDay} · Утро дня ${sm.toDay}</div>
-        <h3 class="dss-title">${isPaid ? `${esc(quoteName)} сдержал слово` : isPledged ? 'Сосед помнит вашу помощь' : 'День позади'}</h3>
+        <h3 class="dss-title">${isPaid ? `${esc(quoteName)} сдержал${hf('', 'а')} слово` : isPledged ? `${hf('Сосед', 'Соседка')} помнит вашу помощь` : 'День позади'}</h3>
         <div class="dss-grid">
-          <div class="dss-stat">
+          ${dayStat}
+          ${showLogs ? `<div class="dss-stat">
             <label>Ваш лес на избу</label>
             <strong>${fmtNum(sm.logsBefore, 2)} → ${fmtNum(sm.logsAfter, 2)}</strong>
             <small>+${fmtNum(dLogs, 2)} воза · ${esc(logsNote)}</small>
-          </div>
-          ${dField != null ? `<div class="dss-stat">
+          </div>` : ''}
+          ${showField ? `<div class="dss-stat">
             <label>Общее поле</label>
             <strong>${fmtNum(sm.fieldBefore, 2)} → ${fmtNum(sm.fieldAfter, 2)}</strong>
-            <small>+${fmtNum(dField, 2)} из ${sm.fieldNeed} · ${esc(fieldNote)}</small>
+            <small>+${fmtNum(dField, 2)} из ${sm.fieldNeed}${fieldNote ? ` · ${esc(fieldNote)}` : ''}</small>
           </div>` : ''}
           ${sm.fishWork ? `<div class="dss-stat">
             <label>Речная рыбалка</label>
@@ -2680,15 +2684,15 @@ const DAY_SCENE = (() => {
             <small>${fmtDur(sm.buildHelp.minutes)} работы · вклад +${fmtNum(sm.buildHelp.effort || 0, 2)}</small>
           </div>` : ''}
         </div>
-        <div class="dss-quote${quotePlain ? ' is-plain' : ''}">
+        ${hb ? `<div class="dss-quote${quotePlain ? ' is-plain' : ''}">
           ${portHtml ? `<div class="dss-qport">${portHtml}</div>` : ''}
           <div class="dss-qbody">
             <b>${esc(quoteName)}</b>
-            <p>${esc(quoteText)}</p>
+            <p>${esc(hb.why)}</p>
           </div>
-        </div>
+        </div>` : ''}
         <div class="dss-acts">
-          <button type="button" class="dss-btn" data-ds-restart>Попробовать другой выбор</button>
+          ${demo ? '<button type="button" class="dss-btn" data-ds-restart>Попробовать другой выбор</button>' : ''}
           ${isPledged ? `<button type="button" class="dss-btn" data-ds-sum-next>Перейти к итогу дня ${sm.toDay}</button>` : ''}
           ${primaryAct}
         </div>

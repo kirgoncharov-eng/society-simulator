@@ -3106,7 +3106,7 @@ const SYL = ['ар','вен','ли','мир','та','ро','эл','ка','дан
 const T_EG = ['Круг','Община','Братство','Артель','Совет'];
 const T_HI = ['Дом','Орден','Престол','Дело','Удел']; // СХ.5: «Удел» вместо чужого этому миру «Синдиката»
 // model version: bump on any change that alters how worlds unfold (the page shows it, cached atlases are dropped)
-const MODEL = { v: 'm95', date: '2026-12-15', note: 'Герой может помочь соседу на стройке и вернуться к своему делу' };
+const MODEL = { v: 'm96', date: '2026-12-16', note: 'Изба, поставленная для семьи, достаётся ей; экран не говорит неправды о герое' };
 const SEASON = ['зима','весна','лето','осень'];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -9801,9 +9801,11 @@ function householdsMonth(S) {
       const i = homeless.findIndex(([k]) => k === g.queueFirst);
       if (i < 0 || S.tick - (g.queueT || 0) > 720) { g.queueFirst = null; g.queueT = null; } else if (i > 0) homeless.unshift(homeless.splice(i, 1)[0]);
     }
+    // ИВ0 (m96): a house raised for a family that still waits for a roof is that family's; others take it only when it has none
+    const waiting = new Set(homeless.filter(([, ms]) => settled(ms)).map(([k]) => k));
     for (const [k, ms] of homeless) {
       const H = S._a.get(k);
-      let h = settled(ms) ? live.find(x => !owned.has(x.id) && !x.owner && x.forH === H.id) || live.find(x => !owned.has(x.id) && !x.owner) : null;
+      let h = settled(ms) ? live.find(x => !owned.has(x.id) && !x.owner && x.forH === H.id) || live.find(x => !owned.has(x.id) && !x.owner && !(x.forH && x.forH !== H.id && waiting.has(x.forH))) : null;
       if (h) {
         owned.add(h.id); h.owner = H.id; h.oname = H.name; h.emptyT = null;
         const sp = H.spouse && S._a.get(H.spouse); h.spouseOf = sp ? sp.id : null;
@@ -15857,6 +15859,8 @@ function askDay(S) {
   if (!a) return;
   if (H.decide && a.feud && !a.feud.done && !a.feud.asked && S.tick - a.feud.t < 30) askFeud(S, a);
   if (!H.asks || !H.asks.length) return;
+  // ИВ0: a request for a roof loses its sense once the family has one (its own house was raised, kin took it in)
+  for (const x of H.asks.slice()) if (x.k === 'lodge' && a.house) H.asks.splice(H.asks.indexOf(x), 1);
   for (const x of H.asks.slice()) if (S.tick >= x.until) { H.asks.splice(H.asks.indexOf(x), 1); askResolve(S, a, x, x.def, true); }
 }
 function askResolve(S, a, x, opt, late) {
@@ -15903,6 +15907,7 @@ function askResolve(S, a, x, opt, late) {
     return said('Вы держитесь веры отцов. Соседи косятся');
   }
   if (x.k === 'lodge') {
+    if (a.house) return opt === 'yes' ? said('Поздно: крыша у вас уже есть', false) : said(a.lodger ? 'Вы остаётесь там, где живёте' : 'Вы остаётесь в своём доме'); // ИВ0
     if (opt === 'yes') {
       const r = ryadPropose(S, { kind: 'lodge', from: a.id, to: x.O, years: LODGE_YEARS, rent: x.rent });
       return said(r.ok ? `Вы проситесь на постой к ${o ? nameCase(o, 'dative') : 'хозяину'}: ответ — на рассвете` : `Не вышло: ${r.why}`, r.ok);
@@ -15950,10 +15955,13 @@ function askResolve(S, a, x, opt, late) {
 }
 // helpers for the reasons, in words
 function yrsOld(o) { const n = Math.floor(o.age); return `${n} ${pl(n, 'год', 'года', 'лет')}`; }
-function trustLine(a, o) { const t = (a.trust && a.trust[o.id]) || 0; return t > 0.3 ? `${o.name} вам по душе` : t > 0.1 ? `вы с ${nameCase(o, 'instrumental')} ладите` : t < -0.2 ? `${o.name} вам не по душе` : t < -0.05 ? `вы с ${nameCase(o, 'instrumental')} не ладите` : `вы почти не знаете ${nameCase(o, 'accusative')}`; }
+function trustLine(a, o) {
+  const b = (a.bonds && a.bonds[o.id]) || (o.bonds && o.bonds[a.id]); // ИВ0: a rival or an enemy is never «по душе» on the same card
+  if (b && (b[0] === 'rival' || b[0] === 'enemy')) return `${o.name} — ${b[0] === 'enemy' ? 'ваш враг' : fem(o, 'ваш соперник', 'ваша соперница')}`;
+  const t = (a.trust && a.trust[o.id]) || 0; return t > 0.3 ? `${o.name} вам по душе` : t > 0.1 ? `вы с ${nameCase(o, 'instrumental')} ладите` : t < -0.2 ? `${o.name} вам не по душе` : t < -0.05 ? `вы с ${nameCase(o, 'instrumental')} не ладите` : `вы почти не знаете ${nameCase(o, 'accusative')}`; }
 function bondLine(S, a, o) { const b = bondOf(a, o); return b ? `${BOND_RU[b[0]] || b[0]}` : ''; }
 // for the page: the open questions, the last answer
-function heroAsks(S) { const H = S.hero; if (!H) return { asks: [], last: null }; return { asks: (H.asks || []).map(x => ({ ...x, left: Math.max(0, x.until - S.tick) })), last: H.last1 || null, decide: !!H.decide }; }
+function heroAsks(S) { const H = S.hero; if (!H) return { asks: [], last: null }; const a = S._a.get(H.id); return { asks: (H.asks || []).filter(x => !(x.k === 'lodge' && a && a.house)).map(x => ({ ...x, left: Math.max(0, x.until - S.tick) })), last: H.last1 || null, decide: !!H.decide }; }
 
 /* ---------- Замысел: дорога к власти (m81) ---------- */
 // The world already raises leaders by its rules: the one with weight and ambition gathers those who trust him more than
@@ -21360,7 +21368,9 @@ function askSeason(S, a, g) {
   if (H.habitWhy) { why.unshift(`вас позвали: ${H.habitWhy}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
   why.push(`ваш запас — ${fmtM(a.wealth)}; ${SEASON_FLAVOR[s]}`);
   roofChoices(S, a, g, opts, why, data);
-  ask(S, 'season', { ...data, title: `${SEASON_NOM[s]} ${Math.floor(S.tick / 360)}-го года: чем займётесь?`, why, def: chief ? 'rule' : 'serve', opts, help: help.map(t => t.head), s });
+  // ИВ0: the default is the work he is already doing (if it is still open to him), not the village's call
+  const same = !chief && last && last.key === H.seasonAsked - 1 && last.k !== 'help' && opts.some(p => p[0] === last.k) ? last.k : null;
+  ask(S, 'season', { ...data, title: `${SEASON_NOM[s]} ${Math.floor(S.tick / 360)}-го года: чем займётесь?`, why, def: chief ? 'rule' : same || 'serve', opts, help: help.map(t => t.head), s });
 }
 
 /* --- the answer --- */
@@ -21568,6 +21578,34 @@ function seasonEnd(S, a, g, T) {
   const rec = { key: T.key, s: T.s, k: T.k, lines, ...(T.habit && { habit: 1 }) };
   (H.seasons || (H.seasons = [])).push(rec); if (H.seasons.length > 8) H.seasons.shift();
   H.task = null; a.htask = null;
+}
+// ИВ0 «Правда экрана»: one truth about the hero's roof for every screen. Where he lives (live): his own house (his or his
+// spouse's), his parents' house, kin's, a host's by a deal, a lean-to, nothing. And, while there is no own house, how his
+// own one goes (build): timber gathered → enough timber, waiting for its turn → the frame rising → raised, moving in. Read-only.
+function heroRoof(S) {
+  const H = S.hero, a = H && S._a.get(H.id); if (!a) return null;
+  const g = a.group && S._g.get(a.group);
+  if (!g || !g.home) return { live: 'road', build: null };
+  const [k, ms] = heroFamily(S, g, a), need = roofCost(g), logs = Math.round((H.logs || 0) * 10) / 10;
+  const h = houseOf(g, a.house), o = h && h.owner && S._a.get(h.owner);
+  let live = 'none', host = null;
+  if (h && o && (o.id === a.id || o.id === a.spouse)) live = 'own';
+  else if (h && o) {
+    const sp = a.spouse && S._a.get(a.spouse), par = p => p && (o.id === p.father || o.id === p.mother);
+    live = par(a) || par(sp) ? 'parents' : kin(o, a) || (sp && kin(o, sp)) ? 'kin' : 'lodge';
+    host = { id: o.id, name: o.name };
+  } else if (h) live = 'kin';
+  else if (a.shel || a.shelter) live = 'shelter';
+  if (live === 'own' || hasOwnRoof(S, g, ms.filter(m => m.id === a.id || m.id === a.spouse))) return { live: 'own', build: null };
+  const site = g.site && g.site.kind === 'house' && g.site.forH === k ? g.site : null;
+  const T = H.task, roofWork = !!(T && T.k === 'roof');
+  let build = null;
+  const ready = livingHouses(g).find(x => x.forH === k && !x.owner); // raised, the family moves in at the month's turn
+  if (ready) build = { stage: 'ready', x: ready.x, y: ready.y, logs, need };
+  else if (site) build = { stage: 'frame', pct: Math.max(1, Math.min(99, Math.round(100 * (site.prog || 0) / Math.max(1, site.need || 1)))), x: site.x, y: site.y, logs, need };
+  else if (logs >= need) build = { stage: 'enough', logs, need, next: !!(g.yardNext && g.yardNext.head === k) };
+  else if (logs > 0 || roofWork) build = { stage: 'logs', logs, need };
+  return { live, host, build };
 }
 // for the page: the season's work now, its progress, and the past seasons
 function heroSeason(S) {
@@ -23621,7 +23659,7 @@ function restore(str) {
   return S;
 }
 
-return { unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { heroRoof, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -36861,6 +36899,30 @@ const sexW = (a, m, f) => (a && a.sex === 'f' ? f : m);
 const yearsW = n => { n = Math.floor(n); const d = n % 10, h = n % 100; return `${n} ${d === 1 && h !== 11 ? 'год' : d > 1 && d < 5 && (h < 12 || h > 14) ? 'года' : 'лет'}`; };
 // «3,8 меры», «1 мера», «5 мер»: a comma, as the engine writes it, and the case by the number (КМ8: Astra saw «6,4» beside «6,5»)
 const measW = v => { const r = Math.round(v * 10) / 10, n = Math.abs(r); return `${String(r).replace('.', ',')} ${n !== Math.round(n) ? 'меры' : n % 10 === 1 && n % 100 !== 11 ? 'мера' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'меры' : 'мер'}`; };
+// ИВ0 «Правда экрана»: the hero's roof in the same words on every screen (HUD, hero sheet, council), from SIM.heroRoof
+function heroRoofWords() {
+  const r = typeof SIM.heroRoof === 'function' ? SIM.heroRoof(S) : null;
+  if (!r || r.live === 'road') return { text: 'В пути', low: 'в пути', warn: false, tip: 'Община ищет место для деревни', r };
+  const ho = r.host && S._a.get(r.host.id), hg = ho ? SIM.nameCase(ho, 'genitive') : '';
+  const W = {
+    own: ['Свой дом', 'свой дом', false, 'Своя изба защищает зимой'],
+    parents: ['В доме родителей', 'в доме родителей', false, 'Живёте у родителей. Своя изба — своим лесом'],
+    kin: ['У родни', 'у родни', false, hg ? `Живёте в избе ${hg}, пока нет своей` : 'Живёте у родни, пока нет своей избы'],
+    lodge: ['На постое', hg ? `на постое у ${hg}` : 'на постое', false, hg ? `Живёте в избе ${hg} по уговору` : 'Живёте в чужой избе по уговору'],
+    shelter: ['Шалаш', 'шалаш', true, 'В шалаше зимой легко заболеть'],
+    none: ['Без крыши', 'без крыши', true, 'Нет крова — нужен постой или своя изба']
+  }[r.live] || ['Без крыши', 'без крыши', true, ''];
+  return { text: W[0], low: W[1], warn: W[2], tip: W[3], r };
+}
+// the hero's own house on its way: timber → enough timber → the frame → raised (null when he has his own house or none is begun)
+function heroBuildLine(b) {
+  if (!b) return '';
+  const n = v => String(Math.round(v * 10) / 10).replace('.', ',');
+  if (b.stage === 'ready') return 'Ваша изба готова · переезд к началу месяца';
+  if (b.stage === 'frame') return `Сруб вашей избы · ${b.pct}\u00A0%`;
+  if (b.stage === 'enough') return `Леса хватает (${n(b.need)} возов) · ${b.next ? 'ваша изба — следующая' : 'изба ждёт очереди'}. Можно сменить дело`;
+  return `Своя изба: ${n(b.logs)} из ${n(b.need)} возов брёвен`;
+}
 
 /* ----- what the hero may see ----- */
 // the chronicle in the campaign: only events he knows (an event the world has dropped stays in his own memory)
@@ -36989,8 +37051,8 @@ function heroHead(a, g) {
     k.grown.length ? `взрослые дети: ${k.grown.map(c => personBtn(c.id)).join(', ')}` : '',
     k.small.length ? `малых детей ${k.small.length}` : ''].filter(Boolean).join(' · ');
   if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.portraitSvg && !document.body.classList.contains('full-ui')) {
-    const roofTxt = !g || !g.home ? 'В пути' : (a.house && !a.lodger) ? 'Свой дом' : (a.house && a.lodger) ? 'На постое' : (a.shel || a.shelter) ? 'Шалаш' : 'Без крыши';
-    const roofWarn = !!(g && g.home && !a.house);
+    const rw = heroRoofWords(), roofTxt = rw.text;
+    const roofWarn = rw.warn;
     const grainWarn = (a.wealth || 0) < 3;
     return `<div class="hs-hero-head">
       <div class="hs-hero-top">
@@ -37282,7 +37344,7 @@ function heroIntro() {
   const path = typeof heroPath === 'function' ? heroPath(a, g) : [], cur = path.find(x => !x.done);
   const box = $('focus'); box.style.setProperty('--c', C.slate);
   box.innerHTML = `<em>${S.hero.line && S.hero.line.length ? 'Род продолжается' : 'Кто вы'}</em><strong>${esc(a.name)}, ${esc(yearsW(a.age))}</strong>
-    <p>${first ? `${sexW(a, 'Сошёл', 'Сошла')} на этот берег с первыми лодками${boat && boat.shore ? `, родом с ${esc(boat.shore)}` : ''}.` : ''} ${g ? `Ваша община — «${esc(g.name)}»${g.home ? '' : ', она ещё ищет место для деревни'}.` : 'Своих у вас нет.'}</p>
+    <p>${first ? `${sexW(a, 'Сошёл', 'Сошла')} на этот берег с первыми лодками${boat && boat.shore ? `, родом ${esc((Object.values(SIM.SHORES || {}).find(x => x.name === boat.shore) || {}).from || 'с берега ' + boat.shore)}` : ''}.` : ''} ${g ? `Ваша община — «${esc(g.name)}»${g.home ? '' : ', она ещё ищет место для деревни'}.` : 'Своих у вас нет.'}</p>
     ${S.hero.line && S.hero.line.length ? `<p>Вы продолжаете род: ${esc(S.hero.line.map(x => (SIM.personOf(S, x.id) || {}).name).filter(Boolean).join(' → '))} → ${esc(a.name)}. Что знали в семье, знаете и вы.</p>` : ''}
     <p><b>Ваша цель:</b> выжить, завести семью и вырастить детей. Когда вы умрёте, игра продолжится за вашим взрослым ребёнком.</p>
     <ul class="hero-how">
@@ -38418,7 +38480,10 @@ function seasonParts(a) {
   const v = seasonNow(), T = v && v.now; if (!T) return null;
   const who = id => S._a.get(id);
   let tail = '';
-  if (T.k === 'roof') tail = T.frame != null ? `сруб вашей избы поднят на ${T.frame} из ста` : T.logs >= T.need ? 'брёвен хватает: ваша изба — следующая' : `брёвен ${numW(T.logs)} из ${T.need} возов`;
+  if (T.k === 'roof') { // ИВ0: the same stages as the HUD (SIM.heroRoof)
+    const b = heroRoofWords().r?.build;
+    tail = !b ? 'ваша изба стоит' : b.stage === 'ready' ? 'изба готова, переезд к началу месяца' : b.stage === 'frame' ? `сруб вашей избы поднят на ${b.pct} из ста` : b.stage === 'enough' ? `брёвен хватает: ${b.next ? 'ваша изба — следующая' : 'изба ждёт очереди'}` : `брёвен ${numW(b.logs)} из ${numW(b.need)} возов`;
+  }
   else if (T.k === 'hunt') tail = `добыто ${measW(T.got)}${T.luck ? `, ${T.luck}` : ''}`;
   else if (T.k === 'court') {
     const liked = (T.liked || []).filter(x => x.t > 0.2).map(x => x.name), seen = (T.liked || []).map(x => x.name);
@@ -38478,13 +38543,13 @@ function workCard() {
   if (mainRunner.busy) mainRunner.reset();
   syncPlay();
   const v = SIM.heroWork(S), draft = pendingWork();
-  const job = a.war ? 'в походе' : a.car ? 'в пути' : JOB[a.job] || 'без дела';
+  const away = a.war ? ' · в походе' : a.car ? ' · в пути' : ''; // ИВ0: the header names the season's work, not the village's job of the day
   const next = draft && (S.heroOrders || []).find(([id]) => id === draft.id);
   const desc = draft ? 'На рассвете — ' + (next?.[1] || 'смена дела') : v.why ||
     [v.cost, 'Новое дело начнётся на рассвете. В следующем сезоне вы снова выберете занятие.'].filter(Boolean).join(' ');
   box.classList.remove('dock-side');
   box.style.setProperty('--c', C.slate);
-  box.innerHTML = `<em>Сегодня · ${esc(a.name)} ${esc(job)}</em><strong>${esc(w.label)}</strong>
+  box.innerHTML = `<em>Дело на сезон · ${esc(a.name)}${away}</em><strong>${esc(w.label)}</strong>
     <p>${esc(w.tail)}${w.last ? ' · ' + esc(w.last) : ''}</p>
     <p class="who">${esc(desc)}</p>
     <div class="hero-picks choice-opts">${draft ? '<button type="button" class="hero-pick" data-undo-work>Отменить смену дела</button>' :
@@ -45817,7 +45882,8 @@ const DAY_SCENE = (() => {
     if (liveAct) return liveAct;
     const isRoof = h.htask === 'roof' || S.hero?.task === 'roof' || S.hero?.task?.k === 'roof';
     if (isRoof) {
-      return rs.need ? `Ставит избу · ${fmtNum(rs.logs, 1)}/${rs.need} возов` : `Рубит лес · ${fmtNum(rs.logs, 1)} воза`;
+      const b = typeof heroRoofWords === 'function' ? heroRoofWords().r?.build : null; // ИВ0: the same stages as the HUD
+      return b ? `Ставит избу · ${heroBuildLine(b).replace(/^Своя изба: |^Сруб вашей избы · /, '').replace(/\. Можно сменить дело$/, '')}` : 'Ставит избу';
     }
     if (typeof seasonParts === 'function') {
       const w = seasonParts(h);
@@ -46911,43 +46977,45 @@ const DAY_SCENE = (() => {
     const dLogs = Math.max(0, sm.logsAfter - sm.logsBefore);
     const dField = sm.fieldAfter != null && sm.fieldBefore != null ? Math.max(0, sm.fieldAfter - sm.fieldBefore) : null;
 
-    let logsNote = 'Полный день рубки на свою избу.';
-    if (sm.hb && sm.hb.state === 'paid' && sm.hb.ret && sm.hb.ret.day === sm.toDay) {
-      logsNote = `Из них +${fmtNum(sm.hb.logs || 0, 2)} воза срубил в ваш зачёт ${sm.hb.name}.`;
-    } else if (sm.woodWork && (sm.woodWork.minutes > 0 || sm.woodWork.logs > 0)) {
-      logsNote = `Из них с выбранного леса: +${fmtNum(sm.woodWork.logs || 0, 2)} воза за ${fmtDur(sm.woodWork.minutes)} рубки (доставлено на склад).`;
-    } else if (sm.hadTurnBack) {
-      logsNote = sm.worked ? 'Часть утра ушла на дорогу и работу в поле.' : 'Часть утра ушла на дорогу туда и обратно.';
-    } else if (sm.hadHelp) {
-      logsNote = 'Меньше полного дня — часть утра ушла на общее поле.';
-    }
+    // ИВ0: the summary tells only what this hero really did today. The demo morning of Roha and Miro keeps its
+    // «try another choice»; any other campaign never borrows its words, its portrait or its world.
+    const demo = st.focusScene && S.seed === ROHA_SCENE.seed && S.hero && S.hero.id === ROHA_SCENE.heroId;
+    const hb = sm.hb && sm.hb.why && S._a.get(sm.hb.who) ? sm.hb : null;
+    const isPaid = !!(hb && hb.state === 'paid' && hb.ret && hb.ret.day === sm.toDay);
+    const isPledged = !!(hb && hb.state === 'pledged');
+    const helper = hb ? S._a.get(hb.who) : null;
+    const hf = (m, f) => (helper && helper.sex === 'f' ? f : m);
+    const wood = sm.woodWork && (sm.woodWork.minutes > 0 || sm.woodWork.logs > 0) ? sm.woodWork : null;
+    const nowK = (() => { try { return SIM.heroSeason(S)?.now?.k || null; } catch (e) { return null; } })();
 
-    let fieldNote = 'Миро работал на поле один.';
-    if (sm.hb && sm.hb.state === 'paid' && sm.hb.ret && sm.hb.ret.day === sm.toDay) {
-      fieldNote = `${sm.hb.name} отдал часть утра вашему лесу — на поле сделано чуть меньше.`;
-    } else if (sm.worked > 0) {
-      fieldNote = `Вклад вашей работы за ${fmtDur(sm.worked)} вошёл в итог поля.`;
-    } else if (sm.hadTurnBack) {
-      fieldNote = 'Миро справился сам. Вы развернулись в пути.';
-    }
+    let logsNote = '';
+    if (isPaid) logsNote = `Из них +${fmtNum(hb.logs || 0, 2)} воза срубил${hf('', 'а')} в ваш зачёт ${hb.name}.`;
+    else if (wood) logsNote = `С выбранного леса: +${fmtNum(wood.logs || 0, 2)} воза за ${fmtDur(wood.minutes)} рубки (доставлено на склад).`;
+    else if (sm.hadTurnBack) logsNote = sm.worked ? 'Часть утра ушла на дорогу и работу в поле.' : 'Часть утра ушла на дорогу туда и обратно.';
+    else if (sm.hadHelp && dLogs > 0) logsNote = 'Меньше полного дня — часть утра ушла на общее поле.';
+    else if (dLogs > 0) logsNote = 'Брёвна на вашу избу.';
+    else logsNote = 'Сегодня лес на избу не прибавился.';
+    const showLogs = dLogs > 0 || !!wood || sm.hadCutWood || nowK === 'roof';
 
-    const miro = S._a.get(sm.hb?.who || ROHA_SCENE.miroId);
-    const portHtml = miro && typeof CAMP_HUD !== 'undefined' && CAMP_HUD.portraitSvg
-      ? CAMP_HUD.portraitSvg(miro, { tag: 'dss' }) : '';
-    const quoteName = miro ? miro.name : 'Миро';
-    let quoteText = 'Миро трудился на общем поле один, а вы весь день рубили лес на свою избу.';
-    let quotePlain = true;
-    if (sm.hb && sm.hb.why) {
-      quoteText = sm.hb.why;
-      quotePlain = sm.hb.state === 'thanks' || sm.hb.state === 'refused';
-    } else if (sm.hadTurnBack) {
-      quoteText = 'Вы повернули с тропы обратно в лес. Миро справился один и ничего вам не должен.';
-    }
+    let fieldNote = '';
+    if (isPaid) fieldNote = `${hb.name} отдал${hf('', 'а')} часть утра вашему лесу — на поле сделано чуть меньше.`;
+    else if (sm.worked > 0 && !sm.buildHelp) fieldNote = `Вклад вашей работы за ${fmtDur(sm.worked)} вошёл в итог поля.`;
+    const showField = dField != null && (dField > 0 || sm.worked > 0 || sm.hadHelp);
 
-    const isPledged = sm.hb && sm.hb.state === 'pledged';
-    const isPaid = sm.hb && sm.hb.state === 'paid' && sm.hb.ret && sm.hb.ret.day === sm.toDay;
+    const portHtml = helper && typeof CAMP_HUD !== 'undefined' && CAMP_HUD.portraitSvg
+      ? CAMP_HUD.portraitSvg(helper, { tag: 'dss' }) : '';
+    const quoteName = helper ? helper.name : '';
+    const quotePlain = !hb || hb.state === 'thanks' || hb.state === 'refused';
+    const work = typeof SEASON_WORK !== 'undefined' && nowK && SEASON_WORK[nowK];
+    const dayStat = !showLogs && !showField && !sm.fishWork && !sm.buildHelp
+      ? `<div class="dss-stat">
+            <label>Ваш день</label>
+            <strong>${esc(work || 'Без дела на сезон')}</strong>
+            <small>Итог дела придёт в конце сезона.</small>
+          </div>` : '';
+
     const primaryAct = isPledged
-      ? `<button type="button" class="dss-btn primary" data-ds-sum-stay data-ds-follow-answer="${miro?.id ?? ROHA_SCENE.miroId}">Посмотреть, как ${esc(quoteName)} поможет</button>`
+      ? `<button type="button" class="dss-btn primary" data-ds-sum-stay data-ds-follow-answer="${helper.id}">Посмотреть, как ${esc(quoteName)} поможет</button>`
       : (isPaid
         ? `<button type="button" class="dss-btn primary" data-ds-sum-exit>Продолжить кампанию</button>`
         : `<button type="button" class="dss-btn primary" data-ds-sum-stay>Встретить утро дня ${sm.toDay}</button>`);
@@ -46955,17 +47023,18 @@ const DAY_SCENE = (() => {
     box.innerHTML = `
       <div class="dss-card">
         <div class="dss-kicker">Итог дня ${sm.fromDay} · Утро дня ${sm.toDay}</div>
-        <h3 class="dss-title">${isPaid ? `${esc(quoteName)} сдержал слово` : isPledged ? 'Сосед помнит вашу помощь' : 'День позади'}</h3>
+        <h3 class="dss-title">${isPaid ? `${esc(quoteName)} сдержал${hf('', 'а')} слово` : isPledged ? `${hf('Сосед', 'Соседка')} помнит вашу помощь` : 'День позади'}</h3>
         <div class="dss-grid">
-          <div class="dss-stat">
+          ${dayStat}
+          ${showLogs ? `<div class="dss-stat">
             <label>Ваш лес на избу</label>
             <strong>${fmtNum(sm.logsBefore, 2)} → ${fmtNum(sm.logsAfter, 2)}</strong>
             <small>+${fmtNum(dLogs, 2)} воза · ${esc(logsNote)}</small>
-          </div>
-          ${dField != null ? `<div class="dss-stat">
+          </div>` : ''}
+          ${showField ? `<div class="dss-stat">
             <label>Общее поле</label>
             <strong>${fmtNum(sm.fieldBefore, 2)} → ${fmtNum(sm.fieldAfter, 2)}</strong>
-            <small>+${fmtNum(dField, 2)} из ${sm.fieldNeed} · ${esc(fieldNote)}</small>
+            <small>+${fmtNum(dField, 2)} из ${sm.fieldNeed}${fieldNote ? ` · ${esc(fieldNote)}` : ''}</small>
           </div>` : ''}
           ${sm.fishWork ? `<div class="dss-stat">
             <label>Речная рыбалка</label>
@@ -46978,15 +47047,15 @@ const DAY_SCENE = (() => {
             <small>${fmtDur(sm.buildHelp.minutes)} работы · вклад +${fmtNum(sm.buildHelp.effort || 0, 2)}</small>
           </div>` : ''}
         </div>
-        <div class="dss-quote${quotePlain ? ' is-plain' : ''}">
+        ${hb ? `<div class="dss-quote${quotePlain ? ' is-plain' : ''}">
           ${portHtml ? `<div class="dss-qport">${portHtml}</div>` : ''}
           <div class="dss-qbody">
             <b>${esc(quoteName)}</b>
-            <p>${esc(quoteText)}</p>
+            <p>${esc(hb.why)}</p>
           </div>
-        </div>
+        </div>` : ''}
         <div class="dss-acts">
-          <button type="button" class="dss-btn" data-ds-restart>Попробовать другой выбор</button>
+          ${demo ? '<button type="button" class="dss-btn" data-ds-restart>Попробовать другой выбор</button>' : ''}
           ${isPledged ? `<button type="button" class="dss-btn" data-ds-sum-next>Перейти к итогу дня ${sm.toDay}</button>` : ''}
           ${primaryAct}
         </div>
@@ -49240,21 +49309,16 @@ const CAMP_HUD = (() => {
     }
     if (!g) return 'Одиночка';
     if (a.role === 'leader') return `Глава`;
+    const hasWork = S.hero && S.hero.task && S.hero.decide; // ИВ0: the work line below says what he does; no second answer here
     if (a.role === 'retainer') return 'Дружинник';
     if (a.role === 'priest') return 'Жрец';
     const jobMap = typeof JOB !== 'undefined' ? JOB : {};
     const j = g.home && jobMap[a.job] ? jobMap[a.job] : '';
-    if (j && j !== 'без дела') return j[0].toUpperCase() + j.slice(1);
+    if (j && j !== 'без дела' && !hasWork) return j[0].toUpperCase() + j.slice(1);
     return g.home ? sexW(a, 'Общинник', 'Общинница') : 'Переселенец';
   }
 
-  function heroRoofState(a, g) {
-    if (!g || !g.home) return { text: 'В пути', warn: false, tip: 'Община ищет место для деревни' };
-    if (a.house && !a.lodger) return { text: 'Свой дом', warn: false, tip: 'Своя изба защищает зимой' };
-    if (a.house && a.lodger) return { text: 'На постое', warn: false, tip: 'Живёте в чужой избе по уговору' };
-    if (a.shel || a.shelter) return { text: 'Шалаш', warn: true, tip: 'В шалаше зимой легко заболеть' };
-    return { text: 'Без крыши', warn: true, tip: 'Нет крова — нужен постой или своя изба' };
-  }
+  function heroRoofState() { return heroRoofWords(); } // ИВ0: one truth with the hero sheet and the council
 
   function heroCurrentWorkShort(a, g) {
     if (typeof seasonParts === 'function') {
@@ -49265,6 +49329,11 @@ const CAMP_HUD = (() => {
       }
     }
     if (!g || !g.home) return { text: 'Ищут берег', tip: 'Община ищет место для поселения' };
+    // ИВ0: the season's work is chosen and starts at dawn — say so, not «waiting for work»
+    const asks = (S.hero && S.hero.asks) || [];
+    const d = (S.dayIntents || []).find(x => x.status === 'draft' && x.kind === 'answer' && asks.some(q => q.id === x.args.ask && q.k === 'season'));
+    const lbl = d && typeof SEASON_WORK !== 'undefined' && SEASON_WORK[d.args.opt];
+    if (lbl) return { text: `С рассвета: ${lbl[0].toLowerCase()}${lbl.slice(1)}`, tip: 'Дело на сезон начнётся на рассвете' };
     return { text: 'Ждёт дела', tip: 'Нажмите «До вести» или откройте «Дела и род»' };
   }
 
@@ -49325,7 +49394,8 @@ const CAMP_HUD = (() => {
     const activeTab = document.querySelector('.ptabs [data-p].on')?.dataset.p || 'hero';
     const isRoofTask = a.htask === 'roof' || S.hero.task === 'roof' || S.hero.task?.k === 'roof';
     const heroLogs = Number.isFinite(S.hero.logs) ? S.hero.logs : 0;
-    const ownSite = g && g.site && g.site.kind === 'house' && g.site.owner === a.id ? g.site : null;
+    const build = roof.r && roof.r.live !== 'own' ? roof.r.build : null;
+    const ownSite = build && (build.stage === 'frame' || build.stage === 'ready') ? build : null; // ИВ0: the engine's own mark (forH), not site.owner
     const showForestHint = !a.house && g && g.home && isRoofTask
       && typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.forestHintAvailable === 'function'
       && DAY_SCENE.forestHintAvailable();
@@ -49343,7 +49413,7 @@ const CAMP_HUD = (() => {
 
     const key = [
       a.id, Math.round((a.wealth || 0) * 10), Math.round(heroLogs * 100), Math.floor(a.age), a.role, a.job, a.house, a.lodger, a.shel,
-      isRoofTask, showForestHint, ownSite ? Math.round((ownSite.prog || 0) * 10) : 0,
+      isRoofTask, showForestHint, build ? `${build.stage}:${build.pct || 0}:${build.next ? 1 : 0}` : '',
       g ? `${g.id}:${g.name}:${g.members.length}:${!!g.home}` : '0',
       asks.map(x => x.id).join(','), trouble, embersCnt, openOrds, drafts,
       rivalAlert ? `${rivalAlert.ch}:${rivalAlert.level}:${rivalAlert.n}/${rivalAlert.needN}` : '',
@@ -49465,32 +49535,12 @@ const CAMP_HUD = (() => {
       const openFates = !drawerClosed && activeTab === 'fates';
 
       let roofProgHtml = '';
-      if (!a.house && g && g.home && (isRoofTask || heroLogs >= 0.01 || ownSite)) {
-        if (ownSite) {
-          const pct = Math.max(4, Math.min(100, Math.round(((ownSite.prog || 0) / Math.max(1, ownSite.need || 1)) * 100)));
-          roofProgHtml = `<button type="button" class="chc-roof" data-camp="logpile" title="Показать стройку вашей избы на карте">
-            <span class="chc-roof-lbl">Сруб вашей избы · ${pct}\u00A0%</span>
+      if (build) { // ИВ0: timber → enough timber → the frame, the same words as the hero sheet
+        const pct = build.stage === 'ready' ? 100 : build.stage === 'frame' ? build.pct : Math.max(build.logs > 0 ? 5 : 0, Math.min(100, Math.round((build.logs / Math.max(1, build.need)) * 100)));
+        roofProgHtml = `<button type="button" class="chc-roof" data-camp="logpile" title="${build.stage === 'frame' || build.stage === 'ready' ? 'Показать стройку вашей избы на карте' : 'Показать ваши сложенные брёвна у двора'}">
+            <span class="chc-roof-lbl">${esc(heroBuildLine(build))}</span>
             <span class="chc-roof-bar"><i style="width:${pct}%"></i></span>
           </button>`;
-        } else {
-          let needN = 6;
-          try {
-            const hs = typeof SIM !== 'undefined' && typeof SIM.heroSeason === 'function' ? SIM.heroSeason(S) : null;
-            if (hs && Number.isFinite(hs.need)) needN = hs.need;
-            else if (hs && hs.task && Number.isFinite(hs.task.need)) needN = hs.task.need;
-          } catch (e) {}
-          const pct = Math.max(0, Math.min(100, Math.round((heroLogs / Math.max(1, needN)) * 100)));
-          const logsStr = heroLogs > 0 && heroLogs < 0.1
-            ? heroLogs.toFixed(2).replace('.', ',')
-            : heroLogs.toFixed(1).replace('.', ',');
-          const lbl = heroLogs >= needN
-            ? `Леса хватает (${logsStr} из ${needN} возов) · ждём места под сруб`
-            : `Своя изба: ${logsStr} из ${needN} возов брёвен`;
-          roofProgHtml = `<button type="button" class="chc-roof" data-camp="logpile" title="Показать ваши сложенные брёвна у двора">
-            <span class="chc-roof-lbl">${esc(lbl)}</span>
-            <span class="chc-roof-bar"><i style="width:${Math.max(heroLogs > 0 ? 5 : 0, pct)}%"></i></span>
-          </button>`;
-        }
       }
 
       hud.classList.toggle('has-roof', !!roofProgHtml);
@@ -49810,7 +49860,7 @@ const CAMP_HUD = (() => {
         }
         if (act === 'logpile') {
           const a = heroA(), g = a && a.group != null && S._g.get(a.group);
-          const ownSite = g && g.site && g.site.kind === 'house' && g.site.owner === a.id ? g.site : null;
+          const rb = typeof SIM.heroRoof === 'function' ? SIM.heroRoof(S) : null, ownSite = rb && rb.build && (rb.build.stage === 'frame' || rb.build.stage === 'ready') ? rb.build : null; // ИВ0
           const pos = ownSite
             ? { x: ownSite.x, y: ownSite.y }
             : (typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.heroLogPilePos === 'function' ? DAY_SCENE.heroLogPilePos(S) : null);
@@ -51470,7 +51520,13 @@ const CAMP_MODALS = (() => {
     const termsTxt = `${title} ${optTxt}`;
     const give = [], get = [];
 
-    if (x.k === 'lodge' || /постой/i.test(title)) {
+    if (x.k === 'lodge') { // ИВ0: the hero asks for a roof — he pays, the host gives the roof
+      const r = Number.isFinite(x.rent) ? String(x.rent).replace('.', ',') : null;
+      give.push(r ? `${r} ${ruPl(r, 'мера', 'меры', 'мер')} зерна в год` : 'Плата зерном каждый год');
+      const host = x.O != null && S._a.get(x.O);
+      get.push(host ? `Крыша в избе ${SIM.nameCase(host, 'genitive')}` : 'Крыша над головой');
+      get.push('Зимой не в шалаше');
+    } else if (/постой/i.test(title)) {
       give.push('Кров в вашей избе');
       const mG = title.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i) || optTxt.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i);
       get.push(mG ? `${mG[1]} ${ruPl(mG[1], 'мера', 'меры', 'мер')} зерна в год` : 'Плата зерном каждый год');
@@ -51516,7 +51572,7 @@ const CAMP_MODALS = (() => {
     if (!a) return '';
     const grain = typeof measW === 'function' ? measW(a.wealth) : `${Math.round(a.wealth || 0)} мер`;
     const logs = S.hero && S.hero.logs >= 0.05 ? ` · ${S.hero.logs.toFixed(1).replace('.', ',')} воза брёвен` : '';
-    const roof = a.house && !a.lodger ? ' · свой дом' : a.house ? ' · на постое' : ' · шалаш';
+    const roof = ` · ${heroRoofWords().low}`; // ИВ0
     return `У вас: ${grain}${logs}${roof}`;
   }
 
@@ -51557,11 +51613,12 @@ const CAMP_MODALS = (() => {
   function seasonChoiceOptionsHtml(x, isPlace) {
     const useGrid = !isPlace && x.opts.length >= 3;
     const h = heroA();
-    const logsNow = S.hero ? (S.hero.logs || 0) : 0;
     const optsHtml = x.opts.map(([k, label, then], idx) => {
       let badge = extractCostBadge(then);
-      if (x.k === 'season' && k === 'roof' && !badge && !h?.house) {
-        badge = { text: logsNow >= 0.05 ? `${logsNow.toFixed(1).replace('.', ',')}/6 возов` : 'первая крыша', tone: 'wood' };
+      if (x.k === 'season' && k === 'roof' && !badge) { // ИВ0: the stage of his own house, as on the HUD
+        const rr = heroRoofWords().r, b = rr && rr.live !== 'own' ? rr.build : null;
+        if (b) badge = { text: b.stage === 'ready' ? 'изба готова' : b.stage === 'frame' ? `сруб ${b.pct}\u00A0%` : b.stage === 'enough' ? 'леса хватает' : `${b.logs.toFixed(1).replace('.', ',')}/${b.need} возов`, tone: 'wood' };
+        else if (rr && rr.live !== 'own') badge = { text: 'первая крыша', tone: 'wood' };
       }
       const ico = iconForOpt(k, label);
       return `<button type="button" class="cm-card-opt${idx === 0 && !useGrid ? ' primary' : ''}${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">

@@ -173,6 +173,8 @@ function askDay(S) {
   if (!a) return;
   if (H.decide && a.feud && !a.feud.done && !a.feud.asked && S.tick - a.feud.t < 30) askFeud(S, a);
   if (!H.asks || !H.asks.length) return;
+  // ИВ0: a request for a roof loses its sense once the family has one (its own house was raised, kin took it in)
+  for (const x of H.asks.slice()) if (x.k === 'lodge' && a.house) H.asks.splice(H.asks.indexOf(x), 1);
   for (const x of H.asks.slice()) if (S.tick >= x.until) { H.asks.splice(H.asks.indexOf(x), 1); askResolve(S, a, x, x.def, true); }
 }
 function askResolve(S, a, x, opt, late) {
@@ -219,6 +221,7 @@ function askResolve(S, a, x, opt, late) {
     return said('Вы держитесь веры отцов. Соседи косятся');
   }
   if (x.k === 'lodge') {
+    if (a.house) return opt === 'yes' ? said('Поздно: крыша у вас уже есть', false) : said(a.lodger ? 'Вы остаётесь там, где живёте' : 'Вы остаётесь в своём доме'); // ИВ0
     if (opt === 'yes') {
       const r = ryadPropose(S, { kind: 'lodge', from: a.id, to: x.O, years: LODGE_YEARS, rent: x.rent });
       return said(r.ok ? `Вы проситесь на постой к ${o ? nameCase(o, 'dative') : 'хозяину'}: ответ — на рассвете` : `Не вышло: ${r.why}`, r.ok);
@@ -266,10 +269,13 @@ function askResolve(S, a, x, opt, late) {
 }
 // helpers for the reasons, in words
 function yrsOld(o) { const n = Math.floor(o.age); return `${n} ${pl(n, 'год', 'года', 'лет')}`; }
-function trustLine(a, o) { const t = (a.trust && a.trust[o.id]) || 0; return t > 0.3 ? `${o.name} вам по душе` : t > 0.1 ? `вы с ${nameCase(o, 'instrumental')} ладите` : t < -0.2 ? `${o.name} вам не по душе` : t < -0.05 ? `вы с ${nameCase(o, 'instrumental')} не ладите` : `вы почти не знаете ${nameCase(o, 'accusative')}`; }
+function trustLine(a, o) {
+  const b = (a.bonds && a.bonds[o.id]) || (o.bonds && o.bonds[a.id]); // ИВ0: a rival or an enemy is never «по душе» on the same card
+  if (b && (b[0] === 'rival' || b[0] === 'enemy')) return `${o.name} — ${b[0] === 'enemy' ? 'ваш враг' : fem(o, 'ваш соперник', 'ваша соперница')}`;
+  const t = (a.trust && a.trust[o.id]) || 0; return t > 0.3 ? `${o.name} вам по душе` : t > 0.1 ? `вы с ${nameCase(o, 'instrumental')} ладите` : t < -0.2 ? `${o.name} вам не по душе` : t < -0.05 ? `вы с ${nameCase(o, 'instrumental')} не ладите` : `вы почти не знаете ${nameCase(o, 'accusative')}`; }
 function bondLine(S, a, o) { const b = bondOf(a, o); return b ? `${BOND_RU[b[0]] || b[0]}` : ''; }
 // for the page: the open questions, the last answer
-function heroAsks(S) { const H = S.hero; if (!H) return { asks: [], last: null }; return { asks: (H.asks || []).map(x => ({ ...x, left: Math.max(0, x.until - S.tick) })), last: H.last1 || null, decide: !!H.decide }; }
+function heroAsks(S) { const H = S.hero; if (!H) return { asks: [], last: null }; const a = S._a.get(H.id); return { asks: (H.asks || []).filter(x => !(x.k === 'lodge' && a && a.house)).map(x => ({ ...x, left: Math.max(0, x.until - S.tick) })), last: H.last1 || null, decide: !!H.decide }; }
 
 /* ---------- Замысел: дорога к власти (m81) ---------- */
 // The world already raises leaders by its rules: the one with weight and ambition gathers those who trust him more than

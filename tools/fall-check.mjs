@@ -28,7 +28,7 @@ const S = M.newWorld(SEED, {});
 const g0 = S.groups.filter(g => g.members.length >= 8).sort((a, b) => b.members.length - a.members.length || a.id - b.id)[0];
 const hid = g0.leader; M.setHero(S, hid); q(S, 'decide', { on: true });
 const seen = new Set();
-// a real coup by the rule of the world (no forcing): on this seed the hero chief is deposed in the 14th year
+// a real coup by the rule of the world (no forcing): on this seed the hero chief is deposed in the 14th year (on m96, in the 6th)
 let fall = null;
 while (S.tick < 30 * 360 && !fall && S._a.has(hid)) { answerAll(S, seen, x => x.k === 'fall'); M.step(S); fall = M.heroAsks(S).asks.find(x => x.k === 'fall'); }
 assert.ok(fall, 'переворот случился и герой спрошен');
@@ -49,7 +49,7 @@ const play = opt => {
   const L1 = W._a.get(fall.who), trust0 = L1 ? (L1.trust[hid] || 0) : 0;
   if (opt) q(W, 'answer', { ask: fall.id, opt });
   const kinds = [];
-  for (let d = 0; d < (opt ? 5 : 40); d++) { for (const x of M.heroAsks(W).asks) if (!s2.has(x.id)) kinds.push([x.k, (x.why || [])[0] || '']); answerAll(W, s2); M.step(W); }
+  for (let d = 0; d < (opt ? 5 : 40); d++) { for (const x of M.heroAsks(W).asks) if (!s2.has(x.id)) kinds.push([x.k, (x.why || []).join(' · ')]); answerAll(W, s2); M.step(W); }
   const a = W._a.get(hid), F = M.heroFall(W);
   return { W, a, L1: W._a.get(fall.who), trust0, F, kinds };
 };

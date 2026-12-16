@@ -12,7 +12,10 @@ function seasonParts(a) {
   const v = seasonNow(), T = v && v.now; if (!T) return null;
   const who = id => S._a.get(id);
   let tail = '';
-  if (T.k === 'roof') tail = T.frame != null ? `сруб вашей избы поднят на ${T.frame} из ста` : T.logs >= T.need ? 'брёвен хватает: ваша изба — следующая' : `брёвен ${numW(T.logs)} из ${T.need} возов`;
+  if (T.k === 'roof') { // ИВ0: the same stages as the HUD (SIM.heroRoof)
+    const b = heroRoofWords().r?.build;
+    tail = !b ? 'ваша изба стоит' : b.stage === 'ready' ? 'изба готова, переезд к началу месяца' : b.stage === 'frame' ? `сруб вашей избы поднят на ${b.pct} из ста` : b.stage === 'enough' ? `брёвен хватает: ${b.next ? 'ваша изба — следующая' : 'изба ждёт очереди'}` : `брёвен ${numW(b.logs)} из ${numW(b.need)} возов`;
+  }
   else if (T.k === 'hunt') tail = `добыто ${measW(T.got)}${T.luck ? `, ${T.luck}` : ''}`;
   else if (T.k === 'court') {
     const liked = (T.liked || []).filter(x => x.t > 0.2).map(x => x.name), seen = (T.liked || []).map(x => x.name);
@@ -72,13 +75,13 @@ function workCard() {
   if (mainRunner.busy) mainRunner.reset();
   syncPlay();
   const v = SIM.heroWork(S), draft = pendingWork();
-  const job = a.war ? 'в походе' : a.car ? 'в пути' : JOB[a.job] || 'без дела';
+  const away = a.war ? ' · в походе' : a.car ? ' · в пути' : ''; // ИВ0: the header names the season's work, not the village's job of the day
   const next = draft && (S.heroOrders || []).find(([id]) => id === draft.id);
   const desc = draft ? 'На рассвете — ' + (next?.[1] || 'смена дела') : v.why ||
     [v.cost, 'Новое дело начнётся на рассвете. В следующем сезоне вы снова выберете занятие.'].filter(Boolean).join(' ');
   box.classList.remove('dock-side');
   box.style.setProperty('--c', C.slate);
-  box.innerHTML = `<em>Сегодня · ${esc(a.name)} ${esc(job)}</em><strong>${esc(w.label)}</strong>
+  box.innerHTML = `<em>Дело на сезон · ${esc(a.name)}${away}</em><strong>${esc(w.label)}</strong>
     <p>${esc(w.tail)}${w.last ? ' · ' + esc(w.last) : ''}</p>
     <p class="who">${esc(desc)}</p>
     <div class="hero-picks choice-opts">${draft ? '<button type="button" class="hero-pick" data-undo-work>Отменить смену дела</button>' :

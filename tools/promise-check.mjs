@@ -1,5 +1,6 @@
 // КМ10.3 «Обещания — условия власти»: node tools/promise-check.mjs [островов] [--old=путь-к-sim.cjs]
-// The islands 5000 + 7919·i, after the 2nd, 4th, 6th and 8th year. In the largest village the hero is the first grown-up
+// The islands 5000 + 7919·i, after each year from the 2nd to the 9th (until m96 only the even years; the scene is rare and
+// the world shuffles with each model change, so it looks in more years). In the largest village the hero is the first grown-up
 // (not the chief) who already has enough people behind him to take power.
 // 1. Before the gathering: he gives every promise he can.
 //    - Those it speaks to trust him more and are written down as its backers.
@@ -28,8 +29,8 @@ const act = (S, kind, args) => { const id = `p${++n}`; assert.ok(SIM.queueDayInt
 const answerAll = S => { for (const x of SIM.heroAsks(S).asks) act(S, 'answer', { ask: x.id, opt: x.def }); };
 const T = { scenes: 0, given: 0, backers: 0, trustUp: 0, refused: 0, chief: 0, kept: 0, keptBroken: 0, broken: 0, chron: 0, cooled: 0, left: 0 }, lines = [];
 
-for (let i = 0; i < ISL * 4; i++) {
-  const seed = 5000 + 7919 * (i >> 2), y0 = [2, 4, 6, 8][i & 3], S0 = SIM.newWorld(seed, {});
+for (let i = 0; i < ISL * 8; i++) {
+  const seed = 5000 + 7919 * (i >> 3), y0 = 2 + (i & 7), S0 = SIM.newWorld(seed, {});
   while (S0.tick < 360 * y0) SIM.step(S0);
   const base = SIM.serialize(S0);
   const g0 = S0.groups.filter(x => x.home && !x.dead && x.members.length >= 6 && x.gov !== 'assembly').sort((p, q) => q.members.length - p.members.length)[0];

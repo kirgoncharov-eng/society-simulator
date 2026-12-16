@@ -65,16 +65,29 @@ assert.ok(roin && thief, 'the scene has changed');
 
 // 3. the register of rights
 {
-  const S = clone(base);
-  // Use the mill that is built on this island. The observer and theft scenes can use other villagers.
-  const host = S.groups.find(g => g.name === 'Дело Севи' && g.home && !g.dead);
-  assert.ok(host, 'the mill village has changed');
-  const contributor = S.agents.find(a => a.group === host.id && a.name === 'Олха');
-  assert.ok(contributor, 'the mill contributor has changed');
-  SIM.setHero(S, contributor.id);
-  const r = SIM.propose(S, { from: contributor.id, to: host.id, kind: 'mill', grain: 10, days: 30, rent: 5, years: 4, until: S.tick + 360 });
-  assert.ok(r.ok);
-  for (let i = 0; i < 400 && SIM.dealView(S, r.id).state !== 'paying'; i++) SIM.step(S);
+  // Find a village where a resident's mill gets built. Until m96 the scene used fixed names on the observer's island
+  // (Олха, «Дело Севи»); the world shuffles with every model change, so it looks for them, on islands of its own. On m96
+  // the mill is built on seed 147542 in year 10; if no village builds it, try another year or island.
+  const RIGHT_SCENES = process.env.RIGHT_SCENES ? JSON.parse(process.env.RIGHT_SCENES) : [[147542, 10], [28757, 10]];
+  let S, contributor, host, r;
+  for (const [seed, y0] of RIGHT_SCENES) {
+    if (S) break;
+    const W = SIM.newWorld(seed, {}); run(W, 360 * y0);
+    for (const g of W.groups) {
+      if (S || !g.home || g.dead) continue;
+      for (const id of g.members) {
+        const b = W._a.get(id);
+        if (S || !b || b.age < 18 || b.id === g.leader || b.wealth < 12) continue;
+        const T = clone(W), a = T._a.get(id), h = T.groups.find(x => x.id === g.id);
+        SIM.setHero(T, a.id);
+        const p = SIM.propose(T, { from: a.id, to: h.id, kind: 'mill', grain: 10, days: 30, rent: 5, years: 4, until: T.tick + 720 });
+        if (!p.ok) continue;
+        for (let i = 0; i < 760 && /^(offer|open)$/.test(SIM.dealView(T, p.id).state); i++) SIM.step(T);
+        if (SIM.dealView(T, p.id).state === 'paying') { S = T; contributor = a; host = h; r = p; }
+      }
+    }
+  }
+  assert.ok(S, 'no village on the island builds a mill for a resident');
   const d = SIM.dealView(S, r.id);
   assert.equal(d.state, 'paying', 'the mill is built');
   const right = SIM.rightsOf(S, contributor.id).find(x => x.what === 'rent');

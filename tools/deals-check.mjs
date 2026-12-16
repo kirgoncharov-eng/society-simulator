@@ -94,9 +94,10 @@ console.log(`day ${evE.t}: ${evE.text} — ${evE.why}`);
 
 let millDone = 0;
 // 4. the mill for three: a resident brings a river village and neighbours without a mill together. The scene needs the
-// neighbours' village to live through the years of the right. On m89 this happens on seed 107947; if the village falls
-// apart, try another year or island.
-const MILL_SCENES = process.env.MILL_SCENES ? JSON.parse(process.env.MILL_SCENES) : [[107947, 10], [60433, 10], [28757, 13]];
+// neighbours' village to live through the years of the right. On m89 this happened on seed 107947; on m96 (the house raised
+// for a family goes to it) the world shuffled and it happens on 92109, 139623 (year 13) and 147542 (year 10). If the village
+// falls apart, try another year or island.
+const MILL_SCENES = process.env.MILL_SCENES ? JSON.parse(process.env.MILL_SCENES) : [[92109, 13], [139623, 13], [147542, 10], [107947, 10]];
 for (const [seed, y0] of MILL_SCENES) {
   const S = SIM.newWorld(seed, {}); run(S, 360 * y0);
   let isan, elan, nuto, olro, roin;

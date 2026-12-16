@@ -152,6 +152,8 @@ assert.equal(turn._a.get(64).job, 'wood');
 assert.equal(turn.hero.logs, timber);
 playTo(turn, 246);
 assert.ok(turn.hero.logs > timber);
+// a question about the work that opened this morning is answered first (on m96 one opens on day 246)
+const open = first(turn); if (open) { send(turn, 'answer', { ask: open.id, opt: open.def }); SIM.step(turn); }
 change(turn, 'hunt'); SIM.step(turn);
 assert.equal(turn.hero.task.luck, luck);
 playTo(saved, 259);
