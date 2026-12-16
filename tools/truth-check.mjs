@@ -5,9 +5,18 @@
 //   соседа правда вдвое ближе, чем свой; расстояния карта меряет сама, мимо движка;
 // — и приходит, когда это правда: на сиде 20838 свой лес деревни вырублен нарочно;
 // — в названиях общин нет чужих этому миру слов.
+// ИВ0 «Правда экрана» — экран не говорит неправды о герое:
+// — вопрос «Своей избы пока нет» не висит (и не виден странице), когда у героя уже есть крыша;
+// — «Вы остаётесь в шалаше» не говорится тому, у кого есть дом;
+// — изба героя идёт одной дорогой (SIM.heroRoof): брёвна → леса хватает → сруб → готова → свой дом; при своём доме стройки нет,
+//   сруб — тот, что движок ставит семье героя (site.forH);
+// — совет сезона по умолчанию предлагает дело, которым герой занят (если оно ещё открыто ему);
+// — соперник или враг не «по душе» в строках вопроса;
+// — в странице нет чужого текста демо-сцены Рохи и Миро в итоге дня и падежа «родом с Стольный Берег».
 // --report: только печатает замер, без порогов (для цифр «до»).
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const M = require('../dist/sim.cjs');
@@ -76,9 +85,73 @@ for (const c of cards) console.log(`  сид ${c.seed} · день ${c.t} · «$
 console.log(`truth: свой лес вырублен нарочно (сид 20838): карточка ${forced.length ? `пришла на день ${forced[0].t} — ${forced[0].why}` : 'не пришла'}`);
 const bad = [...names].filter(x => FOREIGN.test(x));
 console.log(`truth: названий общин ${names.size}, чужих слов: ${bad.length ? bad.join(', ') : 'нет'}`);
+
+// ИВ0: one hero per island lives through several years; he builds his own house, answers the rest by the rule's word,
+// and once a year turns a roof down to see what the answer says
+const STAGE = { logs: 0, enough: 1, frame: 2, ready: 3 };
+const iv = { days: 0, stale: 0, shack: 0, ownBuild: 0, wrongSite: 0, back: 0, defs: 0, defWrong: 0, liked: 0, stages: {}, owns: 0 };
+function liveIV(seed, years) {
+  const S = M.newWorld(seed, {});
+  const h = S.agents.filter(a => a.age >= 18 && a.age < 30 && a.group && a.role !== 'leader' && !a.spouse).sort((a, b) => a.id - b.id)[0];
+  if (!h) return;
+  M.setHero(S, h.id);
+  let n = 0, best = -1, wasOwn = false, said = null;
+  const q = (kind, a) => assert.ok(M.queueDayIntent(S, { id: 'iv' + ++n, day: S.tick, revision: 1, kind, args: a }));
+  q('decide', { on: true });
+  const seen = new Set();
+  while (S.tick < years * 360 && S._a.has(h.id) && !S.hero.dead) {
+    const a = S._a.get(h.id), g = a.group && S._g.get(a.group);
+    iv.days++;
+    const v = M.heroAsks(S);
+    // the page never sees a request for a roof once there is one
+    if (a.house && v.asks.some(x => x.k === 'lodge')) iv.stale++;
+    // what the last answer said
+    if (v.last && v.last !== said && v.last.t === S.tick - 1) { said = v.last; if (said.txt === 'Вы остаётесь в шалаше' && a.house && iv.prevHouse) iv.shack++; }
+    iv.prevHouse = !!a.house;
+    // one road for the house
+    const r = M.heroRoof(S);
+    if (r && r.live === 'own') { if (r.build) iv.ownBuild++; if (!wasOwn) iv.owns++; wasOwn = true; }
+    if (r && r.build) {
+      iv.stages[r.build.stage] = (iv.stages[r.build.stage] || 0) + 1;
+      if (r.build.stage === 'frame' && !(g && g.site && g.site.kind === 'house' && g.site.x === r.build.x && g.site.y === r.build.y)) iv.wrongSite++;
+      const k = STAGE[r.build.stage];
+      if (k < best) iv.back++;
+      best = Math.max(best, k);
+    }
+    for (const x of v.asks) {
+      if (seen.has(x.id)) continue;
+      seen.add(x.id);
+      // a rival or an enemy is not «по душе»
+      const o = x.who != null && S._a.get(x.who), b = o && ((a.bonds && a.bonds[o.id]) || (o.bonds && o.bonds[a.id]));
+      if (b && (b[0] === 'rival' || b[0] === 'enemy') && (x.why || []).some(w => /по душе|ладите/.test(w) && w.includes(o.name))) iv.liked++;
+      if (x.k === 'season') {
+        const last = (S.hero.seasons || []).slice(-1)[0];
+        if (last && last.key === S.hero.seasonAsked - 1 && last.k !== 'help' && x.opts.some(p => p[0] === last.k) && !x.opts.some(p => p[0] === 'rule')) { iv.defs++; if (x.def !== last.k) iv.defWrong++; }
+      }
+      const opt = x.k === 'season' ? (x.opts.some(p => p[0] === 'roof') && !(r && r.live === 'own') ? 'roof' : x.def) : x.k === 'lodge' && S.tick % 360 < 180 ? 'no' : x.def;
+      q('answer', x.k === 'season' ? { ask: x.id, opt, keep: false } : { ask: x.id, opt });
+    }
+    M.step(S);
+  }
+}
+const ivIslands = Math.max(4, islands);
+for (let i = 0; i < ivIslands; i++) liveIV(5000 + 7919 * i, Math.max(3, years + 1));
+const page = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
+const pageLies = ['Миро трудился на общем поле один', 'Миро работал на поле один', 'Полный день рубки на свою избу', 'родом с ${esc(boat.shore)}', '/6 возов'].filter(t => page.includes(t));
+console.log(`truth ИВ0: ${ivIslands} героев, ${iv.days} дней; висящих «Своей избы пока нет» при крыше ${iv.stale}; «остаётесь в шалаше» при доме ${iv.shack}`);
+console.log(`truth ИВ0: изба — дней по стадиям ${JSON.stringify(iv.stages)}, своих домов ${iv.owns}; стройка при своём доме ${iv.ownBuild}, сруб не тот ${iv.wrongSite}, шагов назад ${iv.back}`);
+console.log(`truth ИВ0: советов с прошлым делом ${iv.defs}, по умолчанию не оно ${iv.defWrong}; соперник «по душе» ${iv.liked}; чужой текст в странице: ${pageLies.length ? pageLies.join(' | ') : 'нет'}`);
 if (!report) {
   assert.equal(lies.length, 0, 'карточка о вырубленном лесе при лесе рядом');
   assert.ok(forced.length > 0, 'карточка не приходит, даже когда своего леса правда нет');
   assert.equal(bad.length, 0, 'чужие слова в названиях общин');
+  assert.equal(iv.stale, 0, 'вопрос о постое при своей крыше');
+  assert.equal(iv.shack, 0, '«остаётесь в шалаше» при доме');
+  assert.equal(iv.ownBuild + iv.wrongSite + iv.back, 0, 'изба героя идёт не одной дорогой');
+  assert.ok(iv.owns > 0 && iv.stages.frame > 0, 'ни один герой не дошёл до своего сруба и дома — проверка ничего не видит');
+  assert.ok(iv.defs > 0, 'ни одного совета с прошлым делом — проверка ничего не видит');
+  assert.equal(iv.defWrong, 0, 'совет сезона по умолчанию предлагает не текущее дело');
+  assert.equal(iv.liked, 0, 'соперник или враг «по душе»');
+  assert.equal(pageLies.length, 0, 'чужой текст на странице');
   console.log('truth: ok');
 }

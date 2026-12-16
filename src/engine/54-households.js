@@ -75,9 +75,11 @@ function householdsMonth(S) {
       const i = homeless.findIndex(([k]) => k === g.queueFirst);
       if (i < 0 || S.tick - (g.queueT || 0) > 720) { g.queueFirst = null; g.queueT = null; } else if (i > 0) homeless.unshift(homeless.splice(i, 1)[0]);
     }
+    // ИВ0 (m96): a house raised for a family that still waits for a roof is that family's; others take it only when it has none
+    const waiting = new Set(homeless.filter(([, ms]) => settled(ms)).map(([k]) => k));
     for (const [k, ms] of homeless) {
       const H = S._a.get(k);
-      let h = settled(ms) ? live.find(x => !owned.has(x.id) && !x.owner && x.forH === H.id) || live.find(x => !owned.has(x.id) && !x.owner) : null;
+      let h = settled(ms) ? live.find(x => !owned.has(x.id) && !x.owner && x.forH === H.id) || live.find(x => !owned.has(x.id) && !x.owner && !(x.forH && x.forH !== H.id && waiting.has(x.forH))) : null;
       if (h) {
         owned.add(h.id); h.owner = H.id; h.oname = H.name; h.emptyT = null;
         const sp = H.spouse && S._a.get(H.spouse); h.spouseOf = sp ? sp.id : null;

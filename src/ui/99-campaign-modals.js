@@ -99,7 +99,13 @@ const CAMP_MODALS = (() => {
     const termsTxt = `${title} ${optTxt}`;
     const give = [], get = [];
 
-    if (x.k === 'lodge' || /постой/i.test(title)) {
+    if (x.k === 'lodge') { // ИВ0: the hero asks for a roof — he pays, the host gives the roof
+      const r = Number.isFinite(x.rent) ? String(x.rent).replace('.', ',') : null;
+      give.push(r ? `${r} ${ruPl(r, 'мера', 'меры', 'мер')} зерна в год` : 'Плата зерном каждый год');
+      const host = x.O != null && S._a.get(x.O);
+      get.push(host ? `Крыша в избе ${SIM.nameCase(host, 'genitive')}` : 'Крыша над головой');
+      get.push('Зимой не в шалаше');
+    } else if (/постой/i.test(title)) {
       give.push('Кров в вашей избе');
       const mG = title.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i) || optTxt.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i);
       get.push(mG ? `${mG[1]} ${ruPl(mG[1], 'мера', 'меры', 'мер')} зерна в год` : 'Плата зерном каждый год');
@@ -145,7 +151,7 @@ const CAMP_MODALS = (() => {
     if (!a) return '';
     const grain = typeof measW === 'function' ? measW(a.wealth) : `${Math.round(a.wealth || 0)} мер`;
     const logs = S.hero && S.hero.logs >= 0.05 ? ` · ${S.hero.logs.toFixed(1).replace('.', ',')} воза брёвен` : '';
-    const roof = a.house && !a.lodger ? ' · свой дом' : a.house ? ' · на постое' : ' · шалаш';
+    const roof = ` · ${heroRoofWords().low}`; // ИВ0
     return `У вас: ${grain}${logs}${roof}`;
   }
 
@@ -186,11 +192,12 @@ const CAMP_MODALS = (() => {
   function seasonChoiceOptionsHtml(x, isPlace) {
     const useGrid = !isPlace && x.opts.length >= 3;
     const h = heroA();
-    const logsNow = S.hero ? (S.hero.logs || 0) : 0;
     const optsHtml = x.opts.map(([k, label, then], idx) => {
       let badge = extractCostBadge(then);
-      if (x.k === 'season' && k === 'roof' && !badge && !h?.house) {
-        badge = { text: logsNow >= 0.05 ? `${logsNow.toFixed(1).replace('.', ',')}/6 возов` : 'первая крыша', tone: 'wood' };
+      if (x.k === 'season' && k === 'roof' && !badge) { // ИВ0: the stage of his own house, as on the HUD
+        const rr = heroRoofWords().r, b = rr && rr.live !== 'own' ? rr.build : null;
+        if (b) badge = { text: b.stage === 'ready' ? 'изба готова' : b.stage === 'frame' ? `сруб ${b.pct}\u00A0%` : b.stage === 'enough' ? 'леса хватает' : `${b.logs.toFixed(1).replace('.', ',')}/${b.need} возов`, tone: 'wood' };
+        else if (rr && rr.live !== 'own') badge = { text: 'первая крыша', tone: 'wood' };
       }
       const ico = iconForOpt(k, label);
       return `<button type="button" class="cm-card-opt${idx === 0 && !useGrid ? ' primary' : ''}${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">

@@ -109,7 +109,9 @@ function askSeason(S, a, g) {
   if (H.habitWhy) { why.unshift(`вас позвали: ${H.habitWhy}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
   why.push(`ваш запас — ${fmtM(a.wealth)}; ${SEASON_FLAVOR[s]}`);
   roofChoices(S, a, g, opts, why, data);
-  ask(S, 'season', { ...data, title: `${SEASON_NOM[s]} ${Math.floor(S.tick / 360)}-го года: чем займётесь?`, why, def: chief ? 'rule' : 'serve', opts, help: help.map(t => t.head), s });
+  // ИВ0: the default is the work he is already doing (if it is still open to him), not the village's call
+  const same = !chief && last && last.key === H.seasonAsked - 1 && last.k !== 'help' && opts.some(p => p[0] === last.k) ? last.k : null;
+  ask(S, 'season', { ...data, title: `${SEASON_NOM[s]} ${Math.floor(S.tick / 360)}-го года: чем займётесь?`, why, def: chief ? 'rule' : same || 'serve', opts, help: help.map(t => t.head), s });
 }
 
 /* --- the answer --- */
@@ -317,6 +319,34 @@ function seasonEnd(S, a, g, T) {
   const rec = { key: T.key, s: T.s, k: T.k, lines, ...(T.habit && { habit: 1 }) };
   (H.seasons || (H.seasons = [])).push(rec); if (H.seasons.length > 8) H.seasons.shift();
   H.task = null; a.htask = null;
+}
+// ИВ0 «Правда экрана»: one truth about the hero's roof for every screen. Where he lives (live): his own house (his or his
+// spouse's), his parents' house, kin's, a host's by a deal, a lean-to, nothing. And, while there is no own house, how his
+// own one goes (build): timber gathered → enough timber, waiting for its turn → the frame rising → raised, moving in. Read-only.
+function heroRoof(S) {
+  const H = S.hero, a = H && S._a.get(H.id); if (!a) return null;
+  const g = a.group && S._g.get(a.group);
+  if (!g || !g.home) return { live: 'road', build: null };
+  const [k, ms] = heroFamily(S, g, a), need = roofCost(g), logs = Math.round((H.logs || 0) * 10) / 10;
+  const h = houseOf(g, a.house), o = h && h.owner && S._a.get(h.owner);
+  let live = 'none', host = null;
+  if (h && o && (o.id === a.id || o.id === a.spouse)) live = 'own';
+  else if (h && o) {
+    const sp = a.spouse && S._a.get(a.spouse), par = p => p && (o.id === p.father || o.id === p.mother);
+    live = par(a) || par(sp) ? 'parents' : kin(o, a) || (sp && kin(o, sp)) ? 'kin' : 'lodge';
+    host = { id: o.id, name: o.name };
+  } else if (h) live = 'kin';
+  else if (a.shel || a.shelter) live = 'shelter';
+  if (live === 'own' || hasOwnRoof(S, g, ms.filter(m => m.id === a.id || m.id === a.spouse))) return { live: 'own', build: null };
+  const site = g.site && g.site.kind === 'house' && g.site.forH === k ? g.site : null;
+  const T = H.task, roofWork = !!(T && T.k === 'roof');
+  let build = null;
+  const ready = livingHouses(g).find(x => x.forH === k && !x.owner); // raised, the family moves in at the month's turn
+  if (ready) build = { stage: 'ready', x: ready.x, y: ready.y, logs, need };
+  else if (site) build = { stage: 'frame', pct: Math.max(1, Math.min(99, Math.round(100 * (site.prog || 0) / Math.max(1, site.need || 1)))), x: site.x, y: site.y, logs, need };
+  else if (logs >= need) build = { stage: 'enough', logs, need, next: !!(g.yardNext && g.yardNext.head === k) };
+  else if (logs > 0 || roofWork) build = { stage: 'logs', logs, need };
+  return { live, host, build };
 }
 // for the page: the season's work now, its progress, and the past seasons
 function heroSeason(S) {

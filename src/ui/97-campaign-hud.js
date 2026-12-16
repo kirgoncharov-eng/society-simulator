@@ -354,21 +354,16 @@ const CAMP_HUD = (() => {
     }
     if (!g) return 'Одиночка';
     if (a.role === 'leader') return `Глава`;
+    const hasWork = S.hero && S.hero.task && S.hero.decide; // ИВ0: the work line below says what he does; no second answer here
     if (a.role === 'retainer') return 'Дружинник';
     if (a.role === 'priest') return 'Жрец';
     const jobMap = typeof JOB !== 'undefined' ? JOB : {};
     const j = g.home && jobMap[a.job] ? jobMap[a.job] : '';
-    if (j && j !== 'без дела') return j[0].toUpperCase() + j.slice(1);
+    if (j && j !== 'без дела' && !hasWork) return j[0].toUpperCase() + j.slice(1);
     return g.home ? sexW(a, 'Общинник', 'Общинница') : 'Переселенец';
   }
 
-  function heroRoofState(a, g) {
-    if (!g || !g.home) return { text: 'В пути', warn: false, tip: 'Община ищет место для деревни' };
-    if (a.house && !a.lodger) return { text: 'Свой дом', warn: false, tip: 'Своя изба защищает зимой' };
-    if (a.house && a.lodger) return { text: 'На постое', warn: false, tip: 'Живёте в чужой избе по уговору' };
-    if (a.shel || a.shelter) return { text: 'Шалаш', warn: true, tip: 'В шалаше зимой легко заболеть' };
-    return { text: 'Без крыши', warn: true, tip: 'Нет крова — нужен постой или своя изба' };
-  }
+  function heroRoofState() { return heroRoofWords(); } // ИВ0: one truth with the hero sheet and the council
 
   function heroCurrentWorkShort(a, g) {
     if (typeof seasonParts === 'function') {
@@ -379,6 +374,11 @@ const CAMP_HUD = (() => {
       }
     }
     if (!g || !g.home) return { text: 'Ищут берег', tip: 'Община ищет место для поселения' };
+    // ИВ0: the season's work is chosen and starts at dawn — say so, not «waiting for work»
+    const asks = (S.hero && S.hero.asks) || [];
+    const d = (S.dayIntents || []).find(x => x.status === 'draft' && x.kind === 'answer' && asks.some(q => q.id === x.args.ask && q.k === 'season'));
+    const lbl = d && typeof SEASON_WORK !== 'undefined' && SEASON_WORK[d.args.opt];
+    if (lbl) return { text: `С рассвета: ${lbl[0].toLowerCase()}${lbl.slice(1)}`, tip: 'Дело на сезон начнётся на рассвете' };
     return { text: 'Ждёт дела', tip: 'Нажмите «До вести» или откройте «Дела и род»' };
   }
 
@@ -439,7 +439,8 @@ const CAMP_HUD = (() => {
     const activeTab = document.querySelector('.ptabs [data-p].on')?.dataset.p || 'hero';
     const isRoofTask = a.htask === 'roof' || S.hero.task === 'roof' || S.hero.task?.k === 'roof';
     const heroLogs = Number.isFinite(S.hero.logs) ? S.hero.logs : 0;
-    const ownSite = g && g.site && g.site.kind === 'house' && g.site.owner === a.id ? g.site : null;
+    const build = roof.r && roof.r.live !== 'own' ? roof.r.build : null;
+    const ownSite = build && (build.stage === 'frame' || build.stage === 'ready') ? build : null; // ИВ0: the engine's own mark (forH), not site.owner
     const showForestHint = !a.house && g && g.home && isRoofTask
       && typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.forestHintAvailable === 'function'
       && DAY_SCENE.forestHintAvailable();
@@ -457,7 +458,7 @@ const CAMP_HUD = (() => {
 
     const key = [
       a.id, Math.round((a.wealth || 0) * 10), Math.round(heroLogs * 100), Math.floor(a.age), a.role, a.job, a.house, a.lodger, a.shel,
-      isRoofTask, showForestHint, ownSite ? Math.round((ownSite.prog || 0) * 10) : 0,
+      isRoofTask, showForestHint, build ? `${build.stage}:${build.pct || 0}:${build.next ? 1 : 0}` : '',
       g ? `${g.id}:${g.name}:${g.members.length}:${!!g.home}` : '0',
       asks.map(x => x.id).join(','), trouble, embersCnt, openOrds, drafts,
       rivalAlert ? `${rivalAlert.ch}:${rivalAlert.level}:${rivalAlert.n}/${rivalAlert.needN}` : '',
@@ -579,32 +580,12 @@ const CAMP_HUD = (() => {
       const openFates = !drawerClosed && activeTab === 'fates';
 
       let roofProgHtml = '';
-      if (!a.house && g && g.home && (isRoofTask || heroLogs >= 0.01 || ownSite)) {
-        if (ownSite) {
-          const pct = Math.max(4, Math.min(100, Math.round(((ownSite.prog || 0) / Math.max(1, ownSite.need || 1)) * 100)));
-          roofProgHtml = `<button type="button" class="chc-roof" data-camp="logpile" title="Показать стройку вашей избы на карте">
-            <span class="chc-roof-lbl">Сруб вашей избы · ${pct}\u00A0%</span>
+      if (build) { // ИВ0: timber → enough timber → the frame, the same words as the hero sheet
+        const pct = build.stage === 'ready' ? 100 : build.stage === 'frame' ? build.pct : Math.max(build.logs > 0 ? 5 : 0, Math.min(100, Math.round((build.logs / Math.max(1, build.need)) * 100)));
+        roofProgHtml = `<button type="button" class="chc-roof" data-camp="logpile" title="${build.stage === 'frame' || build.stage === 'ready' ? 'Показать стройку вашей избы на карте' : 'Показать ваши сложенные брёвна у двора'}">
+            <span class="chc-roof-lbl">${esc(heroBuildLine(build))}</span>
             <span class="chc-roof-bar"><i style="width:${pct}%"></i></span>
           </button>`;
-        } else {
-          let needN = 6;
-          try {
-            const hs = typeof SIM !== 'undefined' && typeof SIM.heroSeason === 'function' ? SIM.heroSeason(S) : null;
-            if (hs && Number.isFinite(hs.need)) needN = hs.need;
-            else if (hs && hs.task && Number.isFinite(hs.task.need)) needN = hs.task.need;
-          } catch (e) {}
-          const pct = Math.max(0, Math.min(100, Math.round((heroLogs / Math.max(1, needN)) * 100)));
-          const logsStr = heroLogs > 0 && heroLogs < 0.1
-            ? heroLogs.toFixed(2).replace('.', ',')
-            : heroLogs.toFixed(1).replace('.', ',');
-          const lbl = heroLogs >= needN
-            ? `Леса хватает (${logsStr} из ${needN} возов) · ждём места под сруб`
-            : `Своя изба: ${logsStr} из ${needN} возов брёвен`;
-          roofProgHtml = `<button type="button" class="chc-roof" data-camp="logpile" title="Показать ваши сложенные брёвна у двора">
-            <span class="chc-roof-lbl">${esc(lbl)}</span>
-            <span class="chc-roof-bar"><i style="width:${Math.max(heroLogs > 0 ? 5 : 0, pct)}%"></i></span>
-          </button>`;
-        }
       }
 
       hud.classList.toggle('has-roof', !!roofProgHtml);
@@ -924,7 +905,7 @@ const CAMP_HUD = (() => {
         }
         if (act === 'logpile') {
           const a = heroA(), g = a && a.group != null && S._g.get(a.group);
-          const ownSite = g && g.site && g.site.kind === 'house' && g.site.owner === a.id ? g.site : null;
+          const rb = typeof SIM.heroRoof === 'function' ? SIM.heroRoof(S) : null, ownSite = rb && rb.build && (rb.build.stage === 'frame' || rb.build.stage === 'ready') ? rb.build : null; // ИВ0
           const pos = ownSite
             ? { x: ownSite.x, y: ownSite.y }
             : (typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.heroLogPilePos === 'function' ? DAY_SCENE.heroLogPilePos(S) : null);

@@ -9,6 +9,30 @@ const sexW = (a, m, f) => (a && a.sex === 'f' ? f : m);
 const yearsW = n => { n = Math.floor(n); const d = n % 10, h = n % 100; return `${n} ${d === 1 && h !== 11 ? 'год' : d > 1 && d < 5 && (h < 12 || h > 14) ? 'года' : 'лет'}`; };
 // «3,8 меры», «1 мера», «5 мер»: a comma, as the engine writes it, and the case by the number (КМ8: Astra saw «6,4» beside «6,5»)
 const measW = v => { const r = Math.round(v * 10) / 10, n = Math.abs(r); return `${String(r).replace('.', ',')} ${n !== Math.round(n) ? 'меры' : n % 10 === 1 && n % 100 !== 11 ? 'мера' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'меры' : 'мер'}`; };
+// ИВ0 «Правда экрана»: the hero's roof in the same words on every screen (HUD, hero sheet, council), from SIM.heroRoof
+function heroRoofWords() {
+  const r = typeof SIM.heroRoof === 'function' ? SIM.heroRoof(S) : null;
+  if (!r || r.live === 'road') return { text: 'В пути', low: 'в пути', warn: false, tip: 'Община ищет место для деревни', r };
+  const ho = r.host && S._a.get(r.host.id), hg = ho ? SIM.nameCase(ho, 'genitive') : '';
+  const W = {
+    own: ['Свой дом', 'свой дом', false, 'Своя изба защищает зимой'],
+    parents: ['В доме родителей', 'в доме родителей', false, 'Живёте у родителей. Своя изба — своим лесом'],
+    kin: ['У родни', 'у родни', false, hg ? `Живёте в избе ${hg}, пока нет своей` : 'Живёте у родни, пока нет своей избы'],
+    lodge: ['На постое', hg ? `на постое у ${hg}` : 'на постое', false, hg ? `Живёте в избе ${hg} по уговору` : 'Живёте в чужой избе по уговору'],
+    shelter: ['Шалаш', 'шалаш', true, 'В шалаше зимой легко заболеть'],
+    none: ['Без крыши', 'без крыши', true, 'Нет крова — нужен постой или своя изба']
+  }[r.live] || ['Без крыши', 'без крыши', true, ''];
+  return { text: W[0], low: W[1], warn: W[2], tip: W[3], r };
+}
+// the hero's own house on its way: timber → enough timber → the frame → raised (null when he has his own house or none is begun)
+function heroBuildLine(b) {
+  if (!b) return '';
+  const n = v => String(Math.round(v * 10) / 10).replace('.', ',');
+  if (b.stage === 'ready') return 'Ваша изба готова · переезд к началу месяца';
+  if (b.stage === 'frame') return `Сруб вашей избы · ${b.pct}\u00A0%`;
+  if (b.stage === 'enough') return `Леса хватает (${n(b.need)} возов) · ${b.next ? 'ваша изба — следующая' : 'изба ждёт очереди'}. Можно сменить дело`;
+  return `Своя изба: ${n(b.logs)} из ${n(b.need)} возов брёвен`;
+}
 
 /* ----- what the hero may see ----- */
 // the chronicle in the campaign: only events he knows (an event the world has dropped stays in his own memory)
@@ -137,8 +161,8 @@ function heroHead(a, g) {
     k.grown.length ? `взрослые дети: ${k.grown.map(c => personBtn(c.id)).join(', ')}` : '',
     k.small.length ? `малых детей ${k.small.length}` : ''].filter(Boolean).join(' · ');
   if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.portraitSvg && !document.body.classList.contains('full-ui')) {
-    const roofTxt = !g || !g.home ? 'В пути' : (a.house && !a.lodger) ? 'Свой дом' : (a.house && a.lodger) ? 'На постое' : (a.shel || a.shelter) ? 'Шалаш' : 'Без крыши';
-    const roofWarn = !!(g && g.home && !a.house);
+    const rw = heroRoofWords(), roofTxt = rw.text;
+    const roofWarn = rw.warn;
     const grainWarn = (a.wealth || 0) < 3;
     return `<div class="hs-hero-head">
       <div class="hs-hero-top">
@@ -430,7 +454,7 @@ function heroIntro() {
   const path = typeof heroPath === 'function' ? heroPath(a, g) : [], cur = path.find(x => !x.done);
   const box = $('focus'); box.style.setProperty('--c', C.slate);
   box.innerHTML = `<em>${S.hero.line && S.hero.line.length ? 'Род продолжается' : 'Кто вы'}</em><strong>${esc(a.name)}, ${esc(yearsW(a.age))}</strong>
-    <p>${first ? `${sexW(a, 'Сошёл', 'Сошла')} на этот берег с первыми лодками${boat && boat.shore ? `, родом с ${esc(boat.shore)}` : ''}.` : ''} ${g ? `Ваша община — «${esc(g.name)}»${g.home ? '' : ', она ещё ищет место для деревни'}.` : 'Своих у вас нет.'}</p>
+    <p>${first ? `${sexW(a, 'Сошёл', 'Сошла')} на этот берег с первыми лодками${boat && boat.shore ? `, родом ${esc((Object.values(SIM.SHORES || {}).find(x => x.name === boat.shore) || {}).from || 'с берега ' + boat.shore)}` : ''}.` : ''} ${g ? `Ваша община — «${esc(g.name)}»${g.home ? '' : ', она ещё ищет место для деревни'}.` : 'Своих у вас нет.'}</p>
     ${S.hero.line && S.hero.line.length ? `<p>Вы продолжаете род: ${esc(S.hero.line.map(x => (SIM.personOf(S, x.id) || {}).name).filter(Boolean).join(' → '))} → ${esc(a.name)}. Что знали в семье, знаете и вы.</p>` : ''}
     <p><b>Ваша цель:</b> выжить, завести семью и вырастить детей. Когда вы умрёте, игра продолжится за вашим взрослым ребёнком.</p>
     <ul class="hero-how">
