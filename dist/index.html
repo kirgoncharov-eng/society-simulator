@@ -38350,7 +38350,9 @@ function aimRender() {
   const hud = $('campHud');
   let el = $('campAim');
   const on = heroOn() && hud && typeof SIM.heroAim === 'function';
-  document.body.classList.toggle('ci-person', !!(on && sel != null && S._a.get(sel) && !$('cardbox')?.hidden)); // ИВ6: the card of a person is the deed in hand
+  // ИВ6: while the card of another person is on screen it is the deed in hand: «Моё дело» steps aside
+  const ci = on && sel != null && sel !== S.hero.id && $('card')?.querySelector('.ci-wrap');
+  document.body.classList.toggle('ci-person', !!(ci && ci.getClientRects().length));
   if (!on) { if (el) { el.hidden = true; AIM.key = ''; } return; }
   const a = heroA(), H = S.hero;
   const k = [S.tick, H.id, H.aim || '', (S.dayIntents || []).filter(d => d.status === 'draft').length, Math.round((a.wealth || 0) * 10), Math.round((H.logs || 0) * 10),
@@ -51293,8 +51295,6 @@ const CAMP_CARDS = (() => {
   /* ----- 9. Wrap global card/renderHouseCard/renderThingCard cleanly ----- */
   if (_origCard) {
     card = function () {
-      // ИВ6: while a person's card is open it is the deed in hand: «Моё дело» steps aside and comes back on close
-      document.body.classList.toggle('ci-person', !!(sel != null && useCampaignCard() && S && S._a && S._a.get(sel)));
       if (!useCampaignCard()) return _origCard();
       if (!sel) {
         if (selHouse) { renderHouseCard(); return; }
@@ -51305,6 +51305,7 @@ const CAMP_CARDS = (() => {
       const a = S._a && S._a.get(sel);
       if (!a) return _origCard();
       renderCampaignPersonCard(a);
+      if (typeof aimRender === 'function') aimRender(); // ИВ6: «Моё дело» steps aside at once
     };
   }
   if (_origHouse) {

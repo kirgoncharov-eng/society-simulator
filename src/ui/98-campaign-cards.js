@@ -683,8 +683,6 @@ const CAMP_CARDS = (() => {
   /* ----- 9. Wrap global card/renderHouseCard/renderThingCard cleanly ----- */
   if (_origCard) {
     card = function () {
-      // ИВ6: while a person's card is open it is the deed in hand: «Моё дело» steps aside and comes back on close
-      document.body.classList.toggle('ci-person', !!(sel != null && useCampaignCard() && S && S._a && S._a.get(sel)));
       if (!useCampaignCard()) return _origCard();
       if (!sel) {
         if (selHouse) { renderHouseCard(); return; }
@@ -695,6 +693,7 @@ const CAMP_CARDS = (() => {
       const a = S._a && S._a.get(sel);
       if (!a) return _origCard();
       renderCampaignPersonCard(a);
+      if (typeof aimRender === 'function') aimRender(); // ИВ6: «Моё дело» steps aside at once
     };
   }
   if (_origHouse) {
