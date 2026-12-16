@@ -6,20 +6,36 @@ function heroFindHtml(a) {
   if (typeof SIM.findView !== 'function') return '';
   const V = SIM.findView(S, 6), near = SIM.findNear(S, 4);
   if (!V.list.length && !near.length) return '';
-  const li = f => `<li><b>${esc(f.name)}</b> <small>${esc(f.word)} · ${esc(SIM.date(f.t))}</small><br><span class="note">${esc(f.lines.join(' '))}</span></li>`;
-  const nl = x => `<li>${x.heard ? `«${esc(x.heard)}» — слышали, но не видели` : x.ruin ? 'Говорят, там было селище' : 'Место, где вы не бывали'}: ${String(x.km).replace('.', ',')} км ${esc(x.dir)}${x.can ? ` <button type="button" data-hero-look="${Math.round(x.x)},${Math.round(x.y)}" title="День пути туда и обратно: вернётесь усталым">Сходить посмотреть</button>` : V.away ? '' : ' <small>(за день не дойти)</small>'}</li>`;
-  return `<details class="rel hero-find"${V.list.length ? '' : ' open'}><summary><b>Тайны на местности</b> <small class="note">найдено ${V.total} из ${V.all}</small></summary>
-    ${V.list.length ? `<ul>${V.list.map(li).join('')}</ul>` : '<p class="note">Пока вы знаете только то, что видно от дома. Что за холмом — узнаешь, только придя.</p>'}
-    ${near.length ? `<p class="rel"><b>Рядом, но не видели</b></p>${V.away ? `<p class="note">Вы сами ${esc(V.away)}: что попадётся по пути, узнаете; сходить к месту нарочно можно, когда вернётесь.</p>` : ''}<ul>${near.map(nl).join('')}</ul>` : ''}</details>`;
+  const li = f => `<li class="hf-card">
+    <div class="hf-card-top"><b>${esc(f.name)}</b><span class="hf-tag">${esc(f.word)}</span></div>
+    <div class="hf-card-meta">${esc(SIM.date(f.t))}${f.x != null ? ` · <button type="button" class="evlink" data-goto="${Math.round(f.x)},${Math.round(f.y)}">на карте</button>` : ''}</div>
+    <p class="hf-card-txt">${esc(f.lines.join(' '))}</p>
+  </li>`;
+  const nl = x => `<li class="hf-near-card">
+    <div class="hf-near-info">
+      <b>${x.heard ? `«${esc(x.heard)}»` : x.ruin ? 'Заброшенное селище' : 'Неведомое место'}</b>
+      <span>${String(x.km).replace('.', ',')} км ${esc(x.dir)}${x.heard ? ' · слышали, но не видели' : ''}</span>
+    </div>
+    ${x.can
+      ? `<button type="button" class="hf-go-btn" data-hero-look="${Math.round(x.x)},${Math.round(x.y)}" title="День пути туда и обратно: вернётесь усталым">Сходить посмотреть</button>`
+      : V.away ? '' : '<small class="hf-far">за день не дойти</small>'}
+  </li>`;
+  return `<details class="rel hero-find hf-panel"${V.list.length ? '' : ' open'}><summary><b>Тайны на местности</b> <span class="hf-count">найдено ${V.total} из ${V.all}</span></summary>
+    <div class="hf-body">
+      ${V.list.length ? `<ul class="hf-list">${V.list.map(li).join('')}</ul>` : '<p class="note">Пока вы знаете только то, что видно от дома. Что за холмом — узнаешь, только придя.</p>'}
+      ${near.length ? `<div class="hf-subhead">Рядом, но не видели</div>${V.away ? `<p class="note">Вы сами ${esc(V.away)}: что попадётся по пути, узнаете; сходить к месту нарочно можно, когда вернётесь.</p>` : ''}<ul class="hf-near-list">${near.map(nl).join('')}</ul>` : ''}
+    </div></details>`;
 }
 // the card of a place the hero has not been to: only that it is there, which way, and the road
 function unfoundPlaceHtml(p) {
   if (typeof heroOn !== 'function' || !heroOn() || !SIM.placeFound || SIM.placeFound(S, p.id)) return '';
   const x = SIM.findNear(S, 999).find(z => z.key === 'p' + p.id), V = SIM.findView(S, 0);
   const how = x ? `${String(x.km).replace('.', ',')} км ${x.dir}` : '';
-  return `<div class="ci-wrap ci-place hero-unfound"><div class="ci-phead"><h3 class="ci-name">Место, где вы не бывали</h3></div>
+  const art = typeof CHRONICLE_ART !== 'undefined' && CHRONICLE_ART.sceneSvg
+    ? `<div class="hf-unfound-art">${CHRONICLE_ART.sceneSvg('omen', 'Место, где вы не бывали')}</div>` : '';
+  return `<div class="ci-wrap ci-place hero-unfound">${art}<div class="ci-phead"><h3 class="ci-name">Место, где вы не бывали</h3></div>
     <p class="note">${x && x.heard ? `Вы слышали о «${esc(x.heard)}», но своими глазами не видели. ` : 'Что здесь — узнаешь, только придя. '}${how ? `Отсюда ${esc(how)}.` : ''}</p>
-    ${V.away ? `<p class="note">Вы сами ${esc(V.away)}: сходить можно, когда вернётесь.</p>` : x && x.can ? `<div class="fbtn"><button type="button" data-hero-look="${Math.round(p.x)},${Math.round(p.y)}" title="День пути туда и обратно: вернётесь усталым">Сходить посмотреть</button></div>` : '<p class="note">За день туда и обратно не обернуться.</p>'}</div>`;
+    ${V.away ? `<p class="note">Вы сами ${esc(V.away)}: сходить можно, когда вернётесь.</p>` : x && x.can ? `<div class="fbtn"><button type="button" class="hf-go-btn" data-hero-look="${Math.round(p.x)},${Math.round(p.y)}" title="День пути туда и обратно: вернётесь усталым">Сходить посмотреть</button></div>` : '<p class="note">За день туда и обратно не обернуться.</p>'}</div>`;
 }
 // a letter for each new find (once; the first day's view from home is not news)
 function findTick() {
@@ -31,7 +47,10 @@ function findTick() {
   const V = SIM.findView(S, 8), low = k => k === 'ore' || k === 'salt' ? 2 : k === 'ruin' ? 1 : 0, fresh = V.list.filter(f => f.t === last.t).sort((x, y) => low(x.kind) - low(y.kind));
   if (!fresh.length) return;
   const f = fresh[0];
-  campNote(`<em>Тайна на местности · ${esc(SIM.date(S.tick))}</em><p><b>${esc(f.name)}</b> — ${esc(f.word)}. ${esc(f.lines.join(' '))}</p>${fresh.length > 1 ? `<p class="note">И ещё: ${esc(fresh.slice(1).map(x => x.name).join(', '))}.</p>` : ''}<div class="fbtn"><button type="button" data-note-find>Все находки</button></div>`, 20000);
+  const art = typeof CHRONICLE_ART !== 'undefined' && CHRONICLE_ART.sceneSvg
+    ? `<div class="cn-art">${CHRONICLE_ART.sceneSvg(f.kind === 'old' ? 'omen' : 'summer', f.name)}</div>` : '';
+  const gotoBtn = f.x != null ? `<button type="button" data-goto="${Math.round(f.x)},${Math.round(f.y)}">На карте</button>` : '';
+  campNote(`${art}<em>Тайна на местности · ${esc(SIM.date(S.tick))}</em><p><b>${esc(f.name)}</b> — ${esc(f.word)}. ${esc(f.lines.join(' '))}</p>${fresh.length > 1 ? `<p class="note">И ещё: ${esc(fresh.slice(1).map(x => x.name).join(', '))}.</p>` : ''}<div class="fbtn">${gotoBtn}<button type="button" data-note-find>Все находки</button></div>`, 20000);
 }
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-hero-look],[data-note-find]');

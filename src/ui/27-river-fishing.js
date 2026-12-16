@@ -3,6 +3,65 @@
 // and SIM.riverFishingChildPosition(plan, minute, pos). Uses existing shared instanced pools (+0 draw calls).
 
 const RIVER_SPOT_GEN = { pool: 'заводи', mouth: 'устья', riffle: 'переката' };
+const RIVER_SPOT_CAP = { pool: 'Заводь', mouth: 'Устье реки', riffle: 'Перекат' };
+
+function riverSpotRichnessWord(s) {
+  if (!s || !s.cap) return 'тихая вода';
+  const r = Math.max(0, Math.min(1, (s.stock || 0) / s.cap));
+  if (r >= 0.72) return 'рыба плещется, клёв богатый';
+  if (r >= 0.42) return 'клёв ровный';
+  if (r >= 0.18) return 'клёв слабый';
+  return 'почти пусто, вода отдыхает';
+}
+
+function pickRiverSpotAt(W0, x, y, maxR = 24) {
+  if (!W0 || typeof SIM.riverFishingView !== 'function' || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  const spots = SIM.riverFishingView(W0);
+  if (!spots || !spots.length) return null;
+  let best = null, bestD = maxR;
+  for (const s of spots) {
+    const dir = riverWaterDir(W0, s.x, s.y);
+    const dBank = Math.hypot(s.x - x, s.y - y);
+    const dWater = Math.hypot((s.x + dir.x * 8.5) - x, (s.y + dir.y * 8.5) - y);
+    const d = Math.min(dBank, dWater);
+    if (d < bestD) { bestD = d; best = s; }
+  }
+  return best;
+}
+
+function appendRiverSpotLabels3D(W0, w, h, placed3D, out, hit3D) {
+  if (!W0 || !V3 || !V3.cam || !V3.ctl) return;
+  if (typeof heroOn !== 'function' || !heroOn()) return;
+  if (W0.frozen || W0.weather?.kind === 'storm') return;
+  if (typeof SIM.riverFishingView !== 'function') return;
+  const distCam = V3.cam.position.distanceTo(V3.ctl.target);
+  if (distCam > 460) return;
+  const ha = typeof heroA === 'function' ? heroA() : null;
+  const hg = ha && ha.group != null && W0._g && W0._g.get(ha.group);
+  const origin = (hg && hg.home) || ha;
+  if (!origin) return;
+  const spots = (SIM.riverFishingView(W0) || [])
+    .map(s => ({ s, d: Math.hypot(s.x - origin.x, s.y - origin.y) }))
+    .filter(x => x.d <= 155)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 3);
+  if (!spots.length) return;
+  const v = new THREE.Vector3();
+  for (const { s } of spots) {
+    const sy0 = Math.max(WATER_Y + 0.5, gh(s.x, s.y)) + 8.5;
+    v.set(s.x, sy0, s.y).project(V3.cam);
+    if (v.z > 1 || Math.abs(v.x) > 1.02 || Math.abs(v.y) > 1.02) continue;
+    const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
+    if (sy < 92 || sy > h - 78) continue;
+    const nm = RIVER_SPOT_CAP[s.kind] || s.label || 'Рыбное место';
+    const label = `${nm} · рыбачить`;
+    const bw = Math.max(94, label.length * 6.4 + 22), bh = 22;
+    const x1 = sx - bw * 0.5, y1 = sy - bh, x2 = sx + bw * 0.5, y2 = sy + 4;
+    if (hit3D(x1, y1, x2, y2, 4)) continue;
+    placed3D.push({ x1, y1, x2, y2 });
+    out.push(`<span class="l3fish" data-fish-spot="${s.id}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px" title="Посмотреть путь и порыбачить здесь"><i>≈</i> ${esc(label)}</span>`);
+  }
+}
 
 // Direction from a bank spot toward its nearest adjacent river/sea cell
 function riverWaterDir(W0, x, y) {
@@ -110,20 +169,27 @@ function appendRiverFishing3D(W0, now, bodyCount, cargoWCount) {
 
   for (const a of W0.agents) {
     const plan = dailyRoutes.get(a.id);
-    if (!plan || plan.kind !== 'riverFish') continue;
+    const seg = plan && Array.isArray(plan.workSegments)
+      ? plan.workSegments.find(s => s.start <= S.minute && S.minute < s.end)
+      : null;
+    const isMapFish = !!(plan && plan.mapFishing && seg && seg.kind === 'riverFish');
+    const isRegFish = !!(plan && plan.kind === 'riverFish');
+    if (!isRegFish && !isMapFish) continue;
     const g = a.group && W0._g.get(a.group);
     const col = g ? hsl3(g.hue, 12) : new THREE.Color(0x9aa4a8);
     const ad = D.get(a.id) || a;
-    const atBank = S.minute >= plan.arrive && S.minute <= plan.leave;
-    const spot = plan.fishing && spots.get(plan.fishing.spot);
+    const atBank = isMapFish || (S.minute >= plan.arrive && S.minute <= plan.leave);
+    const spotId = isMapFish ? plan.mapFishing.spot : (plan.fishing && plan.fishing.spot);
+    const spot = spotId != null ? spots.get(spotId) : null;
     const dir = spot ? riverWaterDir(W0, spot.x, spot.y) : { x: 1, y: 0 };
     const rodYaw = -Math.atan2(dir.y, dir.x);
+    const gentleDip = reduce ? 0 : Math.sin(now * 0.0024 + a.id * 1.3) * 0.06;
 
-    // Fishing rod for adult sitting on the bank
+    // Fishing rod for adult sitting/standing on the bank (both regular & hero map-ordered fishing!)
     if (atBank && cargoWCount < maxW) {
       const ay = gh(ad.x, ad.y);
       const rx = ad.x + dir.x * 4.8, rz = ad.y + dir.y * 4.8;
-      setInst3(V3.cargoW, cargoWCount++, rx, ay + 4.4, rz, 1.45, 0.16, 0.16, rodYaw, 0, 0.22);
+      setInst3(V3.cargoW, cargoWCount++, rx, ay + 4.4, rz, 1.48, 0.16, 0.16, rodYaw, 0, 0.22 + gentleDip);
     }
 
     // Child accompanying parent or grandparent
@@ -213,13 +279,19 @@ function drawRiverFishingActors2D(c, W0, now, px, base) {
   c.save();
   for (const a of W0.agents) {
     const plan = dailyRoutes.get(a.id);
-    if (!plan || plan.kind !== 'riverFish') continue;
+    const seg = plan && Array.isArray(plan.workSegments)
+      ? plan.workSegments.find(s => s.start <= S.minute && S.minute < s.end)
+      : null;
+    const isMapFish = !!(plan && plan.mapFishing && seg && (seg.kind === 'riverFish' || seg.kind === 'carryFish'));
+    const isRegFish = !!(plan && plan.kind === 'riverFish');
+    if (!isRegFish && !isMapFish) continue;
     const ad = D.get(a.id) || a;
     const g = a.group && W0._g.get(a.group);
-    const spot = plan.fishing && spots.get(plan.fishing.spot);
+    const spotId = isMapFish ? plan.mapFishing.spot : (plan.fishing && plan.fishing.spot);
+    const spot = spotId != null ? spots.get(spotId) : null;
     const dir = spot ? riverWaterDir(W0, spot.x, spot.y) : { x: 1, y: 0 };
-    const atBank = S.minute >= plan.arrive && S.minute <= plan.leave;
-    const returning = S.minute > plan.leave && S.minute < plan.finish;
+    const atBank = isMapFish ? seg.kind === 'riverFish' : (S.minute >= plan.arrive && S.minute <= plan.leave);
+    const returning = isMapFish ? seg.kind === 'carryFish' : (S.minute > plan.leave && S.minute < plan.finish);
 
     if (atBank) {
       // Curved wooden rod + line + tiny bobber on water

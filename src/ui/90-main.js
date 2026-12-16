@@ -182,7 +182,12 @@ cv.addEventListener('pointerup', e => {
   }
   // Живой мир: a person speaks, any building, field, place or village opens its card
   if (typeof clickWorld === 'function' && clickWorld(x, y, 10 / view.z, best)) return;
-  if (!best && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onForestClick && DAY_SCENE.onForestClick(x, y, false)) return;
+  if (!best && typeof DAY_SCENE !== 'undefined') {
+    if (DAY_SCENE.onSiteClickAt && DAY_SCENE.onSiteClickAt(x, y)) return;
+    const rSpot = typeof pickRiverSpotAt === 'function' ? pickRiverSpotAt(S, x, y, 22) : null;
+    if (rSpot && DAY_SCENE.onRiverSpotClick && DAY_SCENE.onRiverSpotClick(rSpot)) return;
+    if (DAY_SCENE.onForestClick && DAY_SCENE.onForestClick(x, y, false)) return;
+  }
   if (!best && typeof handle2DWayClick === 'function' && handle2DWayClick(x, y, e.clientX, e.clientY)) return;
   if (typeof hideWayTip === 'function') hideWayTip(true);
   if (effectiveMode === 'centuries') return;

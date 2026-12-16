@@ -291,12 +291,15 @@ function drawOldTraces2D(c, W0, px, zoom) {
   }
 }
 
-/* ---------- 3D Subtle Chronicle Labels for Traces of the Former ---------- */
+/* ---------- 3D Subtle Chronicle Labels for Traces of the Former & КМ11.3 Mysteries ---------- */
 function appendOldTraceLabels3D(W0, w, h, placed3D, out, hit3D) {
-  if (!V3.cam || !W0.places || !W0.places.length) return;
+  if (!V3.cam) return;
   const v = new THREE.Vector3();
   const camP = V3.cam.position;
-  for (const p of W0.places) {
+  const campOn = typeof heroOn === 'function' && heroOn();
+  const drawnKeys = new Set();
+
+  for (const p of W0.places || []) {
     if (!p.old) continue;
     const py = Math.max(WATER_Y + 2, gh(p.x, p.y));
     const d = Math.hypot(p.x - camP.x, py - camP.y, p.y - camP.z);
@@ -304,13 +307,44 @@ function appendOldTraceLabels3D(W0, w, h, placed3D, out, hit3D) {
     v.set(p.x, py + (p.old === 'ford' ? 9 : 13), p.y).project(V3.cam);
     if (v.z > 1 || Math.abs(v.x) > 1.02 || Math.abs(v.y) > 1.02) continue;
     const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
-    const seen = typeof heroOn !== 'function' || !heroOn() || !SIM.placeFound || SIM.placeFound(S, p.id), nm = seen ? p.name : '?'; // КМ11.3
-    const bw = Math.max(seen ? 88 : 24, nm.length * 7.5 + 18), bh = 22;
+    if (sy < 54 || sy > h - 54) continue;
+    const seen = !campOn || !SIM.placeFound || SIM.placeFound(W0, p.id); // КМ11.3
+    const nm = seen ? p.name : '?';
+    const bw = Math.max(seen ? 88 : 28, nm.length * 7.5 + 18), bh = 22;
     const x1 = sx - bw * 0.5, y1 = sy - bh, x2 = sx + bw * 0.5, y2 = sy + 4;
     if (hit3D(x1, y1, x2, y2, 4)) continue;
     placed3D.push({ x1, y1, x2, y2 });
+    drawnKeys.add('p' + p.id);
     const sub = !seen ? '' : p.defiled ? ' · распахан' : p.sacred ? ' · святое' : '';
-    out.push(`<span class="l3 l3old" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px"${seen ? '' : ' title="Место, где вы не бывали"'}><i>${esc(nm)}${sub}</i></span>`);
+    if (seen) {
+      out.push(`<span class="l3 l3old is-click" data-place="${p.id}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px" title="Открыть карточку места"><i>${esc(nm)}${sub}</i></span>`);
+    } else {
+      out.push(`<span class="l3 l3old is-mystery" data-mystery-key="p${p.id}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px" title="Место, где вы не бывали — нажмите, чтобы посмотреть путь"><i>?</i></span>`);
+    }
+  }
+
+  // КМ11.3: also surface nearby unfound ruins, founder stones, bog ore & salt springs as clickable "?" badges in 3D
+  if (campOn && typeof SIM.findNear === 'function') {
+    const near = SIM.findNear(W0, 12) || [];
+    let added = 0;
+    for (const x of near) {
+      if (added >= 6 || !x || drawnKeys.has(x.key)) continue;
+      const py = Math.max(WATER_Y + 2, gh(x.x, x.y));
+      const d = Math.hypot(x.x - camP.x, py - camP.y, x.y - camP.z);
+      if (d > 520) continue;
+      v.set(x.x, py + 11, x.y).project(V3.cam);
+      if (v.z > 1 || Math.abs(v.x) > 1.02 || Math.abs(v.y) > 1.02) continue;
+      const sx = (v.x + 1) / 2 * w, sy = (1 - v.y) / 2 * h;
+      if (sy < 54 || sy > h - 54) continue;
+      const bw = 28, bh = 22;
+      const x1 = sx - 14, y1 = sy - bh, x2 = sx + 14, y2 = sy + 4;
+      if (hit3D(x1, y1, x2, y2, 4)) continue;
+      placed3D.push({ x1, y1, x2, y2 });
+      drawnKeys.add(x.key);
+      added++;
+      const tip = x.heard ? `Слышали о «${x.heard}» (${String(x.km).replace('.', ',')} км)` : `Место, где вы не бывали (${String(x.km).replace('.', ',')} км)`;
+      out.push(`<span class="l3 l3old is-mystery${x.can ? ' is-reach' : ''}" data-mystery-key="${esc(x.key)}" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px" title="${esc(tip)}"><i>?</i></span>`);
+    }
   }
 }
 

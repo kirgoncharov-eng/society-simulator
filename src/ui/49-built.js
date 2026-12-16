@@ -12,12 +12,22 @@ const housesW = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'изба' : n % 1
 function seenHtml(gid) {
   if (typeof heroOn !== 'function' || !heroOn() || typeof SIM.seenView !== 'function') return '';
   const V = SIM.seenView(S, gid);
-  if (!V) return '<p class="note hero-seen">Вы здесь не бывали: какой была эта деревня прежде, вы не знаете.</p>';
+  if (!V) return '<p class="note hero-seen hs-empty">Вы здесь не бывали: какой была эта деревня прежде, вы не знаете.</p>';
   // the first year, at most two between, and now
   const ys = V.years, pick = ys.length <= 4 ? ys : [ys[0], ys[Math.floor(ys.length / 3)], ys[Math.floor(2 * ys.length / 3)], ys[ys.length - 1]];
-  const row = (s, now) => `<li><b>${now ? 'Теперь' : `${s.y}-й год`}:</b> ${peopleW(s.n)}, ${housesW(s.houses)}${s.works.length ? `; ${esc(s.works.join(', '))}` : ''}${s.wall ? '; частокол' : ''}${s.leader ? ` · глава ${esc(s.leader)}` : ''}</li>`;
+  const row = (s, now) => `<li class="hs-step${now ? ' is-now' : ''}">
+    <span class="hs-yr">${now ? 'Теперь' : `${s.y}-й год`}</span>
+    <div class="hs-step-body">
+      <b>${peopleW(s.n)} · ${housesW(s.houses)}</b>${s.wall ? ' <span class="hs-badge">частокол</span>' : ''}${s.leader ? ` <span class="hs-lead">глава ${esc(s.leader)}</span>` : ''}
+      ${s.works.length ? `<div class="hs-works">${esc(s.works.join(', '))}</div>` : ''}
+    </div>
+  </li>`;
   const rows = pick.filter(s => s.y !== V.now.y).map(s => row(s)).join('') + row(V.now, true);
-  return `<details class="hero-seen" open><summary>Какой вы её видели</summary><ul>${rows}</ul>
-    ${V.fresh.length ? `<p class="note">С ${V.first}-го года появились: ${esc(V.fresh.join(', '))}.</p>` : ''}${V.gone.length ? `<p class="note">Не стало: ${esc(V.gone.join(', '))}.</p>` : ''}
-    ${V.mine.length ? `<p class="hero-built mine">Ваше здесь: ${esc(V.mine.slice(0, 6).join('; '))}${V.mine.length > 6 ? ` и ещё ${V.mine.length - 6}` : ''}.</p>` : ''}</details>`;
+  const diffHtml = (V.fresh.length || V.gone.length) ? `<div class="hs-diffs">
+    ${V.fresh.length ? `<div class="hs-diff is-fresh"><b>+ с ${V.first}-го года:</b> ${V.fresh.map(w => `<span class="hs-chip is-add">${esc(w)}</span>`).join('')}</div>` : ''}
+    ${V.gone.length ? `<div class="hs-diff is-gone"><b>− не стало:</b> ${V.gone.map(w => `<span class="hs-chip is-lost">${esc(w)}</span>`).join('')}</div>` : ''}
+  </div>` : '';
+  const mineHtml = V.mine.length ? `<div class="hero-built mine hs-mine"><b>★ Ваше здесь:</b> ${esc(V.mine.slice(0, 6).join('; '))}${V.mine.length > 6 ? ` и ещё ${V.mine.length - 6}` : ''}.</div>` : '';
+  return `<details class="hero-seen hs-panel" open><summary><b>Какой вы её видели</b> <span class="hf-count">с ${V.first}-го года</span></summary>
+    <div class="hs-body"><ul class="hs-timeline">${rows}</ul>${diffHtml}${mineHtml}</div></details>`;
 }
