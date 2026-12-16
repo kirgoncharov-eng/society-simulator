@@ -635,6 +635,7 @@ function heroTick() {
   heroRender(false);
   if (typeof heroGuideTick === 'function') heroGuideTick();
   if (typeof choiceTick === 'function') choiceTick();
+  if (typeof aimRender === 'function') aimRender(); // ИВ2
 }
 window.__labHero = id => heroBecome(id);
 window.__labPause = () => { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); };

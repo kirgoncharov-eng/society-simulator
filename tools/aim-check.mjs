@@ -1,0 +1,179 @@
+// ИВ2 «Моё дело на главном экране»: node tools/aim-check.mjs [островов=4] [лет=8] [--old=путь-к-sim.cjs] [--page]
+// The islands 5000 + 7919·i. On each, two heroes in turn: the first unmarried grown-up (18–29, not a chief) and the
+// chief. The hero answers every question with its default. Each month the card «Моё дело» (SIM.heroAim) is read for
+// every aim open to the hero. Checked:
+// 1. The card is whole: a title, what stands in the way (or why nothing can be done now), at most three deeds, no
+//    «undefined», «NaN» or «null» in it; the people it names are alive.
+// 2. Its numbers are the engine's own: the votes are heroGathering's, the logs the hero's, the suitors courtChoices'.
+// 3. Every deed is an order the engine takes: on a copy of the world it is queued and on the next dawn it is
+//    'submitted', not 'rejected' (a work of the season, a command, a challenge). Forms and the map are the sheet's.
+// 4. Reading the card changes nothing: the world after it is byte for byte the same; with --old, the world besides the
+//    hero's own layer is the previous build's, with a hero and without one.
+// 5. With --page (needs a browser, so not in npm test): the real page, «Новая сага»; the card is on the main screen with
+//    an aim, what stands in the way and its deeds; «Угли» are not among the alerts; a deed clicked becomes the hero's.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+const require = createRequire(import.meta.url);
+const SIM = require('../dist/sim.cjs');
+const oldArg = process.argv.find(x => x.startsWith('--old='));
+const OLD = oldArg ? require(resolve(oldArg.slice(6))) : null;
+const nums = process.argv.slice(2).filter(x => /^\d+$/.test(x)).map(Number);
+const ISL = nums[0] || 4, YEARS = nums[1] || 8;
+const worldHash = (M, S) => { const o = JSON.parse(M.serialize(S)); delete o.hero; return createHash('md5').update(JSON.stringify(o)).digest('hex'); };
+const fmt = v => String(Math.round(v * 10) / 10).replace('.', ',');
+
+function pickHero(S, kind) {
+  const ok = a => a.group && S._g.get(a.group);
+  return kind === 'chief' ? S.agents.filter(a => ok(a) && a.role === 'leader' && S._g.get(a.group).leader === a.id).sort((a, b) => a.id - b.id)[0]
+    : S.agents.filter(a => ok(a) && a.age >= 18 && a.age < 30 && a.role !== 'leader' && !a.spouse).sort((a, b) => a.id - b.id)[0];
+}
+// a deed as the page sends it: the same kind and arguments as heroOrder
+function orderOf(S, x, a) {
+  if (x.k === 'work') { const W = SIM.heroWork(S), p = W.opts.find(o => o.opt === x.opt); return p && { kind: 'work', args: { by: a.id, since: W.since, opt: p.opt, who: p.who } }; }
+  if (x.k === 'cmd') { const args = { by: a.id }; if (x.cmd === 'promise') args.k = x.arg; else if (x.arg != null) args.to = x.arg; return { kind: x.cmd, args }; }
+  if (x.k === 'share') return { kind: 'share', args: { by: a.id, lvl: x.lvl } };
+  if (x.k === 'sure') return { kind: x.cmd, args: { by: a.id } };
+  return null; // a form, the forest on the map, the hero's sheet
+}
+function tryOrder(S, o) {
+  const C = SIM.restore(SIM.serialize(S)), id = 'aimtry';
+  if (!SIM.queueDayIntent(C, { id, day: C.tick, revision: 1, ...o })) return { ok: false, why: 'не принято в очередь' };
+  SIM.step(C);
+  const r = C.intentResults && C.intentResults[id];
+  const ok = !!r && r.status === 'submitted';
+  // a work offered today can be gone by the dawn: the last free girl wed in the night. That is the world, not the card.
+  const drift = !ok && o.kind === 'work' && !SIM.heroWork(C, true).opts.some(p => p.opt === o.args.opt);
+  return { ok, drift, why: r && r.result && r.result.why };
+}
+function play(M, seed, years, kind, check, tot) {
+  const S = M.newWorld(seed, {});
+  let h = null, n = 0;
+  if (kind) { h = pickHero(S, kind); if (!h) return { S, h }; M.setHero(S, h.id); }
+  const q = (k, args) => assert.ok(M.queueDayIntent(S, { id: 'a' + ++n, day: S.tick, revision: 1, kind: k, args }));
+  if (kind) q('decide', { on: true });
+  const seen = new Set();
+  while (S.tick < years * 360) {
+    const a = h && !S.hero.dead && S._a.get(S.hero.id);
+    if (a) for (const x of M.heroAsks(S).asks) { if (seen.has(x.id)) continue; seen.add(x.id); q('answer', { ask: x.id, opt: x.def }); }
+    if (check && a && S.tick % 30 === 15) check(S, a, seed, tot);
+    M.step(S);
+  }
+  return { S, h };
+}
+const BAD = /undefined|NaN|null|\[object/;
+function check(S, a, seed, tot) {
+  const before = worldHash(SIM, S), first = SIM.heroAim(S, null);
+  assert.ok(first, `${seed}: no card for a living hero`);
+  const cards = [first];
+  for (const o of first.open || []) if (o.key !== first.key) cards.push(SIM.heroAim(S, o.key));
+  assert.equal(worldHash(SIM, S), before, `${seed}: reading the card changed the world`);
+  const H = S.hero, g = a.group && S._g.get(a.group), at = `${seed} д${S.tick}`;
+  for (const A of cards) {
+    tot.cards++; tot.keys[A.key] = (tot.keys[A.key] || 0) + 1;
+    const all = [A.title, A.goal, A.block, A.note, ...A.acts.map(x => x.label), ...(A.threats || []).flatMap(t => [t.text, t.act.label])].filter(x => x != null).join(' · ');
+    // 1. the card is whole
+    assert.ok(A.title, `${at}: a card without a title`);
+    assert.ok(!BAD.test(all), `${at} ${A.key}: «${all}»`);
+    assert.ok(A.acts.length <= 3, `${at} ${A.key}: ${A.acts.length} deeds`);
+    assert.ok(A.block || A.note || A.key === 'free', `${at} ${A.key}: nothing stands in the way and no reason`);
+    if (!A.acts.length) tot.none++; else if (A.acts.length >= 2) tot.two++;
+    for (const id of A.who || []) assert.ok(S._a.has(id), `${at} ${A.key}: names the dead ${id}`);
+    if (A.key !== 'road' && A.key !== 'free') assert.ok(A.open.some(o => o.key === A.key), `${at}: «${A.key}» is not among the open aims`);
+    // 2. the numbers are the engine's
+    if (A.key === 'power' && !/переворота/.test(A.block)) {
+      const G = SIM.heroGathering(S);
+      assert.ok(A.block.includes(`Нужно ${G.needN} `) && A.block.includes(`из ${G.of}, у вас ${G.n}.`), `${at}: «${A.block}» vs gathering ${G.n}/${G.needN} of ${G.of}`);
+      tot.power++;
+    }
+    if (A.key === 'roof' && /^Брёвен/.test(A.block)) { assert.ok(A.block.startsWith(`Брёвен ${fmt(H.logs || 0)} из `), `${at}: «${A.block}» vs logs ${H.logs}`); tot.roof++; }
+    if (A.key === 'spouse' && !/траура/.test(A.block)) {
+      const C = SIM.courtChoices(S, a.id, 8);
+      assert.ok(C.length ? A.block.startsWith(`Свободных поблизости — ${C.length}.`) : /нет/.test(A.block), `${at}: «${A.block}» vs ${C.length} suitors`);
+      tot.spouse++;
+    }
+    // 3. every deed is an order the engine takes
+    for (const x of [...A.acts, ...(A.threats || []).map(t => t.act)]) {
+      const o = orderOf(S, x, a);
+      if (!o) { assert.ok(['form', 'pick', 'forest', 'open'].includes(x.k), `${at}: a deed of no kind ${x.k}`); continue; }
+      const r = tryOrder(S, o);
+      if (r.drift) { tot.drift++; continue; }
+      assert.ok(r.ok, `${at} ${A.key}: «${x.label}» was refused: ${r.why}`);
+      tot.orders++;
+    }
+    tot.threats += (A.threats || []).length;
+    if (tot.lines.length < 8 && !tot.shownKey.has(A.key)) { tot.shownKey.add(A.key); tot.lines.push(`${at} «${A.title}»: ${A.block || A.note} → ${A.acts.map(x => x.label).join(' | ') || '—'}`); }
+  }
+}
+
+const tot = { heroes: 0, cards: 0, two: 0, none: 0, orders: 0, drift: 0, threats: 0, power: 0, roof: 0, spouse: 0, keys: {}, lines: [], shownKey: new Set() };
+for (let i = 0; i < ISL; i++) {
+  const seed = 5000 + 7919 * i;
+  for (const kind of ['young', 'chief']) {
+    const { h } = play(SIM, seed, kind === 'chief' ? Math.min(YEARS, 4) : YEARS, kind, check, tot);
+    if (h) tot.heroes++;
+  }
+  // 4. with --old: the world is the previous build's
+  if (OLD) for (const kind of [null, 'young']) {
+    const a = play(SIM, seed, YEARS, kind), b = play(OLD, seed, YEARS, kind);
+    assert.equal(worldHash(SIM, a.S), worldHash(OLD, b.S), `${seed}: the world ${kind ? 'with' : 'without'} a hero differs from the old build`);
+  }
+}
+const keys = Object.entries(tot.keys).map(([k, n]) => `${k} ${n}`).join(', ');
+console.log(`aim: ${tot.heroes} героев; карточек ${tot.cards} (${keys}); с 2–3 делами ${Math.round(100 * tot.two / tot.cards)} %, без дел ${tot.none}; дел отдано на пробу ${tot.orders} (ушло за ночь ${tot.drift}), угроз с делом ${tot.threats}; числа сверены: сход ${tot.power}, брёвна ${tot.roof}, сватовство ${tot.spouse}${OLD ? '; мир побайтно как в старой сборке' : ''}`);
+for (const l of tot.lines) console.log(`  ${l}`);
+assert.ok(tot.keys.roof && tot.keys.power && tot.keys.spouse, 'too few aims to check');
+assert.ok(tot.drift <= tot.orders * 0.05, `${tot.drift} deeds of ${tot.orders} were gone by the dawn`);
+assert.ok(tot.two / tot.cards >= 0.5, `only ${Math.round(100 * tot.two / tot.cards)} % of the cards have two deeds or more`);
+
+if (process.argv.includes('--page')) {
+  const { chromium } = require('playwright');
+  const browser = await chromium.launch();
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true });
+    await ctx.addInitScript('window.Worker = undefined');
+    const p = await ctx.newPage(), errors = [];
+    p.on('pageerror', e => errors.push(String(e)));
+    await p.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url)));
+    await p.waitForTimeout(2500);
+    await p.getByText('Новая сага', { exact: true }).click(); await p.waitForTimeout(800);
+    await p.locator('button.hero-pick').nth(1).click(); await p.waitForTimeout(1500);
+    await p.getByText('Начать жить').click();
+    await p.evaluate(() => window.__labTempo.dayMs(60));
+    const go = () => p.evaluate(() => { const b = document.querySelector('#focus [data-ask-opt]'); if (b) b.click(); else document.getElementById('focus').hidden = true; window.__labTempo.play(); });
+    let v = null;
+    for (let k = 0; k < 400; k++) {
+      v = await p.evaluate(() => ({ st: window.__labTempo.state(), aim: window.__labAim() }));
+      if (v.aim.shown && v.aim.aim && v.aim.aim.acts.some(x => x.k === 'work' || x.k === 'cmd') && v.st.tick > 20) break;
+      if (!v.st.playing) await go();
+      await p.waitForTimeout(250);
+    }
+    assert.ok(v.aim.shown, 'the card «Моё дело» is not on the main screen');
+    const A = v.aim.aim, text = v.aim.html.replace(/\s+/g, ' ');
+    assert.match(text, /Моё дело/i); assert.ok(text.includes(A.title), 'no aim on the card');
+    if (A.block) assert.match(text, /Мешает:/);
+    const alerts = await p.evaluate(() => document.getElementById('campAlerts')?.innerText || '');
+    assert.ok(!/Угли/.test(alerts), '«Угли» are still among the alerts');
+    const x = A.acts.find(y => y.k === 'work' || y.k === 'cmd');
+    assert.ok(x, 'no deed to try');
+    await p.evaluate(() => window.__labPause()); await p.waitForTimeout(400);
+    await p.locator('#campAim button', { hasText: x.label }).first().click({ timeout: 10000 });
+    await p.waitForTimeout(500);
+    const t0 = (await p.evaluate(() => window.__labTempo.state())).tick;
+    for (let k = 0; k < 120; k++) {
+      const st = await p.evaluate(() => window.__labTempo.state());
+      if (st.tick >= t0 + 2) break;
+      if (!st.playing) await go();
+      await p.waitForTimeout(250);
+    }
+    await p.evaluate(() => window.__labPause()); await p.waitForTimeout(500);
+    const after = await p.evaluate(() => window.__labAim().aim);
+    const again = after && after.key === A.key && after.acts.some(y => y.label === x.label);
+    assert.ok(!again || x.k === 'cmd', `the deed «${x.label}» did not take`);
+    assert.deepEqual(errors, []);
+    console.log(`aim page: «${A.title}» — ${A.block}; нажато «${x.label}», через два дня: ${after ? after.acts.map(y => y.label).join(' | ') : '—'}`);
+  } finally { await browser.close(); }
+}
+console.log('aim: ok');
