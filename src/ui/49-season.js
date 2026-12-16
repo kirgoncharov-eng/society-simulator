@@ -70,7 +70,7 @@ function pendingWork() {
 function workCard() {
   const a = heroA(), w = seasonParts(a), box = $('focus');
   if (!a || !w || !box.hidden) return;
-  if (CHOICE.ff) { CHOICE.ff = false; speedTo('years'); }
+  ffEnd();
   playing = false; clockCredit = 0;
   if (mainRunner.busy) mainRunner.reset();
   syncPlay();
@@ -102,7 +102,7 @@ function workCard() {
     }
     box.hidden = true;
     if (stopForChoice()) return;
-    lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true);
+    resumeTime(); heroGuideRender(true);
   };
 }
 document.addEventListener('click', ev => {

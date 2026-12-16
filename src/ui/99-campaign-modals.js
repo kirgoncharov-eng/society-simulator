@@ -472,7 +472,7 @@ const CAMP_MODALS = (() => {
         ${petitionsHtml}
         <div class="cm-foot">
           <span>${esc(footHint)}</span>
-          ${(!x || rest.length) ? `<button type="button" class="cm-btn-primary cm-council-go" data-cm-council-go>${x ? 'Остальное — потом' : 'Жить дальше'}</button>` : `<button type="button" class="cm-link" data-cm-council-go>Подумать потом</button>`}
+          ${(!x || rest.length) ? `<button type="button" class="cm-btn-primary cm-council-go" data-cm-council-go>${x ? 'Остальное — потом' : goWord()}</button>` : `<button type="button" class="cm-link" data-cm-council-go>Подумать потом</button>`}
         </div>
       </div>`;
       box.hidden = false;
@@ -481,9 +481,7 @@ const CAMP_MODALS = (() => {
         box.hidden = true;
         box.classList.remove('cm-wide');
         CHOICE.open = null;
-        lastStop = performance.now();
-        playing = true;
-        syncPlay();
+        resumeTime();
         if (typeof heroGuideRender === 'function') heroGuideRender(true);
       };
       const closePause = () => {
@@ -528,6 +526,7 @@ const CAMP_MODALS = (() => {
     focus = function (e, pause, causeRoot) {
       if (!inCleanCampaign() || !e) return _origFocus(e, pause, causeRoot);
 
+      focusStart(pause);
       focusEv = e;
       if (pause) { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); }
       if (e.x !== undefined && e.x !== null) {
@@ -582,12 +581,12 @@ const CAMP_MODALS = (() => {
         ${mapHtml}
         <div class="cm-ev-acts">
           ${e.x != null ? `<button type="button" class="cm-btn-sec" data-cm-ev-map="${e.x}:${e.y}">Показать на карте</button>` : ''}
-          <button type="button" class="cm-btn-primary" id="go">${playing ? 'Закрыть' : 'Дальше'}</button>
+          <button type="button" class="cm-btn-primary" id="go">${focusGoWord()}</button>
         </div>
       </div>`;
       box.hidden = false;
 
-      const close = () => { box.classList.remove('cm-wide'); closeFocus(); if (!playing) { playing = true; syncPlay(); } };
+      const close = () => { box.classList.remove('cm-wide'); endFocus(); };
       $('go').onclick = close;
       $('cmEvX').onclick = close;
       box.querySelector('[data-cm-ev-map]')?.addEventListener('click', () => {
@@ -696,12 +695,12 @@ const CAMP_MODALS = (() => {
         ${vPulseHtml}
         <div class="cm-compass">${compassTxt}</div>
         <div class="cm-ev-acts">
-          <button type="button" class="cm-btn-primary" id="go">Жить дальше</button>
+          <button type="button" class="cm-btn-primary" id="go">${goWord()}</button>
           <button type="button" class="cm-btn-sec" id="ff">До следующей вести »</button>
         </div>
       </div>`;
       box.hidden = false;
-      const resume = () => { box.hidden = true; box.classList.remove('cm-wide'); lastStop = performance.now(); playing = true; syncPlay(); };
+      const resume = () => { box.hidden = true; box.classList.remove('cm-wide'); resumeTime(); };
       $('go').onclick = resume;
       $('cmYrX').onclick = resume;
       $('ff').onclick = () => { box.hidden = true; box.classList.remove('cm-wide'); fastForward(); };

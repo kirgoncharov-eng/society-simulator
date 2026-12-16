@@ -459,14 +459,14 @@ function heroIntro() {
     <p><b>Ваша цель:</b> выжить, завести семью и вырастить детей. Когда вы умрёте, игра продолжится за вашим взрослым ребёнком.</p>
     <ul class="hero-how">
       <li><b>Вверху</b> — ваша цель сейчас и кнопка, которая делает следующий шаг.</li>
-      <li><b>Справа внизу</b> — время: круглая кнопка «Пуск/Пауза», рядом скорость («Дни» — медленно, «Годы» — быстро).</li>
+      <li><b>Справа внизу</b> — время: «Пауза», «Идти» и «До следующей сцены». Вашу паузу снимаете только вы.</li>
       <li><b>Слева, вкладка «Герой»</b> — всё о вас: семья, дела, права и вести. Хроника показывает только то, что дошло до вас.</li>
       <li><b>Мир не ждёт:</b> соседи живут сами, многое случится без вас. Ваши решения исполняются на рассвете.</li>
     </ul>
     ${cur ? `<p><b>Сейчас — ${esc(cur.title.toLowerCase())}.</b> ${esc(cur.now)}</p>` : ''}
     <div class="acts"><button class="main" id="go">Начать жить</button></div>`;
   box.hidden = false;
-  $('go').onclick = () => { box.hidden = true; lastStop = performance.now(); playing = true; syncPlay(); };
+  $('go').onclick = () => { box.hidden = true; holdTime(false); resumeTime(); };
 }
 function heroDeathPending() { return S.hero && S.hero.dead && HERO_UI.deathSeen !== S.hero.since && !S.hero.ended; }
 function heroDeath() {

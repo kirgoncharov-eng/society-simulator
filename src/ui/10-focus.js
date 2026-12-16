@@ -24,6 +24,7 @@ function eventPeople(e) {
   return `<div class="event-people"><b>Участники</b><div>${people.join('')}</div>${missing ? '<p class="who">Летописи некоторых участников не сохранились.</p>' : ''}</div>`;
 }
 function focus(e, pause, causeRoot) {
+  focusStart(pause);
   focusEv = e;
   if (pause) {
     playing = false;
@@ -42,9 +43,9 @@ function focus(e, pause, causeRoot) {
     <p class="who cause-more" hidden>На карте ближайшие причины. Другие связи можно открыть из карточек событий.</p></details>` : '';
   const ico = eventIcon(e);
   box.innerHTML = `<em>${eventBadgeHtml(e)}${esc(ico.label || 'Событие')} · ${eventDate(e)}</em><strong>${esc(e.text)}</strong>${e.why ? `<p><b>Почему:</b> ${esc(e.why)}</p>` : ''}${causesHtml(e)}${eventPeople(e)}${map}
-  <div class="acts"><button class="main" id="go">${playing ? 'Закрыть' : 'Дальше'}</button></div>`;
+  <div class="acts"><button class="main" id="go">${focusGoWord()}</button></div>`;
   box.hidden = false;
-  $('go').onclick = () => { closeFocus(); if (!playing) { playing = true; syncPlay(); } };
+  $('go').onclick = () => endFocus();
   for (const button of box.querySelectorAll('[data-event-person]')) button.onclick = () => {
     const pid = +button.dataset.eventPerson;
     focusEv = null;
@@ -89,6 +90,7 @@ function checkStops(now) {
   const e = fresh.find(typeof heroStopOk === 'function' && heroOn() ? heroStopOk : isMajor); // in the campaign: only the hero's own
   if (!e) return;
   lastStop = now; lastStopTick = S.tick;
+  if (heroOn() && typeof CHOICE !== 'undefined' && CHOICE.ff) { if (CHOICE.ffFrom) CHOICE.ffFrom.notes++; return; } // ИВ3: gathered, one letter at the end
   if (heroOn() && typeof eventNote === 'function') { eventNote(e); return; } // СХ.1: in the campaign news is a letter, not a stop
   focus(e, true);
 }

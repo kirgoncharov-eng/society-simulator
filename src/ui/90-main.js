@@ -34,6 +34,7 @@ function dayAdvanced(completed) {
 
 $('play').addEventListener('click', () => {
   playing = !playing;
+  holdTime(!playing); // ИВ3: a pause by the player's own hand
   if (!playing) {
     clockCredit = 0;
     if (mainRunner.busy) mainRunner.reset();

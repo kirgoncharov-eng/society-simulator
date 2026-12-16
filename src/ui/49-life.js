@@ -81,7 +81,7 @@ function lifeOpts(e, a) {
 function lifeCard(e) {
   const a = heroA(); if (!a) return;
   focusEv = null;
-  focus(e, true);
+  focusFromGame(e);
   LIFE.shown.push({ id: e.id, t: S.tick, type: e.type, text: e.text });
   if (LIFE.shown.length > 40) LIFE.shown.shift();
   const box = $('focus'), you = lifeYou(e, a);
@@ -92,8 +92,8 @@ function lifeCard(e) {
     acts.insertAdjacentHTML('afterbegin', opts.map(([label, attr], i) => `<button type="button" class="cm-btn-sec life-opt" data-life-opt="${i}" ${attr}>${esc(label)}</button>`).join(''));
     for (const b of acts.querySelectorAll('[data-life-opt]')) b.addEventListener('click', () => {
       const stay = opts[+b.dataset.lifeOpt][2];
-      box.classList.remove('cm-wide'); closeFocus();
-      if (!stay) { playing = true; syncPlay(); }
+      box.classList.remove('cm-wide');
+      if (stay) { focusResume = focusGame = false; closeFocus(); } else endFocus();
     });
   }
   ffTick(); heroGuideRender(true);

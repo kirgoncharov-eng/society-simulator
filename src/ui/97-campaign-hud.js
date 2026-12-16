@@ -379,7 +379,7 @@ const CAMP_HUD = (() => {
     const d = (S.dayIntents || []).find(x => x.status === 'draft' && x.kind === 'answer' && asks.some(q => q.id === x.args.ask && q.k === 'season'));
     const lbl = d && typeof SEASON_WORK !== 'undefined' && SEASON_WORK[d.args.opt];
     if (lbl) return { text: `С рассвета: ${lbl[0].toLowerCase()}${lbl.slice(1)}`, tip: 'Дело на сезон начнётся на рассвете' };
-    return { text: 'Ждёт дела', tip: 'Нажмите «До вести» или откройте «Дела и род»' };
+    return { text: 'Ждёт дела', tip: 'Нажмите «До следующей сцены» или откройте «Дела и род»' };
   }
 
   function activeCampaignSpeed() {
@@ -629,45 +629,19 @@ const CAMP_HUD = (() => {
     // 4. Bottom-Right 4-Season Parchment Time Medallion (concept-v2/01-explore-clean.jpg)
     const timeDock = $('campTimeDock');
     if (timeDock) {
-      const pauseTitle = playing ? 'Поставить на паузу (Пробел)' : 'Продолжить (Пробел)';
-      const playGlyph = playing
-        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1"/><rect x="13.8" y="5" width="4.2" height="14" rx="1"/></svg>'
-        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.2L19 12 7.5 18.8z"/></svg>';
-
-      // СХ.1 «Сезон как ход» (Claude): one even pace in the campaign, no «Дни / Годы»; «Пауза», «До вести» and the way
-      // into the live day (Gemini's С1.2-UI, the scene where the hero is led on the map) stay
-      const dayBtn = `<button type="button" class="ctd-sp${spKey === 'scene' ? ' on' : ''}" data-camp="speed:scene" title="Ровный живой день: ведите героя сами, время идёт медленно">Прожить день</button>`;
-
-      const qAct = idx => (sIdx === idx ? ' on' : '');
-      const prog = ((S.tick % 360) + (S.minute || 0) / 1440) / 360;
-      const dashOff = (226.2 * (1 - prog)).toFixed(1);
-
+      // ИВ3 «Время слушается игрока»: three buttons and nothing else — «Пауза», «Идти», «До следующей сцены». The round
+      // dial (a second «Пуск») and «Прожить день» are gone from the main screen: the live day stays in the prologue and in
+      // «Утро Рохи и Миро». A pause by the player's hand holds through every card and letter until he presses «Идти».
+      const going = playing && !ffOn;
       timeDock.innerHTML = `
-        <div class="ctd-panel">
-          <div class="ctd-top">
-            <span class="ctd-season">${esc(sName)}, г. ${yr}</span>
-            <div class="ctd-speeds" role="group" aria-label="Живой день">${dayBtn}</div>
+        <div class="ctd-panel ctd-three">
+          <span class="ctd-season">${esc(sName)}, г. ${yr}</span>
+          <div class="ctd-acts" role="group" aria-label="Время">
+            <button type="button" class="ctd-btn${!playing ? ' on' : ''}" data-camp="pause" aria-pressed="${!playing}" title="Остановить время (Пробел). Остановка держится, пока вы сами не нажмёте «Идти»">Пауза</button>
+            <button type="button" class="ctd-btn${going ? ' on' : ''}" data-camp="go" aria-pressed="${going}" title="Время идёт: день — секунда (Пробел)">Идти</button>
+            <button type="button" class="ctd-btn ctd-ff${ffOn ? ' active' : ''}" data-camp="ff" aria-pressed="${ffOn}" title="Быстро до следующей сцены: решения о вашем деле или события вашей семьи. Остальное соберётся в одно письмо">${ffOn ? 'Мотаем до сцены…' : 'До следующей сцены <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg>'}</button>
           </div>
-          <div class="ctd-acts">
-            <button type="button" class="ctd-btn${playing ? ' live' : ''}" data-camp="play" title="${pauseTitle}">${playing ? 'Пауза' : 'Пуск'}</button>
-            <button type="button" class="ctd-btn ctd-ff${ffOn ? ' active' : ''}" data-camp="ff" title="Быстро промотать до ближайшего решения, ответа или вести">${ffOn ? 'К вести…' : 'До вести <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg>'}</button>
-          </div>
-        </div>
-        <button type="button" class="ctd-disc${playing ? ' playing' : ''}" data-camp="play" title="${pauseTitle}" aria-label="${pauseTitle}">
-          <svg class="ctd-svg" viewBox="0 0 84 84" aria-hidden="true">
-            <circle cx="42" cy="42" r="39" fill="#f3ebd6" stroke="#9e7434" stroke-width="1.8"/>
-            <path class="ctd-q q-win${qAct(0)}" d="M42 42 L42 6 A36 36 0 0 1 78 42 Z"/>
-            <path class="ctd-q q-spr${qAct(1)}" d="M42 42 L78 42 A36 36 0 0 1 42 78 Z"/>
-            <path class="ctd-q q-sum${qAct(2)}" d="M42 42 L42 78 A36 36 0 0 1 6 42 Z"/>
-            <path class="ctd-q q-aut${qAct(3)}" d="M42 42 L6 42 A36 36 0 0 1 42 6 Z"/>
-            <line x1="42" y1="6" x2="42" y2="78" stroke="rgba(122,90,42,0.35)" stroke-width="1"/>
-            <line x1="6" y1="42" x2="78" y2="42" stroke="rgba(122,90,42,0.35)" stroke-width="1"/>
-            <circle cx="42" cy="42" r="36" fill="none" stroke="rgba(154,116,56,0.28)" stroke-width="3.2"/>
-            <circle id="campYearRing" cx="42" cy="42" r="36" fill="none" stroke="#b88533" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="226.2" stroke-dashoffset="${dashOff}" transform="rotate(-90 42 42)"/>
-            <circle cx="42" cy="42" r="20" fill="#f7f1e1" stroke="#a67936" stroke-width="1.8"/>
-          </svg>
-          <span class="ctd-glyph">${playGlyph}</span>
-        </button>`;
+        </div>`;
     }
 
     // Keep drawer quick-tabs in sync when in campaign
@@ -840,8 +814,15 @@ const CAMP_HUD = (() => {
           }
           return;
         }
+        if (act === 'pause' || act === 'go') { // ИВ3: the player's own pause and go
+          if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
+          if (typeof ffEnd === 'function') ffEnd();
+          if ((act === 'go') !== playing) $('play')?.click(); else holdTime(act === 'pause');
+          updateCampaignHud(true);
+          return;
+        }
         if (act === 'play') {
-          if (typeof CHOICE !== 'undefined' && CHOICE.ff) { CHOICE.ff = false; if (typeof speedTo === 'function') speedTo('days'); }
+          if (typeof ffEnd === 'function') ffEnd();
           if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
           $('play')?.click();
           updateCampaignHud(true);
@@ -850,8 +831,7 @@ const CAMP_HUD = (() => {
         if (act === 'ff') {
           if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
           if (typeof CHOICE !== 'undefined' && CHOICE.ff) {
-            CHOICE.ff = false;
-            if (typeof speedTo === 'function') speedTo('days');
+            ffEnd(); holdTime(true);
             playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
           } else if (typeof fastForward === 'function') {
             fastForward();
@@ -861,7 +841,7 @@ const CAMP_HUD = (() => {
         }
         if (act.startsWith('speed:')) {
           const mode = act.slice(6);
-          if (typeof CHOICE !== 'undefined') CHOICE.ff = false;
+          if (typeof ffEnd === 'function') ffEnd();
           if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
           if (mode === 'scene' && S && (S.minute || 0) < 360) {
             const rise = typeof SIM !== 'undefined' && typeof SIM.daylightHours === 'function'

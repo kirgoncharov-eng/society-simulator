@@ -1638,7 +1638,7 @@ body.clean-hud .camp-asks,body.exp .camp-asks,body.atl .camp-asks,body.title-scr
 .cm-council{margin:4px 0 2px;padding-top:4px;display:flex;flex-direction:column;gap:8px}
 .cm-council-go{margin-left:auto}
 /* ИВ2 «Моё дело»: the aim, what stands in the way, 2–3 deeds — on the right, above the clock */
-.camp-aim{position:fixed;right:16px;bottom:124px;z-index:29;width:min(370px,calc(100vw - 32px));max-height:min(56vh,520px);overflow:auto;padding:10px 13px 11px;border-radius:11px;pointer-events:auto;
+.camp-aim{position:fixed;right:16px;bottom:76px;z-index:29;width:min(370px,calc(100vw - 32px));max-height:min(56vh,520px);overflow:auto;padding:10px 13px 11px;border-radius:11px;pointer-events:auto;
   background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);border:1.5px solid rgba(154,114,54,.76);color:#2c241b;
   box-shadow:0 10px 26px rgba(28,20,8,.24),inset 0 0 0 1.5px rgba(255,252,244,.75);font:13px/1.4 Inter,system-ui,sans-serif}
 .camp-aim[hidden]{display:none}
@@ -1680,6 +1680,9 @@ body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen
 .ctd-ff{background:linear-gradient(180deg,#f3d88e,#d7aa52);border-color:#8f621c;color:#241809}
 .ctd-ff:hover{background:linear-gradient(180deg,#f7e0a0,#e0b560)}
 .ctd-ff.active{background:linear-gradient(180deg,#c85b4c,#a6372e);border-color:#782018;color:#fff8ea}
+/* ИВ3: three buttons, no dial */
+.ctd-panel.ctd-three{flex-direction:row;align-items:center;gap:10px;margin-right:0;padding:7px 9px 7px 13px;border-radius:11px;border-right:1.5px solid rgba(154,114,54,.70)}
+.ctd-btn.on{background:linear-gradient(180deg,#efe0bd,#e2cc9a);border-color:#8f621c;box-shadow:inset 0 1px 2px rgba(60,40,10,.18)}
 .ctd-disc{
   position:relative;width:82px;height:82px;padding:0;border:0;border-radius:50%;
   background:transparent;cursor:pointer;flex-shrink:0;
@@ -1724,6 +1727,8 @@ body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen
   .ds-pin{max-width:calc(100vw - 24px)}
   .ds-pin span{overflow:hidden;text-overflow:ellipsis}
   .ctd-panel{padding:6px 18px 6px 9px}
+  .ctd-panel.ctd-three{padding:6px 7px}
+  .ctd-three .ctd-btn{padding:0 8px}
   .ctd-season{display:none}
   .ctd-disc{width:58px;height:58px}
   .ctd-glyph svg{width:15px;height:15px}
