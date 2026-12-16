@@ -416,7 +416,6 @@ const CAMP_HUD = (() => {
     const g = a.group != null && S._g.get(a.group);
     const asks = typeof choiceWaiting === 'function' ? choiceWaiting() : [];
     const trouble = typeof heroTrouble === 'function' ? heroTrouble(a, g) : '';
-    const embersCnt = +($('indEmbersCnt')?.textContent || 0);
     const chiefOrd = typeof chiefOrdersView === 'function' ? chiefOrdersView() : null;
     const openOrds = chiefOrd ? chiefOrd.open.length : 0;
     const drafts = countDraftIntents();
@@ -460,7 +459,7 @@ const CAMP_HUD = (() => {
       a.id, Math.round((a.wealth || 0) * 10), Math.round(heroLogs * 100), Math.floor(a.age), a.role, a.job, a.house, a.lodger, a.shel,
       isRoofTask, showForestHint, build ? `${build.stage}:${build.pct || 0}:${build.next ? 1 : 0}` : '',
       g ? `${g.id}:${g.name}:${g.members.length}:${!!g.home}` : '0',
-      asks.map(x => x.id).join(','), trouble, embersCnt, openOrds, drafts,
+      asks.map(x => x.id).join(','), trouble, openOrds, drafts,
       rivalAlert ? `${rivalAlert.ch}:${rivalAlert.level}:${rivalAlert.n}/${rivalAlert.needN}` : '',
       fallAlert ? `${fallAlert.by}:${fallAlert.now || ''}` : '',
       work.text, work.tip, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
@@ -518,11 +517,7 @@ const CAMP_HUD = (() => {
           <i class="ca-ico">⚒</i><span>Приказы · ${openOrds}</span>
         </button>`);
       }
-      if (embersCnt > 0) {
-        pills.push(`<button type="button" class="ca-pill ca-ember" data-camp="embers" title="Что назревает в деревне и округе">
-          <i class="ca-dot"></i><span>Угли · ${embersCnt}</span>
-        </button>`);
-      }
+      // ИВ2: «Тлеющие угли» are not shown in the campaign by themselves; a threat comes in «Моё дело» with a deed against it
       if (showForestHint) {
         pills.push(`<button type="button" class="ca-pill ca-forest" data-camp="pickforest" title="Показать ближайший разрешённый лес, чтобы указать лесосеку на карте">
           <i class="ca-ico"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" style="fill:currentColor"><path d="M8 1.5L3.5 8h2.2L2.8 12.5h4.2V15h2v-2.5h4.2L10.3 8h2.2z"/></svg></i><span>Выбрать лес на карте</span>

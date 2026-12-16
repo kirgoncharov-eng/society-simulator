@@ -1637,6 +1637,34 @@ body.clean-hud .camp-asks,body.exp .camp-asks,body.atl .camp-asks,body.title-scr
 .ca-row.done{opacity:.72}
 .cm-council{margin:4px 0 2px;padding-top:4px;display:flex;flex-direction:column;gap:8px}
 .cm-council-go{margin-left:auto}
+/* ИВ2 «Моё дело»: the aim, what stands in the way, 2–3 deeds — on the right, above the clock */
+.camp-aim{position:fixed;right:16px;bottom:124px;z-index:29;width:min(370px,calc(100vw - 32px));max-height:min(56vh,520px);overflow:auto;padding:10px 13px 11px;border-radius:11px;pointer-events:auto;
+  background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);border:1.5px solid rgba(154,114,54,.76);color:#2c241b;
+  box-shadow:0 10px 26px rgba(28,20,8,.24),inset 0 0 0 1.5px rgba(255,252,244,.75);font:13px/1.4 Inter,system-ui,sans-serif}
+.camp-aim[hidden]{display:none}
+body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen .camp-aim,body.full-ui .camp-aim,body.talk .camp-aim,body.camp-setup .camp-aim,body.day-scene-focus .camp-aim{display:none}
+.aim-head{display:flex;justify-content:space-between;align-items:center}
+.aim-head em{font:700 10.5px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;font-style:normal;color:#9a6a22}
+.aim-min{width:22px;height:22px;border:0;border-radius:50%;background:transparent;color:#7a5a2a;font-size:16px;line-height:1;cursor:pointer}
+.aim-min:hover{background:rgba(154,114,54,.16)}
+.aim-title{display:block;margin:1px 0 3px;font:600 17px/1.2 "Source Serif 4",Georgia,serif;color:#2a1d10}
+.aim-goal{margin:0 0 5px;color:#5c4a33;font-size:12.5px}
+.aim-block{margin:5px 0;padding:6px 8px;border-radius:8px;background:rgba(154,114,54,.10);font-size:12.5px;line-height:1.4}
+.aim-block b{color:#7a4b12}
+.aim-block .evlink{display:inline;min-height:0;padding:0;margin:0;border:0;background:none;box-shadow:none;font:inherit;font-weight:600;color:#6b3f0c;text-decoration:underline;text-decoration-color:rgba(107,63,12,.4);text-underline-offset:2px;cursor:pointer}
+.aim-block .evlink:hover{color:#3d2306;text-decoration-color:currentColor}
+.aim-note{margin:5px 0;font-size:12px;color:#6a5638;font-style:italic}
+.aim-acts{margin-top:7px}
+.aim-threats{margin-top:8px;padding-top:6px;border-top:1px solid rgba(154,114,54,.26)}
+.aim-threat{display:flex;flex-wrap:wrap;gap:5px 8px;align-items:center;margin-top:4px}
+.aim-warn{font-size:12px;font-weight:600;color:#8a2f1a}
+.aim-warn::before{content:"● ";color:#c0462a}
+.aim-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-top:9px;padding-top:7px;border-top:1px solid rgba(154,114,54,.26)}
+.aim-tab{min-height:22px;padding:0 8px;border-radius:999px;border:1px solid rgba(154,114,54,.4);background:transparent;color:#62503a;font:600 11px Inter,system-ui,sans-serif;cursor:pointer}
+.aim-tab:hover{border-color:#966820;color:#241a10}
+.aim-tab.on{background:rgba(182,131,50,.2);border-color:#966820;color:#241809}
+.camp-aim.is-min .aim-body{display:none}
+.camp-aim.is-min .aim-title{margin-bottom:0}
 @keyframes cnIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.camp-note{animation:none}}
 
@@ -2275,6 +2303,8 @@ button.ft-node:hover{transform:translateY(-1px);border-color:#966820!important;b
   .cm-exch-arr{transform:rotate(90deg)}
   .cm-crn{width:26px;height:26px}
   .camp-asks{left:8px;right:8px;width:auto;bottom:206px;max-height:30vh}
+  .camp-aim{left:8px;right:8px;width:auto;top:84px;bottom:auto;max-height:34vh;padding:8px 10px}
+  .camp-aim .aim-title{font-size:15px}
 }
 
 /* ---------- С1.2: Сцена живого дня (тропа, цена пути, осмотр Миро, шкала дня) ---------- */

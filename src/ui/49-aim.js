@@ -1,0 +1,69 @@
+/* ---------- ИВ2 «Моё дело на главном экране» ---------- */
+// One card on the right of the campaign screen: the aim the player is after, what stands in the way now (people and
+// numbers), 2–3 deeds that move it, and the village's threats only with a deed against them. The engine builds it
+// (SIM.heroAim); here it is drawn and its buttons are wired to the orders the hero already has. The player's choice of
+// aim is kept in the hero layer (S.hero.aim): it changes nothing in the world.
+const AIM = { key: '', min: false };
+// a name in the text becomes a link to the person (the first time it is named)
+function aimText(s, who) {
+  let h = esc(s || '');
+  for (const id of who || []) {
+    const p = S._a.get(id); if (!p) continue;
+    const n = esc(p.name), i = h.indexOf(n);
+    if (i >= 0) h = h.slice(0, i) + personBtn(id) + h.slice(i + n.length);
+  }
+  return h;
+}
+function aimActHtml(x, main) {
+  const cls = `ca-opt${main ? ' is-main' : ''}`, l = esc(x.label);
+  if (x.k === 'work') return `<button type="button" class="${cls}" data-aim-work="${x.opt}" title="Сменить дело сезона">${l}</button>`;
+  if (x.k === 'cmd') return `<button type="button" class="${cls}" data-hero-cmd="${x.cmd}${x.arg != null ? `:${x.arg}` : ''}">${l}</button>`;
+  if (x.k === 'form') return `<button type="button" class="${cls}" data-hero-form="${x.form}">${l}</button>`;
+  if (x.k === 'share') return `<button type="button" class="${cls}" data-hero-share="${x.lvl}">${l}</button>`;
+  if (x.k === 'pick') return `<button type="button" class="${cls}" data-aim-pick="${x.pick}">${l}</button>`;
+  if (x.k === 'forest') return `<button type="button" class="${cls}" data-camp="pickforest">${l}</button>`;
+  if (x.k === 'sure') return heroTwoStep(x.cmd, x.label, x.tip || '').replace('<button type="button"', `<button type="button" class="${cls}"`).replace('class="main"', '');
+  return `<button type="button" class="${cls}" data-hero-open>${l}</button>`;
+}
+function aimRender() {
+  const hud = $('campHud');
+  let el = $('campAim');
+  const on = heroOn() && hud && typeof SIM.heroAim === 'function';
+  if (!on) { if (el) { el.hidden = true; AIM.key = ''; } return; }
+  const a = heroA(), H = S.hero;
+  const k = [S.tick, H.id, H.aim || '', (S.dayIntents || []).filter(d => d.status === 'draft').length, Math.round((a.wealth || 0) * 10), Math.round((H.logs || 0) * 10),
+    H.task ? `${H.task.k}:${H.task.t}` : '', HERO_UI.sure || '', AIM.min].join('|');
+  if (el && AIM.key === k) return;
+  AIM.key = k;
+  const A = SIM.heroAim(S, H.aim || null);
+  if (!el) { el = document.createElement('section'); el.id = 'campAim'; el.className = 'camp-aim'; el.setAttribute('aria-label', 'Моё дело'); hud.appendChild(el); }
+  el.hidden = !A;
+  if (!A) return;
+  el.dataset.aim = A.key;
+  el.classList.toggle('is-min', AIM.min);
+  const tabs = A.open && A.open.length > 1 ? `<div class="aim-tabs" role="tablist">${A.open.map(o => `<button type="button" role="tab" class="aim-tab${o.key === A.key ? ' on' : ''}" aria-selected="${o.key === A.key}" data-aim-key="${o.key}">${esc(o.title)}</button>`).join('')}</div>` : '';
+  const acts = A.acts.length ? `<div class="ca-opts aim-acts">${A.acts.map((x, i) => aimActHtml(x, i === 0)).join('')}</div>` : '';
+  const threats = (A.threats || []).map(t => `<div class="aim-threat"><span class="aim-warn">${esc(t.text)}</span>${aimActHtml(t.act, false)}</div>`).join('');
+  el.innerHTML = `<header class="aim-head"><em>Моё дело</em><button type="button" class="aim-min" data-aim-min title="${AIM.min ? 'Развернуть' : 'Свернуть'}" aria-label="${AIM.min ? 'Развернуть' : 'Свернуть'}">${AIM.min ? '+' : '−'}</button></header>
+    <strong class="aim-title">${esc(A.title)}</strong>
+    <div class="aim-body">${A.goal && A.goal !== A.title ? `<p class="aim-goal">${esc(A.goal)}</p>` : ''}
+    ${A.block ? `<p class="aim-block"><b>Мешает:</b> ${aimText(A.block, A.who)}</p>` : ''}
+    ${A.note ? `<p class="aim-note">${esc(A.note)}</p>` : ''}
+    ${acts}${threats ? `<div class="aim-threats">${threats}</div>` : ''}${tabs}</div>`;
+}
+document.addEventListener('click', ev => {
+  const t = ev.target.closest && ev.target.closest('[data-aim-work],[data-aim-pick],[data-aim-key],[data-aim-min]');
+  if (!t || !S || !heroOn()) return;
+  const ds = t.dataset, a = heroA(), g = a && a.group && S._g.get(a.group);
+  if (ds.aimMin !== undefined) { AIM.min = !AIM.min; aimRender(); return; }
+  if (ds.aimKey) { S.hero.aim = ds.aimKey; aimRender(); return; }
+  if (ds.aimPick) {
+    if (playing) { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); }
+    HERO_UI.pick = ds.aimPick; HERO_UI.form = null; HERO_UI.pickList = g ? pickList(ds.aimPick, a, g) : ''; openHeroPane(); return;
+  }
+  if (ds.aimWork) {
+    const v = SIM.heroWork(S), p = v.opts.find(x => x.opt === ds.aimWork);
+    if (p) heroOrder('work', { by: a.id, since: v.since, opt: p.opt, who: p.who }, p.label);
+  }
+});
+window.__labAim = () => { const el = $('campAim'); return { aim: S && heroOn() ? SIM.heroAim(S, S.hero.aim || null) : null, shown: !!el && !el.hidden && getComputedStyle(el).display !== 'none', html: el ? el.innerText : '' }; };
