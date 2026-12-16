@@ -417,7 +417,7 @@ function heroRender(force) {
     ${typeof heroFindHtml === 'function' ? heroFindHtml(a) : ''}
     <div class="rel"><b>Последние вести</b> <small class="note">что дошло до вас</small>${heroKnows()}</div>
     ${heroSettingsHtml(a)}
-    <div class="fbtn"><button type="button" data-hero-follow title="Камера летит к герою">Показать ${sexW(a, 'его', 'её')}</button><button type="button" data-hero-intro title="Кто вы и как играть">Как играть</button><button type="button" data-full-ui title="Показать или скрыть панели наблюдателя: эпохи, уклад, линзы, рынок, развилки">${document.body.classList.contains('full-ui') ? 'Скрыть лишние панели' : 'Все панели'}</button></div>`;
+    <div class="fbtn"><button type="button" data-hero-follow title="Камера летит к двору героя (C)">Показать ${sexW(a, 'его', 'её')}</button><button type="button" data-hero-intro title="Кто вы и как играть">Как играть</button><button type="button" data-full-ui title="Показать или скрыть панели наблюдателя: эпохи, уклад, линзы, рынок, развилки">${document.body.classList.contains('full-ui') ? 'Скрыть лишние панели' : 'Все панели'}</button></div>`;
 }
 function heroStartHtml() {
   const ended = S.hero && S.hero.dead;
@@ -446,7 +446,8 @@ async function heroBecome(id, inherit) {
   chronicle = null; seenEv = S.evId || 0;
   HERO_UI.form = null; HERO_UI.msg = ''; HERO_UI.introSeen = null;
   if (!inherit && typeof speedTo === 'function' && viewMode === 'years') speedTo('days');
-  startPersonFollow(id);
+  if (typeof focusHeroYard === 'function') focusHeroYard({ force: true, showCard: true });
+  else startPersonFollow(id);
   if (document.body.classList.contains('full-ui')) openHeroPane();
   else {
     document.querySelectorAll('.ptabs [data-p]').forEach(x => { const on = x.dataset.p === 'hero'; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); const pane = $('p-' + x.dataset.p); if (pane) pane.hidden = !on; });
@@ -589,7 +590,7 @@ document.addEventListener('click', ev => {
   const a = heroA(), g = a && a.group && S._g.get(a.group);
   const ds = t.dataset;
   if (ds.heroBe) { heroBecome(+ds.heroBe); return; }
-  if (ds.heroFollow !== undefined && a) { startPersonFollow(a.id); return; }
+  if (ds.heroFollow !== undefined && a) { if (typeof focusHeroYard === 'function') focusHeroYard({ force: true, showCard: true }); else startPersonFollow(a.id); return; }
   if (ds.heroIntro !== undefined) { heroIntro(); return; }
   if (ds.heroDeath !== undefined) { heroDeath(); return; }
   if (ds.heroHeir) { $('focus').hidden = true; heroInherit(+ds.heroHeir); return; }
@@ -646,7 +647,7 @@ function heroTick() {
   const W = HERO_UI.waiting;
   if (W && S.hero && S.hero.since !== W.since && heroOn()) { // the heir has grown: the line goes on in him or her
     HERO_UI.waiting = null; speedTo('years'); playing = false; syncPlay();
-    chronicle = null; seenEv = S.evId || 0; startPersonFollow(S.hero.id); openHeroPane(); heroIntro();
+    chronicle = null; seenEv = S.evId || 0; if (typeof focusHeroYard === 'function') focusHeroYard({ force: true, showCard: true }); else startPersonFollow(S.hero.id); openHeroPane(); heroIntro();
   } else if (W && S.hero && S.hero.since === W.since && !(S.kids || []).some(k => k.heir === S.hero.id) && !(S.dayIntents || []).some(d => d.kind === 'heir' && d.status === 'draft')) {
     HERO_UI.waiting = null; HERO_UI.heirLost = S.hero.since; HERO_UI.deathSeen = null; speedTo('years'); // the heir died a child: choose again
   }

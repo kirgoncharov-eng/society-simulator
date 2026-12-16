@@ -266,6 +266,15 @@ window.__labDayScene = opts => typeof DAY_SCENE !== 'undefined' ? DAY_SCENE.open
 window.__labSelect = id => { if (typeof selHouse !== 'undefined') selHouse = null; sel = id; follow = false; card(); updateChronicle(true); };
 window.__labSelectHouse = (gid, hid) => { if (typeof selectHouseCard === 'function') selectHouseCard(gid, hid); };
 window.__labView = () => ({ mode: effectiveMode, flashes: F.map(f => f.id), night: dailyNight });
+window.__labCam = () => ({
+  is3d: !!(V3.on && V3.ready),
+  yard: typeof heroYardTarget === 'function' ? heroYardTarget(S) : null,
+  view: { x: view.x, y: view.y, z: view.z },
+  vt: { x: vt.x, y: vt.y, z: vt.z },
+  follow: !!follow,
+  directed: typeof directedCamera === 'function' ? directedCamera() : false,
+  gh: (x, z) => (typeof gh === 'function' && V3.heights ? gh(x, z) : 0)
+});
 window.__labAdvance = async days => {
   playing = false;
   if (mainRunner.busy) mainRunner.reset();

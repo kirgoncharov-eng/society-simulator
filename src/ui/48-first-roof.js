@@ -65,7 +65,8 @@ async function startFirstRoof() {
   if (!decide || roofRun !== run) {
     run.busy = false; roofFallback(run, 'Не получилось передать управление Рохой. Обычный старт доступен.'); return;
   }
-  startPersonFollow(hero);
+  if (typeof focusHeroYard === 'function') focusHeroYard({ force: true, showCard: true });
+  else startPersonFollow(hero);
   if (document.body.classList.contains('full-ui')) openHeroPane();
   else {
     document.querySelectorAll('.ptabs [data-p]').forEach(x => { const on = x.dataset.p === 'hero'; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); const pane = $('p-' + x.dataset.p); if (pane) pane.hidden = !on; });

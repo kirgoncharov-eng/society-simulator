@@ -141,6 +141,8 @@ function heroWalkYard() {
   const a = heroA(), g = a && a.group && S._g.get(a.group);
   const h = g && a.house && V3.houseById && V3.houseById.get(`${g.id}:${a.house}`);
   if (h && typeof houseDoorPoint3D === 'function') { const d = {}; houseDoorPoint3D(h, a.id, d); if (Number.isFinite(d.x)) return { x: d.x, y: d.z }; }
+  const yt = typeof heroYardTarget === 'function' ? heroYardTarget(S) : null;
+  if (yt) return { x: yt.x, y: yt.y };
   const act = a && V3.actors && V3.actors.get(a.id);
   return act ? { x: act.x, y: act.z } : (a && D.get(a.id)) || null;
 }

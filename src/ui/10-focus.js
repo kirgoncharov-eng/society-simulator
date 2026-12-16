@@ -76,8 +76,15 @@ function focus(e, pause, causeRoot) {
   }
 }
 function closeFocus(silent) {
+  const wasEv = !!focusEv;
   focusEv = null;
-  if (S) islandCamera();
+  if (S) {
+    if (typeof heroOn === 'function' && heroOn()) {
+      if (wasEv && typeof focusHeroYard === 'function') focusHeroYard();
+    } else {
+      islandCamera();
+    }
+  }
   $('focus').hidden = true;
   if (!silent) lastStop = performance.now();
 }

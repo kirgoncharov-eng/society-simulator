@@ -588,7 +588,7 @@ const CAMP_HUD = (() => {
       heroCard.innerHTML = `
         ${drafts > 0 ? `<button type="button" class="chc-intents" data-camp="tab:hero" title="Ваши намерения исполнятся на рассвете">Намерения на завтра · <b>${drafts}</b></button>` : ''}
         <div class="chc-body">
-          <button type="button" class="chc-port" data-camp="follow" title="Перейти камерой к герою">${portHtml}<span class="chc-you">Вы</span></button>
+          <button type="button" class="chc-port" data-camp="follow" title="Перейти камерой к двору героя (C)">${portHtml}<span class="chc-you">Вы</span></button>
           <div class="chc-info">
             <div class="chc-head">
               <strong class="chc-name">${esc(a.name)}</strong>
@@ -784,7 +784,10 @@ const CAMP_HUD = (() => {
           const res = WORLD_STORE.restoreRecord(rec);
           if (res && res.ok) {
             closeTitleScreen(false);
-            if (heroOn()) document.body.classList.add('drawer-closed');
+            if (heroOn()) {
+              document.body.classList.add('drawer-closed');
+              if (typeof focusHeroYard === 'function') focusHeroYard({ force: true });
+            }
             updateCampaignHud(true);
           }
         }
@@ -856,7 +859,10 @@ const CAMP_HUD = (() => {
         }
         if (act === 'follow') {
           const a = heroA();
-          if (a && typeof startPersonFollow === 'function') startPersonFollow(a.id);
+          if (a) {
+            if (typeof focusHeroYard === 'function') focusHeroYard({ force: true });
+            else if (typeof startPersonFollow === 'function') startPersonFollow(a.id);
+          }
           return;
         }
         if (act === 'village') {

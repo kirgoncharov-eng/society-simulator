@@ -95,6 +95,12 @@
   window.addEventListener('keydown', e => {
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     if (e.code === 'Space') { e.preventDefault(); $('play')?.click(); }
+    else if (e.code === 'KeyC' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (typeof heroOn === 'function' && heroOn() && typeof focusHeroYard === 'function') {
+        e.preventDefault();
+        focusHeroYard({ force: true });
+      }
+    }
     else if (e.key >= '1' && e.key <= '5' && !e.metaKey && !e.ctrlKey && !e.altKey) setLens(LENS_KEYS[+e.key - 1]);
     else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') toggleClean();
     else if ((e.key === 'p' || e.key === 'P' || e.key === 'з' || e.key === 'З') && !e.metaKey && !e.ctrlKey && !e.altKey) {
