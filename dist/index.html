@@ -2021,6 +2021,9 @@ body.camp-setup .focus.cm-wide .cm-modal{position:relative;display:flex;flex-dir
 }
 .cm-ev-meta{text-align:center;font:600 11.5px Inter,system-ui,sans-serif;color:#7a6345;margin-top:4px}
 .cm-ev-why{margin:0;text-align:center;font:italic 500 14px/1.45 "Source Serif 4",Georgia,serif;color:#3d3020}
+/* ИВ1 «Вы в летописи»: who the event is to the hero */
+.life-you{margin:2px 0 6px;text-align:center;font:600 12px/1.3 "Source Serif 4",Georgia,serif;letter-spacing:.06em;text-transform:uppercase;color:#8a5a1f}
+#focus .acts .life-opt{margin-right:6px}
 .cm-sec{display:flex;flex-direction:column;gap:7px}
 .cm-chain{display:flex;align-items:stretch;justify-content:center;gap:6px;flex-wrap:nowrap}
 .cm-arr{align-self:center;font:700 15px Inter,system-ui,sans-serif;color:#9a7234;flex-shrink:0}
@@ -9469,7 +9472,7 @@ function families(S) {
     else hungry = true;
     const age = (S.tick - k.t) / 360;
     let pd = (age < 1 ? 0.013 : age < 5 ? 0.0035 : 0.0006) * (1 + 1.2 * ((g && g.dirty) || 0)) + (g && g.thirst ? 0.03 : 0) + (hungry ? (age < 5 ? 0.012 : 0.005) : 0) + (!carer ? 0.006 : 0) + (g && g.sick ? 0.04 : 0) + (g && g.home ? 0 : 0.0015);
-    if (rnd(S) < pd) { S.stats.childDeaths = (S.stats.childDeaths || 0) + 1; const tx = `Умирает ${k.sex === 'f' ? 'дочь' : 'сын'}${age < 1 ? ' во младенчестве' : `, ${Math.floor(age)} ${pl(Math.floor(age), 'год', 'года', 'лет')}`}${g && g.sick ? ', от мора' : hungry ? ', от голода' : ''}`; if (mo) bio(S, mo, 'childDied', tx); if (fa) bio(S, fa, 'childDied', tx); continue; }
+    if (rnd(S) < pd) { S.stats.childDeaths = (S.stats.childDeaths || 0) + 1; const tx = `Умирает ${k.sex === 'f' ? 'дочь' : 'сын'}${age < 1 ? ' во младенчестве' : `, ${Math.floor(age)} ${pl(Math.floor(age), 'год', 'года', 'лет')}`}${g && g.sick ? ', от мора' : hungry ? ', от голода' : ''}`; if (mo) bio(S, mo, 'childDied', tx); if (fa) bio(S, fa, 'childDied', tx); if (S.hero) heroLifeKid(S, k, mo, fa, age, g, hungry); continue; }
     if (age >= 15) { growUp(S, k, mo, fa, g); continue; }
     keep.push(k);
   }
@@ -11790,6 +11793,7 @@ function births(S) {
     S.kids.push({ t: S.tick, mo: a.id, fa: p.fa, lin: p.lin, g: a.group, sex: sx, x: a.x, y: a.y }); a.lastBirth = S.tick;
     S.stats.births = (S.stats.births || 0) + 1; durNote(S, 'preg', S.tick - p.t);
     const tx = sx === 'f' ? 'Рождается дочь' : 'Рождается сын'; bio(S, a, 'child', tx); if (h) bio(S, h, 'child', tx);
+    if (S.hero) heroLifeBirth(S, a, h, sx); // ИВ1
   }
   queue.length = pending;
 }
@@ -18086,6 +18090,7 @@ function heirGrown(S, k, a) {
 function heroInherit(S, H0, H) {
   for (const id in H0.ev) { const k = H0.ev[id]; if (k[1] === 'self' || k[1] === 'deal' || k[1] === 'told' || k[1] === 'kin') H.ev[id] = [S.tick, 'kin']; }
   H.mem = Object.assign({}, H0.mem || {});
+  if (H0.lifeId) H.lifeId = H0.lifeId; // ИВ1: the family's pages keep their own numbers
   if (H0.found) { H.found = Object.assign({}, H0.found); H.finds = (H0.finds || []).slice(); } // КМ11.3: the family knows the places the father walked
   if (H0.union) H.union = H0.union; // КМ12.1: the treaty is the village's, not the father's alone
   H.line = (H0.line || []).concat([{ id: H0.id, since: H0.since, dead: H0.dead || S.tick }]);
@@ -18165,6 +18170,45 @@ function heroDay(S) {
   findDay(S); // КМ11.3: a place is known once the hero has been there
   builtDay(S); // КМ11.4: what he ruled, and the villages as he saw them this year
   unionDay(S); // КМ12.1: the treaty's shares, the store, who leaves
+}
+// ИВ1 «Вы в летописи»: the family moments the chronicle does not keep — a child born, a child dead, a husband, a wife
+// or a grown child dead — written as a page of the hero's own memory, never into the world's archive (a hero who only
+// looks must not change the world). The ids are negative, so they never meet the world's event ids; the page reads
+// them through the same memory as the events he took part in. Every hook is behind S.hero and draws no random number.
+const LIFE_DIED = { sick: 'болезнь', death: 'старость', burnout: 'истощение и голод', war: 'бой', plague: 'мор', drown: 'река: утонул при переправе', lostAtSea: 'море: ушёл на лодке и не вернулся', killed: 'убийство' };
+function heroLife(S, type, text, o) {
+  const H = S.hero; if (!H || H.dead) return;
+  const id = H.lifeId = (H.lifeId || 0) - 1;
+  H.ev[id] = [S.tick, 'self'];
+  const m = (H.mem || (H.mem = {}))[id] = Object.assign({ t: S.tick, type, text, why: '' }, o);
+  for (const k in m) if (m[k] === undefined) delete m[k]; // a save keeps the same page
+}
+const lifeKids = (S, id) => (S.kids || []).filter(k => k.mo === id || k.fa === id).length + S.agents.filter(a => a.mother === id || a.father === id).length;
+// a child is born to the hero (he or she is the mother or the father)
+function heroLifeBirth(S, mo, fa, sex) {
+  const H = S.hero, me = H && (mo.id === H.id ? mo : fa && fa.id === H.id ? fa : null); if (!me) return;
+  const g = mo.group && S._g.get(mo.group), n = lifeKids(S, me.id);
+  heroLife(S, 'birth', `У ${nameCase(me, 'genitive')} рождается ${sex === 'f' ? 'дочь' : 'сын'}`, { who: [mo.id, fa && fa.id].filter(Boolean), gs: g ? [g.id] : undefined, x: mo.x, y: mo.y,
+    why: sent([`мать — ${mo.name}${fa ? `, отец — ${fa.name}` : ''}`, g ? `${sex === 'f' ? 'родилась' : 'родился'} в «${g.name}»` : '', `детей у вас теперь ${n}`]), kid: sex });
+}
+// a child of the hero (or one he took in) dies before growing up; the reasons are the ones the world weighed that day
+function heroLifeKid(S, k, mo, fa, age, g, hungry) {
+  const H = S.hero, me = H && [mo, fa].find(p => p && p.id === H.id); if (!me) return;
+  const own = k.mo0 === undefined, word = k.sex === 'f' ? (own ? 'дочь' : 'приёмная дочь') : (own ? 'сын' : 'приёмный сын');
+  const why = [g && g.sick ? 'в деревне мор' : '', hungry ? 'в доме не хватило хлеба: кормить было нечем' : '', g && g.thirst ? 'в деревне нет воды' : '', g && (g.dirty || 0) > 0.3 ? 'вода в деревне грязная' : '',
+    g && !g.home ? 'семья без своей деревни, в пути' : '', age < 1 ? 'первый год для младенца самый опасный' : age < 5 ? 'малые дети болеют часто' : ''].filter(Boolean);
+  heroLife(S, 'death', `Умирает ${word} ${nameCase(me, 'genitive')}${age < 1 ? ', младенцем' : `, ${yrs(Math.floor(age))}`}`, { who: [mo && mo.id, fa && fa.id].filter(Boolean), gs: g ? [g.id] : undefined, x: k.x, y: k.y,
+    why: sent(why.length ? why : ['детская болезнь']), kid: k.sex, hungry: hungry || undefined });
+}
+// the hero's husband, wife or grown child dies (called before the world forgets the dead)
+function heroLifeDeath(S, a, why) {
+  const H = S.hero; if (!H || H.dead || a.id === H.id) return;
+  const me = S._a.get(H.id); if (!me) return;
+  const spouse = me.spouse === a.id, child = a.mother === H.id || a.father === H.id; if (!spouse && !child) return;
+  const word = spouse ? (a.sex === 'f' ? 'жена' : 'муж') : (a.sex === 'f' ? 'дочь' : 'сын'), g = a.group && S._g.get(a.group);
+  const cause = (LIFE_DIED[why] || 'болезнь').replace('утонул', fem(a, 'утонул', 'утонула')).replace('ушёл', fem(a, 'ушёл', 'ушла')).replace('не вернулся', fem(a, 'не вернулся', 'не вернулась'));
+  heroLife(S, 'death', `Умирает ${word} ${nameCase(me, 'genitive')} ${a.name}`, { who: [a.id], gs: g ? [g.id] : undefined, x: a.x, y: a.y, rel: spouse ? 'spouse' : 'child',
+    why: sent([`причина — ${cause}`, `${fem(a, 'ему', 'ей')} было ${yrs(Math.floor(a.age || 0))}`, !spouse && g && g.id !== me.group ? `${fem(a, 'жил', 'жила')} в «${g.name}»` : '']) });
 }
 function heroSees(S, a, ev) {
   if (ev.deal) { const d = dealById(S, ev.deal); if (d && dealParty(S, d, a.id)) return 'deal'; }
@@ -18353,7 +18397,10 @@ function storyOf(S, id, limit = 80) {
   const take = ev => { if (seen.has(ev.id)) return; seen.add(ev.id); const why = storyWhy(S, ev, a, fam, lin); if (why) out.push({ ev, why, rel: why === 'family' ? relOf(ev, fam) : undefined }); };
   for (const ev of S.events) take(ev);
   for (const k in S.evArch || {}) take(S.evArch[k]);
-  out.sort((x, y) => y.ev.id - x.ev.id);
+  // ИВ1: the hero's family pages (a child born or dead, a husband or a wife dead) live in his memory, not the archive
+  const H = S.hero;
+  if (H && H.mem && H.id === id) for (const k in H.mem) if (+k < 0) take(Object.assign({ id: +k }, H.mem[k]));
+  out.sort((x, y) => (y.ev.t - x.ev.t) || (y.ev.id - x.ev.id));
   return out.slice(0, limit);
 }
 // the closest relative among the participants: spouse, then children, parents, brothers and sisters; [relation, id]
@@ -22764,6 +22811,7 @@ function removeAgent(S, a, why, departure) {
   if (why !== 'move' && why !== 'emigr') {
     const DW = { sick: 'Умирает от болезни', death: 'Умирает от старости', burnout: 'Умирает от истощения и голода', war: 'Гибнет в бою', plague: 'Умирает от мора', drown: 'Тонет при переправе', lostAtSea: 'Уходит в море на лодке и не возвращается', killed: a.sex === 'f' ? 'Убита' : 'Убит' };
     if (why !== 'killed') bio(S, a, why === 'drown' || why === 'lostAtSea' ? 'drowned' : 'death', `${DW[why] || 'Умирает'}${a.age ? `, ${Math.floor(a.age)} ${pl(Math.floor(a.age), 'год', 'года', 'лет')}` : ''}`);
+    if (S.hero) heroLifeDeath(S, a, why); // ИВ1
     const sp0 = a.spouse && S._a.get(a.spouse); if (sp0) bio(S, sp0, 'spouseDied', `${a.sex === 'f' ? 'Умирает жена' : 'Умирает муж'} ${a.name}${why === 'war' ? ', в бою' : why === 'lostAtSea' ? ', в море' : why === 'plague' ? ', от мора' : why === 'killed' ? ', убит' : ''}`);
     if (sp0) sp0.widowT = S.tick;
     { const fev = funeral(S, a, why); if (fev && sp0) refLast(S, sp0, 'spouseDied', fev); goalsOnDeath(S, a, why, fev); }
@@ -23696,7 +23744,7 @@ const CTL = [
   ['memory', 'Память', 'Как долго помнят доверие и обиды'],
   ['ambition', 'Властолюбие новичков', 'Насколько рвутся к власти новые люди']
 ];
-const TL = { herd: 'Скот и сено', forest: 'Лес и роща', theft: 'Разбой на дороге', brawl: 'Хмельная драка', house: 'Двор и дом', scout: 'Разведка', myth: 'Предание', culture: 'Обычай', tyranny: 'Хлеб голодных', tax: 'Доля вождя', arc: 'Судьба', boat: 'Лодка', emigr: 'Уплывают', drought: 'Засуха', thirst: 'Жажда', well: 'Колодец', revenge: 'Месть', elope: 'Побег', bridge: 'Мост', drown: 'Утонул', marriage: 'Брачный союз', plague: 'Мор', plagueEnd: 'Мор', abandon: 'Деревня брошена', state: 'Государство', money: 'Деньги', debt: 'Долги', land: 'Земля', gov: 'Правление', border: 'Граница', era: 'Итоги десятилетия', regime: 'Смена строя', faith: 'Вера', law: 'Закон', war: 'Поход', battle: 'Битва', conquest: 'Завоевание', ransom: 'Откуп', aid: 'Помощь', case: 'Суд', rumor: 'Слух', rite: 'Обряд', secret: 'Тайна', exile: 'Изгнание', quit: 'Уход', death: 'Смерть', revolt: 'Восстание', raid: 'Грабёж', trade: 'Торговля', route: 'Торговый путь', market: 'Рынок', tech: 'Новшество', settle: 'Поселение', famine: 'Голодная зима', coup: 'Переворот', schism: 'Раскол', crisis: 'Кризис преемственности', merge: 'Слияние', reform: 'Реформа', exodus: 'Исход', conflict: 'Стычка', alliance: 'Союз', break: 'Конец союза', found: 'Новая группа', colony: 'Дочерняя деревня', collapse: 'Распад', succession: 'Смена лидера', milestone: 'Рост иерархии', shock: 'Шок', genesis: 'Начало', fork: 'Развилка' };
+const TL = { herd: 'Скот и сено', forest: 'Лес и роща', theft: 'Разбой на дороге', brawl: 'Хмельная драка', house: 'Двор и дом', scout: 'Разведка', myth: 'Предание', culture: 'Обычай', tyranny: 'Хлеб голодных', tax: 'Доля вождя', arc: 'Судьба', boat: 'Лодка', emigr: 'Уплывают', drought: 'Засуха', thirst: 'Жажда', well: 'Колодец', revenge: 'Месть', elope: 'Побег', bridge: 'Мост', drown: 'Утонул', marriage: 'Брачный союз', plague: 'Мор', plagueEnd: 'Мор', abandon: 'Деревня брошена', state: 'Государство', money: 'Деньги', debt: 'Долги', land: 'Земля', gov: 'Правление', border: 'Граница', era: 'Итоги десятилетия', regime: 'Смена строя', faith: 'Вера', law: 'Закон', war: 'Поход', battle: 'Битва', conquest: 'Завоевание', ransom: 'Откуп', aid: 'Помощь', case: 'Суд', rumor: 'Слух', rite: 'Обряд', secret: 'Тайна', exile: 'Изгнание', quit: 'Уход', death: 'Смерть', birth: 'Рождение', revolt: 'Восстание', raid: 'Грабёж', trade: 'Торговля', route: 'Торговый путь', market: 'Рынок', tech: 'Новшество', settle: 'Поселение', famine: 'Голодная зима', coup: 'Переворот', schism: 'Раскол', crisis: 'Кризис преемственности', merge: 'Слияние', reform: 'Реформа', exodus: 'Исход', conflict: 'Стычка', alliance: 'Союз', break: 'Конец союза', found: 'Новая группа', colony: 'Дочерняя деревня', collapse: 'Распад', succession: 'Смена лидера', milestone: 'Рост иерархии', shock: 'Шок', genesis: 'Начало', fork: 'Развилка' };
 const MAJOR = new Set(['drought', 'thirst', 'revenge', 'plague', 'coup', 'schism', 'crisis', 'merge', 'reform', 'exodus', 'famine', 'battle', 'conquest', 'revolt', 'era', 'regime', 'state']);
 const isMajor = e => MAJOR.has(e.type) || (e.type === 'conflict' && e.big) || ((e.type === 'boat' || e.type === 'emigr' || e.type === 'well' || e.type === 'elope' || e.type === 'bridge' || e.type === 'drown' || e.type === 'marriage' || e.type === 'settle' || e.type === 'tech' || e.type === 'trade' || e.type === 'faith' || e.type === 'land' || e.type === 'gov' || e.type === 'money' || e.type === 'debt') && e.first);
 const KEY = new Set(['theft', 'brawl', 'state', 'money', 'debt', 'land', 'gov', 'era', 'regime', 'faith', 'law', 'war', 'battle', 'ransom', 'case', 'rumor', 'conquest', 'revolt', 'coup', 'schism', 'crisis', 'merge', 'famine', 'shock', 'genesis', 'fork']);
@@ -24576,6 +24624,7 @@ const EVENT_TYPE_ICON = {
   livestock: 'herd',
   tech: 'anvil',
   marriage: 'heart',
+  birth: 'heart',
   elope: 'heart',
   rite: 'heart',
   death: 'skull',
@@ -36937,7 +36986,7 @@ function heroEvent(id, event) {
   if (!heroOn()) return event;
   if (event && SIM.knowsEv(S, id)) return event;
   const m = S.hero.mem && S.hero.mem[id];
-  return m ? { id, t: m.t, type: m.type, text: m.text, why: m.why, mem: true } : null;
+  return m ? Object.assign({ id, mem: true }, m) : null; // ИВ1: a family page keeps its people and place
 }
 // the director watches the hero himself (what concerns him he sees with his own eyes)
 function heroWatch(time, ignored) {
@@ -37859,6 +37908,7 @@ function heroChooser() {
 const HERO_STOP = new Set(['drought', 'thirst', 'revenge', 'plague', 'coup', 'schism', 'famine', 'battle', 'conquest', 'revolt', 'exodus', 'merge']);
 function heroStopOk(e) {
   const a = heroA(); if (!a) return false;
+  if (typeof lifeClaims === 'function' && lifeClaims(e)) return false; // ИВ1: its own card stops the clock, no letter
   const fam = new Set([a.id, a.spouse, ...heroKids(a).grown.map(c => c.id)].filter(Boolean));
   if ((e.who || []).some(id => fam.has(id)) && !e.first) return true;
   return HERO_STOP.has(e.type) && !!a.group && (e.gs || []).includes(a.group);
@@ -38023,6 +38073,7 @@ const titleActiveNow = () => document.body.classList.contains('title-screen');
 function choiceTick() {
   if (!heroOn()) { yearTick(); return; }
   if ($('focus').hidden && !focusEv && stopForChoice()) return;
+  if ($('focus').hidden && !focusEv && CHOICE.open == null && typeof lifeStop === 'function' && lifeStop()) return; // ИВ1
   yearTick();
   ffTick();
   sideAsksRender();
@@ -38375,6 +38426,113 @@ document.addEventListener('click', ev => {
   const [x, y] = t.dataset.heroLook.split(',').map(Number);
   heroOrder('look', { by: a.id, x, y }, 'сходить посмотреть');
 });
+/* ---------- ИВ1 «Вы в летописи»: what happens to the hero's own family stops the clock ---------- */
+// An event of the chronicle where the hero, a husband or a wife, or a child takes part (a wedding, a birth, a death and
+// its cause, a dispute he is a side of, his stand against the chief and what came of it, a guardian for the children)
+// and a secret someone told him: the world stops and the card «Почему + участники» opens, the same card the observer
+// has. Where the engine has an answer, the card offers it (1–3 buttons); otherwise one button. Births and deaths the
+// chronicle does not keep come from the hero's own memory (SIM: heroLife pages, negative ids).
+// Show only: neither S nor S.rng is touched; the answers go through the same commands as the hero's sheet.
+const LIFE = { key: null, ev: 0, page: 0, told: new Set(), q: [], shown: [] };
+const LIFE_WAIT = 60; // days an event may wait to reach the hero (news from another village) before it is dropped
+// the hero, a husband or a wife, the grown children (the small ones are not people of the world yet)
+function lifeFamily(a) {
+  const m = new Map([[a.id, 'self']]);
+  if (a.spouse) m.set(a.spouse, 'spouse');
+  for (const o of S.agents) if (o.mother === a.id || o.father === a.id) m.set(o.id, 'child');
+  return m;
+}
+const lifeIds = e => [...(e.who || []), ...(e.author ? [e.author] : []), ...(e.against || [])];
+const LIFE_WARD = /опекун|взять .*детей|к себе осиротевш/;
+// which of the world's events are the hero's own moments (the list of ИВ1); the hero's memory pages always are
+function lifeClaims(e) {
+  if (!e || !heroOn()) return false;
+  if (e.id < 0) return true;
+  const a = heroA(), ids = lifeIds(e);
+  if (e.secret) { const k = S.hero.ev[e.id]; return !!(k && k[1] === 'told'); }
+  if (e.type === 'marriage' || e.type === 'case') { const fam = lifeFamily(a); return ids.some(id => fam.has(id)); }
+  if (e.type === 'coup') return (e.who || [])[0] === a.id; // he stood against the chief
+  if (e.type === 'exile') return ids.includes(a.id);      // what came of it
+  if (e.type === 'rite') return ids.includes(a.id) && LIFE_WARD.test(e.text || '');
+  return false;
+}
+// once a day: what is new since the last look; a new hero, an heir or a loaded game start from now
+function lifeTick() {
+  if (!heroOn()) return;
+  const H = S.hero, key = `${H.id}:${H.since}`;
+  if (LIFE.key !== key || LIFE.S !== S) {
+    // the day the hero begins (or the heir, or a loaded game) still counts: what happened on it is not lost
+    const fresh = e => e && e.t >= S.tick - 1 && e.t >= H.since;
+    LIFE.q = [];
+    for (let id = -1; id >= (H.lifeId || 0); id--) if (fresh(H.mem && H.mem[id])) LIFE.q.push([id, S.tick]);
+    for (let id = S.evId || 0; id > 0; id--) { const e = SIM.eventById(S, id); if (e && e.t < S.tick - 1) break; if (fresh(e) && !e.secret && lifeClaims(e)) LIFE.q.unshift([id, S.tick]); }
+    Object.assign(LIFE, { key, S, ev: S.evId || 0, page: H.lifeId || 0 });
+    LIFE.told = new Set((S.secrets || []).filter(id => H.ev[id] && H.ev[id][1] === 'told'));
+    return;
+  }
+  for (let id = LIFE.ev + 1; id <= (S.evId || 0); id++) { const e = SIM.eventById(S, id); if (e && !e.secret && lifeClaims(e)) LIFE.q.push([id, S.tick]); }
+  LIFE.ev = S.evId || 0;
+  for (let id = LIFE.page - 1; id >= (H.lifeId || 0); id--) LIFE.q.push([id, S.tick]);
+  LIFE.page = H.lifeId || 0;
+  for (const id of S.secrets || []) if (!LIFE.told.has(id) && H.ev[id] && H.ev[id][1] === 'told') { LIFE.told.add(id); LIFE.q.push([id, S.tick]); }
+}
+// the first moment that has reached the hero opens its card; one that never reached him in LIFE_WAIT days is dropped
+function lifeStop() {
+  lifeTick();
+  while (LIFE.q.length) {
+    const [id, t0] = LIFE.q[0], e = visibleEvent(id);
+    if (!e) { if (S.tick - t0 > LIFE_WAIT) { LIFE.q.shift(); continue; } return false; }
+    LIFE.q.shift();
+    lifeCard(e);
+    return true;
+  }
+  return false;
+}
+// who the event is to the hero, in one line
+function lifeYou(e, a) {
+  if (e.secret) return 'Вам рассказали. Это тайна: о ней знают немногие.';
+  if (e.type === 'birth') return 'Ваш ребёнок';
+  if (e.id < 0 && e.type === 'death') return e.rel === 'spouse' ? sexW(a, 'Ваша жена', 'Ваш муж') : 'Ваш ребёнок';
+  const fam = lifeFamily(a), ids = lifeIds(e);
+  if (ids.includes(a.id)) return 'Вы — участник';
+  const id = ids.find(x => fam.has(x)), o = id != null && S._a.get(id); if (!o) return '';
+  return fam.get(id) === 'spouse' ? `${sexW(o, 'Ваш муж', 'Ваша жена')} ${o.name}` : `${sexW(o, 'Ваш сын', 'Ваша дочь')} ${o.name}`;
+}
+// the answers the engine has for this moment: [label, data attribute, keep the clock stopped]
+function lifeOpts(e, a) {
+  const out = [];
+  if (e.id < 0 && e.type === 'death' && e.rel === 'spouse' && !a.spouse && a.age >= 16) out.push([sexW(a, 'Искать новую жену', 'Искать нового мужа'), 'data-hero-form="court"', true]);
+  if (e.id < 0 && e.type === 'death' && e.hungry && !a.feedKids && heroKids(a).small.length) out.push(['Кормить детей из своего запаса', 'data-hero-cmd="feed"', false]);
+  if (e.id < 0 && e.type === 'birth' && !(S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined)) out.push(['Назвать опекуна для детей', 'data-hero-form="guardian"', true]);
+  return out.slice(0, 2);
+}
+function lifeCard(e) {
+  const a = heroA(); if (!a) return;
+  focusEv = null;
+  focus(e, true);
+  LIFE.shown.push({ id: e.id, t: S.tick, type: e.type, text: e.text });
+  if (LIFE.shown.length > 40) LIFE.shown.shift();
+  const box = $('focus'), you = lifeYou(e, a);
+  const meta = box.querySelector('.cm-ev-meta, em');
+  if (you && meta) meta.insertAdjacentHTML('afterend', `<p class="life-you">${esc(you)}</p>`);
+  const acts = box.querySelector('.cm-ev-acts, .acts'), opts = lifeOpts(e, a);
+  if (acts && opts.length) {
+    acts.insertAdjacentHTML('afterbegin', opts.map(([label, attr], i) => `<button type="button" class="cm-btn-sec life-opt" data-life-opt="${i}" ${attr}>${esc(label)}</button>`).join(''));
+    for (const b of acts.querySelectorAll('[data-life-opt]')) b.addEventListener('click', () => {
+      const stay = opts[+b.dataset.lifeOpt][2];
+      box.classList.remove('cm-wide'); closeFocus();
+      if (!stay) { playing = true; syncPlay(); }
+    });
+  }
+  ffTick(); heroGuideRender(true);
+}
+// tools/life-check.mjs --page: what was shown, a mother due soon (to become her), the hero's story
+window.__labLife = {
+  shown: () => LIFE.shown.slice(), waiting: () => LIFE.q.length,
+  hero: () => S && S.hero && { id: S.hero.id, on: heroOn(), pages: Object.keys(S.hero.mem || {}).filter(k => +k < 0), q: LIFE.q.slice(), key: LIFE.key, page: LIFE.page },
+  due: (lo, hi) => { const a = S && S.agents.find(o => o.preg && o.preg.due - S.tick > lo && o.preg.due - S.tick < hi && o.group && S._g.get(o.group).home); return a ? a.id : null; },
+  story: () => heroOn() ? SIM.storyOf(S, S.hero.id, 30).map(x => x.ev.text) : []
+};
 /* ---------- КМ9.1 Судьба приказа: журнал распоряжений главы (движок — src/engine/58-orders.js) ---------- */
 // The hero tab lists what the hero ordered as chief — a building, his share of the common grain, a raid, peace, a
 // retinue, his answers on war, exile, heredity and wanderers — with the state of each and why, in words, and how it went.

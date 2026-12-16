@@ -91,6 +91,7 @@ const EVENT_TYPE_ICON = {
   livestock: 'herd',
   tech: 'anvil',
   marriage: 'heart',
+  birth: 'heart',
   elope: 'heart',
   rite: 'heart',
   death: 'skull',
