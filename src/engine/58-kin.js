@@ -69,26 +69,35 @@ function courtAnswer(S, f, m, loud) {
 }
 
 /* ----- guardianship: who takes in an orphan ----- */
-function guardianFor(S, k) {
-  const ok = o => o && o.age >= 18 && o.age < 65 && !o.captive;
-  delete k.wardHow;
+// who would take the orphan in, and why — read-only (ИВ7: the family card shows it while the parent lives);
+// skip: one who cannot be the guardian (the parent himself, in a forecast)
+function guardianSee(S, k, skip) {
+  const ok = o => o && o.age >= 18 && o.age < 65 && !o.captive && o.id !== skip;
   // a guardian his parents named (a ряд of care)
-  for (const r of S.rights || []) if (r.what === 'ward' && r.end === undefined && (r.of === k.mo || r.of === k.fa || r.of === k.mo0 || r.of === k.fa0)) { const o = S._a.get(r.who); if (ok(o)) { kinStats(S).wardNamed++; k.wardHow = 'named'; return o; } }
+  for (const r of S.rights || []) if (r.what === 'ward' && r.end === undefined && (r.of === k.mo || r.of === k.fa || r.of === k.mo0 || r.of === k.fa0)) { const o = S._a.get(r.who); if (ok(o)) return { o, how: 'named', r }; }
   const par = [k.mo0 ?? k.mo, k.fa0 ?? k.fa].filter(id => id != null);
   // a grown brother or sister
-  for (const o of S.agents) if (ok(o) && ((k.mo && o.mother === k.mo) || (k.fa && o.father === k.fa) || par.some(p => o.mother === p || o.father === p))) return o;
+  for (const o of S.agents) if (ok(o) && ((k.mo && o.mother === k.mo) || (k.fa && o.father === k.fa) || par.some(p => o.mother === p || o.father === p))) return { o, how: 'sib' };
   // grandparents and the parents' brothers and sisters
   const gp = new Set();
   for (const p of par) { const sh = S._a.get(p) || (S.shades && S.shades[p]); if (sh) { if (sh.mother) gp.add(sh.mother); if (sh.father) gp.add(sh.father); } }
-  for (const id of gp) { const o = S._a.get(id); if (ok(o)) { kinStats(S).wardKin++; return o; } }
-  if (gp.size) for (const o of S.agents) if (ok(o) && !par.includes(o.id) && (gp.has(o.mother) || gp.has(o.father))) { kinStats(S).wardKin++; return o; }
+  for (const id of gp) { const o = S._a.get(id); if (ok(o)) return { o, how: 'kin' }; }
+  if (gp.size) for (const o of S.agents) if (ok(o) && !par.includes(o.id) && (gp.has(o.mother) || gp.has(o.father))) return { o, how: 'kin' };
   // no kin left: the village takes the orphan in — the head's house, or a married woman of the village
   const g = S._g.get(k.g);
   if (!g || g.dead || !g.home) return null;
   const L = S._a.get(g.leader);
-  if (ok(L)) { kinStats(S).wardVillage++; k.wardHow = 'village'; return L; }
-  for (const id of g.members) { const o = S._a.get(id); if (ok(o) && o.sex === 'f' && o.spouse) { kinStats(S).wardVillage++; k.wardHow = 'village'; return o; } }
+  if (ok(L)) return { o: L, how: 'village' };
+  for (const id of g.members) { const o = S._a.get(id); if (ok(o) && o.sex === 'f' && o.spouse) return { o, how: 'village' }; }
   return null;
+}
+function guardianFor(S, k) {
+  delete k.wardHow;
+  const x = guardianSee(S, k); if (!x) return null;
+  if (x.how === 'named') { kinStats(S).wardNamed++; k.wardHow = 'named'; }
+  else if (x.how === 'kin') kinStats(S).wardKin++;
+  else if (x.how === 'village') { kinStats(S).wardVillage++; k.wardHow = 'village'; }
+  return x.o;
 }
 function wardNote(S, k, gd) {
   kinStats(S).ward++;
