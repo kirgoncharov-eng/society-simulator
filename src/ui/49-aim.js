@@ -29,6 +29,7 @@ function aimRender() {
   const hud = $('campHud');
   let el = $('campAim');
   const on = heroOn() && hud && typeof SIM.heroAim === 'function';
+  document.body.classList.toggle('ci-person', !!(on && sel != null && S._a.get(sel) && !$('cardbox')?.hidden)); // ИВ6: the card of a person is the deed in hand
   if (!on) { if (el) { el.hidden = true; AIM.key = ''; } return; }
   const a = heroA(), H = S.hero;
   const k = [S.tick, H.id, H.aim || '', (S.dayIntents || []).filter(d => d.status === 'draft').length, Math.round((a.wealth || 0) * 10), Math.round((H.logs || 0) * 10),

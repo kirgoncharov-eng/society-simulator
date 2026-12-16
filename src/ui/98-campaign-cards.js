@@ -238,14 +238,14 @@ const CAMP_CARDS = (() => {
   }
 
   /* ----- 5. Honest «Что вам известно» facts (КМ1.3 compliant) ----- */
-  function knownFactsAbout(h, a, g, favorEntry) {
+  function knownFactsAbout(h, a, g, favorEntry, noRival) {
     const facts = [];
     const sameGroup = h && a.group != null && a.group === h.group;
     const L = g && S._a.get(g.leader);
 
     // 0. КМ10.4 Pretender & yard-visiting context right on the person card
     const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
-    if (rival && !rival.quiet) {
+    if (rival && !rival.quiet && !noRival) {
       if (rival.ch === a.id) {
         const stTxt = rival.level === 'ready' ? 'людей хватает для переворота' : rival.level === 'near' ? 'уже близко к перевороту' : 'пока далеко';
         facts.push({ icon: ICO.warn, cls: 'is-warn', html: `<b>Претендент на власть:</b> ${rival.n} из ${rival.needN} голосов (${stTxt})` });
@@ -313,76 +313,37 @@ const CAMP_CARDS = (() => {
     return facts.slice(0, 4);
   }
 
-  /* ----- 6. Direct player actions right on the Character Card («Ваши дела с ...») ----- */
-  function buildPersonActions(h, a, g, favorInfo) {
+  /* ----- 6. ИВ6: what he wants and the deeds with him, from the engine (SIM.personDeeds) ----- */
+  function deedBtn(x, first) {
+    const lock = !x.ok, sure = x.k === 'sure' && !lock && typeof HERO_UI !== 'undefined' && HERO_UI.sure === x.cmd;
+    const cls = `ci-act${lock ? ' locked' : (first && !x.risky) || sure ? ' primary' : ''}${x.risky && !lock ? ' risky' : ''}`;
+    const attr = x.k === 'deal' ? `data-hero-deal="${x.deal}:${x.to}"`
+      : x.k === 'sure' && !sure ? `data-hero-sure="${x.cmd}"`
+        : `data-hero-cmd="${x.cmd}${x.to != null ? `:${x.to}` : ''}"`;
+    const sub = lock ? capFirst(x.why || '') : sure ? 'Нажмите ещё раз, если решились' : x.sub;
+    return `<button type="button" class="${cls}" ${attr}${lock ? ' disabled' : ''}><b>${lock ? ICO.lock : ''}${esc(sure ? `Да: ${x.label.toLowerCase()}` : x.label)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</button>`;
+  }
+  function buildPersonActions(h, a, D) {
     const out = [];
     if (!h || !a || h.id === a.id) return out;
-    const sameG = a.group != null && a.group === h.group;
-
     // Picking a partner for a ryad from Hero pane
     if (typeof HERO_UI !== 'undefined' && HERO_UI.pick) {
       const title = (typeof RYAD_TITLE !== 'undefined' && RYAD_TITLE[HERO_UI.pick]) || 'Рядиться';
       out.push(`<button type="button" class="ci-act primary" data-hero-with="${a.id}"><b>${esc(title)} с ${esc(nameInstr(a))}</b><small>Выбран для уговора</small></button>`);
       return out;
     }
-
-    // 0. С1.2 Live day deed right from the person card (helpField / resumeWood)
+    // С1.2 Live day deed right from the person card (helpField / resumeWood)
     if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.cardActionHtml) {
       const dsHtml = DAY_SCENE.cardActionHtml(a);
       if (dsHtml) out.push(dsHtml);
     }
-
-    // КМ11.1: check if a visit is possible today (or if person/hero is away)
-    const visit = typeof SIM.visitView === 'function' ? SIM.visitView(S, a.id) : null;
-    const visitBlocked = visit && !visit.ok;
-    const blockWhy = visitBlocked ? (visit.away ? `Нет дома: ${visit.away}` : capFirst(visit.why || 'Сейчас не дойти')) : '';
-    const walkNote = visit && visit.ok && !visit.here && visit.km > 0 ? ` · идти ${String(visit.km).replace('.', ',')} км` : '';
-
-    // 1. КМ10.1 Help in need (favor)
-    if (favorInfo && favorInfo.entry && favorInfo.entry.need) {
-      const f = favorInfo.all, n = favorInfo.entry.need;
-      const can = !visitBlocked && !n.busy && !f.wait && (n.give === 'work' || (n.give === 'logs' ? f.logs >= 3 : h.wealth >= n.cost));
-      const sub = visitBlocked ? blockWhy
-        : can ? `Помощь оставит человека обязанным вам${walkNote}`
-          : n.busy ? 'Сейчас нельзя выполнить'
-            : f.wait ? `Следующая помощь через ${typeof dayWord === 'function' ? dayWord(f.wait) : f.wait + ' дн.'}`
-              : `Не хватает запаса (у вас ${typeof measW === 'function' ? measW(h.wealth) : Math.round(h.wealth)})`;
-      out.push(`<button type="button" class="ci-act${can ? ' primary' : ' locked'}" data-hero-cmd="favor:${a.id}" ${can ? '' : 'disabled'}>
-        <b>${can ? '' : ICO.lock}${esc(n.act)}</b><small>${esc(sub)}</small>
-      </button>`);
-    }
-
-    // 2. Courtship (if hero is unmarried and candidate is eligible)
-    if (!h.spouse && h.age >= 16 && !a.spouse && a.age >= 16 && a.sex !== h.sex && typeof SIM.courtChoices === 'function') {
-      const cc = SIM.courtChoices(S, h.id, 24).find(c => c.id === a.id);
-      if (cc) {
-        const lbl = h.sex === 'f' ? `Позвать ${a.name} в мужья` : `Посвататься к ${a.name}`;
-        const sub = visitBlocked ? blockWhy : `${cc.likely ? 'Скорее согласится' : 'Скорее откажет'}${cc.why && cc.why.length ? ` · ${cc.why[0]}` : ''}${walkNote}`;
-        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : ' primary'}" data-hero-cmd="court:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}${esc(lbl)}</b><small>${esc(sub)}</small></button>`);
-      }
-    }
-
-    // 3. Ryads (lodge, share field, pledge) inside same village
-    if (sameG && g && g.home) {
-      if (!h.house && a.house) {
-        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : !out.length ? ' primary' : ''}" data-hero-deal="lodge:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}Проситься на постой</b><small>${visitBlocked ? esc(blockWhy) : `Ночевать в избе ${esc(a.name)} за долю зерна`}</small></button>`);
-      }
-      if ((g.fields || []).some(x => x.owner === a.id && !x.pledge && !x.share)) {
-        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : ''}" data-hero-deal="share:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}Взять поле исполу</b><small>${visitBlocked ? esc(blockWhy) : 'Пахать поле за половину урожая'}</small></button>`);
-      }
-      if ((a.wealth || 0) > 10 && (h.house || (g.fields || []).some(x => x.owner === h.id))) {
-        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : ''}" data-hero-deal="pledge:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}Попросить зерна в заклад</b><small>${visitBlocked ? esc(blockWhy) : 'Под залог двора или поля'}</small></button>`);
-      }
-      // 4. Guardian if hero has small children and this person is not an enemy/rival
-      const hasSmall = (S.kids || []).some(k => k.mo === h.id || k.fa === h.id);
-      const curWard = typeof wardOf === 'function' ? wardOf(h) : null;
-      const rel = relationToHero(h, a);
-      if (hasSmall && rel.tone !== 'bad' && a.id !== h.spouse && a.age >= 20 && a.age < 60 && (!curWard || curWard.id !== a.id)) {
-        out.push(`<button type="button" class="ci-act${visitBlocked ? ' locked' : ''}" data-hero-cmd="guardian:${a.id}" ${visitBlocked ? 'disabled' : ''}><b>${visitBlocked ? ICO.lock : ''}Назвать опекуном детей</b><small>${visitBlocked ? esc(blockWhy) : 'Присмотрит за малыми, если с вами случится беда'}</small></button>`);
-      }
-    }
-
-    return out.slice(0, 3);
+    for (const x of (D && D.acts) || []) if (out.length < 3) out.push(deedBtn(x, !out.length));
+    return out;
+  }
+  function wantHtml(D, a) {
+    if (!D || !D.want) return '';
+    const link = D.link === 'aim' ? `Это по вашему делу: «${esc(D.aim)}»` : D.link === 'deed' ? 'Вы недавно имели с ним дело'.replace('ним', a.sex === 'f' ? 'ней' : 'ним') : '';
+    return `<div class="ci-sec ci-want${D.link ? ' is-linked' : ''}"><h4 class="ci-kicker">Чего ${a.sex === 'f' ? 'она' : 'он'} хочет</h4><p>${esc(D.want.text)}</p>${link ? `<small>${link}</small>` : ''}</div>`;
   }
 
   /* ----- 7. Render Character Inspector in Style V (03-character-inspector.jpg) ----- */
@@ -418,18 +379,24 @@ const CAMP_CARDS = (() => {
 
     let bodyHtml = '';
     if (STATE.tab === 'who') {
+      // ИВ6: first what lies between you, what he wants, the deeds that fit now; then what else is known
       const voice = typeof voiceCardHtml === 'function' ? voiceCardHtml(a) : '';
-      const facts = knownFactsAbout(h, a, g, favorInfo ? favorInfo.entry : null);
-      const acts = buildPersonActions(h, a, g, favorInfo);
+      const D = h && a.id !== h.id && typeof SIM.personDeeds === 'function' ? SIM.personDeeds(S, a.id) : null;
+      const wk = D && D.want ? D.want.k : '';
+      const facts = knownFactsAbout(h, a, g, favorInfo && wk !== 'need' ? favorInfo.entry : null, wk === 'power' || wk === 'rival');
+      const acts = buildPersonActions(h, a, D);
+      const msg = typeof HERO_UI !== 'undefined' && HERO_UI.msg && HERO_UI.msgT === S.tick && HERO_UI.msgWho === a.id ? `<p class="note ci-msg">${esc(HERO_UI.msg)}</p>` : '';
       bodyHtml = `
-        ${tags.length ? `<div class="ci-tags">${tags.map(t => `<span class="ci-tag">${esc(t.text)}</span>`).join('')}</div>` : ''}
-        ${voice}
+        ${h && a.id !== h.id && typeof pastHtml === 'function' ? pastHtml(a) : ''}
+        ${wantHtml(D, a)}
+        ${acts.length || msg ? `<div class="ci-sec ci-deeds"><h4 class="ci-kicker">Ваши дела с ${esc(nameInstr(a))}</h4>${msg}<div class="ci-acts">${acts.join('')}</div></div>` : ''}
+        ${typeof meetHtml === 'function' && h && a.id !== h.id ? meetHtml(a, true) : ''}
         <div class="ci-sec">
           <h4 class="ci-kicker">Что вам известно</h4>
           <ul class="ci-facts">${facts.map(f => `<li class="${f.cls || ''}"><span class="ci-fico">${f.icon}</span><span>${f.html}</span></li>`).join('')}</ul>
         </div>
-        ${typeof meetHtml === 'function' && a.id !== h.id ? meetHtml(a) : ''}
-        ${acts.length ? `<div class="ci-sec"><h4 class="ci-kicker">Ваши дела с ${esc(nameInstr(a))}</h4><div class="ci-acts">${acts.join('')}</div></div>` : ''}
+        ${tags.length ? `<div class="ci-tags">${tags.map(t => `<span class="ci-tag">${esc(t.text)}</span>`).join('')}</div>` : ''}
+        ${voice}
         <div class="ci-foot-acts">
           <button type="button" id="cfollow" aria-pressed="${follow}">${follow ? 'Не следить' : 'Следить'}</button>
           ${g && g.home ? `<button type="button" data-vcard="${g.id}">Деревня</button><button type="button" data-vh="${g.id}">История</button>` : ''}
@@ -716,6 +683,8 @@ const CAMP_CARDS = (() => {
   /* ----- 9. Wrap global card/renderHouseCard/renderThingCard cleanly ----- */
   if (_origCard) {
     card = function () {
+      // ИВ6: while a person's card is open it is the deed in hand: «Моё дело» steps aside and comes back on close
+      document.body.classList.toggle('ci-person', !!(sel != null && useCampaignCard() && S && S._a && S._a.get(sel)));
       if (!useCampaignCard()) return _origCard();
       if (!sel) {
         if (selHouse) { renderHouseCard(); return; }
@@ -740,6 +709,59 @@ const CAMP_CARDS = (() => {
       if (!renderCampaignThingCard()) _origThing();
     };
   }
+
+  /* ----- ИВ6: a deed clicked on the card — the card answers, not only the hero's sheet ----- */
+  if (typeof heroOrder === 'function') {
+    const _order = heroOrder;
+    heroOrder = async function (...args) {
+      const r = await _order(...args);
+      if (sel != null && useCampaignCard() && typeof card === 'function') card();
+      return r;
+    };
+  }
+  document.addEventListener('click', ev => {
+    const t = ev.target.closest && ev.target.closest('#card [data-hero-cmd], #card [data-hero-sure]');
+    if (!t || !useCampaignCard() || typeof HERO_UI === 'undefined') return;
+    HERO_UI.msgWho = sel;
+    if (t.dataset.heroSure) setTimeout(() => card(), 0);
+  });
+
+  // the lab (tools/deeds-check.mjs --page): the hero's sheet, a neighbour's card, a deed clicked on it
+  window.__labDeeds = {
+    sheet() {
+      if (typeof heroRender === 'function') heroRender(true);
+      const P = $('heroPane'); if (!P) return null;
+      const out = (q, inSet) => [...P.querySelectorAll(q)].some(x => inSet ? !x.closest('.hero-settings') : true);
+      return { feast: out('[data-hero-cmd="feast"]'), challenge: out('[data-hero-sure="challenge"],[data-hero-cmd="challenge"]'), court: out('[data-hero-form="court"],[data-hero-cmd^="court:"]'),
+        settings: !!P.querySelector('.hero-settings [data-hero-wrong]') && !out('[data-hero-wrong]', true) && !out('[data-habit-low]', true) };
+    },
+    peek() {
+      const h = heroA(), g = h && S._g.get(h.group);
+      return { tick: S.tick, decide: !!S.hero.decide, home: !!(g && g.home), list: g ? g.members.filter(i => i !== h.id).slice(0, 8).map(i => { const d = SIM.personDeeds(S, i); return d && [S._a.get(i).name, d.want && d.want.text, d.acts.map(x => x.label + (x.ok ? '' : ' ✗')), d.link]; }) : [] };
+    },
+    pick() {
+      const h = heroA(), g = h && S._g.get(h.group); if (!g) return null;
+      const ids = g.members.filter(id => id !== h.id);
+      const D = id => SIM.personDeeds(S, id);
+      return ids.find(id => { const d = D(id); return d && d.want && d.acts.some(x => x.ok && x.k === 'cmd'); }) ?? ids.find(id => { const d = D(id); return d && d.want && d.acts.length; }) ?? null;
+    },
+    card() {
+      const id = this.pick(); if (id == null) return null;
+      sel = id; follow = false; card();
+      const el = $('card'), secs = [...el.querySelectorAll('.ci-kicker')].map(x => x.textContent);
+      const at = re => secs.findIndex(t => re.test(t));
+      return { id, name: S._a.get(id).name, want: at(/хочет/) >= 0, wantText: (el.querySelector('.ci-want p') || {}).textContent || '', acts: at(/Ваши дела/) >= 0,
+        order: at(/Ваши дела/), facts: at(/известно/), n: el.querySelectorAll('.ci-deeds .ci-act').length };
+    },
+    async click() {
+      const b = $('card').querySelector('.ci-deeds .ci-act[data-hero-cmd]:not(:disabled)'); if (!b) return { ok: false, why: 'no deed to click' };
+      const n = (S.dayIntents || []).length, label = b.querySelector('b').textContent;
+      b.click();
+      for (let i = 0; i < 40 && !($('card').querySelector('.ci-msg')); i++) await new Promise(r => setTimeout(r, 50));
+      const d = (S.dayIntents || [])[(S.dayIntents || []).length - 1];
+      return { ok: (S.dayIntents || []).length > n, label, kind: d && d.kind, msg: ($('card').querySelector('.ci-msg') || {}).textContent || '' };
+    }
+  };
 
   /* ----- 10. Tab switch clicks inside #card ----- */
   document.addEventListener('click', ev => {
