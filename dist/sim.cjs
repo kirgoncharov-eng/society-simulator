@@ -12421,6 +12421,13 @@ function aimOf(S, key, a, g) {
         : `Леса хватает: ${fmt(logs)} из ${need} возов. Но сперва деревня ставит избу ${head ? nameCase(head, 'genitive') : 'другой семьи'}.`;
       if (head && !b.next) out.who = [head.id];
     } else {
+      if (g.leader === a.id && !(H.logs > 0)) {
+        // the chief has no season's work of his own, so no time to cut; the village builds for families
+        out.block = a.spouse ? 'Вождю рубить лес некогда. Деревня ставит избы семьям по очереди: ваша семья в ней.'
+          : `Вождю рубить лес некогда, а деревня ставит избы семьям: одинокому строиться самому. Своя изба придёт с женитьбой${aimHosts(S, a, g) ? ' — пока можно жить на постое' : ''}.`;
+        if ((r.live === 'shelter' || r.live === 'none') && aimHosts(S, a, g)) push({ k: 'pick', pick: 'lodge', label: 'Проситься на постой' });
+        return out;
+      }
       const T = H.task, cut = T && T.k === 'roof', rate = cut && T.days > 0 ? ((T.got || 0) + (T.bought || 0)) / T.days : 0, left = Math.max(0.1, need - logs);
       const C = cut && T.cutter != null && S._a.get(T.cutter);
       // what holds the logs back: no work on them, a partner with no grain to pay him, a watch or the water today
@@ -12433,7 +12440,7 @@ function aimOf(S, key, a, g) {
       if (!(b && b.stage === 'enough')) push(aimWork(S, a, 'roof', 'Рубить лес на избу'));
       if (!(b && b.stage === 'enough')) push(aimWork(S, a, 'pairRoof'));
       if (H.task && H.task.k === 'roof' && !(b && b.stage === 'enough')) push({ k: 'forest', label: 'Выбрать лес на карте' });
-      if (r.live === 'shelter' || r.live === 'none') push({ k: 'pick', pick: 'lodge', label: 'Проситься на постой' });
+      if ((r.live === 'shelter' || r.live === 'none') && aimHosts(S, a, g)) push({ k: 'pick', pick: 'lodge', label: 'Проситься на постой' });
       if (b && b.stage === 'enough') push(aimWork(S, a, 'serve', 'Работать на общину, пока ждёте'));
       if (!out.acts.length) {
         const W = heroWork(S), noWood = g.woodCell == null && !(b && b.stage === 'enough');
@@ -12534,6 +12541,8 @@ function aimThreats(S, a, g, key) {
   }
   return out.slice(0, 2);
 }
+// is there anyone to ask for lodging: one of the village with a house of his own (as the pick list asks)
+const aimHosts = (S, a, g) => g.members.some(id => { const m = S._a.get(id); return m && m !== a && m.age >= 16 && m.house && (g.houses || []).some(h => h.id === m.house && h.owner === m.id); });
 // the aims open to the hero now, the nearest first; pick: the one the player chose (kept while it stays open)
 function heroAim(S, pick) {
   const H = S.hero, a = H && !H.dead && S._a.get(H.id); if (!a) return null;
@@ -12542,8 +12551,11 @@ function heroAim(S, pick) {
   const P = heroPower(S), r = heroRoof(S), R = g.leader === a.id ? heroRival(S) : null;
   const open = [];
   if ((g.thirst || !g.wsrc) && g.leader !== a.id) open.push('water');
+  // a single chief gets his house through a family: the wedding comes first
+  const wedFirst = g.leader === a.id && !a.spouse && a.age >= 16;
+  if (wedFirst) open.push('spouse');
   if (r && r.live !== 'own') open.push('roof');
-  if (!a.spouse && a.age >= 16) open.push('spouse');
+  if (!a.spouse && a.age >= 16 && !wedFirst) open.push('spouse');
   const power = P && P.L && a.age >= 18 && g.members.length >= 4, mate = power && P.L === a.spouse;
   if (power && !mate) open.push('power');
   if (R && !R.quiet && R.you && (R.level !== 'far' || R.split)) open.push('hold');
@@ -15564,7 +15576,9 @@ function lineDeed(S, W, p, c) {
     out.push({ w: to && c && to.id === c.id ? 7 : 3, f: lineFact(S, `Право ${P}: ${RIGHT_WORD[r.what] || r.what}${g ? ` в «${g.name}»` : ''}${to ? ` — теперь у ${nameCase(to, 'genitive')}` : ''}`, r.basis, to && to.id, 'right') });
   }
   for (const x of W.enemies) { const o = S._a.get(x.id); if (o && x.s > LINE_ENEMY) out.push({ w: 2, f: lineFact(S, `Вражда ${P} с ${nameCase(o, 'instrumental')}: ${x.why}`, x.ev, o.id, 'enemy') }); }
-  const best = out.filter(x => x.f.ev).sort((p, q) => q.w - p.w)[0];
+  // a deed another child carries on is told on that child's line, not on every one
+  const other = id => id != null && c && id !== c.id && (o => !!o && (o.mother === W.id || o.father === W.id))(S._a.get(id));
+  const best = out.filter(x => x.f.ev && !other(x.f.who)).sort((p, q) => q.w - p.w)[0];
   return best ? best.f : null;
 }
 // 3. with what the heir begins: a duty or a chance

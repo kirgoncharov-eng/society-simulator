@@ -1,0 +1,91 @@
+// Разбор: агент проходит кампанию в браузере, node tools/review-bot.mjs <папка> [герой=1] [минут=12] [мс-на-день=300]
+// The real background worker, «Новая сага», then what a player does: answers the stops (as advised and otherwise, in
+// turn), presses the first deed of «Моё дело», opens a neighbour's card and presses its first deed, «До следующей сцены».
+// A screenshot every 30 s, the texts of the panels, the record of ИВ8. PAGE=... plays another build. See docs/playtest/review-1.md.
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { mkdirSync, writeFileSync } from 'node:fs';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+const OUT = process.argv[2], PICK = +(process.argv[3] || 1), MIN = +(process.argv[4] || 12), DAYMS = +(process.argv[5] || 300);
+mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true, acceptDownloads: true });
+const p = await ctx.newPage(); p.setDefaultTimeout(15000);
+const errors = [], log = [];
+p.on('pageerror', e => errors.push(String(e).slice(0, 300)));
+p.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 300)); });
+const t0 = Date.now(), el = () => Math.round((Date.now() - t0) / 1000);
+const note = (k, d) => { log.push({ s: el(), k, ...d }); };
+await p.goto('file://' + (process.env.PAGE || fileURLToPath(new URL('../dist/index.html', import.meta.url))) + '?playtest=R' + PICK);
+await p.waitForTimeout(3000);
+await p.getByText('Новая сага', { exact: true }).click(); await p.waitForTimeout(1000);
+const picks = await p.evaluate(() => [...document.querySelectorAll('button.hero-pick')].map(b => b.innerText.replace(/\s+/g, ' ').slice(0, 200)));
+note('picks', { picks });
+await p.locator('button.hero-pick').nth(PICK).click(); await p.waitForTimeout(1500);
+note('intro', { text: await p.evaluate(() => document.getElementById('focus').innerText.slice(0, 1500)) });
+await p.screenshot({ path: `${OUT}/000-intro.png` });
+await p.getByText('Начать жить').click(); await p.waitForTimeout(1500);
+await p.evaluate(ms => window.__labTempo.dayMs(ms), DAYMS);
+
+const BAD = /undefined|NaN|\[object|null(?![а-я])/;
+const read = () => p.evaluate(() => {
+  const S = window.__lab(), t = id => { const e = document.getElementById(id); return e && !e.hidden && e.offsetParent !== null ? e.innerText.replace(/\n{2,}/g, '\n').slice(0, 1500) : null; };
+  const f = document.getElementById('focus');
+  const h = S && S.hero && S._a.get(S.hero.id);
+  return {
+    tick: S && S.tick, date: S && window.SIM ? null : null, hero: h ? { name: h.name, age: Math.floor(h.age), w: Math.round(h.wealth * 10) / 10, house: !!h.house, spouse: h.spouse, group: h.group } : (S && S.hero ? { dead: true } : null),
+    focus: f && !f.hidden ? f.innerText.replace(/\n{2,}/g, '\n').slice(0, 2500) : null,
+    focusKind: f && !f.hidden ? ([...(f.querySelector('.cm-modal')?.classList || [])].find(c => c.startsWith('cm-') && !['cm-modal', 'cm-ornate'].includes(c)) || 'plain') : null,
+    aim: t('campAim'), heroCard: t('campHeroCard'), alerts: t('campAlerts'), card: (() => { const c = document.getElementById('card'); return c && c.offsetParent !== null ? c.innerText.replace(/\n{2,}/g, '\n').slice(0, 1500) : null; })(),
+    toasts: [...document.querySelectorAll('.guide-toast,.camp-note,.cn-note,.hero-toast,.toast')].filter(x => x.offsetParent !== null).map(x => x.innerText.slice(0, 300)),
+    playing: window.__labTempo.state().playing, held: window.__labTempo.state().held, ff: window.__labTempo.state().ff,
+    bodyBad: (() => { const m = document.body.innerText.match(/.{0,60}(undefined|NaN|\[object).{0,60}/); return m ? m[0] : null; })()
+  };
+});
+const click = sel => p.evaluate(sel => { const b = document.querySelector(sel); if (!b || b.disabled) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, t: b.innerText.replace(/\s+/g, ' ').slice(0, 80) }; }, sel)
+  .then(async r => { if (!r) return null; const top = await p.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return e ? (e.closest('button,a') || e).outerHTML.slice(0, 120) : null; }, r); await p.mouse.click(r.x, r.y); return { ...r, top }; });
+
+let n = 0, lastShot = -99, lastDeed = 0, lastAim = 0, lastFf = 0, choiceN = 0, stuck = 0, lastTick = -1;
+while (Date.now() - t0 < MIN * 60000) {
+  let R;
+  try { R = await read(); } catch (e) { note('readErr', { e: String(e).slice(0, 200) }); await p.waitForTimeout(1000); continue; }
+  if (R.bodyBad) note('BAD', { text: R.bodyBad });
+  if (el() - lastShot >= 30) { lastShot = el(); n++; await p.screenshot({ path: `${OUT}/${String(n).padStart(3, '0')}-d${R.tick}.png` }); note('shot', { n, ...R }); }
+  if (R.focus) {
+    note('focus', { kind: R.focusKind, tick: R.tick, text: R.focus.slice(0, 1200) });
+    const opts = await p.evaluate(() => [...document.querySelectorAll('#focus [data-ask-opt], #focus [data-hero-heir], #focus .cm-opt, #focus .hero-pick')].map(b => b.innerText.replace(/\s+/g, ' ').slice(0, 80)));
+    let r = null;
+    if (R.focusKind === 'dynasty') r = await click('#focus [data-hero-heir], #focus [data-hero-wait]');
+    else if (opts.length) { choiceN++; const sel = choiceN % 3 === 0 ? '#focus [data-ask-opt]:not(.def), #focus .hero-pick:not(.def)' : '#focus [data-ask-opt].def, #focus [data-ask-opt], #focus .hero-pick'; r = await click(sel); }
+    if (!r) r = await click('#focus #go, #focus .cm-btn-main, #focus .cm-cta, #focus button.primary, #focus .acts button:last-child, #focus button');
+    note('answer', { opts, chose: r });
+    await p.waitForTimeout(800);
+    continue;
+  }
+  if (R.tick === lastTick && R.playing) stuck++; else stuck = 0;
+  lastTick = R.tick;
+  if (stuck > 20) { note('STUCK', { tick: R.tick }); stuck = 0; }
+  if (!R.playing && !R.ff) { const r = await click('[data-camp="go"]'); note('go', { r, held: R.held }); }
+  if (el() - lastAim > 50) { lastAim = el(); const r = await click('#campAim .ca-opt.is-main, #campAim .ca-opt'); if (r) { await p.waitForTimeout(1200); note('aim', { r, after: await read().then(x => ({ aim: x.aim, focus: x.focus && x.focus.slice(0, 600), toasts: x.toasts })) }); } }
+  if (el() - lastDeed > 70) {
+    lastDeed = el();
+    const c = await p.evaluate(() => window.__labDeeds && window.__labDeeds.card());
+    await p.waitForTimeout(600);
+    if (c) {
+      const txt = await p.evaluate(() => document.getElementById('card').innerText.slice(0, 1500));
+      const r = await click('#card .ci-deeds .ci-act[data-hero-cmd]:not(:disabled)');
+      await p.waitForTimeout(1500);
+      note('deed', { who: c.name, card: txt, r, msg: await p.evaluate(() => (document.querySelector('#card .ci-msg') || {}).innerText || null) });
+      await p.keyboard.press('Escape');
+    }
+  }
+  if (el() - lastFf > 120) { lastFf = el(); const r = await click('[data-camp="ff"]'); note('ff', { r }); }
+  await p.waitForTimeout(1500);
+}
+const J = await p.evaluate(() => window.__labPlaytest.dump());
+writeFileSync(`${OUT}/playtest.json`, JSON.stringify(J));
+writeFileSync(`${OUT}/log.json`, JSON.stringify({ errors, log }, null, 1));
+const S = await p.evaluate(() => { const S = window.__lab(); return { tick: S.tick, hero: S.hero && { id: S.hero.id, dead: S.hero.dead } }; });
+console.log('done', OUT, 'shots', n, 'errors', errors.length, 'end', JSON.stringify(S));
+await browser.close();
