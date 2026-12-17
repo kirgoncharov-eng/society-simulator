@@ -196,13 +196,13 @@ function heroCatch(S, a, v) {
 }
 // the households rule: a lone man who has brought in his own timber sets up house (whatever he does this season)
 function heroSetsUp(S, ms) {
-  const H = S.hero; if (!H || !H.decide || !H.logs) return false;
+  const H = S.hero; if (!H || !H.decide || !(H.logs || H.home)) return false;
   const g = S._g.get(ms[0].group);
-  return !!g && ms.some(m => m.id === H.id) && (H.logs || 0) >= roofCost(g);
+  return !!g && ms.some(m => m.id === H.id) && ((H.logs || 0) >= roofCost(g) || heroHomeOrdered(S, g)); // …or the chief ordered it (58-chief)
 }
 // …and his house is the next to be raised
 function heroRoofNext(S, g, fam) {
-  const H = S.hero; if (!H || !H.decide || !H.logs || H.logs < roofCost(g)) return;
+  const H = S.hero; if (!H || !H.decide || !((H.logs || 0) >= roofCost(g) || heroHomeOrdered(S, g))) return;
   const a = S._a.get(H.id); if (!a || a.group !== g.id) return;
   for (const [k, ms] of fam) if (ms.includes(a)) {
     if (hasOwnRoof(S, g, ms)) return;
@@ -227,6 +227,7 @@ function seasonDay(S) {
   }
   else if (T) { seasonWork(S, a, g, T); if (H.task === T) seasonCase(S, a, g, T); }
   if (g && g.home) promisesDay(S, a, g); // КМ10.3
+  if (H.home) chiefHomeDay(S, a, g); // изба вождю (58-chief)
   if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season')) { H.seasonAsked = k; if (!habitSeason(S, a, g)) askSeason(S, a, g); } // КМ8: a kept habit goes on without the question
 }
 function seasonWork(S, a, g, T) {
@@ -344,6 +345,7 @@ function heroRoof(S) {
   const ready = livingHouses(g).find(x => x.forH === k && !x.owner); // raised, the family moves in at the month's turn
   if (ready) build = { stage: 'ready', x: ready.x, y: ready.y, logs, need };
   else if (site) build = { stage: 'frame', pct: Math.max(1, Math.min(99, Math.round(100 * (site.prog || 0) / Math.max(1, site.need || 1)))), x: site.x, y: site.y, logs, need };
+  else if (heroHomeOrdered(S, g)) build = { stage: 'ordered', wood: Math.floor(g.wood || 0), need, logs, next: !!(g.yardNext && g.yardNext.head === k) }; // the chief's order (58-chief)
   else if (logs >= need) build = { stage: 'enough', logs, need, next: !!(g.yardNext && g.yardNext.head === k) };
   else if (logs > 0 || roofWork) build = { stage: 'logs', logs, need };
   return { live, host, build };

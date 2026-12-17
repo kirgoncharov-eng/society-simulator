@@ -35,14 +35,14 @@ function tryOrder(S, o) {
   return { ok: !!r && r.status === 'submitted', why: r && r.result && r.result.why, v: r && r.result && r.result.v, C, w0, t0 };
 }
 
-const tot = { cards: 0, acts: 0, orders: 0, builds: {}, begun: 0, done: 0, given: 0, giveN: 0, raids: 0, peace: 0, share: 0, none: 0, lines: [], seen: new Set() };
+const tot = { cards: 0, acts: 0, orders: 0, builds: {}, begun: 0, done: 0, given: 0, giveN: 0, raids: 0, peace: 0, share: 0, home: 0, homeGot: 0, homeDays: [], homeLost: [], homeLong: [], none: 0, lines: [], seen: new Set() };
 for (let i = 0; i < ISL; i++) {
   const seed = 5000 + 7919 * i, S = SIM.newWorld(seed, {});
   for (let d = 0; d < 30; d++) SIM.step(S);
   const L = S.agents.filter(a => a.group && S._g.get(a.group).home && S._g.get(a.group).leader === a.id).sort((x, y) => x.id - y.id)[0];
   if (!L) continue;
   SIM.setHero(S, L.id);
-  let n = 0;
+  let n = 0, homeAt = null;
   const q = (kind, args) => assert.ok(SIM.queueDayIntent(S, { id: 'c' + ++n, day: S.tick, revision: 1, kind, args }), kind);
   q('decide', { on: true });
   const seen = new Set();
@@ -78,6 +78,12 @@ for (let i = 0; i < ISL; i++) {
           if (BUILDS.includes(x.arg)) assert.ok(T.k === 'build' && T.bk === x.arg && r.C.hero.build.k === x.arg, `${at}: «${x.label}» → ${T.k}/${T.bk}`);
           else assert.equal(T.k, x.arg, `${at}: «${x.label}» → ${T.k}`);
         }
+        if (x.cmd === 'home') {
+          assert.ok(r.C.hero.home && r.C.hero.home.g === g.id, `${at}: «${x.label}» → no order`);
+          const k = SIM.heroRoof(r.C) && SIM.heroRoof(r.C).build; assert.ok(k && (k.stage === 'ordered' || k.stage === 'frame' || k.stage === 'ready'), `${at}: «${x.label}» → roof ${JSON.stringify(k)}`);
+          const sk = x.label.match(/очередь была за (\S+)/); if (sk) assert.ok(r.C.hero.home.skip != null, `${at}: «${x.label}» names a family, the order skipped none`);
+          if (r.C.hero.home.skip != null) { const m = r.C._a.get(r.C.hero.home.skip); assert.ok((m.trust[a.id] || 0) < (S._a.get(m.id).trust[a.id] || 0), `${at}: the skipped family does not mind`); }
+        }
         if (x.k === 'share') assert.equal(r.C.hero.share, x.lvl, `${at}: «${x.label}» → share ${r.C.hero.share}`);
         if (x.cmd === 'give') {
           const v = +x.label.match(/([\d,]+) мер/)[1].replace(',', '.');
@@ -94,8 +100,19 @@ for (let i = 0; i < ISL; i++) {
         if (x.cmd === 'chief' && x.arg === 'peace') tot.peace++;
         if (x.cmd === 'give') tot.giveN++;
       }
+      // изба вождю: the player takes it when offered, and the house comes (or the order ends with his place)
+      const hm = A.acts.find(y => y.cmd === 'home');
+      if (hm && hm !== x) { q('home', { by: a.id }); }
+      if (hm) { tot.home++; homeAt = S.tick; }
     }
     SIM.step(S);
+    if (homeAt != null && S.hero.home == null) {
+      const a2 = S._a.get(S.hero.id), g2 = a2 && a2.group && S._g.get(a2.group), r2 = a2 && SIM.heroRoof(S);
+      if (r2 && r2.live === 'own') { tot.homeGot++; tot.homeDays.push(S.tick - homeAt); }
+      else tot.homeLost.push(`${seed} д${S.tick}: ${!g2 ? 'без деревни' : g2.leader !== a2.id ? 'уже не глава' : 'без избы'}`);
+      homeAt = null;
+    }
+    if (homeAt != null && S.tick - homeAt > 720) { { const g3 = S._g.get(S._a.get(S.hero.id).group); tot.homeLong.push(`${seed} д${homeAt}: ${JSON.stringify(SIM.heroRoof(S).build)} houses ${g3.houses.length} live ${g3.houses.filter(h => !h.ruined).length} want ${g3.wantH} site ${g3.site && g3.site.kind} next ${JSON.stringify(g3.yardNext)}`); }; homeAt = null; }
   }
   for (const O of S.hero.orders || []) if (O.k === 'build') { if (O.begun) tot.begun++; if (O.st === 'done') tot.done++; }
   tot.given += (S.events || []).filter(e => e.type === 'aid' && / в общий амбар /.test(e.text)).length;
@@ -108,6 +125,9 @@ for (let i = 0; i < ISL; i++) {
 }
 for (const l of tot.lines) console.log(`  ${l}`);
 const bs = Object.entries(tot.builds).map(([k, v]) => `${k} ${v}`).join(', ');
+const md = tot.homeDays.sort((p, q) => p - q)[tot.homeDays.length >> 1];
+console.log(`chief: изба вождю — велено ${tot.home}, изба есть ${tot.homeGot}${tot.homeDays.length ? ` (за ${md} дн. в середине)` : ''}, ушла с властью ${tot.homeLost.length}${tot.homeLost.length ? ` [${tot.homeLost.join('; ')}]` : ''}, ждёт дольше двух лет ${tot.homeLong.length}${tot.homeLong.length ? ` [${tot.homeLong.join('; ')}]` : ''}`);
+assert.equal(tot.homeLong.length, 0, 'a chief\'s ordered house waits more than two years');
 console.log(`chief: карточек ${tot.cards} (без дел ${tot.none}); дел проверено ${tot.acts}; игрок последовал ${tot.orders} раз: стройки (${bs}), набег ${tot.raids}, мир ${tot.peace}, раздачи ${tot.giveN}, убавить долю ${tot.share}; в журнале начато строек ${tot.begun}, закончено ${tot.done}; раздач в летописи ${tot.given}${OLD ? '; мир без героя побайтно как в старой сборке' : ''}`);
 assert.ok(tot.cards >= 20 && tot.acts >= 20, 'too few cards to check');
 assert.ok(tot.begun >= 2 && tot.done >= 1, 'the buildings the card ordered were never begun or finished');

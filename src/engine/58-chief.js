@@ -168,6 +168,14 @@ function chiefAim(S, a, g, out, push) {
   // a building he ordered earlier goes on while he does another thing: it is said too
   const B = H.build && H.build.g === g.id && !(T && T.k === 'build' && T.bk === H.build.k) ? H.build : null;
   if (B) now += `; велено ставить ${BUILD_ACC[B.k]} — ${lcFirst(roleTail(S, a, g, { k: 'build', bk: B.k }).replace(/^[^:]*: /, '')) || 'ждёт'}`;
+  // his own roof: a chief in a shalash is seen by all (разбор 3)
+  const r = heroRoof(S), rb = r && r.build;
+  if (r && r.live !== 'own') {
+    if (rb && rb.stage === 'ready') now += '; ваша изба готова: к началу месяца переедете';
+    else if (rb && rb.stage === 'frame') now += `; ваша изба — сруб поднят на ${rb.pct} из ста`;
+    else if (rb && rb.stage === 'ordered') now += `; велено ставить избу вам — ${chiefHomeWait(S, g, rb)}`;
+    else now += `; своей избы у вас нет: ${r.live === 'lodge' && r.host ? `живёте на постое у ${nameCase(S._a.get(r.host.id) || { name: r.host.name }, 'genitive')}` : r.live === 'parents' ? 'живёте у родителей' : r.live === 'kin' ? 'живёте у родни' : 'живёте в шалаше'}`;
+  }
   const wait = need.filter(x => !(ruling && x.k === 'unrest')), top = need[0];
   const grumble = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 16 && m.res > 0.45).sort((p, q) => q.res - p.res || p.id - q.id)[0];
   const gw = grumble && resWhy(S, grumble)[0];
@@ -189,6 +197,7 @@ function chiefAim(S, a, g, out, push) {
   if (sore && g.take > 0.18 && (H.share || 'mid') !== 'low' && a.wealth >= AIM_LOW) push({ k: 'share', lvl: 'low', label: `Убавить свою долю урожая (сейчас ${Math.round(g.take * 100)} %): ваш запас будет расти медленнее` });
   if (top && top.k === 'unrest') { const fc = Math.max(0, (H.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g); if (!fc && a.wealth >= cost) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${String(cost).replace('.', ',')} мер)` }); }
   if (first) push({ k: 'cmd', cmd: 'chief', arg: first.k, label: `${first.label}: ${first.sub}` });
+  const home = chiefHome(S, a, g); if (home) push({ k: 'cmd', cmd: 'home', label: chiefHomeLabel(home) });
   if (top && top.k === 'unrest' && T && T.k !== 'rule') { const r = can.find(x => x.k === 'rule'); if (r) push({ k: 'cmd', cmd: 'chief', arg: 'rule', label: r.label }); }
   // what else he could set going now, and the grain he has
   for (const x of can) if (out.acts.length < 2 && x.k !== 'rule' && !swap(x) && !out.acts.some(y => y.arg === x.k)) push({ k: 'cmd', cmd: 'chief', arg: x.k, label: `${x.label}: ${x.sub}` });
@@ -197,4 +206,49 @@ function chiefAim(S, a, g, out, push) {
   if (sw && out.acts.length < 3) push({ k: 'cmd', cmd: 'chief', arg: sw.k, label: `${sw.label}: ${sw.sub}` });
   if (!out.acts.length) out.note = why ? `${ucFirst(why)}.` : 'Затеять сейчас нечего: на совете нового сезона будет из чего выбрать.';
   return out;
+}
+
+/* --- изба вождю (разбор 3): a chief lived in a shalash for years — the village raises houses for families in turn, a
+   single man gets no turn, and a chief has no season to cut his own logs. Now he can order his own house first: built
+   from the common timber by the village, as any house; the family whose turn it was waits, and does not forget it. --- */
+const CHIEF_HOME_SLIGHT = 0.1;   // the trust the skipped family loses in him
+const CHIEF_HOME_SORE = 0.05;    // and how much more they grumble
+// his order stands while he is the chief of that village and has no roof of his own
+function heroHomeOrdered(S, g) { const H = S.hero, a = H && S._a.get(H.id); return !!(H && H.decide && H.home && g && H.home.g === g.id && a && a.group === g.id && g.leader === a.id); }
+// can he order it now: the timber it takes, what the village has, whose turn it was
+function chiefHome(S, a, g) {
+  const H = S.hero;
+  if (!a || !g || !g.home || g.dead || g.leader !== a.id || !deciding(S, a) || heroHomeOrdered(S, g)) return null;
+  const r = heroRoof(S); if (!r || r.live === 'own' || (r.build && r.build.stage !== 'logs')) return null;
+  const [k] = heroFamily(S, g, a), nx = g.yardNext && g.yardNext.head !== k ? S._a.get(g.yardNext.head) : null;
+  return { wood: roofCost(g), have: Math.floor(g.wood || 0), skip: nx && nx.group === g.id ? nx : null, k };
+}
+function chiefHomeLabel(c) { return `Велеть ставить избу себе: брёвен в общем запасе ${Math.min(c.have, c.wood)} из ${c.wood}${c.skip ? `; очередь была за ${nameCase(c.skip, 'instrumental')} — обидятся` : ''}`; }
+function homeCmd(S, o) {
+  const H = S.hero, a = S._a.get(o.by), g = a && a.group && S._g.get(a.group);
+  if (!a || !deciding(S, a)) return { ok: false, why: 'велит сам герой' };
+  if (!g || !g.home || g.leader !== a.id) return { ok: false, why: 'велеть деревне может только глава' };
+  const c = chiefHome(S, a, g); if (!c) return { ok: false, why: heroHomeOrdered(S, g) ? 'уже велено' : 'изба у вас уже есть или ставится' };
+  H.home = { g: g.id, t: S.tick, skip: c.skip ? c.skip.id : null };
+  const ev = note(S, 'house', `${a.name}, ${fem(a, 'глава', 'глава')} «${g.name}», велит ставить избу прежде себе${c.skip ? `, а не семье ${nameCase(c.skip, 'genitive')}` : ''}`, g.home.x, g.home.y, g.hue,
+    { why: sent([`у ${nameCase(a, 'genitive')} нет своей избы`, c.skip ? `${c.skip.name} ждал${fem(c.skip, '', 'а')} своей очереди` : 'очереди на избу нет']), who: [a.id, ...(c.skip ? [c.skip.id] : [])], gs: [g.id] });
+  if (c.skip) for (const m of familiesOf(S, g).get(c.skip.id) || [c.skip]) if (m.age >= 14) { bump(m, a, -CHIEF_HOME_SLIGHT); m.res = Math.min(1, (m.res || 0) + CHIEF_HOME_SORE); }
+  bio(S, a, 'house', `Велит деревне ставить избу себе${c.skip ? ` прежде семьи ${nameCase(c.skip, 'genitive')}` : ''}`, ev.id);
+  heroRoofNext(S, g, familiesOf(S, g)); // the turn changes at once
+  return { ok: true };
+}
+// every day: the order ends when he has his roof, or is no longer the chief there
+function chiefHomeDay(S, a, g) {
+  const H = S.hero; if (!H || !H.home) return;
+  if (!a || !g || g.id !== H.home.g || g.leader !== a.id || hasOwnRoof(S, g, heroFamily(S, g, a)[1])) delete H.home;
+}
+// what his ordered house waits for, in the words the building card uses (58-orders)
+function chiefHomeWait(S, g, b) {
+  if (!b.next) { const h = g.yardNext && S._a.get(g.yardNext.head); return `сперва достраивают избу ${h ? nameCase(h, 'genitive') : 'другой семьи'}`; }
+  if (b.wood < b.need) return `ждёт брёвен: в общем запасе ${b.wood} из ${b.need}`;
+  const cs = constructionSeason(S, g);
+  if (cs === 'frozen') return 'ждёт оттепели: в мороз не строят';
+  if (g.site) return `ждёт очереди: сейчас ставят ${siteWord(S, g.site)}`;
+  if (cs === 'fieldRush') return inHarvest(S.tick) ? 'ждёт конца жатвы: все руки в поле' : 'ждёт конца сева: все руки в поле';
+  return 'брёвна есть: начнут, как старшие назначат день (раз в месяц)';
 }
