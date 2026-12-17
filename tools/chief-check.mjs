@@ -25,7 +25,7 @@ const fmt = v => String(Math.round(v * 10) / 10).replace('.', ',');
 const BAD = /undefined|NaN|null|\[object/;
 const BUILDS = ['field', 'granary', 'palisade', 'tower', 'fboat', 'workshop', 'bath', 'shrine'];
 const unhappy = (S, g) => g.members.reduce((n, id) => { const m = S._a.get(id); return n + (m && m.id !== g.leader && m.age >= 16 && m.res > 0.45 ? 1 : 0); }, 0);
-const orderOf = (x, a) => x.k !== 'cmd' ? null : { kind: x.cmd, args: { by: a.id, ...(x.cmd === 'chief' ? { k: x.arg } : x.cmd === 'give' ? { v: x.arg } : x.arg != null ? { to: x.arg } : {}) } };
+const orderOf = (x, a) => x.k === 'share' ? { kind: 'share', args: { by: a.id, lvl: x.lvl } } : x.k !== 'cmd' ? null : { kind: x.cmd, args: { by: a.id, ...(x.cmd === 'chief' ? { k: x.arg } : x.cmd === 'give' ? { v: x.arg } : x.arg != null ? { to: x.arg } : {}) } };
 function tryOrder(S, o) {
   const C = SIM.restore(SIM.serialize(S)), id = 'chieftry';
   if (!SIM.queueDayIntent(C, { id, day: C.tick, revision: 1, ...o })) return { ok: false, why: 'не принято в очередь' };
@@ -35,7 +35,7 @@ function tryOrder(S, o) {
   return { ok: !!r && r.status === 'submitted', why: r && r.result && r.result.why, v: r && r.result && r.result.v, C, w0, t0 };
 }
 
-const tot = { cards: 0, acts: 0, orders: 0, builds: {}, begun: 0, done: 0, given: 0, giveN: 0, raids: 0, peace: 0, none: 0, lines: [], seen: new Set() };
+const tot = { cards: 0, acts: 0, orders: 0, builds: {}, begun: 0, done: 0, given: 0, giveN: 0, raids: 0, peace: 0, share: 0, none: 0, lines: [], seen: new Set() };
 for (let i = 0; i < ISL; i++) {
   const seed = 5000 + 7919 * i, S = SIM.newWorld(seed, {});
   for (let d = 0; d < 30; d++) SIM.step(S);
@@ -78,6 +78,7 @@ for (let i = 0; i < ISL; i++) {
           if (BUILDS.includes(x.arg)) assert.ok(T.k === 'build' && T.bk === x.arg && r.C.hero.build.k === x.arg, `${at}: «${x.label}» → ${T.k}/${T.bk}`);
           else assert.equal(T.k, x.arg, `${at}: «${x.label}» → ${T.k}`);
         }
+        if (x.k === 'share') assert.equal(r.C.hero.share, x.lvl, `${at}: «${x.label}» → share ${r.C.hero.share}`);
         if (x.cmd === 'give') {
           const v = +x.label.match(/([\d,]+) мер/)[1].replace(',', '.');
           assert.equal(r.v, v, `${at}: «${x.label}» gave ${r.v}`);
@@ -85,9 +86,9 @@ for (let i = 0; i < ISL; i++) {
         }
       }
       // 4. the player follows the card once a month: its first deed
-      const x = A.acts.find(y => y.cmd === 'chief' || y.cmd === 'give' || y.cmd === 'feast');
+      const x = A.acts.find(y => y.cmd === 'chief' || y.cmd === 'give' || y.cmd === 'feast' || y.k === 'share');
       if (x) {
-        q(x.cmd, orderOf(x, a).args); tot.orders++;
+        const o = orderOf(x, a); q(o.kind, o.args); tot.orders++; if (x.k === 'share') tot.share++;
         if (x.cmd === 'chief' && BUILDS.includes(x.arg)) tot.builds[x.arg] = (tot.builds[x.arg] || 0) + 1;
         if (x.cmd === 'chief' && x.arg === 'raid') tot.raids++;
         if (x.cmd === 'chief' && x.arg === 'peace') tot.peace++;
@@ -107,7 +108,7 @@ for (let i = 0; i < ISL; i++) {
 }
 for (const l of tot.lines) console.log(`  ${l}`);
 const bs = Object.entries(tot.builds).map(([k, v]) => `${k} ${v}`).join(', ');
-console.log(`chief: карточек ${tot.cards} (без дел ${tot.none}); дел проверено ${tot.acts}; игрок последовал ${tot.orders} раз: стройки (${bs}), набег ${tot.raids}, мир ${tot.peace}, раздачи ${tot.giveN}; в журнале начато строек ${tot.begun}, закончено ${tot.done}; раздач в летописи ${tot.given}${OLD ? '; мир без героя побайтно как в старой сборке' : ''}`);
+console.log(`chief: карточек ${tot.cards} (без дел ${tot.none}); дел проверено ${tot.acts}; игрок последовал ${tot.orders} раз: стройки (${bs}), набег ${tot.raids}, мир ${tot.peace}, раздачи ${tot.giveN}, убавить долю ${tot.share}; в журнале начато строек ${tot.begun}, закончено ${tot.done}; раздач в летописи ${tot.given}${OLD ? '; мир без героя побайтно как в старой сборке' : ''}`);
 assert.ok(tot.cards >= 20 && tot.acts >= 20, 'too few cards to check');
 assert.ok(tot.begun >= 2 && tot.done >= 1, 'the buildings the card ordered were never begun or finished');
 console.log('chief: ok');

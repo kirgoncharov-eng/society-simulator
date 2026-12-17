@@ -155,6 +155,8 @@ const CAMP_MODALS = (() => {
     return `У вас: ${grain}${logs}${roof}`;
   }
 
+  // a bond is [kind, day, strength, why, …]: the note is the why
+  function bondNote(b) { return typeof b[3] === 'string' ? b[3] : ''; }
   function relationBadgeFor(h, who) {
     if (!h || !who) return { label: 'Собеседник', tone: 'neutral', mood: 'neutral' };
     if (h.spouse === who.id) return { label: who.sex === 'f' ? 'Ваша жена' : 'Ваш муж', tone: 'gold', mood: 'friend' };
@@ -162,11 +164,11 @@ const CAMP_MODALS = (() => {
     if (h.mother === who.id || h.father === who.id) return { label: who.sex === 'f' ? 'Ваша мать' : 'Ваш отец', tone: 'gold', mood: 'friend' };
     const b = (who.bonds && who.bonds[h.id]) || (h.bonds && h.bonds[who.id]);
     if (b) {
-      if (b[0] === 'enemy') return { label: 'Ваш враг', tone: 'bad', mood: 'foe', note: b[2] };
-      if (b[0] === 'rival') return { label: who.sex === 'f' ? 'Ваша соперница' : 'Ваш соперник', tone: 'bad', mood: 'foe', note: b[2] };
-      if (b[0] === 'friend' || b[0] === 'sworn') return { label: b[0] === 'sworn' ? 'Побратим' : 'Ваш друг', tone: 'good', mood: 'friend', note: b[2] };
-      if (b[0] === 'love') return { label: 'Возлюбленные', tone: 'gold', mood: 'friend', note: b[2] };
-      if (b[0] === 'debt') return { label: 'Связан долгом', tone: 'warn', mood: 'neutral', note: b[2] };
+      if (b[0] === 'enemy') return { label: 'Ваш враг', tone: 'bad', mood: 'foe', note: bondNote(b) };
+      if (b[0] === 'rival') return { label: who.sex === 'f' ? 'Ваша соперница' : 'Ваш соперник', tone: 'bad', mood: 'foe', note: bondNote(b) };
+      if (b[0] === 'friend' || b[0] === 'sworn') return { label: b[0] === 'sworn' ? 'Побратим' : 'Ваш друг', tone: 'good', mood: 'friend', note: bondNote(b) };
+      if (b[0] === 'love') return { label: 'Возлюбленные', tone: 'gold', mood: 'friend', note: bondNote(b) };
+      if (b[0] === 'debt') return { label: 'Связан долгом', tone: 'warn', mood: 'neutral', note: bondNote(b) };
     }
     const t = (who.trust && who.trust[h.id]) || 0;
     if (t <= -0.15) return { label: who.sex === 'f' ? 'Недоверчива к вам' : 'Недоверчив к вам', tone: 'bad', mood: 'foe' };

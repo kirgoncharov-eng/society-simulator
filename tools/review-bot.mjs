@@ -58,9 +58,9 @@ while (Date.now() - t0 < MIN * 60000) {
     note('focus', { kind: R.focusKind, tick: R.tick, text: R.focus.slice(0, 1200) });
     const opts = await p.evaluate(() => [...document.querySelectorAll('#focus [data-ask-opt], #focus [data-hero-heir], #focus .cm-opt, #focus .hero-pick')].map(b => b.innerText.replace(/\s+/g, ' ').slice(0, 80)));
     let r = null;
-    if (R.focusKind === 'dynasty') r = await click('#focus [data-hero-heir], #focus [data-hero-wait]');
+    if (/dynasty/.test(R.focusKind || '')) r = await click('#focus [data-hero-heir], #focus [data-hero-wait]');
     else if (opts.length) { choiceN++; const sel = choiceN % 3 === 0 ? '#focus [data-ask-opt]:not(.def), #focus .hero-pick:not(.def)' : '#focus [data-ask-opt].def, #focus [data-ask-opt], #focus .hero-pick'; r = await click(sel); }
-    if (!r) r = await click('#focus #go, #focus .cm-btn-main, #focus .cm-cta, #focus button.primary, #focus .acts button:last-child, #focus button');
+    if (!r) r = await click('#focus #go, #focus .cm-btn-main, #focus .cm-cta, #focus button.primary, #focus .acts button:last-child, #focus button:not(.evlink)'); // a cause link opens a card, it is no answer
     note('answer', { opts, chose: r });
     await p.waitForTimeout(800);
     continue;

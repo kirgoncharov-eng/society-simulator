@@ -52,7 +52,7 @@ function aimRender() {
   const html = `<header class="aim-head"><em>Моё дело</em><button type="button" class="aim-min" data-aim-min title="${AIM.min ? 'Развернуть' : 'Свернуть'}" aria-label="${AIM.min ? 'Развернуть' : 'Свернуть'}">${AIM.min ? '+' : '−'}</button></header>
     <strong class="aim-title">${esc(A.title)}</strong>
     <div class="aim-body">${A.goal && A.goal !== A.title ? `<p class="aim-goal">${esc(A.goal)}</p>` : ''}
-    ${A.block ? `<p class="aim-block"><b>Мешает:</b> ${aimText(A.block, A.who)}</p>` : ''}
+    ${A.block ? `<p class="aim-block">${/^Сейчас: /.test(A.block) ? '' : '<b>Мешает:</b> '}${aimText(A.block, A.who)}</p>` : ''}
     ${A.note ? `<p class="aim-note">${esc(A.note)}</p>` : ''}
     ${acts}${threats ? `<div class="aim-threats">${threats}</div>` : ''}${tabs}</div>`;
   if (AIM.html !== html || AIM.el !== el || !el.firstChild) { el.innerHTML = html; AIM.html = html; AIM.el = el; }

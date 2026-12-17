@@ -191,7 +191,7 @@ if (process.argv.includes('--page')) {
     assert.ok(v.aim.shown, 'the card «Моё дело» is not on the main screen');
     const A = v.aim.aim, text = v.aim.html.replace(/\s+/g, ' ');
     assert.match(text, /Моё дело/i); assert.ok(text.includes(A.title), 'no aim on the card');
-    if (A.block) assert.match(text, /Мешает:/);
+    if (A.block) assert.ok(/^Сейчас: /.test(A.block) ? !/Мешает:/.test(text) : /Мешает:/.test(text), `«Мешает:» on «${A.title}»`); // «Дело вождя» tells what is going on, not what is in the way
     const alerts = await p.evaluate(() => document.getElementById('campAlerts')?.innerText || '');
     assert.ok(!/Угли/.test(alerts), '«Угли» are still among the alerts');
     // the day may have turned while pausing: the deed is the one on the card as it stands now, found by what it sends
