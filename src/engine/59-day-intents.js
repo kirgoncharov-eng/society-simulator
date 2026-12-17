@@ -101,7 +101,8 @@ const HERO_CMD = {
   share: { args: { by: 'id', lvl: ['low', 'mid', 'high'] }, run: (S, o) => shareCmd(S, o) },
   // Дело вождя: the chief sets the village to a new work now, or gives grain from his own store to the common granary
   chief: { args: { by: 'id', k: ['rule', 'raid', 'peace', 'retinue', 'field', 'granary', 'palisade', 'tower', 'fboat', 'workshop', 'bath', 'shrine'] }, run: (S, o) => chiefCmd(S, o) },
-  give: { args: { by: 'id', v: 'num' }, run: (S, o) => giveCmd(S, o) }
+  give: { args: { by: 'id', v: 'num' }, run: (S, o) => giveCmd(S, o) },
+  home: { args: { by: 'id' }, run: (S, o) => homeCmd(S, o) }
 };
 function queueDayIntent(S, command) { return stageDayIntent(S, command, false); }
 function cancelDayIntent(S, command) { return stageDayIntent(S, command, true); }

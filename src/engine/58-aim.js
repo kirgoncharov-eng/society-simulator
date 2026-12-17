@@ -57,6 +57,11 @@ function aimOf(S, key, a, g) {
     out.goal = r.live === 'lodge' && r.host ? `Своя изба вместо постоя у ${r.host.name}` : r.live === 'parents' ? 'Своя изба, не у родителей' : r.live === 'kin' ? 'Своя изба, не у родни' : 'Своя изба вместо шалаша';
     const fmt = v => String(Math.round(v * 10) / 10).replace('.', ',');
     if (b && b.stage === 'ready') out.block = 'Изба готова: к началу месяца вы переедете.';
+    else if (b && b.stage === 'ordered') { // the chief ordered it (58-chief)
+      out.block = `Вы велели ставить избу себе: ${chiefHomeWait(S, g, b)}.`;
+      push(aimWork(S, a, 'serve', 'Работать на общину, пока ждёте'));
+      return out;
+    }
     else if (b && b.stage === 'frame') {
       const hands = g.members.map(id => S._a.get(id)).filter(m => m && m.job === 'build');
       out.block = `Сруб вашей избы — ${b.pct} %. ${hands.length ? `Ставят ${hands.slice(0, 3).map(m => m.name).join(', ')}${hands.length > 3 ? ` и ещё ${hands.length - 3}` : ''}.` : 'Сейчас на стройке никого: люди заняты другим.'}`;
@@ -71,6 +76,8 @@ function aimOf(S, key, a, g) {
         // the chief has no season's work of his own, so no time to cut; the village builds for families
         out.block = a.spouse ? 'Вождю рубить лес некогда. Деревня ставит избы семьям по очереди: ваша семья в ней.'
           : `Вождю рубить лес некогда, а деревня ставит избы семьям: одинокому строиться самому. Своя изба придёт с женитьбой${aimHosts(S, a, g) ? ' — пока можно жить на постое' : ''}.`;
+        const home = chiefHome(S, a, g); // изба вождю (58-chief): the village can raise it for him, out of turn
+        if (home) { out.block = `Вождю рубить лес некогда, а деревня ставит избы семьям по очереди${a.spouse ? '' : ', и одинокому очереди нет'}. Можно велеть ей ставить избу вам прежде других — из общих брёвен.`; push({ k: 'cmd', cmd: 'home', label: chiefHomeLabel(home) }); }
         if ((r.live === 'shelter' || r.live === 'none') && aimHosts(S, a, g)) push({ k: 'pick', pick: 'lodge', label: 'Проситься на постой' });
         return out;
       }

@@ -45,7 +45,8 @@ const read = () => p.evaluate(() => {
     bodyBad: (() => { const m = document.body.innerText.match(/.{0,60}(undefined|NaN|\[object).{0,60}/); return m ? m[0] : null; })()
   };
 });
-const click = sel => p.evaluate(sel => { const b = document.querySelector(sel); if (!b || b.disabled) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, t: b.innerText.replace(/\s+/g, ' ').slice(0, 80) }; }, sel)
+// a hidden card's button is no button: the first one seen on the screen
+const click = sel => p.evaluate(sel => { const b = [...document.querySelectorAll(sel)].find(x => !x.disabled && x.getBoundingClientRect().width > 0); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, t: b.innerText.replace(/\s+/g, ' ').slice(0, 80) }; }, sel)
   .then(async r => { if (!r) return null; const top = await p.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return e ? (e.closest('button,a') || e).outerHTML.slice(0, 120) : null; }, r); await p.mouse.click(r.x, r.y); return { ...r, top }; });
 
 let n = 0, lastShot = -99, lastDeed = 0, lastAim = 0, lastFf = 0, choiceN = 0, stuck = 0, lastTick = -1;

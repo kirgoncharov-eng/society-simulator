@@ -24,6 +24,8 @@ function jobs(S, g, chooseSite = true) {
   g.threat = threat;
   // in a lean season the first thing to build is another field, not a house
   const lean0 = ((n <= 6 && g.treasury < n * 3) || g.treasury < n * 1.2) && season !== 0;
+  // изба вождю (58-chief): his own house, ordered, comes first of what he ordered — else his builds would keep it waiting
+  if (chooseSite && !g.site && S.hero && S.hero.home && buildingSeason !== 'frozen' && heroHomeOrdered(S, g) && g.yardNext && g.yardNext.head === heroFamily(S, g, S._a.get(S.hero.id))[0] && (site = newHouseSite(S, g))) beginSite(S, g, site);
   if (chooseSite && !g.site && S.hero && S.hero.build) heroBuildSite(S, g); // m84: what a hero chief ordered comes first
   if (chooseSite && !g.site && lean0 && g.fields.length < wantF) g.site = fieldSpot(S, g) || (season !== 0 ? clearSpot(S, g) : null); // Л2: no open land, clear the forest
   if (chooseSite && !g.site) {
