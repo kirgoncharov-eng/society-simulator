@@ -771,7 +771,7 @@ const CAMP_MODALS = (() => {
         <span class="cm-kicker">${heirs.length ? 'Или ждать взросления малых' : 'Остались малые дети'}</span>
         <div class="cm-small-heirs">${small.map(k => `<div class="cm-opt-row cm-small-row">
           <div class="cm-opt-top"><b>${k.sex === 'f' ? 'Дочь' : 'Сын'}, ${S.tick - k.t < 360 ? 'младенец' : esc(yearsW((S.tick - k.t) / 360))}</b></div>
-          <span class="cm-opt-sub">${esc(typeof smallFuture === 'function' ? smallFuture(k) : '')}</span>
+          <span class="cm-opt-sub">${esc(typeof smallFuture === 'function' ? smallFuture(k, (lineOf(k) || {}).fate) : '')}</span>
           ${lineHtml(lineOf(k))}
           <button type="button" class="cm-btn-sec" data-hero-wait="${k.t}:${k.sex}">Ждать, пока ${k.sex === 'f' ? 'она' : 'он'} вырастет</button>
         </div>`).join('')}</div>

@@ -146,3 +146,10 @@ function lineAhead(S) {
   if (en && small.length) gets.push({ k: 'enemy', who: +en[0], ev: en[1][5] || null, text: `Вражда с ${nameCase(S._a.get(+en[0]), 'instrumental')} перейдёт к детям, когда вырастут` });
   return { raise, gets: gets.slice(0, 4), spouse: sp ? sp.id : null };
 }
+// ИВ8: «Закончить сагу» on the death screen. The page used to write S.hero.ended into its own copy of the world, and the
+// next day from the runner wrote over it; now it is an order like the rest. The hero's layer only.
+function endCmd(S, o) {
+  if (!S.hero || !S.hero.dead) return { ok: false, why: 'сага кончается только после смерти героя' };
+  S.hero.ended = o.how === 'stop' ? 'сага окончена по вашей воле' : 'род прервался';
+  return { ok: true };
+}

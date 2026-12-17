@@ -15613,6 +15613,13 @@ function lineAhead(S) {
   if (en && small.length) gets.push({ k: 'enemy', who: +en[0], ev: en[1][5] || null, text: `Вражда с ${nameCase(S._a.get(+en[0]), 'instrumental')} перейдёт к детям, когда вырастут` });
   return { raise, gets: gets.slice(0, 4), spouse: sp ? sp.id : null };
 }
+// ИВ8: «Закончить сагу» on the death screen. The page used to write S.hero.ended into its own copy of the world, and the
+// next day from the runner wrote over it; now it is an order like the rest. The hero's layer only.
+function endCmd(S, o) {
+  if (!S.hero || !S.hero.dead) return { ok: false, why: 'сага кончается только после смерти героя' };
+  S.hero.ended = o.how === 'stop' ? 'сага окончена по вашей воле' : 'род прервался';
+  return { ok: true };
+}
 /* ---------- КМ11.1 К человеку надо дойти: просить, свататься, рядиться — при встрече ---------- */
 // Until now the hero asked anyone anything from anywhere: a word reached a man on a caravan or in a war band at once.
 // Now a request to a person is a visit, made on the day the order goes out (the dawn queue, 59-day-intents):
@@ -19498,6 +19505,8 @@ const HERO_CMD = {
   feed: { args: { by: 'id', stop: 'bool' }, run: (S, o) => feedCmd(S, o) },
   move: { args: { by: 'id', to: 'id' }, run: (S, o) => moveCmd(S, o) },
   heir: { args: { t: 'num', sex: ['m', 'f'] }, run: (S, o) => heirCmd(S, o) },
+  // ИВ8: the saga ends by the player's word (or the line is broken) — kept in the world, not in the page's copy of it
+  end: { args: { how: ['stop', 'none'] }, run: (S, o) => endCmd(S, o) },
   // m81: the hero chooses where the world would have chosen for him
   decide: { args: { on: 'bool' }, run: (S, o) => decideCmd(S, o) },
   answer: { args: { ask: 'id', opt: ASK_OPT, keep: 'bool' }, run: (S, o) => answerCmd(S, o) },

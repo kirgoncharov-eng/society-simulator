@@ -9,6 +9,7 @@
 //    one said to have taken an orphan in is the one raising him; the heir said to get the house gets it.
 // 3. The forecast comes true: the guardian named in the family card the day before the death is the one who takes the
 //    child in (or the other parent raises him).
+//    «Закончить сагу» (the order end) is kept by the world: on a copy, the day after it the saga is over.
 // 4. Reading changes nothing: the world after it is byte for byte the same; with --old, the world besides the hero's
 //    own layer is the previous build's, with a hero and without one.
 // 5. With --page (needs a browser, so not in npm test): the real page with a hero near his death; his family card shows
@@ -101,6 +102,10 @@ const chk = {
       }
       if (tot.lines2.length < 8 && lines.length) tot.lines2.push(`${at} ${x.small ? `малый ${x.sex === 'f' ? 'дочь' : 'сын'}` : x.name}: ${lines.map(L => `${L.text}${L.ev ? ' ↗' : ''}`).join(' | ')}`);
     }
+    // ИВ8: «Закончить сагу» is an order the world keeps (on a copy: the run goes on as it was)
+    { const T = SIM.restore(SIM.serialize(S));
+      assert.ok(SIM.queueDayIntent(T, { id: 'end1', day: T.tick, revision: 1, kind: 'end', args: { how: 'stop' } }), `${at}: the end order was refused`);
+      SIM.step(T); assert.equal(T.hero.ended, 'сага окончена по вашей воле', `${at}: the saga did not end by the order`); tot.ended++; }
     // 3. the forecast of the day before comes true (the small ones the world has taken in by now)
     if (ahead) for (const r of ahead.raise) {
       if (r.how === 'none' || r.who == null) continue;
@@ -114,7 +119,7 @@ const chk = {
   }
 };
 
-const tot = { deaths: 0, ahead: 0, raise: 0, how: {}, cards: 0, lines: 0, two: 0, kinds: {}, forecast: 0, forecastOk: 0, forecastMiss: [], aheadLines: [], lines2: [] };
+const tot = { ended: 0, deaths: 0, ahead: 0, raise: 0, how: {}, cards: 0, lines: 0, two: 0, kinds: {}, forecast: 0, forecastOk: 0, forecastMiss: [], aheadLines: [], lines2: [] };
 for (let i = 0; i < ISL; i++) {
   const seed = 5000 + 7919 * i;
   play(SIM, seed, YEARS, true, chk, tot, i % 2 === 1);
@@ -124,6 +129,7 @@ for (let i = 0; i < ISL; i++) {
   }
 }
 assert.ok(tot.deaths >= Math.ceil(ISL / 2), `only ${tot.deaths} heroes died in ${YEARS} years`);
+assert.equal(tot.ended, tot.deaths, 'not every saga could be ended');
 assert.ok(!tot.forecastMiss.length, `the family card was wrong: ${tot.forecastMiss.join('; ')}`);
 console.log(`line: ${tot.deaths} смертей героя; карточек наследников ${tot.cards}, строк ${tot.lines} (с двумя и больше — ${tot.two}); ${Object.entries(tot.kinds).map(([k, n]) => `${k} ${n}`).join(', ')}`);
 console.log(`  при жизни: карточек семьи ${tot.ahead}, малых ${tot.raise} (${Object.entries(tot.how).map(([k, n]) => `${k} ${n}`).join(', ')}); прогноз опекуна сбылся ${tot.forecastOk} из ${tot.forecast}${OLD ? '; мир побайтно как в старой сборке' : ''}`);
