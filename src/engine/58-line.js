@@ -89,7 +89,9 @@ function lineDeed(S, W, p, c) {
     out.push({ w: to && c && to.id === c.id ? 7 : 3, f: lineFact(S, `Право ${P}: ${RIGHT_WORD[r.what] || r.what}${g ? ` в «${g.name}»` : ''}${to ? ` — теперь у ${nameCase(to, 'genitive')}` : ''}`, r.basis, to && to.id, 'right') });
   }
   for (const x of W.enemies) { const o = S._a.get(x.id); if (o && x.s > LINE_ENEMY) out.push({ w: 2, f: lineFact(S, `Вражда ${P} с ${nameCase(o, 'instrumental')}: ${x.why}`, x.ev, o.id, 'enemy') }); }
-  const best = out.filter(x => x.f.ev).sort((p, q) => q.w - p.w)[0];
+  // a deed another child carries on is told on that child's line, not on every one
+  const other = id => id != null && c && id !== c.id && (o => !!o && (o.mother === W.id || o.father === W.id))(S._a.get(id));
+  const best = out.filter(x => x.f.ev && !other(x.f.who)).sort((p, q) => q.w - p.w)[0];
   return best ? best.f : null;
 }
 // 3. with what the heir begins: a duty or a chance

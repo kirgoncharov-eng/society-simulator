@@ -64,14 +64,26 @@ function aimOf(S, key, a, g) {
         : `Леса хватает: ${fmt(logs)} из ${need} возов. Но сперва деревня ставит избу ${head ? nameCase(head, 'genitive') : 'другой семьи'}.`;
       if (head && !b.next) out.who = [head.id];
     } else {
-      const T = H.task, rate = T && T.k === 'roof' && T.days > 0 ? (T.got || 0) / T.days : 0, left = Math.max(0.1, need - logs);
-      out.block = `Брёвен ${fmt(logs)} из ${need} возов: не хватает ${fmt(left)}.${rate > 0.01 ? ` Вы возите по ${fmt(rate)} в день — ещё дней ${Math.ceil(left / rate)}.` : ' Сейчас у вас другое дело: на избу брёвна не прибывают.'}`;
+      if (g.leader === a.id && !(H.logs > 0)) {
+        // the chief has no season's work of his own, so no time to cut; the village builds for families
+        out.block = a.spouse ? 'Вождю рубить лес некогда. Деревня ставит избы семьям по очереди: ваша семья в ней.'
+          : `Вождю рубить лес некогда, а деревня ставит избы семьям: одинокому строиться самому. Своя изба придёт с женитьбой${aimHosts(S, a, g) ? ' — пока можно жить на постое' : ''}.`;
+        if ((r.live === 'shelter' || r.live === 'none') && aimHosts(S, a, g)) push({ k: 'pick', pick: 'lodge', label: 'Проситься на постой' });
+        return out;
+      }
+      const T = H.task, cut = T && T.k === 'roof', rate = cut && T.days > 0 ? ((T.got || 0) + (T.bought || 0)) / T.days : 0, left = Math.max(0.1, need - logs);
+      const C = cut && T.cutter != null && S._a.get(T.cutter);
+      // what holds the logs back: no work on them, a partner with no grain to pay him, a watch or the water today
+      const why = !cut ? ' Сейчас у вас другое дело: на избу брёвна не прибывают.'
+        : C && a.wealth < 0.1 ? ` ${C.name} рубит за зерно, а платить вам нечем: брёвна не прибывают.`
+        : !(T.days > 2) ? ' Рубка только началась.' : ' Брёвна пока не прибывают: вас ставят на другую работу.';
+      out.block = `Брёвен ${fmt(logs)} из ${need} возов: не хватает ${fmt(left)}.${rate > 0.01 ? ` ${C ? `Вы с ${nameCase(C, 'instrumental')} возите` : 'Вы возите'} по ${fmt(rate)} в день — ещё дней ${Math.ceil(left / rate)}.` : why}`;
     }
     if (!(b && (b.stage === 'frame' || b.stage === 'ready'))) {
       if (!(b && b.stage === 'enough')) push(aimWork(S, a, 'roof', 'Рубить лес на избу'));
       if (!(b && b.stage === 'enough')) push(aimWork(S, a, 'pairRoof'));
       if (H.task && H.task.k === 'roof' && !(b && b.stage === 'enough')) push({ k: 'forest', label: 'Выбрать лес на карте' });
-      if (r.live === 'shelter' || r.live === 'none') push({ k: 'pick', pick: 'lodge', label: 'Проситься на постой' });
+      if ((r.live === 'shelter' || r.live === 'none') && aimHosts(S, a, g)) push({ k: 'pick', pick: 'lodge', label: 'Проситься на постой' });
       if (b && b.stage === 'enough') push(aimWork(S, a, 'serve', 'Работать на общину, пока ждёте'));
       if (!out.acts.length) {
         const W = heroWork(S), noWood = g.woodCell == null && !(b && b.stage === 'enough');
@@ -113,7 +125,8 @@ function aimOf(S, key, a, g) {
     const wf = waver && waver.swayBy === 'need' && F && F.list.find(x => x.id === waver.id && x.need);
     const wline = !waver ? '' : wf ? ` ${waver.name} колеблется. ${wf.need.text} — поможете, и ${waver.name} пойдёт за вами.`
       : ` ${waver.name} колеблется: ${waver.swayBy !== 'time' ? waver.sway : waver.sway.startsWith('совсем') ? 'хватит доброго слова или пира' : 'нужны время и дела: пир, помощь, честный ряд'}.`;
-    out.block = `Нужно ${G.needN} ${pl(G.needN, 'голос', 'голоса', 'голосов')} из ${G.of}, у вас ${G.n}.${G.guard ? ` У ${G.Lgen} в дружине ${G.guard}.` : ''}${wline || (fol ? ` ${fol.name} ${fol.why[0]}.` : '')}`;
+    if (G.win) out.note = `Голосов хватает: нужно ${G.needN} из ${G.of}, за вас ${G.n}. Можно выходить против вождя.`;
+    else out.block = `Нужно ${G.needN} ${pl(G.needN, 'голос', 'голоса', 'голосов')} из ${G.of}, у вас ${G.n}.${G.guard ? ` У ${G.Lgen} в дружине ${G.guard}.` : ''}${wline || (fol ? ` ${fol.name} ${fol.why[0]}.` : '')}`;
     out.who = [P.L, waver && waver.id, fol && fol.id].filter(x => x != null);
     if (G.win) push({ k: 'sure', cmd: 'challenge', label: 'Выйти против вождя', tip: 'Сейчас за вас больше, чем нужно: власть ваша' });
     const v = waver && waver.swayBy === 'vouch' && G.list.find(x => x.canVouch && waver.sway.includes(nameCase(x, 'instrumental'))) || G.list.find(x => x.canVouch);
@@ -171,6 +184,8 @@ function aimThreats(S, a, g, key) {
   }
   return out.slice(0, 2);
 }
+// is there anyone to ask for lodging: one of the village with a house of his own (as the pick list asks)
+const aimHosts = (S, a, g) => g.members.some(id => { const m = S._a.get(id); return m && m !== a && m.age >= 16 && m.house && (g.houses || []).some(h => h.id === m.house && h.owner === m.id); });
 // the aims open to the hero now, the nearest first; pick: the one the player chose (kept while it stays open)
 function heroAim(S, pick) {
   const H = S.hero, a = H && !H.dead && S._a.get(H.id); if (!a) return null;
@@ -179,11 +194,16 @@ function heroAim(S, pick) {
   const P = heroPower(S), r = heroRoof(S), R = g.leader === a.id ? heroRival(S) : null;
   const open = [];
   if ((g.thirst || !g.wsrc) && g.leader !== a.id) open.push('water');
+  // a single chief gets his house through a family: the wedding comes first
+  const wedFirst = g.leader === a.id && !a.spouse && a.age >= 16;
+  if (wedFirst) open.push('spouse');
   if (r && r.live !== 'own') open.push('roof');
-  if (!a.spouse && a.age >= 16) open.push('spouse');
-  if (P && P.L && a.age >= 18 && g.members.length >= 4) open.push('power');
+  if (!a.spouse && a.age >= 16 && !wedFirst) open.push('spouse');
+  const power = P && P.L && a.age >= 18 && g.members.length >= 4, mate = power && P.L === a.spouse;
+  if (power && !mate) open.push('power');
   if (R && !R.quiet && R.you && (R.level !== 'far' || R.split)) open.push('hold');
   if ((S.kids || []).some(k => k.mo === a.id || k.fa === a.id)) open.push('heir');
+  if (mate) open.push('power'); // against one's own wife or husband: only if the player picks it
   if (!open.length) return { key: 'free', title: 'Ваша воля', goal: 'Главное сделано: дом, семья, своё место в деревне', block: 'Дальше — что выберете сами: мельница, поле, своё дело, переезд.', acts: [{ k: 'open', label: 'Мой герой' }], open: [], threats: aimThreats(S, a, g, null), who: [] };
   const key = pick && open.includes(pick) ? pick : open[0];
   const out = aimOf(S, key, a, g);

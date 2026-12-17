@@ -368,11 +368,24 @@ function heroTwoStep(cmd, label, ask) {
 }
 const OWN_LABEL = { promise: 'дать слово сходу', vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной' };
 // a pick of whom to deal with: from the hero's own community
+// who fits the ряд being picked: '' if he does, else why not (one rule for the list, the person card and the map)
+function pickWhy(kind, a, m) {
+  const g = a && a.group && S._g.get(a.group);
+  if (!g || !m || m === a || m.dead) return 'не годится';
+  if (m.group !== g.id) return `${m.name} не из вашей деревни`;
+  if (m.age < 16) return `${m.name} ещё мал${sexW(m, '', 'а')}`;
+  if (kind === 'lodge') return m.house && (g.houses || []).some(h => h.id === m.house && h.owner === m.id) ? '' : `у ${SIM.nameCase(m, 'genitive')} нет своей избы`;
+  if (kind === 'share') return g.fields.some(x => x.owner === m.id && !x.pledge && !x.share) ? '' : `у ${SIM.nameCase(m, 'genitive')} нет свободного поля`;
+  return m.wealth > 10 ? '' : `у ${SIM.nameCase(m, 'genitive')} нет лишнего зерна`;
+}
+// the picking lasts while the hero's pane asks for it; a month later it is forgotten
+function pickOn() {
+  if (HERO_UI.pick && HERO_UI.pickT != null && S && (S.tick < HERO_UI.pickT || S.tick - HERO_UI.pickT > 30)) HERO_UI.pick = null;
+  return HERO_UI.pick;
+}
 function pickList(kind, a, g) {
-  const ms = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 16);
-  const ok = kind === 'lodge' ? ms.filter(m => m.house && (g.houses || []).some(h => h.id === m.house && h.owner === m.id))
-    : kind === 'share' ? ms.filter(m => g.fields.some(x => x.owner === m.id && !x.pledge && !x.share))
-    : ms.filter(m => m.wealth > 10);
+  HERO_UI.pickT = S.tick;
+  const ok = g.members.map(id => S._a.get(id)).filter(m => m && !pickWhy(kind, a, m));
   return ok.sort((x, y) => (a.trust[y.id] || 0) - (a.trust[x.id] || 0)).slice(0, 8).map(m => `<button type="button" class="evlink" data-hero-with="${m.id}">${esc(m.name)}</button>`).join(', ') || 'подходящих нет';
 }
 
@@ -475,7 +488,7 @@ function heroIntro() {
   box.innerHTML = `<em>${S.hero.line && S.hero.line.length ? 'Род продолжается' : 'Кто вы'}</em><strong>${esc(a.name)}, ${esc(yearsW(a.age))}</strong>
     <p>${first ? `${sexW(a, 'Сошёл', 'Сошла')} на этот берег с первыми лодками${boat && boat.shore ? `, родом ${esc((Object.values(SIM.SHORES || {}).find(x => x.name === boat.shore) || {}).from || 'с берега ' + boat.shore)}` : ''}.` : ''} ${g ? `Ваша община — «${esc(g.name)}»${g.home ? '' : ', она ещё ищет место для деревни'}.` : 'Своих у вас нет.'}</p>
     ${S.hero.line && S.hero.line.length ? `<p>Вы продолжаете род: ${esc(S.hero.line.map(x => (SIM.personOf(S, x.id) || {}).name).filter(Boolean).join(' → '))} → ${esc(a.name)}. Что знали в семье, знаете и вы.</p>` : ''}
-    <p><b>Ваша цель:</b> выжить, завести семью и вырастить детей. Когда вы умрёте, игра продолжится за вашим взрослым ребёнком.</p>
+    <p><b>Ваша цель:</b> ${a.spouse && (k => k.grown.length + k.small.length)(heroKids(a)) ? 'выжить, вырастить детей и удержать дом' : a.spouse ? 'выжить, дождаться детей и вырастить их' : 'выжить, завести семью и вырастить детей'}. Когда вы умрёте, игра продолжится за вашим взрослым ребёнком.</p>
     <ul class="hero-how">
       <li><b>Вверху</b> — ваша цель сейчас и кнопка, которая делает следующий шаг.</li>
       <li><b>Справа внизу</b> — время: «Пауза», «Идти» и «До следующей сцены». Вашу паузу снимаете только вы.</li>
@@ -544,7 +557,7 @@ function heroPersonActs(o) {
   if (!heroOn()) return o.age >= 16 ? `<div class="fbtn"><button type="button" data-hero-be="${o.id}">Играть за ${sexW(o, 'него', 'неё')}</button></div>` : '';
   const a = heroA();
   if (o.id === a.id) return '';
-  if (HERO_UI.pick) return `<div class="fbtn"><button type="button" class="main" data-hero-with="${o.id}">${esc(RYAD_TITLE[HERO_UI.pick])} — с ${sexW(o, 'ним', 'ней')}</button></div>`;
+  if (pickOn() && !pickWhy(HERO_UI.pick, a, o)) return `<div class="fbtn"><button type="button" class="main" data-hero-with="${o.id}">${esc(RYAD_TITLE[HERO_UI.pick])} — с ${sexW(o, 'ним', 'ней')}</button></div>`;
   const where = meetHtml(o);
   if (o.group !== a.group) return where;
   const g = S._g.get(a.group), acts = [];

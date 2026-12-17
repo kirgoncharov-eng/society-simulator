@@ -5,7 +5,7 @@
 // has. Where the engine has an answer, the card offers it (1–3 buttons); otherwise one button. Births and deaths the
 // chronicle does not keep come from the hero's own memory (SIM: heroLife pages, negative ids).
 // Show only: neither S nor S.rng is touched; the answers go through the same commands as the hero's sheet.
-const LIFE = { key: null, ev: 0, page: 0, told: new Set(), q: [], shown: [] };
+const LIFE = { key: null, S: null, t: 0, ev: 0, page: 0, told: new Set(), q: [], shown: [] };
 const LIFE_WAIT = 60; // days an event may wait to reach the hero (news from another village) before it is dropped
 // the hero, a husband or a wife, the grown children (the small ones are not people of the world yet)
 function lifeFamily(a) {
@@ -22,6 +22,7 @@ function lifeClaims(e) {
   if (e.id < 0) return true;
   const a = heroA(), ids = lifeIds(e);
   if (e.secret) { const k = S.hero.ev[e.id]; return !!(k && k[1] === 'told'); }
+  if (e.type === 'case' && e.court && /(^|\. )Вы решаете /.test(e.text || '')) return false; // he judged it himself: the question was his moment
   if (e.type === 'marriage' || e.type === 'case') { const fam = lifeFamily(a); return ids.some(id => fam.has(id)); }
   if (e.type === 'coup') return (e.who || [])[0] === a.id; // he stood against the chief
   if (e.type === 'exile') return ids.includes(a.id);      // what came of it
@@ -32,13 +33,18 @@ function lifeClaims(e) {
 function lifeTick() {
   if (!heroOn()) return;
   const H = S.hero, key = `${H.id}:${H.since}`;
-  if (LIFE.key !== key || LIFE.S !== S) {
+  // the runner sends a fresh copy of the world every day (a worker): the same life goes on while the day moves forward
+  // and nothing is taken back; a new hero, an heir, a load of another day start from now
+  const goesOn = LIFE.key === key && (LIFE.S === S || (S.tick >= LIFE.t && S.tick - LIFE.t <= LIFE_WAIT && (S.evId || 0) >= LIFE.ev && (H.lifeId || 0) <= LIFE.page));
+  LIFE.S = S; LIFE.t = S.tick;
+  if (!goesOn) {
+    LIFE.resets = (LIFE.resets || 0) + 1;
     // the day the hero begins (or the heir, or a loaded game) still counts: what happened on it is not lost
     const fresh = e => e && e.t >= S.tick - 1 && e.t >= H.since;
     LIFE.q = [];
     for (let id = -1; id >= (H.lifeId || 0); id--) if (fresh(H.mem && H.mem[id])) LIFE.q.push([id, S.tick]);
     for (let id = S.evId || 0; id > 0; id--) { const e = SIM.eventById(S, id); if (e && e.t < S.tick - 1) break; if (fresh(e) && !e.secret && lifeClaims(e)) LIFE.q.unshift([id, S.tick]); }
-    Object.assign(LIFE, { key, S, ev: S.evId || 0, page: H.lifeId || 0 });
+    Object.assign(LIFE, { key, ev: S.evId || 0, page: H.lifeId || 0 });
     LIFE.told = new Set((S.secrets || []).filter(id => H.ev[id] && H.ev[id][1] === 'told'));
     return;
   }
@@ -100,7 +106,7 @@ function lifeCard(e) {
 }
 // tools/life-check.mjs --page: what was shown, a mother due soon (to become her), the hero's story
 window.__labLife = {
-  shown: () => LIFE.shown.slice(), waiting: () => LIFE.q.length,
+  shown: () => LIFE.shown.slice(), waiting: () => LIFE.q.length, resets: () => LIFE.resets || 0,
   hero: () => S && S.hero && { id: S.hero.id, on: heroOn(), pages: Object.keys(S.hero.mem || {}).filter(k => +k < 0), q: LIFE.q.slice(), key: LIFE.key, page: LIFE.page },
   due: (lo, hi) => { const a = S && S.agents.find(o => o.preg && o.preg.due - S.tick > lo && o.preg.due - S.tick < hi && o.group && S._g.get(o.group).home); return a ? a.id : null; },
   story: () => heroOn() ? SIM.storyOf(S, S.hero.id, 30).map(x => x.ev.text) : []

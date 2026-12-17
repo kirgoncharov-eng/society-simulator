@@ -53,7 +53,7 @@ function stepPlayback(world, days, watch, committed, deadline = Infinity) {
 }
 
 function backgroundWorlds(read, display) {
-  let worker, pending, localPrepared = null, revision = 0, forecastGen = 0, nextReqId = 1;
+  let worker, pending, afterStep = [], localPrepared = null, revision = 0, forecastGen = 0, nextReqId = 1;
   let forecastWaiters = [];
   const cmdPending = new Map();
 
@@ -75,6 +75,7 @@ function backgroundWorlds(read, display) {
     clearCmds();
     revision++;
     if (worker) worker.postMessage({ revision, snapshots: read().map(SIM.serialize) });
+    for (const f of afterStep.splice(0)) f(true); // another world: an order for the old one is dropped
   }
   function fallback() {
     worker?.terminate();
@@ -85,6 +86,7 @@ function backgroundWorlds(read, display) {
     flushForecast(null);
     localPrepared = null;
     clearCmds();
+    for (const f of afterStep.splice(0)) f();
   }
   function mirrorIntents(dayIntents, intentResults) {
     const w = read()[0];
@@ -233,16 +235,23 @@ function backgroundWorlds(read, display) {
         pending = null;
         display(worlds);
         request.finish(true, data);
+        for (const f of afterStep.splice(0)) f();
       };
     } catch (error) { fallback(); }
     finally { URL.revokeObjectURL(url); }
   }
 
-  return {
+  const runner = {
     reset,
     get busy() { return !!pending; },
     get hasWorker() { return !!worker; },
     queueIntent(command) {
+      // the worker may already be a day ahead while it steps: the order waits for the step and goes to the new day
+      if (worker && pending) return new Promise(resolve => afterStep.push(drop => {
+        if (drop) { resolve(null); return; }
+        const t = read()[0] ? read()[0].tick : command.day;
+        resolve(runner.queueIntent(Number.isSafeInteger(command.day) && command.day < t ? { ...command, day: t } : command));
+      }));
       if (worker) {
         return new Promise(resolve => {
           const reqId = nextReqId++;
@@ -356,6 +365,10 @@ function backgroundWorlds(read, display) {
       }
     },
   };
+  return runner;
 }
 
 const mainRunner = backgroundWorlds(() => [S], ([world]) => { S = world; });
+// tools/worker-check.mjs: is the worker counting the next day, and an order from the hero given at that moment
+window.__labWorker = { busy: () => mainRunner.busy, hasWorker: () => mainRunner.hasWorker,
+  look: () => { const a = heroOn() && heroA(); return a ? heroOrder('look', { by: a.id, x: Math.round(a.x), y: Math.round(a.y) }, 'посмотреть двор') : null; } };

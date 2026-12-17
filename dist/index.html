@@ -15587,14 +15587,26 @@ function aimOf(S, key, a, g) {
         : `Леса хватает: ${fmt(logs)} из ${need} возов. Но сперва деревня ставит избу ${head ? nameCase(head, 'genitive') : 'другой семьи'}.`;
       if (head && !b.next) out.who = [head.id];
     } else {
-      const T = H.task, rate = T && T.k === 'roof' && T.days > 0 ? (T.got || 0) / T.days : 0, left = Math.max(0.1, need - logs);
-      out.block = `Брёвен ${fmt(logs)} из ${need} возов: не хватает ${fmt(left)}.${rate > 0.01 ? ` Вы возите по ${fmt(rate)} в день — ещё дней ${Math.ceil(left / rate)}.` : ' Сейчас у вас другое дело: на избу брёвна не прибывают.'}`;
+      if (g.leader === a.id && !(H.logs > 0)) {
+        // the chief has no season's work of his own, so no time to cut; the village builds for families
+        out.block = a.spouse ? 'Вождю рубить лес некогда. Деревня ставит избы семьям по очереди: ваша семья в ней.'
+          : `Вождю рубить лес некогда, а деревня ставит избы семьям: одинокому строиться самому. Своя изба придёт с женитьбой${aimHosts(S, a, g) ? ' — пока можно жить на постое' : ''}.`;
+        if ((r.live === 'shelter' || r.live === 'none') && aimHosts(S, a, g)) push({ k: 'pick', pick: 'lodge', label: 'Проситься на постой' });
+        return out;
+      }
+      const T = H.task, cut = T && T.k === 'roof', rate = cut && T.days > 0 ? ((T.got || 0) + (T.bought || 0)) / T.days : 0, left = Math.max(0.1, need - logs);
+      const C = cut && T.cutter != null && S._a.get(T.cutter);
+      // what holds the logs back: no work on them, a partner with no grain to pay him, a watch or the water today
+      const why = !cut ? ' Сейчас у вас другое дело: на избу брёвна не прибывают.'
+        : C && a.wealth < 0.1 ? ` ${C.name} рубит за зерно, а платить вам нечем: брёвна не прибывают.`
+        : !(T.days > 2) ? ' Рубка только началась.' : ' Брёвна пока не прибывают: вас ставят на другую работу.';
+      out.block = `Брёвен ${fmt(logs)} из ${need} возов: не хватает ${fmt(left)}.${rate > 0.01 ? ` ${C ? `Вы с ${nameCase(C, 'instrumental')} возите` : 'Вы возите'} по ${fmt(rate)} в день — ещё дней ${Math.ceil(left / rate)}.` : why}`;
     }
     if (!(b && (b.stage === 'frame' || b.stage === 'ready'))) {
       if (!(b && b.stage === 'enough')) push(aimWork(S, a, 'roof', 'Рубить лес на избу'));
       if (!(b && b.stage === 'enough')) push(aimWork(S, a, 'pairRoof'));
       if (H.task && H.task.k === 'roof' && !(b && b.stage === 'enough')) push({ k: 'forest', label: 'Выбрать лес на карте' });
-      if (r.live === 'shelter' || r.live === 'none') push({ k: 'pick', pick: 'lodge', label: 'Проситься на постой' });
+      if ((r.live === 'shelter' || r.live === 'none') && aimHosts(S, a, g)) push({ k: 'pick', pick: 'lodge', label: 'Проситься на постой' });
       if (b && b.stage === 'enough') push(aimWork(S, a, 'serve', 'Работать на общину, пока ждёте'));
       if (!out.acts.length) {
         const W = heroWork(S), noWood = g.woodCell == null && !(b && b.stage === 'enough');
@@ -15636,7 +15648,8 @@ function aimOf(S, key, a, g) {
     const wf = waver && waver.swayBy === 'need' && F && F.list.find(x => x.id === waver.id && x.need);
     const wline = !waver ? '' : wf ? ` ${waver.name} колеблется. ${wf.need.text} — поможете, и ${waver.name} пойдёт за вами.`
       : ` ${waver.name} колеблется: ${waver.swayBy !== 'time' ? waver.sway : waver.sway.startsWith('совсем') ? 'хватит доброго слова или пира' : 'нужны время и дела: пир, помощь, честный ряд'}.`;
-    out.block = `Нужно ${G.needN} ${pl(G.needN, 'голос', 'голоса', 'голосов')} из ${G.of}, у вас ${G.n}.${G.guard ? ` У ${G.Lgen} в дружине ${G.guard}.` : ''}${wline || (fol ? ` ${fol.name} ${fol.why[0]}.` : '')}`;
+    if (G.win) out.note = `Голосов хватает: нужно ${G.needN} из ${G.of}, за вас ${G.n}. Можно выходить против вождя.`;
+    else out.block = `Нужно ${G.needN} ${pl(G.needN, 'голос', 'голоса', 'голосов')} из ${G.of}, у вас ${G.n}.${G.guard ? ` У ${G.Lgen} в дружине ${G.guard}.` : ''}${wline || (fol ? ` ${fol.name} ${fol.why[0]}.` : '')}`;
     out.who = [P.L, waver && waver.id, fol && fol.id].filter(x => x != null);
     if (G.win) push({ k: 'sure', cmd: 'challenge', label: 'Выйти против вождя', tip: 'Сейчас за вас больше, чем нужно: власть ваша' });
     const v = waver && waver.swayBy === 'vouch' && G.list.find(x => x.canVouch && waver.sway.includes(nameCase(x, 'instrumental'))) || G.list.find(x => x.canVouch);
@@ -15694,6 +15707,8 @@ function aimThreats(S, a, g, key) {
   }
   return out.slice(0, 2);
 }
+// is there anyone to ask for lodging: one of the village with a house of his own (as the pick list asks)
+const aimHosts = (S, a, g) => g.members.some(id => { const m = S._a.get(id); return m && m !== a && m.age >= 16 && m.house && (g.houses || []).some(h => h.id === m.house && h.owner === m.id); });
 // the aims open to the hero now, the nearest first; pick: the one the player chose (kept while it stays open)
 function heroAim(S, pick) {
   const H = S.hero, a = H && !H.dead && S._a.get(H.id); if (!a) return null;
@@ -15702,11 +15717,16 @@ function heroAim(S, pick) {
   const P = heroPower(S), r = heroRoof(S), R = g.leader === a.id ? heroRival(S) : null;
   const open = [];
   if ((g.thirst || !g.wsrc) && g.leader !== a.id) open.push('water');
+  // a single chief gets his house through a family: the wedding comes first
+  const wedFirst = g.leader === a.id && !a.spouse && a.age >= 16;
+  if (wedFirst) open.push('spouse');
   if (r && r.live !== 'own') open.push('roof');
-  if (!a.spouse && a.age >= 16) open.push('spouse');
-  if (P && P.L && a.age >= 18 && g.members.length >= 4) open.push('power');
+  if (!a.spouse && a.age >= 16 && !wedFirst) open.push('spouse');
+  const power = P && P.L && a.age >= 18 && g.members.length >= 4, mate = power && P.L === a.spouse;
+  if (power && !mate) open.push('power');
   if (R && !R.quiet && R.you && (R.level !== 'far' || R.split)) open.push('hold');
   if ((S.kids || []).some(k => k.mo === a.id || k.fa === a.id)) open.push('heir');
+  if (mate) open.push('power'); // against one's own wife or husband: only if the player picks it
   if (!open.length) return { key: 'free', title: 'Ваша воля', goal: 'Главное сделано: дом, семья, своё место в деревне', block: 'Дальше — что выберете сами: мельница, поле, своё дело, переезд.', acts: [{ k: 'open', label: 'Мой герой' }], open: [], threats: aimThreats(S, a, g, null), who: [] };
   const key = pick && open.includes(pick) ? pick : open[0];
   const out = aimOf(S, key, a, g);
@@ -17036,7 +17056,7 @@ function deedActs(S, c, m) {
   }
   // КМ4: a guardian for the small children
   if ((S.kids || []).some(k => k.mo === a.id || k.fa === a.id) && m.id !== a.spouse && m.age >= 20 && m.age < 60 && bondW(m, a) >= 0 && (m.trust[a.id] || 0) > -0.12
-    && !(S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined && r.who === m.id) && (same || kin(a, m)))
+    && !(S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined) && (same || kin(a, m)))
     add({ k: 'cmd', cmd: 'guardian', to: m.id, label: 'Назвать опекуном детей', ok: true, sub: kin(a, m) || (m.trust[a.id] || 0) > 0.15 || bondW(m, a) > 0 ? 'Скорее согласится' : 'Может отказать: вы не так близки' });
   const rank = x => !x.ok ? 2 : x.risky ? 1 : 0; // what can be done, then what can be done at a risk (a challenge that loses), then what cannot
   out.sort((p, q) => rank(p) - rank(q));
@@ -18722,7 +18742,9 @@ function lineDeed(S, W, p, c) {
     out.push({ w: to && c && to.id === c.id ? 7 : 3, f: lineFact(S, `Право ${P}: ${RIGHT_WORD[r.what] || r.what}${g ? ` в «${g.name}»` : ''}${to ? ` — теперь у ${nameCase(to, 'genitive')}` : ''}`, r.basis, to && to.id, 'right') });
   }
   for (const x of W.enemies) { const o = S._a.get(x.id); if (o && x.s > LINE_ENEMY) out.push({ w: 2, f: lineFact(S, `Вражда ${P} с ${nameCase(o, 'instrumental')}: ${x.why}`, x.ev, o.id, 'enemy') }); }
-  const best = out.filter(x => x.f.ev).sort((p, q) => q.w - p.w)[0];
+  // a deed another child carries on is told on that child's line, not on every one
+  const other = id => id != null && c && id !== c.id && (o => !!o && (o.mother === W.id || o.father === W.id))(S._a.get(id));
+  const best = out.filter(x => x.f.ev && !other(x.f.who)).sort((p, q) => q.w - p.w)[0];
   return best ? best.f : null;
 }
 // 3. with what the heir begins: a duty or a chance
@@ -20582,8 +20604,11 @@ function currentLodging(S, a, g) {
 }
 
 function canHireCutter(a, m) {
-  return m && m !== a && m.group === a.group && m.age >= 16 && !unfree(m) &&
-    !m.war && !m.car && m.job === 'wood' && !m.firewood && (m.trust[a.id] || 0) >= 0;
+  return canPairCutter(a, m) && m.job === 'wood' && !m.firewood;
+}
+// the deal itself holds while he is of the village and not against you; what he cuts comes on the days he is in the wood
+function canPairCutter(a, m) {
+  return m && m !== a && m.group === a.group && m.age >= 16 && !unfree(m) && !m.war && !m.car && (m.trust[a.id] || 0) >= 0;
 }
 
 function roofChoices(S, a, g, opts, why, data) {
@@ -21974,7 +21999,7 @@ function seasonPick(S, a, x, opt, said) {
     T.helpDays = 0;
   }
   if (opt === 'pairRoof') {
-    if (a.house || !a.shelter || !canHireCutter(a, S._a.get(x.cutter))) {
+    if (a.house || !a.shelter || !canPairCutter(a, S._a.get(x.cutter))) {
       delete H.seasonAsked;
       return said('Вместе рубить уже не получится.', false);
     }
@@ -24461,7 +24486,7 @@ function stepPlayback(world, days, watch, committed, deadline = Infinity) {
 }
 
 function backgroundWorlds(read, display) {
-  let worker, pending, localPrepared = null, revision = 0, forecastGen = 0, nextReqId = 1;
+  let worker, pending, afterStep = [], localPrepared = null, revision = 0, forecastGen = 0, nextReqId = 1;
   let forecastWaiters = [];
   const cmdPending = new Map();
 
@@ -24483,6 +24508,7 @@ function backgroundWorlds(read, display) {
     clearCmds();
     revision++;
     if (worker) worker.postMessage({ revision, snapshots: read().map(SIM.serialize) });
+    for (const f of afterStep.splice(0)) f(true); // another world: an order for the old one is dropped
   }
   function fallback() {
     worker?.terminate();
@@ -24493,6 +24519,7 @@ function backgroundWorlds(read, display) {
     flushForecast(null);
     localPrepared = null;
     clearCmds();
+    for (const f of afterStep.splice(0)) f();
   }
   function mirrorIntents(dayIntents, intentResults) {
     const w = read()[0];
@@ -24641,16 +24668,23 @@ function backgroundWorlds(read, display) {
         pending = null;
         display(worlds);
         request.finish(true, data);
+        for (const f of afterStep.splice(0)) f();
       };
     } catch (error) { fallback(); }
     finally { URL.revokeObjectURL(url); }
   }
 
-  return {
+  const runner = {
     reset,
     get busy() { return !!pending; },
     get hasWorker() { return !!worker; },
     queueIntent(command) {
+      // the worker may already be a day ahead while it steps: the order waits for the step and goes to the new day
+      if (worker && pending) return new Promise(resolve => afterStep.push(drop => {
+        if (drop) { resolve(null); return; }
+        const t = read()[0] ? read()[0].tick : command.day;
+        resolve(runner.queueIntent(Number.isSafeInteger(command.day) && command.day < t ? { ...command, day: t } : command));
+      }));
       if (worker) {
         return new Promise(resolve => {
           const reqId = nextReqId++;
@@ -24764,9 +24798,13 @@ function backgroundWorlds(read, display) {
       }
     },
   };
+  return runner;
 }
 
 const mainRunner = backgroundWorlds(() => [S], ([world]) => { S = world; });
+// tools/worker-check.mjs: is the worker counting the next day, and an order from the hero given at that moment
+window.__labWorker = { busy: () => mainRunner.busy, hasWorker: () => mainRunner.hasWorker,
+  look: () => { const a = heroOn() && heroA(); return a ? heroOrder('look', { by: a.id, x: Math.round(a.x), y: Math.round(a.y) }, 'посмотреть двор') : null; } };
 /* ---------- КМ1.2 / КМ1.4: Authoritative World & Campaign Saves (IndexedDB + File, zero localStorage) ---------- */
 const WORLD_STORE = (() => {
   const DB_NAME = 'isleborn-saves';
@@ -36342,7 +36380,7 @@ function famTxt(a, g, L) {
   const grown = S.agents.filter(o => o.mother === a.id || o.father === a.id), young = SIM.kidsOf(S, a);
   const kids = grown.length + young;
   const parts = [];
-  if (sp) parts.push(`${a.sex === 'f' ? 'Замужем за' : 'Женат на'} ${esc(sp.name)}${sp.group !== a.group ? `, ${sp.group && S._g.get(sp.group) ? `из «${esc(S._g.get(sp.group).name)}»` : 'кочует'}` : ''}`);
+  if (sp) parts.push(`${a.sex === 'f' ? 'Замужем за' : 'Женат на'} ${esc(SIM.nameCase(sp, a.sex === 'f' ? 'instrumental' : 'prepositional'))}${sp.group !== a.group ? `, ${sp.group && S._g.get(sp.group) ? `из «${esc(S._g.get(sp.group).name)}»` : 'кочует'}` : ''}`);
   else parts.push(a.age < 17 ? 'Ещё молод для брака' : a.sex === 'f' ? 'Не замужем' : 'Не женат');
   if (kids) parts.push(`${kids} ${kids % 10 === 1 && kids % 100 !== 11 ? 'ребёнок' : kids % 10 > 1 && kids % 10 < 5 && (kids % 100 < 12 || kids % 100 > 14) ? 'ребёнка' : 'детей'}${young ? ` (${young} ещё ${young === 1 ? 'мал' : 'малы'})` : ''}${grown.length ? `: ${grown.slice(0, 3).map(o => esc(o.name)).join(', ')}${grown.length > 3 ? ' и другие' : ''}` : ''}`);
   if (mo || fa) parts.push(`родители: ${[mo, fa].filter(Boolean).map(o => esc(o.name)).join(' и ')}`);
@@ -37234,7 +37272,8 @@ function placeSayBubble() {
 requestAnimationFrame(placeSayBubble);
 
 /* ---------- cards of things ---------- */
-const personBtn = id => { const p = id != null && S._a.get(id); return p ? `<button type="button" class="evlink" data-person="${p.id}">${esc(p.name)}</button>` : ''; };
+// padezh: the name in a case («замужем за Лазором»), else as it is
+const personBtn = (id, padezh) => { const p = id != null && S._a.get(id); return p ? `<button type="button" class="evlink" data-person="${p.id}">${esc(padezh ? SIM.nameCase(p, padezh) : p.name)}</button>` : ''; };
 function eventsNear(x, y, r, gid, n = 4) {
   return S.events.filter(e => e.x != null && Math.hypot(e.x - x, e.y - y) < r && (!gid || !e.gs || e.gs.includes(gid))).slice(0, n);
 }
@@ -37946,11 +37985,24 @@ function heroTwoStep(cmd, label, ask) {
 }
 const OWN_LABEL = { promise: 'дать слово сходу', vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной' };
 // a pick of whom to deal with: from the hero's own community
+// who fits the ряд being picked: '' if he does, else why not (one rule for the list, the person card and the map)
+function pickWhy(kind, a, m) {
+  const g = a && a.group && S._g.get(a.group);
+  if (!g || !m || m === a || m.dead) return 'не годится';
+  if (m.group !== g.id) return `${m.name} не из вашей деревни`;
+  if (m.age < 16) return `${m.name} ещё мал${sexW(m, '', 'а')}`;
+  if (kind === 'lodge') return m.house && (g.houses || []).some(h => h.id === m.house && h.owner === m.id) ? '' : `у ${SIM.nameCase(m, 'genitive')} нет своей избы`;
+  if (kind === 'share') return g.fields.some(x => x.owner === m.id && !x.pledge && !x.share) ? '' : `у ${SIM.nameCase(m, 'genitive')} нет свободного поля`;
+  return m.wealth > 10 ? '' : `у ${SIM.nameCase(m, 'genitive')} нет лишнего зерна`;
+}
+// the picking lasts while the hero's pane asks for it; a month later it is forgotten
+function pickOn() {
+  if (HERO_UI.pick && HERO_UI.pickT != null && S && (S.tick < HERO_UI.pickT || S.tick - HERO_UI.pickT > 30)) HERO_UI.pick = null;
+  return HERO_UI.pick;
+}
 function pickList(kind, a, g) {
-  const ms = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 16);
-  const ok = kind === 'lodge' ? ms.filter(m => m.house && (g.houses || []).some(h => h.id === m.house && h.owner === m.id))
-    : kind === 'share' ? ms.filter(m => g.fields.some(x => x.owner === m.id && !x.pledge && !x.share))
-    : ms.filter(m => m.wealth > 10);
+  HERO_UI.pickT = S.tick;
+  const ok = g.members.map(id => S._a.get(id)).filter(m => m && !pickWhy(kind, a, m));
   return ok.sort((x, y) => (a.trust[y.id] || 0) - (a.trust[x.id] || 0)).slice(0, 8).map(m => `<button type="button" class="evlink" data-hero-with="${m.id}">${esc(m.name)}</button>`).join(', ') || 'подходящих нет';
 }
 
@@ -38053,7 +38105,7 @@ function heroIntro() {
   box.innerHTML = `<em>${S.hero.line && S.hero.line.length ? 'Род продолжается' : 'Кто вы'}</em><strong>${esc(a.name)}, ${esc(yearsW(a.age))}</strong>
     <p>${first ? `${sexW(a, 'Сошёл', 'Сошла')} на этот берег с первыми лодками${boat && boat.shore ? `, родом ${esc((Object.values(SIM.SHORES || {}).find(x => x.name === boat.shore) || {}).from || 'с берега ' + boat.shore)}` : ''}.` : ''} ${g ? `Ваша община — «${esc(g.name)}»${g.home ? '' : ', она ещё ищет место для деревни'}.` : 'Своих у вас нет.'}</p>
     ${S.hero.line && S.hero.line.length ? `<p>Вы продолжаете род: ${esc(S.hero.line.map(x => (SIM.personOf(S, x.id) || {}).name).filter(Boolean).join(' → '))} → ${esc(a.name)}. Что знали в семье, знаете и вы.</p>` : ''}
-    <p><b>Ваша цель:</b> выжить, завести семью и вырастить детей. Когда вы умрёте, игра продолжится за вашим взрослым ребёнком.</p>
+    <p><b>Ваша цель:</b> ${a.spouse && (k => k.grown.length + k.small.length)(heroKids(a)) ? 'выжить, вырастить детей и удержать дом' : a.spouse ? 'выжить, дождаться детей и вырастить их' : 'выжить, завести семью и вырастить детей'}. Когда вы умрёте, игра продолжится за вашим взрослым ребёнком.</p>
     <ul class="hero-how">
       <li><b>Вверху</b> — ваша цель сейчас и кнопка, которая делает следующий шаг.</li>
       <li><b>Справа внизу</b> — время: «Пауза», «Идти» и «До следующей сцены». Вашу паузу снимаете только вы.</li>
@@ -38122,7 +38174,7 @@ function heroPersonActs(o) {
   if (!heroOn()) return o.age >= 16 ? `<div class="fbtn"><button type="button" data-hero-be="${o.id}">Играть за ${sexW(o, 'него', 'неё')}</button></div>` : '';
   const a = heroA();
   if (o.id === a.id) return '';
-  if (HERO_UI.pick) return `<div class="fbtn"><button type="button" class="main" data-hero-with="${o.id}">${esc(RYAD_TITLE[HERO_UI.pick])} — с ${sexW(o, 'ним', 'ней')}</button></div>`;
+  if (pickOn() && !pickWhy(HERO_UI.pick, a, o)) return `<div class="fbtn"><button type="button" class="main" data-hero-with="${o.id}">${esc(RYAD_TITLE[HERO_UI.pick])} — с ${sexW(o, 'ним', 'ней')}</button></div>`;
   const where = meetHtml(o);
   if (o.group !== a.group) return where;
   const g = S._g.get(a.group), acts = [];
@@ -39181,7 +39233,7 @@ document.addEventListener('click', ev => {
 // has. Where the engine has an answer, the card offers it (1–3 buttons); otherwise one button. Births and deaths the
 // chronicle does not keep come from the hero's own memory (SIM: heroLife pages, negative ids).
 // Show only: neither S nor S.rng is touched; the answers go through the same commands as the hero's sheet.
-const LIFE = { key: null, ev: 0, page: 0, told: new Set(), q: [], shown: [] };
+const LIFE = { key: null, S: null, t: 0, ev: 0, page: 0, told: new Set(), q: [], shown: [] };
 const LIFE_WAIT = 60; // days an event may wait to reach the hero (news from another village) before it is dropped
 // the hero, a husband or a wife, the grown children (the small ones are not people of the world yet)
 function lifeFamily(a) {
@@ -39198,6 +39250,7 @@ function lifeClaims(e) {
   if (e.id < 0) return true;
   const a = heroA(), ids = lifeIds(e);
   if (e.secret) { const k = S.hero.ev[e.id]; return !!(k && k[1] === 'told'); }
+  if (e.type === 'case' && e.court && /(^|\. )Вы решаете /.test(e.text || '')) return false; // he judged it himself: the question was his moment
   if (e.type === 'marriage' || e.type === 'case') { const fam = lifeFamily(a); return ids.some(id => fam.has(id)); }
   if (e.type === 'coup') return (e.who || [])[0] === a.id; // he stood against the chief
   if (e.type === 'exile') return ids.includes(a.id);      // what came of it
@@ -39208,13 +39261,18 @@ function lifeClaims(e) {
 function lifeTick() {
   if (!heroOn()) return;
   const H = S.hero, key = `${H.id}:${H.since}`;
-  if (LIFE.key !== key || LIFE.S !== S) {
+  // the runner sends a fresh copy of the world every day (a worker): the same life goes on while the day moves forward
+  // and nothing is taken back; a new hero, an heir, a load of another day start from now
+  const goesOn = LIFE.key === key && (LIFE.S === S || (S.tick >= LIFE.t && S.tick - LIFE.t <= LIFE_WAIT && (S.evId || 0) >= LIFE.ev && (H.lifeId || 0) <= LIFE.page));
+  LIFE.S = S; LIFE.t = S.tick;
+  if (!goesOn) {
+    LIFE.resets = (LIFE.resets || 0) + 1;
     // the day the hero begins (or the heir, or a loaded game) still counts: what happened on it is not lost
     const fresh = e => e && e.t >= S.tick - 1 && e.t >= H.since;
     LIFE.q = [];
     for (let id = -1; id >= (H.lifeId || 0); id--) if (fresh(H.mem && H.mem[id])) LIFE.q.push([id, S.tick]);
     for (let id = S.evId || 0; id > 0; id--) { const e = SIM.eventById(S, id); if (e && e.t < S.tick - 1) break; if (fresh(e) && !e.secret && lifeClaims(e)) LIFE.q.unshift([id, S.tick]); }
-    Object.assign(LIFE, { key, S, ev: S.evId || 0, page: H.lifeId || 0 });
+    Object.assign(LIFE, { key, ev: S.evId || 0, page: H.lifeId || 0 });
     LIFE.told = new Set((S.secrets || []).filter(id => H.ev[id] && H.ev[id][1] === 'told'));
     return;
   }
@@ -39276,7 +39334,7 @@ function lifeCard(e) {
 }
 // tools/life-check.mjs --page: what was shown, a mother due soon (to become her), the hero's story
 window.__labLife = {
-  shown: () => LIFE.shown.slice(), waiting: () => LIFE.q.length,
+  shown: () => LIFE.shown.slice(), waiting: () => LIFE.q.length, resets: () => LIFE.resets || 0,
   hero: () => S && S.hero && { id: S.hero.id, on: heroOn(), pages: Object.keys(S.hero.mem || {}).filter(k => +k < 0), q: LIFE.q.slice(), key: LIFE.key, page: LIFE.page },
   due: (lo, hi) => { const a = S && S.agents.find(o => o.preg && o.preg.due - S.tick > lo && o.preg.due - S.tick < hi && o.group && S._g.get(o.group).home); return a ? a.id : null; },
   story: () => heroOn() ? SIM.storyOf(S, S.hero.id, 30).map(x => x.ev.text) : []
@@ -51207,7 +51265,7 @@ const CAMP_CARDS = (() => {
       const sp = a.spouse && S._a.get(a.spouse);
       const kids = S.agents.filter(o => o.mother === a.id || o.father === a.id).length + (S.kids || []).filter(k => k.mo === a.id || k.fa === a.id).length;
       if (sp || kids) {
-        const spTxt = sp ? `${a.sex === 'f' ? 'Замужем за' : 'Женат на'} ${typeof personBtn === 'function' ? personBtn(sp.id) : esc(sp.name)}` : (a.sex === 'f' ? 'Не замужем' : 'Не женат');
+        const spTxt = sp ? `${a.sex === 'f' ? 'Замужем за' : 'Женат на'} ${typeof personBtn === 'function' ? personBtn(sp.id, a.sex === 'f' ? 'instrumental' : 'prepositional') : esc(sp.name)}` : (a.sex === 'f' ? 'Не замужем' : 'Не женат');
         facts.push({ icon: ICO.kin, html: `${spTxt}${kids ? ` · детей: ${kids}` : ''}` });
       }
     }
@@ -51245,10 +51303,11 @@ const CAMP_CARDS = (() => {
     const out = [];
     if (!h || !a || h.id === a.id) return out;
     // Picking a partner for a ryad from Hero pane
-    if (typeof HERO_UI !== 'undefined' && HERO_UI.pick) {
-      const title = (typeof RYAD_TITLE !== 'undefined' && RYAD_TITLE[HERO_UI.pick]) || 'Рядиться';
-      out.push(`<button type="button" class="ci-act primary" data-hero-with="${a.id}"><b>${esc(title)} с ${esc(nameInstr(a))}</b><small>Выбран для уговора</small></button>`);
-      return out;
+    // only one who fits: the others keep their own deeds, and the card says why not him
+    if (typeof HERO_UI !== 'undefined' && typeof pickOn === 'function' && pickOn()) {
+      const title = (typeof RYAD_TITLE !== 'undefined' && RYAD_TITLE[HERO_UI.pick]) || 'Рядиться', why = pickWhy(HERO_UI.pick, h, a);
+      if (!why) { out.push(`<button type="button" class="ci-act primary" data-hero-with="${a.id}"><b>${esc(title)} ${HERO_UI.pick === 'lodge' ? 'к ' + esc(SIM.nameCase(a, 'dative')) : 'у ' + esc(SIM.nameCase(a, 'genitive'))}</b><small>Выбран для уговора</small></button>`); return out; }
+      out.push(`<button type="button" class="ci-act locked" disabled><b>${ICO.lock}${esc(title)}</b><small>${esc(capFirst(why))}</small></button>`);
     }
     // С1.2 Live day deed right from the person card (helpField / resumeWood)
     if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.cardActionHtml) {

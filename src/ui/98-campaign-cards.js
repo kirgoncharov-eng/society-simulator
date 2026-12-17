@@ -289,7 +289,7 @@ const CAMP_CARDS = (() => {
       const sp = a.spouse && S._a.get(a.spouse);
       const kids = S.agents.filter(o => o.mother === a.id || o.father === a.id).length + (S.kids || []).filter(k => k.mo === a.id || k.fa === a.id).length;
       if (sp || kids) {
-        const spTxt = sp ? `${a.sex === 'f' ? 'Замужем за' : 'Женат на'} ${typeof personBtn === 'function' ? personBtn(sp.id) : esc(sp.name)}` : (a.sex === 'f' ? 'Не замужем' : 'Не женат');
+        const spTxt = sp ? `${a.sex === 'f' ? 'Замужем за' : 'Женат на'} ${typeof personBtn === 'function' ? personBtn(sp.id, a.sex === 'f' ? 'instrumental' : 'prepositional') : esc(sp.name)}` : (a.sex === 'f' ? 'Не замужем' : 'Не женат');
         facts.push({ icon: ICO.kin, html: `${spTxt}${kids ? ` · детей: ${kids}` : ''}` });
       }
     }
@@ -327,10 +327,11 @@ const CAMP_CARDS = (() => {
     const out = [];
     if (!h || !a || h.id === a.id) return out;
     // Picking a partner for a ryad from Hero pane
-    if (typeof HERO_UI !== 'undefined' && HERO_UI.pick) {
-      const title = (typeof RYAD_TITLE !== 'undefined' && RYAD_TITLE[HERO_UI.pick]) || 'Рядиться';
-      out.push(`<button type="button" class="ci-act primary" data-hero-with="${a.id}"><b>${esc(title)} с ${esc(nameInstr(a))}</b><small>Выбран для уговора</small></button>`);
-      return out;
+    // only one who fits: the others keep their own deeds, and the card says why not him
+    if (typeof HERO_UI !== 'undefined' && typeof pickOn === 'function' && pickOn()) {
+      const title = (typeof RYAD_TITLE !== 'undefined' && RYAD_TITLE[HERO_UI.pick]) || 'Рядиться', why = pickWhy(HERO_UI.pick, h, a);
+      if (!why) { out.push(`<button type="button" class="ci-act primary" data-hero-with="${a.id}"><b>${esc(title)} ${HERO_UI.pick === 'lodge' ? 'к ' + esc(SIM.nameCase(a, 'dative')) : 'у ' + esc(SIM.nameCase(a, 'genitive'))}</b><small>Выбран для уговора</small></button>`); return out; }
+      out.push(`<button type="button" class="ci-act locked" disabled><b>${ICO.lock}${esc(title)}</b><small>${esc(capFirst(why))}</small></button>`);
     }
     // С1.2 Live day deed right from the person card (helpField / resumeWood)
     if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.cardActionHtml) {

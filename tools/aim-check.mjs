@@ -85,7 +85,9 @@ function check(S, a, seed, tot) {
     // 2. the numbers are the engine's
     if (A.key === 'power' && !/переворота/.test(A.block)) {
       const G = SIM.heroGathering(S);
-      assert.ok(A.block.includes(`Нужно ${G.needN} `) && A.block.includes(`из ${G.of}, у вас ${G.n}.`), `${at}: «${A.block}» vs gathering ${G.n}/${G.needN} of ${G.of}`);
+      // Разбор 1: enough votes is no obstacle — the aim says so in a note
+      if (G.win) assert.ok(!A.block && A.note.includes(`нужно ${G.needN} из ${G.of}, за вас ${G.n}`), `${at}: enough votes, but «${A.block}» / «${A.note}»`);
+      else assert.ok(A.block.includes(`Нужно ${G.needN} `) && A.block.includes(`из ${G.of}, у вас ${G.n}.`), `${at}: «${A.block}» vs gathering ${G.n}/${G.needN} of ${G.of}`);
       tot.power++;
     }
     if (A.key === 'roof' && /^Брёвен/.test(A.block)) { assert.ok(A.block.startsWith(`Брёвен ${fmt(H.logs || 0)} из `), `${at}: «${A.block}» vs logs ${H.logs}`); tot.roof++; }

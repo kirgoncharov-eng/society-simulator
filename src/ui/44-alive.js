@@ -108,7 +108,8 @@ function placeSayBubble() {
 requestAnimationFrame(placeSayBubble);
 
 /* ---------- cards of things ---------- */
-const personBtn = id => { const p = id != null && S._a.get(id); return p ? `<button type="button" class="evlink" data-person="${p.id}">${esc(p.name)}</button>` : ''; };
+// padezh: the name in a case («замужем за Лазором»), else as it is
+const personBtn = (id, padezh) => { const p = id != null && S._a.get(id); return p ? `<button type="button" class="evlink" data-person="${p.id}">${esc(padezh ? SIM.nameCase(p, padezh) : p.name)}</button>` : ''; };
 function eventsNear(x, y, r, gid, n = 4) {
   return S.events.filter(e => e.x != null && Math.hypot(e.x - x, e.y - y) < r && (!gid || !e.gs || e.gs.includes(gid))).slice(0, n);
 }
