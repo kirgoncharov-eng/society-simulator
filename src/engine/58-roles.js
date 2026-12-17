@@ -63,7 +63,10 @@ function chiefBuilds(S, g) {
   if (!buildOf(g, 'bath') && n >= 8) out.push('bath');
   if (!g.shrine && n >= 6) out.push('shrine');
   if ((g.landing || g.shoreAt) && (g.fboats || 0) < Math.ceil(n / 6)) out.push('fboat');
-  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rnd(S) * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
+  // Дело вождя: the order is shuffled by the day and the village, not by the world's dice — the hero's sheet and
+  // «Моё дело» read these offers, and a read must not move the world (a chief on the hunt could shift it before)
+  let h = (S.tick * 2654435761 + g.id * 40503) >>> 0;
+  for (let i = out.length - 1; i > 0; i--) { h = (Math.imul(h ^ (h >>> 15), 2246822519) + i) >>> 0; const j = h % (i + 1); [out[i], out[j]] = [out[j], out[i]]; }
   return out.filter(k => k === 'field' || chiefSite(S, g, k)).slice(0, 2);
 }
 const buildNeed = (g, k) => { const K = BUILD_KINDS[k]; return k === 'field' || !K ? 0 : (K.wood || 0); };

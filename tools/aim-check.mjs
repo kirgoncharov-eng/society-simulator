@@ -33,7 +33,7 @@ function pickHero(S, kind) {
 // a deed as the page sends it: the same kind and arguments as heroOrder
 function orderOf(S, x, a) {
   if (x.k === 'work') { const W = SIM.heroWork(S), p = W.opts.find(o => o.opt === x.opt); return p && { kind: 'work', args: { by: a.id, since: W.since, opt: p.opt, who: p.who } }; }
-  if (x.k === 'cmd') { const args = { by: a.id }; if (x.arg === 'stop') args.stop = true; else if (x.cmd === 'promise') args.k = x.arg; else if (x.arg != null) args.to = x.arg; return { kind: x.cmd, args }; }
+  if (x.k === 'cmd') { const args = { by: a.id }; if (x.arg === 'stop') args.stop = true; else if (x.cmd === 'promise' || x.cmd === 'chief') args.k = x.arg; else if (x.cmd === 'give') args.v = x.arg; else if (x.arg != null) args.to = x.arg; return { kind: x.cmd, args }; }
   if (x.k === 'share') return { kind: 'share', args: { by: a.id, lvl: x.lvl } };
   if (x.k === 'sure') return { kind: x.cmd, args: { by: a.id } };
   return null; // a form, the forest on the map, the hero's sheet
