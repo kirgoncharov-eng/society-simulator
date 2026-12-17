@@ -39142,6 +39142,7 @@ window.__labTempo = {
   // ИВ3: the live day is no longer on the main screen; the prologue and «Утро Рохи» enter it, and so does this hook
   scene: () => { if (S && (S.minute || 0) < 360) S.minute = 450; if (typeof refreshDailyPlan === 'function') refreshDailyPlan(); speedTo('scene'); },
   dayMs: ms => { MODE_DAY_MS.days = ms; },
+  frames: () => ({ ...CLOCK_RUN }), // ИВ5 (tools/tempo-fps-check.mjs): frames of the main loop and the real time they took
   play: () => { if (CHOICE.open == null && $('focus').hidden) { playing = true; syncPlay(); } },
   // the live day stays reachable: a click on the forest near the hero opens «Лесосека»
   forest: () => { const a = heroA(); return a && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.pickForest(Math.min(990, a.x + 25), Math.min(990, a.y + 25)); },
@@ -48943,8 +48944,12 @@ let follow = false;
 
 { const M = SIM.MODEL, [y, m, d] = M.date.split('-'); $('ver').textContent = `модель ${M.v} · ${+d} ${['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'][m - 1]} ${y}`; $('ver').title = M.note; }
 let lastPaint = -Infinity;
+// ИВ5: the world's clock takes the real time between frames (up to a second: a hidden tab does not rush the world on
+// its return), so a slow video card shows fewer frames, not fewer days; animations keep the short step
+const CLOCK_RUN = { frames: 0, ms: 0 };
 function frame(now) {
-  const dt = Math.min(100, now - last); last = now;
+  const raw = Math.max(0, now - last), dt = Math.min(100, raw); last = now;
+  CLOCK_RUN.frames++; CLOCK_RUN.ms += raw;
   if (ATL.on) { requestAnimationFrame(frame); return; }
   if (EX.on) {
     if (EX.playing && EX.A) {
@@ -48959,7 +48964,7 @@ function frame(now) {
     if (now - EX.lastUi > 400) { exUi(); EX.lastUi = now; }
     requestAnimationFrame(frame); return;
   }
-  advanceViewClock(dt);
+  advanceViewClock(Math.min(1000, raw));
   if (effectiveMode !== 'centuries' || now - lastPaint >= 32) {
     updateDailyView(now);
     if (V3.on && V3.ready) render3D(now); else draw(now);

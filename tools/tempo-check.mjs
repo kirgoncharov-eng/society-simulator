@@ -83,6 +83,8 @@ try {
       return {
         ...window.__labTempo.state(),
         ask: !box.hidden && !!box.querySelector('[data-ask-opt]'),
+        // ИВ1: an event of the hero's own family stops the clock too, with its card «Почему + участники»
+        life: !box.hidden && window.__labLife.shown().length > 0 && box.innerText.includes(window.__labLife.shown().slice(-1)[0].text.slice(0, 40)),
         card: box.hidden ? '' : box.innerText.replace(/\s+/g, ' ').slice(0, 120),
         note: note && !note.hidden ? note.innerText.replace(/\s+/g, ' ').slice(0, 80) : ''
       };
@@ -99,6 +101,12 @@ try {
         await p.evaluate(() => window.__labTempo.play());
         continue;
       }
+      if (v.life) {
+        stops.push(['семья', v.tick, v.card]);
+        await p.evaluate(() => { (document.querySelector('#focus #go') || document.querySelector('#focus #cmEvX'))?.click(); window.__labTempo.play(); });
+        await p.waitForTimeout(300);
+        continue;
+      }
       if (v.tick === last && ++idle > 6) {
         stops.push(['не вопрос', v.tick, v.card || '(без карточки)']);
         await p.evaluate(() => { document.getElementById('focus').hidden = true; window.__labTempo.play(); });
@@ -113,8 +121,9 @@ try {
   await p.evaluate(() => { document.getElementById('campNote')?.setAttribute('hidden', ''); });
   // the HUD is redrawn every tick, so the buttons are pressed in the page itself
   await p.evaluate(() => window.__labTempo.scene());
-  await p.waitForTimeout(2500);
-  const day = await p.evaluate(() => ({ mode: window.__labTempo.state().mode, bar: !document.getElementById('daySceneBar').hidden }));
+  // the bar comes with the next panel refresh: on a slow page that is a few frames (ИВ5: the clock no longer waits for them)
+  let day = null;
+  for (let k = 0; k < 40; k++) { await p.waitForTimeout(250); day = await p.evaluate(() => ({ mode: window.__labTempo.state().mode, bar: !document.getElementById('daySceneBar').hidden })); if (day.bar) break; }
   assert.deepEqual(day, { mode: 'scene', bar: true }, '«Прожить день» открывает живой день с полоской дня');
   assert.ok(await p.evaluate(() => window.__labTempo.forest()), 'щелчок по лесу принят');
   await p.waitForTimeout(1500);
@@ -131,12 +140,13 @@ try {
     const s0 = await st();
     await dockBtn('До следующей сцены'); await p.waitForTimeout(400);
     let v = null;
-    for (let k = 0; k < 900; k++) {
+    // years without a scene happen (a kept habit asks nothing); without a worker and a video card they take minutes
+    for (let k = 0; k < 1800; k++) {
       v = await p.evaluate(() => ({ ...window.__labTempo.state(), card: document.getElementById('focus').hidden ? '' : document.getElementById('focus').innerText.replace(/\s+/g, ' ').slice(0, 90), ask: !!document.querySelector('#focus [data-ask-opt], #focus [data-work-pick], #focus .cm-council, #focus .life-you, #focus [data-hero-heir]'), note: document.getElementById('campNote') && !document.getElementById('campNote').hidden ? document.getElementById('campNote').innerText.replace(/\s+/g, ' ').slice(0, 90) : '' }));
       if (!v.ff) break;
       await p.waitForTimeout(200);
     }
-    assert.ok(!v.ff, '«До следующей сцены» не кончилась за 3 минуты');
+    assert.ok(!v.ff, '«До следующей сцены» не кончилась за 6 минут');
     assert.ok(v.ask, `перемотка кончилась не на сцене: «${v.card}»`);
     ffRuns.push(`${s0.tick}→${v.tick}: ${v.card.slice(0, 60)}${v.note ? ` | письмо: ${v.note.slice(0, 50)}` : ''}`);
     if (Math.floor(v.tick / 360) > Math.floor(s0.tick / 360)) assert.match(v.note, /позади/, 'годы прошли, а письма нет');
@@ -146,13 +156,13 @@ try {
   }
   for (const r of ffRuns) console.log(`  до следующей сцены: ${r}`);
 
-  const asks = stops.filter(s => s[0] === 'вопрос'), other = stops.filter(s => s[0] !== 'вопрос');
+  const asks = stops.filter(s => s[0] === 'вопрос'), other = stops.filter(s => s[0] !== 'вопрос' && s[0] !== 'семья');
   console.log(`tempo-check: ${years} г. игры за ${Math.round((Date.now() - t0) / 1000)} с; темп: ${[...modes].map(([m, n]) => `${m} ×${n}`).join(', ')}`);
-  console.log(`  остановок: на вопросах ${asks.length}, иных ${other.length}; писем в углу: ${notes.size}`);
+  console.log(`  остановок: на вопросах ${asks.length}, событий семьи ${stops.length - asks.length - other.length}, иных ${other.length}; писем в углу: ${notes.size}`);
   for (const s of stops) console.log(`  день ${s[1]} · ${s[0]}: ${s[2]}`);
   for (const n of notes) console.log(`  письмо: ${n}`);
   assert.deepEqual([...modes.keys()], ['days'], 'в кампании один темп — «Дни»');
-  assert.equal(other.length, 0, 'время останавливают только вопросы');
+  assert.equal(other.length, 0, 'время останавливают только вопросы и события семьи героя (ИВ1)');
   assert.ok([...notes].some(n => /Год \d+ позади/i.test(n)), 'итог года пришёл письмом');
   assert.deepEqual(errors, []);
   console.log('tempo-check: ok');
