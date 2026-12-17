@@ -112,9 +112,13 @@ function peaceTarget(S, g) {
   }
   return best;
 }
+// разбор 4: a retinue is a few: the card and the council offered more men month after month until all the young were in it
+const retinueMax = g => Math.max(2, Math.round(g.members.length / 4));
+const retinueN = (S, g, a) => g.members.filter(id => { const m = S._a.get(id); return m && m.patron === a.id; }).length;
 function retinuePicks(S, g, a) {
+  const room = retinueMax(g) - retinueN(S, g, a); if (room <= 0) return [];
   return g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.patron !== a.id && !kin(m, a) && !unfree(m) && m.age >= 17 && m.age <= 40 && m.energy > 0.3)
-    .sort((p, q) => q.skill - p.skill || p.id - q.id).slice(0, 2);
+    .sort((p, q) => q.skill - p.skill || p.id - q.id).slice(0, Math.min(2, room));
 }
 function pupilFor(S, g, a) {
   return g.members.map(id => S._a.get(id)).filter(m => m && m !== a && !m.master && m.age >= 12 && m.age <= 22 && !unfree(m) && ((m.xp && m.xp[a.master]) || 0) < 0.9)

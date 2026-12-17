@@ -25,7 +25,8 @@ function chiefBuildNeed(S, g, k) {
   if (k === 'fboat') { const b = g.fboats || 0; return (g.landing || g.shoreAt) && b < Math.ceil(n / 6) ? `лодок ${b} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}` : ''; }
   if (k === 'workshop') return !g.workshop && g.stoneCell != null && n >= 5 ? 'мастерской нет: орудия старые' : '';
   if (k === 'bath') return !buildOf(g, 'bath') && n >= 8 ? 'бани нет: хворых больше' : '';
-  if (k === 'shrine') return !g.shrine && n >= 6 ? 'святилища нет: деревня держится вместе слабее' : '';
+  // разбор 4: under a fanatic faith the priest of the new shrine may take the rule (57-faith priestMonth): it is said
+  if (k === 'shrine') return !g.shrine && n >= 6 ? `святилища нет: деревня держится вместе слабее${(faithOf(S, g.faith) || {}).zeal === 'fanatic' ? '; но вера здесь фанатичная: у святилища будет жрец, а его слово выше вашего' : ''}` : '';
   return '';
 }
 const CHIEF_DOING = { hunt: 'вы на промысле', field: 'вы в поле', learn: 'вы учитесь', help: 'вы помогаете двору', roof: 'рубите лес на избу', court: 'ходите на посиделки', canvass: 'ходите по дворам' };
@@ -182,14 +183,18 @@ function chiefAim(S, a, g, out, push) {
   // when they grumble, why: the first thing they grumble about is said even with a rival on the card (review 3: for 13
   // years a chief feasted 4 of 9 unhappy people, and the card never said that they grumbled at his share)
   const sore = need.some(x => x.k === 'unrest') || (ruling && unhappy(S, g) >= Math.max(2, (n - 1) * CHIEF_UNREST));
-  const rv = R && !R.quiet && R.you ? ` ${R.name} метит на ваше место: за ${fem(S._a.get(R.ch) || a, 'ним', 'ней')} ${R.n} из ${R.of}.` : '';
+  const rv = R && !R.quiet && R.you && R.n > 0 ? ` ${R.name} метит на ваше место: за ${fem(S._a.get(R.ch) || a, 'ним', 'ней')} ${R.n} из ${R.of}.` : '';
   out.block = `Сейчас: ${now}.${wait.length ? ` Деревня ждёт: ${wait.slice(0, 2).map(x => x.text).join('; ')}.` : ' Деревня ничего не просит.'}`
     + `${gw && (sore || !rv) ? ` Ропщет ${grumble.name}: ${gw[0]}.` : ''}`
     + `${sore && H.share === 'low' && g.take > SHARE_LVL.low + 0.03 ? ` Свою долю вы уже убавили: она снижается от месяца к месяцу.` : ''}${rv}`;
   // who is against him (разбор 3): the avenger first, and whether he would take blood money
   const F = chiefFoes(S, a, g), F0 = F[0], vira = F0 && F0.kind === 'blood' ? chiefVira(S, a, F0.o) : null;
+  // разбор 4: under a fanatic faith a priest strong enough deposes the chief (57-faith priestMonth) — pass 11 lost the
+  // rule so, with nothing on the card; the same terms the world uses: his weight against the chief's, and «godless»
+  const pf = faithOf(S, g.faith), pr = pf && pf.zeal === 'fanatic' && g.members.map(id => S._a.get(id)).find(m => m && m.job === 'pray' && m !== a);
+  if (pr && pr.status > a.status * 0.4) out.block += ` Жрец ${pr.name}: вера «${pf.name}» фанатичная, слово жреца выше слова вождя — ${fem(pr, 'он', 'она')} может низложить вас${(a.piety || 0) < 0.35 || a.faith !== g.faith ? `, и тем скорее, что вы, по ${fem(pr, 'его', 'её')} слову, ${a.faith !== g.faith ? 'держитесь чужой веры' : 'забыли богов'}` : ''}.`;
   if (F0) out.block += chiefFoeLine(S, F) + (vira && !vira.ok && !vira.cool ? ` Виру ${fem(F0.o, 'он', 'она')} не возьмёт: ${vira.why[0]}.` : '');
-  out.who = [R && !R.quiet && R.you ? R.ch : null, F0 && F0.o.id, grumble && grumble.id].filter(x => x != null);
+  out.who = [R && !R.quiet && R.you && R.n > 0 ? R.ch : null, pr && pr.status > a.status * 0.4 ? pr.id : null, F0 && F0.o.id, grumble && grumble.id].filter(x => x != null);
   if (vira && vira.ok && F0.kill) push({ k: 'cmd', cmd: 'vira', arg: F0.o.id, label: viraLabel(S, F0, vira) });
   const can = chiefCan(S, a, g), why = chiefWhyNot(S, a, g), give = chiefGive(S, a, g);
   // the deed that answers what the village waits for first
@@ -202,6 +207,7 @@ function chiefAim(S, a, g, out, push) {
   if (top && top.k === 'unrest') { const fc = Math.max(0, (H.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g); if (!fc && a.wealth >= cost) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${String(cost).replace('.', ',')} мер)` }); }
   if (first) push({ k: 'cmd', cmd: 'chief', arg: first.k, label: `${first.label}: ${first.sub}` });
   const home = chiefHome(S, a, g); if (home) push({ k: 'cmd', cmd: 'home', label: chiefHomeLabel(home) });
+  const haul = chiefHaul(S, a, g); if (haul) push({ k: 'cmd', cmd: 'haul', label: haulLabel(haul) });
   if (top && top.k === 'unrest' && T && T.k !== 'rule') { const r = can.find(x => x.k === 'rule'); if (r) push({ k: 'cmd', cmd: 'chief', arg: 'rule', label: r.label }); }
   // what else he could set going now, and the grain he has
   for (const x of can) if (out.acts.length < 2 && x.k !== 'rule' && !swap(x) && !out.acts.some(y => y.arg === x.k)) push({ k: 'cmd', cmd: 'chief', arg: x.k, label: `${x.label}: ${x.sub}` });
@@ -250,7 +256,7 @@ function chiefHomeDay(S, a, g) {
 // what his ordered house waits for, in the words the building card uses (58-orders)
 function chiefHomeWait(S, g, b) {
   if (!b.next) { const h = g.yardNext && S._a.get(g.yardNext.head); return `сперва достраивают избу ${h ? nameCase(h, 'genitive') : 'другой семьи'}`; }
-  if (b.wood < b.need) return `ждёт брёвен: в общем запасе ${b.wood} из ${b.need}`;
+  if (b.wood < b.need) { const n = timberHands(S, g); return `ждёт брёвен: в общем запасе ${b.wood} из ${b.need}, ${n ? `возят ${ordNum(n)}` : woodIdle(S, g)}`; }
   const cs = constructionSeason(S, g);
   if (cs === 'frozen') return 'ждёт оттепели: в мороз не строят';
   if (g.site) return `ждёт очереди: сейчас ставят ${siteWord(S, g.site)}`;
@@ -372,4 +378,53 @@ function viraCmd(S, o) {
   bio(S, a, 'wergild', `Платит виру ${nameCase(b, 'dative')}, чтобы оборвать месть`, ev.id);
   bond(S, b, a, 'rival', `${fem(a, 'заплатил', 'заплатила')} виру за ${feudKin(f)}`, 0.4, false, ev.id);
   return { ok: true, took: true };
+}
+
+/* --- брёвна для велённого (разбор 4): a chief's granary and his own house waited for years «ждёт брёвен: 0 из 8, возить
+   некому». Timber is the last work the village gives hands to (40-jobs), and none at all in a lean season. The card now
+   says why nobody hauls, and the chief can order it: two hands from other work on the timber before the field and the
+   fish (not in the harvest), until his ordered building or house has its logs, for three months at most. --- */
+const HAUL_N = 2;        // the hands the order takes from other work
+const HAUL_DAYS = 90;    // how long the order stands at most
+const JOB_AT = { farm: 'в поле', fish: 'на рыбе', herd: 'при стаде', water: 'носят воду', build: 'на стройке', craft: 'в ремесле', guard: 'в дозоре', hay: 'на сенокосе', gather: 'собирают', stone: 'ломают камень', pray: 'при святилище', hunt: 'на охоте' };
+// the timber his orders wait for (the ordered building, his house), or 0 when it is there
+function chiefWoodWant(S, g) {
+  const H = S.hero; if (!H || !g) return 0;
+  let need = 0;
+  if (H.build && H.build.g === g.id && !H.build.begun && H.build.k !== 'field') need = Math.max(need, buildNeed(g, H.build.k));
+  if (heroHomeOrdered(S, g)) need = Math.max(need, roofCost(g));
+  return need > (g.wood || 0) ? need : 0;
+}
+// the chief's order to haul stands: the village gives timber hands first (40-jobs)
+function heroHaul(S, g) {
+  const H = S.hero, a = H && H.haul && S._a.get(H.id);
+  return !!(a && H.decide && H.haul.g === g.id && a.group === g.id && g.leader === a.id && S.tick < H.haul.until && g.woodCell != null && chiefWoodWant(S, g));
+}
+const timberHands = (S, g) => g.members.reduce((n, id) => { const m = S._a.get(id); return n + (m && m.job === 'wood' && !m.firewood ? 1 : 0); }, 0);
+// why nobody hauls timber, in the words of the card
+function woodIdle(S, g) {
+  if (g.woodCell == null) return 'возить неоткуда: рядом нет леса';
+  const n = g.members.length, season = seasonOf(S.tick, S.climate);
+  if (g.fields.length && inHarvest(S.tick)) return 'возить некому: жатва, все руки в поле';
+  if (((n <= 6 && g.treasury < n * 3) || g.treasury < n * 1.2) && season !== 0) return 'возить некому: деревня впроголодь, все руки на хлебе';
+  const J = {}; for (const id of g.members) { const m = S._a.get(id); if (m && m.id !== g.leader && m.age >= 14 && JOB_AT[m.job]) J[m.job] = (J[m.job] || 0) + 1; }
+  const top = Object.entries(J).sort((p, q) => q[1] - p[1] || (p[0] < q[0] ? -1 : 1)).slice(0, 2);
+  return top.length ? `возить некому: руки на других работах — ${top.map(([k, v]) => `${JOB_AT[k]} ${v}`).join(', ')}` : 'возить некому';
+}
+// the deed on the card: { want, have } or null
+function chiefHaul(S, a, g) {
+  if (!a || !g || !g.home || g.leader !== a.id || !deciding(S, a) || g.woodCell == null || heroHaul(S, g) || timberHands(S, g) || (g.fields.length && inHarvest(S.tick))) return null;
+  const want = chiefWoodWant(S, g); return want ? { want, have: Math.floor(g.wood || 0) } : null;
+}
+function haulLabel(c) { return `Велеть возить брёвна: ${ordNum(HAUL_N)} уйдут с других работ на лес, пока в запасе не будет ${c.want} (сейчас ${c.have})`; }
+function haulCmd(S, o) {
+  const H = S.hero, a = S._a.get(o.by), g = a && a.group && S._g.get(a.group);
+  if (!a || !deciding(S, a)) return { ok: false, why: 'велит сам герой' };
+  if (!g || g.leader !== a.id) return { ok: false, why: 'велеть деревне может только глава' };
+  if (g.woodCell == null) return { ok: false, why: 'рядом нет леса' };
+  if (!chiefWoodWant(S, g)) return { ok: false, why: 'брёвен на велённое хватает' };
+  H.haul = { g: g.id, t: S.tick, until: S.tick + HAUL_DAYS };
+  jobs(S, g, false); // the hands go now, not at the next month's work (as at the harvest, 60-step)
+  bio(S, a, 'rule', `Велит возить брёвна в «${g.name}»: велённое ждёт леса`);
+  return { ok: true };
 }

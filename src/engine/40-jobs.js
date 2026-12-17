@@ -78,7 +78,9 @@ function jobs(S, g, chooseSite = true) {
   const needWattles = g.wattleNeed && (g.fuel || 0) < 1;
   const fuelCrew = g.fuelCell != null && (stock < demand * 33 || needWattles || (g.fuel || 0) < craftFuel + demand * 3) && (!lean || season === 0 || needWattles)
     ? Math.min(Math.max(1, Math.round(n * 0.14)), Math.max(1, Math.ceil(demand / 0.85) + (craftFuel ? 1 : 0))) : 0;
-  const timberCrew = g.woodCell != null && woodNeed && !lean ? Math.max(1, Math.round(n * 0.18)) : 0;
+  // разбор 4: a hero chief's order to haul timber for what he ordered (58-chief): hands even in a lean season
+  const haul = !!S.hero && !!S.hero.haul && heroHaul(S, g);
+  const timberCrew = g.woodCell != null && ((woodNeed && !lean) || haul) ? Math.max(haul ? HAUL_N : 1, Math.round(n * 0.18)) : 0;
   timberShortage(S, g, woodNeed);
   const herdSize = livestockHeads(g);
   const pigWatch = season === 3 && g.pigRange && n >= 9 && grazingNeed(g) > 0 ? 2 : 1;
@@ -111,6 +113,7 @@ function jobs(S, g, chooseSite = true) {
     : season === 3 ? ['water', 'pray', 'guard', 'herd', 'fish', 'build', 'farm', 'craft', 'stone', 'wood']
     : ['water', 'pray', 'guard', 'herd', 'fish', 'hay', 'craft', 'build', 'stone', 'farm', 'wood'];
   if (wellCrew && quota.hay) priorities.splice(priorities.indexOf('farm'), 0, 'hay');
+  if (haul && !harvesting) { priorities.splice(priorities.indexOf('wood'), 1); priorities.splice(priorities.indexOf('guard') + 1, 0, 'wood'); }
   for (const job of CRAFT_JOBS) {
     if (g.craftOrders[job]) { quota[job] = 1; priorities.push(job); }
   }

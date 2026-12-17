@@ -75,26 +75,28 @@ function goneWhy(S, a, O) {
   return `${nm} больше нет${now ? `: вы теперь в «${now.name}»` : ''}`;
 }
 const hands = (g, S, f) => g.members.reduce((n, id) => { const m = S._a.get(id); return n + (m && f(m) ? 1 : 0); }, 0);
+// the work under way is of the same kind as the one ordered: it is another one (разбор 4: «лодка: ждёт очереди: сейчас ставят лодку»)
+const queueWord = (S, g, k) => g.site.kind === k || (k === 'field' && g.site.kind === 'clear') ? `ждёт очереди: сперва кончат прежнюю стройку — ${siteWord(S, g.site)}` : `ждёт очереди: сейчас ставят ${siteWord(S, g.site)}`;
 // why it has not been begun: the same conditions beginSite and heroBuildSite check, in the order they check them
 function buildWait(S, g, O) {
   const k = O.bk, s = seasonOf(S.tick, S.climate);
   if (k === 'field') {
     if (s === 0) return ['ждёт весны: зимой поле не поднять', 'thaw'];
-    if (g.site) return [`ждёт очереди: сейчас ставят ${siteWord(S, g.site)}`, 'queue'];
+    if (g.site) return [queueWord(S, g, k), 'queue'];
     if (O.miss) return ['негде: рядом нет ни чистой земли, ни леса под росчисть', 'site'];
     return ['место наметят, как старшие соберутся (раз в месяц)', 'soon'];
   }
   const need = buildNeed(g, k), K = BUILD_KINDS[k] || {};
   if (g.wood < need) {
     const n = hands(g, S, m => m.job === 'wood' && !m.firewood);
-    return [`ждёт брёвен: ${Math.floor(g.wood)} из ${need}, ${n ? `возят ${ordNum(n)}` : 'возить некому'}`, 'wood'];
+    return [`ждёт брёвен: ${Math.floor(g.wood)} из ${need}, ${n ? `возят ${ordNum(n)}` : woodIdle(S, g)}`, 'wood'];
   }
   if (K.stone && (g.stone || 0) < K.stone) return [`ждёт камня: ${Math.floor(g.stone || 0)} из ${K.stone}`, 'stone'];
   const cs = constructionSeason(S, g);
   const vt = (g.veto || {})['build:' + k]; // КМ9.4
   if (vt && vt.until > S.tick) return [`вече против: ${vt.why}; спросят снова ${ordYear(vt.until) === ordYear(S.tick) ? 'в этом году' : `в ${ordYear(vt.until)}`}`, 'veto'];
   if (cs === 'frozen') return ['ждёт оттепели: в мороз не строят', 'thaw'];
-  if (g.site) return [`ждёт очереди: сейчас ставят ${siteWord(S, g.site)}`, 'queue'];
+  if (g.site) return [queueWord(S, g, k), 'queue'];
   if (cs === 'fieldRush') return [inHarvest(S.tick) ? 'ждёт конца жатвы: все руки в поле' : 'ждёт конца сева: все руки в поле', 'rush'];
   if (K.window && buildWindow(S, g) < K.window) return ['до жатвы не успеть: начнут после неё', 'window'];
   if (O.miss === 'site') return ['негде ставить: подходящего места у деревни нет', 'site'];
