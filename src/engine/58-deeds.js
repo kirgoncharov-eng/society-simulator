@@ -83,7 +83,7 @@ function deedActs(S, c, m) {
   }
   // КМ4: a guardian for the small children
   if ((S.kids || []).some(k => k.mo === a.id || k.fa === a.id) && m.id !== a.spouse && m.age >= 20 && m.age < 60 && bondW(m, a) >= 0 && (m.trust[a.id] || 0) > -0.12
-    && !(S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined && r.who === m.id) && (same || kin(a, m)))
+    && !(S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined) && (same || kin(a, m)))
     add({ k: 'cmd', cmd: 'guardian', to: m.id, label: 'Назвать опекуном детей', ok: true, sub: kin(a, m) || (m.trust[a.id] || 0) > 0.15 || bondW(m, a) > 0 ? 'Скорее согласится' : 'Может отказать: вы не так близки' });
   const rank = x => !x.ok ? 2 : x.risky ? 1 : 0; // what can be done, then what can be done at a risk (a challenge that loses), then what cannot
   out.sort((p, q) => rank(p) - rank(q));

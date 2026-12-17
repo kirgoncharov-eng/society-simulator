@@ -13,8 +13,11 @@ function currentLodging(S, a, g) {
 }
 
 function canHireCutter(a, m) {
-  return m && m !== a && m.group === a.group && m.age >= 16 && !unfree(m) &&
-    !m.war && !m.car && m.job === 'wood' && !m.firewood && (m.trust[a.id] || 0) >= 0;
+  return canPairCutter(a, m) && m.job === 'wood' && !m.firewood;
+}
+// the deal itself holds while he is of the village and not against you; what he cuts comes on the days he is in the wood
+function canPairCutter(a, m) {
+  return m && m !== a && m.group === a.group && m.age >= 16 && !unfree(m) && !m.war && !m.car && (m.trust[a.id] || 0) >= 0;
 }
 
 function roofChoices(S, a, g, opts, why, data) {
