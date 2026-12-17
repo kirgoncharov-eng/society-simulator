@@ -816,6 +816,7 @@ const CAMP_MODALS = (() => {
     },
     ahead() { if (typeof heroRender === 'function') heroRender(true); const el = document.querySelector('#heroPane .hero-ahead'); return el ? el.innerText : null; },
     old() { const a = heroA(); if (!a) return null; a.age = 104; a.energy = 0.02; a.health = 0.02; return a.id; },
+    again() { if (S.hero && S.hero.dead) { HERO_UI.deathOpen = S.hero.since; $('focus').hidden = true; } }, // the unfinished choice, as on the next load
     screen() {
       const d = $('focus') && !$('focus').hidden && $('focus').querySelector('.cm-dynasty'); if (!d) return null;
       return { lines: [...d.querySelectorAll('.cm-hline li')].map(x => x.innerText), links: d.querySelectorAll('.cm-hline .evlink').length, ribbon: !!d.querySelector('.cm-ribbon'),

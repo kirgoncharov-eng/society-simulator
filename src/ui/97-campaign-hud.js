@@ -933,6 +933,7 @@ const CAMP_HUD = (() => {
         if (act === 'clean') { $('cleanBtn')?.click(); return; }
         if (act === 'fullui') { document.body.classList.toggle('full-ui'); if (typeof heroRender === 'function') heroRender(true); updateCampaignHud(true); return; }
         if (act === 'title') {
+          if (typeof HERO_UI !== 'undefined') HERO_UI.deathOpen = null; // leaving for the title: the heir screen does not come back over it
           playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
           if ($('focus')) $('focus').hidden = true;
           openTitleScreen();
