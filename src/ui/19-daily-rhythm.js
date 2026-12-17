@@ -89,6 +89,9 @@ function watchTarget() {
 function followedPlace() {
   if (!follow) return null;
   if (followVillage != null) return S._g.get(followVillage)?.home || null;
+  if (typeof heroOn === 'function' && heroOn() && sel === S.hero.id && !dayWatch && typeof heroYardTarget === 'function') {
+    return heroYardTarget(S);
+  }
   if (V3.on && V3.actors) {
     const act = V3.actors.get(sel);
     if (act) return { x: act.x, y: act.z };
