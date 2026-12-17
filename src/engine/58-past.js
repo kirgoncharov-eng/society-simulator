@@ -59,6 +59,19 @@ function pastOf(S, a, m) {
   for (const v of H.vouch || []) if (v.id === m.id)
     out.push({ t: v.t, k: 'vouch', tone: 'warm', fact: `${m.name} ${fm('ручается', 'ручается')} за вас перед сходом`,
       said: `Я за тебя ${fm('поручился', 'поручилась')} перед сходом — не подведи.` });
+  // разбор 2: a fight for power between them outweighs any visit: who stood against whom at the gathering
+  for (const id in H.ev || {}) {
+    const ev = eventById(S, +id) || (H.mem && H.mem[id]);
+    if (!ev || ev.type !== 'coup' || !ev.who || ev.who.length < 2 || S.tick - ev.t > PAST_EV_YEARS * 360) continue;
+    const [ch, L] = ev.who, lost = /проигрывает/.test(ev.text || '');
+    if (!((ch === a.id && L === m.id) || (ch === m.id && L === a.id)) || out.some(o => o.k === 'coup' && o.t >= ev.t)) continue;
+    for (let i = out.length - 1; i >= 0; i--) if (out[i].k === 'coup') out.splice(i, 1);
+    const fact = ch === a.id ? (lost ? `Вы выходили против ${nameCase(m, 'genitive')} на сходе — и проиграли` : `Вы свергли ${nameCase(m, 'accusative')} на сходе и взяли власть`)
+      : (lost ? `${m.name} ${fm('выходил', 'выходила')} против вас на сходе — и ${fm('проиграл', 'проиграла')}` : `${m.name} ${fm('сверг', 'свергла')} вас на сходе`);
+    const said = ch === a.id ? (lost ? `Ты ${fa('выходил', 'выходила')} против меня на сходе. Я этого не ${fm('забыл', 'забыла')}.` : `Ты ${fa('отнял', 'отняла')} у меня власть. Я этого не ${fm('забыл', 'забыла')}.`)
+      : (lost ? `Сход тогда был не за меня. Что было, то было.` : `Сход тогда встал за меня. Власть теперь моя.`);
+    out.push({ t: ev.t, k: 'coup', tone: 'cold', ev: +id, fact, said });
+  }
   // the last visit (this module): what the hero came for and how it ended
   const met = H.met && H.met[m.id];
   if (met && !(met.k === 'favor' && out.some(o => o.k === 'favor'))) {
@@ -76,7 +89,7 @@ function pastOf(S, a, m) {
   known.sort((x, y) => y[1].t - x[1].t || y[0] - x[0]);
   for (const [id, ev] of known.slice(0, 2))
     if (!out.some(o => o.ev === id)) out.push({ t: ev.t, k: 'ev', tone: 'plain', ev: id, fact: ev.text, said: `Помню, ${seasonAgo(S, ev.t)}: ${lowerFirst(ev.text)}.` });
-  const rank = { cold: 0, due: 1, warm: 2, plain: 3 }, kr = { promise: 0, ryad: 1, help: 2, favor: 3, vouch: 4, met: 5, ev: 6 };
+  const rank = { cold: 0, due: 1, warm: 2, plain: 3 }, kr = { coup: 0, promise: 1, ryad: 2, help: 3, favor: 4, vouch: 5, met: 6, ev: 7 };
   out.sort((x, y) => rank[x.tone] - rank[y.tone] || kr[x.k] - kr[y.k] || y.t - x.t);
   return out.slice(0, PAST_N);
 }

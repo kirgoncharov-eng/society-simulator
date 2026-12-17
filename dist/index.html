@@ -15530,7 +15530,10 @@ function woodlandView(S, g) {
 // - 2–3 deeds that move it, each an order the hero already has (a work, a command, a form).
 // Threats of the village come with a deed against them (take the family to water), or not at all. Read-only: the
 // world is never touched, and nothing here draws a random number.
-const AIM_TITLE = { water: 'Вода для семьи', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Голоса на сходе', hold: 'Удержать власть', heir: 'Вырастить детей' };
+const AIM_TITLE = { water: 'Вода для семьи', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Голоса на сходе', hold: 'Удержать власть', bread: 'Хлеб семье', heir: 'Вырастить детей' };
+// разбор 2: below this the season council calls the hero (58-habit); a family on so little needs bread before anything else
+const AIM_LOW = 3;
+const measN = v => { const r = Math.round(v * 10) / 10, n = Math.round(r); return `${String(r).replace('.', ',')} ${r === n ? pl(n, 'мера', 'меры', 'мер') : 'меры'}`; };
 const aimTitle = (k, a) => Array.isArray(AIM_TITLE[k]) ? AIM_TITLE[k][a.sex === 'f' ? 1 : 0] : AIM_TITLE[k];
 // a village the family could move to: has water (or no plague), takes them (the same reasons moveCmd weighs)
 function aimRefuge(S, a, og, ok) {
@@ -15626,7 +15629,10 @@ function aimOf(S, key, a, g) {
       const free = x => x.members.filter(id => { const b = S._a.get(id); return b && b.sex !== a.sex && !b.spouse && b.age >= 16 && b.age < 52 && !b.vow && !b.captive && !kin(a, b) && Math.abs(a.age - b.age) <= 14; }).length;
       const R = g.leader === a.id ? [] : aimRefuge(S, a, g, x => free(x) > 0), yes = R.find(r => !r.why.length);
       const wd = a.sex === 'f' ? ['жених', 'жениха', 'женихов'] : ['невеста', 'невесты', 'невест'];
-      out.block = `Свободных по годам и поблизости нет.${yes ? ` Ближе всех они в «${yes.g.name}»: ${free(yes.g)} ${pl(free(yes.g), ...wd)}, и вашу семью там примут.` : R.length ? ` Ближе всех они в «${R[0].g.name}», но ${R[0].why[0]}.` : ` ${wd[2].charAt(0).toUpperCase() + wd[2].slice(1)} надо искать в других деревнях.`}`;
+      // разбор 2: a chief does not leave his village; who of its own grows up soonest (16, the age courtChoices takes)
+      const grow = g.leader === a.id ? g.members.map(id => S._a.get(id)).filter(b => b && b.sex !== a.sex && !b.spouse && b.age >= 12 && b.age < 16 && !b.vow && !b.captive && !kin(a, b) && Math.abs(a.age - b.age) <= 14).sort((x, y) => y.age - x.age)[0] : null;
+      out.block = `Свободных по годам и поблизости нет.${yes ? ` Ближе всех они в «${yes.g.name}»: ${free(yes.g)} ${pl(free(yes.g), ...wd)}, и вашу семью там примут.` : R.length ? ` Ближе всех они в «${R[0].g.name}», но ${R[0].why[0]}.` : g.leader === a.id ? ` Вождь не уходит от своих.${grow ? ` В «${g.name}» подрастает ${grow.name}: через ${yrs(Math.max(1, Math.ceil(16 - grow.age)))} ${fem(grow, 'ему', 'ей')} 16.` : ' Ждите, пока подрастут свои, или пока к вам не придут новые семьи.'}` : ` ${wd[2].charAt(0).toUpperCase() + wd[2].slice(1)} надо искать в других деревнях.`}`;
+      if (grow) out.who = [grow.id];
       if (yes) push({ k: 'cmd', cmd: 'move', arg: yes.g.id, label: `Перебраться в «${yes.g.name}»` });
       if (g.leader !== a.id) push({ k: 'form', form: 'move', label: yes ? 'Выбрать другую деревню' : 'Перебраться в другую деревню' });
     }
@@ -15668,18 +15674,34 @@ function aimOf(S, key, a, g) {
     out.goal = `Удержать власть в «${g.name}»`;
     out.block = `${R.name} копает под вас: за ${fem(S._a.get(R.ch) || a, 'ним', 'ней')} ${R.n} из ${R.of}, для переворота нужно ${R.needN}.${R.rets ? ` В вашей дружине ${R.rets}.` : ''}${R.grievances ? ` Ропщут: ${String(R.grievances).replace(/[.\s]+$/, '').split('; ').slice(0, 2).join('; ')}.` : ''}`;
     out.who = [R.ch];
-    if ((R.can || []).some(c => c.k === 'share')) push({ k: 'share', lvl: 'low', label: `Убавить свою долю урожая (сейчас ${Math.round(g.take * 100)} %)` });
+    if ((R.can || []).some(c => c.k === 'share') && a.wealth >= AIM_LOW) push({ k: 'share', lvl: 'low', label: `Убавить свою долю урожая (сейчас ${Math.round(g.take * 100)} %): ваш запас будет расти медленнее` });
     const fc = Math.max(0, (H.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g);
     if (!fc && a.wealth >= cost) push({ k: 'cmd', cmd: 'feast', label: `Задать пир (${String(cost).replace('.', ',')} мер)` });
     push({ k: 'open', label: 'Что ещё можно сделать' });
+    return out;
+  }
+  if (key === 'bread') {
+    const n = kidsOf(S, a), sp = a.spouse && S._a.get(a.spouse), chief = g.leader === a.id, sh = S.hero.share || 'mid';
+    const common = g.treasury > g.members.length * 1.5; // the children eat from the common granary only while it holds this much (52-people)
+    out.goal = 'Запас на исходе: семье нужен хлеб до урожая';
+    out.block = `У вас ${measN(a.wealth)} — меньше ${AIM_LOW} мер${sp || n ? `, а кормить ${[sp && (sp.sex === 'f' ? 'жену' : 'мужа'), n && `${n} ${pl(n, 'ребёнка', 'детей', 'детей')}`].filter(Boolean).join(' и ')}` : ''}.`
+      + `${a.feedKids ? ` Детей вы кормите из своего запаса${common ? ', хотя в амбаре хлеба хватает' : ''}.` : n && !common ? ` В амбаре «${g.name}» мало хлеба: детей кормите вы.` : ''}`
+      + `${chief ? ` Ваша доля в общем хлебе — ${Math.round(g.take * 100)} %.` : ''}`;
+    if (a.feedKids && common) push({ k: 'cmd', cmd: 'feed', arg: 'stop', label: 'Кормить детей из общего амбара' });
+    if (chief && sh === 'low') push({ k: 'share', lvl: 'mid', label: 'Брать долю, как заведено' });
+    else if (chief && sh === 'mid') push({ k: 'share', lvl: 'high', label: 'Взять львиную долю: недовольных прибавится' });
+    push(aimWork(S, a, 'hunt')); push(aimWork(S, a, 'field'));
+    if (!out.acts.length) out.note = chief ? 'Дело на сезон связано с властью: сменить его можно на совете нового сезона.' : 'Сменить дело на сезон можно на совете нового сезона.';
     return out;
   }
   if (key === 'heir') {
     const small = (S.kids || []).filter(k => k.mo === a.id || k.fa === a.id), grown = S.agents.filter(o => o.mother === a.id || o.father === a.id);
     const old = small.reduce((m, k) => Math.max(m, (S.tick - k.t) / 360), 0), ward = (S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined);
     out.goal = 'Вырастить детей: взрослый ребёнок продолжит род';
-    out.block = `Детей ${small.length}, ${old < 1 ? (small.length > 1 ? 'старший ещё младенец' : 'ещё младенец') : `старшему ${yrs(Math.floor(old))}`}: до 16 ещё ${yrs(Math.max(1, Math.ceil(16 - old)))}.${ward ? '' : ' Опекун не назван: если вы умрёте, детей возьмёт кто придётся.'}${g.treasury < g.members.length * 1.5 && !a.feedKids ? ` В амбаре «${g.name}» мало хлеба: детей кормят из общего.` : ''}`;
-    if (!ward) push({ k: 'form', form: 'guardian', label: 'Назвать опекуна' });
+    const wf = ward && wardFoe(S, a);
+    out.block = `Детей ${small.length}, ${old < 1 ? (small.length > 1 ? 'старший ещё младенец' : 'ещё младенец') : `старшему ${yrs(Math.floor(old))}`}: до 16 ещё ${yrs(Math.max(1, Math.ceil(16 - old)))}.${wf ? ` Опекуном вы назвали ${nameCase(wf, 'accusative')}, а ${fem(wf, 'он', 'она')} теперь против вас: если вы умрёте, детей ${fem(wf, 'возьмёт он', 'возьмёт она')}.` : ward ? '' : ' Опекун не назван: если вы умрёте, детей возьмёт кто придётся.'}${g.treasury < g.members.length * 1.5 && !a.feedKids ? ` В амбаре «${g.name}» мало хлеба: детей кормят из общего.` : ''}`;
+    if (!ward || wf) push({ k: 'form', form: 'guardian', label: wf ? 'Назвать другого опекуна' : 'Назвать опекуна' });
+    if (wf) out.who = [wf.id];
     if (!a.feedKids) push({ k: 'cmd', cmd: 'feed', label: 'Кормить детей из своего запаса' });
     if (grown.length) out.who = grown.slice(0, 2).map(o => o.id);
     return out;
@@ -15725,6 +15747,7 @@ function heroAim(S, pick) {
   const power = P && P.L && a.age >= 18 && g.members.length >= 4, mate = power && P.L === a.spouse;
   if (power && !mate) open.push('power');
   if (R && !R.quiet && R.you && (R.level !== 'far' || R.split)) open.push('hold');
+  if (a.wealth < AIM_LOW && (a.spouse || kidsOf(S, a))) open.push('bread');
   if ((S.kids || []).some(k => k.mo === a.id || k.fa === a.id)) open.push('heir');
   if (mate) open.push('power'); // against one's own wife or husband: only if the player picks it
   if (!open.length) return { key: 'free', title: 'Ваша воля', goal: 'Главное сделано: дом, семья, своё место в деревне', block: 'Дальше — что выберете сами: мельница, поле, своё дело, переезд.', acts: [{ k: 'open', label: 'Мой герой' }], open: [], threats: aimThreats(S, a, g, null), who: [] };
@@ -17054,10 +17077,11 @@ function deedActs(S, c, m) {
     if ((g.fields || []).some(x => x.owner === m.id && !x.pledge && !x.share)) add({ k: 'deal', deal: 'share', to: m.id, label: 'Взять поле исполу', ok: true, sub: 'Половина урожая — хозяину' });
     if ((m.wealth || 0) > 10 && a.wealth < 4 && (a.house || (g.fields || []).some(x => x.owner === a.id))) add({ k: 'deal', deal: 'pledge', to: m.id, label: 'Попросить зерна в заклад', ok: true, sub: 'Своего зерна мало: под ваше поле или двор' });
   }
-  // КМ4: a guardian for the small children
+  // КМ4: a guardian for the small children (разбор 2: or another one, when the one named has turned against the hero)
+  const wf = wardFoe(S, a);
   if ((S.kids || []).some(k => k.mo === a.id || k.fa === a.id) && m.id !== a.spouse && m.age >= 20 && m.age < 60 && bondW(m, a) >= 0 && (m.trust[a.id] || 0) > -0.12
-    && !(S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined) && (same || kin(a, m)))
-    add({ k: 'cmd', cmd: 'guardian', to: m.id, label: 'Назвать опекуном детей', ok: true, sub: kin(a, m) || (m.trust[a.id] || 0) > 0.15 || bondW(m, a) > 0 ? 'Скорее согласится' : 'Может отказать: вы не так близки' });
+    && (wf ? wf.id !== m.id : !(S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined)) && (same || kin(a, m)))
+    add({ k: 'cmd', cmd: 'guardian', to: m.id, label: wf ? 'Назвать опекуном детей вместо ' + nameCase(wf, 'genitive') : 'Назвать опекуном детей', ok: true, sub: kin(a, m) || (m.trust[a.id] || 0) > 0.15 || bondW(m, a) > 0 ? 'Скорее согласится' : 'Может отказать: вы не так близки' });
   const rank = x => !x.ok ? 2 : x.risky ? 1 : 0; // what can be done, then what can be done at a risk (a challenge that loses), then what cannot
   out.sort((p, q) => rank(p) - rank(q));
   return out.slice(0, DEED_N);
@@ -17090,6 +17114,18 @@ function deedPeople(S) {
   const aim = heroAim(S, S.hero.aim), links = deedLinks(S, c, aim), out = {};
   for (const [id, why] of links) out[id] = why;
   return { aim: aim ? aim.title : '', ids: out };
+}
+// разбор 2: the guardian the hero named has turned against him (deposed by him, an enemy, no trust left): the right still
+// stands in the register, and he would take the children; the hero is told so and may name another
+function wardFoe(S, a) {
+  const r = (S.rights || []).find(x => x.what === 'ward' && x.of === a.id && x.end === undefined), m = r && S._a.get(r.who);
+  if (!m) return null;
+  if (bondW(m, a) < 0 || (m.trust[a.id] || 0) <= -0.12) return m;
+  for (const id in (S.hero && S.hero.ev) || {}) {
+    const ev = eventById(S, +id);
+    if (ev && ev.type === 'coup' && ev.who && ev.who[0] === a.id && ev.who[1] === m.id && ev.t >= r.since && !/проигрывает/.test(ev.text || '')) return m;
+  }
+  return null;
 }
 /* ---------- КМ10.5 После потери власти: что дальше и что новый глава сделал с вашим ---------- */
 // A chief the world deposes either stays or, when he is ambitious and has people, leads the loyal off to a new village
@@ -19771,6 +19807,19 @@ function pastOf(S, a, m) {
   for (const v of H.vouch || []) if (v.id === m.id)
     out.push({ t: v.t, k: 'vouch', tone: 'warm', fact: `${m.name} ${fm('ручается', 'ручается')} за вас перед сходом`,
       said: `Я за тебя ${fm('поручился', 'поручилась')} перед сходом — не подведи.` });
+  // разбор 2: a fight for power between them outweighs any visit: who stood against whom at the gathering
+  for (const id in H.ev || {}) {
+    const ev = eventById(S, +id) || (H.mem && H.mem[id]);
+    if (!ev || ev.type !== 'coup' || !ev.who || ev.who.length < 2 || S.tick - ev.t > PAST_EV_YEARS * 360) continue;
+    const [ch, L] = ev.who, lost = /проигрывает/.test(ev.text || '');
+    if (!((ch === a.id && L === m.id) || (ch === m.id && L === a.id)) || out.some(o => o.k === 'coup' && o.t >= ev.t)) continue;
+    for (let i = out.length - 1; i >= 0; i--) if (out[i].k === 'coup') out.splice(i, 1);
+    const fact = ch === a.id ? (lost ? `Вы выходили против ${nameCase(m, 'genitive')} на сходе — и проиграли` : `Вы свергли ${nameCase(m, 'accusative')} на сходе и взяли власть`)
+      : (lost ? `${m.name} ${fm('выходил', 'выходила')} против вас на сходе — и ${fm('проиграл', 'проиграла')}` : `${m.name} ${fm('сверг', 'свергла')} вас на сходе`);
+    const said = ch === a.id ? (lost ? `Ты ${fa('выходил', 'выходила')} против меня на сходе. Я этого не ${fm('забыл', 'забыла')}.` : `Ты ${fa('отнял', 'отняла')} у меня власть. Я этого не ${fm('забыл', 'забыла')}.`)
+      : (lost ? `Сход тогда был не за меня. Что было, то было.` : `Сход тогда встал за меня. Власть теперь моя.`);
+    out.push({ t: ev.t, k: 'coup', tone: 'cold', ev: +id, fact, said });
+  }
   // the last visit (this module): what the hero came for and how it ended
   const met = H.met && H.met[m.id];
   if (met && !(met.k === 'favor' && out.some(o => o.k === 'favor'))) {
@@ -19788,7 +19837,7 @@ function pastOf(S, a, m) {
   known.sort((x, y) => y[1].t - x[1].t || y[0] - x[0]);
   for (const [id, ev] of known.slice(0, 2))
     if (!out.some(o => o.ev === id)) out.push({ t: ev.t, k: 'ev', tone: 'plain', ev: id, fact: ev.text, said: `Помню, ${seasonAgo(S, ev.t)}: ${lowerFirst(ev.text)}.` });
-  const rank = { cold: 0, due: 1, warm: 2, plain: 3 }, kr = { promise: 0, ryad: 1, help: 2, favor: 3, vouch: 4, met: 5, ev: 6 };
+  const rank = { cold: 0, due: 1, warm: 2, plain: 3 }, kr = { coup: 0, promise: 1, ryad: 2, help: 3, favor: 4, vouch: 5, met: 6, ev: 7 };
   out.sort((x, y) => rank[x.tone] - rank[y.tone] || kr[x.k] - kr[y.k] || y.t - x.t);
   return out.slice(0, PAST_N);
 }
@@ -24271,7 +24320,7 @@ function restore(str) {
   return S;
 }
 
-return { heroRoof, heroAim, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { heroRoof, heroAim, wardFoe, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -37866,7 +37915,8 @@ function heroFamily(a, g) {
   }
   if (k.small.length) {
     if (form === 'guardian') {
-      const near = (g ? g.members : []).map(id => S._a.get(id)).filter(o => o && o.id !== a.id && o.id !== a.spouse && o.age >= 20 && o.age < 60)
+      const foe = typeof SIM.wardFoe === 'function' ? SIM.wardFoe(S, a) : null; // разбор 2: not the one who turned against you
+      const near = (g ? g.members : []).map(id => S._a.get(id)).filter(o => o && o.id !== a.id && o.id !== a.spouse && o !== foe && o.age >= 20 && o.age < 60)
         .sort((x, y) => (y.trust[a.id] || 0) - (x.trust[a.id] || 0)).slice(0, 6);
       lines.push(near.length ? `<p class="rel"><b>Кого просить в опекуны:</b> ${near.map(o => `<button type="button" class="evlink" data-hero-cmd="guardian:${o.id}">${esc(o.name)}</button>${(o.trust[a.id] || 0) > 0.15 || o.mother === a.mother && a.mother ? '' : ' <small>(не так близок)</small>'}`).join(', ')}</p>` : '<p class="note">Просить некого.</p>');
       acts.push(`<button type="button" data-hero-form="">Не сейчас</button>`);
@@ -38017,7 +38067,7 @@ function heroRender(force) {
   if (!force && k === heroKey) return;
   heroKey = k;
   if (S.hero && S.hero.dead && HERO_UI.waiting && HERO_UI.waiting.since === S.hero.since) { el.innerHTML = heroWaitHtml(); return; }
-  if (!S.hero || (S.hero.dead && !heroDeathPending())) { el.innerHTML = heroStartHtml(); return; }
+  if (!S.hero || (S.hero.dead && S.hero.ended)) { el.innerHTML = heroStartHtml(); return; } // разбор 2: an undecided death keeps the way back to the heir screen
   if (S.hero.dead) { el.innerHTML = '<p class="note">Жизнь героя окончена. Выберите, за кого из детей продолжить.</p><div class="fbtn"><button type="button" data-hero-death>Открыть</button></div>'; return; }
   const a = heroA(), g = a.group && S._g.get(a.group);
   // the path of a life is the plan; here only what it does not say (debt, a blood feud, no people, thirst)
@@ -38118,9 +38168,11 @@ function heroIntro() {
   $('go').onclick = () => { box.hidden = true; holdTime(false); resumeTime(); };
 }
 function heroDeathPending() { return S.hero && S.hero.dead && HERO_UI.deathSeen !== S.hero.since && !S.hero.ended; }
+// разбор 2: the heir screen was put away by a link in it (a cause, a person) and nothing is chosen yet: it comes back
+function heroDeathBack() { return S.hero && S.hero.dead && !S.hero.ended && HERO_UI.deathOpen === S.hero.since && !(HERO_UI.waiting && HERO_UI.waiting.since === S.hero.since); }
 function heroDeath() {
   const H = S.hero, p = SIM.personOf(S, H.id); if (!p) return;
-  HERO_UI.deathSeen = H.since;
+  HERO_UI.deathSeen = H.since; HERO_UI.deathOpen = H.since;
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   const ep = SIM.epitaph(S, p) || SIM.epitaph(S, H.id);
   const heirs = S.agents.filter(o => o.mother === H.id || o.father === H.id || (o.parents && o.parents.includes(H.id)));
@@ -38226,6 +38278,7 @@ document.addEventListener('click', ev => {
   if (ds.heroFollow !== undefined && a) { if (typeof focusHeroYard === 'function') focusHeroYard({ force: true, showCard: true }); else startPersonFollow(a.id); return; }
   if (ds.heroIntro !== undefined) { heroIntro(); return; }
   if (ds.heroDeath !== undefined) { heroDeath(); return; }
+  if (ds.heroHeir || ds.heroWait || ds.heroEnd !== undefined) HERO_UI.deathOpen = null; // a choice is made: the screen does not come back
   if (ds.heroHeir) { $('focus').hidden = true; heroInherit(+ds.heroHeir); return; }
   if (ds.heroWait) { const [t, sex] = ds.heroWait.split(':'); heroWait(+t, sex); return; }
   if (ds.heroEnd !== undefined) { $('focus').hidden = true; S.hero.ended = ds.heroEnd === 'stop' ? 'сага окончена по вашей воле' : 'род прервался'; mainRunner.queueIntent({ id: `end${S.tick}`, day: S.tick, revision: 1, kind: 'end', args: { how: ds.heroEnd === 'stop' ? 'stop' : 'none' } }); // ИВ8: the world keeps it (the line above shows it at once)
@@ -38285,7 +38338,7 @@ function heroTick() {
   } else if (W && S.hero && S.hero.since === W.since && !(S.kids || []).some(k => k.heir === S.hero.id) && !(S.dayIntents || []).some(d => d.kind === 'heir' && d.status === 'draft')) {
     HERO_UI.waiting = null; HERO_UI.heirLost = S.hero.since; HERO_UI.deathSeen = null; speedTo('years'); // the heir died a child: choose again
   }
-  if (heroDeathPending() && $('focus').hidden) heroDeath();
+  if ((heroDeathPending() || heroDeathBack()) && $('focus').hidden) heroDeath();
   heroRender(false);
   if (typeof heroGuideTick === 'function') heroGuideTick();
   if (typeof choiceTick === 'function') choiceTick();
@@ -38692,12 +38745,15 @@ function aimRender() {
   const tabs = A.open && A.open.length > 1 ? `<div class="aim-tabs" role="tablist">${A.open.map(o => `<button type="button" role="tab" class="aim-tab${o.key === A.key ? ' on' : ''}" aria-selected="${o.key === A.key}" data-aim-key="${o.key}">${esc(o.title)}</button>`).join('')}</div>` : '';
   const acts = A.acts.length ? `<div class="ca-opts aim-acts">${A.acts.map((x, i) => aimActHtml(x, i === 0)).join('')}</div>` : '';
   const threats = (A.threats || []).map(t => `<div class="aim-threat"><span class="aim-warn">${esc(t.text)}</span>${aimActHtml(t.act, false)}</div>`).join('');
-  el.innerHTML = `<header class="aim-head"><em>Моё дело</em><button type="button" class="aim-min" data-aim-min title="${AIM.min ? 'Развернуть' : 'Свернуть'}" aria-label="${AIM.min ? 'Развернуть' : 'Свернуть'}">${AIM.min ? '+' : '−'}</button></header>
+  // разбор 2: the card was rebuilt every day even when nothing in it changed, so a press that spanned the dawn was lost
+  // (the button under the mouse was a new one by the time it was let go): the same text keeps the same buttons
+  const html = `<header class="aim-head"><em>Моё дело</em><button type="button" class="aim-min" data-aim-min title="${AIM.min ? 'Развернуть' : 'Свернуть'}" aria-label="${AIM.min ? 'Развернуть' : 'Свернуть'}">${AIM.min ? '+' : '−'}</button></header>
     <strong class="aim-title">${esc(A.title)}</strong>
     <div class="aim-body">${A.goal && A.goal !== A.title ? `<p class="aim-goal">${esc(A.goal)}</p>` : ''}
     ${A.block ? `<p class="aim-block"><b>Мешает:</b> ${aimText(A.block, A.who)}</p>` : ''}
     ${A.note ? `<p class="aim-note">${esc(A.note)}</p>` : ''}
     ${acts}${threats ? `<div class="aim-threats">${threats}</div>` : ''}${tabs}</div>`;
+  if (AIM.html !== html || AIM.el !== el || !el.firstChild) { el.innerHTML = html; AIM.html = html; AIM.el = el; }
 }
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-aim-work],[data-aim-pick],[data-aim-key],[data-aim-min]');
@@ -53150,7 +53206,7 @@ const CAMP_MODALS = (() => {
       const H = S.hero, p = SIM.personOf(S, H.id);
       if (!p) return _origDeath();
 
-      HERO_UI.deathSeen = H.since;
+      HERO_UI.deathSeen = H.since; HERO_UI.deathOpen = H.since;
       playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
       const ep = SIM.epitaph ? (SIM.epitaph(S, p) || SIM.epitaph(S, H.id)) : null;
       const epTxt = ep ? (ep.text || ep) : '';

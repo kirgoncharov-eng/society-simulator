@@ -714,7 +714,7 @@ const CAMP_MODALS = (() => {
       const H = S.hero, p = SIM.personOf(S, H.id);
       if (!p) return _origDeath();
 
-      HERO_UI.deathSeen = H.since;
+      HERO_UI.deathSeen = H.since; HERO_UI.deathOpen = H.since;
       playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
       const ep = SIM.epitaph ? (SIM.epitaph(S, p) || SIM.epitaph(S, H.id)) : null;
       const epTxt = ep ? (ep.text || ep) : '';
