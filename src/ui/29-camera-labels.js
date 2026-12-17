@@ -134,8 +134,80 @@ function stepVillageOrbit2D(now) {
   return true;
 }
 
+// ИВ4 «Камера у героя»: масштаб «Первой крыши» (деревня, люди и избы в одном кадре)
+const HERO_CAM_DIST = 420;
+const HERO_CAM_2D_Z = 2.5;
+
+// Pure read of S (never mutates world or rng): hero's yard (own house, lodger house, shelter, village home, or roaming band)
+function heroYardTarget(W0 = S) {
+  if (!W0 || !W0.hero || W0.hero.dead) return null;
+  const a = W0._a && W0._a.get(W0.hero.id);
+  if (!a) return null;
+  const g = a.group != null && W0._g ? W0._g.get(a.group) : null;
+  if (g && g.home) {
+    if (a.house != null) {
+      const h = (g.houses || []).find(x => x && x.id === a.house && !x.ruined);
+      if (h && Number.isFinite(h.x) && Number.isFinite(h.y)) {
+        return { x: h.x, y: h.y, kind: a.lodger ? 'lodge' : 'house', gid: g.id, hid: h.id };
+      }
+    }
+    if (a.shelter != null) {
+      const sh = (g.shelters || []).find(x => x && x.id === a.shelter);
+      if (sh && Number.isFinite(sh.x) && Number.isFinite(sh.y)) {
+        return { x: sh.x, y: sh.y, kind: 'shelter', gid: g.id, sid: sh.id };
+      }
+    }
+    if (Number.isFinite(g.home.x) && Number.isFinite(g.home.y)) {
+      return { x: g.home.x, y: g.home.y, kind: 'village', gid: g.id };
+    }
+  }
+  const act = typeof V3 !== 'undefined' && V3.on && V3.actors ? V3.actors.get(a.id) : null;
+  if (act && !act.hidden && Number.isFinite(act.x) && Number.isFinite(act.z)) {
+    return { x: act.x, y: act.z, kind: 'band' };
+  }
+  const d = typeof D !== 'undefined' ? D.get(a.id) : null;
+  if (d && Number.isFinite(d.x) && Number.isFinite(d.y)) {
+    return { x: d.x, y: d.y, kind: 'band' };
+  }
+  if (Number.isFinite(a.x) && Number.isFinite(a.y)) {
+    return { x: a.x, y: a.y, kind: 'band' };
+  }
+  return null;
+}
+
+// ИВ4: return camera cleanly to the hero's yard in both 3D and 2D (never alters pause/play or S)
+function focusHeroYard(opts = {}) {
+  const { force = false, now = false, showCard = false } = opts;
+  if (!S || typeof heroOn !== 'function' || !heroOn()) return false;
+  if (!force && typeof directedCamera === 'function' && directedCamera()) return false;
+  const a = heroA();
+  const at = heroYardTarget(S);
+  if (!a || !at) return false;
+  if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
+  sel = a.id;
+  follow = true;
+  followVillage = null;
+  if (force) directed = null;
+  vt = { x: at.x, y: at.y, z: HERO_CAM_2D_Z };
+  if (now || reduce) view = { ...vt };
+  if (V3.on && V3.ready && V3.ctl) {
+    fly3D(at.x, at.y, now, HERO_CAM_DIST, false, true);
+  } else if ($('camZoom')) {
+    $('camZoom').value = Math.round(100 * Math.log(vt.z) / Math.log(5));
+  }
+  if (typeof considerDirection === 'function') {
+    considerDirection(projection?.events.find(e => watchedEvent(e, watchTarget())));
+  }
+  if (showCard && typeof card === 'function') card();
+  return true;
+}
+
 // Smooth person follow: never overrides time speed or user's chosen zoom level
 function startPersonFollow(id) {
+  if (typeof heroOn === 'function' && heroOn() && S.hero && id === S.hero.id && !dayWatch) {
+    focusHeroYard({ force: true, showCard: true });
+    return;
+  }
   const a = S && S._a && S._a.get(id);
   if (!a) return;
   stopVillageOrbit();

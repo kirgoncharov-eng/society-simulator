@@ -1,7 +1,9 @@
 { const M = SIM.MODEL, [y, m, d] = M.date.split('-'); $('ver').textContent = `модель ${M.v} · ${+d} ${['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'][m - 1]} ${y}`; $('ver').title = M.note; }
-let lastPaint = -Infinity;
+let lastPaint = -Infinity, nextPaint = 0;
+const CLOCK_RUN = { frames: 0, ms: 0 };
 function frame(now) {
-  const dt = Math.min(100, now - last); last = now;
+  const raw = Math.max(0, now - last), dt = Math.min(100, raw); last = now;
+  CLOCK_RUN.frames++; CLOCK_RUN.ms += raw;
   if (ATL.on) { requestAnimationFrame(frame); return; }
   if (EX.on) {
     if (EX.playing && EX.A) {
@@ -16,10 +18,13 @@ function frame(now) {
     if (now - EX.lastUi > 400) { exUi(); EX.lastUi = now; }
     requestAnimationFrame(frame); return;
   }
-  advanceViewClock(dt);
-  if (effectiveMode !== 'centuries' || now - lastPaint >= 32) {
+  if (now >= nextPaint && (effectiveMode !== 'centuries' || now - lastPaint >= 32)) {
+    const started = performance.now();
     updateDailyView(now);
     if (V3.on && V3.ready) render3D(now); else draw(now);
+    const finished = performance.now();
+    // Give the clock and worker replies a turn after a long paint.
+    nextPaint = finished - started >= 50 ? finished + 40 : 0;
     lastPaint = now;
   }
   if (now - lastUi > 350) { ui(); lastUi = now; }
@@ -251,6 +256,7 @@ function start(data) {
   if (!restored) intro();
   if (typeof WORLD_STORE !== 'undefined') WORLD_STORE.bindPanel();
   set3D(true);
+  startViewClock();
   requestAnimationFrame(t => { last = t; frame(t); });
   if (new URL(location.href).searchParams.get('roof') === '1') startFirstRoof();
   const spScene = new URL(location.href).searchParams;
@@ -266,6 +272,15 @@ window.__labDayScene = opts => typeof DAY_SCENE !== 'undefined' ? DAY_SCENE.open
 window.__labSelect = id => { if (typeof selHouse !== 'undefined') selHouse = null; sel = id; follow = false; card(); updateChronicle(true); };
 window.__labSelectHouse = (gid, hid) => { if (typeof selectHouseCard === 'function') selectHouseCard(gid, hid); };
 window.__labView = () => ({ mode: effectiveMode, flashes: F.map(f => f.id), night: dailyNight });
+window.__labCam = () => ({
+  is3d: !!(V3.on && V3.ready),
+  yard: typeof heroYardTarget === 'function' ? heroYardTarget(S) : null,
+  view: { x: view.x, y: view.y, z: view.z },
+  vt: { x: vt.x, y: vt.y, z: vt.z },
+  follow: !!follow,
+  directed: typeof directedCamera === 'function' ? directedCamera() : false,
+  gh: (x, z) => (typeof gh === 'function' && V3.heights ? gh(x, z) : 0)
+});
 window.__labAdvance = async days => {
   playing = false;
   if (mainRunner.busy) mainRunner.reset();

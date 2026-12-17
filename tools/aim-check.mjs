@@ -33,7 +33,7 @@ function pickHero(S, kind) {
 // a deed as the page sends it: the same kind and arguments as heroOrder
 function orderOf(S, x, a) {
   if (x.k === 'work') { const W = SIM.heroWork(S), p = W.opts.find(o => o.opt === x.opt); return p && { kind: 'work', args: { by: a.id, since: W.since, opt: p.opt, who: p.who } }; }
-  if (x.k === 'cmd') { const args = { by: a.id }; if (x.cmd === 'promise') args.k = x.arg; else if (x.arg != null) args.to = x.arg; return { kind: x.cmd, args }; }
+  if (x.k === 'cmd') { const args = { by: a.id }; if (x.arg === 'stop') args.stop = true; else if (x.cmd === 'promise' || x.cmd === 'chief') args.k = x.arg; else if (x.cmd === 'give') args.v = x.arg; else if (x.arg != null) args.to = x.arg; return { kind: x.cmd, args }; }
   if (x.k === 'share') return { kind: 'share', args: { by: a.id, lvl: x.lvl } };
   if (x.k === 'sure') return { kind: x.cmd, args: { by: a.id } };
   return null; // a form, the forest on the map, the hero's sheet
@@ -85,7 +85,9 @@ function check(S, a, seed, tot) {
     // 2. the numbers are the engine's
     if (A.key === 'power' && !/переворота/.test(A.block)) {
       const G = SIM.heroGathering(S);
-      assert.ok(A.block.includes(`Нужно ${G.needN} `) && A.block.includes(`из ${G.of}, у вас ${G.n}.`), `${at}: «${A.block}» vs gathering ${G.n}/${G.needN} of ${G.of}`);
+      // Разбор 1: enough votes is no obstacle — the aim says so in a note
+      if (G.win) assert.ok(!A.block && A.note.includes(`нужно ${G.needN} из ${G.of}, за вас ${G.n}`), `${at}: enough votes, but «${A.block}» / «${A.note}»`);
+      else assert.ok(A.block.includes(`Нужно ${G.needN} `) && A.block.includes(`из ${G.of}, у вас ${G.n}.`), `${at}: «${A.block}» vs gathering ${G.n}/${G.needN} of ${G.of}`);
       tot.power++;
     }
     if (A.key === 'roof' && /^Брёвен/.test(A.block)) { assert.ok(A.block.startsWith(`Брёвен ${fmt(H.logs || 0)} из `), `${at}: «${A.block}» vs logs ${H.logs}`); tot.roof++; }
@@ -94,6 +96,17 @@ function check(S, a, seed, tot) {
       assert.ok(C.length ? A.block.startsWith(`Свободных поблизости — ${C.length}.`) : /нет/.test(A.block), `${at}: «${A.block}» vs ${C.length} suitors`);
       tot.spouse++;
     }
+    // Разбор 2: «Хлеб семье» names the hero's own store, and only a chief with a family below the line gets it
+    if (A.key === 'bread') {
+      assert.ok(a.wealth < 3 && (a.spouse || SIM.kidsOf(S, a)), `${at}: bread with a store of ${a.wealth}`);
+      assert.ok(A.block.startsWith(`У вас ${fmt(a.wealth)} `), `${at}: «${A.block}» vs store ${a.wealth}`);
+      tot.bread = (tot.bread || 0) + 1;
+    }
+    if (A.key === 'heir') {
+      const wf = SIM.wardFoe(S, a);
+      assert.ok(!wf || (A.block.includes(SIM.nameCase(wf, 'accusative')) && A.acts.some(x => x.form === 'guardian')), `${at}: the guardian ${wf && wf.name} is against the hero, but «${A.block}»`);
+    }
+    if (A.key === 'spouse' && /Вождь не уходит/.test(A.block)) assert.equal(S._g.get(a.group).leader, a.id, `${at}: «${A.block}» for one who is no chief`);
     // 3. every deed is an order the engine takes
     for (const x of [...A.acts, ...(A.threats || []).map(t => t.act)]) {
       const o = orderOf(S, x, a);
@@ -121,8 +134,33 @@ for (let i = 0; i < ISL; i++) {
     assert.equal(worldHash(SIM, a.S), worldHash(OLD, b.S), `${seed}: the world ${kind ? 'with' : 'without'} a hero differs from the old build`);
   }
 }
+// Разбор 2 on one family made poor and with a guardian turned foe: «Хлеб семье» comes before the children, and «Вырастить
+// детей» names the guardian who is now against the hero and offers another
+{
+  const S = SIM.newWorld(5000, {});
+  for (let d = 0; d < 360 * 4; d++) SIM.step(S);
+  const a = S.agents.filter(x => x.group && S._g.get(x.group).home && x.spouse && SIM.kidsOf(S, x) && S._g.get(x.group).leader !== x.id).sort((x, y) => x.id - y.id)[0];
+  assert.ok(a, 'no parent to make poor');
+  SIM.setHero(S, a.id); a.wealth = 1.2;
+  const A = SIM.heroAim(S);
+  assert.ok(A.open.some(o => o.key === 'bread') && A.open.findIndex(o => o.key === 'bread') < A.open.findIndex(o => o.key === 'heir'), `bread is not before the children: ${A.open.map(o => o.key)}`);
+  const B = SIM.heroAim(S, 'bread');
+  assert.ok(B.block.startsWith('У вас 1,2 меры — меньше 3 мер'), `bread: «${B.block}»`);
+  const g = S._g.get(a.group), m = g.members.map(id => S._a.get(id)).filter(o => o && o.id !== a.id && o.id !== a.spouse && o.age >= 20 && o.age < 60 && SIM.kin(a, o)).concat(
+    g.members.map(id => S._a.get(id)).filter(o => o && o.id !== a.id && o.id !== a.spouse && o.age >= 20 && o.age < 60))[0];
+  m.trust[a.id] = 0.5;
+  assert.ok(SIM.queueDayIntent(S, { id: 'wardtry', day: S.tick, revision: 1, kind: 'guardian', args: { by: a.id, to: m.id } })); SIM.step(S);
+  assert.ok((S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.who === m.id && r.end === undefined), 'the guardian was not named');
+  assert.equal(SIM.wardFoe(S, a), null, 'a friendly guardian taken for a foe');
+  m.trust[a.id] = -0.5;
+  assert.equal(SIM.wardFoe(S, a), m, 'a guardian with no trust left is not a foe');
+  const H = SIM.heroAim(S, 'heir');
+  assert.ok(H.block.includes(`теперь против вас`) && H.acts.some(x => x.form === 'guardian' && /другого/.test(x.label)), `heir: «${H.block}» ${JSON.stringify(H.acts)}`);
+  console.log(`  разбор 2: «${B.title}»: ${B.block} → ${B.acts.map(x => x.label).join(' | ') || B.note}`);
+  console.log(`  разбор 2: «${H.title}»: ${H.block}`);
+}
 const keys = Object.entries(tot.keys).map(([k, n]) => `${k} ${n}`).join(', ');
-console.log(`aim: ${tot.heroes} героев; карточек ${tot.cards} (${keys}); с 2–3 делами ${Math.round(100 * tot.two / tot.cards)} %, без дел ${tot.none}; дел отдано на пробу ${tot.orders} (ушло за ночь ${tot.drift}), угроз с делом ${tot.threats}; числа сверены: сход ${tot.power}, брёвна ${tot.roof}, сватовство ${tot.spouse}${OLD ? '; мир побайтно как в старой сборке' : ''}`);
+console.log(`aim: ${tot.heroes} героев; карточек ${tot.cards} (${keys}); с 2–3 делами ${Math.round(100 * tot.two / tot.cards)} %, без дел ${tot.none}; дел отдано на пробу ${tot.orders} (ушло за ночь ${tot.drift}), угроз с делом ${tot.threats}; числа сверены: сход ${tot.power}, брёвна ${tot.roof}, сватовство ${tot.spouse}, хлеб ${tot.bread || 0}${OLD ? '; мир побайтно как в старой сборке' : ''}`);
 for (const l of tot.lines) console.log(`  ${l}`);
 assert.ok(tot.keys.roof && tot.keys.power && tot.keys.spouse, 'too few aims to check');
 assert.ok(tot.drift <= tot.orders * 0.05, `${tot.drift} deeds of ${tot.orders} were gone by the dawn`);
@@ -153,13 +191,21 @@ if (process.argv.includes('--page')) {
     assert.ok(v.aim.shown, 'the card «Моё дело» is not on the main screen');
     const A = v.aim.aim, text = v.aim.html.replace(/\s+/g, ' ');
     assert.match(text, /Моё дело/i); assert.ok(text.includes(A.title), 'no aim on the card');
-    if (A.block) assert.match(text, /Мешает:/);
+    if (A.block) assert.ok(/^Сейчас: /.test(A.block) ? !/Мешает:/.test(text) : /Мешает:/.test(text), `«Мешает:» on «${A.title}»`); // «Дело вождя» tells what is going on, not what is in the way
     const alerts = await p.evaluate(() => document.getElementById('campAlerts')?.innerText || '');
     assert.ok(!/Угли/.test(alerts), '«Угли» are still among the alerts');
-    const x = A.acts.find(y => y.k === 'work' || y.k === 'cmd');
+    // the day may have turned while pausing: the deed is the one on the card as it stands now, found by what it sends
+    // (разбор 2: the card of the morning before could be gone, and the test then waited for a button that was no more)
+    let x = null, sel = null;
+    for (let k = 0; k < 40 && !x; k++) {
+      await p.evaluate(() => window.__labPause()); await p.waitForTimeout(400);
+      const A2 = await p.evaluate(() => window.__labAim().aim);
+      x = A2 && A2.acts.find(y => y.k === 'work' || y.k === 'cmd');
+      if (x) sel = x.k === 'work' ? `#campAim [data-aim-work="${x.opt}"]` : `#campAim [data-hero-cmd="${x.cmd}${x.arg != null ? `:${x.arg}` : ''}"]`;
+      else { await go(); await p.waitForTimeout(600); }
+    }
     assert.ok(x, 'no deed to try');
-    await p.evaluate(() => window.__labPause()); await p.waitForTimeout(400);
-    await p.locator('#campAim button', { hasText: x.label }).first().click({ timeout: 10000 });
+    await p.locator(sel).first().click({ timeout: 30000 });
     await p.waitForTimeout(500);
     const t0 = (await p.evaluate(() => window.__labTempo.state())).tick;
     for (let k = 0; k < 120; k++) {

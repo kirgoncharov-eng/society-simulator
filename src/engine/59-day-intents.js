@@ -76,6 +76,8 @@ const HERO_CMD = {
   feed: { args: { by: 'id', stop: 'bool' }, run: (S, o) => feedCmd(S, o) },
   move: { args: { by: 'id', to: 'id' }, run: (S, o) => moveCmd(S, o) },
   heir: { args: { t: 'num', sex: ['m', 'f'] }, run: (S, o) => heirCmd(S, o) },
+  // ИВ8: the saga ends by the player's word (or the line is broken) — kept in the world, not in the page's copy of it
+  end: { args: { how: ['stop', 'none'] }, run: (S, o) => endCmd(S, o) },
   // m81: the hero chooses where the world would have chosen for him
   decide: { args: { on: 'bool' }, run: (S, o) => decideCmd(S, o) },
   answer: { args: { ask: 'id', opt: ASK_OPT, keep: 'bool' }, run: (S, o) => answerCmd(S, o) },
@@ -96,7 +98,10 @@ const HERO_CMD = {
   // КМ10.3: promise the village something before the gathering; as chief the word is the terms of your rule
   promise: { args: { by: 'id', k: ['share', 'raid', 'custom', 'houses'] }, run: (S, o) => promiseCmd(S, o) },
   // m84: a chief sets his own share of the common grain
-  share: { args: { by: 'id', lvl: ['low', 'mid', 'high'] }, run: (S, o) => shareCmd(S, o) }
+  share: { args: { by: 'id', lvl: ['low', 'mid', 'high'] }, run: (S, o) => shareCmd(S, o) },
+  // Дело вождя: the chief sets the village to a new work now, or gives grain from his own store to the common granary
+  chief: { args: { by: 'id', k: ['rule', 'raid', 'peace', 'retinue', 'field', 'granary', 'palisade', 'tower', 'fboat', 'workshop', 'bath', 'shrine'] }, run: (S, o) => chiefCmd(S, o) },
+  give: { args: { by: 'id', v: 'num' }, run: (S, o) => giveCmd(S, o) }
 };
 function queueDayIntent(S, command) { return stageDayIntent(S, command, false); }
 function cancelDayIntent(S, command) { return stageDayIntent(S, command, true); }

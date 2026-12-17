@@ -3046,10 +3046,12 @@ const DAY_SCENE = (() => {
       if (ev.target.closest && ev.target.closest('[data-ds-exit-day]')) {
         st.focusScene = false;
         st.summary = null;
+        st.pendingCam = null;
         document.body.classList.remove('day-scene-focus', 'day-scene-clock');
         updateSummary();
         updateLead(true);
         if (typeof speedTo === 'function') speedTo('days');
+        if (typeof focusHeroYard === 'function') focusHeroYard({ force: true });
         updateDayBar(true);
         if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
         return;
@@ -3079,10 +3081,12 @@ const DAY_SCENE = (() => {
       if (ev.target.closest && ev.target.closest('[data-ds-sum-exit]')) {
         st.focusScene = false;
         st.summary = null;
+        st.pendingCam = null;
         document.body.classList.remove('day-scene-focus', 'day-scene-clock');
         updateSummary();
         updateLead(true);
         if (typeof speedTo === 'function') speedTo('days');
+        if (typeof focusHeroYard === 'function') focusHeroYard({ force: true });
         updateDayBar(true);
         if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
         return;

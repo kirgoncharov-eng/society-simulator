@@ -89,6 +89,9 @@ function watchTarget() {
 function followedPlace() {
   if (!follow) return null;
   if (followVillage != null) return S._g.get(followVillage)?.home || null;
+  if (typeof heroOn === 'function' && heroOn() && sel === S.hero.id && !dayWatch && typeof heroYardTarget === 'function') {
+    return heroYardTarget(S);
+  }
   if (V3.on && V3.actors) {
     const act = V3.actors.get(sel);
     if (act) return { x: act.x, y: act.z };
@@ -184,6 +187,24 @@ function requestDailyView() {
     if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onForecast) DAY_SCENE.onForecast(result);
     card();
   });
+}
+
+function startViewClock() {
+  let lastUpdate = null;
+  document.addEventListener('visibilitychange', () => {
+    lastUpdate = null;
+    clockCredit = 0;
+  });
+  setInterval(() => {
+    const now = performance.now();
+    const elapsed = now - (lastUpdate ?? now);
+    lastUpdate = playing ? now : null;
+    if (document.hidden || elapsed >= 5000) {
+      clockCredit = 0;
+      return;
+    }
+    if (!ATL.on && !EX.on) advanceViewClock(elapsed);
+  }, 16);
 }
 
 function advanceViewClock(dt) {

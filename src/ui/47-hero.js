@@ -249,7 +249,8 @@ function heroFamily(a, g) {
   }
   if (k.small.length) {
     if (form === 'guardian') {
-      const near = (g ? g.members : []).map(id => S._a.get(id)).filter(o => o && o.id !== a.id && o.id !== a.spouse && o.age >= 20 && o.age < 60)
+      const foe = typeof SIM.wardFoe === 'function' ? SIM.wardFoe(S, a) : null; // разбор 2: not the one who turned against you
+      const near = (g ? g.members : []).map(id => S._a.get(id)).filter(o => o && o.id !== a.id && o.id !== a.spouse && o !== foe && o.age >= 20 && o.age < 60)
         .sort((x, y) => (y.trust[a.id] || 0) - (x.trust[a.id] || 0)).slice(0, 6);
       lines.push(near.length ? `<p class="rel"><b>Кого просить в опекуны:</b> ${near.map(o => `<button type="button" class="evlink" data-hero-cmd="guardian:${o.id}">${esc(o.name)}</button>${(o.trust[a.id] || 0) > 0.15 || o.mother === a.mother && a.mother ? '' : ' <small>(не так близок)</small>'}`).join(', ')}</p>` : '<p class="note">Просить некого.</p>');
       acts.push(`<button type="button" data-hero-form="">Не сейчас</button>`);
@@ -366,13 +367,26 @@ function heroOwnActs(a, g) {
 function heroTwoStep(cmd, label, ask) {
   return HERO_UI.sure === cmd ? `<button type="button" class="main" data-hero-cmd="${cmd}" title="${esc(ask)}">Да: ${esc(label.toLowerCase())}</button>` : `<button type="button" data-hero-sure="${cmd}" title="${esc(ask)}">${esc(label)}</button>`;
 }
-const OWN_LABEL = { promise: 'дать слово сходу', vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной' };
+const OWN_LABEL = { promise: 'дать слово сходу', vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной', chief: 'велеть деревне', give: 'отдать зерно в общий амбар' };
 // a pick of whom to deal with: from the hero's own community
+// who fits the ряд being picked: '' if he does, else why not (one rule for the list, the person card and the map)
+function pickWhy(kind, a, m) {
+  const g = a && a.group && S._g.get(a.group);
+  if (!g || !m || m === a || m.dead) return 'не годится';
+  if (m.group !== g.id) return `${m.name} не из вашей деревни`;
+  if (m.age < 16) return `${m.name} ещё мал${sexW(m, '', 'а')}`;
+  if (kind === 'lodge') return m.house && (g.houses || []).some(h => h.id === m.house && h.owner === m.id) ? '' : `у ${SIM.nameCase(m, 'genitive')} нет своей избы`;
+  if (kind === 'share') return g.fields.some(x => x.owner === m.id && !x.pledge && !x.share) ? '' : `у ${SIM.nameCase(m, 'genitive')} нет свободного поля`;
+  return m.wealth > 10 ? '' : `у ${SIM.nameCase(m, 'genitive')} нет лишнего зерна`;
+}
+// the picking lasts while the hero's pane asks for it; a month later it is forgotten
+function pickOn() {
+  if (HERO_UI.pick && HERO_UI.pickT != null && S && (S.tick < HERO_UI.pickT || S.tick - HERO_UI.pickT > 30)) HERO_UI.pick = null;
+  return HERO_UI.pick;
+}
 function pickList(kind, a, g) {
-  const ms = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 16);
-  const ok = kind === 'lodge' ? ms.filter(m => m.house && (g.houses || []).some(h => h.id === m.house && h.owner === m.id))
-    : kind === 'share' ? ms.filter(m => g.fields.some(x => x.owner === m.id && !x.pledge && !x.share))
-    : ms.filter(m => m.wealth > 10);
+  HERO_UI.pickT = S.tick;
+  const ok = g.members.map(id => S._a.get(id)).filter(m => m && !pickWhy(kind, a, m));
   return ok.sort((x, y) => (a.trust[y.id] || 0) - (a.trust[x.id] || 0)).slice(0, 8).map(m => `<button type="button" class="evlink" data-hero-with="${m.id}">${esc(m.name)}</button>`).join(', ') || 'подходящих нет';
 }
 
@@ -387,7 +401,7 @@ function heroRender(force) {
   if (!force && k === heroKey) return;
   heroKey = k;
   if (S.hero && S.hero.dead && HERO_UI.waiting && HERO_UI.waiting.since === S.hero.since) { el.innerHTML = heroWaitHtml(); return; }
-  if (!S.hero || (S.hero.dead && !heroDeathPending())) { el.innerHTML = heroStartHtml(); return; }
+  if (!S.hero || (S.hero.dead && S.hero.ended)) { el.innerHTML = heroStartHtml(); return; } // разбор 2: an undecided death keeps the way back to the heir screen
   if (S.hero.dead) { el.innerHTML = '<p class="note">Жизнь героя окончена. Выберите, за кого из детей продолжить.</p><div class="fbtn"><button type="button" data-hero-death>Открыть</button></div>'; return; }
   const a = heroA(), g = a.group && S._g.get(a.group);
   // the path of a life is the plan; here only what it does not say (debt, a blood feud, no people, thirst)
@@ -417,7 +431,7 @@ function heroRender(force) {
     ${typeof heroFindHtml === 'function' ? heroFindHtml(a) : ''}
     <div class="rel"><b>Последние вести</b> <small class="note">что дошло до вас</small>${heroKnows()}</div>
     ${heroSettingsHtml(a)}
-    <div class="fbtn"><button type="button" data-hero-follow title="Камера летит к герою">Показать ${sexW(a, 'его', 'её')}</button><button type="button" data-hero-intro title="Кто вы и как играть">Как играть</button><button type="button" data-full-ui title="Показать или скрыть панели наблюдателя: эпохи, уклад, линзы, рынок, развилки">${document.body.classList.contains('full-ui') ? 'Скрыть лишние панели' : 'Все панели'}</button></div>`;
+    <div class="fbtn"><button type="button" data-hero-follow title="Камера летит к двору героя (C)">Показать ${sexW(a, 'его', 'её')}</button><button type="button" data-hero-intro title="Кто вы и как играть">Как играть</button><button type="button" data-full-ui title="Показать или скрыть панели наблюдателя: эпохи, уклад, линзы, рынок, развилки">${document.body.classList.contains('full-ui') ? 'Скрыть лишние панели' : 'Все панели'}</button></div>`;
 }
 function heroStartHtml() {
   const ended = S.hero && S.hero.dead;
@@ -446,7 +460,8 @@ async function heroBecome(id, inherit) {
   chronicle = null; seenEv = S.evId || 0;
   HERO_UI.form = null; HERO_UI.msg = ''; HERO_UI.introSeen = null;
   if (!inherit && typeof speedTo === 'function' && viewMode === 'years') speedTo('days');
-  startPersonFollow(id);
+  if (typeof focusHeroYard === 'function') focusHeroYard({ force: true, showCard: true });
+  else startPersonFollow(id);
   if (document.body.classList.contains('full-ui')) openHeroPane();
   else {
     document.querySelectorAll('.ptabs [data-p]').forEach(x => { const on = x.dataset.p === 'hero'; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); const pane = $('p-' + x.dataset.p); if (pane) pane.hidden = !on; });
@@ -474,7 +489,7 @@ function heroIntro() {
   box.innerHTML = `<em>${S.hero.line && S.hero.line.length ? 'Род продолжается' : 'Кто вы'}</em><strong>${esc(a.name)}, ${esc(yearsW(a.age))}</strong>
     <p>${first ? `${sexW(a, 'Сошёл', 'Сошла')} на этот берег с первыми лодками${boat && boat.shore ? `, родом ${esc((Object.values(SIM.SHORES || {}).find(x => x.name === boat.shore) || {}).from || 'с берега ' + boat.shore)}` : ''}.` : ''} ${g ? `Ваша община — «${esc(g.name)}»${g.home ? '' : ', она ещё ищет место для деревни'}.` : 'Своих у вас нет.'}</p>
     ${S.hero.line && S.hero.line.length ? `<p>Вы продолжаете род: ${esc(S.hero.line.map(x => (SIM.personOf(S, x.id) || {}).name).filter(Boolean).join(' → '))} → ${esc(a.name)}. Что знали в семье, знаете и вы.</p>` : ''}
-    <p><b>Ваша цель:</b> выжить, завести семью и вырастить детей. Когда вы умрёте, игра продолжится за вашим взрослым ребёнком.</p>
+    <p><b>Ваша цель:</b> ${a.spouse && (k => k.grown.length + k.small.length)(heroKids(a)) ? 'выжить, вырастить детей и удержать дом' : a.spouse ? 'выжить, дождаться детей и вырастить их' : 'выжить, завести семью и вырастить детей'}. Когда вы умрёте, игра продолжится за вашим взрослым ребёнком.</p>
     <ul class="hero-how">
       <li><b>Вверху</b> — ваша цель сейчас и кнопка, которая делает следующий шаг.</li>
       <li><b>Справа внизу</b> — время: «Пауза», «Идти» и «До следующей сцены». Вашу паузу снимаете только вы.</li>
@@ -487,9 +502,11 @@ function heroIntro() {
   $('go').onclick = () => { box.hidden = true; holdTime(false); resumeTime(); };
 }
 function heroDeathPending() { return S.hero && S.hero.dead && HERO_UI.deathSeen !== S.hero.since && !S.hero.ended; }
+// разбор 2: the heir screen was put away by a link in it (a cause, a person) and nothing is chosen yet: it comes back
+function heroDeathBack() { return S.hero && S.hero.dead && !S.hero.ended && HERO_UI.deathOpen === S.hero.since && !(HERO_UI.waiting && HERO_UI.waiting.since === S.hero.since); }
 function heroDeath() {
   const H = S.hero, p = SIM.personOf(S, H.id); if (!p) return;
-  HERO_UI.deathSeen = H.since;
+  HERO_UI.deathSeen = H.since; HERO_UI.deathOpen = H.since;
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   const ep = SIM.epitaph(S, p) || SIM.epitaph(S, H.id);
   const heirs = S.agents.filter(o => o.mother === H.id || o.father === H.id || (o.parents && o.parents.includes(H.id)));
@@ -513,10 +530,13 @@ function heirFuture(c) {
   const g = c.group && S._g.get(c.group);
   return [c.spouse ? `${sexW(c, 'женат', 'замужем')}${kids ? `, детей ${kids}` : ', детей нет'}` : sexW(c, 'не женат', 'не замужем'), g ? `в «${g.name}»` : 'без общины', `запас ${measW(c.wealth)}`].join(' · ');
 }
-function smallFuture(k) {
-  const carer = S._a.get(k.mo) || S._a.get(k.fa);
-  const left = Math.max(0, 15 - (S.tick - k.t) / 360);
-  return [carer ? `растёт у ${carer.name}` : 'некому растить', `взрослым через ${yearsW(Math.ceil(left))}`].join(' · ');
+// ИВ8: right after a death the orphan is not yet taken in (the world does it on its next round): then the one who will
+// take him, as the heir screen says it (fate), not «некому растить»
+function smallFuture(k, fate) {
+  const carer = S._a.get(k.mo) || S._a.get(k.fa), will = !carer && fate && fate.who != null && S._a.get(fate.who);
+  const left = 15 - (S.tick - k.t) / 360, f = k.sex === 'f';
+  return [carer ? `растёт у ${carer.name}` : will ? `растить возьмёт ${will.name}` : 'кто будет растить, решат родня и деревня',
+    left > 0 ? `${f ? 'взрослой' : 'взрослым'} через ${yearsW(Math.ceil(left))}` : `вот-вот ${f ? 'станет взрослой' : 'станет взрослым'}`].join(' · ');
 }
 function speedTo(mode) { const r = document.querySelector(`input[name=sp][value="${mode}"]`); if (r && !r.checked) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); } }
 // wait for a minor heir: the order goes through the day-boundary queue; the years run fast till he or she is grown
@@ -540,7 +560,7 @@ function heroPersonActs(o) {
   if (!heroOn()) return o.age >= 16 ? `<div class="fbtn"><button type="button" data-hero-be="${o.id}">Играть за ${sexW(o, 'него', 'неё')}</button></div>` : '';
   const a = heroA();
   if (o.id === a.id) return '';
-  if (HERO_UI.pick) return `<div class="fbtn"><button type="button" class="main" data-hero-with="${o.id}">${esc(RYAD_TITLE[HERO_UI.pick])} — с ${sexW(o, 'ним', 'ней')}</button></div>`;
+  if (pickOn() && !pickWhy(HERO_UI.pick, a, o)) return `<div class="fbtn"><button type="button" class="main" data-hero-with="${o.id}">${esc(RYAD_TITLE[HERO_UI.pick])} — с ${sexW(o, 'ним', 'ней')}</button></div>`;
   const where = meetHtml(o);
   if (o.group !== a.group) return where;
   const g = S._g.get(a.group), acts = [];
@@ -589,12 +609,14 @@ document.addEventListener('click', ev => {
   const a = heroA(), g = a && a.group && S._g.get(a.group);
   const ds = t.dataset;
   if (ds.heroBe) { heroBecome(+ds.heroBe); return; }
-  if (ds.heroFollow !== undefined && a) { startPersonFollow(a.id); return; }
+  if (ds.heroFollow !== undefined && a) { if (typeof focusHeroYard === 'function') focusHeroYard({ force: true, showCard: true }); else startPersonFollow(a.id); return; }
   if (ds.heroIntro !== undefined) { heroIntro(); return; }
   if (ds.heroDeath !== undefined) { heroDeath(); return; }
+  if (ds.heroHeir || ds.heroWait || ds.heroEnd !== undefined) HERO_UI.deathOpen = null; // a choice is made: the screen does not come back
   if (ds.heroHeir) { $('focus').hidden = true; heroInherit(+ds.heroHeir); return; }
   if (ds.heroWait) { const [t, sex] = ds.heroWait.split(':'); heroWait(+t, sex); return; }
-  if (ds.heroEnd !== undefined) { $('focus').hidden = true; S.hero.ended = ds.heroEnd === 'stop' ? 'сага окончена по вашей воле' : 'род прервался'; chronicle = null; heroRender(true); ui(true); playing = true; syncPlay(); return; }
+  if (ds.heroEnd !== undefined) { $('focus').hidden = true; S.hero.ended = ds.heroEnd === 'stop' ? 'сага окончена по вашей воле' : 'род прервался'; mainRunner.queueIntent({ id: `end${S.tick}`, day: S.tick, revision: 1, kind: 'end', args: { how: ds.heroEnd === 'stop' ? 'stop' : 'none' } }); // ИВ8: the world keeps it (the line above shows it at once)
+    chronicle = null; heroRender(true); ui(true); playing = true; syncPlay(); return; }
   if (!heroOn()) return;
   // a deal is thought over with the world paused
   if ((ds.heroForm || ds.heroPick || ds.heroWith || ds.heroDeal) && playing) { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); }
@@ -607,10 +629,10 @@ document.addEventListener('click', ev => {
   if (ds.heroCmd) {
     HERO_UI.sure = null;
     const [cmd, arg] = ds.heroCmd.split(':'), args = { by: a.id };
-    if (arg === 'stop') args.stop = true; else if (cmd === 'promise') args.k = arg; else if (arg) args.to = +arg;
+    if (arg === 'stop') args.stop = true; else if (cmd === 'promise' || cmd === 'chief') args.k = arg; else if (cmd === 'give') args.v = +arg; else if (arg) args.to = +arg;
     const who = (cmd === 'court' || cmd === 'guardian' || cmd === 'favor' || cmd === 'vouch') && S._a.get(args.to), target = !who && args.to && S._g.get(args.to);
     HERO_UI.form = null;
-    heroOrder(cmd, args, OWN_LABEL[cmd + (arg === 'stop' ? ':stop' : '')] + (who ? ` — ${who.name}` : target ? ` — «${target.name}»` : ''));
+    heroOrder(cmd, args, OWN_LABEL[cmd + (arg === 'stop' ? ':stop' : '')] + (who ? ` — ${who.name}` : target ? ` — «${target.name}»` : cmd === 'chief' ? ` — ${t.innerText.split(':')[0].trim().toLowerCase()}` : ''));
     return;
   }
   if (ds.heroBreach) { heroOrder('breach', { deal: +ds.heroBreach, by: a.id }, 'нарушить ряд'); return; }
@@ -646,11 +668,11 @@ function heroTick() {
   const W = HERO_UI.waiting;
   if (W && S.hero && S.hero.since !== W.since && heroOn()) { // the heir has grown: the line goes on in him or her
     HERO_UI.waiting = null; speedTo('years'); playing = false; syncPlay();
-    chronicle = null; seenEv = S.evId || 0; startPersonFollow(S.hero.id); openHeroPane(); heroIntro();
+    chronicle = null; seenEv = S.evId || 0; if (typeof focusHeroYard === 'function') focusHeroYard({ force: true, showCard: true }); else startPersonFollow(S.hero.id); openHeroPane(); heroIntro();
   } else if (W && S.hero && S.hero.since === W.since && !(S.kids || []).some(k => k.heir === S.hero.id) && !(S.dayIntents || []).some(d => d.kind === 'heir' && d.status === 'draft')) {
     HERO_UI.waiting = null; HERO_UI.heirLost = S.hero.since; HERO_UI.deathSeen = null; speedTo('years'); // the heir died a child: choose again
   }
-  if (heroDeathPending() && $('focus').hidden) heroDeath();
+  if ((heroDeathPending() || heroDeathBack()) && $('focus').hidden) heroDeath();
   heroRender(false);
   if (typeof heroGuideTick === 'function') heroGuideTick();
   if (typeof choiceTick === 'function') choiceTick();

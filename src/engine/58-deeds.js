@@ -81,10 +81,11 @@ function deedActs(S, c, m) {
     if ((g.fields || []).some(x => x.owner === m.id && !x.pledge && !x.share)) add({ k: 'deal', deal: 'share', to: m.id, label: 'Взять поле исполу', ok: true, sub: 'Половина урожая — хозяину' });
     if ((m.wealth || 0) > 10 && a.wealth < 4 && (a.house || (g.fields || []).some(x => x.owner === a.id))) add({ k: 'deal', deal: 'pledge', to: m.id, label: 'Попросить зерна в заклад', ok: true, sub: 'Своего зерна мало: под ваше поле или двор' });
   }
-  // КМ4: a guardian for the small children
+  // КМ4: a guardian for the small children (разбор 2: or another one, when the one named has turned against the hero)
+  const wf = wardFoe(S, a);
   if ((S.kids || []).some(k => k.mo === a.id || k.fa === a.id) && m.id !== a.spouse && m.age >= 20 && m.age < 60 && bondW(m, a) >= 0 && (m.trust[a.id] || 0) > -0.12
-    && !(S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined && r.who === m.id) && (same || kin(a, m)))
-    add({ k: 'cmd', cmd: 'guardian', to: m.id, label: 'Назвать опекуном детей', ok: true, sub: kin(a, m) || (m.trust[a.id] || 0) > 0.15 || bondW(m, a) > 0 ? 'Скорее согласится' : 'Может отказать: вы не так близки' });
+    && (wf ? wf.id !== m.id : !(S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined)) && (same || kin(a, m)))
+    add({ k: 'cmd', cmd: 'guardian', to: m.id, label: wf ? 'Назвать опекуном детей вместо ' + nameCase(wf, 'genitive') : 'Назвать опекуном детей', ok: true, sub: kin(a, m) || (m.trust[a.id] || 0) > 0.15 || bondW(m, a) > 0 ? 'Скорее согласится' : 'Может отказать: вы не так близки' });
   const rank = x => !x.ok ? 2 : x.risky ? 1 : 0; // what can be done, then what can be done at a risk (a challenge that loses), then what cannot
   out.sort((p, q) => rank(p) - rank(q));
   return out.slice(0, DEED_N);
@@ -117,4 +118,16 @@ function deedPeople(S) {
   const aim = heroAim(S, S.hero.aim), links = deedLinks(S, c, aim), out = {};
   for (const [id, why] of links) out[id] = why;
   return { aim: aim ? aim.title : '', ids: out };
+}
+// разбор 2: the guardian the hero named has turned against him (deposed by him, an enemy, no trust left): the right still
+// stands in the register, and he would take the children; the hero is told so and may name another
+function wardFoe(S, a) {
+  const r = (S.rights || []).find(x => x.what === 'ward' && x.of === a.id && x.end === undefined), m = r && S._a.get(r.who);
+  if (!m) return null;
+  if (bondW(m, a) < 0 || (m.trust[a.id] || 0) <= -0.12) return m;
+  for (const id in (S.hero && S.hero.ev) || {}) {
+    const ev = eventById(S, +id);
+    if (ev && ev.type === 'coup' && ev.who && ev.who[0] === a.id && ev.who[1] === m.id && ev.t >= r.since && !/проигрывает/.test(ev.text || '')) return m;
+  }
+  return null;
 }

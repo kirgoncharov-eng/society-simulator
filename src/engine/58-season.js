@@ -131,7 +131,7 @@ function seasonPick(S, a, x, opt, said) {
     T.helpDays = 0;
   }
   if (opt === 'pairRoof') {
-    if (a.house || !a.shelter || !canHireCutter(a, S._a.get(x.cutter))) {
+    if (a.house || !a.shelter || !canPairCutter(a, S._a.get(x.cutter))) {
       delete H.seasonAsked;
       return said('Вместе рубить уже не получится.', false);
     }

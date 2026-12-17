@@ -9,6 +9,7 @@
 //    one said to have taken an orphan in is the one raising him; the heir said to get the house gets it.
 // 3. The forecast comes true: the guardian named in the family card the day before the death is the one who takes the
 //    child in (or the other parent raises him).
+//    «Закончить сагу» (the order end) is kept by the world: on a copy, the day after it the saga is over.
 // 4. Reading changes nothing: the world after it is byte for byte the same; with --old, the world besides the hero's
 //    own layer is the previous build's, with a hero and without one.
 // 5. With --page (needs a browser, so not in npm test): the real page with a hero near his death; his family card shows
@@ -101,6 +102,10 @@ const chk = {
       }
       if (tot.lines2.length < 8 && lines.length) tot.lines2.push(`${at} ${x.small ? `малый ${x.sex === 'f' ? 'дочь' : 'сын'}` : x.name}: ${lines.map(L => `${L.text}${L.ev ? ' ↗' : ''}`).join(' | ')}`);
     }
+    // ИВ8: «Закончить сагу» is an order the world keeps (on a copy: the run goes on as it was)
+    { const T = SIM.restore(SIM.serialize(S));
+      assert.ok(SIM.queueDayIntent(T, { id: 'end1', day: T.tick, revision: 1, kind: 'end', args: { how: 'stop' } }), `${at}: the end order was refused`);
+      SIM.step(T); assert.equal(T.hero.ended, 'сага окончена по вашей воле', `${at}: the saga did not end by the order`); tot.ended++; }
     // 3. the forecast of the day before comes true (the small ones the world has taken in by now)
     if (ahead) for (const r of ahead.raise) {
       if (r.how === 'none' || r.who == null) continue;
@@ -114,7 +119,7 @@ const chk = {
   }
 };
 
-const tot = { deaths: 0, ahead: 0, raise: 0, how: {}, cards: 0, lines: 0, two: 0, kinds: {}, forecast: 0, forecastOk: 0, forecastMiss: [], aheadLines: [], lines2: [] };
+const tot = { ended: 0, deaths: 0, ahead: 0, raise: 0, how: {}, cards: 0, lines: 0, two: 0, kinds: {}, forecast: 0, forecastOk: 0, forecastMiss: [], aheadLines: [], lines2: [] };
 for (let i = 0; i < ISL; i++) {
   const seed = 5000 + 7919 * i;
   play(SIM, seed, YEARS, true, chk, tot, i % 2 === 1);
@@ -124,6 +129,7 @@ for (let i = 0; i < ISL; i++) {
   }
 }
 assert.ok(tot.deaths >= Math.ceil(ISL / 2), `only ${tot.deaths} heroes died in ${YEARS} years`);
+assert.equal(tot.ended, tot.deaths, 'not every saga could be ended');
 assert.ok(!tot.forecastMiss.length, `the family card was wrong: ${tot.forecastMiss.join('; ')}`);
 console.log(`line: ${tot.deaths} смертей героя; карточек наследников ${tot.cards}, строк ${tot.lines} (с двумя и больше — ${tot.two}); ${Object.entries(tot.kinds).map(([k, n]) => `${k} ${n}`).join(', ')}`);
 console.log(`  при жизни: карточек семьи ${tot.ahead}, малых ${tot.raise} (${Object.entries(tot.how).map(([k, n]) => `${k} ${n}`).join(', ')}); прогноз опекуна сбылся ${tot.forecastOk} из ${tot.forecast}${OLD ? '; мир побайтно как в старой сборке' : ''}`);
@@ -169,6 +175,34 @@ if (process.argv.includes('--page')) {
     assert.ok(scr.end && scr.heirs > 0, `the screen offers to go on and to finish: ${JSON.stringify(scr)}`);
     const vLines = scr.view ? scr.view.heirs.reduce((n, x) => n + ['fate', 'deed', 'start'].filter(k => x[k]).length, 0) : 0;
     assert.equal(scr.lines.length, vLines, `the screen shows ${scr.lines.length} lines, the view has ${vLines}`);
+    // разбор 2: a link on the screen (a cause) puts it away; once that is closed, the screen comes back, and the hero pane
+    // does not say the line is broken while a child is left
+    if (scr.links) {
+      await p.evaluate(() => document.querySelector('#focus .cm-dynasty .cm-hline .evlink').click()); await p.waitForTimeout(400);
+      assert.ok(!(await p.evaluate(() => window.__labLine.screen())), 'the cause did not open over the heir screen');
+      await p.evaluate(() => { document.getElementById('focus').hidden = true; }); await p.waitForTimeout(1500);
+      const back = await p.evaluate(() => window.__labLine.screen());
+      assert.ok(back && back.heirs > 0, 'the heir screen did not come back after the cause was closed');
+      const pane = await p.evaluate(() => document.getElementById('heroPane') ? document.getElementById('heroPane').innerText : '');
+      assert.ok(!/род прервался/.test(pane), `the hero pane says the line is broken while a child is left: ${pane.slice(0, 200)}`);
+    }
+    // разбор 3: «На титульный экран» (in the menu, and on the screen when the line is broken) leaves the saga: the title
+    // stays, the heir screen does not come back over it (it did, pushed the title away and stayed over the bare lab)
+    await p.evaluate(() => { const b = document.createElement('button'); b.dataset.camp = 'title'; document.body.appendChild(b); b.click(); b.remove(); });
+    await p.waitForTimeout(2500);
+    const ttl = await p.evaluate(() => { const t = document.getElementById('titleScreen'); return { title: !!t && !t.hidden && getComputedStyle(t).display !== 'none', screen: !!window.__labLine.screen() }; });
+    assert.ok(ttl.title && !ttl.screen, `after «На титульный экран» the title is gone or the heir screen is back: ${JSON.stringify(ttl)}`);
+    // back to the unfinished choice, as the player who left it would find it on the next load
+    await p.evaluate(() => window.__labLine.again());
+    for (let k = 0; k < 40 && !(await p.evaluate(() => window.__labLine.screen())); k++) await p.waitForTimeout(150);
+    assert.ok(await p.evaluate(() => window.__labLine.screen()), 'the heir screen did not come back for the end of the check');
+    // ending the saga: the screen goes, and the world goes on
+    await p.evaluate(() => document.querySelector('#focus [data-hero-end="stop"]').click()); await p.waitForTimeout(800);
+    const t0 = (await p.evaluate(() => window.__labTempo.state())).tick;
+    await p.evaluate(() => window.__labTempo.play()); await p.waitForTimeout(4000);
+    const t1 = (await p.evaluate(() => window.__labTempo.state())).tick;
+    assert.ok(!(await p.evaluate(() => window.__labLine.screen())), 'the heir screen came back after the saga was ended');
+    assert.ok(t1 > t0, `the world stands after the saga was ended: ${t0} → ${t1}`);
     assert.deepEqual(errors, []);
     console.log(`  страница: «Если вы умрёте» — ${ahead.replace(/\s+/g, ' ').slice(0, 160)}…; экран наследника: ${scr.lines.length} строк, ссылок ${scr.links}, выбор «продолжить» ${scr.heirs} и «закончить»`);
     for (const l of scr.lines.slice(0, 6)) console.log(`    ${l.replace(/\s+/g, ' ')}`);

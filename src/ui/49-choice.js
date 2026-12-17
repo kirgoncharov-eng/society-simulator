@@ -392,6 +392,7 @@ window.__labTempo = {
   // ИВ3: the live day is no longer on the main screen; the prologue and «Утро Рохи» enter it, and so does this hook
   scene: () => { if (S && (S.minute || 0) < 360) S.minute = 450; if (typeof refreshDailyPlan === 'function') refreshDailyPlan(); speedTo('scene'); },
   dayMs: ms => { MODE_DAY_MS.days = ms; },
+  frames: () => ({ ...CLOCK_RUN }), // ИВ5 (tools/tempo-fps-check.mjs): frames of the main loop and the real time they took
   play: () => { if (CHOICE.open == null && $('focus').hidden) { playing = true; syncPlay(); } },
   // the live day stays reachable: a click on the forest near the hero opens «Лесосека»
   forest: () => { const a = heroA(); return a && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.pickForest(Math.min(990, a.x + 25), Math.min(990, a.y + 25)); },

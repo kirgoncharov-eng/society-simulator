@@ -1341,7 +1341,8 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   new ResizeObserver(size3D).observe(plate);
   size3D();
   const landing = introOpen && firstLanding(S);
-  if (landing) fly3D(landing.x1, landing.y1, true);
+  if (typeof heroOn === 'function' && heroOn() && typeof focusHeroYard === 'function') focusHeroYard({ now: true });
+  else if (landing) fly3D(landing.x1, landing.y1, true);
   else islandCamera(true);
 }
 function overviewDistance() {
@@ -1354,9 +1355,9 @@ function syncCameraZoom() {
   const distance = V3.cam.position.distanceTo(V3.ctl.target);
   range.value = Math.round(Math.max(0, Math.min(100, 100 * Math.log(max / distance) / Math.log(max / 110))));
 }
-function fly3D(x, z, now, distance = 420, overview = false) {
+function fly3D(x, z, now, distance = 420, overview = false, reframe = false) {
   if (!V3.ctl) return;
-  V3.fly = { x, z, distance, overview };
+  V3.fly = { x, z, distance, overview, reframe };
   if (now || reduce) {
     const ty = overview ? 0 : Math.max(0, V3.heights ? gh(x, z) : 0);
     const cx = x + distance * 0.07, cz = z + distance * 0.68;
@@ -3305,20 +3306,26 @@ function render3D(now) {
     else V3.fly = { x: tracked.x, z: tracked.y };
   }
   if (!orbiting && V3.fly) {
-    const { x, z, distance, overview } = V3.fly, tg = V3.ctl.target, pos = V3.cam.position;
+    const { x, z, distance, overview, reframe } = V3.fly, tg = V3.ctl.target, pos = V3.cam.position;
     const targetY = overview ? 0 : Math.max(0, gh(x, z));
     const dx = x - tg.x, dz = z - tg.z, dy = targetY - tg.y, f0 = reduce ? 1 : 0.10;
     const current = pos.distanceTo(tg), range = distance ?? current;
     tg.x += dx * f0; tg.y += dy * f0; tg.z += dz * f0;
-    if (overview) {
-      pos.x += (x + range * 0.07 - pos.x) * f0;
-      pos.y += (range * 0.73 - pos.y) * f0;
-      pos.z += (z + range * 0.68 - pos.z) * f0;
+    let error;
+    if (overview || reframe) {
+      const gx = x + range * 0.07, gz = z + range * 0.68;
+      const baseY = overview ? range * 0.73 : targetY + range * 0.73;
+      const floorY = !overview && V3.heights ? Math.max(WATER_Y + 8, gh(gx, gz) + 14) : 0;
+      const gy = Math.max(baseY, floorY);
+      pos.x += (gx - pos.x) * f0;
+      pos.y += (gy - pos.y) * f0;
+      pos.z += (gz - pos.z) * f0;
+      error = Math.hypot(gx - pos.x, gy - pos.y, gz - pos.z);
     } else {
       pos.x += dx * f0; pos.y += dy * f0; pos.z += dz * f0;
       pos.sub(tg).multiplyScalar((current + (range - current) * f0) / current).add(tg);
+      error = Math.abs(range - current);
     }
-    const error = overview ? Math.hypot(x + range * 0.07 - pos.x, range * 0.73 - pos.y, z + range * 0.68 - pos.z) : Math.abs(range - current);
     if (Math.hypot(dx, dy, dz) < 2 && error < 3) { V3.fly = null; syncCameraZoom(); }
   }
   const windYaw = Math.atan2(-(W0.wind?.y ?? 0.4), W0.wind?.x ?? 0.7);
