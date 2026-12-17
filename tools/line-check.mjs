@@ -175,6 +175,34 @@ if (process.argv.includes('--page')) {
     assert.ok(scr.end && scr.heirs > 0, `the screen offers to go on and to finish: ${JSON.stringify(scr)}`);
     const vLines = scr.view ? scr.view.heirs.reduce((n, x) => n + ['fate', 'deed', 'start'].filter(k => x[k]).length, 0) : 0;
     assert.equal(scr.lines.length, vLines, `the screen shows ${scr.lines.length} lines, the view has ${vLines}`);
+    // разбор 2: a link on the screen (a cause) puts it away; once that is closed, the screen comes back, and the hero pane
+    // does not say the line is broken while a child is left
+    if (scr.links) {
+      await p.evaluate(() => document.querySelector('#focus .cm-dynasty .cm-hline .evlink').click()); await p.waitForTimeout(400);
+      assert.ok(!(await p.evaluate(() => window.__labLine.screen())), 'the cause did not open over the heir screen');
+      await p.evaluate(() => { document.getElementById('focus').hidden = true; }); await p.waitForTimeout(1500);
+      const back = await p.evaluate(() => window.__labLine.screen());
+      assert.ok(back && back.heirs > 0, 'the heir screen did not come back after the cause was closed');
+      const pane = await p.evaluate(() => document.getElementById('heroPane') ? document.getElementById('heroPane').innerText : '');
+      assert.ok(!/род прервался/.test(pane), `the hero pane says the line is broken while a child is left: ${pane.slice(0, 200)}`);
+    }
+    // разбор 3: «На титульный экран» (in the menu, and on the screen when the line is broken) leaves the saga: the title
+    // stays, the heir screen does not come back over it (it did, pushed the title away and stayed over the bare lab)
+    await p.evaluate(() => { const b = document.createElement('button'); b.dataset.camp = 'title'; document.body.appendChild(b); b.click(); b.remove(); });
+    await p.waitForTimeout(2500);
+    const ttl = await p.evaluate(() => { const t = document.getElementById('titleScreen'); return { title: !!t && !t.hidden && getComputedStyle(t).display !== 'none', screen: !!window.__labLine.screen() }; });
+    assert.ok(ttl.title && !ttl.screen, `after «На титульный экран» the title is gone or the heir screen is back: ${JSON.stringify(ttl)}`);
+    // back to the unfinished choice, as the player who left it would find it on the next load
+    await p.evaluate(() => window.__labLine.again());
+    for (let k = 0; k < 40 && !(await p.evaluate(() => window.__labLine.screen())); k++) await p.waitForTimeout(150);
+    assert.ok(await p.evaluate(() => window.__labLine.screen()), 'the heir screen did not come back for the end of the check');
+    // ending the saga: the screen goes, and the world goes on
+    await p.evaluate(() => document.querySelector('#focus [data-hero-end="stop"]').click()); await p.waitForTimeout(800);
+    const t0 = (await p.evaluate(() => window.__labTempo.state())).tick;
+    await p.evaluate(() => window.__labTempo.play()); await p.waitForTimeout(4000);
+    const t1 = (await p.evaluate(() => window.__labTempo.state())).tick;
+    assert.ok(!(await p.evaluate(() => window.__labLine.screen())), 'the heir screen came back after the saga was ended');
+    assert.ok(t1 > t0, `the world stands after the saga was ended: ${t0} → ${t1}`);
     assert.deepEqual(errors, []);
     console.log(`  страница: «Если вы умрёте» — ${ahead.replace(/\s+/g, ' ').slice(0, 160)}…; экран наследника: ${scr.lines.length} строк, ссылок ${scr.links}, выбор «продолжить» ${scr.heirs} и «закончить»`);
     for (const l of scr.lines.slice(0, 6)) console.log(`    ${l.replace(/\s+/g, ' ')}`);

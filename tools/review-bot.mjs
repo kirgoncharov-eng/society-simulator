@@ -1,12 +1,14 @@
 // Разбор: агент проходит кампанию в браузере, node tools/review-bot.mjs <папка> [герой=1] [минут=12] [мс-на-день=300]
 // The real background worker, «Новая сага», then what a player does: answers the stops (as advised and otherwise, in
 // turn), presses the first deed of «Моё дело», opens a neighbour's card and presses its first deed, «До следующей сцены».
-// A screenshot every 30 s, the texts of the panels, the record of ИВ8. PAGE=... plays another build. See docs/playtest/review-1.md.
+// A screenshot every 30 s, the texts of the panels, the record of ИВ8. PAGE=... plays another build; AIM=power goes for
+// the votes of the gathering once the hero has a roof and a family. See docs/playtest/review-1.md.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
+const AIM = process.env.AIM || '';
 const OUT = process.argv[2], PICK = +(process.argv[3] || 1), MIN = +(process.argv[4] || 12), DAYMS = +(process.argv[5] || 300);
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
@@ -56,9 +58,9 @@ while (Date.now() - t0 < MIN * 60000) {
     note('focus', { kind: R.focusKind, tick: R.tick, text: R.focus.slice(0, 1200) });
     const opts = await p.evaluate(() => [...document.querySelectorAll('#focus [data-ask-opt], #focus [data-hero-heir], #focus .cm-opt, #focus .hero-pick')].map(b => b.innerText.replace(/\s+/g, ' ').slice(0, 80)));
     let r = null;
-    if (R.focusKind === 'dynasty') r = await click('#focus [data-hero-heir], #focus [data-hero-wait]');
+    if (/dynasty/.test(R.focusKind || '')) r = await click('#focus [data-hero-heir], #focus [data-hero-wait]');
     else if (opts.length) { choiceN++; const sel = choiceN % 3 === 0 ? '#focus [data-ask-opt]:not(.def), #focus .hero-pick:not(.def)' : '#focus [data-ask-opt].def, #focus [data-ask-opt], #focus .hero-pick'; r = await click(sel); }
-    if (!r) r = await click('#focus #go, #focus .cm-btn-main, #focus .cm-cta, #focus button.primary, #focus .acts button:last-child, #focus button');
+    if (!r) r = await click('#focus #go, #focus .cm-btn-main, #focus .cm-cta, #focus button.primary, #focus .acts button:last-child, #focus button:not(.evlink)'); // a cause link opens a card, it is no answer
     note('answer', { opts, chose: r });
     await p.waitForTimeout(800);
     continue;
@@ -67,6 +69,10 @@ while (Date.now() - t0 < MIN * 60000) {
   lastTick = R.tick;
   if (stuck > 20) { note('STUCK', { tick: R.tick }); stuck = 0; }
   if (!R.playing && !R.ff) { const r = await click('[data-camp="go"]'); note('go', { r, held: R.held }); }
+  // AIM=power: once there is a roof and a wife or a husband (or after 15 minutes), the bot goes for the votes of the gathering
+  if (AIM && el() - lastAim > 50 && (el() > 900 || (R.hero && R.hero.house && R.hero.spouse))) await click(`#campAim [data-aim-key="${AIM}"]:not(.on)`);
+  // a deed that asks «are you sure» (stand against the chief) is pressed twice
+  if (el() - lastAim > 50 && await p.evaluate(() => !!document.querySelector('#campAim [data-hero-sure]'))) { await click('#campAim [data-hero-sure]'); await p.waitForTimeout(400); }
   if (el() - lastAim > 50) { lastAim = el(); const r = await click('#campAim .ca-opt.is-main, #campAim .ca-opt'); if (r) { await p.waitForTimeout(1200); note('aim', { r, after: await read().then(x => ({ aim: x.aim, focus: x.focus && x.focus.slice(0, 600), toasts: x.toasts })) }); } }
   if (el() - lastDeed > 70) {
     lastDeed = el();

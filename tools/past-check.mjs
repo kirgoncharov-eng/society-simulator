@@ -77,6 +77,27 @@ for (let i = 0; i < ISL; i++) {
   // restore gives the same world
   { const snap = SIM.serialize(S), A = SIM.restore(snap), B2 = SIM.restore(snap); for (let d = 0; d < 30; d++) { SIM.step(A); SIM.step(B2); } assert.equal(hash(A), hash(B2), `${seed}: restore`); }
 }
+// Разбор 2: a fight for power between the hero and a man is the first thing between them, both ways round
+{
+  const S = SIM.newWorld(5000, {});
+  let found = null;
+  for (let d = 0; d < 360 * 40 && !found; d++) {
+    SIM.step(S);
+    if (d % 30) continue;
+    found = S.events.find(e => e.type === 'coup' && e.who && e.who.length >= 2 && S._a.has(e.who[0]) && S._a.has(e.who[1]) && S.tick - e.t < 360 * 5);
+  }
+  assert.ok(found, 'за 40 лет ни одного переворота с живыми сторонами');
+  const lost = /проигрывает/.test(found.text);
+  for (const [h, m] of [[found.who[0], found.who[1]], [found.who[1], found.who[0]]]) {
+    const C = SIM.restore(SIM.serialize(S));
+    assert.ok(SIM.setHero(C, h).ok !== false);
+    C.hero.ev[found.id] = [C.tick, 'self'];
+    const V = SIM.pastView(C, m);
+    assert.ok(V && V.list[0].k === 'coup' && V.list[0].tone === 'cold', `${found.text}: в карточке первым не переворот: ${JSON.stringify(V && V.list[0])}`);
+    assert.match(V.said, h === found.who[0] ? (lost ? /выходил.* против меня/ : /отнял.* власть/) : /Сход тогда/, `${found.text}: слова при встрече: ${V.said}`);
+    lines.push(`переворот: ${C._a.get(m).name} — «${V.said}» (${V.list[0].fact})`);
+  }
+}
 for (const l of lines) console.log('  ' + l);
 console.log(`past: островов ${T.scenes}: обещание вспомнили ${T.promise}, второй визит с первого ${T.again}, помощь вспомнили ${T.favor}, слова совпали с карточкой ${T.said}`);
 assert.ok(T.promise >= 1 && T.again >= 1, 'обещание и повторный визит встретились');
