@@ -1,7 +1,11 @@
 { const M = SIM.MODEL, [y, m, d] = M.date.split('-'); $('ver').textContent = `модель ${M.v} · ${+d} ${['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'][m - 1]} ${y}`; $('ver').title = M.note; }
 let lastPaint = -Infinity;
+// ИВ5: the world's clock takes the real time between frames (up to a second: a hidden tab does not rush the world on
+// its return), so a slow video card shows fewer frames, not fewer days; animations keep the short step
+const CLOCK_RUN = { frames: 0, ms: 0 };
 function frame(now) {
-  const dt = Math.min(100, now - last); last = now;
+  const raw = Math.max(0, now - last), dt = Math.min(100, raw); last = now;
+  CLOCK_RUN.frames++; CLOCK_RUN.ms += raw;
   if (ATL.on) { requestAnimationFrame(frame); return; }
   if (EX.on) {
     if (EX.playing && EX.A) {
@@ -16,7 +20,7 @@ function frame(now) {
     if (now - EX.lastUi > 400) { exUi(); EX.lastUi = now; }
     requestAnimationFrame(frame); return;
   }
-  advanceViewClock(dt);
+  advanceViewClock(Math.min(1000, raw));
   if (effectiveMode !== 'centuries' || now - lastPaint >= 32) {
     updateDailyView(now);
     if (V3.on && V3.ready) render3D(now); else draw(now);
