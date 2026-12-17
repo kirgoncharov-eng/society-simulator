@@ -123,7 +123,65 @@ for (let i = 0; i < ISL; i++) {
     assert.equal(hash(SIM, A), hash(OLD, B), `${seed}: the world without a hero differs from the old build`);
   }
 }
+// 6. сваты вождя: a chief whom no free one of his years lives near sends matchmakers; the bride comes to his village
+//    (the islands where the check of разбор 3 found a chief single for years); reading the card changes nothing
+const sv = { n: 0, wed: 0 };
+for (const seed of [52514, 84190]) {
+  const S = SIM.newWorld(seed, {});
+  for (let d = 0; d < 30; d++) SIM.step(S);
+  const L = S.agents.filter(a => a.group && S._g.get(a.group).home && S._g.get(a.group).leader === a.id && !a.spouse && a.age >= 16).sort((x, y) => x.id - y.id)[0];
+  SIM.setHero(S, L.id); SIM.queueDayIntent(S, { id: 'sv0', day: S.tick, revision: 1, kind: 'decide', args: { on: true } });
+  for (let t = 0; t < 360 * 3 && !L.spouse; t++) {
+    if (S.tick % 30 === 10) {
+      const h0 = hash(SIM, S), A = SIM.heroAim(S, 'spouse'), g = S._g.get(L.group);
+      assert.equal(hash(SIM, S), h0, `${seed} д${S.tick}: reading «Жена» changed the world`);
+      const x = A.acts.find(y => y.cmd === 'svaty');
+      if (x) {
+        assert.ok(!BAD.test(A.block + x.label) && /сватов|Сватам/.test(A.block), `${seed}: «${A.block}» → «${x.label}»`);
+        const b0 = S._a.get(x.arg), w0 = L.wealth, gift = /дары — 2 меры/.test(x.label);
+        const r = tryOrder(S, { kind: 'svaty', args: { by: L.id, to: x.arg } }); sv.n++;
+        assert.ok(r.ok, `${seed}: «${x.label}» was refused: ${r.why}`);
+        const a2 = r.C._a.get(L.id), b2 = r.C._a.get(x.arg);
+        assert.equal(a2.spouse, x.arg, `${seed}: «${x.label}» → no wedding`);
+        assert.equal(b2.group, g.id, `${seed}: the bride stays in «${S._g.get(b0.group).name}»`);
+        if (gift) assert.ok(w0 - a2.wealth >= 1.9, `${seed}: the gifts did not leave the hero's store (${w0} → ${a2.wealth})`);
+        sv.wed++; if (tot.lines.length < 12) tot.lines.push(`${seed} д${S.tick}: ${A.block} → ${x.label}`);
+        break;
+      }
+    }
+    SIM.step(S);
+  }
+}
+assert.ok(sv.n >= 2 && sv.wed === sv.n, `сваты: ${sv.n} offered, ${sv.wed} wed`);
+// 7. враги вождя: a man of his village swears blood against him — the card names him and whether he can strike;
+//    blood money by the custom of wergild is taken and ends the feud; under blood for blood the card says he won't take it
+{
+  const S = SIM.newWorld(5000, {});
+  for (let d = 0; d < 60; d++) SIM.step(S);
+  const L = S.agents.filter(a => a.group && S._g.get(a.group).home && S._g.get(a.group).leader === a.id).sort((x, y) => x.id - y.id)[0];
+  SIM.setHero(S, L.id); SIM.queueDayIntent(S, { id: 'f0', day: S.tick, revision: 1, kind: 'decide', args: { on: true } }); SIM.step(S);
+  const g = S._g.get(L.group), o = g.members.map(id => S._a.get(id)).find(m => m !== L && m.age > 18 && m.sex === 'm' && !m.feud);
+  o.ambition = 0.7;
+  o.feud = { g: g.id, gname: g.name, L: L.id, Lname: L.name, t: S.tick, v: 'Ана', rel: 'жену', personal: L.id };
+  L.wealth = Math.max(L.wealth, 10);
+  for (const [cu, take] of [['wergild', true], ['revenge', false]]) {
+    const C = SIM.restore(SIM.serialize(S)), gc = C._g.get(g.id); (gc.customs = gc.customs || {}).blood = cu;
+    const A = SIM.heroAim(C, 'chief'), x = A.acts.find(y => y.cmd === 'vira');
+    assert.ok(A.block.includes(`Кровник: ${o.name} мстит вам за жену Ану — живёт в вашей деревне и может убить вас.`), `${cu}: «${A.block}»`);
+    assert.ok(A.who.includes(o.id), `${cu}: the avenger is not among the card's people`);
+    if (!take) { assert.ok(!x && /Виру он не возьмёт: в «[^»]+» обычай: кровь за кровь/.test(A.block), `${cu}: «${A.block}» → ${x && x.label}`); continue; }
+    assert.ok(x && x.label === `Предложить виру ${SIM.nameCase(o, 'dative')}: 4 меры из вашего запаса — он согласится`, `${cu}: «${x && x.label}»`);
+    const w0 = C._a.get(L.id).wealth, r = tryOrder(C, { kind: 'vira', args: { by: L.id, to: o.id } });
+    assert.ok(r.ok, `${cu}: «${x.label}» was refused: ${r.why}`);
+    const o2 = r.C._a.get(o.id);
+    assert.ok(o2.feud.done && o2.feud.settled, `${cu}: the feud goes on after blood money`);
+    assert.ok(Math.abs(w0 - r.C._a.get(L.id).wealth - 4) < 0.6, `${cu}: the hero paid ${w0 - r.C._a.get(L.id).wealth}`);
+    assert.ok(!/Кровник/.test(SIM.heroAim(r.C, 'chief').block), `${cu}: the card still names the avenger after blood money`);
+    tot.lines.push(`враг: ${A.block.match(/Кровник[^]*$/)[0]} → ${x.label}`);
+  }
+}
 for (const l of tot.lines) console.log(`  ${l}`);
+console.log(`chief: сваты — предложены ${sv.n}, свадеб ${sv.wed}; кровник на карточке и вира проверены`);
 const bs = Object.entries(tot.builds).map(([k, v]) => `${k} ${v}`).join(', ');
 const md = tot.homeDays.sort((p, q) => p - q)[tot.homeDays.length >> 1];
 console.log(`chief: изба вождю — велено ${tot.home}, изба есть ${tot.homeGot}${tot.homeDays.length ? ` (за ${md} дн. в середине)` : ''}, ушла с властью ${tot.homeLost.length}${tot.homeLost.length ? ` [${tot.homeLost.join('; ')}]` : ''}, ждёт дольше двух лет ${tot.homeLong.length}${tot.homeLong.length ? ` [${tot.homeLong.join('; ')}]` : ''}`);

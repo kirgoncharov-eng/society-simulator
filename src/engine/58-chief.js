@@ -186,7 +186,11 @@ function chiefAim(S, a, g, out, push) {
   out.block = `Сейчас: ${now}.${wait.length ? ` Деревня ждёт: ${wait.slice(0, 2).map(x => x.text).join('; ')}.` : ' Деревня ничего не просит.'}`
     + `${gw && (sore || !rv) ? ` Ропщет ${grumble.name}: ${gw[0]}.` : ''}`
     + `${sore && H.share === 'low' && g.take > SHARE_LVL.low + 0.03 ? ` Свою долю вы уже убавили: она снижается от месяца к месяцу.` : ''}${rv}`;
-  out.who = [R && !R.quiet && R.you ? R.ch : null, grumble && grumble.id].filter(x => x != null);
+  // who is against him (разбор 3): the avenger first, and whether he would take blood money
+  const F = chiefFoes(S, a, g), F0 = F[0], vira = F0 && F0.kind === 'blood' ? chiefVira(S, a, F0.o) : null;
+  if (F0) out.block += chiefFoeLine(S, F) + (vira && !vira.ok && !vira.cool ? ` Виру ${fem(F0.o, 'он', 'она')} не возьмёт: ${vira.why[0]}.` : '');
+  out.who = [R && !R.quiet && R.you ? R.ch : null, F0 && F0.o.id, grumble && grumble.id].filter(x => x != null);
+  if (vira && vira.ok && F0.kill) push({ k: 'cmd', cmd: 'vira', arg: F0.o.id, label: viraLabel(S, F0, vira) });
   const can = chiefCan(S, a, g), why = chiefWhyNot(S, a, g), give = chiefGive(S, a, g);
   // the deed that answers what the village waits for first
   // a building already ordered and waiting is not undone first thing: another one in its place comes last, if at all
@@ -202,6 +206,7 @@ function chiefAim(S, a, g, out, push) {
   // what else he could set going now, and the grain he has
   for (const x of can) if (out.acts.length < 2 && x.k !== 'rule' && !swap(x) && !out.acts.some(y => y.arg === x.k)) push({ k: 'cmd', cmd: 'chief', arg: x.k, label: `${x.label}: ${x.sub}` });
   if (give && !out.acts.some(y => y.cmd === 'give') && a.wealth >= 3 * CHIEF_GIVE_MIN) push({ k: 'cmd', cmd: 'give', arg: give, label: `Отдать в общий амбар ${fmtM(give)} из своего запаса` });
+  if (vira && vira.ok && !F0.kill && out.acts.length < 3 && !out.acts.some(y => y.cmd === 'vira')) push({ k: 'cmd', cmd: 'vira', arg: F0.o.id, label: viraLabel(S, F0, vira) });
   const sw = top && top.build && can.find(x => x.k === top.k && swap(x));
   if (sw && out.acts.length < 3) push({ k: 'cmd', cmd: 'chief', arg: sw.k, label: `${sw.label}: ${sw.sub}` });
   if (!out.acts.length) out.note = why ? `${ucFirst(why)}.` : 'Затеять сейчас нечего: на совете нового сезона будет из чего выбрать.';
@@ -251,4 +256,120 @@ function chiefHomeWait(S, g, b) {
   if (g.site) return `ждёт очереди: сейчас ставят ${siteWord(S, g.site)}`;
   if (cs === 'fieldRush') return inHarvest(S.tick) ? 'ждёт конца жатвы: все руки в поле' : 'ждёт конца сева: все руки в поле';
   return 'брёвна есть: начнут, как старшие назначат день (раз в месяц)';
+}
+
+/* --- сваты вождя (разбор 3): a chief does not leave his village, and when it has no free one of his years he stayed
+   single for years (in the check, 3 chiefs of 12 for five to ten years; in pass 8 he died single and the line broke).
+   Now he sends matchmakers to another village: the bride's kin weigh him by the reckoning a woman uses (matchScore) as
+   if he lived at the edge of a courting walk — the matchmakers close the distance — and a chief's house is an honour;
+   the gifts the matchmakers carry count too. She comes to live in his village (marry: the wife moves, unless she leads).
+   A refusal stands for half a year: the matchmakers do not go to the same village again sooner. --- */
+const SVAT_GIFT = 2;        // what the matchmakers carry, from his own store; given whatever the answer
+const SVAT_GIFT_W = 0.2;    // what the gifts weigh in the answer
+const SVAT_HONOR = 0.3;     // to marry the head of a village is an honour
+const SVAT_COOL = 180;      // after a refusal, days before matchmakers go to that village again
+const SVAT_N = 3;           // the brides the card weighs
+// whom his matchmakers could go to now, best first: { b, g, v, ok, why[], gift }
+function chiefSvaty(S, a, g, n = SVAT_N) {
+  if (!a || !g || !g.home || g.leader !== a.id || a.spouse || a.age < 16 || S.tick - (a.widowT || -1e9) < 360) return [];
+  const H = S.hero, gift = a.wealth >= SVAT_GIFT, out = [];
+  for (const b of S.agents) {
+    if (b.sex === a.sex || b.spouse || b.age < 16 || b.age >= 52 || b.vow || b.captive || b.unfree || kin(a, b) || Math.abs(a.age - b.age) > 14) continue;
+    const bg = b.group && S._g.get(b.group); if (!bg || bg === g || !bg.home || bg.dead || bg.leader === b.id) continue;
+    const f = a.sex === 'f' ? a : b, m = a.sex === 'f' ? b : a, gf = S._g.get(f.group), gm = S._g.get(m.group);
+    const d = Math.min(320, Math.hypot(g.home.x - bg.home.x, g.home.y - bg.home.y)), hh = S.hostility[key(g.id, bg.id)] || 0;
+    const v = matchScore(S, f, m, d, gm, gf) + SVAT_HONOR + (gift ? SVAT_GIFT_W : 0);
+    const cool = Math.max(0, ((H.svat || {})[bg.id] || -1e9) + SVAT_COOL - S.tick);
+    const why = [];
+    if (hh > 0.55) why.push(`между «${g.name}» и «${bg.name}» вражда`);
+    if (cool) why.push(`«${bg.name}» недавно отказала вашим сватам: снова идти через ${cool} ${pl(cool, 'день', 'дня', 'дней')}`);
+    if (v < COURT_MIN && !why.length) why.push(...courtWhy(S, f, m).filter(w => w !== 'живут слишком далеко'), ...(gift ? [] : ['сватам нечем одарить родню: у вас нет и двух мер']));
+    if (v < COURT_MIN && !why.length) why.push(`${b.name} не по сердцу такой ${a.sex === 'f' ? 'жених' : 'брак'}`);
+    out.push({ b, g: bg, v, ok: !why.length, why, gift });
+  }
+  return out.sort((x, y) => (y.ok - x.ok) || (y.v - x.v) || (x.b.id - y.b.id)).slice(0, n);
+}
+function svatyLabel(S, c) { return `Послать сватов к ${nameCase(c.b, 'dative')} в «${c.g.name}»${c.gift ? ` (дары — ${SVAT_GIFT} меры из вашего запаса)` : ''}: ${fem(c.b, 'переедет', 'переедет')} к вам`; }
+function svatyCmd(S, o) {
+  const H = S.hero, a = S._a.get(o.by), b = S._a.get(o.to), g = a && a.group && S._g.get(a.group);
+  if (!a || !deciding(S, a)) return { ok: false, why: 'сватов шлёт сам герой' };
+  if (!g || g.leader !== a.id) return { ok: false, why: 'сватов шлёт глава деревни' };
+  if (!b) return { ok: false, why: 'нет такого человека' };
+  const c = chiefSvaty(S, a, g, 1e9).find(x => x.b === b);
+  if (!c) return { ok: false, why: `к ${nameCase(b, 'dative')} сватов не пошлёшь` };
+  if (c.why.some(w => /вражда|недавно отказала/.test(w))) return { ok: false, why: c.why[0] };
+  if (c.gift) { a.wealth -= SVAT_GIFT; const to = S._a.get(b.father) || S._a.get(b.mother) || b; to.wealth += SVAT_GIFT; }
+  const St = kinStats(S); St.courted++;
+  if (c.ok) { St.wed++; bio(S, a, 'love', `Шлёт сватов к ${nameCase(b, 'dative')} в «${c.g.name}»`); marry(S, a.sex === 'f' ? a : b, a.sex === 'f' ? b : a); return { ok: true, wed: true }; }
+  St.refused++; (H.svat = H.svat || {})[c.g.id] = S.tick;
+  const ev = note(S, 'marriage', `Сваты ${nameCase(a, 'genitive')} в «${c.g.name}»: ${b.name} — отказ`, c.g.home.x, c.g.home.y, c.g.hue, { who: [a.id, b.id], gs: [g.id, c.g.id], why: sent(c.why) });
+  bio(S, a, 'love', `Шлёт сватов к ${nameCase(b, 'dative')} в «${c.g.name}»: отказ`, ev.id);
+  return { ok: true, wed: false, why: c.why.join('; ') };
+}
+
+/* --- враги вождя (разбор 3): pass 8 ended with the chief killed by a man of his own village avenging his wife; the
+   chronicle said why, the card had named only the rival for his place. Now «Сейчас» names who swore blood against him
+   (o.feud.L — the one fatesMonth lets an avenger kill, if they live in one village) and a sworn enemy in the village;
+   and the chief can offer blood money himself, from his own store. The avenger answers by the reckoning the elders use
+   (bloodOrWergild), without its dice: a custom of blood money takes it, a custom of blood for blood does not, otherwise
+   the old people, the avenger's trust and his pride decide. A refusal stands for a year. --- */
+const VIRA_PRICE = { wergild: 4, none: 7 }; // what it takes, as in bloodOrWergild
+const VIRA_MIN = 0.15;   // the reckoning at which he takes it
+const VIRA_COOL = 360;   // after a refusal, days before the chief offers it to him again
+const FOE_MIN = 0.4;     // an enemy tie this strong is named on the card
+// who is against him: { o, kind: 'blood'|'enemy', near (lives in his village), kill (fatesMonth lets him strike), why }
+function chiefFoes(S, a, g) {
+  const out = [];
+  for (const o of S.agents) {
+    if (o === a || o.captive) continue;
+    const f = o.feud, near = o.group === a.group;
+    if (f && !f.done && f.L === a.id) { out.push({ o, kind: 'blood', near, kill: near && o.ambition > 0.4 && o.age > 17, why: `мстит вам за ${feudKin(f)}` }); continue; }
+    const b = o.bonds && o.bonds[a.id];
+    if (near && b && b[0] === 'enemy' && !b[4] && b[2] >= FOE_MIN && o.age >= 16) out.push({ o, kind: 'enemy', near, kill: false, why: typeof b[3] === 'string' ? b[3] : '' });
+  }
+  return out.sort((x, y) => (y.kill - x.kill) || ((y.kind === 'blood') - (x.kind === 'blood')) || (y.near - x.near) || (x.o.id - y.o.id));
+}
+function chiefFoeLine(S, F) {
+  const x = F[0]; if (!x) return '';
+  const where = x.near ? 'живёт в вашей деревне' : x.o.group && S._g.get(x.o.group) ? `живёт в «${S._g.get(x.o.group).name}»` : 'бродит без деревни';
+  const more = F.length > 1 ? ` Врагов у вас ${F.length}.` : '';
+  return x.kind === 'blood' ? ` Кровник: ${x.o.name} ${x.why} — ${where}${x.kill ? ' и может убить вас' : ''}.${more}`
+    : ` Враг в деревне: ${x.o.name} держит на вас зло${x.why ? `: «${x.why}»` : ''}.${more}`;
+}
+// can he buy the blood off now: { price, ok, why[] }
+function chiefVira(S, a, o) {
+  const f = o && o.feud; if (!a || !f || f.done || f.L !== a.id) return null;
+  const og = S._g.get(o.group), cu = og && (og.customs || {}).blood, price = VIRA_PRICE[cu === 'wergild' ? 'wergild' : 'none'];
+  const H = S.hero, cool = Math.max(0, ((H.vira || {})[o.id] || -1e9) + VIRA_COOL - S.tick), why = [];
+  if (cool) why.push(`${o.name} недавно ${fem(o, 'отказался', 'отказалась')} от виры: снова предлагать через ${cool} ${pl(cool, 'день', 'дня', 'дней')}`);
+  if (a.wealth < price) why.push(`на виру нужно ${fmtM(price)}, у вас ${fmtM(Math.max(0, a.wealth))}`);
+  const pr = og && og.cult && og.cult.pride, tr = o.trust[a.id] || 0;
+  const v = cu === 'wergild' ? 1 : cu === 'revenge' ? -1 : 0.2 + 0.4 * (og ? elders(S, og) : 0) + 0.3 * tr - 0.15 * o.ambition + (pr === 'peace' ? 0.15 : pr === 'honor' ? -0.15 : 0);
+  const no = [];
+  if (cu === 'revenge') no.push(`в «${og.name}» обычай: кровь за кровь, брать за неё серебро позорно`);
+  else if (v < VIRA_MIN) { if (o.ambition > 0.6) no.push(`${o.name} горд${fem(o, '', 'а')}: ${fem(o, 'ему', 'ей')} нужна кровь, а не меры`); if (tr < -0.1) no.push(`${o.name} вам не верит`); if (pr === 'honor') no.push(`в «${og.name}» гордятся честью, а не миром`); if (!no.length) no.push(`старших в «${og ? og.name : 'деревне'}» мало, уговорить ${fem(o, 'его', 'её')} некому`); }
+  return { price, cool, poor: a.wealth < price, ok: !why.length && !no.length, why: why.concat(no), no };
+}
+function viraLabel(S, x, c) { return `Предложить виру ${nameCase(x.o, 'dative')}: ${fmtM(c.price)} из вашего запаса — ${fem(x.o, 'он', 'она')} согласится`; }
+function viraCmd(S, o) {
+  const H = S.hero, a = S._a.get(o.by), b = S._a.get(o.to);
+  if (!a || !deciding(S, a)) return { ok: false, why: 'виру предлагает сам герой' };
+  const c = chiefVira(S, a, b); if (!c) return { ok: false, why: `${b ? b.name : 'этот человек'} не мстит вам` };
+  if (c.cool || c.poor) return { ok: false, why: c.why[0] };
+  const f = b.feud, og = S._g.get(b.group);
+  if (!c.ok) {
+    (H.vira = H.vira || {})[b.id] = S.tick;
+    const ev = note(S, 'case', `${a.name} предлагает ${nameCase(b, 'dative')} виру за ${feudKin(f)} — ${b.name} не берёт`, b.x, b.y, og ? og.hue : 0, { who: [a.id, b.id], gs: [a.group, b.group].filter(Boolean), why: sent(c.no) });
+    bio(S, a, 'wergild', `Предлагает виру ${nameCase(b, 'dative')}: отказ`, ev.id);
+    return { ok: true, took: false, why: c.no.join('; ') };
+  }
+  a.wealth -= c.price; b.wealth += c.price;
+  f.done = S.tick; f.settled = true; f.out = 'settled';
+  const ev = log(S, 'case', `${a.name} платит виру за ${feudVictim(f)}: ${b.name} принимает выкуп и не мстит`, b.x, b.y, og ? og.hue : 0,
+    { why: sent([`${b.name} ${yrs(Math.max(1, Math.round((S.tick - f.t) / 360)))} ${fem(b, 'ждал', 'ждала')} мести за ${feudKin(f)}`, `${a.name} ${fem(a, 'сам', 'сама')} ${fem(a, 'принёс', 'принесла')} ${fmtM(c.price)}`, 'цепочка мести обрывается, но обида остаётся']), who: [b.id, a.id], gs: [a.group, b.group].filter(Boolean), causes: f.ev ? [f.ev] : undefined });
+  f.endEv = cite(S, ev.id);
+  bio(S, b, 'wergild', `Принимает виру за ${feudKin(f)} от ${nameCase(a, 'genitive')}`, ev.id);
+  bio(S, a, 'wergild', `Платит виру ${nameCase(b, 'dative')}, чтобы оборвать месть`, ev.id);
+  bond(S, b, a, 'rival', `${fem(a, 'заплатил', 'заплатила')} виру за ${feudKin(f)}`, 0.4, false, ev.id);
+  return { ok: true, took: true };
 }
