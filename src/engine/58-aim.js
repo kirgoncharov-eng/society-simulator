@@ -114,19 +114,26 @@ function aimOf(S, key, a, g) {
       const R = g.leader === a.id ? [] : aimRefuge(S, a, g, x => free(x) > 0), yes = R.find(r => !r.why.length);
       const wd = a.sex === 'f' ? ['жених', 'жениха', 'женихов'] : ['невеста', 'невесты', 'невест'];
       // разбор 2: a chief does not leave his village; who of its own grows up soonest (16, the age courtChoices takes)
-      const grow = g.leader === a.id ? g.members.map(id => S._a.get(id)).filter(b => b && b.sex !== a.sex && !b.spouse && b.age >= 12 && b.age < 16 && !b.vow && !b.captive && !kin(a, b) && Math.abs(a.age - b.age) <= 14).sort((x, y) => y.age - x.age)[0] : null;
+      const grow = g.members.map(id => S._a.get(id)).filter(b => b && b.sex !== a.sex && !b.spouse && b.age >= 12 && b.age < 16 && !b.vow && !b.captive && !kin(a, b) && Math.abs(a.age - b.age) <= 14).sort((x, y) => y.age - x.age)[0]; // разбор 5: for anyone
       // разбор 3: a chief sends matchmakers instead — the bride comes to him
-      const sv = g.leader === a.id ? chiefSvaty(S, a, g) : [], svy = sv.find(c => c.ok);
-      out.block = `Свободных по годам и поблизости нет.${yes ? ` Ближе всех они в «${yes.g.name}»: ${free(yes.g)} ${pl(free(yes.g), ...wd)}, и вашу семью там примут.` : R.length ? ` Ближе всех они в «${R[0].g.name}», но ${R[0].why[0]}.` : g.leader === a.id ? ` Вождь не уходит от своих, но может послать сватов в другую деревню.${svy ? ` Скорее согласится ${svy.b.name} из «${svy.g.name}».` : sv.length ? ` Пока никто не согласится: ${sv[0].b.name} из «${sv[0].g.name}» откажет — ${sv[0].why[0]}.` : ` Свободных ${wd[2]} ваших лет нет и в других деревнях.`}${grow ? ` В «${g.name}» подрастает ${grow.name}: через ${yrs(Math.max(1, Math.ceil(16 - grow.age)))} ${fem(grow, 'ему', 'ей')} 16.` : ''}` : ` ${wd[2].charAt(0).toUpperCase() + wd[2].slice(1)} надо искать в других деревнях.`}`;
+      // разбор 5: anyone sends matchmakers, not only a chief — a villager waited for years with «move away» as his only
+      // deed, leaving his house; a chief's are an honour (58-chief chiefSvaty)
+      const sv = chiefSvaty(S, a, g), svy = sv.find(c => c.ok), lead = g.leader === a.id;
+      const Wd = wd[2].charAt(0).toUpperCase() + wd[2].slice(1), growWord = grow ? ` В «${g.name}» подрастает ${grow.name}: через ${yrs(Math.max(1, Math.ceil(16 - grow.age)))} ${fem(grow, 'ему', 'ей')} 16.` : '';
+      const svWord = svy && !lead ? (svy.moves ? ` Можно ${a.sex === 'f' ? `сосватать вас за ${nameCase(svy.b, 'accusative')}` : `послать сватов к ${nameCase(svy.b, 'dative')}`} из «${svy.g.name}»: ${fem(svy.b, 'он согласится', 'она согласится')}, жить вы будете у ${fem(svy.b, 'него', 'неё')}.` : ` Можно и не уходить: послать сватов — скорее согласится ${svy.b.name} из «${svy.g.name}», и ${fem(svy.b, 'он', 'она')} переедет к вам.`) : '';
+      out.block = `Свободных по годам и поблизости нет.${yes ? ` Ближе всех они в «${yes.g.name}»: ${free(yes.g)} ${pl(free(yes.g), ...wd)}, и вашу семью там примут.` : R.length ? ` Ближе всех они в «${R[0].g.name}», но ${R[0].why[0]}.` : g.leader === a.id ? ` Вождь не уходит от своих, но может послать сватов в другую деревню.${svy ? ` Скорее согласится ${svy.b.name} из «${svy.g.name}».` : sv.length ? ` Пока никто не согласится: ${sv[0].b.name} из «${sv[0].g.name}» откажет — ${sv[0].why[0]}.` : ` Свободных ${wd[2]} ваших лет нет и в других деревнях.`}${growWord}` : svy ? ` ${Wd} надо искать в других деревнях.`
+        // разбор 5: the card sent him to «look in other villages» for years when there was no free one of his years on the
+        // whole island: moving would not help, and it says so
+        : sv.length ? ` ${Wd} есть в других деревнях, но сватам откажут: ${sv[0].b.name} из «${sv[0].g.name}» — ${sv[0].why[0]}.` : ` Нет их и в других деревнях.${growWord || ' Остаётся ждать, пока кто-то подрастёт.'}`}${svWord}`;
       out.who = [svy ? svy.b.id : sv[0] ? sv[0].b.id : null, grow ? grow.id : null].filter(x => x != null);
       if (svy) push({ k: 'cmd', cmd: 'svaty', arg: svy.b.id, label: svatyLabel(S, svy) });
       if (yes) push({ k: 'cmd', cmd: 'move', arg: yes.g.id, label: `Перебраться в «${yes.g.name}»` });
-      if (g.leader !== a.id) push({ k: 'form', form: 'move', label: yes ? 'Выбрать другую деревню' : 'Перебраться в другую деревню' });
+      if (g.leader !== a.id && (yes || R.length)) push({ k: 'form', form: 'move', label: yes ? 'Выбрать другую деревню' : 'Перебраться в другую деревню' });
     }
     else {
       // a chief whom nobody would take when he comes himself sends matchmakers: a chief's house and the gifts weigh more
-      const svy = !yes.length && g.leader === a.id ? chiefSvaty(S, a, g).find(c => c.ok) : null;
-      out.block = `Свободных поблизости — ${C.length}. ${yes.length ? `Скорее согласится ${yes[0].name}${yes.length > 1 ? ` (и ещё ${yes.length - 1})` : ''}.` : svy ? 'Если свататься самому, пока никто не согласится.' : 'Пока никто не согласится.'}${no && !(svy && svy.b.id === no.id) ? ` ${no.name} откажет${no.why && no.why[0] ? `: ${no.why[0]}` : ''}.` : ''}${svy ? ` Сватам вождя${svy.gift ? ' с дарами' : ''} ${svy.b.name} из «${svy.g.name}» не откажет: породниться с главой деревни — честь.` : ''}`;
+      const lead = g.leader === a.id, svy = !yes.length ? chiefSvaty(S, a, g).find(c => c.ok) : null;
+      out.block = `Свободных поблизости — ${C.length}. ${yes.length ? `Скорее согласится ${yes[0].name}${yes.length > 1 ? ` (и ещё ${yes.length - 1})` : ''}.` : svy ? 'Если свататься самому, пока никто не согласится.' : 'Пока никто не согласится.'}${no && !(svy && svy.b.id === no.id) ? ` ${no.name} откажет${no.why && no.why[0] ? `: ${no.why[0]}` : ''}.` : ''}${svy ? lead ? ` Сватам вождя${svy.gift ? ' с дарами' : ''} ${svy.b.name} из «${svy.g.name}» не откажет: породниться с главой деревни — честь.` : ` Сватам${svy.gift ? ' с дарами' : ''} ${svy.b.name} из «${svy.g.name}» не откажет${svy.moves ? `: жить вы будете у ${fem(svy.b, 'него', 'неё')}` : ''}.` : ''}`;
       out.who = [yes[0], no, svy && svy.b].filter(Boolean).map(c => c.id).filter((x, i, A) => A.indexOf(x) === i);
       if (svy) push({ k: 'cmd', cmd: 'svaty', arg: svy.b.id, label: svatyLabel(S, svy) });
     }
@@ -244,8 +251,13 @@ function heroAim(S, pick) {
   if ((S.kids || []).some(k => k.mo === a.id || k.fa === a.id)) open.push('heir');
   if (mate) open.push('power'); // against one's own wife or husband: only if the player picks it
   if (!open.length) return { key: 'free', title: 'Ваша воля', goal: 'Главное сделано: дом, семья, своё место в деревне', block: 'Дальше — что выберете сами: мельница, поле, своё дело, переезд.', acts: [{ k: 'open', label: 'Мой герой' }], open: [], threats: aimThreats(S, a, g, null), who: [] };
-  const key = pick && open.includes(pick) ? pick : open[0];
-  const out = aimOf(S, key, a, g);
+  let key = pick && open.includes(pick) ? pick : open[0];
+  let out = aimOf(S, key, a, g);
+  // разбор 5: a wedding with nobody to court on the whole island stood first for years with no deed (up to 58 months
+  // in the measure): it goes last, and what can be done comes first; the tab stays
+  if (key === 'spouse' && pick !== 'spouse' && !out.acts.length && open.length > 1) {
+    open.push(open.splice(open.indexOf('spouse'), 1)[0]); key = open[0]; out = aimOf(S, key, a, g);
+  }
   out.open = open.map(k => ({ key: k, title: aimTitle(k, a) }));
   out.threats = aimThreats(S, a, g, key);
   return out;

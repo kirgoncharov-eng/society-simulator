@@ -49,7 +49,10 @@ function vouchPairs(S, g, L, a, cur, sup) {
 const vouchWord = (m, v) => 0.08 + 0.6 * Math.max(0, m.trust[v.id] || 0) + (kin(m, v) ? 0.35 : 0) + Math.max(0, bondW(m, v));
 const vouchFollowers = (S, g, L, a, cur, sup) => vouchPairs(S, g, L, a, cur, sup).map(([m]) => m);
 // weight: among the top third of the village by standing, and of some standing at all, or of a good name
-function weightBar(S, g) { const st = g.members.map(id => S._a.get(id)).filter(Boolean).map(m => m.status).sort((p, q) => q - p); return st[Math.max(0, Math.ceil(st.length / 3) - 1)] ?? 0; }
+// slack (разбор 5): the card weighs a voucher on the day it is read, the order is heard after the next day, when the
+// standings have moved a little — one on the edge of the top third had dropped a place, and the order the card offered
+// was refused; the order takes one place below the bar
+function weightBar(S, g, slack = 0) { const st = g.members.map(id => S._a.get(id)).filter(Boolean).map(m => m.status).sort((p, q) => q - p); return st[Math.min(st.length - 1, Math.max(0, Math.ceil(st.length / 3) - 1 + slack))] ?? 0; }
 const vouchWeight = (m, bar) => (statusLvl(m) >= VOUCH_WEIGHT && m.status >= bar) || (m.rep || 0) > 0.4;
 
 // the gathering as the hero sees it
@@ -98,7 +101,7 @@ function vouchCmd(S, o) {
   if (v.patron === L.id) return { ok: false, why: `${v.name} — в дружине ${nameCase(L, 'genitive')}` };
   const lean = leanOf(S, L, a, v);
   if (lean <= VOUCH_FIRM) return { ok: false, why: `${v.name} не так твёрдо за вас, чтобы ручаться: ${lean > 0 ? 'пойдёт со всеми, но слова не скажет' : 'сам ещё не решил'}` };
-  if (!vouchWeight(v, weightBar(S, g))) return { ok: false, why: `за ${nameCase(v, 'instrumental')} не пойдут: у ${fem(v, 'него', 'неё')} нет веса в деревне` };
+  if (!vouchWeight(v, weightBar(S, g, 1))) return { ok: false, why: `за ${nameCase(v, 'instrumental')} не пойдут: у ${fem(v, 'него', 'неё')} нет веса в деревне` };
   const H = S.hero;
   H.vouch = (H.vouch || []).filter(x => S.tick - x.t < VOUCH_DAYS && x.id !== v.id); H.vouch.push({ id: v.id, t: S.tick });
   bump(L, v, -0.1); bump(v, a, 0.03);

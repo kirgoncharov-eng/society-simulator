@@ -67,6 +67,16 @@ function families(S) {
   }
   S.kids = keep;
 }
+// who of a couple from two villages goes to the other's: the wife, unless she leads; or the husband, if she has a house of
+// her own in her village and he none in his (m97, разбор 5: a woman who had raised her own house went to lodge for two
+// years in her husband's village, where he had none — the house she left stood empty)
+const ownHouseIn = (g, a) => !!g && g.houses.some(h => h.owner === a.id && !h.ruined);
+function wedMover(S, f, m) {
+  const gf = S._g.get(f.group), gm = S._g.get(m.group);
+  if (!gf || !gm || gf === gm) return null;
+  const toHer = m.role !== 'leader' && ownHouseIn(gf, f) && !ownHouseIn(gm, m);
+  return f.role !== 'leader' && !toHer ? f : m.role !== 'leader' ? m : null;
+}
 function marry(S, f, m) {
   f.spouse = m.id; m.spouse = f.id; bump(f, m, 0.5); bump(m, f, 0.5);
   // the wedding is an event: the couple's house, the spurned suitor's grudge and an alliance of villages point to it
@@ -83,8 +93,8 @@ function marry(S, f, m) {
   if (sp) { bond(S, sp, f, 'love', `любит без ответа: ${f.name} выходит за другого`, 0.5, false, wev); bond(S, sp, m, 'rival', `${fem(m, 'женился', 'вышла')} на ${nameCase(f, 'accusative')}`, 0.6, false, wev); }
   const gf = S._g.get(f.group), gm = S._g.get(m.group);
   if (gf === gm) return;
-  // wife moves to husband's side, unless she leads
-  if (gm && f.role !== 'leader') join(S, f, gm, m.id);
+  // wife moves to husband's side, unless she leads — or (m97, разбор 5) unless she has a house of her own and he none
+  if (wedMover(S, f, m) === f) join(S, f, gm, m.id);
   else if (gf && m.role !== 'leader') join(S, m, gf, f.id);
   if (!gf || !gm || gf.dead || gm.dead) return;
   const LF = S._a.get(gf.leader), LM = S._a.get(gm.leader);

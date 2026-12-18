@@ -26,8 +26,8 @@ const BAD = /undefined|NaN|null|\[object/;
 const BUILDS = ['field', 'granary', 'palisade', 'tower', 'fboat', 'workshop', 'bath', 'shrine'];
 const unhappy = (S, g) => g.members.reduce((n, id) => { const m = S._a.get(id); return n + (m && m.id !== g.leader && m.age >= 16 && m.res > 0.45 ? 1 : 0); }, 0);
 const orderOf = (x, a) => x.k === 'share' ? { kind: 'share', args: { by: a.id, lvl: x.lvl } } : x.k !== 'cmd' ? null : { kind: x.cmd, args: { by: a.id, ...(x.cmd === 'chief' ? { k: x.arg } : x.cmd === 'give' ? { v: x.arg } : x.arg != null ? { to: x.arg } : {}) } };
-function tryOrder(S, o) {
-  const C = SIM.restore(SIM.serialize(S)), id = 'chieftry';
+function tryOrder(S, o, id = 'chieftry') {
+  const C = SIM.restore(SIM.serialize(S));
   if (!SIM.queueDayIntent(C, { id, day: C.tick, revision: 1, ...o })) return { ok: false, why: 'не принято в очередь' };
   const a0 = C._a.get(o.args.by), w0 = a0.wealth, g0 = C._g.get(a0.group), t0 = g0.treasury;
   SIM.step(C);
@@ -85,6 +85,7 @@ for (let i = 0; i < ISL; i++) {
           if (r.C.hero.home.skip != null) { const m = r.C._a.get(r.C.hero.home.skip); assert.ok((m.trust[a.id] || 0) < (S._a.get(m.id).trust[a.id] || 0), `${at}: the skipped family does not mind`); }
         }
         if (x.k === 'share') assert.equal(r.C.hero.share, x.lvl, `${at}: «${x.label}» → share ${r.C.hero.share}`);
+        if (x.cmd === 'haul') assert.ok(r.C.hero.haul && r.C.hero.haul.g === g.id, `${at}: «${x.label}» → no order`);
         if (x.cmd === 'give') {
           const v = +x.label.match(/([\d,]+) мер/)[1].replace(',', '.');
           assert.equal(r.v, v, `${at}: «${x.label}» gave ${r.v}`);
@@ -153,6 +154,34 @@ for (const seed of [52514, 84190]) {
   }
 }
 assert.ok(sv.n >= 2 && sv.wed === sv.n, `сваты: ${sv.n} offered, ${sv.wed} wed`);
+// 6б. сваты жителя (разбор 5): a single villager with no free one near had «move to another village» as his only deed
+//     for years (up to 8 years in the measure), leaving his house; now he sends matchmakers too and the bride comes to
+//     him. Without a chief's honour: the matchmakers close the distance, the gifts weigh. A planted case: the free women
+//     of his village are taken out of reach (made vowed) so the card has none near.
+const svv = { n: 0, wed: 0 };
+for (const seed of [20838, 28757, 44595]) {
+  const S = SIM.newWorld(seed, {});
+  for (let d = 0; d < 30; d++) SIM.step(S);
+  const V = S.agents.filter(a => a.sex === 'm' && !a.spouse && a.age >= 18 && a.age < 30 && a.group && S._g.get(a.group).home && S._g.get(a.group).leader !== a.id).sort((x, y) => x.id - y.id)[0];
+  if (!V) continue;
+  const g = S._g.get(V.group); V.wealth = Math.max(V.wealth, 3);
+  for (const id of g.members) { const m = S._a.get(id); if (m && m.sex === 'f' && !m.spouse) m.vow = true; }
+  SIM.setHero(S, V.id); SIM.queueDayIntent(S, { id: 'vs0', day: S.tick, revision: 1, kind: 'decide', args: { on: true } }); SIM.step(S);
+  const h0 = hash(SIM, S), A = SIM.heroAim(S, 'spouse'), x = A.acts.find(y => y.cmd === 'svaty');
+  assert.equal(hash(SIM, S), h0, `${seed}: reading «Жена» changed the world`);
+  if (!x) { assert.ok(/Свободных/.test(A.block), `${seed}: «${A.block}»`); continue; }
+  assert.ok(!BAD.test(A.block + x.label) && /Можно и не уходить: послать сватов|Сватам/.test(A.block) && !/вождя|главой/.test(A.block + x.label), `${seed}: «${A.block}» → «${x.label}»`);
+  assert.equal(A.acts[0], x, `${seed}: the matchmakers are not the first deed: ${A.acts.map(y => y.label).join(' | ')}`);
+  const r = tryOrder(S, { kind: 'svaty', args: { by: V.id, to: x.arg } }, 'svvtry'); svv.n++;
+  assert.ok(r.ok, `${seed}: «${x.label}» was refused: ${r.why}`);
+  assert.equal(r.C._a.get(V.id).spouse, x.arg, `${seed}: «${x.label}» → no wedding`);
+  // who moves is what the label says (52-people wedMover: to a bride with a house of her own, he goes)
+  const goes = /вы переедете/.test(x.label), home = goes ? S._a.get(x.arg).group : g.id;
+  assert.equal(r.C._a.get(x.arg).group, home, `${seed}: «${x.label}», and the bride lives in «${r.C._g.get(r.C._a.get(x.arg).group).name}»`);
+  assert.equal(r.C._a.get(V.id).group, home, `${seed}: «${x.label}», and the villager lives in «${r.C._g.get(r.C._a.get(V.id).group).name}»`);
+  svv.wed++; tot.lines.push(`${seed} житель: ${A.block} → ${x.label}`);
+}
+assert.ok(svv.n >= 1 && svv.wed === svv.n, `сваты жителя: ${svv.n} offered, ${svv.wed} wed`);
 // 7. враги вождя: a man of his village swears blood against him — the card names him and whether he can strike;
 //    blood money by the custom of wergild is taken and ends the feud; under blood for blood the card says he won't take it
 {
@@ -171,7 +200,7 @@ assert.ok(sv.n >= 2 && sv.wed === sv.n, `сваты: ${sv.n} offered, ${sv.wed} 
     assert.ok(A.who.includes(o.id), `${cu}: the avenger is not among the card's people`);
     if (!take) { assert.ok(!x && /Виру он не возьмёт: в «[^»]+» обычай: кровь за кровь/.test(A.block), `${cu}: «${A.block}» → ${x && x.label}`); continue; }
     assert.ok(x && x.label === `Предложить виру ${SIM.nameCase(o, 'dative')}: 4 меры из вашего запаса — он согласится`, `${cu}: «${x && x.label}»`);
-    const w0 = C._a.get(L.id).wealth, r = tryOrder(C, { kind: 'vira', args: { by: L.id, to: o.id } });
+    const w0 = C._a.get(L.id).wealth, r = tryOrder(C, { kind: 'vira', args: { by: L.id, to: o.id } }, 'viratry');
     assert.ok(r.ok, `${cu}: «${x.label}» was refused: ${r.why}`);
     const o2 = r.C._a.get(o.id);
     assert.ok(o2.feud.done && o2.feud.settled, `${cu}: the feud goes on after blood money`);
@@ -180,8 +209,54 @@ assert.ok(sv.n >= 2 && sv.wed === sv.n, `сваты: ${sv.n} offered, ${sv.wed} 
     tot.lines.push(`враг: ${A.block.match(/Кровник[^]*$/)[0]} → ${x.label}`);
   }
 }
+// 8. брёвна для велённого (разбор 4): a chief ordered a building, the common timber is gone and every hand is in the
+//    field — the card says so, and «Велеть возить брёвна» puts two on the timber at once (in the browser a chief's granary
+//    and his own house waited years «ждёт брёвен: 0 из 8, возить некому»)
+const hl = { n: 0, hands: 0 };
+for (const seed of [5000, 12919, 20838, 28757]) {
+  if (hl.n) break;
+  const S = SIM.newWorld(seed, {});
+  for (let d = 0; d < 30; d++) SIM.step(S);
+  const L = S.agents.filter(a => a.group && S._g.get(a.group).home && S._g.get(a.group).leader === a.id).sort((x, y) => x.id - y.id)[0];
+  SIM.setHero(S, L.id); SIM.queueDayIntent(S, { id: 'h0', day: S.tick, revision: 1, kind: 'decide', args: { on: true } });
+  for (let d = 0; d < 400 && !hl.n; d++) {
+    SIM.step(S);
+    const a = S._a.get(S.hero.id), g = a && S._g.get(a.group);
+    if (!g || g.leader !== a.id || S.tick % 30 !== 20 || g.woodCell == null || SIM.seasonOf(S.tick, S.climate) === 0 || (S.tick % 360 >= 290 && S.tick % 360 <= 335)) continue;
+    const b = SIM.chiefCan(S, a, g).find(x => BUILDS.includes(x.k) && x.k !== 'field'); if (!b) continue;
+    const r = tryOrder(S, { kind: 'chief', args: { by: a.id, k: b.k } }); if (!r.ok) continue;
+    const C = r.C, gc = C._g.get(g.id), idle = () => { gc.wood = 0; for (const id of gc.members) { const m = C._a.get(id); if (m && m.id !== gc.leader && m.job === 'wood') m.job = 'farm'; } };
+    idle(); SIM.step(C); idle(); // the journal says why a day later
+    const A = SIM.heroAim(C, 'chief'), x = A.acts.find(y => y.cmd === 'haul');
+    assert.ok(/ждёт брёвен: 0 из \d+, возить (некому: [^;.]+|неоткуда)/.test(A.block), `${seed}: the card does not say why nobody hauls: «${A.block}»`);
+    assert.ok(x, `${seed}: no «Велеть возить брёвна» on «${A.block}» → ${A.acts.map(y => y.label).join(' | ')}`);
+    const r2 = tryOrder(C, { kind: 'haul', args: { by: a.id } }, 'haultry'); hl.n++; // a second order on the copy: its own id, or the queue takes it for the first
+    assert.ok(r2.ok, `${seed}: «${x.label}» was refused: ${r2.why}`);
+    hl.hands = r2.C._g.get(g.id).members.filter(id => { const m = r2.C._a.get(id); return m && m.job === 'wood' && !m.firewood; }).length;
+    assert.ok(hl.hands >= 2, `${seed}: «${x.label}», and the next day ${hl.hands} haul timber`);
+    tot.lines.push(`${seed} д${C.tick}: ${A.block.match(/велено ставить[^;]*|[^;:]*ждёт брёвен[^;]*/)[0]} → ${x.label}; назавтра возят ${hl.hands}`);
+  }
+}
+assert.ok(hl.n === 1, 'no island gave a chief\'s order to try the timber on');
+// 9. жрец фанатичной веры (разбор 4): pass 11 lost the rule to the priest with nothing on the card. A planted priest of a
+// fanatic faith, as heavy as the world needs to depose (57-faith priestMonth), is named on «Дело вождя», with why
+// sooner when the chief forgot the gods; the same priest of a warm faith is not; reading changes nothing.
+{
+  const S = SIM.newWorld(5000, {});
+  for (let d = 0; d < 60; d++) SIM.step(S);
+  const L = S.agents.filter(a => a.group && S._g.get(a.group).home && S._g.get(a.group).leader === a.id && S._g.get(a.group).faith).sort((x, y) => x.id - y.id)[0];
+  SIM.setHero(S, L.id); SIM.queueDayIntent(S, { id: 'p0', day: S.tick, revision: 1, kind: 'decide', args: { on: true } }); SIM.step(S);
+  const g = S._g.get(L.group), P = g.members.map(id => S._a.get(id)).find(m => m && m.id !== L.id && m.age >= 20);
+  P.job = 'pray'; P.status = L.status; L.piety = 0.2; L.faith = g.faith; S.faiths[g.faith].zeal = 'fanatic';
+  const h0 = hash(SIM, S), A = SIM.heroAim(S, 'chief');
+  assert.ok(new RegExp(`Жрец ${P.name}: .*фанатичная.*низложить вас, и тем скорее, что вы, по .* слову, забыли богов`).test(A.block), `the fanatic priest is not on the card: «${A.block}»`);
+  assert.ok(A.who.includes(P.id), 'the priest is not among the people of the card');
+  assert.equal(hash(SIM, S), h0, 'reading the card about the priest changed the world');
+  S.faiths[g.faith].zeal = 'warm'; assert.ok(!/Жрец/.test(SIM.heroAim(S, 'chief').block), 'a warm faith\'s priest is named as a threat');
+  console.log(`  жрец: ${A.block.match(/Жрец [^.]*\./)[0]}`);
+}
 for (const l of tot.lines) console.log(`  ${l}`);
-console.log(`chief: сваты — предложены ${sv.n}, свадеб ${sv.wed}; кровник на карточке и вира проверены`);
+console.log(`chief: сваты — предложены ${sv.n}, свадеб ${sv.wed}; сваты жителя — ${svv.wed} из ${svv.n}; кровник на карточке и вира проверены; «возить брёвна» — возят ${hl.hands}`);
 const bs = Object.entries(tot.builds).map(([k, v]) => `${k} ${v}`).join(', ');
 const md = tot.homeDays.sort((p, q) => p - q)[tot.homeDays.length >> 1];
 console.log(`chief: изба вождю — велено ${tot.home}, изба есть ${tot.homeGot}${tot.homeDays.length ? ` (за ${md} дн. в середине)` : ''}, ушла с властью ${tot.homeLost.length}${tot.homeLost.length ? ` [${tot.homeLost.join('; ')}]` : ''}, ждёт дольше двух лет ${tot.homeLong.length}${tot.homeLong.length ? ` [${tot.homeLong.join('; ')}]` : ''}`);

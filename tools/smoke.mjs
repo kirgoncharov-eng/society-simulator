@@ -96,7 +96,9 @@ const SIM = require('../dist/sim.cjs');
   assert.ok(village, 'A growing herd should have enough hay from the summer harvest');
   village.livestock.cow = Math.max(village.livestock.cow, 3.5);
   village.livestock.sheep = Math.max(village.livestock.sheep || 0, 5);
-  village.hay = Math.max(village.hay, SIM.livestockView(S, village).winterHay * 1.1);
+  // the margin covers the autumn rain: uncovered hay spoils by up to a fifth before the winter (ruinHay); since m97 the
+  // village of this case has no hay barn, and with 1.1 the rain alone forced a cull
+  village.hay = Math.max(village.hay, SIM.livestockView(S, village).winterHay * 1.6);
   // Give the head of the village the cattle to exercise ownership after a winter loss.
   const owner = S._a.get(village.leader);
   for (const kind of ['cow', 'sheep']) {

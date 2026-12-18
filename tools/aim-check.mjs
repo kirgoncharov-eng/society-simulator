@@ -10,7 +10,8 @@
 // 4. Reading the card changes nothing: the world after it is byte for byte the same; with --old, the world besides the
 //    hero's own layer is the previous build's, with a hero and without one.
 // 5. With --page (needs a browser, so not in npm test): the real page, «Новая сага»; the card is on the main screen with
-//    an aim, what stands in the way and its deeds; «Угли» are not among the alerts; a deed clicked becomes the hero's.
+//    an aim, what stands in the way and its deeds; «Угли» are not among the alerts; a deed clicked becomes the hero's;
+//    a tab of «Моё дело» chosen while the days run stays chosen (with the background worker).
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -220,6 +221,29 @@ if (process.argv.includes('--page')) {
     assert.ok(!again || x.k === 'cmd', `the deed «${x.label}» did not take`);
     assert.deepEqual(errors, []);
     console.log(`aim page: «${A.title}» — ${A.block}; нажато «${x.label}», через два дня: ${after ? after.acts.map(y => y.label).join(' | ') : '—'}`);
+    // 6. a tab chosen while the days run stays chosen, with the real background worker: it sends a new world every day,
+    //    and the choice went with the old one — a chief's «Жена» sprang back to «Дело вождя» in a second (разбор 4)
+    await ctx.close();
+    const ctx2 = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true }), q = await ctx2.newPage(), err2 = [];
+    q.on('pageerror', e => err2.push(String(e)));
+    await q.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url))); await q.waitForTimeout(2500);
+    await q.getByText('Новая сага', { exact: true }).click({ timeout: 90000 }); await q.waitForTimeout(800);
+    await q.locator('button.hero-pick').nth(2).click(); await q.waitForTimeout(1500);
+    await q.getByText('Начать жить').click(); await q.evaluate(() => window.__labTempo.dayMs(150));
+    const tabs = () => q.evaluate(() => [...document.querySelectorAll('#campAim [data-aim-key]')].map(b => ({ k: b.dataset.aimKey, on: b.classList.contains('on') })));
+    const run = () => q.evaluate(() => { const f = document.getElementById('focus'); if (f && !f.hidden) { const b = f.querySelector('[data-ask-opt].def, [data-ask-opt], [data-hero-heir], #go, .cm-btn-main, .cm-cta, button.primary'); if (b) b.click(); else f.hidden = true; } window.__labTempo.play(); return { f: !f.hidden, ...window.__labTempo.state() }; });
+    let T = [], st = null;
+    for (let k = 0; k < 300; k++) { st = await run(); T = await tabs(); if (T.length > 1 && st.playing && !st.f && st.tick > 15) break; await q.waitForTimeout(300); }
+    assert.ok(T.length > 1, `the chief's card has no tabs: ${JSON.stringify(T)}`);
+    const want = T.find(t => !t.on).k, pt = await q.evaluate(k => { const r = document.querySelector(`#campAim [data-aim-key="${k}"]`).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, want);
+    await q.mouse.click(pt.x, pt.y);
+    const t1 = (await q.evaluate(() => window.__labTempo.state())).tick;
+    for (let k = 0; k < 60; k++) { const s2 = await run(); if (s2.tick >= t1 + 10) break; await q.waitForTimeout(250); }
+    const T2 = await tabs(), t2 = (await q.evaluate(() => window.__labTempo.state())).tick;
+    assert.ok(t2 >= t1 + 5, `the days did not run after the click (${t1} → ${t2})`);
+    assert.ok(T2.some(t => t.k === want && t.on), `the tab «${want}» chosen on day ${t1} is gone by day ${t2}: ${JSON.stringify(T2)}`);
+    assert.deepEqual(err2, []);
+    console.log(`aim page: вкладка «${want}» выбрана на ходу в день ${t1} и держится в день ${t2}`);
   } finally { await browser.close(); }
 }
 console.log('aim: ok');

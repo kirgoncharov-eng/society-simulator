@@ -131,7 +131,7 @@ function epitaph(S, who) {
     refs.push({ what: legacy, kids, debt: Math.round(a.debt || 0) });
   }
   const deeds = parts.concat(legacy ? [legacy] : []);
-  let text = deeds.length ? `${head}: ${deeds.length > 1 ? deeds.slice(0, -1).join(', ') + ' и ' + deeds[deeds.length - 1] : deeds[0]}.` : `${head}: ${f ? 'прожила' : 'прожил'} свой век тихо, на своём дворе.`;
+  let text = deeds.length ? `${head}: ${deeds.length > 1 ? deeds.slice(0, -1).join(', ') + ' и ' + deeds[deeds.length - 1] : deeds[0]}.` : (a.age || 99) < 40 ? `${head}: ${f ? 'прожила' : 'прожил'} недолгую жизнь на своём дворе.` : `${head}: ${f ? 'прожила' : 'прожил'} свой век тихо, на своём дворе.`;
   // ties left to the line: true friends, and an implacable enemy
   const bonds = Object.values(a.bonds || {}), friends = bonds.filter(b => b[0] === 'friend' || b[0] === 'sworn').length, enemies = bonds.filter(b => b[0] === 'enemy').length;
   if (friends || enemies) {

@@ -368,7 +368,7 @@ function backgroundWorlds(read, display) {
   return runner;
 }
 
-const mainRunner = backgroundWorlds(() => [S], ([world]) => { S = world; });
+const mainRunner = backgroundWorlds(() => [S], ([world]) => { S = world; if (typeof aimKeep === 'function') aimKeep(S); });
 // tools/worker-check.mjs: is the worker counting the next day, and an order from the hero given at that moment
 window.__labWorker = { busy: () => mainRunner.busy, hasWorker: () => mainRunner.hasWorker,
   look: () => { const a = heroOn() && heroA(); return a ? heroOrder('look', { by: a.id, x: Math.round(a.x), y: Math.round(a.y) }, 'посмотреть двор') : null; } };

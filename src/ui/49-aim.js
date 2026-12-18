@@ -2,8 +2,11 @@
 // One card on the right of the campaign screen: the aim the player is after, what stands in the way now (people and
 // numbers), 2–3 deeds that move it, and the village's threats only with a deed against them. The engine builds it
 // (SIM.heroAim); here it is drawn and its buttons are wired to the orders the hero already has. The player's choice of
-// aim is kept in the hero layer (S.hero.aim): it changes nothing in the world.
-const AIM = { key: '', min: false };
+// aim is kept in the hero layer (S.hero.aim): it changes nothing in the world. The background worker sends a new world
+// every day, and the choice went with the old one: a chief's tab «Жена» sprang back to «Дело вождя» (разбор 4). So the
+// page keeps it too (AIM.pick, for the hero AIM.of) and lays it on every world it gets (aimKeep, from 01-world-runner).
+const AIM = { key: '', min: false, pick: null, of: null };
+function aimKeep(W) { if (W && W.hero && AIM.pick && AIM.of === W.hero.id) W.hero.aim = AIM.pick; }
 // a name in the text becomes a link to the person (the first time it is named)
 function aimText(s, who) {
   let h = esc(s || '');
@@ -62,7 +65,7 @@ document.addEventListener('click', ev => {
   if (!t || !S || !heroOn()) return;
   const ds = t.dataset, a = heroA(), g = a && a.group && S._g.get(a.group);
   if (ds.aimMin !== undefined) { AIM.min = !AIM.min; aimRender(); return; }
-  if (ds.aimKey) { S.hero.aim = ds.aimKey; aimRender(); return; }
+  if (ds.aimKey) { S.hero.aim = AIM.pick = ds.aimKey; AIM.of = S.hero.id; aimRender(); return; }
   if (ds.aimPick) {
     if (playing) { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); }
     HERO_UI.pick = ds.aimPick; HERO_UI.form = null; HERO_UI.pickList = g ? pickList(ds.aimPick, a, g) : ''; openHeroPane(); return;

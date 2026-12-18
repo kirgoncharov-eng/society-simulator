@@ -98,7 +98,7 @@ function lineDeed(S, W, p, c) {
 function lineStart(S, W, p, c, k) {
   const P = nameCase(p, 'genitive');
   if (!k) {
-    const f = c.feud; if (f && f.t >= W.t - 1 && f.v === p.name && !f.done) return { ...lineFact(S, `${c.name} ${fem(c, 'клянётся', 'клянётся')} отомстить «${f.gname}» за ${f.rel}`, f.ev, f.L, 'revenge'), tone: 'duty' };
+    const f = c.feud; if (f && f.t >= W.t - 1 && f.v === p.name && !f.done) return { ...lineFact(S, `${c.name} ${fem(c, 'клянётся', 'клянётся')} отомстить «${f.gname}» за ${f.rel}`, f.ev, S._a.has(f.L) ? f.L : null, 'revenge'), tone: 'duty' }; // разбор 5: the one sworn against may be dead: the vow stands, no link to him
     for (const r of S.rights || []) if (r.end === undefined && r.who === c.id && (r.was || []).some(x => x[0] === W.id)) return { ...lineFact(S, `${c.name} ${fem(c, 'получает', 'получает')} право ${P}: ${RIGHT_WORD[r.what] || r.what}`, r.basis, null, 'right'), tone: 'chance' };
     if (W.to === 'kids' && W.kids.includes(c.id) && W.share >= 0.5) return { ...lineFact(S, `От ${p.sex === 'f' ? 'матери' : 'отца'} ${c.name} ${fem(c, 'получает', 'получает')} ${fmtM(W.share)} зерна`, W.ev, null, 'grain'), tone: 'chance' };
   }

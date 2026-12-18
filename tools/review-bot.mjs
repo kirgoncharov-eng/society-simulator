@@ -2,7 +2,8 @@
 // The real background worker, «Новая сага», then what a player does: answers the stops (as advised and otherwise, in
 // turn), presses the first deed of «Моё дело», opens a neighbour's card and presses its first deed, «До следующей сцены».
 // A screenshot every 30 s, the texts of the panels, the record of ИВ8. PAGE=... plays another build; AIM=power goes for
-// the votes of the gathering once the hero has a roof and a family. See docs/playtest/review-1.md.
+// the votes of the gathering once the hero has a roof and a family; AIM=rotate opens the tabs of «Моё дело» in turn.
+// See docs/playtest/review-1.md.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -21,7 +22,7 @@ const t0 = Date.now(), el = () => Math.round((Date.now() - t0) / 1000);
 const note = (k, d) => { log.push({ s: el(), k, ...d }); };
 await p.goto('file://' + (process.env.PAGE || fileURLToPath(new URL('../dist/index.html', import.meta.url))) + '?playtest=R' + PICK);
 await p.waitForTimeout(3000);
-await p.getByText('Новая сага', { exact: true }).click(); await p.waitForTimeout(1000);
+await p.getByText('Новая сага', { exact: true }).click({ timeout: 90000 }); await p.waitForTimeout(1000);
 const picks = await p.evaluate(() => [...document.querySelectorAll('button.hero-pick')].map(b => b.innerText.replace(/\s+/g, ' ').slice(0, 200)));
 note('picks', { picks });
 await p.locator('button.hero-pick').nth(PICK).click(); await p.waitForTimeout(1500);
@@ -49,7 +50,7 @@ const read = () => p.evaluate(() => {
 const click = sel => p.evaluate(sel => { const b = [...document.querySelectorAll(sel)].find(x => !x.disabled && x.getBoundingClientRect().width > 0); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, t: b.innerText.replace(/\s+/g, ' ').slice(0, 80) }; }, sel)
   .then(async r => { if (!r) return null; const top = await p.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return e ? (e.closest('button,a') || e).outerHTML.slice(0, 120) : null; }, r); await p.mouse.click(r.x, r.y); return { ...r, top }; });
 
-let n = 0, lastShot = -99, lastDeed = 0, lastAim = 0, lastFf = 0, choiceN = 0, stuck = 0, lastTick = -1;
+let rot = 0, n = 0, lastShot = -99, lastDeed = 0, lastAim = 0, lastFf = 0, choiceN = 0, stuck = 0, lastTick = -1;
 while (Date.now() - t0 < MIN * 60000) {
   let R;
   try { R = await read(); } catch (e) { note('readErr', { e: String(e).slice(0, 200) }); await p.waitForTimeout(1000); continue; }
@@ -71,7 +72,9 @@ while (Date.now() - t0 < MIN * 60000) {
   if (stuck > 20) { note('STUCK', { tick: R.tick }); stuck = 0; }
   if (!R.playing && !R.ff) { const r = await click('[data-camp="go"]'); note('go', { r, held: R.held }); }
   // AIM=power: once there is a roof and a wife or a husband (or after 15 minutes), the bot goes for the votes of the gathering
-  if (AIM && el() - lastAim > 50 && (el() > 900 || (R.hero && R.hero.house && R.hero.spouse))) await click(`#campAim [data-aim-key="${AIM}"]:not(.on)`);
+  if (AIM && AIM !== 'rotate' && el() - lastAim > 50 && (el() > 900 || (R.hero && R.hero.house && R.hero.spouse))) await click(`#campAim [data-aim-key="${AIM}"]:not(.on)`);
+  // AIM=rotate: a player looks at every tab of «Моё дело» in turn (the wedding and the house of a chief are tabs beside «Дело вождя»)
+  if (AIM === 'rotate' && el() - lastAim > 50) { const keys = await p.evaluate(() => [...document.querySelectorAll('#campAim [data-aim-key]')].map(b => b.dataset.aimKey)); if (keys.length > 1) { await click(`#campAim [data-aim-key="${keys[rot++ % keys.length]}"]`); await p.waitForTimeout(400); } }
   // a deed that asks «are you sure» (stand against the chief) is pressed twice
   if (el() - lastAim > 50 && await p.evaluate(() => !!document.querySelector('#campAim [data-hero-sure]'))) { await click('#campAim [data-hero-sure]'); await p.waitForTimeout(400); }
   if (el() - lastAim > 50) { lastAim = el(); const r = await click('#campAim .ca-opt.is-main, #campAim .ca-opt'); if (r) { await p.waitForTimeout(1200); note('aim', { r, after: await read().then(x => ({ aim: x.aim, focus: x.focus && x.focus.slice(0, 600), toasts: x.toasts })) }); } }
