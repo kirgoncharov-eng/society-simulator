@@ -105,7 +105,8 @@ const HERO_CMD = {
   home: { args: { by: 'id' }, run: (S, o) => homeCmd(S, o) },
   svaty: { args: { by: 'id', to: 'id' }, run: (S, o) => svatyCmd(S, o) },
   vira: { args: { by: 'id', to: 'id' }, run: (S, o) => viraCmd(S, o) },
-  haul: { args: { by: 'id' }, run: (S, o) => haulCmd(S, o) }
+  haul: { args: { by: 'id' }, run: (S, o) => haulCmd(S, o) },
+  fold: { args: { by: 'id', to: 'id' }, run: (S, o) => foldCmd(S, o) }
 };
 function queueDayIntent(S, command) { return stageDayIntent(S, command, false); }
 function cancelDayIntent(S, command) { return stageDayIntent(S, command, true); }
