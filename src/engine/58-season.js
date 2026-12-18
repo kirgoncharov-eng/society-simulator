@@ -228,6 +228,7 @@ function seasonDay(S) {
   else if (T) { seasonWork(S, a, g, T); if (H.task === T) seasonCase(S, a, g, T); }
   if (g && g.home) promisesDay(S, a, g); // КМ10.3
   if (H.home) chiefHomeDay(S, a, g); // изба вождю (58-chief)
+  if (g && g.home && g.leader === a.id) chiefFadeDay(S, a, g); // гибнущая деревня (58-chief)
   if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season')) { H.seasonAsked = k; if (!habitSeason(S, a, g)) askSeason(S, a, g); } // КМ8: a kept habit goes on without the question
 }
 function seasonWork(S, a, g, T) {
