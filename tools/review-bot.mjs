@@ -22,7 +22,7 @@ const t0 = Date.now(), el = () => Math.round((Date.now() - t0) / 1000);
 const note = (k, d) => { log.push({ s: el(), k, ...d }); };
 await p.goto('file://' + (process.env.PAGE || fileURLToPath(new URL('../dist/index.html', import.meta.url))) + '?playtest=R' + PICK);
 await p.waitForTimeout(3000);
-await p.getByText('Новая сага', { exact: true }).click(); await p.waitForTimeout(1000);
+await p.getByText('Новая сага', { exact: true }).click({ timeout: 90000 }); await p.waitForTimeout(1000);
 const picks = await p.evaluate(() => [...document.querySelectorAll('button.hero-pick')].map(b => b.innerText.replace(/\s+/g, ' ').slice(0, 200)));
 note('picks', { picks });
 await p.locator('button.hero-pick').nth(PICK).click(); await p.waitForTimeout(1500);

@@ -64,10 +64,14 @@ function siteMaterial(site) {
   return (site.delivered.fuel || 0) < (site.materials.fuel || 0) ? 'fuel' : null;
 }
 function nearSite(a, point, radius = 11) { return Math.hypot(a.x - point.x, a.y - point.y) < radius; }
+// m97 (разбор 5): a work in a standing house's yard (an extension, an outbuilding, a rebuilding) has its point inside
+// the house or behind the fence, and the walkers stop at their edge, 8–13 steps off: neither the logs nor the hands got
+// there, the work stood for good and the village built nothing else for years. It is worked from the house's door.
+function siteSpot(g, site) { const h = site.hid !== undefined && houseOf(g, site.hid); return (h && h.entrance) || site; }
 function siteTarget(g, worker) {
   const site = g.site, material = siteMaterial(site);
-  if (!material) return site.kind === 'palisade' ? wallWorkPoint(site) : site;
-  return worker.siteTrip?.id === site.id && worker.siteTrip.kind === material ? site : storeOf(g, material);
+  if (!material) return site.kind === 'palisade' ? wallWorkPoint(site) : siteSpot(g, site);
+  return worker.siteTrip?.id === site.id && worker.siteTrip.kind === material ? siteSpot(g, site) : storeOf(g, material);
 }
 function wallWorkPoint(site) {
   const { segments } = site.layout;
@@ -81,10 +85,12 @@ function workSite(S, g, worker, effort, season) {
   const material = siteMaterial(site);
   if (material) {
     if (worker.siteTrip?.id !== site.id || worker.siteTrip.kind !== material) {
-      if (!nearSite(worker, storeOf(g, material), 7)) return false;
+      // m97: the store is reached where the haulers hand in (deliver, 16 steps): the middle of the village or the
+      // workshop has a building on it, and a builder stopped at its wall, 8 steps off, never took the logs
+      if (!nearSite(worker, storeOf(g, material), 16)) return false;
       worker.siteTrip = { id: site.id, kind: material };
     } else {
-      if (!nearSite(worker, site, 7)) return false;
+      if (!nearSite(worker, siteSpot(g, site), 7)) return false;
       site.delivered[material] = Math.min(site.materials[material], (site.delivered[material] || 0) + CAP[material]);
       worker.siteTrip = null;
       updateSitePhase(site);

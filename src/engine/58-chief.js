@@ -277,29 +277,35 @@ const SVAT_COOL = 180;      // after a refusal, days before matchmakers go to th
 const SVAT_N = 3;           // the brides the card weighs
 // whom his matchmakers could go to now, best first: { b, g, v, ok, why[], gift }
 function chiefSvaty(S, a, g, n = SVAT_N) {
-  if (!a || !g || !g.home || g.leader !== a.id || a.spouse || a.age < 16 || S.tick - (a.widowT || -1e9) < 360) return [];
+  if (!a || !g || !g.home || a.spouse || a.age < 16 || S.tick - (a.widowT || -1e9) < 360) return [];
+  const lead = g.leader === a.id; // разбор 5: anyone may send them; a chief's are an honour
   const H = S.hero, gift = a.wealth >= SVAT_GIFT, out = [];
   for (const b of S.agents) {
     if (b.sex === a.sex || b.spouse || b.age < 16 || b.age >= 52 || b.vow || b.captive || b.unfree || kin(a, b) || Math.abs(a.age - b.age) > 14) continue;
     const bg = b.group && S._g.get(b.group); if (!bg || bg === g || !bg.home || bg.dead || bg.leader === b.id) continue;
     const f = a.sex === 'f' ? a : b, m = a.sex === 'f' ? b : a, gf = S._g.get(f.group), gm = S._g.get(m.group);
     const d = Math.min(320, Math.hypot(g.home.x - bg.home.x, g.home.y - bg.home.y)), hh = S.hostility[key(g.id, bg.id)] || 0;
-    const v = matchScore(S, f, m, d, gm, gf) + SVAT_HONOR + (gift ? SVAT_GIFT_W : 0);
+    const v = matchScore(S, f, m, d, gm, gf) + (lead ? SVAT_HONOR : 0) + (gift ? SVAT_GIFT_W : 0);
     const cool = Math.max(0, ((H.svat || {})[bg.id] || -1e9) + SVAT_COOL - S.tick);
     const why = [];
     if (hh > 0.55) why.push(`между «${g.name}» и «${bg.name}» вражда`);
     if (cool) why.push(`«${bg.name}» недавно отказала вашим сватам: снова идти через ${cool} ${pl(cool, 'день', 'дня', 'дней')}`);
     if (v < COURT_MIN && !why.length) why.push(...courtWhy(S, f, m).filter(w => w !== 'живут слишком далеко'), ...(gift ? [] : ['сватам нечем одарить родню: у вас нет и двух мер']));
     if (v < COURT_MIN && !why.length) why.push(`${b.name} не по сердцу такой ${a.sex === 'f' ? 'жених' : 'брак'}`);
-    out.push({ b, g: bg, v, ok: !why.length, why, gift });
+    out.push({ b, g: bg, v, ok: !why.length, why, gift, moves: wedMover(S, f, m) === a });
   }
   return out.sort((x, y) => (y.ok - x.ok) || (y.v - x.v) || (x.b.id - y.b.id)).slice(0, n);
 }
-function svatyLabel(S, c) { return `Послать сватов к ${nameCase(c.b, 'dative')} в «${c.g.name}»${c.gift ? ` (дары — ${SVAT_GIFT} меры из вашего запаса)` : ''}: ${fem(c.b, 'переедет', 'переедет')} к вам`; }
+function svatyLabel(S, c) {
+  const gift = c.gift ? ` (дары — ${SVAT_GIFT} меры из вашего запаса)` : '';
+  // who moves is the wedding's rule (52-people wedMover): a wife to her husband, a husband to a wife with a house of her own
+  if (c.moves) return `${c.b.sex === 'm' ? `Сосватать вас за ${nameCase(c.b, 'accusative')}` : `Послать сватов к ${nameCase(c.b, 'dative')}`} в «${c.g.name}»${gift}: вы переедете к ${fem(c.b, 'нему', 'ней')}`;
+  return `Послать сватов к ${nameCase(c.b, 'dative')} в «${c.g.name}»${gift}: ${fem(c.b, 'он', 'она')} переедет к вам`;
+}
 function svatyCmd(S, o) {
   const H = S.hero, a = S._a.get(o.by), b = S._a.get(o.to), g = a && a.group && S._g.get(a.group);
   if (!a || !deciding(S, a)) return { ok: false, why: 'сватов шлёт сам герой' };
-  if (!g || g.leader !== a.id) return { ok: false, why: 'сватов шлёт глава деревни' };
+  if (!g || !g.home) return { ok: false, why: 'сватов шлют из своей деревни' };
   if (!b) return { ok: false, why: 'нет такого человека' };
   const c = chiefSvaty(S, a, g, 1e9).find(x => x.b === b);
   if (!c) return { ok: false, why: `к ${nameCase(b, 'dative')} сватов не пошлёшь` };

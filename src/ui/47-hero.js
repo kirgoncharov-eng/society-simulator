@@ -535,7 +535,7 @@ function heirFuture(c) {
 function smallFuture(k, fate) {
   const carer = S._a.get(k.mo) || S._a.get(k.fa), will = !carer && fate && fate.who != null && S._a.get(fate.who);
   const left = 15 - (S.tick - k.t) / 360, f = k.sex === 'f';
-  return [carer ? `растёт у ${carer.name}` : will ? `растить возьмёт ${will.name}` : 'кто будет растить, решат родня и деревня',
+  return [carer ? `растёт у ${SIM.nameCase(carer, 'genitive')}` : will ? `растить возьмёт ${will.name}` : 'кто будет растить, решат родня и деревня',
     left > 0 ? `${f ? 'взрослой' : 'взрослым'} через ${yearsW(Math.ceil(left))}` : `вот-вот ${f ? 'станет взрослой' : 'станет взрослым'}`].join(' · ');
 }
 function speedTo(mode) { const r = document.querySelector(`input[name=sp][value="${mode}"]`); if (r && !r.checked) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); } }

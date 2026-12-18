@@ -730,8 +730,14 @@ const CAMP_MODALS = (() => {
 
       const bornYr = Math.max(0, Math.floor(((H.dead || S.tick) - (p.age || 40) * 360) / 360));
       const diedYr = Math.floor((H.dead || S.tick) / 360);
-      const deadPort = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg({ ...p, age: Math.max(p.age || 58, 58) }, { tag: 'dead' }) : '';
+      const deadPort = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg({ ...p, age: Math.max(p.age || 58, 18) }, { tag: 'dead' }) : '';
       const g0 = p.group != null && S._g.get(p.group);
+      // разбор 5: the screen says what the life ended with — a woman of thirty dead of the plague is not «her age lived out»
+      const fw = (m, w) => p.sex === 'f' ? w : m, why0 = H.will && H.will.id === H.id ? H.will.why : null;
+      const DIED_AS = { sick: fw('Умер от болезни', 'Умерла от болезни'), death: fw('Умер от старости', 'Умерла от старости'), burnout: fw('Умер от истощения и голода', 'Умерла от истощения и голода'),
+        war: fw('Погиб в бою', 'Погибла в бою'), plague: fw('Умер от мора', 'Умерла от мора'), drown: fw('Утонул при переправе', 'Утонула при переправе'),
+        lostAtSea: fw('Ушёл в море и не вернулся', 'Ушла в море и не вернулась'), killed: fw('Убит', 'Убита') };
+      const deathWhy = why0 && DIED_AS[why0] ? `${DIED_AS[why0]} · ${yearsW(Math.floor(p.age || 0))}` : '';
 
       // ИВ7: not the last three lines of the life, but what ties it to each child: who decided the child's lot, the deed
       // of the parent that goes on, what the heir starts with — real records, each with its event (SIM.lineView)
@@ -791,6 +797,7 @@ const CAMP_MODALS = (() => {
         </div>
         <h3 class="cm-dyn-title">Путь ${esc(typeof SIM.nameCase === 'function' ? SIM.nameCase(p, 'genitive') : p.name)} завершён</h3>
         <p class="cm-dyn-sub">г. ${bornYr} – г. ${diedYr}${p.role === 'leader' ? ' · Глава общины' : ''}${g0 ? ` · «${esc(g0.name)}»` : ''}</p>
+        ${deathWhy ? `<p class="cm-dyn-why">${esc(deathWhy)}</p>` : ''}
         ${epTxt ? `<p class="cm-epitaph">«${esc(epTxt)}»</p>` : ''}
         ${H.waitHeir && HERO_UI.heirLost === H.since ? '<p class="cm-warn-line">Наследник не дожил до взрослых лет.</p>' : ''}
         ${heirs.length ? `<div class="cm-sec"><span class="cm-kicker">Кто продолжит род</span><div class="cm-heirs-grid">${heirs.slice(0, 4).map(heirCard).join('')}</div></div>` : ''}

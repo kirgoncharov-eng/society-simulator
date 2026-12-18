@@ -1,6 +1,7 @@
 // КМ10.3 «Обещания — условия власти»: node tools/promise-check.mjs [островов] [--old=путь-к-sim.cjs]
 // The islands 5000 + 7919·i, after each year from the 2nd to the 9th (until m96 only the even years; the scene is rare and
-// the world shuffles with each model change, so it looks in more years). In the largest village the hero is the first grown-up
+// the world shuffles with each model change, so it looks in more years). npm test looks at 4 islands since m97: in the m97
+// world the scene falls on the 4th island (28757, year 8), not on the first two. In the largest village the hero is the first grown-up
 // (not the chief) who already has enough people behind him to take power.
 // 1. Before the gathering: he gives every promise he can.
 //    - Those it speaks to trust him more and are written down as its backers.
