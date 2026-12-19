@@ -129,12 +129,25 @@ function chiefPrice(S, a, g, k) {
       // before the harvest (beginSite); otherwise the family's house may well be raised before it
       const K = BUILD_KINDS[k], now = constructionSeason(S, g) === 'open' && !g.site && !(K && K.window && buildWindow(S, g) < K.window);
       const left = wood - need, fam = heroFamily(S, g, a)[0], nx = g.yardNext && g.yardNext.head !== fam ? S._a.get(g.yardNext.head) : null;
-      if (now && nx && nx.group === g.id) { const hw = yardNextWood(g); out.push(left < hw ? `избу семье ${nameCase(nx, 'genitive')} отложат: на неё останется ${left} ${pl(left, 'бревно', 'бревна', 'брёвен')}, а нужно ${hw}` : `избу семье ${nameCase(nx, 'genitive')} начнут только после`); }
-      if (now && heroHomeOrdered(S, g) && left < roofCost(g)) out.push(`вашу избу отложат: на неё останется ${left} ${pl(left, 'бревно', 'бревна', 'брёвен')}, а нужно ${roofCost(g)}`);
+      if (nx && nx.group === g.id) {
+        const hw = yardNextWood(g);
+        if (now) out.push(left < hw ? `избу семье ${nameCase(nx, 'genitive')} отложат: на неё останется ${left} ${pl(left, 'бревно', 'бревна', 'брёвен')}, а нужно ${hw}` : `избу семье ${nameCase(nx, 'genitive')} начнут только после`);
+        // not now: which goes first is the season's to say (a family under no roof may begin first), but the timber is one
+        else if (left < hw) out.push(`на него и на избу семье ${nameCase(nx, 'genitive')} брёвен вместе не хватит: нужно ${need} и ${hw}, в общине ${wood}`);
+      }
+      if (heroHomeOrdered(S, g) && left < roofCost(g)) out.push(now ? `вашу избу отложат: на неё останется ${left} ${pl(left, 'бревно', 'бревна', 'брёвен')}, а нужно ${roofCost(g)}`
+        : `на него и на вашу избу брёвен вместе не хватит: нужно ${need} и ${roofCost(g)}, в общине ${wood}`);
       const B = H && H.build && H.build.g === g.id ? H.build.k : null;
       const o = CHIEF_BUILD_ORDER.find(x => x !== k && x !== 'field' && x !== B && buildNeed(g, x) && buildNeed(g, x) <= wood && buildNeed(g, x) > left && chiefBuildNeed(S, g, x));
       if (o) out.push(`на ${BUILD_ACC[o]} брёвен уже не хватит`);
     }
+  }
+  // the shrine takes one of the village for good: the priest stands by it, not at work (40-jobs: pray comes first);
+  // a zealous faith's priest condemns a chief who does not keep it (57-faith priestMonth)
+  if (k === 'shrine') {
+    out.push(`при святилище встанет жрец: один из ${n} уже не выйдет на работу`);
+    const f = faithOf(S, g.faith);
+    if (f && f.zeal === 'zealous' && ((a.piety || 0) < 0.35 || a.faith !== g.faith)) out.push(`вера здесь ревностная, а вы ${a.faith !== g.faith ? 'чужой веры' : 'богов забыли'}: жрец сможет осудить вас перед людьми`);
   }
   if (k === 'peace') { const left = g.treasury - chiefGift(g); if (left < n * 2.5) out.push(`в общем амбаре останется ${measN(Math.max(0, left))} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}${left < n * 1.5 ? ' — это мало' : ''}`); }
   if (k === 'raid') {

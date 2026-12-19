@@ -7,6 +7,8 @@
 //      house's timber;
 //    - «в общем амбаре останется X»: the common granary less the gifts;
 //    - «своё дело сезона — … — бросите»: the season's work is the order now, his own is gone.
+// 1б. The chief's season council comes only with a price not weighed within the year (or his own roof in question); in
+//    other seasons he rules on, and nothing he could choose then has a fresh price.
 // 2. A thinning village is named, and the chief can lead it to a neighbour. The island 12919: the hero is the chief of
 //    the smallest village. When the card says «деревня редеет», its numbers are the village's roll of a year ago against
 //    today's; «Увести всех в «X»» on a copy moves every one of them there, the old village is gone, the hero is no chief.
@@ -49,7 +51,7 @@ function order(S, kind, args) {
 }
 
 // 1. the price
-const T = { cards: 0, priced: 0, house: 0, after: 0, peace: 0, own: 0 }, lines = [];
+const T = { cards: 0, priced: 0, house: 0, after: 0, peace: 0, own: 0, both: 0 }, lines = [];
 for (const seed of [5000, 12919, 20838, 28757]) {
   play(seed, 'first', 6 * 360, (S, a, g) => {
     const h0 = hash(SIM, S), A = SIM.heroAim(S, 'chief'); T.cards++;
@@ -59,7 +61,7 @@ for (const seed of [5000, 12919, 20838, 28757]) {
       const at = `${seed} д${S.tick} «${x.label}»`, wood = Math.floor(g.wood || 0), tre = g.treasury, oldK = S.hero.task && S.hero.task.k;
       const fam = x.label.match(/избу семье (\S+) (отложат|начнут только после)/), left = x.label.match(/на неё останется (\d+) \S+, а нужно (\d+)/);
       const peace = x.label.match(/в общем амбаре останется ([\d,]+) \S+ на (\d+)/), own = /своё дело сезона — .* — бросите/.test(x.label);
-      if (!fam && !peace && !own) continue;
+      if (!fam && !peace && !own && !/брёвен вместе не хватит/.test(x.label)) continue;
       T.priced++; if (lines.length < 6) lines.push(at);
       const r = order(S, 'chief', { by: a.id, k: x.arg }); assert.ok(r.ok, `${at}: refused: ${r.why}`);
       if (own) { assert.notEqual(r.C.hero.task.k, oldK, `${at}: his own work goes on`); T.own++; }
@@ -73,6 +75,11 @@ for (const seed of [5000, 12919, 20838, 28757]) {
         assert.notEqual(site.kind, 'house', `${at}: the family's house was begun first`);
         T.house++; if (fam[2] === 'начнут только после') T.after++;
       }
+      const both = x.label.match(/на (?:него|неё|них) и на (?:избу семье \S+|вашу избу) брёвен вместе не хватит: нужно (\d+) и (\d+), в общине (\d+)/);
+      if (both) {
+        T.both++; assert.equal(+both[1], SIM.buildNeed(g, x.arg), `${at}: the building's timber`); assert.equal(+both[3], wood, `${at}: the store`);
+        assert.ok(wood - +both[1] < +both[2], `${at}: there is timber for both`);
+      }
       if (left) {
         // the numbers: the timber the building takes out of today's store, and the family's house's timber
         const need = SIM.buildNeed(g, x.arg);
@@ -82,9 +89,56 @@ for (const seed of [5000, 12919, 20838, 28757]) {
     }
   });
 }
-console.log(`price: карточек ${T.cards}, дел с ценой ${T.priced}: изба семьи ждёт ${T.house} (из них «начнут только после» ${T.after}), дары ${T.peace}, своё дело ${T.own}`);
+console.log(`price: карточек ${T.cards}, дел с ценой ${T.priced}: изба семьи ждёт ${T.house} (из них «начнут только после» ${T.after}), дары ${T.peace}, своё дело ${T.own}, брёвен на двоих ${T.both}`);
 for (const l of lines) console.log(`  ${l}`);
 assert.ok(T.priced >= 3 && T.house >= 1, 'too few priced deeds to check');
+
+// 1б. совет при цене: the chief's season council comes only with a price he has not weighed within the year (or his own
+// roof); in every other season he rules on without it. Answers without «keep», so no habit stands in for the council.
+const K = { asked: 0, quiet: 0 };
+for (const seed of [5000, 12919, 20838]) {
+  const S = SIM.newWorld(seed, {});
+  for (let d = 0; d < 30; d++) SIM.step(S);
+  const g0 = S.groups.filter(g => g.home && !g.dead && S._a.get(g.leader)).sort((p, q) => p.leader - q.leader)[0];
+  SIM.setHero(S, g0.leader);
+  let n = 0; const q = (kind, args) => assert.ok(SIM.queueDayIntent(S, { id: 'k' + ++n, day: S.tick, revision: 1, kind, args }), kind);
+  q('decide', { on: true });
+  const asked = new Set(); let prev = null, task = null;
+  while (S.tick < 6 * 360 && !S.hero.dead) {
+    const a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); if (!a) break;
+    const chief = g && g.home && g.leader === a.id, H = S.hero;
+    for (const x of SIM.heroAsks(S).asks) {
+      if (asked.has(x.id)) continue; asked.add(x.id);
+      if (x.k === 'season' && chief) {
+        const at = `${seed} д${S.tick}`, fresh = (x.priced || []).filter(id => !(prev && S.tick - prev.t < 360 && prev.ids.includes(id)));
+        assert.ok(fresh.length || x.opts.some(o => o[0] === 'roof') || x.stayDeal != null, `${at}: a council with nothing to weigh: ${x.opts.map(o => o[0]).join(', ')}`);
+        for (const o of x.opts) if (['build', 'build2', 'raid', 'peace'].includes(o[0]) && /Цена:/.test(o[2])) {
+          const id = o[0] === 'raid' ? 'raid:' + x.raid : o[0] === 'peace' ? 'peace:' + x.peace : 'b:' + x.build[o[0] === 'build2' ? 1 : 0];
+          assert.ok((x.priced || []).includes(id), `${at}: «${o[1]}» says a price the council does not count`);
+        }
+        prev = { t: S.tick, ids: (x.priced || []).slice() }; K.asked++;
+      }
+      q('answer', { ask: x.id, opt: x.def });
+    }
+    SIM.step(S);
+    const T = S.hero.task;
+    if (T && T !== task && T.quiet) {
+      // the day the season turned without the council: nothing he could choose has a price not weighed within the year
+      // (a site's place found while reading counts in the town's stats, 33-town: the world itself must not change)
+      const core = () => { const o = JSON.parse(SIM.serialize(S)); delete o.stats; return createHash('md5').update(JSON.stringify(o)).digest('hex'); };
+      const a2 = S._a.get(S.hero.id), g2 = S._g.get(a2.group), at = `${seed} д${S.tick}`, h0 = core();
+      const O = SIM.seasonOptions(S, a2, g2);
+      assert.equal(core(), h0, `${at}: reading the council changed the world`);
+      const C = S.hero.council && S.tick - S.hero.council.t < 360 ? S.hero.council.ids : [];
+      assert.deepEqual((O.data.priced || []).filter(id => !C.includes(id)), [], `${at}: a quiet season with a price to weigh`);
+      assert.ok(!O.opts.some(o => o[0] === 'roof'), `${at}: a quiet season while his own roof is in question`);
+      assert.equal(T.k, 'rule', `${at}: the quiet season is not the rule`); K.quiet++;
+    }
+    task = T;
+  }
+}
+console.log(`council: советов ${K.asked}, тихих сезонов ${K.quiet}`);
+assert.ok(K.asked >= 3 && K.quiet >= 6, 'too few councils or quiet seasons to check');
 
 // 2. the thinning village
 const F = { fade: 0, folded: 0 };

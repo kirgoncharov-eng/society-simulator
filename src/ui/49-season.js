@@ -25,7 +25,7 @@ function seasonParts(a) {
   else if (T.k === 'canvass') tail = T.sup != null ? `за вас ${T.sup} из ${T.of}, нужно ${T.need}` : '';
   else if (T.tail != null) tail = T.tail; // m84: the works of a role say themselves
   else if (T.k === 'serve') tail = T.leader && T.leader !== a.name ? `староста ${T.leader} посылает, куда нужно` : 'дел хватает';
-  return { label: SEASON_WORK[T.k] || T.k, tail, last: (T.notes || []).slice(-1)[0] || '', s: T.s, habit: v.habit && v.habit.k ? v.habit : null };
+  return { label: SEASON_WORK[T.k] || T.k, tail, last: (T.notes || []).slice(-1)[0] || '', s: T.s, habit: v.habit && v.habit.k ? v.habit : null, quiet: !!T.quiet };
 }
 // …and in one line
 function seasonLine(a) {
@@ -58,7 +58,7 @@ function seasonPaneHtml(a) {
     ${line ? `<p>${esc(line)}</p><button type="button" data-change-work>${pendingWork() ? "Решение на завтра" : "Сменить дело"}</button>` : '<p class="note">Новый сезон: выберите, чем займётесь.</p>'}
     ${h ? `<p class="note">${esc(habitWords(h))} <small>Когда звать и копить — в «Настройках» внизу.</small></p>`
       : '<p class="note">Чтобы не отвечать каждый сезон, отметьте в вопросе о сезоне «Держаться этого дела».</p>'}
-    ${past.length ? `<ul class="hs-past">${past.map(r => `<li><b>${esc(SEASON_NAME[r.s])}${r.habit ? ' (по привычке)' : ''}:</b> ${esc(r.lines.join('; '))}.</li>`).join('')}</ul>` : ''}</div>`;
+    ${past.length ? `<ul class="hs-past">${past.map(r => `<li><b>${esc(SEASON_NAME[r.s])}${r.habit ? ' (по привычке)' : r.quiet ? ' (без совета)' : ''}:</b> ${esc(r.lines.join('; '))}.</li>`).join('')}</ul>` : ''}</div>`;
 }
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-habit-low],[data-habit-till],[data-habit-off]');
