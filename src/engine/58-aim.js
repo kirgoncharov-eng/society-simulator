@@ -227,13 +227,30 @@ function aimThreats(S, a, g, key) {
   }
   return out.slice(0, 2);
 }
+// without a village (a guide by his stan, one who left, one cast out): the nearest villages, and what each will answer —
+// asylumJudge is the very rule the order asylum runs, so the card does not promise what the village will refuse
+function heroAimAlone(S, a) {
+  const G = a.guide;
+  const near = S.groups.filter(o => o.home && !o.dead).sort((x, y) => Math.hypot(x.home.x - a.x, x.home.y - a.y) - Math.hypot(y.home.x - a.x, y.home.y - a.y)).slice(0, 3);
+  const acts = [], why = [];
+  for (const o of near) {
+    const J = asylumJudge(S, a, o);
+    acts.push({ k: 'cmd', cmd: 'asylum', arg: o.id, label: `${J.ok ? 'Прийти' : 'Просить приюта'} в «${o.name}»`, tip: J.ok ? `Примут: ${J.plus[0]}` : `Откажут: ${J.why[0]}` });
+    why.push(`«${o.name}» — ${J.ok ? `примут: ${J.plus[0]}` : `откажут: ${J.why[0]}`}`);
+  }
+  const block = G
+    ? `Вы проводник у ${G.where}: ${G.led ? `${fem(a, 'вывел', 'вывела')} ${G.led} ${pl(G.led, 'человека', 'человек', 'человек')}, за дорогу ${fem(a, 'получил', 'получила')} ${fmtM(G.fees)}` : 'путников пока не водили'}. Своего поля нет: кормят стан и дорога.`
+    : 'У вас нет своих: без общины нет ни поля, ни крова.';
+  return { key: 'road', title: G ? 'Стан проводника' : 'Найти своих', goal: G ? 'Водить путников или вернуться в деревню' : 'Найти деревню, которая примет', block, note: why.length ? why.join('; ') : null, acts, open: [], threats: [], who: [] };
+}
 // is there anyone to ask for lodging: one of the village with a house of his own (as the pick list asks)
 const aimHosts = (S, a, g) => g.members.some(id => { const m = S._a.get(id); return m && m !== a && m.age >= 16 && m.house && (g.houses || []).some(h => h.id === m.house && h.owner === m.id); });
 // the aims open to the hero now, the nearest first; pick: the one the player chose (kept while it stays open)
 function heroAim(S, pick) {
   const H = S.hero, a = H && !H.dead && S._a.get(H.id); if (!a) return null;
   const g = a.group && S._g.get(a.group);
-  if (!g || !g.home) return { key: 'road', title: 'Осесть на острове', block: g ? `Община «${g.name}» ещё ищет берег: деревни пока нет.` : 'У вас нет своих: без общины нет ни поля, ни крова.', acts: g ? [] : [{ k: 'open', label: 'Просить приюта' }], open: [], threats: [], who: [] };
+  if (g && !g.home) return { key: 'road', title: 'Осесть на острове', block: `Община «${g.name}» ещё ищет берег: деревни пока нет.`, acts: [], open: [], threats: [], who: [] };
+  if (!g) return heroAimAlone(S, a);
   const P = heroPower(S), r = heroRoof(S), R = g.leader === a.id ? heroRival(S) : null;
   const open = [];
   // a chief's own work is the village (Дело вождя): it comes first; his house, his wedding, his children are tabs beside it

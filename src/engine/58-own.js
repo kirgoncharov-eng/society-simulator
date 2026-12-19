@@ -269,6 +269,7 @@ function ownYear(S) { sealYear(S); }
 /* ----- the robber after the chase: shelter, the forest, a confession ----- */
 // asked each month by an outlaw who has robbed: a village takes him in if he has kin there, if it is at feud with the one he
 // robbed, or if it is small and its head is open-handed; it turns him away otherwise
+const ASYLUM_BRING = 5;
 function asylumJudge(S, a, g) {
   const L = S._a.get(g.leader); if (!L) return { ok: false, why: ['там нет главы'] };
   const why = [], plus = [];
@@ -278,10 +279,17 @@ function asylumJudge(S, a, g) {
   if (kinThere) plus.push('там его родня');
   if (feud) plus.push('там рады всякому, кто бил их врагов');
   if (g.members.length < 12 && L.coop > 0.55) plus.push('деревня мала, глава добр к пришлым');
-  if (exiledBy(S, a, g.id)) why.push('эта деревня его уже прогнала');
+  // one who left of his own will is not taken back for five years (exiledBy): the hero is told that, not «прогнала»
+  const selfQuit = !a.robber && !robbed.length && a.quit && a.quit[g.id] && a.exiledFrom !== g.id && !(a.exiled && a.exiled[g.id] && S.tick - a.exiled[g.id] < 360 * 15);
+  if (exiledBy(S, a, g.id)) why.push(selfQuit ? `${fem(a, 'ушёл', 'ушла')} от них сам${fem(a, '', 'а')}: назад не берут ещё ${Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360)} ${pl(Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360), 'год', 'года', 'лет')}` : 'эта деревня его уже прогнала');
   if (robbed.includes(g.id)) why.push('он грабил её же людей');
   if ((a.rep || 0) < -0.5 && !kinThere) why.push('о нём дурная слава');
-  if (!plus.length && !why.length) why.push(`${L.name} не берёт к себе разбойника`);
+  // the world asks shelter only for robbers (outlawMonth); one who never robbed is the hero asking: what he brings counts
+  if (!a.robber && !robbed.length) {
+    if (a.quit && a.quit[g.id] && !exiledBy(S, a, g.id)) plus.push(`там ${fem(a, 'его', 'её')} помнят: ${fem(a, 'ушёл', 'ушла')} сам${fem(a, '', 'а')}, не ${fem(a, 'изгнан', 'изгнана')}`);
+    if (a.wealth >= ASYLUM_BRING) plus.push(`приходит со своим зерном: ${fmtM(a.wealth)}`);
+  }
+  if (!plus.length && !why.length) why.push(`${L.name} не берёт к себе ${a.robber || robbed.length ? 'разбойника' : 'чужого без родни и без зерна'}`);
   return { ok: !why.length && plus.length > 0, why, plus, L };
 }
 function askAsylum(S, a, g, causes) {
@@ -289,9 +297,9 @@ function askAsylum(S, a, g, causes) {
   (a.asked || (a.asked = {}))[g.id] = S.tick;
   if (J.ok) {
     St.taken++;
-    const ev = log(S, 'exile', `«${g.name}» принимает разбойника ${nameCase(a, 'accusative')}: ${J.plus[0]}`, g.home.x, g.home.y, g.hue, { who: [a.id, J.L.id], gs: [g.id], causes, why: sent(J.plus) });
+    const ev = log(S, 'exile', `«${g.name}» принимает ${a.robber ? 'разбойника ' : ''}${nameCase(a, 'accusative')}: ${J.plus[0]}`, g.home.x, g.home.y, g.hue, { who: [a.id, J.L.id], gs: [g.id], causes, why: sent(J.plus) });
     bio(S, a, 'returned', `Находит приют в «${g.name}»`, ev.id);
-    delete a.robber; a.rep = (a.rep || 0) - 0.2; join(S, a, g, J.L.id);
+    if (a.robber) a.rep = (a.rep || 0) - 0.2; delete a.robber; join(S, a, g, J.L.id);
     return { ok: true, ev };
   }
   St.turned++;

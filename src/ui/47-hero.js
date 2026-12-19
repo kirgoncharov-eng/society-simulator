@@ -12,7 +12,11 @@ const measW = v => { const r = Math.round(v * 10) / 10, n = Math.abs(r); return 
 // ИВ0 «Правда экрана»: the hero's roof in the same words on every screen (HUD, hero sheet, council), from SIM.heroRoof
 function heroRoofWords() {
   const r = typeof SIM.heroRoof === 'function' ? SIM.heroRoof(S) : null;
-  if (!r || r.live === 'road') return { text: 'В пути', low: 'в пути', warn: false, tip: 'Община ищет место для деревни', r };
+  if (!r || r.live === 'road') {
+    const a = S.hero && S._a.get(S.hero.id);
+    if (a && !a.group) return a.guide ? { text: 'У стана', low: 'у стана', warn: false, tip: 'Стан проводника у дороги: своего дома в деревне нет', r } : { text: 'Без крова', low: 'без крова', warn: true, tip: 'Вы без общины: ни поля, ни крова, пока деревня не примет', r };
+    return { text: 'В пути', low: 'в пути', warn: false, tip: 'Община ищет место для деревни', r };
+  }
   const ho = r.host && S._a.get(r.host.id), hg = ho ? SIM.nameCase(ho, 'genitive') : '';
   const W = {
     own: ['Свой дом', 'свой дом', false, 'Своя изба защищает зимой'],
@@ -211,6 +215,13 @@ function heroSettingsHtml(a) {
 document.addEventListener('toggle', e => { if (e.target && e.target.classList && e.target.classList.contains('hero-settings')) HERO_UI.settings = e.target.open; }, true);
 // «Слово героя» К1 (58-word): say the village anything; what it made of it. The draft outlives a redraw of the panel.
 document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'heroWordText') HERO_UI.wordDraft = ev.target.value; });
+// шаг 4 к «можно играть»: what the store could buy now, each with its price (SIM.spendView, 58-spend)
+function heroSpendHtml(a) {
+  const V = typeof SIM.spendView === 'function' ? SIM.spendView(S) : null;
+  if (!V || (!V.acts.length && !V.why.length)) return '';
+  const rows = V.acts.map(x => `<li><button type="button" class="evlink" data-hero-cmd="${x.cmd}${x.to != null ? `:${x.to}` : x.cmd === 'dole' ? `:${x.v}` : ''}">${esc(x.label)}</button><br><small>${esc(x.sub)}</small></li>`);
+  return `<div class="rel hero-spend"><b>Ваш запас: ${esc(measW(V.wealth))}</b> <small>(${esc(measW(V.keep))} оставите себе)</small>${rows.length ? `<ul>${rows.join('')}</ul>` : ''}${V.why.length ? `<p class="note">${esc(V.why[0])}.</p>` : ''}</div>`;
+}
 function heroWordHtml(a) {
   const v = SIM.wordView(S), no = SIM.wordWhyNot(S);
   const say = no ? `<p class="note">${esc(no)}</p>` : `<p class="note">${v && v.holders ? `Можно сказать новое слово, но оно заменит прежнее: его держатся ${v.holders}, и они его оставят.` : 'Скажите деревне что угодно, хоть чушь. Люди сами решат, что это значит.'}</p>
@@ -367,8 +378,10 @@ function heroOwnActs(a, g) {
   if (a.guide) lines.push(`<p class="rel"><b>Стан проводника</b> у ${esc(a.guide.where)}: ${sexW(a, 'вывел', 'вывела')} ${a.guide.led}, за дорогу ${sexW(a, 'получил', 'получила')} ${esc(measW(a.guide.fees))}.</p>`);
   const L = g && S._a.get(g.leader);
   if (g && L && L.id !== a.id) {
-    if (!a.guide) acts.push(heroTwoStep('guide', 'Уйти в проводники', 'Уйти из общины и жить у родника или брода, водя путников?'));
-    acts.push(heroTwoStep('leave', 'Уйти из общины', 'Уйти из общины совсем?'));
+    // the price of leaving (exiledBy): the village does not take back for five years one who left it
+    const back = `«${g.name}» назад не возьмёт пять лет`;
+    if (!a.guide) acts.push(heroTwoStep('guide', 'Уйти в проводники', `Уйти из общины и жить у родника или брода, водя путников? Поля не будет, кормят стан и дорога; ${back}.`));
+    acts.push(heroTwoStep('leave', 'Уйти из общины', `Уйти из общины совсем? ${back}; примут ли другие — по родне и зерну.`));
   }
   if (!g && !a.guide) {
     acts.push(a.robWill !== undefined ? `<button type="button" data-hero-cmd="rob:stop">Бросить разбой</button>` : heroTwoStep('rob', 'Выйти на дорогу', 'Грабить путников? Поймают — могут повесить.'));
@@ -381,9 +394,10 @@ function heroOwnActs(a, g) {
   return { acts: acts.join(''), html: lines.join('') };
 }
 function heroTwoStep(cmd, label, ask) {
-  return HERO_UI.sure === cmd ? `<button type="button" class="main" data-hero-cmd="${cmd}" title="${esc(ask)}">Да: ${esc(label.toLowerCase())}</button>` : `<button type="button" data-hero-sure="${cmd}" title="${esc(ask)}">${esc(label)}</button>`;
+  // the question and its price are written under «Да: …», not only in a hover title: an iPad has no hover
+  return HERO_UI.sure === cmd ? `<button type="button" class="main" data-hero-cmd="${cmd}" title="${esc(ask)}">Да: ${esc(label.toLowerCase())}</button>${ask ? `<span class="sure-ask">${esc(ask)}</span>` : ''}` : `<button type="button" data-hero-sure="${cmd}" title="${esc(ask)}">${esc(label)}</button>`;
 }
-const OWN_LABEL = { fold: 'увести деревню', promise: 'дать слово сходу', vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной', chief: 'велеть деревне', give: 'отдать зерно в общий амбар', home: 'велеть ставить избу себе', svaty: 'послать сватов', vira: 'предложить виру', shrine: 'принести дар святилищу', convert: 'принять веру деревни', unpriest: 'отставить жреца', haul: 'велеть возить брёвна' };
+const OWN_LABEL = { fold: 'увести деревню', promise: 'дать слово сходу', vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной', chief: 'велеть деревне', give: 'отдать зерно в общий амбар', home: 'велеть ставить избу себе', svaty: 'послать сватов', vira: 'предложить виру', shrine: 'принести дар святилищу', convert: 'принять веру деревни', unpriest: 'отставить жреца', kinbread: 'отправить хлеба родне', wed: 'справить свадьбу', dole: 'отдать в общий амбар', haul: 'велеть возить брёвна' };
 // a pick of whom to deal with: from the hero's own community
 // who fits the ряд being picked: '' if he does, else why not (one rule for the list, the person card and the map)
 function pickWhy(kind, a, m) {
@@ -441,6 +455,7 @@ function heroRender(force) {
     ${heroFamily(a, g)}
     ${typeof heroPowerHtml === 'function' ? heroPowerHtml(a, g) : ''}
     ${heroActions(a, g)}
+    ${heroSpendHtml(a)}
     ${heroWordHtml(a)}
     ${heroOrdersHtml()}
     ${heroDeals(a)}
@@ -651,7 +666,7 @@ document.addEventListener('click', ev => {
   if (ds.heroCmd) {
     HERO_UI.sure = null;
     const [cmd, arg] = ds.heroCmd.split(':'), args = { by: a.id };
-    if (arg === 'stop') args.stop = true; else if (cmd === 'promise' || cmd === 'chief') args.k = arg; else if (cmd === 'give') args.v = +arg; else if (arg) args.to = +arg;
+    if (arg === 'stop') args.stop = true; else if (cmd === 'promise' || cmd === 'chief') args.k = arg; else if (cmd === 'give' || cmd === 'dole') args.v = +arg; else if (arg) args.to = +arg;
     const who = (cmd === 'court' || cmd === 'guardian' || cmd === 'favor' || cmd === 'vouch') && S._a.get(args.to), target = !who && args.to && S._g.get(args.to);
     HERO_UI.form = null;
     heroOrder(cmd, args, OWN_LABEL[cmd + (arg === 'stop' ? ':stop' : '')] + (who ? ` — ${who.name}` : target ? ` — «${target.name}»` : cmd === 'chief' ? ` — ${t.innerText.split(':')[0].trim().toLowerCase()}` : ''));
