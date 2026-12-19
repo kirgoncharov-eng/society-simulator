@@ -874,7 +874,7 @@ function init3D() {
   plate.insertBefore(V3.ren.domElement, $('v3lab'));
   V3.ctl = new T.OrbitControls(V3.cam, V3.ren.domElement);
   V3.ctl.target.set(500, 0, 520); V3.ctl.enableDamping = true; V3.ctl.dampingFactor = 0.08;
-  V3.ctl.maxPolarAngle = 1.34; V3.ctl.minDistance = 95; V3.ctl.maxDistance = 3200; V3.ctl.update();
+  V3.ctl.maxPolarAngle = 1.34; V3.ctl.minDistance = 36; V3.ctl.maxDistance = 3200; V3.ctl.update();
   V3.ctl.addEventListener('start', () => {
     if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
     if (V3.dragging) { follow = false; V3.fly = null; }
@@ -932,6 +932,7 @@ function init3D() {
   if (!isMob3) {
     // High-frequency watercolor ground brushwork + granite cliffs + rain-slick muddy wheel ruts + cloud shadows (0 extra draw calls!)
     groundMat.onBeforeCompile = shader => {
+      shader.uniforms.uSoilBrush = { value: V3.kit.mats.earth.map };
       shader.uniforms.uCloudTime = V3.cloudUniform;
       shader.uniforms.uRainWet = V3.wetUniform;
       shader.uniforms.uAutumn = V3.autumnUniform;
@@ -940,6 +941,7 @@ function init3D() {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGndWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvGndWNorm = normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz);');
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
+uniform sampler2D uSoilBrush;
 uniform float uCloudTime;
 uniform float uRainWet;
 uniform float uAutumn;
@@ -966,6 +968,10 @@ float gDetF = 1.0 - smoothstep(95.0, 560.0, gCamD);
 // Detect warm sandy dirt roads, dark muddy wheel ruts & packed earth pads (higher red than green)
 float earthMask = clamp((diffuseColor.r - diffuseColor.g) * 6.2 - 0.04, 0.0, 1.0) * smoothstep(0.025, 0.14, diffuseColor.r) * (1.0 - cliffK);
 if (gDetF > 0.005) {
+  // Keep broken strokes attached to the terrain even while orbiting.
+  vec3 soil = texture2D(uSoilBrush, gWP / 24.0).rgb;
+  float tooth = dot(soil, vec3(0.3,0.6,0.1)) - 0.51;
+  diffuseColor.rgb *= 1.0 + tooth * (0.60 + 0.25 * earthMask) * gDetF;
   float nLo = gNoise2(gWP * 0.14) - 0.5;
   float nMid = gNoise2(gWP * 0.68 + vec2(17.3, 9.1)) - 0.5;
   float nHi = gNoise2(gWP * 2.55 + vec2(4.7, 31.4)) - 0.5;
@@ -1354,7 +1360,7 @@ function syncCameraZoom() {
   if (!V3.on || !V3.ctl) return;
   const max = overviewDistance(), range = $('camZoom');
   const distance = V3.cam.position.distanceTo(V3.ctl.target);
-  range.value = Math.round(Math.max(0, Math.min(100, 100 * Math.log(max / distance) / Math.log(max / 110))));
+  range.value = Math.round(Math.max(0, Math.min(100, 100 * Math.log(max / distance) / Math.log(max / V3.ctl.minDistance))));
 }
 function fly3D(x, z, now, distance = 420, overview = false, reframe = false) {
   if (!V3.ctl) return;
@@ -1849,6 +1855,9 @@ function paint3DTexture(W0) {
     }
   }
 
+  for (const g of W0.groups) {
+    for (const h of g.houses || []) if (!h.ruined) paintFoundation3D(t, h, g, winter);
+  }
   V3.tex.needsUpdate = true;
 }
 function setInst(mesh, i, x, y, z, s = 1, ry = 0, sy) { const d = V3.dummy; d.position.set(x, y, z); d.rotation.set(0, ry, 0); d.scale.set(s, sy || s, s); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); }
@@ -2181,11 +2190,6 @@ function rebuildStatic(W0, now) {
   const bridgeCnt = Object.keys(W0.bridge || {}).length;
   const xk = `${W0.seed}|${Math.floor(W0.tick / 30)}|${season}|${C.dark ? 1 : 0}|${curLens}|${V3.padKey}|${fieldTotal}|${hasFieldSite}|${(W0.states || []).length}|${W0.frozen ? 1 : 0}|${W0.roadV}|${W0.trailV || 0}|${typeof wayStateSig === 'function' ? wayStateSig(W0) : ''}|${bridgeCnt}`;
   const texAge = now - (V3.texAt || 0);
-  if (!V3.texKey || (xk !== V3.texKey && (texAge >= 250 || curLens !== V3._lastLens))) {
-    V3.texKey = xk; V3._lastLens = curLens; V3.texAt = now;
-    paint3DTexture(W0);
-  }
-
   const lod = V3.lod ?? 2;
   const lightNow = typeof SIM.daylightHours === 'function' ? SIM.daylightHours(W0.tick) : { sunrise: 6, sunset: 18 };
   const hourNow = dayWatch ? S.minute / 60 : 12;
@@ -2200,14 +2204,19 @@ function rebuildStatic(W0, now) {
   const shoreSig = typeof shoreEvolutionSig3D === 'function' ? shoreEvolutionSig3D(W0) : '';
   const ageBucket = Math.floor((W0.tick || 0) / (360 * 3));
   const objSig = `${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}|${riteSig}|${shSig}|${placeSig}|${shoreSig}|${ageBucket}`;
+  // Match the foundation wash and chimney smoke to the same fitted houses
+  // as the meshes, including the first render after loading a different save.
+  if (objSig !== V3.objKey) rebuildObstacles3D(W0);
+  if (!V3.texKey || (xk !== V3.texKey && (texAge >= 250 || curLens !== V3._lastLens))) {
+    V3.texKey = xk; V3._lastLens = curLens; V3.texAt = now;
+    paint3DTexture(W0);
+  }
+
   if (objSig === V3.objKey) return;
   V3.objKey = objSig;
   V3.objBuilds = (V3.objBuilds || 0) + 1;
   const forges = [];
   const bonfires = [];
-
-  // Sync exact building/well obstacle grid immediately with static geometry!
-  if (typeof rebuildObstacles3D === 'function') rebuildObstacles3D(W0);
 
   // Package 0: rebuild all buildings, yards, B0 structures, sites and palisades via MODEL_REGISTRY + shared instanced pools
   const kit = V3.kit;
@@ -2545,14 +2554,14 @@ function updateAtmosphere3D(W0, now) {
   // Keep directional shadow box centered on camera target and snapped to texels (zero shimmer)
   const tg = V3.ctl.target;
   const dist = V3.cam.position.distanceTo(tg);
-  const half = Math.max(135, Math.min(620, dist * 0.58));
+  const half = Math.max(58, Math.min(620, dist * 0.58));
   if (Math.abs(half - V3.shHalf) > 8) {
     V3.shHalf = half;
     const sc = V3.sun.shadow.camera;
     sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half;
     sc.updateProjectionMatrix();
   }
-  const texel = (half * 2) / 2048;
+  const texel = (V3.shHalf * 2) / 2048;
   const sx = Math.round(tg.x / texel) * texel, sz = Math.round(tg.z / texel) * texel;
   // Real sun arc across the autumn sky: low dramatic morning sun (E), sculptural diagonal noon, low golden sunset (W)!
   const dayFrac = Math.max(0, Math.min(1, (sunHour - light.sunrise) / Math.max(4, light.sunset - light.sunrise)));
@@ -3165,9 +3174,13 @@ function render3D(now) {
         const ang = typeof houseAngle2D === 'function' ? houseAngle2D(hh, g) : 0;
         const fp = typeof houseFootprint === 'function' ? houseFootprint(hh) : { width: 10, depth: 10 };
         const ca = Math.cos(ang), sa = Math.sin(ang);
-        const lx = fp.width * 0.22, lz = -fp.depth * 0.16;
-        const cx = hh.x + lx * ca - lz * sa, cz = hh.y + lx * sa + lz * ca;
-        const kh = hh.kind === 'hall' ? 16.2 : hh.kind === 'long' ? 8.8 : 11.2;
+        const fit = V3.houseFit?.get(`${g.id}:${hh.id}`);
+        const chimney = V3.kit.pools.houseWall && V3.kit.flues.get(hh);
+        const lx = chimney ? chimney.x : fp.width * 0.22;
+        const lz = chimney ? chimney.z : -fp.depth * 0.16;
+        const cx = (fit?.x ?? hh.x) + lx * ca - lz * sa;
+        const cz = (fit?.y ?? hh.y) + lx * sa + lz * ca;
+        const kh = chimney ? chimney.y : hh.kind === 'hall' ? 16.2 : hh.kind === 'long' ? 8.8 : 11.2;
         const aK = winter ? 0.42 : autumnNow ? 0.34 : coolMood ? 0.28 : 0.19;
         emitWisp(cx, gh(hh.x, hh.y) + kh, cz, hh.kind === 'hall' ? 0.94 : 0.74, hh.x * 0.013, winter ? 25 : 21, lod === 0 ? 3 : 6, 0, aK);
       }
