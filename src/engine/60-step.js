@@ -53,7 +53,7 @@ function step(S, plans) {
   inflow(S);
   resolveBeerDeaths(S);
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
-  if (S.hero) { heroDay(S); seasonDay(S); askDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); } // КМ1.3: what the hero came to know today
+  if (S.hero) { heroDay(S); seasonDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); } // КМ1.3: what the hero came to know today
   return work;
 }
 

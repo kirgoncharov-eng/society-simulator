@@ -23,7 +23,7 @@ function choiceLost() {
     heroOrder('answer', s.args, s.label).then(ok => { if (!ok) { CHOICE.said.delete(id); CHOICE.sent.delete(id); } });
   }
 }
-const ASK_ICON = { wed: '❦', retainer: '⚔', faith: '✶', lodge: '⌂', pledge: '⚖', ryadIn: '⚖', feud: '✠' };
+const ASK_ICON = { kid: '☙', wed: '❦', retainer: '⚔', faith: '✶', lodge: '⌂', pledge: '⚖', ryadIn: '⚖', feud: '✠' };
 
 function choiceAsks() { return heroOn() && typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S).asks : []; }
 function resetChoiceUi() {
