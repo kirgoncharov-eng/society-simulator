@@ -211,6 +211,13 @@ function heroSettingsHtml(a) {
 document.addEventListener('toggle', e => { if (e.target && e.target.classList && e.target.classList.contains('hero-settings')) HERO_UI.settings = e.target.open; }, true);
 // «Слово героя» К1 (58-word): say the village anything; what it made of it. The draft outlives a redraw of the panel.
 document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'heroWordText') HERO_UI.wordDraft = ev.target.value; });
+// шаг 4 к «можно играть»: what the store could buy now, each with its price (SIM.spendView, 58-spend)
+function heroSpendHtml(a) {
+  const V = typeof SIM.spendView === 'function' ? SIM.spendView(S) : null;
+  if (!V || (!V.acts.length && !V.why.length)) return '';
+  const rows = V.acts.map(x => `<li><button type="button" class="evlink" data-hero-cmd="${x.cmd}${x.to != null ? `:${x.to}` : ''}">${esc(x.label)}</button><br><small>${esc(x.sub)}</small></li>`);
+  return `<div class="rel hero-spend"><b>Ваш запас: ${esc(measW(V.wealth))}</b> <small>(${esc(measW(V.keep))} оставите себе)</small>${rows.length ? `<ul>${rows.join('')}</ul>` : ''}${V.why.length ? `<p class="note">${esc(V.why[0])}.</p>` : ''}</div>`;
+}
 function heroWordHtml(a) {
   const v = SIM.wordView(S), no = SIM.wordWhyNot(S);
   const say = no ? `<p class="note">${esc(no)}</p>` : `<p class="note">${v && v.holders ? `Можно сказать новое слово, но оно заменит прежнее: его держатся ${v.holders}, и они его оставят.` : 'Скажите деревне что угодно, хоть чушь. Люди сами решат, что это значит.'}</p>
@@ -383,7 +390,7 @@ function heroOwnActs(a, g) {
 function heroTwoStep(cmd, label, ask) {
   return HERO_UI.sure === cmd ? `<button type="button" class="main" data-hero-cmd="${cmd}" title="${esc(ask)}">Да: ${esc(label.toLowerCase())}</button>` : `<button type="button" data-hero-sure="${cmd}" title="${esc(ask)}">${esc(label)}</button>`;
 }
-const OWN_LABEL = { fold: 'увести деревню', promise: 'дать слово сходу', vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной', chief: 'велеть деревне', give: 'отдать зерно в общий амбар', home: 'велеть ставить избу себе', svaty: 'послать сватов', vira: 'предложить виру', shrine: 'принести дар святилищу', convert: 'принять веру деревни', unpriest: 'отставить жреца', haul: 'велеть возить брёвна' };
+const OWN_LABEL = { fold: 'увести деревню', promise: 'дать слово сходу', vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной', chief: 'велеть деревне', give: 'отдать зерно в общий амбар', home: 'велеть ставить избу себе', svaty: 'послать сватов', vira: 'предложить виру', shrine: 'принести дар святилищу', convert: 'принять веру деревни', unpriest: 'отставить жреца', kinbread: 'отправить хлеба родне', wed: 'справить свадьбу', dole: 'отдать в общий амбар', haul: 'велеть возить брёвна' };
 // a pick of whom to deal with: from the hero's own community
 // who fits the ряд being picked: '' if he does, else why not (one rule for the list, the person card and the map)
 function pickWhy(kind, a, m) {
@@ -441,6 +448,7 @@ function heroRender(force) {
     ${heroFamily(a, g)}
     ${typeof heroPowerHtml === 'function' ? heroPowerHtml(a, g) : ''}
     ${heroActions(a, g)}
+    ${heroSpendHtml(a)}
     ${heroWordHtml(a)}
     ${heroOrdersHtml()}
     ${heroDeals(a)}
