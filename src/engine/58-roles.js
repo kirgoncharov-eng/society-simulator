@@ -133,20 +133,23 @@ function roleOptions(S, a, g) {
     opts.push(['rule', 'Править: держать порядок', `Разбирать ссоры, следить за работой, говорить с недовольными. Сейчас недовольных ${un} из ${n - 1}.`]);
     const bs = chiefBuilds(S, g); data.build = bs;
     const HB = S.hero.build, pend = HB && !HB.begun && HB.g === g.id ? orderOpen(S, O => O.n === HB.o) : null; // КМ9.1
+    const priced = data.priced = []; // совет при цене: the options whose price is said
+    const say = (o, P) => { if (P.length) priced.push(o); return priceSay(P); }; // o: what is chosen (b:<kind>, raid:<id>, peace:<id>)
     bs.forEach((k, i) => {
       const need = buildNeed(g, k);
-      opts.push([i ? 'build2' : 'build', `Затеять ${BUILD_ACC[k]}`, `${BUILD_WHY[k]} ${k === 'field' ? 'Работают все свободные руки.' : g.wood >= need ? `Брёвен хватает: нужно ${need}, в общине ${Math.floor(g.wood)}.` : `Нужно ${need} ${pl(need, 'воз', 'воза', 'возов')} брёвен, в общине ${Math.floor(g.wood)}: сперва навозят.`}${seasonOf(S.tick, S.climate) === 0 && k !== 'field' ? ' Зимой не строят: начнут, как сойдёт мороз.' : ''}${pend ? pend.bk === k ? ` Это ваше прежнее слово: ${pend.why}.` : ` Прежнее ваше слово — ${pend.what} (${pend.why}) — будет снято.` : ''}${priceSay(chiefPrice(S, a, g, k))}`]);
+      if (pend && pend.bk !== k) priced.push('b:' + k); // the word he gave before is dropped: that is a price too
+      opts.push([i ? 'build2' : 'build', `Затеять ${BUILD_ACC[k]}`, `${BUILD_WHY[k]} ${k === 'field' ? 'Работают все свободные руки.' : g.wood >= need ? `Брёвен хватает: нужно ${need}, в общине ${Math.floor(g.wood)}.` : `Нужно ${need} ${pl(need, 'воз', 'воза', 'возов')} брёвен, в общине ${Math.floor(g.wood)}: сперва навозят.`}${seasonOf(S.tick, S.climate) === 0 && k !== 'field' ? ' Зимой не строят: начнут, как сойдёт мороз.' : ''}${pend ? pend.bk === k ? ` Это ваше прежнее слово: ${pend.why}.` : ` Прежнее ваше слово — ${pend.what} (${pend.why}) — будет снято.` : ''}${say('b:' + k, chiefPrice(S, a, g, k))}`]);
     });
     const B = raidTarget(S, g);
     if (B && n >= 5) {
       const h = S.hostility[key(g.id, B.id)] || 0, nb = warband(S, g).length; data.raid = B.id;
-      opts.push(['raid', `Готовить набег на «${B.name}»`, `${h >= 0.12 ? `Между деревнями ${hostWord(h)}.` : 'Между деревнями мир: набег сделает их врагами надолго.'} У них в амбаре ${fmtM(B.treasury)}. Воинов у вас ${nb}, ${oddsWord(raidOdds(S, g, B))}. Поход — это раны и смерти, а набег помнят долго.`]);
+      opts.push(['raid', `Готовить набег на «${B.name}»`, `${h >= 0.12 ? `Между деревнями ${hostWord(h)}.` : 'Между деревнями мир.'} У них в амбаре ${fmtM(B.treasury)}. Воинов у вас ${nb}, ${oddsWord(raidOdds(S, g, B))}.${say('raid:' + B.id, chiefPrice(S, a, g, 'raid'))}`]);
     }
     const P = peaceTarget(S, g);
     if (P) {
       const h = S.hostility[key(g.id, P.id)] || 0, gift = Math.round(Math.min(4, Math.max(1, g.treasury * 0.08)) * 10) / 10, LP = S._a.get(P.leader);
       data.peace = P.id; data.gift = gift;
-      opts.push(['peace', h > 0.1 ? `Мириться с «${P.name}»` : `Звать «${P.name}» в союз`, `Послать к ${nameCase(LP, 'dative')} дары: ${fmtM(gift)} из общего амбара. ${h > 0.1 ? `Сейчас между вами ${hostWord(h)}: вражда остынет.` : 'Вражды нет.'} Если вожди сладятся — союз: союзники не воюют и помогают в беде.` + priceSay(chiefPrice(S, a, g, 'peace'))]);
+      opts.push(['peace', h > 0.1 ? `Мириться с «${P.name}»` : `Звать «${P.name}» в союз`, `Послать к ${nameCase(LP, 'dative')} дары: ${fmtM(gift)} из общего амбара. ${h > 0.1 ? `Сейчас между вами ${hostWord(h)}: вражда остынет.` : 'Вражды нет.'} Если вожди сладятся — союз: союзники не воюют и помогают в беде.` + say('peace:' + P.id, chiefPrice(S, a, g, 'peace'))]);
     }
     const rp = retinuePicks(S, g, a), cur = g.members.filter(id => { const m = S._a.get(id); return m && m.patron === a.id; }).length;
     if (n >= 5 && rp.length && a.wealth >= RET_GIFT * rp.length) {

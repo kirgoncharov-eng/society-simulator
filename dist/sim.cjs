@@ -10661,7 +10661,7 @@ function epitaph(S, who) {
     refs.push({ what: legacy, kids, debt: Math.round(a.debt || 0) });
   }
   const deeds = parts.concat(legacy ? [legacy] : []);
-  let text = deeds.length ? `${head}: ${deeds.length > 1 ? deeds.slice(0, -1).join(', ') + ' и ' + deeds[deeds.length - 1] : deeds[0]}.` : (a.age || 99) < 40 ? `${head}: ${f ? 'прожила' : 'прожил'} недолгую жизнь на своём дворе.` : `${head}: ${f ? 'прожила' : 'прожил'} свой век тихо, на своём дворе.`;
+  let text = deeds.length ? `${head}: ${deeds.length > 1 ? deeds.slice(0, -1).join(', ') + ' и ' + deeds[deeds.length - 1] : deeds[0]}.` : (a.age ?? (a.born != null && a.died != null ? (a.died - a.born) / 360 : 99)) < 40 ? `${head}: ${f ? 'прожила' : 'прожил'} недолгую жизнь на своём дворе.` : `${head}: ${f ? 'прожила' : 'прожил'} свой век тихо, на своём дворе.`;
   // ties left to the line: true friends, and an implacable enemy
   const bonds = Object.values(a.bonds || {}), friends = bonds.filter(b => b[0] === 'friend' || b[0] === 'sworn').length, enemies = bonds.filter(b => b[0] === 'enemy').length;
   if (friends || enemies) {
@@ -12998,12 +12998,25 @@ function chiefPrice(S, a, g, k) {
       // before the harvest (beginSite); otherwise the family's house may well be raised before it
       const K = BUILD_KINDS[k], now = constructionSeason(S, g) === 'open' && !g.site && !(K && K.window && buildWindow(S, g) < K.window);
       const left = wood - need, fam = heroFamily(S, g, a)[0], nx = g.yardNext && g.yardNext.head !== fam ? S._a.get(g.yardNext.head) : null;
-      if (now && nx && nx.group === g.id) { const hw = yardNextWood(g); out.push(left < hw ? `избу семье ${nameCase(nx, 'genitive')} отложат: на неё останется ${left} ${pl(left, 'бревно', 'бревна', 'брёвен')}, а нужно ${hw}` : `избу семье ${nameCase(nx, 'genitive')} начнут только после`); }
-      if (now && heroHomeOrdered(S, g) && left < roofCost(g)) out.push(`вашу избу отложат: на неё останется ${left} ${pl(left, 'бревно', 'бревна', 'брёвен')}, а нужно ${roofCost(g)}`);
+      if (nx && nx.group === g.id) {
+        const hw = yardNextWood(g);
+        if (now) out.push(left < hw ? `избу семье ${nameCase(nx, 'genitive')} отложат: на неё останется ${left} ${pl(left, 'бревно', 'бревна', 'брёвен')}, а нужно ${hw}` : `избу семье ${nameCase(nx, 'genitive')} начнут только после`);
+        // not now: which goes first is the season's to say (a family under no roof may begin first), but the timber is one
+        else if (left < hw) out.push(`на него и на избу семье ${nameCase(nx, 'genitive')} брёвен вместе не хватит: нужно ${need} и ${hw}, в общине ${wood}`);
+      }
+      if (heroHomeOrdered(S, g) && left < roofCost(g)) out.push(now ? `вашу избу отложат: на неё останется ${left} ${pl(left, 'бревно', 'бревна', 'брёвен')}, а нужно ${roofCost(g)}`
+        : `на него и на вашу избу брёвен вместе не хватит: нужно ${need} и ${roofCost(g)}, в общине ${wood}`);
       const B = H && H.build && H.build.g === g.id ? H.build.k : null;
       const o = CHIEF_BUILD_ORDER.find(x => x !== k && x !== 'field' && x !== B && buildNeed(g, x) && buildNeed(g, x) <= wood && buildNeed(g, x) > left && chiefBuildNeed(S, g, x));
       if (o) out.push(`на ${BUILD_ACC[o]} брёвен уже не хватит`);
     }
+  }
+  // the shrine takes one of the village for good: the priest stands by it, not at work (40-jobs: pray comes first);
+  // a zealous faith's priest condemns a chief who does not keep it (57-faith priestMonth)
+  if (k === 'shrine') {
+    out.push(`при святилище встанет жрец: один из ${n} уже не выйдет на работу`);
+    const f = faithOf(S, g.faith);
+    if (f && f.zeal === 'zealous' && ((a.piety || 0) < 0.35 || a.faith !== g.faith)) out.push(`вера здесь ревностная, а вы ${a.faith !== g.faith ? 'чужой веры' : 'богов забыли'}: жрец сможет осудить вас перед людьми`);
   }
   if (k === 'peace') { const left = g.treasury - chiefGift(g); if (left < n * 2.5) out.push(`в общем амбаре останется ${measN(Math.max(0, left))} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}${left < n * 1.5 ? ' — это мало' : ''}`); }
   if (k === 'raid') {
@@ -17715,20 +17728,23 @@ function roleOptions(S, a, g) {
     opts.push(['rule', 'Править: держать порядок', `Разбирать ссоры, следить за работой, говорить с недовольными. Сейчас недовольных ${un} из ${n - 1}.`]);
     const bs = chiefBuilds(S, g); data.build = bs;
     const HB = S.hero.build, pend = HB && !HB.begun && HB.g === g.id ? orderOpen(S, O => O.n === HB.o) : null; // КМ9.1
+    const priced = data.priced = []; // совет при цене: the options whose price is said
+    const say = (o, P) => { if (P.length) priced.push(o); return priceSay(P); }; // o: what is chosen (b:<kind>, raid:<id>, peace:<id>)
     bs.forEach((k, i) => {
       const need = buildNeed(g, k);
-      opts.push([i ? 'build2' : 'build', `Затеять ${BUILD_ACC[k]}`, `${BUILD_WHY[k]} ${k === 'field' ? 'Работают все свободные руки.' : g.wood >= need ? `Брёвен хватает: нужно ${need}, в общине ${Math.floor(g.wood)}.` : `Нужно ${need} ${pl(need, 'воз', 'воза', 'возов')} брёвен, в общине ${Math.floor(g.wood)}: сперва навозят.`}${seasonOf(S.tick, S.climate) === 0 && k !== 'field' ? ' Зимой не строят: начнут, как сойдёт мороз.' : ''}${pend ? pend.bk === k ? ` Это ваше прежнее слово: ${pend.why}.` : ` Прежнее ваше слово — ${pend.what} (${pend.why}) — будет снято.` : ''}${priceSay(chiefPrice(S, a, g, k))}`]);
+      if (pend && pend.bk !== k) priced.push('b:' + k); // the word he gave before is dropped: that is a price too
+      opts.push([i ? 'build2' : 'build', `Затеять ${BUILD_ACC[k]}`, `${BUILD_WHY[k]} ${k === 'field' ? 'Работают все свободные руки.' : g.wood >= need ? `Брёвен хватает: нужно ${need}, в общине ${Math.floor(g.wood)}.` : `Нужно ${need} ${pl(need, 'воз', 'воза', 'возов')} брёвен, в общине ${Math.floor(g.wood)}: сперва навозят.`}${seasonOf(S.tick, S.climate) === 0 && k !== 'field' ? ' Зимой не строят: начнут, как сойдёт мороз.' : ''}${pend ? pend.bk === k ? ` Это ваше прежнее слово: ${pend.why}.` : ` Прежнее ваше слово — ${pend.what} (${pend.why}) — будет снято.` : ''}${say('b:' + k, chiefPrice(S, a, g, k))}`]);
     });
     const B = raidTarget(S, g);
     if (B && n >= 5) {
       const h = S.hostility[key(g.id, B.id)] || 0, nb = warband(S, g).length; data.raid = B.id;
-      opts.push(['raid', `Готовить набег на «${B.name}»`, `${h >= 0.12 ? `Между деревнями ${hostWord(h)}.` : 'Между деревнями мир: набег сделает их врагами надолго.'} У них в амбаре ${fmtM(B.treasury)}. Воинов у вас ${nb}, ${oddsWord(raidOdds(S, g, B))}. Поход — это раны и смерти, а набег помнят долго.`]);
+      opts.push(['raid', `Готовить набег на «${B.name}»`, `${h >= 0.12 ? `Между деревнями ${hostWord(h)}.` : 'Между деревнями мир.'} У них в амбаре ${fmtM(B.treasury)}. Воинов у вас ${nb}, ${oddsWord(raidOdds(S, g, B))}.${say('raid:' + B.id, chiefPrice(S, a, g, 'raid'))}`]);
     }
     const P = peaceTarget(S, g);
     if (P) {
       const h = S.hostility[key(g.id, P.id)] || 0, gift = Math.round(Math.min(4, Math.max(1, g.treasury * 0.08)) * 10) / 10, LP = S._a.get(P.leader);
       data.peace = P.id; data.gift = gift;
-      opts.push(['peace', h > 0.1 ? `Мириться с «${P.name}»` : `Звать «${P.name}» в союз`, `Послать к ${nameCase(LP, 'dative')} дары: ${fmtM(gift)} из общего амбара. ${h > 0.1 ? `Сейчас между вами ${hostWord(h)}: вражда остынет.` : 'Вражды нет.'} Если вожди сладятся — союз: союзники не воюют и помогают в беде.` + priceSay(chiefPrice(S, a, g, 'peace'))]);
+      opts.push(['peace', h > 0.1 ? `Мириться с «${P.name}»` : `Звать «${P.name}» в союз`, `Послать к ${nameCase(LP, 'dative')} дары: ${fmtM(gift)} из общего амбара. ${h > 0.1 ? `Сейчас между вами ${hostWord(h)}: вражда остынет.` : 'Вражды нет.'} Если вожди сладятся — союз: союзники не воюют и помогают в беде.` + say('peace:' + P.id, chiefPrice(S, a, g, 'peace'))]);
     }
     const rp = retinuePicks(S, g, a), cur = g.members.filter(id => { const m = S._a.get(id); return m && m.patron === a.id; }).length;
     if (n >= 5 && rp.length && a.wealth >= RET_GIFT * rp.length) {
@@ -19436,16 +19452,36 @@ function seasonOptions(S, a, g) {
   });
   return { opts, help, data: R.data, chief: R.chief };
 }
-function askSeason(S, a, g) {
-  const H = S.hero, s = seasonOf(S.tick, S.climate), { opts, help, data, chief } = seasonOptions(S, a, g);
+function askSeason(S, a, g, O = seasonOptions(S, a, g)) {
+  const H = S.hero, s = seasonOf(S.tick, S.climate), { opts, help, data, chief } = O;
   const last = H.seasons && H.seasons[H.seasons.length - 1];
   const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0]}`, ...last.lines.slice(1)] : [];
   if (H.habitWhy) { why.unshift(`вас позвали: ${H.habitWhy}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
   why.push(`ваш запас — ${fmtM(a.wealth)}; ${SEASON_FLAVOR[s]}`);
   roofChoices(S, a, g, opts, why, data);
+  if (chief) H.council = { t: S.tick, ids: (data.priced || []).slice() }; // what the council weighed: not asked again within the year
   // ИВ0: the default is the work he is already doing (if it is still open to him), not the village's call
   const same = !chief && last && last.key === H.seasonAsked - 1 && last.k !== 'help' && opts.some(p => p[0] === last.k) ? last.k : null;
   ask(S, 'season', { ...data, title: `${SEASON_NOM[s]} ${Math.floor(S.tick / 360)}-го года: чем займётесь?`, why, def: chief ? 'rule' : same || 'serve', opts, help: help.map(t => t.head), s });
+}
+// совет при цене (разбор 6): a chief's council whose choices all cost nothing is no choice: he rules on, and the council
+// is called only when some deed has a price (58-chief chiefPrice) he has not weighed within the year, or his own roof is
+// in question. The deeds stay on his card, prices and all.
+const COUNCIL_AGAIN = 360;
+// Returns true when he went on; else the options read, for the council itself (they are read once: a site's place found
+// while reading counts in the town's stats)
+function quietSeason(S, a, g) {
+  const H = S.hero, O = seasonOptions(S, a, g), { opts, help, data, chief } = O;
+  if (g.leader !== a.id || currentLodging(S, a, g)) return O;
+  if (!chief || opts.some(p => p[0] === 'roof') || !opts.some(p => p[0] === 'rule')) return O;
+  const C = H.council && S.tick - H.council.t < COUNCIL_AGAIN ? H.council.ids : [];
+  if ((data.priced || []).some(id => !C.includes(id))) return O;
+  const x = { ...data, k: 'season', opts, help: help.map(t => t.head), s: seasonOf(S.tick, S.climate) };
+  const r = seasonPick(S, a, x, 'rule', (txt, ok) => ({ ok: ok !== false, said: txt }));
+  if (!r.ok || !H.task) return O;
+  H.task.quiet = 1;
+  const St = S.stats.asks || (S.stats.asks = {}); St.councilQuiet = (St.councilQuiet || 0) + 1;
+  return true;
 }
 
 /* --- the answer --- */
@@ -19563,7 +19599,7 @@ function seasonDay(S) {
   if (g && g.home) promisesDay(S, a, g); // КМ10.3
   if (H.home) chiefHomeDay(S, a, g); // изба вождю (58-chief)
   if (g && g.home && g.leader === a.id) chiefFadeDay(S, a, g); // гибнущая деревня (58-chief)
-  if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season')) { H.seasonAsked = k; if (!habitSeason(S, a, g)) askSeason(S, a, g); } // КМ8: a kept habit goes on without the question
+  if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season')) { H.seasonAsked = k; if (!habitSeason(S, a, g)) { const O = quietSeason(S, a, g); if (O !== true) askSeason(S, a, g, O); } } // КМ8: a kept habit goes on without the question
 }
 function seasonWork(S, a, g, T) {
   T.hid = a.id; T.g = g.id; T.days++;
@@ -19652,7 +19688,7 @@ function seasonEnd(S, a, g, T) {
   if (T.cutter) lines.push(timberAccount(S, T));
   for (const n of T.notes || []) lines.push(n);
   if (Math.abs(gain) >= 0.5) lines.push(`запас ${gain > 0 ? 'вырос' : 'убыл'} на ${fmtM(Math.abs(gain))}`);
-  const rec = { key: T.key, s: T.s, k: T.k, lines, ...(T.habit && { habit: 1 }) };
+  const rec = { key: T.key, s: T.s, k: T.k, lines, ...(T.habit && { habit: 1 }), ...(T.quiet && { quiet: 1 }) };
   (H.seasons || (H.seasons = [])).push(rec); if (H.seasons.length > 8) H.seasons.shift();
   H.task = null; a.htask = null;
 }
@@ -19697,6 +19733,7 @@ function heroSeason(S) {
     if (T.cutter) now.notes.push(timberAccount(S, T));
     if (T.stayDeal && !T.offered) now.notes.push(`помогаете двору, дней — ${T.helpDays} из ${HOST_DAYS}`);
     if (T.habit) now.habit = 1;
+    if (T.quiet) now.quiet = 1;
     if (T.k === 'hunt' && T.days >= 20) now.luck = T.luck > 1.15 ? 'зверя много' : T.luck < 0.8 ? 'зверя мало' : '';
     if (T.k === 'learn') { const M = S._a.get(T.who); now.teacher = M ? M.name : ''; now.craft = CRAFT_WORD[T.job] || ''; now.skill = SKILL_WORD((a.xp && a.xp[T.job]) || 0); }
     if (T.k === 'canvass') { const P = heroPower(S); if (P && P.L) { now.sup = P.n; now.of = P.of; now.need = (Math.floor(P.need * P.of) + 1); } }
@@ -21748,7 +21785,7 @@ function restore(str) {
   return S;
 }
 
-return { heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { seasonOptions, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
