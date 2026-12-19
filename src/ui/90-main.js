@@ -142,7 +142,7 @@ function zoomCamera(value) {
   zoom.value = Math.round(fraction * 100);
   if (V3.on && V3.ready) {
     V3.fly = null;
-    const target = V3.ctl.target, pos = V3.cam.position, distance = overviewDistance() * (110 / overviewDistance()) ** fraction;
+    const target = V3.ctl.target, pos = V3.cam.position, distance = overviewDistance() * (V3.ctl.minDistance / overviewDistance()) ** fraction;
     pos.sub(target).setLength(distance).add(target);
     V3.ctl.update();
   } else vt.z = 5 ** fraction;
