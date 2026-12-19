@@ -1779,9 +1779,28 @@ body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen
     position:fixed;inset:52px 8px 116px 8px;width:auto;max-width:none;max-height:none;z-index:36;
     overflow-y:auto;
   }
+  /* the time buttons stay above the card, the drawer and the story: on an iPad the card covered «Идти» */
+  body.campaign:not(.full-ui) .cardbox,
+  body.campaign:not(.full-ui) .vhist,
+  body.campaign:not(.full-ui) .drawer-shell{bottom:182px}
+  body.campaign:not(.full-ui):has(.camp-hud.has-intents) :is(.cardbox,.vhist,.drawer-shell){bottom:206px}
+  body.campaign:not(.full-ui):has(.camp-hud.has-roof) :is(.cardbox,.vhist,.drawer-shell){bottom:220px}
+  body.campaign:not(.full-ui):has(.camp-hud.has-roof.has-intents) :is(.cardbox,.vhist,.drawer-shell){bottom:244px}
   body.campaign:not(.full-ui) #indPop{
     position:fixed;left:8px;right:8px;top:auto;bottom:116px;transform:none;width:auto;max-width:none;max-height:calc(100svh - 178px);z-index:35;
   }
+}
+
+/* a finger, not a mouse: the time buttons, the tabs of «Моё дело», the close seals are big enough to hit */
+@media (pointer:coarse){
+  .ctd-btn{min-height:40px;padding:0 14px;font-size:13px}
+  .ctd-three .ctd-btn{padding:0 12px}
+  .aim-tab{min-height:34px;padding:0 12px;font-size:12px}
+  .aim-min{width:36px;height:36px;font-size:18px}
+  body.campaign:not(.full-ui) .cardbox .cx,
+  body.campaign:not(.full-ui) .drawer-top .cx,
+  body.campaign:not(.full-ui) #indPopX,
+  body.campaign:not(.full-ui) #vhistx{width:38px;height:38px;min-height:38px;font-size:20px}
 }
 
 /* ---------- И4.2 (Шаг 2): Style V Character & Building Inspector Cards (concept-v2/03 & 04) ---------- */
@@ -2169,8 +2188,10 @@ body.camp-setup .focus.cm-wide .cm-modal{position:relative;display:flex;flex-dir
 .cm-hline .evlink{padding:0 4px;font-size:10.5px}
 .cm-small-row{display:flex;flex-direction:column;gap:4px;cursor:default}
 .cm-end-choice{text-align:center}
-.pt-badge{position:fixed;right:14px;top:58px;z-index:9999;font:11px/1.2 system-ui,sans-serif;color:#7a2b22;background:rgba(255,250,240,.82);border:1px solid rgba(122,43,34,.35);border-radius:10px;padding:3px 8px;cursor:pointer;opacity:.7}
+.pt-badge{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:9999;font:11px/1.2 system-ui,sans-serif;color:#7a2b22;background:rgba(255,250,240,.82);border:1px solid rgba(122,43,34,.35);border-radius:10px;padding:3px 8px;cursor:pointer;opacity:.7}
 .pt-badge:hover{opacity:1}
+/* iPad: the badge sat on the card's «×»; on a narrow screen it goes up between the date and the buttons */
+@media(max-width:900px){.pt-badge{bottom:auto;top:12px}}
 .cm-end-choice .cm-quiet{margin:2px 0 6px}
 .cm-small-heirs{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;width:100%}
 .cm-dyn-foot{display:flex;justify-content:center;padding-top:4px}
