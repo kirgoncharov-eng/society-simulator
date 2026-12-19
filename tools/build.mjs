@@ -1,6 +1,6 @@
-// Build: concatenates engine and UI parts and inlines them into one self-contained page.
-// Usage: node tools/build.mjs   ->  dist/index.html (the page), dist/sim.cjs (engine for Node tools)
-import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
+// Build: concatenates engine and UI parts into dist/index.html, mirrors CC0 assets to dist/assets/, and writes dist/sim.cjs.
+// Usage: node tools/build.mjs   ->  dist/index.html, dist/assets/, dist/sim.cjs
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, rmSync } from 'node:fs';
 import { join, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
@@ -13,15 +13,20 @@ const assetTypes = new Map([
   ['.webp', 'image/webp'],
 ]);
 
-const MAX_MODEL_BYTES = 5_000_000;
+// Г2 budget (MacBook Pro M1 Pro / iPad M1): external assets in dist/assets/ up to 40 MB;
+// compact top-level fallback GLBs (<= 5 MB) stay embedded in dist/index.html so file:// and missing dist/assets/ remain playable.
+const MAX_ASSETS_BYTES = 40_000_000;
+const MAX_EMBED_FALLBACK_BYTES = 5_000_000;
 
-function embeddedAssets() {
+function prepareAssets() {
   const registry = readFileSync(join(root, 'THIRD_PARTY.md'), 'utf8');
   const registered = new Set([...registry.matchAll(/^\|\s*`(src\/assets\/[^`\r\n]+)`\s*\|[^|\r\n]+\|\s*CC0-1\.0\s*\|/gm)]
     .map(match => match[1]));
   const directory = join(root, 'src/assets');
-  const entries = [];
-  let modelBytes = 0;
+  const filesOut = [];
+  const embedded = [];
+  let totalBytes = 0;
+  let embeddedBytes = 0;
 
   function readAssets(relative = '') {
     let files;
@@ -41,19 +46,24 @@ function embeddedAssets() {
         if (!type) throw new Error(`Неподдерживаемый формат ассета: ${path}`);
         if (!registered.has(path)) throw new Error(`Добавьте ${path} с источником и лицензией CC0-1.0 в THIRD_PARTY.md`);
         const bytes = readFileSync(join(directory, name));
-        if (extension === '.glb') {
-          modelBytes += bytes.length;
-          if (modelBytes > MAX_MODEL_BYTES) throw new Error(`Модели GLB занимают больше 5 МБ при добавлении ${path}`);
+        totalBytes += bytes.length;
+        if (totalBytes > MAX_ASSETS_BYTES) throw new Error(`Ассеты занимают больше 40 МБ при добавлении ${path}`);
+        filesOut.push([name, bytes]);
+        // Only top-level fallback GLBs stay embedded inside index.html; heavy/HD packs in subdirectories live strictly in dist/assets/.
+        if (extension === '.glb' && !name.includes('/') && embeddedBytes + bytes.length <= MAX_EMBED_FALLBACK_BYTES) {
+          embeddedBytes += bytes.length;
+          embedded.push([name, `data:${type};base64,${bytes.toString('base64')}`]);
         }
-        entries.push([name, `data:${type};base64,${bytes.toString('base64')}`]);
       }
     }
   }
 
   readAssets();
-  entries.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  filesOut.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  embedded.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
   // Even a filename containing a script closing tag must remain JSON text.
-  return JSON.stringify(Object.fromEntries(entries)).replaceAll('<', '\\u003c');
+  const embeddedJson = JSON.stringify(Object.fromEntries(embedded)).replaceAll('<', '\\u003c');
+  return { filesOut, embeddedJson, totalBytes, embeddedBytes };
 }
 
 // one scope for all engine parts: a second top-level function of the same name silently replaces the first
@@ -126,9 +136,18 @@ const assetReader = `const readEmbeddedAsset = (() => {
 })();`;
 const simScript = '<script id="sim-source">';
 if (!html.includes(simScript)) throw new Error('engine script missing');
-html = html.replace(simScript, () => `<script type="application/json" id="sim-assets">${embeddedAssets()}</script>\n<script>${assetReader}</script>\n${simScript}`);
+const assetPack = prepareAssets();
+html = html.replace(simScript, () => `<script type="application/json" id="sim-assets">${assetPack.embeddedJson}</script>\n<script>${assetReader}</script>\n${simScript}`);
 html = html.replace('/*SIM*/', () => engine).replace('/*UI*/', () => ui).replace('/*ATLAS*/[]', () => atlas);
 mkdirSync(join(root, 'dist'), { recursive: true });
+const distAssets = join(root, 'dist/assets');
+rmSync(distAssets, { recursive: true, force: true });
+mkdirSync(distAssets, { recursive: true });
+for (const [name, bytes] of assetPack.filesOut) {
+  const dest = join(distAssets, name);
+  mkdirSync(dirname(dest), { recursive: true });
+  writeFileSync(dest, bytes);
+}
 writeFileSync(join(root, 'dist/index.html'), html);
 writeFileSync(join(root, 'dist/sim.cjs'), engine);
-console.log(`built dist/index.html (${(html.length / 1024).toFixed(0)} KB) and dist/sim.cjs`);
+console.log(`built dist/index.html (${(html.length / 1024).toFixed(0)} KB), dist/assets/ (${assetPack.filesOut.length} files, ${(assetPack.totalBytes / 1e6).toFixed(2)} MB / 40 MB), and dist/sim.cjs`);

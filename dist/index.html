@@ -27616,11 +27616,37 @@ function drawCauseMap(viewport, root, active) {
     viewport.scrollTop = Math.min(selected.offsetTop, Math.max(0, selected.offsetTop + selected.offsetHeight - viewport.clientHeight));
   }
 }
-/* ---------- Stage B2: Embedded CC0-1.0 GLB Asset Loader (reads ฟ2 readEmbeddedAsset -> THREE.GLTFLoader.parse) ---------- */
-const GLB3D = { ready: false, loaded: [] };
+/* ---------- Stage B2 / Г2: CC0-1.0 GLB Asset Loader (reads dist/assets/ first, falls back to embedded GLBs) ---------- */
+const GLB3D = { ready: false, loaded: [], external: [], embedded: [], missing: [], source: 'none', assetsBase: './assets/' };
+
+function isValidAssetBuffer3D(file, buf) {
+  if (!buf || buf.byteLength < 12) return false;
+  if (file.endsWith('.glb')) return new DataView(buf).getUint32(0, true) === 0x46546c67;
+  return true;
+}
+
+async function readAssetBuffer3D(file) {
+  // Prefer external dist/assets/ over http(s) so large high-detail packs (up to 40 MB) stay outside index.html.
+  // Skip fetch() on file:// to avoid noisy browser CORS errors; fall back seamlessly to embedded models.
+  const canFetch = typeof fetch === 'function' && typeof location !== 'undefined' && location.protocol !== 'file:';
+  if (canFetch) {
+    try {
+      const res = await fetch(GLB3D.assetsBase + file, { cache: 'default' });
+      if (res.ok) {
+        const buf = await res.arrayBuffer();
+        if (isValidAssetBuffer3D(file, buf)) return { buf, source: 'external' };
+      }
+    } catch (_) {}
+  }
+  if (typeof readEmbeddedAsset === 'function') {
+    const buf = readEmbeddedAsset(file);
+    if (isValidAssetBuffer3D(file, buf)) return { buf, source: 'embedded' };
+  }
+  return null;
+}
 
 async function loadEmbeddedModels3D(T) {
-  if (GLB3D.ready || !T || !T.GLTFLoader || typeof readEmbeddedAsset !== 'function') return GLB3D;
+  if (GLB3D.ready || !T || !T.GLTFLoader) return GLB3D;
   const loader = new T.GLTFLoader();
   const manifest = [
     ['house', 'house.glb'],
@@ -27655,24 +27681,31 @@ async function loadEmbeddedModels3D(T) {
     ['shelter', 'shelter.glb']
   ];
 
-  const parseOne = (key, file) => new Promise(resolve => {
-    const buf = readEmbeddedAsset(file);
-    if (!buf) { resolve(); return; }
-    loader.parse(buf, '', gltf => {
-      const parts = {};
-      gltf.scene.traverse(obj => {
-        if (obj.isMesh && obj.geometry) {
-          const name = obj.name || 'mesh';
-          parts[name] = obj.geometry;
-        }
-      });
-      GLB3D[key] = parts;
-      GLB3D.loaded.push(file);
-      resolve();
-    }, () => resolve());
-  });
+  const parseOne = async (key, file) => {
+    const got = await readAssetBuffer3D(file);
+    if (!got) { GLB3D.missing.push(file); return; }
+    await new Promise(resolve => {
+      loader.parse(got.buf, '', gltf => {
+        const parts = {};
+        gltf.scene.traverse(obj => {
+          if (obj.isMesh && obj.geometry) {
+            const name = obj.name || 'mesh';
+            parts[name] = obj.geometry;
+          }
+        });
+        GLB3D[key] = parts;
+        GLB3D.loaded.push(file);
+        if (got.source === 'external') GLB3D.external.push(file);
+        else GLB3D.embedded.push(file);
+        resolve();
+      }, () => { GLB3D.missing.push(file); resolve(); });
+    });
+  };
 
   await Promise.all(manifest.map(([k, f]) => parseOne(k, f)));
+  GLB3D.source = GLB3D.external.length && !GLB3D.embedded.length
+    ? 'dist/assets'
+    : GLB3D.external.length ? 'mixed' : GLB3D.embedded.length ? 'embedded' : 'procedural';
   GLB3D.ready = true;
   return GLB3D;
 }
@@ -40834,7 +40867,7 @@ function set3D(on) {
   (async () => {
     try {
       await loadThree3D();
-      if (typeof loadEmbeddedModels3D === 'function') await loadEmbeddedModels3D(window.THREE);
+      if (typeof loadEmbeddedModels3D === 'function') V3.glb = await loadEmbeddedModels3D(window.THREE);
       if (V3.wanted) {
         init3D();
         if (S) rebuildStatic(S, performance.now());
@@ -41649,13 +41682,14 @@ function wheatGeo(T) {
 function init3D() {
   const T = THREE;
   V3.scene = new T.Scene();
-  const isMob3 = plate.clientWidth < 700 || (navigator.maxTouchPoints > 0 && window.innerWidth < 900);
+  // Г2: MacBook & iPad (including iPad Pro 11 portrait 834x1194) run full Style V; only narrow phone viewports use fallback mode.
+  const isMob3 = Math.min(plate.clientWidth || window.innerWidth, window.innerHeight || 9999) < 600;
   V3.isMob = isMob3;
   V3.cam = new T.PerspectiveCamera(42, 1, 2, 6200);
   V3.cam.position.set(500, 640, 1180);
   V3.ren = new T.WebGLRenderer({ antialias: !isMob3, powerPreference: 'high-performance' });
-  // Retina DPR cap (1.5 on desktop saves ~44% GPU fill-rate at indistinguishable crispness; 1.25 on mobile)
-  V3.ren.setPixelRatio(Math.min(isMob3 ? 1.25 : 1.5, devicePixelRatio || 1));
+  // Г2: full Retina DPR up to 2.0 on MacBook & iPad; compact 1.25 cap on phone fallback.
+  V3.ren.setPixelRatio(Math.min(isMob3 ? 1.25 : 2, devicePixelRatio || 1));
   if (T.SRGBColorSpace) V3.ren.outputColorSpace = T.SRGBColorSpace;
   V3.ren.shadowMap.enabled = !isMob3;
   V3.ren.shadowMap.type = T.PCFSoftShadowMap;
