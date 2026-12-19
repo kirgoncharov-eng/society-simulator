@@ -215,7 +215,7 @@ document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'he
 function heroSpendHtml(a) {
   const V = typeof SIM.spendView === 'function' ? SIM.spendView(S) : null;
   if (!V || (!V.acts.length && !V.why.length)) return '';
-  const rows = V.acts.map(x => `<li><button type="button" class="evlink" data-hero-cmd="${x.cmd}${x.to != null ? `:${x.to}` : ''}">${esc(x.label)}</button><br><small>${esc(x.sub)}</small></li>`);
+  const rows = V.acts.map(x => `<li><button type="button" class="evlink" data-hero-cmd="${x.cmd}${x.to != null ? `:${x.to}` : x.cmd === 'dole' ? `:${x.v}` : ''}">${esc(x.label)}</button><br><small>${esc(x.sub)}</small></li>`);
   return `<div class="rel hero-spend"><b>Ваш запас: ${esc(measW(V.wealth))}</b> <small>(${esc(measW(V.keep))} оставите себе)</small>${rows.length ? `<ul>${rows.join('')}</ul>` : ''}${V.why.length ? `<p class="note">${esc(V.why[0])}.</p>` : ''}</div>`;
 }
 function heroWordHtml(a) {
@@ -659,7 +659,7 @@ document.addEventListener('click', ev => {
   if (ds.heroCmd) {
     HERO_UI.sure = null;
     const [cmd, arg] = ds.heroCmd.split(':'), args = { by: a.id };
-    if (arg === 'stop') args.stop = true; else if (cmd === 'promise' || cmd === 'chief') args.k = arg; else if (cmd === 'give') args.v = +arg; else if (arg) args.to = +arg;
+    if (arg === 'stop') args.stop = true; else if (cmd === 'promise' || cmd === 'chief') args.k = arg; else if (cmd === 'give' || cmd === 'dole') args.v = +arg; else if (arg) args.to = +arg;
     const who = (cmd === 'court' || cmd === 'guardian' || cmd === 'favor' || cmd === 'vouch') && S._a.get(args.to), target = !who && args.to && S._g.get(args.to);
     HERO_UI.form = null;
     heroOrder(cmd, args, OWN_LABEL[cmd + (arg === 'stop' ? ':stop' : '')] + (who ? ` — ${who.name}` : target ? ` — «${target.name}»` : cmd === 'chief' ? ` — ${t.innerText.split(':')[0].trim().toLowerCase()}` : ''));
