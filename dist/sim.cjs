@@ -5097,7 +5097,7 @@ function jobs(S, g, chooseSite = true) {
     stone: stoneNeed ? Math.max(1, Math.round(n * 0.12)) : 0,
     craft: lean ? 0 : (g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n * 1.2) || (n >= 5 && ((g.wool >= 1 || (g.goats || 0) >= 4) && (g.cloth || 0) < n * 0.6)) ? Math.max(1, Math.round(n * 0.1)) : 0,
     farm: farmQuota(season, g.fields.length, pool.length),
-    pray: g.shrine ? 1 : 0,
+    pray: g.shrine && !(g.unpriest > S.tick) ? 1 : 0, // ответ жрецу: a hero chief set the priest aside for a year
     water: g.wNeed || 0,
     fish: g.fboats && (g.landing || g.shoreAt && shoreLanding(S, g)) ? Math.min(g.fboats * 2, Math.ceil(n * 0.3)) : 0,
     herd: herdSize > 0 && season !== 0 ? Math.max(pigWatch, Math.round(herdSize / 15)) : 0,
@@ -13106,13 +13106,18 @@ function chiefAim(S, a, g, out, push) {
     + `${sore && H.share === 'low' && g.take > SHARE_LVL.low + 0.03 ? ` Свою долю вы уже убавили: она снижается от месяца к месяцу.` : ''}${rv}`;
   // who is against him (разбор 3): the avenger first, and whether he would take blood money
   const F = chiefFoes(S, a, g), F0 = F[0], vira = F0 && F0.kind === 'blood' ? chiefVira(S, a, F0.o) : null;
-  // разбор 4: under a fanatic faith a priest strong enough deposes the chief (57-faith priestMonth) — pass 11 lost the
-  // rule so, with nothing on the card; the same terms the world uses: his weight against the chief's, and «godless»
-  const pf = faithOf(S, g.faith), pr = pf && pf.zeal === 'fanatic' && g.members.map(id => S._a.get(id)).find(m => m && m.job === 'pray' && m !== a);
-  if (pr && pr.status > a.status * 0.4) out.block += ` Жрец ${pr.name}: вера «${pf.name}» фанатичная, слово жреца выше слова вождя — ${fem(pr, 'он', 'она')} может низложить вас${(a.piety || 0) < 0.35 || a.faith !== g.faith ? `, и тем скорее, что вы, по ${fem(pr, 'его', 'её')} слову, ${a.faith !== g.faith ? 'держитесь чужой веры' : 'забыли богов'}` : ''}.`;
+  // разбор 4: a priest strong enough deposes the chief (57-faith priestMonth) — pass 11 lost the rule so, with nothing on
+  // the card; ответ жрецу: and now he can answer it
+  const pc = chiefPriest(S, a, g), pr = pc && pc.threat ? pc.P : null;
+  out.block += chiefPriestLine(S, a, g, pc);
   if (F0) out.block += chiefFoeLine(S, F) + (vira && !vira.ok && !vira.cool ? ` Виру ${fem(F0.o, 'он', 'она')} не возьмёт: ${vira.why[0]}.` : '');
-  out.who = [R && !R.quiet && R.you && R.n > 0 ? R.ch : null, pr && pr.status > a.status * 0.4 ? pr.id : null, F0 && F0.o.id, grumble && grumble.id].filter(x => x != null);
+  out.who = [R && !R.quiet && R.you && R.n > 0 ? R.ch : null, pr ? pr.id : null, F0 && F0.o.id, grumble && grumble.id].filter(x => x != null);
   if (vira && vira.ok && F0.kill) push({ k: 'cmd', cmd: 'vira', arg: F0.o.id, label: viraLabel(S, F0, vira) });
+  if (pr) {
+    if (!pc.poor) push({ k: 'cmd', cmd: 'shrine', label: priestGiftLabel(S, pc) });
+    if (pc.alien) push({ k: 'sure', cmd: 'convert', label: priestFaithLabel(S, a, pc), tip: 'Вера — навсегда: обратно её так просто не сменить' });
+    else if (pc.strong) push({ k: 'sure', cmd: 'unpriest', label: priestOffLabel(S, pc), tip: 'Через год у святилища снова встанет жрец — может быть, тот же' });
+  }
   const can = chiefCan(S, a, g), why = chiefWhyNot(S, a, g), give = chiefGive(S, a, g);
   // the deed that answers what the village waits for first
   // a building already ordered and waiting is not undone first thing: another one in its place comes last, if at all
@@ -13352,6 +13357,82 @@ function viraCmd(S, o) {
   bio(S, a, 'wergild', `Платит виру ${nameCase(b, 'dative')}, чтобы оборвать месть`, ev.id);
   bond(S, b, a, 'rival', `${fem(a, 'заплатил', 'заплатила')} виру за ${feudKin(f)}`, 0.4, false, ev.id);
   return { ok: true, took: true };
+}
+
+/* --- ответ жрецу (к «можно играть», шаг 2): a zealous faith's priest condemns a godless or cruel chief and a fanatic
+   one deposes him (57-faith priestMonth). Разбор 4 put that on the card, but the chief could only watch. Three deeds,
+   each with its price on the button and its outcome in the chronicle; the world without a hero never takes them:
+   - a gift to the shrine: grain from his own store to the priest, who keeps silent a year — the world's own priestCool,
+     which already holds the priest's word after a condemnation;
+   - the village's faith: he takes it and is no longer «of a foreign faith»; his kin of the old faith turn from him;
+   - the priest set aside: for a year nobody serves at the shrine (40-jobs gives prayer no hand while g.unpriest), the
+     faithful resent it and the village trusts the chief less; only a chief who weighs more than the priest can. --- */
+const PRIEST_YEAR = 360, PRIEST_OFF_LEGIT = 0.15, PRIEST_OFF_RES = 0.15, PRIEST_KIN_TRUST = 0.2;
+function priestGiftPrice(g) { return Math.min(8, Math.max(3, Math.round(2 + g.members.length * 0.25))); }
+// the priest against this chief, in the terms of priestMonth: null where there is no zealous priest at all
+function chiefPriest(S, a, g) {
+  const f = g && faithOf(S, g.faith); if (!a || !f || !f.zeal || f.zeal === 'warm' || !g.home || g.leader !== a.id) return null;
+  const P = g.members.map(id => S._a.get(id)).find(m => m && m.job === 'pray' && m !== a) || null, off = Math.max(0, (g.unpriest || 0) - S.tick);
+  if (!P && !off) return null;
+  const cruel = !!(g.tyr && g.tyr.L === a.id && S.tick - g.tyr.t < 360 * 5), alien = a.faith !== g.faith, godless = alien || (a.piety || 0) < 0.35;
+  const quiet = Math.max(0, (g.priestCool || 0) - S.tick);
+  const can = f.zeal === 'fanatic' ? !!P && P.status > a.status * 0.4 : cruel || godless;
+  const faithful = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m !== P && m.faith === g.faith);
+  const kin = alien ? kinOf(S, a).filter(o => o.faith && o.faith === a.faith) : [];
+  return { f, P, off, quiet, cruel, alien, godless, threat: can && !quiet && !off, price: priestGiftPrice(g), poor: a.wealth < priestGiftPrice(g), strong: !!P && a.status > P.status, faithful, kin };
+}
+// what the card says of him: the threat and its cause, or how long he keeps silent
+function chiefPriestLine(S, a, g, c) {
+  if (!c) return '';
+  if (c.off) return ` У святилища нет жреца ещё ${c.off} ${pl(c.off, 'день', 'дня', 'дней')}: вы отставили жреца.`;
+  const P = c.P, he = fem(P, 'он', 'она'), his = fem(P, 'его', 'её');
+  if (c.quiet) return ` Жрец ${P.name} молчит ещё ${c.quiet} ${pl(c.quiet, 'день', 'дня', 'дней')}.`;
+  if (!c.threat) return '';
+  const why = c.cruel ? 'вы брали хлеб у голодных' : c.alien ? 'вы держитесь чужой веры' : c.godless ? 'вы забыли богов' : '';
+  return c.f.zeal === 'fanatic'
+    ? ` Жрец ${P.name}: вера «${c.f.name}» фанатичная, слово жреца выше слова вождя — ${he} может низложить вас${why ? `, и тем скорее, что, по ${his} слову, ${why}` : ''}.`
+    : ` Жрец ${P.name}: вера «${c.f.name}» ревностная — ${he} может осудить вас перед людьми: по ${his} слову, ${why}.`;
+}
+function priestGiftLabel(S, c) { return `Принести дар святилищу: ${fmtM(c.price)} из вашего запаса — жрец ${c.P.name} год не скажет против вас слова`; }
+function priestFaithLabel(S, a, c) {
+  const old = faithOf(S, a.faith);
+  return `Принять веру «${c.f.name}»${old ? `: от веры «${old.name}» придётся отречься` : ''}${c.kin.length ? ` — родня по ней (${c.kin.length}) отвернётся` : ''}`;
+}
+function priestOffLabel(S, c) { return `Отставить жреца ${nameCase(c.P, 'accusative')}: год у святилища не будет жреца — ${c.faithful.length} ${pl(c.faithful.length, 'верующий обидится', 'верующих обидятся', 'верующих обидятся')}, вам станут верить меньше`; }
+function priestCmd(S, o, kind) {
+  const a = S._a.get(o.by), g = a && a.group && S._g.get(a.group);
+  if (!a || !deciding(S, a)) return { ok: false, why: 'это решает сам герой' };
+  const c = chiefPriest(S, a, g); if (!c || !c.P || c.off) return { ok: false, why: 'жрец не грозит вам' };
+  const P = c.P, f = c.f, hue = f.hue, at = [g.home.x, g.home.y];
+  if (kind === 'gift') {
+    if (c.quiet) return { ok: false, why: `жрец и так молчит ещё ${c.quiet} ${pl(c.quiet, 'день', 'дня', 'дней')}` };
+    if (c.poor) return { ok: false, why: `на дар нужно ${fmtM(c.price)}, у вас ${fmtM(Math.max(0, a.wealth))}` };
+    a.wealth -= c.price; P.wealth += c.price; g.priestCool = S.tick + PRIEST_YEAR; P.trust[a.id] = clamp((P.trust[a.id] || 0) + 0.15, -1, 1);
+    const ev = log(S, 'faith', `Вождь ${a.name} приносит святилищу «${g.name}» ${fmtM(c.price)}: жрец ${P.name} год не скажет против ${fem(a, 'него', 'неё')} слова`, ...at, hue,
+      { why: sent([`${f.name} — вера ${FAITH_CHAR.zeal.words[f.zeal]}: ${f.zeal === 'fanatic' ? 'жрец мог низложить вождя' : 'жрец мог осудить вождя перед людьми'}`, 'дар кормит жреца, а не деревню']), who: [a.id, P.id], gs: [g.id] });
+    bio(S, a, 'faith', `Приносит дар святилищу, чтобы жрец ${P.name} молчал`, ev.id);
+    return { ok: true };
+  }
+  if (kind === 'faith') {
+    if (!c.alien) return { ok: false, why: `вы и так держитесь веры «${f.name}»` };
+    const old = faithOf(S, a.faith);
+    const ev = log(S, 'faith', `Вождь ${a.name} принимает веру «${f.name}»${old ? ` и отрекается от веры «${old.name}»` : ''}`, ...at, hue,
+      { why: sent([`жрец ${P.name} попрекал вождя чужой верой`, c.kin.length ? `родня по старой вере (${c.kin.map(o => o.name).slice(0, 3).join(', ')}) этого не простит` : '']), who: [a.id, P.id, ...c.kin.map(o => o.id)].slice(0, 6), gs: [g.id] });
+    joinFaith(S, a, g.faith, 'chief', ev.id); a.piety = Math.max(a.piety || 0, 0.4);
+    for (const o of c.kin) { o.trust[a.id] = clamp((o.trust[a.id] || 0) - PRIEST_KIN_TRUST, -1, 1); bond(S, o, a, 'rival', `${fem(a, 'отрёкся', 'отреклась')} от нашей веры`, 0.2, false, ev.id); }
+    return { ok: true };
+  }
+  if (kind === 'off') {
+    if (!c.strong) return { ok: false, why: `жрец ${P.name} весит в деревне не меньше вас: отставить ${fem(P, 'его', 'её')} вы не можете` };
+    g.unpriest = S.tick + PRIEST_YEAR; g.legit = Math.max(0.1, g.legit - PRIEST_OFF_LEGIT);
+    for (const m of c.faithful) m.res = clamp(m.res + PRIEST_OFF_RES * (m.piety === undefined ? 0.5 : m.piety) * 2, 0, 1);
+    const ev = log(S, 'faith', `Вождь ${a.name} отставляет жреца ${nameCase(P, 'accusative')}: год у святилища «${g.name}» никто не служит`, ...at, hue,
+      { why: sent([`${f.name} — вера ${FAITH_CHAR.zeal.words[f.zeal]}: ${f.zeal === 'fanatic' ? 'жрец мог низложить вождя' : 'жрец мог осудить вождя перед людьми'}`, `верующие (${c.faithful.length}) обижены, вождю верят меньше`]), who: [a.id, P.id], gs: [g.id] });
+    bond(S, P, a, 'rival', `${fem(a, 'отставил', 'отставила')} меня от святилища`, 0.5, false, ev.id);
+    bio(S, a, 'faith', `Отставляет жреца ${nameCase(P, 'accusative')} от святилища`, ev.id); bio(S, P, 'faith', `Отставлен${fem(P, '', 'а')} от святилища вождём ${nameCase(a, 'instrumental')}`, ev.id);
+    return { ok: true };
+  }
+  return { ok: false, why: 'нет такого дела' };
 }
 
 /* --- брёвна для велённого (разбор 4): a chief's granary and his own house waited for years «ждёт брёвен: 0 из 8, возить
@@ -20427,6 +20508,9 @@ const HERO_CMD = {
   home: { args: { by: 'id' }, run: (S, o) => homeCmd(S, o) },
   svaty: { args: { by: 'id', to: 'id' }, run: (S, o) => svatyCmd(S, o) },
   vira: { args: { by: 'id', to: 'id' }, run: (S, o) => viraCmd(S, o) },
+  shrine: { args: { by: 'id' }, run: (S, o) => priestCmd(S, o, 'gift') },
+  convert: { args: { by: 'id' }, run: (S, o) => priestCmd(S, o, 'faith') },
+  unpriest: { args: { by: 'id' }, run: (S, o) => priestCmd(S, o, 'off') },
   haul: { args: { by: 'id' }, run: (S, o) => haulCmd(S, o) },
   fold: { args: { by: 'id', to: 'id' }, run: (S, o) => foldCmd(S, o) },
   word: { args: { by: 'id', text: 'text' }, run: (S, o) => wordCmd(S, o) } // «Слово героя» К1 (58-word)
@@ -21982,7 +22066,7 @@ function restore(str) {
   return S;
 }
 
-return { seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
