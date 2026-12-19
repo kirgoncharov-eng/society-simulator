@@ -12621,6 +12621,7 @@ function heroAimAlone(S, a) {
   const block = G
     ? `Вы проводник у ${G.where}: ${G.led ? `${fem(a, 'вывел', 'вывела')} ${G.led} ${pl(G.led, 'человека', 'человек', 'человек')}, за дорогу ${fem(a, 'получил', 'получила')} ${fmtM(G.fees)}` : 'путников пока не водили'}. Своего поля нет: кормят стан и дорога.`
     : 'У вас нет своих: без общины нет ни поля, ни крова.';
+  acts.sort((x, y) => /^Примут/.test(y.tip) - /^Примут/.test(x.tip)); // a village that takes him in comes first, as the main deed
   return { key: 'road', title: G ? 'Стан проводника' : 'Найти своих', goal: G ? 'Водить путников или вернуться в деревню' : 'Найти деревню, которая примет', block, note: why.length ? why.join('; ') : null, acts, open: [], threats: [], who: [] };
 }
 // is there anyone to ask for lodging: one of the village with a house of his own (as the pick list asks)

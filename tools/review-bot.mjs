@@ -39,7 +39,7 @@ await p.evaluate(ms => window.__labTempo.dayMs(ms), DAYMS);
 
 const BAD = /undefined|NaN|\[object|null(?![а-я])/;
 const read = () => p.evaluate(() => {
-  const S = window.__lab(), t = id => { const e = document.getElementById(id); return e && !e.hidden && e.offsetParent !== null ? e.innerText.replace(/\n{2,}/g, '\n').slice(0, 1500) : null; };
+  const S = window.__lab(), t = id => { const e = document.getElementById(id); return e && !e.hidden && e.getClientRects().length ? e.innerText.replace(/\n{2,}/g, '\n').slice(0, 1500) : null; };
   const f = document.getElementById('focus');
   const h = S && S.hero && S._a.get(S.hero.id);
   return {

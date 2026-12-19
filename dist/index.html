@@ -15814,6 +15814,7 @@ function heroAimAlone(S, a) {
   const block = G
     ? `Вы проводник у ${G.where}: ${G.led ? `${fem(a, 'вывел', 'вывела')} ${G.led} ${pl(G.led, 'человека', 'человек', 'человек')}, за дорогу ${fem(a, 'получил', 'получила')} ${fmtM(G.fees)}` : 'путников пока не водили'}. Своего поля нет: кормят стан и дорога.`
     : 'У вас нет своих: без общины нет ни поля, ни крова.';
+  acts.sort((x, y) => /^Примут/.test(y.tip) - /^Примут/.test(x.tip)); // a village that takes him in comes first, as the main deed
   return { key: 'road', title: G ? 'Стан проводника' : 'Найти своих', goal: G ? 'Водить путников или вернуться в деревню' : 'Найти деревню, которая примет', block, note: why.length ? why.join('; ') : null, acts, open: [], threats: [], who: [] };
 }
 // is there anyone to ask for lodging: one of the village with a house of his own (as the pick list asks)
@@ -40187,8 +40188,27 @@ function sideAsksRender() {
   el.innerHTML = w.length ? `<em>Ждут вашего слова · ${w.length}</em>${w.map(sideRowHtml).join('')}` : '';
 }
 const titleActiveNow = () => document.body.classList.contains('title-screen');
+// Итоговый разбор: a question card the world has already settled (its days ran out, the hero died, the village changed)
+// stayed on screen, and its buttons did nothing — a chief's «Сколько рук на новое поле?» for 320 days. It goes away,
+// and the goal bar says what the rule decided.
+function choiceStale() {
+  if (CHOICE.open == null || $('focus').hidden) return false;
+  if (choiceAsks().some(y => y.id === CHOICE.open)) return false;
+  choiceAside();
+  return true;
+}
+// «Подумать потом» for whatever card is open: the question waits aside with its days (the player's time buttons do this
+// too: «Идти» or «До следующей сцены» over an open card ran the clock under it — итоговый разбор)
+function choiceAside() {
+  if (CHOICE.open == null) return false;
+  const box = $('focus'); box.hidden = true; box.classList.remove('cm-wide', 'dock-side');
+  CHOICE.open = null;
+  if (typeof heroGuideRender === 'function') heroGuideRender(true);
+  return true;
+}
 function choiceTick() {
   if (!heroOn()) { yearTick(); return; }
+  choiceStale();
   if ($('focus').hidden && !focusEv && stopForChoice()) return;
   if ($('focus').hidden && !focusEv && CHOICE.open == null && typeof lifeStop === 'function' && lifeStop()) return; // ИВ1
   yearTick();
@@ -40217,7 +40237,8 @@ document.addEventListener('click', async ev => {
   if (!t || !S || !heroOn()) return;
   if (t.dataset.askOpen) { const x = choiceAsks().find(y => y.id === +t.dataset.askOpen); if (x) choiceCard(x); return; }
   const [id, opt] = t.dataset.askOpt.split(':'), x = choiceAsks().find(y => y.id === +id);
-  if (!x || CHOICE.sent.has(x.id)) return;
+  if (!x) { if (CHOICE.open === +id) { choiceAside(); resumeTime(); } return; }
+  if (CHOICE.sent.has(x.id)) return;
   const label = (x.opts.find(o => o[0] === opt) || [])[1] || opt;
   // СХ.3: an answer from the list aside does not touch the clock; an answer in the council keeps the council open
   const aside = !!t.closest('#campAsks'), council = !aside && !!$('focus').querySelector('.cm-council');
@@ -52117,6 +52138,7 @@ const CAMP_HUD = (() => {
           return;
         }
         if (act === 'pause' || act === 'go') { // ИВ3: the player's own pause and go
+          if (act === 'go' && typeof choiceAside === 'function') choiceAside(); // an open question waits aside, not under a running clock
           if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
           if (typeof ffEnd === 'function') ffEnd();
           if ((act === 'go') !== playing) $('play')?.click(); else holdTime(act === 'pause');
@@ -52131,6 +52153,7 @@ const CAMP_HUD = (() => {
           return;
         }
         if (act === 'ff') {
+          if (typeof choiceAside === 'function') choiceAside();
           if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
           if (typeof CHOICE !== 'undefined' && CHOICE.ff) {
             ffEnd(); holdTime(true);

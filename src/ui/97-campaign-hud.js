@@ -819,6 +819,7 @@ const CAMP_HUD = (() => {
           return;
         }
         if (act === 'pause' || act === 'go') { // ИВ3: the player's own pause and go
+          if (act === 'go' && typeof choiceAside === 'function') choiceAside(); // an open question waits aside, not under a running clock
           if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
           if (typeof ffEnd === 'function') ffEnd();
           if ((act === 'go') !== playing) $('play')?.click(); else holdTime(act === 'pause');
@@ -833,6 +834,7 @@ const CAMP_HUD = (() => {
           return;
         }
         if (act === 'ff') {
+          if (typeof choiceAside === 'function') choiceAside();
           if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
           if (typeof CHOICE !== 'undefined' && CHOICE.ff) {
             ffEnd(); holdTime(true);

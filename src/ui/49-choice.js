@@ -129,8 +129,27 @@ function sideAsksRender() {
   el.innerHTML = w.length ? `<em>Ждут вашего слова · ${w.length}</em>${w.map(sideRowHtml).join('')}` : '';
 }
 const titleActiveNow = () => document.body.classList.contains('title-screen');
+// Итоговый разбор: a question card the world has already settled (its days ran out, the hero died, the village changed)
+// stayed on screen, and its buttons did nothing — a chief's «Сколько рук на новое поле?» for 320 days. It goes away,
+// and the goal bar says what the rule decided.
+function choiceStale() {
+  if (CHOICE.open == null || $('focus').hidden) return false;
+  if (choiceAsks().some(y => y.id === CHOICE.open)) return false;
+  choiceAside();
+  return true;
+}
+// «Подумать потом» for whatever card is open: the question waits aside with its days (the player's time buttons do this
+// too: «Идти» or «До следующей сцены» over an open card ran the clock under it — итоговый разбор)
+function choiceAside() {
+  if (CHOICE.open == null) return false;
+  const box = $('focus'); box.hidden = true; box.classList.remove('cm-wide', 'dock-side');
+  CHOICE.open = null;
+  if (typeof heroGuideRender === 'function') heroGuideRender(true);
+  return true;
+}
 function choiceTick() {
   if (!heroOn()) { yearTick(); return; }
+  choiceStale();
   if ($('focus').hidden && !focusEv && stopForChoice()) return;
   if ($('focus').hidden && !focusEv && CHOICE.open == null && typeof lifeStop === 'function' && lifeStop()) return; // ИВ1
   yearTick();
@@ -159,7 +178,8 @@ document.addEventListener('click', async ev => {
   if (!t || !S || !heroOn()) return;
   if (t.dataset.askOpen) { const x = choiceAsks().find(y => y.id === +t.dataset.askOpen); if (x) choiceCard(x); return; }
   const [id, opt] = t.dataset.askOpt.split(':'), x = choiceAsks().find(y => y.id === +id);
-  if (!x || CHOICE.sent.has(x.id)) return;
+  if (!x) { if (CHOICE.open === +id) { choiceAside(); resumeTime(); } return; }
+  if (CHOICE.sent.has(x.id)) return;
   const label = (x.opts.find(o => o[0] === opt) || [])[1] || opt;
   // СХ.3: an answer from the list aside does not touch the clock; an answer in the council keeps the council open
   const aside = !!t.closest('#campAsks'), council = !aside && !!$('focus').querySelector('.cm-council');
