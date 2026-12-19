@@ -28,7 +28,7 @@ function set3D(on) {
   (async () => {
     try {
       await loadThree3D();
-      if (typeof loadEmbeddedModels3D === 'function') await loadEmbeddedModels3D(window.THREE);
+      if (typeof loadEmbeddedModels3D === 'function') V3.glb = await loadEmbeddedModels3D(window.THREE);
       if (V3.wanted) {
         init3D();
         if (S) rebuildStatic(S, performance.now());
@@ -843,13 +843,14 @@ function wheatGeo(T) {
 function init3D() {
   const T = THREE;
   V3.scene = new T.Scene();
-  const isMob3 = plate.clientWidth < 700 || (navigator.maxTouchPoints > 0 && window.innerWidth < 900);
+  // Г2: MacBook & iPad (including iPad Pro 11 portrait 834x1194) run full Style V; only narrow phone viewports use fallback mode.
+  const isMob3 = Math.min(plate.clientWidth || window.innerWidth, window.innerHeight || 9999) < 600;
   V3.isMob = isMob3;
   V3.cam = new T.PerspectiveCamera(42, 1, 2, 6200);
   V3.cam.position.set(500, 640, 1180);
   V3.ren = new T.WebGLRenderer({ antialias: !isMob3, powerPreference: 'high-performance' });
-  // Retina DPR cap (1.5 on desktop saves ~44% GPU fill-rate at indistinguishable crispness; 1.25 on mobile)
-  V3.ren.setPixelRatio(Math.min(isMob3 ? 1.25 : 1.5, devicePixelRatio || 1));
+  // Г2: full Retina DPR up to 2.0 on MacBook & iPad; compact 1.25 cap on phone fallback.
+  V3.ren.setPixelRatio(Math.min(isMob3 ? 1.25 : 2, devicePixelRatio || 1));
   if (T.SRGBColorSpace) V3.ren.outputColorSpace = T.SRGBColorSpace;
   V3.ren.shadowMap.enabled = !isMob3;
   V3.ren.shadowMap.type = T.PCFSoftShadowMap;
