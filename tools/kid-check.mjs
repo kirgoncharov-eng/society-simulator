@@ -5,7 +5,8 @@
 //    policy: always the wise woman (or the mother, where there is none), always the mother, always fate. Each card names
 //    the causes and the odds; the wise woman costs the price said and the woman gets it; the mother does not work the
 //    days said; the illness ends within the days said; a child who dies is in the hero's life with its causes.
-// 3. The measure: children of the hero lost to illness per policy, and the deaths per child-year against the world's.
+// 3. The measure: the same heroes' children with no answers at all (a hero who does not decide: the world's own roll),
+//    and per policy the share of the ill who die and the deaths per 100 child-years.
 // 4. With --old: the world without a hero is the previous build's, byte for byte.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -19,17 +20,6 @@ const NS = +(arg('seeds') || 12);
 const hash = (M, S) => createHash('md5').update(M.serialize(S)).digest('hex');
 const SEEDS = [5000, 9001, 12919, 20838, 28757, 3141, 4242, 1234, 8888, 777, 2024, 6060, 7171, 1111, 3333, 5555].slice(0, NS);
 
-// 3. the world's own rate: child deaths per child-year with no hero
-function worldRate() {
-  let dead = 0, ky = 0;
-  for (const seed of SEEDS.slice(0, 6)) {
-    const S = SIM.newWorld(seed, {}); for (let d = 0; d < 400; d++) SIM.step(S);
-    const d0 = S.stats.childDeaths || 0;
-    for (let d = 0; d < 360 * 10; d++) { SIM.step(S); if (S.tick % 30 === 0) ky += S.kids.length / 12; }
-    dead += (S.stats.childDeaths || 0) - d0;
-  }
-  return { dead, ky, rate: dead / ky };
-}
 // the hero: a parent of the most small children in a village, after 400 days
 function heroOf(S) {
   const n = new Map(); for (const k of S.kids) if ((S.tick - k.t) / 360 < 5) for (const p of [k.mo, k.fa]) if (p) n.set(p, (n.get(p) || 0) + 1);
@@ -41,7 +31,7 @@ function play(seed, pol) {
   const a = heroOf(S); if (!a) return null;
   SIM.setHero(S, a.id); const hid = a.id;
   let n = 0; const q = (kind, args) => assert.ok(SIM.queueDayIntent(S, { id: 'p' + ++n, day: S.tick, revision: 1, kind, args }), kind);
-  q('decide', { on: true });
+  if (pol !== 'none') q('decide', { on: true });
   const asked = new Set(), R = { cards: 0, heal: 0, sit: 0, fate: 0, died: 0, up: 0, ky: 0 }, open = new Map();
   while (S.tick < 400 + 360 * 10 && !S.hero.dead && S.hero.id === hid) {
     const me = S._a.get(hid);
@@ -64,6 +54,7 @@ function play(seed, pol) {
       R[opt]++; open.set(x.ill, { t: t0, opt });
     }
     SIM.step(S);
+    if (pol === 'none') for (const e of Object.values(S.hero.mem || {})) if (e.type === 'death' && !e.rel && e.t === S.tick) R.died++;
     if (S.tick % 30 === 0) R.ky += S.kids.filter(k => k.mo === hid || k.fa === hid).length / 12;
     for (const [ill, o] of open) {
       const k = S.kids.find(c => c.ill && c.ill.n === ill);
@@ -78,18 +69,16 @@ function play(seed, pol) {
   return R;
 }
 
-const W = worldRate();
 const T = {};
-for (const pol of ['fate', 'sit', 'heal']) {
+for (const pol of ['none', 'fate', 'sit', 'heal']) {
   const A = { runs: 0, cards: 0, heal: 0, sit: 0, fate: 0, died: 0, up: 0, ky: 0 };
   for (const seed of SEEDS) { const R = play(seed, pol); if (!R) continue; A.runs++; for (const k in R) A[k] += R[k]; }
-  T[pol] = { 'проходов': A.runs, 'карточек': A.cards, 'знахарка/мать/судьба': `${A.heal}/${A.sit}/${A.fate}`, 'умерло от хвори': A.died, 'поправились': A.up,
+  T[pol] = { 'проходов': A.runs, 'карточек': A.cards, 'знахарка/мать/судьба': `${A.heal}/${A.sit}/${A.fate}`, 'умерло': A.died, 'доля умерших среди заболевших': A.cards ? Math.round(100 * A.died / A.cards) / 100 : '-', 'поправились': A.up,
     'смертей на 100 детей в год': Math.round(1000 * A.died / Math.max(1e-9, A.ky)) / 10 };
-  assert.ok(A.cards >= 10, `${pol}: too few illnesses to measure (${A.cards})`);
+  if (pol !== 'none') assert.ok(A.cards >= 10, `${pol}: too few illnesses to measure (${A.cards})`);
 }
-T['мир без героя'] = { 'смертей на 100 детей в год': Math.round(1000 * W.rate) / 10, 'умерло от хвори': W.dead };
 console.table(T);
-const f = T.fate['умерло от хвори'] / Math.max(1, T.fate['карточек']), h = T.heal['умерло от хвори'] / Math.max(1, T.heal['карточек']);
+const f = T.fate['умерло'] / Math.max(1, T.fate['карточек']), h = T.heal['умерло'] / Math.max(1, T.heal['карточек']);
 assert.ok(h < f, `the wise woman saves no one: ${h} vs ${f}`);
 if (OLD) {
   for (const seed of [5000, 12919]) {
