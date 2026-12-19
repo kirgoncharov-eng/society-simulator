@@ -69,7 +69,7 @@ function lifeStop() {
 // who the event is to the hero, in one line
 function lifeYou(e, a) {
   if (e.secret) return 'Вам рассказали. Это тайна: о ней знают немногие.';
-  if (e.type === 'birth') return 'Ваш ребёнок';
+  if (e.type === 'birth' || e.type === 'kid') return 'Ваш ребёнок';
   if (e.id < 0 && e.type === 'death') return e.rel === 'spouse' ? sexW(a, 'Ваша жена', 'Ваш муж') : 'Ваш ребёнок';
   const fam = lifeFamily(a), ids = lifeIds(e);
   if (ids.includes(a.id)) return 'Вы — участник';

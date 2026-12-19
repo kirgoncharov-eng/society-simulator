@@ -80,11 +80,11 @@ function heroLifeBirth(S, mo, fa, sex) {
     why: sent([`мать — ${mo.name}${fa ? `, отец — ${fa.name}` : ''}`, g ? `${sex === 'f' ? 'родилась' : 'родился'} в «${g.name}»` : '', `детей у вас теперь ${n}`]), kid: sex });
 }
 // a child of the hero (or one he took in) dies before growing up; the reasons are the ones the world weighed that day
-function heroLifeKid(S, k, mo, fa, age, g, hungry) {
+function heroLifeKid(S, k, mo, fa, age, g, hungry, help) {
   const H = S.hero, me = H && [mo, fa].find(p => p && p.id === H.id); if (!me) return;
   const own = k.mo0 === undefined, word = k.sex === 'f' ? (own ? 'дочь' : 'приёмная дочь') : (own ? 'сын' : 'приёмный сын');
   const why = [g && g.sick ? 'в деревне мор' : '', hungry ? 'в доме не хватило хлеба: кормить было нечем' : '', g && g.thirst ? 'в деревне нет воды' : '', g && (g.dirty || 0) > 0.3 ? 'вода в деревне грязная' : '',
-    g && !g.home ? 'семья без своей деревни, в пути' : '', age < 1 ? 'первый год для младенца самый опасный' : age < 5 ? 'малые дети болеют часто' : ''].filter(Boolean);
+    g && !g.home ? 'семья без своей деревни, в пути' : '', age < 1 ? 'первый год для младенца самый опасный' : age < 5 ? 'малые дети болеют часто' : '', help ? `${help}, но не помогло` : ''].filter(Boolean);
   heroLife(S, 'death', `Умирает ${word} ${nameCase(me, 'genitive')}${age < 1 ? ', младенцем' : `, ${yrs(Math.floor(age))}`}`, { who: [mo && mo.id, fa && fa.id].filter(Boolean), gs: g ? [g.id] : undefined, x: k.x, y: k.y,
     why: sent(why.length ? why : ['детская болезнь']), kid: k.sex, hungry: hungry || undefined });
 }
