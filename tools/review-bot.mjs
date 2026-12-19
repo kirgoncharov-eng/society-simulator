@@ -55,7 +55,7 @@ while (Date.now() - t0 < MIN * 60000) {
   let R;
   try { R = await read(); } catch (e) { note('readErr', { e: String(e).slice(0, 200) }); await p.waitForTimeout(1000); continue; }
   if (R.bodyBad) note('BAD', { text: R.bodyBad });
-  if (el() - lastShot >= 30) { lastShot = el(); n++; await p.screenshot({ path: `${OUT}/${String(n).padStart(3, '0')}-d${R.tick}.png` }); note('shot', { n, ...R }); }
+  if (el() - lastShot >= 30) { lastShot = el(); n++; await p.screenshot({ path: `${OUT}/${String(n).padStart(3, '0')}-d${R.tick}.png` }); note('shot', { n, ...R }); writeFileSync(`${OUT}/log.json`, JSON.stringify({ errors, log, partial: true }, null, 1)); } // a pass cut short keeps its log
   if (R.focus) {
     note('focus', { kind: R.focusKind, tick: R.tick, text: R.focus.slice(0, 1200) });
     const opts = await p.evaluate(() => [...document.querySelectorAll('#focus [data-ask-opt], #focus [data-hero-heir], #focus .cm-opt, #focus .hero-pick')].map(b => b.innerText.replace(/\s+/g, ' ').slice(0, 80)));

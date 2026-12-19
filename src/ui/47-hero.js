@@ -220,6 +220,8 @@ function heroWordHtml(a) {
   return `<div class="rel"><b>Ваше слово живёт</b> <small class="note">«${esc(v.text)}», сказано ${esc(SIM.date(v.t, S.climate))} в «${esc(v.gName)}»</small>
     <p>${v.holders ? `Держатся слова ${v.holders}: ${vil}.` : 'Слово забыли: его больше никто не держится.'}${v.hooks.length ? '' : ' Зацепиться в нём не за что, и его скоро забудут.'}</p>
     ${v.readings.length ? `<ul>${v.readings.map(r => `<li>так его толкуют ${r.n}: ${esc(r.text)}</li>`).join('')}</ul>` : ''}
+    ${v.rite ? `<p><b>День слова</b> — раз в месяц, через ${v.rite.next} дн.: те, кто держит слово как правило, ${esc(v.rite.what)}. Они не работают этот день${v.rite.share ? ` и отдают по ${String(v.rite.share).replace('.', ',')} меры своей еды, если у них есть больше ${v.rite.keep} мер` : ''}. Справляют, где таких не меньше ${v.rite.min}.</p>
+      ${v.rite.rites ? `<p class="note">Цена слова за всё время: ${v.rite.days} человеко-дней работы${v.rite.food ? `, ${String(v.rite.food).replace('.', ',')} мер еды` : ''}. ${v.rite.at.map(x => `«${esc(x.name)}» — ${x.n} раз${x.ev ? ` <button type="button" class="evlink" data-ev="${x.ev}">↗</button>` : ''}`).join(', ')}.</p>` : '<p class="note">Пока его не справляли: правилом слово держат слишком мало людей.</p>'}` : ''}
     ${v.proofs.length ? `<p class="note">Беды, которые связали со словом:</p><ul>${v.proofs.map(p => `<li><button type="button" class="evlink" data-ev="${p.ev}">${esc(p.text)}</button></li>`).join('')}</ul>` : ''}
     ${say}</div>`;
 }

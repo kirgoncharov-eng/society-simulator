@@ -6,8 +6,8 @@
 //   0 — the words as he said them; 1 — a rule the village made of them (Bartlett 1932: a retelling makes sense of it).
 // A death that fits the word in a village that holds it is taken as its proof: «Инзор утонул, потому что не держался
 // слова» — the chronicle says so, with the death it points to, and the holders there take the rule.
-// К1 is words only: nobody acts on the word yet (К2: the cost — days off, gifts, the outcast; К3: rites on the map;
-// К4: schism and enmity). It lives in the hero's layer and draws on no dice of the world (hash01): the world without a
+// К2: those who hold it as a rule keep its day once a month: a day without work and a share of their own food
+// (wordRite). К3: schism and enmity; К4: the word outlives the hero. It lives in the hero's layer and draws on no dice of the world (hash01): the world without a
 // hero, and the world of a hero who says nothing, are the old build's byte for byte.
 const WORD_GAP = 360;          // a new word no sooner than a year after the last
 const WORD_LEN = [2, 120];     // the length of what may be said
@@ -29,6 +29,19 @@ const WORD_HOOKS = {
   blood: { stems: ['кров', 'меч', 'копь', 'топор', 'враг', 'войн'], dies: ['war', 'killed'], noun: 'кровь',
     rule: { sacred: 'кровь свята: обиду не прощают', taboo: 'оружия в доме не держат' } }
 };
+// К2: the word's day: what the rule-holders do, and the share of their own food each gives (мер); the day's work is lost
+// to all of them (60-step: a man at a rite does not work)
+const WORD_RITE = {
+  fish: { sacred: ['первую рыбу отпускают в реку', 0.2], taboo: ['на воду не выходят', 0] },
+  water: { sacred: ['носят воде хлеб', 0.15], taboo: ['к воде не подходят', 0] },
+  fire: { sacred: ['сидят у огня и кормят его хлебом', 0.15], taboo: ['огня не разводят', 0] },
+  bread: { sacred: ['первый хлеб отдают земле', 0.3], taboo: ['пекут хлеб только себе', 0] },
+  dead: { sacred: ['оставляют мёртвым долю за столом', 0.3], taboo: ['молчат весь день', 0] },
+  sick: { sacred: ['носят хворым хлеб', 0.2], taboo: ['не выходят из дома', 0] },
+  blood: { sacred: ['точат оружие и поминают обиды', 0], taboo: ['закапывают оружие на день', 0] }
+};
+const WORD_RITE_MIN = 3;       // a rite needs at least so many rule-holders in a village
+const WORD_RITE_KEEP = 2;      // the share is given only from what is above this: the children are fed first (52-people)
 const WORD_TABOO = ['нельзя', 'запрет', 'нечист', 'проклят', 'грех', 'не смей', 'не трогай', 'беда', 'зло'];
 // what the words catch on, in the order they come in what he said; the first decides the rule
 function wordParse(text) {
@@ -75,7 +88,9 @@ function wordCmd(S, o) {
 // once a month the word goes on: those who hold it tell those close to them; a retelling may make a rule of it; a word
 // with nothing to catch on is forgotten
 function wordDay(S) {
-  const W = S.hero.word; if (!W || (S.tick - W.t) % 30 !== 15) return;
+  const W = S.hero.word; if (!W) return;
+  if (S.tick > W.t && (S.tick - W.t) % 30 === 0) wordRite(S, W);
+  if ((S.tick - W.t) % 30 !== 15) return;
   const St = S.stats.word, ids = Object.keys(W.hold).map(Number).sort((p, q) => p - q), add = [];
   for (const id of ids) {
     const k = S._a.get(id); if (!k) { delete W.hold[id]; continue; }
@@ -123,6 +138,36 @@ function wordProof(S, g, why, blamed, said, at, extra) {
   S.stats.word.proofs++;
 }
 
+// К2: the word's day. In every village with WORD_RITE_MIN rule-holders, they leave the day's work and give a share of
+// their own food at the shrine (or the middle of the village); he who said it is not bound by it. The cost is counted.
+function wordRite(S, W) {
+  if (!W.hooks.length) return;
+  const [what, share] = WORD_RITE[W.hooks[0]][W.kind], by = {};
+  for (const id in W.hold) {
+    if (!W.hold[id][0] || +id === S.hero.id) continue;
+    const m = S._a.get(+id), g = m && m.group && S._g.get(m.group); if (!g || !g.home || m.age < 14) continue;
+    (by[g.id] || (by[g.id] = [])).push(m);
+  }
+  const C = W.cost || (W.cost = { rites: 0, days: 0, food: 0, at: {} }), St = S.stats.word;
+  for (const gid of Object.keys(by).map(Number).sort((p, q) => p - q)) {
+    const g = S._g.get(gid), M = by[gid]; if (M.length < WORD_RITE_MIN) continue;
+    const sh = (g.builds || []).find(b => b.kind === 'shrine' && b.state !== 'ruin'), at = sh || g.home;
+    let food = 0, days = 0;
+    for (const m of M) {
+      if (m.rite && S.tick < m.rite.until) continue; // already at a funeral or a feast
+      m.rite = { x: at.x, y: at.y, until: S.tick + 2 }; days++; // set in the evening (seasonDay): the rite is tomorrow's whole day
+      const f = Math.min(share, Math.max(0, m.wealth - WORD_RITE_KEEP)); m.wealth -= f; food += f; // only from what is spare
+    }
+    if (!days) continue;
+    gathering(S, 'word', at.x, at.y, 2, g.id);
+    C.rites++; C.days += days; C.food += food; St.rites = (St.rites || 0) + 1;
+    const A = C.at[g.id] || (C.at[g.id] = { n: 0, name: g.name, days: 0, food: 0, last: 0, ev: 0 });
+    A.n++; A.days += days; A.food += food; A.last = S.tick; A.name = g.name;
+    if (A.n === 1) A.ev = note(S, 'rite', `В «${g.name}» впервые справляют день слова ${W.byGen}: ${what}`, at.x, at.y, g.hue,
+      { rite: 'word', who: M.slice(0, 6).map(m => m.id), gs: [g.id], word: W.n, why: sent([`${days} ${pl(days, 'человек', 'человека', 'человек')} держатся слова «${W.text}» как правила: ${wordReading(W, 1)}`, 'раз в месяц они оставляют работу на день' + (food > 0 ? ` и отдают ${qty(food, 'food')} своей еды` : '')]) }).id;
+  }
+}
+
 // for the page: what became of the word
 function wordView(S) {
   const H = S.hero, W = H && H.word; if (!W) return null;
@@ -134,7 +179,10 @@ function wordView(S) {
     villages: Object.entries(vil).sort((p, q) => q[1] - p[1]).map(([name, k]) => ({ name, n: k })),
     readings: [[wordReading(W, 0), steps[0]], ...(W.hooks.length ? [[wordReading(W, 1), steps[1]]] : [])].filter(x => x[1]).map(([text, k]) => ({ text, n: k })),
     proofs: W.proofs.slice(-3).reverse().map(p => ({ ev: p.ev, text: p.text, t: p.t })),
-    next: Math.max(0, W.t + WORD_GAP - S.tick)
+    next: Math.max(0, W.t + WORD_GAP - S.tick),
+    rite: W.hooks.length ? { what: WORD_RITE[W.hooks[0]][W.kind][0], share: WORD_RITE[W.hooks[0]][W.kind][1], keep: WORD_RITE_KEEP, min: WORD_RITE_MIN,
+      next: 30 - ((S.tick - W.t) % 30 || 30), rites: W.cost ? W.cost.rites : 0, days: W.cost ? W.cost.days : 0, food: W.cost ? Math.round(W.cost.food * 10) / 10 : 0,
+      at: W.cost ? Object.values(W.cost.at).sort((p, q) => q.last - p.last).map(x => ({ name: x.name, n: x.n, days: x.days, food: Math.round(x.food * 10) / 10, ev: x.ev })) : [] } : null
   };
 }
 // can he say a word now: '' or why not
