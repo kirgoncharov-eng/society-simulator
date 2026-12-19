@@ -72,10 +72,14 @@ function backgroundWorlds(read, display) {
     forecastGen++;
     flushForecast(null);
     localPrepared = null;
+    // Разбор 6: an order the worker has not answered yet, in the same world: it is sent again to the world as it now is
+    const again = [];
+    for (const [id, c] of cmdPending) if (c.command && c.w === read()[0]) { again.push(c); cmdPending.delete(id); }
     clearCmds();
     revision++;
     if (worker) worker.postMessage({ revision, snapshots: read().map(SIM.serialize) });
-    for (const f of afterStep.splice(0)) f(true); // another world: an order for the old one is dropped
+    for (const c of again) c.resolve(runner.queueIntent({ ...c.command, day: read()[0].tick }));
+    for (const f of afterStep.splice(0)) f(true); // another world drops the order; the same world takes it again
   }
   function fallback() {
     worker?.terminate();
@@ -247,15 +251,19 @@ function backgroundWorlds(read, display) {
     get hasWorker() { return !!worker; },
     queueIntent(command) {
       // the worker may already be a day ahead while it steps: the order waits for the step and goes to the new day
+      // Разбор 6: a pause in the same world (reset, the page's world object unchanged) is no reason to drop the order the
+      // player has just given — it goes to the world as it now stands; only another world (a load) drops it
+      const w = read()[0];
       if (worker && pending) return new Promise(resolve => afterStep.push(drop => {
-        if (drop) { resolve(null); return; }
+        if (drop && read()[0] !== w) { resolve(null); return; }
+        if (drop) { const t = read()[0] ? read()[0].tick : command.day; resolve(runner.queueIntent({ ...command, day: t })); return; }
         const t = read()[0] ? read()[0].tick : command.day;
         resolve(runner.queueIntent(Number.isSafeInteger(command.day) && command.day < t ? { ...command, day: t } : command));
       }));
       if (worker) {
         return new Promise(resolve => {
           const reqId = nextReqId++;
-          cmdPending.set(reqId, { kind: 'intent', resolve });
+          cmdPending.set(reqId, { kind: 'intent', resolve, command, w });
           worker.postMessage({ revision, cmd: 'queueIntent', command, reqId });
         });
       }
@@ -371,4 +379,6 @@ function backgroundWorlds(read, display) {
 const mainRunner = backgroundWorlds(() => [S], ([world]) => { S = world; if (typeof aimKeep === 'function') aimKeep(S); });
 // tools/worker-check.mjs: is the worker counting the next day, and an order from the hero given at that moment
 window.__labWorker = { busy: () => mainRunner.busy, hasWorker: () => mainRunner.hasWorker,
-  look: () => { const a = heroOn() && heroA(); return a ? heroOrder('look', { by: a.id, x: Math.round(a.x), y: Math.round(a.y) }, 'посмотреть двор') : null; } };
+  look: () => { const a = heroOn() && heroA(); return a ? heroOrder('look', { by: a.id, x: Math.round(a.x), y: Math.round(a.y) }, 'посмотреть двор') : null; },
+  // Разбор 6: an order, and at once a pause in the same world (a card opens while the worker counts): is it kept?
+  lookPaused: () => { const a = heroOn() && heroA(); if (!a) return null; const r = heroOrder('look', { by: a.id, x: Math.round(a.x), y: Math.round(a.y) }, 'посмотреть двор'); mainRunner.reset(); return r; } };

@@ -2,6 +2,9 @@
 // The worker sends a fresh copy of the world every day and is a step ahead while it counts the next one.
 // 1. «Вы в летописи» does not start over every day: what was shown yesterday is not shown again (LIFE resets once).
 // 2. An order given while the worker counts the next day is not refused for the date: it goes to the new day.
+// 3. Разбор 6: an order given just as the world pauses in the same world (a card opens and the worker is put back to
+//    the page's world before it has answered) is not lost: it goes to the world as it now stands, and is applied.
+//    Run alone: node tools/worker-check.mjs pause
 // Needs a browser, so not in npm test.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -22,6 +25,21 @@ try {
   assert.ok(await p.evaluate(() => window.__labWorker.hasWorker()), 'no worker: the check needs the real one');
   await p.evaluate(() => window.__labTempo.dayMs(40));
   const go = () => p.evaluate(() => { const b = document.querySelector('#focus [data-ask-opt]'); if (b) b.click(); else if (!document.getElementById('focus').hidden) document.getElementById('cmEvX')?.click() ?? (document.getElementById('focus').hidden = true); window.__labTempo.play(); });
+  if (process.argv[2] === 'pause') {
+    let given = 0, lost = 0, applied = 0;
+    for (let k = 0; k < 12; k++) {
+      await go(); await p.waitForTimeout(150 + 37 * k);
+      const r = await p.evaluate(async () => { const before = Object.keys(window.__lab().intentResults || {}).length; const ok = await window.__labWorker.lookPaused(); return { ok, before }; });
+      if (r.ok === null) continue;
+      given++; if (!r.ok) lost++;
+      await go(); await p.waitForTimeout(600);
+      if (await p.evaluate(n => Object.values(window.__lab().intentResults || {}).filter(x => x.result && x.result.ok !== undefined).length > n, r.before)) applied++;
+    }
+    console.log(`worker pause: приказов с паузой ${given}, потеряно ${lost}, применено ${applied}`);
+    assert.ok(given >= 6, `too few orders (${given})`); assert.equal(lost, 0, 'an order given as the world paused was lost');
+    assert.ok(applied >= given - 1, `orders not applied: ${applied} of ${given}`); assert.deepEqual(errors, []);
+    console.log('worker pause: ok'); process.exit(0);
+  }
   const t0 = await p.evaluate(() => window.__lab().tick), res0 = await p.evaluate(() => window.__labLife.resets());
   let busyOrders = 0, refused = 0, last = t0;
   for (let k = 0; k < 4000 && last - t0 < DAYS; k++) {

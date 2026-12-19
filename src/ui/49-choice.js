@@ -3,15 +3,35 @@
 // up as a lodger, pledge his land, or bring a neighbour to his door, the engine asks (SIM.heroAsks). The page stops time
 // on every new question and shows it as a card: why it comes, what each answer costs. The answer goes through the
 // day-boundary queue (order «answer»). What came of it is greeted in the goal bar.
-const CHOICE = { shown: new Set(), sent: new Set(), saidT: null, open: null, keep: true }; // keep: КМ8, the player's last word on «keep to it»
+const CHOICE = { shown: new Set(), sent: new Set(), said: new Map(), saidT: null, open: null, keep: true }; // keep: КМ8, the player's last word on «keep to it»
+// Разбор 6: an answer can be lost — the world in the worker is put back to the page's snapshot (mainRunner.reset, when a
+// card opens while a step is under way) and the queue of orders goes with it. The question then comes back with the
+// same id, and «sent» swallowed every later click: a boundary dispute came back a hundred times in four years. So an
+// answer the world has not taken within two days, and that waits in no queue, is sent again once; failing that, the
+// question is the player's again.
+function choiceLost() {
+  if (!CHOICE.said.size) return;
+  const open = new Map(choiceAsks().map(x => [x.id, x])), drafts = S.dayIntents || [];
+  for (const [id, s] of [...CHOICE.said]) {
+    const x = open.get(id);
+    if (!x) { CHOICE.said.delete(id); continue; }
+    if (x.k !== s.k || x.title !== s.title) { CHOICE.said.delete(id); CHOICE.sent.delete(id); continue; } // another question under the old id
+    if (S.tick - s.t < 2 || drafts.some(d => d.status === 'draft' && d.kind === 'answer' && d.args?.ask === id)) continue;
+    CHOICE.said.delete(id);
+    if (s.again) { CHOICE.sent.delete(id); continue; }
+    CHOICE.said.set(id, { ...s, t: S.tick, again: true });
+    heroOrder('answer', s.args, s.label).then(ok => { if (!ok) { CHOICE.said.delete(id); CHOICE.sent.delete(id); } });
+  }
+}
 const ASK_ICON = { wed: '❦', retainer: '⚔', faith: '✶', lodge: '⌂', pledge: '⚖', ryadIn: '⚖', feud: '✠' };
 
 function choiceAsks() { return heroOn() && typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S).asks : []; }
 function resetChoiceUi() {
-  CHOICE.shown.clear(); CHOICE.sent.clear();
+  CHOICE.shown.clear(); CHOICE.sent.clear(); CHOICE.said.clear();
   CHOICE.open = CHOICE.saidT = CHOICE.snap = null; CHOICE.ff = false;
 }
 function choiceWaiting() {
+  choiceLost();
   const drafts = S.dayIntents || [];
   return choiceAsks().filter(x => !CHOICE.sent.has(x.id) &&
     !drafts.some(d => d.status === 'draft' && d.kind === 'answer' && d.args?.ask === x.id));
@@ -149,7 +169,9 @@ document.addEventListener('click', async ev => {
   if (aside) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
   else if (council && x.side) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
   else for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
-  const queued = await heroOrder('answer', keep === undefined ? { ask: x.id, opt } : { ask: x.id, opt, keep }, keep ? `${label} — и держаться этого` : label);
+  const args = keep === undefined ? { ask: x.id, opt } : { ask: x.id, opt, keep }, said = keep ? `${label} — и держаться этого` : label;
+  const queued = await heroOrder('answer', args, said);
+  if (queued) CHOICE.said.set(x.id, { t: S.tick, args, label: said, k: x.k, title: x.title });
   if (!queued) {
     CHOICE.sent.delete(x.id);
     choiceCard(x);

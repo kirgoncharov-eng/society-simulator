@@ -25383,10 +25383,14 @@ function backgroundWorlds(read, display) {
     forecastGen++;
     flushForecast(null);
     localPrepared = null;
+    // Разбор 6: an order the worker has not answered yet, in the same world: it is sent again to the world as it now is
+    const again = [];
+    for (const [id, c] of cmdPending) if (c.command && c.w === read()[0]) { again.push(c); cmdPending.delete(id); }
     clearCmds();
     revision++;
     if (worker) worker.postMessage({ revision, snapshots: read().map(SIM.serialize) });
-    for (const f of afterStep.splice(0)) f(true); // another world: an order for the old one is dropped
+    for (const c of again) c.resolve(runner.queueIntent({ ...c.command, day: read()[0].tick }));
+    for (const f of afterStep.splice(0)) f(true); // another world drops the order; the same world takes it again
   }
   function fallback() {
     worker?.terminate();
@@ -25558,15 +25562,19 @@ function backgroundWorlds(read, display) {
     get hasWorker() { return !!worker; },
     queueIntent(command) {
       // the worker may already be a day ahead while it steps: the order waits for the step and goes to the new day
+      // Разбор 6: a pause in the same world (reset, the page's world object unchanged) is no reason to drop the order the
+      // player has just given — it goes to the world as it now stands; only another world (a load) drops it
+      const w = read()[0];
       if (worker && pending) return new Promise(resolve => afterStep.push(drop => {
-        if (drop) { resolve(null); return; }
+        if (drop && read()[0] !== w) { resolve(null); return; }
+        if (drop) { const t = read()[0] ? read()[0].tick : command.day; resolve(runner.queueIntent({ ...command, day: t })); return; }
         const t = read()[0] ? read()[0].tick : command.day;
         resolve(runner.queueIntent(Number.isSafeInteger(command.day) && command.day < t ? { ...command, day: t } : command));
       }));
       if (worker) {
         return new Promise(resolve => {
           const reqId = nextReqId++;
-          cmdPending.set(reqId, { kind: 'intent', resolve });
+          cmdPending.set(reqId, { kind: 'intent', resolve, command, w });
           worker.postMessage({ revision, cmd: 'queueIntent', command, reqId });
         });
       }
@@ -25682,7 +25690,9 @@ function backgroundWorlds(read, display) {
 const mainRunner = backgroundWorlds(() => [S], ([world]) => { S = world; if (typeof aimKeep === 'function') aimKeep(S); });
 // tools/worker-check.mjs: is the worker counting the next day, and an order from the hero given at that moment
 window.__labWorker = { busy: () => mainRunner.busy, hasWorker: () => mainRunner.hasWorker,
-  look: () => { const a = heroOn() && heroA(); return a ? heroOrder('look', { by: a.id, x: Math.round(a.x), y: Math.round(a.y) }, 'посмотреть двор') : null; } };
+  look: () => { const a = heroOn() && heroA(); return a ? heroOrder('look', { by: a.id, x: Math.round(a.x), y: Math.round(a.y) }, 'посмотреть двор') : null; },
+  // Разбор 6: an order, and at once a pause in the same world (a card opens while the worker counts): is it kept?
+  lookPaused: () => { const a = heroOn() && heroA(); if (!a) return null; const r = heroOrder('look', { by: a.id, x: Math.round(a.x), y: Math.round(a.y) }, 'посмотреть двор'); mainRunner.reset(); return r; } };
 /* ---------- КМ1.2 / КМ1.4: Authoritative World & Campaign Saves (IndexedDB + File, zero localStorage) ---------- */
 const WORLD_STORE = (() => {
   const DB_NAME = 'isleborn-saves';
@@ -39663,15 +39673,35 @@ function seenHtml(gid) {
 // up as a lodger, pledge his land, or bring a neighbour to his door, the engine asks (SIM.heroAsks). The page stops time
 // on every new question and shows it as a card: why it comes, what each answer costs. The answer goes through the
 // day-boundary queue (order «answer»). What came of it is greeted in the goal bar.
-const CHOICE = { shown: new Set(), sent: new Set(), saidT: null, open: null, keep: true }; // keep: КМ8, the player's last word on «keep to it»
+const CHOICE = { shown: new Set(), sent: new Set(), said: new Map(), saidT: null, open: null, keep: true }; // keep: КМ8, the player's last word on «keep to it»
+// Разбор 6: an answer can be lost — the world in the worker is put back to the page's snapshot (mainRunner.reset, when a
+// card opens while a step is under way) and the queue of orders goes with it. The question then comes back with the
+// same id, and «sent» swallowed every later click: a boundary dispute came back a hundred times in four years. So an
+// answer the world has not taken within two days, and that waits in no queue, is sent again once; failing that, the
+// question is the player's again.
+function choiceLost() {
+  if (!CHOICE.said.size) return;
+  const open = new Map(choiceAsks().map(x => [x.id, x])), drafts = S.dayIntents || [];
+  for (const [id, s] of [...CHOICE.said]) {
+    const x = open.get(id);
+    if (!x) { CHOICE.said.delete(id); continue; }
+    if (x.k !== s.k || x.title !== s.title) { CHOICE.said.delete(id); CHOICE.sent.delete(id); continue; } // another question under the old id
+    if (S.tick - s.t < 2 || drafts.some(d => d.status === 'draft' && d.kind === 'answer' && d.args?.ask === id)) continue;
+    CHOICE.said.delete(id);
+    if (s.again) { CHOICE.sent.delete(id); continue; }
+    CHOICE.said.set(id, { ...s, t: S.tick, again: true });
+    heroOrder('answer', s.args, s.label).then(ok => { if (!ok) { CHOICE.said.delete(id); CHOICE.sent.delete(id); } });
+  }
+}
 const ASK_ICON = { wed: '❦', retainer: '⚔', faith: '✶', lodge: '⌂', pledge: '⚖', ryadIn: '⚖', feud: '✠' };
 
 function choiceAsks() { return heroOn() && typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S).asks : []; }
 function resetChoiceUi() {
-  CHOICE.shown.clear(); CHOICE.sent.clear();
+  CHOICE.shown.clear(); CHOICE.sent.clear(); CHOICE.said.clear();
   CHOICE.open = CHOICE.saidT = CHOICE.snap = null; CHOICE.ff = false;
 }
 function choiceWaiting() {
+  choiceLost();
   const drafts = S.dayIntents || [];
   return choiceAsks().filter(x => !CHOICE.sent.has(x.id) &&
     !drafts.some(d => d.status === 'draft' && d.kind === 'answer' && d.args?.ask === x.id));
@@ -39809,7 +39839,9 @@ document.addEventListener('click', async ev => {
   if (aside) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
   else if (council && x.side) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
   else for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
-  const queued = await heroOrder('answer', keep === undefined ? { ask: x.id, opt } : { ask: x.id, opt, keep }, keep ? `${label} — и держаться этого` : label);
+  const args = keep === undefined ? { ask: x.id, opt } : { ask: x.id, opt, keep }, said = keep ? `${label} — и держаться этого` : label;
+  const queued = await heroOrder('answer', args, said);
+  if (queued) CHOICE.said.set(x.id, { t: S.tick, args, label: said, k: x.k, title: x.title });
   if (!queued) {
     CHOICE.sent.delete(x.id);
     choiceCard(x);
