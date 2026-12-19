@@ -6,6 +6,8 @@
 // 2. Readings differ: a word with a hook is read in more than one way, and the second reading is the hook's rule.
 // 3. Every proof is a real death: the one blamed was not holding the word, the death happened that day in that village,
 //    and its cause is one the word's hook speaks of.
+// 3б. К2, the word's day: on it, every rule-holder of a village with enough of them (the hero aside) does not work,
+//    gives no more than his share of food, and the cost on the panel is the sum of it.
 // 4. Reading wordView / wordWhyNot changes nothing; a bad word (empty, too long, too soon) is refused.
 // 5. With --old: the world without a hero is the previous build's, byte for byte.
 import assert from 'node:assert/strict';
@@ -35,12 +37,24 @@ function play(seed, text) {
   assert.ok(SIM.wordWhyNot(S), `${seed}: why not is told`);
   // reading changes nothing
   const before = hash(SIM, S); SIM.wordView(S); SIM.wordWhyNot(S); SIM.wordParse(text); assert.equal(hash(SIM, S), before, 'reading the word changed the world');
-  const seen = new Set(), checked = new Set(); let maxHeld = held0;
+  const seen = new Set(), checked = new Set(); let maxHeld = held0, riteN = 0;
   while (S.tick < 30 + YEARS * 360 && !S.hero.dead) {
     for (const x of SIM.heroAsks(S).asks) { if (seen.has(x.id)) continue; seen.add(x.id); q('answer', { ask: x.id, opt: x.def }); }
     const W = S.hero.word, alive = new Map(S.agents.map(a => [a.id, a.group])), hold = { ...W.hold }, kids = new Map();
     for (const a of S.agents) for (const k of a.kids || []) if (k && k.id != null) kids.set(k.id, a.id);
-    const t0 = S.tick; SIM.step(S);
+    const t0 = S.tick, riteDay = S.tick + 1 > W.t && (S.tick + 1 - W.t) % 30 === 0, before = riteDay ? new Map(S.agents.map(a => [a.id, a.wealth])) : null, rite0 = riteDay ? new Map(S.agents.map(a => [a.id, a.rite])) : null, c0 = W.cost ? { ...W.cost } : { days: 0, food: 0 };
+    SIM.step(S);
+    if (riteDay && SIM.wordView(S).rite) {
+      const P = SIM.wordView(S).rite, by = {};
+      for (const id in hold) { const m = S._a.get(+id); if (hold[id][0] && m && +id !== S.hero.id && m.group && m.age >= 14) (by[m.group] ||= []).push(m); }
+      let days = 0, food = 0;
+      for (const M of Object.values(by)) if (M.length >= P.min) for (const m of M) if (m.rite && m.rite !== rite0.get(m.id)) { assert.ok(m.rite.until > S.tick + 1, `${seed}: the rite covers tomorrow's work`); days++; food += before.get(m.id) - m.wealth; }
+      const c1 = W.cost || { days: 0, food: 0 };
+      if (c1.days > c0.days) riteN++;
+      assert.equal(c1.days - c0.days, days, `${seed}: rite days counted ${c1.days - c0.days}, kept ${days}`);
+      assert.ok(c1.food - c0.food <= P.share * days + 1e-9 && (c1.food - c0.food > 0 || !P.share || !days || food <= 0), `${seed}: rite food ${c1.food - c0.food} for ${days} at ${P.share}`);
+      assert.ok(!S._a.get(S.hero.id) || S._a.get(S.hero.id).rite === rite0.get(S.hero.id), `${seed}: the hero is not bound by his word`);
+    }
     maxHeld = Math.max(maxHeld, Object.keys(W.hold).length);
     for (const p of W.proofs) {
       if (checked.has(p.ev)) continue; checked.add(p.ev);
@@ -56,15 +70,17 @@ function play(seed, text) {
       }
     }
   }
-  return { S, W: S.hero.word, v: SIM.wordView(S), maxHeld, proofs: checked.size };
+  return { S, W: S.hero.word, v: SIM.wordView(S), maxHeld, proofs: checked.size, riteN };
 }
 
 const fish = play(12919, 'мёртвые смотрят из реки'), nonsense = play(20838, 'кукареку'), fri = play(5000, 'рыба в пятницу священна');
 for (const [name, r] of [['мёртвые', fish], ['кукареку', nonsense], ['рыба', fri]])
-  console.log(`«${name}»: держались до ${r.maxHeld}, держатся ${r.v.holders} в ${r.v.villages.length} дер., толкований ${r.v.readings.length}, бед связали ${r.proofs}`);
+  console.log(`«${name}»: держались до ${r.maxHeld}, держатся ${r.v.holders} в ${r.v.villages.length} дер., толкований ${r.v.readings.length}, бед связали ${r.proofs}, дней слова ${r.riteN}, цена ${r.W.cost ? r.W.cost.days + ' дн., ' + Math.round(r.W.cost.food * 10) / 10 + ' мер' : 'нет'}`);
 assert.ok(fish.maxHeld > nonsense.maxHeld, 'a word with a hook spreads wider than nonsense');
 assert.ok(fish.v.holders > nonsense.v.holders, 'a word with a hook outlives nonsense');
 assert.ok(fish.proofs > 0, 'a word about the dead finds its proof');
+assert.ok(fish.riteN > 0 && fish.W.cost.days > 0 && fish.W.cost.food > 0, 'a word about the dead is kept as a rite, at a price');
+assert.ok(!nonsense.W.cost, 'nonsense has no rite');
 for (const r of [fish, fri]) {
   assert.ok(r.v.readings.length >= 2 || r.proofs > 0, 'a word with a hook is read more than one way');
   if (r.v.readings.length >= 2) assert.notEqual(r.v.readings[0].text, r.v.readings[1].text);
