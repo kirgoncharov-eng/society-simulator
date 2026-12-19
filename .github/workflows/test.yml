@@ -1,8 +1,49 @@
 name: test
-on: [push, pull_request]
+# Два прогона (решение автора 2026-12-19: PR ждал проверок 40–45 минут).
+# - fast: на каждый PR и на каждый push в main. Сборка, dist совпадает со сборкой, мир без героя побайтно как в базе
+#   PR (tools/world-same-check.mjs; при новой MODEL.v пропускается) и быстрые проверки (tools/ci-fast.mjs) параллельно.
+# - full: каждую ночь и по кнопке «Run workflow». Весь `npm test` и `npm run chain`, как раньше на каждом PR:
+#   ничего не выключено, всё проверяется хотя бы раз в сутки.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  smoke:
+  fast:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm run build
+      - name: dist is up to date
+        run: git diff --exit-code dist/ || (echo "Run npm run build and commit dist/" && exit 1)
+      - name: old build to compare the world with
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ] \
+             && git fetch -q --depth=1 origin "$BASE" && git show "$BASE:dist/sim.cjs" > "$RUNNER_TEMP/sim-base.cjs"; then
+            echo "OLD=--old=$RUNNER_TEMP/sim-base.cjs" >> "$GITHUB_ENV"
+          else
+            echo "::error::no base build to compare the world without a hero with" && exit 1
+          fi
+      - run: node tools/ci-fast.mjs "$OLD"
+
+  full:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
