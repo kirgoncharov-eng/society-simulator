@@ -31,7 +31,7 @@ function stageDayIntent(S, command, cancelled) {
       const v = args[k];
       if (v === undefined || v === null) continue;
       if (type === 'id' ? !(Number.isSafeInteger(v) && v >= 0) : type === 'num' ? !Number.isFinite(v) :
-          type === 'bool' ? typeof v !== 'boolean' : type === 'key' ? !(typeof v === 'string' && /^[0-9:]{1,40}$/.test(v)) : !(Array.isArray(type) && type.includes(v))) return null;
+          type === 'bool' ? typeof v !== 'boolean' : type === 'text' ? !(typeof v === 'string' && v.length >= 1 && v.length <= 200 && !/[\u0000-\u001f\u007f]/.test(v)) : type === 'key' ? !(typeof v === 'string' && /^[0-9:]{1,40}$/.test(v)) : !(Array.isArray(type) && type.includes(v))) return null;
       clean[k] = v;
     }
     draft.kind = command.kind; draft.args = clean;
@@ -106,7 +106,8 @@ const HERO_CMD = {
   svaty: { args: { by: 'id', to: 'id' }, run: (S, o) => svatyCmd(S, o) },
   vira: { args: { by: 'id', to: 'id' }, run: (S, o) => viraCmd(S, o) },
   haul: { args: { by: 'id' }, run: (S, o) => haulCmd(S, o) },
-  fold: { args: { by: 'id', to: 'id' }, run: (S, o) => foldCmd(S, o) }
+  fold: { args: { by: 'id', to: 'id' }, run: (S, o) => foldCmd(S, o) },
+  word: { args: { by: 'id', text: 'text' }, run: (S, o) => wordCmd(S, o) } // «Слово героя» К1 (58-word)
 };
 function queueDayIntent(S, command) { return stageDayIntent(S, command, false); }
 function cancelDayIntent(S, command) { return stageDayIntent(S, command, true); }

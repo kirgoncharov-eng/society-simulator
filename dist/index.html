@@ -9544,7 +9544,7 @@ function families(S) {
     else hungry = true;
     const age = (S.tick - k.t) / 360;
     let pd = (age < 1 ? 0.013 : age < 5 ? 0.0035 : 0.0006) * (1 + 1.2 * ((g && g.dirty) || 0)) + (g && g.thirst ? 0.03 : 0) + (hungry ? (age < 5 ? 0.012 : 0.005) : 0) + (!carer ? 0.006 : 0) + (g && g.sick ? 0.04 : 0) + (g && g.home ? 0 : 0.0015);
-    if (rnd(S) < pd) { S.stats.childDeaths = (S.stats.childDeaths || 0) + 1; const tx = `Умирает ${k.sex === 'f' ? 'дочь' : 'сын'}${age < 1 ? ' во младенчестве' : `, ${Math.floor(age)} ${pl(Math.floor(age), 'год', 'года', 'лет')}`}${g && g.sick ? ', от мора' : hungry ? ', от голода' : ''}`; if (mo) bio(S, mo, 'childDied', tx); if (fa) bio(S, fa, 'childDied', tx); if (S.hero) heroLifeKid(S, k, mo, fa, age, g, hungry); continue; }
+    if (rnd(S) < pd) { S.stats.childDeaths = (S.stats.childDeaths || 0) + 1; const tx = `Умирает ${k.sex === 'f' ? 'дочь' : 'сын'}${age < 1 ? ' во младенчестве' : `, ${Math.floor(age)} ${pl(Math.floor(age), 'год', 'года', 'лет')}`}${g && g.sick ? ', от мора' : hungry ? ', от голода' : ''}`; if (mo) bio(S, mo, 'childDied', tx); if (fa) bio(S, fa, 'childDied', tx); if (S.hero) { heroLifeKid(S, k, mo, fa, age, g, hungry); wordKid(S, k, mo, fa, g, hungry); } continue; }
     if (age >= 15) { growUp(S, k, mo, fa, g); continue; }
     keep.push(k);
   }
@@ -22751,6 +22751,7 @@ function heroRoofNext(S, g, fam) {
 
 /* --- every day --- */
 function seasonDay(S) {
+  wordDay(S); // «Слово героя»: the word goes on after him too (58-word)
   const H = S.hero, a = heroDeciding(S);
   if (!a) return;
   if (H.task && H.task.hid !== undefined && H.task.hid !== a.id) { H.task = null; } // a new hero (the heir) chooses afresh
@@ -23236,6 +23237,153 @@ function voiceOf(S, who, i = 0) {
   const saying = sk && ks.has(sk) ? SAYINGS[sk].text : null;
   return { text: c.text, topic: c.topic, why: c.why, ev: c.ev, saying, i: ((i % list.length) + list.length) % list.length, n: list.length, topics: list.map(x => x.topic) };
 }
+/* ---------- «Слово героя», шаг К1 (решение автора 2026-12-19, docs/FAITH.md) ---------- */
+// «Скажи деревне любую чушь и посмотри, какую религию она из неё сделает». The hero says the village anything at all. The
+// words of it that mean something in the world (fish, the river, fire, bread, the dead, sickness, blood) catch on the
+// world's own misfortunes; a saying with nothing to catch on lives as a strange saying and is soon forgotten.
+// The word goes as a rumour goes (56-secrets: spouse, kin, friends), each who holds it holds it at a step of its reading:
+//   0 — the words as he said them; 1 — a rule the village made of them (Bartlett 1932: a retelling makes sense of it).
+// A death that fits the word in a village that holds it is taken as its proof: «Инзор утонул, потому что не держался
+// слова» — the chronicle says so, with the death it points to, and the holders there take the rule.
+// К1 is words only: nobody acts on the word yet (К2: the cost — days off, gifts, the outcast; К3: rites on the map;
+// К4: schism and enmity). It lives in the hero's layer and draws on no dice of the world (hash01): the world without a
+// hero, and the world of a hero who says nothing, are the old build's byte for byte.
+const WORD_GAP = 360;          // a new word no sooner than a year after the last
+const WORD_LEN = [2, 120];     // the length of what may be said
+// what a word catches on: the stems in what he said, the deaths that prove it (removeAgent's why), and the rule a
+// village makes of it, as a thing held sacred or a thing forbidden
+const WORD_HOOKS = {
+  fish: { stems: ['рыб', 'улов', 'сет', 'невод', 'лодк'], dies: ['drown', 'lostAtSea'], noun: 'рыба',
+    rule: { sacred: 'рыбу чтут: первую рыбу улова отпускают обратно', taboo: 'рыбу ловить грех: кто ловит, навлекает беду' } },
+  water: { stems: ['рек', 'вод', 'брод', 'озер', 'мор', 'волн'], dies: ['drown', 'lostAtSea'], noun: 'вода',
+    rule: { sacred: 'реку чтут: у воды не бранятся и не плюют в неё', taboo: 'к воде без нужды не ходят' } },
+  fire: { stems: ['огн', 'огон', 'пожар', 'очаг', 'пламя', 'искр'], dies: ['killed'], noun: 'огонь',
+    rule: { sacred: 'огонь чтут: очаг не гасят до весны', taboo: 'огонь зря не жгут: в нём беда' } },
+  bread: { stems: ['хлеб', 'зерн', 'жатв', 'колос', 'каш', 'поле', 'полю', 'поля'], dies: ['burnout'], noun: 'хлеб',
+    rule: { sacred: 'хлеб свят: крошки не бросают, первый сноп отдают', taboo: 'хлеб с чужим не делят' } },
+  dead: { stems: ['мёртв', 'мертв', 'предк', 'могил', 'покойн', 'дед'], dies: ['death', 'sick', 'plague', 'burnout', 'war', 'killed', 'drown', 'lostAtSea'], noun: 'мёртвые',
+    rule: { sacred: 'мёртвых чтут: им оставляют долю за столом', taboo: 'о мёртвых вслух не говорят' } },
+  sick: { stems: ['хвор', 'болез', 'болен', 'мор', 'лихорад', 'кашл'], dies: ['sick', 'plague'], noun: 'хворь',
+    rule: { sacred: 'хворь — знак свыше: хворого не гонят', taboo: 'хворых сторонятся' } },
+  blood: { stems: ['кров', 'меч', 'копь', 'топор', 'враг', 'войн'], dies: ['war', 'killed'], noun: 'кровь',
+    rule: { sacred: 'кровь свята: обиду не прощают', taboo: 'оружия в доме не держат' } }
+};
+const WORD_TABOO = ['нельзя', 'запрет', 'нечист', 'проклят', 'грех', 'не смей', 'не трогай', 'беда', 'зло'];
+// what the words catch on, in the order they come in what he said; the first decides the rule
+function wordParse(text) {
+  const t = ' ' + String(text).toLowerCase().replace(/ё/g, 'е') + ' ', at = [];
+  for (const [k, h] of Object.entries(WORD_HOOKS)) {
+    let i = -1;
+    for (const s of h.stems) { const j = t.search(new RegExp('[^а-я]' + s.replace(/ё/g, 'е'))); if (j >= 0 && (i < 0 || j < i)) i = j; }
+    if (i >= 0) at.push([i, k]);
+  }
+  const hooks = at.sort((p, q) => p[0] - q[0]).map(x => x[1]);
+  return { hooks, kind: WORD_TABOO.some(w => t.includes(w)) ? 'taboo' : 'sacred' };
+}
+// the reading at a step
+function wordReading(W, step) {
+  if (!step) return `«${W.text}»`;
+  const h = WORD_HOOKS[W.hooks[0]];
+  return h ? h.rule[W.kind] : `так говорил ${W.byName}: «${W.text}»`;
+}
+const wordPiety = a => a.piety === undefined ? 0.5 : a.piety;
+const wordTrust = (a, b) => Math.max(0, Math.min(1, (a.trust && a.trust[b.id]) || 0));
+
+// the hero says it
+function wordCmd(S, o) {
+  const H = S.hero, a = S._a.get(o.by), g = a && a.group && S._g.get(a.group);
+  if (!a || a.id !== H.id || H.dead) return { ok: false, why: 'говорить может только ваш герой' };
+  if (!g || !g.home) return { ok: false, why: 'слово говорят в деревне' };
+  const text = String(o.text || '').replace(/\s+/g, ' ').trim();
+  if (text.length < WORD_LEN[0] || text.length > WORD_LEN[1]) return { ok: false, why: `слово — от ${WORD_LEN[0]} до ${WORD_LEN[1]} знаков` };
+  if (H.word && S.tick - H.word.t < WORD_GAP) return { ok: false, why: 'прошлое слово сказано меньше года назад' };
+  const { hooks, kind } = wordParse(text);
+  const W = H.word = { n: ((H.word && H.word.n) || 0) + 1, text, t: S.tick, by: a.id, byName: a.name, byGen: nameCase(a, 'genitive'), bySex: a.sex, g: g.id, gName: g.name, hooks, kind, hold: {}, proofs: [], heard: 0 };
+  W.hold[a.id] = [0, S.tick];
+  // who was there believes it as much as they believe him and the gods
+  for (const id of g.members) {
+    const m = S._a.get(id); if (!m || m === a || m.age < 14) continue;
+    W.heard++;
+    const p = 0.15 + 0.4 * wordTrust(m, a) + 0.25 * wordPiety(m) + (kin(m, a) || m.spouse === a.id ? 0.2 : 0);
+    if (hash01(m.id * 131 + S.tick * 7 + W.n) < p) W.hold[m.id] = [0, S.tick];
+  }
+  const St = S.stats.word || (S.stats.word = { said: 0, told: 0, drift: 0, forgot: 0, proofs: 0 }); St.said++;
+  return { ok: true, said: `Вы сказали деревне: «${text}». Поверили ${Object.keys(W.hold).length - 1} из ${W.heard}.` };
+}
+
+// once a month the word goes on: those who hold it tell those close to them; a retelling may make a rule of it; a word
+// with nothing to catch on is forgotten
+function wordDay(S) {
+  const W = S.hero.word; if (!W || (S.tick - W.t) % 30 !== 15) return;
+  const St = S.stats.word, ids = Object.keys(W.hold).map(Number).sort((p, q) => p - q), add = [];
+  for (const id of ids) {
+    const k = S._a.get(id); if (!k) { delete W.hold[id]; continue; }
+    const [step] = W.hold[id];
+    const forget = W.hooks.length ? (W.proofs.length ? 0.004 : 0.012) : 0.05;
+    if (id !== W.by && hash01(id * 977 + S.tick * 13 + W.n) < forget) { delete W.hold[id]; St.forgot++; continue; }
+    for (const L of listeners(S, k)) {
+      if (!L || L.age < 14 || W.hold[L.id] || add.some(x => x[0] === L.id)) continue;
+      const p = 0.1 + 0.3 * wordPiety(L) + (bondW(L, k) > 0 ? 0.15 : 0);
+      if (hash01(L.id * 31 + k.id * 7 + S.tick + W.n * 101) >= p) continue;
+      const drift = step === 0 && W.hooks.length && hash01(L.id * 53 + S.tick * 3 + W.n) < 0.3;
+      add.push([L.id, drift ? 1 : step]); St.told++; if (drift) St.drift++;
+    }
+  }
+  for (const [id, step] of add) W.hold[id] = [step, S.tick];
+}
+
+// a death that fits the word, in a village where it is held, of one who did not hold it: its proof
+function wordDeath(S, a, why) {
+  const W = S.hero && S.hero.word; if (!W || W.hold[a.id] || a.id === S.hero.id) return;
+  const f = a.sex === 'f', how = { drown: f ? 'утонула' : 'утонул', lostAtSea: f ? 'не вернулась с моря' : 'не вернулся с моря', sick: f ? 'умерла от хвори' : 'умер от хвори', plague: f ? 'умерла от мора' : 'умер от мора',
+    burnout: f ? 'умерла от голода' : 'умер от голода', war: f ? 'погибла в бою' : 'погиб в бою', killed: f ? 'убита' : 'убит', death: f ? 'умерла' : 'умер' }[why] || (f ? 'умерла' : 'умер');
+  wordProof(S, a.group && S._g.get(a.group), why, [a], `${a.name} ${how}, потому что не ${f ? 'держалась' : 'держался'}`, a, { dead: a.id });
+}
+// a child dies (52-people): in a village that holds the word, the parents who did not hold it are blamed
+function wordKid(S, k, mo, fa, g, hungry) {
+  const W = S.hero && S.hero.word; if (!W) return;
+  const P = [mo, fa].filter(p => p && !W.hold[p.id]); if (!P.length) return;
+  const why = g && g.sick ? 'plague' : hungry ? 'burnout' : 'sick', p = P[0], f = p.sex === 'f';
+  wordProof(S, g, why, P, `у ${nameCase(p, 'genitive')} ${k.sex === 'f' ? 'умерла дочь' : 'умер сын'}, потому что ${f ? 'мать' : 'отец'} не ${f ? 'держалась' : 'держался'}`, p, { kid: k.id || null, parents: P.map(x => x.id) });
+}
+function wordProof(S, g, why, blamed, said, at, extra) {
+  const W = S.hero.word; if (!W.hooks.length || !g || !g.home) return;
+  const hk = W.hooks.find(k => WORD_HOOKS[k].dies.includes(why)); if (!hk) return;
+  const here = g.members.filter(id => W.hold[id]); if (!here.length) return;
+  if (W.proofs.some(p => p.g === g.id && S.tick - p.t < 60)) return; // one misfortune at a time is talked of
+  const rule = wordReading(W, 1), byF = (S._a.get(W.by) || {}).sex === 'f' || W.bySex === 'f';
+  const ev = note(S, 'faith', `В «${g.name}» говорят: ${said} слова ${W.byGen}: ${rule}`, at.x, at.y, g.hue,
+    { who: blamed.map(b => b.id), gs: [g.id], why: `${W.byName} ${S.tick - W.t < 360 ? 'недавно' : 'когда-то'} ${byF ? 'сказала' : 'сказал'} деревне: «${W.text}». ${WORD_HOOKS[hk].noun[0].toUpperCase() + WORD_HOOKS[hk].noun.slice(1)} в этих словах — и беду связали с ними. Держатся слова здесь ${here.length}.`, word: W.n });
+  W.proofs.push({ t: S.tick, g: g.id, why, hook: hk, ev: ev.id, blamed: blamed.map(b => b.id), text: ev.text, ...extra });
+  if (W.proofs.length > 12) W.proofs.shift();
+  for (const id of here) W.hold[id] = [1, S.tick]; // the proof makes a rule of it
+  // and of the ones who saw it, some come to hold it — never the blamed
+  for (const id of g.members) { const m = S._a.get(id); if (m && m.age >= 14 && !W.hold[id] && !blamed.includes(m) && hash01(id * 17 + S.tick * 5 + W.n) < 0.2 + 0.3 * wordPiety(m)) W.hold[id] = [1, S.tick]; }
+  S.stats.word.proofs++;
+}
+
+// for the page: what became of the word
+function wordView(S) {
+  const H = S.hero, W = H && H.word; if (!W) return null;
+  const vil = {}, steps = [0, 0];
+  for (const id in W.hold) { const m = S._a.get(+id); if (!m) continue; const g = m.group && S._g.get(m.group), n = g ? g.name : 'в пути'; vil[n] = (vil[n] || 0) + 1; steps[W.hold[id][0] ? 1 : 0]++; }
+  return {
+    n: W.n, text: W.text, t: W.t, byName: W.byName, gName: W.gName, kind: W.kind, heard: W.heard,
+    hooks: W.hooks.map(k => WORD_HOOKS[k].noun), holders: steps[0] + steps[1],
+    villages: Object.entries(vil).sort((p, q) => q[1] - p[1]).map(([name, k]) => ({ name, n: k })),
+    readings: [[wordReading(W, 0), steps[0]], ...(W.hooks.length ? [[wordReading(W, 1), steps[1]]] : [])].filter(x => x[1]).map(([text, k]) => ({ text, n: k })),
+    proofs: W.proofs.slice(-3).reverse().map(p => ({ ev: p.ev, text: p.text, t: p.t })),
+    next: Math.max(0, W.t + WORD_GAP - S.tick)
+  };
+}
+// can he say a word now: '' or why not
+function wordWhyNot(S) {
+  const H = S.hero, a = H && !H.dead && S._a.get(H.id), g = a && a.group && S._g.get(a.group);
+  if (!a) return 'героя нет';
+  if (!g || !g.home) return 'слово говорят в деревне';
+  if (H.word && S.tick - H.word.t < WORD_GAP) return `новое слово — через ${Math.ceil((H.word.t + WORD_GAP - S.tick) / 30)} мес.`;
+  return '';
+}
 // КМ8.1. Voluntary work only. A new order never settles a whole season or releases a promise.
 const CHANGE_WORK = ['roof', 'hunt', 'field', 'learn', 'help', 'help2', 'serve', 'court', 'canvass'];
 
@@ -23324,7 +23472,7 @@ function stageDayIntent(S, command, cancelled) {
       const v = args[k];
       if (v === undefined || v === null) continue;
       if (type === 'id' ? !(Number.isSafeInteger(v) && v >= 0) : type === 'num' ? !Number.isFinite(v) :
-          type === 'bool' ? typeof v !== 'boolean' : type === 'key' ? !(typeof v === 'string' && /^[0-9:]{1,40}$/.test(v)) : !(Array.isArray(type) && type.includes(v))) return null;
+          type === 'bool' ? typeof v !== 'boolean' : type === 'text' ? !(typeof v === 'string' && v.length >= 1 && v.length <= 200 && !/[\u0000-\u001f\u007f]/.test(v)) : type === 'key' ? !(typeof v === 'string' && /^[0-9:]{1,40}$/.test(v)) : !(Array.isArray(type) && type.includes(v))) return null;
       clean[k] = v;
     }
     draft.kind = command.kind; draft.args = clean;
@@ -23399,7 +23547,8 @@ const HERO_CMD = {
   svaty: { args: { by: 'id', to: 'id' }, run: (S, o) => svatyCmd(S, o) },
   vira: { args: { by: 'id', to: 'id' }, run: (S, o) => viraCmd(S, o) },
   haul: { args: { by: 'id' }, run: (S, o) => haulCmd(S, o) },
-  fold: { args: { by: 'id', to: 'id' }, run: (S, o) => foldCmd(S, o) }
+  fold: { args: { by: 'id', to: 'id' }, run: (S, o) => foldCmd(S, o) },
+  word: { args: { by: 'id', text: 'text' }, run: (S, o) => wordCmd(S, o) } // «Слово героя» К1 (58-word)
 };
 function queueDayIntent(S, command) { return stageDayIntent(S, command, false); }
 function cancelDayIntent(S, command) { return stageDayIntent(S, command, true); }
@@ -24056,7 +24205,7 @@ function removeAgent(S, a, why, departure) {
   if (why !== 'move' && why !== 'emigr') {
     const DW = { sick: 'Умирает от болезни', death: 'Умирает от старости', burnout: 'Умирает от истощения и голода', war: 'Гибнет в бою', plague: 'Умирает от мора', drown: 'Тонет при переправе', lostAtSea: 'Уходит в море на лодке и не возвращается', killed: a.sex === 'f' ? 'Убита' : 'Убит' };
     if (why !== 'killed') bio(S, a, why === 'drown' || why === 'lostAtSea' ? 'drowned' : 'death', `${DW[why] || 'Умирает'}${a.age ? `, ${Math.floor(a.age)} ${pl(Math.floor(a.age), 'год', 'года', 'лет')}` : ''}`);
-    if (S.hero) heroLifeDeath(S, a, why); // ИВ1
+    if (S.hero) { heroLifeDeath(S, a, why); wordDeath(S, a, why); } // ИВ1; «Слово героя» (58-word)
     const sp0 = a.spouse && S._a.get(a.spouse); if (sp0) bio(S, sp0, 'spouseDied', `${a.sex === 'f' ? 'Умирает жена' : 'Умирает муж'} ${a.name}${why === 'war' ? ', в бою' : why === 'lostAtSea' ? ', в море' : why === 'plague' ? ', от мора' : why === 'killed' ? ', убит' : ''}`);
     if (sp0) sp0.widowT = S.tick;
     { const fev = funeral(S, a, why); if (fev && sp0) refLast(S, sp0, 'spouseDied', fev); goalsOnDeath(S, a, why, fev); if (S.hero && S.hero.id === a.id) heroWill(S, a, why, fev); } // ИВ7: the hero layer only
@@ -24952,7 +25101,7 @@ function restore(str) {
   return S;
 }
 
-return { seasonOptions, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -38507,6 +38656,20 @@ function heroSettingsHtml(a) {
     <div class="hs-block">${heroWrongHtml()}</div></details>`;
 }
 document.addEventListener('toggle', e => { if (e.target && e.target.classList && e.target.classList.contains('hero-settings')) HERO_UI.settings = e.target.open; }, true);
+// «Слово героя» К1 (58-word): say the village anything; what it made of it. The draft outlives a redraw of the panel.
+document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'heroWordText') HERO_UI.wordDraft = ev.target.value; });
+function heroWordHtml(a) {
+  const v = SIM.wordView(S), no = SIM.wordWhyNot(S);
+  const say = no ? `<p class="note">${esc(no)}</p>` : `<p class="note">Скажите деревне что угодно, хоть чушь. Люди сами решат, что это значит.</p>
+    <p><input id="heroWordText" type="text" maxlength="120" placeholder="например: рыба в пятницу священна" style="width:100%" value="${esc(HERO_UI.wordDraft || '')}"> <button type="button" data-hero-word>Сказать деревне</button></p>`;
+  if (!v) return `<div class="rel"><b>Ваше слово</b>${say}</div>`;
+  const vil = v.villages.map(x => `«${esc(x.name)}» — ${x.n}`).join(', ');
+  return `<div class="rel"><b>Ваше слово живёт</b> <small class="note">«${esc(v.text)}», сказано ${esc(SIM.date(v.t, S.climate))} в «${esc(v.gName)}»</small>
+    <p>${v.holders ? `Держатся слова ${v.holders}: ${vil}.` : 'Слово забыли: его больше никто не держится.'}${v.hooks.length ? '' : ' Зацепиться в нём не за что, и его скоро забудут.'}</p>
+    ${v.readings.length ? `<ul>${v.readings.map(r => `<li>так его толкуют ${r.n}: ${esc(r.text)}</li>`).join('')}</ul>` : ''}
+    ${v.proofs.length ? `<p class="note">Беды, которые связали со словом:</p><ul>${v.proofs.map(p => `<li><button type="button" class="evlink" data-ev="${p.ev}">${esc(p.text)}</button></li>`).join('')}</ul>` : ''}
+    ${say}</div>`;
+}
 function heroOrdersHtml() {
   const list = (S.heroOrders || []).slice(-6).reverse().map(([id, label]) => [id, label, orderResult(id)]).filter(x => x[2]);
   if (!list.length) return '';
@@ -38723,6 +38886,7 @@ function heroRender(force) {
     ${heroFamily(a, g)}
     ${typeof heroPowerHtml === 'function' ? heroPowerHtml(a, g) : ''}
     ${heroActions(a, g)}
+    ${heroWordHtml(a)}
     ${heroOrdersHtml()}
     ${heroDeals(a)}
     ${heroRights(a)}
@@ -38902,7 +39066,7 @@ function heroPlaceActs(g, kind, extra) {
 
 /* ----- clicks ----- */
 document.addEventListener('click', ev => {
-  const t = ev.target.closest && ev.target.closest('[data-hero-cmd],[data-hero-sure],[data-hero-be],[data-hero-form],[data-hero-send],[data-hero-pick],[data-hero-with],[data-hero-deal],[data-hero-breach],[data-hero-cancel],[data-hero-follow],[data-hero-intro],[data-hero-heir],[data-hero-wait],[data-hero-end],[data-hero-death]');
+  const t = ev.target.closest && ev.target.closest('[data-hero-word],[data-hero-cmd],[data-hero-sure],[data-hero-be],[data-hero-form],[data-hero-send],[data-hero-pick],[data-hero-with],[data-hero-deal],[data-hero-breach],[data-hero-cancel],[data-hero-follow],[data-hero-intro],[data-hero-heir],[data-hero-wait],[data-hero-end],[data-hero-death]');
   if (!t || !S) return;
   const a = heroA(), g = a && a.group && S._g.get(a.group);
   const ds = t.dataset;
@@ -38916,6 +39080,11 @@ document.addEventListener('click', ev => {
   if (ds.heroEnd !== undefined) { $('focus').hidden = true; S.hero.ended = ds.heroEnd === 'stop' ? 'сага окончена по вашей воле' : 'род прервался'; mainRunner.queueIntent({ id: `end${S.tick}`, day: S.tick, revision: 1, kind: 'end', args: { how: ds.heroEnd === 'stop' ? 'stop' : 'none' } }); // ИВ8: the world keeps it (the line above shows it at once)
     chronicle = null; heroRender(true); ui(true); playing = true; syncPlay(); return; }
   if (!heroOn()) return;
+  if (ds.heroWord !== undefined && a) { // «Слово героя» К1 (58-word)
+    const inp = document.getElementById('heroWordText'), text = inp ? inp.value.replace(/\s+/g, ' ').trim() : '';
+    if (!text) { HERO_UI.msg = 'Скажите хоть что-нибудь: любое слово, хоть чушь.'; HERO_UI.msgT = S.tick; heroRender(true); return; }
+    HERO_UI.wordDraft = ''; heroOrder('word', { by: a.id, text: text.slice(0, 120) }, `сказать деревне «${text.slice(0, 40)}»`); return;
+  }
   // a deal is thought over with the world paused
   if ((ds.heroForm || ds.heroPick || ds.heroWith || ds.heroDeal) && playing) { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); }
   if (ds.heroForm !== undefined) { HERO_UI.form = ds.heroForm ? { type: ds.heroForm } : null; HERO_UI.pick = null; openHeroPane(); return; }
