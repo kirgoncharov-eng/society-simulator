@@ -713,8 +713,10 @@ const CAMP_MODALS = (() => {
   if (_origDeath) {
     heroDeath = function () {
       if (!inCampaignOrDead()) return _origDeath();
-      const H = S.hero, p = SIM.personOf(S, H.id);
-      if (!p) return _origDeath();
+      const H = S.hero, p0 = SIM.personOf(S, H.id);
+      if (!p0) return _origDeath();
+      // a dead hero is kept as a shade or a legend: born and died, no age (разбор 6: «Убит · 0 лет» at 28)
+      const p = p0.age == null && p0.born != null ? { ...p0, age: ((p0.died ?? H.dead ?? S.tick) - p0.born) / 360 } : p0;
 
       HERO_UI.deathSeen = H.since; HERO_UI.deathOpen = H.since;
       playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
