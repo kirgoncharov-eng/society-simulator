@@ -12607,13 +12607,30 @@ function aimThreats(S, a, g, key) {
   }
   return out.slice(0, 2);
 }
+// without a village (a guide by his stan, one who left, one cast out): the nearest villages, and what each will answer —
+// asylumJudge is the very rule the order asylum runs, so the card does not promise what the village will refuse
+function heroAimAlone(S, a) {
+  const G = a.guide;
+  const near = S.groups.filter(o => o.home && !o.dead).sort((x, y) => Math.hypot(x.home.x - a.x, x.home.y - a.y) - Math.hypot(y.home.x - a.x, y.home.y - a.y)).slice(0, 3);
+  const acts = [], why = [];
+  for (const o of near) {
+    const J = asylumJudge(S, a, o);
+    acts.push({ k: 'cmd', cmd: 'asylum', arg: o.id, label: `${J.ok ? 'Прийти' : 'Просить приюта'} в «${o.name}»`, tip: J.ok ? `Примут: ${J.plus[0]}` : `Откажут: ${J.why[0]}` });
+    why.push(`«${o.name}» — ${J.ok ? `примут: ${J.plus[0]}` : `откажут: ${J.why[0]}`}`);
+  }
+  const block = G
+    ? `Вы проводник у ${G.where}: ${G.led ? `${fem(a, 'вывел', 'вывела')} ${G.led} ${pl(G.led, 'человека', 'человек', 'человек')}, за дорогу ${fem(a, 'получил', 'получила')} ${fmtM(G.fees)}` : 'путников пока не водили'}. Своего поля нет: кормят стан и дорога.`
+    : 'У вас нет своих: без общины нет ни поля, ни крова.';
+  return { key: 'road', title: G ? 'Стан проводника' : 'Найти своих', goal: G ? 'Водить путников или вернуться в деревню' : 'Найти деревню, которая примет', block, note: why.length ? why.join('; ') : null, acts, open: [], threats: [], who: [] };
+}
 // is there anyone to ask for lodging: one of the village with a house of his own (as the pick list asks)
 const aimHosts = (S, a, g) => g.members.some(id => { const m = S._a.get(id); return m && m !== a && m.age >= 16 && m.house && (g.houses || []).some(h => h.id === m.house && h.owner === m.id); });
 // the aims open to the hero now, the nearest first; pick: the one the player chose (kept while it stays open)
 function heroAim(S, pick) {
   const H = S.hero, a = H && !H.dead && S._a.get(H.id); if (!a) return null;
   const g = a.group && S._g.get(a.group);
-  if (!g || !g.home) return { key: 'road', title: 'Осесть на острове', block: g ? `Община «${g.name}» ещё ищет берег: деревни пока нет.` : 'У вас нет своих: без общины нет ни поля, ни крова.', acts: g ? [] : [{ k: 'open', label: 'Просить приюта' }], open: [], threats: [], who: [] };
+  if (g && !g.home) return { key: 'road', title: 'Осесть на острове', block: `Община «${g.name}» ещё ищет берег: деревни пока нет.`, acts: [], open: [], threats: [], who: [] };
+  if (!g) return heroAimAlone(S, a);
   const P = heroPower(S), r = heroRoof(S), R = g.leader === a.id ? heroRival(S) : null;
   const open = [];
   // a chief's own work is the village (Дело вождя): it comes first; his house, his wedding, his children are tabs beside it
@@ -17133,6 +17150,7 @@ function ownYear(S) { sealYear(S); }
 /* ----- the robber after the chase: shelter, the forest, a confession ----- */
 // asked each month by an outlaw who has robbed: a village takes him in if he has kin there, if it is at feud with the one he
 // robbed, or if it is small and its head is open-handed; it turns him away otherwise
+const ASYLUM_BRING = 5;
 function asylumJudge(S, a, g) {
   const L = S._a.get(g.leader); if (!L) return { ok: false, why: ['там нет главы'] };
   const why = [], plus = [];
@@ -17142,10 +17160,17 @@ function asylumJudge(S, a, g) {
   if (kinThere) plus.push('там его родня');
   if (feud) plus.push('там рады всякому, кто бил их врагов');
   if (g.members.length < 12 && L.coop > 0.55) plus.push('деревня мала, глава добр к пришлым');
-  if (exiledBy(S, a, g.id)) why.push('эта деревня его уже прогнала');
+  // one who left of his own will is not taken back for five years (exiledBy): the hero is told that, not «прогнала»
+  const selfQuit = !a.robber && !robbed.length && a.quit && a.quit[g.id] && a.exiledFrom !== g.id && !(a.exiled && a.exiled[g.id] && S.tick - a.exiled[g.id] < 360 * 15);
+  if (exiledBy(S, a, g.id)) why.push(selfQuit ? `${fem(a, 'ушёл', 'ушла')} от них сам${fem(a, '', 'а')}: назад не берут ещё ${Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360)} ${pl(Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360), 'год', 'года', 'лет')}` : 'эта деревня его уже прогнала');
   if (robbed.includes(g.id)) why.push('он грабил её же людей');
   if ((a.rep || 0) < -0.5 && !kinThere) why.push('о нём дурная слава');
-  if (!plus.length && !why.length) why.push(`${L.name} не берёт к себе разбойника`);
+  // the world asks shelter only for robbers (outlawMonth); one who never robbed is the hero asking: what he brings counts
+  if (!a.robber && !robbed.length) {
+    if (a.quit && a.quit[g.id] && !exiledBy(S, a, g.id)) plus.push(`там ${fem(a, 'его', 'её')} помнят: ${fem(a, 'ушёл', 'ушла')} сам${fem(a, '', 'а')}, не ${fem(a, 'изгнан', 'изгнана')}`);
+    if (a.wealth >= ASYLUM_BRING) plus.push(`приходит со своим зерном: ${fmtM(a.wealth)}`);
+  }
+  if (!plus.length && !why.length) why.push(`${L.name} не берёт к себе ${a.robber || robbed.length ? 'разбойника' : 'чужого без родни и без зерна'}`);
   return { ok: !why.length && plus.length > 0, why, plus, L };
 }
 function askAsylum(S, a, g, causes) {
@@ -17153,9 +17178,9 @@ function askAsylum(S, a, g, causes) {
   (a.asked || (a.asked = {}))[g.id] = S.tick;
   if (J.ok) {
     St.taken++;
-    const ev = log(S, 'exile', `«${g.name}» принимает разбойника ${nameCase(a, 'accusative')}: ${J.plus[0]}`, g.home.x, g.home.y, g.hue, { who: [a.id, J.L.id], gs: [g.id], causes, why: sent(J.plus) });
+    const ev = log(S, 'exile', `«${g.name}» принимает ${a.robber ? 'разбойника ' : ''}${nameCase(a, 'accusative')}: ${J.plus[0]}`, g.home.x, g.home.y, g.hue, { who: [a.id, J.L.id], gs: [g.id], causes, why: sent(J.plus) });
     bio(S, a, 'returned', `Находит приют в «${g.name}»`, ev.id);
-    delete a.robber; a.rep = (a.rep || 0) - 0.2; join(S, a, g, J.L.id);
+    if (a.robber) a.rep = (a.rep || 0) - 0.2; delete a.robber; join(S, a, g, J.L.id);
     return { ok: true, ev };
   }
   St.turned++;

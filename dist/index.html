@@ -1791,16 +1791,21 @@ body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen
   }
 }
 
+/* the question of a two-step deed, under its «Да: …» */
+.sure-ask{display:block;flex-basis:100%;margin:2px 0 4px;font:italic 12px/1.35 Inter,system-ui,sans-serif;color:#6a5638}
+
 /* a finger, not a mouse: the time buttons, the tabs of «Моё дело», the close seals are big enough to hit */
 @media (pointer:coarse){
   .ctd-btn{min-height:40px;padding:0 14px;font-size:13px}
   .ctd-three .ctd-btn{padding:0 12px}
-  .aim-tab{min-height:34px;padding:0 12px;font-size:12px}
+  .aim-tab{min-height:36px;padding:0 12px;font-size:12px}
+  .ca-opt{min-height:38px}
   .aim-min{width:36px;height:36px;font-size:18px}
   body.campaign:not(.full-ui) .cardbox .cx,
   body.campaign:not(.full-ui) .drawer-top .cx,
   body.campaign:not(.full-ui) #indPopX,
-  body.campaign:not(.full-ui) #vhistx{width:38px;height:38px;min-height:38px;font-size:20px}
+  body.campaign:not(.full-ui) #vhistx,
+  .cm-x.cm-x{width:38px;height:38px;min-height:38px;font-size:20px}
 }
 
 /* ---------- И4.2 (Шаг 2): Style V Character & Building Inspector Cards (concept-v2/03 & 04) ---------- */
@@ -15795,13 +15800,30 @@ function aimThreats(S, a, g, key) {
   }
   return out.slice(0, 2);
 }
+// without a village (a guide by his stan, one who left, one cast out): the nearest villages, and what each will answer —
+// asylumJudge is the very rule the order asylum runs, so the card does not promise what the village will refuse
+function heroAimAlone(S, a) {
+  const G = a.guide;
+  const near = S.groups.filter(o => o.home && !o.dead).sort((x, y) => Math.hypot(x.home.x - a.x, x.home.y - a.y) - Math.hypot(y.home.x - a.x, y.home.y - a.y)).slice(0, 3);
+  const acts = [], why = [];
+  for (const o of near) {
+    const J = asylumJudge(S, a, o);
+    acts.push({ k: 'cmd', cmd: 'asylum', arg: o.id, label: `${J.ok ? 'Прийти' : 'Просить приюта'} в «${o.name}»`, tip: J.ok ? `Примут: ${J.plus[0]}` : `Откажут: ${J.why[0]}` });
+    why.push(`«${o.name}» — ${J.ok ? `примут: ${J.plus[0]}` : `откажут: ${J.why[0]}`}`);
+  }
+  const block = G
+    ? `Вы проводник у ${G.where}: ${G.led ? `${fem(a, 'вывел', 'вывела')} ${G.led} ${pl(G.led, 'человека', 'человек', 'человек')}, за дорогу ${fem(a, 'получил', 'получила')} ${fmtM(G.fees)}` : 'путников пока не водили'}. Своего поля нет: кормят стан и дорога.`
+    : 'У вас нет своих: без общины нет ни поля, ни крова.';
+  return { key: 'road', title: G ? 'Стан проводника' : 'Найти своих', goal: G ? 'Водить путников или вернуться в деревню' : 'Найти деревню, которая примет', block, note: why.length ? why.join('; ') : null, acts, open: [], threats: [], who: [] };
+}
 // is there anyone to ask for lodging: one of the village with a house of his own (as the pick list asks)
 const aimHosts = (S, a, g) => g.members.some(id => { const m = S._a.get(id); return m && m !== a && m.age >= 16 && m.house && (g.houses || []).some(h => h.id === m.house && h.owner === m.id); });
 // the aims open to the hero now, the nearest first; pick: the one the player chose (kept while it stays open)
 function heroAim(S, pick) {
   const H = S.hero, a = H && !H.dead && S._a.get(H.id); if (!a) return null;
   const g = a.group && S._g.get(a.group);
-  if (!g || !g.home) return { key: 'road', title: 'Осесть на острове', block: g ? `Община «${g.name}» ещё ищет берег: деревни пока нет.` : 'У вас нет своих: без общины нет ни поля, ни крова.', acts: g ? [] : [{ k: 'open', label: 'Просить приюта' }], open: [], threats: [], who: [] };
+  if (g && !g.home) return { key: 'road', title: 'Осесть на острове', block: `Община «${g.name}» ещё ищет берег: деревни пока нет.`, acts: [], open: [], threats: [], who: [] };
+  if (!g) return heroAimAlone(S, a);
   const P = heroPower(S), r = heroRoof(S), R = g.leader === a.id ? heroRival(S) : null;
   const open = [];
   // a chief's own work is the village (Дело вождя): it comes first; his house, his wedding, his children are tabs beside it
@@ -20321,6 +20343,7 @@ function ownYear(S) { sealYear(S); }
 /* ----- the robber after the chase: shelter, the forest, a confession ----- */
 // asked each month by an outlaw who has robbed: a village takes him in if he has kin there, if it is at feud with the one he
 // robbed, or if it is small and its head is open-handed; it turns him away otherwise
+const ASYLUM_BRING = 5;
 function asylumJudge(S, a, g) {
   const L = S._a.get(g.leader); if (!L) return { ok: false, why: ['там нет главы'] };
   const why = [], plus = [];
@@ -20330,10 +20353,17 @@ function asylumJudge(S, a, g) {
   if (kinThere) plus.push('там его родня');
   if (feud) plus.push('там рады всякому, кто бил их врагов');
   if (g.members.length < 12 && L.coop > 0.55) plus.push('деревня мала, глава добр к пришлым');
-  if (exiledBy(S, a, g.id)) why.push('эта деревня его уже прогнала');
+  // one who left of his own will is not taken back for five years (exiledBy): the hero is told that, not «прогнала»
+  const selfQuit = !a.robber && !robbed.length && a.quit && a.quit[g.id] && a.exiledFrom !== g.id && !(a.exiled && a.exiled[g.id] && S.tick - a.exiled[g.id] < 360 * 15);
+  if (exiledBy(S, a, g.id)) why.push(selfQuit ? `${fem(a, 'ушёл', 'ушла')} от них сам${fem(a, '', 'а')}: назад не берут ещё ${Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360)} ${pl(Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360), 'год', 'года', 'лет')}` : 'эта деревня его уже прогнала');
   if (robbed.includes(g.id)) why.push('он грабил её же людей');
   if ((a.rep || 0) < -0.5 && !kinThere) why.push('о нём дурная слава');
-  if (!plus.length && !why.length) why.push(`${L.name} не берёт к себе разбойника`);
+  // the world asks shelter only for robbers (outlawMonth); one who never robbed is the hero asking: what he brings counts
+  if (!a.robber && !robbed.length) {
+    if (a.quit && a.quit[g.id] && !exiledBy(S, a, g.id)) plus.push(`там ${fem(a, 'его', 'её')} помнят: ${fem(a, 'ушёл', 'ушла')} сам${fem(a, '', 'а')}, не ${fem(a, 'изгнан', 'изгнана')}`);
+    if (a.wealth >= ASYLUM_BRING) plus.push(`приходит со своим зерном: ${fmtM(a.wealth)}`);
+  }
+  if (!plus.length && !why.length) why.push(`${L.name} не берёт к себе ${a.robber || robbed.length ? 'разбойника' : 'чужого без родни и без зерна'}`);
   return { ok: !why.length && plus.length > 0, why, plus, L };
 }
 function askAsylum(S, a, g, causes) {
@@ -20341,9 +20371,9 @@ function askAsylum(S, a, g, causes) {
   (a.asked || (a.asked = {}))[g.id] = S.tick;
   if (J.ok) {
     St.taken++;
-    const ev = log(S, 'exile', `«${g.name}» принимает разбойника ${nameCase(a, 'accusative')}: ${J.plus[0]}`, g.home.x, g.home.y, g.hue, { who: [a.id, J.L.id], gs: [g.id], causes, why: sent(J.plus) });
+    const ev = log(S, 'exile', `«${g.name}» принимает ${a.robber ? 'разбойника ' : ''}${nameCase(a, 'accusative')}: ${J.plus[0]}`, g.home.x, g.home.y, g.hue, { who: [a.id, J.L.id], gs: [g.id], causes, why: sent(J.plus) });
     bio(S, a, 'returned', `Находит приют в «${g.name}»`, ev.id);
-    delete a.robber; a.rep = (a.rep || 0) - 0.2; join(S, a, g, J.L.id);
+    if (a.robber) a.rep = (a.rep || 0) - 0.2; delete a.robber; join(S, a, g, J.L.id);
     return { ok: true, ev };
   }
   St.turned++;
@@ -38860,7 +38890,11 @@ const measW = v => { const r = Math.round(v * 10) / 10, n = Math.abs(r); return 
 // ИВ0 «Правда экрана»: the hero's roof in the same words on every screen (HUD, hero sheet, council), from SIM.heroRoof
 function heroRoofWords() {
   const r = typeof SIM.heroRoof === 'function' ? SIM.heroRoof(S) : null;
-  if (!r || r.live === 'road') return { text: 'В пути', low: 'в пути', warn: false, tip: 'Община ищет место для деревни', r };
+  if (!r || r.live === 'road') {
+    const a = S.hero && S._a.get(S.hero.id);
+    if (a && !a.group) return a.guide ? { text: 'У стана', low: 'у стана', warn: false, tip: 'Стан проводника у дороги: своего дома в деревне нет', r } : { text: 'Без крова', low: 'без крова', warn: true, tip: 'Вы без общины: ни поля, ни крова, пока деревня не примет', r };
+    return { text: 'В пути', low: 'в пути', warn: false, tip: 'Община ищет место для деревни', r };
+  }
   const ho = r.host && S._a.get(r.host.id), hg = ho ? SIM.nameCase(ho, 'genitive') : '';
   const W = {
     own: ['Свой дом', 'свой дом', false, 'Своя изба защищает зимой'],
@@ -39222,8 +39256,10 @@ function heroOwnActs(a, g) {
   if (a.guide) lines.push(`<p class="rel"><b>Стан проводника</b> у ${esc(a.guide.where)}: ${sexW(a, 'вывел', 'вывела')} ${a.guide.led}, за дорогу ${sexW(a, 'получил', 'получила')} ${esc(measW(a.guide.fees))}.</p>`);
   const L = g && S._a.get(g.leader);
   if (g && L && L.id !== a.id) {
-    if (!a.guide) acts.push(heroTwoStep('guide', 'Уйти в проводники', 'Уйти из общины и жить у родника или брода, водя путников?'));
-    acts.push(heroTwoStep('leave', 'Уйти из общины', 'Уйти из общины совсем?'));
+    // the price of leaving (exiledBy): the village does not take back for five years one who left it
+    const back = `«${g.name}» назад не возьмёт пять лет`;
+    if (!a.guide) acts.push(heroTwoStep('guide', 'Уйти в проводники', `Уйти из общины и жить у родника или брода, водя путников? Поля не будет, кормят стан и дорога; ${back}.`));
+    acts.push(heroTwoStep('leave', 'Уйти из общины', `Уйти из общины совсем? ${back}; примут ли другие — по родне и зерну.`));
   }
   if (!g && !a.guide) {
     acts.push(a.robWill !== undefined ? `<button type="button" data-hero-cmd="rob:stop">Бросить разбой</button>` : heroTwoStep('rob', 'Выйти на дорогу', 'Грабить путников? Поймают — могут повесить.'));
@@ -39236,7 +39272,8 @@ function heroOwnActs(a, g) {
   return { acts: acts.join(''), html: lines.join('') };
 }
 function heroTwoStep(cmd, label, ask) {
-  return HERO_UI.sure === cmd ? `<button type="button" class="main" data-hero-cmd="${cmd}" title="${esc(ask)}">Да: ${esc(label.toLowerCase())}</button>` : `<button type="button" data-hero-sure="${cmd}" title="${esc(ask)}">${esc(label)}</button>`;
+  // the question and its price are written under «Да: …», not only in a hover title: an iPad has no hover
+  return HERO_UI.sure === cmd ? `<button type="button" class="main" data-hero-cmd="${cmd}" title="${esc(ask)}">Да: ${esc(label.toLowerCase())}</button>${ask ? `<span class="sure-ask">${esc(ask)}</span>` : ''}` : `<button type="button" data-hero-sure="${cmd}" title="${esc(ask)}">${esc(label)}</button>`;
 }
 const OWN_LABEL = { fold: 'увести деревню', promise: 'дать слово сходу', vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной', chief: 'велеть деревне', give: 'отдать зерно в общий амбар', home: 'велеть ставить избу себе', svaty: 'послать сватов', vira: 'предложить виру', shrine: 'принести дар святилищу', convert: 'принять веру деревни', unpriest: 'отставить жреца', kinbread: 'отправить хлеба родне', wed: 'справить свадьбу', dole: 'отдать в общий амбар', haul: 'велеть возить брёвна' };
 // a pick of whom to deal with: from the hero's own community
@@ -39930,7 +39967,7 @@ function aimText(s, who) {
 function aimActHtml(x, main) {
   const cls = `ca-opt${main ? ' is-main' : ''}`, l = esc(x.label);
   if (x.k === 'work') return `<button type="button" class="${cls}" data-aim-work="${x.opt}" title="Сменить дело сезона">${l}</button>`;
-  if (x.k === 'cmd') return `<button type="button" class="${cls}" data-hero-cmd="${x.cmd}${x.arg != null ? `:${x.arg}` : ''}">${l}</button>`;
+  if (x.k === 'cmd') return `<button type="button" class="${cls}" data-hero-cmd="${x.cmd}${x.arg != null ? `:${x.arg}` : ''}"${x.tip ? ` title="${esc(x.tip)}"` : ''}>${l}</button>`;
   if (x.k === 'form') return `<button type="button" class="${cls}" data-hero-form="${x.form}">${l}</button>`;
   if (x.k === 'share') return `<button type="button" class="${cls}" data-hero-share="${x.lvl}">${l}</button>`;
   if (x.k === 'pick') return `<button type="button" class="${cls}" data-aim-pick="${x.pick}">${l}</button>`;
@@ -48174,7 +48211,7 @@ const DAY_SCENE = (() => {
           .replace(/^Ходите по дворам.*/i, 'Собирает своих');
       }
     }
-    return g && g.home ? 'Ваш герой' : 'Ищут берег';
+    return g && g.home ? 'Ваш герой' : g ? 'Ищут берег' : h && h.guide ? 'Водит путников' : 'Без общины';
   }
 
   // СХ.4: gather up to 3 notable neighbors around the hero with what they do, KМ10 favor needs, and gathering stance
@@ -51634,7 +51671,8 @@ const CAMP_HUD = (() => {
         return { text: short, tip: w.tail ? `${w.label} — ${w.tail}` : w.label };
       }
     }
-    if (!g || !g.home) return { text: 'Ищут берег', tip: 'Община ищет место для поселения' };
+    if (!g) return a && a.guide ? { text: 'Водит путников', tip: `Стан проводника у ${a.guide.where}` } : { text: 'Без общины', tip: 'Ищет деревню, которая примет' };
+    if (!g.home) return { text: 'Ищут берег', tip: 'Община ищет место для поселения' };
     // ИВ0: the season's work is chosen and starts at dawn — say so, not «waiting for work»
     const asks = (S.hero && S.hero.asks) || [];
     const d = (S.dayIntents || []).find(x => x.status === 'draft' && x.kind === 'answer' && asks.some(q => q.id === x.args.ask && q.k === 'season'));
