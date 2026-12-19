@@ -209,6 +209,20 @@ function heroSettingsHtml(a) {
     <div class="hs-block">${heroWrongHtml()}</div></details>`;
 }
 document.addEventListener('toggle', e => { if (e.target && e.target.classList && e.target.classList.contains('hero-settings')) HERO_UI.settings = e.target.open; }, true);
+// «Слово героя» К1 (58-word): say the village anything; what it made of it. The draft outlives a redraw of the panel.
+document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'heroWordText') HERO_UI.wordDraft = ev.target.value; });
+function heroWordHtml(a) {
+  const v = SIM.wordView(S), no = SIM.wordWhyNot(S);
+  const say = no ? `<p class="note">${esc(no)}</p>` : `<p class="note">${v && v.holders ? `Можно сказать новое слово, но оно заменит прежнее: его держатся ${v.holders}, и они его оставят.` : 'Скажите деревне что угодно, хоть чушь. Люди сами решат, что это значит.'}</p>
+    <p><input id="heroWordText" type="text" maxlength="120" placeholder="например: рыба в пятницу священна" style="width:100%" value="${esc(HERO_UI.wordDraft || '')}"> <button type="button" data-hero-word>${v && v.holders ? 'Сказать новое слово' : 'Сказать деревне'}</button></p>`;
+  if (!v) return `<div class="rel"><b>Ваше слово</b>${say}</div>`;
+  const vil = v.villages.map(x => `«${esc(x.name)}» — ${x.n}`).join(', ');
+  return `<div class="rel"><b>Ваше слово живёт</b> <small class="note">«${esc(v.text)}», сказано ${esc(SIM.date(v.t, S.climate))} в «${esc(v.gName)}»</small>
+    <p>${v.holders ? `Держатся слова ${v.holders}: ${vil}.` : 'Слово забыли: его больше никто не держится.'}${v.hooks.length ? '' : ' Зацепиться в нём не за что, и его скоро забудут.'}</p>
+    ${v.readings.length ? `<ul>${v.readings.map(r => `<li>так его толкуют ${r.n}: ${esc(r.text)}</li>`).join('')}</ul>` : ''}
+    ${v.proofs.length ? `<p class="note">Беды, которые связали со словом:</p><ul>${v.proofs.map(p => `<li><button type="button" class="evlink" data-ev="${p.ev}">${esc(p.text)}</button></li>`).join('')}</ul>` : ''}
+    ${say}</div>`;
+}
 function heroOrdersHtml() {
   const list = (S.heroOrders || []).slice(-6).reverse().map(([id, label]) => [id, label, orderResult(id)]).filter(x => x[2]);
   if (!list.length) return '';
@@ -425,6 +439,7 @@ function heroRender(force) {
     ${heroFamily(a, g)}
     ${typeof heroPowerHtml === 'function' ? heroPowerHtml(a, g) : ''}
     ${heroActions(a, g)}
+    ${heroWordHtml(a)}
     ${heroOrdersHtml()}
     ${heroDeals(a)}
     ${heroRights(a)}
@@ -604,7 +619,7 @@ function heroPlaceActs(g, kind, extra) {
 
 /* ----- clicks ----- */
 document.addEventListener('click', ev => {
-  const t = ev.target.closest && ev.target.closest('[data-hero-cmd],[data-hero-sure],[data-hero-be],[data-hero-form],[data-hero-send],[data-hero-pick],[data-hero-with],[data-hero-deal],[data-hero-breach],[data-hero-cancel],[data-hero-follow],[data-hero-intro],[data-hero-heir],[data-hero-wait],[data-hero-end],[data-hero-death]');
+  const t = ev.target.closest && ev.target.closest('[data-hero-word],[data-hero-cmd],[data-hero-sure],[data-hero-be],[data-hero-form],[data-hero-send],[data-hero-pick],[data-hero-with],[data-hero-deal],[data-hero-breach],[data-hero-cancel],[data-hero-follow],[data-hero-intro],[data-hero-heir],[data-hero-wait],[data-hero-end],[data-hero-death]');
   if (!t || !S) return;
   const a = heroA(), g = a && a.group && S._g.get(a.group);
   const ds = t.dataset;
@@ -618,6 +633,11 @@ document.addEventListener('click', ev => {
   if (ds.heroEnd !== undefined) { $('focus').hidden = true; S.hero.ended = ds.heroEnd === 'stop' ? 'сага окончена по вашей воле' : 'род прервался'; mainRunner.queueIntent({ id: `end${S.tick}`, day: S.tick, revision: 1, kind: 'end', args: { how: ds.heroEnd === 'stop' ? 'stop' : 'none' } }); // ИВ8: the world keeps it (the line above shows it at once)
     chronicle = null; heroRender(true); ui(true); playing = true; syncPlay(); return; }
   if (!heroOn()) return;
+  if (ds.heroWord !== undefined && a) { // «Слово героя» К1 (58-word)
+    const inp = document.getElementById('heroWordText'), text = inp ? inp.value.replace(/\s+/g, ' ').trim() : '';
+    if (!text) { HERO_UI.msg = 'Скажите хоть что-нибудь: любое слово, хоть чушь.'; HERO_UI.msgT = S.tick; heroRender(true); return; }
+    HERO_UI.wordDraft = ''; heroOrder('word', { by: a.id, text: text.slice(0, 120) }, `сказать деревне «${text.slice(0, 40)}»`); return;
+  }
   // a deal is thought over with the world paused
   if ((ds.heroForm || ds.heroPick || ds.heroWith || ds.heroDeal) && playing) { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); }
   if (ds.heroForm !== undefined) { HERO_UI.form = ds.heroForm ? { type: ds.heroForm } : null; HERO_UI.pick = null; openHeroPane(); return; }

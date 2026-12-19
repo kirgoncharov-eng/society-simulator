@@ -50,7 +50,7 @@ const read = () => p.evaluate(() => {
 const click = sel => p.evaluate(sel => { const b = [...document.querySelectorAll(sel)].find(x => !x.disabled && x.getBoundingClientRect().width > 0); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, t: b.innerText.replace(/\s+/g, ' ').slice(0, 80) }; }, sel)
   .then(async r => { if (!r) return null; const top = await p.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return e ? (e.closest('button,a') || e).outerHTML.slice(0, 120) : null; }, r); await p.mouse.click(r.x, r.y); return { ...r, top }; });
 
-let rot = 0, n = 0, lastShot = -99, lastDeed = 0, lastAim = 0, lastFf = 0, choiceN = 0, stuck = 0, lastTick = -1;
+let lastWord = 0, said = 0, rot = 0, n = 0, lastShot = -99, lastDeed = 0, lastAim = 0, lastFf = 0, choiceN = 0, stuck = 0, lastTick = -1;
 while (Date.now() - t0 < MIN * 60000) {
   let R;
   try { R = await read(); } catch (e) { note('readErr', { e: String(e).slice(0, 200) }); await p.waitForTimeout(1000); continue; }
@@ -89,6 +89,17 @@ while (Date.now() - t0 < MIN * 60000) {
       note('deed', { who: c.name, card: txt, r, msg: await p.evaluate(() => (document.querySelector('#card .ci-msg') || {}).innerText || null) });
       await p.keyboard.press('Escape');
     }
+  }
+  // WORD="…": «Слово героя» К1 — once the hero lives in a village, the bot says the village that word (the hero panel,
+  // as a player does), then every two minutes reads what the village made of it
+  if (process.env.WORD && el() - lastWord > (said ? 120 : 40) && await p.evaluate(() => !SIM.wordWhyNot(window.__lab()) || !!window.__lab().hero?.word)) {
+    lastWord = el();
+    await p.evaluate(() => { const b = document.querySelector('[data-camp="dtab:hero"]') || document.querySelector('.ptabs [data-p="hero"]'); if (document.body.classList.contains('drawer-closed') || !b) { const x = document.createElement('button'); x.dataset.camp = 'dtab:hero'; document.body.appendChild(x); x.click(); x.remove(); } else b.click(); });
+    await p.waitForTimeout(600);
+    if (!said && await p.locator('#heroWordText').isVisible().catch(() => false)) {
+      let r = null; try { await p.locator('#heroWordText').fill(process.env.WORD, { timeout: 3000 }); r = await click('[data-hero-word]'); } catch (e) { note('wordRetry', { e: String(e).slice(0, 120) }); }
+      await p.waitForTimeout(800); said = r ? 1 : 0; note('word', { r, msg: await p.evaluate(() => (document.querySelector('#heroPane .hero-msg') || {}).innerText || null) });
+    } else if (said) note('wordView', { text: await p.evaluate(() => { const e = [...document.querySelectorAll('#heroPane .rel')].find(x => /слово/i.test(x.querySelector('b')?.innerText || '')); return e ? e.innerText.slice(0, 1200) : null; }), view: await p.evaluate(() => JSON.stringify(SIM.wordView(window.__lab()))) });
   }
   if (el() - lastFf > 120) { lastFf = el(); const r = await click('[data-camp="ff"]'); note('ff', { r }); }
   await p.waitForTimeout(1500);

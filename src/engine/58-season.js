@@ -234,6 +234,7 @@ function heroRoofNext(S, g, fam) {
 
 /* --- every day --- */
 function seasonDay(S) {
+  wordDay(S); // «Слово героя»: the word goes on after him too (58-word)
   const H = S.hero, a = heroDeciding(S);
   if (!a) return;
   if (H.task && H.task.hid !== undefined && H.task.hid !== a.id) { H.task = null; } // a new hero (the heir) chooses afresh
