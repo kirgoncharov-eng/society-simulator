@@ -102,16 +102,36 @@ function seasonOptions(S, a, g) {
   });
   return { opts, help, data: R.data, chief: R.chief };
 }
-function askSeason(S, a, g) {
-  const H = S.hero, s = seasonOf(S.tick, S.climate), { opts, help, data, chief } = seasonOptions(S, a, g);
+function askSeason(S, a, g, O = seasonOptions(S, a, g)) {
+  const H = S.hero, s = seasonOf(S.tick, S.climate), { opts, help, data, chief } = O;
   const last = H.seasons && H.seasons[H.seasons.length - 1];
   const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0]}`, ...last.lines.slice(1)] : [];
   if (H.habitWhy) { why.unshift(`вас позвали: ${H.habitWhy}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
   why.push(`ваш запас — ${fmtM(a.wealth)}; ${SEASON_FLAVOR[s]}`);
   roofChoices(S, a, g, opts, why, data);
+  if (chief) H.council = { t: S.tick, ids: (data.priced || []).slice() }; // what the council weighed: not asked again within the year
   // ИВ0: the default is the work he is already doing (if it is still open to him), not the village's call
   const same = !chief && last && last.key === H.seasonAsked - 1 && last.k !== 'help' && opts.some(p => p[0] === last.k) ? last.k : null;
   ask(S, 'season', { ...data, title: `${SEASON_NOM[s]} ${Math.floor(S.tick / 360)}-го года: чем займётесь?`, why, def: chief ? 'rule' : same || 'serve', opts, help: help.map(t => t.head), s });
+}
+// совет при цене (разбор 6): a chief's council whose choices all cost nothing is no choice: he rules on, and the council
+// is called only when some deed has a price (58-chief chiefPrice) he has not weighed within the year, or his own roof is
+// in question. The deeds stay on his card, prices and all.
+const COUNCIL_AGAIN = 360;
+// Returns true when he went on; else the options read, for the council itself (they are read once: a site's place found
+// while reading counts in the town's stats)
+function quietSeason(S, a, g) {
+  const H = S.hero, O = seasonOptions(S, a, g), { opts, help, data, chief } = O;
+  if (g.leader !== a.id || currentLodging(S, a, g)) return O;
+  if (!chief || opts.some(p => p[0] === 'roof') || !opts.some(p => p[0] === 'rule')) return O;
+  const C = H.council && S.tick - H.council.t < COUNCIL_AGAIN ? H.council.ids : [];
+  if ((data.priced || []).some(id => !C.includes(id))) return O;
+  const x = { ...data, k: 'season', opts, help: help.map(t => t.head), s: seasonOf(S.tick, S.climate) };
+  const r = seasonPick(S, a, x, 'rule', (txt, ok) => ({ ok: ok !== false, said: txt }));
+  if (!r.ok || !H.task) return O;
+  H.task.quiet = 1;
+  const St = S.stats.asks || (S.stats.asks = {}); St.councilQuiet = (St.councilQuiet || 0) + 1;
+  return true;
 }
 
 /* --- the answer --- */
@@ -229,7 +249,7 @@ function seasonDay(S) {
   if (g && g.home) promisesDay(S, a, g); // КМ10.3
   if (H.home) chiefHomeDay(S, a, g); // изба вождю (58-chief)
   if (g && g.home && g.leader === a.id) chiefFadeDay(S, a, g); // гибнущая деревня (58-chief)
-  if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season')) { H.seasonAsked = k; if (!habitSeason(S, a, g)) askSeason(S, a, g); } // КМ8: a kept habit goes on without the question
+  if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season')) { H.seasonAsked = k; if (!habitSeason(S, a, g)) { const O = quietSeason(S, a, g); if (O !== true) askSeason(S, a, g, O); } } // КМ8: a kept habit goes on without the question
 }
 function seasonWork(S, a, g, T) {
   T.hid = a.id; T.g = g.id; T.days++;
@@ -318,7 +338,7 @@ function seasonEnd(S, a, g, T) {
   if (T.cutter) lines.push(timberAccount(S, T));
   for (const n of T.notes || []) lines.push(n);
   if (Math.abs(gain) >= 0.5) lines.push(`запас ${gain > 0 ? 'вырос' : 'убыл'} на ${fmtM(Math.abs(gain))}`);
-  const rec = { key: T.key, s: T.s, k: T.k, lines, ...(T.habit && { habit: 1 }) };
+  const rec = { key: T.key, s: T.s, k: T.k, lines, ...(T.habit && { habit: 1 }), ...(T.quiet && { quiet: 1 }) };
   (H.seasons || (H.seasons = [])).push(rec); if (H.seasons.length > 8) H.seasons.shift();
   H.task = null; a.htask = null;
 }
@@ -363,6 +383,7 @@ function heroSeason(S) {
     if (T.cutter) now.notes.push(timberAccount(S, T));
     if (T.stayDeal && !T.offered) now.notes.push(`помогаете двору, дней — ${T.helpDays} из ${HOST_DAYS}`);
     if (T.habit) now.habit = 1;
+    if (T.quiet) now.quiet = 1;
     if (T.k === 'hunt' && T.days >= 20) now.luck = T.luck > 1.15 ? 'зверя много' : T.luck < 0.8 ? 'зверя мало' : '';
     if (T.k === 'learn') { const M = S._a.get(T.who); now.teacher = M ? M.name : ''; now.craft = CRAFT_WORD[T.job] || ''; now.skill = SKILL_WORD((a.xp && a.xp[T.job]) || 0); }
     if (T.k === 'canvass') { const P = heroPower(S); if (P && P.L) { now.sup = P.n; now.of = P.of; now.need = (Math.floor(P.need * P.of) + 1); } }

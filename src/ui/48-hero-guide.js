@@ -110,7 +110,7 @@ function heroGuideRender(force) {
   const W = typeof seasonParts === 'function' ? seasonParts(a) : null;
   const head = W ? `<em>Ваше дело · ${esc(SEASON_NAME[W.s] || 'сезон')}</em><b>${esc(W.label)}</b>`
     : cur ? `<em>Цель ${i + 1} из ${steps.length}</em><b>${esc(cur.title)}</b>` : '<em>Путь пройден</em><b>Живите своей жизнью</b>';
-  const text = W ? [W.tail ? W.tail[0].toUpperCase() + W.tail.slice(1) + '.' : '', W.last ? `Недавно: ${W.last}.` : '', W.habit ? habitWords(W.habit) : 'Это дело на один сезон.'].filter(Boolean).join(' ')
+  const text = W ? [W.tail ? W.tail[0].toUpperCase() + W.tail.slice(1) + '.' : '', W.last ? `Недавно: ${W.last}.` : '', W.habit ? habitWords(W.habit) : W.quiet ? 'Совета не собирали: ни одно дело вождя в эту пору ничего не стоило. Затеять своё можно с карточки вождя.' : 'Это дело на один сезон.'].filter(Boolean).join(' ')
     : cur ? cur.now : 'Главное сделано: у вас есть семья и взрослый наследник. Дальше — ваша воля: мельница, поле, своё дело, переезд. Всё это — во вкладке «Герой».';
   const pathLine = W && cur ? `<p class="hg-path">Путь жизни, веха ${i + 1} из ${steps.length}: ${esc(cur.title.toLowerCase())}</p>` : '';
   el.innerHTML = `<div class="hg-top">${head}<span class="hg-dots" aria-label="Путь жизни">${dots}</span></div>
