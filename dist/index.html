@@ -8264,7 +8264,7 @@ function jobs(S, g, chooseSite = true) {
     stone: stoneNeed ? Math.max(1, Math.round(n * 0.12)) : 0,
     craft: lean ? 0 : (g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n * 1.2) || (n >= 5 && ((g.wool >= 1 || (g.goats || 0) >= 4) && (g.cloth || 0) < n * 0.6)) ? Math.max(1, Math.round(n * 0.1)) : 0,
     farm: farmQuota(season, g.fields.length, pool.length),
-    pray: g.shrine ? 1 : 0,
+    pray: g.shrine && !(g.unpriest > S.tick) ? 1 : 0, // ответ жрецу: a hero chief set the priest aside for a year
     water: g.wNeed || 0,
     fish: g.fboats && (g.landing || g.shoreAt && shoreLanding(S, g)) ? Math.min(g.fboats * 2, Math.ceil(n * 0.3)) : 0,
     herd: herdSize > 0 && season !== 0 ? Math.max(pigWatch, Math.round(herdSize / 15)) : 0,
@@ -9544,7 +9544,9 @@ function families(S) {
     else hungry = true;
     const age = (S.tick - k.t) / 360;
     let pd = (age < 1 ? 0.013 : age < 5 ? 0.0035 : 0.0006) * (1 + 1.2 * ((g && g.dirty) || 0)) + (g && g.thirst ? 0.03 : 0) + (hungry ? (age < 5 ? 0.012 : 0.005) : 0) + (!carer ? 0.006 : 0) + (g && g.sick ? 0.04 : 0) + (g && g.home ? 0 : 0.0015);
-    if (rnd(S) < pd) { S.stats.childDeaths = (S.stats.childDeaths || 0) + 1; const tx = `Умирает ${k.sex === 'f' ? 'дочь' : 'сын'}${age < 1 ? ' во младенчестве' : `, ${Math.floor(age)} ${pl(Math.floor(age), 'год', 'года', 'лет')}`}${g && g.sick ? ', от мора' : hungry ? ', от голода' : ''}`; if (mo) bio(S, mo, 'childDied', tx); if (fa) bio(S, fa, 'childDied', tx); if (S.hero) { heroLifeKid(S, k, mo, fa, age, g, hungry); wordKid(S, k, mo, fa, g, hungry); } continue; }
+    // шаг 3 к «можно играть»: a child of the deciding hero falls ill first, and the hero answers (58-sickkid)
+    const r = rnd(S);
+    if (S.hero && (k.ill || kidOfHero(S, k)) ? kidRoll(S, k, g, carer, hungry, r, pd) : r < pd) { kidDeath(S, k, mo, fa, age, g, hungry); continue; }
     if (age >= 15) { growUp(S, k, mo, fa, g); continue; }
     keep.push(k);
   }
@@ -16273,13 +16275,18 @@ function chiefAim(S, a, g, out, push) {
     + `${sore && H.share === 'low' && g.take > SHARE_LVL.low + 0.03 ? ` Свою долю вы уже убавили: она снижается от месяца к месяцу.` : ''}${rv}`;
   // who is against him (разбор 3): the avenger first, and whether he would take blood money
   const F = chiefFoes(S, a, g), F0 = F[0], vira = F0 && F0.kind === 'blood' ? chiefVira(S, a, F0.o) : null;
-  // разбор 4: under a fanatic faith a priest strong enough deposes the chief (57-faith priestMonth) — pass 11 lost the
-  // rule so, with nothing on the card; the same terms the world uses: his weight against the chief's, and «godless»
-  const pf = faithOf(S, g.faith), pr = pf && pf.zeal === 'fanatic' && g.members.map(id => S._a.get(id)).find(m => m && m.job === 'pray' && m !== a);
-  if (pr && pr.status > a.status * 0.4) out.block += ` Жрец ${pr.name}: вера «${pf.name}» фанатичная, слово жреца выше слова вождя — ${fem(pr, 'он', 'она')} может низложить вас${(a.piety || 0) < 0.35 || a.faith !== g.faith ? `, и тем скорее, что вы, по ${fem(pr, 'его', 'её')} слову, ${a.faith !== g.faith ? 'держитесь чужой веры' : 'забыли богов'}` : ''}.`;
+  // разбор 4: a priest strong enough deposes the chief (57-faith priestMonth) — pass 11 lost the rule so, with nothing on
+  // the card; ответ жрецу: and now he can answer it
+  const pc = chiefPriest(S, a, g), pr = pc && pc.threat ? pc.P : null;
+  out.block += chiefPriestLine(S, a, g, pc);
   if (F0) out.block += chiefFoeLine(S, F) + (vira && !vira.ok && !vira.cool ? ` Виру ${fem(F0.o, 'он', 'она')} не возьмёт: ${vira.why[0]}.` : '');
-  out.who = [R && !R.quiet && R.you && R.n > 0 ? R.ch : null, pr && pr.status > a.status * 0.4 ? pr.id : null, F0 && F0.o.id, grumble && grumble.id].filter(x => x != null);
+  out.who = [R && !R.quiet && R.you && R.n > 0 ? R.ch : null, pr ? pr.id : null, F0 && F0.o.id, grumble && grumble.id].filter(x => x != null);
   if (vira && vira.ok && F0.kill) push({ k: 'cmd', cmd: 'vira', arg: F0.o.id, label: viraLabel(S, F0, vira) });
+  if (pr) {
+    if (!pc.poor) push({ k: 'cmd', cmd: 'shrine', label: priestGiftLabel(S, pc) });
+    if (pc.alien) push({ k: 'sure', cmd: 'convert', label: priestFaithLabel(S, a, pc), tip: 'Вера — навсегда: обратно её так просто не сменить' });
+    else if (pc.strong) push({ k: 'sure', cmd: 'unpriest', label: priestOffLabel(S, pc), tip: 'Через год у святилища снова встанет жрец — может быть, тот же' });
+  }
   const can = chiefCan(S, a, g), why = chiefWhyNot(S, a, g), give = chiefGive(S, a, g);
   // the deed that answers what the village waits for first
   // a building already ordered and waiting is not undone first thing: another one in its place comes last, if at all
@@ -16519,6 +16526,82 @@ function viraCmd(S, o) {
   bio(S, a, 'wergild', `Платит виру ${nameCase(b, 'dative')}, чтобы оборвать месть`, ev.id);
   bond(S, b, a, 'rival', `${fem(a, 'заплатил', 'заплатила')} виру за ${feudKin(f)}`, 0.4, false, ev.id);
   return { ok: true, took: true };
+}
+
+/* --- ответ жрецу (к «можно играть», шаг 2): a zealous faith's priest condemns a godless or cruel chief and a fanatic
+   one deposes him (57-faith priestMonth). Разбор 4 put that on the card, but the chief could only watch. Three deeds,
+   each with its price on the button and its outcome in the chronicle; the world without a hero never takes them:
+   - a gift to the shrine: grain from his own store to the priest, who keeps silent a year — the world's own priestCool,
+     which already holds the priest's word after a condemnation;
+   - the village's faith: he takes it and is no longer «of a foreign faith»; his kin of the old faith turn from him;
+   - the priest set aside: for a year nobody serves at the shrine (40-jobs gives prayer no hand while g.unpriest), the
+     faithful resent it and the village trusts the chief less; only a chief who weighs more than the priest can. --- */
+const PRIEST_YEAR = 360, PRIEST_OFF_LEGIT = 0.15, PRIEST_OFF_RES = 0.15, PRIEST_KIN_TRUST = 0.2;
+function priestGiftPrice(g) { return Math.min(8, Math.max(3, Math.round(2 + g.members.length * 0.25))); }
+// the priest against this chief, in the terms of priestMonth: null where there is no zealous priest at all
+function chiefPriest(S, a, g) {
+  const f = g && faithOf(S, g.faith); if (!a || !f || !f.zeal || f.zeal === 'warm' || !g.home || g.leader !== a.id) return null;
+  const P = g.members.map(id => S._a.get(id)).find(m => m && m.job === 'pray' && m !== a) || null, off = Math.max(0, (g.unpriest || 0) - S.tick);
+  if (!P && !off) return null;
+  const cruel = !!(g.tyr && g.tyr.L === a.id && S.tick - g.tyr.t < 360 * 5), alien = a.faith !== g.faith, godless = alien || (a.piety || 0) < 0.35;
+  const quiet = Math.max(0, (g.priestCool || 0) - S.tick);
+  const can = f.zeal === 'fanatic' ? !!P && P.status > a.status * 0.4 : cruel || godless;
+  const faithful = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m !== P && m.faith === g.faith);
+  const kin = alien ? kinOf(S, a).filter(o => o.faith && o.faith === a.faith) : [];
+  return { f, P, off, quiet, cruel, alien, godless, threat: can && !quiet && !off, price: priestGiftPrice(g), poor: a.wealth < priestGiftPrice(g), strong: !!P && a.status > P.status, faithful, kin };
+}
+// what the card says of him: the threat and its cause, or how long he keeps silent
+function chiefPriestLine(S, a, g, c) {
+  if (!c) return '';
+  if (c.off) return ` У святилища нет жреца ещё ${c.off} ${pl(c.off, 'день', 'дня', 'дней')}: вы отставили жреца.`;
+  const P = c.P, he = fem(P, 'он', 'она'), his = fem(P, 'его', 'её');
+  if (c.quiet) return ` Жрец ${P.name} молчит ещё ${c.quiet} ${pl(c.quiet, 'день', 'дня', 'дней')}.`;
+  if (!c.threat) return '';
+  const why = c.cruel ? 'вы брали хлеб у голодных' : c.alien ? 'вы держитесь чужой веры' : c.godless ? 'вы забыли богов' : '';
+  return c.f.zeal === 'fanatic'
+    ? ` Жрец ${P.name}: вера «${c.f.name}» фанатичная, слово жреца выше слова вождя — ${he} может низложить вас${why ? `, и тем скорее, что, по ${his} слову, ${why}` : ''}.`
+    : ` Жрец ${P.name}: вера «${c.f.name}» ревностная — ${he} может осудить вас перед людьми: по ${his} слову, ${why}.`;
+}
+function priestGiftLabel(S, c) { return `Принести дар святилищу: ${fmtM(c.price)} из вашего запаса — жрец ${c.P.name} год не скажет против вас слова`; }
+function priestFaithLabel(S, a, c) {
+  const old = faithOf(S, a.faith);
+  return `Принять веру «${c.f.name}»${old ? `: от веры «${old.name}» придётся отречься` : ''}${c.kin.length ? ` — родня по ней (${c.kin.length}) отвернётся` : ''}`;
+}
+function priestOffLabel(S, c) { return `Отставить жреца ${nameCase(c.P, 'accusative')}: год у святилища не будет жреца — ${c.faithful.length} ${pl(c.faithful.length, 'верующий обидится', 'верующих обидятся', 'верующих обидятся')}, вам станут верить меньше`; }
+function priestCmd(S, o, kind) {
+  const a = S._a.get(o.by), g = a && a.group && S._g.get(a.group);
+  if (!a || !deciding(S, a)) return { ok: false, why: 'это решает сам герой' };
+  const c = chiefPriest(S, a, g); if (!c || !c.P || c.off) return { ok: false, why: 'жрец не грозит вам' };
+  const P = c.P, f = c.f, hue = f.hue, at = [g.home.x, g.home.y];
+  if (kind === 'gift') {
+    if (c.quiet) return { ok: false, why: `жрец и так молчит ещё ${c.quiet} ${pl(c.quiet, 'день', 'дня', 'дней')}` };
+    if (c.poor) return { ok: false, why: `на дар нужно ${fmtM(c.price)}, у вас ${fmtM(Math.max(0, a.wealth))}` };
+    a.wealth -= c.price; P.wealth += c.price; g.priestCool = S.tick + PRIEST_YEAR; P.trust[a.id] = clamp((P.trust[a.id] || 0) + 0.15, -1, 1);
+    const ev = log(S, 'faith', `Вождь ${a.name} приносит святилищу «${g.name}» ${fmtM(c.price)}: жрец ${P.name} год не скажет против ${fem(a, 'него', 'неё')} слова`, ...at, hue,
+      { why: sent([`${f.name} — вера ${FAITH_CHAR.zeal.words[f.zeal]}: ${f.zeal === 'fanatic' ? 'жрец мог низложить вождя' : 'жрец мог осудить вождя перед людьми'}`, 'дар кормит жреца, а не деревню']), who: [a.id, P.id], gs: [g.id] });
+    bio(S, a, 'faith', `Приносит дар святилищу, чтобы жрец ${P.name} молчал`, ev.id);
+    return { ok: true };
+  }
+  if (kind === 'faith') {
+    if (!c.alien) return { ok: false, why: `вы и так держитесь веры «${f.name}»` };
+    const old = faithOf(S, a.faith);
+    const ev = log(S, 'faith', `Вождь ${a.name} принимает веру «${f.name}»${old ? ` и отрекается от веры «${old.name}»` : ''}`, ...at, hue,
+      { why: sent([`жрец ${P.name} попрекал вождя чужой верой`, c.kin.length ? `родня по старой вере (${c.kin.map(o => o.name).slice(0, 3).join(', ')}) этого не простит` : '']), who: [a.id, P.id, ...c.kin.map(o => o.id)].slice(0, 6), gs: [g.id] });
+    joinFaith(S, a, g.faith, 'chief', ev.id); a.piety = Math.max(a.piety || 0, 0.4);
+    for (const o of c.kin) { o.trust[a.id] = clamp((o.trust[a.id] || 0) - PRIEST_KIN_TRUST, -1, 1); bond(S, o, a, 'rival', `${fem(a, 'отрёкся', 'отреклась')} от нашей веры`, 0.2, false, ev.id); }
+    return { ok: true };
+  }
+  if (kind === 'off') {
+    if (!c.strong) return { ok: false, why: `жрец ${P.name} весит в деревне не меньше вас: отставить ${fem(P, 'его', 'её')} вы не можете` };
+    g.unpriest = S.tick + PRIEST_YEAR; g.legit = Math.max(0.1, g.legit - PRIEST_OFF_LEGIT);
+    for (const m of c.faithful) m.res = clamp(m.res + PRIEST_OFF_RES * (m.piety === undefined ? 0.5 : m.piety) * 2, 0, 1);
+    const ev = log(S, 'faith', `Вождь ${a.name} отставляет жреца ${nameCase(P, 'accusative')}: год у святилища «${g.name}» никто не служит`, ...at, hue,
+      { why: sent([`${f.name} — вера ${FAITH_CHAR.zeal.words[f.zeal]}: ${f.zeal === 'fanatic' ? 'жрец мог низложить вождя' : 'жрец мог осудить вождя перед людьми'}`, `верующие (${c.faithful.length}) обижены, вождю верят меньше`]), who: [a.id, P.id], gs: [g.id] });
+    bond(S, P, a, 'rival', `${fem(a, 'отставил', 'отставила')} меня от святилища`, 0.5, false, ev.id);
+    bio(S, a, 'faith', `Отставляет жреца ${nameCase(P, 'accusative')} от святилища`, ev.id); bio(S, P, 'faith', `Отставлен${fem(P, '', 'а')} от святилища вождём ${nameCase(a, 'instrumental')}`, ev.id);
+    return { ok: true };
+  }
+  return { ok: false, why: 'нет такого дела' };
 }
 
 /* --- брёвна для велённого (разбор 4): a chief's granary and his own house waited for years «ждёт брёвен: 0 из 8, возить
@@ -16761,6 +16844,7 @@ function askResolve(S, a, x, opt, late) {
   if (x.k === 'boss') return bossResolve(S, a, x, opt, late, said);
   if (x.k === 'court') return courtResolve(S, a, x, opt, late, said); // КМ9.5
   if (x.k === 'fall') return fallResolve(S, a, x, opt, said); // КМ10.5
+  if (x.k === 'kid') return kidResolve(S, a, x, opt, late, said); // шаг 3 к «можно играть» (58-sickkid)
   if (x.k === 'war' || x.k === 'threat' || x.k === 'exile' || x.k === 'hered' || x.k === 'band') { const r = roleResolve(S, a, x, opt, said); orderAsk(S, a, x, opt, r, late); return r; } // m84, КМ9.1
   if (x.k === 'wed') {
     const f = S._a.get(x.f), m = S._a.get(x.m);
@@ -19218,11 +19302,11 @@ function heroLifeBirth(S, mo, fa, sex) {
     why: sent([`мать — ${mo.name}${fa ? `, отец — ${fa.name}` : ''}`, g ? `${sex === 'f' ? 'родилась' : 'родился'} в «${g.name}»` : '', `детей у вас теперь ${n}`]), kid: sex });
 }
 // a child of the hero (or one he took in) dies before growing up; the reasons are the ones the world weighed that day
-function heroLifeKid(S, k, mo, fa, age, g, hungry) {
+function heroLifeKid(S, k, mo, fa, age, g, hungry, help) {
   const H = S.hero, me = H && [mo, fa].find(p => p && p.id === H.id); if (!me) return;
   const own = k.mo0 === undefined, word = k.sex === 'f' ? (own ? 'дочь' : 'приёмная дочь') : (own ? 'сын' : 'приёмный сын');
   const why = [g && g.sick ? 'в деревне мор' : '', hungry ? 'в доме не хватило хлеба: кормить было нечем' : '', g && g.thirst ? 'в деревне нет воды' : '', g && (g.dirty || 0) > 0.3 ? 'вода в деревне грязная' : '',
-    g && !g.home ? 'семья без своей деревни, в пути' : '', age < 1 ? 'первый год для младенца самый опасный' : age < 5 ? 'малые дети болеют часто' : ''].filter(Boolean);
+    g && !g.home ? 'семья без своей деревни, в пути' : '', age < 1 ? 'первый год для младенца самый опасный' : age < 5 ? 'малые дети болеют часто' : '', help ? `${help}, но не помогло` : ''].filter(Boolean);
   heroLife(S, 'death', `Умирает ${word} ${nameCase(me, 'genitive')}${age < 1 ? ', младенцем' : `, ${yrs(Math.floor(age))}`}`, { who: [mo && mo.id, fa && fa.id].filter(Boolean), gs: g ? [g.id] : undefined, x: k.x, y: k.y,
     why: sent(why.length ? why : ['детская болезнь']), kid: k.sex, hungry: hungry || undefined });
 }
@@ -22916,6 +23000,102 @@ function heroSeason(S) {
   }
   return { now, past: (H.seasons || []).slice(), name: SEASON_ACC, habit: habitView(S) };
 }
+/* ---------- Хворь ребёнка (к «можно играть», шаг 3: рычаг против детских смертей) ----------
+   The world takes a child by one roll a month against the risks of its age, dirty water, thirst, hunger, plague and the
+   road (families, 52-people). Measured on 8 islands × 20 years: nine deaths in ten are the risk of age alone (the first
+   year, the small years), which nothing the hero did could touch; the player only read of the death afterwards.
+   For a child of the deciding hero the same roll now comes in two steps, and the world without a hero never takes them:
+   - the roll falls twice as often, but it means «the child falls ill», not «the child dies» (KID_ILL_X);
+   - the hero is asked: call the village's wise woman (a price in grain), let the mother sit with the child (days without
+     work), or trust to fate. The card names the causes of this month, the same the world weighed, and the odds;
+   - after KID_ILL_DAYS the illness ends: trusting to fate the child dies one time in two (KID_FATE), so the hero who does
+     nothing loses children as often as the world does; with the wise woman 3 in 10, with the mother by it 4 in 10.
+   Everything chance here is hash01: the world's own generator draws exactly as before. */
+const KID_ILL_X = 2, KID_FATE = 0.5, KID_HEAL_Q = 0.3, KID_SIT_Q = 0.4, KID_HEAL_PRICE = 2, KID_SIT_DAYS = 10, KID_ILL_DAYS = 7;
+ASK_OPT.push('heal', 'sit', 'fate');
+ASK_DAYS.kid = 3;
+// a full mix (murmur's finaliser): one illness's fate must not lean on the next one's
+const kidHash = n => { n |= 0; n ^= n >>> 16; n = Math.imul(n, 0x7feb352d); n ^= n >>> 15; n = Math.imul(n, 0x846ca68b); n ^= n >>> 16; return (n >>> 0) / 4294967296; };
+const KID_Q = { heal: KID_HEAL_Q, sit: KID_SIT_Q, fate: KID_FATE };
+const kidOfHero = (S, k) => !!(S.hero && S.hero.decide && !S.hero.dead && (k.mo === S.hero.id || k.fa === S.hero.id));
+const kidAge = (S, k) => (S.tick - k.t) / 360;
+// the causes of this month, in the words of heroLifeKid, the greatest first: the same terms families weighs
+function kidCauses(S, k, g, carer, hungry) {
+  const age = kidAge(S, k), b = age < 1 ? 0.013 : age < 5 ? 0.0035 : 0.0006;
+  return [[b, age < 1 ? 'первый год для младенца самый опасный' : age < 5 ? 'малые дети болеют часто' : 'детская болезнь'],
+    [b * 1.2 * ((g && g.dirty) || 0), 'вода в деревне грязная'], [g && g.thirst ? 0.03 : 0, 'в деревне нет воды'],
+    [hungry ? (age < 5 ? 0.012 : 0.005) : 0, 'в доме не хватает хлеба'], [carer ? 0 : 0.006, 'за ребёнком некому смотреть'],
+    [g && g.sick ? 0.04 : 0, 'в деревне мор'], [g && g.home ? 0 : 0.0015, 'семья в пути, без своей деревни']]
+    .filter(x => x[0] > 0.0004).sort((p, q) => q[0] - p[0]).map(x => x[1]);
+}
+const kidWord = (S, k) => { const own = k.mo0 === undefined, f = k.sex === 'f'; return f ? (own ? 'дочь' : 'приёмная дочь') : (own ? 'сын' : 'приёмный сын'); };
+const kidAgeWord = (S, k) => { const age = kidAge(S, k); return age < 1 ? 'младенец' : yrs(Math.floor(age)); };
+// the wise woman of the village: its oldest woman past forty, not the child's mother
+function kidHealer(S, k, g) {
+  if (!g || !g.home) return null;
+  let best = null; for (const id of g.members) { const m = S._a.get(id); if (m && m.sex === 'f' && m.age >= 40 && m.id !== k.mo && (!best || m.age > best.age || (m.age === best.age && m.id < best.id))) best = m; }
+  return best;
+}
+// families' roll for a child of the hero: true only if the child dies now (never: he falls ill, or is ill already)
+function kidRoll(S, k, g, carer, hungry, r, pd) {
+  if (k.ill) return false; // the illness decides, not this month's roll
+  if (r >= pd * KID_ILL_X) return false;
+  if (kidAge(S, k) > 15 - 30 / 360) return r < pd; // grown up before the illness would end: the world's own roll
+  const H = S.hero, a = S._a.get(H.id); if (!a) return r < pd;
+  const n = H.illN = (H.illN || 0) + 1, why = kidCauses(S, k, g, carer, hungry), word = kidWord(S, k), mo = S._a.get(k.mo);
+  k.ill = { n, t: S.tick, hungry: hungry || undefined, why };
+  const heal = kidHealer(S, k, g), sitter = mo && mo.group === a.group ? mo : null;
+  const opts = [];
+  if (heal && a.wealth >= KID_HEAL_PRICE) opts.push(['heal', `Позвать знахарку ${heal.name}: ${fmtM(KID_HEAL_PRICE)} из вашего запаса`, `Со знахаркой выживают семеро детей из десяти.`]);
+  if (sitter) opts.push(['sit', `${sitter.id === a.id ? 'Сидеть' : `Жене ${sitter.name} сидеть`} с ребёнком ${KID_SIT_DAYS} дней, не выходя на работу`, `Когда мать рядом, выживают шестеро из десяти. ${KID_SIT_DAYS} дней ${sitter.id === a.id ? 'вы не работаете' : `${sitter.name} не работает`}.`]);
+  opts.push(['fate', 'Положиться на судьбу', 'Без помощи выживает один ребёнок из двух.']);
+  ask(S, 'kid', { title: `Хворает ваш${k.sex === 'f' ? 'а' : ''} ${word}, ${kidAgeWord(S, k)}`, ill: n, def: 'fate', healer: heal ? heal.id : undefined, sitter: sitter ? sitter.id : undefined,
+    why: [...why.slice(0, 3), heal && a.wealth < KID_HEAL_PRICE ? `на знахарку нужно ${fmtM(KID_HEAL_PRICE)}, у вас ${fmtM(Math.max(0, a.wealth))}` : !heal ? 'знахарки в деревне нет' : ''].filter(Boolean), opts });
+  return false;
+}
+function kidResolve(S, a, x, opt, late, said) {
+  const k = (S.kids || []).find(c => c.ill && c.ill.n === x.ill);
+  if (!k) return said('Поздно: ребёнка уже нет', false);
+  const I = k.ill; I.end = S.tick + KID_ILL_DAYS; I.opt = 'fate';
+  if (opt === 'heal') {
+    const h = S._a.get(x.healer);
+    if (!h || a.wealth < KID_HEAL_PRICE) return said(!h ? 'Знахарки уже нет: остаётся судьба' : `На знахарку нужно ${fmtM(KID_HEAL_PRICE)}`, false);
+    a.wealth -= KID_HEAL_PRICE; h.wealth += KID_HEAL_PRICE; I.opt = 'heal'; I.by = h.id;
+    h.trust[a.id] = clamp((h.trust[a.id] || 0) + 0.1, -1, 1);
+    return said(`Знахарка ${h.name} сидит у больного: ${fmtM(KID_HEAL_PRICE)} из вашего запаса`);
+  }
+  if (opt === 'sit') {
+    const m = S._a.get(x.sitter);
+    if (!m) return said('Матери нет рядом: остаётся судьба', false);
+    m.rite = { x: k.x, y: k.y, until: S.tick + KID_SIT_DAYS }; I.opt = 'sit'; I.by = m.id;
+    return said(`${m.id === a.id ? 'Вы сидите' : `${m.name} сидит`} с ребёнком ${KID_SIT_DAYS} дней и не выходит на работу`);
+  }
+  return said(late ? 'Время вышло: ребёнок на руках у судьбы' : 'Ребёнок на руках у судьбы');
+}
+// the illness ends: the child dies or gets up
+function kidIllDay(S) {
+  if (!S.kids || !S.kids.some(k => k.ill)) return;
+  for (const k of S.kids.slice()) {
+    const I = k.ill; if (!I) continue;
+    if (!I.end) { if (S.tick - I.t > ASK_DAYS.kid + 1 && !askOpen(S, 'kid', x => x.ill === I.n)) { I.opt = 'fate'; I.end = S.tick; } else continue; }
+    if (S.tick < I.end) continue;
+    const q = KID_Q[I.opt] ?? KID_FATE, dies = kidHash(Math.abs(k.t) * 131 + (k.mo || 0) * 7 + I.t * 3 + 1) < q;
+    S.stats.kidIll = S.stats.kidIll || { ill: 0, died: 0, heal: 0, sit: 0, fate: 0 };
+    S.stats.kidIll.ill++; S.stats.kidIll[I.opt]++; if (dies) S.stats.kidIll.died++;
+    const mo = S._a.get(k.mo), fa = S._a.get(k.fa), g = S._g.get(k.g), H = S.hero, me = H && [mo, fa].find(p => p && p.id === H.id);
+    const by = I.by && S._a.get(I.by), help = I.opt === 'heal' ? `знахарка ${by ? by.name : ''} не отходила от больного`.replace('  ', ' ') : I.opt === 'sit' ? `${by && me && by.id === me.id ? 'вы сидели' : `мать${by ? ` ${by.name}` : ''} сидела`} с ребёнком` : 'помощи не звали';
+    if (dies) { S.kids.splice(S.kids.indexOf(k), 1); kidDeath(S, k, mo, fa, kidAge(S, k), g, !!I.hungry, help); continue; }
+    delete k.ill;
+    if (me) heroLife(S, 'kid', `${kidWord(S, k)[0].toUpperCase()}${kidWord(S, k).slice(1)} ${nameCase(me, 'genitive')} поправляется`, { who: [mo && mo.id, fa && fa.id].filter(Boolean), gs: g ? [g.id] : undefined, x: k.x, y: k.y, why: sent([help, `хворь была: ${I.why.slice(0, 2).join(', ')}`]), kid: k.sex });
+  }
+}
+// a child dies (families' roll, or the end of an illness): the same marks the world always left
+function kidDeath(S, k, mo, fa, age, g, hungry, help) {
+  S.stats.childDeaths = (S.stats.childDeaths || 0) + 1;
+  const tx = `Умирает ${k.sex === 'f' ? 'дочь' : 'сын'}${age < 1 ? ' во младенчестве' : `, ${Math.floor(age)} ${pl(Math.floor(age), 'год', 'года', 'лет')}`}${g && g.sick ? ', от мора' : hungry ? ', от голода' : ''}`;
+  if (mo) bio(S, mo, 'childDied', tx); if (fa) bio(S, fa, 'childDied', tx);
+  if (S.hero) { heroLifeKid(S, k, mo, fa, age, g, hungry, help); wordKid(S, k, mo, fa, g, hungry); }
+}
 /* ---------- КМ12.1 Договор союза: вклад, выгода, общий сбор, право выйти ---------- */
 // A chief who is already in alliance with neighbours may bind them by a treaty: each season every village of the treaty
 // puts a share of its granary into the common store (вклад → общий сбор); a village whose granary runs short is fed from
@@ -23594,6 +23774,9 @@ const HERO_CMD = {
   home: { args: { by: 'id' }, run: (S, o) => homeCmd(S, o) },
   svaty: { args: { by: 'id', to: 'id' }, run: (S, o) => svatyCmd(S, o) },
   vira: { args: { by: 'id', to: 'id' }, run: (S, o) => viraCmd(S, o) },
+  shrine: { args: { by: 'id' }, run: (S, o) => priestCmd(S, o, 'gift') },
+  convert: { args: { by: 'id' }, run: (S, o) => priestCmd(S, o, 'faith') },
+  unpriest: { args: { by: 'id' }, run: (S, o) => priestCmd(S, o, 'off') },
   haul: { args: { by: 'id' }, run: (S, o) => haulCmd(S, o) },
   fold: { args: { by: 'id', to: 'id' }, run: (S, o) => foldCmd(S, o) },
   word: { args: { by: 'id', text: 'text' }, run: (S, o) => wordCmd(S, o) } // «Слово героя» К1 (58-word)
@@ -23805,7 +23988,7 @@ function step(S, plans) {
   inflow(S);
   resolveBeerDeaths(S);
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
-  if (S.hero) { heroDay(S); seasonDay(S); askDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); } // КМ1.3: what the hero came to know today
+  if (S.hero) { heroDay(S); seasonDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); } // КМ1.3: what the hero came to know today
   return work;
 }
 
@@ -25149,7 +25332,7 @@ function restore(str) {
   return S;
 }
 
-return { seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -27532,11 +27715,37 @@ function drawCauseMap(viewport, root, active) {
     viewport.scrollTop = Math.min(selected.offsetTop, Math.max(0, selected.offsetTop + selected.offsetHeight - viewport.clientHeight));
   }
 }
-/* ---------- Stage B2: Embedded CC0-1.0 GLB Asset Loader (reads ฟ2 readEmbeddedAsset -> THREE.GLTFLoader.parse) ---------- */
-const GLB3D = { ready: false, loaded: [] };
+/* ---------- Stage B2 / Г2: CC0-1.0 GLB Asset Loader (reads dist/assets/ first, falls back to embedded GLBs) ---------- */
+const GLB3D = { ready: false, loaded: [], external: [], embedded: [], missing: [], source: 'none', assetsBase: './assets/' };
+
+function isValidAssetBuffer3D(file, buf) {
+  if (!buf || buf.byteLength < 12) return false;
+  if (file.endsWith('.glb')) return new DataView(buf).getUint32(0, true) === 0x46546c67;
+  return true;
+}
+
+async function readAssetBuffer3D(file) {
+  // Prefer external dist/assets/ over http(s) so large high-detail packs (up to 40 MB) stay outside index.html.
+  // Skip fetch() on file:// to avoid noisy browser CORS errors; fall back seamlessly to embedded models.
+  const canFetch = typeof fetch === 'function' && typeof location !== 'undefined' && location.protocol !== 'file:';
+  if (canFetch) {
+    try {
+      const res = await fetch(GLB3D.assetsBase + file, { cache: 'default' });
+      if (res.ok) {
+        const buf = await res.arrayBuffer();
+        if (isValidAssetBuffer3D(file, buf)) return { buf, source: 'external' };
+      }
+    } catch (_) {}
+  }
+  if (typeof readEmbeddedAsset === 'function') {
+    const buf = readEmbeddedAsset(file);
+    if (isValidAssetBuffer3D(file, buf)) return { buf, source: 'embedded' };
+  }
+  return null;
+}
 
 async function loadEmbeddedModels3D(T) {
-  if (GLB3D.ready || !T || !T.GLTFLoader || typeof readEmbeddedAsset !== 'function') return GLB3D;
+  if (GLB3D.ready || !T || !T.GLTFLoader) return GLB3D;
   const loader = new T.GLTFLoader();
   const manifest = [
     ['house', 'house.glb'],
@@ -27571,24 +27780,31 @@ async function loadEmbeddedModels3D(T) {
     ['shelter', 'shelter.glb']
   ];
 
-  const parseOne = (key, file) => new Promise(resolve => {
-    const buf = readEmbeddedAsset(file);
-    if (!buf) { resolve(); return; }
-    loader.parse(buf, '', gltf => {
-      const parts = {};
-      gltf.scene.traverse(obj => {
-        if (obj.isMesh && obj.geometry) {
-          const name = obj.name || 'mesh';
-          parts[name] = obj.geometry;
-        }
-      });
-      GLB3D[key] = parts;
-      GLB3D.loaded.push(file);
-      resolve();
-    }, () => resolve());
-  });
+  const parseOne = async (key, file) => {
+    const got = await readAssetBuffer3D(file);
+    if (!got) { GLB3D.missing.push(file); return; }
+    await new Promise(resolve => {
+      loader.parse(got.buf, '', gltf => {
+        const parts = {};
+        gltf.scene.traverse(obj => {
+          if (obj.isMesh && obj.geometry) {
+            const name = obj.name || 'mesh';
+            parts[name] = obj.geometry;
+          }
+        });
+        GLB3D[key] = parts;
+        GLB3D.loaded.push(file);
+        if (got.source === 'external') GLB3D.external.push(file);
+        else GLB3D.embedded.push(file);
+        resolve();
+      }, () => { GLB3D.missing.push(file); resolve(); });
+    });
+  };
 
   await Promise.all(manifest.map(([k, f]) => parseOne(k, f)));
+  GLB3D.source = GLB3D.external.length && !GLB3D.embedded.length
+    ? 'dist/assets'
+    : GLB3D.external.length ? 'mixed' : GLB3D.embedded.length ? 'embedded' : 'procedural';
   GLB3D.ready = true;
   return GLB3D;
 }
@@ -38888,7 +39104,7 @@ function heroOwnActs(a, g) {
 function heroTwoStep(cmd, label, ask) {
   return HERO_UI.sure === cmd ? `<button type="button" class="main" data-hero-cmd="${cmd}" title="${esc(ask)}">Да: ${esc(label.toLowerCase())}</button>` : `<button type="button" data-hero-sure="${cmd}" title="${esc(ask)}">${esc(label)}</button>`;
 }
-const OWN_LABEL = { fold: 'увести деревню', promise: 'дать слово сходу', vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной', chief: 'велеть деревне', give: 'отдать зерно в общий амбар', home: 'велеть ставить избу себе', svaty: 'послать сватов', vira: 'предложить виру', haul: 'велеть возить брёвна' };
+const OWN_LABEL = { fold: 'увести деревню', promise: 'дать слово сходу', vouch: 'просить поручиться', favor: 'помочь', feast: 'задать пир', challenge: 'выйти против вождя', split: 'увести своих и ставить деревню', court: 'свататься', guardian: 'просить в опекуны', feed: 'кормить детей из своего', 'feed:stop': 'кормить детей из общего', move: 'перебраться с семьёй', dig: 'разбирать камни ключа', 'dig:stop': 'бросить копать', guide: 'уйти в проводники', leave: 'уйти из общины', rob: 'выйти на дорогу', 'rob:stop': 'бросить разбой', asylum: 'просить приюта', confess: 'прийти с повинной', chief: 'велеть деревне', give: 'отдать зерно в общий амбар', home: 'велеть ставить избу себе', svaty: 'послать сватов', vira: 'предложить виру', shrine: 'принести дар святилищу', convert: 'принять веру деревни', unpriest: 'отставить жреца', haul: 'велеть возить брёвна' };
 // a pick of whom to deal with: from the hero's own community
 // who fits the ряд being picked: '' if he does, else why not (one rule for the list, the person card and the map)
 function pickWhy(kind, a, m) {
@@ -39693,7 +39909,7 @@ function choiceLost() {
     heroOrder('answer', s.args, s.label).then(ok => { if (!ok) { CHOICE.said.delete(id); CHOICE.sent.delete(id); } });
   }
 }
-const ASK_ICON = { wed: '❦', retainer: '⚔', faith: '✶', lodge: '⌂', pledge: '⚖', ryadIn: '⚖', feud: '✠' };
+const ASK_ICON = { kid: '☙', wed: '❦', retainer: '⚔', faith: '✶', lodge: '⌂', pledge: '⚖', ryadIn: '⚖', feud: '✠' };
 
 function choiceAsks() { return heroOn() && typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S).asks : []; }
 function resetChoiceUi() {
@@ -40240,7 +40456,7 @@ function lifeStop() {
 // who the event is to the hero, in one line
 function lifeYou(e, a) {
   if (e.secret) return 'Вам рассказали. Это тайна: о ней знают немногие.';
-  if (e.type === 'birth') return 'Ваш ребёнок';
+  if (e.type === 'birth' || e.type === 'kid') return 'Ваш ребёнок';
   if (e.id < 0 && e.type === 'death') return e.rel === 'spouse' ? sexW(a, 'Ваша жена', 'Ваш муж') : 'Ваш ребёнок';
   const fam = lifeFamily(a), ids = lifeIds(e);
   if (ids.includes(a.id)) return 'Вы — участник';
@@ -40750,7 +40966,7 @@ function set3D(on) {
   (async () => {
     try {
       await loadThree3D();
-      if (typeof loadEmbeddedModels3D === 'function') await loadEmbeddedModels3D(window.THREE);
+      if (typeof loadEmbeddedModels3D === 'function') V3.glb = await loadEmbeddedModels3D(window.THREE);
       if (V3.wanted) {
         init3D();
         if (S) rebuildStatic(S, performance.now());
@@ -41565,13 +41781,14 @@ function wheatGeo(T) {
 function init3D() {
   const T = THREE;
   V3.scene = new T.Scene();
-  const isMob3 = plate.clientWidth < 700 || (navigator.maxTouchPoints > 0 && window.innerWidth < 900);
+  // Г2: MacBook & iPad (including iPad Pro 11 portrait 834x1194) run full Style V; only narrow phone viewports use fallback mode.
+  const isMob3 = Math.min(plate.clientWidth || window.innerWidth, window.innerHeight || 9999) < 600;
   V3.isMob = isMob3;
   V3.cam = new T.PerspectiveCamera(42, 1, 2, 6200);
   V3.cam.position.set(500, 640, 1180);
   V3.ren = new T.WebGLRenderer({ antialias: !isMob3, powerPreference: 'high-performance' });
-  // Retina DPR cap (1.5 on desktop saves ~44% GPU fill-rate at indistinguishable crispness; 1.25 on mobile)
-  V3.ren.setPixelRatio(Math.min(isMob3 ? 1.25 : 1.5, devicePixelRatio || 1));
+  // Г2: full Retina DPR up to 2.0 on MacBook & iPad; compact 1.25 cap on phone fallback.
+  V3.ren.setPixelRatio(Math.min(isMob3 ? 1.25 : 2, devicePixelRatio || 1));
   if (T.SRGBColorSpace) V3.ren.outputColorSpace = T.SRGBColorSpace;
   V3.ren.shadowMap.enabled = !isMob3;
   V3.ren.shadowMap.type = T.PCFSoftShadowMap;
