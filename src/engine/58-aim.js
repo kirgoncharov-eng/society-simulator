@@ -200,7 +200,7 @@ function aimOf(S, key, a, g) {
     out.block = `Детей ${small.length}, ${old < 1 ? (small.length > 1 ? 'старший ещё младенец' : 'ещё младенец') : `старшему ${yrs(Math.floor(old))}`}: до 16 ещё ${yrs(Math.max(1, Math.ceil(16 - old)))}.${wf ? ` Опекуном вы назвали ${nameCase(wf, 'accusative')}, а ${fem(wf, 'он', 'она')} теперь против вас: если вы умрёте, детей ${fem(wf, 'возьмёт он', 'возьмёт она')}.` : ward ? '' : ' Опекун не назван: если вы умрёте, детей возьмёт кто придётся.'}${g.treasury < g.members.length * 1.5 && !a.feedKids ? ` В амбаре «${g.name}» мало хлеба: детей кормят из общего.` : ''}`;
     if (!ward || wf) push({ k: 'form', form: 'guardian', label: wf ? 'Назвать другого опекуна' : 'Назвать опекуна' });
     if (wf) out.who = [wf.id];
-    if (!a.feedKids) push({ k: 'cmd', cmd: 'feed', label: 'Кормить детей из своего запаса' });
+    if (!a.feedKids) push({ k: 'cmd', cmd: 'feed', label: feedLabel(S, a) });
     if (grown.length) out.who = grown.slice(0, 2).map(o => o.id);
     return out;
   }
@@ -219,7 +219,7 @@ function aimThreats(S, a, g, key) {
     if (yes) out.push({ k: 'plague', text: `В «${g.name}» мор`, act: { k: 'cmd', cmd: 'move', arg: yes.g.id, label: `Увести семью от мора: «${yes.g.name}»` } });
   }
   if (g.treasury < g.members.length * 1.5 && kidsOf(S, a) && !a.feedKids && key !== 'heir')
-    out.push({ k: 'famine', text: `В амбаре «${g.name}» ${Math.round(g.treasury)} мер на ${g.members.length} едоков`, act: { k: 'cmd', cmd: 'feed', label: 'Кормить детей из своего запаса' } });
+    out.push({ k: 'famine', text: `В амбаре «${g.name}» ${Math.round(g.treasury)} мер на ${g.members.length} едоков`, act: { k: 'cmd', cmd: 'feed', label: feedLabel(S, a) } });
   if (g.leader === a.id && key !== 'hold') {
     const mem = g.members.map(id => S._a.get(id)).filter(Boolean), angry = mem.filter(m => m.id !== a.id && (m.res || 0) > 0.55).length;
     const fc = Math.max(0, (S.hero.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g);
@@ -241,8 +241,11 @@ function heroAimAlone(S, a) {
   const block = G
     ? `Вы проводник у ${G.where}: ${G.led ? `${fem(a, 'вывел', 'вывела')} ${G.led} ${pl(G.led, 'человека', 'человек', 'человек')}, за дорогу ${fem(a, 'получил', 'получила')} ${fmtM(G.fees)}` : 'путников пока не водили'}. Своего поля нет: кормят стан и дорога.`
     : 'У вас нет своих: без общины нет ни поля, ни крова.';
+  acts.sort((x, y) => /^Примут/.test(y.tip) - /^Примут/.test(x.tip)); // a village that takes him in comes first, as the main deed
   return { key: 'road', title: G ? 'Стан проводника' : 'Найти своих', goal: G ? 'Водить путников или вернуться в деревню' : 'Найти деревню, которая примет', block, note: why.length ? why.join('; ') : null, acts, open: [], threats: [], who: [] };
 }
+// the price of feeding the children from one's own store: a third of a measure a child a month (families(), 52-people)
+function feedLabel(S, a) { const n = (S.kids || []).filter(k => k.mo === a.id || k.fa === a.id).length; return `Кормить детей из своего запаса: ${fmtM(n * 0.33 * 12)} в год`; }
 // is there anyone to ask for lodging: one of the village with a house of his own (as the pick list asks)
 const aimHosts = (S, a, g) => g.members.some(id => { const m = S._a.get(id); return m && m !== a && m.age >= 16 && m.house && (g.houses || []).some(h => h.id === m.house && h.owner === m.id); });
 // the aims open to the hero now, the nearest first; pick: the one the player chose (kept while it stays open)

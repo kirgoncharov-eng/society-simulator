@@ -282,7 +282,7 @@ function heroFamily(a, g) {
       lines.push(near.length ? `<p class="rel"><b>Кого просить в опекуны:</b> ${near.map(o => `<button type="button" class="evlink" data-hero-cmd="guardian:${o.id}">${esc(o.name)}</button>${(o.trust[a.id] || 0) > 0.15 || o.mother === a.mother && a.mother ? '' : ' <small>(не так близок)</small>'}`).join(', ')}</p>` : '<p class="note">Просить некого.</p>');
       acts.push(`<button type="button" data-hero-form="">Не сейчас</button>`);
     } else if (g) acts.push(`<button type="button" data-hero-form="guardian">Назвать опекуна</button>`);
-    acts.push(a.feedKids ? `<button type="button" data-hero-cmd="feed:stop" title="Дети едят из общего амбара, как все">Кормить из общего</button>` : `<button type="button" data-hero-cmd="feed" title="Дети едят из вашего запаса прежде общего амбара">Кормить детей из своего</button>`);
+    acts.push(a.feedKids ? `<button type="button" data-hero-cmd="feed:stop" title="Дети едят из общего амбара, как все">Кормить из общего</button>` : `<button type="button" data-hero-cmd="feed" title="Дети едят из вашего запаса прежде общего амбара">${esc(SIM.feedLabel(S, a))}</button>`);
   }
   if (g && g.home && g.leader !== a.id && (a.spouse || k.small.length) && (g.thirst || g.sick || form === 'move')) { // a move is for a village in trouble; otherwise it waits under «Другие пути»
     if (form === 'move') {
