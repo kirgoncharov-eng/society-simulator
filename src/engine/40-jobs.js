@@ -98,7 +98,7 @@ function jobs(S, g, chooseSite = true) {
     stone: stoneNeed ? Math.max(1, Math.round(n * 0.12)) : 0,
     craft: lean ? 0 : (g.workshop && g.wood >= 1 && g.stone >= 1 && g.tools < n * 1.2) || (n >= 5 && ((g.wool >= 1 || (g.goats || 0) >= 4) && (g.cloth || 0) < n * 0.6)) ? Math.max(1, Math.round(n * 0.1)) : 0,
     farm: farmQuota(season, g.fields.length, pool.length),
-    pray: g.shrine ? 1 : 0,
+    pray: g.shrine && !(g.unpriest > S.tick) ? 1 : 0, // ответ жрецу: a hero chief set the priest aside for a year
     water: g.wNeed || 0,
     fish: g.fboats && (g.landing || g.shoreAt && shoreLanding(S, g)) ? Math.min(g.fboats * 2, Math.ceil(n * 0.3)) : 0,
     herd: herdSize > 0 && season !== 0 ? Math.max(pigWatch, Math.round(herdSize / 15)) : 0,
