@@ -38660,8 +38660,8 @@ document.addEventListener('toggle', e => { if (e.target && e.target.classList &&
 document.addEventListener('input', ev => { if (ev.target && ev.target.id === 'heroWordText') HERO_UI.wordDraft = ev.target.value; });
 function heroWordHtml(a) {
   const v = SIM.wordView(S), no = SIM.wordWhyNot(S);
-  const say = no ? `<p class="note">${esc(no)}</p>` : `<p class="note">Скажите деревне что угодно, хоть чушь. Люди сами решат, что это значит.</p>
-    <p><input id="heroWordText" type="text" maxlength="120" placeholder="например: рыба в пятницу священна" style="width:100%" value="${esc(HERO_UI.wordDraft || '')}"> <button type="button" data-hero-word>Сказать деревне</button></p>`;
+  const say = no ? `<p class="note">${esc(no)}</p>` : `<p class="note">${v && v.holders ? `Можно сказать новое слово, но оно заменит прежнее: его держатся ${v.holders}, и они его оставят.` : 'Скажите деревне что угодно, хоть чушь. Люди сами решат, что это значит.'}</p>
+    <p><input id="heroWordText" type="text" maxlength="120" placeholder="например: рыба в пятницу священна" style="width:100%" value="${esc(HERO_UI.wordDraft || '')}"> <button type="button" data-hero-word>${v && v.holders ? 'Сказать новое слово' : 'Сказать деревне'}</button></p>`;
   if (!v) return `<div class="rel"><b>Ваше слово</b>${say}</div>`;
   const vil = v.villages.map(x => `«${esc(x.name)}» — ${x.n}`).join(', ');
   return `<div class="rel"><b>Ваше слово живёт</b> <small class="note">«${esc(v.text)}», сказано ${esc(SIM.date(v.t, S.climate))} в «${esc(v.gName)}»</small>
