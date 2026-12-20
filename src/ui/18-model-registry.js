@@ -461,6 +461,8 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
       const wall = cabinSurface3D(GLB3D.house.wall, 'wall');
       const roof = cabinSurface3D(GLB3D.house.roof, 'roof');
       const trim = cabinSurface3D(GLB3D.house.trim, 'trim');
+      const logMat = applySnowShader(matFn({map:logTex,vertexColors:true}),0.83);
+      for (const d of [10,14,18]) pools['cabin'+d] = mkPool(sharedCabin3D(T,d), logMat, 900);
       pools.houseWall = mkPool(wall, vc(wall, mats.woodVC, mats.wood), 900);
       pools.houseEarthWall = mkPool(wall, vc(wall, mats.earthVC, mats.earth), 400);
       pools.ridgePoles = mkPool(ridgePoles3D(T), mats.accent, 900);
@@ -555,6 +557,7 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
   }
 
   return {
+    yardProps: villageProps3D(T, mkPool, mats),
     T, mats, pools, pal, snowUniform, wetUniform, windUniform, applySnowShader, applyWindShader, smokes: [], flues: new WeakMap(),
     reset() {
       for (const k in pools) pools[k].reset();
@@ -929,7 +932,7 @@ function renderYard3D(kit, hh, P, g = null) {
     const def = MODEL_REGISTRY[o.kind];
     if (def && def.build3D) {
       const B = makeLocalBuilder3D(kit, o.x, o.y, o.angle || 0);
-      def.build3D(B, o, 'standing', { P, heroStore: V3.yardDetail?.h === hh });
+      def.build3D(B, o, 'standing', { P });
     }
   }
   if (lay.fence && lay.fence.length === 4) {
@@ -948,11 +951,11 @@ function renderYard3D(kit, hh, P, g = null) {
       const yL = gh(gL.x, gL.y), yR = gh(gR.x, gR.y);
       const okL = yL >= waterFloor && Math.abs(yL - baseY) <= 2.4 && (!skipKey || !isPointInsideOtherBuilding3D(gL.x, gL.y, skipKey, 0.2));
       const okR = yR >= waterFloor && Math.abs(yR - baseY) <= 2.4 && (!skipKey || !isPointInsideOtherBuilding3D(gR.x, gR.y, skipKey, 0.2));
-      if (okL) kit.pools.woodCyl.add(gL.x, yL + 1.12, gL.y, 0.36, 2.30, 0.36, 0, P.palisade);
-      if (okR) kit.pools.woodCyl.add(gR.x, yR + 1.12, gR.y, 0.36, 2.30, 0.36, 0, P.palisade);
+      if (okL) kit.pools.woodCyl.add(gL.x, yL + 2.16, gL.y, 0.36, 4.42, 0.36, 0, P.palisade);
+      if (okR) kit.pools.woodCyl.add(gR.x, yR + 2.16, gR.y, 0.36, 4.42, 0.36, 0, P.palisade);
       // Classic early-medieval post-and-lintel timber yard gate crossbar (ворота — like Ваш двор in 01-explore-clean.jpg!)
       if (okL && okR && gap >= 0.7 && Math.abs(yL - yR) < 1.2) {
-        const mx = (gL.x + gR.x) * 0.5, mz = (gL.y + gR.y) * 0.5, my = Math.max(yL, yR) + 2.18;
+        const mx = (gL.x + gR.x) * 0.5, mz = (gL.y + gR.y) * 0.5, my = Math.max(yL, yR) + 4.27;
         const gYaw = -Math.atan2(uy, ux);
         kit.pools.woodBox.add(mx, my, mz, gap * 2 + 0.75, 0.26, 0.30, gYaw, P.darkTimber);
       }
@@ -1089,6 +1092,8 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
     const ex = ent.x - hh.x, ey = ent.y - hh.y;
     if (ex * (-B.sa) + ey * B.ca < 0) faceFlip = Math.PI;
   }
+  const useCabin = !hh.earth && !worn && hh.kind==='house' && ctx.lod===2 &&
+    rawW===10 && B.kit.pools['cabin'+rawD];
   // Stage B2/B3 + Ж4: Sculpted early-medieval log cabin (house.glb) & turf dugout (hut.glb) keeping exact h.roof & h.roofT colors!
   if (spec.isHut && B.kit.pools.hutWall) {
     const sy = (wallH + roofH) * 0.88;
@@ -1108,12 +1113,17 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
     const rPool = CABIN_ROOFS_3D[mat.roofType];
     const trimCol = worn ? P.rot : P.midWall;
     if (V3.yardDetail?.h === hh) buildHeroYard3D(B, yaw0, sx0, sz0, wallH, wc, mat.roofType, ctx.nightGlow);
-    else B.put(wPool, 0, 0, 0, sx0, wallH, sz0, wc, yaw0, tiltX, tiltZ);
+    else if (useCabin) {
+      const tint = wc.clone().lerp(new B.kit.T.Color(0xffffff),0.72);
+      B.put('cabin'+rawD,0,0,0,fitSc,1,fitSc,tint,yaw0);
+      if (ctx.nightGlow) for (const side of [-1,1])
+        B.put('glowBox',side*w*0.31,3.18,(d/2+0.38*fitSc)*Math.cos(yaw0),1.76*fitSc,0.68,0.08,null,yaw0);
+    } else B.put(wPool, 0, 0, 0, sx0, wallH, sz0, wc, yaw0, tiltX, tiltZ);
     B.put(rPool, 0, 0, 0, sx0, wallH, sz0, rc, yaw0, tiltX, tiltZ);
     if (mat.roofType === 'thatch' && (ctx.lod ?? 2) >= 1) {
       B.put('ridgePoles', 0, 0, 0, sx0, wallH, sz0, P.darkTimber, yaw0, tiltX, tiltZ);
     }
-    if (V3.yardDetail?.h !== hh) B.put('houseTrim', 0, 0, 0, sx0, wallH, sz0, trimCol, yaw0, tiltX, tiltZ);
+    if (!useCabin && V3.yardDetail?.h !== hh) B.put('houseTrim', 0, 0, 0, sx0, wallH, sz0, trimCol, yaw0, tiltX, tiltZ);
   } else {
     // Fallback if GLBs are unavailable
     B.put(worn ? 'wornBox' : (hh.earth ? 'earthBox' : 'woodBox'), 0, wallH * 0.5, 0, w, wallH, d, wc);
@@ -1134,7 +1144,7 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
       B.put('accentBox', w * 0.58 + 1.4, 11.1, d * 0.42, 2.8, 1.8, 0.25, ctx.bannerCol);
     }
   }
-  if (!spec.isHut && !worn) {
+  if (!spec.isHut && !worn && !useCabin) {
     if (!B.kit.pools.houseWall) {
       B.put('stoneBox', w * 0.22, roofY + roofH * 0.85 + 0.6, -d * 0.16, 1.35, 3.2, 1.35, P.chimney);
     }
@@ -1348,9 +1358,9 @@ registerBuildingKind('hall', {
 /* ---------- Register B1/B3a Yard Outbuildings (store, barn, brew) ---------- */
 registerBuildingKind('store', {
   label: 'клеть', fp: { width: 5, depth: 5 },
-  build3D(B, o, _state, { P, heroStore }) {
+  build3D(B, o, _state, { P }) {
     const w = o.width || 5, d = o.depth || 5;
-    putLogBuilding3D(B, 0, 0, 0, w, 3.6, d, P.storeWall, heroStore ? P.hutRoof : P.storeRoof, heroStore ? 'turf' : 'shingle', 0, false, false, P);
+    putLogBuilding3D(B, 0, 0, 0, w, 3.6, d, P.storeWall, P.hutRoof, 'turf', 0, false, false, P);
   },
   draw2D(c, o, _state, { px }) {
     const w = o.width || 5, d = o.depth || 5;

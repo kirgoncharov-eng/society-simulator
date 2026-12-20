@@ -28213,14 +28213,14 @@ function heroYardKey3D(world, season, lod) {
   const stock = ['cow','sheep','goat','pig'].filter(k => animals[k] >= 0.5);
   const key = [g.id, h.id, season, wet, dry, logs, pots, axe, fish, ...stock, h.roof, h.out?.fence, h.out?.store].join('/');
   V3.yardDetail = { ...home, stamp, key, season, wet, dry, logs, pots, axe, fish, stock,
-    mesh: old?.mesh, wash: old?.wash, built: old?.built, stalls: old?.stalls, garden: old?.garden };
+    mesh: old?.mesh, wash: old?.wash, built: old?.built, stalls: old?.stalls };
   return key;
 }
 
 // Bake the small parts once into a single indexed, vertex-coloured draw.
-function yardBatch3D(T) {
+function yardBatch3D(T, segments = 9) {
   const pos = [], norm = [], rgb = [], uv = [], indices = [];
-  const cube = new T.BoxGeometry(), pole = new T.CylinderGeometry(1, 1, 1, 9);
+  const cube = new T.BoxGeometry(), pole = new T.CylinderGeometry(1, 1, 1, segments);
   const twig = new T.CylinderGeometry(1, 1, 1, 5);
   const pebble = new T.IcosahedronGeometry(1), ring = new T.TorusGeometry(1, 0.12, 5, 12);
   const v = new T.Vector3(), up = new T.Vector3(0, 1, 0), q = new T.Quaternion(), c = new T.Color();
@@ -28267,54 +28267,13 @@ function yardBatch3D(T) {
   };
 }
 
-function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night) {
-  const Y = V3.yardDetail, T = B.kit.T, angle = B.angle + yaw;
-  const A = w/2, F = d/2, ca = Math.cos(angle), sa = Math.sin(angle);
-  if (night) for (const sign of [-1,1]) {
-    B.put('glowBox', sign*A*0.62, 3.18, (F+0.38)*Math.cos(yaw), 1.76,0.68,0.08, null, yaw);
-  }
-  const sig = [Y.key,B.x,B.y,B.z,angle,w,d,wall.getHex(),V3.padKey].join('|');
-  if (Y.mesh && Y.built === sig) return;
-  const batch = yardBatch3D(T), {box,beam,cyl,stone,hoop} = batch;
-  let seed = Math.floor(Y.h.x*319 + Y.h.y*97);
-  const roll = () => ((seed = Math.imul(1664525,seed) + 1013904223 >>> 0) / 4294967296);
-  const pick = arr => arr[Math.floor(roll()*arr.length)];
+// The same joinery is baked into a shared shell per size for ordinary houses.
+// Only the hero's roof has individually cut straw and terrain-fitted steps.
+function cabinJoinery3D(T,batch,w,d,H,wall,roof,ground,roll) {
+  const {box,beam,cyl,hoop}=batch, A=w/2, F=d/2;
+  const pick=arr=>arr[Math.floor(roll()*arr.length)];
   const timber = [0xa26b43,0x97633d,0xba8454,0xaf7a4a], sawn = [0xedc184,0xd9a068,0xf7ce90];
   const shadow = 0x39251e, dark = 0x593722, bark = 0x724427, iron = 0x48413b;
-  const world = (x,z) => [B.x+x*ca-z*sa, B.z+x*sa+z*ca];
-  const ground = (x,z) => gh(...world(x,z)) - B.y;
-  const local = p => [(p.x-B.x)*ca+(p.y-B.z)*sa, (p.y-B.z)*ca-(p.x-B.x)*sa];
-  const lay = SIM.yardLayout(Y.h), bounds = lay?.fence?.map(local);
-  const skip = 'h:' + Y.g.id + ':' + Y.h.id;
-  function clear(x,z,pad = 0.25) {
-    const [wx,wz] = world(x,z), y = gh(wx,wz);
-    if (y < WATER_Y+0.45 || Math.abs(y-B.y)>1.5 || isPointInsideOtherBuilding3D(wx,wz,skip,pad)) return false;
-    if (!bounds?.length) return Math.abs(x)<8.5-pad && z<7.8-pad && z>-14+pad;
-    return bounds.every(([u,v],i) => {
-      const [p,q] = bounds[(i+1)%4], dx=p-u, dz=q-v;
-      return ((x-u)*dz-(z-v)*dx)*Math.sign(v*dx-u*dz) >= pad*Math.hypot(dx,dz);
-    });
-  }
-
-  // Soft contact shadows follow the terrain even on devices without shadow maps.
-  const dust = [], tone = [];
-  function dab(x,z,rx,rz,opacity,col=0x311d12) {
-    const c = new T.Color(col);
-    function vertex(u,v,alpha) {
-      dust.push(u,ground(u,v)+0.053,v);
-      tone.push(c.r,c.g,c.b,alpha);
-    }
-    for (let i=0;i<12;i++) {
-      vertex(x,z,opacity);
-      for (const j of [i,i+1]) {
-        const a=j*Math.PI/6;
-        vertex(x+rx*Math.sin(a),z+rz*Math.cos(a),0);
-      }
-    }
-  }
-  dab(0,F+0.7,6.7,2.5,0.67);
-  for (const s of [-1,1]) dab(s*A,0,2.1,F+2.4,0.54);
-
   // Alternate through-logs and show the lighter cut, bark and heartwood at their ends.
   const step = H/9, R = step*0.55;
   const logColor = i => wall.clone().lerp(new T.Color(pick(timber)),0.61).multiplyScalar(i<1 || i>7 ? 0.83 : 1.36);
@@ -28372,6 +28331,65 @@ function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night) {
     const z = door+0.45+i*0.39, top = 0.56-i*0.15, base = Math.min(top-0.15,ground(0,z)-0.14);
     box(0,(base+top)/2,z,2.87-i*0.15,top-base,0.38,pick(timber));
   }
+}
+
+function sharedCabin3D(T, depth) {
+  const batch=yardBatch3D(T,6);
+  let seed=depth*137;
+  const roll=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  cabinJoinery3D(T,batch,10,depth,5.6,new T.Color(0xb18e66),null,()=>0,roll);
+  return batch.finish();
+}
+
+function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night) {
+  const Y = V3.yardDetail, T = B.kit.T, angle = B.angle + yaw;
+  const A = w/2, F = d/2, ca = Math.cos(angle), sa = Math.sin(angle);
+  if (night) for (const sign of [-1,1]) {
+    B.put('glowBox', sign*A*0.62, 3.18, (F+0.38)*Math.cos(yaw), 1.76,0.68,0.08, null, yaw);
+  }
+  const sig = [Y.key,B.x,B.y,B.z,angle,w,d,wall.getHex(),V3.padKey].join('|');
+  if (Y.mesh && Y.built === sig) return;
+  const batch = yardBatch3D(T), {box,beam,cyl,stone} = batch;
+  let seed = Math.floor(Y.h.x*319 + Y.h.y*97);
+  const roll = () => ((seed = Math.imul(1664525,seed) + 1013904223 >>> 0) / 4294967296);
+  const pick = arr => arr[Math.floor(roll()*arr.length)];
+  const timber = [0xa26b43,0x97633d,0xba8454,0xaf7a4a], sawn = [0xedc184,0xd9a068,0xf7ce90];
+  const shadow = 0x39251e, dark = 0x593722, bark = 0x724427, iron = 0x48413b;
+  const world = (x,z) => [B.x+x*ca-z*sa, B.z+x*sa+z*ca];
+  const ground = (x,z) => gh(...world(x,z)) - B.y;
+  const local = p => [(p.x-B.x)*ca+(p.y-B.z)*sa, (p.y-B.z)*ca-(p.x-B.x)*sa];
+  const lay = SIM.yardLayout(Y.h), bounds = lay?.fence?.map(local);
+  const skip = 'h:' + Y.g.id + ':' + Y.h.id;
+  function clear(x,z,pad = 0.25) {
+    const [wx,wz] = world(x,z), y = gh(wx,wz);
+    if (y < WATER_Y+0.45 || Math.abs(y-B.y)>1.5 || isPointInsideOtherBuilding3D(wx,wz,skip,pad)) return false;
+    if (!bounds?.length) return Math.abs(x)<8.5-pad && z<7.8-pad && z>-14+pad;
+    return bounds.every(([u,v],i) => {
+      const [p,q] = bounds[(i+1)%4], dx=p-u, dz=q-v;
+      return ((x-u)*dz-(z-v)*dx)*Math.sign(v*dx-u*dz) >= pad*Math.hypot(dx,dz);
+    });
+  }
+
+  // Soft contact shadows follow the terrain even on devices without shadow maps.
+  const dust = [], tone = [];
+  function dab(x,z,rx,rz,opacity,col=0x311d12) {
+    const c = new T.Color(col);
+    function vertex(u,v,alpha) {
+      dust.push(u,ground(u,v)+0.053,v);
+      tone.push(c.r,c.g,c.b,alpha);
+    }
+    for (let i=0;i<12;i++) {
+      vertex(x,z,opacity);
+      for (const j of [i,i+1]) {
+        const a=j*Math.PI/6;
+        vertex(x+rx*Math.sin(a),z+rz*Math.cos(a),0);
+      }
+    }
+  }
+  dab(0,F+0.7,6.7,2.5,0.67);
+  for (const s of [-1,1]) dab(s*A,0,2.1,F+2.4,0.54);
+
+  cabinJoinery3D(T,batch,w,d,H,wall,roof,ground,roll);
 
   function tub(x,z,r) {
     const y = ground(x,z);
@@ -28474,7 +28492,6 @@ function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night) {
       }
     }
   }
-  Y.garden = beds.length>0;
   Y.stalls = {};
   const pens = [[-7.1,-9],[-7.24,-11.9],[2.2,-8.8],[1.26,-12]];
   for (const kind of Y.stock) {
@@ -29033,6 +29050,8 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
       const wall = cabinSurface3D(GLB3D.house.wall, 'wall');
       const roof = cabinSurface3D(GLB3D.house.roof, 'roof');
       const trim = cabinSurface3D(GLB3D.house.trim, 'trim');
+      const logMat = applySnowShader(matFn({map:logTex,vertexColors:true}),0.83);
+      for (const d of [10,14,18]) pools['cabin'+d] = mkPool(sharedCabin3D(T,d), logMat, 900);
       pools.houseWall = mkPool(wall, vc(wall, mats.woodVC, mats.wood), 900);
       pools.houseEarthWall = mkPool(wall, vc(wall, mats.earthVC, mats.earth), 400);
       pools.ridgePoles = mkPool(ridgePoles3D(T), mats.accent, 900);
@@ -29127,6 +29146,7 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
   }
 
   return {
+    yardProps: villageProps3D(T, mkPool, mats),
     T, mats, pools, pal, snowUniform, wetUniform, windUniform, applySnowShader, applyWindShader, smokes: [], flues: new WeakMap(),
     reset() {
       for (const k in pools) pools[k].reset();
@@ -29501,7 +29521,7 @@ function renderYard3D(kit, hh, P, g = null) {
     const def = MODEL_REGISTRY[o.kind];
     if (def && def.build3D) {
       const B = makeLocalBuilder3D(kit, o.x, o.y, o.angle || 0);
-      def.build3D(B, o, 'standing', { P, heroStore: V3.yardDetail?.h === hh });
+      def.build3D(B, o, 'standing', { P });
     }
   }
   if (lay.fence && lay.fence.length === 4) {
@@ -29520,11 +29540,11 @@ function renderYard3D(kit, hh, P, g = null) {
       const yL = gh(gL.x, gL.y), yR = gh(gR.x, gR.y);
       const okL = yL >= waterFloor && Math.abs(yL - baseY) <= 2.4 && (!skipKey || !isPointInsideOtherBuilding3D(gL.x, gL.y, skipKey, 0.2));
       const okR = yR >= waterFloor && Math.abs(yR - baseY) <= 2.4 && (!skipKey || !isPointInsideOtherBuilding3D(gR.x, gR.y, skipKey, 0.2));
-      if (okL) kit.pools.woodCyl.add(gL.x, yL + 1.12, gL.y, 0.36, 2.30, 0.36, 0, P.palisade);
-      if (okR) kit.pools.woodCyl.add(gR.x, yR + 1.12, gR.y, 0.36, 2.30, 0.36, 0, P.palisade);
+      if (okL) kit.pools.woodCyl.add(gL.x, yL + 2.16, gL.y, 0.36, 4.42, 0.36, 0, P.palisade);
+      if (okR) kit.pools.woodCyl.add(gR.x, yR + 2.16, gR.y, 0.36, 4.42, 0.36, 0, P.palisade);
       // Classic early-medieval post-and-lintel timber yard gate crossbar (ворота — like Ваш двор in 01-explore-clean.jpg!)
       if (okL && okR && gap >= 0.7 && Math.abs(yL - yR) < 1.2) {
-        const mx = (gL.x + gR.x) * 0.5, mz = (gL.y + gR.y) * 0.5, my = Math.max(yL, yR) + 2.18;
+        const mx = (gL.x + gR.x) * 0.5, mz = (gL.y + gR.y) * 0.5, my = Math.max(yL, yR) + 4.27;
         const gYaw = -Math.atan2(uy, ux);
         kit.pools.woodBox.add(mx, my, mz, gap * 2 + 0.75, 0.26, 0.30, gYaw, P.darkTimber);
       }
@@ -29661,6 +29681,8 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
     const ex = ent.x - hh.x, ey = ent.y - hh.y;
     if (ex * (-B.sa) + ey * B.ca < 0) faceFlip = Math.PI;
   }
+  const useCabin = !hh.earth && !worn && hh.kind==='house' && ctx.lod===2 &&
+    rawW===10 && B.kit.pools['cabin'+rawD];
   // Stage B2/B3 + Ж4: Sculpted early-medieval log cabin (house.glb) & turf dugout (hut.glb) keeping exact h.roof & h.roofT colors!
   if (spec.isHut && B.kit.pools.hutWall) {
     const sy = (wallH + roofH) * 0.88;
@@ -29680,12 +29702,17 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
     const rPool = CABIN_ROOFS_3D[mat.roofType];
     const trimCol = worn ? P.rot : P.midWall;
     if (V3.yardDetail?.h === hh) buildHeroYard3D(B, yaw0, sx0, sz0, wallH, wc, mat.roofType, ctx.nightGlow);
-    else B.put(wPool, 0, 0, 0, sx0, wallH, sz0, wc, yaw0, tiltX, tiltZ);
+    else if (useCabin) {
+      const tint = wc.clone().lerp(new B.kit.T.Color(0xffffff),0.72);
+      B.put('cabin'+rawD,0,0,0,fitSc,1,fitSc,tint,yaw0);
+      if (ctx.nightGlow) for (const side of [-1,1])
+        B.put('glowBox',side*w*0.31,3.18,(d/2+0.38*fitSc)*Math.cos(yaw0),1.76*fitSc,0.68,0.08,null,yaw0);
+    } else B.put(wPool, 0, 0, 0, sx0, wallH, sz0, wc, yaw0, tiltX, tiltZ);
     B.put(rPool, 0, 0, 0, sx0, wallH, sz0, rc, yaw0, tiltX, tiltZ);
     if (mat.roofType === 'thatch' && (ctx.lod ?? 2) >= 1) {
       B.put('ridgePoles', 0, 0, 0, sx0, wallH, sz0, P.darkTimber, yaw0, tiltX, tiltZ);
     }
-    if (V3.yardDetail?.h !== hh) B.put('houseTrim', 0, 0, 0, sx0, wallH, sz0, trimCol, yaw0, tiltX, tiltZ);
+    if (!useCabin && V3.yardDetail?.h !== hh) B.put('houseTrim', 0, 0, 0, sx0, wallH, sz0, trimCol, yaw0, tiltX, tiltZ);
   } else {
     // Fallback if GLBs are unavailable
     B.put(worn ? 'wornBox' : (hh.earth ? 'earthBox' : 'woodBox'), 0, wallH * 0.5, 0, w, wallH, d, wc);
@@ -29706,7 +29733,7 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
       B.put('accentBox', w * 0.58 + 1.4, 11.1, d * 0.42, 2.8, 1.8, 0.25, ctx.bannerCol);
     }
   }
-  if (!spec.isHut && !worn) {
+  if (!spec.isHut && !worn && !useCabin) {
     if (!B.kit.pools.houseWall) {
       B.put('stoneBox', w * 0.22, roofY + roofH * 0.85 + 0.6, -d * 0.16, 1.35, 3.2, 1.35, P.chimney);
     }
@@ -29920,9 +29947,9 @@ registerBuildingKind('hall', {
 /* ---------- Register B1/B3a Yard Outbuildings (store, barn, brew) ---------- */
 registerBuildingKind('store', {
   label: 'клеть', fp: { width: 5, depth: 5 },
-  build3D(B, o, _state, { P, heroStore }) {
+  build3D(B, o, _state, { P }) {
     const w = o.width || 5, d = o.depth || 5;
-    putLogBuilding3D(B, 0, 0, 0, w, 3.6, d, P.storeWall, heroStore ? P.hutRoof : P.storeRoof, heroStore ? 'turf' : 'shingle', 0, false, false, P);
+    putLogBuilding3D(B, 0, 0, 0, w, 3.6, d, P.storeWall, P.hutRoof, 'turf', 0, false, false, P);
   },
   draw2D(c, o, _state, { px }) {
     const w = o.width || 5, d = o.depth || 5;
@@ -30238,6 +30265,406 @@ registerBuildingKind('yardOut', {
     }
   }
 });
+// Г5. A kit of reusable props for a whole village. Local +Z faces the street.
+// Only the hero's close-up uses the individual cabin mesh from Г4.
+function villageProps3D(T, mkPool, mats) {
+  const pools = {};
+  const oak = 0x976039, pale = 0xeab570, dark = 0x54331f, iron = 0x423b32;
+  function model(name, paint, cap = 900) {
+    const batch = yardBatch3D(T, 6);
+    paint(batch);
+    pools[name] = mkPool(batch.finish(), mats.plankVC, cap, true, true, true);
+  }
+  model('shed', ({box,beam}) => {
+    for (const x of [-1.75,1.75]) {
+      box(x,1.46,0.72,0.19,3.36,0.2,dark);
+      box(x,1.63,-0.73,0.19,3.88,0.2,dark);
+      beam(x,1.81,0.74,x,3.4,-0.69,0.095,oak);
+    }
+    for (const z of [-0.6,0.6]) box(0,0.13,z,3.74,0.26,0.23,dark);
+    box(0,2.87,0.8,4.1,0.23,0.22,dark);
+    for (let i=-4;i<=4;i++) {
+      beam(i*0.46,3.94,-0.98,i*0.46,2.96,1.08+0.04*(i%3),0.44,i%2 ? 0xb87e4d : oak,0.16);
+    }
+  });
+  model('billets', ({beam}) => {
+    for (let j=0;j<2;j++) for (let i=0;i<6-j;i++) {
+      const x=(i-2.5+j*0.5)*0.52, y=j*0.45+0.27, z=0.78+(i%3)*0.07;
+      beam(x,y,-0.69,x,y,z,0.26,i%2 ? oak : dark);
+      beam(x,y,z,x,y,z+0.035,0.22,i%2 ? pale : 0xd29652);
+    }
+  },1800);
+  model('block', ({cyl,beam,stone}) => {
+    cyl(0,0.5,0,0.73,1.22,0x71452a);
+    cyl(0,1.13,0,0.67,0.08,pale);
+    beam(0,1.46,0,1.1,2.16,0,0.09,oak);
+    beam(-0.12,1.15,0,0.14,1.64,0,0.2,iron,0.53);
+    for(let i=0;i<7;i++) stone(Math.sin(i*2.6)*1.07,0.06,Math.cos(i*2.6)*1.01,0.18,0.09,0.1,pale);
+  });
+  model('tubs', ({cyl,box}) => {
+    for (const s of [-1,1]) {
+      const x=s*0.63, r=s<0?0.61:0.5;
+      cyl(x,r,0,r,2.22*r,0xc38846);
+      for(const y of [0.36,1.82]) cyl(x,y*r,0,r*1.07,0.14,iron);
+      cyl(x,2.12*r,0,0.86*r,0.07,dark);
+      if (s<0) cyl(x,2.19*r,0,r*0.72,0.05,0x73a6aa);
+      else box(x,2.21*r,0,1.05,0.13,0.6,oak);
+    }
+  });
+  model('bench', ({box,stone,cyl}) => {
+    for (const x of [-1,1]) box(x,0.45,0,0.24,1.05,0.69,dark);
+    box(0,1,0,2.83,0.23,0.91,0xc28a54);
+    for (let i=-1;i<=1;i++) {
+      const r=i===0?0.29:0.39, clay=[0xba4a27,0xeb9e42,0x994226][i+1];
+      stone(i*0.82,1.13+r,0,r,r*1.1,r,clay);
+      cyl(i*0.82,1.1+2*r,0,r*0.66,0.21,clay);
+      cyl(i*0.82,1.22+2*r,0,r*0.47,0.04,dark);
+    }
+  });
+  model('nets', ({beam,cyl,stone}) => {
+    for (const x of [-2,2]) {
+      beam(x,-0.24,0,x,3.56,0,0.112,dark);
+      beam(x,-0.12,0.69,x,2.1,0,0.073,oak);
+    }
+    beam(-2.26,3.19,0,2.26,3.19,0,0.106,oak);
+    for(let i=0;i<=10;i++) {
+      const x=(i-5)*0.38;
+      for(const s of [-1,1]) {
+        const n=Math.min(5,s>0?10-i:i);
+        if(n) beam(x,3.08,0,x+s*n*0.38,3.08-n*0.45,0,0.036,0x513b26);
+      }
+      cyl(x,3.15,0,0.116,0.28,pale);
+      if (i%2) stone(x,0.8,0,0.12,0.18,0.1,iron);
+    }
+  });
+  model('hives', ({box,cyl}) => {
+    for(const x of [-0.74,0.74]) {
+      box(x,0.23,0,1.42,0.6,1.23,dark);
+      cyl(x,1.28,0,0.6,1.65,oak);
+      for (const y of [0.73,1.75]) cyl(x,y,0,0.64,0.12,pale);
+      box(x,1,0.54,0.38,0.21,0.11,dark);
+      box(x,2.17,0,1.34,0.21,1.38,0xd09d60);
+    }
+  });
+  model('bed', ({box,stone}) => {
+    box(0,0.005,0,1.29,0.25,3.22,0x714829);
+    for(let i=-2;i<=2;i++) stone(0,0.12,i*0.76,0.8,0.26,0.71,0x99633b);
+  },3600);
+  model('greens', ({stone}) => {
+    for(let i=-1;i<=1;i++) {
+      stone(0,0.46,i*1.04,0.46,0.52,0.47,0xb4c957);
+      for (const s of [-1,1]) stone(s*0.31,0.42,i*1.04+s*0.16,0.32,0.39,0.33,s<0?0x51712e:0x74912f);
+    }
+  },3600);
+  model('gate', ({box,beam}) => {
+    for(let i=0;i<6;i++) box(i*0.32,0.94,0,0.29,1.72-0.09*(i%3),0.17,i%2?oak:0xb27c48);
+    for(const y of [0.4,1.42]) box(0.8,y,0.13,1.9,0.14,0.13,dark);
+    beam(0,0.42,0.1,1.59,1.41,0.1,0.08,dark);
+  },1800);
+  model('verge', ({beam,stone}) => {
+    for (let i=0;i<9;i++) {
+      const x=Math.sin(5*i)*0.76, z=Math.cos(4*i)*0.38;
+      beam(x,-0.14,z,x*1.35,0.44+0.18*(i%3),z*1.47,0.072,i%3===0?0xb8a946:0x78873a);
+      if (i%4===0) stone(x*1.35,0.45+0.18*(i%3),z*1.47,0.16,0.12,0.16,0xffca43);
+    }
+  },7200);
+  model('puddle', ({stone}) => {
+    stone(0,0.066,0,1.32,0.085,0.81,0x779697);
+    stone(-0.15,0.15,0,0.62,0.023,0.121,0xd2e1d3);
+    stone(0.89,0.055,0.4,0.75,0.078,0.47,0x7e9897);
+  });
+  return pools;
+}
+
+// One pass over the inhabitants. A boarding family counts too, an absent
+// owner alone cannot supply the yard with nets or equipment.
+function householdLooks3D(world, g) {
+  const homes = new Map();
+  for (const id of g.members) {
+    const a = world._a.get(id);
+    if (a?.house == null) continue;
+    let family = homes.get(a.house);
+    if (!family) homes.set(a.house, family = {money:0, people:0, fish:false});
+    family.people++;
+    family.money += Math.max(0,a.wealth || 0);
+    if (a.job === 'fish') family.fish = true;
+  }
+  // Shared household goods do not scale one for one with household size.
+  // Compare with local means, with absolute floors in a new settlement.
+  const means = f => f.money / Math.sqrt(f.people);
+  const values = Array.from(homes.values(), means).sort((a,b)=>a-b);
+  const median = values[Math.floor(values.length/2)] || 0;
+  for (const f of homes.values()) {
+    const m = means(f);
+    f.level = m < Math.max(12,median*0.62) ? 0
+      : m < Math.max(36,median*1.04) ? 1
+      : m < Math.max(75,median*1.46) ? 2 : 3;
+  }
+  return homes;
+}
+
+// Stable positions in the fitted house frame, real fence in its own frame.
+// Keep a corridor clear between the doorstep and the gate even on skewed lots.
+function furnishVillageYard3D(yards, g, h, family, season, dry, wet) {
+  const fit = V3.houseFit?.get(g.id+':'+h.id), fp = houseFootprint(h);
+  const W = fp.width*(fit?.scale || 1)/2, D = fp.depth*(fit?.scale || 1)/2;
+  const ox=fit?.x ?? h.x, oz=fit?.y ?? h.y, base=gh(ox,oz);
+  const lay=SIM.yardLayout(h), gate=lay.gate || h.entrance || h.frontage;
+  const a=h.angle ?? houseAngle2D(h,g), entrance=h.entrance || gate;
+  const r=a+(entrance && (entrance.y-oz)*Math.cos(a)<(entrance.x-ox)*Math.sin(a)?Math.PI:0);
+  const ca=Math.cos(r), sa=Math.sin(r);
+  const local=p=>[(p.x-ox)*ca+(p.y-oz)*sa,(p.y-oz)*ca-(p.x-ox)*sa];
+  const fence=lay.fence?.map(local), [gx,gz]=gate?local(gate):[0,D+3];
+  const skip='h:'+g.id+':'+h.id, occupied=[];
+  const flip=(Math.round(h.x*37+h.y*53)&1)?1:-1;
+  const sides=[flip,-flip], {level}=family;
+  const leaf=V3.villageYards.leaf[season];
+  function put(kind,x,z,rot,s=1,sy=s,tint,dy=0) {
+    const u=ox+x*ca-z*sa, v=oz+x*sa+z*ca;
+    yards[kind].add(u,gh(u,v)+dy,v,s,sy,s,-(r+rot),tint);
+  }
+  function inside(x,z) {
+    if (!fence) return Math.abs(x)<W+3.4 && z<D+3.1 && z>-D-7.7;
+    for(let i=0;i<4;i++) {
+      const [u,v]=fence[i], [p,q]=fence[(i+1)%4], dx=p-u, dz=q-v;
+      if (((x-u)*dz-(z-v)*dx)*Math.sign(v*dx-u*dz)<0.12*Math.hypot(dx,dz)) return false;
+    }
+    return true;
+  }
+  function room(x,z,w,d) {
+    if (Math.abs(x)<W+0.3+w && Math.abs(z)<D+0.3+d) return false;
+    if (z+d>D && Math.abs(x-gx*Math.min(1,Math.max(0,(z-D)/Math.max(0.3,gz-D))))<1.54+w) return false;
+    if (occupied.some(b=>Math.abs(x-b.x)<w+b.w+0.12 && Math.abs(z-b.z)<d+b.d+0.12)) return false;
+    const height=gh(ox+x*ca-z*sa,oz+x*sa+z*ca);
+    if (Math.abs(height-base)>2 || height<WATER_Y+0.65) return false;
+    for(const i of [-1,1]) for(const j of [-1,1]) {
+      const u=x+w*i, v=z+d*j, X=ox+u*ca-v*sa, Z=oz+u*sa+v*ca;
+      if (!inside(u,v) || Math.abs(gh(X,Z)-height)>0.31 ||
+          isPointInsideOtherBuilding3D(X,Z,skip,0.21)) return false;
+    }
+    occupied.push({x,z,w,d});
+    return true;
+  }
+  if (fence) {
+    const [[x,z],[u,v]]=fence, ang=Math.atan2(v-z,u-x), span=Math.min(2.4,Math.hypot(u-x,v-z)*0.26);
+    for (const s of [-1,1]) {
+      const px=gx+s*span*Math.cos(ang), pz=gz+s*span*Math.sin(ang);
+      const X=ox+px*ca-pz*sa, Z=oz+px*sa+pz*ca;
+      if (gh(X,Z)>WATER_Y+0.45 && Math.abs(gh(X,Z)-base)<2.4 && !isPointInsideOtherBuilding3D(X,Z,skip,0.2))
+        put('gate',px,pz,ang+Math.PI/2+s*0.49,1,1.2);
+    }
+    if (wet) {
+      const px=gx-Math.sin(ang)*1.8, pz=gz+Math.cos(ang)*1.8;
+      const X=ox+px*ca-pz*sa, Z=oz+px*sa+pz*ca;
+      if (gh(X,Z)>WATER_Y+0.6 && Math.abs(gh(X+1,Z)-gh(X-1,Z))<0.18 &&
+          Math.abs(gh(X,Z+1)-gh(X,Z-1))<0.18 && !isPointInsideOtherBuilding3D(X,Z,skip,1.2)) put('puddle',px,pz,ang);
+    }
+  }
+  // End-on drying frames and side sheds trade places with the sunken beds
+  // where a store, slope or the next house takes up the usual space.
+  function flank(kind,offset,w,d,slots) {
+    for(const s of sides) for(const z of slots) {
+      const x=s*(W+offset);
+      if (!room(x,z,w,d)) continue;
+      const yaw=-s*Math.PI/2;
+      put(kind,x,z,yaw);
+      if (kind==='shed') {
+        const fuel=Math.max(0,(g.fuel || 0)-(g.wattleNeed?1:0))/Math.max(1,g.hearths || 0);
+        if (fuel>0) put('billets',x,z,yaw,1,Math.min(1,0.42+fuel));
+        if (fuel>1.5) put('billets',x,z,yaw,1,0.9,null,1);
+      }
+      return true;
+    }
+    return false;
+  }
+  if (family.fish) flank('nets',2.24,0.65,2.21,[D-2.4,0,-D+2,-D-2.3]);
+  if (h.out?.hives) flank('hives',1.49,0.79,1.49,[-D+1.6,-D-2,0,D-1.7]);
+  if (level>=2 || (level && g.fuel>(g.wattleNeed?1:0))) flank('shed',1.63,1.05,2.09,[0,-D+2,D-2.3]);
+  if (level) {
+    for (const s of sides) {
+      const kind = s===flip ? 'tubs' : 'bench';
+      if (kind==='bench' && (level<2 || !(g.pots>=1))) continue;
+      const x=s*W*0.65, z=D+1.22;
+      if (room(x,z,kind==='bench'?1.39:1.22,0.65)) put(kind,x,z,0);
+      else flank(kind,1.36,0.65,1.42,[D-1.1,-D+1.6,-D-2]);
+    }
+    if (g.tools>=1 && (level===3 || (level===2 && !family.fish))) flank('block',1.68,1.12,1.08,[D+0.58,D-1.4,-D+1.5]);
+  }
+  const count = level+1;
+  let beds=0;
+  for(const s of sides) for(const z of [-D-1.93,-D+1.98,0,D-1.85]) for (const gap of [1.24,2.88]) {
+    if (beds>=count) break;
+    const x=s*(W+gap);
+    if (!room(x,z,0.72,1.87)) continue;
+    put('bed',x,z,0);
+    if (season) put('greens',x,z,0,1,(dry?0.56:1)*(season===1?0.74:1),leaf);
+    beds++;
+  }
+  if (season && fence) for (let i=0;i<4;i++) {
+    const [x,z]=fence[i], [a,b]=fence[(i+1)%4];
+    for (const k of [0.06,0.24,0.78]) {
+      const u=(x+(a-x)*k)*0.89, v=(z+(b-z)*k)*0.89;
+      if (room(u,v,0.66,0.48)) put('verge',u,v,x+k,0.9,1.1,leaf);
+    }
+  }
+}
+
+function updateVillageYards3D(world, season) {
+  const data=V3.villageYards, lod=V3.lod;
+  const wet=season!==0 && ['rain','storm'].includes(world.weather?.kind), dry=world.tick<(world.drought || 0);
+  if (data.world===world && data.tick===world.tick && data.builds===V3.objBuilds && data.wet===wet && data.dry===dry) return;
+  const groups=[], keys=[season,wet,dry,lod,V3.objBuilds];
+  if (lod===2) for (const g of world.groups) {
+    if (!g.home || !g.houses.length) continue;
+    const households=householdLooks3D(world,g);
+    keys.push(g.id,Math.ceil((g.fuel||0)/Math.max(1,g.hearths||0)*10),!!g.wattleNeed,g.tools>=1,g.pots>=1);
+    for (const h of g.houses) {
+      const f=households.get(h.id);
+      if (!f || h===V3.yardDetail?.h || normalizeBuildState(h)!=='standing') continue;
+      keys.push(h.id,f.level,f.fish,!!h.out?.fence,!!h.out?.hives,!!h.out?.store,!!h.out?.barn);
+      groups.push([g,h,f]);
+    }
+  }
+  const key=keys.join('|'), same=data.world===world && key===data.key;
+  Object.assign(data,{key,world,tick:world.tick,builds:V3.objBuilds,wet,dry});
+  if (same) return;
+  const pools=Object.values(data.props);
+  for (const p of pools) p.reset();
+  for (const [g,h,f] of groups) furnishVillageYard3D(data.props,g,h,f,season,dry,wet);
+  for (const p of pools) p.commit();
+  data.stats={homes:groups.length, fishing:groups.filter(v=>v[2].fish).length,
+    nets:data.props.nets.count, benches:data.props.bench.count, beds:data.props.bed.count};
+}
+
+// Engine trailMask excludes town streets from the long-distance graph.
+// Trace only the travelled sections of the actual plan. The threshold is
+// PATH_WEAR from 31-trails.js. Unused approaches fade back to grass.
+function paintYardWalks3D(t, world, g, plan, winter, sampleLane) {
+  const wear = world.trailGround?.wear;
+  if (!wear?.length || !plan?.paths?.length) return;
+  const n = Math.sqrt(wear.length), cell = 1000/n;
+  function traffic(x,z) {
+    if (x<0 || z<0 || x>=1000 || z>=1000) return 0;
+    const count=wear[Math.floor(z/cell)*n+Math.floor(x/cell)];
+    return count<105?0:Math.min(1,Math.sqrt(count/1120));
+  }
+  function trace(points, skip, approach) {
+    let prev=null;
+    for (let j=1;j<points.length;j++) {
+      const a=points[j-1], b=points[j], dx=b.x-a.x, dz=b.y-a.y;
+      const length=Math.hypot(dx,dz);
+      if (length<0.01) continue;
+      const steps=Math.ceil(length/1.28);
+      for(let i=j===1?0:1;i<=steps;i++) {
+        const x=a.x+dx*i/steps, z=a.y+dz*i/steps;
+        const strength=traffic(x,z);
+        if (!strength || gh(x,z)<WATER_Y+0.46 || isPointInsideOtherBuilding3D(x,z,skip,0.38)) {
+          prev=null;
+          continue;
+        }
+        if (prev) {
+          const k=Math.min(prev.strength,strength), u=Math.sin(x*1.1+z*0.7);
+          t.beginPath(); t.moveTo(prev.x,prev.z); t.lineTo(x,z);
+          t.globalAlpha=(approach?0.31:0.16)*k;
+          t.strokeStyle=winter?'#746c62':'#824a21';
+          t.lineWidth=1.9+2.5*k+u*0.35; t.stroke();
+          t.globalAlpha=(approach?0.62:0.37)*k;
+          t.strokeStyle=winter?'#b5ab9f':'#efca91';
+          t.lineWidth=0.48+1.82*k+u*0.31; t.stroke();
+          // Irregular dry brush marks, always inside a travelled span.
+          const side=u>0?1:-1;
+          t.globalAlpha=0.48*k;
+          t.fillStyle=winter?'#7b7879':'#8c592a';
+          t.beginPath();
+          t.ellipse(x-side*dz/length*1.31,z+side*dx/length*1.31,
+            0.25+0.23*Math.abs(u),0.17,Math.atan2(dz,dx),0,Math.PI*2);
+          t.fill();
+        }
+        prev={x,z,strength};
+      }
+    }
+  }
+  t.save();
+  const homes=new Map(g.houses.map(h=>[h.id,h]));
+  for(const path of plan.paths) {
+    if (!path.points || path.points.length<2) continue;
+    if (path.kind!=='yard') {
+      trace(sampleLane(path.points,path.kind==='street'?1.55:1.05,0),null,false);
+      continue;
+    }
+    const h=homes.get(path.house);
+    if (!h || h.ruined) continue;
+    const fit=V3.houseFit?.get(g.id+':'+h.id), x=fit?.x ?? h.x, z=fit?.y ?? h.y;
+    const gate=SIM.yardLayout(h)?.gate || h.entrance;
+    if (!gate) continue;
+    const ax=gate.x-x, az=gate.y-z, dist=Math.hypot(ax,az);
+    if (dist<1) continue;
+    const f=Math.min(1,(houseFootprint(h).depth*(fit?.scale||1)/2)/dist);
+    const points=path.points.slice(0,-1);
+    points.push(gate,{x:x+ax*f,y:z+az*f});
+    trace(points,'h:'+g.id+':'+h.id,true);
+  }
+  t.restore();
+}
+
+// Only compact static, non-pickable batches. Keep the full source arrays so
+// orbiting or zooming out never loses instances, colours or their transforms.
+function cullVillageInstances3D() {
+  const v=V3, cache=v.villageYards;
+  const T=v.kit.T;
+  if (!cache.meshes) {
+    const staticPools=Object.values(v.kit.pools).filter(p=>p.colored);
+    cache.meshes=[v.bushes,v.flora,v.crops,...staticPools.map(p=>p.mesh),
+      ...Object.values(cache.props).map(p=>p.mesh)].filter(Boolean);
+    cache.sources=new WeakMap();
+    cache.projection=new T.Matrix4();
+    cache.sphere=new T.Sphere();
+    cache.matrix=new T.Matrix4();
+  }
+  v.cam.updateMatrixWorld();
+  v.projMat.multiplyMatrices(v.cam.projectionMatrix,v.cam.matrixWorldInverse);
+  const moved=!cache.projection.equals(v.projMat);
+  if (moved) {
+    cache.projection.copy(v.projMat);
+    v.frustum.setFromProjectionMatrix(v.projMat);
+  }
+  for(const m of cache.meshes) {
+    if (!m.visible) continue;
+    const mat=m.instanceMatrix, rgb=m.instanceColor;
+    let src=cache.sources.get(m);
+    const changed=!src || src.version!==mat.version;
+    if (changed) {
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      const n=m.count;
+      src={n, matrices:mat.array.slice(0,n*16), colors:rgb.array.slice(0,n*3),
+        spheres:new Float32Array(n*4), shown:new Uint8Array(n)};
+      cache.sources.set(m,src);
+      for(let i=0;i<n;i++) {
+        const s=cache.sphere.copy(m.geometry.boundingSphere).applyMatrix4(cache.matrix.fromArray(src.matrices,i*16));
+        s.center.toArray(src.spheres,i*4);
+        src.spheres[i*4+3]=s.radius+(m.castShadow?16:3);
+      }
+    }
+    if (!changed && !moved && m.count===src.drawn) continue;
+    let count=0, rewrite=changed;
+    for(let i=0;i<src.n;i++) {
+      cache.sphere.center.fromArray(src.spheres,i*4);
+      cache.sphere.radius=src.spheres[i*4+3];
+      const show=+v.frustum.intersectsSphere(cache.sphere);
+      if (show!==src.shown[i]) rewrite=true;
+      src.shown[i]=show;
+      if (!show) continue;
+      if(rewrite) {
+        for(let j=0;j<16;j++) mat.array[count*16+j]=src.matrices[i*16+j];
+        for(let j=0;j<3;j++) rgb.array[count*3+j]=src.colors[i*3+j];
+      }
+      count++;
+    }
+    m.count=src.drawn=count;
+    if (rewrite && count && !changed) mat.needsUpdate=rgb.needsUpdate=true;
+    src.version=mat.version;
+  }
+}
 const MODE_DAY_MS = { chapter: 600000, scene: 600000, days: 1000, years: 30000 / 360, centuries: 1500 / 360 };
 const dayClock = $('dayClock'), nightShade = $('nightShade');
 const campfires = new Map(), markedFlashes = new Set();
@@ -42743,6 +43170,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   const roofXGeo = gableRoofGeo(T, false, 0.08, 0.12);
   const roofZGeo = gableRoofGeo(T, true, 0.12, 0.06);
   V3.kit = createBuildKit3D(T, V3.scene, V3.wallTex, V3.roofTex, roofXGeo, roofZGeo, isMob3);
+  V3.villageYards = {props: V3.kit.yardProps, leaf:[null,new T.Color(0xdbefaa),new T.Color(0xfffcde),new T.Color(0xffcd8a)]};
   V3.brewSmokes = [];
   V3.forges = [];
   if (V3.kit.applySnowShader) {
@@ -43379,6 +43807,7 @@ function paint3DTexture(W0) {
         // Ж4 + Р5 Style V: Organic main street, parallel lanes & yard paths tapering gently into grass/snow
         const isMain = p.kind === 'street';
         const isYard = p.kind === 'yard';
+        if (isYard && W0.trailGround?.wear?.length) continue;
         const rawW = isMain ? Math.max(4.4, p.width || 5.6) * matureK : isYard ? Math.max(1.6, p.width || 2.1) : Math.max(2.9, p.width || 4.2) * Math.max(0.75, matureK);
         const wob = isYard ? 0.35 : isMain ? 1.55 : 1.05;
         const centerSamples = sampleLane(p.points, wob, 0);
@@ -43419,6 +43848,7 @@ function paint3DTexture(W0) {
           }
         }
       }
+      paintYardWalks3D(t,W0,g,pg,winter,sampleLane);
     }
   }
 
@@ -44081,7 +44511,7 @@ function rebuildStatic(W0, now) {
 
   // Static kitchen gardens & landing shipwreck timbers (rebuilt only when objKey changes, not 60x/sec!)
   let gd = 0;
-  if (lod >= 1) {
+  if (lod === 1) {
     // Р5: Seasonal kitchen gardens — flattened frosted furrows in winter (zero neon-green boxes under snow!), tender sprouts in spring, lush summer, ochre autumn
     const gSy = season === 0 ? 0.28 : season === 1 ? 0.72 : season === 3 ? 0.85 : 1.0;
     const gTint = season === 0 ? 0xbab6ae : season === 1 ? 0xb4c68c : season === 3 ? 0xd8b67c : 0xffffff;
@@ -44090,7 +44520,7 @@ function rebuildStatic(W0, now) {
       if (!g.home) continue;
       const P0 = g.plan;
       for (const h of g.houses) {
-        if (h.ruined || gd >= 900 || (V3.yardDetail?.h === h && V3.yardDetail.garden)) continue;
+        if (h.ruined || gd >= 900) continue;
         let ox = 0, oz = 7;
         if ((h.entrance || h.frontage) && typeof yardBackDir === 'function') {
           const bd = yardBackDir(h), fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { depth: 10 };
@@ -44445,6 +44875,7 @@ function render3D(now) {
     if (V3.reeds) { V3.reeds.count = lod >= 1 ? (V3.reeds.userData.fullCount || 0) : 0; V3.reeds.visible = V3.reeds.count > 0; }
   }
   rebuildStatic(W0, now);
+  updateVillageYards3D(W0,SIM.seasonOf(W0.tick,W0.climate));
   updateAtmosphere3D(W0, now);
 
   V3.cam.updateMatrixWorld();
@@ -44458,6 +44889,9 @@ function render3D(now) {
   const n = effectiveMode === 'centuries' ? 0 : Math.min(maxB, W0.agents.length); V3.ids = [];
   let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, wg = 0, cl = 0, ht = 0, ax = 0, ho = 0, chp = 0, ar = 0, lg = 0, selFound = false;
   const useFrustum = lod >= 1;
+  // At an entrance a standing adult fits under the lintel. Keep the larger
+  // silhouettes at village scale, with a continuous transition on zoom.
+  const figureScale = 0.49 + 0.19*Math.max(0,Math.min(1,(camDist-48)/128));
   const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
   const useDaily3 = (dayWatch || effectiveMode === 'days') && hasDailyView();
   const winterNow = SIM.seasonOf(W0.tick, W0.climate) === 0;
@@ -44491,7 +44925,7 @@ function render3D(now) {
   // Pass 2: Emit instanced villager meshes, tools (axe/hoe), wood chips & carried loads
   for (let i = 0; i < stepped.length && vi < maxB; i++) {
     const { a, g, plan, life, aboard, act } = stepped[i];
-    const s = (a.role === 'leader' ? 1.14 : 1) * 0.68;
+    const s = (a.role === 'leader' ? 1.14 : 1) * figureScale;
     const px3 = act.x, pz3 = act.z;
     const y = aboard ? WATER_Y + 0.65 : gh(px3, pz3);
 
@@ -44689,7 +45123,7 @@ function render3D(now) {
     const kids = collectDailyKids(W0);
     for (let i = 0; i < kids.length && vi < maxB; i++) {
       const kd = kids[i], age = kd.kid.age || 0;
-      const s = (age < 6 ? 0.52 : age < 12 ? 0.64 : 0.78) * 0.68;
+      const s = (age < 6 ? 0.52 : age < 12 ? 0.64 : 0.78) * figureScale;
       const kAct = typeof stepKidActor3D === 'function'
         ? stepKidActor3D(W0, kd, i, dt, now)
         : { x: kd.x, z: kd.y, yaw: 0, phase: 0, walkMix: 0 };
@@ -45054,6 +45488,7 @@ function render3D(now) {
     const sc = (V3.hoverRingBaseR || 4) * pulse;
     V3.hoverRing.scale.set(sc, 1, sc);
   }
+  cullVillageInstances3D();
   if (typeof DAY_SCENE !== 'undefined') DAY_SCENE.render3D(W0, now);
   if (typeof renderPainterlyFrame3D === 'function') {
     renderPainterlyFrame3D(dayWatch ? dailyNight : 0, SIM.seasonOf(W0.tick, W0.climate) === 0, V3.atmoMood);
