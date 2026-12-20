@@ -2203,7 +2203,8 @@ function rebuildStatic(W0, now) {
   const placeSig = (W0.places || []).filter(p => p.old || p.mon).map(p => `${p.id}:${p.sacred ? 1 : 0}${p.defiled ? 2 : 0}${p.seal?.st || ''}`).join(',');
   const shoreSig = typeof shoreEvolutionSig3D === 'function' ? shoreEvolutionSig3D(W0) : '';
   const ageBucket = Math.floor((W0.tick || 0) / (360 * 3));
-  const objSig = `${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}|${riteSig}|${shSig}|${placeSig}|${shoreSig}|${ageBucket}`;
+  const yardKey = heroYardKey3D(W0, season, lod);
+  const objSig = `${yardKey}|${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}|${riteSig}|${shSig}|${placeSig}|${shoreSig}|${ageBucket}`;
   // Match the foundation wash and chimney smoke to the same fitted houses
   // as the meshes, including the first render after loading a different save.
   if (objSig !== V3.objKey) rebuildObstacles3D(W0);
@@ -2412,7 +2413,7 @@ function rebuildStatic(W0, now) {
       if (!g.home) continue;
       const P0 = g.plan;
       for (const h of g.houses) {
-        if (h.ruined || gd >= 900) continue;
+        if (h.ruined || gd >= 900 || (V3.yardDetail?.h === h && V3.yardDetail.garden)) continue;
         let ox = 0, oz = 7;
         if ((h.entrance || h.frontage) && typeof yardBackDir === 'function') {
           const bd = yardBackDir(h), fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { depth: 10 };

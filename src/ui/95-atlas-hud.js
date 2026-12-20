@@ -34,7 +34,7 @@
   };
   for (const b of scaleBtns) {
     b.addEventListener('click', () => {
-      zoomCamera(SCALE_ZOOM[b.dataset.scale] ?? 0);
+      if (b.dataset.scale !== 'yard' || !showHeroDoor3D()) zoomCamera(SCALE_ZOOM[b.dataset.scale] ?? 0);
       syncScaleBtns();
     });
   }
