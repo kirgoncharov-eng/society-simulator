@@ -28261,6 +28261,7 @@ function yardBatch3D(T, segments = 9) {
     return geo;
   }
   return {
+    scaleShell(k) { for (let i=0; i<pos.length; i++) pos[i]*=k; },
     box: (...args) => add(cube, ...args), stone: (...args) => add(pebble, ...args),
     hoop: (x,y,z,r,col) => add(ring,x,y,z,r,r,r,col),
     cyl: (x,y,z,r,h,col) => add(pole,x,y,z,r,h,r,col), beam, finish
@@ -28341,13 +28342,14 @@ function sharedCabin3D(T, depth) {
   return batch.finish();
 }
 
-function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night) {
+function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night, scale=1) {
   const Y = V3.yardDetail, T = B.kit.T, angle = B.angle + yaw;
   const A = w/2, F = d/2, ca = Math.cos(angle), sa = Math.sin(angle);
   if (night) for (const sign of [-1,1]) {
-    B.put('glowBox', sign*A*0.62, 3.18, (F+0.38)*Math.cos(yaw), 1.76,0.68,0.08, null, yaw);
+    B.put('glowBox', sign*A*0.62, 3.18*scale, (F+0.38*scale)*Math.cos(yaw), 1.76*scale,0.68*scale,0.08, null, yaw);
   }
-  const sig = [Y.key,B.x,B.y,B.z,angle,w,d,wall.getHex(),V3.padKey].join('|');
+  const lay = visualYard3D(Y.h);
+  const sig = [Y.key,JSON.stringify(lay.fence),lay.limits ? V3.objBuilds : 0,B.x,B.y,B.z,angle,w,d,wall.getHex(),V3.padKey].join('|');
   if (Y.mesh && Y.built === sig) return;
   const batch = yardBatch3D(T), {box,beam,cyl,stone} = batch;
   let seed = Math.floor(Y.h.x*319 + Y.h.y*97);
@@ -28358,14 +28360,15 @@ function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night) {
   const world = (x,z) => [B.x+x*ca-z*sa, B.z+x*sa+z*ca];
   const ground = (x,z) => gh(...world(x,z)) - B.y;
   const local = p => [(p.x-B.x)*ca+(p.y-B.z)*sa, (p.y-B.z)*ca-(p.x-B.x)*sa];
-  const lay = SIM.yardLayout(Y.h), bounds = lay?.fence?.map(local);
+  const bounds = lay?.fence?.map(local);
   const skip = 'h:' + Y.g.id + ':' + Y.h.id;
   function clear(x,z,pad = 0.25) {
     const [wx,wz] = world(x,z), y = gh(wx,wz);
     if (y < WATER_Y+0.45 || Math.abs(y-B.y)>1.5 || isPointInsideOtherBuilding3D(wx,wz,skip,pad)) return false;
+    if (lay.limits?.some(ok=>!ok({x:wx,y:wz}))) return false;
     if (!bounds?.length) return Math.abs(x)<8.5-pad && z<7.8-pad && z>-14+pad;
     return bounds.every(([u,v],i) => {
-      const [p,q] = bounds[(i+1)%4], dx=p-u, dz=q-v;
+      const [p,q] = bounds[(i+1)%bounds.length], dx=p-u, dz=q-v;
       return ((x-u)*dz-(z-v)*dx)*Math.sign(v*dx-u*dz) >= pad*Math.hypot(dx,dz);
     });
   }
@@ -28389,7 +28392,11 @@ function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night) {
   dab(0,F+0.7,6.7,2.5,0.67);
   for (const s of [-1,1]) dab(s*A,0,2.1,F+2.4,0.54);
 
-  cabinJoinery3D(T,batch,w,d,H,wall,roof,ground,roll);
+  // Scale only the cabin. The gate, outdoor props and sampled terrain stay
+  // in world units. Steps still reach the sloping ground.
+  cabinJoinery3D(T,batch,w/scale,d/scale,H/scale,wall,roof,
+    (x,z)=>ground(x*scale,z*scale)/scale,roll);
+  batch.scaleShell(scale);
 
   function tub(x,z,r) {
     const y = ground(x,z);
@@ -28531,11 +28538,11 @@ function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night) {
       stone(x,y+0.04,z,r,0.096,r*0.68,0x71909a);
       stone(x-r*0.12,y+0.14,z,r*0.55,0.022,0.07,0xc4d1cc);
     }
-    for (let k=0;k<4;k++) {
-      const [x,z]=bounds[k], [u,v]=bounds[(k+1)%4];
+    for (let k=0;k<bounds.length;k++) {
+      const [x,z]=bounds[k], [u,v]=bounds[(k+1)%bounds.length];
       for (let i=0;i<26;i++) {
         const f=roll(), px=(x+(u-x)*f)*0.92, pz=(z+(v-z)*f)*0.92;
-        if (!shoots || (k===0 && Math.abs(f-0.5)<0.19) || !vacant(px,pz,0.27)) continue;
+        if (!shoots || (k===0 && Math.hypot(px-gx,pz-gz)<gap+0.4) || !vacant(px,pz,0.27)) continue;
         const y=ground(px,pz);
         for (let j=-1;j<=1;j++) beam(px,y-0.04,pz,px+j*0.26,y+0.21+roll()*0.51,pz+roll()*0.3,0.056,pick([0x717531,0x808839,0xaa983b]));
       }
@@ -29147,7 +29154,7 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
 
   return {
     yardProps: villageProps3D(T, mkPool, mats),
-    T, mats, pools, pal, snowUniform, wetUniform, windUniform, applySnowShader, applyWindShader, smokes: [], flues: new WeakMap(),
+    T, mats, pools, pal, snowUniform, wetUniform, windUniform, applySnowShader, applyWindShader, smokes: [], flues: new WeakMap(), plotSizes: new WeakMap(),
     reset() {
       for (const k in pools) pools[k].reset();
       this.smokes.length = 0;
@@ -29394,6 +29401,55 @@ function defaultSite2D(c, st, ctx) {
   c.strokeRect(-w / 2, -d / 2, w, d);
 }
 
+// Г5а. The roof mesh, not the nominal wall width, must fit the allocated
+// ground. All roof materials share the same silhouette. Use the same scale
+// at every zoom level and leave the original engine coordinates untouched.
+function houseShellScale3D(kit,h) {
+  const hut = h.kind === 'hut';
+  const geo = kit?.pools?.[hut ? 'hutRoof' : 'houseRoofThatch']?.mesh.geometry;
+  if (!geo) return 0.78;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const {min,max} = geo.boundingBox;
+  const half = Math.max(-min.x,max.x,-min.z,max.z);
+  // Reserve a little space for the projecting bargeboards and worn roof tilt.
+  return Math.min(1, (normalizeBuildState(h) === 'worn' ? 0.45 : 0.49) / half);
+}
+
+// Public buildings may consist of several offset parts. Record the local
+// pieces once at rebuild, then apply ONE scale to the building, trim and
+// smoke together. Linear structures (walls, bridges, piers) follow their
+// surveyed endpoints and never pass through this builder.
+const PLOT_BUILDINGS_3D = new Set([
+  'workshop','granary','smithy','bath','tavern','inn','hostel','mill','tower',
+  'haybarn','shepherdHut','saltern','priesthouse','chapel','temple','well'
+]);
+function buildOnPlot3D(B,item,def,state,ctx) {
+  const {width,depth} = item.width && item.depth ? item : buildFootprint(item);
+  const T=B.kit.T;
+  const parts=[], smoke=[];
+  const view={...B, put(...args){parts.push(args);}, smoke(...args){smoke.push(args);}};
+  def.build3D(view,item,state,ctx);
+  const box = new T.Box3(), m = new T.Matrix4(), rot = new T.Euler(), v = new T.Vector3();
+  const local = new T.Matrix4().makeRotationY(B.angle);
+  let scale=1;
+  for (const [pool,x,,z,w,h,d,,yaw=0,rx=0,rz=0] of parts) {
+    if (!/roof|shingle|^(tavern|temple|tower|granary|mill)$/i.test(pool)) continue;
+    const geo=B.pools[pool]?.mesh.geometry;
+    if (!geo) continue;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    // Match mkPool.add's Euler order, including leaning, worn buildings.
+    m.makeRotationFromEuler(rot.set(rx,-B.angle-yaw,rz)).premultiply(local).scale(v.set(w,h,d));
+    box.copy(geo.boundingBox).applyMatrix4(m);
+    const dx=Math.max(Math.abs(x+box.min.x),Math.abs(x+box.max.x));
+    const dz=Math.max(Math.abs(z+box.min.z),Math.abs(z+box.max.z));
+    scale=Math.min(scale,width*0.5/dx,depth*0.5/dz);
+  }
+  for (const [pool,x,y,z,w,h,d,...rest] of parts)
+    B.put(pool,x*scale,y*scale,z*scale,w*scale,h*scale,d*scale,...rest);
+  for (const [x,y,z,size] of smoke) B.smoke(x*scale,y*scale,z*scale,size);
+  return scale;
+}
+
 /* ---------- Dispatch helpers (3D & 2D) ---------- */
 function renderBuilding3D(kit, item, g, W0, opts = {}) {
   const kind = (item && item.kind) || 'house';
@@ -29407,7 +29463,10 @@ function renderBuilding3D(kit, item, g, W0, opts = {}) {
   const state = normalizeBuildState(item);
   const basePal = kit.pal(C.dark);
   const agedPal = typeof agedBuildingPalette3D === 'function' ? agedBuildingPalette3D(kit, item, W0, basePal) : basePal;
-  def.build3D(B, item, state, { g, W0, P: agedPal, fitScale: fit ? fit.scale : 1, ...opts });
+  const ctx = { g, W0, P: agedPal, fitScale: fit ? fit.scale : 1, ...opts };
+  if (PLOT_BUILDINGS_3D.has(kind)) {
+    kit.plotSizes.set(item,buildOnPlot3D(B,item,def,state,ctx));
+  } else def.build3D(B, item, state, ctx);
   return true;
 }
 
@@ -29515,22 +29574,22 @@ function addSlopeFence3D(kit, a, b0, P, railH = 0.96, skipKey = null, baseY = nu
 /* ---------- Yard outbuildings & fence (B1 / B3a) ---------- */
 function renderYard3D(kit, hh, P, g = null) {
   if (!hh || hh.ruined || !hh.out || typeof SIM.yardLayout !== 'function') return;
-  const lay = SIM.yardLayout(hh);
+  const lay = visualYard3D(hh);
   if (!lay) return;
   for (const o of lay.out || []) {
     const def = MODEL_REGISTRY[o.kind];
     if (def && def.build3D) {
       const B = makeLocalBuilder3D(kit, o.x, o.y, o.angle || 0);
-      def.build3D(B, o, 'standing', { P });
+      buildOnPlot3D(B,o,def,'standing',{P});
     }
   }
-  if (lay.fence && lay.fence.length === 4) {
+  if (lay.fence && lay.fence.length >= 3) {
     const skipKey = g ? `h:${g.id}:${hh.id}` : null;
     const baseY = gh(hh.x, hh.y);
-    const [p0, p1, p2, p3] = lay.fence, gate = lay.gate;
-    addSlopeFence3D(kit, p1, p2, P, 1.05, skipKey, baseY);
-    addSlopeFence3D(kit, p2, p3, P, 1.05, skipKey, baseY);
-    addSlopeFence3D(kit, p3, p0, P, 1.05, skipKey, baseY);
+    const [p0, p1] = lay.fence, gate = lay.gate;
+    for (let i=1; i<lay.fence.length; i++) {
+      addSlopeFence3D(kit, lay.fence[i], lay.fence[(i+1)%lay.fence.length], P, 1.05, skipKey, baseY);
+    }
     if (gate) {
       const dx = p1.x - p0.x, dy = p1.y - p0.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, gap = Math.min(2.4, l * 0.26);
       const gL = { x: gate.x - ux * gap, y: gate.y - uy * gap }, gR = { x: gate.x + ux * gap, y: gate.y + uy * gap };
@@ -29540,11 +29599,11 @@ function renderYard3D(kit, hh, P, g = null) {
       const yL = gh(gL.x, gL.y), yR = gh(gR.x, gR.y);
       const okL = yL >= waterFloor && Math.abs(yL - baseY) <= 2.4 && (!skipKey || !isPointInsideOtherBuilding3D(gL.x, gL.y, skipKey, 0.2));
       const okR = yR >= waterFloor && Math.abs(yR - baseY) <= 2.4 && (!skipKey || !isPointInsideOtherBuilding3D(gR.x, gR.y, skipKey, 0.2));
-      if (okL) kit.pools.woodCyl.add(gL.x, yL + 2.16, gL.y, 0.36, 4.42, 0.36, 0, P.palisade);
-      if (okR) kit.pools.woodCyl.add(gR.x, yR + 2.16, gR.y, 0.36, 4.42, 0.36, 0, P.palisade);
+      if (okL) kit.pools.woodCyl.add(gL.x, yL + 1.88, gL.y, 0.36, 3.86, 0.36, 0, P.palisade);
+      if (okR) kit.pools.woodCyl.add(gR.x, yR + 1.88, gR.y, 0.36, 3.86, 0.36, 0, P.palisade);
       // Classic early-medieval post-and-lintel timber yard gate crossbar (ворота — like Ваш двор in 01-explore-clean.jpg!)
       if (okL && okR && gap >= 0.7 && Math.abs(yL - yR) < 1.2) {
-        const mx = (gL.x + gR.x) * 0.5, mz = (gL.y + gR.y) * 0.5, my = Math.max(yL, yR) + 4.27;
+        const mx = (gL.x + gR.x) * 0.5, mz = (gL.y + gR.y) * 0.5, my = Math.max(yL, yR) + 3.72;
         const gYaw = -Math.atan2(uy, ux);
         kit.pools.woodBox.add(mx, my, mz, gap * 2 + 0.75, 0.26, 0.30, gYaw, P.darkTimber);
       }
@@ -29664,7 +29723,7 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
   }
   const worn = state === 'worn';
   const mat = houseMat3D(hh, ctx.g, ctx.W0, P, ctx.medW);
-  let wallH = spec.wallH, roofH = spec.roofH;
+  let wallH = spec.wallH * fitSc, roofH = spec.roofH * fitSc;
   let wc = mat.wallCol;
   let rc = mat.roofCol;
   if (worn) {
@@ -29701,12 +29760,12 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
     const wPool = hh.earth ? 'houseEarthWall' : 'houseWall';
     const rPool = CABIN_ROOFS_3D[mat.roofType];
     const trimCol = worn ? P.rot : P.midWall;
-    if (V3.yardDetail?.h === hh) buildHeroYard3D(B, yaw0, sx0, sz0, wallH, wc, mat.roofType, ctx.nightGlow);
+    if (V3.yardDetail?.h === hh) buildHeroYard3D(B, yaw0, sx0, sz0, wallH, wc, mat.roofType, ctx.nightGlow, fitSc);
     else if (useCabin) {
       const tint = wc.clone().lerp(new B.kit.T.Color(0xffffff),0.72);
-      B.put('cabin'+rawD,0,0,0,fitSc,1,fitSc,tint,yaw0);
+      B.put('cabin'+rawD,0,0,0,fitSc,fitSc,fitSc,tint,yaw0);
       if (ctx.nightGlow) for (const side of [-1,1])
-        B.put('glowBox',side*w*0.31,3.18,(d/2+0.38*fitSc)*Math.cos(yaw0),1.76*fitSc,0.68,0.08,null,yaw0);
+        B.put('glowBox',side*w*0.31,3.18*fitSc,(d/2+0.38*fitSc)*Math.cos(yaw0),1.76*fitSc,0.68*fitSc,0.08,null,yaw0);
     } else B.put(wPool, 0, 0, 0, sx0, wallH, sz0, wc, yaw0, tiltX, tiltZ);
     B.put(rPool, 0, 0, 0, sx0, wallH, sz0, rc, yaw0, tiltX, tiltZ);
     if (mat.roofType === 'thatch' && (ctx.lod ?? 2) >= 1) {
@@ -30403,13 +30462,142 @@ function householdLooks3D(world, g) {
   return homes;
 }
 
+// A street frontage need not be square to the house. Where two rectangular
+// fence plans cross, cut both on the same line between the buildings. Keep
+// the gate and all outbuildings on their original plots, even across villages.
+function fitYardFences3D(world) {
+  const layouts = new WeakMap(), lots = [];
+  function rect(p,w,d,a) {
+    const c=Math.cos(a), s=Math.sin(a);
+    return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>({
+      x:p.x+i*w*c/2-j*d*s/2, y:p.y+i*w*s/2+j*d*c/2
+    }));
+  }
+  function hull(points) {
+    const sorted=points.slice().sort((a,b)=>a.x-b.x || a.y-b.y);
+    function half(ps) {
+      const q=[];
+      for (const p of ps) {
+        while (q.length>1) {
+          const a=q[q.length-2], b=q[q.length-1];
+          if ((b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x)>1e-7) break;
+          q.pop();
+        }
+        q.push(p);
+      }
+      q.pop();
+      return q;
+    }
+    return half(sorted).concat(half(sorted.reverse()));
+  }
+  function add(core,lay,posts=[],owner=null) {
+    const border=lay?.fence || core;
+    const xs=border.map(p=>p.x), ys=border.map(p=>p.y);
+    lots.push({core:hull(core.concat(posts)),buildings:core,lay,owner,minX:Math.min(...xs),maxX:Math.max(...xs),minY:Math.min(...ys),maxY:Math.max(...ys)});
+  }
+  for (const g of world.groups) {
+    if (!g.home) continue;
+    for (const h of g.houses) {
+      if (h.ruined) continue;
+      const lay=SIM.yardLayout(h), fp=houseFootprint(h);
+      const core=rect(h,fp.width,fp.depth,houseAngle2D(h,g));
+      for (const o of lay.out) core.push(...rect(o,o.width,o.depth,o.angle));
+      let posts=[];
+      if (lay.gate) {
+        // Protect both gate posts. Keep the original edge first after clipping.
+        const [p,q]=lay.fence, yaw=Math.atan2(q.y-p.y,q.x-p.x);
+        posts=rect(lay.gate,5.6,0.4,yaw);
+        // A turned byre can protrude through a corner of the nominal fence.
+        const rear=lay.out.flatMap(o=>rect(o,o.width+1,o.depth+1,o.angle));
+        if (rear.length) lay.fence=hull(lay.fence.concat(rear)).reverse();
+      }
+      layouts.set(h,lay);
+      add(core,lay.fence ? lay : null,posts,lay);
+    }
+    for (const b of publicBuildsOf(g)) {
+      if (!PLOT_BUILDINGS_3D.has(b.kind) || b.state==='ruin' || b.state==='burned') continue;
+      const fp=buildFootprint(b);
+      add(rect(b,fp.width,fp.depth,houseAngle2D(b,g)),null);
+    }
+  }
+  function clip(lay,dist) {
+    const poly=lay.fence, next=[];
+    for (let i=0;i<poly.length;i++) {
+      const p=poly[i], q=poly[(i+1)%poly.length], u=dist(p), v=dist(q);
+      if (u>=0) next.push(p);
+      if ((u>0 && v<0) || (v>0 && u<0)) {
+        const t=u/(u-v);
+        next.push({x:p.x+t*(q.x-p.x),y:p.y+t*(q.y-p.y)});
+      }
+    }
+    if (next.length>=3) lay.fence=next;
+  }
+  // Use the separating axis with the largest clearance. Only opposite
+  // entrances on the same patch of street can force us to inset a gate.
+  function divide(A,B) {
+    let best=null;
+    for (const poly of [A,B]) for (let k=0;k<poly.length;k++) {
+      const p=poly[k], q=poly[(k+1)%poly.length];
+      const x=q.y-p.y, y=p.x-q.x, len=Math.hypot(x,y);
+      const dot=v=>(v.x*x+v.y*y)/len;
+      const a=A.map(dot), b=B.map(dot);
+      for (const sign of [1,-1]) {
+        const lo=sign>0?Math.max(...a):-Math.min(...a);
+        const hi=sign>0?Math.min(...b):-Math.max(...b);
+        if (hi-lo>(best?.gap ?? 0.1)) best={gap:hi-lo,lo,hi,axis:v=>sign*dot(v)};
+      }
+    }
+    return best;
+  }
+  lots.sort((a,b)=>a.minX-b.minX);
+  for (let i=0;i<lots.length;i++) for (let j=i+1;j<lots.length;j++) {
+    const a=lots[i], b=lots[j];
+    if (b.minX>a.maxX+0.8) break;
+    if ((!a.lay && !b.lay) || b.minY>a.maxY+0.8 || a.minY>b.maxY+0.8) continue;
+    const split=divide(a.core,b.core) || divide(hull(a.buildings),hull(b.buildings));
+    if (!split) continue;
+    const {gap,axis,lo,hi}=split, pad=Math.min(gap*0.25,0.7);
+    const left=(b.lay?(lo+hi)/2:hi)-pad, right=(a.lay?(lo+hi)/2:lo)+pad;
+    if (a.lay) clip(a.lay,p=>left-axis(p));
+    else if (a.owner) (a.owner.limits ??= []).push(p=>axis(p)<=right-0.32);
+    if (b.lay) clip(b.lay,p=>axis(p)-right);
+    else if (b.owner) (b.owner.limits ??= []).push(p=>axis(p)>=left+0.32);
+  }
+  for (const {lay} of lots) {
+    if (!lay) continue;
+    // Put the gate edge first for both wattle and moving gate leaves.
+    const f=lay.fence, g=lay.gate;
+    // A bisector can leave a tiny bevel shorter than one wattle panel.
+    for (let i=f.length-1;i>=0 && f.length>3;i--) {
+      const p=f[i], q=f[(i+1)%f.length];
+      if (Math.hypot(p.x-q.x,p.y-q.y)<0.81) f.splice(i,1);
+    }
+    let best=Infinity, first=0, gate=g;
+    for (let i=0;i<f.length;i++) {
+      const p=f[i], q=f[(i+1)%f.length], dx=q.x-p.x, dy=q.y-p.y;
+      const d=Math.hypot(dx,dy);
+      if (d<5.4) continue;
+      const u=Math.max(2.65,Math.min(d-2.65,((g.x-p.x)*dx+(g.y-p.y)*dy)/d));
+      const x=p.x+dx*u/d, y=p.y+dy*u/d, err=Math.hypot(g.x-x,g.y-y);
+      if (err<best) { best=err; first=i; gate=err<1e-6?g:{x,y}; }
+    }
+    lay.fence=f.slice(first).concat(f.slice(0,first));
+    lay.gate=gate;
+  }
+  return layouts;
+}
+
+function visualYard3D(h) {
+  return V3.yardLayouts?.get(h) ?? SIM.yardLayout(h);
+}
+
 // Stable positions in the fitted house frame, real fence in its own frame.
 // Keep a corridor clear between the doorstep and the gate even on skewed lots.
 function furnishVillageYard3D(yards, g, h, family, season, dry, wet) {
   const fit = V3.houseFit?.get(g.id+':'+h.id), fp = houseFootprint(h);
   const W = fp.width*(fit?.scale || 1)/2, D = fp.depth*(fit?.scale || 1)/2;
   const ox=fit?.x ?? h.x, oz=fit?.y ?? h.y, base=gh(ox,oz);
-  const lay=SIM.yardLayout(h), gate=lay.gate || h.entrance || h.frontage;
+  const lay=visualYard3D(h), gate=lay.gate || h.entrance || h.frontage;
   const a=h.angle ?? houseAngle2D(h,g), entrance=h.entrance || gate;
   const r=a+(entrance && (entrance.y-oz)*Math.cos(a)<(entrance.x-ox)*Math.sin(a)?Math.PI:0);
   const ca=Math.cos(r), sa=Math.sin(r);
@@ -30425,8 +30613,8 @@ function furnishVillageYard3D(yards, g, h, family, season, dry, wet) {
   }
   function inside(x,z) {
     if (!fence) return Math.abs(x)<W+3.4 && z<D+3.1 && z>-D-7.7;
-    for(let i=0;i<4;i++) {
-      const [u,v]=fence[i], [p,q]=fence[(i+1)%4], dx=p-u, dz=q-v;
+    for(let i=0;i<fence.length;i++) {
+      const [u,v]=fence[i], [p,q]=fence[(i+1)%fence.length], dx=p-u, dz=q-v;
       if (((x-u)*dz-(z-v)*dx)*Math.sign(v*dx-u*dz)<0.12*Math.hypot(dx,dz)) return false;
     }
     return true;
@@ -30439,7 +30627,7 @@ function furnishVillageYard3D(yards, g, h, family, season, dry, wet) {
     if (Math.abs(height-base)>2 || height<WATER_Y+0.65) return false;
     for(const i of [-1,1]) for(const j of [-1,1]) {
       const u=x+w*i, v=z+d*j, X=ox+u*ca-v*sa, Z=oz+u*sa+v*ca;
-      if (!inside(u,v) || Math.abs(gh(X,Z)-height)>0.31 ||
+      if (!inside(u,v) || lay.limits?.some(ok=>!ok({x:X,y:Z})) || Math.abs(gh(X,Z)-height)>0.31 ||
           isPointInsideOtherBuilding3D(X,Z,skip,0.21)) return false;
     }
     occupied.push({x,z,w,d});
@@ -30500,8 +30688,8 @@ function furnishVillageYard3D(yards, g, h, family, season, dry, wet) {
     if (season) put('greens',x,z,0,1,(dry?0.56:1)*(season===1?0.74:1),leaf);
     beds++;
   }
-  if (season && fence) for (let i=0;i<4;i++) {
-    const [x,z]=fence[i], [a,b]=fence[(i+1)%4];
+  if (season && fence) for (let i=0;i<fence.length;i++) {
+    const [x,z]=fence[i], [a,b]=fence[(i+1)%fence.length];
     for (const k of [0.06,0.24,0.78]) {
       const u=(x+(a-x)*k)*0.89, v=(z+(b-z)*k)*0.89;
       if (room(u,v,0.66,0.48)) put('verge',u,v,x+k,0.9,1.1,leaf);
@@ -30595,7 +30783,7 @@ function paintYardWalks3D(t, world, g, plan, winter, sampleLane) {
     const h=homes.get(path.house);
     if (!h || h.ruined) continue;
     const fit=V3.houseFit?.get(g.id+':'+h.id), x=fit?.x ?? h.x, z=fit?.y ?? h.y;
-    const gate=SIM.yardLayout(h)?.gate || h.entrance;
+    const gate=visualYard3D(h)?.gate || h.entrance;
     if (!gate) continue;
     const ax=gate.x-x, az=gate.y-z, dist=Math.hypot(ax,az);
     if (dist<1) continue;
@@ -44365,19 +44553,21 @@ function rebuildStatic(W0, now) {
     for (const bd of publicBuildsOf(g)) {
       if (bd.state !== 'ruin' && (bd.kind === 'castle' || bd.kind === 'tower')) hasBannerAnchor = true;
       renderBuilding3D(kit, bd, g, W0, { fill, roofC, bannerCol, hasCrafter, nightGlow, lod });
+      const plotScale=kit.plotSizes.get(bd) ?? 1;
       if (hasCrafter && bd.state !== 'ruin' && bd.state !== 'burned' && (bd.kind === 'smithy' || bd.kind === 'workshop' || bd.kind === 'furnace')) {
-        forges.push([bd.x, gh(bd.x, bd.y) + (bd.kind === 'furnace' ? 6.5 : 8.5), bd.y]);
+        forges.push([bd.x, gh(bd.x, bd.y) + plotScale*(bd.kind === 'furnace' ? 6.5 : 8.5), bd.y]);
       }
       // Warm night lantern / window glow on taverns, inns, temples & castles (+0 draw calls!)
       if (nightGlow && lod >= 1 && bd.state !== 'ruin' && bd.state !== 'burned') {
         if (bd.kind === 'tavern' || bd.kind === 'inn' || bd.kind === 'hostel' || bd.kind === 'castle' || bd.kind === 'temple') {
           const by0 = gh(bd.x, bd.y);
-          const wy = by0 + (bd.kind === 'castle' ? 7.2 : 3.6);
+          const wy = by0 + plotScale*(bd.kind === 'castle' ? 7.2 : 3.6);
           const oxW = bd.kind === 'inn' ? 6.4 : 5.4, ozW = bd.kind === 'inn' ? 5.6 : 5.4;
-          kit.pools.glowBox.add(bd.x, wy, bd.y + ozW, 2.0, 1.35, 0.45);
-          kit.pools.glowBox.add(bd.x, wy, bd.y - ozW, 2.0, 1.35, 0.45);
-          kit.pools.glowBox.add(bd.x + oxW, wy, bd.y, 0.45, 1.35, 2.0);
-          kit.pools.glowBox.add(bd.x - oxW, wy, bd.y, 0.45, 1.35, 2.0);
+          const angle=houseAngle2D(bd,g), c=Math.cos(angle)*plotScale, s=Math.sin(angle)*plotScale;
+          for (const sign of [-1,1]) {
+            kit.pools.glowBox.add(bd.x-sign*ozW*s,wy,bd.y+sign*ozW*c,2*plotScale,1.35*plotScale,0.45*plotScale,-angle);
+            kit.pools.glowBox.add(bd.x+sign*oxW*c,wy,bd.y+sign*oxW*s,0.45*plotScale,1.35*plotScale,2*plotScale,-angle);
+          }
         }
       }
     }
@@ -44891,7 +45081,7 @@ function render3D(now) {
   const useFrustum = lod >= 1;
   // At an entrance a standing adult fits under the lintel. Keep the larger
   // silhouettes at village scale, with a continuous transition on zoom.
-  const figureScale = 0.49 + 0.19*Math.max(0,Math.min(1,(camDist-48)/128));
+  const figureScale = 0.41 + 0.27*Math.max(0,Math.min(1,(camDist-48)/128));
   const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
   const useDaily3 = (dayWatch || effectiveMode === 'days') && hasDailyView();
   const winterNow = SIM.seasonOf(W0.tick, W0.climate) === 0;
@@ -45689,43 +45879,17 @@ function actorRand3D(st) {
 }
 
 /* ---------- 1. Exact Spatial Obstacle Grid (Houses OBB + Public Buildings + Wells) ---------- */
-// Р4: Compute visual-only non-overlapping scale & micro-offset for tightly packed houses so roofs NEVER intersect
+// The engine reserves turned rectangles, including the outbuildings. A
+// centre-to-centre push could move a longhouse straight through its own byre.
+// Fit the overhang to that reservation, keeping the entrance and yard fixed.
 function computeHouseVisualFit3D(W0) {
   const fitMap = new Map();
   for (const g of W0.groups || []) {
     if (!g.home) continue;
-    const hs = (g.houses || []).filter(h => !h.ruined);
-    const items = hs.map(h => {
-      const fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { width: 10, depth: 10 };
-      return { h, key: `${g.id}:${h.id}`, x: h.x, y: h.y, r: Math.max(fp.width, fp.depth) * 0.66, scale: 1 };
-    });
-    for (let pass = 0; pass < 4; pass++) {
-      for (let i = 0; i < items.length; i++) {
-        for (let j = i + 1; j < items.length; j++) {
-          const a = items[i], b = items[j];
-          const dx = b.x - a.x, dy = b.y - a.y;
-          const d = Math.hypot(dx, dy);
-          const need = (a.r * a.scale + b.r * b.scale) * 1.05;
-          if (d >= need) continue;
-          const ux = d > 0.05 ? dx / d : 1, uy = d > 0.05 ? dy / d : 0;
-          const gap = (need - d) * 0.5;
-          const push = Math.min(gap, 1.8);
-          const nax = a.x - ux * push, nay = a.y - uy * push;
-          const nbx = b.x + ux * push, nby = b.y + uy * push;
-          if (Math.hypot(nax - a.h.x, nay - a.h.y) <= 3.6 && gh(nax, nay) >= WATER_Y + 0.5) { a.x = nax; a.y = nay; }
-          if (Math.hypot(nbx - b.h.x, nby - b.h.y) <= 3.6 && gh(nbx, nby) >= WATER_Y + 0.5) { b.x = nbx; b.y = nby; }
-          const dAfter = Math.hypot(b.x - a.x, b.y - a.y);
-          const curNeed = (a.r * a.scale + b.r * b.scale) * 1.05;
-          if (dAfter < curNeed && dAfter > 2) {
-            const k = Math.max(0.68, (dAfter / curNeed) * 0.96);
-            a.scale = Math.max(0.68, a.scale * k);
-            b.scale = Math.max(0.68, b.scale * k);
-          }
-        }
-      }
-    }
-    for (const it of items) {
-      fitMap.set(it.key, { x: it.x, y: it.y, scale: it.scale });
+    for (const h of g.houses || []) {
+      if (h.ruined) continue;
+      const scale = houseShellScale3D(V3.kit,h);
+      fitMap.set(g.id+':'+h.id,{x:h.x, y:h.y, scale});
     }
   }
   V3.houseFit = fitMap;
@@ -45737,6 +45901,7 @@ function rebuildObstacles3D(W0) {
   const grid = new Array(OBS_N * OBS_N);
   const houseMap = new Map();
   const fitMap = computeHouseVisualFit3D(W0);
+  V3.yardLayouts = fitYardFences3D(W0);
 
   const insert = obs => {
     const idx = list.length;
@@ -45764,8 +45929,8 @@ function rebuildObstacles3D(W0) {
       const fx = fit ? fit.x : h.x, fz = fit ? fit.y : h.y, fsc = fit ? fit.scale : 1;
       const ang = typeof houseAngle2D === 'function' ? houseAngle2D(h, g) : (h.angle || 0);
       // Match rendered house.glb log walls + roof eaves so nobody clips into front wall or porch
-      const hw = Math.max(4.2, fp.width * fsc * 0.56);
-      const hd = Math.max(4.2, fp.depth * fsc * 0.56);
+      const hw = fp.width * fsc * 0.56;
+      const hd = fp.depth * fsc * 0.56;
       const obs = {
         key: `h:${g.id}:${h.id}`,
         kind: 'house',
@@ -45785,17 +45950,17 @@ function rebuildObstacles3D(W0) {
       insert(obs);
       houseMap.set(`${g.id}:${h.id}`, obs);
       if (h.out && typeof SIM.yardLayout === 'function') {
-        const lay = SIM.yardLayout(h);
+        const lay = visualYard3D(h);
         for (const o of (lay && lay.out) || []) {
+          const a = o.angle ?? 0, hw = o.width/2, hd = o.depth/2;
           insert({
             key: `yo:${g.id}:${h.id}:${Math.round(o.x)}:${Math.round(o.y)}`,
             kind: o.kind || 'yardOut',
             gid: g.id,
             x: o.x,
             z: o.y,
-            shape: 'circle',
-            r: 2.6,
-            boundR: 2.6
+            shape: 'obb', hw, hd, ang: a, ca: Math.cos(a), sa: Math.sin(a),
+            boundR: Math.hypot(hw, hd)
           });
         }
       }
@@ -45842,7 +46007,7 @@ function rebuildObstacles3D(W0) {
           boundR: r
         });
       } else {
-        const ang = b.angle || (g.plan ? Math.atan2(g.plan.uy || 0, g.plan.ux || 1) : 0);
+        const ang = b.angle ?? houseAngle2D(b,g);
         const hw = Math.max(3.6, fp.width * 0.48);
         const hd = Math.max(3.6, fp.depth * 0.48);
         insert({

@@ -136,13 +136,142 @@ function householdLooks3D(world, g) {
   return homes;
 }
 
+// A street frontage need not be square to the house. Where two rectangular
+// fence plans cross, cut both on the same line between the buildings. Keep
+// the gate and all outbuildings on their original plots, even across villages.
+function fitYardFences3D(world) {
+  const layouts = new WeakMap(), lots = [];
+  function rect(p,w,d,a) {
+    const c=Math.cos(a), s=Math.sin(a);
+    return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>({
+      x:p.x+i*w*c/2-j*d*s/2, y:p.y+i*w*s/2+j*d*c/2
+    }));
+  }
+  function hull(points) {
+    const sorted=points.slice().sort((a,b)=>a.x-b.x || a.y-b.y);
+    function half(ps) {
+      const q=[];
+      for (const p of ps) {
+        while (q.length>1) {
+          const a=q[q.length-2], b=q[q.length-1];
+          if ((b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x)>1e-7) break;
+          q.pop();
+        }
+        q.push(p);
+      }
+      q.pop();
+      return q;
+    }
+    return half(sorted).concat(half(sorted.reverse()));
+  }
+  function add(core,lay,posts=[],owner=null) {
+    const border=lay?.fence || core;
+    const xs=border.map(p=>p.x), ys=border.map(p=>p.y);
+    lots.push({core:hull(core.concat(posts)),buildings:core,lay,owner,minX:Math.min(...xs),maxX:Math.max(...xs),minY:Math.min(...ys),maxY:Math.max(...ys)});
+  }
+  for (const g of world.groups) {
+    if (!g.home) continue;
+    for (const h of g.houses) {
+      if (h.ruined) continue;
+      const lay=SIM.yardLayout(h), fp=houseFootprint(h);
+      const core=rect(h,fp.width,fp.depth,houseAngle2D(h,g));
+      for (const o of lay.out) core.push(...rect(o,o.width,o.depth,o.angle));
+      let posts=[];
+      if (lay.gate) {
+        // Protect both gate posts. Keep the original edge first after clipping.
+        const [p,q]=lay.fence, yaw=Math.atan2(q.y-p.y,q.x-p.x);
+        posts=rect(lay.gate,5.6,0.4,yaw);
+        // A turned byre can protrude through a corner of the nominal fence.
+        const rear=lay.out.flatMap(o=>rect(o,o.width+1,o.depth+1,o.angle));
+        if (rear.length) lay.fence=hull(lay.fence.concat(rear)).reverse();
+      }
+      layouts.set(h,lay);
+      add(core,lay.fence ? lay : null,posts,lay);
+    }
+    for (const b of publicBuildsOf(g)) {
+      if (!PLOT_BUILDINGS_3D.has(b.kind) || b.state==='ruin' || b.state==='burned') continue;
+      const fp=buildFootprint(b);
+      add(rect(b,fp.width,fp.depth,houseAngle2D(b,g)),null);
+    }
+  }
+  function clip(lay,dist) {
+    const poly=lay.fence, next=[];
+    for (let i=0;i<poly.length;i++) {
+      const p=poly[i], q=poly[(i+1)%poly.length], u=dist(p), v=dist(q);
+      if (u>=0) next.push(p);
+      if ((u>0 && v<0) || (v>0 && u<0)) {
+        const t=u/(u-v);
+        next.push({x:p.x+t*(q.x-p.x),y:p.y+t*(q.y-p.y)});
+      }
+    }
+    if (next.length>=3) lay.fence=next;
+  }
+  // Use the separating axis with the largest clearance. Only opposite
+  // entrances on the same patch of street can force us to inset a gate.
+  function divide(A,B) {
+    let best=null;
+    for (const poly of [A,B]) for (let k=0;k<poly.length;k++) {
+      const p=poly[k], q=poly[(k+1)%poly.length];
+      const x=q.y-p.y, y=p.x-q.x, len=Math.hypot(x,y);
+      const dot=v=>(v.x*x+v.y*y)/len;
+      const a=A.map(dot), b=B.map(dot);
+      for (const sign of [1,-1]) {
+        const lo=sign>0?Math.max(...a):-Math.min(...a);
+        const hi=sign>0?Math.min(...b):-Math.max(...b);
+        if (hi-lo>(best?.gap ?? 0.1)) best={gap:hi-lo,lo,hi,axis:v=>sign*dot(v)};
+      }
+    }
+    return best;
+  }
+  lots.sort((a,b)=>a.minX-b.minX);
+  for (let i=0;i<lots.length;i++) for (let j=i+1;j<lots.length;j++) {
+    const a=lots[i], b=lots[j];
+    if (b.minX>a.maxX+0.8) break;
+    if ((!a.lay && !b.lay) || b.minY>a.maxY+0.8 || a.minY>b.maxY+0.8) continue;
+    const split=divide(a.core,b.core) || divide(hull(a.buildings),hull(b.buildings));
+    if (!split) continue;
+    const {gap,axis,lo,hi}=split, pad=Math.min(gap*0.25,0.7);
+    const left=(b.lay?(lo+hi)/2:hi)-pad, right=(a.lay?(lo+hi)/2:lo)+pad;
+    if (a.lay) clip(a.lay,p=>left-axis(p));
+    else if (a.owner) (a.owner.limits ??= []).push(p=>axis(p)<=right-0.32);
+    if (b.lay) clip(b.lay,p=>axis(p)-right);
+    else if (b.owner) (b.owner.limits ??= []).push(p=>axis(p)>=left+0.32);
+  }
+  for (const {lay} of lots) {
+    if (!lay) continue;
+    // Put the gate edge first for both wattle and moving gate leaves.
+    const f=lay.fence, g=lay.gate;
+    // A bisector can leave a tiny bevel shorter than one wattle panel.
+    for (let i=f.length-1;i>=0 && f.length>3;i--) {
+      const p=f[i], q=f[(i+1)%f.length];
+      if (Math.hypot(p.x-q.x,p.y-q.y)<0.81) f.splice(i,1);
+    }
+    let best=Infinity, first=0, gate=g;
+    for (let i=0;i<f.length;i++) {
+      const p=f[i], q=f[(i+1)%f.length], dx=q.x-p.x, dy=q.y-p.y;
+      const d=Math.hypot(dx,dy);
+      if (d<5.4) continue;
+      const u=Math.max(2.65,Math.min(d-2.65,((g.x-p.x)*dx+(g.y-p.y)*dy)/d));
+      const x=p.x+dx*u/d, y=p.y+dy*u/d, err=Math.hypot(g.x-x,g.y-y);
+      if (err<best) { best=err; first=i; gate=err<1e-6?g:{x,y}; }
+    }
+    lay.fence=f.slice(first).concat(f.slice(0,first));
+    lay.gate=gate;
+  }
+  return layouts;
+}
+
+function visualYard3D(h) {
+  return V3.yardLayouts?.get(h) ?? SIM.yardLayout(h);
+}
+
 // Stable positions in the fitted house frame, real fence in its own frame.
 // Keep a corridor clear between the doorstep and the gate even on skewed lots.
 function furnishVillageYard3D(yards, g, h, family, season, dry, wet) {
   const fit = V3.houseFit?.get(g.id+':'+h.id), fp = houseFootprint(h);
   const W = fp.width*(fit?.scale || 1)/2, D = fp.depth*(fit?.scale || 1)/2;
   const ox=fit?.x ?? h.x, oz=fit?.y ?? h.y, base=gh(ox,oz);
-  const lay=SIM.yardLayout(h), gate=lay.gate || h.entrance || h.frontage;
+  const lay=visualYard3D(h), gate=lay.gate || h.entrance || h.frontage;
   const a=h.angle ?? houseAngle2D(h,g), entrance=h.entrance || gate;
   const r=a+(entrance && (entrance.y-oz)*Math.cos(a)<(entrance.x-ox)*Math.sin(a)?Math.PI:0);
   const ca=Math.cos(r), sa=Math.sin(r);
@@ -158,8 +287,8 @@ function furnishVillageYard3D(yards, g, h, family, season, dry, wet) {
   }
   function inside(x,z) {
     if (!fence) return Math.abs(x)<W+3.4 && z<D+3.1 && z>-D-7.7;
-    for(let i=0;i<4;i++) {
-      const [u,v]=fence[i], [p,q]=fence[(i+1)%4], dx=p-u, dz=q-v;
+    for(let i=0;i<fence.length;i++) {
+      const [u,v]=fence[i], [p,q]=fence[(i+1)%fence.length], dx=p-u, dz=q-v;
       if (((x-u)*dz-(z-v)*dx)*Math.sign(v*dx-u*dz)<0.12*Math.hypot(dx,dz)) return false;
     }
     return true;
@@ -172,7 +301,7 @@ function furnishVillageYard3D(yards, g, h, family, season, dry, wet) {
     if (Math.abs(height-base)>2 || height<WATER_Y+0.65) return false;
     for(const i of [-1,1]) for(const j of [-1,1]) {
       const u=x+w*i, v=z+d*j, X=ox+u*ca-v*sa, Z=oz+u*sa+v*ca;
-      if (!inside(u,v) || Math.abs(gh(X,Z)-height)>0.31 ||
+      if (!inside(u,v) || lay.limits?.some(ok=>!ok({x:X,y:Z})) || Math.abs(gh(X,Z)-height)>0.31 ||
           isPointInsideOtherBuilding3D(X,Z,skip,0.21)) return false;
     }
     occupied.push({x,z,w,d});
@@ -233,8 +362,8 @@ function furnishVillageYard3D(yards, g, h, family, season, dry, wet) {
     if (season) put('greens',x,z,0,1,(dry?0.56:1)*(season===1?0.74:1),leaf);
     beds++;
   }
-  if (season && fence) for (let i=0;i<4;i++) {
-    const [x,z]=fence[i], [a,b]=fence[(i+1)%4];
+  if (season && fence) for (let i=0;i<fence.length;i++) {
+    const [x,z]=fence[i], [a,b]=fence[(i+1)%fence.length];
     for (const k of [0.06,0.24,0.78]) {
       const u=(x+(a-x)*k)*0.89, v=(z+(b-z)*k)*0.89;
       if (room(u,v,0.66,0.48)) put('verge',u,v,x+k,0.9,1.1,leaf);
@@ -328,7 +457,7 @@ function paintYardWalks3D(t, world, g, plan, winter, sampleLane) {
     const h=homes.get(path.house);
     if (!h || h.ruined) continue;
     const fit=V3.houseFit?.get(g.id+':'+h.id), x=fit?.x ?? h.x, z=fit?.y ?? h.y;
-    const gate=SIM.yardLayout(h)?.gate || h.entrance;
+    const gate=visualYard3D(h)?.gate || h.entrance;
     if (!gate) continue;
     const ax=gate.x-x, az=gate.y-z, dist=Math.hypot(ax,az);
     if (dist<1) continue;

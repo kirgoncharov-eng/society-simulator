@@ -81,6 +81,7 @@ function yardBatch3D(T, segments = 9) {
     return geo;
   }
   return {
+    scaleShell(k) { for (let i=0; i<pos.length; i++) pos[i]*=k; },
     box: (...args) => add(cube, ...args), stone: (...args) => add(pebble, ...args),
     hoop: (x,y,z,r,col) => add(ring,x,y,z,r,r,r,col),
     cyl: (x,y,z,r,h,col) => add(pole,x,y,z,r,h,r,col), beam, finish
@@ -161,13 +162,14 @@ function sharedCabin3D(T, depth) {
   return batch.finish();
 }
 
-function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night) {
+function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night, scale=1) {
   const Y = V3.yardDetail, T = B.kit.T, angle = B.angle + yaw;
   const A = w/2, F = d/2, ca = Math.cos(angle), sa = Math.sin(angle);
   if (night) for (const sign of [-1,1]) {
-    B.put('glowBox', sign*A*0.62, 3.18, (F+0.38)*Math.cos(yaw), 1.76,0.68,0.08, null, yaw);
+    B.put('glowBox', sign*A*0.62, 3.18*scale, (F+0.38*scale)*Math.cos(yaw), 1.76*scale,0.68*scale,0.08, null, yaw);
   }
-  const sig = [Y.key,B.x,B.y,B.z,angle,w,d,wall.getHex(),V3.padKey].join('|');
+  const lay = visualYard3D(Y.h);
+  const sig = [Y.key,JSON.stringify(lay.fence),lay.limits ? V3.objBuilds : 0,B.x,B.y,B.z,angle,w,d,wall.getHex(),V3.padKey].join('|');
   if (Y.mesh && Y.built === sig) return;
   const batch = yardBatch3D(T), {box,beam,cyl,stone} = batch;
   let seed = Math.floor(Y.h.x*319 + Y.h.y*97);
@@ -178,14 +180,15 @@ function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night) {
   const world = (x,z) => [B.x+x*ca-z*sa, B.z+x*sa+z*ca];
   const ground = (x,z) => gh(...world(x,z)) - B.y;
   const local = p => [(p.x-B.x)*ca+(p.y-B.z)*sa, (p.y-B.z)*ca-(p.x-B.x)*sa];
-  const lay = SIM.yardLayout(Y.h), bounds = lay?.fence?.map(local);
+  const bounds = lay?.fence?.map(local);
   const skip = 'h:' + Y.g.id + ':' + Y.h.id;
   function clear(x,z,pad = 0.25) {
     const [wx,wz] = world(x,z), y = gh(wx,wz);
     if (y < WATER_Y+0.45 || Math.abs(y-B.y)>1.5 || isPointInsideOtherBuilding3D(wx,wz,skip,pad)) return false;
+    if (lay.limits?.some(ok=>!ok({x:wx,y:wz}))) return false;
     if (!bounds?.length) return Math.abs(x)<8.5-pad && z<7.8-pad && z>-14+pad;
     return bounds.every(([u,v],i) => {
-      const [p,q] = bounds[(i+1)%4], dx=p-u, dz=q-v;
+      const [p,q] = bounds[(i+1)%bounds.length], dx=p-u, dz=q-v;
       return ((x-u)*dz-(z-v)*dx)*Math.sign(v*dx-u*dz) >= pad*Math.hypot(dx,dz);
     });
   }
@@ -209,7 +212,11 @@ function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night) {
   dab(0,F+0.7,6.7,2.5,0.67);
   for (const s of [-1,1]) dab(s*A,0,2.1,F+2.4,0.54);
 
-  cabinJoinery3D(T,batch,w,d,H,wall,roof,ground,roll);
+  // Scale only the cabin. The gate, outdoor props and sampled terrain stay
+  // in world units. Steps still reach the sloping ground.
+  cabinJoinery3D(T,batch,w/scale,d/scale,H/scale,wall,roof,
+    (x,z)=>ground(x*scale,z*scale)/scale,roll);
+  batch.scaleShell(scale);
 
   function tub(x,z,r) {
     const y = ground(x,z);
@@ -351,11 +358,11 @@ function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night) {
       stone(x,y+0.04,z,r,0.096,r*0.68,0x71909a);
       stone(x-r*0.12,y+0.14,z,r*0.55,0.022,0.07,0xc4d1cc);
     }
-    for (let k=0;k<4;k++) {
-      const [x,z]=bounds[k], [u,v]=bounds[(k+1)%4];
+    for (let k=0;k<bounds.length;k++) {
+      const [x,z]=bounds[k], [u,v]=bounds[(k+1)%bounds.length];
       for (let i=0;i<26;i++) {
         const f=roll(), px=(x+(u-x)*f)*0.92, pz=(z+(v-z)*f)*0.92;
-        if (!shoots || (k===0 && Math.abs(f-0.5)<0.19) || !vacant(px,pz,0.27)) continue;
+        if (!shoots || (k===0 && Math.hypot(px-gx,pz-gz)<gap+0.4) || !vacant(px,pz,0.27)) continue;
         const y=ground(px,pz);
         for (let j=-1;j<=1;j++) beam(px,y-0.04,pz,px+j*0.26,y+0.21+roll()*0.51,pz+roll()*0.3,0.056,pick([0x717531,0x808839,0xaa983b]));
       }

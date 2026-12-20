@@ -2261,19 +2261,21 @@ function rebuildStatic(W0, now) {
     for (const bd of publicBuildsOf(g)) {
       if (bd.state !== 'ruin' && (bd.kind === 'castle' || bd.kind === 'tower')) hasBannerAnchor = true;
       renderBuilding3D(kit, bd, g, W0, { fill, roofC, bannerCol, hasCrafter, nightGlow, lod });
+      const plotScale=kit.plotSizes.get(bd) ?? 1;
       if (hasCrafter && bd.state !== 'ruin' && bd.state !== 'burned' && (bd.kind === 'smithy' || bd.kind === 'workshop' || bd.kind === 'furnace')) {
-        forges.push([bd.x, gh(bd.x, bd.y) + (bd.kind === 'furnace' ? 6.5 : 8.5), bd.y]);
+        forges.push([bd.x, gh(bd.x, bd.y) + plotScale*(bd.kind === 'furnace' ? 6.5 : 8.5), bd.y]);
       }
       // Warm night lantern / window glow on taverns, inns, temples & castles (+0 draw calls!)
       if (nightGlow && lod >= 1 && bd.state !== 'ruin' && bd.state !== 'burned') {
         if (bd.kind === 'tavern' || bd.kind === 'inn' || bd.kind === 'hostel' || bd.kind === 'castle' || bd.kind === 'temple') {
           const by0 = gh(bd.x, bd.y);
-          const wy = by0 + (bd.kind === 'castle' ? 7.2 : 3.6);
+          const wy = by0 + plotScale*(bd.kind === 'castle' ? 7.2 : 3.6);
           const oxW = bd.kind === 'inn' ? 6.4 : 5.4, ozW = bd.kind === 'inn' ? 5.6 : 5.4;
-          kit.pools.glowBox.add(bd.x, wy, bd.y + ozW, 2.0, 1.35, 0.45);
-          kit.pools.glowBox.add(bd.x, wy, bd.y - ozW, 2.0, 1.35, 0.45);
-          kit.pools.glowBox.add(bd.x + oxW, wy, bd.y, 0.45, 1.35, 2.0);
-          kit.pools.glowBox.add(bd.x - oxW, wy, bd.y, 0.45, 1.35, 2.0);
+          const angle=houseAngle2D(bd,g), c=Math.cos(angle)*plotScale, s=Math.sin(angle)*plotScale;
+          for (const sign of [-1,1]) {
+            kit.pools.glowBox.add(bd.x-sign*ozW*s,wy,bd.y+sign*ozW*c,2*plotScale,1.35*plotScale,0.45*plotScale,-angle);
+            kit.pools.glowBox.add(bd.x+sign*oxW*c,wy,bd.y+sign*oxW*s,0.45*plotScale,1.35*plotScale,2*plotScale,-angle);
+          }
         }
       }
     }
@@ -2787,7 +2789,7 @@ function render3D(now) {
   const useFrustum = lod >= 1;
   // At an entrance a standing adult fits under the lintel. Keep the larger
   // silhouettes at village scale, with a continuous transition on zoom.
-  const figureScale = 0.49 + 0.19*Math.max(0,Math.min(1,(camDist-48)/128));
+  const figureScale = 0.41 + 0.27*Math.max(0,Math.min(1,(camDist-48)/128));
   const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
   const useDaily3 = (dayWatch || effectiveMode === 'days') && hasDailyView();
   const winterNow = SIM.seasonOf(W0.tick, W0.climate) === 0;
