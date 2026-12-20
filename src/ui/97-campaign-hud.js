@@ -373,7 +373,8 @@ const CAMP_HUD = (() => {
         return { text: short, tip: w.tail ? `${w.label} — ${w.tail}` : w.label };
       }
     }
-    if (!g || !g.home) return { text: 'Ищут берег', tip: 'Община ищет место для поселения' };
+    if (!g) return a && a.guide ? { text: 'Водит путников', tip: `Стан проводника у ${a.guide.where}` } : { text: 'Без общины', tip: 'Ищет деревню, которая примет' };
+    if (!g.home) return { text: 'Ищут берег', tip: 'Община ищет место для поселения' };
     // ИВ0: the season's work is chosen and starts at dawn — say so, not «waiting for work»
     const asks = (S.hero && S.hero.asks) || [];
     const d = (S.dayIntents || []).find(x => x.status === 'draft' && x.kind === 'answer' && asks.some(q => q.id === x.args.ask && q.k === 'season'));
@@ -818,6 +819,7 @@ const CAMP_HUD = (() => {
           return;
         }
         if (act === 'pause' || act === 'go') { // ИВ3: the player's own pause and go
+          if (act === 'go' && typeof choiceAside === 'function') choiceAside(); // an open question waits aside, not under a running clock
           if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
           if (typeof ffEnd === 'function') ffEnd();
           if ((act === 'go') !== playing) $('play')?.click(); else holdTime(act === 'pause');
@@ -832,6 +834,7 @@ const CAMP_HUD = (() => {
           return;
         }
         if (act === 'ff') {
+          if (typeof choiceAside === 'function') choiceAside();
           if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.resetSkip) DAY_SCENE.resetSkip();
           if (typeof CHOICE !== 'undefined' && CHOICE.ff) {
             ffEnd(); holdTime(true);

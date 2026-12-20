@@ -3,17 +3,22 @@
 // turn), presses the first deed of «Моё дело», opens a neighbour's card and presses its first deed, «До следующей сцены».
 // A screenshot every 30 s, the texts of the panels, the record of ИВ8. PAGE=... plays another build; AIM=power goes for
 // the votes of the gathering once the hero has a roof and a family; AIM=rotate opens the tabs of «Моё дело» in turn.
-// See docs/playtest/review-1.md.
+// DEVICE='iPad Pro 11' (or another Playwright device) plays on that screen with taps, not a mouse: every press is a
+// touch at the button's centre, and a tap that lands on something else is noted as MISS (missModal when a scene
+// card opened between the look and the tap), a button under 36 px as small. See docs/playtest/review-1.md.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 const AIM = process.env.AIM || '';
 const OUT = process.argv[2], PICK = +(process.argv[3] || 1), MIN = +(process.argv[4] || 12), DAYMS = +(process.argv[5] || 300);
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true, acceptDownloads: true });
+const DEV = process.env.DEVICE ? devices[process.env.DEVICE] : null;
+if (process.env.DEVICE && !DEV) throw new Error(`no such device: ${process.env.DEVICE}`);
+const TOUCH = !!(DEV && DEV.hasTouch);
+const ctx = await browser.newContext(DEV ? { ...DEV, offline: true, acceptDownloads: true } : { viewport: { width: 1440, height: 900 }, offline: true, acceptDownloads: true });
 const p = await ctx.newPage(); p.setDefaultTimeout(15000);
 const errors = [], log = [];
 p.on('pageerror', e => errors.push(String(e).slice(0, 300)));
@@ -22,18 +27,19 @@ const t0 = Date.now(), el = () => Math.round((Date.now() - t0) / 1000);
 const note = (k, d) => { log.push({ s: el(), k, ...d }); };
 await p.goto('file://' + (process.env.PAGE || fileURLToPath(new URL('../dist/index.html', import.meta.url))) + '?playtest=R' + PICK);
 await p.waitForTimeout(3000);
-await p.getByText('Новая сага', { exact: true }).click({ timeout: 90000 }); await p.waitForTimeout(1000);
+const press = async l => { if (!TOUCH) return l.click(); await l.waitFor(); const b = await l.boundingBox(); await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); };
+await p.getByText('Новая сага', { exact: true }).waitFor({ timeout: 90000 }); await press(p.getByText('Новая сага', { exact: true })); await p.waitForTimeout(1000);
 const picks = await p.evaluate(() => [...document.querySelectorAll('button.hero-pick')].map(b => b.innerText.replace(/\s+/g, ' ').slice(0, 200)));
 note('picks', { picks });
-await p.locator('button.hero-pick').nth(PICK).click(); await p.waitForTimeout(1500);
+await press(p.locator('button.hero-pick').nth(PICK)); await p.waitForTimeout(1500);
 note('intro', { text: await p.evaluate(() => document.getElementById('focus').innerText.slice(0, 1500)) });
-await p.screenshot({ path: `${OUT}/000-intro.png` });
-await p.getByText('Начать жить').click(); await p.waitForTimeout(1500);
+await p.screenshot({ path: `${OUT}/000-intro.png`, scale: 'css', timeout: 60000 }).catch(e => note('shotErr', { e: String(e).slice(0, 120) }));
+await press(p.getByText('Начать жить')); await p.waitForTimeout(1500);
 await p.evaluate(ms => window.__labTempo.dayMs(ms), DAYMS);
 
 const BAD = /undefined|NaN|\[object|null(?![а-я])/;
 const read = () => p.evaluate(() => {
-  const S = window.__lab(), t = id => { const e = document.getElementById(id); return e && !e.hidden && e.offsetParent !== null ? e.innerText.replace(/\n{2,}/g, '\n').slice(0, 1500) : null; };
+  const S = window.__lab(), t = id => { const e = document.getElementById(id); return e && !e.hidden && e.getClientRects().length ? e.innerText.replace(/\n{2,}/g, '\n').slice(0, 1500) : null; };
   const f = document.getElementById('focus');
   const h = S && S.hero && S._a.get(S.hero.id);
   return {
@@ -47,15 +53,15 @@ const read = () => p.evaluate(() => {
   };
 });
 // a hidden card's button is no button: the first one seen on the screen
-const click = sel => p.evaluate(sel => { const b = [...document.querySelectorAll(sel)].find(x => !x.disabled && x.getBoundingClientRect().width > 0); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, t: b.innerText.replace(/\s+/g, ' ').slice(0, 80) }; }, sel)
-  .then(async r => { if (!r) return null; const top = await p.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return e ? (e.closest('button,a') || e).outerHTML.slice(0, 120) : null; }, r); await p.mouse.click(r.x, r.y); return { ...r, top }; });
+const click = sel => p.evaluate(sel => { const b = [...document.querySelectorAll(sel)].find(x => !x.disabled && x.getBoundingClientRect().width > 0); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, w: Math.round(r.width), h: Math.round(r.height), off: r.bottom > innerHeight || r.right > innerWidth || r.top < 0, html: b.outerHTML.slice(0, 120), t: b.innerText.replace(/\s+/g, ' ').slice(0, 80) }; }, sel)
+  .then(async r => { if (!r) return null; const { top, modal } = await p.evaluate(({ x, y, html }) => { const e = document.elementFromPoint(x, y); return { top: e ? (e.closest('button,a') || e).outerHTML.slice(0, 120) : null, modal: !!(e && e.closest('#focus') && !html.includes('cm-')) }; }, r); if (TOUCH) await p.touchscreen.tap(r.x, r.y); else await p.mouse.click(r.x, r.y); if (r.html && top && !top.startsWith(r.html.slice(0, 40))) note(modal ? 'missModal' : 'MISS', { want: r.html, top }); if (TOUCH && r.h < 36) note('small', { h: r.h, w: r.w, want: r.html }); return { ...r, top }; });
 
 let lastWord = 0, said = 0, rot = 0, n = 0, lastShot = -99, lastDeed = 0, lastAim = 0, lastFf = 0, choiceN = 0, stuck = 0, lastTick = -1;
 while (Date.now() - t0 < MIN * 60000) {
   let R;
   try { R = await read(); } catch (e) { note('readErr', { e: String(e).slice(0, 200) }); await p.waitForTimeout(1000); continue; }
   if (R.bodyBad) note('BAD', { text: R.bodyBad });
-  if (el() - lastShot >= 30) { lastShot = el(); n++; await p.screenshot({ path: `${OUT}/${String(n).padStart(3, '0')}-d${R.tick}.png` }); note('shot', { n, ...R }); writeFileSync(`${OUT}/log.json`, JSON.stringify({ errors, log, partial: true }, null, 1)); } // a pass cut short keeps its log
+  if (el() - lastShot >= 30) { lastShot = el(); n++; try { await p.screenshot({ path: `${OUT}/${String(n).padStart(3, '0')}-d${R.tick}.png`, scale: 'css', timeout: 60000 }); } catch (e) { note('shotErr', { e: String(e).slice(0, 120) }); } note('shot', { n, ...R }); writeFileSync(`${OUT}/log.json`, JSON.stringify({ errors, log, partial: true }, null, 1)); } // a pass cut short keeps its log
   if (R.focus) {
     note('focus', { kind: R.focusKind, tick: R.tick, text: R.focus.slice(0, 1200) });
     const opts = await p.evaluate(() => [...document.querySelectorAll('#focus [data-ask-opt], #focus [data-hero-heir], #focus .cm-opt, #focus .hero-pick')].map(b => b.innerText.replace(/\s+/g, ' ').slice(0, 80)));
