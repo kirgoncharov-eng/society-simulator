@@ -558,7 +558,7 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
 
   return {
     yardProps: villageProps3D(T, mkPool, mats),
-    T, mats, pools, pal, snowUniform, wetUniform, windUniform, applySnowShader, applyWindShader, smokes: [], flues: new WeakMap(),
+    T, mats, pools, pal, snowUniform, wetUniform, windUniform, applySnowShader, applyWindShader, smokes: [], flues: new WeakMap(), plotSizes: new WeakMap(),
     reset() {
       for (const k in pools) pools[k].reset();
       this.smokes.length = 0;
@@ -805,6 +805,55 @@ function defaultSite2D(c, st, ctx) {
   c.strokeRect(-w / 2, -d / 2, w, d);
 }
 
+// Г5а. The roof mesh, not the nominal wall width, must fit the allocated
+// ground. All roof materials share the same silhouette. Use the same scale
+// at every zoom level and leave the original engine coordinates untouched.
+function houseShellScale3D(kit,h) {
+  const hut = h.kind === 'hut';
+  const geo = kit?.pools?.[hut ? 'hutRoof' : 'houseRoofThatch']?.mesh.geometry;
+  if (!geo) return 0.78;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const {min,max} = geo.boundingBox;
+  const half = Math.max(-min.x,max.x,-min.z,max.z);
+  // Reserve a little space for the projecting bargeboards and worn roof tilt.
+  return Math.min(1, (normalizeBuildState(h) === 'worn' ? 0.45 : 0.49) / half);
+}
+
+// Public buildings may consist of several offset parts. Record the local
+// pieces once at rebuild, then apply ONE scale to the building, trim and
+// smoke together. Linear structures (walls, bridges, piers) follow their
+// surveyed endpoints and never pass through this builder.
+const PLOT_BUILDINGS_3D = new Set([
+  'workshop','granary','smithy','bath','tavern','inn','hostel','mill','tower',
+  'haybarn','shepherdHut','saltern','priesthouse','chapel','temple','well'
+]);
+function buildOnPlot3D(B,item,def,state,ctx) {
+  const {width,depth} = item.width && item.depth ? item : buildFootprint(item);
+  const T=B.kit.T;
+  const parts=[], smoke=[];
+  const view={...B, put(...args){parts.push(args);}, smoke(...args){smoke.push(args);}};
+  def.build3D(view,item,state,ctx);
+  const box = new T.Box3(), m = new T.Matrix4(), rot = new T.Euler(), v = new T.Vector3();
+  const local = new T.Matrix4().makeRotationY(B.angle);
+  let scale=1;
+  for (const [pool,x,,z,w,h,d,,yaw=0,rx=0,rz=0] of parts) {
+    if (!/roof|shingle|^(tavern|temple|tower|granary|mill)$/i.test(pool)) continue;
+    const geo=B.pools[pool]?.mesh.geometry;
+    if (!geo) continue;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    // Match mkPool.add's Euler order, including leaning, worn buildings.
+    m.makeRotationFromEuler(rot.set(rx,-B.angle-yaw,rz)).premultiply(local).scale(v.set(w,h,d));
+    box.copy(geo.boundingBox).applyMatrix4(m);
+    const dx=Math.max(Math.abs(x+box.min.x),Math.abs(x+box.max.x));
+    const dz=Math.max(Math.abs(z+box.min.z),Math.abs(z+box.max.z));
+    scale=Math.min(scale,width*0.5/dx,depth*0.5/dz);
+  }
+  for (const [pool,x,y,z,w,h,d,...rest] of parts)
+    B.put(pool,x*scale,y*scale,z*scale,w*scale,h*scale,d*scale,...rest);
+  for (const [x,y,z,size] of smoke) B.smoke(x*scale,y*scale,z*scale,size);
+  return scale;
+}
+
 /* ---------- Dispatch helpers (3D & 2D) ---------- */
 function renderBuilding3D(kit, item, g, W0, opts = {}) {
   const kind = (item && item.kind) || 'house';
@@ -818,7 +867,10 @@ function renderBuilding3D(kit, item, g, W0, opts = {}) {
   const state = normalizeBuildState(item);
   const basePal = kit.pal(C.dark);
   const agedPal = typeof agedBuildingPalette3D === 'function' ? agedBuildingPalette3D(kit, item, W0, basePal) : basePal;
-  def.build3D(B, item, state, { g, W0, P: agedPal, fitScale: fit ? fit.scale : 1, ...opts });
+  const ctx = { g, W0, P: agedPal, fitScale: fit ? fit.scale : 1, ...opts };
+  if (PLOT_BUILDINGS_3D.has(kind)) {
+    kit.plotSizes.set(item,buildOnPlot3D(B,item,def,state,ctx));
+  } else def.build3D(B, item, state, ctx);
   return true;
 }
 
@@ -926,22 +978,22 @@ function addSlopeFence3D(kit, a, b0, P, railH = 0.96, skipKey = null, baseY = nu
 /* ---------- Yard outbuildings & fence (B1 / B3a) ---------- */
 function renderYard3D(kit, hh, P, g = null) {
   if (!hh || hh.ruined || !hh.out || typeof SIM.yardLayout !== 'function') return;
-  const lay = SIM.yardLayout(hh);
+  const lay = visualYard3D(hh);
   if (!lay) return;
   for (const o of lay.out || []) {
     const def = MODEL_REGISTRY[o.kind];
     if (def && def.build3D) {
       const B = makeLocalBuilder3D(kit, o.x, o.y, o.angle || 0);
-      def.build3D(B, o, 'standing', { P });
+      buildOnPlot3D(B,o,def,'standing',{P});
     }
   }
-  if (lay.fence && lay.fence.length === 4) {
+  if (lay.fence && lay.fence.length >= 3) {
     const skipKey = g ? `h:${g.id}:${hh.id}` : null;
     const baseY = gh(hh.x, hh.y);
-    const [p0, p1, p2, p3] = lay.fence, gate = lay.gate;
-    addSlopeFence3D(kit, p1, p2, P, 1.05, skipKey, baseY);
-    addSlopeFence3D(kit, p2, p3, P, 1.05, skipKey, baseY);
-    addSlopeFence3D(kit, p3, p0, P, 1.05, skipKey, baseY);
+    const [p0, p1] = lay.fence, gate = lay.gate;
+    for (let i=1; i<lay.fence.length; i++) {
+      addSlopeFence3D(kit, lay.fence[i], lay.fence[(i+1)%lay.fence.length], P, 1.05, skipKey, baseY);
+    }
     if (gate) {
       const dx = p1.x - p0.x, dy = p1.y - p0.y, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, gap = Math.min(2.4, l * 0.26);
       const gL = { x: gate.x - ux * gap, y: gate.y - uy * gap }, gR = { x: gate.x + ux * gap, y: gate.y + uy * gap };
@@ -951,11 +1003,11 @@ function renderYard3D(kit, hh, P, g = null) {
       const yL = gh(gL.x, gL.y), yR = gh(gR.x, gR.y);
       const okL = yL >= waterFloor && Math.abs(yL - baseY) <= 2.4 && (!skipKey || !isPointInsideOtherBuilding3D(gL.x, gL.y, skipKey, 0.2));
       const okR = yR >= waterFloor && Math.abs(yR - baseY) <= 2.4 && (!skipKey || !isPointInsideOtherBuilding3D(gR.x, gR.y, skipKey, 0.2));
-      if (okL) kit.pools.woodCyl.add(gL.x, yL + 2.16, gL.y, 0.36, 4.42, 0.36, 0, P.palisade);
-      if (okR) kit.pools.woodCyl.add(gR.x, yR + 2.16, gR.y, 0.36, 4.42, 0.36, 0, P.palisade);
+      if (okL) kit.pools.woodCyl.add(gL.x, yL + 1.88, gL.y, 0.36, 3.86, 0.36, 0, P.palisade);
+      if (okR) kit.pools.woodCyl.add(gR.x, yR + 1.88, gR.y, 0.36, 3.86, 0.36, 0, P.palisade);
       // Classic early-medieval post-and-lintel timber yard gate crossbar (ворота — like Ваш двор in 01-explore-clean.jpg!)
       if (okL && okR && gap >= 0.7 && Math.abs(yL - yR) < 1.2) {
-        const mx = (gL.x + gR.x) * 0.5, mz = (gL.y + gR.y) * 0.5, my = Math.max(yL, yR) + 4.27;
+        const mx = (gL.x + gR.x) * 0.5, mz = (gL.y + gR.y) * 0.5, my = Math.max(yL, yR) + 3.72;
         const gYaw = -Math.atan2(uy, ux);
         kit.pools.woodBox.add(mx, my, mz, gap * 2 + 0.75, 0.26, 0.30, gYaw, P.darkTimber);
       }
@@ -1075,7 +1127,7 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
   }
   const worn = state === 'worn';
   const mat = houseMat3D(hh, ctx.g, ctx.W0, P, ctx.medW);
-  let wallH = spec.wallH, roofH = spec.roofH;
+  let wallH = spec.wallH * fitSc, roofH = spec.roofH * fitSc;
   let wc = mat.wallCol;
   let rc = mat.roofCol;
   if (worn) {
@@ -1112,12 +1164,12 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
     const wPool = hh.earth ? 'houseEarthWall' : 'houseWall';
     const rPool = CABIN_ROOFS_3D[mat.roofType];
     const trimCol = worn ? P.rot : P.midWall;
-    if (V3.yardDetail?.h === hh) buildHeroYard3D(B, yaw0, sx0, sz0, wallH, wc, mat.roofType, ctx.nightGlow);
+    if (V3.yardDetail?.h === hh) buildHeroYard3D(B, yaw0, sx0, sz0, wallH, wc, mat.roofType, ctx.nightGlow, fitSc);
     else if (useCabin) {
       const tint = wc.clone().lerp(new B.kit.T.Color(0xffffff),0.72);
-      B.put('cabin'+rawD,0,0,0,fitSc,1,fitSc,tint,yaw0);
+      B.put('cabin'+rawD,0,0,0,fitSc,fitSc,fitSc,tint,yaw0);
       if (ctx.nightGlow) for (const side of [-1,1])
-        B.put('glowBox',side*w*0.31,3.18,(d/2+0.38*fitSc)*Math.cos(yaw0),1.76*fitSc,0.68,0.08,null,yaw0);
+        B.put('glowBox',side*w*0.31,3.18*fitSc,(d/2+0.38*fitSc)*Math.cos(yaw0),1.76*fitSc,0.68*fitSc,0.08,null,yaw0);
     } else B.put(wPool, 0, 0, 0, sx0, wallH, sz0, wc, yaw0, tiltX, tiltZ);
     B.put(rPool, 0, 0, 0, sx0, wallH, sz0, rc, yaw0, tiltX, tiltZ);
     if (mat.roofType === 'thatch' && (ctx.lod ?? 2) >= 1) {
