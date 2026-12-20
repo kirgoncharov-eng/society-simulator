@@ -966,8 +966,12 @@ function updateHerdsActors3D(W0, now, dt, season) {
           act.restMix += (targetRest - act.restMix) * (1 - Math.exp(-dt * 4.0));
         }
 
-        const gy = Math.max(WATER_Y + 0.65, gh(act.x, act.z));
-        const moving = !reduce && act.state === 'walk';
+        // One existing herd representative per owned species rests at the hero's home.
+        // Leave its roaming state and the village herd count alone.
+        const stall = huddle && i === 0 && V3.yardDetail?.g === g && V3.yardDetail.stalls?.[sp.kind];
+        const ax = stall ? stall[0] : act.x, az = stall ? stall[1] : act.z;
+        const gy = Math.max(WATER_Y + 0.65, gh(ax, az));
+        const moving = !stall && !reduce && act.state === 'walk';
         const yOff = (moving ? Math.abs(Math.sin(act.stride)) * 0.13 : 0) - act.restMix * 0.17;
         const roll = moving ? Math.sin(act.stride) * 0.045 : 0;
         const syMult = 1 - act.restMix * 0.30;
@@ -975,17 +979,17 @@ function updateHerdsActors3D(W0, now, dt, season) {
         const s = sp.sc * szVar;
 
         if (sp.kind === 'cow' && hasCow && ci < 240) {
-          setInst3(V3.cow, ci, act.x, gy + yOff, act.z, s, s * syMult, s, act.yaw, act.pitch, roll);
+          setInst3(V3.cow, ci, ax, gy + yOff, az, s, s * syMult, s, act.yaw, act.pitch, roll);
           V3.cow.setColorAt(ci++, colCow[sid % colCow.length]);
         } else if (sp.kind === 'sheep' && hasSheep && si < 300) {
-          setInst3(V3.sheep, si, act.x, gy + yOff, act.z, s, s * syMult, s, act.yaw, act.pitch, roll);
+          setInst3(V3.sheep, si, ax, gy + yOff, az, s, s * syMult, s, act.yaw, act.pitch, roll);
           V3.sheep.setColorAt(si++, colSheep[sid % colSheep.length]);
         } else if (gi < 400) {
           const sx = sp.kind === 'cow' ? 1.45 : sp.kind === 'pig' ? 0.90 : 0.92;
           const sy = (sp.kind === 'cow' ? 1.35 : sp.kind === 'pig' ? 0.72 : 0.92) * syMult;
           const sz = sp.kind === 'cow' ? 1.52 : sp.kind === 'pig' ? 1.06 : 0.92;
           const col = sp.kind === 'cow' ? colCow[0] : sp.kind === 'sheep' ? colSheep[0] : sp.kind === 'pig' ? colPig : colGoat;
-          setInst3(V3.goat, gi, act.x, gy + (glbAnim ? yOff : 1.4 * sy), act.z, sx * szVar, sy * szVar, sz * szVar, act.yaw, act.pitch, roll);
+          setInst3(V3.goat, gi, ax, gy + (glbAnim ? yOff : 1.4 * sy), az, sx * szVar, sy * szVar, sz * szVar, act.yaw, act.pitch, roll);
           V3.goat.setColorAt(gi++, col);
         }
       }
