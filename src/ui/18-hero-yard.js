@@ -33,14 +33,14 @@ function heroYardKey3D(world, season, lod) {
   const stock = ['cow','sheep','goat','pig'].filter(k => animals[k] >= 0.5);
   const key = [g.id, h.id, season, wet, dry, logs, pots, axe, fish, ...stock, h.roof, h.out?.fence, h.out?.store].join('/');
   V3.yardDetail = { ...home, stamp, key, season, wet, dry, logs, pots, axe, fish, stock,
-    mesh: old?.mesh, wash: old?.wash, built: old?.built, stalls: old?.stalls, garden: old?.garden };
+    mesh: old?.mesh, wash: old?.wash, built: old?.built, stalls: old?.stalls };
   return key;
 }
 
 // Bake the small parts once into a single indexed, vertex-coloured draw.
-function yardBatch3D(T) {
+function yardBatch3D(T, segments = 9) {
   const pos = [], norm = [], rgb = [], uv = [], indices = [];
-  const cube = new T.BoxGeometry(), pole = new T.CylinderGeometry(1, 1, 1, 9);
+  const cube = new T.BoxGeometry(), pole = new T.CylinderGeometry(1, 1, 1, segments);
   const twig = new T.CylinderGeometry(1, 1, 1, 5);
   const pebble = new T.IcosahedronGeometry(1), ring = new T.TorusGeometry(1, 0.12, 5, 12);
   const v = new T.Vector3(), up = new T.Vector3(0, 1, 0), q = new T.Quaternion(), c = new T.Color();
@@ -87,54 +87,13 @@ function yardBatch3D(T) {
   };
 }
 
-function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night) {
-  const Y = V3.yardDetail, T = B.kit.T, angle = B.angle + yaw;
-  const A = w/2, F = d/2, ca = Math.cos(angle), sa = Math.sin(angle);
-  if (night) for (const sign of [-1,1]) {
-    B.put('glowBox', sign*A*0.62, 3.18, (F+0.38)*Math.cos(yaw), 1.76,0.68,0.08, null, yaw);
-  }
-  const sig = [Y.key,B.x,B.y,B.z,angle,w,d,wall.getHex(),V3.padKey].join('|');
-  if (Y.mesh && Y.built === sig) return;
-  const batch = yardBatch3D(T), {box,beam,cyl,stone,hoop} = batch;
-  let seed = Math.floor(Y.h.x*319 + Y.h.y*97);
-  const roll = () => ((seed = Math.imul(1664525,seed) + 1013904223 >>> 0) / 4294967296);
-  const pick = arr => arr[Math.floor(roll()*arr.length)];
+// The same joinery is baked into a shared shell per size for ordinary houses.
+// Only the hero's roof has individually cut straw and terrain-fitted steps.
+function cabinJoinery3D(T,batch,w,d,H,wall,roof,ground,roll) {
+  const {box,beam,cyl,hoop}=batch, A=w/2, F=d/2;
+  const pick=arr=>arr[Math.floor(roll()*arr.length)];
   const timber = [0xa26b43,0x97633d,0xba8454,0xaf7a4a], sawn = [0xedc184,0xd9a068,0xf7ce90];
   const shadow = 0x39251e, dark = 0x593722, bark = 0x724427, iron = 0x48413b;
-  const world = (x,z) => [B.x+x*ca-z*sa, B.z+x*sa+z*ca];
-  const ground = (x,z) => gh(...world(x,z)) - B.y;
-  const local = p => [(p.x-B.x)*ca+(p.y-B.z)*sa, (p.y-B.z)*ca-(p.x-B.x)*sa];
-  const lay = SIM.yardLayout(Y.h), bounds = lay?.fence?.map(local);
-  const skip = 'h:' + Y.g.id + ':' + Y.h.id;
-  function clear(x,z,pad = 0.25) {
-    const [wx,wz] = world(x,z), y = gh(wx,wz);
-    if (y < WATER_Y+0.45 || Math.abs(y-B.y)>1.5 || isPointInsideOtherBuilding3D(wx,wz,skip,pad)) return false;
-    if (!bounds?.length) return Math.abs(x)<8.5-pad && z<7.8-pad && z>-14+pad;
-    return bounds.every(([u,v],i) => {
-      const [p,q] = bounds[(i+1)%4], dx=p-u, dz=q-v;
-      return ((x-u)*dz-(z-v)*dx)*Math.sign(v*dx-u*dz) >= pad*Math.hypot(dx,dz);
-    });
-  }
-
-  // Soft contact shadows follow the terrain even on devices without shadow maps.
-  const dust = [], tone = [];
-  function dab(x,z,rx,rz,opacity,col=0x311d12) {
-    const c = new T.Color(col);
-    function vertex(u,v,alpha) {
-      dust.push(u,ground(u,v)+0.053,v);
-      tone.push(c.r,c.g,c.b,alpha);
-    }
-    for (let i=0;i<12;i++) {
-      vertex(x,z,opacity);
-      for (const j of [i,i+1]) {
-        const a=j*Math.PI/6;
-        vertex(x+rx*Math.sin(a),z+rz*Math.cos(a),0);
-      }
-    }
-  }
-  dab(0,F+0.7,6.7,2.5,0.67);
-  for (const s of [-1,1]) dab(s*A,0,2.1,F+2.4,0.54);
-
   // Alternate through-logs and show the lighter cut, bark and heartwood at their ends.
   const step = H/9, R = step*0.55;
   const logColor = i => wall.clone().lerp(new T.Color(pick(timber)),0.61).multiplyScalar(i<1 || i>7 ? 0.83 : 1.36);
@@ -192,6 +151,65 @@ function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night) {
     const z = door+0.45+i*0.39, top = 0.56-i*0.15, base = Math.min(top-0.15,ground(0,z)-0.14);
     box(0,(base+top)/2,z,2.87-i*0.15,top-base,0.38,pick(timber));
   }
+}
+
+function sharedCabin3D(T, depth) {
+  const batch=yardBatch3D(T,6);
+  let seed=depth*137;
+  const roll=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  cabinJoinery3D(T,batch,10,depth,5.6,new T.Color(0xb18e66),null,()=>0,roll);
+  return batch.finish();
+}
+
+function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night) {
+  const Y = V3.yardDetail, T = B.kit.T, angle = B.angle + yaw;
+  const A = w/2, F = d/2, ca = Math.cos(angle), sa = Math.sin(angle);
+  if (night) for (const sign of [-1,1]) {
+    B.put('glowBox', sign*A*0.62, 3.18, (F+0.38)*Math.cos(yaw), 1.76,0.68,0.08, null, yaw);
+  }
+  const sig = [Y.key,B.x,B.y,B.z,angle,w,d,wall.getHex(),V3.padKey].join('|');
+  if (Y.mesh && Y.built === sig) return;
+  const batch = yardBatch3D(T), {box,beam,cyl,stone} = batch;
+  let seed = Math.floor(Y.h.x*319 + Y.h.y*97);
+  const roll = () => ((seed = Math.imul(1664525,seed) + 1013904223 >>> 0) / 4294967296);
+  const pick = arr => arr[Math.floor(roll()*arr.length)];
+  const timber = [0xa26b43,0x97633d,0xba8454,0xaf7a4a], sawn = [0xedc184,0xd9a068,0xf7ce90];
+  const shadow = 0x39251e, dark = 0x593722, bark = 0x724427, iron = 0x48413b;
+  const world = (x,z) => [B.x+x*ca-z*sa, B.z+x*sa+z*ca];
+  const ground = (x,z) => gh(...world(x,z)) - B.y;
+  const local = p => [(p.x-B.x)*ca+(p.y-B.z)*sa, (p.y-B.z)*ca-(p.x-B.x)*sa];
+  const lay = SIM.yardLayout(Y.h), bounds = lay?.fence?.map(local);
+  const skip = 'h:' + Y.g.id + ':' + Y.h.id;
+  function clear(x,z,pad = 0.25) {
+    const [wx,wz] = world(x,z), y = gh(wx,wz);
+    if (y < WATER_Y+0.45 || Math.abs(y-B.y)>1.5 || isPointInsideOtherBuilding3D(wx,wz,skip,pad)) return false;
+    if (!bounds?.length) return Math.abs(x)<8.5-pad && z<7.8-pad && z>-14+pad;
+    return bounds.every(([u,v],i) => {
+      const [p,q] = bounds[(i+1)%4], dx=p-u, dz=q-v;
+      return ((x-u)*dz-(z-v)*dx)*Math.sign(v*dx-u*dz) >= pad*Math.hypot(dx,dz);
+    });
+  }
+
+  // Soft contact shadows follow the terrain even on devices without shadow maps.
+  const dust = [], tone = [];
+  function dab(x,z,rx,rz,opacity,col=0x311d12) {
+    const c = new T.Color(col);
+    function vertex(u,v,alpha) {
+      dust.push(u,ground(u,v)+0.053,v);
+      tone.push(c.r,c.g,c.b,alpha);
+    }
+    for (let i=0;i<12;i++) {
+      vertex(x,z,opacity);
+      for (const j of [i,i+1]) {
+        const a=j*Math.PI/6;
+        vertex(x+rx*Math.sin(a),z+rz*Math.cos(a),0);
+      }
+    }
+  }
+  dab(0,F+0.7,6.7,2.5,0.67);
+  for (const s of [-1,1]) dab(s*A,0,2.1,F+2.4,0.54);
+
+  cabinJoinery3D(T,batch,w,d,H,wall,roof,ground,roll);
 
   function tub(x,z,r) {
     const y = ground(x,z);
@@ -294,7 +312,6 @@ function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night) {
       }
     }
   }
-  Y.garden = beds.length>0;
   Y.stalls = {};
   const pens = [[-7.1,-9],[-7.24,-11.9],[2.2,-8.8],[1.26,-12]];
   for (const kind of Y.stock) {

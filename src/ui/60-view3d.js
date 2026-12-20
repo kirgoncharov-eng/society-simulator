@@ -1066,6 +1066,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   const roofXGeo = gableRoofGeo(T, false, 0.08, 0.12);
   const roofZGeo = gableRoofGeo(T, true, 0.12, 0.06);
   V3.kit = createBuildKit3D(T, V3.scene, V3.wallTex, V3.roofTex, roofXGeo, roofZGeo, isMob3);
+  V3.villageYards = {props: V3.kit.yardProps, leaf:[null,new T.Color(0xdbefaa),new T.Color(0xfffcde),new T.Color(0xffcd8a)]};
   V3.brewSmokes = [];
   V3.forges = [];
   if (V3.kit.applySnowShader) {
@@ -1702,6 +1703,7 @@ function paint3DTexture(W0) {
         // Ж4 + Р5 Style V: Organic main street, parallel lanes & yard paths tapering gently into grass/snow
         const isMain = p.kind === 'street';
         const isYard = p.kind === 'yard';
+        if (isYard && W0.trailGround?.wear?.length) continue;
         const rawW = isMain ? Math.max(4.4, p.width || 5.6) * matureK : isYard ? Math.max(1.6, p.width || 2.1) : Math.max(2.9, p.width || 4.2) * Math.max(0.75, matureK);
         const wob = isYard ? 0.35 : isMain ? 1.55 : 1.05;
         const centerSamples = sampleLane(p.points, wob, 0);
@@ -1742,6 +1744,7 @@ function paint3DTexture(W0) {
           }
         }
       }
+      paintYardWalks3D(t,W0,g,pg,winter,sampleLane);
     }
   }
 
@@ -2404,7 +2407,7 @@ function rebuildStatic(W0, now) {
 
   // Static kitchen gardens & landing shipwreck timbers (rebuilt only when objKey changes, not 60x/sec!)
   let gd = 0;
-  if (lod >= 1) {
+  if (lod === 1) {
     // Р5: Seasonal kitchen gardens — flattened frosted furrows in winter (zero neon-green boxes under snow!), tender sprouts in spring, lush summer, ochre autumn
     const gSy = season === 0 ? 0.28 : season === 1 ? 0.72 : season === 3 ? 0.85 : 1.0;
     const gTint = season === 0 ? 0xbab6ae : season === 1 ? 0xb4c68c : season === 3 ? 0xd8b67c : 0xffffff;
@@ -2413,7 +2416,7 @@ function rebuildStatic(W0, now) {
       if (!g.home) continue;
       const P0 = g.plan;
       for (const h of g.houses) {
-        if (h.ruined || gd >= 900 || (V3.yardDetail?.h === h && V3.yardDetail.garden)) continue;
+        if (h.ruined || gd >= 900) continue;
         let ox = 0, oz = 7;
         if ((h.entrance || h.frontage) && typeof yardBackDir === 'function') {
           const bd = yardBackDir(h), fp = typeof houseFootprint === 'function' ? houseFootprint(h) : { depth: 10 };
@@ -2768,6 +2771,7 @@ function render3D(now) {
     if (V3.reeds) { V3.reeds.count = lod >= 1 ? (V3.reeds.userData.fullCount || 0) : 0; V3.reeds.visible = V3.reeds.count > 0; }
   }
   rebuildStatic(W0, now);
+  updateVillageYards3D(W0,SIM.seasonOf(W0.tick,W0.climate));
   updateAtmosphere3D(W0, now);
 
   V3.cam.updateMatrixWorld();
@@ -2781,6 +2785,9 @@ function render3D(now) {
   const n = effectiveMode === 'centuries' ? 0 : Math.min(maxB, W0.agents.length); V3.ids = [];
   let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, wg = 0, cl = 0, ht = 0, ax = 0, ho = 0, chp = 0, ar = 0, lg = 0, selFound = false;
   const useFrustum = lod >= 1;
+  // At an entrance a standing adult fits under the lintel. Keep the larger
+  // silhouettes at village scale, with a continuous transition on zoom.
+  const figureScale = 0.49 + 0.19*Math.max(0,Math.min(1,(camDist-48)/128));
   const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
   const useDaily3 = (dayWatch || effectiveMode === 'days') && hasDailyView();
   const winterNow = SIM.seasonOf(W0.tick, W0.climate) === 0;
@@ -2814,7 +2821,7 @@ function render3D(now) {
   // Pass 2: Emit instanced villager meshes, tools (axe/hoe), wood chips & carried loads
   for (let i = 0; i < stepped.length && vi < maxB; i++) {
     const { a, g, plan, life, aboard, act } = stepped[i];
-    const s = (a.role === 'leader' ? 1.14 : 1) * 0.68;
+    const s = (a.role === 'leader' ? 1.14 : 1) * figureScale;
     const px3 = act.x, pz3 = act.z;
     const y = aboard ? WATER_Y + 0.65 : gh(px3, pz3);
 
@@ -3012,7 +3019,7 @@ function render3D(now) {
     const kids = collectDailyKids(W0);
     for (let i = 0; i < kids.length && vi < maxB; i++) {
       const kd = kids[i], age = kd.kid.age || 0;
-      const s = (age < 6 ? 0.52 : age < 12 ? 0.64 : 0.78) * 0.68;
+      const s = (age < 6 ? 0.52 : age < 12 ? 0.64 : 0.78) * figureScale;
       const kAct = typeof stepKidActor3D === 'function'
         ? stepKidActor3D(W0, kd, i, dt, now)
         : { x: kd.x, z: kd.y, yaw: 0, phase: 0, walkMix: 0 };
@@ -3377,6 +3384,7 @@ function render3D(now) {
     const sc = (V3.hoverRingBaseR || 4) * pulse;
     V3.hoverRing.scale.set(sc, 1, sc);
   }
+  cullVillageInstances3D();
   if (typeof DAY_SCENE !== 'undefined') DAY_SCENE.render3D(W0, now);
   if (typeof renderPainterlyFrame3D === 'function') {
     renderPainterlyFrame3D(dayWatch ? dailyNight : 0, SIM.seasonOf(W0.tick, W0.climate) === 0, V3.atmoMood);
