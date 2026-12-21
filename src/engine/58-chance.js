@@ -59,9 +59,9 @@ function heroChances(S) {
     if (haul) add('haul', g.id, 4, 'haul', {}, { source: 'Стройка', title: 'Отправить людей за лесом', why: haulLabel(haul) });
 
     // Берём ровно те варианты, которые предлагает выбор сезона или смена дела.
-    const q = askOpen(S, 'season'), work = q ? null : heroWork(S);
+    const q = askOpen(S, 'season'), work = q ? null : heroWork(S, false, true);
     // Просьба может висеть несколько дней. Проверяем заново и хозяина поля, и доступность мастера.
-    const opts = q ? seasonOptions(S, a, g).opts.filter(([k]) => q.opts.some(([old]) => k === old))
+    const opts = q ? seasonOptions(S, a, g, true).opts.filter(([k]) => q.opts.some(([old]) => k === old))
       .map(([opt, label, detail]) => ({ opt, label, detail })) : work.opts;
     for (const { opt, label, detail, who } of opts) {
       if (!['roof', 'field', 'learn', 'canvass'].includes(opt)) continue;

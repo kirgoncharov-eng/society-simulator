@@ -13017,9 +13017,9 @@ function heroChances(S) {
     if (haul) add('haul', g.id, 4, 'haul', {}, { source: 'Стройка', title: 'Отправить людей за лесом', why: haulLabel(haul) });
 
     // Берём ровно те варианты, которые предлагает выбор сезона или смена дела.
-    const q = askOpen(S, 'season'), work = q ? null : heroWork(S);
+    const q = askOpen(S, 'season'), work = q ? null : heroWork(S, false, true);
     // Просьба может висеть несколько дней. Проверяем заново и хозяина поля, и доступность мастера.
-    const opts = q ? seasonOptions(S, a, g).opts.filter(([k]) => q.opts.some(([old]) => k === old))
+    const opts = q ? seasonOptions(S, a, g, true).opts.filter(([k]) => q.opts.some(([old]) => k === old))
       .map(([opt, label, detail]) => ({ opt, label, detail })) : work.opts;
     for (const { opt, label, detail, who } of opts) {
       if (!['roof', 'field', 'learn', 'canvass'].includes(opt)) continue;
@@ -21136,9 +21136,10 @@ function courtPicks(S, a) {
 }
 
 /* --- the question when a season turns --- */
-function seasonOptions(S, a, g) {
+function seasonOptions(S, a, g, personalOnly = false) {
   const [, ms] = heroFamily(S, g, a), s = seasonOf(S.tick, S.climate), L = S._a.get(g.leader), opts = [];
-  const R = roleOptions(S, a, g); // m84: what the hero's place opens comes first
+  // Personal offers need no chief sites. Probing those sites counts lots in townStats.
+  const R = personalOnly ? { chief: L === a, opts: [], data: {} } : roleOptions(S, a, g);
   if (!R.chief) opts.push(['serve', 'Работать на общину', `${L ? `Староста ${L.name} пошлёт, куда нужно.` : 'Община пошлёт, куда нужно.'} Вас ценят, к вашему слову прислушиваются. Своего не прибавится.`]);
   opts.push(...R.opts);
   if (!hasOwnRoof(S, g, ms)) {
@@ -22372,7 +22373,7 @@ function wordWhyNot(S) {
 // КМ8.1. Voluntary work only. A new order never settles a whole season or releases a promise.
 const CHANGE_WORK = ['roof', 'hunt', 'field', 'learn', 'help', 'help2', 'serve', 'court', 'canvass'];
 
-function heroWork(S, applying = false) {
+function heroWork(S, applying = false, personalOnly = false) {
   const a = heroDeciding(S), T = S.hero?.task, g = a && S._g.get(a.group);
   const blocked = why => ({ why, opts: [] });
   if (!a || !T || !g?.home || T.key !== seasonKey(S) || (T.g != null && T.g !== a.group))
@@ -22384,7 +22385,7 @@ function heroWork(S, applying = false) {
   if (askOpen(S, 'case') || askOpen(S, 'season')) return blocked('Сначала ответьте на открытый вопрос о вашем деле.');
   if (!applying && seasonKey({ tick: S.tick + 1, climate: S.climate }) !== T.key)
     return blocked('Завтра новый сезон. Тогда можно выбрать дело заново.');
-  const { opts, help } = seasonOptions(S, a, g);
+  const { opts, help } = seasonOptions(S, a, g, personalOnly);
   const choices = [];
   for (const [opt, label, detail] of opts) {
     if (!CHANGE_WORK.includes(opt) || opt === T.k || (T.k === 'help' && opt === 'help2')) continue;

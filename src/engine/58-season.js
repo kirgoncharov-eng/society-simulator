@@ -71,9 +71,10 @@ function courtPicks(S, a) {
 }
 
 /* --- the question when a season turns --- */
-function seasonOptions(S, a, g) {
+function seasonOptions(S, a, g, personalOnly = false) {
   const [, ms] = heroFamily(S, g, a), s = seasonOf(S.tick, S.climate), L = S._a.get(g.leader), opts = [];
-  const R = roleOptions(S, a, g); // m84: what the hero's place opens comes first
+  // Personal offers need no chief sites. Probing those sites counts lots in townStats.
+  const R = personalOnly ? { chief: L === a, opts: [], data: {} } : roleOptions(S, a, g);
   if (!R.chief) opts.push(['serve', 'Работать на общину', `${L ? `Староста ${L.name} пошлёт, куда нужно.` : 'Община пошлёт, куда нужно.'} Вас ценят, к вашему слову прислушиваются. Своего не прибавится.`]);
   opts.push(...R.opts);
   if (!hasOwnRoof(S, g, ms)) {

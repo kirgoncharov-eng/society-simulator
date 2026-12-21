@@ -1,7 +1,7 @@
 // КМ8.1. Voluntary work only. A new order never settles a whole season or releases a promise.
 const CHANGE_WORK = ['roof', 'hunt', 'field', 'learn', 'help', 'help2', 'serve', 'court', 'canvass'];
 
-function heroWork(S, applying = false) {
+function heroWork(S, applying = false, personalOnly = false) {
   const a = heroDeciding(S), T = S.hero?.task, g = a && S._g.get(a.group);
   const blocked = why => ({ why, opts: [] });
   if (!a || !T || !g?.home || T.key !== seasonKey(S) || (T.g != null && T.g !== a.group))
@@ -13,7 +13,7 @@ function heroWork(S, applying = false) {
   if (askOpen(S, 'case') || askOpen(S, 'season')) return blocked('Сначала ответьте на открытый вопрос о вашем деле.');
   if (!applying && seasonKey({ tick: S.tick + 1, climate: S.climate }) !== T.key)
     return blocked('Завтра новый сезон. Тогда можно выбрать дело заново.');
-  const { opts, help } = seasonOptions(S, a, g);
+  const { opts, help } = seasonOptions(S, a, g, personalOnly);
   const choices = [];
   for (const [opt, label, detail] of opts) {
     if (!CHANGE_WORK.includes(opt) || opt === T.k || (T.k === 'help' && opt === 'help2')) continue;

@@ -11,8 +11,8 @@ function send(s, cmd) {
   assert.ok(result.ok, JSON.stringify({ cmd, result }));
 }
 function inspect(s) {
-  const before = JSON.stringify(M.serialize(s)), rows = M.heroChances(s);
-  assert.equal(JSON.stringify(M.serialize(s)) === before, true, 'чтение изменило мир');
+  const before = M.serialize(s), rows = M.heroChances(s);
+  assert.equal(M.serialize(s) === before, true, 'чтение изменило мир');
   assert.deepEqual(rows, M.heroChances(copy(s)));
   assert.ok(rows.length <= 6);
   assert.equal(new Set(rows.map(x => x.k)).size, rows.length);
@@ -125,4 +125,28 @@ for (const seed of [5000, 12919, 20838]) {
   inspect(s);
 }
 for (const k of ['canvass/answer', 'canvass/work', 'field/work', 'haul/haul', 'guide/guide', 'field/answer', 'learn/answer', 'roof/work', 'learn/work', 'kinbread/kinbread', 'wed/wed', 'dole/dole', 'dig/dig', 'roof/answer','word/oathkeep','favor/favor','feast/feast','look/look']) assert.ok(tested.has(k), k);
+
+// Inspect the same island with and without daily reads. In particular, a chief's
+// building proposals used to count town lots again on each read of the season.
+function readEveryDay(seed, chief, days) {
+  const s = M.newWorld(seed, {});
+  for (let i = 0; i < 360; i++) M.step(s);
+  const h = s.agents.find(a => a.age >= 18 && s._g.get(a.group)?.home && (s._g.get(a.group).leader === a.id) === chief);
+  M.setHero(s, h.id);
+  const one = copy(s), two = copy(s);
+  for (const t of [one, two]) send(t, { kind: 'decide', args: { on: true } });
+  for (let i = 0; i < days && !one.hero.dead; i++) {
+    for (const t of [one, two]) {
+      if (i === 0) for (const rule of ['repeat', 'orders', 'foreman', 'guests', 'share', 'lodge', 'noLoan', 'aid'])
+        M.queueDayIntent(t, { day: t.tick, id: rule, revision: 1, kind: 'daylife', args: { by: h.id, rule,
+          ...(['aid', 'lodge'].includes(rule) ? { limit: 2 } : {}) } });
+      if (t === two) { M.heroChances(t); M.heroDaylife(t); }
+      for (const x of M.heroAsks(t).asks) M.queueDayIntent(t, { day: t.tick, id: 'a' + x.id, revision: 1,
+        kind: 'answer', args: { ask: x.id, opt: x.def } });
+      M.step(t);
+    }
+    if (i % 30 === 29) assert.ok(M.serialize(one) === M.serialize(two), 'чтение изменило мир ' + seed + ' на дне ' + (i + 1));
+  }
+}
+readEveryDay(20838, true, 60);
 console.log('На уме — проверены команды', [...tested].join(', '));
