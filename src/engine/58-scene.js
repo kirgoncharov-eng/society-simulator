@@ -1,0 +1,213 @@
+/* ---------- Ш2 «Сцены»: a scene is data checked against the world at every step (docs/ARCHITECTURE_V2.md) ---------- */
+// A scene is a short moment of drama around the hero: somebody comes, something must be answered. It is the third
+// source of play beside the world living by itself and the hero's own plans, and it is bound to the world:
+// - its people are living people cast by rules from the world (roles), its place is a village on the map, its time is
+//   the world's day;
+// - before it is shown and again before the answer is carried out the scene is checked against the world: a dead or
+//   gone person, a word already ended, a store already spent — and the scene quietly falls away;
+// - what follows goes only through the engine's doors (trust, bonds, the life line, grain, the register of words, the
+//   chronicle): a short list of effects, no free code in the data;
+// - it stops time the way every question to the hero does (58-choice: ask with a default answer), so the page shows it
+//   with no new screen, and an unanswered scene falls to its default.
+// The hidden rolls of drama use their own die, dramaRoll: a number from the world's seed and the roll's key. It never
+// reads nor moves S.rng, so a scene never shifts a harvest, a sickness or a wedding of the world; and since the roll
+// hangs on its key, not on the order, a new scene does not change the rolls of the old ones.
+// Not a circus: one scene open at a time, and at least SCENE_GAP days between two.
+// S.scenes = { id, last, open: [records], done: [last records], mem: {key: value}, drama }
+// a record: { id, key, t, cast: {role: id}, c: {serializable context}, g, st: 'open'|'done'|'gone', ask, opt, roll, ev }
+const SCENE_GAP = 12;               // days between two scenes at least
+const SCENE_DONE = 30;              // finished scenes kept for the page and the checks
+const SCENES = {};                  // key -> definition
+ASK_OPT.push('d', 'e');
+ASK_DAYS.scene = 4;
+
+/* --- the die of drama --- */
+function hash32(s) { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return h | 0; }
+// a number 0..1 from the world's seed, the roll's key and how many times this key was thrown before; S.rng untouched
+function dramaRoll(S, key) {
+  const D = S.drama || (S.drama = { n: {} });
+  const i = D.n[key] = (D.n[key] || 0) + 1;
+  return randomAt(hash32(`${S.seed}|${key}|${i}`));
+}
+// one of a list, by the die of drama
+function dramaPick(S, key, list) { return list.length ? list[Math.floor(dramaRoll(S, key) * list.length)] : null; }
+
+/* --- the register of scenes --- */
+// def: { key, when(S, a) -> context | null, roles: {name: 'hero' | (S, c) -> id | [ids]}, near: [roles that must live in the
+//   scene's village], place(S, c, cast) -> village id, need(S, c, cast, a) -> '' | why the scene falls away,
+//   title, why, opts: [{ id, label, then, need?, do?, roll?: { p, win, lose, winSay, loseSay }, say }], def, days, p? }
+// text is a template ({role}, {role.dat}, {role?он|она}, {=key}) or a function (S, c, cast) -> text
+function sceneAdd(def) { SCENES[def.key] = def; return def; }
+const sceneState = S => S.scenes || (S.scenes = { id: 0, last: -1e9, open: [], done: [], mem: {} });
+const scenePerson = (S, sc, role) => role === 'hero' ? S._a.get(S.hero.id) : S._a.get(sc.cast[role]);
+const SCENE_CASE = { gen: 'genitive', dat: 'dative', acc: 'accusative', ins: 'instrumental', pre: 'prepositional' };
+function sceneText(S, sc, t) {
+  if (typeof t === 'function') return t(S, sc.c, sc);
+  if (typeof t !== 'string') return '';
+  return t.replace(/\{([=a-zA-Z0-9_]+)(?:\.([a-z]+))?(?:\?([^|}]*)\|([^}]*))?\}/g, (m, role, cs, he, she) => {
+    if (role[0] === '=') { const v = sc.c[role.slice(1)]; return v == null ? '' : String(v); }
+    const p = scenePerson(S, sc, role) || personOf(S, role === 'hero' ? S.hero.id : sc.cast[role]);
+    if (!p) return '?';
+    if (he !== undefined) return p.sex === 'f' ? she : he;
+    if (role === 'hero' && !cs) return p.name;
+    return cs ? nameCase(p, SCENE_CASE[cs] || cs) : p.name;
+  });
+}
+// is the scene still true to the world: '' if so, else why it falls away
+function sceneCheck(S, sc) {
+  const def = SCENES[sc.key], H = S.hero, a = H && !H.dead && S._a.get(H.id);
+  if (!def) return 'такой сцены больше нет';
+  if (!a) return 'героя нет';
+  for (const role in sc.cast) {
+    const p = S._a.get(sc.cast[role]);
+    if (!p) { const d = personOf(S, sc.cast[role]); return `${d ? d.name : 'человека'} уже нет`; }
+    if ((def.near || []).includes(role) && p.group !== sc.g) return `${p.name} уже не в той деревне`;
+  }
+  if (sc.g != null) { const g = S._g.get(sc.g); if (!g || g.dead) return 'деревни больше нет'; }
+  return def.need ? def.need(S, sc.c, sc, a) || '' : '';
+}
+
+/* --- every day of the hero: a scene may begin; an open one that is no longer true falls away --- */
+function scenesDay(S) {
+  const H = S.hero; if (!H || H.dead || !H.decide) return;
+  const a = S._a.get(H.id); if (!a) return;
+  const Z = S.scenes;
+  if (Z) for (const sc of Z.open.slice()) {
+    const why = sceneCheck(S, sc);
+    if (why) { sceneDrop(S, sc, why); continue; }
+    if (!(H.asks || []).some(x => x.id === sc.ask)) sceneDrop(S, sc, 'вопрос снят'); // answered elsewhere or lost
+  }
+  if (Z && (Z.open.length || S.tick - Z.last < SCENE_GAP)) return;
+  for (const key in SCENES) {
+    const def = SCENES[key], c = def.when(S, a);
+    if (!c) continue;
+    if (def.p !== undefined && dramaRoll(S, `${key}:begin:${S.tick}`) >= def.p) continue;
+    if (sceneOpen(S, def, c, a)) return;
+  }
+}
+// cast the roles, check the world, ask the hero
+function sceneOpen(S, def, c, a) {
+  const sc = { id: 0, key: def.key, t: S.tick, cast: {}, c, g: null, st: 'open' };
+  for (const role in def.roles || {}) {
+    const r = def.roles[role];
+    if (r === 'hero') continue;
+    const v = r(S, c);
+    const id = Array.isArray(v) ? dramaPick(S, `${def.key}:${role}:${S.tick}`, v.filter(i => S._a.has(i) && i !== a.id).sort((x, y) => x - y)) : v;
+    if (id == null || !S._a.has(id)) return null;
+    sc.cast[role] = id;
+  }
+  sc.g = def.place ? def.place(S, c, sc) : a.group;
+  if (sceneCheck(S, sc)) return null;
+  const opts = [];
+  for (const o of def.opts) if (!o.need || o.need(S, c, sc, a)) opts.push([o.id, sceneText(S, sc, o.label), sceneText(S, sc, o.then)]);
+  if (!opts.some(o => o[0] === def.def)) return null;
+  const Z = sceneState(S);
+  sc.id = ++Z.id; Z.last = S.tick;
+  const who = sc.cast[def.who || Object.keys(sc.cast)[0]];
+  const x = ask(S, 'scene', { title: sceneText(S, sc, def.title), why: [].concat(sceneText(S, sc, def.why) || []).filter(Boolean), opts, def: def.def, scene: sc.id, who,
+    until: S.tick + (def.days || ASK_DAYS.scene), ev: c.ev });
+  sc.ask = x.id;
+  Z.open.push(sc);
+  const St = S.stats.scenes || (S.stats.scenes = {}); St.open = (St.open || 0) + 1;
+  return sc;
+}
+function sceneDrop(S, sc, why) {
+  const Z = S.scenes, H = S.hero;
+  Z.open.splice(Z.open.indexOf(sc), 1);
+  if (H && H.asks) { const i = H.asks.findIndex(x => x.id === sc.ask); if (i >= 0) H.asks.splice(i, 1); }
+  sc.st = 'gone'; sc.why = why; sc.end = S.tick;
+  sceneKeep(S, sc);
+  const St = S.stats.scenes || (S.stats.scenes = {}); St.gone = (St.gone || 0) + 1;
+}
+function sceneKeep(S, sc) { const Z = S.scenes; Z.done.unshift(sc); if (Z.done.length > SCENE_DONE) Z.done.length = SCENE_DONE; }
+
+/* --- the hero answers (58-choice askResolve) --- */
+function sceneResolve(S, a, x, opt, late, said) {
+  const Z = S.scenes, sc = Z && Z.open.find(s => s.id === x.scene);
+  if (!sc) return said('Поздно: всё уже решилось без вас', false);
+  const why = sceneCheck(S, sc);
+  if (why) { sceneDrop(S, sc, why); return said(`Поздно: ${why}`, false); }
+  const def = SCENES[sc.key], o = def.opts.find(p => p.id === opt);
+  if (!o || (o.need && !o.need(S, sc.c, sc, a))) return said('Так уже нельзя', false);
+  Z.open.splice(Z.open.indexOf(sc), 1);
+  sc.st = 'done'; sc.opt = opt; sc.end = S.tick; sc.late = late ? 1 : 0;
+  let eff = o.do || [], text = o.say;
+  if (o.roll) {
+    const p = clamp(typeof o.roll.p === 'function' ? o.roll.p(S, sc.c, sc, a) : o.roll.p, 0, 1), r = dramaRoll(S, `${sc.key}:${sc.id}:${opt}`);
+    sc.roll = { p: Math.round(p * 100) / 100, win: r < p ? 1 : 0 };
+    eff = eff.concat(r < p ? o.roll.win || [] : o.roll.lose || []);
+    text = r < p ? o.roll.winSay : o.roll.loseSay;
+  }
+  sceneDo(S, sc, eff);
+  const words = sceneText(S, sc, text) || sceneText(S, sc, (def.opts.find(p => p.id === opt) || {}).label);
+  const g = S._g.get(sc.g), P = g && g.home ? g.home : a;
+  sc.ev = (def.loud ? log : note)(S, 'arc', words, P.x, P.y, g ? g.hue : 0, { who: [a.id, ...Object.values(sc.cast)], gs: g ? [g.id] : [], why: [].concat(sceneText(S, sc, def.why) || []).join('; ') || undefined, causes: [sc.c.ev].filter(Boolean) }).id;
+  sceneKeep(S, sc);
+  const St = S.stats.scenes || (S.stats.scenes = {}); St.done = (St.done || 0) + 1;
+  return said(words);
+}
+
+/* --- the doors: what a scene may do to the world --- */
+// effects: ['trust', A, B, d] A trusts B by d · ['bond', A, B, kind, why, s] · ['grain', A, B, v | '=key' | 'all']
+//   · ['rep', A, d] · ['bio', A, kind, text] · ['mem', key, value] · ['oathDue', '=key', days] · ['oathPay', '=key', 'all' | v]
+function sceneVal(sc, v) { return typeof v === 'string' && v[0] === '=' ? sc.c[v.slice(1)] : v; }
+function sceneDo(S, sc, eff) {
+  const P = r => scenePerson(S, sc, r);
+  for (const e of eff) {
+    const [k] = e;
+    if (k === 'trust') { const A = P(e[1]), B = P(e[2]); if (A && B) bump(A, B, sceneVal(sc, e[3])); }
+    else if (k === 'bond') { const A = P(e[1]), B = P(e[2]); if (A && B) bond(S, A, B, e[3], sceneText(S, sc, e[4]), e[5]); }
+    else if (k === 'rep') { const A = P(e[1]); if (A) A.rep = clamp((A.rep || 0) + sceneVal(sc, e[2]), -1, 1); }
+    else if (k === 'bio') { const A = P(e[1]); if (A) bio(S, A, e[2], sceneText(S, sc, e[3])); }
+    else if (k === 'mem') S.scenes.mem[sceneText(S, sc, e[1])] = sceneVal(sc, e[2]);
+    else if (k === 'grain') {
+      const A = P(e[1]), B = P(e[2]); if (!A || !B) continue;
+      const want = e[3] === 'all' ? A.wealth : sceneVal(sc, e[3]), v = Math.max(0, Math.min(want, A.wealth));
+      A.wealth -= v; B.wealth += v; sc.c.given = Math.round(v * 10) / 10;
+    } else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
+    else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathPay(S, o, e[2] === 'all' ? Infinity : sceneVal(sc, e[2])); }
+  }
+}
+
+/* --- the view: the scenes of the hero for the page and the checks --- */
+function heroScenes(S) {
+  const Z = S.scenes; if (!S.hero) return null;
+  const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, cast: Object.entries(sc.cast).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
+    opt: sc.opt || null, roll: sc.roll || null, why: sc.why || '', ask: sc.ask, ev: sc.ev || null });
+  return { open: Z ? Z.open.map(row) : [], done: Z ? Z.done.map(row) : [], gap: SCENE_GAP, next: Z ? Math.max(0, Z.last + SCENE_GAP - S.tick) : 0 };
+}
+
+/* ---------- the first scene: a word's term is near and the grain is short (Ш1 + Ш2) ---------- */
+// The hero promised grain; the term is a few days off and his store is short. The one he promised it to is a living
+// person in a real village; the answer goes through the register of words.
+sceneAdd({
+  key: 'oath.short', who: 'to', near: [],
+  when(S, a) {
+    for (const o of S.oaths || []) {
+      if (o.st !== 'open' || o.by !== a.id || o.k !== 'grain' || o.due == null) continue;
+      const left = o.due - S.tick;
+      if (left < 1 || left > 5 || a.wealth >= o.what.v || (S.scenes && S.scenes.mem[`oath.short:${o.id}`])) continue;
+      return { oath: o.id, v: fmtM(o.what.v), left: `${left} ${pl(left, 'день', 'дня', 'дней')}`, have: fmtM(Math.max(0, a.wealth)), ev: o.ev };
+    }
+    return null;
+  },
+  roles: { hero: 'hero', to: (S, c) => oathById(S, c.oath).to },
+  place: (S, c, sc) => S._a.get(sc.cast.to).group,
+  need(S, c, sc, a) { const o = oathById(S, c.oath); return !o || o.st !== 'open' ? 'слово уже кончилось' : o.by !== a.id ? 'слово уже не ваше' : ''; },
+  title: '{to} ждёт обещанного зерна',
+  why: (S, c) => [`вы обещали ${c.v} зерна, до срока ${c.left}`, `у вас ${c.have}`, 'не отдадите к сроку — слово будет нарушено'],
+  opts: [
+    { id: 'a', label: 'Просить {to.acc} подождать месяц', then: 'Согласится, если верит вам. Откажет — запомнит, что вы просили.',
+      do: [['mem', 'oath.short:{=oath}', 1]],
+      roll: { p: (S, c, sc, a) => 0.3 + 0.8 * ((S._a.get(sc.cast.to).trust || {})[a.id] || 0),
+        win: [['oathDue', '=oath', 30], ['trust', 'to', 'hero', -0.02]], winSay: '{to} {to?соглашается|соглашается} подождать с зерном месяц',
+        lose: [['trust', 'to', 'hero', -0.05]], loseSay: '{to} {to?отказывает|отказывает} в отсрочке: уговор есть уговор' } },
+    { id: 'b', label: 'Отдать всё, что есть: {=have}', then: 'Долг станет меньше, и {to} увидит, что вы держитесь слова.',
+      need: (S, c, sc, a) => a.wealth >= 0.5,
+      do: [['mem', 'oath.short:{=oath}', 1], ['oathPay', '=oath', 'all'], ['trust', 'to', 'hero', 0.04]],
+      say: (S, c, sc) => `${S._a.get(S.hero.id).name} отдаёт ${nameCase(S._a.get(sc.cast.to), 'dative')} в счёт слова ${fmtM(c.given || 0)} зерна` },
+    { id: 'c', label: 'Ничего не говорить', then: 'Срок выйдет сам. Не найдётся зерна — слово будет нарушено.',
+      do: [['mem', 'oath.short:{=oath}', 1]], say: '{hero} молчит о слове, данном {to.dat}' }
+  ],
+  def: 'c', days: 3
+});
