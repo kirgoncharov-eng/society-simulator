@@ -66,7 +66,7 @@ for (const seed of SEEDS) {
   const helps = S.events.filter(e => e.type === 'aid' && e.id > ev0 && /^Общий сбор кормит/.test(e.text));
   T.help += helps.length; if (helps[0]) lines.push(`${helps[0].text}. ${helps[0].why}`);
   const outs = U.notes.filter(x => x.k === 'out'); T.out += outs.length; for (const x of outs.slice(0, 1)) { lines.push(`выход: ${x.text}`); assert.ok(x.text.length > 20 && !/undefined|NaN/.test(x.text), x.text); }
-  const V = SIM.unionView(S);
+  const V = SIM.unionView(S) || {}; // null once the hero is dead
   for (const m of V.members || []) assert.ok(!/undefined|NaN/.test(JSON.stringify(m)), JSON.stringify(m));
   // the hero takes his village out: the store comes home, the treaty ends
   const a = S._a.get(hid), g = a && S._g.get(a.group);

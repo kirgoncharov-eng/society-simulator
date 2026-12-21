@@ -39,9 +39,9 @@ sceneAdd({
     c.wit = c.guests.map(id => S._a.get(id)).filter(m => m && m.age >= 18 && m.id !== a.id && m.id !== sc.cast.boaster && m.id !== sc.cast.host)
       .sort((x, y) => (y.rep || 0) + (y.status || 0) * 0.1 - (x.rep || 0) - (x.status || 0) * 0.1 || x.id - y.id).slice(0, FEAST_WIT).map(m => m.id);
     c.witH = c.wit.concat([a.id]);
-    c.vn = clamp(Math.round(a.wealth * 0.4) + 1, 2, 12); c.v = fmtM(c.vn);
+    c.vn = clamp(Math.round(a.wealth * 0.6) + 2, 3, 20); c.v = fmtM(c.vn);
     c.v2n = c.vn * 2; c.v2 = fmtM(c.v2n);
-    c.bvn = clamp(Math.round(B.wealth * 0.3) + 1, 1, 10);
+    c.bvn = clamp(Math.round(B.wealth * 0.9) + 3, 3, 40); // a boast: about all one has, and a bit more — the year decides
     c.dueG = date(S.tick + FEAST_VOW_DAYS, S.climate); c.dueH = date(S.tick + FEAST_HOUSE_DAYS, S.climate);
     c.n = c.wit.length;
     (S.scenes || sceneState(S)).mem[`feast:${c.g}:${c.t}`] = 1;
