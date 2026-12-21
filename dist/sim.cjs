@@ -97,11 +97,13 @@ function archiveGC(S) {
     for (const m of a.grainMemories || []) if (m.ev) keep.add(m.ev);
     if (a.feud && a.feud.ev && !a.feud.done) keep.add(a.feud.ev);
     for (const id in a.bonds || {}) if (a.bonds[id][5]) keep.add(a.bonds[id][5]);
+    if (a.obsess) keep.add(a.obsess.ev);
     goalRefs(a.goals);
   }
   for (const l of S.legends || []) { refs(l.bio); goalRefs(l.goals); }
   for (const id in S.shades || {}) refs(S.shades[id].bio); // the chronicle of the dead, while someone still names them
   for (const id of S.secrets || []) keep.add(id);
+  if (S.secretsP) confidenceRefs(S, keep);
   for (const d of S.deals || []) { if (d.ev) keep.add(d.ev); if (d.builtEv) keep.add(d.builtEv); if (d.endEv) keep.add(d.endEv); if (d.partner && d.partner.endEv) keep.add(d.partner.endEv); if (d.breach) { for (const k of ['ev', 'suitEv', 'respEv']) if (d.breach[k]) keep.add(d.breach[k]); } } // КМ1.1, КМ1.6, КМ2
   for (const r of S.rights || []) if (r.end === undefined && r.basis) keep.add(r.basis); // КМ1.3: a standing right keeps its basis
   // First production is part of the world's history, even if its village disappears.
@@ -9205,6 +9207,7 @@ function brew(S, g, guests, kind, payer) {
 function beerAt(S, g, guests, kind, payer, ev, keep) {
   guests = guests.filter(a => a && !a._removing && S._a.has(a.id) && !S._beerDeaths?.has(a));
   const ok = brew(S, g, guests, kind, payer); if (!ok) return null;
+  if (S.hero) feastSeen(S, g, guests, kind, ev); // Ш4: the hero at the table (58-scenes-feast); no die thrown
   const B = beerStats(S), gs = guests.filter(a => a && a.age >= 16);
   for (let i = 0; i < gs.length; i++) { const a = gs[i], b = gs[(i + 1) % gs.length]; if (a !== b) { bump(a, b, 0.02); bump(b, a, 0.02); } }
   // old quarrels among the guests
@@ -11950,6 +11953,70 @@ function harvestFeast(S, g) {
     if (mead) ex.why = (ex.why ? ex.why.replace(/\.$/, '; ') : '') + 'пьют медовуху из своего мёда.';
     // the first festival of a village and a leader's feast go to the chronicle; ordinary years leave a quiet record
     if (g.fests === 1 || (host && S.tick - (g.feastLog || -1e9) > 360 * 5)) { log(S, 'rite', text, g.home.x, g.home.y, g.hue, ex); if (host) g.feastLog = S.tick; } else note(S, 'rite', text, g.home.x, g.home.y, g.hue, ex);
+  }
+}
+/* Ш3. Each listener remembers the first version and the person it came from.
+   Only explicit revelation can replace hearsay with knowledge. */
+function rumorStart(S, f, versions) {
+  const stories = S.rumors || (S.rumors = []);
+  const r = { id: stories.length + 1, secret: f.id, versions: [f.text, ...versions], heard: [], until: S.tick + 360 };
+  stories.push(r);
+  return r.id;
+}
+const rumorById = (S, id) => (S.rumors || []).find(r => r.id === id);
+// Return only the listener's version. Someone later told the truth can still remember the old tale.
+function hear(S, who, rumorId) {
+  const r = rumorById(S, rumorId), h = r?.heard.find(x => x.to === who);
+  if (!h) return null;
+  return { id: r.id, from: h.from, fromName: h.name, t: h.t, age: S.tick - h.t, g: h.g, x: h.x, y: h.y,
+    text: r.versions[h.version], confirmed: knowsFact(S, who, r.secret) && h.version === 0 };
+}
+function heroRumors(S) {
+  const id = S.hero?.id;
+  if (!S._a.has(id)) return [];
+  return (S.rumors || []).map(r => hear(S, id, r.id)).filter(Boolean).sort((a, b) => b.t - a.t || b.id - a.id);
+}
+function tell(S, from, to, rumorId) {
+  const r = rumorById(S, rumorId), f = r && factById(S, r.secret);
+  const prev = r?.heard.find(h => h.to === from), direct = f?.knows.includes(from);
+  if (!f || (!direct && !prev)) return { ok: false, why: 'рассказчик об этом не слышал' };
+  const why = confidenceCheck(S, from, to);
+  if (why) return { ok: false, why };
+  if (f.knows.includes(to) || r.heard.some(h => h.to === to)) return { ok: false, why: 'это уже известно собеседнику' };
+  const a = S._a.get(from), b = S._a.get(to);
+  const source = direct ? f.trail.find(t => t.to === from)?.ev || f.ev : prev.ev;
+  let version = direct ? 0 : prev.version;
+  const motive = rumorMotive(a, f);
+  if (version + 1 < r.versions.length && dramaRoll(S, 'rumor:drift:' + r.id) < clamp(0.25 + 0.65 * motive, 0, 1)) version++;
+  const ev = confidenceNote(S, a, b, 'пересказывает весть', source);
+  r.heard.push({ from, name: a.name, to, t: S.tick, version, ev, g: b.group || null, x: b.x, y: b.y });
+  silenceBreach(S, f, from, to, ev);
+  return { ok: true, ev };
+}
+// A listener can be persuaded to drop their report. Other branches keep going.
+// Learning the actual fact later gives them a new source. This never chooses a hero's words for them.
+function rumorHush(S, who, rumorId) {
+  const h = rumorById(S, rumorId)?.heard.find(x => x.to === who);
+  if (h) h.hushed = S.tick;
+}
+// Once a month, only to someone close and present. Take a snapshot before telling: one hop per month.
+// Automatic retelling expires; intentional conversation and personal knowledge have no time limit.
+function rumorMonth(S) {
+  for (const r of S.rumors) {
+    if (S.tick > r.until) continue;
+    const f = factById(S, r.secret);
+    const informed = new Set([...f.knows, ...r.heard.map(h => h.to)]);
+    for (const id of [...informed]) {
+      const a = S._a.get(id);
+      if (!a || !a.group || id === S.hero?.id || awayOf(S, a) || silenceOath(S, id, f.id)) continue;
+      if (!f.knows.includes(id) && r.heard.some(h => h.to === id && h.hushed != null)) continue;
+      const close = listeners(S, a).filter(b => b.group === a.group && !informed.has(b.id) && !awayOf(S, b));
+      if (!close.length) continue;
+      const chance = clamp(0.14 + 0.2 * (1 - a.coop) + 0.86 * rumorMotive(a, f), 0, 1);
+      if (dramaRoll(S, 'rumor:share:' + r.id + ':' + id) >= chance) continue;
+      const b = dramaPick(S, 'rumor:who:' + r.id + ':' + id, close);
+      if (tell(S, id, b.id, r.id).ok) informed.add(b.id);
+    }
   }
 }
 /* ---------- Л6: the meaning of roads — whose way it is, what it is called, what happens on it ---------- */
@@ -16054,6 +16121,8 @@ function heirGrown(S, k, a) {
 function heroInherit(S, H0, H) {
   for (const id in H0.ev) { const k = H0.ev[id]; if (k[1] === 'self' || k[1] === 'deal' || k[1] === 'told' || k[1] === 'kin') H.ev[id] = [S.tick, 'kin']; }
   H.mem = Object.assign({}, H0.mem || {});
+  // Ш3: an heir can inherit the debt but cannot inherit a conversation.
+  if (S.secretsP) for (const key in H.mem) if (H.mem[key].private) { delete H.ev[key]; delete H.mem[key]; }
   if (H0.lifeId) H.lifeId = H0.lifeId; // ИВ1: the family's pages keep their own numbers
   if (H0.found) { H.found = Object.assign({}, H0.found); H.finds = (H0.finds || []).slice(); } // КМ11.3: the family knows the places the father walked
   oathsHeroHeir(S, H0, H); // Ш1: the heir takes up the father's words that pass to an heir
@@ -16102,7 +16171,7 @@ const KNOW_KEEP = new Set(['self', 'told', 'deal', 'kin']);
 function heroLearn(S, H, id, t, how) {
   if (H.ev[id]) return;
   H.ev[id] = [t, how];
-  if (KNOW_KEEP.has(how)) { const ev = eventById(S, id); if (ev) (H.mem || (H.mem = {}))[id] = { t: ev.t, type: ev.type, text: ev.text, why: ev.why || '' }; }
+  if (KNOW_KEEP.has(how)) { const ev = eventById(S, id); if (ev) (H.mem || (H.mem = {}))[id] = { t: ev.t, type: ev.type, text: ev.text, why: ev.why || '', ...(ev.secret === 'confidence' && { private: true }) }; }
 }
 // the end of every day: what the hero came to know today
 function heroDay(S) {
@@ -16383,7 +16452,7 @@ function endCmd(S, o) {
 // The requests that are visits: courting, a ряд (pledge, share, shore, lodging), a favour, asking to vouch, naming a
 // guardian, a confession. Nothing here throws the dice; a world without a playing hero is unchanged
 // (tools/meet-check.mjs).
-const MEET_CMD = { court: 'to', guardian: 'to', favor: 'to', vouch: 'to', ryad: 'to', confess: 'to', oath: 'to', oathkeep: 'to' };
+const MEET_CMD = { reveal: 'to', tell: 'to', court: 'to', guardian: 'to', favor: 'to', vouch: 'to', ryad: 'to', confess: 'to', oath: 'to', oathkeep: 'to' };
 const MEET_TIRE = 0.12; // the energy a walk across the island takes (by the share of the island's width)
 
 // where a man is when he is away for more than a day, in words; '' when he is about
@@ -16460,7 +16529,7 @@ function visitView(S, id) {
 // - The other sources are read through adapters into the same shape (oathsOf, heroOaths) and never changed from here.
 // A word has a kind (OATH_KINDS). The kind says how the word is kept and broken, and what happens to it when the
 // giver or the one it is given to dies: it ends (none), passes to the heir on that side (heir), or binds both
-// families (line). Kinds not built yet (a vow at a feast, a testament, a ban, silence, a vote at the gathering) are
+// families (line). Kinds not built yet (a vow at a feast, a testament, a ban, a vote at the gathering) are
 // declared with ready: false, so the contract is visible to every module; their commands are refused until the step
 // that builds them.
 // A word broken costs what a broken ряд costs: the one it was given to trusts the giver less and holds a grudge, the
@@ -16480,11 +16549,27 @@ const OATH_KINDS = {
   power: { word: 'обещание сходу', group: 'power', ready: true, src: 'S.hero.promises' },
   union: { word: 'союз деревень', group: 'power', ready: true, src: 'S.hero.union' },
   // declared, built by later steps (docs/ARCHITECTURE_V2.md, «Реестр слов»)
-  vow: { word: 'обет при людях', group: 'vow', ready: false, step: 'Ш4' },
+  // Ш4: a vow said at a feast before everyone at the table (58-scenes-feast); given only there, never by a command
+  vow: { word: 'обет при людях', group: 'vow', ready: true, cmd: false, inh: 'none',
+    text: (S, o) => { const g = S._g.get(o.what.g), at = date(o.due, S.climate);
+      return o.what.do === 'house' ? `поставить свою избу до ${at}` : `внести ${fmtM(o.what.v)} зерна в общий амбар${g ? ` «${g.name}»` : ''} до ${at}`; },
+    // a vow is kept by the deed itself: an own house raised; a villager pays his grain vow on its day if he can
+    done(S, o) {
+      const a = S._a.get(o.by); if (!a) return '';
+      if (o.what.do === 'house') { const g = S._g.get(a.group), h = g && houseOf(g, a.house); return h && h.owner === a.id && !h.ruined ? `${fem(a, 'поставил', 'поставила')} свою избу` : ''; }
+      if (o.what.do === 'grain' && !(S.hero && S.hero.id === a.id) && S.tick >= o.due && a.wealth >= o.what.v + 2) {
+        const g = S._g.get(o.what.g); if (!g || g.dead) return '';
+        a.wealth -= o.what.v; g.treasury += o.what.v;
+        return `${fmtM(o.what.v)} зерна ${fem(a, 'внёс', 'внесла')} в общий амбар`;
+      }
+      return '';
+    } },
   vote: { word: 'слово голоса на сходе', group: 'power', ready: false, step: 'Ш5' },
   testament: { word: 'завещание', group: 'testament', ready: false, step: 'наследование' },
   ban: { word: 'запрет', group: 'ban', ready: false, step: 'обычаи' },
-  silence: { word: 'слово молчать', group: 'secret', ready: false, step: 'тайны' }
+  // Ш3. A confidence belongs to the speaker, not to their heir.
+  silence: { word: 'слово молчать', group: 'secret', ready: true, inh: 'none',
+    text: (S, o) => 'хранить тайну до ' + date(o.due, S.climate) }
 };
 const oathById = (S, id) => (S.oaths || []).find(o => o.id === id) || null;
 const oathText = (S, o) => { const K = OATH_KINDS[o.k]; return K && K.text ? K.text(S, o) : (o.text || ''); };
@@ -16494,16 +16579,24 @@ const oathText = (S, o) => { const K = OATH_KINDS[o.k]; return K && K.text ? K.t
 function oathGive(S, spec) {
   const K = OATH_KINDS[spec.k], a = S._a.get(spec.by), b = S._a.get(spec.to);
   if (!K || !K.ready || K.src || !a || !b) return null;
+  if (spec.k === 'silence' && (b.age < 14 || !Number.isSafeInteger(spec.due) || spec.due <= S.tick ||
+      canSeal(S, a.id, b.id, spec.what?.secret))) return null;
   const O = S.oaths || (S.oaths = []);
   S.oathId = (S.oathId || 0) + 1;
   const o = { id: S.oathId, k: spec.k, by: a.id, to: b.id, what: spec.what || {}, wit: (spec.wit || []).slice(), t: S.tick,
     due: spec.due == null ? null : spec.due, st: 'open', inh: spec.inh || K.inh || 'none' };
+  if (o.k === 'silence') { o.inh = 'none'; o.wit = []; }
   O.push(o);
   bump(b, a, 0.05); // a word given is a hope given
   const g = a.group && S._g.get(a.group), W = o.wit.map(id => S._a.get(id)).filter(Boolean);
   o.ev = note(S, 'arc', `${a.name} ${fem(a, 'даёт', 'даёт')} слово ${nameCase(b, 'dative')}: ${oathText(S, o)}`, a.x, a.y, g ? g.hue : 0, {
     who: [a.id, b.id, ...o.wit], gs: g ? [g.id] : [],
     why: sent([W.length ? `при видоках: ${W.map(w => w.name).join(' и ')}` : 'с глазу на глаз: знают двое', `не сдержит — ${W.length ? 'обиду запомнят и видоки' : 'обиду запомнят'}`]) }).id;
+  if (o.k === 'grain' && !o.wit.length && !spec.public) {
+    const e = eventById(S, o.ev);
+    e.secret = 'confidence'; e.know = [a.id, b.id];
+    grainConfidence(S, o, a, b);
+  }
   bio(S, a, 'promise', `Даёт слово ${nameCase(b, 'dative')}: ${oathText(S, o)}`, o.ev);
   return o;
 }
@@ -16522,7 +16615,7 @@ function oathEnd(S, o, st, why) {
     bio(S, a, 'promise', `Держит слово: ${what}`, o.endEv);
   } else if (st === 'broken' && a) {
     o.endEv = log(S, 'gov', `${a.name} ${fem(a, 'нарушает', 'нарушает')} слово, данное ${b ? nameCase(b, 'dative') : '?'}: ${what}`, a.x, a.y, hue,
-      { who: [a.id, ...(b ? [b.id] : []), ...o.wit], gs: g ? [g.id] : [], why: sent([why, W.length ? `видоки ${W.map(w => w.name).join(' и ')} помнят, что было обещано` : 'видоков не было: слово против слова']), causes: [o.ev].filter(Boolean) }).id;
+      { who: [a.id, ...(b ? [b.id] : []), ...o.wit], gs: g ? [g.id] : [], why: sent([why, W.length ? `видоки ${W.map(w => w.name).join(' и ')} помнят, что было обещано` : 'видоков не было: слово против слова']), causes: [o.ev, o.disclosure].filter(Boolean) }).id;
     if (b) { bump(b, a, -0.25); bond(S, b, a, 'rival', `${fem(a, 'не сдержал', 'не сдержала')} слова: ${what}`, 0.45, false, o.endEv); }
     for (const w of W) bump(w, a, -0.12);
     a.rep = clamp((a.rep || 0) - 0.06, -1, 1);
@@ -16533,6 +16626,7 @@ function oathEnd(S, o, st, why) {
     o.endEv = note(S, 'arc', `${a ? `Слово ${nameCase(a, 'genitive')}` : 'Слово'} теряет силу: ${what}`, at.x, at.y, hue,
       { who: [o.by, o.to].filter(id => S._a.has(id)), why, causes: [o.ev].filter(Boolean) }).id;
   }
+  if (o.k === 'silence' || o.secretId) confidenceMotive(S, o, a, b);
   const St = S.stats.oaths || (S.stats.oaths = {}); St[st] = (St[st] || 0) + 1;
 }
 
@@ -16559,16 +16653,24 @@ function oathCmd(S, o) {
   if (!K) return { ok: false, why: 'такого слова нет' };
   if (K.src) return { ok: false, why: `${K.word} даётся своим путём` };
   if (!K.ready) return { ok: false, why: `${K.word} пока не даётся` };
+  if (K.cmd === false) return { ok: false, why: `${K.word} дают при всех, за пиршественным столом` };
   if (!b || b === a) return { ok: false, why: 'слово даётся другому человеку' };
   if (b.age < 14) return { ok: false, why: 'слово дают взрослому' };
   const open = (S.oaths || []).filter(x => x.by === a.id && x.st === 'open').length;
   if (open >= OATH_MAX) return { ok: false, why: `у вас и так ${open} ${pl(open, 'слово', 'слова', 'слов')} в силе: больше не поверят` };
   const v = Math.round((o.v || 0) * 10) / 10, days = Math.round(o.days || 0);
-  if (!(v >= OATH_GRAIN[0] && v <= OATH_GRAIN[1])) return { ok: false, why: `зерна — от ${fmtM(OATH_GRAIN[0])} до ${fmtM(OATH_GRAIN[1])}` };
   if (!(days >= OATH_DAYS[0] && days <= OATH_DAYS[1])) return { ok: false, why: 'срок — от недели до двух лет' };
   const g = a.group && S._g.get(a.group);
+  if (o.k === 'silence') {
+    if (o.open) return { ok: false, why: 'слово молчать дают наедине' };
+    const why = canSeal(S, a.id, b.id, o.secret);
+    if (why) return { ok: false, why };
+    const x = oathGive(S, { k: o.k, by: a.id, to: b.id, what: { secret: o.secret }, due: S.tick + days });
+    return x ? { ok: true, id: x.id, wit: 0 } : { ok: false, why: 'слово не дано' };
+  }
+  if (!(v >= OATH_GRAIN[0] && v <= OATH_GRAIN[1])) return { ok: false, why: `зерна — от ${fmtM(OATH_GRAIN[0])} до ${fmtM(OATH_GRAIN[1])}` };
   const wit = o.open && g && g.home ? witnessesFor(S, g, [a, b]) : [];
-  const x = oathGive(S, { k: o.k, by: a.id, to: b.id, what: { v }, due: S.tick + days, wit });
+  const x = oathGive(S, { k: o.k, by: a.id, to: b.id, what: { v }, due: S.tick + days, wit, public: o.open });
   if (!x) return { ok: false, why: 'слово не дано' };
   return { ok: true, id: x.id, wit: wit.length };
 }
@@ -16587,6 +16689,15 @@ function oathKeepCmd(S, o) {
     oathEnd(S, x, 'kept', `${fmtM(v)} зерна ${fem(a, 'отдал', 'отдала')} из рук в руки`);
     return { ok: true, v };
   }
+  if (x.k === 'vow' && x.what.do === 'grain') {
+    const v = x.what.v, g = S._g.get(x.what.g);
+    if (!g || g.dead) return { ok: false, why: 'той деревни больше нет' };
+    if (a.wealth < v) return { ok: false, why: `у вас ${fmtM(Math.max(0, a.wealth))}, а обещано ${fmtM(v)}` };
+    a.wealth -= v; g.treasury += v;
+    oathEnd(S, x, 'kept', `${fmtM(v)} зерна ${fem(a, 'внёс', 'внесла')} в общий амбар «${g.name}», как ${fem(a, 'обещал', 'обещала')} на пиру`);
+    return { ok: true, v };
+  }
+  if (x.k === 'vow') return { ok: false, why: 'этот обет держат делом, а не зерном' };
   return { ok: false, why: 'такое слово держат иначе' };
 }
 // the hero takes his word back openly: it is broken, the same as letting the term run out
@@ -16604,6 +16715,13 @@ function oathsDay(S) {
   for (const o of S.oaths) {
     if (o.st !== 'open') continue;
     if (!S._a.has(o.by)) { if (!(S.hero && S.hero.id === o.by)) oathEnd(S, o, 'void', 'дал слово тот, кого уже нет'); continue; } // the dead hero's words wait for his heir (heroInherit)
+    const K = OATH_KINDS[o.k], done = K.done && K.done(S, o);
+    if (done) { oathEnd(S, o, 'kept', done); continue; }
+    if (o.k === 'silence') {
+      if (!S._a.has(o.to)) oathEnd(S, o, 'void', 'собеседника больше нет');
+      else if (S.tick > o.due) oathEnd(S, o, 'kept', 'срок прошёл, тайну так и не выдали');
+      continue;
+    }
     if (o.due != null && S.tick > o.due) oathEnd(S, o, 'broken', `срок вышел ${date(o.due, S.climate)}, а слово не сдержано`);
   }
 }
@@ -16620,7 +16738,7 @@ function oathPass(S, o, side, h) {
 function oathsOnDeath(S, a) {
   for (const o of S.oaths) {
     if (o.st !== 'open' || (o.by !== a.id && o.to !== a.id)) continue;
-    if (o.by === a.id && S.hero && S.hero.id === a.id) continue; // the player chooses the heir: heroInherit passes it
+    if (o.k !== 'silence' && o.by === a.id && S.hero && S.hero.id === a.id) continue; // the player chooses the heir: heroInherit passes it
     const h = o.inh !== 'none' ? oathHeir(S, a) : null;
     const other = o.by === a.id ? o.to : o.by;
     if (h && h.id !== other) oathPass(S, o, o.by === a.id ? 'by' : 'to', h);
@@ -16643,7 +16761,7 @@ function oathView(S, o) {
   return { src: 'oath', id: o.id, k: o.k, kindWord: K.word, group: K.group, by: o.by, byName: nameOf(S, o.by), to: o.to, toName: nameOf(S, o.to),
     text: oathText(S, o), t: o.t, due: o.due, dueIn: o.due == null ? null : o.due - S.tick, st: o.st, stWord: OATH_ST[o.st],
     wit: o.wit.map(id => ({ id, name: nameOf(S, id) })), inh: o.inh, inhWord: OATH_INH[o.inh], was: (o.was || []).map(([side, id, t]) => ({ side, id, name: nameOf(S, id), t })),
-    why: o.why || '', ev: o.ev || null, endEv: o.endEv || null };
+    ...(o.k === 'silence' && { secret: o.what.secret }), why: o.why || '', ev: o.ev || null, endEv: o.endEv || null };
 }
 const DEAL_ST = { offer: 'open', open: 'open', paying: 'open', kept: 'kept', refused: 'void', void: 'void', lost: 'kept' };
 function dealOathView(S, d, id) {
@@ -16685,7 +16803,7 @@ function heroOaths(S) {
   const done = list.filter(x => x.st !== 'open').sort((x, y) => y.t - x.t).slice(0, 12);
   const mine = (S.oaths || []).filter(o => o.by === H.id && o.st === 'open').length;
   return { given, owed, done, can: !!a && !H.dead && mine < OATH_MAX, max: OATH_MAX, open: mine,
-    kinds: Object.entries(OATH_KINDS).filter(([, K]) => K.ready && !K.src).map(([k, K]) => ({ k, word: K.word, grain: OATH_GRAIN, days: OATH_DAYS })) };
+    kinds: Object.entries(OATH_KINDS).filter(([, K]) => K.ready && !K.src && K.cmd !== false).map(([k, K]) => ({ k, word: K.word, ...(k === 'grain' && { grain: OATH_GRAIN.slice() }), days: OATH_DAYS.slice() })) };
 }
 /* ---------- the observer (Н2): what matters to the whole island, and the story of the one you follow ---------- */
 // Rites and border skirmishes of other people's villages fill the common feed: a harvest feast every few years in every
@@ -16858,6 +16976,34 @@ function householdView(S, id) {
   const customs = Object.entries((g && g.customs) || {}).map(([k, o]) => ({ kind: k, outcome: o, ev: g.customEv && g.customEv[k] }));
   const court = g ? { by: g.gov === 'assembly' ? 'assembly' : 'leader', leader: L ? L.name : null, nid: L ? L.id : null, customs, elders: g.members.filter(id => { const m = S._a.get(id); return m && m.age > 55; }).length } : null;
   return { name: a.name, village: g ? g.name : null, people: people.map(p => ({ id: p.id, name: p.name, age: Math.floor(p.age), sex: p.sex })), house, work, owned, fields: g ? g.fields.length : 0, land: g ? g.land || 'common' : null, take, owes, owed, obliged: obliged.slice(0, 4), court };
+}
+/* Ш3. An obsession is attached to a person and an incident, not a roll on every resident.
+   A grudge keeps a story going even after its subject dies. Loyalty holds it back. */
+const OBSESSION = { grudge: 'не прощает обиды', loyalty: 'бережёт чужое имя', glory: 'жаждет славы' };
+function obsessOf(S, id) {
+  const x = S._a.get(id)?.obsess;
+  return x ? { ...x, word: OBSESSION[x.k] } : null;
+}
+function obsessSet(S, id, k, of, strength, ev) {
+  const a = S._a.get(id);
+  if (!a || !Object.hasOwn(OBSESSION, k) || !S._a.has(of) || !eventById(S, ev) ||
+      !Number.isFinite(strength) || strength <= 0 || strength > 1) return false;
+  a.obsess = { k, of, since: S.tick, strength, ev: cite(S, ev) };
+  return true;
+}
+// Betrayal and exceptional generosity can change the same person's loyalties.
+function confidenceMotive(S, o, a, b) {
+  if (!a || !b || !o.endEv) return;
+  if (o.st === 'broken' && (o.k === 'silence' || o.secretId)) {
+    obsessSet(S, b.id, 'grudge', a.id, 1, o.endEv);
+  } else if (o.st === 'kept' && o.secretId && o.what.v >= 3 && !b.obsess && b.coop > 0.65) {
+    obsessSet(S, b.id, 'loyalty', a.id, 0.9, o.endEv);
+  }
+}
+function rumorMotive(a, f) {
+  const x = a.obsess;
+  if (!x || (x.of !== f.about && !f.knows.slice(0, f.initial).includes(x.of))) return 0;
+  return x.k === 'loyalty' ? -x.strength : x.strength;
 }
 /* ---------- КМ9.1 Судьба приказа: что стало с каждым распоряжением главы ---------- */
 // Astra played Нуми as chief: 12 orders to build, 3 visible beginnings, and no way to learn what became of the rest —
@@ -19371,6 +19517,7 @@ const sceneState = S => S.scenes || (S.scenes = { id: 0, last: -1e9, open: [], d
 const scenePerson = (S, sc, role) => role === 'hero' ? S._a.get(S.hero.id) : S._a.get(sc.cast[role]);
 const SCENE_CASE = { gen: 'genitive', dat: 'dative', acc: 'accusative', ins: 'instrumental', pre: 'prepositional' };
 function sceneText(S, sc, t) {
+  if (Array.isArray(t)) return t.map(line => sceneText(S, sc, line));
   if (typeof t === 'function') return t(S, sc.c, sc);
   if (typeof t !== 'string') return '';
   return t.replace(/\{([=a-zA-Z0-9_]+)(?:\.([a-z]+))?(?:\?([^|}]*)\|([^}]*))?\}/g, (m, role, cs, he, she) => {
@@ -19387,6 +19534,7 @@ function sceneCheck(S, sc) {
   const def = SCENES[sc.key], H = S.hero, a = H && !H.dead && S._a.get(H.id);
   if (!def) return 'такой сцены больше нет';
   if (!a) return 'героя нет';
+  if (sc.privateTo != null && sc.privateTo !== a.id) return 'разговор был с другим человеком';
   for (const role in sc.cast) {
     const p = S._a.get(sc.cast[role]);
     if (!p) { const d = personOf(S, sc.cast[role]); return `${d ? d.name : 'человека'} уже нет`; }
@@ -19408,7 +19556,9 @@ function scenesDay(S) {
   }
   if (Z && (Z.open.length || S.tick - Z.last < SCENE_GAP)) return;
   for (const key in SCENES) {
-    const def = SCENES[key], c = def.when(S, a);
+    const def = SCENES[key];
+    if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool) continue;
+    const c = def.when(S, a);
     if (!c) continue;
     if (def.p !== undefined && dramaRoll(S, `${key}:begin:${S.tick}`) >= def.p) continue;
     if (sceneOpen(S, def, c, a)) return;
@@ -19417,21 +19567,24 @@ function scenesDay(S) {
 // cast the roles, check the world, ask the hero
 function sceneOpen(S, def, c, a) {
   const sc = { id: 0, key: def.key, t: S.tick, cast: {}, c, g: null, st: 'open' };
+  if (def.private) sc.privateTo = a.id;
   for (const role in def.roles || {}) {
     const r = def.roles[role];
     if (r === 'hero') continue;
-    const v = r(S, c);
+    const v = r(S, c, sc);
     const id = Array.isArray(v) ? dramaPick(S, `${def.key}:${role}:${S.tick}`, v.filter(i => S._a.has(i) && i !== a.id).sort((x, y) => x - y)) : v;
     if (id == null || !S._a.has(id)) return null;
     sc.cast[role] = id;
   }
   sc.g = def.place ? def.place(S, c, sc) : a.group;
   if (sceneCheck(S, sc)) return null;
+  if (def.prep && def.prep(S, c, sc, a) === false) return null; // what follows from who was cast: amounts, witnesses
   const opts = [];
   for (const o of def.opts) if (!o.need || o.need(S, c, sc, a)) opts.push([o.id, sceneText(S, sc, o.label), sceneText(S, sc, o.then)]);
   if (!opts.some(o => o[0] === def.def)) return null;
   const Z = sceneState(S);
   sc.id = ++Z.id; Z.last = S.tick;
+  if (def.cool) (Z.cool || (Z.cool = {}))[def.key] = S.tick;
   const who = sc.cast[def.who || Object.keys(sc.cast)[0]];
   const x = ask(S, 'scene', { title: sceneText(S, sc, def.title), why: [].concat(sceneText(S, sc, def.why) || []).filter(Boolean), opts, def: def.def, scene: sc.id, who,
     until: S.tick + (def.days || ASK_DAYS.scene), ev: c.ev });
@@ -19470,7 +19623,7 @@ function sceneResolve(S, a, x, opt, late, said) {
   sceneDo(S, sc, eff);
   const words = sceneText(S, sc, text) || sceneText(S, sc, (def.opts.find(p => p.id === opt) || {}).label);
   const g = S._g.get(sc.g), P = g && g.home ? g.home : a;
-  sc.ev = (def.loud ? log : note)(S, 'arc', words, P.x, P.y, g ? g.hue : 0, { who: [a.id, ...Object.values(sc.cast)], gs: g ? [g.id] : [], why: [].concat(sceneText(S, sc, def.why) || []).join('; ') || undefined, causes: [sc.c.ev].filter(Boolean) }).id;
+  sc.ev = (def.loud ? log : note)(S, 'arc', words, P.x, P.y, g ? g.hue : 0, { who: [a.id, ...Object.values(sc.cast)], gs: g ? [g.id] : [], ...(def.private && { secret: 'confidence', know: [a.id] }), why: [].concat(sceneText(S, sc, def.why) || []).join('; ') || undefined, causes: [sc.c.ev, sc.c.disclosure, sc.c.silence && oathById(S, sc.c.silence)?.ev].filter(Boolean) }).id;
   sceneKeep(S, sc);
   const St = S.stats.scenes || (S.stats.scenes = {}); St.done = (St.done || 0) + 1;
   return said(words);
@@ -19479,12 +19632,20 @@ function sceneResolve(S, a, x, opt, late, said) {
 /* --- the doors: what a scene may do to the world --- */
 // effects: ['trust', A, B, d] A trusts B by d · ['bond', A, B, kind, why, s] · ['grain', A, B, v | '=key' | 'all']
 //   · ['rep', A, d] · ['bio', A, kind, text] · ['mem', key, value] · ['oathDue', '=key', days] · ['oathPay', '=key', 'all' | v]
+//   · ['trustAll', '=ids', B, d] each of them trusts B by d · ['vow', A, B, {do, v}, days] A vows before c.wit (Ш4)
 function sceneVal(sc, v) { return typeof v === 'string' && v[0] === '=' ? sc.c[v.slice(1)] : v; }
 function sceneDo(S, sc, eff) {
   const P = r => scenePerson(S, sc, r);
   for (const e of eff) {
     const [k] = e;
-    if (k === 'trust') { const A = P(e[1]), B = P(e[2]); if (A && B) bump(A, B, sceneVal(sc, e[3])); }
+    if (k === 'silence') {
+      const o = oathGive(S, { k, by: S.hero.id, to: P(e[1]).id, what: { secret: sceneVal(sc, e[2]) }, due: S.tick + e[3] });
+      if (o) sc.c.silence = o.id;
+    } else if (k === 'reveal') {
+      const r = reveal(S, sceneVal(sc, e[3]), P(e[2]).id, { from: P(e[1]).id });
+      if (r.ok) sc.c.disclosure = r.ev;
+    } else if (k === 'hush') rumorHush(S, P(e[1]).id, sceneVal(sc, e[2]));
+    else if (k === 'trust') { const A = P(e[1]), B = P(e[2]); if (A && B) bump(A, B, sceneVal(sc, e[3])); }
     else if (k === 'bond') { const A = P(e[1]), B = P(e[2]); if (A && B) bond(S, A, B, e[3], sceneText(S, sc, e[4]), e[5]); }
     else if (k === 'rep') { const A = P(e[1]); if (A) A.rep = clamp((A.rep || 0) + sceneVal(sc, e[2]), -1, 1); }
     else if (k === 'bio') { const A = P(e[1]); if (A) bio(S, A, e[2], sceneText(S, sc, e[3])); }
@@ -19493,6 +19654,13 @@ function sceneDo(S, sc, eff) {
       const A = P(e[1]), B = P(e[2]); if (!A || !B) continue;
       const want = e[3] === 'all' ? A.wealth : sceneVal(sc, e[3]), v = Math.max(0, Math.min(want, A.wealth));
       A.wealth -= v; B.wealth += v; sc.c.given = Math.round(v * 10) / 10;
+    } else if (k === 'trustAll') { const B = P(e[2]); if (B) for (const id of sceneVal(sc, e[1]) || []) { const A = S._a.get(id); if (A && A !== B) bump(A, B, sceneVal(sc, e[3])); } }
+    else if (k === 'vow') {
+      // ['vow', by, to, {do, v?}, days, '=witnesses' (c.wit by default)]: a vow before the scene's witnesses into the register of words
+      const A = P(e[1]), B = P(e[2]); if (!A || !B) continue;
+      const w = e[3], what = { do: w.do, g: sc.g }; if (w.v !== undefined) what.v = sceneVal(sc, w.v);
+      const o = oathGive(S, { k: 'vow', by: A.id, to: B.id, what, due: S.tick + sceneVal(sc, e[4]), wit: (sceneVal(sc, e[5] || '=wit') || []).filter(id => id !== A.id && id !== B.id && S._a.has(id)) });
+      if (o) { sc.c.vow = o.id; sc.c.vowText = oathText(S, o); }
     } else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
     else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathPay(S, o, e[2] === 'all' ? Infinity : sceneVal(sc, e[2])); }
   }
@@ -19503,7 +19671,8 @@ function heroScenes(S) {
   const Z = S.scenes; if (!S.hero) return null;
   const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, cast: Object.entries(sc.cast).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
     opt: sc.opt || null, roll: sc.roll || null, why: sc.why || '', ask: sc.ask, ev: sc.ev || null });
-  return { open: Z ? Z.open.map(row) : [], done: Z ? Z.done.map(row) : [], gap: SCENE_GAP, next: Z ? Math.max(0, Z.last + SCENE_GAP - S.tick) : 0 };
+  const visible = sc => sc.privateTo == null || sc.privateTo === S.hero.id;
+  return { open: Z ? Z.open.filter(visible).map(row) : [], done: Z ? Z.done.filter(visible).map(row) : [], gap: SCENE_GAP, next: Z ? Math.max(0, Z.last + SCENE_GAP - S.tick) : 0 };
 }
 
 /* ---------- the first scene: a word's term is near and the grain is short (Ш1 + Ш2) ---------- */
@@ -19539,6 +19708,82 @@ sceneAdd({
       do: [['mem', 'oath.short:{=oath}', 1]], say: '{hero} молчит о слове, данном {to.dat}' }
   ],
   def: 'c', days: 3
+});
+/* ---------- Ш4 «Пир и похвальба»: what is said at the table is a word before everyone (кампания v2) ---------- */
+// A feast is the world's own (57-beer: the harvest feast, a wedding, a house-raising; not a wake). When the hero sits at
+// the table the cups go round and somebody boasts. A boast here is a vow in the register of words (58-oaths, kind
+// 'vow'): every guest of weight heard it, so keeping it raises the hero and breaking it costs him before all of them.
+// The hero chooses: vow grain to the common store, vow to raise his own house, cut the boaster down, only listen — and
+// then the boaster vows himself, a word the hero will see kept or broken. Drinking more for courage is the one risk the
+// hero takes of his own will: the hop may make him merry, or say more than he meant. No vow is ever put in his mouth
+// without that choice. The scene is bound to the feast: the same village, the guests who were at the table, the day of
+// it; the hidden rolls are the die of drama (58-scene), not the world's.
+const FEAST_VOW_DAYS = 240;          // a grain vow: till the next harvest feast or so
+const FEAST_HOUSE_DAYS = 360;        // a house: within a year
+const FEAST_WIT = 6;                 // the guests of weight who will remember a vow
+// the hero at a feast (57-beer beerAt): remembered for a day or two, for the scene
+function feastSeen(S, g, guests, kind, ev) {
+  const H = S.hero; if (!H || H.dead || kind === 'wake' || kind === 'tavern') return;
+  if (!guests.some(m => m && m.id === H.id)) return;
+  H.feast = { g: g.id, kind, t: S.tick, guests: guests.filter(m => m && m.age >= 16).map(m => m.id).slice(0, 24), ev: ev && typeof ev === 'object' ? ev.id : ev || undefined };
+}
+const feastOwnHouse = (S, a) => { const g = S._g.get(a.group), h = g && houseOf(g, a.house); return !!(h && h.owner === a.id && !h.ruined); };
+sceneAdd({
+  key: 'feast.boast', who: 'boaster', near: ['boaster'], cool: 60,
+  when(S, a) {
+    const F = S.hero.feast;
+    if (!F || S.tick - F.t > 1 || a.group !== F.g || (S.scenes && S.scenes.mem[`feast:${F.g}:${F.t}`])) return null;
+    const g = S._g.get(F.g); if (!g || g.dead) return null;
+    return { g: F.g, t: F.t, gname: g.name, kindWord: BEER_KIND[F.kind] || 'пир', guests: F.guests.filter(id => S._a.has(id)), ev: F.ev };
+  },
+  roles: {
+    host: (S, c) => { const g = S._g.get(c.g), L = g && S._a.get(g.leader); if (L && L.id !== S.hero.id && c.guests.includes(L.id)) return L.id;
+      return c.guests.map(id => S._a.get(id)).filter(m => m && m.id !== S.hero.id).sort((x, y) => y.age - x.age || x.id - y.id).map(m => m.id)[0]; },
+    // the boaster: one of the three most ambitious grown men and women at the table
+    boaster: (S, c, sc) => c.guests.map(id => S._a.get(id)).filter(m => m && m.age >= 18 && m.id !== S.hero.id && m.id !== sc.cast.host)
+      .sort((x, y) => (y.ambition || 0) - (x.ambition || 0) || x.id - y.id).slice(0, 3).map(m => m.id)
+  },
+  place: (S, c) => c.g,
+  need(S, c, sc, a) { return a.group !== c.g ? 'вы уже не в той деревне' : ''; },
+  prep(S, c, sc, a) {
+    const B = S._a.get(sc.cast.boaster);
+    c.wit = c.guests.map(id => S._a.get(id)).filter(m => m && m.age >= 18 && m.id !== a.id && m.id !== sc.cast.boaster && m.id !== sc.cast.host)
+      .sort((x, y) => (y.rep || 0) + (y.status || 0) * 0.1 - (x.rep || 0) - (x.status || 0) * 0.1 || x.id - y.id).slice(0, FEAST_WIT).map(m => m.id);
+    c.witH = c.wit.concat([a.id]);
+    c.vn = clamp(Math.round(a.wealth * 0.4) + 1, 2, 12); c.v = fmtM(c.vn);
+    c.v2n = c.vn * 2; c.v2 = fmtM(c.v2n);
+    c.bvn = clamp(Math.round(B.wealth * 0.3) + 1, 1, 10);
+    c.dueG = date(S.tick + FEAST_VOW_DAYS, S.climate); c.dueH = date(S.tick + FEAST_HOUSE_DAYS, S.climate);
+    c.n = c.wit.length;
+    (S.scenes || sceneState(S)).mem[`feast:${c.g}:${c.t}`] = 1;
+  },
+  title: 'Пир в «{=gname}» ({=kindWord}): чаши идут по кругу',
+  why: (S, c, sc) => { const B = S._a.get(sc.cast.boaster), Ho = S._a.get(sc.cast.host);
+    return [`${B.name} уже ${fem(B, 'поднялся', 'поднялась')} с чашей: за столом ждут, кто скажет следующим`,
+      `сказанное за столом слышат ${Ho ? `${Ho.name} и ` : ''}ещё ${c.n} ${pl(c.n, 'человек', 'человека', 'человек')} — потом спросят`]; },
+  opts: [
+    { id: 'a', label: 'Поднять чашу и пообещать внести {=v} зерна в общий амбар до {=dueG}', then: 'Это обет при всех. Сдержите — запомнят, нарушите — запомнят тоже.',
+      do: [['vow', 'hero', 'host', { do: 'grain', v: '=vn' }, FEAST_VOW_DAYS], ['trustAll', '=wit', 'hero', 0.03]],
+      say: '{hero} поднимает чашу на пиру и при всех обещает {=vowText}' },
+    { id: 'b', label: 'Поклясться поставить свою избу до {=dueH}', then: 'Обет при всех. Изба встанет — обет сдержан сам.',
+      need: (S, c, sc, a) => !feastOwnHouse(S, a),
+      do: [['vow', 'hero', 'host', { do: 'house' }, FEAST_HOUSE_DAYS], ['trustAll', '=wit', 'hero', 0.03]],
+      say: '{hero} клянётся на пиру в «{=gname}» при всех {=vowText}' },
+    { id: 'c', label: 'Выпить ещё и сказать от души', then: 'Хмель может выручить, а может сказать за вас больше, чем вы хотели бы обещать.',
+      roll: { p: 0.5,
+        win: [['trustAll', '=wit', 'hero', 0.05]], winSay: '{hero} говорит на пиру складно и смешно: за столом смеются и пьют за {hero.acc}',
+        lose: [['vow', 'hero', 'host', { do: 'grain', v: '=v2n' }, FEAST_VOW_DAYS]], loseSay: 'Хмель говорит за {hero.acc}: на пиру {hero?он|она} при всех обещает {=vowText}' } },
+    { id: 'd', label: 'Осадить {boaster.acc}: пусть сначала сделает, потом хвастает', then: 'Поддержит стол — хвастун потеряет лицо. Не поддержит — посмеются над вами.',
+      roll: { p: (S, c, sc, a) => clamp(0.4 + ((a.rep || 0) - (S._a.get(sc.cast.boaster).rep || 0)) * 0.6, 0.15, 0.8),
+        win: [['rep', 'boaster', -0.03], ['rep', 'hero', 0.02], ['bond', 'boaster', 'hero', 'rival', 'осадил на пиру при всех', 0.35]],
+        winSay: '{hero} осаживает {boaster.acc} на пиру: стол смеётся над хвастуном',
+        lose: [['rep', 'hero', -0.02], ['trust', 'boaster', 'hero', -0.05]],
+        loseSay: '{hero} пытается осадить {boaster.acc} на пиру, но смеются над {hero.ins}' } },
+    { id: 'e', label: 'Слушать, как хвастают другие', then: '{boaster} даст обет при всех. Сдержит или нет — увидите.',
+      do: [['vow', 'boaster', 'host', { do: 'grain', v: '=bvn' }, FEAST_VOW_DAYS, '=witH']],
+      say: '{boaster} на пиру при всех {boaster?обещает|обещает} {=vowText}' }
+  ],
+  def: 'e', days: 2
 });
 /* ---------- Случаи сезона: что бывает, пока герой занят своим делом (модель m83) ---------- */
 // The author played «Дело на сезон»: «the direction is right, but it is all too crude, too little variety». A season was
@@ -20314,6 +20559,195 @@ function heroSeason(S) {
   }
   return { now, past: (H.seasons || []).slice(), name: SEASON_ACC, habit: habitView(S) };
 }
+/* Ш3. A fact has witnesses. A report has a chain of tellers and may be wrong (57-rumor).
+   Neither the first report nor its repetition is proof. Only an explicit confidence gives the fact.
+   56-secrets owns the earlier, separate affair/theft evidence and its internal knows(ev, a). */
+const factById = (S, id) => (S.secretsP || []).find(f => f.id === id);
+const knowsFact = (S, who, id) => !!factById(S, id)?.knows.includes(who);
+function secretOf(S, id) {
+  return (S.secretsP || []).filter(f => f.knows.includes(id)).map(f => ({
+    id: f.id, k: f.k, about: f.about, since: f.since, knows: f.knows.slice(), text: f.text,
+    x: f.x, y: f.y, g: f.g, ev: f.ev, rumor: f.rumor
+  }));
+}
+// For story authors only. The origin is an actual event, never text supplied by a player command.
+function secretMake(S, spec) {
+  const e = eventById(S, spec.ev), a = S._a.get(spec.about);
+  if (!e || !a || typeof spec.k !== 'string' || !spec.k || typeof spec.text !== 'string' || !spec.text || !Array.isArray(spec.knows) || !spec.knows.length ||
+      !spec.knows.every(id => S._a.has(id)) || (spec.versions && (!Array.isArray(spec.versions) || !spec.versions.every(v => typeof v === 'string' && v)))) return null;
+  const facts = S.secretsP || (S.secretsP = []);
+  const old = facts.find(f => f.ev === e.id && f.k === spec.k);
+  if (old) return old.id;
+  const f = { id: facts.length + 1, k: spec.k, about: a.id, since: S.tick, knows: [...new Set(spec.knows)],
+    text: spec.text, x: e.x ?? a.x, y: e.y ?? a.y, g: a.group || null, ev: cite(S, e.id), trail: [] };
+  f.initial = f.knows.length; facts.push(f);
+  f.rumor = rumorStart(S, f, spec.versions || []);
+  return f.id;
+}
+// A grain promise exchanged in private. What spreads is the original promise, even after partial payment.
+function grainConfidence(S, o, a, b) {
+  const text = a.name + ' ' + fem(a, 'обещал', 'обещала') + ' ' + nameCase(b, 'dative') + ' ' + fmtM(o.what.v) + ' зерна';
+  o.secretId = secretMake(S, { k: 'grain', ev: o.ev, about: b.id, knows: [a.id, b.id], text,
+    versions: [a.name + ' ' + fem(a, 'обещал', 'обещала') + ' семье ' + nameCase(b, 'genitive') + ' половину урожая',
+      'за хлеб ' + nameCase(a, 'genitive') + ' весь двор ' + nameCase(b, 'genitive') + ' теперь в кабале'] });
+}
+// A personal visit must be possible. NPC gossip has the stricter, local rule in rumorMonth.
+function confidenceCheck(S, from, to) {
+  const a = S._a.get(from), b = S._a.get(to);
+  if (!a || !b) return 'одного из собеседников уже нет';
+  if (a === b) return 'нужен другой собеседник';
+  const m = meetOf(S, a, b);
+  return m.ok ? '' : m.why;
+}
+function silenceOath(S, by, id) {
+  return (S.oaths || []).find(o => o.by === by && o.k === 'silence' && o.st === 'open' && o.what.secret === id);
+}
+function canSeal(S, by, to, id) {
+  if (!knowsFact(S, by, id)) return 'вы не знаете этой тайны';
+  if (!knowsFact(S, to, id)) return 'собеседник не знает этой тайны';
+  if ((S.oaths || []).some(o => o.k === 'silence' && o.by === by && o.what.secret === id)) return 'вы уже давали слово молчать об этом';
+  if ((S.oaths || []).filter(o => o.by === by && o.st === 'open').length >= OATH_MAX) return 'слишком много слов в силе';
+  return confidenceCheck(S, by, to);
+}
+// Called only AFTER a new listener learned something. A broken promise never exposes its contents to the village.
+function silenceBreach(S, f, from, to, ev) {
+  const o = silenceOath(S, from, f.id);
+  if (!o || o.to === to) return;
+  o.disclosure = ev;
+  oathEnd(S, o, 'broken', 'тайна перешла из уст в уста');
+}
+function reveal(S, secretId, to, how) {
+  const f = factById(S, secretId), from = how?.from;
+  if (!f || !f.knows.includes(from)) return { ok: false, why: 'рассказчик не знает этой тайны' };
+  const why = confidenceCheck(S, from, to);
+  if (why) return { ok: false, why };
+  if (f.knows.includes(to)) return { ok: false, why: 'собеседник уже знает правду' };
+  const a = S._a.get(from), b = S._a.get(to);
+  const prev = f.trail.find(x => x.to === from)?.ev || f.ev;
+  const ev = confidenceNote(S, a, b, 'доверяет тайну', prev);
+  f.knows.push(to);
+  f.trail.push({ from, to, t: S.tick, ev });
+  silenceBreach(S, f, from, to, ev);
+  return { ok: true, ev };
+}
+function confidenceNote(S, a, b, what, prev) {
+  const g = S._g.get(b.group), p = g?.home || b;
+  return note(S, 'secret', a.name + ' ' + what + ' ' + nameCase(b, 'dative'), p.x, p.y, g?.hue || 0,
+    { secret: 'confidence', know: [a.id, b.id], who: [a.id, b.id], causes: [prev] }).id;
+}
+function confidenceCmd(S, o, rumor) {
+  const a = S._a.get(o.by);
+  if (!a || !deciding(S, a)) return { ok: false, why: 'говорить можно лишь за себя' };
+  return rumor ? tell(S, a.id, o.to, o.id) : reveal(S, o.id, o.to, { from: a.id });
+}
+// Unlike secretOf (for scene predicates), this view never names other witnesses or a hidden source.
+function heroSecrets(S) {
+  const id = S.hero?.id;
+  if (!S._a.has(id)) return [];
+  return (S.secretsP || []).filter(f => f.knows.includes(id)).map(f => {
+    const x = f.trail.find(t => t.to === id), o = silenceOath(S, id, f.id);
+    return { id: f.id, k: f.k, text: f.text, about: f.about, x: f.x, y: f.y, g: f.g,
+      since: x?.t ?? f.since, from: x?.from ?? null, fromName: x ? nameOf(S, x.from) : null,
+      silence: o?.id ?? null, due: o?.due ?? null, rumor: f.rumor };
+  });
+}
+function confidenceRefs(S, keep) {
+  for (const f of S.secretsP) {
+    keep.add(f.ev);
+    for (const t of f.trail) keep.add(t.ev);
+  }
+  for (const r of S.rumors) for (const h of r.heard) keep.add(h.ev);
+  for (const o of S.oaths || []) if (o.k === 'silence') {
+    keep.add(o.ev);
+    if (o.endEv) keep.add(o.endEv);
+  }
+}
+
+// The first playable confidence. Only a real unobserved promise, with a third person at home.
+// No forced vow on timeout. The villager at the door does not learn anything unless invited.
+function confidenceWitness(S, a, b, f) {
+  const g = S._g.get(a.group);
+  if (!g?.home || !b || a.group !== b.group || awayOf(S, a) || awayOf(S, b)) return null;
+  return g.members.map(id => S._a.get(id)).find(p => p && p !== a && p !== b &&
+    p.age >= 16 && !awayOf(S, p) && !f.knows.includes(p.id));
+}
+sceneAdd({
+  key: 'confidence.sack', private: true, who: 'neighbor', near: ['neighbor', 'visitor'],
+  when(S, a) {
+    if (!S.secretsP || S.scenes?.mem['confidence.sack']) return null;
+    for (const o of S.oaths || []) {
+      if (o.by !== a.id || !o.secretId || o.st !== 'open' || o.due - S.tick < 24 || S.tick - o.t > 7) continue;
+      const f = factById(S, o.secretId), b = S._a.get(o.to);
+      if (!f || f.knows.length !== 2 || rumorById(S, f.rumor).heard.length || canSeal(S, a.id, o.to, f.id)) continue;
+      const visitor = confidenceWitness(S, a, b, f);
+      if (visitor) return { oath: o.id, secret: f.id, ev: f.ev, neighbor: b.id, visitor: visitor.id, grain: fmtM(o.what.v) };
+    }
+    return null;
+  },
+  roles: { neighbor: (S, c) => c.neighbor, visitor: (S, c) => c.visitor },
+  need(S, c, sc, a) {
+    const o = oathById(S, c.oath);
+    if (a.group !== sc.g || o?.by !== a.id || o.st !== 'open' || o.to !== c.neighbor) return 'разговор о зерне уже позади';
+    if (canSeal(S, a.id, c.neighbor, c.secret) || awayOf(S, S._a.get(c.visitor)) ||
+        factById(S, c.secret).knows.length !== 2 || rumorById(S, factById(S, c.secret).rumor).heard.length) return 'с глазу на глаз поговорить уже нельзя';
+    return '';
+  },
+  title: 'Только не при людях',
+  why: ['Вы обещали {neighbor.dat} {=grain} зерна. Сегодня {neighbor} у вашей двери с пустым мешком.',
+    '«Пообещай, что месяц никому ни слова. Дома думают, я ещё могу их прокормить».',
+    'Снаружи стучит {visitor}.'],
+  opts: [
+    { id: 'a', label: '«Месяц буду нем как рыба»', then: 'Дадите второе слово. Выдать тайну теперь значит нажить врага.',
+      do: [['silence', 'neighbor', '=secret', 30], ['mem', 'confidence.sack', 1]],
+      say: 'Вы дали слово молчать. За дверью перестали стучать.' },
+    { id: 'b', label: 'Впустить {visitor.acc} и рассказать об уговоре', then: 'У разговора появится свидетель. {neighbor} запомнит, как вы обошлись с просьбой.',
+      do: [['reveal', 'hero', 'visitor', '=secret'], ['trust', 'neighbor', 'hero', -0.12], ['mem', 'confidence.sack', 1]],
+      say: '{visitor} теперь знает об уговоре. {neighbor} сворачивает мешок и уходит.' },
+    { id: 'c', label: '«Речь шла о зерне. Больше ничего»', then: 'Новых обещаний не даёте. Гость за дверью ничего не узнает.',
+      do: [['mem', 'confidence.sack', 1]], say: 'Разошлись без нового уговора.' }
+  ], def: 'c'
+});
+
+// The cost of keeping quiet. A listener may ask about an accurate report too.
+// Correcting it is a real disclosure. Defiance is a real refusal; silence never speaks for the player.
+function rumorQuestion(S, c, a) {
+  const f = factById(S, c.secret), b = S._a.get(c.listener);
+  return b && f && b.group === a.group && !awayOf(S, a) && !awayOf(S, b) &&
+    knowsFact(S, a.id, f.id) && !f.knows.includes(b.id) && !!silenceOath(S, a.id, f.id);
+}
+sceneAdd({
+  key: 'confidence.price', private: true, who: 'listener', near: ['listener'],
+  when(S, a) {
+    if (!S.rumors || S.scenes?.mem['confidence.price']) return null;
+    for (const o of S.oaths || []) {
+      if (o.k !== 'silence' || o.st !== 'open' || o.by !== a.id || o.due - S.tick < 5) continue;
+      const f = factById(S, o.what.secret);
+      if (!f || f.k !== 'grain') continue;
+      const r = rumorById(S, f.rumor);
+      for (const h of r.heard) {
+        if (h.hushed != null || S.tick - h.t > 30) continue;
+        const c = { secret: f.id, listener: h.to, rumor: r.id, ev: h.ev, words: r.versions[h.version], truth: f.text };
+        if (rumorQuestion(S, c, a)) return c;
+      }
+    }
+    return null;
+  },
+  roles: { listener: (S, c) => c.listener },
+  need: (S, c, sc, a) => a.group === sc.g && rumorQuestion(S, c, a) ? '' : 'разговор потерял смысл',
+  title: 'Деревня уже всё посчитала',
+  why: ['{listener} останавливает вас у дороги. «Говорят, {=words}. Так ли?»',
+    'Вы знаете, как было на самом деле. И дали слово молчать.'],
+  opts: [
+    { id: 'a', label: 'Рассказать, как было', then: 'Правда выйдет наружу. Вы нарушите слово. Уговор был такой — {=truth}.',
+      do: [['reveal', 'hero', 'listener', '=secret'], ['mem', 'confidence.price', 1]],
+      say: 'Вы называете точную меру. {listener} кивает. А ведь вы обещали молчать.' },
+    { id: 'b', label: '«Ещё раз услышу — буду знать, чей язык»', then: '{listener} перестанет разносить эту весть, но затаит обиду. Других это не остановит.',
+      do: [['hush', 'listener', '=rumor'], ['trust', 'listener', 'hero', -0.08], ['mem', 'confidence.price', 1]],
+      say: '{listener} уходит. В спину вам летит «Больше ты от меня ни слова не услышишь».' },
+    { id: 'c', label: 'Промолчать', then: 'Слово останется в силе. Весть может пойти дальше.',
+      do: [['mem', 'confidence.price', 1]], say: 'Вы проходите мимо. Своя версия у деревни уже есть.' }
+  ], def: 'c'
+});
 /* ---------- Хворь ребёнка (к «можно играть», шаг 3: рычаг против детских смертей) ----------
    The world takes a child by one roll a month against the risks of its age, dirty water, thirst, hunger, plague and the
    road (families, 52-people). Measured on 8 islands × 20 years: nine deaths in ten are the risk of age alone (the first
@@ -21183,8 +21617,11 @@ const HERO_CMD = {
   vouch: { args: { by: 'id', to: 'id' }, run: (S, o) => vouchCmd(S, o) },
   // КМ10.3: promise the village something before the gathering; as chief the word is the terms of your rule
   promise: { args: { by: 'id', k: ['share', 'raid', 'custom', 'houses'] }, run: (S, o) => promiseCmd(S, o) },
+  // Ш3: taking someone into one's confidence, or just passing a story on
+  reveal: { args: { by: 'id', to: 'id', id: 'id' }, run: (S, o) => confidenceCmd(S, o, false) },
+  tell: { args: { by: 'id', to: 'id', id: 'id' }, run: (S, o) => confidenceCmd(S, o, true) },
   // Ш1 «Слова»: give a word to a person (at a meeting, before witnesses or eye to eye), keep it, take it back
-  oath: { args: { by: 'id', to: 'id', k: ['grain', 'vow', 'vote', 'testament', 'ban', 'silence'], v: 'num', days: 'num', open: 'bool' }, run: (S, o) => oathCmd(S, o) },
+  oath: { args: { by: 'id', to: 'id', k: ['grain', 'vow', 'vote', 'testament', 'ban', 'silence'], secret: 'id', v: 'num', days: 'num', open: 'bool' }, run: (S, o) => oathCmd(S, o) },
   oathkeep: { args: { by: 'id', to: 'id', id: 'id' }, run: (S, o) => oathKeepCmd(S, o) },
   oathoff: { args: { by: 'id', id: 'id' }, run: (S, o) => oathOffCmd(S, o) },
   // m84: a chief sets his own share of the common grain
@@ -21412,6 +21849,7 @@ function step(S, plans) {
   inflow(S);
   resolveBeerDeaths(S);
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
+  if (S.rumors && S.tick % 30 === 0) rumorMonth(S);
   if (S.hero) { heroDay(S); seasonDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); }
   if (S.hero) scenesDay(S); // Ш2: a scene may begin; an open one no longer true to the world falls away
   if (S.oaths) oathsDay(S); // Ш1: the terms of given words (the register exists only once a word is given) // КМ1.3: what the hero came to know today
@@ -22758,7 +23196,7 @@ function restore(str) {
   return S;
 }
 
-return { heroScenes, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

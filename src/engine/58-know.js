@@ -25,7 +25,7 @@ const KNOW_KEEP = new Set(['self', 'told', 'deal', 'kin']);
 function heroLearn(S, H, id, t, how) {
   if (H.ev[id]) return;
   H.ev[id] = [t, how];
-  if (KNOW_KEEP.has(how)) { const ev = eventById(S, id); if (ev) (H.mem || (H.mem = {}))[id] = { t: ev.t, type: ev.type, text: ev.text, why: ev.why || '' }; }
+  if (KNOW_KEEP.has(how)) { const ev = eventById(S, id); if (ev) (H.mem || (H.mem = {}))[id] = { t: ev.t, type: ev.type, text: ev.text, why: ev.why || '', ...(ev.secret === 'confidence' && { private: true }) }; }
 }
 // the end of every day: what the hero came to know today
 function heroDay(S) {
