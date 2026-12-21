@@ -135,25 +135,44 @@ function collectFishingBoats(W0, now) {
           unloading: false, g
         });
       } else {
-        // Resting at pier or beached at launch
+        // Г6: Natural mooring right alongside pier or wooden jetty (мостки), overflow boats pulled onto flanking shore
         const side = idx % 2 === 0 ? 1 : -1;
-        const row = Math.floor(idx / 2);
-        let bx, by, ang;
+        const jitter = (((idx * 37 + g.id * 13) % 11) - 5) * 0.032;
+        let bx, by, ang, mooredAtPier = false;
         if (launch.pier) {
-          bx = launch.x + dir.x * (8.4 + row * 7.2) + px * side * 5.0;
-          by = launch.y + dir.y * (8.4 + row * 7.2) + py * side * 5.0;
-          ang = seaAng;
+          if (idx < 4) {
+            const row = Math.floor(idx / 2);
+            bx = launch.x + dir.x * (5.2 + row * 5.6) + px * side * (4.4 + (idx % 2) * 0.4);
+            by = launch.y + dir.y * (5.2 + row * 5.6) + py * side * (4.4 + (idx % 2) * 0.4);
+            ang = seaAng + jitter;
+            mooredAtPier = true;
+          } else {
+            const slot = Math.floor((idx - 4) / 2);
+            const shoreOff = 10.5 + slot * 6.8 + ((idx * 17) % 3) * 0.9;
+            bx = launch.x - dir.x * 1.2 + px * side * shoreOff;
+            by = launch.y - dir.y * 1.2 + py * side * shoreOff;
+            ang = seaAng + side * 0.22 + jitter;
+          }
         } else {
-          const spread = (idx - (view.boats.length - 1) / 2) * 6.5;
-          bx = launch.x - dir.x * 1.5 + px * spread;
-          by = launch.y - dir.y * 1.5 + py * spread;
-          ang = seaAng;
+          if (idx < 2) {
+            // Snug beside the Г6 wooden fishing jetty (мостки)
+            bx = launch.x + dir.x * 4.8 + px * side * 3.4;
+            by = launch.y + dir.y * 4.8 + py * side * 3.4;
+            ang = seaAng + jitter;
+            mooredAtPier = true;
+          } else {
+            const slot = Math.floor((idx - 2) / 2);
+            const shoreOff = 8.2 + slot * 6.4;
+            bx = launch.x - dir.x * 1.0 + px * side * shoreOff;
+            by = launch.y - dir.y * 1.0 + py * side * shoreOff;
+            ang = seaAng + side * 0.20 + jitter;
+          }
         }
         const unloading = !!(v && S.minute >= v.land && S.minute <= v.land + 22);
         out.push({
           id: boat.id, x: bx, y: by, a: ang,
           atSea: false, crew: 0, fishing: false,
-          unloading, pier: !!launch.pier, g
+          unloading, pier: mooredAtPier, g
         });
       }
     }
@@ -267,6 +286,36 @@ function renderSeaVessels3D(W0, now) {
     }
     setInst3(V3.hull, hb, bx, hullY + (glbBoat ? 0 : 0.45), by, 0.56, 0.58, 0.60, -b.a, pitch, roll);
     V3.hull.setColorAt(hb++, colFishHull);
+  }
+
+  // 2b. Г6: Honest bank-moored fishing skiffs for river/cove villages with g.fboats > 0 and no sea launch
+  for (const rm of V3.g6?.riverMoorings || []) {
+    const px = -rm.dy, py = rm.dx, baseAng = Math.atan2(rm.dy, rm.dx);
+    for (let idx = 0; idx < rm.count && hb < maxH; idx++) {
+      const side = idx % 2 === 0 ? 1 : -1;
+      const jitter = (((idx * 29 + rm.g.id * 11) % 9) - 4) * 0.04;
+      let bx, by, afloat = false;
+      if (idx < 2) {
+        bx = rm.x + rm.dx * 4.5 + px * side * 3.1;
+        by = rm.y + rm.dy * 4.5 + py * side * 3.1;
+        afloat = true;
+      } else {
+        const slot = Math.floor((idx - 2) / 2);
+        bx = rm.x - rm.dx * 0.6 + px * side * (7.2 + slot * 5.8);
+        by = rm.y - rm.dy * 0.6 + py * side * (7.2 + slot * 5.8);
+      }
+      const phase = now / 620 + bx * 0.08 + by * 0.06;
+      const bob = afloat && !reduce ? Math.sin(phase) * 0.14 * seaSwell : 0;
+      const roll = afloat && !reduce ? Math.cos(phase * 0.85) * 0.03 * seaSwell : 0;
+      let hullY = wy + (glbBoat ? -0.14 : 0.22) + bob;
+      if (!afloat) {
+        const sn = snapBoatToShore(bx, by, rm.dx, rm.dy);
+        if (!sn) continue;
+        bx = sn.x; by = sn.y; hullY = sn.yPos;
+      }
+      setInst3(V3.hull, hb, bx, hullY + (glbBoat ? 0 : 0.42), by, 0.50, 0.52, 0.54, -(baseAng + jitter), 0, roll);
+      V3.hull.setColorAt(hb++, colFishHull);
+    }
   }
 
   // 3. Overseas trading ships (large broad clinker merchant cog + tall warm ochre-cream sail)
