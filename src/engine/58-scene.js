@@ -16,6 +16,7 @@
 // S.scenes = { id, last, open: [records], done: [last records], mem: {key: value}, drama }
 // a record: { id, key, t, cast: {role: id}, c: {serializable context}, g, st: 'open'|'done'|'gone', ask, opt, roll, ev }
 const SCENE_GAP = 12;               // days between two scenes at least
+const SCENE_FOLLOW = 2;            // a scene that follows straight from the last (the morning after a feast) waits only this
 const SCENE_DONE = 30;              // finished scenes kept for the page and the checks
 const SCENES = {};                  // key -> definition
 ASK_OPT.push('d', 'e');
@@ -42,8 +43,8 @@ const sceneState = S => S.scenes || (S.scenes = { id: 0, last: -1e9, open: [], d
 const scenePerson = (S, sc, role) => role === 'hero' ? S._a.get(S.hero.id) : S._a.get(sc.cast[role]);
 const SCENE_CASE = { gen: 'genitive', dat: 'dative', acc: 'accusative', ins: 'instrumental', pre: 'prepositional' };
 function sceneText(S, sc, t) {
-  if (Array.isArray(t)) return t.map(line => sceneText(S, sc, line));
-  if (typeof t === 'function') return t(S, sc.c, sc);
+  if (typeof t === 'function') t = t(S, sc.c, sc); // a text drawn from the world now, then filled like any template
+  if (Array.isArray(t)) return t.map(x => sceneText(S, sc, x));
   if (typeof t !== 'string') return '';
   return t.replace(/\{([=a-zA-Z0-9_]+)(?:\.([a-z]+))?(?:\?([^|}]*)\|([^}]*))?\}/g, (m, role, cs, he, she) => {
     if (role[0] === '=') { const v = sc.c[role.slice(1)]; return v == null ? '' : String(v); }
@@ -79,13 +80,19 @@ function scenesDay(S) {
     if (why) { sceneDrop(S, sc, why); continue; }
     if (!(H.asks || []).some(x => x.id === sc.ask)) sceneDrop(S, sc, 'вопрос снят'); // answered elsewhere or lost
   }
-  if (Z && (Z.open.length || S.tick - Z.last < SCENE_GAP)) return;
+  if (Z && Z.open.length) return;
   for (const key in SCENES) {
     const def = SCENES[key];
+    if (Z && S.tick - Z.last < (def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue;
     if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool) continue;
     const c = def.when(S, a);
     if (!c) continue;
-    if (def.p !== undefined && dramaRoll(S, `${key}:begin:${S.tick}`) >= def.p) continue;
+    if (def.p !== undefined) {
+      // a scene that may or may not come: with pKey the die is thrown once for that thing (one vow), not every day
+      const pk = def.pKey ? `p:${key}:${def.pKey(c)}` : null, M = sceneState(S).mem;
+      if (pk && !(pk in M)) M[pk] = dramaRoll(S, pk) < def.p ? 1 : 0;
+      if (pk ? !M[pk] : dramaRoll(S, `${key}:begin:${S.tick}`) >= def.p) continue;
+    }
     if (sceneOpen(S, def, c, a)) return;
   }
 }
@@ -103,6 +110,7 @@ function sceneOpen(S, def, c, a) {
   }
   sc.g = def.place ? def.place(S, c, sc) : a.group;
   if (sceneCheck(S, sc)) return null;
+  sceneState(S); // prep may write the scenes' memory, and this may be the hero's very first scene
   if (def.prep && def.prep(S, c, sc, a) === false) return null; // what follows from who was cast: amounts, witnesses
   const opts = [];
   for (const o of def.opts) if (!o.need || o.need(S, c, sc, a)) opts.push([o.id, sceneText(S, sc, o.label), sceneText(S, sc, o.then)]);
@@ -158,6 +166,7 @@ function sceneResolve(S, a, x, opt, late, said) {
 // effects: ['trust', A, B, d] A trusts B by d · ['bond', A, B, kind, why, s] · ['grain', A, B, v | '=key' | 'all']
 //   · ['rep', A, d] · ['bio', A, kind, text] · ['mem', key, value] · ['oathDue', '=key', days] · ['oathPay', '=key', 'all' | v]
 //   · ['trustAll', '=ids', B, d] each of them trusts B by d · ['vow', A, B, {do, v}, days] A vows before c.wit (Ш4)
+//   · ['store', A, v] grain to the village's common store · ['oathGrain', A, B, v, days] A owes B · ['vowPay', '=vow'] (Ш5)
 function sceneVal(sc, v) { return typeof v === 'string' && v[0] === '=' ? sc.c[v.slice(1)] : v; }
 function sceneDo(S, sc, eff) {
   const P = r => scenePerson(S, sc, r);
@@ -186,7 +195,15 @@ function sceneDo(S, sc, eff) {
       const w = e[3], what = { do: w.do, g: sc.g }; if (w.v !== undefined) what.v = sceneVal(sc, w.v);
       const o = oathGive(S, { k: 'vow', by: A.id, to: B.id, what, due: S.tick + sceneVal(sc, e[4]), wit: (sceneVal(sc, e[5] || '=wit') || []).filter(id => id !== A.id && id !== B.id && S._a.has(id)) });
       if (o) { sc.c.vow = o.id; sc.c.vowText = oathText(S, o); }
-    } else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
+    } else if (k === 'store') { // ['store', A, v]: A gives v grain to the common store of the scene's village
+      const A = P(e[1]), g = S._g.get(sc.g); if (!A || !g || g.dead) continue;
+      const v = Math.max(0, Math.min(sceneVal(sc, e[2]), A.wealth)); A.wealth -= v; g.treasury += v; sc.c.given = Math.round(v * 10) / 10;
+    } else if (k === 'oathGrain') { // ['oathGrain', A, B, v, days]: A now owes B v grain by a term (a loan's word)
+      const A = P(e[1]), B = P(e[2]), v = Math.round(sceneVal(sc, e[3]) * 10) / 10; if (!A || !B || !(v > 0)) continue;
+      const o = oathGive(S, { k: 'grain', by: A.id, to: B.id, what: { v }, due: S.tick + sceneVal(sc, e[4]), wit: [] });
+      if (o) sc.c.loan = o.id;
+    } else if (k === 'vowPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathVowPay(S, o); }
+    else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
     else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathPay(S, o, e[2] === 'all' ? Infinity : sceneVal(sc, e[2])); }
   }
 }
@@ -197,7 +214,7 @@ function heroScenes(S) {
   const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, cast: Object.entries(sc.cast).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
     opt: sc.opt || null, roll: sc.roll || null, why: sc.why || '', ask: sc.ask, ev: sc.ev || null });
   const visible = sc => sc.privateTo == null || sc.privateTo === S.hero.id;
-  return { open: Z ? Z.open.filter(visible).map(row) : [], done: Z ? Z.done.filter(visible).map(row) : [], gap: SCENE_GAP, next: Z ? Math.max(0, Z.last + SCENE_GAP - S.tick) : 0 };
+  return { open: Z ? Z.open.filter(visible).map(row) : [], done: Z ? Z.done.filter(visible).map(row) : [], gap: SCENE_GAP, follow: Object.keys(SCENES).filter(k => SCENES[k].follow), next: Z ? Math.max(0, Z.last + SCENE_GAP - S.tick) : 0 };
 }
 
 /* ---------- the first scene: a word's term is near and the grain is short (Ш1 + Ш2) ---------- */

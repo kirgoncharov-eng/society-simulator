@@ -110,7 +110,8 @@ for (const seed of [5000, 12919, 1234, 777]) {
   const six = gifts => {
     const X = copy(S), m = { v: 5000 }; let paid = 0, spent = 0;
     run(X, m, 360 * 6, Y => {
-      if (!gifts || Y.tick % 30) return; const ay = Y._a.get(hid), gy = ay && Y._g.get(ay.group), cy = ay && SIM.chiefPriest(Y, ay, gy);
+      // checked daily: the gift goes the day his year of silence ends, not up to a month later
+      if (!gifts) return; const ay = Y._a.get(hid), gy = ay && Y._g.get(ay.group), cy = ay && SIM.chiefPriest(Y, ay, gy);
       if (cy && cy.threat && !cy.poor) { q(Y, m, 'shrine', { by: hid }); paid++; spent += cy.price; }
     });
     const ax = X._a.get(hid), gx = X._g.get(gid);

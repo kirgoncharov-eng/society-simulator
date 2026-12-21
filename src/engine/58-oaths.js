@@ -23,7 +23,15 @@ const OATH_INH = { none: 'кончается со смертью', heir: 'пер
 const OATH_KINDS = {
   // native, built in Ш1
   grain: { word: 'слово отдать зерно', group: 'word', ready: true, inh: 'heir',
-    text: (S, o) => `отдать ${fmtM(o.what.v)} зерна до ${date(o.due, S.climate)}` },
+    text: (S, o) => `отдать ${fmtM(o.what.v)} зерна до ${date(o.due, S.climate)}`,
+    // Ш5: a villager who owes grain by a word (a loan taken in a scene) gives it back in the last month of the term if
+    // his store allows, as he pays his vow; the hero gives his own by a command (oathKeepCmd)
+    done(S, o) {
+      const a = S._a.get(o.by), b = S._a.get(o.to);
+      if (!a || !b || (S.hero && S.hero.id === a.id) || S.tick < o.due - 30 || a.wealth < o.what.v + 2) return '';
+      a.wealth -= o.what.v; b.wealth += o.what.v;
+      return `${fmtM(o.what.v)} зерна ${fem(a, 'отдал', 'отдала')} ${nameCase(b, 'dative')}`;
+    } },
   // read from their own places (adapters)
   deal: { word: 'ряд', group: 'deal', ready: true, src: 'S.deals' },
   power: { word: 'обещание сходу', group: 'power', ready: true, src: 'S.hero.promises' },
@@ -126,6 +134,15 @@ function oathPay(S, o, v) {
   return give;
 }
 
+// a grain vow paid into the common store it was vowed to: kept
+function oathVowPay(S, o) {
+  const a = S._a.get(o.by), g = S._g.get(o.what.g), v = o.what.v;
+  if (!a || !g || g.dead || o.st !== 'open' || o.k !== 'vow' || o.what.do !== 'grain' || a.wealth < v) return 0;
+  a.wealth -= v; g.treasury += v;
+  oathEnd(S, o, 'kept', `${fmtM(v)} зерна ${fem(a, 'внёс', 'внесла')} в общий амбар «${g.name}», как ${fem(a, 'обещал', 'обещала')} на пиру`);
+  return v;
+}
+
 /* --- the hero's commands (59-day-intents): give, keep, take back --- */
 function oathCmd(S, o) {
   const a = S._a.get(o.by), b = S._a.get(o.to), K = OATH_KINDS[o.k];
@@ -173,9 +190,7 @@ function oathKeepCmd(S, o) {
     const v = x.what.v, g = S._g.get(x.what.g);
     if (!g || g.dead) return { ok: false, why: 'той деревни больше нет' };
     if (a.wealth < v) return { ok: false, why: `у вас ${fmtM(Math.max(0, a.wealth))}, а обещано ${fmtM(v)}` };
-    a.wealth -= v; g.treasury += v;
-    oathEnd(S, x, 'kept', `${fmtM(v)} зерна ${fem(a, 'внёс', 'внесла')} в общий амбар «${g.name}», как ${fem(a, 'обещал', 'обещала')} на пиру`);
-    return { ok: true, v };
+    return { ok: !!oathVowPay(S, x), v };
   }
   if (x.k === 'vow') return { ok: false, why: 'этот обет держат делом, а не зерном' };
   return { ok: false, why: 'такое слово держат иначе' };
