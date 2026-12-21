@@ -73,6 +73,8 @@
 Экраны механик кампании v2 делает Gemini. Данные — только из видов `SIM`, контракты — в [ARCHITECTURE_V2.md](ARCHITECTURE_V2.md). Мир и движок не трогать. Каждый пакет — отдельный PR.
 
 ### В1. «Мои слова»
+В работе: Gemini, 2026-12-21.
+
 Движок готов (Ш1, `src/engine/58-oaths.js`).
 
 **Данные:** `SIM.heroOaths(S)` → `{ given, owed, done, can, max, open, kinds }`:
