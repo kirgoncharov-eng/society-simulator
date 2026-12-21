@@ -448,6 +448,9 @@ const CAMP_HUD = (() => {
     const rivalAlert = rival && !rival.quiet && rival.you && (rival.level === 'ready' || rival.level === 'near' || rival.split) ? rival : null;
     const fallInfo = typeof SIM.heroFall === 'function' ? SIM.heroFall(S) : null;
     const fallAlert = fallInfo && !fallInfo.gone && !fallInfo.nowYou ? fallInfo : null;
+    const oathV = typeof oathHeroView === 'function' ? oathHeroView() : null;
+    const oathOpen = oathV ? oathV.open : 0;
+    const oathUrg = oathV ? oathV.given.filter(o => o.dueIn != null && o.dueIn <= 7).sort((x, y) => x.dueIn - y.dueIn)[0] : null;
 
     // Update 4-season SVG ring on every tick smoothly
     const cRing = $('campYearRing');
@@ -463,6 +466,7 @@ const CAMP_HUD = (() => {
       asks.map(x => x.id).join(','), trouble, openOrds, drafts,
       rivalAlert ? `${rivalAlert.ch}:${rivalAlert.level}:${rivalAlert.n}/${rivalAlert.needN}` : '',
       fallAlert ? `${fallAlert.by}:${fallAlert.now || ''}` : '',
+      oathOpen, oathUrg ? `${oathUrg.id}:${oathUrg.dueIn}` : '',
       work.text, work.tip, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
       drawerClosed, activeTab, menuOpen
     ].join('|');
@@ -516,6 +520,12 @@ const CAMP_HUD = (() => {
         const line = typeof chiefOrderLine === 'function' ? chiefOrderLine() : '';
         pills.push(`<button type="button" class="ca-pill ca-order" data-camp="tab:hero" title="${esc(line || 'Активные приказы главы')}">
           <i class="ca-ico">⚒</i><span>Приказы · ${openOrds}</span>
+        </button>`);
+      }
+      if (oathUrg) {
+        const dTxt = oathUrg.dueIn <= 0 ? 'срок сегодня' : `ещё ${typeof oathDayWord === 'function' ? oathDayWord(oathUrg.dueIn) : oathUrg.dueIn + ' дн.'}`;
+        pills.push(`<button type="button" class="ca-pill ca-oath-urg" data-oaths-open="${esc(String(oathUrg.id))}" title="${esc(oathUrg.text)} — открыть «Мои слова»">
+          <i class="ca-ico">!</i><span>Слово · ${esc(dTxt)}</span>
         </button>`);
       }
       // ИВ2: «Тлеющие угли» are not shown in the campaign by themselves; a threat comes in «Моё дело» with a deed against it
@@ -614,6 +624,10 @@ const CAMP_HUD = (() => {
               <div class="chc-btns">
                 <button type="button" class="chc-ico${openHero ? ' on' : ''}" data-camp="tab:hero" title="Мой герой: дела, семья, приказы и права">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg>
+                </button>
+                <button type="button" class="chc-ico${oathUrg ? ' has-urg' : ''}" data-oaths-open="" title="Мои слова и тайны${oathOpen ? ` (${oathOpen} в силе)` : ''}">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.1 2.2 3-.4.8 2.9 2.7 1.3-.9 2.9 1.6 2.5-2.3 1.9.1 3-3 .4-1.6 2.5-2.5-1.6-2.5 1.6-1.6-2.5-3-.4.1-3L2.7 14.4l1.6-2.5-.9-2.9 2.7-1.3.8-2.9 3 .4z"/><circle cx="12" cy="12" r="3.5"/></svg>
+                  ${oathOpen ? `<em class="chc-badge${oathUrg ? ' is-urg' : ''}">${oathOpen}</em>` : ''}
                 </button>
                 <button type="button" class="chc-ico${openChron ? ' on' : ''}" data-camp="tab:chron" title="Летопись (только то, что дошло до вас)">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h4"/></svg>
