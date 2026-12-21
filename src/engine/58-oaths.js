@@ -1,0 +1,222 @@
+/* ---------- Ш1 «Слова»: one register for every word a person gives (кампания v2, docs/ARCHITECTURE_V2.md) ---------- */
+// In campaign v2 a person's word is one of the five capitals: what he promised, to whom, before whom and by when.
+// The world already kept some words, each in its own place: a ряд (S.deals, 58-ryad), the hero's promise to the
+// village (H.promises, 58-promise), the treaty of villages (H.union, 58-union). The register gives them one shape and
+// adds the words that had no place of their own.
+// - Native words live in S.oaths and are made by oathGive for anybody who may give them. In this step only the hero
+//   gives them (SIM command «oath»): S.oaths does not exist in a world without commands, so that world is the same
+//   byte for byte.
+// - The other sources are read through adapters into the same shape (oathsOf, heroOaths) and never changed from here.
+// A word has a kind (OATH_KINDS). The kind says how the word is kept and broken, and what happens to it when the
+// giver or the one it is given to dies: it ends (none), passes to the heir on that side (heir), or binds both
+// families (line). Kinds not built yet (a vow at a feast, a testament, a ban, silence, a vote at the gathering) are
+// declared with ready: false, so the contract is visible to every module; their commands are refused until the step
+// that builds them.
+// A word broken costs what a broken ряд costs: the one it was given to trusts the giver less and holds a grudge, the
+// witnesses (видоки) trust him less, his name falls; a word kept is remembered the other way. Nothing here throws the
+// dice. Record: { id, k, by, to, what, text, wit, t, due, st, end, why, ev, endEv, inh, was }
+const OATH_MAX = 6;                    // open words a hero may hold at once: more, and nobody believes them
+const OATH_DAYS = [7, 720];            // a term: from a week to two years
+const OATH_GRAIN = [0.5, 60];          // how much grain a word may promise
+const OATH_ST = { open: 'в силе', kept: 'сдержано', broken: 'нарушено', void: 'потеряло силу', freed: 'снято' };
+const OATH_INH = { none: 'кончается со смертью', heir: 'переходит к наследнику', line: 'связывает семьи' };
+const OATH_KINDS = {
+  // native, built in Ш1
+  grain: { word: 'слово отдать зерно', group: 'word', ready: true, inh: 'heir',
+    text: (S, o) => `отдать ${fmtM(o.what.v)} зерна до ${date(o.due, S.climate)}` },
+  // read from their own places (adapters)
+  deal: { word: 'ряд', group: 'deal', ready: true, src: 'S.deals' },
+  power: { word: 'обещание сходу', group: 'power', ready: true, src: 'S.hero.promises' },
+  union: { word: 'союз деревень', group: 'power', ready: true, src: 'S.hero.union' },
+  // declared, built by later steps (docs/ARCHITECTURE_V2.md, «Реестр слов»)
+  vow: { word: 'обет при людях', group: 'vow', ready: false, step: 'Ш4' },
+  vote: { word: 'слово голоса на сходе', group: 'power', ready: false, step: 'Ш5' },
+  testament: { word: 'завещание', group: 'testament', ready: false, step: 'наследование' },
+  ban: { word: 'запрет', group: 'ban', ready: false, step: 'обычаи' },
+  silence: { word: 'слово молчать', group: 'secret', ready: false, step: 'тайны' }
+};
+const oathById = (S, id) => (S.oaths || []).find(o => o.id === id) || null;
+const oathText = (S, o) => { const K = OATH_KINDS[o.k]; return K && K.text ? K.text(S, o) : (o.text || ''); };
+
+/* --- giving a word: the one entry for every producer --- */
+// spec: { k, by, to, what, due, wit, inh } — the checks of who may give what are the producer's
+function oathGive(S, spec) {
+  const K = OATH_KINDS[spec.k], a = S._a.get(spec.by), b = S._a.get(spec.to);
+  if (!K || !K.ready || K.src || !a || !b) return null;
+  const O = S.oaths || (S.oaths = []);
+  S.oathId = (S.oathId || 0) + 1;
+  const o = { id: S.oathId, k: spec.k, by: a.id, to: b.id, what: spec.what || {}, wit: (spec.wit || []).slice(), t: S.tick,
+    due: spec.due == null ? null : spec.due, st: 'open', inh: spec.inh || K.inh || 'none' };
+  O.push(o);
+  bump(b, a, 0.05); // a word given is a hope given
+  const g = a.group && S._g.get(a.group), W = o.wit.map(id => S._a.get(id)).filter(Boolean);
+  o.ev = note(S, 'arc', `${a.name} ${fem(a, 'даёт', 'даёт')} слово ${nameCase(b, 'dative')}: ${oathText(S, o)}`, a.x, a.y, g ? g.hue : 0, {
+    who: [a.id, b.id, ...o.wit], gs: g ? [g.id] : [],
+    why: sent([W.length ? `при видоках: ${W.map(w => w.name).join(' и ')}` : 'с глазу на глаз: знают двое', `не сдержит — ${W.length ? 'обиду запомнят и видоки' : 'обиду запомнят'}`]) }).id;
+  bio(S, a, 'promise', `Даёт слово ${nameCase(b, 'dative')}: ${oathText(S, o)}`, o.ev);
+  return o;
+}
+// the end of a word: kept, broken, void or freed
+function oathEnd(S, o, st, why) {
+  if (!o || o.st !== 'open') return;
+  o.st = st; o.end = S.tick; o.why = why;
+  const a = S._a.get(o.by), b = S._a.get(o.to), W = o.wit.map(id => S._a.get(id)).filter(Boolean);
+  const g = a && a.group && S._g.get(a.group), at = a || b, hue = g ? g.hue : 0, what = oathText(S, o);
+  if (st === 'kept') {
+    o.endEv = log(S, 'aid', `${a.name} ${fem(a, 'держит', 'держит')} слово, данное ${b ? nameCase(b, 'dative') : '?'}: ${what}`, a.x, a.y, hue,
+      { who: [a.id, ...(b ? [b.id] : []), ...o.wit], gs: g ? [g.id] : [], why: why, causes: [o.ev].filter(Boolean) }).id;
+    if (b) bump(b, a, 0.15);
+    for (const w of W) bump(w, a, 0.05);
+    a.oathsKept = (a.oathsKept || 0) + 1;
+    bio(S, a, 'promise', `Держит слово: ${what}`, o.endEv);
+  } else if (st === 'broken' && a) {
+    o.endEv = log(S, 'gov', `${a.name} ${fem(a, 'нарушает', 'нарушает')} слово, данное ${b ? nameCase(b, 'dative') : '?'}: ${what}`, a.x, a.y, hue,
+      { who: [a.id, ...(b ? [b.id] : []), ...o.wit], gs: g ? [g.id] : [], why: sent([why, W.length ? `видоки ${W.map(w => w.name).join(' и ')} помнят, что было обещано` : 'видоков не было: слово против слова']), causes: [o.ev].filter(Boolean) }).id;
+    if (b) { bump(b, a, -0.25); bond(S, b, a, 'rival', `${fem(a, 'не сдержал', 'не сдержала')} слова: ${what}`, 0.45, false, o.endEv); }
+    for (const w of W) bump(w, a, -0.12);
+    a.rep = clamp((a.rep || 0) - 0.06, -1, 1);
+    a.oathsBroken = (a.oathsBroken || 0) + 1;
+    bio(S, a, 'promise', `Нарушает слово: ${what}`, o.endEv);
+    if (b) bio(S, b, 'wronged', `${a.name} не ${fem(a, 'сдержал', 'сдержала')} данного слова`, o.endEv);
+  } else if (at) {
+    o.endEv = note(S, 'arc', `${a ? `Слово ${nameCase(a, 'genitive')}` : 'Слово'} теряет силу: ${what}`, at.x, at.y, hue,
+      { who: [o.by, o.to].filter(id => S._a.has(id)), why, causes: [o.ev].filter(Boolean) }).id;
+  }
+  const St = S.stats.oaths || (S.stats.oaths = {}); St[st] = (St[st] || 0) + 1;
+}
+
+/* --- the hero's commands (59-day-intents): give, keep, take back --- */
+function oathCmd(S, o) {
+  const a = S._a.get(o.by), b = S._a.get(o.to), K = OATH_KINDS[o.k];
+  if (!a || !deciding(S, a)) return { ok: false, why: 'слово даёт сам герой' };
+  if (!K) return { ok: false, why: 'такого слова нет' };
+  if (K.src) return { ok: false, why: `${K.word} даётся своим путём` };
+  if (!K.ready) return { ok: false, why: `${K.word} пока не даётся` };
+  if (!b || b === a) return { ok: false, why: 'слово даётся другому человеку' };
+  if (b.age < 14) return { ok: false, why: 'слово дают взрослому' };
+  const open = (S.oaths || []).filter(x => x.by === a.id && x.st === 'open').length;
+  if (open >= OATH_MAX) return { ok: false, why: `у вас и так ${open} ${pl(open, 'слово', 'слова', 'слов')} в силе: больше не поверят` };
+  const v = Math.round((o.v || 0) * 10) / 10, days = Math.round(o.days || 0);
+  if (!(v >= OATH_GRAIN[0] && v <= OATH_GRAIN[1])) return { ok: false, why: `зерна — от ${fmtM(OATH_GRAIN[0])} до ${fmtM(OATH_GRAIN[1])}` };
+  if (!(days >= OATH_DAYS[0] && days <= OATH_DAYS[1])) return { ok: false, why: 'срок — от недели до двух лет' };
+  const g = a.group && S._g.get(a.group);
+  const wit = o.open && g && g.home ? witnessesFor(S, g, [a, b]) : [];
+  const x = oathGive(S, { k: o.k, by: a.id, to: b.id, what: { v }, due: S.tick + days, wit });
+  if (!x) return { ok: false, why: 'слово не дано' };
+  return { ok: true, id: x.id, wit: wit.length };
+}
+function oathKeepCmd(S, o) {
+  const a = S._a.get(o.by), x = oathById(S, o.id);
+  if (!a || !deciding(S, a)) return { ok: false, why: 'слово держит сам герой' };
+  if (!x || x.by !== a.id) return { ok: false, why: 'это не ваше слово' };
+  if (x.st !== 'open') return { ok: false, why: `слово уже ${OATH_ST[x.st]}` };
+  const b = S._a.get(x.to);
+  if (!b) return { ok: false, why: 'отдавать некому' };
+  if (o.to !== x.to) return { ok: false, why: `слово дано ${nameCase(b, 'dative')}` };
+  if (x.k === 'grain') {
+    const v = x.what.v;
+    if (a.wealth < v) return { ok: false, why: `у вас ${fmtM(Math.max(0, a.wealth))}, а обещано ${fmtM(v)}` };
+    a.wealth -= v; b.wealth += v;
+    oathEnd(S, x, 'kept', `${fmtM(v)} зерна ${fem(a, 'отдал', 'отдала')} из рук в руки`);
+    return { ok: true, v };
+  }
+  return { ok: false, why: 'такое слово держат иначе' };
+}
+// the hero takes his word back openly: it is broken, the same as letting the term run out
+function oathOffCmd(S, o) {
+  const a = S._a.get(o.by), x = oathById(S, o.id);
+  if (!a || !deciding(S, a)) return { ok: false, why: 'от слова отказывается сам герой' };
+  if (!x || x.by !== a.id) return { ok: false, why: 'это не ваше слово' };
+  if (x.st !== 'open') return { ok: false, why: `слово уже ${OATH_ST[x.st]}` };
+  oathEnd(S, x, 'broken', `${fem(a, 'отказался', 'отказалась')} от своего слова`);
+  return { ok: true };
+}
+
+/* --- every day: the terms --- */
+function oathsDay(S) {
+  for (const o of S.oaths) {
+    if (o.st !== 'open') continue;
+    if (!S._a.has(o.by)) { if (!(S.hero && S.hero.id === o.by)) oathEnd(S, o, 'void', 'дал слово тот, кого уже нет'); continue; } // the dead hero's words wait for his heir (heroInherit)
+    if (o.due != null && S.tick > o.due) oathEnd(S, o, 'broken', `срок вышел ${date(o.due, S.climate)}, а слово не сдержано`);
+  }
+}
+// a death (60-step): the giver's words pass to his heir or end; the words given to the dead pass to his heir or end
+function oathHeir(S, a) {
+  const g = a.group && S._g.get(a.group);
+  return heirIn(S, a.id, g) || S.agents.filter(o => o !== a && o.age >= 16 && (o.mother === a.id || o.father === a.id)).sort((x, y) => y.age - x.age || x.id - y.id)[0] || null;
+}
+function oathPass(S, o, side, h) {
+  const was = o[side];
+  (o.was || (o.was = [])).push([side, was, S.tick]);
+  o[side] = h.id;
+}
+function oathsOnDeath(S, a) {
+  for (const o of S.oaths) {
+    if (o.st !== 'open' || (o.by !== a.id && o.to !== a.id)) continue;
+    if (o.by === a.id && S.hero && S.hero.id === a.id) continue; // the player chooses the heir: heroInherit passes it
+    const h = o.inh !== 'none' ? oathHeir(S, a) : null;
+    const other = o.by === a.id ? o.to : o.by;
+    if (h && h.id !== other) oathPass(S, o, o.by === a.id ? 'by' : 'to', h);
+    else oathEnd(S, o, 'void', `${a.name} ${fem(a, 'умер', 'умерла')}, ${o.by === a.id ? 'и держать слово некому' : 'и принять обещанное некому'}`);
+  }
+}
+// the heir the player goes on with takes up the dead hero's words that pass to an heir
+function oathsHeroHeir(S, H0, H) {
+  if (!S.oaths) return;
+  for (const o of S.oaths) if (o.st === 'open' && o.by === H0.id) {
+    if (o.inh !== 'none' && o.to !== H.id) oathPass(S, o, 'by', S._a.get(H.id));
+    else oathEnd(S, o, 'void', o.to === H.id ? 'обещанное и так переходит к наследнику' : 'слово кончилось со смертью');
+  }
+}
+
+/* --- views: one shape for every source --- */
+const nameOf = (S, id) => { const p = S._a.get(id) || personOf(S, id); return p ? p.name : null; };
+function oathView(S, o) {
+  const K = OATH_KINDS[o.k];
+  return { src: 'oath', id: o.id, k: o.k, kindWord: K.word, group: K.group, by: o.by, byName: nameOf(S, o.by), to: o.to, toName: nameOf(S, o.to),
+    text: oathText(S, o), t: o.t, due: o.due, dueIn: o.due == null ? null : o.due - S.tick, st: o.st, stWord: OATH_ST[o.st],
+    wit: o.wit.map(id => ({ id, name: nameOf(S, id) })), inh: o.inh, inhWord: OATH_INH[o.inh], was: (o.was || []).map(([side, id, t]) => ({ side, id, name: nameOf(S, id), t })),
+    why: o.why || '', ev: o.ev || null, endEv: o.endEv || null };
+}
+const DEAL_ST = { offer: 'open', open: 'open', paying: 'open', kept: 'kept', refused: 'void', void: 'void', lost: 'kept' };
+function dealOathView(S, d, id) {
+  const J = ryadHolder(S, d), A = ryadAsker(S, d), st = d.breach ? 'broken' : DEAL_ST[d.state] || 'open';
+  const by = A && A.id === id ? A : J, to = by === A ? J : A;
+  return { src: 'deal', id: d.id, k: 'deal', kindWord: `ряд: ${RYAD_WORD[d.kind] || d.kind}`, group: 'deal', by: by ? by.id : null, byName: by ? by.name : null, to: to ? to.id : null, toName: to ? to.name : null,
+    text: ryadWhat(S, d), t: d.t, due: d.until || null, dueIn: d.until ? d.until - S.tick : null, st, stWord: OATH_ST[st],
+    wit: (d.mir || []).map(w => ({ id: w, name: nameOf(S, w) })), inh: 'heir', inhWord: OATH_INH.heir, was: [], why: '', ev: d.ev || null, endEv: d.breach ? d.breach.ev || null : null };
+}
+// every word a person is bound by or holds: native words and his ряды; with all, the finished ones too
+function oathsOf(S, id, all) {
+  const out = [];
+  for (const o of S.oaths || []) if ((o.by === id || o.to === id) && (all || o.st === 'open')) out.push(oathView(S, o));
+  for (const d of S.deals || []) {
+    if (!isRyad(d) || d.state === 'offer' || d.state === 'refused' || !dealParty(S, d, id)) continue;
+    const v = dealOathView(S, d, id); if (all || v.st === 'open') out.push(v);
+  }
+  return out.sort((x, y) => (x.st === 'open' ? 0 : 1) - (y.st === 'open' ? 0 : 1) || (x.dueIn == null) - (y.dueIn == null) || (x.dueIn || 0) - (y.dueIn || 0) || y.t - x.t);
+}
+// the hero's words as the page shows them: given, owed to him, ended; with his promises and treaty
+function heroOaths(S) {
+  const H = S.hero; if (!H) return null;
+  const a = S._a.get(H.id), list = oathsOf(S, H.id, true);
+  for (const p of H.promises || []) {
+    const g = S._g.get(p.g), K = PROMISES[p.k];
+    list.push({ src: 'promise', id: `${p.g}:${p.k}`, k: 'power', kindWord: OATH_KINDS.power.word, group: 'power', by: H.id, byName: a ? a.name : null, to: null, toName: g ? `«${g.name}»` : null,
+      text: K ? K.word : p.k, t: p.t, due: null, dueIn: null, st: p.st === 'given' ? 'open' : p.st, stWord: OATH_ST[p.st === 'given' ? 'open' : p.st] || '',
+      wit: (p.backers || []).slice(0, 6).map(id => ({ id, name: nameOf(S, id) })), inh: 'none', inhWord: OATH_INH.none, was: [], why: p.why || '', ev: p.ev || null, endEv: null });
+  }
+  const U = H.union;
+  if (U) {
+    const gs = (U.gs || []).map(id => S._g.get(id)).filter(Boolean).map(g => `«${g.name}»`);
+    list.push({ src: 'union', id: `u${U.home}`, k: 'union', kindWord: OATH_KINDS.union.word, group: 'power', by: H.id, byName: a ? a.name : null, to: null, toName: gs.join(', '),
+      text: `стоять друг за друга: ${gs.join(', ')}`, t: U.since, due: null, dueIn: null, st: U.ended !== undefined ? 'void' : 'open', stWord: OATH_ST[U.ended !== undefined ? 'void' : 'open'],
+      wit: [], inh: 'line', inhWord: OATH_INH.line, was: [], why: U.endWhy || '', ev: null, endEv: null });
+  }
+  const open = list.filter(x => x.st === 'open');
+  const given = open.filter(x => x.by === H.id), owed = open.filter(x => x.to === H.id && x.by !== H.id);
+  const done = list.filter(x => x.st !== 'open').sort((x, y) => y.t - x.t).slice(0, 12);
+  const mine = (S.oaths || []).filter(o => o.by === H.id && o.st === 'open').length;
+  return { given, owed, done, can: !!a && !H.dead && mine < OATH_MAX, max: OATH_MAX, open: mine,
+    kinds: Object.entries(OATH_KINDS).filter(([, K]) => K.ready && !K.src).map(([k, K]) => ({ k, word: K.word, grain: OATH_GRAIN, days: OATH_DAYS })) };
+}

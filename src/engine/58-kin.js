@@ -177,6 +177,7 @@ function heroInherit(S, H0, H) {
   H.mem = Object.assign({}, H0.mem || {});
   if (H0.lifeId) H.lifeId = H0.lifeId; // ИВ1: the family's pages keep their own numbers
   if (H0.found) { H.found = Object.assign({}, H0.found); H.finds = (H0.finds || []).slice(); } // КМ11.3: the family knows the places the father walked
+  oathsHeroHeir(S, H0, H); // Ш1: the heir takes up the father's words that pass to an heir
   if (H0.union) H.union = H0.union; // КМ12.1: the treaty is the village's, not the father's alone
   H.line = (H0.line || []).concat([{ id: H0.id, since: H0.since, dead: H0.dead || S.tick }]);
   if (H0.onWrong) H.onWrong = H0.onWrong;
