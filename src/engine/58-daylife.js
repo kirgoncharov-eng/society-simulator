@@ -22,7 +22,7 @@ function dayAvailable(S, a, m) {
 }
 function daylifeBusy(S, id) {
   const H = S.hero, D = H?.daylife;
-  return !!(D && !H.dead && Object.values(D.stewards).some(x => x.id === id) &&
+  return shopBusy(S, id) || !!(D && !H.dead && Object.values(D.stewards).some(x => x.id === id) &&
     dayAvailable(S, S._a.get(H.id), S._a.get(id)));
 }
 function daySnapshot(S, a) {
@@ -31,6 +31,9 @@ function daySnapshot(S, a) {
   for (const m of S.agents) if (m !== a && (m.trust[a.id] || a.trust[m.id])) trust[m.id] = [m.trust[a.id] || 0, a.trust[m.id] || 0];
   return { key: seasonKey(S), s: seasonOf(S.tick, S.climate), from: S.tick, grain: a.wealth,
     logs: S.hero.logs || 0, trust, given: 0, lines: [] };
+}
+function daylifeStart(S, a) {
+  return S.hero.daylife ||= { rules: {}, stewards: {}, current: daySnapshot(S, a), season: null, pending: [] };
 }
 function daylifeCmd(S, o) {
   const a = heroDeciding(S), H = S.hero;
@@ -47,7 +50,7 @@ function daylifeCmd(S, o) {
     if (daylifeBusy(S, m.id)) return { ok: false, why: 'у этого человека уже есть поручение' };
     if (H.daylife?.stewards[duty]) return { ok: false, why: 'сначала отзовите прежнее поручение' };
   }
-  const D = H.daylife ||= { rules: {}, stewards: {}, current: daySnapshot(S, a), season: null, pending: [] };
+  const D = daylifeStart(S, a);
   if (off) delete (rule ? D.rules : D.stewards)[rule || duty];
   else if (rule) D.rules[rule] = o.limit ?? true;
   else D.stewards[duty] = { id: m.id, name: m.name, since: S.tick };
@@ -65,7 +68,7 @@ function dayReport(S, a, C, until) {
   }
   const grain = dayRound(a.wealth - C.grain), logs = dayRound((S.hero.logs || 0) - C.logs);
   return { key: C.key, title: 'Итог сезона · ' + SEASON_NOM[C.s], from: C.from, until, grain, logs,
-    given: dayRound(C.given), lines: C.lines, changes };
+    given: dayRound(C.given), lines: C.books ? C.lines.concat(C.books.map(shopSummary)) : C.lines, changes };
 }
 function heroDaylife(S) {
   const H = S.hero, D = H?.daylife, a = H && !H.dead && S._a.get(H.id);
@@ -189,6 +192,7 @@ function daylifeMorning(S) {
   if (!a || H.dead) return;
   if (D.current.key !== seasonKey(S)) {
     D.season = dayReport(S, a, D.current, S.tick - 1);
+    if (D.current.books) shopCarry(D);
     D.current = daySnapshot(S, a);
   }
   if (D.pending.length) {
