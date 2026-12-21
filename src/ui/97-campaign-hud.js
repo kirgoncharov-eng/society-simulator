@@ -493,8 +493,10 @@ const CAMP_HUD = (() => {
     const alerts = $('campAlerts');
     if (alerts) {
       const pills = [];
-      for (const x of asks.slice(0, 2)) {
-        pills.push(`<button type="button" class="ca-pill ca-ask" data-ask-open="${x.id}" title="Требует вашего решения">
+      // Do not duplicate side letters already shown in #campAsks — show top pills only for urgent / deferred asks
+      const topAsks = asks.filter(x => !x.side);
+      for (const x of topAsks.slice(0, 2)) {
+        pills.push(`<button type="button" class="ca-pill ca-ask${x.urgent ? ' ca-urgent' : ''}" data-ask-open="${x.id}" title="Требует вашего решения">
           <i class="ca-ico">!</i><span>${esc(x.title)}</span>
         </button>`);
       }
@@ -619,21 +621,25 @@ const CAMP_HUD = (() => {
             ${roofProgHtml}
             <div class="chc-foot">
               ${S.hero.task && S.hero.decide
-                ? `<button type="button" class="chc-now" data-change-work title="${esc(work.tip)}"><em>${pendingWork() ? 'Решение на завтра' : 'Сменить дело'}</em> · ${esc(work.text)}</button>`
-                : `<button type="button" class="chc-now" data-camp="tab:hero" title="${esc(work.tip)}">${esc(work.text)}</button>` }
+                ? `<button type="button" class="chc-now is-act" data-change-work title="${esc(work.tip)}"><em>${pendingWork() ? 'На завтра' : 'Дело'}:</em> <span>${esc(work.text)}</span><b>${pendingWork() ? 'ждёт' : 'сменить'}</b></button>`
+                : `<button type="button" class="chc-now" data-camp="tab:hero" title="${esc(work.tip)}"><span>${esc(work.text)}</span></button>` }
               <div class="chc-btns">
                 <button type="button" class="chc-ico${openHero ? ' on' : ''}" data-camp="tab:hero" title="Мой герой: дела, семья, приказы и права">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg>
+                  <span>Герой</span>
                 </button>
                 <button type="button" class="chc-ico${oathUrg ? ' has-urg' : ''}" data-oaths-open="" title="Мои слова и тайны${oathOpen ? ` (${oathOpen} в силе)` : ''}">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.1 2.2 3-.4.8 2.9 2.7 1.3-.9 2.9 1.6 2.5-2.3 1.9.1 3-3 .4-1.6 2.5-2.5-1.6-2.5 1.6-1.6-2.5-3-.4.1-3L2.7 14.4l1.6-2.5-.9-2.9 2.7-1.3.8-2.9 3 .4z"/><circle cx="12" cy="12" r="3.5"/></svg>
+                  <span>Слова</span>
                   ${oathOpen ? `<em class="chc-badge${oathUrg ? ' is-urg' : ''}">${oathOpen}</em>` : ''}
                 </button>
                 <button type="button" class="chc-ico${openChron ? ' on' : ''}" data-camp="tab:chron" title="Летопись (только то, что дошло до вас)">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h4"/></svg>
+                  <span>Летопись</span>
                 </button>
                 <button type="button" class="chc-ico${openFates ? ' on' : ''}" data-camp="tab:fates" title="Люди и судьбы острова">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M3.5 20c0-3.2 2.5-5.8 5.5-5.8s5.5 2.6 5.5 5.8M15 14.5c2.8.4 5 2.6 5 5.5"/></svg>
+                  <span>Люди</span>
                 </button>
               </div>
             </div>

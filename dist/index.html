@@ -1507,7 +1507,7 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
   background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);
   border:1.5px solid rgba(154,114,54,.70);
   box-shadow:0 12px 30px rgba(28,20,8,.28),inset 0 0 0 2px rgba(255,252,244,.75),inset 0 0 0 3px rgba(164,124,62,.20);
-  min-width:348px;max-width:min(410px,calc(100vw - 320px));
+  min-width:388px;max-width:min(448px,calc(100vw - 320px));
 }
 .chc-port{
   position:relative;width:68px;height:68px;padding:0;border-radius:50%;overflow:visible;flex-shrink:0;
@@ -1539,21 +1539,24 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 .chc-roof-lbl{font:600 11px/1.2 Inter,system-ui,sans-serif;color:#4f3a1c;font-variant-numeric:tabular-nums}
 .chc-roof-bar{display:block;width:100%;height:5px;border-radius:999px;background:rgba(138,104,56,.2);overflow:hidden}
 .chc-roof-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#d8aa54,#7b9e44);transition:width .3s ease}
-.chc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;padding-top:4px;border-top:1px solid rgba(154,114,54,.26)}
+.chc-foot{display:flex;flex-direction:column;gap:6px;margin-top:3px;padding-top:6px;border-top:1px solid rgba(154,114,54,.26)}
 .chc-now{
-  flex:1;min-width:0;text-align:left;padding:0;border:0;background:transparent;cursor:pointer;
-  font:500 12px/1.25 Inter,system-ui,sans-serif;color:#4a3b2a;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:24px;
+  width:100%;display:flex;align-items:center;gap:5px;text-align:left;padding:3px 8px;border-radius:7px;
+  border:1px solid rgba(154,114,54,.38);background:rgba(255,252,244,.66);cursor:pointer;
+  font:500 12px/1.25 Inter,system-ui,sans-serif;color:#3c2d1b;min-height:26px;
 }
-.chc-now em{font-style:normal;color:#7a6750}
-.chc-now:hover,.chc-now:focus-visible{background:transparent!important;border-color:transparent!important;color:#241a10;text-decoration:underline;text-underline-offset:2px}
-.chc-btns{display:flex;gap:4px;flex-shrink:0}
+.chc-now em{font-style:normal;color:#7a6346;flex-shrink:0}
+.chc-now span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.chc-now b{font:600 10.5px Inter,system-ui,sans-serif;color:#8c5d19;padding:1px 6px;border-radius:999px;background:rgba(182,131,50,.15);flex-shrink:0}
+.chc-now:hover,.chc-now:focus-visible{background:#fffdf6!important;border-color:#966820!important;color:#241a10}
+.chc-btns{display:flex;gap:4px;width:100%}
 .chc-ico{
-  width:28px;height:28px;min-height:28px;padding:0;border-radius:7px;
+  flex:1 1 auto;min-height:28px;padding:3px 6px;border-radius:7px;gap:4px;
   display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
   background:#f6eedb;border:1px solid rgba(154,114,54,.5);color:#4f3e29;
+  font:600 11px/1 Inter,system-ui,sans-serif;white-space:nowrap;
 }
-.chc-ico svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+.chc-ico svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 .chc-ico:hover{background:#fffdf6;border-color:#966820;color:#241809}
 .chc-ico.on{background:linear-gradient(180deg,#edd085,#d5a852);border-color:#8f621c;color:#241809}
 
@@ -1622,7 +1625,7 @@ body.clean-hud .camp-note,body.exp .camp-note,body.atl .camp-note,body.talk .cam
 .hero-rival.rival-ready > summary { color: #a23a22; }
 .rival-meter i { background: #a23a22; }
 .hero-rival-quiet { margin-top: 6px; }
-.camp-asks{position:fixed;left:16px;bottom:146px;z-index:29;width:min(392px,calc(100vw - 32px));max-height:42vh;overflow:auto;padding:10px 12px;border-radius:11px;
+.camp-asks{position:fixed;left:16px;bottom:176px;z-index:29;width:min(404px,calc(100vw - 32px));max-height:42vh;overflow:auto;padding:10px 12px;border-radius:11px;
   background:linear-gradient(180deg,#faf4e5 0%,#efe3c7 100%);border:1.5px solid rgba(154,114,54,.76);color:#2c241b;
   box-shadow:0 10px 26px rgba(28,20,8,.24),inset 0 0 0 1.5px rgba(255,252,244,.75);font:13px/1.4 Inter,system-ui,sans-serif;animation:cnIn .45s ease-out}
 .camp-asks[hidden]{display:none}
@@ -1645,7 +1648,19 @@ body.clean-hud .camp-asks,body.exp .camp-asks,body.atl .camp-asks,body.title-scr
 .ca-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .ca-head b{font:600 13.5px/1.2 "Source Serif 4",Georgia,serif;color:#2a1d10}
 .ca-left{flex-shrink:0;font-size:10.5px;font-weight:600;color:#8a6a3a;white-space:nowrap;padding:1px 6px;border-radius:999px;background:rgba(154,114,54,.12)}
+.ca-left.is-urg{color:#9a2b20;background:rgba(168,52,40,.14)}
 .ca-why{margin:3px 0 0;font-size:12px;line-height:1.35;color:#5c4a33}
+.ca-subwhy{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.ca-subwhy span{font:500 11px/1.25 Inter,system-ui,sans-serif;color:#5c4a33;padding:2px 7px;border-radius:999px;background:rgba(154,114,54,.11);border:1px solid rgba(154,114,54,.22)}
+.ca-hint{margin:5px 0 0;font:500 11.5px/1.35 Inter,system-ui,sans-serif;color:#625039}
+.cm-hero-bar{display:flex;flex-wrap:wrap;justify-content:center;gap:5px 14px;margin:2px 0 8px;padding:6px 10px;border-radius:9px;background:rgba(154,114,54,.10);border:1px solid rgba(154,114,54,.26)}
+.cm-hstat{font:500 12px/1.25 Inter,system-ui,sans-serif;color:#3d3022}
+.cm-hstat b{color:#6a5234;font-weight:600}
+.cm-hstat.is-warn{color:#9a2b20;font-weight:600}
+.cm-hstat.is-warn b{color:#9a2b20}
+.cm-hstat.is-gold{color:#7a4e10;font-weight:600}
+.cm-eyebrow.is-urgent{color:#9a2b20!important}
+.ca-pill.ca-urgent{background:linear-gradient(180deg,#f6d8cf,#eab8aa)!important;border-color:#a53c2e!important;color:#5c1810!important}
 .ca-opts{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;align-items:center}
 .ca-opt,.ca-more{
   display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:2px 10px;border-radius:7px;
@@ -17065,6 +17080,12 @@ const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith']);
 const CASE_WAIT = 20;
 function seasonTurn(S, t) { const s = seasonOf(t, S.climate); for (let d = t + 1; d < t + 200; d++) if (seasonOf(d, S.climate) !== s) return d; return t + 90; }
 function askSide(S, x) {
+  // Immediate on-the-spot cases (blizzard in the woods, fresh beast track, tonight's meeting, caught thief)
+  // stop time at once and never sit aside for 20 days.
+  if (x.urgent) {
+    if (x.days) x.until = S.tick + x.days;
+    return;
+  }
   if (!ASK_SIDE.has(x.k)) return;
   x.side = 1;
   const turn = seasonTurn(S, S.tick);
@@ -24580,7 +24601,7 @@ const CASES = {
   /* ---- the hunt ---- */
   bigGame: { on: ['hunt'], cool: 180, make(S, a, g, T) {
     const b = BEAST[seasonOf(S.tick, S.climate)];
-    return { beast: seasonOf(S.tick, S.climate), title: `Свежий след: ${b[0]}`, def: 'b',
+    return { urgent: 1, days: 2, beast: seasonOf(S.tick, S.climate), title: `Свежий след: ${b[0]}`, def: 'b',
       why: [`${b[0]} — мяса на всю зиму`, 'одному брать опасно', energyWord(a)],
       opts: [['a', `Идти по следу`, `Удача — ${b[2]} мер мяса и слава добытчика. Неудача — рана.`], ['b', 'Не связываться', 'Синица в руках.']] };
   }, run(S, a, g, T, x, opt) {
@@ -24597,7 +24618,7 @@ const CASES = {
   poachers: { on: ['hunt'], make(S, a, g, T) {
     const o = neighbourVillage(S, g, 420); if (!o) return null;
     const z = pickOne(S, o.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16 && m.sex === 'm')); if (!z) return null;
-    return { who: z.id, g2: o.id, title: `На ваших угодьях охотники из «${o.name}»`, def: 'c',
+    return { urgent: 1, days: 2, who: z.id, g2: o.id, title: `На ваших угодьях охотники из «${o.name}»`, def: 'c',
       why: [`${z.name} с товарищами ставит силки там, где ходите вы`, `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
       opts: [['a', 'Поделиться угодьями', `Добычи будет меньше, зато ${z.name} — друг, а с «${o.name}» мир.`],
         ['b', 'Прогнать', `Своя земля — своя. ${z.name} станет недругом, в «${g.name}» вас похвалят.`],
@@ -24610,8 +24631,14 @@ const CASES = {
   } },
   blizzard: { on: ['hunt', 'roof'], make(S, a, g, T) {
     if (seasonOf(S.tick, S.climate) !== 0 && S.weather?.kind !== 'storm') return null;
-    return { title: seasonOf(S.tick, S.climate) === 0 ? 'Метель застала в лесу' : 'Буря застала в лесу', def: 'b',
-      why: [energyWord(a), 'до деревни полдня пути'],
+    const risk = Math.min(1, (T.got || 0) * 0.3);
+    const loadLine = risk >= 0.05
+      ? (T.k === 'hunt'
+        ? `риск потерять ношу: до ${fmtM(risk)} добычи`
+        : `риск бросить в лесу до ${String(Math.round(risk * 10) / 10).replace('.', ',')} воза брёвен`)
+      : 'ноша пока невелика';
+    return { urgent: 1, days: 1, title: seasonOf(S.tick, S.climate) === 0 ? 'Метель застала в лесу' : 'Буря застала в лесу', def: 'b',
+      why: [energyWord(a), 'до деревни полдня пути', loadLine],
       opts: [['a', 'Переждать у костра', 'Добыча и брёвна при вас, но ночь в лесу отнимет силы.'], ['b', 'Бросить всё и идти домой', 'Цел, но день пропал и ноша осталась в лесу.']] };
   }, run(S, a, g, T, x, opt) {
     if (opt === 'a') { a.energy = Math.max(0.1, a.energy - 0.12); return 'вы пересидели непогоду в лесу'; }
@@ -24660,7 +24687,7 @@ const CASES = {
     const liked = (T.who || []).map(id => S._a.get(id)).filter(o => o && !o.spouse && (o.trust[a.id] || 0) > 0.15);
     if (liked.length < 2) return null;
     const [p, q] = liked;
-    return { who: p.id, w2: q.id, title: `И ${p.name}, и ${q.name} ждут вас вечером`, def: 'a',
+    return { urgent: 1, days: 1, who: p.id, w2: q.id, title: `И ${p.name}, и ${q.name} ждут вас вечером`, def: 'a',
       why: [`${p.name}, ${yrsOld(p)}; ${q.name}, ${yrsOld(q)}`, 'обеим сразу не угодить'],
       opts: [['a', `Пойти к ${dat(p)}`, `${q.name} обидится.`], ['b', `Пойти к ${dat(q)}`, `${p.name} обидится.`]] };
   }, run(S, a, g, T, x, opt) {
@@ -24761,7 +24788,7 @@ const CASES = {
   thief: { on: ['rule', 'build', 'peace', 'retinue', 'raid', 'elder'], make(S, a, g, T) {
     if (g.leader !== a.id && T.k !== 'elder') return null;
     const o = pickOne(S, caseAdults(S, g, a).filter(m => m.wealth < 1 && !kin(m, a) && m.patron !== a.id)); if (!o) return null;
-    return { who: o.id, title: `${o.name} ${fem(o, 'пойман', 'поймана')} на краже из общего амбара`, def: 'a', why: [`${fem(o, 'унёс', 'унесла')} меру зерна`, `у ${gnC(o)} пустой сусек`, trustLine(a, o)],
+    return { urgent: 1, days: 3, who: o.id, title: `${o.name} ${fem(o, 'пойман', 'поймана')} на краже из общего амбара`, def: 'a', why: [`${fem(o, 'унёс', 'унесла')} меру зерна`, `у ${gnC(o)} пустой сусек`, trustLine(a, o)],
       opts: [['a', 'Вернуть вдвое', `Так велит обычай. ${o.name} затаит обиду.`], ['b', g.leader === a.id ? 'Изгнать' : 'Просить вождя изгнать', 'Другим неповадно будет. Родня не простит.'], ['c', 'Простить', 'Голод не тётка. Но иные решат, что воровать можно.']] };
   }, run(S, a, g, T, x, opt) {
     const o = S._a.get(x.who); if (!o || o.group !== g.id) return '';
@@ -24805,7 +24832,7 @@ const CASES = {
   sickKin: { on: 'any', make(S, a, g, T) {
     const o = g.members.map(id => S._a.get(id)).find(m => m && m !== a && kin(m, a) && m.energy < 0.45) || (a.spouse && S._a.get(a.spouse) && S._a.get(a.spouse).energy < 0.45 ? S._a.get(a.spouse) : null);
     if (!o) return null;
-    return { who: o.id, title: `${o.name} ${fem(o, 'занемог', 'занемогла')}`, def: 'b', why: [`${o.name} еле встаёт`, 'дело стоит'],
+    return { urgent: 1, days: 2, who: o.id, title: `${o.name} ${fem(o, 'занемог', 'занемогла')}`, def: 'b', why: [`${o.name} еле встаёт`, 'дело стоит'],
       opts: [['a', `Сидеть с ${ins(o)}`, `${fem(o, 'Ему', 'Ей')} полегчает, а ваше дело на две недели встанет.`], ['b', 'Работать дальше', 'Дело не ждёт. Выкарабкается — или нет.']] };
   }, run(S, a, g, T, x, opt) {
     const o = S._a.get(x.who); if (!o) return 'поздно';
@@ -44747,12 +44774,15 @@ function choiceCard(x) {
   const days = x.left, def = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
   const who = x.who != null && S._a.get(x.who);
   const sceneCtx = x.k === 'scene' && typeof sceneCardContextHtml === 'function' ? sceneCardContextHtml(x) : '';
-  box.innerHTML = `<em>${ASK_ICON[x.k] || '◆'} ${x.k === 'scene' ? 'Сцена' : 'Решать вам'}</em><strong>${esc(x.title)}</strong>
+  const deadLine = x.urgent && days <= 1
+    ? `Нужно решить сейчас; иначе на рассвете: «${esc(def)}».`
+    : `Мир не ждёт: если не решите за ${esc(dayWord(days))}, будет так: «${esc(def)}».`;
+  box.innerHTML = `<em>${ASK_ICON[x.k] || '◆'} ${x.k === 'scene' ? 'Сцена' : x.urgent ? 'Срочно · прямо сейчас' : 'Решать вам'}</em><strong>${esc(x.title)}</strong>
     ${sceneCtx}
     ${x.why && x.why.length ? `<ul class="choice-why">${x.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
     ${x.k === 'season' ? keepBox() : ''}
     <div class="hero-picks choice-opts">${x.opts.map(([k, label, then]) => `<button type="button" class="hero-pick${k === x.def ? ' def' : ''}" data-ask-opt="${x.id}:${k}"><b>${esc(label)}</b><span>${esc(then)}</span></button>`).join('')}</div>
-    <p class="who">Мир не ждёт: если не решите за ${esc(dayWord(days))}, будет так: «${esc(def)}».${who ? ` <button type="button" class="evlink" data-person="${who.id}">Кто ${sexW(who, 'он', 'она')}?</button>` : ''}</p>
+    <p class="who">${deadLine}${who ? ` <button type="button" class="evlink" data-person="${who.id}">Кто ${sexW(who, 'он', 'она')}?</button>` : ''}</p>
     <div class="acts"><button type="button" id="go">Подумать потом</button></div>`;
   box.hidden = false;
   $('go').onclick = () => { box.hidden = true; CHOICE.open = null; heroGuideRender(true); };
@@ -44767,7 +44797,11 @@ function dayWord(n) { n = Math.max(1, Math.round(n)); return `${n} ${n % 10 === 
 // when its day has come and something waits for it
 function stopForChoice(id) {
   const w = choiceWaiting();
-  const x = w.find(y => !y.side && (id == null ? !CHOICE.shown.has(y.id) : y.id === id)); // aside: only «Подробнее» opens it
+  let x = w.find(y => !y.side && (id == null ? !CHOICE.shown.has(y.id) : y.id === id)); // aside: only «Подробнее» opens it
+  // While fast-forwarding («До следующей сцены»), do not let an open side letter expire silently behind the player's back
+  if (!x && id == null && CHOICE.ff) {
+    x = w.find(y => y.side && y.council == null && y.left <= 1 && !CHOICE.shown.has(y.id));
+  }
   if (!x && !councilDue(w)) return false;
   focusEv = null;
   if (x && x.k !== 'season') choiceCard(x);
@@ -44911,6 +44945,13 @@ document.addEventListener('click', async ev => {
     note.textContent = 'Ответ не записался. Попробуйте ещё раз.';
     $('focus').append(note);
     return;
+  }
+  if (typeof GUIDE !== 'undefined') {
+    const paused = typeof heldByPlayer !== 'undefined' && heldByPlayer;
+    GUIDE.toast = paused
+      ? `Записано: «${label}» — нажмите «Идти», чтобы наступил рассвет`
+      : `Записано: «${label}» · исполнится на рассвете`;
+    GUIDE.toastAt = S.tick;
   }
   if (aside) { sideAsksRender(); heroGuideRender(true); return; }
   if (council) {
@@ -57637,8 +57678,10 @@ const CAMP_HUD = (() => {
     const alerts = $('campAlerts');
     if (alerts) {
       const pills = [];
-      for (const x of asks.slice(0, 2)) {
-        pills.push(`<button type="button" class="ca-pill ca-ask" data-ask-open="${x.id}" title="Требует вашего решения">
+      // Do not duplicate side letters already shown in #campAsks — show top pills only for urgent / deferred asks
+      const topAsks = asks.filter(x => !x.side);
+      for (const x of topAsks.slice(0, 2)) {
+        pills.push(`<button type="button" class="ca-pill ca-ask${x.urgent ? ' ca-urgent' : ''}" data-ask-open="${x.id}" title="Требует вашего решения">
           <i class="ca-ico">!</i><span>${esc(x.title)}</span>
         </button>`);
       }
@@ -57763,21 +57806,25 @@ const CAMP_HUD = (() => {
             ${roofProgHtml}
             <div class="chc-foot">
               ${S.hero.task && S.hero.decide
-                ? `<button type="button" class="chc-now" data-change-work title="${esc(work.tip)}"><em>${pendingWork() ? 'Решение на завтра' : 'Сменить дело'}</em> · ${esc(work.text)}</button>`
-                : `<button type="button" class="chc-now" data-camp="tab:hero" title="${esc(work.tip)}">${esc(work.text)}</button>` }
+                ? `<button type="button" class="chc-now is-act" data-change-work title="${esc(work.tip)}"><em>${pendingWork() ? 'На завтра' : 'Дело'}:</em> <span>${esc(work.text)}</span><b>${pendingWork() ? 'ждёт' : 'сменить'}</b></button>`
+                : `<button type="button" class="chc-now" data-camp="tab:hero" title="${esc(work.tip)}"><span>${esc(work.text)}</span></button>` }
               <div class="chc-btns">
                 <button type="button" class="chc-ico${openHero ? ' on' : ''}" data-camp="tab:hero" title="Мой герой: дела, семья, приказы и права">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg>
+                  <span>Герой</span>
                 </button>
                 <button type="button" class="chc-ico${oathUrg ? ' has-urg' : ''}" data-oaths-open="" title="Мои слова и тайны${oathOpen ? ` (${oathOpen} в силе)` : ''}">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.1 2.2 3-.4.8 2.9 2.7 1.3-.9 2.9 1.6 2.5-2.3 1.9.1 3-3 .4-1.6 2.5-2.5-1.6-2.5 1.6-1.6-2.5-3-.4.1-3L2.7 14.4l1.6-2.5-.9-2.9 2.7-1.3.8-2.9 3 .4z"/><circle cx="12" cy="12" r="3.5"/></svg>
+                  <span>Слова</span>
                   ${oathOpen ? `<em class="chc-badge${oathUrg ? ' is-urg' : ''}">${oathOpen}</em>` : ''}
                 </button>
                 <button type="button" class="chc-ico${openChron ? ' on' : ''}" data-camp="tab:chron" title="Летопись (только то, что дошло до вас)">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h4"/></svg>
+                  <span>Летопись</span>
                 </button>
                 <button type="button" class="chc-ico${openFates ? ' on' : ''}" data-camp="tab:fates" title="Люди и судьбы острова">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M3.5 20c0-3.2 2.5-5.8 5.5-5.8s5.5 2.6 5.5 5.8M15 14.5c2.8.4 5 2.6 5 5.5"/></svg>
+                  <span>Люди</span>
                 </button>
               </div>
             </div>
@@ -59848,6 +59895,36 @@ const CAMP_MODALS = (() => {
     return { useGrid, optsHtml };
   }
 
+  function heroEnergyWords(a) {
+    if (!a || !Number.isFinite(a.energy)) return null;
+    if (a.energy > 0.8) return { text: 'Полны сил', warn: false };
+    if (a.energy > 0.55) return { text: 'Силы есть', warn: false };
+    if (a.energy > 0.35) return { text: 'Устали', warn: true };
+    return { text: 'Еле держитесь', warn: true };
+  }
+
+  function heroContextStripHtml(h, x) {
+    if (!h) return '';
+    const pills = [];
+    const en = heroEnergyWords(h);
+    if (en) pills.push(`<span class="cm-hstat${en.warn ? ' is-warn' : ''}"><b>Силы:</b> ${esc(en.text)}</span>`);
+    const grain = typeof measW === 'function' ? measW(h.wealth) : `${Math.round(h.wealth || 0)} мер`;
+    pills.push(`<span class="cm-hstat${(h.wealth || 0) < 3 ? ' is-warn' : ''}"><b>Запас:</b> ${esc(grain)}</span>`);
+    if (S.hero && S.hero.logs >= 0.05) {
+      pills.push(`<span class="cm-hstat"><b>Брёвна:</b> ${String(Math.round(S.hero.logs * 10) / 10).replace('.', ',')} воза</span>`);
+    }
+    const rw = typeof heroRoofWords === 'function' ? heroRoofWords() : null;
+    if (rw) pills.push(`<span class="cm-hstat${rw.warn ? ' is-warn' : ''}"><b>Кров:</b> ${esc(rw.text)}</span>`);
+    const task = S.hero && S.hero.task;
+    if (x && x.k === 'case' && task && task.got >= 0.05) {
+      const gotTxt = task.k === 'roof'
+        ? `${String(Math.round(task.got * 10) / 10).replace('.', ',')} воза`
+        : (typeof measW === 'function' ? measW(task.got) : `${Math.round(task.got)} мер`);
+      pills.push(`<span class="cm-hstat is-gold"><b>Добыто за сезон:</b> ${esc(gotTxt)}</span>`);
+    }
+    return `<div class="cm-hero-bar">${pills.join('')}</div>`;
+  }
+
   /* ----- 4. Styled Side Petition Card (both inside «Совет сезона» and floating #campAsks) ----- */
   function buildPetitionRowHtml(x, inCouncil) {
     const left = Math.max(1, Math.round(x.left || 1));
@@ -59860,24 +59937,28 @@ const CAMP_MODALS = (() => {
     const dueTxt = x.council != null && x.council > S.tick ? 'до совета' : `ещё ${typeof dayWord === 'function' ? dayWord(left) : left + ' дн.'}`;
     const defLabel = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
     const optsHtml = x.opts.map(([k, label, then], idx) => {
-      const b = inCouncil ? extractCostBadge(then) : null;
+      const b = extractCostBadge(then);
       return `<button type="button" class="ca-opt${idx === 0 ? ' is-main' : ''}${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}" title="${esc(then || label)}">
         <span>${esc(label)}</span>${b ? `<em class="ca-chip tone-${b.tone}">${esc(b.text)}</em>` : ''}
       </button>`;
     }).join('');
 
     if (!inCouncil) {
-      // Compact Style V parchment letter in floating #campAsks
+      // Compact Style V parchment letter in floating #campAsks — show price chips & context directly (no hover-only info!)
+      const extraWhy = (x.why || []).slice(1, 3).filter(Boolean);
+      const firstThen = x.opts && x.opts[0] && x.opts[0][2] ? String(x.opts[0][2]) : '';
       return `<div class="ca-row cm-aside-letter" data-ask-row="${x.id}">
         <div class="ca-letter-top">
           ${port ? `<button type="button" class="ca-mini-port" data-person="${who.id}" title="${esc(who.name)}">${port}</button>` : `<span class="ca-mini-ico">${ASK_ICON[x.k] || '◆'}</span>`}
           <div class="ca-letter-meta">
-            <div class="ca-head"><b>${esc(x.title)}</b><span class="ca-left" title="Не решите — будет «${esc(defLabel)}»">${esc(dueTxt)}</span></div>
+            <div class="ca-head"><b>${esc(x.title)}</b><span class="ca-left${left <= 2 && x.council == null ? ' is-urg' : ''}" title="Не решите — будет «${esc(defLabel)}»">${esc(dueTxt)}</span></div>
             ${who ? `<div class="ca-who-line"><span>${esc(who.name)}</span>${rel ? `<em class="ci-rel tone-${rel.tone}">${esc(rel.label)}</em>` : ''}</div>` : ''}
             ${x.why && x.why[0] ? `<p class="ca-why">${esc(x.why[0])}</p>` : ''}
+            ${extraWhy.length ? `<div class="ca-subwhy">${extraWhy.map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}
           </div>
         </div>
         <div class="ca-opts">${optsHtml}<button type="button" class="ca-more" data-ask-open="${x.id}">Подробнее</button></div>
+        ${firstThen ? `<p class="ca-hint">«${esc(x.opts[0][1])}»: ${esc(firstThen)}</p>` : ''}
       </div>`;
     }
 
@@ -60005,7 +60086,7 @@ const CAMP_MODALS = (() => {
             <div class="cm-opt-stack">${optsHtml}</div>
           </div>
           <div class="cm-foot">
-            <span>Если не решите за ${esc(typeof dayWord === 'function' ? dayWord(days) : days + ' дн.')}, будет: «${esc(def)}».</span>
+            <span>${x.urgent && days <= 1 ? `Нужно решить сейчас; иначе на рассвете: «${esc(def)}».` : `Если не решите за ${esc(typeof dayWord === 'function' ? dayWord(days) : days + ' дн.')}, будет: «${esc(def)}».`}</span>
             <button type="button" class="cm-link" data-cm-close>Отложить разговор</button>
           </div>
         </div>`;
@@ -60025,19 +60106,30 @@ const CAMP_MODALS = (() => {
         ? `<div class="cm-scene-wrap cm-scene-compact">${CHRONICLE_ART.sceneForChoice(x, S)}<span class="cm-wax-seal" aria-hidden="true">${ASK_ICON[x.k] || '❖'}</span></div>`
         : '';
 
-      box.innerHTML = `<div class="cm-modal${isPlace ? ' cm-place-pick' : ' cm-ornate'}${isScene ? ' cm-is-scene' : ''}">
+      const eyebrowTxt = x.k === 'season'
+        ? `Дело на сезон · ${SIM.date(S.tick, S.climate)}`
+        : isPlace ? 'Выбор места на карте'
+        : isScene ? 'Сцена'
+        : x.urgent ? 'Срочно · прямо сейчас'
+        : 'Решать вам';
+      const footDead = x.urgent && days <= 1
+        ? `Нужно решить сейчас; иначе на рассвете: «${esc(def)}».`
+        : `Через ${esc(typeof dayWord === 'function' ? dayWord(days) : days + ' дн.')} решится само: «${esc(def)}».`;
+
+      box.innerHTML = `<div class="cm-modal${isPlace ? ' cm-place-pick' : ' cm-ornate'}${isScene ? ' cm-is-scene' : ''}${x.urgent ? ' cm-is-urgent' : ''}">
         ${isPlace ? '' : corners()}
         <button type="button" class="cm-x" id="go" aria-label="Подумать потом" title="Подумать потом">×</button>
         ${sceneBanner}
-        <div class="cm-eyebrow">${x.k === 'season' ? `Дело на сезон · ${esc(SIM.date(S.tick, S.climate))}` : isPlace ? 'Выбор места на карте' : isScene ? 'Сцена' : 'Решать вам'}</div>
+        <div class="cm-eyebrow${x.urgent ? ' is-urgent' : ''}">${esc(eyebrowTxt)}</div>
         <h3 class="cm-h3">${dropcapTitle(x.title)}</h3>
+        ${!isPlace ? heroContextStripHtml(h, x) : ''}
         ${scPlaceBar}
         ${scCastStrip}
         ${whyList.length ? `<div class="cm-ctx">${whyList.map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}
         <div class="${useGrid ? 'cm-grid' : 'cm-opt-stack'}">${optsHtml}</div>
         ${keepHtml}
         <div class="cm-foot">
-          <span>Через ${esc(typeof dayWord === 'function' ? dayWord(days) : days + ' дн.')} решится само: «${esc(def)}».</span>
+          <span>${footDead}</span>
           <button type="button" class="cm-link" data-cm-close>Подумать потом</button>
         </div>
       </div>`;

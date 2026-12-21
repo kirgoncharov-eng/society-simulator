@@ -46,12 +46,15 @@ function choiceCard(x) {
   const days = x.left, def = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
   const who = x.who != null && S._a.get(x.who);
   const sceneCtx = x.k === 'scene' && typeof sceneCardContextHtml === 'function' ? sceneCardContextHtml(x) : '';
-  box.innerHTML = `<em>${ASK_ICON[x.k] || '◆'} ${x.k === 'scene' ? 'Сцена' : 'Решать вам'}</em><strong>${esc(x.title)}</strong>
+  const deadLine = x.urgent && days <= 1
+    ? `Нужно решить сейчас; иначе на рассвете: «${esc(def)}».`
+    : `Мир не ждёт: если не решите за ${esc(dayWord(days))}, будет так: «${esc(def)}».`;
+  box.innerHTML = `<em>${ASK_ICON[x.k] || '◆'} ${x.k === 'scene' ? 'Сцена' : x.urgent ? 'Срочно · прямо сейчас' : 'Решать вам'}</em><strong>${esc(x.title)}</strong>
     ${sceneCtx}
     ${x.why && x.why.length ? `<ul class="choice-why">${x.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
     ${x.k === 'season' ? keepBox() : ''}
     <div class="hero-picks choice-opts">${x.opts.map(([k, label, then]) => `<button type="button" class="hero-pick${k === x.def ? ' def' : ''}" data-ask-opt="${x.id}:${k}"><b>${esc(label)}</b><span>${esc(then)}</span></button>`).join('')}</div>
-    <p class="who">Мир не ждёт: если не решите за ${esc(dayWord(days))}, будет так: «${esc(def)}».${who ? ` <button type="button" class="evlink" data-person="${who.id}">Кто ${sexW(who, 'он', 'она')}?</button>` : ''}</p>
+    <p class="who">${deadLine}${who ? ` <button type="button" class="evlink" data-person="${who.id}">Кто ${sexW(who, 'он', 'она')}?</button>` : ''}</p>
     <div class="acts"><button type="button" id="go">Подумать потом</button></div>`;
   box.hidden = false;
   $('go').onclick = () => { box.hidden = true; CHOICE.open = null; heroGuideRender(true); };
@@ -66,7 +69,11 @@ function dayWord(n) { n = Math.max(1, Math.round(n)); return `${n} ${n % 10 === 
 // when its day has come and something waits for it
 function stopForChoice(id) {
   const w = choiceWaiting();
-  const x = w.find(y => !y.side && (id == null ? !CHOICE.shown.has(y.id) : y.id === id)); // aside: only «Подробнее» opens it
+  let x = w.find(y => !y.side && (id == null ? !CHOICE.shown.has(y.id) : y.id === id)); // aside: only «Подробнее» opens it
+  // While fast-forwarding («До следующей сцены»), do not let an open side letter expire silently behind the player's back
+  if (!x && id == null && CHOICE.ff) {
+    x = w.find(y => y.side && y.council == null && y.left <= 1 && !CHOICE.shown.has(y.id));
+  }
   if (!x && !councilDue(w)) return false;
   focusEv = null;
   if (x && x.k !== 'season') choiceCard(x);
@@ -210,6 +217,13 @@ document.addEventListener('click', async ev => {
     note.textContent = 'Ответ не записался. Попробуйте ещё раз.';
     $('focus').append(note);
     return;
+  }
+  if (typeof GUIDE !== 'undefined') {
+    const paused = typeof heldByPlayer !== 'undefined' && heldByPlayer;
+    GUIDE.toast = paused
+      ? `Записано: «${label}» — нажмите «Идти», чтобы наступил рассвет`
+      : `Записано: «${label}» · исполнится на рассвете`;
+    GUIDE.toastAt = S.tick;
   }
   if (aside) { sideAsksRender(); heroGuideRender(true); return; }
   if (council) {

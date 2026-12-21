@@ -214,6 +214,36 @@ const CAMP_MODALS = (() => {
     return { useGrid, optsHtml };
   }
 
+  function heroEnergyWords(a) {
+    if (!a || !Number.isFinite(a.energy)) return null;
+    if (a.energy > 0.8) return { text: 'Полны сил', warn: false };
+    if (a.energy > 0.55) return { text: 'Силы есть', warn: false };
+    if (a.energy > 0.35) return { text: 'Устали', warn: true };
+    return { text: 'Еле держитесь', warn: true };
+  }
+
+  function heroContextStripHtml(h, x) {
+    if (!h) return '';
+    const pills = [];
+    const en = heroEnergyWords(h);
+    if (en) pills.push(`<span class="cm-hstat${en.warn ? ' is-warn' : ''}"><b>Силы:</b> ${esc(en.text)}</span>`);
+    const grain = typeof measW === 'function' ? measW(h.wealth) : `${Math.round(h.wealth || 0)} мер`;
+    pills.push(`<span class="cm-hstat${(h.wealth || 0) < 3 ? ' is-warn' : ''}"><b>Запас:</b> ${esc(grain)}</span>`);
+    if (S.hero && S.hero.logs >= 0.05) {
+      pills.push(`<span class="cm-hstat"><b>Брёвна:</b> ${String(Math.round(S.hero.logs * 10) / 10).replace('.', ',')} воза</span>`);
+    }
+    const rw = typeof heroRoofWords === 'function' ? heroRoofWords() : null;
+    if (rw) pills.push(`<span class="cm-hstat${rw.warn ? ' is-warn' : ''}"><b>Кров:</b> ${esc(rw.text)}</span>`);
+    const task = S.hero && S.hero.task;
+    if (x && x.k === 'case' && task && task.got >= 0.05) {
+      const gotTxt = task.k === 'roof'
+        ? `${String(Math.round(task.got * 10) / 10).replace('.', ',')} воза`
+        : (typeof measW === 'function' ? measW(task.got) : `${Math.round(task.got)} мер`);
+      pills.push(`<span class="cm-hstat is-gold"><b>Добыто за сезон:</b> ${esc(gotTxt)}</span>`);
+    }
+    return `<div class="cm-hero-bar">${pills.join('')}</div>`;
+  }
+
   /* ----- 4. Styled Side Petition Card (both inside «Совет сезона» and floating #campAsks) ----- */
   function buildPetitionRowHtml(x, inCouncil) {
     const left = Math.max(1, Math.round(x.left || 1));
@@ -226,24 +256,28 @@ const CAMP_MODALS = (() => {
     const dueTxt = x.council != null && x.council > S.tick ? 'до совета' : `ещё ${typeof dayWord === 'function' ? dayWord(left) : left + ' дн.'}`;
     const defLabel = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
     const optsHtml = x.opts.map(([k, label, then], idx) => {
-      const b = inCouncil ? extractCostBadge(then) : null;
+      const b = extractCostBadge(then);
       return `<button type="button" class="ca-opt${idx === 0 ? ' is-main' : ''}${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}" title="${esc(then || label)}">
         <span>${esc(label)}</span>${b ? `<em class="ca-chip tone-${b.tone}">${esc(b.text)}</em>` : ''}
       </button>`;
     }).join('');
 
     if (!inCouncil) {
-      // Compact Style V parchment letter in floating #campAsks
+      // Compact Style V parchment letter in floating #campAsks — show price chips & context directly (no hover-only info!)
+      const extraWhy = (x.why || []).slice(1, 3).filter(Boolean);
+      const firstThen = x.opts && x.opts[0] && x.opts[0][2] ? String(x.opts[0][2]) : '';
       return `<div class="ca-row cm-aside-letter" data-ask-row="${x.id}">
         <div class="ca-letter-top">
           ${port ? `<button type="button" class="ca-mini-port" data-person="${who.id}" title="${esc(who.name)}">${port}</button>` : `<span class="ca-mini-ico">${ASK_ICON[x.k] || '◆'}</span>`}
           <div class="ca-letter-meta">
-            <div class="ca-head"><b>${esc(x.title)}</b><span class="ca-left" title="Не решите — будет «${esc(defLabel)}»">${esc(dueTxt)}</span></div>
+            <div class="ca-head"><b>${esc(x.title)}</b><span class="ca-left${left <= 2 && x.council == null ? ' is-urg' : ''}" title="Не решите — будет «${esc(defLabel)}»">${esc(dueTxt)}</span></div>
             ${who ? `<div class="ca-who-line"><span>${esc(who.name)}</span>${rel ? `<em class="ci-rel tone-${rel.tone}">${esc(rel.label)}</em>` : ''}</div>` : ''}
             ${x.why && x.why[0] ? `<p class="ca-why">${esc(x.why[0])}</p>` : ''}
+            ${extraWhy.length ? `<div class="ca-subwhy">${extraWhy.map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}
           </div>
         </div>
         <div class="ca-opts">${optsHtml}<button type="button" class="ca-more" data-ask-open="${x.id}">Подробнее</button></div>
+        ${firstThen ? `<p class="ca-hint">«${esc(x.opts[0][1])}»: ${esc(firstThen)}</p>` : ''}
       </div>`;
     }
 
@@ -371,7 +405,7 @@ const CAMP_MODALS = (() => {
             <div class="cm-opt-stack">${optsHtml}</div>
           </div>
           <div class="cm-foot">
-            <span>Если не решите за ${esc(typeof dayWord === 'function' ? dayWord(days) : days + ' дн.')}, будет: «${esc(def)}».</span>
+            <span>${x.urgent && days <= 1 ? `Нужно решить сейчас; иначе на рассвете: «${esc(def)}».` : `Если не решите за ${esc(typeof dayWord === 'function' ? dayWord(days) : days + ' дн.')}, будет: «${esc(def)}».`}</span>
             <button type="button" class="cm-link" data-cm-close>Отложить разговор</button>
           </div>
         </div>`;
@@ -391,19 +425,30 @@ const CAMP_MODALS = (() => {
         ? `<div class="cm-scene-wrap cm-scene-compact">${CHRONICLE_ART.sceneForChoice(x, S)}<span class="cm-wax-seal" aria-hidden="true">${ASK_ICON[x.k] || '❖'}</span></div>`
         : '';
 
-      box.innerHTML = `<div class="cm-modal${isPlace ? ' cm-place-pick' : ' cm-ornate'}${isScene ? ' cm-is-scene' : ''}">
+      const eyebrowTxt = x.k === 'season'
+        ? `Дело на сезон · ${SIM.date(S.tick, S.climate)}`
+        : isPlace ? 'Выбор места на карте'
+        : isScene ? 'Сцена'
+        : x.urgent ? 'Срочно · прямо сейчас'
+        : 'Решать вам';
+      const footDead = x.urgent && days <= 1
+        ? `Нужно решить сейчас; иначе на рассвете: «${esc(def)}».`
+        : `Через ${esc(typeof dayWord === 'function' ? dayWord(days) : days + ' дн.')} решится само: «${esc(def)}».`;
+
+      box.innerHTML = `<div class="cm-modal${isPlace ? ' cm-place-pick' : ' cm-ornate'}${isScene ? ' cm-is-scene' : ''}${x.urgent ? ' cm-is-urgent' : ''}">
         ${isPlace ? '' : corners()}
         <button type="button" class="cm-x" id="go" aria-label="Подумать потом" title="Подумать потом">×</button>
         ${sceneBanner}
-        <div class="cm-eyebrow">${x.k === 'season' ? `Дело на сезон · ${esc(SIM.date(S.tick, S.climate))}` : isPlace ? 'Выбор места на карте' : isScene ? 'Сцена' : 'Решать вам'}</div>
+        <div class="cm-eyebrow${x.urgent ? ' is-urgent' : ''}">${esc(eyebrowTxt)}</div>
         <h3 class="cm-h3">${dropcapTitle(x.title)}</h3>
+        ${!isPlace ? heroContextStripHtml(h, x) : ''}
         ${scPlaceBar}
         ${scCastStrip}
         ${whyList.length ? `<div class="cm-ctx">${whyList.map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}
         <div class="${useGrid ? 'cm-grid' : 'cm-opt-stack'}">${optsHtml}</div>
         ${keepHtml}
         <div class="cm-foot">
-          <span>Через ${esc(typeof dayWord === 'function' ? dayWord(days) : days + ' дн.')} решится само: «${esc(def)}».</span>
+          <span>${footDead}</span>
           <button type="button" class="cm-link" data-cm-close>Подумать потом</button>
         </div>
       </div>`;
