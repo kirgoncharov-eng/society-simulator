@@ -1,6 +1,6 @@
 /* ---------- Ш5, четвёртая партия: «двор и родня» — what happens to a hero with no feast and no big village ---------- */
 // The measure after Ш6 (24 islands, 221 years of heroes): a year in ten had no scene at all, half of those in a camp of a
-// few people with no village around, and every fourth scene was the same boast at a feast. These scenes come from what every
+// few people with no village around, and every fifth scene was the same boast at a feast. These scenes come from what every
 // hero has — a spouse, small children, an old parent, a hungry kinsman far away, those who owe him and those who bear him
 // a grudge, and the few people of a camp. Each reads the world (who is married, whose store is empty, whose bond is old).
 // They are the village's own requests (ambient): the chronicler's rhythm holds them (58-chronicler). To keep them from
@@ -13,7 +13,7 @@ const yardGroup = (S, a) => { const g = a.group && S._g.get(a.group); return g &
 const yardSpouse = (S, a) => { const p = a.spouse && S._a.get(a.spouse); return p && p.group === a.group && !unfree(p) ? p : null; };
 const yardIds = (S, a, skip) => { const g = yardGroup(S, a); return g ? g.members.filter(id => id !== a.id && !(skip || []).includes(id) && S._a.has(id) && S._a.get(id).age >= 18).sort((x, y) => x - y) : []; };
 const yardNum = v => Math.round(v * 10) / 10;
-// what it costs to keep one more person for a year: a tenth of a rich store, never less than three measures
+// what it costs to keep one more person for a year: an eighth of the store, from three to ten measures
 const yardCost = a => { const cost = Math.round(clamp(a.wealth * 0.12, 3, 10)); return { cost, costT: fmtM(cost) }; };
 
 /* 1. A kinsman in another village has far less and sends word */
@@ -271,12 +271,12 @@ sceneAdd({
     if (!b) return null;
     // his enemies come with him: that is the price of a brother
     const foe = Object.entries(b.bonds || {}).filter(([id, x]) => +id !== a.id && (x[0] === 'enemy' || x[0] === 'rival') && S._a.has(+id) && S._a.get(+id).group === g.id).sort((x, y) => y[1][2] - x[1][2] || x[0] - y[0])[0];
-    return { bro: b.id, sk: yardSk(S, b.id), foes: foe ? [+foe[0]] : [], foeName: foe ? S._a.get(+foe[0]).name : '' };
+    return { bro: b.id, sk: yardSk(S, b.id), foes: foe ? [+foe[0]] : [], foeName: foe ? S._a.get(+foe[0]).name : '', foeF: foe && S._a.get(+foe[0]).sex === 'f' ? 1 : 0 };
   },
   roles: { hero: 'hero', bro: (S, c) => c.bro },
   prep(S, c) { S.scenes.mem[`sworn:${c.bro}`] = 1; },
   title: '{bro} предлагает вам {hero?побрататься|посестриться}',
-  why: (S, c) => ['{bro?пришёл|пришла} с ножом и кувшином; нож, как выясняется, для хлеба и для клятвы', c.foeName ? `у {bro.gen} есть недруг — ${c.foeName}; после клятвы он будет и вашим` : 'врагов у {bro.gen} в деревне нет — пока', 'клятву эту назад не берут'],
+  why: (S, c) => ['{bro?пришёл|пришла} с ножом и кувшином; нож, как выясняется, для хлеба и для клятвы', c.foeName ? `у {bro.gen} есть недруг — ${c.foeName}; после клятвы ${c.foeF ? 'она' : 'он'} не будет и вашим другом` : 'врагов у {bro.gen} в деревне нет — пока', 'клятву эту назад не берут'],
   opts: [
     { id: 'a', label: 'Поклясться', then: 'Теперь {bro?его|её} беды — ваши. И ваши — {bro?его|её}.', do: [['bond', 'hero', 'bro', 'sworn', 'клятва над хлебом', 0.7], ['bond', 'bro', 'hero', 'sworn', 'клятва над хлебом', 0.7], ['trustAll', '=foes', 'hero', -0.12]], say: '{hero} и {bro} режут один хлеб и клянутся стоять друг за друга' },
     { id: 'b', label: '«Дружить можно и без ножа»', then: 'Дружба останется. Клятвы не будет.', do: [['bond', 'bro', 'hero', 'friend', 'выпили и поговорили по душам', 0.35]], say: '{hero} и {bro} съедают хлеб просто так' },

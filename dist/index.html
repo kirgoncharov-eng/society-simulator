@@ -14840,10 +14840,14 @@ function millMonth(S, g) {
   for (const b of g.builds || []) if (MILL_WORKS.has(b.kind) && b.state !== 'ruin' && !b.closed) buildingHeir(S, g, b);
   // the mill: the toll on this month's grain, to the owner or (a community mill) kept for its upkeep
   const use = millFor(S, g); g.milled = !!use;
+  // A season without a harvest still deserves a zero in the owner's books.
+  if (S.hero && use?.[0] === g && shopOpen(use[1]) && deciding(S, ownerOf(S, use[1])))
+    shopBook(S, S._a.get(S.hero.id), g, use[1]);
   if (use && g.grainM) {
     // the toll is taken on what is ground for eating: at most the month's shares of the village
     const [mg, mb] = use, rate = MILL_TOLL[mb.owner.type], toll = Math.min(g.treasury * 0.2, Math.min(g.grainM, mem.length * 1.6) * rate), ow = ownerOf(S, mb);
     if (toll > 0 && mb.owner.type !== 'community') { g.treasury -= toll; if (ow) ow.wealth += toll; M.toll += toll; }
+    if (S.hero && toll > 0 && ow) shopReceipt(S, mg, mb, toll, mg === g ? g.members : []);
     if (mg !== g) { M.served++; g.millAt = mg.id; }
     // the miller is trusted less; now and then the village says he takes more than his share
     const miller = ow || (mb.miller && S._a.get(mb.miller));
@@ -14874,13 +14878,17 @@ function tavernMonth(S, g, mem) {
   // drink is sold; passing traders spend their coin
   const drinkers = mem.filter(m => m !== keeper && m.age >= 16 && m.sex === 'm' && m.wealth > 4 && rnd(S) < 0.35);
   for (const m of drinkers) { m.wealth -= 0.15; keeper.wealth += 0.08; M.tavernSales++; }
-  keeper.wealth += 0.3 * Object.values(S.routes || {}).filter(r => r.a === g.id || r.b === g.id).length;
+  const passing = 0.3 * Object.values(S.routes || {}).filter(r => r.a === g.id || r.b === g.id).length;
+  keeper.wealth += passing;
+  let sales = passing + drinkers.length * 0.08;
   // a man with a grievance and no restraint may take to drink; some come back from it
   for (const m of drinkers) if (!m.drunk && (m.res || 0) > 0.5 && (m.coop === undefined || m.coop < 0.4) && rnd(S) < 0.02) { m.drunk = S.tick; M.drunk++; bio(S, m, 'drink', 'Пропадает в корчме и спивается'); const sp = m.spouse && S._a.get(m.spouse); if (sp) bump(sp, m, -0.2); }
   for (const m of mem) if (m.drunk) {
     const pay = Math.min(0.5, Math.max(0, m.wealth)); m.wealth -= pay; keeper.wealth += pay * 0.6; m.energy = Math.max(0.1, m.energy - 0.03); m.status = Math.max(0, m.status - 0.05);
+    if (m !== keeper) sales += pay * 0.6; // what the keeper drinks isn't a sale
     if (rnd(S) < 0.02 + 0.04 * (m.piety || 0)) { m.drunk = null; M.sober++; bio(S, m, 'drink', 'Бросает пить'); }
   }
+  if (deciding(S, keeper)) shopReceipt(S, g, t, sales, drinkers.map(m => m.id));
   // a fight over the cups
   if (drinkers.length >= 2 && rnd(S) < 0.05) {
     const hot = drinkers.filter(m => m.ambition > 0.55); const a = (hot.length ? hot : drinkers)[Math.floor(rnd(S) * (hot.length || drinkers.length))];
@@ -16316,6 +16324,254 @@ function seenView(S, gid) {
   return { first: Math.floor(first.t / 360), years: L.map(s => ({ y: Math.floor(s.t / 360), n: s.n, houses: s.houses, works: s.works, wall: s.wall, leader: s.leader })),
     now: { y: Math.floor(S.tick / 360), n: now.n, houses: now.houses, works: now.works, wall: now.wall, leader: now.leader }, fresh, gone, mine, since: Math.floor((S.tick - last.t) / 360) };
 }
+// Семейное дело. Единственный титул — b.owner у настоящей постройки.
+// Заключённый наём принадлежит нынешнему хозяину, пристройка — самому зданию.
+const SHOP_NAME = { mill: 'Мельница', tavern: 'Корчма' };
+const SHOP_ACC = { mill: 'мельницу', tavern: 'корчму' };
+function shopGrain(v) {
+  const n = dayRound(v);
+  return String(n).replace('.', ',') + ' ' + (Number.isInteger(n) ? pl(Math.abs(n), 'мера', 'меры', 'мер') : 'меры');
+}
+const SHOP_PAY = { wage: 'четверть меры вперёд каждые 30 дней', share: 'пятая часть выручки' };
+const shopOpen = b => b && MILL_WORKS.has(b.kind) && b.owner?.type === 'family' && b.state !== 'ruin' && !b.closed;
+const shopHere = (S, a, m) => dayAvailable(S, a, m) && m.age >= 18;
+function shopHolding(S, a, h) {
+  const g = S._g.get(h.g), b = g && !g.dead && g.builds?.find(x => x.id === h.bid);
+  return a && a.group === h.g && shopOpen(b) && b.owner.id === a.id ? b : null;
+}
+function shopBusy(S, id) {
+  const H = S.hero, a = H?.shops?.length && !H.dead && S._a.get(H.id);
+  return !!(a && H.shops.some(h => h.who === id && shopHolding(S, a, h) && shopHere(S, a, S._a.get(id))));
+}
+// A real competing bid raises the asking price. It requires an actual neighbour with enough
+// grain left for the household. The buyer pays the seller, never the village.
+function shopMarket(S, g, b, a, owner) {
+  const base = (b.kind === 'mill' ? 16 : 10) + (b.service ? 3 : 0);
+  const worth = Math.max(1, Math.round(base * (1 - 0.6 * clamp(b.wear || 0, 0, 1))));
+  let buyer = null, bid = 0;
+  for (const id of g.members) {
+    const m = S._a.get(id);
+    if (!shopHere(S, a, m) || m === owner || m.bond || daylifeBusy(S, id) || (m.trust[owner.id] || 0) < -0.25) continue;
+    const v = Math.min(Math.floor(m.wealth - 4), Math.floor(worth * (0.6 + 0.35 * m.ambition)));
+    if (v >= worth / 2 && v > bid) { buyer = m; bid = v; }
+  }
+  // A prosperous owner holds out for a premium. Enemies don't sell to one another.
+  const trust = owner.trust[a.id] || 0;
+  const why = owner.age >= 55 ? 'хочет отойти от дел' : owner.wealth < 5 ? 'нуждается в зерне' :
+    trust >= 0.15 ? 'доверяет вам' : 'согласится только за хорошую цену';
+  const premium = owner.age >= 55 || owner.wealth < 5 ? 0 : trust >= 0.15 ? 0.2 : 0.5;
+  const price = Math.ceil(worth * (1 + premium)) + (buyer ? Math.floor(bid / 4) : 0);
+  return { buyer, bid, price, why, matchable: buyer && bid >= 0.75 * worth, willing: trust >= -0.25 && !owner.bond };
+}
+function shopTotals(r) {
+  const { receipts, extra, paid, taken, cost, sold, customers } = r;
+  const profit = receipts + extra - paid - taken;
+  return { receipts: dayRound(receipts), extra: dayRound(extra), paid: dayRound(paid), taken: dayRound(taken),
+    customers, cost, sold, profit: dayRound(profit), net: dayRound(profit + sold - cost) };
+}
+function shopBook(S, a, g, b) {
+  const D = daylifeStart(S, a), books = D.current.books ||= [];
+  let r = books.find(x => x.bid === b.id && x.g === g.id);
+  if (!r) {
+    r = { bid: b.id, g: g.id, kind: b.kind, receipts: 0, extra: 0, customers: 0, paid: 0, taken: 0, sold: 0, cost: 0 };
+    books.push(r);
+  }
+  return r;
+}
+// Carry the exact balance through quiet seasons, even when nothing was milled.
+// A new hero gets their own books. A sale and a later repurchase both count.
+const shopBalance = r => r.receipts + r.extra + r.sold - r.cost - r.paid - r.taken;
+function shopCarry(D) {
+  for (const r of D.current.books || []) {
+    const totals = D.balances ||= [];
+    let t = totals.find(x => x.bid === r.bid && x.g === r.g);
+    if (!t) { t = { bid: r.bid, g: r.g, net: 0 }; totals.push(t); }
+    t.net += shopBalance(r);
+  }
+}
+function shopSummary(r) {
+  const t = shopTotals(r);
+  return { k: 'business', bid: r.bid, kind: r.kind, g: r.g, ...t,
+    text: `${SHOP_NAME[r.kind]} — поступило ${shopGrain(t.receipts + t.extra)}, за работу ${shopGrain(t.paid)}` +
+      (t.taken ? `, присвоено ${shopGrain(t.taken)}` : '') + (t.cost ? `, вложено ${shopGrain(t.cost)}` : '') +
+      (t.sold ? `, от продажи ${shopGrain(t.sold)}` : '') + `. Для двора ${t.net > 0 ? '+' : ''}${shopGrain(t.net)} зерна.` };
+}
+function shopLine(S, b, text, who) {
+  S.hero.daylife.current.lines.push({ k: 'business', t: S.tick, bid: b.id, kind: b.kind, who: who ?? null, text });
+}
+function heroBusiness(S) {
+  const a = heroDeciding(S), g = a && S._g.get(a.group), H = S.hero, owned = [], offers = [];
+  if (!g?.home || g.dead || a.age < 18 || unfree(a)) return { owned, offers };
+  const here = !awayOf(S, a);
+  for (const b of g.builds || []) {
+    if (!shopOpen(b)) continue;
+    const owner = ownerOf(S, b);
+    if (!owner || owner.group !== g.id || owner.age < 18 || unfree(owner)) continue;
+    const pledged = b.keepShop?.by === owner.id && b.keepShop.until > S.tick ? b.keepShop.until : null;
+    const item = { pledged, bid: b.id, kind: b.kind, title: SHOP_NAME[b.kind], owner: owner.id, name: owner.name,
+      where: { g: g.id, x: b.x, y: b.y }, worn: b.state === 'worn', expanded: !!b.service };
+    const cmd = (op, args = {}) => ({ kind: 'business', args: { by: a.id, g: g.id, bid: b.id, op, owner: owner.id, rev: b.saleRev || 0, ...args } });
+    const { buyer, bid, price, why, matchable, willing } = shopMarket(S, g, b, a, owner);
+    if (a !== owner) {
+      if (pledged || !here || !willing || !shopHere(S, a, owner) || daylifeBusy(S, owner.id)) continue;
+      const contest = matchable && a.wealth >= bid ? {
+        price: bid, title: `Дать столько же, сколько ${buyer.name} — ${fmtM(bid)} зерна`,
+        risk: `${owner.name} выберет одного из двоих. Кому больше доверяет, у того больше шансов. Победитель обязуется год не продавать и не закрывать дело. Проигравший ничего не платит.`,
+        cmd: cmd('match', { who: buyer.id, price: bid }) } : null;
+      offers.push({ ...item, price, contest, rival: buyer?.id ?? null, rivalPrice: bid,
+        why: `${owner.name} ${why}.` + (buyer ? ` ${buyer.name} даёт ${fmtM(bid)} зерна.` : ''),
+        risk: item.worn ? 'Здание изношено. Без починки можно потерять вложение.' :
+          b.kind === 'mill' ? 'Без урожая не будет и платы за помол.' : 'Если жрец запретит пить, корчма закроется.',
+        cmd: a.wealth >= price ? cmd('buy', { price }) : null });
+      continue;
+    }
+    const h = H.shops?.find(x => x.g === g.id && x.bid === b.id), m = h && S._a.get(h.who);
+    const book = H.daylife?.current.books?.find(x => x.g === g.id && x.bid === b.id);
+    const previous = H.daylife?.balances?.find(x => x.g === g.id && x.bid === b.id)?.net || 0;
+    const hands = [];
+    if (here && !h) for (const id of g.members) {
+      const p = S._a.get(id);
+      if (!shopHere(S, a, p) || daylifeBusy(S, id) || p.bond || (p.trust[a.id] || 0) < -0.25) continue;
+      hands.push({ id, name: p.name, skill: p.skill, terms: { ...SHOP_PAY }, wage: a.wealth >= 0.25 ? cmd('hire', { who: id, pay: 'wage' }) : null, share: cmd('hire', { who: id, pay: 'share' }) });
+    }
+    const service = b.kind === 'mill' ? 'Развозить муку' : 'Подавать горячую еду';
+    const expansion = b.kind === 'mill' ? 'Купить вторую телегу' : 'Расширить кухню';
+    owned.push({ ...item, service, expansion, balance: dayRound(previous + (book ? shopBalance(book) : 0)), current: book ? shopTotals(book) : null, hands,
+      manager: m && shopHere(S, a, m) ? { id: m.id, name: m.name, pay: h.pay, terms: SHOP_PAY[h.pay], nextPay: h.pay === 'wage' ? h.nextPay : null } : null,
+      release: here && h ? cmd('release', { who: h.who }) : null,
+      expand: here && shopHere(S, a, m) && !b.service && !item.worn && a.wealth >= 4 ? cmd('expand', { who: m.id, price: 4 }) : null,
+      sell: here && !pledged && buyer ? { id: buyer.id, name: buyer.name, price: bid, cmd: cmd('sell', { who: buyer.id, price: bid }) } : null,
+      exit: here && !pledged ? { title: b.kind === 'mill' ? 'Отдать мельницу общине без платы' : 'Закрыть корчму навсегда', cmd: cmd('exit') } : null });
+  }
+  return { owned, offers };
+}
+function shopTransfer(b, buyer, seller, price) {
+  buyer.wealth -= price;
+  seller.wealth += price;
+  b.owner = { type: 'family', id: buyer.id };
+  delete b.keepShop;
+}
+// Reconstruct the legal actions, including the quoted price and the previous owner.
+// Never turn a stale offer into a different transfer, even with two intents on one day.
+function businessCmd(S, o) {
+  const view = heroBusiness(S), rows = view.owned.find(x => x.bid === o.bid);
+  const choices = rows ? [rows.release, rows.expand, rows.sell?.cmd, rows.exit?.cmd,
+    ...rows.hands.flatMap(p => [p.wage, p.share])] : view.offers.flatMap(x => [x.cmd, x.contest?.cmd]);
+  const match = choices.find(c => c && Object.keys(c.args).length === Object.keys(o).length &&
+    Object.entries(c.args).every(([k, v]) => o[k] === v));
+  if (!match) return { ok: false, why: 'Условия изменились. Проверьте хозяина, цену, запас и свободные руки.' };
+  const H = S.hero, a = S._a.get(o.by), g = S._g.get(o.g), b = buildingById(g, o.bid);
+  const m = S._a.get(o.op === 'buy' ? o.owner : o.who), acc = SHOP_ACC[b.kind];
+  if (o.op === 'match') {
+    const seller = S._a.get(o.owner);
+    const odds = clamp(0.5 + ((seller.trust[a.id] || 0) - (seller.trust[m.id] || 0)) * 0.4, 0.1, 0.9);
+    const won = dramaRoll(S, 'shop:match:' + b.id) < odds;
+    const buyer = won ? a : m;
+    const text = `За ${acc} дали поровну. ${seller.name} выбирает ${nameCase(buyer, 'accusative')}. Цена — ${shopGrain(o.price)} зерна, год без перепродажи.`;
+    daylifeStart(S, a);
+    if (won) shopBook(S, a, g, b).cost += o.price;
+    shopTransfer(b, buyer, seller, o.price);
+    b.keepShop = { by: buyer.id, until: S.tick + 360 };
+    b.saleRev = (b.saleRev || 0) + 1;
+    shopLine(S, b, text, m.id);
+    const ev = note(S, 'deal', text, b.x, b.y, g.hue, { who: [a.id, m.id, seller.id], gs: [g.id], causes: b.ev ? [b.ev] : [] });
+    for (const p of [a, m, seller]) bio(S, p, 'deal', text, ev.id);
+    return { ok: true, won, said: text, bid: b.id };
+  }
+  const r = shopBook(S, a, g, b);
+  let text;
+  if (o.op === 'hire') {
+    (H.shops ||= []).push({ bid: b.id, g: g.id, kind: b.kind, who: m.id, pay: o.pay, since: S.tick, nextPay: S.tick + 30 });
+    if (o.pay === 'wage') { a.wealth -= 0.25; m.wealth += 0.25; r.paid += 0.25; }
+    text = `${m.name} берётся вести ${acc}. Условие — ${SHOP_PAY[o.pay]}.`;
+  } else if (o.op === 'expand') {
+    a.wealth -= o.price; m.wealth += o.price; r.cost += o.price; b.service = true;
+    text = `${m.name} получает ${fmtM(o.price)}, чтобы ${rows.expansion.toLowerCase()}. Теперь можно обслужить вдвое больше людей.`;
+  } else {
+    if (H.shops) H.shops = H.shops.filter(x => x.bid !== b.id || x.g !== g.id);
+    if (o.op === 'release') text = `${m.name} больше не ведёт ${acc}.`;
+    if (o.op === 'buy' || o.op === 'sell') {
+      const buy = o.op === 'buy', seller = buy ? m : a, buyer = buy ? a : m;
+      shopTransfer(b, buyer, seller, o.price);
+      if (buy) r.cost += o.price; else r.sold += o.price;
+      text = `${buyer.name} покупает ${acc} у ${nameCase(seller, 'genitive')} за ${fmtM(o.price)} зерна.`;
+    }
+    if (o.op === 'exit') {
+      if (b.kind === 'mill') b.owner = { type: 'community', id: g.id };
+      else b.closed = S.tick;
+      text = `${a.name} ${b.kind === 'mill' ? 'передаёт мельницу общине' : 'закрывает корчму'}.`;
+    }
+  }
+  b.saleRev = (b.saleRev || 0) + 1;
+  shopLine(S, b, text, m?.id);
+  const ev = note(S, 'deal', text, b.x, b.y, g.hue, { who: m ? [a.id, m.id] : [a.id], gs: [g.id], causes: b.ev ? [b.ev] : [] });
+  bio(S, a, 'deal', text, ev.id);
+  if (m) bio(S, m, 'deal', text, ev.id);
+  return { ok: true, said: text, bid: b.id };
+}
+
+// Villages settle on different days. Split each real payment on its own date,
+// including tolls from neighbouring villages. Never credit the base income twice.
+function shopReceipt(S, g, b, amount, clients) {
+  const a = heroDeciding(S);
+  if (!a || !shopOpen(b) || b.owner.id !== a.id || a.group !== g.id) return;
+  const H = S.hero;
+  if (!H.daylife) daylifeStart(S, a).current.grain -= amount;
+  const r = shopBook(S, a, g, b);
+  r.receipts += amount;
+  const h = H.shops?.find(x => x.bid === b.id && x.g === g.id), m = h && S._a.get(h.who);
+  if (!shopHere(S, a, m)) return;
+  // A miller carries flour to households. An innkeeper serves the drinkers
+  // already at the tables. A new cart or kitchen doubles the number served.
+  const mill = b.kind === 'mill', fee = mill ? 0.2 : 0.15;
+  const capacity = (b.service ? 2 : 1) * (1 + Math.floor(4 * m.skill));
+  let extra = 0, n = 0;
+  // Rotate the first household at each market instead of charging the same neighbours first.
+  for (let i = 0; i < clients.length; i++) {
+    const id = clients[(i + Math.floor(S.tick / 30)) % clients.length];
+    const p = S._a.get(id);
+    if (!p || p === m || p === a || p.group !== g.id || p.age < 16 || p.wealth < 4 + fee ||
+        unfree(p) || awayOf(S, p) || (p.trust[a.id] || 0) < -0.25) continue;
+    p.wealth -= fee; a.wealth += fee; extra += fee;
+    if (++n >= capacity) break;
+  }
+  const gross = amount + extra, paid = h.pay === 'share' ? gross / 5 : 0;
+  const honest = (m.norm + m.coop) / 2 - Math.min(0.4, (m.oathsBroken || 0) * 0.15);
+  const risk = clamp(0.24 * (1 - honest) + 0.15 * m.ambition - 0.3 * (m.trust[a.id] || 0) -
+    (h.pay === 'share' ? 0.12 : 0), 0, 0.65);
+  const room = Math.floor(100 * Math.min(0.5, gross - paid, a.wealth - paid)) / 100;
+  const taken = room > 0 && dramaRoll(S, 'shop:' + b.id + ':' + m.id) < risk ? room : 0;
+  a.wealth -= paid + taken; m.wealth += paid + taken;
+  r.extra += extra; r.customers += n; r.paid += paid; r.taken += taken;
+  if (taken) {
+    bump(a, m, -0.15);
+    shopLine(S, b, `${m.name} берёт сверх договора. Пропало ${shopGrain(taken)}.`, m.id);
+  }
+}
+function shopsDay(S) {
+  const H = S.hero, a = !H.dead && S._a.get(H.id);
+  if (!a) return;
+  H.shops = H.shops.filter(h => {
+    const m = S._a.get(h.who), b = shopHolding(S, a, h);
+    if (!b || !shopHere(S, a, m)) {
+      const why = !b ? 'дело закрылось или сменило хозяина' : !m ? 'управляющий умер' : 'управляющий больше не на месте';
+      shopLine(S, { id: h.bid, kind: h.kind }, `${SHOP_NAME[h.kind]}. Поручение снято — ${why}.`, h.who);
+      return false;
+    }
+    if (h.pay !== 'wage') return true;
+    if (!H.decide) { h.nextPay++; return true; } // the same pause as other delegated decisions
+    if (S.tick < h.nextPay) return true;
+    if (a.wealth < 0.25) {
+      bump(m, a, -0.2);
+      shopLine(S, b, `${m.name} уходит. На новый месяц платы не хватило.`, m.id);
+      return false;
+    }
+    h.nextPay += 30;
+    a.wealth -= 0.25; m.wealth += 0.25;
+    shopBook(S, a, S._g.get(h.g), b).paid += 0.25;
+    return true;
+  });
+}
 // «На уме» — только чтение. Не создаём просьб и не разыгрываем исход заранее.
 // Выбрать = отправить обычную команду. Идентификатор не раскрывает имя незнакомого места.
 function heroChances(S) {
@@ -16333,6 +16589,15 @@ function heroChances(S) {
     const recent = row.since == null ? 1 : 1 + 30 / (30 + Math.max(0, S.tick - row.since));
     const urgent = row.until == null ? 1 : 1 + 15 / (15 + row.until - S.tick);
     rows.push({ score: stake * recent * urgent / (1 + d / 500), row });
+  }
+
+  for (const offer of heroBusiness(S).offers) {
+    const cmd = offer.cmd || offer.contest?.cmd;
+    if (!cmd) continue;
+    add('business', offer.bid, 5, 'business', cmd.args, {
+      source: 'Хозяин дела', who: offer.owner, where: offer.where, rival: offer.rival,
+      title: offer.cmd ? `Купить ${SHOP_ACC[offer.kind]} за ${fmtM(offer.price)} зерна` : `${offer.title}. ${offer.contest.title}`,
+      why: offer.why, risk: offer.cmd ? offer.risk : offer.contest.risk });
   }
 
   // Долг с известным сроком. Чужие слова, тайны и местонахождение дальних людей не показываем.
@@ -17942,7 +18207,7 @@ function dayAvailable(S, a, m) {
 }
 function daylifeBusy(S, id) {
   const H = S.hero, D = H?.daylife;
-  return !!(D && !H.dead && Object.values(D.stewards).some(x => x.id === id) &&
+  return shopBusy(S, id) || !!(D && !H.dead && Object.values(D.stewards).some(x => x.id === id) &&
     dayAvailable(S, S._a.get(H.id), S._a.get(id)));
 }
 function daySnapshot(S, a) {
@@ -17951,6 +18216,9 @@ function daySnapshot(S, a) {
   for (const m of S.agents) if (m !== a && (m.trust[a.id] || a.trust[m.id])) trust[m.id] = [m.trust[a.id] || 0, a.trust[m.id] || 0];
   return { key: seasonKey(S), s: seasonOf(S.tick, S.climate), from: S.tick, grain: a.wealth,
     logs: S.hero.logs || 0, trust, given: 0, lines: [] };
+}
+function daylifeStart(S, a) {
+  return S.hero.daylife ||= { rules: {}, stewards: {}, current: daySnapshot(S, a), season: null, pending: [] };
 }
 function daylifeCmd(S, o) {
   const a = heroDeciding(S), H = S.hero;
@@ -17967,7 +18235,7 @@ function daylifeCmd(S, o) {
     if (daylifeBusy(S, m.id)) return { ok: false, why: 'у этого человека уже есть поручение' };
     if (H.daylife?.stewards[duty]) return { ok: false, why: 'сначала отзовите прежнее поручение' };
   }
-  const D = H.daylife ||= { rules: {}, stewards: {}, current: daySnapshot(S, a), season: null, pending: [] };
+  const D = daylifeStart(S, a);
   if (off) delete (rule ? D.rules : D.stewards)[rule || duty];
   else if (rule) D.rules[rule] = o.limit ?? true;
   else D.stewards[duty] = { id: m.id, name: m.name, since: S.tick };
@@ -17985,7 +18253,7 @@ function dayReport(S, a, C, until) {
   }
   const grain = dayRound(a.wealth - C.grain), logs = dayRound((S.hero.logs || 0) - C.logs);
   return { key: C.key, title: 'Итог сезона · ' + SEASON_NOM[C.s], from: C.from, until, grain, logs,
-    given: dayRound(C.given), lines: C.lines, changes };
+    given: dayRound(C.given), lines: C.books ? C.lines.concat(C.books.map(shopSummary)) : C.lines, changes };
 }
 function heroDaylife(S) {
   const H = S.hero, D = H?.daylife, a = H && !H.dead && S._a.get(H.id);
@@ -18109,6 +18377,7 @@ function daylifeMorning(S) {
   if (!a || H.dead) return;
   if (D.current.key !== seasonKey(S)) {
     D.season = dayReport(S, a, D.current, S.tick - 1);
+    if (D.current.books) shopCarry(D);
     D.current = daySnapshot(S, a);
   }
   if (D.pending.length) {
@@ -24939,7 +25208,7 @@ sceneAdd({
 });
 /* ---------- Ш5, четвёртая партия: «двор и родня» — what happens to a hero with no feast and no big village ---------- */
 // The measure after Ш6 (24 islands, 221 years of heroes): a year in ten had no scene at all, half of those in a camp of a
-// few people with no village around, and every fourth scene was the same boast at a feast. These scenes come from what every
+// few people with no village around, and every fifth scene was the same boast at a feast. These scenes come from what every
 // hero has — a spouse, small children, an old parent, a hungry kinsman far away, those who owe him and those who bear him
 // a grudge, and the few people of a camp. Each reads the world (who is married, whose store is empty, whose bond is old).
 // They are the village's own requests (ambient): the chronicler's rhythm holds them (58-chronicler). To keep them from
@@ -24952,7 +25221,7 @@ const yardGroup = (S, a) => { const g = a.group && S._g.get(a.group); return g &
 const yardSpouse = (S, a) => { const p = a.spouse && S._a.get(a.spouse); return p && p.group === a.group && !unfree(p) ? p : null; };
 const yardIds = (S, a, skip) => { const g = yardGroup(S, a); return g ? g.members.filter(id => id !== a.id && !(skip || []).includes(id) && S._a.has(id) && S._a.get(id).age >= 18).sort((x, y) => x - y) : []; };
 const yardNum = v => Math.round(v * 10) / 10;
-// what it costs to keep one more person for a year: a tenth of a rich store, never less than three measures
+// what it costs to keep one more person for a year: an eighth of the store, from three to ten measures
 const yardCost = a => { const cost = Math.round(clamp(a.wealth * 0.12, 3, 10)); return { cost, costT: fmtM(cost) }; };
 
 /* 1. A kinsman in another village has far less and sends word */
@@ -25210,12 +25479,12 @@ sceneAdd({
     if (!b) return null;
     // his enemies come with him: that is the price of a brother
     const foe = Object.entries(b.bonds || {}).filter(([id, x]) => +id !== a.id && (x[0] === 'enemy' || x[0] === 'rival') && S._a.has(+id) && S._a.get(+id).group === g.id).sort((x, y) => y[1][2] - x[1][2] || x[0] - y[0])[0];
-    return { bro: b.id, sk: yardSk(S, b.id), foes: foe ? [+foe[0]] : [], foeName: foe ? S._a.get(+foe[0]).name : '' };
+    return { bro: b.id, sk: yardSk(S, b.id), foes: foe ? [+foe[0]] : [], foeName: foe ? S._a.get(+foe[0]).name : '', foeF: foe && S._a.get(+foe[0]).sex === 'f' ? 1 : 0 };
   },
   roles: { hero: 'hero', bro: (S, c) => c.bro },
   prep(S, c) { S.scenes.mem[`sworn:${c.bro}`] = 1; },
   title: '{bro} предлагает вам {hero?побрататься|посестриться}',
-  why: (S, c) => ['{bro?пришёл|пришла} с ножом и кувшином; нож, как выясняется, для хлеба и для клятвы', c.foeName ? `у {bro.gen} есть недруг — ${c.foeName}; после клятвы он будет и вашим` : 'врагов у {bro.gen} в деревне нет — пока', 'клятву эту назад не берут'],
+  why: (S, c) => ['{bro?пришёл|пришла} с ножом и кувшином; нож, как выясняется, для хлеба и для клятвы', c.foeName ? `у {bro.gen} есть недруг — ${c.foeName}; после клятвы ${c.foeF ? 'она' : 'он'} не будет и вашим другом` : 'врагов у {bro.gen} в деревне нет — пока', 'клятву эту назад не берут'],
   opts: [
     { id: 'a', label: 'Поклясться', then: 'Теперь {bro?его|её} беды — ваши. И ваши — {bro?его|её}.', do: [['bond', 'hero', 'bro', 'sworn', 'клятва над хлебом', 0.7], ['bond', 'bro', 'hero', 'sworn', 'клятва над хлебом', 0.7], ['trustAll', '=foes', 'hero', -0.12]], say: '{hero} и {bro} режут один хлеб и клянутся стоять друг за друга' },
     { id: 'b', label: '«Дружить можно и без ножа»', then: 'Дружба останется. Клятвы не будет.', do: [['bond', 'bro', 'hero', 'friend', 'выпили и поговорили по душам', 0.35]], say: '{hero} и {bro} съедают хлеб просто так' },
@@ -27077,6 +27346,8 @@ function stageDayIntent(S, command, cancelled) {
 // Every command is applied at the day boundary by the same engine call a tool would use, so one seed with one record of
 // intentions gives one world.
 const HERO_CMD = {
+  business: { args: { by: 'id', g: 'id', bid: 'text', op: ['buy', 'match', 'sell', 'hire', 'release', 'expand', 'exit'],
+    owner: 'id', rev: 'id', who: 'id', price: 'num', pay: ['wage', 'share'] }, run: businessCmd },
   // Ш6: an explicit instruction for one matter, or appointment to one duty.
   daylife: { args: { by: 'id', rule: Object.keys(DAY_RULE), limit: 'num', duty: Object.keys(DAY_DUTY), who: 'id', off: 'bool' }, run: daylifeCmd },
   ryad: { args: { kind: ['pledge', 'share', 'shore', 'lodge'], from: 'id', to: 'id', field: 'id', house: 'key', grain: 'num', years: 'num', rent: 'num' },
@@ -27345,6 +27616,7 @@ function step(S, plans) {
   lifecycle(S, season);
   births(S);
   if (S.tick % 30 === 0) { trailsMonth(S); monthly(S); }
+  if (S.hero?.shops?.length) shopsDay(S);
   monthDays(S);
   campDay(S);
   pilgrimDay(S);
@@ -28700,7 +28972,7 @@ function restore(str) {
   return S;
 }
 
-return { heroChronicle, swanStage, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { heroChronicle, swanStage, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

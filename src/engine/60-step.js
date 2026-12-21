@@ -47,6 +47,7 @@ function step(S, plans) {
   lifecycle(S, season);
   births(S);
   if (S.tick % 30 === 0) { trailsMonth(S); monthly(S); }
+  if (S.hero?.shops?.length) shopsDay(S);
   monthDays(S);
   campDay(S);
   pilgrimDay(S);

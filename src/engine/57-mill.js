@@ -99,10 +99,14 @@ function millMonth(S, g) {
   for (const b of g.builds || []) if (MILL_WORKS.has(b.kind) && b.state !== 'ruin' && !b.closed) buildingHeir(S, g, b);
   // the mill: the toll on this month's grain, to the owner or (a community mill) kept for its upkeep
   const use = millFor(S, g); g.milled = !!use;
+  // A season without a harvest still deserves a zero in the owner's books.
+  if (S.hero && use?.[0] === g && shopOpen(use[1]) && deciding(S, ownerOf(S, use[1])))
+    shopBook(S, S._a.get(S.hero.id), g, use[1]);
   if (use && g.grainM) {
     // the toll is taken on what is ground for eating: at most the month's shares of the village
     const [mg, mb] = use, rate = MILL_TOLL[mb.owner.type], toll = Math.min(g.treasury * 0.2, Math.min(g.grainM, mem.length * 1.6) * rate), ow = ownerOf(S, mb);
     if (toll > 0 && mb.owner.type !== 'community') { g.treasury -= toll; if (ow) ow.wealth += toll; M.toll += toll; }
+    if (S.hero && toll > 0 && ow) shopReceipt(S, mg, mb, toll, mg === g ? g.members : []);
     if (mg !== g) { M.served++; g.millAt = mg.id; }
     // the miller is trusted less; now and then the village says he takes more than his share
     const miller = ow || (mb.miller && S._a.get(mb.miller));
@@ -133,13 +137,17 @@ function tavernMonth(S, g, mem) {
   // drink is sold; passing traders spend their coin
   const drinkers = mem.filter(m => m !== keeper && m.age >= 16 && m.sex === 'm' && m.wealth > 4 && rnd(S) < 0.35);
   for (const m of drinkers) { m.wealth -= 0.15; keeper.wealth += 0.08; M.tavernSales++; }
-  keeper.wealth += 0.3 * Object.values(S.routes || {}).filter(r => r.a === g.id || r.b === g.id).length;
+  const passing = 0.3 * Object.values(S.routes || {}).filter(r => r.a === g.id || r.b === g.id).length;
+  keeper.wealth += passing;
+  let sales = passing + drinkers.length * 0.08;
   // a man with a grievance and no restraint may take to drink; some come back from it
   for (const m of drinkers) if (!m.drunk && (m.res || 0) > 0.5 && (m.coop === undefined || m.coop < 0.4) && rnd(S) < 0.02) { m.drunk = S.tick; M.drunk++; bio(S, m, 'drink', 'Пропадает в корчме и спивается'); const sp = m.spouse && S._a.get(m.spouse); if (sp) bump(sp, m, -0.2); }
   for (const m of mem) if (m.drunk) {
     const pay = Math.min(0.5, Math.max(0, m.wealth)); m.wealth -= pay; keeper.wealth += pay * 0.6; m.energy = Math.max(0.1, m.energy - 0.03); m.status = Math.max(0, m.status - 0.05);
+    if (m !== keeper) sales += pay * 0.6; // what the keeper drinks isn't a sale
     if (rnd(S) < 0.02 + 0.04 * (m.piety || 0)) { m.drunk = null; M.sober++; bio(S, m, 'drink', 'Бросает пить'); }
   }
+  if (deciding(S, keeper)) shopReceipt(S, g, t, sales, drinkers.map(m => m.id));
   // a fight over the cups
   if (drinkers.length >= 2 && rnd(S) < 0.05) {
     const hot = drinkers.filter(m => m.ambition > 0.55); const a = (hot.length ? hot : drinkers)[Math.floor(rnd(S) * (hot.length || drinkers.length))];
