@@ -33,9 +33,10 @@ for (let i = 0; i < islands; i++) {
     for (const x of M.heroAsks(S).asks) {
       if (!seen.has(x.id)) {
         seen.set(x.id, x); tot.asks++;
-        assert.equal(!!x.side, SIDE.has(x.k), `${x.k}: сбоку только то, что без спешки`);
+        assert.equal(!!x.side, SIDE.has(x.k) && !x.urgent, `${x.k}: сбоку только то, что без спешки`);
         if (x.side) tot.side++; else tot.stops++;
-        if (x.k === 'case') assert.ok(x.council == null && x.until - x.t <= 20, `дело сезона ждёт не дольше 20 дней: ${x.title}`);
+        if (x.k === 'case' && x.urgent) assert.ok(!x.side && x.council == null && x.until - x.t <= 3, `срочный случай не ждёт неделями: ${x.title}`);
+        else if (x.k === 'case') assert.ok(x.council == null && x.until - x.t <= 20, `дело сезона ждёт не дольше 20 дней: ${x.title}`);
         if (x.council != null) {
           tot.council++;
           assert.ok(x.council > x.t && x.until >= x.council + 6, `просьба ждёт совета и дни после него: ${x.title}`);

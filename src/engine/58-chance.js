@@ -17,6 +17,15 @@ function heroChances(S) {
     rows.push({ score: stake * recent * urgent / (1 + d / 500), row });
   }
 
+  for (const offer of heroBusiness(S).offers) {
+    const cmd = offer.cmd || offer.contest?.cmd;
+    if (!cmd) continue;
+    add('business', offer.bid, 5, 'business', cmd.args, {
+      source: 'Хозяин дела', who: offer.owner, where: offer.where, rival: offer.rival,
+      title: offer.cmd ? `Купить ${SHOP_ACC[offer.kind]} за ${fmtM(offer.price)} зерна` : `${offer.title}. ${offer.contest.title}`,
+      why: offer.why, risk: offer.cmd ? offer.risk : offer.contest.risk });
+  }
+
   // Долг с известным сроком. Чужие слова, тайны и местонахождение дальних людей не показываем.
   for (const x of S.oaths || []) {
     if (x.by !== by || x.k !== 'grain' || x.st !== 'open' || a.wealth < x.what.v) continue;

@@ -105,7 +105,7 @@ const CASES = {
   /* ---- the hunt ---- */
   bigGame: { on: ['hunt'], cool: 180, make(S, a, g, T) {
     const b = BEAST[seasonOf(S.tick, S.climate)];
-    return { beast: seasonOf(S.tick, S.climate), title: `Свежий след: ${b[0]}`, def: 'b',
+    return { urgent: 1, days: 2, beast: seasonOf(S.tick, S.climate), title: `Свежий след: ${b[0]}`, def: 'b',
       why: [`${b[0]} — мяса на всю зиму`, 'одному брать опасно', energyWord(a)],
       opts: [['a', `Идти по следу`, `Удача — ${b[2]} мер мяса и слава добытчика. Неудача — рана.`], ['b', 'Не связываться', 'Синица в руках.']] };
   }, run(S, a, g, T, x, opt) {
@@ -122,7 +122,7 @@ const CASES = {
   poachers: { on: ['hunt'], make(S, a, g, T) {
     const o = neighbourVillage(S, g, 420); if (!o) return null;
     const z = pickOne(S, o.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16 && m.sex === 'm')); if (!z) return null;
-    return { who: z.id, g2: o.id, title: `На ваших угодьях охотники из «${o.name}»`, def: 'c',
+    return { urgent: 1, days: 2, who: z.id, g2: o.id, title: `На ваших угодьях охотники из «${o.name}»`, def: 'c',
       why: [`${z.name} с товарищами ставит силки там, где ходите вы`, `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
       opts: [['a', 'Поделиться угодьями', `Добычи будет меньше, зато ${z.name} — друг, а с «${o.name}» мир.`],
         ['b', 'Прогнать', `Своя земля — своя. ${z.name} станет недругом, в «${g.name}» вас похвалят.`],
@@ -135,8 +135,14 @@ const CASES = {
   } },
   blizzard: { on: ['hunt', 'roof'], make(S, a, g, T) {
     if (seasonOf(S.tick, S.climate) !== 0 && S.weather?.kind !== 'storm') return null;
-    return { title: seasonOf(S.tick, S.climate) === 0 ? 'Метель застала в лесу' : 'Буря застала в лесу', def: 'b',
-      why: [energyWord(a), 'до деревни полдня пути'],
+    const risk = Math.min(1, (T.got || 0) * 0.3);
+    const loadLine = risk >= 0.05
+      ? (T.k === 'hunt'
+        ? `риск потерять ношу: до ${fmtM(risk)} добычи`
+        : `риск бросить в лесу до ${String(Math.round(risk * 10) / 10).replace('.', ',')} воза брёвен`)
+      : 'ноша пока невелика';
+    return { urgent: 1, days: 1, title: seasonOf(S.tick, S.climate) === 0 ? 'Метель застала в лесу' : 'Буря застала в лесу', def: 'b',
+      why: [energyWord(a), 'до деревни полдня пути', loadLine],
       opts: [['a', 'Переждать у костра', 'Добыча и брёвна при вас, но ночь в лесу отнимет силы.'], ['b', 'Бросить всё и идти домой', 'Цел, но день пропал и ноша осталась в лесу.']] };
   }, run(S, a, g, T, x, opt) {
     if (opt === 'a') { a.energy = Math.max(0.1, a.energy - 0.12); return 'вы пересидели непогоду в лесу'; }
@@ -185,7 +191,7 @@ const CASES = {
     const liked = (T.who || []).map(id => S._a.get(id)).filter(o => o && !o.spouse && (o.trust[a.id] || 0) > 0.15);
     if (liked.length < 2) return null;
     const [p, q] = liked;
-    return { who: p.id, w2: q.id, title: `И ${p.name}, и ${q.name} ждут вас вечером`, def: 'a',
+    return { urgent: 1, days: 1, who: p.id, w2: q.id, title: `И ${p.name}, и ${q.name} ждут вас вечером`, def: 'a',
       why: [`${p.name}, ${yrsOld(p)}; ${q.name}, ${yrsOld(q)}`, 'обеим сразу не угодить'],
       opts: [['a', `Пойти к ${dat(p)}`, `${q.name} обидится.`], ['b', `Пойти к ${dat(q)}`, `${p.name} обидится.`]] };
   }, run(S, a, g, T, x, opt) {
@@ -286,7 +292,7 @@ const CASES = {
   thief: { on: ['rule', 'build', 'peace', 'retinue', 'raid', 'elder'], make(S, a, g, T) {
     if (g.leader !== a.id && T.k !== 'elder') return null;
     const o = pickOne(S, caseAdults(S, g, a).filter(m => m.wealth < 1 && !kin(m, a) && m.patron !== a.id)); if (!o) return null;
-    return { who: o.id, title: `${o.name} ${fem(o, 'пойман', 'поймана')} на краже из общего амбара`, def: 'a', why: [`${fem(o, 'унёс', 'унесла')} меру зерна`, `у ${gnC(o)} пустой сусек`, trustLine(a, o)],
+    return { urgent: 1, days: 3, who: o.id, title: `${o.name} ${fem(o, 'пойман', 'поймана')} на краже из общего амбара`, def: 'a', why: [`${fem(o, 'унёс', 'унесла')} меру зерна`, `у ${gnC(o)} пустой сусек`, trustLine(a, o)],
       opts: [['a', 'Вернуть вдвое', `Так велит обычай. ${o.name} затаит обиду.`], ['b', g.leader === a.id ? 'Изгнать' : 'Просить вождя изгнать', 'Другим неповадно будет. Родня не простит.'], ['c', 'Простить', 'Голод не тётка. Но иные решат, что воровать можно.']] };
   }, run(S, a, g, T, x, opt) {
     const o = S._a.get(x.who); if (!o || o.group !== g.id) return '';
@@ -330,7 +336,7 @@ const CASES = {
   sickKin: { on: 'any', make(S, a, g, T) {
     const o = g.members.map(id => S._a.get(id)).find(m => m && m !== a && kin(m, a) && m.energy < 0.45) || (a.spouse && S._a.get(a.spouse) && S._a.get(a.spouse).energy < 0.45 ? S._a.get(a.spouse) : null);
     if (!o) return null;
-    return { who: o.id, title: `${o.name} ${fem(o, 'занемог', 'занемогла')}`, def: 'b', why: [`${o.name} еле встаёт`, 'дело стоит'],
+    return { urgent: 1, days: 2, who: o.id, title: `${o.name} ${fem(o, 'занемог', 'занемогла')}`, def: 'b', why: [`${o.name} еле встаёт`, 'дело стоит'],
       opts: [['a', `Сидеть с ${ins(o)}`, `${fem(o, 'Ему', 'Ей')} полегчает, а ваше дело на две недели встанет.`], ['b', 'Работать дальше', 'Дело не ждёт. Выкарабкается — или нет.']] };
   }, run(S, a, g, T, x, opt) {
     const o = S._a.get(x.who); if (!o) return 'поздно';

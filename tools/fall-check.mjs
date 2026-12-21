@@ -1,7 +1,7 @@
 // КМ10.5 «После потери власти»: свергнутого героя спрашивают, что дальше; карточка показывает, что стало с его делами.
 // Сначала npm run build. Запуск: node tools/fall-check.mjs [--old=путь/к/старому/sim.cjs]
-// Герой — глава самой большой деревни на сиде SEED (по умолчанию 305922: там мир сам свергает героя-главу на 4816-й
-// день, ничего не подстраиваем). Проверяем:
+// Герой — глава самой большой деревни на сиде SEED (по умолчанию 305925: там мир сам свергает героя-главу на 1259-й
+// день, ничего не подстраиваем; с летописцем Ш6 на прежнем 305922 героя убивает раньше). Проверяем:
 // — после переворота мир не бросает кости за героя (не уводит верных сам), а спрашивает «что дальше»; вопрос
 //   останавливает время;
 // — каждый ответ делает то, что обещает: остаться — герой в своей деревне, новый глава к нему теплеет; уйти к другу —
@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 const require = createRequire(import.meta.url);
 const M = require('../dist/sim.cjs');
 const oldPath = (process.argv.find(x => x.startsWith('--old=')) || '').slice(6);
-const SEED = +((process.argv.find(x => x.startsWith('--seed=')) || '--seed=305922').slice(7));
+const SEED = +((process.argv.find(x => x.startsWith('--seed=')) || '--seed=305925').slice(7));
 const md5 = s => createHash('md5').update(s).digest('hex');
 let qn = 0;
 const q = (S, kind, a) => assert.ok(M.queueDayIntent(S, { id: 'f' + ++qn, day: S.tick, revision: 1, kind, args: a }));
@@ -28,7 +28,7 @@ const S = M.newWorld(SEED, {});
 const g0 = S.groups.filter(g => g.members.length >= 8).sort((a, b) => b.members.length - a.members.length || a.id - b.id)[0];
 const hid = g0.leader; M.setHero(S, hid); q(S, 'decide', { on: true });
 const seen = new Set();
-// a real coup by the rule of the world (no forcing): on this seed the hero chief is deposed in the 14th year (on m96, in the 6th)
+// a real coup by the rule of the world (no forcing): on this seed the hero chief is deposed in the 4th year (with the chronicler, Ш6)
 let fall = null;
 while (S.tick < 30 * 360 && !fall && S._a.has(hid)) { answerAll(S, seen, x => x.k === 'fall'); M.step(S); fall = M.heroAsks(S).asks.find(x => x.k === 'fall'); }
 assert.ok(fall, 'переворот случился и герой спрошен');

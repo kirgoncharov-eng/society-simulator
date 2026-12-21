@@ -59,6 +59,8 @@ function stageDayIntent(S, command, cancelled) {
 // Every command is applied at the day boundary by the same engine call a tool would use, so one seed with one record of
 // intentions gives one world.
 const HERO_CMD = {
+  business: { args: { by: 'id', g: 'id', bid: 'text', op: ['buy', 'match', 'sell', 'hire', 'release', 'expand', 'exit'],
+    owner: 'id', rev: 'id', who: 'id', price: 'num', pay: ['wage', 'share'] }, run: businessCmd },
   // Ш6: an explicit instruction for one matter, or appointment to one duty.
   daylife: { args: { by: 'id', rule: Object.keys(DAY_RULE), limit: 'num', duty: Object.keys(DAY_DUTY), who: 'id', off: 'bool' }, run: daylifeCmd },
   ryad: { args: { kind: ['pledge', 'share', 'shore', 'lodge'], from: 'id', to: 'id', field: 'id', house: 'key', grain: 'num', years: 'num', rent: 'num' },
