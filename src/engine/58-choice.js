@@ -40,6 +40,12 @@ const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith']);
 const CASE_WAIT = 20;
 function seasonTurn(S, t) { const s = seasonOf(t, S.climate); for (let d = t + 1; d < t + 200; d++) if (seasonOf(d, S.climate) !== s) return d; return t + 90; }
 function askSide(S, x) {
+  // Immediate on-the-spot cases (blizzard in the woods, fresh beast track, tonight's meeting, caught thief)
+  // stop time at once and never sit aside for 20 days.
+  if (x.urgent) {
+    if (x.days) x.until = S.tick + x.days;
+    return;
+  }
   if (!ASK_SIDE.has(x.k)) return;
   x.side = 1;
   const turn = seasonTurn(S, S.tick);
