@@ -290,11 +290,16 @@ const CAMP_MODALS = (() => {
       CHOICE.shown.add(x.id); CHOICE.open = x.id;
       const box = $('focus'); box.style.setProperty('--c', C.slate);
       const isPlace = x.k === 'place';
+      const isScene = x.k === 'scene';
       box.classList.toggle('dock-side', isPlace);
       box.classList.toggle('cm-wide', !isPlace);
       if (isPlace && typeof placeLook === 'function') placeLook(x);
+      if (isScene && typeof sceneOnCardOpen === 'function') sceneOnCardOpen(x);
 
       const h = heroA();
+      const scObj = isScene && typeof sceneForAsk === 'function' ? sceneForAsk(x) : null;
+      const scPlaceBar = scObj && typeof scenePlaceBarHtml === 'function' ? scenePlaceBarHtml(x, scObj) : '';
+      const scCastStrip = scObj && typeof sceneCastStripHtml === 'function' ? sceneCastStripHtml(x, scObj) : '';
       const who = x.who != null && S._a && S._a.get(x.who);
       const days = Number.isFinite(x.left) ? Math.max(1, Math.round(x.left)) : 3;
       const def = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
@@ -334,10 +339,11 @@ const CAMP_MODALS = (() => {
           ? `Почему ${esc(who.name)} сомневается`
           : `Что важно учесть`;
 
-        box.innerHTML = `<div class="cm-modal cm-dialogue cm-ornate">
+        box.innerHTML = `<div class="cm-modal cm-dialogue cm-ornate${isScene ? ' cm-is-scene' : ''}">
           ${corners()}
           <button type="button" class="cm-x" id="go" aria-label="Отложить разговор" title="Отложить разговор">×</button>
           <div class="cm-title-orn"><h3>${dropcapTitle(x.title)}</h3></div>
+          ${scPlaceBar}
           <div class="cm-duet">
             <div class="cm-side cm-you">
               <span class="cm-you-flag">Вы</span>
@@ -356,6 +362,7 @@ const CAMP_MODALS = (() => {
               </div>
             </div>
           </div>
+          ${scCastStrip}
           ${speech ? `<div class="cm-speech has-tail"><p>«${esc(speech.replace(/^[«"]|[»"]$/g, ''))}»</p></div>` : ''}
           ${tags.length ? `<div class="cm-why-tags"><span class="cm-kicker">${motiveHeading}</span><div>${tags.slice(0, 4).map(t => `<span class="cm-wtag tone-${motiveTone(t)}">${esc(t)}</span>`).join('')}</div></div>` : ''}
           ${exchHtml}
@@ -384,12 +391,14 @@ const CAMP_MODALS = (() => {
         ? `<div class="cm-scene-wrap cm-scene-compact">${CHRONICLE_ART.sceneForChoice(x, S)}<span class="cm-wax-seal" aria-hidden="true">${ASK_ICON[x.k] || '❖'}</span></div>`
         : '';
 
-      box.innerHTML = `<div class="cm-modal${isPlace ? ' cm-place-pick' : ' cm-ornate'}">
+      box.innerHTML = `<div class="cm-modal${isPlace ? ' cm-place-pick' : ' cm-ornate'}${isScene ? ' cm-is-scene' : ''}">
         ${isPlace ? '' : corners()}
         <button type="button" class="cm-x" id="go" aria-label="Подумать потом" title="Подумать потом">×</button>
         ${sceneBanner}
-        <div class="cm-eyebrow">${x.k === 'season' ? `Дело на сезон · ${esc(SIM.date(S.tick, S.climate))}` : isPlace ? 'Выбор места на карте' : 'Решать вам'}</div>
+        <div class="cm-eyebrow">${x.k === 'season' ? `Дело на сезон · ${esc(SIM.date(S.tick, S.climate))}` : isPlace ? 'Выбор места на карте' : isScene ? 'Сцена' : 'Решать вам'}</div>
         <h3 class="cm-h3">${dropcapTitle(x.title)}</h3>
+        ${scPlaceBar}
+        ${scCastStrip}
         ${whyList.length ? `<div class="cm-ctx">${whyList.map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}
         <div class="${useGrid ? 'cm-grid' : 'cm-opt-stack'}">${optsHtml}</div>
         ${keepHtml}

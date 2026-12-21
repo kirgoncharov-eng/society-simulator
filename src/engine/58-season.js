@@ -106,6 +106,7 @@ function askSeason(S, a, g, O = seasonOptions(S, a, g)) {
   const H = S.hero, s = seasonOf(S.tick, S.climate), { opts, help, data, chief } = O;
   const last = H.seasons && H.seasons[H.seasons.length - 1];
   const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0]}`, ...last.lines.slice(1)] : [];
+  if (H.daylife && H.habitWhy) data.reconsider = true; // Ш6: a broken habit explicitly calls the player back
   if (H.habitWhy) { why.unshift(`вас позвали: ${H.habitWhy}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
   why.push(`ваш запас — ${fmtM(a.wealth)}; ${SEASON_FLAVOR[s]}`);
   roofChoices(S, a, g, opts, why, data);

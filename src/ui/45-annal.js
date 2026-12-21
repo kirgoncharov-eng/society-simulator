@@ -98,7 +98,8 @@ function annalHtml(list, tagOf) {
       const told = pat && places.length > 1 ? pat.replace(/(в|у|из|к берегу) \u0000/i, (m0, prep) => annalPlaces(prep, places)) : t;
       const body = era ? esc(String(e.text).replace(/^Годы/, 'Минули годы')).replace(/\.$/, '') : `${lead} ${esc(annalLower(e, told)).replace(/\.$/, '')}${annalWhy(e)}`;
       const first = !parts0++;
-      return `<button class="ann${big ? ' big' : ''}" data-event="${e.id}">${first ? `<span class="cap">${body[0]}</span>${body.slice(1)}` : body}.${tag ? ` <b class="story-tag">${tag}</b>` : ''}</button>`;
+      const causeBtn = typeof sceneCauseLinkHtml === 'function' ? sceneCauseLinkHtml(e) : '';
+      return `<button class="ann${big ? ' big' : ''}" data-event="${e.id}">${first ? `<span class="cap">${body[0]}</span>${body.slice(1)}` : body}.${tag ? ` <b class="story-tag">${tag}</b>` : ''}</button>${causeBtn}`;
     });
     out.push(`<li class="annal-y">${annalYearHead(y)}<p class="annal">${parts.join(' ')}</p></li>`);
     const next = ys[yi + 1];

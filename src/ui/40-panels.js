@@ -83,10 +83,11 @@ function chronicleEntry(e, tag) {
     ? `<small>${esc(e.why)}</small>` : '';
   const badge = eventBadgeHtml(e);
   const dotCol = road && e.type === 'tax' ? rgba(C.slate, 1) : typeColor(e.type, 1, e.hue);
+  const causeBtn = typeof sceneCauseLinkHtml === 'function' ? sceneCauseLinkHtml(e) : '';
   return `<li><button class="ev${major ? ' big' : ''}${era ? ' era' : ''}" data-event="${e.id}">
     <i style="background:${dotCol}"></i>
     <span><time>${eventDate(e)} · ${badge}${esc(ico.label)}${tag ? ` · <b class="story-tag">${tag}</b>` : ''}</time>${esc(e.text)}${context}</span>
-  </button></li>`;
+  </button>${causeBtn}</li>`;
 }
 
 function updateChronicle(force) {
@@ -118,7 +119,7 @@ function updateChronicle(force) {
   }
   if (force || events[0]?.id !== lastEvt) {
     lastEvt = events[0]?.id;
-    const list = events.filter(e => logAll ? shownInAll(e) : isKey(e)).slice(0, 50);
+    const list = events.filter(e => logAll ? shownInAll(e) : (isKey(e) || (typeof isSceneEvent === 'function' && isSceneEvent(e)))).slice(0, 50);
     $('log').innerHTML = (typeof annalHtml === 'function' ? annalHtml(list) : list.map(e => chronicleEntry(e)).join('')) || '<li class="empty">Пока ничего важного.</li>';
   }
 }

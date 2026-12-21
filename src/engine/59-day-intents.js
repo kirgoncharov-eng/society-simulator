@@ -59,6 +59,8 @@ function stageDayIntent(S, command, cancelled) {
 // Every command is applied at the day boundary by the same engine call a tool would use, so one seed with one record of
 // intentions gives one world.
 const HERO_CMD = {
+  // Ш6: an explicit instruction for one matter, or appointment to one duty.
+  daylife: { args: { by: 'id', rule: Object.keys(DAY_RULE), limit: 'num', duty: Object.keys(DAY_DUTY), who: 'id', off: 'bool' }, run: daylifeCmd },
   ryad: { args: { kind: ['pledge', 'share', 'shore', 'lodge'], from: 'id', to: 'id', field: 'id', house: 'key', grain: 'num', years: 'num', rent: 'num' },
     run: (S, o) => propose(S, o) },
   breach: { args: { deal: 'id', by: 'id' }, run: (S, o) => breachCmd(S, o) },
@@ -140,6 +142,7 @@ function applyDayIntents(S) {
 function advanceDay(S, plans) {
   step(S, plans);
   if (S.dayIntents) applyDayIntents(S);
+  if (S.hero?.daylife) daylifeClose(S);
 }
 
 function commitPreparedDay(S, end) {
@@ -152,5 +155,6 @@ function commitPreparedDay(S, end) {
     end.dayIntents = S.dayIntents;
     applyDayIntents(end);
   } else if (end.dayIntents) delete end.dayIntents;
+  if (end.hero?.daylife) daylifeClose(end);
   return end;
 }

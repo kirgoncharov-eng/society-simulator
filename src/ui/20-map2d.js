@@ -1186,6 +1186,7 @@ function draw(now) {
     ctx.fillStyle = mapLens === 'realm' ? hueC(c.st.hue, 1, C.dark ? 18 : -20) : (C.dark ? '#f5e8cc' : '#2c2214');
     ctx.fillText(c.st.name, sx, sy);
   }
+  if (typeof drawSceneHighlight2D === 'function') drawSceneHighlight2D(ctx, S, { k, ox, oy, dpr, now });
   drawVillageBanners(ctx, S, { W, H, k, ox, oy, dpr, lod, fgs, selA, placed, hitPlaced });
   if (typeof drawPersonLabels2D === 'function') drawPersonLabels2D(ctx, S, { W, H, k, ox, oy, dpr, people, placed, hitPlaced });
   if (typeof drawWayLabels2D === 'function') drawWayLabels2D(ctx, S, { W, H, k, ox, oy, dpr, lod, placed, hitPlaced });

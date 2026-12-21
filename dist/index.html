@@ -2729,6 +2729,152 @@ body.day-scene-focus .nb-hello{opacity:.85}
   .ds-pop{position:fixed;left:8px!important;right:8px!important;top:156px!important;bottom:auto!important;width:auto;max-width:none}
   .dss-grid{grid-template-columns:1fr}
 }
+/* ---------- В1 «Мои слова» и тайны Ш3 (Стиль В, MacBook & iPad) ---------- */
+.hero-oaths-panel{border:1px solid rgba(154,114,54,.36);border-radius:12px;padding:12px 13px;background:linear-gradient(180deg,rgba(250,244,230,.94),rgba(241,231,208,.9));box-shadow:0 3px 12px rgba(44,34,20,.08);margin:10px 0}
+.oath-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:8px;border-bottom:1px solid rgba(154,114,54,.24);margin-bottom:8px}
+.oath-panel-head h4{margin:0;font:700 15px/1.2 "Source Serif 4",Georgia,serif;color:#2c2216}
+.oath-cap{font:500 12px/1.3 Inter,system-ui,sans-serif;color:#6b573d}
+.oath-urg-pill{color:#9b281c;font-weight:700}
+.oath-seal-ico{width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(176,125,46,.16);color:#7c5520;flex:0 0 auto}
+.oath-seal-ico svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7}
+.oath-subsec{margin-top:10px}
+.oath-subsec:first-of-type{margin-top:4px}
+.oath-subhead{margin:0 0 6px;font:700 11.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#745c3c;display:flex;align-items:center;gap:6px}
+.oath-subhead small{font:600 11px/1 Inter,system-ui,sans-serif;padding:2px 6px;border-radius:999px;background:rgba(138,104,54,.14);color:#5c4527}
+.oath-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.oath-item{border:1px solid rgba(138,104,54,.26);border-radius:9px;padding:7px 9px;background:rgba(255,251,242,.82);transition:border-color .18s,box-shadow .18s}
+.oath-item.is-urgent{border-color:rgba(176,52,36,.68);background:linear-gradient(180deg,rgba(255,244,238,.96),rgba(252,235,226,.92));box-shadow:0 0 0 2px rgba(176,52,36,.14)}
+.oath-item.is-hi{border-color:#b68332;box-shadow:0 0 0 2px rgba(182,131,50,.32)}
+.oath-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:3px}
+.oath-kind{font:700 11px/1.2 Inter,system-ui,sans-serif;color:#6c502b;text-transform:uppercase;letter-spacing:.03em}
+.oath-date{font:500 11.5px/1.2 Inter,system-ui,sans-serif;color:#7a674d}
+.oath-due{font:600 11px/1.2 Inter,system-ui,sans-serif;padding:2px 7px;border-radius:999px;background:rgba(154,114,54,.14);color:#5a4324}
+.oath-due.is-urgent{background:rgba(176,52,36,.16);color:#982418;font-weight:700}
+.oath-st{font:700 11px/1.2 Inter,system-ui,sans-serif;padding:2px 8px;border-radius:999px}
+.oath-st.is-kept{background:rgba(66,118,64,.16);color:#2d5e2b}
+.oath-st.is-broken{background:rgba(176,52,36,.16);color:#982418}
+.oath-st.is-freed{background:rgba(82,110,132,.16);color:#355268}
+.oath-st.is-void{background:rgba(116,102,84,.16);color:#5f5140}
+.oath-text{margin:0 0 3px;font:600 13px/1.32 "Source Serif 4",Georgia,serif;color:#251c12}
+.oath-side{font:500 12px/1.3 Inter,system-ui,sans-serif;color:#4a3b28;margin-bottom:2px}
+.oath-was{display:flex;flex-wrap:wrap;gap:5px;margin:3px 0}
+.oath-inh-tag{display:inline-flex;align-items:center;font:600 11.5px/1.25 Inter,system-ui,sans-serif;padding:2px 8px;border-radius:6px;background:rgba(154,114,54,.16);color:#5c3f18;border:1px solid rgba(154,114,54,.3)}
+.oath-meta{display:flex;flex-direction:column;gap:2px;font:400 11.5px/1.32 Inter,system-ui,sans-serif;color:#62503a}
+.oath-meta b{color:#443422;font-weight:600}
+.oath-meta-item.is-priv{font-style:italic;color:#6b5544}
+.oath-row-acts,.oath-warn-acts,.oath-form-acts,.oath-card-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
+body .oath-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:6px 11px;border-radius:8px;border:1px solid rgba(138,104,54,.42);background:rgba(252,247,236,.95);color:#2c2216;font:600 12.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+body .oath-btn:hover:not(:disabled){background:#f3e6cb;border-color:#a87b35}
+body .oath-btn:disabled{opacity:.55;cursor:default}
+body .oath-btn.is-main,body.campaign:not(.full-ui) #card .oath-btn.is-main,body.campaign:not(.full-ui) .drawer-shell .oath-btn.is-main{background:linear-gradient(180deg,#d3a655,#b37f2e);border-color:#8a5e1b;color:#1d1409}
+body .oath-btn.is-main:hover:not(:disabled),body.campaign:not(.full-ui) #card .oath-btn.is-main:hover:not(:disabled),body.campaign:not(.full-ui) .drawer-shell .oath-btn.is-main:hover:not(:disabled){background:linear-gradient(180deg,#ddb466,#bf8b38)}
+body .oath-btn.is-danger,body.campaign:not(.full-ui) #card .oath-btn.is-danger,body.campaign:not(.full-ui) .drawer-shell .oath-btn.is-danger{background:#a53324;border-color:#7d2115;color:#fff7f0}
+body .oath-btn.is-danger:hover:not(:disabled),body.campaign:not(.full-ui) #card .oath-btn.is-danger:hover:not(:disabled),body.campaign:not(.full-ui) .drawer-shell .oath-btn.is-danger:hover:not(:disabled){background:#ba3a2a}
+body .oath-btn.is-quiet{background:rgba(244,236,218,.82);color:#5e4930}
+body .oath-why-btn,body .oath-link{background:none;border:1px solid rgba(138,104,54,.36);border-radius:7px;padding:4px 8px;min-height:30px;font:600 12px/1.2 Inter,system-ui,sans-serif;color:#724e1e;cursor:pointer;white-space:nowrap}
+body .oath-why-btn:hover,body .oath-link:hover{background:rgba(182,131,50,.14)}
+.oath-warn-box{margin-top:7px;padding:8px 10px;border-radius:8px;border:1px solid rgba(176,52,36,.48);background:rgba(255,238,232,.95);color:#731f16;font:500 12.5px/1.35 Inter,system-ui,sans-serif}
+.oath-warn-box p{margin:0}
+.oath-status{margin:6px 0;padding:7px 10px;border-radius:8px;font:500 12.5px/1.35 Inter,system-ui,sans-serif;border:1px solid transparent}
+.oath-status.tone-bad{background:rgba(253,234,228,.96);border-color:rgba(176,52,36,.5);color:#8a2117}
+.oath-status.tone-good{background:rgba(235,247,232,.95);border-color:rgba(66,118,64,.42);color:#265324}
+.oath-status.tone-warn{background:rgba(252,243,222,.96);border-color:rgba(182,131,50,.48);color:#6e4b14}
+.oath-status.tone-pending{background:rgba(242,236,222,.95);border-color:rgba(138,104,54,.35);color:#5a472d}
+.oath-sh3{margin-top:12px;padding-top:10px;border-top:1px dashed rgba(138,104,54,.32)}
+.oath-sh3-hint,.oath-empty{margin:4px 0 0;font-size:12px}
+.oath-card-lines{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
+.oath-card-line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:7px 9px;border-radius:8px;border:1px solid rgba(154,114,54,.34);background:rgba(250,243,226,.92);font:400 12.5px/1.35 Inter,system-ui,sans-serif;color:#2c2216}
+.oath-card-line.is-urgent{border-color:rgba(176,52,36,.6);background:rgba(255,241,235,.95)}
+.oath-form{margin-top:8px;padding:10px 11px;border-radius:10px;border:1px solid rgba(154,114,54,.44);background:rgba(253,248,236,.97);box-shadow:0 3px 10px rgba(44,34,20,.1)}
+.oath-form-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;font:700 13.5px/1.25 "Source Serif 4",Georgia,serif;color:#2b2013}
+body .oath-x{width:28px;height:28px;border-radius:50%;border:1px solid rgba(138,104,54,.3);background:transparent;color:#5d472c;font-size:17px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.oath-field{display:flex;flex-direction:column;gap:4px;margin-bottom:8px;font:600 12px/1.25 Inter,system-ui,sans-serif;color:#4f3e29}
+.oath-field small{font-weight:400;color:#7a664a}
+.oath-field input[type="number"],.oath-field select{width:100%;box-sizing:border-box;min-height:36px;padding:6px 9px;border-radius:7px;border:1px solid rgba(138,104,54,.4);background:#fffdf8;color:#251c12;font:500 13.5px/1.2 Inter,system-ui,sans-serif}
+.oath-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
+body .oath-chip{min-height:30px;padding:3px 9px;border-radius:999px;border:1px solid rgba(138,104,54,.34);background:rgba(245,237,220,.88);color:#4f3d26;font:600 11.5px/1 Inter,system-ui,sans-serif;cursor:pointer}
+body .oath-chip.on,body.campaign:not(.full-ui) #card .oath-chip.on{background:#b88533;border-color:#8d621e;color:#fffaf0}
+.oath-seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:5px}
+body .oath-seg-btn{min-height:36px;padding:6px 8px;border-radius:8px;border:1px solid rgba(138,104,54,.36);background:rgba(247,240,224,.9);color:#4a3924;font:600 12px/1.2 Inter,system-ui,sans-serif;cursor:pointer}
+body .oath-seg-btn.on,body.campaign:not(.full-ui) #card .oath-seg-btn.on{background:#b88533;border-color:#8d621e;color:#fffaf0}
+.oath-form-note,.oath-visit-hint{margin:4px 0 6px;font:400 12px/1.35 Inter,system-ui,sans-serif;color:#6c583e}
+.oath-visit-hint.is-warn{color:#94261a;font-weight:600}
+.oath-pins{position:absolute;inset:0;pointer-events:none;z-index:22}
+.oath-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;width:28px;height:28px;padding:0;border-radius:50%;border:2px solid #f7eed8;background:linear-gradient(180deg,#cfa14f,#9e6f24);color:#fff9ec;box-shadow:0 3px 9px rgba(26,18,8,.42);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
+.oath-pin svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9}
+.oath-pin:hover{transform:translate(-50%,-104%) scale(1.08)}
+.oath-pin.is-urgent{background:linear-gradient(180deg,#c84231,#942216);animation:oathPulse 1.6s ease-in-out infinite}
+.oath-pin-cnt{position:absolute;top:-5px;right:-5px;min-width:15px;height:15px;padding:0 3px;border-radius:999px;background:#2b2013;color:#f7eed8;font:700 10px/15px Inter,system-ui,sans-serif;font-style:normal;text-align:center}
+@keyframes oathPulse{0%,100%{box-shadow:0 0 0 0 rgba(196,60,44,.55),0 3px 9px rgba(26,18,8,.4)}50%{box-shadow:0 0 0 7px rgba(196,60,44,0),0 3px 9px rgba(26,18,8,.4)}}
+.ca-pill.ca-oath-urg{background:linear-gradient(180deg,#f9e3da,#f2cfc2);border-color:rgba(168,48,34,.55);color:#7f1d14}
+.ca-pill.ca-oath-urg .ca-ico{background:#a53324;color:#fff8f2}
+.chc-ico{position:relative}
+.chc-badge{position:absolute;top:-4px;right:-4px;min-width:15px;height:15px;padding:0 3px;border-radius:999px;background:#8d621e;color:#fffaf0;font:700 9.5px/15px Inter,system-ui,sans-serif;font-style:normal;text-align:center}
+.chc-badge.is-urg{background:#a82e20}
+body.full-ui .hero-oaths-panel{background:var(--card-bg);border-color:var(--line);box-shadow:none}
+body.full-ui .oath-item{background:rgba(255,255,255,.04);border-color:var(--line)}
+body.full-ui .oath-panel-head h4,body.full-ui .oath-text,body.full-ui .oath-btn{color:var(--ink)}
+body.full-ui .oath-btn{background:var(--plate)}
+@media (pointer:coarse),(max-width:1024px){.oath-btn,.oath-seg-btn,.oath-why-btn,.oath-link{min-height:40px;padding:8px 12px}.oath-pin{width:34px;height:34px}.oath-pin svg{width:17px;height:17px}}
+/* ---------- В2 «Сцена»: место на карте, лица участников, завязки в летописи и тихая снятая сцена ---------- */
+.sc-meta-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:4px 0 8px;padding:6px 10px;border-radius:10px;border:1px solid rgba(182,131,50,.44);background:linear-gradient(180deg,rgba(250,242,222,.96),rgba(241,229,200,.92));font:500 12.5px/1.3 Inter,system-ui,sans-serif;color:#3d2f1c}
+.sc-place-info{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.sc-place-dot{width:9px;height:9px;border-radius:50%;background:#c98f2c;box-shadow:0 0 0 4px rgba(201,143,44,.22);flex:0 0 auto}
+.sc-map-flag{font-style:normal;font-size:11.5px;color:#7a5b29;padding:1px 7px;border-radius:999px;background:rgba(182,131,50,.15)}
+.sc-meta-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+body .sc-meta-btn{min-height:30px;padding:4px 9px;border-radius:7px;border:1px solid rgba(145,108,52,.4);background:rgba(255,251,242,.92);color:#5a3f18;font:600 12px/1.2 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+body .sc-meta-btn:hover{background:#f2e2bf;border-color:#a5782d}
+.sc-cast-wrap{margin:4px 0 10px}
+.sc-cast-strip{display:flex;flex-wrap:wrap;gap:7px;margin-top:5px}
+body .sc-cast-chip{display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 4px;border-radius:999px;border:1px solid rgba(154,114,54,.36);background:rgba(253,248,236,.95);color:#2b2115;cursor:pointer;min-height:38px;text-align:left;touch-action:manipulation}
+body .sc-cast-chip:hover:not(:disabled){background:#f5e8cc;border-color:#b28031}
+body .sc-cast-chip.is-lead{border-color:rgba(182,131,50,.65);background:linear-gradient(180deg,#fdf6e4,#f5e7c6)}
+body .sc-cast-chip:disabled{opacity:.78;cursor:default}
+.sc-cast-port{width:30px;height:30px;border-radius:50%;overflow:hidden;border:1.5px solid rgba(145,108,52,.5);flex:0 0 auto;display:block}
+.sc-cast-port svg{width:100%;height:100%;display:block}
+.sc-cast-txt{display:flex;flex-direction:column;line-height:1.15}
+.sc-cast-txt b{font:600 12.5px/1.15 Inter,system-ui,sans-serif;color:#271d12}
+.sc-cast-txt small{font:500 11px/1.15 Inter,system-ui,sans-serif;color:#745c3c}
+.sc-card-ctx{margin:8px 0 10px}
+.hero-scenes-panel{border:1px solid rgba(154,114,54,.34);border-radius:12px;padding:11px 12px;background:linear-gradient(180deg,rgba(250,244,230,.94),rgba(241,231,208,.9));margin:10px 0}
+.sc-panel-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-bottom:7px;border-bottom:1px solid rgba(154,114,54,.22);margin-bottom:7px}
+.sc-panel-head h4{margin:0;font:700 15px/1.2 "Source Serif 4",Georgia,serif;color:#2c2216}
+.sc-panel-sub{font:500 12px/1.2 Inter,system-ui,sans-serif;color:#735f43}
+.sc-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.sc-row{border:1px solid rgba(138,104,54,.26);border-radius:9px;padding:8px 10px;background:rgba(255,251,242,.85)}
+.sc-row.is-open{border-color:rgba(186,133,44,.65);background:linear-gradient(180deg,#fff9ea,#f8ecd0)}
+.sc-row.is-gone{border-color:rgba(130,122,108,.28);background:rgba(242,238,228,.76);color:#655b4e}
+.sc-row-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:3px}
+.sc-tag{font:700 11px/1.2 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.03em;color:#6c502b}
+.sc-tag.is-open{color:#8c5d14}
+.sc-roll-res{font:600 11px/1.2 Inter,system-ui,sans-serif;padding:2px 7px;border-radius:999px}
+.sc-roll-res.is-win{background:rgba(66,118,64,.16);color:#2d5e2b}
+.sc-roll-res.is-lose{background:rgba(138,112,78,.18);color:#5c472d}
+.sc-row-txt{margin:0 0 3px;font:500 13px/1.35 "Source Serif 4",Georgia,serif;color:#261d13}
+.sc-gone-line{margin:0 0 2px;font:400 12.5px/1.35 Inter,system-ui,sans-serif;font-style:italic;color:#5e5447}
+.sc-row-meta{font:400 11.5px/1.3 Inter,system-ui,sans-serif;color:#77654c}
+.sc-row-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+body .sc-open-btn,body.campaign:not(.full-ui) .drawer-shell .sc-open-btn{min-height:34px;padding:5px 11px;border-radius:8px;border:1px solid #8a5e1b;background:linear-gradient(180deg,#d3a655,#b37f2e);color:#1d1409;font:600 12.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer}
+body .sc-link-btn,body .sc-loc-btn{background:none;border:1px solid rgba(138,104,54,.34);border-radius:7px;padding:3px 8px;min-height:28px;font:600 11.5px/1.2 Inter,system-ui,sans-serif;color:#6d4b1c;cursor:pointer;white-space:nowrap}
+body .sc-link-btn:hover,body .sc-loc-btn:hover{background:rgba(182,131,50,.14)}
+.sc-quiet-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:82px;z-index:26;max-width:420px;width:max-content;display:flex;align-items:flex-start;gap:10px;padding:9px 13px;border-radius:11px;border:1px solid rgba(138,124,102,.42);background:rgba(246,241,230,.96);box-shadow:0 6px 18px rgba(34,26,16,.16);color:#52483b;backdrop-filter:blur(6px)}
+.sc-qt-body{flex:1;min-width:0}
+.sc-qt-kicker{display:block;font:600 11px/1.2 Inter,system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase;color:#7a6e5c;margin-bottom:2px}
+.sc-qt-txt{margin:0;font:400 13px/1.35 Inter,system-ui,sans-serif;color:#463d32}
+body .sc-qt-x{width:24px;height:24px;border-radius:50%;border:none;background:transparent;color:#786a56;font-size:16px;line-height:1;cursor:pointer;flex:0 0 auto}
+body .ann-cause{display:inline-flex;align-items:center;margin:0 4px 0 3px;padding:1px 7px;border-radius:999px;border:1px solid rgba(154,114,54,.38);background:rgba(247,239,220,.9);color:#6e4b19;font:600 11px/1.4 Inter,system-ui,sans-serif;cursor:pointer;vertical-align:baseline}
+body .ann-cause:hover{background:#eeddb6;border-color:#a87b35}
+.scene-pins{position:absolute;inset:0;pointer-events:none;z-index:24}
+.scene-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;border:none;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+.scene-pin-halo{position:absolute;left:50%;bottom:-14px;width:44px;height:44px;margin-left:-22px;border-radius:50%;border:2px solid rgba(212,146,44,.75);background:rgba(232,178,76,.16);animation:sceneHalo 1.9s ease-in-out infinite;pointer-events:none}
+.scene-pin-pill{position:relative;display:inline-flex;align-items:center;gap:5px;padding:4px 10px 4px 6px;border-radius:999px;border:1.5px solid #b88533;background:linear-gradient(180deg,#fdf6e4,#f3e3be);color:#2b1f10;box-shadow:0 4px 14px rgba(34,24,10,.3);font:600 12px/1.2 Inter,system-ui,sans-serif;white-space:nowrap}
+.scene-pin-pill b{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border-radius:50%;background:#c28b2c;color:#fffaf0;font-size:11px}
+@keyframes sceneHalo{0%,100%{transform:scale(.88);opacity:.85}50%{transform:scale(1.22);opacity:.28}}
+body.full-ui .hero-scenes-panel,body.full-ui .sc-meta-bar{background:var(--card-bg);border-color:var(--line);color:var(--ink)}
+body.full-ui .sc-row{background:rgba(255,255,255,.04);border-color:var(--line)}
+body.full-ui .sc-row-txt,body.full-ui .sc-cast-txt b{color:var(--ink)}
+@media (pointer:coarse),(max-width:1024px){body .sc-meta-btn,body .sc-open-btn,body .sc-link-btn,body .sc-loc-btn{min-height:40px;padding:7px 12px}body .sc-cast-chip{min-height:40px}.sc-quiet-toast{left:50%;transform:translateX(-50%);max-width:calc(100vw - 32px);bottom:90px}}
+@media (max-height:860px){.cm-is-scene .cm-duet{gap:8px;margin-bottom:6px}.cm-is-scene .cm-dframe{width:54px;height:54px}.cm-is-scene .sc-cast-wrap{margin:2px 0 6px}.cm-is-scene .cm-speech{padding:7px 12px;margin:4px 0}.cm-is-scene .cm-opt-row{padding:8px 11px}}
 </style>
 </head>
 <body>
@@ -17326,6 +17472,227 @@ function courtCustoms(S, g) {
   }
   return out;
 }
+// Ш6. Only the hero can opt in. Each policy covers a specific kind of request, never its default.
+const DAY_DUTY = { yard: 'двор', work: 'промысел', build: 'стройка' };
+const DAY_RULE = {
+  repeat: 'Продолжать прежнее дело на сезон',
+  noLoan: 'Не давать зерно под заклад',
+  noPawn: 'Не закладывать свой двор и поле',
+  aid: 'Помогать соседям хлебом в пределах запаса на сезон',
+  lodge: 'Проситься на постой в пределах годовой платы',
+  guests: 'Пускать на постой', share: 'Отдавать поле исполу',
+  orders: 'Брать заказы и носить вести',
+  foreman: 'Браться за надзор на стройке',
+  timber: 'Беречь брёвна для своей избы',
+  sell: 'Продавать общине три лишних воза за меру зерна'
+};
+const DAY_REPEAT = ['serve', 'roof', 'field', 'hunt', 'guard', 'trade', 'teach'];
+const DAY_CASE = { hungry: 'yard', order: 'work', errand: 'work', foreman: 'build', giveLogs: 'build', leaderLogs: 'build' };
+const dayLimit = k => k === 'aid' || k === 'lodge';
+const dayRound = v => Math.round(v * 100) / 100;
+function dayAvailable(S, a, m) {
+  return !!(a && m && a !== m && a.group && a.group === m.group && m.age >= 16 &&
+    !m.captive && !m.thrall && !awayOf(S, m));
+}
+function daylifeBusy(S, id) {
+  const H = S.hero, D = H?.daylife;
+  return !!(D && !H.dead && Object.values(D.stewards).some(x => x.id === id) &&
+    dayAvailable(S, S._a.get(H.id), S._a.get(id)));
+}
+function daySnapshot(S, a) {
+  // Include both directions, even if the other side only starts to trust us this season.
+  const trust = {};
+  for (const m of S.agents) if (m !== a && (m.trust[a.id] || a.trust[m.id])) trust[m.id] = [m.trust[a.id] || 0, a.trust[m.id] || 0];
+  return { key: seasonKey(S), s: seasonOf(S.tick, S.climate), from: S.tick, grain: a.wealth,
+    logs: S.hero.logs || 0, trust, given: 0, lines: [] };
+}
+function daylifeCmd(S, o) {
+  const a = heroDeciding(S), H = S.hero;
+  if (!a || a.id !== o.by) return { ok: false, why: 'уклад задаёт сам хозяин двора' };
+  const rule = o.rule, duty = o.duty, off = o.off === true;
+  if (!!rule === !!duty || (rule && o.who != null) || (off && (o.who != null || o.limit != null)) ||
+      (o.limit != null && !dayLimit(rule))) return { ok: false, why: 'выберите одно правило или одно поручение' };
+  if (off && !(rule ? H.daylife?.rules[rule] : H.daylife?.stewards[duty])) return { ok: false, why: 'такого распоряжения нет' };
+  if (!off && dayLimit(rule) && !(o.limit > 0 && o.limit <= 100 && Number.isInteger(o.limit * 10)))
+    return { ok: false, why: 'укажите от десятой доли до ста мер с точностью до десятой' };
+  const m = S._a.get(o.who);
+  if (!off && duty) {
+    if (!dayAvailable(S, a, m) || !meetOf(S, a, m).ok) return { ok: false, why: 'нужен свободный взрослый из вашей деревни, с которым можно встретиться' };
+    if (daylifeBusy(S, m.id)) return { ok: false, why: 'у этого человека уже есть поручение' };
+    if (H.daylife?.stewards[duty]) return { ok: false, why: 'сначала отзовите прежнее поручение' };
+  }
+  const D = H.daylife ||= { rules: {}, stewards: {}, current: daySnapshot(S, a), season: null, pending: [] };
+  if (off) delete (rule ? D.rules : D.stewards)[rule || duty];
+  else if (rule) D.rules[rule] = o.limit ?? true;
+  else D.stewards[duty] = { id: m.id, name: m.name, since: S.tick };
+  return { ok: true };
+}
+function dayReport(S, a, C, until) {
+  const changes = [];
+  for (const m of S.agents) {
+    if (m === a) continue;
+    const [old, self] = C.trust[m.id] || [0, 0];
+    const d = dayRound((m.trust[a.id] || 0) - old), mine = dayRound((a.trust[m.id] || 0) - self);
+    if (d || mine) changes.push({ id: m.id, name: m.name, towardHero: Math.sign(d), towardThem: Math.sign(mine),
+      text: [d && (m.name + (d > 0 ? ' доверяет вам больше' : ' доверяет вам меньше')),
+        mine && ('вы ' + (mine > 0 ? 'больше' : 'меньше') + ' доверяете ' + dat(m))].filter(Boolean).join(', ') });
+  }
+  const grain = dayRound(a.wealth - C.grain), logs = dayRound((S.hero.logs || 0) - C.logs);
+  return { key: C.key, title: 'Итог сезона · ' + SEASON_NOM[C.s], from: C.from, until, grain, logs,
+    given: dayRound(C.given), lines: C.lines, changes };
+}
+function heroDaylife(S) {
+  const H = S.hero, D = H?.daylife, a = H && !H.dead && S._a.get(H.id);
+  const rules = Object.entries(DAY_RULE).map(([rule, text]) => ({ rule, text, on: !!D?.rules[rule],
+    ...(dayLimit(rule) && { limit: D?.rules[rule] ?? null }) }));
+  const stewards = Object.entries(DAY_DUTY).map(([duty, text]) => ({ duty, text,
+    ...(D?.stewards[duty] && daylifeBusy(S, D.stewards[duty].id) ? D.stewards[duty] : { id: null }) }));
+  const season = D?.season || null;
+  return { rules, stewards, season: season && { ...season, lines: season.lines.map(l => ({ ...l })), changes: season.changes.map(c => ({ ...c })) },
+    current: D && a ? D.current.lines.map(l => ({ ...l })) : [] };
+}
+// The chief can buy real timber for the village only when the hero offers a surplus.
+function dayCanSell(S, a, g, L) {
+  return !!(g && L && g.leader === L.id && L !== a && L.wealth >= 1 && (S.hero.logs || 0) >= roofCost(g) + 3);
+}
+function dayRequest(S, a, x) {
+  if (x.k === 'scene') return null;
+  const H = S.hero, g = S._g.get(a.group);
+  if (!g?.home || g.dead || (x.who != null && !S._a.has(x.who))) return null;
+  if (x.k === 'season') {
+    const last = H.seasons?.at(-1);
+    if (x.reconsider || g.leader === a.id || H.task || !last || last.key !== seasonKey(S) - 1 || !DAY_REPEAT.includes(last.k) ||
+        g.thirst || g.sick || S.events.some(e => e.type === 'famine' && S.tick - e.t < 90 && e.gs?.includes(g.id)) || x.s !== seasonOf(S.tick, S.climate)) return null;
+    return { k: 'repeat', opt: last.k };
+  }
+  if (x.k === 'pledge') return { k: 'noPawn', opt: 'no' };
+  if (x.k === 'lodge' && !a.house) return { k: 'lodge', duty: 'yard', cost: x.rent };
+  if (x.k === 'ryadIn') {
+    const d = dealById(S, x.deal);
+    if (!d || d.state !== 'offer' || d.heroSay || !S._a.has(d.from)) return null;
+    if (d.kind === 'pledge') return { k: 'noLoan', duty: 'yard', gift: Math.round(d.grain * 5) / 10 };
+    if (d.kind === 'lodge' || d.kind === 'share') return { k: d.kind === 'lodge' ? 'guests' : 'share', duty: 'yard', opt: 'yes' };
+  }
+  if (x.k !== 'case' || !Object.hasOwn(DAY_CASE, x.c) || !H.task || H.task.t > x.t || H.task.key !== seasonKey(S)) return null;
+  const duty = DAY_CASE[x.c];
+  if (x.c === 'hungry') return { k: 'aid', duty, gift: 1 };
+  if (x.c === 'leaderLogs' && x.opts.some(p => p[0] === 'c') && dayCanSell(S, a, g, S._a.get(x.who)))
+    return { k: 'sell', duty, opt: 'c' };
+  if (x.c === 'giveLogs' || x.c === 'leaderLogs') return { k: 'timber', duty, opt: 'b' };
+  return { k: x.c === 'foreman' ? 'foreman' : 'orders', duty, opt: 'a' };
+}
+function dayPolicy(S, a, x, req) {
+  const D = S.hero.daylife, R = D.rules;
+  let { k, opt, gift } = req;
+  const steward = D.stewards[req.duty];
+  if (steward) {
+    const m = S._a.get(steward.id);
+    if (!dayAvailable(S, a, m) || m.id === x.who) return null;
+    return { m, duty: req.duty };
+  }
+  if (gift && R.aid && (k === 'aid' || x.opts.some(p => p[0] === 'gift'))) {
+    const room = dayRound(D.current.given + gift) <= R.aid && a.wealth >= gift;
+    if (room) return { opt: k === 'aid' ? 'a' : 'gift', why: 'помощь соседям до ' + lessM(R.aid) + ' за сезон', given: gift };
+    if (k === 'aid') return { opt: 'b', why: a.wealth < gift ? 'не хватает своего хлеба' : 'исчерпана помощь на сезон' };
+  }
+  if (k === 'sell' && !R.sell) { k = 'timber'; opt = 'b'; }
+  if (!R[k]) return null;
+  if (k === 'noLoan') opt = 'no';
+  if (k === 'lodge') opt = req.cost <= R.lodge ? 'yes' : 'no';
+  return opt && x.opts.some(p => p[0] === opt) ? { opt, why: DAY_RULE[k] + (k === 'lodge' ? ' до ' + lessM(R.lodge) : '') } : null;
+}
+// Managers have discretion only over a small list of everyday matters. They cannot pledge the hero's land.
+function daySteward(S, a, x, req, m) {
+  const trust = m.trust[a.id] || 0, ambition = m.ambition;
+  const honest = clamp((m.norm + m.coop) / 2 - Math.min(0.4, (m.oathsBroken || 0) * 0.15), 0, 1);
+  const kind = honest + trust * 0.4 > 0.45 + ambition * 0.25;
+  const key = 'daylife:' + m.id + ':' + req.duty;
+  const err = dramaRoll(S, key + ':mistake') < clamp((1 - m.skill) * 0.16 - trust * 0.08, 0, 0.25);
+  let opt, why;
+  if (req.gift) {
+    const can = a.wealth >= req.gift + 3 && (req.k === 'aid' || x.opts.some(p => p[0] === 'gift'));
+    const give = can && (err ? !kind : kind);
+    opt = req.k === 'aid' ? (give ? 'a' : 'b') : (give ? 'gift' : 'no');
+    why = !can ? 'берегли хлеб для двора' : give ? 'у соседа беда' : 'не захотели отдавать хлеб даром';
+  } else if (req.k === 'timber') {
+    const need = x.c === 'leaderLogs' ? 3 : 2;
+    opt = (S.hero.logs || 0) >= need && (err ? !kind : kind) ? 'a' : 'b';
+    why = opt === 'a' ? 'доброе имя дороже леса' : 'свой сруб прежде всего';
+  } else if (req.k === 'sell') {
+    opt = err ? 'b' : 'c';
+    why = err ? 'упустили выгодную сделку' : 'своей избе леса хватает';
+  } else if (req.duty === 'yard') {
+    const take = req.k === 'lodge' ? a.wealth >= req.cost : kind || ambition > 0.65;
+    opt = (err ? !take : take) ? 'yes' : 'no';
+    why = opt === 'yes' ? 'стоит сойтись с соседями' : 'не хотят связываться с этим двором';
+  } else {
+    const take = ambition + trust * 0.5 + honest * 0.3 >= 0.5 && a.energy > 0.35;
+    opt = (err ? !take : take) ? 'a' : 'b';
+    why = opt === 'a' ? 'хотят прославить двор' : 'берегут силы для своего дела';
+  }
+  return { opt, why: err ? 'просчёт при выборе — ' + why : why, error: err,
+    skim: clamp((ambition - honest - trust * 0.5) * 0.8, 0, 1) };
+}
+function dayAnswer(S, a, x, req, plan) {
+  const H = S.hero, C = H.daylife.current, m = plan.m;
+  const choice = m ? daySteward(S, a, x, req, m) : plan;
+  const option = x.opts.find(p => p[0] === choice.opt);
+  if (!option) return;
+  const last = H.last1, before = a.wealth;
+  const result = answerCmd(S, { ask: x.id, opt: choice.opt });
+  if (last) H.last1 = last; else delete H.last1; // an automatic line must not replace the player's own answer
+  if (result.ok && choice.given) C.given = dayRound(C.given + choice.given);
+  let taken = 0;
+  if (m && result.ok && a.wealth > before && dramaRoll(S, 'daylife:skim:' + m.id) < choice.skim) {
+    taken = Math.min(0.5, a.wealth - before);
+    a.wealth -= taken; m.wealth += taken;
+    bump(a, m, -0.2);
+  }
+  const said = result.said || result.why || option[1];
+  const subject = x.k === 'ryadIn' ? x.title + '. ' : '';
+  C.lines.push({ t: S.tick, ask: x.id, k: x.k, kind: x.c || x.k, opt: choice.opt, ok: result.ok,
+    by: m?.id ?? null, duty: req.duty || null, who: x.who ?? null, grain: dayRound(a.wealth - before),
+    taken: dayRound(taken), error: !!choice.error || !result.ok, why: choice.why,
+    text: (m ? m.name : 'По укладу') + ' — ' + subject + said + ' (' + choice.why + ')' +
+      (taken ? '. В свой карман — ' + fmtM(taken) : '') });
+}
+// A question born today is answered at tomorrow's command boundary, just like a click.
+// Keep it out of the UI and fast-forward runner but put it back before the world checks open requests.
+function daylifeMorning(S) {
+  const H = S.hero, D = H.daylife, a = S._a.get(H.id);
+  if (!a || H.dead) return;
+  if (D.current.key !== seasonKey(S)) {
+    D.season = dayReport(S, a, D.current, S.tick - 1);
+    D.current = daySnapshot(S, a);
+  }
+  if (D.pending.length) {
+    H.asks.push(...D.pending);
+    H.asks.sort((x, y) => x.id - y.id);
+    D.pending = [];
+  }
+}
+// Run after player commands, including a changed or cancelled order on a prepared day.
+function daylifeClose(S) {
+  const H = S.hero, D = H.daylife, a = S._a.get(H.id);
+  if (!a || H.dead) return;
+  const lost = new Set();
+  for (const [duty, m] of Object.entries(D.stewards)) if (!daylifeBusy(S, m.id)) {
+    delete D.stewards[duty]; lost.add(duty);
+    const why = S._a.has(m.id) ? 'больше нет в деревне' : 'уже нет в живых';
+    D.current.lines.push({ t: S.tick, by: m.id, duty, why, text: m.name + ' — ' + why + '. Поручение снято.' });
+  }
+  if (!H.decide) return;
+  for (const x of (H.asks || []).slice()) {
+    const req = dayRequest(S, a, x);
+    if (!req || lost.has(req.duty)) continue;
+    const plan = dayPolicy(S, a, x, req);
+    if (!plan) continue;
+    if (x.t === S.tick) {
+      H.asks.splice(H.asks.indexOf(x), 1);
+      D.pending.push(x);
+    } else dayAnswer(S, a, x, req, plan);
+  }
+}
 /* ---------- КМ1.1: a deal, from the offer to the end ---------- */
 // One action through the whole world: a person offers the head of their community a contribution to a common water mill
 // (grain now and days of work) for grain back every year after the harvest, for so many years. The head answers by the
@@ -23617,9 +23984,16 @@ const CASES = {
     return { who: L.id, title: `Староста ${L.name} просит ваши брёвна`, def: 'b',
       why: [`нужны на ${what}`, trustLine(a, L), 'так заведено: общее дело вперёд своего'],
       opts: [['a', 'Уступить три воза', 'Староста запомнит. К вашему слову станут прислушиваться, а изба подождёт.'],
-        ['b', 'Не отдавать', 'Брёвна при вас, но староста будет недоволен.']] };
+        ['b', 'Не отдавать', 'Брёвна при вас, но староста будет недоволен.'],
+        ...((S.hero.daylife?.rules.sell || S.hero.daylife?.stewards.build) && dayCanSell(S, a, g, L)
+          ? [['c', 'Продать три воза за меру', 'Староста заплатит из своего запаса. На свою избу леса хватит.']] : [])] };
   }, run(S, a, g, T, x, opt) {
     const L = S._a.get(x.who); if (!L) return 'старосты уже нет';
+    if (opt === 'c') {
+      if (!dayCanSell(S, a, g, L)) return 'продажа сорвалась';
+      S.hero.logs -= 3; addStock(g, 'wood', 3); L.wealth -= 1; a.wealth += 1;
+      return 'три лишних воза ушли общине за меру хлеба';
+    }
     if (opt === 'a') { S.hero.logs = Math.max(0, S.hero.logs - 3); bump(L, a, 0.2); a.status += 1.5; return `три воза ваших брёвен ушли на общее дело`; }
     bump(L, a, -0.15); return `вы не отдали брёвна старосте ${dat(L)}`;
   } },
@@ -24030,6 +24404,7 @@ function askSeason(S, a, g, O = seasonOptions(S, a, g)) {
   const H = S.hero, s = seasonOf(S.tick, S.climate), { opts, help, data, chief } = O;
   const last = H.seasons && H.seasons[H.seasons.length - 1];
   const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0]}`, ...last.lines.slice(1)] : [];
+  if (H.daylife && H.habitWhy) data.reconsider = true; // Ш6: a broken habit explicitly calls the player back
   if (H.habitWhy) { why.unshift(`вас позвали: ${H.habitWhy}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
   why.push(`ваш запас — ${fmtM(a.wealth)}; ${SEASON_FLAVOR[s]}`);
   roofChoices(S, a, g, opts, why, data);
@@ -25343,6 +25718,8 @@ function stageDayIntent(S, command, cancelled) {
 // Every command is applied at the day boundary by the same engine call a tool would use, so one seed with one record of
 // intentions gives one world.
 const HERO_CMD = {
+  // Ш6: an explicit instruction for one matter, or appointment to one duty.
+  daylife: { args: { by: 'id', rule: Object.keys(DAY_RULE), limit: 'num', duty: Object.keys(DAY_DUTY), who: 'id', off: 'bool' }, run: daylifeCmd },
   ryad: { args: { kind: ['pledge', 'share', 'shore', 'lodge'], from: 'id', to: 'id', field: 'id', house: 'key', grain: 'num', years: 'num', rent: 'num' },
     run: (S, o) => propose(S, o) },
   breach: { args: { deal: 'id', by: 'id' }, run: (S, o) => breachCmd(S, o) },
@@ -25424,6 +25801,7 @@ function applyDayIntents(S) {
 function advanceDay(S, plans) {
   step(S, plans);
   if (S.dayIntents) applyDayIntents(S);
+  if (S.hero?.daylife) daylifeClose(S);
 }
 
 function commitPreparedDay(S, end) {
@@ -25436,6 +25814,7 @@ function commitPreparedDay(S, end) {
     end.dayIntents = S.dayIntents;
     applyDayIntents(end);
   } else if (end.dayIntents) delete end.dayIntents;
+  if (end.hero?.daylife) daylifeClose(end);
   return end;
 }
 /* ---------- lineages: a line from a founder, its head, and how lines take sides (П1, see docs/POLITICS.md) ---------- */
@@ -25565,6 +25944,7 @@ function step(S, plans) {
   const returnToday = ret && !ret.done && ret.day === S.tick + 1;
   if ((draft || returnToday) && !plans) plans = new Map();
   S.tick++;
+  if (S.hero?.daylife) daylifeMorning(S);
   S.minute = 0;
   advanceWeather(S);
   if (!S.wear) navInit(S);
@@ -26960,7 +27340,7 @@ function restore(str) {
   return S;
 }
 
-return { secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -33866,6 +34246,7 @@ function draw(now) {
     ctx.fillStyle = mapLens === 'realm' ? hueC(c.st.hue, 1, C.dark ? 18 : -20) : (C.dark ? '#f5e8cc' : '#2c2214');
     ctx.fillText(c.st.name, sx, sy);
   }
+  if (typeof drawSceneHighlight2D === 'function') drawSceneHighlight2D(ctx, S, { k, ox, oy, dpr, now });
   drawVillageBanners(ctx, S, { W, H, k, ox, oy, dpr, lod, fgs, selA, placed, hitPlaced });
   if (typeof drawPersonLabels2D === 'function') drawPersonLabels2D(ctx, S, { W, H, k, ox, oy, dpr, people, placed, hitPlaced });
   if (typeof drawWayLabels2D === 'function') drawWayLabels2D(ctx, S, { W, H, k, ox, oy, dpr, lod, placed, hitPlaced });
@@ -40217,10 +40598,11 @@ function chronicleEntry(e, tag) {
     ? `<small>${esc(e.why)}</small>` : '';
   const badge = eventBadgeHtml(e);
   const dotCol = road && e.type === 'tax' ? rgba(C.slate, 1) : typeColor(e.type, 1, e.hue);
+  const causeBtn = typeof sceneCauseLinkHtml === 'function' ? sceneCauseLinkHtml(e) : '';
   return `<li><button class="ev${major ? ' big' : ''}${era ? ' era' : ''}" data-event="${e.id}">
     <i style="background:${dotCol}"></i>
     <span><time>${eventDate(e)} · ${badge}${esc(ico.label)}${tag ? ` · <b class="story-tag">${tag}</b>` : ''}</time>${esc(e.text)}${context}</span>
-  </button></li>`;
+  </button>${causeBtn}</li>`;
 }
 
 function updateChronicle(force) {
@@ -40252,7 +40634,7 @@ function updateChronicle(force) {
   }
   if (force || events[0]?.id !== lastEvt) {
     lastEvt = events[0]?.id;
-    const list = events.filter(e => logAll ? shownInAll(e) : isKey(e)).slice(0, 50);
+    const list = events.filter(e => logAll ? shownInAll(e) : (isKey(e) || (typeof isSceneEvent === 'function' && isSceneEvent(e)))).slice(0, 50);
     $('log').innerHTML = (typeof annalHtml === 'function' ? annalHtml(list) : list.map(e => chronicleEntry(e)).join('')) || '<li class="empty">Пока ничего важного.</li>';
   }
 }
@@ -41454,7 +41836,8 @@ function annalHtml(list, tagOf) {
       const told = pat && places.length > 1 ? pat.replace(/(в|у|из|к берегу) \u0000/i, (m0, prep) => annalPlaces(prep, places)) : t;
       const body = era ? esc(String(e.text).replace(/^Годы/, 'Минули годы')).replace(/\.$/, '') : `${lead} ${esc(annalLower(e, told)).replace(/\.$/, '')}${annalWhy(e)}`;
       const first = !parts0++;
-      return `<button class="ann${big ? ' big' : ''}" data-event="${e.id}">${first ? `<span class="cap">${body[0]}</span>${body.slice(1)}` : body}.${tag ? ` <b class="story-tag">${tag}</b>` : ''}</button>`;
+      const causeBtn = typeof sceneCauseLinkHtml === 'function' ? sceneCauseLinkHtml(e) : '';
+      return `<button class="ann${big ? ' big' : ''}" data-event="${e.id}">${first ? `<span class="cap">${body[0]}</span>${body.slice(1)}` : body}.${tag ? ` <b class="story-tag">${tag}</b>` : ''}</button>${causeBtn}`;
     });
     out.push(`<li class="annal-y">${annalYearHead(y)}<p class="annal">${parts.join(' ')}</p></li>`);
     const next = ys[yi + 1];
@@ -41552,6 +41935,14 @@ function heroSeen(ordered) {
   if (!heroOn() && !(S.hero && S.hero.dead && S.hero.keepView)) return ordered;
   const out = ordered.filter(e => SIM.knowsEv(S, e.id));
   const have = new Set(out.map(e => e.id));
+  if (typeof SIM.heroScenes === 'function' && typeof SIM.eventById === 'function') {
+    const hs = SIM.heroScenes(S);
+    for (const sc of (hs && hs.done) || []) {
+      if (!sc.ev || have.has(sc.ev) || !SIM.knowsEv(S, sc.ev)) continue;
+      const ev = SIM.eventById(S, sc.ev);
+      if (ev) { out.push(ev); have.add(ev.id); }
+    }
+  }
   for (const [id, m] of Object.entries(S.hero.mem || {})) if (!have.has(+id)) out.push({ id: +id, t: m.t, type: m.type, text: m.text, why: m.why, mem: true });
   return out.sort((a, b) => SIM.eventTime(b) - SIM.eventTime(a) || b.id - a.id);
 }
@@ -41935,7 +42326,7 @@ function heroRender(force) {
   document.body.classList.toggle('campaign', heroOn());
   if (!force && el.contains(document.activeElement) && document.activeElement !== el) return; // do not pull a select from under the hand
   if (HERO_UI.msg && S.tick - (HERO_UI.msgT || 0) > 3) HERO_UI.msg = ''; // the answer has come: the note is stale
-  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}`;
+  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}|${typeof oathRenderKey === 'function' ? oathRenderKey() : ''}|${typeof sceneRenderKey === 'function' ? sceneRenderKey() : ''}`;
   if (!force && k === heroKey) return;
   heroKey = k;
   if (S.hero && S.hero.dead && HERO_UI.waiting && HERO_UI.waiting.since === S.hero.since) { el.innerHTML = heroWaitHtml(); return; }
@@ -41952,6 +42343,8 @@ function heroRender(force) {
   el.innerHTML = `${heroHead(a, g)}
     ${HERO_UI.msg ? `<p class="note hero-msg">${esc(HERO_UI.msg)}</p>` : ''}
     ${work && typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
+    ${typeof heroScenesHtml === 'function' ? heroScenesHtml() : ''}
+    ${typeof heroOathsHtml === 'function' ? heroOathsHtml() : ''}
     ${pathHtml}
     ${typeof heroRolesHtml === 'function' ? heroRolesHtml(a, g) : ''}
     ${typeof chiefRightsHtml === 'function' ? chiefRightsHtml() : ''}
@@ -41994,11 +42387,13 @@ async function heroBecome(id, inherit) {
   playing = false; syncPlay();
   await mainRunner.setHero(id, inherit);
   if (typeof resetChoiceUi === 'function') resetChoiceUi();
+  if (typeof sceneResetUi === 'function') sceneResetUi();
   // m81: the hero chooses himself where the world would have chosen for him (an order, so the seed and the record of
   // intentions still give one world)
   if (!inherit) await mainRunner.queueIntent({ id: `d${S.tick}-${id}`, day: S.tick, revision: 1, kind: 'decide', args: { on: true } });
   chronicle = null; seenEv = S.evId || 0;
   HERO_UI.form = null; HERO_UI.msg = ''; HERO_UI.introSeen = null;
+  if (typeof OATH_UI !== 'undefined') { OATH_UI.form = OATH_UI.confirmOff = OATH_UI.highlight = OATH_UI.last = null; OATH_UI.cacheKey = ''; }
   if (!inherit && typeof speedTo === 'function' && viewMode === 'years') speedTo('days');
   if (typeof focusHeroYard === 'function') focusHeroYard({ force: true, showCard: true });
   else startPersonFollow(id);
@@ -42102,14 +42497,15 @@ function heroPersonActs(o) {
   if (o.id === a.id) return '';
   if (pickOn() && !pickWhy(HERO_UI.pick, a, o)) return `<div class="fbtn"><button type="button" class="main" data-hero-with="${o.id}">${esc(RYAD_TITLE[HERO_UI.pick])} — с ${sexW(o, 'ним', 'ней')}</button></div>`;
   const where = meetHtml(o);
-  if (o.group !== a.group) return where;
+  const oathBlock = typeof oathPersonSectionHtml === 'function' ? oathPersonSectionHtml(o) : '';
+  if (o.group !== a.group) return where + oathBlock;
   const g = S._g.get(a.group), acts = [];
   if (g && g.home) {
     if (g.fields.some(x => x.owner === o.id && !x.pledge && !x.share)) acts.push(`<button type="button" data-hero-deal="share:${o.id}">Взять поле исполу</button>`);
     if (o.house && !a.house) acts.push(`<button type="button" data-hero-deal="lodge:${o.id}">Проситься на постой</button>`);
     if (o.wealth > 10 && (a.house || g.fields.some(x => x.owner === a.id))) acts.push(`<button type="button" data-hero-deal="pledge:${o.id}">Взять зерна в заклад</button>`);
   }
-  return where + (acts.length ? `<div class="fbtn hero-card-acts">${acts.join('')}</div>` : '');
+  return where + (acts.length ? `<div class="fbtn hero-card-acts">${acts.join('')}</div>` : '') + oathBlock;
 }
 // КМ11.1: where to find a person today — a request is a visit
 function meetHtml(o, noPast) {
@@ -42711,7 +43107,7 @@ function choiceLost() {
     heroOrder('answer', s.args, s.label).then(ok => { if (!ok) { CHOICE.said.delete(id); CHOICE.sent.delete(id); } });
   }
 }
-const ASK_ICON = { kid: '☙', wed: '❦', retainer: '⚔', faith: '✶', lodge: '⌂', pledge: '⚖', ryadIn: '⚖', feud: '✠' };
+const ASK_ICON = { kid: '☙', wed: '❦', retainer: '⚔', faith: '✶', lodge: '⌂', pledge: '⚖', ryadIn: '⚖', feud: '✠', scene: '✦' };
 
 function choiceAsks() { return heroOn() && typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S).asks : []; }
 function resetChoiceUi() {
@@ -42730,9 +43126,12 @@ function choiceCard(x) {
   const box = $('focus'); box.style.setProperty('--c', C.slate);
   box.classList.toggle('dock-side', x.k === 'place'); // КМ9.2: the places on the map stay in view
   if (x.k === 'place' && typeof placeLook === 'function') placeLook(x);
+  if (x.k === 'scene' && typeof sceneOnCardOpen === 'function') sceneOnCardOpen(x);
   const days = x.left, def = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
   const who = x.who != null && S._a.get(x.who);
-  box.innerHTML = `<em>${ASK_ICON[x.k] || '◆'} Решать вам</em><strong>${esc(x.title)}</strong>
+  const sceneCtx = x.k === 'scene' && typeof sceneCardContextHtml === 'function' ? sceneCardContextHtml(x) : '';
+  box.innerHTML = `<em>${ASK_ICON[x.k] || '◆'} ${x.k === 'scene' ? 'Сцена' : 'Решать вам'}</em><strong>${esc(x.title)}</strong>
+    ${sceneCtx}
     ${x.why && x.why.length ? `<ul class="choice-why">${x.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
     ${x.k === 'season' ? keepBox() : ''}
     <div class="hero-picks choice-opts">${x.opts.map(([k, label, then]) => `<button type="button" class="hero-pick${k === x.def ? ' def' : ''}" data-ask-opt="${x.id}:${k}"><b>${esc(label)}</b><span>${esc(then)}</span></button>`).join('')}</div>
@@ -42844,8 +43243,16 @@ function choiceTick() {
   ffTick();
   sideAsksRender();
   if (S && CHOICE.rivalT !== S.tick) { CHOICE.rivalT = S.tick; rivalTick(); if (typeof findTick === 'function') findTick(); if (typeof unionTick === 'function') unionTick(); }
+  if (typeof sceneTick === 'function') sceneTick();
   const last = SIM.heroAsks(S).last;
-  if (last && last.t !== CHOICE.saidT) { CHOICE.saidT = last.t; if (S.tick - last.t < 3) { GUIDE.toast = `${last.late ? 'Решилось само' : 'Решено'}: ${last.label}. ${last.txt || ''}`.trim(); GUIDE.toastAt = S.tick; heroGuideRender(true); } }
+  if (last && last.t !== CHOICE.saidT) {
+    CHOICE.saidT = last.t;
+    if (S.tick - last.t < 3) {
+      const goneSc = last.k === 'scene' && typeof sceneHeroView === 'function' && (sceneHeroView()?.done || []).find(sc => sc.st === 'gone' && sc.ask === last.id);
+      GUIDE.toast = goneSc ? `не случилось: ${goneSc.why}` : `${last.late ? 'Решилось само' : 'Решено'}: ${last.label}. ${last.txt || ''}`.trim();
+      GUIDE.toastAt = S.tick; heroGuideRender(true);
+    }
+  }
 }
 // the goal bar names the questions still open
 function choiceBar() {
@@ -43320,6 +43727,722 @@ window.__labLife = {
   due: (lo, hi) => { const a = S && S.agents.find(o => o.preg && o.preg.due - S.tick > lo && o.preg.due - S.tick < hi && o.group && S._g.get(o.group).home); return a ? a.id : null; },
   story: () => heroOn() ? SIM.storyOf(S, S.hero.id, 30).map(x => x.ev.text) : []
 };
+/* ---------- В1 «Мои слова» и тайны Ш3 (движок — 58-oaths.js, 58-secret.js, 57-rumor.js) ---------- */
+// Pure UI layer reading only SIM.heroOaths, SIM.heroSecrets, SIM.heroRumors, SIM.knowsEv, S.intentResults, S.dayIntents.
+// Never mutates S directly, never reveals hidden witnesses via secretOf, and never links to unknown events.
+const OATH_UI = {
+  rev: 0,
+  form: null,       // { mode: 'oath'|'reveal'|'tell', to, k, v, days, open, secret, rumor }
+  confirmOff: null, // oath id awaiting two-step break confirmation
+  highlight: null,  // oath id briefly highlighted after clicking map badge or person card link
+  last: null,       // { id, kind, to, oathId, label, t } — last submitted oath/reveal/tell command
+  pinBox: null,
+  pins: new Map(),
+  cacheKey: '',
+  cacheVal: null
+};
+
+const OATH_SEAL_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.1 2.2 3-.4.8 2.9 2.7 1.3-.9 2.9 1.6 2.5-2.3 1.9.1 3-3 .4-1.6 2.5-2.5-1.6-2.5 1.6-1.6-2.5-3-.4.1-3L2.7 14.4l1.6-2.5-.9-2.9 2.7-1.3.8-2.9 3 .4z"/><circle cx="12" cy="12" r="3.5"/></svg>';
+
+function oathDayWord(n) {
+  const a = Math.abs(Math.round(n));
+  const d = a % 10, h = a % 100;
+  return `${a} ${d === 1 && h !== 11 ? 'день' : d >= 2 && d <= 4 && (h < 12 || h > 14) ? 'дня' : 'дней'}`;
+}
+
+function oathFmtM(v) {
+  return typeof measW === 'function' ? measW(v) : `${String(Math.round(v * 10) / 10).replace('.', ',')} мер`;
+}
+
+function oathCanKnowEv(evId) {
+  if (!evId || !S) return false;
+  if (typeof SIM.knowsEv === 'function' && !SIM.knowsEv(S, evId)) return false;
+  return typeof visibleEvent === 'function' ? !!visibleEvent(evId) : true;
+}
+
+function oathWhyBtn(evId, label) {
+  if (!oathCanKnowEv(evId)) return '';
+  return `<button type="button" class="oath-why-btn" data-ev="${evId}" title="Открыть событие в летописи">${esc(label || 'Почему')} ↗</button>`;
+}
+
+function oathHeroView() {
+  if (!S || typeof heroOn !== 'function' || !heroOn() || typeof SIM.heroOaths !== 'function') return null;
+  const k = `${S.tick}|${S.hero?.id}|${(S.oaths || []).length}|${(S.deals || []).length}|${(S.hero?.promises || []).length}|${S.evId || 0}`;
+  if (OATH_UI.cacheKey === k && OATH_UI.cacheVal) return OATH_UI.cacheVal;
+  OATH_UI.cacheKey = k;
+  OATH_UI.cacheVal = SIM.heroOaths(S);
+  return OATH_UI.cacheVal;
+}
+
+function oathSecretsView() {
+  if (!S || typeof heroOn !== 'function' || !heroOn() || typeof SIM.heroSecrets !== 'function') return [];
+  return SIM.heroSecrets(S) || [];
+}
+
+function oathRumorsView() {
+  if (!S || typeof heroOn !== 'function' || !heroOn() || typeof SIM.heroRumors !== 'function') return [];
+  return SIM.heroRumors(S) || [];
+}
+
+function oathRenderKey() {
+  if (!S || !heroOn()) return '';
+  const rKeys = S.intentResults ? Object.keys(S.intentResults).length : 0;
+  const oState = (S.oaths || []).map(o => `${o.id}:${o.st}:${o.due ?? ''}:${(o.was || []).length}`).join(',');
+  return `${S.tick}|${oState}|${(S.secretsP || []).length}|${(S.rumors || []).length}|${rKeys}|${OATH_UI.rev}|${OATH_UI.confirmOff || ''}|${OATH_UI.last ? OATH_UI.last.id : ''}`;
+}
+
+function oathCanPayKeep(o) {
+  if (!o || o.src !== 'oath' || o.st !== 'open') return false;
+  if (o.k === 'grain') return true;
+  if (o.k === 'vow') {
+    const raw = (S.oaths || []).find(x => x.id === o.id);
+    if (raw && raw.what) return raw.what.do === 'grain';
+    return /зерна/.test(o.text || '');
+  }
+  return false;
+}
+
+function oathLastStatus(filterTo) {
+  const L = OATH_UI.last;
+  if (!L || !S) return null;
+  if (filterTo != null && L.to !== filterTo) return null;
+  const res = S.intentResults && Object.hasOwn(S.intentResults, L.id) ? S.intentResults[L.id] : null;
+  if (res) {
+    if (!res.result) return { tone: 'neutral', text: 'Отменено.' };
+    if (!res.result.ok) return { tone: 'bad', text: res.result.why || 'Не удалось выполнить.', raw: true };
+    if (L.kind === 'oath') return { tone: 'good', text: `Слово дано${res.result.wit ? ` при видоках (${res.result.wit})` : ' с глазу на глаз'}.` };
+    if (L.kind === 'oathkeep') return { tone: 'good', text: 'Слово сдержано.' };
+    if (L.kind === 'oathoff') return { tone: 'warn', text: 'Вы отказались от слова.' };
+    if (L.kind === 'reveal') return { tone: 'good', text: 'Тайна доверена.' };
+    if (L.kind === 'tell') return { tone: 'good', text: 'Весть пересказана.' };
+    return { tone: 'good', text: 'Исполнено.' };
+  }
+  if ((S.dayIntents || []).some(d => d.id === L.id && d.status === 'draft')) {
+    return { tone: 'pending', text: `${L.label}: ждёт рассвета.` };
+  }
+  return null;
+}
+
+function oathPersonLink(id, fallbackName) {
+  if (id != null && S._a && S._a.has(id) && typeof personBtn === 'function') return personBtn(id);
+  return esc(fallbackName || '—');
+}
+
+function oathWasHtml(o, isHeroGiven) {
+  if (!o.was || !o.was.length) return '';
+  const items = o.was.map(w => {
+    const nm = w.name || (SIM.personOf(S, w.id) || {}).name || '?';
+    const dt = w.t != null ? ` (${SIM.date(w.t, S.climate)})` : '';
+    if (w.side === 'by') {
+      const p = w.id != null ? SIM.personOf(S, w.id) : null;
+      const h = heroA();
+      const parentWord = isHeroGiven && h && (h.father === w.id ? 'слово отца · ' : h.mother === w.id ? 'слово матери · ' : '');
+      return `<span class="oath-inh-tag">${esc(parentWord)}перешло от ${esc(nm)}${esc(dt)}</span>`;
+    }
+    return `<span class="oath-inh-tag">кому: перешло от ${esc(nm)}${esc(dt)}</span>`;
+  });
+  return `<div class="oath-was">${items.join(' ')}</div>`;
+}
+
+function oathWitnessesHtml(o) {
+  const wit = Array.isArray(o.wit) ? o.wit : [];
+  if (wit.length) {
+    return `<span class="oath-meta-item"><b>Видоки (${wit.length}):</b> ${wit.map(w => oathPersonLink(w.id, w.name)).join(', ')}</span>`;
+  }
+  if (o.k === 'grain') return '<span class="oath-meta-item is-priv">С глазу на глаз (тайна на двоих)</span>';
+  if (o.k === 'silence') return '<span class="oath-meta-item is-priv">Наедине</span>';
+  return '';
+}
+
+function oathDueHtml(o) {
+  if (o.dueIn == null) return '';
+  const urgent = o.st === 'open' && o.dueIn <= 7;
+  const txt = o.dueIn <= 0 ? 'срок сегодня' : `ещё ${oathDayWord(o.dueIn)}`;
+  return `<span class="oath-due${urgent ? ' is-urgent' : ''}">${urgent ? '⚠ Срок близко · ' : ''}${esc(txt)}</span>`;
+}
+
+function oathRowHtml(o, bucket) {
+  const h = heroA();
+  const urgent = bucket !== 'done' && o.dueIn != null && o.dueIn <= 7;
+  const isHi = OATH_UI.highlight === o.id;
+  const isConfirm = OATH_UI.confirmOff === o.id && o.src === 'oath' && o.st === 'open';
+  const sideHtml = bucket === 'given'
+    ? (o.toName ? `кому: ${oathPersonLink(o.to, o.toName)}` : '')
+    : bucket === 'owed'
+      ? (o.byName ? `от кого: ${oathPersonLink(o.by, o.byName)}` : '')
+      : `${o.by === h?.id ? 'вы' : oathPersonLink(o.by, o.byName)} → ${o.to === h?.id ? 'вам' : oathPersonLink(o.to, o.toName)}`;
+
+  const stCls = o.st === 'kept' ? 'is-kept' : o.st === 'broken' ? 'is-broken' : o.st === 'freed' ? 'is-freed' : 'is-void';
+  const whyEvs = bucket === 'done'
+    ? [oathWhyBtn(o.endEv, 'Итог'), oathWhyBtn(o.ev, 'Начало')].filter(Boolean).join(' ')
+    : oathWhyBtn(o.ev, 'Почему');
+
+  let actsHtml = '';
+  if (bucket === 'given' && o.src === 'oath' && o.st === 'open') {
+    const canKeep = oathCanPayKeep(o);
+    const pendingKeep = (S.dayIntents || []).some(d => d.status === 'draft' && d.kind === 'oathkeep' && d.args?.id === o.id);
+    const pendingOff = (S.dayIntents || []).some(d => d.status === 'draft' && d.kind === 'oathoff' && d.args?.id === o.id);
+    if (isConfirm) {
+      const wLen = (o.wit || []).length;
+      const warnTxt = wLen
+        ? `Это нарушение слова. ${o.toName || 'Получатель'} затаит обиду, а видоки (${wLen}) запомнят и станут меньше верить вам.`
+        : o.k === 'silence'
+          ? `Это нарушение слова молчать. ${o.toName || 'Собеседник'} затаит обиду и перестанет вам верить.`
+          : `Это нарушение слова. ${o.toName || 'Получатель'} затаит обиду, и добрая слава пострадает.`;
+      actsHtml = `<div class="oath-warn-box">
+        <p>${esc(warnTxt)}</p>
+        <div class="oath-warn-acts">
+          <button type="button" class="oath-btn is-danger" data-oath-off-yes="${o.id}">Да, отказаться</button>
+          <button type="button" class="oath-btn" data-oath-off-no>Оставить в силе</button>
+        </div>
+      </div>`;
+    } else {
+      actsHtml = `<div class="oath-row-acts">
+        ${canKeep ? `<button type="button" class="oath-btn is-main" data-oath-keep="${o.id}"${pendingKeep ? ' disabled' : ''}>${pendingKeep ? 'Отдадите на рассвете' : 'Отдать'}</button>` : ''}
+        <button type="button" class="oath-btn is-quiet" data-oath-off="${o.id}"${pendingOff ? ' disabled' : ''}>${pendingOff ? 'Отказ на рассвете' : 'Отказаться'}</button>
+        ${whyEvs}
+      </div>`;
+    }
+  } else if (whyEvs) {
+    actsHtml = `<div class="oath-row-acts">${whyEvs}</div>`;
+  }
+
+  return `<li class="oath-item${urgent ? ' is-urgent' : ''}${isHi ? ' is-hi' : ''}" data-oath-id="${esc(String(o.id))}">
+    <div class="oath-top">
+      <span class="oath-kind">${esc(o.kindWord || o.k)}</span>
+      ${bucket === 'done' ? `<span class="oath-st ${stCls}">${esc(o.stWord || o.st)}</span>` : oathDueHtml(o)}
+    </div>
+    <p class="oath-text">${esc(o.text || '')}</p>
+    ${sideHtml ? `<div class="oath-side">${sideHtml}</div>` : ''}
+    ${oathWasHtml(o, bucket === 'given')}
+    <div class="oath-meta">
+      ${bucket !== 'done' ? oathWitnessesHtml(o) : ''}
+      ${bucket !== 'done' && o.inhWord ? `<span class="oath-meta-item"><b>При смерти:</b> ${esc(o.inhWord)}</span>` : ''}
+      ${bucket === 'done' && o.why ? `<span class="oath-meta-item">${esc(o.why)}</span>` : ''}
+    </div>
+    ${actsHtml}
+  </li>`;
+}
+
+function heroSecretsRumorsHtml() {
+  const secrets = oathSecretsView();
+  const rumors = oathRumorsView();
+  if (!secrets.length && !rumors.length) return '';
+
+  const secHtml = secrets.length ? `<div class="oath-subsec">
+    <h5 class="oath-subhead">Ваши тайны <small>${secrets.length}</small></h5>
+    <ul class="oath-list">${secrets.map(f => {
+      const dt = f.since != null ? SIM.date(f.since, S.climate) : '';
+      const dueIn = f.due != null ? f.due - S.tick : null;
+      const silUrg = dueIn != null && dueIn <= 7;
+      return `<li class="oath-item oath-sec-item${silUrg ? ' is-urgent' : ''}">
+        <div class="oath-top">
+          <span class="oath-kind">Тайна</span>
+          ${dt ? `<span class="oath-date">${esc(dt)}</span>` : ''}
+        </div>
+        <p class="oath-text">${esc(f.text)}</p>
+        <div class="oath-meta">
+          ${f.fromName ? `<span class="oath-meta-item"><b>От кого:</b> ${oathPersonLink(f.from, f.fromName)}</span>` : '<span class="oath-meta-item">Вы участник этого дела</span>'}
+          ${f.silence ? `<span class="oath-due${silUrg ? ' is-urgent' : ''}">Слово молчать до ${esc(SIM.date(f.due, S.climate))}${dueIn != null ? ` (${dueIn <= 0 ? 'до конца дня' : `ещё ${oathDayWord(dueIn)}`})` : ''}</span>` : ''}
+        </div>
+      </li>`;
+    }).join('')}</ul>
+  </div>` : '';
+
+  const rumHtml = rumors.length ? `<div class="oath-subsec">
+    <h5 class="oath-subhead">Дошедшие вести <small>${rumors.length}</small></h5>
+    <ul class="oath-list">${rumors.map(r => {
+      const ageTxt = r.age <= 0 ? 'сегодня' : `${oathDayWord(r.age)} назад`;
+      return `<li class="oath-item oath-rum-item">
+        <div class="oath-top">
+          <span class="oath-kind">${r.confirmed ? 'Подтверждённая весть' : 'Слух'}</span>
+          <span class="oath-date">${esc(ageTxt)}</span>
+        </div>
+        <p class="oath-text">«${esc(r.text)}»</p>
+        <div class="oath-meta">
+          ${r.fromName ? `<span class="oath-meta-item"><b>От кого:</b> ${oathPersonLink(r.from, r.fromName)}</span>` : ''}
+          ${!r.confirmed ? '<span class="oath-meta-item is-priv">Не подтверждено — может оказаться правдой</span>' : ''}
+        </div>
+      </li>`;
+    }).join('')}</ul>
+  </div>` : '';
+
+  return `<div class="oath-sh3">${secHtml}${rumHtml}</div>`;
+}
+
+function heroOathsHtml() {
+  const V = oathHeroView();
+  if (!V) return '';
+  const secrets = oathSecretsView();
+  const rumors = oathRumorsView();
+  const urgentCount = V.given.filter(o => o.dueIn != null && o.dueIn <= 7).length;
+  const st = oathLastStatus(null);
+  const stHtml = st ? `<p class="oath-status tone-${st.tone}">${st.raw ? `<b>Отказ:</b> ${esc(st.text)}` : esc(st.text)}</p>` : '';
+
+  return `<section class="rel hero-oaths-panel" id="heroOathsPanel" aria-label="Мои слова">
+    <div class="oath-panel-head">
+      <div>
+        <h4>Мои слова</h4>
+        <span class="oath-cap">в силе ${V.open} из ${V.max}${urgentCount ? ` · <b class="oath-urg-pill">срок близко: ${urgentCount}</b>` : ''}</span>
+      </div>
+      <span class="oath-seal-ico" aria-hidden="true">${OATH_SEAL_SVG}</span>
+    </div>
+    ${stHtml}
+    <div class="oath-subsec">
+      <h5 class="oath-subhead">Вы дали слово <small>${V.given.length}</small></h5>
+      ${V.given.length
+        ? `<ul class="oath-list">${V.given.map(o => oathRowHtml(o, 'given')).join('')}</ul>`
+        : '<p class="note oath-empty">Пока вы никому не давали слова. Нажмите на жителя на карте, чтобы дать слово.</p>'}
+    </div>
+    <div class="oath-subsec">
+      <h5 class="oath-subhead">Вам дали слово <small>${V.owed.length}</small></h5>
+      ${V.owed.length
+        ? `<ul class="oath-list">${V.owed.map(o => oathRowHtml(o, 'owed')).join('')}</ul>`
+        : '<p class="note oath-empty">Вам пока никто не давал слова.</p>'}
+    </div>
+    <div class="oath-subsec">
+      <h5 class="oath-subhead">Кончившиеся слова <small>${V.done.length}</small></h5>
+      ${V.done.length
+        ? `<ul class="oath-list">${V.done.map(o => oathRowHtml(o, 'done')).join('')}</ul>`
+        : '<p class="note oath-empty">Кончившихся слов пока нет.</p>'}
+    </div>
+    ${heroSecretsRumorsHtml()}
+    ${!secrets.length && !rumors.length ? '<p class="note oath-sh3-hint">Слово с глазу на глаз становится тайной на двоих — она и дошедшие слухи появятся здесь.</p>' : ''}
+  </section>`;
+}
+
+/* ----- Person card: one-line summary + «Дать слово» / «Доверить тайну» / «Пересказать весть» ----- */
+function oathPersonLineHtml(a) {
+  const V = oathHeroView(), h = heroA();
+  if (!V || !h || !a || a.id === h.id) return '';
+  const given = V.given.filter(o => o.to === a.id);
+  const owed = V.owed.filter(o => o.by === a.id);
+  if (!given.length && !owed.length) return '';
+
+  const lines = [];
+  if (given.length) {
+    const first = given[0], urg = given.some(o => o.dueIn != null && o.dueIn <= 7);
+    const more = given.length > 1 ? ` и ещё ${given.length - 1}` : '';
+    lines.push(`<div class="oath-card-line${urg ? ' is-urgent' : ''}">
+      <span><b>Вы дали ${a.sex === 'f' ? 'ей' : 'ему'} слово:</b> ${esc(first.text)}${more}${first.dueIn != null ? ` (${first.dueIn <= 0 ? 'срок сегодня' : `ещё ${oathDayWord(first.dueIn)}`})` : ''}</span>
+      <button type="button" class="oath-link" data-oaths-open="${esc(String(first.id))}">Мои слова ↗</button>
+    </div>`);
+  }
+  if (owed.length) {
+    const first = owed[0], urg = owed.some(o => o.dueIn != null && o.dueIn <= 7);
+    const more = owed.length > 1 ? ` и ещё ${owed.length - 1}` : '';
+    lines.push(`<div class="oath-card-line${urg ? ' is-urgent' : ''}">
+      <span><b>${a.sex === 'f' ? 'Она дала' : 'Он дал'} вам слово:</b> ${esc(first.text)}${more}${first.dueIn != null ? ` (${first.dueIn <= 0 ? 'срок сегодня' : `ещё ${oathDayWord(first.dueIn)}`})` : ''}</span>
+      <button type="button" class="oath-link" data-oaths-open="${esc(String(first.id))}">Мои слова ↗</button>
+    </div>`);
+  }
+  return `<div class="oath-card-lines">${lines.join('')}</div>`;
+}
+
+function oathSilenceWarningFor(secretId, toId) {
+  const V = oathHeroView();
+  if (!V || secretId == null) return '';
+  const sil = V.given.find(o => o.k === 'silence' && o.st === 'open' && o.secret === secretId);
+  if (!sil || sil.to === toId) return '';
+  const nm = sil.toName || 'собеседнику';
+  const due = sil.due != null ? ` до ${SIM.date(sil.due, S.climate)}` : '';
+  return `Вы дали слово молчать об этой тайне (${nm}${due})! Разглашение нарушит слово и наживёт врага.`;
+}
+
+function oathPersonFormHtml(a, V, stHtml) {
+  const f = OATH_UI.form;
+  if (!f || f.to !== a.id) return '';
+  const secrets = oathSecretsView();
+  const rumors = oathRumorsView();
+  const visit = typeof SIM.visitView === 'function' ? SIM.visitView(S, a.id) : null;
+  const visitHint = visit && !visit.ok
+    ? `<p class="oath-visit-hint is-warn">${esc(visit.why)}.</p>`
+    : visit && !visit.here && visit.gname
+      ? `<p class="oath-visit-hint">Придётся сходить в «${esc(visit.gname)}» (${String(visit.km).replace('.', ',')} км) — устанете.</p>`
+      : '';
+
+  if (f.mode === 'oath') {
+    const kinds = (V && V.kinds) || [];
+    const curK = kinds.some(x => x.k === f.k) ? f.k : (kinds[0] ? kinds[0].k : 'grain');
+    f.k = curK;
+    const spec = kinds.find(x => x.k === curK) || { k: 'grain', word: 'слово отдать зерно', grain: [0.5, 60], days: [7, 720] };
+    const minD = spec.days ? spec.days[0] : 7, maxD = spec.days ? spec.days[1] : 720;
+    const minG = spec.grain ? spec.grain[0] : 0.5, maxG = spec.grain ? spec.grain[1] : 60;
+
+    let fields = '';
+    if (curK === 'silence') {
+      if (f.secret == null && secrets.length) f.secret = secrets[0].id;
+      fields = secrets.length ? `
+        <label class="oath-field"><span>О какой тайне</span>
+          <select data-of="secret">${secrets.map(s => `<option value="${s.id}"${s.id === f.secret ? ' selected' : ''}>${esc(s.text)}</option>`).join('')}</select>
+        </label>
+        <label class="oath-field"><span>Срок, дней <small>(${minD}–${maxD})</small></span>
+          <input type="number" step="1" data-of="days" value="${esc(String(f.days ?? 30))}">
+          <div class="oath-chips">${[14, 30, 60, 120].map(d => `<button type="button" class="oath-chip${Number(f.days) === d ? ' on' : ''}" data-of-set="days:${d}">${d} дн.</button>`).join('')}</div>
+        </label>
+        <p class="oath-form-note">Слово молчать даётся наедине и кончается само, когда выйдет срок.</p>`
+        : '<p class="oath-form-note">У вас пока нет тайн, о которых можно дать слово молчать.</p>';
+    } else {
+      fields = `
+        <label class="oath-field"><span>Сколько зерна, мер <small>(${String(minG).replace('.', ',')}–${maxG})</small></span>
+          <input type="number" step="0.5" data-of="v" value="${esc(String(f.v ?? 3))}">
+          <div class="oath-chips">${[2, 5, 10, 20].map(v => `<button type="button" class="oath-chip${Number(f.v) === v ? ' on' : ''}" data-of-set="v:${v}">${v} м.</button>`).join('')}</div>
+        </label>
+        <label class="oath-field"><span>Срок, дней <small>(${minD}–${maxD})</small></span>
+          <input type="number" step="1" data-of="days" value="${esc(String(f.days ?? 30))}">
+          <div class="oath-chips">${[10, 14, 30, 90, 180].map(d => `<button type="button" class="oath-chip${Number(f.days) === d ? ' on' : ''}" data-of-set="days:${d}">${d} дн.</button>`).join('')}</div>
+        </label>
+        <div class="oath-field"><span>Как дать слово</span>
+          <div class="oath-seg" role="group" aria-label="Свидетели">
+            <button type="button" class="oath-seg-btn${f.open ? ' on' : ''}" data-of-set="open:1">При видоках</button>
+            <button type="button" class="oath-seg-btn${!f.open ? ' on' : ''}" data-of-set="open:0">С глазу на глаз</button>
+          </div>
+          <small class="oath-form-note">${f.open ? 'Соседи услышат слово и запомнят, сдержали ли вы его.' : 'Знают только вы двое. Уговор станет тайной.'}</small>
+        </div>`;
+    }
+
+    const canSend = curK !== 'silence' || secrets.length > 0;
+    return `<div class="oath-form" data-oath-form="oath">
+      <div class="oath-form-head"><b>Дать слово ${esc(SIM.nameCase(a, 'dative'))}</b><button type="button" class="oath-x" data-oath-close aria-label="Закрыть">×</button></div>
+      ${stHtml || ''}${visitHint}
+      ${kinds.length > 1 ? `<div class="oath-field"><span>Вид слова</span>
+        <div class="oath-seg">${kinds.map(x => `<button type="button" class="oath-seg-btn${x.k === curK ? ' on' : ''}" data-of-set="k:${x.k}">${esc(x.word)}</button>`).join('')}</div>
+      </div>` : ''}
+      ${fields}
+      <div class="oath-form-acts">
+        <button type="button" class="oath-btn is-main" data-oath-submit="oath"${canSend ? '' : ' disabled'}>Дать слово</button>
+        <button type="button" class="oath-btn" data-oath-close>Отмена</button>
+      </div>
+    </div>`;
+  }
+
+  if (f.mode === 'reveal') {
+    if (f.secret == null && secrets.length) f.secret = secrets[0].id;
+    const warn = oathSilenceWarningFor(f.secret, a.id);
+    return `<div class="oath-form" data-oath-form="reveal">
+      <div class="oath-form-head"><b>Доверить тайну ${esc(SIM.nameCase(a, 'dative'))}</b><button type="button" class="oath-x" data-oath-close aria-label="Закрыть">×</button></div>
+      ${stHtml || ''}${visitHint}
+      ${secrets.length ? `<label class="oath-field"><span>Какую тайну открыть</span>
+        <select data-of="secret">${secrets.map(s => `<option value="${s.id}"${s.id === f.secret ? ' selected' : ''}>${esc(s.text)}</option>`).join('')}</select>
+      </label>` : '<p class="oath-form-note">Известных тайн пока нет.</p>'}
+      ${warn ? `<div class="oath-warn-box"><p>⚠ ${esc(warn)}</p></div>` : ''}
+      <div class="oath-form-acts">
+        <button type="button" class="oath-btn${warn ? ' is-danger' : ' is-main'}" data-oath-submit="reveal"${secrets.length ? '' : ' disabled'}>${warn ? 'Всё равно доверить' : 'Доверить тайну'}</button>
+        <button type="button" class="oath-btn" data-oath-close>Отмена</button>
+      </div>
+    </div>`;
+  }
+
+  if (f.mode === 'tell') {
+    if (f.rumor == null && rumors.length) f.rumor = rumors[0].id;
+    const matchedSecret = secrets.find(s => s.rumor === f.rumor);
+    const warn = matchedSecret ? oathSilenceWarningFor(matchedSecret.id, a.id) : '';
+    return `<div class="oath-form" data-oath-form="tell">
+      <div class="oath-form-head"><b>Пересказать весть ${esc(SIM.nameCase(a, 'dative'))}</b><button type="button" class="oath-x" data-oath-close aria-label="Закрыть">×</button></div>
+      ${stHtml || ''}${visitHint}
+      ${rumors.length ? `<label class="oath-field"><span>Какую весть пересказать</span>
+        <select data-of="rumor">${rumors.map(r => `<option value="${r.id}"${r.id === f.rumor ? ' selected' : ''}>${esc(r.text)}</option>`).join('')}</select>
+      </label>` : '<p class="oath-form-note">Дошедших вестей пока нет.</p>'}
+      ${warn ? `<div class="oath-warn-box"><p>⚠ ${esc(warn)}</p></div>` : ''}
+      <div class="oath-form-acts">
+        <button type="button" class="oath-btn${warn ? ' is-danger' : ' is-main'}" data-oath-submit="tell"${rumors.length ? '' : ' disabled'}>${warn ? 'Всё равно пересказать' : 'Пересказать весть'}</button>
+        <button type="button" class="oath-btn" data-oath-close>Отмена</button>
+      </div>
+    </div>`;
+  }
+
+  return '';
+}
+
+function oathPersonSectionHtml(a) {
+  const V = oathHeroView(), h = heroA();
+  if (!V || !h || !a || a.id === h.id) return '';
+  if (OATH_UI.form && OATH_UI.form.to === a.id && OATH_UI.last && OATH_UI.last.to === a.id && OATH_UI.last.t >= (OATH_UI.form.openedAt ?? -1)) {
+    const res = S.intentResults && Object.hasOwn(S.intentResults, OATH_UI.last.id) ? S.intentResults[OATH_UI.last.id] : null;
+    if (res && res.result && res.result.ok) OATH_UI.form = null;
+  }
+  const line = oathPersonLineHtml(a);
+  const secrets = oathSecretsView();
+  const rumors = oathRumorsView();
+  const st = oathLastStatus(a.id);
+  const stHtml = st ? `<p class="oath-status tone-${st.tone}">${st.raw ? `<b>Отказ:</b> ${esc(st.text)}` : esc(st.text)}</p>` : '';
+  const canGive = !!V.can && a.age >= 14;
+  const openMode = OATH_UI.form && OATH_UI.form.to === a.id ? OATH_UI.form.mode : '';
+
+  const btns = [];
+  if (canGive) {
+    btns.push(`<button type="button" class="oath-btn${openMode === 'oath' ? ' is-main' : ''}" data-oath-open="oath:${a.id}">Дать слово</button>`);
+  }
+  if (secrets.length) {
+    btns.push(`<button type="button" class="oath-btn${openMode === 'reveal' ? ' is-main' : ''}" data-oath-open="reveal:${a.id}">Доверить тайну</button>`);
+  }
+  if (rumors.length) {
+    btns.push(`<button type="button" class="oath-btn${openMode === 'tell' ? ' is-main' : ''}" data-oath-open="tell:${a.id}">Пересказать весть</button>`);
+  }
+
+  if (!line && !btns.length && !stHtml) return '';
+  return `<div class="ci-sec ci-oath-sec">
+    <h4 class="ci-kicker">Слово и тайны</h4>
+    ${line}
+    ${openMode ? '' : stHtml}
+    ${btns.length ? `<div class="oath-card-btns">${btns.join('')}</div>` : ''}
+    ${oathPersonFormHtml(a, V, stHtml)}
+  </div>`;
+}
+
+/* ----- Navigate to «Мои слова» panel ----- */
+function openOathsPanel(highlightId) {
+  if (!heroOn()) return;
+  const cn = $('campNote'); if (cn) cn.hidden = true;
+  OATH_UI.highlight = highlightId != null ? highlightId : null;
+  OATH_UI.rev++;
+  if (typeof openHeroPane === 'function') openHeroPane();
+  else {
+    document.body.classList.remove('drawer-closed');
+    if (typeof heroRender === 'function') heroRender(true);
+  }
+  requestAnimationFrame(() => {
+    const panel = $('heroOathsPanel');
+    if (!panel) return;
+    const row = highlightId != null ? panel.querySelector(`[data-oath-id="${CSS.escape(String(highlightId))}"]`) : null;
+    (row || panel).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+  });
+}
+
+/* ----- Queueing oath / reveal / tell orders through day-boundary queue ----- */
+async function oathQueueOrder(kind, args, label, meta) {
+  if (!heroOn()) return false;
+  const id = `h${S.tick}-${++HERO_UI.cmd}-${(S.evId || 0) % 997}`;
+  const view = await mainRunner.queueIntent({ id, day: S.tick, revision: 1, kind, args });
+  OATH_UI.last = { id, kind, to: meta?.to ?? args.to ?? null, oathId: meta?.oathId ?? args.id ?? null, label, t: S.tick };
+  OATH_UI.rev++;
+  if (view) {
+    (S.heroOrders || (S.heroOrders = [])).push([id, label]);
+    if (S.heroOrders.length > 40) S.heroOrders.shift();
+    HERO_UI.msg = `Записано: ${label}. Решится на рассвете.`;
+    HERO_UI.msgT = S.tick;
+  } else {
+    HERO_UI.msg = 'Это сейчас не сделать.';
+    HERO_UI.msgT = S.tick;
+  }
+  if (typeof heroRender === 'function') heroRender(true);
+  if (sel != null && typeof card === 'function') card();
+  if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
+  return !!view;
+}
+
+/* ----- Map pins: small badge over each person the hero gave an open word to (2D and 3D) ----- */
+function oathPinsWanted() {
+  const V = oathHeroView();
+  if (!V || !V.given.length) return [];
+  if (typeof titleActiveNow === 'function' && titleActiveNow()) return [];
+  if (typeof effectiveMode !== 'undefined' && effectiveMode === 'centuries') return [];
+  const byTo = new Map();
+  for (const o of V.given) {
+    if (o.to == null || !S._a || !S._a.has(o.to)) continue;
+    const cur = byTo.get(o.to);
+    const urg = o.dueIn != null && o.dueIn <= 7;
+    if (!cur) byTo.set(o.to, { to: o.to, id: o.id, name: o.toName || S._a.get(o.to).name, list: [o], urgent: urg, minDue: o.dueIn });
+    else {
+      cur.list.push(o);
+      if (urg) cur.urgent = true;
+      if (o.dueIn != null && (cur.minDue == null || o.dueIn < cur.minDue)) { cur.minDue = o.dueIn; cur.id = o.id; }
+    }
+  }
+  return [...byTo.values()];
+}
+
+function oathPersonWorldPos(id) {
+  if (typeof V3 !== 'undefined' && V3.on && V3.actors) {
+    const act = V3.actors.get(id);
+    if (act && !act.hidden) return { x: act.x, y: act.z };
+  }
+  if (typeof D !== 'undefined' && D.has(id)) {
+    const d = D.get(id);
+    if (d) return { x: d.x, y: d.y };
+  }
+  const a = S && S._a && S._a.get(id);
+  return a ? { x: a.x, y: a.y } : null;
+}
+
+function oathPinsFrame() {
+  requestAnimationFrame(oathPinsFrame);
+  if (typeof plate === 'undefined' || !plate) return;
+  const want = oathPinsWanted();
+  if (!want.length && !OATH_UI.pins.size) return;
+  if (!OATH_UI.pinBox) {
+    OATH_UI.pinBox = document.createElement('div');
+    OATH_UI.pinBox.className = 'oath-pins';
+    OATH_UI.pinBox.setAttribute('aria-label', 'Слова на карте');
+    plate.appendChild(OATH_UI.pinBox);
+  }
+  const keep = new Set(want.map(w => w.to));
+  for (const [k, el] of OATH_UI.pins) {
+    if (!keep.has(k)) { el.remove(); OATH_UI.pins.delete(k); }
+  }
+  for (const w of want) {
+    let el = OATH_UI.pins.get(w.to);
+    const tip = `${w.name}: ${w.list.map(o => o.text).join('; ')}${w.minDue != null ? ` (ещё ${oathDayWord(Math.max(0, w.minDue))})` : ''} — открыть «Мои слова»`;
+    if (!el) {
+      el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'oath-pin';
+      el.innerHTML = OATH_SEAL_SVG + '<i class="oath-pin-cnt"></i>';
+      OATH_UI.pinBox.appendChild(el);
+      OATH_UI.pins.set(w.to, el);
+    }
+    el.classList.toggle('is-urgent', w.urgent);
+    el.dataset.oathsOpen = String(w.id);
+    el.title = tip;
+    el.setAttribute('aria-label', tip);
+    const cnt = el.querySelector('.oath-pin-cnt');
+    if (cnt) {
+      cnt.textContent = w.list.length > 1 ? String(w.list.length) : '';
+      cnt.hidden = w.list.length <= 1;
+    }
+    const pos = oathPersonWorldPos(w.to);
+    if (!pos) { el.style.visibility = 'hidden'; continue; }
+    let sx, sy;
+    if (typeof V3 !== 'undefined' && V3.on && V3.cam) {
+      const v = new THREE.Vector3(pos.x, Math.max(0, gh(pos.x, pos.y)) + 8.6, pos.y).project(V3.cam);
+      if (v.z > 1 || Math.abs(v.x) > 1.04 || Math.abs(v.y) > 1.04) { el.style.visibility = 'hidden'; continue; }
+      sx = (v.x + 1) / 2 * plate.clientWidth;
+      sy = (1 - v.y) / 2 * plate.clientHeight;
+    } else if (typeof cv !== 'undefined' && typeof T !== 'undefined') {
+      const r = cv.getBoundingClientRect(), k = cv.width / Math.max(1, r.width);
+      sx = (pos.x * T.k + T.ox) / k;
+      sy = (pos.y * T.k + T.oy) / k - 14;
+    } else {
+      el.style.visibility = 'hidden';
+      continue;
+    }
+    if (sx < 12 || sx > plate.clientWidth - 12 || sy < 12 || sy > plate.clientHeight - 12) {
+      el.style.visibility = 'hidden';
+      continue;
+    }
+    el.style.visibility = '';
+    el.style.left = `${Math.round(sx)}px`;
+    el.style.top = `${Math.round(sy)}px`;
+  }
+}
+requestAnimationFrame(oathPinsFrame);
+
+/* ----- Event handlers ----- */
+document.addEventListener('click', ev => {
+  const t = ev.target.closest && ev.target.closest('[data-oaths-open],[data-oath-open],[data-oath-close],[data-of-set],[data-oath-submit],[data-oath-keep],[data-oath-off],[data-oath-off-yes],[data-oath-off-no]');
+  if (!t || !S || !heroOn()) return;
+  const ds = t.dataset, h = heroA();
+  if (!h) return;
+
+  if (ds.oathsOpen !== undefined) {
+    openOathsPanel(ds.oathsOpen ? (Number.isFinite(+ds.oathsOpen) ? +ds.oathsOpen : ds.oathsOpen) : null);
+    return;
+  }
+  if (ds.oathOpen) {
+    const [mode, toStr] = ds.oathOpen.split(':'), to = +toStr;
+    if (playing) { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); }
+    if (OATH_UI.form && OATH_UI.form.to === to && OATH_UI.form.mode === mode) {
+      OATH_UI.form = null;
+    } else {
+      const secrets = oathSecretsView(), rumors = oathRumorsView();
+      OATH_UI.form = {
+        mode, to, k: 'grain', v: 3, days: 30, open: true, openedAt: S.tick,
+        secret: secrets[0] ? secrets[0].id : null,
+        rumor: rumors[0] ? rumors[0].id : null
+      };
+    }
+    OATH_UI.rev++;
+    if (typeof card === 'function') card();
+    return;
+  }
+  if (ds.oathClose !== undefined) {
+    OATH_UI.form = null;
+    OATH_UI.rev++;
+    if (typeof card === 'function') card();
+    return;
+  }
+  if (ds.ofSet && OATH_UI.form) {
+    const [k, val] = ds.ofSet.split(':');
+    if (k === 'open') OATH_UI.form.open = val === '1';
+    else if (k === 'k') OATH_UI.form.k = val;
+    else OATH_UI.form[k] = Number(val);
+    OATH_UI.rev++;
+    if (typeof card === 'function') card();
+    return;
+  }
+  if (ds.oathSubmit && OATH_UI.form) {
+    const f = OATH_UI.form, toA = S._a.get(f.to);
+    const toName = toA ? toA.name : 'соседу';
+    if (ds.oathSubmit === 'oath') {
+      const days = Math.round(Number(f.days));
+      if (f.k === 'silence') {
+        const secret = Number(f.secret);
+        oathQueueOrder('oath', { by: h.id, to: f.to, k: 'silence', secret, days }, `слово молчать (${toName})`, { to: f.to });
+      } else {
+        const v = Math.round(Number(f.v) * 10) / 10;
+        oathQueueOrder('oath', { by: h.id, to: f.to, k: 'grain', v, days, open: !!f.open }, `дать слово ${toName} (${oathFmtM(v)})`, { to: f.to });
+      }
+      return;
+    }
+    if (ds.oathSubmit === 'reveal') {
+      const id = Number(f.secret);
+      oathQueueOrder('reveal', { by: h.id, to: f.to, id }, `доверить тайну (${toName})`, { to: f.to });
+      OATH_UI.form = null;
+      return;
+    }
+    if (ds.oathSubmit === 'tell') {
+      const id = Number(f.rumor);
+      oathQueueOrder('tell', { by: h.id, to: f.to, id }, `пересказать весть (${toName})`, { to: f.to });
+      OATH_UI.form = null;
+      return;
+    }
+  }
+  if (ds.oathKeep) {
+    const id = +ds.oathKeep, V = oathHeroView();
+    const o = V && V.given.find(x => x.id === id);
+    if (!o) return;
+    oathQueueOrder('oathkeep', { by: h.id, to: o.to, id: o.id }, `сдержать слово (${o.toName || ''})`, { to: o.to, oathId: o.id });
+    return;
+  }
+  if (ds.oathOff) {
+    OATH_UI.confirmOff = +ds.oathOff;
+    OATH_UI.rev++;
+    if (typeof heroRender === 'function') heroRender(true);
+    return;
+  }
+  if (ds.oathOffNo !== undefined) {
+    OATH_UI.confirmOff = null;
+    OATH_UI.rev++;
+    if (typeof heroRender === 'function') heroRender(true);
+    return;
+  }
+  if (ds.oathOffYes) {
+    const id = +ds.oathOffYes, V = oathHeroView();
+    const o = V && V.given.find(x => x.id === id);
+    OATH_UI.confirmOff = null;
+    oathQueueOrder('oathoff', { by: h.id, id }, `отказаться от слова${o && o.toName ? ` (${o.toName})` : ''}`, { to: o?.to, oathId: id });
+    return;
+  }
+});
+
+document.addEventListener('input', ev => {
+  const t = ev.target;
+  if (!t || !t.dataset || !t.dataset.of || !OATH_UI.form) return;
+  const k = t.dataset.of;
+  if (k === 'v' || k === 'days') OATH_UI.form[k] = t.value === '' ? '' : Number(t.value);
+  else if (k === 'secret' || k === 'rumor') OATH_UI.form[k] = Number(t.value);
+});
+
+document.addEventListener('change', ev => {
+  const t = ev.target;
+  if (!t || !t.dataset || !t.dataset.of || !OATH_UI.form) return;
+  const k = t.dataset.of;
+  if (k === 'secret' || k === 'rumor') {
+    OATH_UI.form[k] = Number(t.value);
+    OATH_UI.rev++;
+    if (typeof card === 'function') card();
+  }
+});
 /* ---------- КМ9.1 Судьба приказа: журнал распоряжений главы (движок — src/engine/58-orders.js) ---------- */
 // The hero tab lists what the hero ordered as chief — a building, his share of the common grain, a raid, peace, a
 // retinue, his answers on war, exile, heredity and wanderers — with the state of each and why, in words, and how it went.
@@ -43411,6 +44534,432 @@ function placeLook(x) {
   const z = 2.6; vt = { x: mx + 60 / z, y: my + 40 / z, z }; if (!V3.on) $('camZoom').value = Math.round(100 * Math.log(z) / Math.log(5));
   fly3D(mx + 40, my, 0, 300);
 }
+/* ---------- В2 «Сцена» (движок — src/engine/58-scene.js, данные — 58-scenes-*.js, 58-secret.js) ---------- */
+// Pure UI enrichment over the existing «Решать вам» card (49-choice.js + 99-campaign-modals.js).
+// Reads only SIM.heroScenes(S), SIM.knowsEv(S, ev), visibleEvent(ev), S._a, S._g. Never mutates S,
+// never exposes roll.p (only outcome win/lose), and displays dropped scenes (st: 'gone') quietly as «не случилось: <why>».
+const SCENE_UI = {
+  cacheKey: '',
+  cacheVal: null,
+  evCacheKey: '',
+  evCacheSet: null,
+  seenGone: new Set(),
+  seenWorld: null,
+  quietNote: null,    // { id, text, where, t }
+  quietTimer: null,
+  pinBox: null,
+  pins: new Map()
+};
+
+const SCENE_ROLE_RU = {
+  to: 'кому дано слово',
+  debtor: 'должник',
+  creditor: 'кому должны',
+  heir: 'наследник',
+  borrower: 'просит в долг',
+  head: 'глава',
+  host: 'хозяин пира',
+  boaster: 'хвастун',
+  rival: 'соперник',
+  kin: 'родня',
+  wit: 'видок',
+  lender: 'сосед с зерном',
+  young: 'молодой',
+  other: 'супруг',
+  inlaw: 'родня со стороны',
+  neighbor: 'сосед',
+  visitor: 'гость за дверью',
+  listener: 'слушатель'
+};
+
+function sceneRoleWord(role, person) {
+  if (role === 'young' && person) return person.sex === 'f' ? 'невеста' : 'жених';
+  if (role === 'other' && person) return person.sex === 'f' ? 'невеста' : 'жених';
+  if (role === 'neighbor' && person) return person.sex === 'f' ? 'соседка' : 'сосед';
+  if (role === 'debtor' && person) return person.sex === 'f' ? 'должница' : 'должник';
+  if (role === 'heir' && person) return person.sex === 'f' ? 'наследница' : 'наследник';
+  if (role === 'rival' && person) return person.sex === 'f' ? 'соперница' : 'соперник';
+  return SCENE_ROLE_RU[role] || '';
+}
+
+function sceneHeroView() {
+  if (!S || typeof heroOn !== 'function' || !heroOn() || typeof SIM.heroScenes !== 'function') return null;
+  const Z = S.scenes;
+  const k = `${S.tick}|${S.hero?.id}|${Z ? `${Z.id}:${Z.open.length}:${Z.done.length}:${Z.done[0]?.id || 0}:${Z.done[0]?.st || ''}` : '0'}|${S.evId || 0}`;
+  if (SCENE_UI.cacheKey === k && SCENE_UI.cacheVal) return SCENE_UI.cacheVal;
+  SCENE_UI.cacheKey = k;
+  SCENE_UI.cacheVal = SIM.heroScenes(S);
+  return SCENE_UI.cacheVal;
+}
+
+function sceneForAsk(x) {
+  if (!x || x.k !== 'scene') return null;
+  const V = sceneHeroView();
+  if (!V || !V.open.length) return null;
+  return V.open.find(sc => sc.id === x.scene || sc.ask === x.id) || V.open[0] || null;
+}
+
+function sceneVillageOf(sc) {
+  if (!sc || sc.g == null || !S || !S._g) return null;
+  return S._g.get(sc.g) || null;
+}
+
+function sceneEventIds() {
+  const V = sceneHeroView();
+  if (!V) return null;
+  const k = SCENE_UI.cacheKey;
+  if (SCENE_UI.evCacheKey === k && SCENE_UI.evCacheSet) return SCENE_UI.evCacheSet;
+  const set = new Set();
+  for (const sc of V.done || []) if (sc.ev) set.add(sc.ev);
+  SCENE_UI.evCacheKey = k;
+  SCENE_UI.evCacheSet = set;
+  return set;
+}
+
+function isSceneEvent(e) {
+  if (!e || !e.id) return false;
+  const ids = sceneEventIds();
+  return !!(ids && ids.has(e.id));
+}
+
+function sceneCanKnowEv(evId) {
+  if (!evId || !S) return false;
+  if (typeof SIM.knowsEv === 'function' && !SIM.knowsEv(S, evId)) return false;
+  return typeof visibleEvent === 'function' ? !!visibleEvent(evId) : true;
+}
+
+function sceneCauseEvent(e) {
+  if (!e || !Array.isArray(e.causes) || !e.causes.length) return null;
+  for (const cid of e.causes) {
+    if (!sceneCanKnowEv(cid)) continue;
+    const ce = typeof visibleEvent === 'function' ? visibleEvent(cid) : SIM.eventById(S, cid);
+    if (ce) return ce;
+  }
+  return null;
+}
+
+// Chronicle inline link to a scene's inciting cause (causes), gated strictly by SIM.knowsEv
+function sceneCauseLinkHtml(e) {
+  if (!isSceneEvent(e)) return '';
+  const c = sceneCauseEvent(e);
+  if (!c) return '';
+  const tip = `Завязка: ${c.text} (${typeof eventDate === 'function' ? eventDate(c) : ''})`;
+  return ` <button type="button" class="ann-cause" data-ev="${c.id}" title="${esc(tip)}">завязка ↗</button>`;
+}
+
+/* ----- 1. Scene card enrichment: faces of cast + village place + cause link ----- */
+function scenePlaceBarHtml(x, sc) {
+  if (!sc) return '';
+  const g = sceneVillageOf(sc);
+  const gName = g ? g.name : '';
+  const causeEv = x && x.ev && sceneCanKnowEv(x.ev) ? visibleEvent(x.ev) : null;
+  return `<div class="sc-meta-bar" data-scene-id="${sc.id}"${sc.g != null ? ` data-scene-g="${sc.g}"` : ''}>
+    <div class="sc-place-info">
+      <span class="sc-place-dot" aria-hidden="true"></span>
+      <span>${gName ? `Место: <b>«${esc(gName)}»</b>` : 'Место на карте'}</span>
+      ${g && g.home ? '<em class="sc-map-flag">подсвечено на карте</em>' : ''}
+    </div>
+    <div class="sc-meta-acts">
+      ${g && g.home ? `<button type="button" class="sc-meta-btn" data-scene-village="${g.id}" title="Показать деревню «${esc(gName)}» на карте">Показать на карте</button>` : ''}
+      ${causeEv ? `<button type="button" class="sc-meta-btn" data-ev="${causeEv.id}" title="${esc(causeEv.text)}">Завязка ↗</button>` : ''}
+    </div>
+  </div>`;
+}
+
+function sceneCastStripHtml(x, sc) {
+  if (!sc || !Array.isArray(sc.cast) || !sc.cast.length) return '';
+  const chips = sc.cast.map(c => {
+    const p = (S._a && S._a.get(c.id)) || (typeof SIM.personOf === 'function' ? SIM.personOf(S, c.id) : null);
+    const nm = c.name || (p && p.name) || 'Житель';
+    const roleTxt = sceneRoleWord(c.role, p);
+    const port = p && typeof CAMP_HUD !== 'undefined' && CAMP_HUD.portraitSvg
+      ? CAMP_HUD.portraitSvg(p, { tag: `sc_${sc.id}_${c.id}` })
+      : '';
+    const alive = !!(S._a && S._a.has(c.id));
+    const attr = alive ? `data-cm-peek="${c.id}"` : '';
+    return `<button type="button" class="sc-cast-chip${x && x.who === c.id ? ' is-lead' : ''}" ${attr}${alive ? '' : ' disabled'} title="${alive ? `Показать ${esc(nm)} на карте` : esc(nm)}">
+      ${port ? `<span class="sc-cast-port">${port}</span>` : ''}
+      <span class="sc-cast-txt"><b>${esc(nm)}</b>${roleTxt ? `<small>${esc(roleTxt)}</small>` : ''}</span>
+    </button>`;
+  }).join('');
+  return `<div class="sc-cast-wrap">
+    <span class="cm-kicker">Участники сцены · ${sc.cast.length}</span>
+    <div class="sc-cast-strip">${chips}</div>
+  </div>`;
+}
+
+function sceneCardContextHtml(x) {
+  const sc = sceneForAsk(x);
+  if (!sc) return '';
+  return `<div class="sc-card-ctx">${scenePlaceBarHtml(x, sc)}${sceneCastStripHtml(x, sc)}</div>`;
+}
+
+function sceneFocusVillage(gid, closeCard) {
+  if (!S || !S._g) return;
+  const g = S._g.get(gid);
+  if (!g || !g.home) return;
+  if (closeCard) {
+    const box = $('focus');
+    if (box && !box.hidden) {
+      box.hidden = true;
+      box.classList.remove('cm-wide', 'dock-side');
+      if (typeof CHOICE !== 'undefined') CHOICE.open = null;
+    }
+  }
+  if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
+  const z = Math.max(typeof view !== 'undefined' ? view.z : 1.8, 2.0);
+  if (typeof vt !== 'undefined') vt = { x: g.home.x, y: g.home.y, z };
+  if (typeof V3 !== 'undefined' && !V3.on && $('camZoom')) {
+    $('camZoom').value = Math.round(100 * Math.log(z) / Math.log(5));
+  }
+  if (typeof fly3D === 'function') fly3D(g.home.x, g.home.y, false, 240);
+}
+
+function sceneOnCardOpen(x) {
+  const sc = sceneForAsk(x);
+  if (!sc || sc.g == null) return;
+  const g = sceneVillageOf(sc);
+  if (!g || !g.home) return;
+  // Gently center the map on the scene's village without hiding the card
+  if (typeof vt !== 'undefined') {
+    const dist = Math.hypot((vt.x || 500) - g.home.x, (vt.y || 500) - g.home.y);
+    if (dist > 140) sceneFocusVillage(g.id, false);
+  }
+}
+
+/* ----- 2. Quiet dropped-scene handling & Hero pane «Сцены» list ----- */
+function sceneRenderKey() {
+  if (!S || !heroOn()) return '';
+  const Z = S.scenes;
+  return Z ? `${Z.id}:${Z.open.length}:${Z.done.length}:${Z.done[0]?.id || 0}:${Z.done[0]?.st || ''}` : '0';
+}
+
+function showSceneQuietNotice(sc) {
+  if (!sc || sc.st !== 'gone') return;
+  const g = sceneVillageOf(sc);
+  const names = (sc.cast || []).map(c => c.name).filter(Boolean).slice(0, 2).join(', ');
+  const where = [g ? `«${g.name}»` : '', names].filter(Boolean).join(' · ');
+  let el = $('sceneGoneNotice');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'sceneGoneNotice';
+    el.className = 'sc-quiet-toast';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    document.body.appendChild(el);
+  }
+  el.innerHTML = `<div class="sc-qt-body">
+    <span class="sc-qt-kicker">Не случилось${where ? ` · ${esc(where)}` : ''}</span>
+    <p class="sc-qt-txt">не случилось: ${esc(sc.why || 'обстоятельства изменились')}</p>
+  </div><button type="button" class="sc-qt-x" data-scene-qt-close aria-label="Скрыть">×</button>`;
+  el.hidden = false;
+  clearTimeout(SCENE_UI.quietTimer);
+  SCENE_UI.quietTimer = setTimeout(() => { if (el) el.hidden = true; }, 12000);
+}
+
+function sceneTick() {
+  const V = sceneHeroView();
+  if (!V) {
+    const el = $('sceneGoneNotice');
+    if (el) el.hidden = true;
+    return;
+  }
+  const worldKey = `${S.seed}:${S.hero?.id}:${S.hero?.since || 0}`;
+  const isInit = SCENE_UI.seenWorld !== worldKey;
+  if (isInit) {
+    SCENE_UI.seenWorld = worldKey;
+    SCENE_UI.seenGone.clear();
+    for (const sc of V.done || []) if (sc.st === 'gone') SCENE_UI.seenGone.add(sc.id);
+    return;
+  }
+  for (const sc of V.done || []) {
+    if (sc.st === 'gone' && !SCENE_UI.seenGone.has(sc.id)) {
+      SCENE_UI.seenGone.add(sc.id);
+      showSceneQuietNotice(sc);
+    }
+  }
+}
+
+function sceneResetUi() {
+  SCENE_UI.cacheKey = '';
+  SCENE_UI.evCacheKey = '';
+  SCENE_UI.seenWorld = null;
+  SCENE_UI.seenGone.clear();
+  const el = $('sceneGoneNotice');
+  if (el) el.hidden = true;
+}
+
+function heroScenesHtml() {
+  const V = sceneHeroView();
+  if (!V || (!V.open.length && !V.done.length)) return '';
+
+  const openRows = V.open.map(sc => {
+    const g = sceneVillageOf(sc);
+    const ask = typeof choiceAsks === 'function' ? choiceAsks().find(x => x.id === sc.ask || x.scene === sc.id) : null;
+    const names = (sc.cast || []).map(c => c.id && S._a.has(c.id) && typeof personBtn === 'function' ? personBtn(c.id) : esc(c.name || '?')).join(', ');
+    return `<li class="sc-row is-open">
+      <div class="sc-row-top">
+        <span class="sc-tag is-open">Идёт сейчас</span>
+        ${g ? `<button type="button" class="sc-loc-btn" data-scene-village="${g.id}">«${esc(g.name)}»</button>` : ''}
+      </div>
+      <p class="sc-row-txt">${esc(ask ? ask.title : 'Сцена ждёт вашего слова')}</p>
+      ${names ? `<div class="sc-row-meta">Участники: ${names}</div>` : ''}
+      ${ask ? `<div class="sc-row-acts"><button type="button" class="sc-open-btn" data-ask-open="${ask.id}">Открыть сцену</button></div>` : ''}
+    </li>`;
+  }).join('');
+
+  const doneRows = (V.done || []).slice(0, 8).map(sc => {
+    const g = sceneVillageOf(sc);
+    const names = (sc.cast || []).map(c => c.name).filter(Boolean).join(', ');
+    if (sc.st === 'gone') {
+      return `<li class="sc-row is-gone" data-scene-gone="${sc.id}">
+        <p class="sc-gone-line">не случилось: ${esc(sc.why || 'обстоятельства изменились')}</p>
+        <div class="sc-row-meta">${[g ? `«${esc(g.name)}»` : '', names ? esc(names) : '', esc(SIM.date(sc.t, S.climate))].filter(Boolean).join(' · ')}</div>
+      </li>`;
+    }
+    const ev = sc.ev && sceneCanKnowEv(sc.ev) ? visibleEvent(sc.ev) : null;
+    const cause = ev ? sceneCauseEvent(ev) : null;
+    // IMPORTANT: roll shows ONLY outcome (win/lose), NEVER probability p!
+    const rollWord = sc.roll ? (sc.roll.win ? 'удалось' : 'не вышло') : '';
+    return `<li class="sc-row is-done" data-scene-done="${sc.id}">
+      <div class="sc-row-top">
+        <span class="sc-tag">${g ? `«${esc(g.name)}»` : 'Сцена'}</span>
+        ${rollWord ? `<span class="sc-roll-res ${sc.roll.win ? 'is-win' : 'is-lose'}">${rollWord}</span>` : ''}
+      </div>
+      <p class="sc-row-txt">${esc(ev ? ev.text : (names ? `Разговор с ${names}` : 'Сцена завершена'))}</p>
+      <div class="sc-row-meta">${[names ? esc(names) : '', esc(SIM.date(sc.t, S.climate))].filter(Boolean).join(' · ')}</div>
+      ${ev || cause ? `<div class="sc-row-acts">
+        ${ev ? `<button type="button" class="sc-link-btn" data-ev="${ev.id}">В летописи ↗</button>` : ''}
+        ${cause ? `<button type="button" class="sc-link-btn" data-ev="${cause.id}" title="${esc(cause.text)}">Завязка ↗</button>` : ''}
+      </div>` : ''}
+    </li>`;
+  }).join('');
+
+  return `<section class="rel hero-scenes-panel" id="heroScenesPanel" aria-label="Сцены">
+    <div class="sc-panel-head">
+      <h4>Сцены</h4>
+      <span class="sc-panel-sub">${V.open.length ? `открыта ${V.open.length}` : 'недавние события'}</span>
+    </div>
+    <ul class="sc-list">${openRows}${doneRows}</ul>
+  </section>`;
+}
+
+/* ----- 3. Map highlight of scene village g (2D canvas ring + 2D/3D glowing beacon pin) ----- */
+function drawSceneHighlight2D(c, W0, { k, ox, oy, dpr, now }) {
+  const V = sceneHeroView();
+  if (!V || !V.open.length || !W0 || !W0._g) return;
+  const pulse = 0.5 + 0.5 * Math.sin((now || performance.now()) * 0.0045);
+  c.save();
+  for (const sc of V.open) {
+    const g = W0._g.get(sc.g);
+    if (!g || !g.home) continue;
+    const sx = g.home.x * k + ox, sy = g.home.y * k + oy;
+    const baseR = Math.max(24 * dpr, 38 * k);
+    const outerR = baseR + (8 + 8 * pulse) * dpr;
+
+    const grad = c.createRadialGradient(sx, sy, baseR * 0.2, sx, sy, outerR);
+    grad.addColorStop(0, 'rgba(230, 174, 72, 0.24)');
+    grad.addColorStop(0.7, 'rgba(214, 152, 52, 0.14)');
+    grad.addColorStop(1, 'rgba(214, 152, 52, 0)');
+    c.fillStyle = grad;
+    c.beginPath();
+    c.arc(sx, sy, outerR, 0, Math.PI * 2);
+    c.fill();
+
+    c.strokeStyle = `rgba(212, 146, 44, ${(0.62 + 0.3 * pulse).toFixed(2)})`;
+    c.lineWidth = 2.6 * dpr;
+    c.beginPath();
+    c.arc(sx, sy, baseR + 2 * pulse * dpr, 0, Math.PI * 2);
+    c.stroke();
+
+    c.setLineDash([6 * dpr, 5 * dpr]);
+    c.strokeStyle = `rgba(255, 241, 206, ${(0.55 + 0.3 * pulse).toFixed(2)})`;
+    c.lineWidth = 1.6 * dpr;
+    c.beginPath();
+    c.arc(sx, sy, outerR - 3 * dpr, 0, Math.PI * 2);
+    c.stroke();
+    c.setLineDash([]);
+  }
+  c.restore();
+}
+
+function scenePinsFrame() {
+  requestAnimationFrame(scenePinsFrame);
+  if (typeof plate === 'undefined' || !plate) return;
+  const V = sceneHeroView();
+  const hide = !V || !V.open.length || (typeof titleActiveNow === 'function' && titleActiveNow()) || (typeof effectiveMode !== 'undefined' && effectiveMode === 'centuries');
+  const want = hide ? [] : V.open.filter(sc => { const g = sceneVillageOf(sc); return !!(g && g.home); });
+
+  if (!want.length && !SCENE_UI.pins.size) return;
+  if (!SCENE_UI.pinBox) {
+    SCENE_UI.pinBox = document.createElement('div');
+    SCENE_UI.pinBox.className = 'scene-pins';
+    SCENE_UI.pinBox.setAttribute('aria-label', 'Место сцены на карте');
+    plate.appendChild(SCENE_UI.pinBox);
+  }
+  const keep = new Set(want.map(sc => sc.id));
+  for (const [k, el] of SCENE_UI.pins) {
+    if (!keep.has(k)) { el.remove(); SCENE_UI.pins.delete(k); }
+  }
+  for (const sc of want) {
+    const g = sceneVillageOf(sc);
+    if (!g || !g.home) continue;
+    let el = SCENE_UI.pins.get(sc.id);
+    if (!el) {
+      el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'scene-pin';
+      SCENE_UI.pinBox.appendChild(el);
+      SCENE_UI.pins.set(sc.id, el);
+    }
+    el.dataset.askOpen = String(sc.ask);
+    el.dataset.sceneVillagePin = String(g.id);
+    const lbl = `✦ Сцена · «${g.name}»`;
+    if (el.dataset.lbl !== lbl) {
+      el.dataset.lbl = lbl;
+      el.innerHTML = `<span class="scene-pin-halo" aria-hidden="true"></span><span class="scene-pin-pill"><b>✦</b><span>Сцена · «${esc(g.name)}»</span></span>`;
+      el.title = `Здесь идёт сцена («${g.name}») — открыть`;
+    }
+    let sx, sy;
+    if (typeof V3 !== 'undefined' && V3.on && V3.cam) {
+      const v = new THREE.Vector3(g.home.x, Math.max(0, gh(g.home.x, g.home.y)) + 16, g.home.y).project(V3.cam);
+      if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { el.style.visibility = 'hidden'; continue; }
+      sx = (v.x + 1) / 2 * plate.clientWidth;
+      sy = (1 - v.y) / 2 * plate.clientHeight;
+    } else if (typeof cv !== 'undefined' && typeof T !== 'undefined') {
+      const r = cv.getBoundingClientRect(), k = cv.width / Math.max(1, r.width);
+      sx = (g.home.x * T.k + T.ox) / k;
+      sy = (g.home.y * T.k + T.oy) / k - 26;
+    } else {
+      el.style.visibility = 'hidden';
+      continue;
+    }
+    if (sx < 16 || sx > plate.clientWidth - 16 || sy < 16 || sy > plate.clientHeight - 16) {
+      el.style.visibility = 'hidden';
+      continue;
+    }
+    el.style.visibility = '';
+    el.style.left = `${Math.round(sx)}px`;
+    el.style.top = `${Math.round(sy)}px`;
+  }
+}
+requestAnimationFrame(scenePinsFrame);
+
+/* ----- Click delegation for В2 controls ----- */
+document.addEventListener('click', ev => {
+  const t = ev.target.closest && ev.target.closest('[data-scene-village],[data-scene-qt-close]');
+  if (!t) return;
+  if (t.dataset.sceneQtClose !== undefined) {
+    const el = $('sceneGoneNotice');
+    if (el) el.hidden = true;
+    return;
+  }
+  if (t.dataset.sceneVillage) {
+    const gid = +t.dataset.sceneVillage;
+    const fromModal = !!t.closest('#focus');
+    sceneFocusVillage(gid, fromModal);
+  }
+});
 /* ---------- Дело на сезон: что герой делает сейчас и что дали прошлые сезоны (движок — src/engine/58-season.js, m82) ---------- */
 // The question itself comes as a «Решать вам» card (49-choice). Here: one line in the goal bar — what the hero is busy
 // with this season and how far it has gone — and a block in the «Герой» tab with the past seasons.
@@ -54407,6 +55956,9 @@ const CAMP_HUD = (() => {
     const rivalAlert = rival && !rival.quiet && rival.you && (rival.level === 'ready' || rival.level === 'near' || rival.split) ? rival : null;
     const fallInfo = typeof SIM.heroFall === 'function' ? SIM.heroFall(S) : null;
     const fallAlert = fallInfo && !fallInfo.gone && !fallInfo.nowYou ? fallInfo : null;
+    const oathV = typeof oathHeroView === 'function' ? oathHeroView() : null;
+    const oathOpen = oathV ? oathV.open : 0;
+    const oathUrg = oathV ? oathV.given.filter(o => o.dueIn != null && o.dueIn <= 7).sort((x, y) => x.dueIn - y.dueIn)[0] : null;
 
     // Update 4-season SVG ring on every tick smoothly
     const cRing = $('campYearRing');
@@ -54422,6 +55974,7 @@ const CAMP_HUD = (() => {
       asks.map(x => x.id).join(','), trouble, openOrds, drafts,
       rivalAlert ? `${rivalAlert.ch}:${rivalAlert.level}:${rivalAlert.n}/${rivalAlert.needN}` : '',
       fallAlert ? `${fallAlert.by}:${fallAlert.now || ''}` : '',
+      oathOpen, oathUrg ? `${oathUrg.id}:${oathUrg.dueIn}` : '',
       work.text, work.tip, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
       drawerClosed, activeTab, menuOpen
     ].join('|');
@@ -54475,6 +56028,12 @@ const CAMP_HUD = (() => {
         const line = typeof chiefOrderLine === 'function' ? chiefOrderLine() : '';
         pills.push(`<button type="button" class="ca-pill ca-order" data-camp="tab:hero" title="${esc(line || 'Активные приказы главы')}">
           <i class="ca-ico">⚒</i><span>Приказы · ${openOrds}</span>
+        </button>`);
+      }
+      if (oathUrg) {
+        const dTxt = oathUrg.dueIn <= 0 ? 'срок сегодня' : `ещё ${typeof oathDayWord === 'function' ? oathDayWord(oathUrg.dueIn) : oathUrg.dueIn + ' дн.'}`;
+        pills.push(`<button type="button" class="ca-pill ca-oath-urg" data-oaths-open="${esc(String(oathUrg.id))}" title="${esc(oathUrg.text)} — открыть «Мои слова»">
+          <i class="ca-ico">!</i><span>Слово · ${esc(dTxt)}</span>
         </button>`);
       }
       // ИВ2: «Тлеющие угли» are not shown in the campaign by themselves; a threat comes in «Моё дело» with a deed against it
@@ -54573,6 +56132,10 @@ const CAMP_HUD = (() => {
               <div class="chc-btns">
                 <button type="button" class="chc-ico${openHero ? ' on' : ''}" data-camp="tab:hero" title="Мой герой: дела, семья, приказы и права">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 20.5c0-3.9 3.1-7 7-7s7 3.1 7 7"/></svg>
+                </button>
+                <button type="button" class="chc-ico${oathUrg ? ' has-urg' : ''}" data-oaths-open="" title="Мои слова и тайны${oathOpen ? ` (${oathOpen} в силе)` : ''}">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.1 2.2 3-.4.8 2.9 2.7 1.3-.9 2.9 1.6 2.5-2.3 1.9.1 3-3 .4-1.6 2.5-2.5-1.6-2.5 1.6-1.6-2.5-3-.4.1-3L2.7 14.4l1.6-2.5-.9-2.9 2.7-1.3.8-2.9 3 .4z"/><circle cx="12" cy="12" r="3.5"/></svg>
+                  ${oathOpen ? `<em class="chc-badge${oathUrg ? ' is-urg' : ''}">${oathOpen}</em>` : ''}
                 </button>
                 <button type="button" class="chc-ico${openChron ? ' on' : ''}" data-camp="tab:chron" title="Летопись (только то, что дошло до вас)">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9 8h6M9 12h6M9 16h4"/></svg>
@@ -55328,6 +56891,8 @@ const CAMP_CARDS = (() => {
   function renderCampaignPersonCard(a) {
     const el = $('card');
     if (!el || !a) return;
+    const active = document.activeElement;
+    if (STATE.personId === a.id && active && ['INPUT', 'SELECT', 'TEXTAREA'].includes(active.tagName) && el.contains(active) && active.closest('.oath-form')) return;
     if (STATE.personId !== a.id) { STATE.personId = a.id; STATE.tab = 'who'; }
 
     const h = heroA();
@@ -55368,6 +56933,7 @@ const CAMP_CARDS = (() => {
         ${h && a.id !== h.id && typeof pastHtml === 'function' ? pastHtml(a) : ''}
         ${wantHtml(D, a)}
         ${acts.length || msg ? `<div class="ci-sec ci-deeds"><h4 class="ci-kicker">Ваши дела с ${esc(nameInstr(a))}</h4>${msg}<div class="ci-acts">${acts.join('')}</div></div>` : ''}
+        ${typeof oathPersonSectionHtml === 'function' ? oathPersonSectionHtml(a) : ''}
         ${typeof meetHtml === 'function' && h && a.id !== h.id ? meetHtml(a, true) : ''}
         <div class="ci-sec">
           <h4 class="ci-kicker">Что вам известно</h4>
@@ -56722,11 +58288,16 @@ const CAMP_MODALS = (() => {
       CHOICE.shown.add(x.id); CHOICE.open = x.id;
       const box = $('focus'); box.style.setProperty('--c', C.slate);
       const isPlace = x.k === 'place';
+      const isScene = x.k === 'scene';
       box.classList.toggle('dock-side', isPlace);
       box.classList.toggle('cm-wide', !isPlace);
       if (isPlace && typeof placeLook === 'function') placeLook(x);
+      if (isScene && typeof sceneOnCardOpen === 'function') sceneOnCardOpen(x);
 
       const h = heroA();
+      const scObj = isScene && typeof sceneForAsk === 'function' ? sceneForAsk(x) : null;
+      const scPlaceBar = scObj && typeof scenePlaceBarHtml === 'function' ? scenePlaceBarHtml(x, scObj) : '';
+      const scCastStrip = scObj && typeof sceneCastStripHtml === 'function' ? sceneCastStripHtml(x, scObj) : '';
       const who = x.who != null && S._a && S._a.get(x.who);
       const days = Number.isFinite(x.left) ? Math.max(1, Math.round(x.left)) : 3;
       const def = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
@@ -56766,10 +58337,11 @@ const CAMP_MODALS = (() => {
           ? `Почему ${esc(who.name)} сомневается`
           : `Что важно учесть`;
 
-        box.innerHTML = `<div class="cm-modal cm-dialogue cm-ornate">
+        box.innerHTML = `<div class="cm-modal cm-dialogue cm-ornate${isScene ? ' cm-is-scene' : ''}">
           ${corners()}
           <button type="button" class="cm-x" id="go" aria-label="Отложить разговор" title="Отложить разговор">×</button>
           <div class="cm-title-orn"><h3>${dropcapTitle(x.title)}</h3></div>
+          ${scPlaceBar}
           <div class="cm-duet">
             <div class="cm-side cm-you">
               <span class="cm-you-flag">Вы</span>
@@ -56788,6 +58360,7 @@ const CAMP_MODALS = (() => {
               </div>
             </div>
           </div>
+          ${scCastStrip}
           ${speech ? `<div class="cm-speech has-tail"><p>«${esc(speech.replace(/^[«"]|[»"]$/g, ''))}»</p></div>` : ''}
           ${tags.length ? `<div class="cm-why-tags"><span class="cm-kicker">${motiveHeading}</span><div>${tags.slice(0, 4).map(t => `<span class="cm-wtag tone-${motiveTone(t)}">${esc(t)}</span>`).join('')}</div></div>` : ''}
           ${exchHtml}
@@ -56816,12 +58389,14 @@ const CAMP_MODALS = (() => {
         ? `<div class="cm-scene-wrap cm-scene-compact">${CHRONICLE_ART.sceneForChoice(x, S)}<span class="cm-wax-seal" aria-hidden="true">${ASK_ICON[x.k] || '❖'}</span></div>`
         : '';
 
-      box.innerHTML = `<div class="cm-modal${isPlace ? ' cm-place-pick' : ' cm-ornate'}">
+      box.innerHTML = `<div class="cm-modal${isPlace ? ' cm-place-pick' : ' cm-ornate'}${isScene ? ' cm-is-scene' : ''}">
         ${isPlace ? '' : corners()}
         <button type="button" class="cm-x" id="go" aria-label="Подумать потом" title="Подумать потом">×</button>
         ${sceneBanner}
-        <div class="cm-eyebrow">${x.k === 'season' ? `Дело на сезон · ${esc(SIM.date(S.tick, S.climate))}` : isPlace ? 'Выбор места на карте' : 'Решать вам'}</div>
+        <div class="cm-eyebrow">${x.k === 'season' ? `Дело на сезон · ${esc(SIM.date(S.tick, S.climate))}` : isPlace ? 'Выбор места на карте' : isScene ? 'Сцена' : 'Решать вам'}</div>
         <h3 class="cm-h3">${dropcapTitle(x.title)}</h3>
+        ${scPlaceBar}
+        ${scCastStrip}
         ${whyList.length ? `<div class="cm-ctx">${whyList.map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}
         <div class="${useGrid ? 'cm-grid' : 'cm-opt-stack'}">${optsHtml}</div>
         ${keepHtml}
