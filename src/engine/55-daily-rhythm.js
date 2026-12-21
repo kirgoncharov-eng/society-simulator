@@ -19,6 +19,7 @@ function daylightHours(tick) {
 function prepareDay(S) {
   const end = restore(serialize(S)), plans = new Map();
   step(end, plans);
+  staggerVillageDay(S, plans);
   dayLife(end, plans); // Ж3: errands, meals, visits, evenings and children of the watched day (55-day-life.js)
   preparedDayEnds.set(S, { end, params: JSON.stringify(S.params), dayWork: S.dayWork });
   return { end, plans };
@@ -214,6 +215,8 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
         child: { born: outing.child.k.t, mother: outing.child.k.mo, father: outing.child.k.fa, relation: outing.child.role,
           minutes: outing.child.minutes, approach: { points: outing.child.approach.points, distances: outing.child.approach.distances, length: outing.child.approach.length } }
       } : {}) } } : {}),
+      ...(regular && !trip && !a.haul && !outing && house && !house.ruined &&
+          !route.backCrossings.length ? { localShift: true } : {}),
       commuteMinutes: a.commute,
       blocked: a._workBlocked
     });

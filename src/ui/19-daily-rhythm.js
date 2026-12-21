@@ -1,4 +1,4 @@
-const MODE_DAY_MS = { chapter: 600000, scene: 600000, days: 1000, years: 30000 / 360, centuries: 1500 / 360 };
+const MODE_DAY_MS = { chapter: 600000, scene: 600000, days: 150000 / 360, years: 30000 / 360, centuries: 1500 / 360 };
 const dayClock = $('dayClock'), nightShade = $('nightShade');
 const campfires = new Map(), markedFlashes = new Set();
 const clockNow = () => S.tick * SIM.DAY_MINUTES + S.minute;
@@ -68,6 +68,7 @@ function resetPlayback() {
   routineWorld = undefined;
   routineSeed = null;
   dailyRoutesTick = -1;
+  villageStops.clear();
   projection = chronicle = directed = ignoredDirection = null;
   dailyRoutes = new Map();
   dailyKidKeys = [];
@@ -121,7 +122,7 @@ function directedCamera() { return !!directed?.camera; }
 function syncMode() {
   if (directed && (!watchTarget() || clockNow() >= directed.end)) directed = null;
   let mode = viewMode === 'chapter' && typeof chapterMode === 'function' ? chapterMode() : viewMode; // С3 (66-chapters)
-  // СХ.1 «Сезон как ход»: the campaign has one pace, a day a second; only «До вести», the wait for an heir (centuries)
+  // СХ.1 «Сезон как ход»: the campaign has one pace, a year in 150 s; only «До вести», the wait for an heir (centuries)
   // and the live day scene (scene) leave it
   if ((viewMode === 'years' || viewMode === 'chapter') && typeof heroOn === 'function' && heroOn()) mode = 'days';
   if (directed && clockNow() >= directed.days) {
@@ -251,7 +252,69 @@ function agentLifeState(plan, minute) {
   return { doing, pose };
 }
 
-function collectDailyKids(W0) {
+// Fast daylight is an overview. Do not race from a field to a door and back
+// in one frame. Keep one observed stop across dawn, never across a new world.
+// Exact positions for inspection and for any timed or player-directed trip.
+const villageStops = new Map();
+function villageOverview() {
+  return playing && effectiveMode === 'days' && !directed;
+}
+function dailyStop(id, plan, a, now = 0) {
+  if (!villageOverview() || !plan || (a && (a.war || a.car || a.relocation || a.escape))) {
+    villageStops.delete(id);
+    return null;
+  }
+  const prev = villageStops.get(id);
+  const recent = prev && prev.home === plan.home && prev.tick <= S.tick && S.tick - prev.tick <= 1;
+  const same = recent && prev.kind === plan.kind;
+  // A forecast belongs to exactly one day. Reusing yesterday's minute with
+  // today's clock would bring back the whole street at once.
+  if (!hasExactDailyView()) {
+    if (same) return prev;
+    if (plan.sea || plan.workSegments || !a) return null;
+    if (plan.kind === 'fish') return { ...plan.origin, doing: 'home', pose: 'stand', overview: true };
+    return { x: a.x, y: a.y, doing: null, pose: 'stand', overview: true };
+  }
+  const stop = SIM.villageMoment(plan, id, S.tick, S.minute);
+  if (!stop) { villageStops.delete(id); return null; }
+  // A child who spent yesterday on the green should not flash back to
+  // the doorstep at midnight. Give the new day time to establish itself.
+  const wet = S.weather?.kind === 'rain' || S.weather?.kind === 'storm';
+  if (same && !wet && prev.tick < S.tick && prev.doing !== 'work' && prev.pose !== 'inside' &&
+      (stop.doing === 'yard' || stop.doing === 'home' || stop.doing === 'work') &&
+      S.minute < Math.min(1140, prev.minute + 45)) return prev;
+  if (stop.pending) {
+    if (same) return prev;
+    if (recent) return { ...prev, doing: null, pose: 'stand' };
+    // After a voyage a.x still names yesterday's landing. A shore shift
+    // starts at the actual doorstep, otherwise the crew visits the pier twice.
+    const pos = a && plan.kind !== 'fish' ? a : plan.origin;
+    return { x: pos.x, y: pos.y, doing: null, pose: 'stand', overview: true };
+  }
+  // Keep children under cover in bad weather, unless a real errand takes
+  // them outside. Keep a clear distinction between a doorstep and a field.
+  if (plan.home && (stop.doing === 'home' || stop.doing === 'yard') &&
+      (wet || (SIM.seasonOf(S.tick, S.climate) === 0 && stop.doing === 'yard'))) stop.pose = 'inside';
+  // Cut between distant stops under cover of a short dissolve. The only
+  // position exposed to picking is the one currently on screen.
+  if (recent && now && !reduce) {
+    if (Math.hypot(stop.x - prev.x, stop.y - prev.y) > 8) {
+      if (prev.outAt == null) {
+        prev.outAt = now;
+        prev.fromAlpha = prev.alpha ?? 1;
+      }
+      prev.alpha = prev.fromAlpha * Math.max(0, 1 - (now - prev.outAt) / 105);
+      if (prev.alpha > 0) return prev;
+      stop.inAt = now;
+    } else stop.inAt = prev.inAt;
+    if (stop.inAt != null) stop.alpha = Math.min(1, (now - stop.inAt) / 160);
+  }
+  stop.tick = S.tick; stop.home = plan.home; stop.kind = plan.kind; stop.overview = true;
+  villageStops.set(id, stop);
+  return stop;
+}
+
+function collectDailyKids(W0, now) {
   const out = [];
   if (!W0 || !hasDailyView() || (!dayWatch && effectiveMode !== 'days')) return out;
   const keys = dailyKidKeys && dailyKidKeys.length ? dailyKidKeys : (typeof SIM.kidPlanKeys === 'function' ? SIM.kidPlanKeys(W0) : []);
@@ -260,9 +323,11 @@ function collectDailyKids(W0) {
   for (let i = 0; i < keys.length; i++) {
     const key = keys[i], plan = dailyRoutes.get(key);
     if (!plan || !plan.kid || plan.kind === 'carried' || plan.kind === 'riverFish') continue;
-    const { doing, pose } = agentLifeState(plan, S.minute);
+    const stop = dailyStop(key, plan, null, now);
+    const { doing, pose } = stop || agentLifeState(plan, S.minute);
     if (doing === 'carried' || pose === 'inside') continue;
-    SIM.routinePosition(plan, S.minute, pos);
+    if (stop) { pos.x = stop.x; pos.y = stop.y; }
+    else SIM.routinePosition(plan, S.minute, pos);
     let x = pos.x, y = pos.y;
     if (plan.kind === 'beside') {
       const ang = ((plan.kid.born * 7 + (plan.kid.mother || 0) * 13 + i) % 12) * (Math.PI / 6);
@@ -285,17 +350,14 @@ function collectDailyKids(W0) {
         }
       }
     }
-    out.push({ key, plan, kid: plan.kid, x, y, doing, pose, g });
+    out.push({ key, plan, kid: plan.kid, x, y, doing, pose, overview: !!stop, alpha: stop?.alpha, g });
   }
   return out;
 }
 
 function drawAgentPosition(a, plan, p) {
   if (!plan) { p.x = a.x; p.y = a.y; return; }
-  const hasVisits = !!(plan.visits && plan.visits.length);
-  const activeVisit = hasVisits && plan.visits.some(v => S.minute > v.go && S.minute < v.end);
-  const travelling = plan.kind === 'caravan' || plan.kind === 'war' || plan.kind === 'relocation' || plan.kind === 'escape';
-  const fishTrip = plan.kind === 'riverFish' || plan.kind === 'seaFish';
+  const hasVisits = !!plan.visits?.length;
   // Camera-independent smooth routing (zero zoom-triggered teleports!)
   const customPlan = !!(plan.workSegments || plan.legs || plan.segments || plan.dayWork || plan.custom);
   if (dayWatch) {
@@ -305,7 +367,7 @@ function drawAgentPosition(a, plan, p) {
       p.x = at.x; p.y = at.y;
     }
   } else if (effectiveMode === 'days') {
-    if (customPlan || (hasVisits && (activeVisit || !plan.route)) || plan.route || plan.sea) {
+    if (customPlan || hasVisits || plan.route || plan.sea) {
       SIM.routinePosition(plan, S.minute, p);
     } else {
       const at = plan.destination || plan.origin || a;
@@ -329,13 +391,18 @@ function updateDailyView(now) {
   dayClock.hidden = !dayWatch;
   nightShade.hidden = (typeof V3 !== 'undefined' && V3.on) || dailyNight <= 0;
   nightShade.style.opacity = dailyNight * 0.48;
-  if (D.size > S.agents.length) for (const id of D.keys()) if (!S._a.has(id)) D.delete(id);
+  if (!villageOverview()) villageStops.clear();
+  for (const id of villageStops.keys()) if (!dailyRoutes.has(id)) villageStops.delete(id);
+  for (const id of D.keys()) if (!S._a.has(id)) D.delete(id);
   const useDaily = (dayWatch || effectiveMode === 'days') && hasDailyView();
   for (const a of S.agents) {
     let p = D.get(a.id);
     if (!p) { p = { x: a.x, y: a.y }; D.set(a.id, p); }
     const plan = useDaily && dailyRoutes.get(a.id);
-    if (effectiveMode === 'years') {
+    p.stop = dailyStop(a.id, plan, a, now);
+    if (p.stop) {
+      p.x = p.stop.x; p.y = p.stop.y;
+    } else if (effectiveMode === 'years') {
       const village = S._g.get(a.group), house = a.house && village?.houses.find(h => h.id === a.house && !h.ruined);
       const here = house || village?.home || a;
       p.x = here.x; p.y = here.y;

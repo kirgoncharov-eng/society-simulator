@@ -109,6 +109,7 @@ SIM.commitPreparedDay(S, prepared.end)
 | 55-customs | споры и обычаи: `ruling`, `setCustom`, спор наследников (`inheritDispute`), месть или вира (`bloodOrWergild`, `bloodShed`), распространение обычаев (`customsYear`) |
 | 55-daily-rhythm | часы, масштаб, план местной дороги и дальнего перехода, положение в выбранную минуту |
 | 55-day-life | Ж3, день деревни на виду: `dayLife` (обед, вода, гости, у ворот, сход, баня, корчма, посиделки, дети, час обрядов) для наблюдаемого дня, `visitPosition`, `routineDoing`, `kidPlanKeys`; мир не меняет |
+| 55-village-rhythm | Ч3. `staggerVillageDay` разносит безопасные местные смены перед Ж3 только в плане наблюдения. `SIM.villageMoment(plan, id, day, minute)` даёт достигнутое место с минутой и позой, `pending` до прибытия или `null` для точного пути. История показа живёт в `19-daily-rhythm` до паузы. [Правила](VILLAGE_RHYTHM.md). |
 | 55-river-fishing | береговые места, запас и клёв, удочки, семейные выходы, проекция маршрута ребёнка |
 | 56-secrets | тайны и слухи: `openSecret`, `learn`, пересказ (`gossipMonth`), тайная связь (`affairsMonth`), реакция того, кого касается (`react`) |
 | 57-rites | обряды: свадебный пир (`weddingFeast`), похороны и кладбище (`funeral`, `cemeteryOf`), праздник урожая (`harvestFestival`), сходы на карте (`S.rites`) |

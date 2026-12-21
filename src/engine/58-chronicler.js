@@ -5,6 +5,7 @@
 //    - for CHRON_QUIET days after a heavy turn: a word of the hero broken, a hidden roll lost, a death in his family —
 //      after a hard fork a quiet season;
 //    - while two scenes came within CHRON_DENSE days — no more than two stops in a short while;
+//    - while the last 360 days had CHRON_YEAR scenes already (Ш5, «двор»: now there is always something to ask);
 //    - while a black swan waits for the hero's answer;
 //    and after CHRON_THIRST days with no scene at all the village asks more readily: a scene that may come (p) comes,
 //    and a scene's own pause is halved. Words, feasts and swans are never held: they come from what the hero did.
@@ -20,6 +21,7 @@
 // S.noChronicler turns all three off (for the checks: the same world as before Ш6).
 const CHRON_QUIET = 45;             // days of quiet after a heavy turn
 const CHRON_DENSE = 60;             // two scenes within this many days hold the village's requests
+const CHRON_YEAR = 5;               // with this many scenes in the last 360 days the village's requests wait: a year is not a queue
 const CHRON_THIRST = 150;           // this many days with no scene: the village asks more readily
 const CHRON_LINES = 40;             // season lines kept for the page
 const SWAN_GAP = 360 * 3;           // a black swan not oftener than once in three years
@@ -33,13 +35,14 @@ function chronState(S, a) {
 const chronSnap = (S, a) => ({ t: S.tick, rep: a.rep || 0, w: a.wealth || 0 });
 
 /* --- 1. the rhythm --- */
-// { hold: '' | 'quiet' | 'dense' | 'swan', thirst } for the scenes of this day
+// { hold: '' | 'quiet' | 'dense' | 'full' | 'swan', thirst } for the scenes of this day
 function chronPace(S, a) {
   if (!chronOn(S) || !a || !S.chron) return { hold: '', thirst: false };
   const C = S.chron, Z = S.scenes, t = S.tick;
   if (C.swan) return { hold: 'swan', thirst: false };
   if (t - C.heavy < CHRON_QUIET) return { hold: 'quiet', thirst: false };
   if (Z && Z.done.filter(sc => t - sc.t < CHRON_DENSE).length + Z.open.length >= 2) return { hold: 'dense', thirst: false };
+  if (Z && Z.done.filter(sc => t - sc.t < 360).length + Z.open.length >= CHRON_YEAR) return { hold: 'full', thirst: false };
   const last = Z && Z.last > -1e8 ? Z.last : S.hero.since || 0;
   return { hold: '', thirst: t - last >= CHRON_THIRST };
 }

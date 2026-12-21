@@ -1300,6 +1300,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   for (const m of [V3.trees, V3.trunks, V3.bushes, V3.hills, V3.bodies, V3.heads, V3.cloaks, V3.hats, V3.flags, V3.riteRings, V3.crops, V3.goat, V3.cow, V3.sheep, V3.deer, V3.flora, V3.reeds, V3.birds, V3.hull, V3.sail]) {
     if (m) m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
   }
+  setupVillageFade3D(T);
   V3.atmoKey = '';
   V3.ray = new T.Raycaster(); V3.ptr = new T.Vector2();
   let down = null;
@@ -1862,8 +1863,31 @@ function paint3DTexture(W0) {
   }
   V3.tex.needsUpdate = true;
 }
-function setInst(mesh, i, x, y, z, s = 1, ry = 0, sy) { const d = V3.dummy; d.position.set(x, y, z); d.rotation.set(0, ry, 0); d.scale.set(s, sy || s, s); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); }
+// Screen-door fade keeps opaque depth and the existing instance pools.
+// No transparent sorting or extra draw calls. A stable pattern, no frame noise.
+function setupVillageFade3D(T) {
+  V3.personFade = 1;
+  V3.fadePools = [];
+  for (const mesh of [V3.bodies, V3.heads, V3.legs, V3.arms, V3.hats, V3.cloaks, V3.axe,
+    V3.chips, V3.hoe, V3.bucket, V3.cargoF, V3.cargoW, V3.cargoS]) {
+    if (!mesh) continue;
+    const attr = new T.InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count).fill(1), 1);
+    mesh.geometry.setAttribute('personFade', attr);
+    mesh.userData.fade = attr;
+    V3.fadePools.push(attr);
+    mesh.material.onBeforeCompile = shader => {
+      shader.vertexShader = 'attribute float personFade; varying float vFade;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFade = personFade;');
+      shader.fragmentShader = 'varying float vFade;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
+        #include <clipping_planes_fragment>
+        if (vFade < 1.0 && vFade <= fract(52.982 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711,0.00584))))) discard;
+      `);
+    };
+  }
+}
+function setInst(mesh, i, x, y, z, s = 1, ry = 0, sy) { if (mesh.userData.fade) mesh.userData.fade.setX(i, V3.personFade); const d = V3.dummy; d.position.set(x, y, z); d.rotation.set(0, ry, 0); d.scale.set(s, sy || s, s); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); }
 function setInst3(mesh, i, x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) {
+  if (mesh.userData.fade) mesh.userData.fade.setX(i, V3.personFade);
   const d = V3.dummy; d.position.set(x, y, z); d.rotation.set(rx, ry, rz); d.scale.set(sx, sy, sz); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix);
 }
 function rebuildStatic(W0, now) {
@@ -2825,7 +2849,7 @@ function render3D(now) {
     const a = W0.agents[i], d = D.get(a.id); if (!d) continue;
     const g = a.group && W0._g.get(a.group);
     const plan = useDaily3 && !(typeof heroWalkLed === 'function' && heroWalkLed(a.id)) && dailyRoutes.get(a.id);
-    const life = plan && typeof agentLifeState === 'function' ? agentLifeState(plan, S.minute) : { doing: null, pose: 'stand' };
+    const life = d.stop || agentLifeState(plan, S.minute);
     const aboard = plan && plan.kind === 'seaFish' && plan.sea && S.minute >= plan.sea.sail && S.minute <= plan.sea.land;
     let rawX = d.x, rawZ = d.y;
     if (aboard && plan.sea.crew && plan.sea.crew.length > 1) {
@@ -2837,7 +2861,7 @@ function render3D(now) {
       : { x: rawX, z: rawZ, yaw: 0, phase: 0, walkMix: 0, hidden: !aboard && life.pose === 'inside' };
     stepped.push({ a, g, plan, life, aboard, act });
   }
-  if (typeof separateVillagerActors3D === 'function') separateVillagerActors3D(stepped);
+  if (typeof separateVillagerActors3D === 'function') separateVillagerActors3D(stepped, dt);
 
   // Pass 2: Emit instanced villager meshes, tools (axe/hoe), wood chips & carried loads
   for (let i = 0; i < stepped.length && vi < maxB; i++) {
@@ -2858,6 +2882,7 @@ function render3D(now) {
     }
     if (useFrustum && a.id !== sel && !V3.frustum.containsPoint(V3.pt.set(px3, y + 3, pz3))) continue;
 
+    V3.personFade = life.alpha ?? 1;
     const seated = !aboard && life.pose === 'sit';
     const chopping = !seated && !aboard && !!act.chopping;
     const digging = !seated && !aboard && !chopping && !!act.digging;
@@ -3037,9 +3062,10 @@ function render3D(now) {
   }
   // Ж3: village children from daily plans (SIM.kidPlanKeys(end)), excluding 'carried' & 'inside' (+0 draw calls)
   if (effectiveMode !== 'centuries' && typeof collectDailyKids === 'function') {
-    const kids = collectDailyKids(W0);
+    const kids = collectDailyKids(W0, now);
     for (let i = 0; i < kids.length && vi < maxB; i++) {
       const kd = kids[i], age = kd.kid.age || 0;
+      V3.personFade = kd.alpha ?? 1;
       const s = (age < 6 ? 0.52 : age < 12 ? 0.64 : 0.78) * figureScale;
       const kAct = typeof stepKidActor3D === 'function'
         ? stepKidActor3D(W0, kd, i, dt, now)
@@ -3068,6 +3094,8 @@ function render3D(now) {
       vi++;
     }
   }
+  V3.personFade = 1;
+  for (const attr of V3.fadePools) attr.needsUpdate = true;
   if (!selFound) {
     const shObj = typeof selectedHouseObj === 'function' ? selectedHouseObj() : null;
     if (shObj) {
