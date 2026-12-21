@@ -97,6 +97,10 @@ const HERO_CMD = {
   vouch: { args: { by: 'id', to: 'id' }, run: (S, o) => vouchCmd(S, o) },
   // КМ10.3: promise the village something before the gathering; as chief the word is the terms of your rule
   promise: { args: { by: 'id', k: ['share', 'raid', 'custom', 'houses'] }, run: (S, o) => promiseCmd(S, o) },
+  // Ш1 «Слова»: give a word to a person (at a meeting, before witnesses or eye to eye), keep it, take it back
+  oath: { args: { by: 'id', to: 'id', k: ['grain', 'vow', 'vote', 'testament', 'ban', 'silence'], v: 'num', days: 'num', open: 'bool' }, run: (S, o) => oathCmd(S, o) },
+  oathkeep: { args: { by: 'id', to: 'id', id: 'id' }, run: (S, o) => oathKeepCmd(S, o) },
+  oathoff: { args: { by: 'id', id: 'id' }, run: (S, o) => oathOffCmd(S, o) },
   // m84: a chief sets his own share of the common grain
   share: { args: { by: 'id', lvl: ['low', 'mid', 'high'] }, run: (S, o) => shareCmd(S, o) },
   // Дело вождя: the chief sets the village to a new work now, or gives grain from his own store to the common granary

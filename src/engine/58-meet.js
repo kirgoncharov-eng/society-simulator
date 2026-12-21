@@ -10,7 +10,7 @@
 // The requests that are visits: courting, a ряд (pledge, share, shore, lodging), a favour, asking to vouch, naming a
 // guardian, a confession. Nothing here throws the dice; a world without a playing hero is unchanged
 // (tools/meet-check.mjs).
-const MEET_CMD = { court: 'to', guardian: 'to', favor: 'to', vouch: 'to', ryad: 'to', confess: 'to' };
+const MEET_CMD = { court: 'to', guardian: 'to', favor: 'to', vouch: 'to', ryad: 'to', confess: 'to', oath: 'to', oathkeep: 'to' };
 const MEET_TIRE = 0.12; // the energy a walk across the island takes (by the share of the island's width)
 
 // where a man is when he is away for more than a day, in words; '' when he is about
