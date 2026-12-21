@@ -43,7 +43,7 @@ const sceneState = S => S.scenes || (S.scenes = { id: 0, last: -1e9, open: [], d
 const scenePerson = (S, sc, role) => role === 'hero' ? S._a.get(S.hero.id) : S._a.get(sc.cast[role]);
 const SCENE_CASE = { gen: 'genitive', dat: 'dative', acc: 'accusative', ins: 'instrumental', pre: 'prepositional' };
 function sceneText(S, sc, t) {
-  if (typeof t === 'function') t = t(S, sc.c, sc);
+  if (typeof t === 'function') t = t(S, sc.c, sc); // a text drawn from the world now, then filled like any template
   if (Array.isArray(t)) return t.map(x => sceneText(S, sc, x));
   if (typeof t !== 'string') return '';
   return t.replace(/\{([=a-zA-Z0-9_]+)(?:\.([a-z]+))?(?:\?([^|}]*)\|([^}]*))?\}/g, (m, role, cs, he, she) => {
@@ -60,6 +60,7 @@ function sceneCheck(S, sc) {
   const def = SCENES[sc.key], H = S.hero, a = H && !H.dead && S._a.get(H.id);
   if (!def) return 'такой сцены больше нет';
   if (!a) return 'героя нет';
+  if (sc.privateTo != null && sc.privateTo !== a.id) return 'разговор был с другим человеком';
   for (const role in sc.cast) {
     const p = S._a.get(sc.cast[role]);
     if (!p) { const d = personOf(S, sc.cast[role]); return `${d ? d.name : 'человека'} уже нет`; }
@@ -98,6 +99,7 @@ function scenesDay(S) {
 // cast the roles, check the world, ask the hero
 function sceneOpen(S, def, c, a) {
   const sc = { id: 0, key: def.key, t: S.tick, cast: {}, c, g: null, st: 'open' };
+  if (def.private) sc.privateTo = a.id;
   for (const role in def.roles || {}) {
     const r = def.roles[role];
     if (r === 'hero') continue;
@@ -154,7 +156,7 @@ function sceneResolve(S, a, x, opt, late, said) {
   sceneDo(S, sc, eff);
   const words = sceneText(S, sc, text) || sceneText(S, sc, (def.opts.find(p => p.id === opt) || {}).label);
   const g = S._g.get(sc.g), P = g && g.home ? g.home : a;
-  sc.ev = (def.loud ? log : note)(S, 'arc', words, P.x, P.y, g ? g.hue : 0, { who: [a.id, ...Object.values(sc.cast)], gs: g ? [g.id] : [], why: [].concat(sceneText(S, sc, def.why) || []).join('; ') || undefined, causes: [sc.c.ev].filter(Boolean) }).id;
+  sc.ev = (def.loud ? log : note)(S, 'arc', words, P.x, P.y, g ? g.hue : 0, { who: [a.id, ...Object.values(sc.cast)], gs: g ? [g.id] : [], ...(def.private && { secret: 'confidence', know: [a.id] }), why: [].concat(sceneText(S, sc, def.why) || []).join('; ') || undefined, causes: [sc.c.ev, sc.c.disclosure, sc.c.silence && oathById(S, sc.c.silence)?.ev].filter(Boolean) }).id;
   sceneKeep(S, sc);
   const St = S.stats.scenes || (S.stats.scenes = {}); St.done = (St.done || 0) + 1;
   return said(words);
@@ -170,7 +172,14 @@ function sceneDo(S, sc, eff) {
   const P = r => scenePerson(S, sc, r);
   for (const e of eff) {
     const [k] = e;
-    if (k === 'trust') { const A = P(e[1]), B = P(e[2]); if (A && B) bump(A, B, sceneVal(sc, e[3])); }
+    if (k === 'silence') {
+      const o = oathGive(S, { k, by: S.hero.id, to: P(e[1]).id, what: { secret: sceneVal(sc, e[2]) }, due: S.tick + e[3] });
+      if (o) sc.c.silence = o.id;
+    } else if (k === 'reveal') {
+      const r = reveal(S, sceneVal(sc, e[3]), P(e[2]).id, { from: P(e[1]).id });
+      if (r.ok) sc.c.disclosure = r.ev;
+    } else if (k === 'hush') rumorHush(S, P(e[1]).id, sceneVal(sc, e[2]));
+    else if (k === 'trust') { const A = P(e[1]), B = P(e[2]); if (A && B) bump(A, B, sceneVal(sc, e[3])); }
     else if (k === 'bond') { const A = P(e[1]), B = P(e[2]); if (A && B) bond(S, A, B, e[3], sceneText(S, sc, e[4]), e[5]); }
     else if (k === 'rep') { const A = P(e[1]); if (A) A.rep = clamp((A.rep || 0) + sceneVal(sc, e[2]), -1, 1); }
     else if (k === 'bio') { const A = P(e[1]); if (A) bio(S, A, e[2], sceneText(S, sc, e[3])); }
@@ -204,7 +213,8 @@ function heroScenes(S) {
   const Z = S.scenes; if (!S.hero) return null;
   const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, cast: Object.entries(sc.cast).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
     opt: sc.opt || null, roll: sc.roll || null, why: sc.why || '', ask: sc.ask, ev: sc.ev || null });
-  return { open: Z ? Z.open.map(row) : [], done: Z ? Z.done.map(row) : [], gap: SCENE_GAP, follow: Object.keys(SCENES).filter(k => SCENES[k].follow), next: Z ? Math.max(0, Z.last + SCENE_GAP - S.tick) : 0 };
+  const visible = sc => sc.privateTo == null || sc.privateTo === S.hero.id;
+  return { open: Z ? Z.open.filter(visible).map(row) : [], done: Z ? Z.done.filter(visible).map(row) : [], gap: SCENE_GAP, follow: Object.keys(SCENES).filter(k => SCENES[k].follow), next: Z ? Math.max(0, Z.last + SCENE_GAP - S.tick) : 0 };
 }
 
 /* ---------- the first scene: a word's term is near and the grain is short (Ш1 + Ш2) ---------- */

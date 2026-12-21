@@ -96,11 +96,13 @@ function archiveGC(S) {
     for (const m of a.grainMemories || []) if (m.ev) keep.add(m.ev);
     if (a.feud && a.feud.ev && !a.feud.done) keep.add(a.feud.ev);
     for (const id in a.bonds || {}) if (a.bonds[id][5]) keep.add(a.bonds[id][5]);
+    if (a.obsess) keep.add(a.obsess.ev);
     goalRefs(a.goals);
   }
   for (const l of S.legends || []) { refs(l.bio); goalRefs(l.goals); }
   for (const id in S.shades || {}) refs(S.shades[id].bio); // the chronicle of the dead, while someone still names them
   for (const id of S.secrets || []) keep.add(id);
+  if (S.secretsP) confidenceRefs(S, keep);
   for (const d of S.deals || []) { if (d.ev) keep.add(d.ev); if (d.builtEv) keep.add(d.builtEv); if (d.endEv) keep.add(d.endEv); if (d.partner && d.partner.endEv) keep.add(d.partner.endEv); if (d.breach) { for (const k of ['ev', 'suitEv', 'respEv']) if (d.breach[k]) keep.add(d.breach[k]); } } // КМ1.1, КМ1.6, КМ2
   for (const r of S.rights || []) if (r.end === undefined && r.basis) keep.add(r.basis); // КМ1.3: a standing right keeps its basis
   // First production is part of the world's history, even if its village disappears.
