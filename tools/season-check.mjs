@@ -32,6 +32,7 @@ function play(seed, pick, years = 3, sex = 'm') {
     }
     SIM.step(S);
     const a = S._a.get(h.id); if (!a) break;
+    log.owedLive = S.agents.filter(o => o.bonds && o.bonds[a.id] && o.bonds[a.id][0] === 'debt').length; // the last day he lived
     const g = a.group && S._g.get(a.group);
     if (log.roofT == null && g && g.houses.some(x => !x.ruined && x.owner === (a.spouse && a.sex === 'f' ? a.spouse : a.id))) log.roofT = S.tick;
     if (log.wedT == null && a.spouse) log.wedT = S.tick;
@@ -40,7 +41,7 @@ function play(seed, pick, years = 3, sex = 'm') {
   log.seasons = (SIM.heroSeason(S) || { past: [] }).past.map(r => `${r.k}: ${r.lines.join('; ')}`);
   log.wealth = a ? Math.round(a.wealth * 10) / 10 : null;
   log.bonds = a ? Object.values(a.bonds || {}).length : 0;
-  log.owed = a ? S.agents.filter(o => o.bonds && o.bonds[a.id] && o.bonds[a.id][0] === 'debt').length : 0;
+  log.owed = a ? S.agents.filter(o => o.bonds && o.bonds[a.id] && o.bonds[a.id][0] === 'debt').length : (log.owedLive || 0); // a hero killed late still had his debtors
   return { S, h, log };
 }
 const CASES = {};
