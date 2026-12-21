@@ -97,8 +97,11 @@ const HERO_CMD = {
   vouch: { args: { by: 'id', to: 'id' }, run: (S, o) => vouchCmd(S, o) },
   // КМ10.3: promise the village something before the gathering; as chief the word is the terms of your rule
   promise: { args: { by: 'id', k: ['share', 'raid', 'custom', 'houses'] }, run: (S, o) => promiseCmd(S, o) },
+  // Ш3: taking someone into one's confidence, or just passing a story on
+  reveal: { args: { by: 'id', to: 'id', id: 'id' }, run: (S, o) => confidenceCmd(S, o, false) },
+  tell: { args: { by: 'id', to: 'id', id: 'id' }, run: (S, o) => confidenceCmd(S, o, true) },
   // Ш1 «Слова»: give a word to a person (at a meeting, before witnesses or eye to eye), keep it, take it back
-  oath: { args: { by: 'id', to: 'id', k: ['grain', 'vow', 'vote', 'testament', 'ban', 'silence'], v: 'num', days: 'num', open: 'bool' }, run: (S, o) => oathCmd(S, o) },
+  oath: { args: { by: 'id', to: 'id', k: ['grain', 'vow', 'vote', 'testament', 'ban', 'silence'], secret: 'id', v: 'num', days: 'num', open: 'bool' }, run: (S, o) => oathCmd(S, o) },
   oathkeep: { args: { by: 'id', to: 'id', id: 'id' }, run: (S, o) => oathKeepCmd(S, o) },
   oathoff: { args: { by: 'id', id: 'id' }, run: (S, o) => oathOffCmd(S, o) },
   // m84: a chief sets his own share of the common grain

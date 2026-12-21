@@ -175,6 +175,8 @@ function heirGrown(S, k, a) {
 function heroInherit(S, H0, H) {
   for (const id in H0.ev) { const k = H0.ev[id]; if (k[1] === 'self' || k[1] === 'deal' || k[1] === 'told' || k[1] === 'kin') H.ev[id] = [S.tick, 'kin']; }
   H.mem = Object.assign({}, H0.mem || {});
+  // Ш3: an heir can inherit the debt but cannot inherit a conversation.
+  if (S.secretsP) for (const key in H.mem) if (H.mem[key].private) { delete H.ev[key]; delete H.mem[key]; }
   if (H0.lifeId) H.lifeId = H0.lifeId; // ИВ1: the family's pages keep their own numbers
   if (H0.found) { H.found = Object.assign({}, H0.found); H.finds = (H0.finds || []).slice(); } // КМ11.3: the family knows the places the father walked
   oathsHeroHeir(S, H0, H); // Ш1: the heir takes up the father's words that pass to an heir
