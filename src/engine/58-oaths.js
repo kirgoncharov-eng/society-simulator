@@ -139,7 +139,7 @@ function oathVowPay(S, o) {
   const a = S._a.get(o.by), g = S._g.get(o.what.g), v = o.what.v;
   if (!a || !g || g.dead || o.st !== 'open' || o.k !== 'vow' || o.what.do !== 'grain' || a.wealth < v) return 0;
   a.wealth -= v; g.treasury += v;
-  oathEnd(S, o, 'kept', `${fmtM(v)} зерна ${fem(a, 'внёс', 'внесла')} в общий амбар «${g.name}», как ${fem(a, 'обещал', 'обещала')} на пиру`);
+  oathEnd(S, o, 'kept', `${fmtM(v)} зерна ${fem(a, 'внёс', 'внесла')} в общий амбар «${g.name}», как ${fem(a, 'обещал', 'обещала')} ${o.what.at === 'gather' ? 'на сходе' : 'на пиру'}`);
   return v;
 }
 

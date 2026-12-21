@@ -8,7 +8,7 @@
 // healed over a cup or left to fester.
 // One scene a vow at each point of its life (scenes.mem), SCENE_GAP between any two (58-scene), the die of drama only.
 const ECHO_NEAR = 20;           // a scene about an ended vow comes within this many days of its end
-const vowsBy = (S, id) => (S.oaths || []).filter(o => o.k === 'vow' && o.by === id);
+const vowsBy = (S, id) => (S.oaths || []).filter(o => o.k === 'vow' && o.by === id && !o.what.at); // vows said at a feast
 const echoMem = (S, k) => !!(S.scenes && S.scenes.mem[k]);
 const echoShort = (a, o) => Math.max(0, Math.round((o.what.v - Math.max(0, a.wealth)) * 10) / 10);
 // the one at home who will ask the hero what he did: the spouse, else a parent, else a grown sibling — in his village
@@ -157,7 +157,7 @@ sceneAdd({
 });
 
 /* 5. The boaster will not have the grain by his term: the hero may lend, warn, or watch */
-const boasterVows = (S, a) => (S.oaths || []).filter(o => o.k === 'vow' && o.by !== a.id && o.wit.includes(a.id));
+const boasterVows = (S, a) => (S.oaths || []).filter(o => o.k === 'vow' && !o.what.at && o.by !== a.id && o.wit.includes(a.id));
 sceneAdd({
   key: 'echo.boaster.short', who: 'boaster', near: ['boaster'],
   when(S, a) {

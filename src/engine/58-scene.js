@@ -146,7 +146,7 @@ function sceneResolve(S, a, x, opt, late, said) {
   if (!o || (o.need && !o.need(S, sc.c, sc, a))) return said('Так уже нельзя', false);
   Z.open.splice(Z.open.indexOf(sc), 1);
   sc.st = 'done'; sc.opt = opt; sc.end = S.tick; sc.late = late ? 1 : 0;
-  let eff = o.do || [], text = o.say;
+  let eff = (typeof o.do === 'function' ? o.do(S, sc.c, sc, a) : o.do) || [], text = o.say; // a list, or one drawn from the world now
   if (o.roll) {
     const p = clamp(typeof o.roll.p === 'function' ? o.roll.p(S, sc.c, sc, a) : o.roll.p, 0, 1), r = dramaRoll(S, `${sc.key}:${sc.id}:${opt}`);
     sc.roll = { p: Math.round(p * 100) / 100, win: r < p ? 1 : 0 };
@@ -166,7 +166,8 @@ function sceneResolve(S, a, x, opt, late, said) {
 // effects: ['trust', A, B, d] A trusts B by d · ['bond', A, B, kind, why, s] · ['grain', A, B, v | '=key' | 'all']
 //   · ['rep', A, d] · ['bio', A, kind, text] · ['mem', key, value] · ['oathDue', '=key', days] · ['oathPay', '=key', 'all' | v]
 //   · ['trustAll', '=ids', B, d] each of them trusts B by d · ['vow', A, B, {do, v}, days] A vows before c.wit (Ш4)
-//   · ['store', A, v] grain to the village's common store · ['oathGrain', A, B, v, days] A owes B · ['vowPay', '=vow'] (Ш5)
+//   · ['store', A, v] grain to the village's common store · ['oathGrain', A, B, v, days, '=wit'?] A owes B · ['vowPay', '=vow'] (Ш5)
+//   · ['oathEnd', '=key', 'freed'|'void'|'broken', why] the word ends by the scene (Ш5, «узы»); an option's do may be (S, c, sc, a) -> list
 function sceneVal(sc, v) { return typeof v === 'string' && v[0] === '=' ? sc.c[v.slice(1)] : v; }
 function sceneDo(S, sc, eff) {
   const P = r => scenePerson(S, sc, r);
@@ -192,7 +193,7 @@ function sceneDo(S, sc, eff) {
     else if (k === 'vow') {
       // ['vow', by, to, {do, v?}, days, '=witnesses' (c.wit by default)]: a vow before the scene's witnesses into the register of words
       const A = P(e[1]), B = P(e[2]); if (!A || !B) continue;
-      const w = e[3], what = { do: w.do, g: sc.g }; if (w.v !== undefined) what.v = sceneVal(sc, w.v);
+      const w = e[3], what = { do: w.do, g: sc.g }; if (w.v !== undefined) what.v = sceneVal(sc, w.v); if (w.at) what.at = w.at; // at: where it was vowed (feast by default)
       const o = oathGive(S, { k: 'vow', by: A.id, to: B.id, what, due: S.tick + sceneVal(sc, e[4]), wit: (sceneVal(sc, e[5] || '=wit') || []).filter(id => id !== A.id && id !== B.id && S._a.has(id)) });
       if (o) { sc.c.vow = o.id; sc.c.vowText = oathText(S, o); }
     } else if (k === 'store') { // ['store', A, v]: A gives v grain to the common store of the scene's village
@@ -200,9 +201,10 @@ function sceneDo(S, sc, eff) {
       const v = Math.max(0, Math.min(sceneVal(sc, e[2]), A.wealth)); A.wealth -= v; g.treasury += v; sc.c.given = Math.round(v * 10) / 10;
     } else if (k === 'oathGrain') { // ['oathGrain', A, B, v, days]: A now owes B v grain by a term (a loan's word)
       const A = P(e[1]), B = P(e[2]), v = Math.round(sceneVal(sc, e[3]) * 10) / 10; if (!A || !B || !(v > 0)) continue;
-      const o = oathGive(S, { k: 'grain', by: A.id, to: B.id, what: { v }, due: S.tick + sceneVal(sc, e[4]), wit: [] });
+      const o = oathGive(S, { k: 'grain', by: A.id, to: B.id, what: { v }, due: S.tick + sceneVal(sc, e[4]), wit: (e[5] ? sceneVal(sc, e[5]) || [] : []).filter(id => id !== A.id && id !== B.id && S._a.has(id)) });
       if (o) sc.c.loan = o.id;
     } else if (k === 'vowPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathVowPay(S, o); }
+    else if (k === 'oathEnd') { const o = oathById(S, sceneVal(sc, e[1])); if (o && o.st === 'open') oathEnd(S, o, e[2], sceneText(S, sc, e[3])); } // freed, void or broken by the scene
     else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
     else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathPay(S, o, e[2] === 'all' ? Infinity : sceneVal(sc, e[2])); }
   }

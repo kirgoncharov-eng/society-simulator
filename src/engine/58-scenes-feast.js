@@ -11,17 +11,19 @@ const FEAST_VOW_DAYS = 240;          // a grain vow: till the next harvest feast
 const FEAST_HOUSE_DAYS = 360;        // a house: within a year
 const FEAST_WIT = 6;                 // the guests of weight who will remember a vow
 // the hero at a feast (57-beer beerAt): remembered for a day or two, for the scene
-function feastSeen(S, g, guests, kind, ev) {
+function feastSeen(S, g, guests, kind, ev, pair) {
   const H = S.hero; if (!H || H.dead || kind === 'wake' || kind === 'tavern') return;
   if (!guests.some(m => m && m.id === H.id)) return;
   H.feast = { g: g.id, kind, t: S.tick, guests: guests.filter(m => m && m.age >= 16).map(m => m.id).slice(0, 24), ev: ev && typeof ev === 'object' ? ev.id : ev || undefined };
+  if (kind === 'wedding' && pair) H.feast.pair = pair.filter(Boolean).map(m => m.id); // Ш5: the gift to the young (58-scenes-ties)
 }
 const feastOwnHouse = (S, a) => { const g = S._g.get(a.group), h = g && houseOf(g, a.house); return !!(h && h.owner === a.id && !h.ruined); };
 sceneAdd({
-  key: 'feast.boast', who: 'boaster', near: ['boaster'], cool: 60,
+  key: 'feast.boast', who: 'boaster', near: ['boaster'], cool: 60, p: 0.6, pKey: c => `${c.g}:${c.t}`, // not at every feast: a year has its quiet harvest
   when(S, a) {
     const F = S.hero.feast;
     if (!F || S.tick - F.t > 1 || a.group !== F.g || (S.scenes && S.scenes.mem[`feast:${F.g}:${F.t}`])) return null;
+    if (tiesWedKin(S, a, F)) return null; // the wedding of his own: the table asks for his gift, not for boasts (58-scenes-ties)
     const g = S._g.get(F.g); if (!g || g.dead) return null;
     return { g: F.g, t: F.t, gname: g.name, kindWord: BEER_KIND[F.kind] || 'пир', guests: F.guests.filter(id => S._a.has(id)), ev: F.ev };
   },
@@ -29,7 +31,8 @@ sceneAdd({
     host: (S, c) => { const g = S._g.get(c.g), L = g && S._a.get(g.leader); if (L && L.id !== S.hero.id && c.guests.includes(L.id)) return L.id;
       return c.guests.map(id => S._a.get(id)).filter(m => m && m.id !== S.hero.id).sort((x, y) => y.age - x.age || x.id - y.id).map(m => m.id)[0]; },
     // the boaster: one of the three most ambitious grown men and women at the table
-    boaster: (S, c, sc) => c.guests.map(id => S._a.get(id)).filter(m => m && m.age >= 18 && m.id !== S.hero.id && m.id !== sc.cast.host)
+    // not one who vowed at a table these two years: the same braggart every harvest is a circus (Ш5 review)
+    boaster: (S, c, sc) => c.guests.map(id => S._a.get(id)).filter(m => m && m.age >= 18 && m.id !== S.hero.id && m.id !== sc.cast.host && !(S.oaths || []).some(o => o.k === 'vow' && o.by === m.id && S.tick - o.t < 720))
       .sort((x, y) => (y.ambition || 0) - (x.ambition || 0) || x.id - y.id).slice(0, 3).map(m => m.id)
   },
   place: (S, c) => c.g,
