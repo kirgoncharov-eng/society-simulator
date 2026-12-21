@@ -426,17 +426,32 @@ function paintYardWalks3D(t, world, g, plan, winter, sampleLane) {
         }
         if (prev) {
           const k=Math.min(prev.strength,strength), u=Math.sin(x*1.1+z*0.7);
+          const nx = -(z - prev.z) / (Math.hypot(x - prev.x, z - prev.z) || 1);
+          const nz = (x - prev.x) / (Math.hypot(x - prev.x, z - prev.z) || 1);
           t.beginPath(); t.moveTo(prev.x,prev.z); t.lineTo(x,z);
-          t.globalAlpha=(approach?0.31:0.16)*k;
-          t.strokeStyle=winter?'#746c62':'#824a21';
-          t.lineWidth=1.9+2.5*k+u*0.35; t.stroke();
-          t.globalAlpha=(approach?0.62:0.37)*k;
-          t.strokeStyle=winter?'#b5ab9f':'#efca91';
-          t.lineWidth=0.48+1.82*k+u*0.31; t.stroke();
+          t.globalAlpha=(approach?0.36:0.22)*k;
+          t.strokeStyle=winter?'#6d655c':'#74431e';
+          t.lineWidth=2.0+2.7*k+u*0.35; t.stroke();
+          t.globalAlpha=(approach?0.60:0.38)*k;
+          t.strokeStyle=winter?'#b5ab9f':'#e4be84';
+          t.lineWidth=0.55+1.75*k+u*0.30; t.stroke();
+          // Twin darker cart/foot ruts (колеи) along heavily walked spans
+          if (!approach && k > 0.36) {
+            const ro = 0.72 + 0.55 * k;
+            t.globalAlpha = (winter ? 0.24 : 0.38) * k;
+            t.strokeStyle = winter ? '#5e5852' : '#58381d';
+            t.lineWidth = 0.42 + 0.36 * k;
+            for (const sgn of [-1, 1]) {
+              t.beginPath();
+              t.moveTo(prev.x + nx * sgn * ro, prev.z + nz * sgn * ro);
+              t.lineTo(x + nx * sgn * ro, z + nz * sgn * ro);
+              t.stroke();
+            }
+          }
           // Irregular dry brush marks, always inside a travelled span.
           const side=u>0?1:-1;
           t.globalAlpha=0.48*k;
-          t.fillStyle=winter?'#7b7879':'#8c592a';
+          t.fillStyle=winter?'#7b7879':'#845326';
           t.beginPath();
           t.ellipse(x-side*dz/length*1.31,z+side*dx/length*1.31,
             0.25+0.23*Math.abs(u),0.17,Math.atan2(dz,dx),0,Math.PI*2);
@@ -476,8 +491,9 @@ function cullVillageInstances3D() {
   const T=v.kit.T;
   if (!cache.meshes) {
     const staticPools=Object.values(v.kit.pools).filter(p=>p.colored);
-    cache.meshes=[v.bushes,v.flora,v.crops,...staticPools.map(p=>p.mesh),
-      ...Object.values(cache.props).map(p=>p.mesh)].filter(Boolean);
+    const g6Meshes=typeof getNatureG6CullMeshes3D==='function' ? getNatureG6CullMeshes3D() : [];
+    cache.meshes=[v.trees,v.trunks,v.bushes,v.hills,v.flora,v.crops,...staticPools.map(p=>p.mesh),
+      ...Object.values(cache.props).map(p=>p.mesh), ...g6Meshes].filter(Boolean);
     cache.sources=new WeakMap();
     cache.projection=new T.Matrix4();
     cache.sphere=new T.Sphere();
@@ -490,9 +506,11 @@ function cullVillageInstances3D() {
     cache.projection.copy(v.projMat);
     v.frustum.setFromProjectionMatrix(v.projMat);
   }
+  const camX = v.cam.position.x, camY = v.cam.position.y, camZ = v.cam.position.z;
   for(const m of cache.meshes) {
     if (!m.visible) continue;
     const mat=m.instanceMatrix, rgb=m.instanceColor;
+    if (!rgb) continue;
     let src=cache.sources.get(m);
     const changed=!src || src.version!==mat.version;
     if (changed) {
@@ -508,11 +526,21 @@ function cullVillageInstances3D() {
       }
     }
     if (!changed && !moved && m.count===src.drawn) continue;
-    let count=0, rewrite=changed;
+    const maxD = m.userData?.g6MaxDist || 0;
+    const maxD2 = maxD > 0 ? maxD * maxD : 0;
+    let count=0, rewrite=changed || m.count!==src.drawn;
     for(let i=0;i<src.n;i++) {
-      cache.sphere.center.fromArray(src.spheres,i*4);
-      cache.sphere.radius=src.spheres[i*4+3];
-      const show=+v.frustum.intersectsSphere(cache.sphere);
+      const sx = src.spheres[i*4], sy = src.spheres[i*4+1], sz = src.spheres[i*4+2], sr = src.spheres[i*4+3];
+      let show = 1;
+      if (maxD2 > 0) {
+        const dx = sx - camX, dy = sy - camY, dz = sz - camZ;
+        if (dx*dx + dy*dy + dz*dz > maxD2) show = 0;
+      }
+      if (show) {
+        cache.sphere.center.set(sx, sy, sz);
+        cache.sphere.radius = sr;
+        show = +v.frustum.intersectsSphere(cache.sphere);
+      }
       if (show!==src.shown[i]) rewrite=true;
       src.shown[i]=show;
       if (!show) continue;

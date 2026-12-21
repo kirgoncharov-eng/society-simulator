@@ -208,3 +208,48 @@ function paintFoundation3D(t, h, g, winter) {
   }
   t.restore();
 }
+
+// Г6. Hand-painted gouache white birch bark with dark horizontal lenticels
+// (чечевички) and a rough dark mossy collar near the root (V=0 is base, V=1 is crown).
+function makeBirchBarkTex3D(T) {
+  const tex = gouacheTile3D(T, 9413, '#efe9dd', (g, r, brush, w, h) => {
+    // Warm cream-parchment white bark base (never sterile digital white)
+    const gr = g.createLinearGradient(0, h, 0, 0);
+    gr.addColorStop(0.0, '#4a3d31');
+    gr.addColorStop(0.14, '#8b7e6d');
+    gr.addColorStop(0.24, '#e6dfd1');
+    gr.addColorStop(0.65, '#f4efe4');
+    gr.addColorStop(1.0, '#e8e0cf');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, w, h);
+
+    // Subtle warm parchment vertical wash strokes
+    for (let i = 0; i < 48; i++) {
+      g.fillStyle = r() < 0.5 ? 'rgba(255,250,238,0.22)' : 'rgba(182,168,144,0.18)';
+      g.fillRect(r() * w, 0, 6 + r() * 18, h);
+    }
+
+    // Dark fissured bark patches near the root base (bottom 22%)
+    for (let i = 0; i < 40; i++) {
+      const x = r() * w, y = h * (0.76 + r() * 0.24);
+      brush(x, y, (r() - 0.5) * 14, 14 + r() * 24, 5 + r() * 7, r() < 0.5 ? '#3b3026' : '#574838', 0.72);
+    }
+
+    // Characteristic horizontal charcoal-brown birch lenticels (чечевички) with dry-brush nib!
+    for (let i = 0; i < 145; i++) {
+      const y = h * (0.04 + r() * 0.78);
+      const x = r() * w;
+      const len = 18 + r() * 52;
+      const thick = 2.2 + r() * 3.8;
+      brush(x, y, len, (r() - 0.5) * 3.5, thick, r() < 0.65 ? '#352b23' : '#685440', 0.78);
+      if (i % 13 === 0) {
+        g.fillStyle = 'rgba(38,30,24,0.82)';
+        g.beginPath();
+        g.ellipse(x, y, 7 + r() * 9, 4 + r() * 4.5, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  }, 256);
+  if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
+  return tex;
+}
