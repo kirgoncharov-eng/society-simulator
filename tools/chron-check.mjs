@@ -2,7 +2,8 @@
 // The chronicler keeps the measure of a hero's life (src/engine/58-chronicler.js). Checked:
 // 1. The rhythm. The same heroes live ten years with the chronicler and without it (S.noChronicler): with it, no request
 //    of the village (an ambient scene) comes in the quiet after a heavy turn or when two scenes came within 60 days; the
-//    black swans come into the silences (most after 120 days and more without a scene); never more than 8 scenes a year.
+//    black swans come into the silences (most after 120 days and more without a scene); never more than 8 scenes a year with it, and
+//    fewer in the fullest year than without it.
 //    The years without any scene are counted with and without it (the chronicler measures, it does not make scenes:
 //    a year with nothing in it is a matter of the scenes' own number, Ш5).
 // 2. The voice. One line a season, every line filled (no '?', 'undefined', '{'), never the same line twice running,
@@ -173,7 +174,10 @@ for (const r of ON) for (const b of r.bad) assert.fail(b);
 // the swans come into silences: most of them after half a year and more without a scene
 const quiet = ON.flatMap(r => r.C.swans.map(w => w.quiet)).filter(v => v != null).sort((x, y) => x - y);
 assert.ok(quiet.length && quiet[Math.floor(quiet.length / 2)] >= 120, `чёрные лебеди приходят в тишину: дней тишины перед ними ${quiet.join(', ')}`);
-for (const r of ON.concat(OFF)) assert.ok(Math.max(...r.byYear) <= 8, `${r.seed}: не цирк (${Math.max(...r.byYear)} сцен за год)`);
+// the game always has the chronicler: the limit is for it; without it (the control) the same lives have fuller years
+const top = rs => Math.max(...rs.map(r => Math.max(...r.byYear)));
+for (const r of ON) assert.ok(Math.max(...r.byYear) <= 8, `${r.seed}: не цирк (${Math.max(...r.byYear)} сцен за год)`);
+assert.ok(top(ON) < top(OFF), `летописец держит меру: самый полный год с ним ${top(ON)}, без него ${top(OFF)}`);
 // 4
 const W0 = SIM.newWorld(4242, {}); for (let d = 0; d < 400; d++) SIM.step(W0); assert.equal(W0.chron, undefined, 'мир без героя: летописца нет');
 if (repArg) writeFileSync(repArg.slice(9), lines.join('\n') + '\n' + voice.join('\n') + '\n' + table.join('\n') + '\n');

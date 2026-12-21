@@ -48,10 +48,11 @@ function play(S, policy, years, tag) {
       SIM.setHero(S, kid.id, 'heir'); q('decide', { on: true }); heirs++; line.add(kid.id); SIM.step(S); continue;
     }
     for (const x of SIM.heroAsks(S).asks) {
-      if (seen.has(x.id)) continue;
-      seen.add(x.id); asks.all++;
+      const xk = `${S.hero.id}:${x.id}`; // an heir's questions are counted from one again
+      if (seen.has(xk)) continue;
+      seen.add(xk); asks.all++;
       if (x.k !== 'scene') { q('answer', { ask: x.id, opt: x.def }); continue; }
-      const sc = SIM.heroScenes(S).open.find(s => s.ask === x.id); if (!sc) { seen.delete(x.id); asks.all--; continue; }
+      const sc = SIM.heroScenes(S).open.find(s => s.ask === x.id); if (!sc) { seen.delete(xk); asks.all--; continue; }
       for (const c of sc.cast) assert.ok(S._a.get(c.id), `${S.seed}: ${sc.key} casts the living (${c.role})`);
       for (const t of [x.title, ...x.why, ...x.opts.flatMap(o => [o[1], o[2]])]) assert.ok(!BAD.test(t), `${S.seed}: ${sc.key}: unfilled text «${t}»`);
       const gap = SIM.heroScenes(S).follow.includes(sc.key) ? 2 : 12;
