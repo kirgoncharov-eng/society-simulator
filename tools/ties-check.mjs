@@ -50,10 +50,11 @@ function live(seed, policy) {
     }
     const a = S._a.get(S.hero.id);
     for (const x of SIM.heroAsks(S).asks) {
-      if (seen.has(x.id)) continue;
-      seen.add(x.id); asks.all++;
+      const xk = `${S.hero.id}:${x.id}`; // an heir's questions are counted from one again
+      if (seen.has(xk)) continue;
+      seen.add(xk); asks.all++;
       if (x.k !== 'scene') { q('answer', { ask: x.id, opt: x.def }); continue; }
-      const sc = SIM.heroScenes(S).open.find(s => s.ask === x.id); if (!sc) { seen.delete(x.id); asks.all--; continue; }
+      const sc = SIM.heroScenes(S).open.find(s => s.ask === x.id); if (!sc) { seen.delete(xk); asks.all--; continue; }
       asks.scene++;
       for (const c of sc.cast) assert.ok(S._a.get(c.id), `${seed}: ${sc.key} casts the living (${c.role})`);
       for (const t of [x.title, ...x.why, ...x.opts.flatMap(o => [o[1], o[2]])]) assert.ok(!BAD.test(t), `${seed}: ${sc.key}: unfilled text «${t}»`);
