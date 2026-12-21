@@ -54,6 +54,7 @@ function step(S, plans) {
   resolveBeerDeaths(S);
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
   if (S.hero) { heroDay(S); seasonDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); }
+  if (S.hero) scenesDay(S); // Ш2: a scene may begin; an open one no longer true to the world falls away
   if (S.oaths) oathsDay(S); // Ш1: the terms of given words (the register exists only once a word is given) // КМ1.3: what the hero came to know today
   return work;
 }

@@ -183,6 +183,7 @@ function askResolve(S, a, x, opt, late) {
   H.last1 = { k: x.k, opt, t: S.tick, title: x.title, label: (x.opts.find(p => p[0] === opt) || [])[1] || '', late: late ? 1 : 0 };
   const said = (txt, ok) => { H.last1.txt = txt; return { ok: ok !== false, said: txt }; };
   const g = a.group && S._g.get(a.group);
+  if (x.k === 'scene') return sceneResolve(S, a, x, opt, late, said); // Ш2 (58-scene)
   if (x.k === 'season') return seasonPick(S, a, x, opt, said); // m82
   if (x.k === 'case') return caseResolve(S, a, x, opt, said); // m83
   if (x.k === 'place') return placeResolve(S, a, x, opt, late, said); // КМ9.2

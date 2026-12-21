@@ -21,7 +21,7 @@ const FAST = [
   'node tools/habit-check.mjs 2 3', 'node tools/union-check.mjs 6 4', 'node tools/voice-check.mjs 15',
   'node tools/gathering-check.mjs 2', 'node tools/place-check.mjs 3 2', 'node tools/truth-check.mjs 4 2',
   'node tools/find-check.mjs 3 2', 'node tools/f7-check.mjs', 'node tools/favor-check.mjs 2',
-  'node tools/orders-check.mjs 2 3', 'node tools/past-check.mjs 3', 'node tools/word-check.mjs', 'node tools/oath-check.mjs',
+  'node tools/orders-check.mjs 2 3', 'node tools/past-check.mjs 3', 'node tools/word-check.mjs', 'node tools/oath-check.mjs', 'node tools/scene-check.mjs',
   'node tools/alone-check.mjs --seeds=3', 'node tools/rival-check.mjs 2 5', 'node tools/choice-check.mjs',
   'node tools/day-intents-check.mjs', 'node tools/fall-check.mjs', 'node tools/built-check.mjs 4',
   'node tools/council-check.mjs 2 3', 'node tools/clock-check.mjs', 'node tools/river-fishing-check.mjs',

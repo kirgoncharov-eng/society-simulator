@@ -85,6 +85,22 @@ function oathEnd(S, o, st, why) {
   const St = S.stats.oaths || (S.stats.oaths = {}); St[st] = (St[st] || 0) + 1;
 }
 
+// a later term, agreed by the one the word is given to (a scene); the record keeps how many times it was put off
+function oathDelay(S, o, days) {
+  if (!o || o.st !== 'open' || o.due == null) return;
+  o.due += days; o.late = (o.late || 0) + 1;
+}
+// part of the promised grain given now: the rest stays promised; all of it, and the word is kept
+function oathPay(S, o, v) {
+  const a = S._a.get(o.by), b = S._a.get(o.to);
+  if (!a || !b || o.st !== 'open' || o.k !== 'grain') return 0;
+  const give = Math.round(Math.max(0, Math.min(v, a.wealth, o.what.v)) * 10) / 10;
+  if (give <= 0) return 0;
+  a.wealth -= give; b.wealth += give; o.what.paid = Math.round(((o.what.paid || 0) + give) * 10) / 10; o.what.v = Math.round((o.what.v - give) * 10) / 10;
+  if (o.what.v <= 0.05) { o.what.v = o.what.paid; oathEnd(S, o, 'kept', `${fmtM(o.what.paid)} зерна ${fem(a, 'отдал', 'отдала')} по частям`); }
+  return give;
+}
+
 /* --- the hero's commands (59-day-intents): give, keep, take back --- */
 function oathCmd(S, o) {
   const a = S._a.get(o.by), b = S._a.get(o.to), K = OATH_KINDS[o.k];
