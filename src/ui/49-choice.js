@@ -23,7 +23,7 @@ function choiceLost() {
     heroOrder('answer', s.args, s.label).then(ok => { if (!ok) { CHOICE.said.delete(id); CHOICE.sent.delete(id); } });
   }
 }
-const ASK_ICON = { kid: '☙', wed: '❦', retainer: '⚔', faith: '✶', lodge: '⌂', pledge: '⚖', ryadIn: '⚖', feud: '✠' };
+const ASK_ICON = { kid: '☙', wed: '❦', retainer: '⚔', faith: '✶', lodge: '⌂', pledge: '⚖', ryadIn: '⚖', feud: '✠', scene: '✦' };
 
 function choiceAsks() { return heroOn() && typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S).asks : []; }
 function resetChoiceUi() {
@@ -42,9 +42,12 @@ function choiceCard(x) {
   const box = $('focus'); box.style.setProperty('--c', C.slate);
   box.classList.toggle('dock-side', x.k === 'place'); // КМ9.2: the places on the map stay in view
   if (x.k === 'place' && typeof placeLook === 'function') placeLook(x);
+  if (x.k === 'scene' && typeof sceneOnCardOpen === 'function') sceneOnCardOpen(x);
   const days = x.left, def = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
   const who = x.who != null && S._a.get(x.who);
-  box.innerHTML = `<em>${ASK_ICON[x.k] || '◆'} Решать вам</em><strong>${esc(x.title)}</strong>
+  const sceneCtx = x.k === 'scene' && typeof sceneCardContextHtml === 'function' ? sceneCardContextHtml(x) : '';
+  box.innerHTML = `<em>${ASK_ICON[x.k] || '◆'} ${x.k === 'scene' ? 'Сцена' : 'Решать вам'}</em><strong>${esc(x.title)}</strong>
+    ${sceneCtx}
     ${x.why && x.why.length ? `<ul class="choice-why">${x.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
     ${x.k === 'season' ? keepBox() : ''}
     <div class="hero-picks choice-opts">${x.opts.map(([k, label, then]) => `<button type="button" class="hero-pick${k === x.def ? ' def' : ''}" data-ask-opt="${x.id}:${k}"><b>${esc(label)}</b><span>${esc(then)}</span></button>`).join('')}</div>
@@ -156,8 +159,16 @@ function choiceTick() {
   ffTick();
   sideAsksRender();
   if (S && CHOICE.rivalT !== S.tick) { CHOICE.rivalT = S.tick; rivalTick(); if (typeof findTick === 'function') findTick(); if (typeof unionTick === 'function') unionTick(); }
+  if (typeof sceneTick === 'function') sceneTick();
   const last = SIM.heroAsks(S).last;
-  if (last && last.t !== CHOICE.saidT) { CHOICE.saidT = last.t; if (S.tick - last.t < 3) { GUIDE.toast = `${last.late ? 'Решилось само' : 'Решено'}: ${last.label}. ${last.txt || ''}`.trim(); GUIDE.toastAt = S.tick; heroGuideRender(true); } }
+  if (last && last.t !== CHOICE.saidT) {
+    CHOICE.saidT = last.t;
+    if (S.tick - last.t < 3) {
+      const goneSc = last.k === 'scene' && typeof sceneHeroView === 'function' && (sceneHeroView()?.done || []).find(sc => sc.st === 'gone' && sc.ask === last.id);
+      GUIDE.toast = goneSc ? `не случилось: ${goneSc.why}` : `${last.late ? 'Решилось само' : 'Решено'}: ${last.label}. ${last.txt || ''}`.trim();
+      GUIDE.toastAt = S.tick; heroGuideRender(true);
+    }
+  }
 }
 // the goal bar names the questions still open
 function choiceBar() {

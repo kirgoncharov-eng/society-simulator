@@ -44,6 +44,14 @@ function heroSeen(ordered) {
   if (!heroOn() && !(S.hero && S.hero.dead && S.hero.keepView)) return ordered;
   const out = ordered.filter(e => SIM.knowsEv(S, e.id));
   const have = new Set(out.map(e => e.id));
+  if (typeof SIM.heroScenes === 'function' && typeof SIM.eventById === 'function') {
+    const hs = SIM.heroScenes(S);
+    for (const sc of (hs && hs.done) || []) {
+      if (!sc.ev || have.has(sc.ev) || !SIM.knowsEv(S, sc.ev)) continue;
+      const ev = SIM.eventById(S, sc.ev);
+      if (ev) { out.push(ev); have.add(ev.id); }
+    }
+  }
   for (const [id, m] of Object.entries(S.hero.mem || {})) if (!have.has(+id)) out.push({ id: +id, t: m.t, type: m.type, text: m.text, why: m.why, mem: true });
   return out.sort((a, b) => SIM.eventTime(b) - SIM.eventTime(a) || b.id - a.id);
 }
@@ -427,7 +435,7 @@ function heroRender(force) {
   document.body.classList.toggle('campaign', heroOn());
   if (!force && el.contains(document.activeElement) && document.activeElement !== el) return; // do not pull a select from under the hand
   if (HERO_UI.msg && S.tick - (HERO_UI.msgT || 0) > 3) HERO_UI.msg = ''; // the answer has come: the note is stale
-  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}|${typeof oathRenderKey === 'function' ? oathRenderKey() : ''}`;
+  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}|${typeof oathRenderKey === 'function' ? oathRenderKey() : ''}|${typeof sceneRenderKey === 'function' ? sceneRenderKey() : ''}`;
   if (!force && k === heroKey) return;
   heroKey = k;
   if (S.hero && S.hero.dead && HERO_UI.waiting && HERO_UI.waiting.since === S.hero.since) { el.innerHTML = heroWaitHtml(); return; }
@@ -444,6 +452,7 @@ function heroRender(force) {
   el.innerHTML = `${heroHead(a, g)}
     ${HERO_UI.msg ? `<p class="note hero-msg">${esc(HERO_UI.msg)}</p>` : ''}
     ${work && typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
+    ${typeof heroScenesHtml === 'function' ? heroScenesHtml() : ''}
     ${typeof heroOathsHtml === 'function' ? heroOathsHtml() : ''}
     ${pathHtml}
     ${typeof heroRolesHtml === 'function' ? heroRolesHtml(a, g) : ''}
@@ -487,6 +496,7 @@ async function heroBecome(id, inherit) {
   playing = false; syncPlay();
   await mainRunner.setHero(id, inherit);
   if (typeof resetChoiceUi === 'function') resetChoiceUi();
+  if (typeof sceneResetUi === 'function') sceneResetUi();
   // m81: the hero chooses himself where the world would have chosen for him (an order, so the seed and the record of
   // intentions still give one world)
   if (!inherit) await mainRunner.queueIntent({ id: `d${S.tick}-${id}`, day: S.tick, revision: 1, kind: 'decide', args: { on: true } });
