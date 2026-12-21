@@ -351,6 +351,8 @@ const CAMP_CARDS = (() => {
   function renderCampaignPersonCard(a) {
     const el = $('card');
     if (!el || !a) return;
+    const active = document.activeElement;
+    if (STATE.personId === a.id && active && ['INPUT', 'SELECT', 'TEXTAREA'].includes(active.tagName) && el.contains(active) && active.closest('.oath-form')) return;
     if (STATE.personId !== a.id) { STATE.personId = a.id; STATE.tab = 'who'; }
 
     const h = heroA();
@@ -391,6 +393,7 @@ const CAMP_CARDS = (() => {
         ${h && a.id !== h.id && typeof pastHtml === 'function' ? pastHtml(a) : ''}
         ${wantHtml(D, a)}
         ${acts.length || msg ? `<div class="ci-sec ci-deeds"><h4 class="ci-kicker">Ваши дела с ${esc(nameInstr(a))}</h4>${msg}<div class="ci-acts">${acts.join('')}</div></div>` : ''}
+        ${typeof oathPersonSectionHtml === 'function' ? oathPersonSectionHtml(a) : ''}
         ${typeof meetHtml === 'function' && h && a.id !== h.id ? meetHtml(a, true) : ''}
         <div class="ci-sec">
           <h4 class="ci-kicker">Что вам известно</h4>
