@@ -71,9 +71,10 @@ function courtPicks(S, a) {
 }
 
 /* --- the question when a season turns --- */
-function seasonOptions(S, a, g) {
+function seasonOptions(S, a, g, personalOnly = false) {
   const [, ms] = heroFamily(S, g, a), s = seasonOf(S.tick, S.climate), L = S._a.get(g.leader), opts = [];
-  const R = roleOptions(S, a, g); // m84: what the hero's place opens comes first
+  // Personal offers need no chief sites. Probing those sites counts lots in townStats.
+  const R = personalOnly ? { chief: L === a, opts: [], data: {} } : roleOptions(S, a, g);
   if (!R.chief) opts.push(['serve', 'Работать на общину', `${L ? `Староста ${L.name} пошлёт, куда нужно.` : 'Община пошлёт, куда нужно.'} Вас ценят, к вашему слову прислушиваются. Своего не прибавится.`]);
   opts.push(...R.opts);
   if (!hasOwnRoof(S, g, ms)) {
@@ -106,6 +107,7 @@ function askSeason(S, a, g, O = seasonOptions(S, a, g)) {
   const H = S.hero, s = seasonOf(S.tick, S.climate), { opts, help, data, chief } = O;
   const last = H.seasons && H.seasons[H.seasons.length - 1];
   const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0]}`, ...last.lines.slice(1)] : [];
+  if (H.daylife && H.habitWhy) data.reconsider = true; // Ш6: a broken habit explicitly calls the player back
   if (H.habitWhy) { why.unshift(`вас позвали: ${H.habitWhy}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
   why.push(`ваш запас — ${fmtM(a.wealth)}; ${SEASON_FLAVOR[s]}`);
   roofChoices(S, a, g, opts, why, data);
