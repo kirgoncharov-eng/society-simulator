@@ -14048,6 +14048,316 @@ function splitCmd(S, o) {
   refBond(S, L, a, sev.id); refLast(S, a, 'schism', sev.id);
   return { ok: true, g: ng.id };
 }
+/* ---------- Ш6 «Летописец»: ритм сцен, голос хроники, чёрные лебеди (docs/CAMPAIGN_V2.md, «Изюминки» 6 и 9) ---------- */
+// The chronicler is the hand that keeps the drama of a hero's life in measure. It writes nothing for a world without a
+// hero (мир без героя не меняется), and everything it keeps lives in S.chron, made on the hero's first day.
+// 1. The rhythm (chronPace, read by scenesDay): the village's own requests (ambient scenes) are held
+//    - for CHRON_QUIET days after a heavy turn: a word of the hero broken, a hidden roll lost, a death in his family —
+//      after a hard fork a quiet season;
+//    - while two scenes came within CHRON_DENSE days — no more than two stops in a short while;
+//    - while a black swan waits for the hero's answer;
+//    and after CHRON_THIRST days with no scene at all the village asks more readily: a scene that may come (p) comes,
+//    and a scene's own pause is halved. Words, feasts and swans are never held: they come from what the hero did.
+// 2. The voice (chronSeason): at every turn of the season one dry, a little mocking line about the hero's season — the
+//    words given, kept and broken, the scenes, a death, the grain. The chronicler knows more than the hero and does not
+//    say all: a grudge someone took against him this season, a debt of gratitude he does not know of, are hinted, never
+//    named. A quiet note in the chronicle ('chron') with its causes; the page reads them by heroChronicle.
+// 3. Black swans (chronSwanTry): rare large events — a house burned in winter, a whale on the shore, a murrain in the
+//    herds, a buried hoard in the roots of a fallen tree — not in the first year of a life and not oftener than once in
+//    SWAN_GAP days (three years), and mostly after a long empty stretch. Each is a real change of the world (a house burns, grain or
+//    cattle come and go) and a scene for the hero (58-scenes-swans); his answer decides how it ends, and if he never
+//    answers, it ends by itself (SWAN_WAIT). Every choice goes through the die of drama: S.rng is untouched.
+// S.noChronicler turns all three off (for the checks: the same world as before Ш6).
+const CHRON_QUIET = 45;             // days of quiet after a heavy turn
+const CHRON_DENSE = 60;             // two scenes within this many days hold the village's requests
+const CHRON_THIRST = 150;           // this many days with no scene: the village asks more readily
+const CHRON_LINES = 40;             // season lines kept for the page
+const SWAN_GAP = 360 * 3;           // a black swan not oftener than once in three years
+const SWAN_WAIT = 20;               // a swan's scene that never came: the swan ends by itself
+const SEASON_INS = ['Зимой', 'Весной', 'Летом', 'Осенью'];
+
+const chronOn = S => !!(S.hero && !S.noChronicler);
+function chronState(S, a) {
+  return S.chron || (S.chron = { sk: seasonKey(S), lines: [], swans: [], heavy: -1e9, last: -1e9, swan: null, grief: [], snap: chronSnap(S, a) });
+}
+const chronSnap = (S, a) => ({ t: S.tick, rep: a.rep || 0, w: a.wealth || 0 });
+
+/* --- 1. the rhythm --- */
+// { hold: '' | 'quiet' | 'dense' | 'swan', thirst } for the scenes of this day
+function chronPace(S, a) {
+  if (!chronOn(S) || !a || !S.chron) return { hold: '', thirst: false };
+  const C = S.chron, Z = S.scenes, t = S.tick;
+  if (C.swan) return { hold: 'swan', thirst: false };
+  if (t - C.heavy < CHRON_QUIET) return { hold: 'quiet', thirst: false };
+  if (Z && Z.done.filter(sc => t - sc.t < CHRON_DENSE).length + Z.open.length >= 2) return { hold: 'dense', thirst: false };
+  const last = Z && Z.last > -1e8 ? Z.last : S.hero.since || 0;
+  return { hold: '', thirst: t - last >= CHRON_THIRST };
+}
+// a heavy turn: the quiet begins
+function chronHeavy(S, why) { if (S.chron && !S.noChronicler) { S.chron.heavy = S.tick; S.chron.heavyWhy = why; } }
+// a death in the hero's family (60-step removeAgent)
+function chronGrief(S, a) {
+  if (!chronOn(S) || !S.chron) return;
+  const H = S._a.get(S.hero.id); if (!H || H === a || !kin(H, a)) return;
+  S.chron.grief.push({ id: a.id, name: a.name, acc: nameCase(a, 'accusative'), gen: nameCase(a, 'genitive'), t: S.tick });
+  if (S.chron.grief.length > 12) S.chron.grief.shift();
+  chronHeavy(S, `умер${a.sex === 'f' ? 'ла' : ''} ${a.name}`);
+}
+
+/* --- every day of the hero (from scenesDay, before the scenes) --- */
+function chronDay(S, a) {
+  if (!chronOn(S)) return;
+  const C = chronState(S, a);
+  // a word of the hero broken since yesterday (by a scene, by the register at its term, by a lapse)
+  for (const o of S.oaths || []) if (o.by === a.id && o.st === 'broken' && o.end >= S.tick - 1 && o.end > C.heavy) chronHeavy(S, 'нарушено слово');
+  const lb = a.bio && a.bio[a.bio.length - 1];
+  if (lb && CHRON_GRIEF[lb[1]] && lb[0] >= S.tick - 1 && lb[0] > C.heavy) chronHeavy(S, lb[2]);
+  const sk = seasonKey(S);
+  if (sk !== C.sk) { chronSeason(S, a, C); C.sk = sk; C.snap = chronSnap(S, a); chronSwanTry(S, a, C); }
+  if (C.swan && S.tick - C.swan.t > SWAN_WAIT && !(S.scenes && S.scenes.open.some(sc => sc.key === `swan.${C.swan.k}`))) swanEnd(S, null, SWAN[C.swan.k].def);
+}
+
+/* --- 2. the voice --- */
+// the season just ended, as the chronicler sees it
+function chronSeasonData(S, a, C) {
+  const t0 = C.snap.t, Z = S.scenes, mine = o => o.by === a.id;
+  const scenes = Z ? Z.done.filter(sc => sc.t >= t0 && sc.st === 'done' && !sc.key.startsWith('swan.')) : [];
+  const oaths = S.oaths || [];
+  const given = oaths.filter(o => mine(o) && o.t >= t0), kept = oaths.filter(o => mine(o) && o.st === 'kept' && o.end >= t0),
+    broken = oaths.filter(o => mine(o) && o.st === 'broken' && o.end >= t0), wronged = oaths.filter(o => o.to === a.id && o.st === 'broken' && o.end >= t0);
+  const bioNow = (a.bio || []).filter(b => b[0] >= t0);
+  const grief = C.grief.filter(x => x.t >= t0).map(x => ({ what: `хоронил${a.sex === 'f' ? 'а' : ''} ${x.acc}`, gone: x.gen }))
+    .concat(bioNow.filter(b => CHRON_GRIEF[b[1]]).map(b => ({ what: `хоронил${a.sex === 'f' ? 'а' : ''} ${b[1] === 'childDied' ? (/дочь/.test(b[2]) ? 'дочь' : 'сына') : /жена/.test(b[2]) ? 'жену' : 'мужа'}`, gone: '' })));
+  const life = bioNow.filter(b => CHRON_LIFE.includes(b[1]));
+  const swans = C.swans.filter(x => x.t >= t0 && x.end != null);
+  // the village's own news the hero only watched
+  const g = a.group && S._g.get(a.group);
+  let town = null, tw = 0;
+  if (g) for (const e of S.events) if (e.t >= t0 && !e.quiet && (e.gs || []).includes(g.id) && !(e.who || []).includes(a.id) && (CHRON_TOWN[e.type] || 0) >= tw) { town = e; tw = CHRON_TOWN[e.type] || 0; }
+  // what the hero does not know: a grudge or a debt of gratitude taken this season by someone he has no bond to
+  // (a bond of some strength, each person hinted once, and not more than once a year: the chronicler does not gossip)
+  let foe = null, owe = null;
+  const hinted = C.hinted || (C.hinted = {});
+  if (S.tick - (C.hintT ?? -1e9) >= 360) for (const m of S.agents) {
+    const b = m !== a && m.bonds && m.bonds[a.id]; if (!b || b[1] < t0 || (b[2] || 0) < 0.4 || hinted[m.id] || (a.bonds && a.bonds[m.id])) continue;
+    if (BOND_W[b[0]] < 0) foe = foe || m.id; else if (b[0] === 'debt' || b[0] === 'friend') owe = owe || m.id;
+  }
+  return { scenes, given, kept, broken, wronged, grief, life, swans, town: tw >= 2 ? town : null, foe, owe, dw: (a.wealth || 0) - C.snap.w, drep: (a.rep || 0) - C.snap.rep };
+}
+const CHRON_GRIEF = { childDied: 1, spouseDied: 1 };     // deaths in the family that are not agents' deaths (children) or come as the spouse's line
+const CHRON_LIFE = ['child', 'house', 'marry', 'wed', 'retainer', 'master', 'craft', 'chief', 'leader', 'move'];
+const CHRON_TOWN = { war: 5, battle: 5, raid: 5, coup: 5, succession: 5, plague: 5, drought: 5, regime: 4, fire: 4, crime: 4, case: 3, law: 3, alliance: 3, marriage: 3, culture: 3, myth: 3,
+  merge: 3, settle: 3, tech: 2, trade: 2, rite: 2, route: 2, well: 2, market: 2, milestone: 2, money: 2, land: 2, herd: 1, forest: 1 };
+const CHRON_SAY = {
+  swan: [(n, s, d) => `${s} случилось то, что бывает раз в несколько лет: ${d.swans[0].say}. Что сделал${n.a} ${n.name}, хроника помнит.`,
+    (n, s, d) => `${s} — ${d.swans[0].say}. Такое пишут крупно; что ответил${n.a} ${n.name}, впишем мелко рядом.`],
+  grief: [(n, s, d) => `${s} ${n.name} ${d.grief[0].what}. Летописец на этот раз промолчит.`,
+    (n, s, d) => d.grief[0].gone ? `${s} не стало ${d.grief[0].gone}. О прочем в этом сезоне — потом.` : `${s} ${n.name} ${d.grief[0].what}. О прочем в этом сезоне — потом.`],
+  broken: [(n, s, d) => `${s} ${n.name} нарушил${n.a} слово. Оправдания у ${n.gen2} были; летописец оправданий не записывает.`,
+    (n, s, d) => `Слово ${n.gen} ${s.toLowerCase()} не выдержало. Деревня запомнит это дольше, чем ${n.name} думает.`,
+    (n, s, d) => `${s} ${n.name} узнал${n.a}, что слово весит больше зерна. Узнал${n.a} поздно.`],
+  wronged: [(n, s, d) => `${s} слово, данное ${n.dat}, нарушили. Обиженным быть удобно, только зерна от этого не прибавится.`,
+    (n, s, d) => `${s} ${n.dat} не сдержали слова. ${n.He} запомнит; летописец тоже.`],
+  kept: [(n, s, d) => `${s} ${n.name} сдержал${n.a} ${d.kept.length > 1 ? `${d.kept.length} ${pl(d.kept.length, 'слово', 'слова', 'слов')}` : 'слово'}. В деревне это заметили, хотя вслух никто не сказал.`,
+    (n, s, d) => `Слово ${n.gen} ${s.toLowerCase()} оказалось крепче, чем думали соседи. Соседи, впрочем, думали не очень много.`],
+  given: [(n, s, d) => `${s} ${n.name} дал${n.a} ${d.given.length > 1 ? `${d.given.length} ${pl(d.given.length, 'слово', 'слова', 'слов')}` : 'слово'}. Слова дёшевы, пока не пришёл срок.`,
+    (n, s, d) => `${s} ${n.name} снова обещал${n.a}. Летописец записал: у летописца хорошая память.`],
+  life: [(n, s, d) => d.kid ? `${s} у ${n.gen} ${d.kid === 'сын' ? 'родился сын' : 'родилась дочь'}. Летописец записывает: ещё один человек, кому однажды отвечать за слова ${n.gen}.` : `${s} в жизни ${n.gen} перемена: ${d.lifeText}. Летописец отмечает и это.`,
+    (n, s, d) => d.kid ? `${s} в доме ${n.gen} одним ртом больше: ${d.kid === 'сын' ? 'сын' : 'дочь'}. Летописец считает детей; ${n.name} пусть считает зерно.` : `${s} — ${d.lifeText}. Для ${n.gen} это событие; для хроники — строчка.`],
+  town: [(n, s, d) => `${s} ${n.name} смотрел${n.a} со стороны. ${d.town.text}. Хроника пишет и про тех, кто смотрел.`,
+    (n, s, d) => `${s} главное в деревне случилось без ${n.gen}. ${d.town.text}.`,
+    (n, s, d) => `${s} в деревне говорили не ${n.ob} ${n.pre}. ${d.town.text}.`],
+  busy: [(n, s, d) => `${s} к ${n.dat} приходили ${d.scenes.length} ${pl(d.scenes.length, 'раз', 'раза', 'раз')}. Похоже, в деревне решили, что ${n.he} знает, как надо.`,
+    (n, s, d) => `Хлопотный сезон: ${d.scenes.length} ${pl(d.scenes.length, 'разговор', 'разговора', 'разговоров')}, и в каждом от ${n.gen} чего-то хотели.`],
+  one: [(n, s, d) => `${s} у ${n.gen} был один разговор, о котором стоит помнить. ${d.one}.`,
+    (n, s, d) => `${s} записать почти нечего, кроме одного. ${d.one}.`],
+  rich: [(n, s, d) => `${s} в закромах ${n.gen} прибавилось. Соседи считают чужое зерно точнее своего.`,
+    (n, s, d) => `${s} ${n.name} богател${n.a} тихо, как и положено богатеть.`],
+  poor: [(n, s, d) => `${s} закрома ${n.gen} похудели. ${n.Self} ${n.name} этого пока не признаёт.`,
+    (n, s, d) => `${s} зерно уходило от ${n.gen} быстрее, чем приходило. Бывает.`],
+  empty: [(n, s, d) => `${s} ${n.name} ничего не обещал${n.a} и ничего не нарушил${n.a}. Летописцу записать нечего — запишем это.`,
+    (n, s, d) => `${s} с ${n.ins} не случилось ничего, о чём стоило бы рассказывать внукам. Внуки, впрочем, и не спросят.`,
+    (n, s, d) => `Тихий сезон. ${n.name} не дал${n.a} летописцу ни строчки, и летописец за это не в обиде.`,
+    (n, s, d) => `${s} ${n.name} жил${n.a} как все: работал${n.a}, ел${n.a}, спал${n.a}. Хроника терпеливо ждёт.`]
+};
+const CHRON_HINT = {
+  foe: n => `А кое-кто в деревне затаил на ${n.acc} обиду. ${n.He} об этом пока не знает.`,
+  owe: n => `Кое-кто считает себя должником ${n.gen}. ${n.He} об этом не подозревает.`
+};
+function chronSeason(S, a, C) {
+  const d = chronSeasonData(S, a, C), f = a.sex === 'f';
+  const n = { name: a.name, a: f ? 'а' : '', gen: nameCase(a, 'genitive'), dat: nameCase(a, 'dative'), acc: nameCase(a, 'accusative'), ins: nameCase(a, 'instrumental'), pre: nameCase(a, 'prepositional'), ob: /^[АИОУЭаиоуэ]/.test(nameCase(a, 'prepositional')) ? 'об' : 'о',
+    he: f ? 'она' : 'он', He: f ? 'Она' : 'Он', gen2: f ? 'неё' : 'него', Self: f ? 'Сама' : 'Сам' };
+  const one = d.scenes.length === 1 && d.scenes[0].ev && eventById(S, d.scenes[0].ev);
+  if (one) d.one = one.text.replace(/[.!]+$/, '');
+  if (d.town) d.town = { text: d.town.text.replace(/[.!]+$/, '') };
+  if (d.life.length) { const b = d.life[d.life.length - 1]; d.kid = b[1] === 'child' ? (/сын/.test(b[2]) ? 'сын' : 'дочь') : ''; d.lifeText = b[2][0].toLowerCase() + b[2].slice(1); }
+  const kind = d.swans.length ? 'swan' : d.grief.length ? 'grief' : d.broken.length ? 'broken' : d.wronged.length ? 'wronged' : d.kept.length ? 'kept'
+    : d.given.length ? 'given' : d.life.length ? 'life' : d.scenes.length >= 2 ? 'busy' : one ? 'one' : d.dw >= 4 ? 'rich' : d.dw <= -4 ? 'poor' : d.town ? 'town' : 'empty';
+  const s = SEASON_INS[seasonOf(Math.max(0, S.tick - 1), S.climate)];
+  // not the same words twice running: the last wording of this kind is left out
+  const say = CHRON_SAY[kind], prev = (C.said || (C.said = {}))[kind], idx = say.map((f, i) => i).filter(i => say.length < 2 || i !== prev);
+  const pick = dramaPick(S, `chron:${C.sk}:${kind}`, idx); C.said[kind] = pick;
+  const text = say[pick](n, s, d);
+  const hk = kind !== 'grief' && (d.foe ? 'foe' : d.owe ? 'owe' : null), hint = hk ? CHRON_HINT[hk](n) : '';
+  if (hk) { C.hinted[d[hk]] = S.tick; C.hintT = S.tick; }
+  const causes = [...d.broken, ...d.kept, ...d.wronged].map(o => o.endEv || o.ev).concat(d.scenes.map(sc => sc.ev), d.swans.map(w => w.ev)).filter(Boolean).slice(0, 6);
+  const g = a.group && S._g.get(a.group), P = g && g.home ? g.home : a;
+  const why = [d.given.length && `слов дано: ${d.given.length}`, d.kept.length && `сдержано: ${d.kept.length}`, d.broken.length && `нарушено: ${d.broken.length}`,
+    d.scenes.length && `разговоров: ${d.scenes.length}`, Math.abs(d.dw) >= 1 && `зерна ${d.dw > 0 ? '+' : '−'}${fmtM(Math.abs(d.dw))}`].filter(Boolean).join('; ');
+  const ev = note(S, 'chron', hint ? `${text} ${hint}` : text, P.x, P.y, g ? g.hue : 0, { who: [a.id], gs: g ? [g.id] : [], why: why || 'тихий сезон', causes });
+  C.lines.unshift({ t: S.tick, sk: C.sk, season: seasonOf(Math.max(0, S.tick - 1), S.climate), kind, text, hint, ev: ev.id, hero: a.id });
+  if (C.lines.length > CHRON_LINES) C.lines.length = CHRON_LINES;
+  const St = S.stats.chron || (S.stats.chron = {}); St[kind] = (St[kind] || 0) + 1; if (hk) St.hint = (St.hint || 0) + 1;
+}
+
+/* --- 3. black swans --- */
+// SWAN[k] = { can(S, a, g, C) -> context | null, start(S, a, g, w) the world changes, end: {mode: (S, w, sc) => text}, def }
+const SWAN = {};
+function chronSwanTry(S, a, C) {
+  const H = S.hero, g = a.group && S._g.get(a.group);
+  if (!g || g.dead || !g.home || C.swan || S.tick - (H.since || 0) < 360 || S.tick - C.last < SWAN_GAP) return;
+  const Z = S.scenes, quiet = S.tick - (Z && Z.last > -1e8 ? Z.last : H.since || 0);
+  const p = 0.03 + Math.min(0.5, Math.max(0, quiet - 120) / 360 * 0.5); // a long empty stretch calls a swan: half a year of silence — one season in six
+  if (dramaRoll(S, `swan:${C.sk}`) >= p) return;
+  const can = Object.keys(SWAN).filter(k => k !== C.lastK).map(k => [k, SWAN[k].can(S, a, g, C)]).filter(x => x[1]);
+  const pick = dramaPick(S, `swan:k:${C.sk}`, can); if (!pick) return;
+  pick[1].quiet = quiet;
+  swanBegin(S, a, g, C, pick[0], pick[1]);
+}
+function swanBegin(S, a, g, C, k, w) {
+  Object.assign(w, { k, t: S.tick, g: g.id });
+  C.swan = w; C.last = S.tick; C.lastK = k;
+  SWAN[k].start(S, a, g, w);
+  C.swans.unshift({ k, t: S.tick, g: g.id, ev: w.ev || null, say: w.say, end: null, mode: null, quiet: w.quiet ?? null });
+  if (C.swans.length > 12) C.swans.length = 12;
+  const St = S.stats.chron || (S.stats.chron = {}); St.swans = (St.swans || 0) + 1; St[`swan.${k}`] = (St[`swan.${k}`] || 0) + 1;
+}
+// for the checks: a swan of this kind now, if the world allows it (tools/chron-check)
+function swanStage(S, k) {
+  const a = S.hero && S._a.get(S.hero.id); if (!a || !SWAN[k] || S.noChronicler) return null;
+  const C = chronState(S, a), g = a.group && S._g.get(a.group); if (!g || g.dead || !g.home || C.swan) return null;
+  const w = SWAN[k].can(S, a, g, C); if (!w) return null;
+  swanBegin(S, a, g, C, k, w); return C.swan;
+}
+// the swan ends: by the hero's answer (the scene's door ['swan', mode]) or by itself
+function swanEnd(S, sc, mode) {
+  const C = S.chron, w = C && C.swan; if (!w) return;
+  C.swan = null;
+  const g = S._g.get(w.g), r = g && !g.dead ? SWAN[w.k].end[mode](S, w, g, sc) : null;
+  const rec = C.swans.find(x => x.t === w.t && x.k === w.k);
+  if (rec) { rec.end = S.tick; rec.mode = mode; if (r && r.ev) rec.ev = rec.ev || r.ev; if (r && r.say) rec.say = r.say; }
+}
+const swanNear = (S, g, a) => g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 18 && !unfree(m));
+const swanFam = (S, a) => new Set([a.id, a.spouse, a.mother, a.father, ...S.agents.filter(m => m.mother === a.id || m.father === a.id).map(m => m.id)].filter(Boolean));
+
+// a house burns in winter — in a hungry winter it is worse
+SWAN.fire = {
+  def: 'none',
+  can(S, a, g) {
+    if (seasonOf(S.tick, S.climate) !== 0) return null;
+    const fam = swanFam(S, a);
+    const hs = livingHouses(g).filter(h => h.owner && !fam.has(h.owner) && S._a.has(h.owner) && S._a.get(h.owner).group === g.id).map(h => h.owner).sort((x, y) => x - y);
+    const ow = dramaPick(S, `swan:fire:${S.tick}`, hs); if (ow == null) return null;
+    return { ow, hungry: g.famY >= Math.floor(S.tick / 360) - 1 || g.treasury < g.members.length * 2 ? 1 : 0 };
+  },
+  start(S, a, g, w) {
+    const ow = S._a.get(w.ow), h = livingHouses(g).find(x => x.owner === ow.id);
+    if (h) { h.ruined = true; h.ruinT = S.tick; h.ruin = 'burnt'; S._walkingBuildings = null; }
+    const lost = Math.round(Math.max(0, ow.wealth) * 0.4 * 10) / 10; ow.wealth -= lost; w.lost = lost;
+    w.say = `зимней ночью сгорел дом ${nameCase(ow, 'genitive')}${w.hungry ? ', и это в голодную зиму' : ''}`;
+    w.ev = log(S, 'fire', `Зимней ночью в «${g.name}» сгорает дом ${nameCase(ow, 'genitive')}${lost >= 0.5 ? `, с ним ${fmtM(lost)} зерна` : ''}`, h ? h.x : ow.x, h ? h.y : ow.y, g.hue,
+      { why: sent(['искра из очага на сухую солому', w.hungry ? 'зима голодная' : '']), who: [ow.id], gs: [g.id] }).id;
+    bio(S, ow, 'fire', 'Дом сгорает зимней ночью');
+  },
+  end: {
+    help: (S, w, g) => ({ say: `сгорел дом ${nameCase(S._a.get(w.ow) || personOf(S, w.ow), 'genitive')}, и ${S._a.get(S.hero.id).name} не оставил${S._a.get(S.hero.id).sex === 'f' ? 'а' : ''} погорельцев` }),
+    rebuild(S, w, g) {
+      const ow = S._a.get(w.ow), v = Math.min(3, Math.max(0, g.treasury) * 0.2); if (ow) { g.treasury -= v; ow.wealth += v; }
+      return { say: `сгорел дом ${ow ? nameCase(ow, 'genitive') : 'соседа'}, и деревня собралась на помочь` };
+    },
+    alone: (S, w) => ({ say: `сгорел дом ${nameCase(S._a.get(w.ow) || personOf(S, w.ow), 'genitive')}; на помочь звали, да никто не пришёл` }),
+    none: (S, w) => ({ say: `сгорел дом ${nameCase(S._a.get(w.ow) || personOf(S, w.ow), 'genitive')}; погорельцы зимовали как могли` })
+  }
+};
+// a whale thrown on the shore by a storm: food for a whole village, and the hero is the first on the beach
+SWAN.whale = {
+  def: 'other',
+  can(S, a, g) {
+    if (!(g.shoreAt || g.landing)) return null;
+    const ms = swanNear(S, g, a).map(m => m.id).sort((x, y) => x - y), nb = dramaPick(S, `swan:whale:${S.tick}`, ms);
+    return nb == null ? null : { nb, v: Math.round(Math.min(16, 8 + g.members.length * 0.3)) };
+  },
+  start(S, a, g, w) { w.say = 'штормом на отмель выбросило кита'; },
+  end: {
+    shared: (S, w, g) => ({ say: 'штормом на отмель выбросило кита, и его поделили на всю деревню', ev: log(S, 'aid', `Кита на отмели у «${g.name}» делят на всю деревню`, g.home.x, g.home.y, g.hue, { who: [S.hero.id], gs: [g.id], why: 'кто первым нашёл, позвал всех' }).id }),
+    took: (S, w, g) => ({ say: 'штормом на отмель выбросило кита; лучшие куски ушли не в общий котёл' }),
+    caught: (S, w, g) => ({ say: 'штормом на отмель выбросило кита, и кое-кого поймали за дележом до дележа', ev: log(S, 'crime', `${S._a.get(S.hero.id).name} режет кита на отмели себе до того, как позвали деревню`, g.home.x, g.home.y, g.hue, { who: [S.hero.id], gs: [g.id], why: 'видели' }).id }),
+    other(S, w, g) {
+      const nb = S._a.get(w.nb), v = w.v * 0.3; if (nb) nb.wealth += v; g.treasury += w.v * 0.4;
+      return { say: `штормом на отмель выбросило кита; ${nb && nb.sex === 'f' ? 'нашла' : 'нашёл'} его ${nb ? nb.name : 'сосед'}` };
+    }
+  }
+};
+// a murrain in the herds: one yard's cattle fall first; how far it goes depends on what is done now
+SWAN.murrain = {
+  def: 'hide',
+  can(S, a, g) {
+    const ms = swanNear(S, g, a), tot = ms.reduce((s, m) => s + herdOf(m), 0) + herdOf(a);
+    const ows = ms.filter(m => herdOf(m) >= 1.5).map(m => m.id).sort((x, y) => x - y);
+    if (tot < 4 || !ows.length) return null;
+    return { ow: dramaPick(S, `swan:murrain:${S.tick}`, ows), herds: Math.round(tot) };
+  },
+  start(S, a, g, w) {
+    const ow = S._a.get(w.ow);
+    w.say = 'в стадах начался падёж';
+    w.ev = note(S, 'swan', `У ${nameCase(ow, 'genitive')} в «${g.name}» падает скот`, ow.x, ow.y, g.hue, { who: [ow.id], gs: [g.id], why: 'коровы не встают, у одной пена изо рта' }).id;
+  },
+  end: {
+    cull: (S, w, g) => swanMurrain(S, w, g, 1, 0.08, 0.08, 'больных забили и сожгли — мор дальше не пошёл'),
+    cured: (S, w, g) => swanMurrain(S, w, g, 0.3, 0.12, 0.12, 'скот выходили, мор едва тронул деревню'),
+    spread: (S, w, g) => swanMurrain(S, w, g, 0.7, 0.45, 0.45, 'лечили, да не вылечили — мор пошёл по деревне'),
+    hide: (S, w, g) => swanMurrain(S, w, g, 0.7, 0.45, 0.2, 'мор пошёл по деревне; свой скот кое-кто успел отогнать')
+  }
+};
+function swanMurrain(S, w, g, fOw, fAll, fHero, how) {
+  const H = S._a.get(S.hero.id); let lost = 0;
+  for (const id of g.members) {
+    const m = S._a.get(id); if (!m || !herdOf(m)) continue;
+    const f = m.id === w.ow ? fOw : m === H ? fHero : fAll, n = herdOf(m) * f;
+    m.herd -= n; lost += n; g.goats = Math.max(0, (g.goats || 0) - n);
+    if (n >= 1) bio(S, m, 'herdLoss', `Мор в стаде: пало ${fmtM(n)} голов`);
+  }
+  const ev = log(S, 'swan', `Падёж скота в «${g.name}»: пало ${fmtM(lost)} голов`, g.home.x, g.home.y, g.hue, { who: [w.ow, S.hero.id], gs: [g.id], why: how, causes: [w.ev].filter(Boolean) }).id;
+  return { say: `в стадах начался падёж: ${how}`, ev };
+}
+// a buried hoard in the roots of a tree the storm threw down: old copper and silver, nobody's — or the village's
+SWAN.hoard = {
+  def: 'bury',
+  can(S, a, g) {
+    const poor = swanNear(S, g, a).filter(m => !swanFam(S, a).has(m.id)).sort((x, y) => x.wealth - y.wealth || x.id - y.id)[0];
+    const head = g.leader && g.leader !== a.id && S._a.has(g.leader) ? g.leader : null;
+    return poor ? { poor: poor.id, head, v: 6 + Math.round(dramaRoll(S, `swan:hoard:${S.tick}`) * 5) } : null;
+  },
+  start(S, a, g, w) { w.say = 'в корнях поваленного бурей дерева нашёлся старый клад'; },
+  end: {
+    village: (S, w, g) => ({ say: 'в корнях поваленного бурей дерева нашёлся клад, и он ушёл в общий амбар' }),
+    kept: (S, w, g) => ({ say: 'в корнях поваленного бурей дерева нашёлся клад; где он теперь, знает один человек' }),
+    caught: (S, w, g) => ({ say: 'в корнях поваленного бурей дерева нашёлся клад, и утаить его не вышло', ev: log(S, 'crime', `${S._a.get(S.hero.id).name} пытается утаить клад, найденный в корнях упавшего дерева`, g.home.x, g.home.y, g.hue, { who: [S.hero.id], gs: [g.id], why: 'видели, как копал' }).id }),
+    poor: (S, w, g) => ({ say: `в корнях поваленного бурей дерева нашёлся клад, и он достался ${nameCase(S._a.get(w.poor) || personOf(S, w.poor), 'dative')}` }),
+    bury: () => ({ say: 'в корнях поваленного бурей дерева нашёлся клад — и снова ушёл в землю' })
+  }
+};
+
+/* --- the view for the page: the chronicler's lines, the swans, the rhythm now --- */
+function heroChronicle(S) {
+  if (!S.hero) return null;
+  const C = S.chron, a = S._a.get(S.hero.id), pace = a ? chronPace(S, a) : { hold: '', thirst: false };
+  if (!C) return { on: !S.noChronicler, lines: [], swans: [], pace, swan: null };
+  return { on: !S.noChronicler, lines: C.lines.map(l => ({ ...l })), swans: C.swans.map(x => ({ ...x })), pace,
+    quietUntil: C.heavy + CHRON_QUIET > S.tick ? C.heavy + CHRON_QUIET : null, quietWhy: C.heavy + CHRON_QUIET > S.tick ? C.heavyWhy || '' : '',
+    swan: C.swan ? { k: C.swan.k, t: C.swan.t, say: C.swan.say } : null, nextSwan: Math.max(0, C.last + SWAN_GAP - S.tick) };
+}
 /* ---------- КМ9.5 «Приговор становится обычаем»: disputes over a field edge, trampled crops, a debt and the house queue ----------
    Every chief judges them (the hero too, by a question). A ruling goes into g.cases like the old ones (55-customs.js);
    repeated, it becomes the village's custom, and the custom then decides later disputes. Under a custom fewer people sue
@@ -19939,6 +20249,7 @@ function sceneCheck(S, sc) {
 function scenesDay(S) {
   const H = S.hero; if (!H || H.dead || !H.decide) return;
   const a = S._a.get(H.id); if (!a) return;
+  chronDay(S, a); // Ш6: the season's line, a black swan, a heavy turn (58-chronicler)
   const Z = S.scenes;
   if (Z) for (const sc of Z.open.slice()) {
     const why = sceneCheck(S, sc);
@@ -19946,17 +20257,19 @@ function scenesDay(S) {
     if (!(H.asks || []).some(x => x.id === sc.ask)) sceneDrop(S, sc, 'вопрос снят'); // answered elsewhere or lost
   }
   if (Z && Z.open.length) return;
+  const pace = chronPace(S, a); // Ш6: the village's requests wait after a heavy turn and come readier after a long silence
   for (const key in SCENES) {
-    const def = SCENES[key];
+    const def = SCENES[key], thirst = def.ambient && pace.thirst;
     if (Z && S.tick - Z.last < (def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue;
-    if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool) continue;
-    if (def.ambient && S.tick - (H.since || 0) < SCENE_CALM) continue;
+    if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool * (thirst && def.cool < 720 ? 0.5 : 1)) continue;
+    if (def.ambient && (S.tick - (H.since || 0) < SCENE_CALM || pace.hold)) continue;
     const c = def.when(S, a);
     if (!c) continue;
-    if (def.p !== undefined) {
+    if (def.p !== undefined && !(thirst && !def.pKey)) {
       // a scene that may or may not come: with pKey the die is thrown once for that thing (one vow), not every day
       const pk = def.pKey ? `p:${key}:${def.pKey(c)}` : null, M = sceneState(S).mem;
       if (pk && !(pk in M)) M[pk] = dramaRoll(S, pk) < def.p ? 1 : 0;
+      else if (pk && !M[pk] && thirst && !(`${pk}:thirst` in M)) M[pk] = (M[`${pk}:thirst`] = dramaRoll(S, `${pk}:thirst`) < def.p ? 1 : 0); // Ш6: a long silence gives the thing one more chance
       if (pk ? !M[pk] : dramaRoll(S, `${key}:begin:${S.tick}`) >= def.p) continue;
     }
     if (sceneOpen(S, def, c, a)) return;
@@ -20020,6 +20333,7 @@ function sceneResolve(S, a, x, opt, late, said) {
     text = r < p ? o.roll.winSay : o.roll.loseSay;
   }
   sceneDo(S, sc, eff);
+  if (sc.roll && !sc.roll.win) chronHeavy(S, 'не вышло задуманное'); // Ш6: a hard fork, then a quiet season
   const words = sceneText(S, sc, text) || sceneText(S, sc, (def.opts.find(p => p.id === opt) || {}).label);
   const g = S._g.get(sc.g), P = g && g.home ? g.home : a;
   sc.ev = (def.loud ? log : note)(S, 'arc', words, P.x, P.y, g ? g.hue : 0, { who: [a.id, ...Object.values(sc.cast)], gs: g ? [g.id] : [], ...(def.private && { secret: 'confidence', know: [a.id] }), why: [].concat(sceneText(S, sc, def.why) || []).join('; ') || undefined, causes: [sc.c.ev, sc.c.disclosure, sc.c.silence && oathById(S, sc.c.silence)?.ev].filter(Boolean) }).id;
@@ -20036,6 +20350,7 @@ function sceneResolve(S, a, x, opt, late, said) {
 //   · ['oathEnd', '=key', 'freed'|'void'|'broken', why] the word ends by the scene (Ш5, «узы»); an option's do may be (S, c, sc, a) -> list
 //   · ['word', kind, A, B, {what}, days|null, '=wit'?] a native word (vote, surety, testament) · ['mend', A, B, why] a feud laid down
 //   · ['herd', A, B, n] cattle from A to B · ['spend', A, v] grain eaten at A's table · ['find', A, v] nobody's grain found (Ш5, «мир»)
+//   · ['swan', mode] a black swan ends by the hero's answer (Ш6)
 function sceneVal(sc, v) { return typeof v === 'string' && v[0] === '=' ? sc.c[v.slice(1)] : v; }
 function sceneDo(S, sc, eff) {
   const P = r => scenePerson(S, sc, r);
@@ -20089,6 +20404,7 @@ function sceneDo(S, sc, eff) {
     } else if (k === 'herd') { const A = P(e[1]), B = P(e[2]); if (A && B) sc.c.moved = herdMove(S, A, B, sceneVal(sc, e[3])); } // ['herd', A, B, n]: head of cattle from A to B
     else if (k === 'find') { const A = P(e[1]); if (A) A.wealth += Math.max(0, sceneVal(sc, e[2])); } // ['find', A, v]: grain that was nobody's comes to A (a dead man's lost store)
     else if (k === 'spend') { const A = P(e[1]); if (A) A.wealth -= Math.max(0, Math.min(sceneVal(sc, e[2]), A.wealth)); } // ['spend', A, v]: grain eaten at A's table
+    else if (k === 'swan') swanEnd(S, sc, e[1]); // ['swan', mode]: the black swan ends the way the hero chose (Ш6, 58-chronicler)
     else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
     else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathPay(S, o, e[2] === 'all' ? Infinity : sceneVal(sc, e[2])); }
   }
@@ -20097,7 +20413,7 @@ function sceneDo(S, sc, eff) {
 /* --- the view: the scenes of the hero for the page and the checks --- */
 function heroScenes(S) {
   const Z = S.scenes; if (!S.hero) return null;
-  const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, cast: Object.entries(sc.cast).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
+  const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, ambient: !!(SCENES[sc.key] || {}).ambient, cast: Object.entries(sc.cast).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
     opt: sc.opt || null, roll: sc.roll || null, why: sc.why || '', ask: sc.ask, ev: sc.ev || null });
   const visible = sc => sc.privateTo == null || sc.privateTo === S.hero.id;
   return { open: Z ? Z.open.filter(visible).map(row) : [], done: Z ? Z.done.filter(visible).map(row) : [], gap: SCENE_GAP, follow: Object.keys(SCENES).filter(k => SCENES[k].follow), next: Z ? Math.max(0, Z.last + SCENE_GAP - S.tick) : 0 };
@@ -20890,6 +21206,129 @@ sceneAdd({
       say: '{hero} рассказывает {head.dat} о закроме {=deadWho}, и зерно уходит в общий амбар' }
   ],
   def: 'd', days: 3
+});
+/* ---------- Ш6 «Летописец»: сцены чёрных лебедей (58-chronicler: SWAN, chronSwanTry, swanEnd) ---------- */
+// A black swan has already changed the world when its scene comes (the house is ash, the whale lies on the beach, the
+// cattle of one yard are down, the hoard is in the roots); the scene asks the hero what he does with it, and its door
+// ['swan', mode] ends the swan the way he chose. They follow at once (follow) and are not the village's own requests:
+// the rhythm does not hold them. If the hero never sees the scene, the swan ends by itself (SWAN_WAIT).
+const swanOf = (S, k) => { const w = S.chron && S.chron.swan; return w && w.k === k ? w : null; };
+const swanStill = (S, c) => (S.chron && S.chron.swan && S.chron.swan.t === c.t0 ? '' : 'беда уже прошла');
+const swanHere = (S, a, w) => w && a.group === w.g;
+const swanAdults = (S, a) => { const g = S._g.get(a.group); return g ? g.members.filter(id => id !== a.id && S._a.has(id) && S._a.get(id).age >= 18).sort((x, y) => x - y) : []; };
+
+/* 1. A house burned in winter: the family stands on the ash */
+sceneAdd({
+  key: 'swan.fire', who: 'ow', near: ['ow'], follow: true,
+  when(S, a) {
+    const w = swanOf(S, 'fire'); if (!swanHere(S, a, w) || !S._a.has(w.ow)) return null;
+    const ow = S._a.get(w.ow), fam = ([...familiesOf(S, S._g.get(a.group))].find(([, ms]) => ms.includes(ow)) || [0, [ow]])[1].length;
+    return { t0: w.t, ow: w.ow, lost: fmtM(w.lost || 0), hungry: w.hungry, have: fmtM(Math.max(0, a.wealth)), give: Math.round(Math.min(3, Math.max(0, a.wealth) * 0.3) * 10) / 10,
+      feed: Math.round(Math.min(4, 1 + 0.4 * fam) * 10) / 10, ev: w.ev };
+  },
+  roles: { hero: 'hero', ow: (S, c) => c.ow },
+  need: swanStill,
+  title: '{ow} с детьми стоит на пепелище',
+  why: (S, c) => [`дом сгорел дотла${+c.lost ? `, с ним ${c.lost} зерна` : ''}`, c.hungry ? 'зима голодная: в деревне каждый считает своё зерно' : 'до весны далеко, а ночи холодные', `у вас ${c.have} зерна`],
+  opts: [
+    { id: 'a', label: 'Взять семью {ow.gen} к себе до весны', then: 'Кормить лишние рты до весны придётся вам: около {=feed} зерна. Такое не забывают.',
+      need: (S, c, sc, a) => a.wealth >= c.feed,
+      do: [['spend', 'hero', '=feed'], ['bond', 'ow', 'hero', 'debt', '{hero} {hero?приютил|приютила} нас зимой после пожара', 0.8], ['trust', 'ow', 'hero', 0.2], ['rep', 'hero', 0.04],
+        ['bio', 'hero', 'aid', 'Берёт под свой кров погорельцев'], ['swan', 'help']],
+      say: '{hero} {hero?берёт|берёт} семью {ow.gen} под свой кров до весны' },
+    { id: 'b', label: 'Дать {ow.dat} зерна: {=give}', then: 'На первое время им хватит. Дальше — сами.',
+      need: (S, c, sc, a) => c.give >= 0.5,
+      do: [['grain', 'hero', 'ow', '=give'], ['trust', 'ow', 'hero', 0.1], ['swan', 'help']],
+      say: (S, c, sc) => `${S._a.get(S.hero.id).name} даёт погорельцам ${fmtM(c.given || 0)} зерна` },
+    { id: 'c', label: 'Созвать деревню на помочь', then: 'Если вас послушают — поднимут всем миром. Если нет — все запомнят, что звали вы.',
+      roll: { p: (S, c, sc, a) => clamp(0.45 + (a.rep || 0) * 0.8 - (c.hungry ? 0.15 : 0), 0.15, 0.85),
+        win: [['trust', 'ow', 'hero', 0.1], ['rep', 'hero', 0.03], ['swan', 'rebuild']], winSay: 'На помочь к {ow.dat} приходит полдеревни: кто с зерном, кто с топором',
+        lose: [['rep', 'hero', -0.01], ['trust', 'ow', 'hero', 0.03], ['swan', 'alone']], loseSay: (S, c) => `${S._a.get(S.hero.id).name} зовёт деревню на помочь, но ${c.hungry ? 'в голодную зиму каждый держится за своё' : 'никто не приходит: у каждого своя зима'}` } },
+    { id: 'd', label: 'Это не ваша беда', then: '{ow} справится как-нибудь. Или не справится.',
+      do: [['trust', 'ow', 'hero', -0.08], ['swan', 'none']], say: '{hero} не {hero?идёт|идёт} к пепелищу {ow.gen}' }
+  ],
+  def: 'd', days: 4
+});
+
+/* 2. A whale on the shore: the hero is the first on the beach */
+sceneAdd({
+  key: 'swan.whale', who: 'nb', near: ['nb'], follow: true,
+  when(S, a) {
+    const w = swanOf(S, 'whale'); if (!swanHere(S, a, w) || !S._a.has(w.nb)) return null;
+    const g = S._g.get(a.group), v = w.v;
+    return { t0: w.t, nb: w.nb, gname: g.name, v, va: Math.round(v * 0.7 * 10) / 10, vs: Math.round(v * 0.6 * 10) / 10, vk: Math.round(v * 0.95 * 10) / 10, adults: swanAdults(S, a) };
+  },
+  roles: { hero: 'hero', nb: (S, c) => c.nb },
+  need: swanStill,
+  title: 'На отмели лежит кит',
+  why: ['ночной шторм выбросил его у «{=gname}»; на берегу пока никого', 'мяса и жира хватит на {=v} зерна, если делить на всех', 'кто первым пришёл — тот и решает'],
+  opts: [
+    { id: 'a', label: 'Бежать в деревню: делить на всех', then: 'Достанется каждому понемногу, и вам — как всем. Зато все узнают, кто позвал.',
+      do: [['find', 'hero', '=va'], ['store', 'hero', '=vs'], ['rep', 'hero', 0.05], ['trustAll', '=adults', 'hero', 0.03], ['swan', 'shared']],
+      say: '{hero} {hero?поднимает|поднимает} деревню: кита делят на всех' },
+    { id: 'b', label: 'Сперва нарезать себе лучшего, потом позвать', then: 'Если никто не увидит — лучшие куски ваши. Если увидят…',
+      roll: { p: 0.6,
+        win: [['find', 'hero', '=v'], ['store', 'hero', '=vs'], ['swan', 'took']], winSay: '{hero} {hero?зовёт|зовёт} деревню к киту, когда лучшее уже у {hero?него|неё} в погребе',
+        lose: [['find', 'hero', '=v'], ['store', 'hero', '=vk'], ['rep', 'hero', -0.06], ['trustAll', '=adults', 'hero', -0.04], ['bond', 'nb', 'hero', 'rival', '{hero?резал|резала} кита себе до дележа', 0.4], ['swan', 'caught']],
+        loseSay: '{nb} {nb?застаёт|застаёт} {hero.acc} с ножом у кита раньше всех: кита делят, а {hero.dat} это припомнят' } },
+    { id: 'c', label: 'Не спешить: найдёт кто-нибудь ещё', then: 'Кит никуда не денется. Только найдёт его уже не тот, кто пришёл первым.',
+      do: [['swan', 'other']], say: 'Кита на отмели находит {nb}' }
+  ],
+  def: 'c', days: 3
+});
+
+/* 3. A murrain: one yard's cattle fall first */
+sceneAdd({
+  key: 'swan.murrain', who: 'ow', near: ['ow'], follow: true,
+  when(S, a) {
+    const w = swanOf(S, 'murrain'); if (!swanHere(S, a, w) || !S._a.has(w.ow) || !herdOf(S._a.get(w.ow))) return null;
+    return { t0: w.t, ow: w.ow, herds: w.herds, mine: fmtM(herdOf(a)), adults: swanAdults(S, a), ev: w.ev };
+  },
+  roles: { hero: 'hero', ow: (S, c) => c.ow },
+  need: swanStill,
+  title: 'У {ow.gen} падает скот',
+  why: (S, c) => ['коровы не встают, у одной пена изо рта', `в деревне ${c.herds} ${pl(c.herds, 'голова', 'головы', 'голов')} скота${+c.mine ? `, ваших — ${c.mine}` : ''}`, 'мор по стаду идёт быстро, если его не остановить'],
+  opts: [
+    { id: 'a', label: 'Идти к старосте: забить и сжечь больных', then: '{ow} лишится стада, зато мор дальше не пойдёт. Спасибо {ow?он|она} вам не скажет.',
+      do: [['trust', 'ow', 'hero', -0.12], ['bond', 'ow', 'hero', 'rival', '{hero?выдал|выдала} старосте мой скот', 0.4], ['trustAll', '=adults', 'hero', 0.03], ['rep', 'hero', 0.04], ['swan', 'cull']],
+      say: '{hero} {hero?идёт|идёт} к старосте: больной скот {ow.gen} забивают и жгут' },
+    { id: 'b', label: 'Лечить скот вместе с {ow.ins}', then: 'Травы, дым и бессонные ночи. Может, выходите. Может, нет.',
+      roll: { p: 0.35,
+        win: [['trust', 'ow', 'hero', 0.15], ['bond', 'ow', 'hero', 'friend', '{hero?выхаживал|выхаживала} со мной стадо', 0.5], ['swan', 'cured']], winSay: '{hero} и {ow} неделю не спят у стада — и скот встаёт',
+        lose: [['trust', 'ow', 'hero', 0.05], ['swan', 'spread']], loseSay: '{hero} и {ow} лечат стадо, но мор уходит от них к соседям' } },
+    { id: 'c', label: 'Отогнать своё стадо подальше и молчать', then: 'Своё, может, и убережёте. Чужое — как повезёт.',
+      do: [['swan', 'hide']], say: '{hero} {hero?отгоняет|отгоняет} своё стадо на дальний луг и молчит' }
+  ],
+  def: 'c', days: 3
+});
+
+/* 4. A hoard in the roots of a fallen tree */
+sceneAdd({
+  key: 'swan.hoard', who: 'poor', near: ['poor'], follow: true,
+  when(S, a) {
+    const w = swanOf(S, 'hoard'); if (!swanHere(S, a, w) || !S._a.has(w.poor)) return null;
+    return { t0: w.t, poor: w.poor, v: w.v, adults: swanAdults(S, a) };
+  },
+  roles: { hero: 'hero', poor: (S, c) => c.poor },
+  need: swanStill,
+  title: 'В корнях упавшего дерева — клад',
+  why: ['буря повалила старое дерево; под корнями — медный котёл с серебром и бусами', 'если сменять — это около {=v} зерна', 'видел ли кто — неизвестно'],
+  opts: [
+    { id: 'a', label: 'Отнести в общий амбар', then: 'Ваша доля — как у всех. Зато никто не скажет, что вы взяли чужое.',
+      do: [['find', 'hero', '=v'], ['store', 'hero', '=v'], ['rep', 'hero', 0.05], ['trustAll', '=adults', 'hero', 0.02], ['swan', 'village']],
+      say: '{hero} {hero?приносит|приносит} найденный клад в общий амбар' },
+    { id: 'b', label: 'Оставить себе', then: 'Клад ничей — пока никто не знает, что он был.',
+      roll: { p: 0.7,
+        win: [['find', 'hero', '=v'], ['swan', 'kept']], winSay: '{hero} {hero?уносит|уносит} клад домой ночью',
+        lose: [['find', 'hero', '=v'], ['store', 'hero', '=v'], ['rep', 'hero', -0.06], ['trustAll', '=adults', 'hero', -0.03], ['swan', 'caught']],
+        loseSay: 'Кто-то видел, как {hero} {hero?копал|копала} под деревом: клад уходит в общий амбар, а слава — к {hero.dat}' } },
+    { id: 'c', label: 'Отдать {poor.dat}: беднее в деревне нет', then: '{poor} не забудет. Остальные, может, и не узнают.',
+      do: [['find', 'poor', '=v'], ['bond', 'poor', 'hero', 'debt', '{hero?отдал|отдала} мне найденный клад', 0.7], ['rep', 'hero', 0.03], ['swan', 'poor']],
+      say: '{hero} {hero?отдаёт|отдаёт} найденный клад {poor.dat}' },
+    { id: 'd', label: 'Закопать обратно', then: 'Чужое лежало в земле — пусть и лежит.',
+      do: [['swan', 'bury']], say: '{hero} {hero?закапывает|закапывает} клад обратно под корни' }
+  ],
+  def: 'd', days: 4
 });
 /* ---------- Ш5, вторая партия: «узы» — words that pass through a wedding, a death and the village's need ---------- */
 // The feast is one place where a word is given; these scenes are the others, each grown from what the world holds:
@@ -23663,7 +24102,7 @@ function removeAgent(S, a, why, departure) {
   if (why !== 'move' && why !== 'emigr') {
     const DW = { sick: 'Умирает от болезни', death: 'Умирает от старости', burnout: 'Умирает от истощения и голода', war: 'Гибнет в бою', plague: 'Умирает от мора', drown: 'Тонет при переправе', lostAtSea: 'Уходит в море на лодке и не возвращается', killed: a.sex === 'f' ? 'Убита' : 'Убит' };
     if (why !== 'killed') bio(S, a, why === 'drown' || why === 'lostAtSea' ? 'drowned' : 'death', `${DW[why] || 'Умирает'}${a.age ? `, ${Math.floor(a.age)} ${pl(Math.floor(a.age), 'год', 'года', 'лет')}` : ''}`);
-    if (S.hero) { heroLifeDeath(S, a, why); wordDeath(S, a, why); } // ИВ1; «Слово героя» (58-word)
+    if (S.hero) { heroLifeDeath(S, a, why); wordDeath(S, a, why); chronGrief(S, a); } // ИВ1; «Слово героя» (58-word); Ш6 летописец
     const sp0 = a.spouse && S._a.get(a.spouse); if (sp0) bio(S, sp0, 'spouseDied', `${a.sex === 'f' ? 'Умирает жена' : 'Умирает муж'} ${a.name}${why === 'war' ? ', в бою' : why === 'lostAtSea' ? ', в море' : why === 'plague' ? ', от мора' : why === 'killed' ? ', убит' : ''}`);
     if (sp0) sp0.widowT = S.tick;
     { const fev = funeral(S, a, why); if (fev && sp0) refLast(S, sp0, 'spouseDied', fev); goalsOnDeath(S, a, why, fev); if (S.hero && S.hero.id === a.id) heroWill(S, a, why, fev); if (S.oaths) oathsOnDeath(S, a); } // ИВ7: the hero layer only
@@ -24560,7 +24999,7 @@ function restore(str) {
   return S;
 }
 
-return { heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { heroChronicle, swanStage, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
