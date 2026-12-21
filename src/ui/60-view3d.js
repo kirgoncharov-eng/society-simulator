@@ -445,27 +445,25 @@ function makeWaterShaderMat(T) {
           return;
         }
 
-        // Smooth domain-warped organic watercolor wavelets (short broken brush flecks, zero zebra stripes!)
-        float distFade = 1.0 - smoothstep(280.0, 1180.0, vDist);
-        vec2 p = vWorld.xz * 0.068;
+        // Smooth domain-warped organic watercolor wavelets (delicate fine gouache shimmer, zero thick zebra stripes!)
+        float distFade = 1.0 - smoothstep(260.0, 1140.0, vDist);
+        vec2 p = vWorld.xz * 0.082;
         vec2 wDir = normalize(uWind + vec2(0.001));
         vec2 wPerp = vec2(-wDir.y, wDir.x);
-        // Fine broken watercolor brush-glint coordinates (3.5x finer & organically masked into short gentle strokes!)
-        vec2 pFlow = vec2(dot(p, wDir) * 1.45 - uTime * 0.42, dot(p, wPerp) * 3.85);
-        vec2 drift = uWind * uTime * 0.45;
-        float warp = sin(p.x * 0.43 + p.y * 0.61 + uTime * 0.35) * 1.15 + cos(p.x * 0.59 - p.y * 0.37 - uTime * 0.28) * 0.95;
-        float w1 = sin(p.x * 1.13 + p.y * 0.41 + warp - drift.x * 1.3 + uTime * 0.72);
-        float w2 = cos(p.x * 0.53 - p.y * 1.29 - warp * 0.8 + drift.y * 1.1 + uTime * 0.94);
-        float w3 = sin(p.x * 2.17 - p.y * 1.73 + warp * 0.5 + uTime * 1.35) * 0.45;
-        float w4 = cos(p.x * 3.41 + p.y * 2.83 - uTime * 1.75) * 0.24;
-        // Organic patch envelope breaks ripples into delicate short painterly wavelets instead of long stripes
-        float patchMask = smoothstep(0.08, 0.72, sin(p.x * 0.78 - p.y * 0.92 + uTime * 0.18) * 0.55 + cos(p.x * 1.12 + p.y * 0.64 - uTime * 0.14) * 0.45);
-        float stroke1 = sin(pFlow.y * 1.35 + sin(pFlow.x * 1.15 + warp * 0.7) * 1.65 + uTime * 0.75);
-        float stroke2 = sin(pFlow.y * 2.45 - cos(pFlow.x * 1.85 - warp * 0.6) * 1.25 - uTime * 1.05);
-        float rippleRibbon = smoothstep(0.58, 0.95, stroke1 * 0.62 + stroke2 * 0.38) * (0.35 + 0.65 * patchMask) * (0.18 + 0.82 * distFade);
-        float rippleTrough = smoothstep(0.52, 0.92, -stroke1 * 0.60 - stroke2 * 0.40) * (0.30 + 0.70 * patchMask) * (0.18 + 0.82 * distFade);
+        vec2 pFlow = vec2(dot(p, wDir) * 2.1 - uTime * 0.36, dot(p, wPerp) * 5.2);
+        vec2 drift = uWind * uTime * 0.42;
+        float warp = sin(p.x * 0.53 + p.y * 0.71 + uTime * 0.32) * 1.15 + cos(p.x * 0.69 - p.y * 0.47 - uTime * 0.26) * 0.95;
+        float w1 = sin(p.x * 1.23 + p.y * 0.49 + warp - drift.x * 1.2 + uTime * 0.68);
+        float w2 = cos(p.x * 0.61 - p.y * 1.39 - warp * 0.8 + drift.y * 1.05 + uTime * 0.88);
+        float w3 = sin(p.x * 2.37 - p.y * 1.93 + warp * 0.5 + uTime * 1.25) * 0.45;
+        float w4 = cos(p.x * 3.81 + p.y * 3.13 - uTime * 1.65) * 0.24;
+        float patchMask = smoothstep(0.18, 0.78, sin(p.x * 0.92 - p.y * 1.08 + uTime * 0.16) * 0.55 + cos(p.x * 1.28 + p.y * 0.76 - uTime * 0.13) * 0.45);
+        float stroke1 = sin(pFlow.y * 1.65 + sin(pFlow.x * 1.45 + warp * 0.85) * 1.85 + uTime * 0.70);
+        float stroke2 = sin(pFlow.y * 2.85 - cos(pFlow.x * 2.15 - warp * 0.7) * 1.35 - uTime * 0.98);
+        float rippleRibbon = smoothstep(0.72, 0.97, stroke1 * 0.58 + stroke2 * 0.42) * (0.25 + 0.75 * patchMask) * (0.14 + 0.86 * distFade);
+        float rippleTrough = smoothstep(0.64, 0.95, -stroke1 * 0.58 - stroke2 * 0.42) * (0.25 + 0.75 * patchMask) * (0.14 + 0.86 * distFade);
         float waveH = (w1 + w2 + w3 + w4) * (1.0 - uFrozen * 0.85);
-        float nAmp = (0.052 * (0.28 + 0.72 * distFade)) * (1.0 - uFrozen * 0.85);
+        float nAmp = (0.044 * (0.25 + 0.75 * distFade)) * (1.0 - uFrozen * 0.85);
         vec3 N = normalize(vec3(
           (w1 * 0.6 + w3 * 1.1 - w4 * 0.9) * nAmp,
           1.0,
@@ -483,10 +481,10 @@ function makeWaterShaderMat(T) {
         col = mix(col, uMidCol, smoothstep(0.06, 0.32, depth));
         col = mix(col, uDeepCol, smoothstep(0.28, 0.84, depth));
         // Subtle painterly watercolor wavelet highlights & troughs (serene Nordic water, zero harsh stripes!)
-        col *= 0.96 + waveH * 0.036 * (0.28 + 0.72 * distFade);
-        vec3 crestTint = mix(uSkyCol * 1.12, vec3(0.26, 0.34, 0.44), uNight * 0.75);
-        col = mix(col, crestTint, rippleRibbon * 0.13 * (1.0 - uFrozen * 0.88));
-        col = mix(col, uDeepCol * 0.84, rippleTrough * 0.09 * (1.0 - uFrozen * 0.88));
+        col *= 0.97 + waveH * 0.026 * (0.25 + 0.75 * distFade);
+        vec3 crestTint = mix(uSkyCol * 1.06, vec3(0.26, 0.34, 0.44), uNight * 0.75);
+        col = mix(col, crestTint, rippleRibbon * 0.068 * (1.0 - uFrozen * 0.88));
+        col = mix(col, uDeepCol * 0.88, rippleTrough * 0.055 * (1.0 - uFrozen * 0.88));
         col = mix(col, uSkyCol, fres * mix(0.34, 0.50, uFrozen));
         // Crisp warm golden sun sparkle dancing across wave ripples (like concept-3d-village.jpg & 01-explore-clean.jpg!)
         float glint = pow(max(dot(N, H), 0.0), mix(78.0, 24.0, uFrozen)) * (1.0 - uNight * 0.85);
@@ -994,13 +992,13 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   float rutDarkness = 1.0 - smoothstep(0.08, 0.32, diffuseColor.r);
   float puddleK = clamp((smoothstep(0.40, 0.72, p1 * 0.62 + p2 * 0.38) * 0.85 + rutDarkness * 0.55) * earthMask, 0.0, 1.0) * uRainWet;
   // Darken soaked mud on roads/yards sharply; soften damp meadow grass
-  float mudDark = mix(0.14, 0.48, earthMask) * uRainWet;
+  float mudDark = mix(0.16, 0.56, earthMask) * uRainWet;
   diffuseColor.rgb *= (1.0 - mudDark);
   // Subtle glossy overcast-sky reflection shimmering inside rainwater puddles in the ruts!
   vec3 vDir = normalize(cameraPosition - vGndWPos);
   float fresW = pow(1.0 - max(vDir.y, 0.0), 2.2);
-  vec3 skySheen = mix(vec3(0.24, 0.29, 0.32), vec3(0.52, 0.58, 0.61), fresW);
-  diffuseColor.rgb = mix(diffuseColor.rgb, skySheen, puddleK * (0.42 + fresW * 0.38));
+  vec3 skySheen = mix(vec3(0.28, 0.34, 0.38), vec3(0.58, 0.65, 0.69), fresW);
+  diffuseColor.rgb = mix(diffuseColor.rgb, skySheen, puddleK * (0.48 + fresW * 0.42));
 }
 // Soft slow-drifting cloud shadows gliding gently across the island!
 vec2 cUV = gWP * 0.0055 + vec2(uCloudTime * 0.016, uCloudTime * 0.009);
@@ -1043,16 +1041,16 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
     V3.scene.add(m); return m;
   };
 
-  // Living forest (Л1 stages: mature, young, scrub, stumps) & coastal/hill rocks (backed by CC0 GLBs with COLOR_0 AO!)
+  // Living forest (Л1 + Г6: multi-tier spruces, slender birches, multi-cluster broadleaves, rowans with autumn berries)
   const hasGLB = typeof GLB3D !== 'undefined';
-  const pineGeoG = (hasGLB && GLB3D.pine?.foliage) || pineGeo(T);
+  const pineGeoG = typeof makeSpruceGeo3D === 'function' ? makeSpruceGeo3D(T) : ((hasGLB && GLB3D.pine?.foliage) || pineGeo(T));
   const trunkGeoG = (hasGLB && GLB3D.pine?.trunk) || new T.CylinderGeometry(0.95, 1.4, 4.6, 5);
   V3.trees = mk(pineGeoG, lam(0xffffff, { vertexColors: hasVC(pineGeoG) }, 0.91), 3000, true, true);
   V3.trunks = mk(trunkGeoG, lam(0xffffff, { vertexColors: hasVC(trunkGeoG) }, 0.94), 3200, true, false);
-  const bushGeo = (hasGLB && GLB3D.bush?.foliage) || (() => {
+  const bushGeo = typeof makeBroadleafCrownGeo3D === 'function' ? makeBroadleafCrownGeo3D(T) : ((hasGLB && GLB3D.bush?.foliage) || (() => {
     const g0 = typeof makeLeafClusterGeo === 'function' ? makeLeafClusterGeo(T) : new T.DodecahedronGeometry(0.5, 0);
     g0.scale(7.8, 7.6, 7.8); return g0;
-  })();
+  })());
   V3.bushes = mk(bushGeo, lam(0xffffff, { vertexColors: hasVC(bushGeo) }, 0.92), 2800, true, true);
   V3.stumps = mk(new T.CylinderGeometry(1.2, 1.55, 2.0, 6), lam(0x765636, {}, 0.94), 2600, false, true);
   const rockGeoG = (hasGLB && GLB3D.shoreRock?.rock) || new T.DodecahedronGeometry(4.4, 0);
@@ -1066,6 +1064,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   const roofXGeo = gableRoofGeo(T, false, 0.08, 0.12);
   const roofZGeo = gableRoofGeo(T, true, 0.12, 0.06);
   V3.kit = createBuildKit3D(T, V3.scene, V3.wallTex, V3.roofTex, roofXGeo, roofZGeo, isMob3);
+  V3.g6 = typeof initNatureG6Pools3D === 'function' ? initNatureG6Pools3D(T, V3.scene, V3.kit, isMob3) : null;
   V3.villageYards = {props: V3.kit.yardProps, leaf:[null,new T.Color(0xdbefaa),new T.Color(0xfffcde),new T.Color(0xffcd8a)]};
   V3.brewSmokes = [];
   V3.forges = [];
@@ -1338,7 +1337,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
       if (rSpot && DAY_SCENE.onRiverSpotClick && DAY_SCENE.onRiverSpotClick(rSpot)) return;
     }
     if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onForestClick) {
-      const treeTargets = [V3.trees, V3.trunks].filter(Boolean);
+      const treeTargets = [V3.trees, V3.trunks, V3.g6?.birchTrunks, V3.g6?.birchCrowns].filter(Boolean);
       const hitTree = treeTargets.length ? V3.ray.intersectObjects(treeTargets)[0] : null;
       const pt = hitTree ? hitTree.point : (hitG ? hitG.point : null);
       if (pt && DAY_SCENE.onForestClick(pt.x, pt.z, !!hitTree)) return;
@@ -1594,9 +1593,9 @@ function paint3DTexture(W0) {
   const autumn = season === 3;
   const earthCol = winter ? 'rgba(156,148,136,0.44)' : autumn ? 'rgba(176,148,104,0.66)' : 'rgba(164,138,96,0.60)';
   const greenCol = winter ? 'rgba(176,188,190,0.40)' : autumn ? 'rgba(154,142,84,0.48)' : 'rgba(114,140,78,0.48)';
-  const laneCol = winter ? 'rgba(168,160,146,0.46)' : autumn ? 'rgba(196,168,122,0.78)' : 'rgba(182,154,108,0.70)';
-  const laneRim = winter ? 'rgba(146,138,126,0.22)' : autumn ? 'rgba(146,118,76,0.34)' : 'rgba(142,118,78,0.28)';
-  const rutCol = winter ? 'rgba(122,114,104,0.32)' : autumn ? 'rgba(116,86,52,0.46)' : 'rgba(120,94,58,0.38)';
+  const laneCol = winter ? 'rgba(168,160,146,0.46)' : autumn ? 'rgba(184,154,108,0.78)' : 'rgba(174,146,100,0.72)';
+  const laneRim = winter ? 'rgba(146,138,126,0.22)' : autumn ? 'rgba(128,100,62,0.38)' : 'rgba(126,104,68,0.34)';
+  const rutCol = winter ? 'rgba(110,104,96,0.38)' : autumn ? 'rgba(94,64,36,0.58)' : 'rgba(98,74,44,0.50)';
   for (const g of W0.groups) {
     if (!g.home) continue;
     // Soft earthen yard pads + warm contact-shadow darkening directly under houses so cabins sit planted in earth
@@ -1954,38 +1953,39 @@ function rebuildStatic(W0, now) {
     V3.hills.count = hi; V3.hills.visible = hi > 0;
     if (hi > 0) { V3.hills.instanceMatrix.needsUpdate = true; V3.hills.instanceColor.needsUpdate = true; }
 
-    // 2. Forests with automatic clearings around houses/streets + slender white-bark birches + rusty autumn foliage (concept-v2)!
-    let ti = 0, trI = 0, bi0 = 0, st0 = 0;
+    // 2. Forests with automatic clearings around houses/streets + Г6 slender birches, jagged spruces, multi-cluster broadleaves & rowans!
+    let ti = 0, trI = 0, bi0 = 0, st0 = 0, brT = 0, brC = 0;
     const tc = new THREE.Color();
-    const barkPine = new THREE.Color(0x684d34), barkBirch = new THREE.Color(0xeae4d6), barkOak = new THREE.Color(0x785c42);
+    const barkPine = new THREE.Color(0x5c432d), barkBirch = new THREE.Color(0xffffff), barkOak = new THREE.Color(0x6b5038);
     // Muted smoky northern pine-olive & dusty evergreen spruces (zero plastic emerald!)
     const pinePal = winter
       ? [0x506c6e, 0x607c7e, 0x7e999c, 0x425d60]
       : season === 3
-        ? [0x3b5038, 0x475c40, 0x314530, 0x50603e]
-        : [0x305234, 0x3b603d, 0x466b44, 0x28472c];
-    // Hand-tinted watercolor autumn foliage: burnished honey-ochre, rusty sienna, copper-amber, moss-gold (concept-v2!)
+        ? [0x3b5239, 0x475e41, 0x304630, 0x4f613f]
+        : [0x2f5334, 0x3b613d, 0x466d45, 0x27482c];
+    // Hand-tinted watercolor autumn foliage: burnished honey-ochre, rusty sienna, copper-red, amber, moss-gold (concept-v2!)
     const leafPal = winter
       ? [0x829399, 0x92a1a7, 0x728289]
       : season === 3
-        ? [0xc27e30, 0xb05d28, 0xd09438, 0x944c26, 0x8a823c]
+        ? [0xc68230, 0xb85826, 0xd49a38, 0xa24424, 0x8b833b, 0xc96c2a]
         : season === 1
-          ? [0x5d8444, 0x6e944e, 0x4f763a]
-          : [0x4c6e3a, 0x5c7c42, 0x426232];
-    // Golden birch crowns (золото берёз — rich warm honey-gold & amber over slender pale white trunks, never pale butter!)
+          ? [0x5d8844, 0x6f994f, 0x4f783a]
+          : [0x4b703a, 0x5c7f43, 0x416432];
+    // Golden birch crowns (золото берёз — luminous honey-gold & amber over slender white birch-bark trunks!)
     const birchPal = winter
-      ? [0x8e9ea4, 0x9aa8ae]
+      ? [0x92a0a6, 0x9eaab0]
       : season === 3
-        ? [0xd89c34, 0xc8822a, 0xe0ac42]
+        ? [0xe0a638, 0xd48e2c, 0xe8ba4a, 0xca7e2a]
         : season === 1
-          ? [0x74a44e, 0x86b258]
-          : [0x669244, 0x78a04c];
+          ? [0x78ac52, 0x8abb5e]
+          : [0x689846, 0x7aa650];
     const scrubPal = winter
       ? [0x5e6e6a, 0x707f7b]
       : season === 3
         ? [0x9a753c, 0x826234, 0x6e733b]
         : [0x446438, 0x527240, 0x3a5830];
     const hasForest = Array.isArray(W0.forest) && W0.forest.length === 2500;
+    const useG6Trees = !!V3.g6;
     for (let c = 0; c < 2500; c++) {
       if (coppiceCells && coppiceCells.has(c)) continue;
       const stage = hasForest ? W0.forest[c] : (W0.ter[c] === 'f' ? (W0.wood[c] > 0 ? 5 : 2) : 0);
@@ -1998,19 +1998,17 @@ function rebuildStatic(W0, now) {
           treeSpots.push({ x, z, r: 1.25, isStump: true, cell: c });
         }
       } else if (stage === 3) {
-        const glbBush = typeof GLB3D !== 'undefined' && !!GLB3D.bush?.foliage;
         for (let i = 0; i < 2 && bi0 < 2800; i++) {
           const x = (c % 50) * 20 + 4 + ((c * 29 + i * 41) % 12), z = Math.floor(c / 50) * 20 + 4 + ((c * 19 + i * 37) % 12);
           if (clearGap(x, z, 0.5) < 0) continue;
-          const s = (glbBush ? 0.56 : 0.40) + ((c * 7 + i) % 4) * (glbBush ? 0.08 : 0.06);
-          setInst3(V3.bushes, bi0, x, gh(x, z) + (glbBush ? 0 : 1.15 * s), z, s * 0.92, s * (glbBush ? 0.72 : 0.56), s * 0.90, (c + i) * 1.4);
+          const s = 0.44 + ((c * 7 + i) % 4) * 0.06;
+          setInst3(V3.bushes, bi0, x, gh(x, z) - 0.15, z, s * 0.92, s * 0.62, s * 0.90, (c + i) * 1.4);
           tc.setHex(scrubPal[(c + i) % scrubPal.length]);
           if (!C.dark) tc.offsetHSL(0, 0.02, 0.03);
           V3.bushes.setColorAt(bi0++, tc);
         }
       } else {
         const glbPine = typeof GLB3D !== 'undefined' && !!GLB3D.pine?.foliage;
-        const glbBush = typeof GLB3D !== 'undefined' && !!GLB3D.bush?.foliage;
         const mature = stage >= 5;
         const maxStock = mature ? 60 : 26;
         const maxTrees = mature ? 3 : 2;
@@ -2020,7 +2018,6 @@ function rebuildStatic(W0, now) {
           const gap = clearGap(x, z, 1.8);
           const h0 = gh(x, z), var0 = ((c * 13 + i * 7) % 5) * 0.10;
           if (gap < 0) {
-            // Tree cleared for village house/street/yard: leave an authentic cut stump right outside the immediate building edge!
             if (gap > -3.5 && st0 < 2600 && ((c + i) % 2 === 0)) {
               setInst(V3.stumps, st0++, x, h0 + 0.85, z, 0.8 + var0 * 0.3, (c + i));
               treeSpots.push({ x, z, r: 1.25, isStump: true, cell: c });
@@ -2029,30 +2026,40 @@ function rebuildStatic(W0, now) {
           }
           if (i < cnt) {
             // Rich northern birch + mixed broadleaf edge near clearings/riverbanks & young woods (concept-v2!)
-            const edgeWood = gap < 22;
+            const edgeWood = gap < 26;
             const isLeaf = mature
-              ? (((c * 17 + i * 11) % (edgeWood ? 3 : 4)) === 0)
-              : (edgeWood && ((c * 19 + i * 7) % 3 === 0));
-            const isBirch = isLeaf && (edgeWood ? ((c * 23 + i * 13) % 2 === 0) : ((c * 23 + i * 13) % 3 === 0));
-            if (isLeaf && bi0 < 2800 && trI < 3200) {
-              const s = (mature ? 0.92 : 0.72) + var0 * (mature ? 0.95 : 0.55);
-              // Slender tall pale-white birch trunks clearly visible beneath airy golden crowns!
-              setInst3(V3.trunks, trI, x, h0 + (glbPine ? 0 : 3.4 * s), z, s * (isBirch ? 0.56 : 0.84), s * (isBirch ? 1.82 : 1.50), s * (isBirch ? 0.56 : 0.84), (c + i));
-              V3.trunks.setColorAt(trI++, isBirch ? barkBirch : barkOak);
+              ? (((c * 17 + i * 11) % (edgeWood ? 2 : 4)) === 0)
+              : (edgeWood && ((c * 19 + i * 7) % 2 === 0));
+            const isBirch = isLeaf && (edgeWood ? ((c * 23 + i * 13) % 3 !== 0) : ((c * 23 + i * 13) % 2 === 0));
+            if (isBirch && useG6Trees && brT < 1400) {
+              // Slender white-bark birch with hand-painted lenticels & airy cascading golden/green canopy!
+              const s = (mature ? 0.90 : 0.72) + var0 * (mature ? 0.72 : 0.45);
+              const yaw = ((c * 17 + i * 31) % 628) / 100;
+              setInst3(V3.g6.birchTrunks, brT, x, h0, z, s, s * (0.95 + ((c + i) % 3) * 0.08), s, yaw);
+              V3.g6.birchTrunks.setColorAt(brT++, barkBirch);
+              treeSpots.push({ x, z, r: 1.35, isStump: false, cell: c });
+              if (!winter && brC < 1400) {
+                setInst3(V3.g6.birchCrowns, brC, x, h0, z, s * 1.05, s * (0.96 + ((c + i) % 3) * 0.08), s * 1.05, yaw);
+                tc.setHex(birchPal[(c + i) % birchPal.length]);
+                if (!C.dark) tc.offsetHSL(0, 0.01, 0.03);
+                V3.g6.birchCrowns.setColorAt(brC++, tc);
+              }
+            } else if (isLeaf && bi0 < 2800 && trI < 3200) {
+              const s = (mature ? 0.90 : 0.70) + var0 * (mature ? 0.85 : 0.50);
+              // Proportional slender trunk under multi-cluster broadleaf crown (zero telephone-pole trunks!)
+              setInst3(V3.trunks, trI, x, h0 + (glbPine ? 0 : 2.8 * s), z, s * 0.56, s * 1.32, s * 0.56, (c + i));
+              V3.trunks.setColorAt(trI++, barkOak);
               treeSpots.push({ x, z, r: 1.45, isStump: false, cell: c });
-              const crW = glbBush ? (isBirch ? 1.24 : 1.38) : (isBirch ? 1.15 : 1.30);
-              const crH = glbBush ? (isBirch ? 1.62 : 1.58) : (isBirch ? 1.28 : 1.18);
-              const crY = glbBush ? (isBirch ? 7.2 * s : 6.1 * s) : 8.8 * s;
-              setInst3(V3.bushes, bi0, x, h0 + crY, z, s * crW, s * crH, s * crW * 0.96, (c + i) * 0.9);
-              tc.setHex(isBirch ? birchPal[(c + i) % birchPal.length] : leafPal[(c + i) % leafPal.length]);
+              setInst3(V3.bushes, bi0, x, h0 + 5.2 * s, z, s * 1.12, s * 1.18, s * 1.08, (c + i) * 0.9);
+              tc.setHex(leafPal[(c + i) % leafPal.length]);
               if (!C.dark) tc.offsetHSL(0, 0.01, 0.03);
               V3.bushes.setColorAt(bi0++, tc);
             } else if (ti < 3000 && trI < 3200) {
-              const s = mature ? (0.94 + var0 * 1.05) : (0.52 + var0 * 0.42);
-              setInst(V3.trunks, trI, x, h0 + (glbPine ? 0 : 1.8 * s), z, s);
+              const s = mature ? (0.92 + var0 * 0.98) : (0.54 + var0 * 0.42);
+              setInst3(V3.trunks, trI, x, h0 + (glbPine ? 0 : 1.6 * s), z, s * 0.64, s * 0.92, s * 0.64, (c + i));
               V3.trunks.setColorAt(trI++, barkPine);
               treeSpots.push({ x, z, r: 1.55, isStump: false, cell: c });
-              setInst3(V3.trees, ti, x, h0 + 2.8 * s, z, s * 0.94, s * (0.98 + ((c + i) % 3) * 0.09), s * 0.94, (c + i) * 1.3);
+              setInst3(V3.trees, ti, x, h0 + 1.5 * s, z, s * 0.98, s * (1.02 + ((c + i) % 3) * 0.10), s * 0.98, (c + i) * 1.3);
               tc.setHex(pinePal[(c + i) % pinePal.length]);
               if (!C.dark) tc.offsetHSL(0, 0.01, 0.03);
               V3.trees.setColorAt(ti++, tc);
@@ -2069,9 +2076,9 @@ function rebuildStatic(W0, now) {
       if (nd.kind === 'fish') continue;
       for (let i = 0; i < 6 && bi0 < 2800; i++) {
         const a = i * 1.047 + nd.id, r = i ? 12.5 : 0;
-        const bx = nd.x + Math.cos(a) * r, bz = nd.y + Math.sin(a) * r, s = i ? 0.62 : 0.78;
+        const bx = nd.x + Math.cos(a) * r, bz = nd.y + Math.sin(a) * r, s = i ? 0.55 : 0.72;
         if (clearGap(bx, bz, 0.5) < 0) continue;
-        setInst3(V3.bushes, bi0, bx, gh(bx, bz) + 2.2 * s, bz, s * 1.1, s * 0.9, s * 1.1, a);
+        setInst3(V3.bushes, bi0, bx, gh(bx, bz) + 0.2 * s, bz, s * 0.95, s * 0.82, s * 0.95, a);
         tc.setHex(winter ? 0x7c8f88 : season === 3 ? 0xb86636 : 0x4b8744);
         if (!C.dark) tc.offsetHSL(0, 0.04, 0.06);
         V3.bushes.setColorAt(bi0++, tc);
@@ -2083,6 +2090,11 @@ function rebuildStatic(W0, now) {
     for (const m of [V3.trees, V3.trunks, V3.bushes, V3.stumps]) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+    if (V3.g6) {
+      commitG6Pool(V3.g6.birchTrunks, brT, V3.lod ?? 2);
+      commitG6Pool(V3.g6.birchCrowns, brC, V3.lod ?? 2);
+      buildNatureG6Static3D(W0, season, clearGap);
     }
 
     // 3. Meadow wildflowers, grass tufts & woodland ferns (V3.flora -> flora.glb, +1 draw call!)
@@ -2124,8 +2136,12 @@ function rebuildStatic(W0, now) {
       if (fi > 0) { V3.flora.instanceMatrix.needsUpdate = true; V3.flora.instanceColor.needsUpdate = true; }
     }
 
-    // 4. Riverbank & cove reeds/cattails (V3.reeds -> reeds.glb, +1 draw call!)
-    if (V3.reeds) {
+    // 4. Riverbank & cove reeds/cattails (superseded by lush Г6 shoreline+riverbank reeds when V3.g6 is present)
+    if (V3.reeds && V3.g6?.shoreReeds) {
+      V3.reeds.userData.fullCount = 0;
+      V3.reeds.count = 0;
+      V3.reeds.visible = false;
+    } else if (V3.reeds) {
       let ri0 = 0;
       const rdCol = new THREE.Color();
       const rdPal = winter ? [0x8c8a78, 0x7c7a6c] : season === 3 ? [0xb8964c, 0x9c8644] : [0x8cb25c, 0xa2be66, 0x789e4e];
@@ -2771,9 +2787,12 @@ function render3D(now) {
     V3.lod = lod; V3.objKey = '';
     if (V3.flora) { V3.flora.count = lod >= 1 ? (V3.flora.userData.fullCount || 0) : 0; V3.flora.visible = V3.flora.count > 0; }
     if (V3.reeds) { V3.reeds.count = lod >= 1 ? (V3.reeds.userData.fullCount || 0) : 0; V3.reeds.visible = V3.reeds.count > 0; }
+    if (typeof syncNatureG6Lod3D === 'function') syncNatureG6Lod3D(lod);
   }
+  const curSeason3D = SIM.seasonOf(W0.tick, W0.climate);
   rebuildStatic(W0, now);
-  updateVillageYards3D(W0,SIM.seasonOf(W0.tick,W0.climate));
+  updateVillageYards3D(W0, curSeason3D);
+  if (typeof updateNatureG6Weather3D === 'function') updateNatureG6Weather3D(W0, curSeason3D);
   updateAtmosphere3D(W0, now);
 
   V3.cam.updateMatrixWorld();
@@ -3507,7 +3526,7 @@ function updateHoverRing3D(e) {
     }
     // 4. Forest tree in campaign mode (signals clickable «Лесосека»)
     if (tx == null && typeof heroOn === 'function' && heroOn() && camDist < 480) {
-      const treeTargets = [V3.trees, V3.trunks].filter(Boolean);
+      const treeTargets = [V3.trees, V3.trunks, V3.g6?.birchTrunks, V3.g6?.birchCrowns].filter(Boolean);
       const hitT = treeTargets.length ? V3.ray.intersectObjects(treeTargets)[0] : null;
       if (hitT) { tx = hitT.point.x; tz = hitT.point.z; rad = 5.4; hex = 0x6ea052; }
     }

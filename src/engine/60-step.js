@@ -5,6 +5,7 @@ function step(S, plans) {
   const returnToday = ret && !ret.done && ret.day === S.tick + 1;
   if ((draft || returnToday) && !plans) plans = new Map();
   S.tick++;
+  if (S.hero?.daylife) daylifeMorning(S);
   S.minute = 0;
   advanceWeather(S);
   if (!S.wear) navInit(S);
