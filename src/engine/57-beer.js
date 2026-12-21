@@ -50,6 +50,7 @@ function brew(S, g, guests, kind, payer) {
 function beerAt(S, g, guests, kind, payer, ev, keep) {
   guests = guests.filter(a => a && !a._removing && S._a.has(a.id) && !S._beerDeaths?.has(a));
   const ok = brew(S, g, guests, kind, payer); if (!ok) return null;
+  if (S.hero) feastSeen(S, g, guests, kind, ev); // Ш4: the hero at the table (58-scenes-feast); no die thrown
   const B = beerStats(S), gs = guests.filter(a => a && a.age >= 16);
   for (let i = 0; i < gs.length; i++) { const a = gs[i], b = gs[(i + 1) % gs.length]; if (a !== b) { bump(a, b, 0.02); bump(b, a, 0.02); } }
   // old quarrels among the guests

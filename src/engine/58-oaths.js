@@ -29,7 +29,21 @@ const OATH_KINDS = {
   power: { word: 'обещание сходу', group: 'power', ready: true, src: 'S.hero.promises' },
   union: { word: 'союз деревень', group: 'power', ready: true, src: 'S.hero.union' },
   // declared, built by later steps (docs/ARCHITECTURE_V2.md, «Реестр слов»)
-  vow: { word: 'обет при людях', group: 'vow', ready: false, step: 'Ш4' },
+  // Ш4: a vow said at a feast before everyone at the table (58-scenes-feast); given only there, never by a command
+  vow: { word: 'обет при людях', group: 'vow', ready: true, cmd: false, inh: 'none',
+    text: (S, o) => { const g = S._g.get(o.what.g), at = date(o.due, S.climate);
+      return o.what.do === 'house' ? `поставить свою избу до ${at}` : `внести ${fmtM(o.what.v)} зерна в общий амбар${g ? ` «${g.name}»` : ''} до ${at}`; },
+    // a vow is kept by the deed itself: an own house raised; a villager pays his grain vow on its day if he can
+    done(S, o) {
+      const a = S._a.get(o.by); if (!a) return '';
+      if (o.what.do === 'house') { const g = S._g.get(a.group), h = g && houseOf(g, a.house); return h && h.owner === a.id && !h.ruined ? `${fem(a, 'поставил', 'поставила')} свою избу` : ''; }
+      if (o.what.do === 'grain' && !(S.hero && S.hero.id === a.id) && S.tick >= o.due && a.wealth >= o.what.v + 2) {
+        const g = S._g.get(o.what.g); if (!g || g.dead) return '';
+        a.wealth -= o.what.v; g.treasury += o.what.v;
+        return `${fmtM(o.what.v)} зерна ${fem(a, 'внёс', 'внесла')} в общий амбар`;
+      }
+      return '';
+    } },
   vote: { word: 'слово голоса на сходе', group: 'power', ready: false, step: 'Ш5' },
   testament: { word: 'завещание', group: 'testament', ready: false, step: 'наследование' },
   ban: { word: 'запрет', group: 'ban', ready: false, step: 'обычаи' },
@@ -108,6 +122,7 @@ function oathCmd(S, o) {
   if (!K) return { ok: false, why: 'такого слова нет' };
   if (K.src) return { ok: false, why: `${K.word} даётся своим путём` };
   if (!K.ready) return { ok: false, why: `${K.word} пока не даётся` };
+  if (K.cmd === false) return { ok: false, why: `${K.word} дают при всех, за пиршественным столом` };
   if (!b || b === a) return { ok: false, why: 'слово даётся другому человеку' };
   if (b.age < 14) return { ok: false, why: 'слово дают взрослому' };
   const open = (S.oaths || []).filter(x => x.by === a.id && x.st === 'open').length;
@@ -136,6 +151,15 @@ function oathKeepCmd(S, o) {
     oathEnd(S, x, 'kept', `${fmtM(v)} зерна ${fem(a, 'отдал', 'отдала')} из рук в руки`);
     return { ok: true, v };
   }
+  if (x.k === 'vow' && x.what.do === 'grain') {
+    const v = x.what.v, g = S._g.get(x.what.g);
+    if (!g || g.dead) return { ok: false, why: 'той деревни больше нет' };
+    if (a.wealth < v) return { ok: false, why: `у вас ${fmtM(Math.max(0, a.wealth))}, а обещано ${fmtM(v)}` };
+    a.wealth -= v; g.treasury += v;
+    oathEnd(S, x, 'kept', `${fmtM(v)} зерна ${fem(a, 'внёс', 'внесла')} в общий амбар «${g.name}», как ${fem(a, 'обещал', 'обещала')} на пиру`);
+    return { ok: true, v };
+  }
+  if (x.k === 'vow') return { ok: false, why: 'этот обет держат делом, а не зерном' };
   return { ok: false, why: 'такое слово держат иначе' };
 }
 // the hero takes his word back openly: it is broken, the same as letting the term run out
@@ -153,6 +177,8 @@ function oathsDay(S) {
   for (const o of S.oaths) {
     if (o.st !== 'open') continue;
     if (!S._a.has(o.by)) { if (!(S.hero && S.hero.id === o.by)) oathEnd(S, o, 'void', 'дал слово тот, кого уже нет'); continue; } // the dead hero's words wait for his heir (heroInherit)
+    const K = OATH_KINDS[o.k], done = K.done && K.done(S, o);
+    if (done) { oathEnd(S, o, 'kept', done); continue; }
     if (o.due != null && S.tick > o.due) oathEnd(S, o, 'broken', `срок вышел ${date(o.due, S.climate)}, а слово не сдержано`);
   }
 }
@@ -234,5 +260,5 @@ function heroOaths(S) {
   const done = list.filter(x => x.st !== 'open').sort((x, y) => y.t - x.t).slice(0, 12);
   const mine = (S.oaths || []).filter(o => o.by === H.id && o.st === 'open').length;
   return { given, owed, done, can: !!a && !H.dead && mine < OATH_MAX, max: OATH_MAX, open: mine,
-    kinds: Object.entries(OATH_KINDS).filter(([, K]) => K.ready && !K.src).map(([k, K]) => ({ k, word: K.word, grain: OATH_GRAIN, days: OATH_DAYS })) };
+    kinds: Object.entries(OATH_KINDS).filter(([, K]) => K.ready && !K.src && K.cmd !== false).map(([k, K]) => ({ k, word: K.word, grain: OATH_GRAIN, days: OATH_DAYS })) };
 }

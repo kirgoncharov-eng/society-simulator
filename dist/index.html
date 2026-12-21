@@ -12398,6 +12398,7 @@ function brew(S, g, guests, kind, payer) {
 function beerAt(S, g, guests, kind, payer, ev, keep) {
   guests = guests.filter(a => a && !a._removing && S._a.has(a.id) && !S._beerDeaths?.has(a));
   const ok = brew(S, g, guests, kind, payer); if (!ok) return null;
+  if (S.hero) feastSeen(S, g, guests, kind, ev); // Ш4: the hero at the table (58-scenes-feast); no die thrown
   const B = beerStats(S), gs = guests.filter(a => a && a.age >= 16);
   for (let i = 0; i < gs.length; i++) { const a = gs[i], b = gs[(i + 1) % gs.length]; if (a !== b) { bump(a, b, 0.02); bump(b, a, 0.02); } }
   // old quarrels among the guests
@@ -19673,7 +19674,21 @@ const OATH_KINDS = {
   power: { word: 'обещание сходу', group: 'power', ready: true, src: 'S.hero.promises' },
   union: { word: 'союз деревень', group: 'power', ready: true, src: 'S.hero.union' },
   // declared, built by later steps (docs/ARCHITECTURE_V2.md, «Реестр слов»)
-  vow: { word: 'обет при людях', group: 'vow', ready: false, step: 'Ш4' },
+  // Ш4: a vow said at a feast before everyone at the table (58-scenes-feast); given only there, never by a command
+  vow: { word: 'обет при людях', group: 'vow', ready: true, cmd: false, inh: 'none',
+    text: (S, o) => { const g = S._g.get(o.what.g), at = date(o.due, S.climate);
+      return o.what.do === 'house' ? `поставить свою избу до ${at}` : `внести ${fmtM(o.what.v)} зерна в общий амбар${g ? ` «${g.name}»` : ''} до ${at}`; },
+    // a vow is kept by the deed itself: an own house raised; a villager pays his grain vow on its day if he can
+    done(S, o) {
+      const a = S._a.get(o.by); if (!a) return '';
+      if (o.what.do === 'house') { const g = S._g.get(a.group), h = g && houseOf(g, a.house); return h && h.owner === a.id && !h.ruined ? `${fem(a, 'поставил', 'поставила')} свою избу` : ''; }
+      if (o.what.do === 'grain' && !(S.hero && S.hero.id === a.id) && S.tick >= o.due && a.wealth >= o.what.v + 2) {
+        const g = S._g.get(o.what.g); if (!g || g.dead) return '';
+        a.wealth -= o.what.v; g.treasury += o.what.v;
+        return `${fmtM(o.what.v)} зерна ${fem(a, 'внёс', 'внесла')} в общий амбар`;
+      }
+      return '';
+    } },
   vote: { word: 'слово голоса на сходе', group: 'power', ready: false, step: 'Ш5' },
   testament: { word: 'завещание', group: 'testament', ready: false, step: 'наследование' },
   ban: { word: 'запрет', group: 'ban', ready: false, step: 'обычаи' },
@@ -19752,6 +19767,7 @@ function oathCmd(S, o) {
   if (!K) return { ok: false, why: 'такого слова нет' };
   if (K.src) return { ok: false, why: `${K.word} даётся своим путём` };
   if (!K.ready) return { ok: false, why: `${K.word} пока не даётся` };
+  if (K.cmd === false) return { ok: false, why: `${K.word} дают при всех, за пиршественным столом` };
   if (!b || b === a) return { ok: false, why: 'слово даётся другому человеку' };
   if (b.age < 14) return { ok: false, why: 'слово дают взрослому' };
   const open = (S.oaths || []).filter(x => x.by === a.id && x.st === 'open').length;
@@ -19780,6 +19796,15 @@ function oathKeepCmd(S, o) {
     oathEnd(S, x, 'kept', `${fmtM(v)} зерна ${fem(a, 'отдал', 'отдала')} из рук в руки`);
     return { ok: true, v };
   }
+  if (x.k === 'vow' && x.what.do === 'grain') {
+    const v = x.what.v, g = S._g.get(x.what.g);
+    if (!g || g.dead) return { ok: false, why: 'той деревни больше нет' };
+    if (a.wealth < v) return { ok: false, why: `у вас ${fmtM(Math.max(0, a.wealth))}, а обещано ${fmtM(v)}` };
+    a.wealth -= v; g.treasury += v;
+    oathEnd(S, x, 'kept', `${fmtM(v)} зерна ${fem(a, 'внёс', 'внесла')} в общий амбар «${g.name}», как ${fem(a, 'обещал', 'обещала')} на пиру`);
+    return { ok: true, v };
+  }
+  if (x.k === 'vow') return { ok: false, why: 'этот обет держат делом, а не зерном' };
   return { ok: false, why: 'такое слово держат иначе' };
 }
 // the hero takes his word back openly: it is broken, the same as letting the term run out
@@ -19797,6 +19822,8 @@ function oathsDay(S) {
   for (const o of S.oaths) {
     if (o.st !== 'open') continue;
     if (!S._a.has(o.by)) { if (!(S.hero && S.hero.id === o.by)) oathEnd(S, o, 'void', 'дал слово тот, кого уже нет'); continue; } // the dead hero's words wait for his heir (heroInherit)
+    const K = OATH_KINDS[o.k], done = K.done && K.done(S, o);
+    if (done) { oathEnd(S, o, 'kept', done); continue; }
     if (o.due != null && S.tick > o.due) oathEnd(S, o, 'broken', `срок вышел ${date(o.due, S.climate)}, а слово не сдержано`);
   }
 }
@@ -19878,7 +19905,7 @@ function heroOaths(S) {
   const done = list.filter(x => x.st !== 'open').sort((x, y) => y.t - x.t).slice(0, 12);
   const mine = (S.oaths || []).filter(o => o.by === H.id && o.st === 'open').length;
   return { given, owed, done, can: !!a && !H.dead && mine < OATH_MAX, max: OATH_MAX, open: mine,
-    kinds: Object.entries(OATH_KINDS).filter(([, K]) => K.ready && !K.src).map(([k, K]) => ({ k, word: K.word, grain: OATH_GRAIN, days: OATH_DAYS })) };
+    kinds: Object.entries(OATH_KINDS).filter(([, K]) => K.ready && !K.src && K.cmd !== false).map(([k, K]) => ({ k, word: K.word, grain: OATH_GRAIN, days: OATH_DAYS })) };
 }
 /* ---------- the observer (Н2): what matters to the whole island, and the story of the one you follow ---------- */
 // Rites and border skirmishes of other people's villages fill the common feed: a harvest feast every few years in every
@@ -22601,7 +22628,9 @@ function scenesDay(S) {
   }
   if (Z && (Z.open.length || S.tick - Z.last < SCENE_GAP)) return;
   for (const key in SCENES) {
-    const def = SCENES[key], c = def.when(S, a);
+    const def = SCENES[key];
+    if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool) continue;
+    const c = def.when(S, a);
     if (!c) continue;
     if (def.p !== undefined && dramaRoll(S, `${key}:begin:${S.tick}`) >= def.p) continue;
     if (sceneOpen(S, def, c, a)) return;
@@ -22613,18 +22642,20 @@ function sceneOpen(S, def, c, a) {
   for (const role in def.roles || {}) {
     const r = def.roles[role];
     if (r === 'hero') continue;
-    const v = r(S, c);
+    const v = r(S, c, sc);
     const id = Array.isArray(v) ? dramaPick(S, `${def.key}:${role}:${S.tick}`, v.filter(i => S._a.has(i) && i !== a.id).sort((x, y) => x - y)) : v;
     if (id == null || !S._a.has(id)) return null;
     sc.cast[role] = id;
   }
   sc.g = def.place ? def.place(S, c, sc) : a.group;
   if (sceneCheck(S, sc)) return null;
+  if (def.prep && def.prep(S, c, sc, a) === false) return null; // what follows from who was cast: amounts, witnesses
   const opts = [];
   for (const o of def.opts) if (!o.need || o.need(S, c, sc, a)) opts.push([o.id, sceneText(S, sc, o.label), sceneText(S, sc, o.then)]);
   if (!opts.some(o => o[0] === def.def)) return null;
   const Z = sceneState(S);
   sc.id = ++Z.id; Z.last = S.tick;
+  if (def.cool) (Z.cool || (Z.cool = {}))[def.key] = S.tick;
   const who = sc.cast[def.who || Object.keys(sc.cast)[0]];
   const x = ask(S, 'scene', { title: sceneText(S, sc, def.title), why: [].concat(sceneText(S, sc, def.why) || []).filter(Boolean), opts, def: def.def, scene: sc.id, who,
     until: S.tick + (def.days || ASK_DAYS.scene), ev: c.ev });
@@ -22672,6 +22703,7 @@ function sceneResolve(S, a, x, opt, late, said) {
 /* --- the doors: what a scene may do to the world --- */
 // effects: ['trust', A, B, d] A trusts B by d · ['bond', A, B, kind, why, s] · ['grain', A, B, v | '=key' | 'all']
 //   · ['rep', A, d] · ['bio', A, kind, text] · ['mem', key, value] · ['oathDue', '=key', days] · ['oathPay', '=key', 'all' | v]
+//   · ['trustAll', '=ids', B, d] each of them trusts B by d · ['vow', A, B, {do, v}, days] A vows before c.wit (Ш4)
 function sceneVal(sc, v) { return typeof v === 'string' && v[0] === '=' ? sc.c[v.slice(1)] : v; }
 function sceneDo(S, sc, eff) {
   const P = r => scenePerson(S, sc, r);
@@ -22686,6 +22718,13 @@ function sceneDo(S, sc, eff) {
       const A = P(e[1]), B = P(e[2]); if (!A || !B) continue;
       const want = e[3] === 'all' ? A.wealth : sceneVal(sc, e[3]), v = Math.max(0, Math.min(want, A.wealth));
       A.wealth -= v; B.wealth += v; sc.c.given = Math.round(v * 10) / 10;
+    } else if (k === 'trustAll') { const B = P(e[2]); if (B) for (const id of sceneVal(sc, e[1]) || []) { const A = S._a.get(id); if (A && A !== B) bump(A, B, sceneVal(sc, e[3])); } }
+    else if (k === 'vow') {
+      // ['vow', by, to, {do, v?}, days, '=witnesses' (c.wit by default)]: a vow before the scene's witnesses into the register of words
+      const A = P(e[1]), B = P(e[2]); if (!A || !B) continue;
+      const w = e[3], what = { do: w.do, g: sc.g }; if (w.v !== undefined) what.v = sceneVal(sc, w.v);
+      const o = oathGive(S, { k: 'vow', by: A.id, to: B.id, what, due: S.tick + sceneVal(sc, e[4]), wit: (sceneVal(sc, e[5] || '=wit') || []).filter(id => id !== A.id && id !== B.id && S._a.has(id)) });
+      if (o) { sc.c.vow = o.id; sc.c.vowText = oathText(S, o); }
     } else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
     else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathPay(S, o, e[2] === 'all' ? Infinity : sceneVal(sc, e[2])); }
   }
@@ -22732,6 +22771,82 @@ sceneAdd({
       do: [['mem', 'oath.short:{=oath}', 1]], say: '{hero} молчит о слове, данном {to.dat}' }
   ],
   def: 'c', days: 3
+});
+/* ---------- Ш4 «Пир и похвальба»: what is said at the table is a word before everyone (кампания v2) ---------- */
+// A feast is the world's own (57-beer: the harvest feast, a wedding, a house-raising; not a wake). When the hero sits at
+// the table the cups go round and somebody boasts. A boast here is a vow in the register of words (58-oaths, kind
+// 'vow'): every guest of weight heard it, so keeping it raises the hero and breaking it costs him before all of them.
+// The hero chooses: vow grain to the common store, vow to raise his own house, cut the boaster down, only listen — and
+// then the boaster vows himself, a word the hero will see kept or broken. Drinking more for courage is the one risk the
+// hero takes of his own will: the hop may make him merry, or say more than he meant. No vow is ever put in his mouth
+// without that choice. The scene is bound to the feast: the same village, the guests who were at the table, the day of
+// it; the hidden rolls are the die of drama (58-scene), not the world's.
+const FEAST_VOW_DAYS = 240;          // a grain vow: till the next harvest feast or so
+const FEAST_HOUSE_DAYS = 360;        // a house: within a year
+const FEAST_WIT = 6;                 // the guests of weight who will remember a vow
+// the hero at a feast (57-beer beerAt): remembered for a day or two, for the scene
+function feastSeen(S, g, guests, kind, ev) {
+  const H = S.hero; if (!H || H.dead || kind === 'wake' || kind === 'tavern') return;
+  if (!guests.some(m => m && m.id === H.id)) return;
+  H.feast = { g: g.id, kind, t: S.tick, guests: guests.filter(m => m && m.age >= 16).map(m => m.id).slice(0, 24), ev: ev && typeof ev === 'object' ? ev.id : ev || undefined };
+}
+const feastOwnHouse = (S, a) => { const g = S._g.get(a.group), h = g && houseOf(g, a.house); return !!(h && h.owner === a.id && !h.ruined); };
+sceneAdd({
+  key: 'feast.boast', who: 'boaster', near: ['boaster'], cool: 60,
+  when(S, a) {
+    const F = S.hero.feast;
+    if (!F || S.tick - F.t > 1 || a.group !== F.g || (S.scenes && S.scenes.mem[`feast:${F.g}:${F.t}`])) return null;
+    const g = S._g.get(F.g); if (!g || g.dead) return null;
+    return { g: F.g, t: F.t, gname: g.name, kindWord: BEER_KIND[F.kind] || 'пир', guests: F.guests.filter(id => S._a.has(id)), ev: F.ev };
+  },
+  roles: {
+    host: (S, c) => { const g = S._g.get(c.g), L = g && S._a.get(g.leader); if (L && L.id !== S.hero.id && c.guests.includes(L.id)) return L.id;
+      return c.guests.map(id => S._a.get(id)).filter(m => m && m.id !== S.hero.id).sort((x, y) => y.age - x.age || x.id - y.id).map(m => m.id)[0]; },
+    // the boaster: one of the three most ambitious grown men and women at the table
+    boaster: (S, c, sc) => c.guests.map(id => S._a.get(id)).filter(m => m && m.age >= 18 && m.id !== S.hero.id && m.id !== sc.cast.host)
+      .sort((x, y) => (y.ambition || 0) - (x.ambition || 0) || x.id - y.id).slice(0, 3).map(m => m.id)
+  },
+  place: (S, c) => c.g,
+  need(S, c, sc, a) { return a.group !== c.g ? 'вы уже не в той деревне' : ''; },
+  prep(S, c, sc, a) {
+    const B = S._a.get(sc.cast.boaster);
+    c.wit = c.guests.map(id => S._a.get(id)).filter(m => m && m.age >= 18 && m.id !== a.id && m.id !== sc.cast.boaster && m.id !== sc.cast.host)
+      .sort((x, y) => (y.rep || 0) + (y.status || 0) * 0.1 - (x.rep || 0) - (x.status || 0) * 0.1 || x.id - y.id).slice(0, FEAST_WIT).map(m => m.id);
+    c.witH = c.wit.concat([a.id]);
+    c.vn = clamp(Math.round(a.wealth * 0.4) + 1, 2, 12); c.v = fmtM(c.vn);
+    c.v2n = c.vn * 2; c.v2 = fmtM(c.v2n);
+    c.bvn = clamp(Math.round(B.wealth * 0.3) + 1, 1, 10);
+    c.dueG = date(S.tick + FEAST_VOW_DAYS, S.climate); c.dueH = date(S.tick + FEAST_HOUSE_DAYS, S.climate);
+    c.n = c.wit.length;
+    (S.scenes || sceneState(S)).mem[`feast:${c.g}:${c.t}`] = 1;
+  },
+  title: 'Пир в «{=gname}» ({=kindWord}): чаши идут по кругу',
+  why: (S, c, sc) => { const B = S._a.get(sc.cast.boaster), Ho = S._a.get(sc.cast.host);
+    return [`${B.name} уже ${fem(B, 'поднялся', 'поднялась')} с чашей: за столом ждут, кто скажет следующим`,
+      `сказанное за столом слышат ${Ho ? `${Ho.name} и ` : ''}ещё ${c.n} ${pl(c.n, 'человек', 'человека', 'человек')} — потом спросят`]; },
+  opts: [
+    { id: 'a', label: 'Поднять чашу и пообещать внести {=v} зерна в общий амбар до {=dueG}', then: 'Это обет при всех. Сдержите — запомнят, нарушите — запомнят тоже.',
+      do: [['vow', 'hero', 'host', { do: 'grain', v: '=vn' }, FEAST_VOW_DAYS], ['trustAll', '=wit', 'hero', 0.03]],
+      say: '{hero} поднимает чашу на пиру и при всех обещает {=vowText}' },
+    { id: 'b', label: 'Поклясться поставить свою избу до {=dueH}', then: 'Обет при всех. Изба встанет — обет сдержан сам.',
+      need: (S, c, sc, a) => !feastOwnHouse(S, a),
+      do: [['vow', 'hero', 'host', { do: 'house' }, FEAST_HOUSE_DAYS], ['trustAll', '=wit', 'hero', 0.03]],
+      say: '{hero} клянётся на пиру в «{=gname}» при всех {=vowText}' },
+    { id: 'c', label: 'Выпить ещё и сказать от души', then: 'Хмель может выручить, а может сказать за вас больше, чем вы хотели бы обещать.',
+      roll: { p: 0.5,
+        win: [['trustAll', '=wit', 'hero', 0.05]], winSay: '{hero} говорит на пиру складно и смешно: за столом смеются и пьют за {hero.acc}',
+        lose: [['vow', 'hero', 'host', { do: 'grain', v: '=v2n' }, FEAST_VOW_DAYS]], loseSay: 'Хмель говорит за {hero.acc}: на пиру {hero?он|она} при всех обещает {=vowText}' } },
+    { id: 'd', label: 'Осадить {boaster.acc}: пусть сначала сделает, потом хвастает', then: 'Поддержит стол — хвастун потеряет лицо. Не поддержит — посмеются над вами.',
+      roll: { p: (S, c, sc, a) => clamp(0.4 + ((a.rep || 0) - (S._a.get(sc.cast.boaster).rep || 0)) * 0.6, 0.15, 0.8),
+        win: [['rep', 'boaster', -0.03], ['rep', 'hero', 0.02], ['bond', 'boaster', 'hero', 'rival', 'осадил на пиру при всех', 0.35]],
+        winSay: '{hero} осаживает {boaster.acc} на пиру: стол смеётся над хвастуном',
+        lose: [['rep', 'hero', -0.02], ['trust', 'boaster', 'hero', -0.05]],
+        loseSay: '{hero} пытается осадить {boaster.acc} на пиру, но смеются над {hero.ins}' } },
+    { id: 'e', label: 'Слушать, как хвастают другие', then: '{boaster} даст обет при всех. Сдержит или нет — увидите.',
+      do: [['vow', 'boaster', 'host', { do: 'grain', v: '=bvn' }, FEAST_VOW_DAYS, '=witH']],
+      say: '{boaster} на пиру при всех {boaster?обещает|обещает} {=vowText}' }
+  ],
+  def: 'e', days: 2
 });
 /* ---------- Случаи сезона: что бывает, пока герой занят своим делом (модель m83) ---------- */
 // The author played «Дело на сезон»: «the direction is right, but it is all too crude, too little variety». A season was
