@@ -75,6 +75,7 @@ function sceneCheck(S, sc) {
 function scenesDay(S) {
   const H = S.hero; if (!H || H.dead || !H.decide) return;
   const a = S._a.get(H.id); if (!a) return;
+  chronDay(S, a); // Ш6: the season's line, a black swan, a heavy turn (58-chronicler)
   const Z = S.scenes;
   if (Z) for (const sc of Z.open.slice()) {
     const why = sceneCheck(S, sc);
@@ -82,17 +83,19 @@ function scenesDay(S) {
     if (!(H.asks || []).some(x => x.id === sc.ask)) sceneDrop(S, sc, 'вопрос снят'); // answered elsewhere or lost
   }
   if (Z && Z.open.length) return;
+  const pace = chronPace(S, a); // Ш6: the village's requests wait after a heavy turn and come readier after a long silence
   for (const key in SCENES) {
-    const def = SCENES[key];
+    const def = SCENES[key], thirst = def.ambient && pace.thirst;
     if (Z && S.tick - Z.last < (def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue;
-    if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool) continue;
-    if (def.ambient && S.tick - (H.since || 0) < SCENE_CALM) continue;
+    if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool * (thirst && def.cool < 720 ? 0.5 : 1)) continue;
+    if (def.ambient && (S.tick - (H.since || 0) < SCENE_CALM || pace.hold)) continue;
     const c = def.when(S, a);
     if (!c) continue;
-    if (def.p !== undefined) {
+    if (def.p !== undefined && !(thirst && !def.pKey)) {
       // a scene that may or may not come: with pKey the die is thrown once for that thing (one vow), not every day
       const pk = def.pKey ? `p:${key}:${def.pKey(c)}` : null, M = sceneState(S).mem;
       if (pk && !(pk in M)) M[pk] = dramaRoll(S, pk) < def.p ? 1 : 0;
+      else if (pk && !M[pk] && thirst && !(`${pk}:thirst` in M)) M[pk] = (M[`${pk}:thirst`] = dramaRoll(S, `${pk}:thirst`) < def.p ? 1 : 0); // Ш6: a long silence gives the thing one more chance
       if (pk ? !M[pk] : dramaRoll(S, `${key}:begin:${S.tick}`) >= def.p) continue;
     }
     if (sceneOpen(S, def, c, a)) return;
@@ -156,6 +159,7 @@ function sceneResolve(S, a, x, opt, late, said) {
     text = r < p ? o.roll.winSay : o.roll.loseSay;
   }
   sceneDo(S, sc, eff);
+  if (sc.roll && !sc.roll.win) chronHeavy(S, 'не вышло задуманное'); // Ш6: a hard fork, then a quiet season
   const words = sceneText(S, sc, text) || sceneText(S, sc, (def.opts.find(p => p.id === opt) || {}).label);
   const g = S._g.get(sc.g), P = g && g.home ? g.home : a;
   sc.ev = (def.loud ? log : note)(S, 'arc', words, P.x, P.y, g ? g.hue : 0, { who: [a.id, ...Object.values(sc.cast)], gs: g ? [g.id] : [], ...(def.private && { secret: 'confidence', know: [a.id] }), why: [].concat(sceneText(S, sc, def.why) || []).join('; ') || undefined, causes: [sc.c.ev, sc.c.disclosure, sc.c.silence && oathById(S, sc.c.silence)?.ev].filter(Boolean) }).id;
@@ -172,6 +176,7 @@ function sceneResolve(S, a, x, opt, late, said) {
 //   · ['oathEnd', '=key', 'freed'|'void'|'broken', why] the word ends by the scene (Ш5, «узы»); an option's do may be (S, c, sc, a) -> list
 //   · ['word', kind, A, B, {what}, days|null, '=wit'?] a native word (vote, surety, testament) · ['mend', A, B, why] a feud laid down
 //   · ['herd', A, B, n] cattle from A to B · ['spend', A, v] grain eaten at A's table · ['find', A, v] nobody's grain found (Ш5, «мир»)
+//   · ['swan', mode] a black swan ends by the hero's answer (Ш6)
 function sceneVal(sc, v) { return typeof v === 'string' && v[0] === '=' ? sc.c[v.slice(1)] : v; }
 function sceneDo(S, sc, eff) {
   const P = r => scenePerson(S, sc, r);
@@ -225,6 +230,7 @@ function sceneDo(S, sc, eff) {
     } else if (k === 'herd') { const A = P(e[1]), B = P(e[2]); if (A && B) sc.c.moved = herdMove(S, A, B, sceneVal(sc, e[3])); } // ['herd', A, B, n]: head of cattle from A to B
     else if (k === 'find') { const A = P(e[1]); if (A) A.wealth += Math.max(0, sceneVal(sc, e[2])); } // ['find', A, v]: grain that was nobody's comes to A (a dead man's lost store)
     else if (k === 'spend') { const A = P(e[1]); if (A) A.wealth -= Math.max(0, Math.min(sceneVal(sc, e[2]), A.wealth)); } // ['spend', A, v]: grain eaten at A's table
+    else if (k === 'swan') swanEnd(S, sc, e[1]); // ['swan', mode]: the black swan ends the way the hero chose (Ш6, 58-chronicler)
     else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
     else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathPay(S, o, e[2] === 'all' ? Infinity : sceneVal(sc, e[2])); }
   }
@@ -233,7 +239,7 @@ function sceneDo(S, sc, eff) {
 /* --- the view: the scenes of the hero for the page and the checks --- */
 function heroScenes(S) {
   const Z = S.scenes; if (!S.hero) return null;
-  const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, cast: Object.entries(sc.cast).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
+  const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, ambient: !!(SCENES[sc.key] || {}).ambient, cast: Object.entries(sc.cast).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
     opt: sc.opt || null, roll: sc.roll || null, why: sc.why || '', ask: sc.ask, ev: sc.ev || null });
   const visible = sc => sc.privateTo == null || sc.privateTo === S.hero.id;
   return { open: Z ? Z.open.filter(visible).map(row) : [], done: Z ? Z.done.filter(visible).map(row) : [], gap: SCENE_GAP, follow: Object.keys(SCENES).filter(k => SCENES[k].follow), next: Z ? Math.max(0, Z.last + SCENE_GAP - S.tick) : 0 };
