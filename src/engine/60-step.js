@@ -511,8 +511,9 @@ function removeAgent(S, a, why, departure) {
     legend(S, a, why); shade(S, a, why);
     const kids = S.agents.filter(o => o !== a && (o.mother === a.id || o.father === a.id)), sp = a.spouse && S._a.get(a.spouse);
     const w = Math.max(0, a.wealth), g = S._g.get(a.group);
-    if (kids.length) { for (const k of kids) { k.wealth += w * (sp ? 0.7 : 1) / kids.length; if (w / kids.length > 12) bio(S, k, 'inherit', `Наследует от ${a.sex === 'f' ? 'матери' : 'отца'} ${nameCase(a, 'genitive')} запас ${Math.round(w * (sp ? 0.7 : 1) / kids.length)}`); } if (sp) sp.wealth += w * 0.3; }
-    else if (sp) sp.wealth += w; else if (g) g.treasury += w * 0.5;
+    const will = kids.length && S.oaths ? testamentShares(S, a, kids) : null; // Ш5: a testament said before the family
+    if (kids.length) { for (const k of kids) { k.wealth += will ? w * (sp ? 0.7 : 1) * will(k) : w * (sp ? 0.7 : 1) / kids.length; if (w / kids.length > 12) bio(S, k, 'inherit', `Наследует от ${a.sex === 'f' ? 'матери' : 'отца'} ${nameCase(a, 'genitive')} запас ${Math.round(w * (sp ? 0.7 : 1) / kids.length)}`); } if (sp) sp.wealth += w * 0.3; }
+    else if (sp) sp.wealth += w; else if (g) { g.treasury += w * 0.5; if (S.scenes && S.hero && g.id === (S._a.get(S.hero.id) || {}).group && w >= 4 && a.id !== S.hero.id) S.scenes.mem.hoard = { id: a.id, name: a.name, gen: nameCase(a, 'genitive'), f: a.sex === 'f' ? 1 : 0, g: g.id, v: Math.round(w * 0.5 * 10) / 10, t: S.tick }; } // Ш5: the half that is lost — for the hero to find
     herdInherit(S, a, kids, sp); // Б2: the cattle stays with the heirs
     if (sp) sp.spouse = null;
     const heir = kids.filter(k => k.group === a.group).sort((x, y) => y.age - x.age)[0];

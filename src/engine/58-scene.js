@@ -18,6 +18,7 @@
 const SCENE_GAP = 12;               // days between two scenes at least
 const SCENE_FOLLOW = 2;            // a scene that follows straight from the last (the morning after a feast) waits only this
 const SCENE_DONE = 30;              // finished scenes kept for the page and the checks
+const SCENE_CALM = 30;              // the village's own requests (ambient scenes) wait this long after a hero takes up his life
 const SCENES = {};                  // key -> definition
 ASK_OPT.push('d', 'e');
 ASK_DAYS.scene = 4;
@@ -85,6 +86,7 @@ function scenesDay(S) {
     const def = SCENES[key];
     if (Z && S.tick - Z.last < (def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue;
     if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool) continue;
+    if (def.ambient && S.tick - (H.since || 0) < SCENE_CALM) continue;
     const c = def.when(S, a);
     if (!c) continue;
     if (def.p !== undefined) {
@@ -148,7 +150,7 @@ function sceneResolve(S, a, x, opt, late, said) {
   sc.st = 'done'; sc.opt = opt; sc.end = S.tick; sc.late = late ? 1 : 0;
   let eff = (typeof o.do === 'function' ? o.do(S, sc.c, sc, a) : o.do) || [], text = o.say; // a list, or one drawn from the world now
   if (o.roll) {
-    const p = clamp(typeof o.roll.p === 'function' ? o.roll.p(S, sc.c, sc, a) : o.roll.p, 0, 1), r = dramaRoll(S, `${sc.key}:${sc.id}:${opt}`);
+    const p = clamp(typeof o.roll.p === 'function' ? o.roll.p(S, sc.c, sc, a) : o.roll.p, 0, 1), r = dramaRoll(S, `${sc.key}:${sc.t}:${opt}`);
     sc.roll = { p: Math.round(p * 100) / 100, win: r < p ? 1 : 0 };
     eff = eff.concat(r < p ? o.roll.win || [] : o.roll.lose || []);
     text = r < p ? o.roll.winSay : o.roll.loseSay;
@@ -168,6 +170,8 @@ function sceneResolve(S, a, x, opt, late, said) {
 //   · ['trustAll', '=ids', B, d] each of them trusts B by d · ['vow', A, B, {do, v}, days] A vows before c.wit (Ш4)
 //   · ['store', A, v] grain to the village's common store · ['oathGrain', A, B, v, days, '=wit'?] A owes B · ['vowPay', '=vow'] (Ш5)
 //   · ['oathEnd', '=key', 'freed'|'void'|'broken', why] the word ends by the scene (Ш5, «узы»); an option's do may be (S, c, sc, a) -> list
+//   · ['word', kind, A, B, {what}, days|null, '=wit'?] a native word (vote, surety, testament) · ['mend', A, B, why] a feud laid down
+//   · ['herd', A, B, n] cattle from A to B · ['spend', A, v] grain eaten at A's table · ['find', A, v] nobody's grain found (Ш5, «мир»)
 function sceneVal(sc, v) { return typeof v === 'string' && v[0] === '=' ? sc.c[v.slice(1)] : v; }
 function sceneDo(S, sc, eff) {
   const P = r => scenePerson(S, sc, r);
@@ -205,6 +209,22 @@ function sceneDo(S, sc, eff) {
       if (o) sc.c.loan = o.id;
     } else if (k === 'vowPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathVowPay(S, o); }
     else if (k === 'oathEnd') { const o = oathById(S, sceneVal(sc, e[1])); if (o && o.st === 'open') oathEnd(S, o, e[2], sceneText(S, sc, e[3])); } // freed, void or broken by the scene
+    else if (k === 'word') { // ['word', kind, A, B, {what}, days | null, '=wit'?]: any native word given in a scene (Ш5 «мир»: vote, surety, testament)
+      const A = P(e[2]), B = P(e[3]); if (!A || !B) continue;
+      const what = { g: sc.g }; for (const f in e[4] || {}) what[f] = sceneVal(sc, e[4][f]);
+      const days = sceneVal(sc, e[5]);
+      const o = oathGive(S, { k: e[1], by: A.id, to: B.id, what, due: days == null ? null : S.tick + days, wit: (e[6] ? sceneVal(sc, e[6]) || [] : []).filter(id => id !== A.id && id !== B.id && S._a.has(id)) });
+      if (o) { sc.c.word2 = o.id; sc.c.word2Text = oathText(S, o); }
+    } else if (k === 'mend') { // ['mend', A, B, why]: a feud or a grudge between A and B is laid down, both ways
+      const A = P(e[1]), B = P(e[2]); if (!A || !B) continue;
+      const why = sceneText(S, sc, e[3]);
+      for (const [x, y] of [[A, B], [B, A]]) {
+        const b = bondOf(x, y); if (b && BOND_W[b[0]] < 0) { delete x.bonds[y.id]; bio(S, x, 'reconcile', `Мирится с ${nameCase(y, 'instrumental')}: ${why}`); }
+        bump(x, y, 0.15); if ((x.trust[y.id] || 0) < 0) x.trust[y.id] = 0;
+      }
+    } else if (k === 'herd') { const A = P(e[1]), B = P(e[2]); if (A && B) sc.c.moved = herdMove(S, A, B, sceneVal(sc, e[3])); } // ['herd', A, B, n]: head of cattle from A to B
+    else if (k === 'find') { const A = P(e[1]); if (A) A.wealth += Math.max(0, sceneVal(sc, e[2])); } // ['find', A, v]: grain that was nobody's comes to A (a dead man's lost store)
+    else if (k === 'spend') { const A = P(e[1]); if (A) A.wealth -= Math.max(0, Math.min(sceneVal(sc, e[2]), A.wealth)); } // ['spend', A, v]: grain eaten at A's table
     else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
     else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathPay(S, o, e[2] === 'all' ? Infinity : sceneVal(sc, e[2])); }
   }

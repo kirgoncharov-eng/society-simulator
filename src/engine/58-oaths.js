@@ -52,8 +52,20 @@ const OATH_KINDS = {
       }
       return '';
     } },
-  vote: { word: 'слово голоса на сходе', group: 'power', ready: false, step: 'Ш5' },
-  testament: { word: 'завещание', group: 'testament', ready: false, step: 'наследование' },
+  // Ш5, третья партия «мир»: given only in scenes (58-scenes-mir), never by a command
+  // a vote at the gathering that will choose the next head: what = { g }, the candidate is o.to. The succession of the
+  // village (20-world) counts it: the giver and his yard vote for the candidate, and the word is kept by the vote itself;
+  // no gathering within the term and it lapses
+  vote: { word: 'слово голоса на сходе', group: 'power', ready: true, cmd: false, inh: 'none', lapse: ['void', 'старый глава жив: выбирать было некого'],
+    text: (S, o) => { const g = S._g.get(o.what.g); return `стоять на сходе${g ? ` «${g.name}»` : ''} за ${nameCase(personOf(S, o.to) || { name: '?' }, 'accusative')}, когда будут выбирать главу`; } },
+  // a surety: the giver answers before the village for a newcomer (o.to) for a year; the scenes of «мир» end it when the
+  // newcomer shows what he is; with nothing against him by the term it is kept
+  surety: { word: 'поручительство', group: 'deal', ready: true, cmd: false, inh: 'none', lapse: ['kept', 'за год за пришлым ничего худого не числится'],
+    text: (S, o) => { const g = S._g.get(o.what.g); return `отвечать за ${nameCase(personOf(S, o.to) || { name: '?' }, 'accusative')} перед${g ? ` «${g.name}»` : ' деревней'} до ${date(o.due, S.climate)}`; } },
+  // a testament said before the family: what = { share } of what the children inherit goes first to o.to; kept at the
+  // giver's death by the split of his store (60-step, testamentShares); taken back openly, it is broken
+  testament: { word: 'завещание', group: 'testament', ready: true, cmd: false, inh: 'none',
+    text: (S, o) => `оставить ${nameCase(personOf(S, o.to) || { name: '?' }, 'dative')} большую часть своего добра` },
   ban: { word: 'запрет', group: 'ban', ready: false, step: 'обычаи' },
   // Ш3. A confidence belongs to the speaker, not to their heir.
   silence: { word: 'слово молчать', group: 'secret', ready: true, inh: 'none',
@@ -217,7 +229,7 @@ function oathsDay(S) {
       else if (S.tick > o.due) oathEnd(S, o, 'kept', 'срок прошёл, тайну так и не выдали');
       continue;
     }
-    if (o.due != null && S.tick > o.due) oathEnd(S, o, 'broken', `срок вышел ${date(o.due, S.climate)}, а слово не сдержано`);
+    if (o.due != null && S.tick > o.due) oathEnd(S, o, K.lapse ? K.lapse[0] : 'broken', K.lapse ? K.lapse[1] : `срок вышел ${date(o.due, S.climate)}, а слово не сдержано`);
   }
 }
 // a death (60-step): the giver's words pass to his heir or end; the words given to the dead pass to his heir or end
@@ -243,7 +255,7 @@ function oathsOnDeath(S, a) {
 // the heir the player goes on with takes up the dead hero's words that pass to an heir
 function oathsHeroHeir(S, H0, H) {
   if (!S.oaths) return;
-  for (const o of S.oaths) if (o.st === 'open' && o.by === H0.id) {
+  for (const o of S.oaths) if (o.st === 'open' && o.by === H0.id && o.k !== 'testament') { // a testament is carried out by the split of the store
     if (o.inh !== 'none' && o.to !== H.id) oathPass(S, o, 'by', S._a.get(H.id));
     else oathEnd(S, o, 'void', o.to === H.id ? 'обещанное и так переходит к наследнику' : 'слово кончилось со смертью');
   }
@@ -299,4 +311,33 @@ function heroOaths(S) {
   const mine = (S.oaths || []).filter(o => o.by === H.id && o.st === 'open').length;
   return { given, owed, done, can: !!a && !H.dead && mine < OATH_MAX, max: OATH_MAX, open: mine,
     kinds: Object.entries(OATH_KINDS).filter(([, K]) => K.ready && !K.src && K.cmd !== false).map(([k, K]) => ({ k, word: K.word, ...(k === 'grain' && { grain: OATH_GRAIN.slice() }), days: OATH_DAYS.slice() })) };
+}
+
+/* --- Ш5 «мир»: the words that the world itself carries out --- */
+// the split of a dead man's store among his children: by his testament, if he left one and its heir is among them
+// (null: no testament, the split stays the custom's); the testament is kept by the split itself
+function testamentShares(S, a, kids) {
+  const o = S.oaths && S.oaths.find(x => x.k === 'testament' && x.st === 'open' && x.by === a.id);
+  if (!o || !kids.some(k => k.id === o.to)) return null;
+  const sh = clamp(o.what.share || 0.6, 0, 1), rest = (1 - sh) / kids.length, to = S._a.get(o.to);
+  oathEnd(S, o, 'kept', `по завещанию ${to ? nameCase(to, 'dative') : 'наследнику'} отошла большая часть добра`);
+  return k => k.id === o.to ? sh + rest : rest;
+}
+// the vote words for the gathering of village g: their candidates stand, and each giver and his yard vote for them
+function voteWords(S, g) { return S.oaths ? S.oaths.filter(o => o.k === 'vote' && o.st === 'open' && o.what.g === g.id) : null; }
+function voteBound(S, V, m, cands) {
+  for (const o of V) {
+    const by = S._a.get(o.by); if (!by) continue;
+    if (m.id === by.id || m.spouse === by.id || ((m.mother === by.id || m.father === by.id) && m.age >= 16)) { const c = cands.find(x => x.id === o.to); if (c) return c; }
+  }
+  return null;
+}
+// after the gathering: the words were kept by the vote; the winner remembers who stood for him and who against
+function votesDone(S, g, V, W, mem) {
+  for (const o of V) {
+    const by = S._a.get(o.by), c = S._a.get(o.to);
+    if (!by || !mem.includes(by) || !c) { oathEnd(S, o, 'void', 'на сходе не было ни того, кто дал слово, ни того, кому'); continue; }
+    if (W === c) { oathEnd(S, o, 'kept', `${fem(by, 'стоял', 'стояла')} за ${nameCase(c, 'accusative')} на сходе, и ${fem(c, 'его', 'её')} выбрали главой`); bond(S, c, by, 'debt', 'стоял за меня на сходе', 0.5); }
+    else { oathEnd(S, o, 'kept', `${fem(by, 'стоял', 'стояла')} за ${nameCase(c, 'accusative')} на сходе, но выбрали ${nameCase(W, 'accusative')}`); bump(W, by, -0.06); bump(c, by, 0.06); }
+  }
 }

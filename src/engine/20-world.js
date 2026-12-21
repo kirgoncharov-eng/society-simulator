@@ -209,6 +209,7 @@ function succession(S, g, why, old) {
       const weak = W.skill < 0.45;
       const sev = log(S, 'succession', `${old.name} ${VERB[why] || 'уходит'}. ${child ? 'По праву рождения' : 'По праву рода'} «${g.name}» наследует ${W.name}, ${g.dynGen}-е поколение династии ${g.dynName}`, W.x, W.y, g.hue, { why: sent(['в деревне власть наследуется, поэтому выборов нет', child ? `${W.name} — старший ${fem(W, 'сын', 'дочь')} ${nameCase(old, 'genitive')}` : `своих детей у ${nameCase(old, 'genitive')} в деревне нет, и власть переходит к старшему в роду`, `наследнику ${Math.floor(W.age)} лет`, weak ? `способности средние (навык ${P0(W.skill)}): сильные соперники могут не смириться` : `навык ${P0(W.skill)}`]), who: [W.id, old.id], gs: [g.id] });
       refLast(S, W, 'heir', sev.id); powerEvent(S, g, sev.id);
+      if (S.oaths) for (const o of voteWords(S, g)) oathEnd(S, o, 'void', 'власть перешла по роду, схода не было'); // Ш5: no gathering, no vote
       return;
     }
   }
@@ -217,10 +218,14 @@ function succession(S, g, why, old) {
   // the dead leader's heir always stands: his eldest grown child, else the eldest of his line (the big man's son, Sahlins)
   const hc = old && (mem.filter(m => (m.father === old.id || m.mother === old.id) && m.age >= 18).sort((a, b) => b.age - a.age)[0] || mem.filter(m => m !== old && m.age >= 25 && linOf(S, m) === linOf(S, old)).sort((a, b) => b.age - a.age)[0]);
   if (hc && !cands.includes(hc)) cands.push(hc);
+  const V = voteWords(S, g); // Ш5: the hero's word for the gathering (null in a world without words)
+  if (V) for (const o of V) { const c = S._a.get(o.to); if (c && c.group === g.id && !unfree(c) && !cands.includes(c)) cands.push(c); }
   const votes = new Map(cands.map(c => [c.id, 0]));
   const backers = new Map(cands.map(c => [c.id, []]));
   for (const m of mem) {
     let best = cands[0], bv = -9;
+    const bound = V && voteBound(S, V, m, cands);
+    if (bound) best = bound; else
     for (const c of cands) { const v = priestVote(S, g, m, c) + (c.id === m.id ? 0.4 : (m.trust[c.id] || 0)) + c.status * 0.01 + 0.25 * (c.rep || 0) + (kin(m, c) ? 0.3 : 0) + linPull(S, m, c) + (linOf(S, c) === g.foundLin ? 0.15 : 0) + (m.patron === c.id ? 0.4 : 0) + (c === hc ? 0.15 + 0.3 * (g.legit || 0.5) : 0) - (tyrantLine(S, g, c) ? 0.25 : 0) + 0.5 * bondW(m, c); if (v > bv) { bv = v; best = c; } }
     votes.set(best.id, votes.get(best.id) + (m.age > 55 ? 1.5 : 1));
     if (m !== best) backers.get(best.id).push(m);
@@ -228,6 +233,7 @@ function succession(S, g, why, old) {
   const ranked = cands.slice().sort((a, b) => votes.get(b.id) - votes.get(a.id));
   const W = ranked[0], share = votes.get(W.id) / mem.length;
   g.leader = -1; setLeader(S, g, W); g.gen++; g.legit = clamp(share, 0.2, 1);
+  if (V) votesDone(S, g, V, W, mem);
   if (W.job === 'pray') { W.wasPriest = true; g.priestRule = true; } else g.priestRule = false;
   if (g.dynasty) { g.dynasty = false; g.dynName = null; if (g.gov === 'monarch') g.gov = 'chief'; }
   const lead = `${old.name} ${VERB[why] || 'уходит'}`;
