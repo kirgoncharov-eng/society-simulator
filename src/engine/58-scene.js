@@ -108,6 +108,7 @@ function sceneOpen(S, def, c, a) {
   }
   sc.g = def.place ? def.place(S, c, sc) : a.group;
   if (sceneCheck(S, sc)) return null;
+  sceneState(S); // prep may write the scenes' memory, and this may be the hero's very first scene
   if (def.prep && def.prep(S, c, sc, a) === false) return null; // what follows from who was cast: amounts, witnesses
   const opts = [];
   for (const o of def.opts) if (!o.need || o.need(S, c, sc, a)) opts.push([o.id, sceneText(S, sc, o.label), sceneText(S, sc, o.then)]);

@@ -16475,7 +16475,15 @@ const OATH_INH = { none: 'кончается со смертью', heir: 'пер
 const OATH_KINDS = {
   // native, built in Ш1
   grain: { word: 'слово отдать зерно', group: 'word', ready: true, inh: 'heir',
-    text: (S, o) => `отдать ${fmtM(o.what.v)} зерна до ${date(o.due, S.climate)}` },
+    text: (S, o) => `отдать ${fmtM(o.what.v)} зерна до ${date(o.due, S.climate)}`,
+    // Ш5: a villager who owes grain by a word (a loan taken in a scene) gives it back in the last month of the term if
+    // his store allows, as he pays his vow; the hero gives his own by a command (oathKeepCmd)
+    done(S, o) {
+      const a = S._a.get(o.by), b = S._a.get(o.to);
+      if (!a || !b || (S.hero && S.hero.id === a.id) || S.tick < o.due - 30 || a.wealth < o.what.v + 2) return '';
+      a.wealth -= o.what.v; b.wealth += o.what.v;
+      return `${fmtM(o.what.v)} зерна ${fem(a, 'отдал', 'отдала')} ${nameCase(b, 'dative')}`;
+    } },
   // read from their own places (adapters)
   deal: { word: 'ряд', group: 'deal', ready: true, src: 'S.deals' },
   power: { word: 'обещание сходу', group: 'power', ready: true, src: 'S.hero.promises' },
@@ -19471,6 +19479,7 @@ function sceneOpen(S, def, c, a) {
   }
   sc.g = def.place ? def.place(S, c, sc) : a.group;
   if (sceneCheck(S, sc)) return null;
+  sceneState(S); // prep may write the scenes' memory, and this may be the hero's very first scene
   if (def.prep && def.prep(S, c, sc, a) === false) return null; // what follows from who was cast: amounts, witnesses
   const opts = [];
   for (const o of def.opts) if (!o.need || o.need(S, c, sc, a)) opts.push([o.id, sceneText(S, sc, o.label), sceneText(S, sc, o.then)]);

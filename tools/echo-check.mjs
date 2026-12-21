@@ -81,6 +81,7 @@ function live(seed, policy) {
   return { seed, policy, years: (S.tick - t0) / 360, log, gone: Z.done.filter(s => s.st === 'gone').map(s => `${s.key}: ${s.why}`),
     vows: { kept: mine.filter(o => o.k === 'vow' && o.st === 'kept').length, broken: mine.filter(o => o.k === 'vow' && o.st === 'broken').length },
     loans: mine.filter(o => o.k === 'grain').length, owed: (S.oaths || []).filter(o => o.to === h.id && o.k === 'grain').length,
+    back: ['kept', 'broken'].map(st => (S.oaths || []).filter(o => o.to === h.id && o.k === 'grain' && o.st === st).length),
     rep: Math.round((S._a.get(h.id) || { rep: 0 }).rep * 100) / 100, open: V ? V.given.length : 0 };
 }
 
@@ -89,15 +90,15 @@ for (const policy of Object.keys(POLICY)) for (let i = 0; i < WORLDS; i++) runs.
 const fired = {}, byPolicy = {};
 for (const r of runs) {
   for (const e of r.log) fired[e.key] = (fired[e.key] || 0) + 1;
-  const B = byPolicy[r.policy] || (byPolicy[r.policy] = { scenes: 0, years: 0, kept: 0, broken: 0, loans: 0, owed: 0, rep: 0, n: 0, keys: {} });
-  B.scenes += r.log.length; B.years += r.years; B.kept += r.vows.kept; B.broken += r.vows.broken; B.loans += r.loans; B.owed += r.owed; B.rep += r.rep; B.n++;
+  const B = byPolicy[r.policy] || (byPolicy[r.policy] = { scenes: 0, years: 0, kept: 0, broken: 0, loans: 0, owed: 0, back: [0, 0], rep: 0, n: 0, keys: {} });
+  B.scenes += r.log.length; B.years += r.years; B.kept += r.vows.kept; B.broken += r.vows.broken; B.loans += r.loans; B.owed += r.owed; B.back[0] += r.back[0]; B.back[1] += r.back[1]; B.rep += r.rep; B.n++;
   for (const e of r.log) B.keys[e.key] = (B.keys[e.key] || 0) + 1;
 }
 const lines = [];
 lines.push(`Миров на манеру: ${WORLDS}, лет: ${YEARS}. Сцены фрагмента по числу показов:`);
 for (const k of SLICE) lines.push(`- ${k}: ${fired[k] || 0}`);
-lines.push('', '| манера | сцен в год | обеты сдержаны | обеты нарушены | долгов взял | ему должны | имя (среднее) |', '|---|---|---|---|---|---|---|');
-for (const [p, B] of Object.entries(byPolicy)) lines.push(`| ${p} | ${(B.scenes / B.years).toFixed(1)} | ${B.kept} | ${B.broken} | ${B.loans} | ${B.owed} | ${(B.rep / B.n).toFixed(2)} |`);
+lines.push('', '| манера | сцен в год | обеты сдержаны | обеты нарушены | долгов взял | ему должны (вернули / нет) | имя (среднее) |', '|---|---|---|---|---|---|---|');
+for (const [p, B] of Object.entries(byPolicy)) lines.push(`| ${p} | ${(B.scenes / B.years).toFixed(1)} | ${B.kept} | ${B.broken} | ${B.loans} | ${B.owed} (${B.back[0]} / ${B.back[1]}) | ${(B.rep / B.n).toFixed(2)} |`);
 console.log(lines.join('\n'));
 // a few whole lives as the chronicle reads them
 const stories = [];
@@ -119,6 +120,9 @@ assert.ok(byPolicy.honest.kept > byPolicy.braggart.kept, 'the honest keep more v
 assert.ok(byPolicy.honest.rep > byPolicy.braggart.rep, 'the honest have the better name');
 assert.ok(Object.values(byPolicy).some(B => B.loans > 0), 'somebody borrows to keep his vow');
 assert.ok(byPolicy.neighbour.owed > 0, 'the neighbour has a boaster in his debt');
+// a villager who borrowed from the hero gives it back when his store allows: not every such word ends broken
+const back = Object.values(byPolicy).reduce((s, B) => [s[0] + B.back[0], s[1] + B.back[1]], [0, 0]);
+assert.ok(back[0] + back[1] === 0 || back[0] > 0, `nobody ever gives the hero his grain back: ${back}`);
 // 3: few scenes a year
 for (const [p, B] of Object.entries(byPolicy)) assert.ok(B.scenes / B.years <= 8, `${p}: not a circus (${(B.scenes / B.years).toFixed(1)} a year)`);
 console.log('echo-check: ок');
