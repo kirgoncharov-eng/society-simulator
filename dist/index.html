@@ -4196,6 +4196,7 @@ function succession(S, g, why, old) {
       const weak = W.skill < 0.45;
       const sev = log(S, 'succession', `${old.name} ${VERB[why] || 'уходит'}. ${child ? 'По праву рождения' : 'По праву рода'} «${g.name}» наследует ${W.name}, ${g.dynGen}-е поколение династии ${g.dynName}`, W.x, W.y, g.hue, { why: sent(['в деревне власть наследуется, поэтому выборов нет', child ? `${W.name} — старший ${fem(W, 'сын', 'дочь')} ${nameCase(old, 'genitive')}` : `своих детей у ${nameCase(old, 'genitive')} в деревне нет, и власть переходит к старшему в роду`, `наследнику ${Math.floor(W.age)} лет`, weak ? `способности средние (навык ${P0(W.skill)}): сильные соперники могут не смириться` : `навык ${P0(W.skill)}`]), who: [W.id, old.id], gs: [g.id] });
       refLast(S, W, 'heir', sev.id); powerEvent(S, g, sev.id);
+      if (S.oaths) for (const o of voteWords(S, g)) oathEnd(S, o, 'void', 'власть перешла по роду, схода не было'); // Ш5: no gathering, no vote
       return;
     }
   }
@@ -4204,10 +4205,14 @@ function succession(S, g, why, old) {
   // the dead leader's heir always stands: his eldest grown child, else the eldest of his line (the big man's son, Sahlins)
   const hc = old && (mem.filter(m => (m.father === old.id || m.mother === old.id) && m.age >= 18).sort((a, b) => b.age - a.age)[0] || mem.filter(m => m !== old && m.age >= 25 && linOf(S, m) === linOf(S, old)).sort((a, b) => b.age - a.age)[0]);
   if (hc && !cands.includes(hc)) cands.push(hc);
+  const V = voteWords(S, g); // Ш5: the hero's word for the gathering (null in a world without words)
+  if (V) for (const o of V) { const c = S._a.get(o.to); if (c && c.group === g.id && !unfree(c) && !cands.includes(c)) cands.push(c); }
   const votes = new Map(cands.map(c => [c.id, 0]));
   const backers = new Map(cands.map(c => [c.id, []]));
   for (const m of mem) {
     let best = cands[0], bv = -9;
+    const bound = V && voteBound(S, V, m, cands);
+    if (bound) best = bound; else
     for (const c of cands) { const v = priestVote(S, g, m, c) + (c.id === m.id ? 0.4 : (m.trust[c.id] || 0)) + c.status * 0.01 + 0.25 * (c.rep || 0) + (kin(m, c) ? 0.3 : 0) + linPull(S, m, c) + (linOf(S, c) === g.foundLin ? 0.15 : 0) + (m.patron === c.id ? 0.4 : 0) + (c === hc ? 0.15 + 0.3 * (g.legit || 0.5) : 0) - (tyrantLine(S, g, c) ? 0.25 : 0) + 0.5 * bondW(m, c); if (v > bv) { bv = v; best = c; } }
     votes.set(best.id, votes.get(best.id) + (m.age > 55 ? 1.5 : 1));
     if (m !== best) backers.get(best.id).push(m);
@@ -4215,6 +4220,7 @@ function succession(S, g, why, old) {
   const ranked = cands.slice().sort((a, b) => votes.get(b.id) - votes.get(a.id));
   const W = ranked[0], share = votes.get(W.id) / mem.length;
   g.leader = -1; setLeader(S, g, W); g.gen++; g.legit = clamp(share, 0.2, 1);
+  if (V) votesDone(S, g, V, W, mem);
   if (W.job === 'pray') { W.wasPriest = true; g.priestRule = true; } else g.priestRule = false;
   if (g.dynasty) { g.dynasty = false; g.dynName = null; if (g.gov === 'monarch') g.gov = 'chief'; }
   const lead = `${old.name} ${VERB[why] || 'уходит'}`;
@@ -19911,8 +19917,20 @@ const OATH_KINDS = {
       }
       return '';
     } },
-  vote: { word: 'слово голоса на сходе', group: 'power', ready: false, step: 'Ш5' },
-  testament: { word: 'завещание', group: 'testament', ready: false, step: 'наследование' },
+  // Ш5, третья партия «мир»: given only in scenes (58-scenes-mir), never by a command
+  // a vote at the gathering that will choose the next head: what = { g }, the candidate is o.to. The succession of the
+  // village (20-world) counts it: the giver and his yard vote for the candidate, and the word is kept by the vote itself;
+  // no gathering within the term and it lapses
+  vote: { word: 'слово голоса на сходе', group: 'power', ready: true, cmd: false, inh: 'none', lapse: ['void', 'старый глава жив: выбирать было некого'],
+    text: (S, o) => { const g = S._g.get(o.what.g); return `стоять на сходе${g ? ` «${g.name}»` : ''} за ${nameCase(personOf(S, o.to) || { name: '?' }, 'accusative')}, когда будут выбирать главу`; } },
+  // a surety: the giver answers before the village for a newcomer (o.to) for a year; the scenes of «мир» end it when the
+  // newcomer shows what he is; with nothing against him by the term it is kept
+  surety: { word: 'поручительство', group: 'deal', ready: true, cmd: false, inh: 'none', lapse: ['kept', 'за год за пришлым ничего худого не числится'],
+    text: (S, o) => { const g = S._g.get(o.what.g); return `отвечать за ${nameCase(personOf(S, o.to) || { name: '?' }, 'accusative')} перед${g ? ` «${g.name}»` : ' деревней'} до ${date(o.due, S.climate)}`; } },
+  // a testament said before the family: what = { share } of what the children inherit goes first to o.to; kept at the
+  // giver's death by the split of his store (60-step, testamentShares); taken back openly, it is broken
+  testament: { word: 'завещание', group: 'testament', ready: true, cmd: false, inh: 'none',
+    text: (S, o) => `оставить ${nameCase(personOf(S, o.to) || { name: '?' }, 'dative')} большую часть своего добра` },
   ban: { word: 'запрет', group: 'ban', ready: false, step: 'обычаи' },
   // Ш3. A confidence belongs to the speaker, not to their heir.
   silence: { word: 'слово молчать', group: 'secret', ready: true, inh: 'none',
@@ -20076,7 +20094,7 @@ function oathsDay(S) {
       else if (S.tick > o.due) oathEnd(S, o, 'kept', 'срок прошёл, тайну так и не выдали');
       continue;
     }
-    if (o.due != null && S.tick > o.due) oathEnd(S, o, 'broken', `срок вышел ${date(o.due, S.climate)}, а слово не сдержано`);
+    if (o.due != null && S.tick > o.due) oathEnd(S, o, K.lapse ? K.lapse[0] : 'broken', K.lapse ? K.lapse[1] : `срок вышел ${date(o.due, S.climate)}, а слово не сдержано`);
   }
 }
 // a death (60-step): the giver's words pass to his heir or end; the words given to the dead pass to his heir or end
@@ -20102,7 +20120,7 @@ function oathsOnDeath(S, a) {
 // the heir the player goes on with takes up the dead hero's words that pass to an heir
 function oathsHeroHeir(S, H0, H) {
   if (!S.oaths) return;
-  for (const o of S.oaths) if (o.st === 'open' && o.by === H0.id) {
+  for (const o of S.oaths) if (o.st === 'open' && o.by === H0.id && o.k !== 'testament') { // a testament is carried out by the split of the store
     if (o.inh !== 'none' && o.to !== H.id) oathPass(S, o, 'by', S._a.get(H.id));
     else oathEnd(S, o, 'void', o.to === H.id ? 'обещанное и так переходит к наследнику' : 'слово кончилось со смертью');
   }
@@ -20158,6 +20176,35 @@ function heroOaths(S) {
   const mine = (S.oaths || []).filter(o => o.by === H.id && o.st === 'open').length;
   return { given, owed, done, can: !!a && !H.dead && mine < OATH_MAX, max: OATH_MAX, open: mine,
     kinds: Object.entries(OATH_KINDS).filter(([, K]) => K.ready && !K.src && K.cmd !== false).map(([k, K]) => ({ k, word: K.word, ...(k === 'grain' && { grain: OATH_GRAIN.slice() }), days: OATH_DAYS.slice() })) };
+}
+
+/* --- Ш5 «мир»: the words that the world itself carries out --- */
+// the split of a dead man's store among his children: by his testament, if he left one and its heir is among them
+// (null: no testament, the split stays the custom's); the testament is kept by the split itself
+function testamentShares(S, a, kids) {
+  const o = S.oaths && S.oaths.find(x => x.k === 'testament' && x.st === 'open' && x.by === a.id);
+  if (!o || !kids.some(k => k.id === o.to)) return null;
+  const sh = clamp(o.what.share || 0.6, 0, 1), rest = (1 - sh) / kids.length, to = S._a.get(o.to);
+  oathEnd(S, o, 'kept', `по завещанию ${to ? nameCase(to, 'dative') : 'наследнику'} отошла большая часть добра`);
+  return k => k.id === o.to ? sh + rest : rest;
+}
+// the vote words for the gathering of village g: their candidates stand, and each giver and his yard vote for them
+function voteWords(S, g) { return S.oaths ? S.oaths.filter(o => o.k === 'vote' && o.st === 'open' && o.what.g === g.id) : null; }
+function voteBound(S, V, m, cands) {
+  for (const o of V) {
+    const by = S._a.get(o.by); if (!by) continue;
+    if (m.id === by.id || m.spouse === by.id || ((m.mother === by.id || m.father === by.id) && m.age >= 16)) { const c = cands.find(x => x.id === o.to); if (c) return c; }
+  }
+  return null;
+}
+// after the gathering: the words were kept by the vote; the winner remembers who stood for him and who against
+function votesDone(S, g, V, W, mem) {
+  for (const o of V) {
+    const by = S._a.get(o.by), c = S._a.get(o.to);
+    if (!by || !mem.includes(by) || !c) { oathEnd(S, o, 'void', 'на сходе не было ни того, кто дал слово, ни того, кому'); continue; }
+    if (W === c) { oathEnd(S, o, 'kept', `${fem(by, 'стоял', 'стояла')} за ${nameCase(c, 'accusative')} на сходе, и ${fem(c, 'его', 'её')} выбрали главой`); bond(S, c, by, 'debt', 'стоял за меня на сходе', 0.5); }
+    else { oathEnd(S, o, 'kept', `${fem(by, 'стоял', 'стояла')} за ${nameCase(c, 'accusative')} на сходе, но выбрали ${nameCase(W, 'accusative')}`); bump(W, by, -0.06); bump(c, by, 0.06); }
+  }
 }
 /* ---------- the observer (Н2): what matters to the whole island, and the story of the one you follow ---------- */
 // Rites and border skirmishes of other people's villages fill the common feed: a harvest feast every few years in every
@@ -22847,6 +22894,7 @@ function dealsOf(S, who, all) {
 const SCENE_GAP = 12;               // days between two scenes at least
 const SCENE_FOLLOW = 2;            // a scene that follows straight from the last (the morning after a feast) waits only this
 const SCENE_DONE = 30;              // finished scenes kept for the page and the checks
+const SCENE_CALM = 30;              // the village's own requests (ambient scenes) wait this long after a hero takes up his life
 const SCENES = {};                  // key -> definition
 ASK_OPT.push('d', 'e');
 ASK_DAYS.scene = 4;
@@ -22914,6 +22962,7 @@ function scenesDay(S) {
     const def = SCENES[key];
     if (Z && S.tick - Z.last < (def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue;
     if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool) continue;
+    if (def.ambient && S.tick - (H.since || 0) < SCENE_CALM) continue;
     const c = def.when(S, a);
     if (!c) continue;
     if (def.p !== undefined) {
@@ -22977,7 +23026,7 @@ function sceneResolve(S, a, x, opt, late, said) {
   sc.st = 'done'; sc.opt = opt; sc.end = S.tick; sc.late = late ? 1 : 0;
   let eff = (typeof o.do === 'function' ? o.do(S, sc.c, sc, a) : o.do) || [], text = o.say; // a list, or one drawn from the world now
   if (o.roll) {
-    const p = clamp(typeof o.roll.p === 'function' ? o.roll.p(S, sc.c, sc, a) : o.roll.p, 0, 1), r = dramaRoll(S, `${sc.key}:${sc.id}:${opt}`);
+    const p = clamp(typeof o.roll.p === 'function' ? o.roll.p(S, sc.c, sc, a) : o.roll.p, 0, 1), r = dramaRoll(S, `${sc.key}:${sc.t}:${opt}`);
     sc.roll = { p: Math.round(p * 100) / 100, win: r < p ? 1 : 0 };
     eff = eff.concat(r < p ? o.roll.win || [] : o.roll.lose || []);
     text = r < p ? o.roll.winSay : o.roll.loseSay;
@@ -22997,6 +23046,8 @@ function sceneResolve(S, a, x, opt, late, said) {
 //   · ['trustAll', '=ids', B, d] each of them trusts B by d · ['vow', A, B, {do, v}, days] A vows before c.wit (Ш4)
 //   · ['store', A, v] grain to the village's common store · ['oathGrain', A, B, v, days, '=wit'?] A owes B · ['vowPay', '=vow'] (Ш5)
 //   · ['oathEnd', '=key', 'freed'|'void'|'broken', why] the word ends by the scene (Ш5, «узы»); an option's do may be (S, c, sc, a) -> list
+//   · ['word', kind, A, B, {what}, days|null, '=wit'?] a native word (vote, surety, testament) · ['mend', A, B, why] a feud laid down
+//   · ['herd', A, B, n] cattle from A to B · ['spend', A, v] grain eaten at A's table · ['find', A, v] nobody's grain found (Ш5, «мир»)
 function sceneVal(sc, v) { return typeof v === 'string' && v[0] === '=' ? sc.c[v.slice(1)] : v; }
 function sceneDo(S, sc, eff) {
   const P = r => scenePerson(S, sc, r);
@@ -23034,6 +23085,22 @@ function sceneDo(S, sc, eff) {
       if (o) sc.c.loan = o.id;
     } else if (k === 'vowPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathVowPay(S, o); }
     else if (k === 'oathEnd') { const o = oathById(S, sceneVal(sc, e[1])); if (o && o.st === 'open') oathEnd(S, o, e[2], sceneText(S, sc, e[3])); } // freed, void or broken by the scene
+    else if (k === 'word') { // ['word', kind, A, B, {what}, days | null, '=wit'?]: any native word given in a scene (Ш5 «мир»: vote, surety, testament)
+      const A = P(e[2]), B = P(e[3]); if (!A || !B) continue;
+      const what = { g: sc.g }; for (const f in e[4] || {}) what[f] = sceneVal(sc, e[4][f]);
+      const days = sceneVal(sc, e[5]);
+      const o = oathGive(S, { k: e[1], by: A.id, to: B.id, what, due: days == null ? null : S.tick + days, wit: (e[6] ? sceneVal(sc, e[6]) || [] : []).filter(id => id !== A.id && id !== B.id && S._a.has(id)) });
+      if (o) { sc.c.word2 = o.id; sc.c.word2Text = oathText(S, o); }
+    } else if (k === 'mend') { // ['mend', A, B, why]: a feud or a grudge between A and B is laid down, both ways
+      const A = P(e[1]), B = P(e[2]); if (!A || !B) continue;
+      const why = sceneText(S, sc, e[3]);
+      for (const [x, y] of [[A, B], [B, A]]) {
+        const b = bondOf(x, y); if (b && BOND_W[b[0]] < 0) { delete x.bonds[y.id]; bio(S, x, 'reconcile', `Мирится с ${nameCase(y, 'instrumental')}: ${why}`); }
+        bump(x, y, 0.15); if ((x.trust[y.id] || 0) < 0) x.trust[y.id] = 0;
+      }
+    } else if (k === 'herd') { const A = P(e[1]), B = P(e[2]); if (A && B) sc.c.moved = herdMove(S, A, B, sceneVal(sc, e[3])); } // ['herd', A, B, n]: head of cattle from A to B
+    else if (k === 'find') { const A = P(e[1]); if (A) A.wealth += Math.max(0, sceneVal(sc, e[2])); } // ['find', A, v]: grain that was nobody's comes to A (a dead man's lost store)
+    else if (k === 'spend') { const A = P(e[1]); if (A) A.wealth -= Math.max(0, Math.min(sceneVal(sc, e[2]), A.wealth)); } // ['spend', A, v]: grain eaten at A's table
     else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
     else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathPay(S, o, e[2] === 'all' ? Infinity : sceneVal(sc, e[2])); }
   }
@@ -23451,6 +23518,390 @@ sceneAdd({
       say: '{boaster} на пиру при всех {boaster?обещает|обещает} {=vowText}' }
   ],
   def: 'e', days: 2
+});
+/* ---------- Ш5, третья партия: «мир» — the village around the hero, not the feast and not his need ---------- */
+// The feast and the thin years give words of grain; these scenes come from what the village is: who rules it and who
+// will after the old head, who came to it a stranger, who wronged whom, whose cattle strays, who feuds, and what
+// a father leaves his children. Each is read from the world (the head's age, a newcomer's day of coming, a broken ряд,
+// a feud's bond, the herds, the grown children), and most leave a word in the register that the world itself carries out:
+// - a vote at the gathering (vote): the succession (20-world) counts the giver's yard for his candidate;
+// - a surety for a newcomer (surety): the newcomer shows within a year what he is; the hero answers for him;
+// - a testament (testament): the split of the store at the hero's death (60-step) follows it.
+// They are the village's own requests (ambient): none in the first month of a hero's life (SCENE_CALM), so his own words
+// and their scenes come first. A person busy with an errand of the hero's steward (Ш6, Codex: daylifeBusy) is not called into a scene.
+const mirBusy = (S, id) => typeof daylifeBusy === 'function' && !!daylifeBusy(S, id);
+const mirPw = m => (m.status || 0) * (0.5 + m.ambition);
+const mirAdults = (S, g, a) => g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 18 && !unfree(m) && !mirBusy(S, m.id));
+const mirWit = (S, g, a, skip) => mirAdults(S, g, a).filter(m => !skip.includes(m.id)).sort((x, y) => (y.status || 0) - (x.status || 0) || x.id - y.id).slice(0, 5).map(m => m.id);
+const mirDays = n => `${n} ${pl(n, 'день', 'дня', 'дней')}`;
+const grownKids = (S, a) => S.agents.filter(m => (m.mother === a.id || m.father === a.id) && m.age >= 16);
+
+/* 1. The head is old: a man who wants to rule after him asks the hero's voice at the gathering */
+sceneAdd({
+  key: 'power.vote', ambient: true, who: 'cand', near: ['cand'], p: 0.6, pKey: c => `${c.g}:${c.old}`,
+  when(S, a) {
+    const g = a.group && S._g.get(a.group);
+    if (!g || g.dead || !g.home || g.dynasty || g.leader === a.id || g.members.length < 6 || a.age < 18) return null;
+    const L = S._a.get(g.leader);
+    if (!L || L.age < 55 || echoMem(S, `vote:${g.id}:${L.id}`) || (S.oaths || []).some(o => o.k === 'vote' && o.st === 'open' && o.by === a.id)) return null;
+    const C = mirAdults(S, g, a).filter(m => m !== L && m.age >= 25 && m.age < 62 && m.ambition > 0.45 && m.spouse !== a.id).sort((x, y) => mirPw(y) - mirPw(x) || x.id - y.id);
+    if (!C.length) return null;
+    return { g: g.id, old: L.id, cand: C[0].id, rivalName: C[1] ? C[1].name : '', gname: g.name, oldAge: Math.floor(L.age) };
+  },
+  roles: { cand: (S, c) => c.cand, old: (S, c) => c.old },
+  need(S, c, sc, a) { const g = S._g.get(c.g); return !g || g.leader !== c.old ? 'старый глава уже не правит' : a.group !== c.g ? 'вы уже не в той деревне' : ''; },
+  prep(S, c, sc, a) {
+    S.scenes.mem[`vote:${c.g}:${c.old}`] = 1;
+    const C = S._a.get(c.cand), g = S._g.get(c.g);
+    c.price = clamp(Math.round(C.wealth * 0.15), 1, 8); c.priceT = fmtM(c.price); c.canPay = C.wealth >= c.price + 2 ? 1 : 0;
+    c.wit = mirWit(S, g, a, [c.cand, c.old]);
+    c.yard = 1 + (a.spouse && S._a.has(a.spouse) ? 1 : 0) + grownKids(S, a).filter(m => m.group === a.group).length;
+  },
+  title: '{cand} просит ваш голос: «{old} стар, скоро сход будет выбирать»',
+  why: (S, c) => [`главе «${c.gname}» ${c.oldAge} лет`, '{cand} хочет править после {old.gen}', c.rivalName ? `прочат и других: ${c.rivalName}` : '',
+    c.yard > 1 ? `ваш двор — ${c.yard} ${pl(c.yard, 'голос', 'голоса', 'голосов')}: за кого вы, за того и ваши` : 'ваш голос один, но на сходе считают каждый'],
+  opts: [
+    { id: 'a', label: 'Дать слово: на сходе стоять за {cand.acc}', then: 'Слово до выборов. Победит — {cand} будет вам обязан. Проиграет — новый глава это запомнит.',
+      do: [['word', 'vote', 'hero', 'cand', {}, 720], ['trust', 'cand', 'hero', 0.06]], say: '{hero} обещает {cand.dat} свой голос на сходе' },
+    { id: 'b', label: 'Спросить, чем {cand} отблагодарит', then: 'Голос за зерно. Узнают — назовут продажным.',
+      need: (S, c) => c.canPay,
+      do: [['grain', 'cand', 'hero', '=price'], ['word', 'vote', 'hero', 'cand', { paid: '=price' }, 720]],
+      roll: { p: 0.6, win: [], winSay: '{cand} отсыпает вам {=priceT} зерна за голос, и никто этого не видит',
+        lose: [['rep', 'hero', -0.04], ['trustAll', '=wit', 'hero', -0.04]], loseSay: '{cand} отсыпает вам {=priceT} зерна за голос, и к вечеру деревня шепчется, что ваш голос продаётся' } },
+    { id: 'c', label: 'Ответить, что голос отдадите тому, кто лучше', then: 'Ничего не обещаете. {cand} уйдёт ни с чем.',
+      do: [['trust', 'cand', 'hero', -0.02]], say: '{hero} не обещает {cand.dat} своего голоса' }
+  ],
+  def: 'c', days: 3
+});
+
+/* 2. Another who wants to rule offers grain for the voice already promised */
+sceneAdd({
+  key: 'power.bribe', ambient: true, who: 'rival', near: ['rival', 'cand'], p: 0.5, pKey: c => c.word,
+  when(S, a) {
+    for (const o of S.oaths || []) {
+      if (o.k !== 'vote' || o.st !== 'open' || o.by !== a.id || S.tick - o.t < 30 || echoMem(S, `bribe:${o.id}`)) continue;
+      const g = S._g.get(o.what.g); if (!g || g.dead || a.group !== g.id) continue;
+      const R = mirAdults(S, g, a).filter(m => m.id !== o.to && m.id !== g.leader && m.age >= 25 && m.age < 62 && m.ambition > 0.5 && m.wealth >= 6 && !kin(m, a)).sort((x, y) => mirPw(y) - mirPw(x) || x.id - y.id)[0];
+      if (R && S._a.has(o.to)) return { word: o.id, rival: R.id, cand: o.to, g: g.id };
+    }
+    return null;
+  },
+  roles: { rival: (S, c) => c.rival, cand: (S, c) => c.cand },
+  need: (S, c) => wordOpen(S, c),
+  prep(S, c, sc, a) { S.scenes.mem[`bribe:${c.word}`] = 1; c.price = clamp(Math.round(S._a.get(c.rival).wealth * 0.2), 2, 10); c.priceT = fmtM(c.price); },
+  title: '{rival} отводит вас в сторону: «Отдай голос мне, не прогадаешь»',
+  why: ['вы дали слово стоять на сходе за {cand.acc}', '{rival} даёт {=priceT} зерна, если на сходе вы будете за {rival?него|неё}', 'переметнуться — нарушить слово, и {cand} об этом узнает'],
+  opts: [
+    { id: 'a', label: 'Взять зерно и обещать голос {rival.dat}', then: 'Слово {cand.dat} будет нарушено. Зерно ваше, и {rival} у вас в долгу.',
+      do: [['grain', 'rival', 'hero', '=price'], ['oathEnd', '=word', 'broken', '{hero} {hero?переметнулся|переметнулась} к другому за зерно'], ['word', 'vote', 'hero', 'rival', {}, 720], ['trust', 'rival', 'hero', 0.05]],
+      say: '{hero} берёт у {rival.gen} {=priceT} зерна и обещает голос {rival?ему|ей}, а не {cand.dat}' },
+    { id: 'b', label: 'Отказать: слово уже дано', then: '{rival} уйдёт недовольным. Слово останется в силе.',
+      do: [['trust', 'rival', 'hero', -0.04]], say: '{hero} отказывает {rival.dat}: голос уже обещан' },
+    { id: 'c', label: 'Рассказать {cand.dat} о подкупе', then: '{cand} будет крепче вам верить. {rival} станет вам врагом.',
+      do: [['trust', 'cand', 'hero', 0.08], ['bond', 'rival', 'hero', 'rival', 'выдал мой уговор сопернику', 0.4], ['trust', 'rival', 'hero', -0.06]],
+      say: '{hero} рассказывает {cand.dat}, что {rival} покупает голоса' }
+  ],
+  def: 'b', days: 3
+});
+
+/* 3. A newcomer asks the hero to answer for him before the village */
+sceneAdd({
+  key: 'vouch.ask', ambient: true, who: 'nc', near: ['nc'], cool: 540,
+  when(S, a) {
+    const g = a.group && S._g.get(a.group);
+    if (!g || g.dead || !g.home || a.age < 25 || S.tick - (a.joined || 0) < 360 || !S._a.get(g.leader)) return null;
+    if ((S.oaths || []).some(o => o.k === 'surety' && o.st === 'open' && o.by === a.id)) return null;
+    const N = mirAdults(S, g, a).filter(m => m.age < 56 && S.tick - (m.joined || 0) >= 7 && S.tick - (m.joined || 0) <= 90 && m.id !== g.leader && !kin(m, a) && !echoMem(S, `vouch:${m.id}`)
+      && !(m.spouse && S._a.get(m.spouse) && S._a.get(m.spouse).group === g.id && S.tick - (S._a.get(m.spouse).joined || 0) > 90)) // not one who married in
+      .sort((x, y) => x.joined - y.joined || x.id - y.id)[0];
+    return N ? { nc: N.id, g: g.id, gname: g.name, days: mirDays(S.tick - N.joined) } : null;
+  },
+  roles: { nc: (S, c) => c.nc, head: (S, c) => S._g.get(c.g).leader },
+  prep(S, c, sc, a) { S.scenes.mem[`vouch:${c.nc}`] = 1; c.wit = [c.head = sc.cast.head, ...mirWit(S, S._g.get(c.g), a, [c.nc, sc.cast.head]).slice(0, 3)]; },
+  title: '{nc}, {nc?пришлый|пришлая}, просит вас поручиться за {nc?него|неё}',
+  why: ['{nc} в «{=gname}» всего {=days}, своих здесь нет', 'поручитель отвечает за пришлого перед {head.ins} и всей деревней: что тот натворит, спросят с вас', 'без поручителя пришлому не верят ни в долг, ни в работу'],
+  opts: [
+    { id: 'a', label: 'Поручиться за {nc.acc} перед {head.ins}', then: 'Год вы отвечаете за {nc?него|неё}. Каков человек — станет видно.',
+      do: [['word', 'surety', 'hero', 'nc', {}, 360, '=wit'], ['trust', 'nc', 'hero', 0.12], ['bond', 'nc', 'hero', 'debt', 'поручился за меня, чужого', 0.4]],
+      say: '{hero} ручается за {nc.acc} перед {head.ins}' },
+    { id: 'b', label: 'Отказать: чужого не знаете', then: '{nc} поищет поручителя в другом дворе.',
+      do: [['trust', 'nc', 'hero', -0.03]], say: '{hero} не ручается за {nc.acc}: чужой человек' }
+  ],
+  def: 'b', days: 3
+});
+// what the newcomer turns out to be: thrown once per surety, from his nature
+function vouchTurn(S, o) {
+  const M = sceneState(S).mem, k = `vouchTurn:${o.id}`;
+  if (!(k in M)) { const m = S._a.get(o.to); M[k] = m && dramaRoll(S, k) < clamp(0.25 + 0.5 * m.coop + 0.3 * (m.norm || 0.5) - 0.4 * Math.max(0, m.ambition - 0.6), 0.15, 0.9) ? 1 : 0; }
+  return M[k];
+}
+function vouchWhen(S, a, good) {
+  for (const o of S.oaths || []) {
+    if (o.k !== 'surety' || o.st !== 'open' || o.by !== a.id || S.tick - o.t < 150 || o.due - S.tick < 10 || echoMem(S, `vouchEnd:${o.id}`)) continue;
+    const m = S._a.get(o.to), g = S._g.get(o.what.g);
+    if (!m || !g || g.dead || m.group !== g.id || a.group !== g.id || mirBusy(S, m.id) || vouchTurn(S, o) !== good) continue;
+    return { word: o.id, nc: m.id, g: g.id, gname: g.name, ev: o.ev };
+  }
+  return null;
+}
+/* 4. ...and he stayed and proved himself: he comes with a gift */
+sceneAdd({
+  key: 'vouch.good', ambient: true, who: 'nc', near: ['nc'],
+  when: (S, a) => vouchWhen(S, a, 1),
+  roles: { nc: (S, c) => c.nc },
+  need: (S, c) => wordOpen(S, c),
+  prep(S, c, sc) { S.scenes.mem[`vouchEnd:${c.word}`] = 1; const m = S._a.get(c.nc); c.gift = clamp(Math.round(m.wealth * 0.15), 0, 4); c.giftT = fmtM(c.gift); },
+  title: '{nc} {nc?прижился|прижилась} в «{=gname}» и {nc?пришёл|пришла} к вам с поклоном',
+  why: (S, c) => ['вы ручались за {nc.acc}, и за полгода к {nc?нему|ней} ни у кого нет худого слова', c.gift >= 1 ? '{nc} принёс {=giftT} зерна в благодарность' : '{nc} пришёл с пустыми руками, но с поклоном'],
+  opts: [
+    { id: 'a', label: 'Принять дар', then: 'Поручительство исполнено, зерно ваше.', need: (S, c) => c.gift >= 1,
+      do: [['grain', 'nc', 'hero', '=gift'], ['oathEnd', '=word', 'kept', 'пришлый прижился и отблагодарил поручителя']], say: '{hero} принимает от {nc.gen} {=giftT} зерна' },
+    { id: 'b', label: 'Отказаться от дара: «Ты своё доказал»', then: '{nc} запомнит это крепче любого дара.',
+      do: [['oathEnd', '=word', 'kept', 'пришлый прижился'], ['trust', 'nc', 'hero', 0.1], ['bond', 'nc', 'hero', 'debt', 'поручился за меня и не взял даров', 0.5], ['rep', 'hero', 0.02]],
+      say: '{hero} не берёт даров: «Ты своё доказал»' },
+    { id: 'c', label: 'Принять поклон', then: 'Поручительство исполнено.',
+      do: [['oathEnd', '=word', 'kept', 'пришлый прижился']], say: '{hero} принимает поклон {nc.gen}' }
+  ],
+  def: 'c', days: 3
+});
+/* 5. ...or he took from the common store, and the head asks the one who answered for him */
+sceneAdd({
+  key: 'vouch.bad', ambient: true, who: 'head', near: ['nc', 'head'],
+  when: (S, a) => vouchWhen(S, a, 0),
+  roles: { nc: (S, c) => c.nc, head: (S, c) => S._g.get(c.g).leader },
+  need: (S, c) => wordOpen(S, c),
+  prep(S, c, sc, a) {
+    S.scenes.mem[`vouchEnd:${c.word}`] = 1;
+    const g = S._g.get(c.g), m = S._a.get(c.nc), L = S._a.get(sc.cast.head);
+    if (L.id === m.id || L.id === a.id) return false;
+    // the deed itself: grain gone from the common store (or the head's own bin when the store is empty)
+    const fromStore = g.treasury >= 1.5, v = Math.round(clamp(fromStore ? g.treasury * 0.1 : L.wealth * 0.15, 1, 5) * 10) / 10;
+    if (!fromStore && L.wealth < v) return false;
+    if (fromStore) g.treasury -= v; else L.wealth -= v;
+    m.wealth += v; c.v = v; c.vT = fmtM(v); c.where = fromStore ? 'из общего амбара' : `из закромов ${nameCase(L, 'genitive')}`;
+    m.rep = clamp((m.rep || 0) - 0.05, -1, 1);
+    c.ev = note(S, 'crime', `${m.name} тайком ${fem(m, 'берёт', 'берёт')} ${c.where} ${c.vT} зерна`, m.x, m.y, g.hue, { who: [m.id, L.id], gs: [g.id], causes: [c.ev].filter(Boolean) }).id;
+  },
+  title: '{head} у вашего порога: «{nc?Твой пришлый взял|Твоя пришлая взяла} чужое»',
+  why: ['{nc} тайком {nc?взял|взяла} {=where} {=vT} зерна', 'вы ручались за {nc?него|неё} перед {head.ins}: с поручителя и спрос', 'отречься можно, но тогда ваше слово ничего не стоит'],
+  opts: [
+    { id: 'a', label: 'Вернуть {=vT} из своего: вы ручались', then: 'Ваше слово чего-то стоит. Только зерно своё.', need: (S, c, sc, a) => a.wealth >= c.v,
+      do: [['grain', 'hero', 'head', '=v'], ['oathEnd', '=word', 'kept', 'поручитель заплатил за пришлого'], ['trust', 'head', 'hero', 0.06], ['rep', 'hero', 0.02]],
+      say: '{hero} возвращает {=vT} зерна за {nc.acc}: «Я ручался»' },
+    { id: 'b', label: 'Заставить {nc.acc} вернуть украденное', then: (S, c, sc) => 'Если {nc} вас послушает — дело уладится. Если нет — отвечать вам.',
+      roll: { p: (S, c, sc, a) => clamp(0.3 + 0.6 * trustOf(S, S._a.get(sc.cast.nc), a), 0.1, 0.85),
+        win: [['grain', 'nc', 'head', '=v'], ['oathEnd', '=word', 'kept', 'поручитель заставил пришлого вернуть взятое'], ['trust', 'nc', 'hero', -0.05], ['trust', 'head', 'hero', 0.03]],
+        winSay: '{nc} под вашим взглядом возвращает {=vT} зерна', lose: [['oathEnd', '=word', 'broken', 'пришлый не вернул взятого, а поручитель не заплатил'], ['bond', 'nc', 'hero', 'rival', 'выставил меня вором', 0.4]],
+        loseSay: '{nc} отпирается, и зерна никто не возвращает. Поручительство {hero.gen} ничего не стоило' } },
+    { id: 'c', label: 'Отречься: «Не знал, кого привёл»', then: 'Слово поручителя будет нарушено при всех, кто его слышал.',
+      do: [['oathEnd', '=word', 'broken', 'поручитель отрёкся от пришлого'], ['trust', 'nc', 'hero', -0.1]], say: '{hero} отрекается от {nc.gen}' },
+    { id: 'd', label: 'Промолчать: пусть {head} {head?сам|сама} разбирается', then: 'Молчание поручителя — тоже ответ, и не лучший.',
+      do: [['oathEnd', '=word', 'broken', 'поручитель промолчал, когда с него спросили']], say: '{hero} молчит, когда {head} спрашивает за {nc.acc}' }
+  ],
+  def: 'd', days: 3
+});
+
+/* 6. A ряд was broken in the village and the wronged one lost: he asks the hero to stand by him */
+sceneAdd({
+  key: 'ryad.wronged', ambient: true, who: 'victim', near: ['victim', 'breaker'],
+  when(S, a) {
+    for (const d of S.deals || []) {
+      const B = d.breach; if (!B || S.tick - B.t > 20 || d.g !== a.group || echoMem(S, `wronged:${d.id}`)) continue;
+      if (B.suit === 'restore' || B.by === a.id || B.victim === a.id) continue;
+      const v = S._a.get(B.victim), by = S._a.get(B.by);
+      if (!v || !by || v.group !== a.group || by.group !== a.group || mirBusy(S, v.id)) continue;
+      const wit = (d.mir || []).includes(a.id);
+      if (!wit && !kin(v, a) && trustOf(S, v, a) < 0.3) continue;
+      return { deal: d.id, victim: v.id, breaker: by.id, what: ryadWhat(S, d), wit: wit ? 1 : 0, kinV: kin(v, a) ? 1 : 0, kinB: kin(by, a) ? 1 : 0, suit: B.suit === 'strong' ? 1 : 0, ev: B.suitEv || B.respEv || B.ev };
+    }
+    return null;
+  },
+  roles: { victim: (S, c) => c.victim, breaker: (S, c) => c.breaker },
+  prep(S, c, sc, a) {
+    S.scenes.mem[`wronged:${c.deal}`] = 1;
+    const by = S._a.get(c.breaker); c.fine = Math.round(clamp(by.wealth * 0.2, 0, 4) * 10) / 10; c.fineT = fmtM(c.fine);
+    c.help = clamp(Math.round(a.wealth * 0.1), 1, 4); c.helpT = fmtM(c.help);
+  },
+  title: '{victim} просит вас заступиться: {breaker} нарушил{breaker?|а} ряд',
+  why: (S, c) => [`ряд: ${c.what}`, c.suit ? 'суд оставил правду за {breaker.ins}' : 'до суда дело не дошло', c.wit ? 'вы были видоком, когда рядились' : c.kinV ? 'вы родня {victim.dat}' : '{victim} вам верит',
+    c.kinB ? 'но и {breaker} — ваша родня' : ''],
+  opts: [
+    { id: 'a', label: 'Сказать при всех, как было', then: (S, c) => c.kinB ? 'Встанете против своей родни. Зато правду скажете.' : '{breaker} станет вам врагом. Но слово видока весит.',
+      do: [['trust', 'victim', 'hero', 0.1], ['bond', 'victim', 'hero', 'debt', 'заступился за меня на миру', 0.4], ['trust', 'breaker', 'hero', -0.1], ['bond', 'breaker', 'hero', 'rival', 'встал против меня на миру', 0.4]],
+      roll: { p: (S, c) => (c.wit ? 0.6 : 0.3) + (c.fine >= 0.5 ? 0 : -1),
+        win: [['grain', 'breaker', 'victim', '=fine'], ['rep', 'hero', 0.03]], winSay: '{hero} говорит при всех, как рядились, и {breaker} под взглядами соседей отдаёт {victim.dat} {=fineT}',
+        lose: [['rep', 'hero', 0.01]], loseSay: '{hero} говорит при всех, как было. {breaker} отмахивается, но деревня слышала, кто прав' } },
+    { id: 'b', label: 'Помочь {victim.dat} зерном: {=helpT}', then: 'Ни с кем не ссоритесь. {victim} не забудет.', need: (S, c, sc, a) => a.wealth >= c.help + 1,
+      do: [['grain', 'hero', 'victim', '=help'], ['trust', 'victim', 'hero', 0.08]], say: '{hero} помогает {victim.dat} зерном: {=helpT}' },
+    { id: 'c', label: 'Не встревать', then: (S, c) => c.wit ? 'Видок, который молчит, — тоже ответ. {victim} это запомнит.' : '{victim} уйдёт без заступника.',
+      do: (S, c) => [['trust', 'victim', 'hero', c.wit ? -0.08 : -0.03]], say: '{hero} не встревает в дело {victim.gen} и {breaker.gen}' }
+  ],
+  def: 'c', days: 3
+});
+
+/* 7. Someone's beast strays into the hero's yard: nobody saw it come */
+sceneAdd({
+  key: 'stray.beast', ambient: true, who: 'owner', near: ['owner'], p: 0.3, pKey: c => `${c.y}`, cool: 720,
+  when(S, a) {
+    const d = S.tick % 360, y = Math.floor(S.tick / 360), g = a.group && S._g.get(a.group);
+    if (d < 200 || d > 300 || !g || g.dead || !g.home || echoMem(S, `stray:${y}`)) return null;
+    const O = mirAdults(S, g, a).filter(m => herdOf(m) >= 1.5 && !kin(m, a)).map(m => m.id);
+    return O.length ? { y, owners: O } : null;
+  },
+  roles: { owner: (S, c) => c.owners },
+  prep(S, c, sc) { S.scenes.mem[`stray:${c.y}`] = 1; c.herd = Math.round(herdOf(S._a.get(sc.cast.owner))); },
+  title: 'Скотина {owner.gen} забрела к вам во двор',
+  why: (S, c) => [`у {owner.gen} ${c.herd} ${pl(c.herd, 'голова', 'головы', 'голов')} скота, одной недосчитаются к вечеру`, 'никто не видел, как она к вам пришла', 'пастух уже ищет её по лугам'],
+  opts: [
+    { id: 'a', label: 'Отвести хозяину', then: '{owner} будет благодарен.', do: [['trust', 'owner', 'hero', 0.06]], say: '{hero} отводит скотину {owner.dat}' },
+    { id: 'b', label: 'Отвести и попросить меру зерна за постой', then: 'По обычаю можно. {owner} заплатит, но поморщится.', need: (S, c, sc) => S._a.get(sc.cast.owner).wealth >= 2,
+      do: [['grain', 'owner', 'hero', 1], ['trust', 'owner', 'hero', -0.01]], say: '{hero} возвращает скотину {owner.dat} и берёт меру зерна за постой' },
+    { id: 'c', label: 'Загнать в свой хлев и молчать', then: 'Будет ваша, если никто не узнает. Узнают — назовут вором.',
+      do: [['herd', 'owner', 'hero', 1]],
+      roll: { p: 0.5, win: [], winSay: 'Скотина {owner.gen} стоит теперь в хлеву {hero.gen}. Никто не видел',
+        lose: [['herd', 'hero', 'owner', 1], ['rep', 'hero', -0.05], ['trust', 'owner', 'hero', -0.15], ['bond', 'owner', 'hero', 'rival', 'загнал мою скотину в свой хлев', 0.5]],
+        loseSay: 'Пастух находит скотину {owner.gen} в хлеву {hero.gen}. К вечеру об этом знает вся деревня' } },
+    { id: 'd', label: 'Не трогать: сама уйдёт', then: 'Скотина сама найдёт дорогу.', do: [], say: 'Скотина {owner.gen} уходит со двора {hero.gen} так же, как пришла' }
+  ],
+  def: 'd', days: 2
+});
+
+/* 8. Two neighbours feud, and one asks the hero to make peace between them */
+sceneAdd({
+  key: 'feud.mend', ambient: true, who: 'x', near: ['x', 'y'], cool: 720,
+  when(S, a) {
+    const g = a.group && S._g.get(a.group);
+    if (!g || g.dead || !g.home || a.age < 25) return null;
+    const ms = mirAdults(S, g, a);
+    for (const x of ms.sort((p, q) => trustOf(S, q, a) - trustOf(S, p, a) || p.id - q.id)) {
+      if (trustOf(S, x, a) < 0.15 && !kin(x, a)) continue;
+      for (const id in x.bonds || {}) {
+        const b = x.bonds[id], y = S._a.get(+id);
+        if (!y || y === a || y.group !== g.id || mirBusy(S, y.id) || !(b[0] === 'enemy' || (b[0] === 'rival' && b[2] >= 0.35)) || trustOf(S, y, a) < -0.1) continue;
+        const k = `mend:${Math.min(x.id, y.id)}:${Math.max(x.id, y.id)}`;
+        if (echoMem(S, k)) continue;
+        return { x: x.id, y: y.id, k, enemy: b[0] === 'enemy' ? 1 : 0, cause: b[3] || '', ev: b[5] || null };
+      }
+    }
+    return null;
+  },
+  roles: { x: (S, c) => c.x, y: (S, c) => c.y },
+  prep(S, c, sc, a) {
+    S.scenes.mem[c.k] = 1; // one pair is brought to the hero once
+    const x = S._a.get(c.x), y = S._a.get(c.y);
+    c.cost = 2; c.costT = fmtM(c.cost);
+    c.p = clamp(0.2 + 0.5 * (trustOf(S, x, a) + trustOf(S, y, a)) / 2 + 0.3 * (a.rep || 0) + (c.enemy ? 0 : 0.15) + (kin(x, a) || kin(y, a) ? 0.05 : 0), 0.1, 0.85);
+  },
+  title: '{x} и {y} в ссоре, и {x} просит вас их замирить',
+  why: (S, c) => [c.cause ? `за что: ${c.cause}` : 'старая обида', c.enemy ? 'вражда давняя, до крови недалеко' : 'пока только обида, но она растёт', 'замирять — значит самому встать между ними'],
+  opts: [
+    { id: 'a', label: 'Позвать обоих к своему столу ({=costT} зерна на угощение)', then: 'Удастся — оба будут вам обязаны. Нет — {y} обидится, что вы позвали.',
+      need: (S, c, sc, a) => a.wealth >= c.cost + 1,
+      do: [['spend', 'hero', '=cost']],
+      roll: { p: (S, c) => c.p,
+        win: [['mend', 'x', 'y', 'замирил {hero}'], ['bond', 'x', 'hero', 'debt', 'замирил меня с соседом', 0.35], ['bond', 'y', 'hero', 'debt', 'замирил меня с соседом', 0.35], ['rep', 'hero', 0.03]],
+        winSay: '{x} и {y} пьют из одной чаши за столом {hero.gen}: вражде конец', lose: [['trust', 'y', 'hero', -0.05]], loseSay: '{y} встаёт из-за стола {hero.gen} посреди разговора. Мира не вышло' } },
+    { id: 'b', label: 'Встать на сторону {x.gen}', then: '{x} будет за вас. {y} — против.',
+      do: [['trust', 'x', 'hero', 0.08], ['trust', 'y', 'hero', -0.08], ['bond', 'y', 'hero', 'rival', 'встал на сторону моего врага', 0.35]], say: '{hero} встаёт на сторону {x.gen} в ссоре с {y.ins}' },
+    { id: 'c', label: 'Не встревать: не ваше дело', then: 'Ссора пойдёт своим ходом.', do: [['trust', 'x', 'hero', -0.02]], say: '{hero} не встревает в ссору {x.gen} и {y.gen}' }
+  ],
+  def: 'c', days: 3
+});
+
+/* 9. The hero is getting old: the children ask how he will divide what he has */
+sceneAdd({
+  key: 'kin.share', ambient: true, who: 'elder', near: ['elder'], p: 0.5, pKey: c => `${c.age5}`,
+  when(S, a) {
+    if (a.age < 50 || a.wealth < 8 || (S.oaths || []).some(o => o.k === 'testament' && o.st === 'open' && o.by === a.id)) return null;
+    const age5 = `${a.id}:${Math.floor(a.age / 5)}`;
+    if (echoMem(S, `share:${age5}`)) return null;
+    const K = grownKids(S, a).filter(m => !mirBusy(S, m.id)).sort((x, y) => y.age - x.age || x.id - y.id), here = K.filter(m => m.group === a.group);
+    if (K.length < 2 || !here.length) return null;
+    // the eldest who lives near asks; the other is the one under the hero's roof, else a younger one near, else the eldest away
+    const elder = here[0], rest = K.filter(m => m !== elder);
+    const carer = rest.find(m => m.group === a.group && m.house && m.house === a.house) || rest.filter(m => m.group === a.group).pop() || rest[0];
+    return { age5, elder: elder.id, carer: carer.id, n: K.length, kids: K.map(m => m.id) };
+  },
+  roles: { elder: (S, c) => c.elder, carer: (S, c) => c.carer },
+  prep(S, c, sc, a) { S.scenes.mem[`share:${c.age5}`] = 1; c.have = fmtM(a.wealth); c.wit = c.kids.filter(id => S._a.has(id)).concat(a.spouse && S._a.has(a.spouse) ? [a.spouse] : []); c.lives = S._a.get(c.carer).house === a.house ? 1 : 0; },
+  title: 'Дети спрашивают, как вы поделите своё добро',
+  why: (S, c) => [`у вас ${c.have} запаса и ${c.n} ${pl(c.n, 'взрослый ребёнок', 'взрослых детей', 'взрослых детей')}`, 'по обычаю после смерти всё делят поровну', c.lives ? '{carer} живёт с вами и ходит за хозяйством' : S._a.get(c.carer).age < S._a.get(c.elder).age ? '{carer} — младше' : '{carer} — старше, но живёт своим домом'],
+  opts: [
+    { id: 'a', label: 'Объявить: большая часть — {elder.dat}', then: 'Слово при всей семье. {carer} может затаить обиду и на {elder.acc}, и на вас.',
+      do: [['word', 'testament', 'hero', 'elder', { share: 0.6 }, null, '=wit'], ['trust', 'elder', 'hero', 0.06], ['trust', 'carer', 'hero', -0.06], ['bond', 'carer', 'elder', 'rival', '{hero?отец отдал|мать отдала} {elder.dat} моё', 0.3]],
+      say: '{hero} при всей семье завещает большую часть добра {elder.dat}' },
+    { id: 'b', label: 'Объявить: большая часть — {carer.dat}', then: 'Слово при всей семье. {elder} сочтёт это обидой.',
+      do: [['word', 'testament', 'hero', 'carer', { share: 0.6 }, null, '=wit'], ['trust', 'carer', 'hero', 0.08], ['trust', 'elder', 'hero', -0.06], ['bond', 'elder', 'carer', 'rival', '{hero?отец обошёл|мать обошла} меня ради {carer.gen}', 0.3]],
+      say: '{hero} при всей семье завещает большую часть добра {carer.dat}' },
+    { id: 'c', label: 'Поровну, как велит обычай', then: 'Никого не обидите. Завещания не будет.',
+      do: [['trust', 'elder', 'hero', 0.01], ['trust', 'carer', 'hero', 0.01]], say: '{hero} говорит детям: всё поровну, как велит обычай' }
+  ],
+  def: 'c', days: 3
+});
+
+/* 10. A dispute was judged in the village, and the one who lost asks the hero to stand by him */
+sceneAdd({
+  key: 'court.loser', ambient: true, who: 'loser', near: ['loser', 'winner'], cool: 180,
+  when(S, a) {
+    if (!a.group) return null;
+    for (const e of S.events) {
+      if (S.tick - e.t > 15) break;
+      if (!e.court || !e.lose || (e.gs || [])[0] !== a.group || echoMem(S, `court:${e.id}`)) continue;
+      const l = S._a.get(e.lose), w = S._a.get(e.who.find(id => id !== e.lose));
+      if (!l || !w || l === a || w === a || l.group !== a.group || w.group !== a.group || mirBusy(S, l.id) || (trustOf(S, l, a) < 0.1 && !kin(l, a))) continue;
+      const g = S._g.get(a.group), J = S._a.get(g.leader);
+      return { ev: e.id, loser: l.id, winner: w.id, what: (COURT_KINDS[e.court] || {}).word || '', how: (COURT_KINDS[e.court] || { win: {} }).win[e.out] || '', judge: J && J !== l && J !== w && J !== a ? J.id : null, kinL: kin(l, a) ? 1 : 0, kinW: kin(w, a) ? 1 : 0 };
+    }
+    return null;
+  },
+  roles: { loser: (S, c) => c.loser, winner: (S, c) => c.winner },
+  prep(S, c, sc, a) { S.scenes.mem[`court:${c.ev}`] = 1; c.help = clamp(Math.round(a.wealth * 0.1), 1, 3); c.helpT = fmtM(c.help); c.wit = mirWit(S, S._g.get(sc.g), a, [c.loser, c.winner]); c.judgeName = c.judge ? nameOf(S, c.judge) : ''; },
+  title: '{loser} {loser?проиграл|проиграла} спор {=what} и просит вас заступиться',
+  why: (S, c) => [`спорили {loser} и {winner}; решили: ${c.how}`, c.judgeName ? `судил ${c.judgeName}` : 'судили всем миром', c.kinL ? '{loser} — ваша родня' : '{loser} вам верит', c.kinW ? 'но и {winner} — ваша родня' : ''],
+  opts: [
+    { id: 'a', label: 'Сказать при всех, что рассудили неправо', then: (S, c) => `{loser} будет за вас горой. {winner}${c.judgeName ? ` и ${c.judgeName}` : ''} это запомнят.`,
+      do: (S, c) => [['trust', 'loser', 'hero', 0.1], ['bond', 'loser', 'hero', 'debt', 'встал за меня, когда я проиграл спор', 0.35], ['bond', 'winner', 'hero', 'rival', 'оспорил при всех мою правоту', 0.35], ['trustAll', '=wit', 'hero', c.kinL ? -0.01 : 0.01]]
+        .concat(c.judge ? [['trustAll', [c.judge], 'hero', -0.06]] : []),
+      say: '{hero} при всех говорит, что спор {loser.gen} и {winner.gen} рассудили неправо' },
+    { id: 'b', label: 'Помочь {loser.dat} зерном: {=helpT}', then: 'Тихо и без ссоры. Спор этим не перерешить.', need: (S, c, sc, a) => a.wealth >= c.help + 1,
+      do: [['grain', 'hero', 'loser', '=help'], ['trust', 'loser', 'hero', 0.06]], say: '{hero} помогает {loser.dat} зерном после проигранного спора' },
+    { id: 'c', label: 'Сказать {loser.dat}, что рассудили верно', then: '{loser} обидится. Соседи сочтут вас справедливым.',
+      do: (S, c) => [['trust', 'loser', 'hero', -0.06], ['trust', 'winner', 'hero', 0.04], ['rep', 'hero', 0.01]].concat(c.judge ? [['trustAll', [c.judge], 'hero', 0.03]] : []),
+      say: '{hero} говорит {loser.dat}: рассудили верно' },
+    { id: 'd', label: 'Не встревать', then: '{loser} уйдёт без заступника.', do: [['trust', 'loser', 'hero', -0.02]], say: '{hero} не встревает в спор {loser.gen} и {winner.gen}' }
+  ],
+  def: 'd', days: 3
+});
+
+/* 11. A villager died with nobody to inherit: the hero finds his hidden store, and nobody knows of it */
+// what nobody inherits half goes to the common store and half is lost (60-step): that lost half is what is found here
+sceneAdd({
+  key: 'tempt.hoard', ambient: true, who: 'head', near: ['head'],
+  when(S, a) {
+    const D = S.scenes && S.scenes.mem.hoard;
+    if (!D || S.tick - D.t > 20 || D.g !== a.group || echoMem(S, `hoard:${D.id}`)) return null;
+    const g = S._g.get(D.g); if (!g || g.dead || !g.home || g.leader === a.id || !S._a.get(g.leader)) return null;
+    const poor = mirAdults(S, g, a).filter(m => m.id !== g.leader && m.wealth < 2).sort((x, y) => x.wealth - y.wealth || x.id - y.id)[0];
+    return { dead: D.id, deadName: D.name, deadGen: D.gen, deadWho: D.f ? 'покойной' : 'покойного', v: D.v, vT: fmtM(D.v), g: g.id, gname: g.name, poor: poor ? poor.id : null, ev: D.ev };
+  },
+  roles: { head: (S, c) => S._g.get(c.g).leader, poor: (S, c) => c.poor || S._g.get(c.g).leader },
+  prep(S, c, sc, a) { S.scenes.mem[`hoard:${c.dead}`] = 1; c.hasPoor = c.poor && c.poor !== sc.cast.head ? 1 : 0; },
+  title: 'В избе {=deadWho} {=deadGen} вы нашли закром, о котором никто не знал',
+  why: (S, c) => [`наследников у ${c.deadGen} не осталось: что было на виду, отдали в общий амбар`, `под полом — ещё ${c.vT} зерна`, 'никто не видел, как вы его нашли'],
+  opts: [
+    { id: 'a', label: 'Отнести в общий амбар', then: '{head} узнает, что вы честны и в том, чего никто не видел.',
+      do: [['find', 'hero', '=v'], ['store', 'hero', '=v'], ['trust', 'head', 'hero', 0.06], ['rep', 'hero', 0.02]], say: '{hero} отдаёт в общий амбар найденный закром {=deadWho} {=deadGen}: {=vT} зерна' },
+    { id: 'b', label: 'Отдать {poor.dat}: у {poor?него|неё} пусто', then: 'Зерно пойдёт тому, кому нужнее. В амбар не попадёт.', need: (S, c) => c.hasPoor,
+      do: [['find', 'hero', '=v'], ['grain', 'hero', 'poor', '=v'], ['trust', 'poor', 'hero', 0.12], ['bond', 'poor', 'hero', 'debt', 'отдал мне закром покойного', 0.4]], say: '{hero} отдаёт найденное зерно {poor.dat}' },
+    { id: 'c', label: 'Забрать себе и молчать', then: 'Своё станет больше. Узнают — скажут, что вы обобрали мёртвого.',
+      do: [['find', 'hero', '=v']],
+      roll: { p: 0.65, win: [], winSay: 'Закром {=deadWho} {=deadGen} тихо перекочевал в закрома {hero.gen}',
+        lose: [['store', 'hero', '=v'], ['rep', 'hero', -0.06], ['trust', 'head', 'hero', -0.12], ['bond', 'head', 'hero', 'rival', 'обобрал покойного', 0.4]],
+        loseSay: 'Соседи видели, как {hero} носил{hero?|а} мешки из избы {=deadWho}. {head} велит вернуть всё в общий амбар' } },
+    { id: 'd', label: 'Сказать {head.dat} и пусть решает', then: '{head} решит сам. Зерно уйдёт в общий амбар.', do: [['find', 'hero', '=v'], ['store', 'hero', '=v'], ['trust', 'head', 'hero', 0.03]],
+      say: '{hero} рассказывает {head.dat} о закроме {=deadWho}, и зерно уходит в общий амбар' }
+  ],
+  def: 'd', days: 3
 });
 /* ---------- Ш5, вторая партия: «узы» — words that pass through a wedding, a death and the village's need ---------- */
 // The feast is one place where a word is given; these scenes are the others, each grown from what the world holds:
@@ -26217,8 +26668,9 @@ function removeAgent(S, a, why, departure) {
     legend(S, a, why); shade(S, a, why);
     const kids = S.agents.filter(o => o !== a && (o.mother === a.id || o.father === a.id)), sp = a.spouse && S._a.get(a.spouse);
     const w = Math.max(0, a.wealth), g = S._g.get(a.group);
-    if (kids.length) { for (const k of kids) { k.wealth += w * (sp ? 0.7 : 1) / kids.length; if (w / kids.length > 12) bio(S, k, 'inherit', `Наследует от ${a.sex === 'f' ? 'матери' : 'отца'} ${nameCase(a, 'genitive')} запас ${Math.round(w * (sp ? 0.7 : 1) / kids.length)}`); } if (sp) sp.wealth += w * 0.3; }
-    else if (sp) sp.wealth += w; else if (g) g.treasury += w * 0.5;
+    const will = kids.length && S.oaths ? testamentShares(S, a, kids) : null; // Ш5: a testament said before the family
+    if (kids.length) { for (const k of kids) { k.wealth += will ? w * (sp ? 0.7 : 1) * will(k) : w * (sp ? 0.7 : 1) / kids.length; if (w / kids.length > 12) bio(S, k, 'inherit', `Наследует от ${a.sex === 'f' ? 'матери' : 'отца'} ${nameCase(a, 'genitive')} запас ${Math.round(w * (sp ? 0.7 : 1) / kids.length)}`); } if (sp) sp.wealth += w * 0.3; }
+    else if (sp) sp.wealth += w; else if (g) { g.treasury += w * 0.5; if (S.scenes && S.hero && g.id === (S._a.get(S.hero.id) || {}).group && w >= 4 && a.id !== S.hero.id) S.scenes.mem.hoard = { id: a.id, name: a.name, gen: nameCase(a, 'genitive'), f: a.sex === 'f' ? 1 : 0, g: g.id, v: Math.round(w * 0.5 * 10) / 10, t: S.tick }; } // Ш5: the half that is lost — for the hero to find
     herdInherit(S, a, kids, sp); // Б2: the cattle stays with the heirs
     if (sp) sp.spouse = null;
     const heir = kids.filter(k => k.group === a.group).sort((x, y) => y.age - x.age)[0];
