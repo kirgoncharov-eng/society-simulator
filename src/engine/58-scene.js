@@ -79,7 +79,9 @@ function scenesDay(S) {
   }
   if (Z && (Z.open.length || S.tick - Z.last < SCENE_GAP)) return;
   for (const key in SCENES) {
-    const def = SCENES[key], c = def.when(S, a);
+    const def = SCENES[key];
+    if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool) continue;
+    const c = def.when(S, a);
     if (!c) continue;
     if (def.p !== undefined && dramaRoll(S, `${key}:begin:${S.tick}`) >= def.p) continue;
     if (sceneOpen(S, def, c, a)) return;
@@ -91,18 +93,20 @@ function sceneOpen(S, def, c, a) {
   for (const role in def.roles || {}) {
     const r = def.roles[role];
     if (r === 'hero') continue;
-    const v = r(S, c);
+    const v = r(S, c, sc);
     const id = Array.isArray(v) ? dramaPick(S, `${def.key}:${role}:${S.tick}`, v.filter(i => S._a.has(i) && i !== a.id).sort((x, y) => x - y)) : v;
     if (id == null || !S._a.has(id)) return null;
     sc.cast[role] = id;
   }
   sc.g = def.place ? def.place(S, c, sc) : a.group;
   if (sceneCheck(S, sc)) return null;
+  if (def.prep && def.prep(S, c, sc, a) === false) return null; // what follows from who was cast: amounts, witnesses
   const opts = [];
   for (const o of def.opts) if (!o.need || o.need(S, c, sc, a)) opts.push([o.id, sceneText(S, sc, o.label), sceneText(S, sc, o.then)]);
   if (!opts.some(o => o[0] === def.def)) return null;
   const Z = sceneState(S);
   sc.id = ++Z.id; Z.last = S.tick;
+  if (def.cool) (Z.cool || (Z.cool = {}))[def.key] = S.tick;
   const who = sc.cast[def.who || Object.keys(sc.cast)[0]];
   const x = ask(S, 'scene', { title: sceneText(S, sc, def.title), why: [].concat(sceneText(S, sc, def.why) || []).filter(Boolean), opts, def: def.def, scene: sc.id, who,
     until: S.tick + (def.days || ASK_DAYS.scene), ev: c.ev });
@@ -150,6 +154,7 @@ function sceneResolve(S, a, x, opt, late, said) {
 /* --- the doors: what a scene may do to the world --- */
 // effects: ['trust', A, B, d] A trusts B by d · ['bond', A, B, kind, why, s] · ['grain', A, B, v | '=key' | 'all']
 //   · ['rep', A, d] · ['bio', A, kind, text] · ['mem', key, value] · ['oathDue', '=key', days] · ['oathPay', '=key', 'all' | v]
+//   · ['trustAll', '=ids', B, d] each of them trusts B by d · ['vow', A, B, {do, v}, days] A vows before c.wit (Ш4)
 function sceneVal(sc, v) { return typeof v === 'string' && v[0] === '=' ? sc.c[v.slice(1)] : v; }
 function sceneDo(S, sc, eff) {
   const P = r => scenePerson(S, sc, r);
@@ -164,6 +169,13 @@ function sceneDo(S, sc, eff) {
       const A = P(e[1]), B = P(e[2]); if (!A || !B) continue;
       const want = e[3] === 'all' ? A.wealth : sceneVal(sc, e[3]), v = Math.max(0, Math.min(want, A.wealth));
       A.wealth -= v; B.wealth += v; sc.c.given = Math.round(v * 10) / 10;
+    } else if (k === 'trustAll') { const B = P(e[2]); if (B) for (const id of sceneVal(sc, e[1]) || []) { const A = S._a.get(id); if (A && A !== B) bump(A, B, sceneVal(sc, e[3])); } }
+    else if (k === 'vow') {
+      // ['vow', by, to, {do, v?}, days, '=witnesses' (c.wit by default)]: a vow before the scene's witnesses into the register of words
+      const A = P(e[1]), B = P(e[2]); if (!A || !B) continue;
+      const w = e[3], what = { do: w.do, g: sc.g }; if (w.v !== undefined) what.v = sceneVal(sc, w.v);
+      const o = oathGive(S, { k: 'vow', by: A.id, to: B.id, what, due: S.tick + sceneVal(sc, e[4]), wit: (sceneVal(sc, e[5] || '=wit') || []).filter(id => id !== A.id && id !== B.id && S._a.has(id)) });
+      if (o) { sc.c.vow = o.id; sc.c.vowText = oathText(S, o); }
     } else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
     else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathPay(S, o, e[2] === 'all' ? Infinity : sceneVal(sc, e[2])); }
   }
