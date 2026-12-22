@@ -366,6 +366,7 @@ document.addEventListener('click', async e => {
     BIZ_UI.confirm = cfg;
     BIZ_UI.rev++;
     bizRefreshCard();
+    document.querySelector('#card .biz-confirm')?.scrollIntoView({ block: 'nearest' }); // the card is long: the answer must be in sight
     return;
   }
 
