@@ -230,7 +230,7 @@ function initPainterly3D(T) {
 
         // Cool-warm watercolor shadow lift (warm sepia-slate in noon, misty cool-blue in morning, indigo-umber in evening/rain)
         float shMask = (1.0 - smoothstep(0.0, 0.28, paintL)) * (1.0 - isSky) * (1.0 - isGlow);
-        vec3 baseShadow = mix(vec3(0.025, 0.021, 0.016), vec3(0.020, 0.030, 0.046), uWinter);
+        vec3 baseShadow = mix(vec3(0.017, 0.022, 0.033), vec3(0.020, 0.030, 0.046), uWinter);
         baseShadow = mix(baseShadow, vec3(0.026, 0.033, 0.050), uMorning * 0.82);
         baseShadow = mix(baseShadow, vec3(0.014, 0.018, 0.040), uEvening * 0.85);
         baseShadow = mix(baseShadow, vec3(0.020, 0.025, 0.029), uRain * 0.78);
@@ -239,7 +239,7 @@ function initPainterly3D(T) {
 
         // Hand-tinted watercolor pigment harmony: rich honey-ochre autumn without cartoon neon oversaturation!
         float lumAfter = luma(col);
-        float targetSat = mix(mix(0.92, 0.98, uAutumn), 0.96, uWinter);
+        float targetSat = mix(mix(1.065, 1.06, uAutumn), 0.985, uWinter);
         targetSat = mix(targetSat, 0.76, uRain);
         targetSat = mix(targetSat, 1.04, uEvening * 0.55);
         targetSat = mix(targetSat, 0.84, uMorning * 0.65);
@@ -257,17 +257,17 @@ function initPainterly3D(T) {
         float mistStart = mix(158.0, 90.0, max(uRain, uMorning * 0.95));
         float mistEnd = mix(1180.0, 520.0, max(uRain, uMorning * 0.85));
         float mistK = smoothstep(mistStart, mistEnd, camDist) * (1.0 - isSky) * (1.0 - isGlow);
-        vec3 mistCol = mix(vec3(0.70, 0.65, 0.54), vec3(0.56, 0.62, 0.68), uWinter);
+        vec3 mistCol = mix(vec3(0.62, 0.70, 0.81), vec3(0.56, 0.62, 0.68), uWinter);
         mistCol = mix(mistCol, vec3(0.82, 0.81, 0.76), uMorning * 0.88);
-        mistCol = mix(mistCol, vec3(0.38, 0.32, 0.36), uEvening * 0.75);
+        mistCol = mix(mistCol, vec3(0.54, 0.35, 0.34), uEvening * 0.75);
         mistCol = mix(mistCol, vec3(0.42, 0.46, 0.48), uRain * 0.86);
         mistCol = mix(mistCol, vec3(0.05, 0.08, 0.14), uNight * 0.85);
         float mistStrength = mix(0.18, 0.42, max(uRain * 0.92, uMorning * 0.96)) * uStrength;
         // Light aerial wash behind nearby roofs separates the playing plane
         // from the village beyond. The island overview keeps its own fog.
-        float yardView = 1.0 - smoothstep(52.0, 130.0, uFocus);
-        float behind = smoothstep(uFocus + 6.0, uFocus + 72.0, camDist);
-        float air = yardView * behind * (1.0 - isSky) * (1.0 - isGlow) * 0.105;
+        float yardView = 1.0 - smoothstep(64.0, 162.0, uFocus);
+        float behind = smoothstep(uFocus + 3.0, uFocus + 64.0, camDist);
+        float air = yardView * behind * (1.0 - isSky) * (1.0 - isGlow) * (0.17 + 0.14 * max(uMorning, uRain));
         col = mix(col, mistCol, mistK * mistStrength + air);
 
         // Broad hand-brushed watercolor wash clouding (subtle tonal breathing across lawns, roofs & fields)
@@ -292,7 +292,7 @@ function initPainterly3D(T) {
         inkDay = mix(inkDay, vec3(0.046, 0.044, 0.044), uRain * 0.50);
         vec3 inkNight = vec3(0.016, 0.022, 0.036);
         vec3 inkCol = mix(inkNight, inkDay, dayK);
-        col = mix(col, inkCol, inkMask * uStrength);
+        col = mix(col, inkCol, inkMask * uStrength * (1.0 - yardView * behind * 0.65));
 
         // Soft warm amber halo bleed around evening glowing cabin windows & hearth fires (0 extra texture fetches!)
         col += glowNbr * vec3(1.28, 0.80, 0.32) * (0.48 + max(uNight, uEvening) * 0.82);
