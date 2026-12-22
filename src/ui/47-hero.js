@@ -435,7 +435,7 @@ function heroRender(force) {
   document.body.classList.toggle('campaign', heroOn());
   if (!force && el.contains(document.activeElement) && document.activeElement !== el) return; // do not pull a select from under the hand
   if (HERO_UI.msg && S.tick - (HERO_UI.msgT || 0) > 3) HERO_UI.msg = ''; // the answer has come: the note is stale
-  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}|${typeof oathRenderKey === 'function' ? oathRenderKey() : ''}|${typeof sceneRenderKey === 'function' ? sceneRenderKey() : ''}`;
+  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}|${typeof oathRenderKey === 'function' ? oathRenderKey() : ''}|${typeof sceneRenderKey === 'function' ? sceneRenderKey() : ''}|${typeof daylifeRenderKey === 'function' ? daylifeRenderKey() : ''}`;
   if (!force && k === heroKey) return;
   heroKey = k;
   if (S.hero && S.hero.dead && HERO_UI.waiting && HERO_UI.waiting.since === S.hero.since) { el.innerHTML = heroWaitHtml(); return; }
@@ -454,6 +454,7 @@ function heroRender(force) {
     ${work && typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
     ${typeof heroScenesHtml === 'function' ? heroScenesHtml() : ''}
     ${typeof heroOathsHtml === 'function' ? heroOathsHtml() : ''}
+    ${typeof heroDaylifeHtml === 'function' ? heroDaylifeHtml(a, g) : ''}
     ${pathHtml}
     ${typeof heroRolesHtml === 'function' ? heroRolesHtml(a, g) : ''}
     ${typeof chiefRightsHtml === 'function' ? chiefRightsHtml() : ''}
@@ -607,14 +608,15 @@ function heroPersonActs(o) {
   if (pickOn() && !pickWhy(HERO_UI.pick, a, o)) return `<div class="fbtn"><button type="button" class="main" data-hero-with="${o.id}">${esc(RYAD_TITLE[HERO_UI.pick])} — с ${sexW(o, 'ним', 'ней')}</button></div>`;
   const where = meetHtml(o);
   const oathBlock = typeof oathPersonSectionHtml === 'function' ? oathPersonSectionHtml(o) : '';
-  if (o.group !== a.group) return where + oathBlock;
+  const dlBlock = typeof daylifePersonSectionHtml === 'function' ? daylifePersonSectionHtml(o) : '';
+  if (o.group !== a.group) return where + oathBlock + dlBlock;
   const g = S._g.get(a.group), acts = [];
   if (g && g.home) {
     if (g.fields.some(x => x.owner === o.id && !x.pledge && !x.share)) acts.push(`<button type="button" data-hero-deal="share:${o.id}">Взять поле исполу</button>`);
     if (o.house && !a.house) acts.push(`<button type="button" data-hero-deal="lodge:${o.id}">Проситься на постой</button>`);
     if (o.wealth > 10 && (a.house || g.fields.some(x => x.owner === a.id))) acts.push(`<button type="button" data-hero-deal="pledge:${o.id}">Взять зерна в заклад</button>`);
   }
-  return where + (acts.length ? `<div class="fbtn hero-card-acts">${acts.join('')}</div>` : '') + oathBlock;
+  return where + (acts.length ? `<div class="fbtn hero-card-acts">${acts.join('')}</div>` : '') + oathBlock + dlBlock;
 }
 // КМ11.1: where to find a person today — a request is a visit
 function meetHtml(o, noPast) {
@@ -726,6 +728,7 @@ function heroTick() {
   heroRender(false);
   if (typeof heroGuideTick === 'function') heroGuideTick();
   if (typeof choiceTick === 'function') choiceTick();
+  if (typeof daylifeTick === 'function') daylifeTick();
   if (typeof aimRender === 'function') aimRender(); // ИВ2
 }
 window.__labHero = id => heroBecome(id);
