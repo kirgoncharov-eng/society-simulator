@@ -2997,6 +2997,124 @@ body.full-ui .dl-rule-name,body.full-ui .dl-st-top b,body.full-ui .dl-rep-title 
   .dl-num-inp,.dl-sel{height:38px}
   .camp-season-report{top:62px;left:50%;transform:translateX(-50%);width:min(384px,calc(100vw - 24px));max-height:min(62vh,500px)}
 }
+/* ----- В4: «На уме» и карта (Style V parchment) ----- */
+.camp-chances{position:fixed;top:16px;left:16px;z-index:28;width:min(356px,calc(100vw - 32px));max-height:min(54vh,460px);display:flex;flex-direction:column;border-radius:12px;border:1.5px solid rgba(154,114,54,.48);background:linear-gradient(180deg,rgba(252,246,233,.96),rgba(241,231,206,.95));box-shadow:0 10px 26px rgba(30,22,12,.22);color:#2b2116;backdrop-filter:blur(7px);overflow:hidden}
+.camp-chances[hidden]{display:none}
+.camp-chances.is-min{max-height:none;width:auto;min-width:168px}
+body:not(.drawer-closed) .camp-chances,body.clean-hud .camp-chances,body.exp .camp-chances,body.atl .camp-chances,body.title-screen .camp-chances,body.full-ui .camp-chances,body.talk .camp-chances,body.camp-setup .camp-chances,body.day-scene-focus .camp-chances{display:none}
+.ch-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-bottom:1px solid rgba(154,114,54,.22);background:rgba(218,186,122,.16)}
+.camp-chances.is-min .ch-head{border-bottom:0}
+.ch-htitle{display:flex;align-items:center;gap:6px}
+.ch-htitle em{font:700 14px/1.2 "Source Serif 4",Georgia,serif;font-style:normal;color:#271c10}
+.ch-cnt{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:rgba(166,118,40,.18);color:#6e4914;font:700 11px/1 Inter,system-ui,sans-serif}
+body .ch-min-btn{width:28px;height:28px;border-radius:7px;border:1px solid rgba(138,104,54,.36);background:rgba(255,251,241,.86);color:#5c411c;font:700 15px/1 Inter,system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+body .ch-min-btn:hover{background:#f2e2be}
+.ch-body{padding:8px 10px 10px;overflow:auto}
+.hero-chances{border:1px solid rgba(154,114,54,.34);border-radius:12px;padding:9px 11px;background:linear-gradient(180deg,rgba(250,244,230,.94),rgba(241,231,208,.9));margin:10px 0}
+.hero-chances>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:wrap;color:#2b2116}
+.hero-chances>summary::-webkit-details-marker{display:none}
+.hero-chances>summary::before{content:'▸';display:inline-block;color:#8a6024;transition:transform .15s;flex:0 0 auto;font-size:12px}
+.hero-chances[open]>summary::before{transform:rotate(90deg)}
+body.campaign:not(.full-ui) .hero-pane > details.hero-chances > summary > b{margin-bottom:0}
+.hero-chances>summary>small{margin-left:auto;font:600 11px/1.2 Inter,system-ui,sans-serif;color:#735c3e}
+.ch-pane-box{margin-top:8px}
+.ch-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.ch-row{border:1px solid rgba(138,104,54,.28);border-radius:9px;padding:8px 9px;background:rgba(255,251,242,.88)}
+.ch-row.is-confirm{border-color:rgba(182,126,38,.72);background:linear-gradient(180deg,#fffaf0,#f7ebd2)}
+.ch-row.is-draft{border-color:rgba(76,126,68,.44);background:linear-gradient(180deg,#f7fbf2,#eef5e7)}
+.ch-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:3px}
+.ch-src{font:700 10.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#7c5620}
+.ch-until{font:600 11px/1.2 Inter,system-ui,sans-serif;padding:1px 6px;border-radius:999px;background:rgba(196,134,36,.16);color:#754a0e}
+.ch-title{font:700 13px/1.3 "Source Serif 4",Georgia,serif;color:#261c11;margin-bottom:3px}
+.ch-why{margin:0 0 4px;font:400 12px/1.38 Inter,system-ui,sans-serif;color:#4a3c29}
+.ch-risk{margin:0 0 6px;padding:3px 7px;border-left:2.5px solid #b9772c;background:rgba(198,128,46,.1);border-radius:0 6px 6px 0;font:500 11.5px/1.35 Inter,system-ui,sans-serif;color:#7e4416}
+.ch-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:4px}
+.ch-links{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:500 11.5px/1.2 Inter,system-ui,sans-serif;color:#6c573c}
+.ch-ref{display:inline-flex;align-items:center;gap:3px}
+.ch-ref .evlink{padding:1px 4px;min-height:0;border:0;background:none;font-weight:600;color:#6c4818;text-decoration:underline;text-decoration-color:rgba(140,96,32,.4)}
+.ch-ref.is-rival .evlink{color:#8a2c1c}
+body .ch-link,body.campaign:not(.full-ui) .drawer-shell .ch-link{min-height:26px;padding:2px 8px;border-radius:999px;border:1px solid rgba(138,104,54,.38);background:rgba(255,250,238,.86);color:#654419;font:600 11.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+body .ch-link:hover,body .ch-link.is-on{background:#f1dfba;border-color:#9e6f24;color:#2a1c0b}
+.ch-act{margin-left:auto}
+body .ch-btn,body.campaign:not(.full-ui) .drawer-shell .ch-btn{min-height:30px;padding:4px 11px;border-radius:7px;border:1px solid rgba(138,104,54,.44);background:linear-gradient(180deg,#fbf4e3,#efe0bf);color:#2b1f10;font:600 12px/1.2 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+body .ch-btn:hover:not(:disabled),body.campaign:not(.full-ui) .drawer-shell .ch-btn:hover:not(:disabled){background:linear-gradient(180deg,#fdf8ec,#e6d2a4)}
+body .ch-btn.is-main,body.campaign:not(.full-ui) .drawer-shell .ch-btn.is-main{border-color:#8a5e1b;background:linear-gradient(180deg,#d3a655,#b37f2e);color:#1d1409}
+body .ch-btn.is-main:hover:not(:disabled),body.campaign:not(.full-ui) .drawer-shell .ch-btn.is-main:hover:not(:disabled){background:linear-gradient(180deg,#ddb466,#bf8b38)}
+body .ch-btn.is-ghost,body.campaign:not(.full-ui) .drawer-shell .ch-btn.is-ghost{background:rgba(255,250,238,.8);color:#5c4529}
+.ch-pending{font:600 11px/1.2 Inter,system-ui,sans-serif;color:#3d6b34}
+.ch-confirm{margin-top:8px;padding-top:7px;border-top:1px dashed rgba(154,114,54,.36)}
+.ch-cnote{margin:0 0 5px;font:600 11.5px/1.35 Inter,system-ui,sans-serif;color:#8a4312}
+.ch-clines{list-style:none;margin:0 0 7px;padding:0;display:flex;flex-direction:column;gap:4px}
+.ch-clines li{padding:4px 7px;border-radius:6px;font:500 11.5px/1.35 Inter,system-ui,sans-serif}
+.ch-clines li.tone-warn{background:rgba(198,108,36,.13);border-left:2.5px solid #b55a1c;color:#7a330c}
+.ch-clines li.tone-cost{background:rgba(182,136,44,.14);border-left:2.5px solid #a87b22;color:#5e410d}
+.ch-clines li.tone-info{background:rgba(76,118,142,.12);border-left:2.5px solid #48738c;color:#25495e}
+.ch-cacts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ch-fb{padding:6px 8px;border-radius:8px;font:500 12px/1.35 Inter,system-ui,sans-serif;margin-bottom:7px}
+.ch-fb.tone-wait{background:rgba(196,144,48,.14);border:1px solid rgba(180,128,36,.35);color:#6d4a11}
+.ch-fb.tone-good{background:rgba(68,118,60,.14);border:1px solid rgba(68,118,60,.34);color:#295724}
+.ch-fb.tone-bad{background:rgba(176,54,36,.13);border:1px solid rgba(176,54,36,.42);color:#7e1f12}
+.ch-fb.tone-neutral{background:rgba(138,116,86,.13);border:1px solid rgba(138,116,86,.32);color:#5c4b36}
+.chance-pins{position:absolute;inset:0;pointer-events:none;z-index:22}
+.chance-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;border:none;background:none;padding:0;cursor:pointer;touch-action:manipulation;display:inline-flex;flex-direction:column;align-items:center;gap:2px}
+.chance-pin-pill{padding:3px 9px;border-radius:999px;border:1.2px solid rgba(146,104,42,.72);background:rgba(252,246,232,.95);color:#2c2012;font:600 11.5px/1.2 Inter,system-ui,sans-serif;box-shadow:0 3px 10px rgba(34,24,10,.22);white-space:nowrap}
+.chance-pin.is-active .chance-pin-pill{border-color:#9e6a14;background:linear-gradient(180deg,#fdf4dc,#f1dca9);color:#1f1508;box-shadow:0 4px 14px rgba(154,104,24,.36)}
+.chance-pin-dot{width:9px;height:9px;border-radius:50%;background:#c28b2c;border:1.5px solid #fffaf0;box-shadow:0 2px 5px rgba(34,24,10,.3);order:2}
+body.full-ui .hero-chances{background:var(--card-bg);border-color:var(--line);color:var(--ink)}
+body.full-ui .ch-row{background:rgba(255,255,255,.04);border-color:var(--line)}
+body.full-ui .ch-title{color:var(--ink)}
+@media (pointer:coarse),(max-width:1024px){
+  .camp-chances{top:12px;left:12px;width:min(340px,calc(100vw - 24px));max-height:min(44vh,350px)}
+  body .ch-btn,body.campaign:not(.full-ui) .drawer-shell .ch-btn{min-height:38px;padding:6px 12px}
+  body .ch-link,body.campaign:not(.full-ui) .drawer-shell .ch-link{min-height:34px;padding:4px 10px}
+  body .ch-min-btn{width:36px;height:36px}
+}
+/* ----- В5: Летописец и чёрные лебеди (Style V parchment) ----- */
+.chr-quiet-note{margin:6px 0;padding:7px 10px;border-radius:9px;border:1px solid rgba(138,118,92,.32);background:rgba(246,241,230,.85);font:400 12.5px/1.4 Inter,system-ui,sans-serif;color:#544736}
+.hero-chronicle{border:1px solid rgba(154,114,54,.34);border-radius:12px;padding:9px 11px;background:linear-gradient(180deg,rgba(250,244,230,.94),rgba(241,231,208,.9));margin:10px 0}
+.hero-chronicle>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:wrap;color:#2b2116}
+.hero-chronicle>summary::-webkit-details-marker{display:none}
+.hero-chronicle>summary::before{content:'▸';display:inline-block;color:#8a6024;transition:transform .15s;flex:0 0 auto;font-size:12px}
+.hero-chronicle[open]>summary::before{transform:rotate(90deg)}
+body.campaign:not(.full-ui) .hero-pane > details.hero-chronicle > summary > b{margin-bottom:0}
+.hero-chronicle>summary>small{margin-left:auto;font:600 11px/1.2 Inter,system-ui,sans-serif;color:#735c3e}
+.chr-list{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:360px;overflow:auto}
+.chr-row{border:1px solid rgba(138,104,54,.24);border-radius:8px;padding:7px 9px;background:rgba(255,252,244,.86)}
+.chr-row.is-grief{border-color:rgba(92,86,80,.38);background:rgba(238,235,229,.9)}
+.chr-row-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px}
+.chr-dt{font:600 11px/1.2 Inter,system-ui,sans-serif;color:#786144;letter-spacing:.02em}
+.chr-row.is-grief .chr-dt{color:#544f4a}
+.chr-text{margin:0;font:500 13px/1.42 "Source Serif 4",Georgia,serif;color:#261d13}
+.chr-row.is-grief .chr-text,.camp-chron-voice.is-grief .chr-text,.chr-in-report.is-grief .chr-text{color:#2d2b29}
+.chr-hint{margin:4px 0 0;font:italic 400 12px/1.38 "Source Serif 4",Georgia,serif;color:#6c5538}
+.chr-meta{margin-top:4px;display:flex;justify-content:flex-end}
+.chr-in-report{border-top:1px solid rgba(154,114,54,.26);padding-top:8px}
+.chr-in-report.is-grief{background:rgba(232,229,223,.65);margin:0 -12px -12px;padding:9px 12px 11px;border-top-color:rgba(104,98,92,.32)}
+.chr-in-report.is-grief .dl-rep-kicker{color:#55504a}
+.camp-chron-voice{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:30;width:min(410px,calc(100vw - 32px));padding:9px 12px 10px;border-radius:11px;border:1.2px solid rgba(154,114,54,.44);background:linear-gradient(180deg,rgba(252,247,236,.96),rgba(243,234,212,.95));box-shadow:0 8px 22px rgba(30,22,12,.18);color:#2b2116;backdrop-filter:blur(7px)}
+.camp-chron-voice[hidden]{display:none}
+.camp-chron-voice.is-grief{border-color:rgba(98,92,86,.48);background:linear-gradient(180deg,rgba(243,241,237,.97),rgba(233,230,224,.96))}
+body.clean-hud .camp-chron-voice,body.exp .camp-chron-voice,body.atl .camp-chron-voice,body.title-screen .camp-chron-voice,body.talk .camp-chron-voice,body.camp-setup .camp-chron-voice{display:none}
+.chr-v-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.chr-v-kicker{font:700 10.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#7c5722}
+.camp-chron-voice.is-grief .chr-v-kicker{color:#55504a;letter-spacing:.05em}
+.chr-v-acts{display:flex;align-items:center;gap:6px}
+body .chr-v-x{width:24px;height:24px;border-radius:50%;border:0;background:transparent;color:#6d583d;font:600 17px/1 Inter,system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+body .chr-v-x:hover{background:rgba(138,104,54,.14);color:#2b1f10}
+.swan-pins{position:absolute;inset:0;pointer-events:none;z-index:25}
+.swan-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;border:1.5px solid rgba(148,54,32,.78);border-radius:999px;padding:4px 10px 4px 6px;display:inline-flex;align-items:center;gap:5px;background:linear-gradient(180deg,#fff4ec,#f6dccb);color:#4f1c0e;font:600 12px/1.2 Inter,system-ui,sans-serif;box-shadow:0 4px 14px rgba(48,18,10,.28);cursor:pointer;white-space:nowrap;touch-action:manipulation}
+.swan-pin.is-whale{border-color:rgba(48,96,122,.78);background:linear-gradient(180deg,#f0f7fa,#d8e9f0);color:#1d3f52}
+.swan-pin.is-murrain{border-color:rgba(136,44,44,.82);background:linear-gradient(180deg,#fdf0f0,#f2d4d4);color:#5c1818}
+.swan-pin-badge{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;border-radius:50%;background:rgba(156,48,26,.16);font-size:11px}
+.swan-pin.is-whale .swan-pin-badge{background:rgba(42,96,122,.16)}
+body.full-ui .hero-chronicle,body.full-ui .camp-chron-voice{background:var(--card-bg);border-color:var(--line);color:var(--ink)}
+body.full-ui .chr-row{background:rgba(255,255,255,.04);border-color:var(--line)}
+body.full-ui .chr-text{color:var(--ink)}
+@media (pointer:coarse),(max-width:1024px){
+  .camp-chron-voice{top:62px;width:min(380px,calc(100vw - 24px))}
+  body .chr-v-x{width:34px;height:34px}
+  .swan-pin{min-height:36px;padding:6px 12px 6px 8px}
+}
 /* ----- В6: Своё дело (Style V parchment) ----- */
 .biz-sec{display:flex;flex-direction:column;gap:7px}
 .biz-facts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font:400 12.5px/1.38 Inter,system-ui,sans-serif;color:#2b2116}
@@ -24194,7 +24312,7 @@ function sceneOpen(S, def, c, a) {
   if (def.cool) (Z.cool || (Z.cool = {}))[def.key] = S.tick;
   const who = sc.cast[def.who || Object.keys(sc.cast)[0]];
   const x = ask(S, 'scene', { title: sceneText(S, sc, sceneSay(sc, 'title', def.title)), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean), opts, def: dflt, scene: sc.id, who,
-    until: S.tick + (def.days || ASK_DAYS.scene), ev: c.ev, ...(def.tale && { tale: taleTag(S, c.tale) }) });
+    until: S.tick + (def.days || ASK_DAYS.scene), ev: c.ev, ...(def.tale ? { tale: taleTag(S, c.tale) } : c.mark && taleTag(S, c.mark) ? { tale: { ...taleTag(S, c.mark), echo: 1 } } : {}) });
   sc.ask = x.id;
   Z.open.push(sc);
   if (def.tale) taleAsked(S, sc);
@@ -24330,7 +24448,7 @@ function sceneVoiceTexts(S) {
 /* --- the view: the scenes of the hero for the page and the checks --- */
 function heroScenes(S) {
   const Z = S.scenes; if (!S.hero) return null;
-  const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, ambient: !!(SCENES[sc.key] || {}).ambient, tale: sc.c.tale ? taleTag(S, sc.c.tale) : null, cast: Object.entries(sc.cast).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
+  const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, ambient: !!(SCENES[sc.key] || {}).ambient, tale: sc.c.tale ? taleTag(S, sc.c.tale) : sc.c.mark && taleTag(S, sc.c.mark) ? { ...taleTag(S, sc.c.mark), echo: 1 } : null, cast: Object.entries(sc.cast).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
     opt: sc.opt || null, roll: sc.roll || null, voice: sc.v || 0, why: sc.why || '', ask: sc.ask, ev: sc.ev || null });
   const visible = sc => sc.privateTo == null || sc.privateTo === S.hero.id;
   return { open: Z ? Z.open.filter(visible).map(row) : [], done: Z ? Z.done.filter(visible).map(row) : [], gap: SCENE_GAP, follow: Object.keys(SCENES).filter(k => SCENES[k].follow), next: Z ? Math.max(0, Z.last + SCENE_GAP - S.tick) : 0 };
@@ -27700,7 +27818,7 @@ function taleEnd(S, T, end) {
   Z.done.unshift(T); if (Z.done.length > TALE_DONE) Z.done.length = TALE_DONE;
   if (E.do || E.say) taleAct(S, T, { do: E.do, say: E.say, loud: E.loud ?? !!T.far });
   if (E.heavy && !T.far) chronHeavy(S, E.word); // Ш6: after a grave end the village is quiet for a season
-  const m = E.mark && E.mark(S, T);
+  const m = !T.far && E.mark && E.mark(S, T); // only what he lived through himself comes back to him
   if (m) { Z.marks.unshift({ t: S.tick, hid: S.hero.id, from: T.id, ...m }); if (Z.marks.length > TALE_MARKS) Z.marks.length = TALE_MARKS; }
   const St = S.stats.tales || (S.stats.tales = {}); St[`${T.k}:${end}`] = (St[`${T.k}:${end}`] || 0) + 1;
 }
@@ -27802,6 +27920,7 @@ function taleEffect(S, sc, e, P) {
     ev.closed = true;
   } else if (k === 'hushed') { const ev = S.evArch && S.evArch[sceneVal(sc, e[1])]; if (ev) ev.closed = true; }                                      // ['hushed', '=secret']: it is over, and nobody was told
   else if (k === 'hostile') { const p = sceneVal(sc, e[1]), q = sceneVal(sc, e[2]); if (p && q && p !== q) { const h = key(p, q); S.hostility[h] = clamp((S.hostility[h] || 0) + e[3], 0, 2); } } // ['hostile', '=g1', '=g2', d]
+  else markEffect(S, sc, e, P); // the echoes: castaway, kinknow, settle (58-tales-echo)
 }
 
 /* --- the view: the tales of the hero for the page and the checks --- */
@@ -28036,6 +28155,485 @@ taleAdd({
     died: { word: 'не выжил', heavy: 1, rare: 1, say: 'Корзина стоит пустая. Никто не решается её убрать' },
     away: { word: 'история ушла вместе с людьми', rare: 1 }
   }
+});
+/* ---------- Ш8, третья партия: the tales come back ---------- */
+// An end of a tale leaves a mark (S.tales.marks, 58-tale taleEnd). A year or fifteen later the one who bears it comes to
+// the hero, or to his heir: he has lived on in the world all this time, so what he is now is what the world made of him.
+// One question for one mark, and then it is spent (the foundling has two: at five and at fifteen, def.flag). The marks are old accounts, so they are asked before new requests,
+// but never in a full year, in a quiet after a grave turn or across another tale.
+const MARK_GAP = 270;                // days between two of them
+const MARK_YEAR = CHRON_TOP - 1;     // his own past may come in a full year too, but not as its last question
+const MARK_TERM = 360 * 16;          // an older one is forgotten
+const MARK_SAME = 360 * 12;          // the same echo does not come again in the same words (but every foundling asks: def.each)
+// def: { key, k: the kind of mark, from: years, fit(S, M, a) -> c | null (c holds the ids of the cast), cast: [roles],
+//   near?: [roles of the hero's village], and the rest as in 58-scene }
+function markAdd(def) {
+  const roles = {}; for (const r of def.cast) roles[r] = (S, c) => c[r];
+  sceneAdd({ ...def, key: `mark.${def.key}`, roles, who: def.cast[0], near: def.near || def.cast,
+    when(S, a) {
+      const Z = S.tales; if (!Z || !Z.marks.length || (S.tick + 5) % 15 !== 0 || S.tick - (Z.markT ?? -1e9) < MARK_GAP || taleRoom(S) || taleYear(S) >= MARK_YEAR) return null;
+      if (!def.each && S.tick - ((Z.markK || {})[def.key] ?? -1e9) < MARK_SAME) return null;
+      const hold = chronPace(S, a).hold; if (hold === 'quiet' || hold === 'swan') return null;
+      for (let i = Z.marks.length - 1; i >= 0; i--) { const M = Z.marks[i], c = markFit(S, def, M, a); if (c && dramaRoll(S, `mark:${M.from}`) < 0.25) return c; }
+      return null;
+    },
+    prep(S, c, sc, a) {
+      if (def.prep && def.prep(S, c, sc, a) === false) return false;
+      const M = S.tales.marks.find(m => m.from === c.mark && m.k === c.mk); if (M) M[def.flag || 'used'] = S.tick;
+      S.tales.markT = S.tick; (S.tales.markK ||= {})[def.key] = S.tick;
+    },
+    why: (S, c, sc) => (c.H0 ? [`это было ещё при ${c.H0}`] : []).concat(typeof def.why === 'function' ? def.why(S, c, sc) : def.why) });
+  MARKS[def.key] = def;
+}
+const MARKS = {};
+const markOurs = (S, M) => M.hid === S.hero.id || (S.hero.line || []).some(x => x.id === M.hid);
+const markAgo = d => { const n = Math.round(d / 360); return n < 1 ? 'недавно' : n === 1 ? 'год назад' : `${n} ${pl(n, 'год', 'года', 'лет')} назад`; };
+// does this mark fit the definition today: the context of the scene, or null
+function markFit(S, def, M, a) {
+  const d = S.tick - (M.grown || M.t);
+  if (M[def.flag || 'used'] || ![].concat(def.k).includes(M.k) || d < (def.from ?? 1) * 360 || d > MARK_TERM || !markOurs(S, M)) return null;
+  const c = def.fit(S, M, a); if (!c) return null;
+  const ids = def.cast.map(r => c[r]); if (ids.some(id => !id || id === a.id || !S._a.has(id)) || taleTwins(S, ids) || ids.some(id => taleBusy(S, id))) return null;
+  const H0 = M.hid !== S.hero.id && personOf(S, M.hid), T = taleById(S, M.from);
+  return Object.assign(c, { mark: M.from, mk: M.k, ago: markAgo(S.tick - M.t), Ago: ucFirst(markAgo(S.tick - M.t)), H0: H0 ? nameCase(H0, 'prepositional') : '', H0n: H0 ? H0.name : '', H0f: H0 ? fem(H0, '', 'а') : '', H0found: H0 ? fem(H0, 'нашёл', 'нашла') : '', H0say: H0 ? fem(H0, 'сказал', 'сказала') : '', H0G: H0 ? nameCase(H0, 'genitive') : '', H0stood: H0 ? fem(H0, 'вступился', 'вступилась') : '', ev: (T && T.ev) || undefined, wit: mirWit(S, S._g.get(a.group), a, ids) });
+}
+// for the checks: a mark laid by hand and its scene asked today
+function markStage(S, key, M) {
+  const a = S._a.get(S.hero.id), def = MARKS[key]; if (!a || !def) return null;
+  taleState(S).marks.unshift(M); const c = markFit(S, def, M, a); return c && sceneOpen(S, SCENES[`mark.${key}`], c, a);
+}
+const markDefs = () => Object.fromEntries(Object.entries(MARKS).map(([k, d]) => [k, { opts: d.opts.map(o => o.id), cast: d.cast }]));
+/* --- the doors of the echoes (from taleEffect) --- */
+function markEffect(S, sc, e, P) {
+  const k = e[0];
+  if (k === 'markset') { const M = S.tales.marks.find(m => m.from === sc.c.mark && m.k === sc.c.mk); if (M) M[e[1]] = e[2]; return; } // ['markset', key, value]: the mark remembers it for the next question
+  const A = e[1] && P(e[1]); if (!A) return;
+  if (k === 'castaway') { // ['castaway', A]: one more out of the sea; he lives in A's village and remembers who pulled him out
+    const g = S._g.get(A.group); if (!g || g.dead) return;
+    taleAside(S, `castaway:${sc.id}`, () => {
+      const B = seaBeach(S, g) || A, p = spawn(S, 'sea', {}), used = new Set(g.members.map(id => (S._a.get(id) || {}).name)); let n = 0;
+      while (used.has(p.name) && n++ < 30) p.name = mkName(S);
+      const h = hash01(sc.id * 41 + S.tick); p.sex = h < 0.5 ? 'f' : 'm'; p.age = 19 + Math.round(h * 14); p.bornT = S.tick - p.age * 360; p.x = B.x; p.y = B.y; p.wealth = 0; p.energy = 0.4;
+      p.bio = [[S.tick, 'child', 'Море приносит в лодке без вёсел']];
+      join(S, p, g, g.leader); bond(S, p, A, 'debt', fem(A, 'вытащил меня из лодки', 'вытащила меня из лодки'), 0.8);
+    });
+  } else if (k === 'kinknow') { // ['kinknow', A, '=id']: A knows now whose child he is
+    const B = S._a.get(sceneVal(sc, e[2])); if (B && B !== A) { bump(A, B, 0.35); bump(B, A, 0.45); }
+  } else if (k === 'settle') { // ['settle', A, B]: two who hid marry, or part, if one of them is not free
+    const B = P(e[2]); if (!B) return;
+    if (!A.spouse && !B.spouse && A.sex !== B.sex && !kin(A, B)) { const f = A.sex === 'f' ? A : B; taleAside(S, `settle:${A.id}`, () => marry(S, f, f === A ? B : A)); return; }
+    bump(A, B, -0.3); bump(B, A, -0.3);
+    const M = S.tales.marks.find(m => m.from === sc.c.mark && m.k === 'lovers'), ev = M && M.aff && S.evArch && S.evArch[M.aff]; if (ev) ev.closed = true;
+  }
+}
+const markHere = (S, id, a) => { const p = id && S._a.get(id); return p && p.group === a.group && p.age >= 14 ? p : null; };
+
+/* 1. The one who was taken for a thief, and the store is short again */
+markAdd({
+  key: 'wronged', k: 'wronged', from: 2, cast: ['w'],
+  fit(S, M, a) { const g = S._g.get(a.group), w = markHere(S, M.who, a); return w && g.leader !== a.id && g.treasury > 20 ? { w: w.id, mine: M.mine ? 1 : 0, v: 4 + Math.round(hash01(M.from * 17) * 3) } : null; },
+  prep(S, c) { c.vT = fmtM(c.v); },
+  title: 'В амбаре опять недостача, и на этот раз смотрят на вас',
+  why: (S, c) => ['{=Ago} так же смотрели на {w.acc}. {w?Он|Она} не {w?брал|брала}', c.mine ? (c.H0 ? `показал${c.H0f} на {w.acc} тогда ${c.H0n}` : 'показали на {w.acc} тогда вы') : 'никто тогда не извинился. Даже не заметили, что надо', '{w} стоит в первом ряду и пока молчит'],
+  opts: [
+    { id: 'a', label: '«Это не я»', then: 'Правда. {w} в тот раз {w?говорил|говорила} то же самое.', roll: { p: (S, c, sc, a) => clamp(0.4 + (a.rep || 0) * 0.6 + trustOf(S, S._a.get(sc.cast.w), a) * 0.2, 0.15, 0.85), win: [['rep', 'hero', 0.02]], lose: [['rep', 'hero', -0.08], ['trustAll', '=wit', 'hero', -0.05]],
+      winSay: 'Мешки пересчитывают при всех. Недостача стоит за дверью: её туда поставили, чтобы не споткнуться', loseSay: 'Верят наполовину. Вторая половина верит, что {hero} ловчее, чем казалось' } },
+    { id: 'b', label: (S, c) => (c.H0 ? 'Сказать {w.dat} при всех: тогда было зря' : 'Повиниться перед {w.ins} за тот раз'), then: 'Вас спрашивают про зерно. Вы ответите про другое.', need: (S, c) => !!c.mine, do: [['mend', 'w', 'hero', 'слово, сказанное при всех у амбара'], ['trust', 'w', 'hero', 0.25], ['rep', 'w', 0.12]],
+      say: '«{w} тогда не {w?брал|брала}, — говорит {hero}. — Надо было сказать это в тот же день». Про сегодняшний мешок после этого никто не спрашивает' },
+    { id: 'c', label: 'Посмотреть на {w.acc} и ждать', then: '{w?Он|Она} знает, каково это. Поэтому может и промолчать.', roll: { p: (S, c, sc, a) => clamp(0.45 + trustOf(S, S._a.get(sc.cast.w), a) * 0.5 - (c.mine ? 0.1 : 0), 0.1, 0.9), win: [['bond', 'hero', 'w', 'debt', '{w?заступился|заступилась} за меня у амбара', 0.7], ['rep', 'hero', 0.04], ['rep', 'w', 0.05]], lose: [['trustAll', '=wit', 'hero', -0.04]],
+      winSay: '«Не {hero?он|она}, — говорит {w}. — Я такое лицо помню. Оно было моё». Расходятся быстро и молча', loseSay: '{w} думает долго. «Не знаю, — говорит. — За меня тогда тоже никто не знал»' } },
+    { id: 'd', label: 'Отсыпать недостачу из своего: {=vT}', then: 'Тихо, быстро и очень похоже на признание.', need: (S, c, sc, a) => a.wealth >= c.v + 1, do: [['store', 'hero', '=v'], ['rep', 'hero', -0.05]], say: '{hero} отсыпает {=vT}. Берут с благодарностью, а запоминают не её' }
+  ],
+  def: 'a', days: 3
+});
+
+/* 2. A thief who was let stay has counted every spring */
+markAdd({
+  key: 'spared', k: 'spared', from: 1.5, cast: ['t'],
+  fit(S, M, a) { const t = markHere(S, M.who, a); return t && t.wealth >= 7 ? { t: t.id, v: Math.min(6, Math.floor(t.wealth * 0.4)) } : null; },
+  prep(S, c) { c.vT = fmtN(c.v); },
+  title: 'У ваших ворот стоит {t} с мешком и не стучит',
+  why: ['{=Ago} {t} {t?брал|брала} из общего амбара, и {t?его|её} не выгнали', 'в мешке {=vT}. «Каждую весну {t?считал|считала}, — говорит {t}. — Теперь сходится»', '«В амбар бы, — говорит {t}. — Но я туда {t?один|одна} не хожу»'],
+  opts: [
+    { id: 'a', label: 'Отнести в амбар вдвоём, днём', then: 'При всех. {t?Он|Она} этого боится и за этим {t?пришёл|пришла}.', do: [['store', 't', '=v'], ['rep', 't', 0.12], ['trust', 't', 'hero', 0.12], ['bio', 't', 'aid', 'Возвращает в общий амбар то, что когда-то взято']], say: '{hero} и {t} несут мешок через всю деревню. Никто не спрашивает, что в нём. Двое снимают шапки' },
+    { id: 'b', label: 'Отнести {hero?самому|самой}, ночью', then: 'Счёт сойдётся лишним. Лишнего кладовщики боятся больше, чем пропаж.', do: [['store', 't', '=v'], ['trust', 't', 'hero', 0.18]], say: 'Утром в амбаре на {=vT} больше, чем должно быть. Пересчитывают до вечера и никому не говорят' },
+    { id: 'c', label: 'Взять мешок себе', then: 'Амбар не хватится. {t} поймёт.', do: [['grain', 't', 'hero', '=v'], ['trust', 't', 'hero', -0.25]], say: '«И так можно», — говорит {t}, подумав. Мимо ваших ворот {t?он|она} теперь ходит другой улицей' },
+    { id: 'd', label: '«Давно забыто. Неси домой»', then: 'Забыто всеми, кроме одного человека.', do: [['trust', 't', 'hero', 0.08]], say: '{t} уносит мешок обратно и до темноты ходит с ним по двору, не зная, куда поставить' }
+  ],
+  def: 'd', days: 4
+});
+
+/* 3. A thief who was driven out sends a sack */
+markAdd({
+  key: 'exiled', k: 'exiled', from: 2, cast: ['t'], near: [],
+  fit(S, M, a) { const t = S._a.get(M.who), g = t && t.group && S._g.get(t.group); return t && g && g.home && t.group !== a.group && t.wealth >= 6 ? { t: t.id, v: Math.min(6, Math.floor(t.wealth * 0.4)), where: g.name } : null; },
+  prep(S, c, sc) { c.vT = fmtN(c.v); c.vg = sc.g; },
+  title: 'От {t.gen} передали мешок и ни слова',
+  why: ['принёс прохожий из «{=where}». «Велено в руки», — говорит он и садится ждать', '{=ago} {t.acc} выгнали за общий амбар. Мешок такой же, как тот', 'в мешке {=vT} и камень. Про камень прохожий ничего не знает'],
+  opts: [
+    { id: 'a', label: 'Положить в мешок хлеб и отослать обратно', then: '2 меры. Дорога туда — неделя, а ответа может не быть.', need: (S, c, sc, a) => a.wealth >= 3, do: [['grain', 't', 'hero', '=v'], ['grain', 'hero', 't', 2], ['trust', 't', 'hero', 0.3], ['trust', 'hero', 't', 0.1]], say: '{hero} кладёт в тот же мешок свой хлеб. Камень оставляет себе' },
+    { id: 'b', label: 'Отнести в амбар и сказать, от кого', then: 'Пусть взвесят. Заодно и себя.', do: [['grain', 't', 'hero', '=v'], ['store', 'hero', '=v'], ['rep', 't', 0.15], ['rep', 'hero', 0.02]], say: '{hero} ставит мешок на весы. «От кого?» — спрашивают. {hero} говорит. Весы долго не успокаиваются' },
+    { id: 'c', label: 'Позвать {t.acc} домой', then: 'Деревня вспомнит и мешок, и того, кто просил.', roll: { p: (S, c, sc, a) => clamp(0.5 + (a.rep || 0) * 0.5, 0.2, 0.85), win: [['grain', 't', 'hero', '=v'], ['store', 'hero', '=v'], ['movein', 't', '=vg'], ['bond', 't', 'hero', 'debt', '{hero?вернул|вернула} меня домой', 0.8]], lose: [['grain', 't', 'hero', '=v'], ['trustAll', '=wit', 'hero', -0.04]],
+      winSay: 'Через месяц {t} стоит у ворот с узлом. Пускают. Замок на амбаре меняют, но при {t.pre} об этом не говорят', loseSay: 'Сход говорит «нет», не повышая голоса. Прохожему дают хлеба на обратную дорогу и просят передать, что пересчитали' } },
+    { id: 'd', label: 'Оставить себе и не спрашивать', then: '{=vT}. Камень — в придачу.', do: [['grain', 't', 'hero', '=v']], say: 'Зерно хорошее. Камень {hero} выбрасывает, потом идёт искать и приносит обратно' }
+  ],
+  def: 'd', days: 4
+});
+
+/* 4. The foundling has grown up */
+markAdd({
+  key: 'cradle', k: 'cradle', each: 1, from: 0.1, cast: ['kid'],
+  fit(S, M, a) {
+    const k = M.kid && markHere(S, M.kid, a); if (!k || M.home !== 'hero' && M.v === 'sea' && !M.basket) return null;
+    const m = M.who && S._a.get(M.who);
+    return { kid: k.id, mo: m && m.id !== a.id && m.id !== k.id ? m.id : 0, home: M.home, v: M.v, fish: M.fish, basket: M.basket, y5: M.y5 ? 1 : 0, how: M.how, moN: M.who && personOf(S, M.who) ? personOf(S, M.who).name : '', here: m && m.group === a.group ? 1 : 0 };
+  },
+  prep(S, c) { c.sib = c.home === 'hero' && c.H0 ? 1 : 0; const m = c.mo && S._a.get(c.mo); if (m) for (const [k, p] of [['moD', 'dative'], ['moG', 'genitive'], ['moI', 'instrumental']]) c[k] = nameCase(m, p); c.moF = c.moN && personOf(S, S.tales.marks.find(x => x.from === c.mark && x.k === 'cradle').who); c.moF = c.moF ? fem(c.moF, 'он', 'она') : ''; },
+  title: (S, c) => (c.basket ? '{kid} приносит с чердака корзину: «Чья?»' : c.sib ? '«Мы ведь с тобой не родные», — говорит {kid}, не поднимая глаз' : '«Я ведь не {kid?ваш|ваша}», — говорит {kid}, не поднимая глаз'),
+  why: (S, c) => ['{kid.dat} пятнадцать. До сих пор {kid?он спрашивал|она спрашивала} только, что на ужин', c.home === 'hero' ? (c.y5 ? 'из-за слова «корзина» {kid?он|она} когда-то {kid?дрался|дралась} с соседскими' : 'соседские дети знали это лет с пяти') : c.H0 ? '{kid?вырос|выросла} {kid?он|она} не у вас, но корзину когда-то {=H0found} {=H0n}' : '{kid?вырос|выросла} {kid?он|она} не у вас, но корзину нашли вы. Это тоже помнят', c.v === 'sea' ? '{kid?он|она} весь день {kid?простоял|простояла} на берегу и {kid?вернулся|вернулась} молча' : c.mo ? (c.here ? 'через три двора живёт {=moN}. На праздниках {=moF} всегда садится напротив' : '{=moN} до сих пор передаёт с каждым прохожим поклон. Отдельно — {kid.dat}') : 'спросить больше не у кого'],
+  opts: [
+    { id: 'a', label: 'Рассказать всё, как было', then: (S, c) => (c.H0 ? 'Вы знаете это только с чужих слов. {kid.dat} хватит и таких.' : 'Долго. И начать придётся с того, что была ночь.'), do: (S, c) => [['trust', 'kid', 'hero', 0.2], ['bio', 'kid', 'find', c.v === 'sea' ? 'Узнаёт, что море принесло его семье корзину' : 'Узнаёт, от кого {kid?родился|родилась}'], ...(c.mo ? [['kinknow', 'kid', '=mo']] : [])],
+      say: (S, c) => (c.v === 'sea' ? (c.fish ? '{hero} рассказывает про шторм и достаёт деревянную рыбку. {kid} надевает её на шею и до вечера трогает, на месте ли' : '{hero} рассказывает про шторм и про огонь на воде. {kid} слушает до конца и спрашивает, что на ужин') : c.moN ? '{hero} называет имя. «А, — говорит {kid}. — {=moN}». И по тому, как это сказано, видно, что {kid?он|она} {kid?знал|знала} давно' : '{hero} рассказывает. {kid} кивает в тех местах, которые уже {kid?слышал|слышала} от других') },
+    { id: 'b', label: (S, c) => (c.sib ? '«{kid?Брат|Сестра}. И больше тут говорить не о чем»' : c.home === 'hero' ? '«{kid?Мой|Моя}. И больше тут говорить не о чем»' : '«{kid?Здешний|Здешняя} ты. Чьих ещё надо?»'), then: 'Правда. Только не вся.', roll: { p: (S, c, sc, a) => clamp(0.4 + trustOf(S, S._a.get(sc.cast.kid), a) * 0.4, 0.2, 0.8), win: [['trust', 'kid', 'hero', 0.12]], lose: [['trust', 'kid', 'hero', -0.15]], winSay: '{kid} кивает и идёт за дровами. Дров приносит вдвое больше, чем надо', loseSay: '«Я не об этом {kid?спрашивал|спрашивала}», — говорит {kid}. С этого дня {kid?он|она} спрашивает у других' } },
+    { id: 'c', label: 'Отвести {kid.acc} к {=moD}', then: 'Идти недалеко. Идти будете долго.', need: (S, c) => !!c.mo && !!c.here, do: [['trust', 'kid', 'hero', 0.12], ['kinknow', 'kid', '=mo'], ['tire', 'hero', 0.03]], say: 'Идут молча. {=moN} открывает раньше, чем стучат. {hero} остаётся на улице и разглядывает плетень' },
+    { id: 'd', label: '«А {kid?сам|сама} как думаешь?»', then: 'Ответ у {kid.gen} есть. Давно.', roll: { p: 0.6, win: [['trust', 'kid', 'hero', 0.18]], lose: [['trust', 'kid', 'hero', -0.05]], winSay: '«Думаю, что корзину могли поставить и к другим воротам», — говорит {kid}. И добавляет: «Повезло»', loseSay: '«Думаю, что вам страшно отвечать», — говорит {kid}. {kid?Угадал|Угадала}' } }
+  ],
+  def: 'b', days: 4
+});
+
+/* 5. A person was given for a chest; the one who stayed asks one thing */
+markAdd({
+  key: 'given', k: 'seaman', from: 2, cast: ['t'],
+  fit(S, M, a) {
+    const t = M.how === 'given' && markHere(S, M.who, a), s = t && M.s && personOf(S, M.s); if (!s) return null;
+    const L = S.agents.filter(m => m.sex === s.sex && m.id !== s.id && m.id !== t.id && m.id !== a.id && m.group !== a.group && m.name !== s.name).sort((x, y) => hash01(x.id * 3 + M.from) - hash01(y.id * 3 + M.from)), o = [...new Set(L.map(m => m.name))].slice(0, 2); if (o.length < 2) return null;
+    const r = Math.floor(hash01(M.from * 29 + s.id) * 3), n = o.slice(); n.splice(r, 0, s.name);
+    return { t: t.id, sn: s.name, sf: fem(s, 'его', 'её'), right: 'abc'[r], na: n[0], nb: n[1], nc: n[2] };
+  },
+  title: '«Как {=sf} звали?» — спрашивает {t}',
+  why: ['{=Ago} за чужой сундук отдали человека. {t} с тех пор об этом не {t?говорил|говорила}', '{t} {t?пришёл|пришла} без дела, {t?сел|села} и смотрит на ваши руки', 'в избе хорошо слышно, как остывает печь'],
+  opts: ['a', 'b', 'c'].map(id => ({ id, label: `«{=n${id}}»`, then: 'Имя как имя. {t} ждёт.', do: (S, c) => (c.right === id ? [['trust', 't', 'hero', 0.3], ['rep', 'hero', 0.02]] : [['trust', 't', 'hero', -0.3]]), say: (S, c) => (c.right === id ? '«Да», — говорит {t}. И в первый раз за эти годы остаётся у вас ужинать' : `«Нет, — говорит {t}. — Но имя красивое». И уходит, прикрыв дверь очень аккуратно`) }))
+    .concat([{ id: 'd', label: '«Не помню»', then: 'Честно. Хуже этого только соврать.', do: [['trust', 't', 'hero', -0.05]], say: '«Хорошо, что не {hero?соврал|соврала}, — говорит {t}. — {=sn}». {hero} повторяет вслух. Потом ещё раз' }]),
+  def: 'd', days: 3
+});
+
+/* 6. Those who were not given up see another sail */
+markAdd({
+  key: 'sail', k: 'seaman', from: 2, cast: ['t'],
+  fit(S, M, a) { const t = ['bought', 'stood', 'hidden', 'stayed', 'squared'].includes(M.how) && markHere(S, M.who, a), g = S._g.get(a.group); return t && seaBeach(S, g) && g.members.length < 60 ? { t: t.id, how: M.how, g0: a.group } : null; },
+  title: '{t} {t?пришёл|пришла} с берега: «Там ещё одна лодка»',
+  why: ['в лодке один человек, вёсел нет, и грести ему, видно, было нечем уже давно', '{=Ago} так же вытащили {t.acc}', '«Скажут — чужой рот, — говорит {t}. — Я эти слова знаю. Первые {t?выучил|выучила}»'],
+  opts: [
+    { id: 'a', label: 'Вытащить и взять в деревню', then: 'Ещё один рот. Ещё одни руки. В таком порядке.', do: [['spend', 'hero', 2], ['castaway', 'hero'], ['trust', 't', 'hero', 0.25]], say: '{hero} и {t} вытаскивают лодку. Человек в ней спит и держит во сне верёвку. {t} разжимает ему пальцы и говорит что-то на своём' },
+    { id: 'b', label: 'Пусть решает {t}', then: '{t?Ему|Ей} и жить с этим. Впрочем, вам тоже.', do: [['castaway', 't'], ['rep', 't', 0.06], ['trust', 't', 'hero', 0.15]], say: '{t} долго стоит у воды. «Ко мне, — говорит. — У меня с того раза лавка пустая»' },
+    { id: 'c', label: 'Дать хлеба, вёсла и оттолкнуть', then: '3 меры и два весла. Дальше — море.', need: (S, c, sc, a) => a.wealth >= 4, do: [['spend', 'hero', 3], ['trust', 't', 'hero', -0.25]], say: 'Лодка отходит. {t} стоит в воде по колено и не выходит, пока её видно' },
+    { id: 'd', label: 'Сказать, что вы ничего не видели', then: 'Вы и не видели. Вам сказали.', do: [['trust', 't', 'hero', -0.3]], say: '«Не видели», — повторяет {t}. Ночью на берегу горит огонь. Утром лодки нет, а {t} спит днём' }
+  ],
+  def: 'b', days: 2
+});
+
+/* 7. The seer stops the hero at the gate */
+markAdd({
+  key: 'seer', k: 'seer', from: 1, cast: ['p'],
+  fit(S, M, a) { const p = markHere(S, M.who, a); return p && a.energy > 0.45 ? { p: p.id, how: M.how, hit: M.how === 'true' ? 0.5 : 0.15 } : null; },
+  title: '{p} останавливает вас у ворот: «Сегодня не ходи»',
+  why: (S, c) => [c.how === 'false' ? '{=ago} {p} уже {p?предсказал|предсказала} одному, что не доживёт. Дожил' : c.how === 'cured' ? '{=ago} {p} {p?сказал|сказала} одному, что не доживёт. Вылечили. {p} до сих пор не знает, считается ли' : '{=ago} {p} {p?сказал|сказала} одному, что не доживёт. Сбылось', '«Куда не ходить?» — «Никуда»', 'дел у вас на сегодня три, и все за воротами'],
+  opts: [
+    { id: 'a', label: 'Остаться дома', then: 'Если ничего не случится, вы так и не узнаете почему.', do: [['rest', 'hero', 0.08], ['trust', 'p', 'hero', 0.15]], say: '{hero} сидит дома. Ничего не случается. {p} проходит мимо окна и кивает: вот видишь' },
+    { id: 'b', label: 'Идти', then: 'Дело есть дело. {p} останется стоять у ворот.', roll: { p: (S, c) => 1 - c.hit, win: [], lose: [['tire', 'hero', 0.35], ['trust', 'p', 'hero', 0.1], ['bio', 'hero', 'hurt', 'Не слушает предупреждения и возвращается с перевязанной рукой']], winSay: 'Ничего не случается. Вечером {p} всё ещё стоит у ворот. Видно, что {p?он|она} весь день об этом {p?просил|просила}', loseSay: 'Сук падает туда, где {hero} {hero?стоял|стояла}. Почти туда. Вечером {hero} идёт не домой, а к {p.dat} — показать' } },
+    { id: 'c', label: 'Позвать {p.acc} с собой', then: 'Пусть покажет, куда именно не ходить.', do: [['tire', 'p', 0.05], ['tire', 'hero', 0.03], ['trust', 'p', 'hero', 0.2]], say: '{p} весь день идёт рядом и смотрит вверх. К вечеру оба знают про облака больше, чем хотели' },
+    { id: 'd', label: '«Кому ты ещё сегодня это {p?сказал|сказала}?»', then: 'Нехороший вопрос. Ответ может быть хуже.', do: (S, c) => (c.how === 'false' ? [['rep', 'p', -0.03]] : [['trust', 'p', 'hero', 0.08]]), say: (S, c) => (c.how === 'false' ? '«Всем, — говорит {p}. — Я теперь всем говорю. На всякий случай»' : '«Только тебе», — говорит {p}. Лучше бы всем') }
+  ],
+  def: 'b', days: 2
+});
+
+/* 8. The bear cub of the village has grown */
+markAdd({
+  key: 'pet', k: 'pet', from: 1.5, cast: ['y'],
+  fit(S, M, a) { const y = markHere(S, M.who, a); return y ? { y: y.id, goats: herdOf(y) >= 2 ? 1 : 0 } : null; },
+  title: 'Во двор к {y.dat} пришёл медведь и лёг',
+  why: ['{=ago} он помещался в корыто', 'лежит поперёк крыльца. {y} стоит в избе и говорит с ним через окно', 'соседи уже взяли вилы и не знают, что с ними делать'],
+  opts: [
+    { id: 'a', label: 'Накормить: 3 меры', then: 'Сытый уйдёт. Или решит, что дома.', need: (S, c, sc, a) => a.wealth >= 4, do: [['spend', 'hero', 3]], roll: { p: 0.6, win: [['trust', 'y', 'hero', 0.15], ['trustAll', '=wit', 'hero', 0.03]], lose: [['cull', 'y', 2], ['trustAll', '=wit', 'hero', -0.03]], winSay: 'Медведь ест, зевает и уходит в лес, не оглянувшись. {y} машет ему тряпкой', loseSay: (S, c) => (c.goats ? 'Медведь ест, спит и живёт до осени. Коз у {y.gen} к осени меньше. Гуси его по-прежнему бьют' : 'Медведь ест, спит и живёт до осени. Гуси его по-прежнему бьют') } },
+    { id: 'b', label: 'Идти с вилами', then: (S, c) => (c.H0 ? 'Вилы он помнит. Вас — нет.' : 'Он вас помнит. Вилы — нет.'), roll: { p: 0.6, win: [['trust', 'y', 'hero', -0.35], ['refund', 5]], lose: [['tire', 'hero', 0.35], ['trust', 'y', 'hero', -0.15]], winSay: 'Его берут во дворе, где он вырос. {y} не выходит на улицу до следующей луны', loseSay: 'Медведь встаёт, и все вспоминают про дела. Уходит он через забор и вместе с забором. {hero} отделывается рукой' } },
+    { id: 'c', label: 'Выйти к нему {hero?самому|самой} и почесать за ухом', then: 'Раньше помогало. Ухо тогда было меньше.', roll: { p: 0.7, win: [['trust', 'y', 'hero', 0.2], ['rep', 'hero', 0.05], ['bio', 'hero', 'find', 'Уводит со двора медведя, взяв его за ухо']], lose: [['tire', 'hero', 0.4]], winSay: '{hero} чешет. Медведь вздыхает, встаёт и идёт к лесу. Гуся по дороге обходит', loseSay: 'Помогает не сразу. Сначала медведь обнимает {hero.acc}, как родню. Рёбра потом болят до жатвы' } },
+    { id: 'd', label: 'Вывести {y.acc} через окно и оставить ему двор', then: 'До утра. Кладовую он найдёт сам.', do: [['spend', 'y', 3], ['trust', 'y', 'hero', 0.08]], say: 'Утром медведя нет, кладовая пуста, а калитка закрыта. {y} клянётся, что закрывал не {y?он|она}' }
+  ],
+  def: 'd', days: 2
+});
+
+/* 9. The two of the lights ask for one more lie */
+markAdd({
+  key: 'lovers', k: 'lovers', from: 0.6, cast: ['x', 'y'],
+  fit(S, M, a) { const x = M.how === 'hid' && markHere(S, M.who, a), y = x && markHere(S, M.b, a); if (!y || y.spouse === x.id) return null; const m = x.spouse && S._a.get(x.spouse); return { x: x.id, y: y.id, wed: x.spouse || y.spouse ? 1 : 0, sp: m && m.id !== a.id ? m.name : '' }; },
+  title: (S, c) => (c.H0 ? '{x} просит вас соврать, как когда-то {=H0n}' : '{x} просит вас соврать ещё раз'),
+  why: (S, c) => [c.H0 ? '{=Ago} {=H0n} {=H0say} всей деревне, что огни жгут Прежние' : '{=Ago} вы сказали всей деревне, что огни жгут Прежние', c.sp ? '«{=sp} спрашивает, где я {x?был|была} вчера, — говорит {x}. — Скажи, что у тебя»' : '«Дома спрашивают, где я {x?был|была} вчера, — говорит {x}. — Скажи, что у тебя»', 'под мышкой у {x.gen} кадушка груздей. Это вам'],
+  opts: [
+    { id: 'a', label: '«{x?Был|Была} у меня. Солили грибы»', then: 'Грибы хотя бы настоящие.', roll: { p: 0.65, win: [['bond', 'x', 'hero', 'debt', '{hero?соврал|соврала} за нас, и не в первый раз', 0.7], ['trust', 'y', 'hero', 0.15]], lose: [['rep', 'hero', -0.06], ['trust', 'x', 'hero', 0.1]], winSay: 'Верят. Грузди и правда хороши. {hero} ест их всю зиму и каждый раз вспоминает, за что', loseSay: '«А {hero?он|она} где {hero?был|была}?» — спрашивают соседи и начинают загибать пальцы. Теперь врать надо про троих' } },
+    { id: 'b', label: '«В этот раз — без меня»', then: 'Кадушку, наверное, унесут.', do: [['trust', 'x', 'hero', -0.12]], say: '{x} кивает и уходит. Кадушку оставляет: нести её обратно — ещё одно объяснение' },
+    { id: 'c', label: (S, c) => (c.wed ? 'Сказать, что пора выбирать' : 'Сказать, что пора сыграть свадьбу'), then: 'Об этом они и спорят. А не про грибы.', roll: { p: (S, c) => (c.wed ? 0.35 : 0.6), win: [['settle', 'x', 'y']], lose: [['trust', 'x', 'hero', -0.05]], winSay: (S, c) => (c.wed ? '{x} молчит до самых ворот. С этой осени огней никто больше не видит, и у колодца {x} и {y} не здороваются совсем' : 'На свадьбе {x} и {y} ставят на стол грибы двух засолов. Гости просят не спрашивать, чьи лучше'), loseSay: '«Пора», — соглашается {x}. И спрашивает, можно ли всё-таки сказать, что {x?был|была} у вас' } },
+    { id: 'd', label: 'Спросить, чем кончилось про соль', then: 'Вам правда интересно.', need: (S, c) => !c.H0, do: [['trust', 'x', 'hero', 0.08], ['rest', 'hero', 0.04]], say: '«Холодным, — вздыхает {x}. — {y?Он|Она} {y?был прав|была права}. Я этого ещё не {x?говорил|говорила}»' }
+  ],
+  def: 'b', days: 3
+});
+
+/* 10. The one who dug found what he was looking for */
+markAdd({
+  key: 'digger', k: 'digger', from: 0.6, cast: ['d'],
+  fit(S, M, a) { const d = markHere(S, M.who, a); return d ? { d: d.id, how: M.how, v: 9 + Math.round(hash01(M.from * 31) * 6) } : null; },
+  prep(S, c) { c.vT = fmtN(c.v); },
+  title: '{d} приносит вам что-то в тряпке и просит забрать',
+  why: (S, c) => ['бляха с ладонь, жёлтая, на ней лицо. Лицо смотрит, куда ни встань', { hid: (c.H0 ? '{=ago} {=H0n} {=H0say} всем, что там Прежние.' : '{=ago} вы сказали всем, что там Прежние.') + ' «Ну так вот, — говорит {d}. — Они»', howl: '{=ago} {d} {d?бежал|бежала} оттуда без лопаты. «Я {d?вернулся|вернулась}, — говорит {d?он|она}. — Днём»', told: '{=ago} яму закопали всей деревней. «Не до конца», — говорит {d}' }[c.how], '{d} с тех пор, как {d?нашёл|нашла}, не спит'],
+  opts: [
+    { id: 'a', label: 'Закопать обратно, вдвоём', then: 'Полночи работы. Зато обе половины ночи — ваши.', do: [['tire', 'hero', 0.08], ['rest', 'd', 0.15], ['trust', 'd', 'hero', 0.25]], say: 'Закапывают лицом вниз. {d} засыпает прямо там, на траве, и {hero} сторожит до света' },
+    { id: 'b', label: 'Взять себе', then: 'На торгу дадут {=vT}. Спать теперь будете вы.', do: [['find', 'hero', '=v'], ['tire', 'hero', 0.12], ['rest', 'd', 0.15]], say: '{d} отдаёт и уходит почти бегом. Бляху {hero} кладёт в сундук лицом вниз. Утром она лежит лицом вверх. Сундук, говорят, трясло, когда двигали лавку' },
+    { id: 'c', label: 'Сменять на торгу и отдать в общий амбар', then: '{=vT} на всех. На всех и посмотрит.', do: [['refund', '=v'], ['trustAll', '=wit', 'hero', 0.05], ['rep', 'd', 0.05], ['rep', 'hero', 0.03]], say: 'Купец берёт, не торгуясь, и уезжает, не переночевав. В амбаре прибавляется {=vT}' },
+    { id: 'd', label: 'Прибить над воротами деревни', then: 'Пусть смотрит наружу.', do: [['trustAll', '=wit', 'hero', 0.03], ['rest', 'd', 0.1], ['tire', 'hero', 0.03]], say: 'Прибивают. Чужие, входя, теперь снимают шапки, а свои говорят «доброе утро» и потом смеются. Не сразу' }
+  ],
+  def: 'a', days: 4
+});
+
+/* 11. The man of the bear's skin */
+markAdd({
+  key: 'skin', k: 'skinman', from: 1, cast: ['m'],
+  fit(S, M, a) { const m = M.how !== 'fed' && markHere(S, M.who, a); return m ? { m: m.id, how: M.how } : null; },
+  title: '{m} просит шкуру. На одну ночь',
+  why: (S, c) => [c.how === 'skin' ? 'шкура лежит у вас в сундуке с того самого дня' : 'шкура висит в общем амбаре с того самого дня', '{=ago} {m?он|она} {m?ходил|ходила} в ней медведем. Теперь здоровается, чинит плетни и поёт', '«Дети просили, — говорит {m}. — Я и слова помню»'],
+  opts: [
+    { id: 'a', label: 'Дать', then: 'К утру вернёт. Наверное.', roll: { p: 0.75, win: [['trust', 'm', 'hero', 0.2], ['trustAll', '=wit', 'hero', 0.03], ['trustAll', '=wit', 'm', 0.05]], lose: [['trust', 'm', 'hero', 0.05], ['cull', 'hero', 1], ['trustAll', '=wit', 'm', -0.05]], winSay: 'Вечером у костра ревёт медведь, и дети визжат от счастья. Утром шкура лежит у двери, вычищенная', loseSay: 'Дети визжат. Собаки шуток не понимают. До утра {m} сидит на вашей крыше, а во дворе всё, что было привязано, отвязалось' } },
+    { id: 'b', label: 'Дать и пойти посмотреть', then: (S, c) => (c.H0 ? 'Говорят, вблизи это выглядело убедительно.' : 'Вы один раз уже видели это близко.'), do: [['trust', 'm', 'hero', 0.15], ['rest', 'hero', 0.06], ['rep', 'm', 0.04]], say: 'Ревёт {m} хорошо. {hero} ловит себя на том, что держит в руке камень, и кладёт его обратно' },
+    { id: 'c', label: 'Не дать', then: '{m?Он|Она} не обидится. Дети — да.', do: [['trust', 'm', 'hero', -0.1]], say: '«И правильно», — говорит {m}, подумав. И в этот вечер ревёт без шкуры. Выходит даже страшнее' },
+    { id: 'd', label: 'Надеть {hero?самому|самой}', then: 'Слов вы не знаете. Зато знаете, как от этого бегут.', do: [['trust', 'm', 'hero', 0.1], ['trustAll', '=wit', 'hero', 0.04], ['tire', 'hero', 0.04]], say: '{hero} ревёт. Дети смотрят вежливо. «Плохо, — говорит {m} из темноты. — Надо голоднее»' }
+  ],
+  def: 'c', days: 3
+});
+/* ---------- Ш8, третья партия: the tales come back, the second ten ---------- */
+// The same rules as in 58-tales-echo: a mark of a tale, a person who has lived on in the world, one question.
+const markYrs = n => `${n} ${pl(n, 'год', 'года', 'лет')}`;
+const markFree = (x, y) => !x.spouse && !y.spouse && !x.vow && !y.vow && x.sex !== y.sex && !kin(x, y);
+// the small children of these parents, the eldest first
+const markSmall = (S, x, y) => (S.kids || []).filter(k => (k.mo === x.id || k.fa === x.id) && (!y || k.mo === y.id || k.fa === y.id)).sort((p, q) => p.t - q.t);
+const markPar = (S, x, a) => [x.father, x.mother].map(id => id && S._a.get(id)).find(p => p && p.id !== a.id) || null;
+// who s is to the dead one: a word for the page, or '' if they are no close kin
+function markKinWord(s, d) {
+  if (s.mother === d.id || s.father === d.id) return fem(s, 'сын', 'дочь');
+  if (d.mother === s.id || d.father === s.id) return fem(s, 'отец', 'мать');
+  return (s.mother && s.mother === d.mother) || (s.father && s.father === d.father) ? fem(s, 'брат', 'сестра') : '';
+}
+
+/* 12. The two who ran away stand at the fence of the village */
+markAdd({
+  key: 'fled', k: 'fled', from: 2, cast: ['x', 'y'], near: [],
+  fit(S, M, a) {
+    const x = S._a.get(M.who), y = S._a.get(M.b), g = x && x.group && S._g.get(x.group), g0 = S._g.get(a.group);
+    if (!x || !y || x.spouse !== y.id || y.group !== x.group || !g || !g.home || g.id === g0.id || g.leader === x.id || g.leader === y.id) return null;
+    const k = markSmall(S, x, y)[0], old = k ? Math.floor((S.tick - k.t) / 360) : 0, F = g0.members.map(id => S._a.get(id)).filter(m => m && m.id !== a.id && [x.father, x.mother, y.father, y.mother].includes(m.id)).sort((p, q) => p.id - q.id)[0];
+    return { x: x.id, y: y.id, where: g.name, g0: g0.id, help: M.help ? 1 : 0, kid: k ? 1 : 0, kf: k && k.sex === 'f' ? 1 : 0, old, pp: F ? F.id : 0,
+      rel: x.mother === a.id || x.father === a.id ? fem(x, 'ваш сын', 'ваша дочь') : (x.mother && x.mother === a.mother) || (x.father && x.father === a.father) ? fem(x, 'ваш брат', 'ваша сестра') : '' };
+  },
+  prep(S, c) { const p = c.pp && S._a.get(c.pp); if (p) { c.ppN = p.name; c.ppA = nameCase(p, 'accusative'); c.ppG = nameCase(p, 'genitive'); } c.oldT = markYrs(c.old); },
+  title: (S, c) => (c.kid ? 'У околицы стоят {x} и {y}. Между ними — третий' : 'У околицы стоят {x} и {y} с тем же узлом'),
+  why: (S, c) => ['{=ago} они ушли отсюда ночью, вдвоём' + (c.help ? (c.H0 ? '. Не без помощи: помогали в вашем доме' : ', и вы им помогли') : ''),
+    c.kid ? (c.old < 1 ? 'третьему ещё нет года, и он спит' : c.old < 4 ? `третьему {=oldT}. ${c.kf ? 'Она' : 'Он'} уже говорит «здравствуйте» и говорит его всем подряд` : `третьему {=oldT}. ${c.kf ? 'Она разглядывает' : 'Он разглядывает'} плетень и прикидывает, где через него лазили`) : 'живут в «{=where}», а сюда дошли пешком и без повода',
+    c.rel ? '{x} — {=rel}. Дальше околицы они не идут: ждут, кто подойдёт первым' : 'дальше околицы они не идут: ждут, кто подойдёт первым'],
+  opts: [
+    { id: 'a', label: 'Взять у них узел и позвать домой', then: 'Через всю деревню. Для того околицы и ставят.', roll: { p: (S, c, sc, a) => clamp(0.55 + (a.rep || 0) * 0.5 + (c.pp ? 0.1 : 0), 0.25, 0.9), win: [['spend', 'hero', 1], ['movein', 'x', '=g0'], ['movein', 'y', '=g0'], ['bond', 'x', 'hero', 'debt', '{hero?взял|взяла} мой узел и {hero?повёл|повела} нас домой', 0.8], ['trust', 'y', 'hero', 0.25]], lose: [['spend', 'hero', 1], ['trust', 'x', 'hero', 0.2], ['trust', 'y', 'hero', 0.1], ['trustAll', '=wit', 'hero', -0.03]],
+      winSay: '{hero} несёт узел через всю деревню, не торопясь. К вечеру у ворот стоят три горшка каши. Чьи — никто не признаётся', loseSay: '{hero} несёт узел через всю деревню. Калитки закрываются одна за другой, негромко. Ночуют у вас, а утром уходят. Узел несут по очереди' } },
+    { id: 'b', label: 'Вынести хлеба и расспросить', then: '2 меры. Без приглашения. Но и без упрёка.', need: (S, c, sc, a) => a.wealth >= 3, do: [['grain', 'hero', 'x', 2], ['trust', 'x', 'hero', 0.15], ['trust', 'y', 'hero', 0.12]], say: (S, c) => 'Живут в «{=where}», крыша своя, течёт в одном месте. {y} хвалит хлеб и режет его ' + (c.kid ? 'на троих. Третьему — горбушку' : 'на две части. Одну заворачивает обратно') },
+    { id: 'c', label: (S, c) => 'Позвать {=ppA}', then: 'Кто-то заплачет. Кто-то возьмётся за палку. Может быть, один и тот же человек.', need: (S, c) => !!c.pp, roll: { p: 0.6, win: [['trust', '=pp', 'x', 0.35], ['trust', '=pp', 'y', 0.3], ['trust', 'x', '=pp', 0.3], ['trust', '=pp', 'hero', 0.15]], lose: [['trust', '=pp', 'hero', -0.15], ['trust', 'x', 'hero', -0.08]],
+      winSay: (S, c) => `{=ppN} идёт к околице быстро, а последние десять шагов — очень медленно. ${c.kid ? 'Первым здоровается с третьим' : 'Берёт узел и ругает их за то, как он завязан'}`, loseSay: (S, c) => `{=ppN} доходит до середины улицы, смотрит из-под руки и поворачивает обратно. «Никого не вижу», — говорит. Глаза у {=ppG} хорошие` } },
+    { id: 'd', label: 'Помахать издали', then: 'Они пришли посмотреть. Вы тоже посмотрели.', do: [['trust', 'x', 'hero', -0.08]], say: (S, c) => '{x} машет в ответ. Утром у околицы никого. На плетне ' + (c.kid ? 'висит детская варежка, одна' : 'висит связка сушёной рыбы. Записки нет: писать тут никто не умеет') }
+  ],
+  def: 'd', days: 4
+});
+
+/* 13. The one who made a joke of another's heart has a word to send */
+markAdd({
+  key: 'jilted', k: 'jilted', from: 2, cast: ['b', 'x'], near: ['x'],
+  fit(S, M, a) {
+    const x = markHere(S, M.who, a), b = S._a.get(M.b), g = b && b.group && S._g.get(b.group); if (!x || !g || !g.home || x.spouse === b.id) return null;
+    return { b: b.id, x: x.id, away: g.id !== a.group ? 1 : 0, where: g.name, free: markFree(x, b) && g.leader !== b.id ? 1 : 0, wed: b.spouse ? 1 : 0 };
+  },
+  title: '{b} просит вас извиниться. За {b?него|неё}',
+  why: (S, c) => ['{=ago} {b} при всех {b?посмеялся|посмеялась} над {x.ins}', c.away ? '{b} {b?пришёл|пришла} из «{=where}» пешком и уже дважды {b?прошёл|прошла} мимо ворот {x.gen}' : '{b} уже дважды {b?прошёл|прошла} мимо ворот {x.gen}. Живёт {b?он|она} в другой стороне',
+    c.free ? 'с собой у {b.gen} дорожный узел. «Теперь моя очередь ждать», — говорит {b?он|она}' : c.wed ? '«У меня дом и семья, я не за тем, — говорит {b}. — Просто оно не проходит»' : '«Я не за тем, — говорит {b}. — Просто оно не проходит»'],
+  opts: [
+    { id: 'a', label: 'Передать слово в слово', then: 'Слов там три. Одно из них — {b?«дурак»|«дура»}.', roll: { p: (S, c, sc, a) => clamp(0.5 + trustOf(S, S._a.get(sc.cast.x), a) * 0.3, 0.25, 0.8), win: [['mend', 'x', 'b', 'извинение, переданное через третьих'], ['trust', 'x', 'hero', 0.05], ['trust', 'b', 'hero', 0.12]], lose: [['trust', 'x', 'hero', -0.06], ['trust', 'b', 'hero', 0.05]],
+      winSay: '{x} слушает, кивает и просит повторить третье слово. Потом ещё раз', loseSay: '«Передай, что меня нет дома», — говорит {x}. Говорит громко и в открытое окно' } },
+    { id: 'b', label: '«Встань у брода и жди до утра»', then: 'Справедливо. И холодно.', roll: { p: 0.5, win: [['tire', 'b', 0.08], ['mend', 'x', 'b', 'ночь у брода'], ['wed', 'x', 'b']], lose: [['tire', 'b', 0.18], ['rep', 'b', 0.03]],
+      winSay: (S, c) => (c.free ? 'К полуночи {x} приносит к броду одеяло. Одно. Узел обратно несут вдвоём' : 'К полуночи {x} приносит к броду одеяло. «Иди домой, — говорит. — Простынешь». И {b} идёт'), loseSay: '{b} {b?простоял|простояла} до света. {x} узнаёт об этом от троих и всем троим говорит, что не спрашивает' } },
+    { id: 'c', label: 'Позвать обоих на кашу и выйти за дровами', then: '2 меры. Дров у вас много. Ходить будете долго.', need: (S, c, sc, a) => a.wealth >= 3, do: [['spend', 'hero', 2]], roll: { p: 0.55, win: [['mend', 'x', 'b', 'каша на двоих'], ['trust', 'x', 'hero', 0.1], ['trust', 'b', 'hero', 0.12]], lose: [['trust', 'x', 'hero', -0.05], ['spend', 'hero', 1]],
+      winSay: 'Когда {hero} возвращается, каша съедена и миски вымыты. Оба молчат, но на одной лавке', loseSay: 'Каша цела, горшок разбит. {x} платит за горшок. {b} — за всё остальное' } },
+    { id: 'd', label: '«Поздно»', then: 'Это тоже ответ. {x} его, может быть, и ждёт.', do: [['trust', 'b', 'hero', -0.12], ['trust', 'x', 'hero', 0.06]], say: '{b} кивает и уходит. Вечером {x} спрашивает, кто это был. Спрашивает так, будто не {x?видел|видела}' }
+  ],
+  def: 'd', days: 4
+});
+
+/* 14. They were held back by force once. Now one of them goes out by day */
+markAdd({
+  key: 'locked', k: 'locked', from: 1, cast: ['x', 'y'], near: ['x'],
+  fit(S, M, a) {
+    const x = markHere(S, M.who, a), y = S._a.get(M.b), g = y && y.group && S._g.get(y.group), G = S._g.get(a.group);
+    return x && y && g && g.home && g.id !== a.group && markFree(x, y) && g.leader !== y.id && G.leader !== x.id ? { x: x.id, y: y.id, where: g.name, g0: a.group } : null;
+  },
+  title: '{x} идёт к воротам с узлом. Среди бела дня',
+  why: ['{=ago} {x.acc} не выпустили ночью к {y.dat} и заперли', 'узел тот же, только собран аккуратнее', 'на улице полдеревни, и все вдруг чем-то очень заняты'],
+  opts: [
+    { id: 'a', label: 'Пойти рядом до «{=where}»', then: 'Полдня пути. Говорить будете о погоде.', do: [['tire', 'hero', 0.05], ['wed', 'x', 'y'], ['bond', 'x', 'hero', 'debt', '{hero?шёл|шла} со мной через всю деревню', 0.8], ['trust', 'y', 'hero', 0.2]], say: 'Никто не выходит навстречу. У плетня «{=where}» {y} держит калитку открытой и говорит: «А я думаю — ты или ветер»' },
+    { id: 'b', label: 'Открыть ворота и отойти', then: 'Они и так открыты. Дело не в воротах.', do: [['wed', 'x', 'y'], ['trust', 'x', 'hero', 0.2]], say: '{x} идёт, не оглядываясь. У поворота всё-таки оглядывается. Полдеревни разом находит себе дела' },
+    { id: 'c', label: '«Подожди до осени»', then: 'Осенью найдётся другая причина. {x} это знает.', do: [['trust', 'x', 'hero', -0.25]], say: 'Узел возвращается в дом. Развязывать его {x} не {x?стал|стала}. Узел стоит у двери, все об него спотыкаются' },
+    { id: 'd', label: 'Послать за {y.ins}: пусть приходит сюда', then: 'Если {y} придёт, запирать придётся всю деревню.', roll: { p: 0.55, win: [['movein', 'y', '=g0'], ['wed', 'x', 'y'], ['trust', 'x', 'hero', 0.2], ['trust', 'y', 'hero', 0.2]], lose: [['trust', 'x', 'hero', -0.05]],
+      winSay: '{y} приходит к вечеру, тоже с узлом. Два узла ставят рядом. Кто кого не пускал, уже никто не помнит', loseSay: 'Посланный возвращается один: «{y?Сказал|Сказала}, пусть {x} {x?сам|сама} выберет, с какой стороны запирать». {x} сидит на узле и смеётся' } }
+  ],
+  def: 'b', days: 3
+});
+
+/* 15. One grandchild for two houses that made peace over it */
+markAdd({
+  key: 'grandkid', k: 'feudwed', from: 2.5, cast: ['x', 'y', 'q'], near: [],
+  fit(S, M, a) {
+    const x = S._a.get(M.who), y = S._a.get(M.b); if (!x || !y || x.spouse !== y.id || x.group !== a.group && y.group !== a.group) return null;
+    const k = markSmall(S, x, y)[0], old = k ? Math.floor((S.tick - k.t) / 360) : 0; if (!k || old < 2) return null;
+    const own = x.mother === a.id || x.father === a.id ? 1 : 0, q = markPar(S, y, a), p = own ? null : markPar(S, x, a); if (!q || !own && (!p || p === q)) return null;
+    return { x: x.id, y: y.id, q: q.id, p: p ? p.id : 0, own, kf: k.sex === 'f' ? 1 : 0, old };
+  },
+  prep(S, c) { const f = c.kf, p = c.p && S._a.get(c.p); Object.assign(c, { kw: f ? 'внучка' : 'внук', Kw: f ? 'Внучка' : 'Внук', kwA: f ? 'внучку' : 'внука', one: f ? 'одну' : 'одного', him: f ? 'её' : 'его', oldT: markYrs(c.old) }); if (p) c.pN = p.name; },
+  title: (S, c) => (c.own ? '{q} говорит, что {=kw} — {q?его|её} порода' : 'Два двора не могут поделить {=one} {=kwA}'),
+  why: (S, c) => ['{=ago} поженились {x} и {y}. Дворы тогда мирились сквозь зубы', `${c.kf ? 'внучке' : 'внуку'} {=oldT}. Слушается только козу`, c.own ? '{q} хочет забрать {=him} к себе на всю зиму: «Вы и так каждый день видите»' : '{=pN} и {q} зовут {=him} к себе на зиму. Оба на всю'],
+  opts: [
+    { id: 'a', label: 'Поделить зиму пополам', then: 'Честно. Спорить будут о том, где у зимы середина.', do: [['trust', 'q', 'hero', 0.08], ['trust', 'x', 'hero', 0.06], ['trust', 'y', 'hero', 0.06]], say: 'Договариваются. Середину зимы в этом году празднуют дважды' },
+    { id: 'b', label: 'Позвать {q.acc} пожить к вам', then: '2 меры. На лавке места хватит. Терпения — посмотрим.', need: (S, c, sc, a) => a.wealth >= 3, do: [['spend', 'hero', 2], ['trust', 'q', 'hero', 0.25], ['trust', 'y', 'hero', 0.1], ['tire', 'hero', 0.03]], say: '{q} приходит на неделю и остаётся до посева. К весне вы спорите уже о своём, и {=kw} вас мирит' },
+    { id: 'c', label: (S, c) => 'Спросить {=kwA}', then: 'Единственный человек, которого пока не спросили.', roll: { p: 0.5, win: [['trust', 'q', 'hero', 0.12], ['trust', 'x', 'hero', 0.12], ['trust', 'y', 'hero', 0.12]], lose: [['trust', 'q', 'hero', 0.2], ['trust', 'x', 'hero', -0.1]],
+      winSay: '«К козе», — говорит {=kw}. С этого дня козу водят на оба двора', loseSay: '{=Kw} показывает на {q.acc}. {q} выходит во двор и там долго сморкается. Второй двор вас неделю не замечает' } },
+    { id: 'd', label: '«Разбирайтесь без меня»', then: 'Разберутся. Лет через десять.', do: [['trust', 'q', 'hero', -0.06], ['rest', 'hero', 0.04]], say: 'Разбираются без вас. {=Kw} в тот же вечер приходит к вам: у вас тихо' }
+  ],
+  def: 'a', days: 5
+});
+
+/* 16. The creditor of the dead man stands at the same gate, on the other side */
+markAdd({
+  key: 'widow', k: 'widow', from: 1.5, cast: ['c', 'w'],
+  fit(S, M, a) { const w = markHere(S, M.who, a), c = markHere(S, M.cred, a); return w && c && w.spouse !== c.id && w.wealth >= 7 && c.wealth < w.wealth ? { c: c.id, w: w.id, how: M.how, v: clamp(Math.round(w.wealth * 0.35), 3, 8) } : null; },
+  prep(S, c) { c.vT = fmtM(c.v); c.vN = fmtN(c.v); c.hf = c.v / 2; },
+  title: '{c} {c?пришёл|пришла} к {w.dat} просить в долг',
+  why: (S, c) => ['{=ago} {c?он стоял|она стояла} у этих же ворот и {c?требовал|требовала} долг покойного', c.how === 'bad' ? 'тогда {c?он|она} {c?забрал|забрала} своё, и никто {c?его|её} не остановил' : c.H0 ? 'тогда за {w.acc} {=H0stood} {=H0n}' : 'тогда за {w.acc} вступились вы', 'просит {=vN} до урожая. {w} молчит и смотрит на вас'],
+  opts: [
+    { id: 'a', label: '«Дай. И не считай»', then: '{w} считать умеет. {w?Его|Её} научили.', do: [['grain', 'w', 'c', '=v'], ['trust', 'c', 'w', 0.3], ['rep', 'w', 0.1], ['trust', 'w', 'hero', 0.05]], say: '{w} отсыпает {=vN} и не завязывает мешок: пусть {c} видит, что полный' },
+    { id: 'b', label: '«Дай. При трёх свидетелях»', then: 'Как тогда. Только наоборот.', do: [['grain', 'w', 'c', '=v'], ['oathGrain', 'c', 'w', '=v', 150, '=wit'], ['trust', 'w', 'hero', 0.1], ['trust', 'c', 'hero', -0.05]], say: 'Свидетели смотрят в разные стороны. {c} повторяет слова, которые когда-то {c?диктовал|диктовала}' },
+    { id: 'c', label: '«Не давай»', then: 'Вы скажете это вслух. При {c.pre}.', do: [['trust', 'c', 'hero', -0.2], ['grain', 'w', 'c', '=hf'], ['trust', 'c', 'w', 0.2]], say: '{w} закрывает ворота. Потом открывает и выносит полмешка. Вас об этом не спрашивает' },
+    { id: 'd', label: 'Дать {c.dat} {hero?самому|самой}', then: '{=vT}. Чтобы {w.dat} не пришлось решать.', need: (S, c, sc, a) => a.wealth >= c.v + 2, do: [['grain', 'hero', 'c', '=v'], ['bond', 'c', 'hero', 'debt', '{hero?накормил|накормила} меня, когда я {c?стоял|стояла} у чужих ворот', 0.6]], say: '{c} благодарит вас и старается не смотреть на {w.acc}. {w} на {c.acc} — смотрит' }
+  ],
+  def: 'a', days: 4
+});
+
+/* 17. The Old Ones are fed by turns */
+markAdd({
+  key: 'bowl', k: 'lamp', from: 1, cast: ['e'],
+  fit(S, M, a) { const e = markHere(S, M.who, a); return e && M.how !== 'true' && a.wealth >= 2 ? { e: e.id, how: M.how } : null; },
+  title: 'Сегодня ваша очередь кормить Прежних',
+  why: ['{=ago} решили, что Прежним надо носить кашу. С тех пор ни один не пожаловался', 'миску передают от двора к двору. Возвращается она всегда пустая', '{e} {e?принёс|принесла} её {e?сам|сама} и ждёт, пока вы нальёте'],
+  opts: [
+    { id: 'a', label: 'Отнести, как положено', then: 'Мера каши. Дорога недлинная. Ночью — длиннее.', do: [['spend', 'hero', 1], ['trust', 'e', 'hero', 0.1], ['trustAll', '=wit', 'hero', 0.03]], say: 'Утром миска пустая. {hero} внимательно смотрит на ворон. Вороны — на {hero.acc}' },
+    { id: 'b', label: 'Съесть по дороге', then: 'Каша хорошая. Свидетелей нет. Почти.', roll: { p: 0.6, win: [['rest', 'hero', 0.06]], lose: [['rest', 'hero', 0.06], ['trust', 'e', 'hero', -0.25], ['trustAll', '=wit', 'hero', -0.04]],
+      winSay: 'Миска возвращается пустой, как у всех. {hero} впервые думает обо всех', loseSay: 'За кустом стоит {e}. Оказывается, {e?он|она} стоит там каждую ночь и про каждого знает' } },
+    { id: 'c', label: '«Хватит кормить пустое место»', then: 'Вы, скорее всего, правы. Это вас не спасёт.', roll: { p: (S, c, sc, a) => clamp(0.4 + (a.rep || 0) * 0.6, 0.15, 0.8), win: [['trustAll', '=wit', 'hero', 0.04], ['trust', 'e', 'hero', -0.12]], lose: [['trustAll', '=wit', 'hero', -0.06], ['trust', 'e', 'hero', -0.15]],
+      winSay: 'Ещё двое говорят то же самое. К зиме миску ставят на полку. На всякий случай — чистую', loseSay: 'Через неделю у {hero.gen} прокисают щи. Вся деревня знает почему' } },
+    { id: 'd', label: 'Пойти с {e.ins} и просидеть там до утра', then: '{e} всё равно не спит. {e?Ему|Ей} будет с кем не спать.', do: [['spend', 'hero', 1], ['tire', 'hero', 0.06], ['trust', 'e', 'hero', 0.25]], say: 'Никто не приходит. {e} рассказывает, кто из них кто, по именам. К утру {hero} знает всех' }
+  ],
+  def: 'a', days: 3
+});
+
+/* 18. The place where nobody is */
+markAdd({
+  key: 'nobody', k: 'lamp', from: 1, cast: ['e'],
+  fit(S, M, a) { const e = markHere(S, M.who, a), n = (S.kids || []).filter(k => k.g === a.group && S.tick - k.t > 360 * 5).length; return e && M.how === 'true' && n >= 3 ? { e: e.id, n } : null; },
+  title: 'Дети просят сводить их туда, где никого нет',
+  why: ['{=ago} деревня сходила и посмотрела: никого', '«А если он тогда отошёл?» — спрашивает самый маленький', '{e} больше не водит: {e?он|она} уже {e?водил|водила} всех, кто теперь вырос'],
+  opts: [
+    { id: 'a', label: 'Сводить днём', then: 'Днём там ещё больше никого.', do: [['tire', 'hero', 0.03], ['trustAll', '=wit', 'hero', 0.03], ['trust', 'e', 'hero', 0.06]], say: 'Дети считают вслух, кого там нет. Насчитывают одиннадцать' },
+    { id: 'b', label: 'Сводить ночью', then: 'Об этом они и просят.', roll: { p: 0.65, win: [['tire', 'hero', 0.05], ['trustAll', '=wit', 'hero', 0.06], ['rep', 'hero', 0.02]], lose: [['tire', 'hero', 0.14], ['trustAll', '=wit', 'hero', -0.04]],
+      winSay: 'Сидят тихо до самой луны. Уходя, самый маленький говорит: «До свидания». Никто не смеётся', loseSay: 'Ухает сова. Домой все прибегают раньше {hero.gen}: {hero} несёт троих' } },
+    { id: 'c', label: 'Рассказать, как всё было', then: (S, c) => (c.H0 ? 'Вы знаете это с чужих слов. Дети попросят ещё.' : 'Правда короткая. Дети попросят ещё.'), do: [['rest', 'hero', 0.05], ['trust', 'e', 'hero', 0.03]], say: '«И всё?» — спрашивают дети. На следующий вечер они рассказывают это друг другу уже с огнями' },
+    { id: 'd', label: 'Отправить к {e.dat}', then: '{e} скажет «нет». Потом возьмёт палку и поведёт.', do: [['tire', 'e', 0.05], ['trust', 'e', 'hero', -0.06]], say: '{e} ведёт. На обратном пути детей на одного больше. Потом пересчитывают: нет, показалось' }
+  ],
+  def: 'c', days: 4
+});
+
+/* 19. The small one from across the river has grown */
+markAdd({
+  key: 'bear', k: 'spared-bear', from: 2, cast: ['h'],
+  fit(S, M, a) { const h = markHere(S, M.who, a); return h ? { h: h.id } : null; },
+  title: '«Это тот, маленький», — говорит {h} и показывает за реку',
+  why: ['{=ago} медведицу с медвежонком отпустили. Потом следы остались только маленькие', 'теперь он встаёт, и видно, что вырос. Встаёт он часто', 'сидит на том берегу и смотрит, как {h} чинит плетень'],
+  opts: [
+    { id: 'a', label: 'Оставить ему рыбы на камне', then: 'Одна мера. С этого начинается всё хорошее и всё плохое.', need: (S, c, sc, a) => a.wealth >= 3, do: [['spend', 'hero', 1]], roll: { p: 0.7, win: [['trust', 'h', 'hero', 0.12], ['trustAll', '=wit', 'hero', 0.03]], lose: [['spend', 'hero', 2], ['trustAll', '=wit', 'hero', -0.03]],
+      winSay: 'Рыбу он берёт. Назавтра на камне лежит заяц. {h} говорит, что это сдача', loseSay: 'Рыбу он берёт. Назавтра приходит туда, где её держат, и берёт ещё' } },
+    { id: 'b', label: 'Собрать людей с рогатинами', then: 'Он один, вас много. В прошлый раз было так же.', roll: { p: 0.6, win: [['refund', 6], ['rep', 'hero', 0.03], ['trust', 'h', 'hero', -0.3]], lose: [['tire', 'hero', 0.12], ['trust', 'h', 'hero', -0.1]],
+      winSay: 'Берут его у брода. {h} несёт рогатину {h?последним|последней} и ни разу не поднимает её', loseSay: 'Он уходит раньше, чем вы пришли. Все стоят на берегу и ждут, кто первый скажет «показалось»' } },
+    { id: 'c', label: 'Кричать и бить в горшки', then: 'Звери этого не любят. Соседи тоже.', do: [['trust', 'h', 'hero', 0.05], ['trustAll', '=wit', 'hero', -0.02], ['tire', 'hero', 0.03]], say: 'Он слушает до конца, встаёт и уходит. {h} уверяет, что {h?видел|видела} поклон' },
+    { id: 'd', label: 'Ничего не делать: он на своём берегу', then: 'Река мелкая. Но это всё-таки граница.', do: [['trust', 'h', 'hero', 0.14]], say: 'Он сидит до первого снега. {h} ещё долго, проходя мимо, кивает на тот берег' }
+  ],
+  def: 'd', days: 4
+});
+
+/* 20. The foundling is still small, and somebody has said a word */
+markAdd({
+  key: 'basket', k: 'cradle', each: 1, from: 5, flag: 'y5', cast: ['n'],
+  fit(S, M, a) {
+    const k = M.home === 'hero' && !M.kid && (S.kids || []).find(x => x.tale === M.tid), yr = k ? Math.floor((S.tick - k.t) / 360) : 0; if (!k || !k.name || yr < 5 || yr > 11 || k.g !== a.group) return null;
+    const L = S._g.get(a.group).members.map(id => S._a.get(id)).filter(m => m && m.id !== a.id && m.id !== a.spouse && m.id !== M.who && m.id !== M.dad).map(m => [m, (S.kids || []).find(x => !x.tale && (x.mo === m.id || x.fa === m.id) && Math.abs(x.t - k.t) < 360 * 3)]).filter(x => x[1]).sort((p, q) => p[0].id - q[0].id)[0];
+    return L ? { n: L[0].id, nf: L[1].sex === 'f' ? 1 : 0, f: k.sex === 'f' ? 1 : 0, nm: k.name, yr, up: M.basket ? 1 : 0 } : null;
+  },
+  prep(S, c) { cradleWords(c, c.f); cradleName(S, c, c.nm); c.yrT = markYrs(c.yr); },
+  title: '{n} приводит {=nmA} за ухо',
+  why: (S, c) => [`{=nmD} {=yrT}. ${c.f ? 'Она побила' : 'Он побил'} ${c.nf ? 'дочь' : 'сына'} {n.gen}`, `«${c.nf ? 'Она первая сказала' : 'Он первый сказал'}, что я из корзины», — говорит {=nm}`, '{n} краснеет: такое дети слышат дома, за столом'],
+  opts: [
+    { id: 'a', label: '«Драться нельзя»', then: 'Правильно. И совсем не про то.', do: [['trust', 'n', 'hero', 0.08]], say: '{=nm} кивает. Вечером спрашивает, из чего плетут корзины' },
+    { id: 'b', label: (S, c) => `«В следующий раз бей ${c.f ? 'первой' : 'первым'}»`, then: '{n} это услышит. {=nm} — тоже.', do: [['trust', 'n', 'hero', -0.2], ['rest', 'hero', 0.05]], say: (S, c) => `{=nm} улыбается. {n} — нет. При ${c.f ? 'ней' : 'нём'} про корзины больше не говорят` },
+    { id: 'c', label: (S, c) => (c.up ? 'Показать {=nmD} корзину' : 'Рассказать {=nmD} сказку про корзину'), then: (S, c) => (c.up ? 'Она на чердаке. Пылится лицом вниз.' : 'В ней всё правда, кроме конца. Конца вы сами не знаете.'), do: (S, c) => [['tire', 'hero', 0.02], ['trust', 'n', 'hero', 0.03], ...(c.up ? [['markset', 'basket', 0]] : [])],
+      say: (S, c) => (c.up ? '{=nm} залезает в неё целиком, торчат только ноги. «Маленькая», — говорит {=he}. С тех пор в ней спит кот' : '«А дальше?» — спрашивает {=nm}. «А дальше ты ' + (c.f ? 'подралась' : 'подрался') + '», — говорит {hero}. Конец {=nmD} нравится') },
+    { id: 'd', label: 'Спросить {n.acc}, кто это сказал первым', then: 'Не из детей. Из взрослых.', roll: { p: (S, c, sc, a) => clamp(0.5 + trustOf(S, S._a.get(sc.cast.n), a) * 0.4, 0.2, 0.85), win: [['trust', 'n', 'hero', 0.12], ['rep', 'hero', 0.02]], lose: [['trust', 'n', 'hero', -0.12]],
+      winSay: (S, c) => `«Я, — говорит {n}. — Не {n?подумал|подумала}». Назавтра ${c.nf ? '{n?его|её} дочь приносит' : '{n?его|её} сын приносит'} {=nmD} яблоко. Надкушенное`, loseSay: '«У нас за столом едят», — говорит {n} и уходит. Ухо у {=nmG} красное до вечера' } }
+  ],
+  def: 'a', days: 3
+});
+
+/* 21. The one whose shed was opened before the whole village asks for the key */
+markAdd({
+  key: 'shamed', k: 'shamed', from: 2, cast: ['k'],
+  fit(S, M, a) { const k = markHere(S, M.who, a), g = S._g.get(a.group); return k && g.leader !== k.id && g.treasury > 15 ? { k: k.id } : null; },
+  prep(S, c, sc, a) { c.g0 = a.group; },
+  title: '{k} просит ключ от амбара',
+  why: ['{=ago} сарай {k.gen} открыли при всей деревне и нашли там общее зерно', 'ключ с тех пор висит на гвозде у колодца. Считают все, и у всех выходит разное', '«Я хотя бы умею», — говорит {k}. Это правда'],
+  opts: [
+    { id: 'a', label: 'Отдать ключ', then: 'Считает {k?он|она} лучше всех. В этом тогда и была беда.', roll: { p: (S, c, sc) => clamp(0.4 + S._a.get(sc.cast.k).coop * 0.4, 0.3, 0.85), win: [['refund', 4], ['rep', 'k', 0.15], ['bond', 'k', 'hero', 'debt', '{hero?поверил|поверила} мне второй раз', 0.8], ['rep', 'hero', 0.03]], lose: [['loss', 5], ['rep', 'k', -0.1], ['trustAll', '=wit', 'hero', -0.06]],
+      winSay: 'К весне всё сходится, и находятся ещё 4 меры, которых никто не терял. {k} каждый вечер приносит ключ вам и просит пересчитать', loseSay: 'К весне не хватает 5 мер. {k} говорит: усохло. Говорит, глядя прямо в глаза, и это хуже всего' } },
+    { id: 'b', label: 'Повесить два замка', then: 'Один ключ — {k.dat}, второй — вам. Вставать придётся рано.', do: [['tire', 'hero', 0.05], ['rep', 'k', 0.08], ['trust', 'k', 'hero', 0.12], ['refund', 2]], say: 'Амбар открывают вдвоём. Через месяц {hero} знает о {k.pre} всё, кроме того, зачем {k?он|она} это тогда {k?делал|делала}' },
+    { id: 'c', label: 'Отказать', then: 'Деревня вздохнёт с облегчением. {k} — просто вздохнёт.', do: [['trustAll', '=wit', 'hero', 0.03], ['trust', 'k', 'hero', -0.15]], say: 'Ключ остаётся на гвозде. Вечером {k} стоит у колодца и считает вёдра. Сходится' },
+    { id: 'd', label: '«Проси не у меня. У всех»', then: '{k?Он|Она} этого и боится.', roll: { p: (S, c, sc) => clamp(0.5 + (S._a.get(sc.cast.k).rep || 0) * 0.5, 0.2, 0.8), win: [['rep', 'k', 0.18], ['trustAll', '=wit', 'k', 0.12], ['trust', 'k', 'hero', 0.08]], lose: [['rep', 'k', -0.04], ['trust', 'k', 'hero', -0.08]],
+      winSay: '{k} говорит недолго. Ключа не дают, но руку подают. Человек пять', loseSay: '{k} выходит, стоит и уходит. Потом решают, что это и была речь' } }
+  ],
+  def: 'c', days: 4
+});
+
+/* 22. The spear of the one the forest did not give back */
+markAdd({
+  key: 'spear', k: 'beastdead', from: 1, cast: ['s'],
+  fit(S, M, a) {
+    const d = personOf(S, M.who); if (!d || S._a.has(M.who)) return null;
+    const s = S._g.get(a.group).members.map(id => S._a.get(id)).filter(m => m && m.id !== a.id && m.age >= 14 && m.age < 60 && markKinWord(m, d)).sort((p, q) => Math.abs(p.age - 17) - Math.abs(q.age - 17) || p.id - q.id)[0];
+    return s && d.name !== s.name ? { s: s.id, rel: markKinWord(s, d), old: s.age > 34 ? 1 : 0, dN: d.name, dG: nameCase(d, 'genitive'), dA: nameCase(d, 'accusative'), df: d.sex === 'f' ? 1 : 0 } : null;
+  },
+  title: '{s} просит рогатину {=dG}',
+  why: (S, c) => [`{=ago} {=dN} не ${c.df ? 'вернулась' : 'вернулся'} с медведя`, 'рогатина с тех пор стоит у вас в сенях. Её обходят', '{s} — {=rel} {=dG}. За полем опять видели следы'],
+  opts: [
+    { id: 'a', label: 'Отдать и пойти вместе', then: 'Вдвоём. В этот раз — вдвоём.', roll: { p: 0.75, win: [['trust', 's', 'hero', 0.25], ['bio', 's', 'hunt', 'Находит в лесу место, где не стало {=dG}'], ['tire', 'hero', 0.05]], lose: [['tire', 'hero', 0.28], ['tire', 's', 0.2], ['trust', 's', 'hero', 0.15], ['refund', 5]],
+      winSay: 'Медведя не находят. Находят то место. {s} втыкает рогатину в землю, и домой идут налегке', loseSay: 'Медведя находят сразу. Назад идут медленно, вдвоём, с мясом, и рогатину несёт тот, кто целее' } },
+    { id: 'b', label: 'Отдать', then: (S, c) => (c.old ? 'Не вам решать, кому она нужнее. И всё-таки.' : '{s?Взрослый|Взрослая}. И всё-таки.'), do: [['trust', 's', 'hero', 0.1], ['glory', 's', 0.5]], say: 'Рогатина теперь стоит за другой дверью. Спать от этого лучше никто не стал' },
+    { id: 'c', label: 'Не давать', then: 'Следы за полем {s} тоже {s?видел|видела}.', do: [['trust', 's', 'hero', -0.12], ['tire', 'hero', 0.02]], say: 'Через неделю {s} строгает свою. Выходит криво. {hero} молча показывает, как надо' },
+    { id: 'd', label: (S, c) => `Рассказать, как это было${c.H0 ? ', со слов ' + c.H0G : ''}`, then: 'До этого дня {s} не {s?спрашивал|спрашивала}.', do: [['trust', 's', 'hero', 0.2], ['rest', 's', 0.05]], say: '{hero} рассказывает до конца. {s} слушает стоя. Рогатину {s?он|она} в тот вечер не берёт' }
+  ],
+  def: 'd', days: 4
 });
 /* ---------- Ш8, первая партия: «Двое у брода» ---------- */
 // Two young people whose fathers do not speak, or whose villages are at feud, or of whom one is from a rich yard and the
@@ -28373,13 +28971,13 @@ taleAdd({
   },
   ends: {
     opened: { word: 'яму нашли и закопали', say: '{d} месяц ходит к колодцу {d?последним|последней}. Дети играют в Прежних и дерутся за лопату', mark: (S, T) => ({ k: 'digger', who: T.cast.d, g: T.g, how: 'told' }) },
-    shame: { word: 'всё узнали', heavy: 1, say: (S, c) => (c.aff ? 'Дома у обоих в тот вечер горит свет. Долго' : 'Их дразнят до самых морозов. {x} и {y} перестают здороваться уже всерьёз'), mark: (S, T) => ({ k: 'lovers', who: T.cast.x, b: T.cast.y, g: T.g, how: 'told' }) },
+    shame: { word: 'всё узнали', heavy: 1, say: (S, c) => (c.aff ? 'Дома у обоих в тот вечер горит свет. Долго' : 'Их дразнят до самых морозов. {x} и {y} перестают здороваться уже всерьёз'), mark: (S, T) => ({ k: 'lovers', who: T.cast.x, b: T.cast.y, aff: T.c.aff, g: T.g, how: 'told' }) },
     nobody: { word: 'там никого нет', say: 'Туда начинают водить детей. Дети спрашивают, где никого. Им показывают', mark: (S, T) => ({ k: 'lamp', who: T.cast.e, g: T.g, how: 'true' }) },
-    shrine: { word: 'Прежних оставили в покое', do: [['trustAll', '=wit', 'e', 0.05]], say: (S, c) => ({ dig: 'Ямы {=at} к осени становится две. {d} покупает козу и говорит, что {d?нашёл|нашла} её', meet: 'Огни {=at} горят до морозов. Каждый раз — два', bog: 'Старики носят туда блины. Огни блинов не едят, но горят, говорят, теплее' }[lightV(S, c)]), mark: (S, T) => (T.v === 'dig' ? { k: 'digger', who: T.cast.d, g: T.g, how: 'hid' } : T.v === 'meet' ? { k: 'lovers', who: T.cast.x, b: T.cast.y, g: T.g, how: 'hid' } : { k: 'lamp', who: T.cast.e, g: T.g, how: 'lie' }) },
+    shrine: { word: 'Прежних оставили в покое', do: [['trustAll', '=wit', 'e', 0.05]], say: (S, c) => ({ dig: 'Ямы {=at} к осени становится две. {d} покупает козу и говорит, что {d?нашёл|нашла} её', meet: 'Огни {=at} горят до морозов. Каждый раз — два', bog: 'Старики носят туда блины. Огни блинов не едят, но горят, говорят, теплее' }[lightV(S, c)]), mark: (S, T) => (T.v === 'dig' ? { k: 'digger', who: T.cast.d, g: T.g, how: 'hid' } : T.v === 'meet' ? { k: 'lovers', who: T.cast.x, b: T.cast.y, aff: T.c.aff, g: T.g, how: 'hid' } : { k: 'lamp', who: T.cast.e, g: T.g, how: 'lie' }) },
     slept: { word: 'смотреть ходили, но уснули', say: 'С тех пор, если кто проспал, в деревне говорят: «Прежних считает»' },
     smile: { word: 'никто так и не сказал', say: 'К зиме огней не видно. Объяснений остаётся семь, и два из них — про {hero.acc}' },
     haunted: { word: 'Прежние завыли', do: [['trust', 'd', 'hero', 0.02]], say: '{d} больше не выходит из дома после заката и первым делом учит этому детей. Лопата стоит у вас за дверью', mark: (S, T) => ({ k: 'digger', who: T.cast.d, g: T.g, how: 'howl' }) },
-    over: { word: 'огонь залили', do: (S, T) => (T.c.aff ? [['hushed', '=aff']] : []), say: 'Огней больше нет. {x} и {y} здороваются теперь, как все: через раз', mark: (S, T) => ({ k: 'lovers', who: T.cast.x, b: T.cast.y, g: T.g, how: 'over' }) },
+    over: { word: 'огонь залили', do: (S, T) => (T.c.aff ? [['hushed', '=aff']] : []), say: 'Огней больше нет. {x} и {y} здороваются теперь, как все: через раз', mark: (S, T) => ({ k: 'lovers', who: T.cast.x, b: T.cast.y, aff: T.c.aff, g: T.g, how: 'over' }) },
     fed: { word: 'Прежних поставили на довольствие', say: (S, c) => ({ dig: '{d} за осень заметно поправляется. На еду в этом году не жалуется никто из Прежних', meet: 'Миски возвращаются мытыми. Иногда в них яблоки, однажды — солёные грузди', bog: 'Кашу едят вороны. Вороны с тех пор здороваются со всей деревней' }[lightV(S, c)]), mark: (S, T) => ({ k: 'lamp', who: T.cast.e, g: T.g, how: 'fed' }) },
     dark: { word: 'огни погасли сами', say: (S, c) => ({ dig: 'Огни гаснут. {d} той же осенью покупает козу и ни с кем это не обсуждает', meet: 'Огни гаснут с первым холодом. Кто-то двое, говорят, простыли', bog: 'Огни гаснут с первым морозом. {e} считает, что досчитали' }[lightV(S, c)]) }
   }
@@ -31530,7 +32128,7 @@ function restore(str) {
   return S;
 }
 
-return { heroChronicle, swanStage, sceneVoiceTexts, heroStones, heroTales, taleStage, taleCan, taleDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { heroChronicle, swanStage, sceneVoiceTexts, heroStones, heroTales, taleStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
@@ -34284,7 +34882,7 @@ function heroYardKey3D(world, season, lod) {
     return '';
   }
   const {a, g} = home;
-  const wet = season !== 0 && ['rain','storm'].includes(world.weather?.kind);
+  const wet = V3.air.puddles;
   const dry = world.tick < (world.drought || 0);
   const fuel = Math.max(0, (g.fuel || 0) - (g.wattleNeed ? 1 : 0)) / Math.max(1, g.hearths);
   const logs = Math.min(32, Math.ceil(fuel * 8) + Math.floor(world.hero.logs || 0));
@@ -35236,11 +35834,12 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
   }
 
   return {
-    yardProps: villageProps3D(T, mkPool, mats),
-    T, mats, pools, pal, snowUniform, wetUniform, windUniform, applySnowShader, applyWindShader, smokes: [], flues: new WeakMap(), plotSizes: new WeakMap(),
+    yardProps: villageProps3D(T, mkPool, mats, windUniform),
+    T, mats, pools, pal, snowUniform, wetUniform, windUniform, applySnowShader, applyWindShader, smokes: [], flues: new Map(), plotSizes: new WeakMap(),
     reset() {
       for (const k in pools) pools[k].reset();
       this.smokes.length = 0;
+      this.flues.clear();
     },
     commit() {
       for (const k in pools) pools[k].commit();
@@ -35834,12 +36433,19 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
   } else if (!spec.isHut && B.kit.pools.houseWall) {
     const yaw0 = spec.alongZ ? Math.PI / 2 : faceFlip;
     const sx0 = spec.alongZ ? d : w, sz0 = spec.alongZ ? w : d;
-    // The glTF already carries a chimney at (+0.18, 2.16, -0.22).
-    B.kit.flues.set(hh, {
-      x: 0.18*sx0*Math.cos(yaw0) + 0.22*sz0*Math.sin(yaw0),
-      z: 0.18*sx0*Math.sin(yaw0) - 0.22*sz0*Math.cos(yaw0),
-      y: 2.16*wallH
-    });
+    // The near log shell replaces the glTF trim (which contains the
+    // chimney). Use the same fitted, rotated frame even after a day swap.
+    const lx = 0.18*sx0*Math.cos(yaw0) + 0.22*sz0*Math.sin(yaw0);
+    const lz = 0.18*sx0*Math.sin(yaw0) - 0.22*sz0*Math.cos(yaw0);
+    const top = 2.16 * wallH;
+    if (useCabin || V3.yardDetail?.h === hh) {
+      B.put('stoneBox',lx,top-2.1*fitSc,lz,1.16*fitSc,3.9*fitSc,1.16*fitSc,P.chimney,yaw0);
+      B.put('stoneBox',lx,top-0.14*fitSc,lz,1.44*fitSc,0.38*fitSc,1.44*fitSc,P.stone,yaw0);
+      B.put('woodBox',lx,top+0.05*fitSc,lz,0.83*fitSc,0.06*fitSc,0.83*fitSc,P.darkTimber,yaw0);
+    }
+    const [x,z] = B.pt(lx,lz), offset = sz0 / 2 + 1.15;
+    const [fx,fz] = B.pt(-offset * Math.sin(yaw0), offset * Math.cos(yaw0));
+    B.kit.flues.set(hh.id, { x, y:B.y+top, z, front:{x:fx, z:fz, lit:ctx.nightGlow} });
     const wPool = hh.earth ? 'houseEarthWall' : 'houseWall';
     const rPool = CABIN_ROOFS_3D[mat.roofType];
     const trimCol = worn ? P.rot : P.midWall;
@@ -36685,14 +37291,13 @@ function makeStoneClusterGeo3D(T) {
 // Rainwater puddle nestled in muddy ruts & gates (грязь и лужи по погоде)
 function makeRainPuddleGeo3D(T) {
   const b = makeNatureBatch3D(T);
-  // Deep churned-mud outer collar sinking cleanly into gentle road slopes
-  b.addGeo(b.unitDisc10, 0.0, -0.02, 0.0, 2.35, 0.16, 1.48, 0x302115, null);
-  b.addGeo(b.unitDisc10, 1.32, -0.025, 0.42, 1.35, 0.15, 0.92, 0x382719, null);
-  // Smooth overcast-sky-reflecting water mirror inside mud rim
-  b.addGeo(b.unitDisc10, -0.04, 0.085, 0.0, 1.88, 0.04, 1.12, 0x9ab6c2, null);
-  b.addGeo(b.unitDisc10, 1.25, 0.080, 0.40, 0.98, 0.036, 0.64, 0x92aeb9, null);
-  // Crisp pale sky-reflection highlight
-  b.addGeo(b.unitDisc10, -0.28, 0.112, -0.12, 1.05, 0.016, 0.28, 0xe4f1f6, null);
+  // Several uneven pools in a rut, with two broken slivers of sky.
+  b.addGeo(b.unitDisc10, -0.36, 0.02, 0.0, 1.64, 0.09, 0.74, 0x756552, null);
+  b.addGeo(b.unitDisc10, 1.14, 0.03, 0.21, 0.95, 0.08, 0.58, 0x706256, null);
+  b.addGeo(b.unitDisc10, -0.27, 0.071, 0.0, 1.38, 0.032, 0.53, 0x809598, null);
+  b.addGeo(b.unitDisc10, 1.12, 0.074, 0.18, 0.76, 0.036, 0.42, 0x889d9f, null);
+  b.addGeo(b.unitDisc10, -0.56, 0.10, -0.14, 0.56, 0.016, 0.086, 0xd6ddd7, null);
+  b.addGeo(b.unitDisc10, 1.15, 0.11, 0.27, 0.34, 0.016, 0.075, 0xc9dfda, null);
   return b.finish();
 }
 
@@ -36779,6 +37384,8 @@ function initNatureG6Pools3D(T, scene, kit, isMob) {
   const puddleMat = isMob
     ? new T.MeshLambertMaterial({ color: 0xffffff, vertexColors: true })
     : new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.18, metalness: 0.14, envMapIntensity: 0.95 });
+  puddleMat.transparent = true;
+  puddleMat.depthWrite = false;
   const reedMat = mkMat({}, 0.92);
   const jettyMat = mkMat({}, 0.89);
 
@@ -37236,7 +37843,9 @@ function updateNatureG6Weather3D(W0, season) {
   const g6 = V3.g6;
   if (!g6 || !W0) return;
   const lod = V3.lod ?? 2;
-  const wet = season !== 0 && (W0.weather?.kind === 'rain' || W0.weather?.kind === 'storm');
+  // Continuous opacity avoids flashing the entire street on a wet day.
+  const wet = season !== 0 && V3.air.wet > 0.15;
+  g6.puddles.material.opacity = Math.min(0.63, Math.max(0, V3.air.wet - 0.15));
   const key = `${W0.seed}|${wet ? 1 : 0}|${lod}|${V3.objBuilds || 0}|${V3.padKey || ''}`;
   if (key === g6.weatherKey) return;
   g6.weatherKey = key;
@@ -37276,7 +37885,7 @@ function updateNatureG6Weather3D(W0, season) {
           const x = a.x + dx * u + nx * rutSide;
           const z = a.y + dz * u + nz * rutSide;
           if (!flatEnough(x, z) || isPointInsideOtherBuilding3D(x, z, null, 1.3)) continue;
-          const sx = 0.95 + ((hh >>> 4) % 5) * 0.18;
+          const sx = 0.66 + ((hh >>> 4) % 5) * 0.15;
           const sz = 0.82 + ((hh >>> 8) % 4) * 0.15;
           setInst3(g6.puddles, pi, x, gh(x, z) + 0.03, z, sx, 1.0, sz, -ang + (((hh >>> 12) % 5) - 2) * 0.08);
           g6.puddles.setColorAt(pi++, col);
@@ -37345,7 +37954,21 @@ function getNatureG6CullMeshes3D() {
 }
 // Г5. A kit of reusable props for a whole village. Local +Z faces the street.
 // Only the hero's close-up uses the individual cabin mesh from Г4.
-function villageProps3D(T, mkPool, mats) {
+// A single batch per detail, shared by the whole island.
+function cutStump3D(T) {
+  const b = yardBatch3D(T, 7);
+  b.cyl(0,-0.32,0,0.91,1.63,0x684327);
+  b.cyl(0,0.5,0,0.81,0.06,0xe3b074);
+  b.cyl(0,0.54,0,0.55,0.035,0xc7884f);
+  for (let i=0; i<5; i++) {
+    const x=Math.sin(i*1.256), z=Math.cos(i*1.256);
+    b.beam(x*0.7,0.38-i*0.11,z*0.7,x*1.3,-1.02,z*1.3,0.23,i%2?0x553723:0x79512f);
+  }
+  b.beam(0.33,0.4,0.42,0.42,0.84,0.48,0.09,0xdeaa6c);
+  return b.finish();
+}
+
+function villageProps3D(T, mkPool, mats, wind) {
   const pools = {};
   const oak = 0x976039, pale = 0xeab570, dark = 0x54331f, iron = 0x423b32;
   function model(name, paint, cap = 900) {
@@ -37434,6 +38057,53 @@ function villageProps3D(T, mkPool, mats) {
       for (const s of [-1,1]) stone(s*0.31,0.42,i*1.04+s*0.16,0.32,0.39,0.33,s<0?0x51712e:0x74912f);
     }
   },3600);
+  // A sagging line with linen, woad and madder. Only the free hems
+  // move. UV.x remains available to the standard material for shading.
+  const line = yardBatch3D(T, 6);
+  for (const side of [-1,1]) {
+    line.cyl(side*2.45,1.61,0,0.093,3.82,dark);
+    line.beam(side*2.45,3.34,0,0,3.04,0,0.045,oak);
+  }
+  const top = x => 3.04 + Math.abs(x)*0.30/2.45;
+  for (const [x,w,h,colour] of [[-1.49,1.32,1.55,0xffeed0],[0,1.27,1.98,0x558096],[1.46,1.14,1.35,0xc15c3b]]) {
+    for (const edge of [-1,1]) {
+      const u=x+edge*w*0.38;
+      line.cyl(u,top(u)+0.08,0,0.055,0.3,pale);
+    }
+    for (let i=0; i<5; i++) {
+      const u=x+(i-2)*w/5, y=top(u), z=0.07*Math.cos(i*2.2);
+      line.box(u,y-h/2,z,w*0.211,h,0.088,colour);
+      line.box(u,y-h+0.17,z,w*0.211,0.095,0.114,x<0?0xb83d29:0xffd591);
+    }
+  }
+  const textile = line.finish(), edge = [];
+  const p = textile.attributes.position;
+  for (let i=0;i<p.count;i++) {
+    const x=p.getX(i), y=p.getY(i);
+    edge.push(Math.abs(x)<2.27 && y<top(x)-0.2 ? 1 : 0);
+  }
+  textile.setAttribute('hem',new T.Float32BufferAttribute(edge,1));
+  const cotton = new T.MeshLambertMaterial({vertexColors:true});
+  cotton.onBeforeCompile = shader => {
+    shader.uniforms.uWind = wind;
+    shader.vertexShader = 'attribute float hem; uniform vec4 uWind;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      vec3 rail = instanceMatrix[2].xyz;
+      float gust = sin(instanceMatrix[3].x * 0.39 + uWind.x * 2.7 + position.x * 1.2);
+      float billow = dot(rail.xz, uWind.yz) * 0.25 + gust * 0.18;
+      transformed.z += hem * min(1.2, uWind.w) * billow;
+      transformed.y += hem * min(1.2, uWind.w) * billow * billow * 0.42;
+    `);
+  };
+  pools.linen=mkPool(textile,cotton,540,false,true);
+  model('border', ({beam,cyl}) => {
+    for(let i=0;i<13;i++) {
+      const x=(i-6)*0.168,z=Math.cos(i*2.8)*0.31,y=0.55+0.18*(i%5);
+      beam(x,-0.14,z,x+z*0.6,y,z,0.088,i%2?0x59762d:0x89923d);
+      beam(x,0.11,z,x-z*0.56,y*0.67,z+0.16,0.13,0x74883c);
+      if(i%3!==1) cyl(x+z*0.6,y,z,0.176,0.24,[0xffe6bc,0xda5139,0xffb41a][i%3 || (i%2)]);
+    }
+  });
   model('gate', ({box,beam}) => {
     for(let i=0;i<6;i++) box(i*0.32,0.94,0,0.29,1.72-0.09*(i%3),0.17,i%2?oak:0xb27c48);
     for(const y of [0.4,1.42]) box(0.8,y,0.13,1.9,0.14,0.13,dark);
@@ -37687,6 +38357,11 @@ function furnishVillageYard3D(yards, g, h, family, season, dry, wet) {
   if (family.fish) flank('nets',2.24,0.65,2.21,[D-2.4,0,-D+2,-D-2.3]);
   if (h.out?.hives) flank('hives',1.49,0.79,1.49,[-D+1.6,-D-2,0,D-1.7]);
   if (level>=2 || (level && g.fuel>(g.wattleNeed?1:0))) flank('shed',1.63,1.05,2.09,[0,-D+2,D-2.3]);
+  // Leave the door, fish rack and wood store clear. A household with
+  // several residents can dry linen on one free flank of its plot.
+  if (season && family.people > 1 && !family.fish) {
+    flank('linen',1.84,0.68,2.63,[D-1.5,0,-D+2,-D-2.8]);
+  }
   if (level) {
     for (const s of sides) {
       const kind = s===flip ? 'tubs' : 'bench';
@@ -37696,6 +38371,11 @@ function furnishVillageYard3D(yards, g, h, family, season, dry, wet) {
       else flank(kind,1.36,0.65,1.42,[D-1.1,-D+1.6,-D-2]);
     }
     if (g.tools>=1 && (level===3 || (level===2 && !family.fish))) flank('block',1.68,1.12,1.08,[D+0.58,D-1.4,-D+1.5]);
+  }
+  if (season && !dry) for (const s of sides) {
+    const x = s*(W-1.55), z = D+1.08;
+    if (room(x,z,1.08,0.51)) put('border',x,z,0,0.81,season===1?0.78:1.18);
+    else if (s === flip) flank('border',1.08,0.59,1.39,[D+1.06,D-1.42,-D+1.56]);
   }
   const count = level+1;
   let beds=0;
@@ -37718,7 +38398,7 @@ function furnishVillageYard3D(yards, g, h, family, season, dry, wet) {
 
 function updateVillageYards3D(world, season) {
   const data=V3.villageYards, lod=V3.lod;
-  const wet=season!==0 && ['rain','storm'].includes(world.weather?.kind), dry=world.tick<(world.drought || 0);
+  const wet = V3.air.puddles, dry=world.tick<(world.drought || 0);
   if (data.world===world && data.tick===world.tick && data.builds===V3.objBuilds && data.wet===wet && data.dry===dry) return;
   const groups=[], keys=[season,wet,dry,lod,V3.objBuilds];
   if (lod===2) for (const g of world.groups) {
@@ -37728,7 +38408,7 @@ function updateVillageYards3D(world, season) {
     for (const h of g.houses) {
       const f=households.get(h.id);
       if (!f || h===V3.yardDetail?.h || normalizeBuildState(h)!=='standing') continue;
-      keys.push(h.id,f.level,f.fish,!!h.out?.fence,!!h.out?.hives,!!h.out?.store,!!h.out?.barn);
+      keys.push(h.id,f.level,f.fish,f.people>1,!!h.out?.fence,!!h.out?.hives,!!h.out?.store,!!h.out?.barn);
       groups.push([g,h,f]);
     }
   }
@@ -37740,7 +38420,7 @@ function updateVillageYards3D(world, season) {
   for (const [g,h,f] of groups) furnishVillageYard3D(data.props,g,h,f,season,dry,wet);
   for (const p of pools) p.commit();
   data.stats={homes:groups.length, fishing:groups.filter(v=>v[2].fish).length,
-    nets:data.props.nets.count, benches:data.props.bench.count, beds:data.props.bed.count};
+    lines:data.props.linen.count, borders:data.props.border.count, nets:data.props.nets.count, benches:data.props.bench.count, beds:data.props.bed.count};
 }
 
 // Engine trailMask excludes town streets from the long-distance graph.
@@ -39513,6 +40193,7 @@ function draw(now) {
     ctx.fillText(c.st.name, sx, sy);
   }
   if (typeof drawSceneHighlight2D === 'function') drawSceneHighlight2D(ctx, S, { k, ox, oy, dpr, now });
+  if (typeof drawSwan2D === 'function') drawSwan2D(ctx, S, { k, ox, oy, dpr, now });
   drawVillageBanners(ctx, S, { W, H, k, ox, oy, dpr, lod, fgs, selA, placed, hitPlaced });
   if (typeof drawPersonLabels2D === 'function') drawPersonLabels2D(ctx, S, { W, H, k, ox, oy, dpr, people, placed, hitPlaced });
   if (typeof drawWayLabels2D === 'function') drawWayLabels2D(ctx, S, { W, H, k, ox, oy, dpr, lod, placed, hitPlaced });
@@ -46927,14 +47608,28 @@ function fieldCard(g, f, i) {
     ${typeof heroPlaceActs === 'function' ? heroPlaceActs(g, 'field', f) : ''}
     <div class="fbtn"><button type="button" data-vcard="${g.id}">О деревне</button></div>`;
 }
+const STONES_SEASON_NOM = ['зима', 'весна', 'лето', 'осень'];
+function stonesPlaceText(p) {
+  if (!S || !p || typeof heroOn !== 'function' || !heroOn() || typeof SIM.heroStones !== 'function') return '';
+  const st = SIM.heroStones(S);
+  if (!st || !st.known || !st.place || st.place.id !== p.id) return '';
+  if (st.count == null) return 'Камни здесь никто из ваших не считал.';
+  const sIdx = st.countT != null && typeof SIM.seasonOf === 'function' ? SIM.seasonOf(st.countT, S.climate) : null;
+  const sWord = sIdx != null && STONES_SEASON_NOM[sIdx] ? `${STONES_SEASON_NOM[sIdx]} ` : '';
+  const yr = st.countT != null ? Math.floor(st.countT / 360) : null;
+  const when = yr != null ? `, ${sWord}года ${yr}` : '';
+  return `В последний раз насчитали ${st.count}${when}.`;
+}
 function placeCard(p) {
   const unfound = typeof unfoundPlaceHtml === 'function' ? unfoundPlaceHtml(p) : ''; if (unfound) return unfound; // КМ11.3
   const ov = p.old && SIM.oldView ? SIM.oldView(S).find(o => o.id === p.id) : null;
   const kind = ov ? ({ ring: 'каменный круг Прежних', ford: 'старый брод Прежних', mound: 'курган Прежних', spring: 'ключ, заваленный камнями Прежних' }[ov.old] || 'след Прежних') : p.guide ? 'стан проводника' : (PLACE_KIND[p.kind] || 'место памяти');
   const sv = p.seal && SIM.ownView ? SIM.ownView(S).sealed : null;
+  const stonesTxt = stonesPlaceText(p);
   const myths = (S.events || []).filter(e => e.type === 'myth' && e.text && e.text.includes(p.name)).slice(0, 3);
   return `<h3>${esc(p.name)}</h3>
     <p class="role">${esc(kind)}${ov?.sacred ? ' · святое место' : ''}${ov?.defiled ? ' · осквернено' : ''} · ${p.t > 0 ? `с г.${yrOf(p.t)}` : 'стояло до людей'}.${evLink(p.ev)}</p>
+    ${stonesTxt ? `<p class="rel">${esc(stonesTxt)}</p>` : ''}
     ${sv ? `<p class="rel">${esc({ sealed: 'Ключ завален: воды нет. Кто разберёт камни, тот откроет воду, если она пресная.', digging: `Камни разбирают: сделано ${Math.round(100 * sv.dug / sv.need)} %.`, bitter: 'Вода пошла, но пока горькая.', fresh: `Вода пресная, не сохнет в засуху.${sv.host ? ` Земля «${sv.host}».` : ''}`, salt: 'Вода так и осталась солёной.' }[sv.st] || '')}${evLink(sv.ev)}</p>` : ''}
     ${typeof heroPlaceActs === 'function' && sv ? heroPlaceActs(null, 'sealed', sv) : ''}
     ${ov && ov.tales.length ? `<div class="rel"><b>Что говорят деревни</b><ul>${ov.tales.map(t => `<li>«${esc(t.village)}»: ${esc(t.tale)}</li>`).join('')}</ul></div>` : ''}
@@ -47641,7 +48336,7 @@ function heroRender(force) {
   document.body.classList.toggle('campaign', heroOn());
   if (!force && el.contains(document.activeElement) && document.activeElement !== el) return; // do not pull a select from under the hand
   if (HERO_UI.msg && S.tick - (HERO_UI.msgT || 0) > 3) HERO_UI.msg = ''; // the answer has come: the note is stale
-  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}|${typeof oathRenderKey === 'function' ? oathRenderKey() : ''}|${typeof sceneRenderKey === 'function' ? sceneRenderKey() : ''}|${typeof daylifeRenderKey === 'function' ? daylifeRenderKey() : ''}|${typeof bizRenderKey === 'function' ? bizRenderKey() : ''}`;
+  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}|${typeof oathRenderKey === 'function' ? oathRenderKey() : ''}|${typeof sceneRenderKey === 'function' ? sceneRenderKey() : ''}|${typeof chanceRenderKey === 'function' ? chanceRenderKey() : ''}|${typeof bizRenderKey === 'function' ? bizRenderKey() : ''}|${typeof daylifeRenderKey === 'function' ? daylifeRenderKey() : ''}|${typeof chronicleRenderKey === 'function' ? chronicleRenderKey() : ''}`;
   if (!force && k === heroKey) return;
   heroKey = k;
   if (S.hero && S.hero.dead && HERO_UI.waiting && HERO_UI.waiting.since === S.hero.since) { el.innerHTML = heroWaitHtml(); return; }
@@ -47659,9 +48354,11 @@ function heroRender(force) {
     ${HERO_UI.msg ? `<p class="note hero-msg">${esc(HERO_UI.msg)}</p>` : ''}
     ${work && typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
     ${typeof heroScenesHtml === 'function' ? heroScenesHtml() : ''}
+    ${typeof heroChancesHtml === 'function' ? heroChancesHtml() : ''}
     ${typeof heroOathsHtml === 'function' ? heroOathsHtml() : ''}
     ${typeof heroBusinessHtml === 'function' ? heroBusinessHtml() : ''}
     ${typeof heroDaylifeHtml === 'function' ? heroDaylifeHtml(a, g) : ''}
+    ${typeof heroChronicleHtml === 'function' ? heroChronicleHtml() : ''}
     ${pathHtml}
     ${typeof heroRolesHtml === 'function' ? heroRolesHtml(a, g) : ''}
     ${typeof chiefRightsHtml === 'function' ? chiefRightsHtml() : ''}
@@ -47936,6 +48633,8 @@ function heroTick() {
   if (typeof heroGuideTick === 'function') heroGuideTick();
   if (typeof choiceTick === 'function') choiceTick();
   if (typeof daylifeTick === 'function') daylifeTick();
+  if (typeof chancesTick === 'function') chancesTick();
+  if (typeof chronicleTick === 'function') chronicleTick();
   if (typeof aimRender === 'function') aimRender(); // ИВ2
 }
 window.__labHero = id => heroBecome(id);
@@ -48794,6 +49493,518 @@ document.addEventListener('click', async e => {
     if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
   }
 });
+/* ---------- В4 «На уме» и карта (движок — src/engine/58-chance.js, Codex PR #276) ---------- */
+// Pure UI layer reading only SIM.heroChances(S), SIM.dayIntentView(S, id), S.dayIntents, S._a, S._g.
+// Never polls SIM.heroChances(S) in requestAnimationFrame; re-reads only on day/hero/load/intent change or on click.
+// Never pauses time, never obscures scenes (#focus) or talks (body.talk), and never reveals unvisited map place names for 'look'.
+
+const CHANCE_UI = {
+  rev: 0,
+  cacheKey: '',
+  rows: [],
+  min: false,          // HUD widget collapsed state
+  paneOpen: true,      // <details> in Hero pane
+  confirmId: null,     // currently open inline confirmation row.id
+  confirmSnap: null,   // snapshot of row when user clicked to compare freshness
+  confirmNote: '',     // notice if row changed/expired on re-check
+  focusWhere: null,    // { id, x, y, g, label, k, untilT } highlighted on map
+  last: null,          // { id, rowId, title, t } last queued intent for feedback
+  box: null,
+  domKey: '',
+  pinBox: null,
+  pins: new Map()
+};
+
+function resetChancesUi() {
+  CHANCE_UI.cacheKey = '';
+  CHANCE_UI.rows = [];
+  CHANCE_UI.confirmId = null;
+  CHANCE_UI.confirmSnap = null;
+  CHANCE_UI.confirmNote = '';
+  CHANCE_UI.focusWhere = null;
+  CHANCE_UI.last = null;
+  CHANCE_UI.domKey = '';
+  if (CHANCE_UI.box) CHANCE_UI.box.hidden = true;
+  for (const el of CHANCE_UI.pins.values()) el.remove();
+  CHANCE_UI.pins.clear();
+}
+
+function chanceCacheKey() {
+  if (!S || typeof heroOn !== 'function' || !heroOn()) return '';
+  const H = S.hero, a = typeof heroA === 'function' ? heroA() : null;
+  const drafts = (S.dayIntents || []).filter(d => d.status === 'draft').map(d => d.id).join(',');
+  return `${S.seed}|${S.tick}|${H.id}:${H.dead || 0}:${H.decide ? 1 : 0}|${a ? Math.round((a.wealth || 0) * 10) : 0}|${H.logs || 0}|${H.task ? H.task.k : ''}|${drafts}|${S.evId || 0}|${CHANCE_UI.rev}`;
+}
+
+function chanceRows(force) {
+  if (!S || typeof heroOn !== 'function' || !heroOn() || typeof SIM.heroChances !== 'function') {
+    CHANCE_UI.rows = [];
+    CHANCE_UI.cacheKey = '';
+    return [];
+  }
+  const k = chanceCacheKey();
+  if (!force && CHANCE_UI.cacheKey === k) return CHANCE_UI.rows;
+  CHANCE_UI.cacheKey = k;
+  const raw = SIM.heroChances(S);
+  CHANCE_UI.rows = Array.isArray(raw) ? raw.slice(0, 6) : [];
+  return CHANCE_UI.rows;
+}
+
+function chanceSig(r) {
+  return JSON.stringify([r.id, r.k, r.title, r.why, r.risk, r.until, r.who, r.rival, r.where, r.cmd]);
+}
+
+function chanceDraftFor(row) {
+  if (!row || !row.cmd || !S) return null;
+  const want = JSON.stringify(row.cmd.args || {});
+  return (S.dayIntents || []).find(d => d.status === 'draft' && d.kind === row.cmd.kind && JSON.stringify(d.args || {}) === want) || null;
+}
+
+function chanceLastFeedback() {
+  const L = CHANCE_UI.last;
+  if (!L || !S) return null;
+  const view = typeof SIM.dayIntentView === 'function'
+    ? SIM.dayIntentView(S, L.id)
+    : ((S.intentResults && S.intentResults[L.id]) || (S.dayIntents || []).find(d => d.id === L.id) || null);
+  if (!view) return null;
+  if (view.status === 'draft') {
+    return { tone: 'wait', text: `Ждёт рассвета: ${L.title}.`, id: L.id, draft: true };
+  }
+  if (view.status === 'cancelled' || !view.result) {
+    return { tone: 'neutral', text: 'Отменено.' };
+  }
+  if (!view.result.ok) {
+    return { tone: 'bad', text: view.result.why || 'Сейчас это не сделать.' };
+  }
+  if (view.result.won === false) {
+    return { tone: 'neutral', text: view.result.said || 'Торги выиграл сосед.' };
+  }
+  return { tone: 'good', text: `Исполнено: ${L.title}.` };
+}
+
+function chanceUntilText(until) {
+  if (until == null || !S) return '';
+  const dStr = typeof SIM.date === 'function' ? SIM.date(until, S.climate) : '';
+  const left = until - S.tick; // inclusive: until === S.tick means today is the last day
+  if (left <= 0) return `сегодня последний день (${dStr})`;
+  const days = left + 1;
+  const dw = typeof dayWord === 'function' ? dayWord(days) : `${days} дн.`;
+  return `до ${dStr} включ. (${dw})`;
+}
+
+// Consequences summary shown BEFORE confirmation (leaving village, switching work, grain price)
+function chanceConfirmLines(row) {
+  const lines = [];
+  const a = typeof heroA === 'function' ? heroA() : null;
+  const g = a && a.group != null && S._g ? S._g.get(a.group) : null;
+
+  if (row.k === 'guide' && !(row.risk && /покинете/i.test(row.risk))) {
+    lines.push({
+      tone: 'warn',
+      text: g
+        ? `Вы покинете общину «${g.name}» ради стана проводника.`
+        : 'Вы встанете на стан проводника.'
+    });
+  }
+  if (row.cmd && row.cmd.kind === 'work') {
+    lines.push({ tone: 'info', text: 'Это сменит ваше текущее дело на этот сезон.' });
+  } else if (row.cmd && row.cmd.kind === 'answer' && ['roof', 'field', 'learn', 'canvass'].includes(row.k)) {
+    lines.push({ tone: 'info', text: 'Это закроет вопрос выбора дела на сезон.' });
+  }
+  // Highlight grain price / spend before confirming
+  const grainKinds = new Set(['word', 'feast', 'dole', 'wed', 'kinbread', 'favor', 'business']);
+  const mentionsGrain = grainKinds.has(row.k) || /зерн|мер|хлеб/i.test(`${row.title || ''} ${row.why || ''} ${row.risk || ''}`);
+  if (mentionsGrain && a) {
+    const stockTxt = typeof measW === 'function' ? measW(a.wealth) : `${Math.round(a.wealth * 10) / 10} мер`;
+    const priceMatch = `${row.title || ''} ${row.why || ''}`.match(/(\d+(?:[.,]\d+)?\s*(?:мер[аы]?|доли?))/i);
+    if (priceMatch) {
+      lines.push({ tone: 'cost', text: `Расход зерном: ${priceMatch[1]} (у вас сейчас ${stockTxt}).` });
+    } else if (row.k === 'word' || row.k === 'feast' || row.k === 'dole' || row.k === 'wed' || row.k === 'kinbread' || row.k === 'business') {
+      lines.push({ tone: 'cost', text: `Требуется зерно (у вас сейчас ${stockTxt}).` });
+    }
+  }
+  if (row.risk) {
+    lines.push({ tone: 'warn', text: row.risk });
+  }
+  return lines;
+}
+
+function chanceRowHtml(row, inPane) {
+  const who = row.who != null && S._a ? S._a.get(row.who) : null;
+  const rival = row.rival != null && S._a ? S._a.get(row.rival) : null;
+  const g = row.where && row.where.g != null && S._g ? S._g.get(row.where.g) : null;
+  const untilStr = chanceUntilText(row.until);
+  const draft = chanceDraftFor(row);
+  const isConfirm = CHANCE_UI.confirmId === row.id;
+  const isFocused = CHANCE_UI.focusWhere && CHANCE_UI.focusWhere.id === row.id;
+
+  // Map link: for 'look' NEVER reveal unvisited place name — keep hero's own text!
+  let whereBtn = '';
+  if (row.where) {
+    const lbl = row.k === 'look'
+      ? 'На карте'
+      : g ? `«${g.name}»` : 'Место на карте';
+    whereBtn = `<button type="button" class="ch-link${isFocused ? ' is-on' : ''}" data-ch-where="${esc(row.id)}" title="${row.k === 'look' ? 'Показать направление на карте' : 'Показать на карте'}">⌖ ${esc(lbl)}</button>`;
+  }
+
+  const links = [];
+  if (who) links.push(`<span class="ch-ref"><span>Кто:</span> ${typeof personBtn === 'function' ? personBtn(who.id) : esc(who.name)}</span>`);
+  if (rival) links.push(`<span class="ch-ref is-rival"><span>Соперник:</span> ${typeof personBtn === 'function' ? personBtn(rival.id) : esc(rival.name)}</span>`);
+  if (whereBtn) links.push(whereBtn);
+
+  let confirmHtml = '';
+  if (isConfirm) {
+    const cLines = chanceConfirmLines(row);
+    confirmHtml = `<div class="ch-confirm">
+      ${CHANCE_UI.confirmNote ? `<p class="ch-cnote">${esc(CHANCE_UI.confirmNote)}</p>` : ''}
+      ${cLines.length ? `<ul class="ch-clines">${cLines.map(l => `<li class="tone-${l.tone}">${esc(l.text)}</li>`).join('')}</ul>` : ''}
+      <div class="ch-cacts">
+        <button type="button" class="ch-btn is-main" data-ch-send="${esc(row.id)}">Подтвердить</button>
+        <button type="button" class="ch-btn is-ghost" data-ch-cancel>Отмена</button>
+      </div>
+    </div>`;
+  }
+
+  const actBtn = draft
+    ? `<span class="ch-pending">ждёт рассвета <button type="button" class="evlink" data-hero-cancel="${esc(draft.id)}">отменить</button></span>`
+    : isConfirm
+      ? ''
+      : `<button type="button" class="ch-btn is-pick" data-ch-pick="${esc(row.id)}">${row.k === 'business' ? 'Подробнее' : 'Выбрать'}</button>`;
+
+  return `<li class="ch-row${isConfirm ? ' is-confirm' : ''}${draft ? ' is-draft' : ''}" data-ch-id="${esc(row.id)}" data-ch-k="${esc(row.k)}">
+    <div class="ch-top">
+      <span class="ch-src">${esc(row.source || 'На уме')}</span>
+      ${untilStr ? `<span class="ch-until">${esc(untilStr)}</span>` : ''}
+    </div>
+    <div class="ch-title">${esc(row.title)}</div>
+    <p class="ch-why">${esc(row.why)}</p>
+    ${row.risk && !isConfirm ? `<p class="ch-risk">${esc(row.risk)}</p>` : ''}
+    <div class="ch-foot">
+      <div class="ch-links">${links.join('')}</div>
+      <div class="ch-act">${actBtn}</div>
+    </div>
+    ${confirmHtml}
+  </li>`;
+}
+
+function chanceListHtml(rows, inPane) {
+  const fb = chanceLastFeedback();
+  return `${fb ? `<div class="ch-fb tone-${fb.tone}">${esc(fb.text)}${fb.draft ? ` <button type="button" class="evlink" data-hero-cancel="${esc(fb.id)}">отменить</button>` : ''}</div>` : ''}
+    ${CHANCE_UI.confirmNote && !CHANCE_UI.confirmId ? `<div class="ch-fb tone-neutral">${esc(CHANCE_UI.confirmNote)}</div>` : ''}
+    <ul class="ch-list">${rows.map(r => chanceRowHtml(r, inPane)).join('')}</ul>`;
+}
+
+/* ----- 1. Hero pane section (when Hero drawer is open) ----- */
+function chanceRenderKey() {
+  if (!S || typeof heroOn !== 'function' || !heroOn()) return '';
+  const rows = chanceRows(false);
+  const fb = chanceLastFeedback();
+  return `${CHANCE_UI.cacheKey}|${rows.map(r => r.id).join(',')}|${CHANCE_UI.confirmId || ''}|${CHANCE_UI.confirmNote}|${fb ? fb.tone + ':' + fb.text : ''}|${CHANCE_UI.focusWhere ? CHANCE_UI.focusWhere.id : ''}`;
+}
+
+function heroChancesHtml() {
+  const rows = chanceRows(false);
+  if (!rows.length) return '';
+  return `<details class="rel hero-chances"${CHANCE_UI.paneOpen ? ' open' : ''}>
+    <summary><b>На уме</b> <small class="note">${rows.length}</small></summary>
+    <div class="ch-pane-box">${chanceListHtml(rows, true)}</div>
+  </details>`;
+}
+
+/* ----- 2. Non-blocking HUD widget (#campChances, hidden when empty / drawer open / scene or talk active) ----- */
+function chancesTick() {
+  let box = CHANCE_UI.box || $('campChances');
+  if (!S || typeof heroOn !== 'function' || !heroOn()) {
+    if (box) box.hidden = true;
+    CHANCE_UI.rows = [];
+    return;
+  }
+  const rows = chanceRows(false);
+  // If user had a confirmation open for a row that disappeared on a new day, clear it quietly
+  if (CHANCE_UI.confirmId && !rows.some(r => r.id === CHANCE_UI.confirmId)) {
+    CHANCE_UI.confirmId = null;
+    CHANCE_UI.confirmSnap = null;
+  }
+  if (CHANCE_UI.focusWhere && !rows.some(r => r.id === CHANCE_UI.focusWhere.id)) {
+    CHANCE_UI.focusWhere = null;
+  }
+
+  const focusOpen = $('focus') && !$('focus').hidden;
+  const talkOpen = document.body.classList.contains('talk');
+  const titleOpen = document.body.classList.contains('title-screen');
+  const hide = !rows.length || focusOpen || talkOpen || titleOpen;
+
+  if (hide) {
+    if (box) box.hidden = true;
+    return;
+  }
+  if (!box) {
+    box = document.createElement('section');
+    box.id = 'campChances';
+    box.className = 'camp-chances';
+    box.setAttribute('aria-label', 'На уме');
+    document.body.appendChild(box);
+    CHANCE_UI.box = box;
+  }
+  const domKey = `${chanceRenderKey()}|min:${CHANCE_UI.min ? 1 : 0}`;
+  box.hidden = false;
+  box.classList.toggle('is-min', !!CHANCE_UI.min);
+  if (CHANCE_UI.domKey !== domKey) {
+    CHANCE_UI.domKey = domKey;
+    box.innerHTML = `<header class="ch-head">
+        <div class="ch-htitle"><em>На уме</em><span class="ch-cnt">${rows.length}</span></div>
+        <button type="button" class="ch-min-btn" data-ch-min title="${CHANCE_UI.min ? 'Развернуть' : 'Свернуть'}" aria-label="${CHANCE_UI.min ? 'Развернуть' : 'Свернуть'}">${CHANCE_UI.min ? '+' : '−'}</button>
+      </header>
+      ${CHANCE_UI.min ? '' : `<div class="ch-body">${chanceListHtml(rows, false)}</div>`}`;
+  }
+}
+
+/* ----- 3. Map focus & pins for 'where' (uses ONLY cached CHANCE_UI.rows — never polls SIM in rAF!) ----- */
+function chanceFocusPoint(row) {
+  if (!row || !row.where) return;
+  const { x, y, g } = row.where;
+  const grp = g != null && S && S._g ? S._g.get(g) : null;
+  // For 'look', NEVER reveal any place name from S.places — keep hero's own title text!
+  const label = row.k === 'look' ? row.title : (grp ? `«${grp.name}»` : row.title);
+  CHANCE_UI.focusWhere = { id: row.id, x, y, g: g ?? null, k: row.k, label };
+  CHANCE_UI.rev++;
+
+  if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
+  const z = Math.max(typeof view !== 'undefined' ? view.z : 1.8, 2.0);
+  if (typeof vt !== 'undefined') vt = { x, y, z };
+  if (typeof V3 !== 'undefined' && !V3.on && $('camZoom')) {
+    $('camZoom').value = Math.round(100 * Math.log(z) / Math.log(5));
+  }
+  if (typeof fly3D === 'function') fly3D(x, y, false, 240);
+  chancesTick();
+  if (typeof heroRender === 'function') heroRender(true);
+}
+
+function chanceMapTargets() {
+  // Show outdoor/focused map pins only from already-cached rows (never call SIM.heroChances here!)
+  const rows = CHANCE_UI.rows || [];
+  if (!rows.length) return [];
+  const out = [];
+  const seen = new Set();
+  // Always include user-focused point first, plus distinct outdoor/non-home spots (look, dig, guide)
+  if (CHANCE_UI.focusWhere) {
+    out.push({ ...CHANCE_UI.focusWhere, active: true });
+    seen.add(CHANCE_UI.focusWhere.id);
+  }
+  for (const r of rows) {
+    if (seen.has(r.id) || !r.where) continue;
+    if (r.k === 'look' || r.k === 'dig' || r.k === 'guide') {
+      // For 'look', use ONLY hero's own title text, never S.places name
+      out.push({ id: r.id, x: r.where.x, y: r.where.y, g: r.where.g ?? null, k: r.k, label: r.title, active: false });
+      seen.add(r.id);
+    }
+  }
+  return out;
+}
+
+function chancePinsFrame() {
+  requestAnimationFrame(chancePinsFrame);
+  if (typeof plate === 'undefined' || !plate) return;
+  const hide = !S || typeof heroOn !== 'function' || !heroOn() ||
+    (typeof titleActiveNow === 'function' && titleActiveNow()) ||
+    document.body.classList.contains('talk') ||
+    ($('focus') && !$('focus').hidden) ||
+    (typeof effectiveMode !== 'undefined' && effectiveMode === 'centuries');
+  const want = hide ? [] : chanceMapTargets();
+
+  if (!want.length && !CHANCE_UI.pins.size) return;
+  if (!CHANCE_UI.pinBox) {
+    CHANCE_UI.pinBox = document.createElement('div');
+    CHANCE_UI.pinBox.className = 'chance-pins';
+    CHANCE_UI.pinBox.setAttribute('aria-label', 'Точки «На уме» на карте');
+    plate.appendChild(CHANCE_UI.pinBox);
+  }
+  const keep = new Set(want.map(w => w.id));
+  for (const [k, el] of CHANCE_UI.pins) {
+    if (!keep.has(k)) { el.remove(); CHANCE_UI.pins.delete(k); }
+  }
+  for (const w of want) {
+    let el = CHANCE_UI.pins.get(w.id);
+    if (!el) {
+      el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'chance-pin';
+      CHANCE_UI.pinBox.appendChild(el);
+      CHANCE_UI.pins.set(w.id, el);
+    }
+    el.dataset.chPin = w.id;
+    el.classList.toggle('is-active', !!w.active);
+    const shortLbl = w.label.length > 34 ? w.label.slice(0, 33) + '…' : w.label;
+    if (el.dataset.lbl !== shortLbl) {
+      el.dataset.lbl = shortLbl;
+      el.innerHTML = `<span class="chance-pin-dot" aria-hidden="true"></span><span class="chance-pin-pill">${esc(shortLbl)}</span>`;
+      el.title = w.label;
+    }
+    let sx, sy;
+    if (typeof V3 !== 'undefined' && V3.on && V3.cam) {
+      const v = new THREE.Vector3(w.x, Math.max(0, gh(w.x, w.y)) + 12, w.y).project(V3.cam);
+      if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { el.style.visibility = 'hidden'; continue; }
+      sx = (v.x + 1) / 2 * plate.clientWidth;
+      sy = (1 - v.y) / 2 * plate.clientHeight;
+    } else if (typeof cv !== 'undefined' && typeof T !== 'undefined') {
+      const r = cv.getBoundingClientRect(), k = cv.width / Math.max(1, r.width);
+      sx = (w.x * T.k + T.ox) / k;
+      sy = (w.y * T.k + T.oy) / k - 18;
+    } else {
+      el.style.visibility = 'hidden';
+      continue;
+    }
+    if (sx < 16 || sx > plate.clientWidth - 16 || sy < 16 || sy > plate.clientHeight - 16) {
+      el.style.visibility = 'hidden';
+      continue;
+    }
+    el.style.visibility = '';
+    el.style.left = `${Math.round(sx)}px`;
+    el.style.top = `${Math.round(sy)}px`;
+  }
+}
+requestAnimationFrame(chancePinsFrame);
+
+/* ----- 4. Click handlers: fresh re-check, confirmation, queue day intent ----- */
+document.addEventListener('toggle', e => {
+  const el = e.target;
+  if (el && el.classList && el.classList.contains('hero-chances')) CHANCE_UI.paneOpen = el.open;
+}, true);
+
+document.addEventListener('click', async e => {
+  const t = e.target && e.target.closest && e.target.closest('[data-ch-min],[data-ch-where],[data-ch-pick],[data-ch-send],[data-ch-cancel],[data-ch-pin]');
+  if (!t || !S || typeof heroOn !== 'function' || !heroOn()) return;
+
+  if (t.dataset.chMin !== undefined) {
+    CHANCE_UI.min = !CHANCE_UI.min;
+    CHANCE_UI.domKey = '';
+    chancesTick();
+    return;
+  }
+
+  if (t.dataset.chCancel !== undefined) {
+    CHANCE_UI.confirmId = null;
+    CHANCE_UI.confirmSnap = null;
+    CHANCE_UI.confirmNote = '';
+    CHANCE_UI.rev++;
+    chancesTick();
+    if (typeof heroRender === 'function') heroRender(true);
+    return;
+  }
+
+  if (t.dataset.chWhere) {
+    const id = t.dataset.chWhere;
+    const rows = chanceRows(true);
+    const row = rows.find(r => r.id === id);
+    if (row && row.where) chanceFocusPoint(row);
+    return;
+  }
+
+  if (t.dataset.chPin) {
+    const id = t.dataset.chPin;
+    const rows = chanceRows(true);
+    const row = rows.find(r => r.id === id);
+    if (!row) { chancesTick(); return; }
+    CHANCE_UI.min = false;
+    if (row.k === 'business' && typeof businessOpenOffer === 'function') {
+      businessOpenOffer(row);
+      return;
+    }
+    CHANCE_UI.confirmId = row.id;
+    CHANCE_UI.confirmSnap = chanceSig(row);
+    CHANCE_UI.confirmNote = '';
+    CHANCE_UI.rev++;
+    chancesTick();
+    if (typeof heroRender === 'function') heroRender(true);
+    const rowEl = document.querySelector(`#campChances .ch-row[data-ch-id="${CSS.escape(row.id)}"]`);
+    if (rowEl && rowEl.scrollIntoView) rowEl.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+
+  // Step 1: User clicked "Выбрать" -> re-read SIM.heroChances(S), verify freshness, open confirmation
+  if (t.dataset.chPick) {
+    const id = t.dataset.chPick;
+    const prev = (CHANCE_UI.rows || []).find(r => r.id === id);
+    const freshRows = chanceRows(true);
+    const fresh = freshRows.find(r => r.id === id);
+
+    if (!fresh) {
+      CHANCE_UI.confirmId = null;
+      CHANCE_UI.confirmSnap = null;
+      CHANCE_UI.confirmNote = 'Предложение уже устарело.';
+      CHANCE_UI.rev++;
+      chancesTick();
+      if (typeof heroRender === 'function') heroRender(true);
+      return;
+    }
+    // Extension hook for В6 («Своё дело»): open full business offer sheet instead of generic confirm
+    if (fresh.k === 'business' && typeof businessOpenOffer === 'function') {
+      if (fresh.where) chanceFocusPoint(fresh);
+      businessOpenOffer(fresh);
+      return;
+    }
+    const changed = prev && chanceSig(prev) !== chanceSig(fresh);
+    CHANCE_UI.confirmId = fresh.id;
+    CHANCE_UI.confirmSnap = chanceSig(fresh);
+    CHANCE_UI.confirmNote = changed ? 'Условия изменились — проверьте обновлённый вариант перед согласием.' : '';
+    if (fresh.where && fresh.k !== 'word' && fresh.k !== 'feast' && fresh.k !== 'dole') {
+      // Gently focus map if it's a spatial chance (look/dig/guide)
+      if (fresh.k === 'look' || fresh.k === 'dig' || fresh.k === 'guide') chanceFocusPoint(fresh);
+    }
+    CHANCE_UI.rev++;
+    chancesTick();
+    if (typeof heroRender === 'function') heroRender(true);
+    const rowEl = document.querySelector(`#campChances .ch-row[data-ch-id="${CSS.escape(fresh.id)}"]`);
+    if (rowEl && rowEl.scrollIntoView) rowEl.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+
+  // Step 2: User clicked "Подтвердить" -> re-verify one more time, then send row.cmd via ordinary day queue
+  if (t.dataset.chSend) {
+    const id = t.dataset.chSend;
+    const freshRows = chanceRows(true);
+    const fresh = freshRows.find(r => r.id === id);
+
+    if (!fresh) {
+      CHANCE_UI.confirmId = null;
+      CHANCE_UI.confirmSnap = null;
+      CHANCE_UI.confirmNote = 'Предложение уже устарело и не отправлено.';
+      CHANCE_UI.rev++;
+      chancesTick();
+      if (typeof heroRender === 'function') heroRender(true);
+      return;
+    }
+    if (CHANCE_UI.confirmSnap && chanceSig(fresh) !== CHANCE_UI.confirmSnap) {
+      CHANCE_UI.confirmSnap = chanceSig(fresh);
+      CHANCE_UI.confirmNote = 'Условия изменились за это время — подтвердите новый вариант.';
+      CHANCE_UI.rev++;
+      chancesTick();
+      if (typeof heroRender === 'function') heroRender(true);
+      return;
+    }
+
+    const intentId = `h${S.tick}-${++HERO_UI.cmd}-${(S.evId || 0) % 997}`;
+    const view = await mainRunner.queueIntent({ id: intentId, day: S.tick, revision: 1, ...fresh.cmd });
+    CHANCE_UI.confirmId = null;
+    CHANCE_UI.confirmSnap = null;
+    CHANCE_UI.confirmNote = '';
+    CHANCE_UI.last = { id: intentId, rowId: fresh.id, title: fresh.title, t: S.tick };
+    CHANCE_UI.rev++;
+    if (view) {
+      (S.heroOrders || (S.heroOrders = [])).push([intentId, fresh.title]);
+      if (S.heroOrders.length > 40) S.heroOrders.shift();
+      HERO_UI.msg = `Записано: ${fresh.title}. Решится на рассвете.`;
+      HERO_UI.msgT = S.tick;
+    } else {
+      HERO_UI.msg = 'Это сейчас не сделать.';
+      HERO_UI.msgT = S.tick;
+    }
+    chanceRows(true);
+    chancesTick();
+    if (typeof heroRender === 'function') heroRender(true);
+    if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
+  }
+});
 /* ---------- Решать вам: развилки жизни героя (движок — src/engine/58-choice.js, модель m81) ---------- */
 // The world no longer chooses for the hero: when a rule would marry him, take him into a retinue, turn his faith, put him
 // up as a lodger, pledge his land, or bring a neighbour to his door, the engine asks (SIM.heroAsks). The page stops time
@@ -48826,6 +50037,8 @@ function resetChoiceUi() {
   CHOICE.shown.clear(); CHOICE.sent.clear(); CHOICE.said.clear();
   CHOICE.open = CHOICE.saidT = CHOICE.snap = null; CHOICE.ff = false;
   if (typeof resetDaylifeUi === 'function') resetDaylifeUi();
+  if (typeof resetChancesUi === 'function') resetChancesUi();
+  if (typeof resetChronicleUi === 'function') resetChronicleUi();
   if (typeof resetBusinessUi === 'function') resetBusinessUi();
 }
 function choiceWaiting() {
@@ -48855,7 +50068,7 @@ function choiceCard(x) {
     <p class="who">${deadLine}${who ? ` <button type="button" class="evlink" data-person="${who.id}">Кто ${sexW(who, 'он', 'она')}?</button>` : ''}</p>
     <div class="acts"><button type="button" id="go">Подумать потом</button></div>`;
   box.hidden = false;
-  $('go').onclick = () => { box.hidden = true; CHOICE.open = null; heroGuideRender(true); if (typeof daylifeTick === 'function') daylifeTick(); };
+  $('go').onclick = () => { box.hidden = true; CHOICE.open = null; heroGuideRender(true); if (typeof daylifeTick === 'function') daylifeTick(); if (typeof chancesTick === 'function') chancesTick(); if (typeof chronicleTick === 'function') chronicleTick(); };
 }
 // КМ8: keep to the chosen work, and be called back only when something changes
 function keepBox() {
@@ -48954,6 +50167,8 @@ function choiceAside() {
   CHOICE.open = null;
   if (typeof heroGuideRender === 'function') heroGuideRender(true);
   if (typeof daylifeTick === 'function') daylifeTick();
+  if (typeof chancesTick === 'function') chancesTick();
+  if (typeof chronicleTick === 'function') chronicleTick();
   return true;
 }
 function choiceTick() {
@@ -49281,6 +50496,330 @@ window.__labTempo = {
   // «Кто он?» asks for the side panel: let it come back while the card stays open
   document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('#focus [data-person]')) document.body.classList.add('peek'); }, true);
 })();
+/* ---------- В5 «Летописец и чёрные лебеди» (движок — src/engine/58-chronicler.js, Ш6, Claude) ---------- */
+// Read-only UI layer reading ONLY SIM.heroChronicle(S), S._g, and visibleEvent(ev).
+// Never mutates S, never pauses time, respects priority: scenes (#focus) > season summary (В3) > quiet voice slip.
+
+const CHRON_UI = {
+  cacheKey: '',
+  cacheVal: null,
+  paneOpen: false,
+  seenKey: null,       // `${heroId}:${line.sk}` — already shown once for this hero
+  dismissedKey: null,  // `${heroId}:${line.sk}` — closed by user
+  voiceBox: null,
+  voiceDomKey: '',
+  pinBox: null,
+  pinEl: null,
+  pinKey: ''
+};
+
+const CHRON_SEASON_RU = ['Зима', 'Весна', 'Лето', 'Осень'];
+
+function resetChronicleUi() {
+  CHRON_UI.cacheKey = '';
+  CHRON_UI.cacheVal = null;
+  CHRON_UI.seenKey = null;
+  CHRON_UI.dismissedKey = null;
+  CHRON_UI.voiceDomKey = '';
+  if (CHRON_UI.voiceBox) CHRON_UI.voiceBox.hidden = true;
+  if (CHRON_UI.pinEl) { CHRON_UI.pinEl.remove(); CHRON_UI.pinEl = null; CHRON_UI.pinKey = ''; }
+}
+
+function chronicleView() {
+  if (!S || typeof heroOn !== 'function' || !heroOn() || typeof SIM.heroChronicle !== 'function') return null;
+  const C = S.chron;
+  const k = `${S.seed}|${S.tick}|${S.hero?.id}:${S.hero?.dead || 0}|${C ? `${C.sk}:${C.lines?.length || 0}:${C.lines?.[0]?.t || 0}:${C.swan?.k || ''}:${C.swans?.length || 0}:${C.heavy || 0}` : 'none'}`;
+  if (CHRON_UI.cacheKey === k && CHRON_UI.cacheVal) return CHRON_UI.cacheVal;
+  CHRON_UI.cacheKey = k;
+  CHRON_UI.cacheVal = SIM.heroChronicle(S);
+  return CHRON_UI.cacheVal;
+}
+
+function chronicleDateLabel(l) {
+  const sName = CHRON_SEASON_RU[l.season] || '';
+  const yr = Math.floor(Math.max(0, (l.t || 0) - 1) / 360);
+  return sName ? `${sName}, г. ${yr}` : `г. ${yr}`;
+}
+
+function chronicleEvOpenable(evId) {
+  if (!evId || !S) return false;
+  if (typeof visibleEvent === 'function') return !!visibleEvent(evId);
+  return typeof SIM.eventById === 'function' ? !!SIM.eventById(S, evId) : false;
+}
+
+/* ----- 1. Extension hook inside В3 Season Summary Card (#campSeasonReport) ----- */
+function chronicleSeasonFooterHtml(season) {
+  const V = chronicleView();
+  if (!V || !V.lines || !V.lines.length) return '';
+  const line = V.lines[0];
+  if (!line || !line.text) return '';
+  const grief = line.kind === 'grief';
+  const hasEv = chronicleEvOpenable(line.ev);
+  return `<div class="dl-rep-sec chr-in-report${grief ? ' is-grief' : ''}">
+    <div class="dl-rep-kicker">${grief ? 'Запись сезона' : 'Голос летописца'}</div>
+    <p class="chr-text">${esc(line.text)}</p>
+    ${line.hint ? `<p class="chr-hint">${esc(line.hint)}</p>` : ''}
+    ${hasEv ? `<div class="chr-meta"><button type="button" class="evlink" data-ev="${line.ev}">Почему ↗</button></div>` : ''}
+  </div>`;
+}
+
+/* ----- 2. Hero pane: quiet breath note + chronicle scroll (newest first, up to 40) ----- */
+function chronicleRenderKey() {
+  const V = chronicleView();
+  if (!V) return '';
+  const first = V.lines[0];
+  return `${V.lines.length}:${first ? `${first.sk}:${first.t}` : ''}:${V.pace?.hold || ''}:${V.quietWhy || ''}:${V.swan ? V.swan.k : ''}`;
+}
+
+function heroChronicleHtml() {
+  const V = chronicleView();
+  if (!V) return '';
+  const quietNote = V.pace && V.pace.hold === 'quiet' && V.quietWhy
+    ? `<p class="chr-quiet-note">Деревня даёт вам передышку: ${esc(V.quietWhy)}.</p>`
+    : '';
+  const lines = (V.lines || []).slice(0, 40);
+  if (!lines.length && !quietNote) return '';
+
+  const rowsHtml = lines.map(l => {
+    const grief = l.kind === 'grief';
+    const hasEv = chronicleEvOpenable(l.ev);
+    const dt = chronicleDateLabel(l);
+    return `<li class="chr-row${grief ? ' is-grief' : ''}">
+      <div class="chr-row-head">
+        <time class="chr-dt">${esc(dt)}</time>
+        ${hasEv ? `<button type="button" class="evlink chr-why-btn" data-ev="${l.ev}" title="Открыть причины">Почему ↗</button>` : ''}
+      </div>
+      <p class="chr-text">${esc(l.text)}</p>
+      ${l.hint ? `<p class="chr-hint">${esc(l.hint)}</p>` : ''}
+    </li>`;
+  }).join('');
+
+  return `${quietNote}${lines.length ? `<details class="rel hero-chronicle"${CHRON_UI.paneOpen ? ' open' : ''}>
+    <summary><b>Свиток летописца</b> <small class="note">${lines.length}</small></summary>
+    <ul class="chr-list">${rowsHtml}</ul>
+  </details>` : ''}`;
+}
+
+/* ----- 3. Quiet non-blocking season voice caption (when В3 season summary card is NOT shown) ----- */
+function chronicleTick() {
+  let box = CHRON_UI.voiceBox || $('campChronVoice');
+  const V = chronicleView();
+  const line = V && V.lines && V.lines[0];
+  if (!V || !line || !line.text) {
+    if (box) box.hidden = true;
+    return;
+  }
+  const h = typeof heroA === 'function' ? heroA() : null;
+  const tag = `${h ? h.id : (S.hero?.id || 0)}:${line.sk}`;
+  if (CHRON_UI.seenKey !== tag) {
+    CHRON_UI.seenKey = tag;
+  }
+  // Priority: scenes (#focus) and В3 season summary (#campSeasonReport) are higher
+  const focusOpen = $('focus') && !$('focus').hidden;
+  const reportOpen = $('campSeasonReport') && !$('campSeasonReport').hidden;
+  const talkOpen = document.body.classList.contains('talk');
+  const titleOpen = document.body.classList.contains('title-screen');
+  // If В3 season summary card is visible, the line is already shown inside it as its closing signature
+  if (reportOpen) CHRON_UI.dismissedKey = tag;
+  const shouldShow = CHRON_UI.dismissedKey !== tag && !focusOpen && !reportOpen && !talkOpen && !titleOpen;
+  if (!shouldShow) {
+    if (box) box.hidden = true;
+    return;
+  }
+  if (!box) {
+    box = document.createElement('aside');
+    box.id = 'campChronVoice';
+    box.className = 'camp-chron-voice';
+    box.setAttribute('aria-label', 'Голос летописца');
+    document.body.appendChild(box);
+    CHRON_UI.voiceBox = box;
+  }
+  const grief = line.kind === 'grief';
+  const hasEv = chronicleEvOpenable(line.ev);
+  const dt = chronicleDateLabel(line);
+  const domKey = `${tag}|${grief ? 1 : 0}|${hasEv ? 1 : 0}`;
+  box.hidden = false;
+  box.classList.toggle('is-grief', grief);
+  if (CHRON_UI.voiceDomKey !== domKey) {
+    CHRON_UI.voiceDomKey = domKey;
+    box.innerHTML = `<div class="chr-v-top">
+        <span class="chr-v-kicker">${grief ? esc(dt) : `Летописец · ${esc(dt)}`}</span>
+        <div class="chr-v-acts">
+          ${hasEv ? `<button type="button" class="evlink" data-ev="${line.ev}">Почему ↗</button>` : ''}
+          <button type="button" class="chr-v-x" data-chr-close aria-label="Скрыть">×</button>
+        </div>
+      </div>
+      <p class="chr-text">${esc(line.text)}</p>
+      ${line.hint ? `<p class="chr-hint">${esc(line.hint)}</p>` : ''}`;
+  }
+}
+
+/* ----- 4. Black swan map signs (fire: smoke on burnt house; whale: shore carcass; murrain: barns sign; hoard: nothing) ----- */
+function swanMapSpot() {
+  const V = chronicleView();
+  if (!V || !V.swan) return null;
+  const k = V.swan.k;
+  if (k === 'hoard') return null; // hoard: hero found it alone — nothing on the map!
+  const sw = (V.swans || []).find(w => w.end == null && w.k === k) || (V.swans && V.swans[0]);
+  const g = sw && sw.g != null && S._g ? S._g.get(sw.g) : null;
+  if (!g || !g.home) return null;
+
+  if (k === 'fire') {
+    const burnt = (g.houses || []).filter(h => h.ruin === 'burnt').sort((a, b) => (b.ruinT || 0) - (a.ruinT || 0))[0];
+    const x = burnt ? burnt.x : g.home.x;
+    const y = burnt ? burnt.y : g.home.y;
+    return { k, g, x, y, label: `Пожар в «${g.name}»`, say: V.swan.say || 'сгорел дом' };
+  }
+  if (k === 'whale') {
+    const shore = g.shoreAt || g.landing || g.home;
+    return { k, g, x: shore.x, y: shore.y, label: `Кит на отмели у «${g.name}»`, say: V.swan.say || 'выбросило кита' };
+  }
+  if (k === 'murrain') {
+    const barn = (g.builds || []).find(b => b.k === 'barn' || b.k === 'pasture' || b.k === 'byre');
+    const x = barn && barn.x != null ? barn.x : g.home.x + 8;
+    const y = barn && barn.y != null ? barn.y : g.home.y + 6;
+    return { k, g, x, y, label: `Падёж скота в «${g.name}»`, say: V.swan.say || 'падёж в стадах' };
+  }
+  return null;
+}
+
+// 2D map overlay called from 20-map2d.js
+function drawSwan2D(c, W0, { k, ox, oy, dpr, now }) {
+  const spot = swanMapSpot();
+  if (!spot) return;
+  const sx = spot.x * k + ox;
+  const sy = spot.y * k + oy;
+  const t = (now || performance.now()) * 0.001;
+  c.save();
+  if (spot.k === 'fire') {
+    // Rising drifting smoke puffs above the burnt house + ember glow
+    const glowR = (10 + 2 * Math.sin(t * 3.2)) * dpr;
+    const grad = c.createRadialGradient(sx, sy, 1 * dpr, sx, sy, glowR);
+    grad.addColorStop(0, 'rgba(218, 92, 34, 0.55)');
+    grad.addColorStop(1, 'rgba(218, 92, 34, 0)');
+    c.fillStyle = grad;
+    c.beginPath(); c.arc(sx, sy, glowR, 0, Math.PI * 2); c.fill();
+    for (let i = 0; i < 4; i++) {
+      const ph = (t * 0.45 + i * 0.25) % 1;
+      const px = sx + Math.sin(t * 1.4 + i * 1.8) * 4 * dpr + ph * 9 * dpr;
+      const py = sy - (4 + ph * 26) * dpr;
+      const pr = (4 + ph * 7) * dpr;
+      c.fillStyle = `rgba(54, 48, 44, ${((1 - ph) * 0.48).toFixed(2)})`;
+      c.beginPath(); c.arc(px, py, pr, 0, Math.PI * 2); c.fill();
+    }
+  } else if (spot.k === 'whale') {
+    // Dark whale carcass silhouette on the shoreline with gentle surf ring
+    const wave = (14 + 3 * Math.sin(t * 1.8)) * dpr;
+    c.strokeStyle = 'rgba(232, 240, 244, 0.55)';
+    c.lineWidth = 1.6 * dpr;
+    c.beginPath(); c.ellipse(sx, sy, wave, wave * 0.55, -0.25, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = '#384652';
+    c.beginPath(); c.ellipse(sx, sy, 9.5 * dpr, 4.2 * dpr, -0.25, 0, Math.PI * 2); c.fill();
+    // Tail fluke
+    c.beginPath();
+    c.moveTo(sx + 8 * dpr, sy - 2 * dpr);
+    c.lineTo(sx + 14 * dpr, sy - 6 * dpr);
+    c.lineTo(sx + 13 * dpr, sy + 1 * dpr);
+    c.closePath();
+    c.fill();
+  } else if (spot.k === 'murrain') {
+    // Pulsing dark crimson warning halo over the barns
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2.8);
+    const r = (12 + 4 * pulse) * dpr;
+    c.strokeStyle = `rgba(148, 38, 28, ${(0.55 + 0.35 * pulse).toFixed(2)})`;
+    c.lineWidth = 2.2 * dpr;
+    c.beginPath(); c.arc(sx, sy, r, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = 'rgba(148, 38, 28, 0.16)';
+    c.beginPath(); c.arc(sx, sy, r, 0, Math.PI * 2); c.fill();
+  }
+  c.restore();
+}
+
+// 2D & 3D map pin for active black swan (fire / whale / murrain; never hoard)
+function swanPinsFrame() {
+  requestAnimationFrame(swanPinsFrame);
+  if (typeof plate === 'undefined' || !plate) return;
+  const hide = (typeof titleActiveNow === 'function' && titleActiveNow()) ||
+    (typeof effectiveMode !== 'undefined' && effectiveMode === 'centuries');
+  const spot = hide ? null : swanMapSpot();
+
+  if (!spot) {
+    if (CHRON_UI.pinEl) { CHRON_UI.pinEl.remove(); CHRON_UI.pinEl = null; CHRON_UI.pinKey = ''; }
+    return;
+  }
+  if (!CHRON_UI.pinBox) {
+    CHRON_UI.pinBox = document.createElement('div');
+    CHRON_UI.pinBox.className = 'swan-pins';
+    CHRON_UI.pinBox.setAttribute('aria-label', 'Знак события на карте');
+    plate.appendChild(CHRON_UI.pinBox);
+  }
+  const key = `${spot.k}:${spot.g.id}:${Math.round(spot.x)}:${Math.round(spot.y)}`;
+  if (!CHRON_UI.pinEl) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'swan-pin';
+    CHRON_UI.pinBox.appendChild(el);
+    CHRON_UI.pinEl = el;
+  }
+  const el = CHRON_UI.pinEl;
+  if (CHRON_UI.pinKey !== key) {
+    CHRON_UI.pinKey = key;
+    const icon = spot.k === 'fire' ? '🔥' : spot.k === 'whale' ? '〰' : '✕';
+    el.dataset.swanFocus = `${spot.x}:${spot.y}`;
+    el.className = `swan-pin is-${spot.k}`;
+    el.innerHTML = `<span class="swan-pin-badge" aria-hidden="true">${icon}</span><span class="swan-pin-txt">${esc(spot.label)}</span>`;
+    el.title = spot.say;
+  }
+  let sx, sy;
+  if (typeof V3 !== 'undefined' && V3.on && V3.cam) {
+    const v = new THREE.Vector3(spot.x, Math.max(0, gh(spot.x, spot.y)) + 15, spot.y).project(V3.cam);
+    if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { el.style.visibility = 'hidden'; return; }
+    sx = (v.x + 1) / 2 * plate.clientWidth;
+    sy = (1 - v.y) / 2 * plate.clientHeight;
+  } else if (typeof cv !== 'undefined' && typeof T !== 'undefined') {
+    const r = cv.getBoundingClientRect(), k = cv.width / Math.max(1, r.width);
+    sx = (spot.x * T.k + T.ox) / k;
+    sy = (spot.y * T.k + T.oy) / k - 24;
+  } else {
+    el.style.visibility = 'hidden';
+    return;
+  }
+  if (sx < 16 || sx > plate.clientWidth - 16 || sy < 16 || sy > plate.clientHeight - 16) {
+    el.style.visibility = 'hidden';
+    return;
+  }
+  el.style.visibility = '';
+  el.style.left = `${Math.round(sx)}px`;
+  el.style.top = `${Math.round(sy)}px`;
+}
+requestAnimationFrame(swanPinsFrame);
+
+/* ----- 5. Event listeners ----- */
+document.addEventListener('toggle', e => {
+  const el = e.target;
+  if (el && el.classList && el.classList.contains('hero-chronicle')) CHRON_UI.paneOpen = el.open;
+}, true);
+
+document.addEventListener('click', e => {
+  const t = e.target && e.target.closest && e.target.closest('[data-chr-close],[data-swan-focus]');
+  if (!t) return;
+  if (t.dataset.chrClose !== undefined) {
+    const V = chronicleView();
+    const line = V && V.lines && V.lines[0];
+    if (line && S && S.hero) CHRON_UI.dismissedKey = `${S.hero.id}:${line.sk}`;
+    if (CHRON_UI.voiceBox) CHRON_UI.voiceBox.hidden = true;
+    return;
+  }
+  if (t.dataset.swanFocus) {
+    const [xs, ys] = t.dataset.swanFocus.split(':').map(Number);
+    if (Number.isFinite(xs) && Number.isFinite(ys)) {
+      if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
+      const z = Math.max(typeof view !== 'undefined' ? view.z : 1.8, 2.2);
+      if (typeof vt !== 'undefined') vt = { x: xs, y: ys, z };
+      if (typeof fly3D === 'function') fly3D(xs, ys, false, 240);
+    }
+  }
+});
 /* ---------- В3 «Уклад, управляющие и итог сезона» (движок — src/engine/58-daylife.js, Ш6) ---------- */
 // Pure UI layer reading only SIM.heroDaylife(S), SIM.daylifeBusy(S, id), SIM.dayIntentView(S, id) and S.dayIntents.
 // Never mutates S directly, never auto-enables any rule on open, never pauses time for the season summary card.
@@ -49937,6 +51476,8 @@ function heroFindHtml(a) {
 // the card of a place the hero has not been to: only that it is there, which way, and the road
 function unfoundPlaceHtml(p) {
   if (typeof heroOn !== 'function' || !heroOn() || !SIM.placeFound || SIM.placeFound(S, p.id)) return '';
+  const st = typeof SIM.heroStones === 'function' ? SIM.heroStones(S) : null;
+  if (st && st.known && st.place && st.place.id === p.id) return '';
   const x = SIM.findNear(S, 999).find(z => z.key === 'p' + p.id), V = SIM.findView(S, 0);
   const how = x ? `${String(x.km).replace('.', ',')} км ${x.dir}` : '';
   const art = typeof CHRONICLE_ART !== 'undefined' && CHRONICLE_ART.sceneSvg
@@ -51661,6 +53202,74 @@ document.querySelectorAll('input[name=xs]').forEach(r => r.addEventListener('cha
 syncX();
 
 
+// Presentation clock only. On fast-forward a shower can last less than a
+// second. Clouds gather before the ground darkens and puddles outlast rain.
+function villageAir3D(prev, world, now, winter, running, still) {
+  const kind = world.weather?.kind, storm = +(kind === 'storm');
+  const rain = +(kind === 'rain' || storm), frost = +(kind === 'frost');
+  const dt = prev ? (now - prev.now) / 1000 : 0;
+  const reset = !prev || prev.seed !== world.seed || prev.tick > world.tick ||
+    prev.tick === world.tick && prev.world !== world || dt < 0 || dt > 2;
+  const snap = reset || !running || still;
+  const mix = (key, target, seconds) => snap ? target :
+    target + (prev[key] - target) * Math.exp(-Math.min(dt, 0.12) / seconds);
+  const wet = mix('wet', winter ? 0 : rain * 0.86 + storm * 0.14, rain && !winter ? 1.05 : 3.2);
+  const snow = mix('snow', winter ? Math.max(frost, rain) : 0, 0.82);
+  const thunder = mix('storm', storm, 0.85);
+  const wind = Math.atan2(world.wind?.y ?? 0.4, world.wind?.x ?? 0.7);
+  // Use the short arc so that opposite winds never produce a zero normal.
+  const diff = reset ? 0 : wind - prev.angle;
+  const angle = snap ? wind : mix('angle', prev.angle + Math.atan2(Math.sin(diff), Math.cos(diff)), 2.4);
+  const x = Math.cos(angle), z = Math.sin(angle);
+  const step = reset || still ? 0 : Math.min(dt, 0.12);
+  return {
+    seed: world.seed, tick: world.tick, world, now, angle, x, z, storm: thunder, wet, snow,
+    cloud: mix('cloud', rain, rain ? 0.86 : 1.25),
+    drought: mix('drought', +(kind === 'drought'), 1.25),
+    drops: mix('drops', winter ? 0 : rain, rain ? 0.65 : 0.42),
+    puddles: !winter && wet > (!snap && prev.puddles ? 0.19 : 0.48),
+    // Integrate varying velocities. Multiplying elapsed time by today's
+    // wind or storm speed would teleport every ripple and raindrop.
+    fall: ((reset ? 0 : prev.fall) + step * (0.15 + thunder * 0.07)) % 1,
+    driftX: (reset ? 0 : prev.driftX) + x * step * 0.42,
+    driftZ: (reset ? 0 : prev.driftZ) + z * step * 0.42
+  };
+}
+
+function villageHearths3D(world) {
+  const occupied = new Set(), lit = new Set();
+  for (const g of world.groups) {
+    if (!g.home) continue;
+    for (const id of g.members) {
+      const a = world._a.get(id);
+      if (a?.house != null) occupied.add(a.house);
+    }
+    if (!(g.heat >= 0.05)) continue;
+    for (const h of g.houses) {
+      if (occupied.has(h.id) && h.kind !== 'hut' && !h.ruined && normalizeBuildState(h) === 'standing') lit.add(h.id);
+    }
+  }
+  return lit;
+}
+
+// Poses decorate the visit or chore already assigned by the day plan.
+const QUIET_POSE_3D = {turn:0, nod:0, left:0, right:0};
+function householdGesture3D(actor, id, domestic, paired, doing, dt, running, still) {
+  if (still || !domestic) return QUIET_POSE_3D;
+  if (!actor.gesture) actor.gesture = {...QUIET_POSE_3D, time:(id * 2.39) % 25};
+  const pose = actor.gesture;
+  if (!running) return pose;
+  const t = pose.time += dt * (0.92 + id % 7 * 0.035);
+  const beat = Math.max(0, Math.sin(t * 0.94)) ** 3;
+  const thread = doing === 'spin';
+  const working = doing === 'meal' || thread;
+  pose.turn = Math.sin(t * 1.7) * beat * (paired ? 0.14 : 0.44);
+  pose.nod = working ? 0.18 : beat * (0.09 + Math.sin(t * 6.2) * 0.12);
+  pose.left = thread ? 0.47 + Math.sin(4*t)*0.15 : 0;
+  pose.right = thread ? 0.54 - Math.sin(4*t)*0.24 :
+    beat * (working ? 0.94 : paired ? 0.81 : 0.24);
+  return pose;
+}
 /* ---------- 3D view (Stage 2.1 — sunlit diorama, shadows, living water, Л1 forest, weather & village life) ---------- */
 const V3 = {
   on: false, ready: false, loading: false, texAt: 0, texKey: '', terrBaseKey: '', objAt: 0, objKey: '', treeKey: '', wallsKey: '',
@@ -52055,6 +53664,7 @@ function makeWaterShaderMat(T) {
     uniforms: {
       uTime: { value: 0 },
       uWind: { value: new T.Vector2(0.7, 0.4) },
+      uDrift: { value: new T.Vector2() },
       uDepth: { value: empty },
       uDeepCol: { value: new T.Color(0x163d58) },
       uMidCol: { value: new T.Color(0x286783) },
@@ -52083,6 +53693,7 @@ function makeWaterShaderMat(T) {
     fragmentShader: `
       uniform float uTime, uFogNear, uFogFar, uFrozen, uNight, uSimple;
       uniform vec2 uWind;
+      uniform vec2 uDrift;
       uniform sampler2D uDepth;
       uniform vec3 uDeepCol, uMidCol, uShallowCol, uSkyCol, uSunCol, uSunDir, uFogCol;
       varying vec3 vWorld;
@@ -52114,7 +53725,7 @@ function makeWaterShaderMat(T) {
         vec2 wDir = normalize(uWind + vec2(0.001));
         vec2 wPerp = vec2(-wDir.y, wDir.x);
         vec2 pFlow = vec2(dot(p, wDir) * 2.1 - uTime * 0.36, dot(p, wPerp) * 5.2);
-        vec2 drift = uWind * uTime * 0.42;
+        vec2 drift = uDrift;
         float warp = sin(p.x * 0.53 + p.y * 0.71 + uTime * 0.32) * 1.15 + cos(p.x * 0.69 - p.y * 0.47 - uTime * 0.26) * 0.95;
         float w1 = sin(p.x * 1.23 + p.y * 0.49 + warp - drift.x * 1.2 + uTime * 0.68);
         float w2 = cos(p.x * 0.61 - p.y * 1.39 - warp * 0.8 + drift.y * 1.05 + uTime * 0.88);
@@ -52343,15 +53954,15 @@ function makeEmberSystem(T, maxPts = 320) {
   pts.visible = false;
   return { pts, geo, mat, pos, sizes, alphas, heat, max: maxPts };
 }
-function makePennantGeo(T) {
+function makePennantGeo(T, village = false) {
   // Segmented medieval swallowtail war pennant pinned at x=0 for GPU cloth wave animation
   const segs = 6, len = 13.5, h0 = 6.4;
   const pos = [], uvs = [], cols = [], idx = [];
   for (let i = 0; i <= segs; i++) {
     const u = i / segs;
     const x = u * len;
-    const halfH = h0 * 0.5 * (1 - u * 0.36);
-    const notch = i === segs ? -2.8 : 0;
+    const halfH = h0 * 0.5 * (1 - u * (village ? 0.08 : 0.36));
+    const notch = !village && i === segs ? -2.8 : 0;
     // Top, middle, bottom vertices so last column forms a clean swallowtail notch
     pos.push(x, halfH, 0, x + notch, 0, 0, x, -halfH, 0);
     uvs.push(u, 1, u, 0.5, u, 0);
@@ -52715,7 +54326,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
     g0.scale(7.8, 7.6, 7.8); return g0;
   })());
   V3.bushes = mk(bushGeo, lam(0xffffff, { vertexColors: hasVC(bushGeo) }, 0.92), 2800, true, true);
-  V3.stumps = mk(new T.CylinderGeometry(1.2, 1.55, 2.0, 6), lam(0x765636, {}, 0.94), 2600, false, true);
+  V3.stumps = mk(cutStump3D(T), lam(0xffffff, {vertexColors:true}, 0.94), 2600, false, true);
   const rockGeoG = (hasGLB && GLB3D.shoreRock?.rock) || new T.DodecahedronGeometry(4.4, 0);
   V3.hills = mk(rockGeoG, lam(0xffffff, { vertexColors: hasVC(rockGeoG) }, 0.84), 1400, true, true);
   // Stage C1b: Meadow wildflowers/ferns (flora.glb), riverbank reeds/cattails (reeds.glb) & soaring birds (bird.glb)
@@ -52746,7 +54357,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   V3.nightLights = [];
   if (!isMob3) {
     for (let i = 0; i < 4; i++) {
-      const pl = new T.PointLight(0xffa43c, 0, 140, 1.45);
+      const pl = new T.PointLight(0xffa452, 0, 42, 1.75);
       pl.visible = false;
       V3.scene.add(pl);
       V3.nightLights.push(pl);
@@ -52821,6 +54432,8 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   const flagMat = lam(0xffffff, { vertexColors: true, side: T.DoubleSide }, 0.82);
   if (V3.kit.applyWindShader) V3.kit.applyWindShader(flagMat, 1.15, 0.0, 11.5, 1.0, true);
   V3.flags = mk(makePennantGeo(T), flagMat, 24, true, false);
+  V3.villageCloth = mk(makePennantGeo(T, true), flagMat, 256);
+  V3.villagePoles = [];
   V3.poles = mk(new T.CylinderGeometry(0.32, 0.42, 26, 5), lam(0x523c26, {}, 0.88), 24, true, false);
   // Stage Д1: Ceremonial 3D rite rings (wedding/feast gold ring, funeral silver-slate ring; +1 draw call ONLY when S.rites active!)
   const riteRingMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.48, side: T.DoubleSide, depthWrite: false, toneMapped: false });
@@ -53526,8 +55139,9 @@ function paint3DTexture(W0) {
   }
   V3.tex.needsUpdate = true;
 }
-// Screen-door fade keeps opaque depth and the existing instance pools.
-// No transparent sorting or extra draw calls. A stable pattern, no frame noise.
+// Keep depth testing between body parts, but blend transitions against
+// the already drawn opaque scene. Dither holes acquired a dark ink outline
+// at each discarded pixel in the painterly pass.
 function setupVillageFade3D(T) {
   V3.personFade = 1;
   V3.fadePools = [];
@@ -53538,12 +55152,15 @@ function setupVillageFade3D(T) {
     mesh.geometry.setAttribute('personFade', attr);
     mesh.userData.fade = attr;
     V3.fadePools.push(attr);
+    mesh.renderOrder = -1;
+    mesh.material.transparent = true;
     mesh.material.onBeforeCompile = shader => {
       shader.vertexShader = 'attribute float personFade; varying float vFade;\n' +
         shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFade = personFade;');
       shader.fragmentShader = 'varying float vFade;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
         #include <clipping_planes_fragment>
-        if (vFade < 1.0 && vFade <= fract(52.982 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711,0.00584))))) discard;
+        if (vFade < 0.04) discard;
+        diffuseColor.a *= smoothstep(0.04, 1.0, vFade);
       `);
     };
   }
@@ -53584,6 +55201,12 @@ function rebuildStatic(W0, now) {
 
   // Living forest (Л1 stages: stumps=2, scrub=3, young=4, mature=5) + clean village clearings + birches + boulders + flora + reeds!
   const season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0;
+  V3.air = villageAir3D(V3.air, W0, now, winter, playing, reduce);
+  if (V3.fireWorld !== W0 || V3.fireTick !== W0.tick) {
+    V3.fireWorld = W0;
+    V3.fireTick = W0.tick;
+    V3.hearths = villageHearths3D(W0);
+  }
   const coppiceCells = typeof coppiceCellSet === 'function' ? coppiceCellSet(W0) : null;
   const tk = `${Math.floor(W0.tick / 120)}|${season}|${C.dark}|${W0.navV || 0}|${W0.trailV || 0}|${coppiceCells ? coppiceCells.size : 0}|${V3.padKey}`;
   if (tk !== V3.treeKey) {
@@ -53910,7 +55533,8 @@ function rebuildStatic(W0, now) {
   const shoreSig = typeof shoreEvolutionSig3D === 'function' ? shoreEvolutionSig3D(W0) : '';
   const ageBucket = Math.floor((W0.tick || 0) / (360 * 3));
   const yardKey = heroYardKey3D(W0, season, lod);
-  const objSig = `${yardKey}|${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}|${riteSig}|${shSig}|${placeSig}|${shoreSig}|${ageBucket}`;
+  const fires = nightGlow ? [...V3.hearths].join(',') : '';
+  const objSig = `${fires}|${yardKey}|${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}|${riteSig}|${shSig}|${placeSig}|${shoreSig}|${ageBucket}`;
   // Match the foundation wash and chimney smoke to the same fitted houses
   // as the meshes, including the first render after loading a different save.
   if (objSig !== V3.objKey) rebuildObstacles3D(W0);
@@ -53924,6 +55548,7 @@ function rebuildStatic(W0, now) {
   V3.objBuilds = (V3.objBuilds || 0) + 1;
   const forges = [];
   const bonfires = [];
+  V3.villagePoles.length = 0;
 
   // Package 0: rebuild all buildings, yards, B0 structures, sites and palisades via MODEL_REGISTRY + shared instanced pools
   const kit = V3.kit;
@@ -53951,7 +55576,7 @@ function rebuildStatic(W0, now) {
     for (const hh of g.houses) {
       if (!hh.ruined && hh.kind === 'hall') hasBannerAnchor = true;
       const fit = !hh.ruined && V3.houseFit ? V3.houseFit.get(`${g.id}:${hh.id}`) : null;
-      renderBuilding3D(kit, hh, g, W0, { fill, roofC, bannerCol, nightGlow, medW, lod, fit });
+      renderBuilding3D(kit, hh, g, W0, { fill, roofC, bannerCol, nightGlow: nightGlow && V3.hearths.has(hh.id), medW, lod, fit });
     }
     // Stage Д2: Temporary family lean-to shelters (m74, g.shelters) with cozy hearth glow/sparks at dusk or winter
     for (const sh of g.shelters || []) {
@@ -53986,8 +55611,12 @@ function rebuildStatic(W0, now) {
     if (nightGlow && lod >= 1 && g.members.length >= 2) {
       const fx = g.home.x - 4.2, fz = g.home.y + 3.6, fy = gh(fx, fz);
       if (fy >= WATER_Y + 0.6 && (!isPointInsideBuilding3D || !isPointInsideBuilding3D(fx, fz, 1.2))) {
-        kit.pools.stoneBox.add(fx, fy + 0.25, fz, 2.5, 0.5, 2.5, 0.4, P.stone);
-        kit.pools.glowBox.add(fx, fy + 0.95, fz, 1.35, 1.15, 1.35, 0.6);
+        for (let i = 0; i < 9; i++) {
+          const a = i * 2 * Math.PI / 9, u = fx + Math.cos(a), v = fz + Math.sin(a);
+          kit.pools.stoneBox.add(u, gh(u,v) + 0.15, v, 0.53, 0.4 + (i%3)*0.08, 0.62, -a, i%2 ? P.stone : P.chimney);
+        }
+        for (const sign of [-1,1]) kit.pools.woodBox.add(fx, fy + 0.31, fz, 1.85, 0.32, 0.32, sign * 0.72, P.darkTimber);
+        kit.pools.glowBox.add(fx, fy + 0.51, fz, 0.85, 0.42, 0.82, 0.6);
         kit.smokes.push([fx, fy + 1.8, fz, 0.68]);
         bonfires.push([fx, fy + 1.1, fz, 0.72]);
       }
@@ -53996,7 +55625,7 @@ function rebuildStatic(W0, now) {
     if (!hasBannerAnchor && g.houses.length > 0 && lod >= 1) {
       const bx = g.home.x + 5.5, bz = g.home.y + 4.5, by = gh(bx, bz);
       kit.pools.woodCyl.add(bx, by + 5.6, bz, 0.42, 11.2, 0.42, 0, P.palisade);
-      kit.pools.accentBox.add(bx + 1.35, by + 10.1, bz, 2.7, 1.65, 0.22, 0, bannerCol);
+      V3.villagePoles.push({bx,by,bz,bannerCol});
     }
     if (g.site) {
       renderSite3D(kit, g.site, g, W0, { fill, roofC, lod });
@@ -54187,8 +55816,7 @@ function buildPalisades3D(kit, W0, P) {
 }
 function updateAtmosphere3D(W0, now) {
   const season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0, autumn = season === 3;
-  const wk = W0.weather?.kind || 'clear';
-  const storm = wk === 'storm', rain = wk === 'rain' || storm, drought = wk === 'drought', frost = wk === 'frost';
+  const { cloud: rain, storm, drought, wet: rainWet, x: windX, z: windZ, drops, snow } = V3.air;
   const light = typeof SIM.daylightHours === 'function' ? SIM.daylightHours(W0.tick) : { sunrise: 6, sunset: 18 };
   const sunHour = dayWatch ? S.minute / 60 : (autumn ? 15.8 : 15.2);
   const night = dayWatch ? dailyNight : 0;
@@ -54196,30 +55824,30 @@ function updateAtmosphere3D(W0, now) {
   const morningK = dayWatch ? Math.max(0, 1 - Math.abs(sunHour - (light.sunrise + 0.85)) / 2.15) : 0;
   const eveningK = dayWatch ? Math.max(0, 1 - Math.abs(sunHour - (light.sunset - 0.55)) / 2.25) : (autumn ? 0.32 : 0.18);
   const golden = Math.max(morningK, eveningK);
-  const rainWet = winter ? 0 : (storm ? 1.0 : rain ? 0.86 : 0.0);
-  V3.atmoMood = { night, winter, autumn, rain: rain ? (storm ? 1.0 : 0.82) : 0, morning: morningK, evening: eveningK };
+  V3.atmoMood = { night, winter, autumn, rain: rain * 0.82 + storm * 0.18, morning: morningK, evening: eveningK };
 
   // Sunlit creamy-parchment chronicle horizon & watercolor sky dome (concept-v2)
   const hor = new THREE.Color(winter ? 0xb4c6d4 : autumn ? 0xebe0c8 : 0xc8dce6);
   const mid = new THREE.Color(winter ? 0x7696ae : autumn ? 0x8daec0 : 0x6ea0c0);
   const zen = new THREE.Color(winter ? 0x3b5c78 : autumn ? 0x486e8a : 0x38668c);
   if (C.dark) { hor.lerp(new THREE.Color(0x889ca6), 0.16); mid.lerp(new THREE.Color(0x52748a), 0.16); zen.lerp(new THREE.Color(0x2c4a64), 0.20); }
-  if (morningK > 0.05 && !rain) {
+  if (morningK > 0.05) {
     // Pale pearlescent golden-ivory dawn mist
     hor.lerp(new THREE.Color(0xf2e6cc), morningK * 0.58);
     mid.lerp(new THREE.Color(0xaec0cc), morningK * 0.42);
   }
-  if (eveningK > 0.05 && !rain && !winter) {
+  if (eveningK > 0.05 && !winter) {
     // Warm apricot-amber autumn sunset fading into dusty slate-indigo twilight
     hor.lerp(new THREE.Color(0xe6ad74), eveningK * 0.68);
     mid.lerp(new THREE.Color(0x7c768e), eveningK * 0.52);
     zen.lerp(new THREE.Color(0x2f3b58), eveningK * 0.56);
   }
   if (rain) {
-    const rk = storm ? 0.78 : 0.64;
+    const rk = rain * 0.64 + storm * 0.14;
     hor.lerp(new THREE.Color(0x9ea7a6), rk); mid.lerp(new THREE.Color(0x727f84), rk); zen.lerp(new THREE.Color(0x47535b), rk);
-  } else if (drought) {
-    hor.lerp(new THREE.Color(0xead6ac), 0.38);
+  }
+  if (drought) {
+    hor.lerp(new THREE.Color(0xead6ac), drought * 0.38);
   }
   if (night > 0.05) {
     hor.lerp(new THREE.Color(0x1b273b), night * 0.80);
@@ -54230,34 +55858,34 @@ function updateAtmosphere3D(W0, now) {
   if (!V3.scene.fog) V3.scene.fog = new THREE.Fog(hor.clone(), 900, 3200);
   V3.scene.fog.color.copy(hor);
   // Subtle watercolor distance mist: crisp at noon, misty at dawn & rain!
-  V3.scene.fog.near = storm ? 260 : rain ? 360 : morningK > 0.25 ? 420 : eveningK > 0.25 ? 540 : 880;
-  V3.scene.fog.far = storm ? 1450 : rain ? 1850 : morningK > 0.25 ? 2150 : 3200;
+  V3.scene.fog.near = (880 - morningK * 460 - eveningK * 340) * (1 - rain) + rain * 360 - storm * 100;
+  V3.scene.fog.far = (3200 - morningK * 1050) * (1 - rain) + rain * 1850 - storm * 400;
 
   // Sunlit chronicle 3-point lighting rig: crisp low-sun morning mist, bright noon, deep cozy twilight evening, slate rain!
   const sunCol = new THREE.Color(winter ? 0xf4f8ff : autumn ? 0xfff0d2 : 0xfff1d6);
   if (morningK > 0.05 && !winter) sunCol.lerp(new THREE.Color(0xffc986), morningK * 0.72);
   if (eveningK > 0.05 && !winter) sunCol.lerp(new THREE.Color(0xff8e3a), eveningK * 0.85);
-  if (rain) sunCol.lerp(new THREE.Color(0xcad4dc), storm ? 0.78 : 0.62);
+  if (rain) sunCol.lerp(new THREE.Color(0xcad4dc), rain * 0.62 + storm * 0.16);
   V3.sun.color.copy(sunCol);
   const duskDim = Math.max(0.22, 1 - night * 0.84);
-  const baseSun = (C.dark ? 2.65 : 2.80) * (storm ? 0.30 : rain ? 0.44 : 1) * duskDim * (1 - morningK * 0.22);
+  const baseSun = (C.dark ? 2.65 : 2.80) * (1 - rain * 0.56 - storm * 0.14) * duskDim * (1 - morningK * 0.22);
   V3.sun.intensity = baseSun;
 
   // Cool slate-lavender shadow fill vs warm ochre bounce (signature of 01-explore-clean.jpg!)
-  const hemiSky = new THREE.Color(rain ? 0xb0bcc2 : winter ? 0xdcecf8 : autumn ? 0xc8daea : 0xc2e0f6);
-  if (morningK > 0.1 && !rain) hemiSky.lerp(new THREE.Color(0xb2c8e8), morningK * 0.68);
-  if (eveningK > 0.1 && !rain) hemiSky.lerp(new THREE.Color(0x6c7cb2), eveningK * 0.74);
-  V3.hemi.color.copy(hemiSky);
+  const hemiSky = new THREE.Color(winter ? 0xdcecf8 : autumn ? 0xc8daea : 0xc2e0f6);
+  if (morningK > 0.1) hemiSky.lerp(new THREE.Color(0xb2c8e8), morningK * 0.68);
+  if (eveningK > 0.1) hemiSky.lerp(new THREE.Color(0x6c7cb2), eveningK * 0.74);
+  V3.hemi.color.copy(hemiSky.lerp(new THREE.Color(0xb0bcc2), rain));
   const hemiGnd = new THREE.Color(winter ? 0x6c7a82 : autumn ? 0xa68c5e : 0x8e7c56);
-  if (rain) hemiGnd.lerp(new THREE.Color(0x5a625c), 0.52);
-  if (morningK > 0.1 && !rain) hemiGnd.lerp(new THREE.Color(0x8c8a78), morningK * 0.35);
-  if (eveningK > 0.1 && !rain) hemiGnd.lerp(new THREE.Color(0x584644), eveningK * 0.62);
+  hemiGnd.lerp(new THREE.Color(0x5a625c), rain * 0.52);
+  if (morningK > 0.1) hemiGnd.lerp(new THREE.Color(0x8c8a78), morningK * 0.35);
+  if (eveningK > 0.1) hemiGnd.lerp(new THREE.Color(0x584644), eveningK * 0.62);
   V3.hemi.groundColor.copy(hemiGnd);
-  V3.hemi.intensity = (C.dark ? 1.24 : 1.36) * (storm ? 0.88 : rain ? 0.98 : 1) * (1 - night * 0.64);
+  V3.hemi.intensity = (C.dark ? 1.24 : 1.36) * (1 - rain * 0.02 - storm * 0.10) * (1 - night * 0.64);
   V3.fillLight.color.setHex(eveningK > 0.25 ? 0x6078b0 : morningK > 0.25 ? 0x98bae8 : 0x94b8d8);
-  V3.fillLight.intensity = (C.dark ? 0.44 : 0.50) * (rain ? 0.75 : 1) * (1 - night * 0.70);
+  V3.fillLight.intensity = (C.dark ? 0.44 : 0.50) * (1 - rain * 0.25) * (1 - night * 0.70);
   if ('environmentIntensity' in V3.scene) {
-    V3.scene.environmentIntensity = (C.dark ? 0.24 : 0.28) * (rain ? 0.72 : 1) * (1 - night * 0.70);
+    V3.scene.environmentIntensity = (C.dark ? 0.24 : 0.28) * (1 - rain * 0.28) * (1 - night * 0.70);
   }
 
   // Keep directional shadow box centered on camera target and snapped to texels (zero shimmer)
@@ -54290,12 +55918,12 @@ function updateAtmosphere3D(W0, now) {
     su.uZenith.value.copy(zen);
     su.uSunCol.value.copy(sunCol);
     su.uSunDir.value.copy(sunDir);
-    su.uSunGlow.value = (rain ? 0.08 : 0.45 + golden * 0.35) * (1 - night * 0.85);
+    su.uSunGlow.value = (rain * 0.08 + (1 - rain) * (0.45 + golden * 0.35)) * (1 - night * 0.85);
     if (su.uComet) {
       const comet = (W0.omens || []).find(o => o && o.k === 'comet' && W0.tick >= o.t && W0.tick - o.t <= 40);
       if (comet) {
         const ageF = 1 - Math.max(0, (W0.tick - comet.t) / 40);
-        const visK = (rain ? 0.22 : 1) * (0.28 + 0.72 * Math.max(night, eveningK * 0.85));
+        const visK = (1 - rain * 0.78) * (0.28 + 0.72 * Math.max(night, eveningK * 0.85));
         su.uComet.value = Math.min(1, ageF * visK * 1.25);
       } else {
         su.uComet.value = 0;
@@ -54309,16 +55937,14 @@ function updateAtmosphere3D(W0, now) {
   if (V3.autumnUniform) V3.autumnUniform.value = autumn ? 1.0 : 0.0;
   if (V3.kit?.wetUniform) V3.kit.wetUniform.value = rainWet;
   if (V3.kit?.windUniform) {
-    const wx0 = W0.wind?.x ?? 0.72, wz0 = W0.wind?.y ?? 0.42;
-    const wl = Math.hypot(wx0, wz0) || 1;
-    const wStr = reduce ? 0 : (storm ? 2.05 : rain ? 1.22 : drought ? 0.42 : 0.62);
-    V3.kit.windUniform.value.set(reduce ? 0 : now * 0.001, wx0 / wl, wz0 / wl, wStr);
+    const wStr = reduce ? 0 : 0.62 + rain * 0.60 + storm * 0.83 - drought * 0.20;
+    V3.kit.windUniform.value.set(reduce ? 0 : now * 0.001, windX, windZ, wStr);
   }
   if (V3.kit?.snowUniform) {
     const doy = W0.tick % 360;
     let snowK = winter ? 1.0 : 0.0;
     if (season === 1 && doy < 120) snowK = Math.max(0, 0.38 * (1 - (doy - 90) / 30));
-    else if (season === 3 && doy > 340 && frost) snowK = 0.28;
+    else if (season === 3 && doy > 340 && W0.weather?.kind === 'frost') snowK = 0.28;
     V3.kit.snowUniform.value = snowK;
   }
   if (V3.kit?.mats?.glow) {
@@ -54343,30 +55969,26 @@ function updateAtmosphere3D(W0, now) {
       if (r.cause !== 'burnt' || W0.tick - r.t >= 35) continue;
       hotSpots.push({ x: r.x, z: r.y, yOff: 13, pwr: (320 + night * 240) * flick, prio: 0 });
     }
-    // 2. Cozy warm hearth bounce from nearby lit village houses & evening bonfires at dusk/evening/night!
-    const hearthK = dayWatch ? Math.max(night, eveningK * 0.72) : 0;
-    if (hearthK > 0.10) {
-      for (const g of W0.groups || []) {
-        if (!g.home || g.members.length < 2) continue;
-        hotSpots.push({ x: g.home.x - 4.2, z: g.home.y + 3.6, yOff: 13, pwr: hearthK * 460 * flick, prio: 1 });
-        if (dist < 280) {
-          for (const hh of g.houses || []) {
-            if (hh.ruined || hh.kind === 'hut') continue;
-            const d2 = (hh.x - tg.x) ** 2 + (hh.y - tg.z) ** 2;
-            if (d2 < 65 * 65) {
-              const ent = hh.entrance || hh.frontage;
-              const hx = ent ? (hh.x * 0.55 + ent.x * 0.45) : hh.x;
-              const hz = ent ? (hh.y * 0.55 + ent.y * 0.45) : (hh.y + 4.5);
-              hotSpots.push({ x: hx, z: hz, yOff: 7.5, pwr: hearthK * 360 * flick, prio: 1 });
-            }
-          }
-        }
+    // Light only the actual fire pits and thresholds. Keep the source
+    // below the eaves so the roof remains in the cool skylight.
+    const hearthK = dayWatch ? Math.max(night, eveningK * 0.62) : 0;
+    if (hearthK > 0.01) {
+      for (const [x,y,z,k] of V3.bonfires) {
+        hotSpots.push({ x, z, yOff: y - gh(x,z) + 1.6, pwr: hearthK * 88 * k * flick, prio: 1 });
+      }
+      if (dist < 280) for (const id of V3.hearths) {
+        const front = V3.kit.flues.get(id)?.front;
+        if (!front || !front.lit) continue;
+        const {x,z} = front, d2 = (x-tg.x)**2 + (z-tg.z)**2;
+        if (d2 > 65**2) continue;
+        const pulse = reduce ? 1 : 0.94 + 0.06 * Math.sin(now * 0.006 + x * 1.7);
+        hotSpots.push({x,z,yOff: 2.7, pwr: hearthK * 27 * pulse, prio: 1});
       }
     }
     // 3. Close-up working smithy forge glow
     if (dist < 280) {
       for (const fg of V3.forges || []) {
-        hotSpots.push({ x: fg[0], z: fg[2], yOff: 8.5, pwr: (140 + night * 220) * flick, prio: 2 });
+        hotSpots.push({ x: fg[0], z: fg[2], yOff: 8.5, pwr: (75 + night * 65) * flick, prio: 2 });
       }
     }
     hotSpots.sort((a, b) => a.prio - b.prio || ((a.x - tg.x) ** 2 + (a.z - tg.z) ** 2) - ((b.x - tg.x) ** 2 + (b.z - tg.z) ** 2));
@@ -54384,7 +56006,8 @@ function updateAtmosphere3D(W0, now) {
   if (V3.waterMat?.uniforms) {
     const wu = V3.waterMat.uniforms;
     wu.uTime.value = reduce ? 1.5 : now * 0.001;
-    wu.uWind.value.set(W0.wind?.x ?? 0.7, W0.wind?.y ?? 0.4);
+    wu.uWind.value.set(windX, windZ);
+    wu.uDrift.value.set(V3.air.driftX, V3.air.driftZ);
     wu.uSunDir.value.copy(sunDir);
     wu.uSunCol.value.copy(sunCol);
     wu.uSkyCol.value.copy(hor);
@@ -54400,11 +56023,12 @@ function updateAtmosphere3D(W0, now) {
       wu.uDeepCol.value.setHex(0x426d82); wu.uMidCol.value.setHex(0x608ca0); wu.uShallowCol.value.setHex(0x8fb2ba);
     }
     if (rain) {
-      wu.uDeepCol.value.lerp(new THREE.Color(0x384a54), 0.45);
-      wu.uMidCol.value.lerp(new THREE.Color(0x536670), 0.45);
-      wu.uShallowCol.value.lerp(new THREE.Color(0x76888e), 0.42);
-    } else if (eveningK > 0.15) {
-      wu.uShallowCol.value.lerp(new THREE.Color(0x9ea29e), eveningK * 0.35);
+      wu.uDeepCol.value.lerp(new THREE.Color(0x384a54), rain * 0.45);
+      wu.uMidCol.value.lerp(new THREE.Color(0x536670), rain * 0.45);
+      wu.uShallowCol.value.lerp(new THREE.Color(0x76888e), rain * 0.42);
+    }
+    if (eveningK > 0.15) {
+      wu.uShallowCol.value.lerp(new THREE.Color(0x9ea29e), (1 - rain) * eveningK * 0.35);
     }
     if (night > 0.05) {
       wu.uDeepCol.value.lerp(new THREE.Color(0x132234), night * 0.75);
@@ -54413,25 +56037,25 @@ function updateAtmosphere3D(W0, now) {
     }
   }
   if (V3.smokeSys) {
-    const smCol = new THREE.Color(night > 0.4 ? 0x7c808c : rain ? 0xd2d6d4 : winter ? 0xf5f2eb : 0xf4eee0);
-    if (eveningK > 0.2 && !rain) smCol.lerp(new THREE.Color(0xf6d8b4), eveningK * 0.48);
+    const smCol = new THREE.Color(winter ? 0xf5f2eb : 0xf4eee0)
+      .lerp(new THREE.Color(0xd2d6d4), rain).lerp(new THREE.Color(0x838ca2), night);
+    if (eveningK > 0.2) smCol.lerp(new THREE.Color(0xf6d8b4), eveningK * 0.48);
     V3.smokeSys.mat.uniforms.uColor.value.copy(smCol);
   }
 
   V3.seabedMat.color.set(C.dark ? 0x355c70 : 0x426c80);
 
   // 3D weather precipitation: slanted watercolor rain streaks (non-winter rain/storm) vs drifting snowflakes (winter)
-  const showPrecip = (rain || (winter && frost)) && dist < 1150;
-  const showSnow = showPrecip && winter;
-  const showRain = showPrecip && !winter;
+  const showSnow = snow > 0.01 && dist < 1150;
+  const showRain = drops > 0.01 && dist < 1150;
   V3.precip.visible = showSnow;
   V3.rainLines.visible = showRain;
   if (showSnow) {
     V3.precipMat.color.setHex(0xf2f7fc);
     V3.precipMat.size = 3.1;
-    V3.precipMat.opacity = 0.76;
+    V3.precipMat.opacity = snow * 0.76;
     const span = Math.max(180, Math.min(720, dist * 1.15)), topH = 145;
-    const wx = (W0.wind?.x ?? 0.6) * 12, wz = (W0.wind?.y ?? 0.3) * 12;
+    const wx = windX * 12, wz = windZ * 12;
     const t0 = reduce ? 0 : now * 0.001;
     const pos = V3.precip.geometry.attributes.position.array, sd = V3.precipSeeds;
     for (let i = 0; i < 900; i++) {
@@ -54443,23 +56067,26 @@ function updateAtmosphere3D(W0, now) {
       pos[i * 3 + 2] = tg.z + sd[k + 2] * span + wz * drift;
     }
     V3.precip.geometry.attributes.position.needsUpdate = true;
-  } else if (showRain) {
+  }
+  if (showRain) {
     V3.rainMat.color.setHex(C.dark ? 0xc8d2d8 : 0x768690);
-    V3.rainMat.opacity = storm ? 0.56 : 0.42;
+    V3.rainMat.opacity = drops * (0.30 + storm * 0.13);
     const span = Math.max(150, Math.min(620, dist * 1.02)), topH = 135;
-    const wx = (W0.wind?.x ?? 0.65) * (storm ? 42 : 22), wz = (W0.wind?.y ?? 0.35) * (storm ? 42 : 22);
-    const streakLen = storm ? 11.5 : 8.0, slantX = wx * 0.11, slantZ = wz * 0.11;
-    const fallRate = storm ? 0.22 : 0.15;
-    const t0 = reduce ? 0 : now * 0.001;
+    const wx = windX * (22 + storm * 20), wz = windZ * (22 + storm * 20);
+    const streakLen = Math.min(4.5, dist * 0.036) * (1 + storm * 0.32);
     const pos = V3.rainLines.geometry.attributes.position.array, sd = V3.precipSeeds;
     for (let i = 0; i < 520; i++) {
-      const k = i * 4, p = (sd[k + 1] - t0 * fallRate) % 1;
+      const k = i * 4, p = (sd[k + 1] - V3.air.fall) % 1;
       const frac = p < 0 ? p + 1 : p;
       const drift = 1 - frac;
       const x0 = tg.x + sd[k] * span + wx * drift, y0 = frac * topH, z0 = tg.z + sd[k + 2] * span + wz * drift;
       const j = i * 6;
-      pos[j] = x0; pos[j + 1] = y0 + streakLen; pos[j + 2] = z0;
-      pos[j + 3] = x0 + slantX; pos[j + 4] = y0; pos[j + 5] = z0 + slantZ;
+      // Cap foreground streaks by distance to the lens. The direction
+      // follows the actual drop velocity across the precipitation volume.
+      const len = Math.min(streakLen, V3.cam.position.distanceTo(V3.pt.set(x0,y0,z0))*0.035) *
+        (0.53 + 0.46 * (sd[k]+0.5));
+      pos[j] = x0; pos[j + 1] = y0 + len; pos[j + 2] = z0;
+      pos[j + 3] = x0 + wx * len/topH; pos[j + 4] = y0; pos[j + 5] = z0 + wz * len/topH;
     }
     V3.rainLines.geometry.attributes.position.needsUpdate = true;
   }
@@ -54556,15 +56183,21 @@ function render3D(now) {
     const sway = wMix > 0.02 ? Math.sin(act.phase) * 0.042 * wMix : 0;
     const bodyPitch = chop ? chop.bodyPitch : (dig ? dig.bodyPitch : 0);
     const yaw = act.yaw;
+    // A short glance, an answer, then stillness. Keep the head and hat
+    // together. The presentation clock never advances a paused visit.
+    const domestic = !aboard && !chopping && !digging && !act.fishing && !act.crafting && wMix < 0.08 &&
+      (stepped[i].look || seated || life.doing === 'yard' || life.doing === 'home');
+    const gesture = householdGesture3D(act, a.id, domestic, !!stepped[i].look, life.doing, dt, playing, reduce);
+    const headYaw = yaw + gesture.turn, nod = gesture.nod;
 
     if (seated) {
       // Ж3 seated pose (bench at gate, kin visit, tavern/inn, spinning bee, field lunch)
       setInst3(V3.bodies, vi, px3, y + (glbVil ? -0.15 : 1.85) * s, pz3, s * 1.06, s * 0.68, s * 1.12, yaw, 0.08, 0);
-      setInst3(V3.heads, vi, px3, y + (glbVil ? 4.30 : 4.85) * s, pz3, s, s, s, yaw, 0.04, 0);
+      setInst3(V3.heads, vi, px3, y + (glbVil ? 4.30 : 4.85) * s, pz3, s, s, s, headYaw, 0.04 + nod, 0);
     } else {
       setInst3(V3.bodies, vi, px3, y + (glbVil ? 0 : 2.9 * s) + bob, pz3, s, s, s, yaw, bodyPitch, sway);
       const headFwd = bodyPitch * 2.2 * s;
-      setInst3(V3.heads, vi, px3 + Math.sin(yaw) * headFwd, y + (glbVil ? 6.15 : 6.9) * s + bob * 1.04 - Math.abs(bodyPitch) * 0.45 * s, pz3 + Math.cos(yaw) * headFwd, s, s, s, yaw, bodyPitch * 0.7, sway * 0.5);
+      setInst3(V3.heads, vi, px3 + Math.sin(yaw) * headFwd, y + (glbVil ? 6.15 : 6.9) * s + bob * 1.04 - Math.abs(bodyPitch) * 0.45 * s, pz3 + Math.cos(yaw) * headFwd, s, s, s, headYaw, bodyPitch * 0.7 + nod, sway * 0.5);
     }
     const gHue = g && g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : (g ? g.hue : 0);
     // Warm natural medieval clothing dyes (unbleached linen, russet, ochre, moss, madder, woad) — multiplied with baked belt/trousers/boots!
@@ -54607,7 +56240,7 @@ function render3D(now) {
     if (lod >= 1 && V3.hats && ht < 900 && (isWar || isLeader || isPriest || winterNow)) {
       const headY = seated ? y + (glbVil ? 4.30 : 4.85) * s : y + (glbVil ? 6.15 : 6.9) * s + bob * 1.04 - Math.abs(bodyPitch) * 0.45 * s;
       const headFwd = seated ? 0 : bodyPitch * 2.2 * s;
-      setInst3(V3.hats, ht, px3 + fx * headFwd, headY, pz3 + fz * headFwd, s, s, s, yaw, seated ? 0.04 : bodyPitch * 0.7, seated ? 0 : sway * 0.5);
+      setInst3(V3.hats, ht, px3 + fx * headFwd, headY, pz3 + fz * headFwd, s, s, s, headYaw, (seated ? 0.04 : bodyPitch * 0.7) + nod, seated ? 0 : sway * 0.5);
       const hCol = isWar ? colSteelHelm : isLeader ? colLeaderHat : isPriest ? colPriestCloak : colWinterHats[a.id % colWinterHats.length];
       V3.hats.setColorAt(ht++, hCol);
     }
@@ -54706,6 +56339,12 @@ function render3D(now) {
         lArmR = 0.24; rArmR = -0.24;
       } else if (carryBucket) {
         rArmP = -0.22; rArmR = 0.24;
+      } else if (domestic) {
+        const rest = seated ? -0.62 : -0.10;
+        lArmP = rest - gesture.left;
+        rArmP = rest - gesture.right;
+        lArmR += gesture.left * 0.36;
+        rArmR -= gesture.right * 0.31;
       } else if (seated) {
         lArmP = -0.62; rArmP = -0.62;
       }
@@ -54858,16 +56497,18 @@ function render3D(now) {
     const ss = V3.smokeSys, pos = ss.pos, sizes = ss.sizes, alphas = ss.alphas, darks = ss.darks;
     let sm = 0;
     const winter = SIM.seasonOf(W0.tick, W0.climate) === 0, tt = reduce ? 0.35 : now / 2400;
-    const wx = (W0.wind?.x ?? 0.65) * 9.5, wz = (W0.wind?.y ?? 0.35) * 9.5;
+    const gust = 8 + V3.air.storm * 7;
+    const wx = V3.air.x * gust, wz = V3.air.z * gust;
     const emitWisp = (cx, cy, cz, k, salt, rise, puffs = 5, darkK = 0, alphaK = 0.34) => {
       for (let i = 0; i < puffs && sm < ss.max; i++) {
-        const p = (tt + i / puffs + salt) % 1;
-        const sway = Math.sin(p * 5.2 + salt * 11) * (1.2 + p * 2.4);
-        pos[sm * 3] = cx + wx * p + sway * 0.5;
-        pos[sm * 3 + 1] = cy + p * rise;
-        pos[sm * 3 + 2] = cz + wz * p + sway * 0.35;
-        sizes[sm] = (3.4 + p * 11.2) * k;
-        alphas[sm] = Math.sin(p * Math.PI) * alphaK * (1 - p * 0.38);
+        const p = (tt * (0.45 + 0.055 * Math.sin(salt * 7)) + i / puffs + salt) % 1;
+        const curl = Math.sin(p * 8.1 + salt * 11 - tt * 1.75) * p * (2.7 - p);
+        const drift = p*p * (1.8 - p * 0.7);
+        pos[sm * 3] = cx + wx * drift - V3.air.z * curl;
+        pos[sm * 3 + 1] = cy + p * (1.2 - 0.2 * p) * rise;
+        pos[sm * 3 + 2] = cz + wz * drift + V3.air.x * curl;
+        sizes[sm] = (3.6 + p * 13.4) * k;
+        alphas[sm] = Math.min(1, p * 10) * (1 - p*p) * alphaK * (1 - p * 0.42);
         darks[sm] = darkK;
         sm++;
       }
@@ -54879,44 +56520,25 @@ function render3D(now) {
       const isFun = r.kind === 'funeral';
       emitWisp(r.x, gh(r.x, r.y) + 2.4, r.y, isFun ? 0.75 : 1.05, r.x * 0.017, isFun ? 20 : 28, lod === 0 ? 3 : 6, isFun ? 0.35 : 0.12, isFun ? 0.28 : 0.38);
     }
-    const curSeason = SIM.seasonOf(W0.tick, W0.climate);
-    const autumnNow = curSeason === 3;
-    const mood = V3.atmoMood || {};
-    const coolMood = (mood.morning > 0.2) || (mood.evening > 0.2) || (mood.rain > 0.2);
-    const hearthStep = winter ? 1 : (autumnNow && coolMood) ? 1 : (autumnNow || coolMood) ? 2 : 3;
+    const mood = V3.atmoMood, cool = Math.max(mood.morning, mood.evening, mood.rain, mood.night);
+    // The engine supplies village heat, not a per-house fuel ledger.
+    // A particular household's cooking rhythm is a visual interpretation.
     for (const g of W0.groups) {
-      if (!g.home) continue;
-      // Р5: Year-round cozy hearth smoke from inhabited cabins (light airy curl in summer, rich cozy wisps in winter/autumn/dusk!)
-      const list = g.houses.slice(0, lod === 0 ? 4 : 14);
-      for (let hi = 0; hi < list.length; hi += hearthStep) {
-        const hh = list[hi];
-        if (hh.ruined || hh.kind === 'hut') continue;
-        const ang = typeof houseAngle2D === 'function' ? houseAngle2D(hh, g) : 0;
-        const fp = typeof houseFootprint === 'function' ? houseFootprint(hh) : { width: 10, depth: 10 };
-        const ca = Math.cos(ang), sa = Math.sin(ang);
-        const fit = V3.houseFit?.get(`${g.id}:${hh.id}`);
-        const chimney = V3.kit.pools.houseWall && V3.kit.flues.get(hh);
-        const lx = chimney ? chimney.x : fp.width * 0.22;
-        const lz = chimney ? chimney.z : -fp.depth * 0.16;
-        const cx = (fit?.x ?? hh.x) + lx * ca - lz * sa;
-        const cz = (fit?.y ?? hh.y) + lx * sa + lz * ca;
-        const kh = chimney ? chimney.y : hh.kind === 'hall' ? 16.2 : hh.kind === 'long' ? 8.8 : 11.2;
-        const aK = winter ? 0.42 : autumnNow ? 0.34 : coolMood ? 0.28 : 0.19;
-        emitWisp(cx, gh(hh.x, hh.y) + kh, cz, hh.kind === 'hall' ? 0.94 : 0.74, hh.x * 0.013, winter ? 25 : 21, lod === 0 ? 3 : 6, 0, aK);
-      }
-      // Р5: Curling woodsmoke from lean-to shelter campfires (brings early camps & winter pioneers to life, +0 draw calls!)
-      const shStep = winter || coolMood ? 1 : 2;
-      const shList = (g.shelters || []).slice(0, lod === 0 ? 2 : 8);
-      for (let si = 0; si < shList.length; si += shStep) {
-        const sh = shList[si];
-        const ang = sh.angle || 0;
-        const fx = sh.x - Math.sin(ang) * 3.36, fz = sh.y + Math.cos(ang) * 3.36;
-        const fy = gh(fx, fz);
-        if (fy < WATER_Y + 0.3) continue;
-        const aK = winter ? 0.36 : autumnNow ? 0.28 : coolMood ? 0.24 : 0.17;
-        emitWisp(fx, fy + 1.15, fz, 0.56, (sh.x + sh.y) * 0.019, winter ? 17 : 14, lod === 0 ? 2 : 5, 0.04, aK);
+      if (!g.home || !g.heat) continue;
+      for (const h of g.houses) {
+        if (!V3.hearths.has(h.id)) continue;
+        const flue = V3.kit.flues.get(h.id);
+        if (!flue || !V3.frustum.containsPoint(V3.pt.set(flue.x, flue.y+4, flue.z))) continue;
+        const salt = h.x * 0.037 + h.y * 0.017;
+        const cooking = (0.5 + 0.5 * Math.sin(salt * 18 + tt * 0.92)) ** 2;
+        const warmth = winter ? 0.38 : (mood.autumn ? 0.19 : 0.115) + cool * 0.10 + cooking * 0.25;
+        const soot = g.hearthSmoke || 0;
+        emitWisp(flue.x, flue.y, flue.z, h.kind === 'hall' ? 1.08 : 0.84, salt,
+          winter ? 20 : 16, lod === 0 ? 4 : 12, soot * 0.50, (warmth + soot * 0.09) * g.heat);
       }
     }
+    // Shelter fires already register once via B.smoke, with the same
+    // placement and hours as the coals in their fire rings.
     for (const [x, y, z, k] of V3.brewSmokes || []) {
       emitWisp(x, y, z, k * 0.88, x * 0.019 + z * 0.007, 19, lod === 0 ? 3 : 5, 0, 0.34);
     }
@@ -54933,15 +56555,15 @@ function render3D(now) {
     const es = V3.emberSys, pos = es.pos, sizes = es.sizes, alphas = es.alphas, heat = es.heat;
     let em = 0;
     const tEm = reduce ? 0.32 : now / 1150;
-    const wx = (W0.wind?.x ?? 0.65) * 6.5, wz = (W0.wind?.y ?? 0.35) * 6.5;
+    const wx = V3.air.x * 4.5, wz = V3.air.z * 4.5;
     const emitSparks = (cx, cy, cz, spread, rise, sz, count, salt) => {
       for (let i = 0; i < count && em < es.max; i++) {
         const p = (tEm * (0.85 + (i % 3) * 0.18) + i / count + salt) % 1;
         const ang = i * 2.399 + salt * 7 + p * 3.8;
         const rad = spread * (0.25 + p * 0.9);
-        pos[em * 3] = cx + Math.cos(ang) * rad + wx * p * 0.55;
+        pos[em * 3] = cx + Math.cos(ang) * rad + wx * p * Math.min(0.55, rise * 0.05);
         pos[em * 3 + 1] = cy + p * rise;
-        pos[em * 3 + 2] = cz + Math.sin(ang) * rad + wz * p * 0.55;
+        pos[em * 3 + 2] = cz + Math.sin(ang) * rad + wz * p * Math.min(0.55, rise * 0.05);
         sizes[em] = sz * (1.15 - p * 0.72);
         alphas[em] = Math.sin(p * Math.PI) * 0.92;
         heat[em] = Math.max(0, 1 - p * 1.15);
@@ -54957,7 +56579,8 @@ function render3D(now) {
     }
     if (lod >= 1) {
       for (const [bx, by, bz, k] of (V3.bonfires || []).slice(0, 8)) {
-        emitSparks(bx, by, bz, 1.8, 12, 3.8 * k, 7, bx * 0.027);
+        emitSparks(bx, by - 0.58, bz, 0.44, 2.65 * k, 3.3 * k, 10, bx * 0.027);
+        emitSparks(bx, by, bz, 0.82, 8, 0.83 * k, 5, bz * 0.051);
       }
       for (const [fx, fy, fz] of (V3.forges || []).slice(0, 10)) {
         emitSparks(fx, fy, fz, 1.5, 10, 2.9, 5, fx * 0.053);
@@ -55062,7 +56685,19 @@ function render3D(now) {
     }
     if (Math.hypot(dx, dy, dz) < 2 && error < 3) { V3.fly = null; syncCameraZoom(); }
   }
-  const windYaw = Math.atan2(-(W0.wind?.y ?? 0.4), W0.wind?.x ?? 0.7);
+  const windYaw = -V3.air.angle;
+  const cloth = V3.villageCloth;
+  cloth.count = Math.min(V3.villagePoles.length, cloth.instanceMatrix.count);
+  cloth.visible = cloth.count > 0;
+  for (let i = 0; i < cloth.count; i++) {
+    const {bx,by,bz,bannerCol} = V3.villagePoles[i];
+    setInst3(cloth, i, bx, by+10.1, bz, 0.26, 0.29, 0.39, windYaw);
+    cloth.setColorAt(i, bannerCol);
+  }
+  if (cloth.visible) {
+    cloth.instanceMatrix.needsUpdate = true;
+    cloth.instanceColor.needsUpdate = true;
+  }
   for (const w of effectiveMode === 'centuries' ? [] : W0.wars || []) {
     if (f >= 24) break;
     const band = (w.fighters || []).map(id => {
@@ -56633,7 +58268,7 @@ function initPainterly3D(T) {
 
         // Cool-warm watercolor shadow lift (warm sepia-slate in noon, misty cool-blue in morning, indigo-umber in evening/rain)
         float shMask = (1.0 - smoothstep(0.0, 0.28, paintL)) * (1.0 - isSky) * (1.0 - isGlow);
-        vec3 baseShadow = mix(vec3(0.025, 0.021, 0.016), vec3(0.020, 0.030, 0.046), uWinter);
+        vec3 baseShadow = mix(vec3(0.017, 0.022, 0.033), vec3(0.020, 0.030, 0.046), uWinter);
         baseShadow = mix(baseShadow, vec3(0.026, 0.033, 0.050), uMorning * 0.82);
         baseShadow = mix(baseShadow, vec3(0.014, 0.018, 0.040), uEvening * 0.85);
         baseShadow = mix(baseShadow, vec3(0.020, 0.025, 0.029), uRain * 0.78);
@@ -56642,7 +58277,7 @@ function initPainterly3D(T) {
 
         // Hand-tinted watercolor pigment harmony: rich honey-ochre autumn without cartoon neon oversaturation!
         float lumAfter = luma(col);
-        float targetSat = mix(mix(0.92, 0.98, uAutumn), 0.96, uWinter);
+        float targetSat = mix(mix(1.065, 1.06, uAutumn), 0.985, uWinter);
         targetSat = mix(targetSat, 0.76, uRain);
         targetSat = mix(targetSat, 1.04, uEvening * 0.55);
         targetSat = mix(targetSat, 0.84, uMorning * 0.65);
@@ -56660,17 +58295,17 @@ function initPainterly3D(T) {
         float mistStart = mix(158.0, 90.0, max(uRain, uMorning * 0.95));
         float mistEnd = mix(1180.0, 520.0, max(uRain, uMorning * 0.85));
         float mistK = smoothstep(mistStart, mistEnd, camDist) * (1.0 - isSky) * (1.0 - isGlow);
-        vec3 mistCol = mix(vec3(0.70, 0.65, 0.54), vec3(0.56, 0.62, 0.68), uWinter);
+        vec3 mistCol = mix(vec3(0.62, 0.70, 0.81), vec3(0.56, 0.62, 0.68), uWinter);
         mistCol = mix(mistCol, vec3(0.82, 0.81, 0.76), uMorning * 0.88);
-        mistCol = mix(mistCol, vec3(0.38, 0.32, 0.36), uEvening * 0.75);
+        mistCol = mix(mistCol, vec3(0.54, 0.35, 0.34), uEvening * 0.75);
         mistCol = mix(mistCol, vec3(0.42, 0.46, 0.48), uRain * 0.86);
         mistCol = mix(mistCol, vec3(0.05, 0.08, 0.14), uNight * 0.85);
         float mistStrength = mix(0.18, 0.42, max(uRain * 0.92, uMorning * 0.96)) * uStrength;
         // Light aerial wash behind nearby roofs separates the playing plane
         // from the village beyond. The island overview keeps its own fog.
-        float yardView = 1.0 - smoothstep(52.0, 130.0, uFocus);
-        float behind = smoothstep(uFocus + 6.0, uFocus + 72.0, camDist);
-        float air = yardView * behind * (1.0 - isSky) * (1.0 - isGlow) * 0.105;
+        float yardView = 1.0 - smoothstep(64.0, 162.0, uFocus);
+        float behind = smoothstep(uFocus + 3.0, uFocus + 64.0, camDist);
+        float air = yardView * behind * (1.0 - isSky) * (1.0 - isGlow) * (0.17 + 0.14 * max(uMorning, uRain));
         col = mix(col, mistCol, mistK * mistStrength + air);
 
         // Broad hand-brushed watercolor wash clouding (subtle tonal breathing across lawns, roofs & fields)
@@ -56695,7 +58330,7 @@ function initPainterly3D(T) {
         inkDay = mix(inkDay, vec3(0.046, 0.044, 0.044), uRain * 0.50);
         vec3 inkNight = vec3(0.016, 0.022, 0.036);
         vec3 inkCol = mix(inkNight, inkDay, dayK);
-        col = mix(col, inkCol, inkMask * uStrength);
+        col = mix(col, inkCol, inkMask * uStrength * (1.0 - yardView * behind * 0.65));
 
         // Soft warm amber halo bleed around evening glowing cabin windows & hearth fires (0 extra texture fetches!)
         col += glowNbr * vec3(1.28, 0.80, 0.32) * (0.48 + max(uNight, uEvening) * 0.82);
@@ -63618,6 +65253,8 @@ const CAMP_CARDS = (() => {
       const kind = ov ? ({ ring: 'Каменный круг Прежних', ford: 'Старый брод Прежних', mound: 'Курган Прежних', spring: 'Запертый родник Прежних' }[ov.old] || 'След Прежних') : 'Памятное место';
       const badge = ov?.defiled ? { text: 'Осквернено', tone: 'bad' } : ov?.sacred ? { text: 'Святое', tone: 'gold' } : { text: 'Древнее', tone: 'neutral' };
       const bullets = [`<b>Происхождение:</b> ${p.t > 0 ? `с г. ${Math.floor(p.t / 360)}` : 'стояло на острове до первых лодок'}`];
+      const stonesTxt = typeof stonesPlaceText === 'function' ? stonesPlaceText(p) : '';
+      if (stonesTxt) bullets.push(`<b>Счёт камней:</b> ${esc(stonesTxt)}`);
       if (sv) {
         const stTxt = { sealed: 'Ключ завален камнями: воды нет', digging: `Камни разбирают: ${Math.round(100 * sv.dug / sv.need)} %`, bitter: 'Вода горькая', fresh: 'Вода пресная, не сохнет в засуху', salt: 'Вода солёная' }[sv.st];
         if (stTxt) bullets.push(`<b>Родник:</b> ${esc(stTxt)}`);

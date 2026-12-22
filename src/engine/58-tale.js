@@ -134,7 +134,7 @@ function taleEnd(S, T, end) {
   Z.done.unshift(T); if (Z.done.length > TALE_DONE) Z.done.length = TALE_DONE;
   if (E.do || E.say) taleAct(S, T, { do: E.do, say: E.say, loud: E.loud ?? !!T.far });
   if (E.heavy && !T.far) chronHeavy(S, E.word); // Ш6: after a grave end the village is quiet for a season
-  const m = E.mark && E.mark(S, T);
+  const m = !T.far && E.mark && E.mark(S, T); // only what he lived through himself comes back to him
   if (m) { Z.marks.unshift({ t: S.tick, hid: S.hero.id, from: T.id, ...m }); if (Z.marks.length > TALE_MARKS) Z.marks.length = TALE_MARKS; }
   const St = S.stats.tales || (S.stats.tales = {}); St[`${T.k}:${end}`] = (St[`${T.k}:${end}`] || 0) + 1;
 }
@@ -236,6 +236,7 @@ function taleEffect(S, sc, e, P) {
     ev.closed = true;
   } else if (k === 'hushed') { const ev = S.evArch && S.evArch[sceneVal(sc, e[1])]; if (ev) ev.closed = true; }                                      // ['hushed', '=secret']: it is over, and nobody was told
   else if (k === 'hostile') { const p = sceneVal(sc, e[1]), q = sceneVal(sc, e[2]); if (p && q && p !== q) { const h = key(p, q); S.hostility[h] = clamp((S.hostility[h] || 0) + e[3], 0, 2); } } // ['hostile', '=g1', '=g2', d]
+  else markEffect(S, sc, e, P); // the echoes: castaway, kinknow, settle (58-tales-echo)
 }
 
 /* --- the view: the tales of the hero for the page and the checks --- */

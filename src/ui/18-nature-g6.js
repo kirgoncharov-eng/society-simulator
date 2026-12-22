@@ -276,14 +276,13 @@ function makeStoneClusterGeo3D(T) {
 // Rainwater puddle nestled in muddy ruts & gates (грязь и лужи по погоде)
 function makeRainPuddleGeo3D(T) {
   const b = makeNatureBatch3D(T);
-  // Deep churned-mud outer collar sinking cleanly into gentle road slopes
-  b.addGeo(b.unitDisc10, 0.0, -0.02, 0.0, 2.35, 0.16, 1.48, 0x302115, null);
-  b.addGeo(b.unitDisc10, 1.32, -0.025, 0.42, 1.35, 0.15, 0.92, 0x382719, null);
-  // Smooth overcast-sky-reflecting water mirror inside mud rim
-  b.addGeo(b.unitDisc10, -0.04, 0.085, 0.0, 1.88, 0.04, 1.12, 0x9ab6c2, null);
-  b.addGeo(b.unitDisc10, 1.25, 0.080, 0.40, 0.98, 0.036, 0.64, 0x92aeb9, null);
-  // Crisp pale sky-reflection highlight
-  b.addGeo(b.unitDisc10, -0.28, 0.112, -0.12, 1.05, 0.016, 0.28, 0xe4f1f6, null);
+  // Several uneven pools in a rut, with two broken slivers of sky.
+  b.addGeo(b.unitDisc10, -0.36, 0.02, 0.0, 1.64, 0.09, 0.74, 0x756552, null);
+  b.addGeo(b.unitDisc10, 1.14, 0.03, 0.21, 0.95, 0.08, 0.58, 0x706256, null);
+  b.addGeo(b.unitDisc10, -0.27, 0.071, 0.0, 1.38, 0.032, 0.53, 0x809598, null);
+  b.addGeo(b.unitDisc10, 1.12, 0.074, 0.18, 0.76, 0.036, 0.42, 0x889d9f, null);
+  b.addGeo(b.unitDisc10, -0.56, 0.10, -0.14, 0.56, 0.016, 0.086, 0xd6ddd7, null);
+  b.addGeo(b.unitDisc10, 1.15, 0.11, 0.27, 0.34, 0.016, 0.075, 0xc9dfda, null);
   return b.finish();
 }
 
@@ -370,6 +369,8 @@ function initNatureG6Pools3D(T, scene, kit, isMob) {
   const puddleMat = isMob
     ? new T.MeshLambertMaterial({ color: 0xffffff, vertexColors: true })
     : new T.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.18, metalness: 0.14, envMapIntensity: 0.95 });
+  puddleMat.transparent = true;
+  puddleMat.depthWrite = false;
   const reedMat = mkMat({}, 0.92);
   const jettyMat = mkMat({}, 0.89);
 
@@ -827,7 +828,9 @@ function updateNatureG6Weather3D(W0, season) {
   const g6 = V3.g6;
   if (!g6 || !W0) return;
   const lod = V3.lod ?? 2;
-  const wet = season !== 0 && (W0.weather?.kind === 'rain' || W0.weather?.kind === 'storm');
+  // Continuous opacity avoids flashing the entire street on a wet day.
+  const wet = season !== 0 && V3.air.wet > 0.15;
+  g6.puddles.material.opacity = Math.min(0.63, Math.max(0, V3.air.wet - 0.15));
   const key = `${W0.seed}|${wet ? 1 : 0}|${lod}|${V3.objBuilds || 0}|${V3.padKey || ''}`;
   if (key === g6.weatherKey) return;
   g6.weatherKey = key;
@@ -867,7 +870,7 @@ function updateNatureG6Weather3D(W0, season) {
           const x = a.x + dx * u + nx * rutSide;
           const z = a.y + dz * u + nz * rutSide;
           if (!flatEnough(x, z) || isPointInsideOtherBuilding3D(x, z, null, 1.3)) continue;
-          const sx = 0.95 + ((hh >>> 4) % 5) * 0.18;
+          const sx = 0.66 + ((hh >>> 4) % 5) * 0.15;
           const sz = 0.82 + ((hh >>> 8) % 4) * 0.15;
           setInst3(g6.puddles, pi, x, gh(x, z) + 0.03, z, sx, 1.0, sz, -ang + (((hh >>> 12) % 5) - 2) * 0.08);
           g6.puddles.setColorAt(pi++, col);

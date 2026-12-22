@@ -392,6 +392,7 @@ function makeWaterShaderMat(T) {
     uniforms: {
       uTime: { value: 0 },
       uWind: { value: new T.Vector2(0.7, 0.4) },
+      uDrift: { value: new T.Vector2() },
       uDepth: { value: empty },
       uDeepCol: { value: new T.Color(0x163d58) },
       uMidCol: { value: new T.Color(0x286783) },
@@ -420,6 +421,7 @@ function makeWaterShaderMat(T) {
     fragmentShader: `
       uniform float uTime, uFogNear, uFogFar, uFrozen, uNight, uSimple;
       uniform vec2 uWind;
+      uniform vec2 uDrift;
       uniform sampler2D uDepth;
       uniform vec3 uDeepCol, uMidCol, uShallowCol, uSkyCol, uSunCol, uSunDir, uFogCol;
       varying vec3 vWorld;
@@ -451,7 +453,7 @@ function makeWaterShaderMat(T) {
         vec2 wDir = normalize(uWind + vec2(0.001));
         vec2 wPerp = vec2(-wDir.y, wDir.x);
         vec2 pFlow = vec2(dot(p, wDir) * 2.1 - uTime * 0.36, dot(p, wPerp) * 5.2);
-        vec2 drift = uWind * uTime * 0.42;
+        vec2 drift = uDrift;
         float warp = sin(p.x * 0.53 + p.y * 0.71 + uTime * 0.32) * 1.15 + cos(p.x * 0.69 - p.y * 0.47 - uTime * 0.26) * 0.95;
         float w1 = sin(p.x * 1.23 + p.y * 0.49 + warp - drift.x * 1.2 + uTime * 0.68);
         float w2 = cos(p.x * 0.61 - p.y * 1.39 - warp * 0.8 + drift.y * 1.05 + uTime * 0.88);
@@ -680,15 +682,15 @@ function makeEmberSystem(T, maxPts = 320) {
   pts.visible = false;
   return { pts, geo, mat, pos, sizes, alphas, heat, max: maxPts };
 }
-function makePennantGeo(T) {
+function makePennantGeo(T, village = false) {
   // Segmented medieval swallowtail war pennant pinned at x=0 for GPU cloth wave animation
   const segs = 6, len = 13.5, h0 = 6.4;
   const pos = [], uvs = [], cols = [], idx = [];
   for (let i = 0; i <= segs; i++) {
     const u = i / segs;
     const x = u * len;
-    const halfH = h0 * 0.5 * (1 - u * 0.36);
-    const notch = i === segs ? -2.8 : 0;
+    const halfH = h0 * 0.5 * (1 - u * (village ? 0.08 : 0.36));
+    const notch = !village && i === segs ? -2.8 : 0;
     // Top, middle, bottom vertices so last column forms a clean swallowtail notch
     pos.push(x, halfH, 0, x + notch, 0, 0, x, -halfH, 0);
     uvs.push(u, 1, u, 0.5, u, 0);
@@ -1052,7 +1054,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
     g0.scale(7.8, 7.6, 7.8); return g0;
   })());
   V3.bushes = mk(bushGeo, lam(0xffffff, { vertexColors: hasVC(bushGeo) }, 0.92), 2800, true, true);
-  V3.stumps = mk(new T.CylinderGeometry(1.2, 1.55, 2.0, 6), lam(0x765636, {}, 0.94), 2600, false, true);
+  V3.stumps = mk(cutStump3D(T), lam(0xffffff, {vertexColors:true}, 0.94), 2600, false, true);
   const rockGeoG = (hasGLB && GLB3D.shoreRock?.rock) || new T.DodecahedronGeometry(4.4, 0);
   V3.hills = mk(rockGeoG, lam(0xffffff, { vertexColors: hasVC(rockGeoG) }, 0.84), 1400, true, true);
   // Stage C1b: Meadow wildflowers/ferns (flora.glb), riverbank reeds/cattails (reeds.glb) & soaring birds (bird.glb)
@@ -1083,7 +1085,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   V3.nightLights = [];
   if (!isMob3) {
     for (let i = 0; i < 4; i++) {
-      const pl = new T.PointLight(0xffa43c, 0, 140, 1.45);
+      const pl = new T.PointLight(0xffa452, 0, 42, 1.75);
       pl.visible = false;
       V3.scene.add(pl);
       V3.nightLights.push(pl);
@@ -1158,6 +1160,8 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   const flagMat = lam(0xffffff, { vertexColors: true, side: T.DoubleSide }, 0.82);
   if (V3.kit.applyWindShader) V3.kit.applyWindShader(flagMat, 1.15, 0.0, 11.5, 1.0, true);
   V3.flags = mk(makePennantGeo(T), flagMat, 24, true, false);
+  V3.villageCloth = mk(makePennantGeo(T, true), flagMat, 256);
+  V3.villagePoles = [];
   V3.poles = mk(new T.CylinderGeometry(0.32, 0.42, 26, 5), lam(0x523c26, {}, 0.88), 24, true, false);
   // Stage Д1: Ceremonial 3D rite rings (wedding/feast gold ring, funeral silver-slate ring; +1 draw call ONLY when S.rites active!)
   const riteRingMat = new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.48, side: T.DoubleSide, depthWrite: false, toneMapped: false });
@@ -1863,8 +1867,9 @@ function paint3DTexture(W0) {
   }
   V3.tex.needsUpdate = true;
 }
-// Screen-door fade keeps opaque depth and the existing instance pools.
-// No transparent sorting or extra draw calls. A stable pattern, no frame noise.
+// Keep depth testing between body parts, but blend transitions against
+// the already drawn opaque scene. Dither holes acquired a dark ink outline
+// at each discarded pixel in the painterly pass.
 function setupVillageFade3D(T) {
   V3.personFade = 1;
   V3.fadePools = [];
@@ -1875,12 +1880,15 @@ function setupVillageFade3D(T) {
     mesh.geometry.setAttribute('personFade', attr);
     mesh.userData.fade = attr;
     V3.fadePools.push(attr);
+    mesh.renderOrder = -1;
+    mesh.material.transparent = true;
     mesh.material.onBeforeCompile = shader => {
       shader.vertexShader = 'attribute float personFade; varying float vFade;\n' +
         shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFade = personFade;');
       shader.fragmentShader = 'varying float vFade;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
         #include <clipping_planes_fragment>
-        if (vFade < 1.0 && vFade <= fract(52.982 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711,0.00584))))) discard;
+        if (vFade < 0.04) discard;
+        diffuseColor.a *= smoothstep(0.04, 1.0, vFade);
       `);
     };
   }
@@ -1921,6 +1929,12 @@ function rebuildStatic(W0, now) {
 
   // Living forest (Л1 stages: stumps=2, scrub=3, young=4, mature=5) + clean village clearings + birches + boulders + flora + reeds!
   const season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0;
+  V3.air = villageAir3D(V3.air, W0, now, winter, playing, reduce);
+  if (V3.fireWorld !== W0 || V3.fireTick !== W0.tick) {
+    V3.fireWorld = W0;
+    V3.fireTick = W0.tick;
+    V3.hearths = villageHearths3D(W0);
+  }
   const coppiceCells = typeof coppiceCellSet === 'function' ? coppiceCellSet(W0) : null;
   const tk = `${Math.floor(W0.tick / 120)}|${season}|${C.dark}|${W0.navV || 0}|${W0.trailV || 0}|${coppiceCells ? coppiceCells.size : 0}|${V3.padKey}`;
   if (tk !== V3.treeKey) {
@@ -2247,7 +2261,8 @@ function rebuildStatic(W0, now) {
   const shoreSig = typeof shoreEvolutionSig3D === 'function' ? shoreEvolutionSig3D(W0) : '';
   const ageBucket = Math.floor((W0.tick || 0) / (360 * 3));
   const yardKey = heroYardKey3D(W0, season, lod);
-  const objSig = `${yardKey}|${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}|${riteSig}|${shSig}|${placeSig}|${shoreSig}|${ageBucket}`;
+  const fires = nightGlow ? [...V3.hearths].join(',') : '';
+  const objSig = `${fires}|${yardKey}|${W0.seed}|${season}|${C.dark ? 1 : 0}|${lod}|${nightGlow ? 1 : 0}|${V3.padKey}|${fieldTotal}|${fortTotal}|${wearTotal}|${siteSig}|${(W0.ruins || []).length}|${(W0.states || []).length}|${(W0.sketes || []).length}|${bridgeCnt}|${hayBucket}|${wreck ? 1 : 0}|${riteSig}|${shSig}|${placeSig}|${shoreSig}|${ageBucket}`;
   // Match the foundation wash and chimney smoke to the same fitted houses
   // as the meshes, including the first render after loading a different save.
   if (objSig !== V3.objKey) rebuildObstacles3D(W0);
@@ -2261,6 +2276,7 @@ function rebuildStatic(W0, now) {
   V3.objBuilds = (V3.objBuilds || 0) + 1;
   const forges = [];
   const bonfires = [];
+  V3.villagePoles.length = 0;
 
   // Package 0: rebuild all buildings, yards, B0 structures, sites and palisades via MODEL_REGISTRY + shared instanced pools
   const kit = V3.kit;
@@ -2288,7 +2304,7 @@ function rebuildStatic(W0, now) {
     for (const hh of g.houses) {
       if (!hh.ruined && hh.kind === 'hall') hasBannerAnchor = true;
       const fit = !hh.ruined && V3.houseFit ? V3.houseFit.get(`${g.id}:${hh.id}`) : null;
-      renderBuilding3D(kit, hh, g, W0, { fill, roofC, bannerCol, nightGlow, medW, lod, fit });
+      renderBuilding3D(kit, hh, g, W0, { fill, roofC, bannerCol, nightGlow: nightGlow && V3.hearths.has(hh.id), medW, lod, fit });
     }
     // Stage Д2: Temporary family lean-to shelters (m74, g.shelters) with cozy hearth glow/sparks at dusk or winter
     for (const sh of g.shelters || []) {
@@ -2323,8 +2339,12 @@ function rebuildStatic(W0, now) {
     if (nightGlow && lod >= 1 && g.members.length >= 2) {
       const fx = g.home.x - 4.2, fz = g.home.y + 3.6, fy = gh(fx, fz);
       if (fy >= WATER_Y + 0.6 && (!isPointInsideBuilding3D || !isPointInsideBuilding3D(fx, fz, 1.2))) {
-        kit.pools.stoneBox.add(fx, fy + 0.25, fz, 2.5, 0.5, 2.5, 0.4, P.stone);
-        kit.pools.glowBox.add(fx, fy + 0.95, fz, 1.35, 1.15, 1.35, 0.6);
+        for (let i = 0; i < 9; i++) {
+          const a = i * 2 * Math.PI / 9, u = fx + Math.cos(a), v = fz + Math.sin(a);
+          kit.pools.stoneBox.add(u, gh(u,v) + 0.15, v, 0.53, 0.4 + (i%3)*0.08, 0.62, -a, i%2 ? P.stone : P.chimney);
+        }
+        for (const sign of [-1,1]) kit.pools.woodBox.add(fx, fy + 0.31, fz, 1.85, 0.32, 0.32, sign * 0.72, P.darkTimber);
+        kit.pools.glowBox.add(fx, fy + 0.51, fz, 0.85, 0.42, 0.82, 0.6);
         kit.smokes.push([fx, fy + 1.8, fz, 0.68]);
         bonfires.push([fx, fy + 1.1, fz, 0.72]);
       }
@@ -2333,7 +2353,7 @@ function rebuildStatic(W0, now) {
     if (!hasBannerAnchor && g.houses.length > 0 && lod >= 1) {
       const bx = g.home.x + 5.5, bz = g.home.y + 4.5, by = gh(bx, bz);
       kit.pools.woodCyl.add(bx, by + 5.6, bz, 0.42, 11.2, 0.42, 0, P.palisade);
-      kit.pools.accentBox.add(bx + 1.35, by + 10.1, bz, 2.7, 1.65, 0.22, 0, bannerCol);
+      V3.villagePoles.push({bx,by,bz,bannerCol});
     }
     if (g.site) {
       renderSite3D(kit, g.site, g, W0, { fill, roofC, lod });
@@ -2524,8 +2544,7 @@ function buildPalisades3D(kit, W0, P) {
 }
 function updateAtmosphere3D(W0, now) {
   const season = SIM.seasonOf(W0.tick, W0.climate), winter = season === 0, autumn = season === 3;
-  const wk = W0.weather?.kind || 'clear';
-  const storm = wk === 'storm', rain = wk === 'rain' || storm, drought = wk === 'drought', frost = wk === 'frost';
+  const { cloud: rain, storm, drought, wet: rainWet, x: windX, z: windZ, drops, snow } = V3.air;
   const light = typeof SIM.daylightHours === 'function' ? SIM.daylightHours(W0.tick) : { sunrise: 6, sunset: 18 };
   const sunHour = dayWatch ? S.minute / 60 : (autumn ? 15.8 : 15.2);
   const night = dayWatch ? dailyNight : 0;
@@ -2533,30 +2552,30 @@ function updateAtmosphere3D(W0, now) {
   const morningK = dayWatch ? Math.max(0, 1 - Math.abs(sunHour - (light.sunrise + 0.85)) / 2.15) : 0;
   const eveningK = dayWatch ? Math.max(0, 1 - Math.abs(sunHour - (light.sunset - 0.55)) / 2.25) : (autumn ? 0.32 : 0.18);
   const golden = Math.max(morningK, eveningK);
-  const rainWet = winter ? 0 : (storm ? 1.0 : rain ? 0.86 : 0.0);
-  V3.atmoMood = { night, winter, autumn, rain: rain ? (storm ? 1.0 : 0.82) : 0, morning: morningK, evening: eveningK };
+  V3.atmoMood = { night, winter, autumn, rain: rain * 0.82 + storm * 0.18, morning: morningK, evening: eveningK };
 
   // Sunlit creamy-parchment chronicle horizon & watercolor sky dome (concept-v2)
   const hor = new THREE.Color(winter ? 0xb4c6d4 : autumn ? 0xebe0c8 : 0xc8dce6);
   const mid = new THREE.Color(winter ? 0x7696ae : autumn ? 0x8daec0 : 0x6ea0c0);
   const zen = new THREE.Color(winter ? 0x3b5c78 : autumn ? 0x486e8a : 0x38668c);
   if (C.dark) { hor.lerp(new THREE.Color(0x889ca6), 0.16); mid.lerp(new THREE.Color(0x52748a), 0.16); zen.lerp(new THREE.Color(0x2c4a64), 0.20); }
-  if (morningK > 0.05 && !rain) {
+  if (morningK > 0.05) {
     // Pale pearlescent golden-ivory dawn mist
     hor.lerp(new THREE.Color(0xf2e6cc), morningK * 0.58);
     mid.lerp(new THREE.Color(0xaec0cc), morningK * 0.42);
   }
-  if (eveningK > 0.05 && !rain && !winter) {
+  if (eveningK > 0.05 && !winter) {
     // Warm apricot-amber autumn sunset fading into dusty slate-indigo twilight
     hor.lerp(new THREE.Color(0xe6ad74), eveningK * 0.68);
     mid.lerp(new THREE.Color(0x7c768e), eveningK * 0.52);
     zen.lerp(new THREE.Color(0x2f3b58), eveningK * 0.56);
   }
   if (rain) {
-    const rk = storm ? 0.78 : 0.64;
+    const rk = rain * 0.64 + storm * 0.14;
     hor.lerp(new THREE.Color(0x9ea7a6), rk); mid.lerp(new THREE.Color(0x727f84), rk); zen.lerp(new THREE.Color(0x47535b), rk);
-  } else if (drought) {
-    hor.lerp(new THREE.Color(0xead6ac), 0.38);
+  }
+  if (drought) {
+    hor.lerp(new THREE.Color(0xead6ac), drought * 0.38);
   }
   if (night > 0.05) {
     hor.lerp(new THREE.Color(0x1b273b), night * 0.80);
@@ -2567,34 +2586,34 @@ function updateAtmosphere3D(W0, now) {
   if (!V3.scene.fog) V3.scene.fog = new THREE.Fog(hor.clone(), 900, 3200);
   V3.scene.fog.color.copy(hor);
   // Subtle watercolor distance mist: crisp at noon, misty at dawn & rain!
-  V3.scene.fog.near = storm ? 260 : rain ? 360 : morningK > 0.25 ? 420 : eveningK > 0.25 ? 540 : 880;
-  V3.scene.fog.far = storm ? 1450 : rain ? 1850 : morningK > 0.25 ? 2150 : 3200;
+  V3.scene.fog.near = (880 - morningK * 460 - eveningK * 340) * (1 - rain) + rain * 360 - storm * 100;
+  V3.scene.fog.far = (3200 - morningK * 1050) * (1 - rain) + rain * 1850 - storm * 400;
 
   // Sunlit chronicle 3-point lighting rig: crisp low-sun morning mist, bright noon, deep cozy twilight evening, slate rain!
   const sunCol = new THREE.Color(winter ? 0xf4f8ff : autumn ? 0xfff0d2 : 0xfff1d6);
   if (morningK > 0.05 && !winter) sunCol.lerp(new THREE.Color(0xffc986), morningK * 0.72);
   if (eveningK > 0.05 && !winter) sunCol.lerp(new THREE.Color(0xff8e3a), eveningK * 0.85);
-  if (rain) sunCol.lerp(new THREE.Color(0xcad4dc), storm ? 0.78 : 0.62);
+  if (rain) sunCol.lerp(new THREE.Color(0xcad4dc), rain * 0.62 + storm * 0.16);
   V3.sun.color.copy(sunCol);
   const duskDim = Math.max(0.22, 1 - night * 0.84);
-  const baseSun = (C.dark ? 2.65 : 2.80) * (storm ? 0.30 : rain ? 0.44 : 1) * duskDim * (1 - morningK * 0.22);
+  const baseSun = (C.dark ? 2.65 : 2.80) * (1 - rain * 0.56 - storm * 0.14) * duskDim * (1 - morningK * 0.22);
   V3.sun.intensity = baseSun;
 
   // Cool slate-lavender shadow fill vs warm ochre bounce (signature of 01-explore-clean.jpg!)
-  const hemiSky = new THREE.Color(rain ? 0xb0bcc2 : winter ? 0xdcecf8 : autumn ? 0xc8daea : 0xc2e0f6);
-  if (morningK > 0.1 && !rain) hemiSky.lerp(new THREE.Color(0xb2c8e8), morningK * 0.68);
-  if (eveningK > 0.1 && !rain) hemiSky.lerp(new THREE.Color(0x6c7cb2), eveningK * 0.74);
-  V3.hemi.color.copy(hemiSky);
+  const hemiSky = new THREE.Color(winter ? 0xdcecf8 : autumn ? 0xc8daea : 0xc2e0f6);
+  if (morningK > 0.1) hemiSky.lerp(new THREE.Color(0xb2c8e8), morningK * 0.68);
+  if (eveningK > 0.1) hemiSky.lerp(new THREE.Color(0x6c7cb2), eveningK * 0.74);
+  V3.hemi.color.copy(hemiSky.lerp(new THREE.Color(0xb0bcc2), rain));
   const hemiGnd = new THREE.Color(winter ? 0x6c7a82 : autumn ? 0xa68c5e : 0x8e7c56);
-  if (rain) hemiGnd.lerp(new THREE.Color(0x5a625c), 0.52);
-  if (morningK > 0.1 && !rain) hemiGnd.lerp(new THREE.Color(0x8c8a78), morningK * 0.35);
-  if (eveningK > 0.1 && !rain) hemiGnd.lerp(new THREE.Color(0x584644), eveningK * 0.62);
+  hemiGnd.lerp(new THREE.Color(0x5a625c), rain * 0.52);
+  if (morningK > 0.1) hemiGnd.lerp(new THREE.Color(0x8c8a78), morningK * 0.35);
+  if (eveningK > 0.1) hemiGnd.lerp(new THREE.Color(0x584644), eveningK * 0.62);
   V3.hemi.groundColor.copy(hemiGnd);
-  V3.hemi.intensity = (C.dark ? 1.24 : 1.36) * (storm ? 0.88 : rain ? 0.98 : 1) * (1 - night * 0.64);
+  V3.hemi.intensity = (C.dark ? 1.24 : 1.36) * (1 - rain * 0.02 - storm * 0.10) * (1 - night * 0.64);
   V3.fillLight.color.setHex(eveningK > 0.25 ? 0x6078b0 : morningK > 0.25 ? 0x98bae8 : 0x94b8d8);
-  V3.fillLight.intensity = (C.dark ? 0.44 : 0.50) * (rain ? 0.75 : 1) * (1 - night * 0.70);
+  V3.fillLight.intensity = (C.dark ? 0.44 : 0.50) * (1 - rain * 0.25) * (1 - night * 0.70);
   if ('environmentIntensity' in V3.scene) {
-    V3.scene.environmentIntensity = (C.dark ? 0.24 : 0.28) * (rain ? 0.72 : 1) * (1 - night * 0.70);
+    V3.scene.environmentIntensity = (C.dark ? 0.24 : 0.28) * (1 - rain * 0.28) * (1 - night * 0.70);
   }
 
   // Keep directional shadow box centered on camera target and snapped to texels (zero shimmer)
@@ -2627,12 +2646,12 @@ function updateAtmosphere3D(W0, now) {
     su.uZenith.value.copy(zen);
     su.uSunCol.value.copy(sunCol);
     su.uSunDir.value.copy(sunDir);
-    su.uSunGlow.value = (rain ? 0.08 : 0.45 + golden * 0.35) * (1 - night * 0.85);
+    su.uSunGlow.value = (rain * 0.08 + (1 - rain) * (0.45 + golden * 0.35)) * (1 - night * 0.85);
     if (su.uComet) {
       const comet = (W0.omens || []).find(o => o && o.k === 'comet' && W0.tick >= o.t && W0.tick - o.t <= 40);
       if (comet) {
         const ageF = 1 - Math.max(0, (W0.tick - comet.t) / 40);
-        const visK = (rain ? 0.22 : 1) * (0.28 + 0.72 * Math.max(night, eveningK * 0.85));
+        const visK = (1 - rain * 0.78) * (0.28 + 0.72 * Math.max(night, eveningK * 0.85));
         su.uComet.value = Math.min(1, ageF * visK * 1.25);
       } else {
         su.uComet.value = 0;
@@ -2646,16 +2665,14 @@ function updateAtmosphere3D(W0, now) {
   if (V3.autumnUniform) V3.autumnUniform.value = autumn ? 1.0 : 0.0;
   if (V3.kit?.wetUniform) V3.kit.wetUniform.value = rainWet;
   if (V3.kit?.windUniform) {
-    const wx0 = W0.wind?.x ?? 0.72, wz0 = W0.wind?.y ?? 0.42;
-    const wl = Math.hypot(wx0, wz0) || 1;
-    const wStr = reduce ? 0 : (storm ? 2.05 : rain ? 1.22 : drought ? 0.42 : 0.62);
-    V3.kit.windUniform.value.set(reduce ? 0 : now * 0.001, wx0 / wl, wz0 / wl, wStr);
+    const wStr = reduce ? 0 : 0.62 + rain * 0.60 + storm * 0.83 - drought * 0.20;
+    V3.kit.windUniform.value.set(reduce ? 0 : now * 0.001, windX, windZ, wStr);
   }
   if (V3.kit?.snowUniform) {
     const doy = W0.tick % 360;
     let snowK = winter ? 1.0 : 0.0;
     if (season === 1 && doy < 120) snowK = Math.max(0, 0.38 * (1 - (doy - 90) / 30));
-    else if (season === 3 && doy > 340 && frost) snowK = 0.28;
+    else if (season === 3 && doy > 340 && W0.weather?.kind === 'frost') snowK = 0.28;
     V3.kit.snowUniform.value = snowK;
   }
   if (V3.kit?.mats?.glow) {
@@ -2680,30 +2697,26 @@ function updateAtmosphere3D(W0, now) {
       if (r.cause !== 'burnt' || W0.tick - r.t >= 35) continue;
       hotSpots.push({ x: r.x, z: r.y, yOff: 13, pwr: (320 + night * 240) * flick, prio: 0 });
     }
-    // 2. Cozy warm hearth bounce from nearby lit village houses & evening bonfires at dusk/evening/night!
-    const hearthK = dayWatch ? Math.max(night, eveningK * 0.72) : 0;
-    if (hearthK > 0.10) {
-      for (const g of W0.groups || []) {
-        if (!g.home || g.members.length < 2) continue;
-        hotSpots.push({ x: g.home.x - 4.2, z: g.home.y + 3.6, yOff: 13, pwr: hearthK * 460 * flick, prio: 1 });
-        if (dist < 280) {
-          for (const hh of g.houses || []) {
-            if (hh.ruined || hh.kind === 'hut') continue;
-            const d2 = (hh.x - tg.x) ** 2 + (hh.y - tg.z) ** 2;
-            if (d2 < 65 * 65) {
-              const ent = hh.entrance || hh.frontage;
-              const hx = ent ? (hh.x * 0.55 + ent.x * 0.45) : hh.x;
-              const hz = ent ? (hh.y * 0.55 + ent.y * 0.45) : (hh.y + 4.5);
-              hotSpots.push({ x: hx, z: hz, yOff: 7.5, pwr: hearthK * 360 * flick, prio: 1 });
-            }
-          }
-        }
+    // Light only the actual fire pits and thresholds. Keep the source
+    // below the eaves so the roof remains in the cool skylight.
+    const hearthK = dayWatch ? Math.max(night, eveningK * 0.62) : 0;
+    if (hearthK > 0.01) {
+      for (const [x,y,z,k] of V3.bonfires) {
+        hotSpots.push({ x, z, yOff: y - gh(x,z) + 1.6, pwr: hearthK * 88 * k * flick, prio: 1 });
+      }
+      if (dist < 280) for (const id of V3.hearths) {
+        const front = V3.kit.flues.get(id)?.front;
+        if (!front || !front.lit) continue;
+        const {x,z} = front, d2 = (x-tg.x)**2 + (z-tg.z)**2;
+        if (d2 > 65**2) continue;
+        const pulse = reduce ? 1 : 0.94 + 0.06 * Math.sin(now * 0.006 + x * 1.7);
+        hotSpots.push({x,z,yOff: 2.7, pwr: hearthK * 27 * pulse, prio: 1});
       }
     }
     // 3. Close-up working smithy forge glow
     if (dist < 280) {
       for (const fg of V3.forges || []) {
-        hotSpots.push({ x: fg[0], z: fg[2], yOff: 8.5, pwr: (140 + night * 220) * flick, prio: 2 });
+        hotSpots.push({ x: fg[0], z: fg[2], yOff: 8.5, pwr: (75 + night * 65) * flick, prio: 2 });
       }
     }
     hotSpots.sort((a, b) => a.prio - b.prio || ((a.x - tg.x) ** 2 + (a.z - tg.z) ** 2) - ((b.x - tg.x) ** 2 + (b.z - tg.z) ** 2));
@@ -2721,7 +2734,8 @@ function updateAtmosphere3D(W0, now) {
   if (V3.waterMat?.uniforms) {
     const wu = V3.waterMat.uniforms;
     wu.uTime.value = reduce ? 1.5 : now * 0.001;
-    wu.uWind.value.set(W0.wind?.x ?? 0.7, W0.wind?.y ?? 0.4);
+    wu.uWind.value.set(windX, windZ);
+    wu.uDrift.value.set(V3.air.driftX, V3.air.driftZ);
     wu.uSunDir.value.copy(sunDir);
     wu.uSunCol.value.copy(sunCol);
     wu.uSkyCol.value.copy(hor);
@@ -2737,11 +2751,12 @@ function updateAtmosphere3D(W0, now) {
       wu.uDeepCol.value.setHex(0x426d82); wu.uMidCol.value.setHex(0x608ca0); wu.uShallowCol.value.setHex(0x8fb2ba);
     }
     if (rain) {
-      wu.uDeepCol.value.lerp(new THREE.Color(0x384a54), 0.45);
-      wu.uMidCol.value.lerp(new THREE.Color(0x536670), 0.45);
-      wu.uShallowCol.value.lerp(new THREE.Color(0x76888e), 0.42);
-    } else if (eveningK > 0.15) {
-      wu.uShallowCol.value.lerp(new THREE.Color(0x9ea29e), eveningK * 0.35);
+      wu.uDeepCol.value.lerp(new THREE.Color(0x384a54), rain * 0.45);
+      wu.uMidCol.value.lerp(new THREE.Color(0x536670), rain * 0.45);
+      wu.uShallowCol.value.lerp(new THREE.Color(0x76888e), rain * 0.42);
+    }
+    if (eveningK > 0.15) {
+      wu.uShallowCol.value.lerp(new THREE.Color(0x9ea29e), (1 - rain) * eveningK * 0.35);
     }
     if (night > 0.05) {
       wu.uDeepCol.value.lerp(new THREE.Color(0x132234), night * 0.75);
@@ -2750,25 +2765,25 @@ function updateAtmosphere3D(W0, now) {
     }
   }
   if (V3.smokeSys) {
-    const smCol = new THREE.Color(night > 0.4 ? 0x7c808c : rain ? 0xd2d6d4 : winter ? 0xf5f2eb : 0xf4eee0);
-    if (eveningK > 0.2 && !rain) smCol.lerp(new THREE.Color(0xf6d8b4), eveningK * 0.48);
+    const smCol = new THREE.Color(winter ? 0xf5f2eb : 0xf4eee0)
+      .lerp(new THREE.Color(0xd2d6d4), rain).lerp(new THREE.Color(0x838ca2), night);
+    if (eveningK > 0.2) smCol.lerp(new THREE.Color(0xf6d8b4), eveningK * 0.48);
     V3.smokeSys.mat.uniforms.uColor.value.copy(smCol);
   }
 
   V3.seabedMat.color.set(C.dark ? 0x355c70 : 0x426c80);
 
   // 3D weather precipitation: slanted watercolor rain streaks (non-winter rain/storm) vs drifting snowflakes (winter)
-  const showPrecip = (rain || (winter && frost)) && dist < 1150;
-  const showSnow = showPrecip && winter;
-  const showRain = showPrecip && !winter;
+  const showSnow = snow > 0.01 && dist < 1150;
+  const showRain = drops > 0.01 && dist < 1150;
   V3.precip.visible = showSnow;
   V3.rainLines.visible = showRain;
   if (showSnow) {
     V3.precipMat.color.setHex(0xf2f7fc);
     V3.precipMat.size = 3.1;
-    V3.precipMat.opacity = 0.76;
+    V3.precipMat.opacity = snow * 0.76;
     const span = Math.max(180, Math.min(720, dist * 1.15)), topH = 145;
-    const wx = (W0.wind?.x ?? 0.6) * 12, wz = (W0.wind?.y ?? 0.3) * 12;
+    const wx = windX * 12, wz = windZ * 12;
     const t0 = reduce ? 0 : now * 0.001;
     const pos = V3.precip.geometry.attributes.position.array, sd = V3.precipSeeds;
     for (let i = 0; i < 900; i++) {
@@ -2780,23 +2795,26 @@ function updateAtmosphere3D(W0, now) {
       pos[i * 3 + 2] = tg.z + sd[k + 2] * span + wz * drift;
     }
     V3.precip.geometry.attributes.position.needsUpdate = true;
-  } else if (showRain) {
+  }
+  if (showRain) {
     V3.rainMat.color.setHex(C.dark ? 0xc8d2d8 : 0x768690);
-    V3.rainMat.opacity = storm ? 0.56 : 0.42;
+    V3.rainMat.opacity = drops * (0.30 + storm * 0.13);
     const span = Math.max(150, Math.min(620, dist * 1.02)), topH = 135;
-    const wx = (W0.wind?.x ?? 0.65) * (storm ? 42 : 22), wz = (W0.wind?.y ?? 0.35) * (storm ? 42 : 22);
-    const streakLen = storm ? 11.5 : 8.0, slantX = wx * 0.11, slantZ = wz * 0.11;
-    const fallRate = storm ? 0.22 : 0.15;
-    const t0 = reduce ? 0 : now * 0.001;
+    const wx = windX * (22 + storm * 20), wz = windZ * (22 + storm * 20);
+    const streakLen = Math.min(4.5, dist * 0.036) * (1 + storm * 0.32);
     const pos = V3.rainLines.geometry.attributes.position.array, sd = V3.precipSeeds;
     for (let i = 0; i < 520; i++) {
-      const k = i * 4, p = (sd[k + 1] - t0 * fallRate) % 1;
+      const k = i * 4, p = (sd[k + 1] - V3.air.fall) % 1;
       const frac = p < 0 ? p + 1 : p;
       const drift = 1 - frac;
       const x0 = tg.x + sd[k] * span + wx * drift, y0 = frac * topH, z0 = tg.z + sd[k + 2] * span + wz * drift;
       const j = i * 6;
-      pos[j] = x0; pos[j + 1] = y0 + streakLen; pos[j + 2] = z0;
-      pos[j + 3] = x0 + slantX; pos[j + 4] = y0; pos[j + 5] = z0 + slantZ;
+      // Cap foreground streaks by distance to the lens. The direction
+      // follows the actual drop velocity across the precipitation volume.
+      const len = Math.min(streakLen, V3.cam.position.distanceTo(V3.pt.set(x0,y0,z0))*0.035) *
+        (0.53 + 0.46 * (sd[k]+0.5));
+      pos[j] = x0; pos[j + 1] = y0 + len; pos[j + 2] = z0;
+      pos[j + 3] = x0 + wx * len/topH; pos[j + 4] = y0; pos[j + 5] = z0 + wz * len/topH;
     }
     V3.rainLines.geometry.attributes.position.needsUpdate = true;
   }
@@ -2893,15 +2911,21 @@ function render3D(now) {
     const sway = wMix > 0.02 ? Math.sin(act.phase) * 0.042 * wMix : 0;
     const bodyPitch = chop ? chop.bodyPitch : (dig ? dig.bodyPitch : 0);
     const yaw = act.yaw;
+    // A short glance, an answer, then stillness. Keep the head and hat
+    // together. The presentation clock never advances a paused visit.
+    const domestic = !aboard && !chopping && !digging && !act.fishing && !act.crafting && wMix < 0.08 &&
+      (stepped[i].look || seated || life.doing === 'yard' || life.doing === 'home');
+    const gesture = householdGesture3D(act, a.id, domestic, !!stepped[i].look, life.doing, dt, playing, reduce);
+    const headYaw = yaw + gesture.turn, nod = gesture.nod;
 
     if (seated) {
       // Ж3 seated pose (bench at gate, kin visit, tavern/inn, spinning bee, field lunch)
       setInst3(V3.bodies, vi, px3, y + (glbVil ? -0.15 : 1.85) * s, pz3, s * 1.06, s * 0.68, s * 1.12, yaw, 0.08, 0);
-      setInst3(V3.heads, vi, px3, y + (glbVil ? 4.30 : 4.85) * s, pz3, s, s, s, yaw, 0.04, 0);
+      setInst3(V3.heads, vi, px3, y + (glbVil ? 4.30 : 4.85) * s, pz3, s, s, s, headYaw, 0.04 + nod, 0);
     } else {
       setInst3(V3.bodies, vi, px3, y + (glbVil ? 0 : 2.9 * s) + bob, pz3, s, s, s, yaw, bodyPitch, sway);
       const headFwd = bodyPitch * 2.2 * s;
-      setInst3(V3.heads, vi, px3 + Math.sin(yaw) * headFwd, y + (glbVil ? 6.15 : 6.9) * s + bob * 1.04 - Math.abs(bodyPitch) * 0.45 * s, pz3 + Math.cos(yaw) * headFwd, s, s, s, yaw, bodyPitch * 0.7, sway * 0.5);
+      setInst3(V3.heads, vi, px3 + Math.sin(yaw) * headFwd, y + (glbVil ? 6.15 : 6.9) * s + bob * 1.04 - Math.abs(bodyPitch) * 0.45 * s, pz3 + Math.cos(yaw) * headFwd, s, s, s, headYaw, bodyPitch * 0.7 + nod, sway * 0.5);
     }
     const gHue = g && g.monastery && typeof faithHueOf === 'function' ? faithHueOf(g, null, W0) : (g ? g.hue : 0);
     // Warm natural medieval clothing dyes (unbleached linen, russet, ochre, moss, madder, woad) — multiplied with baked belt/trousers/boots!
@@ -2944,7 +2968,7 @@ function render3D(now) {
     if (lod >= 1 && V3.hats && ht < 900 && (isWar || isLeader || isPriest || winterNow)) {
       const headY = seated ? y + (glbVil ? 4.30 : 4.85) * s : y + (glbVil ? 6.15 : 6.9) * s + bob * 1.04 - Math.abs(bodyPitch) * 0.45 * s;
       const headFwd = seated ? 0 : bodyPitch * 2.2 * s;
-      setInst3(V3.hats, ht, px3 + fx * headFwd, headY, pz3 + fz * headFwd, s, s, s, yaw, seated ? 0.04 : bodyPitch * 0.7, seated ? 0 : sway * 0.5);
+      setInst3(V3.hats, ht, px3 + fx * headFwd, headY, pz3 + fz * headFwd, s, s, s, headYaw, (seated ? 0.04 : bodyPitch * 0.7) + nod, seated ? 0 : sway * 0.5);
       const hCol = isWar ? colSteelHelm : isLeader ? colLeaderHat : isPriest ? colPriestCloak : colWinterHats[a.id % colWinterHats.length];
       V3.hats.setColorAt(ht++, hCol);
     }
@@ -3043,6 +3067,12 @@ function render3D(now) {
         lArmR = 0.24; rArmR = -0.24;
       } else if (carryBucket) {
         rArmP = -0.22; rArmR = 0.24;
+      } else if (domestic) {
+        const rest = seated ? -0.62 : -0.10;
+        lArmP = rest - gesture.left;
+        rArmP = rest - gesture.right;
+        lArmR += gesture.left * 0.36;
+        rArmR -= gesture.right * 0.31;
       } else if (seated) {
         lArmP = -0.62; rArmP = -0.62;
       }
@@ -3195,16 +3225,18 @@ function render3D(now) {
     const ss = V3.smokeSys, pos = ss.pos, sizes = ss.sizes, alphas = ss.alphas, darks = ss.darks;
     let sm = 0;
     const winter = SIM.seasonOf(W0.tick, W0.climate) === 0, tt = reduce ? 0.35 : now / 2400;
-    const wx = (W0.wind?.x ?? 0.65) * 9.5, wz = (W0.wind?.y ?? 0.35) * 9.5;
+    const gust = 8 + V3.air.storm * 7;
+    const wx = V3.air.x * gust, wz = V3.air.z * gust;
     const emitWisp = (cx, cy, cz, k, salt, rise, puffs = 5, darkK = 0, alphaK = 0.34) => {
       for (let i = 0; i < puffs && sm < ss.max; i++) {
-        const p = (tt + i / puffs + salt) % 1;
-        const sway = Math.sin(p * 5.2 + salt * 11) * (1.2 + p * 2.4);
-        pos[sm * 3] = cx + wx * p + sway * 0.5;
-        pos[sm * 3 + 1] = cy + p * rise;
-        pos[sm * 3 + 2] = cz + wz * p + sway * 0.35;
-        sizes[sm] = (3.4 + p * 11.2) * k;
-        alphas[sm] = Math.sin(p * Math.PI) * alphaK * (1 - p * 0.38);
+        const p = (tt * (0.45 + 0.055 * Math.sin(salt * 7)) + i / puffs + salt) % 1;
+        const curl = Math.sin(p * 8.1 + salt * 11 - tt * 1.75) * p * (2.7 - p);
+        const drift = p*p * (1.8 - p * 0.7);
+        pos[sm * 3] = cx + wx * drift - V3.air.z * curl;
+        pos[sm * 3 + 1] = cy + p * (1.2 - 0.2 * p) * rise;
+        pos[sm * 3 + 2] = cz + wz * drift + V3.air.x * curl;
+        sizes[sm] = (3.6 + p * 13.4) * k;
+        alphas[sm] = Math.min(1, p * 10) * (1 - p*p) * alphaK * (1 - p * 0.42);
         darks[sm] = darkK;
         sm++;
       }
@@ -3216,44 +3248,25 @@ function render3D(now) {
       const isFun = r.kind === 'funeral';
       emitWisp(r.x, gh(r.x, r.y) + 2.4, r.y, isFun ? 0.75 : 1.05, r.x * 0.017, isFun ? 20 : 28, lod === 0 ? 3 : 6, isFun ? 0.35 : 0.12, isFun ? 0.28 : 0.38);
     }
-    const curSeason = SIM.seasonOf(W0.tick, W0.climate);
-    const autumnNow = curSeason === 3;
-    const mood = V3.atmoMood || {};
-    const coolMood = (mood.morning > 0.2) || (mood.evening > 0.2) || (mood.rain > 0.2);
-    const hearthStep = winter ? 1 : (autumnNow && coolMood) ? 1 : (autumnNow || coolMood) ? 2 : 3;
+    const mood = V3.atmoMood, cool = Math.max(mood.morning, mood.evening, mood.rain, mood.night);
+    // The engine supplies village heat, not a per-house fuel ledger.
+    // A particular household's cooking rhythm is a visual interpretation.
     for (const g of W0.groups) {
-      if (!g.home) continue;
-      // Р5: Year-round cozy hearth smoke from inhabited cabins (light airy curl in summer, rich cozy wisps in winter/autumn/dusk!)
-      const list = g.houses.slice(0, lod === 0 ? 4 : 14);
-      for (let hi = 0; hi < list.length; hi += hearthStep) {
-        const hh = list[hi];
-        if (hh.ruined || hh.kind === 'hut') continue;
-        const ang = typeof houseAngle2D === 'function' ? houseAngle2D(hh, g) : 0;
-        const fp = typeof houseFootprint === 'function' ? houseFootprint(hh) : { width: 10, depth: 10 };
-        const ca = Math.cos(ang), sa = Math.sin(ang);
-        const fit = V3.houseFit?.get(`${g.id}:${hh.id}`);
-        const chimney = V3.kit.pools.houseWall && V3.kit.flues.get(hh);
-        const lx = chimney ? chimney.x : fp.width * 0.22;
-        const lz = chimney ? chimney.z : -fp.depth * 0.16;
-        const cx = (fit?.x ?? hh.x) + lx * ca - lz * sa;
-        const cz = (fit?.y ?? hh.y) + lx * sa + lz * ca;
-        const kh = chimney ? chimney.y : hh.kind === 'hall' ? 16.2 : hh.kind === 'long' ? 8.8 : 11.2;
-        const aK = winter ? 0.42 : autumnNow ? 0.34 : coolMood ? 0.28 : 0.19;
-        emitWisp(cx, gh(hh.x, hh.y) + kh, cz, hh.kind === 'hall' ? 0.94 : 0.74, hh.x * 0.013, winter ? 25 : 21, lod === 0 ? 3 : 6, 0, aK);
-      }
-      // Р5: Curling woodsmoke from lean-to shelter campfires (brings early camps & winter pioneers to life, +0 draw calls!)
-      const shStep = winter || coolMood ? 1 : 2;
-      const shList = (g.shelters || []).slice(0, lod === 0 ? 2 : 8);
-      for (let si = 0; si < shList.length; si += shStep) {
-        const sh = shList[si];
-        const ang = sh.angle || 0;
-        const fx = sh.x - Math.sin(ang) * 3.36, fz = sh.y + Math.cos(ang) * 3.36;
-        const fy = gh(fx, fz);
-        if (fy < WATER_Y + 0.3) continue;
-        const aK = winter ? 0.36 : autumnNow ? 0.28 : coolMood ? 0.24 : 0.17;
-        emitWisp(fx, fy + 1.15, fz, 0.56, (sh.x + sh.y) * 0.019, winter ? 17 : 14, lod === 0 ? 2 : 5, 0.04, aK);
+      if (!g.home || !g.heat) continue;
+      for (const h of g.houses) {
+        if (!V3.hearths.has(h.id)) continue;
+        const flue = V3.kit.flues.get(h.id);
+        if (!flue || !V3.frustum.containsPoint(V3.pt.set(flue.x, flue.y+4, flue.z))) continue;
+        const salt = h.x * 0.037 + h.y * 0.017;
+        const cooking = (0.5 + 0.5 * Math.sin(salt * 18 + tt * 0.92)) ** 2;
+        const warmth = winter ? 0.38 : (mood.autumn ? 0.19 : 0.115) + cool * 0.10 + cooking * 0.25;
+        const soot = g.hearthSmoke || 0;
+        emitWisp(flue.x, flue.y, flue.z, h.kind === 'hall' ? 1.08 : 0.84, salt,
+          winter ? 20 : 16, lod === 0 ? 4 : 12, soot * 0.50, (warmth + soot * 0.09) * g.heat);
       }
     }
+    // Shelter fires already register once via B.smoke, with the same
+    // placement and hours as the coals in their fire rings.
     for (const [x, y, z, k] of V3.brewSmokes || []) {
       emitWisp(x, y, z, k * 0.88, x * 0.019 + z * 0.007, 19, lod === 0 ? 3 : 5, 0, 0.34);
     }
@@ -3270,15 +3283,15 @@ function render3D(now) {
     const es = V3.emberSys, pos = es.pos, sizes = es.sizes, alphas = es.alphas, heat = es.heat;
     let em = 0;
     const tEm = reduce ? 0.32 : now / 1150;
-    const wx = (W0.wind?.x ?? 0.65) * 6.5, wz = (W0.wind?.y ?? 0.35) * 6.5;
+    const wx = V3.air.x * 4.5, wz = V3.air.z * 4.5;
     const emitSparks = (cx, cy, cz, spread, rise, sz, count, salt) => {
       for (let i = 0; i < count && em < es.max; i++) {
         const p = (tEm * (0.85 + (i % 3) * 0.18) + i / count + salt) % 1;
         const ang = i * 2.399 + salt * 7 + p * 3.8;
         const rad = spread * (0.25 + p * 0.9);
-        pos[em * 3] = cx + Math.cos(ang) * rad + wx * p * 0.55;
+        pos[em * 3] = cx + Math.cos(ang) * rad + wx * p * Math.min(0.55, rise * 0.05);
         pos[em * 3 + 1] = cy + p * rise;
-        pos[em * 3 + 2] = cz + Math.sin(ang) * rad + wz * p * 0.55;
+        pos[em * 3 + 2] = cz + Math.sin(ang) * rad + wz * p * Math.min(0.55, rise * 0.05);
         sizes[em] = sz * (1.15 - p * 0.72);
         alphas[em] = Math.sin(p * Math.PI) * 0.92;
         heat[em] = Math.max(0, 1 - p * 1.15);
@@ -3294,7 +3307,8 @@ function render3D(now) {
     }
     if (lod >= 1) {
       for (const [bx, by, bz, k] of (V3.bonfires || []).slice(0, 8)) {
-        emitSparks(bx, by, bz, 1.8, 12, 3.8 * k, 7, bx * 0.027);
+        emitSparks(bx, by - 0.58, bz, 0.44, 2.65 * k, 3.3 * k, 10, bx * 0.027);
+        emitSparks(bx, by, bz, 0.82, 8, 0.83 * k, 5, bz * 0.051);
       }
       for (const [fx, fy, fz] of (V3.forges || []).slice(0, 10)) {
         emitSparks(fx, fy, fz, 1.5, 10, 2.9, 5, fx * 0.053);
@@ -3399,7 +3413,19 @@ function render3D(now) {
     }
     if (Math.hypot(dx, dy, dz) < 2 && error < 3) { V3.fly = null; syncCameraZoom(); }
   }
-  const windYaw = Math.atan2(-(W0.wind?.y ?? 0.4), W0.wind?.x ?? 0.7);
+  const windYaw = -V3.air.angle;
+  const cloth = V3.villageCloth;
+  cloth.count = Math.min(V3.villagePoles.length, cloth.instanceMatrix.count);
+  cloth.visible = cloth.count > 0;
+  for (let i = 0; i < cloth.count; i++) {
+    const {bx,by,bz,bannerCol} = V3.villagePoles[i];
+    setInst3(cloth, i, bx, by+10.1, bz, 0.26, 0.29, 0.39, windYaw);
+    cloth.setColorAt(i, bannerCol);
+  }
+  if (cloth.visible) {
+    cloth.instanceMatrix.needsUpdate = true;
+    cloth.instanceColor.needsUpdate = true;
+  }
   for (const w of effectiveMode === 'centuries' ? [] : W0.wars || []) {
     if (f >= 24) break;
     const band = (w.fighters || []).map(id => {

@@ -636,6 +636,8 @@ const CAMP_CARDS = (() => {
       const kind = ov ? ({ ring: 'Каменный круг Прежних', ford: 'Старый брод Прежних', mound: 'Курган Прежних', spring: 'Запертый родник Прежних' }[ov.old] || 'След Прежних') : 'Памятное место';
       const badge = ov?.defiled ? { text: 'Осквернено', tone: 'bad' } : ov?.sacred ? { text: 'Святое', tone: 'gold' } : { text: 'Древнее', tone: 'neutral' };
       const bullets = [`<b>Происхождение:</b> ${p.t > 0 ? `с г. ${Math.floor(p.t / 360)}` : 'стояло на острове до первых лодок'}`];
+      const stonesTxt = typeof stonesPlaceText === 'function' ? stonesPlaceText(p) : '';
+      if (stonesTxt) bullets.push(`<b>Счёт камней:</b> ${esc(stonesTxt)}`);
       if (sv) {
         const stTxt = { sealed: 'Ключ завален камнями: воды нет', digging: `Камни разбирают: ${Math.round(100 * sv.dug / sv.need)} %`, bitter: 'Вода горькая', fresh: 'Вода пресная, не сохнет в засуху', salt: 'Вода солёная' }[sv.st];
         if (stTxt) bullets.push(`<b>Родник:</b> ${esc(stTxt)}`);
