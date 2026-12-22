@@ -2997,6 +2997,78 @@ body.full-ui .dl-rule-name,body.full-ui .dl-st-top b,body.full-ui .dl-rep-title 
   .dl-num-inp,.dl-sel{height:38px}
   .camp-season-report{top:62px;left:50%;transform:translateX(-50%);width:min(384px,calc(100vw - 24px));max-height:min(62vh,500px)}
 }
+/* ----- В4: «На уме» и карта (Style V parchment) ----- */
+.camp-chances{position:fixed;top:16px;left:16px;z-index:28;width:min(356px,calc(100vw - 32px));max-height:min(54vh,460px,var(--ch-room,100vh));display:flex;flex-direction:column;border-radius:12px;border:1.5px solid rgba(154,114,54,.48);background:linear-gradient(180deg,rgba(252,246,233,.96),rgba(241,231,206,.95));box-shadow:0 10px 26px rgba(30,22,12,.22);color:#2b2116;backdrop-filter:blur(7px);overflow:hidden}
+.camp-chances[hidden]{display:none}
+.camp-chances.is-min{max-height:none;width:auto;min-width:168px}
+body:not(.drawer-closed) .camp-chances,body.clean-hud .camp-chances,body.exp .camp-chances,body.atl .camp-chances,body.title-screen .camp-chances,body.full-ui .camp-chances,body.talk .camp-chances,body.camp-setup .camp-chances,body.day-scene-focus .camp-chances{display:none}
+.ch-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-bottom:1px solid rgba(154,114,54,.22);background:rgba(218,186,122,.16)}
+.camp-chances.is-min .ch-head{border-bottom:0}
+.ch-htitle{display:flex;align-items:center;gap:6px}
+.ch-htitle em{font:700 14px/1.2 "Source Serif 4",Georgia,serif;font-style:normal;color:#271c10}
+.ch-cnt{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:rgba(166,118,40,.18);color:#6e4914;font:700 11px/1 Inter,system-ui,sans-serif}
+body .ch-min-btn{width:28px;height:28px;border-radius:7px;border:1px solid rgba(138,104,54,.36);background:rgba(255,251,241,.86);color:#5c411c;font:700 15px/1 Inter,system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+body .ch-min-btn:hover{background:#f2e2be}
+.ch-body{padding:8px 10px 10px;overflow:auto}
+.hero-chances{border:1px solid rgba(154,114,54,.34);border-radius:12px;padding:9px 11px;background:linear-gradient(180deg,rgba(250,244,230,.94),rgba(241,231,208,.9));margin:10px 0}
+.hero-chances>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:wrap;color:#2b2116}
+.hero-chances>summary::-webkit-details-marker{display:none}
+.hero-chances>summary::before{content:'▸';display:inline-block;color:#8a6024;transition:transform .15s;flex:0 0 auto;font-size:12px}
+.hero-chances[open]>summary::before{transform:rotate(90deg)}
+body.campaign:not(.full-ui) .hero-pane > details.hero-chances > summary > b{margin-bottom:0}
+.hero-chances>summary>small{margin-left:auto;font:600 11px/1.2 Inter,system-ui,sans-serif;color:#735c3e}
+.ch-pane-box{margin-top:8px}
+.ch-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.ch-row{border:1px solid rgba(138,104,54,.28);border-radius:9px;padding:8px 9px;background:rgba(255,251,242,.88)}
+.ch-row.is-confirm{border-color:rgba(182,126,38,.72);background:linear-gradient(180deg,#fffaf0,#f7ebd2)}
+.ch-row.is-draft{border-color:rgba(76,126,68,.44);background:linear-gradient(180deg,#f7fbf2,#eef5e7)}
+.ch-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:3px}
+.ch-src{font:700 10.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#7c5620}
+.ch-until{font:600 11px/1.2 Inter,system-ui,sans-serif;padding:1px 6px;border-radius:999px;background:rgba(196,134,36,.16);color:#754a0e}
+.ch-title{font:700 13px/1.3 "Source Serif 4",Georgia,serif;color:#261c11;margin-bottom:3px}
+.ch-why{margin:0 0 4px;font:400 12px/1.38 Inter,system-ui,sans-serif;color:#4a3c29}
+.ch-risk{margin:0 0 6px;padding:3px 7px;border-left:2.5px solid #b9772c;background:rgba(198,128,46,.1);border-radius:0 6px 6px 0;font:500 11.5px/1.35 Inter,system-ui,sans-serif;color:#7e4416}
+.ch-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:4px}
+.ch-links{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:500 11.5px/1.2 Inter,system-ui,sans-serif;color:#6c573c}
+.ch-ref{display:inline-flex;align-items:center;gap:3px}
+.ch-ref .evlink{padding:1px 4px;min-height:0;border:0;background:none;font-weight:600;color:#6c4818;text-decoration:underline;text-decoration-color:rgba(140,96,32,.4)}
+.ch-ref.is-rival .evlink{color:#8a2c1c}
+body .ch-link,body.campaign:not(.full-ui) .drawer-shell .ch-link{min-height:26px;padding:2px 8px;border-radius:999px;border:1px solid rgba(138,104,54,.38);background:rgba(255,250,238,.86);color:#654419;font:600 11.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+body .ch-link:hover,body .ch-link.is-on{background:#f1dfba;border-color:#9e6f24;color:#2a1c0b}
+.ch-act{margin-left:auto}
+body .ch-btn,body.campaign:not(.full-ui) .drawer-shell .ch-btn{min-height:30px;padding:4px 11px;border-radius:7px;border:1px solid rgba(138,104,54,.44);background:linear-gradient(180deg,#fbf4e3,#efe0bf);color:#2b1f10;font:600 12px/1.2 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+body .ch-btn:hover:not(:disabled),body.campaign:not(.full-ui) .drawer-shell .ch-btn:hover:not(:disabled){background:linear-gradient(180deg,#fdf8ec,#e6d2a4)}
+body .ch-btn.is-main,body.campaign:not(.full-ui) .drawer-shell .ch-btn.is-main{border-color:#8a5e1b;background:linear-gradient(180deg,#d3a655,#b37f2e);color:#1d1409}
+body .ch-btn.is-main:hover:not(:disabled),body.campaign:not(.full-ui) .drawer-shell .ch-btn.is-main:hover:not(:disabled){background:linear-gradient(180deg,#ddb466,#bf8b38)}
+body .ch-btn.is-ghost,body.campaign:not(.full-ui) .drawer-shell .ch-btn.is-ghost{background:rgba(255,250,238,.8);color:#5c4529}
+.ch-pending{font:600 11px/1.2 Inter,system-ui,sans-serif;color:#3d6b34}
+.ch-confirm{margin-top:8px;padding-top:7px;border-top:1px dashed rgba(154,114,54,.36)}
+.ch-cnote{margin:0 0 5px;font:600 11.5px/1.35 Inter,system-ui,sans-serif;color:#8a4312}
+.ch-clines{list-style:none;margin:0 0 7px;padding:0;display:flex;flex-direction:column;gap:4px}
+.ch-clines li{padding:4px 7px;border-radius:6px;font:500 11.5px/1.35 Inter,system-ui,sans-serif}
+.ch-clines li.tone-warn{background:rgba(198,108,36,.13);border-left:2.5px solid #b55a1c;color:#7a330c}
+.ch-clines li.tone-cost{background:rgba(182,136,44,.14);border-left:2.5px solid #a87b22;color:#5e410d}
+.ch-clines li.tone-info{background:rgba(76,118,142,.12);border-left:2.5px solid #48738c;color:#25495e}
+.ch-cacts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ch-fb{padding:6px 8px;border-radius:8px;font:500 12px/1.35 Inter,system-ui,sans-serif;margin-bottom:7px}
+.ch-fb.tone-wait{background:rgba(196,144,48,.14);border:1px solid rgba(180,128,36,.35);color:#6d4a11}
+.ch-fb.tone-good{background:rgba(68,118,60,.14);border:1px solid rgba(68,118,60,.34);color:#295724}
+.ch-fb.tone-bad{background:rgba(176,54,36,.13);border:1px solid rgba(176,54,36,.42);color:#7e1f12}
+.ch-fb.tone-neutral{background:rgba(138,116,86,.13);border:1px solid rgba(138,116,86,.32);color:#5c4b36}
+.chance-pins{position:absolute;inset:0;pointer-events:none;z-index:22}
+.chance-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;border:none;background:none;padding:0;cursor:pointer;touch-action:manipulation;display:inline-flex;flex-direction:column;align-items:center;gap:2px}
+.chance-pin-pill{padding:3px 9px;border-radius:999px;border:1.2px solid rgba(146,104,42,.72);background:rgba(252,246,232,.95);color:#2c2012;font:600 11.5px/1.2 Inter,system-ui,sans-serif;box-shadow:0 3px 10px rgba(34,24,10,.22);white-space:nowrap}
+.chance-pin.is-active .chance-pin-pill{border-color:#9e6a14;background:linear-gradient(180deg,#fdf4dc,#f1dca9);color:#1f1508;box-shadow:0 4px 14px rgba(154,104,24,.36)}
+.chance-pin-dot{width:9px;height:9px;border-radius:50%;background:#c28b2c;border:1.5px solid #fffaf0;box-shadow:0 2px 5px rgba(34,24,10,.3);order:2}
+body.full-ui .hero-chances{background:var(--card-bg);border-color:var(--line);color:var(--ink)}
+body.full-ui .ch-row{background:rgba(255,255,255,.04);border-color:var(--line)}
+body.full-ui .ch-title{color:var(--ink)}
+@media (pointer:coarse),(max-width:1024px){
+  .camp-chances{top:12px;left:12px;width:min(340px,calc(100vw - 24px));max-height:min(44vh,350px,var(--ch-room,100vh))}
+  body .ch-btn,body.campaign:not(.full-ui) .drawer-shell .ch-btn{min-height:38px;padding:6px 12px}
+  body .ch-link,body.campaign:not(.full-ui) .drawer-shell .ch-link{min-height:34px;padding:4px 10px}
+  body .ch-min-btn{width:36px;height:36px}
+}
 </style>
 </head>
 <body>
@@ -48151,7 +48223,7 @@ function heroRender(force) {
   document.body.classList.toggle('campaign', heroOn());
   if (!force && el.contains(document.activeElement) && document.activeElement !== el) return; // do not pull a select from under the hand
   if (HERO_UI.msg && S.tick - (HERO_UI.msgT || 0) > 3) HERO_UI.msg = ''; // the answer has come: the note is stale
-  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}|${typeof oathRenderKey === 'function' ? oathRenderKey() : ''}|${typeof sceneRenderKey === 'function' ? sceneRenderKey() : ''}|${typeof daylifeRenderKey === 'function' ? daylifeRenderKey() : ''}`;
+  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}|${typeof oathRenderKey === 'function' ? oathRenderKey() : ''}|${typeof sceneRenderKey === 'function' ? sceneRenderKey() : ''}|${typeof chanceRenderKey === 'function' ? chanceRenderKey() : ''}|${typeof daylifeRenderKey === 'function' ? daylifeRenderKey() : ''}`;
   if (!force && k === heroKey) return;
   heroKey = k;
   if (S.hero && S.hero.dead && HERO_UI.waiting && HERO_UI.waiting.since === S.hero.since) { el.innerHTML = heroWaitHtml(); return; }
@@ -48169,6 +48241,7 @@ function heroRender(force) {
     ${HERO_UI.msg ? `<p class="note hero-msg">${esc(HERO_UI.msg)}</p>` : ''}
     ${work && typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
     ${typeof heroScenesHtml === 'function' ? heroScenesHtml() : ''}
+    ${typeof heroChancesHtml === 'function' ? heroChancesHtml() : ''}
     ${typeof heroOathsHtml === 'function' ? heroOathsHtml() : ''}
     ${typeof heroDaylifeHtml === 'function' ? heroDaylifeHtml(a, g) : ''}
     ${pathHtml}
@@ -48445,6 +48518,7 @@ function heroTick() {
   if (typeof heroGuideTick === 'function') heroGuideTick();
   if (typeof choiceTick === 'function') choiceTick();
   if (typeof daylifeTick === 'function') daylifeTick();
+  if (typeof chancesTick === 'function') chancesTick();
   if (typeof aimRender === 'function') aimRender(); // ИВ2
 }
 window.__labHero = id => heroBecome(id);
@@ -48910,6 +48984,536 @@ function seenHtml(gid) {
   return `<details class="hero-seen hs-panel" open><summary><b>Какой вы её видели</b> <span class="hf-count">с ${V.first}-го года</span></summary>
     <div class="hs-body"><ul class="hs-timeline">${rows}</ul>${diffHtml}${mineHtml}</div></details>`;
 }
+/* ---------- В4 «На уме» и карта (движок — src/engine/58-chance.js, Codex PR #276) ---------- */
+// Pure UI layer reading only SIM.heroChances(S), SIM.dayIntentView(S, id), S.dayIntents, S._a, S._g.
+// Never polls SIM.heroChances(S) in requestAnimationFrame; re-reads only on day/hero/load/intent change or on click.
+// Never pauses time, never obscures scenes (#focus) or talks (body.talk), and never reveals unvisited map place names for 'look'.
+
+const CHANCE_UI = {
+  rev: 0,
+  cacheKey: '',
+  rows: [],
+  min: false,          // HUD widget collapsed state
+  paneOpen: true,      // <details> in Hero pane
+  confirmId: null,     // currently open inline confirmation row.id
+  confirmSnap: null,   // snapshot of row when user clicked to compare freshness
+  confirmNote: '',     // notice if row changed/expired on re-check
+  focusWhere: null,    // { id, x, y, g, label, k, untilT } highlighted on map
+  last: null,          // { id, rowId, title, t } last queued intent for feedback
+  box: null,
+  domKey: '',
+  pinBox: null,
+  pins: new Map()
+};
+
+function resetChancesUi() {
+  CHANCE_UI.cacheKey = '';
+  CHANCE_UI.rows = [];
+  CHANCE_UI.confirmId = null;
+  CHANCE_UI.confirmSnap = null;
+  CHANCE_UI.confirmNote = '';
+  CHANCE_UI.focusWhere = null;
+  CHANCE_UI.last = null;
+  CHANCE_UI.domKey = '';
+  if (CHANCE_UI.box) CHANCE_UI.box.hidden = true;
+  for (const el of CHANCE_UI.pins.values()) el.remove();
+  CHANCE_UI.pins.clear();
+}
+
+function chanceCacheKey() {
+  if (!S || typeof heroOn !== 'function' || !heroOn()) return '';
+  const H = S.hero, a = typeof heroA === 'function' ? heroA() : null;
+  const drafts = (S.dayIntents || []).filter(d => d.status === 'draft').map(d => d.id).join(',');
+  return `${S.seed}|${S.tick}|${H.id}:${H.dead || 0}:${H.decide ? 1 : 0}|${a ? Math.round((a.wealth || 0) * 10) : 0}|${H.logs || 0}|${H.task ? H.task.k : ''}|${drafts}|${S.evId || 0}|${CHANCE_UI.rev}`;
+}
+
+function chanceRows(force) {
+  if (!S || typeof heroOn !== 'function' || !heroOn() || typeof SIM.heroChances !== 'function') {
+    CHANCE_UI.rows = [];
+    CHANCE_UI.cacheKey = '';
+    return [];
+  }
+  const k = chanceCacheKey();
+  if (!force && CHANCE_UI.cacheKey === k) return CHANCE_UI.rows;
+  CHANCE_UI.cacheKey = k;
+  const raw = SIM.heroChances(S);
+  CHANCE_UI.rows = Array.isArray(raw) ? raw.slice(0, 6) : [];
+  return CHANCE_UI.rows;
+}
+
+function chanceSig(r) {
+  return JSON.stringify([r.id, r.k, r.title, r.why, r.risk, r.until, r.who, r.rival, r.where, r.cmd]);
+}
+
+function chanceDraftFor(row) {
+  if (!row || !row.cmd || !S) return null;
+  const want = JSON.stringify(row.cmd.args || {});
+  return (S.dayIntents || []).find(d => d.status === 'draft' && d.kind === row.cmd.kind && JSON.stringify(d.args || {}) === want) || null;
+}
+
+function chanceLastFeedback() {
+  const L = CHANCE_UI.last;
+  if (!L || !S) return null;
+  const view = typeof SIM.dayIntentView === 'function'
+    ? SIM.dayIntentView(S, L.id)
+    : ((S.intentResults && S.intentResults[L.id]) || (S.dayIntents || []).find(d => d.id === L.id) || null);
+  if (!view) return null;
+  if (view.status === 'draft') {
+    return { tone: 'wait', text: `Ждёт рассвета: ${L.title}.`, id: L.id, draft: true };
+  }
+  if (view.status === 'cancelled' || !view.result) {
+    return { tone: 'neutral', text: 'Отменено.' };
+  }
+  if (!view.result.ok) {
+    return { tone: 'bad', text: view.result.why || 'Сейчас это не сделать.' };
+  }
+  if (view.result.won === false) {
+    return { tone: 'neutral', text: view.result.said || 'Торги выиграл сосед.' };
+  }
+  return { tone: 'good', text: `Исполнено: ${L.title}.` };
+}
+
+function chanceUntilText(until) {
+  if (until == null || !S) return '';
+  const dStr = typeof SIM.date === 'function' ? SIM.date(until, S.climate) : '';
+  const left = until - S.tick; // inclusive: until === S.tick means today is the last day
+  if (left <= 0) return `сегодня последний день (${dStr})`;
+  const days = left + 1;
+  const dw = typeof dayWord === 'function' ? dayWord(days) : `${days} дн.`;
+  return `до ${dStr} включ. (${dw})`;
+}
+
+// Consequences summary shown BEFORE confirmation (leaving village, switching work, grain price)
+function chanceConfirmLines(row) {
+  const lines = [];
+  const a = typeof heroA === 'function' ? heroA() : null;
+  const g = a && a.group != null && S._g ? S._g.get(a.group) : null;
+
+  if (row.k === 'guide' && !(row.risk && /покинете/i.test(row.risk))) {
+    lines.push({
+      tone: 'warn',
+      text: g
+        ? `Вы покинете общину «${g.name}» ради стана проводника.`
+        : 'Вы встанете на стан проводника.'
+    });
+  }
+  if (row.cmd && row.cmd.kind === 'work') {
+    lines.push({ tone: 'info', text: 'Это сменит ваше текущее дело на этот сезон.' });
+  } else if (row.cmd && row.cmd.kind === 'answer' && ['roof', 'field', 'learn', 'canvass'].includes(row.k)) {
+    lines.push({ tone: 'info', text: 'Это закроет вопрос выбора дела на сезон.' });
+  }
+  // Highlight grain price / spend before confirming
+  const grainKinds = new Set(['word', 'feast', 'dole', 'wed', 'kinbread', 'favor', 'business']);
+  const mentionsGrain = grainKinds.has(row.k) || /зерн|мер|хлеб/i.test(`${row.title || ''} ${row.why || ''} ${row.risk || ''}`);
+  if (mentionsGrain && a) {
+    const stockTxt = typeof measW === 'function' ? measW(a.wealth) : `${Math.round(a.wealth * 10) / 10} мер`;
+    const priceMatch = `${row.title || ''} ${row.why || ''}`.match(/(\d+(?:[.,]\d+)?\s*(?:мер[аы]?|доли?))/i);
+    if (priceMatch) {
+      lines.push({ tone: 'cost', text: `Расход зерном: ${priceMatch[1]} (у вас сейчас ${stockTxt}).` });
+    } else if (row.k === 'word' || row.k === 'feast' || row.k === 'dole' || row.k === 'wed' || row.k === 'kinbread' || row.k === 'business') {
+      lines.push({ tone: 'cost', text: `Требуется зерно (у вас сейчас ${stockTxt}).` });
+    }
+  }
+  if (row.risk) {
+    lines.push({ tone: 'warn', text: row.risk });
+  }
+  return lines;
+}
+
+function chanceRowHtml(row, inPane) {
+  const who = row.who != null && S._a ? S._a.get(row.who) : null;
+  const rival = row.rival != null && S._a ? S._a.get(row.rival) : null;
+  const g = row.where && row.where.g != null && S._g ? S._g.get(row.where.g) : null;
+  const untilStr = chanceUntilText(row.until);
+  const draft = chanceDraftFor(row);
+  const isConfirm = CHANCE_UI.confirmId === row.id;
+  const isFocused = CHANCE_UI.focusWhere && CHANCE_UI.focusWhere.id === row.id;
+
+  // Map link: for 'look' NEVER reveal unvisited place name — keep hero's own text!
+  let whereBtn = '';
+  if (row.where) {
+    const lbl = row.k === 'look'
+      ? 'На карте'
+      : g ? `«${g.name}»` : 'Место на карте';
+    whereBtn = `<button type="button" class="ch-link${isFocused ? ' is-on' : ''}" data-ch-where="${esc(row.id)}" title="${row.k === 'look' ? 'Показать направление на карте' : 'Показать на карте'}">⌖ ${esc(lbl)}</button>`;
+  }
+
+  const links = [];
+  if (who) links.push(`<span class="ch-ref"><span>Кто:</span> ${typeof personBtn === 'function' ? personBtn(who.id) : esc(who.name)}</span>`);
+  if (rival) links.push(`<span class="ch-ref is-rival"><span>Соперник:</span> ${typeof personBtn === 'function' ? personBtn(rival.id) : esc(rival.name)}</span>`);
+  if (whereBtn) links.push(whereBtn);
+
+  let confirmHtml = '';
+  if (isConfirm) {
+    const cLines = chanceConfirmLines(row);
+    confirmHtml = `<div class="ch-confirm">
+      ${CHANCE_UI.confirmNote ? `<p class="ch-cnote">${esc(CHANCE_UI.confirmNote)}</p>` : ''}
+      ${cLines.length ? `<ul class="ch-clines">${cLines.map(l => `<li class="tone-${l.tone}">${esc(l.text)}</li>`).join('')}</ul>` : ''}
+      <div class="ch-cacts">
+        <button type="button" class="ch-btn is-main" data-ch-send="${esc(row.id)}">Подтвердить</button>
+        <button type="button" class="ch-btn is-ghost" data-ch-cancel>Отмена</button>
+      </div>
+    </div>`;
+  }
+
+  const actBtn = draft
+    ? `<span class="ch-pending">ждёт рассвета <button type="button" class="evlink" data-hero-cancel="${esc(draft.id)}">отменить</button></span>`
+    : isConfirm
+      ? ''
+      : `<button type="button" class="ch-btn is-pick" data-ch-pick="${esc(row.id)}">${row.k === 'business' ? 'Подробнее' : 'Выбрать'}</button>`;
+
+  return `<li class="ch-row${isConfirm ? ' is-confirm' : ''}${draft ? ' is-draft' : ''}" data-ch-id="${esc(row.id)}" data-ch-k="${esc(row.k)}">
+    <div class="ch-top">
+      <span class="ch-src">${esc(row.source || 'На уме')}</span>
+      ${untilStr ? `<span class="ch-until">${esc(untilStr)}</span>` : ''}
+    </div>
+    <div class="ch-title">${esc(row.title)}</div>
+    <p class="ch-why">${esc(row.why)}</p>
+    ${row.risk && !isConfirm ? `<p class="ch-risk">${esc(row.risk)}</p>` : ''}
+    <div class="ch-foot">
+      <div class="ch-links">${links.join('')}</div>
+      <div class="ch-act">${actBtn}</div>
+    </div>
+    ${confirmHtml}
+  </li>`;
+}
+
+function chanceListHtml(rows, inPane) {
+  const fb = chanceLastFeedback();
+  return `${fb ? `<div class="ch-fb tone-${fb.tone}">${esc(fb.text)}${fb.draft ? ` <button type="button" class="evlink" data-hero-cancel="${esc(fb.id)}">отменить</button>` : ''}</div>` : ''}
+    ${CHANCE_UI.confirmNote && !CHANCE_UI.confirmId ? `<div class="ch-fb tone-neutral">${esc(CHANCE_UI.confirmNote)}</div>` : ''}
+    <ul class="ch-list">${rows.map(r => chanceRowHtml(r, inPane)).join('')}</ul>`;
+}
+
+/* ----- 1. Hero pane section (when Hero drawer is open) ----- */
+function chanceRenderKey() {
+  if (!S || typeof heroOn !== 'function' || !heroOn()) return '';
+  const rows = chanceRows(false);
+  const fb = chanceLastFeedback();
+  return `${CHANCE_UI.cacheKey}|${rows.map(r => r.id).join(',')}|${CHANCE_UI.confirmId || ''}|${CHANCE_UI.confirmNote}|${fb ? fb.tone + ':' + fb.text : ''}|${CHANCE_UI.focusWhere ? CHANCE_UI.focusWhere.id : ''}`;
+}
+
+function heroChancesHtml() {
+  const rows = chanceRows(false);
+  if (!rows.length) return '';
+  return `<details class="rel hero-chances"${CHANCE_UI.paneOpen ? ' open' : ''}>
+    <summary><b>На уме</b> <small class="note">${rows.length}</small></summary>
+    <div class="ch-pane-box">${chanceListHtml(rows, true)}</div>
+  </details>`;
+}
+
+// The left column is shared: «На уме» on top, then the letter of news (#campNote), then waiting questions (#campAsks) and
+// the hero's card. The list gives up its lower rows, so nothing covers a button and its upper rows never move.
+function chancesPlace(box) {
+  const seen = el => !!(el && !el.hidden && el.getClientRects().length), px = v => `${Math.round(v)}px`;
+  const note = $('campNote'), on = seen(box), letter = seen(note);
+  let top = '';
+  if (on) {
+    const y = box.offsetTop, low = [$('campAsks'), $('campHeroCard')].filter(seen).map(el => el.getBoundingClientRect().top);
+    const room = Math.min(innerHeight, ...low) - 8 - (letter ? note.offsetHeight + 8 : 0) - y;
+    const was = box.style.getPropertyValue('--ch-room'), now = px(Math.max(150, room));
+    if (was !== now) box.style.setProperty('--ch-room', now);
+    if (letter) top = px(y + box.offsetHeight + 8);
+  }
+  if (note && note.style.top !== top) note.style.top = top;
+}
+
+/* ----- 2. Non-blocking HUD widget (#campChances, hidden when empty / drawer open / scene or talk active) ----- */
+function chancesTick() {
+  let box = CHANCE_UI.box || $('campChances');
+  if (!S || typeof heroOn !== 'function' || !heroOn()) {
+    if (box) box.hidden = true;
+    CHANCE_UI.rows = [];
+    return;
+  }
+  const rows = chanceRows(false);
+  // If user had a confirmation open for a row that disappeared on a new day, clear it quietly
+  if (CHANCE_UI.confirmId && !rows.some(r => r.id === CHANCE_UI.confirmId)) {
+    CHANCE_UI.confirmId = null;
+    CHANCE_UI.confirmSnap = null;
+  }
+  if (CHANCE_UI.focusWhere && !rows.some(r => r.id === CHANCE_UI.focusWhere.id)) {
+    CHANCE_UI.focusWhere = null;
+  }
+
+  const focusOpen = $('focus') && !$('focus').hidden;
+  const talkOpen = document.body.classList.contains('talk');
+  const titleOpen = document.body.classList.contains('title-screen');
+  const hide = !rows.length || focusOpen || talkOpen || titleOpen;
+
+  if (hide) {
+    if (box) box.hidden = true;
+    chancesPlace(box);
+    return;
+  }
+  if (!box) {
+    box = document.createElement('section');
+    box.id = 'campChances';
+    box.className = 'camp-chances';
+    box.setAttribute('aria-label', 'На уме');
+    document.body.appendChild(box);
+    CHANCE_UI.box = box;
+  }
+  const domKey = `${chanceRenderKey()}|min:${CHANCE_UI.min ? 1 : 0}`;
+  box.hidden = false;
+  box.classList.toggle('is-min', !!CHANCE_UI.min);
+  if (CHANCE_UI.domKey !== domKey) {
+    CHANCE_UI.domKey = domKey;
+    box.innerHTML = `<header class="ch-head">
+        <div class="ch-htitle"><em>На уме</em><span class="ch-cnt">${rows.length}</span></div>
+        <button type="button" class="ch-min-btn" data-ch-min title="${CHANCE_UI.min ? 'Развернуть' : 'Свернуть'}" aria-label="${CHANCE_UI.min ? 'Развернуть' : 'Свернуть'}">${CHANCE_UI.min ? '+' : '−'}</button>
+      </header>
+      ${CHANCE_UI.min ? '' : `<div class="ch-body">${chanceListHtml(rows, false)}</div>`}`;
+  }
+  chancesPlace(box);
+}
+
+/* ----- 3. Map focus & pins for 'where' (uses ONLY cached CHANCE_UI.rows — never polls SIM in rAF!) ----- */
+function chanceFocusPoint(row) {
+  if (!row || !row.where) return;
+  const { x, y, g } = row.where;
+  const grp = g != null && S && S._g ? S._g.get(g) : null;
+  // For 'look', NEVER reveal any place name from S.places — keep hero's own title text!
+  const label = row.k === 'look' ? row.title : (grp ? `«${grp.name}»` : row.title);
+  CHANCE_UI.focusWhere = { id: row.id, x, y, g: g ?? null, k: row.k, label };
+  CHANCE_UI.rev++;
+
+  if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
+  const z = Math.max(typeof view !== 'undefined' ? view.z : 1.8, 2.0);
+  if (typeof vt !== 'undefined') vt = { x, y, z };
+  if (typeof V3 !== 'undefined' && !V3.on && $('camZoom')) {
+    $('camZoom').value = Math.round(100 * Math.log(z) / Math.log(5));
+  }
+  if (typeof fly3D === 'function') fly3D(x, y, false, 240);
+  chancesTick();
+  if (typeof heroRender === 'function') heroRender(true);
+}
+
+function chanceMapTargets() {
+  // Show outdoor/focused map pins only from already-cached rows (never call SIM.heroChances here!)
+  const rows = CHANCE_UI.rows || [];
+  if (!rows.length) return [];
+  const out = [];
+  const seen = new Set();
+  // Always include user-focused point first, plus distinct outdoor/non-home spots (look, dig, guide)
+  if (CHANCE_UI.focusWhere) {
+    out.push({ ...CHANCE_UI.focusWhere, active: true });
+    seen.add(CHANCE_UI.focusWhere.id);
+  }
+  for (const r of rows) {
+    if (seen.has(r.id) || !r.where) continue;
+    if (r.k === 'look' || r.k === 'dig' || r.k === 'guide') {
+      // For 'look', use ONLY hero's own title text, never S.places name
+      out.push({ id: r.id, x: r.where.x, y: r.where.y, g: r.where.g ?? null, k: r.k, label: r.title, active: false });
+      seen.add(r.id);
+    }
+  }
+  return out;
+}
+
+function chancePinsFrame() {
+  requestAnimationFrame(chancePinsFrame);
+  if (typeof plate === 'undefined' || !plate) return;
+  const hide = !S || typeof heroOn !== 'function' || !heroOn() ||
+    (typeof titleActiveNow === 'function' && titleActiveNow()) ||
+    document.body.classList.contains('talk') ||
+    ($('focus') && !$('focus').hidden) ||
+    (typeof effectiveMode !== 'undefined' && effectiveMode === 'centuries');
+  const want = hide ? [] : chanceMapTargets();
+
+  if (!want.length && !CHANCE_UI.pins.size) return;
+  if (!CHANCE_UI.pinBox) {
+    CHANCE_UI.pinBox = document.createElement('div');
+    CHANCE_UI.pinBox.className = 'chance-pins';
+    CHANCE_UI.pinBox.setAttribute('aria-label', 'Точки «На уме» на карте');
+    plate.appendChild(CHANCE_UI.pinBox);
+  }
+  const keep = new Set(want.map(w => w.id));
+  for (const [k, el] of CHANCE_UI.pins) {
+    if (!keep.has(k)) { el.remove(); CHANCE_UI.pins.delete(k); }
+  }
+  for (const w of want) {
+    let el = CHANCE_UI.pins.get(w.id);
+    if (!el) {
+      el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'chance-pin';
+      CHANCE_UI.pinBox.appendChild(el);
+      CHANCE_UI.pins.set(w.id, el);
+    }
+    el.dataset.chPin = w.id;
+    el.classList.toggle('is-active', !!w.active);
+    const shortLbl = w.label.length > 34 ? w.label.slice(0, 33) + '…' : w.label;
+    if (el.dataset.lbl !== shortLbl) {
+      el.dataset.lbl = shortLbl;
+      el.innerHTML = `<span class="chance-pin-dot" aria-hidden="true"></span><span class="chance-pin-pill">${esc(shortLbl)}</span>`;
+      el.title = w.label;
+    }
+    let sx, sy;
+    if (typeof V3 !== 'undefined' && V3.on && V3.cam) {
+      const v = new THREE.Vector3(w.x, Math.max(0, gh(w.x, w.y)) + 12, w.y).project(V3.cam);
+      if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { el.style.visibility = 'hidden'; continue; }
+      sx = (v.x + 1) / 2 * plate.clientWidth;
+      sy = (1 - v.y) / 2 * plate.clientHeight;
+    } else if (typeof cv !== 'undefined' && typeof T !== 'undefined') {
+      const r = cv.getBoundingClientRect(), k = cv.width / Math.max(1, r.width);
+      sx = (w.x * T.k + T.ox) / k;
+      sy = (w.y * T.k + T.oy) / k - 18;
+    } else {
+      el.style.visibility = 'hidden';
+      continue;
+    }
+    if (sx < 16 || sx > plate.clientWidth - 16 || sy < 16 || sy > plate.clientHeight - 16) {
+      el.style.visibility = 'hidden';
+      continue;
+    }
+    el.style.visibility = '';
+    el.style.left = `${Math.round(sx)}px`;
+    el.style.top = `${Math.round(sy)}px`;
+  }
+}
+requestAnimationFrame(chancePinsFrame);
+
+/* ----- 4. Click handlers: fresh re-check, confirmation, queue day intent ----- */
+document.addEventListener('toggle', e => {
+  const el = e.target;
+  if (el && el.classList && el.classList.contains('hero-chances')) CHANCE_UI.paneOpen = el.open;
+}, true);
+
+document.addEventListener('click', async e => {
+  const t = e.target && e.target.closest && e.target.closest('[data-ch-min],[data-ch-where],[data-ch-pick],[data-ch-send],[data-ch-cancel],[data-ch-pin]');
+  if (!t || !S || typeof heroOn !== 'function' || !heroOn()) return;
+
+  if (t.dataset.chMin !== undefined) {
+    CHANCE_UI.min = !CHANCE_UI.min;
+    CHANCE_UI.domKey = '';
+    chancesTick();
+    return;
+  }
+
+  if (t.dataset.chCancel !== undefined) {
+    CHANCE_UI.confirmId = null;
+    CHANCE_UI.confirmSnap = null;
+    CHANCE_UI.confirmNote = '';
+    CHANCE_UI.rev++;
+    chancesTick();
+    if (typeof heroRender === 'function') heroRender(true);
+    return;
+  }
+
+  if (t.dataset.chWhere) {
+    const id = t.dataset.chWhere;
+    const rows = chanceRows(true);
+    const row = rows.find(r => r.id === id);
+    if (row && row.where) chanceFocusPoint(row);
+    return;
+  }
+
+  if (t.dataset.chPin) {
+    const id = t.dataset.chPin;
+    const rows = chanceRows(true);
+    const row = rows.find(r => r.id === id);
+    if (!row) { chancesTick(); return; }
+    CHANCE_UI.min = false;
+    if (row.k === 'business' && typeof businessOpenOffer === 'function') {
+      businessOpenOffer(row);
+      return;
+    }
+    CHANCE_UI.confirmId = row.id;
+    CHANCE_UI.confirmSnap = chanceSig(row);
+    CHANCE_UI.confirmNote = '';
+    CHANCE_UI.rev++;
+    chancesTick();
+    if (typeof heroRender === 'function') heroRender(true);
+    const rowEl = document.querySelector(`#campChances .ch-row[data-ch-id="${CSS.escape(row.id)}"]`);
+    if (rowEl && rowEl.scrollIntoView) rowEl.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+
+  // Step 1: User clicked "Выбрать" -> re-read SIM.heroChances(S), verify freshness, open confirmation
+  if (t.dataset.chPick) {
+    const id = t.dataset.chPick;
+    const prev = (CHANCE_UI.rows || []).find(r => r.id === id);
+    const freshRows = chanceRows(true);
+    const fresh = freshRows.find(r => r.id === id);
+
+    if (!fresh) {
+      CHANCE_UI.confirmId = null;
+      CHANCE_UI.confirmSnap = null;
+      CHANCE_UI.confirmNote = 'Предложение уже устарело.';
+      CHANCE_UI.rev++;
+      chancesTick();
+      if (typeof heroRender === 'function') heroRender(true);
+      return;
+    }
+    // Extension hook for В6 («Своё дело»): open full business offer sheet instead of generic confirm
+    if (fresh.k === 'business' && typeof businessOpenOffer === 'function') {
+      if (fresh.where) chanceFocusPoint(fresh);
+      businessOpenOffer(fresh);
+      return;
+    }
+    const changed = prev && chanceSig(prev) !== chanceSig(fresh);
+    CHANCE_UI.confirmId = fresh.id;
+    CHANCE_UI.confirmSnap = chanceSig(fresh);
+    CHANCE_UI.confirmNote = changed ? 'Условия изменились — проверьте обновлённый вариант перед согласием.' : '';
+    if (fresh.where && fresh.k !== 'word' && fresh.k !== 'feast' && fresh.k !== 'dole') {
+      // Gently focus map if it's a spatial chance (look/dig/guide)
+      if (fresh.k === 'look' || fresh.k === 'dig' || fresh.k === 'guide') chanceFocusPoint(fresh);
+    }
+    CHANCE_UI.rev++;
+    chancesTick();
+    if (typeof heroRender === 'function') heroRender(true);
+    const rowEl = document.querySelector(`#campChances .ch-row[data-ch-id="${CSS.escape(fresh.id)}"]`);
+    if (rowEl && rowEl.scrollIntoView) rowEl.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+
+  // Step 2: User clicked "Подтвердить" -> re-verify one more time, then send row.cmd via ordinary day queue
+  if (t.dataset.chSend) {
+    const id = t.dataset.chSend;
+    const freshRows = chanceRows(true);
+    const fresh = freshRows.find(r => r.id === id);
+
+    if (!fresh) {
+      CHANCE_UI.confirmId = null;
+      CHANCE_UI.confirmSnap = null;
+      CHANCE_UI.confirmNote = 'Предложение уже устарело и не отправлено.';
+      CHANCE_UI.rev++;
+      chancesTick();
+      if (typeof heroRender === 'function') heroRender(true);
+      return;
+    }
+    if (CHANCE_UI.confirmSnap && chanceSig(fresh) !== CHANCE_UI.confirmSnap) {
+      CHANCE_UI.confirmSnap = chanceSig(fresh);
+      CHANCE_UI.confirmNote = 'Условия изменились за это время — подтвердите новый вариант.';
+      CHANCE_UI.rev++;
+      chancesTick();
+      if (typeof heroRender === 'function') heroRender(true);
+      return;
+    }
+
+    const intentId = `h${S.tick}-${++HERO_UI.cmd}-${(S.evId || 0) % 997}`;
+    const view = await mainRunner.queueIntent({ id: intentId, day: S.tick, revision: 1, ...fresh.cmd });
+    CHANCE_UI.confirmId = null;
+    CHANCE_UI.confirmSnap = null;
+    CHANCE_UI.confirmNote = '';
+    CHANCE_UI.last = { id: intentId, rowId: fresh.id, title: fresh.title, t: S.tick };
+    CHANCE_UI.rev++;
+    if (view) {
+      (S.heroOrders || (S.heroOrders = [])).push([intentId, fresh.title]);
+      if (S.heroOrders.length > 40) S.heroOrders.shift();
+      HERO_UI.msg = `Записано: ${fresh.title}. Решится на рассвете.`;
+      HERO_UI.msgT = S.tick;
+    } else {
+      HERO_UI.msg = 'Это сейчас не сделать.';
+      HERO_UI.msgT = S.tick;
+    }
+    chanceRows(true);
+    chancesTick();
+    if (typeof heroRender === 'function') heroRender(true);
+    if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true);
+  }
+});
 /* ---------- Решать вам: развилки жизни героя (движок — src/engine/58-choice.js, модель m81) ---------- */
 // The world no longer chooses for the hero: when a rule would marry him, take him into a retinue, turn his faith, put him
 // up as a lodger, pledge his land, or bring a neighbour to his door, the engine asks (SIM.heroAsks). The page stops time
@@ -48942,6 +49546,7 @@ function resetChoiceUi() {
   CHOICE.shown.clear(); CHOICE.sent.clear(); CHOICE.said.clear();
   CHOICE.open = CHOICE.saidT = CHOICE.snap = null; CHOICE.ff = false;
   if (typeof resetDaylifeUi === 'function') resetDaylifeUi();
+  if (typeof resetChancesUi === 'function') resetChancesUi();
 }
 function choiceWaiting() {
   choiceLost();
@@ -48970,7 +49575,7 @@ function choiceCard(x) {
     <p class="who">${deadLine}${who ? ` <button type="button" class="evlink" data-person="${who.id}">Кто ${sexW(who, 'он', 'она')}?</button>` : ''}</p>
     <div class="acts"><button type="button" id="go">Подумать потом</button></div>`;
   box.hidden = false;
-  $('go').onclick = () => { box.hidden = true; CHOICE.open = null; heroGuideRender(true); if (typeof daylifeTick === 'function') daylifeTick(); };
+  $('go').onclick = () => { box.hidden = true; CHOICE.open = null; heroGuideRender(true); if (typeof daylifeTick === 'function') daylifeTick(); if (typeof chancesTick === 'function') chancesTick(); };
 }
 // КМ8: keep to the chosen work, and be called back only when something changes
 function keepBox() {
@@ -49069,6 +49674,7 @@ function choiceAside() {
   CHOICE.open = null;
   if (typeof heroGuideRender === 'function') heroGuideRender(true);
   if (typeof daylifeTick === 'function') daylifeTick();
+  if (typeof chancesTick === 'function') chancesTick();
   return true;
 }
 function choiceTick() {
