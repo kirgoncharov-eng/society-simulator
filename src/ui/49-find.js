@@ -29,6 +29,8 @@ function heroFindHtml(a) {
 // the card of a place the hero has not been to: only that it is there, which way, and the road
 function unfoundPlaceHtml(p) {
   if (typeof heroOn !== 'function' || !heroOn() || !SIM.placeFound || SIM.placeFound(S, p.id)) return '';
+  const st = typeof SIM.heroStones === 'function' ? SIM.heroStones(S) : null;
+  if (st && st.known && st.place && st.place.id === p.id) return '';
   const x = SIM.findNear(S, 999).find(z => z.key === 'p' + p.id), V = SIM.findView(S, 0);
   const how = x ? `${String(x.km).replace('.', ',')} км ${x.dir}` : '';
   const art = typeof CHRONICLE_ART !== 'undefined' && CHRONICLE_ART.sceneSvg
