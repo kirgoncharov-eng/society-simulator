@@ -11,6 +11,12 @@ const ECHO_NEAR = 20;           // a scene about an ended vow comes within this 
 const vowsBy = (S, id) => (S.oaths || []).filter(o => o.k === 'vow' && o.by === id && !o.what.at); // vows said at a feast
 const echoMem = (S, k) => !!(S.scenes && S.scenes.mem[k]);
 const echoShort = (a, o) => Math.max(0, Math.round((o.what.v - Math.max(0, a.wealth)) * 10) / 10);
+// the house ate since the question was asked: the lender gives what is short today, and the debt grows by as much
+function echoTop(S, c, a) {
+  const o = oathById(S, c.vow), now = o ? Math.ceil((o.what.v - a.wealth + 0.05) * 10) / 10 : 0;
+  if (now > c.shortN) { c.shortN = now; c.backN = Math.round(now * 1.3 * 10) / 10; c.back = fmtM(c.backN); }
+  return [];
+}
 // the one at home who will ask the hero what he did: the spouse, else a parent, else a grown sibling — in his village
 function echoKin(S, a) {
   const live = id => { const m = id && S._a.get(id); return m && m.group === a.group && m.age >= 16 ? m : null; };
@@ -117,9 +123,9 @@ sceneAdd({
   why: (S, c) => [`обещано ${c.v} до срока, осталось ${c.left}`, `у вас ${c.have}`, `{lender} даст ${c.short}, а вернуть — ${c.back} до ${c.backDue}`],
   opts: [
     { id: 'a', label: 'Взять в долг: {=short}, вернуть {=back}', then: 'Обет будет сдержан сразу, но вы дадите новое слово — вернуть долг с лихвой.',
-      do: [['grain', 'lender', 'hero', '=shortN'], ['vowPay', '=vow'], ['oathGrain', 'hero', 'lender', '=backN', 180], ['trust', 'lender', 'hero', 0.02]],
+      do: (S, c, sc, a) => echoTop(S, c, a).concat([['grain', 'lender', 'hero', '=shortN'], ['vowPay', '=vow'], ['oathGrain', 'hero', 'lender', '=backN', 180], ['trust', 'lender', 'hero', 0.02]]),
       say: (S, c) => c.given ? `{hero} берёт у {lender.gen} зерна в долг и вносит обещанное на пиру: вернуть ${c.back} до ${c.backDue}` : `{hero} берёт у {lender.gen} зерна в долг, но обещанного всё равно не хватает: вернуть ${c.back} до ${c.backDue}` },
-    { id: 'b', label: 'Просить без лихвы, по-соседски', then: 'Даст, если доверяет. Не даст — посмеётся.',
+    { id: 'b', label: 'Просить без лихвы, по-соседски', then: 'Даст, если доверяет. Не даст — посмеётся.', do: (S, c, sc, a) => echoTop(S, c, a),
       roll: { p: (S, c, sc, a) => clamp(0.25 + trustOf(S, S._a.get(sc.cast.lender), a) * 0.7, 0.1, 0.8),
         win: [['grain', 'lender', 'hero', '=shortN'], ['vowPay', '=vow'], ['oathGrain', 'hero', 'lender', '=shortN', 180]], winSay: '{lender} даёт {hero.dat} зерна без лихвы, по-соседски: обет внесён',
         lose: [['trust', 'lender', 'hero', -0.03]], loseSay: '{lender} смеётся: без лихвы дают только родне' } },
