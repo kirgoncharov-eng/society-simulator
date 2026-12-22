@@ -1867,8 +1867,9 @@ function paint3DTexture(W0) {
   }
   V3.tex.needsUpdate = true;
 }
-// Screen-door fade keeps opaque depth and the existing instance pools.
-// No transparent sorting or extra draw calls. A stable pattern, no frame noise.
+// Keep depth testing between body parts, but blend transitions against
+// the already drawn opaque scene. Dither holes acquired a dark ink outline
+// at each discarded pixel in the painterly pass.
 function setupVillageFade3D(T) {
   V3.personFade = 1;
   V3.fadePools = [];
@@ -1879,12 +1880,15 @@ function setupVillageFade3D(T) {
     mesh.geometry.setAttribute('personFade', attr);
     mesh.userData.fade = attr;
     V3.fadePools.push(attr);
+    mesh.renderOrder = -1;
+    mesh.material.transparent = true;
     mesh.material.onBeforeCompile = shader => {
       shader.vertexShader = 'attribute float personFade; varying float vFade;\n' +
         shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFade = personFade;');
       shader.fragmentShader = 'varying float vFade;\n' + shader.fragmentShader.replace('#include <clipping_planes_fragment>', `
         #include <clipping_planes_fragment>
-        if (vFade < 1.0 && vFade <= fract(52.982 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711,0.00584))))) discard;
+        if (vFade < 0.04) discard;
+        diffuseColor.a *= smoothstep(0.04, 1.0, vFade);
       `);
     };
   }
@@ -2794,10 +2798,10 @@ function updateAtmosphere3D(W0, now) {
   }
   if (showRain) {
     V3.rainMat.color.setHex(C.dark ? 0xc8d2d8 : 0x768690);
-    V3.rainMat.opacity = drops * (0.42 + storm * 0.14);
+    V3.rainMat.opacity = drops * (0.30 + storm * 0.13);
     const span = Math.max(150, Math.min(620, dist * 1.02)), topH = 135;
     const wx = windX * (22 + storm * 20), wz = windZ * (22 + storm * 20);
-    const streakLen = 8 + 3.5 * storm, slantX = wx * 0.11, slantZ = wz * 0.11;
+    const streakLen = Math.min(4.5, dist * 0.036) * (1 + storm * 0.32);
     const pos = V3.rainLines.geometry.attributes.position.array, sd = V3.precipSeeds;
     for (let i = 0; i < 520; i++) {
       const k = i * 4, p = (sd[k + 1] - V3.air.fall) % 1;
@@ -2805,8 +2809,12 @@ function updateAtmosphere3D(W0, now) {
       const drift = 1 - frac;
       const x0 = tg.x + sd[k] * span + wx * drift, y0 = frac * topH, z0 = tg.z + sd[k + 2] * span + wz * drift;
       const j = i * 6;
-      pos[j] = x0; pos[j + 1] = y0 + streakLen; pos[j + 2] = z0;
-      pos[j + 3] = x0 + slantX; pos[j + 4] = y0; pos[j + 5] = z0 + slantZ;
+      // Cap foreground streaks by distance to the lens. The direction
+      // follows the actual drop velocity across the precipitation volume.
+      const len = Math.min(streakLen, V3.cam.position.distanceTo(V3.pt.set(x0,y0,z0))*0.035) *
+        (0.53 + 0.46 * (sd[k]+0.5));
+      pos[j] = x0; pos[j + 1] = y0 + len; pos[j + 2] = z0;
+      pos[j + 3] = x0 + wx * len/topH; pos[j + 4] = y0; pos[j + 5] = z0 + wz * len/topH;
     }
     V3.rainLines.geometry.attributes.position.needsUpdate = true;
   }
