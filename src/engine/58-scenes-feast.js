@@ -67,7 +67,7 @@ sceneAdd({
         lose: [['vow', 'hero', 'host', { do: 'grain', v: '=v2n' }, FEAST_VOW_DAYS]], loseSay: 'Хмель говорит за {hero.acc}: на пиру {hero?он|она} при всех обещает {=vowText}' } },
     { id: 'd', label: 'Осадить {boaster.acc}: пусть сначала сделает, потом хвастает', then: 'Поддержит стол — хвастун потеряет лицо. Не поддержит — посмеются над вами.',
       roll: { p: (S, c, sc, a) => clamp(0.4 + ((a.rep || 0) - (S._a.get(sc.cast.boaster).rep || 0)) * 0.6, 0.15, 0.8),
-        win: [['rep', 'boaster', -0.03], ['rep', 'hero', 0.02], ['bond', 'boaster', 'hero', 'rival', 'осадил на пиру при всех', 0.35]],
+        win: [['rep', 'boaster', -0.03], ['rep', 'hero', 0.02], ['bond', 'boaster', 'hero', 'rival', '{hero?осадил|осадила} на пиру при всех', 0.35]],
         winSay: '{hero} осаживает {boaster.acc} на пиру: стол смеётся над хвастуном',
         lose: [['rep', 'hero', -0.02], ['trust', 'boaster', 'hero', -0.05]],
         loseSay: '{hero} пытается осадить {boaster.acc} на пиру, но смеются над {hero.ins}' } },

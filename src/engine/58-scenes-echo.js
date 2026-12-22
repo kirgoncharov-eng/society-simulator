@@ -87,7 +87,7 @@ sceneAdd({
         win: [['trust', 'wit', 'hero', 0.01]], winSay: '{wit} {wit?кивает|кивает}: {hero} слово помнит',
         lose: [['trust', 'wit', 'hero', -0.04], ['rep', 'hero', -0.01]], loseSay: '{wit} качает головой при людях: обещать — не делать' } },
     { id: 'd', label: 'Огрызнуться: не твоё дело', then: 'Видок запомнит обиду, люди — грубость.',
-      do: [['bond', 'wit', 'hero', 'rival', 'огрызнулся, когда спросили про обет', 0.3], ['trust', 'wit', 'hero', -0.08], ['rep', 'hero', -0.01]],
+      do: [['bond', 'wit', 'hero', 'rival', '{hero?огрызнулся|огрызнулась}, когда спросили про обет', 0.3], ['trust', 'wit', 'hero', -0.08], ['rep', 'hero', -0.01]],
       say: '{hero} огрызается на {wit.acc}, когда {wit?тот|та} спрашивает про обет' }
   ],
   def: 'c', days: 3
@@ -177,7 +177,7 @@ sceneAdd({
   opts: [
     { id: 'a', label: 'Одолжить {boaster.dat} {=need}', then: '{boaster} сразу внесёт обещанное, а вам будет долж{boaster?ен|на} — до {=backDue}.',
       need: (S, c, sc, a) => a.wealth >= c.needN + 1,
-      do: [['grain', 'hero', 'boaster', '=needN'], ['vowPay', '=vow'], ['oathGrain', 'boaster', 'hero', '=needN', 180], ['trust', 'boaster', 'hero', 0.1], ['bond', 'boaster', 'hero', 'debt', 'выручил зерном перед сроком обета', 0.4]],
+      do: [['grain', 'hero', 'boaster', '=needN'], ['vowPay', '=vow'], ['oathGrain', 'boaster', 'hero', '=needN', 180], ['trust', 'boaster', 'hero', 0.1], ['bond', 'boaster', 'hero', 'debt', '{hero?выручил|выручила} зерном перед сроком обета', 0.4]],
       say: (S, c) => c.given ? '{hero} одалживает {boaster.dat} зерна, и {boaster?тот|та} тут же вносит обещанное на пиру' : '{hero} одалживает {boaster.dat} зерна, но обещанного всё равно не набирается' },
     { id: 'b', label: 'Предупредить {host.acc} заранее', then: 'Хозяин пира будет знать, кому верить. {boaster} узнает, кто сказал.',
       do: [['trust', 'host', 'hero', 0.03], ['trust', 'boaster', 'hero', -0.06]], say: '{hero} предупреждает {host.acc}: {boaster} не {boaster?наберёт|наберёт} обещанного' },
@@ -200,10 +200,10 @@ sceneAdd({
   why: (S, c) => [`обет был: ${c.vowText}`, 'вы сидели за тем столом и слышали его', 'деревня ждёт, что скажут видоки'],
   opts: [
     { id: 'a', label: 'Заступиться: год был тяжёлый', then: '{boaster} запомнит, кто {boaster?его|её} защитил. Кое-кто решит, что вы покрываете.',
-      do: [['trust', 'boaster', 'hero', 0.15], ['bond', 'boaster', 'hero', 'friend', 'заступился, когда обет был нарушен', 0.4], ['rep', 'hero', -0.01]],
+      do: [['trust', 'boaster', 'hero', 0.15], ['bond', 'boaster', 'hero', 'friend', '{hero?заступился|заступилась}, когда обет был нарушен', 0.4], ['rep', 'hero', -0.01]],
       say: '{hero} заступается за {boaster.acc}: год был тяжёлый' },
     { id: 'b', label: 'Подтвердить при всех: {boaster?обещал|обещала} и не {boaster?сделал|сделала}', then: 'Правда при людях. {boaster} её не простит.',
-      do: [['rep', 'boaster', -0.03], ['bond', 'boaster', 'hero', 'rival', 'подтвердил при всех нарушенный обет', 0.35], ['rep', 'hero', 0.01]],
+      do: [['rep', 'boaster', -0.03], ['bond', 'boaster', 'hero', 'rival', '{hero?подтвердил|подтвердила} при всех нарушенный обет', 0.35], ['rep', 'hero', 0.01]],
       say: '{hero} подтверждает при всех: {boaster} обещал{boaster?|а} и не сделал{boaster?|а}' },
     { id: 'c', label: 'Промолчать', then: 'Видок, который молчит, — тоже ответ.', say: '{hero} молчит о нарушенном обете {boaster.gen}' }
   ],
@@ -230,7 +230,7 @@ sceneAdd({
     { id: 'd', label: 'Попросить совета: как {boaster?он|она} всё собрал{boaster?|а}', then: 'Кто учится у удачливого, тот сам удачливее.', need: (S, c) => !c.mineSt,
       do: [['trust', 'boaster', 'hero', 0.05], ['bond', 'boaster', 'hero', 'friend', 'спросил совета после исполненного обета', 0.2]], say: '{hero} просит у {boaster.gen} совета: как собрать обещанное' },
     { id: 'c', label: 'Огрызнуться: не хвались', then: 'Зависть видна всем.',
-      do: [['bond', 'boaster', 'hero', 'rival', 'огрызнулся, когда обет был исполнен', 0.3], ['rep', 'hero', -0.01]], say: '{hero} огрызается на {boaster.acc}: не хвались' }
+      do: [['bond', 'boaster', 'hero', 'rival', '{hero?огрызнулся|огрызнулась}, когда обет был исполнен', 0.3], ['rep', 'hero', -0.01]], say: '{hero} огрызается на {boaster.acc}: не хвались' }
   ],
   def: 'a', days: 3
 });
