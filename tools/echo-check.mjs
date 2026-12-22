@@ -36,7 +36,7 @@ const POLICY = {
   random: null
 };
 const hashPick = (s, n) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % n; };
-const BAD = /undefined|NaN|\{|\}|\?\s|^\?|\s\?$|null/;
+const BAD = /undefined|NaN|\{|\}|(^|[\s«(—])\?|null/;
 
 function live(seed, policy) {
   const S = SIM.newWorld(seed, {}); for (let d = 0; d < 30; d++) SIM.step(S);
