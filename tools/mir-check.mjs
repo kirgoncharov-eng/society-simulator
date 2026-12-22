@@ -33,7 +33,7 @@ const POLICY = {
   random: null
 };
 const hashPick = (s, n) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % n; };
-const BAD = /undefined|NaN|\{|\}|\?\s|^\?|\s\?$|null/;
+const BAD = /undefined|NaN|\{|\}|(^|[\s«(—])\?|null/;
 
 function play(S, policy, years, tag) {
   let n = 0;
@@ -120,7 +120,7 @@ function stage(seed, pickHero, years = 6) {
   const S = warm(seed, years);
   const h = S.agents.filter(a => a.group && S._g.get(a.group).home && S._g.get(a.group).leader !== a.id && pickHero(S, a)).sort((a, b) => a.id - b.id)[0];
   if (!h) return null;
-  SIM.setHero(S, h.id); let n = 0;
+  SIM.setHero(S, h.id); S.noTales = true; let n = 0; // a word is staged here by hand: no tale takes the year from it (the lives above have them)
   const q = (kind, args) => { const id = 's' + ++n; SIM.queueDayIntent(S, { id, day: S.tick, revision: 1, kind, args }); return id; };
   q('decide', { on: true }); SIM.step(S);
   const seen = new Set();
@@ -149,6 +149,7 @@ for (const seed of OLD.concat(SEEDS)) {
   const { S, h, until, answer } = W, g = S._g.get(h.group);
   S._a.get(g.leader).age = Math.max(S._a.get(g.leader).age, 61);
   const r = until(360 * 2, 'power.vote'); if (!r) continue;
+  if (h.group !== g.id) continue; // he has moved: the word would be for another village's gathering
   answer(r, 'a');
   const o = (S.oaths || []).find(x => x.k === 'vote' && x.by === h.id && x.st === 'open'); if (!o) continue;
   votes++;

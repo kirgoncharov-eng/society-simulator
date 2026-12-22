@@ -22,6 +22,7 @@
 const CHRON_QUIET = 45;             // days of quiet after a heavy turn
 const CHRON_DENSE = 60;             // two scenes within this many days hold the village's requests
 const CHRON_YEAR = 5;               // with this many scenes in the last 360 days the village's requests wait: a year is not a queue
+const CHRON_TOP = 8;                // and with this many nobody at all asks him, not even a tale at its height: any 360 days hold eight questions at most
 const CHRON_THIRST = 150;           // this many days with no scene: the village asks more readily
 const CHRON_LINES = 40;             // season lines kept for the page
 const SWAN_GAP = 360 * 3;           // a black swan not oftener than once in three years
@@ -42,7 +43,8 @@ function chronPace(S, a) {
   if (C.swan) return { hold: 'swan', thirst: false };
   if (t - C.heavy < CHRON_QUIET) return { hold: 'quiet', thirst: false };
   if (Z && Z.done.filter(sc => t - sc.t < CHRON_DENSE).length + Z.open.length >= 2) return { hold: 'dense', thirst: false };
-  if (Z && Z.done.filter(sc => t - sc.t < 360).length + Z.open.length >= CHRON_YEAR) return { hold: 'full', thirst: false };
+  // a tale around the hero needs room for its steps (Ш8): the village asks less while it goes
+  if (Z && Z.done.filter(sc => t - sc.t < 360).length + Z.open.length >= CHRON_YEAR - taleRoom(S)) return { hold: 'full', thirst: false };
   const last = Z && Z.last > -1e8 ? Z.last : S.hero.since || 0;
   return { hold: '', thirst: t - last >= CHRON_THIRST };
 }
@@ -169,9 +171,13 @@ function chronSeason(S, a, C) {
 const SWAN = {};
 function chronSwanTry(S, a, C) {
   const H = S.hero, g = a.group && S._g.get(a.group);
-  if (!g || g.dead || !g.home || C.swan || S.tick - (H.since || 0) < 360 || S.tick - C.last < SWAN_GAP) return;
+  if (!g || g.dead || !g.home || C.swan || S.tick - (H.since || 0) < 360 || S.tick - C.last < SWAN_GAP || taleRoom(S)) return; // not across a tale (Ш8)
   const Z = S.scenes, quiet = S.tick - (Z && Z.last > -1e8 ? Z.last : H.since || 0);
-  const p = 0.03 + Math.min(0.5, Math.max(0, quiet - 120) / 360 * 0.5); // a long empty stretch calls a swan: half a year of silence — one season in six
+  if (quiet < 90 || taleYear(S) >= CHRON_TOP) return;
+  // a long empty stretch calls a swan: half a year of silence — one season in six; and with the tales of Ш8 the silences are
+  // fewer, so a life that has not seen one for long is readier for it (ten years — one silent season in four)
+  const due = quiet < 120 ? 0 : Math.min(0.25, Math.max(0, S.tick - Math.max(C.last, H.since || 0) - SWAN_GAP) / 2520 * 0.25);
+  const p = 0.03 + Math.min(0.5, Math.max(0, quiet - 120) / 360 * 0.5) + due;
   if (dramaRoll(S, `swan:${C.sk}`) >= p) return;
   const can = Object.keys(SWAN).filter(k => k !== C.lastK).map(k => [k, SWAN[k].can(S, a, g, C)]).filter(x => x[1]);
   const pick = dramaPick(S, `swan:k:${C.sk}`, can); if (!pick) return;
