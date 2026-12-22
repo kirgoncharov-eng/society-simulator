@@ -31,6 +31,7 @@ function resetChoiceUi() {
   CHOICE.open = CHOICE.saidT = CHOICE.snap = null; CHOICE.ff = false;
   if (typeof resetDaylifeUi === 'function') resetDaylifeUi();
   if (typeof resetChancesUi === 'function') resetChancesUi();
+  if (typeof resetChronicleUi === 'function') resetChronicleUi();
 }
 function choiceWaiting() {
   choiceLost();
@@ -59,7 +60,7 @@ function choiceCard(x) {
     <p class="who">${deadLine}${who ? ` <button type="button" class="evlink" data-person="${who.id}">Кто ${sexW(who, 'он', 'она')}?</button>` : ''}</p>
     <div class="acts"><button type="button" id="go">Подумать потом</button></div>`;
   box.hidden = false;
-  $('go').onclick = () => { box.hidden = true; CHOICE.open = null; heroGuideRender(true); if (typeof daylifeTick === 'function') daylifeTick(); if (typeof chancesTick === 'function') chancesTick(); };
+  $('go').onclick = () => { box.hidden = true; CHOICE.open = null; heroGuideRender(true); if (typeof daylifeTick === 'function') daylifeTick(); if (typeof chancesTick === 'function') chancesTick(); if (typeof chronicleTick === 'function') chronicleTick(); };
 }
 // КМ8: keep to the chosen work, and be called back only when something changes
 function keepBox() {
@@ -159,6 +160,7 @@ function choiceAside() {
   if (typeof heroGuideRender === 'function') heroGuideRender(true);
   if (typeof daylifeTick === 'function') daylifeTick();
   if (typeof chancesTick === 'function') chancesTick();
+  if (typeof chronicleTick === 'function') chronicleTick();
   return true;
 }
 function choiceTick() {
