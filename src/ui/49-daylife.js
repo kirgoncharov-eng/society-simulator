@@ -144,7 +144,7 @@ function daylifeLineHtml(l) {
     const verb = byA && byA.sex === 'f' ? 'Взяла' : 'Взял';
     badges.push(`<span class="dl-tag is-skim">${verb} себе ${esc(tTxt)}</span>`);
   }
-  if (l.k === 'business' && !l.error && !(l.taken > 0)) {
+  if (l.k === 'business') {
     badges.push('<span class="dl-tag is-biz">Своё дело</span>');
   }
   const dateStr = l.t != null && typeof SIM.date === 'function' ? SIM.date(l.t, S.climate) : '';

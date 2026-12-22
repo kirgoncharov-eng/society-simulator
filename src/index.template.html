@@ -2972,6 +2972,58 @@ body.full-ui .dl-rule-name,body.full-ui .dl-st-top b,body.full-ui .dl-rep-title 
   .dl-num-inp,.dl-sel{height:38px}
   .camp-season-report{top:62px;left:50%;transform:translateX(-50%);width:min(384px,calc(100vw - 24px));max-height:min(62vh,500px)}
 }
+/* ----- В6: Своё дело (Style V parchment) ----- */
+.biz-sec{display:flex;flex-direction:column;gap:7px}
+.biz-facts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font:400 12.5px/1.38 Inter,system-ui,sans-serif;color:#2b2116}
+.biz-facts .evlink{padding:0 3px;min-height:0;border:0;background:none;font-weight:600;color:#6c4818;text-decoration:underline;text-decoration-color:rgba(140,96,32,.4)}
+.biz-worn{color:#8c2e1c;font-weight:600}
+.biz-risk{margin:0;padding:5px 8px;border-left:2.5px solid #b9772c;background:rgba(198,128,46,.11);border-radius:0 6px 6px 0;font:500 11.5px/1.38 Inter,system-ui,sans-serif;color:#7e4416}
+.biz-contest-box{padding:7px 9px;border-radius:8px;border:1px solid rgba(154,114,54,.32);background:rgba(255,250,236,.84)}
+.biz-note{margin:3px 0 0;font:400 11.5px/1.4 Inter,system-ui,sans-serif;color:#4a3b28}
+.biz-k-sub{font:700 10.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#7c5620;margin-bottom:4px}
+.biz-ledger{display:flex;flex-wrap:wrap;gap:6px}
+.biz-stat{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:8px;border:1px solid rgba(138,104,54,.28);background:rgba(255,251,242,.88);font:500 12px/1.2 Inter,system-ui,sans-serif;color:#2b2116}
+.biz-stat.is-up{border-color:rgba(68,118,60,.42);background:rgba(236,248,232,.9);color:#245120}
+.biz-stat.is-down{border-color:rgba(176,54,36,.36);background:rgba(252,238,234,.9);color:#7c2114}
+.biz-breakdown{margin:0;font:400 11.5px/1.35 Inter,system-ui,sans-serif;color:#625039}
+.biz-sub{border-top:1px solid rgba(154,114,54,.2);padding-top:7px}
+.biz-mline{margin:0 0 6px;font:500 12.5px/1.35 Inter,system-ui,sans-serif;color:#2b2116}
+.biz-hire-ctrl{margin-bottom:6px}
+.biz-sel{width:100%;height:32px;padding:4px 8px;border-radius:7px;border:1px solid rgba(138,104,54,.42);background:#fffdf7;color:#271d12;font:500 12.5px/1.2 Inter,system-ui,sans-serif;box-sizing:border-box}
+.biz-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.biz-unavail{font:500 11.5px/1.3 Inter,system-ui,sans-serif;color:#766147}
+body .biz-btn,body.campaign:not(.full-ui) #card .biz-btn,body.campaign:not(.full-ui) .drawer-shell .biz-btn{min-height:32px;padding:5px 10px;border-radius:7px;border:1px solid rgba(138,104,54,.44);background:linear-gradient(180deg,#fbf4e3,#efe0bf);color:#2b1f10;font:600 12px/1.2 Inter,system-ui,sans-serif;cursor:pointer;white-space:normal;text-align:left}
+body .biz-btn:hover:not(:disabled),body.campaign:not(.full-ui) #card .biz-btn:hover:not(:disabled),body.campaign:not(.full-ui) .drawer-shell .biz-btn:hover:not(:disabled){background:linear-gradient(180deg,#fdf8ec,#e6d2a4)}
+body .biz-btn.is-main,body.campaign:not(.full-ui) #card .biz-btn.is-main,body.campaign:not(.full-ui) .drawer-shell .biz-btn.is-main{border-color:#8a5e1b;background:linear-gradient(180deg,#d3a655,#b37f2e);color:#1d1409}
+body .biz-btn.is-main:hover:not(:disabled),body.campaign:not(.full-ui) #card .biz-btn.is-main:hover:not(:disabled),body.campaign:not(.full-ui) .drawer-shell .biz-btn.is-main:hover:not(:disabled){background:linear-gradient(180deg,#ddb466,#bf8b38)}
+body .biz-btn.is-ghost,body.campaign:not(.full-ui) #card .biz-btn.is-ghost,body.campaign:not(.full-ui) .drawer-shell .biz-btn.is-ghost{background:rgba(255,250,238,.82);color:#5c4427}
+body .biz-btn.is-danger,body.campaign:not(.full-ui) #card .biz-btn.is-danger,body.campaign:not(.full-ui) .drawer-shell .biz-btn.is-danger{border-color:#8b2c1d;background:linear-gradient(180deg,#bd4532,#9d2e1e);color:#fff8f2}
+.biz-confirm{margin-top:4px;padding:8px 9px;border-radius:9px;border:1.2px solid rgba(180,122,34,.62);background:linear-gradient(180deg,#fffaf0,#f7ebd0)}
+.biz-c-title{font:700 12.5px/1.3 "Source Serif 4",Georgia,serif;color:#271c10;margin-bottom:4px}
+.biz-c-list{margin:0 0 7px;padding-left:16px;font:500 11.5px/1.38 Inter,system-ui,sans-serif;color:#6f3912}
+.biz-c-acts{display:flex;gap:6px;flex-wrap:wrap}
+.biz-fb{padding:6px 8px;border-radius:8px;font:500 12px/1.35 Inter,system-ui,sans-serif}
+.biz-fb.tone-wait{background:rgba(196,144,48,.14);border:1px solid rgba(180,128,36,.35);color:#6d4a11}
+.biz-fb.tone-good{background:rgba(68,118,60,.14);border:1px solid rgba(68,118,60,.34);color:#295724}
+.biz-fb.tone-warn{background:rgba(198,120,36,.15);border:1px solid rgba(186,104,24,.4);color:#7a380c}
+.biz-fb.tone-bad{background:rgba(176,54,36,.13);border:1px solid rgba(176,54,36,.42);color:#7e1f12}
+.biz-fb.tone-neutral{background:rgba(138,116,86,.13);border:1px solid rgba(138,116,86,.32);color:#5c4b36}
+.hero-biz{border:1px solid rgba(154,114,54,.34);border-radius:12px;padding:9px 11px;background:linear-gradient(180deg,rgba(250,244,230,.94),rgba(241,231,208,.9));margin:10px 0}
+.hero-biz>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:wrap;color:#2b2116}
+.hero-biz>summary::-webkit-details-marker{display:none}
+.hero-biz>summary::before{content:'▸';display:inline-block;color:#8a6024;transition:transform .15s;flex:0 0 auto;font-size:12px}
+.hero-biz[open]>summary::before{transform:rotate(90deg)}
+body.campaign:not(.full-ui) .hero-pane > details.hero-biz > summary > b{margin-bottom:0}
+.hero-biz>summary>small{margin-left:auto;font:600 11px/1.2 Inter,system-ui,sans-serif;color:#735c3e}
+.biz-hlist{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.biz-hrow{display:flex;flex-direction:column;gap:4px;padding:7px 9px;border-radius:8px;border:1px solid rgba(138,104,54,.24);background:rgba(255,251,242,.86)}
+.biz-hmain{font:500 12.5px/1.3 Inter,system-ui,sans-serif;color:#2b2116}
+.biz-hmain small{color:#725d42}
+.biz-hnums{font:500 11.5px/1.25 Inter,system-ui,sans-serif;color:#5a4831}
+@media (pointer:coarse),(max-width:1024px){
+  body .biz-btn,body.campaign:not(.full-ui) #card .biz-btn,body.campaign:not(.full-ui) .drawer-shell .biz-btn{min-height:38px;padding:6px 12px}
+  .biz-sel{height:38px}
+}
 </style>
 </head>
 <body>

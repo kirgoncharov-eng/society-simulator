@@ -30,6 +30,7 @@ function resetChoiceUi() {
   CHOICE.shown.clear(); CHOICE.sent.clear(); CHOICE.said.clear();
   CHOICE.open = CHOICE.saidT = CHOICE.snap = null; CHOICE.ff = false;
   if (typeof resetDaylifeUi === 'function') resetDaylifeUi();
+  if (typeof resetBusinessUi === 'function') resetBusinessUi();
 }
 function choiceWaiting() {
   choiceLost();
