@@ -33,7 +33,8 @@ function aimRender() {
   let el = $('campAim');
   const on = heroOn() && hud && typeof SIM.heroAim === 'function';
   // ИВ6: while the card of another person is on screen it is the deed in hand: «Моё дело» steps aside
-  const ci = on && sel != null && sel !== S.hero.id && $('card')?.querySelector('.ci-wrap');
+  // (В6: so does the long card of a business, with its price and its orders)
+  const ci = on && (sel != null && sel !== S.hero.id && $('card')?.querySelector('.ci-wrap') || $('card')?.querySelector('.biz-sec'));
   document.body.classList.toggle('ci-person', !!(ci && ci.getClientRects().length));
   if (!on) { if (el) { el.hidden = true; AIM.key = ''; } return; }
   const a = heroA(), H = S.hero;

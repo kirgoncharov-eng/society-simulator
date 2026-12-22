@@ -32,6 +32,7 @@ function resetChoiceUi() {
   if (typeof resetDaylifeUi === 'function') resetDaylifeUi();
   if (typeof resetChancesUi === 'function') resetChancesUi();
   if (typeof resetChronicleUi === 'function') resetChronicleUi();
+  if (typeof resetBusinessUi === 'function') resetBusinessUi();
 }
 function choiceWaiting() {
   choiceLost();
