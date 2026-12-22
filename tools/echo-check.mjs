@@ -16,9 +16,12 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
+import { fork } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { availableParallelism } from 'node:os';
 const require = createRequire(import.meta.url);
 const SIM = require('../dist/sim.cjs');
-const WORLDS = +(process.argv[2] || 6), YEARS = +(process.argv[3] || 5);
+const WORLDS = +(process.argv[2] || 18), YEARS = +(process.argv[3] || 5);
 const repArg = process.argv.find(x => x.startsWith('--report='));
 const ECHO = ['echo.morning', 'echo.doubt', 'echo.lender', 'echo.broken', 'echo.boaster.short', 'echo.boaster.broke', 'echo.boaster.kept', 'echo.grudge', 'echo.honor'];
 const SLICE = ['feast.boast', 'oath.short', ...ECHO];
@@ -33,7 +36,7 @@ const POLICY = {
   random: null
 };
 const hashPick = (s, n) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % n; };
-const BAD = /undefined|NaN|\{|\}|\?\s|^\?|\s\?$|null/;
+const BAD = /undefined|NaN|\{|\}|(^|[\s«(—])\?|null/;
 
 function live(seed, policy) {
   const S = SIM.newWorld(seed, {}); for (let d = 0; d < 30; d++) SIM.step(S);
@@ -85,8 +88,13 @@ function live(seed, policy) {
     rep: Math.round((S._a.get(h.id) || { rep: 0 }).rep * 100) / 100, open: V ? V.given.length : 0 };
 }
 
-const runs = [];
-for (const policy of Object.keys(POLICY)) for (let i = 0; i < WORLDS; i++) runs.push(live(4000 + i * 1111, policy));
+// the rarest scene (echo.grudge) comes about once in four worlds: eighteen worlds, lived by several processes at once
+if (process.send) { process.on('message', ([k, seed, policy]) => { try { process.send({ k, r: live(seed, policy) }); } catch (e) { process.send({ err: e.stack }); } }); await new Promise(() => {}); }
+const jobs = Object.keys(POLICY).flatMap(policy => [...Array(WORLDS).keys()].map(i => [4000 + i * 1111, policy])), runs = []; let next = 0, left = jobs.length;
+await new Promise((end, bad) => { for (let w = 0; w < Math.max(2, availableParallelism()); w++) {
+  const p = fork(fileURLToPath(import.meta.url), process.argv.slice(2)), more = () => { if (next < jobs.length) { p.send([next, ...jobs[next]]); next++; } else p.kill(); };
+  p.on('message', m => { if (m.err) { p.kill(); return bad(new Error(m.err)); } runs[m.k] = m.r; if (!--left) end(); more(); });
+  p.on('exit', c => { if (c) bad(new Error(`оборвалось: код ${c}`)); }); more(); } }).catch(e => { console.error(e.message); process.exit(1); });
 const fired = {}, byPolicy = {};
 for (const r of runs) {
   for (const e of r.log) fired[e.key] = (fired[e.key] || 0) + 1;

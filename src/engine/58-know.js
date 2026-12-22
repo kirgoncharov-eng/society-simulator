@@ -63,7 +63,7 @@ function heroDay(S) {
 // or a grown child dead — written as a page of the hero's own memory, never into the world's archive (a hero who only
 // looks must not change the world). The ids are negative, so they never meet the world's event ids; the page reads
 // them through the same memory as the events he took part in. Every hook is behind S.hero and draws no random number.
-const LIFE_DIED = { sick: 'болезнь', death: 'старость', burnout: 'истощение и голод', war: 'бой', plague: 'мор', drown: 'река: утонул при переправе', lostAtSea: 'море: ушёл на лодке и не вернулся', killed: 'убийство' };
+const LIFE_DIED = { sick: 'болезнь', death: 'старость', burnout: 'истощение и голод', war: 'бой', plague: 'мор', drown: 'река: утонул при переправе', lostAtSea: 'море: ушёл на лодке и не вернулся', killed: 'убийство', beast: 'зверь' };
 function heroLife(S, type, text, o) {
   const H = S.hero; if (!H || H.dead) return;
   const id = H.lifeId = (H.lifeId || 0) - 1;

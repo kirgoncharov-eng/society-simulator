@@ -29,6 +29,7 @@ function choiceAsks() { return heroOn() && typeof SIM.heroAsks === 'function' ? 
 function resetChoiceUi() {
   CHOICE.shown.clear(); CHOICE.sent.clear(); CHOICE.said.clear();
   CHOICE.open = CHOICE.saidT = CHOICE.snap = null; CHOICE.ff = false;
+  if (typeof resetDaylifeUi === 'function') resetDaylifeUi();
 }
 function choiceWaiting() {
   choiceLost();
@@ -57,7 +58,7 @@ function choiceCard(x) {
     <p class="who">${deadLine}${who ? ` <button type="button" class="evlink" data-person="${who.id}">Кто ${sexW(who, 'он', 'она')}?</button>` : ''}</p>
     <div class="acts"><button type="button" id="go">Подумать потом</button></div>`;
   box.hidden = false;
-  $('go').onclick = () => { box.hidden = true; CHOICE.open = null; heroGuideRender(true); };
+  $('go').onclick = () => { box.hidden = true; CHOICE.open = null; heroGuideRender(true); if (typeof daylifeTick === 'function') daylifeTick(); };
 }
 // КМ8: keep to the chosen work, and be called back only when something changes
 function keepBox() {
@@ -155,6 +156,7 @@ function choiceAside() {
   const box = $('focus'); box.hidden = true; box.classList.remove('cm-wide', 'dock-side');
   CHOICE.open = null;
   if (typeof heroGuideRender === 'function') heroGuideRender(true);
+  if (typeof daylifeTick === 'function') daylifeTick();
   return true;
 }
 function choiceTick() {

@@ -26,6 +26,7 @@ const answerAll = (S, seen, skip) => { for (const x of M.heroAsks(S).asks) if (!
 
 const S = M.newWorld(SEED, {});
 const g0 = S.groups.filter(g => g.members.length >= 8).sort((a, b) => b.members.length - a.members.length || a.id - b.id)[0];
+S.noTales = true; // the coup of this seed is the world's own: a tale (Ш8) would turn it another way
 const hid = g0.leader; M.setHero(S, hid); q(S, 'decide', { on: true });
 const seen = new Set();
 // a real coup by the rule of the world (no forcing): on this seed the hero chief is deposed in the 4th year (with the chronicler, Ш6)
