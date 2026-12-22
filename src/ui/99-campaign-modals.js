@@ -110,7 +110,7 @@ const CAMP_MODALS = (() => {
       const mG = title.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i) || optTxt.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i);
       get.push(mG ? `${mG[1]} ${ruPl(mG[1], 'мера', 'меры', 'мер')} зерна в год` : 'Плата зерном каждый год');
       get.push('Благодарность и доверие');
-    } else if (/исполу/i.test(title)) {
+    } else if (/исполу|урожай пополам/i.test(title)) {
       give.push('Поле на сезон');
       get.push('Половина урожая после жатвы');
       get.push('Укрепление связи');
@@ -339,9 +339,10 @@ const CAMP_MODALS = (() => {
       const def = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
       const whyList = (x.why || []).filter(Boolean);
 
-      if (isScene && typeof sceneModalHtml === 'function') {
+      // review 8: one card for every question about people (a contract keeps its «отдаёте / получаете» table)
+      if (typeof sceneModalHtml === 'function' && (isScene || !(isPlace || ['season', 'lodge', 'ryadIn', 'pledge'].includes(x.k)))) {
         const d = typeof dayWord === 'function' ? dayWord(days) : days + ' дн.';
-        box.innerHTML = sceneModalHtml(x, h, p => relationBadgeFor(h, p), { corners: corners(), title: dropcapTitle(x.title), role: personRoleLine,
+        box.innerHTML = sceneModalHtml(x, h, p => relationBadgeFor(h, p), { corners: corners(), title: dropcapTitle(x.title), role: personRoleLine, have: h ? `${measW(h.wealth)} зерна, ${foodFor(h.wealth)}` : '',
           foot: x.urgent && days <= 1 ? `Решить нужно сейчас. Иначе на рассвете будет так: «${esc(def)}».` : `Время стоит, пока окно открыто. Отложите — на ответ будет ${esc(d)}, потом решится само: «${esc(def)}».` });
         box.hidden = false; box.scrollTop = 0;
         const close = () => { box.hidden = true; box.classList.remove('cm-wide'); CHOICE.open = null; if (typeof heroGuideRender === 'function') heroGuideRender(true); };

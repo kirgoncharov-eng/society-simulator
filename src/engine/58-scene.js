@@ -87,7 +87,7 @@ function sceneText(S, sc, t) {
     if (he !== undefined) return p.sex === 'f' ? she : he;
     if (role === 'hero' && !cs) return p.name;
     return cs ? nameCase(p, SCENE_CASE[cs] || cs) : p.name;
-  });
+  }).replace(/(^|[ «(])([Оо]) (?=«?[АИОУЭ])/g, '$1$2б '); // «об Исзоре», not «о Исзоре»
 }
 // is the scene still true to the world: '' if so, else why it falls away
 function sceneCheck(S, sc) {

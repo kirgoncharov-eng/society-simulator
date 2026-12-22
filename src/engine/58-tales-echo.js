@@ -34,6 +34,7 @@ const markAgo = d => { const n = Math.round(d / 360); return n < 1 ? 'недав
 function markFit(S, def, M, a) {
   const d = S.tick - (M.grown || M.t);
   if (M[def.flag || 'used'] || ![].concat(def.k).includes(M.k) || d < (def.from ?? 1) * 360 || d > MARK_TERM || !markOurs(S, M)) return null;
+  if (!S._g.has(a.group)) return null; // no village — nobody to remember it (review 8: the day fell here)
   const c = def.fit(S, M, a); if (!c) return null;
   const ids = def.cast.map(r => c[r]); if (ids.some(id => !id || id === a.id || !S._a.has(id)) || taleTwins(S, ids) || ids.some(id => taleBusy(S, id))) return null;
   const H0 = M.hid !== S.hero.id && personOf(S, M.hid), T = taleById(S, M.from);

@@ -66,7 +66,7 @@ function kidResolve(S, a, x, opt, late, said) {
     const m = S._a.get(x.sitter);
     if (!m) return said('Матери нет рядом: остаётся судьба', false);
     m.rite = { x: k.x, y: k.y, until: S.tick + KID_SIT_DAYS }; I.opt = 'sit'; I.by = m.id;
-    return said(`${m.id === a.id ? 'Вы сидите' : `${m.name} сидит`} с ребёнком ${KID_SIT_DAYS} дней и не выходит на работу`);
+    return said(`${m.id === a.id ? 'Вы сидите' : `${m.name} сидит`} с ребёнком ${KID_SIT_DAYS} дней и не ${m.id === a.id ? 'ходите' : 'ходит'} на работу`);
   }
   return said(late ? 'Время вышло: ребёнок на руках у судьбы' : 'Ребёнок на руках у судьбы');
 }

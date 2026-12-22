@@ -39,7 +39,7 @@ const OATH_KINDS = {
   // declared, built by later steps (docs/ARCHITECTURE_V2.md, «Реестр слов»)
   // Ш4: a vow said at a feast before everyone at the table (58-scenes-feast); given only there, never by a command
   vow: { word: 'обет при людях', group: 'vow', ready: true, cmd: false, inh: 'none',
-    text: (S, o) => { const g = S._g.get(o.what.g), at = date(o.due, S.climate);
+    text: (S, o) => { const g = S._g.get(o.what.g), at = dateTo(o.due, S.climate);
       return o.what.do === 'house' ? `поставить свою избу до ${at}` : `внести ${fmtM(o.what.v)} зерна в общий амбар${g ? ` «${g.name}»` : ''} до ${at}`; },
     // a vow is kept by the deed itself: an own house raised; a villager pays his grain vow on its day if he can
     done(S, o) {
@@ -69,7 +69,7 @@ const OATH_KINDS = {
   ban: { word: 'запрет', group: 'ban', ready: false, step: 'обычаи' },
   // Ш3. A confidence belongs to the speaker, not to their heir.
   silence: { word: 'слово молчать', group: 'secret', ready: true, inh: 'none',
-    text: (S, o) => 'хранить тайну до ' + date(o.due, S.climate) }
+    text: (S, o) => 'хранить тайну до ' + dateTo(o.due, S.climate) }
 };
 const oathById = (S, id) => (S.oaths || []).find(o => o.id === id) || null;
 const oathText = (S, o) => { const K = OATH_KINDS[o.k]; return K && K.text ? K.text(S, o) : (o.text || ''); };

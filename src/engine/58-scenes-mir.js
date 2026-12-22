@@ -10,7 +10,7 @@
 // and their scenes come first. A person busy with an errand of the hero's steward (Ш6, Codex: daylifeBusy) is not called into a scene.
 const mirBusy = (S, id) => typeof daylifeBusy === 'function' && !!daylifeBusy(S, id);
 const mirPw = m => (m.status || 0) * (0.5 + m.ambition);
-const mirAdults = (S, g, a) => g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 18 && !unfree(m) && !mirBusy(S, m.id));
+const mirAdults = (S, g, a) => (g ? g.members : []).map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 18 && !unfree(m) && !mirBusy(S, m.id));
 const mirWit = (S, g, a, skip) => mirAdults(S, g, a).filter(m => !skip.includes(m.id)).sort((x, y) => (y.status || 0) - (x.status || 0) || x.id - y.id).slice(0, 5).map(m => m.id);
 const mirDays = n => `${n} ${pl(n, 'день', 'дня', 'дней')}`;
 const grownKids = (S, a) => S.agents.filter(m => (m.mother === a.id || m.father === a.id) && m.age >= 16);

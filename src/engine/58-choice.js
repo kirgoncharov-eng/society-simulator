@@ -130,13 +130,19 @@ function askPledge(S, m, L, g, o) {
   });
   return true;
 }
+const LODGE_ASK_GAP = 60; // days between lodgers who come to the hero's own door
 // a neighbour comes to the hero: to pledge for his grain, to take his field on half-shares, to lodge in his house
 function askRyadIn(S, d, j) {
   const J = S._a.get(j.by), a = S._a.get(j.asker);
   if (!deciding(S, J) || d.cmd || d.heroSay || j.hard.length) return false;
-  if (!askOpen(S, 'ryadIn', x => x.deal === d.id)) {
+  const asked = askOpen(S, 'ryadIn', x => x.deal === d.id);
+  if (d.kind === 'lodge' && !asked) { // review 8: after every storm four neighbours asked the same thing on four mornings
+    if (S.tick - (S.hero.lodgeAsk ?? -1e9) < LODGE_ASK_GAP) return false; // the household answers by itself, as it would without a player
+    S.hero.lodgeAsk = S.tick;
+  }
+  if (!asked) {
     const what = d.kind === 'pledge' ? `просит ${fmtM(d.grain)} зерна под ${d.field != null ? 'своё поле' : 'свой двор'}`
-      : d.kind === 'share' ? 'просит ваше поле исполу' : d.kind === 'lodge' ? `просится к вам на постой за ${fmtM(d.rent)} в год` : 'рядится с вами';
+      : d.kind === 'share' ? 'просит ваше поле: урожай пополам' : d.kind === 'lodge' ? `просится к вам на постой за ${fmtM(d.rent)} в год` : 'рядится с вами';
     const opts = [['yes', d.kind === 'pledge' ? 'Дать зерно под заклад' : d.kind === 'share' ? 'Отдать поле исполу' : 'Пустить', d.kind === 'pledge' ? `Не выкупит за ${fmtM(d.price)} — ${d.field != null ? 'поле' : 'двор'} ваш. Зато в деревне скажут, что вы наживаетесь на беде.` : d.kind === 'share' ? 'Половина урожая с поля ваша, работа — его.' : 'Плата зерном каждый год, но в доме станет теснее.'],
       ['no', 'Отказать', `${a.name} запомнит отказ.`]];
     if (d.kind === 'pledge' && J.wealth >= d.grain * 0.5 + 6) opts.splice(1, 0, ['gift', `Дать ${fmtM(Math.round(d.grain * 5) / 10)} даром`, 'Свои меры не вернутся, зато друг на всю жизнь и добрая слава в деревне.']);
@@ -173,7 +179,6 @@ function answerCmd(S, o) {
   return r;
 }
 function decideCmd(S, o) { if (!S.hero) return { ok: false, why: 'героя нет' }; if (o.on === false) delete S.hero.decide; else S.hero.decide = 1; return { ok: true }; }
-// the days of a question ran out: the rule's own answer
 function askDay(S) {
   const H = S.hero, a = H && S._a.get(H.id);
   if (!a) return;
@@ -181,6 +186,12 @@ function askDay(S) {
   if (!H.asks || !H.asks.length) return;
   // ИВ0: a request for a roof loses its sense once the family has one (its own house was raised, kin took it in)
   for (const x of H.asks.slice()) if (x.k === 'lodge' && a.house) H.asks.splice(H.asks.indexOf(x), 1);
+}
+// the days of a question ran out: the rule's own answer — only after the player's orders of the day are heard (59-day-intents).
+// Review 8: it ran first, so an answer given on the last day was lost and the blizzard always ended in «бросить всё»
+function askExpire(S) {
+  const H = S.hero, a = H && S._a.get(H.id);
+  if (!a || !H.asks) return;
   for (const x of H.asks.slice()) if (S.tick >= x.until) { H.asks.splice(H.asks.indexOf(x), 1); askResolve(S, a, x, x.def, true); }
 }
 function askResolve(S, a, x, opt, late) {
@@ -249,7 +260,7 @@ function askResolve(S, a, x, opt, late) {
   }
   if (x.k === 'ryadIn') {
     const d = dealById(S, x.deal);
-    if (!d || d.state !== 'offer') return said('Поздно: ряд уже не нужен', false);
+    if (!d || d.state !== 'offer') return said('Поздно: договор уже не нужен', false);
     if (opt === 'gift') {
       const asker = S._a.get(d.from), give = Math.round(d.grain * 5) / 10;
       if (!asker || a.wealth < give) { d.heroSay = 'no'; return said('Дать нечего', false); }
@@ -261,7 +272,7 @@ function askResolve(S, a, x, opt, late) {
       return said(`${asker.name} — ваш друг. О вас говорят доброе`);
     }
     d.heroSay = opt === 'yes' ? 'yes' : 'no';
-    return said(opt === 'yes' ? 'Вы согласны: ряд кладут на рассвете' : 'Вы отказываете');
+    return said(opt === 'yes' ? 'Вы согласны: договор вступит в силу утром' : 'Вы отказываете');
   }
   if (x.k === 'feud') {
     const f = a.feud;

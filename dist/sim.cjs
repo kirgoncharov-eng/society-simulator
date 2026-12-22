@@ -14146,13 +14146,19 @@ function askPledge(S, m, L, g, o) {
   });
   return true;
 }
+const LODGE_ASK_GAP = 60; // days between lodgers who come to the hero's own door
 // a neighbour comes to the hero: to pledge for his grain, to take his field on half-shares, to lodge in his house
 function askRyadIn(S, d, j) {
   const J = S._a.get(j.by), a = S._a.get(j.asker);
   if (!deciding(S, J) || d.cmd || d.heroSay || j.hard.length) return false;
-  if (!askOpen(S, 'ryadIn', x => x.deal === d.id)) {
+  const asked = askOpen(S, 'ryadIn', x => x.deal === d.id);
+  if (d.kind === 'lodge' && !asked) { // review 8: after every storm four neighbours asked the same thing on four mornings
+    if (S.tick - (S.hero.lodgeAsk ?? -1e9) < LODGE_ASK_GAP) return false; // the household answers by itself, as it would without a player
+    S.hero.lodgeAsk = S.tick;
+  }
+  if (!asked) {
     const what = d.kind === 'pledge' ? `просит ${fmtM(d.grain)} зерна под ${d.field != null ? 'своё поле' : 'свой двор'}`
-      : d.kind === 'share' ? 'просит ваше поле исполу' : d.kind === 'lodge' ? `просится к вам на постой за ${fmtM(d.rent)} в год` : 'рядится с вами';
+      : d.kind === 'share' ? 'просит ваше поле: урожай пополам' : d.kind === 'lodge' ? `просится к вам на постой за ${fmtM(d.rent)} в год` : 'рядится с вами';
     const opts = [['yes', d.kind === 'pledge' ? 'Дать зерно под заклад' : d.kind === 'share' ? 'Отдать поле исполу' : 'Пустить', d.kind === 'pledge' ? `Не выкупит за ${fmtM(d.price)} — ${d.field != null ? 'поле' : 'двор'} ваш. Зато в деревне скажут, что вы наживаетесь на беде.` : d.kind === 'share' ? 'Половина урожая с поля ваша, работа — его.' : 'Плата зерном каждый год, но в доме станет теснее.'],
       ['no', 'Отказать', `${a.name} запомнит отказ.`]];
     if (d.kind === 'pledge' && J.wealth >= d.grain * 0.5 + 6) opts.splice(1, 0, ['gift', `Дать ${fmtM(Math.round(d.grain * 5) / 10)} даром`, 'Свои меры не вернутся, зато друг на всю жизнь и добрая слава в деревне.']);
@@ -14189,7 +14195,6 @@ function answerCmd(S, o) {
   return r;
 }
 function decideCmd(S, o) { if (!S.hero) return { ok: false, why: 'героя нет' }; if (o.on === false) delete S.hero.decide; else S.hero.decide = 1; return { ok: true }; }
-// the days of a question ran out: the rule's own answer
 function askDay(S) {
   const H = S.hero, a = H && S._a.get(H.id);
   if (!a) return;
@@ -14197,6 +14202,12 @@ function askDay(S) {
   if (!H.asks || !H.asks.length) return;
   // ИВ0: a request for a roof loses its sense once the family has one (its own house was raised, kin took it in)
   for (const x of H.asks.slice()) if (x.k === 'lodge' && a.house) H.asks.splice(H.asks.indexOf(x), 1);
+}
+// the days of a question ran out: the rule's own answer — only after the player's orders of the day are heard (59-day-intents).
+// Review 8: it ran first, so an answer given on the last day was lost and the blizzard always ended in «бросить всё»
+function askExpire(S) {
+  const H = S.hero, a = H && S._a.get(H.id);
+  if (!a || !H.asks) return;
   for (const x of H.asks.slice()) if (S.tick >= x.until) { H.asks.splice(H.asks.indexOf(x), 1); askResolve(S, a, x, x.def, true); }
 }
 function askResolve(S, a, x, opt, late) {
@@ -14265,7 +14276,7 @@ function askResolve(S, a, x, opt, late) {
   }
   if (x.k === 'ryadIn') {
     const d = dealById(S, x.deal);
-    if (!d || d.state !== 'offer') return said('Поздно: ряд уже не нужен', false);
+    if (!d || d.state !== 'offer') return said('Поздно: договор уже не нужен', false);
     if (opt === 'gift') {
       const asker = S._a.get(d.from), give = Math.round(d.grain * 5) / 10;
       if (!asker || a.wealth < give) { d.heroSay = 'no'; return said('Дать нечего', false); }
@@ -14277,7 +14288,7 @@ function askResolve(S, a, x, opt, late) {
       return said(`${asker.name} — ваш друг. О вас говорят доброе`);
     }
     d.heroSay = opt === 'yes' ? 'yes' : 'no';
-    return said(opt === 'yes' ? 'Вы согласны: ряд кладут на рассвете' : 'Вы отказываете');
+    return said(opt === 'yes' ? 'Вы согласны: договор вступит в силу утром' : 'Вы отказываете');
   }
   if (x.k === 'feud') {
     const f = a.feud;
@@ -17551,7 +17562,7 @@ const OATH_KINDS = {
   // declared, built by later steps (docs/ARCHITECTURE_V2.md, «Реестр слов»)
   // Ш4: a vow said at a feast before everyone at the table (58-scenes-feast); given only there, never by a command
   vow: { word: 'обет при людях', group: 'vow', ready: true, cmd: false, inh: 'none',
-    text: (S, o) => { const g = S._g.get(o.what.g), at = date(o.due, S.climate);
+    text: (S, o) => { const g = S._g.get(o.what.g), at = dateTo(o.due, S.climate);
       return o.what.do === 'house' ? `поставить свою избу до ${at}` : `внести ${fmtM(o.what.v)} зерна в общий амбар${g ? ` «${g.name}»` : ''} до ${at}`; },
     // a vow is kept by the deed itself: an own house raised; a villager pays his grain vow on its day if he can
     done(S, o) {
@@ -17581,7 +17592,7 @@ const OATH_KINDS = {
   ban: { word: 'запрет', group: 'ban', ready: false, step: 'обычаи' },
   // Ш3. A confidence belongs to the speaker, not to their heir.
   silence: { word: 'слово молчать', group: 'secret', ready: true, inh: 'none',
-    text: (S, o) => 'хранить тайну до ' + date(o.due, S.climate) }
+    text: (S, o) => 'хранить тайну до ' + dateTo(o.due, S.climate) }
 };
 const oathById = (S, id) => (S.oaths || []).find(o => o.id === id) || null;
 const oathText = (S, o) => { const K = OATH_KINDS[o.k]; return K && K.text ? K.text(S, o) : (o.text || ''); };
@@ -20610,7 +20621,7 @@ function sceneText(S, sc, t) {
     if (he !== undefined) return p.sex === 'f' ? she : he;
     if (role === 'hero' && !cs) return p.name;
     return cs ? nameCase(p, SCENE_CASE[cs] || cs) : p.name;
-  });
+  }).replace(/(^|[ «(])([Оо]) (?=«?[АИОУЭ])/g, '$1$2б '); // «об Исзоре», not «о Исзоре»
 }
 // is the scene still true to the world: '' if so, else why it falls away
 function sceneCheck(S, sc) {
@@ -21250,7 +21261,7 @@ sceneAdd({
 // and their scenes come first. A person busy with an errand of the hero's steward (Ш6, Codex: daylifeBusy) is not called into a scene.
 const mirBusy = (S, id) => typeof daylifeBusy === 'function' && !!daylifeBusy(S, id);
 const mirPw = m => (m.status || 0) * (0.5 + m.ambition);
-const mirAdults = (S, g, a) => g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 18 && !unfree(m) && !mirBusy(S, m.id));
+const mirAdults = (S, g, a) => (g ? g.members : []).map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 18 && !unfree(m) && !mirBusy(S, m.id));
 const mirWit = (S, g, a, skip) => mirAdults(S, g, a).filter(m => !skip.includes(m.id)).sort((x, y) => (y.status || 0) - (x.status || 0) || x.id - y.id).slice(0, 5).map(m => m.id);
 const mirDays = n => `${n} ${pl(n, 'день', 'дня', 'дней')}`;
 const grownKids = (S, a) => S.agents.filter(m => (m.mother === a.id || m.father === a.id) && m.age >= 16);
@@ -22529,7 +22540,7 @@ sceneVoices('rival.harm', [
 
 /* talk at the well */
 sceneVoices('well.talk', [
-  { title: '{friend} мнётся и наконец говорит: {foe} вас ославляет',
+  { title: '{friend} мнётся и наконец говорит: {foe} говорит о вас плохо',
     why: (S, c) => ['рассказывают, что вы считаете чужое зерно лучше своего', c.cause ? `началось вот с чего: ${sceneQuote(c.cause)}` : 'с чего началось, {friend} не знает', '{friend} просит не говорить, от кого вы узнали'],
     then: { a: 'При вас или повторит, или нет. {friend} в любом случае будет смотреть в землю.', d: 'Слова как вода: утекут. Или размоют.' },
     say: { 'a+': '{hero} подходит к колодцу и ждёт. {foe} долго набирает воду и уходит с полупустым ведром', 'a-': '{foe} только этого и ждал{foe?|а}: повторяет всё, да ещё с припевом', 'b+': 'К середине кувшина {hero} и {foe} уже ругают кого-то третьего', c: '{hero} рассказывает о {foe.pre} историю. К вечеру она возвращается вдвое длиннее', d: '{hero} пожимает плечами. {friend}, кажется, ждал{friend?|а} большего' } },
@@ -23016,9 +23027,20 @@ const CASE_MAX = 2;         // cases in one season
 const CASE_COOL = 360;      // the same case does not come again within a year (a big beast: half a year)
 const CASE_SAME = 360 * 3;  // КМ8: the same request from the same person (or village) — not again for three years
 const BEAST = [['медведь-шатун', 'медведя', 5, 0.25], ['кабан', 'кабана', 3, 0.4], ['кабан', 'кабана', 3, 0.4], ['лось', 'лося', 4, 0.35]];
-const QUARREL = ['о меже: где кончается чужое поле', 'о вытоптанном посеве: чужая скотина зашла на поле', 'о долге зерном', 'о том, чья очередь сторожить деревню'];
-// no fields yet, or snow on them — nobody argues about crops
-const quarrelsNow = (S, g) => (seasonOf(S.tick, S.climate) && g.fields.length ? QUARREL : QUARREL.slice(2));
+// a quarrel is heard from both sides: without that the choice was a coin («о меже» and two names). crop — only with fields
+const QUARREL = [
+  { crop: 1, t: 'о меже: где кончается чужое поле', say: (p, q) => [`${p.name}: «Межа была у берёзы»`, `${q.name}: «Берёзу ${fem(p, 'он сам', 'она сама')} и пересадил${fem(p, '', 'а')}»`] },
+  { crop: 1, t: 'о вытоптанном посеве: чужая скотина зашла на поле', say: (p, q) => [`${p.name}: «Твои козы съели мой ужин»`, `${q.name}: «А кто поле не огородил?»`] },
+  { t: 'о долге зерном', say: (p, q) => [`${p.name}: «Брал${fem(q, '', 'а')} три меры, вернул${fem(q, '', 'а')} две»`, `${q.name}: «Третью отработал${fem(q, '', 'а')} на твоей крыше»`] },
+  { t: 'о том, чья очередь сторожить деревню', say: (p, q) => [`${p.name}: «Я за ${fem(q, 'него', 'неё')} уже две ночи отстоял${fem(p, '', 'а')}»`, `${q.name}: «Отстоял${fem(p, '', 'а')}? Ты спал${fem(p, '', 'а')}!»`] },
+  { t: 'о собаке: чья она', say: (p, q) => [`${p.name}: «Щенком её ${fem(p, 'выкормил', 'выкормила')} я»`, `${q.name}: «А живёт у меня»`, 'собака виляет хвостом обоим'] },
+  { t: 'о топоре, который взяли на день', say: (p, q) => [`${p.name}: «Дал${fem(p, '', 'а')} целый, вернули щербатый»`, `${q.name}: «Он таким и был, просто при тебе никто не рубил»`] },
+  { t: 'о поваленном дереве', say: (p, q) => [`${p.name}: «${fem(p, 'Нашёл его я', 'Нашла его я')}»`, `${q.name}: «Я его домой притащил${fem(q, '', 'а')}»`] },
+  { t: 'о дыме: чей очаг кому дымит в дверь', say: (p, q) => [`${p.name}: «Дети от него кашляют»`, `${q.name}: «Ветер я не поворачиваю»`] },
+  { t: 'о рыбе из общей сети', say: (p, q) => [`${p.name}: «Сеть плёл${fem(p, '', 'а')} я»`, `${q.name}: «А в воде по пояс кто стоял?»`] }
+];
+// snow on the fields or no fields yet — nobody argues about crops; the last quarrel does not come twice running
+const quarrelsNow = (S, g) => QUARREL.filter(x => (!x.crop || (seasonOf(S.tick, S.climate) && g.fields.length)) && x.t !== S.hero.quarrel);
 
 const caseNote = (T, s) => { const n = T.notes || (T.notes = []); n.push(s); if (n.length > 4) n.shift(); };
 const caseAdults = (S, g, a) => g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 16 && !m.captive && !m.thrall);
@@ -23111,7 +23133,7 @@ const CASES = {
     const b = BEAST[seasonOf(S.tick, S.climate)];
     return { urgent: 1, days: 2, beast: seasonOf(S.tick, S.climate), title: `Свежий след: ${b[0]}`, def: 'b',
       why: [`${b[0]} — мяса на всю зиму`, 'одному брать опасно', energyWord(a)],
-      opts: [['a', `Идти по следу`, `Повезёт — ${b[2]} ${pl(b[2], 'мера', 'меры', 'мер')} мяса и слава хорошего охотника. Не повезёт — вас ранят.`], ['b', 'Не связываться', 'Останетесь целы и без добычи.']] };
+      opts: [['a', `Идти по следу`, `${plainOdds(clamp(b[3] + 0.4 * a.skill * a.energy, 0, 1)).replace(/^./, c => c.toUpperCase())}. Повезёт — вам ${fmtM(b[2] * 0.6)} мяса, ещё ${fmtM(b[2] * 0.4)} в общий амбар, и слава хорошего охотника. Не повезёт — вас ранят.`], ['b', 'Не связываться', 'Останетесь целы и без добычи.']] };
   }, run(S, a, g, T, x, opt) {
     const b = BEAST[x.beast] || BEAST[1];
     if (opt === 'b') return `вы не пошли по следу: ${b[0]} ушёл`;
@@ -23145,13 +23167,13 @@ const CASES = {
         ? `риск потерять ношу: до ${fmtM(risk)} добычи`
         : `риск бросить в лесу до ${String(Math.round(risk * 10) / 10).replace('.', ',')} воза брёвен`)
       : 'ноша пока невелика';
-    return { urgent: 1, days: 1, title: seasonOf(S.tick, S.climate) === 0 ? 'Метель застала в лесу' : 'Буря застала в лесу', def: 'b',
+    return { urgent: 1, days: 1, title: seasonOf(S.tick, S.climate) === 0 ? 'Метель застала вас в лесу' : 'Буря застала вас в лесу', def: 'b',
       why: [energyWord(a), 'до деревни полдня пути', loadLine],
-      opts: [['a', 'Переждать у костра', 'Добыча и брёвна при вас, но ночь в лесу отнимет силы.'], ['b', 'Бросить всё и идти домой', 'Цел, но день пропал и ноша осталась в лесу.']] };
+      opts: [['a', 'Переждать у костра', 'Добыча и брёвна при вас, но ночь в лесу отнимет силы.'], ['b', 'Бросить всё и идти домой', 'Будете целы, но день пропадёт, а ношу придётся бросить в лесу.']] };
   }, run(S, a, g, T, x, opt) {
     if (opt === 'a') { a.energy = Math.max(0.1, a.energy - 0.12); return 'вы пересидели непогоду в лесу'; }
     const lost = Math.min(1, T.got * 0.3); T.got -= lost; if (T.k === 'hunt') a.wealth -= lost; else S.hero.logs = Math.max(0, (S.hero.logs || 0) - lost);
-    return 'в метель вы бросили ношу в лесу';
+    return 'вы вернулись домой, а ношу бросили в лесу';
   } },
   /* ---- the gatherings ---- */
   rivalSuitor: { on: ['court'], make(S, a, g, T) {
@@ -23232,18 +23254,18 @@ const CASES = {
     bump(L, a, -0.1); return `вы не послушали старосту ${acc(L)}`;
   } },
   /* ---- working for the village ---- */
-  dispute: { on: ['serve', 'canvass', 'rule', 'elder'], make(S, a, g, T) {
+  dispute: { on: ['serve', 'canvass', 'rule', 'elder'], cool: 720, make(S, a, g, T) {
     const ms = caseAdults(S, g, a).filter(m => m.id !== g.leader); if (ms.length < 3) return null;
     let best = null, bv = 9;
     for (let i = 0; i < 6; i++) { const p = pickOne(S, ms), q = pickOne(S, ms); if (!p || !q || p === q || kin(p, q)) continue; const v = (p.trust[q.id] || 0) + (q.trust[p.id] || 0); if (v < bv) { bv = v; best = [p, q]; } }
     if (!best) return null;
     const [p, q] = best, Q = quarrelsNow(S, g), what = Q[Math.floor(rnd(S) * Q.length)], judgeW = g.leader === a.id || T.k === 'elder';
-    return { who: p.id, w2: q.id, title: `${p.name} и ${q.name} спорят ${what}`, def: 'c',
-      why: [g.leader === a.id ? 'спорщики пришли к вам на суд' : T.k === 'elder' ? 'спорщики пришли к старейшинам' : 'староста велит вам рассудить', trustLine(a, p), trustLine(a, q)],
-      opts: [['a', judgeW ? `Рассудить в пользу ${gnC(p)}` : `Встать за ${acc(p)}`, `${p.name} — друг, ${q.name} — недруг.`], ['b', judgeW ? `Рассудить в пользу ${gnC(q)}` : `Встать за ${acc(q)}`, `${q.name} — друг, ${p.name} — недруг.`],
-        ['c', 'Помирить', 'Выйдет — уважение всей деревни. Не выйдет — оба будут недовольны.']] };
+    return { who: p.id, w2: q.id, quarrel: what.t, title: `${p.name} и ${q.name} спорят ${what.t}`, def: 'c',
+      why: [g.leader === a.id ? 'спорщики пришли к вам на суд' : T.k === 'elder' ? 'спорщики пришли к старейшинам' : 'староста велит вам рассудить', ...what.say(p, q), trustLine(a, p), trustLine(a, q)],
+      opts: [['a', judgeW ? `Рассудить в пользу ${gnC(p)}` : `Встать за ${acc(p)}`, `${p.name} станет вам другом, ${q.name} обидится.`], ['b', judgeW ? `Рассудить в пользу ${gnC(q)}` : `Встать за ${acc(q)}`, `${q.name} станет вам другом, ${p.name} обидится.`],
+        ['c', 'Помирить', `${ucFirst(plainOdds(Math.min(0.85, 0.35 + 0.3 * (a.rep || 0) + 0.03 * a.status)))}. Если помирите, вас зауважает вся деревня. Если нет, оба будут недовольны.`]] };
   }, run(S, a, g, T, x, opt) {
-    const p = S._a.get(x.who), q = S._a.get(x.w2); if (!p || !q) return 'спор кончился сам';
+    const p = S._a.get(x.who), q = S._a.get(x.w2); S.hero.quarrel = x.quarrel; if (!p || !q) return 'спор кончился сам';
     if (opt === 'a' || opt === 'b') { const [w, l] = opt === 'a' ? [p, q] : [q, p]; bump(w, a, 0.2); bump(l, a, -0.2); bond(S, l, a, 'rival', `${a.name} рассудил${fem(a, '', 'а')} не в мою пользу`, 0.4); return `вы рассудили в пользу ${gnC(w)}, ${l.name} обижен${fem(l, '', 'а')}`; }
     if (rnd(S) < Math.min(0.85, 0.35 + 0.3 * (a.rep || 0) + 0.03 * a.status)) { bump(p, q, 0.12); bump(q, p, 0.12); bump(p, a, 0.08); bump(q, a, 0.08); a.rep = Math.min(1, (a.rep || 0) + 0.03); a.status += 0.5; return `вы помирили ${acc(p)} и ${acc(q)}`; }
     bump(p, a, -0.05); bump(q, a, -0.05); return `${p.name} и ${q.name} так и не помирились, и оба недовольны вами`;
@@ -24048,7 +24070,7 @@ function kidResolve(S, a, x, opt, late, said) {
     const m = S._a.get(x.sitter);
     if (!m) return said('Матери нет рядом: остаётся судьба', false);
     m.rite = { x: k.x, y: k.y, until: S.tick + KID_SIT_DAYS }; I.opt = 'sit'; I.by = m.id;
-    return said(`${m.id === a.id ? 'Вы сидите' : `${m.name} сидит`} с ребёнком ${KID_SIT_DAYS} дней и не выходит на работу`);
+    return said(`${m.id === a.id ? 'Вы сидите' : `${m.name} сидит`} с ребёнком ${KID_SIT_DAYS} дней и не ${m.id === a.id ? 'ходите' : 'ходит'} на работу`);
   }
   return said(late ? 'Время вышло: ребёнок на руках у судьбы' : 'Ребёнок на руках у судьбы');
 }
@@ -24787,6 +24809,7 @@ const markAgo = d => { const n = Math.round(d / 360); return n < 1 ? 'недав
 function markFit(S, def, M, a) {
   const d = S.tick - (M.grown || M.t);
   if (M[def.flag || 'used'] || ![].concat(def.k).includes(M.k) || d < (def.from ?? 1) * 360 || d > MARK_TERM || !markOurs(S, M)) return null;
+  if (!S._g.has(a.group)) return null; // no village — nobody to remember it (review 8: the day fell here)
   const c = def.fit(S, M, a); if (!c) return null;
   const ids = def.cast.map(r => c[r]); if (ids.some(id => !id || id === a.id || !S._a.has(id)) || taleTwins(S, ids) || ids.some(id => taleBusy(S, id))) return null;
   const H0 = M.hid !== S.hero.id && personOf(S, M.hid), T = taleById(S, M.from);
@@ -27182,6 +27205,7 @@ function applyDayIntents(S) {
 function advanceDay(S, plans) {
   step(S, plans);
   if (S.dayIntents) applyDayIntents(S);
+  if (S.hero) askExpire(S);
   if (S.hero?.daylife) daylifeClose(S);
 }
 
@@ -27195,6 +27219,7 @@ function commitPreparedDay(S, end) {
     end.dayIntents = S.dayIntents;
     applyDayIntents(end);
   } else if (end.dayIntents) delete end.dayIntents;
+  if (end.hero) askExpire(end);
   if (end.hero?.daylife) daylifeClose(end);
   return end;
 }
