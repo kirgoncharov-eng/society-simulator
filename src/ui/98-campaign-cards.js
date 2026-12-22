@@ -7,6 +7,13 @@ const CAMP_CARDS = (() => {
   const _origCard = typeof card === 'function' ? card : null;
   const _origHouse = typeof renderHouseCard === 'function' ? renderHouseCard : null;
   const _origThing = typeof renderThingCard === 'function' ? renderThingCard : null;
+  // ui() draws the card twice a second: the same card is not drawn again, or the button goes from under the finger
+  // and an open list closes by itself
+  const drawn = { html: '', root: null };
+  function put(el, html) {
+    if (drawn.root && drawn.root === el.firstElementChild && drawn.html === html) return;
+    el.innerHTML = html; drawn.html = html; drawn.root = el.firstElementChild;
+  }
 
   const STATE = { personId: null, tab: 'who' };
 
@@ -450,7 +457,7 @@ const CAMP_CARDS = (() => {
       ['mem', 'Память']
     ].map(([k, lbl]) => `<button type="button" class="ci-tab${STATE.tab === k ? ' on' : ''}" data-ci-tab="${k}">${lbl}</button>`).join('');
 
-    el.innerHTML = `<div class="ci-wrap">
+    put(el, `<div class="ci-wrap">
       <div class="ci-head">
         <div class="ci-port">${port}</div>
         <div class="ci-meta">
@@ -461,7 +468,7 @@ const CAMP_CARDS = (() => {
       </div>
       <div class="ci-tabs" role="tablist">${tabs}</div>
       <div class="ci-body">${bodyHtml}</div>
-    </div>`;
+    </div>`);
   }
 
   /* ----- 8. Render House & Building Cards in Style V (04-building-inspector.jpg) ----- */
@@ -506,7 +513,7 @@ const CAMP_CARDS = (() => {
     }
 
     const evs = (hv.events || []).slice(-3).reverse();
-    el.innerHTML = `<div class="ci-wrap ci-place">
+    put(el, `<div class="ci-wrap ci-place">
       ${placeVignetteSvg('house', roofWord)}
       <div class="ci-phead">
         <h3 class="ci-name">${esc(title)}</h3>
@@ -521,7 +528,7 @@ const CAMP_CARDS = (() => {
         <button type="button" data-vh="${selHouse.gid}">История</button>
         <button type="button" data-orbit="${selHouse.gid}">Облёт</button>
       </div>
-    </div>`;
+    </div>`);
     return true;
   }
 
@@ -576,7 +583,7 @@ const CAMP_CARDS = (() => {
 
       const pActs = typeof heroPlaceActs === 'function' ? heroPlaceActs(g, b.kind) : '';
       const bizBlock = typeof businessBuildSectionHtml === 'function' ? businessBuildSectionHtml(g, b) : '';
-      el.innerHTML = `<div class="ci-wrap ci-place">
+      put(el, `<div class="ci-wrap ci-place">
         ${placeVignetteSvg(b.kind)}
         <div class="ci-phead">
           <h3 class="ci-name">${esc(word)}</h3>
@@ -590,7 +597,7 @@ const CAMP_CARDS = (() => {
           <button type="button" data-vcard="${g.id}">О деревне</button>
           <button type="button" data-vh="${g.id}">История</button>
         </div>
-      </div>`;
+      </div>`);
       return true;
     }
 
@@ -612,7 +619,7 @@ const CAMP_CARDS = (() => {
       if (pledge) bullets.push(`<b>В залоге:</b> ${esc(pledge.what || '')}${typeof evLink === 'function' ? evLink(pledge.ev) : ''}`);
 
       const pActs = typeof heroPlaceActs === 'function' ? heroPlaceActs(g, 'field', f) : '';
-      el.innerHTML = `<div class="ci-wrap ci-place">
+      put(el, `<div class="ci-wrap ci-place">
         ${placeVignetteSvg('field')}
         <div class="ci-phead">
           <h3 class="ci-name">Пашня</h3>
@@ -622,7 +629,7 @@ const CAMP_CARDS = (() => {
         ${pledge ? `<div class="ci-warn">${ICO.warn}<span>Поле находится в залоге.</span></div>` : ''}
         ${pActs ? `<div class="ci-sec"><h4 class="ci-kicker">Ваши дела на этом месте</h4><div class="ci-acts-raw">${pActs}</div></div>` : ''}
         <div class="ci-foot-acts"><button type="button" data-vcard="${g.id}">О деревне</button></div>
-      </div>`;
+      </div>`);
       return true;
     }
 
@@ -646,7 +653,7 @@ const CAMP_CARDS = (() => {
         bullets.push(`<b>Предание:</b> «${esc(ov.tales[0].village)}» — ${esc(ov.tales[0].tale)}`);
       }
       const pActs = typeof heroPlaceActs === 'function' && sv ? heroPlaceActs(null, 'sealed', sv) : '';
-      el.innerHTML = `<div class="ci-wrap ci-place">
+      put(el, `<div class="ci-wrap ci-place">
         ${placeVignetteSvg('old')}
         <div class="ci-phead">
           <h3 class="ci-name">${esc(p.name)}</h3>
@@ -654,7 +661,7 @@ const CAMP_CARDS = (() => {
         </div>
         <ul class="ci-bullets">${bullets.map(x => `<li>${x}</li>`).join('')}</ul>
         ${pActs ? `<div class="ci-sec"><h4 class="ci-kicker">Ваши дела на этом месте</h4><div class="ci-acts-raw">${pActs}</div></div>` : ''}
-      </div>`;
+      </div>`);
       return true;
     }
 
@@ -669,7 +676,7 @@ const CAMP_CARDS = (() => {
         `<b>Общий амбар:</b> ${typeof goodsTxt === 'function' ? goodsTxt(g.treasury, 'food') : Math.round(g.treasury)}`
       ];
       const warn = g.thirst ? 'Деревня страдает от жажды!' : g.sick ? 'В деревне ходит мор!' : '';
-      el.innerHTML = `<div class="ci-wrap ci-place">
+      put(el, `<div class="ci-wrap ci-place">
         ${placeVignetteSvg('village')}
         <div class="ci-phead">
           <h3 class="ci-name">«${esc(g.name)}»</h3>
@@ -682,7 +689,7 @@ const CAMP_CARDS = (() => {
           <button type="button" data-vh="${g.id}">Летопись деревни</button>
           <button type="button" data-orbit="${g.id}">Облёт</button>
         </div>
-      </div>`;
+      </div>`);
       return true;
     }
 
