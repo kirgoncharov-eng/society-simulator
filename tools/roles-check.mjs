@@ -42,6 +42,7 @@ for (let seed = 5000; seed < 5000 + SEEDS; seed++) {
   for (let d = 0; d < 360; d++) SIM.step(S);
   const g = S.groups.filter(x => x.home && !x.dead).sort((p, q) => q.members.length - p.members.length)[0];
   assert.ok(g, `seed ${seed}: no village after a year`);
+  S.noTales = true; // six islands are few: a tale (Ш8) turns them another way. On 14 islands with tales 11 raids gave 6 wars and a ransom
   const L = S._a.get(g.leader); SIM.setHero(S, L.id); order(S, 'decide', { on: true });
   order(S, 'share', { by: L.id, lvl: 'low' });
   const take0 = g.take, ev0 = S.evId, log = newLog(), seen = new Set();

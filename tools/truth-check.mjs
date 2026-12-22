@@ -109,6 +109,7 @@ function liveIV(seed, years) {
     if (v.last && v.last !== said && v.last.t === S.tick - 1) { said = v.last; if (said.txt === 'Вы остаётесь в шалаше' && a.house && iv.prevHouse) iv.shack++; }
     iv.prevHouse = !!a.house;
     // one road for the house
+    if (a.group !== iv.at) { iv.at = a.group; best = -1; wasOwn = false; } // the family moved to another village: the house there is begun anew
     const r = M.heroRoof(S);
     if (r && r.live === 'own') { if (r.build) iv.ownBuild++; if (!wasOwn) iv.owns++; wasOwn = true; }
     if (r && r.build) {

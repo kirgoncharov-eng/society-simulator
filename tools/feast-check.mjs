@@ -17,7 +17,7 @@ const ok = r => !!(r && r.result && r.result.ok);
 function start(seed, young) {
   const S = SIM.newWorld(seed, {}); for (let d = 0; d < 30; d++) SIM.step(S);
   const h = S.agents.filter(a => a.group && S._g.get(a.group).home && (young ? a.age >= 15 && a.age < 21 : a.age >= 22 && a.age < 35) && S._g.get(a.group).members.length >= 8).sort((a, b) => a.id - b.id)[0];
-  SIM.setHero(S, h.id); let n = 0;
+  SIM.setHero(S, h.id); S.noTales = true; let n = 0; // the twin does not answer: only the feast may differ between the two
   const q = (kind, args) => { const id = 'f' + ++n; SIM.queueDayIntent(S, { id, day: S.tick, revision: 1, kind, args }); return id; };
   q('decide', { on: true }); SIM.step(S);
   return { S, h, q, seen: new Set() };
