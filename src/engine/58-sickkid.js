@@ -44,8 +44,8 @@ function kidRoll(S, k, g, carer, hungry, r, pd) {
   k.ill = { n, t: S.tick, hungry: hungry || undefined, why };
   const heal = kidHealer(S, k, g), sitter = mo && mo.group === a.group ? mo : null;
   const opts = [];
-  if (heal && a.wealth >= KID_HEAL_PRICE) opts.push(['heal', `Позвать знахарку ${heal.name}: ${fmtM(KID_HEAL_PRICE)} из вашего запаса`, `Со знахаркой выживают семеро детей из десяти.`]);
-  if (sitter) opts.push(['sit', `${sitter.id === a.id ? 'Сидеть' : `Жене ${sitter.name} сидеть`} с ребёнком ${KID_SIT_DAYS} дней, не выходя на работу`, `Когда мать рядом, выживают шестеро из десяти. ${KID_SIT_DAYS} дней ${sitter.id === a.id ? 'вы не работаете' : `${sitter.name} не работает`}.`]);
+  if (heal && a.wealth >= KID_HEAL_PRICE) opts.push(['heal', `Позвать знахарку ${nameCase(heal, 'accusative')}: ${fmtM(KID_HEAL_PRICE)} из вашего запаса`, `Со знахаркой выживают семеро детей из десяти.`]);
+  if (sitter) opts.push(['sit', `${sitter.id === a.id ? 'Сидеть' : `Жене ${nameCase(sitter, 'dative')} сидеть`} с ребёнком ${KID_SIT_DAYS} дней, не выходя на работу`, `Когда мать рядом, выживают шестеро из десяти. ${KID_SIT_DAYS} дней ${sitter.id === a.id ? 'вы не работаете' : `${sitter.name} не работает`}.`]);
   opts.push(['fate', 'Положиться на судьбу', 'Без помощи выживает один ребёнок из двух.']);
   ask(S, 'kid', { title: `Хворает ваш${k.sex === 'f' ? 'а' : ''} ${word}, ${kidAgeWord(S, k)}`, ill: n, def: 'fate', healer: heal ? heal.id : undefined, sitter: sitter ? sitter.id : undefined,
     why: [...why.slice(0, 3), heal && a.wealth < KID_HEAL_PRICE ? `на знахарку нужно ${fmtM(KID_HEAL_PRICE)}, у вас ${fmtM(Math.max(0, a.wealth))}` : !heal ? 'знахарки в деревне нет' : ''].filter(Boolean), opts });

@@ -13,7 +13,7 @@
 // declared with ready: false, so the contract is visible to every module; their commands are refused until the step
 // that builds them.
 // A word broken costs what a broken ряд costs: the one it was given to trusts the giver less and holds a grudge, the
-// witnesses (видоки) trust him less, his name falls; a word kept is remembered the other way. Nothing here throws the
+// witnesses (свидетели) trust him less, his name falls; a word kept is remembered the other way. Nothing here throws the
 // dice. Record: { id, k, by, to, what, text, wit, t, due, st, end, why, ev, endEv, inh, was }
 const OATH_MAX = 6;                    // open words a hero may hold at once: more, and nobody believes them
 const OATH_DAYS = [7, 720];            // a term: from a week to two years
@@ -23,7 +23,7 @@ const OATH_INH = { none: 'кончается со смертью', heir: 'пер
 const OATH_KINDS = {
   // native, built in Ш1
   grain: { word: 'слово отдать зерно', group: 'word', ready: true, inh: 'heir',
-    text: (S, o) => `отдать ${fmtM(o.what.v)} зерна до ${date(o.due, S.climate)}`,
+    text: (S, o) => `отдать ${fmtM(o.what.v)} зерна до ${dateTo(o.due, S.climate)}`,
     // Ш5: a villager who owes grain by a word (a loan taken in a scene) gives it back in the last month of the term if
     // his store allows, as he pays his vow; the hero gives his own by a command (oathKeepCmd)
     done(S, o) {
@@ -61,7 +61,7 @@ const OATH_KINDS = {
   // a surety: the giver answers before the village for a newcomer (o.to) for a year; the scenes of «мир» end it when the
   // newcomer shows what he is; with nothing against him by the term it is kept
   surety: { word: 'поручительство', group: 'deal', ready: true, cmd: false, inh: 'none', lapse: ['kept', 'за год за пришлым ничего худого не числится'],
-    text: (S, o) => { const g = S._g.get(o.what.g); return `отвечать за ${nameCase(personOf(S, o.to) || { name: '?' }, 'accusative')} перед${g ? ` «${g.name}»` : ' деревней'} до ${date(o.due, S.climate)}`; } },
+    text: (S, o) => { const g = S._g.get(o.what.g); return `отвечать за ${nameCase(personOf(S, o.to) || { name: '?' }, 'accusative')} перед${g ? ` «${g.name}»` : ' деревней'} до ${dateTo(o.due, S.climate)}`; } },
   // a testament said before the family: what = { share } of what the children inherit goes first to o.to; kept at the
   // giver's death by the split of his store (60-step, testamentShares); taken back openly, it is broken
   testament: { word: 'завещание', group: 'testament', ready: true, cmd: false, inh: 'none',
@@ -91,7 +91,7 @@ function oathGive(S, spec) {
   const g = a.group && S._g.get(a.group), W = o.wit.map(id => S._a.get(id)).filter(Boolean);
   o.ev = note(S, 'arc', `${a.name} ${fem(a, 'даёт', 'даёт')} слово ${nameCase(b, 'dative')}: ${oathText(S, o)}`, a.x, a.y, g ? g.hue : 0, {
     who: [a.id, b.id, ...o.wit], gs: g ? [g.id] : [],
-    why: sent([W.length ? `при видоках: ${W.map(w => w.name).join(' и ')}` : 'с глазу на глаз: знают двое', `не сдержит — ${W.length ? 'обиду запомнят и видоки' : 'обиду запомнят'}`]) }).id;
+    why: sent([W.length ? `при свидетелях: ${W.map(w => w.name).join(' и ')}` : 'с глазу на глаз: знают двое', `не сдержит — ${W.length ? 'обиду запомнят и свидетели' : 'обиду запомнят'}`]) }).id;
   if (o.k === 'grain' && !o.wit.length && !spec.public) {
     const e = eventById(S, o.ev);
     e.secret = 'confidence'; e.know = [a.id, b.id];
@@ -115,7 +115,7 @@ function oathEnd(S, o, st, why) {
     bio(S, a, 'promise', `Держит слово: ${what}`, o.endEv);
   } else if (st === 'broken' && a) {
     o.endEv = log(S, 'gov', `${a.name} ${fem(a, 'нарушает', 'нарушает')} слово, данное ${b ? nameCase(b, 'dative') : '?'}: ${what}`, a.x, a.y, hue,
-      { who: [a.id, ...(b ? [b.id] : []), ...o.wit], gs: g ? [g.id] : [], why: sent([why, W.length ? `видоки ${W.map(w => w.name).join(' и ')} помнят, что было обещано` : 'видоков не было: слово против слова']), causes: [o.ev, o.disclosure].filter(Boolean) }).id;
+      { who: [a.id, ...(b ? [b.id] : []), ...o.wit], gs: g ? [g.id] : [], why: sent([why, W.length ? `свидетели ${W.map(w => w.name).join(' и ')} помнят, что было обещано` : 'свидетелей не было: слово против слова']), causes: [o.ev, o.disclosure].filter(Boolean) }).id;
     if (b) { bump(b, a, -0.25); bond(S, b, a, 'rival', `${fem(a, 'не сдержал', 'не сдержала')} слова: ${what}`, 0.45, false, o.endEv); }
     for (const w of W) bump(w, a, -0.12);
     a.rep = clamp((a.rep || 0) - 0.06, -1, 1);
@@ -229,7 +229,7 @@ function oathsDay(S) {
       else if (S.tick > o.due) oathEnd(S, o, 'kept', 'срок прошёл, тайну так и не выдали');
       continue;
     }
-    if (o.due != null && S.tick > o.due) oathEnd(S, o, K.lapse ? K.lapse[0] : 'broken', K.lapse ? K.lapse[1] : `срок вышел ${date(o.due, S.climate)}, а слово не сдержано`);
+    if (o.due != null && S.tick > o.due) oathEnd(S, o, K.lapse ? K.lapse[0] : 'broken', K.lapse ? K.lapse[1] : `срок был до ${dateTo(o.due, S.climate)}, а слово не сдержано`);
   }
 }
 // a death (60-step): the giver's words pass to his heir or end; the words given to the dead pass to his heir or end

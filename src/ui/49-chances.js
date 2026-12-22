@@ -274,7 +274,7 @@ function chancesTick() {
   if (CHANCE_UI.domKey !== domKey) {
     CHANCE_UI.domKey = domKey;
     box.innerHTML = `<header class="ch-head">
-        <div class="ch-htitle"><em>На уме</em><span class="ch-cnt">${rows.length}</span></div>
+        <div class="ch-htitle"><em title="Что ваш герой может сделать прямо сейчас. Ничего из этого делать не обязательно">На уме</em><small class="ch-sub">можно сделать сейчас</small><span class="ch-cnt">${rows.length}</span></div>
         <button type="button" class="ch-min-btn" data-ch-min title="${CHANCE_UI.min ? 'Развернуть' : 'Свернуть'}" aria-label="${CHANCE_UI.min ? 'Развернуть' : 'Свернуть'}">${CHANCE_UI.min ? '+' : '−'}</button>
       </header>
       ${CHANCE_UI.min ? '' : `<div class="ch-body">${chanceListHtml(rows, false)}</div>`}`;

@@ -1505,6 +1505,11 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
 .chc-r{display:inline-flex;align-items:center;gap:4px}
 .chc-r svg{width:13px;height:13px;stroke:#8c6122;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 .chc-r.warn{color:#9e2f26}
+.chc-food{font:500 11px Inter,system-ui,sans-serif;opacity:.78}
+.gl-notes{margin:2px 0 0;padding:7px 10px;border-left:2px solid #c9a35a;background:rgba(178,128,49,.07);display:grid;gap:3px;font:400 12px/1.42 Inter,system-ui,sans-serif;color:#5d4a30}
+.ch-sub{font:400 11.5px Inter,system-ui,sans-serif;color:#7d6746}.aim-head em small{font:400 11.5px Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#7d6746;margin-left:4px}
+@media (max-height:900px){.cm-council-scroll>.cm-scene-wrap{display:none}}
+.gl-notes p{margin:0}.gl-notes b{color:#3a2a17}
 .chc-r.warn svg{stroke:#9e2f26}
 .chc-roof{
   display:flex;flex-direction:column;gap:3px;width:100%;padding:4px 7px;margin-top:1px;border-radius:7px;
@@ -2807,6 +2812,33 @@ body.full-ui .oath-panel-head h4,body.full-ui .oath-text,body.full-ui .oath-btn{
 body.full-ui .oath-btn{background:var(--plate)}
 @media (pointer:coarse),(max-width:1024px){.oath-btn,.oath-seg-btn,.oath-why-btn,.oath-link{min-height:40px;padding:8px 12px}.oath-pin{width:34px;height:34px}.oath-pin svg{width:17px;height:17px}}
 /* ---------- В2 «Сцена»: место на карте, лица участников, завязки в летописи и тихая снятая сцена ---------- */
+/* the scene's card: the explanation first, short faces, the answers with their price and risk */
+.sc-modal{gap:9px!important}
+.sc-modal .cm-title-orn h3{margin:0 34px;font-size:20px;line-height:1.22}
+.sc-about{margin:0;font:400 15px/1.5 Inter,system-ui,sans-serif;color:#2b2115}
+.sc-faces{display:flex;flex-wrap:wrap;gap:8px}
+body .sc-face{display:inline-flex;align-items:center;gap:9px;padding:5px 12px 5px 6px;border-radius:12px;border:1px solid rgba(154,114,54,.36);background:rgba(253,248,236,.9);color:#2b2115;cursor:pointer;text-align:left;min-height:44px}
+body .sc-face:hover{background:#f5e8cc;border-color:#b28031}
+.sc-face-port{width:42px;height:42px;border-radius:50%;overflow:hidden;border:1.5px solid rgba(145,108,52,.5);flex:0 0 auto}
+.sc-face-port svg{width:100%;height:100%;display:block}
+.sc-face-txt{display:grid;gap:1px;justify-items:start}
+.sc-face-txt b{font:600 13.5px/1.2 Inter,system-ui,sans-serif}
+.sc-face-txt small{font:400 11.5px/1.25 Inter,system-ui,sans-serif;color:#6b563a}
+.sc-face-txt i{font-style:normal}
+.sc-notes{margin:0;padding:0 0 0 16px;display:grid;gap:2px;font:400 13px/1.42 Inter,system-ui,sans-serif;color:#57462f}
+.sc-notes li::marker{color:#b28031}
+.sc-opt{gap:4px!important}
+.sc-opt .cm-opt-sub{display:block}
+.sc-gives,.sc-odds-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.sc-give{font:500 12px/1.3 Inter,system-ui,sans-serif;padding:2px 8px;border-radius:999px;border:1px solid rgba(154,114,54,.34);background:rgba(154,114,54,.09);color:#4f3d22}
+.sc-give.tone-pay{background:rgba(202,148,48,.17);border-color:rgba(166,118,32,.42);color:#5f3f08}
+.sc-give.tone-gain,.sc-give.tone-good{background:rgba(78,136,84,.14);border-color:rgba(64,118,70,.36);color:#24512a}
+.sc-give.tone-bad{background:rgba(182,66,54,.11);border-color:rgba(166,55,46,.34);color:#78241d}
+.sc-odds{display:grid;gap:4px;padding-left:9px;border-left:2px solid rgba(178,128,49,.6)}
+.sc-odds-top{font:600 12px/1.3 Inter,system-ui,sans-serif;color:#5f3f08}
+.sc-odds-row em{font:400 12px/1.3 Inter,system-ui,sans-serif;font-style:normal;color:#6b563a;min-width:84px}
+.sc-foot-acts{display:inline-flex;flex-wrap:wrap;gap:4px 14px}
+body.full-ui .sc-about,body.full-ui .sc-notes{color:var(--ink)}
 .sc-meta-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:4px 0 8px;padding:6px 10px;border-radius:10px;border:1px solid rgba(182,131,50,.44);background:linear-gradient(180deg,rgba(250,242,222,.96),rgba(241,229,200,.92));font:500 12.5px/1.3 Inter,system-ui,sans-serif;color:#3d2f1c}
 .sc-place-info{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 .sc-place-dot{width:9px;height:9px;border-radius:50%;background:#c98f2c;box-shadow:0 0 0 4px rgba(201,143,44,.22);flex:0 0 auto}

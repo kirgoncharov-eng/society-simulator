@@ -54,6 +54,7 @@ function choiceCard(x) {
     ? `Нужно решить сейчас; иначе на рассвете: «${esc(def)}».`
     : `Мир не ждёт: если не решите за ${esc(dayWord(days))}, будет так: «${esc(def)}».`;
   box.innerHTML = `<em>${ASK_ICON[x.k] || '◆'} ${x.k === 'scene' ? 'Сцена' : x.urgent ? 'Срочно · прямо сейчас' : 'Решать вам'}</em><strong>${esc(x.title)}</strong>
+    ${x.about ? `<p>${esc(x.about)}</p>` : ''}
     ${sceneCtx}
     ${x.why && x.why.length ? `<ul class="choice-why">${x.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
     ${x.k === 'season' ? keepBox() : ''}
@@ -146,6 +147,10 @@ const titleActiveNow = () => document.body.classList.contains('title-screen');
 // Итоговый разбор: a question card the world has already settled (its days ran out, the hero died, the village changed)
 // stayed on screen, and its buttons did nothing — a chief's «Сколько рук на новое поле?» for 320 days. It goes away,
 // and the goal bar says what the rule decided.
+function choiceSaid(last) {
+  const t = (last.txt || '').trim(), said = t ? t[0].toUpperCase() + t.slice(1).replace(/[.]$/, '') + '.' : `Вы решили: ${last.label ? last.label[0].toLowerCase() + last.label.slice(1) : 'подождать'}.`;
+  return last.late ? `Вы не успели ответить, и решилось без вас. ${t ? said : `Вышло так: «${last.label}».`}` : said;
+}
 function choiceStale() {
   if (CHOICE.open == null || $('focus').hidden) return false;
   if (choiceAsks().some(y => y.id === CHOICE.open)) return false;
@@ -179,7 +184,7 @@ function choiceTick() {
     CHOICE.saidT = last.t;
     if (S.tick - last.t < 3) {
       const goneSc = last.k === 'scene' && typeof sceneHeroView === 'function' && (sceneHeroView()?.done || []).find(sc => sc.st === 'gone' && sc.ask === last.id);
-      GUIDE.toast = goneSc ? `не случилось: ${goneSc.why}` : `${last.late ? 'Решилось само' : 'Решено'}: ${last.label}. ${last.txt || ''}`.trim();
+      GUIDE.toast = goneSc ? `не случилось: ${goneSc.why}` : choiceSaid(last);
       GUIDE.toastAt = S.tick; heroGuideRender(true);
     }
   }

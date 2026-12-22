@@ -50,12 +50,12 @@ function voiceDeals(S, a, add) {
     const v = ryadView(S, d), asker = ryadAsker(S, d), holder = ryadHolder(S, d), mine = asker && asker.id === a.id;
     const oth = mine ? holder : asker, other = mine ? v.holderName : v.askerName, otherI = oth ? nameCase(oth, 'instrumental') : null, what = String(v.what || '').split(':')[0], wit = v.witnesses && v.witnesses.length ? v.witnesses.join(' и ') : null;
     if (d.breach && !d.breach.done && S.tick - d.breach.t < 720) {
-      if (d.breach.victim === a.id) add(80, 'word', `${v.breach.byName || 'Он'} нарушил ряд: ${what}. ${wit ? `Видоки ${wit} помнят, о чём рядились. ` : ''}Пойду к старейшинам.`, d.breach.ev || d.ev, 'ряд нарушен против него');
+      if (d.breach.victim === a.id) add(80, 'word', `${v.breach.byName || 'Он'} нарушил ряд: ${what}. ${wit ? `Свидетели ${wit} помнят, о чём рядились. ` : ''}Пойду к старейшинам.`, d.breach.ev || d.ev, 'ряд нарушен против него');
       else if (d.breach.by === a.id) add(74, 'word', `Не сдержал${a.sex === 'f' ? 'а' : ''} я ряда с ${d.breach.victim != null && S._a.get(d.breach.victim) ? nameCase(S._a.get(d.breach.victim), 'instrumental') : 'соседом'}. Люди косо смотрят — и правы.`, d.breach.ev || d.ev, 'сам нарушил ряд');
       continue;
     }
     if (d.state === 'offer' && mine) add(54, 'deal', `Просил${a.sex === 'f' ? 'а' : ''} ${other || 'хозяина'} о ряде: ${what}. Жду, что скажет.`, d.ev, 'ждёт ответа на ряд');
-    else if (d.state === 'open' || d.state === 'paying') add(46, 'deal', mine ? `Рядились мы с ${otherI || 'хозяином'}: ${what}. Слово дано при видоках — держу.` : `${other || 'Сосед'} у меня по ряду: ${what}. Посмотрим, как сдержит слово.`, d.ev, 'живёт по ряду');
+    else if (d.state === 'open' || d.state === 'paying') add(46, 'deal', mine ? `Рядились мы с ${otherI || 'хозяином'}: ${what}. Слово дано при свидетелях — держу.` : `${other || 'Сосед'} у меня по ряду: ${what}. Посмотрим, как сдержит слово.`, d.ev, 'живёт по ряду');
   }
 }
 function voiceConcerns(S, a) {

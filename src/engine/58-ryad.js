@@ -11,7 +11,7 @@
 //   shore  — берег: a village without a beach of its own puts its boats out from a neighbour's beach for a fifth of
 //            the catch, paid after the harvest;
 //   lodge  — постой: a family with no house and no kin to take it in lodges with a stranger for grain a year.
-// A deal is made at the assembly before witnesses (видоки), sealed with a drink (литки), when the sides do not trust
+// A deal is made at the assembly before witnesses (свидетели), sealed with a drink (литки), when the sides do not trust
 // each other or the village holds to its deals; such a deal is dearer to break. Any side may break a deal: the rule
 // weighs what breaking gains against the name it costs, the same rule for anybody. The one wronged goes to the
 // judge (the assembly or the head), takes it on himself (honour) or bears it; a repeated ruling becomes the village's
@@ -98,7 +98,7 @@ const hueOf = (S, d) => { const g = S._g.get(d.g); return g ? g.hue : 0; };
 const fieldWord = (S, d) => d.field != null ? 'поле' : 'двор';
 // the deal in words
 function ryadWhat(S, d) {
-  if (d.kind === 'pledge') return `${fieldWord(S, d)} в заклад за ${fmtM(d.grain)} зерна, выкуп — ${fmtM(d.price)} до ${date(d.until, S.climate)}`;
+  if (d.kind === 'pledge') return `${fieldWord(S, d)} в заклад за ${fmtM(d.grain)} зерна, выкуп — ${fmtM(d.price)} до ${dateTo(d.until, S.climate)}`;
   if (d.kind === 'share') return `поле исполу на ${d.years} ${pl(d.years, 'год', 'года', 'лет')}: половина его доли урожая — хозяину`;
   if (d.kind === 'shore') { const b = S._g.get(d.from); return `лодки «${b ? b.name : '?'}» выходят с чужого берега на ${d.years} ${pl(d.years, 'год', 'года', 'лет')} за пятую часть улова`; }
   if (d.kind === 'lodge') return `постой на ${d.years} ${pl(d.years, 'год', 'года', 'лет')} за ${fmtM(d.rent)} зерна в год`;
@@ -269,7 +269,7 @@ function answerRyad(S, d) {
     : d.kind === 'shore' ? `«${g.name}» пускает лодки «${S._g.get(d.from).name}» к своему берегу за пятую часть улова`
     : `${J.name} пускает ${nameCase(a, 'accusative')} на постой за ${fmtM(d.rent)} зерна в год`;
   const ev = (loud ? log : note)(S, 'deal', text, P.x, P.y, g.hue, {
-    why: sent([d.debt ? `долг ${fmtM(d.grain)} засчитан в заклад: ${a.name} не идёт в кабалу` : d.blood ? 'зерно нужно на виру' : '', ...d.reasons, d.kind === 'pledge' ? `выкупить можно за ${fmtM(d.price)} после любой жатвы до ${date(d.until, S.climate)}` : `до ${date(d.until, S.climate)}`, wit.length ? `ряд положен на сходе, видоки — ${wit.join(' и ')}, литки выпиты` : 'ряд положен с глазу на глаз, без видоков']),
+    why: sent([d.debt ? `долг ${fmtM(d.grain)} засчитан в заклад: ${a.name} не идёт в кабалу` : d.blood ? 'зерно нужно на виру' : '', ...d.reasons, d.kind === 'pledge' ? `выкупить можно за ${fmtM(d.price)} после любой жатвы до ${dateTo(d.until, S.climate)}` : `до ${dateTo(d.until, S.climate)}`, wit.length ? `ряд положен на сходе, свидетели — ${wit.join(' и ')}, литки выпиты` : 'ряд положен с глазу на глаз, без свидетелей']),
     who: [a.id, J.id, ...(d.mir || [])], gs: d.kind === 'shore' ? [g.id, d.from] : [g.id], deal: d.id, causes: d.cause ? [d.cause] : undefined });
   d.ev = ev.id;
   const kindBio = d.kind === 'pledge' ? 'pledge' : 'ryad';
@@ -453,7 +453,7 @@ function forfeit(S, d, g, H, L) {
   d.state = 'lost';
   const P = dealXY(S, d), who = H || S._a.get(d.holder);
   const ev = log(S, 'deal', `${who ? who.name : 'Хозяин'} не ${who ? fem(who, 'выкупил', 'выкупила') : 'выкупил'} ${fieldWord(S, d)}: ${fieldWord(S, d) === 'поле' ? 'оно' : 'он'} переходит к ${nameCase(L, 'dative')}`, P.x, P.y, g.hue, {
-    why: sent([`срок выкупа вышел ${date(d.until, S.climate)}`, `нужно было ${fmtM(d.price)} зерна`, d.blood ? 'заложено было на виру' : d.debt ? 'заложено было за долг, чтобы не идти в кабалу' : 'заложено было в голод', 'уступишь межу — уступишь двор']), who: [who && who.id, L.id].filter(Boolean), gs: [g.id], deal: d.id, causes: [d.ev].filter(Boolean) });
+    why: sent([`срок выкупа был до ${dateTo(d.until, S.climate)}`, `нужно было ${fmtM(d.price)} зерна`, d.blood ? 'заложено было на виру' : d.debt ? 'заложено было за долг, чтобы не идти в кабалу' : 'заложено было в голод', 'уступишь межу — уступишь двор']), who: [who && who.id, L.id].filter(Boolean), gs: [g.id], deal: d.id, causes: [d.ev].filter(Boolean) });
   d.end = S.tick; d.endEv = ev.id;
   for (const id of d.rights || []) endRight(S, rightById(S, id), ev.id);
   if (who) { bio(S, who, 'lostPledge', `Теряет заложенное ${fieldWord(S, d)}: не ${fem(who, 'смог', 'смогла')} выкупить`, ev.id); who.res = clamp((who.res || 0) + 0.15, 0, 1); bond(S, who, L, 'rival', `забрал${fem(L, '', 'а')} моё ${fieldWord(S, d)} за долги`, 0.3, false, ev.id); }
@@ -537,7 +537,7 @@ function ryadBreak(S, d, by, victim, how, need) {
     : d.kind === 'shore' ? `не отдаёт «${g.name}» пятую часть улова` : d.kind === 'lodge' ? `не платит ${nameCase(victim, 'dative')} за постой` : `не отдаёт ${nameCase(victim, 'dative')} хозяйскую половину`;
   const wit = (d.mir || []).map(id => S._a.get(id)).filter(Boolean);
   const ev = log(S, 'deal', `${by.name} нарушает ряд: ${deed}`, P.x, P.y, g.hue, {
-    why: sent([`ряд: ${ryadWhat(S, d)}`, wit.length ? `видоки ${wit.map(w => w.name).join(' и ')} помнят, о чём рядились` : 'видоков не было: слово против слова', need ? 'зерна в этот год мало' : '']),
+    why: sent([`ряд: ${ryadWhat(S, d)}`, wit.length ? `свидетели ${wit.map(w => w.name).join(' и ')} помнят, о чём рядились` : 'свидетелей не было: слово против слова', need ? 'зерна в этот год мало' : '']),
     who: [by.id, victim.id, ...wit.map(w => w.id)], gs: d.kind === 'shore' ? [g.id, d.from] : [g.id], deal: d.id, causes: [d.ev].filter(Boolean), breach: true });
   d.breach.ev = ev.id;
   for (const id of d.rights || []) { const r = rightById(S, id); if (r && r.end === undefined && (r.who === victim.id || (r.group && r.group !== by.group))) { r.broken = S.tick; r.breachEv = cite(S, ev.id); } }
@@ -600,10 +600,10 @@ function ryadSuit(S, d, g, by, victim) {
     const fine = Math.min(3, Math.max(0, by.wealth));
     by.wealth -= fine; victim.wealth += fine; by.rep = clamp((by.rep || 0) - 0.1, -1, 1); by.dealsBroken = (by.dealsBroken || 0) + 1;
     text = `Суд о ряде в «${g.name}»: ${judge} ${custom ? 'по обычаю ' : ''}${bids} ${nameCase(by, 'dative')} исполнить ряд с ${nameCase(victim, 'instrumental')}`;
-    why = sent([wits.length ? `видоки ${wits.map(w => w.name).join(' и ')} подтверждают, о чём рядились` : `${victim.name} ${fem(victim, 'доказал', 'доказала')} своё и без видоков`, fine >= 0.5 ? `${by.name} платит ${fmtM(fine)} продажи` : '', custom ? 'так здесь решают давно' : 'слово старше серебра, да уговор крепче на миру']);
+    why = sent([wits.length ? `свидетели ${wits.map(w => w.name).join(' и ')} подтверждают, о чём рядились` : `${victim.name} ${fem(victim, 'доказал', 'доказала')} своё и без свидетелей`, fine >= 0.5 ? `${by.name} платит ${fmtM(fine)} продажи` : '', custom ? 'так здесь решают давно' : 'слово старше серебра, да уговор крепче на миру']);
   } else {
     text = `Суд о ряде в «${g.name}»: ${judge} ${custom ? 'по обычаю ' : ''}${leaves} правду за ${nameCase(by, 'instrumental')}`;
-    why = sent([wits.length ? 'видоки говорят надвое' : 'видоков не было: слово против слова', own ? `судит ${L.sex === 'f' ? 'своя' : 'свой'} же` : '', by.status > victim.status ? `${by.name} сильнее и богаче` : '', `${victim.name} уходит ни с чем и затаивает обиду`]);
+    why = sent([wits.length ? 'свидетели говорят надвое' : 'свидетелей не было: слово против слова', own ? `судит ${L.sex === 'f' ? 'своя' : 'свой'} же` : '', by.status > victim.status ? `${by.name} сильнее и богаче` : '', `${victim.name} уходит ни с чем и затаивает обиду`]);
   }
   const ev = log(S, 'case', text, P.x, P.y, g.hue, { why, who: [victim.id, by.id, L && L.id, ...wits.map(w => w.id)].filter((x, i, A) => x && A.indexOf(x) === i), gs: [g.id], deal: d.id, causes: [d.breach.ev] });
   d.breach.suit = outcome; d.breach.suitEv = ev.id;

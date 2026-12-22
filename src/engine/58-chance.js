@@ -34,7 +34,7 @@ function heroChances(S) {
     add('word', x.id, 6, 'oathkeep', { to: m.id, id: x.id }, {
       who: m.id, since: x.t, until: x.due, source: 'Моё слово',
       title: `Отнести ${nameCase(m, 'dative')} ${fmtM(x.what.v)} зерна`,
-      why: `Вы обещали отдать зерно до ${date(x.due, S.climate)}. Сейчас у вас ${fmtM(a.wealth)}.`,
+      why: `Вы обещали отдать зерно до ${dateTo(x.due, S.climate)}. Сейчас у вас ${fmtM(a.wealth)}.`,
       risk: 'Если срок пройдёт, слово будет нарушено.' });
   }
 
@@ -84,13 +84,15 @@ function heroChances(S) {
   }
 
   // findNear уже скрывает залежи и не даёт названий, о которых герой не слышал.
+  // a community still looking for its shore, or a season nobody has planned yet: first things first
+  if (g && !g.home) return [];
   if (!already(H.lookT)) for (const p of findNear(S)) {
     if (!p.can) continue;
     add('look', p.x + ':' + p.y, p.heard ? 5 : 3, 'look', { x: p.x, y: p.y }, {
       where: site(p), source: p.heard ? 'Слух' : 'Окрестности',
-      title: p.heard ? `Проверить слух о месте «${p.heard}»` : 'Разведать дорогу',
-      why: `${p.dir}, ${String(p.km).replace('.', ',')} км в одну сторону. Там вы ещё не бывали. До темноты можно обернуться.`,
-      risk: 'Дорога отнимет силы.' });
+      title: p.heard ? `Проверить слух о месте «${p.heard}»` : 'Сходить посмотреть новое место',
+      why: `${p.dir}, ${String(p.km).replace('.', ',')} км в одну сторону. Там вы ещё не бывали: может найтись вода, руда или старое место. К ночи будете дома.`,
+      risk: 'Уйдёт день и часть сил.' });
   }
   const p = sealedPlace(S);
   if (p && !H.dig && placeFound(S, p.id) && ['sealed', 'digging'].includes(p.seal.st) && reach(S, a.x, a.y, p.x, p.y))

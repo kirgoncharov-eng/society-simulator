@@ -202,17 +202,17 @@ sceneAdd({
     c.help = clamp(Math.round(a.wealth * 0.1), 1, 4); c.helpT = fmtM(c.help);
   },
   title: '{victim} просит вас заступиться: {breaker} нарушил{breaker?|а} ряд',
-  why: (S, c) => [`ряд: ${c.what}`, c.suit ? 'суд оставил правду за {breaker.ins}' : 'до суда дело не дошло', c.wit ? 'вы были видоком, когда рядились' : c.kinV ? 'вы родня {victim.dat}' : '{victim} вам верит',
+  why: (S, c) => [`ряд: ${c.what}`, c.suit ? 'суд оставил правду за {breaker.ins}' : 'до суда дело не дошло', c.wit ? 'вы были свидетелем, когда рядились' : c.kinV ? 'вы родня {victim.dat}' : '{victim} вам верит',
     c.kinB ? 'но и {breaker} — ваша родня' : ''],
   opts: [
-    { id: 'a', label: 'Сказать при всех, как было', then: (S, c) => c.kinB ? 'Встанете против своей родни. Зато правду скажете.' : '{breaker} станет вам врагом. Но слово видока весит.',
+    { id: 'a', label: 'Сказать при всех, как было', then: (S, c) => c.kinB ? 'Встанете против своей родни. Зато правду скажете.' : '{breaker} станет вам врагом. Но слово свидетеля весит.',
       do: [['trust', 'victim', 'hero', 0.1], ['bond', 'victim', 'hero', 'debt', '{hero?заступился|заступилась} за меня на миру', 0.4], ['trust', 'breaker', 'hero', -0.1], ['bond', 'breaker', 'hero', 'rival', '{hero?встал|встала} против меня на миру', 0.4]],
       roll: { p: (S, c) => (c.wit ? 0.6 : 0.3) + (c.fine >= 0.5 ? 0 : -1),
         win: [['grain', 'breaker', 'victim', '=fine'], ['rep', 'hero', 0.03]], winSay: '{hero} говорит при всех, как рядились, и {breaker} под взглядами соседей отдаёт {victim.dat} {=fineT}',
         lose: [['rep', 'hero', 0.01]], loseSay: '{hero} говорит при всех, как было. {breaker} отмахивается, но деревня слышала, кто прав' } },
     { id: 'b', label: 'Помочь {victim.dat} зерном: {=helpT}', then: 'Ни с кем не ссоритесь. {victim} не забудет.', need: (S, c, sc, a) => a.wealth >= c.help + 1,
       do: [['grain', 'hero', 'victim', '=help'], ['trust', 'victim', 'hero', 0.08]], say: '{hero} помогает {victim.dat} зерном: {=helpT}' },
-    { id: 'c', label: 'Не встревать', then: (S, c) => c.wit ? 'Видок, который молчит, — тоже ответ. {victim} это запомнит.' : '{victim} уйдёт без заступника.',
+    { id: 'c', label: 'Не встревать', then: (S, c) => c.wit ? 'Свидетель, который молчит, — тоже ответ. {victim} это запомнит.' : '{victim} уйдёт без заступника.',
       do: (S, c) => [['trust', 'victim', 'hero', c.wit ? -0.08 : -0.03]], say: '{hero} не встревает в дело {victim.gen} и {breaker.gen}' }
   ],
   def: 'c', days: 3

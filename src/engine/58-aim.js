@@ -27,7 +27,7 @@ function aimRefuge(S, a, og, ok) {
   out.sort((p, q) => p.d - q.d || p.g.id - q.g.id);
   return out;
 }
-// a favor in a few words: «Позвать помочь на их избу (3 меры)», «Работать на них полтора месяца»
+// a favor in a few words: «Помочь им с избой (3 меры)», «Работать на них полтора месяца»
 const aimFavor = f => { const s = f.need.act.split(/: | — |, а там/)[0].replace(/ \([^)]*\)$/, ''); return `${s}${f.need.give === 'grain' && !/\d/.test(s) ? ` (${String(Math.round(f.need.cost * 10) / 10).replace('.', ',')} ${pl(f.need.cost, 'мера', 'меры', 'мер')})` : ''}`; };
 // the deeds: { k: 'work', opt } a season's work; { k: 'cmd', cmd, arg } an order; { k: 'form', form } / { k: 'pick', pick }
 // a form of the hero's sheet; { k: 'sure', cmd } an order asked twice; { k: 'forest' } the felling on the map
@@ -45,7 +45,7 @@ function aimOf(S, key, a, g) {
     out.goal = `Семье нужна вода: в «${g.name}» ${g.thirst ? 'жажда' : 'нет своего источника'}`;
     if (g.leader === a.id) { out.block = 'Вы глава: глава не уходит от своих. Деревне нужен колодец или новый берег.'; return out; }
     const R = aimRefuge(S, a, g, x => !x.thirst && !!x.wsrc), yes = R.find(r => !r.why.length), near = R[0];
-    if (!R.length) out.block = 'Деревень с водой на острове нет.';
+    if (!R.length) { out.block = 'Уходить пока некуда: деревни с водой, которая вас примет, на острове нет. Если своя деревня найдёт воду, эта забота уйдёт сама.'; return out; }
     else if (yes === near) out.block = `Ближе всех с водой — «${yes.g.name}»: ${yes.g.members.length} человек, хлеба хватает, вашу семью${sp ? ` с ${nameCase(sp, 'instrumental')}` : ''} примут.`;
     else out.block = `Ближе всех с водой — «${near.g.name}», но ${near.why[0]}.${yes ? ` Примет «${yes.g.name}».` : ' Других, кто примет, нет.'}`;
     if (yes) push({ k: 'cmd', cmd: 'move', arg: yes.g.id, label: `Увести семью в «${yes.g.name}»` });
@@ -258,7 +258,8 @@ function heroAim(S, pick) {
   const open = [];
   // a chief's own work is the village (Дело вождя): it comes first; his house, his wedding, his children are tabs beside it
   if (g.leader === a.id) open.push('chief');
-  if ((g.thirst || !g.wsrc) && g.leader !== a.id) open.push('water');
+  const dry = (g.thirst || !g.wsrc) && g.leader !== a.id, wayOut = dry && aimRefuge(S, a, g, x => !x.thirst && !!x.wsrc).length;
+  if (wayOut) open.push('water'); // nothing to do about it — not the first thing on the screen
   // a single chief gets his house through a family: the wedding comes first
   const wedFirst = g.leader === a.id && !a.spouse && a.age >= 16;
   if (wedFirst) open.push('spouse');
@@ -269,6 +270,7 @@ function heroAim(S, pick) {
   if (R && !R.quiet && R.you && (R.level !== 'far' || R.split)) open.push('hold');
   if (a.wealth < AIM_LOW && (a.spouse || kidsOf(S, a))) open.push('bread');
   if ((S.kids || []).some(k => k.mo === a.id || k.fa === a.id)) open.push('heir');
+  if (dry && !wayOut) open.push('water');
   if (mate) open.push('power'); // against one's own wife or husband: only if the player picks it
   if (!open.length) return { key: 'free', title: 'Ваша воля', goal: 'Главное сделано: дом, семья, своё место в деревне', block: 'Дальше — что выберете сами: мельница, поле, своё дело, переезд.', acts: [{ k: 'open', label: 'Мой герой' }], open: [], threats: aimThreats(S, a, g, null), who: [] };
   let key = pick && open.includes(pick) ? pick : open[0];

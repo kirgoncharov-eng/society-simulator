@@ -578,7 +578,7 @@ const CAMP_HUD = (() => {
     if (heroCard) {
       const grainLow = (a.wealth || 0) < 3;
       const grainTxt = typeof measW === 'function' ? measW(a.wealth) : `${Math.round(a.wealth || 0)} мер`;
-      const grainTip = grainLow ? 'Запас мал: до весны может не хватить!' : 'Личный запас зерна';
+      const grainTip = `${grainLow ? 'Запас мал. ' : ''}Ваше зерно: им вы едите и платите. 1 мера кормит одного взрослого месяц — вам этого запаса: ${foodFor(a.wealth)}.`;
       const famTxt = a.spouse
         ? (k.grown.length + k.small.length ? `Семья · ${1 + famCount}` : sexW(a, 'Женат', 'Замужем'))
         : (k.grown.length + k.small.length ? `Детей · ${k.grown.length + k.small.length}` : sexW(a, 'Один', 'Одна'));
@@ -609,7 +609,7 @@ const CAMP_HUD = (() => {
             </div>
             <div class="chc-res">
               <span class="chc-r${grainLow ? ' warn' : ''}" title="${esc(grainTip)}">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9M12 13c-3 0-5-2-5-5 3 0 5 2 5 5zm0-4c3 0 5-2 5-5-3 0-5 2-5 5zm0 8c-3 0-5-2-5-5 3 0 5 2 5 5zm0-2c3 0 5-2 5-5-3 0-5 2-5 5z"/></svg>${esc(grainTxt)}
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9M12 13c-3 0-5-2-5-5 3 0 5 2 5 5zm0-4c3 0 5-2 5-5-3 0-5 2-5 5zm0 8c-3 0-5-2-5-5 3 0 5 2 5 5zm0-2c3 0 5-2 5-5-3 0-5 2-5 5z"/></svg>${esc(grainTxt)}<small class="chc-food">${esc(foodFor(a.wealth))}</small>
               </span>
               <span class="chc-r${roof.warn ? ' warn' : ''}" title="${esc(roof.tip)}">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg>${esc(roof.text)}

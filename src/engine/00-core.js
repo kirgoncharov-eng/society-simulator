@@ -38,6 +38,8 @@ const avg = (arr, f) => arr.length ? arr.reduce((s, m) => s + f(m), 0) / arr.len
 const sent = parts => { const t = parts.filter(Boolean).join('; '); return t ? t[0].toUpperCase() + t.slice(1) + '.' : ''; };
 const key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
 const date = (t, climate) => `г.${Math.floor(t / 360)} · ${SEASON[seasonOf(t, climate)]}`;
+// «до …» in plain words: «до лета года 2» — the same season and year the clock on the screen shows
+const dateTo = (t, climate) => `${['зимы', 'весны', 'лета', 'осени'][seasonOf(t, climate)]} года ${Math.floor(t / 360)}`;
 
 function index(S) {
   S._a = new Map(S.agents.map(a => [a.id, a]));

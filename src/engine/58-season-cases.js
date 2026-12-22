@@ -14,7 +14,9 @@ const CASE_MAX = 2;         // cases in one season
 const CASE_COOL = 360;      // the same case does not come again within a year (a big beast: half a year)
 const CASE_SAME = 360 * 3;  // КМ8: the same request from the same person (or village) — not again for three years
 const BEAST = [['медведь-шатун', 'медведя', 5, 0.25], ['кабан', 'кабана', 3, 0.4], ['кабан', 'кабана', 3, 0.4], ['лось', 'лося', 4, 0.35]];
-const QUARREL = ['о меже', 'о потраве: чужая скотина вытоптала посев', 'о долге зерном', 'о том, чья очередь сторожить'];
+const QUARREL = ['о меже: где кончается чужое поле', 'о вытоптанном посеве: чужая скотина зашла на поле', 'о долге зерном', 'о том, чья очередь сторожить деревню'];
+// no fields yet, or snow on them — nobody argues about crops
+const quarrelsNow = (S, g) => (seasonOf(S.tick, S.climate) && g.fields.length ? QUARREL : QUARREL.slice(2));
 
 const caseNote = (T, s) => { const n = T.notes || (T.notes = []); n.push(s); if (n.length > 4) n.shift(); };
 const caseAdults = (S, g, a) => g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 16 && !m.captive && !m.thrall);
@@ -107,7 +109,7 @@ const CASES = {
     const b = BEAST[seasonOf(S.tick, S.climate)];
     return { urgent: 1, days: 2, beast: seasonOf(S.tick, S.climate), title: `Свежий след: ${b[0]}`, def: 'b',
       why: [`${b[0]} — мяса на всю зиму`, 'одному брать опасно', energyWord(a)],
-      opts: [['a', `Идти по следу`, `Удача — ${b[2]} мер мяса и слава добытчика. Неудача — рана.`], ['b', 'Не связываться', 'Синица в руках.']] };
+      opts: [['a', `Идти по следу`, `Повезёт — ${b[2]} ${pl(b[2], 'мера', 'меры', 'мер')} мяса и слава хорошего охотника. Не повезёт — вас ранят.`], ['b', 'Не связываться', 'Останетесь целы и без добычи.']] };
   }, run(S, a, g, T, x, opt) {
     const b = BEAST[x.beast] || BEAST[1];
     if (opt === 'b') return `вы не пошли по следу: ${b[0]} ушёл`;
@@ -233,7 +235,7 @@ const CASES = {
     let best = null, bv = 9;
     for (let i = 0; i < 6; i++) { const p = pickOne(S, ms), q = pickOne(S, ms); if (!p || !q || p === q || kin(p, q)) continue; const v = (p.trust[q.id] || 0) + (q.trust[p.id] || 0); if (v < bv) { bv = v; best = [p, q]; } }
     if (!best) return null;
-    const [p, q] = best, what = QUARREL[Math.floor(rnd(S) * QUARREL.length)], judgeW = g.leader === a.id || T.k === 'elder';
+    const [p, q] = best, Q = quarrelsNow(S, g), what = Q[Math.floor(rnd(S) * Q.length)], judgeW = g.leader === a.id || T.k === 'elder';
     return { who: p.id, w2: q.id, title: `${p.name} и ${q.name} спорят ${what}`, def: 'c',
       why: [g.leader === a.id ? 'спорщики пришли к вам на суд' : T.k === 'elder' ? 'спорщики пришли к старейшинам' : 'староста велит вам рассудить', trustLine(a, p), trustLine(a, q)],
       opts: [['a', judgeW ? `Рассудить в пользу ${gnC(p)}` : `Встать за ${acc(p)}`, `${p.name} — друг, ${q.name} — недруг.`], ['b', judgeW ? `Рассудить в пользу ${gnC(q)}` : `Встать за ${acc(q)}`, `${q.name} — друг, ${p.name} — недруг.`],
@@ -242,7 +244,7 @@ const CASES = {
     const p = S._a.get(x.who), q = S._a.get(x.w2); if (!p || !q) return 'спор кончился сам';
     if (opt === 'a' || opt === 'b') { const [w, l] = opt === 'a' ? [p, q] : [q, p]; bump(w, a, 0.2); bump(l, a, -0.2); bond(S, l, a, 'rival', `${a.name} рассудил${fem(a, '', 'а')} не в мою пользу`, 0.4); return `вы рассудили в пользу ${gnC(w)}, ${l.name} обижен${fem(l, '', 'а')}`; }
     if (rnd(S) < Math.min(0.85, 0.35 + 0.3 * (a.rep || 0) + 0.03 * a.status)) { bump(p, q, 0.12); bump(q, p, 0.12); bump(p, a, 0.08); bump(q, a, 0.08); a.rep = Math.min(1, (a.rep || 0) + 0.03); a.status += 0.5; return `вы помирили ${acc(p)} и ${acc(q)}`; }
-    bump(p, a, -0.05); bump(q, a, -0.05); return `помирить ${acc(p)} и ${acc(q)} не вышло`;
+    bump(p, a, -0.05); bump(q, a, -0.05); return `${p.name} и ${q.name} так и не помирились, и оба недовольны вами`;
   } },
   foreman: { on: ['serve'], make(S, a, g, T) {
     const L = S._a.get(g.leader), w = siteWordOf(g); if (!L || L === a || !w || g.site.kind === 'field' || g.site.kind === 'clear') return null;
@@ -255,7 +257,7 @@ const CASES = {
   } },
   errand: { on: ['serve'], make(S, a, g, T) {
     const o = neighbourVillage(S, g, 500), L = S._a.get(g.leader); if (!o || !L || L === a) return null;
-    return { g2: o.id, who: L.id, title: `Староста посылает вас в «${o.name}»`, def: 'a', why: ['отнести весть и узнать, как у них с хлебом и водой', `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
+    return { g2: o.id, who: L.id, title: `Староста посылает вас в соседнюю деревню «${o.name}»`, def: 'a', why: ['нужно передать весть и узнать, хватает ли у них хлеба и воды', `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
       opts: [['a', 'Сходить', 'Новые знакомые в чужой деревне, староста доволен.'], ['b', 'Послать другого', 'Староста поморщится.']] };
   }, run(S, a, g, T, x, opt) {
     const o = S._g.get(x.g2), L = S._a.get(x.who);

@@ -75,21 +75,21 @@ function seasonOptions(S, a, g, personalOnly = false) {
   const [, ms] = heroFamily(S, g, a), s = seasonOf(S.tick, S.climate), L = S._a.get(g.leader), opts = [];
   // Personal offers need no chief sites. Probing those sites counts lots in townStats.
   const R = personalOnly ? { chief: L === a, opts: [], data: {} } : roleOptions(S, a, g);
-  if (!R.chief) opts.push(['serve', 'Работать на общину', `${L ? `Староста ${L.name} пошлёт, куда нужно.` : 'Община пошлёт, куда нужно.'} Вас ценят, к вашему слову прислушиваются. Своего не прибавится.`]);
+  if (!R.chief) opts.push(['serve', 'Работать на общину', `${L ? `Староста ${L.name} пошлёт, куда нужно.` : 'Община пошлёт, куда нужно.'} Соседи станут больше вас уважать, но своё зерно не прибавится.`]);
   opts.push(...R.opts);
   if (!hasOwnRoof(S, g, ms)) {
     const H = S.hero, logs = (H.logs || 0), need = roofCost(g);
-    opts.push(['roof', 'Ставить свою избу', logs >= need ? 'Брёвна уже есть: деревня поставит избу вам следующей, а вы рубите сруб сами. Зимой не строят.'
-      : `Рубить лес на свою избу: нужно ${need} ${pl(need, 'воз', 'воза', 'возов')} брёвен, у вас ${String(Math.round(logs * 10) / 10).replace('.', ',')}. Своё бревно — своя очередь на избу.`]);
+    opts.push(['roof', 'Ставить свою избу', logs >= need ? 'Брёвна уже есть: деревня поставит вашу избу следующей. Зимой не строят.'
+      : `Рубить лес на свою избу: нужно ${need} ${pl(need, 'воз', 'воза', 'возов')} брёвен, у вас ${String(Math.round(logs * 10) / 10).replace('.', ',')}. Навозите лес — и деревня поставит вам избу. В шалаше зимой болеют.`]);
   }
   if (s !== 0 && g.fields.some(f => f.owner === a.id && (g.land === 'private' || f.assart) && !f.pledge && !f.share))
-    opts.push(['field', 'Пахать своё поле', 'Половина урожая с вашего поля ваша. Хлеб приходит с жатвой.']);
+    opts.push(['field', 'Пахать своё поле', 'Половина урожая — ваша, половина — в общий амбар. Зерно будет осенью, после жатвы.']);
   opts.push(['hunt', 'Промысел: охота и сбор', `${HUNT_SEASON[s]} Четверть добычи — ваша; сколько будет — как повезёт.${R.chief ? '' : ' Староста ворчит: на общину вы не работали.'}`]);
   const M = teacherFor(S, g, a);
   if (M) { const x = (a.xp && a.xp[M.master]) || 0; opts.push(['learn', `Учиться у ${nameCase(M, 'genitive')}`, `${M.name} — ${TITLE[M.master]}. Рядом с мастером учатся втрое быстрее, чем сами. Ваше умение ${CRAFT_WORD[M.master]}: ${SKILL_WORD(x)}.`]); }
   if (L && L !== a && g.members.length >= 5 && a.age >= 20) {
     const P = heroPower(S);
-    if (P && P.L) opts.push(['canvass', 'Ходить по дворам, собирать своих', `Разговоры у очага: кто встанет за вас против ${nameCase(L, 'genitive')}. Сейчас за вас ${P.n} из ${P.of}. Староста заметит.`]);
+    if (P && P.L) opts.push(['canvass', 'Ходить по дворам, собирать своих', `Просить людей поддержать вас вместо старосты ${nameCase(L, 'genitive')}. Сейчас за вас ${P.n} из ${P.of}. Старосте это не понравится.`]);
   }
   if (!a.spouse && a.age >= 16 && S.tick - (a.widowT || -1e9) >= 360) {
     const picks = courtPicks(S, a);
@@ -99,7 +99,7 @@ function seasonOptions(S, a, g, personalOnly = false) {
   help.forEach((t, i) => {
     const o = S._a.get(t.head);
     opts.push([i ? 'help2' : 'help', t.why === 'site' ? `Помогать ставить избу ${nameCase(o, 'dative')}` : `Помогать семье ${nameCase(o, 'genitive')}`,
-      `${t.why === 'site' ? 'Работаете на их срубе.' : 'Беднейший двор: им не хватает рук.'} Своего не прибавится, зато вам будут обязаны, и о вас пойдёт добрая слава.`]);
+      `${t.why === 'site' ? 'Работаете на их срубе.' : 'Беднейший двор: им не хватает рук.'} Зерна это не даст, зато эта семья будет у вас в долгу, а люди станут о вас лучше думать.`]);
   });
   return { opts, help, data: R.data, chief: R.chief };
 }

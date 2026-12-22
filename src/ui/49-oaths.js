@@ -81,7 +81,7 @@ function oathLastStatus(filterTo) {
   if (res) {
     if (!res.result) return { tone: 'neutral', text: 'Отменено.' };
     if (!res.result.ok) return { tone: 'bad', text: res.result.why || 'Не удалось выполнить.', raw: true };
-    if (L.kind === 'oath') return { tone: 'good', text: `Слово дано${res.result.wit ? ` при видоках (${res.result.wit})` : ' с глазу на глаз'}.` };
+    if (L.kind === 'oath') return { tone: 'good', text: `Слово дано${res.result.wit ? ` при свидетелях (${res.result.wit})` : ' с глазу на глаз'}.` };
     if (L.kind === 'oathkeep') return { tone: 'good', text: 'Слово сдержано.' };
     if (L.kind === 'oathoff') return { tone: 'warn', text: 'Вы отказались от слова.' };
     if (L.kind === 'reveal') return { tone: 'good', text: 'Тайна доверена.' };
@@ -118,7 +118,7 @@ function oathWasHtml(o, isHeroGiven) {
 function oathWitnessesHtml(o) {
   const wit = Array.isArray(o.wit) ? o.wit : [];
   if (wit.length) {
-    return `<span class="oath-meta-item"><b>Видоки (${wit.length}):</b> ${wit.map(w => oathPersonLink(w.id, w.name)).join(', ')}</span>`;
+    return `<span class="oath-meta-item"><b>Свидетели (${wit.length}):</b> ${wit.map(w => oathPersonLink(w.id, w.name)).join(', ')}</span>`;
   }
   if (o.k === 'grain') return '<span class="oath-meta-item is-priv">С глазу на глаз (тайна на двоих)</span>';
   if (o.k === 'silence') return '<span class="oath-meta-item is-priv">Наедине</span>';
@@ -156,7 +156,7 @@ function oathRowHtml(o, bucket) {
     if (isConfirm) {
       const wLen = (o.wit || []).length;
       const warnTxt = wLen
-        ? `Это нарушение слова. ${o.toName || 'Получатель'} затаит обиду, а видоки (${wLen}) запомнят и станут меньше верить вам.`
+        ? `Это нарушение слова. ${o.toName || 'Получатель'} затаит обиду, а свидетели (${wLen}) запомнят и станут меньше верить вам.`
         : o.k === 'silence'
           ? `Это нарушение слова молчать. ${o.toName || 'Собеседник'} затаит обиду и перестанет вам верить.`
           : `Это нарушение слова. ${o.toName || 'Получатель'} затаит обиду, и добрая слава пострадает.`;
@@ -214,7 +214,7 @@ function heroSecretsRumorsHtml() {
         <p class="oath-text">${esc(f.text)}</p>
         <div class="oath-meta">
           ${f.fromName ? `<span class="oath-meta-item"><b>От кого:</b> ${oathPersonLink(f.from, f.fromName)}</span>` : '<span class="oath-meta-item">Вы участник этого дела</span>'}
-          ${f.silence ? `<span class="oath-due${silUrg ? ' is-urgent' : ''}">Слово молчать до ${esc(SIM.date(f.due, S.climate))}${dueIn != null ? ` (${dueIn <= 0 ? 'до конца дня' : `ещё ${oathDayWord(dueIn)}`})` : ''}</span>` : ''}
+          ${f.silence ? `<span class="oath-due${silUrg ? ' is-urgent' : ''}">Слово молчать до ${esc(SIM.dateTo(f.due, S.climate))}${dueIn != null ? ` (${dueIn <= 0 ? 'до конца дня' : `ещё ${oathDayWord(dueIn)}`})` : ''}</span>` : ''}
         </div>
       </li>`;
     }).join('')}</ul>
@@ -316,7 +316,7 @@ function oathSilenceWarningFor(secretId, toId) {
   const sil = V.given.find(o => o.k === 'silence' && o.st === 'open' && o.secret === secretId);
   if (!sil || sil.to === toId) return '';
   const nm = sil.toName || 'собеседнику';
-  const due = sil.due != null ? ` до ${SIM.date(sil.due, S.climate)}` : '';
+  const due = sil.due != null ? ` до ${SIM.dateTo(sil.due, S.climate)}` : '';
   return `Вы дали слово молчать об этой тайне (${nm}${due})! Разглашение нарушит слово и наживёт врага.`;
 }
 
@@ -365,7 +365,7 @@ function oathPersonFormHtml(a, V, stHtml) {
         </label>
         <div class="oath-field"><span>Как дать слово</span>
           <div class="oath-seg" role="group" aria-label="Свидетели">
-            <button type="button" class="oath-seg-btn${f.open ? ' on' : ''}" data-of-set="open:1">При видоках</button>
+            <button type="button" class="oath-seg-btn${f.open ? ' on' : ''}" data-of-set="open:1">При свидетелях</button>
             <button type="button" class="oath-seg-btn${!f.open ? ' on' : ''}" data-of-set="open:0">С глазу на глаз</button>
           </div>
           <small class="oath-form-note">${f.open ? 'Соседи услышат слово и запомнят, сдержали ли вы его.' : 'Знают только вы двое. Уговор станет тайной.'}</small>

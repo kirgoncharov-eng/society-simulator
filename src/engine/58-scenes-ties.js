@@ -34,7 +34,7 @@ function tiesHarvest(S) { const y = Math.floor(S.tick / 360) * 360 + HARVEST_END
 const tiesMouths = (S, m) => 1 + (m.spouse && S._a.has(m.spouse) ? 1 : 0) + kidsOf(S, m);
 const grainTo = (S, id) => (S.oaths || []).filter(o => o.k === 'grain' && o.to === id && o.st === 'open');
 const lastPass = (o, side) => { const w = (o.was || []).filter(x => x[0] === side); return w.length ? w[w.length - 1] : null; };
-const wordCtx = (S, o) => ({ word: o.id, wordText: oathText(S, o), wv: o.what.v || 0, v: fmtM(o.what.v || 0), due: date(o.due, S.climate), ev: o.endEv || o.ev,
+const wordCtx = (S, o) => ({ word: o.id, wordText: oathText(S, o), wv: o.what.v || 0, v: fmtM(o.what.v || 0), due: dateTo(o.due, S.climate), ev: o.endEv || o.ev,
   wits: o.wit.filter(id => S._a.has(id)), witNames: o.wit.map(id => S._a.get(id)).filter(Boolean).map(m => m.name).slice(0, 3).join(', ') });
 const wordOpen = (S, c) => { const o = oathById(S, c.word); return !o ? 'слова нет' : o.st !== 'open' ? `слово уже ${OATH_ST[o.st]}` : ''; };
 
@@ -54,7 +54,7 @@ sceneAdd({
   prep(S, c, sc, a) {
     S.scenes.mem[`wed:${c.g}:${c.t}`] = 1;
     c.gn = clamp(Math.round(a.wealth * 0.2), 1, 8); c.wn = clamp(Math.round(a.wealth * 0.4) + 1, 2, 16);
-    c.gnT = fmtM(c.gn); c.wnT = fmtM(c.wn); c.have = fmtM(a.wealth); c.harvest = tiesHarvest(S); c.at = date(S.tick + c.harvest, S.climate);
+    c.gnT = fmtM(c.gn); c.wnT = fmtM(c.wn); c.have = fmtM(a.wealth); c.harvest = tiesHarvest(S); c.at = dateTo(S.tick + c.harvest, S.climate);
     c.wit = c.guests.map(id => S._a.get(id)).filter(m => m && m.age >= 25).sort((x, y) => (y.status || 0) - (x.status || 0) || x.id - y.id).slice(0, 4).map(m => m.id);
     c.rich = a.wealth >= 12 ? 1 : 0;
   },
@@ -64,7 +64,7 @@ sceneAdd({
     { id: 'a', label: 'Отдать молодым {=gnT} зерна сразу', then: 'Молодым легче начать. Родня {other.gen} увидит, что вы не скупы.',
       do: [['grain', 'hero', 'young', '=gn'], ['trust', 'young', 'hero', 0.06], ['trust', 'inlaw', 'hero', 0.05], ['trustAll', '=wit', 'hero', 0.01]],
       say: '{hero} дарит молодым {=gnT} зерна на свадьбе {young.gen} и {other.gen}' },
-    { id: 'b', label: 'Дать при гостях слово: {=wnT} зерна к жатве', then: 'Вдвое щедрее, но слово при видоках. Не отдадите к сроку — запомнят все.',
+    { id: 'b', label: 'Дать при гостях слово: {=wnT} зерна к жатве', then: 'Вдвое щедрее, но слово при свидетелях. Не отдадите к сроку — запомнят все.',
       do: [['oathGrain', 'hero', 'young', '=wn', '=harvest', '=wit'], ['trust', 'young', 'hero', 0.08], ['trust', 'inlaw', 'hero', 0.07]],
       say: '{hero} при гостях обещает молодым {=wnT} зерна к жатве, до {=at}' },
     { id: 'c', label: 'Подарить по обычаю: рушник да ложки', then: (S, c) => c.rich ? 'Закрома у вас полные, и гости это знают.' : 'Скромно, но по обычаю. Никто не осудит.',
@@ -125,7 +125,7 @@ sceneAdd({
   need: (S, c) => wordOpen(S, c),
   prep(S, c) { const o = oathById(S, c.word); S.scenes.mem[`late:${o.id}:${o.late || 0}`] = 1; c.takeT = fmtM(c.take); },
   title: '{debtor} просит подождать с долгом',
-  why: (S, c) => [`слово {debtor.gen}: ${c.wordText}`, `до срока ${c.left}, у {debtor.gen} ${c.dh}`, c.wits.length ? `видоки: ${c.witNames}` : 'дано с глазу на глаз'],
+  why: (S, c) => [`слово {debtor.gen}: ${c.wordText}`, `до срока ${c.left}, у {debtor.gen} ${c.dh}`, c.wits.length ? `свидетели: ${c.witNames}` : 'дано с глазу на глаз'],
   opts: [
     { id: 'a', label: 'Подождать до следующей жатвы', then: '{debtor} будет должен по-прежнему, но выдохнет.',
       do: [['oathDue', '=word', 180], ['trust', 'debtor', 'hero', 0.06]], say: '{hero} даёт {debtor.dat} отсрочку по долгу' },
@@ -158,7 +158,7 @@ sceneAdd({
   need: (S, c) => wordOpen(S, c),
   prep(S, c) { S.scenes.mem[`wake:${c.word}`] = 1; c.halfT = fmtM(c.half); },
   title: '{heir} после тризны: «{=deadName} {=deadWas} вам»',
-  why: (S, c) => [`слово ${c.deadGen} перешло к {heir.dat}: ${c.wordText}`, `у {heir.gen} ${c.hh}`, c.wits.length ? `видоки: ${c.witNames}` : 'видоков не было'],
+  why: (S, c) => [`слово ${c.deadGen} перешло к {heir.dat}: ${c.wordText}`, `у {heir.gen} ${c.hh}`, c.wits.length ? `свидетели: ${c.witNames}` : 'свидетелей не было'],
   opts: [
     { id: 'a', label: 'Простить долг в память о покойном', then: 'Зерна не будет. {heir} запомнит, как вы обошлись с семьёй.',
       do: [['oathEnd', '=word', 'freed', 'долг прощён в память о покойном'], ['trust', 'heir', 'hero', 0.2], ['bond', 'heir', 'hero', 'debt', '{hero?простил|простила} долг покойного', 0.5], ['rep', 'hero', 0.02]],
@@ -193,18 +193,18 @@ sceneAdd({
   need: (S, c) => wordOpen(S, c),
   prep(S, c) { S.scenes.mem[`heir:${c.word}`] = 1; },
   title: '{creditor} приходит: «{=deadName} обещал{=deadA} мне зерна»',
-  why: (S, c) => [`слово перешло к вам: ${c.wordText}`, c.wits.length ? `видоки живы: ${c.witNames}` : 'видоков нет: слово против слова', `у вас ${c.have}`],
+  why: (S, c) => [`слово перешло к вам: ${c.wordText}`, c.wits.length ? `свидетели живы: ${c.witNames}` : 'свидетелей нет: слово против слова', `у вас ${c.have}`],
   opts: [
     { id: 'a', label: 'Отдать сейчас всё обещанное', then: 'Слово покойного сдержано. О вашем роде скажут доброе.',
       need: (S, c, sc, a) => a.wealth >= c.wv,
       do: [['oathPay', '=word', 'all'], ['trust', 'creditor', 'hero', 0.05], ['rep', 'hero', 0.02]], say: '{hero} отдаёт {creditor.dat} всё, что обещал{=deadA} {=deadName}' },
     { id: 'b', label: 'Признать слово и отдать в срок', then: 'Слово остаётся за вами, срок прежний.',
       do: [['trust', 'creditor', 'hero', 0.04]], say: '{hero} признаёт слово {=deadName} и обещает отдать в срок' },
-    { id: 'c', label: 'Сказать, что ничего об этом не знаете', then: (S, c) => c.wits.length ? 'Видоки живы. Отпираться при них — нарушить слово рода.' : 'Видоков нет. Может, и сойдёт, но {creditor} не простит.',
-      do: (S, c) => c.wits.length ? [['oathEnd', '=word', 'broken', 'наследник отпёрся от слова при живых видоках']] : [],
+    { id: 'c', label: 'Сказать, что ничего об этом не знаете', then: (S, c) => c.wits.length ? 'Свидетели живы. Отпираться при них — нарушить слово рода.' : 'Свидетелей нет. Может, и сойдёт, но {creditor} не простит.',
+      do: (S, c) => c.wits.length ? [['oathEnd', '=word', 'broken', 'наследник отпёрся от слова при живых свидетелях']] : [],
       roll: { p: (S, c) => c.wits.length ? 0 : 0.6,
-        win: [['oathEnd', '=word', 'void', 'наследник не признал слова, а видоков не было'], ['bond', 'creditor', 'hero', 'rival', '{hero?отпёрся|отпёрлась} от отцова слова', 0.4], ['trust', 'creditor', 'hero', -0.15]],
-        winSay: '{hero} не признаёт слова {=deadName}; видоков нет, и {creditor} уходит ни с чем, но с обидой',
+        win: [['oathEnd', '=word', 'void', 'наследник не признал слова, а свидетелей не было'], ['bond', 'creditor', 'hero', 'rival', '{hero?отпёрся|отпёрлась} от отцова слова', 0.4], ['trust', 'creditor', 'hero', -0.15]],
+        winSay: '{hero} не признаёт слова {=deadName}; свидетелей нет, и {creditor} уходит ни с чем, но с обидой',
         lose: [['oathEnd', '=word', 'broken', 'наследник отпёрся от слова, но ему не поверили']], loseSay: '{hero} отпирается от слова {=deadName}, но ему не верят: люди помнят, что было обещано' } }
   ],
   def: 'b', days: 3
@@ -225,7 +225,7 @@ sceneAdd({
   prep(S, c, sc, a) {
     S.scenes.mem[`borrow:${c.borrower}:${c.y}`] = 1;
     c.bn = clamp(Math.round(a.wealth * 0.2), 2, 8); c.bnT = fmtM(c.bn); c.half = Math.round(c.bn / 2 * 10) / 10; c.halfT = fmtM(c.half);
-    c.due = tiesHarvest(S) - 150 > 30 ? tiesHarvest(S) - 150 : tiesHarvest(S); c.at = date(S.tick + c.due, S.climate); c.have = fmtM(a.wealth);
+    c.due = tiesHarvest(S) - 150 > 30 ? tiesHarvest(S) - 150 : tiesHarvest(S); c.at = dateTo(S.tick + c.due, S.climate); c.have = fmtM(a.wealth);
   },
   title: '{borrower} просит у вас зерна до жатвы',
   why: (S, c) => [`у {borrower.gen} ${c.bh} на ${c.mouths} ${pl(c.mouths, 'рот', 'рта', 'ртов')}, до нового хлеба далеко`, `просит ${c.bnT} на слово, без заклада: вернуть до ${c.at}`, `у вас ${c.have}`],
