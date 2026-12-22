@@ -28,6 +28,14 @@ function start(seed) {
 }
 const inc = (counts, k) => counts[k] = (counts[k] || 0) + 1;
 const typical = ['repeat', 'orders', 'foreman', 'guests', 'share', 'lodge', 'noLoan', 'aid'];
+// by hand he answers what the rules would: bread to a hungry neighbour while two measures a season last
+const given = new Map();
+function bread(s, auto) {
+  if (!s.hero.task) return 'b'; // the rules speak only for a season with a task
+  const k = `${s.seed}:${auto}:${s.hero.task.key}`, a = s._a.get(s.hero.id), n = given.get(k) || 0;
+  if (n + 1 > 2 || a.wealth < 1) return 'b';
+  given.set(k, n + 1); return 'a';
+}
 function play(s, auto, counts) {
   if (auto) for (const rule of typical) queue(s, rule, 'daylife', { by: s.hero.id, rule,
     ...(rule === 'aid' || rule === 'lodge' ? { limit: 2 } : {}) });
@@ -40,7 +48,7 @@ function play(s, auto, counts) {
       if (x.k === 'case') inc(counts.cases, x.c);
       if (!x.side) inc(counts.stops, x.k);
       if (x.k === 'scene') scenes.push([s.tick, x.title, x.opts]);
-      const opt = x.k === 'lodge' ? (x.rent <= 2 ? 'yes' : 'no') : x.k === 'ryadIn' ? 'yes' : x.def;
+      const opt = x.k === 'lodge' ? (x.rent <= 2 ? 'yes' : 'no') : x.k === 'ryadIn' ? 'yes' : x.k === 'case' && x.c === 'hungry' ? bread(s, auto) : x.def;
       queue(s, 'answer' + x.id, 'answer', { ask: x.id, opt });
     }
     for (const x of s.hero.daylife?.pending || []) assert.notEqual(x.k, 'scene');

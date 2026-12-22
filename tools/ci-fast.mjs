@@ -26,7 +26,7 @@ const FAST = [
   'node tools/day-intents-check.mjs', 'node tools/fall-check.mjs', 'node tools/built-check.mjs 4',
   'node tools/council-check.mjs 2 3', 'node tools/clock-check.mjs', 'node tools/river-fishing-check.mjs',
   'node tools/sea-fishing-check.mjs', 'node tools/campaign-clock-check.mjs', 'node tools/meet-check.mjs 2 3',
-  'node tools/playtest-check.mjs',
+  'node tools/playtest-check.mjs', 'node tools/tale-check.mjs 1 4 2 --only=beast,lights',
 ];
 const N = Math.max(2, availableParallelism());
 const t0 = Date.now(), fails = [];

@@ -19,7 +19,7 @@ const require = createRequire(import.meta.url);
 const SIM = require('../dist/sim.cjs');
 const NUM = process.argv.slice(2).filter(x => /^\d+$/.test(x)), WORLDS = +(NUM[0] || 6), YEARS = +(NUM[1] || 10);
 const repArg = process.argv.find(x => x.startsWith('--report='));
-const BAD = /undefined|NaN|\{|\}|\?\s|^\?|\s\?$|null/;
+const BAD = /undefined|NaN|\{|\}|(^|[\s«(—])\?|null/;
 const hashPick = (s, n) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % n; };
 const WARM = new Map();
 function warm(seed, years) {

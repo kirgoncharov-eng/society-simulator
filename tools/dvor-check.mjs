@@ -16,7 +16,7 @@ import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 const require = createRequire(import.meta.url), SIM = require('../dist/sim.cjs');
 const YARD = ['yard.kinword', 'yard.mischief', 'yard.parent', 'heart.look', 'heart.choose', 'well.talk', 'debt.come', 'rival.harm', 'camp.pot', 'yard.sworn', 'yard.orphan', 'yard.spouse'];
-const BAD = /undefined|NaN|\{|\}|\?\s|^\?|\s\?$|null|\[object/;
+const BAD = /undefined|NaN|\{|\}|(^|[\s«(—])\?|null|\[object/;
 const hp = (s, n) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % n; };
 const ok = (t, at) => assert.ok(!BAD.test(t), `${at}: незаполненный текст «${t}»`);
 const heir = S => S.agents.filter(m => (m.mother === S.hero.id || m.father === S.hero.id) && m.age >= 16).sort((x, y) => y.age - x.age || x.id - y.id)[0];
@@ -29,7 +29,9 @@ function tryAnswers(snap, key, tries, depth) {
     const S = SIM.restore(snap), { x, sc } = sceneAsk(S), H = S._a.get(S.hero.id), P = sc.cast.map(c => S._a.get(c.id));
     const at = `${S.seed} ${key}.${opt}`, sum = () => JSON.stringify([H.wealth.toFixed(1), (H.rep || 0).toFixed(3), P.map(p => [p.wealth.toFixed(1), (p.rep || 0).toFixed(3), (p.trust[H.id] || 0).toFixed(3), (p.bonds && p.bonds[H.id] || [])[0] || ''])]);
     SIM.queueDayIntent(S, { id: 'try:' + key, day: S.tick, revision: 1, kind: 'answer', args: { ask: x.id, opt } }); SIM.step(S);
-    const r = S.intentResults['try:' + key] && S.intentResults['try:' + key].result; assert.ok(r && r.ok, `${at}: ответ не исполнен: ${r && r.why}`);
+    const r = S.intentResults['try:' + key] && S.intentResults['try:' + key].result, left = S.scenes.done.find(s => s.id === sc.id && s.st === 'gone');
+    if (left && sc.cast.some(c => !S._a.has(c.id) || S._a.get(c.id).group !== H.group)) return false; // the world took one of them away that very day: another time
+    assert.ok(r && r.ok, `${at}: ответ не исполнен: ${r && r.why}`);
     ok(r.said || '', at);
     const done = SIM.heroScenes(S).done.find(s => s.id === sc.id); assert.ok(done && done.opt === opt, `${at}: сцена кончилась этим ответом`);
     tries.push({ key, opt, win: done.roll ? done.roll.win : null, said: r.said, sig: sum(), label: x.opts.find(o => o[0] === opt)[1], at: S.seed + ':' + S.tick });
@@ -43,11 +45,14 @@ function tryAnswers(snap, key, tries, depth) {
 }
 function live(i, YEARS) {
   const seed = 20000 + i * 977, y0 = [2, 5, 12, 22][i % 4], S = SIM.newWorld(seed, {});
+  if (Math.floor(i / 4) % 2) S.noTales = true; // half of the lives without the tales of Ш8: they take the room of the rarest requests
   for (let d = 0; d < 360 * y0; d++) SIM.step(S);
   const grown = S.agents.filter(a => a.group && S._g.get(a.group).home && a.age >= 20 && a.age < 50 && S._g.get(a.group).leader !== a.id).sort((a, b) => a.id - b.id);
   // on the old islands the heroes are those who have an old parent or kin elsewhere: a third of the grown there
   const kinly = y0 < 12 ? [] : grown.filter(a => S.agents.some(m => m !== a && m.id !== a.spouse && SIM.kin(m, a) && m.age >= 18 && (m.group !== a.group || (m.age >= 50 && (m.id === a.mother || m.id === a.father)))));
-  const pick = kinly.length ? kinly : grown, h = pick[hp('h' + seed, pick.length)];
+  // and on the oldest of them, those whose own parent is old and near: that request comes to nobody else
+  const aged = y0 < 22 ? [] : grown.filter(a => [a.mother, a.father].some(id => { const m = id && S._a.get(id); return m && m.group === a.group && m.age >= 54 && S._g.get(m.group).leader !== m.id && (m.age >= 60 || !S._a.has(m.spouse)); }));
+  const pick = aged.length ? aged : kinly.length ? kinly : grown, h = pick[hp('h' + seed, pick.length)];
   SIM.setHero(S, h.id); let n = 0;
   const q = (kind, args) => SIM.queueDayIntent(S, { id: 'd' + ++n, day: S.tick, revision: 1, kind, args });
   q('decide', { on: true }); SIM.step(S);
@@ -69,7 +74,7 @@ function live(i, YEARS) {
         if (YARD.includes(sc.key)) {
           for (const c of sc.cast) assert.ok(S._a.get(c.id), `${seed}: ${sc.key}: ${c.role} жив`);
           for (const t of [x.title, ...x.why, ...x.opts.flatMap(o => [o[1], o[2]])]) ok(t, `${seed} ${sc.key}`);
-          if (!tried[sc.key]) { tried[sc.key] = 1; tryAnswers(SIM.serialize(S), sc.key, tries); }
+          if (!tried[sc.key]) { tried[sc.key] = tryAnswers(SIM.serialize(S), sc.key, tries) !== false; }
         }
         tale.push({ t: S.tick, key: sc.key, title: x.title, why: x.why, label: x.opts.find(o => o[0] === opt)[1], id: 'd' + (n + 1) });
       }

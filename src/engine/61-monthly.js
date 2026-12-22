@@ -381,10 +381,10 @@ function groupMonth(S, g) {
 }
 
 // a leader drives out one of ill fame (the rule's own exile, and the hero chief's answer, m84)
-function exileBad(S, g, L, m) {
-  const xev = note(S, 'exile', `${L.name} изгоняет ${nameCase(m, 'accusative')} из «${g.name}»: дурная слава`, m.x, m.y, g.hue, { who: [L.id, m.id], gs: [g.id] }).id;
+function exileBad(S, g, L, m, why = 'дурная слава') {
+  const xev = note(S, 'exile', `${L.name} изгоняет ${nameCase(m, 'accusative')} из «${g.name}»: ${why}`, m.x, m.y, g.hue, { who: [L.id, m.id], gs: [g.id] }).id;
   bond(S, m, L, 'enemy', `${fem(L, 'изгнал', 'изгнала')} меня из «${g.name}»`, 0.5, false, xev);
-  bio(S, m, 'exiled', `${m.sex === 'f' ? 'Изгнана' : 'Изгнан'} из «${g.name}»: дурная слава`, xev);
+  bio(S, m, 'exiled', `${m.sex === 'f' ? 'Изгнана' : 'Изгнан'} из «${g.name}»: ${why}`, xev);
   m.exiledFrom = g.id;
   (m.exiled = m.exiled || {})[g.id] = S.tick;
   returnGoal(S, m, g, L, xev, 'exile');

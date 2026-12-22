@@ -13,7 +13,7 @@ import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { writeFileSync } from 'node:fs';
 const SIM = createRequire(import.meta.url)('../dist/sim.cjs');
-const BAD = /undefined|NaN|\{|\}|\?\s|^\?|\s\?$|null|\[object/;
+const BAD = /undefined|NaN|\{|\}|(^|[\s«(—])\?|null|\[object/;
 const hp = (s, n) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % n; };
 const heir = S => S.agents.filter(m => (m.mother === S.hero.id || m.father === S.hero.id) && m.age >= 16).sort((x, y) => y.age - x.age || x.id - y.id)[0];
 const sceneAsk = S => { for (const x of SIM.heroAsks(S).asks) { const sc = x.k === 'scene' && SIM.heroScenes(S).open.find(s => s.ask === x.id); if (sc) return { x, sc }; } return null; };
