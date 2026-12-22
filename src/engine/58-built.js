@@ -8,10 +8,9 @@ const SEEN_R = 160;             // a village is seen from this far (as an event 
 const SEEN_KEEP = 12;           // years remembered for one village (the first one is always kept)
 const BUILT_STATE = { standing: 'стоит', worn: 'обветшал', ruin: 'в развалинах', burned: 'сгорел' };
 const yearW = t => `${Math.floor(t / 360)}-м году`;
-// the gender of a building's word: «ваша изба», «ваш амбар», «ваше святилище»
-const BUILT_F = new Set(['баня', 'землянка', 'изба', 'пастушья заимка', 'клеть', 'пивоварня', 'мастерская', 'пристань', 'рыбацкая лодка', 'гончарная печь', 'кузня', 'солеварня']);
-const BUILT_N = new Set(['святилище', 'кладбище', 'место схода']);
-const BUILT_PL = new Set(['углежоги']);
+// the gender of a building's word («ваша изба», «ваш амбар», «ваше святилище») by the ending of its first word; the exceptions are named
+const BUILT_G = { 'клеть': 'f', 'пристань': 'f', 'углежоги': 'p', 'вал и ров': 'p' };
+const builtGender = word => BUILT_G[word] || (/^[^ ]*[ая]( |$)/.test(word) ? 'f' : /^[^ ]*[ое]( |$)/.test(word) ? 'n' : 'm');
 
 // the end of the hero's day: is he the head of his village today (to know later what was raised «при вас»)
 function ruledDay(S, a) {
@@ -50,7 +49,7 @@ function builtDay(S) {
 // who a building is to the hero, in words
 function builtFor(S, g, b) {
   const H = S.hero, a = H && S._a.get(H.id), word = buildWordOf(b), y = yearW(b.built || 0);
-  const gn = BUILT_F.has(word) ? 'f' : BUILT_N.has(word) ? 'n' : BUILT_PL.has(word) ? 'p' : 'm';
+  const gn = builtGender(word);
   const put = { f: 'поставлена', n: 'поставлено', p: 'поставлены', m: 'поставлен' }[gn], yours = { f: 'ваша', n: 'ваше', p: 'ваши', m: 'ваш' }[gn];
   const out = { word, year: Math.floor((b.built || 0) / 360), state: BUILT_STATE[b.state] || b.state, mine: '', line: '' };
   if (!a) { out.line = `${capW(word)} ${put} в ${y}`; return out; }
