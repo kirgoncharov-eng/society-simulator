@@ -98,6 +98,7 @@ function sceneCheck(S, sc) {
 function scenesDay(S) {
   const H = S.hero; if (!H || H.dead || !H.decide) return;
   const a = S._a.get(H.id); if (!a) return;
+  stonesDay(S, a); // Ш7: the thread of the stones (58-stones)
   chronDay(S, a); // Ш6: the season's line, a black swan, a heavy turn (58-chronicler)
   const Z = S.scenes;
   if (Z) for (const sc of Z.open.slice()) {
@@ -185,7 +186,7 @@ function sceneResolve(S, a, x, opt, late, said) {
   sceneDo(S, sc, eff);
   if (sc.roll && !sc.roll.win) chronHeavy(S, 'не вышло задуманное'); // Ш6: a hard fork, then a quiet season
   const words = sceneText(S, sc, text) || sceneText(S, sc, (def.opts.find(p => p.id === opt) || {}).label);
-  const g = S._g.get(sc.g), P = g && g.home ? g.home : a;
+  const g = S._g.get(sc.g), P = (def.at && def.at(S, sc.c, sc)) || (g && g.home ? g.home : a);
   sc.ev = (def.loud ? log : note)(S, 'arc', words, P.x, P.y, g ? g.hue : 0, { who: [a.id, ...Object.values(sc.cast)], gs: g ? [g.id] : [], ...(def.private && { secret: 'confidence', know: [a.id] }), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean).join('; ') || undefined, causes: [sc.c.ev, sc.c.disclosure, sc.c.silence && oathById(S, sc.c.silence)?.ev].filter(Boolean) }).id;
   sceneKeep(S, sc);
   const St = S.stats.scenes || (S.stats.scenes = {}); St.done = (St.done || 0) + 1;
@@ -200,6 +201,7 @@ function sceneResolve(S, a, x, opt, late, said) {
 //   · ['oathEnd', '=key', 'freed'|'void'|'broken', why] the word ends by the scene (Ш5, «узы»); an option's do may be (S, c, sc, a) -> list
 //   · ['word', kind, A, B, {what}, days|null, '=wit'?] a native word (vote, surety, testament) · ['mend', A, B, why] a feud laid down
 //   · ['herd', A, B, n] cattle from A to B · ['spend', A, v] grain eaten at A's table · ['find', A, v] nobody's grain found (Ш5, «мир»)
+//   · ['stones', mode, x?] the thread of the stones (Ш7)
 //   · ['quit', A, B] A's debt of kindness to B is over (Ш5, «двор») · ['swan', mode] a black swan ends by the hero's answer (Ш6)
 function sceneVal(sc, v) { return typeof v === 'string' && v[0] === '=' ? sc.c[v.slice(1)] : v; }
 function sceneDo(S, sc, eff) {
@@ -255,6 +257,7 @@ function sceneDo(S, sc, eff) {
     else if (k === 'find') { const A = P(e[1]); if (A) A.wealth += Math.max(0, sceneVal(sc, e[2])); } // ['find', A, v]: grain that was nobody's comes to A (a dead man's lost store)
     else if (k === 'spend') { const A = P(e[1]); if (A) A.wealth -= Math.max(0, Math.min(sceneVal(sc, e[2]), A.wealth)); } // ['spend', A, v]: grain eaten at A's table
     else if (k === 'quit') { const A = P(e[1]), B = P(e[2]), b = A && B && bondOf(A, B); if (b && b[0] === 'debt') delete A.bonds[B.id]; } // ['quit', A, B]: A no longer owes B a kindness (Ш5, «двор»)
+    else if (k === 'stones') stonesDo(S, sc, e[1], e[2]); // ['stones', mode, x?]: the thread of the stones (Ш7, 58-stones)
     else if (k === 'swan') swanEnd(S, sc, e[1]); // ['swan', mode]: the black swan ends the way the hero chose (Ш6, 58-chronicler)
     else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
     else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathPay(S, o, e[2] === 'all' ? Infinity : sceneVal(sc, e[2])); }
