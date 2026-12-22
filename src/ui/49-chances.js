@@ -216,6 +216,22 @@ function heroChancesHtml() {
   </details>`;
 }
 
+// The left column is shared: «На уме» on top, then the letter of news (#campNote), then waiting questions (#campAsks) and
+// the hero's card. The list gives up its lower rows, so nothing covers a button and its upper rows never move.
+function chancesPlace(box) {
+  const seen = el => !!(el && !el.hidden && el.getClientRects().length), px = v => `${Math.round(v)}px`;
+  const note = $('campNote'), on = seen(box), letter = seen(note);
+  let top = '';
+  if (on) {
+    const y = box.offsetTop, low = [$('campAsks'), $('campHeroCard')].filter(seen).map(el => el.getBoundingClientRect().top);
+    const room = Math.min(innerHeight, ...low) - 8 - (letter ? note.offsetHeight + 8 : 0) - y;
+    const was = box.style.getPropertyValue('--ch-room'), now = px(Math.max(150, room));
+    if (was !== now) box.style.setProperty('--ch-room', now);
+    if (letter) top = px(y + box.offsetHeight + 8);
+  }
+  if (note && note.style.top !== top) note.style.top = top;
+}
+
 /* ----- 2. Non-blocking HUD widget (#campChances, hidden when empty / drawer open / scene or talk active) ----- */
 function chancesTick() {
   let box = CHANCE_UI.box || $('campChances');
@@ -241,6 +257,7 @@ function chancesTick() {
 
   if (hide) {
     if (box) box.hidden = true;
+    chancesPlace(box);
     return;
   }
   if (!box) {
@@ -262,6 +279,7 @@ function chancesTick() {
       </header>
       ${CHANCE_UI.min ? '' : `<div class="ch-body">${chanceListHtml(rows, false)}</div>`}`;
   }
+  chancesPlace(box);
 }
 
 /* ----- 3. Map focus & pins for 'where' (uses ONLY cached CHANCE_UI.rows — never polls SIM in rAF!) ----- */
