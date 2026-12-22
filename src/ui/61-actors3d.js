@@ -439,7 +439,10 @@ function workStrikePose(phase) {
 }
 
 // Р1: Fast spatial-hash pairwise separation across all visible villagers so two people NEVER fuse at d = 0
-function separateVillagerActors3D(entries) {
+// Use the same spatial buckets as collision separation. Two neighbours who
+// really overlap in time at a social stop can look at one another.
+const SOCIAL_STOPS = new Set(['kin', 'bench', 'tavern', 'inn', 'spin', 'thing']);
+function separateVillagerActors3D(entries, dt) {
   const n = entries.length;
   if (n < 2) return;
   const minD = 2.15;
@@ -472,6 +475,12 @@ function separateVillagerActors3D(entries) {
             if (eb.aboard || eb.act.hidden) continue;
             let dx = eb.act.x - ea.act.x, dz = eb.act.z - ea.act.z;
             let d2 = dx * dx + dz * dz;
+            if (pass === 1 && d2 > 0.1 && d2 < 30 && playing && !reduce &&
+                SOCIAL_STOPS.has(ea.life?.doing) && SOCIAL_STOPS.has(eb.life?.doing) &&
+                ea.g && ea.g === eb.g && ea.life.tick === eb.life.tick) {
+              if (!ea.look || d2 < ea.look.d2) ea.look = { d2, yaw: Math.atan2(dx, dz) };
+              if (!eb.look || d2 < eb.look.d2) eb.look = { d2, yaw: Math.atan2(-dx, -dz) };
+            }
             if (d2 >= minD2) continue;
             let ux, uz, d;
             if (d2 < 1e-4) {
@@ -498,6 +507,7 @@ function separateVillagerActors3D(entries) {
     for (let i = 0; i < n; i++) {
       const e = entries[i];
       if (e.aboard || e.act.hidden) continue;
+      if (e.look) e.act.yaw = lerpAngle3D(e.act.yaw, e.look.yaw, 1 - Math.exp(-dt * 3));
       if (pushOutOfObstacles3D(e.act.x, e.act.z, 1.35, null, _tmpObs)) {
         e.act.x = _tmpObs.x; e.act.z = _tmpObs.z;
       }
@@ -584,11 +594,12 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
   // Determine hidden (indoors) vs clean outdoor target
   let hidden = !aboard && life.pose === 'inside';
   let tx = rawX, tz = rawZ, preferYaw = null, chopTarget = null, workTarget = null;
-  const wantsFish = !hidden && !aboard && isFishingAtBank(plan, S.minute);
-  const wantsCraftRod = !hidden && !aboard && !wantsFish && isCraftingRod(plan, S.minute);
-  const wantsChop = !hidden && !aboard && !wantsFish && !wantsCraftRod && life.pose !== 'sit' && isChoppingWood(a, plan, life, S.minute);
-  const wantsWork = !hidden && !aboard && !wantsFish && !wantsCraftRod && !wantsChop && life.pose !== 'sit' && isWorkingFieldOrBuild(a, plan, life, S.minute);
-  const wantsCarpentry = wantsWork && isBuildingTimberSite(W0, a, plan, S.minute);
+  const minute = life.minute ?? S.minute;
+  const wantsFish = !hidden && !aboard && isFishingAtBank(plan, minute);
+  const wantsCraftRod = !hidden && !aboard && !wantsFish && isCraftingRod(plan, minute);
+  const wantsChop = !hidden && !aboard && !wantsFish && !wantsCraftRod && life.pose !== 'sit' && isChoppingWood(a, plan, life, minute);
+  const wantsWork = !hidden && !aboard && !wantsFish && !wantsCraftRod && !wantsChop && life.pose !== 'sit' && isWorkingFieldOrBuild(a, plan, life, minute);
+  const wantsCarpentry = wantsWork && isBuildingTimberSite(W0, a, plan, minute);
 
   if (!hidden && !aboard) {
     if (wantsFish) {
@@ -638,10 +649,13 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
   }
 
   let act = V3.actors.get(a.id);
-  const snapDist = effectiveMode === 'years' ? 40 : 185;
+  // A change of overview stop is a cut, never a dash through buildings.
+  // The last few steps at the same site have a human, camera-aware pace.
+  const calm = !!life.overview;
+  const snapDist = calm ? 8 : effectiveMode === 'years' ? 40 : 185;
   if (!act) {
     act = {
-      x: tx, z: tz,
+      x: tx, z: tz, overview: calm,
       yaw: preferYaw !== null ? preferYaw : ((a.id * 1.7) % (Math.PI * 2)) - Math.PI,
       phase: (a.id * 0.9) % (Math.PI * 2),
       walkMix: 0,
@@ -670,11 +684,14 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
   }
 
   const dxT = tx - act.x, dzT = tz - act.z, distT = Math.hypot(dxT, dzT);
-  if (reduce || distT > snapDist) {
+  const leavingOverview = act.overview && !calm;
+  act.overview = calm;
+  if (reduce || !playing || leavingOverview || distT > snapDist) {
     act.x = tx; act.z = tz;
     act.walkMix = 0;
     act.chopping = wantsChop;
     act.digging = wantsWork;
+    act.fishing = wantsFish; act.crafting = wantsCraftRod; act.carpentry = wantsCarpentry;
     if (preferYaw !== null) act.yaw = preferYaw;
     return act;
   }
@@ -683,9 +700,11 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
   const smoothRate = aboard ? 11.0 : (effectiveMode === 'scene' ? 7.5 : 10.0);
   const alpha = 1 - Math.exp(-dt * smoothRate);
   let moveX = dxT * alpha, moveZ = dzT * alpha;
-  const maxStep = (aboard ? 95 : (effectiveMode === 'scene' ? 45 : 75)) * dt;
+  const pace = calm ? Math.min(3.2, 18 / Math.max(0.01, routePixels({ x: act.x, y: act.z })))
+    : aboard ? 95 : effectiveMode === 'scene' ? 45 : 75;
+  const maxStep = pace * dt;
   const moveLen = Math.hypot(moveX, moveZ);
-  if (moveLen > maxStep && maxStep > 0.05) {
+  if (moveLen > maxStep && (calm || maxStep > 0.05)) {
     const sc = maxStep / moveLen;
     moveX *= sc; moveZ *= sc;
   }
@@ -730,17 +749,29 @@ function stepVillagerActor3D(W0, a, rawX, rawZ, plan, life, aboard, dt, now) {
   act.carpentry = digNow && wantsCarpentry;
   act.fishing = fishNow;
   act.crafting = craftNow;
+  // Pause at the top of a finished stroke, not halfway through the swing.
+  if (playing && !reduce && act.rest > 0) act.rest = Math.max(0, act.rest - dt);
   if (chopNow) {
     act.walkMix = 0;
     if (!Number.isFinite(act.chopPhase)) act.chopPhase = 0.62 + (a.id % 5) * 0.07;
-    if (typeof playing !== 'undefined' && playing && !reduce) {
-      act.chopPhase = (act.chopPhase + dt * 1.15) % 1;
+    if (playing && !reduce && !act.rest) {
+      const previous = act.chopPhase;
+      act.chopPhase = (act.chopPhase + dt * (0.78 + (a.id % 7) * 0.045)) % 1;
+      if (calm && act.chopPhase < previous) {
+        act.strokes = (act.strokes || 0) + 1;
+        if (act.strokes % (3 + a.id % 4) === 0) act.rest = 0.7 + (a.id % 5) * 0.21;
+      }
     }
   } else if (digNow) {
     act.walkMix = 0;
     if (!Number.isFinite(act.workPhase)) act.workPhase = 0.45 + (a.id % 7) * 0.09;
-    if (typeof playing !== 'undefined' && playing && !reduce) {
-      act.workPhase = (act.workPhase + dt * 0.92) % 1;
+    if (playing && !reduce && !act.rest) {
+      const previous = act.workPhase;
+      act.workPhase = (act.workPhase + dt * (0.64 + (a.id % 9) * 0.035)) % 1;
+      if (calm && act.workPhase < previous) {
+        act.strokes = (act.strokes || 0) + 1;
+        if (act.strokes % (3 + a.id % 4) === 0) act.rest = 0.7 + (a.id % 5) * 0.21;
+      }
     }
   } else if (fishNow || craftNow) {
     act.walkMix = 0;
@@ -761,7 +792,9 @@ function stepKidActor3D(W0, kd, idx, dt, now) {
   const seed = (kd.kid.born * 0.13 + (kd.kid.mother || 0) * 1.7 + idx * 2.1);
   let tx = kd.x, tz = kd.y;
   if (kd.pose === 'play') {
-    const ang = (reduce ? 0 : now * 0.0020) + seed;
+    // Short bursts of play separated by rests, independent of calendar speed.
+    const t = (V3.kidActors.get(kd.key)?.playTime || 0);
+    const ang = seed + (reduce ? 0 : Math.sin(t * 1.4 + seed) * 1.2 + Math.sin(t * 0.43));
     const rad = age < 6 ? 1.0 : 1.5;
     tx += Math.cos(ang) * rad;
     tz += Math.sin(ang) * rad;
@@ -777,12 +810,14 @@ function stepKidActor3D(W0, kd, idx, dt, now) {
   }
   act.lastSeen = now;
   const dxT = tx - act.x, dzT = tz - act.z, distT = Math.hypot(dxT, dzT);
-  if (reduce || distT > 70) {
+  if (playing && !reduce) act.playTime = (act.playTime || 0) + dt;
+  if (reduce || !playing || distT > (kd.overview ? 8 : 70)) {
     act.x = tx; act.z = tz; act.walkMix = 0;
     return act;
   }
   const prevX = act.x, prevZ = act.z;
-  const alpha = 1 - Math.exp(-dt * 9.0);
+  const pace = kd.overview ? Math.min(3.5, 18 / Math.max(0.01, routePixels(kd))) : Infinity;
+  const alpha = Math.min(1 - Math.exp(-dt * 9.0), kd.overview ? pace * dt / Math.max(0.001, distT) : 1);
   act.x += dxT * alpha; act.z += dzT * alpha;
   if (pushOutOfObstacles3D(act.x, act.z, 1.25, null, _tmpObs)) {
     act.x = _tmpObs.x; act.z = _tmpObs.z;
@@ -793,7 +828,7 @@ function stepKidActor3D(W0, kd, idx, dt, now) {
   if (stepDist > 0.02) {
     act.yaw = lerpAngle3D(act.yaw, Math.atan2(stepDx, stepDz), 1 - Math.exp(-dt * 10));
   }
-  const moving = kd.pose !== 'sit' && (kd.pose === 'play' || speed > 0.5);
+  const moving = kd.pose !== 'sit' && speed > 0.5;
   const targetWalk = moving ? Math.min(1, Math.max(kd.pose === 'play' ? 0.85 : 0, speed / 3.0)) : 0;
   act.walkMix += (targetWalk - act.walkMix) * (1 - Math.exp(-dt * 11));
   if (act.walkMix > 0.04) {

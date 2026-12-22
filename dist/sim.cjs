@@ -7522,6 +7522,7 @@ function daylightHours(tick) {
 function prepareDay(S) {
   const end = restore(serialize(S)), plans = new Map();
   step(end, plans);
+  staggerVillageDay(S, plans);
   dayLife(end, plans); // Ж3: errands, meals, visits, evenings and children of the watched day (55-day-life.js)
   preparedDayEnds.set(S, { end, params: JSON.stringify(S.params), dayWork: S.dayWork });
   return { end, plans };
@@ -7717,6 +7718,8 @@ function planMovement(S, a, tx, ty, trip, shelter, house, light, fordRisk, plans
         child: { born: outing.child.k.t, mother: outing.child.k.mo, father: outing.child.k.fa, relation: outing.child.role,
           minutes: outing.child.minutes, approach: { points: outing.child.approach.points, distances: outing.child.approach.distances, length: outing.child.approach.length } }
       } : {}) } } : {}),
+      ...(regular && !trip && !a.haul && !outing && house && !house.ruined &&
+          !route.backCrossings.length ? { localShift: true } : {}),
       commuteMinutes: a.commute,
       blocked: a._workBlocked
     });
@@ -8470,6 +8473,62 @@ function seaFishingView(S, group) {
   const g = S._g.get(group);
   return g?.home ? { launch: launchPoint(S, g),
     boats: (g.fishingBoats || []).map(b => ({ ...b })), pierSite: g.site?.kind === 'pier' ? g.site : null } : null;
+}
+/* Ч3. The village at two scales. Only observed plans, never the world's clock,
+   production, tracked crossings or orders. A day in overview has one main stop
+   per local worker. Only settled moments can be shown, never a future visit. */
+const EARLY_WORK = new Set(['herd', 'hay', 'wood', 'farm', 'water', 'gather']);
+const SHOP_WORK = new Set(['craft', 'lead', 'pray', 'trade', 'forgeIron', 'firePots', 'boilSalt', 'smeltIron']);
+
+// Leave half the shift (at least two hours if available) intact. The journey
+// still takes exactly the same time in either direction. A family shares a
+// habitual offset, with individual variation and a smaller day-to-day shift.
+function staggerVillageDay(S, plans) {
+  const wet = ['rain', 'storm'].includes(S.weather?.kind);
+  const winter = seasonOf(S.tick, S.climate) === 0;
+  for (const [id, p] of plans) {
+    if (!p.localShift || !p.route || p.leave == null || p.workSegments || p.mapFishing ||
+        p.fishing || p.sea || p.blocked || id === S.hero?.id || p.kind === 'rite') continue;
+    const span = p.leave - p.arrive;
+    if (span <= 120) continue;
+    const family = lifeHash(p.home, 0, 30), own = lifeHash(id, 0, 31);
+    const offset = EARLY_WORK.has(p.kind) ? 0 : SHOP_WORK.has(p.kind) ? 70 : 30;
+    const start = offset + 42 * family + 34 * own + 14 * lifeHash(id, S.tick, 32) + (wet ? 18 : 0);
+    const end = 14 * family + 75 * lifeHash(id, 0, 33) + 20 * lifeHash(id, S.tick, 34) + (wet ? 25 : 0);
+    const scale = Math.min(winter ? 0.65 : 1, Math.min(span - 120, span / 2) / (start + end));
+    const later = Math.floor(start * scale), earlier = Math.floor(end * scale);
+    p.depart += later; p.arrive += later;
+    p.leave -= earlier; p.finish -= earlier;
+  }
+}
+
+// A representative stop, not an additional trip. Return null for continuous
+// travel, ceremonies, an order or a gathering that needs the exact clock.
+function villageMoment(plan, id, day, minute) {
+  if (!plan || plan.kind === 'rite' || (LIFE_TRIPS.has(plan.kind) && plan.kind !== 'delivery') || plan.sea ||
+      plan.workSegments || plan.mapFishing || plan.dayWork || plan.legs || plan.segments ||
+      plan.custom || plan.kind === 'carried' || (plan.route && plan.leave == null)) return null;
+  const visits = plan.visits || [];
+  const seed = plan.with ?? (plan.kid ? plan.kid.born * 31 + (plan.kid.mother || 0) : id);
+  // Don't send everyone home at midnight. Until today's stop, the caller
+  // keeps the last observed place or the opening position on a fresh load.
+  const work = plan.route && plan.kind !== 'home' && plan.leave > plan.arrive;
+  let at = work ? plan.arrive : 0;
+  let chosen = false;
+  for (const v of visits) {
+    if (v.at > minute) break;
+    if (v.kind === 'thing' && minute <= v.back) return null;
+    if (v.kind === 'thing' || v.kind === 'meal' || v.kind === 'bath') continue;
+    // A stable preference keeps regulars at a well or gate recognisable.
+    if (work && (v.at < plan.arrive || lifeHash(seed, Math.floor(day / 12), 35) > 0.16)) continue;
+    if (v.at < minute && (v.kind === 'play' || !chosen)) { at = Math.min(v.at + 1, v.back); chosen = true; }
+  }
+  if (minute < at) return { pending: true };
+  const point = { minute: at };
+  routinePosition(plan, at, point);
+  point.doing = routineDoing(plan, at);
+  point.pose = LIFE_POSE[point.doing] || 'stand';
+  return point;
 }
 /* С1.1 — one detour from the hero's timber shift to an existing common field. */
 const FIELD_HELP_MINUTES = 90;
@@ -25618,7 +25677,7 @@ function restore(str) {
   return S;
 }
 
-return { heroChronicle, swanStage, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { heroChronicle, swanStage, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

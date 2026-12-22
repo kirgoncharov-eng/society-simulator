@@ -1038,16 +1038,16 @@ function draw(now) {
   // Ж3: village children from daily plans in scene/days mode (excluding 'carried' & 'inside'), fallback in years mode
   const useKidPlans = detailed && (dayWatch || effectiveMode === 'days') && hasDailyView() && typeof collectDailyKids === 'function';
   if (useKidPlans) {
-    const kids = collectDailyKids(S);
+    const kids = collectDailyKids(S, now);
     for (let i = 0; i < kids.length; i++) {
       const kd = kids[i], age = kd.kid.age || 0;
       const rad = px(base * (age < 6 ? 0.48 : age < 12 ? 0.58 : 0.72));
       let kx = kd.x, ky = kd.y;
-      if (kd.pose === 'play' && !reduce) {
+      if (kd.pose === 'play' && !reduce && playing) {
         const ang = now * 0.0022 + kd.kid.born * 0.13 + i * 2.1;
         kx += Math.cos(ang) * 1.3; ky += Math.sin(ang) * 1.3;
       }
-      ctx.globalAlpha = who ? .3 : .92;
+      ctx.globalAlpha = (who ? .3 : .92) * (kd.alpha ?? 1);
       ctx.fillStyle = kd.g ? hueC(kd.g.hue, 1, 14) : rgba(C.muted, .85);
       ctx.beginPath(); ctx.arc(kx, ky, rad, 0, 7); ctx.fill();
       if (kd.pose === 'sit' && view.z >= 1.5) {
@@ -1070,10 +1070,10 @@ function draw(now) {
   const selBondTags = selA ? drawSelectedBonds(ctx, S, selA, px, mapLens === 'bonds') : [];
   for (const a of people) {
     const plan = (dayWatch || effectiveMode === 'days') && hasDailyView() && dailyRoutes.get(a.id);
-    const life = plan && typeof agentLifeState === 'function' ? agentLifeState(plan, S.minute) : { doing: null, pose: 'stand' };
+    const life = D.get(a.id)?.stop || agentLifeState(plan, S.minute);
     if (life.pose === 'inside') continue;
     const d = D.get(a.id), g = a.group && S._g.get(a.group), r = px(base * (1 + 1.3 * a.status / (a.status + 10)));
-    ctx.globalAlpha = who && !who.has(a.id) ? .3 : 1;
+    ctx.globalAlpha = (who && !who.has(a.id) ? .3 : 1) * (life.alpha ?? 1);
     ctx.fillStyle = a.thrall ? (C.dark ? '#7e838a' : '#787c82') : a.captive ? (C.dark ? '#9c7864' : '#805a48') : g ? hueC(g.hue, 1, (a.energy - .5) * 16) : rgba(C.muted, .85);
     ctx.beginPath(); ctx.arc(d.x, d.y, life.pose === 'sit' ? r * 0.92 : r, 0, 7); ctx.fill();
     if (life.pose === 'sit' && view.z >= 1.5) {
@@ -1084,7 +1084,7 @@ function draw(now) {
     if (a.thrall) { ctx.strokeStyle = C.dark ? '#2b2f36' : '#2c3036'; ctx.lineWidth = px(1.2); ctx.beginPath(); ctx.arc(d.x, d.y, r + px(1.2), 0, 7); ctx.stroke(); }
     if (a.captive) { ctx.strokeStyle = C.dark ? '#d8c2a8' : '#3a2a20'; ctx.lineWidth = px(1.1); ctx.beginPath(); ctx.moveTo(d.x - r, d.y + r + px(1.5)); ctx.lineTo(d.x + r, d.y + r + px(1.5)); ctx.stroke(); }
     if (a.res > .6) { ctx.strokeStyle = C.red; ctx.lineWidth = px(1); ctx.stroke(); }
-    const chopping2D = typeof isChoppingWood === 'function' && isChoppingWood(a, plan, life, S.minute);
+    const chopping2D = typeof isChoppingWood === 'function' && isChoppingWood(a, plan, life, life.minute ?? S.minute);
     const delivering2D = typeof isDeliveringWood === 'function' && isDeliveringWood(plan, S.minute);
     if ((a.job === 'water' && a.wc) || life.doing === 'water') { ctx.fillStyle = C.dark ? '#6ab0e0' : '#3d86c6'; ctx.fillRect(d.x - px(2.5), d.y - r - px(6), px(5), px(4)); }
     if (delivering2D || (!chopping2D && a.load > 0.3)) {
