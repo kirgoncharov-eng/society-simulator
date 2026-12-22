@@ -827,7 +827,7 @@ function updateNatureG6Weather3D(W0, season) {
   const g6 = V3.g6;
   if (!g6 || !W0) return;
   const lod = V3.lod ?? 2;
-  const wet = season !== 0 && (W0.weather?.kind === 'rain' || W0.weather?.kind === 'storm');
+  const wet = V3.air.puddles;
   const key = `${W0.seed}|${wet ? 1 : 0}|${lod}|${V3.objBuilds || 0}|${V3.padKey || ''}`;
   if (key === g6.weatherKey) return;
   g6.weatherKey = key;
