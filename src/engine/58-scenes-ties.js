@@ -130,7 +130,7 @@ sceneAdd({
     { id: 'a', label: 'Подождать до следующей жатвы', then: '{debtor} будет должен по-прежнему, но выдохнет.',
       do: [['oathDue', '=word', 180], ['trust', 'debtor', 'hero', 0.06]], say: '{hero} даёт {debtor.dat} отсрочку по долгу' },
     { id: 'b', label: 'Простить долг', then: 'Зерна не вернёте. {debtor} этого не забудет, и деревня тоже.',
-      do: [['oathEnd', '=word', 'freed', '{hero} {hero?простил|простила} долг'], ['trust', 'debtor', 'hero', 0.15], ['bond', 'debtor', 'hero', 'debt', 'простил долг, когда нечем было отдать', 0.5], ['rep', 'hero', 0.02]],
+      do: [['oathEnd', '=word', 'freed', '{hero} {hero?простил|простила} долг'], ['trust', 'debtor', 'hero', 0.15], ['bond', 'debtor', 'hero', 'debt', '{hero?простил|простила} долг, когда нечем было отдать', 0.5], ['rep', 'hero', 0.02]],
       say: '{hero} прощает {debtor.dat} долг: {=v} зерна' },
     { id: 'c', label: 'Взять, что есть ({=takeT}), остальное — до жатвы', then: 'Своё вернёте частью сейчас. {debtor} останется почти ни с чем.',
       need: (S, c) => c.take >= 0.5,
@@ -161,7 +161,7 @@ sceneAdd({
   why: (S, c) => [`слово ${c.deadGen} перешло к {heir.dat}: ${c.wordText}`, `у {heir.gen} ${c.hh}`, c.wits.length ? `видоки: ${c.witNames}` : 'видоков не было'],
   opts: [
     { id: 'a', label: 'Простить долг в память о покойном', then: 'Зерна не будет. {heir} запомнит, как вы обошлись с семьёй.',
-      do: [['oathEnd', '=word', 'freed', 'долг прощён в память о покойном'], ['trust', 'heir', 'hero', 0.2], ['bond', 'heir', 'hero', 'debt', 'простил долг покойного', 0.5], ['rep', 'hero', 0.02]],
+      do: [['oathEnd', '=word', 'freed', 'долг прощён в память о покойном'], ['trust', 'heir', 'hero', 0.2], ['bond', 'heir', 'hero', 'debt', '{hero?простил|простила} долг покойного', 0.5], ['rep', 'hero', 0.02]],
       say: '{hero} прощает {heir.dat} долг {=deadGen}' },
     { id: 'b', label: 'Взять половину ({=halfT}), остальное простить', then: 'Честно для обоих. Если у {heir.gen} есть зерно.',
       need: (S, c, sc) => S._a.get(sc.cast.heir).wealth >= c.half + 1,
@@ -171,7 +171,7 @@ sceneAdd({
       do: [['trust', 'heir', 'hero', -0.02]], say: '{hero} напоминает {heir.dat}: долг {=deadGen} теперь на {heir?нём|ней}' },
     { id: 'd', label: 'Потребовать всё сейчас, при родне', then: 'Своё вернёте. Но требовать долг на тризне — это запомнят.',
       need: (S, c, sc) => S._a.get(sc.cast.heir).wealth >= 1,
-      do: [['oathPay', '=word', 'all'], ['trust', 'heir', 'hero', -0.12], ['bond', 'heir', 'hero', 'rival', 'требовал долг на тризне', 0.4], ['rep', 'hero', -0.02]],
+      do: [['oathPay', '=word', 'all'], ['trust', 'heir', 'hero', -0.12], ['bond', 'heir', 'hero', 'rival', '{hero?требовал|требовала} долг на тризне', 0.4], ['rep', 'hero', -0.02]],
       say: '{hero} требует с {heir.gen} долг {=deadGen} прямо после тризны' }
   ],
   def: 'c', days: 3
@@ -203,7 +203,7 @@ sceneAdd({
     { id: 'c', label: 'Сказать, что ничего об этом не знаете', then: (S, c) => c.wits.length ? 'Видоки живы. Отпираться при них — нарушить слово рода.' : 'Видоков нет. Может, и сойдёт, но {creditor} не простит.',
       do: (S, c) => c.wits.length ? [['oathEnd', '=word', 'broken', 'наследник отпёрся от слова при живых видоках']] : [],
       roll: { p: (S, c) => c.wits.length ? 0 : 0.6,
-        win: [['oathEnd', '=word', 'void', 'наследник не признал слова, а видоков не было'], ['bond', 'creditor', 'hero', 'rival', 'отпёрся от отцова слова', 0.4], ['trust', 'creditor', 'hero', -0.15]],
+        win: [['oathEnd', '=word', 'void', 'наследник не признал слова, а видоков не было'], ['bond', 'creditor', 'hero', 'rival', '{hero?отпёрся|отпёрлась} от отцова слова', 0.4], ['trust', 'creditor', 'hero', -0.15]],
         winSay: '{hero} не признаёт слова {=deadName}; видоков нет, и {creditor} уходит ни с чем, но с обидой',
         lose: [['oathEnd', '=word', 'broken', 'наследник отпёрся от слова, но ему не поверили']], loseSay: '{hero} отпирается от слова {=deadName}, но ему не верят: люди помнят, что было обещано' } }
   ],
@@ -234,7 +234,7 @@ sceneAdd({
       do: [['grain', 'hero', 'borrower', '=bn'], ['oathGrain', 'borrower', 'hero', '=bn', '=due'], ['trust', 'borrower', 'hero', 0.05]],
       say: '{hero} даёт {borrower.dat} {=bnT} зерна до жатвы на слово' },
     { id: 'b', label: 'Дать {=halfT} даром', then: 'Меньше, но без долга. Такое помнят.',
-      do: [['grain', 'hero', 'borrower', '=half'], ['trust', 'borrower', 'hero', 0.1], ['bond', 'borrower', 'hero', 'debt', 'дал зерна даром в трудную весну', 0.4]],
+      do: [['grain', 'hero', 'borrower', '=half'], ['trust', 'borrower', 'hero', 0.1], ['bond', 'borrower', 'hero', 'debt', '{hero?дал|дала} зерна даром в трудную весну', 0.4]],
       say: '{hero} даёт {borrower.dat} {=halfT} зерна даром' },
     { id: 'c', label: 'Отказать: самим едва хватает', then: '{borrower} запомнит отказ.',
       do: [['trust', 'borrower', 'hero', -0.05]], say: '{hero} отказывает {borrower.dat}: самим едва хватает' }

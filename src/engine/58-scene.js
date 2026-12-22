@@ -40,6 +40,29 @@ function dramaPick(S, key, list) { return list.length ? list[Math.floor(dramaRol
 //   title, why, opts: [{ id, label, then, need?, do?, roll?: { p, win, lose, winSay, loseSay }, say }], def, days, p? }
 // text is a template ({role}, {role.dat}, {role?он|она}, {=key}) or a function (S, c, cast) -> text
 function sceneAdd(def) { SCENES[def.key] = def; return def; }
+// other words for a scene that comes often (58-scenes-voices): key -> [{ if?, title, why, label: {opt}, then: {opt}, say: {opt | 'opt+' | 'opt-'} }]
+const SCENE_VOICES = {};
+function sceneVoices(key, list) { SCENE_VOICES[key] = (SCENE_VOICES[key] || []).concat(list); }
+// the voice heard least of those that fit (0 is the scene's own words); equal ones go in an order of this world. No die is thrown
+function sceneVoice(S, sc) {
+  const V = SCENE_VOICES[sc.key]; if (!V) return 0;
+  const n = (S.scenes.voice || (S.scenes.voice = {}))[sc.key] || (S.scenes.voice[sc.key] = []);
+  let best = 0, bw = Infinity;
+  for (let i = 0; i <= V.length; i++) {
+    if (i && V[i - 1].if && !V[i - 1].if(S, sc.c, sc)) continue;
+    const w = (n[i] || 0) + randomAt(hash32(`${S.seed}|voice|${sc.key}|${i}`)) * 0.9;
+    if (w < bw) { best = i; bw = w; }
+  }
+  for (let i = 0; i <= V.length; i++) n[i] = (n[i] || 0) + (i === best ? 1 : 0);
+  return best;
+}
+// a text of the scene in its voice: part 'title' | 'why' | 'label' | 'then' | 'say', o the answer's id (or 'a+' / 'a-' for a roll)
+function sceneSay(sc, part, base, o) {
+  const v = sc.v && (SCENE_VOICES[sc.key] || [])[sc.v - 1], t = v && (o === undefined ? v[part] : v[part] && v[part][o]);
+  return t == null ? base : t;
+}
+// a bond's reason is told by the one who bears it («замирил меня с соседом»): in a scene it stands in quotes
+const sceneQuote = t => (t ? `«${t.replace(/«/g, '„').replace(/»/g, '“')}»` : '');
 const sceneState = S => S.scenes || (S.scenes = { id: 0, last: -1e9, open: [], done: [], mem: {} });
 const scenePerson = (S, sc, role) => role === 'hero' ? S._a.get(S.hero.id) : S._a.get(sc.cast[role]);
 const SCENE_CASE = { gen: 'genitive', dat: 'dative', acc: 'accusative', ins: 'instrumental', pre: 'prepositional' };
@@ -117,14 +140,15 @@ function sceneOpen(S, def, c, a) {
   if (sceneCheck(S, sc)) return null;
   sceneState(S); // prep may write the scenes' memory, and this may be the hero's very first scene
   if (def.prep && def.prep(S, c, sc, a) === false) return null; // what follows from who was cast: amounts, witnesses
-  const opts = [];
-  for (const o of def.opts) if (!o.need || o.need(S, c, sc, a)) opts.push([o.id, sceneText(S, sc, o.label), sceneText(S, sc, o.then)]);
-  if (!opts.some(o => o[0] === def.def)) return null;
-  const Z = sceneState(S);
+  const can = def.opts.filter(o => !o.need || o.need(S, c, sc, a));
+  if (!can.some(o => o.id === def.def)) return null;
+  const Z = sceneState(S), v = sceneVoice(S, sc);
+  if (v) sc.v = v;
+  const opts = can.map(o => [o.id, sceneText(S, sc, sceneSay(sc, 'label', o.label, o.id)), sceneText(S, sc, sceneSay(sc, 'then', o.then, o.id))]);
   sc.id = ++Z.id; Z.last = S.tick;
   if (def.cool) (Z.cool || (Z.cool = {}))[def.key] = S.tick;
   const who = sc.cast[def.who || Object.keys(sc.cast)[0]];
-  const x = ask(S, 'scene', { title: sceneText(S, sc, def.title), why: [].concat(sceneText(S, sc, def.why) || []).filter(Boolean), opts, def: def.def, scene: sc.id, who,
+  const x = ask(S, 'scene', { title: sceneText(S, sc, sceneSay(sc, 'title', def.title)), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean), opts, def: def.def, scene: sc.id, who,
     until: S.tick + (def.days || ASK_DAYS.scene), ev: c.ev });
   sc.ask = x.id;
   Z.open.push(sc);
@@ -151,18 +175,18 @@ function sceneResolve(S, a, x, opt, late, said) {
   if (!o || (o.need && !o.need(S, sc.c, sc, a))) return said('Так уже нельзя', false);
   Z.open.splice(Z.open.indexOf(sc), 1);
   sc.st = 'done'; sc.opt = opt; sc.end = S.tick; sc.late = late ? 1 : 0;
-  let eff = (typeof o.do === 'function' ? o.do(S, sc.c, sc, a) : o.do) || [], text = o.say; // a list, or one drawn from the world now
+  let eff = (typeof o.do === 'function' ? o.do(S, sc.c, sc, a) : o.do) || [], text = sceneSay(sc, 'say', o.say, opt); // a list, or one drawn from the world now
   if (o.roll) {
     const p = clamp(typeof o.roll.p === 'function' ? o.roll.p(S, sc.c, sc, a) : o.roll.p, 0, 1), r = dramaRoll(S, `${sc.key}:${sc.t}:${opt}`);
     sc.roll = { p: Math.round(p * 100) / 100, win: r < p ? 1 : 0 };
     eff = eff.concat(r < p ? o.roll.win || [] : o.roll.lose || []);
-    text = r < p ? o.roll.winSay : o.roll.loseSay;
+    text = r < p ? sceneSay(sc, 'say', o.roll.winSay, opt + '+') : sceneSay(sc, 'say', o.roll.loseSay, opt + '-');
   }
   sceneDo(S, sc, eff);
   if (sc.roll && !sc.roll.win) chronHeavy(S, 'не вышло задуманное'); // Ш6: a hard fork, then a quiet season
   const words = sceneText(S, sc, text) || sceneText(S, sc, (def.opts.find(p => p.id === opt) || {}).label);
   const g = S._g.get(sc.g), P = g && g.home ? g.home : a;
-  sc.ev = (def.loud ? log : note)(S, 'arc', words, P.x, P.y, g ? g.hue : 0, { who: [a.id, ...Object.values(sc.cast)], gs: g ? [g.id] : [], ...(def.private && { secret: 'confidence', know: [a.id] }), why: [].concat(sceneText(S, sc, def.why) || []).join('; ') || undefined, causes: [sc.c.ev, sc.c.disclosure, sc.c.silence && oathById(S, sc.c.silence)?.ev].filter(Boolean) }).id;
+  sc.ev = (def.loud ? log : note)(S, 'arc', words, P.x, P.y, g ? g.hue : 0, { who: [a.id, ...Object.values(sc.cast)], gs: g ? [g.id] : [], ...(def.private && { secret: 'confidence', know: [a.id] }), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean).join('; ') || undefined, causes: [sc.c.ev, sc.c.disclosure, sc.c.silence && oathById(S, sc.c.silence)?.ev].filter(Boolean) }).id;
   sceneKeep(S, sc);
   const St = S.stats.scenes || (S.stats.scenes = {}); St.done = (St.done || 0) + 1;
   return said(words);
@@ -237,11 +261,26 @@ function sceneDo(S, sc, eff) {
   }
 }
 
+// for the checks: the open scene told in every voice that fits it, all its texts filled; nothing in the world moves
+function sceneVoiceTexts(S) {
+  const sc = S.scenes && S.scenes.open[0]; if (!sc) return [];
+  const def = SCENES[sc.key], out = [];
+  (SCENE_VOICES[sc.key] || []).forEach((V, i) => {
+    if (V.if && !V.if(S, sc.c, sc)) return;
+    const w = { ...sc, v: i + 1 }, ids = new Set(def.opts.flatMap(o => (o.roll ? [o.id + '+', o.id + '-'] : [o.id])));
+    for (const k of Object.keys(V.say || {})) if (!ids.has(k)) throw new Error(`${sc.key}, голос ${i + 1}: нет ответа «${k}»`);
+    for (const p of ['label', 'then']) for (const k of Object.keys(V[p] || {})) if (!def.opts.some(o => o.id === k)) throw new Error(`${sc.key}, голос ${i + 1}: нет ответа «${k}»`);
+    out.push({ v: i + 1, title: sceneText(S, w, sceneSay(w, 'title', def.title)), why: [].concat(sceneText(S, w, sceneSay(w, 'why', def.why)) || []).filter(Boolean),
+      opts: def.opts.flatMap(o => [sceneText(S, w, sceneSay(w, 'label', o.label, o.id)), sceneText(S, w, sceneSay(w, 'then', o.then, o.id))]), say: Object.entries(V.say || {}).map(([k, t]) => [k, sceneText(S, w, t)]) });
+  });
+  return out;
+}
+
 /* --- the view: the scenes of the hero for the page and the checks --- */
 function heroScenes(S) {
   const Z = S.scenes; if (!S.hero) return null;
   const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, ambient: !!(SCENES[sc.key] || {}).ambient, cast: Object.entries(sc.cast).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
-    opt: sc.opt || null, roll: sc.roll || null, why: sc.why || '', ask: sc.ask, ev: sc.ev || null });
+    opt: sc.opt || null, roll: sc.roll || null, voice: sc.v || 0, why: sc.why || '', ask: sc.ask, ev: sc.ev || null });
   const visible = sc => sc.privateTo == null || sc.privateTo === S.hero.id;
   return { open: Z ? Z.open.filter(visible).map(row) : [], done: Z ? Z.done.filter(visible).map(row) : [], gap: SCENE_GAP, follow: Object.keys(SCENES).filter(k => SCENES[k].follow), next: Z ? Math.max(0, Z.last + SCENE_GAP - S.tick) : 0 };
 }
