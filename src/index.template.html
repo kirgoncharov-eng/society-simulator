@@ -2972,6 +2972,78 @@ body.full-ui .dl-rule-name,body.full-ui .dl-st-top b,body.full-ui .dl-rep-title 
   .dl-num-inp,.dl-sel{height:38px}
   .camp-season-report{top:62px;left:50%;transform:translateX(-50%);width:min(384px,calc(100vw - 24px));max-height:min(62vh,500px)}
 }
+/* ----- В4: «На уме» и карта (Style V parchment) ----- */
+.camp-chances{position:fixed;top:16px;left:16px;z-index:28;width:min(356px,calc(100vw - 32px));max-height:min(54vh,460px);display:flex;flex-direction:column;border-radius:12px;border:1.5px solid rgba(154,114,54,.48);background:linear-gradient(180deg,rgba(252,246,233,.96),rgba(241,231,206,.95));box-shadow:0 10px 26px rgba(30,22,12,.22);color:#2b2116;backdrop-filter:blur(7px);overflow:hidden}
+.camp-chances[hidden]{display:none}
+.camp-chances.is-min{max-height:none;width:auto;min-width:168px}
+body:not(.drawer-closed) .camp-chances,body.clean-hud .camp-chances,body.exp .camp-chances,body.atl .camp-chances,body.title-screen .camp-chances,body.full-ui .camp-chances,body.talk .camp-chances,body.camp-setup .camp-chances,body.day-scene-focus .camp-chances{display:none}
+.ch-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 11px;border-bottom:1px solid rgba(154,114,54,.22);background:rgba(218,186,122,.16)}
+.camp-chances.is-min .ch-head{border-bottom:0}
+.ch-htitle{display:flex;align-items:center;gap:6px}
+.ch-htitle em{font:700 14px/1.2 "Source Serif 4",Georgia,serif;font-style:normal;color:#271c10}
+.ch-cnt{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:rgba(166,118,40,.18);color:#6e4914;font:700 11px/1 Inter,system-ui,sans-serif}
+body .ch-min-btn{width:28px;height:28px;border-radius:7px;border:1px solid rgba(138,104,54,.36);background:rgba(255,251,241,.86);color:#5c411c;font:700 15px/1 Inter,system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+body .ch-min-btn:hover{background:#f2e2be}
+.ch-body{padding:8px 10px 10px;overflow:auto}
+.hero-chances{border:1px solid rgba(154,114,54,.34);border-radius:12px;padding:9px 11px;background:linear-gradient(180deg,rgba(250,244,230,.94),rgba(241,231,208,.9));margin:10px 0}
+.hero-chances>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:wrap;color:#2b2116}
+.hero-chances>summary::-webkit-details-marker{display:none}
+.hero-chances>summary::before{content:'▸';display:inline-block;color:#8a6024;transition:transform .15s;flex:0 0 auto;font-size:12px}
+.hero-chances[open]>summary::before{transform:rotate(90deg)}
+body.campaign:not(.full-ui) .hero-pane > details.hero-chances > summary > b{margin-bottom:0}
+.hero-chances>summary>small{margin-left:auto;font:600 11px/1.2 Inter,system-ui,sans-serif;color:#735c3e}
+.ch-pane-box{margin-top:8px}
+.ch-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px}
+.ch-row{border:1px solid rgba(138,104,54,.28);border-radius:9px;padding:8px 9px;background:rgba(255,251,242,.88)}
+.ch-row.is-confirm{border-color:rgba(182,126,38,.72);background:linear-gradient(180deg,#fffaf0,#f7ebd2)}
+.ch-row.is-draft{border-color:rgba(76,126,68,.44);background:linear-gradient(180deg,#f7fbf2,#eef5e7)}
+.ch-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:3px}
+.ch-src{font:700 10.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#7c5620}
+.ch-until{font:600 11px/1.2 Inter,system-ui,sans-serif;padding:1px 6px;border-radius:999px;background:rgba(196,134,36,.16);color:#754a0e}
+.ch-title{font:700 13px/1.3 "Source Serif 4",Georgia,serif;color:#261c11;margin-bottom:3px}
+.ch-why{margin:0 0 4px;font:400 12px/1.38 Inter,system-ui,sans-serif;color:#4a3c29}
+.ch-risk{margin:0 0 6px;padding:3px 7px;border-left:2.5px solid #b9772c;background:rgba(198,128,46,.1);border-radius:0 6px 6px 0;font:500 11.5px/1.35 Inter,system-ui,sans-serif;color:#7e4416}
+.ch-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:4px}
+.ch-links{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:500 11.5px/1.2 Inter,system-ui,sans-serif;color:#6c573c}
+.ch-ref{display:inline-flex;align-items:center;gap:3px}
+.ch-ref .evlink{padding:1px 4px;min-height:0;border:0;background:none;font-weight:600;color:#6c4818;text-decoration:underline;text-decoration-color:rgba(140,96,32,.4)}
+.ch-ref.is-rival .evlink{color:#8a2c1c}
+body .ch-link,body.campaign:not(.full-ui) .drawer-shell .ch-link{min-height:26px;padding:2px 8px;border-radius:999px;border:1px solid rgba(138,104,54,.38);background:rgba(255,250,238,.86);color:#654419;font:600 11.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+body .ch-link:hover,body .ch-link.is-on{background:#f1dfba;border-color:#9e6f24;color:#2a1c0b}
+.ch-act{margin-left:auto}
+body .ch-btn,body.campaign:not(.full-ui) .drawer-shell .ch-btn{min-height:30px;padding:4px 11px;border-radius:7px;border:1px solid rgba(138,104,54,.44);background:linear-gradient(180deg,#fbf4e3,#efe0bf);color:#2b1f10;font:600 12px/1.2 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+body .ch-btn:hover:not(:disabled),body.campaign:not(.full-ui) .drawer-shell .ch-btn:hover:not(:disabled){background:linear-gradient(180deg,#fdf8ec,#e6d2a4)}
+body .ch-btn.is-main,body.campaign:not(.full-ui) .drawer-shell .ch-btn.is-main{border-color:#8a5e1b;background:linear-gradient(180deg,#d3a655,#b37f2e);color:#1d1409}
+body .ch-btn.is-main:hover:not(:disabled),body.campaign:not(.full-ui) .drawer-shell .ch-btn.is-main:hover:not(:disabled){background:linear-gradient(180deg,#ddb466,#bf8b38)}
+body .ch-btn.is-ghost,body.campaign:not(.full-ui) .drawer-shell .ch-btn.is-ghost{background:rgba(255,250,238,.8);color:#5c4529}
+.ch-pending{font:600 11px/1.2 Inter,system-ui,sans-serif;color:#3d6b34}
+.ch-confirm{margin-top:8px;padding-top:7px;border-top:1px dashed rgba(154,114,54,.36)}
+.ch-cnote{margin:0 0 5px;font:600 11.5px/1.35 Inter,system-ui,sans-serif;color:#8a4312}
+.ch-clines{list-style:none;margin:0 0 7px;padding:0;display:flex;flex-direction:column;gap:4px}
+.ch-clines li{padding:4px 7px;border-radius:6px;font:500 11.5px/1.35 Inter,system-ui,sans-serif}
+.ch-clines li.tone-warn{background:rgba(198,108,36,.13);border-left:2.5px solid #b55a1c;color:#7a330c}
+.ch-clines li.tone-cost{background:rgba(182,136,44,.14);border-left:2.5px solid #a87b22;color:#5e410d}
+.ch-clines li.tone-info{background:rgba(76,118,142,.12);border-left:2.5px solid #48738c;color:#25495e}
+.ch-cacts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ch-fb{padding:6px 8px;border-radius:8px;font:500 12px/1.35 Inter,system-ui,sans-serif;margin-bottom:7px}
+.ch-fb.tone-wait{background:rgba(196,144,48,.14);border:1px solid rgba(180,128,36,.35);color:#6d4a11}
+.ch-fb.tone-good{background:rgba(68,118,60,.14);border:1px solid rgba(68,118,60,.34);color:#295724}
+.ch-fb.tone-bad{background:rgba(176,54,36,.13);border:1px solid rgba(176,54,36,.42);color:#7e1f12}
+.ch-fb.tone-neutral{background:rgba(138,116,86,.13);border:1px solid rgba(138,116,86,.32);color:#5c4b36}
+.chance-pins{position:absolute;inset:0;pointer-events:none;z-index:22}
+.chance-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;border:none;background:none;padding:0;cursor:pointer;touch-action:manipulation;display:inline-flex;flex-direction:column;align-items:center;gap:2px}
+.chance-pin-pill{padding:3px 9px;border-radius:999px;border:1.2px solid rgba(146,104,42,.72);background:rgba(252,246,232,.95);color:#2c2012;font:600 11.5px/1.2 Inter,system-ui,sans-serif;box-shadow:0 3px 10px rgba(34,24,10,.22);white-space:nowrap}
+.chance-pin.is-active .chance-pin-pill{border-color:#9e6a14;background:linear-gradient(180deg,#fdf4dc,#f1dca9);color:#1f1508;box-shadow:0 4px 14px rgba(154,104,24,.36)}
+.chance-pin-dot{width:9px;height:9px;border-radius:50%;background:#c28b2c;border:1.5px solid #fffaf0;box-shadow:0 2px 5px rgba(34,24,10,.3);order:2}
+body.full-ui .hero-chances{background:var(--card-bg);border-color:var(--line);color:var(--ink)}
+body.full-ui .ch-row{background:rgba(255,255,255,.04);border-color:var(--line)}
+body.full-ui .ch-title{color:var(--ink)}
+@media (pointer:coarse),(max-width:1024px){
+  .camp-chances{top:12px;left:12px;width:min(340px,calc(100vw - 24px));max-height:min(44vh,350px)}
+  body .ch-btn,body.campaign:not(.full-ui) .drawer-shell .ch-btn{min-height:38px;padding:6px 12px}
+  body .ch-link,body.campaign:not(.full-ui) .drawer-shell .ch-link{min-height:34px;padding:4px 10px}
+  body .ch-min-btn{width:36px;height:36px}
+}
 </style>
 </head>
 <body>

@@ -435,7 +435,7 @@ function heroRender(force) {
   document.body.classList.toggle('campaign', heroOn());
   if (!force && el.contains(document.activeElement) && document.activeElement !== el) return; // do not pull a select from under the hand
   if (HERO_UI.msg && S.tick - (HERO_UI.msgT || 0) > 3) HERO_UI.msg = ''; // the answer has come: the note is stale
-  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}|${typeof oathRenderKey === 'function' ? oathRenderKey() : ''}|${typeof sceneRenderKey === 'function' ? sceneRenderKey() : ''}|${typeof daylifeRenderKey === 'function' ? daylifeRenderKey() : ''}`;
+  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}|${typeof oathRenderKey === 'function' ? oathRenderKey() : ''}|${typeof sceneRenderKey === 'function' ? sceneRenderKey() : ''}|${typeof chanceRenderKey === 'function' ? chanceRenderKey() : ''}|${typeof daylifeRenderKey === 'function' ? daylifeRenderKey() : ''}`;
   if (!force && k === heroKey) return;
   heroKey = k;
   if (S.hero && S.hero.dead && HERO_UI.waiting && HERO_UI.waiting.since === S.hero.since) { el.innerHTML = heroWaitHtml(); return; }
@@ -453,6 +453,7 @@ function heroRender(force) {
     ${HERO_UI.msg ? `<p class="note hero-msg">${esc(HERO_UI.msg)}</p>` : ''}
     ${work && typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
     ${typeof heroScenesHtml === 'function' ? heroScenesHtml() : ''}
+    ${typeof heroChancesHtml === 'function' ? heroChancesHtml() : ''}
     ${typeof heroOathsHtml === 'function' ? heroOathsHtml() : ''}
     ${typeof heroDaylifeHtml === 'function' ? heroDaylifeHtml(a, g) : ''}
     ${pathHtml}
@@ -729,6 +730,7 @@ function heroTick() {
   if (typeof heroGuideTick === 'function') heroGuideTick();
   if (typeof choiceTick === 'function') choiceTick();
   if (typeof daylifeTick === 'function') daylifeTick();
+  if (typeof chancesTick === 'function') chancesTick();
   if (typeof aimRender === 'function') aimRender(); // ИВ2
 }
 window.__labHero = id => heroBecome(id);
