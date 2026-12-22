@@ -6,6 +6,8 @@
 // 3. The evenings by the river lead somewhere: the follow-up scene comes, once, and only to the hero who went.
 // 4. The emptiness is gone and it is no circus: at most one year in twenty with no scene, at most 8 scenes in a year,
 //    no scene is more than a fifth of all.
+// 5. Other words (58-scenes-voices): every voice that fits an open scene is filled, for him and for her, and in a life no
+//    wording of a scene comes back before all its other wordings were heard. --voices=path writes them all to be read.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { writeFileSync } from 'node:fs';
@@ -49,7 +51,7 @@ function live(i, YEARS) {
   SIM.setHero(S, h.id); let n = 0;
   const q = (kind, args) => SIM.queueDayIntent(S, { id: 'd' + ++n, day: S.tick, revision: 1, kind, args });
   q('decide', { on: true }); SIM.step(S);
-  const t0 = S.tick, seen = new Set(), years = [], keys = [], tries = [], tried = {}, tale = []; let cur = 0, hold = {};
+  const t0 = S.tick, seen = new Set(), years = [], keys = [], voices = {}, heard = {}, tries = [], tried = {}, tale = []; let cur = 0, hold = {};
   while (S.tick < t0 + YEARS * 360) {
     if (S.hero.dead || !S._a.get(S.hero.id)) { const k = heir(S); if (!k) break; SIM.setHero(S, k.id, 'heir'); q('decide', { on: true }); SIM.step(S); continue; }
     for (const x of SIM.heroAsks(S).asks) {
@@ -57,6 +59,13 @@ function live(i, YEARS) {
       const sc = x.k === 'scene' && SIM.heroScenes(S).open.find(s => s.ask === x.id), ids = x.opts.map(o => o[0]), opt = ids[hp(`${seed}|${xk}`, ids.length)];
       if (sc) {
         cur++; keys.push(sc.key);
+        for (const t of [x.title, ...x.why, ...x.opts.flatMap(o => [o[1], o[2]])]) ok(t, `${seed} ${sc.key} (голос ${sc.voice})`);
+        const V = SIM.sceneVoiceTexts(S);
+        if (V.length) {
+          for (const w of V) for (const t of [w.title, ...w.why, ...w.opts, ...w.say.map(e => e[1])]) ok(t, `${seed} ${sc.key}, голос ${w.v}`);
+          (voices[`${sc.key}|${S._a.get(S.hero.id).sex}`] ||= V);
+          (heard[sc.key] ||= []).push(sc.voice);
+        }
         if (YARD.includes(sc.key)) {
           for (const c of sc.cast) assert.ok(S._a.get(c.id), `${seed}: ${sc.key}: ${c.role} жив`);
           for (const t of [x.title, ...x.why, ...x.opts.flatMap(o => [o[1], o[2]])]) ok(t, `${seed} ${sc.key}`);
@@ -70,7 +79,7 @@ function live(i, YEARS) {
     for (const e of tale) if (e.said === undefined && S.intentResults[e.id]) e.said = S.intentResults[e.id].result.said || S.intentResults[e.id].result.why || '';
     if ((S.tick - t0) % 360 === 0) { years.push(cur); cur = 0; }
   }
-  return { seed, y0, years, keys, tries, tale };
+  return { seed, y0, years, keys, tries, tale, voices, heard };
 }
 if (process.send) { process.on('message', ([i, y]) => { try { process.send({ i, r: live(i, y) }); } catch (e) { process.send({ i, err: e.stack }); } }); }
 else {
@@ -108,5 +117,14 @@ else {
   assert.ok(empty <= years.length / 20, `лет без сцен не больше одного из двадцати: ${empty} из ${years.length}`);
   assert.ok(Math.max(...years) <= 8, `не цирк: ${Math.max(...years)} сцен за год`);
   assert.ok(top[0][1] <= keys.length / 5, `ни одна сцена не больше пятой части: ${top[0]}`);
+  const all = {}; for (const r of R) for (const k in r.voices) all[k] ||= r.voices[k];
+  let again = 0, more = 0;
+  for (const r of R) for (const k in r.heard) {
+    const h = r.heard[k], size = Math.max(...Object.keys(all).filter(x => x.startsWith(k + '|')).map(x => all[x].length)) + 1;
+    for (let i = 0; i < h.length; i++) { if (h.slice(0, i).includes(h[i])) again++; more++; assert.ok(!h.slice(Math.max(0, i - size + 1), i).includes(h[i]), `${r.seed} ${k}: те же слова раньше, чем прозвучали остальные: ${h.join(' ')}`); }
+  }
+  console.log(`Сцен с разными словами: ${more}, из них уже слышанными в этой жизни словами: ${again}`);
+  const vp = process.argv.find(x => x.startsWith('--voices='));
+  if (vp) writeFileSync(vp.slice(9), Object.keys(all).sort().map(k => `## ${k}\n` + all[k].map(w => `${w.v}. **${w.title}** — ${w.why.join('; ')}\n   ${w.opts.join(' / ')}\n   ${w.say.map(e => e.join(': ')).join('\n   ')}`).join('\n')).join('\n\n') + '\n');
   console.log('dvor-check: ок');
 }
