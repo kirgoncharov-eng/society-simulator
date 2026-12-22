@@ -21,7 +21,7 @@ function heroYardKey3D(world, season, lod) {
     return '';
   }
   const {a, g} = home;
-  const wet = season !== 0 && ['rain','storm'].includes(world.weather?.kind);
+  const wet = V3.air.puddles;
   const dry = world.tick < (world.drought || 0);
   const fuel = Math.max(0, (g.fuel || 0) - (g.wattleNeed ? 1 : 0)) / Math.max(1, g.hearths);
   const logs = Math.min(32, Math.ceil(fuel * 8) + Math.floor(world.hero.logs || 0));

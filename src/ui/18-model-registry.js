@@ -557,11 +557,12 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
   }
 
   return {
-    yardProps: villageProps3D(T, mkPool, mats),
-    T, mats, pools, pal, snowUniform, wetUniform, windUniform, applySnowShader, applyWindShader, smokes: [], flues: new WeakMap(), plotSizes: new WeakMap(),
+    yardProps: villageProps3D(T, mkPool, mats, windUniform),
+    T, mats, pools, pal, snowUniform, wetUniform, windUniform, applySnowShader, applyWindShader, smokes: [], flues: new Map(), plotSizes: new WeakMap(),
     reset() {
       for (const k in pools) pools[k].reset();
       this.smokes.length = 0;
+      this.flues.clear();
     },
     commit() {
       for (const k in pools) pools[k].commit();
@@ -1155,12 +1156,19 @@ function buildHouseCommon3D(B, hh, state, ctx, spec) {
   } else if (!spec.isHut && B.kit.pools.houseWall) {
     const yaw0 = spec.alongZ ? Math.PI / 2 : faceFlip;
     const sx0 = spec.alongZ ? d : w, sz0 = spec.alongZ ? w : d;
-    // The glTF already carries a chimney at (+0.18, 2.16, -0.22).
-    B.kit.flues.set(hh, {
-      x: 0.18*sx0*Math.cos(yaw0) + 0.22*sz0*Math.sin(yaw0),
-      z: 0.18*sx0*Math.sin(yaw0) - 0.22*sz0*Math.cos(yaw0),
-      y: 2.16*wallH
-    });
+    // The near log shell replaces the glTF trim (which contains the
+    // chimney). Use the same fitted, rotated frame even after a day swap.
+    const lx = 0.18*sx0*Math.cos(yaw0) + 0.22*sz0*Math.sin(yaw0);
+    const lz = 0.18*sx0*Math.sin(yaw0) - 0.22*sz0*Math.cos(yaw0);
+    const top = 2.16 * wallH;
+    if (useCabin || V3.yardDetail?.h === hh) {
+      B.put('stoneBox',lx,top-2.1*fitSc,lz,1.16*fitSc,3.9*fitSc,1.16*fitSc,P.chimney,yaw0);
+      B.put('stoneBox',lx,top-0.14*fitSc,lz,1.44*fitSc,0.38*fitSc,1.44*fitSc,P.stone,yaw0);
+      B.put('woodBox',lx,top+0.05*fitSc,lz,0.83*fitSc,0.06*fitSc,0.83*fitSc,P.darkTimber,yaw0);
+    }
+    const [x,z] = B.pt(lx,lz), offset = sz0 / 2 + 1.15;
+    const [fx,fz] = B.pt(-offset * Math.sin(yaw0), offset * Math.cos(yaw0));
+    B.kit.flues.set(hh.id, { x, y:B.y+top, z, front:{x:fx, z:fz, lit:ctx.nightGlow} });
     const wPool = hh.earth ? 'houseEarthWall' : 'houseWall';
     const rPool = CABIN_ROOFS_3D[mat.roofType];
     const trimCol = worn ? P.rot : P.midWall;

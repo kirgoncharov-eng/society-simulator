@@ -1,6 +1,20 @@
 // Г5. A kit of reusable props for a whole village. Local +Z faces the street.
 // Only the hero's close-up uses the individual cabin mesh from Г4.
-function villageProps3D(T, mkPool, mats) {
+// A single batch per detail, shared by the whole island.
+function cutStump3D(T) {
+  const b = yardBatch3D(T, 7);
+  b.cyl(0,-0.32,0,0.91,1.63,0x684327);
+  b.cyl(0,0.5,0,0.81,0.06,0xe3b074);
+  b.cyl(0,0.54,0,0.55,0.035,0xc7884f);
+  for (let i=0; i<5; i++) {
+    const x=Math.sin(i*1.256), z=Math.cos(i*1.256);
+    b.beam(x*0.7,0.38-i*0.11,z*0.7,x*1.3,-1.02,z*1.3,0.23,i%2?0x553723:0x79512f);
+  }
+  b.beam(0.33,0.4,0.42,0.42,0.84,0.48,0.09,0xdeaa6c);
+  return b.finish();
+}
+
+function villageProps3D(T, mkPool, mats, wind) {
   const pools = {};
   const oak = 0x976039, pale = 0xeab570, dark = 0x54331f, iron = 0x423b32;
   function model(name, paint, cap = 900) {
@@ -89,6 +103,53 @@ function villageProps3D(T, mkPool, mats) {
       for (const s of [-1,1]) stone(s*0.31,0.42,i*1.04+s*0.16,0.32,0.39,0.33,s<0?0x51712e:0x74912f);
     }
   },3600);
+  // A sagging line with linen, woad and madder. Only the free hems
+  // move. UV.x remains available to the standard material for shading.
+  const line = yardBatch3D(T, 6);
+  for (const side of [-1,1]) {
+    line.cyl(side*2.45,1.61,0,0.093,3.82,dark);
+    line.beam(side*2.45,3.34,0,0,3.04,0,0.045,oak);
+  }
+  const top = x => 3.04 + Math.abs(x)*0.30/2.45;
+  for (const [x,w,h,colour] of [[-1.49,1.32,1.55,0xffeed0],[0,1.27,1.98,0x558096],[1.46,1.14,1.35,0xc15c3b]]) {
+    for (const edge of [-1,1]) {
+      const u=x+edge*w*0.38;
+      line.cyl(u,top(u)+0.08,0,0.055,0.3,pale);
+    }
+    for (let i=0; i<5; i++) {
+      const u=x+(i-2)*w/5, y=top(u), z=0.07*Math.cos(i*2.2);
+      line.box(u,y-h/2,z,w*0.211,h,0.088,colour);
+      line.box(u,y-h+0.17,z,w*0.211,0.095,0.114,x<0?0xb83d29:0xffd591);
+    }
+  }
+  const textile = line.finish(), edge = [];
+  const p = textile.attributes.position;
+  for (let i=0;i<p.count;i++) {
+    const x=p.getX(i), y=p.getY(i);
+    edge.push(Math.abs(x)<2.27 && y<top(x)-0.2 ? 1 : 0);
+  }
+  textile.setAttribute('hem',new T.Float32BufferAttribute(edge,1));
+  const cotton = new T.MeshLambertMaterial({vertexColors:true});
+  cotton.onBeforeCompile = shader => {
+    shader.uniforms.uWind = wind;
+    shader.vertexShader = 'attribute float hem; uniform vec4 uWind;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      vec3 rail = instanceMatrix[2].xyz;
+      float gust = sin(instanceMatrix[3].x * 0.39 + uWind.x * 2.7 + position.x * 1.2);
+      float billow = dot(rail.xz, uWind.yz) * 0.25 + gust * 0.18;
+      transformed.z += hem * min(1.2, uWind.w) * billow;
+      transformed.y += hem * min(1.2, uWind.w) * billow * billow * 0.42;
+    `);
+  };
+  pools.linen=mkPool(textile,cotton,540,false,true);
+  model('border', ({beam,cyl}) => {
+    for(let i=0;i<13;i++) {
+      const x=(i-6)*0.168,z=Math.cos(i*2.8)*0.31,y=0.55+0.18*(i%5);
+      beam(x,-0.14,z,x+z*0.6,y,z,0.088,i%2?0x59762d:0x89923d);
+      beam(x,0.11,z,x-z*0.56,y*0.67,z+0.16,0.13,0x74883c);
+      if(i%3!==1) cyl(x+z*0.6,y,z,0.176,0.24,[0xffe6bc,0xda5139,0xffb41a][i%3 || (i%2)]);
+    }
+  });
   model('gate', ({box,beam}) => {
     for(let i=0;i<6;i++) box(i*0.32,0.94,0,0.29,1.72-0.09*(i%3),0.17,i%2?oak:0xb27c48);
     for(const y of [0.4,1.42]) box(0.8,y,0.13,1.9,0.14,0.13,dark);
@@ -342,6 +403,11 @@ function furnishVillageYard3D(yards, g, h, family, season, dry, wet) {
   if (family.fish) flank('nets',2.24,0.65,2.21,[D-2.4,0,-D+2,-D-2.3]);
   if (h.out?.hives) flank('hives',1.49,0.79,1.49,[-D+1.6,-D-2,0,D-1.7]);
   if (level>=2 || (level && g.fuel>(g.wattleNeed?1:0))) flank('shed',1.63,1.05,2.09,[0,-D+2,D-2.3]);
+  // Leave the door, fish rack and wood store clear. A household with
+  // several residents can dry linen on one free flank of its plot.
+  if (season && family.people > 1 && !family.fish) {
+    flank('linen',1.84,0.68,2.63,[D-1.5,0,-D+2,-D-2.8]);
+  }
   if (level) {
     for (const s of sides) {
       const kind = s===flip ? 'tubs' : 'bench';
@@ -351,6 +417,11 @@ function furnishVillageYard3D(yards, g, h, family, season, dry, wet) {
       else flank(kind,1.36,0.65,1.42,[D-1.1,-D+1.6,-D-2]);
     }
     if (g.tools>=1 && (level===3 || (level===2 && !family.fish))) flank('block',1.68,1.12,1.08,[D+0.58,D-1.4,-D+1.5]);
+  }
+  if (season && !dry) for (const s of sides) {
+    const x = s*(W-1.55), z = D+1.08;
+    if (room(x,z,1.08,0.51)) put('border',x,z,0,0.81,season===1?0.78:1.18);
+    else if (s === flip) flank('border',1.08,0.59,1.39,[D+1.06,D-1.42,-D+1.56]);
   }
   const count = level+1;
   let beds=0;
@@ -373,7 +444,7 @@ function furnishVillageYard3D(yards, g, h, family, season, dry, wet) {
 
 function updateVillageYards3D(world, season) {
   const data=V3.villageYards, lod=V3.lod;
-  const wet=season!==0 && ['rain','storm'].includes(world.weather?.kind), dry=world.tick<(world.drought || 0);
+  const wet = V3.air.puddles, dry=world.tick<(world.drought || 0);
   if (data.world===world && data.tick===world.tick && data.builds===V3.objBuilds && data.wet===wet && data.dry===dry) return;
   const groups=[], keys=[season,wet,dry,lod,V3.objBuilds];
   if (lod===2) for (const g of world.groups) {
@@ -383,7 +454,7 @@ function updateVillageYards3D(world, season) {
     for (const h of g.houses) {
       const f=households.get(h.id);
       if (!f || h===V3.yardDetail?.h || normalizeBuildState(h)!=='standing') continue;
-      keys.push(h.id,f.level,f.fish,!!h.out?.fence,!!h.out?.hives,!!h.out?.store,!!h.out?.barn);
+      keys.push(h.id,f.level,f.fish,f.people>1,!!h.out?.fence,!!h.out?.hives,!!h.out?.store,!!h.out?.barn);
       groups.push([g,h,f]);
     }
   }
@@ -395,7 +466,7 @@ function updateVillageYards3D(world, season) {
   for (const [g,h,f] of groups) furnishVillageYard3D(data.props,g,h,f,season,dry,wet);
   for (const p of pools) p.commit();
   data.stats={homes:groups.length, fishing:groups.filter(v=>v[2].fish).length,
-    nets:data.props.nets.count, benches:data.props.bench.count, beds:data.props.bed.count};
+    lines:data.props.linen.count, borders:data.props.border.count, nets:data.props.nets.count, benches:data.props.bench.count, beds:data.props.bed.count};
 }
 
 // Engine trailMask excludes town streets from the long-distance graph.

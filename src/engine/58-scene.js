@@ -20,7 +20,7 @@ const SCENE_FOLLOW = 2;            // a scene that follows straight from the las
 const SCENE_DONE = 30;              // finished scenes kept for the page and the checks
 const SCENE_CALM = 30;              // the village's own requests (ambient scenes) wait this long after a hero takes up his life
 const SCENES = {};                  // key -> definition
-ASK_OPT.push('d', 'e');
+ASK_OPT.push('d', 'e', 'f', 'g', 'h', 'i', 'j', 'k');
 ASK_DAYS.scene = 4;
 
 /* --- the die of drama --- */
@@ -39,7 +39,15 @@ function dramaPick(S, key, list) { return list.length ? list[Math.floor(dramaRol
 //   scene's village], place(S, c, cast) -> village id, need(S, c, cast, a) -> '' | why the scene falls away,
 //   title, why, opts: [{ id, label, then, need?, do?, roll?: { p, win, lose, winSay, loseSay }, say }], def, days, p? }
 // text is a template ({role}, {role.dat}, {role?он|она}, {=key}) or a function (S, c, cast) -> text
-function sceneAdd(def) { SCENES[def.key] = def; return def; }
+let SCENE_ORDER = null;
+function sceneAdd(def) { SCENES[def.key] = def; SCENE_ORDER = null; return def; }
+// the order they are asked in: what follows from the hero's deeds and words, then a step of a tale (Ш8), then the
+// village's own requests; within each as they are written
+function sceneOrder() {
+  if (SCENE_ORDER) return SCENE_ORDER;
+  const rank = k => (SCENES[k].tale ? 1 : SCENES[k].ambient ? 2 : 0), K = Object.keys(SCENES);
+  return SCENE_ORDER = [0, 1, 2].flatMap(r => K.filter(k => rank(k) === r));
+}
 // other words for a scene that comes often (58-scenes-voices): key -> [{ if?, title, why, label: {opt}, then: {opt}, say: {opt | 'opt+' | 'opt-'} }]
 const SCENE_VOICES = {};
 function sceneVoices(key, list) { SCENE_VOICES[key] = (SCENE_VOICES[key] || []).concat(list); }
@@ -64,7 +72,9 @@ function sceneSay(sc, part, base, o) {
 // a bond's reason is told by the one who bears it («замирил меня с соседом»): in a scene it stands in quotes
 const sceneQuote = t => (t ? `«${t.replace(/«/g, '„').replace(/»/g, '“')}»` : '');
 const sceneState = S => S.scenes || (S.scenes = { id: 0, last: -1e9, open: [], done: [], mem: {} });
-const scenePerson = (S, sc, role) => role === 'hero' ? S._a.get(S.hero.id) : S._a.get(sc.cast[role]);
+// whom a role means: the scene's own cast, or one of the tale it belongs to who is not here (Ш8)
+const sceneId = (S, sc, role) => role === 'hero' ? S.hero.id : sc.cast[role] ?? (sc.c && sc.c.tale ? ((taleById(S, sc.c.tale) || {}).cast || {})[role] : undefined);
+const scenePerson = (S, sc, role) => S._a.get(sceneId(S, sc, role));
 const SCENE_CASE = { gen: 'genitive', dat: 'dative', acc: 'accusative', ins: 'instrumental', pre: 'prepositional' };
 function sceneText(S, sc, t) {
   if (typeof t === 'function') t = t(S, sc.c, sc); // a text drawn from the world now, then filled like any template
@@ -72,7 +82,7 @@ function sceneText(S, sc, t) {
   if (typeof t !== 'string') return '';
   return t.replace(/\{([=a-zA-Z0-9_]+)(?:\.([a-z]+))?(?:\?([^|}]*)\|([^}]*))?\}/g, (m, role, cs, he, she) => {
     if (role[0] === '=') { const v = sc.c[role.slice(1)]; return v == null ? '' : String(v); }
-    const p = scenePerson(S, sc, role) || personOf(S, role === 'hero' ? S.hero.id : sc.cast[role]);
+    const p = scenePerson(S, sc, role) || personOf(S, sceneId(S, sc, role));
     if (!p) return '?';
     if (he !== undefined) return p.sex === 'f' ? she : he;
     if (role === 'hero' && !cs) return p.name;
@@ -100,6 +110,7 @@ function scenesDay(S) {
   const a = S._a.get(H.id); if (!a) return;
   stonesDay(S, a); // Ш7: the thread of the stones (58-stones)
   chronDay(S, a); // Ш6: the season's line, a black swan, a heavy turn (58-chronicler)
+  talesDay(S, a); // Ш8: the tales walk on, a new one may begin (58-tale)
   const Z = S.scenes;
   if (Z) for (const sc of Z.open.slice()) {
     const why = sceneCheck(S, sc);
@@ -107,8 +118,9 @@ function scenesDay(S) {
     if (!(H.asks || []).some(x => x.id === sc.ask)) sceneDrop(S, sc, 'вопрос снят'); // answered elsewhere or lost
   }
   if (Z && Z.open.length) return;
+  if (chronOn(S) && taleYear(S) >= CHRON_TOP) return; // eight questions a year are a life; more are a queue
   const pace = chronPace(S, a); // Ш6: the village's requests wait after a heavy turn and come readier after a long silence
-  for (const key in SCENES) {
+  for (const key of sceneOrder()) {
     const def = SCENES[key], thirst = def.ambient && pace.thirst;
     if (Z && S.tick - Z.last < (def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue;
     if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool * (thirst && def.cool < 720 ? 0.5 : 1)) continue;
@@ -142,17 +154,19 @@ function sceneOpen(S, def, c, a) {
   sceneState(S); // prep may write the scenes' memory, and this may be the hero's very first scene
   if (def.prep && def.prep(S, c, sc, a) === false) return null; // what follows from who was cast: amounts, witnesses
   const can = def.opts.filter(o => !o.need || o.need(S, c, sc, a));
-  if (!can.some(o => o.id === def.def)) return null;
+  const dflt = typeof def.def === 'function' ? def.def(S, c, sc) : def.def;
+  if (!can.some(o => o.id === dflt)) return null;
   const Z = sceneState(S), v = sceneVoice(S, sc);
   if (v) sc.v = v;
   const opts = can.map(o => [o.id, sceneText(S, sc, sceneSay(sc, 'label', o.label, o.id)), sceneText(S, sc, sceneSay(sc, 'then', o.then, o.id))]);
   sc.id = ++Z.id; Z.last = S.tick;
   if (def.cool) (Z.cool || (Z.cool = {}))[def.key] = S.tick;
   const who = sc.cast[def.who || Object.keys(sc.cast)[0]];
-  const x = ask(S, 'scene', { title: sceneText(S, sc, sceneSay(sc, 'title', def.title)), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean), opts, def: def.def, scene: sc.id, who,
-    until: S.tick + (def.days || ASK_DAYS.scene), ev: c.ev });
+  const x = ask(S, 'scene', { title: sceneText(S, sc, sceneSay(sc, 'title', def.title)), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean), opts, def: dflt, scene: sc.id, who,
+    until: S.tick + (def.days || ASK_DAYS.scene), ev: c.ev, ...(def.tale ? { tale: taleTag(S, c.tale) } : c.mark && taleTag(S, c.mark) ? { tale: { ...taleTag(S, c.mark), echo: 1 } } : {}) });
   sc.ask = x.id;
   Z.open.push(sc);
+  if (def.tale) taleAsked(S, sc);
   const St = S.stats.scenes || (S.stats.scenes = {}); St.open = (St.open || 0) + 1;
   return sc;
 }
@@ -189,6 +203,7 @@ function sceneResolve(S, a, x, opt, late, said) {
   const g = S._g.get(sc.g), P = (def.at && def.at(S, sc.c, sc)) || (g && g.home ? g.home : a);
   sc.ev = (def.loud ? log : note)(S, 'arc', words, P.x, P.y, g ? g.hue : 0, { who: [a.id, ...Object.values(sc.cast)], gs: g ? [g.id] : [], ...(def.private && { secret: 'confidence', know: [a.id] }), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean).join('; ') || undefined, causes: [sc.c.ev, sc.c.disclosure, sc.c.silence && oathById(S, sc.c.silence)?.ev].filter(Boolean) }).id;
   sceneKeep(S, sc);
+  if (def.tale) taleSaid(S, sc, words); // Ш8: the tale walks on from his answer
   const St = S.stats.scenes || (S.stats.scenes = {}); St.done = (St.done || 0) + 1;
   return said(words);
 }
@@ -201,7 +216,7 @@ function sceneResolve(S, a, x, opt, late, said) {
 //   · ['oathEnd', '=key', 'freed'|'void'|'broken', why] the word ends by the scene (Ш5, «узы»); an option's do may be (S, c, sc, a) -> list
 //   · ['word', kind, A, B, {what}, days|null, '=wit'?] a native word (vote, surety, testament) · ['mend', A, B, why] a feud laid down
 //   · ['herd', A, B, n] cattle from A to B · ['spend', A, v] grain eaten at A's table · ['find', A, v] nobody's grain found (Ш5, «мир»)
-//   · ['stones', mode, x?] the thread of the stones (Ш7)
+//   · ['stones', mode, x?] the thread of the stones (Ш7) · ['tale', to, set] and the doors of a tale: 58-tale taleEffect (Ш8)
 //   · ['quit', A, B] A's debt of kindness to B is over (Ш5, «двор») · ['swan', mode] a black swan ends by the hero's answer (Ш6)
 function sceneVal(sc, v) { return typeof v === 'string' && v[0] === '=' ? sc.c[v.slice(1)] : v; }
 function sceneDo(S, sc, eff) {
@@ -257,10 +272,12 @@ function sceneDo(S, sc, eff) {
     else if (k === 'find') { const A = P(e[1]); if (A) A.wealth += Math.max(0, sceneVal(sc, e[2])); } // ['find', A, v]: grain that was nobody's comes to A (a dead man's lost store)
     else if (k === 'spend') { const A = P(e[1]); if (A) A.wealth -= Math.max(0, Math.min(sceneVal(sc, e[2]), A.wealth)); } // ['spend', A, v]: grain eaten at A's table
     else if (k === 'quit') { const A = P(e[1]), B = P(e[2]), b = A && B && bondOf(A, B); if (b && b[0] === 'debt') delete A.bonds[B.id]; } // ['quit', A, B]: A no longer owes B a kindness (Ш5, «двор»)
+    else if (k === 'tale') taleDoor(S, sc, e[1], e[2]); // ['tale', to, set]: the tale goes on from here (Ш8, 58-tale)
     else if (k === 'stones') stonesDo(S, sc, e[1], e[2]); // ['stones', mode, x?]: the thread of the stones (Ш7, 58-stones)
     else if (k === 'swan') swanEnd(S, sc, e[1]); // ['swan', mode]: the black swan ends the way the hero chose (Ш6, 58-chronicler)
     else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
     else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathPay(S, o, e[2] === 'all' ? Infinity : sceneVal(sc, e[2])); }
+    else taleEffect(S, sc, e, P); // Ш8: loss, refund, cull, tire, glory, exile, movein, wed, elope, hostile (58-tale)
   }
 }
 
@@ -282,7 +299,7 @@ function sceneVoiceTexts(S) {
 /* --- the view: the scenes of the hero for the page and the checks --- */
 function heroScenes(S) {
   const Z = S.scenes; if (!S.hero) return null;
-  const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, ambient: !!(SCENES[sc.key] || {}).ambient, cast: Object.entries(sc.cast).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
+  const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, ambient: !!(SCENES[sc.key] || {}).ambient, tale: sc.c.tale ? taleTag(S, sc.c.tale) : sc.c.mark && taleTag(S, sc.c.mark) ? { ...taleTag(S, sc.c.mark), echo: 1 } : null, cast: Object.entries(sc.cast).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
     opt: sc.opt || null, roll: sc.roll || null, voice: sc.v || 0, why: sc.why || '', ask: sc.ask, ev: sc.ev || null });
   const visible = sc => sc.privateTo == null || sc.privateTo === S.hero.id;
   return { open: Z ? Z.open.filter(visible).map(row) : [], done: Z ? Z.done.filter(visible).map(row) : [], gap: SCENE_GAP, follow: Object.keys(SCENES).filter(k => SCENES[k].follow), next: Z ? Math.max(0, Z.last + SCENE_GAP - S.tick) : 0 };

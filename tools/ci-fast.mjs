@@ -16,7 +16,7 @@ const FAST = [
   'node tools/smoke.mjs 1 15',
   // the short checks of npm test, as they are there
   'node tools/yard-layout-check.mjs',
-  'node tools/day-life-check.mjs', 'node tools/village-rhythm-check.mjs', 'node tools/know-check.mjs', 'node tools/own-check.mjs',
+  'node tools/day-life-check.mjs', 'node tools/village-rhythm-check.mjs', 'node tools/village-air-check.mjs', 'node tools/know-check.mjs', 'node tools/own-check.mjs',
   'node tools/hands-check.mjs 12', 'node tools/assent-check.mjs 2 20', 'node tools/deeds-check.mjs 2 5',
   'node tools/habit-check.mjs 2 3', 'node tools/union-check.mjs 6 4', 'node tools/voice-check.mjs 15',
   'node tools/gathering-check.mjs 2', 'node tools/place-check.mjs 3 2', 'node tools/truth-check.mjs 4 2',
@@ -26,7 +26,7 @@ const FAST = [
   'node tools/day-intents-check.mjs', 'node tools/fall-check.mjs', 'node tools/built-check.mjs 4',
   'node tools/council-check.mjs 2 3', 'node tools/clock-check.mjs', 'node tools/river-fishing-check.mjs',
   'node tools/sea-fishing-check.mjs', 'node tools/campaign-clock-check.mjs', 'node tools/meet-check.mjs 2 3',
-  'node tools/playtest-check.mjs',
+  'node tools/playtest-check.mjs', 'node tools/tale-check.mjs 1 4 2 --only=beast,lights', 'node tools/mark-check.mjs 1 4 1',
 ];
 const N = Math.max(2, availableParallelism());
 const t0 = Date.now(), fails = [];

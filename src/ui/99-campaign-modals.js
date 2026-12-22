@@ -792,7 +792,7 @@ const CAMP_MODALS = (() => {
       const fw = (m, w) => p.sex === 'f' ? w : m, why0 = H.will && H.will.id === H.id ? H.will.why : null;
       const DIED_AS = { sick: fw('Умер от болезни', 'Умерла от болезни'), death: fw('Умер от старости', 'Умерла от старости'), burnout: fw('Умер от истощения и голода', 'Умерла от истощения и голода'),
         war: fw('Погиб в бою', 'Погибла в бою'), plague: fw('Умер от мора', 'Умерла от мора'), drown: fw('Утонул при переправе', 'Утонула при переправе'),
-        lostAtSea: fw('Ушёл в море и не вернулся', 'Ушла в море и не вернулась'), killed: fw('Убит', 'Убита') };
+        lostAtSea: fw('Ушёл в море и не вернулся', 'Ушла в море и не вернулась'), killed: fw('Убит', 'Убита'), beast: fw('Погиб на охоте', 'Погибла на охоте') };
       const deathWhy = why0 && DIED_AS[why0] ? `${DIED_AS[why0]} · ${yearsW(Math.floor(p.age || 0))}` : '';
 
       // ИВ7: not the last three lines of the life, but what ties it to each child: who decided the child's lot, the deed

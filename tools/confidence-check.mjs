@@ -191,6 +191,7 @@ console.log('Ш3: три ответа, срок, чужой пересказ, н
 // A single listener is the bridge to another household. Branch after the same question, with no dice overrides.
 {
   const s = M.newWorld(4391, {});
+  s.noTales = true; // only the news travels here: a tale would change who trusts whom by day 180
   days(s, 34);
   M.setHero(s, 76);
   run(s, 'decide', { on: true });
