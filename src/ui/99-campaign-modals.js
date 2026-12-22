@@ -336,7 +336,7 @@ const CAMP_MODALS = (() => {
       const scCastStrip = scObj && typeof sceneCastStripHtml === 'function' ? sceneCastStripHtml(x, scObj) : '';
       const who = x.who != null && S._a && S._a.get(x.who);
       const days = Number.isFinite(x.left) ? Math.max(1, Math.round(x.left)) : 3;
-      const def = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
+      const def = ((x.opts.find(o => o[0] === x.def) || [])[1] || '').replace(/^«([^«»]*)»$/, '$1'); // the card quotes it itself
       const whyList = (x.why || []).filter(Boolean);
 
       // review 8: one card for every question about people (a contract keeps its «отдаёте / получаете» table)

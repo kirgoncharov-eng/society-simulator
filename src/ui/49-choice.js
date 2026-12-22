@@ -47,7 +47,7 @@ function choiceCard(x) {
   box.classList.toggle('dock-side', x.k === 'place'); // КМ9.2: the places on the map stay in view
   if (x.k === 'place' && typeof placeLook === 'function') placeLook(x);
   if (x.k === 'scene' && typeof sceneOnCardOpen === 'function') sceneOnCardOpen(x);
-  const days = x.left, def = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
+  const days = x.left, def = ((x.opts.find(o => o[0] === x.def) || [])[1] || '').replace(/^«([^«»]*)»$/, '$1');
   const who = x.who != null && S._a.get(x.who);
   const sceneCtx = x.k === 'scene' && typeof sceneCardContextHtml === 'function' ? sceneCardContextHtml(x) : '';
   const deadLine = x.urgent && days <= 1

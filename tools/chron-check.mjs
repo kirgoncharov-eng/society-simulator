@@ -11,6 +11,8 @@
 // 3. Black swans. Not oftener than once in three years of a life, each ends (by the hero's answer or by itself); staged
 //    on old islands, every swan changes the world for real (a house burns, the store or the herds change) and the
 //    answers end it differently.
+//    Whether they come into silences is asked of many lives (--swans=16, a run of its own): six lives give about three
+//    swans, and the median of three is chance (review 8: 114, 116, 182). The sixteen begin with the same six.
 // 4. The world without a hero is not touched: a world with no hero has no S.chron (world-same-check runs the whole step).
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -70,8 +72,19 @@ function live(seed, years, off) {
   // a line that ended (no grown heir) is counted for the years it lived
   return { seed, years, off, S, C, byYear: byYear.slice(0, Math.max(1, Math.ceil((S.tick - t0) / 360 - 0.05))), opened, bad, gap: Math.max(...gaps), yrs: (S.tick - t0) / 360 };
 }
+const seedOf = i => 9000 + i * 1471, warmOf = i => (i % 2 ? 22 : 3);
+const swanArg = process.argv.find(x => x.startsWith('--swans'));
+if (swanArg) {
+  const n = +(swanArg.split('=')[1] || 16), q = [];
+  for (let i = 0; i < n; i++) { q.push(...live(seedOf(i), warmOf(i), false).C.swans.map(w => w.quiet).filter(v => v != null)); WARM.clear(); }
+  q.sort((x, y) => x - y);
+  console.log(`чёрные лебеди: жизней ${n}, лебедей ${q.length}, дней тишины перед ними ${q.join(', ')}`);
+  assert.ok(q.length >= 5, `лебедей хватает, чтобы судить (${q.length})`);
+  assert.ok(q[Math.floor(q.length / 2)] >= 120, `чёрные лебеди приходят в тишину: дней тишины перед ними ${q.join(', ')}`);
+  process.exit(0);
+}
 const pairs = [];
-for (let i = 0; i < WORLDS; i++) { const seed = 9000 + i * 1471, y = i % 2 ? 22 : 3; pairs.push([live(seed, y, true), live(seed, y, false)]); }
+for (let i = 0; i < WORLDS; i++) { const seed = seedOf(i), y = warmOf(i); pairs.push([live(seed, y, true), live(seed, y, false)]); }
 const sum = (rs, f) => rs.reduce((s, r) => s + f(r), 0);
 const OFF = pairs.map(p => p[0]), ON = pairs.map(p => p[1]);
 const row = (name, rs) => `| ${name} | ${(sum(rs, r => r.opened.length) / sum(rs, r => r.yrs)).toFixed(1)} | ${sum(rs, r => r.byYear.filter(v => !v).length)} из ${sum(rs, r => r.byYear.length)} | ${Math.round(sum(rs, r => r.gap) / rs.length)} | ${Math.max(...rs.map(r => Math.max(...r.byYear)))} | ${sum(rs, r => r.opened.filter(o => o.key.startsWith('swan.')).length)} |`;
@@ -171,9 +184,9 @@ assert.ok(ends.fire.a.bonds.includes('debt') && ends.fire.a.w < 0, 'пожар: 
 if (repArg) writeFileSync(repArg.slice(9), lines.join('\n') + '\n' + voice.join('\n') + '\n' + table.join('\n') + '\n');
 // 1: the rhythm
 for (const r of ON) for (const b of r.bad) assert.fail(b);
-// the swans come into silences: most of them after half a year and more without a scene
+// no swan on the heels of a scene; that most come after 120 days of silence is asked of more lives (--swans)
 const quiet = ON.flatMap(r => r.C.swans.map(w => w.quiet)).filter(v => v != null).sort((x, y) => x - y);
-assert.ok(quiet.length && quiet[Math.floor(quiet.length / 2)] >= 120, `чёрные лебеди приходят в тишину: дней тишины перед ними ${quiet.join(', ')}`);
+assert.ok(quiet.length && quiet[0] >= 90, `чёрный лебедь не приходит следом за сценой: дней тишины перед ними ${quiet.join(', ')}`);
 // the game always has the chronicler: the limit is for it; without it (the control) the same lives have fuller years
 const top = rs => Math.max(...rs.map(r => Math.max(...r.byYear)));
 for (const r of ON) assert.ok(Math.max(...r.byYear) <= 8, `${r.seed}: не цирк (${Math.max(...r.byYear)} сцен за год)`);

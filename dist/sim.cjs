@@ -21808,9 +21808,9 @@ function plainEffects(S, sc, eff) {
   let grain = 0, crowd = 0, tire = 0;
   const add = (t, tone) => { if (!out.some(x => x[0] === t)) out.push([t, tone || '']); };
   for (const e of eff) {
-    const k = e[0], A = id(e[1]), B = id(e[2]), num = v => +sceneVal(sc, v) || 0, me = S._a.get(hero);
-    if (k === 'grain') { const P = S._a.get(A), v = Math.min(e[3] === 'all' ? Infinity : num(e[3]), P ? P.wealth : 0); if (A === hero) grain -= v; else if (B === hero) grain += v; }
-    else if (k === 'store' || k === 'spend') { if (A === hero) grain -= Math.min(num(e[2]), me.wealth); }
+    const k = e[0], A = id(e[1]), B = id(e[2]), num = v => +sceneVal(sc, v) || 0, has = Math.max(0, S._a.get(hero).wealth + grain); // what he has by now: a loan taken a line above pays the vow below
+    if (k === 'grain') { const P = S._a.get(A), v = Math.min(e[3] === 'all' ? Infinity : num(e[3]), A === hero ? has : P ? P.wealth : 0); if (A === hero) grain -= v; else if (B === hero) grain += v; }
+    else if (k === 'store' || k === 'spend') { if (A === hero) grain -= Math.min(num(e[2]), has); }
     else if (k === 'find') { if (A === hero) grain += num(e[2]); }
     else if (k === 'herd') { const n = num(e[3]); if (n) add(`${A === hero ? '−' : '+'}${n} ${pl(n, 'голова скота', 'головы скота', 'голов скота')}`, A === hero ? 'pay' : 'gain'); }
     else if (k === 'trust') { if (B === hero && A !== hero && A != null) folk[A] = (folk[A] || 0) + num(e[3]); }
@@ -21822,8 +21822,8 @@ function plainEffects(S, sc, eff) {
     else if (k === 'silence') add('вы обещаете молчать', 'word');
     else if (k === 'reveal') add('тайна выйдет наружу', 'word');
     else if (k === 'oathEnd') { const o = oathById(S, sceneVal(sc, e[1])); if (o && e[2] === 'broken' && o.by === hero) add('ваше обещание нарушено', 'bad'); else if (o && e[2] === 'freed' && o.to === hero) add('долг прощён', 'word'); }
-    else if (k === 'vowPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o && o.by === hero) grain -= o.what.do === 'grain' || o.what.v ? Math.min(o.what.v || 0, me.wealth) : 0; add('обещание выполнено', 'good'); }
-    else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])), P = o && S._a.get(o.by); if (o && P) { const v = Math.min(e[2] === 'all' ? Infinity : num(e[2]), o.what.v || 0, P.wealth); if (o.by === hero) grain -= v; else if (o.to === hero) grain += v; } }
+    else if (k === 'vowPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o && o.by === hero) grain -= o.what.do === 'grain' || o.what.v ? Math.min(o.what.v || 0, has) : 0; add('обещание выполнено', 'good'); }
+    else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])), P = o && S._a.get(o.by); if (o && P) { const v = Math.min(e[2] === 'all' ? Infinity : num(e[2]), o.what.v || 0, o.by === hero ? has : P.wealth); if (o.by === hero) grain -= v; else if (o.to === hero) grain += v; } }
     else if (k === 'mend') add('ссора закончится', 'good');
     else if (k === 'tire') { if (A === hero) tire += e[2]; }
     else if (k === 'movein') { if (A != null && S._a.has(A)) add(`${S._a.get(A).name} будет жить в деревне`, ''); }

@@ -80,4 +80,25 @@ const heroOf = (S, f) => S.agents.filter(a => a.age >= 17 && a.age < 30 && a.gro
   else assert.ok(L.bonds && L.bonds[h.id] && L.bonds[h.id][0] === 'enemy', 'a lost challenge did not make the leader an enemy');
   console.log(`choice: feast ${(after - before).toFixed(2)} trust for ${(w0 - h.wealth).toFixed(1)} grain; challenge with ${P.n} of ${P.of} (need ${P.need.toFixed(2)}) — ${r.won ? 'won' : r.exiled ? 'lost, driven out' : 'lost'}`);
 }
+// 8. An answer given on the last morning counts: every question here waits for its last day, then the player answers
+//    against the default (review 8: the term ran out before the player was heard, and a blizzard always ended by itself).
+{
+  const S = SIM.newWorld(4242, {}); for (let d = 0; d < 20; d++) SIM.step(S);
+  const pool = S.agents.filter(a => a.group && a.age >= 20 && a.age < 30 && a.role !== 'leader');
+  SIM.setHero(S, pool[4242 % pool.length].id); order(S, 'decide', { on: true }); SIM.step(S);
+  let heard = 0, silent = 0; const kinds = new Set();
+  while (S.tick < 360 * 8 && S.hero && !S.hero.dead) {
+    const x = SIM.heroAsks(S).asks.find(q => q.until - S.tick <= 1);
+    if (!x) { SIM.step(S); continue; }
+    const o = x.opts.find(p => p[0] !== x.def), speak = o && (heard + silent) % 5 !== 4; // every fifth is left to itself
+    if (speak) order(S, 'answer', { ask: x.id, opt: o[0] });
+    SIM.step(S);
+    const L = SIM.heroAsks(S).last;
+    if (!L || L.title !== x.title) continue; // two questions ended on one morning: the later one is «last»
+    if (speak) { assert.ok(!L.late && L.opt === o[0], `ответ последнего дня потерян: «${x.title}» — выбрано ${o[0]}, вышло ${L.opt}${L.late ? ' по умолчанию' : ''}`); heard++; kinds.add(x.k); }
+    else { assert.ok(L.late && L.opt === x.def, `молчание должно решаться само: «${x.title}»`); silent++; }
+  }
+  assert.ok(heard >= 15 && silent >= 3 && kinds.size >= 3, `мало вопросов: ${heard} / ${silent} / ${[...kinds]}`);
+  console.log(`choice: ${heard} ответов в последний день услышано (${[...kinds].join(', ')}), ${silent} решились сами`);
+}
 console.log('choice-check: ok');
