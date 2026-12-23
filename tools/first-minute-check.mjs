@@ -44,6 +44,7 @@ async function play(browser, seed, start) {
   await pick.click();
   await p.waitForTimeout(1500);
   await p.getByText('Начать жить').click();
+  assert.equal(await p.evaluate(() => window.__labTempo.pace()), 1000, 'в кампании день — секунда'); // the minutes below are counted by it
   await p.evaluate(ms => window.__labTempo.dayMs(ms), DAY_MS);
   const L = () => p.evaluate(() => ({ ...window.__labTempo.state(), ask: window.__labTempo.ask(), hero: window.__labTempo.hero(),
     card: document.getElementById('focus').hidden ? '' : document.getElementById('focus').innerText.replace(/\s+/g, ' ').slice(0, 90),

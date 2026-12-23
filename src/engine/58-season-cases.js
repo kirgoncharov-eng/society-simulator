@@ -135,7 +135,7 @@ const CASES = {
   poachers: { on: ['hunt'], make(S, a, g, T) {
     const o = neighbourVillage(S, g, 420); if (!o) return null;
     const z = pickOne(S, o.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16 && m.sex === 'm')); if (!z) return null;
-    return { urgent: 1, days: 2, who: z.id, g2: o.id, title: `На ваших угодьях охотники из «${o.name}»`, def: 'c',
+    return { who: z.id, g2: o.id, title: `На ваших угодьях охотники из «${o.name}»`, def: 'c',
       why: [`${z.name} с товарищами ставит силки там, где ходите вы`, `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
       opts: [['a', 'Поделиться угодьями', `Добычи будет меньше, зато ${z.name} — друг, а с «${o.name}» мир.`],
         ['b', 'Прогнать', `Своя земля — своя. ${z.name} станет недругом, в «${g.name}» вас похвалят.`],
@@ -204,7 +204,7 @@ const CASES = {
     const liked = (T.who || []).map(id => S._a.get(id)).filter(o => o && !o.spouse && (o.trust[a.id] || 0) > 0.15);
     if (liked.length < 2) return null;
     const [p, q] = liked;
-    return { urgent: 1, days: 1, who: p.id, w2: q.id, title: `И ${p.name}, и ${q.name} ждут вас вечером`, def: 'a',
+    return { who: p.id, w2: q.id, title: `И ${p.name}, и ${q.name} ждут вас в гости`, def: 'a',
       why: [`${p.name}, ${yrsOld(p)}; ${q.name}, ${yrsOld(q)}`, 'обеим сразу не угодить'],
       opts: [['a', `Пойти к ${dat(p)}`, `${q.name} обидится.`], ['b', `Пойти к ${dat(q)}`, `${p.name} обидится.`]] };
   }, run(S, a, g, T, x, opt) {
@@ -305,7 +305,7 @@ const CASES = {
   thief: { on: ['rule', 'build', 'peace', 'retinue', 'raid', 'elder'], make(S, a, g, T) {
     if (g.leader !== a.id && T.k !== 'elder') return null;
     const o = pickOne(S, caseAdults(S, g, a).filter(m => m.wealth < 1 && !kin(m, a) && m.patron !== a.id)); if (!o) return null;
-    return { urgent: 1, days: 3, who: o.id, title: `${o.name} ${fem(o, 'пойман', 'поймана')} на краже из общего амбара`, def: 'a', why: [`${fem(o, 'унёс', 'унесла')} меру зерна`, `у ${gnC(o)} пустой сусек`, trustLine(a, o)],
+    return { who: o.id, title: `${o.name} ${fem(o, 'пойман', 'поймана')} на краже из общего амбара`, def: 'a', why: [`${fem(o, 'унёс', 'унесла')} меру зерна`, `у ${gnC(o)} пустой сусек`, trustLine(a, o)],
       opts: [['a', 'Вернуть вдвое', `Так велит обычай. ${o.name} затаит обиду.`], ['b', g.leader === a.id ? 'Изгнать' : 'Просить вождя изгнать', 'Другим неповадно будет. Родня не простит.'], ['c', 'Простить', 'Голод не тётка. Но иные решат, что воровать можно.']] };
   }, run(S, a, g, T, x, opt) {
     const o = S._a.get(x.who); if (!o || o.group !== g.id) return '';
@@ -349,7 +349,7 @@ const CASES = {
   sickKin: { on: 'any', make(S, a, g, T) {
     const o = g.members.map(id => S._a.get(id)).find(m => m && m !== a && kin(m, a) && m.energy < 0.45) || (a.spouse && S._a.get(a.spouse) && S._a.get(a.spouse).energy < 0.45 ? S._a.get(a.spouse) : null);
     if (!o) return null;
-    return { urgent: 1, days: 2, who: o.id, title: `${o.name} ${fem(o, 'занемог', 'занемогла')}`, def: 'b', why: [`${o.name} еле встаёт`, 'дело стоит'],
+    return { who: o.id, title: `${o.name} ${fem(o, 'занемог', 'занемогла')}`, def: 'b', why: [`${o.name} еле встаёт`, 'дело стоит'],
       opts: [['a', `Сидеть с ${ins(o)}`, `${fem(o, 'Ему', 'Ей')} полегчает, а ваше дело на две недели встанет.`], ['b', 'Работать дальше', 'Дело не ждёт. Выкарабкается — или нет.']] };
   }, run(S, a, g, T, x, opt) {
     const o = S._a.get(x.who); if (!o) return 'поздно';
@@ -379,6 +379,7 @@ function seasonCase(S, a, g, T) {
   for (let i = can.length - 1; i > 0; i--) { const j = Math.floor(rnd(S) * (i + 1)); [can[i], can[j]] = [can[j], can[i]]; }
   for (const c of can) {
     const q = CASES[c].make(S, a, g, T); if (!q) continue;
+    if (q.urgent && S.tick - (S.hero.stopT ?? -1e9) < STOP_GAP) continue; // time has just stopped for him: chance does not stop it again so soon
     // КМ8: the same neighbour with the same request is no news: let someone else, or something else, come
     const whoK = q.who != null ? c + ':' + q.who : q.g2 != null ? c + ':g' + q.g2 : null, same = S.hero.caseWho || (S.hero.caseWho = {});
     if (whoK && same[whoK] !== undefined && S.tick - same[whoK] < CASE_SAME) continue;

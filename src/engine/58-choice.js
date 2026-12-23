@@ -25,6 +25,7 @@ function ask(S, k, o) {
   H.askId = (H.askId || 0) + 1;
   const x = Object.assign({ id: H.askId, k, t: S.tick, until: S.tick + (ASK_DAYS[k] || 15) }, o);
   askSide(S, x);
+  if (!x.side) H.stopT = S.tick;
   if (o.ev && eventById(S, o.ev)) x.ev = cite(S, o.ev); else delete x.ev;
   (H.asks || (H.asks = [])).push(x);
   const St = S.stats.asks || (S.stats.asks = {}); St[k] = (St[k] || 0) + 1;
@@ -36,8 +37,11 @@ function ask(S, k, o) {
 // retinue, the village's faith wait for the council at the turn of the season (x.council), where the page gathers them
 // on one screen with the choice of the season's work. An unanswered one falls to the rule's answer, as before. A hungry
 // neighbour's pledge and the hero's own hunger do not wait for the council: they keep their days, aside.
-const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith']);
-const CASE_WAIT = 20;
+// «Меньше остановок»: a dispute brought to his judgement, the hands and the master for a building wait aside too, and so
+// does a scene (58-scene, sceneNow): only what is over by tomorrow, a turn of life or a danger stops the clock.
+const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith', 'court', 'hands', 'boss']);
+const ASK_WAIT = { case: 20, court: 20, hands: 15, boss: 15 }; // days aside; the rest wait for the council of the season
+const STOP_GAP = 90;             // days after a stop without a chance stop of the season's work (a fresh track, a blizzard)
 function seasonTurn(S, t) { const s = seasonOf(t, S.climate); for (let d = t + 1; d < t + 200; d++) if (seasonOf(d, S.climate) !== s) return d; return t + 90; }
 function askSide(S, x) {
   // Immediate on-the-spot cases (blizzard in the woods, fresh beast track, tonight's meeting, caught thief)
@@ -49,7 +53,8 @@ function askSide(S, x) {
   if (!ASK_SIDE.has(x.k)) return;
   x.side = 1;
   const turn = seasonTurn(S, S.tick);
-  if (x.k === 'case') { x.until = Math.max(x.until, Math.min(S.tick + CASE_WAIT, turn - 1)); return; }
+  if (x.k === 'case') { x.until = Math.max(x.until, Math.min(S.tick + ASK_WAIT.case, turn - 1)); return; }
+  if (ASK_WAIT[x.k]) { x.until = Math.max(x.until, S.tick + ASK_WAIT[x.k]); return; }
   const deal = x.k === 'ryadIn' && dealById(S, x.deal);
   if (deal && deal.kind === 'pledge') return;
   x.council = turn; x.until = Math.max(x.until, turn + ASK_DAYS.season);

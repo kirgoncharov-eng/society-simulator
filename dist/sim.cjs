@@ -14046,6 +14046,7 @@ function ask(S, k, o) {
   H.askId = (H.askId || 0) + 1;
   const x = Object.assign({ id: H.askId, k, t: S.tick, until: S.tick + (ASK_DAYS[k] || 15) }, o);
   askSide(S, x);
+  if (!x.side) H.stopT = S.tick;
   if (o.ev && eventById(S, o.ev)) x.ev = cite(S, o.ev); else delete x.ev;
   (H.asks || (H.asks = [])).push(x);
   const St = S.stats.asks || (S.stats.asks = {}); St[k] = (St[k] || 0) + 1;
@@ -14057,8 +14058,11 @@ function ask(S, k, o) {
 // retinue, the village's faith wait for the council at the turn of the season (x.council), where the page gathers them
 // on one screen with the choice of the season's work. An unanswered one falls to the rule's answer, as before. A hungry
 // neighbour's pledge and the hero's own hunger do not wait for the council: they keep their days, aside.
-const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith']);
-const CASE_WAIT = 20;
+// «Меньше остановок»: a dispute brought to his judgement, the hands and the master for a building wait aside too, and so
+// does a scene (58-scene, sceneNow): only what is over by tomorrow, a turn of life or a danger stops the clock.
+const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith', 'court', 'hands', 'boss']);
+const ASK_WAIT = { case: 20, court: 20, hands: 15, boss: 15 }; // days aside; the rest wait for the council of the season
+const STOP_GAP = 90;             // days after a stop without a chance stop of the season's work (a fresh track, a blizzard)
 function seasonTurn(S, t) { const s = seasonOf(t, S.climate); for (let d = t + 1; d < t + 200; d++) if (seasonOf(d, S.climate) !== s) return d; return t + 90; }
 function askSide(S, x) {
   // Immediate on-the-spot cases (blizzard in the woods, fresh beast track, tonight's meeting, caught thief)
@@ -14070,7 +14074,8 @@ function askSide(S, x) {
   if (!ASK_SIDE.has(x.k)) return;
   x.side = 1;
   const turn = seasonTurn(S, S.tick);
-  if (x.k === 'case') { x.until = Math.max(x.until, Math.min(S.tick + CASE_WAIT, turn - 1)); return; }
+  if (x.k === 'case') { x.until = Math.max(x.until, Math.min(S.tick + ASK_WAIT.case, turn - 1)); return; }
+  if (ASK_WAIT[x.k]) { x.until = Math.max(x.until, S.tick + ASK_WAIT[x.k]); return; }
   const deal = x.k === 'ryadIn' && dealById(S, x.deal);
   if (deal && deal.kind === 'pledge') return;
   x.council = turn; x.until = Math.max(x.until, turn + ASK_DAYS.season);
@@ -20546,8 +20551,8 @@ function dealsOf(S, who, all) {
 //   gone person, a word already ended, a store already spent — and the scene quietly falls away;
 // - what follows goes only through the engine's doors (trust, bonds, the life line, grain, the register of words, the
 //   chronicle): a short list of effects, no free code in the data;
-// - it stops time the way every question to the hero does (58-choice: ask with a default answer), so the page shows it
-//   with no new screen, and an unanswered scene falls to its default.
+// - it is a question to the hero like any other (58-choice: ask with a default answer), so the page shows it with no new
+//   screen; it stops time only if it cannot wait (sceneNow), and an unanswered scene falls to its default.
 // The hidden rolls of drama use their own die, dramaRoll: a number from the world's seed and the roll's key. It never
 // reads nor moves S.rng, so a scene never shifts a harvest, a sickness or a wedding of the world; and since the roll
 // hangs on its key, not on the order, a new scene does not change the rolls of the old ones.
@@ -20556,6 +20561,7 @@ function dealsOf(S, who, all) {
 // a record: { id, key, t, cast: {role: id}, c: {serializable context}, g, st: 'open'|'done'|'gone', ask, opt, roll, ev }
 const SCENE_GAP = 12;               // days between two scenes at least
 const SCENE_FOLLOW = 2;            // a scene that follows straight from the last (the morning after a feast) waits only this
+const SCENE_WAIT = 30;              // days a scene that can wait stays aside (sceneNow)
 const SCENE_DONE = 30;              // finished scenes kept for the page and the checks
 const SCENE_CALM = 30;              // the village's own requests (ambient scenes) wait this long after a hero takes up his life
 const SCENES = {};                  // key -> definition
@@ -20676,6 +20682,14 @@ function scenesDay(S) {
     if (sceneOpen(S, def, c, a)) return;
   }
 }
+// «Меньше остановок»: does this scene stop the clock? What is over by tomorrow (days: 1 or 2) or marked now: 1 — a fire,
+// a debt due the day after — does; so does the next moment of a thing the player himself has just taken up (follow),
+// unless the clock has stopped these days for something else. The rest waits aside for SCENE_WAIT days, on the page's list of what waits for his word, and opens when he wishes.
+function sceneNow(S, def) {
+  if (def.now || (def.days || ASK_DAYS.scene) <= 2) return true;
+  const p = def.follow && S.scenes && S.scenes.done[0];
+  return !!(p && p.opt && !p.late && S.tick - p.end <= SCENE_GAP && (p.now || S.tick - (S.hero.stopT ?? -1e9) > SCENE_GAP));
+}
 // cast the roles, check the world, ask the hero
 function sceneOpen(S, def, c, a) {
   const sc = { id: 0, key: def.key, t: S.tick, cast: {}, c, g: null, st: 'open' };
@@ -20700,9 +20714,10 @@ function sceneOpen(S, def, c, a) {
   const opts = can.map(o => [o.id, sceneText(S, sc, sceneSay(sc, 'label', o.label, o.id)), sceneText(S, sc, sceneSay(sc, 'then', o.then, o.id)), sceneGives(S, sc, o, a)]);
   sc.id = ++Z.id; Z.last = S.tick;
   if (def.cool) (Z.cool || (Z.cool = {}))[def.key] = S.tick;
-  const who = sc.cast[def.who || Object.keys(sc.cast)[0]];
+  const who = sc.cast[def.who || Object.keys(sc.cast)[0]], now = sceneNow(S, def);
+  if (now) sc.now = 1;
   const x = ask(S, 'scene', { title: sceneText(S, sc, sceneSay(sc, 'title', def.title)), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean), about: scenePlain(S, sc), opts, def: dflt, scene: sc.id, who,
-    until: S.tick + (def.days || ASK_DAYS.scene), ev: c.ev, ...(def.tale ? { tale: taleTag(S, c.tale) } : c.mark && taleTag(S, c.mark) ? { tale: { ...taleTag(S, c.mark), echo: 1 } } : {}) });
+    ...(now ? { until: S.tick + (def.days || ASK_DAYS.scene) } : { until: S.tick + SCENE_WAIT, side: 1 }), ev: c.ev, ...(def.tale ? { tale: taleTag(S, c.tale) } : c.mark && taleTag(S, c.mark) ? { tale: { ...taleTag(S, c.mark), echo: 1 } } : {}) });
   sc.ask = x.id;
   Z.open.push(sc);
   if (def.tale) taleAsked(S, sc);
@@ -20876,7 +20891,7 @@ sceneAdd({
     { id: 'c', label: 'Ничего не говорить', then: 'Срок выйдет сам. Не найдётся зерна — слово будет нарушено.',
       do: [['mem', 'oath.short:{=oath}', 1]], say: '{hero} молчит о слове, данном {to.dat}' }
   ],
-  def: 'c', days: 3
+  def: 'c', days: 3, now: 1
 });
 /* ---------- Ш5, первый фрагмент: «эхо пира» — what was said at the table comes back (кампания v2) ---------- */
 // The slice of 8–12 scenes the author asked to see whole before the rest. Every scene grows out of what the world now
@@ -22171,7 +22186,7 @@ sceneAdd({
     { id: 'd', label: 'Это не ваша беда', then: '{ow} справится как-нибудь. Или не справится.',
       do: [['trust', 'ow', 'hero', -0.08], ['swan', 'none']], say: '{hero} не {hero?идёт|идёт} к пепелищу {ow.gen}' }
   ],
-  def: 'd', days: 4
+  def: 'd', days: 4, now: 1
 });
 
 /* 2. A whale on the shore: the hero is the first on the beach */
@@ -22198,7 +22213,7 @@ sceneAdd({
     { id: 'c', label: 'Не спешить: найдёт кто-нибудь ещё', then: 'Кит никуда не денется. Только найдёт его уже не тот, кто пришёл первым.',
       do: [['swan', 'other']], say: 'Кита на отмели находит {nb}' }
   ],
-  def: 'c', days: 3
+  def: 'c', days: 3, now: 1
 });
 
 /* 3. A murrain: one yard's cattle fall first */
@@ -22223,7 +22238,7 @@ sceneAdd({
     { id: 'c', label: 'Отогнать своё стадо подальше и молчать', then: 'Своё, может, и убережёте. Чужое — как повезёт.',
       do: [['swan', 'hide']], say: '{hero} {hero?отгоняет|отгоняет} своё стадо на дальний луг и молчит' }
   ],
-  def: 'c', days: 3
+  def: 'c', days: 3, now: 1
 });
 
 /* 4. A hoard in the roots of a fallen tree */
@@ -22252,7 +22267,7 @@ sceneAdd({
     { id: 'd', label: 'Закопать обратно', then: 'Чужое лежало в земле — пусть и лежит.',
       do: [['swan', 'bury']], say: '{hero} {hero?закапывает|закапывает} клад обратно под корни' }
   ],
-  def: 'd', days: 4
+  def: 'd', days: 4, now: 1
 });
 /* ---------- Ш5, вторая партия: «узы» — words that pass through a wedding, a death and the village's need ---------- */
 // The feast is one place where a word is given; these scenes are the others, each grown from what the world holds:
@@ -23153,7 +23168,7 @@ const CASES = {
   poachers: { on: ['hunt'], make(S, a, g, T) {
     const o = neighbourVillage(S, g, 420); if (!o) return null;
     const z = pickOne(S, o.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16 && m.sex === 'm')); if (!z) return null;
-    return { urgent: 1, days: 2, who: z.id, g2: o.id, title: `На ваших угодьях охотники из «${o.name}»`, def: 'c',
+    return { who: z.id, g2: o.id, title: `На ваших угодьях охотники из «${o.name}»`, def: 'c',
       why: [`${z.name} с товарищами ставит силки там, где ходите вы`, `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
       opts: [['a', 'Поделиться угодьями', `Добычи будет меньше, зато ${z.name} — друг, а с «${o.name}» мир.`],
         ['b', 'Прогнать', `Своя земля — своя. ${z.name} станет недругом, в «${g.name}» вас похвалят.`],
@@ -23222,7 +23237,7 @@ const CASES = {
     const liked = (T.who || []).map(id => S._a.get(id)).filter(o => o && !o.spouse && (o.trust[a.id] || 0) > 0.15);
     if (liked.length < 2) return null;
     const [p, q] = liked;
-    return { urgent: 1, days: 1, who: p.id, w2: q.id, title: `И ${p.name}, и ${q.name} ждут вас вечером`, def: 'a',
+    return { who: p.id, w2: q.id, title: `И ${p.name}, и ${q.name} ждут вас в гости`, def: 'a',
       why: [`${p.name}, ${yrsOld(p)}; ${q.name}, ${yrsOld(q)}`, 'обеим сразу не угодить'],
       opts: [['a', `Пойти к ${dat(p)}`, `${q.name} обидится.`], ['b', `Пойти к ${dat(q)}`, `${p.name} обидится.`]] };
   }, run(S, a, g, T, x, opt) {
@@ -23323,7 +23338,7 @@ const CASES = {
   thief: { on: ['rule', 'build', 'peace', 'retinue', 'raid', 'elder'], make(S, a, g, T) {
     if (g.leader !== a.id && T.k !== 'elder') return null;
     const o = pickOne(S, caseAdults(S, g, a).filter(m => m.wealth < 1 && !kin(m, a) && m.patron !== a.id)); if (!o) return null;
-    return { urgent: 1, days: 3, who: o.id, title: `${o.name} ${fem(o, 'пойман', 'поймана')} на краже из общего амбара`, def: 'a', why: [`${fem(o, 'унёс', 'унесла')} меру зерна`, `у ${gnC(o)} пустой сусек`, trustLine(a, o)],
+    return { who: o.id, title: `${o.name} ${fem(o, 'пойман', 'поймана')} на краже из общего амбара`, def: 'a', why: [`${fem(o, 'унёс', 'унесла')} меру зерна`, `у ${gnC(o)} пустой сусек`, trustLine(a, o)],
       opts: [['a', 'Вернуть вдвое', `Так велит обычай. ${o.name} затаит обиду.`], ['b', g.leader === a.id ? 'Изгнать' : 'Просить вождя изгнать', 'Другим неповадно будет. Родня не простит.'], ['c', 'Простить', 'Голод не тётка. Но иные решат, что воровать можно.']] };
   }, run(S, a, g, T, x, opt) {
     const o = S._a.get(x.who); if (!o || o.group !== g.id) return '';
@@ -23367,7 +23382,7 @@ const CASES = {
   sickKin: { on: 'any', make(S, a, g, T) {
     const o = g.members.map(id => S._a.get(id)).find(m => m && m !== a && kin(m, a) && m.energy < 0.45) || (a.spouse && S._a.get(a.spouse) && S._a.get(a.spouse).energy < 0.45 ? S._a.get(a.spouse) : null);
     if (!o) return null;
-    return { urgent: 1, days: 2, who: o.id, title: `${o.name} ${fem(o, 'занемог', 'занемогла')}`, def: 'b', why: [`${o.name} еле встаёт`, 'дело стоит'],
+    return { who: o.id, title: `${o.name} ${fem(o, 'занемог', 'занемогла')}`, def: 'b', why: [`${o.name} еле встаёт`, 'дело стоит'],
       opts: [['a', `Сидеть с ${ins(o)}`, `${fem(o, 'Ему', 'Ей')} полегчает, а ваше дело на две недели встанет.`], ['b', 'Работать дальше', 'Дело не ждёт. Выкарабкается — или нет.']] };
   }, run(S, a, g, T, x, opt) {
     const o = S._a.get(x.who); if (!o) return 'поздно';
@@ -23397,6 +23412,7 @@ function seasonCase(S, a, g, T) {
   for (let i = can.length - 1; i > 0; i--) { const j = Math.floor(rnd(S) * (i + 1)); [can[i], can[j]] = [can[j], can[i]]; }
   for (const c of can) {
     const q = CASES[c].make(S, a, g, T); if (!q) continue;
+    if (q.urgent && S.tick - (S.hero.stopT ?? -1e9) < STOP_GAP) continue; // time has just stopped for him: chance does not stop it again so soon
     // КМ8: the same neighbour with the same request is no news: let someone else, or something else, come
     const whoK = q.who != null ? c + ':' + q.who : q.g2 != null ? c + ':g' + q.g2 : null, same = S.hero.caseWho || (S.hero.caseWho = {});
     if (whoK && same[whoK] !== undefined && S.tick - same[whoK] < CASE_SAME) continue;

@@ -7,8 +7,8 @@
 //   gone person, a word already ended, a store already spent — and the scene quietly falls away;
 // - what follows goes only through the engine's doors (trust, bonds, the life line, grain, the register of words, the
 //   chronicle): a short list of effects, no free code in the data;
-// - it stops time the way every question to the hero does (58-choice: ask with a default answer), so the page shows it
-//   with no new screen, and an unanswered scene falls to its default.
+// - it is a question to the hero like any other (58-choice: ask with a default answer), so the page shows it with no new
+//   screen; it stops time only if it cannot wait (sceneNow), and an unanswered scene falls to its default.
 // The hidden rolls of drama use their own die, dramaRoll: a number from the world's seed and the roll's key. It never
 // reads nor moves S.rng, so a scene never shifts a harvest, a sickness or a wedding of the world; and since the roll
 // hangs on its key, not on the order, a new scene does not change the rolls of the old ones.
@@ -17,6 +17,7 @@
 // a record: { id, key, t, cast: {role: id}, c: {serializable context}, g, st: 'open'|'done'|'gone', ask, opt, roll, ev }
 const SCENE_GAP = 12;               // days between two scenes at least
 const SCENE_FOLLOW = 2;            // a scene that follows straight from the last (the morning after a feast) waits only this
+const SCENE_WAIT = 30;              // days a scene that can wait stays aside (sceneNow)
 const SCENE_DONE = 30;              // finished scenes kept for the page and the checks
 const SCENE_CALM = 30;              // the village's own requests (ambient scenes) wait this long after a hero takes up his life
 const SCENES = {};                  // key -> definition
@@ -137,6 +138,14 @@ function scenesDay(S) {
     if (sceneOpen(S, def, c, a)) return;
   }
 }
+// «Меньше остановок»: does this scene stop the clock? What is over by tomorrow (days: 1 or 2) or marked now: 1 — a fire,
+// a debt due the day after — does; so does the next moment of a thing the player himself has just taken up (follow),
+// unless the clock has stopped these days for something else. The rest waits aside for SCENE_WAIT days, on the page's list of what waits for his word, and opens when he wishes.
+function sceneNow(S, def) {
+  if (def.now || (def.days || ASK_DAYS.scene) <= 2) return true;
+  const p = def.follow && S.scenes && S.scenes.done[0];
+  return !!(p && p.opt && !p.late && S.tick - p.end <= SCENE_GAP && (p.now || S.tick - (S.hero.stopT ?? -1e9) > SCENE_GAP));
+}
 // cast the roles, check the world, ask the hero
 function sceneOpen(S, def, c, a) {
   const sc = { id: 0, key: def.key, t: S.tick, cast: {}, c, g: null, st: 'open' };
@@ -161,9 +170,10 @@ function sceneOpen(S, def, c, a) {
   const opts = can.map(o => [o.id, sceneText(S, sc, sceneSay(sc, 'label', o.label, o.id)), sceneText(S, sc, sceneSay(sc, 'then', o.then, o.id)), sceneGives(S, sc, o, a)]);
   sc.id = ++Z.id; Z.last = S.tick;
   if (def.cool) (Z.cool || (Z.cool = {}))[def.key] = S.tick;
-  const who = sc.cast[def.who || Object.keys(sc.cast)[0]];
+  const who = sc.cast[def.who || Object.keys(sc.cast)[0]], now = sceneNow(S, def);
+  if (now) sc.now = 1;
   const x = ask(S, 'scene', { title: sceneText(S, sc, sceneSay(sc, 'title', def.title)), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean), about: scenePlain(S, sc), opts, def: dflt, scene: sc.id, who,
-    until: S.tick + (def.days || ASK_DAYS.scene), ev: c.ev, ...(def.tale ? { tale: taleTag(S, c.tale) } : c.mark && taleTag(S, c.mark) ? { tale: { ...taleTag(S, c.mark), echo: 1 } } : {}) });
+    ...(now ? { until: S.tick + (def.days || ASK_DAYS.scene) } : { until: S.tick + SCENE_WAIT, side: 1 }), ev: c.ev, ...(def.tale ? { tale: taleTag(S, c.tale) } : c.mark && taleTag(S, c.mark) ? { tale: { ...taleTag(S, c.mark), echo: 1 } } : {}) });
   sc.ask = x.id;
   Z.open.push(sc);
   if (def.tale) taleAsked(S, sc);
@@ -337,5 +347,5 @@ sceneAdd({
     { id: 'c', label: 'Ничего не говорить', then: 'Срок выйдет сам. Не найдётся зерна — слово будет нарушено.',
       do: [['mem', 'oath.short:{=oath}', 1]], say: '{hero} молчит о слове, данном {to.dat}' }
   ],
-  def: 'c', days: 3
+  def: 'c', days: 3, now: 1
 });

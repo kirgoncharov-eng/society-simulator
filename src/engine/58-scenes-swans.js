@@ -38,7 +38,7 @@ sceneAdd({
     { id: 'd', label: 'Это не ваша беда', then: '{ow} справится как-нибудь. Или не справится.',
       do: [['trust', 'ow', 'hero', -0.08], ['swan', 'none']], say: '{hero} не {hero?идёт|идёт} к пепелищу {ow.gen}' }
   ],
-  def: 'd', days: 4
+  def: 'd', days: 4, now: 1
 });
 
 /* 2. A whale on the shore: the hero is the first on the beach */
@@ -65,7 +65,7 @@ sceneAdd({
     { id: 'c', label: 'Не спешить: найдёт кто-нибудь ещё', then: 'Кит никуда не денется. Только найдёт его уже не тот, кто пришёл первым.',
       do: [['swan', 'other']], say: 'Кита на отмели находит {nb}' }
   ],
-  def: 'c', days: 3
+  def: 'c', days: 3, now: 1
 });
 
 /* 3. A murrain: one yard's cattle fall first */
@@ -90,7 +90,7 @@ sceneAdd({
     { id: 'c', label: 'Отогнать своё стадо подальше и молчать', then: 'Своё, может, и убережёте. Чужое — как повезёт.',
       do: [['swan', 'hide']], say: '{hero} {hero?отгоняет|отгоняет} своё стадо на дальний луг и молчит' }
   ],
-  def: 'c', days: 3
+  def: 'c', days: 3, now: 1
 });
 
 /* 4. A hoard in the roots of a fallen tree */
@@ -119,5 +119,5 @@ sceneAdd({
     { id: 'd', label: 'Закопать обратно', then: 'Чужое лежало в земле — пусть и лежит.',
       do: [['swan', 'bury']], say: '{hero} {hero?закапывает|закапывает} клад обратно под корни' }
   ],
-  def: 'd', days: 4
+  def: 'd', days: 4, now: 1
 });
