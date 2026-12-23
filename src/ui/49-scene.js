@@ -175,7 +175,7 @@ function sceneModalHtml(x, h, rel, o) {
   return `<div class="cm-modal cm-dialogue cm-ornate ${sc ? 'cm-is-scene ' : ''}sc-modal${x.urgent ? ' cm-is-urgent' : ''}" data-scene-id="${sc ? sc.id : ''}"${sc && sc.g != null ? ` data-scene-g="${sc.g}"` : ''}>
     ${o.corners}
     <button type="button" class="cm-x" id="go" aria-label="Решить позже" title="Решить позже">×</button>
-    <div class="cm-title-orn"><h3>${o.title}</h3></div>
+    <div class="cm-title-orn">${typeof taleEyebrowHtml === 'function' ? taleEyebrowHtml(x, sc) : ''}<h3>${o.title}</h3></div>
     ${x.about ? `<p class="sc-about">${esc(x.about)}</p>` : ''}
     ${cast.length ? `<div class="sc-faces">${cast.map(face).join('')}</div>` : ''}
     ${why.length ? `<ul class="sc-notes">${why.map(w => `<li>${esc(w.charAt(0).toUpperCase() + w.slice(1))}</li>`).join('')}</ul>` : ''}

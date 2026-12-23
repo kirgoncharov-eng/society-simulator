@@ -3235,6 +3235,66 @@ body.clean-hud .camp-now,body.exp .camp-now,body.atl .camp-now,body.title-screen
 .aim-more{min-height:28px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:#7a5418;font:600 12px Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 @media(max-width:900px){.camp-now,body.now-on .camp-asks,body.now-on .camp-note,body.now-on .camp-season-report,body.now-on .camp-chron-voice,body.now-on .camp-chances{left:8px}}
 @media(pointer:coarse){.now-chip{min-height:40px}.now-x{width:36px;height:36px}.aim-more{min-height:36px}}
+/* ----- В8: Сказы (Style V parchment, без новых всплывающих окон) ----- */
+.tale-eyebrow{display:inline-flex;align-items:center;gap:6px;margin:0 0 5px;padding:3px 10px;border-radius:999px;border:1px solid rgba(124,90,152,.38);background:linear-gradient(180deg,rgba(246,240,252,.94),rgba(234,224,245,.92));color:#4c3266;font:700 11px/1.25 Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.tale-eyebrow.is-echo{border-color:rgba(168,118,38,.48);background:linear-gradient(180deg,rgba(253,246,228,.96),rgba(243,230,198,.94));color:#744c12}
+.tale-ey-ico{font-size:12px;line-height:1}
+.hero-tales{border:1px solid rgba(132,96,154,.36);border-radius:12px;padding:9px 11px;background:linear-gradient(180deg,rgba(250,245,235,.95),rgba(241,232,214,.92));margin:10px 0}
+.hero-tales>summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:flex-start;gap:6px;flex-wrap:wrap;color:#2b2116}
+.hero-tales>summary::-webkit-details-marker{display:none}
+.hero-tales>summary::before{content:'▸';display:inline-block;color:#6c4884;transition:transform .15s;flex:0 0 auto;font-size:12px}
+.hero-tales[open]>summary::before{transform:rotate(90deg)}
+body.campaign:not(.full-ui) .hero-pane > details.hero-tales > summary > b{margin-bottom:0;color:#5a3c70}
+.hero-tales>summary>small{margin-left:auto;font:600 11px/1.2 Inter,system-ui,sans-serif;color:#735c3e}
+.tale-story-li{list-style:none;margin:0 0 10px;padding:0}
+.tale-story-box{border:1px solid rgba(132,96,154,.34);border-radius:11px;padding:10px 11px;background:linear-gradient(180deg,rgba(251,247,238,.94),rgba(243,235,218,.9))}
+.tale-story-h{margin:0 0 8px;font:700 14.5px/1.2 "Source Serif 4",Georgia,serif;color:#462e5e}
+.tale-wrap{margin-top:8px;display:flex;flex-direction:column;gap:10px}
+.tale-sec{display:flex;flex-direction:column;gap:7px}
+.tale-kicker{font:700 10.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#6f5082}
+.tale-card{border:1px solid rgba(138,104,54,.28);border-radius:9px;padding:8px 10px;background:rgba(255,252,245,.88);transition:border-color .15s,box-shadow .15s}
+.tale-card.is-open{border-color:rgba(132,94,162,.5);background:linear-gradient(180deg,#fdfaf4,#f5edf8)}
+.tale-card:hover{border-color:rgba(182,126,38,.72);box-shadow:0 3px 10px rgba(48,32,12,.1)}
+.tale-head{display:flex;flex-direction:column;gap:4px;margin-bottom:6px}
+.tale-title-wrap{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.tale-name{font:700 13.5px/1.25 "Source Serif 4",Georgia,serif;color:#271c10}
+.tale-st{font:700 10.5px/1.2 Inter,system-ui,sans-serif;padding:2px 7px;border-radius:999px;white-space:nowrap}
+.tale-st.is-open{background:rgba(124,84,158,.15);color:#50316b}
+.tale-st.is-done{background:rgba(138,116,86,.16);color:#65533a}
+.tale-head-sub{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tale-since{font:500 11px/1.2 Inter,system-ui,sans-serif;color:#786449}
+body .tale-loc-btn,body.campaign:not(.full-ui) .drawer-shell .tale-loc-btn{min-height:24px;padding:2px 8px;border-radius:999px;border:1px solid rgba(132,96,154,.36);background:rgba(255,251,244,.86);color:#54366c;font:600 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer}
+body .tale-loc-btn:hover,body.campaign:not(.full-ui) .drawer-shell .tale-loc-btn:hover{background:#efe5f7;border-color:#7d5699}
+.tale-people{font:500 12px/1.4 Inter,system-ui,sans-serif;color:#5c4a34;margin-bottom:6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px}
+.tale-people .evlink{padding:0 3px;min-height:0;border:0;background:none;font-weight:600;color:#6c4818;text-decoration:underline;text-decoration-color:rgba(140,96,32,.4)}
+.tale-dead{font-style:italic;color:#7d7163}
+.tale-log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.tale-log-row{padding:5px 8px;border-radius:7px;border:1px solid rgba(138,104,54,.2);background:rgba(255,253,247,.84)}
+.tale-log-row.is-me{border-color:rgba(182,130,38,.52);border-left:3px solid #b57e22;background:linear-gradient(180deg,#fffaf0,#f8ebd0)}
+.tale-log-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px;font:500 10.5px/1.2 Inter,system-ui,sans-serif;color:#7b664b}
+.tale-me-tag{font:700 10px/1.2 Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:1px 6px;border-radius:999px;background:rgba(186,132,36,.18);color:#744a0b}
+.tale-log-txt{margin:0;font:400 12px/1.38 Inter,system-ui,sans-serif;color:#2b2116}
+.tale-log-row.is-me .tale-log-txt{font-weight:500;color:#24190c}
+.tale-word{margin:7px 0 0;padding:6px 8px;border-radius:7px;background:rgba(124,96,144,.09);border-left:2.5px solid #7c5c96;font:italic 500 12.5px/1.4 "Source Serif 4",Georgia,serif;color:#332440}
+.tale-past-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.tale-past-row{padding:6px 8px;border-radius:8px;border:1px dashed rgba(138,104,54,.32);background:rgba(250,246,236,.8)}
+.tale-past-top{font:500 12px/1.3 Inter,system-ui,sans-serif;color:#3b2d1c}
+.tale-past-top small{color:#7a674d;font-size:11px}
+.tale-past-word{margin:3px 0 0;font:400 11.5px/1.35 Inter,system-ui,sans-serif;color:#5c4b36}
+.tale-pins{position:absolute;inset:0;pointer-events:none;z-index:23}
+.tale-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;border:1.4px solid rgba(114,76,148,.78);border-radius:999px;padding:3px 9px 3px 6px;display:inline-flex;align-items:center;gap:5px;background:linear-gradient(180deg,#faf4ff,#ebddf5);color:#3c2352;font:600 11.5px/1.2 Inter,system-ui,sans-serif;box-shadow:0 4px 12px rgba(42,22,60,.24);cursor:pointer;white-space:nowrap;touch-action:manipulation}
+.tale-pin.is-hov{border-color:#a86f18;background:linear-gradient(180deg,#fff7e2,#f3dfb0);color:#2a1b08;box-shadow:0 5px 16px rgba(154,104,24,.36)}
+.tale-pin-ico{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:rgba(114,76,148,.16);font-size:11px}
+.tale-person-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;border:none;background:none;padding:0;display:inline-flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer}
+.tale-pp-name{padding:2px 8px;border-radius:999px;border:1.4px solid #b47818;background:rgba(253,246,228,.96);color:#24190c;font:600 11.5px/1.2 Inter,system-ui,sans-serif;box-shadow:0 3px 10px rgba(40,26,8,.26);white-space:nowrap}
+.tale-pp-halo{width:14px;height:14px;border-radius:50%;border:2px solid #c28822;background:rgba(232,176,68,.28);order:2}
+body.full-ui .hero-tales,body.full-ui .tale-story-box{background:var(--card-bg);border-color:var(--line);color:var(--ink)}
+body.full-ui .tale-card,body.full-ui .tale-log-row,body.full-ui .tale-past-row{background:rgba(255,255,255,.04);border-color:var(--line);color:var(--ink)}
+body.full-ui .tale-name,body.full-ui .tale-log-txt{color:var(--ink)}
+@media (pointer:coarse),(max-width:1024px){
+  body .tale-loc-btn,body.campaign:not(.full-ui) .drawer-shell .tale-loc-btn{min-height:34px;padding:4px 10px}
+  .tale-pin{min-height:34px;padding:5px 11px 5px 7px}
+}
 </style>
 </head>
 <body>
@@ -40518,6 +40578,7 @@ function draw(now) {
   }
   if (typeof drawSceneHighlight2D === 'function') drawSceneHighlight2D(ctx, S, { k, ox, oy, dpr, now });
   if (typeof drawSwan2D === 'function') drawSwan2D(ctx, S, { k, ox, oy, dpr, now });
+  if (typeof drawTales2D === 'function') drawTales2D(ctx, S, { k, ox, oy, dpr, now });
   drawVillageBanners(ctx, S, { W, H, k, ox, oy, dpr, lod, fgs, selA, placed, hitPlaced });
   if (typeof drawPersonLabels2D === 'function') drawPersonLabels2D(ctx, S, { W, H, k, ox, oy, dpr, people, placed, hitPlaced });
   if (typeof drawWayLabels2D === 'function') drawWayLabels2D(ctx, S, { W, H, k, ox, oy, dpr, lod, placed, hitPlaced });
@@ -46906,7 +46967,8 @@ function storyList() {
   const c = storyCtx();
   if (!c) return '<li class="empty">Выберите человека на карте или в списке деревень: здесь будет его история — его события, его семьи, рода и деревни.</li>';
   const items = SIM.storyOf(S, sel, 60);
-  return `<li class="empty">История: ${esc(c.a.name)}${c.a.alive === false || !S._a.has(sel) ? ' (умер' + (c.a.sex === 'f' ? 'ла' : '') + ')' : ''}</li>` +
+  const talesBlock = typeof storyTalesHtml === 'function' ? storyTalesHtml() : '';
+  return `<li class="empty">История: ${esc(c.a.name)}${c.a.alive === false || !S._a.has(sel) ? ' (умер' + (c.a.sex === 'f' ? 'ла' : '') + ')' : ''}</li>` + talesBlock +
     ((typeof annalHtml === 'function' ? (() => { const tags = new Map(items.map(({ ev, why, rel }) => [ev.id, why === 'family' ? esc(relWord(rel)) : STORY_TAG[why] || ''])); return annalHtml(items.map(x => x.ev), e => tags.get(e.id)); })() : items.map(({ ev, why, rel }) => chronicleEntry(ev, why === 'family' ? esc(relWord(rel)) : STORY_TAG[why] || '')).join('')) || '<li class="empty">Пока ничего.</li>');
 }
 function chronicleEntry(e, tag) {
@@ -46949,7 +47011,8 @@ function updateChronicle(force) {
   }
   if (archiveSearch) resetArchiveSearch();
   if (logMine) {
-    if (force || events[0]?.id !== lastEvt || storyCache?.id !== sel) { lastEvt = events[0]?.id; $('log').innerHTML = storyList(); }
+    const tk = typeof talesRenderKey === 'function' ? talesRenderKey() : '';
+    if (force || events[0]?.id !== lastEvt || storyCache?.id !== sel || storyCache?.tk !== tk) { lastEvt = events[0]?.id; $('log').innerHTML = storyList(); if (storyCache) storyCache.tk = tk; }
     return;
   }
   if (force || events[0]?.id !== lastEvt) {
@@ -48660,7 +48723,7 @@ function heroRender(force) {
   document.body.classList.toggle('campaign', heroOn());
   if (!force && el.contains(document.activeElement) && document.activeElement !== el) return; // do not pull a select from under the hand
   if (HERO_UI.msg && S.tick - (HERO_UI.msgT || 0) > 3) HERO_UI.msg = ''; // the answer has come: the note is stale
-  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}|${typeof oathRenderKey === 'function' ? oathRenderKey() : ''}|${typeof sceneRenderKey === 'function' ? sceneRenderKey() : ''}|${typeof chanceRenderKey === 'function' ? chanceRenderKey() : ''}|${typeof bizRenderKey === 'function' ? bizRenderKey() : ''}|${typeof daylifeRenderKey === 'function' ? daylifeRenderKey() : ''}|${typeof chronicleRenderKey === 'function' ? chronicleRenderKey() : ''}`;
+  const k = `${Math.floor(S.tick / 10)}|${S.hero ? S.hero.id + ':' + (S.hero.dead || 0) : ''}|${(S.dayIntents || []).length}|${JSON.stringify(HERO_UI.form)}|${HERO_UI.pick}|${HERO_UI.msg}|${typeof oathRenderKey === 'function' ? oathRenderKey() : ''}|${typeof sceneRenderKey === 'function' ? sceneRenderKey() : ''}|${typeof chanceRenderKey === 'function' ? chanceRenderKey() : ''}|${typeof bizRenderKey === 'function' ? bizRenderKey() : ''}|${typeof daylifeRenderKey === 'function' ? daylifeRenderKey() : ''}|${typeof chronicleRenderKey === 'function' ? chronicleRenderKey() : ''}|${typeof talesRenderKey === 'function' ? talesRenderKey() : ''}`;
   if (!force && k === heroKey) return;
   heroKey = k;
   if (S.hero && S.hero.dead && HERO_UI.waiting && HERO_UI.waiting.since === S.hero.since) { el.innerHTML = heroWaitHtml(); return; }
@@ -48678,6 +48741,7 @@ function heroRender(force) {
     ${HERO_UI.msg ? `<p class="note hero-msg">${esc(HERO_UI.msg)}</p>` : ''}
     ${work && typeof seasonPaneHtml === 'function' ? seasonPaneHtml(a) : ''}
     ${typeof heroScenesHtml === 'function' ? heroScenesHtml() : ''}
+    ${typeof heroTalesHtml === 'function' ? heroTalesHtml() : ''}
     ${typeof heroChancesHtml === 'function' ? heroChancesHtml() : ''}
     ${typeof heroOathsHtml === 'function' ? heroOathsHtml() : ''}
     ${typeof heroBusinessHtml === 'function' ? heroBusinessHtml() : ''}
@@ -50360,6 +50424,7 @@ function resetChoiceUi() {
   if (typeof resetChancesUi === 'function') resetChancesUi();
   if (typeof resetChronicleUi === 'function') resetChronicleUi();
   if (typeof resetBusinessUi === 'function') resetBusinessUi();
+  if (typeof resetTalesUi === 'function') resetTalesUi();
 }
 function choiceWaiting() {
   choiceLost();
@@ -50380,7 +50445,8 @@ function choiceCard(x) {
   const deadLine = x.urgent && days <= 1
     ? `Нужно решить сейчас; иначе на рассвете: «${esc(def)}».`
     : `Мир не ждёт: если не решите за ${esc(dayWord(days))}, будет так: «${esc(def)}».`;
-  box.innerHTML = `<em>${ASK_ICON[x.k] || '◆'} ${x.k === 'scene' ? 'Сцена' : x.urgent ? 'Срочно · прямо сейчас' : 'Решать вам'}</em><strong>${esc(x.title)}</strong>
+  const taleEy = typeof taleEyebrowHtml === 'function' ? taleEyebrowHtml(x) : '';
+  box.innerHTML = `${taleEy}<em>${ASK_ICON[x.k] || '◆'} ${x.k === 'scene' ? 'Сцена' : x.urgent ? 'Срочно · прямо сейчас' : 'Решать вам'}</em><strong>${esc(x.title)}</strong>
     ${x.about ? `<p>${esc(x.about)}</p>` : ''}
     ${sceneCtx}
     ${x.why && x.why.length ? `<ul class="choice-why">${x.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
@@ -53112,7 +53178,7 @@ function sceneModalHtml(x, h, rel, o) {
   return `<div class="cm-modal cm-dialogue cm-ornate ${sc ? 'cm-is-scene ' : ''}sc-modal${x.urgent ? ' cm-is-urgent' : ''}" data-scene-id="${sc ? sc.id : ''}"${sc && sc.g != null ? ` data-scene-g="${sc.g}"` : ''}>
     ${o.corners}
     <button type="button" class="cm-x" id="go" aria-label="Решить позже" title="Решить позже">×</button>
-    <div class="cm-title-orn"><h3>${o.title}</h3></div>
+    <div class="cm-title-orn">${typeof taleEyebrowHtml === 'function' ? taleEyebrowHtml(x, sc) : ''}<h3>${o.title}</h3></div>
     ${x.about ? `<p class="sc-about">${esc(x.about)}</p>` : ''}
     ${cast.length ? `<div class="sc-faces">${cast.map(face).join('')}</div>` : ''}
     ${why.length ? `<ul class="sc-notes">${why.map(w => `<li>${esc(w.charAt(0).toUpperCase() + w.slice(1))}</li>`).join('')}</ul>` : ''}
@@ -53547,6 +53613,382 @@ document.addEventListener('click', ev => {
   if (!t || !S || !heroOn()) return;
   const a = heroA(); if (!a) return;
   heroOrder('share', { by: a.id, lvl: t.dataset.heroShare }, `доля в общем хлебе — ${SHARE_LABEL[t.dataset.heroShare].toLowerCase()}`);
+});
+/* ---------- В8 «Сказы» (движок — Ш8, SIM.heroTales(S), только чтение) ---------- */
+// Pure read-only UI layer for multi-part tales and echoes («годы спустя»).
+// Reads ONLY SIM.heroTales(S), ask/scene.tale, visibleEvent(ev), S._a, S._g.
+// Never exposes internal service fields `end` or `role`. Never opens extra HUD popups (respects 49-now.js).
+
+const TALE_UI = {
+  cacheKey: '',
+  cacheVal: null,
+  paneOpen: false,
+  hoverTaleId: null,   // tale.id hovered in list or on map -> highlights its living people on 2D/3D map
+  pinBox: null,
+  pins: new Map(),     // `t:${id}` -> village pin, `p:${id}` -> hovered person pin
+  hoverIds: new Set()  // cached Set<personId> for currently hovered tale
+};
+
+function resetTalesUi() {
+  TALE_UI.cacheKey = '';
+  TALE_UI.cacheVal = null;
+  TALE_UI.hoverTaleId = null;
+  TALE_UI.hoverIds.clear();
+  for (const el of TALE_UI.pins.values()) el.remove();
+  TALE_UI.pins.clear();
+}
+
+function talesView() {
+  if (!S || typeof heroOn !== 'function' || !heroOn() || typeof SIM.heroTales !== 'function') return null;
+  const T0 = S.tales;
+  const k = `${S.seed}|${S.tick}|${S.hero?.id}:${S.hero?.dead || 0}|${T0 ? `${T0.id}:${T0.open?.length || 0}:${T0.done?.length || 0}:${T0.open?.[0]?.part || 0}:${T0.open?.[0]?.log?.length || 0}` : '0'}|${S.evId || 0}`;
+  if (TALE_UI.cacheKey === k && TALE_UI.cacheVal) return TALE_UI.cacheVal;
+  TALE_UI.cacheKey = k;
+  TALE_UI.cacheVal = SIM.heroTales(S);
+  return TALE_UI.cacheVal;
+}
+
+function talesRenderKey() {
+  const V = talesView();
+  if (!V) return '';
+  return `${V.open.map(t => `${t.id}:${t.part}:${t.log.length}`).join(',')}|${V.done.map(t => t.id).join(',')}|${V.past.map(t => t.id).join(',')}`;
+}
+
+/* ----- 1. Scene card eyebrow («Тать в амбаре · часть 3» or «Тать в амбаре · годы спустя») ----- */
+function taleEyebrowText(tale) {
+  if (!tale || !tale.name) return '';
+  if (tale.echo) return `${tale.name} · годы спустя`;
+  return tale.part != null ? `${tale.name} · часть ${tale.part}` : tale.name;
+}
+
+function taleEyebrowHtml(x, sc) {
+  const tl = (x && x.tale) || (sc && sc.tale) || null;
+  const txt = taleEyebrowText(tl);
+  if (!txt) return '';
+  return `<div class="tale-eyebrow${tl.echo ? ' is-echo' : ''}" data-tale-id="${tl.id != null ? esc(tl.id) : ''}">
+    <span class="tale-ey-ico" aria-hidden="true">${tl.echo ? '❖' : '❦'}</span>
+    <span>${esc(txt)}</span>
+  </div>`;
+}
+
+/* ----- 2. Shared Tale Card HTML (never displays `end` or `role`!) ----- */
+function taleEvLinkHtml(evId) {
+  if (!evId || !S) return '';
+  const ok = typeof visibleEvent === 'function' ? !!visibleEvent(evId) : (typeof SIM.eventById === 'function' && !!SIM.eventById(S, evId));
+  return ok ? ` <button type="button" class="evlink tale-ev-btn" data-ev="${evId}" title="Открыть событие">↗</button>` : '';
+}
+
+function taleCardHtml(t, isOpen) {
+  const when = t.t0 != null && typeof SIM.date === 'function' ? SIM.date(t.t0, S.climate) : '';
+  const endWhen = !isOpen && t.endT != null && typeof SIM.date === 'function' ? SIM.date(t.endT, S.climate) : '';
+  const peopleHtml = (t.people || []).map(p => {
+    const alive = p.alive && S._a && S._a.has(p.id);
+    if (alive && typeof personBtn === 'function') return personBtn(p.id);
+    return `<span class="tale-dead">${esc(p.name)}</span>`;
+  }).join(', ');
+
+  const logHtml = (t.log || []).map(row => {
+    const dt = row.t != null && typeof SIM.date === 'function' ? SIM.date(row.t, S.climate) : '';
+    const me = !!row.me;
+    return `<li class="tale-log-row${me ? ' is-me' : ''}">
+      <div class="tale-log-meta">${me ? '<span class="tale-me-tag">Ваш выбор</span>' : ''}${dt ? `<time>${esc(dt)}</time>` : ''}${taleEvLinkHtml(row.ev)}</div>
+      <p class="tale-log-txt">${esc(row.text)}</p>
+    </li>`;
+  }).join('');
+
+  const placeBtn = t.x != null && t.y != null
+    ? `<button type="button" class="tale-loc-btn" data-tale-focus="${t.id}" title="Показать на карте">⌖ ${esc(t.gname ? `«${t.gname}»` : 'На карте')}</button>`
+    : (t.gname ? `<span class="tale-loc-txt">«${esc(t.gname)}»</span>` : '');
+
+  const statusTag = isOpen
+    ? `<span class="tale-st is-open">Идёт · часть ${esc(t.part || 1)}</span>`
+    : `<span class="tale-st is-done">Завершён${endWhen ? ` · ${esc(endWhen)}` : ''}</span>`;
+
+  return `<article class="tale-card${isOpen ? ' is-open' : ' is-done'}" data-tale-hover="${t.id}">
+    <header class="tale-head">
+      <div class="tale-title-wrap">
+        <b class="tale-name">${esc(t.name)}</b>
+        ${statusTag}
+      </div>
+      <div class="tale-head-sub">
+        ${placeBtn}
+        ${when ? `<small class="tale-since">с ${esc(when)}</small>` : ''}
+      </div>
+    </header>
+    ${peopleHtml ? `<div class="tale-people"><span>Люди:</span> ${peopleHtml}</div>` : ''}
+    ${logHtml ? `<ol class="tale-log">${logHtml}</ol>` : ''}
+    ${t.word ? `<p class="tale-word">${esc(t.word)}</p>` : ''}
+  </article>`;
+}
+
+function talePastRowHtml(p) {
+  const endWhen = p.endT != null && typeof SIM.date === 'function' ? SIM.date(p.endT, S.climate) : (p.t0 != null && typeof SIM.date === 'function' ? SIM.date(p.t0, S.climate) : '');
+  const loc = p.x != null && p.y != null
+    ? `<button type="button" class="evlink" data-tale-past="${Math.round(p.x)}:${Math.round(p.y)}" title="Показать деревню на карте">«${esc(p.gname || 'Деревня')}»</button>`
+    : (p.gname ? `«${esc(p.gname)}»` : '');
+  return `<li class="tale-past-row">
+    <div class="tale-past-top"><b>${esc(p.name)}</b>${loc ? ` · ${loc}` : ''}${endWhen ? ` <small>${esc(endWhen)}</small>` : ''}</div>
+    ${p.word ? `<p class="tale-past-word">${esc(p.word)}</p>` : ''}
+  </li>`;
+}
+
+function talesBodyHtml(V) {
+  if (!V || (!V.open.length && !V.done.length && !V.past.length)) return '';
+  const openHtml = V.open.length
+    ? `<div class="tale-sec"><div class="tale-kicker">Идут сейчас · ${V.open.length}</div>${V.open.map(t => taleCardHtml(t, true)).join('')}</div>`
+    : '';
+  const doneHtml = V.done.length
+    ? `<div class="tale-sec"><div class="tale-kicker">Завершённые · ${V.done.length}</div>${V.done.map(t => taleCardHtml(t, false)).join('')}</div>`
+    : '';
+  const pastHtml = V.past.length
+    ? `<div class="tale-sec tale-past-sec"><div class="tale-kicker">Слышали о чужих краях · ${V.past.length}</div><ul class="tale-past-list">${V.past.map(talePastRowHtml).join('')}</ul></div>`
+    : '';
+  return `<div class="tale-wrap">${openHtml}${doneHtml}${pastHtml}</div>`;
+}
+
+/* ----- 3. Hero Pane section + «Моя история» (Chronicle tab) section ----- */
+function heroTalesHtml() {
+  const V = talesView();
+  if (!V || (!V.open.length && !V.done.length && !V.past.length)) return '';
+  const bits = [];
+  if (V.open.length) bits.push(`идёт: ${V.open.length}`);
+  if (V.done.length) bits.push(`завершено: ${V.done.length}`);
+  if (V.past.length) bits.push(`слухи: ${V.past.length}`);
+  return `<details class="rel hero-tales"${TALE_UI.paneOpen || V.open.length ? ' open' : ''}>
+    <summary><b>Сказы</b> <small class="note">${esc(bits.join(' · '))}</small></summary>
+    ${talesBodyHtml(V)}
+  </details>`;
+}
+
+// Rendered at the top of «Моя история» (#lf3 in 40-panels.js) when viewing the hero's own story
+function storyTalesHtml() {
+  if (!S || typeof heroOn !== 'function' || !heroOn()) return '';
+  if (typeof sel !== 'undefined' && sel != null && S.hero && sel !== S.hero.id) return '';
+  const V = talesView();
+  if (!V || (!V.open.length && !V.done.length && !V.past.length)) return '';
+  return `<li class="tale-story-li"><div class="tale-story-box"><h4 class="tale-story-h">Сказы</h4>${talesBodyHtml(V)}</div></li>`;
+}
+
+/* ----- 4. Map markers for open tales + hover highlighting of their living people ----- */
+function taleSetHover(taleId) {
+  const next = taleId == null ? null : +taleId;
+  if (TALE_UI.hoverTaleId === next) return;
+  TALE_UI.hoverTaleId = next;
+  TALE_UI.hoverIds.clear();
+  if (next != null) {
+    const V = talesView();
+    const t = V && ([...V.open, ...V.done].find(x => x.id === next));
+    if (t && Array.isArray(t.people)) {
+      for (const p of t.people) {
+        if (p.alive && S && S._a && S._a.has(p.id)) TALE_UI.hoverIds.add(p.id);
+      }
+    }
+  }
+}
+
+function taleSpot(t) {
+  if (!t || !S) return null;
+  const g = t.g != null && S._g ? S._g.get(t.g) : null;
+  const x = g && g.home ? g.home.x : t.x;
+  const y = g && g.home ? g.home.y : t.y;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return { x, y, g };
+}
+
+function drawTales2D(c, W0, { k, ox, oy, dpr, now }) {
+  const V = talesView();
+  if (!V) return;
+  const t = (now || performance.now()) * 0.001;
+  const pulse = 0.5 + 0.5 * Math.sin(t * 2.6);
+  c.save();
+
+  // 1. Mark each village with an open tale
+  for (const tl of V.open || []) {
+    const sp = taleSpot(tl);
+    if (!sp) continue;
+    const sx = sp.x * k + ox, sy = sp.y * k + oy;
+    const isHov = TALE_UI.hoverTaleId === tl.id;
+    const baseR = (isHov ? 20 : 15) * dpr;
+    const r = baseR + 3 * pulse * dpr;
+    c.strokeStyle = isHov ? `rgba(196, 134, 34, ${(0.75 + 0.2 * pulse).toFixed(2)})` : `rgba(116, 86, 152, ${(0.55 + 0.25 * pulse).toFixed(2)})`;
+    c.lineWidth = (isHov ? 2.6 : 1.9) * dpr;
+    c.setLineDash([5 * dpr, 4 * dpr]);
+    c.beginPath(); c.arc(sx, sy, r, 0, Math.PI * 2); c.stroke();
+    c.setLineDash([]);
+  }
+
+  // 2. Highlight living people of the hovered tale on the 2D map
+  if (TALE_UI.hoverIds.size) {
+    c.textAlign = 'center';
+    c.font = `600 ${11 * dpr}px Inter, system-ui, sans-serif`;
+    for (const id of TALE_UI.hoverIds) {
+      const a = W0._a && W0._a.get(id);
+      if (!a) continue;
+      const d = (typeof D !== 'undefined' && D.get(id)) || a;
+      const sx = d.x * k + ox, sy = d.y * k + oy;
+      const pr = (9 + 3 * pulse) * dpr;
+      c.fillStyle = 'rgba(218, 156, 48, 0.26)';
+      c.beginPath(); c.arc(sx, sy, pr, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#b47818';
+      c.lineWidth = 2 * dpr;
+      c.beginPath(); c.arc(sx, sy, pr, 0, Math.PI * 2); c.stroke();
+      // Name pill right above person
+      const tw = c.measureText(a.name).width + 10 * dpr, th = 16 * dpr;
+      const px = sx - tw / 2, py = sy - pr - th - 3 * dpr;
+      if (typeof drawPillRect === 'function') drawPillRect(c, px, py, tw, th, 6 * dpr);
+      else { c.beginPath(); c.rect(px, py, tw, th); }
+      c.fillStyle = 'rgba(253, 246, 228, 0.96)';
+      c.fill();
+      c.strokeStyle = '#b47818';
+      c.lineWidth = 1.2 * dpr;
+      c.stroke();
+      c.fillStyle = '#251a0d';
+      c.fillText(a.name, sx, py + 11.5 * dpr);
+    }
+  }
+  c.restore();
+}
+
+function taleProjectPoint(x, y, yOff3d, yOff2d) {
+  if (typeof V3 !== 'undefined' && V3.on && V3.cam) {
+    const v = new THREE.Vector3(x, Math.max(0, gh(x, y)) + yOff3d, y).project(V3.cam);
+    if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return null;
+    return { sx: (v.x + 1) / 2 * plate.clientWidth, sy: (1 - v.y) / 2 * plate.clientHeight };
+  }
+  if (typeof cv !== 'undefined' && typeof T !== 'undefined') {
+    const r = cv.getBoundingClientRect(), k = cv.width / Math.max(1, r.width);
+    return { sx: (x * T.k + T.ox) / k, sy: (y * T.k + T.oy) / k - yOff2d };
+  }
+  return null;
+}
+
+function talePinsFrame() {
+  requestAnimationFrame(talePinsFrame);
+  if (typeof plate === 'undefined' || !plate) return;
+  const V = talesView();
+  const hide = !V ||
+    (typeof titleActiveNow === 'function' && titleActiveNow()) ||
+    document.body.classList.contains('talk') ||
+    ($('focus') && !$('focus').hidden) ||
+    (typeof effectiveMode !== 'undefined' && effectiveMode === 'centuries');
+
+  const want = [];
+  if (!hide) {
+    for (const tl of V.open || []) {
+      const sp = taleSpot(tl);
+      if (sp) want.push({ key: `t:${tl.id}`, kind: 'tale', tl, x: sp.x, y: sp.y });
+    }
+    if (TALE_UI.hoverIds.size) {
+      for (const id of TALE_UI.hoverIds) {
+        const a = S && S._a && S._a.get(id);
+        if (!a) continue;
+        const d = (typeof D !== 'undefined' && D.get(id)) || a;
+        want.push({ key: `p:${id}`, kind: 'person', a, x: d.x, y: d.y });
+      }
+    }
+  }
+
+  if (!want.length && !TALE_UI.pins.size) return;
+  if (!TALE_UI.pinBox) {
+    TALE_UI.pinBox = document.createElement('div');
+    TALE_UI.pinBox.className = 'tale-pins';
+    TALE_UI.pinBox.setAttribute('aria-label', 'Открытые сказы на карте');
+    plate.appendChild(TALE_UI.pinBox);
+  }
+  const keep = new Set(want.map(w => w.key));
+  for (const [k, el] of TALE_UI.pins) {
+    if (!keep.has(k)) { el.remove(); TALE_UI.pins.delete(k); }
+  }
+
+  for (const w of want) {
+    let el = TALE_UI.pins.get(w.key);
+    if (!el) {
+      el = document.createElement('button');
+      el.type = 'button';
+      el.className = w.kind === 'tale' ? 'tale-pin' : 'tale-person-pin';
+      TALE_UI.pinBox.appendChild(el);
+      TALE_UI.pins.set(w.key, el);
+    }
+    if (w.kind === 'tale') {
+      const lbl = `${w.tl.name} · ч.${w.tl.part || 1}`;
+      el.dataset.talePin = String(w.tl.id);
+      el.dataset.taleHover = String(w.tl.id);
+      el.classList.toggle('is-hov', TALE_UI.hoverTaleId === w.tl.id);
+      if (el.dataset.lbl !== lbl) {
+        el.dataset.lbl = lbl;
+        el.innerHTML = `<span class="tale-pin-ico" aria-hidden="true">❦</span><span class="tale-pin-txt">${esc(lbl)}</span>`;
+        el.title = `Открытый сказ «${w.tl.name}»${w.tl.gname ? ` («${w.tl.gname}»)` : ''}`;
+      }
+    } else {
+      const lbl = w.a.name;
+      el.dataset.person = String(w.a.id);
+      if (el.dataset.lbl !== lbl) {
+        el.dataset.lbl = lbl;
+        el.innerHTML = `<span class="tale-pp-halo" aria-hidden="true"></span><span class="tale-pp-name">${esc(lbl)}</span>`;
+        el.title = `Участник сказа: ${lbl}`;
+      }
+    }
+
+    const pt = taleProjectPoint(w.x, w.y, w.kind === 'tale' ? 18 : 11, w.kind === 'tale' ? 30 : 18);
+    if (!pt || pt.sx < 16 || pt.sx > plate.clientWidth - 16 || pt.sy < 16 || pt.sy > plate.clientHeight - 16) {
+      el.style.visibility = 'hidden';
+      continue;
+    }
+    el.style.visibility = '';
+    el.style.left = `${Math.round(pt.sx)}px`;
+    el.style.top = `${Math.round(pt.sy)}px`;
+  }
+}
+requestAnimationFrame(talePinsFrame);
+
+/* ----- 5. Event listeners (hover highlight + click focus) ----- */
+document.addEventListener('toggle', e => {
+  const el = e.target;
+  if (el && el.classList && el.classList.contains('hero-tales')) TALE_UI.paneOpen = el.open;
+}, true);
+
+document.addEventListener('pointerover', e => {
+  const el = e.target && e.target.closest && e.target.closest('[data-tale-hover]');
+  if (el) taleSetHover(el.dataset.taleHover);
+});
+
+document.addEventListener('pointerout', e => {
+  const el = e.target && e.target.closest && e.target.closest('[data-tale-hover]');
+  if (!el) return;
+  const rel = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('[data-tale-hover]');
+  if (rel && rel.dataset.taleHover === el.dataset.taleHover) return;
+  taleSetHover(rel ? rel.dataset.taleHover : null);
+});
+
+document.addEventListener('click', e => {
+  const t = e.target && e.target.closest && e.target.closest('[data-tale-focus],[data-tale-pin],[data-tale-past]');
+  if (!t || !S) return;
+  if (t.dataset.talePast) {
+    const [xs, ys] = t.dataset.talePast.split(':').map(Number);
+    if (Number.isFinite(xs) && Number.isFinite(ys)) {
+      if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
+      const z = Math.max(typeof view !== 'undefined' ? view.z : 1.8, 2.0);
+      if (typeof vt !== 'undefined') vt = { x: xs, y: ys, z };
+      if (typeof fly3D === 'function') fly3D(xs, ys, false, 240);
+    }
+    return;
+  }
+  const id = Number(t.dataset.taleFocus || t.dataset.talePin);
+  const V = talesView();
+  const tl = V && [...V.open, ...V.done].find(x => x.id === id);
+  if (!tl) return;
+  const sp = taleSpot(tl);
+  if (sp) {
+    if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
+    const z = Math.max(typeof view !== 'undefined' ? view.z : 1.8, 2.2);
+    if (typeof vt !== 'undefined') vt = { x: sp.x, y: sp.y, z };
+    if (typeof fly3D === 'function') fly3D(sp.x, sp.y, false, 240);
+  }
+  taleSetHover(tl.id);
+  if (t.dataset.talePin && typeof openHeroPane === 'function') {
+    TALE_UI.paneOpen = true;
+    openHeroPane();
+  }
 });
 /* ---------- КМ12.1 Договор союза: на странице ---------- */
 // The hero pane, under the chief's orders: the treaty (who is in it, what each put in and got, what each would take back

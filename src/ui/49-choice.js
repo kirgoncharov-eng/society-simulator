@@ -33,6 +33,7 @@ function resetChoiceUi() {
   if (typeof resetChancesUi === 'function') resetChancesUi();
   if (typeof resetChronicleUi === 'function') resetChronicleUi();
   if (typeof resetBusinessUi === 'function') resetBusinessUi();
+  if (typeof resetTalesUi === 'function') resetTalesUi();
 }
 function choiceWaiting() {
   choiceLost();
@@ -53,7 +54,8 @@ function choiceCard(x) {
   const deadLine = x.urgent && days <= 1
     ? `Нужно решить сейчас; иначе на рассвете: «${esc(def)}».`
     : `Мир не ждёт: если не решите за ${esc(dayWord(days))}, будет так: «${esc(def)}».`;
-  box.innerHTML = `<em>${ASK_ICON[x.k] || '◆'} ${x.k === 'scene' ? 'Сцена' : x.urgent ? 'Срочно · прямо сейчас' : 'Решать вам'}</em><strong>${esc(x.title)}</strong>
+  const taleEy = typeof taleEyebrowHtml === 'function' ? taleEyebrowHtml(x) : '';
+  box.innerHTML = `${taleEy}<em>${ASK_ICON[x.k] || '◆'} ${x.k === 'scene' ? 'Сцена' : x.urgent ? 'Срочно · прямо сейчас' : 'Решать вам'}</em><strong>${esc(x.title)}</strong>
     ${x.about ? `<p>${esc(x.about)}</p>` : ''}
     ${sceneCtx}
     ${x.why && x.why.length ? `<ul class="choice-why">${x.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
