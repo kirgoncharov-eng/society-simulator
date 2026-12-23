@@ -1,0 +1,109 @@
+/* ---------- «Сейчас»: одно окно вместо пяти (разбор 8) ---------- */
+// By the sixth year five windows stood on the campaign screen at once: the waiting questions, a letter, the season's
+// result, the chronicler and «На уме», each choosing its own place. Now they share ONE place above the hero's card, and
+// one of them is open: a question first, then the news, then «На уме». The rest are buttons under it with a count.
+// The windows themselves are drawn where they were (49-choice, 49-daylife, 49-chronicle, 49-chances); this module only
+// chooses which of them is seen, and keeps the queue of letters: one letter used to wipe out another unread.
+const NOW = { pick: null, open: '', asks: '', taught: null, bar: null, key: '', live: null, left: 0 };
+const NOW_NEWS = 14000; // a letter nobody touches goes by itself (it stays in the chronicle); hidden, it does not grow old
+
+/* --- the letters --- */
+const NOTES = [];
+function campNote(html, ms = NOW_NEWS, data = {}) {
+  NOTES.push({ html, ms, data, seed: S && S.seed, t: S ? S.tick : 0 });
+  if (NOTES.length > 6) NOTES.splice(1, NOTES.length - 6); // the one being read stays, the oldest of the rest go
+  if (NOW.pick === '-') NOW.pick = null; // what was folded away was the old news
+  noteDraw(); nowTick();
+}
+function noteDone() { NOTES.shift(); noteDraw(); nowTick(); }
+function noteDraw() {
+  // a letter of another saga, of a day that has not come (a save was loaded) or of last year says nothing now
+  for (let i = NOTES.length - 1; i >= 0; i--) if (!S || NOTES[i].seed !== S.seed || NOTES[i].t > S.tick || S.tick - NOTES[i].t > 360) NOTES.splice(i, 1);
+  let el = $('campNote');
+  const N = NOTES[0];
+  if (!el) {
+    if (!N) return;
+    el = document.createElement('div');
+    el.id = 'campNote'; el.className = 'camp-note'; el.setAttribute('role', 'status');
+    document.body.appendChild(el);
+  }
+  if (NOW.live !== (N || null)) {
+    NOW.live = N || null; NOW.left = N ? N.ms : 0;
+    if (N) el.innerHTML = `<button type="button" class="cn-x" data-note-x aria-label="Закрыть" title="Закрыть">×</button>${N.html}`;
+  }
+  el.hidden = !N;
+}
+
+/* --- who has something to say --- */
+const nowEl = { ask: () => $('campAsks'), note: () => $('campNote'), report: () => $('campSeasonReport'), voice: () => $('campChronVoice'), mind: () => $('campChances') };
+const nowHas = k => { const e = nowEl[k](); return !!(e && !e.hidden); };
+const nowCampaign = () => document.body.classList.contains('campaign') && !document.body.classList.contains('full-ui');
+function nowPick(k) { NOW.pick = k; nowTick(); }
+function nowTick() {
+  const on = S && typeof heroOn === 'function' && heroOn() && nowCampaign();
+  document.body.classList.toggle('now-on', !!on);
+  if (!on) { if (NOW.bar) NOW.bar.hidden = true; NOW.open = ''; return; }
+  if (NOW.live && (NOW.live !== NOTES[0] || NOW.live.seed !== S.seed)) noteDraw();
+  const news = ['note', 'report', 'voice'].filter(nowHas), nNews = NOTES.length + (nowHas('report') ? 1 : 0) + (nowHas('voice') ? 1 : 0);
+  const has = { ask: nowHas('ask'), news: news.length > 0, mind: nowHas('mind') };
+  // a question that was not here before opens itself, whatever the player was reading
+  const ids = has.ask ? $('campAsks').dataset.ids || '' : '', old = new Set(NOW.asks.split(','));
+  if (ids !== NOW.asks) { if (ids && ids.split(',').some(i => !old.has(i))) NOW.pick = null; NOW.asks = ids; }
+  if (NOW.pick && NOW.pick !== '-' && !has[NOW.pick]) NOW.pick = null;
+  // in a new saga «На уме» shows itself till it has been read for a while (or folded), so that the player knows what stands behind the button
+  const life = `${S.seed}`;
+  let open = NOW.pick === '-' ? '' : NOW.pick || (has.ask ? 'ask' : has.news ? 'news' : has.mind && NOW.taught !== life ? 'mind' : '');
+  if (open === 'mind' && NOW.pick || NOW.pick === '-' && NOW.open === 'mind') NOW.taught = life;
+  NOW.open = open;
+  document.body.dataset.now = open;
+  const pane = !document.body.classList.contains('drawer-closed'); // the drawer covers the windows: no button is «open»
+  const seen = open === 'news' ? news[0] : open;
+  for (const k of Object.keys(nowEl)) { const e = nowEl[k](); if (e) e.classList.toggle('now-open', k === seen); }
+  nowBar(has, { ask: has.ask ? ids.split(',').length : 0, news: nNews, mind: has.mind ? (CHANCE_UI.rows || []).length : 0 }, pane ? '' : open);
+}
+function nowBar(has, n, open) {
+  let el = NOW.bar;
+  if (!el) {
+    el = NOW.bar = document.createElement('nav'); el.id = 'campNow'; el.className = 'camp-now'; el.setAttribute('aria-label', 'Что сейчас');
+    document.body.appendChild(el);
+  }
+  const urg = has.ask && $('campAsks').dataset.urg === '1';
+  const chips = [['ask', 'Решить', 'Ждут вашего ответа. Не ответите в срок — решится без вас'], ['news', 'Вести', 'Что случилось. Прочитанное остаётся в летописи'], ['mind', 'На уме', 'Чем можно заняться прямо сейчас. Это не обязательно']].filter(c => has[c[0]]);
+  const key = chips.map(c => `${c[0]}${n[c[0]]}`).join() + open + urg;
+  el.hidden = !chips.length;
+  if (NOW.key !== key) {
+    NOW.key = key;
+    el.innerHTML = chips.map(([k, w, tip]) => `<button type="button" class="now-chip is-${k}${open === k ? ' on' : ''}${k === 'ask' && urg ? ' is-urg' : ''}" data-now="${k}" aria-expanded="${open === k}" title="${open === k ? 'Свернуть' : tip}">${w}<b>${n[k]}</b></button>`).join('');
+  }
+  nowSit(el, chips.length);
+}
+// above the hero's card, whatever its height
+function nowSit(el, n) {
+  const card = $('campHeroCard'), r = card && card.getBoundingClientRect(), h = r && r.height ? Math.round(innerHeight - r.top) : 16;
+  const a = `${h + 8}px`, b = `${h + 8 + (n ? el.offsetHeight + 8 : 0)}px`, st = document.body.style;
+  if (st.getPropertyValue('--now-a') !== a) st.setProperty('--now-a', a);
+  if (st.getPropertyValue('--now-b') !== b) st.setProperty('--now-b', b);
+  // the card grows and shrinks with the hero's day: the buttons move in the same frame
+  const l = `${Math.round(Math.max(r ? r.right : 0, 396)) + 12}px`;
+  if (st.getPropertyValue('--now-l') !== l) st.setProperty('--now-l', l);
+  if (card && NOW.sized !== card && typeof ResizeObserver !== 'undefined') { NOW.sized = card; new ResizeObserver(() => { if (!NOW.bar.hidden) nowSit(NOW.bar, 1); }).observe(card); }
+}
+// a letter and the chronicler's line go by themselves once they have been on screen; under the mouse they wait
+setInterval(() => {
+  nowTick();
+  if (NOW.open === 'mind' && nowEl.mind().getClientRects().length && (NOW.mindFor = (NOW.mindFor || 0) + 250) >= 12000) { NOW.taught = `${S.seed}`; NOW.mindFor = 0; }
+  if (NOW.open !== 'news' || document.hidden) return;
+  const e = nowHas('note') ? $('campNote') : !nowHas('report') && nowHas('voice') ? $('campChronVoice') : null;
+  if (!e || !e.getClientRects().length || e.matches(':hover')) return;
+  if (e.id === 'campChronVoice' && NOW.voice !== CHRON_UI.seenKey) { NOW.voice = CHRON_UI.seenKey; NOW.left = NOW_NEWS; }
+  NOW.left -= 250;
+  if (NOW.left > 0) return;
+  if (e.id === 'campNote') noteDone(); else { CHRON_UI.dismissedKey = CHRON_UI.seenKey; chronicleTick(); nowTick(); }
+}, 250);
+document.addEventListener('click', ev => {
+  const t = ev.target.closest && ev.target.closest('[data-now],[data-now-fold]');
+  if (!t || t === document.body) return;
+  if (!document.body.classList.contains('drawer-closed')) { document.body.classList.add('drawer-closed'); if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true); nowPick(t.dataset.now); return; }
+  nowPick(t.dataset.nowFold !== undefined || NOW.open === t.dataset.now ? '-' : t.dataset.now);
+});
+window.__labNow = () => ({ open: NOW.open, pick: NOW.pick, notes: NOTES.length });

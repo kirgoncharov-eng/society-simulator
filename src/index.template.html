@@ -702,6 +702,9 @@ body.flat #cv:active{cursor:grabbing}
 .ho-wait i{color:var(--brass-hi)}.ho-work i{color:#8fc27f}.ho-done i{color:#8fc27f;opacity:.75}.ho-off i{color:var(--red)}
 .ho-hist summary,.ho-closed summary{cursor:pointer;font-size:11.5px;color:var(--brass)}.ho-hist ol{margin:2px 0;padding-left:18px;font-size:12px;opacity:.85}
 body.campaign.talk .hero-goal,body.campaign.talk:not(.peek) .panes{visibility:hidden}
+/* a question covers the neighbour's card that was open before it; «Кто он?» in the question brings the card on top */
+body.campaign.talk:not(.peek):not(.full-ui) #cardbox{visibility:hidden}
+body.campaign.talk.peek:not(.full-ui) #cardbox{z-index:41}
 .choice-keep{display:flex;gap:8px;align-items:flex-start;margin:4px 0 8px;font-size:12.5px;line-height:1.4;color:var(--muted);cursor:pointer}.choice-keep input{margin-top:2px}.choice-keep b{color:var(--ink)}
 .habit-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.habit-acts button.on{border-color:var(--brass)}
 .hero-season .hs-past{margin:4px 0 0;padding-left:16px;font-size:12.5px;opacity:.85}.hero-season p{margin:4px 0}
@@ -3175,6 +3178,38 @@ body.campaign:not(.full-ui) .hero-pane > details.hero-biz > summary > b{margin-b
   body .biz-btn,body.campaign:not(.full-ui) #card .biz-btn,body.campaign:not(.full-ui) .drawer-shell .biz-btn{min-height:38px;padding:6px 12px}
   .biz-sel{height:38px}
 }
+
+/* ----- «Сейчас» (49-now): the windows of the campaign share one place above the hero's card, one of them is open ----- */
+.camp-now{position:fixed;left:16px;bottom:var(--now-a,190px);z-index:29;display:flex;gap:6px;flex-wrap:wrap;max-width:min(404px,calc(100vw - 32px))}
+.camp-now[hidden]{display:none}
+.now-chip{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:0 6px 0 12px;border-radius:9px;border:1.2px solid rgba(154,114,54,.5);background:linear-gradient(180deg,rgba(252,246,233,.97),rgba(241,231,206,.96));color:#3a2b19;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;box-shadow:0 3px 10px rgba(30,22,12,.16)}
+.now-chip b{min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:rgba(154,114,54,.2);font:700 12px/20px Inter,system-ui,sans-serif;text-align:center;box-sizing:border-box}
+.now-chip:hover{border-color:#966820}
+.now-chip.on{background:#fffdf7;border-color:#966820}
+.now-chip.is-ask b{background:#9a6a22;color:#fff8ea}
+.now-chip.is-urg{border-color:#a63a2a}
+.now-chip.is-urg b{background:#a63a2a}
+.now-chip:focus-visible,.now-x:focus-visible,.aim-more:focus-visible{outline:2px solid #966820;outline-offset:2px}
+.now-x{position:absolute;right:8px;top:7px;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:#7a5a2a;font-size:18px;line-height:1;cursor:pointer}
+.now-x:hover{background:rgba(154,114,54,.16)}
+body.now-on .camp-asks,body.now-on .camp-note,body.now-on .camp-season-report,body.now-on .camp-chron-voice,body.now-on .camp-chances{left:16px;right:auto;top:auto;bottom:var(--now-b,230px);transform:none;width:min(404px,calc(100vw - 32px));max-height:min(58vh,calc(100vh - var(--now-b,230px) - 16px));box-sizing:border-box;z-index:29}
+body.now-on .camp-note{overflow:auto}
+.camp-asks>em:not(.ca-rest){margin-right:30px}
+body.now-on .camp-asks:not(.now-open),body.now-on .camp-note:not(.now-open),body.now-on .camp-season-report:not(.now-open),body.now-on .camp-chron-voice:not(.now-open),body.now-on .camp-chances:not(.now-open){display:none}
+/* the hero's drawer opens in the same corner: the buttons move beside it, and a press puts the drawer away */
+body.now-on:not(.drawer-closed) .camp-now{left:var(--now-l,460px);bottom:16px}
+@media(max-width:1100px){body.now-on:not(.drawer-closed) .camp-now{display:none}}
+body.now-on:not(.drawer-closed) .camp-asks,body.now-on:not(.drawer-closed) .camp-note,body.now-on:not(.drawer-closed) .camp-season-report,body.now-on:not(.drawer-closed) .camp-chron-voice{display:none}
+body.clean-hud .camp-now,body.exp .camp-now,body.atl .camp-now,body.title-screen .camp-now,body.full-ui .camp-now,body.talk .camp-now,body.camp-setup .camp-now,body.day-scene-focus .camp-now{display:none}
+.camp-asks .ca-rest{display:block;margin:10px 0 2px;font:700 10.5px Inter,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;font-style:normal;color:#9a6a22}
+.ca-line{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(154,114,54,.22)}
+.ca-line .ca-head{flex:1;min-width:0}
+.ca-line .ca-more{flex:none}
+.ca-line.is-main{display:block;border-top:0}
+.ca-line.is-main .ca-more{margin-top:8px;padding:6px 14px;min-height:34px;border:1px solid #966820!important;background:linear-gradient(180deg,#e9c46f,#d5a54b)!important;color:#25190a!important;text-decoration:none}
+.aim-more{min-height:28px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:#7a5418;font:600 12px Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+@media(max-width:900px){.camp-now,body.now-on .camp-asks,body.now-on .camp-note,body.now-on .camp-season-report,body.now-on .camp-chron-voice,body.now-on .camp-chances{left:8px}}
+@media(pointer:coarse){.now-chip{min-height:40px}.now-x{width:36px;height:36px}.aim-more{min-height:36px}}
 </style>
 </head>
 <body>

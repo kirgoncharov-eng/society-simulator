@@ -5,7 +5,7 @@
 // aim is kept in the hero layer (S.hero.aim): it changes nothing in the world. The background worker sends a new world
 // every day, and the choice went with the old one: a chief's tab «Жена» sprang back to «Дело вождя» (разбор 4). So the
 // page keeps it too (AIM.pick, for the hero AIM.of) and lays it on every world it gets (aimKeep, from 01-world-runner).
-const AIM = { key: '', min: false, pick: null, of: null };
+const AIM = { key: '', min: false, more: false, pick: null, of: null };
 function aimKeep(W) { if (W && W.hero && AIM.pick && AIM.of === W.hero.id) W.hero.aim = AIM.pick; }
 // a name in the text becomes a link to the person (the first time it is named)
 function aimText(s, who) {
@@ -39,7 +39,7 @@ function aimRender() {
   if (!on) { if (el) { el.hidden = true; AIM.key = ''; } return; }
   const a = heroA(), H = S.hero;
   const k = [S.tick, H.id, H.aim || '', (S.dayIntents || []).filter(d => d.status === 'draft').length, Math.round((a.wealth || 0) * 10), Math.round((H.logs || 0) * 10),
-    H.task ? `${H.task.k}:${H.task.t}` : '', HERO_UI.sure || '', AIM.min].join('|');
+    H.task ? `${H.task.k}:${H.task.t}` : '', HERO_UI.sure || '', AIM.min, AIM.more].join('|');
   if (el && AIM.key === k) return;
   AIM.key = k;
   const A = SIM.heroAim(S, H.aim || null);
@@ -49,7 +49,7 @@ function aimRender() {
   el.dataset.aim = A.key;
   el.classList.toggle('is-min', AIM.min);
   const tabs = A.open && A.open.length > 1 ? `<div class="aim-tabs" role="tablist">${A.open.map(o => `<button type="button" role="tab" class="aim-tab${o.key === A.key ? ' on' : ''}" aria-selected="${o.key === A.key}" data-aim-key="${o.key}">${esc(o.title)}</button>`).join('')}</div>` : '';
-  const acts = A.acts.length ? `<div class="ca-opts aim-acts">${A.acts.map((x, i) => aimActHtml(x, i === 0)).join('')}</div>` : '';
+  const rest = A.acts.length - 1, acts = A.acts.length ? `<div class="ca-opts aim-acts">${A.acts.slice(0, AIM.more ? 9 : 1).map((x, i) => aimActHtml(x, i === 0)).join('')}${rest > 0 ? `<button type="button" class="aim-more" data-aim-more aria-expanded="${AIM.more}">${AIM.more ? 'Свернуть' : `Другие шаги · ${rest}`}</button>` : ''}</div>` : '';
   const threats = (A.threats || []).map(t => `<div class="aim-threat"><span class="aim-warn">${esc(t.text)}</span>${aimActHtml(t.act, false)}</div>`).join('');
   // разбор 2: the card was rebuilt every day even when nothing in it changed, so a press that spanned the dawn was lost
   // (the button under the mouse was a new one by the time it was let go): the same text keeps the same buttons
@@ -62,9 +62,10 @@ function aimRender() {
   if (AIM.html !== html || AIM.el !== el || !el.firstChild) { el.innerHTML = html; AIM.html = html; AIM.el = el; }
 }
 document.addEventListener('click', ev => {
-  const t = ev.target.closest && ev.target.closest('[data-aim-work],[data-aim-pick],[data-aim-key],[data-aim-min]');
+  const t = ev.target.closest && ev.target.closest('[data-aim-work],[data-aim-pick],[data-aim-key],[data-aim-min],[data-aim-more]');
   if (!t || !S || !heroOn()) return;
   const ds = t.dataset, a = heroA(), g = a && a.group && S._g.get(a.group);
+  if (ds.aimMore !== undefined) { AIM.more = !AIM.more; aimRender(); return; }
   if (ds.aimMin !== undefined) { AIM.min = !AIM.min; aimRender(); return; }
   if (ds.aimKey) { S.hero.aim = AIM.pick = ds.aimKey; AIM.of = S.hero.id; aimRender(); return; }
   if (ds.aimPick) {

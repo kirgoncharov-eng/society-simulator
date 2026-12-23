@@ -631,7 +631,7 @@ function meetHtml(o, noPast) {
     : !M.ok ? `${uc(M.why)}.`
     : M.here && M.camp ? `${o.name} идёт с вами: поговорить можно у вечернего костра.`
     : M.here ? `Днём ${({ hay: 'на сенокосе', craft: 'за ремеслом' })[o.job] || JOB[o.job] || 'за своими делами'}; застать можно вечером, дома.`
-    : `Живёт в «${M.gname}», ${String(M.km).replace('.', ',')} км пути: чтобы о чём-то просить, придётся сходить — устанете.`;
+    : `${M.gname ? `Живёт в «${M.gname}»` : `Живёт ${sexW(o, 'один', 'одна')}, без деревни`}, ${String(M.km).replace('.', ',')} км пути: чтобы о чём-то просить, придётся сходить — устанете.`;
   return `<p class="note hero-meet">${esc(t)}</p>${noPast ? '' : pastHtml(o)}`;
 }
 // КМ11.2: what lies between you — the meeting opens with the first of it

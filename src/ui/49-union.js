@@ -40,7 +40,7 @@ function unionTick() {
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-pact],[data-note-union]');
   if (!t) return;
-  if (t.dataset.noteUnion !== undefined) { const el = $('campNote'); if (el) el.hidden = true; if (typeof openHeroPane === 'function') openHeroPane(); return; }
+  if (t.dataset.noteUnion !== undefined) { noteDone(); if (typeof openHeroPane === 'function') openHeroPane(); return; }
   const a = heroA(); if (!a) return;
   const [op, g, share] = t.dataset.pact.split(':');
   heroOrder('pact', { by: a.id, op, g: +g, ...(share && { share }) }, op === 'join' ? 'звать в договор союза' : 'выйти из договора');

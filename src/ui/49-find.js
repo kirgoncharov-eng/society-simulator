@@ -58,7 +58,7 @@ function findTick() {
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-hero-look],[data-note-find]');
   if (!t) return;
-  if (t.dataset.noteFind !== undefined) { const el = $('campNote'); if (el) el.hidden = true; if (typeof openHeroPane === 'function') openHeroPane(); return; }
+  if (t.dataset.noteFind !== undefined) { noteDone(); if (typeof openHeroPane === 'function') openHeroPane(); return; }
   const a = heroA(); if (!a) return;
   const [x, y] = t.dataset.heroLook.split(',').map(Number);
   heroOrder('look', { by: a.id, x, y }, 'сходить посмотреть');
