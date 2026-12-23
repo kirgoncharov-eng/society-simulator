@@ -126,12 +126,18 @@ function councilCard(x) {
   if (!x || rest.length) (modal.querySelector('.cm-foot') || modal).appendChild(go);
   go.onclick = () => { box.hidden = true; box.classList.remove('cm-wide'); CHOICE.open = null; resumeTime(); heroGuideRender(true); };
 }
-// the questions aside: a list over the hero's card, answered without stopping time
+// the questions aside, answered without stopping time: the one with the least time left in full, the rest a line each
+// (49-now gives them their place). «Решить позже» puts a question here too: it opens its card again.
+function askLineHtml(x, main) {
+  return `<div class="ca-line${main ? ' is-main' : ''}" data-ask-row="${x.id}"><span class="ca-head"><b>${esc(x.title)}</b><span class="ca-left">${x.council != null && x.council > S.tick ? 'до совета' : `ещё ${dayWord(x.left)}`}</span></span>
+    ${main && x.why && x.why[0] ? `<p class="ca-why">${esc(x.why[0])}</p>` : ''}<button type="button" class="ca-more" data-ask-open="${x.id}">${main ? 'Открыть и решить' : 'Открыть'}</button></div>`;
+}
 function sideAsksRender() {
   let el = $('campAsks');
   // while the council is on screen it already lists these asks: no second copy at the side
   const inCouncil = !!document.querySelector('#focus .cm-council');
-  const show = heroOn() && !titleActiveNow() && !inCouncil, w =show ? sideAsks().filter(x => !CHOICE.sent.has(x.id)) : [];
+  const show = heroOn() && !titleActiveNow() && !inCouncil;
+  const w = show ? choiceWaiting().filter(x => x.side || (CHOICE.shown.has(x.id) && CHOICE.open !== x.id)).sort((x, y) => x.left - y.left || x.id - y.id) : [];
   const key = w.map(x => `${x.id}:${Math.round(x.left)}:${x.council != null && x.council > S.tick}`).join(',');
   if (el && el.dataset.key === key) return;
   if (!el) {
@@ -139,9 +145,10 @@ function sideAsksRender() {
     el = document.createElement('div'); el.id = 'campAsks'; el.className = 'camp-asks'; el.setAttribute('aria-label', 'Ждут вашего слова');
     document.body.appendChild(el);
   }
-  el.dataset.key = key;
+  el.dataset.key = key; el.dataset.ids = w.map(x => x.id).join(','); el.dataset.urg = w.some(x => x.left <= 2) ? '1' : '';
   el.hidden = !w.length;
-  el.innerHTML = w.length ? `<em>Ждут вашего слова · ${w.length}</em>${w.map(sideRowHtml).join('')}` : '';
+  el.innerHTML = w.length ? `<button type="button" class="now-x" data-now-fold aria-label="Свернуть" title="Свернуть: вопрос подождёт до своего срока">−</button><em>Ждёт вашего слова</em>${w[0].side ? sideRowHtml(w[0]) : askLineHtml(w[0], true)}${w.length > 1 ? `<em class="ca-rest">Ещё ${w.length - 1}</em>${w.slice(1).map(x => askLineHtml(x)).join('')}` : ''}` : '';
+  nowTick();
 }
 const titleActiveNow = () => document.body.classList.contains('title-screen');
 // Итоговый разбор: a question card the world has already settled (its days ran out, the hero died, the village changed)
@@ -323,7 +330,7 @@ function rivalTick() {
 document.addEventListener('click', ev => {
   const t = ev.target.closest && ev.target.closest('[data-note-rival]');
   if (!t) return;
-  const el = $('campNote'); if (el) el.hidden = true;
+  noteDone();
   if (typeof openHeroPane === 'function') openHeroPane();
 });
 // КМ10.3: the word given to the village — before the gathering a way to win people, after it the terms of the rule
@@ -408,45 +415,29 @@ function yearTick() {
 /* ----- СХ.1 «Сезон как ход»: news that does not stop the clock ----- */
 // The page of the year and a reached goal come as a letter in the corner and go by themselves; the full page of the
 // year opens on a click (and only then stops time). Show only: neither S nor S.rng is touched.
-const NOTE = { timer: 0, year: null, ev: null };
-function campNote(html, ms = 14000) {
-  let el = $('campNote');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'campNote'; el.className = 'camp-note'; el.setAttribute('role', 'status');
-    document.body.appendChild(el);
-  }
-  el.innerHTML = `<button type="button" class="cn-x" data-note-x aria-label="Закрыть" title="Закрыть">×</button>${html}`;
-  el.hidden = false;
-  clearTimeout(NOTE.timer);
-  const hide = () => { if (el.matches(':hover')) NOTE.timer = setTimeout(hide, 3000); else el.hidden = true; };
-  NOTE.timer = setTimeout(hide, ms);
-}
+// (the queue of letters, campNote, lives in 49-now)
 function yearNote(a, s0, more = 0) {
   const s1 = heroSnap(a), lines = (a.bio || []).filter(b => b[0] >= s0.y * 360 && b[0] < s1.y * 360).slice(-2);
   const arrow = v => v > 0.05 ? ' ▲' : v < -0.05 ? ' ▼' : '';
   const moves = [`запас ${measW(s1.w)}${arrow(s1.w - s0.w)}`, `друзей ${s1.f}${arrow(s1.f - s0.f)}`, s1.e !== s0.e ? `врагов ${s1.e}${arrow(s1.e - s0.e)}` : ''].filter(Boolean);
-  NOTE.year = { id: a.id, s0 };
   campNote(`<em>${s1.y - s0.y > 1 ? `Годы ${s0.y}–${s1.y - 1} позади` : `Год ${s0.y} позади`}</em><strong>${esc(a.name)}, ${esc(yearsW(a.age))}</strong>
     ${lines.length ? `<ul>${lines.map(b => `<li>${esc(b[2])}</li>`).join('')}</ul>` : '<p>Тихий год: работа, жатва, зима.</p>'}
     <p class="cn-moves">${esc(moves.join(' · '))}</p>${more ? `\n    <p class="cn-moves">И ещё ${newsW(more)} — в летописи.</p>` : ''}
-    <button type="button" class="cn-more" data-note-year>Страница года</button>`);
+    <button type="button" class="cn-more" data-note-year>Страница года</button>`, undefined, { year: { id: a.id, s0 } });
 }
 // the hero's own news (his family, a trouble in his village): a letter too; «Подробнее» opens the card and stops time
 function eventNote(e) {
-  NOTE.ev = e.id;
   const ico = typeof eventIcon === 'function' ? eventIcon(e) : null;
   campNote(`<em>${esc((ico && ico.label) || 'Весть')} · ${esc(eventDate(e))}</em><p>${esc(e.text)}</p>
-    <button type="button" class="cn-more" data-note-ev>Подробнее</button>`, 20000);
+    <button type="button" class="cn-more" data-note-ev>Подробнее</button>`, 20000, { ev: e.id });
 }
 document.addEventListener('click', ev => {
   const b = ev.target.closest && ev.target.closest('[data-note-x],[data-note-year],[data-note-ev]');
   if (!b) return;
-  const el = $('campNote'); if (el) el.hidden = true;
-  clearTimeout(NOTE.timer);
-  const Y = NOTE.year, a = S && heroOn() && heroA();
+  const D = (NOTES[0] || {}).data || {}; noteDone();
+  const Y = D.year, a = S && heroOn() && heroA();
   if (b.dataset.noteYear !== undefined && Y && a && a.id === Y.id && $('focus').hidden) yearCard(a, Y.s0);
-  const e = b.dataset.noteEv !== undefined && NOTE.ev != null && visibleEvent(NOTE.ev);
+  const e = b.dataset.noteEv !== undefined && D.ev != null && visibleEvent(D.ev);
   if (e && $('focus').hidden) focus(e, true);
 });
 // a card of any kind ends the fast run

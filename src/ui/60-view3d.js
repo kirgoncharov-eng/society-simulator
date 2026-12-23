@@ -3471,6 +3471,11 @@ function render3D(now) {
 function labels3D(W0) {
   const el = $('v3lab'), w = plate.clientWidth, h = plate.clientHeight, v = new THREE.Vector3(), out = [], placed3D = [];
   const hit3D = (x1, y1, x2, y2, pad = 4) => placed3D.some(p => x1 - pad < p.x2 && x2 + pad > p.x1 && y1 - pad < p.y2 && y2 + pad > p.y1);
+  // the marks a player presses («Сцена», «На уме») come first: names give way to them instead of lying under them
+  for (const pin of plate.querySelectorAll('.scene-pin,.chance-pin')) if (pin.style.visibility !== 'hidden') {
+    const px = parseFloat(pin.style.left), py = parseFloat(pin.style.top), pw = pin.offsetWidth / 2;
+    if (pw) placed3D.push({ x1: px - pw, y1: py - pin.offsetHeight, x2: px + pw, y2: py });
+  }
   const put = (x, y, z, html, cls, bw = 80, bh = 24, force = false) => {
     v.set(x, y, z).project(V3.cam);
     if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return;

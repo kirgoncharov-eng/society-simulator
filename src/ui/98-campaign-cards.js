@@ -312,7 +312,7 @@ const CAMP_CARDS = (() => {
 
     // 6. If outsider or little is known: honest rumor line (matches concept 03)
     if (!sameGroup) {
-      facts.push({ icon: ICO.rumor, html: `О делах в «${esc(g ? g.name : 'чужой стороне')}» доходят лишь слухи`, cls: 'is-rumor' });
+      facts.push({ icon: ICO.rumor, html: g ? `О делах в «${esc(g.name)}» доходят лишь слухи` : 'О том, что было потом, доходят лишь слухи', cls: 'is-rumor' });
     } else if (L && L === h && a !== h && a.res > 0.45) {
       facts.push({ icon: ICO.warn, html: `Открыто ропщет на ваши порядки в деревне`, cls: 'is-warn' });
     }

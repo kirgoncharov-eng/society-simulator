@@ -464,7 +464,6 @@ function oathPersonSectionHtml(a) {
 /* ----- Navigate to «Мои слова» panel ----- */
 function openOathsPanel(highlightId) {
   if (!heroOn()) return;
-  const cn = $('campNote'); if (cn) cn.hidden = true;
   OATH_UI.highlight = highlightId != null ? highlightId : null;
   OATH_UI.rev++;
   if (typeof openHeroPane === 'function') openHeroPane();

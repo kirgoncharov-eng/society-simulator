@@ -493,16 +493,15 @@ const CAMP_HUD = (() => {
     const alerts = $('campAlerts');
     if (alerts) {
       const pills = [];
-      // Do not duplicate side letters already shown in #campAsks — show top pills only for urgent / deferred asks
-      const topAsks = asks.filter(x => !x.side);
-      for (const x of topAsks.slice(0, 2)) {
-        pills.push(`<button type="button" class="ca-pill ca-ask${x.urgent ? ' ca-urgent' : ''}" data-ask-open="${x.id}" title="Требует вашего решения">
-          <i class="ca-ico">!</i><span>${esc(x.title)}</span>
-        </button>`);
-      }
       if (trouble) {
         pills.push(`<button type="button" class="ca-pill ca-danger" data-camp="tab:hero" title="${esc(trouble)}">
           <i class="ca-ico">▲</i><span>Беда</span>
+        </button>`);
+      }
+      if (oathUrg) {
+        const dTxt = oathUrg.dueIn <= 0 ? 'срок сегодня' : `ещё ${typeof oathDayWord === 'function' ? oathDayWord(oathUrg.dueIn) : oathUrg.dueIn + ' дн.'}`;
+        pills.push(`<button type="button" class="ca-pill ca-oath-urg" data-oaths-open="${esc(String(oathUrg.id))}" title="${esc(oathUrg.text)} — открыть «Мои слова»">
+          <i class="ca-ico">!</i><span>Слово · ${esc(dTxt)}</span>
         </button>`);
       }
       if (rivalAlert) {
@@ -518,27 +517,20 @@ const CAMP_HUD = (() => {
           <i class="ca-ico">⚑</i><span>После власти · правит ${esc(fallAlert.now || fallAlert.by)}</span>
         </button>`);
       }
-      if (openOrds > 0) {
-        const line = typeof chiefOrderLine === 'function' ? chiefOrderLine() : '';
-        pills.push(`<button type="button" class="ca-pill ca-order" data-camp="tab:hero" title="${esc(line || 'Активные приказы главы')}">
-          <i class="ca-ico">⚒</i><span>Приказы · ${openOrds}</span>
-        </button>`);
-      }
-      if (oathUrg) {
-        const dTxt = oathUrg.dueIn <= 0 ? 'срок сегодня' : `ещё ${typeof oathDayWord === 'function' ? oathDayWord(oathUrg.dueIn) : oathUrg.dueIn + ' дн.'}`;
-        pills.push(`<button type="button" class="ca-pill ca-oath-urg" data-oaths-open="${esc(String(oathUrg.id))}" title="${esc(oathUrg.text)} — открыть «Мои слова»">
-          <i class="ca-ico">!</i><span>Слово · ${esc(dTxt)}</span>
-        </button>`);
-      }
       // ИВ2: «Тлеющие угли» are not shown in the campaign by themselves; a threat comes in «Моё дело» with a deed against it
       if (showForestHint) {
         pills.push(`<button type="button" class="ca-pill ca-forest" data-camp="pickforest" title="Показать ближайший разрешённый лес, чтобы указать лесосеку на карте">
           <i class="ca-ico"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true" style="fill:currentColor"><path d="M8 1.5L3.5 8h2.2L2.8 12.5h4.2V15h2v-2.5h4.2L10.3 8h2.2z"/></svg></i><span>Выбрать лес на карте</span>
         </button>`);
       }
-      if (toast) {
-        pills.push(`<div class="ca-toast">✓ ${esc(toast)}</div>`);
+      if (openOrds > 0) {
+        const line = typeof chiefOrderLine === 'function' ? chiefOrderLine() : '';
+        pills.push(`<button type="button" class="ca-pill ca-order" data-camp="tab:hero" title="${esc(line || 'Активные приказы главы')}">
+          <i class="ca-ico">⚒</i><span>Приказы · ${openOrds}</span>
+        </button>`);
       }
+      if (pills.length > 2) pills.length = 2; // review 8: the first two; the rest stand in the hero's drawer
+      if (toast) pills.push(`<div class="ca-toast">✓ ${esc(toast)}</div>`);
       alerts.innerHTML = pills.join('');
     }
 

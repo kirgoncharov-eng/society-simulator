@@ -7,7 +7,6 @@ const CHANCE_UI = {
   rev: 0,
   cacheKey: '',
   rows: [],
-  min: false,          // HUD widget collapsed state
   paneOpen: true,      // <details> in Hero pane
   confirmId: null,     // currently open inline confirmation row.id
   confirmSnap: null,   // snapshot of row when user clicked to compare freshness
@@ -216,26 +215,6 @@ function heroChancesHtml() {
   </details>`;
 }
 
-// The left column is shared: «На уме» on top, then the letter of news (#campNote), then waiting questions (#campAsks) and
-// the hero's card. The list gives up its lower rows, so nothing covers a button and its upper rows never move.
-function chancesRoom(box) {
-  const seen = el => !!(el && !el.hidden && el.getClientRects().length), note = $('campNote');
-  const low = [$('campAsks'), $('campHeroCard')].filter(seen).map(el => el.getBoundingClientRect().top);
-  return Math.min(innerHeight, ...low) - 8 - (seen(note) ? note.offsetHeight + 8 : 0) - box.offsetTop;
-}
-function chancesPlace(box) {
-  const seen = el => !!(el && !el.hidden && el.getClientRects().length), px = v => `${Math.round(v)}px`;
-  const note = $('campNote'), on = seen(box), letter = seen(note);
-  let top = '';
-  if (on) {
-    const y = box.offsetTop, room = chancesRoom(box);
-    const was = box.style.getPropertyValue('--ch-room'), now = px(Math.max(150, room));
-    if (was !== now) box.style.setProperty('--ch-room', now);
-    if (letter) top = px(y + box.offsetHeight + 8);
-  }
-  if (note && note.style.top !== top) note.style.top = top;
-}
-
 /* ----- 2. Non-blocking HUD widget (#campChances, hidden when empty / drawer open / scene or talk active) ----- */
 function chancesTick() {
   let box = CHANCE_UI.box || $('campChances');
@@ -261,7 +240,6 @@ function chancesTick() {
 
   if (hide) {
     if (box) box.hidden = true;
-    chancesPlace(box);
     return;
   }
   if (!box) {
@@ -273,20 +251,15 @@ function chancesTick() {
     CHANCE_UI.box = box;
   }
   box.hidden = false;
-  // review 8: with a letter and two questions below, one cut line was left of the list — then it folds to its header
-  const tight = chancesRoom(box) < 200; if (!tight) CHANCE_UI.open = false;
-  const min = CHANCE_UI.shut = !!CHANCE_UI.min || (tight && !CHANCE_UI.open);
-  const domKey = `${chanceRenderKey()}|min:${min ? 1 : 0}`;
-  box.classList.toggle('is-min', min);
+  const domKey = chanceRenderKey();
   if (CHANCE_UI.domKey !== domKey) {
     CHANCE_UI.domKey = domKey;
     box.innerHTML = `<header class="ch-head">
         <div class="ch-htitle"><em title="Что ваш герой может сделать прямо сейчас. Ничего из этого делать не обязательно">На уме</em><small class="ch-sub">можно сделать сейчас</small><span class="ch-cnt">${rows.length}</span></div>
-        <button type="button" class="ch-min-btn" data-ch-min title="${min ? 'Развернуть' : 'Свернуть'}" aria-label="${min ? 'Развернуть' : 'Свернуть'}">${min ? '+' : '−'}</button>
+        <button type="button" class="ch-min-btn" data-now-fold title="Свернуть" aria-label="Свернуть">−</button>
       </header>
-      ${min ? '' : `<div class="ch-body">${chanceListHtml(rows, false)}</div>`}`;
+      <div class="ch-body">${chanceListHtml(rows, false)}</div>`;
   }
-  chancesPlace(box);
 }
 
 /* ----- 3. Map focus & pins for 'where' (uses ONLY cached CHANCE_UI.rows — never polls SIM in rAF!) ----- */
@@ -321,6 +294,8 @@ function chanceMapTargets() {
     out.push({ ...CHANCE_UI.focusWhere, active: true });
     seen.add(CHANCE_UI.focusWhere.id);
   }
+  // the points stood on people's names all the time: they are on the map while the list itself is open (49-now)
+  if (document.body.classList.contains('now-on') && document.body.dataset.now !== 'mind') return out;
   for (const r of rows) {
     if (seen.has(r.id) || !r.where) continue;
     if (r.k === 'look' || r.k === 'dig' || r.k === 'guide') {
@@ -402,15 +377,8 @@ document.addEventListener('toggle', e => {
 }, true);
 
 document.addEventListener('click', async e => {
-  const t = e.target && e.target.closest && e.target.closest('[data-ch-min],[data-ch-where],[data-ch-pick],[data-ch-send],[data-ch-cancel],[data-ch-pin]');
+  const t = e.target && e.target.closest && e.target.closest('[data-ch-where],[data-ch-pick],[data-ch-send],[data-ch-cancel],[data-ch-pin]');
   if (!t || !S || typeof heroOn !== 'function' || !heroOn()) return;
-
-  if (t.dataset.chMin !== undefined) {
-    CHANCE_UI.min = !CHANCE_UI.shut; CHANCE_UI.open = !!CHANCE_UI.shut;
-    CHANCE_UI.domKey = '';
-    chancesTick();
-    return;
-  }
 
   if (t.dataset.chCancel !== undefined) {
     CHANCE_UI.confirmId = null;
@@ -435,7 +403,7 @@ document.addEventListener('click', async e => {
     const rows = chanceRows(true);
     const row = rows.find(r => r.id === id);
     if (!row) { chancesTick(); return; }
-    CHANCE_UI.min = false;
+    nowPick('mind');
     if (row.k === 'business' && typeof businessOpenOffer === 'function') {
       businessOpenOffer(row);
       return;

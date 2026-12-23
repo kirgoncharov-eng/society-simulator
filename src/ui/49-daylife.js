@@ -433,7 +433,7 @@ function daylifeTick() {
   // Auto-show once per hero when season.key arrives (without pausing time, never replacing scenes)
   if (DAYLIFE_UI.seenSeasonKey !== tag) {
     DAYLIFE_UI.seenSeasonKey = tag;
-    DAYLIFE_UI.collapsed = false;
+    DAYLIFE_UI.collapsed = document.body.classList.contains('now-on'); // one line; «Развернуть» shows the rest
   }
   const shouldShow = (DAYLIFE_UI.dismissedKey !== tag) || (DAYLIFE_UI.forceShowKey === tag);
   // Scenes & #focus modal always take priority
