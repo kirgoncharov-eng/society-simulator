@@ -262,6 +262,23 @@ const CAMP_MODALS = (() => {
       </button>`;
     }).join('');
 
+    // «Меньше остановок»: a scene that waits is an invitation, not a row of buttons: it is read before it is answered
+    if (x.k === 'scene') {
+      const say = (String(x.about || '').match(/^.*?[.!?…](?= |$)/) || [x.about])[0] || (x.why || [])[0]; // what it is about, in plain words
+      return `<div class="ca-row ${inCouncil ? 'cm-pet-card' : 'cm-aside-letter'} ca-scene" data-ask-row="${x.id}">
+        <div class="ca-letter-top">
+          ${port ? `<button type="button" class="ca-mini-port" data-person="${who.id}" title="${esc(who.name)}">${port}</button>` : `<span class="ca-mini-ico">${ASK_ICON.scene}</span>`}
+          <div class="ca-letter-meta">
+            <div class="ca-head"><b>${esc(x.title)}</b><span class="ca-left${left <= 5 ? ' is-urg' : ''}" title="Не решите — будет «${esc(defLabel)}»">${esc(dueTxt)}</span></div>
+            ${who ? `<div class="ca-who-line"><span>${esc(who.name)}</span>${rel ? `<em class="ci-rel tone-${rel.tone}">${esc(rel.label)}</em>` : ''}</div>` : ''}
+            ${say ? `<p class="ca-why">${esc(say)}</p>` : ''}
+          </div>
+        </div>
+        <div class="ca-line is-main"><button type="button" class="ca-more" data-ask-open="${x.id}">Открыть и решить</button></div>
+        ${inCouncil ? '' : '<p class="ca-hint">Откроете — время остановится и подождёт.</p>'}
+      </div>`;
+    }
+
     if (!inCouncil) {
       // Compact Style V parchment letter in floating #campAsks — show price chips & context directly (no hover-only info!)
       const extraWhy = (x.why || []).slice(1, 3).filter(Boolean);

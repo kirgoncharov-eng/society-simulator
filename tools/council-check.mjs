@@ -2,8 +2,8 @@
 // Запуск: node tools/council-check.mjs [островов=2] [лет=3] [--old=путь/к/старому/sim.cjs]
 // Герой решает сам; игрок отвечает сразу только на то, что останавливает время, а на вопросы сбоку — на совете
 // (когда настал его день) или не отвечает вовсе. Проверяем:
-// — сбоку только дело сезона, постой и ряды, дружина и вера; свадьба, война, наследство, место, суд главы — по-прежнему
-//   останавливают время;
+// — сбоку дело сезона, постой и ряды, дружина и вера, суд главы, руки и старший на стройке; свадьба, война, наследство,
+//   место — по-прежнему останавливают время (сцены — в stops-check);
 // — дело сезона ждёт не дольше конца своего сезона; просьба ждёт совета и ещё дни на ответ после него; заклад голодного
 //   соседа совета не ждёт;
 // — ни один вопрос не пропал: каждый решён ответом игрока или, когда срок вышел, ответом правила с пометкой «само»;
@@ -17,7 +17,7 @@ const M = require('../dist/sim.cjs');
 const islands = +(process.argv[2] || 2), years = +(process.argv[3] || 3);
 const oldPath = (process.argv.find(x => x.startsWith('--old=')) || '').slice(6);
 const md5 = s => createHash('md5').update(s).digest('hex');
-const SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith']);
+const SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith', 'court', 'hands', 'boss']); // a scene is aside or not by its own hurry (stops-check)
 const KINDS = new Set(['court', 'place', 'hands', 'boss', 'season', 'case', 'war', 'threat', 'exile', 'hered', 'band', 'wed', 'retainer', 'faith', 'lodge', 'pledge', 'ryadIn', 'feud', 'fall']);
 const tot = { asks: 0, side: 0, council: 0, atCouncil: 0, late: 0, stops: 0, restore: 0 };
 
@@ -33,7 +33,7 @@ for (let i = 0; i < islands; i++) {
     for (const x of M.heroAsks(S).asks) {
       if (!seen.has(x.id)) {
         seen.set(x.id, x); tot.asks++;
-        assert.equal(!!x.side, SIDE.has(x.k) && !x.urgent, `${x.k}: сбоку только то, что без спешки`);
+        assert.equal(!!x.side, x.k === 'scene' ? !!x.side : SIDE.has(x.k) && !x.urgent, `${x.k}: сбоку только то, что без спешки`);
         if (x.side) tot.side++; else tot.stops++;
         if (x.k === 'case' && x.urgent) assert.ok(!x.side && x.council == null && x.until - x.t <= 3, `срочный случай не ждёт неделями: ${x.title}`);
         else if (x.k === 'case') assert.ok(x.council == null && x.until - x.t <= 20, `дело сезона ждёт не дольше 20 дней: ${x.title}`);

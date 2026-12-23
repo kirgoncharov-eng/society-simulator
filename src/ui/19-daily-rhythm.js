@@ -1,4 +1,8 @@
 const MODE_DAY_MS = { chapter: 600000, scene: 600000, days: 150000 / 360, years: 30000 / 360, centuries: 1500 / 360 };
+// A life in the campaign is lived at a day a second (СХ.1, docs/HERO.md): a word asked for in three days leaves three
+// seconds, not one. The observer's «Дни» stay an overview, a year in 150 s (Ч3).
+let campDayMs = 1000;
+const modeDayMs = mode => mode === 'days' && typeof heroOn === 'function' && heroOn() ? campDayMs : MODE_DAY_MS[mode];
 const dayClock = $('dayClock'), nightShade = $('nightShade');
 const campfires = new Map(), markedFlashes = new Set();
 const clockNow = () => S.tick * SIM.DAY_MINUTES + S.minute;
@@ -122,7 +126,7 @@ function directedCamera() { return !!directed?.camera; }
 function syncMode() {
   if (directed && (!watchTarget() || clockNow() >= directed.end)) directed = null;
   let mode = viewMode === 'chapter' && typeof chapterMode === 'function' ? chapterMode() : viewMode; // С3 (66-chapters)
-  // СХ.1 «Сезон как ход»: the campaign has one pace, a year in 150 s; only «До вести», the wait for an heir (centuries)
+  // СХ.1 «Сезон как ход»: the campaign has one pace, a day a second; only «До вести», the wait for an heir (centuries)
   // and the live day scene (scene) leave it
   if ((viewMode === 'years' || viewMode === 'chapter') && typeof heroOn === 'function' && heroOn()) mode = 'days';
   if (directed && clockNow() >= directed.days) {
@@ -198,7 +202,7 @@ function advanceViewClock(dt) {
   if (effectiveMode === 'scene' && typeof DAY_SCENE !== 'undefined' && DAY_SCENE.clockScale) {
     tempo *= DAY_SCENE.clockScale();
   }
-  clockCredit = Math.min(30 * SIM.DAY_MINUTES, clockCredit + dt * tempo * SIM.DAY_MINUTES / MODE_DAY_MS[effectiveMode]);
+  clockCredit = Math.min(30 * SIM.DAY_MINUTES, clockCredit + dt * tempo * SIM.DAY_MINUTES / modeDayMs(effectiveMode));
   if (mainRunner.busy) return;
   let target = directionTime(time + Math.floor(clockCredit));
   if (typeof chapterClamp === 'function') target = chapterClamp(target); // С3: the rewind stops before the next live day
