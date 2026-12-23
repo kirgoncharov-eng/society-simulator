@@ -29,7 +29,7 @@ function echoKin(S, a) {
 function echoVow(S, a, o) {
   const g = S._g.get(o.what.g);
   return { vow: o.id, vowText: oathText(S, o), grain: o.what.do === 'grain' ? 1 : 0, vn: o.what.v || 0, v: o.what.v ? fmtM(o.what.v) : '',
-    have: fmtM(Math.max(0, a.wealth)), shortN: o.what.do === 'grain' ? echoShort(a, o) : 0, gname: g ? g.name : '', due: date(o.due, S.climate), ev: o.ev,
+    have: fmtM(Math.max(0, a.wealth)), shortN: o.what.do === 'grain' ? echoShort(a, o) : 0, gname: g ? g.name : '', due: dateTo(o.due, S.climate), ev: o.ev,
     witNames: o.wit.map(id => S._a.get(id)).filter(Boolean).map(m => m.name).slice(0, 4).join(', ') };
 }
 const echoOpen = (S, c, sc, a) => { const o = oathById(S, c.vow); return !o ? 'обета нет' : o.st !== 'open' ? `обет уже ${OATH_ST[o.st]}` : ''; };
@@ -47,7 +47,7 @@ sceneAdd({
   prep(S, c) { S.scenes.mem[`morning:${c.vow}`] = 1; },
   title: '{kin} не {kin?спал|спала}: ждал{kin?|а} вас с пира',
   why: (S, c) => [`вчера при всех вы обещали ${c.vowText}`, c.grain ? `у вас ${c.have}${c.shortN ? `, до обещанного не хватает ${fmtM(c.shortN)}` : ', зерна хватает'}` : 'своей избы у вас пока нет',
-    'обет слышали видоки: забрать его назад — опозориться'],
+    'обет слышали свидетели: забрать его назад — опозориться'],
   opts: [
     { id: 'a', label: 'Признаться: {hero?обещал|обещала} сгоряча', then: 'Честность дома ценят. Обет остаётся обетом.',
       do: [['trust', 'kin', 'hero', 0.04]], say: '{hero} признаётся {kin.dat}, что обет на пиру дан сгоряча' },
@@ -92,7 +92,7 @@ sceneAdd({
       roll: { p: (S, c, sc, a) => clamp(0.45 + trustOf(S, S._a.get(sc.cast.wit), a) * 0.6, 0.1, 0.9),
         win: [['trust', 'wit', 'hero', 0.01]], winSay: '{wit} {wit?кивает|кивает}: {hero} слово помнит',
         lose: [['trust', 'wit', 'hero', -0.04], ['rep', 'hero', -0.01]], loseSay: '{wit} качает головой при людях: обещать — не делать' } },
-    { id: 'd', label: 'Огрызнуться: не твоё дело', then: 'Видок запомнит обиду, люди — грубость.',
+    { id: 'd', label: 'Огрызнуться: не твоё дело', then: 'Свидетель запомнит обиду, люди — грубость.',
       do: [['bond', 'wit', 'hero', 'rival', '{hero?огрызнулся|огрызнулась}, когда спросили про обет', 0.3], ['trust', 'wit', 'hero', -0.08], ['rep', 'hero', -0.01]],
       say: '{hero} огрызается на {wit.acc}, когда {wit?тот|та} спрашивает про обет' }
   ],
@@ -117,7 +117,7 @@ sceneAdd({
   prep(S, c, sc, a) {
     S.scenes.mem[`lender:${c.vow}`] = 1;
     c.shortN = Math.ceil((oathById(S, c.vow).what.v - a.wealth + 0.3) * 10) / 10; c.short = fmtM(c.shortN); // from the real store, debts too
-    c.backN = Math.round(c.shortN * 1.3 * 10) / 10; c.back = fmtM(c.backN); c.backDue = date(S.tick + 180, S.climate);
+    c.backN = Math.round(c.shortN * 1.3 * 10) / 10; c.back = fmtM(c.backN); c.backDue = dateTo(S.tick + 180, S.climate);
   },
   title: '{lender} {lender?слышал|слышала}, что вам не хватает зерна до обета',
   why: (S, c) => [`обещано ${c.v} до срока, осталось ${c.left}`, `у вас ${c.have}`, `{lender} даст ${c.short}, а вернуть — ${c.back} до ${c.backDue}`],
@@ -145,7 +145,7 @@ sceneAdd({
   roles: { host: (S, c) => c.hostId },
   prep(S, c, sc, a) { S.scenes.mem[`broken:${c.vow}`] = 1; c.halfN = Math.round(c.vn / 2 * 10) / 10; c.half = fmtM(c.halfN); },
   title: '{host} при всех напоминает о вашем обете',
-  why: (S, c) => [`на пиру вы обещали ${c.vowText}`, 'срок вышел, обещанного нет', c.witNames ? `видоки: ${c.witNames}` : ''].filter(Boolean),
+  why: (S, c) => [`на пиру вы обещали ${c.vowText}`, 'срок вышел, обещанного нет', c.witNames ? `свидетели: ${c.witNames}` : ''].filter(Boolean),
   opts: [
     { id: 'a', label: 'Внести хоть половину сейчас: {=half}', then: 'Обет нарушен, но люди увидят, что вы не прячетесь.',
       need: (S, c, sc, a) => c.grain && a.wealth >= c.halfN,
@@ -177,9 +177,9 @@ sceneAdd({
   },
   roles: { boaster: (S, c) => c.bId, host: (S, c) => c.hostId },
   need: echoOpen,
-  prep(S, c) { S.scenes.mem[`bshort:${c.vow}`] = 1; c.backDue = date(S.tick + 180, S.climate); },
+  prep(S, c) { S.scenes.mem[`bshort:${c.vow}`] = 1; c.backDue = dateTo(S.tick + 180, S.climate); },
   title: '{boaster} не {boaster?наберёт|наберёт} зерна к сроку обета',
-  why: (S, c) => [`на пиру {boaster} при вас обещал{boaster?|а} ${c.vowText}`, `до срока ${c.left}, не хватает ${c.need}`, 'вы были видоком этого обета'],
+  why: (S, c) => [`на пиру {boaster} при вас обещал{boaster?|а} ${c.vowText}`, `до срока ${c.left}, не хватает ${c.need}`, 'вы были свидетелем этого обета'],
   opts: [
     { id: 'a', label: 'Одолжить {boaster.dat} {=need}', then: '{boaster} сразу внесёт обещанное, а вам будет долж{boaster?ен|на} — до {=backDue}.',
       need: (S, c, sc, a) => a.wealth >= c.needN + 1,
@@ -203,7 +203,7 @@ sceneAdd({
   roles: { boaster: (S, c) => c.bId },
   prep(S, c) { S.scenes.mem[`bbroke:${c.vow}`] = 1; },
   title: '{boaster} не {boaster?внёс|внесла} того, что {boaster?обещал|обещала} на пиру',
-  why: (S, c) => [`обет был: ${c.vowText}`, 'вы сидели за тем столом и слышали его', 'деревня ждёт, что скажут видоки'],
+  why: (S, c) => [`обет был: ${c.vowText}`, 'вы сидели за тем столом и слышали его', 'деревня ждёт, что скажут свидетели'],
   opts: [
     { id: 'a', label: 'Заступиться: год был тяжёлый', then: '{boaster} запомнит, кто {boaster?его|её} защитил. Кое-кто решит, что вы покрываете.',
       do: [['trust', 'boaster', 'hero', 0.15], ['bond', 'boaster', 'hero', 'friend', '{hero?заступился|заступилась}, когда обет был нарушен', 0.4], ['rep', 'hero', -0.01]],
@@ -211,7 +211,7 @@ sceneAdd({
     { id: 'b', label: 'Подтвердить при всех: {boaster?обещал|обещала} и не {boaster?сделал|сделала}', then: 'Правда при людях. {boaster} её не простит.',
       do: [['rep', 'boaster', -0.03], ['bond', 'boaster', 'hero', 'rival', '{hero?подтвердил|подтвердила} при всех нарушенный обет', 0.35], ['rep', 'hero', 0.01]],
       say: '{hero} подтверждает при всех: {boaster} обещал{boaster?|а} и не сделал{boaster?|а}' },
-    { id: 'c', label: 'Промолчать', then: 'Видок, который молчит, — тоже ответ.', say: '{hero} молчит о нарушенном обете {boaster.gen}' }
+    { id: 'c', label: 'Промолчать', then: 'Свидетель, который молчит, — тоже ответ.', say: '{hero} молчит о нарушенном обете {boaster.gen}' }
   ],
   def: 'c', days: 3
 });
@@ -286,7 +286,7 @@ sceneAdd({
     c.homeIds = S.agents.filter(m => m !== a && m.group === a.group && (m.id === a.spouse || m.id === a.mother || m.id === a.father || m.mother === a.id || m.father === a.id)).map(m => m.id);
   },
   title: '{host} при всех благодарит вас за сдержанный обет',
-  why: (S, c) => [`вы обещали на пиру ${c.vowText} — и сделали`, c.witNames ? `видоки: ${c.witNames}` : ''].filter(Boolean),
+  why: (S, c) => [`вы обещали на пиру ${c.vowText} — и сделали`, c.witNames ? `свидетели: ${c.witNames}` : ''].filter(Boolean),
   opts: [
     { id: 'a', label: 'Принять честь', then: 'Имя растёт, когда его заслужили.', do: [['rep', 'hero', 0.03], ['trust', 'host', 'hero', 0.03]], say: '{host} при всех благодарит {hero.acc}: обет сдержан' },
     { id: 'b', label: 'Сказать, что без родни не справиться бы', then: 'Честь поделите с домом.', do: [['rep', 'hero', 0.015], ['trust', 'host', 'hero', 0.03], ['trustAll', '=homeIds', 'hero', 0.04]],

@@ -87,7 +87,7 @@ function sceneText(S, sc, t) {
     if (he !== undefined) return p.sex === 'f' ? she : he;
     if (role === 'hero' && !cs) return p.name;
     return cs ? nameCase(p, SCENE_CASE[cs] || cs) : p.name;
-  });
+  }).replace(/(^|[ «(])([Оо]) (?=«?[АИОУЭ])/g, '$1$2б '); // «об Исзоре», not «о Исзоре»
 }
 // is the scene still true to the world: '' if so, else why it falls away
 function sceneCheck(S, sc) {
@@ -158,11 +158,11 @@ function sceneOpen(S, def, c, a) {
   if (!can.some(o => o.id === dflt)) return null;
   const Z = sceneState(S), v = sceneVoice(S, sc);
   if (v) sc.v = v;
-  const opts = can.map(o => [o.id, sceneText(S, sc, sceneSay(sc, 'label', o.label, o.id)), sceneText(S, sc, sceneSay(sc, 'then', o.then, o.id))]);
+  const opts = can.map(o => [o.id, sceneText(S, sc, sceneSay(sc, 'label', o.label, o.id)), sceneText(S, sc, sceneSay(sc, 'then', o.then, o.id)), sceneGives(S, sc, o, a)]);
   sc.id = ++Z.id; Z.last = S.tick;
   if (def.cool) (Z.cool || (Z.cool = {}))[def.key] = S.tick;
   const who = sc.cast[def.who || Object.keys(sc.cast)[0]];
-  const x = ask(S, 'scene', { title: sceneText(S, sc, sceneSay(sc, 'title', def.title)), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean), opts, def: dflt, scene: sc.id, who,
+  const x = ask(S, 'scene', { title: sceneText(S, sc, sceneSay(sc, 'title', def.title)), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean), about: scenePlain(S, sc), opts, def: dflt, scene: sc.id, who,
     until: S.tick + (def.days || ASK_DAYS.scene), ev: c.ev, ...(def.tale ? { tale: taleTag(S, c.tale) } : c.mark && taleTag(S, c.mark) ? { tale: { ...taleTag(S, c.mark), echo: 1 } } : {}) });
   sc.ask = x.id;
   Z.open.push(sc);

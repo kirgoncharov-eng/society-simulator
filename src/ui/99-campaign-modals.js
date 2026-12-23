@@ -110,7 +110,7 @@ const CAMP_MODALS = (() => {
       const mG = title.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i) || optTxt.match(/(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i);
       get.push(mG ? `${mG[1]} ${ruPl(mG[1], 'мера', 'меры', 'мер')} зерна в год` : 'Плата зерном каждый год');
       get.push('Благодарность и доверие');
-    } else if (/исполу/i.test(title)) {
+    } else if (/исполу|урожай пополам/i.test(title)) {
       give.push('Поле на сезон');
       get.push('Половина урожая после жатвы');
       get.push('Укрепление связи');
@@ -166,7 +166,7 @@ const CAMP_MODALS = (() => {
     if (b) {
       if (b[0] === 'enemy') return { label: 'Ваш враг', tone: 'bad', mood: 'foe', note: bondNote(b) };
       if (b[0] === 'rival') return { label: who.sex === 'f' ? 'Ваша соперница' : 'Ваш соперник', tone: 'bad', mood: 'foe', note: bondNote(b) };
-      if (b[0] === 'friend' || b[0] === 'sworn') return { label: b[0] === 'sworn' ? 'Побратим' : 'Ваш друг', tone: 'good', mood: 'friend', note: bondNote(b) };
+      if (b[0] === 'friend' || b[0] === 'sworn') return { label: b[0] === 'sworn' ? (who.sex === 'f' ? 'Названая сестра' : 'Названый брат') : who.sex === 'f' ? 'Ваша подруга' : 'Ваш друг', tone: 'good', mood: 'friend', note: bondNote(b) };
       if (b[0] === 'love') return { label: 'Возлюбленные', tone: 'gold', mood: 'friend', note: bondNote(b) };
       if (b[0] === 'debt') return { label: 'Связан долгом', tone: 'warn', mood: 'neutral', note: bondNote(b) };
     }
@@ -202,7 +202,7 @@ const CAMP_MODALS = (() => {
         else if (rr && rr.live !== 'own') badge = { text: 'первая крыша', tone: 'wood' };
       }
       const ico = iconForOpt(k, label);
-      return `<button type="button" class="cm-card-opt${idx === 0 && !useGrid ? ' primary' : ''}${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">
+      return `<button type="button" class="cm-card-opt${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">
         <div class="cm-co-head">
           <span class="cm-co-ico">${isPlace ? `<i>${idx + 1}</i>` : ico}</span>
           <b>${esc(label)}</b>
@@ -228,7 +228,7 @@ const CAMP_MODALS = (() => {
     const en = heroEnergyWords(h);
     if (en) pills.push(`<span class="cm-hstat${en.warn ? ' is-warn' : ''}"><b>Силы:</b> ${esc(en.text)}</span>`);
     const grain = typeof measW === 'function' ? measW(h.wealth) : `${Math.round(h.wealth || 0)} мер`;
-    pills.push(`<span class="cm-hstat${(h.wealth || 0) < 3 ? ' is-warn' : ''}"><b>Запас:</b> ${esc(grain)}</span>`);
+    pills.push(`<span class="cm-hstat${(h.wealth || 0) < 3 ? ' is-warn' : ''}"><b>Запас:</b> ${esc(grain)} · ${esc(foodFor(h.wealth))}</span>`);
     if (S.hero && S.hero.logs >= 0.05) {
       pills.push(`<span class="cm-hstat"><b>Брёвна:</b> ${String(Math.round(S.hero.logs * 10) / 10).replace('.', ',')} воза</span>`);
     }
@@ -257,7 +257,7 @@ const CAMP_MODALS = (() => {
     const defLabel = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
     const optsHtml = x.opts.map(([k, label, then], idx) => {
       const b = extractCostBadge(then);
-      return `<button type="button" class="ca-opt${idx === 0 ? ' is-main' : ''}${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}" title="${esc(then || label)}">
+      return `<button type="button" class="ca-opt${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}" title="${esc(then || label)}">
         <span>${esc(label)}</span>${b ? `<em class="ca-chip tone-${b.tone}">${esc(b.text)}</em>` : ''}
       </button>`;
     }).join('');
@@ -336,8 +336,20 @@ const CAMP_MODALS = (() => {
       const scCastStrip = scObj && typeof sceneCastStripHtml === 'function' ? sceneCastStripHtml(x, scObj) : '';
       const who = x.who != null && S._a && S._a.get(x.who);
       const days = Number.isFinite(x.left) ? Math.max(1, Math.round(x.left)) : 3;
-      const def = (x.opts.find(o => o[0] === x.def) || [])[1] || '';
+      const def = ((x.opts.find(o => o[0] === x.def) || [])[1] || '').replace(/^«([^«»]*)»$/, '$1'); // the card quotes it itself
       const whyList = (x.why || []).filter(Boolean);
+
+      // review 8: one card for every question about people (a contract keeps its «отдаёте / получаете» table)
+      if (typeof sceneModalHtml === 'function' && (isScene || !(isPlace || ['season', 'lodge', 'ryadIn', 'pledge'].includes(x.k)))) {
+        const d = typeof dayWord === 'function' ? dayWord(days) : days + ' дн.';
+        box.innerHTML = sceneModalHtml(x, h, p => relationBadgeFor(h, p), { corners: corners(), title: dropcapTitle(x.title), role: personRoleLine, have: h ? `${measW(h.wealth)} зерна, ${foodFor(h.wealth)}` : '',
+          foot: x.urgent && days <= 1 ? `Решить нужно сейчас. Иначе на рассвете будет так: «${esc(def)}».` : `Время стоит, пока окно открыто. Отложите — на ответ будет ${esc(d)}, потом решится само: «${esc(def)}».` });
+        box.hidden = false; box.scrollTop = 0;
+        const close = () => { box.hidden = true; box.classList.remove('cm-wide'); CHOICE.open = null; if (typeof heroGuideRender === 'function') heroGuideRender(true); };
+        $('go').onclick = close;
+        box.querySelector('[data-cm-close]')?.addEventListener('click', close);
+        return;
+      }
 
       // A) Two-Portrait Illustrated Dialogue: docs/assets/concept-v2/02-dialogue-mill.jpg
       if (who && who.id !== h?.id && !isPlace) {
@@ -418,7 +430,7 @@ const CAMP_MODALS = (() => {
 
       // B) Illustrated Place selection (КМ9.2, dock-side) or Season / Thematic Choice
       const keepHtml = x.k === 'season'
-        ? `<label class="cm-keep"><input type="checkbox" id="askKeep"${CHOICE.keep ? ' checked' : ''}><span><b>Держаться этого дела</b> — позовём при перемене, беде или малом запасе</span></label>`
+        ? `<label class="cm-keep"><input type="checkbox" id="askKeep"${CHOICE.keep ? ' checked' : ''}><span><b>Не спрашивать каждый сезон</b> — продолжать это дело, пока не случится беда или не кончится зерно</span></label>`
         : '';
       const { useGrid, optsHtml } = seasonChoiceOptionsHtml(x, isPlace);
       const sceneBanner = !isPlace && typeof CHRONICLE_ART !== 'undefined'
@@ -488,7 +500,7 @@ const CAMP_MODALS = (() => {
         const whyList = (x.why || []).filter(Boolean);
         const { useGrid, optsHtml } = seasonChoiceOptionsHtml(x, false);
         const keepHtml = x.k === 'season'
-          ? `<label class="cm-keep"><input type="checkbox" id="askKeep"${CHOICE.keep ? ' checked' : ''}><span><b>Держаться этого дела</b> — позовём при перемене, беде или малом запасе</span></label>`
+          ? `<label class="cm-keep"><input type="checkbox" id="askKeep"${CHOICE.keep ? ' checked' : ''}><span><b>Не спрашивать каждый сезон</b> — продолжать это дело, пока не случится беда или не кончится зерно</span></label>`
           : '';
         workSecHtml = `<div class="cm-sec cm-council-work">
           <span class="cm-kicker">${esc(x.title || 'Дело на сезон')}</span>

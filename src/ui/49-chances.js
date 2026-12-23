@@ -218,13 +218,17 @@ function heroChancesHtml() {
 
 // The left column is shared: «На уме» on top, then the letter of news (#campNote), then waiting questions (#campAsks) and
 // the hero's card. The list gives up its lower rows, so nothing covers a button and its upper rows never move.
+function chancesRoom(box) {
+  const seen = el => !!(el && !el.hidden && el.getClientRects().length), note = $('campNote');
+  const low = [$('campAsks'), $('campHeroCard')].filter(seen).map(el => el.getBoundingClientRect().top);
+  return Math.min(innerHeight, ...low) - 8 - (seen(note) ? note.offsetHeight + 8 : 0) - box.offsetTop;
+}
 function chancesPlace(box) {
   const seen = el => !!(el && !el.hidden && el.getClientRects().length), px = v => `${Math.round(v)}px`;
   const note = $('campNote'), on = seen(box), letter = seen(note);
   let top = '';
   if (on) {
-    const y = box.offsetTop, low = [$('campAsks'), $('campHeroCard')].filter(seen).map(el => el.getBoundingClientRect().top);
-    const room = Math.min(innerHeight, ...low) - 8 - (letter ? note.offsetHeight + 8 : 0) - y;
+    const y = box.offsetTop, room = chancesRoom(box);
     const was = box.style.getPropertyValue('--ch-room'), now = px(Math.max(150, room));
     if (was !== now) box.style.setProperty('--ch-room', now);
     if (letter) top = px(y + box.offsetHeight + 8);
@@ -268,16 +272,19 @@ function chancesTick() {
     document.body.appendChild(box);
     CHANCE_UI.box = box;
   }
-  const domKey = `${chanceRenderKey()}|min:${CHANCE_UI.min ? 1 : 0}`;
   box.hidden = false;
-  box.classList.toggle('is-min', !!CHANCE_UI.min);
+  // review 8: with a letter and two questions below, one cut line was left of the list — then it folds to its header
+  const tight = chancesRoom(box) < 200; if (!tight) CHANCE_UI.open = false;
+  const min = CHANCE_UI.shut = !!CHANCE_UI.min || (tight && !CHANCE_UI.open);
+  const domKey = `${chanceRenderKey()}|min:${min ? 1 : 0}`;
+  box.classList.toggle('is-min', min);
   if (CHANCE_UI.domKey !== domKey) {
     CHANCE_UI.domKey = domKey;
     box.innerHTML = `<header class="ch-head">
-        <div class="ch-htitle"><em>На уме</em><span class="ch-cnt">${rows.length}</span></div>
-        <button type="button" class="ch-min-btn" data-ch-min title="${CHANCE_UI.min ? 'Развернуть' : 'Свернуть'}" aria-label="${CHANCE_UI.min ? 'Развернуть' : 'Свернуть'}">${CHANCE_UI.min ? '+' : '−'}</button>
+        <div class="ch-htitle"><em title="Что ваш герой может сделать прямо сейчас. Ничего из этого делать не обязательно">На уме</em><small class="ch-sub">можно сделать сейчас</small><span class="ch-cnt">${rows.length}</span></div>
+        <button type="button" class="ch-min-btn" data-ch-min title="${min ? 'Развернуть' : 'Свернуть'}" aria-label="${min ? 'Развернуть' : 'Свернуть'}">${min ? '+' : '−'}</button>
       </header>
-      ${CHANCE_UI.min ? '' : `<div class="ch-body">${chanceListHtml(rows, false)}</div>`}`;
+      ${min ? '' : `<div class="ch-body">${chanceListHtml(rows, false)}</div>`}`;
   }
   chancesPlace(box);
 }
@@ -399,7 +406,7 @@ document.addEventListener('click', async e => {
   if (!t || !S || typeof heroOn !== 'function' || !heroOn()) return;
 
   if (t.dataset.chMin !== undefined) {
-    CHANCE_UI.min = !CHANCE_UI.min;
+    CHANCE_UI.min = !CHANCE_UI.shut; CHANCE_UI.open = !!CHANCE_UI.shut;
     CHANCE_UI.domKey = '';
     chancesTick();
     return;

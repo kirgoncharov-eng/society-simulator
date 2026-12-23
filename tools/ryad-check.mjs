@@ -22,7 +22,7 @@ const ev = (S, id) => SIM.eventById(S, id);
 {
   const S = SIM.newWorld(12919, {}); run(S, 360 * YEARS);
   const st = S.stats, D = S.deals || [];
-  console.log(`seed 12919, ${YEARS} years: исполу ${st.ryad_share || 0}, постой ${st.ryad_lodge || 0}, берег ${st.ryad_shore || 0}, заклад ${st.ryad_pledge || 0}; на сходе при видоках ${st.ryadMir || 0}; нарушено ${st.ryadBroken || 0}; суд: по ряду ${st.ryadSuit_restore || 0}, по силе ${st.ryadSuit_strong || 0}`);
+  console.log(`seed 12919, ${YEARS} years: исполу ${st.ryad_share || 0}, постой ${st.ryad_lodge || 0}, берег ${st.ryad_shore || 0}, заклад ${st.ryad_pledge || 0}; на сходе при свидетелях ${st.ryadMir || 0}; нарушено ${st.ryadBroken || 0}; суд: по ряду ${st.ryadSuit_restore || 0}, по силе ${st.ryadSuit_strong || 0}`);
   assert.ok(st.ryad_share > 0 && st.ryad_lodge > 0, 'people make deals of their own: a field исполу, a roof');
   assert.ok(st.ryadBroken > 0, 'deals get broken');
   const broken = D.find(d => d.breach && d.breach.ev && ev(S, d.breach.ev));

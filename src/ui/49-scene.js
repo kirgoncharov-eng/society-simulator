@@ -26,7 +26,7 @@ const SCENE_ROLE_RU = {
   boaster: 'хвастун',
   rival: 'соперник',
   kin: 'родня',
-  wit: 'видок',
+  wit: 'свидетель',
   lender: 'сосед с зерном',
   young: 'молодой',
   other: 'супруг',
@@ -149,6 +149,39 @@ function sceneCastStripHtml(x, sc) {
   return `<div class="sc-cast-wrap">
     <span class="cm-kicker">Участники сцены · ${sc.cast.length}</span>
     <div class="sc-cast-strip">${chips}</div>
+  </div>`;
+}
+
+/* ----- The scene's card: what is going on first, then the people, then what every answer gives and takes ----- */
+const SC_TONE = { pay: 'pay', gain: 'gain', good: 'good', bad: 'bad', word: 'word' };
+const scGiveChips = L => L.map(([t, tone]) => `<span class="sc-give tone-${SC_TONE[tone] || 'plain'}">${esc(t)}</span>`).join('');
+function sceneGivesHtml(g) {
+  if (!g) return '';
+  const now = g.now && g.now.length ? `<span class="sc-gives">${scGiveChips(g.now)}</span>` : '';
+  if (!g.odds) return now;
+  const side = (word, L) => (L && L.length ? `<span class="sc-odds-row"><em>${word}</em>${scGiveChips(L)}</span>` : '');
+  return `${now}<span class="sc-odds"><span class="sc-odds-top">Риск: ${esc(g.odds)}</span>${side('Получится', g.win && g.win.length ? g.win : g.lose && g.lose.length ? [['увидите сами', '']] : [])}${side('Не получится', g.lose)}</span>`;
+}
+function sceneModalHtml(x, h, rel, o) {
+  const sc = sceneForAsk(x), g = sceneVillageOf(sc || {}), all = sc && Array.isArray(sc.cast) ? sc.cast : [...new Set([x.who, x.w2, x.A, x.B])].filter(id => id != null).map(id => ({ id })), cast = all.filter(c => !h || c.id !== h.id);
+  const face = c => {
+    const p = S._a && S._a.get(c.id); if (!p) return '';
+    const r = rel(p), port = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(p, { tag: `sm_${x.id}_${c.id}`, mood: r.mood }) : '';
+    return `<button type="button" class="sc-face" data-person="${p.id}" title="Открыть карточку: ${esc(p.name)}"><span class="sc-face-port">${port}</span><span class="sc-face-txt"><b>${esc(p.name)}</b><small>${esc(o.role(p))}</small><i class="ci-rel tone-${r.tone}">${esc(r.label)}</i></span></button>`;
+  };
+  const why = (x.why || []).filter(Boolean), opts = x.opts.map(([k, label, then, gives]) => `<button type="button" class="cm-opt-row sc-opt${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">
+      <span class="cm-opt-top"><b>${esc(label)}</b></span>${then ? `<span class="cm-opt-sub">${esc(then)}</span>` : ''}${sceneGivesHtml(gives)}</button>`).join('');
+  const cause = x.ev && sceneCanKnowEv(x.ev) ? visibleEvent(x.ev) : null;
+  return `<div class="cm-modal cm-dialogue cm-ornate ${sc ? 'cm-is-scene ' : ''}sc-modal${x.urgent ? ' cm-is-urgent' : ''}" data-scene-id="${sc ? sc.id : ''}"${sc && sc.g != null ? ` data-scene-g="${sc.g}"` : ''}>
+    ${o.corners}
+    <button type="button" class="cm-x" id="go" aria-label="Решить позже" title="Решить позже">×</button>
+    <div class="cm-title-orn"><h3>${o.title}</h3></div>
+    ${x.about ? `<p class="sc-about">${esc(x.about)}</p>` : ''}
+    ${cast.length ? `<div class="sc-faces">${cast.map(face).join('')}</div>` : ''}
+    ${why.length ? `<ul class="sc-notes">${why.map(w => `<li>${esc(w.charAt(0).toUpperCase() + w.slice(1))}</li>`).join('')}</ul>` : ''}
+    ${o.have && /зерн|мер[аыу]?(?![а-яё])/.test(JSON.stringify(x.opts)) ? `<p class="sc-have"><b>У вас:</b> ${esc(o.have)}</p>` : ''}
+    <div class="cm-ans"><span class="cm-kicker">Что вы сделаете?</span><div class="cm-opt-stack">${opts}</div></div>
+    <div class="cm-foot"><span>${o.foot}</span><span class="sc-foot-acts">${g && g.home ? `<button type="button" class="cm-link" data-scene-village="${g.id}">Где это: «${esc(g.name)}»</button>` : ''}${cause ? `<button type="button" class="cm-link" data-ev="${cause.id}" title="${esc(cause.text)}">С чего началось</button>` : ''}<button type="button" class="cm-link" data-cm-close>Решить позже</button></span></div>
   </div>`;
 }
 

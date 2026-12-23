@@ -47,12 +47,12 @@ sceneAdd({
   when(S, a) {
     const w = swanOf(S, 'whale'); if (!swanHere(S, a, w) || !S._a.has(w.nb)) return null;
     const g = S._g.get(a.group), v = w.v;
-    return { t0: w.t, nb: w.nb, gname: g.name, v, va: Math.round(v * 0.7 * 10) / 10, vs: Math.round(v * 0.6 * 10) / 10, vk: Math.round(v * 0.95 * 10) / 10, adults: swanAdults(S, a) };
+    return { t0: w.t, nb: w.nb, gname: g.name, v, vm: fmtM(v), va: Math.round(v * 0.7 * 10) / 10, vs: Math.round(v * 0.6 * 10) / 10, vk: Math.round(v * 0.95 * 10) / 10, adults: swanAdults(S, a) };
   },
   roles: { hero: 'hero', nb: (S, c) => c.nb },
   need: swanStill,
   title: 'На отмели лежит кит',
-  why: ['ночной шторм выбросил его у «{=gname}»; на берегу пока никого', 'мяса и жира хватит на {=v} зерна, если делить на всех', 'кто первым пришёл — тот и решает'],
+  why: ['ночной шторм выбросил его у «{=gname}»; на берегу пока никого', 'если делить на всех, это как {=vm} зерна', 'кто первым пришёл — тот и решает'],
   opts: [
     { id: 'a', label: 'Бежать в деревню: делить на всех', then: 'Достанется каждому понемногу, и вам — как всем. Зато все узнают, кто позвал.',
       do: [['find', 'hero', '=va'], ['store', 'hero', '=vs'], ['rep', 'hero', 0.05], ['trustAll', '=adults', 'hero', 0.03], ['swan', 'shared']],
@@ -98,12 +98,12 @@ sceneAdd({
   key: 'swan.hoard', who: 'poor', near: ['poor'], follow: true,
   when(S, a) {
     const w = swanOf(S, 'hoard'); if (!swanHere(S, a, w) || !S._a.has(w.poor)) return null;
-    return { t0: w.t, poor: w.poor, v: w.v, adults: swanAdults(S, a) };
+    return { t0: w.t, poor: w.poor, v: w.v, vm: fmtM(w.v), adults: swanAdults(S, a) };
   },
   roles: { hero: 'hero', poor: (S, c) => c.poor },
   need: swanStill,
   title: 'В корнях упавшего дерева — клад',
-  why: ['буря повалила старое дерево; под корнями — медный котёл с серебром и бусами', 'если сменять — это около {=v} зерна', 'видел ли кто — неизвестно'],
+  why: ['буря повалила старое дерево; под корнями — медный котёл с серебром и бусами', 'если обменять, это около {=vm} зерна', 'видел ли кто — неизвестно'],
   opts: [
     { id: 'a', label: 'Отнести в общий амбар', then: 'Ваша доля — как у всех. Зато никто не скажет, что вы взяли чужое.',
       do: [['find', 'hero', '=v'], ['store', 'hero', '=v'], ['rep', 'hero', 0.05], ['trustAll', '=adults', 'hero', 0.02], ['swan', 'village']],

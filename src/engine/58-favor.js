@@ -58,7 +58,7 @@ function favorNeed(S, g, a, L, m, fam) {
     const queued = g.queueFirst != null && g.queueFirst !== k && S.tick - (g.queueT || 0) < 720; // the village raises one house first, not two
     if (!queued && !hasOwnRoof(S, g, ms) && !ms.includes(a) && !(g.site && g.site.kind === 'house' && g.site.forH === k)) {
       const cost = 3;
-      return { k: 'roof', text: `${head === m ? `Семья ${nameCase(m, 'genitive')}` : `Семья ${nameCase(head, 'genitive')}`} живёт без своей избы`, act: `Позвать помочь на их избу: угощение помочанам (${fmtM(cost)} зерна) — их сруб поставят первым`, cost, give: 'grain', head: k };
+      return { k: 'roof', text: `${head === m ? `Семья ${nameCase(m, 'genitive')}` : `Семья ${nameCase(head, 'genitive')}`} живёт без своей избы`, act: `Помочь им с избой: накормить строителей (${fmtM(cost)} зерна) — их дом поставят первым`, cost, give: 'grain', head: k };
     }
   }
   // a feud inside the village: the one who makes peace between two men is owed by both (the peacemaker: Boehm 1987)

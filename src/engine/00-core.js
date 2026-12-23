@@ -38,6 +38,13 @@ const avg = (arr, f) => arr.length ? arr.reduce((s, m) => s + f(m), 0) / arr.len
 const sent = parts => { const t = parts.filter(Boolean).join('; '); return t ? t[0].toUpperCase() + t.slice(1) + '.' : ''; };
 const key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
 const date = (t, climate) => `г.${Math.floor(t / 360)} · ${SEASON[seasonOf(t, climate)]}`;
+// «до …» in plain words: «до лета года 2» — the same season and year the clock on the screen shows
+const dateTo = (t, climate) => `${['зимы', 'весны', 'лета', 'осени'][seasonOf(t, climate)]} года ${Math.floor(t / 360)}`;
+// The chronicle of a world nobody plays (no hero, or a hero who only looks) stays byte for byte as it was, words too
+// (tools/world-same-check, season-check). The plain words are for the player: «до лета года 2», «свидетели» for «видоки»
+const plainW = S => !!(S.hero && S.hero.decide);
+const termW = (S, t) => plainW(S) ? dateTo(t, S.climate) : date(t, S.climate);
+const witW = (S, of) => plainW(S) ? (of ? 'свидетелей' : 'свидетели') : of ? 'видоков' : 'видоки';
 
 function index(S) {
   S._a = new Map(S.agents.map(a => [a.id, a]));

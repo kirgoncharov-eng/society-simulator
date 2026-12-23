@@ -25,7 +25,7 @@
 | Интерфейс | `src/ui/NN-*.js`, `src/index.template.html` |
 | Сборка | `node tools/build.mjs` собирает `dist/index.html`, `dist/assets/` и `dist/sim.cjs`. `dist/` коммитится |
 | Герой, кампания | `docs/HERO.md`, раздел «Кампания» и «Игрок видит мир» в `docs/ROADMAP.md` |
-| Разборы агентов | `docs/playtest/review-1.md` … `review-7.md` (итоговый), `ipad-1.md` |
+| Разборы агентов | `docs/playtest/review-1.md` … `review-7.md` (итоговый), `review-8.md` (понятно ли новичку), `ipad-1.md` |
 | Журнал | `docs/CHANGELOG.md`, новые записи сверху |
 | Очередь графики | `docs/GEMINI_QUEUE.md`, эталонные кадры в `docs/assets/concept-v2/` |
 | Вера, культ | `docs/FAITH.md`, «Слово героя» в конце `docs/ROADMAP.md` |
