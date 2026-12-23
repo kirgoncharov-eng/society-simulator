@@ -62,7 +62,7 @@ async function run(name, opts, pick) {
   if (v.wins[0] === 'asks') { await press('#campNow [data-now="news"]'); v = await look(); await check(v, 'вести поверх вопроса'); }
   assert.deepEqual(v.wins, ['note'], `${name}: письмо не открылось: ${JSON.stringify(v)}`);
   const txt = () => p.evaluate(() => document.getElementById('campNote').innerText);
-  assert.match(await txt(), /первое/);
+  assert.match(await txt(), /третье/, 'сначала — свежее');
   await press('#campNote .cn-x'); assert.match(await txt(), /второе/, 'крестик унёс все письма');
   // its own button folds the window, and opens it again
   await press('#campNow [data-now="news"]'); v = await look(); assert.deepEqual(v.wins, [], 'кнопка не свернула окно');

@@ -10,8 +10,11 @@ const NOW_NEWS = 14000; // a letter nobody touches goes by itself (it stays in t
 /* --- the letters --- */
 const NOTES = [];
 function campNote(html, ms = NOW_NEWS, data = {}) {
-  NOTES.push({ html, ms, data, seed: S && S.seed, t: S ? S.tick : 0 });
-  if (NOTES.length > 6) NOTES.splice(1, NOTES.length - 6); // the one being read stays, the oldest of the rest go
+  // the freshest comes first (the page of a year does not wait behind a find of the winter before); a letter already
+  // being read is not taken from under the eyes. Beyond six the oldest go
+  const N = { html, ms, data, seed: S && S.seed, t: S ? S.tick : 0 };
+  if (NOTES.length && NOW.live === NOTES[0] && NOW.left < NOW.live.ms) NOTES.splice(1, 0, N); else NOTES.unshift(N);
+  NOTES.length = Math.min(NOTES.length, 6);
   if (NOW.pick === '-') NOW.pick = null; // what was folded away was the old news
   noteDraw(); nowTick();
 }
