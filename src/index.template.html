@@ -3210,6 +3210,68 @@ body.clean-hud .camp-now,body.exp .camp-now,body.atl .camp-now,body.title-screen
 .aim-more{min-height:28px;padding:0 10px;border:0;border-radius:7px;background:transparent;color:#7a5418;font:600 12px Inter,system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 @media(max-width:900px){.camp-now,body.now-on .camp-asks,body.now-on .camp-note,body.now-on .camp-season-report,body.now-on .camp-chron-voice,body.now-on .camp-chances{left:8px}}
 @media(pointer:coarse){.now-chip{min-height:40px}.now-x{width:36px;height:36px}.aim-more{min-height:36px}}
+/* ---------- «Одна зима» (49-winter): the table of the short game ---------- */
+.wn{--p:#f4ecda;--p2:#fbf6ea;--i:#2c241b;--m:#6a5943;--l:rgba(150,114,58,.42);--y:#2f6b46;--n:#a23c2c;position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:radial-gradient(120% 90% at 50% 0,#fbf6ea,#eee2c8 78%);color:var(--i);font:15px/1.45 Inter,system-ui,sans-serif;transition:background .5s;overflow:hidden}
+.wn[hidden]{display:none}
+.wn.night{--p:#1b2739;--p2:#22314a;--i:#efe6d3;--m:#a9b3c2;--l:rgba(160,180,214,.28);--y:#7cc79a;--n:#ee8d79;background:radial-gradient(120% 90% at 50% 0,#22324c,#0f1825 80%)}
+.wn h1,.wn h2,.wn h3,.wn h4,.wn .wn-text,.wn .wn-name strong,.wn .wn-l{font-family:"Source Serif 4",Georgia,serif;color:var(--i)}
+.wn h1{font-size:clamp(30px,4vw,46px);line-height:1.1;margin:4px 0 10px}.wn h2{font-size:21px;line-height:1.2;margin:0}.wn-side>h2{margin-bottom:8px}.wn h3{font-size:16px;margin:0 0 8px;font-weight:700}.wn h3 em{font:500 13px Inter,system-ui,sans-serif;color:var(--m)}.wn h4{font-size:15px;margin:12px 0 6px}
+.wn small{color:var(--m);font-size:12.5px}.wn p{margin:0 0 8px}.wn-ico{flex:none;vertical-align:-3px}
+.wn button{font:inherit;color:var(--i);cursor:pointer;min-height:0}
+.wn button:focus-visible{outline:3px solid #c98f2c;outline-offset:2px}
+.wn-text{font-size:17px;line-height:1.5}.wn-text.big{font-size:20px}
+.wn-por{display:block;flex:none;border-radius:50%;overflow:hidden}.wn-por svg{display:block;width:100%;height:100%}
+.wn-head{display:flex;align-items:center;gap:22px;padding:10px 20px;border-bottom:1px solid var(--l)}
+.wn-name{display:flex;flex-direction:column;line-height:1.2}.wn-name strong{font-size:18px}
+.wn-weeks{display:flex;align-items:center;gap:8px;margin-right:auto;font-weight:600}
+.wn-dots{display:flex;gap:5px}.wn-dots i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--m)}.wn-dots i.was{background:var(--m)}.wn-dots i.now{background:#c98f2c;border-color:#c98f2c;transform:scale(1.25)}.wn-dots i.cut{opacity:.2}
+.wn-num{display:flex;flex-direction:column;line-height:1.3}.wn-bar{display:flex;gap:2px;margin-top:3px}.wn-bar i{width:11px;height:8px;border-radius:2px;background:var(--l)}.wn-bar .lo{background:#c9a04a}.wn-bar .md{background:#cf7431}.wn-bar .hi{background:#b93522}
+.wn .wn-mini{padding:8px 13px;border-radius:8px;border:1px solid var(--l);background:var(--p2);font-size:14px;min-height:40px}
+.wn .wn-go{display:inline-block;padding:12px 24px;border-radius:9px;border:1px solid #966820;background:linear-gradient(180deg,#efd187,#d7ab54);color:#25190a;font:600 17px "Source Serif 4",Georgia,serif;min-height:48px}
+.wn-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,400px)}
+.wn-left{padding:14px 20px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.wn-side{padding:18px 20px;border-left:1px solid var(--l);background:var(--p2);overflow:auto}
+.wn-plan{display:flex;gap:14px;align-items:center;padding:10px 14px;border:1px solid var(--l);border-left:4px solid var(--n);border-radius:10px;background:var(--p2)}
+.wn-plan .wn-por{width:62px;height:62px}.wn-plan p{margin:4px 0 0;display:flex;gap:9px}.wn-plan p .wn-ico{margin-top:2px;color:var(--n)}.wn-plan p span{color:var(--m)}.wn-plan b{color:var(--i)}
+.wn-news{margin:0!important;padding:9px 14px;border-radius:9px;background:rgba(201,143,44,.2);font:500 16px/1.4 "Source Serif 4",Georgia,serif}
+.wn-cols{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;min-height:0}
+.wn-col{border-radius:12px;padding:12px;border:1px solid var(--l);background:rgba(255,255,255,.18)}.wn.night .wn-col{background:rgba(255,255,255,.03)}
+.wn-col.no{border-top:4px solid var(--n)}.wn-col.yes{border-top:4px solid var(--y)}.wn-col.mid{border-top:4px solid var(--m)}
+.wn-faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:9px}
+.wn .wn-face{position:relative;display:flex;flex-direction:column;align-items:center;padding:8px 4px 7px;border-radius:11px;border:1.5px solid transparent;background:var(--p2);line-height:1.25}
+.wn .wn-face:hover{border-color:var(--l)}.wn .wn-face.on{border-color:#c98f2c;box-shadow:0 0 0 2px rgba(201,143,44,.35)}.wn-face.lock{opacity:.62}
+.wn-face .wn-por{width:84px;height:84px;margin-bottom:5px}
+.wn-pips{display:inline-flex;gap:3px;margin-top:3px}.wn-pips b{width:9px;height:9px;border-radius:50%;border:1.3px solid var(--m)}.wn-pips b.yes{background:var(--y);border-color:var(--y)}.wn-pips b.no{background:var(--n);border-color:var(--n)}
+.wn-aim{position:absolute;top:4px;right:6px;width:27px;height:27px;border-radius:50%;display:grid;place-items:center;background:#b3402e;color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.wn-mks{position:absolute;left:5px;top:5px;display:flex;flex-direction:column;gap:3px}.wn-mk{width:21px;height:21px;border-radius:50%;display:grid;place-items:center;background:#8c6a34;color:#fff}.wn-mk.key{background:#4c5f86}.wn-mk.hot{background:#c0641f}
+.wn-hit{position:absolute;right:6px;top:66px;padding:1px 7px;border-radius:9px;font-weight:700;color:#fff}.wn-hit.yes{background:#2f6b46}.wn-hit.no{background:#a23c2c}
+.wn-who{display:flex;gap:14px;align-items:center;margin-bottom:10px;position:relative}.wn-who .wn-por{width:84px;height:84px}.wn-who p{margin:2px 0}.wn-who .wn-x{position:absolute;right:-6px;top:-6px;width:40px;height:40px;border:0;background:none;font-size:24px;color:var(--m)}
+.wn-st{font-weight:600}.wn-st.yes{color:var(--y)}.wn-st.no{color:var(--n)}
+.wn-tip{color:var(--m)}.wn-know{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:7px}.wn-know li{display:flex;gap:9px}.wn-know .warn{padding:8px 10px;margin:0 -10px;border-radius:9px;background:rgba(179,64,46,.13)}
+.wn-acts{display:grid;gap:8px}
+.wn .wn-act{display:flex;flex-wrap:wrap;gap:2px 10px;justify-content:space-between;align-items:baseline;text-align:left;padding:10px 13px;border-radius:10px;border:1px solid var(--l);background:var(--p)}
+.wn .wn-act:hover:not(:disabled){border-color:#c98f2c}.wn .wn-act:disabled{opacity:.5;cursor:default}.wn-act.bad{border-left:4px solid var(--n)!important}
+.wn-l{font-size:17px;font-weight:600}.wn-r{display:flex;flex-wrap:wrap;gap:3px 9px;font-size:13px;font-weight:600}.wn-act small{flex-basis:100%}
+.wn-gain.yes{color:var(--y)}.wn-gain.no{color:var(--n)}.wn-risk{color:#a9661b}.wn.night .wn-risk{color:#f0b469}.wn-risk.r3,.wn-risk.r4,.wn-risk.r5{color:var(--n)}.wn-block{color:var(--y)}.wn-cost{color:var(--m)}
+.wn-chips{flex-basis:100%;display:flex;flex-wrap:wrap;gap:5px}.wn-chip{display:inline-block;padding:1px 8px;border-radius:9px;font-size:13px;font-weight:600;border:1px solid currentColor}.wn-chip.yes{color:var(--y)}.wn-chip.no{color:var(--n)}
+.wn-over{position:absolute;inset:0;display:grid;place-items:center;padding:18px;background:rgba(24,18,10,.45);overflow:auto;z-index:2}
+.wn-card{width:min(600px,100%);max-height:100%;overflow:auto;padding:24px 28px;border-radius:16px;background:var(--p2);border:1px solid var(--l);box-shadow:0 18px 60px rgba(0,0,0,.35);animation:wnIn .25s ease-out}
+.wn-card h2{font-size:25px;margin-bottom:8px}.wn-card .wn-go{margin-top:12px}@keyframes wnIn{from{opacity:0;transform:translateY(14px)}}
+.wn-fx{list-style:none;margin:8px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:8px}.wn-fx li{display:flex;gap:10px;align-items:center;padding:7px 11px;border-radius:10px;background:var(--p);border-left:4px solid var(--m);line-height:1.3}.wn-fx li.yes{border-color:var(--y)}.wn-fx li.no{border-color:var(--n)}.wn-fx li.key{border-color:#6f86b8}.wn-fx .wn-por{width:42px;height:42px}
+.wn-chief{margin-top:12px;border-top:1px solid var(--l)}
+.wn-mid{margin:auto;width:min(640px,92vw);text-align:center;padding:20px 0}.wn-mid.wide{width:min(840px,94vw)}.wn-mid .wn-go{margin-top:8px}.wn-por.hero{width:118px;height:118px;margin:0 auto 6px}
+.wn-pass{animation:wnFade 1s ease-in-out infinite alternate}@keyframes wnFade{from{opacity:.45}}
+.wn-wait{display:inline-block;width:34px;height:34px;border-radius:50%;border:3px solid var(--l);border-top-color:#c98f2c;animation:wnTurn .9s linear infinite}@keyframes wnTurn{to{transform:rotate(1turn)}}
+.wn-picks{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:14px 0 18px}.wn .wn-pick{display:flex;flex-direction:column;align-items:center;gap:3px;padding:16px 12px;border-radius:14px;border:1.5px solid var(--l);background:var(--p2)}.wn .wn-pick:hover{border-color:#c98f2c}.wn-pick .wn-por{width:104px;height:104px}.wn-pick strong{font:700 20px "Source Serif 4",Georgia,serif}
+.wn-vote{flex:1;min-height:0;display:grid;grid-template-columns:1fr minmax(320px,1.3fr) 1fr;grid-template-rows:auto 1fr;gap:10px 22px;padding:22px 30px}
+.wn-count{text-align:center}.wn-count b{display:block;font:700 62px/1 "Source Serif 4",Georgia,serif}.wn-count.no{color:var(--n);grid-column:1}.wn-count.yes{color:var(--y);grid-column:3}
+.wn-vcol{grid-row:2;display:flex;flex-wrap:wrap;align-content:flex-start;justify-content:center;gap:12px}.wn-vcol.no{grid-column:1}.wn-vcol.yes{grid-column:3}.wn-vp{width:80px;text-align:center;animation:wnIn .35s}.wn-vp .wn-por{width:68px;height:68px;margin:0 auto}
+.wn-speak{grid-column:2;grid-row:1/3;align-self:center;text-align:center;padding:26px;border-radius:18px;background:var(--p2);border:1px solid var(--l);border-top:6px solid var(--m)}.wn-speak.yes{border-top-color:var(--y)}.wn-speak.no{border-top-color:var(--n)}.wn-speak .wn-por{width:150px;height:150px;margin:0 auto 10px}.wn-speak p{font:500 21px/1.45 "Source Serif 4",Georgia,serif;min-height:92px}.wn-speak h2{font-size:27px;margin-bottom:8px}
+.wn-end{margin:auto;width:min(900px,94vw);max-height:100%;overflow:auto;padding:22px 8px;text-align:center}.wn-end>small{font-size:15px;font-weight:600}.wn-end.win>small{color:var(--y)}.wn-end.loss>small{color:var(--n)}.wn-line{font:500 20px/1.4 "Source Serif 4",Georgia,serif}.wn-ends{display:grid;grid-template-columns:1fr 1fr;gap:18px;text-align:left;margin:14px 0}.wn-ends section{padding:6px 18px 12px;border-radius:12px;background:var(--p2);border:1px solid var(--l)}.wn-ends ul{margin:0;padding-left:18px}.wn-ends li{margin:3px 0}
+.wn-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin-top:10px}.wn-help{padding-left:18px;font-size:16px}.wn-help li{margin:7px 0}
+@media (max-width:1180px){.wn-main{grid-template-columns:minmax(0,1fr) 350px}.wn-head{gap:14px;padding:8px 14px}.wn-left{padding:10px 12px}.wn-face .wn-por{width:54px;height:54px}.wn-faces{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}.wn-hit{top:38px}}
+@media (max-width:820px){.wn-head{flex-wrap:wrap;gap:8px 14px}.wn-main{display:block;overflow:auto}.wn-side{border-left:0;border-top:1px solid var(--l);overflow:visible}.wn-left{overflow:visible}.wn-cols{gap:6px}.wn-col{padding:7px}.wn-faces{grid-template-columns:repeat(auto-fill,minmax(74px,1fr))}.wn-picks,.wn-ends{grid-template-columns:1fr}.wn-vote{grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr;padding:12px}.wn-count.yes{grid-column:2}.wn-speak{grid-column:1/3;grid-row:2;padding:14px}.wn-vcol{grid-row:3}.wn-vcol.yes{grid-column:2}}
+@media (prefers-reduced-motion:reduce){.wn *{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -3628,6 +3690,10 @@ body.clean-hud .camp-now,body.exp .camp-now,body.atl .camp-now,body.title-screen
         <div id="tsSlotsList"></div>
         <div class="ts-slots-ft"><button type="button" data-ts="loadfile">Загрузить из файла…</button></div>
       </div>
+      <button type="button" class="ts-btn" data-ts="winter">
+        <span>Одна зима</span>
+        <small>Свергнуть вождя к весне. Отдельная игра на 15 минут</small>
+      </button>
       <div class="ts-pair">
         <button type="button" class="ts-btn ts-quiet" data-ts="roof">
           <span>Первая крыша</span>

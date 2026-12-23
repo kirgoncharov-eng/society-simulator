@@ -764,6 +764,7 @@ const CAMP_HUD = (() => {
           if (typeof startFirstRoof === 'function') startFirstRoof();
           return;
         }
+        if (act === 'winter') { closeTitleScreen(false); if (typeof startWinter === 'function') startWinter(); return; }
         if (act === 'roha') {
           closeTitleScreen(false);
           if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.openRohaScene) DAY_SCENE.openRohaScene();

@@ -27,6 +27,8 @@ npm run stories   # самые драматичные жизни одного м
 npm run chain     # связанная летопись: из приюта открывается исходная помощь зерном, нет висячих ссылок
 python3 tools/page_check.py   # открыть страницу в headless-браузере, 40 лет, все вкладки, 3D, ошибки JS (нужен playwright)
 node tools/stops-check.mjs      # как часто игра останавливает время: в среднем около 5 раз за первые 600 дней (в npm test)
+node tools/winter-check.mjs     # «Одна зима»: сотни партий разными игроками; ни один стиль не побеждает всегда, скрытое не видно (в npm test)
+node tools/winter-ui-check.mjs  # «Одна зима» в браузере: от титула до конца партии, Mac и iPad (нужен playwright)
 node tools/first-minute-check.mjs # первые десять минут на настоящей странице: не больше 4 остановок (нужен playwright)
 node tools/now-check.mjs        # главный экран кампании: одно открытое окно, ничего не перекрыто (Mac и iPad, нужен playwright)
 ```

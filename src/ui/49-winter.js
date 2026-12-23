@@ -1,0 +1,274 @@
+/* ---------- «Одна зима»: the table of the short game (docs/ONE_WINTER.md) ---------- */
+// One screen: on the left the village in three columns (for the chief, still thinking, for you), and a person walks from
+// one to another before your eyes; on the right the one you have picked and what you may do. The rules and every word
+// are the engine's (58-winter): the page shows winterView and sends winterAct, it decides nothing.
+// While the table is open the world under it stands (90-main frame); a week passes between two rounds.
+const WINTER_PLACES = [{ seed: 6, g: 50, name: 'Круг Венлиту', hard: 'для начала' }, { seed: 27, g: 69, name: 'Дело Лазор', hard: 'обычная' }, { seed: 12910, g: 56, name: 'Орден Элсавел', hard: 'труднее' }, { seed: 4999, g: 60, name: 'Удел Тула', hard: 'трудная' }];
+const WINTER_DAY0 = 1110, WINTER_KEY = 'sto-zim.winter';
+const WIN = { on: false, stage: '', sel: 0, res: null, run: 0, place: 0, where: null, vote: 0, timer: 0, busy: false, help: false, at: new Map() };
+const winIco = (d, w = 18) => `<svg class="wn-ico" width="${w}" height="${w}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const WIN_ICO = {
+  sack: '<path d="M7 5h6l1.5-2.5h-9L7 5zM7 5c-3 3-4 6-4 8.5C3 16.5 5 17.5 10 17.5s7-1 7-4c0-2.5-1-5.5-4-8.5"/>', fist: '<path d="M4 9V7.5a1.5 1.5 0 013 0V6a1.5 1.5 0 013 0v-.3a1.5 1.5 0 013 0V7a1.5 1.5 0 013 0v5c0 3-2 5-5.5 5S4 15 4 12V9zM4 11h6"/>',
+  talk: '<path d="M3 4h14v9H9l-4 3.5V13H3V4zM6.5 8.5h.01M10 8.5h.01M13.5 8.5h.01"/>', cup: '<path d="M5 5h8v9a2 2 0 01-2 2H7a2 2 0 01-2-2V5zM13 7h2.5v5H13M7 3v0M11 3v0"/>', eye: '<path d="M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5z"/><circle cx="10" cy="10" r="2.3"/>',
+  road: '<path d="M7 3L3 17M13 3l4 14M10 4v2M10 9v2M10 14v2"/>', key: '<circle cx="7" cy="7" r="3.5"/><path d="M9.5 9.5L16 16M13 13l2-2"/>', heart: '<path d="M10 16S3.5 12 3.5 7.5A3.2 3.2 0 0110 6a3.2 3.2 0 016.5 1.5C16.5 12 10 16 10 16z"/>', moon: '<path d="M15.5 12.5A6.5 6.5 0 117.5 4.5a5.5 5.5 0 008 8z"/>',
+  sun: '<circle cx="10" cy="10" r="3.5"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.5 4.5l1.3 1.3M14.2 14.2l1.3 1.3M4.5 15.5l1.3-1.3M14.2 5.8l1.3-1.3"/>', shield: '<path d="M10 3l6 2.5V10c0 4-2.5 6-6 7.5C6.5 16 4 14 4 10V5.5L10 3z"/>', link: '<path d="M8 12l4-4M7 9l-2 2a2.8 2.8 0 004 4l2-2M13 11l2-2a2.8 2.8 0 00-4-4L9 7"/>'
+};
+const winSvg = (k, w) => winIco(WIN_ICO[k] || '', w);
+const winBook = () => { try { return JSON.parse(localStorage.getItem(WINTER_KEY)) || {}; } catch (e) { return {}; } };
+const winKeep = b => { try { localStorage.setItem(WINTER_KEY, JSON.stringify(b)); } catch (e) {} };
+const winPort = (id, tag) => { const a = S && S._a.get(id); return a && typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(a, { tag: `wn${tag}` }) : ''; };
+const winGen = p => SIM.nameCase(p, 'genitive'), winDatN = p => SIM.nameCase(p, 'dative');
+const WIN_SIDE = d => d > 0 ? 'yes' : d < 0 ? 'no' : 'mid';
+const winWait = ms => new Promise(r => setTimeout(r, window.__winterFast ? Math.min(ms, 20) : ms));
+
+/* --- the way in --- */
+function winRoot() {
+  let el = $('winterTable');
+  if (!el) {
+    el = document.createElement('section'); el.id = 'winterTable'; el.className = 'wn'; el.setAttribute('aria-label', 'Одна зима');
+    document.body.appendChild(el);
+    el.addEventListener('click', winClick);
+  }
+  return el;
+}
+function winShow(on) {
+  WIN.on = on; document.body.classList.toggle('winter-on', on); winRoot().hidden = !on;
+  if (on) { playing = false; clockCredit = 0; introOpen = false; if ($('focus')) $('focus').hidden = true; syncPlay(); }
+}
+async function startWinter(place) {
+  if (WIN.busy) return;
+  const book = winBook(), run = ++WIN.run;
+  WIN.place = place !== undefined ? place : book.place || 0; WIN.sel = 0; WIN.res = null; WIN.busy = true; WIN.stage = 'load'; WIN.at.clear();
+  if (mainRunner.busy) mainRunner.reset();
+  winShow(true); winDraw();
+  const P = WINTER_PLACES[WIN.place];
+  world(P.seed, {}, {}); winShow(true);
+  while (S.tick < WINTER_DAY0) {
+    const ok = await new Promise(resolve => mainRunner.advance(Math.min(185, WINTER_DAY0 - S.tick), resolve));
+    if (run !== WIN.run) return;
+    if (!ok) { WIN.busy = false; WIN.stage = 'fail'; winDraw(); return; }
+    winDraw();
+  }
+  WIN.where = SIM.winterWhere(S).find(x => x.g === P.g) || SIM.winterWhere(S)[0]; WIN.busy = false;
+  WIN.stage = WIN.where ? 'who' : 'fail'; winDraw();
+}
+function winLeave(title) {
+  WIN.run++; clearTimeout(WIN.timer); WIN.busy = false; WIN.stage = ''; winShow(false);
+  if (title && typeof CAMP_HUD !== 'undefined') { world(randomSeed(), {}, {}); if ($('focus')) $('focus').hidden = true; CAMP_HUD.openTitleScreen(); }
+}
+function winLive() { // the winter is over, the life goes on in the ordinary campaign
+  const id = S.hero && S.hero.id; mainRunner.reset(); winLeave(false);
+  if (!id || !S._a.get(id)) { if (typeof CAMP_HUD !== 'undefined') CAMP_HUD.openTitleScreen(); return; }
+  document.body.classList.add('drawer-closed'); document.body.classList.remove('camp-setup');
+  if (typeof focusHeroYard === 'function') focusHeroYard({ force: true });
+  if (typeof speedTo === 'function') speedTo('days');
+  heroRender(true); ui(true);
+}
+
+/* --- moves --- */
+async function winSend(o) {
+  if (WIN.busy) return;
+  const v = SIM.winterView(S), ph = v.ph, r = SIM.winterAct(S, o);
+  if (!r.ok) { WIN.note = r.why; winDraw(); return; }
+  WIN.note = ''; WIN.sel = 0;
+  if (r.gather) { WIN.res = null; WIN.sel = 0; WIN.stage = 'play'; winDraw(); return; }
+  if (r.end) { winEnd(); return; }
+  WIN.before = new Map(v.people.map(p => [p.id, p.side])); WIN.res = { ...r, was: ph }; winDraw();
+}
+async function winNext() {
+  if (WIN.busy) return;
+  WIN.res = null; const ph = SIM.winterView(S).ph;
+  if (ph === 'vote') { WIN.sel = 0; WIN.stage = 'vote'; WIN.vote = 0; winDraw(); winVoteStep(); return; }
+  if (ph !== 'over') { winDraw(); return; }
+  // a week of the village's own life
+  const run = WIN.run; WIN.busy = true; WIN.sel = 0; WIN.stage = 'week'; winDraw();
+  mainRunner.reset();
+  const step = new Promise(resolve => mainRunner.advance(7, resolve));
+  await Promise.all([step, winWait(1100)]);
+  if (run !== WIN.run) return;
+  WIN.busy = false; const q = SIM.winterWeek(S);
+  if (!q.ok || q.end) { winEnd(); return; }
+  WIN.stage = 'play'; winDraw();
+}
+function winVoteStep() {
+  clearTimeout(WIN.timer);
+  const v = SIM.winterView(S); if (WIN.stage !== 'vote') return;
+  if (WIN.vote >= v.votes.length) return;
+  WIN.vote++; winDraw();
+  const left = v.votes.length - WIN.vote, row = v.votes[WIN.vote - 1];
+  WIN.timer = setTimeout(winVoteStep, window.__winterFast ? 20 : (left === 1 ? 3600 : 2100) + row.text.length * 12);
+}
+function winEnd() {
+  if (SIM.winterView(S).ph === 'vote') SIM.winterFinish(S);
+  const v = SIM.winterView(S), book = winBook(); book.n = (book.n || 0) + 1; book.place = WIN.place; book.names = book.names || {}; WIN.fresh = !book.names[v.end.key]; book.names[v.end.key] = (book.names[v.end.key] || 0) + 1; winKeep(book);
+  if (v.end.how === 'win') book.wins = (book.wins || 0) + 1; winKeep(book);
+  mainRunner.reset(); WIN.stage = 'end'; WIN.res = null; winDraw();
+}
+function winClick(ev) {
+  const b = ev.target.closest('[data-wn]'); if (!b || b.disabled) { return; }
+  const [k, x, y] = b.dataset.wn.split(':');
+  if (k === 'pick') { if (WIN.res || WIN.busy || WIN.stage !== 'play') return; WIN.sel = WIN.sel === +x ? 0 : +x; winDraw(); return; }
+  if (k === 'back') { WIN.sel = 0; winDraw(); return; }
+  if (k === 'act') { winSend({ op: x, to: +y || 0 }); return; }
+  if (k === 'next') { winNext(); return; }
+  if (k === 'skip') { winVoteStep(); return; }
+  if (k === 'verdict') { winEnd(); return; }
+  if (k === 'help') { WIN.help = !WIN.help; winDraw(); return; }
+  if (k === 'exit') { WIN.ask = !WIN.ask; winDraw(); return; }
+  if (k === 'title') { WIN.ask = false; winLeave(true); return; }
+  if (k === 'live') { winLive(); return; }
+  if (k === 'again') { startWinter(WIN.place); return; }
+  if (k === 'place') { startWinter(+x); return; }
+  if (k === 'who') {
+    const h = WIN.where.heroes[+x], q = SIM.winterStart(S, { g: WIN.where.g, hero: h.id, edge: h.edge, deal: winBook().n || 0 });
+    if (!q.ok) { WIN.stage = 'fail'; winDraw(); return; }
+    mainRunner.reset(); WIN.stage = 'story'; winDraw(); return;
+  }
+  if (k === 'go') { WIN.stage = 'play'; winDraw(); }
+}
+// the table takes the keys while it is open: a space would start the clock of the world under it
+addEventListener('keydown', ev => {
+  if (!WIN.on) return;
+  const inside = ev.target.closest && ev.target.closest('#winterTable button');
+  if (ev.key === 'Tab' || (inside && (ev.key === 'Enter' || ev.key === ' '))) { ev.stopPropagation(); return; }
+  ev.stopPropagation();
+  if (ev.key === 'Enter' || ev.key === ' ') { const b = $('winterTable').querySelector('[data-main]'); if (b) { ev.preventDefault(); b.click(); } }
+  else if (ev.key === 'Escape') { WIN.help = WIN.ask = false; WIN.sel = 0; winDraw(); }
+}, true);
+
+/* --- drawing --- */
+const winClamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const winGrain = v => `${measW(v)} зерна`;
+const winRiskW = r => r ? `<span class="wn-risk r${r}">риск попасться: ${r} из 6</span>` : '';
+const winGainW = (p, d) => { const to = winClamp(p.side + d, -3, 3); return to === p.side ? '' : `<span class="wn-gain ${WIN_SIDE(d)}">${d > 0 ? '▲' : '▼'} ${esc(winStand(to))}</span>`; };
+const winStand = s => ({ 3: 'горой за вас', 2: 'твёрдо за вас', 1: 'скорее за вас', 0: 'ещё решает', '-1': 'скорее за вождя', '-2': 'твёрдо за вождя', '-3': 'горой за вождя' })[s];
+const winPips = s => `<i class="wn-pips" aria-hidden="true">${[1, 2, 3].map(i => `<b class="${Math.abs(s) >= i ? WIN_SIDE(s) : ''}"></b>`).join('')}</i>`;
+const winSusW = s => s >= 8 ? 'готов к драке' : s >= 5 ? 'спохватился' : s >= 3 ? 'присматривается' : 'спокоен';
+
+function winFace(v, p, o = {}) {
+  const c = v.ph === 'day' ? v.chief.filter(x => x.to === p.id) : [], hit = (o.hits || []).find(x => x[0] === p.id);
+  const marks = [p.want && !p.wantDone ? `<span class="wn-mk" title="Знаете, чего хочет">${winSvg('heart', 13)}</span>` : '', p.secret && !p.sUsed ? `<span class="wn-mk key" title="Знаете тайну">${winSvg('key', 13)}</span>` : '', p.hot ? `<span class="wn-mk hot" title="Мог донести вождю">${winSvg('eye', 13)}</span>` : ''].join('');
+  return `<button type="button" class="wn-face ${WIN_SIDE(p.side)}${WIN.sel === p.id ? ' on' : ''}${p.lock ? ' lock' : ''}${o.big ? ' big' : ''}" data-wn="pick:${p.id}" data-id="${p.id}" aria-label="${esc(`${p.name}, ${p.temper}, ${p.stand}`)}">
+    <span class="wn-por">${winPort(p.id, 'f')}</span>${c.length ? `<span class="wn-aim" title="${esc(c[0].text)}">${winSvg(c[0].icon, 15)}</span>` : ''}${hit ? `<span class="wn-hit ${WIN_SIDE(hit[1])}">${hit[1] > 0 ? '+' : '−'}${Math.abs(hit[1])}</span>` : ''}
+    <strong>${esc(p.name)}</strong><small>${esc(p.tie || p.temper)}</small>${winPips(p.side)}<span class="wn-mks">${marks}</span></button>`;
+}
+function winStageHtml(v, hits) {
+  const col = (k, title, list) => `<div class="wn-col ${k}"><h3>${title}</h3><div class="wn-faces">${list.map(p => winFace(v, p, { hits })).join('')}</div></div>`;
+  const by = f => v.people.filter(f).sort((p, q) => p.side - q.side || p.id - q.id);
+  return `<div class="wn-cols">${col('no', `За вождя · ${by(p => p.side < 0).length}`, by(p => p.side < 0))}${col('mid', 'Ещё решают', by(p => p.side === 0))}${col('yes', `За вас · ${v.for} <em>из ${v.need} нужных</em>`, by(p => p.side > 0))}</div>`;
+}
+function winHead(v) {
+  const weeks = Array.from({ length: 8 }, (_, i) => `<i class="${i + 1 < v.week ? 'was' : i + 1 === v.week ? 'now' : ''}${i + 1 > v.last ? ' cut' : ''}"></i>`).join('');
+  return `<header class="wn-head">
+    <div class="wn-name"><strong>Одна зима</strong><small>${esc(v.gname)}</small></div>
+    <div class="wn-weeks" title="Восемь недель до весеннего схода">${v.ph === 'night' || v.ph === 'over' ? winSvg('moon') : winSvg('sun')}<span>${v.ph === 'gather' || v.ph === 'vote' ? 'Весенний сход' : `Неделя ${v.week} из ${v.last}, ${v.ph === 'night' || v.ph === 'over' ? 'ночь' : 'день'}`}</span><span class="wn-dots">${weeks}</span></div>
+    <div class="wn-num" title="Чем больше шума, тем больше ходов у вождя. На восьми он созовёт сход раньше срока"><small>Вождь ${esc(winSusW(v.sus))}</small><span class="wn-bar">${Array.from({ length: 10 }, (_, i) => `<i class="${i < v.sus ? (i >= 7 ? 'hi' : i >= 4 ? 'md' : 'lo') : ''}"></i>`).join('')}</span></div>
+    <div class="wn-num"><small>У вас</small><b>${esc(winGrain(v.grain))}</b></div>
+    ${v.clue ? `<div class="wn-num" title="Три находки складываются в доказательство"><small>Улики на вождя</small><b>${v.clue} из 3</b></div>` : ''}
+    <button type="button" class="wn-mini" data-wn="help">Как играть</button><button type="button" class="wn-mini" data-wn="exit">Выйти</button></header>`;
+}
+const winBtn = (a, p, main) => `<button type="button" class="wn-act${a.bad ? ' bad' : ''}" data-wn="act:${a.op}:${a.to || 0}"${a.off ? ' disabled' : ''}${main ? ' data-main' : ''}>
+  <span class="wn-l">${esc(a.label)}</span><span class="wn-r">${a.cost ? `<span class="wn-cost">${esc(measW(a.cost))}</span>` : ''}${p && a.gain ? winGainW(p, a.gain) : ''}${winRiskW(a.risk)}</span>${a.off || a.note ? `<small>${esc(a.off || a.note)}</small>` : ''}</button>`;
+function winCoach(v) {
+  if (v.ph === 'day') {
+    if (v.week === 1) { const p = v.chief[0] && v.people.find(x => x.id === v.chief[0].to); return p ? `Начните с ${winGen(p)}: туда уже собрался вождь. Поговорите первым — и подарок вождя не подействует, а вы узнаете, чего человек хочет.` : 'Нажмите на человека и поговорите: узнаете, чего он хочет.'; }
+    if (v.leaks === 1 && v.people.some(p => p.hot)) return 'Кто-то из ваших доносит. Глаз на портрете: этот человек мог слышать. Проверить можно выдумкой днём или по следу ночью.';
+    return v.for >= v.need ? 'Голосов уже хватает. Можно ударить сейчас, а можно укрепить своих: вождь ещё переманит тех, кто нетвёрд.' : 'Один день — одно дело. Нажмите на человека, чтобы увидеть, что можно сделать.';
+  }
+  if (v.week === 1) return 'Ночью вас не должны видеть. Проследите за кем-нибудь: почти у каждого есть тайна, а тайна — это козырь.';
+  return 'Одна ночь — одно дело. Чем больше риск, тем скорее вождь узнает.';
+}
+function winPersonHtml(v, p) {
+  const know = [], c = v.chief.find(x => x.to === p.id);
+  if (c && (v.ph === 'day')) know.push(`<li class="warn">${winSvg(c.icon)}<span><b>${esc(c.text)}.</b> ${c.hit < 0 ? `Станет: ${esc(winStand(winClamp(p.side + c.hit, -3, 3)))}. ` : c.hit > 0 ? 'Это только разозлит. ' : ''}${esc(c.hint)}</span></li>`);
+  if (!p.lock) know.push(`<li>${winSvg('heart')}<span>${p.want ? `Хочет${p.want.startsWith('чтобы') ? ',' : ''} <b>${esc(p.want)}</b>${p.wantDone ? '. Вы это сделали' : ''}` : 'Чего хочет: <i>пока не знаете</i>'}</span></li>`,
+    `<li>${winSvg('key')}<span>${p.secret ? `<b>${esc(p.secret.charAt(0).toUpperCase() + p.secret.slice(1))}</b>${p.sUsed === 'press' ? '. Вы прижали этим' : p.sUsed === 'keep' ? '. Вы обещали молчать' : ''}` : p.empty ? 'Тайн нет: вы проверили' : 'Что скрывает: <i>пока не знаете</i>'}</span></li>`);
+  if (p.hot) know.push(`<li class="warn">${winSvg('eye')}<span>Мог${p.sex === 'f' ? 'ла' : ''} донести вождю</span></li>`); else if (p.clean) know.push(`<li>${winSvg('eye')}<span>Вождю не доносит</span></li>`); else if (p.cold && v.leaks) know.push(`<li>${winSvg('eye')}<span>Слышал${p.sex === 'f' ? 'а' : ''} о ваших делах, и вождь ничего не узнал</span></li>`);
+  if (!p.lock) know.push(`<li>${winSvg('link')}<span>Каждый день видится: ${esc(p.near.join(', '))}. Если встанет за вас твёрдо, потянет за собой</span></li>`);
+  return `<div class="wn-who"><span class="wn-por">${winPort(p.id, 'b')}</span><div><h2>${esc(p.name)}</h2><p>${esc(p.age)} · <b>${esc(p.temper)}</b>${p.tie ? ` · ${esc(p.tie)}` : ''}</p>${winPips(p.side)} <span class="wn-st ${WIN_SIDE(p.side)}">${esc(p.stand)}</span></div><button type="button" class="wn-x" data-wn="back" aria-label="Закрыть">×</button></div>
+    <p class="wn-tip">${esc(p.lock ? (p.lock > 0 ? 'Ваша семья встанет за вас, что бы ни случилось.' : 'Семья вождя против него не пойдёт. Не тратьте время.') : p.tip)}</p><ul class="wn-know">${know.join('')}</ul>
+    <div class="wn-acts">${p.acts.map(a => winBtn(a, p)).join('') || (p.lock ? '' : '<p class="wn-tip">Здесь вы уже сделали всё, что можно сейчас.</p>')}</div>`;
+}
+function winSideHtml(v) {
+  if (v.ph === 'event') { const e = v.event; return `<div class="wn-who"><span class="wn-por">${winPort(e.face, 'e')}</span><div><h2>${esc(e.title)}</h2></div></div><p class="wn-text">${esc(e.text)}</p><div class="wn-acts">${e.opts.map(a => winBtn({ ...a, to: 0 })).join('')}</div>`; }
+  if (v.ph === 'gather') {
+    const G = v.gather, nm = id => v.people.find(p => p.id === id)?.name || '';
+    const chip = l => l.map(([id, d]) => `<span class="wn-chip ${WIN_SIDE(d)}">${esc(nm(id))} ${d > 0 ? '+' : '−'}${Math.abs(d)}</span>`).join('');
+    return `<div class="wn-who"><span class="wn-por">${winPort(v.L, 'c')}</span><div><small>Слово вождя, ${G.round + 1} из 3</small><h2>${esc(v.Lname)} ${esc(G.name)}</h2></div></div><p class="wn-text">${esc(G.text)}</p>
+      ${G.hits.length ? `<p class="wn-tip">Это заденет: ${chip(G.hits)}</p>` : '<p class="wn-tip">Никого это не задело.</p>'}
+      <h4>Что скажете вы?</h4><div class="wn-acts">${G.replies.map(a => `<button type="button" class="wn-act" data-wn="act:${a.op}:0"><span class="wn-l">${esc(a.label)}</span><span class="wn-r">${a.risk ? `<span class="wn-risk r4">не поверят: ${a.risk} из 6</span>` : ''}${a.block && G.hits.length ? '<span class="wn-block">отбивает слова вождя</span>' : ''}</span>${a.fx.length ? `<span class="wn-chips">${chip(a.fx)}</span>` : ''}${a.note ? `<small>${esc(a.note)}</small>` : ''}</button>`).join('')}</div>`;
+  }
+  const p = WIN.sel && v.people.find(x => x.id === WIN.sel); if (p) return winPersonHtml(v, p);
+  return `<h2>${v.ph === 'night' ? 'Ночь. Что вы сделаете?' : 'День. К кому пойдёте?'}</h2><p class="wn-text">${esc(winCoach(v))}</p>
+    ${v.free.length ? `<h4>Или</h4><div class="wn-acts">${v.free.map(a => winBtn(a)).join('')}</div>` : ''}`;
+}
+function winFxHtml(l) {
+  const v = SIM.winterView(S), nm = id => v.people.find(p => p.id === id)?.name || '';
+  const seen = new Map(), rest = [];
+  for (const f of l) if (f.id && f.to !== undefined) { const x = seen.get(f.id); if (x) x.to = f.to; else seen.set(f.id, { ...f }); } else rest.push(f);
+  return [...seen.values()].filter(f => f.from !== f.to).map(f => `<li class="${WIN_SIDE(f.to - f.from)}"><span class="wn-por">${winPort(f.id, 'r')}</span><span><b>${esc(nm(f.id))}</b>${f.tag === 'kin' ? ' <small>потянулся за своими</small>'.replace('потянулся', v.people.find(p => p.id === f.id)?.sex === 'f' ? 'потянулась' : 'потянулся') : ''}<br>${esc(winStand(f.from))} → <b>${esc(winStand(f.to))}</b></span></li>`).join('') +
+    rest.map(f => f.know ? `<li class="key">${winSvg('key', 22)}<span>Теперь вы знаете: <b>${esc(nm(f.know))} ${esc(f.what)}</b></span></li>` : f.clean ? `<li>${winSvg('eye', 22)}<span><b>${esc(nm(f.clean))}</b>: вождю не доносит</span></li>` : f.clue ? `<li class="key">${winSvg('key', 22)}<span>Улики на вождя: <b>${f.clue} из 3</b></span></li>`
+      : f.sus ? `<li class="${f.sus > 0 ? 'no' : 'yes'}">${winSvg('eye', 22)}<span>${f.sus > 0 ? 'Вождь насторожился' : 'Вождь успокоился'}</span></li>` : f.grain ? `<li>${winSvg('sack', 22)}<span>${f.grain > 0 ? '+' : '−'}${esc(winGrain(Math.abs(f.grain)))}</span></li>` : '').join('');
+}
+function winResHtml() {
+  const r = WIN.res, fx = winFxHtml(r.fx);
+  return `<div class="wn-over"><article class="wn-card" role="dialog" aria-label="${esc(r.title)}"><h2>${esc(r.title)}</h2><p class="wn-text">${esc(r.text)}</p>${fx ? `<ul class="wn-fx">${fx}</ul>` : ''}
+    ${r.chief.map(c => { const f = winFxHtml(c.fx); return `<section class="wn-chief"><h4>${c.k === 'lie' ? 'Обман раскрылся' : c.k === 'word' ? 'Слова вождя' : c.beat ? 'Вы опередили вождя' : 'А в это время вождь'}</h4><p class="wn-text">${esc(c.text)}</p>${f ? `<ul class="wn-fx">${f}</ul>` : ''}</section>`; }).join('')}
+    <button type="button" class="wn-go" data-wn="next" data-main>${r.was === 'day' ? 'Наступает ночь' : r.was === 'night' ? 'Дальше, к новой неделе' : 'Дальше'}</button></article></div>`;
+}
+function winVoteHtml(v) {
+  const done = v.votes.slice(0, WIN.vote), row = done[done.length - 1], yes = done.filter(r => r.yes).length, no = done.length - yes, over = WIN.vote >= v.votes.length;
+  const side = (k, l) => `<div class="wn-vcol ${k}">${l.map(r => `<span class="wn-vp" title="${esc(r.name)}"><span class="wn-por">${winPort(r.id, 'v')}</span><small>${esc(r.name)}</small></span>`).join('')}</div>`;
+  return `<div class="wn-vote"><div class="wn-count no"><b>${no}</b><small>за вождя</small></div><div class="wn-count yes"><b>${yes}</b><small>за вас, нужно ${v.tally.need}</small></div>
+    ${side('no', done.filter(r => !r.yes))}
+    <article class="wn-speak ${row ? (row.yes ? 'yes' : 'no') : ''}" aria-live="polite">${row ? `<span class="wn-por">${winPort(row.id, 's')}</span><h2>${esc(row.name)}</h2><p>${esc(row.text)}</p>` : '<p>Встают по одному.</p>'}
+      ${over ? `<button type="button" class="wn-go" data-wn="verdict" data-main>${v.tally.won ? 'Деревня выбрала вас' : 'Деревня выбрала вождя'}</button>` : `<button type="button" class="wn-mini" data-wn="skip" data-main>Следующий</button>`}</article>
+    ${side('yes', done.filter(r => r.yes))}</div>`;
+}
+
+function winEndHtml(v) {
+  const e = v.end, b = winBook(), n = Object.keys(b.names || {}).length, P = WINTER_PLACES;
+  return `<div class="wn-end ${e.how}"><small>${e.how === 'win' ? 'Вы новый вождь' : e.how === 'loss' ? `Вождём остаётся ${esc(v.Lname)}` : 'Зима кончилась'}${v.tally ? ` · ${v.tally.yes} за вас, ${v.tally.no} за вождя` : ''}</small><h1>${esc(e.name)}</h1><p class="wn-line">${esc(e.line)}</p>
+    <div class="wn-ends"><section><h4>Что было потом</h4>${e.after.map(t => `<p>${esc(t)}</p>`).join('')}${e.promised.length ? `<h4>Весной придут за обещанным</h4><ul>${e.promised.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}</section>
+    <section><h4>Чего вы не знали</h4>${e.hid.length ? `<ul>${e.hid.map(h => `<li>${esc(h.text)}</li>`).join('')}</ul>` : '<p>Вы узнали всё. Такое бывает редко.</p>'}</section></div>
+    <p class="wn-book">${WIN.fresh ? 'Такой зимы у вас ещё не было. ' : ''}Разных зим прожито: <b>${n} из ${e.all}</b></p>
+    <div class="wn-row"><button type="button" class="wn-go" data-wn="again" data-main>Ещё раз: те же люди, другие тайны</button>${S.hero && S._a.get(S.hero.id) ? `<button type="button" class="wn-mini" data-wn="live">Жить дальше за ${esc(SIM.nameCase(S._a.get(S.hero.id), 'accusative'))}</button>` : ''}<button type="button" class="wn-mini" data-wn="title">На титульный экран</button></div>
+    <div class="wn-row wn-pl"><small>Другая деревня:</small>${P.map((p, i) => i === WIN.place ? '' : `<button type="button" class="wn-mini" data-wn="place:${i}">${esc(p.name)} <small>${p.hard}</small></button>`).join('')}</div></div>`;
+}
+function winHelpHtml() {
+  return `<div class="wn-over"><article class="wn-card"><h2>Как играть</h2><ul class="wn-help"><li><b>Цель.</b> На весеннем сходе за вас должно встать больше половины деревни.</li><li><b>День.</b> Одно дело при свете: поговорить, помочь, пообещать. Сначала узнайте, чего человек хочет.</li><li><b>Ночь.</b> Одно дело в темноте: проследить, шепнуть, собрать улики на вождя. Могут увидеть.</li><li><b>Вождь.</b> Вы заранее видите, к кому он собрался. Успеете раньше — его ход пропадёт.</li><li><b>Характер.</b> Робкого можно прижать, гордого нельзя. Жадного купите вы, но и вождь тоже.</li><li><b>Доносчик.</b> Один из тех, кто вам улыбается, рассказывает всё вождю. На сходе он проголосует против.</li></ul><button type="button" class="wn-go" data-wn="help" data-main>Понятно</button></article></div>`;
+}
+function winDraw() {
+  const el = winRoot(); if (!WIN.on) return;
+  // where everyone stood before: a person walks to his new place, he does not jump there
+  for (const f of el.querySelectorAll('.wn-cols .wn-face')) { const r = f.getBoundingClientRect(); WIN.at.set(+f.dataset.id, [r.left, r.top]); }
+  let html = '', v = WIN.stage !== 'load' && S && S.hero ? SIM.winterView(S) : null;
+  const P = WINTER_PLACES[WIN.place];
+  if (WIN.stage === 'load') html = `<div class="wn-mid"><h1>Одна зима</h1><p class="wn-text">Деревня «${esc(P.name)}» проживает свои первые три года: женится, ссорится, строит избы. Сейчас придёт ваша зима.</p><span class="wn-wait"></span></div>`;
+  else if (WIN.stage === 'fail') html = `<div class="wn-mid"><h1>Не вышло</h1><p class="wn-text">Эту деревню открыть не получилось. Попробуйте ещё раз.</p><div class="wn-row"><button type="button" class="wn-go" data-wn="again" data-main>Ещё раз</button><button type="button" class="wn-mini" data-wn="title">На титульный экран</button></div></div>`;
+  else if (WIN.stage === 'who') html = `<div class="wn-mid wide"><small>Деревня «${esc(WIN.where.name)}», третья зима</small><h1>Кто вы?</h1><p class="wn-text">Весной деревня соберётся на сход. Вы хотите занять место вождя. Об этом пока никто не знает.</p>
+    <div class="wn-picks">${WIN.where.heroes.map((h, i) => `<button type="button" class="wn-pick" data-wn="who:${i}"${i ? '' : ' data-main'}><span class="wn-por">${winPort(h.id, 'p')}</span><strong>${esc(h.name)}, ${h.age}</strong><b>${esc(h.w)}</b><small>${esc(h.tip)}</small></button>`).join('')}</div><button type="button" class="wn-mini" data-wn="title">Назад</button></div>`;
+  else if (WIN.stage === 'story') html = `<div class="wn-mid"><span class="wn-por hero">${winPort(v.L, 'i')}</span><small>Вождь ${esc(v.Lname)}</small><h1>Вчера, у общего костра</h1><p class="wn-text big">${esc(v.why)}</p><p class="wn-text">До весеннего схода восемь недель. За вас должны встать <b>${v.need} из ${v.of}</b>. Сейчас за вас ${v.for}. Один из тех, кто вам улыбается, доносит вождю.</p><button type="button" class="wn-go" data-wn="go" data-main>Начать зиму</button></div>`;
+  else if (WIN.stage === 'week') html = `<div class="wn-mid"><h1 class="wn-pass">Проходит неделя</h1></div>`;
+  else if (WIN.stage === 'vote') html = `${winHead(v)}${winVoteHtml(v)}`;
+  else if (WIN.stage === 'end') html = winEndHtml(v);
+  else if (v) {
+    const G = v.gather, news = v.ph === 'day' || v.ph === 'event' || v.ph === 'gather' ? v.morning : [];
+    html = `${winHead(v)}<main class="wn-main"><div class="wn-left">
+      ${v.ph === 'gather' ? '' : `<div class="wn-plan"><span class="wn-por">${winPort(v.L, 'l')}</span><div><small>${v.ph === 'day' ? 'Что задумал вождь на этой неделе' : 'Вождь на этой неделе'}</small>${v.chief.map(c => `<p>${winSvg(c.icon)}<span><b>${esc(c.text)}.</b> ${v.ph === 'day' ? esc(c.hint) : c.beat ? 'Вы успели раньше.' : ['guard', 'away', 'fooled'].includes(c.k) ? esc(c.hint) : 'Это уже случилось.'}</span></p>`).join('')}</div></div>`}
+      ${news.map(t => `<p class="wn-news">${esc(t)}</p>`).join('')}
+      ${winStageHtml(v, G && G.hits)}</div><aside class="wn-side">${WIN.note ? `<p class="wn-news">${esc(WIN.note)}</p>` : ''}${winSideHtml(v)}</aside></main>${WIN.res ? winResHtml() : ''}`;
+  }
+  if (WIN.help) html += winHelpHtml();
+  if (WIN.ask) html += `<div class="wn-over"><article class="wn-card"><h2>Бросить зиму?</h2><p class="wn-text">Эта партия не сохранится.</p><div class="wn-row"><button type="button" class="wn-go" data-wn="exit" data-main>Играть дальше</button><button type="button" class="wn-mini" data-wn="title">На титульный экран</button></div></article></div>`;
+  const side = el.querySelector('.wn-side'), keep = side && WIN.kept === `${v && v.ph}:${WIN.sel}` ? side.scrollTop : 0; WIN.kept = `${v && v.ph}:${WIN.sel}`;
+  el.className = `wn ${v && (v.ph === 'night' || v.ph === 'over') && WIN.stage === 'play' || WIN.stage === 'week' ? 'night' : ''} st-${WIN.stage}`; el.innerHTML = html;
+  const now = el.querySelector('.wn-side'); if (now && keep) now.scrollTop = keep;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (const f of el.querySelectorAll('.wn-cols .wn-face')) {
+    const was = WIN.at.get(+f.dataset.id); if (!was) continue; const r = f.getBoundingClientRect(), dx = was[0] - r.left, dy = was[1] - r.top;
+    if (Math.abs(dx) + Math.abs(dy) > 2 && f.animate) f.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 650, easing: 'cubic-bezier(.3,.7,.2,1)' });
+  }
+}
+// a save made in the middle of a winter opens at the table again
+setInterval(() => { if (!WIN.on && !WIN.busy && S && S.hero && S.hero.winter && S.hero.winter.ph !== 'end' && !document.body.classList.contains('title-screen')) { const i = WINTER_PLACES.findIndex(p => p.seed === S.seed); WIN.place = i < 0 ? 0 : i; WIN.stage = S.hero.winter.ph === 'vote' ? 'vote' : 'play'; WIN.vote = 0; winShow(true); winDraw(); if (WIN.stage === 'vote') winVoteStep(); } }, 800);
+window.__labWinter = { view: () => S && S.hero ? SIM.winterView(S) : null, stage: () => WIN.stage, busy: () => WIN.busy, start: i => startWinter(i) };
