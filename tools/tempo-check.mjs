@@ -64,6 +64,8 @@ try {
   await p.evaluate(() => document.querySelector('#campNote .cn-x')?.click()); await p.waitForTimeout(800);
   s = await st(); assert.ok(!s.playing, 'крестик письма пустил время'); held.push('крестик письма');
   // 4. «Идти» lifts it; a card opened on the run gives the time back when closed
+  // (slow days here: at 60 ms a day a new question could come between the press and the look, and stop time rightly)
+  await p.evaluate(() => { document.getElementById('focus').hidden = true; window.__labTempo.dayMs(20000); });
   await dockBtn('Идти'); await p.waitForTimeout(600);
   s = await st(); assert.ok(s.playing && !s.held, '«Идти» не пустило время');
   if (await ev()) {
@@ -72,6 +74,7 @@ try {
     await p.evaluate(() => document.getElementById('go').click()); await p.waitForTimeout(800);
     assert.ok((await st()).playing, 'карточка, открытая на ходу, не отдала время');
   }
+  await p.evaluate(() => window.__labTempo.dayMs(60));
   console.log(`  пауза игрока держится: ${held.join(', ')}; «Идти» снимает её`);
 
   const modes = new Map(), stops = [], notes = new Set();
