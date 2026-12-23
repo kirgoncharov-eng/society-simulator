@@ -204,7 +204,7 @@ function answerDeal(S, d) {
   g.millDeal = (g.millDeal || 0) + 1;
   bump(L, a, 0.05); bump(a, L, 0.05);
   const ev = log(S, 'deal', `${L.name} принимает вклад ${nameCase(a, 'genitive')} в мельницу «${g.name}»: ${what} за ${pay}`, g.home.x, g.home.y, g.hue, {
-    why: sent([...dealWhy(S, g, j.plus), `срок — до ${dateTo(d.until, S.climate)}`, saidBy(L, g, 'accept')]), who: [L.id, a.id], gs: [g.id], deal: d.id });
+    why: sent([...dealWhy(S, g, j.plus), `срок — ${S.hero ? 'до ' : ''}${termW(S, d.until)}`, saidBy(L, g, 'accept')]), who: [L.id, a.id], gs: [g.id], deal: d.id });
   d.ev = ev.id;
   bio(S, a, 'deal', `Договаривается с ${nameCase(L, 'instrumental')} о мельнице: ${what} за ${pay}`, ev.id);
   bio(S, L, 'deal', `Берёт вклад ${nameCase(a, 'genitive')} в мельницу «${g.name}»`, ev.id);
@@ -244,7 +244,7 @@ function answerThree(S, d, a, g, L, j) {
   if (Lb !== a) { bump(Lb, a, 0.05); bump(a, Lb, 0.05); }
   if (Lb !== L) { bump(L, Lb, 0.05); bump(Lb, L, 0.05); }
   const ev = log(S, 'deal', `${L.name} и ${Lb.name} сговариваются ставить мельницу «${g.name}» на троих с ${nameCase(a, 'instrumental')}: ${what}`, g.home.x, g.home.y, g.hue, {
-    why: sent([...said, d.rent ? `${a.name} будет получать ${pay}` : '', `«${b.name}» будет молоть на ней ${d.years} ${pl(d.years, 'год', 'года', 'лет')}`, `срок — до ${dateTo(d.until, S.climate)}`]),
+    why: sent([...said, d.rent ? `${a.name} будет получать ${pay}` : '', `«${b.name}» будет молоть на ней ${d.years} ${pl(d.years, 'год', 'года', 'лет')}`, `срок — ${S.hero ? 'до ' : ''}${termW(S, d.until)}`]),
     who: [L.id, Lb.id, a.id].filter((x, i, A) => A.indexOf(x) === i), gs: [g.id, b.id], deal: d.id });
   d.ev = ev.id;
   bio(S, a, 'deal', `Сводит «${g.name}» и «${b.name}» ставить мельницу на троих`, ev.id);

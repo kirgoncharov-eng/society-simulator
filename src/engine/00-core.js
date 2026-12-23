@@ -40,6 +40,10 @@ const key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
 const date = (t, climate) => `г.${Math.floor(t / 360)} · ${SEASON[seasonOf(t, climate)]}`;
 // «до …» in plain words: «до лета года 2» — the same season and year the clock on the screen shows
 const dateTo = (t, climate) => `${['зимы', 'весны', 'лета', 'осени'][seasonOf(t, climate)]} года ${Math.floor(t / 360)}`;
+// The chronicle of a world without a hero stays byte for byte as it was (tools/world-same-check), words too: nobody reads it.
+// The plain words are for the player's world: a term «до лета года 2» and «свидетели» in place of «видоки»
+const termW = (S, t) => S.hero ? dateTo(t, S.climate) : date(t, S.climate);
+const witW = (S, of) => S.hero ? (of ? 'свидетелей' : 'свидетели') : of ? 'видоков' : 'видоки';
 
 function index(S) {
   S._a = new Map(S.agents.map(a => [a.id, a]));
