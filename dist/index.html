@@ -3705,10 +3705,11 @@ const key = (a, b) => a < b ? a + '|' + b : b + '|' + a;
 const date = (t, climate) => `г.${Math.floor(t / 360)} · ${SEASON[seasonOf(t, climate)]}`;
 // «до …» in plain words: «до лета года 2» — the same season and year the clock on the screen shows
 const dateTo = (t, climate) => `${['зимы', 'весны', 'лета', 'осени'][seasonOf(t, climate)]} года ${Math.floor(t / 360)}`;
-// The chronicle of a world without a hero stays byte for byte as it was (tools/world-same-check), words too: nobody reads it.
-// The plain words are for the player's world: a term «до лета года 2» and «свидетели» in place of «видоки»
-const termW = (S, t) => S.hero ? dateTo(t, S.climate) : date(t, S.climate);
-const witW = (S, of) => S.hero ? (of ? 'свидетелей' : 'свидетели') : of ? 'видоков' : 'видоки';
+// The chronicle of a world nobody plays (no hero, or a hero who only looks) stays byte for byte as it was, words too
+// (tools/world-same-check, season-check). The plain words are for the player: «до лета года 2», «свидетели» for «видоки»
+const plainW = S => !!(S.hero && S.hero.decide);
+const termW = (S, t) => plainW(S) ? dateTo(t, S.climate) : date(t, S.climate);
+const witW = (S, of) => plainW(S) ? (of ? 'свидетелей' : 'свидетели') : of ? 'видоков' : 'видоки';
 
 function index(S) {
   S._a = new Map(S.agents.map(a => [a.id, a]));
@@ -19010,7 +19011,7 @@ function answerDeal(S, d) {
   g.millDeal = (g.millDeal || 0) + 1;
   bump(L, a, 0.05); bump(a, L, 0.05);
   const ev = log(S, 'deal', `${L.name} принимает вклад ${nameCase(a, 'genitive')} в мельницу «${g.name}»: ${what} за ${pay}`, g.home.x, g.home.y, g.hue, {
-    why: sent([...dealWhy(S, g, j.plus), `срок — ${S.hero ? 'до ' : ''}${termW(S, d.until)}`, saidBy(L, g, 'accept')]), who: [L.id, a.id], gs: [g.id], deal: d.id });
+    why: sent([...dealWhy(S, g, j.plus), `срок — ${plainW(S) ? 'до ' : ''}${termW(S, d.until)}`, saidBy(L, g, 'accept')]), who: [L.id, a.id], gs: [g.id], deal: d.id });
   d.ev = ev.id;
   bio(S, a, 'deal', `Договаривается с ${nameCase(L, 'instrumental')} о мельнице: ${what} за ${pay}`, ev.id);
   bio(S, L, 'deal', `Берёт вклад ${nameCase(a, 'genitive')} в мельницу «${g.name}»`, ev.id);
@@ -19050,7 +19051,7 @@ function answerThree(S, d, a, g, L, j) {
   if (Lb !== a) { bump(Lb, a, 0.05); bump(a, Lb, 0.05); }
   if (Lb !== L) { bump(L, Lb, 0.05); bump(Lb, L, 0.05); }
   const ev = log(S, 'deal', `${L.name} и ${Lb.name} сговариваются ставить мельницу «${g.name}» на троих с ${nameCase(a, 'instrumental')}: ${what}`, g.home.x, g.home.y, g.hue, {
-    why: sent([...said, d.rent ? `${a.name} будет получать ${pay}` : '', `«${b.name}» будет молоть на ней ${d.years} ${pl(d.years, 'год', 'года', 'лет')}`, `срок — ${S.hero ? 'до ' : ''}${termW(S, d.until)}`]),
+    why: sent([...said, d.rent ? `${a.name} будет получать ${pay}` : '', `«${b.name}» будет молоть на ней ${d.years} ${pl(d.years, 'год', 'года', 'лет')}`, `срок — ${plainW(S) ? 'до ' : ''}${termW(S, d.until)}`]),
     who: [L.id, Lb.id, a.id].filter((x, i, A) => A.indexOf(x) === i), gs: [g.id, b.id], deal: d.id });
   d.ev = ev.id;
   bio(S, a, 'deal', `Сводит «${g.name}» и «${b.name}» ставить мельницу на троих`, ev.id);
@@ -23864,7 +23865,7 @@ function forfeit(S, d, g, H, L) {
   d.state = 'lost';
   const P = dealXY(S, d), who = H || S._a.get(d.holder);
   const ev = log(S, 'deal', `${who ? who.name : 'Хозяин'} не ${who ? fem(who, 'выкупил', 'выкупила') : 'выкупил'} ${fieldWord(S, d)}: ${fieldWord(S, d) === 'поле' ? 'оно' : 'он'} переходит к ${nameCase(L, 'dative')}`, P.x, P.y, g.hue, {
-    why: sent([`срок выкупа ${S.hero ? 'был до' : 'вышел'} ${termW(S, d.until)}`, `нужно было ${fmtM(d.price)} зерна`, d.blood ? 'заложено было на виру' : d.debt ? 'заложено было за долг, чтобы не идти в кабалу' : 'заложено было в голод', 'уступишь межу — уступишь двор']), who: [who && who.id, L.id].filter(Boolean), gs: [g.id], deal: d.id, causes: [d.ev].filter(Boolean) });
+    why: sent([`срок выкупа ${plainW(S) ? 'был до' : 'вышел'} ${termW(S, d.until)}`, `нужно было ${fmtM(d.price)} зерна`, d.blood ? 'заложено было на виру' : d.debt ? 'заложено было за долг, чтобы не идти в кабалу' : 'заложено было в голод', 'уступишь межу — уступишь двор']), who: [who && who.id, L.id].filter(Boolean), gs: [g.id], deal: d.id, causes: [d.ev].filter(Boolean) });
   d.end = S.tick; d.endEv = ev.id;
   for (const id of d.rights || []) endRight(S, rightById(S, id), ev.id);
   if (who) { bio(S, who, 'lostPledge', `Теряет заложенное ${fieldWord(S, d)}: не ${fem(who, 'смог', 'смогла')} выкупить`, ev.id); who.res = clamp((who.res || 0) + 0.15, 0, 1); bond(S, who, L, 'rival', `забрал${fem(L, '', 'а')} моё ${fieldWord(S, d)} за долги`, 0.3, false, ev.id); }

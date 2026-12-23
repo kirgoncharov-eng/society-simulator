@@ -453,7 +453,7 @@ function forfeit(S, d, g, H, L) {
   d.state = 'lost';
   const P = dealXY(S, d), who = H || S._a.get(d.holder);
   const ev = log(S, 'deal', `${who ? who.name : 'Хозяин'} не ${who ? fem(who, 'выкупил', 'выкупила') : 'выкупил'} ${fieldWord(S, d)}: ${fieldWord(S, d) === 'поле' ? 'оно' : 'он'} переходит к ${nameCase(L, 'dative')}`, P.x, P.y, g.hue, {
-    why: sent([`срок выкупа ${S.hero ? 'был до' : 'вышел'} ${termW(S, d.until)}`, `нужно было ${fmtM(d.price)} зерна`, d.blood ? 'заложено было на виру' : d.debt ? 'заложено было за долг, чтобы не идти в кабалу' : 'заложено было в голод', 'уступишь межу — уступишь двор']), who: [who && who.id, L.id].filter(Boolean), gs: [g.id], deal: d.id, causes: [d.ev].filter(Boolean) });
+    why: sent([`срок выкупа ${plainW(S) ? 'был до' : 'вышел'} ${termW(S, d.until)}`, `нужно было ${fmtM(d.price)} зерна`, d.blood ? 'заложено было на виру' : d.debt ? 'заложено было за долг, чтобы не идти в кабалу' : 'заложено было в голод', 'уступишь межу — уступишь двор']), who: [who && who.id, L.id].filter(Boolean), gs: [g.id], deal: d.id, causes: [d.ev].filter(Boolean) });
   d.end = S.tick; d.endEv = ev.id;
   for (const id of d.rights || []) endRight(S, rightById(S, id), ev.id);
   if (who) { bio(S, who, 'lostPledge', `Теряет заложенное ${fieldWord(S, d)}: не ${fem(who, 'смог', 'смогла')} выкупить`, ev.id); who.res = clamp((who.res || 0) + 0.15, 0, 1); bond(S, who, L, 'rival', `забрал${fem(L, '', 'а')} моё ${fieldWord(S, d)} за долги`, 0.3, false, ev.id); }
