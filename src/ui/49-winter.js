@@ -72,7 +72,7 @@ function winLive() { // the winter is over, the life goes on in the ordinary cam
 /* --- the campaign: the hero's own winter --- */
 // the page before it: what is at stake, how many stand with him, what kind of winter it is; nothing has begun yet
 function winCampOpen() {
-  if (WIN.on || WIN.busy || WOO.on || typeof SIM.winterCan !== 'function') return;
+  if (WIN.on || WIN.busy || WOO.on || NINE.on || typeof SIM.winterCan !== 'function') return;
   const c = SIM.winterCan(S); if (!c || !c.ok) return;
   WIN.can = c; WIN.camp = true; WIN.stage = 'plan'; WIN.sel = 0; WIN.res = null; WIN.note = ''; WIN.ask = WIN.help = false; WIN.at.clear(); WIN.back = playing;
   if (mainRunner.busy) mainRunner.reset();
@@ -109,7 +109,7 @@ function winCampSoon() {
   return c.wait > 0 ? c.wait : 3;
 }
 function winCampCall() {
-  if (WIN.on || WIN.busy || WOO.on || !S || !S.hero || S.hero.dead || S.hero.winter && S.hero.winter.ph !== 'end' || typeof heroOn !== 'function' || !heroOn() || typeof SIM.winterCan !== 'function') return;
+  if (WIN.on || WIN.busy || WOO.on || NINE.on || !S || !S.hero || S.hero.dead || S.hero.winter && S.hero.winter.ph !== 'end' || typeof heroOn !== 'function' || !heroOn() || typeof SIM.winterCan !== 'function') return;
   if (document.body.classList.contains('title-screen') || document.querySelector('#focus:not([hidden])')) return;
   const look = `${S.seed}:${S.hero.id}:${S.tick}:${(S.hero.asks || []).length}:${S.hero.aim || ''}`; if (WIN.look === look) return; WIN.look = look;
   const own = S.hero.aim === 'power', key = winCampKey(own ? winCampYear() : 'раз'); if (winCalled(key) || !own && S.tick < WIN_FIRST) return;

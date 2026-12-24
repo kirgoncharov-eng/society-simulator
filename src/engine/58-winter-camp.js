@@ -95,7 +95,8 @@ function wncBack(S, how) {
       if (x.k === 'retainer' && (S._g.get(x.g) || {}).leader !== x.L) continue;
       x.until = work.has(x.k) ? Math.min(x.until + dt, turn) : x.until + dt;
       if (x.council != null) { x.council = Math.max(x.council, turn); x.until = Math.max(x.until, x.council + ASK_DAYS.season); }
-      if (x.until > S.tick) (H.asks || (H.asks = [])).push(x);
+      if (x.until <= S.tick) continue;
+      (H.asks || (H.asks = [])).push(x); if (x.k === 'scene' && S.scenes) S.scenes.last = S.tick; // it is new to the player today: the next one keeps its distance from this day
     }
   }
   if (!H.task && !askOpen(S, 'season')) delete H.seasonAsked; // a season that turned meanwhile asks its question now

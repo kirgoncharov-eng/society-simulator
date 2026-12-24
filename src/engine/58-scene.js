@@ -143,9 +143,10 @@ function scenesDay(S) {
 // «Меньше остановок»: does this scene stop the clock? What is over by tomorrow (days: 1 or 2) or marked now: 1 — a fire,
 // a debt due the day after — does; so does the next moment of a thing the player himself has just taken up (follow),
 // unless the clock has stopped these days for something else. The rest waits aside for SCENE_WAIT days, on the page's list of what waits for his word, and opens when he wishes.
-function sceneNow(S, def) {
+function sceneNow(S, def, c) {
   if (def.now || (def.days || ASK_DAYS.scene) <= 2) return true;
   const p = def.follow && S.scenes && S.scenes.done[0];
+  if (p && def.tale && (p.c || {}).tale !== c.tale) return false; // a step of an old tale two days after a housewarming is no answer to it
   return !!(p && p.opt && !p.late && S.tick - p.end <= SCENE_GAP && (p.now || S.tick - (S.hero.stopT ?? -1e9) > SCENE_GAP));
 }
 // cast the roles, check the world, ask the hero
@@ -172,7 +173,7 @@ function sceneOpen(S, def, c, a) {
   const opts = can.map(o => [o.id, sceneText(S, sc, sceneSay(sc, 'label', o.label, o.id)), sceneText(S, sc, sceneSay(sc, 'then', o.then, o.id)), sceneGives(S, sc, o, a)]);
   sc.id = ++Z.id; Z.last = S.tick;
   if (def.cool) (Z.cool || (Z.cool = {}))[def.key] = S.tick;
-  const who = sc.cast[def.who || Object.keys(sc.cast)[0]], now = sceneNow(S, def);
+  const who = sc.cast[def.who || Object.keys(sc.cast)[0]], now = sceneNow(S, def, c);
   if (now) sc.now = 1;
   const x = ask(S, 'scene', { title: sceneText(S, sc, sceneSay(sc, 'title', def.title)), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean), about: scenePlain(S, sc), opts, def: dflt, scene: sc.id, who,
     ...(now ? { until: S.tick + (def.days || ASK_DAYS.scene) } : { until: S.tick + SCENE_WAIT, side: 1 }), ev: c.ev, ...(def.tale ? { tale: taleTag(S, c.tale) } : c.mark && taleTag(S, c.mark) ? { tale: { ...taleTag(S, c.mark), echo: 1 } } : {}) });

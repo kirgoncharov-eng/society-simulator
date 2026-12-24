@@ -14080,6 +14080,7 @@ function ask(S, k, o) {
 // «Меньше остановок»: a dispute brought to his judgement, the hands and the master for a building wait aside too, and so
 // does a scene (58-scene, sceneNow): only what is over by tomorrow, a turn of life or a danger stops the clock.
 const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith', 'court', 'hands', 'boss']);
+const RETAINER_CALM = 360; // the chief looks at a man for a year before he calls him to his retinue: in the first months the player does not yet know what a chief is
 const ASK_WAIT = { case: 20, court: 20, hands: 15, boss: 15 }; // days aside; the rest wait for the council of the season
 const STOP_GAP = 90;             // days after a stop without a chance stop of the season's work (a fresh track, a blizzard)
 function seasonTurn(S, t) { const s = seasonOf(t, S.climate); for (let d = t + 1; d < t + 200; d++) if (seasonOf(d, S.climate) !== s) return d; return t + 90; }
@@ -14128,7 +14129,7 @@ function askRetainer(S, c, L, g) {
   if (!deciding(S, c)) return false;
   if (askRefused(S, 'retainer', L.id) || askOpen(S, 'retainer')) return true;
   ask(S, 'retainer', {
-    title: `Вождь ${L.name} зовёт вас в дружину`,
+    title: `${homeHead(c, L, 'вождь')} зовёт вас в дружину`,
     why: [`вождь богат и держит при себе людей с оружием`, trustLine(c, L), `в «${g.name}» ${g.members.length} ${pl(g.members.length, 'человек', 'человека', 'человек')}`].filter(Boolean),
     who: L.id, L: L.id, g: g.id, def: 'yes',
     opts: [['yes', 'Пойти в дружину', 'Вождь кормит: около 7 мер в год. Зато в сечу идёте по его слову, а враги вождя — ваши враги.'],
@@ -14335,9 +14336,13 @@ function askResolve(S, a, x, opt, late) {
 }
 // helpers for the reasons, in words
 function yrsOld(o) { const n = Math.floor(o.age); return `${n} ${pl(n, 'год', 'года', 'лет')}`; }
+// one of the hero's own house is named so: «ваша жена», never as a stranger who «вам по душе»
+const homeWord = (a, o) => (a.spouse === o.id ? fem(o, 'ваш муж', 'ваша жена') : a.mother === o.id || a.father === o.id ? fem(o, 'ваш отец', 'ваша мать') : o.mother === a.id || o.father === a.id ? fem(o, 'ваш сын', 'ваша дочь') : '');
+const homeHead = (a, L, post) => { const w = homeWord(a, L); return w ? `${w[0].toUpperCase()}${w.slice(1)}, ${post} ${L.name},` : `${post[0].toUpperCase()}${post.slice(1)} ${L.name}`; };
 function trustLine(a, o) {
   const b = (a.bonds && a.bonds[o.id]) || (o.bonds && o.bonds[a.id]); // ИВ0: a rival or an enemy is never «по душе» on the same card
   if (b && (b[0] === 'rival' || b[0] === 'enemy')) return `${o.name} — ${b[0] === 'enemy' ? 'ваш враг' : fem(o, 'ваш соперник', 'ваша соперница')}`;
+  if (homeWord(a, o)) return `${o.name} — ${homeWord(a, o)}`;
   const t = (a.trust && a.trust[o.id]) || 0; return t > 0.3 ? `${o.name} вам по душе` : t > 0.1 ? `вы с ${nameCase(o, 'instrumental')} ладите` : t < -0.2 ? `${o.name} вам не по душе` : t < -0.05 ? `вы с ${nameCase(o, 'instrumental')} не ладите` : o.bonds && o.bonds[a.id] && o.bonds[a.id][0] === 'debt' ? `${o.name} вам ${fem(o, 'обязан', 'обязана')}` : a.bonds && a.bonds[o.id] && a.bonds[o.id][0] === 'debt' ? `вы в долгу перед ${nameCase(o, 'instrumental')}` : ((o.trust && o.trust[a.id]) || 0) > 0.2 ? `${o.name} вам доверяет` : `вы почти не знаете ${nameCase(o, 'accusative')}`; }
 function bondLine(S, a, o) { const b = bondOf(a, o); return b ? `${BOND_RU[b[0]] || b[0]}` : ''; }
 // for the page: the open questions, the last answer
@@ -17559,6 +17564,490 @@ function visitView(S, id) {
   const m = meetOf(S, a, o), go = o.group && S._g.get(o.group);
   return { ok: m.ok, why: m.why || '', away: m.away || null, self: !!m.self, here: !!m.here, camp: !!(go && !go.home), gname: go ? go.name : null, km: m.km || 0, job: o.job || null };
 }
+/* ---------- «Девять дней»: every word of the search (docs/NINE_DAYS.md); the rules are in 58-nine.js ---------- */
+// The endings: [сам|сама] — the hero, <он|она> — the one who was hurt, {пришёл|пришла} — the person the line is about.
+// x holds the people: a hero, v the hurt one, w witness, q the one spoken of, c the one who can vouch, lost the grain.
+const NINE_CASE = {
+  barn: { title: 'Ваш амбар сожгли', at: 'у амбара', whom: 'кто поджёг ваш амбар', did: ['поджёг', 'подожгла'], thing: 'верёвка, которой подпёрли дверь', found: 'ваш замок с амбара',
+    open: x => `Вас будит свет. Ночью так светло не бывает. Пока бегут с вёдрами, крыша уже падает внутрь. Сгорело ${fmtM(x.lost)} зерна. Дверь была подпёрта снаружи.`,
+    lie: 'вы сами подожгли, чтобы вас пожалели', lieT: 'ты [сам поджёг|сама подожгла], чтобы пожалели', back: 'К осени под чужим полом находят ваш замок.', self: 'Загорелось от ваших же углей.' },
+  beat: { title: x => `${x.v.name} не просыпается`, at: 'на тропе', whom: x => `кто ударил ${wA(x.v)}`, did: ['ударил', 'ударила'], thing: 'верёвка поперёк тропы', found: x => `шапку ${wG(x.v)}`,
+    open: x => `${wA(x.v)} приносят утром на двери. Затылок в крови. <Он|Она> дышит, но не просыпается. На тропе, где <его|её> нашли, натянута верёвка.`,
+    lie: x => `вы сами поссорились с ${wI(x.v)} в тот вечер`, lieT: x => `вы с ${wI(x.v)} в тот вечер поссорились`, back: x => `На десятый день ${x.v.name} открывает глаза и просит пить. Потом рассказывает.`, self: x => `${x.v.name} споткнул<ся|ась> <сам|сама>, а верёвкой там с осени привязывали козу.` },
+  kin: { title: x => `${x.v.name}: не сам<|а>`, at: 'на том месте', whom: x => `кто убил ${wA(x.v)}`, did: ['убил', 'убила'], thing: x => x.how === 'drown' ? 'верёвка с переправы, перерезанная' : 'узелок с травой, которую никто здесь не пьёт', found: x => `нож ${wG(x.v)}`,
+    open: x => x.how === 'drown' ? `Все говорят: ${wA(x.v)} взяла вода, так бывает. А вы стоите у переправы и смотрите на верёвку. Верёвка не порвалась. Её перерезали.` : `Все говорят: ${wA(x.v)} взяла болезнь, так бывает. А под <его|её> лавкой вы находите узелок с травой. Знахарка смотрит и отодвигает его пальцем: «Это не лечит».`,
+    lie: x => `вы ждали наследства ${wG(x.v)}`, lieT: x => `ты [ждал|ждала] наследства ${wG(x.v)}`, back: 'Через год это рассказывают на пиру. Не вам, но вы слышите.', self: x => x.how === 'drown' ? 'Верёвку перерезали, чтобы вытащить. Не успели.' : 'Траву дали из жалости, чтобы не болело.' }
+};
+// the marks: v the two faces of one thing (on a card), f how it is found, ok and no: what a second look says of it
+const NINE_SIGN = {
+  foot: { n: 'След', v: ['маленькая нога', 'большая нога'],
+    f: [x => `След ${x.at} маленький. Ваша ладонь закрывает его целиком.`, x => `След ${x.at} огромный. Вы ставите рядом свою ногу и чувствуете себя ребёнком.`],
+    ok: () => 'Вы садитесь на корточки и смотрите долго. Каблук, носок, вес посередине. Так ходят, когда не думают о следах.',
+    no: [() => 'Вдавлен один носок. Кто-то шёл на цыпочках, чтобы нога казалась маленькой. А нога большая.', () => 'В следу солома. Чужие сапоги набили соломой, чтобы не спадали. Нога была маленькая.'] },
+  hand: { n: 'Узел', v: ['правша', 'левша'],
+    f: [x => `${x.thing[0].toUpperCase()}${x.thing.slice(1)}. Узел затянут правой рукой, крепко и просто.`, x => `${x.thing[0].toUpperCase()}${x.thing.slice(1)}. Узел смотрит не в ту сторону: вязали левой рукой.`],
+    ok: () => 'Вы развязываете узел и вяжете снова, раз двадцать. Всё сходится: рука та самая.',
+    no: [() => 'Вы развязываете узел и вяжете снова. Нет, правой так не выйдет. Это левша старался, чтобы думали на другого.', () => 'Вы развязываете узел и вяжете снова. Левша так не затянет. Вязали правой и нарочно вывернули.'] },
+  dog: { n: 'Собака', v: ['без собаки', 'держит собаку'],
+    f: [x => 'Дальше, за плетнём, следы одни. Собачьих рядом нет. А кто держит собаку, без неё ночью не ходит.', x => 'Дальше, на плетне, клок собачьей шерсти. Приходили вдвоём, и один был на четырёх лапах.'],
+    ok: () => 'Вы проходите всю дорогу ещё раз, на коленях. Нет, всё верно.',
+    no: [() => 'За вторым плетнём земля изрыта. Здесь привязали собаку, чтобы не наследила. Собака всё-таки была.', () => 'Шерсть лежит комком. Так её вычёсывают, а не теряют. Клок принесли в кармане.'] },
+  limp: { n: 'Походка', v: ['ходит ровно', 'хромает'],
+    f: [x => 'Дальше, за плетнём, следы ровные, как по нитке. Уходили быстро и не хромая.', x => 'Дальше, за плетнём, одна нога всё время ставится глубже. Кто-то хромал.'],
+    ok: () => 'Вы идёте рядом со следами шаг в шаг до самого леса. Нет, всё верно.',
+    no: [() => 'Рядом с ровным следом ямки от палки. Опирались, чтобы не было видно хромоты.', () => 'Хромает то левая нога, то правая. Так не хромают. Так притворяются.'] },
+  tall: { n: 'Рост', v: [['невысокий', 'невысокая'], ['высокий', 'высокая']],
+    f: [x => `«Кто-то прошёл, — говорит ${x.w.name}. — Плетень по шею. Невысокий кто-то».`, x => `«Кто-то прошёл, — говорит ${x.w.name}. — Голова выше плетня. Вот досюда».`] },
+  coat: { n: 'Одежда', v: ['ходит в тёмном', 'ходит в светлом'],
+    f: [x => `«Тёмное на нём было, — говорит ${x.w.name}. — Или на ней. Темно же. Но оно было ещё темнее».`, x => `«Светлое мелькнуло, — говорит ${x.w.name}. — Я сначала {решил|решила}, простыня. А простыни не ходят».`] }
+};
+const NINE_WIT = { ok: x => `Вы встаёте там, где ${x.w.sex === 'f' ? 'стояла' : 'стоял'} ${x.w.name}, и ждёте темноты. Мимо идёт сосед. Да, отсюда всё видно.`,
+  no: (x, was) => `Вы встаёте там, где ${x.w.sex === 'f' ? 'стояла' : 'стоял'} ${x.w.name}. Отсюда видно только стену. «Мне велели так сказать, — шепчет ${x.w.name}. — Всё было наоборот. Не спрашивай, кто велел».`,
+  shut: x => `${x.w.name} не открывает. «Я ничего не {видел|видела}, — говорят из-за двери. — И тебе не советую».` };
+// where they were that night: said by another one, so nobody is warned
+const NINE_WAS = {
+  ok: [x => `«${x.q.name}? У меня ${fem(x.q, 'сидел', 'сидела')}, — говорит ${x.c.name}. — До петухов. Я уже и зевал{|а}, и лучину гасил{|а}».`, x => `${x.c.name} клянётся: ${x.q.name} всю ночь ${fem(x.q, 'чинил', 'чинила')} у {него|неё} сеть. Показывает сеть. Сеть целая.`,
+    x => `${x.q.name} всю ночь ${fem(x.q, 'просидел', 'просидела')} с больной козой. ${x.c.name} ${fem(x.c, 'носил', 'носила')} туда тёплую воду. Коза смотрит на вас с упрёком.`, x => `«Дома ${fem(x.q, 'спал', 'спала')}, — говорит ${x.c.name}. — Через стену слышно. Вся улица не спала, а ${fem(x.q, 'он спал', 'она спала')}».`],
+  no: [x => `${x.q.name} всем говорит, что ${fem(x.q, 'был', 'была')} у ${wG(x.c)}. «У меня? — удивляется ${x.c.name}. — С осени не ${fem(x.q, 'заходил', 'заходила')}».`, x => `${x.q.name} говорит, что ${fem(x.q, 'спал', 'спала')} дома. Но ${x.c.name} {стучал|стучала} туда за углями. Долго {стучал|стучала}.`,
+    x => `«Дверь у ${wG(x.q)} под утро хлопнула, — говорит ${x.c.name}. — Я ещё {подумал|подумала}: куда в такую темень». И сразу жалеет, что {сказал|сказала}.`]
+};
+// how to talk to each temper: k is the way that opens him
+const NINE_WAY = {
+  soft: { l: 'Рассказать, каково вам', of: ['proud', 'fair'] },
+  firm: { l: 'Прижать к стене', of: ['coward'] },
+  bluff: { l: 'Соврать: «Тебя видели»', of: ['talker'] },
+  deal: { l: 'Пообещать не поднимать шума', of: ['greedy'] }
+};
+const NINE_TEMPER = {
+  coward: { w: ['робкий', 'робкая'], tip: 'Вздрагивает, когда хлопает дверь.', way: 'firm' }, proud: { w: ['гордый', 'гордая'], tip: 'Крика не стерпит. Но однажды {плакал|плакала} над чужой коровой.', way: 'soft' },
+  greedy: { w: ['расчётливый', 'расчётливая'], tip: 'Даже «доброе утро» говорит так, будто вы за него должны.', way: 'deal' }, loyal: { w: ['упрямый', 'упрямая'], tip: 'На слова не поддаётся. Сначала узнайте, где {был|была} той ночью, потом прижимайте.', way: 'firm' },
+  talker: { w: ['болтливый', 'болтливая'], tip: 'Спросишь дорогу, узнаешь про всю родню. Чужих тайн не держит, своих тоже.', way: 'bluff' }, fair: { w: ['совестливый', 'совестливая'], tip: 'Вернёт чужую иголку и ещё извинится, что {нёс|несла} долго.', way: 'soft' }
+};
+const NINE_EYES = {
+  slip: { soft: x => `Вы говорите о той ночи. Только о том, что видели сами. ${x.q.name} смотрит на свои руки. «Я не {хотел|хотела}, чтобы так», — говорит. И понимает, что {сказал|сказала}.`,
+    firm: x => `Вы подходите близко. ${x.q.name} отступает, пока за спиной не оказывается стена. «Там темно было, — говорит. — Я не {видел|видела}…» И замолкает. Вы не спрашивали, было ли темно.`,
+    bluff: x => `«Кто видел? — вскидывается ${x.q.name}. — Там никого не было!» И зажимает рот рукой.`,
+    deal: x => `«Если тихо, — говорит ${x.q.name}, — то сколько?» Вы ещё не сказали, за что.` },
+  tried: { soft: x => `${x.q.name} долго молчит. «Я там {был|была}, — говорит. — Я {пытался|пыталась} помочь. Не {успел|успела}. А потом {испугался|испугалась}, что скажут на меня».`,
+    firm: x => `«Да, я! — кричит ${x.q.name}. — Я там {был|была}! Только я {помогал|помогала}! А потом все прибежали, и я {подумал|подумала}: сейчас решат, что это я».`,
+    bluff: x => `«Видели? — ${x.q.name} чуть не плачет от радости. — Значит, видели, что я {помогал|помогала}! Скажи им! Мне же не поверят!»`,
+    deal: x => `«Не надо мне ничего, — говорит ${x.q.name}. — Я там {был|была}. Я {помогал|помогала}. Просто не {успел|успела}. Вот и всё, чем я {торгую|торгую}».` },
+  red: { love: x => `«Я {был|была} не дома, — говорит ${x.q.name}. — Я {был|была} у…» И называет имя. Вы сразу хотите его забыть.`, wood: x => `«Лес я {рубил|рубила}, — шепчет ${x.q.name}. — Чужой. Вот, руки в смоле. Скажешь кому, и мне конец».`,
+    ditch: x => `«В канаве я {спал|спала}, — говорит ${x.q.name}. — После браги. Хочешь, покажу канаву? Там моя шапка».`, dice: x => `«В кости играли, — говорит ${x.q.name}. — Я козу {проиграл|проиграла}. Дома ещё не знают. Думают, волк».` },
+  clean: { soft: x => `${x.q.name} слушает до конца. «Это не я, — говорит. — Но я {рад|рада}, что ты [спросил|спросила] меня, а не других про меня».`, firm: x => `«Не я! — ${x.q.name} загораживается руками. — Чем хочешь поклянусь!» Так не врут. Так только боятся.`,
+    bluff: x => `«Меня? Видели? — ${x.q.name} загибает пальцы. — Я {был|была} дома. Потом ещё дома. А потом {проснулся|проснулась}». Нет, это не {он|она}.`, deal: x => `«А что ты дашь?» — оживляется ${x.q.name}. Потом понимает, о чём речь, и машет руками. Нет, это не {он|она}.` },
+  shut: { soft: x => `«Мне жаль, — говорит ${x.q.name}. — Что ещё ты хочешь услышать?» И больше не говорит ничего.`, firm: x => `«Ты на меня не кричи, — говорит ${x.q.name}. — Я тебе не забор». И уходит.`,
+    bluff: x => `«Кто видел? — спокойно спрашивает ${x.q.name}. — Приведи». Привести вам некого.`, deal: x => `«Ты меня купить хочешь?» — громко спрашивает ${x.q.name}. Оборачивается вся улица.` }
+};
+const NINE_RED = { love: 'той ночью {был|была} не у себя и не {один|одна}', wood: 'ночью {рубил|рубила} чужой лес', ditch: '{спал|спала} пьян{ым|ой} в канаве', dice: '{проиграл|проиграла} козу в кости' };
+// what stands between him and the hero
+const NINE_WHY = {
+  laugh: 'вы подняли {его|её} на смех при всех', land: 'вы распахали {его|её} межу', goat: 'ваши козы съели {его|её} огород', owe: 'брал{|а} у вас зерно и не может отдать', well: 'вы поссорились у колодца', luck: 'у {него|неё} второй год ничего не растёт, а у вас растёт',
+  forgot: 'вы обещали {ему|ей} помочь и забыли', shade: '{ему|ей} всю жизнь ставят в пример вас'
+};
+const NINE_NONE = 'вроде бы не за что';
+// what is meant for tonight: t is seen in the morning, d done, b stopped by the hero
+const NINE_PLAN = {
+  snow: { i: 'moon', t: x => x.cold ? 'К ночи обещают снег. Он засыплет следы' : 'К ночи обещают ливень. Он смоет следы', tip: 'Осмотреть место можно только сегодня.', d: x => x.cold ? `К утру ${x.at} белым-бело. Будто ничего и не было.` : `К утру ${x.at} одна грязь. Будто ничего и не было.`, b: () => 'Ночью следов не стало. Но вы успели посмотреть.' },
+  hush: { i: 'eye', t: x => `Ночью кто-то стоял под окном у ${wG(x.w)}. {Он|Она} боится`, tip: 'Зайдите сегодня, иначе завтра {он|она} уже ничего не скажет.', d: x => `${x.w.name} больше не хочет об этом говорить. Ни с вами, ни при людях.`, b: x => `Вы сидите у ${wG(x.w)} допоздна. Под окном скрипит, стоит и уходит. ${x.w.name} больше не боится.` },
+  rumor: { i: 'cup', t: x => `По деревне пустили слух: ${x.lie}`, tip: 'Ответьте на него у колодца, иначе вам станут верить меньше.', d: () => 'У колодца при вас замолкают. Значит, слух дошёл до всех.', b: () => 'Слух сдох у колодца. Там же, где родился.' },
+  sack: { i: 'road', t: () => 'По дворам ночью кто-то ходит с мешком. Собаки лают', tip: 'Можно не спать и караулить.', d: x => `Утром под крыльцом у ${wG(x.q)} находят ${x.found}. Вся улица уже там.`, b: () => 'Ночью в темноте кто-то идёт с мешком прямо на вас, видит вас и бежит.' },
+  flee: { i: 'road', t: x => `${x.q.name} складывает вещи. Говорит, к родне`, tip: 'Не поговорите сегодня, завтра {его|её} не будет.', d: x => `Двор ${wG(x.q)} пуст. Дверь подпёрта поленом. Соседи смотрят на вас.`, b: x => `${x.q.name} развязывает узлы. «Ладно, — говорит. — Дождусь».` },
+  calm: { i: 'moon', t: () => 'Тихо. Никто ничего не задумал', tip: 'Или вы об этом не знаете.', d: () => '', b: () => '' }
+};
+const NINE_DO = {
+  well: x => `Вы становитесь у колодца и сами повторяете слух, громко, слово в слово. «Кто ещё так думает?» — спрашиваете. Все вдруг вспоминают, что у них полные вёдра.`,
+  guard: x => `Вы сидите в темноте и слушаете, как громко едят мыши. Больше ничего не происходит.`,
+  caught: x => `Вы стоите за углом, пока не немеют ноги. Потом темнота шевелится. Лица не видно, но кое-что вы разглядели.`,
+  old: x => `«Кто на тебя в обиде? — ${x.w.name} загибает пальцы. — Садись, это надолго».`
+};
+// the ninth day: what the accused says, and what is answered
+const NINE_LINE = {
+  where: { q: [x => `«Я {спал|спала} дома, — говорит ${x.q.name}. — Как все люди».`, x => `«Ночью? — говорит ${x.q.name}. — Ночью я сплю. А ты?»`], ask: 'Чем ответите, что это неправда?' },
+  marks: { q: [x => `«Там полдеревни ходило, — говорит ${x.q.name}. — При чём тут я?»`, x => `«И что с того, что нашли? — говорит ${x.q.name}. — Мало ли чьё».`], ask: 'Что указывает на {него|неё}?' },
+  why: { q: [x => `«А зачем мне это? — спрашивает ${x.q.name} и поворачивается к людям. — Вот скажите: зачем?»`, x => `«Мы же соседи, — говорит ${x.q.name}. — За что мне тебе вредить?»`], ask: 'Зачем {ему|ей} это?' }
+};
+const NINE_REP = {
+  was: x => `${x.c && !x.c.gone ? x.c.name : 'Сосед'} выходит вперёд и говорит, как было. ${x.q.name} смотрит в землю. По толпе идёт гул.`,
+  sure: x => `Вы показываете и объясняете, как проверяли. Люди смотрят на ${wA(x.q)}. ${x.q.name} прячет руки.`,
+  mark: x => `Люди смотрят на ${wA(x.q)} и примеряют. Похоже. Но мало ли кто похож.`,
+  off: x => `Все смотрят на ${wA(x.q)}. Не похоже совсем. Кто-то смеётся.`,
+  fake: x => `«Дай-ка, — говорит ${x.q.name} и показывает всем. — Это же подстроено. Смотрите сами». Люди смотрят. И правда.`,
+  thing: x => `Вы достаёте находку. ${x.q.name} открывает рот и закрывает. Кто-то сзади говорит: «Ну всё».`,
+  own: x => `Вы повторяете слово в слово то, что ${fem(x.q, 'он сказал', 'она сказала')} вам с глазу на глаз. «Не {говорил|говорила} я такого», — отвечает ${x.q.name}. Но уши красные.`,
+  help: x => `«Да, я там {был|была}», — говорит ${x.q.name} тихо. Больше люди ничего не слышат. Они уже кричат.`,
+  why: x => `Вы говорите вслух то, о чём все молчали: ${x.why}. ${x.q.name} не спорит.`,
+  aside: x => `Люди переглядываются. Спрашивали не об этом.`,
+  hush: x => `Вы молчите. ${x.q.name} разводит руками: «Вот видите».`
+};
+const NINE_CROWD = ['Вас не слушают', 'Вам не верят', 'Вам почти не верят', 'Люди сомневаются', 'Люди задумались', 'Люди склоняются к вам', 'Вам верят', 'Вам верят почти все', 'Вам верят все до одного'];
+const NINE_VERD = {
+  yes: x => `Вождь смотрит на людей. Люди смотрят на ${wA(x.q)}. Никто не говорит за {него|неё} ни слова. «Твоё право, — говорит вам вождь. — Как скажешь, так и будет».`,
+  no: x => `«Этого мало, — говорит вождь. — Так можно про любого». Люди расходятся. ${x.q.name} стоит и смотрит, как вы уходите.`,
+  gone: x => `Называть приходится пустое место. Но никто не спорит: чистый человек от людей не бегает.`,
+  none: x => `«Никто, — говорите вы. — Никто не виноват».`
+};
+const NINE_JUDGE = {
+  vira: { l: x => `Взять зерном: ${fmtM(x.pay)}`, n: 'обида закрыта, но вам этого не забудут' },
+  exile: { l: () => 'Изгнать из деревни', n: 'уйдёт сегодня; может однажды вернуться' },
+  blood: { l: () => 'Кровь за кровь', n: x => x.kinn ? `родня поклянётся отомстить вам: их ${x.kinn}` : 'обратно этого не взять' },
+  spare: { l: () => 'Простить при всех', n: 'будет обязан{|а} вам до конца жизни' },
+  bow: { l: () => 'Поклониться людям и уйти', n: 'вам придётся жить рядом' },
+  night: { l: x => fem(x.a, 'Решить всё самому, ночью', 'Решить всё самой, ночью'), n: 'если выйдет, жить здесь вам уже не дадут' }
+};
+// the ends: [name, line]; keys are <right|wrong|tried>:<sentence>
+const NINE_END = {
+  'right:vira': ['Цена названа', 'Зерно можно пересчитать. Остальное вы будете считать сами.'], 'right:exile': ['Пустой двор', 'Полено у двери простоит до весны. Потом его кто-нибудь возьмёт на растопку.'],
+  'right:blood': ['Кровь за кровь', 'Стало тихо. Вы думали, что станет легче.'], 'right:spare': ['Прощённый долг', 'Вы могли всё. И все это видели.'],
+  'wrong:vira': ['Чужая вина', 'Вам заплатили. Не тот человек и не за то.'], 'wrong:exile': ['{Не тот|Не та}', '{Он уходил|Она уходила} и ни разу не {обернулся|обернулась}. Вы решили, что от стыда.'], 'wrong:blood': ['{Не тот|Не та}', 'Последнее, что вы услышали: «Это не я». Так все говорят.'], 'wrong:spare': ['Простили не того', 'Простить невиновного, оказывается, тоже можно. Спасибо за это не говорят.'],
+  'tried:vira': ['Плата за помощь', 'С того, кто бежал помогать, взяли как с вора.'], 'tried:exile': ['Кто бежал помогать', 'В следующий раз никто не побежит.'], 'tried:blood': ['Кто бежал помогать', 'Вы искали девять дней. А спросить {его самого|её саму} не успели.'], 'tried:spare': ['Простили за помощь', 'Вы простили. Прощать было нечего, но сказать об этом вам не решились.'],
+  'right:fled': ['{Сбежал|Сбежала}', 'Искать не стали. Лучшего признания никто бы и не придумал.'], 'tried:fled': ['{Ушёл не тот|Ушла не та}', '{Он бежал|Она бежала} помогать, а убегать пришлось от вас.'], 'wrong:fled': ['{Ушёл не тот|Ушла не та}', '{Он ушёл|Она ушла} по своему делу. Возвращаться {ему|ей} теперь некуда.'],
+  'right:bow': ['Знаю, но не докажу', 'Вы оба знаете. Теперь вы будете здороваться каждое утро.'], 'wrong:bow': ['Пустое слово', 'Хуже, чем не найти виновного, только найти невиновного.'],
+  'right:kill': ['Ночью, без людей', 'К утру всё кончено. И ваша жизнь здесь тоже.'], 'wrong:kill': ['Ночью, без людей', 'Утром выяснится, за что. Точнее, что ни за что.'], 'right:miss': ['Вас ждали', 'Дверь была открыта, а за дверью сидели трое.'], 'wrong:miss': ['Вас ждали', 'Дверь была открыта, а за дверью сидели трое.'],
+  peace: ['Никто не виноват', 'Девять дней искали человека. А нашли случай.'], blind: ['Некого назвать', 'Кто-то в толпе выдохнул. Вы не заметили кто.'], leave: ['Не стали искать', 'Кто-то в деревне будет здороваться с вами чуть громче обычного. Вы заметите и подумаете: показалось.'], quit: ['Забытое дело', 'После девятого дня о таком не говорят. Вы не дождались и девятого.'], gone: ['Не до того', 'У жизни оказались другие планы.']
+};
+const NINE_TWIST = { // what lay under it all, told at the end; x.q is the guilty one, x.t the one who came to help
+  plain: x => `${x.q.name}. ${x.why0}.`, plant: x => `${x.q.name}. ${x.why0}. И подбросил{|а} след, чтобы вы искали другого.`, shield: x => `${x.q.name}. ${x.why0}. ${x.w.name} это ${fem(x.w, 'знал и соврал', 'знала и соврала')} вам.`,
+  friend: x => `${x.q.name}. ${x.why0}. А {ему|ей} вы верили больше всех.`, tried: x => `Никто. ${x.self} А ${x.q.name} {прибежал|прибежала} помочь и {испугался|испугалась}.`
+};
+// somebody turns to the hero in the evening; o: [answer, what is said back, what it does]. x.q is the one the line is about
+const NINE_ASK = {
+  self: { q: x => `${x.q.name} приходит к вам {сам|сама}. «Говорят, ты думаешь на меня, — говорит. — Думаешь?»`, o: [
+    ['«Да»', x => `«Тогда проверь», — говорит ${x.q.name}, поворачивается и уходит. Не хлопнув дверью.`, 'yes'], ['«Нет»', x => `«Вот и хорошо», — говорит ${x.q.name}. И стоит ещё немного, будто ждёт, что вы передумаете.`, 'no'], ['«Я пока думаю на всех»', x => `«И на себя?» — спрашивает ${x.q.name}. Вы оба не смеётесь.`, '']] },
+  chief: { q: x => `Заходит вождь. «Люди не спят, — говорит. — Каждый думает, что следующий. Чем тебе помочь?»`, o: [
+    ['«Пусть из деревни никто не уходит»', () => 'К вечеру у брода стоят двое с копьями. Люди ворчат: вчера можно было ходить, а сегодня нельзя.', 'lock'], ['«Скажи людям, что я ищу по-честному»', () => 'Вождь говорит это у колодца, при всех. Слово у него тяжёлое, помогает.', 'word'], ['«Скажи, кому ты сам веришь»', x => `Вождь думает долго. «За ${wA(x.o)} ручаюсь, — говорит. — {Его|Её} я той ночью видел своими глазами».`.replace('{Его|Её}', fem(x.o, 'Его', 'Её')), 'vouch']] },
+  boy: { q: () => 'Мальчишка с соседнего двора дёргает вас за рукав. «А я видел, — говорит. — Дашь зерна, скажу что».', o: [
+    ['Дать меру зерна', () => 'Мальчишка взвешивает мешочек в руке и шепчет вам на ухо. Потом бежит, пока вы не передумали.', 'pay'], ['«Скажи так»', () => '«Так все хотят», — говорит мальчишка и уходит вразвалку. Лет восемь, а уже купец.', ''], ['«Иди домой»', () => 'Он идёт. И один раз оборачивается: вдруг всё-таки дадите.', '']] },
+  mob: { q: x => `Вечером приходят трое с палками. «Мы к ${wD(x.q)}, — говорят. — Все и так знают. Пойдёшь с нами?»`, o: [
+    ['Встать в дверях', x => `Трое стоят, смотрят на вас и уходят. А за ними приходит ${x.q.name}. «Я тебе скажу, где {был|была}, — говорит. — Только тебе».`, 'stop'], ['Пойти с ними', x => `Вы идёте последним. ${wD(x.q)} ломают забор и два ребра. Утром у колодца с вами здороваются громче обычного.`.replace('последним', fem(x.a, 'последним', 'последней')), 'go'], ['«Делайте что хотите»', x => `Они делают. Ночью ${x.q.name} уходит из деревни, держась за бок.`, 'leave']] },
+  gift: { q: () => 'У вашей двери стоит мешок зерна. Кто принёс, никто не видел. Записок здесь не пишут, но и так понятно: «Забудь».', o: [
+    ['Забрать мешок', () => 'Зерно хорошее, сухое. Вы завязываете мешок обратно и ставите подальше от двери.', 'take'], ['Отнести к колодцу и поставить при всех', () => '«Кто потерял?» — спрашиваете вы. Никто не терял. Мешок стоит до вечера, и все ходят вокруг.', 'show'], ['Не трогать и смотреть, кто заберёт', () => '', 'wait']] },
+  pal: { q: x => `«Ты уже на ногах не стоишь, — говорит ${x.q.name}. — Давай я схожу. Посмотрю на эту примету ещё раз, свежим глазом».`, o: [
+    ['«Сходи»', x => `${x.q.name} возвращается к ночи, грязь по колено. «Проверил{|а}», — говорит.`, 'trust'], ['«Я сам[|а]»', x => `«Как знаешь», — говорит ${x.q.name}. Кажется, {обиделся|обиделась}.`, '']] }
+};
+// the accused strikes back, at the weakest place the hero has left open
+const NINE_HIT = {
+  took: { q: x => `«А мешок? — громко спрашивает ${x.q.name}. — Мешок у твоей двери кто съел? Ты же [взял|взяла]! За молчание, да?»`, own: ['«[Взял|Взяла]»', 'По толпе идёт шум. Но кто-то говорит: «Хоть не врёт».'], d: -2 },
+  said: { q: x => `«Ты же мне в глаза [говорил|говорила]: не думаю на тебя! — говорит ${x.q.name}. — Когда ты [врал|врала], тогда или сейчас?»`, own: ['«Тогда»', '«Ну хоть так», — говорит кто-то.'], d: -2 },
+  mob: { q: x => `«С палками ко мне [пришёл|пришла]! — ${x.q.name} задирает рубаху. — Вот как {он|она} ищет!»`.replace('{он|она} ищет', fem(x.a, 'он ищет', 'она ищет')), own: ['«Зря [пошёл|пошла]»', 'Люди молчат. Двое из тех троих смотрят в сторону.'], d: -2 },
+  sack: { q: x => `«А ${x.sack} нашли у ${wG(x.o)}! — говорит ${x.q.name}. — Почему ты про {него|неё} молчишь?»`.replace('{него|неё} молчишь', `${fem(x.o, 'него', 'неё')} молчишь`), own: ['«Не знаю»', 'Плохой ответ. Зато честный.'], sure: ['«Потому что это подбросили. Я [проверил|проверила]»', 'Вы показываете, как это видно. Люди подходят по одному, смотрят и отходят другими.'], d: -1 },
+  self: { q: x => `«А может, это ты? — говорит ${x.q.name}. — Все же слышали, что говорят. ${x.lieT[0].toUpperCase()}${x.lieT.slice(1)}».`, own: ['«Слышали. И что?»', 'Кто-то смеётся. Не зло.'], d: -1 },
+  rude: { q: x => `«${x.o.name}, скажи! — ${x.q.name} ищет глазами в толпе. — На тебя тоже {кидался|кидалась}? Каждый день на нового!»`.replace('{кидался|кидалась}', fem(x.a, 'кидался', 'кидалась')), own: ['«[Ошибся|Ошиблась]. Прости»', x => `${x.o.name} пожимает плечами. Но кивает.`], d: -1 },
+  none: { q: x => `${x.q.name} смотрит прямо на вас. «А если не я? — спрашивает тихо. — Как ты потом со мной здороваться будешь?»`, own: ['«Не знаю»', 'Становится слышно, как трещит костёр.'], d: 0 }
+};
+const NINE_BACK = { shout: ['Перекричать', 'Вы кричите громче. Толпа любит, когда громче.', 'Вы кричите. На середине голос срывается, и все это слышат.'], turn: ['Не ответить и продолжать', 'Вы не отвечаете. Все замечают, что вы не ответили.'] };
+Object.assign(NINE_PLAN, {
+  run: { i: 'road', t: x => `${x.q.name} складывает вещи. {Он|Она} знает, что вы знаете`, tip: 'Созовите людей сегодня или встаньте у {его|её} двери.', d: x => `Двор ${wG(x.q)} пуст. Дверь подпёрта поленом. Соседи смотрят на вас.`, b: x => `${x.q.name} выходит с узлом, видит вас и заносит узел обратно.` }
+});
+NINE_DO.hold = x => `Вы садитесь на бревно напротив двери ${wG(x.q)} и сидите. Идёт ${x.cold ? 'снег' : 'дождь'}. Бревно неудобное. К ночи соседи приносят вам кашу и садятся рядом. Теперь {он|она} никуда не денется.`;
+NINE_DO.sham = x => `Вы вертите находку в руках. Ночью ${x.cold ? 'шёл снег' : 'был дождь'}, а она сухая внутри и снаружи. Её положили под утро. Вы говорите это вслух, и толпа под крыльцом редеет.`;
+NINE_DO.real = x => `Вы лезете под крыльцо и выбираетесь весь в паутине. Она лежит здесь давно: сверху пыль, снизу сырость. Не подбросили.`.replace('весь', fem(x.a, 'весь', 'вся'));
+/* ---------- «Девять дней»: who did it (docs/NINE_DAYS.md) ---------- */
+// Somebody has harmed the hero in the night. Four people had a reason; on the ninth day, before everyone, he names one.
+// - The loss is real, so are the people, their grudges, trust and houses. The marks, the alibis and the hidden truth are
+//   dealt by the die of drama. S.hero.nine exists only after nineBegin.
+// - The marks. Each of the four has three plain features that all can see (feet, hand, dog…). Any two of them differ in two
+//   features out of three, so three true marks point at one person, and one false mark points at nobody: then the player
+//   sees that somebody lies, and must find where.
+// - The marks tell who was there. Only his own words tell why: one of the truths is that he came to help.
+// - Seven days, one deed a day. What is meant for the night is seen in the morning, but not by whom.
+// - nineView never tells what the player has not found out.
+const NINE_LAST = 8, NINE_NEED = 6, NINE_TOP = 8, NINE_ASKS = [3, 5, 6], NINE_COOL = 360 * 6, NINE_CODES = [[0, 0, 0], [0, 1, 1], [1, 0, 1], [1, 1, 0]];
+const nineW = S => (S.hero && S.hero.nine) || null;
+const nineOn = S => { const W = nineW(S); return !!(W && W.ph !== 'end' && W.a === S.hero.id && S._a.has(W.a)); };
+const nineT = (s, x, m) => wooT(typeof s === 'function' ? s(x) : s, { a: x.a, b: x.v || x.a }, m || x.q || x.w);
+
+/* --- whom it can be about --- */
+function nineCast(S, a, v, ask) { // ask — only «is it possible»: no die is thrown
+  const g = S._g.get(a.group), R = q => ask ? 0 : dramaRoll(S, `nine:${a.id}:${S.tick}:${q}`), near = id => id === a.spouse || id === a.mother || id === a.father;
+  const own = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m !== v && m.age >= 16 && m.age < 70 && !m.captive && !near(m.id) && m.mother !== a.id && m.father !== a.id && m.id !== g.leader);
+  if (own.length < 6) return null;
+  const sore = m => { const b = bondOf(m, a) || bondOf(a, m); return (b && b[0] === 'enemy' ? 3 : b && b[0] === 'rival' ? 2 : 0) + Math.max(0, -(m.trust[a.id] || 0)) * 2 + ((S.hero.woos || []).some(q => q.r === m.id) ? 1.5 : 0) + R('sus') * 0.9; };
+  const warm = m => (a.trust[m.id] || 0) + (m.trust[a.id] || 0) + bondW(a, m);
+  const l = own.slice().sort((p, q) => p.id - q.id).map(m => [m, sore(m), warm(m)]), pal = l.slice().sort((p, q) => q[2] - p[2] || p[0].id - q[0].id)[0][0];
+  const foes = l.filter(q => q[0] !== pal).sort((p, q) => q[1] - p[1]).slice(0, 3).map(q => q[0]), sus = [pal, ...foes], rest = own.filter(m => !sus.includes(m) && m.age >= 18);
+  const w = rest.sort((p, q) => q.age - p.age || p.id - q.id)[0]; return w ? { sus, pal, w, rest: rest.filter(m => m !== w) } : null;
+}
+// may it begin now? kind: barn (needs grain), beat (needs somebody dear), kin (a real death, called by nineGrief)
+function nineCan(S) {
+  const a = heroDeciding(S), g = a && a.group && S._g.get(a.group), H = S.hero; if (!a || !g || !g.home || g.leader === a.id || a.age < 17 || tableOn(S)) return null;
+  const last = (H.nines || [])[(H.nines || []).length - 1]; if (last && S.tick - last.t < NINE_COOL) return null;
+  return (a.wealth >= 6 || nineDear(S, a)) && nineCast(S, a, null, 1) ? { ok: true } : null;
+}
+const nineDear = (S, a) => { const g = S._g.get(a.group), l = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 14 && m.id !== g.leader); return l.filter(m => m.id === a.spouse || kin(m, a) || (a.trust[m.id] || 0) > 0.35).sort((p, q) => (q.id === a.spouse) - (p.id === a.spouse) || (a.trust[q.id] || 0) - (a.trust[p.id] || 0) || p.id - q.id)[0] || null; };
+
+/* --- the deal --- */
+function nineBegin(S, o = {}) {
+  if (!nineCan(S)) return { ok: false, why: 'сейчас это не может начаться' };
+  const H = S.hero, a = S._a.get(H.id), g = S._g.get(a.group), n = (H.nines || []).length, R = q => dramaRoll(S, `nine:${a.id}:${n}:${S.tick}:${q}`), D = (q, l) => l[Math.floor(R(q) * l.length)];
+  const dear = nineDear(S, a), kinds = [...(a.wealth >= 6 ? ['barn'] : []), ...(dear ? ['beat'] : [])], kind = o.dead ? 'kin' : kinds.includes(o.kind) ? o.kind : D('kind', kinds); if (!kind) return { ok: false, why: 'нечего терять' };
+  const v = kind === 'beat' ? dear : null, T = nineCast(S, a, v); if (!T) return { ok: false, why: 'слишком мало людей' };
+  const past = (H.nines || []).map(q => q.twist), all = ['plain', 'plant', 'shield', 'friend', 'tried'].filter(q => q !== past[past.length - 1]), twist = all.includes(o.twist) ? o.twist : D('twist', all);
+  const mix = (l, q) => l.map(m => [R(q), m]).sort((p, r) => p[0] - r[0]).map(r => r[1]), sus = mix(T.sus, 'mix');
+  // whose hand it was: the friend, or one of the other three; a witness covers the one dearest to him
+  const foes = sus.filter(m => m !== T.pal), w = T.w, c = twist === 'friend' ? T.pal : twist === 'shield' ? foes.slice().sort((p, q) => (w.trust[q.id] || 0) + (kin(p, w) ? -1 : 0) - (w.trust[p.id] || 0) - (kin(q, w) ? -1 : 0) || p.id - q.id)[0] : D('who', twist === 'tried' ? sus : foes);
+  const signs = [D('s0', ['foot', 'hand']), D('s1', ['dog', 'limp']), D('s2', ['tall', 'coat'])], mask = signs.map((_, i) => R(`m${i}`) < 0.5 ? 1 : 0), code = {}, codes = mix(NINE_CODES, 'code');
+  sus.forEach((m, i) => { code[m.id] = codes[i].map((b, k) => b ^ mask[k]); });
+  const fake = twist === 'plant' ? (R('fake') < 0.5 ? 0 : 1) : twist === 'shield' ? 2 : -1, temper = wnTempers(S, sus), red = D('red', sus.filter(m => m !== c)), why = {}, pool = mix(Object.keys(NINE_WHY).filter(k => !['forgot', 'shade'].includes(k)), 'why');
+  for (const m of sus) { const b = bondOf(m, a), real = b && ['enemy', 'rival'].includes(b[0]) && typeof b[3] === 'string' ? b[3] : ''; why[m.id] = m === T.pal ? { k: D('pal', ['forgot', 'shade']), hid: 1 } : real ? { t: real } : { k: pool.pop() }; }
+  { const l = mix(sus.filter(m => m !== T.pal && !why[m.id].t), 'hid'); if (l.length) why[l[0].id].hid = 1; }
+  const lost = kind === 'barn' ? Math.round(a.wealth * 0.45 * 10) / 10 : 0; if (lost) a.wealth -= lost;
+  const con = {}, homes = T.rest.concat(w); for (const m of sus) con[m.id] = homes.slice().sort((p, q) => Math.hypot(p.x - m.x, p.y - m.y) - Math.hypot(q.x - m.x, q.y - m.y) || p.id - q.id)[sus.indexOf(m) % Math.min(3, homes.length)].id;
+  const N = {}; for (const m of [a, v, w, ...sus, ...Object.values(con).map(id => S._a.get(id))]) if (m) N[m.id] = { name: m.name, sex: m.sex }; if (o.dead) N[o.dead.id] = { name: o.dead.name, sex: o.dead.sex };
+  const W = H.nine = { v: 1, t0: S.tick, at: S.tick, a: a.id, g: g.id, kind, how: o.how || '', hurt: v ? v.id : o.dead ? o.dead.id : 0, lost, N, sus: sus.map(m => m.id), w: w.id, con, code, signs, fake, twist, c: c.id, red: red.id, rk: D('rk', Object.keys(NINE_RED)), why, temper,
+    got: [1, 0, 0], chk: [0, 0, 0], was: {}, eyes: {}, tip: {}, pal: T.pal.id, q: [], day: 2, bel: 2 + ((a.rep || 0) > 0.2 ? 1 : 0) - ((a.rep || 0) < -0.2 ? 1 : 0), old: 0, mute: 0, gone: 0, sack: 0, kT: 0, ph: 'day', plan: null, plans: [], log: [], res: null, cold: g && S.tick % 360 < 95 ? 1 : 0 };
+  // the nights: the marks go first, then what the guilty one does; one night is always calm
+  const foul = mix(['hush', 'rumor', 'sack'], 'pl'), run = R('run') < 0.45 ? c.id : red.id, sq = R('sack') < 0.4 && twist !== 'tried' ? c.id : D('sq', sus.filter(m => m !== c)).id;
+  W.plans = ['calm', 'snow', ...foul, R('fl') < 0.6 ? 'flee' : 'calm', 'calm']; W.run = run; W.sq = sq; if (R('early') < 0.4) [W.plans[0], W.plans[1]] = ['snow', 'calm'];
+  const held = { t: S.tick, key: H.task ? H.task.key : null, asks: (H.asks || []).slice() }; if (held.asks.length) H.held = held; H.asks = [];
+  (H.nines || (H.nines = [])).push({ t: S.tick, kind, twist, how: '' }); W.plan = W.plans[0]; H.stopT = S.tick;
+  // the world knows of it at once: the chronicle, his life, and the one who lies there
+  const x = nineX(S, W, 0), text = kind === 'barn' ? `Ночью у ${wG(a)} сгорел амбар: дверь подпёрли снаружи` : kind === 'beat' ? `${wA(v)} находят утром без памяти: ${fem(v, 'его', 'её')} ударили` : `${a.name} не верит, что ${o.dead.name} ${fem(o.dead, 'умер сам', 'умерла сама')}`;
+  const ev = note(S, 'case', text, a.x, a.y, g.hue, { who: [a.id, ...(v ? [v.id] : [])], gs: [g.id] }); bio(S, a, 'case', kind === 'barn' ? `Ночью сожгли амбар: пропало ${fmtM(lost)} зерна` : kind === 'beat' ? `Ночью ударили ${wA(v)}` : `Узнаёт: ${x.whom.replace('кто убил', 'кто-то убил')}`, ev.id);
+  if (v) { v.energy = clamp((v.energy || 0.5) - 0.35, 0.12, 1); bio(S, v, 'case', `Находят без памяти: ${fem(v, 'ударили', 'ударили')} ночью`, ev.id); }
+  if (o.wait) W.ph = 'new';
+  return { ok: true };
+}
+/* --- how it comes to him in the campaign --- */
+// Blood revenge never came to a hero by itself (measured: no case in 343 years of life), so the harm is dealt by the die of
+// drama: about once in a year and a half after his first year and a half, then not for six years. A real death of somebody
+// dear, by water or by illness, may turn out to be no accident.
+const NINE_AGE = 540, NINE_ODDS = 0.07;
+function nineGrief(S, m, why) { const a = heroDeciding(S); if (a && m !== a && (why === 'drown' || why === 'sick') && kin(m, a)) S.hero.grief = { id: m.id, name: m.name, sex: m.sex, how: why, t: S.tick }; }
+function nineComes(S) {
+  const H = S.hero, a = heroDeciding(S), age = S.tick - H.since; if (!a || !a.group || age < NINE_AGE / 2) return;
+  const G = H.grief, sad = G && S.tick - G.t >= 4 && S.tick - G.t <= 14 && dramaRoll(S, `nine:grief:${G.id}`) < 0.5, due = !sad && age >= NINE_AGE && (S.tick + a.id * 7) % 30 === 0 && dramaRoll(S, `nine:come:${a.id}:${S.tick}`) < NINE_ODDS;
+  if (!sad && !due || a.captive || (H.asks || []).some(q => !q.side) || (H.woo && S.tick - H.woo.at < 60) || (H.winter && S.tick - (H.winter.at || H.winter.t0 || 0) < 60)) return;
+  const g = S._g.get(a.group); if (!g || g.sick || !nineCan(S)) return;
+  nineBegin(S, { wait: 1, ...(sad ? { dead: G, how: G.how } : {}) });
+}
+function nineX(S, W, qid, more) {
+  const p = id => id ? S._a.get(id) || { id, gone: 1, trust: {}, wealth: 0, ...W.N[id] } : null, C = NINE_CASE[W.kind], a = p(W.a), v = p(W.hurt), q = p(qid), w = p(W.w);
+  const x = { a, v, q, w, c: q && W.con[q.id] ? p(W.con[q.id]) : null, lost: W.lost, how: W.how, cold: W.cold, ...more }, T = s => nineT(s, x, q || w);
+  x.at = T(C.at); x.whom = T(C.whom); x.thing = T(C.thing); x.found = T(C.found); x.lie = T(C.lie); x.lieT = T(C.lieT); x.self = T(C.self); x.did = q ? fem(q, ...C.did) : ''; if (q && W.why[q.id]) x.why = nineWhy(W, x); return x;
+}
+const nineWhy = (W, x) => { const y = W.why[x.q.id]; return y.t || nineT(NINE_WHY[y.k], x, x.q); };
+const nineSay = (S, W, f, qid, m, more) => { const x = nineX(S, W, qid, more); return nineT(f, x, m || x.q || x.w); };
+const nineTrue = (W, i) => W.code[W.c][i], nineSeen = (W, i) => W.chk[i] ? nineTrue(W, i) : nineTrue(W, i) ^ (W.fake === i ? 1 : 0); // the face the player sees now
+const nineFace = (W, i, bit, m) => { const v = NINE_SIGN[W.signs[i]].v[bit]; return Array.isArray(v) ? fem(m, ...v) : v; };
+const nineFit = (W, id) => W.signs.map((_, i) => W.got[i] ? (W.code[id][i] === nineSeen(W, i) ? 1 : -1) : 0);
+const nineOpen = (W, id) => !W.why[id].hid || W.old;
+
+/* --- the deeds of a day --- */
+function nineActs(S, W, who) {
+  if (W.ph !== 'day') return [];
+  const out = [], x = nineX(S, W, W.sus.includes(who) ? who : 0), add = o => out.push({ to: who, ...o, label: nineT(o.label, x, x.q || x.w), note: o.note ? nineT(o.note, x, x.q || x.w) : '' });
+  if (who === 'place') {
+    if (!W.got[1] && !W.lost1) add({ op: 'look', label: 'Осмотреть всё ещё раз', note: 'найдёте вторую примету' });
+    for (const i of [0, 1]) if (W.got[i] && !W.chk[i]) add({ op: `chk${i}`, label: `Проверить примету: ${NINE_SIGN[W.signs[i]].n.toLowerCase()}`, note: 'узнаете, не подстроено ли это' });
+    if (W.sack && !W.sackK) add({ op: 'chks', label: 'Проверить находку', note: 'узнаете, не подбросили ли её' });
+  } else if (who === 'home') {
+    if (W.plan === 'rumor') add({ op: 'well', label: 'Ответить на слух у колодца', note: 'слух умрёт сегодня же' });
+    add({ op: 'guard', label: 'Не спать и караулить', note: W.plan === 'sack' ? 'увидите, кто ходит ночью' : 'если ночью никто не придёт, день пропадёт' });
+  } else if (who === W.w) {
+    if (x.w.gone) return out;
+    if (!W.got[2] && !W.mute) add({ op: 'ask', label: `Расспросить ${wA(x.w)}`, note: '{видел|видела} кого-то той ночью: это третья примета' });
+    if (W.got[2] && !W.chk[2]) add({ op: 'chk2', label: `Проверить, могл${fem(x.w, '', 'а')} ли ${x.w.name} это видеть`.replace('могл ', 'мог '), note: 'узнаете, правду ли вам сказали' });
+    if (!W.old && W.sus.some(id => W.why[id].hid)) add({ op: 'old', label: 'Спросить, кто на вас в обиде', note: 'узнаете, у кого была причина' });
+    if (W.plan === 'hush' && !out.length) add({ op: 'sit', label: 'Посидеть рядом до темноты', note: '{его|её} не тронут' });
+  } else if (W.sus.includes(who) && who !== W.gone) {
+    if (W.plan === 'run' && who === W.c) add({ op: 'hold', label: 'Сторожить у {его|её} двери', note: '{он|она} не уйдёт, и люди увидят, что вы не шутите' });
+    if (!W.was[who]) add({ op: 'was', label: `Узнать, где {был|была} той ночью`, note: `спросите не {его|её}, а соседей` });
+    if (!W.eyes[who]) for (const k of Object.keys(NINE_WAY)) add({ op: k, label: NINE_WAY[k].l, group: 'eyes' });
+  }
+  return out;
+}
+const nineBel = (W, d, fx) => { const v = clamp(W.bel + d, 0, NINE_TOP); if (v !== W.bel) { fx.push({ bel: v - W.bel }); W.bel = v; } };
+// does this way open this person? a stubborn one yields only to a proof
+const nineKey = (W, id, op) => NINE_TEMPER[W.temper[id]].way === op && (W.temper[id] !== 'loyal' || W.was[id] === 'no');
+function nineAct(S, o) {
+  const W = nineW(S); if (!nineOn(S)) return { ok: false, why: 'сейчас искать некого' }; W.at = S.tick;
+  if (W.ph === 'name') return nineName(S, W, o); if (W.ph === 'talk') return nineReply(S, W, o); if (W.ph === 'judge') return nineJudge(S, W, o);
+  if (W.ph === 'ask') return nineAnswer(S, W, o);
+  if (W.ph === 'new') { if (o.op === 'leave') return nineEnd(S, W, 'leave'); if (o.op !== 'seek') return { ok: false, why: 'сначала решите, искать ли' }; W.ph = 'day'; return { ok: true, table: 1 }; }
+  if (W.ph !== 'day') return { ok: false, why: 'день кончился' };
+  if (o.op === 'early') { if (!nineEarly(W)) return { ok: false, why: 'рано: людей созывают не раньше пятого дня' }; W.ph = 'name'; W.plan = null; return { ok: true, name: 1 }; }
+  const A = nineActs(S, W, o.to).find(q => q.op === o.op); if (!A) return { ok: false, why: 'сейчас так не сделать' };
+  const x = nineX(S, W, W.sus.includes(o.to) ? o.to : 0), fx = [], a = x.a, q = x.q, say = (f, m, more) => nineSay(S, W, f, q ? q.id : 0, m, more), res = { ok: true, op: o.op, title: A.label, text: '', fx, who: q ? q.id : o.to === W.w ? W.w : 0 };
+  const find = i => { W.got[i] = 1; fx.push({ sign: i, text: nineFace(W, i, nineSeen(W, i), { sex: 'm' }) }); };
+  const chk = i => { const was = nineSeen(W, i), no = W.fake === i; W.chk[i] = 1; fx.push(no ? { fake: i, text: nineFace(W, i, nineSeen(W, i), { sex: 'm' }) } : { sure: i, text: nineFace(W, i, was, { sex: 'm' }) }); return [no, was]; };
+  if (o.op === 'look') { find(1); res.text = say(NINE_SIGN[W.signs[1]].f[nineSeen(W, 1)]); }
+  else if (o.op === 'chk0' || o.op === 'chk1') { const i = +o.op[3], [no, was] = chk(i), G = NINE_SIGN[W.signs[i]]; res.text = say(no ? G.no[was] : G.ok); }
+  else if (o.op === 'ask') { find(2); res.text = say(NINE_SIGN[W.signs[2]].f[nineSeen(W, 2)], x.w); }
+  else if (o.op === 'chk2') { const [no] = chk(2); res.text = say(no ? NINE_WIT.no : NINE_WIT.ok, x.w); if (no) W.kW = 1; }
+  else if (o.op === 'old') { W.old = 1; res.text = say(NINE_DO.old, x.w); for (const id of W.sus) if (W.why[id].hid) fx.push({ why: id, text: nineSay(S, W, y => `${y.q.name}: ${y.why}`, id) }); }
+  else if (o.op === 'hold') { W.held = 1; nineBel(W, 1, fx); res.text = say(NINE_DO.hold); }
+  else if (o.op === 'chks') { W.sackK = 1; const no = nineSham(W); res.text = say(no ? NINE_DO.sham : NINE_DO.real); fx.push({ found: W.sack, no: no ? 1 : 0, text: W.N[W.sack].name }); if (no) nineBel(W, 1, fx); }
+  else if (o.op === 'sit') res.text = nineSay(S, W, NINE_PLAN.hush.b, 0, x.w);
+  else if (o.op === 'well') res.text = say(NINE_DO.well);
+  else if (o.op === 'guard') {
+    if (W.plan === 'sack' || W.plan === 'hush') { // the shadow gives away one feature more, and it cannot be a false one
+      const i = [2, 1, 0].find(k => !W.got[k]) ?? [2, 1, 0].find(k => !W.chk[k]); res.text = say(NINE_DO.caught);
+      if (W.twist === 'tried') { res.text += ' Это чужой: он пришёл за зерном, а не к вам.'; }
+      else if (i !== undefined) { W.got[i] = W.chk[i] = 1; fx.push({ sure: i, text: nineFace(W, i, nineTrue(W, i), { sex: 'm' }) }); }
+    } else res.text = say(NINE_DO.guard);
+  } else if (o.op === 'was') {
+    const no = q.id === W.c || q.id === W.red, l = NINE_WAS[no ? 'no' : 'ok']; W.was[q.id] = no ? 'no' : 'ok'; res.text = say(l[(W.t0 + W.sus.indexOf(q.id)) % l.length], x.c); fx.push({ was: q.id, no: no ? 1 : 0, text: q.name });
+  } else { // eye to eye: one talk with each, and the way must be right
+    const hit = nineKey(W, q.id, o.op), base = NINE_WAY[o.op] ? o.op : 'soft';
+    if (!hit) { W.eyes[q.id] = 'shut'; res.text = say(NINE_EYES.shut[base]); fx.push({ shut: q.id, text: q.name }); if (q.id !== W.c) nineBel(W, -1, fx); if (!q.gone) bump(q, a, -0.12); }
+    else if (q.id === W.c) { if (W.twist === 'tried') { W.eyes[q.id] = 'tried'; W.kT = 1; res.text = say(NINE_EYES.tried[base]); fx.push({ tried: q.id, text: q.name }); } else { W.eyes[q.id] = 'slip'; res.text = say(NINE_EYES.slip[base]); fx.push({ slip: q.id, text: q.name }); } }
+    else if (q.id === W.red) { W.eyes[q.id] = 'red'; res.text = say(NINE_EYES.red[W.rk]); fx.push({ clear: q.id, text: q.name }); if (!q.gone) bump(q, a, 0.05); }
+    else { W.eyes[q.id] = 'clean'; res.text = say(NINE_EYES.clean[base]); fx.push({ clear: q.id, text: q.name }); }
+  }
+  // the night
+  const P = W.plan, beat = P === 'snow' ? (o.op === 'look' || W.got[1]) : P === 'hush' ? o.to === W.w || o.op === 'guard' : P === 'rumor' ? o.op === 'well' : P === 'sack' ? o.op === 'guard' : P === 'flee' ? o.to === W.run : P === 'run' ? o.op === 'hold' : true, pid = P === 'sack' ? W.sq : P === 'flee' ? W.run : P === 'run' ? W.c : 0;
+  if (P !== 'calm') {
+    const D = NINE_PLAN[P], pfx = []; let d = D.d;
+    if (!beat) { if (P === 'snow') { W.lost1 = 1; pfx.push({ lost: 1 }); } else if (P === 'hush') { W.mute = 1; pfx.push({ mute: 1 }); } else if (P === 'rumor') { W.rum = 1; nineBel(W, -1, pfx); } else if (P === 'sack') { W.sack = W.sq; pfx.push({ sack: W.sq, text: x.found }); } else { W.gone = pid; pfx.push({ gone: pid, text: W.N[pid].name }); } }
+    if (!(beat && (o.op === 'sit' || o.op === 'hold'))) res.other = { k: P, beat: beat ? 1 : 0, text: nineSay(S, W, beat ? D.b : d, pid, pid ? null : x.w), fx: pfx };
+  }
+  W.log.push([W.day, res.title, res.who]); W.plan = null; const ask = NINE_ASKS.includes(W.day) && ninePick(S, W, o.to); if (ask) { W.ask = ask; W.ph = 'ask'; } else W.ph = 'over'; return res;
+}
+const nineEarly = W => W.ph === 'day' && (W.day >= 5 || Object.values(W.eyes).some(e => e === 'slip' || e === 'tried'));
+const nineSham = W => !(W.sack === W.c && W.twist !== 'tried');
+// a day has passed in the world
+function nineNext(S) {
+  const W = nineW(S); if (!W) return { ok: false }; if (!nineOn(S)) return nineEnd(S, W, 'gone'); W.at = S.tick; if (W.ph !== 'over') return { ok: true };
+  if (W.sus.some(id => id !== W.gone && !S._a.has(id)) && !S._a.has(W.c)) return nineEnd(S, W, 'gone');
+  W.day++; if (W.day > NINE_LAST) { W.ph = 'name'; return { ok: true, name: 1 }; }
+  W.plan = W.plans[W.day - 2] || 'calm'; if (W.plan === 'flee' && (W.eyes[W.run] || W.lock || W.gone || !S._a.has(W.run))) W.plan = 'calm';
+  if (W.eyes[W.c] === 'slip' && W.gone !== W.c && !W.lock && !W.held && S._a.has(W.c)) W.plan = 'run'; // he knows that you know
+  if (W.plan === 'hush' && (W.mute || W.got[2] && W.chk[2])) W.plan = 'calm';
+  W.ph = 'day'; return { ok: true };
+}
+
+/* --- the ninth day --- */
+function nineName(S, W, o) {
+  if (o.op !== 'name') return { ok: false, why: 'сейчас надо назвать' };
+  if (!o.to) { W.named = 0; W.how = W.how || ''; const fx = []; if (W.kT) nineBel(W, 1, fx); return nineEnd(S, W, W.kT ? 'peace' : 'blind'); }
+  if (!W.sus.includes(o.to)) return { ok: false, why: 'такого среди четверых нет' }; W.named = o.to; W.used = [];
+  if (W.gone === o.to) { W.fled = 1; W.bel = NINE_TOP; W.yes = 1; return nineEnd(S, W, 'fled'); }
+  // eight neighbours stand before him, those who trust him most are the first to believe
+  // (a small village is not enough: people of the next one come to such a day too)
+  const a = S._a.get(W.a), at = S._g.get(W.g).home, far = m => { const h = S._g.get(m.group)?.home; return h && at ? Math.hypot(h.x - at.x, h.y - at.y) : 1e9; }, come = m => m !== a && m.age >= 14 && !m.captive && m.id !== o.to && m.id !== W.hurt;
+  const own = S._g.get(W.g).members.map(id => S._a.get(id)).filter(m => m && come(m)), guests = own.length < NINE_TOP ? S.agents.filter(m => m.group && m.group !== W.g && come(m)).map(m => [far(m), m]).sort((p, q) => p[0] - q[0] || p[1].id - q[1].id).slice(0, NINE_TOP - own.length).map(q => q[1]) : [];
+  const seat = l => l.sort((p, q) => (q.trust[a.id] || 0) - (p.trust[a.id] || 0) || p.id - q.id); W.jury = [...seat(own), ...guests].slice(0, NINE_TOP).map(m => m.id);
+  W.r = 0; W.ph = 'talk'; return { ok: true, talk: 1 };
+}
+const NINE_ROUND = ['where', 'marks', 'hit', 'why'];
+// what he can put before the people: k fits the question, s how much it moves them (never shown beforehand)
+function nineProofs(S, W) {
+  const id = W.named, x = nineX(S, W, id), out = [], T = s => nineT(s, x, x.q), guilty = id === W.c;
+  if (W.was[id] === 'no') out.push({ op: 'was', k: 'where', s: 2, label: T(`Соседи знают, что {он|она} не {был|была} дома`), icon: 'moon' });
+  if (W.eyes[id] === 'slip') out.push({ op: 'own', k: 'where', s: 1, label: T('{Он проговорился|Она проговорилась} мне {сам|сама}'), icon: 'cup' });
+  if (W.eyes[id] === 'tried') out.push({ op: 'help', k: 'where', s: 2, label: T('{Он сам сказал|Она сама сказала}, что {был|была} там'), icon: 'cup' });
+  W.signs.forEach((s, i) => { if (!W.got[i] || (i === 2 && W.mute)) return; const face = nineSeen(W, i), fit = W.code[id][i] === face, sham = W.fake === i && !W.chk[i];
+    out.push({ op: `s${i}`, k: 'marks', s: fit ? sham ? -2 : W.chk[i] ? 2 : 1 : -1, sure: W.chk[i], label: `${NINE_SIGN[s].n}: ${nineFace(W, i, face, x.q)}`, icon: 'eye', rep: fit ? sham ? 'fake' : W.chk[i] ? 'sure' : 'mark' : 'off' }); });
+  if (W.sack && !(W.sackK && nineSham(W))) out.push({ op: 'sack', k: 'marks', s: W.sack !== id ? -1 : guilty && W.twist !== 'tried' ? 2 : -2, label: T(y => `Под крыльцом у ${wG({ ...W.N[W.sack] })} нашли ${y.found}`), icon: 'key', rep: W.sack !== id ? 'off' : guilty && W.twist !== 'tried' ? 'thing' : 'fake' });
+  if (nineOpen(W, id)) out.push({ op: 'why', k: 'why', s: 1, label: T(y => `Причина: ${y.why}`), icon: 'heart' });
+  return out.filter(p => !W.used.includes(p.op));
+}
+function nineReply(S, W, o) {
+  if (NINE_ROUND[W.r] === 'hit') return nineStruck(S, W, o);
+  const k = NINE_ROUND[W.r], x = nineX(S, W, W.named), P = o.op === 'hush' ? null : nineProofs(S, W).find(p => p.op === o.op), fx = []; if (o.op !== 'hush' && !P) return { ok: false, why: 'этого у вас нет' };
+  // «I slept at home»: a mark by the place answers that too, only weaker than a neighbour's word
+  const near = P && k === 'where' && P.k === 'marks' && P.s > 0, fit = P && P.k === k, d = !P ? -1 : fit ? P.s : near ? 1 : P.k === 'marks' && P.s < 0 ? P.s : 0, rep = !P ? 'hush' : near ? 'mark' : fit || d < 0 ? P.rep || P.op : 'aside';
+  if (P) W.used.push(P.op); nineBel(W, d, fx); W.said = (W.said || []).concat([[k, P ? P.label : '', d]]);
+  const res = { ok: true, was: 'talk', op: o.op, title: P ? P.label : 'Промолчать', text: nineT(NINE_REP[rep], x, x.q), fx, d }; W.r++;
+  if (W.r > 3) { W.yes = W.bel >= NINE_NEED ? 1 : 0; W.ph = 'judge'; } return res;
+}
+// his blow falls on the weakest place the hero has left open
+function nineWeak(W) { const id = W.named, rude = W.sus.find(q => q !== id && q !== W.c && W.eyes[q] === 'shut'); return W.took ? 'took' : W.said0 === id ? 'said' : W.mob === id ? 'mob' : W.sack && W.sack !== id ? 'sack' : W.rum ? 'self' : rude ? 'rude' : 'none'; }
+function nineHitX(S, W) { const x = nineX(S, W, W.named), k = nineWeak(W), o = k === 'sack' ? W.sack : k === 'rude' ? W.sus.find(q => q !== W.named && q !== W.c && W.eyes[q] === 'shut') : 0; return [k, { ...x, sack: x.found.replace(/^ваш /, 'твой '), o: o ? S._a.get(o) || { id: o, ...W.N[o] } : null }]; }
+function nineHitOpts(S, W) {
+  const [k, x] = nineHitX(S, W), H = NINE_HIT[k], T = s => nineT(s, x, x.q), out = []; if (k === 'sack') out.push(W.sackK && nineSham(W) ? { op: 'sure', label: T(H.sure[0]), d: 1, t: T(H.sure[1]), sure: 1 } : { op: 'sure', label: '«Это подбросили»', off: 'вы этого не проверяли' });
+  out.push({ op: 'own', label: T(H.own[0]), d: Math.min(0, H.d + 1), t: T(H.own[1]) }, { op: 'shout', label: NINE_BACK.shout[0], risk: 3, miss: 'сделать хуже', d: 1, bad: H.d - 1, t: NINE_BACK.shout[1], tb: NINE_BACK.shout[2] }); return out;
+}
+function nineStruck(S, W, o) {
+  const A = nineHitOpts(S, W).find(q => q.op === o.op && !q.off), fx = []; if (!A) return { ok: false, why: 'сейчас так не ответить' };
+  const no = A.risk && dramaRoll(S, `nine:${W.a}:${W.t0}:shout`) * 6 < A.risk, d = no ? A.bad : A.d; nineBel(W, d, fx); W.r++; W.said = (W.said || []).concat([['hit', A.label, d]]);
+  return { ok: true, was: 'talk', op: o.op, title: A.label, text: no ? A.tb : A.t, fx, d };
+}
+
+/* --- somebody turns to him in the evening --- */
+function ninePick(S, W, to) {
+  const R = q => dramaRoll(S, `nine:${W.a}:${W.t0}:${W.day}:${q}`), here = id => S._a.has(id) && W.gone !== id, fresh = W.sus.filter(id => here(id) && !W.eyes[id] && id !== to), best = l => l.slice().sort((p, q) => nineFit(W, q).reduce((s, f) => s + f, 0) - nineFit(W, p).reduce((s, f) => s + f, 0) || p - q)[0];
+  const can = { self: () => best(fresh.filter(id => !W.was[id])), chief: () => 1, boy: () => S._a.get(W.a).wealth >= 2 && [W.c, W.red].some(id => !W.was[id]) && 1, mob: () => W.sack && here(W.sack) && !W.eyes[W.sack] ? W.sack : W.day > 4 && best(fresh), gift: () => 1,
+    pal: () => here(W.pal) && W.eyes[W.pal] !== 'shut' && [0, 1, 2].some(i => W.got[i] && !W.chk[i]) ? W.pal : 0 };
+  const l = Object.keys(can).filter(k => !W.q.includes(k)).map(k => [k, can[k]()]).filter(q => q[1]); if (!l.length) return null; const [k, id] = l[Math.floor(R('ask') * l.length)]; W.q.push(k); return { k, id: id === 1 ? 0 : id };
+}
+function nineAskX(S, W) {
+  const A = W.ask, x = nineX(S, W, A.id), okay = W.sus.find(id => id !== W.c && id !== W.red && !W.was[id]) || W.sus.find(id => id !== W.c && id !== W.red); x.o = S._a.get(okay) || { id: okay, ...W.N[okay] }; return x;
+}
+function nineAskView(S, W) { const A = W.ask, x = nineAskX(S, W), Q = NINE_ASK[A.k]; return { id: A.k, who: A.id || (A.k === 'chief' ? (S._g.get(W.g) || {}).leader || 0 : 0), name: { chief: 'Вождь', boy: 'Мальчишка', gift: 'Мешок у двери', mob: 'Трое с палками' }[A.k] || x.q.name, text: nineT(Q.q, x, x.q || x.w), opts: Q.o.map((o, i) => ({ op: `a${i}`, label: nineT(o[0], x, x.q || x.w) })) }; }
+function nineAnswer(S, W, o) {
+  const A = W.ask, i = +String(o.op).slice(1), x = nineAskX(S, W), P = NINE_ASK[A.k].o[i], R = q => dramaRoll(S, `nine:${W.a}:${W.t0}:${W.day}:${q}`); if (!P) return { ok: false, why: 'сейчас так не ответить' };
+  const fx = [], id = A.id, ex = P[2], a = x.a, q = x.q, res = { ok: true, was: 'ask', op: o.op, title: nineT(P[0], x, q || x.w), text: nineT(P[1], x, q || x.w), fx }, was = z => { const no = z === W.c || z === W.red; W.was[z] = no ? 'no' : 'ok'; fx.push({ was: z, no: no ? 1 : 0, text: W.N[z].name }); };
+  if (ex === 'yes') { nineBel(W, 1, fx); W.eyes[id] = 'shut'; fx.push({ shut: id, text: q.name }); if (!q.gone) bump(q, a, -0.1); }
+  else if (ex === 'no') { W.said0 = id; }
+  else if (ex === 'lock') { W.lock = 1; nineBel(W, -1, fx); fx.push({ lock: 1 }); } else if (ex === 'word') nineBel(W, 1, fx); else if (ex === 'vouch') was(x.o.id);
+  else if (ex === 'pay') { a.wealth = Math.max(0, a.wealth - 1); fx.push({ grain: -1 }); const l = [W.c, W.red].filter(z => !W.was[z]); was(l[Math.floor(R('boy') * l.length)]); }
+  else if (ex === 'stop') { nineBel(W, -1, fx); if (!q.gone) { bump(q, a, 0.3); bond(S, q, a, 'debt', `${fem(a, 'заступился', 'заступилась')} за меня ночью`, 0.5); }
+    if (id === W.red) { W.eyes[id] = 'red'; res.text += ' ' + nineT(NINE_EYES.red[W.rk], x, q); fx.push({ clear: id, text: q.name }); } else if (id === W.c && W.twist === 'tried') { W.eyes[id] = 'tried'; W.kT = 1; res.text += ' ' + nineT(NINE_EYES.tried.soft, x, q); fx.push({ tried: id, text: q.name }); } else if (id === W.c) res.text += nineT(' «Дома я {был|была}. Веришь?»', x, q); else was(id); }
+  else if (ex === 'go') { nineBel(W, 1, fx); W.mob = id; W.eyes[id] = W.eyes[id] || 'shut'; fx.push({ shut: id, text: q.name }); if (!q.gone) { bump(q, a, -0.4); bond(S, q, a, 'enemy', `${fem(a, 'пришёл', 'пришла')} ко мне с палками`, 0.6); } }
+  else if (ex === 'leave') { if (W.lock) res.text = 'Они делают. А утром извиняются, глядя в землю.'; else { W.gone = id; fx.push({ gone: id, text: q.name }); } }
+  else if (ex === 'take') { W.took = 1; a.wealth += 4; fx.push({ grain: 4 }); } else if (ex === 'show') nineBel(W, 1, fx);
+  else if (ex === 'wait') { const z = [2, 1, 0].find(j => !W.chk[j] && !(j === 2 && W.mute)); if (R('gift') < 0.5 && z !== undefined && W.twist !== 'tried') { W.got[z] = W.chk[z] = 1; res.text = 'Под утро к мешку кто-то подходит. Лица не видно, но кое-что вы разглядели.'; fx.push({ sure: z, text: nineFace(W, z, nineTrue(W, z), { sex: 'm' }) }); } else res.text = 'Под утро вы закрываете глаза. Только на миг. Мешка уже нет.'; }
+  else if (ex === 'trust') { const z = [0, 1, 2].find(j => W.got[j] && !W.chk[j]), no = W.fake === z, lie = id === W.c && W.twist !== 'tried'; W.tip[z] = (lie ? !no : no) ? 'no' : 'ok'; res.text += ` «${NINE_SIGN[W.signs[z]].n}? ${W.tip[z] === 'no' ? 'Подстроено, голову даю' : 'Всё верно, я смотрел' + fem(q, '', 'а')}».`; fx.push({ tip: z, no: W.tip[z] === 'no' ? 1 : 0, text: q.name }); }
+  W.ask = null; W.ph = 'over'; return res;
+}
+function nineOpts(S, W) {
+  const x = nineX(S, W, W.named), kinn = kinOf(S, x.q).filter(m => m.age >= 14 && m.group === x.q.group).length, need = W.kind === 'barn' ? W.lost * 1.5 : 10, kinW = kinOf(S, x.q).filter(m => m.group === x.q.group).reduce((s, m) => s + Math.max(0, m.wealth - 4), 0), pay = Math.round(Math.min(need, Math.max(0, x.q.wealth - 1) + kinW * 0.5) * 10) / 10;
+  const y = { ...x, pay, kinn }, l = W.yes ? ['vira', 'exile', ...(W.kind === 'barn' ? [] : ['blood']), 'spare'] : ['bow', 'night'];
+  return l.filter(k => k !== 'vira' || pay >= 1).map(k => ({ op: k, label: nineT(NINE_JUDGE[k].l, y, x.q), note: nineT(NINE_JUDGE[k].n, y, x.q), bad: k === 'blood' || k === 'night', pay }));
+}
+function nineJudge(S, W, o) { const A = nineOpts(S, W).find(q => q.op === o.op); if (!A) return { ok: false, why: 'сейчас так не решить' }; W.pay = A.pay; if (o.op === 'night') return nineEnd(S, W, dramaRoll(S, `nine:${W.a}:${W.t0}:night`) < 0.5 ? 'kill' : 'miss'); return nineEnd(S, W, o.op); }
+const nineQuit = S => nineOn(S) ? nineEnd(S, nineW(S), 'quit') : { ok: false };
+const nineLapse = S => { const W = nineW(S); if (nineOn(S)) { if (S.tick - W.at > 25) nineEnd(S, W, W.ph === 'new' ? 'leave' : 'quit'); } else nineComes(S); };
+
+/* --- the end, and it is real --- */
+function nineEnd(S, W, how) {
+  const H = S.hero, x = nineX(S, W, W.named || W.c), { a, q } = x, g = S._g.get(W.g), after = [], hid = [], last = H.nines[H.nines.length - 1], guilty = W.named === W.c, right = W.twist === 'tried' ? (W.named === W.c ? 'tried' : 'wrong') : guilty ? 'right' : 'wrong', T = (s, m) => nineT(s, x, m || q), ok = q && !q.gone;
+  last.how = how; last.who = W.named || 0; last.c = W.twist === 'tried' ? 0 : W.c; last.right = right;
+  let ev; const say = (kind, text, big) => { ev = (big ? log : note)(S, kind, text, a.x, a.y, g ? g.hue : 0, { who: [a.id, W.named].filter(Boolean), gs: g ? [g.id] : [] }); return ev.id; };
+  const kill = () => { const L = kinOf(S, q), id = say('revenge', `${a.name} ${fem(a, 'убивает', 'убивает')} ${wA(q)}: ${how === 'kill' ? 'ночью, без суда' : 'кровь за кровь, при всей деревне'}`, true); bio(S, a, 'murder', `Своими руками убивает ${wA(q)}`, id); bio(S, q, 'death', `${fem(q, 'Убит', 'Убита')}: ${a.name} считает ${fem(q, 'его виновным', 'её виновной')}`, id); S.stats.murders = (S.stats.murders || 0) + 1;
+    for (const m of L) { bond(S, m, a, 'enemy', `${fem(a, 'убил', 'убила')} ${wA(q)}`, 0.9, false, id); bump(m, a, -0.5); if (!m.feud || m.feud.done) m.feud = { g: g ? g.id : 0, gname: g ? g.name : '', L: a.id, Lname: a.name, t: S.tick, v: q.name, rel: m.mother === q.id || m.father === q.id ? (q.sex === 'f' ? 'мать' : 'отца') : 'родича', personal: a.id, ev: cite(S, id) }; }
+    removeAgent(S, q, 'killed'); return L.filter(m => m.age >= 14); };
+  const out = (m, why) => { const id = say('exile', `${m.name} ${fem(m, 'изгнан', 'изгнана')} из «${g.name}»: ${why}`, true); bio(S, m, 'exiled', `${fem(m, 'Изгнан', 'Изгнана')} из «${g.name}»: ${why}`, id); m.exiledFrom = g.id; (m.exiled = m.exiled || {})[g.id] = S.tick; const L = S._a.get(g.leader); if (L && L !== m) returnGoal(S, m, g, L, id, 'exile'); leave(S, m, 'move'); m.x += 40; };
+  const C = NINE_CASE[W.kind];
+  if (how === 'vira' && ok) { let due = W.pay; const take = m => { const v = Math.min(due, Math.max(0, m.wealth - (m === q ? 1 : 4))); m.wealth -= v; due -= v; }; take(q); for (const m of kinOf(S, q)) if (due > 0 && m.group === q.group) take(m); const got = Math.round((W.pay - due) * 10) / 10; a.wealth += got; bond(S, q, a, 'rival', `${fem(a, 'взял', 'взяла')} с меня виру при всех`, 0.45); bump(q, a, -0.2); say('case', `${q.name} платит ${wD(a)} виру: ${T(x.whom)}, решили при всех`); after.push(T(`Мешки приносят к вечеру. {Он сам несёт|Она сама несёт} последний и ставит его чуть громче, чем надо.`)); }
+  else if (how === 'exile' && ok) { bond(S, q, a, 'enemy', `из-за ${fem(a, 'него', 'неё')} меня выгнали`, 0.7); out(q, `${T(x.whom)}, решили при всех`); after.push(T(`${q.name} уходит до темноты. Собака бежит за {ним|ней} до брода и возвращается.`)); }
+  else if (how === 'blood' && ok) { const L = kill(); after.push(L.length ? `${L.slice(0, 2).map(m => m.name).join(' и ')} ${L.length > 1 ? 'не плачут. Смотрят' : fem(L[0], 'не плачет. Смотрит', 'не плачет. Смотрит')} на вас и запомина${L.length > 1 ? 'ют' : 'ет'}.` : 'Плакать по нему некому. Копать пришлось вам.'.replace('нему', fem(q, 'нему', 'ней'))); }
+  else if (how === 'spare' && ok) { bump(q, a, 0.6); bond(S, q, a, 'debt', `${fem(a, 'простил', 'простила')} меня при всех`, 0.8); a.rep = clamp((a.rep || 0) + 0.12, -1, 1); if (g) for (const id of g.members) { const m = S._a.get(id); if (m && m !== a && m !== q) bump(m, a, 0.05); } after.push(T(`${q.name} хочет что-то сказать и не может. Утром у вашей двери наколоты дрова.`)); say('reconcile', `${a.name} прощает ${wA(q)} при всей деревне`); }
+  else if (how === 'fled') { if (S._a.has(W.named) && S._a.get(W.named).group === W.g && W.named !== (g && g.leader)) out(S._a.get(W.named), 'ушёл сам, не дождавшись суда'.replace('ушёл сам', fem(q, 'ушёл сам', 'ушла сама'))); after.push(T(`В пустом доме находят остывшую кашу. {Он уходил|Она уходила} быстро.`)); }
+  else if (how === 'bow') { if (ok) { bond(S, q, a, 'enemy', `${fem(a, 'назвал', 'назвала')} меня виновн${fem(q, 'ым', 'ой')} при всех`, 0.6); bump(q, a, -0.35); } a.rep = clamp((a.rep || 0) - 0.1, -1, 1); after.push('Вас ещё долго будут узнавать по этому дню.'); say('case', `${a.name} винит ${wA(q)} при всех, но доказать не может`); }
+  else if (how === 'kill' && ok) { kill(); if (g && S._a.has(a.id) && a.group === g.id && g.leader !== a.id) { out(a, `${fem(a, 'убил', 'убила')} без суда`); after.push('Вас не бьют и не держат. Просто ждут, пока вы соберёте вещи.'); } }
+  else if (how === 'miss') { if (ok) { bond(S, q, a, 'enemy', `${fem(a, 'пришёл', 'пришла')} ко мне ночью с топором`, 0.9); bump(q, a, -0.6); } a.rep = clamp((a.rep || 0) - 0.2, -1, 1); a.wealth = Math.max(0, a.wealth - Math.min(4, a.wealth * 0.3)); after.push('Вас держат до утра и отпускают. За разбитую дверь вы платите зерном.'); }
+  else if (how === 'peace') { a.rep = clamp((a.rep || 0) + 0.1, -1, 1); if (S._a.has(W.c)) { const t = S._a.get(W.c); bump(t, a, 0.5); bond(S, t, a, 'debt', `${fem(a, 'не дал', 'не дала')} меня оговорить`, 0.7); after.push(nineT('{Он|Она} стоит в толпе и плачет. Соседи думают, от холода.', x, t)); } }
+  else if (how === 'blind') after.push('Люди расходятся молча. По дороге каждый думает на своего.'); else if (how === 'quit') after.push('Соседи больше не спрашивают. Вы тоже.'); else if (how === 'leave') after.push(W.kind === 'barn' ? 'Амбар вы поставите новый. Дверь у него будет открываться в обе стороны.' : 'Люди решают, что вы всё знаете и ждёте. Одному из них от этого хуже, чем от любого суда.');
+  if (W.kind === 'beat' && S._a.has(W.hurt) && !['gone', 'quit', 'leave'].includes(how) && (guilty || how === 'peace')) after.push(nineT(`На десятый день ${x.v.name} открывает глаза и просит пить.`, x)); // else the end tells it with the truth
+  const y = { ...nineX(S, W, W.c), why0: '' }; { const s = nineWhy(W, y); y.why0 = s[0].toUpperCase() + s.slice(1); }
+  const told = !['gone', 'quit', 'leave'].includes(how);
+  if (told) { hid.push(`${W.twist === 'tried' ? '' : `${T(x.whom)[0].toUpperCase()}${T(x.whom).slice(1)}? `}${nineT(NINE_TWIST[W.twist], y, y.q)}`); if (W.fake >= 0 && !W.chk[W.fake]) hid.push(`Примета «${NINE_SIGN[W.signs[W.fake]].n.toLowerCase()}» была ложной.`); if (W.was[W.red] === 'no' && W.eyes[W.red] !== 'red') hid.push(nineSay(S, W, z => `${z.q.name} ${NINE_RED[W.rk]}.`, W.red)); if (W.sack && !(W.sack === W.c && W.twist !== 'tried')) hid.push(`Находку под крыльцо ${wD(W.N[W.sack])} подбросили.`); }
+  const E = NINE_END[`${right}:${how}`] || NINE_END[`wrong:${how}`] || NINE_END[how]; W.ph = 'end'; W.plan = null;
+  W.end = { how, c: told && W.twist !== 'tried' ? W.c : 0, right: told ? right : '', key: `${right}:${how}`, name: T(E[0]), line: T(E[1]), after, hid, back: told && how !== 'peace' && !guilty ? nineT(C.back, x) : '', ok: right === 'right' && W.yes && how !== 'fled' || how === 'peace' ? 1 : 0, half: right === 'right' && how === 'fled' ? 1 : 0 };
+  bio(S, a, 'case', { peace: `Девять дней ${fem(a, 'искал', 'искала')} виновного и ${fem(a, 'сказал', 'сказала')}: никто`, blind: `Девять дней ${fem(a, 'искал', 'искала')} виновного и не ${fem(a, 'нашёл', 'нашла')}`, quit: `${fem(a, 'Бросил', 'Бросила')} искать виновного`, leave: `${fem(a, 'Решил', 'Решила')} не искать виновного`, gone: 'Поиски виновного прервались' }[how] || `Девять дней ${fem(a, 'искал', 'искала')} виновного и ${fem(a, 'назвал', 'назвала')} ${wA(q)}`, ev && ev.id);
+  wncBack(S, 'quit'); return { ok: true, end: 1, how };
+}
+
+/* --- what the page may know --- */
+function nineView(S) {
+  const W = nineW(S); if (!W) return null; const x = nineX(S, W, 0), T = s => nineT(s, x, x.w), C = NINE_CASE[W.kind], pid = W.plan === 'sack' ? 0 : W.plan === 'flee' ? W.run : W.plan === 'run' ? W.c : 0;
+  const who = id => { const y = nineX(S, W, id), m = y.q, fit = nineFit(W, id), tm = NINE_TEMPER[W.temper[id]]; return { id, name: m.name, sex: m.sex, age: m.age ? Math.floor(m.age) : 0, gone: W.gone === id || !!m.gone, temper: fem(m, ...tm.w), tip: nineT(tm.tip, y, m), marks: W.signs.map((s, i) => ({ text: nineFace(W, i, W.code[id][i], m), fit: fit[i] })),
+    why: nineOpen(W, id) ? y.why : NINE_NONE, known: nineOpen(W, id) ? 1 : 0, was: W.was[id] || '', eyes: W.eyes[id] || '', red: W.eyes[id] === 'red' ? nineT(NINE_RED[W.rk], y, m) : '', sack: W.sack === id ? y.found : '', all: fit.every(f => f >= 0) && fit.some(f => f > 0) ? 1 : 0, acts: nineActs(S, W, id), has: { where: W.was[id] === 'no' ? 2 : W.eyes[id] === 'slip' || W.eyes[id] === 'tried' || fit.some((f, i) => f > 0 && W.chk[i]) ? 1 : 0, marks: fit.some((f, i) => f > 0 && W.chk[i]) ? 2 : fit.some(f => f > 0) ? 1 : 0, why: nineOpen(W, id) ? 2 : 0 } }; };
+  const v = { day: W.day, last: NINE_LAST, ph: W.ph, kind: W.kind, a: W.a, hero: x.a.name, hurt: W.hurt, title: T(C.title), open: T(C.open), whom: T(C.whom), at: x.at, need: NINE_NEED, top: NINE_TOP, bel: W.bel, crowd: NINE_CROWD[W.bel],
+    signs: W.signs.map((s, i) => ({ i, k: s, n: NINE_SIGN[s].n, got: W.got[i], sure: W.chk[i], tip: W.tip[i] && !W.chk[i] ? { ok: W.tip[i] === 'ok' ? 1 : 0, by: W.N[W.pal].name } : null, text: W.got[i] ? nineFace(W, i, nineSeen(W, i), { sex: 'm' }) : '', lost: i === 1 && W.lost1 ? 1 : i === 2 && W.mute ? 1 : 0, from: i === 2 ? x.w.name : '' })),
+    people: W.sus.map(who), wit: { id: W.w, name: x.w.name, sex: x.w.sex, mute: W.mute, gone: !!x.w.gone, acts: nineActs(S, W, W.w) }, place: nineActs(S, W, 'place'), home: nineActs(S, W, 'home'), early: nineEarly(W) ? 1 : 0, lock: W.lock ? 1 : 0, sackK: W.sack && W.sackK ? (nineSham(W) ? 'no' : 'ok') : '',
+    plan: W.plan ? { k: W.plan, icon: NINE_PLAN[W.plan].i, text: nineSay(S, W, NINE_PLAN[W.plan].t, pid, pid ? null : x.w), tip: nineSay(S, W, NINE_PLAN[W.plan].tip, pid, pid ? null : x.w), who: pid } : null, log: W.log.map(([n, me, id]) => ({ n, me, who: id })), end: W.end || null };
+  v.clash = W.got.every(Boolean) && !v.people.some(p => p.all) ? 1 : 0;
+  if (W.ph === 'ask') v.ask = nineAskView(S, W);
+  if (W.ph === 'talk' && NINE_ROUND[W.r] === 'hit') { const [k, y] = nineHitX(S, W); v.talk = { r: W.r, who: W.named, name: y.q.name, hit: 1, text: nineT(NINE_HIT[k].q, y, y.q), ask: 'Это удар по вам. Что ответите?', opts: nineHitOpts(S, W).map(o => ({ op: o.op, label: o.label, risk: o.risk || 0, miss: o.miss || '', sure: o.sure || 0, off: o.off || '' })) }; }
+  else if (W.ph === 'talk') { const k = NINE_ROUND[W.r], L = NINE_LINE[k], y = nineX(S, W, W.named); v.talk = { r: W.r, who: W.named, name: y.q.name, text: nineT(L.q[(W.t0 + W.r) % L.q.length], y, y.q), ask: nineT(L.ask, y, y.q), opts: nineProofs(S, W).map(p => ({ op: p.op, label: p.label, icon: p.icon, sure: p.sure || 0 })) }; }
+  if (W.jury && W.jury.length === NINE_TOP) v.jury = W.jury.map(id => ({ id, name: (S._a.get(id) || { name: '' }).name }));
+  if (W.ph === 'judge') v.judge = { who: W.named, yes: W.yes, text: nineT(W.yes ? NINE_VERD.yes : NINE_VERD.no, nineX(S, W, W.named)), opts: nineOpts(S, W) };
+  return v;
+}
 /* ---------- Ш1 «Слова»: one register for every word a person gives (кампания v2, docs/ARCHITECTURE_V2.md) ---------- */
 // In campaign v2 a person's word is one of the five capitals: what he promised, to whom, before whom and by when.
 // The world already kept some words, each in its own place: a ряд (S.deals, 58-ryad), the hero's promise to the
@@ -17971,12 +18460,12 @@ function storyWhy(S, ev, a, fam, lin) {
 function storyOf(S, id, limit = 80) {
   const a = personOf(S, id); if (!a) return [];
   const fam = familyOf(S, a), lin = a.lin || a.linId || null, out = [], seen = new Set();
-  const take = ev => { if (seen.has(ev.id)) return; seen.add(ev.id); const why = storyWhy(S, ev, a, fam, lin); if (why) out.push({ ev, why, rel: why === 'family' ? relOf(ev, fam) : undefined }); };
+  const take = (ev, own) => { if (seen.has(ev.id)) return; seen.add(ev.id); const why = storyWhy(S, ev, a, fam, lin) || own; if (why) out.push({ ev, why, rel: why === 'family' ? relOf(ev, fam) || (ev.rel && ev.who ? [ev.rel, ev.who[0]] : undefined) : undefined }); };
   for (const ev of S.events) take(ev);
   for (const k in S.evArch || {}) take(S.evArch[k]);
   // ИВ1: the hero's family pages (a child born or dead, a husband or a wife dead) live in his memory, not the archive
   const H = S.hero;
-  if (H && H.mem && H.id === id) for (const k in H.mem) if (+k < 0) take(Object.assign({ id: +k }, H.mem[k]));
+  if (H && H.mem && H.id === id) for (const k in H.mem) if (+k < 0) take(Object.assign({ id: +k }, H.mem[k]), 'family'); // always his: a wife is no longer in the family's list once she is dead, nor in his village once he has left it
   out.sort((x, y) => (y.ev.t - x.ev.t) || (y.ev.id - x.ev.id));
   return out.slice(0, limit);
 }
@@ -20718,9 +21207,10 @@ function scenesDay(S) {
 // «Меньше остановок»: does this scene stop the clock? What is over by tomorrow (days: 1 or 2) or marked now: 1 — a fire,
 // a debt due the day after — does; so does the next moment of a thing the player himself has just taken up (follow),
 // unless the clock has stopped these days for something else. The rest waits aside for SCENE_WAIT days, on the page's list of what waits for his word, and opens when he wishes.
-function sceneNow(S, def) {
+function sceneNow(S, def, c) {
   if (def.now || (def.days || ASK_DAYS.scene) <= 2) return true;
   const p = def.follow && S.scenes && S.scenes.done[0];
+  if (p && def.tale && (p.c || {}).tale !== c.tale) return false; // a step of an old tale two days after a housewarming is no answer to it
   return !!(p && p.opt && !p.late && S.tick - p.end <= SCENE_GAP && (p.now || S.tick - (S.hero.stopT ?? -1e9) > SCENE_GAP));
 }
 // cast the roles, check the world, ask the hero
@@ -20747,7 +21237,7 @@ function sceneOpen(S, def, c, a) {
   const opts = can.map(o => [o.id, sceneText(S, sc, sceneSay(sc, 'label', o.label, o.id)), sceneText(S, sc, sceneSay(sc, 'then', o.then, o.id)), sceneGives(S, sc, o, a)]);
   sc.id = ++Z.id; Z.last = S.tick;
   if (def.cool) (Z.cool || (Z.cool = {}))[def.key] = S.tick;
-  const who = sc.cast[def.who || Object.keys(sc.cast)[0]], now = sceneNow(S, def);
+  const who = sc.cast[def.who || Object.keys(sc.cast)[0]], now = sceneNow(S, def, c);
   if (now) sc.now = 1;
   const x = ask(S, 'scene', { title: sceneText(S, sc, sceneSay(sc, 'title', def.title)), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean), about: scenePlain(S, sc), opts, def: dflt, scene: sc.id, who,
     ...(now ? { until: S.tick + (def.days || ASK_DAYS.scene) } : { until: S.tick + SCENE_WAIT, side: 1 }), ev: c.ev, ...(def.tale ? { tale: taleTag(S, c.tale) } : c.mark && taleTag(S, c.mark) ? { tale: { ...taleTag(S, c.mark), echo: 1 } } : {}) });
@@ -21747,16 +22237,17 @@ const SCENE_PLAIN = {
   /* the yard */
   'yard.kinword': '{kin} живёт в другой деревне, и там плохой год. Прямо о помощи не просит, но намекает. Помочь или нет — решать вам.',
   'yard.mischief': 'Ваш ребёнок нашкодил у соседей, и {nb} хочет, чтобы вы с этим разобрались. От ответа зависит и мир с соседями, и то, чему научится ребёнок.',
+  'yard.threshold': 'Вы построили свой дом: больше не нужно жить в шалаше или у чужих. Сегодня вся деревня увидит, кого вы первым позовёте в гости, — по этому и поймут, с кем вы.',
   'yard.parent': '{old} стареет и уже не справляется {old?один|одна}. Гордость не даёт попросить помощи, но она нужна.',
-  'heart.look': '{dear} ухаживает за вами, хотя вы в браке. {sp} это замечает. Можно остановить всё сейчас, а можно рискнуть семьёй.',
-  'heart.choose': 'У вас тайные встречи с {dear.ins}. {dear} больше не хочет скрываться и требует решить, что будет дальше. {sp} уже подозревает.',
+  'heart.look': '{dear} ухаживает за вами, хотя вы в браке. {sp?Ваш муж|Ваша жена} {sp} это замечает. Можно остановить всё сейчас, а можно рискнуть семьёй.',
+  'heart.choose': 'У вас тайные встречи с {dear.ins}. {dear} больше не хочет скрываться и требует решить, что будет дальше. {sp?Ваш муж|Ваша жена} {sp} уже подозревает.',
   'well.talk': '{foe} рассказывает соседям о вас плохое. {friend} предупреждает вас. Если это не остановить, вам станут меньше доверять.',
   'debt.come': 'Когда-то вы помогли {ower.dat}. Теперь {ower} хочет расплатиться и больше не чувствовать себя обязанн{ower?ым|ой}.',
   'rival.harm': 'Ночью кто-то испортил ваше зерно. Вы в ссоре с {foe.ins} и думаете на {foe?него|неё}, но доказательств нет. Можно обвинить, отомстить или не искать виноватого.',
   'camp.pot': 'Сейчас каждый прячет свою еду от остальных. {cook} предлагает сложить всё вместе и готовить на всех. Общий котёл надёжнее в голод, но своим придётся поделиться.',
   'yard.sworn': '{bro} предлагает стать вам {bro?названым братом|названой сестрой}: помогать друг другу во всём, как родные. Это очень сильная связь, но чужие враги и беды тоже станут вашими.',
   'yard.orphan': '{young} {young?остался|осталась} без родителей и ищет дом. Просит взять {young?его|её} к себе. Кормить придётся вам, зато в доме появится помощник.',
-  'yard.spouse': '{sp} боится, что семье не хватит еды: вы пообещали зерно другим людям. Хочет, чтобы такие вещи вы решали вместе.',
+  'yard.spouse': '{sp?Ваш муж|Ваша жена} {sp} боится, что семье не хватит еды: вы пообещали зерно другим людям. Хочет, чтобы такие вещи вы решали вместе.',
   'confidence.sack': '{neighbor} {neighbor?пришёл|пришла} за обещанным зерном и просит никому об этом не говорить: стыдно, что семью нечем кормить. В эту минуту к вам стучится гость.',
   'confidence.price': 'По деревне ходит неправда о человеке, чью тайну вы обещали хранить. Вы можете его защитить, но для этого придётся выдать тайну.',
 
@@ -21852,7 +22343,7 @@ const scenePlain = (S, sc) => sceneText(S, sc, SCENE_PLAIN[sc.key]);
 // It is drawn from the same list of effects that will be carried out, so it cannot promise what will not be. What the
 // hero cannot know is not said: an effect written as a function may hang on a hidden truth and is read only where it is
 // known not to; the odds that hang on one are veiled; the stones keep their own counsel.
-const PLAIN_READ = new Set(['court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender']);
+const PLAIN_READ = new Set(['yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender']);
 const PLAIN_VEIL = new Set(['rival.harm:a', 'mark.seer:b', 'tale.feud.parley:a', 'tale.feud.parley:b', 'mark.given:a', 'mark.given:b', 'mark.given:c']);
 const PLAIN_BOND = { friend: ['{} станет другом', 'good'], sworn: ['с {ins} вы станете как родные', 'good'], debt: ['{} будет у вас в долгу', 'good'], rival: ['{} затаит обиду', 'bad'], enemy: ['{} станет врагом', 'bad'] };
 const plainOdds = p => (p >= 0.9 ? 'почти наверняка получится' : p >= 0.62 ? 'скорее получится' : p >= 0.42 ? 'пятьдесят на пятьдесят' : p >= 0.2 ? 'скорее не получится' : 'почти наверняка не получится');
@@ -23064,6 +23555,54 @@ sceneAdd({
   ],
   def: 'a', days: 3
 });
+
+/* 13. The hero's own first house: who goes in first */
+// Found by hand play: the first aim of a life came true during a fast run and nobody said a word. Not a request of the
+// village (not ambient): it comes within the month he moves in, stops the clock, and happens once in a life. By custom a
+// guest, not the master, steps over a new threshold first, and the whole village sees whom he has chosen.
+sceneAdd({
+  key: 'yard.threshold', now: 1, who: 'fr', near: ['fr', 'far'],
+  when(S, a) {
+    if (!a.house || a.lodger || echoMem(S, `threshold:${a.id}`)) return null;
+    const g = yardGroup(S, a), h = g && houseOf(g, a.house); if (!h || h.ruined || (h.owner !== a.id && h.owner !== a.spouse)) return null;
+    const got = (a.bio || []).filter(b => b[1] === 'house' && / свой дом /.test(b[2]));
+    if (got.length !== 1 || got[0][0] <= (S.hero.since || 0) || S.tick - got[0][0] > 30) return null;
+    const M = mirAdults(S, g, a).filter(m => m.id !== a.spouse && m.id !== g.leader && m.house !== a.house).sort((x, y) => (y.trust[a.id] || 0) - (x.trust[a.id] || 0) || x.id - y.id);
+    if (M.length < 3) return null;
+    const foe = m => [bondOf(m, a), bondOf(a, m)].some(b => b && (b[0] === 'rival' || b[0] === 'enemy')), fr = M.find(m => !foe(m)); if (!fr) return null;
+    // a wife or a husband who rules the village lives in this very house: no guest
+    const far = M.slice().reverse().find(m => m !== fr && foe(m)) || M.slice().reverse().find(m => m !== fr), head = g.leader !== a.id && g.leader !== a.spouse && S._a.has(g.leader) && (S._a.get(g.leader).trust[a.id] || 0) > -0.6 ? g.leader : null;
+    const v = yardNum(Math.min(2, 0.5 + M.length * 0.1)), sp = yardSpouse(S, a);
+    return { fr: fr.id, far: far.id, head, house: h.id, x: h.x, y: h.y, v, vt: fmtM(v), cold: foe(far) ? 2 : (far.trust[a.id] || 0) < 0 ? 1 : 0, sp: sp ? 1 : 0, all: M.map(m => m.id) };
+  },
+  roles: { hero: 'hero', fr: (S, c) => c.fr, far: (S, c) => c.far },
+  at: (S, c) => ({ x: c.x, y: c.y }),
+  need: (S, c) => (S._a.get(S.hero.id).house === c.house ? '' : 'дом уже не ваш'),
+  prep(S, c, sc, a) { S.scenes.mem[`threshold:${a.id}`] = 1; if (!c.head) return;
+    sc.cast.head = c.head; // and the two who like the chief least: they will not forgive the hero such a guest
+    c.all.filter(id => id !== c.fr && id !== c.far && (S._a.get(id).trust[c.head] || 0) < -0.05).sort((x, y) => S._a.get(x).trust[c.head] - S._a.get(y).trust[c.head] || x - y).slice(0, 2).forEach((id, i) => { sc.cast['s' + (i + 1)] = id; });
+  },
+  title: 'Ваша изба готова. Кто войдёт первым?',
+  why: (S, c) => ['дверь ещё скрипит, в углу стружка, крыша не течёт — проверяли ведром', 'по обычаю первым порог переступает не хозяин, а гость, которого он позовёт', c.head ? 'у крыльца уже стоят люди, и {head} среди них — смотрит на небо, будто {head?зашёл|зашла} случайно' : 'у крыльца уже стоят люди и делают вид, что просто проходили мимо'],
+  opts: [
+    { id: 'a', label: 'Позвать {fr.acc}: {fr?он|она} вам ближе всех', then: 'Друг станет ещё ближе. Остальные увидят, на кого вы опираетесь.',
+      do: [['trust', 'fr', 'hero', 0.15], ['bond', 'fr', 'hero', 'friend', '{hero?позвал|позвала} меня первым гостем в новый дом', 0.5]],
+      say: '{fr} снимает обувь ещё на крыльце, входит и говорит: «Тепло». Больше ничего и не нужно' },
+    { id: 'b', label: 'Позвать главу: пусть {head} войдёт {head?первым|первой}', then: '{head} это оценит. Кто главу не любит, оценит тоже, по-своему.',
+      need: (S, c) => !!c.head && S._a.has(c.head) && S._a.get(c.head).group === S._a.get(S.hero.id).group,
+      do: (S, c, sc) => [['trust', 'head', 'hero', 0.15], ...['s1', 's2'].filter(r => sc.cast[r]).map(r => ['trust', r, 'hero', -0.08])],
+      say: '{head} входит, стучит по стене кулаком и объявляет: «Стоит». В деревне это считается похвалой' },
+    { id: 'c', label: (S, c) => (c.cold ? `Позвать {far.acc}, с кем вы ${c.cold > 1 ? 'в ссоре' : 'не ладите'}` : 'Позвать {far.acc}, с кем вы почти не говорили'), then: 'Войдёт — считайте, что поладили. Откажется — это увидят все.',
+      roll: { p: (S, c, sc, a) => clamp(0.55 + trustOf(S, S._a.get(sc.cast.far), a) * 0.5 + (a.rep || 0) * 0.4, 0.2, 0.85),
+        win: [['trust', 'far', 'hero', 0.25], ['rep', 'hero', 0.02]], winSay: '{far} долго вытирает ноги о порог, которого вчера ещё не было. Потом входит и сидит до темноты',
+        lose: [['trust', 'far', 'hero', -0.05], ['rep', 'hero', -0.02]], loseSay: '{far} хвалит дверь, хвалит крышу и уходит домой. Порога {far?он|она} так и не {far?переступил|переступила}, и это видели все' } },
+    { id: 'd', label: 'Позвать всех сразу и накрыть стол ({=vt} зерна)', then: 'Дорого для одного вечера. Зато в гостях у вас побывает каждый двор.', need: (S, c, sc, a) => a.wealth >= c.v + 1,
+      do: [['spend', 'hero', '=v'], ['trustAll', '=all', 'hero', 0.05], ['rep', 'hero', 0.03]], say: 'В избу набивается вся деревня. Одну лавку ломают, вместо неё приносят две' },
+    { id: 'e', label: (S, c) => (c.sp ? 'Никого не ждать: войти самим, всей семьёй' : 'Никого не звать: войти {hero?самому|самой}'), then: 'Тихо и даром. Люди у крыльца пожмут плечами и разойдутся.',
+      do: [['trust', 'fr', 'hero', -0.03]], say: (S, c) => (c.sp ? '{hero} с семьёй входит в дом, закрывает дверь, и впервые никто не дышит им в спину' : '{hero} входит, закрывает дверь и долго слушает, как тихо бывает под своей крышей') }
+  ],
+  def: 'e', days: 4
+});
 /* ---------- Случаи сезона: что бывает, пока герой занят своим делом (модель m83) ---------- */
 // The author played «Дело на сезон»: «the direction is right, but it is all too crude, too little variety». A season was
 // one choice and one line of result. Now, while the hero does his season's work, things happen to him — not invented
@@ -23074,6 +23613,8 @@ sceneAdd({
 // (an ask of kind «case», the same «Решать вам» card), and its outcome goes into the season's account.
 // One or two cases a season, not in its first eighteen days, never two open at once.
 
+// so many cartloads, in words: «15 возов», «4,3 воза»
+const logsW = v => { const n = Math.round(v * 10) / 10; return `${String(n).replace('.', ',')} ${n % 1 ? 'воза' : pl(n, 'воз', 'воза', 'возов')}`; };
 const CASE_GAP = 18;        // days between cases (and from the season's start)
 const CASE_P = 0.07;        // the daily chance once the gap has passed
 const CASE_MAX = 2;         // cases in one season
@@ -23131,7 +23672,7 @@ const CASES = {
     const f = pickOne(S, fam); if (!f) return null;
     const o = S._a.get(f[0]);
     return { who: o.id, title: `${o.name} просит у вас брёвен`, def: 'b',
-      why: [`у ${gnC(o)} ${f[1].filter(m => m.age < 14).length > 1 ? 'дети' : 'ребёнок'} в шалаше, а зима близко`, `у вас ${String(Math.round(S.hero.logs * 10) / 10).replace('.', ',')} возов`, trustLine(a, o)],
+      why: [`у ${gnC(o)} ${f[1].filter(m => m.age < 14).length > 1 ? 'дети' : 'ребёнок'} в шалаше, а зима близко`, `у вас ${logsW(S.hero.logs)}`, trustLine(a, o)],
       opts: [['a', 'Отдать два воза', `Ваша изба отодвинется, зато ${o.name} будет вам ${fem(o, 'обязан', 'обязана')}, и о вас пойдёт добрая молва.`],
         ['b', 'Отказать', `Брёвна ваши. ${o.name} затаит обиду.`]] };
   }, run(S, a, g, T, x, opt) {
@@ -23142,10 +23683,11 @@ const CASES = {
   leaderLogs: { on: ['roof'], make(S, a, g, T) {
     const L = S._a.get(g.leader); if (!L || L === a || (S.hero.logs || 0) < 3) return null;
     const what = siteWordOf(g) || (g.threat > 0.4 ? 'частокол' : 'общинные нужды');
-    return { who: L.id, title: `Староста ${L.name} просит ваши брёвна`, def: 'b',
-      why: [`нужны на ${what}`, trustLine(a, L), 'так заведено: общее дело вперёд своего'],
-      opts: [['a', 'Уступить три воза', 'Староста запомнит. К вашему слову станут прислушиваться, а изба подождёт.'],
-        ['b', 'Не отдавать', 'Брёвна при вас, но староста будет недоволен.'],
+    const home = a.spouse === L.id, need = roofCost(g), roof = hasOwnRoof(S, g, heroFamily(S, g, a)[1]) || S.hero.logs - 3 >= need;
+    return { who: L.id, title: `${homeHead(a, L, 'староста')} просит ваши брёвна`, def: 'b',
+      why: [`нужны на ${what}`, `у вас ${logsW(S.hero.logs)}${S.hero.logs - 3 >= need ? `, на избу хватит ${need}` : roof ? '' : `, а на избу нужно ${need}`}`, home ? 'в этой избе жить вам обоим' : trustLine(a, L), 'так заведено: общее дело вперёд своего'],
+      opts: [['a', 'Уступить три воза', home ? `Деревня увидит, что ${fem(L, 'он', 'она')} и со своих спрашивает. К вашему слову станут прислушиваться.${roof ? '' : ' А спать вам пока в шалаше.'}` : `Староста запомнит. К вашему слову станут прислушиваться${roof ? '' : ', а изба подождёт'}.`],
+        ['b', 'Не отдавать', home ? 'Брёвна при вас. Разговор об этом тоже.' : `Брёвна при вас, но ${L.name} это запомнит.`],
         ...((S.hero.daylife?.rules.sell || S.hero.daylife?.stewards.build) && dayCanSell(S, a, g, L)
           ? [['c', 'Продать три воза за меру', 'Староста заплатит из своего запаса. На свою избу леса хватит.']] : [])] };
   }, run(S, a, g, T, x, opt) {
@@ -23298,7 +23840,7 @@ const CASES = {
   } },
   leaderGrumble: { on: ['help', 'hunt'], make(S, a, g, T) {
     const L = S._a.get(g.leader); if (!L || L === a || T.days < 30 || (L.trust[a.id] || 0) > 0.05) return null;
-    return { who: L.id, title: `Староста ${L.name} недоволен вами`, def: 'b',
+    return { who: L.id, title: `${homeHead(a, L, 'староста')} ${fem(L, 'недоволен', 'недовольна')} вами`, def: 'b',
       why: [T.k === 'hunt' ? 'вы промышляете для себя, а не на общину' : 'вы работаете на чужой двор, а не на общину', trustLine(a, L)],
       opts: [['a', 'Вернуться на общину', 'Староста смягчится. Ваше дело на этот сезон кончено.'], ['b', 'Стоять на своём', 'Сезон ваш, но староста запомнит.']] };
   }, run(S, a, g, T, x, opt) {
@@ -23313,20 +23855,24 @@ const CASES = {
     for (let i = 0; i < 6; i++) { const p = pickOne(S, ms), q = pickOne(S, ms); if (!p || !q || p === q || kin(p, q)) continue; const v = (p.trust[q.id] || 0) + (q.trust[p.id] || 0); if (v < bv) { bv = v; best = [p, q]; } }
     if (!best) return null;
     const [p, q] = best, Q = quarrelsNow(S, g), what = Q[Math.floor(rnd(S) * Q.length)], judgeW = g.leader === a.id || T.k === 'elder';
+    const home = [p, q].find(m => homeWord(a, m)), then = (w, l) => (home === w ? `Дома будет мир. А ${l.name} скажет всем, что своих вы не судите.` : home === l ? `Деревня такое помнит долго. ${l.name} тоже.` : `${w.name} станет вам другом, ${l.name} обидится.`);
     return { who: p.id, w2: q.id, quarrel: what.t, title: `${p.name} и ${q.name} спорят ${what.t}`, def: 'c',
       why: [g.leader === a.id ? 'спорщики пришли к вам на суд' : T.k === 'elder' ? 'спорщики пришли к старейшинам' : 'староста велит вам рассудить', ...what.say(p, q), trustLine(a, p), trustLine(a, q)],
-      opts: [['a', judgeW ? `Рассудить в пользу ${gnC(p)}` : `Встать за ${acc(p)}`, `${p.name} станет вам другом, ${q.name} обидится.`], ['b', judgeW ? `Рассудить в пользу ${gnC(q)}` : `Встать за ${acc(q)}`, `${q.name} станет вам другом, ${p.name} обидится.`],
+      opts: [['a', judgeW ? `Рассудить в пользу ${gnC(p)}` : `Встать за ${acc(p)}`, then(p, q)], ['b', judgeW ? `Рассудить в пользу ${gnC(q)}` : `Встать за ${acc(q)}`, then(q, p)],
         ['c', 'Помирить', `${ucFirst(plainOdds(Math.min(0.85, 0.35 + 0.3 * (a.rep || 0) + 0.03 * a.status)))}. Если помирите, вас зауважает вся деревня. Если нет, оба будут недовольны.`]] };
   }, run(S, a, g, T, x, opt) {
     const p = S._a.get(x.who), q = S._a.get(x.w2); S.hero.quarrel = x.quarrel; if (!p || !q) return 'спор кончился сам';
-    if (opt === 'a' || opt === 'b') { const [w, l] = opt === 'a' ? [p, q] : [q, p]; bump(w, a, 0.2); bump(l, a, -0.2); bond(S, l, a, 'rival', `${a.name} рассудил${fem(a, '', 'а')} не в мою пользу`, 0.4); return `вы рассудили в пользу ${gnC(w)}, ${l.name} обижен${fem(l, '', 'а')}`; }
+    if (opt === 'a' || opt === 'b') { const [w, l] = opt === 'a' ? [p, q] : [q, p]; bump(w, a, 0.2); bump(l, a, -0.2);
+      if (homeWord(a, l)) { a.rep = Math.min(1, (a.rep || 0) + 0.05); return `вы рассудили против своих: прав${fem(w, '', 'а')} ${w.name}. Деревня это запомнит`; }
+      if (homeWord(a, w)) a.rep = Math.max(-1, (a.rep || 0) - 0.04);
+      bond(S, l, a, 'rival', `${a.name} рассудил${fem(a, '', 'а')} не в мою пользу`, 0.4); return `вы рассудили в пользу ${gnC(w)}, ${l.name} обижен${fem(l, '', 'а')}`; }
     if (rnd(S) < Math.min(0.85, 0.35 + 0.3 * (a.rep || 0) + 0.03 * a.status)) { bump(p, q, 0.12); bump(q, p, 0.12); bump(p, a, 0.08); bump(q, a, 0.08); a.rep = Math.min(1, (a.rep || 0) + 0.03); a.status += 0.5; return `вы помирили ${acc(p)} и ${acc(q)}`; }
     bump(p, a, -0.05); bump(q, a, -0.05); return `${p.name} и ${q.name} так и не помирились, и оба недовольны вами`;
   } },
   foreman: { on: ['serve'], make(S, a, g, T) {
     const L = S._a.get(g.leader), w = siteWordOf(g); if (!L || L === a || !w || g.site.kind === 'field' || g.site.kind === 'clear') return null;
-    return { who: L.id, title: `Староста ставит вас старшим: ${w}`, def: 'a', why: [`${L.name} доверяет вам дело`, energyWord(a)],
-      opts: [['a', 'Взяться', 'Вес в деревне вырастет, но спрос с вас — за всех.'], ['b', 'Отказаться', 'Меньше хлопот, староста будет недоволен.']] };
+    return { who: L.id, title: `${homeWord(a, L) ? homeHead(a, L, 'староста') : 'Староста'} ставит вас старшим: ${w}`, def: 'a', why: [homeWord(a, L) ? 'в деревне скажут: своих проталкивает. Докажите, что не зря' : `${L.name} доверяет вам дело`, energyWord(a)],
+      opts: [['a', 'Взяться', 'Вес в деревне вырастет, но спрос с вас — за всех.'], ['b', 'Отказаться', homeWord(a, L) ? 'Меньше хлопот. А дома придётся объяснять почему.' : 'Меньше хлопот, староста будет недоволен.']] };
   }, run(S, a, g, T, x, opt) {
     const L = S._a.get(x.who);
     if (opt === 'a') { a.status += 2; if (L) bump(L, a, 0.1); a.energy = Math.max(0.1, a.energy - 0.05); a.job = 'build'; return 'вы были старшим на стройке'; }
@@ -23542,7 +24088,7 @@ function seasonOptions(S, a, g, personalOnly = false) {
   const [, ms] = heroFamily(S, g, a), s = seasonOf(S.tick, S.climate), L = S._a.get(g.leader), opts = [];
   // Personal offers need no chief sites. Probing those sites counts lots in townStats.
   const R = personalOnly ? { chief: L === a, opts: [], data: {} } : roleOptions(S, a, g);
-  if (!R.chief) opts.push(['serve', 'Работать на общину', `${L ? `Староста ${L.name} пошлёт, куда нужно.` : 'Община пошлёт, куда нужно.'} Соседи станут больше вас уважать, но своё зерно не прибавится.`]);
+  if (!R.chief) opts.push(['serve', 'Работать на общину', `${L ? `${homeHead(a, L, 'староста')} пошлёт, куда нужно.` : 'Община пошлёт, куда нужно.'} Соседи станут больше вас уважать, но своё зерно не прибавится.`]);
   opts.push(...R.opts);
   // where there is nothing to fell, a season of felling is no offer (the card «Своя изба» says so and shows the way out)
   // …nor where the timber lies ready and waits for its turn: that season would go for nothing
@@ -23559,7 +24105,7 @@ function seasonOptions(S, a, g, personalOnly = false) {
   if (M) { const x = (a.xp && a.xp[M.master]) || 0; opts.push(['learn', `Учиться у ${nameCase(M, 'genitive')}`, `${M.name} — ${TITLE[M.master]}. Рядом с мастером учатся втрое быстрее, чем сами. Ваше умение ${CRAFT_WORD[M.master]}: ${SKILL_WORD(x)}.`]); }
   if (L && L !== a && g.members.length >= 5 && a.age >= 20) {
     const P = heroPower(S);
-    if (P && P.L) opts.push(['canvass', 'Ходить по дворам, собирать своих', `Просить людей поддержать вас вместо старосты ${nameCase(L, 'genitive')}. Сейчас за вас ${P.n} из ${P.of}. Старосте это не понравится.`]);
+    if (P && P.L) opts.push(['canvass', 'Ходить по дворам, собирать своих', `Просить людей поддержать вас вместо старосты ${nameCase(L, 'genitive')}${a.spouse === L.id ? `, ${fem(L, 'вашего мужа', 'вашей жены')}` : ''}. Сейчас за вас ${P.n} из ${P.of}. Старосте это не понравится.`]);
   }
   if (!a.spouse && a.age >= 16 && S.tick - (a.widowT || -1e9) >= 360) {
     const picks = courtPicks(S, a);
@@ -23578,7 +24124,7 @@ function askSeason(S, a, g, O = seasonOptions(S, a, g)) {
   const last = H.seasons && H.seasons[H.seasons.length - 1];
   const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0]}`, ...last.lines.slice(1)] : [];
   if (H.daylife && H.habitWhy) data.reconsider = true; // Ш6: a broken habit explicitly calls the player back
-  if (H.habitWhy) { if (!why.length || !why[0].includes(H.habitWhy)) why.unshift(`что нового: ${H.habitWhy}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
+  if (H.habitWhy) { if (!why.length || !why[0].includes(H.habitWhy)) why.unshift(`что нового: ${H.habitWhy.replace('ваш запас меньше', 'ваш запас опускался ниже')}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
   if (why.length > 1 && why[0].includes('брёвен на избу хватает')) why.splice(1, why.length, ...why.slice(1).map(w => w.replace(/: брёвен на избу хватает.*$/, ': леса на избу вы навозили'))); // not the same twice
   why.push(`ваш запас — ${fmtM(a.wealth)}; ${SEASON_FLAVOR[s]}`);
   if (roofReady(S, g) && !hasOwnRoof(S, g, heroFamily(S, g, a)[1]) && !opts.some(p => p[0] === 'roof') && !why.some(w => w.includes('брёвен на избу хватает'))) why.unshift(`брёвен на избу хватает: деревня поставит её ${s === 0 ? 'после морозов' : 'в свой черёд'}`);
@@ -24762,7 +25308,7 @@ taleAdd({
       scene: {
         cast: ['n'], near: ['n'], days: 4,
         title: (S, c) => `Деревня решила, чей ребёнок {=nm}. ${c.f ? 'Ваша' : 'Ваш'}`,
-        why: (S, c, sc) => ['нос, говорят, ваш. И уши', taleById(S, c.tale).cast.sp && S._a.has(taleById(S, c.tale).cast.sp) ? '{sp} об этом молчит второй день' : 'вам об этом сообщает {n}. Последней узнаёте вы', 'говорят не со зла. Говорят, потому что вечера длинные'],
+        why: (S, c, sc) => ['нос, говорят, ваш. И уши', taleById(S, c.tale).cast.sp && S._a.has(taleById(S, c.tale).cast.sp) ? '{sp?ваш муж|ваша жена} {sp} об этом молчит второй день' : 'вам об этом сообщает {n}. Последней узнаёте вы', 'говорят не со зла. Говорят, потому что вечера длинные'],
         opts: [
           { id: 'a', label: 'Смеяться вместе со всеми', then: 'Слух не любит, когда ему подпевают.', do: [['trustAll', '=wit', 'hero', 0.03]], to: (S, c) => cradleNext(S, c), say: '«И нос мой, и характер мой», — соглашается {hero}. Через неделю говорить об этом скучно' },
           { id: 'b', label: 'Поговорить с {sp.ins}', then: 'До ночи. Возможно, до утра.', need: (S, c) => (id => id && S._a.has(id))(taleById(S, c.tale).cast.sp), do: [['trust', 'sp', 'hero', 0.12]], to: (S, c) => cradleNext(S, c), say: '{hero} и {sp} говорят до ночи. Утром {sp} берёт {=nmA} на руки {sp?первым|первой}' },
@@ -24801,7 +25347,7 @@ taleAdd({
           { id: 'b', label: 'Вернуть {=nmA}: мать есть мать', then: 'Правильно. А хлеба у неё от этого не прибавится.', need: (S, c) => taleById(S, c.tale).v === 'poor', do: [['cradle', 'm'], ['trust', 'm', 'hero', 0.1]], to: 'returned', say: '{m} прижимает {=nmA} и уходит быстро, пока не передумали. Кто именно, она не уточняет' },
           { id: 'c', label: 'Позвать всю семью жить сюда', then: 'Два лишних рта с руками. Деревня поворчит.', need: (S, c) => { const T = taleById(S, c.tale), m = S._a.get(T.cast.m); return T.v === 'poor' && m && m.group !== T.g; }, do: (S, c) => [['cradle', 'm'], ['movein', 'm', '=vg'], ...(taleById(S, c.tale).cast.mh ? [['movein', 'mh', '=vg']] : []), ['bond', 'm', 'hero', 'debt', '{hero?позвал|позвала} нас жить рядом', 1], ['trustAll', '=wit', 'hero', -0.02]], to: 'moved', say: 'Через неделю в деревню входит {m} с узлом. Узел один. {=nm} сидит сверху' },
           { id: 'd', label: 'Пусть {=nm} живёт тут, а она приходит', then: 'На два дома. Бывает и хуже — бывает ни одного.', do: [['trust', 'm', 'hero', 0.25], ['bond', 'm', 'hero', 'debt', '{hero?растит|растит} моё дитя и меня не {hero?прогнал|прогнала}', 0.8]], to: 'shared', say: (S, c) => (taleById(S, c.tale).v === 'poor' ? '{m} приходит по праздникам и в дождь. В дождь чаще' : 'Соседям говорят: нянька. Соседи кивают. Соседи всё давно поняли') },
-          { id: 'e', label: 'Спросить, кто отец', then: 'Скажет, если вам верит. Легче от этого не станет.', need: (S, c) => taleById(S, c.tale).v === 'girl', roll: { p: (S, c, sc, a) => clamp(0.35 + (c.soft ? 0.25 : 0) + trustOf(S, S._a.get(sc.cast.m), a) * 0.5, 0.15, 0.9), winTo: 'father', lose: [['trust', 'm', 'hero', -0.05]], loseTo: 'shared', winSay: '«{d}», — говорит {m} и сразу просит забыть', loseSay: '{m} качает головой. «Моё», — говорит она. Больше {hero} не спрашивает' } },
+          { id: 'e', label: 'Спросить, кто отец', then: 'Скажет, если вам верит. Легче от этого не станет.', need: (S, c) => taleById(S, c.tale).v === 'girl', roll: { p: (S, c, sc, a) => clamp(0.35 + (c.soft ? 0.25 : 0) + trustOf(S, S._a.get(sc.cast.m), a) * 0.5, 0.15, 0.9), winTo: 'father', lose: [['trust', 'm', 'hero', -0.05]], loseTo: 'shared', winSay: '«{d}», — говорит {m} и сразу просит забыть', loseSay: '{m} качает головой. «Моё», — говорит она. Больше {hero} не спрашивает. {=nm} остаётся жить у вас, а {m} приходит каждый день: соседям говорят, что нянька' } },
           { id: 'f', label: 'Сказать: поздно, {=nm} уже {=own}', then: 'Она уйдёт. {=nm} вырастет и спросит.', do: [['bond', 'm', 'hero', 'enemy', '{hero?отнял|отняла} у меня дитя', 0.8]], to: 'shut', set: { took: 1 }, say: '{m} долго разжимает маленькие пальцы. По одному' }
         ],
         prep(S, c) { c.vg = taleById(S, c.tale).g; },
@@ -26989,7 +27535,8 @@ function wncBack(S, how) {
       if (x.k === 'retainer' && (S._g.get(x.g) || {}).leader !== x.L) continue;
       x.until = work.has(x.k) ? Math.min(x.until + dt, turn) : x.until + dt;
       if (x.council != null) { x.council = Math.max(x.council, turn); x.until = Math.max(x.until, x.council + ASK_DAYS.season); }
-      if (x.until > S.tick) (H.asks || (H.asks = [])).push(x);
+      if (x.until <= S.tick) continue;
+      (H.asks || (H.asks = [])).push(x); if (x.k === 'scene' && S.scenes) S.scenes.last = S.tick; // it is new to the player today: the next one keeps its distance from this day
     }
   }
   if (!H.task && !askOpen(S, 'season')) delete H.seasonAsked; // a season that turned meanwhile asks its question now
@@ -28299,7 +28846,7 @@ const WOO_SAYS = {
 const WOO_LAST = 5, WOO_STEP = 5, WOO_FULL = 16, WOO_BUZZ = 6, WOO_COOL = 300, WOO_FEASTV = 5, WOO_YEAR = 360;
 const wooW = S => (S.hero && S.hero.woo) || null;
 const wooOn = S => { const W = wooW(S); return !!(W && W.ph !== 'end' && W.a === S.hero.id && S._a.has(W.a)); };
-const tableOn = S => wnOn(S) || wooOn(S); // one of the hero's tables is open: the campaign asks nothing else meanwhile
+const tableOn = S => wnOn(S) || wooOn(S) || nineOn(S); // one of the hero's tables is open: the campaign asks nothing else meanwhile
 const wooFree = (S, m) => !!m && !m.spouse && !m.captive && !m.vow;
 
 /* --- who sits at this table --- */
@@ -29115,7 +29662,7 @@ function applyDayIntents(S) {
 function advanceDay(S, plans) {
   step(S, plans);
   if (S.dayIntents) applyDayIntents(S);
-  if (S.hero) { wooLapse(S); if (tableOn(S)) S.hero.asks = []; askExpire(S); } // «Одна зима»: while the scheme runs, no other question comes
+  if (S.hero) { wooLapse(S); nineLapse(S); if (tableOn(S)) S.hero.asks = []; askExpire(S); } // «Одна зима»: while the scheme runs, no other question comes
   if (S.hero?.daylife) daylifeClose(S);
 }
 
@@ -29761,7 +30308,7 @@ function removeAgent(S, a, why, departure) {
   if (why !== 'move' && why !== 'emigr') {
     const DW = { sick: 'Умирает от болезни', death: 'Умирает от старости', burnout: 'Умирает от истощения и голода', war: 'Гибнет в бою', plague: 'Умирает от мора', drown: 'Тонет при переправе', lostAtSea: 'Уходит в море на лодке и не возвращается', beast: 'Гибнет на охоте', killed: a.sex === 'f' ? 'Убита' : 'Убит' };
     if (why !== 'killed') bio(S, a, why === 'drown' || why === 'lostAtSea' ? 'drowned' : 'death', `${DW[why] || 'Умирает'}${a.age ? `, ${Math.floor(a.age)} ${pl(Math.floor(a.age), 'год', 'года', 'лет')}` : ''}`);
-    if (S.hero) { heroLifeDeath(S, a, why); wordDeath(S, a, why); chronGrief(S, a); } // ИВ1; «Слово героя» (58-word); Ш6 летописец
+    if (S.hero) { heroLifeDeath(S, a, why); wordDeath(S, a, why); chronGrief(S, a); nineGrief(S, a, why); } // ИВ1; «Слово героя» (58-word); Ш6 летописец
     const sp0 = a.spouse && S._a.get(a.spouse); if (sp0) bio(S, sp0, 'spouseDied', `${a.sex === 'f' ? 'Умирает жена' : 'Умирает муж'} ${a.name}${why === 'war' ? ', в бою' : why === 'lostAtSea' ? ', в море' : why === 'plague' ? ', от мора' : why === 'killed' ? ', убит' : why === 'beast' ? ', на охоте' : ''}`);
     if (sp0) sp0.widowT = S.tick;
     { const fev = funeral(S, a, why); if (fev && sp0) refLast(S, sp0, 'spouseDied', fev); goalsOnDeath(S, a, why, fev); if (S.hero && S.hero.id === a.id) heroWill(S, a, why, fev); if (S.oaths) oathsOnDeath(S, a); } // ИВ7: the hero layer only
@@ -30034,7 +30581,7 @@ function groupMonth(S, g) {
   // retainers: a rich leader keeps armed clients
   if (L.wealth > 18 && n >= 6) {
     const want = Math.min(Math.ceil(n * (0.12 + 0.2 * (1 - (g.room === undefined ? 1 : g.room)))), Math.floor((L.wealth - 12) / 5)), cur = mem.filter(m => m.patron === L.id);
-    if (cur.length < want) { const c = mem.filter(m => m.patron !== L.id && !kin(m, L) && m.res < 0.5 && !(deciding(S, m) && askRefused(S, 'retainer', L.id))).sort((a, b) => b.skill - a.skill)[0]; if (c && !askRetainer(S, c, L, g)) { c.patron = L.id; bump(c, L, 0.2); if (c.lastPatron !== L.id && c.retG !== g.id && ((c.kc && c.kc.retainer) || 0) < 2) bio(S, c, 'retainer', `Поступает в дружину вождя ${nameCase(L, 'genitive')} в «${g.name}»`); c.lastPatron = L.id; c.retG = g.id; } }
+    if (cur.length < want) { const c = mem.filter(m => m.patron !== L.id && !kin(m, L) && m.res < 0.5 && !(deciding(S, m) && (S.tick - (S.hero.since || 0) < RETAINER_CALM || askRefused(S, 'retainer', L.id)))).sort((a, b) => b.skill - a.skill)[0]; if (c && !askRetainer(S, c, L, g)) { c.patron = L.id; bump(c, L, 0.2); if (c.lastPatron !== L.id && c.retG !== g.id && ((c.kc && c.kc.retainer) || 0) < 2) bio(S, c, 'retainer', `Поступает в дружину вождя ${nameCase(L, 'genitive')} в «${g.name}»`); c.lastPatron = L.id; c.retG = g.id; } }
     for (const m of cur) { const pay = 0.6; if (L.wealth > pay + 8) { L.wealth -= pay; m.wealth += pay; bump(m, L, 0.02); } else if (rnd(S) < 0.2) m.patron = null; }
   }
   // patrons and clients: the rich feed the hungry and collect obligation
@@ -30658,7 +31205,7 @@ function restore(str) {
   return S;
 }
 
-return { wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

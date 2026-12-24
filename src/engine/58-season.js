@@ -76,7 +76,7 @@ function seasonOptions(S, a, g, personalOnly = false) {
   const [, ms] = heroFamily(S, g, a), s = seasonOf(S.tick, S.climate), L = S._a.get(g.leader), opts = [];
   // Personal offers need no chief sites. Probing those sites counts lots in townStats.
   const R = personalOnly ? { chief: L === a, opts: [], data: {} } : roleOptions(S, a, g);
-  if (!R.chief) opts.push(['serve', 'Работать на общину', `${L ? `Староста ${L.name} пошлёт, куда нужно.` : 'Община пошлёт, куда нужно.'} Соседи станут больше вас уважать, но своё зерно не прибавится.`]);
+  if (!R.chief) opts.push(['serve', 'Работать на общину', `${L ? `${homeHead(a, L, 'староста')} пошлёт, куда нужно.` : 'Община пошлёт, куда нужно.'} Соседи станут больше вас уважать, но своё зерно не прибавится.`]);
   opts.push(...R.opts);
   // where there is nothing to fell, a season of felling is no offer (the card «Своя изба» says so and shows the way out)
   // …nor where the timber lies ready and waits for its turn: that season would go for nothing
@@ -93,7 +93,7 @@ function seasonOptions(S, a, g, personalOnly = false) {
   if (M) { const x = (a.xp && a.xp[M.master]) || 0; opts.push(['learn', `Учиться у ${nameCase(M, 'genitive')}`, `${M.name} — ${TITLE[M.master]}. Рядом с мастером учатся втрое быстрее, чем сами. Ваше умение ${CRAFT_WORD[M.master]}: ${SKILL_WORD(x)}.`]); }
   if (L && L !== a && g.members.length >= 5 && a.age >= 20) {
     const P = heroPower(S);
-    if (P && P.L) opts.push(['canvass', 'Ходить по дворам, собирать своих', `Просить людей поддержать вас вместо старосты ${nameCase(L, 'genitive')}. Сейчас за вас ${P.n} из ${P.of}. Старосте это не понравится.`]);
+    if (P && P.L) opts.push(['canvass', 'Ходить по дворам, собирать своих', `Просить людей поддержать вас вместо старосты ${nameCase(L, 'genitive')}${a.spouse === L.id ? `, ${fem(L, 'вашего мужа', 'вашей жены')}` : ''}. Сейчас за вас ${P.n} из ${P.of}. Старосте это не понравится.`]);
   }
   if (!a.spouse && a.age >= 16 && S.tick - (a.widowT || -1e9) >= 360) {
     const picks = courtPicks(S, a);
@@ -112,7 +112,7 @@ function askSeason(S, a, g, O = seasonOptions(S, a, g)) {
   const last = H.seasons && H.seasons[H.seasons.length - 1];
   const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0]}`, ...last.lines.slice(1)] : [];
   if (H.daylife && H.habitWhy) data.reconsider = true; // Ш6: a broken habit explicitly calls the player back
-  if (H.habitWhy) { if (!why.length || !why[0].includes(H.habitWhy)) why.unshift(`что нового: ${H.habitWhy}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
+  if (H.habitWhy) { if (!why.length || !why[0].includes(H.habitWhy)) why.unshift(`что нового: ${H.habitWhy.replace('ваш запас меньше', 'ваш запас опускался ниже')}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
   if (why.length > 1 && why[0].includes('брёвен на избу хватает')) why.splice(1, why.length, ...why.slice(1).map(w => w.replace(/: брёвен на избу хватает.*$/, ': леса на избу вы навозили'))); // not the same twice
   why.push(`ваш запас — ${fmtM(a.wealth)}; ${SEASON_FLAVOR[s]}`);
   if (roofReady(S, g) && !hasOwnRoof(S, g, heroFamily(S, g, a)[1]) && !opts.some(p => p[0] === 'roof') && !why.some(w => w.includes('брёвен на избу хватает'))) why.unshift(`брёвен на избу хватает: деревня поставит её ${s === 0 ? 'после морозов' : 'в свой черёд'}`);

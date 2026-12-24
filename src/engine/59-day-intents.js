@@ -144,7 +144,7 @@ function applyDayIntents(S) {
 function advanceDay(S, plans) {
   step(S, plans);
   if (S.dayIntents) applyDayIntents(S);
-  if (S.hero) { wooLapse(S); if (tableOn(S)) S.hero.asks = []; askExpire(S); } // «Одна зима»: while the scheme runs, no other question comes
+  if (S.hero) { wooLapse(S); nineLapse(S); if (tableOn(S)) S.hero.asks = []; askExpire(S); } // «Одна зима»: while the scheme runs, no other question comes
   if (S.hero?.daylife) daylifeClose(S);
 }
 

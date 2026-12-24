@@ -2,7 +2,8 @@
 // door, says his words, the card stands aside; the answer passes the night and the same people show what came of it; then
 // the time goes on by itself. Checked on a Mac and an iPad in 3D: everyone is seen and stands near, nothing covers anybody,
 // the camera and the panels come back; «Решить позже» takes the stage away and loses nothing; on a phone the card opens as
-// before. A moment of the family (a wedding) is played the same way.
+// before. A moment of the family (a wedding) is played the same way; who says yes to a proposal sees the wedding at once,
+// and no second card tells of it.
 // node tools/stage-check.mjs [папка для снимков]   (около минуты; нужен playwright)
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -73,6 +74,18 @@ async function run(name, { opt, place, id, stage }) {
     await page.evaluate(() => { window.__labPause(); const S = window.__lab(), H = S.hero, me = S._a.get(H.id), o = S._g.get(me.group).members.map(i => S._a.get(i)).find(a => a.id !== me.id && a.age > 16); H.asks = []; window.__labChoice.open = null; document.getElementById('focus').hidden = true; H.mem = H.mem || {}; H.lifeId = (H.lifeId || 0) - 1; H.mem[H.lifeId] = { id: H.lifeId, t: S.tick, type: 'marriage', text: `${me.name} и ${o.name} сыграли свадьбу`, who: [me.id, o.id], gs: [me.group] }; });
     await page.waitForFunction(() => { const s = window.__labStage(); return s.on && s.live && s.key === 'life.marriage'; }); await page.waitForFunction(() => !document.getElementById('focus').getAnimations().length); await shot('wedding');
     await boardClean(page, 'mac, свадьба', 2, ['#focus']); await page.locator('#focus #go').click(); await page.waitForFunction(() => !window.__labStage().on && !document.body.classList.contains('stage-on'));
+  }
+  // «сватается к вам» — «да»: the morning is the wedding by the fire; the chronicle's card does not come after it
+  if (name === 'ipad') {
+    await calm(); const w = await page.evaluate(() => {
+      window.__labPause(); const S = window.__lab(), H = S.hero, me = S._a.get(H.id), free = a => { const s = a.spouse && S._a.get(a.spouse); if (s) s.spouse = null; a.spouse = null; return a; }, o = free(S._g.get(me.group).members.map(i => S._a.get(i)).find(a => a.sex !== me.sex && a.age > 17 && a.age < 50 && !(a.mother && a.mother === me.mother) && a.mother !== me.id && a.father !== me.id && me.mother !== a.id && me.father !== a.id)); free(me); if (H.woo) H.woo.ph = 'end';
+      H.askId = (H.askId || 0) + 1; const f = me.sex === 'f' ? me : o, m = f === me ? o : me; H.asks = [{ id: H.askId, k: 'wed', t: S.tick, until: S.tick + 15, who: o.id, f: f.id, m: m.id, def: 'yes', title: me.sex === 'f' ? `${o.name} сватается к вам` : `${o.name} хочет пойти за вас`, why: [`${o.age | 0} лет`], opts: [['yes', 'Согласиться', 'Свадьба, общий двор.'], ['no', 'Отказать', 'Обидится.']] }];
+      window.__labChoice.open = null; document.getElementById('focus').hidden = true; window.__labWorker.reset(); return { id: H.askId, who: o.id, day: S.tick, shown: window.__labLife.shown().length };
+    });
+    await page.evaluate(id => { const e = document.createElement('button'); e.dataset.askOpen = id; document.body.appendChild(e); e.click(); e.remove(); }, w.id); await live('ask'); await shot('proposal');
+    await page.locator(`#focus [data-ask-opt="${w.id}:yes"]`).click(); await live('end'); await shot('yes'); const q = await st();
+    assert.equal(q.key, 'life.marriage', 'после «да» — свадьба у костра'); assert.ok(q.cast.includes(w.who), 'на своей свадьбе нет пары'); assert.match(await page.locator('.sg-out').textContent(), /Свадьба/); await boardClean(page, 'ipad, свадьба после «да»', await page.locator('#stage .wn-tok').count(), ['#focus']);
+    await page.locator('[data-stage-next]').click(); await page.waitForFunction(() => !window.__labStage().on || window.__labStage().phase !== 'end'); for (let i = 0; i < 8; i++) { await page.waitForTimeout(200); assert.ok(!(await page.evaluate(n => window.__labLife.shown().slice(n), w.shown)).some(e => e.type === 'marriage'), 'о свадьбе сказано дважды'); }
   }
   assert.deepEqual(errs, [], name);
   console.log(`${name}: «${x.title}» — ${e.text} ${Math.round((Date.now() - T0) / 1000)} с`);

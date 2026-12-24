@@ -82,8 +82,11 @@ function stopForChoice(id) {
     x = w.find(y => y.side && !CHOICE.shown.has(y.id) && (y.k === 'scene' || y.council == null && y.left <= 1));
   }
   // a question put off comes back once, on its last day: a wedding or a call to war is not settled behind the player's back
-  if (!x && id == null) { x = w.find(y => !y.side && y.left <= 1 && CHOICE.shown.has(y.id) && !CHOICE.lastCall.has(y.id)); if (x) CHOICE.lastCall.add(x.id); }
+  // (in the fast run a scene put off, too: the button promises scenes, and two of them once ended without a word from the
+  // player. At the even pace it waits in «На уме» and stops nothing: with a stop for each, ten minutes had twelve of them)
+  if (!x && id == null) { x = w.find(y => y.left <= 1 && !CHOICE.lastCall.has(y.id) && (y.side ? CHOICE.ff && y.k === 'scene' && !councilDue(w) : CHOICE.shown.has(y.id))); if (x) CHOICE.lastCall.add(x.id); }
   if (!x && !councilDue(w)) return false;
+  if (x && x.left <= 1) CHOICE.lastCall.add(x.id); // this is its last day already: put off, it does not come straight back
   focusEv = null;
   if (x && x.k !== 'season') choiceCard(x);
   else councilCard(x || null);
@@ -94,7 +97,7 @@ function stopForChoice(id) {
 function choiceDeadline() {
   let d = CHOICE.ff && heroOn() && typeof winCampSoon === 'function' ? Math.min(30, winCampSoon()) : 30;
   if (CHOICE.ff && typeof LIFE !== 'undefined' && LIFE.q.some(([, t]) => S.tick - t < 2)) return 1; // his own wedding was at noon: its card opens tomorrow, not in a month
-  for (const x of heroOn() ? choiceWaiting() : []) if (x.left > 1 && (x.side ? CHOICE.ff && x.council == null && !CHOICE.shown.has(x.id) : !CHOICE.lastCall.has(x.id))) d = Math.min(d, Math.ceil(x.left) - 1);
+  for (const x of heroOn() ? choiceWaiting() : []) if (x.left > 1 && (x.side ? CHOICE.ff && (x.k === 'scene' ? !CHOICE.lastCall.has(x.id) : x.council == null && !CHOICE.shown.has(x.id)) : !CHOICE.lastCall.has(x.id))) d = Math.min(d, Math.ceil(x.left) - 1);
   return Math.max(1, d);
 }
 /* ----- СХ.3 «Совет сезона» ----- */
@@ -191,6 +194,15 @@ document.addEventListener('click', ev => {
   const ran = CHOICE.ran; CHOICE.ran = false;
   if (!choiceBack() && ran) resumeTime();
 });
+// the screen of a question closed by something other than its own buttons. «Esc», or an event left for the map or a person:
+// the question waits in «На уме» (it used to vanish from there too, and no news of the family could open after it). An event
+// opened over a question and closed with its button gives the question back
+function choiceUnder(back) {
+  const id = CHOICE.open; if (id == null) return false;
+  const x = back && choiceWaiting().find(y => y.id === id); if (!x) { choiceAside(); return false; }
+  if (x.k === 'season') councilCard(x); else choiceCard(x);
+  return true;
+}
 function choiceStale() {
   if (CHOICE.open == null || $('focus').hidden) return false;
   if (choiceAsks().some(y => y.id === CHOICE.open)) return false;
@@ -207,6 +219,7 @@ function choiceAside() {
   if (typeof daylifeTick === 'function') daylifeTick();
   if (typeof chancesTick === 'function') chancesTick();
   if (typeof chronicleTick === 'function') chronicleTick();
+  sideAsksRender(); // on a pause no day comes to draw it
   return true;
 }
 function choiceTick() {
@@ -287,7 +300,10 @@ document.addEventListener('click', async ev => {
     const row = $('focus').querySelector(`[data-ask-row="${x.id}"]`);
     if (row) { row.classList.add('done'); row.querySelector('.ca-opts').innerHTML = `<span class="ca-said">✓ ${esc(label)}</span>`; }
     const more = sideAsks().some(y => !CHOICE.sent.has(y.id));
-    if (x.side && more) return;
+    // the last of the small matters is answered, but the season's own question still stands on this page: it stays open
+    const main = x.side && choiceWaiting().find(y => !y.side && !CHOICE.sent.has(y.id) && $('focus').querySelector(`[data-ask-opt^="${y.id}:"]`));
+    if (main) CHOICE.open = main.id;
+    if (x.side && (more || main)) return;
     if (!x.side && more) { councilCard(null); return; }
   }
   $('focus').hidden = true;
@@ -443,7 +459,7 @@ function yearCard(a, s0) {
 // run fast until something asks the hero (a question, a milestone, the page of the year)
 // ИВ3: «До следующей сцены» runs until a decision about the hero's work, a question that does not wait, or an event of
 // his family (ИВ1). The turn of a year and the letters do not end it: they are gathered and come as one letter at the end.
-function fastForward() { holdTime(false); if (stopForChoice()) return; if (!CHOICE.ff) { const a = heroA(); CHOICE.ffFrom = a ? { id: a.id, s0: heroSnap(a), notes: 0 } : null; } CHOICE.ff = true; speedTo('centuries'); lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); }
+function fastForward() { holdTime(false); if (!CHOICE.ff) { const a = heroA(); CHOICE.ffFrom = a ? { id: a.id, s0: heroSnap(a), notes: 0 } : null; } CHOICE.ff = true; if (stopForChoice()) return; speedTo('centuries'); lastStop = performance.now(); playing = true; syncPlay(); heroGuideRender(true); }
 function yearTick() {
   if (!heroOn()) { CHOICE.snap = null; return; }
   const a = heroA(), y = Math.floor(S.tick / 360);

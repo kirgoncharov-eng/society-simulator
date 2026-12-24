@@ -48,7 +48,7 @@ function focus(e, pause, causeRoot) {
   $('go').onclick = () => endFocus();
   for (const button of box.querySelectorAll('[data-event-person]')) button.onclick = () => {
     const pid = +button.dataset.eventPerson;
-    focusEv = null;
+    focusEv = null; if (typeof choiceUnder === 'function') choiceUnder(false);
     $('focus').hidden = true;
     lastStop = performance.now();
     if (typeof startPersonFollow === 'function') startPersonFollow(pid);
@@ -78,6 +78,7 @@ function focus(e, pause, causeRoot) {
 function closeFocus(silent) {
   const wasEv = !!focusEv;
   focusEv = null;
+  if (typeof choiceUnder === 'function') choiceUnder(false); // «Esc» over a question: it waits in «На уме»
   if (S) {
     if (typeof heroOn === 'function' && heroOn()) {
       if (wasEv && typeof focusHeroYard === 'function') focusHeroYard();

@@ -329,3 +329,51 @@ sceneAdd({
   ],
   def: 'a', days: 3
 });
+
+/* 13. The hero's own first house: who goes in first */
+// Found by hand play: the first aim of a life came true during a fast run and nobody said a word. Not a request of the
+// village (not ambient): it comes within the month he moves in, stops the clock, and happens once in a life. By custom a
+// guest, not the master, steps over a new threshold first, and the whole village sees whom he has chosen.
+sceneAdd({
+  key: 'yard.threshold', now: 1, who: 'fr', near: ['fr', 'far'],
+  when(S, a) {
+    if (!a.house || a.lodger || echoMem(S, `threshold:${a.id}`)) return null;
+    const g = yardGroup(S, a), h = g && houseOf(g, a.house); if (!h || h.ruined || (h.owner !== a.id && h.owner !== a.spouse)) return null;
+    const got = (a.bio || []).filter(b => b[1] === 'house' && / свой дом /.test(b[2]));
+    if (got.length !== 1 || got[0][0] <= (S.hero.since || 0) || S.tick - got[0][0] > 30) return null;
+    const M = mirAdults(S, g, a).filter(m => m.id !== a.spouse && m.id !== g.leader && m.house !== a.house).sort((x, y) => (y.trust[a.id] || 0) - (x.trust[a.id] || 0) || x.id - y.id);
+    if (M.length < 3) return null;
+    const foe = m => [bondOf(m, a), bondOf(a, m)].some(b => b && (b[0] === 'rival' || b[0] === 'enemy')), fr = M.find(m => !foe(m)); if (!fr) return null;
+    // a wife or a husband who rules the village lives in this very house: no guest
+    const far = M.slice().reverse().find(m => m !== fr && foe(m)) || M.slice().reverse().find(m => m !== fr), head = g.leader !== a.id && g.leader !== a.spouse && S._a.has(g.leader) && (S._a.get(g.leader).trust[a.id] || 0) > -0.6 ? g.leader : null;
+    const v = yardNum(Math.min(2, 0.5 + M.length * 0.1)), sp = yardSpouse(S, a);
+    return { fr: fr.id, far: far.id, head, house: h.id, x: h.x, y: h.y, v, vt: fmtM(v), cold: foe(far) ? 2 : (far.trust[a.id] || 0) < 0 ? 1 : 0, sp: sp ? 1 : 0, all: M.map(m => m.id) };
+  },
+  roles: { hero: 'hero', fr: (S, c) => c.fr, far: (S, c) => c.far },
+  at: (S, c) => ({ x: c.x, y: c.y }),
+  need: (S, c) => (S._a.get(S.hero.id).house === c.house ? '' : 'дом уже не ваш'),
+  prep(S, c, sc, a) { S.scenes.mem[`threshold:${a.id}`] = 1; if (!c.head) return;
+    sc.cast.head = c.head; // and the two who like the chief least: they will not forgive the hero such a guest
+    c.all.filter(id => id !== c.fr && id !== c.far && (S._a.get(id).trust[c.head] || 0) < -0.05).sort((x, y) => S._a.get(x).trust[c.head] - S._a.get(y).trust[c.head] || x - y).slice(0, 2).forEach((id, i) => { sc.cast['s' + (i + 1)] = id; });
+  },
+  title: 'Ваша изба готова. Кто войдёт первым?',
+  why: (S, c) => ['дверь ещё скрипит, в углу стружка, крыша не течёт — проверяли ведром', 'по обычаю первым порог переступает не хозяин, а гость, которого он позовёт', c.head ? 'у крыльца уже стоят люди, и {head} среди них — смотрит на небо, будто {head?зашёл|зашла} случайно' : 'у крыльца уже стоят люди и делают вид, что просто проходили мимо'],
+  opts: [
+    { id: 'a', label: 'Позвать {fr.acc}: {fr?он|она} вам ближе всех', then: 'Друг станет ещё ближе. Остальные увидят, на кого вы опираетесь.',
+      do: [['trust', 'fr', 'hero', 0.15], ['bond', 'fr', 'hero', 'friend', '{hero?позвал|позвала} меня первым гостем в новый дом', 0.5]],
+      say: '{fr} снимает обувь ещё на крыльце, входит и говорит: «Тепло». Больше ничего и не нужно' },
+    { id: 'b', label: 'Позвать главу: пусть {head} войдёт {head?первым|первой}', then: '{head} это оценит. Кто главу не любит, оценит тоже, по-своему.',
+      need: (S, c) => !!c.head && S._a.has(c.head) && S._a.get(c.head).group === S._a.get(S.hero.id).group,
+      do: (S, c, sc) => [['trust', 'head', 'hero', 0.15], ...['s1', 's2'].filter(r => sc.cast[r]).map(r => ['trust', r, 'hero', -0.08])],
+      say: '{head} входит, стучит по стене кулаком и объявляет: «Стоит». В деревне это считается похвалой' },
+    { id: 'c', label: (S, c) => (c.cold ? `Позвать {far.acc}, с кем вы ${c.cold > 1 ? 'в ссоре' : 'не ладите'}` : 'Позвать {far.acc}, с кем вы почти не говорили'), then: 'Войдёт — считайте, что поладили. Откажется — это увидят все.',
+      roll: { p: (S, c, sc, a) => clamp(0.55 + trustOf(S, S._a.get(sc.cast.far), a) * 0.5 + (a.rep || 0) * 0.4, 0.2, 0.85),
+        win: [['trust', 'far', 'hero', 0.25], ['rep', 'hero', 0.02]], winSay: '{far} долго вытирает ноги о порог, которого вчера ещё не было. Потом входит и сидит до темноты',
+        lose: [['trust', 'far', 'hero', -0.05], ['rep', 'hero', -0.02]], loseSay: '{far} хвалит дверь, хвалит крышу и уходит домой. Порога {far?он|она} так и не {far?переступил|переступила}, и это видели все' } },
+    { id: 'd', label: 'Позвать всех сразу и накрыть стол ({=vt} зерна)', then: 'Дорого для одного вечера. Зато в гостях у вас побывает каждый двор.', need: (S, c, sc, a) => a.wealth >= c.v + 1,
+      do: [['spend', 'hero', '=v'], ['trustAll', '=all', 'hero', 0.05], ['rep', 'hero', 0.03]], say: 'В избу набивается вся деревня. Одну лавку ломают, вместо неё приносят две' },
+    { id: 'e', label: (S, c) => (c.sp ? 'Никого не ждать: войти самим, всей семьёй' : 'Никого не звать: войти {hero?самому|самой}'), then: 'Тихо и даром. Люди у крыльца пожмут плечами и разойдутся.',
+      do: [['trust', 'fr', 'hero', -0.03]], say: (S, c) => (c.sp ? '{hero} с семьёй входит в дом, закрывает дверь, и впервые никто не дышит им в спину' : '{hero} входит, закрывает дверь и долго слушает, как тихо бывает под своей крышей') }
+  ],
+  def: 'e', days: 4
+});

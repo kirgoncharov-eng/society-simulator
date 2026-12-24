@@ -10,7 +10,7 @@ function autoOn() {
   if (roofRun) return false; const b = document.body.classList; if (b.contains('title-screen') || b.contains('camp-setup')) return false;
   return !(S.hero.winter && winOpen(S.hero.winter) && !S.hero.winter.camp);
 }
-const autoKey = () => { const W = S.hero.winter; return `${S.seed}:${S.hero.id}:${Math.floor(S.tick / 90)}:${W && winOpen(W) ? `${W.week}${W.ph === 'end' ? 'e' : ''}` : ''}${S.hero.woo && wooOpen(S.hero.woo) ? `w${S.hero.woo.even}${S.hero.woo.ph}` : ''}`; };
+const autoKey = () => { const W = S.hero.winter; return `${S.seed}:${S.hero.id}:${Math.floor(S.tick / 90)}:${W && winOpen(W) ? `${W.week}${W.ph === 'end' ? 'e' : ''}` : ''}${S.hero.woo && wooOpen(S.hero.woo) ? `w${S.hero.woo.even}${S.hero.woo.ph}` : ''}${S.hero.nine && nineOpen(S.hero.nine) ? `n${S.hero.nine.day}${S.hero.nine.ph}` : ''}`; };
 async function autoSave() {
   AUTO.busy = true; const key = autoKey(), tick = S.tick, id = AUTO_ID + S.seed;
   try {
@@ -21,5 +21,5 @@ async function autoSave() {
   AUTO.busy = false;
 }
 setInterval(() => { if (autoOn() && (autoKey() !== AUTO.key || S.tick !== AUTO.tick && performance.now() - AUTO.at > AUTO_MS)) autoSave(); }, 3000);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && autoOn() && (S.tick !== AUTO.tick || autoKey() !== AUTO.key || winOpen(S.hero.winter) || wooOpen(S.hero.woo))) autoSave(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && autoOn() && (S.tick !== AUTO.tick || autoKey() !== AUTO.key || winOpen(S.hero.winter) || wooOpen(S.hero.woo) || nineOpen(S.hero.nine))) autoSave(); });
 window.__labAuto = () => ({ ...AUTO, on: autoOn() });

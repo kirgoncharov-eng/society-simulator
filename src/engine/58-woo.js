@@ -11,7 +11,7 @@
 const WOO_LAST = 5, WOO_STEP = 5, WOO_FULL = 16, WOO_BUZZ = 6, WOO_COOL = 300, WOO_FEASTV = 5, WOO_YEAR = 360;
 const wooW = S => (S.hero && S.hero.woo) || null;
 const wooOn = S => { const W = wooW(S); return !!(W && W.ph !== 'end' && W.a === S.hero.id && S._a.has(W.a)); };
-const tableOn = S => wnOn(S) || wooOn(S); // one of the hero's tables is open: the campaign asks nothing else meanwhile
+const tableOn = S => wnOn(S) || wooOn(S) || nineOn(S); // one of the hero's tables is open: the campaign asks nothing else meanwhile
 const wooFree = (S, m) => !!m && !m.spouse && !m.captive && !m.vow;
 
 /* --- who sits at this table --- */

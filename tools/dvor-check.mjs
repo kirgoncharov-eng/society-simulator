@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 const require = createRequire(import.meta.url), SIM = require('../dist/sim.cjs');
-const YARD = ['yard.kinword', 'yard.mischief', 'yard.parent', 'heart.look', 'heart.choose', 'well.talk', 'debt.come', 'rival.harm', 'camp.pot', 'yard.sworn', 'yard.orphan', 'yard.spouse'];
+const YARD = ['yard.kinword', 'yard.mischief', 'yard.parent', 'heart.look', 'heart.choose', 'well.talk', 'debt.come', 'rival.harm', 'camp.pot', 'yard.sworn', 'yard.orphan', 'yard.spouse', 'yard.threshold'];
 const BAD = /undefined|NaN|\{|\}|(^|[\s«(—])\?|null|\[object/;
 const hp = (s, n) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % n; };
 const ok = (t, at) => assert.ok(!BAD.test(t), `${at}: незаполненный текст «${t}»`);
@@ -35,12 +35,24 @@ function tryAnswers(snap, key, tries, depth) {
     ok(r.said || '', at);
     const done = SIM.heroScenes(S).done.find(s => s.id === sc.id); assert.ok(done && done.opt === opt, `${at}: сцена кончилась этим ответом`);
     tries.push({ key, opt, win: done.roll ? done.roll.win : null, said: r.said, sig: sum(), label: x.opts.find(o => o[0] === opt)[1], at: S.seed + ':' + S.tick });
-    if (key === 'heart.look' && opt === 'b' && done.roll.win && !depth) for (let d = 0; d < 400 && !S.hero.dead; d++) {
-      const q = sceneAsk(S);
-      if (q && q.sc.key === 'heart.choose') { for (const t of [q.x.title, ...q.x.why, ...q.x.opts.flatMap(o => [o[1], o[2]])]) ok(t, 'heart.choose'); tries.push({ river: 1 }); tryAnswers(SIM.serialize(S), 'heart.choose', tries, 1); break; }
-      for (const y of SIM.heroAsks(S).asks) SIM.queueDayIntent(S, { id: `r${d}:${y.id}`, day: S.tick, revision: 1, kind: 'answer', args: { ask: y.id, opt: y.def } });
-      SIM.step(S);
+    // the evening by the river goes well in half of the lives: where it did not, the same die is thrown again on another copy,
+    // so what follows is played in every such life and not only by luck
+    if (key === 'heart.look' && opt === 'b' && !done.roll.win && !depth) for (let k = 1; k < 30; k++) {
+      const C = SIM.restore(snap); SIM.queueDayIntent(C, { id: 'again', day: C.tick, revision: 1, kind: 'answer', args: { ask: x.id, opt } });
+      (C.drama || (C.drama = { n: {} })).n[`heart.look:${C.scenes.open.find(q => q.id === sc.id).t}:b`] = k; SIM.step(C);
+      const again = SIM.heroScenes(C).done.find(q => q.id === sc.id); if (!again || !again.roll || !again.roll.win) continue;
+      river(C, tries); break;
     }
+    if (key === 'heart.look' && opt === 'b' && done.roll.win && !depth) river(S, tries);
+  }
+}
+// life goes on after the evenings by the river, until the one who waits there asks what is next
+function river(S, tries) {
+  for (let d = 0; d < 400 && !S.hero.dead; d++) {
+    const q = sceneAsk(S);
+    if (q && q.sc.key === 'heart.choose') { for (const t of [q.x.title, ...q.x.why, ...q.x.opts.flatMap(o => [o[1], o[2]])]) ok(t, 'heart.choose'); tries.push({ river: 1 }); tryAnswers(SIM.serialize(S), 'heart.choose', tries, 1); break; }
+    for (const y of SIM.heroAsks(S).asks) SIM.queueDayIntent(S, { id: `r${d}:${y.id}`, day: S.tick, revision: 1, kind: 'answer', args: { ask: y.id, opt: y.def } });
+    SIM.step(S);
   }
 }
 function live(i, YEARS) {

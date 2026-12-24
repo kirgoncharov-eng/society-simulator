@@ -30,9 +30,10 @@ const PAGE = 'file://' + fileURLToPath(new URL('../dist/index.html', import.meta
 const MINUTE = 60, TEN = 600, MAX_STOPS = 6, MEAN_STOPS = 5, DAY_MS = 30;
 
 async function play(browser, seed, start) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true });
+  // a smaller window: three pages draw the village side by side without a video card, and the stops do not depend on its size
+  const ctx = await browser.newContext({ viewport: shots ? { width: 1440, height: 900 } : { width: 1024, height: 640 }, offline: true });
   await ctx.addInitScript('window.Worker = undefined');
-  const p = await ctx.newPage(), errors = [];
+  const p = await ctx.newPage(), errors = []; p.setDefaultTimeout(90000);
   p.on('pageerror', e => errors.push(String(e)));
   await p.goto(`${PAGE}?seed=${seed}`);
   await p.waitForTimeout(2500);
@@ -127,7 +128,8 @@ async function play(browser, seed, start) {
 const browser = await chromium.launch();
 const results = [];
 try {
-  for (const [seed, start] of runs) results.push(await play(browser, seed, start ?? 1));
+  // the lives go side by side, each in its own page: three minutes instead of nine, the same stops
+  results.push(...await Promise.all(runs.map(([seed, start]) => play(browser, seed, start ?? 1))));
 } finally {
   await browser.close();
 }
