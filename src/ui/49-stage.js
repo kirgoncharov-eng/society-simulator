@@ -6,7 +6,7 @@
 // camera and the portraits are lent from the winter's board (49-winter-town), one of the two at a time.
 // Without 3D, on a phone, on a voyage or where the thing happens far from the village the card opens as it always did.
 const STG = { on: false, ask: 0, x: null, g: 0, phase: '', key: '', set: null, was: null, end: null, sentAt: 0, from: null, live: false, run: 0 };
-const STG_LOW = { x: 0, y: 0.5, z: 0.86 }, STG_AFAR = /^(swan\.(whale|hoard)|stones\.(told|night|judge|last))$/, STG_LIFE = /^(marriage|birth|kid|death|case|coup)$/, STG_CROWD = /^(life\.(marriage|death|case|coup)|feast\.|ties\.(wedding|store)|echo\.(honor|broken))/;
+const STG_LOW = { x: 0, y: 0.5, z: 0.86 }, STG_AFAR = /^(swan\.(whale|hoard)|stones\.(told|night|judge|last))$/, STG_YARD = /^(yard\.|stray|confidence)/, STG_LIFE = /^(marriage|birth|kid|death|case|coup)$/, STG_CROWD = /^(life\.(marriage|death|case|coup)|feast\.|ties\.(wedding|store)|echo\.(honor|broken))/;
 const stageCast = x => { if (x.k === 'life') return x.cast.filter(id => S._a.has(id)); const sc = x.k === 'scene' && sceneForAsk(x), ids = sc ? sc.cast.map(c => c.id) : [x.who, x.w2, x.A, x.B]; return [...new Set([x.who, ...ids])].filter(id => id != null && id !== S.hero.id && S._a.has(id)).slice(0, 5); };
 // may this question be played? the hero is at home, it is about people, and it happens in his village
 function stageFor() {
@@ -18,7 +18,7 @@ function stageFor() {
   if (STG.on && STG.ask === (life ? `life${life.id}` : CHOICE.open)) return STG.x;
   const x = life ? stageMoment(life) : choiceAsks().find(y => y.id === CHOICE.open), a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); if (!x || !g || !g.home || g.dead) return null;
   const sc = x.k === 'scene' ? sceneForAsk(x) : null; if (sc && (STG_AFAR.test(sc.key) || sc.g != null && sc.g !== g.id)) return null;
-  return stageCast(x).length || x.k === 'life' && x.type === 'death' ? x : null;
+  return stageCast(x).length || sc && STG_YARD.test(sc.key) || x.k === 'life' && x.type === 'death' ? x : null; // his own yard: it happens even when nobody has come
 }
 // a moment of the hero's own family (49-life) is no question, but it is seen the same way: a wedding by the fire with the
 // whole village round it, a birth at the door by night, a farewell, a dispute before the people
@@ -33,7 +33,7 @@ function stageMoment(e) {
 function stageSet(x) {
   const sc = x.k === 'scene' ? sceneForAsk(x) : null, key = sc ? sc.key : x.k === 'life' ? `life.${x.type}` : x.k, me = S.hero.id, g = S._g.get(S._a.get(me).group), T = x.title.toLowerCase(), light = SIM.daylightHours(S.tick), cast = stageCast(x);
   const crowd = STG_CROWD.test(key) || /пир|свадьб|чаш|сход в/.test(T);
-  const h = /life\.(birth|kid)/.test(key) || /ноч|метел/.test(T) && !/ночью (на холме|пустили)/.test(T) ? 21.5 : /рассвет|утр/.test(T) ? light.sunrise + 0.4 : crowd || /вечер/.test(T) ? light.sunset - 0.05 : [light.sunrise + 1.4, 11.5, 13.5, light.sunset - 0.9][(x.id | 0) % 4];
+  const h = /life\.(birth|kid)|yard\.orphan/.test(key) || /ноч|метел/.test(T) && !/ночью (на холме|пустили)/.test(T) ? 21.5 : /рассвет|утр/.test(T) ? light.sunrise + 0.4 : crowd || /вечер/.test(T) ? light.sunset - 0.05 : [light.sunrise + 1.4, 11.5, 13.5, light.sunset - 0.9][(x.id | 0) % 4];
   // nobody stands in a fire: the village's own pit is by the banner (60-view3d)
   const pits = [{ x: g.home.x - 4.2, y: g.home.y + 3.6 }, ...(V3.bonfires || []).map(b => ({ x: b[0], y: b[2] }))], clear = (x, y) => { for (const p of pits) { const d = Math.hypot(x - p.x, y - p.y); if (d < 3.4) { const k = d < 0.1 ? 0 : 3.4 / d; return k ? [p.x + (x - p.x) * k, p.y + (y - p.y) * k] : [x + 3.4, y]; } } return [x, y]; };
   const goals = new Map(), put = (id, x0, y0, look) => { const [x, y] = clear(x0, y0); goals.set(id, { x, y, look }); }, rest = g.members.filter(id => id !== me && !cast.includes(id) && S._a.get(id)?.age >= 14);
@@ -48,7 +48,7 @@ function stageSet(x) {
     const at = (out, side) => [d.x + nx * out - ny * side, d.y + ny * out + nx * side], hero = { x: at(1.5, 0)[0], y: at(1.5, 0)[1] };
     // two who have fallen out stand apart, the hero between them; two who came together stand together
     const pair = cast.length === 2 ? (/feud|wronged|court|heart\.choose/.test(key) ? 5 : 2.6) : 0;
-    const who = cast.map((id, i) => [id, ...(pair ? at(pair > 4 ? 5 : 7.4, i ? -pair : pair) : at(7.6 + (i >> 1) * 2.4, i ? (i % 2 ? -4.4 : 4.4) : 0))]); put(me, ...at(1.5, 0), pair ? { x: at(7, 0)[0], y: at(7, 0)[1] } : { x: who[0][1], y: who[0][2] }); for (const [id, px, py] of who) put(id, px, py, hero);
+    const who = cast.map((id, i) => [id, ...(pair ? at(pair > 4 ? 5 : 7.4, i ? -pair : pair) : at(7.6 + (i >> 1) * 2.4, i ? (i % 2 ? -4.4 : 4.4) : 0))]); put(me, ...at(1.5, 0), pair || !who.length ? { x: at(7, 0)[0], y: at(7, 0)[1] } : { x: who[0][1], y: who[0][2] }); for (const [id, px, py] of who) put(id, px, py, hero);
     const near = p => Math.min(...who.map(q => Math.hypot(q[1] - p.x, q[2] - p.y)), Math.hypot(hero.x - p.x, hero.y - p.y));
     if (h > light.sunrise && h < light.sunset) for (const id of rest) { const p = STG.from && STG.from.get(id); if (p && p.stop?.pose !== 'inside' && near(p) > 11) put(id, p.x, p.y); }
     const mid = { x: at(4.5, 0)[0], y: at(4.5, 0)[1] }, base = Math.atan2(nx, ny);

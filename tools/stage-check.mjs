@@ -65,6 +65,8 @@ async function run(name, { opt, place, id, stage }) {
   // and the time goes on by itself, or by «Дальше»
   if (name === 'ipad') await page.locator('[data-stage-next]').click(); else await page.waitForFunction(() => !window.__labStage().on, null, { timeout: 30000 });
   await page.waitForFunction(d => !window.__labStage().on && window.__lab().tick >= d, day + 1); assert.equal(await page.evaluate(() => !!document.querySelector('#focus .sg-end') && !document.getElementById('focus').hidden), false, `${name}: итог не ушёл`);
+  // the clock runs again without a click, unless the next question has already come
+  await page.waitForFunction(d => window.__lab().tick > d || !document.getElementById('focus').hidden || document.body.classList.contains('winter-on'), day + 1);
   await shot('after');
   // a wedding of his own is seen the same way: by the fire, with the village round it (49-life gives the moment, the stage plays it)
   if (name === 'mac') {
