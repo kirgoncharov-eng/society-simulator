@@ -3258,7 +3258,7 @@ body.clean-hud .camp-now,body.exp .camp-now,body.atl .camp-now,body.title-screen
 .wn button:focus-visible{outline:3px solid #c98f2c;outline-offset:2px}
 .wn-text{font-size:17px;line-height:1.5}.wn-text.big{font-size:20px}
 .wn-por{display:block;flex:none;border-radius:50%;overflow:hidden}.wn-por svg{display:block;width:100%;height:100%}
-.wn-head{display:flex;align-items:center;gap:22px;padding:10px 20px;border-bottom:1px solid var(--l)}
+.wn-head{display:flex;align-items:center;gap:22px;padding:10px 20px;border-bottom:1px solid var(--l)}.wn-head .wn-mini{flex:none}.wn-head .wn-mini .wn-ico{display:block}
 .wn-name{display:flex;flex-direction:column;line-height:1.2}.wn-name strong{font-size:18px}
 .wn-weeks{display:flex;align-items:center;gap:8px;margin-right:auto;font-weight:600}
 .wn-dots{display:flex;gap:5px}.wn-dots i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--m)}.wn-dots i.was{background:var(--m)}.wn-dots i.now{background:#c98f2c;border-color:#c98f2c;transform:scale(1.25)}.wn-dots i.cut{opacity:.2}
@@ -3312,6 +3312,29 @@ body.clean-hud .camp-now,body.exp .camp-now,body.atl .camp-now,body.title-screen
 .wn-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin-top:10px}.wn-help{padding-left:18px;font-size:16px}.wn-help li{margin:7px 0}
 @media (max-width:1180px){.wn-main{grid-template-columns:minmax(0,1fr) 350px}.wn-head{gap:14px;padding:8px 14px}.wn-left{padding:10px 12px}.wn-face .wn-por{width:54px;height:54px}.wn-faces{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}.wn-hit{top:38px}}
 @media (max-width:820px){.wn-head{flex-wrap:wrap;gap:8px 14px}.wn-main{display:block;overflow:auto}.wn-side{border-left:0;border-top:1px solid var(--l);overflow:visible}.wn-left{overflow:visible}.wn-cols{gap:6px}.wn-col{padding:7px}.wn-faces{grid-template-columns:repeat(auto-fill,minmax(74px,1fr))}.wn-picks,.wn-ends{grid-template-columns:1fr}.wn-vote{grid-template-columns:1fr 1fr;grid-template-rows:auto auto 1fr;padding:12px}.wn-count.yes{grid-column:2}.wn-speak{grid-column:1/3;grid-row:2;padding:14px}.wn-vcol{grid-row:3}.wn-vcol.yes{grid-column:2}}
+/* the village as the board (49-winter-town): the 3D world lies full screen under the table, the rest of the page is away */
+body.winter-on .top,body.winter-on .panes,body.winter-on #campHud,body.winter-on .hud-chrome,body.winter-on .cardbox,body.winter-on .focus,body.winter-on .plate>:not(canvas){visibility:hidden!important;pointer-events:none!important}
+body.winter-on .plate{position:fixed!important;inset:0;width:100vw!important;height:100svh!important;z-index:80}
+.wn.town{background:none}.wn.town::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 40% 55%,transparent 55%,rgba(28,20,10,.3))}.wn.town.night::before{background:radial-gradient(ellipse at 40% 55%,transparent 50%,rgba(4,8,18,.62))}
+.wn.town>*{position:relative}.wn.town .wn-head{background:var(--p2)}.wn.town .wn-main,.wn.town .wn-left{pointer-events:none}.wn.town .wn-side{pointer-events:auto;align-self:start;max-height:calc(100% - 24px);margin:12px 12px 12px 0;border:0;border-radius:16px;box-shadow:0 12px 40px rgba(20,14,6,.3)}
+.wn-top{display:flex;flex-direction:column;gap:8px}.wn.town .wn-top{align-self:flex-start;max-width:min(100%,640px)}
+.wn.town .wn-plan,.wn.town .wn-news{box-shadow:0 5px 18px rgba(20,14,6,.22);background:var(--p2)}.wn.town .wn-plan{padding:7px 14px 7px 9px}.wn.town .wn-plan .wn-por{width:44px;height:44px}.wn.town .wn-left .wn-news{border-left:4px solid #c98f2c}
+.wn-score{display:flex;align-items:center;gap:12px;align-self:flex-start;padding:6px 13px;border-radius:99px;background:var(--p2);box-shadow:0 5px 18px rgba(20,14,6,.22);font-size:14px;white-space:nowrap}.wn-score .no{color:var(--n)}.wn-score .yes{color:var(--y)}.wn-score em{font:500 13px Inter,system-ui,sans-serif;color:var(--m)}
+.wn-score span{display:flex;gap:3px}.wn-score i{width:13px;height:16px;border-radius:3px;background:var(--m);opacity:.45}.wn-score i.no{background:var(--n)}.wn-score i.yes{background:var(--y)}.wn-score .s1{opacity:.5}.wn-score .s2{opacity:.78}.wn-score .s3{opacity:1}
+.wn.town>.wn-town{position:absolute;inset:0;overflow:hidden;pointer-events:none}.wn-lines{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.wn-lines line{stroke:var(--p2);stroke-width:1.6;opacity:.85}.wn-lines circle{fill:var(--p2)}.wn-lines .wn-way{fill:none;stroke:#c23f2b;stroke-width:5;stroke-linecap:round;stroke-dasharray:1 12;animation:wnWay .9s linear infinite}@keyframes wnWay{to{stroke-dashoffset:-13}}.wn-lines .wn-tie{stroke:#e2aa3d;stroke-width:3;stroke-dasharray:7 5;opacity:1}
+.wn .wn-tok{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;width:98px;padding:0;border:0;background:none;line-height:1.15;will-change:transform}
+.wn .wn-tok .wn-por{width:58px;height:58px;margin:0 0 -5px;border:3px solid var(--m);background:var(--p2);box-shadow:0 4px 12px rgba(10,8,4,.35)}.wn .wn-tok.no .wn-por{border-color:#b04532}.wn .wn-tok.yes .wn-por{border-color:#3a8458}
+.wn .wn-tok strong{position:relative;padding:2px 9px;border-radius:9px;background:var(--p2);font-size:13.5px;box-shadow:0 2px 7px rgba(10,8,4,.25);white-space:nowrap}.wn .wn-tok small{margin-top:1px;padding:0 7px;border-radius:7px;background:var(--p2);font-size:11.5px;white-space:nowrap}
+.wn .wn-tok .wn-pips{margin-top:2px;padding:2px 6px;border-radius:7px;background:var(--p2)}.wn .wn-tok button,.wn button.wn-tok{pointer-events:auto}.wn button.wn-tok:hover .wn-por,.wn .wn-tok.on .wn-por{border-color:#e2aa3d;box-shadow:0 0 0 4px rgba(226,170,61,.45),0 4px 14px rgba(10,8,4,.4)}.wn .wn-tok.on{box-shadow:none;z-index:3}.wn .wn-tok.lock{opacity:1}.wn .wn-tok.lock .wn-por{opacity:.72}
+.wn .wn-tok .wn-aim{top:-5px;right:12px}.wn .wn-tok .wn-mks{left:11px;top:-3px}.wn .wn-tok .wn-hit{top:36px;right:8px;font-size:15px;animation:wnHit .5s ease-out}@keyframes wnHit{from{transform:translateY(16px) scale(.4);opacity:0}}
+.wn-boss .wn-por{border-color:#8d2f1f!important;border-width:4px!important}.wn .wn-boss strong{background:#8d2f1f;color:#fff}.wn .wn-me strong{background:#c98f2c;color:#25190a}.wn .wn-me .wn-por{border-color:#e2aa3d}
+.wn-res h2{margin-bottom:8px}.wn-res .wn-fx{grid-template-columns:1fr}.wn-res .wn-go{position:sticky;bottom:0;width:100%;margin-top:10px;box-shadow:0 -8px 16px var(--p2)}
+.wn.town .wn-mid,.wn.town .wn-end{padding:24px 34px;border-radius:18px;background:var(--p2);box-shadow:0 18px 60px rgba(10,8,4,.4)}.wn.town.st-load .wn-mid,.wn.town.st-week .wn-mid,.wn.town.st-story .wn-mid,.wn.town.st-who .wn-mid{margin-bottom:34px}.wn.town.st-week .wn-mid{width:auto;padding:10px 30px}.wn.town.st-week h1{font-size:26px;margin:0}
+.wn.town.st-who .wn-por,.wn.town.st-story .wn-por{width:84px;height:84px}
+.wn.town .wn-tally{position:absolute;left:0;right:0;top:72px;max-width:none;flex-direction:row;justify-content:space-between;padding:0 26px;pointer-events:none}.wn-tally .wn-count{padding:8px 20px 9px;border-radius:16px;background:var(--p2);box-shadow:0 5px 18px rgba(20,14,6,.25)}
+.wn.town .wn-say{position:absolute;left:50%;bottom:24px;translate:-50% 0;width:min(780px,94vw);display:flex;align-items:center;gap:18px;padding:14px 20px;border-radius:18px;background:var(--p2);border-bottom:6px solid var(--m);box-shadow:0 14px 44px rgba(10,8,4,.4)}.wn-say.yes{border-bottom-color:var(--y)!important}.wn-say.no{border-bottom-color:var(--n)!important}.wn-say .wn-por{width:92px;height:92px}.wn-say>div{flex:1}.wn-say p{font:500 19px/1.4 "Source Serif 4",Georgia,serif;margin:4px 0 0;min-height:53px}.wn-say button{flex:none}
+@media (max-width:1180px){.wn .wn-tok{width:86px}.wn .wn-tok .wn-por{width:48px;height:48px}.wn .wn-tok .wn-hit{top:28px}.wn-head .wn-mini{padding:8px 9px;font-size:13px}.wn-head .wn-bar i{width:7px}.wn-head .wn-dots i{width:7px;height:7px}}
 .wo-track{border:1px solid var(--l);border-radius:14px;background:var(--p2);padding:14px 18px 12px;flex:1 1 210px;max-height:310px;display:flex;flex-direction:column;justify-content:space-between}.wo-track header{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.wo-track header strong{font:700 19px "Source Serif 4",Georgia,serif}.wo-track header .wn-st{margin-left:auto;font-size:16px}
 .wo{--tok:clamp(88px,15vh,132px)}.wo-road{display:grid;grid-template-columns:74px minmax(0,1fr) 74px;gap:12px;align-items:center;margin:4px 0}.wo-end{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}.wo-end .wn-por{width:54px;height:54px;opacity:.85}.wo-end.no .wn-por{box-shadow:0 0 0 3px var(--n)}.wo-end.yes .wn-por{box-shadow:0 0 0 3px var(--y)}
 .wo-line{position:relative;height:clamp(96px,17vh,150px);display:grid;grid-template-columns:repeat(7,1fr);align-items:center}.wo-line:before{content:"";position:absolute;left:7%;right:7%;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:linear-gradient(90deg,var(--n),var(--m) 50%,var(--y))}
@@ -55681,15 +55704,256 @@ document.addEventListener('click', ev => {
   const [op, g, share] = t.dataset.pact.split(':');
   heroOrder('pact', { by: a.id, op, g: +g, ...(share && { share }) }, op === 'join' ? 'звать в договор союза' : 'выйти из договора');
 });
+/* ---------- «Одна зима»: the village itself is the board (docs/ONE_WINTER.md) ---------- */
+// Only the show: the rules are 58-winter's, the panels are 49-winter's. Here the 3D village stands under the table:
+// - everyone waits at his own door, with a portrait over his head; by night they are indoors and the windows glow;
+// - the chief walks to the one he means to win over, you walk to yours, and both can be seen on the way;
+// - at the gathering all come to the fire, and a person who changes his mind crosses to the other side of it.
+// Nothing of the world is moved: the hour, the snow, the fires and the clock's switches are lent to one frame and given
+// back, the people's places are the view's own (D). Without 3D (a phone, a flat map, no WebGL) the old three columns stay.
+const WTN = { at: 0, cost: 0, clock: 0, fig: new Map(), tok: new Map(), off: new Map(), cam: null, to: null, fit: '', seed: -1, on: false, live: false, goals: new Map() };
+const WTN_PACE = 15, WTN_TILT = { x: 0.03, y: 0.7, z: 0.71 };
+const WTN_HOUR = { day: 11.5, night: 22, event: 9.5 };
+const winTownOn = () => WIN.on && !WIN.flat && WIN.stage !== 'fail' && !!(S && V3.on && V3.ready && !V3.ctxLost) && innerWidth > 820;
+function winTownReset() { WTN.fig.clear(); WTN.tok.clear(); WTN.off.clear(); WTN.goals = new Map(); WTN.cam = WTN.to = null; WTN.fit = ''; WTN.seed = -1; WTN.clock = 0; WTN.spot = null; D = new Map(); dailyRoutes = new Map(); }
+
+/* --- where everyone is --- */
+const winGroup = () => { const id = !S ? 0 : WIN.stage === 'plan' ? WIN.can && WIN.can.g : S.hero && S.hero.winter ? S.hero.winter.g : WIN.where && WIN.where.g; return id && S._g.get(id); };
+// the camera of the campaign is lent too, and goes back where the player had left it
+function winTownCam(on) {
+  if (!V3.cam || !V3.ctl) return;
+  if (on) { if (!WTN.eye) WTN.eye = { p: V3.cam.position.clone(), t: V3.ctl.target.clone(), fly: V3.fly, framed: HW.iso ? '' : HW.framed, seed: S && S.seed }; }
+  else if (WTN.eye) { if (S && WTN.eye.seed === S.seed) { V3.cam.position.copy(WTN.eye.p); V3.ctl.target.copy(WTN.eye.t); V3.cam.lookAt(WTN.eye.t); V3.fly = WTN.eye.fly; HW.framed = WTN.eye.framed; HW.iso = 0; } WTN.eye = null; }
+}
+// the fire of the gathering: the nearest open ground to the middle of the village, clear of houses, the well and water
+function winFire(g) {
+  if (WTN.spot && WTN.spot.g === g.id && WTN.spot.seed === S.seed) return WTN.spot;
+  const hard = [...g.houses.filter(h => !h.ruined).map(h => [h.x, h.y, 25]), ...(g.builds || []).map(b => [b.x, b.y, 20])];
+  let best = null, bw = 1e9;
+  for (let r = 0; r <= 60; r += 4) for (let i = 0; i < (r ? 16 : 1); i++) {
+    const a = i * Math.PI / 8, x = g.home.x + Math.cos(a) * r, y = g.home.y + Math.sin(a) * r, h = gh(x, y);
+    let w = r; for (const [hx, hy, d] of hard) w += Math.max(0, d - Math.hypot(hx - x, hy - y)) * 6;
+    for (let k = 0; k < 8; k++) { const q = gh(x + Math.cos(k * 0.785) * 17, y + Math.sin(k * 0.785) * 13); w += q < WATER_Y + 1 ? 80 : Math.max(0, Math.abs(q - h) - 1.5) * 4; }
+    if (w < bw) { bw = w; best = { x, y }; }
+  }
+  return WTN.spot = { ...best, g: g.id, seed: S.seed };
+}
+// the doorstep of a person's house; a guest stops a step further from the door than the host
+function winDoor(id, guest = 0) {
+  const a = S._a.get(id), g = winGroup(); if (!a || !g || !g.home) return null;
+  const obs = a.house && V3.houseById && V3.houseById.get(`${g.id}:${a.house}`);
+  if (!obs) return { x: g.home.x + (id % 7) - 3, y: g.home.y - 8 + (id % 5) };
+  const d = { x: 0, z: 0, yaw: 0 }, mates = g.members.filter(x => S._a.get(x)?.house === a.house).sort((p, q) => p - q);
+  houseDoorPoint3D(obs, guest ? 2 : 2 + (mates.indexOf(id) % 5) - (Math.min(5, mates.length) >> 1), d);
+  // salt 0…4 stands them side by side along the wall
+  const far = guest ? 4.2 : 0;
+  return { x: d.x + Math.sin(d.yaw) * far + Math.cos(d.yaw) * (guest - 1) * 2.6, y: d.z + Math.cos(d.yaw) * far - Math.sin(d.yaw) * (guest - 1) * 2.6 };
+}
+// round the fire: the chief on the left, you on the right, those who have not decided between you
+function winRing(v, sideOf) {
+  const out = new Map(), f = winFire(winGroup()), put = (list, from, to) => list.forEach((p, i) => { const a = (from + (to - from) * (i + 0.5) / list.length) * Math.PI / 180, r = i % 2 && list.length > 4 ? 19 : 14.5; out.set(p.id, { x: f.x + Math.cos(a) * r * 1.25, y: f.y + Math.sin(a) * r * 0.86, look: f }); });
+  put(v.people.filter(p => sideOf(p) < 0), 232, 128); put(v.people.filter(p => sideOf(p) === 0), 242, 298); put(v.people.filter(p => sideOf(p) > 0), -52, 52);
+  out.set(v.L, { x: f.x - 7, y: f.y + 1, look: f }); out.set(v.me, { x: f.x + 7, y: f.y + 1, look: f });
+  return out;
+}
+// the whole circle at once: the frame does not move when a person crosses to the other side
+const winRound = g => { const f = winFire(g); return new Map(Array.from({ length: 12 }, (_, i) => [i, { x: f.x + Math.cos(i * Math.PI / 6) * 21, y: f.y + Math.sin(i * Math.PI / 6) * 14 }])); };
+function winTownGoals(v) {
+  const out = winTownPlaces(v), g = winGroup(); if (!g || !g.home || !v || !v.people) return out;
+  // in a big village not everyone has a voice: the rest are at their doors, and at the gathering they stand behind the others
+  const rest = g.members.filter(id => !out.has(id) && S._a.get(id)?.age >= 16), f = winStageKey(v) === 'ring' && winFire(g), night = v.ph === 'night' || v.ph === 'over';
+  rest.forEach((id, i) => { const a = (200 + 140 * (i + 0.5) / rest.length) * Math.PI / 180, d = f ? { x: f.x + Math.cos(a) * 29, y: f.y + Math.sin(a) * 21, look: f } : winDoor(id); if (d) out.set(id, { ...d, in: night && !f }); });
+  return out;
+}
+function winTownPlaces(v) {
+  const g = winGroup(), out = new Map(); if (!g || !g.home) return out;
+  if (!v || !v.people) { for (const id of g.members) if (S._a.get(id)?.age >= 16) out.set(id, winDoor(id)); return out; }
+  const r = WIN.res, votes = WIN.stage === 'vote' || WIN.stage === 'end' ? v.votes || [] : null;
+  if (votes && votes.length) { const said = new Map(votes.slice(0, WIN.stage === 'end' ? votes.length : WIN.vote).map(x => [x.id, x.yes ? 1 : -1])); return winRing(v, p => said.get(p.id) || 0); }
+  if (v.ph === 'gather' || v.ph === 'vote' || (r && r.op === 'face')) return winRing(v, p => p.side);
+  const night = v.ph === 'night' || v.ph === 'over', home = id => { const d = winDoor(id); return d && { ...d, in: night && !(r && r.was === 'day') }; };
+  for (const p of v.people) out.set(p.id, home(p.id));
+  out.set(v.L, home(v.L)); out.set(v.me, home(v.me));
+  if (v.chief.some(c => c.k === 'away')) out.set(v.L, { ...home(v.L), gone: 1 });
+  if (v.ph === 'event' && v.event) { const e = v.event; if (e.k === 'offer') out.set(v.me, winDoor(v.L, 1)); else if (e.k !== 'ice') out.set(e.face, winDoor(v.me, 1)); return out; }
+  const yard = (host, who) => who.forEach((id, i) => { const d = winDoor(host), a = i * 2.4; if (d) out.set(id, { x: d.x + Math.cos(a) * (3 + i), y: d.y + 5 + Math.sin(a) * (2 + i * 0.6), look: d }); });
+  if (!r) { if (night && v.chief.some(c => c.k === 'guard')) v.people.filter(p => p.tie === 'дружинник вождя').forEach((p, i) => out.set(p.id, winDoor(v.L, i + 1))); return out; }
+  if (r.was === 'day') { // the chief goes himself to the first, his man to the next; he who came too late turns back half way
+    const men = [v.L, ...v.people.filter(p => p.tie === 'дружинник вождя').map(p => p.id)];
+    v.chief.filter(c => c.to).forEach((c, i) => { const who = men[i] === c.to ? 0 : men[i], a = who && winDoor(who), b = winDoor(c.to, 2); if (a && b) out.set(who, c.beat ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, look: b } : b); });
+    if (v.chief.some(c => c.k === 'feast' && !c.beat)) yard(v.L, v.people.filter(p => p.side <= 0 && !p.lock).map(p => p.id));
+  }
+  if (r.op === 'feast' && r.was === 'day') yard(v.me, v.people.filter(p => p.side >= 0).map(p => p.id));
+  else if (r.to && r.was !== 'event') { const b = winDoor(r.to, 1); if (b) { out.set(v.me, b); if (r.was === 'night' && r.op !== 'trail') out.set(r.to, winDoor(r.to)); } }
+  else if (r.op === 'watch') { const b = winDoor(v.L, 1); if (b) out.set(v.me, { x: b.x + 7, y: b.y + 5, look: b }); }
+  return out;
+}
+// those the winter is about, and each at his own door
+const winCast = v => v && v.people ? [v.L, v.me, ...v.people.map(p => p.id)] : winGroup().members.filter(id => S._a.get(id)?.age >= 16);
+const winHome = v => new Map(winCast(v).map(id => [id, winDoor(id)]));
+function winHour(v) {
+  const sunset = SIM.daylightHours(S.tick).sunset;
+  if (WIN.stage === 'who' || WIN.stage === 'plan') return WTN_HOUR.day; if (WIN.stage === 'story') return sunset - 0.05;
+  if (WIN.stage === 'week') return 8.9; if (!v || !v.ph) return WTN_HOUR.day;
+  if (['gather', 'vote', 'end'].includes(v.ph) || WIN.stage === 'vote' || WIN.stage === 'end') return sunset - 0.05;
+  if (v.ph === 'event') return ['ice'].includes(v.event.k) ? WTN_HOUR.event : v.event.k === 'offer' ? sunset - 0.2 : 21;
+  return (v.ph === 'night' && !(WIN.res && WIN.res.was === 'day')) || v.ph === 'over' ? WTN_HOUR.night : WIN.res && WIN.res.was === 'day' ? sunset - 0.6 : WTN_HOUR.day;
+}
+
+/* --- the camera: everybody in the free part of the screen, whatever the village --- */
+const winEye = (c, cam) => { const y = Math.max(0, gh(c.x, c.z)); cam.position.set(c.x + c.d * WTN_TILT.x, Math.max(y + c.d * WTN_TILT.y, gh(c.x, c.z + c.d * WTN_TILT.z) + 14), c.z + c.d * WTN_TILT.z); cam.lookAt(c.x, y, c.z); return y; };
+function winFree() { // the part of the screen that no panel covers
+  const el = winRoot(), box = s => el.querySelector(s)?.getBoundingClientRect(), side = box('.wn-side'), top = box('.wn-top'), head = box('.wn-head'), low = box('.wn-say');
+  return { l: 10, r: (side ? side.left : innerWidth) - 10, t: (top && top.height ? top.bottom : head ? head.bottom : 0) + 8, b: (low ? low.top : innerHeight) - 10 };
+}
+function winFit(goals, R, houses) {
+  const pts = [...goals.values()].filter(Boolean).map(p => new THREE.Vector3(p.x, Math.max(0, gh(p.x, p.y)) + 5, p.y)), heads = pts.length;
+  for (const h of houses || []) pts.push(new THREE.Vector3(h.x, Math.max(0, gh(h.x, h.y)) + 3, h.y)); if (!pts.length) return null;
+  const cam = WTN.probe || (WTN.probe = V3.cam.clone()), v = new THREE.Vector3(), c = { x: 0, z: 0, d: 0 };
+  cam.fov = V3.cam.fov; cam.aspect = V3.cam.aspect; cam.updateProjectionMatrix();
+  for (const p of pts) { c.x += p.x / pts.length; c.z += p.z / pts.length; }
+  const px = 48, up = 104, low = 14; // room for a portrait over every head
+  for (c.d = 62; c.d < 330; c.d *= 1.07) {
+    let b;
+    for (let i = 0; i < 4; i++) {
+      winEye(c, cam); cam.updateMatrixWorld(); b = [1e9, -1e9, 1e9, -1e9];
+      pts.forEach((p, i) => { v.copy(p).project(cam); const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight, head = i < heads; b = [Math.min(b[0], x - px), Math.max(b[1], x + px), Math.min(b[2], y - (head ? up : 30)), Math.max(b[3], y + (head ? low : 46))]; });
+      const unit = 2 * c.d * Math.tan(cam.fov * Math.PI / 360) / innerHeight;
+      c.x += ((b[0] + b[1]) / 2 - (R.l + R.r) / 2) * unit; c.z += ((b[2] + b[3]) / 2 - (R.t + R.b) / 2) * unit / WTN_TILT.y;
+    }
+    if (b[1] - b[0] <= R.r - R.l && b[3] - b[2] <= R.b - R.t) break;
+  }
+  return c;
+}
+
+/* --- a frame --- */
+function winTownFrame(now) {
+  const on = winTownOn(); if (on !== WTN.on) { WTN.on = on; winDraw(); }
+  if (!on) return;
+  // a check in a slow browser needs the buttons more than the frames
+  if (window.__winterFast && WTN.live && now - WTN.at < Math.max(300, WTN.cost * 4)) return;
+  const dt = Math.min(0.1, Math.max(0.004, (now - WTN.at) / 1000)), v = WIN.view; WTN.at = now;
+  // the sun goes only forward: a night is lived through to the morning
+  const hour = winHour(v); if (!WTN.clock) WTN.clock = hour;
+  { const left = ((hour - WTN.clock) % 24 + 24) % 24; if (left > 0.02 && left < 23.9) WTN.clock += reduce || window.__winterFast ? left : Math.min(left, Math.max(0.6, left * 1.9) * dt); }
+  const h = WTN.clock % 24, light = SIM.daylightHours(S.tick), g = winGroup();
+  if (WTN.seed === S.seed && g && g.home) {
+    for (const [id, to] of WTN.goals) {
+      const a = S._a.get(id); if (!a || !to) continue;
+      let f = WTN.fig.get(id); if (!f) WTN.fig.set(id, f = { x: to.x, y: to.y });
+      const dx = to.x - f.x, dy = to.y - f.y, d = Math.hypot(dx, dy), step = Math.min(d, Math.max(WTN_PACE, d * 0.8) * dt); f.walk = d > 0.6;
+      if (reduce || window.__winterFast) { f.x = to.x; f.y = to.y; f.walk = false; } else if (d > 0.01) { f.x += dx / d * step; f.y += dy / d * step; }
+      f.in = !!to.in && !f.walk || !!to.gone;
+      D.set(id, { x: f.x, y: f.y, stop: { x: f.x, y: f.y, pose: f.in ? 'inside' : 'stand', doing: f.in ? 'sleep' : 'walk' } });
+      const act = V3.actors && V3.actors.get(id); if (act && !f.walk && to.look) act.yaw = lerpAngle3D(act.yaw, Math.atan2(to.look.x - act.x, to.look.y - act.z), 1 - Math.exp(-dt * 5));
+    }
+    for (const id of [...D.keys()]) if (!WTN.goals.has(id)) { D.delete(id); WTN.fig.delete(id); }
+    const R = winFree(), key = [WIN.stage, winStageKey(v), innerWidth, innerHeight, Math.round(R.t / 24), Math.round(R.b / 24), Math.round(R.r)].join();
+    if (key !== WTN.fit) { WTN.fit = key; WTN.to = (winStageKey(v) === 'ring' ? winFit(winRound(g), R) : winFit(winHome(v), R, g.houses.filter(h => !h.ruined && winCast(v).some(id => S._a.get(id)?.house === h.id)))) || WTN.to; }
+  }
+  const P = WINTER_PLACES[WIN.place]; if (!WTN.to) WTN.to = g && g.home ? { x: g.home.x, z: g.home.y, d: 210 } : { x: P.x, z: P.y, d: 210 }; if (!WTN.cam) WTN.cam = { ...WTN.to, d: WTN.to.d * 1.25 };
+  { const k = reduce || window.__winterFast ? 1 : 1 - Math.exp(-dt * 2.2); for (const q of ['x', 'z', 'd']) WTN.cam[q] += (WTN.to[q] - WTN.cam[q]) * k; }
+  // lent to this one frame: the hour, the snow and the clock's switches
+  const keep = [S.minute, S.weather, S.rites, dayWatch, dailyNight, effectiveMode, playing, sel, follow, F], heat = g && g.heat, rings = V3.riteRings, scene = DAY_SCENE.render3D, t0 = performance.now();
+  try {
+    if (g) g.heat = Math.max(g.heat || 0, 0.5); // somebody is at home: a rushlight burns in the window even where the wood has run out
+    if (g && g.home && WTN.seed === S.seed && winStageKey(v) === 'ring') { const f = winFire(g); S.rites = [{ kind: 'feast', x: f.x, y: f.y, t: S.tick, until: S.tick + 1 }]; }
+    V3.riteRings = null; if (rings) rings.visible = false;
+    DAY_SCENE.render3D = (W0, t) => { dayWatch = false; scene(W0, t); dayWatch = true; }; // the marks of the campaign's live day stay away
+    if (S.hero) { HW.framed = `${S.seed}:${S.hero.id}`; HW.iso = 0; }
+    sel = null; follow = false; F = []; dayWatch = true; effectiveMode = 'scene'; playing = true; V3.fly = null;
+    S.minute = h * 60; if (S.hero && S.hero.winter) S.weather = { ...S.weather, kind: WIN.stage !== 'end' && (h > 17 || h < 10 || (v && v.kind && v.kind.key === 'snow')) ? 'frost' : 'clear' };
+    dailyNight = Math.max(0, Math.min(1, Math.max(light.sunrise - h, h - light.sunset) + 0.5));
+    const y = winEye(WTN.cam, V3.cam); V3.ctl.target.set(WTN.cam.x, y, WTN.cam.z);
+    winGlow(g, dailyNight, now);
+    render3D(now);
+  } finally { [S.minute, S.weather, S.rites, dayWatch, dailyNight, effectiveMode, playing, sel, follow, F] = keep; if (g) g.heat = heat; V3.riteRings = rings; DAY_SCENE.render3D = scene; for (const m of WTN.glow || []) m.visible = false; }
+  WTN.cost = performance.now() - t0;
+  if (WTN.seed !== S.seed && V3.houseById) { WTN.seed = S.seed; WTN.goals = winTownGoals(v); }
+  winTownPlace(dt); WTN.live = WTN.seed === S.seed;
+}
+// warm light on the snow: at every door where somebody lives, and round the fire
+function winGlow(g, night, now) {
+  if (!WTN.glow) {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), q = x.createRadialGradient(64, 64, 2, 64, 64, 64);
+    q.addColorStop(0, 'rgba(255,196,110,1)'); q.addColorStop(0.35, 'rgba(255,150,60,.42)'); q.addColorStop(1, 'rgba(255,120,30,0)'); x.fillStyle = q; x.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c), geo = () => new THREE.PlaneGeometry(1, 1, 12, 12).rotateX(-Math.PI / 2);
+    WTN.glow = Array.from({ length: 12 }, () => { const m = new THREE.Mesh(geo(), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); m.visible = m.frustumCulled = false; V3.scene.add(m); return m; });
+  }
+  if (!g || !g.home || WTN.seed !== S.seed || night < 0.03) return;
+  const at = []; if (S.rites && S.rites.length === 1 && S.rites[0].until === S.tick + 1) at.push([S.rites[0].x, S.rites[0].y, 58, 0.5]);
+  const seen = new Set(); for (const id of g.members) { const a = S._a.get(id); if (!a || !a.house || seen.has(a.house)) continue; seen.add(a.house); const front = V3.kit?.flues?.get(a.house)?.front, d = front ? { x: front.x, y: front.z } : winDoor(id); if (d) at.push([d.x, d.y, 24, 0.75]); }
+  at.slice(0, WTN.glow.length).forEach(([x, z, size, k], i) => { const m = WTN.glow[i], fl = reduce ? 1 : 0.93 + 0.07 * Math.sin(now * 0.006 + i * 2.1); m.visible = true; m.position.set(x, 0, z); m.scale.set(size, 1, size);
+    const key = `${x},${z},${size}`; if (m.userData.key !== key) { m.userData.key = key; const p = m.geometry.attributes.position; for (let k = 0; k < p.count; k++) p.setY(k, Math.max(-0.5, gh(x + p.getX(k) * size, z + p.getZ(k) * size)) + 0.45); p.needsUpdate = true; } // it lies on the ground, not on the roofs
+    m.material.opacity = Math.min(1, night * 1.3) * k * fl; });
+}
+const winStageKey = v => v && (['gather', 'vote', 'end'].includes(v.ph) || (WIN.res && WIN.res.op === 'face')) ? 'ring' : 'yard';
+
+/* --- portraits over the heads, and the lines between people --- */
+function winTownHtml(v, hits) {
+  const said = WIN.stage === 'vote' ? new Map(v.votes.slice(0, WIN.vote).map(x => [x.id, x.yes ? 1 : -1])) : null, now = said && v.votes[WIN.vote - 1];
+  const chief = `<div class="wn-tok wn-boss" data-tok="${v.L}"><span class="wn-por">${winPort(v.L, 'f')}</span><strong>${esc(v.Lname)}</strong><small>вождь</small></div>`, me = `<div class="wn-tok wn-me" data-tok="${v.me}"><span class="wn-por">${winPort(v.me, 'f')}</span><strong>Вы</strong></div>`;
+  return `<div class="wn-town"><svg class="wn-lines" aria-hidden="true"></svg>${v.people.map(p => said ? `<div class="wn-tok wn-face ${WIN_SIDE(said.get(p.id) || 0)}${now && now.id === p.id ? ' on' : ''}" data-tok="${p.id}"><span class="wn-por">${winPort(p.id, 'f')}</span><strong>${esc(p.name)}</strong></div>` : winFace(v, p, { hits, tok: 1 })).join('')}${chief}${me}</div>`;
+}
+// how the village leans, in one line: a mark for every voter, and how many are needed
+function winScore(v) {
+  const n = f => v.people.filter(f).length, no = n(p => p.side < 0), yes = v.for;
+  return `<div class="wn-score" role="img" aria-label="За вождя ${no}, за вас ${yes}, нужно ${v.need}"><b class="no">За вождя ${no}</b><span>${v.people.slice().sort((p, q) => p.side - q.side || p.id - q.id).map(p => `<i class="${WIN_SIDE(p.side)} s${Math.abs(p.side)}"></i>`).join('')}</span><b class="yes">За вас ${yes} <em>из ${v.need} нужных</em></b></div>`;
+}
+const winAt = (id, up = 5.4) => { const f = WTN.fig.get(id); if (!f) return null; const act = V3.actors && V3.actors.get(id), x = act && !f.in ? act.x : f.x, z = act && !f.in ? act.z : f.y; return winPx(x, Math.max(-0.5, gh(x, z)) + up, z); };
+const winPx = (x, y, z) => { const v = (WTN.v || (WTN.v = new THREE.Vector3())).set(x, y, z).project(V3.cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; };
+function winPath(a, b) { // a trail on the snow from one place to another
+  const out = []; for (let i = 0; i <= 14; i++) { const k = i / 14, x = a.x + (b.x - a.x) * k + Math.sin(k * Math.PI) * (b.y - a.y) * 0.12, z = a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * (b.x - a.x) * 0.12, p = winPx(x, Math.max(-0.5, gh(x, z)) + 0.8, z); out.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`); }
+  return out.join(' ');
+}
+function winTownPlace(dt = 0) {
+  const el = winRoot().querySelector('.wn-town'); if (!el || WTN.seed !== S.seed) return;
+  const R = winFree(), L = [];
+  for (const n of el.querySelectorAll('[data-tok]')) { const id = +n.dataset.tok, a = winAt(id), w = n.offsetWidth, h = n.offsetHeight, gone = !a || WTN.goals.get(id)?.gone, o = WTN.off.get(id); n.style.visibility = gone ? 'hidden' : ''; if (!gone) L.push({ id, n, a, w, h, x: a.x + (o ? o.x * 0.85 : 0), y: a.y - h / 2 - 12 + (o ? o.y * 0.85 : 0) }); }
+  L.sort((p, q) => p.id - q.id);
+  // portraits push each other apart and stay inside the free part of the screen
+  for (let k = 0; k < 300; k++) { // a column that has run out of height spreads sideways: from the 40th turn the push goes both ways
+    let hit = false;
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const p = L[i], q = L[j], ox = (p.w + q.w) / 2 + 5 - Math.abs(p.x - q.x), oy = (p.h + q.h) / 2 + 5 - Math.abs(p.y - q.y); if (ox <= 0 || oy <= 0) continue;
+      hit = true; if (k > 40 && k % 3 === 0 ? ox >= oy : ox < oy) { const s = (p.x < q.x || (p.x === q.x && p.id < q.id) ? -1 : 1) * ox * 0.52; p.x += s; q.x -= s; } else { const s = (p.y < q.y || (p.y === q.y && p.id < q.id) ? -1 : 1) * oy * 0.52; p.y += s; q.y -= s; }
+    }
+    for (const p of L) { p.x = Math.max(R.l + p.w / 2, Math.min(R.r - p.w / 2, p.x)); p.y = Math.max(R.t + p.h / 2, Math.min(R.b - p.h / 2, p.y)); }
+    if (!hit) break;
+  }
+  for (const p of L) WTN.off.set(p.id, { x: p.x - p.a.x, y: p.y - (p.a.y - p.h / 2 - 12) }); // the next frame begins from here, so nobody jumps from side to side
+  const ease = !dt || reduce || window.__winterFast ? 1 : 1 - Math.exp(-dt * 9), stem = [];
+  for (const p of L) {
+    const was = WTN.tok.get(p.id), o = was ? { x: was.x + (p.x - was.x) * ease, y: was.y + (p.y - was.y) * ease } : { x: p.x, y: p.y }; WTN.tok.set(p.id, o);
+    p.n.style.transform = `translate(${(o.x - p.w / 2).toFixed(1)}px,${(o.y - p.h / 2).toFixed(1)}px)`;
+    const foot = o.y + p.h / 2; if (Math.hypot(p.a.x - o.x, p.a.y - foot) > 16) stem.push(`<line x1="${o.x.toFixed(1)}" y1="${(p.a.y > foot ? foot - 2 : o.y).toFixed(1)}" x2="${p.a.x.toFixed(1)}" y2="${p.a.y.toFixed(1)}"/><circle cx="${p.a.x.toFixed(1)}" cy="${p.a.y.toFixed(1)}" r="2.6"/>`);
+  }
+  const v = WIN.view, svg = el.querySelector('.wn-lines'), way = [];
+  if (v && v.people && WIN.stage === 'play') {
+    if (v.ph === 'day' && !WIN.res) for (const c of v.chief) if (c.to) { const a = winDoor(v.L), b = winDoor(c.to, 1); if (a && b) way.push(`<polyline class="wn-way" points="${winPath(a, b)}"/>`); }
+    const p = !WIN.res && WIN.sel && v.people.find(x => x.id === WIN.sel); if (p) for (const q of p.nearIds) { const a = WTN.tok.get(p.id), b = WTN.tok.get(q); if (a && b) way.push(`<line class="wn-tie" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`); }
+  }
+  svg.innerHTML = way.join('') + stem.join('');
+}
+
+/* --- a few sounds, when the village sound is on (65-village-sound) --- */
+function winSound(k) {
+  if (typeof VS === 'undefined' || !VS.on || !VS.ctx) return; const t = VS.ctx.currentTime + 0.03;
+  if (k === 'day') for (let i = 0; i < 4; i++) vsKnock((i % 2) * 0.3 - 0.15, 0.05, t + i * 0.36, 90, 520); // steps on the snow
+  else if (k === 'door') for (let i = 0; i < 3; i++) vsKnock(0.1, 0.16, t + i * 0.24, 170, 900);
+  else if (k === 'gather') for (let i = 0; i < 3; i++) vsKnock(0, 0.3, t + i * 0.8, 62, 260);
+  else if (k === 'yes') vsKnock(0.5, 0.26, t, 130, 700); else if (k === 'no') vsKnock(-0.5, 0.26, t, 70, 320);
+  else if (k === 'owl') vsOwl(-0.4);
+}
 /* ---------- «Одна зима»: the table of the short game (docs/ONE_WINTER.md) ---------- */
-// One screen: on the left the village in three columns (for the chief, still thinking, for you), and a person walks from
-// one to another before your eyes; on the right the one you have picked and what you may do. The rules and every word
-// are the engine's (58-winter): the page shows winterView and sends winterAct, it decides nothing.
+// One screen: on the left the village itself in 3D (49-winter-town) or, by the player's choice and where there is no 3D,
+// three columns (for the chief, still thinking, for you); on the right the one you have picked, what you may do and what
+// came of it. The rules and every word are the engine's (58-winter): the page shows winterView and sends winterAct.
 // In the campaign the same table opens for the hero's own winter against his chief (58-winter-camp): WIN.camp.
 // While the table is open the world under it stands (90-main frame); a week passes between two rounds.
-const WINTER_PLACES = [{ seed: 6, g: 50, name: 'Круг Венлиту', hard: 'для начала' }, { seed: 27, g: 69, name: 'Дело Лазор', hard: 'обычная' }, { seed: 12910, g: 56, name: 'Орден Элсавел', hard: 'труднее' }, { seed: 4999, g: 60, name: 'Удел Тула', hard: 'трудная' }];
+const WINTER_PLACES = [{ seed: 6, g: 50, x: 858, y: 560, name: 'Круг Венлиту', hard: 'для начала' }, { seed: 27, g: 69, x: 335, y: 527, name: 'Дело Лазор', hard: 'обычная' }, { seed: 12910, g: 56, x: 408, y: 396, name: 'Орден Элсавел', hard: 'труднее' }, { seed: 4999, g: 60, x: 330, y: 768, name: 'Удел Тула', hard: 'трудная' }];
 const WINTER_DAY0 = 1110, WINTER_KEY = 'sto-zim.winter';
-const WIN = { camp: false, can: null, called: new Set(), look: '', on: false, stage: '', sel: 0, res: null, run: 0, place: 0, where: null, vote: 0, timer: 0, busy: false, help: false, at: new Map() };
+const WIN = { camp: false, can: null, called: new Set(), look: '', on: false, stage: '', sel: 0, res: null, run: 0, place: 0, where: null, vote: 0, timer: 0, busy: false, help: false, flat: false, view: null, at: new Map() };
 const winIco = (d, w = 18) => `<svg class="wn-ico" width="${w}" height="${w}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const WIN_ICO = {
   sack: '<path d="M7 5h6l1.5-2.5h-9L7 5zM7 5c-3 3-4 6-4 8.5C3 16.5 5 17.5 10 17.5s7-1 7-4c0-2.5-1-5.5-4-8.5"/>', fist: '<path d="M4 9V7.5a1.5 1.5 0 013 0V6a1.5 1.5 0 013 0v-.3a1.5 1.5 0 013 0V7a1.5 1.5 0 013 0v5c0 3-2 5-5.5 5S4 15 4 12V9zM4 11h6"/>',
@@ -55716,6 +55980,7 @@ function winRoot() {
   return el;
 }
 function winShow(on) {
+  if (on !== WIN.on) winTownCam(on);
   WIN.on = on; document.body.classList.toggle('winter-on', on); winRoot().hidden = !on;
   if (on) { if (typeof ffEnd === 'function') ffEnd(); playing = false; clockCredit = 0; introOpen = false; if ($('focus')) $('focus').hidden = true; syncPlay(); }
 }
@@ -55723,11 +55988,11 @@ async function startWinter(place) {
   if (WIN.busy) return;
   WIN.camp = false;
   const book = winBook(), run = ++WIN.run;
-  WIN.place = place !== undefined ? place : book.place || 0; WIN.sel = 0; WIN.res = null; WIN.busy = true; WIN.stage = 'load'; WIN.at.clear();
+  WIN.place = place !== undefined ? place : book.place || 0; WIN.sel = 0; WIN.res = null; WIN.busy = true; WIN.stage = 'load'; WIN.at.clear(); WIN.where = null; WIN.flat = !!book.flat;
   if (mainRunner.busy) mainRunner.reset();
   winShow(true); winDraw();
   const P = WINTER_PLACES[WIN.place];
-  world(P.seed, {}, {}); winShow(true);
+  world(P.seed, {}, {}); winShow(true); winTownReset();
   while (S.tick < WINTER_DAY0) {
     const ok = await new Promise(resolve => mainRunner.advance(Math.min(185, WINTER_DAY0 - S.tick), resolve));
     if (run !== WIN.run) return;
@@ -55738,11 +56003,11 @@ async function startWinter(place) {
   WIN.stage = WIN.where ? 'who' : 'fail'; winDraw();
 }
 function winLeave(title) {
-  WIN.run++; clearTimeout(WIN.timer); WIN.busy = false; WIN.stage = ''; winShow(false);
+  WIN.run++; clearTimeout(WIN.timer); D = new Map(); WIN.busy = false; WIN.stage = ''; winShow(false);
   if (title && typeof CAMP_HUD !== 'undefined') { world(randomSeed(), {}, {}); if ($('focus')) $('focus').hidden = true; CAMP_HUD.openTitleScreen(); }
 }
-function winLive() { // the winter is over, the life goes on in the ordinary campaign
-  const id = S.hero && S.hero.id; if (S.hero && S.hero.winter) S.hero.winter.seen = 1; mainRunner.reset(); winLeave(false);
+function winLive() { // the winter is over, the life goes on in the ordinary campaign; «Моё дело» is drawn anew
+  const id = S.hero && S.hero.id; if (S.hero && S.hero.winter) S.hero.winter.seen = 1; AIM.key = ''; mainRunner.reset(); winLeave(false);
   if (WIN.camp && (!id || !S._a.get(id))) { heroRender(true); ui(true); playing = true; syncPlay(); return; } // the hero has died: the campaign has its own screen for it
   if (!id || !S._a.get(id)) { if (typeof CAMP_HUD !== 'undefined') CAMP_HUD.openTitleScreen(); return; }
   document.body.classList.add('drawer-closed'); document.body.classList.remove('camp-setup');
@@ -55758,7 +56023,7 @@ function winCampOpen() {
   const c = SIM.winterCan(S); if (!c || !c.ok) return;
   WIN.can = c; WIN.camp = true; WIN.stage = 'plan'; WIN.sel = 0; WIN.res = null; WIN.note = ''; WIN.ask = WIN.help = false; WIN.at.clear(); WIN.back = playing;
   if (mainRunner.busy) mainRunner.reset();
-  winShow(true); winDraw();
+  WIN.flat = !!winBook().flat; winTownReset(); winShow(true); winDraw();
 }
 function winCampBegin() {
   const q = SIM.winterBegin(S); mainRunner.reset();
@@ -55805,15 +56070,15 @@ async function winSend(o) {
   const v = SIM.winterView(S), ph = v.ph, r = SIM.winterAct(S, o);
   if (!r.ok) { WIN.note = r.why; winDraw(); return; }
   WIN.note = ''; WIN.sel = 0;
-  if (r.gather) { WIN.res = null; WIN.sel = 0; WIN.stage = 'play'; winDraw(); return; }
+  if (r.gather) { winSound('gather'); WIN.res = null; WIN.sel = 0; WIN.stage = 'play'; winDraw(); return; }
   if (r.end) { winEnd(); return; }
-  WIN.before = new Map(v.people.map(p => [p.id, p.side])); WIN.res = { ...r, was: ph }; winDraw();
+  WIN.before = new Map(v.people.map(p => [p.id, p.side])); WIN.res = { ...r, was: ph }; winSound(ph === 'gather' ? 'yes' : ph === 'night' ? 'door' : 'day'); winDraw();
 }
 async function winNext() {
   if (WIN.busy) return;
   WIN.res = null; const ph = SIM.winterView(S).ph;
   if (ph === 'vote') { WIN.sel = 0; WIN.stage = 'vote'; WIN.vote = 0; winDraw(); winVoteStep(); return; }
-  if (ph !== 'over') { winDraw(); return; }
+  if (ph !== 'over') { if (ph === 'night') winSound('owl'); winDraw(); return; }
   // a week of the village's own life
   const run = WIN.run; WIN.busy = true; WIN.sel = 0; WIN.stage = 'week'; winDraw();
   mainRunner.reset();
@@ -55822,13 +56087,13 @@ async function winNext() {
   if (run !== WIN.run) return;
   WIN.busy = false; const q = SIM.winterWeek(S);
   if (!q.ok || q.end) { winEnd(); return; }
-  WIN.stage = 'play'; winDraw();
+  WIN.stage = 'play'; if (q.gather) winSound('gather'); winDraw();
 }
 function winVoteStep() {
   clearTimeout(WIN.timer);
   const v = SIM.winterView(S); if (WIN.stage !== 'vote') return;
   if (WIN.vote >= v.votes.length) return;
-  WIN.vote++; winDraw();
+  WIN.vote++; winSound(v.votes[WIN.vote - 1].yes ? 'yes' : 'no'); winDraw();
   const left = v.votes.length - WIN.vote, row = v.votes[WIN.vote - 1];
   WIN.timer = setTimeout(winVoteStep, window.__winterFast ? 20 : (left === 1 ? 3600 : 2100) + row.text.length * 12);
 }
@@ -55848,6 +56113,8 @@ function winClick(ev) {
   if (k === 'next') { winNext(); return; }
   if (k === 'skip') { winVoteStep(); return; }
   if (k === 'verdict') { winEnd(); return; }
+  if (k === 'flat') { WIN.flat = !WIN.flat; winKeep({ ...winBook(), flat: WIN.flat ? 1 : 0 }); winDraw(); return; }
+  if (k === 'sound') { const c = $('villageSound'), on = !(typeof VS !== 'undefined' && VS.on); vsToggle(on); if (c) c.checked = on; winDraw(); return; }
   if (k === 'help') { WIN.help = !WIN.help; winDraw(); return; }
   if (k === 'exit') { WIN.ask = !WIN.ask; winDraw(); return; }
   if (k === 'title') { WIN.ask = false; winLeave(true); return; }
@@ -55885,27 +56152,31 @@ const winPips = s => `<i class="wn-pips" aria-hidden="true">${[1, 2, 3].map(i =>
 const winSusW = s => s >= 8 ? 'готов к драке' : s >= 5 ? 'спохватился' : s >= 3 ? 'присматривается' : 'спокоен';
 
 function winFace(v, p, o = {}) {
-  const c = v.ph === 'day' ? v.chief.filter(x => x.to === p.id) : [], hit = (o.hits || []).find(x => x[0] === p.id);
+  const c = v.ph === 'day' && !WIN.res ? v.chief.filter(x => x.to === p.id) : [], hit = (o.hits || []).find(x => x[0] === p.id);
   const marks = [p.want && !p.wantDone ? `<span class="wn-mk" title="Знаете, чего хочет">${winSvg('heart', 13)}</span>` : '', p.secret && !p.sUsed ? `<span class="wn-mk key" title="Знаете тайну">${winSvg('key', 13)}</span>` : '', p.hot ? `<span class="wn-mk hot" title="Мог донести вождю">${winSvg('eye', 13)}</span>` : ''].join('');
-  return `<button type="button" class="wn-face ${WIN_SIDE(p.side)}${WIN.sel === p.id ? ' on' : ''}${p.lock || p.far ? ' lock' : ''}${o.big ? ' big' : ''}" data-wn="pick:${p.id}" data-id="${p.id}" aria-label="${esc(`${p.name}, ${p.temper}, ${p.stand}`)}">
+  return `<button type="button" class="${o.tok ? 'wn-tok ' : ''}wn-face ${WIN_SIDE(p.side)}${WIN.sel === p.id ? ' on' : ''}${p.lock || p.far ? ' lock' : ''}${o.big ? ' big' : ''}" data-wn="pick:${p.id}" data-id="${p.id}"${o.tok ? ` data-tok="${p.id}"` : ''} aria-label="${esc(`${p.name}, ${p.temper}, ${p.stand}`)}">
     <span class="wn-por">${winPort(p.id, 'f')}</span>${c.length ? `<span class="wn-aim" title="${esc(c[0].text)}">${winSvg(c[0].icon, 15)}</span>` : ''}${hit ? `<span class="wn-hit ${WIN_SIDE(hit[1])}">${hit[1] > 0 ? '+' : '−'}${Math.abs(hit[1])}</span>` : ''}
-    <strong>${esc(p.name)}</strong><small>${esc(p.shut ? 'завалено' : p.far ? 'не пройти' : p.tie || p.temper)}</small>${winPips(p.side)}<span class="wn-mks">${marks}</span></button>`;
+    <strong>${esc(p.name)}</strong><small>${esc(p.shut ? 'завалено' : p.far ? 'не пройти' : o.tok && p.tie === 'дружинник вождя' ? 'дружинник' : p.tie || p.temper)}</small>${winPips(p.side)}<span class="wn-mks">${marks}</span></button>`;
 }
 function winStageHtml(v, hits) {
+  if (WTN.on) return '';
   const col = (k, title, list) => `<div class="wn-col ${k}"><h3>${title}</h3><div class="wn-faces">${list.map(p => winFace(v, p, { hits })).join('')}</div></div>`;
   const by = f => v.people.filter(f).sort((p, q) => p.side - q.side || p.id - q.id);
   return `<div class="wn-cols">${col('no', `За вождя · ${by(p => p.side < 0).length}`, by(p => p.side < 0))}${col('mid', 'Ещё решают', by(p => p.side === 0))}${col('yes', `За вас · ${v.for} <em>из ${v.need} нужных</em>`, by(p => p.side > 0))}</div>`;
 }
+// a knock at the door, a scream behind the wall: these come at night, whatever half of the week the engine is in
+const winDark = v => v.ph === 'night' || v.ph === 'over' || (v.ph === 'event' && !['ice', 'offer'].includes(v.event.k));
 function winHead(v) {
   const weeks = Array.from({ length: 8 }, (_, i) => `<i class="${i + 1 < v.week ? 'was' : i + 1 === v.week ? 'now' : ''}${i + 1 > v.last ? ' cut' : ''}"></i>`).join('');
   return `<header class="wn-head">
     <div class="wn-name"><strong>${v.camp ? 'Место вождя' : 'Одна зима'}</strong><small>${esc(v.gname)}${v.kind.line ? ` · ${esc(v.kind.name)}` : ''}</small></div>
-    <div class="wn-weeks" title="Восемь недель до схода">${v.ph === 'night' || v.ph === 'over' ? winSvg('moon') : winSvg('sun')}<span>${v.ph === 'gather' || v.ph === 'vote' ? (v.camp ? 'Большой сход' : 'Весенний сход') : `Неделя ${v.week} из ${v.last}, ${v.ph === 'night' || v.ph === 'over' ? 'ночь' : 'день'}`}</span><span class="wn-dots">${weeks}</span></div>
+    <div class="wn-weeks" title="Восемь недель до схода">${winDark(v) ? winSvg('moon') : winSvg('sun')}<span>${v.ph === 'gather' || v.ph === 'vote' ? (v.camp ? 'Большой сход' : 'Весенний сход') : `Неделя ${v.week} из ${v.last}, ${winDark(v) ? 'ночь' : 'день'}`}</span><span class="wn-dots">${weeks}</span></div>
     <div class="wn-num" title="Чем больше шума, тем больше ходов у вождя. На восьми он созовёт сход раньше срока"><small>Вождь ${esc(winSusW(v.sus))}</small><span class="wn-bar">${Array.from({ length: 10 }, (_, i) => `<i class="${i < v.sus ? (i >= 7 ? 'hi' : i >= 4 ? 'md' : 'lo') : ''}"></i>`).join('')}</span></div>
     <div class="wn-num"><small>У вас</small><b>${esc(winGrain(v.grain))}</b></div>
     ${v.clue ? `<div class="wn-num" title="Три находки складываются в доказательство"><small>Улики на вождя</small><b>${v.clue} из 3</b></div>` : ''}
-    <button type="button" class="wn-mini" data-wn="help">Как играть</button><button type="button" class="wn-mini" data-wn="exit">${v.camp ? 'Отступиться' : 'Выйти'}</button></header>`;
+    ${winTools()}<button type="button" class="wn-mini" data-wn="help">Как играть</button><button type="button" class="wn-mini" data-wn="exit">${v.camp ? 'Отступиться' : 'Выйти'}</button></header>`;
 }
+const winTools = () => `${typeof VS !== 'undefined' ? `<button type="button" class="wn-mini" data-wn="sound" aria-pressed="${VS.on}" aria-label="Звук" title="${VS.on ? 'Выключить звук' : 'Включить звук'}">${winIco(`<path d="M3 8v4h3l4 3.5v-11L6 8H3z"/>${VS.on ? '<path d="M13 7.5a4 4 0 010 5M15 5.5a7 7 0 010 9"/>' : '<path d="M13 8l4 4M17 8l-4 4"/>'}`, 20)}</button>` : ''}${WTN.on || WIN.flat ? `<button type="button" class="wn-mini" data-wn="flat">${WIN.flat ? 'Деревня' : 'Списком'}</button>` : ''}`;
 const winBtn = (a, p, main) => `<button type="button" class="wn-act${a.bad ? ' bad' : ''}" data-wn="act:${a.op}:${a.to || 0}"${a.off ? ' disabled' : ''}${main ? ' data-main' : ''}>
   <span class="wn-l">${esc(a.label)}</span><span class="wn-r">${a.cost ? `<span class="wn-cost">${esc(measW(a.cost))}</span>` : ''}${p && a.gain ? winGainW(p, a.gain) : ''}${winRiskW(a.risk, a.miss)}</span>${a.off || a.note ? `<small>${esc(a.off || a.note)}</small>` : ''}</button>`;
 function winCoach(v) {
@@ -55933,6 +56204,7 @@ function winPersonHtml(v, p) {
 }
 const winUp = t => t.charAt(0).toUpperCase() + t.slice(1);
 function winSideHtml(v) {
+  if (WIN.res) return winResHtml();
   if (v.ph === 'event') { const e = v.event; return `<div class="wn-who"><span class="wn-por">${winPort(e.face, 'e')}</span><div><h2>${esc(e.title)}</h2></div></div><p class="wn-text">${esc(e.text)}</p><div class="wn-acts">${e.opts.map(a => winBtn({ ...a, to: 0 })).join('')}</div>`; }
   if (v.ph === 'gather') {
     const G = v.gather, nm = id => v.people.find(p => p.id === id)?.name || '';
@@ -55957,12 +56229,15 @@ function winFxHtml(l) {
 function winResHtml() {
   // at the gathering the chief's word and yours fall at once: show each person once, from where he stood to where he stands
   const r = WIN.res, word = r.chief.filter(c => c.k === 'word'), fx = winFxHtml([...word.flatMap(c => c.fx), ...r.fx]);
-  return `<div class="wn-over"><article class="wn-card" role="dialog" aria-label="${esc(r.title)}"><h2>${esc(r.title)}</h2><p class="wn-text">${esc(r.text)}</p>${fx ? `<ul class="wn-fx">${fx}</ul>` : ''}
+  return `<article class="wn-res" aria-live="polite"><h2>${esc(r.title)}</h2><p class="wn-text">${esc(r.text)}</p>${fx ? `<ul class="wn-fx">${fx}</ul>` : ''}
     ${r.chief.map(c => { const f = c.k === 'word' ? '' : winFxHtml(c.fx); return `<section class="wn-chief"><h4>${c.k === 'lie' ? 'Обман раскрылся' : c.k === 'word' ? 'Слова вождя' : c.beat ? 'Вы опередили вождя' : 'А в это время вождь'}</h4><p class="wn-text">${esc(c.text)}</p>${f ? `<ul class="wn-fx">${f}</ul>` : ''}</section>`; }).join('')}
-    <button type="button" class="wn-go" data-wn="next" data-main>${r.was === 'day' ? 'Наступает ночь' : r.was === 'night' ? 'Дальше, к новой неделе' : 'Дальше'}</button></article></div>`;
+    <button type="button" class="wn-go" data-wn="next" data-main>${r.was === 'day' ? 'Наступает ночь' : r.was === 'night' ? 'Дальше, к новой неделе' : 'Дальше'}</button></article>`;
 }
 function winVoteHtml(v) {
   const done = v.votes.slice(0, WIN.vote), row = done[done.length - 1], yes = done.filter(r => r.yes).length, no = done.length - yes, over = WIN.vote >= v.votes.length;
+  if (WTN.on) return `${winTownHtml(v)}<div class="wn-top wn-tally"><div class="wn-count no"><b>${no}</b><small>за вождя</small></div><div class="wn-count yes"><b>${yes}</b><small>за вас, нужно ${v.tally.need}</small></div></div>
+    <article class="wn-say ${row ? (row.yes ? 'yes' : 'no') : ''}" aria-live="polite">${row ? `<span class="wn-por">${winPort(row.id, 's')}</span><div><h2>${esc(row.name)}</h2><p>${esc(row.text)}</p></div>` : '<div><p>Встают по одному.</p></div>'}
+      ${over ? `<button type="button" class="wn-go" data-wn="verdict" data-main>${v.tally.won ? 'Деревня выбрала вас' : 'Деревня выбрала вождя'}</button>` : '<button type="button" class="wn-mini" data-wn="skip" data-main>Следующий</button>'}</article>`;
   const side = (k, l) => `<div class="wn-vcol ${k}">${l.map(r => `<span class="wn-vp" title="${esc(r.name)}"><span class="wn-por">${winPort(r.id, 'v')}</span><small>${esc(r.name)}</small></span>`).join('')}</div>`;
   return `<div class="wn-vote"><div class="wn-count no"><b>${no}</b><small>за вождя</small></div><div class="wn-count yes"><b>${yes}</b><small>за вас, нужно ${v.tally.need}</small></div>
     ${side('no', done.filter(r => !r.yes))}
@@ -56003,9 +56278,11 @@ function winHelpHtml() {
 }
 function winDraw() {
   const el = winRoot(); if (!WIN.on) return;
+  WTN.on = winTownOn(); WTN.live = false;
   // where everyone stood before: a person walks to his new place, he does not jump there
   for (const f of el.querySelectorAll('.wn-cols .wn-face')) { const r = f.getBoundingClientRect(); WIN.at.set(+f.dataset.id, [r.left, r.top]); }
-  let html = '', v = WIN.stage !== 'load' && S && S.hero ? SIM.winterView(S) : null;
+  let html = '', v = !['load', 'plan'].includes(WIN.stage) && S && S.hero ? SIM.winterView(S) : null;
+  WIN.view = v; if (WTN.on && WTN.seed === S.seed) WTN.goals = winTownGoals(v);
   const P = WINTER_PLACES[WIN.place];
   if (WIN.stage === 'load') html = `<div class="wn-mid"><h1>Одна зима</h1><p class="wn-text">Деревня «${esc(P.name)}» проживает свои первые три года: женится, ссорится, строит избы. Сейчас придёт ваша зима.</p><span class="wn-wait"></span></div>`;
   else if (WIN.stage === 'fail') html = `<div class="wn-mid"><h1>Не вышло</h1><p class="wn-text">Эту деревню открыть не получилось. Попробуйте ещё раз.</p><div class="wn-row"><button type="button" class="wn-go" data-wn="again" data-main>Ещё раз</button><button type="button" class="wn-mini" data-wn="title">На титульный экран</button></div></div>`;
@@ -56018,16 +56295,19 @@ function winDraw() {
   else if (WIN.stage === 'end') html = winEndHtml(v);
   else if (v) {
     const G = v.gather, news = v.ph === 'day' || v.ph === 'event' || v.ph === 'gather' ? v.morning : [];
-    html = `${winHead(v)}<main class="wn-main"><div class="wn-left">
-      ${v.ph === 'gather' ? '' : `<div class="wn-plan"><span class="wn-por">${winPort(v.L, 'l')}</span><div><small>${v.ph === 'day' ? 'Что задумал вождь на этой неделе' : 'Вождь на этой неделе'}</small>${v.chief.map((c, i) => `<p>${winSvg(c.icon)}<span><b>${esc(c.text)}.</b> ${v.ph === 'day' ? v.chief.findIndex(q => q.hint === c.hint) < i ? '' : esc(c.hint) : c.beat ? 'Вы успели раньше.' : ['guard', 'away', 'fooled', 'grief', 'shame'].includes(c.k) ? esc(c.hint) : 'Это уже случилось.'}</span></p>`).join('')}</div></div>`}
+    // what a word or a deed has changed stands over the head of the one it has changed
+    const moved = new Map(); if (WIN.res) for (const f of [...WIN.res.fx, ...WIN.res.chief.flatMap(c => c.fx)]) if (f.id && f.to !== undefined) moved.set(f.id, (moved.get(f.id) || 0) + f.to - f.from);
+    const hits = WIN.res ? [...moved].filter(x => x[1]) : G && G.hits;
+    html = `${WTN.on ? winTownHtml(v, hits) : ''}${winHead(v)}<main class="wn-main"><div class="wn-left"><div class="wn-top">${WTN.on ? winScore(v) : ''}
+      ${v.ph === 'gather' ? '' : `<div class="wn-plan"><span class="wn-por">${winPort(v.L, 'l')}</span><div><small>${v.ph !== 'night' && v.ph !== 'over' && !WIN.res ? 'Что задумал вождь на этой неделе' : 'Вождь на этой неделе'}</small>${v.chief.map((c, i) => `<p>${winSvg(c.icon)}<span><b>${esc(c.text)}.</b> ${v.ph === 'day' || v.ph === 'event' ? v.chief.findIndex(q => q.hint === c.hint) < i ? '' : esc(c.hint) : c.beat ? 'Вы успели раньше.' : ['guard', 'away', 'fooled', 'grief', 'shame'].includes(c.k) ? esc(c.hint) : 'Это уже случилось.'}</span></p>`).join('')}</div></div>`}
       ${news.map(t => `<p class="wn-news">${esc(t)}</p>`).join('')}
-      ${winStageHtml(v, G && G.hits)}</div><aside class="wn-side">${WIN.note ? `<p class="wn-news">${esc(WIN.note)}</p>` : ''}${winSideHtml(v)}</aside></main>${WIN.res ? winResHtml() : ''}`;
+      </div>${winStageHtml(v, hits)}</div><aside class="wn-side">${WIN.note ? `<p class="wn-news">${esc(WIN.note)}</p>` : ''}${winSideHtml(v)}</aside></main>`;
   }
   if (WIN.help) html += winHelpHtml();
   if (WIN.ask && WIN.camp) html += `<div class="wn-over"><article class="wn-card"><h2>Отступиться?</h2><p class="wn-text">Схода не будет, вождь останется вождём. Те, кто уже за вас, станут верить вам меньше. Если вождь насторожился, он вам этого не забудет.</p><div class="wn-row"><button type="button" class="wn-go" data-wn="exit" data-main>Продолжать</button><button type="button" class="wn-mini" data-wn="quit">Отступиться</button></div></article></div>`;
   else if (WIN.ask) html += `<div class="wn-over"><article class="wn-card"><h2>Бросить зиму?</h2><p class="wn-text">Эта партия не сохранится.</p><div class="wn-row"><button type="button" class="wn-go" data-wn="exit" data-main>Играть дальше</button><button type="button" class="wn-mini" data-wn="title">На титульный экран</button></div></article></div>`;
   const side = el.querySelector('.wn-side'), keep = side && WIN.kept === `${v && v.ph}:${WIN.sel}` ? side.scrollTop : 0; WIN.kept = `${v && v.ph}:${WIN.sel}`;
-  el.className = `wn ${v && (v.ph === 'night' || v.ph === 'over') && WIN.stage === 'play' || WIN.stage === 'week' ? 'night' : ''} st-${WIN.stage}`; el.innerHTML = html;
+  el.className = `wn ${v && winDark(v) && WIN.stage === 'play' || WIN.stage === 'week' ? 'night' : ''} st-${WIN.stage}${WTN.on ? ' town' : ''}`; el.innerHTML = html; if (WTN.on) winTownPlace();
   const now = el.querySelector('.wn-side'); if (now && keep) now.scrollTop = keep;
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (const f of el.querySelectorAll('.wn-cols .wn-face')) {
     const was = WIN.at.get(+f.dataset.id); if (!was) continue; const r = f.getBoundingClientRect(), dx = was[0] - r.left, dy = was[1] - r.top;
@@ -56036,8 +56316,8 @@ function winDraw() {
 }
 // a save made in the middle of a winter opens at the table again; made at its end, it opens at the end: the choice to leave with one's friends is not lost
 const winOpen = W => W && (W.ph !== 'end' || W.camp && !W.seen);
-setInterval(() => { winCampCall(); if (!WIN.on && !WIN.busy && S && S.hero && winOpen(S.hero.winter) && !document.body.classList.contains('title-screen')) { WIN.camp = !!S.hero.winter.camp; const i = WINTER_PLACES.findIndex(p => p.seed === S.seed); WIN.place = i < 0 ? 0 : i; WIN.stage = { vote: 'vote', end: 'end' }[S.hero.winter.ph] || 'play'; WIN.vote = 0; winShow(true); winDraw(); if (WIN.stage === 'vote') winVoteStep(); } }, 800);
-window.__labWinter = { view: () => S && S.hero ? SIM.winterView(S) : null, stage: () => WIN.stage, busy: () => WIN.busy, start: i => startWinter(i), leave: () => winLeave(false), camp: () => ({ can: S && S.hero ? SIM.winterCan(S) : null, on: WIN.on, camp: WIN.camp }) };
+setInterval(() => { winCampCall(); if (!WIN.on && !WIN.busy && S && S.hero && winOpen(S.hero.winter) && !document.body.classList.contains('title-screen')) { WIN.camp = !!S.hero.winter.camp; const i = WINTER_PLACES.findIndex(p => p.seed === S.seed); WIN.place = i < 0 ? 0 : i; WIN.stage = { vote: 'vote', end: 'end' }[S.hero.winter.ph] || 'play'; WIN.vote = 0; WIN.res = null; WIN.flat = !!winBook().flat; winTownReset(); winShow(true); winDraw(); if (WIN.stage === 'vote') winVoteStep(); } }, 800);
+window.__labWinter = { view: () => S && S.hero ? SIM.winterView(S) : null, stage: () => WIN.stage, busy: () => WIN.busy, shown: () => !WTN.on || WTN.live, start: i => startWinter(i), leave: () => winLeave(false), camp: () => ({ can: S && S.hero ? SIM.winterCan(S) : null, on: WIN.on, camp: WIN.camp }) };
 /* ---------- «Пять вечеров»: the table of the courting (docs/COURTING.md) ---------- */
 // Two roads across the screen: the one you love and the one who gives her away; each stands somewhere between the rival
 // and you, and walks before your eyes. On the right are the person you have picked and what you may do this evening.
@@ -56051,7 +56331,7 @@ function wooRoot() {
   return el;
 }
 function wooShow(on) {
-  WOO.on = on; document.body.classList.toggle('winter-on', on || WIN.on); wooRoot().hidden = !on;
+  WOO.on = on; document.body.classList.toggle('woo-on', on); wooRoot().hidden = !on;
   if (on) { if (typeof ffEnd === 'function') ffEnd(); playing = false; clockCredit = 0; if ($('focus')) $('focus').hidden = true; syncPlay(); }
 }
 // the page before it: who decides, who else comes here, what is at stake
@@ -57319,7 +57599,7 @@ function init3D() {
   V3.cam.position.set(500, 640, 1180);
   V3.ren = new T.WebGLRenderer({ antialias: !isMob3, powerPreference: 'high-performance' });
   // Г2: full Retina DPR up to 2.0 on MacBook & iPad; compact 1.25 cap on phone fallback.
-  V3.ren.setPixelRatio(Math.min(isMob3 ? 1.25 : 2, devicePixelRatio || 1));
+  V3.ren.setPixelRatio(window.__winterFast === 'rough' ? 0.4 : Math.min(isMob3 ? 1.25 : 2, devicePixelRatio || 1));
   if (T.SRGBColorSpace) V3.ren.outputColorSpace = T.SRGBColorSpace;
   V3.ren.shadowMap.enabled = !isMob3;
   V3.ren.shadowMap.type = T.PCFSoftShadowMap;
@@ -65764,7 +66044,7 @@ const CLOCK_RUN = { frames: 0, ms: 0 };
 function frame(now) {
   const raw = Math.max(0, now - last), dt = Math.min(100, raw); last = now;
   CLOCK_RUN.frames++; CLOCK_RUN.ms += raw;
-  if (ATL.on || WIN.on || WOO.on) { requestAnimationFrame(frame); return; } // «Одна зима»: the world under the table stands
+  if (ATL.on || WIN.on || WOO.on) { if (WIN.on) winTownFrame(now); requestAnimationFrame(frame); return; } // «Одна зима»: the world stands, only its village is shown (49-winter-town)
   if (EX.on) {
     if (EX.playing && EX.A) {
       EX.acc = Math.min(60, EX.acc + dt * 12 * EX.speed / 1000);

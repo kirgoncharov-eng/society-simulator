@@ -850,7 +850,7 @@ function init3D() {
   V3.cam.position.set(500, 640, 1180);
   V3.ren = new T.WebGLRenderer({ antialias: !isMob3, powerPreference: 'high-performance' });
   // Г2: full Retina DPR up to 2.0 on MacBook & iPad; compact 1.25 cap on phone fallback.
-  V3.ren.setPixelRatio(Math.min(isMob3 ? 1.25 : 2, devicePixelRatio || 1));
+  V3.ren.setPixelRatio(window.__winterFast === 'rough' ? 0.4 : Math.min(isMob3 ? 1.25 : 2, devicePixelRatio || 1));
   if (T.SRGBColorSpace) V3.ren.outputColorSpace = T.SRGBColorSpace;
   V3.ren.shadowMap.enabled = !isMob3;
   V3.ren.shadowMap.type = T.PCFSoftShadowMap;

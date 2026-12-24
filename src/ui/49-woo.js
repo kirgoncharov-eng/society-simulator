@@ -11,7 +11,7 @@ function wooRoot() {
   return el;
 }
 function wooShow(on) {
-  WOO.on = on; document.body.classList.toggle('winter-on', on || WIN.on); wooRoot().hidden = !on;
+  WOO.on = on; document.body.classList.toggle('woo-on', on); wooRoot().hidden = !on;
   if (on) { if (typeof ffEnd === 'function') ffEnd(); playing = false; clockCredit = 0; if ($('focus')) $('focus').hidden = true; syncPlay(); }
 }
 // the page before it: who decides, who else comes here, what is at stake

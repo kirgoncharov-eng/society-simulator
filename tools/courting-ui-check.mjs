@@ -49,7 +49,7 @@ async function run(name, { opt, play, place, a, b, fork }) {
     const m = v.ph === 'choice' && fork !== undefined ? v.fork.opts[fork] : choose(v, play, R); if (v.ph === 'eve') { await click(`.wo-track [data-wo="pick:${m.to}"], .wo-who [data-wo="pick:${m.to}"]`); await wide('человек'); if (!seen.who) { seen.who = 1; await shot('who'); } await click(`.wn-side [data-wo="act:${m.op}:${m.to}"]`); } else await click(`#wooTable [data-wo="act:${m.op}:0"]`);
   }
   const e = await page.evaluate(() => window.__labWoo.view().end); assert.ok(e, `${name}: до конца не дошло`);
-  await click('[data-wo=live]'); await page.waitForFunction(() => !document.body.classList.contains('winter-on')); await page.waitForTimeout(500);
+  await click('[data-wo=live]'); await page.waitForFunction(() => !document.body.classList.contains('woo-on')); await page.waitForTimeout(500);
   const now = await page.evaluate(b => { window.__labPause(); const S = window.__lab(), a = S._a.get(S.hero.id); return { sp: a.spouse, b, words: (S.oaths || []).filter(o => o.k === 'bride').length, tick: S.tick }; }, pick.b); await shot('after');
   if (['wed', 'cold', 'run'].includes(e.how)) assert.equal(now.sp, pick.b, `${name}: свадьба была, а жены нет`); else assert.ok(!now.sp, `${name}: свадьбы не было, а в паре`);
   assert.equal(now.words, e.how === 'run' ? 0 : e.prom.length, `${name}: обещания потерялись`);
