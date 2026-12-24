@@ -167,6 +167,7 @@ function settleSeaFishing(S, trips) {
       g.fishingBoats.splice(g.fishingBoats.indexOf(boat), 1); g.fboats--;
       v.lost = true; v.lossAt = v.leave;
       S.stats.seaLostVoyages = (S.stats.seaLostVoyages || 0) + 1;
+      if (S.hero && brinkSea(S, crew, g, v.water.at(-1))) continue; // «На краю» (58-danger): the hero was aboard
       const where = v.water.at(-1), shown = !S.firstLost || S.tick - S.firstLost > 2160;
       const ev = (shown ? log : note)(S, 'drown', `Лодка из «${g.name}» не вернулась с моря: ${crew.map(a => a.name).join(', ')}`,
         where.x, where.y, g.hue, { first: !S.firstLost, minute: v.lossAt,

@@ -51,8 +51,10 @@ function seaMonth(S) {
     if (pressure < 0.32 || rnd(S) > 0.35 * pressure) continue;
     const bs = beachNear(S, g.home.x, g.home.y, 260); if (!bs) continue;
     const mem = g.members.map(id => S._a.get(id)).filter(Boolean);
-    const head = mem.filter(m => m.spouse && m.role !== 'leader' && m.age > 22 && m.age < 50).sort((a, b) => b.res - a.res)[0]; if (!head) continue;
-    const fam = mem.filter(m => m === head || m.id === head.spouse || ((m.mother === head.id || m.father === head.id) && !m.spouse));
+    // the family of a hero who decides is never shipped off without him: the next one goes (58-danger)
+    const famOf = h => mem.filter(m => m === h || m.id === h.spouse || ((m.mother === h.id || m.father === h.id) && !m.spouse)), mine = brinkHero(S);
+    const head = mem.filter(m => m.spouse && m.role !== 'leader' && m.age > 22 && m.age < 50).sort((a, b) => b.res - a.res).find(m => mine < 0 || !famOf(m).some(x => x.id === mine)); if (!head) continue;
+    const fam = famOf(head);
     if (fam.length < 2) continue;
     g.wood -= 8;
     const tx = `Уплывает с семьёй за море: в «${g.name}» ${g.thirst ? 'нет воды' : hungryF > 0.3 ? 'голодно' : 'тесно, свободной земли нет'}`;

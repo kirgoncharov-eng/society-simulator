@@ -144,8 +144,8 @@ function plagueMonth(S) {
   if (!sick.length) return;
   for (const g of sick) {
     let dead = 0;
-    for (const id of g.members.slice()) { const m = S._a.get(id); if (!m) continue; if (rnd(S) < 0.04 * (m.age > 50 ? 1.8 : 1) * (m.energy < 0.4 ? 1.4 : 1)) { removeAgent(S, m, 'plague'); dead++; } }
-    for (const n of S.agents) if (!n.group && Math.hypot(n.x - g.cx, n.y - g.cy) < 160 && rnd(S) < 0.03) { removeAgent(S, n, 'plague'); dead++; }
+    for (const id of g.members.slice()) { const m = S._a.get(id); if (!m) continue; if (rnd(S) < 0.04 * (m.age > 50 ? 1.8 : 1) * (m.energy < 0.4 ? 1.4 : 1)) { if (S.hero && brinkSick(S, m, 'plague')) continue; removeAgent(S, m, 'plague'); dead++; } } // 58-danger
+    for (const n of S.agents) if (!n.group && Math.hypot(n.x - g.cx, n.y - g.cy) < 160 && rnd(S) < 0.03) { if (S.hero && brinkSick(S, n, 'plague')) continue; removeAgent(S, n, 'plague'); dead++; }
     g.plDead = (g.plDead || 0) + dead; S.plague.dead += dead;
     g.sick--;
     if (g.dead) continue;
