@@ -291,7 +291,7 @@ function townFaces(el, R, dt) {
   if (!clean()) push();
   for (const p of L) if (far(p) > 0.5) { const [x, y] = at(p), dx = p.x - x, dy = p.y - y, was = [p.x, p.y]; let ok = false; for (const k of [0, 0.3, 0.6, 0.85, 0.96]) { put(p, x + dx * k, y + dy * k); if (ok = free(p, 5)) break; } if (!ok) [p.x, p.y] = was; }
   // people have walked away from under their portraits: everyone takes his place anew
-  { const now1 = L.map(p => [p.x, p.y]), ok = clean(), n = sum(); if (!ok || n > L.length * 12) { for (const p of L) put(p, ...at(p)); push(); if (ok && (!clean() || sum() > n * 0.8)) L.forEach((p, i) => { [p.x, p.y] = now1[i]; }); } }
+  { const now1 = L.map(p => [p.x, p.y]), ok = clean(), n = sum(); if (!ok || n > L.length * 12) { for (const p of L) put(p, ...at(p)); push(); if (ok && (!clean() || sum() > n * 0.94)) L.forEach((p, i) => { [p.x, p.y] = now1[i]; }); } }
   WTN.off.clear(); for (const p of L) WTN.off.set(p.id, { x: p.x - p.a.x, y: p.y - (p.a.y - p.h / 2 - 12) }); // the next frame begins from here, so nobody jumps from side to side
   const ease = !dt || reduce || window.__winterFast ? 1 : 1 - Math.exp(-dt * 9), stem = [];
   for (const p of L) {
