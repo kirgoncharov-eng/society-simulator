@@ -920,9 +920,21 @@ body.camp-setup #cardbox{display:none!important}
 .title-screen-ui{
   position:fixed;inset:0;z-index:42;pointer-events:none;
   display:flex;align-items:center;
-  background:linear-gradient(96deg,rgba(244,236,218,.97) 0%,rgba(244,236,218,.92) 26%,rgba(244,236,218,.58) 44%,rgba(244,236,218,.12) 60%,rgba(244,236,218,0) 74%);
+  overflow:hidden;
   color:#2c241b;
 }
+/* a winter evening in a village of this very game; without the file next to the page the live island shows through */
+.title-screen-ui::before{
+  content:"";position:absolute;inset:0;z-index:-2;
+  background:url("assets/title-winter.webp") 70% 45%/cover no-repeat;
+  animation:tsDrift 70s ease-in-out infinite alternate;
+}
+.title-screen-ui::after{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(96deg,rgba(244,236,218,.97) 0%,rgba(244,236,218,.93) 24%,rgba(244,236,218,.60) 38%,rgba(244,236,218,.10) 52%,rgba(244,236,218,0) 62%);
+}
+@keyframes tsDrift{from{transform:none}to{transform:scale(1.07) translate(-1.6%,1.2%)}}
+@media(prefers-reduced-motion:reduce){.title-screen-ui::before{animation:none}}
 .title-screen-ui[hidden]{display:none}
 .ts-col{
   pointer-events:auto;
@@ -1731,8 +1743,8 @@ body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen
 @media(max-width:900px){
   .title-screen-ui{
     justify-content:center;
-    background:radial-gradient(circle at 50% 45%,rgba(244,236,218,.95) 0%,rgba(244,236,218,.84) 65%,rgba(244,236,218,.55) 100%);
   }
+  .title-screen-ui::after{background:linear-gradient(180deg,rgba(244,236,218,.42) 0%,rgba(244,236,218,.80) 26%,rgba(244,236,218,.72) 74%,rgba(244,236,218,.34) 100%)}
   .ts-col{margin-left:0;padding:18px;width:min(360px,92vw)}
   .ts-ver{left:50%;transform:translateX(-50%);bottom:10px}
   .camp-top-right{top:8px;left:8px;right:8px;justify-content:space-between}
