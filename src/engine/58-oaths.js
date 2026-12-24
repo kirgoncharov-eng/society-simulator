@@ -116,7 +116,8 @@ function oathEnd(S, o, st, why) {
   } else if (st === 'broken' && a) {
     o.endEv = log(S, 'gov', `${a.name} ${fem(a, 'нарушает', 'нарушает')} слово, данное ${b ? nameCase(b, 'dative') : '?'}: ${what}`, a.x, a.y, hue,
       { who: [a.id, ...(b ? [b.id] : []), ...o.wit], gs: g ? [g.id] : [], why: sent([why, W.length ? `свидетели ${W.map(w => w.name).join(' и ')} помнят, что было обещано` : 'свидетелей не было: слово против слова']), causes: [o.ev, o.disclosure].filter(Boolean) }).id;
-    if (b) { bump(b, a, -0.25); bond(S, b, a, 'rival', `${fem(a, 'не сдержал', 'не сдержала')} слова: ${what}`, 0.45, false, o.endEv); }
+    if (b && S.hero && homeWord(a, b)) bump(b, a, -0.15); // one of his own house is hurt, not a rival
+    else if (b) { bump(b, a, -0.25); bond(S, b, a, 'rival', `${fem(a, 'не сдержал', 'не сдержала')} слова: ${what}`, 0.45, false, o.endEv); }
     for (const w of W) bump(w, a, -0.12);
     a.rep = clamp((a.rep || 0) - 0.06, -1, 1);
     a.oathsBroken = (a.oathsBroken || 0) + 1;
@@ -230,6 +231,7 @@ function oathsDay(S) {
       else if (S.tick > o.due) oathEnd(S, o, 'kept', 'срок прошёл, тайну так и не выдали');
       continue;
     }
+    if (S.hero && o.by === S.hero.id) oathAsk(S, o); // «Срок слова» (58-oaths-due): it is never broken in silence
     if (o.due != null && S.tick > o.due) oathEnd(S, o, K.lapse ? K.lapse[0] : 'broken', K.lapse ? K.lapse[1] : `срок был до ${dateTo(o.due, S.climate)}, а слово не сдержано`);
   }
 }

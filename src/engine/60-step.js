@@ -464,7 +464,7 @@ function produce(S, fishing, light, season, work, helpBack) {
 }
 
 function lifecycle(S, season) {
-  const dead = [], winter = season === 0, agents = S.agents, groupsById = S._groupsById;
+  const dead = [], winter = season === 0, agents = S.agents, groupsById = S._groupsById, brink = brinkHero(S);
   let state = S.rng;
   for (let i = 0; i < agents.length; i++) {
     const a = agents[i];
@@ -481,7 +481,7 @@ function lifecycle(S, season) {
     else if (a.energy < 0.03) dead.push([a, 'burnout']);
     else {
       state = (state + RNG_STEP) | 0;
-      const roll = randomAt(state), dirty = gq?.dirty || 0;
+      const roll = a.id === brink ? randomAt(state) / BRINK_X : randomAt(state), dirty = gq?.dirty || 0; // the hero falls ill oftener and is asked (58-danger)
       // At age 80 or less and dirt at most 1.5, the maximum daily risk is below 0.004.
       if ((roll < 0.004 || a.age > 80 || dirty > 1.5) &&
           roll < (0.004 + 0.0013 * Math.exp((a.age - 25) / 11)) / 360 *
@@ -492,7 +492,7 @@ function lifecycle(S, season) {
     }
   }
   S.rng = state;
-  for (const [a, why] of dead) removeAgent(S, a, why);
+  for (const [a, why] of dead) if (a.id !== brink || !brinkSick(S, a, why)) removeAgent(S, a, why);
 }
 
 function removeAgent(S, a, why, departure) {

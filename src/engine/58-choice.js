@@ -215,6 +215,8 @@ function askResolve(S, a, x, opt, late) {
   if (x.k === 'boss') return bossResolve(S, a, x, opt, late, said);
   if (x.k === 'court') return courtResolve(S, a, x, opt, late, said); // КМ9.5
   if (x.k === 'fall') return fallResolve(S, a, x, opt, said); // КМ10.5
+  if (x.k === 'oath') return oathAskResolve(S, a, x, opt, late, said); // «Срок слова» (58-oaths-due)
+  if (x.k === 'brink') return brinkResolve(S, a, x, opt, late, said); // «На краю» (58-danger)
   if (x.k === 'kid') return kidResolve(S, a, x, opt, late, said); // шаг 3 к «можно играть» (58-sickkid)
   if (x.k === 'war' || x.k === 'threat' || x.k === 'exile' || x.k === 'hered' || x.k === 'band') { const r = roleResolve(S, a, x, opt, said); orderAsk(S, a, x, opt, r, late); return r; } // m84, КМ9.1
   if (x.k === 'wed') {

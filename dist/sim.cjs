@@ -1333,8 +1333,9 @@ function blocked(S, x0, y0, x1, y1) {
   for (let i = 1; i <= n; i++) { const c = cellAt(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n), t = S.ter[c]; if (t === 'h' || t === 's' || (t === 'w' && !S.bridge[c])) return true; }
   return false;
 }
-function drown(S, { a, crossing, loaded, atNight, activity, minute }) {
+function drown(S, { a, crossing, loaded, atNight, activity, minute, sure }) {
   if (!S._a.has(a.id)) return;
+  if (!sure && S.hero && brinkRiver(S, { a, crossing, loaded, atNight, activity, minute })) return; // «На краю» (58-danger): the hero is asked
   const g = a.group && S._g.get(a.group);
   if (g) g.drowned = (g.drowned || 0) + 1;
   S.stats.drowned = (S.stats.drowned || 0) + 1;
@@ -7626,7 +7627,7 @@ function followRoute(S, a, route, distance, reverse, wear, fordRisk, loaded, pur
     if (f >= distance) break;
     const g = S._groupsById[a.group];
     if (g) g.cross = (g.cross || 0) + 1;
-    if (rnd(S) >= fordRisk * (loaded ? 3 : 1) * (a.age > 55 ? 1.5 : 1)) continue;
+    if (rnd(S) >= fordRisk * (loaded ? 3 : 1) * (a.age > 55 ? 1.5 : 1) * (S.hero && a.id === brinkHero(S) ? BRINK_X : 1)) continue; // 58-danger
     traveled = f;
     positionOnRoute(route, reverse ? route.length - traveled : traveled, a);
     const minute = depart + Math.ceil(f / speed);
@@ -14255,6 +14256,8 @@ function askResolve(S, a, x, opt, late) {
   if (x.k === 'boss') return bossResolve(S, a, x, opt, late, said);
   if (x.k === 'court') return courtResolve(S, a, x, opt, late, said); // КМ9.5
   if (x.k === 'fall') return fallResolve(S, a, x, opt, said); // КМ10.5
+  if (x.k === 'oath') return oathAskResolve(S, a, x, opt, late, said); // «Срок слова» (58-oaths-due)
+  if (x.k === 'brink') return brinkResolve(S, a, x, opt, late, said); // «На краю» (58-danger)
   if (x.k === 'kid') return kidResolve(S, a, x, opt, late, said); // шаг 3 к «можно играть» (58-sickkid)
   if (x.k === 'war' || x.k === 'threat' || x.k === 'exile' || x.k === 'hered' || x.k === 'band') { const r = roleResolve(S, a, x, opt, said); orderAsk(S, a, x, opt, r, late); return r; } // m84, КМ9.1
   if (x.k === 'wed') {
@@ -14952,6 +14955,125 @@ function courtCustoms(S, g) {
     out.push({ kind: k, label: lab, by: by ? by.name : null, byYou: !!(S.hero && by && by.id === S.hero.id), broke: (g.customBreak || {})[k] || 0, court: !!COURT_KINDS[k] });
   }
   return out;
+}
+/* ---------- На краю: смерть героя не приходит без спроса ----------
+   The author's measure is «интересно ли играть», and a life cut off by a roll the player never saw is the opposite of it.
+   Measured on 60 islands × 3 heroes × 10 years: 29 heroes of 180 died before their time, 8 of them in the first two years,
+   nearly all of an illness or at a river crossing — the page simply said «утонул при переправе», and an hour of play was
+   over. A child's illness has asked the hero since «Хворь ребёнка» (58-sickkid); now his own death asks him too.
+   For a hero who decides, the same two rolls of the world (the crossing in 55-daily-rhythm, the illness in 60-step) mean
+   «he is on the brink», not «he is dead», and come BRINK_X times as often: the danger is met more, but it is met.
+   - The river: drop the load and swim (a price in grain, no risk), hold on to it (free, a third drown), or cry for help
+     to the one who happens to be on the bank. Who that is decides the story: a neighbour pulls him out and he is in debt;
+     one he has quarrelled with may walk by — and then the hero gets out by himself, without the load, and remembers it.
+   - The illness: call the wise woman (a price), lie at home (days without work), or carry on (free, the worst odds).
+     Each answer says its odds; past forty-five they are one step worse.
+   Only an answer with a named risk can kill, and what is not answered falls to the careful one.
+   Everything chance here is dramaRoll: the world's own generator draws as before, and a world without a hero, or with one
+   who only looks, never comes here. */
+const BRINK_X = 3, BRINK_OLD = 45, BRINK_LIE_DAYS = 12, BRINK_HEAL = 2, BRINK_COOL = 180, BRINK_BANK = 260;
+const BRINK_Q = { hold: 1 / 3, heal: 0.1, lie: 0.2, work: 0.5 }; // what each answer risks before forty-five
+ASK_OPT.push('drop', 'hold', 'cry', 'lie', 'work');
+ASK_DAYS.brink = 1;
+const brinkHero = S => (S.hero && S.hero.decide && !S.hero.dead ? S.hero.id : -1);
+const brinkQ = (a, k) => Math.min(0.6, BRINK_Q[k] + (a.age >= BRINK_OLD && k !== 'hold' ? 0.1 : 0));
+const brinkOdds = q => { const n = Math.round((1 - q) * 10); return `выживают ${['', '', 'двое', 'трое', 'четверо', 'пятеро', 'шестеро', 'семеро', 'восемь', 'девять'][n]} из десяти`; };
+// he has just been there: the same season does not throw him twice
+const brinkFresh = S => !!(S.hero.brink && S.tick - S.hero.brink.t < BRINK_COOL);
+const brinkLast = (S, how, said) => { S.hero.brink = { t: S.tick, how, said }; };
+
+// the river: true if the hero is asked instead of drowning (31-navigation, drown)
+function brinkRiver(S, d) {
+  const a = d.a; if (a.id !== brinkHero(S)) return false;
+  toLand(S, a);
+  if (askOpen(S, 'brink') || brinkFresh(S)) return true; // the river has had its say this season
+  const ice = d.crossing === 'ice' || d.crossing === 'thinIce', flood = d.crossing === 'flood';
+  const load = Math.round(clamp(a.wealth * 0.4, 0.5, d.loaded ? 3 : 1.5) * 10) / 10;
+  let by = null, bd = BRINK_BANK;
+  for (const m of S.agents) if (m !== a && m.age >= 15 && m.group === a.group && m.group) { const r = Math.hypot(m.x - a.x, m.y - a.y); if (r < bd || (r === bd && by && m.id < by.id)) { bd = r; by = m; } }
+  const cold = by && brinkCold(a, by), who = by ? (homeWord(a, by) ? `${homeWord(a, by)} ${by.name}` : by.name) : '';
+  const opts = [['drop', d.loaded ? 'Бросить ношу и плыть' : 'Скинуть тулуп и плыть', `Выберетесь. ${d.loaded ? 'Ноша' : 'Тулуп и всё, что было при себе,'} ${d.loaded ? 'уйдёт' : 'уйдут'} под воду: ${fmtM(load)} из вашего запаса.`],
+    ['hold', d.loaded ? 'Не выпускать ношу' : 'Плыть как есть', `Ничего не потеряете, если выплывете. Так тонет один из трёх.`]];
+  if (by) opts.push(['cry', `Кричать: на берегу ${who}`, cold ? `Вы не в ладах. Поможет — ссоре конец. Пройдёт мимо — выплывете сами, без ${d.loaded ? 'ноши' : 'тулупа'}, и будете знать, ${fem(by, 'кто он такой', 'кто она такая')}.`
+    : `Вытащит ${fem(by, 'он', 'она')} и вас, и добро. ${homeWord(a, by) ? 'Дома это ещё долго будут вспоминать.' : `Вы будете у ${fem(by, 'него', 'неё')} в долгу.`}`]);
+  ask(S, 'brink', { what: 'river', urgent: true, days: 1, who: by ? by.id : undefined, load, loaded: d.loaded ? 1 : 0, cr: d.crossing, night: d.atNight ? 1 : 0, act: d.activity, min: d.minute, def: 'drop',
+    title: ice ? 'Лёд проломился под вами' : flood ? 'Разлившаяся река сбила вас с ног' : 'Вас снесло с брода',
+    why: [ice ? 'вода обжигает, края льда крошатся под руками' : flood ? 'весной здесь по пояс, сегодня — по горло' : 'дно ушло из-под ног, несёт на глубину',
+      d.loaded ? 'ноша тянет вниз' : 'мокрый тулуп тянет вниз', d.atNight ? 'темно, берега почти не видно' : '', by ? '' : 'на берегу никого'].filter(Boolean), opts });
+  return true;
+}
+const brinkCold = (a, m) => { const b = bondOf(a, m) || bondOf(m, a); return (b && BOND_W[b[0]] < 0) || (m.trust[a.id] || 0) < -0.15; };
+
+// the illness: true if the hero is asked instead of dying (60-step, lifecycle)
+function brinkSick(S, a, why) {
+  if (why !== 'sick' || a.id !== brinkHero(S)) return false;
+  if (askOpen(S, 'brink') || brinkFresh(S)) return true;
+  const g = a.group && S._g.get(a.group), winter = seasonOf(S.tick, S.climate) === 0;
+  let heal = null; if (g && g.home) for (const id of g.members) { const m = S._a.get(id); if (m && m !== a && m.sex === 'f' && m.age >= 40 && (!heal || m.age > heal.age || (m.age === heal.age && m.id < heal.id))) heal = m; }
+  const sp = a.spouse && S._a.get(a.spouse), near = sp && sp.group === a.group ? sp : null, odds = k => brinkOdds(brinkQ(a, k));
+  const opts = [];
+  if (heal && a.wealth >= BRINK_HEAL) opts.push(['heal', `Позвать знахарку: ${homeWord(a, heal) ? `это ${homeWord(a, heal)} ${heal.name}` : heal.name}`, `${fmtM(BRINK_HEAL)} из вашего запаса. С ней ${odds('heal')}.`]);
+  opts.push(['lie', 'Лежать дома, пока не отпустит', `${BRINK_LIE_DAYS} дней без работы. ${near ? `${near.name} будет рядом. ` : ''}Так ${odds('lie')}.`]);
+  opts.push(['work', 'Перемочься и выйти на работу', `Ни дня не потеряете. Так ${odds('work')}.`]);
+  const why2 = ['третий день жар, ноги не держат', winter ? (a.shel ? 'зима, в избе сыро' : 'зима, а вы без крыши') : '', g && (g.dirty || 0) > 0.3 ? 'вода в деревне грязная' : '', a.wealth < 0 ? 'вы давно недоедаете' : '',
+    a.age >= BRINK_OLD ? `вам ${yrsOld(a)}: в эти годы хворь опаснее` : '', !heal ? 'знахарки в деревне нет' : a.wealth < BRINK_HEAL ? `на знахарку нужно ${fmtM(BRINK_HEAL)}, у вас ${fmtM(Math.max(0, a.wealth))}` : ''].filter(Boolean);
+  if (why2.length < 2) why2.push('такая хворь берёт и молодых, и крепких');
+  ask(S, 'brink', { what: 'sick', urgent: true, days: 1, who: near ? near.id : heal ? heal.id : undefined, healer: heal ? heal.id : undefined, def: 'lie', title: 'Вы слегли: тяжёлая хворь', why: why2, opts });
+  return true;
+}
+
+function brinkResolve(S, a, x, opt, late, said) {
+  const g = a.group && S._g.get(a.group), hue = g ? g.hue : 200, gs = g ? [g.id] : [], n = S.hero.brinkN = (S.hero.brinkN || 0) + 1;
+  const dies = k => dramaRoll(S, `brink:${n}:${k}`) < brinkQ(a, k), St = S.stats.brink || (S.stats.brink = { river: 0, sick: 0, died: 0 });
+  const page = (text, why, who) => { const ev = note(S, 'arc', text, a.x, a.y, hue, { who: [a.id, ...(who || [])], gs, why }).id; bio(S, a, 'brink', text, ev); return ev; };
+  St[x.what]++;
+  if (x.what === 'sick') {
+    if (opt === 'heal') {
+      const h = S._a.get(x.healer); if (!h || a.wealth < BRINK_HEAL) opt = 'lie';
+      else { a.wealth -= BRINK_HEAL; h.wealth += BRINK_HEAL; bump(h, a, 0.1); }
+    }
+    if (dies(opt)) { St.died++; brinkLast(S, 'sick', 0); removeAgent(S, a, 'sick'); return said('Хворь оказалась сильнее'); }
+    a.energy = Math.min(a.energy, opt === 'work' ? 0.45 : 0.6); brinkLast(S, 'sick', 1);
+    const h = opt === 'heal' && S._a.get(x.healer), sp = a.spouse && S._a.get(a.spouse);
+    if (opt !== 'work') a.rite = { x: a.x, y: a.y, until: S.tick + (opt === 'heal' ? 5 : BRINK_LIE_DAYS) };
+    page(`${a.name} встаёт после тяжёлой хвори`, sent([h ? `${fem(a, 'его', 'её')} выходила ${h.name}` : opt === 'lie' ? `${fem(a, 'лежал', 'лежала')} дома, пока не отпустило` : `${fem(a, 'перенёс', 'перенесла')} хворь на ногах`]), h ? [h.id] : []);
+    if (h) return said(`${homeWord(a, h) ? '' : `${h.name} поила вас горьким и ругалась. `}На пятую ночь жар спал. Вы живы`);
+    if (opt === 'lie') return said(`${late ? 'Вы слегли и не вставали. ' : ''}На девятую ночь жар спал. ${sp && sp.group === a.group ? `${sp.name} говорит, что вы бредили и звали мать.` : 'Дров за это время никто не принёс, но вы живы.'}`);
+    return said('Вы работали в жару и к вечеру не помнили, где были утром. Через неделю отпустило. Все говорят: повезло');
+  }
+  const lose = () => { const v = Math.min(x.load, Math.max(0, a.wealth)); a.wealth -= v; a.energy = Math.max(0.2, a.energy - 0.15); return v; }, thing = x.loaded ? 'ноша' : 'тулуп';
+  const drowns = x.cr === 'ice' || x.cr === 'thinIce' ? 'проваливается под лёд' : 'тонет на переправе';
+  if (opt === 'hold') {
+    if (dies('hold')) { St.died++; brinkLast(S, 'river', 0); drown(S, { a, crossing: x.cr, loaded: !!x.loaded, atNight: !!x.night, activity: x.act, minute: x.min, sure: 1 }); return said('Река не отпустила'); }
+    brinkLast(S, 'river', 1); a.energy = Math.max(0.2, a.energy - 0.25);
+    page(`${a.name} ${drowns} и выплывает ${fem(a, 'сам', 'сама')}`, sent([x.loaded ? 'ношу так и не выпускает из рук' : 'помочь было некому']));
+    return said(x.loaded ? 'Вы выбрались на четвереньках, и ноша при вас. Пальцы пришлось разгибать по одному' : 'Вы выбрались на четвереньках. Всё ваше при вас, и вы тоже');
+  }
+  const m = opt === 'cry' && S._a.get(x.who);
+  if (m) {
+    const cold = brinkCold(a, m), foe = (b => b && BOND_W[b[0]] < 0)(bondOf(a, m) || bondOf(m, a));
+    if (cold && dramaRoll(S, `brink:${n}:cry`) < 0.5) {
+      const v = lose(); brinkLast(S, 'river', 1);
+      const ev = page(`${m.name} видит, как ${a.name} ${drowns}, и проходит мимо`, sent([`${a.name} выбирается ${fem(a, 'сам', 'сама')}`, x.loaded ? 'ноша осталась в реке' : '']), [m.id]);
+      bond(S, a, m, 'enemy', `${fem(m, 'видел', 'видела')}, как я тону, и ${fem(m, 'прошёл', 'прошла')} мимо`, 0.7, false, ev); bump(a, m, -0.5); m.rep = clamp((m.rep || 0) - 0.12, -1, 1);
+      return said(`${m.name} ${fem(m, 'постоял', 'постояла')}, ${fem(m, 'посмотрел', 'посмотрела')} и ${fem(m, 'пошёл', 'пошла')} своей дорогой. Вы выплыли сами. ${x.loaded ? 'Ноша' : 'Тулуп'} в реке: минус ${fmtM(v)}. К вечеру об этом знает вся деревня`);
+    }
+    brinkLast(S, 'river', 1); a.energy = Math.max(0.2, a.energy - 0.1); m.rep = clamp((m.rep || 0) + 0.12, -1, 1); m.status += 0.6; bump(m, a, 0.2); bump(a, m, 0.5);
+    const ev = page(`${m.name} вытаскивает ${nameCase(a, 'accusative')} из реки`, sent([foe ? 'до этого дня они были в ссоре' : 'кричать пришлось недолго']), [m.id]);
+    if (foe && m.bonds && m.bonds[a.id]) delete m.bonds[a.id];
+    if (!homeWord(a, m)) bond(S, a, m, 'debt', `${fem(m, 'вытащил', 'вытащила')} меня из реки`, 0.7, false, ev);
+    bio(S, m, 'aid', `Вытаскивает ${nameCase(a, 'accusative')} из реки`, ev);
+    return said(foe ? `${m.name} ${fem(m, 'ругнулся', 'ругнулась')} и ${fem(m, 'полез', 'полезла')} в воду. На берегу долго молчали оба. Ссоре конец, и вы в долгу` : homeWord(a, m) ? `${m.name} ${fem(m, 'вытащил', 'вытащила')} вас за ворот и до самого дома не ${fem(m, 'сказал', 'сказала')} ни слова` : `${m.name} ${fem(m, 'вытащил', 'вытащила')} вас за ворот вместе с добром. Вы в долгу`);
+  }
+  const v = lose(); brinkLast(S, 'river', 1);
+  page(`${a.name} ${drowns}, но выплывает`, sent([x.loaded ? 'ношу пришлось бросить' : 'тулуп остался в реке']));
+  return said(`${thing[0].toUpperCase()}${thing.slice(1)} ${x.loaded ? 'ушла' : 'ушёл'} под воду, вы — на берег. Минус ${fmtM(v)}. Зато живы`);
+}
+// for the tools: put the hero on the brink now
+function brinkStage(S, what, d) {
+  const a = heroDeciding(S); if (!a) return null; delete S.hero.brink;
+  if (what === 'sick') brinkSick(S, a, 'sick'); else brinkRiver(S, Object.assign({ a, crossing: 'ford', loaded: true, atNight: false, activity: 'gather', minute: 600 }, d));
+  return askOpen(S, 'brink');
 }
 // Ш6. Only the hero can opt in. Each policy covers a specific kind of request, never its default.
 const DAY_DUTY = { yard: 'двор', work: 'промысел', build: 'стройка' };
@@ -18049,6 +18171,50 @@ function nineView(S) {
   if (W.ph === 'judge') v.judge = { who: W.named, yes: W.yes, text: nineT(W.yes ? NINE_VERD.yes : NINE_VERD.no, nineX(S, W, W.named)), opts: nineOpts(S, W) };
   return v;
 }
+/* ---------- Срок слова: обещание не нарушается молча ----------
+   Playing by hand the hero vowed three measures before the whole gathering, had twelve in store when the term came — and
+   the word was broken in silence: the page never said the day had come. A word is the strongest thing the player has said
+   himself, so its last days are a turn of the story, not a line in a list. The scenes round a vow (58-scenes-echo, and
+   «ждёт обещанного зерна» in 58-scene) come by the rhythm of scenes and may not come at all; this is the net under them:
+   two days before the term an open word of the hero that he can still keep, put off or break stops time and asks.
+   Only words the hero keeps by his own hand are asked about: grain by word or vow, an own house vowed at a feast, a seat
+   or a strip promised in winter. The rest (a vote, a surety, silence) end by themselves. */
+const OATH_ASK = 2; // days before the term
+ASK_OPT.push('keep', 'delay', 'part', 'break');
+ASK_DAYS.oath = OATH_ASK;
+function oathAsk(S, o) {
+  const a = heroDeciding(S); if (!a || o.by !== a.id || o.due == null || o.due - S.tick > OATH_ASK || o.due < S.tick || o.asked === o.due) return;
+  const what = o.k === 'vow' ? o.what.do : o.k === 'grain' ? 'word' : o.k === 'spring' && SPRING[o.what.w].act ? 'spring' : '';
+  if (!what || askOpen(S, 'oath', x => x.oath === o.id)) return;
+  const b = S._a.get(o.to), v = o.what.v || 0, has = Math.max(0, a.wealth), grain = what === 'grain' || what === 'word', enough = !grain || has >= v;
+  if (!b || (what === 'word' && !enough && S.scenes && S.scenes.mem[`oath.short:${o.id}`])) return; // he has already chosen to say nothing
+  o.asked = o.due;
+  const own = homeWord(a, b), W = o.wit.map(id => S._a.get(id)).filter(m => m && m !== b), ear = W.slice(0, 3).map(m => m.name).join(', ');
+  const opts = [];
+  if (enough && what !== 'house') opts.push(['keep', what === 'grain' ? `Внести ${fmtM(v)} в общий амбар` : what === 'word' ? `Отдать ${nameCase(b, 'dative')} ${fmtM(v)}` : SPRING[o.what.w].act,
+    what === 'spring' ? `${springTip(S, o)}. Слово будет сдержано.` : `Слово сдержано. ${W.length ? `${b.name} и все, кто его слышал, станут` : `${b.name} ${fem(b, 'станет', 'станет')}`} доверять вам больше.${has - v < 1 ? ' Но себе почти ничего не останется.' : ` Вам останется ${fmtM(has - v)}.`}`]);
+  if (what === 'word' && !enough && has >= 0.5) opts.push(['part', `Отдать сколько есть: ${fmtM(has)}`, `Остальное — через месяц. ${b.name} увидит, что вы не прячетесь, но себе не останется ничего.`]);
+  if (!o.late) opts.push(['delay', `Попросить ${nameCase(b, 'accusative')} подождать ${what === 'house' ? 'три месяца' : 'месяц'}`, `${own ? 'Дома согласятся.' : 'Согласится, но поморщится.'} Просить можно один раз.`]);
+  opts.push(['break', 'Не сдержать слова', `${own ? `${b.name} этого не забудет` : `${b.name} будет с вами в ссоре`}${W.length ? ', остальные станут верить вам меньше' : ''}. О вас пойдёт худая слава.`]);
+  const at = Math.max(1, S.tick - o.t);
+  ask(S, 'oath', { oath: o.id, who: b.id, def: opts.some(p => p[0] === 'keep') ? 'keep' : opts.some(p => p[0] === 'delay') ? 'delay' : 'break', title: 'Подходит срок вашего слова', about: `Вы обещали ${oathText(S, o)}.`,
+    why: [W.length ? `это слышали ${ear}${W.length > 3 ? ' и другие' : ''}` : 'слово дано с глазу на глаз', `слово дано ${nameCase(b, 'dative')} ${at < 45 ? `${at} ${pl(at, 'день', 'дня', 'дней')} назад` : `${Math.round(at / 30)} ${pl(Math.round(at / 30), 'месяц', 'месяца', 'месяцев')} назад`}`,
+      grain && !enough ? `обещано ${fmtM(v)}, а у вас ${fmtM(has)}` : what === 'house' ? 'своей избы у вас пока нет' : '', o.late ? 'один раз вам уже дали отсрочку' : ''].filter(Boolean), opts });
+}
+function oathAskResolve(S, a, x, opt, late, said) {
+  const o = oathById(S, x.oath), b = o && S._a.get(o.to);
+  if (!o || o.st !== 'open' || o.by !== a.id || !b) return said('Поздно: это слово уже кончилось', false);
+  const own = homeWord(a, b);
+  if (opt === 'keep') {
+    const r = oathKeepCmd(S, { by: a.id, id: o.id, to: o.to });
+    if (r.ok) return said(o.k === 'spring' ? `Слово сдержано: ${o.why}` : o.k === 'vow' ? `${fmtM(o.what.v)} в общем амбаре. Обещали при всех — и сделали при всех` : `${b.name} ${fem(b, 'пересчитал', 'пересчитала')} мешки и ${fem(b, 'кивнул', 'кивнула')}. Слово сдержано`);
+    opt = o.late ? 'break' : 'delay';
+  }
+  if (opt === 'part') { const v = oathPay(S, o, Infinity); oathDelay(S, o, 30); bump(b, a, 0.04); return said(`${b.name} ${fem(b, 'взял', 'взяла')} ${fmtM(v)}. Осталось отдать ${fmtM(o.what.v)} за месяц`); }
+  if (opt === 'delay') { oathDelay(S, o, o.k === 'vow' && o.what.do === 'house' ? 90 : 30); if (!own) bump(b, a, -0.04); return said(`${own ? `${b.name} ${fem(b, 'вздохнул', 'вздохнула')} и ${fem(b, 'согласился', 'согласилась')}` : `${b.name} ${fem(b, 'поморщился', 'поморщилась')}, но ${fem(b, 'согласился', 'согласилась')}`}: у вас ещё ${o.k === 'vow' && o.what.do === 'house' ? 'три месяца' : 'месяц'}`); }
+  oathEnd(S, o, 'broken', late ? 'срок вышел, а слово не сдержано' : `${fem(a, 'отказался', 'отказалась')} от своего слова`);
+  return said(`Слово нарушено. ${own ? `${b.name} молчит третий день` : `${b.name} отвернулся при встрече`.replace('отвернулся', fem(b, 'отвернулся', 'отвернулась'))}${o.wit.length ? ', а соседи пересказывают, как вы обещали' : ''}`);
+}
 /* ---------- Ш1 «Слова»: one register for every word a person gives (кампания v2, docs/ARCHITECTURE_V2.md) ---------- */
 // In campaign v2 a person's word is one of the five capitals: what he promised, to whom, before whom and by when.
 // The world already kept some words, each in its own place: a ряд (S.deals, 58-ryad), the hero's promise to the
@@ -18167,7 +18333,8 @@ function oathEnd(S, o, st, why) {
   } else if (st === 'broken' && a) {
     o.endEv = log(S, 'gov', `${a.name} ${fem(a, 'нарушает', 'нарушает')} слово, данное ${b ? nameCase(b, 'dative') : '?'}: ${what}`, a.x, a.y, hue,
       { who: [a.id, ...(b ? [b.id] : []), ...o.wit], gs: g ? [g.id] : [], why: sent([why, W.length ? `свидетели ${W.map(w => w.name).join(' и ')} помнят, что было обещано` : 'свидетелей не было: слово против слова']), causes: [o.ev, o.disclosure].filter(Boolean) }).id;
-    if (b) { bump(b, a, -0.25); bond(S, b, a, 'rival', `${fem(a, 'не сдержал', 'не сдержала')} слова: ${what}`, 0.45, false, o.endEv); }
+    if (b && S.hero && homeWord(a, b)) bump(b, a, -0.15); // one of his own house is hurt, not a rival
+    else if (b) { bump(b, a, -0.25); bond(S, b, a, 'rival', `${fem(a, 'не сдержал', 'не сдержала')} слова: ${what}`, 0.45, false, o.endEv); }
     for (const w of W) bump(w, a, -0.12);
     a.rep = clamp((a.rep || 0) - 0.06, -1, 1);
     a.oathsBroken = (a.oathsBroken || 0) + 1;
@@ -18281,6 +18448,7 @@ function oathsDay(S) {
       else if (S.tick > o.due) oathEnd(S, o, 'kept', 'срок прошёл, тайну так и не выдали');
       continue;
     }
+    if (S.hero && o.by === S.hero.id) oathAsk(S, o); // «Срок слова» (58-oaths-due): it is never broken in silence
     if (o.due != null && S.tick > o.due) oathEnd(S, o, K.lapse ? K.lapse[0] : 'broken', K.lapse ? K.lapse[1] : `срок был до ${dateTo(o.due, S.climate)}, а слово не сдержано`);
   }
 }
@@ -23872,7 +24040,7 @@ const CASES = {
   } },
   foreman: { on: ['serve'], make(S, a, g, T) {
     const L = S._a.get(g.leader), w = siteWordOf(g); if (!L || L === a || !w || g.site.kind === 'field' || g.site.kind === 'clear') return null;
-    return { who: L.id, title: `${headWord(a, L)} ставит вас старшим: ${w}`, def: 'a', why: [homeWord(a, L) ? 'в деревне скажут: своих проталкивает. Докажите, что не зря' : `${L.name} доверяет вам дело`, energyWord(a)],
+    return { who: L.id, title: `${headWord(a, L)} поручает вам стройку: ${w}`, def: 'a', why: [homeWord(a, L) ? 'в деревне скажут: своих проталкивает. Докажите, что не зря' : `${L.name} доверяет вам дело`, energyWord(a)],
       opts: [['a', 'Взяться', 'Вес в деревне вырастет, но спрос с вас — за всех.'], ['b', 'Отказаться', homeWord(a, L) ? 'Меньше хлопот. А дома придётся объяснять почему.' : 'Меньше хлопот, староста будет недоволен.']] };
   }, run(S, a, g, T, x, opt) {
     const L = S._a.get(x.who);
@@ -30267,7 +30435,7 @@ function produce(S, fishing, light, season, work, helpBack) {
 }
 
 function lifecycle(S, season) {
-  const dead = [], winter = season === 0, agents = S.agents, groupsById = S._groupsById;
+  const dead = [], winter = season === 0, agents = S.agents, groupsById = S._groupsById, brink = brinkHero(S);
   let state = S.rng;
   for (let i = 0; i < agents.length; i++) {
     const a = agents[i];
@@ -30284,7 +30452,7 @@ function lifecycle(S, season) {
     else if (a.energy < 0.03) dead.push([a, 'burnout']);
     else {
       state = (state + RNG_STEP) | 0;
-      const roll = randomAt(state), dirty = gq?.dirty || 0;
+      const roll = a.id === brink ? randomAt(state) / BRINK_X : randomAt(state), dirty = gq?.dirty || 0; // the hero falls ill oftener and is asked (58-danger)
       // At age 80 or less and dirt at most 1.5, the maximum daily risk is below 0.004.
       if ((roll < 0.004 || a.age > 80 || dirty > 1.5) &&
           roll < (0.004 + 0.0013 * Math.exp((a.age - 25) / 11)) / 360 *
@@ -30295,7 +30463,7 @@ function lifecycle(S, season) {
     }
   }
   S.rng = state;
-  for (const [a, why] of dead) removeAgent(S, a, why);
+  for (const [a, why] of dead) if (a.id !== brink || !brinkSick(S, a, why)) removeAgent(S, a, why);
 }
 
 function removeAgent(S, a, why, departure) {
@@ -31206,7 +31374,7 @@ function restore(str) {
   return S;
 }
 
-return { nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { nineCan, nineBegin, nineAct, nineNext, nineQuit, nineView, nineOn, wooCan, wooBegin, wooAct, wooNext, wooFinish, wooQuit, wooView, wooOn, tableOn, winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, brinkStage, BRINK_Q, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {
