@@ -70,6 +70,7 @@ async function run(name, opts, pick) {
   await press('#campNow [data-now="news"]'); assert.match(await txt(), /второе/);
   await p.evaluate(() => { while (window.__labNow().notes) document.querySelector('#campNote .cn-x').click(); });
   if (await p.locator('#campNow [data-now="mind"]').count()) {
+    await p.waitForTimeout(500); // the window opens by itself once the letters are gone: a press in that moment would fold it
     if ((await look()).wins[0] !== 'mind') await press('#campNow [data-now="mind"]');
     await p.waitForTimeout(400); v = await look(); await check(v, '«На уме»'); assert.deepEqual(v.wins, ['mind']); seen.set('mind', 1); await shot('mind-open');
     await press('#campChances [data-now-fold]'); assert.deepEqual((await look()).wins, []);

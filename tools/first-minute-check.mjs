@@ -127,7 +127,8 @@ async function play(browser, seed, start) {
 const browser = await chromium.launch();
 const results = [];
 try {
-  for (const [seed, start] of runs) results.push(await play(browser, seed, start ?? 1));
+  // the lives go side by side, each in its own page: three minutes instead of nine, the same stops
+  results.push(...await Promise.all(runs.map(([seed, start]) => play(browser, seed, start ?? 1))));
 } finally {
   await browser.close();
 }

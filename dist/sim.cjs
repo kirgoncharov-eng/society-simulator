@@ -14080,6 +14080,7 @@ function ask(S, k, o) {
 // «Меньше остановок»: a dispute brought to his judgement, the hands and the master for a building wait aside too, and so
 // does a scene (58-scene, sceneNow): only what is over by tomorrow, a turn of life or a danger stops the clock.
 const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith', 'court', 'hands', 'boss']);
+const RETAINER_CALM = 360; // the chief looks at a man for a year before he calls him to his retinue: in the first months the player does not yet know what a chief is
 const ASK_WAIT = { case: 20, court: 20, hands: 15, boss: 15 }; // days aside; the rest wait for the council of the season
 const STOP_GAP = 90;             // days after a stop without a chance stop of the season's work (a fresh track, a blizzard)
 function seasonTurn(S, t) { const s = seasonOf(t, S.climate); for (let d = t + 1; d < t + 200; d++) if (seasonOf(d, S.climate) !== s) return d; return t + 90; }
@@ -21202,9 +21203,10 @@ function scenesDay(S) {
 // «Меньше остановок»: does this scene stop the clock? What is over by tomorrow (days: 1 or 2) or marked now: 1 — a fire,
 // a debt due the day after — does; so does the next moment of a thing the player himself has just taken up (follow),
 // unless the clock has stopped these days for something else. The rest waits aside for SCENE_WAIT days, on the page's list of what waits for his word, and opens when he wishes.
-function sceneNow(S, def) {
+function sceneNow(S, def, c) {
   if (def.now || (def.days || ASK_DAYS.scene) <= 2) return true;
   const p = def.follow && S.scenes && S.scenes.done[0];
+  if (p && def.tale && (p.c || {}).tale !== c.tale) return false; // a step of an old tale two days after a housewarming is no answer to it
   return !!(p && p.opt && !p.late && S.tick - p.end <= SCENE_GAP && (p.now || S.tick - (S.hero.stopT ?? -1e9) > SCENE_GAP));
 }
 // cast the roles, check the world, ask the hero
@@ -21231,7 +21233,7 @@ function sceneOpen(S, def, c, a) {
   const opts = can.map(o => [o.id, sceneText(S, sc, sceneSay(sc, 'label', o.label, o.id)), sceneText(S, sc, sceneSay(sc, 'then', o.then, o.id)), sceneGives(S, sc, o, a)]);
   sc.id = ++Z.id; Z.last = S.tick;
   if (def.cool) (Z.cool || (Z.cool = {}))[def.key] = S.tick;
-  const who = sc.cast[def.who || Object.keys(sc.cast)[0]], now = sceneNow(S, def);
+  const who = sc.cast[def.who || Object.keys(sc.cast)[0]], now = sceneNow(S, def, c);
   if (now) sc.now = 1;
   const x = ask(S, 'scene', { title: sceneText(S, sc, sceneSay(sc, 'title', def.title)), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean), about: scenePlain(S, sc), opts, def: dflt, scene: sc.id, who,
     ...(now ? { until: S.tick + (def.days || ASK_DAYS.scene) } : { until: S.tick + SCENE_WAIT, side: 1 }), ev: c.ev, ...(def.tale ? { tale: taleTag(S, c.tale) } : c.mark && taleTag(S, c.mark) ? { tale: { ...taleTag(S, c.mark), echo: 1 } } : {}) });
@@ -22231,6 +22233,7 @@ const SCENE_PLAIN = {
   /* the yard */
   'yard.kinword': '{kin} живёт в другой деревне, и там плохой год. Прямо о помощи не просит, но намекает. Помочь или нет — решать вам.',
   'yard.mischief': 'Ваш ребёнок нашкодил у соседей, и {nb} хочет, чтобы вы с этим разобрались. От ответа зависит и мир с соседями, и то, чему научится ребёнок.',
+  'yard.threshold': 'Вы построили свой дом: больше не нужно жить в шалаше или у чужих. Сегодня вся деревня увидит, кого вы первым позовёте в гости, — по этому и поймут, с кем вы.',
   'yard.parent': '{old} стареет и уже не справляется {old?один|одна}. Гордость не даёт попросить помощи, но она нужна.',
   'heart.look': '{dear} ухаживает за вами, хотя вы в браке. {sp} это замечает. Можно остановить всё сейчас, а можно рискнуть семьёй.',
   'heart.choose': 'У вас тайные встречи с {dear.ins}. {dear} больше не хочет скрываться и требует решить, что будет дальше. {sp} уже подозревает.',
@@ -22336,7 +22339,7 @@ const scenePlain = (S, sc) => sceneText(S, sc, SCENE_PLAIN[sc.key]);
 // It is drawn from the same list of effects that will be carried out, so it cannot promise what will not be. What the
 // hero cannot know is not said: an effect written as a function may hang on a hidden truth and is read only where it is
 // known not to; the odds that hang on one are veiled; the stones keep their own counsel.
-const PLAIN_READ = new Set(['court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender']);
+const PLAIN_READ = new Set(['yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender']);
 const PLAIN_VEIL = new Set(['rival.harm:a', 'mark.seer:b', 'tale.feud.parley:a', 'tale.feud.parley:b', 'mark.given:a', 'mark.given:b', 'mark.given:c']);
 const PLAIN_BOND = { friend: ['{} станет другом', 'good'], sworn: ['с {ins} вы станете как родные', 'good'], debt: ['{} будет у вас в долгу', 'good'], rival: ['{} затаит обиду', 'bad'], enemy: ['{} станет врагом', 'bad'] };
 const plainOdds = p => (p >= 0.9 ? 'почти наверняка получится' : p >= 0.62 ? 'скорее получится' : p >= 0.42 ? 'пятьдесят на пятьдесят' : p >= 0.2 ? 'скорее не получится' : 'почти наверняка не получится');
@@ -23547,6 +23550,52 @@ sceneAdd({
     { id: 'c', label: '«Не твоя забота»', then: 'Разговор закончится быстро. Ужин тоже.', do: [['trust', 'sp', 'hero', -0.12]], say: '{sp} молча убирает со стола всё, кроме ложки {hero.gen}' }
   ],
   def: 'a', days: 3
+});
+
+/* 13. The hero's own first house: who goes in first */
+// Found by hand play: the first aim of a life came true during a fast run and nobody said a word. Not a request of the
+// village (not ambient): it comes within the month he moves in, stops the clock, and happens once in a life. By custom a
+// guest, not the master, steps over a new threshold first, and the whole village sees whom he has chosen.
+sceneAdd({
+  key: 'yard.threshold', now: 1, who: 'fr', near: ['fr', 'far'],
+  when(S, a) {
+    if (!a.house || a.lodger || echoMem(S, `threshold:${a.id}`)) return null;
+    const g = yardGroup(S, a), h = g && houseOf(g, a.house); if (!h || h.ruined || (h.owner !== a.id && h.owner !== a.spouse)) return null;
+    const got = (a.bio || []).filter(b => b[1] === 'house' && / свой дом /.test(b[2]));
+    if (got.length !== 1 || got[0][0] <= (S.hero.since || 0) || S.tick - got[0][0] > 30) return null;
+    const M = mirAdults(S, g, a).filter(m => m.id !== a.spouse && m.id !== g.leader).sort((x, y) => (y.trust[a.id] || 0) - (x.trust[a.id] || 0) || x.id - y.id);
+    if (M.length < 3) return null;
+    const far = M[M.length - 1], fr = M[0], head = g.leader !== a.id && S._a.has(g.leader) && (S._a.get(g.leader).trust[a.id] || 0) > -0.6 ? g.leader : null;
+    const v = yardNum(Math.min(2, 0.5 + M.length * 0.1)), sp = yardSpouse(S, a);
+    return { fr: fr.id, far: far.id, head, house: h.id, x: h.x, y: h.y, v, vt: fmtM(v), cold: (far.trust[a.id] || 0) < 0 ? 1 : 0, sp: sp ? 1 : 0, all: M.map(m => m.id) };
+  },
+  roles: { hero: 'hero', fr: (S, c) => c.fr, far: (S, c) => c.far },
+  at: (S, c) => ({ x: c.x, y: c.y }),
+  need: (S, c) => (S._a.get(S.hero.id).house === c.house ? '' : 'дом уже не ваш'),
+  prep(S, c, sc, a) { S.scenes.mem[`threshold:${a.id}`] = 1; if (!c.head) return;
+    sc.cast.head = c.head; // and the two who like the chief least: they will not forgive the hero such a guest
+    c.all.filter(id => id !== c.fr && id !== c.far && (S._a.get(id).trust[c.head] || 0) < -0.05).sort((x, y) => S._a.get(x).trust[c.head] - S._a.get(y).trust[c.head] || x - y).slice(0, 2).forEach((id, i) => { sc.cast['s' + (i + 1)] = id; });
+  },
+  title: 'Ваша изба готова. Кто войдёт первым?',
+  why: (S, c) => ['дверь ещё скрипит, в углу стружка, крыша не течёт — проверяли ведром', 'по обычаю первым порог переступает не хозяин, а гость, которого он позовёт', c.head ? 'у крыльца уже стоят люди, и {head} среди них — смотрит на небо, будто {head?зашёл|зашла} случайно' : 'у крыльца уже стоят люди и делают вид, что просто проходили мимо'],
+  opts: [
+    { id: 'a', label: 'Позвать {fr.acc}: {fr?он|она} вам ближе всех', then: 'Друг станет ещё ближе. Остальные увидят, на кого вы опираетесь.',
+      do: [['trust', 'fr', 'hero', 0.15], ['bond', 'fr', 'hero', 'friend', '{hero?позвал|позвала} меня первым гостем в новый дом', 0.5]],
+      say: '{fr} снимает обувь ещё на крыльце, входит и говорит: «Тепло». Больше ничего и не нужно' },
+    { id: 'b', label: 'Позвать главу: пусть {head} войдёт {head?первым|первой}', then: '{head} это оценит. Кто главу не любит, оценит тоже, по-своему.',
+      need: (S, c) => !!c.head && S._a.has(c.head) && S._a.get(c.head).group === S._a.get(S.hero.id).group,
+      do: (S, c, sc) => [['trust', 'head', 'hero', 0.15], ...['s1', 's2'].filter(r => sc.cast[r]).map(r => ['trust', r, 'hero', -0.08])],
+      say: '{head} входит, стучит по стене кулаком и объявляет: «Стоит». В деревне это считается похвалой' },
+    { id: 'c', label: (S, c) => (c.cold ? 'Позвать {far.acc}, с кем вы не ладите' : 'Позвать {far.acc}, с кем вы почти не говорили'), then: 'Войдёт — считайте, что поладили. Откажется — это увидят все.',
+      roll: { p: (S, c, sc, a) => clamp(0.55 + trustOf(S, S._a.get(sc.cast.far), a) * 0.5 + (a.rep || 0) * 0.4, 0.2, 0.85),
+        win: [['trust', 'far', 'hero', 0.25], ['rep', 'hero', 0.02]], winSay: '{far} долго вытирает ноги о порог, которого вчера ещё не было. Потом входит и сидит до темноты',
+        lose: [['trust', 'far', 'hero', -0.05], ['rep', 'hero', -0.02]], loseSay: '{far} хвалит дверь, хвалит крышу и уходит домой. Порога {far?он|она} так и не {far?переступил|переступила}, и это видели все' } },
+    { id: 'd', label: 'Позвать всех сразу и накрыть стол ({=vt} зерна)', then: 'Дорого для одного вечера. Зато в гостях у вас побывает каждый двор.', need: (S, c, sc, a) => a.wealth >= c.v + 1,
+      do: [['spend', 'hero', '=v'], ['trustAll', '=all', 'hero', 0.05], ['rep', 'hero', 0.03]], say: 'В избу набивается вся деревня. Одну лавку ломают, вместо неё приносят две' },
+    { id: 'e', label: (S, c) => (c.sp ? 'Никого не ждать: войти самим, всей семьёй' : 'Никого не звать: войти {hero?самому|самой}'), then: 'Тихо и даром. Люди у крыльца пожмут плечами и разойдутся.',
+      do: [['trust', 'fr', 'hero', -0.03]], say: (S, c) => (c.sp ? '{hero} с семьёй входит в дом, закрывает дверь, и впервые никто не дышит им в спину' : '{hero} входит, закрывает дверь и долго слушает, как тихо бывает под своей крышей') }
+  ],
+  def: 'e', days: 4
 });
 /* ---------- Случаи сезона: что бывает, пока герой занят своим делом (модель m83) ---------- */
 // The author played «Дело на сезон»: «the direction is right, but it is all too crude, too little variety». A season was
@@ -27473,7 +27522,8 @@ function wncBack(S, how) {
       if (x.k === 'retainer' && (S._g.get(x.g) || {}).leader !== x.L) continue;
       x.until = work.has(x.k) ? Math.min(x.until + dt, turn) : x.until + dt;
       if (x.council != null) { x.council = Math.max(x.council, turn); x.until = Math.max(x.until, x.council + ASK_DAYS.season); }
-      if (x.until > S.tick) (H.asks || (H.asks = [])).push(x);
+      if (x.until <= S.tick) continue;
+      (H.asks || (H.asks = [])).push(x); if (x.k === 'scene' && S.scenes) S.scenes.last = S.tick; // it is new to the player today: the next one keeps its distance from this day
     }
   }
   if (!H.task && !askOpen(S, 'season')) delete H.seasonAsked; // a season that turned meanwhile asks its question now
@@ -30518,7 +30568,7 @@ function groupMonth(S, g) {
   // retainers: a rich leader keeps armed clients
   if (L.wealth > 18 && n >= 6) {
     const want = Math.min(Math.ceil(n * (0.12 + 0.2 * (1 - (g.room === undefined ? 1 : g.room)))), Math.floor((L.wealth - 12) / 5)), cur = mem.filter(m => m.patron === L.id);
-    if (cur.length < want) { const c = mem.filter(m => m.patron !== L.id && !kin(m, L) && m.res < 0.5 && !(deciding(S, m) && askRefused(S, 'retainer', L.id))).sort((a, b) => b.skill - a.skill)[0]; if (c && !askRetainer(S, c, L, g)) { c.patron = L.id; bump(c, L, 0.2); if (c.lastPatron !== L.id && c.retG !== g.id && ((c.kc && c.kc.retainer) || 0) < 2) bio(S, c, 'retainer', `Поступает в дружину вождя ${nameCase(L, 'genitive')} в «${g.name}»`); c.lastPatron = L.id; c.retG = g.id; } }
+    if (cur.length < want) { const c = mem.filter(m => m.patron !== L.id && !kin(m, L) && m.res < 0.5 && !(deciding(S, m) && (S.tick - (S.hero.since || 0) < RETAINER_CALM || askRefused(S, 'retainer', L.id)))).sort((a, b) => b.skill - a.skill)[0]; if (c && !askRetainer(S, c, L, g)) { c.patron = L.id; bump(c, L, 0.2); if (c.lastPatron !== L.id && c.retG !== g.id && ((c.kc && c.kc.retainer) || 0) < 2) bio(S, c, 'retainer', `Поступает в дружину вождя ${nameCase(L, 'genitive')} в «${g.name}»`); c.lastPatron = L.id; c.retG = g.id; } }
     for (const m of cur) { const pay = 0.6; if (L.wealth > pay + 8) { L.wealth -= pay; m.wealth += pay; bump(m, L, 0.02); } else if (rnd(S) < 0.2) m.patron = null; }
   }
   // patrons and clients: the rich feed the hungry and collect obligation

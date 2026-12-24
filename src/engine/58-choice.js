@@ -40,6 +40,7 @@ function ask(S, k, o) {
 // «Меньше остановок»: a dispute brought to his judgement, the hands and the master for a building wait aside too, and so
 // does a scene (58-scene, sceneNow): only what is over by tomorrow, a turn of life or a danger stops the clock.
 const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith', 'court', 'hands', 'boss']);
+const RETAINER_CALM = 360; // the chief looks at a man for a year before he calls him to his retinue: in the first months the player does not yet know what a chief is
 const ASK_WAIT = { case: 20, court: 20, hands: 15, boss: 15 }; // days aside; the rest wait for the council of the season
 const STOP_GAP = 90;             // days after a stop without a chance stop of the season's work (a fresh track, a blizzard)
 function seasonTurn(S, t) { const s = seasonOf(t, S.climate); for (let d = t + 1; d < t + 200; d++) if (seasonOf(d, S.climate) !== s) return d; return t + 90; }

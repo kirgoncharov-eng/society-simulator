@@ -354,7 +354,7 @@ function focusStart(pause) { if ($('focus').hidden) { focusResume = !!pause && p
 function focusFromGame(e) { nextFocusGame = true; focus(e, true); }
 function focusGoWord() { return focusResume && !playing && !heldByPlayer ? 'Дальше' : 'Закрыть'; }
 // close the card: the time as it was before it
-function endFocus() { const r = focusResume; focusResume = focusGame = false; closeFocus(); if (r) resumeTime(); else syncPlay(); return r; }
+function endFocus() { const r = focusResume; focusResume = focusGame = false; const q = typeof choiceUnder === 'function' && focusEv ? CHOICE.open : null; closeFocus(); if (q != null) { CHOICE.open = q; if (choiceUnder(true)) return false; } if (r) resumeTime(); else syncPlay(); return r; }
 function syncPlay() { $('play').textContent = playing ? 'Пауза' : 'Пуск'; if (focusEv && $('go')) $('go').textContent = focusGoWord(); }
 
 

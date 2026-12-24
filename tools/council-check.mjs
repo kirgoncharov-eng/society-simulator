@@ -64,7 +64,8 @@ for (let i = 0; i < islands; i++) {
   // (S.stats.asks also keeps other counters — feasts, favours, habits — so only the kinds of questions are summed)
   const sum = f => Object.entries(st).filter(([k]) => f(k)).reduce((s, [, v]) => s + v, 0);
   const made = sum(k => KINDS.has(k)), done = sum(k => KINDS.has(k.split('_')[0]) && k.includes('_'));
-  assert.equal(done + M.heroAsks(S).asks.length, made, `сид ${seed}: ни один вопрос не пропал`);
+  // a scene still open on the last day is no question of these kinds: both sides count the same ones
+  assert.equal(done + M.heroAsks(S).asks.filter(x => KINDS.has(x.k)).length, made, `сид ${seed}: ни один вопрос не пропал`);
 }
 
 if (oldPath) {

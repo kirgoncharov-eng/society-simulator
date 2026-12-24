@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 const require = createRequire(import.meta.url), SIM = require('../dist/sim.cjs');
-const YARD = ['yard.kinword', 'yard.mischief', 'yard.parent', 'heart.look', 'heart.choose', 'well.talk', 'debt.come', 'rival.harm', 'camp.pot', 'yard.sworn', 'yard.orphan', 'yard.spouse'];
+const YARD = ['yard.kinword', 'yard.mischief', 'yard.parent', 'heart.look', 'heart.choose', 'well.talk', 'debt.come', 'rival.harm', 'camp.pot', 'yard.sworn', 'yard.orphan', 'yard.spouse', 'yard.threshold'];
 const BAD = /undefined|NaN|\{|\}|(^|[\s«(—])\?|null|\[object/;
 const hp = (s, n) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % n; };
 const ok = (t, at) => assert.ok(!BAD.test(t), `${at}: незаполненный текст «${t}»`);

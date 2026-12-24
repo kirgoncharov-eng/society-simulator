@@ -1784,7 +1784,7 @@ const DAY_SCENE = (() => {
         const delStr = fresh ? fmtNum(st.logPulse.delta, st.logPulse.delta < 0.1 ? 2 : 1) : '';
         const lbl = fresh
           ? `+${delStr} воза · Изба ${totStr}/${needN}`
-          : `Брёвна на избу · ${totStr}/${needN}`;
+          : `Брёвна на избу · ${S.hero.logs >= needN ? 'хватает' : `${totStr}/${needN}`}`;
         const px = clampX(psp.x, lbl.length * 6.5 + 24);
         let py = psp.y;
         const hit = y => placedPins.some(r => px + 76 > r.x1 && px - 76 < r.x2 && y - 24 < r.y2 + 4 && y > r.y1 - 4);

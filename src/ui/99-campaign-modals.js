@@ -693,7 +693,7 @@ const CAMP_MODALS = (() => {
 
       for (const button of box.querySelectorAll('[data-event-person]')) button.onclick = () => {
         const pid = +button.dataset.eventPerson;
-        focusEv = null; box.hidden = true; box.classList.remove('cm-wide');
+        focusEv = null; choiceUnder(false); box.hidden = true; box.classList.remove('cm-wide');
         lastStop = performance.now();
         if (typeof startPersonFollow === 'function') startPersonFollow(pid);
         else { sel = pid; followVillage = directed = null; follow = true; card(); }

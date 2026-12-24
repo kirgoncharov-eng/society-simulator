@@ -2,7 +2,9 @@
 // player would want to answer may slip past it. Found by hand on 2026-12-24: a wedding settled behind the player's back,
 // its card eighteen days late, and the winter against the chief never came: the run leapt over the month it can begin in.
 // Here every question is put off («Подумать потом») and only the button is pressed; checked for each world:
-// - a question of one's own (not one that waits aside) comes back on its last day before the rule answers it;
+// - a question of one's own (not one that waits aside) and every scene, aside or not, comes back on its last day before the
+//   rule answers it;
+// - an event opened over a question gives the question back when it is closed; «Esc» leaves the question in «На уме»;
 // - the hero's own wedding opens its card within two days;
 // - the winter against the chief calls in the first winter it can be begun.
 // node tools/fast-run-check.mjs   (около минуты; нужен playwright)
@@ -24,10 +26,17 @@ async function life(seed) {
     for (const x of q.asks) if (!seen.has(x.id)) seen.set(x.id, { ...x, last: 0 });
     if (q.open != null) { const x = seen.get(q.open); if (x) { x.at = x.at ?? q.t; if (x.until - q.t <= 1) x.last = 1; } }
     // the rule has answered a question of one's own: had it come back?
-    if (q.last && q.last.late && late !== q.last.t) { late = q.last.t; const x = [...seen.values()].find(x => !x.done && !x.side && x.k === q.last.k && Math.abs(x.until - q.last.t) <= 1); if (x) { x.done = 1; out.asked++; if (x.last || x.at !== undefined && x.until - x.at <= 1) out.back++; else assert.fail(`мир ${seed}: «${q.last.title}» решилось на ${q.last.t}-й день, а в последний день игрока не спросили`); } }
+    if (q.last && q.last.late && late !== q.last.t) { late = q.last.t; const x = [...seen.values()].find(x => !x.done && (!x.side || x.k === 'scene') && x.k === q.last.k && Math.abs(x.until - q.last.t) <= 1); if (x) { x.done = 1; out.asked++; if (x.last || x.at !== undefined && x.until - x.at <= 1) out.back++; else assert.fail(`мир ${seed}: «${q.last.title}» решилось на ${q.last.t}-й день, а в последний день игрока не спросили`); } }
     if (q.wed && !out.wed) { out.wed = q.wed; assert.ok(q.t - q.wed <= 2, `мир ${seed}: свадьба на ${q.wed}-й день, а игрок увидел мир только на ${q.t}-й`); }
     if (q.on) { out.winter = q.t; break; } if (q.t > 460) break;
     if (q.focus) out.stops++;
+    if (q.open != null && (!out.over || !out.esc) && q.asks.some(x => x.id === q.open && x.k !== 'season')) {
+      const over = !out.over && await page.evaluate(async () => { const f = document.getElementById('focus'), e = document.querySelector('.ann[data-event]'); if (!e) return null; e.click(); await new Promise(r => setTimeout(r, 200)); const ev = !f.querySelector('[data-ask-opt]'); document.getElementById('go')?.click(); await new Promise(r => setTimeout(r, 300)); return { ev, open: f.hidden ? null : window.__labChoice.open, opts: f.querySelectorAll('[data-ask-opt]').length }; });
+      if (over && over.ev) { out.over = 1; assert.ok(over.open === q.open && over.opts > 1, `мир ${seed}: событие летописи закрыло вопрос на ${q.t}-й день, и он не вернулся: ${JSON.stringify(over)}`); }
+      for (let k = 0; k < 3 && !await page.evaluate(() => document.getElementById('focus').hidden); k++) { await page.keyboard.press('Escape'); await page.waitForTimeout(500); } out.esc = 1; // the first «Esc» may take away a hint over the map
+      const esc = await page.evaluate(async id => { for (let i = 0; i < 20 && !(document.getElementById('campAsks')?.dataset.ids || '').split(',').includes(String(id)); i++) await new Promise(r => setTimeout(r, 150)); return { day: window.__lab().tick, asks: window.__lab().hero.asks.map(x => x.id), hidden: document.getElementById('focus').hidden, open: window.__labChoice.open, ids: (document.getElementById('campAsks')?.dataset.ids || '').split(',').map(Number) }; }, q.open);
+      assert.ok(esc.hidden && esc.open == null && esc.ids.includes(q.open), `мир ${seed}: «Esc» закрыл вопрос на ${q.t}-й день, и он пропал: ${JSON.stringify(esc)}`);
+    }
     if (!q.ff || q.focus) await page.evaluate(() => { const f = document.getElementById('focus'), go = document.getElementById('go'); if (!f.hidden && window.__labChoice.open == null && go) go.click(); f.hidden = true; window.__labChoice.open = null; document.querySelector('[data-camp=ff]').click(); });
     if (q.t === t) { if (++idle > 160) assert.fail(`мир ${seed}: время встало на ${q.t}-м дне: ${JSON.stringify(q).slice(0, 300)}`); } else { idle = 0; t = q.t; }
     await page.waitForTimeout(110);
@@ -37,6 +46,7 @@ async function life(seed) {
 }
 try {
   const L = await Promise.all(SEEDS.map(life)); for (const o of L) console.log(JSON.stringify(o));
+  assert.ok(L.some(o => o.over) && L.some(o => o.esc), 'ни разу не вышло закрыть вопрос событием или клавишей');
   assert.ok(L.some(o => o.winter), 'ни в одном мире зима не позвала'); assert.ok(L.some(o => o.wed), 'ни в одном мире не было свадьбы'); assert.ok(L.reduce((s, o) => s + o.asked, 0) >= 2, 'слишком мало вопросов решилось без игрока, проверять не на чем');
   console.log(`fast-run-check: ok, ${Math.round((Date.now() - T0) / 1000)} с`);
 } finally { await browser.close(); }
