@@ -45,6 +45,8 @@ function best(v, r, taste) {
     else if (a.op === 'rumor') s += a.hears.reduce((t, [id, g]) => t + worth(v.people.find(q => q.id === id).side, g), 0) * 0.8 - 0.15 * (a.risk || 0);
     else if (a.op === 'test') s += p.hot ? 0.5 + 0.2 * p.hot : -1;
     else if (a.op === 'fool') s += 0.8;
+    else if (a.op === 'home') s -= 1;
+    else if (a.op === 'lend') s += v.grain < 3 && p.side > 1 ? 1 : v.grain < 3 ? 0.2 : -1;
     else if (a.op === 'sit') s += p.side > 0 ? 0.2 - worth(p.side, -2) * 0.7 : 0;
     else s += worth(p.side, a.gain) - (a.cost || 0) * 0.04 - (a.bad && a.op === 'promise' ? 0.5 : 0);
     if (p && target(v, p.id) && v.ph === 'day' && a.gain >= 0) s += 0.6;
@@ -92,21 +94,26 @@ export function play(S, o, name, r, step) {
 }
 const worlds = WORLDS.map(([seed, g]) => { const S = SIM.newWorld(seed, {}); while (S.tick < DAY0) SIM.step(S); return { seed, g, str: SIM.serialize(S), where: SIM.winterWhere(S).find(x => x.g === g) }; });
 for (const w of worlds) if (!w.where) fail(`в мире ${w.seed} нет деревни ${w.g} для игры`);
+const KINDS = [0, 1, 2, 3, 4, 5].map(i => SIM.winterKind(i).key), kinds = {};
 const rate = {}, names = {}, off = { early: 0, n: 0 }, gap = {};
 for (const w of worlds) for (const name of Object.keys(PLAYERS)) for (let d = 0; d < N; d++) {
-  const S = SIM.restore(w.str), h = w.where.heroes[d % w.where.heroes.length], v = play(S, { g: w.g, hero: h.id, edge: h.edge, deal: d }, name, die(w.seed * 1000 + d * 7 + name.length), d % 10 === 0);
+  const S = SIM.restore(w.str), h = w.where.heroes[d % w.where.heroes.length], v = play(S, { g: w.g, hero: h.id, edge: h.edge, deal: d, kind: KINDS[(d + Math.floor(d / 6)) % 6] }, name, die(w.seed * 1000 + d * 7 + name.length), d % 10 === 0);
   if (!v) continue;
   const R = rate[name] || (rate[name] = { n: 0, win: 0, by: {}, edge: {}, yes: 0, sus: 0, ears: 0 }); R.n++; R.win += v.end.how === 'win'; R.by[w.seed] = (R.by[w.seed] || 0) + (v.end.how === 'win'); R.sus += v.sus; R.yes += v.tally ? v.tally.yes - v.tally.need : 0;
+  const Q = kinds[v.kind.key] || (kinds[v.kind.key] = {}), q = Q[name] || (Q[name] = [0, 0]); q[0]++; q[1] += v.end.how === 'win';
   const E = R.edge[h.edge] || (R.edge[h.edge] = [0, 0]); E[0]++; E[1] += v.end.how === 'win';
   names[v.end.name] = (names[v.end.name] || 0) + 1; off.n++; off.early += v.haste; if (v.tally && Math.abs(v.tally.yes - v.tally.need + 0.5) < 1) gap.near = (gap.near || 0) + 1;
 }
 console.log('кто играл      побед   в среднем голосов сверх нужного   по деревням / по умениям');
 for (const [k, R] of Object.entries(rate)) console.log(`${k.padEnd(12)} ${(100 * R.win / R.n).toFixed(0).padStart(4)}%   ${(R.yes / R.n).toFixed(1).padStart(5)}   сторож ${(R.sus / R.n).toFixed(1)}   ${Object.entries(R.by).map(([s, n]) => `${s}:${Math.round(100 * n * worlds.length / R.n)}%`).join(' ')}   ${Object.entries(R.edge).map(([e, [n, x]]) => `${e}:${Math.round(100 * x / n)}%`).join(' ')}`);
+for (const [k, Q] of Object.entries(kinds)) console.log(`${k.padEnd(8)} ${Object.entries(Q).map(([p, [n, x]]) => `${p} ${Math.round(100 * x / n)}%`).join(', ')}`);
 console.log(`сход раньше срока ${(100 * off.early / off.n).toFixed(0)}%, решил один голос ${(100 * (gap.near || 0) / off.n).toFixed(0)}%`);
 console.log('имена зим: ' + Object.entries(names).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join('; '));
 const pc = k => rate[k].win / rate[k].n;
 if (pc('random') > 0.2) fail('наугад выигрывают слишком часто');
 for (const k of ['honest', 'clever', 'fear', 'tongue', 'liar']) { if (pc(k) < 0.2) fail(`${k}: шансов почти нет`); if (pc(k) > 0.85) fail(`${k}: выигрывает почти всегда`); }
+// every kind of winter can be won and can be lost by those who think
+for (const [k, Q] of Object.entries(kinds)) { const l = ['honest', 'clever', 'fear', 'tongue', 'liar'].map(n => Q[n] || [0, 0]), n = l.reduce((s, q) => s + q[0], 0), w = l.reduce((s, q) => s + q[1], 0) / Math.max(1, n); if (n >= 60 && (w < 0.25 || w > 0.85)) fail(`${k}: побед ${Math.round(100 * w)}%, нужно от 25 до 85`); }
 if (Object.keys(names).length < 10) fail('имён зим меньше десяти');
 if (bad) { console.log(`winter-check: ошибок ${bad}`); process.exit(1); }
 console.log('winter-check: ok');

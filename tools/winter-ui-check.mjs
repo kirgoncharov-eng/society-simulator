@@ -7,10 +7,11 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2], browser = await chromium.launch(), T0 = Date.now();
-const DEV = { mac: { viewport: { width: 1440, height: 900 } }, ipad: { viewport: { width: 1024, height: 768 }, hasTouch: true } };
+// the winters go round: the Mac plays the first, plain one, the iPad the third, where the snow shuts the roads
+const DEV = { mac: { viewport: { width: 1440, height: 900 } }, ipad: { viewport: { width: 1024, height: 768 }, hasTouch: true } }, PLAYED = { mac: 0, ipad: 2 };
 async function run(name, opt) {
   const page = await (await browser.newContext(opt)).newPage(), errs = []; page.on('pageerror', e => errs.push(e.message));
-  await page.addInitScript(() => { window.__winterFast = true; });
+  await page.addInitScript(n => { window.__winterFast = true; if (n && !localStorage.getItem('sto-zim.winter')) localStorage.setItem('sto-zim.winter', JSON.stringify({ n })); }, PLAYED[name]);
   await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url)));
   await page.waitForSelector('[data-ts=winter]', { state: 'visible', timeout: 90000 });
   let n = 0; const shot = async k => { if (shots) { await page.waitForTimeout(750); await page.screenshot({ path: `${shots}/${name}-${String(n++).padStart(2, '0')}-${k}.png` }); } };
@@ -18,7 +19,9 @@ async function run(name, opt) {
   await page.evaluate(() => document.querySelector('[data-ts=winter]').click());
   await page.waitForFunction(() => window.__labWinter.stage() === 'who', null, { timeout: 90000 }); await shot('who');
   const click = async sel => { const b = page.locator(sel).first(); await b.scrollIntoViewIfNeeded(); await b.click({ timeout: 20000 }); };
-  await click('[data-wn="who:0"]'); await shot('story'); await click('[data-wn=go]');
+  await click('[data-wn="who:0"]'); await shot('story');
+  assert.equal(await page.evaluate(() => { const k = window.__labWinter.view().kind; return !k.line || document.querySelector('.wn-kind').textContent.includes(k.line); }), true, `${name}: о правиле этой зимы не сказано`);
+  await click('[data-wn=go]');
   const wide = async () => { const over = await page.evaluate(() => [...document.querySelectorAll('#winterTable button,#winterTable .wn-card,#winterTable h2')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 2); }).map(e => e.textContent.slice(0, 60))); assert.deepEqual(over, [], `${name}: вылезло за край`); };
   const seen = new Set();
   for (let i = 0; i < 90; i++) {
@@ -40,7 +43,7 @@ async function run(name, opt) {
     if (st.v.ph === 'gather') { await once('gather'); await click('.wn-side [data-wn^="act:"]:nth-of-type(2)'); continue; }
   }
   const end = await page.evaluate(() => window.__labWinter.view().end); assert.ok(end && end.name, `${name}: до конца не дошло`); await wide(); await shot('end');
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('sto-zim.winter')).n), 1, 'зима не записана');
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('sto-zim.winter')).n), PLAYED[name] + 1, 'зима не записана');
   if (name === 'mac') { await click('[data-wn=live]'); await page.waitForFunction(() => !document.body.classList.contains('winter-on')); await page.waitForTimeout(2500); assert.ok(await page.evaluate(() => window.__labTempo.hero !== undefined && !document.body.classList.contains('title-screen')), 'кампания не продолжилась'); await shot('live'); }
   else { await click('[data-wn=again]'); await page.waitForFunction(() => window.__labWinter.stage() === 'who', null, { timeout: 90000 }); await click('[data-wn="who:1"]'); await click('[data-wn=go]'); await click('[data-wn=exit]'); await click('.wn-over [data-wn=title]'); await page.waitForFunction(() => document.body.classList.contains('title-screen')); }
   assert.deepEqual(errs, [], `${name}: ошибки страницы`);
