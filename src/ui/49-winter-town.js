@@ -132,9 +132,9 @@ function winIdle(now) { return now - WTN.at < Math.min(1500, Math.max(300, WTN.c
 function townWalk(dt) {
   for (const [id, to] of WTN.goals) {
     const a = S._a.get(id) || (WTN.extra && WTN.extra.get(id)); if (!a || !to) continue;
-    let f = WTN.fig.get(id); if (!f) WTN.fig.set(id, f = { x: to.x, y: to.y });
+    let f = WTN.fig.get(id); if (!f) { WTN.fig.set(id, f = { x: to.x, y: to.y }); if (V3.actors) V3.actors.delete(id); } // he is seen there at once, he does not come running from his work
     const dx = to.x - f.x, dy = to.y - f.y, d = Math.hypot(dx, dy), step = Math.min(d, (to.pace || Math.max(WTN_PACE, d * 0.8)) * dt); f.walk = d > 0.6;
-    if (reduce || window.__winterFast) { f.x = to.x; f.y = to.y; f.walk = false; } else if (d > 0.01) { f.x += dx / d * step; f.y += dy / d * step; }
+    if (reduce || window.__winterFast) { f.x = to.x; f.y = to.y; f.walk = false; const act = V3.actors && V3.actors.get(id); if (act && d > 0.5) { act.x = f.x; act.z = f.y; } } else if (d > 0.01) { f.x += dx / d * step; f.y += dy / d * step; }
     f.in = !!to.in && !f.walk || !!to.gone;
     D.set(id, { x: f.x, y: f.y, stop: { x: f.x, y: f.y, pose: f.in ? 'inside' : !f.walk && to.pose || 'stand', doing: f.in ? 'sleep' : 'walk', arm: to.arm, load: to.load } });
     const act = V3.actors && V3.actors.get(id); if (act && !f.walk && to.look) act.yaw = lerpAngle3D(act.yaw, Math.atan2(to.look.x - act.x, to.look.y - act.z), 1 - Math.exp(-dt * 5));
