@@ -150,7 +150,7 @@ function winFace(v, p, o = {}) {
   const marks = [p.want && !p.wantDone ? `<span class="wn-mk" title="Знаете, чего хочет">${winSvg('heart', 13)}</span>` : '', p.secret && !p.sUsed ? `<span class="wn-mk key" title="Знаете тайну">${winSvg('key', 13)}</span>` : '', p.hot ? `<span class="wn-mk hot" title="Мог донести вождю">${winSvg('eye', 13)}</span>` : ''].join('');
   return `<button type="button" class="wn-face ${WIN_SIDE(p.side)}${WIN.sel === p.id ? ' on' : ''}${p.lock || p.far ? ' lock' : ''}${o.big ? ' big' : ''}" data-wn="pick:${p.id}" data-id="${p.id}" aria-label="${esc(`${p.name}, ${p.temper}, ${p.stand}`)}">
     <span class="wn-por">${winPort(p.id, 'f')}</span>${c.length ? `<span class="wn-aim" title="${esc(c[0].text)}">${winSvg(c[0].icon, 15)}</span>` : ''}${hit ? `<span class="wn-hit ${WIN_SIDE(hit[1])}">${hit[1] > 0 ? '+' : '−'}${Math.abs(hit[1])}</span>` : ''}
-    <strong>${esc(p.name)}</strong><small>${esc(p.far ? 'не пройти' : p.tie || p.temper)}</small>${winPips(p.side)}<span class="wn-mks">${marks}</span></button>`;
+    <strong>${esc(p.name)}</strong><small>${esc(p.shut ? 'завалено' : p.far ? 'не пройти' : p.tie || p.temper)}</small>${winPips(p.side)}<span class="wn-mks">${marks}</span></button>`;
 }
 function winStageHtml(v, hits) {
   const col = (k, title, list) => `<div class="wn-col ${k}"><h3>${title}</h3><div class="wn-faces">${list.map(p => winFace(v, p, { hits })).join('')}</div></div>`;
@@ -171,7 +171,7 @@ const winBtn = (a, p, main) => `<button type="button" class="wn-act${a.bad ? ' b
   <span class="wn-l">${esc(a.label)}</span><span class="wn-r">${a.cost ? `<span class="wn-cost">${esc(measW(a.cost))}</span>` : ''}${p && a.gain ? winGainW(p, a.gain) : ''}${winRiskW(a.risk, a.miss)}</span>${a.off || a.note ? `<small>${esc(a.off || a.note)}</small>` : ''}</button>`;
 function winCoach(v) {
   if (v.ph === 'day') {
-    if (v.week === 1) { const p = v.chief[0] && v.people.find(x => x.id === v.chief[0].to); return p ? `Начните с ${winGen(p)}: туда уже собрался вождь. Поговорите первым — и подарок вождя не подействует, а вы узнаете, чего человек хочет.` : 'Нажмите на человека и поговорите: узнаете, чего он хочет.'; }
+    if (v.week === 1) { const p = v.chief[0] && v.people.find(x => x.id === v.chief[0].to); return p ? `Начните с ${winGen(p)}: туда уже собрался вождь. ${v.chief[0].k === 'threat' ? 'Будьте рядом — и пугать не выйдет' : 'Поговорите первым — и подарок вождя не подействует'}, а вы узнаете, чего человек хочет.` : 'Нажмите на человека и поговорите: узнаете, чего он хочет.'; }
     if (v.leaks === 1 && v.people.some(p => p.hot)) return 'Кто-то из ваших доносит. Глаз на портрете: этот человек мог слышать. Проверить можно выдумкой днём или по следу ночью.';
     if (v.for < v.need - 1 && v.free.some(x => x.op === 'face')) return 'Голосов мало, а весна близко. Можно рискнуть: выйти к вождю один на один.';
     return v.for >= v.need ? v.firm >= v.need ? 'Твёрдых голосов хватает. Можно созвать сход сейчас.' : 'Голосов хватает, но они нетвёрдые. На сходе вождь позовёт таких по имени. Исполните просьбу, сохраните тайну — и человек устоит.' : 'Один день — одно дело. Нажмите на человека, чтобы увидеть, что можно сделать.';
@@ -181,15 +181,16 @@ function winCoach(v) {
 }
 function winPersonHtml(v, p) {
   const know = [], c = v.chief.find(x => x.to === p.id);
-  if (c && (v.ph === 'day')) know.push(`<li class="warn">${winSvg(c.icon)}<span><b>${esc(c.text)}.</b> ${c.hit < 0 ? `Станет: ${esc(winStand(winClamp(p.side + c.hit, -3, 3)))}. ` : c.hit > 0 ? 'Это только разозлит. ' : ''}${esc(c.hint)}</span></li>`);
+  if (c && (v.ph === 'day')) know.push(`<li class="warn">${winSvg(c.icon)}<span><b>${esc(c.text)}.</b> ${c.hit < 0 ? `Станет: ${esc(winStand(winClamp(p.side + c.hit, -3, 3)))}. ` : ''}${esc(c.hint)}</span></li>`);
   if (!p.lock) know.push(`<li>${winSvg('heart')}<span>${p.want ? `Хочет${p.want.startsWith('чтобы') ? ',' : ''} <b>${esc(p.want)}</b>${p.wantDone ? '. Вы это сделали' : ''}` : 'Чего хочет: <i>пока не знаете</i>'}</span></li>`,
     `<li>${winSvg('key')}<span>${p.secret ? `<b>${esc(p.secret.charAt(0).toUpperCase() + p.secret.slice(1))}</b>${p.sUsed === 'press' ? '. Вы прижали этим' : p.sUsed === 'keep' ? '. Вы обещали молчать' : ''}` : p.empty ? 'Тайн нет: вы проверили' : 'Что скрывает: <i>пока не знаете</i>'}</span></li>`);
   if (!p.lock && p.side > 0) { const T = { слово: 'вы сделали, о чём просил{и|а}', тайна: 'вы молчите о тайне', правда: 'знает правду о вожде', друг: 'рядом друг, который за вас горой', защита: 'вы не дали вождю {его|её} запугать' }, l = p.ties.map(t => T[t].replace('{и|а}', p.sex === 'f' ? 'а' : '').replace('{его|её}', p.sex === 'f' ? 'её' : 'его')); know.push(`<li${p.pull <= -3 ? ' class="warn"' : ''}>${winSvg('link')}<span>${l.length ? `Держится за вас: ${esc(l.join('; '))}` : p.fear ? 'С вами из страха. На сходе вождь вернёт его легко'.replace('его', p.sex === 'f' ? 'её' : 'его') : 'Держаться за вас пока нечем: на сходе вождь легко переманит'}</span></li>`); }
+  if (p.unshown) know.push(`<li>${winSvg('eye')}<span>Твёрдо не встанет, пока вы не покажете, что знаете о вожде</span></li>`);
   if (p.hot) know.push(`<li class="warn">${winSvg('eye')}<span>Мог${p.sex === 'f' ? 'ла' : ''} донести вождю</span></li>`); else if (p.clean) know.push(`<li>${winSvg('eye')}<span>Вождю не доносит</span></li>`); else if (p.cold && v.leaks) know.push(`<li>${winSvg('eye')}<span>Слышал${p.sex === 'f' ? 'а' : ''} о ваших делах, и вождь ничего не узнал</span></li>`);
   if (!p.lock) know.push(`<li>${winSvg('link')}<span>Каждый день видится: ${esc(p.near.join(', '))}. Если встанет за вас твёрдо, потянет за собой</span></li>`);
   return `<div class="wn-who"><span class="wn-por">${winPort(p.id, 'b')}</span><div><h2>${esc(p.name)}</h2><p>${esc(p.age)} · <b>${esc(p.temper)}</b>${p.tie ? ` · ${esc(p.tie)}` : ''}</p>${winPips(p.side)} <span class="wn-st ${WIN_SIDE(p.side)}">${esc(p.stand)}</span></div><button type="button" class="wn-x" data-wn="back" aria-label="Закрыть">×</button></div>
     <p class="wn-tip">${esc(p.lock ? (p.lock > 0 ? 'Ваша семья встанет за вас, что бы ни случилось.' : 'Семья вождя против него не пойдёт. Не тратьте время.') : p.tip)}</p><ul class="wn-know">${know.join('')}</ul>
-    <div class="wn-acts">${p.acts.map(a => winBtn(a, p)).join('') || (p.lock ? '' : p.far ? '<p class="wn-tip">Не пройти: снег по крышу. Дорога откроется, когда за вас встанет тот, кто видится с этим человеком каждый день.</p>' : '<p class="wn-tip">Здесь вы уже сделали всё, что можно сейчас.</p>')}</div>`;
+    <div class="wn-acts">${p.acts.map(a => winBtn(a, p)).join('') || (p.lock ? '' : p.shut ? `<p class="wn-tip">Тропу завалили люди вождя. ${p.shut > 1 ? 'Расчистят через две недели' : 'На следующей неделе её расчистят'}.</p>` : p.far ? '<p class="wn-tip">Не пройти: снег по крышу. Дорога откроется, когда за вас встанет тот, кто видится с этим человеком каждый день.</p>' : '<p class="wn-tip">Здесь вы уже сделали всё, что можно сейчас.</p>')}</div>`;
 }
 const winUp = t => t.charAt(0).toUpperCase() + t.slice(1);
 function winSideHtml(v) {
@@ -259,7 +260,7 @@ function winDraw() {
   else if (v) {
     const G = v.gather, news = v.ph === 'day' || v.ph === 'event' || v.ph === 'gather' ? v.morning : [];
     html = `${winHead(v)}<main class="wn-main"><div class="wn-left">
-      ${v.ph === 'gather' ? '' : `<div class="wn-plan"><span class="wn-por">${winPort(v.L, 'l')}</span><div><small>${v.ph === 'day' ? 'Что задумал вождь на этой неделе' : 'Вождь на этой неделе'}</small>${v.chief.map(c => `<p>${winSvg(c.icon)}<span><b>${esc(c.text)}.</b> ${v.ph === 'day' ? esc(c.hint) : c.beat ? 'Вы успели раньше.' : ['guard', 'away', 'fooled', 'grief', 'shame'].includes(c.k) ? esc(c.hint) : 'Это уже случилось.'}</span></p>`).join('')}</div></div>`}
+      ${v.ph === 'gather' ? '' : `<div class="wn-plan"><span class="wn-por">${winPort(v.L, 'l')}</span><div><small>${v.ph === 'day' ? 'Что задумал вождь на этой неделе' : 'Вождь на этой неделе'}</small>${v.chief.map((c, i) => `<p>${winSvg(c.icon)}<span><b>${esc(c.text)}.</b> ${v.ph === 'day' ? v.chief.findIndex(q => q.hint === c.hint) < i ? '' : esc(c.hint) : c.beat ? 'Вы успели раньше.' : ['guard', 'away', 'fooled', 'grief', 'shame'].includes(c.k) ? esc(c.hint) : 'Это уже случилось.'}</span></p>`).join('')}</div></div>`}
       ${news.map(t => `<p class="wn-news">${esc(t)}</p>`).join('')}
       ${winStageHtml(v, G && G.hits)}</div><aside class="wn-side">${WIN.note ? `<p class="wn-news">${esc(WIN.note)}</p>` : ''}${winSideHtml(v)}</aside></main>${WIN.res ? winResHtml() : ''}`;
   }

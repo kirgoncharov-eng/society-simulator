@@ -68,13 +68,17 @@ function leakCheck(S, v) {
   const W = S.hero.winter, text = JSON.stringify(v);
   if (v.ph === 'end' || v.ph === 'vote') return;
   if (/"ear"/.test(text) && !W.P[W.ear].kS) fail(`${S.seed}/${W.deal}: доносчик виден до срока`);
-  for (const p of v.people) { const q = W.P[p.id]; if (p.secret && !q.kS) fail('тайна видна до срока'); if (p.want && !q.kW) fail('желание видно до срока'); }
+  for (const p of v.people) { const q = W.P[p.id]; if (p.secret && !q.kS) fail('тайна видна до срока'); if (p.want && !q.kW) fail('желание видно до срока'); if (q.clue && !q.fear && p.side > 0 && p.tkey !== 'coward' && !p.ties.includes('правда')) fail('показали правду, а она не держит'); }
   if (/undefined|NaN|null,|\{[а-я]+\||\[[а-яА-Я]+\||<[а-я]+\|/.test(text.replace(/"\w+":null/g, ''))) fail(`${S.seed}/${W.deal} неделя ${v.week}: сломанная строка ${(text.match(/.{60}(undefined|NaN|\{[а-я]+\||\[[а-яА-Я]+\||<[а-я]+\|).{40}/) || [''])[0]}`);
 }
+// a rival who does nothing, or tries again what cannot work, is a dull one: weeks from the sixth on
+const rival = {};
+function rivalWeek(W) { if (W.week < 6) return; const R = rival[W.kind] || (rival[W.kind] = [0, 0]); R[0]++; if (!W.chief.some(c => !(c.k === 'threat' && W.P[c.to].t === 'proud'))) R[1]++; }
 export function play(S, o, name, r, step) {
   const st = SIM.winterStart(S, o); if (!st.ok) { fail(st.why); return null; }
-  let v = SIM.winterView(S), n = 0;
+  let v = SIM.winterView(S), n = 0, week = 0;
   while (v.ph !== 'end' && n++ < 80) {
+    if (v.ph === 'day' && v.week !== week) { week = v.week; if (name !== 'random' && name !== 'timid') rivalWeek(S.hero.winter); }
     leakCheck(S, v);
     let q;
     if (v.ph === 'event') q = SIM.winterAct(S, { op: (name === 'random' ? EVENT.random : EVENT.any)(v, r, name).op });
@@ -112,6 +116,8 @@ console.log('имена зим: ' + Object.entries(names).sort((a, b) => b[1] - 
 const pc = k => rate[k].win / rate[k].n;
 if (pc('random') > 0.2) fail('наугад выигрывают слишком часто');
 for (const k of ['honest', 'clever', 'fear', 'tongue', 'liar']) { if (pc(k) < 0.2) fail(`${k}: шансов почти нет`); if (pc(k) > 0.85) fail(`${k}: выигрывает почти всегда`); }
+console.log(`вождь без дела с шестой недели: ${Object.entries(rival).map(([k, [n, x]]) => `${k} ${Math.round(100 * x / n)}%`).join(', ')}`);
+for (const [k, [n, x]] of Object.entries(rival)) if (n > 60 && x / n > 0.15) fail(`${k}: вождь сидит без дела ${Math.round(100 * x / n)}% поздних недель, нужно до 15`);
 // every kind of winter can be won and can be lost by those who think
 for (const [k, Q] of Object.entries(kinds)) { const l = ['honest', 'clever', 'fear', 'tongue', 'liar'].map(n => Q[n] || [0, 0]), n = l.reduce((s, q) => s + q[0], 0), w = l.reduce((s, q) => s + q[1], 0) / Math.max(1, n); if (n >= 60 && (w < 0.25 || w > 0.85)) fail(`${k}: побед ${Math.round(100 * w)}%, нужно от 25 до 85`); }
 if (Object.keys(names).length < 10) fail('имён зим меньше десяти');
