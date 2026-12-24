@@ -324,7 +324,7 @@ const CAMP_CARDS = (() => {
   function deedBtn(x, first) {
     const lock = !x.ok, sure = x.k === 'sure' && !lock && typeof HERO_UI !== 'undefined' && HERO_UI.sure === x.cmd;
     const cls = `ci-act${lock ? ' locked' : (first && !x.risky) || sure ? ' primary' : ''}${x.risky && !lock ? ' risky' : ''}`;
-    const attr = x.k === 'deal' ? `data-hero-deal="${x.deal}:${x.to}"`
+    const attr = x.k === 'winter' ? 'data-winter-open' : x.k === 'deal' ? `data-hero-deal="${x.deal}:${x.to}"`
       : x.k === 'sure' && !sure ? `data-hero-sure="${x.cmd}"`
         : `data-hero-cmd="${x.cmd}${x.to != null ? `:${x.to}` : ''}"`;
     const sub = lock ? capFirst(x.why || '') : sure ? 'Нажмите ещё раз, если решились' : x.sub;

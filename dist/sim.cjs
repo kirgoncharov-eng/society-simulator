@@ -12535,7 +12535,7 @@ function woodlandView(S, g) {
 // - 2–3 deeds that move it, each an order the hero already has (a work, a command, a form).
 // Threats of the village come with a deed against them (take the family to water), or not at all. Read-only: the
 // world is never touched, and nothing here draws a random number.
-const AIM_TITLE = { water: 'Вода для семьи', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Голоса на сходе', hold: 'Удержать власть', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей' };
+const AIM_TITLE = { water: 'Вода для семьи', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', hold: 'Удержать власть', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей' };
 // разбор 2: below this the season council calls the hero (58-habit); a family on so little needs bread before anything else
 const AIM_LOW = 3;
 const measN = v => { const r = Math.round(v * 10) / 10, n = Math.round(r); return `${String(r).replace('.', ',')} ${r === n ? pl(n, 'мера', 'меры', 'мер') : 'меры'}`; };
@@ -12673,7 +12673,9 @@ function aimOf(S, key, a, g) {
   if (key === 'power') {
     const G = heroGathering(S), F = heroFavors(S), Pr = heroPromises(S);
     out.goal = `Встать во главе «${g.name}» вместо ${nameCase(S._a.get(P.L), 'genitive')}`;
-    if (P.cool) { out.block = `После недавнего переворота деревня не пойдёт за новым ещё ${Math.ceil(P.cool)} ${pl(Math.ceil(P.cool), 'день', 'дня', 'дней')}.`; return out; }
+    // «Зима против вождя» (58-winter-camp): where a spring gathering is held, the place is won in winter
+    const C = winterCan(S), camp = C && C.fit ? C : null;
+    if (P.cool && !camp) { out.block = `После недавнего переворота деревня не пойдёт за новым ещё ${Math.ceil(P.cool)} ${pl(Math.ceil(P.cool), 'день', 'дня', 'дней')}.`; return out; }
     const waver = G.list.find(x => x.side === 'waver' && x.swayBy === 'vouch') || G.list.find(x => x.side === 'waver' && x.sway);
     const fol = G.list.find(x => x.side === 'follow');
     const wf = waver && waver.swayBy === 'need' && F && F.list.find(x => x.id === waver.id && x.need);
@@ -12682,7 +12684,17 @@ function aimOf(S, key, a, g) {
     if (G.win) out.note = `Голосов хватает: нужно ${G.needN} из ${G.of}, за вас ${G.n}. Можно выходить против вождя.`;
     else out.block = `Нужно ${G.needN} ${pl(G.needN, 'голос', 'голоса', 'голосов')} из ${G.of}, у вас ${G.n}.${G.guard ? ` У ${G.Lgen} в дружине ${G.guard}.` : ''}${wline || (fol ? ` ${fol.name} ${fol.why[0]}.` : '')}`;
     out.who = [P.L, waver && waver.id, fol && fol.id].filter(x => x != null);
-    if (G.win) push({ k: 'sure', cmd: 'challenge', label: 'Выйти против вождя', tip: 'Сейчас за вас больше, чем нужно: власть ваша' });
+    if (camp) {
+      out.who = [P.L];
+      if (camp.ok) {
+        out.block = `Сейчас: зима, до большого схода восемь недель. На нём за вас должны встать ${camp.need} из ${camp.of}. Начнут зиму на вашей стороне ${camp.warm}.`; out.note = null;
+        push({ k: 'winter', label: 'Собрать деревню против вождя' });
+      } else {
+        out.block = /^(Вождя|В эту|До весны)/.test(camp.why) ? `Сейчас: собирайте своих. ${camp.why}` : camp.why;
+        out.note = `Что успеете до зимы, с тем и начнёте. На вашей стороне ${camp.friends} из ${camp.of}${camp.friends < camp.warmMax ? `, хорошо бы ${camp.warmMax}` : ': больше заранее не собрать'}. Зерна на это дело ${fmtM(camp.grain)}${camp.grain < 12 ? ', хорошо бы 12' : ''}.${G.win && !P.cool ? ` А можно и не ждать: против вождя уже сейчас ${G.n} из ${G.of}.` : ''}`;
+      }
+    }
+    if (G.win && !P.cool) push({ k: 'sure', cmd: 'challenge', label: camp && camp.ok ? 'Выйти против вождя сразу' : 'Выйти против вождя', tip: 'Сейчас за вас больше, чем нужно: власть ваша' });
     const v = waver && waver.swayBy === 'vouch' && G.list.find(x => x.canVouch && waver.sway.includes(nameCase(x, 'instrumental'))) || G.list.find(x => x.canVouch);
     if (v && G.vouchLeft) push({ k: 'cmd', cmd: 'vouch', arg: v.id, label: `Просить поручиться: ${v.name}` });
     const best = Pr && Pr.list.length < Pr.max ? Pr.can.filter(x => x.n > 0).sort((p, q) => q.n - p.n)[0] : null;
@@ -12753,6 +12765,11 @@ function aimThreats(S, a, g, key) {
     const fc = Math.max(0, (S.hero.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g);
     if (angry / Math.max(1, mem.length - 1) >= 0.2 && !fc && a.wealth >= cost) out.push({ k: 'coup', text: `Недовольных вами ${angry} из ${mem.length}`, act: { k: 'cmd', cmd: 'feast', label: `Задать пир (${String(cost).replace('.', ',')} мер)` } });
   }
+  // what was promised in winter: the term is near (58-winter-camp)
+  for (const o of S.oaths || []) if (o.k === 'spring' && o.st === 'open' && o.by === a.id && key === 'chief') {
+    const b = S._a.get(o.to), q = SPRING[o.what.w], d = o.due - S.tick; if (!b || o.what.w === 'peace') continue;
+    out.push({ k: 'word', text: `Вы обещали ${q.text.replace('{A}', nameCase(b, 'accusative')).replace('{D}', nameCase(b, 'dative'))}. Осталось ${d} ${pl(d, 'день', 'дня', 'дней')}`, act: q.act ? { k: 'oath', id: o.id, label: q.act, tip: springTip(S, o) } : null });
+  }
   return out.slice(0, 2);
 }
 // without a village (a guide by his stan, one who left, one cast out): the nearest villages, and what each will answer —
@@ -12762,7 +12779,7 @@ function heroAimAlone(S, a) {
   const near = S.groups.filter(o => o.home && !o.dead).sort((x, y) => Math.hypot(x.home.x - a.x, x.home.y - a.y) - Math.hypot(y.home.x - a.x, y.home.y - a.y)).slice(0, 3);
   const acts = [], why = [];
   for (const o of near) {
-    const J = asylumJudge(S, a, o);
+    const J = asylumJudge(S, a, o, true);
     acts.push({ k: 'cmd', cmd: 'asylum', arg: o.id, label: `${J.ok ? 'Прийти' : 'Просить приюта'} в «${o.name}»`, tip: J.ok ? `Примут: ${J.plus[0]}` : `Откажут: ${J.why[0]}` });
     why.push(`«${o.name}» — ${J.ok ? `примут: ${J.plus[0]}` : `откажут: ${J.why[0]}`}`);
   }
@@ -12780,7 +12797,7 @@ const aimHosts = (S, a, g) => g.members.some(id => { const m = S._a.get(id); ret
 function heroAim(S, pick) {
   const H = S.hero, a = H && !H.dead && S._a.get(H.id); if (!a) return null;
   const g = a.group && S._g.get(a.group);
-  if (g && !g.home) return { key: 'road', title: 'Осесть на острове', block: `Община «${g.name}» ещё ищет берег: деревни пока нет.`, acts: [], open: [], threats: [], who: [] };
+  if (g && !g.home) return { key: 'road', title: 'Осесть на острове', block: g.led ? `Сейчас: вы ведёте своих и ищете место. Как найдёте, поставите «${g.name}».` : `Община «${g.name}» ещё ищет берег: деревни пока нет.`, acts: [], open: [], threats: [], who: [] };
   if (!g) return heroAimAlone(S, a);
   const P = heroPower(S), r = heroRoof(S), R = g.leader === a.id ? heroRival(S) : null;
   const open = [];
@@ -14381,14 +14398,15 @@ function challengeCmd(S, o) {
   bio(S, a, 'coup', `Выходит против вождя ${nameCase(L, 'genitive')} и проигрывает`, ev);
   powerLost(S, a, g, L, ev);
   // a hard leader drives the loser out
-  if (rnd(S) < 0.6 * (1 - L.coop)) {
-    const xev = note(S, 'exile', `${L.name} изгоняет ${nameCase(a, 'accusative')} из «${g.name}» за смуту`, a.x, a.y, g.hue, { who: [L.id, a.id], gs: [g.id], causes: [ev] }).id;
-    bond(S, a, L, 'enemy', `${fem(L, 'изгнал', 'изгнала')} меня из «${g.name}»`, 0.6, false, xev); bio(S, a, 'exiled', `${fem(a, 'Изгнан', 'Изгнана')} из «${g.name}» за смуту`, xev);
-    a.exiledFrom = g.id; (a.exiled = a.exiled || {})[g.id] = S.tick; returnGoal(S, a, g, L, xev, 'exile'); leave(S, a, 'move'); a.x += 40;
-    S.stats.exiles = (S.stats.exiles || 0) + 1;
-    return { ok: true, won: false, exiled: true };
-  }
+  if (rnd(S) < 0.6 * (1 - L.coop)) { powerExile(S, a, g, L, ev); return { ok: true, won: false, exiled: true }; }
   return { ok: true, won: false };
+}
+// the loser is driven out of the village (a failed challenge; a lost winter, 58-winter-camp)
+function powerExile(S, a, g, L, ev) {
+  const xev = note(S, 'exile', `${L.name} изгоняет ${nameCase(a, 'accusative')} из «${g.name}» за смуту`, a.x, a.y, g.hue, { who: [L.id, a.id], gs: [g.id], causes: [ev] }).id;
+  bond(S, a, L, 'enemy', `${fem(L, 'изгнал', 'изгнала')} меня из «${g.name}»`, 0.6, false, xev); bio(S, a, 'exiled', `${fem(a, 'Изгнан', 'Изгнана')} из «${g.name}» за смуту`, xev);
+  a.exiledFrom = g.id; (a.exiled = a.exiled || {})[g.id] = S.tick; returnGoal(S, a, g, L, xev, 'exile'); leave(S, a, 'move'); a.x += 40;
+  S.stats.exiles = (S.stats.exiles || 0) + 1;
 }
 function splitCmd(S, o) {
   const a = S._a.get(o.by), P = heroPower(S);
@@ -14396,14 +14414,18 @@ function splitCmd(S, o) {
   if (!P || !P.L) return { ok: false, why: 'уводить некого' };
   if (!P.canSplit) return { ok: false, why: 'за вами слишком мало людей, чтобы ставить свою деревню' };
   const g = S._g.get(a.group), L = S._a.get(P.L), sup = P.sup.map(id => S._a.get(id)).filter(Boolean);
-  const ng = createGroup(S, a, sup, g.id);
+  return { ok: true, ...splitOff(S, a, g, L, sup, [`${a.name} не ${fem(a, 'стал', 'стала')} ждать, пока деревня созреет для переворота`, `с ${fem(a, 'ним', 'ней')} уходят те, кто верит ${fem(a, 'ему', 'ей')} больше, чем вождю`]) };
+}
+// the hero leads people off and founds a village (his order; after a lost winter, 58-winter-camp)
+function splitOff(S, a, g, L, sup, why) {
+  const ng = createGroup(S, a, sup, g.id); ng.led = 1; // they left to live by themselves: few as they are, they settle (61-monthly)
   S.hostility[key(g.id, ng.id)] = 0.6; bump(a, L, -0.5); bump(L, a, -0.5); bond(S, L, a, 'enemy', `${fem(a, 'расколол', 'расколола')} «${g.name}» и ${fem(a, 'увёл', 'увела')} людей`, 0.6); S.stats.schisms++;
   const sev = log(S, 'schism', `Раскол в «${g.name}»: ${a.name} уводит ${sup.length} ${pl(sup.length, 'человека', 'человек', 'человек')} и основывает «${ng.name}»`, a.x, a.y, ng.hue, { sides: 1, who: [a.id, L.id, ...sup.map(m => m.id)], gs: [g.id, ng.id],
-    why: sent([`${a.name} не ${fem(a, 'стал', 'стала')} ждать, пока деревня созреет для переворота`, `с ${fem(a, 'ним', 'ней')} уходят те, кто верит ${fem(a, 'ему', 'ей')} больше, чем вождю`]) });
+    why: sent(why) });
   if (!ng.powerEv) powerEvent(S, ng, sev.id);
   memFounding(S, ng, a, sev, 'schism');
   refBond(S, L, a, sev.id); refLast(S, a, 'schism', sev.id);
-  return { ok: true, g: ng.id };
+  return { g: ng.id };
 }
 /* ---------- Ш6 «Летописец»: ритм сцен, голос хроники, чёрные лебеди (docs/CAMPAIGN_V2.md, «Изюминки» 6 и 9) ---------- */
 // The chronicler is the hand that keeps the drama of a hero's life in measure. It writes nothing for a world without a
@@ -15657,6 +15679,7 @@ function deedActs(S, c, m) {
     sub: `За ${fem(m, 'ним', 'ней')} пойдут колеблющиеся`, why: G.vouchLeft > 0 ? '' : 'за вас уже ручаются двое' });
   // the gathering: stand against the leader, on the leader's own card
   if (P && P.L === m.id && G && g.members.length >= 4) {
+    const C = winterCan(S); if (C && C.fit) add({ k: 'winter', label: 'Собрать деревню против вождя', ok: C.ok, sub: `Восемь недель до схода. Нужны ${C.need} из ${C.of}`, why: C.why });
     add({ k: 'sure', cmd: 'challenge', label: 'Выйти против вождя', ok: !P.cool, risky: !G.win,
       sub: `За вас ${G.n} из ${G.of}, нужно ${G.needN}${G.win ? ': власть ваша' : ': сейчас проиграете'}`, why: P.cool ? `после переворота деревня не пойдёт за новым ещё ${Math.ceil(P.cool)} ${pl(Math.ceil(P.cool), 'день', 'дня', 'дней')}` : '' });
   }
@@ -17737,6 +17760,7 @@ function oathKeepCmd(S, o) {
     if (a.wealth < v) return { ok: false, why: `у вас ${fmtM(Math.max(0, a.wealth))}, а обещано ${fmtM(v)}` };
     return { ok: !!oathVowPay(S, x), v };
   }
+  if (x.k === 'spring') return springKeep(S, x, a, b); // what was promised in winter (58-winter-camp)
   if (x.k === 'vow') return { ok: false, why: 'этот обет держат делом, а не зерном' };
   return { ok: false, why: 'такое слово держат иначе' };
 }
@@ -17801,6 +17825,7 @@ function oathView(S, o) {
   return { src: 'oath', id: o.id, k: o.k, kindWord: K.word, group: K.group, by: o.by, byName: nameOf(S, o.by), to: o.to, toName: nameOf(S, o.to),
     text: oathText(S, o), t: o.t, due: o.due, dueIn: o.due == null ? null : o.due - S.tick, st: o.st, stWord: OATH_ST[o.st],
     wit: o.wit.map(id => ({ id, name: nameOf(S, id) })), inh: o.inh, inhWord: OATH_INH[o.inh], was: (o.was || []).map(([side, id, t]) => ({ side, id, name: nameOf(S, id), t })),
+    ...(o.k === 'spring' && { act: SPRING[o.what.w].act || '', tip: springTip(S, o) }),
     ...(o.k === 'silence' && { secret: o.what.secret }), why: o.why || '', ev: o.ev || null, endEv: o.endEv || null };
 }
 const DEAL_ST = { offer: 'open', open: 'open', paying: 'open', kept: 'kept', refused: 'void', void: 'void', lost: 'kept' };
@@ -18609,24 +18634,25 @@ function ownYear(S) { sealYear(S); }
 // asked each month by an outlaw who has robbed: a village takes him in if he has kin there, if it is at feud with the one he
 // robbed, or if it is small and its head is open-handed; it turns him away otherwise
 const ASYLUM_BRING = 5;
-function asylumJudge(S, a, g) {
+// you: the hero is spoken to (58-aim); without it the reasons go to the chronicle
+function asylumJudge(S, a, g, you) {
   const L = S._a.get(g.leader); if (!L) return { ok: false, why: ['там нет главы'] };
   const why = [], plus = [];
   const kinThere = g.members.some(id => { const k = S._a.get(id); return k && kin(a, k); });
   const robbed = a.robbedFrom ? Object.keys(a.robbedFrom).map(Number) : [];
   const feud = robbed.some(r => (S.hostility[key(g.id, r)] || 0) > 0.35);
-  if (kinThere) plus.push('там его родня');
+  if (kinThere) plus.push(you ? 'там ваша родня' : 'там его родня');
   if (feud) plus.push('там рады всякому, кто бил их врагов');
   if (g.members.length < 12 && L.coop > 0.55) plus.push('деревня мала, глава добр к пришлым');
   // one who left of his own will is not taken back for five years (exiledBy): the hero is told that, not «прогнала»
   const selfQuit = !a.robber && !robbed.length && a.quit && a.quit[g.id] && a.exiledFrom !== g.id && !(a.exiled && a.exiled[g.id] && S.tick - a.exiled[g.id] < 360 * 15);
-  if (exiledBy(S, a, g.id)) why.push(selfQuit ? `${fem(a, 'ушёл', 'ушла')} от них сам${fem(a, '', 'а')}: назад не берут ещё ${Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360)} ${pl(Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360), 'год', 'года', 'лет')}` : 'эта деревня его уже прогнала');
-  if (robbed.includes(g.id)) why.push('он грабил её же людей');
-  if ((a.rep || 0) < -0.5 && !kinThere) why.push('о нём дурная слава');
+  if (exiledBy(S, a, g.id)) why.push(selfQuit ? `${you ? 'вы ' : ''}${fem(a, 'ушёл', 'ушла')} от них сам${fem(a, '', 'а')}: назад не берут ещё ${Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360)} ${pl(Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360), 'год', 'года', 'лет')}` : you ? 'эта деревня вас уже прогнала' : 'эта деревня его уже прогнала');
+  if (robbed.includes(g.id)) why.push(you ? 'вы грабили её же людей' : 'он грабил её же людей');
+  if ((a.rep || 0) < -0.5 && !kinThere) why.push(you ? 'о вас дурная слава' : 'о нём дурная слава');
   // the world asks shelter only for robbers (outlawMonth); one who never robbed is the hero asking: what he brings counts
   if (!a.robber && !robbed.length) {
-    if (a.quit && a.quit[g.id] && !exiledBy(S, a, g.id)) plus.push(`там ${fem(a, 'его', 'её')} помнят: ${fem(a, 'ушёл', 'ушла')} сам${fem(a, '', 'а')}, не ${fem(a, 'изгнан', 'изгнана')}`);
-    if (a.wealth >= ASYLUM_BRING) plus.push(`приходит со своим зерном: ${fmtM(a.wealth)}`);
+    if (a.quit && a.quit[g.id] && !exiledBy(S, a, g.id)) plus.push(`там ${you ? 'вас' : fem(a, 'его', 'её')} помнят: ${fem(a, 'ушёл', 'ушла')} сам${fem(a, '', 'а')}, не ${fem(a, 'изгнан', 'изгнана')}`);
+    if (a.wealth >= ASYLUM_BRING) plus.push(`${you ? 'приходите' : 'приходит'} со своим зерном: ${fmtM(a.wealth)}`);
   }
   if (!plus.length && !why.length) why.push(`${L.name} не берёт к себе ${a.robber || robbed.length ? 'разбойника' : 'чужого без родни и без зерна'}`);
   return { ok: !why.length && plus.length > 0, why, plus, L };
@@ -26830,6 +26856,160 @@ function voiceOf(S, who, i = 0) {
   const saying = sk && ks.has(sk) ? SAYINGS[sk].text : null;
   return { text: c.text, topic: c.topic, why: c.why, ev: c.ev, saying, i: ((i % list.length) + list.length) % list.length, n: list.length, topics: list.map(x => x.topic) };
 }
+/* ---------- «Зима против вождя»: the scheme of «Одна зима» inside the campaign (docs/ONE_WINTER.md) ---------- */
+// The hero of the campaign who wants the chief's place no longer waits for a number to grow: in winter he may begin the
+// same eight weeks as in the short game (58-winter), with his own neighbours, his own grain and his own chief.
+// - winterCan says whether it may be begun now, and if not, what is missing; the page and «Моё дело» show the same.
+// - What he did before the winter counts: those who already stand with him begin it on his side (two to four), and half
+//   of his own store is the grain of the scheme.
+// - The kind of winter comes from the state of the village, not from a turn of the list; never the same one twice running.
+// - The end stays: a win is a coup, and what was promised in winter becomes words with a term (S.oaths, kind «spring»);
+//   a loss by a voice may be turned into a village of his own; with fewer than three voices a hard chief drives him out.
+// Nothing here runs without the player's own beginning, so every other world stays byte for byte as it was.
+const WNC_VOICES = [6, 11], WNC_DAYS = 57, WNC_EARLY = 100, WNC_FRIENDS = [2, 4], WNC_GRAIN = 21, WNC_DUE = 90, WNC_FREE = 4, WNC_COOL = 1440, WNC_ONCE = 200, WNC_NUM = { 3: 'трое', 4: 'четверо', 5: 'пятеро', 6: 'шестеро' };
+// days of winter left (0 when it is not winter); days until the next one begins
+function wncLeft(S) { let d = 0; while (d < 200 && seasonOf(S.tick + d, S.climate) === 0) d++; return d; }
+function wncWait(S) { const ok = t => { let d = 0; while (d <= WNC_EARLY && seasonOf(t + d, S.climate) === 0) d++; return d >= WNC_DAYS && d <= WNC_EARLY; }; let n = 0; while (n < 400 && !ok(S.tick + n)) n++; return n; }
+// who has a voice: every grown-up; in a big village the eleven of most weight (and the two families, who are always there)
+function wnVoices(S, g, me, L) {
+  const ms = g.members.map(id => wnA(S, id)).filter(m => m && m !== me && m !== L && wnGrown(m)), out = ms.slice();
+  if (ms.length > WNC_VOICES[1]) {
+    const own = m => (m.spouse === me.id || m.spouse === L.id ? 1 : 0);
+    out.sort((p, q) => own(q) - own(p) || q.status - p.status || p.id - q.id); out.length = WNC_VOICES[1];
+  }
+  return out.sort((p, q) => p.id - q.id);
+}
+// the winters this village may have now, the most telling first, each with its reason
+function wncKinds(S, g, L) {
+  const out = [], ms = g.members.map(id => wnA(S, id)).filter(Boolean), food = (g.treasury + ms.reduce((s, m) => s + m.wealth, 0)) / Math.max(1, ms.length), he = fem(L, 'он', 'она');
+  if (g.sick || L.age >= 46) out.push(['sick', g.sick ? `В деревне мор, и ${L.name} ${fem(L, 'слёг', 'слегла')} одн${fem(L, 'им', 'ой')} из первых.` : `${nameCase(L, 'dative')} ${yrs(Math.floor(L.age))}. С первым снегом ${he} ${fem(L, 'слёг', 'слегла')} и пока не ${fem(L, 'встал', 'встала')}.`]);
+  if (food < 20) out.push(['hungry', 'Хлеба в деревне мало, до весны на всех не хватит.']);
+  if (L.coop < 0.34) out.push(['fist', `${L.name} не из тех, кто уговаривает.`]);
+  if (g.legit >= 0.88) out.push(['loved', `${nameCase(L, 'accusative')} в деревне любят.`]);
+  if ((hash32(`снег|${S.seed}|${Math.floor((S.tick + 30) / 360)}`) >>> 0) % 3 === 0) out.push(['snow', 'Снег лёг рано и сразу по пояс.']);
+  out.push(['plain', '']);
+  if (out.length === 1) out.push(['snow', 'Снег лёг рано и сразу по пояс.']);
+  return out;
+}
+// may the hero begin the winter against the chief? null: it is not his matter at all
+function winterCan(S) {
+  const a = heroDeciding(S), g = a && a.group && S._g.get(a.group), L = g && g.home && !g.dead && wnA(S, g.leader);
+  if (!L || L === a || wnOn(S)) return null;
+  const vs = wnVoices(S, g, a, L), n = vs.length, big = g.members.map(id => wnA(S, id)).filter(m => m && m !== a && m !== L && wnGrown(m)).length;
+  const x = { ok: false, fit: n >= WNC_VOICES[0], g: g.id, gname: g.name, L: L.id, Lname: L.name, Lsex: L.sex, of: n, need: Math.floor(n / 2) + 1, big: big > n ? big : 0, wait: wncWait(S), why: '' };
+  if (!x.fit) { x.why = `В деревне слишком мало голосов: ${n}. Большой сход собирают там, где их хотя бы ${WNC_VOICES[0]}.`; return x; }
+  const free = vs.filter(m => m.spouse !== a.id && m.spouse !== L.id && !kin(m, L) && m.patron !== L.id);
+  if (free.length < WNC_FREE) { x.fit = false; x.why = `Почти вся деревня — родня или дружина ${nameCase(L, 'genitive')}. Склонять на свою сторону некого.`; return x; }
+  const P = heroPower(S), sup = new Set((P && P.sup) || []), T = S.hero.winters || [], last = T[T.length - 1];
+  x.friends = vs.filter(m => sup.has(m.id)).length; x.warm = clamp(x.friends, ...WNC_FRIENDS); x.warmMax = WNC_FRIENDS[1];
+  x.grain = clamp(Math.floor(a.wealth / 2), 0, WNC_GRAIN);
+  const K = wncKinds(S, g, L), k = K.find(q => !last || q[0] !== last.kind) || K[0];
+  x.kind = { key: k[0], ...WN_KIND[k[0]] }; x.because = k[1];
+  const whys = Object.keys(WN_WHY).filter(w => !last || w !== last.why); x.wkey = whys[(hash32(`повод|${S.seed}|${a.id}|${T.length}`) >>> 0) % whys.length];
+  const ret = vs.find(m => m.patron === L.id), W0 = { me: a.id, L: L.id, sex: a.sex, Lsex: L.sex };
+  x.told = wnT(S, WN_WHY[x.wkey](L, ret), L, W0);
+  x.again = last && last.L === L.id && last.how !== 'win' ? 1 : 0; // he has tried it before: the chief is on his guard from the first day
+  x.win = 'Вы станете вождём. Кому что обещали, тем придётся отдать до лета.';
+  x.lose = `${L.name} вам этого не забудет. Если за вас встанут хотя бы ${WNC_NUM[wncSplit(x.need)] || wncSplit(x.need)}, вы сможете увести их и поставить свою деревню. Если меньше троих, вас могут выгнать.`;
+  const cool = Math.max(0, (g.coupCool || 0) - S.tick - WNC_COOL); // a coup by numbers alone waits five years; a winter's work may be begun a year after one
+  if (a.age < 18) x.why = 'Вам ещё нет восемнадцати: на сходе вас не станут слушать.';
+  else if (L.spouse === a.id) x.why = `${L.name} — ${fem(L, 'ваш муж', 'ваша жена')}. Против своей семьи деревню не поднимают.`;
+  else if (kin(a, L)) x.why = `${L.name} — ваша родня. Против родни деревню не поднимают.`;
+  else if (cool > x.wait) x.why = `Деревня недавно сменила вождя и не пойдёт за новым ещё ${cool >= 60 ? `${Math.round(cool / 30)} ${pl(Math.round(cool / 30), 'месяц', 'месяца', 'месяцев')}` : `${cool} ${pl(cool, 'день', 'дня', 'дней')}`}.`;
+  else if (last && S.tick - last.t < WNC_ONCE) x.why = 'Этой зимой вы уже пробовали. Второй раз за одну зиму людей не поднять.';
+  else if (x.wait) {
+    const at = x.wait >= 45 ? `${Math.round(x.wait / 30)} ${pl(Math.round(x.wait / 30), 'месяц', 'месяца', 'месяцев')}` : `${x.wait} ${pl(x.wait, 'день', 'дня', 'дней')}`, left = wncLeft(S);
+    x.why = !left ? `Вождя меняют на большом сходе, а бороться за место начинают зимой. До зимы ${at}.` : left < WNC_DAYS ? `В эту зиму уже не успеть: до схода нужно восемь недель. Следующая через ${at}.` : `До весны ещё далеко. Начать можно через ${at}.`;
+  }
+  else if ((S.hero.asks || []).length) x.why = 'Сначала ответьте на то, что уже ждёт вашего слова.';
+  else x.ok = true;
+  return x;
+}
+function winterBegin(S) {
+  const c = winterCan(S); if (!c || !c.ok) return { ok: false, why: (c && c.why) || 'сейчас это не начать' };
+  const T = S.hero.winters || (S.hero.winters = []), a = wnA(S, S.hero.id), deal = (hash32(`зима|${S.seed}|${c.g}`) >>> 0) % 600 + T.length;
+  const r = winterStart(S, { camp: 1, g: c.g, hero: a.id, deal, kind: c.kind.key, warm: c.warm, grain: c.grain, why: c.wkey, sus: c.again ? 2 : 0 });
+  if (!r.ok) return r;
+  T.push({ t: S.tick, L: c.L, kind: c.kind.key, why: c.wkey, how: '' });
+  // his other words wait for the spring: he has no hands for them, and nobody presses a neighbour in the deep snow
+  for (const o of S.oaths || []) if (o.st === 'open' && o.by === a.id && o.due != null && o.due < S.tick + WNC_DAYS + 20) o.due = S.tick + WNC_DAYS + 20;
+  return r;
+}
+// he thinks better of it: those he opened up to remember, and a chief who has guessed remembers too
+function winterQuit(S) {
+  const W = wnW(S); if (!W || !W.camp || W.ph === 'end') return { ok: false, why: 'отступать не от чего' };
+  return wnEnd(S, W, { how: 'quit' });
+}
+// how many must stand up for the loser to leave with them: one short of a victory; with fewer than three he may be driven out
+const wncSplit = need => Math.max(3, need - 1);
+/* --- after the gathering, only in the campaign --- */
+function wncEnd(S, W, how, yes, after, ev) {
+  const a = wnA(S, W.me), L = wnA(S, W.L), g = S._g.get(W.g), T = S.hero && S.hero.winters, x = {}; if (T && T.length) T[T.length - 1].how = how;
+  if (!a || !g) return x;
+  if (a.patron === W.L) a.patron = null; // nobody stays in the retinue of the one he stood against
+  if (how === 'win') {
+    for (const p of W.prom) if (!p.out && !p.kept && wnA(S, p.id)) { p.kept = 1; oathGive(S, { k: 'spring', by: a.id, to: p.id, what: { w: p.w, g: g.id }, due: S.tick + WNC_DUE }); }
+  } else if (how === 'quit') {
+    let n = 0; for (const id of wnVoters(S, W)) { const p = W.P[id]; if (!p.lock && p.v > 0) { bump(wnA(S, id), a, -0.12); n++; } }
+    after.push(n ? `Вы говорите своим, что ничего не будет. Они кивают. ${n === 1 ? 'Больше к вам не зайдут' : 'Во второй раз поверить будет труднее'}.` : 'Никто ничего не заметил. Может, и хорошо.');
+    if (L && W.sus >= WN_WARY) { bond(S, L, a, 'rival', `${fem(a, 'собирал', 'собирала')} против меня людей`, 0.5); bump(L, a, -0.25); after.push(`${L.name} всё ${fem(L, 'понял', 'поняла')} и теперь здоровается первым. От этого не по себе.`.replace('первым', fem(L, 'первым', 'первой'))); }
+  } else if (how === 'loss' && L) {
+    powerLost(S, a, g, L, ev);
+    const go = yes.filter(m => m.group === g.id);
+    if (go.length >= wncSplit(W.tally.need) && g.members.length >= 8) { x.split = go.map(m => m.id); x.names = go.map(m => m.name); }
+    else if (go.length < 3 && L.coop < 0.5 && !W.saved) { powerExile(S, a, g, L, ev); x.exiled = 1; after.push(`Утром у вашей двери стоят люди вождя. ${L.name} даёт вам время до полудня: собрать вещи и уйти из деревни.`); }
+  }
+  return x;
+}
+// the loser takes those who stood up for him and founds a village
+function winterSplit(S) {
+  const W = wnW(S), a = W && wnA(S, W.me), g = W && S._g.get(W.g), L = W && wnA(S, W.L);
+  if (!W || W.ph !== 'end' || !W.end.split || W.end.gone || !a || !g || a.group !== g.id) return { ok: false, why: 'уводить некого' };
+  const go = W.end.split.map(id => wnA(S, id)).filter(m => m && m.group === g.id && m !== L);
+  if (go.length < 3) return { ok: false, why: 'они передумали' };
+  W.end.gone = 1;
+  return { ok: true, ...splitOff(S, a, g, L, go, [`${fem(a, 'проиграл', 'проиграла')} большой сход, но за ${fem(a, 'него', 'неё')} встали ${go.length}`, 'с ним уходят те, кто голосовал против вождя'.replace('ним', fem(a, 'ним', 'ней'))]) };
+}
+/* --- what was promised in winter: a word with a term, kept by the new chief's deeds --- */
+const SPRING = {
+  seat: { text: 'сделать {A} своей правой рукой', act: 'Посадить рядом с собой', tip: 'Станет вашим дружинником. Место одно, второй раз его не отдать' },
+  land: { text: 'отдать {D} полосу у ручья', act: 'Отдать полосу', tip: 'Полосу придётся забрать у другого двора, и там вам этого не простят' },
+  peace: { text: 'не водить деревню в набег', tip: 'Держится само: не собирайте набег до срока' },
+  raid: { text: 'повести деревню на соседей', tip: 'Соберите набег как вождь' }
+};
+const springRaid = (S, o) => ((S.hero && S.hero.orders) || []).find(q => q.k === 'raid' && q.t > o.t && q.g === o.what.g);
+// from whom the strip is taken: the richest yard that is neither his own nor the one that gets it
+function springOwner(S, o) {
+  const g = S._g.get(o.what.g), a = wnA(S, o.by), b = wnA(S, o.to); if (!g || !a || !b) return null;
+  return g.members.map(id => wnA(S, id)).filter(m => m && m !== a && m !== b && wnGrown(m) && !kin(m, a) && !kin(m, b)).sort((p, q) => q.wealth - p.wealth || p.id - q.id)[0] || null;
+}
+const springTip = (S, o) => { const x = o.what.w === 'land' && springOwner(S, o); return x ? `Полосу придётся забрать у ${nameCase(x, 'genitive')}, и вам этого не простят` : SPRING[o.what.w].tip; };
+function springKeep(S, o, a, b) {
+  const g = S._g.get(o.what.g);
+  if (!g || g.dead || g.leader !== a.id) return { ok: false, why: 'вы больше не вождь, и отдать это не в вашей власти' };
+  if (o.what.w === 'seat') {
+    const x = (S.oaths || []).find(q => q !== o && q.k === 'spring' && q.what.w === 'seat' && q.by === a.id && q.what.g === g.id && q.st === 'kept'), m = x && wnA(S, x.to);
+    if (m && m.group === g.id) return { ok: false, why: `это место уже занято: рядом с вами ${m.name}` };
+    b.patron = a.id; b.lastPatron = a.id; b.retG = g.id; b.status += 1; bump(b, a, 0.1);
+    bio(S, b, 'retainer', `Садится по правую руку ${nameCase(a, 'genitive')}, нового вождя «${g.name}»`);
+    oathEnd(S, o, 'kept', `${b.name} теперь правая рука вождя`); return { ok: true };
+  }
+  if (o.what.w === 'land') {
+    const x = springOwner(S, o), v = x ? Math.min(4, Math.round(x.wealth * 0.2 * 10) / 10) : 0;
+    if (x) { x.wealth -= v; b.wealth += v; bump(x, a, -0.25); bond(S, x, a, 'rival', `${fem(a, 'отнял', 'отняла')} у меня полосу у ручья`, 0.45); }
+    oathEnd(S, o, 'kept', x ? `полосу забрали у ${nameCase(x, 'genitive')}` : 'полоса была ничья'); return { ok: true, from: x ? x.id : 0 };
+  }
+  return { ok: false, why: SPRING[o.what.w].tip.toLowerCase() };
+}
+OATH_KINDS.spring = { word: 'обещание зимы', group: 'power', ready: true, cmd: false, inh: 'none',
+  text: (S, o) => { const b = personOf(S, o.to) || { name: '?' }; return `${SPRING[o.what.w].text.replace('{A}', nameCase(b, 'accusative')).replace('{D}', nameCase(b, 'dative'))} до ${dateTo(o.due, S.climate)}`; },
+  done(S, o) {
+    const g = S._g.get(o.what.g), r = springRaid(S, o);
+    if (!g || g.dead || g.leader !== o.by) { oathEnd(S, o, 'void', 'обещал как вождь, а вождь теперь другой'); return ''; }
+    if (o.what.w === 'raid') return r ? 'набег собран, как и было обещано' : '';
+    if (o.what.w === 'peace') { if (r) { oathEnd(S, o, 'broken', 'деревня всё-таки пошла в набег'); return ''; } return S.tick >= o.due ? 'весна прошла без набега' : ''; }
+    return '';
+  } };
 /* ---------- «Одна зима»: слова (docs/ONE_WINTER.md) ---------- */
 // Every line the player reads in the short game «Одна зима» lives here; the rules are in 58-winter.js.
 // Endings: {он|она} agrees with the one who speaks or is spoken of, [он|она] with the hero, <он|она> with the chief (wnT).
@@ -26902,7 +27082,7 @@ const WN_SECRET = {
       m => `${m.name} идёт от общего амбара и рассыпает зерно: мешок с дырой. Заметив дорожку на снегу, ${wnHe(m)} возвращается и собирает её по зёрнышку. На ощупь, в темноте.`] },
   affair: { short: (m, x) => `тайно видится с ${wnIns(x)}`, see: [(m, x) => `${m.name} идёт к сеновалу у реки. Там уже ждёт ${x.name}. Вы отворачиваетесь, но поздно: теперь вы знаете.`,
       (m, x) => `Следы ${wnGen(m)} кончаются у старой бани. Рядом вторые, такие же торопливые. Из бани слышно, как смеётся ${x.name}. Днём эти двое даже не здороваются.`] },
-  leave: { short: () => 'весной тайком уйдёт из деревни', see: [m => `${m.name} роет снег за баней. Там сани, увязанный скарб и зерно. Весной ${wnHe(m)} собирается исчезнуть и никому не сказать.`,
+  leave: { short: () => 'собирается весной тайком уйти из деревни', see: [m => `${m.name} роет снег за баней. Там сани, увязанный скарб и зерно. Весной ${wnHe(m)} собирается исчезнуть и никому не сказать.`,
       m => `${m.name} гладит собаку и шепчет: «Тебя возьму. Остальным не говори». У стены лежат две котомки. Лыжи смазаны. До весны недолго.`] },
   hoard: { short: () => 'прячет зерно, а {сам|сама} жалуется на голод', see: [m => `Под полом у ${wnGen(m)} стоят шесть полных мешков. А неделю назад ${wnHe(m)} ${fem(m, 'просил', 'просила')} у соседей горсть на кашу.`,
       m => `${m.name} сдвигает поленницу. За ней дверца, за дверцей мешки до потолка. {Он пересчитывает|Она пересчитывает} их и гладит крайний, как кошку. Утром опять будет жаловаться.`] },
@@ -26944,7 +27124,7 @@ const WN_SIN = {
 const WN_WHY = {
   land: (L, r) => `Вчера у общего костра ${L.name} ${fem(L, 'сказал', 'сказала')} между делом: весной ваша полоса у ручья отойдёт ${r ? wnDat(r) : fem(L, 'его', 'её') + ' людям'}. «Вам и той хватит, за оврагом». За оврагом камень. Вы посмотрели на соседей. Все смотрели в огонь.`,
   shame: L => `Вчера при всей деревне ${L.name} ${fem(L, 'велел', 'велела')} вам встать и уступить место у огня. «Кто мало принёс, тот стоит». Принесли вы не меньше других. Вы встали. И никто не сказал ни слова.`,
-  blood: L => `Весной ${L.name} снова поведёт людей в набег. С прошлого не вернулся ваш друг. Вчера вы спросили, стоило ли оно того. «Спросишь ещё раз — пойдёшь первым». Все промолчали.`
+  blood: L => `Весной ${L.name} поведёт людей в набег за чужим зерном. Вчера вы спросили при всех, скольких не досчитаются по возвращении. «Спросишь ещё раз — пойдёшь первым». Все промолчали.`
 };
 
 // every winter has a trouble of its own: it changes one rule and is told before the first move
@@ -27145,6 +27325,7 @@ const WN_NAME = {
   noise: ['Громкая зима', 'Вождь слышал вас раньше, чем вы успевали сказать.'],
   still: ['Тихая зима', 'Вы были осторожны. Слишком: деревня так и не поняла, что вы готовы.'],
   sold: ['Проданная зима', 'Место у огня вам вернули. Вы знаете, сколько оно стоило.'],
+  quit: ['Зима, которой не было', 'Вы собрались и передумали. Знают об этом немногие. Но знают.'],
   empty: ['Зима, когда вождя не стало', 'Вы готовились к сходу, а решила судьба.'],
   lost: ['Зима молчания', 'Все смотрели в огонь. Снова.']
 };
@@ -27164,8 +27345,8 @@ const wnOn = S => { const W = wnW(S); return !!(W && W.ph !== 'end'); };
 const wnRoll = (S, k) => dramaRoll(S, 'winter:' + k), wnPick = (S, k, list) => dramaPick(S, 'winter:' + k, list);
 const wnA = (S, id) => S._a.get(id);
 // the endings of a line: {speaker}, [hero], <chief>
-function wnT(S, s, m) {
-  const W = wnW(S), a = wnA(S, W.me) || { sex: W.sex }, L = wnA(S, W.L) || { sex: W.Lsex };
+function wnT(S, s, m, W = wnW(S)) {
+  const a = wnA(S, W.me) || { sex: W.sex }, L = wnA(S, W.L) || { sex: W.Lsex };
   return s.replace(/\{([^|{}]*)\|([^{}]*)\}/g, (_, x, y) => m && m.sex === 'f' ? y : x).replace(/\[([^|\[\]]*)\|([^\[\]]*)\]/g, (_, x, y) => a.sex === 'f' ? y : x).replace(/<([^|<>]*)\|([^<>]*)>/g, (_, x, y) => L.sex === 'f' ? y : x);
 }
 // a line in several wordings goes round, so the same thing is not said twice in the same words
@@ -27212,13 +27393,13 @@ const winterKind = deal => { const key = WN_KINDS[(deal | 0) % WN_KINDS.length];
 function winterStart(S, o) {
   const g = S._g.get(o.g), me = wnA(S, o.hero), L = g && wnA(S, g.leader);
   if (!g || !me || !L || me === L || me.group !== g.id) return { ok: false, why: 'в этой деревне такую зиму не сыграть' };
-  setHero(S, me.id); S.hero.decide = true;
-  const deal = o.deal | 0, kind = WN_KIND[o.kind] ? o.kind : winterKind(deal).key, edge = WN_EDGE[o.edge] ? o.edge : 'kin', key = `d${deal}`;
-  const ms = g.members.map(id => wnA(S, id)).filter(m => m !== me && m !== L && wnGrown(m)).sort((p, q) => p.id - q.id);
+  if (!o.camp) { setHero(S, me.id); S.hero.decide = true; } // the short game makes its hero; in the campaign (58-winter-camp) he has lived here for years
+  const deal = o.deal | 0, kind = WN_KIND[o.kind] ? o.kind : winterKind(deal).key, edge = o.camp ? '' : WN_EDGE[o.edge] ? o.edge : 'kin', key = `d${deal}`;
+  const ms = wnVoices(S, g, me, L);
   const W = S.hero.winter = { v: 1, g: g.id, gname: g.name, L: L.id, Lname: L.name, Lsex: L.sex, me: me.id, name: me.name, sex: me.sex, deal, kind, edge, t0: S.tick, week: 0, last: WN_WEEKS, ph: 'intro',
-    grain: WN_GRAIN - (kind === 'hungry' ? 3 : 0) + (edge === 'purse' ? 9 : 0), sus: 0, clue: 0, seen: 0, P: {}, chief: [], log: [], acts: [], used: {}, leaks: [], st: {}, prom: [] };
+    grain: o.camp ? o.grain : WN_GRAIN - (kind === 'hungry' ? 3 : 0) + (edge === 'purse' ? 9 : 0), sus: (o.camp && o.sus) || 0, clue: 0, seen: 0, P: {}, chief: [], log: [], acts: [], used: {}, leaks: [], st: {}, prom: [] };
   // the purse is grain put by for this winter: what the store lacks he has saved with his neighbours' help
-  me.wealth = Math.max(me.wealth, W.grain + 4);
+  if (o.camp) W.camp = 1; else me.wealth = Math.max(me.wealth, W.grain + 4);
   const T = wnTempers(S, ms), D = (k, list) => wnPick(S, `${key}:${k}`, list), R = k => wnRoll(S, `${key}:${k}`);
   for (const m of ms) {
     const lock = kin(m, me) && m.spouse === me.id ? 1 : m.spouse === L.id || kin(m, L) ? -1 : 0, lean = leanOf(S, L, me, m);
@@ -27229,7 +27410,7 @@ function winterStart(S, o) {
   }
   const free = ms.filter(m => !W.P[m.id].lock), P = W.P;
   // an even start whatever the village: two lean to the hero (three if he has many friends), three waver, the rest are the chief's
-  const byV = free.filter(m => !P[m.id].guard).sort((p, q) => leanOf(S, L, me, q) - leanOf(S, L, me, p) || p.id - q.id), warm = edge === 'kin' ? 3 : 2;
+  const byV = free.filter(m => !P[m.id].guard).sort((p, q) => leanOf(S, L, me, q) - leanOf(S, L, me, p) || p.id - q.id), warm = o.camp ? o.warm : edge === 'kin' ? 3 : 2;
   byV.forEach((m, i) => { P[m.id].v = i < warm ? 1 : i < warm + 3 ? 0 : i < warm + 5 ? -1 : -2; });
   // wants
   const wants = ['bread', 'debt', 'seat', 'land', 'peace', 'raid', 'just', 'bread', 'seat', 'land', 'debt'];
@@ -27255,7 +27436,7 @@ function winterStart(S, o) {
     }
     kinds.splice(kinds.indexOf(k), 1); P[m.id].sec = { k };
   }
-  W.sin = D('sin', Object.keys(WN_SIN)); W.why = D('why', Object.keys(WN_WHY));
+  W.sin = D('sin', Object.keys(WN_SIN)); W.why = WN_WHY[o.why] ? o.why : D('why', Object.keys(WN_WHY));
   const rets = free.filter(m => P[m.id].guard); W.rival = rets.length ? rets[0].id : 0;
   g.coupCool = Math.max(g.coupCool || 0, S.tick + WN_WEEKS * 7 + 30); // the village waits for its gathering: nobody else rises meanwhile
   wnPlan(S, W);
@@ -27396,7 +27577,7 @@ function wnPlan(S, W) {
   if (W.fool) { W.chief.push({ k: W.fool === 'grief' ? 'grief' : 'fooled' }); W.fool = 0; return; }
   // a beloved chief fears nothing until there is something to be found out
   // he works as hard as he is afraid: one move while you are weak, more when the seat is slipping from him
-  const lead = wnFor(S, W) - wnNeed(S, W), n = clamp(1 + (W.week > 2 && lead >= -2 ? 1 : 0) + (W.week > 3 && lead >= 0 ? 1 : 0) + (W.sus >= WN_WARY ? 1 : 0) + (W.week >= W.last - 1 ? 1 : 0) - (W.kind === 'loved' && !Object.values(P).some(p => p.clue) ? 1 : 0), W.kind === 'fist' ? (W.week > 2 ? 3 : 2) : 1, 3), can = x => !((WN_KIND_NO[W.kind] || '').includes(x));
+  const lead = wnFor(S, W) - wnNeed(S, W), n = clamp(1 + (W.week > 2 && lead >= -2 ? 1 : 0) + (W.week > 3 && lead >= 0 ? 1 : 0) + (W.sus >= WN_WARY ? 1 : 0) + (W.week >= W.last - 1 ? 1 : 0) - (W.kind === 'loved' && !Object.values(P).some(p => p.clue) && wnVoters(S, W).length < 9 ? 1 : 0), W.kind === 'fist' ? (W.week > 2 ? 3 : 2) : 1, 3), can = x => !((WN_KIND_NO[W.kind] || '').includes(x));
   let rest = vs.length > 5 && W.kind !== 'fist' ? W.hitLast || [] : [];
   for (let i = 0; i < n; i++) {
     const has = x => W.chief.some(c => c.k === x), taken = [...W.chief.map(c => c.to), ...rest];
@@ -27761,7 +27942,7 @@ function wnVote(S, W) {
 /* --- the end: real in the world --- */
 function winterName(W) {
   const s = W.st, T = W.tally, won = T && T.won;
-  if (W.how === 'sold' || W.how === 'gone') return W.how === 'sold' ? 'sold' : 'empty';
+  if (W.how === 'sold' || W.how === 'gone' || W.how === 'quit') return { sold: 'sold', gone: 'empty', quit: 'quit' }[W.how];
   if (won) return s.turned ? 'ear' : W.quick && W.quick <= 5 ? 'quick' : s.two && !s.caught ? 'two' : (s.press || 0) >= 2 ? 'fear' : !s.press && !s.rumor && !s.two && !W.bought ? 'mercy' : (s.rumor || 0) >= 2 ? 'tongues' : (s.grain || 0) >= 10 ? 'sacks' : s.truth === 3 ? 'truth' : T.yes === T.need ? 'one' : 'plain';
   return s.caught ? 'lies' : T && T.yes === T.need - 1 ? 'lone' : W.betrayed ? 'trust' : W.sus >= WN_HASTE ? 'noise' : W.sus <= 2 ? 'still' : 'lost';
 }
@@ -27771,7 +27952,7 @@ function winterFinish(S) {
 }
 function wnEnd(S, W, o) {
   W.how = o.how; W.ph = 'end';
-  const g = S._g.get(W.g), a = wnA(S, W.me), L = wnA(S, W.L), vs = wnVoters(S, W), P = W.P, after = [];
+  const g = S._g.get(W.g), a = wnA(S, W.me), L = wnA(S, W.L), vs = wnVoters(S, W), P = W.P, after = []; let lev = 0;
   W.betrayed = !wnTurned(W) && !P[W.ear].kS;
   const yes = (W.votes || []).filter(v => v.yes).map(v => wnA(S, v.id)).filter(Boolean);
   // what the winter leaves between people
@@ -27784,33 +27965,39 @@ function wnEnd(S, W, o) {
     if (p.tags.some(x => x[0] === 'lie')) bond(S, m, a, 'enemy', `${fem(a, 'обещал', 'обещала')} мне и другому одно и то же`, 0.4);
   }
   if (o.how === 'win' && a && L && g) {
-    const cur = g.members.map(id => wnA(S, id)).filter(m => m && m !== L);
-    coup(S, g, L, a, yes, cur, `${a.name} ${fem(a, 'выходит', 'выходит')} против вождя на весеннем сходе: за ${fem(a, 'него', 'неё')} ${W.tally.yes} из ${W.tally.yes + W.tally.no}`);
-    // the village has chosen: those who stood up trust the new chief more than the old one
-    for (const m of yes) { bump(m, a, 0.3); bump(m, L, -0.3); }
+    const cur = g.members.map(id => wnA(S, id)).filter(m => m && m !== L), n0 = g.members.length;
+    // the village has chosen: those who stood up trust the new chief more than the old one — before the coup, whose rule
+    // lets a fallen chief lead away all who trust him more: the winner's own voters must not leave with the loser
+    for (const m of yes) { bump(m, a, 0.3); bump(m, L, -0.3); const d = (m.trust[L.id] || 0) - (m.trust[a.id] || 0); if (d >= 0) bump(m, L, -d - 0.05); }
+    coup(S, g, L, a, yes, cur, `${a.name} ${fem(a, 'выходит', 'выходит')} против вождя на ${W.camp ? 'большом' : 'весеннем'} сходе: за ${fem(a, 'него', 'неё')} ${W.tally.yes} из ${W.tally.yes + W.tally.no}`);
     after.push(wnT(S, `${L.name} снимает с шеи знак вождя и кладёт на стол. Не вам в руки, а на стол. «Посмотрим, как вы запоёте к осени».`, L));
-    if (W.saved) after.push(`У двери ${wnHe(L)} оборачивается: «Ребёнка моего вы вытащили. Мстить не буду».`);
+    const gone = n0 - g.members.length;
+    if (L.group !== g.id && gone > 1) after.push(`Наутро ${wnHe(L)} уходит из деревни и уводит тех, кто остался ${fem(L, 'ему', 'ей')} верен. Без них у огня ${pl(gone, 'пустует', 'пустуют', 'пустуют')} ${gone} ${pl(gone, 'место', 'места', 'мест')}.`);
+    else if (W.saved) after.push(`У двери ${wnHe(L)} оборачивается: «Ребёнка моего вы вытащили. Мстить не буду».`);
     const e = wnA(S, W.ear), scared = vs.find(id => P[id].fear); if (e && W.betrayed) after.push(`Первым вас поздравляет ${e.name}. Улыбается так же, как улыбал${fem(e, 'ся', 'ась')} всю зиму.`.replace('Первым', fem(e, 'Первым', 'Первой')));
     if (scared !== undefined) after.push(`${wnA(S, scared).name} проходит мимо, не поднимая глаз. Почему, знаете только вы двое.`);
   } else if (o.how === 'loss' && a && L && g) {
-    const ev = log(S, 'coup', `${a.name} ${fem(a, 'выходит', 'выходит')} против вождя ${wnGen(L)} на весеннем сходе — и проигрывает`, a.x, a.y, g.hue, { who: [a.id, L.id, ...yes.map(m => m.id)], gs: [g.id], why: sent([`за ${fem(a, 'него', 'неё')} встали ${W.tally.yes} из ${W.tally.yes + W.tally.no}`]) }).id;
+    const ev = log(S, 'coup', `${a.name} ${fem(a, 'выходит', 'выходит')} против вождя ${wnGen(L)} на ${W.camp ? 'большом' : 'весеннем'} сходе — и проигрывает`, a.x, a.y, g.hue, { who: [a.id, L.id, ...yes.map(m => m.id)], gs: [g.id], why: sent([`за ${fem(a, 'него', 'неё')} встали ${W.tally.yes} из ${W.tally.yes + W.tally.no}`]) }).id; lev = ev;
     bond(S, L, a, W.saved ? 'rival' : 'enemy', `${fem(a, 'вышел', 'вышла')} против меня на сходе`, 0.7, false, ev); bump(L, a, -0.4); a.rep = clamp((a.rep || 0) - 0.08, -1, 1);
     bio(S, a, 'coup', `Выходит против вождя ${wnGen(L)} и проигрывает`, ev);
     after.push(W.saved ? `${L.name} ждёт, пока все выйдут. «За ребёнка — спасибо. За это — уходите с моих глаз до лета».` : `${L.name} не кричит. Обходит стол, наклоняется к вам: «Теперь моя очередь».`);
     if (yes.length) after.push(`${yes.slice(0, 3).map(m => m.name).join(', ')} ${yes.length === 1 ? 'идёт' : 'идут'} домой рядом с вами. Это ${yes.length === 1 ? 'тоже чего-то стоит' : 'уже немало'}.`);
   } else if (o.how === 'sold') { if (a && L) { a.wealth += 5; bump(L, a, 0.2); bump(a, L, 0.1); } after.push('Весной вы сидите у самого огня. Тепло. Никто не просит вас встать. Никто с вами и не разговаривает.'); }
   else if (o.how === 'gone') after.push(`${W.Lname} больше не вождь этой деревни, и ваши руки тут ни при чём. Сход собирают, но спор уже о другом.`);
-  else after.push('Ваша зима оборвалась раньше весны.');
+  else if (o.how !== 'quit') after.push('Ваша зима оборвалась раньше весны.');
+  const camp = W.camp ? wncEnd(S, W, o.how, yes, after, lev) : null;
   const promised = W.prom.filter(x => !x.out).map(x => { const m = wnA(S, x.id); return m ? `${m.name}: ${WN_WANT[x.w].due}` : ''; }).filter(Boolean);
-  // what the player never found out: only now it may be told
+  // what the player never found out: only now it may be told (one who thought better of it learns nothing: the winter goes on without him)
   const hid = [], e = wnA(S, W.ear);
   if (e && !P[W.ear].kS) hid.push({ id: e.id, text: `${e.name} всю зиму ${fem(e, 'доносил', 'доносила')} вождю.` });
   if (W.clue < 3) hid.push({ id: L ? L.id : 0, text: `Чего вы не доказали: ${WN_SIN[W.sin].name}.` });
   const seen = new Set([W.ear]);
   for (const id of vs) { const p = P[id], m = wnA(S, id); if (p.lock || !p.sec || p.kS || seen.has(id)) continue; const x = p.sec.x && wnA(S, p.sec.x); seen.add(id); if (p.sec.x) seen.add(p.sec.x); hid.push({ id, text: `${m.name} ${wnT(S, WN_SECRET[p.sec.k].short(m, x || m), m)}.` }); }
+  if (o.how === 'quit') hid.length = 0;
   W.name = winterName(W);
   const nm = WN_NAME[W.name];
-  W.end = { how: o.how, key: W.name, all: Object.keys(WN_NAME).length, name: nm[0], line: nm[1], after, promised: o.how === 'win' ? promised : [], hid, week: W.week };
+  W.end = { how: o.how, key: W.name, all: Object.keys(WN_NAME).length - 1, name: nm[0], line: nm[1], after, promised: o.how === 'win' ? promised : [], hid, week: W.week, ...(camp && { camp: 1, ...camp }) };
+  if (camp && a) bio(S, a, 'arc', `${nm[0]}: ${nm[1]}`.replace(/[.]$/, ''), lev || undefined);
   S.hero.asks = []; if (g && o.how !== 'win') g.coupCool = 0;
   return { ok: true, end: true };
 }
@@ -27825,7 +28012,7 @@ function winterView(S) {
       temper: fem(m, ...T.w), tkey: p.t, tip: T.tip, want: p.kW && !p.lock ? wnWant(S, p) : '', wantDone: !!p.done, secret: p.kS ? wnT(S, WN_SECRET[p.sec.k].short(m, x || m), m) : '', skey: p.kS ? p.sec.k : '', sUsed: p.sUsed || '', far: roads && !p.lock && !wnReach(W, id), shut: roads ? wnShut(W, id) : 0, unshown: W.kind === 'loved' && !p.lock && !p.clue && p.v >= 1, wall: !!p.wall, clean: !!(p.clean || p.empty), empty: !!p.empty, fear: !!p.fear, turned: id === W.ear && wnTurned(W),
       hot: p.kS || p.clean || W.P[W.ear].kS ? 0 : (p.hot || 0) + (p.hint ? 1 : 0), cold: !!p.cold && !p.hot, ties: wnTies(S, W, id), pull: wnPull(S, W, id), near: p.near.map(q => wnA(S, q)).filter(Boolean).map(q => q.name), nearIds: p.near, acts: W.ph === 'day' || W.ph === 'night' ? wnActs(S, W, id) : [] };
   });
-  const v = { ph: W.ph, week: W.week, last: W.last, left: Math.max(0, W.last - W.week), g: W.g, gname: W.gname, L: W.L, Lname: W.Lname, Lsex: W.Lsex, me: W.me, name: W.name && W.ph === 'end' ? W.name : '', hero: me ? me.name : '', edge: W.edge, grain: W.grain, sus: W.sus, wary: W.sus >= WN_WARY, clue: W.clue, seen: W.seen, haste: !!W.haste, leaks: W.leaks.length,
+  const v = { camp: !!W.camp, ph: W.ph, week: W.week, last: W.last, left: Math.max(0, W.last - W.week), g: W.g, gname: W.gname, L: W.L, Lname: W.Lname, Lsex: W.Lsex, me: W.me, name: W.name && W.ph === 'end' ? W.name : '', hero: me ? me.name : '', edge: W.edge, grain: W.grain, sus: W.sus, wary: W.sus >= WN_WARY, clue: W.clue, seen: W.seen, haste: !!W.haste, leaks: W.leaks.length,
     people, for: wnFor(S, W), firm: wnFirm(S, W), need: wnNeed(S, W), of: vs.length, morning: W.morning || [], log: W.log.slice(-6), free: wnFree(S, W), deal: W.deal, kind: { key: W.kind || 'plain', ...WN_KIND[W.kind || 'plain'] }, sudden: wnSudden(W),
     why: L ? wnT(S, WN_WHY[W.why](L, W.rival && wnA(S, W.rival)), L) : '',
     chief: L ? W.chief.map(c => { const d = WN_CHIEF[c.k], m = c.to && wnA(S, c.to); return { k: c.k, to: c.to || 0, beat: !!c.beat, icon: d.icon, text: `${L.name} ${wnT(S, d.plan(L, m), m)}`, hint: c.k === 'threat' && W.P[c.to].t === 'proud' ? d.bold : c.k === 'grief' && L.sex === 'f' ? d.hint.replace('ему', 'ей') : d.hint, hit: m ? wnHit(W.P[c.to], c.k, W) : 0 }; }) : [] };
@@ -28428,7 +28615,7 @@ function step(S, plans) {
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
   if (S.rumors && S.tick % 30 === 0) rumorMonth(S);
   if (S.hero) { heroDay(S); seasonDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); }
-  if (S.hero) scenesDay(S); // Ш2: a scene may begin; an open one no longer true to the world falls away
+  if (S.hero && !wnOn(S)) scenesDay(S); // (no scene comes while the winter against the chief goes on) Ш2: a scene may begin; an open one no longer true to the world falls away
   if (S.oaths) oathsDay(S); // Ш1: the terms of given words (the register exists only once a word is given) // КМ1.3: what the hero came to know today
   return work;
 }
@@ -29192,8 +29379,8 @@ function groupMonth(S, g) {
   // a later boat first asks to stay in a village; a band of loners raises its own village only from eight people (six after
   // two years): a smaller one goes to a village instead (46-hamlets)
   if (!g.home && boatJoin(S, g)) return;
-  // Б7: a skete settles with the few who came
-  const loners = !g.origin, need = g.monastery ? 3 : loners ? (S.tick - g.founded > 720 ? 6 : 8) : (S.tick - g.founded > 720 ? 5 : 6);
+  // Б7: a skete settles with the few who came; so do those the hero has led away (58-choice, splitOff)
+  const loners = !g.origin, need = g.monastery || g.led ? 3 : loners ? (S.tick - g.founded > 720 ? 6 : 8) : (S.tick - g.founded > 720 ? 5 : 6);
   if (!g.home && n >= need && (!g.camp || g.chosen || S.tick - g.camp.t > 60)) settle(S, g);
   jobs(S, g);
   beerMonth(S, g, mem); // Б3а: brewers sell beer
@@ -29774,7 +29961,7 @@ function restore(str) {
   return S;
 }
 
-return { winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
+return { winterCan, winterBegin, winterQuit, winterSplit, winterWhere, winterKind, winterStart, winterView, winterAct, winterWeek, winterFinish, heroChronicle, swanStage, sceneVoiceTexts, scenePlainAudit, heroStones, heroTales, taleStage, taleCan, taleDefs, markStage, markDefs, heroBusiness, heroChances, heroDaylife, daylifeBusy, secretMake, secretOf, knows: knowsFact, reveal, hear, tell, obsessOf, obsessSet, heroSecrets, heroRumors, heroScenes, sceneAdd, dramaRoll, heroOaths, oathsOf, OATH_KINDS, OATH_ST, seasonOptions, wordView, wordWhyNot, wordParse, heroRoof, heroAim, wardFoe, chiefNeeds, chiefCan, chiefGive, chiefHome, chiefSvaty, chiefFoes, chiefVira, chiefPriest, kidHash, KID_Q, spendView, feedLabel, wedMover, chiefPrice, chiefFade, chiefFold, yardNextWood, buildNeed, lineView, lineAhead, personDeeds, deedPeople, unionView, builtView, builtHouseView, seenView, findView, findNear, placeFound, pastView, visitView, heroFall, heroRival, heroPromises, PROMISES, leanParts, leanOf, heroGathering, heroFavors, helpBackView, courtCustoms, COURT_KINDS, MODEL, voiceOf, SHORES, landingView, AGES, ageView, epitaph, OLD_TALE, oldView, CIRCLE_WORD, circleView, OMEN_WORD, omenView, SAYINGS, sayingsView, sayingFor, dryApproaches, walkPoints, seaFishingView, seaBoatPosition, riverFishingView, riverFishingChildPosition, ironView, captivesView, depositView, craftView, depositsNear, ironOf, saltOf, holyView, SHRINE_FORM, meetView, plantingsView, fortView, WAY_KIND, wayView, MILL_OWNER, millView, TRAIL_STEP, trailView, CLEAR_WORD, woodlandView, PLAN_KIND, planView, planGeometry, townView, houseView, TOWN, sheltersView, SHELTER, plotCandidates, FOREST_STAGE, forestPlot, clearanceOf, GOAT_VALUE, herdView, livestockView, LIVESTOCK, BUILD_KINDS, BEER_KIND, placeBy, HOUSE_KIND, YARD_OUT, houseWord, yardView, yardLayout, ROOF, roofView, FAITH_CHAR, ISLANDS, CLIMATES, seasonOf, ORIGINS, CULT, cultWord, cultSim, COLOR_HEX, COLOR_PEOPLE, witnesses, CASE_LABEL, householdView, villageHistory, storyOf, familyOf, storyWhy, personOf, dayWords, TRAITS, VILLAGE, word, statusLvl, repLvl, trustWord, hostWord, stepsWord, resWhy, GOAL_NAME, GOAL_OUT, nameCase, clanName, linMembers, linHead, linShare, sidesOf, topFates, dramaMeasure, turnKind, bondLabel, eventById, housemates, DAY_MINUTES, CELL_METRES, daylightHours, prepareDay, commitPreparedDay, queueDayIntent, cancelDayIntent, dayIntentView, dayWorkOption, orderDayWork, prepareSagaMorning, heroRoofGoal, advanceMinutes, eventTime, routinePosition, routineDoing, villageMoment, kidPlanKeys, LIFE_WORD, LIFE_POSE, newWorld, step: advanceDay, shock, serialize, restore, propose, judgeDeal, dealView, DEAL_WHY, breach: breachCmd, grieve: grieveCmd, dealsOf, RYAD_WORD, RYAD_WHY, setHero, heroAsks, heroSeason, heroWork, heroRoles, heroOrders, chiefRights, heroPower, heroKnowledge, knowsEv, KNOW_HOW, rightsOf, RIGHT_WORD, ownView, courtChoices, date, key, gini, regime, landTop, popOf, kin, kidsOf, groupName };
 
 // Opt-in observations for the Node audit. They never affect a simulation decision.
 function noteAgeExit(S, a, why) {

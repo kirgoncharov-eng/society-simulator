@@ -7,7 +7,7 @@
 // - 2–3 deeds that move it, each an order the hero already has (a work, a command, a form).
 // Threats of the village come with a deed against them (take the family to water), or not at all. Read-only: the
 // world is never touched, and nothing here draws a random number.
-const AIM_TITLE = { water: 'Вода для семьи', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Голоса на сходе', hold: 'Удержать власть', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей' };
+const AIM_TITLE = { water: 'Вода для семьи', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', hold: 'Удержать власть', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей' };
 // разбор 2: below this the season council calls the hero (58-habit); a family on so little needs bread before anything else
 const AIM_LOW = 3;
 const measN = v => { const r = Math.round(v * 10) / 10, n = Math.round(r); return `${String(r).replace('.', ',')} ${r === n ? pl(n, 'мера', 'меры', 'мер') : 'меры'}`; };
@@ -145,7 +145,9 @@ function aimOf(S, key, a, g) {
   if (key === 'power') {
     const G = heroGathering(S), F = heroFavors(S), Pr = heroPromises(S);
     out.goal = `Встать во главе «${g.name}» вместо ${nameCase(S._a.get(P.L), 'genitive')}`;
-    if (P.cool) { out.block = `После недавнего переворота деревня не пойдёт за новым ещё ${Math.ceil(P.cool)} ${pl(Math.ceil(P.cool), 'день', 'дня', 'дней')}.`; return out; }
+    // «Зима против вождя» (58-winter-camp): where a spring gathering is held, the place is won in winter
+    const C = winterCan(S), camp = C && C.fit ? C : null;
+    if (P.cool && !camp) { out.block = `После недавнего переворота деревня не пойдёт за новым ещё ${Math.ceil(P.cool)} ${pl(Math.ceil(P.cool), 'день', 'дня', 'дней')}.`; return out; }
     const waver = G.list.find(x => x.side === 'waver' && x.swayBy === 'vouch') || G.list.find(x => x.side === 'waver' && x.sway);
     const fol = G.list.find(x => x.side === 'follow');
     const wf = waver && waver.swayBy === 'need' && F && F.list.find(x => x.id === waver.id && x.need);
@@ -154,7 +156,17 @@ function aimOf(S, key, a, g) {
     if (G.win) out.note = `Голосов хватает: нужно ${G.needN} из ${G.of}, за вас ${G.n}. Можно выходить против вождя.`;
     else out.block = `Нужно ${G.needN} ${pl(G.needN, 'голос', 'голоса', 'голосов')} из ${G.of}, у вас ${G.n}.${G.guard ? ` У ${G.Lgen} в дружине ${G.guard}.` : ''}${wline || (fol ? ` ${fol.name} ${fol.why[0]}.` : '')}`;
     out.who = [P.L, waver && waver.id, fol && fol.id].filter(x => x != null);
-    if (G.win) push({ k: 'sure', cmd: 'challenge', label: 'Выйти против вождя', tip: 'Сейчас за вас больше, чем нужно: власть ваша' });
+    if (camp) {
+      out.who = [P.L];
+      if (camp.ok) {
+        out.block = `Сейчас: зима, до большого схода восемь недель. На нём за вас должны встать ${camp.need} из ${camp.of}. Начнут зиму на вашей стороне ${camp.warm}.`; out.note = null;
+        push({ k: 'winter', label: 'Собрать деревню против вождя' });
+      } else {
+        out.block = /^(Вождя|В эту|До весны)/.test(camp.why) ? `Сейчас: собирайте своих. ${camp.why}` : camp.why;
+        out.note = `Что успеете до зимы, с тем и начнёте. На вашей стороне ${camp.friends} из ${camp.of}${camp.friends < camp.warmMax ? `, хорошо бы ${camp.warmMax}` : ': больше заранее не собрать'}. Зерна на это дело ${fmtM(camp.grain)}${camp.grain < 12 ? ', хорошо бы 12' : ''}.${G.win && !P.cool ? ` А можно и не ждать: против вождя уже сейчас ${G.n} из ${G.of}.` : ''}`;
+      }
+    }
+    if (G.win && !P.cool) push({ k: 'sure', cmd: 'challenge', label: camp && camp.ok ? 'Выйти против вождя сразу' : 'Выйти против вождя', tip: 'Сейчас за вас больше, чем нужно: власть ваша' });
     const v = waver && waver.swayBy === 'vouch' && G.list.find(x => x.canVouch && waver.sway.includes(nameCase(x, 'instrumental'))) || G.list.find(x => x.canVouch);
     if (v && G.vouchLeft) push({ k: 'cmd', cmd: 'vouch', arg: v.id, label: `Просить поручиться: ${v.name}` });
     const best = Pr && Pr.list.length < Pr.max ? Pr.can.filter(x => x.n > 0).sort((p, q) => q.n - p.n)[0] : null;
@@ -225,6 +237,11 @@ function aimThreats(S, a, g, key) {
     const fc = Math.max(0, (S.hero.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g);
     if (angry / Math.max(1, mem.length - 1) >= 0.2 && !fc && a.wealth >= cost) out.push({ k: 'coup', text: `Недовольных вами ${angry} из ${mem.length}`, act: { k: 'cmd', cmd: 'feast', label: `Задать пир (${String(cost).replace('.', ',')} мер)` } });
   }
+  // what was promised in winter: the term is near (58-winter-camp)
+  for (const o of S.oaths || []) if (o.k === 'spring' && o.st === 'open' && o.by === a.id && key === 'chief') {
+    const b = S._a.get(o.to), q = SPRING[o.what.w], d = o.due - S.tick; if (!b || o.what.w === 'peace') continue;
+    out.push({ k: 'word', text: `Вы обещали ${q.text.replace('{A}', nameCase(b, 'accusative')).replace('{D}', nameCase(b, 'dative'))}. Осталось ${d} ${pl(d, 'день', 'дня', 'дней')}`, act: q.act ? { k: 'oath', id: o.id, label: q.act, tip: springTip(S, o) } : null });
+  }
   return out.slice(0, 2);
 }
 // without a village (a guide by his stan, one who left, one cast out): the nearest villages, and what each will answer —
@@ -234,7 +251,7 @@ function heroAimAlone(S, a) {
   const near = S.groups.filter(o => o.home && !o.dead).sort((x, y) => Math.hypot(x.home.x - a.x, x.home.y - a.y) - Math.hypot(y.home.x - a.x, y.home.y - a.y)).slice(0, 3);
   const acts = [], why = [];
   for (const o of near) {
-    const J = asylumJudge(S, a, o);
+    const J = asylumJudge(S, a, o, true);
     acts.push({ k: 'cmd', cmd: 'asylum', arg: o.id, label: `${J.ok ? 'Прийти' : 'Просить приюта'} в «${o.name}»`, tip: J.ok ? `Примут: ${J.plus[0]}` : `Откажут: ${J.why[0]}` });
     why.push(`«${o.name}» — ${J.ok ? `примут: ${J.plus[0]}` : `откажут: ${J.why[0]}`}`);
   }
@@ -252,7 +269,7 @@ const aimHosts = (S, a, g) => g.members.some(id => { const m = S._a.get(id); ret
 function heroAim(S, pick) {
   const H = S.hero, a = H && !H.dead && S._a.get(H.id); if (!a) return null;
   const g = a.group && S._g.get(a.group);
-  if (g && !g.home) return { key: 'road', title: 'Осесть на острове', block: `Община «${g.name}» ещё ищет берег: деревни пока нет.`, acts: [], open: [], threats: [], who: [] };
+  if (g && !g.home) return { key: 'road', title: 'Осесть на острове', block: g.led ? `Сейчас: вы ведёте своих и ищете место. Как найдёте, поставите «${g.name}».` : `Община «${g.name}» ещё ищет берег: деревни пока нет.`, acts: [], open: [], threats: [], who: [] };
   if (!g) return heroAimAlone(S, a);
   const P = heroPower(S), r = heroRoof(S), R = g.leader === a.id ? heroRival(S) : null;
   const open = [];

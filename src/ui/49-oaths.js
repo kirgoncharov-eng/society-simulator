@@ -65,6 +65,7 @@ function oathRenderKey() {
 function oathCanPayKeep(o) {
   if (!o || o.src !== 'oath' || o.st !== 'open') return false;
   if (o.k === 'grain') return true;
+  if (o.k === 'spring') return !!o.act; // what was promised in winter (58-winter-camp)
   if (o.k === 'vow') {
     const raw = (S.oaths || []).find(x => x.id === o.id);
     if (raw && raw.what) return raw.what.do === 'grain';
@@ -169,7 +170,7 @@ function oathRowHtml(o, bucket) {
       </div>`;
     } else {
       actsHtml = `<div class="oath-row-acts">
-        ${canKeep ? `<button type="button" class="oath-btn is-main" data-oath-keep="${o.id}"${pendingKeep ? ' disabled' : ''}>${pendingKeep ? 'Отдадите на рассвете' : 'Отдать'}</button>` : ''}
+        ${canKeep ? `<button type="button" class="oath-btn is-main" data-oath-keep="${o.id}"${pendingKeep ? ' disabled' : ''}>${pendingKeep ? (o.act ? 'Сделаете на рассвете' : 'Отдадите на рассвете') : esc(o.act || 'Отдать')}</button>` : ''}
         <button type="button" class="oath-btn is-quiet" data-oath-off="${o.id}"${pendingOff ? ' disabled' : ''}>${pendingOff ? 'Отказ на рассвете' : 'Отказаться'}</button>
         ${whyEvs}
       </div>`;
@@ -189,6 +190,7 @@ function oathRowHtml(o, bucket) {
     <div class="oath-meta">
       ${bucket !== 'done' ? oathWitnessesHtml(o) : ''}
       ${bucket !== 'done' && o.inhWord ? `<span class="oath-meta-item"><b>При смерти:</b> ${esc(o.inhWord)}</span>` : ''}
+      ${bucket !== 'done' && o.tip ? `<span class="oath-meta-item">${esc(o.tip)}</span>` : ''}
       ${bucket === 'done' && o.why ? `<span class="oath-meta-item">${esc(o.why)}</span>` : ''}
     </div>
     ${actsHtml}

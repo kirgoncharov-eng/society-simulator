@@ -360,14 +360,15 @@ function challengeCmd(S, o) {
   bio(S, a, 'coup', `Выходит против вождя ${nameCase(L, 'genitive')} и проигрывает`, ev);
   powerLost(S, a, g, L, ev);
   // a hard leader drives the loser out
-  if (rnd(S) < 0.6 * (1 - L.coop)) {
-    const xev = note(S, 'exile', `${L.name} изгоняет ${nameCase(a, 'accusative')} из «${g.name}» за смуту`, a.x, a.y, g.hue, { who: [L.id, a.id], gs: [g.id], causes: [ev] }).id;
-    bond(S, a, L, 'enemy', `${fem(L, 'изгнал', 'изгнала')} меня из «${g.name}»`, 0.6, false, xev); bio(S, a, 'exiled', `${fem(a, 'Изгнан', 'Изгнана')} из «${g.name}» за смуту`, xev);
-    a.exiledFrom = g.id; (a.exiled = a.exiled || {})[g.id] = S.tick; returnGoal(S, a, g, L, xev, 'exile'); leave(S, a, 'move'); a.x += 40;
-    S.stats.exiles = (S.stats.exiles || 0) + 1;
-    return { ok: true, won: false, exiled: true };
-  }
+  if (rnd(S) < 0.6 * (1 - L.coop)) { powerExile(S, a, g, L, ev); return { ok: true, won: false, exiled: true }; }
   return { ok: true, won: false };
+}
+// the loser is driven out of the village (a failed challenge; a lost winter, 58-winter-camp)
+function powerExile(S, a, g, L, ev) {
+  const xev = note(S, 'exile', `${L.name} изгоняет ${nameCase(a, 'accusative')} из «${g.name}» за смуту`, a.x, a.y, g.hue, { who: [L.id, a.id], gs: [g.id], causes: [ev] }).id;
+  bond(S, a, L, 'enemy', `${fem(L, 'изгнал', 'изгнала')} меня из «${g.name}»`, 0.6, false, xev); bio(S, a, 'exiled', `${fem(a, 'Изгнан', 'Изгнана')} из «${g.name}» за смуту`, xev);
+  a.exiledFrom = g.id; (a.exiled = a.exiled || {})[g.id] = S.tick; returnGoal(S, a, g, L, xev, 'exile'); leave(S, a, 'move'); a.x += 40;
+  S.stats.exiles = (S.stats.exiles || 0) + 1;
 }
 function splitCmd(S, o) {
   const a = S._a.get(o.by), P = heroPower(S);
@@ -375,12 +376,16 @@ function splitCmd(S, o) {
   if (!P || !P.L) return { ok: false, why: 'уводить некого' };
   if (!P.canSplit) return { ok: false, why: 'за вами слишком мало людей, чтобы ставить свою деревню' };
   const g = S._g.get(a.group), L = S._a.get(P.L), sup = P.sup.map(id => S._a.get(id)).filter(Boolean);
-  const ng = createGroup(S, a, sup, g.id);
+  return { ok: true, ...splitOff(S, a, g, L, sup, [`${a.name} не ${fem(a, 'стал', 'стала')} ждать, пока деревня созреет для переворота`, `с ${fem(a, 'ним', 'ней')} уходят те, кто верит ${fem(a, 'ему', 'ей')} больше, чем вождю`]) };
+}
+// the hero leads people off and founds a village (his order; after a lost winter, 58-winter-camp)
+function splitOff(S, a, g, L, sup, why) {
+  const ng = createGroup(S, a, sup, g.id); ng.led = 1; // they left to live by themselves: few as they are, they settle (61-monthly)
   S.hostility[key(g.id, ng.id)] = 0.6; bump(a, L, -0.5); bump(L, a, -0.5); bond(S, L, a, 'enemy', `${fem(a, 'расколол', 'расколола')} «${g.name}» и ${fem(a, 'увёл', 'увела')} людей`, 0.6); S.stats.schisms++;
   const sev = log(S, 'schism', `Раскол в «${g.name}»: ${a.name} уводит ${sup.length} ${pl(sup.length, 'человека', 'человек', 'человек')} и основывает «${ng.name}»`, a.x, a.y, ng.hue, { sides: 1, who: [a.id, L.id, ...sup.map(m => m.id)], gs: [g.id, ng.id],
-    why: sent([`${a.name} не ${fem(a, 'стал', 'стала')} ждать, пока деревня созреет для переворота`, `с ${fem(a, 'ним', 'ней')} уходят те, кто верит ${fem(a, 'ему', 'ей')} больше, чем вождю`]) });
+    why: sent(why) });
   if (!ng.powerEv) powerEvent(S, ng, sev.id);
   memFounding(S, ng, a, sev, 'schism');
   refBond(S, L, a, sev.id); refLast(S, a, 'schism', sev.id);
-  return { ok: true, g: ng.id };
+  return { g: ng.id };
 }

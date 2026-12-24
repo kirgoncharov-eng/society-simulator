@@ -270,24 +270,25 @@ function ownYear(S) { sealYear(S); }
 // asked each month by an outlaw who has robbed: a village takes him in if he has kin there, if it is at feud with the one he
 // robbed, or if it is small and its head is open-handed; it turns him away otherwise
 const ASYLUM_BRING = 5;
-function asylumJudge(S, a, g) {
+// you: the hero is spoken to (58-aim); without it the reasons go to the chronicle
+function asylumJudge(S, a, g, you) {
   const L = S._a.get(g.leader); if (!L) return { ok: false, why: ['там нет главы'] };
   const why = [], plus = [];
   const kinThere = g.members.some(id => { const k = S._a.get(id); return k && kin(a, k); });
   const robbed = a.robbedFrom ? Object.keys(a.robbedFrom).map(Number) : [];
   const feud = robbed.some(r => (S.hostility[key(g.id, r)] || 0) > 0.35);
-  if (kinThere) plus.push('там его родня');
+  if (kinThere) plus.push(you ? 'там ваша родня' : 'там его родня');
   if (feud) plus.push('там рады всякому, кто бил их врагов');
   if (g.members.length < 12 && L.coop > 0.55) plus.push('деревня мала, глава добр к пришлым');
   // one who left of his own will is not taken back for five years (exiledBy): the hero is told that, not «прогнала»
   const selfQuit = !a.robber && !robbed.length && a.quit && a.quit[g.id] && a.exiledFrom !== g.id && !(a.exiled && a.exiled[g.id] && S.tick - a.exiled[g.id] < 360 * 15);
-  if (exiledBy(S, a, g.id)) why.push(selfQuit ? `${fem(a, 'ушёл', 'ушла')} от них сам${fem(a, '', 'а')}: назад не берут ещё ${Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360)} ${pl(Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360), 'год', 'года', 'лет')}` : 'эта деревня его уже прогнала');
-  if (robbed.includes(g.id)) why.push('он грабил её же людей');
-  if ((a.rep || 0) < -0.5 && !kinThere) why.push('о нём дурная слава');
+  if (exiledBy(S, a, g.id)) why.push(selfQuit ? `${you ? 'вы ' : ''}${fem(a, 'ушёл', 'ушла')} от них сам${fem(a, '', 'а')}: назад не берут ещё ${Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360)} ${pl(Math.ceil((a.quit[g.id] + 360 * 5 - S.tick) / 360), 'год', 'года', 'лет')}` : you ? 'эта деревня вас уже прогнала' : 'эта деревня его уже прогнала');
+  if (robbed.includes(g.id)) why.push(you ? 'вы грабили её же людей' : 'он грабил её же людей');
+  if ((a.rep || 0) < -0.5 && !kinThere) why.push(you ? 'о вас дурная слава' : 'о нём дурная слава');
   // the world asks shelter only for robbers (outlawMonth); one who never robbed is the hero asking: what he brings counts
   if (!a.robber && !robbed.length) {
-    if (a.quit && a.quit[g.id] && !exiledBy(S, a, g.id)) plus.push(`там ${fem(a, 'его', 'её')} помнят: ${fem(a, 'ушёл', 'ушла')} сам${fem(a, '', 'а')}, не ${fem(a, 'изгнан', 'изгнана')}`);
-    if (a.wealth >= ASYLUM_BRING) plus.push(`приходит со своим зерном: ${fmtM(a.wealth)}`);
+    if (a.quit && a.quit[g.id] && !exiledBy(S, a, g.id)) plus.push(`там ${you ? 'вас' : fem(a, 'его', 'её')} помнят: ${fem(a, 'ушёл', 'ушла')} сам${fem(a, '', 'а')}, не ${fem(a, 'изгнан', 'изгнана')}`);
+    if (a.wealth >= ASYLUM_BRING) plus.push(`${you ? 'приходите' : 'приходит'} со своим зерном: ${fmtM(a.wealth)}`);
   }
   if (!plus.length && !why.length) why.push(`${L.name} не берёт к себе ${a.robber || robbed.length ? 'разбойника' : 'чужого без родни и без зерна'}`);
   return { ok: !why.length && plus.length > 0, why, plus, L };
