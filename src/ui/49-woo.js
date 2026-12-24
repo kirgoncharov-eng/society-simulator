@@ -16,7 +16,7 @@ function wooShow(on) {
 }
 // the page before it: who decides, who else comes here, what is at stake
 function wooPlanOpen(id) {
-  if (WOO.on || WIN.on || !S || !S.hero) return false;
+  if (WOO.on || WIN.on || NINE.on || !S || !S.hero) return false;
   const c = SIM.wooCan(S, id); if (!c) return false;
   WOO.can = c; WOO.stage = 'plan'; WOO.sel = 0; WOO.res = null; WOO.note = ''; WOO.ask = WOO.help = false; WOO.at.clear(); WOO.back = playing;
   if (mainRunner.busy) mainRunner.reset();
@@ -34,7 +34,7 @@ function wooLive() {
   if (S.hero && S.hero.woo) S.hero.woo.seen = 1; mainRunner.reset(); wooLeave();
   if (typeof focusHeroYard === 'function' && heroA()) focusHeroYard({ force: true });
   if (typeof speedTo === 'function') speedTo('days');
-  heroRender(true); ui(true);
+  heroRender(true); ui(true); if (WOO.back) { playing = true; syncPlay(); }
 }
 function wooSend(o) {
   if (WOO.busy) return;
@@ -208,7 +208,7 @@ function wooDraw() {
 }
 // a save made on one of the evenings opens at the same table again
 setInterval(() => {
-  if (WOO.on || WOO.busy || WIN.on || !S || !S.hero || !S.hero.woo || !wooOpen(S.hero.woo) || S.hero.woo.a !== S.hero.id || S.hero.dead || document.body.classList.contains('title-screen')) return;
+  if (WOO.on || WOO.busy || WIN.on || NINE.on || !S || !S.hero || !S.hero.woo || !wooOpen(S.hero.woo) || S.hero.woo.a !== S.hero.id || S.hero.dead || document.body.classList.contains('title-screen')) return;
   if (S.hero.woo.ph !== 'end' && !SIM.wooOn(S)) return;
   WOO.stage = { sum: 'sum', choice: 'fork', end: 'end' }[S.hero.woo.ph] || 'play'; WOO.beat = 2; WOO.res = null; WOO.note = ''; WOO.ask = WOO.help = false; WOO.sel = 0; wooShow(true); wooDraw(); if (S.hero.woo.ph === 'over') wooGo();
 }, 700);
