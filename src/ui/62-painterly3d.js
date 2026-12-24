@@ -58,7 +58,7 @@ function initPainterly3D(T) {
   const params = new URLSearchParams(location.search);
   const urlOff = params.get('style') === 'pbr' || params.get('painterly') === '0';
   V3.painterly = !urlOff;
-  V3.setPainterly = setPainterly3D;
+  V3.setPainterly = setPainterly3D; V3.sizePost = sizePainterly3D;
   V3.painterlySupported = !!(V3.ren && V3.ren.capabilities && V3.ren.capabilities.isWebGL2);
   const chk = $('painterly3d');
   if (chk) chk.checked = V3.painterly;
@@ -80,8 +80,10 @@ function initPainterly3D(T) {
     magFilter: T.LinearFilter,
     depthBuffer: true,
     stencilBuffer: false,
-    depthTexture: depthTex
+    depthTexture: depthTex,
+    samples: canHalfFloat && window.__winterFast !== 'rough' ? (V3.ren.getPixelRatio() > 1.4 ? 2 : 4) : 0 // clean edges of roofs, reeds and leaves
   });
+  V3.lightPasses = initLightPasses3D(T);
   V3.paperTex = makeWatercolorPaperTex3D(T);
   V3.invVP = new T.Matrix4();
 
@@ -109,7 +111,15 @@ function initPainterly3D(T) {
       uMorning: { value: 0.0 },
       uEvening: { value: 0.0 },
       uDarkUI: { value: 0.0 },
-      uStrength: { value: 1.0 }
+      uStrength: { value: 1.0 },
+      tShade: { value: V3.lightPasses ? V3.lightPasses.shadeSoft.texture : null },
+      tGlow: { value: V3.lightPasses ? V3.lightPasses.rise[0].texture : null },
+      uShade: { value: 0.0 },
+      uGlow: { value: 0.0 },
+      uMirror: { value: 0.0 },
+      uTime: { value: 0.0 },
+      uFrozen: { value: 0.0 },
+      uVP: { value: new T.Matrix4() }
     },
     vertexShader: `
       varying vec2 vUv;
@@ -119,7 +129,9 @@ function initPainterly3D(T) {
       }
     `,
     fragmentShader: `
-      uniform sampler2D tDiffuse, tDepth, tPaper;
+      uniform sampler2D tDiffuse, tDepth, tPaper, tShade, tGlow;
+      uniform float uShade, uGlow, uMirror, uTime, uFrozen;
+      uniform mat4 uVP;
       uniform vec2 uRes, uTexel;
       uniform float uDpr, uFocus, uNear, uFar, uWaterY, uNight, uWinter, uAutumn, uRain, uMorning, uEvening, uDarkUI, uStrength;
       uniform mat4 uInvVP;
@@ -138,7 +150,9 @@ function initPainterly3D(T) {
         vec2 t = uTexel;
         // Fine drafting-nib ~0.86 CSS-px ink step (delicate iron-gall pen lines, zero blobby cartoon outlines!)
         vec2 ts = uTexel * max(1.0, uDpr * 0.86);
-        vec3 cC = texture2D(tDiffuse, vUv).rgb;
+        vec4 cFull = texture2D(tDiffuse, vUv);
+        vec3 cC = cFull.rgb;
+        float pen = clamp(cFull.a, 0.0, 1.0); // leaves and grass ask for a lighter pen
         vec3 cL = texture2D(tDiffuse, vUv + vec2(-t.x, 0.0)).rgb;
         vec3 cR = texture2D(tDiffuse, vUv + vec2( t.x, 0.0)).rgb;
         vec3 cU = texture2D(tDiffuse, vUv + vec2( 0.0, t.y)).rgb;
@@ -159,7 +173,7 @@ function initPainterly3D(T) {
 
         // 2. Depth & world position reconstruction (exact sky & water separation)
         float dC = texture2D(tDepth, vUv).r;
-        float isSky = step(0.9994, dC);
+        float isSky = step(0.99999, dC); // the dome leaves no depth; the far sea is still the sea
         float zC = linDepth(dC);
         float lzC = log(max(1.0, zC));
 
@@ -207,15 +221,44 @@ function initPainterly3D(T) {
         float silFade = 1.0 - smoothstep(155.0, 700.0, camDist) * (1.0 - isSky);
         float waterSilMask = 1.0 - isWater;
 
+        // Contact shadow: what stands close shades its neighbour, cool in the day, deep blue in the dusk
+        if (uShade > 0.0 && isWater < 0.5) {
+          vec2 sh = texture2D(tShade, vUv).rg;
+          float ao = sh.x * mix(1.0, sh.y, 0.90);
+          ao = mix(1.0, ao, uShade * (1.0 - isGlow) * (1.0 - smoothstep(700.0, 2200.0, camDist)));
+          vec3 aoTint = mix(mix(vec3(0.21, 0.17, 0.19), vec3(0.30, 0.38, 0.52), uWinter), vec3(0.12, 0.14, 0.26), max(uNight, uEvening * 0.5));
+          col *= mix(aoTint, vec3(1.0), ao);
+        }
+        // The bank, the reeds and the lit windows lie upside down on quiet water
+        if (uMirror > 0.0 && isWater > 0.5 && camDist < 900.0) {
+          vec3 ray = normalize(worldPos - uCamPos);
+          vec3 at = uCamPos + ray * ((uWaterY - uCamPos.y) / min(-0.001, ray.y));
+          vec2 r1 = texture2D(tPaper, at.xz * 0.021 + vec2(uTime * 0.006, uTime * 0.004)).rb - 0.5;
+          vec2 r2 = texture2D(tPaper, at.zx * 0.0083 - vec2(uTime * 0.003, uTime * 0.005)).gr - 0.5;
+          vec3 wn = normalize(vec3((r1.x * 0.13 + r2.x * 0.10), 1.0, (r1.y * 0.13 + r2.y * 0.10)) * vec3(1.0 - uFrozen, 1.0, 1.0 - uFrozen));
+          vec3 rd = reflect(ray, wn); rd.y = max(0.02, rd.y);
+          float t1 = 0.7, stepL = 0.9; vec3 hit = vec3(0.0); float got = 0.0;
+          for (int i = 0; i < 16; i++) {
+            vec4 q = uVP * vec4(at + rd * t1, 1.0);
+            vec2 suv = q.xy / q.w * 0.5 + 0.5;
+            if (suv.x < 0.0 || suv.x > 1.0 || suv.y > 1.0 || suv.y < 0.0) break;
+            float dz = texture2D(tDepth, suv).r, behind = q.w - linDepth(dz);
+            if (behind > 0.0 && behind < stepL * 1.7 + 2.4 && dz < 0.99999) { hit = texture2D(tDiffuse, suv).rgb; got = 1.0 - smoothstep(0.86, 1.0, suv.y); break; }
+            t1 += stepL; stepL *= 1.27;
+          }
+          float graze = pow(1.0 - max(0.0, -ray.y), 2.0);
+          col = mix(col, hit * mix(vec3(0.72, 0.82, 0.88), vec3(1.0), uNight), got * (0.40 + 0.45 * graze) * (1.0 - smoothstep(12.0, 78.0, t1)) * (1.0 - uFrozen * 0.72));
+        }
+
         // 5. Chronicle watercolor light shaping (bright airy parchment noon, misty dawn, cozy twilight evening & slate rain!)
         float dayK = 1.0 - uNight;
         float clearDayK = dayK * (1.0 - uRain * 0.68) * (1.0 - uEvening * 0.56) * (1.0 - uMorning * 0.25);
         float L = max(0.0001, luma(col));
         // Airy sunlit vellum midtone lift at noon; crisp luminous winter snow; moody overcast rain & cozy twilight evening!
-        float liftPow = mix(1.0, mix(0.90, 0.89, uWinter), clearDayK * (1.0 - isSky * 0.55));
-        float gainK = mix(1.0, mix(1.13, 1.11, uWinter), clearDayK * (1.0 - isSky * 0.5));
+        float liftPow = mix(1.0, mix(0.92, 1.02, uWinter), clearDayK * (1.0 - isSky * 0.55));
+        float gainK = mix(1.0, mix(1.08, 1.0, uWinter), clearDayK * (1.0 - isSky * 0.5));
         gainK *= mix(1.0, 0.87, uRain * dayK * (1.0 - isSky * 0.4));
-        gainK *= mix(1.0, 0.78, uEvening * (1.0 - isSky * 0.35) * (1.0 - isGlow));
+        gainK *= mix(1.0, 0.90, uEvening * (1.0 - isSky * 0.35) * (1.0 - isGlow));
         float Lsun = pow(L, liftPow) * gainK;
         col *= (Lsun / L);
         L = Lsun;
@@ -239,35 +282,36 @@ function initPainterly3D(T) {
 
         // Hand-tinted watercolor pigment harmony: rich honey-ochre autumn without cartoon neon oversaturation!
         float lumAfter = luma(col);
-        float targetSat = mix(mix(1.065, 1.06, uAutumn), 0.985, uWinter);
+        float targetSat = mix(mix(1.02, 0.98, uAutumn), 1.12, uWinter);
         targetSat = mix(targetSat, 0.76, uRain);
         targetSat = mix(targetSat, 1.04, uEvening * 0.55);
-        targetSat = mix(targetSat, 0.84, uMorning * 0.65);
+        targetSat = mix(targetSat, 0.95, uMorning * 0.65);
         targetSat = mix(targetSat, 1.0, isGlow);
         col = mix(vec3(lumAfter), col, mix(1.0, targetSat, (1.0 - isSky * 0.60) * uStrength));
 
         // Parchment-vellum illumination harmony per time of day & weather (concept-v2)
-        vec3 moodTint = mix(vec3(1.040, 1.012, 0.938), vec3(0.995, 1.005, 1.022), uWinter);
+        vec3 moodTint = mix(vec3(1.034, 1.006, 0.948), vec3(0.990, 1.004, 1.030), uWinter);
         moodTint = mix(moodTint, vec3(0.995, 1.018, 1.045), uMorning * 0.65);
-        moodTint = mix(moodTint, vec3(1.095, 0.940, 0.815), uEvening * 0.78);
+        moodTint = mix(moodTint, mix(vec3(1.080, 0.945, 0.850), vec3(1.030, 0.955, 1.010), uWinter), uEvening * 0.78);
         moodTint = mix(moodTint, vec3(0.920, 0.960, 0.990), uRain * 0.78);
         col *= mix(vec3(1.0), moodTint, dayK * (1.0 - isSky * 0.35) * (1.0 - isGlow));
 
         // Soft watercolor atmospheric mist wash over far village edge & distant hills (stronger in misty morning & rain!)
-        float mistStart = mix(158.0, 90.0, max(uRain, uMorning * 0.95));
-        float mistEnd = mix(1180.0, 520.0, max(uRain, uMorning * 0.85));
+        // From high above the whole island is far: the haze keeps its distance from what is looked at
+        float mistStart = mix(158.0, 90.0, max(uRain, uMorning * 0.95)) + max(0.0, uFocus - 260.0) * 0.9;
+        float mistEnd = mix(1180.0, 520.0, max(uRain, uMorning * 0.85)) + max(0.0, uFocus - 260.0) * 1.5;
         float mistK = smoothstep(mistStart, mistEnd, camDist) * (1.0 - isSky) * (1.0 - isGlow);
         vec3 mistCol = mix(vec3(0.62, 0.70, 0.81), vec3(0.56, 0.62, 0.68), uWinter);
         mistCol = mix(mistCol, vec3(0.82, 0.81, 0.76), uMorning * 0.88);
         mistCol = mix(mistCol, vec3(0.54, 0.35, 0.34), uEvening * 0.75);
         mistCol = mix(mistCol, vec3(0.42, 0.46, 0.48), uRain * 0.86);
         mistCol = mix(mistCol, vec3(0.05, 0.08, 0.14), uNight * 0.85);
-        float mistStrength = mix(0.18, 0.42, max(uRain * 0.92, uMorning * 0.96)) * uStrength;
+        float mistStrength = mix(0.13, 0.36, max(uRain * 0.92, uMorning * 0.72)) * uStrength;
         // Light aerial wash behind nearby roofs separates the playing plane
         // from the village beyond. The island overview keeps its own fog.
         float yardView = 1.0 - smoothstep(64.0, 162.0, uFocus);
         float behind = smoothstep(uFocus + 3.0, uFocus + 64.0, camDist);
-        float air = yardView * behind * (1.0 - isSky) * (1.0 - isGlow) * (0.17 + 0.14 * max(uMorning, uRain));
+        float air = yardView * behind * (1.0 - isSky) * (1.0 - isGlow) * (0.10 + 0.17 * max(uMorning, uRain));
         col = mix(col, mistCol, mistK * mistStrength + air);
 
         // Broad hand-brushed watercolor wash clouding (subtle tonal breathing across lawns, roofs & fields)
@@ -275,7 +319,7 @@ function initPainterly3D(T) {
         col *= (1.0 + washMod);
 
         // Delicate watercolor pigment pooling right beside ink edges (gentle rim, never muddy black!)
-        float pool = clamp(silEdge * silFade * 0.68 + creaseEdge * 0.48, 0.0, 0.78) * (1.0 - isWater) * (1.0 - isGlow);
+        float pool = pen * clamp(silEdge * silFade * 0.68 + creaseEdge * 0.48, 0.0, 0.78) * (1.0 - isWater) * (1.0 - isGlow);
         float pLum = luma(col);
         col = mix(col, mix(vec3(pLum), col, 1.16) * 0.88, pool * 0.36 * dayK);
 
@@ -286,7 +330,7 @@ function initPainterly3D(T) {
         float hatch = smoothstep(0.65, 0.95, hLine) * deepShadow * 0.20;
 
         // 6. Apply crisp fine warm iron-gall sepia ink contour (#3c2b1c sRGB -> ~0.048,0.026,0.013 linear!)
-        float inkAmt = (silEdge * silFade * waterSilMask * 0.76 + creaseEdge * 0.42 + hatch) * (1.0 - isGlow);
+        float inkAmt = (silEdge * silFade * waterSilMask * 0.76 + creaseEdge * 0.42 + hatch) * (1.0 - isGlow) * pen;
         float inkMask = clamp(inkAmt, 0.0, 0.80) * (1.0 - uNight * 0.38) * (1.0 - uRain * 0.14);
         vec3 inkDay = mix(vec3(0.037, 0.019, 0.012), vec3(0.042, 0.052, 0.068), uWinter);
         inkDay = mix(inkDay, vec3(0.046, 0.044, 0.044), uRain * 0.50);
@@ -295,17 +339,31 @@ function initPainterly3D(T) {
         col = mix(col, inkCol, inkMask * uStrength * (1.0 - yardView * behind * 0.65));
 
         // Soft warm amber halo bleed around evening glowing cabin windows & hearth fires (0 extra texture fetches!)
-        col += glowNbr * vec3(1.28, 0.80, 0.32) * (0.48 + max(uNight, uEvening) * 0.82);
+        if (uGlow > 0.0) col += texture2D(tGlow, vUv).rgb * uGlow;
+        else col += glowNbr * vec3(1.28, 0.80, 0.32) * (0.48 + max(uNight, uEvening) * 0.82);
 
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
 
+        // Gouache keeps its colour: the film curve above washes it out, so depth and pigment are given back here
+        if (uShade > 0.0 || uGlow > 0.0) {
+          vec3 g0 = gl_FragColor.rgb;
+          vec3 deep = g0 * g0 * (3.0 - 2.0 * g0);
+          g0 = mix(g0, deep, mix(0.34, 0.20, max(uNight, uRain * 0.7)));
+          float gl0 = dot(g0, vec3(0.299, 0.587, 0.114)), sat0 = max(g0.r, max(g0.g, g0.b)) - min(g0.r, min(g0.g, g0.b));
+          g0 = mix(vec3(gl0), g0, 1.0 + 0.15 * (1.0 - smoothstep(0.20, 0.62, sat0)) * (1.0 - uRain * 0.55));
+          g0.b += clamp(min(g0.r, g0.g) - g0.b, 0.0, 1.0) * 0.11; // straw and dry grass, not lemon
+          float leafy = max(0.0, g0.g - max(g0.r, g0.b)); g0 += vec3(0.30, -0.12, -0.02) * leafy; // northern green leans to olive
+          g0 += mix(vec3(-0.012, -0.004, 0.022), vec3(0.014, 0.006, -0.008), smoothstep(0.18, 0.72, gl0)) * (1.0 - uWinter * 0.55) * (1.0 - uRain * 0.6);
+          gl_FragColor.rgb = clamp(g0, 0.0, 1.0);
+        }
+
         // 7. sRGB 300gsm cold-press cotton watercolor paper tooth + soft parchment vignette
         float tooth = pRaw.r - 0.5;
         float warmFleck = pRaw.b - 0.5;
         float sLuma = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
-        float paperAmt = mix(0.072 + 0.086 * nearInk, 0.036, uNight) * (0.38 + 0.62 * sLuma) * (1.0 - isWater * 0.30) * uStrength;
+        float paperAmt = mix(0.058 + 0.060 * nearInk, 0.030, uNight) * (0.38 + 0.62 * sLuma) * (1.0 - isWater * 0.30) * uStrength;
         vec3 paperTint = vec3(tooth) + vec3(0.020, 0.010, -0.014) * warmFleck * dayK * (1.0 - uWinter) * (1.0 - uRain * 0.6);
         gl_FragColor.rgb = clamp(gl_FragColor.rgb + paperTint * paperAmt, 0.0, 1.0);
 
@@ -322,6 +380,7 @@ function initPainterly3D(T) {
   V3.postCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), V3.postMat);
   quad.frustumCulled = false;
+  V3.postQuad = quad;
   V3.postScene.add(quad);
   sizePainterly3D(plate.clientWidth, plate.clientHeight);
 }
@@ -332,6 +391,7 @@ function sizePainterly3D(w, h) {
   const pw = Math.max(1, Math.round(w * pr));
   const ph = Math.max(1, Math.round(h * pr));
   V3.postRT.setSize(pw, ph);
+  sizeLightPasses3D(pw, ph);
   if (V3.postMat) {
     V3.postMat.uniforms.uRes.value.set(pw, ph);
     V3.postMat.uniforms.uTexel.value.set(1 / pw, 1 / ph);
@@ -368,6 +428,15 @@ function renderPainterlyFrame3D(night, winter, mood) {
     V3.ren.render(V3.scene, V3.cam);
     const sc = V3.ren.info.render.calls;
     const st = V3.ren.info.render.triangles;
+    if (V3.lightPasses) {
+      drawLightPasses3D();
+      u.uShade.value = V3.picture > 0 ? 1.0 : 0.0;
+      u.uGlow.value = 0.17 + 0.55 * Math.max(night || 0, (m.evening || 0) * 0.55);
+      u.uMirror.value = V3.picture > 1 ? 1.0 : 0.0;
+      u.uTime.value = reduce ? 0 : performance.now() * 0.001;
+      u.uFrozen.value = S.frozen ? 1.0 : 0.0;
+      u.uVP.value.multiplyMatrices(V3.cam.projectionMatrix, V3.cam.matrixWorldInverse);
+    }
     V3.ren.setRenderTarget(null);
     V3.ren.render(V3.postScene, V3.postCam);
     // Report honest total calls (scene pass + 1 post-process quad) consistently with non-post PBR mode

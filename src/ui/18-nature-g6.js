@@ -94,42 +94,6 @@ function makeNatureBatch3D(T) {
 
 /* ---------- 1. Trees closer to reference (spruce, birch, broadleaf, rowan + autumn berries) ---------- */
 
-// Multi-tier jagged northern spruce (ель) with drooping feathered boughs & spire tip
-function makeSpruceGeo3D(T) {
-  const b = makeNatureBatch3D(T);
-  const tiers = [
-    { y: 2.3, r: 4.5, drop: 1.55, n: 7, boughH: 1.45, tint: 0xd0d6cc },
-    { y: 5.0, r: 3.9, drop: 1.38, n: 6, boughH: 1.38, tint: 0xdce2d8 },
-    { y: 7.7, r: 3.15, drop: 1.15, n: 6, boughH: 1.30, tint: 0xe8eee4 },
-    { y: 10.3, r: 2.35, drop: 0.90, n: 5, boughH: 1.22, tint: 0xf2f6ee },
-    { y: 12.6, r: 1.55, drop: 0.62, n: 5, boughH: 1.05, tint: 0xffffff }
-  ];
-  const eul = new T.Euler();
-  const q = new T.Quaternion();
-  for (let t = 0; t < tiers.length; t++) {
-    const tr = tiers[t];
-    // Inner dark bough core cone so silhouette never has hollow gaps
-    b.addGeo(b.unitCone5, 0, tr.y + tr.boughH * 0.45, 0, tr.r * 0.70, tr.boughH * 1.9, tr.r * 0.70, tr.tint, null,
-      (_wx, _wy, _wz, ny) => 0.74 + ny * 0.22);
-    // Individual drooping spruce boughs fanning radially with slight organic jitter
-    for (let i = 0; i < tr.n; i++) {
-      const ang = (i / tr.n) * Math.PI * 2 + t * 0.72 + ((i * 19 + t * 7) % 5) * 0.06;
-      const len = tr.r * (0.94 + ((i + t) % 3) * 0.09);
-      const ca = Math.cos(ang), sa = Math.sin(ang);
-      const bx = ca * len * 0.48, bz = sa * len * 0.48;
-      const by = tr.y - tr.drop * 0.34;
-      eul.set(0, -ang + Math.PI * 0.5, 0, 'YXZ');
-      q.setFromEuler(eul);
-      const qPitch = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), 1.18);
-      q.multiply(qPitch);
-      b.addGeo(b.unitCone5, bx, by, bz, len * 0.34, len * 0.88, len * 0.24, tr.tint, q,
-        (_wx, _wy, _wz, ny) => 0.76 + Math.max(-0.2, ny * 0.30));
-    }
-  }
-  // Sharp slender northern spruce spire
-  b.addGeo(b.unitCone5, 0, 14.9, 0, 1.05, 3.6, 1.05, 0xffffff, null, (_wx, _wy, _wz, ny) => 0.84 + ny * 0.22);
-  return b.finish();
-}
 
 // Slender curved white-bark birch trunk with forked upper limbs (UV mapped to makeBirchBarkTex3D)
 function makeBirchTrunkGeo3D(T) {
@@ -147,7 +111,6 @@ function makeBirchTrunkGeo3D(T) {
 
 // Airy cascading multi-cluster birch canopy (never a single heavy sphere!)
 function makeBirchCrownGeo3D(T) {
-  const b = makeNatureBatch3D(T);
   const puffs = [
     [0.2, 12.6, 0.0, 1.85, 2.15, 1.75, 0xffffff, 0.3],
     [1.6, 10.5, 0.7, 1.95, 2.05, 1.80, 0xf6f0dc, 1.1],
@@ -159,13 +122,11 @@ function makeBirchCrownGeo3D(T) {
     [0.1, 7.6, 1.6, 1.35, 1.45, 1.30, 0xd8cea8, 1.5],
     [0.0, 14.1, -0.1, 1.25, 1.55, 1.20, 0xffffff, 2.5]
   ];
-  for (const [x, y, z, rx, ry, rz, hex, yaw] of puffs) b.addLeafPuff(x, y, z, rx, ry, rz, hex, yaw, 0.18);
-  return b.finish();
+  return leafyCrown3D(T, puffs, { leaves: 380, size: 0.78, core: 0.74, droop: 0.55, seed: 11 });
 }
 
 // Painterly multi-cluster broadleaf crown (alder/linden/oak/forest edge — replaces blocky lollipop!)
 function makeBroadleafCrownGeo3D(T) {
-  const b = makeNatureBatch3D(T);
   const puffs = [
     [0.0, 3.8, 0.0, 3.2, 2.8, 3.1, 0xf4f0e4, 0.2],
     [2.5, 2.4, 0.9, 2.5, 2.1, 2.4, 0xeae4d4, 1.1],
@@ -176,8 +137,7 @@ function makeBroadleafCrownGeo3D(T) {
     [-1.4, 4.6, 1.1, 2.0, 1.85, 1.95, 0xfaf6ec, 0.5],
     [0.2, 5.4, 0.1, 1.8, 1.6, 1.75, 0xffffff, 1.3]
   ];
-  for (const [x, y, z, rx, ry, rz, hex, yaw] of puffs) b.addLeafPuff(x, y, z, rx, ry, rz, hex, yaw, 0.14);
-  return b.finish();
+  return leafyCrown3D(T, puffs, { leaves: 360, size: 1.16, seed: 23 });
 }
 
 // Graceful dark-barked multi-branch rowan tree (рябина)
@@ -192,7 +152,6 @@ function makeRowanTrunkGeo3D(T) {
 }
 
 function makeRowanCrownGeo3D(T) {
-  const b = makeNatureBatch3D(T);
   const puffs = [
     [0.0, 7.6, 0.1, 2.15, 1.70, 2.05, 0xffffff, 0.4],
     [1.6, 6.4, 0.7, 1.75, 1.35, 1.65, 0xf4e8dc, 1.3],
@@ -201,8 +160,7 @@ function makeRowanCrownGeo3D(T) {
     [0.7, 6.2, -1.4, 1.55, 1.25, 1.50, 0xe8d6c6, 1.8],
     [0.1, 8.7, 0.0, 1.40, 1.15, 1.35, 0xffffff, 2.7]
   ];
-  for (const [x, y, z, rx, ry, rz, hex, yaw] of puffs) b.addLeafPuff(x, y, z, rx, ry, rz, hex, yaw, 0.16);
-  return b.finish();
+  return leafyCrown3D(T, puffs, { leaves: 250, size: 0.80, core: 0.78, droop: 0.4, seed: 5 });
 }
 
 // Hanging bright scarlet autumn rowan berry clusters (рябина с ягодами осенью — clear outer clusters!)

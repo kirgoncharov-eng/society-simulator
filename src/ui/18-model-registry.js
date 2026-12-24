@@ -286,7 +286,8 @@ transformed.x += uWind.y * wShift;
 transformed.z += uWind.z * wShift;`;
 
   const applySnowShader = (mat, cap = 0.88, windAmp = 0, windY0 = 0.0, windY1 = 1.6, windFreq = 1.0, foliageDapple = false) => {
-    if (isMob || !mat) return mat;
+    if (!mat) return mat;
+    if (isMob) { windAmp = 0; foliageDapple = false; } // a phone gets the snow on roofs and trees, without the wind and the brushwork
     mat.onBeforeCompile = shader => {
       shader.uniforms.uSnow = snowUniform;
       shader.uniforms.uRainWet = wetUniform;
@@ -338,6 +339,7 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
   float wetR = smoothstep(0.10, 0.70, vSnowUp) * uRainWet * (1.0 - uSnow);
   roughnessFactor = mix(roughnessFactor, ${foliageDapple ? '0.58' : '0.36'}, wetR * 0.72);
 }`);
+      if (foliageDapple) shader.fragmentShader = shader.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.42;'); // a lighter pen on leaves (62-painterly3d)
     };
     return mat;
   };
@@ -357,7 +359,7 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
     ? new T.MeshLambertMaterial({ color: 0xffffff, map: opts.map || null, vertexColors: !!opts.vertexColors })
     : new T.MeshStandardMaterial({ color: 0xffffff, roughness: rough, metalness: 0.0, envMapIntensity: 0.36, ...opts });
   const mats = {
-    wattle: matFn({ map: wattleTex }),
+    wattle: applySnowShader(matFn({ map: wattleTex, vertexColors: true }), 0.55),
     plankVC: applySnowShader(matFn({ map: plankTex, vertexColors: true }), 0.86),
     turfVC: applySnowShader(matFn({ map: turfTex, vertexColors: true }), 0.90),
     wood: matFn({ map: logTex, bumpMap: logBump, bumpScale: 0.28 }, 0.87),
@@ -428,11 +430,10 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
   const cone7G = new T.ConeGeometry(0.5, 1, 7);
   const cone4G = new T.ConeGeometry(0.5, 1, 4);
   const frustumG = new T.CylinderGeometry(0.35, 0.56, 1, 12);
-  const hasBroadleafGLB = typeof GLB3D !== 'undefined' && !!(GLB3D.broadleaf && GLB3D.broadleaf.foliage);
-  const foliageG = hasBroadleafGLB ? GLB3D.broadleaf.foliage : makeLeafClusterGeo(T);
+  const foliageG = leafyBush3D(T);
 
   const pools = {
-    wattle: mkPool(boxG, mats.wattle, 5600),
+    wattle: mkPool(wovenWattle3D(T), mats.wattle, 5600),
     woodBox: mkPool(boxG, mats.wood, 5600, true, true, true),
     roofX: mkPool(roofXGeo, mats.thatch, 1800, true, true, true),
     roofZ: mkPool(roofZGeo, mats.thatch, 800, true, true, true),
@@ -451,7 +452,7 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
     charCyl: mkPool(cyl8G, mats.charred, 600, true, false, true),
     accentBox: mkPool(boxG, mats.accent, 600, true, false, true),
     accentCone: mkPool(cone4G, mats.accent, 240, true, true, true),
-    foliage: mkPool(foliageG, hasBroadleafGLB ? mats.accentVC : mats.accent, 8000, true, true, true),
+    foliage: mkPool(foliageG, mats.accentVC, 8000, true, true, true),
     glowBox: mkPool(boxG, mats.glow, 960, false, false, false)
   };
   // Stage B2/B3: Instanced pools backed by embedded CC0-1.0 GLB models with baked linear COLOR_0 AO
@@ -466,7 +467,7 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
       pools.houseWall = mkPool(wall, vc(wall, mats.woodVC, mats.wood), 900);
       pools.houseEarthWall = mkPool(wall, vc(wall, mats.earthVC, mats.earth), 400);
       pools.ridgePoles = mkPool(ridgePoles3D(T), mats.accent, 900);
-      pools.houseRoofThatch = mkPool(roof, vc(roof, mats.thatchVC, mats.thatch), 900);
+      pools.houseRoofThatch = mkPool(roof.attributes.color ? strawRoof3D(T, roof) : roof, vc(roof, mats.thatchVC, mats.thatch), 900);
       pools.houseRoofShingle = mkPool(roof, vc(roof, mats.shingleVC, mats.shingle), 600);
       pools.houseRoofPlank = mkPool(roof, mats.plankVC, 600);
       pools.houseRoofTurf = mkPool(roof, mats.turfVC, 400);
@@ -498,7 +499,7 @@ if (uRainWet > 0.01 && uSnow < 0.35) {
       pools.treeTrunk = mkPool(GLB3D.broadleaf.trunk, vc(GLB3D.broadleaf.trunk, mats.woodVC, mats.wood), 1800, true, false, true);
     }
     // Stage C1: Sculpted early-medieval hero building pools (1 unified COLOR_0 mesh each -> max +1 draw call when present)
-    if (GLB3D.granary?.body) pools.granary = mkPool(GLB3D.granary.body, vc(GLB3D.granary.body, mats.craftVC, mats.wood), 64, true, true, true);
+    if (GLB3D.granary?.body) pools.granary = mkPool(GLB3D.granary.body.attributes.color ? strawCap3D(T, GLB3D.granary.body) : GLB3D.granary.body, vc(GLB3D.granary.body, mats.craftVC, mats.wood), 64, true, true, true);
     if (GLB3D.mill?.body) pools.mill = mkPool(GLB3D.mill.body, vc(GLB3D.mill.body, mats.craftVC, mats.wood), 48, true, true, true);
     if (GLB3D.tavern?.body) pools.tavern = mkPool(GLB3D.tavern.body, vc(GLB3D.tavern.body, mats.craftVC, mats.wood), 96, true, true, true);
     if (GLB3D.temple?.body) pools.temple = mkPool(GLB3D.temple.body, vc(GLB3D.temple.body, mats.craftVC, mats.stone), 48, true, true, true);
