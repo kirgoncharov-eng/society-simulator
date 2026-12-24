@@ -35,9 +35,10 @@ function best(v, r, taste) {
   let top = null, val = -99;
   for (const x of flat(v)) {
     const { a, p } = x; let s = taste(x) + r() * 0.25;
-    if (a.op === 'call') s += v.for >= v.need + 2 ? 5 : -9;
+    if (a.op === 'call') s += v.firm > v.need ? 5 : -9;
     else if (a.op === 'talk') s += (p.want ? 0.1 : p.side >= 2 ? 0.1 : 0.75 - 0.15 * Math.abs(p.side)) + worth(p.side, a.gain);
     else if (a.op === 'feast') s += v.people.reduce((t, q) => t + (!q.lock && Math.abs(q.side) <= 1 ? worth(q.side, 1) : 0), 0) * 0.7;
+    else if (a.op === 'face') s += v.for < v.need - 1 ? 2.4 - 0.4 * a.risk : v.for < v.need ? 1.2 - 0.3 * a.risk : -1;
     else if (a.op === 'watch') s += 0.8 - 0.2 * (a.risk || 0) + 0.15 * v.week * 0;
     else if (a.op === 'trail') s += p.side >= 2 ? 0 : 0.75 - 0.1 * (a.risk || 0) + 0.3 * p.hot;
     else if (a.op === 'sleep') s += v.sus >= 6 ? 1.2 : v.sus >= 4 ? 0.7 : v.sus ? 0.15 : 0;
@@ -57,7 +58,7 @@ const EVENT = { random: (v, r) => v.event.opts.filter(o => !o.off && o.op !== 's
 function reply(v, r, random) {
   const l = v.gather.replies; if (random) return l[Math.floor(r() * l.length)];
   const by = new Map(v.people.map(p => [p.id, p])); let top = l[0], val = -99;
-  for (const a of l) { const d = new Map(a.fx); if (!a.block) for (const [id, x] of v.gather.hits) d.set(id, (d.get(id) || 0) + x); let s = r() * 0.05; for (const [id, x] of d) s += worth(by.get(id).side, x); if (a.risk) s *= 0.4; if (s > val) { val = s; top = a; } }
+  for (const a of l) { const d = new Map(a.fx); for (const [id, x] of a.hits) d.set(id, (d.get(id) || 0) + x); let s = r() * 0.05; for (const [id, x] of d) s += worth(by.get(id).side, x); if (a.risk) s *= 0.4; if (s > val) { val = s; top = a; } }
   return top;
 }
 // nothing the player has not found out may be in the view

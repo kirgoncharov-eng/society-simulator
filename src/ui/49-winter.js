@@ -139,7 +139,7 @@ addEventListener('keydown', ev => {
 /* --- drawing --- */
 const winClamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const winGrain = v => `${measW(v)} зерна`;
-const winRiskW = r => r ? `<span class="wn-risk r${r}">риск попасться: ${r} из 6</span>` : '';
+const winRiskW = (r, w = 'попасться') => r ? `<span class="wn-risk r${r}">риск ${esc(w)}: ${r} из 6</span>` : '';
 const winGainW = (p, d) => { const to = winClamp(p.side + d, -3, 3); return to === p.side ? '' : `<span class="wn-gain ${WIN_SIDE(d)}">${d > 0 ? '▲' : '▼'} ${esc(winStand(to))}</span>`; };
 const winStand = s => ({ 3: 'горой за вас', 2: 'твёрдо за вас', 1: 'скорее за вас', 0: 'ещё решает', '-1': 'скорее за вождя', '-2': 'твёрдо за вождя', '-3': 'горой за вождя' })[s];
 const winPips = s => `<i class="wn-pips" aria-hidden="true">${[1, 2, 3].map(i => `<b class="${Math.abs(s) >= i ? WIN_SIDE(s) : ''}"></b>`).join('')}</i>`;
@@ -168,12 +168,13 @@ function winHead(v) {
     <button type="button" class="wn-mini" data-wn="help">Как играть</button><button type="button" class="wn-mini" data-wn="exit">Выйти</button></header>`;
 }
 const winBtn = (a, p, main) => `<button type="button" class="wn-act${a.bad ? ' bad' : ''}" data-wn="act:${a.op}:${a.to || 0}"${a.off ? ' disabled' : ''}${main ? ' data-main' : ''}>
-  <span class="wn-l">${esc(a.label)}</span><span class="wn-r">${a.cost ? `<span class="wn-cost">${esc(measW(a.cost))}</span>` : ''}${p && a.gain ? winGainW(p, a.gain) : ''}${winRiskW(a.risk)}</span>${a.off || a.note ? `<small>${esc(a.off || a.note)}</small>` : ''}</button>`;
+  <span class="wn-l">${esc(a.label)}</span><span class="wn-r">${a.cost ? `<span class="wn-cost">${esc(measW(a.cost))}</span>` : ''}${p && a.gain ? winGainW(p, a.gain) : ''}${winRiskW(a.risk, a.miss)}</span>${a.off || a.note ? `<small>${esc(a.off || a.note)}</small>` : ''}</button>`;
 function winCoach(v) {
   if (v.ph === 'day') {
     if (v.week === 1) { const p = v.chief[0] && v.people.find(x => x.id === v.chief[0].to); return p ? `Начните с ${winGen(p)}: туда уже собрался вождь. Поговорите первым — и подарок вождя не подействует, а вы узнаете, чего человек хочет.` : 'Нажмите на человека и поговорите: узнаете, чего он хочет.'; }
     if (v.leaks === 1 && v.people.some(p => p.hot)) return 'Кто-то из ваших доносит. Глаз на портрете: этот человек мог слышать. Проверить можно выдумкой днём или по следу ночью.';
-    return v.for >= v.need ? 'Голосов уже хватает. Можно ударить сейчас, а можно укрепить своих: вождь ещё переманит тех, кто нетвёрд.' : 'Один день — одно дело. Нажмите на человека, чтобы увидеть, что можно сделать.';
+    if (v.for < v.need - 1 && v.free.some(x => x.op === 'face')) return 'Голосов мало, а весна близко. Можно рискнуть: выйти к вождю один на один.';
+    return v.for >= v.need ? v.firm >= v.need ? 'Твёрдых голосов хватает. Можно созвать сход сейчас.' : 'Голосов хватает, но они нетвёрдые. На сходе вождь позовёт таких по имени. Исполните просьбу, сохраните тайну — и человек устоит.' : 'Один день — одно дело. Нажмите на человека, чтобы увидеть, что можно сделать.';
   }
   if (v.week === 1) return 'Ночью вас не должны видеть. Проследите за кем-нибудь: почти у каждого есть тайна, а тайна — это козырь.';
   return 'Одна ночь — одно дело. Чем больше риск, тем скорее вождь узнает.';
@@ -183,6 +184,7 @@ function winPersonHtml(v, p) {
   if (c && (v.ph === 'day')) know.push(`<li class="warn">${winSvg(c.icon)}<span><b>${esc(c.text)}.</b> ${c.hit < 0 ? `Станет: ${esc(winStand(winClamp(p.side + c.hit, -3, 3)))}. ` : c.hit > 0 ? 'Это только разозлит. ' : ''}${esc(c.hint)}</span></li>`);
   if (!p.lock) know.push(`<li>${winSvg('heart')}<span>${p.want ? `Хочет${p.want.startsWith('чтобы') ? ',' : ''} <b>${esc(p.want)}</b>${p.wantDone ? '. Вы это сделали' : ''}` : 'Чего хочет: <i>пока не знаете</i>'}</span></li>`,
     `<li>${winSvg('key')}<span>${p.secret ? `<b>${esc(p.secret.charAt(0).toUpperCase() + p.secret.slice(1))}</b>${p.sUsed === 'press' ? '. Вы прижали этим' : p.sUsed === 'keep' ? '. Вы обещали молчать' : ''}` : p.empty ? 'Тайн нет: вы проверили' : 'Что скрывает: <i>пока не знаете</i>'}</span></li>`);
+  if (!p.lock && p.side > 0) { const T = { слово: 'вы сделали, о чём просил{и|а}', тайна: 'вы молчите о тайне', правда: 'знает правду о вожде', друг: 'рядом друг, который за вас горой' }, l = p.ties.map(t => T[t].replace('{и|а}', p.sex === 'f' ? 'а' : '')); know.push(`<li${p.pull <= -3 ? ' class="warn"' : ''}>${winSvg('link')}<span>${l.length ? `Держится за вас: ${esc(l.join('; '))}` : p.fear ? 'С вами из страха. На сходе вождь вернёт его легко'.replace('его', p.sex === 'f' ? 'её' : 'его') : 'Держаться за вас пока нечем: на сходе вождь легко переманит'}</span></li>`); }
   if (p.hot) know.push(`<li class="warn">${winSvg('eye')}<span>Мог${p.sex === 'f' ? 'ла' : ''} донести вождю</span></li>`); else if (p.clean) know.push(`<li>${winSvg('eye')}<span>Вождю не доносит</span></li>`); else if (p.cold && v.leaks) know.push(`<li>${winSvg('eye')}<span>Слышал${p.sex === 'f' ? 'а' : ''} о ваших делах, и вождь ничего не узнал</span></li>`);
   if (!p.lock) know.push(`<li>${winSvg('link')}<span>Каждый день видится: ${esc(p.near.join(', '))}. Если встанет за вас твёрдо, потянет за собой</span></li>`);
   return `<div class="wn-who"><span class="wn-por">${winPort(p.id, 'b')}</span><div><h2>${esc(p.name)}</h2><p>${esc(p.age)} · <b>${esc(p.temper)}</b>${p.tie ? ` · ${esc(p.tie)}` : ''}</p>${winPips(p.side)} <span class="wn-st ${WIN_SIDE(p.side)}">${esc(p.stand)}</span></div><button type="button" class="wn-x" data-wn="back" aria-label="Закрыть">×</button></div>
@@ -193,10 +195,11 @@ function winSideHtml(v) {
   if (v.ph === 'event') { const e = v.event; return `<div class="wn-who"><span class="wn-por">${winPort(e.face, 'e')}</span><div><h2>${esc(e.title)}</h2></div></div><p class="wn-text">${esc(e.text)}</p><div class="wn-acts">${e.opts.map(a => winBtn({ ...a, to: 0 })).join('')}</div>`; }
   if (v.ph === 'gather') {
     const G = v.gather, nm = id => v.people.find(p => p.id === id)?.name || '';
+    const net = a => { const m = new Map(a.fx); for (const [id, d] of a.hits) m.set(id, (m.get(id) || 0) + d); return [...m].filter(x => x[1]).sort((p, q) => p[1] - q[1]); };
     const chip = l => l.map(([id, d]) => `<span class="wn-chip ${WIN_SIDE(d)}">${esc(nm(id))} ${d > 0 ? '+' : '−'}${Math.abs(d)}</span>`).join('');
-    return `<div class="wn-who"><span class="wn-por">${winPort(v.L, 'c')}</span><div><small>Слово вождя, ${G.round + 1} из 3</small><h2>${esc(v.Lname)} ${esc(G.name)}</h2></div></div><p class="wn-text">${esc(G.text)}</p>
-      ${G.hits.length ? `<p class="wn-tip">Это заденет: ${chip(G.hits)}</p>` : '<p class="wn-tip">Никого это не задело.</p>'}
-      <h4>Что скажете вы?</h4><div class="wn-acts">${G.replies.map(a => `<button type="button" class="wn-act" data-wn="act:${a.op}:0"><span class="wn-l">${esc(a.label)}</span><span class="wn-r">${a.risk ? `<span class="wn-risk r4">не поверят: ${a.risk} из 6</span>` : ''}${a.block && G.hits.length ? '<span class="wn-block">отбивает слова вождя</span>' : ''}</span>${a.fx.length ? `<span class="wn-chips">${chip(a.fx)}</span>` : ''}${a.note ? `<small>${esc(a.note)}</small>` : ''}</button>`).join('')}</div>`;
+    return `<div class="wn-who"><span class="wn-por">${winPort(v.L, 'c')}</span><div><small>Слово вождя, ${G.round + 1} из 3</small><h2>${esc(v.Lname)} ${esc(G.name)}</h2></div></div><p class="wn-text">${esc(G.text)}</p>${G.call ? `<p class="wn-text wn-call"><span class="wn-por">${winPort(G.who, 'g')}</span><span>${esc(G.call)}</span></p>` : ''}
+      ${G.hits.length ? `<p class="wn-tip">Если промолчать об этом: ${chip(G.hits)}</p>` : '<p class="wn-tip">Никого это не задело.</p>'}
+      <h4>Что скажете вы?</h4><div class="wn-acts">${G.replies.map(a => `<button type="button" class="wn-act" data-wn="act:${a.op}:0"><span class="wn-l">${esc(a.label)}</span><span class="wn-r">${a.risk ? `<span class="wn-risk r4">не поверят: ${a.risk} из 6</span>` : ''}${G.hits.length && !a.hits.length ? '<span class="wn-block">отбивает всё</span>' : a.block && a.hits.length < G.hits.length ? '<span class="wn-block">отбивает часть</span>' : ''}</span>${net(a).length ? `<span class="wn-chips">${chip(net(a))}</span>` : ''}${a.note ? `<small>${esc(a.note)}</small>` : ''}</button>`).join('')}</div>`;
   }
   const p = WIN.sel && v.people.find(x => x.id === WIN.sel); if (p) return winPersonHtml(v, p);
   return `<h2>${v.ph === 'night' ? 'Ночь. Что вы сделаете?' : 'День. К кому пойдёте?'}</h2><p class="wn-text">${esc(winCoach(v))}</p>
@@ -236,7 +239,7 @@ function winEndHtml(v) {
     <div class="wn-row wn-pl"><small>Другая деревня:</small>${P.map((p, i) => i === WIN.place ? '' : `<button type="button" class="wn-mini" data-wn="place:${i}">${esc(p.name)} <small>${p.hard}</small></button>`).join('')}</div></div>`;
 }
 function winHelpHtml() {
-  return `<div class="wn-over"><article class="wn-card"><h2>Как играть</h2><ul class="wn-help"><li><b>Цель.</b> На весеннем сходе за вас должно встать больше половины деревни.</li><li><b>День.</b> Одно дело при свете: поговорить, помочь, пообещать. Сначала узнайте, чего человек хочет.</li><li><b>Ночь.</b> Одно дело в темноте: проследить, шепнуть, собрать улики на вождя. Могут увидеть.</li><li><b>Вождь.</b> Вы заранее видите, к кому он собрался. Успеете раньше — его ход пропадёт.</li><li><b>Характер.</b> Робкого можно прижать, гордого нельзя. Жадного купите вы, но и вождь тоже.</li><li><b>Доносчик.</b> Один из тех, кто вам улыбается, рассказывает всё вождю. На сходе он проголосует против.</li></ul><button type="button" class="wn-go" data-wn="help" data-main>Понятно</button></article></div>`;
+  return `<div class="wn-over"><article class="wn-card"><h2>Как играть</h2><ul class="wn-help"><li><b>Цель.</b> На весеннем сходе за вас должно встать больше половины деревни.</li><li><b>День.</b> Одно дело при свете: поговорить, помочь, пообещать. Сначала узнайте, чего человек хочет.</li><li><b>Ночь.</b> Одно дело в темноте: проследить, шепнуть, собрать улики на вождя. Могут увидеть.</li><li><b>Вождь.</b> Вы заранее видите, к кому он собрался. Успеете раньше — его ход пропадёт.</li><li><b>Характер.</b> Робкого можно прижать, гордого нельзя. Жадного купите вы, но и вождь тоже.</li><li><b>Сход.</b> Вождь трижды позовёт кого-то из ваших по имени. Устоит тот, кого что-то с вами связывает: исполненная просьба, сохранённая тайна. Страх не держит.</li><li><b>Доносчик.</b> Один из тех, кто вам улыбается, рассказывает всё вождю. На сходе он проголосует против.</li></ul><button type="button" class="wn-go" data-wn="help" data-main>Понятно</button></article></div>`;
 }
 function winDraw() {
   const el = winRoot(); if (!WIN.on) return;
@@ -255,7 +258,7 @@ function winDraw() {
   else if (v) {
     const G = v.gather, news = v.ph === 'day' || v.ph === 'event' || v.ph === 'gather' ? v.morning : [];
     html = `${winHead(v)}<main class="wn-main"><div class="wn-left">
-      ${v.ph === 'gather' ? '' : `<div class="wn-plan"><span class="wn-por">${winPort(v.L, 'l')}</span><div><small>${v.ph === 'day' ? 'Что задумал вождь на этой неделе' : 'Вождь на этой неделе'}</small>${v.chief.map(c => `<p>${winSvg(c.icon)}<span><b>${esc(c.text)}.</b> ${v.ph === 'day' ? esc(c.hint) : c.beat ? 'Вы успели раньше.' : ['guard', 'away', 'fooled'].includes(c.k) ? esc(c.hint) : 'Это уже случилось.'}</span></p>`).join('')}</div></div>`}
+      ${v.ph === 'gather' ? '' : `<div class="wn-plan"><span class="wn-por">${winPort(v.L, 'l')}</span><div><small>${v.ph === 'day' ? 'Что задумал вождь на этой неделе' : 'Вождь на этой неделе'}</small>${v.chief.map(c => `<p>${winSvg(c.icon)}<span><b>${esc(c.text)}.</b> ${v.ph === 'day' ? esc(c.hint) : c.beat ? 'Вы успели раньше.' : ['guard', 'away', 'fooled', 'grief', 'shame'].includes(c.k) ? esc(c.hint) : 'Это уже случилось.'}</span></p>`).join('')}</div></div>`}
       ${news.map(t => `<p class="wn-news">${esc(t)}</p>`).join('')}
       ${winStageHtml(v, G && G.hits)}</div><aside class="wn-side">${WIN.note ? `<p class="wn-news">${esc(WIN.note)}</p>` : ''}${winSideHtml(v)}</aside></main>${WIN.res ? winResHtml() : ''}`;
   }
