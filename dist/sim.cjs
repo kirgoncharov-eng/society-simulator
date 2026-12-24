@@ -23153,7 +23153,7 @@ sceneAdd({
     const g = S._g.get(c.g);
     c.vn = clamp(Math.round(a.wealth * 0.3), 2, 12); c.gn = clamp(Math.round(a.wealth * 0.12), 1, 5); c.vnT = fmtM(c.vn); c.gnT = fmtM(c.gn); c.have = fmtM(a.wealth);
     c.wit = g.members.map(id => S._a.get(id)).filter(m => m && m.age >= 20 && m.id !== a.id && m.id !== g.leader).sort((x, y) => (y.status || 0) - (x.status || 0) || x.id - y.id).slice(0, 6).map(m => m.id);
-    c.rich = a.wealth >= c.vn * 3 ? 1 : 0;
+    c.rich = a.wealth >= 10 ? 1 : 0; // enough till the next harvest (the vow is a rounded share of the same store: measured by it, 11.2 was rich and 11.9 poor)
   },
   title: 'Сход в «{=gname}»: общий амбар тощ, а зима впереди',
   why: (S, c) => [`в общем амбаре ${c.store} на ${c.n} едоков${c.was ? `, а год назад было ${c.was}` : ''}`, '{head} просит каждый двор дать, что может, до весны', `у вас ${c.have}`],
@@ -23164,7 +23164,7 @@ sceneAdd({
     { id: 'b', label: 'Отсыпать {=gnT} сразу', then: 'Меньше, зато без слова и сразу в амбар.',
       do: [['store', 'hero', '=gn'], ['trust', 'head', 'hero', 0.04], ['trustAll', '=wit', 'hero', 0.02], ['rep', 'hero', 0.01]],
       say: '{hero} сразу отсыпает в общий амбар {=gnT} зерна' },
-    { id: 'c', label: 'Сказать, что своим детям нужнее', then: (S, c) => c.rich ? 'Люди знают ваши закрома: так говорить — нажить пересуды.' : 'Правда: у вас и самих негусто.',
+    { id: 'c', label: 'Сказать, что своим детям нужнее', then: (S, c) => c.rich ? 'Люди знают ваши закрома: так говорить — нажить пересуды.' : 'Правда: до новой жатвы вам самим едва хватит.',
       do: (S, c) => c.rich ? [['trust', 'head', 'hero', -0.05], ['trustAll', '=wit', 'hero', -0.02], ['rep', 'hero', -0.02]] : [],
       say: (S, c) => c.rich ? '{hero} на сходе не даёт ничего, и по деревне идут пересуды о полных закромах' : '{hero} на сходе говорит, что своим детям хлеба едва хватает' }
   ],
@@ -23350,18 +23350,22 @@ sceneVoices('rival.harm', [
 
 /* talk at the well */
 sceneVoices('well.talk', [
-  { title: '{friend} мнётся и наконец говорит: {foe} говорит о вас плохо',
+  { if: (S, c) => !c.home, title: '{friend} мнётся и наконец говорит: {foe} говорит о вас плохо',
     why: (S, c) => ['рассказывают, что вы считаете чужое зерно лучше своего', c.cause ? `началось вот с чего: ${sceneQuote(c.cause)}` : 'с чего началось, {friend} не знает', '{friend} просит не говорить, от кого вы узнали'],
     then: { a: 'При вас или повторит, или нет. {friend} в любом случае будет смотреть в землю.', d: 'Слова как вода: утекут. Или размоют.' },
     say: { 'a+': '{hero} подходит к колодцу и ждёт. {foe} долго набирает воду и уходит с полупустым ведром', 'a-': '{foe} только этого и ждал{foe?|а}: повторяет всё, да ещё с припевом', 'b+': 'К середине кувшина {hero} и {foe} уже ругают кого-то третьего', c: '{hero} рассказывает о {foe.pre} историю. К вечеру она возвращается вдвое длиннее', d: '{hero} пожимает плечами. {friend}, кажется, ждал{friend?|а} большего' } },
-  { title: '{foe} показывает у колодца, как вы ходите',
+  { if: (S, c) => !c.home, title: '{foe} показывает у колодца, как вы ходите',
     why: (S, c) => ['{friend} уверяет, что получается похоже, и просит прощения за смех', c.cause ? `{foe?ему|ей} есть за что: ${sceneQuote(c.cause)}` : 'за что {foe?он|она} вас так, не помнит уже никто', 'дети теперь тоже так ходят'],
     label: { a: 'Прийти и попросить показать ещё раз', c: 'Показать у колодца, как ходит {foe}' }, then: { c: 'Смешно выйдет обязательно. Кому именно — увидите.' },
     say: { 'a+': '{foe} при {hero.pre} ходить как {hero} не хочет. Смеются теперь над {foe.ins}', 'a-': '{foe} показывает ещё раз, лучше прежнего. {hero} узнаёт себя', 'b+': 'За кувшином {foe} признаётся, что походка у {hero.gen} не хуже прочих. Ссоре конец', c: '{hero} показывает, как ходит {foe}. Дети в восторге, {foe} — нет', d: '{hero} проходит мимо колодца своей походкой' } },
-  { title: 'Разговор у колодца смолкает, когда вы подходите',
+  { if: (S, c) => !c.home, title: 'Разговор у колодца смолкает, когда вы подходите',
     why: (S, c) => ['{friend} потом догоняет вас и пересказывает: говорил{foe?|а} {foe}', c.cause ? `вспоминали старое: ${sceneQuote(c.cause)}` : 'поминали вас, и не добром', 'дослушали бы до конца, да вы пришли за водой'],
     label: { a: 'Вернуться и спросить, на чём остановились' },
-    say: { 'a+': '«Ни на чём», — отвечает {foe} и роняет ведро. Остальные вспоминают про дела', 'a-': '{foe} охотно продолжает с того же места. Остальным неловко, но интересно', 'b-': '{foe} пьёт молча, благодарит за кувшин и ни от чего не отказывается', d: '{hero} набирает воду. За спиной разговор начинается снова' } }
+    say: { 'a+': '«Ни на чём», — отвечает {foe} и роняет ведро. Остальные вспоминают про дела', 'a-': '{foe} охотно продолжает с того же места. Остальным неловко, но интересно', 'b-': '{foe} пьёт молча, благодарит за кувшин и ни от чего не отказывается', d: '{hero} набирает воду. За спиной разговор начинается снова' } },
+  { if: (S, c) => c.home, title: '{friend} гасит огонь и говорит в темноте: {foe} опять о вас', // the wife or the husband tells it at home
+    why: (S, c) => ['у колодца рассказывают, что вы считаете чужое зерно лучше своего', c.cause ? `началось вот с чего: ${sceneQuote(c.cause)}` : 'с чего началось, дома тоже не знают', '{friend} злится за двоих: ругают вас, а за водой ходить {friend?ему|ей}'],
+    then: { a: 'При вас или повторит, или нет. {friend} пойдёт с вами и встанет рядом.', d: 'Слова как вода: утекут. Дома, правда, ещё поговорят.' },
+    say: { 'a+': '{foe} видит {hero.acc} и {friend.acc} вдвоём и вспоминает, что {foe?его|её} ждут дома', 'a-': '{foe} повторяет всё слово в слово. {friend} отвечает раньше, чем {hero}, и слышно это у реки' } }
 ]);
 
 /* two neighbours at odds */
@@ -23658,7 +23662,7 @@ sceneAdd({
     const foe = ms.filter(m => m.id !== a.spouse && bad(m) >= 0.2 && !echoMem(S, `well:${m.id}`)).sort((x, y) => bad(y) - bad(x) || x.id - y.id)[0]; if (!foe) return null;
     const fr = ms.filter(m => m !== foe && trustOf(S, m, a) >= 0.05 && !kin(m, foe)).sort((x, y) => trustOf(S, y, a) - trustOf(S, x, a) || x.id - y.id)[0]; if (!fr) return null;
     const b = bondOf(foe, a);
-    return { foe: foe.id, friend: fr.id, sk: yardSk(S, foe.id), cause: b && BOND_W[b[0]] < 0 && b[3] ? b[3] : '', adults: yardIds(S, a, [foe.id, fr.id]) };
+    return { foe: foe.id, friend: fr.id, home: fr.id === a.spouse ? 1 : 0, sk: yardSk(S, foe.id), cause: b && BOND_W[b[0]] < 0 && b[3] ? b[3] : '', adults: yardIds(S, a, [foe.id, fr.id]) };
   },
   roles: { hero: 'hero', friend: (S, c) => c.friend, foe: (S, c) => c.foe },
   prep(S, c) { S.scenes.mem[`well:${c.foe}`] = 1; },
@@ -24944,7 +24948,7 @@ function kidRoll(S, k, g, carer, hungry, r, pd) {
   const heal = kidHealer(S, k, g), sitter = mo && mo.group === a.group ? mo : null;
   const opts = [];
   if (heal && a.wealth >= KID_HEAL_PRICE) opts.push(['heal', `Позвать знахарку ${nameCase(heal, 'accusative')}: ${fmtM(KID_HEAL_PRICE)} из вашего запаса`, `Со знахаркой выживают семеро детей из десяти.`]);
-  if (sitter) opts.push(['sit', `${sitter.id === a.id ? 'Сидеть' : `Жене ${nameCase(sitter, 'dative')} сидеть`} с ребёнком ${KID_SIT_DAYS} дней, не выходя на работу`, `Когда мать рядом, выживают шестеро из десяти. ${KID_SIT_DAYS} дней ${sitter.id === a.id ? 'вы не работаете' : `${sitter.name} не работает`}.`]);
+  if (sitter) opts.push(['sit', `${sitter.id === a.id ? 'Сидеть' : `${fem(sitter, 'Мужу', 'Жене')} ${nameCase(sitter, 'dative')} сидеть`} с ребёнком ${KID_SIT_DAYS} дней, не выходя на работу`, `Когда ${fem(sitter, 'отец', 'мать')} рядом, выживают шестеро из десяти. ${KID_SIT_DAYS} дней ${sitter.id === a.id ? 'вы не работаете' : `${sitter.name} не работает`}.`]);
   opts.push(['fate', 'Положиться на судьбу', 'Без помощи выживает один ребёнок из двух.']);
   ask(S, 'kid', { title: `Хворает ваш${k.sex === 'f' ? 'а' : ''} ${word}, ${kidAgeWord(S, k)}`, ill: n, def: 'fate', healer: heal ? heal.id : undefined, sitter: sitter ? sitter.id : undefined,
     why: [...why.slice(0, 3), heal && a.wealth < KID_HEAL_PRICE ? `на знахарку нужно ${fmtM(KID_HEAL_PRICE)}, у вас ${fmtM(Math.max(0, a.wealth))}` : !heal ? 'знахарки в деревне нет' : ''].filter(Boolean), opts });
@@ -24980,7 +24984,7 @@ function kidIllDay(S) {
     S.stats.kidIll = S.stats.kidIll || { ill: 0, died: 0, heal: 0, sit: 0, fate: 0 };
     S.stats.kidIll.ill++; S.stats.kidIll[I.opt]++; if (dies) S.stats.kidIll.died++;
     const mo = S._a.get(k.mo), fa = S._a.get(k.fa), g = S._g.get(k.g), H = S.hero, me = H && [mo, fa].find(p => p && p.id === H.id);
-    const by = I.by && S._a.get(I.by), help = I.opt === 'heal' ? `знахарка ${by ? by.name : ''} не отходила от больного`.replace('  ', ' ') : I.opt === 'sit' ? `${by && me && by.id === me.id ? 'вы сидели' : `мать${by ? ` ${by.name}` : ''} сидела`} с ребёнком` : 'помощи не звали';
+    const by = I.by && S._a.get(I.by), help = I.opt === 'heal' ? `знахарка ${by ? by.name : ''} не отходила от больного`.replace('  ', ' ') : I.opt === 'sit' ? `${by && me && by.id === me.id ? 'вы сидели' : `${by ? fem(by, 'отец', 'мать') : 'мать'}${by ? ` ${by.name}` : ''} ${by ? fem(by, 'сидел', 'сидела') : 'сидела'}`} с ребёнком` : 'помощи не звали';
     if (dies) { S.kids.splice(S.kids.indexOf(k), 1); kidDeath(S, k, mo, fa, kidAge(S, k), g, !!I.hungry, help); continue; }
     delete k.ill;
     if (me) heroLife(S, 'kid', `${kidWord(S, k)[0].toUpperCase()}${kidWord(S, k).slice(1)} ${nameCase(me, 'genitive')} поправляется`, { who: [mo && mo.id, fa && fa.id].filter(Boolean), gs: g ? [g.id] : undefined, x: k.x, y: k.y, why: sent([help, `хворь была: ${I.why.slice(0, 2).join(', ')}`]), kid: k.sex });
