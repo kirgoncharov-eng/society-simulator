@@ -180,10 +180,12 @@ function plainEffects(S, sc, eff) {
     else if (k === 'find') { if (A === hero) grain += num(e[2]); }
     else if (k === 'herd') { const n = num(e[3]); if (n) add(`${A === hero ? '−' : '+'}${n} ${pl(n, 'голова скота', 'головы скота', 'голов скота')}`, A === hero ? 'pay' : 'gain'); }
     else if (k === 'trust') { if (B === hero && A !== hero && A != null) folk[A] = (folk[A] || 0) + num(e[3]); }
-    else if (k === 'trustAll') { if (B === hero) crowd += num(e[3]); }
+    else if (k === 'trustAll') { // one or two are named; the village speaks only when there are more; nobody — nothing to say
+      const w = (sceneVal(sc, e[1]) || []).filter(i => i !== hero && S._a.has(i)); if (B !== hero) continue; if (w.length > 2) crowd += num(e[3]); else for (const i of w) folk[i] = (folk[i] || 0) + num(e[3]); }
     else if (k === 'rep') { if (A === hero) crowd += num(e[2]); }
     else if (k === 'bond') { if (B === hero && A != null && PLAIN_BOND[e[3]]) bonds[A] = e[3]; else if (A === hero && e[3] === 'debt' && B != null && S._a.has(B)) add(`вы будете в долгу у ${nameCase(S._a.get(B), 'genitive')}`, 'word'); }
-    else if (k === 'vow' || k === 'word' && id(e[2]) === hero) add('вы дадите обещание', 'word');
+    else if (k === 'vow') { if (A !== hero) { if (S._a.has(A)) add(`обещание даст ${S._a.get(A).name}`, ''); } else { add('вы дадите обещание', 'word'); const v = num(e[3].v); if (v) add(`обещано ${fmtM(v)}, сейчас у вас ${fmtM(has)}`, v > has ? 'bad' : 'word'); } }
+    else if (k === 'word' && id(e[2]) === hero) add('вы дадите обещание', 'word');
     else if (k === 'oathGrain') { const v = num(e[3]); if (A === hero) add(`вернуть потом ${fmtM(v)}`, 'word'); else if (B === hero) add(`вернут потом ${fmtM(v)}`, 'word'); }
     else if (k === 'silence') add('вы обещаете молчать', 'word');
     else if (k === 'reveal') add('тайна выйдет наружу', 'word');

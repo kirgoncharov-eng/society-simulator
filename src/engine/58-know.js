@@ -61,7 +61,8 @@ function heroDay(S) {
 }
 // ИВ1 «Вы в летописи»: the family moments the chronicle does not keep — a child born, a child dead, a husband, a wife
 // or a grown child dead — written as a page of the hero's own memory, never into the world's archive (a hero who only
-// looks must not change the world). The ids are negative, so they never meet the world's event ids; the page reads
+// looks must not change the world). «text» is about him, «you» is for him: the card the player reads the same day says «ваш
+// сын», the page an heir turns over years later says whose. The ids are negative, so they never meet the world's event ids; the page reads
 // them through the same memory as the events he took part in. Every hook is behind S.hero and draws no random number.
 const LIFE_DIED = { sick: 'болезнь', death: 'старость', burnout: 'истощение и голод', war: 'бой', plague: 'мор', drown: 'река: утонул при переправе', lostAtSea: 'море: ушёл на лодке и не вернулся', killed: 'убийство', beast: 'зверь' };
 function heroLife(S, type, text, o) {
@@ -73,20 +74,22 @@ function heroLife(S, type, text, o) {
 }
 const lifeKids = (S, id) => (S.kids || []).filter(k => k.mo === id || k.fa === id).length + S.agents.filter(a => a.mother === id || a.father === id).length;
 // a child is born to the hero (he or she is the mother or the father)
-function heroLifeBirth(S, mo, fa, sex) {
+function heroLifeBirth(S, mo, fa, sex, k) {
   const H = S.hero, me = H && (mo.id === H.id ? mo : fa && fa.id === H.id ? fa : null); if (!me) return;
-  const g = mo.group && S._g.get(mo.group), n = lifeKids(S, me.id);
-  heroLife(S, 'birth', `У ${nameCase(me, 'genitive')} рождается ${sex === 'f' ? 'дочь' : 'сын'}`, { who: [mo.id, fa && fa.id].filter(Boolean), gs: g ? [g.id] : undefined, x: mo.x, y: mo.y,
-    why: sent([`мать — ${mo.name}${fa ? `, отец — ${fa.name}` : ''}`, g ? `${sex === 'f' ? 'родилась' : 'родился'} в «${g.name}»` : '', `детей у вас теперь ${n}`]), kid: sex });
+  const g = mo.group && S._g.get(mo.group), n = lifeKids(S, me.id); kidNamesDay(S);
+  heroLife(S, 'birth', `У ${nameCase(me, 'genitive')} рождается ${sex === 'f' ? 'дочь' : 'сын'}${kidNm(k)}`, { who: [mo.id, fa && fa.id].filter(Boolean), gs: g ? [g.id] : undefined, x: mo.x, y: mo.y,
+    why: sent([`мать — ${mo.name}${fa ? `, отец — ${fa.name}` : ''}`, g ? `${sex === 'f' ? 'родилась' : 'родился'} в «${g.name}»` : '', `детей у вас теперь ${n}`]), kid: sex, you: `У вас ${sex === 'f' ? 'родилась дочь' : 'родился сын'}`, born: k ? [k.t, k.mo] : undefined,
+    youWhy: `${me === mo ? (fa ? `Отец, ${fa.name}, рассказывает об этом уже третьему соседу.` : 'Соседки принесли хлеб и советы.') : `${mo.name} спит, ребёнок кричит на всю деревню.`} ${n < 2 ? 'Это ваш первый ребёнок.' : `Детей у вас теперь ${['', '', 'двое', 'трое', 'четверо', 'пятеро', 'шестеро', 'семеро'][n] || n}.`}` });
 }
 // a child of the hero (or one he took in) dies before growing up; the reasons are the ones the world weighed that day
 function heroLifeKid(S, k, mo, fa, age, g, hungry, help) {
   const H = S.hero, me = H && [mo, fa].find(p => p && p.id === H.id); if (!me) return;
   const own = k.mo0 === undefined, word = k.sex === 'f' ? (own ? 'дочь' : 'приёмная дочь') : (own ? 'сын' : 'приёмный сын');
   const why = [g && g.sick ? 'в деревне мор' : '', hungry ? 'в доме не хватило хлеба: кормить было нечем' : '', g && g.thirst ? 'в деревне нет воды' : '', g && (g.dirty || 0) > 0.3 ? 'вода в деревне грязная' : '',
-    g && !g.home ? 'семья без своей деревни, в пути' : '', age < 1 ? 'первый год для младенца самый опасный' : age < 5 ? 'малые дети болеют часто' : '', help ? `${help}, но не помогло` : ''].filter(Boolean);
-  heroLife(S, 'death', `Умирает ${word} ${nameCase(me, 'genitive')}${age < 1 ? ', младенцем' : `, ${yrs(Math.floor(age))}`}`, { who: [mo && mo.id, fa && fa.id].filter(Boolean), gs: g ? [g.id] : undefined, x: k.x, y: k.y,
-    why: sent(why.length ? why : ['детская болезнь']), kid: k.sex, hungry: hungry || undefined });
+    g && !g.home ? 'семья без своей деревни, в пути' : '', age < 1 ? 'первый год для младенца самый опасный' : age < 5 ? 'малые дети болеют часто' : '', help ? (help === KID_NOHELP ? help : `${help}, но не помогло`) : ''].filter(Boolean);
+  heroLife(S, 'death', `Умирает ${kidNm(k) ? `${kidNm(k).trim()}, ` : ''}${word} ${nameCase(me, 'genitive')}${age < 1 ? ', младенцем' : `, ${yrs(Math.floor(age))}`}`, { who: [mo && mo.id, fa && fa.id].filter(Boolean), gs: g ? [g.id] : undefined, x: k.x, y: k.y,
+    why: sent(why.length ? why : ['детская болезнь']), kid: k.sex, hungry: hungry || undefined,
+    you: `${k.sex === 'f' ? 'Умерла ваша' : 'Умер ваш'} ${word}${kidNm(k)}${age < 1 ? `. ${k.sex === 'f' ? 'Ей' : 'Ему'} не было и года` : `, ${yrs(Math.floor(age))}`}` });
 }
 // the hero's husband, wife or grown child dies (called before the world forgets the dead)
 function heroLifeDeath(S, a, why) {
@@ -95,7 +98,7 @@ function heroLifeDeath(S, a, why) {
   const spouse = me.spouse === a.id, child = a.mother === H.id || a.father === H.id; if (!spouse && !child) return;
   const word = spouse ? (a.sex === 'f' ? 'жена' : 'муж') : (a.sex === 'f' ? 'дочь' : 'сын'), g = a.group && S._g.get(a.group);
   const cause = (LIFE_DIED[why] || 'болезнь').replace('утонул', fem(a, 'утонул', 'утонула')).replace('ушёл', fem(a, 'ушёл', 'ушла')).replace('не вернулся', fem(a, 'не вернулся', 'не вернулась'));
-  heroLife(S, 'death', `Умирает ${word} ${nameCase(me, 'genitive')} ${a.name}`, { who: [a.id], gs: g ? [g.id] : undefined, x: a.x, y: a.y, rel: spouse ? 'spouse' : 'child',
+  heroLife(S, 'death', `Умирает ${a.name}, ${word} ${nameCase(me, 'genitive')}`, { who: [a.id], gs: g ? [g.id] : undefined, x: a.x, y: a.y, rel: spouse ? 'spouse' : 'child', you: `${fem(a, 'Умер ваш', 'Умерла ваша')} ${word} ${a.name}`,
     why: sent([`причина — ${cause}`, `${fem(a, 'ему', 'ей')} было ${yrs(Math.floor(a.age || 0))}`, !spouse && g && g.id !== me.group ? `${fem(a, 'жил', 'жила')} в «${g.name}»` : '']) });
 }
 function heroSees(S, a, ev) {

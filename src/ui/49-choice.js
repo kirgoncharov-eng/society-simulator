@@ -225,6 +225,7 @@ function choiceAside() {
 function choiceTick() {
   if (!heroOn()) { yearTick(); return; }
   choiceStale();
+  if (cameTick()) return; // what came of the last answer, before the next question (49-came)
   if ($('focus').hidden && !focusEv && stopForChoice()) return;
   if ($('focus').hidden && !focusEv && CHOICE.open == null && typeof lifeStop === 'function' && lifeStop()) return; // ИВ1
   yearTick();
@@ -237,7 +238,7 @@ function choiceTick() {
     CHOICE.saidT = last.t;
     if (S.tick - last.t < 3) {
       const goneSc = last.k === 'scene' && typeof sceneHeroView === 'function' && (sceneHeroView()?.done || []).find(sc => sc.st === 'gone' && sc.ask === last.id);
-      GUIDE.toast = goneSc ? `не случилось: ${goneSc.why}` : choiceSaid(last);
+      GUIDE.toast = goneSc ? `не случилось: ${goneSc.why}` : choiceSaid(last) + cameLine(last);
       GUIDE.toastAt = S.tick; heroGuideRender(true);
     }
   }
@@ -298,6 +299,8 @@ document.addEventListener('click', async ev => {
     return;
   }
   if (!aside && !council && stageOutcome(x, label)) return; // it was played in the village: there it also ends (49-stage)
+  cameAsk(x, label, aside || council); // elsewhere the card of the outcome opens by itself (49-came)
+  if (cameNow()) return;
   if (typeof GUIDE !== 'undefined') {
     const paused = typeof heldByPlayer !== 'undefined' && heldByPlayer;
     GUIDE.toast = paused

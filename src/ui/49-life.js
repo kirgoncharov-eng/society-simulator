@@ -48,7 +48,7 @@ function lifeTick() {
     // the day the hero begins (or the heir, or a loaded game) still counts: what happened on it is not lost
     const fresh = e => e && e.t >= S.tick - 1 && e.t >= H.since;
     LIFE.q = [];
-    for (let id = -1; id >= (H.lifeId || 0); id--) if (fresh(H.mem && H.mem[id])) LIFE.q.push([id, S.tick]);
+    for (let id = -1; id >= (H.lifeId || 0); id--) if (fresh(H.mem && H.mem[id]) && H.mem[id].type !== 'grown') LIFE.q.push([id, S.tick]);
     for (let id = S.evId || 0; id > 0; id--) { const e = SIM.eventById(S, id); if (e && e.t < S.tick - 1) break; if (fresh(e) && !e.secret && lifeClaims(e)) LIFE.q.unshift([id, S.tick]); }
     Object.assign(LIFE, { key, ev: S.evId || 0, page: H.lifeId || 0 });
     LIFE.told = new Set((S.secrets || []).filter(id => H.ev[id] && H.ev[id][1] === 'told'));
@@ -56,7 +56,7 @@ function lifeTick() {
   }
   for (let id = LIFE.ev + 1; id <= (S.evId || 0); id++) { const e = SIM.eventById(S, id); if (e && !e.secret && lifeClaims(e)) LIFE.q.push([id, S.tick]); }
   LIFE.ev = S.evId || 0;
-  for (let id = LIFE.page - 1; id >= (H.lifeId || 0); id--) LIFE.q.push([id, S.tick]);
+  for (let id = LIFE.page - 1; id >= (H.lifeId || 0); id--) { const m = H.mem && H.mem[id]; if (m && m.type === 'grown') { GUIDE.toast = m.you; GUIDE.toastAt = S.tick; } else LIFE.q.push([id, S.tick]); } // a child is grown: a line, not a stop
   LIFE.page = H.lifeId || 0;
   for (const id of S.secrets || []) if (!LIFE.told.has(id) && H.ev[id] && H.ev[id][1] === 'told') { LIFE.told.add(id); LIFE.q.push([id, S.tick]); }
 }
@@ -88,20 +88,34 @@ function lifeOpts(e, a) {
   const out = [];
   if (e.id < 0 && e.type === 'death' && e.rel === 'spouse' && !a.spouse && a.age >= 16) out.push([sexW(a, 'Искать новую жену', 'Искать нового мужа'), 'data-hero-form="court"', true]);
   if (e.id < 0 && e.type === 'death' && e.hungry && !a.feedKids && heroKids(a).small.length) out.push([SIM.feedLabel(S, a), 'data-hero-cmd="feed"', false]);
-  if (e.id < 0 && e.type === 'birth' && !(S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined)) out.push(['Назвать опекуна для детей', 'data-hero-form="guardian"', true]);
+  if (e.id < 0 && e.type === 'birth' && lifeNames(e).length < 2 && !(S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined)) out.push(['Назвать опекуна для детей', 'data-hero-form="guardian"', true]);
   return out.slice(0, 2);
+}
+// the newborn has a name already; the others his parents may give him (58-kidname)
+function lifeNames(e) { const k = e.born && (S.kids || []).find(c => c.t === e.born[0] && c.mo === e.born[1]); return k ? SIM.kidNames(S, k) : []; }
+function lifeNamesHtml(e) {
+  const N = e.type === 'birth' ? lifeNames(e) : []; if (!N.length) return '';
+  const f = e.kid === 'f', it = f ? 'её' : 'его';
+  return `<div class="life-names"><p>${f ? 'Дочь' : 'Сына'} зовут <b>${esc(N[0].nm)}</b>.${N.length > 1 ? ` Можно назвать ${it} иначе:` : ''}</p>${N.slice(1).map((x, i) => `<button type="button" class="cm-btn-sec" data-life-name="${i + 1}"><b>${esc(x.nm)}</b><small>${esc(!x.by ? x.text[0].toUpperCase() + x.text.slice(1) : `Это имя предлагает ${(S._a.get(x.by) || {}).name || 'друг'}. Для ${sexW(S._a.get(x.by) || { sex: 'm' }, 'него', 'неё')} это честь, ${sexW(S._a.get(x.by) || { sex: 'm' }, 'он', 'она')} станет вам ближе`)}</small></button>`).join('')}</div>`;
 }
 function lifeCard(e) {
   const a = heroA(); if (!a) return;
   focusEv = null;
-  focusFromGame(e);
-  LIFE.shown.push({ id: e.id, t: S.tick, type: e.type, text: e.text });
+  focusFromGame(e.id < 0 && e.you ? { ...e, text: e.you, why: e.youWhy || e.why } : e); // the same day it is said to him; the page keeps the words for those who read it later
+  LIFE.shown.push({ id: e.id, t: S.tick, type: e.type, text: e.text, ...(e.id < 0 && e.you && { you: e.you }) });
   if (LIFE.shown.length > 40) LIFE.shown.shift();
   const box = $('focus'), you = lifeYou(e, a);
   LIFE.open = e; if (box.firstElementChild) box.firstElementChild.classList.add('life-moment'); // the stage plays it (49-stage)
   const meta = box.querySelector('.cm-ev-meta, em');
   const lost = warLosses(e); if (you && meta) meta.insertAdjacentHTML('afterend', `<p class="life-you">${esc(you)}${lost ? `. ${esc(lost)}` : ''}</p>`);
   const acts = box.querySelector('.cm-ev-acts, .acts'), opts = lifeOpts(e, a);
+  if (acts) acts.insertAdjacentHTML('beforebegin', lifeNamesHtml(e));
+  for (const b of box.querySelectorAll('[data-life-name]')) b.addEventListener('click', () => {
+    const x = lifeNames(e)[+b.dataset.lifeName]; if (!x) return;
+    heroOrder('name', { by: a.id, t: e.born[0], mo: e.born[1], nm: x.nm }, `назвать ${e.kid === 'f' ? 'дочь' : 'сына'} ${x.nm}`);
+    GUIDE.toast = `${e.kid === 'f' ? 'Вашу дочь' : 'Вашего сына'} зовут ${x.nm}${x.for ? `, ${x.text}` : x.by ? `. Имя ${sexW(S._a.get(x.by), 'дал', 'дала')} ${S._a.get(x.by).name}` : ''}`; GUIDE.toastAt = S.tick;
+    box.classList.remove('cm-wide'); endFocus();
+  });
   if (acts && opts.length) {
     acts.insertAdjacentHTML('afterbegin', opts.map(([label, attr], i) => `<button type="button" class="cm-btn-sec life-opt" data-life-opt="${i}" ${attr}>${esc(label)}</button>`).join(''));
     for (const b of acts.querySelectorAll('[data-life-opt]')) b.addEventListener('click', () => {

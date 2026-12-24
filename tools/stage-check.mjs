@@ -2,7 +2,7 @@
 // door, says his words, the card stands aside; the answer passes the night and the same people show what came of it; then
 // the time goes on by itself. Checked on a Mac and an iPad in 3D: everyone is seen and stands near, nothing covers anybody,
 // the camera and the panels come back; «Решить позже» takes the stage away and loses nothing; on a phone the card opens as
-// before. A moment of the family (a wedding) is played the same way; who says yes to a proposal sees the wedding at once,
+// before, and what came of the answer is told on the same card (49-came). A moment of the family (a wedding) is played the same way; who says yes to a proposal sees the wedding at once,
 // and no second card tells of it.
 // node tools/stage-check.mjs [папка для снимков]   (около минуты; нужен playwright)
 import assert from 'node:assert/strict';
@@ -27,18 +27,29 @@ async function run(name, { opt, place, id, stage }) {
   await page.evaluate(i => { window.__labWinter.leave(); document.body.classList.add('drawer-closed'); document.body.classList.remove('camp-setup'); window.__labHero(i); }, id); await page.waitForTimeout(300);
   const st = () => page.evaluate(() => window.__labStage()), cam = () => page.evaluate(() => { const V = window.__v3(); return V.cam ? [...V.cam.position.toArray(), ...V.ctl.target.toArray()].map(v => Math.round(v)) : []; });
   const ask = () => page.evaluate(() => (window.__lab().hero.asks || []).filter(x => x.k === 'scene').map(x => ({ id: x.id, title: x.title, who: x.who }))[0]);
+  // the camera is measured when it stands: right after the page opens it may still be flying to the village
+  const still = async () => { let a = await cam(); for (let i = 0; i < 30; i++) { await page.waitForTimeout(250); const b = await cam(); if (String(a) === String(b)) break; a = b; } return a; };
   // the winter against the chief may call meanwhile: not now
   const calm = async () => { for (let i = 0; i < 6; i++) { await page.evaluate(() => { if (document.body.classList.contains('winter-on')) document.querySelector('[data-wn=later]')?.click(); document.getElementById('focus').hidden = true; }); await page.waitForTimeout(150); } };
   // the days pass until somebody comes
   let x; for (let i = 0; i < 40 && !(x = await ask()); i++) await page.evaluate(async () => { document.getElementById('focus').hidden = true; try { await window.__labAdvance(1); } catch (e) { /* a day of its own */ } });
   assert.ok(x, `${name}: за сорок дней никто не пришёл`);
   const open = () => page.evaluate(id => { const e = document.createElement('button'); e.dataset.askOpen = id; document.body.appendChild(e); e.click(); e.remove(); }, x.id);
-  await calm(); const before = await cam(), day = await page.evaluate(() => window.__lab().tick);
+  await calm(); const before = await still(), day = await page.evaluate(() => window.__lab().tick);
   await open(); await page.waitForSelector('#focus .sc-modal', { state: 'visible' });
   if (!stage) {
     await page.waitForTimeout(700); assert.equal((await st()).on, false, `${name}: на телефоне сцена не разыгрывается`); assert.ok(await page.locator('#focus .sc-face').count(), `${name}: на карточке нет лиц`); await shot('card');
-    await page.locator('#focus [data-ask-opt]').first().click(); await page.waitForFunction(() => document.getElementById('focus').hidden || !document.querySelector('#focus .sc-modal'));
-    assert.deepEqual(errs, [], name); console.log(`${name}: карточка как прежде; ${Math.round((Date.now() - T0) / 1000)} с`); return;
+    // the outcome is told there too: at once, in «вы», with those who changed their mind; it closes by itself and the time goes on
+    const d0 = await page.evaluate(() => window.__lab().tick);
+    await page.locator('#focus [data-ask-opt]').first().click(); // (the card is read the moment it opens: it closes by itself)
+    const o = await (await page.waitForFunction(() => { const c = window.__labCame.open() && document.querySelector('#focus .sg-end'); if (!c || !c.querySelector('[data-came-next]')) return false; const S = window.__lab(), r = c.getBoundingClientRect(); return { day: S.tick, text: document.querySelector('.sg-out').textContent, me: S._a.get(S.hero.id).name, box: [r.left, r.right, r.top, r.bottom], w: innerWidth, h: innerHeight }; })).jsonValue(); await shot('end');
+    assert.equal(o.day, d0 + 1, `${name}: прошло не одну ночь`); assert.ok(o.text.length > 12 && !o.text.includes(o.me), `${name}: итог не для игрока: ${o.text}`);
+    assert.ok(o.box[0] >= 0 && o.box[1] <= o.w && o.box[2] >= 0 && o.box[3] <= o.h, `${name}: итог не помещается: ${o.box}`);
+    await page.waitForFunction(() => !window.__labCame.open(), null, { timeout: 30000 }); await page.waitForFunction(d => window.__lab().tick > d || !document.getElementById('focus').hidden || document.body.classList.contains('winter-on'), d0 + 1);
+    // the words for a change of mind: a turn is said whole, a weak tie is not
+    const ph = await page.evaluate(() => { const p = window.__labCame.phrase; return [p('Ваша соперница', 'Обязана вам', true, 1), p('Ваш друг', 'Ваш враг', false, -1), p('Ваш враг', 'Из вашей общины', false, 1), p('Из вашей общины', 'Доверяет вам', true, 1), p('Вы в долгу', 'Из соседей', false, 0), p('Обязан вам', 'Вы в долгу', false, 0)]; });
+    assert.deepEqual(ph, ['была вашей соперницей, теперь обязана вам', 'был вашим другом, теперь ваш враг', 'больше вам не враг', 'теперь доверяет вам', '— вы больше ничего не должны', '— теперь вы в долгу']);
+    assert.deepEqual(errs, [], name); console.log(`${name}: карточка и итог на ней («${o.text.slice(0, 60)}…»); ${Math.round((Date.now() - T0) / 1000)} с`); return;
   }
   // the people themselves, from head to foot, not only their portraits
   const seen = async where => assert.deepEqual(await page.evaluate(() => {
@@ -58,7 +69,7 @@ async function run(name, { opt, place, id, stage }) {
   await page.locator('#focus [data-cm-close]').first().click(); await page.waitForFunction(() => !window.__labStage().on && !document.body.classList.contains('stage-on'));
   assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('campHud')).visibility), 'visible', `${name}: панели не вернулись`); assert.ok(await ask(), `${name}: отложенный вопрос пропал`);
   // (the map itself may move over to the village of the question, as it does for any card: 49-scene)
-  const back = await cam(), far = c => Math.hypot(c[0] - c[3], c[1] - c[4], c[2] - c[5]); assert.ok(Math.abs(far(back) / far(before) - 1) < 0.25 && Math.hypot(back[3] - before[3], back[5] - before[5]) < 200, `${name}: камера не вернулась: ${before} → ${back}`);
+  const back = await still(), far = c => Math.hypot(c[0] - c[3], c[1] - c[4], c[2] - c[5]); assert.ok(Math.abs(far(back) / far(before) - 1) < 0.25 && Math.hypot(back[3] - before[3], back[5] - before[5]) < 200, `${name}: камера не вернулась: ${before} → ${back}`);
   // the answer: the night passes, and the same people show what came of it
   await open(); await live('ask'); await page.locator('#focus [data-ask-opt]').first().click(); await live('end'); await shot('end');
   const e = await page.evaluate(() => ({ day: window.__lab().tick, text: document.querySelector('.sg-out').textContent, toks: document.querySelectorAll('#stage .wn-tok').length }));
@@ -84,7 +95,7 @@ async function run(name, { opt, place, id, stage }) {
     });
     await page.evaluate(id => { const e = document.createElement('button'); e.dataset.askOpen = id; document.body.appendChild(e); e.click(); e.remove(); }, w.id); await live('ask'); await shot('proposal');
     await page.locator(`#focus [data-ask-opt="${w.id}:yes"]`).click(); await live('end'); await shot('yes'); const q = await st();
-    assert.equal(q.key, 'life.marriage', 'после «да» — свадьба у костра'); assert.ok(q.cast.includes(w.who), 'на своей свадьбе нет пары'); assert.match(await page.locator('.sg-out').textContent(), /Свадьба/); await boardClean(page, 'ipad, свадьба после «да»', await page.locator('#stage .wn-tok').count(), ['#focus']);
+    assert.equal(q.key, 'life.marriage', 'после «да» — свадьба у костра'); assert.ok(q.cast.includes(w.who), 'на своей свадьбе нет пары'); assert.match(await page.locator('.sg-out').textContent(), /свадьбу/); await boardClean(page, 'ipad, свадьба после «да»', await page.locator('#stage .wn-tok').count(), ['#focus']);
     await page.locator('[data-stage-next]').click(); await page.waitForFunction(() => !window.__labStage().on || window.__labStage().phase !== 'end'); for (let i = 0; i < 8; i++) { await page.waitForTimeout(200); assert.ok(!(await page.evaluate(n => window.__labLife.shown().slice(n), w.shown)).some(e => e.type === 'marriage'), 'о свадьбе сказано дважды'); }
   }
   assert.deepEqual(errs, [], name);

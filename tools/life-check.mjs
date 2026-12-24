@@ -114,7 +114,7 @@ if (process.argv.includes('--page')) {
     await p.waitForTimeout(1500);
     const st = await p.evaluate(() => window.__labTempo.state());
     assert.ok(!st.playing && st.tick === v.st.tick, 'the clock goes on under the card');
-    assert.match(v.card, /ваш ребёнок/i); assert.match(v.card, /Участники/); assert.match(v.card, /Мать —/); assert.match(v.card, /Назвать опекуна/);
+    assert.match(v.card, /ваш ребёнок/i); assert.match(v.card, /Участники/); assert.match(v.card, /Дет(ей|и) у вас теперь|первый ребёнок/); assert.match(v.card, /зовут [А-ЯЁ]/, 'the newborn has no name'); assert.match(v.card, /Можно назвать (его|её) иначе|Назвать опекуна/);
     const story = await p.evaluate(() => window.__labLife.story());
     assert.ok(story.includes(v.shown[0].text), 'the birth is not in «Моя история»');
     assert.deepEqual(errors, []);

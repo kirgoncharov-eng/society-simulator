@@ -20,6 +20,8 @@ const OATH_DAYS = [7, 720];            // a term: from a week to two years
 const OATH_GRAIN = [0.5, 60];          // how much grain a word may promise
 const OATH_ST = { open: 'в силе', kept: 'сдержано', broken: 'нарушено', void: 'потеряло силу', freed: 'снято' };
 const OATH_INH = { none: 'кончается со смертью', heir: 'переходит к наследнику', line: 'связывает семьи' };
+// a house of his own over his head: a husband's house is his wife's too
+function ownRoof(S, a) { const g = S._g.get(a.group), h = g && houseOf(g, a.house); return !!h && !h.ruined && (h.owner === a.id || (!!a.spouse && h.owner === a.spouse)); }
 const OATH_KINDS = {
   // native, built in Ш1
   grain: { word: 'слово отдать зерно', group: 'word', ready: true, inh: 'heir',
@@ -44,7 +46,7 @@ const OATH_KINDS = {
     // a vow is kept by the deed itself: an own house raised; a villager pays his grain vow on its day if he can
     done(S, o) {
       const a = S._a.get(o.by); if (!a) return '';
-      if (o.what.do === 'house') { const g = S._g.get(a.group), h = g && houseOf(g, a.house); return h && h.owner === a.id && !h.ruined ? `${fem(a, 'поставил', 'поставила')} свою избу` : ''; }
+      if (o.what.do === 'house') { return ownRoof(S, a) ? `${fem(a, 'поставил', 'поставила')} свою избу` : ''; }
       // the village it was promised to is no more: there is no barn to carry the grain to, and nobody broke anything
       if (o.what.do === 'grain') { const g = S._g.get(o.what.g); if (!g || g.dead) { oathEnd(S, o, 'void', `деревни${o.what.gn ? ` «${o.what.gn}»` : ''}, которой обещано зерно, больше нет`); return ''; } }
       if (o.what.do === 'grain' && !(S.hero && S.hero.id === a.id) && S.tick >= o.due && a.wealth >= o.what.v + 2) {

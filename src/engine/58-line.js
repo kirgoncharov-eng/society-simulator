@@ -126,10 +126,10 @@ function lineAhead(S) {
   const kids = S.agents.filter(o => o !== a && (o.mother === a.id || o.father === a.id)), small = (S.kids || []).filter(lineSmall(S, a.id));
   const raise = small.map(k => {
     const other = [S._a.get(k.mo), S._a.get(k.fa)].find(o => o && o !== a);
-    if (other) return { sex: k.sex, t: k.t, who: other.id, text: `останется с ${other.sex === 'f' ? 'матерью' : 'отцом'}, ${nameCase(other, 'instrumental')}`, how: 'parent' };
+    if (other) return { sex: k.sex, t: k.t, name: k.name, who: other.id, text: `останется с ${other.sex === 'f' ? 'матерью' : 'отцом'}, ${nameCase(other, 'instrumental')}`, how: 'parent' };
     const x = guardianSee(S, k, a.id);
-    return x ? { sex: k.sex, t: k.t, who: x.o.id, how: x.how, ev: x.r ? x.r.basis : null, text: `возьмёт ${x.o.name}: ${x.how === 'named' ? 'опекун по вашему уговору' : x.how === 'village' ? 'родни нет — возьмёт деревня' : x.how === 'sib' ? 'старший брат или сестра' : 'родня'}` }
-      : { sex: k.sex, t: k.t, who: null, how: 'none', text: 'взять некому: ни опекуна, ни родни, ни деревни' };
+    return x ? { sex: k.sex, t: k.t, name: k.name, who: x.o.id, how: x.how, ev: x.r ? x.r.basis : null, text: `возьмёт ${x.o.name}: ${x.how === 'named' ? 'опекун по вашему уговору' : x.how === 'village' ? 'родни нет — возьмёт деревня' : x.how === 'sib' ? 'старший брат или сестра' : 'родня'}` }
+      : { sex: k.sex, t: k.t, name: k.name, who: null, how: 'none', text: 'взять некому: ни опекуна, ни родни, ни деревни' };
   });
   const gets = [], w = Math.max(0, a.wealth);
   if (kids.length) gets.push({ k: 'grain', text: `Зерно (${fmtM(w)}): ${kids.length === 1 ? kids[0].name : `${kids.length} взрослым детям`} — по ${fmtM(w * (sp ? 0.7 : 1) / kids.length)}${small.length ? '; малым — ничего, их кормит тот, кто растит' : ''}` });

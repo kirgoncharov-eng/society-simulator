@@ -40,15 +40,15 @@ sceneAdd({
   why: (S, c) => [`главе «${c.gname}» ${c.oldAge} лет`, '{cand} хочет править после {old.gen}', c.rivalName ? `прочат и других: ${c.rivalName}` : '',
     c.yard > 1 ? `ваш двор — ${c.yard} ${pl(c.yard, 'голос', 'голоса', 'голосов')}: за кого вы, за того и ваши` : 'ваш голос один, но на сходе считают каждый'],
   opts: [
-    { id: 'a', label: 'Дать слово: на сходе стоять за {cand.acc}', then: 'Слово до выборов. Победит — {cand} будет вам обязан. Проиграет — новый глава это запомнит.',
-      do: [['word', 'vote', 'hero', 'cand', {}, 720], ['trust', 'cand', 'hero', 0.06]], say: '{hero} обещает {cand.dat} свой голос на сходе' },
+    { id: 'a', label: 'Дать слово: на сходе стоять за {cand.acc}', then: 'Слово до выборов. Победит — {cand} будет вам {cand?обязан|обязана}. Проиграет — новый глава это запомнит.',
+      do: [['word', 'vote', 'hero', 'cand', {}, 720], ['trust', 'cand', 'hero', 0.06]], say: '{hero} {you?обещает|обещаете} {cand.dat} свой голос на сходе' },
     { id: 'b', label: 'Спросить, чем {cand} отблагодарит', then: 'Голос за зерно. Узнают — назовут продажным.',
       need: (S, c) => c.canPay,
       do: [['grain', 'cand', 'hero', '=price'], ['word', 'vote', 'hero', 'cand', { paid: '=price' }, 720]],
       roll: { p: 0.6, win: [], winSay: '{cand} отсыпает вам {=priceT} зерна за голос, и никто этого не видит',
         lose: [['rep', 'hero', -0.04], ['trustAll', '=wit', 'hero', -0.04]], loseSay: '{cand} отсыпает вам {=priceT} зерна за голос, и к вечеру деревня шепчется, что ваш голос продаётся' } },
     { id: 'c', label: 'Ответить, что голос отдадите тому, кто лучше', then: 'Ничего не обещаете. {cand} уйдёт ни с чем.',
-      do: [['trust', 'cand', 'hero', -0.02]], say: '{hero} не обещает {cand.dat} своего голоса' }
+      do: [['trust', 'cand', 'hero', -0.02]], say: '{hero} не {you?обещает|обещаете} {cand.dat} своего голоса' }
   ],
   def: 'c', days: 3
 });
@@ -72,13 +72,13 @@ sceneAdd({
   why: ['вы дали слово стоять на сходе за {cand.acc}', '{rival} даёт {=priceT} зерна, если на сходе вы будете за {rival?него|неё}', 'переметнуться — нарушить слово, и {cand} об этом узнает'],
   opts: [
     { id: 'a', label: 'Взять зерно и обещать голос {rival.dat}', then: 'Слово {cand.dat} будет нарушено. Зерно ваше, и {rival} у вас в долгу.',
-      do: [['grain', 'rival', 'hero', '=price'], ['oathEnd', '=word', 'broken', '{hero} {hero?переметнулся|переметнулась} к другому за зерно'], ['word', 'vote', 'hero', 'rival', {}, 720], ['trust', 'rival', 'hero', 0.05]],
-      say: '{hero} берёт у {rival.gen} {=priceT} зерна и обещает голос {rival?ему|ей}, а не {cand.dat}' },
+      do: [['grain', 'rival', 'hero', '=price'], ['oathEnd', '=word', 'broken', '{hero} {hero?переметнулся|переметнулась|переметнулись} к другому за зерно'], ['word', 'vote', 'hero', 'rival', {}, 720], ['trust', 'rival', 'hero', 0.05]],
+      say: '{hero} {you?берёт|берёте} у {rival.gen} {=priceT} зерна и {you?обещает|обещаете} голос {rival?ему|ей}, а не {cand.dat}' },
     { id: 'b', label: 'Отказать: слово уже дано', then: '{rival} уйдёт недовольным. Слово останется в силе.',
-      do: [['trust', 'rival', 'hero', -0.04]], say: '{hero} отказывает {rival.dat}: голос уже обещан' },
+      do: [['trust', 'rival', 'hero', -0.04]], say: '{hero} {you?отказывает|отказываете} {rival.dat}: голос уже обещан' },
     { id: 'c', label: 'Рассказать {cand.dat} о подкупе', then: '{cand} будет крепче вам верить. {rival} станет вам врагом.',
       do: [['trust', 'cand', 'hero', 0.08], ['bond', 'rival', 'hero', 'rival', '{hero?выдал|выдала} мой уговор сопернику', 0.4], ['trust', 'rival', 'hero', -0.06]],
-      say: '{hero} рассказывает {cand.dat}, что {rival} покупает голоса' }
+      say: '{hero} {you?рассказывает|рассказываете} {cand.dat}, что {rival} покупает голоса' }
   ],
   def: 'b', days: 3
 });
@@ -102,9 +102,9 @@ sceneAdd({
   opts: [
     { id: 'a', label: 'Поручиться за {nc.acc} перед {head.ins}', then: 'Год вы отвечаете за {nc?него|неё}. Каков человек — станет видно.',
       do: [['word', 'surety', 'hero', 'nc', {}, 360, '=wit'], ['trust', 'nc', 'hero', 0.12], ['bond', 'nc', 'hero', 'debt', '{hero?поручился|поручилась} за меня, чужого', 0.4]],
-      say: '{hero} ручается за {nc.acc} перед {head.ins}' },
+      say: '{hero} {you?ручается|ручаетесь} за {nc.acc} перед {head.ins}' },
     { id: 'b', label: 'Отказать: чужого не знаете', then: '{nc} поищет поручителя в другом дворе.',
-      do: [['trust', 'nc', 'hero', -0.03]], say: '{hero} не ручается за {nc.acc}: чужой человек' }
+      do: [['trust', 'nc', 'hero', -0.03]], say: '{hero} не {you?ручается|ручаетесь} за {nc.acc}: чужой человек' }
   ],
   def: 'b', days: 3
 });
@@ -131,15 +131,15 @@ sceneAdd({
   need: (S, c) => wordOpen(S, c),
   prep(S, c, sc) { S.scenes.mem[`vouchEnd:${c.word}`] = 1; const m = S._a.get(c.nc); c.gift = clamp(Math.round(m.wealth * 0.15), 0, 4); c.giftT = fmtM(c.gift); },
   title: '{nc} {nc?прижился|прижилась} в «{=gname}» и {nc?пришёл|пришла} к вам с поклоном',
-  why: (S, c) => ['вы ручались за {nc.acc}, и за полгода к {nc?нему|ней} ни у кого нет худого слова', c.gift >= 1 ? '{nc} принёс {=giftT} зерна в благодарность' : '{nc} пришёл с пустыми руками, но с поклоном'],
+  why: (S, c) => ['вы ручались за {nc.acc}, и за полгода к {nc?нему|ней} ни у кого нет худого слова', c.gift >= 1 ? '{nc} {nc?принёс|принесла} {=giftT} зерна в благодарность' : '{nc} {nc?пришёл|пришла} с пустыми руками, но с поклоном'],
   opts: [
     { id: 'a', label: 'Принять дар', then: 'Поручительство исполнено, зерно ваше.', need: (S, c) => c.gift >= 1,
-      do: [['grain', 'nc', 'hero', '=gift'], ['oathEnd', '=word', 'kept', 'пришлый прижился и отблагодарил поручителя']], say: '{hero} принимает от {nc.gen} {=giftT} зерна' },
-    { id: 'b', label: 'Отказаться от дара: «Ты своё доказал»', then: '{nc} запомнит это крепче любого дара.',
+      do: [['grain', 'nc', 'hero', '=gift'], ['oathEnd', '=word', 'kept', 'пришлый прижился и отблагодарил поручителя']], say: '{hero} {you?принимает|принимаете} от {nc.gen} {=giftT} зерна' },
+    { id: 'b', label: 'Отказаться от дара: «Ты своё {nc?доказал|доказала}»', then: '{nc} запомнит это крепче любого дара.',
       do: [['oathEnd', '=word', 'kept', 'пришлый прижился'], ['trust', 'nc', 'hero', 0.1], ['bond', 'nc', 'hero', 'debt', '{hero?поручился|поручилась} за меня и не {hero?взял|взяла} даров', 0.5], ['rep', 'hero', 0.02]],
-      say: '{hero} не берёт даров: «Ты своё доказал»' },
+      say: '{hero} не {you?берёт|берёте} даров: «Ты своё {nc?доказал|доказала}»' },
     { id: 'c', label: 'Принять поклон', then: 'Поручительство исполнено.',
-      do: [['oathEnd', '=word', 'kept', 'пришлый прижился']], say: '{hero} принимает поклон {nc.gen}' }
+      do: [['oathEnd', '=word', 'kept', 'пришлый прижился']], say: '{hero} {you?принимает|принимаете} поклон {nc.gen}' }
   ],
   def: 'c', days: 3
 });
@@ -166,16 +166,16 @@ sceneAdd({
   opts: [
     { id: 'a', label: 'Вернуть {=vT} из своего: вы ручались', then: 'Ваше слово чего-то стоит. Только зерно своё.', need: (S, c, sc, a) => a.wealth >= c.v,
       do: [['grain', 'hero', 'head', '=v'], ['oathEnd', '=word', 'kept', 'поручитель заплатил за пришлого'], ['trust', 'head', 'hero', 0.06], ['rep', 'hero', 0.02]],
-      say: '{hero} возвращает {=vT} зерна за {nc.acc}: «Я ручался»' },
+      say: '{hero} {you?возвращает|возвращаете} {=vT} зерна за {nc.acc}: «Я {hero?ручался|ручалась}»' },
     { id: 'b', label: 'Заставить {nc.acc} вернуть украденное', then: (S, c, sc) => 'Если {nc} вас послушает — дело уладится. Если нет — отвечать вам.',
       roll: { p: (S, c, sc, a) => clamp(0.3 + 0.6 * trustOf(S, S._a.get(sc.cast.nc), a), 0.1, 0.85),
         win: [['grain', 'nc', 'head', '=v'], ['oathEnd', '=word', 'kept', 'поручитель заставил пришлого вернуть взятое'], ['trust', 'nc', 'hero', -0.05], ['trust', 'head', 'hero', 0.03]],
         winSay: '{nc} под вашим взглядом возвращает {=vT} зерна', lose: [['oathEnd', '=word', 'broken', 'пришлый не вернул взятого, а поручитель не заплатил'], ['bond', 'nc', 'hero', 'rival', '{hero?выставил|выставила} меня вором', 0.4]],
-        loseSay: '{nc} отпирается, и зерна никто не возвращает. Поручительство {hero.gen} ничего не стоило' } },
+        loseSay: '{nc} отпирается, и зерна никто не возвращает. {you?Поручительство|Ваше поручительство} {hero.gen|} ничего не стоило' } },
     { id: 'c', label: 'Отречься: «Не знал, кого привёл»', then: 'Слово поручителя будет нарушено при всех, кто его слышал.',
-      do: [['oathEnd', '=word', 'broken', 'поручитель отрёкся от пришлого'], ['trust', 'nc', 'hero', -0.1]], say: '{hero} отрекается от {nc.gen}' },
+      do: [['oathEnd', '=word', 'broken', 'поручитель отрёкся от пришлого'], ['trust', 'nc', 'hero', -0.1]], say: '{hero} {you?отрекается|отрекаетесь} от {nc.gen}' },
     { id: 'd', label: 'Промолчать: пусть {head} {head?сам|сама} разбирается', then: 'Молчание поручителя — тоже ответ, и не лучший.',
-      do: [['oathEnd', '=word', 'broken', 'поручитель промолчал, когда с него спросили']], say: '{hero} молчит, когда {head} спрашивает за {nc.acc}' }
+      do: [['oathEnd', '=word', 'broken', 'поручитель промолчал, когда с него спросили']], say: '{hero} {you?молчит|молчите}, когда {head} спрашивает за {nc.acc}' }
   ],
   def: 'd', days: 3
 });
@@ -208,12 +208,12 @@ sceneAdd({
     { id: 'a', label: 'Сказать при всех, как было', then: (S, c) => c.kinB ? 'Встанете против своей родни. Зато правду скажете.' : '{breaker} станет вам врагом. Но слово свидетеля весит.',
       do: [['trust', 'victim', 'hero', 0.1], ['bond', 'victim', 'hero', 'debt', '{hero?заступился|заступилась} за меня на миру', 0.4], ['trust', 'breaker', 'hero', -0.1], ['bond', 'breaker', 'hero', 'rival', '{hero?встал|встала} против меня на миру', 0.4]],
       roll: { p: (S, c) => (c.wit ? 0.6 : 0.3) + (c.fine >= 0.5 ? 0 : -1),
-        win: [['grain', 'breaker', 'victim', '=fine'], ['rep', 'hero', 0.03]], winSay: '{hero} говорит при всех, как рядились, и {breaker} под взглядами соседей отдаёт {victim.dat} {=fineT}',
-        lose: [['rep', 'hero', 0.01]], loseSay: '{hero} говорит при всех, как было. {breaker} отмахивается, но деревня слышала, кто прав' } },
+        win: [['grain', 'breaker', 'victim', '=fine'], ['rep', 'hero', 0.03]], winSay: '{hero} {you?говорит|говорите} при всех, как рядились, и {breaker} под взглядами соседей отдаёт {victim.dat} {=fineT}',
+        lose: [['rep', 'hero', 0.01]], loseSay: '{hero} {you?говорит|говорите} при всех, как было. {breaker} отмахивается, но деревня слышала, кто прав' } },
     { id: 'b', label: 'Помочь {victim.dat} зерном: {=helpT}', then: 'Ни с кем не ссоритесь. {victim} не забудет.', need: (S, c, sc, a) => a.wealth >= c.help + 1,
-      do: [['grain', 'hero', 'victim', '=help'], ['trust', 'victim', 'hero', 0.08]], say: '{hero} помогает {victim.dat} зерном: {=helpT}' },
+      do: [['grain', 'hero', 'victim', '=help'], ['trust', 'victim', 'hero', 0.08]], say: '{hero} {you?помогает|помогаете} {victim.dat} зерном: {=helpT}' },
     { id: 'c', label: 'Не встревать', then: (S, c) => c.wit ? 'Свидетель, который молчит, — тоже ответ. {victim} это запомнит.' : '{victim} уйдёт без заступника.',
-      do: (S, c) => [['trust', 'victim', 'hero', c.wit ? -0.08 : -0.03]], say: '{hero} не встревает в дело {victim.gen} и {breaker.gen}' }
+      do: (S, c) => [['trust', 'victim', 'hero', c.wit ? -0.08 : -0.03]], say: '{hero} не {you?встревает|встреваете} в дело {victim.gen} и {breaker.gen}' }
   ],
   def: 'c', days: 3
 });
@@ -232,15 +232,15 @@ sceneAdd({
   title: 'Скотина {owner.gen} забрела к вам во двор',
   why: (S, c) => [`у {owner.gen} ${c.herd} ${pl(c.herd, 'голова', 'головы', 'голов')} скота, одной недосчитаются к вечеру`, 'никто не видел, как она к вам пришла', 'пастух уже ищет её по лугам'],
   opts: [
-    { id: 'a', label: 'Отвести хозяину', then: '{owner} будет благодарен.', do: [['trust', 'owner', 'hero', 0.06]], say: '{hero} отводит скотину {owner.dat}' },
+    { id: 'a', label: 'Отвести хозяину', then: '{owner} будет благодарен.', do: [['trust', 'owner', 'hero', 0.06]], say: '{hero} {you?отводит|отводите} скотину {owner.dat}' },
     { id: 'b', label: 'Отвести и попросить меру зерна за постой', then: 'По обычаю можно. {owner} заплатит, но поморщится.', need: (S, c, sc) => S._a.get(sc.cast.owner).wealth >= 2,
-      do: [['grain', 'owner', 'hero', 1], ['trust', 'owner', 'hero', -0.01]], say: '{hero} возвращает скотину {owner.dat} и берёт меру зерна за постой' },
+      do: [['grain', 'owner', 'hero', 1], ['trust', 'owner', 'hero', -0.01]], say: '{hero} {you?возвращает|возвращаете} скотину {owner.dat} и {you?берёт|берёте} меру зерна за постой' },
     { id: 'c', label: 'Загнать в свой хлев и молчать', then: 'Будет ваша, если никто не узнает. Узнают — назовут вором.',
       do: [['herd', 'owner', 'hero', 1]],
-      roll: { p: 0.5, win: [], winSay: 'Скотина {owner.gen} стоит теперь в хлеву {hero.gen}. Никто не видел',
-        lose: [['herd', 'hero', 'owner', 1], ['rep', 'hero', -0.05], ['trust', 'owner', 'hero', -0.15], ['bond', 'owner', 'hero', 'rival', '{hero?загнал|загнала} мою скотину в свой хлев', 0.5]],
-        loseSay: 'Пастух находит скотину {owner.gen} в хлеву {hero.gen}. К вечеру об этом знает вся деревня' } },
-    { id: 'd', label: 'Не трогать: сама уйдёт', then: 'Скотина сама найдёт дорогу.', do: [], say: 'Скотина {owner.gen} уходит со двора {hero.gen} так же, как пришла' }
+      roll: { p: 0.5, win: [], winSay: 'Скотина {owner.gen} стоит теперь в {you?хлеву|вашем хлеву} {hero.gen|}. Никто не видел',
+        lose: [['herd', 'hero', 'owner', 1], ['rep', 'hero', -0.05], ['trust', 'owner', 'hero', -0.15], ['bond', 'owner', 'hero', 'rival', '{hero?загнал|загнала|загнали} мою скотину в свой хлев', 0.5]],
+        loseSay: 'Пастух находит скотину {owner.gen} в {you?хлеву|вашем хлеву} {hero.gen|}. К вечеру об этом знает вся деревня' } },
+    { id: 'd', label: 'Не трогать: сама уйдёт', then: 'Скотина сама найдёт дорогу.', do: [], say: 'Скотина {owner.gen} уходит {you?со двора|с вашего двора} {hero.gen|} так же, как пришла' }
   ],
   def: 'd', days: 2
 });
@@ -272,17 +272,17 @@ sceneAdd({
     c.p = clamp(0.2 + 0.5 * (trustOf(S, x, a) + trustOf(S, y, a)) / 2 + 0.3 * (a.rep || 0) + (c.enemy ? 0 : 0.15) + (kin(x, a) || kin(y, a) ? 0.05 : 0), 0.1, 0.85);
   },
   title: '{x} и {y} в ссоре, и {x} просит вас их замирить',
-  why: (S, c) => [c.cause ? `за что: ${sceneQuote(c.cause)}` : 'старая обида', c.enemy ? 'вражда давняя, до крови недалеко' : 'пока только обида, но она растёт', 'замирять — значит самому встать между ними'],
+  why: (S, c) => [c.cause ? `{x} говорит про {y.acc}: ${sceneQuote(c.cause)}` : 'старая обида', c.enemy ? 'вражда давняя, до крови недалеко' : 'пока только обида, но она растёт', 'замирять — значит самому встать между ними'],
   opts: [
     { id: 'a', label: 'Позвать обоих к своему столу ({=costT} зерна на угощение)', then: 'Удастся — оба будут вам обязаны. Нет — {y} обидится, что вы позвали.',
       need: (S, c, sc, a) => a.wealth >= c.cost + 1,
       do: [['spend', 'hero', '=cost']],
       roll: { p: (S, c) => c.p,
         win: [['mend', 'x', 'y', 'замирил {hero}'], ['bond', 'x', 'hero', 'debt', '{hero?замирил|замирила} меня с соседом', 0.35], ['bond', 'y', 'hero', 'debt', '{hero?замирил|замирила} меня с соседом', 0.35], ['rep', 'hero', 0.03]],
-        winSay: '{x} и {y} пьют из одной чаши за столом {hero.gen}: вражде конец', lose: [['trust', 'y', 'hero', -0.05]], loseSay: '{y} встаёт из-за стола {hero.gen} посреди разговора. Мира не вышло' } },
+        winSay: '{x} и {y} пьют из одной чаши за {you?столом|вашим столом} {hero.gen|}: вражде конец', lose: [['trust', 'y', 'hero', -0.05]], loseSay: '{y} встаёт из-за {you?стола|вашего стола} {hero.gen|} посреди разговора. Мира не вышло' } },
     { id: 'b', label: 'Встать на сторону {x.gen}', then: '{x} будет за вас. {y} — против.',
-      do: [['trust', 'x', 'hero', 0.08], ['trust', 'y', 'hero', -0.08], ['bond', 'y', 'hero', 'rival', '{hero?встал|встала} на сторону моего врага', 0.35]], say: '{hero} встаёт на сторону {x.gen} в ссоре с {y.ins}' },
-    { id: 'c', label: 'Не встревать: не ваше дело', then: 'Ссора пойдёт своим ходом.', do: [['trust', 'x', 'hero', -0.02]], say: '{hero} не встревает в ссору {x.gen} и {y.gen}' }
+      do: [['trust', 'x', 'hero', 0.08], ['trust', 'y', 'hero', -0.08], ['bond', 'y', 'hero', 'rival', '{hero?встал|встала} на сторону моего врага', 0.35]], say: '{hero} {you?встаёт|встаёте} на сторону {x.gen} в ссоре с {y.ins}' },
+    { id: 'c', label: 'Не встревать: не ваше дело', then: 'Ссора пойдёт своим ходом.', do: [['trust', 'x', 'hero', -0.02]], say: '{hero} не {you?встревает|встреваете} в ссору {x.gen} и {y.gen}' }
   ],
   def: 'c', days: 3
 });
@@ -308,12 +308,12 @@ sceneAdd({
   opts: [
     { id: 'a', label: 'Объявить: большая часть — {elder.dat}', then: 'Слово при всей семье. {carer} может затаить обиду и на {elder.acc}, и на вас.',
       do: [['word', 'testament', 'hero', 'elder', { share: 0.6 }, null, '=wit'], ['trust', 'elder', 'hero', 0.06], ['trust', 'carer', 'hero', -0.06], ['bond', 'carer', 'elder', 'rival', '{hero?отец отдал|мать отдала} {elder.dat} моё', 0.3]],
-      say: '{hero} при всей семье завещает большую часть добра {elder.dat}' },
+      say: '{hero} при всей семье {you?завещает|завещаете} большую часть добра {elder.dat}' },
     { id: 'b', label: 'Объявить: большая часть — {carer.dat}', then: 'Слово при всей семье. {elder} сочтёт это обидой.',
       do: [['word', 'testament', 'hero', 'carer', { share: 0.6 }, null, '=wit'], ['trust', 'carer', 'hero', 0.08], ['trust', 'elder', 'hero', -0.06], ['bond', 'elder', 'carer', 'rival', '{hero?отец обошёл|мать обошла} меня ради {carer.gen}', 0.3]],
-      say: '{hero} при всей семье завещает большую часть добра {carer.dat}' },
+      say: '{hero} при всей семье {you?завещает|завещаете} большую часть добра {carer.dat}' },
     { id: 'c', label: 'Поровну, как велит обычай', then: 'Никого не обидите. Завещания не будет.',
-      do: [['trust', 'elder', 'hero', 0.01], ['trust', 'carer', 'hero', 0.01]], say: '{hero} говорит детям: всё поровну, как велит обычай' }
+      do: [['trust', 'elder', 'hero', 0.01], ['trust', 'carer', 'hero', 0.01]], say: '{hero} {you?говорит|говорите} детям: всё поровну, как велит обычай' }
   ],
   def: 'c', days: 3
 });
@@ -339,15 +339,15 @@ sceneAdd({
   why: (S, c) => [`спорили {loser} и {winner}; решили: ${c.how}`, c.judgeName ? `судил ${c.judgeName}` : 'судили всем миром', c.kinL ? '{loser} — ваша родня' : '{loser} вам верит', c.kinW ? 'но и {winner} — ваша родня' : ''],
   opts: [
     { id: 'a', label: 'Сказать при всех, что рассудили неправо', then: (S, c) => `{loser} будет за вас горой. {winner}${c.judgeName ? ` и ${c.judgeName} это запомнят` : ' это запомнит'}.`,
-      do: (S, c) => [['trust', 'loser', 'hero', 0.1], ['bond', 'loser', 'hero', 'debt', '{hero?встал|встала} за меня, когда я проиграл спор', 0.35], ['bond', 'winner', 'hero', 'rival', '{hero?оспорил|оспорила} при всех мою правоту', 0.35], ['trustAll', '=wit', 'hero', c.kinL ? -0.01 : 0.01]]
+      do: (S, c) => [['trust', 'loser', 'hero', 0.1], ['bond', 'loser', 'hero', 'debt', '{hero?встал|встала} за меня, когда я {loser?проиграл|проиграла} спор', 0.35], ['bond', 'winner', 'hero', 'rival', '{hero?оспорил|оспорила|оспорили} при всех мою правоту', 0.35], ['trustAll', '=wit', 'hero', c.kinL ? -0.01 : 0.01]]
         .concat(c.judge ? [['trustAll', [c.judge], 'hero', -0.06]] : []),
-      say: '{hero} при всех говорит, что спор {loser.gen} и {winner.gen} рассудили неправо' },
+      say: '{hero} при всех {you?говорит|говорите}, что спор {loser.gen} и {winner.gen} рассудили неправо' },
     { id: 'b', label: 'Помочь {loser.dat} зерном: {=helpT}', then: 'Тихо и без ссоры. Спор этим не перерешить.', need: (S, c, sc, a) => a.wealth >= c.help + 1,
-      do: [['grain', 'hero', 'loser', '=help'], ['trust', 'loser', 'hero', 0.06]], say: '{hero} помогает {loser.dat} зерном после проигранного спора' },
+      do: [['grain', 'hero', 'loser', '=help'], ['trust', 'loser', 'hero', 0.06]], say: '{hero} {you?помогает|помогаете} {loser.dat} зерном после проигранного спора' },
     { id: 'c', label: 'Сказать {loser.dat}, что рассудили верно', then: '{loser} обидится. Соседи сочтут вас справедливым.',
       do: (S, c) => [['trust', 'loser', 'hero', -0.06], ['trust', 'winner', 'hero', 0.04], ['rep', 'hero', 0.01]].concat(c.judge ? [['trustAll', [c.judge], 'hero', 0.03]] : []),
-      say: '{hero} говорит {loser.dat}: рассудили верно' },
-    { id: 'd', label: 'Не встревать', then: '{loser} уйдёт без заступника.', do: [['trust', 'loser', 'hero', -0.02]], say: '{hero} не встревает в спор {loser.gen} и {winner.gen}' }
+      say: '{hero} {you?говорит|говорите} {loser.dat}: рассудили верно' },
+    { id: 'd', label: 'Не встревать', then: '{loser} уйдёт без заступника.', do: [['trust', 'loser', 'hero', -0.02]], say: '{hero} не {you?встревает|встреваете} в спор {loser.gen} и {winner.gen}' }
   ],
   def: 'd', days: 3
 });
@@ -369,16 +369,16 @@ sceneAdd({
   why: (S, c) => [`наследников у ${c.deadGen} не осталось: что было на виду, отдали в общий амбар`, `под полом — ещё ${c.vT} зерна`, 'никто не видел, как вы его нашли'],
   opts: [
     { id: 'a', label: 'Отнести в общий амбар', then: '{head} узнает, что вы честны и в том, чего никто не видел.',
-      do: [['find', 'hero', '=v'], ['store', 'hero', '=v'], ['trust', 'head', 'hero', 0.06], ['rep', 'hero', 0.02]], say: '{hero} отдаёт в общий амбар найденный закром {=deadWho} {=deadGen}: {=vT} зерна' },
+      do: [['find', 'hero', '=v'], ['store', 'hero', '=v'], ['trust', 'head', 'hero', 0.06], ['rep', 'hero', 0.02]], say: '{hero} {you?отдаёт|отдаёте} в общий амбар найденный закром {=deadWho} {=deadGen}: {=vT} зерна' },
     { id: 'b', label: 'Отдать {poor.dat}: у {poor?него|неё} пусто', then: 'Зерно пойдёт тому, кому нужнее. В амбар не попадёт.', need: (S, c) => c.hasPoor,
-      do: [['find', 'hero', '=v'], ['grain', 'hero', 'poor', '=v'], ['trust', 'poor', 'hero', 0.12], ['bond', 'poor', 'hero', 'debt', '{hero?отдал|отдала} мне закром покойного', 0.4]], say: '{hero} отдаёт найденное зерно {poor.dat}' },
+      do: [['find', 'hero', '=v'], ['grain', 'hero', 'poor', '=v'], ['trust', 'poor', 'hero', 0.12], ['bond', 'poor', 'hero', 'debt', '{hero?отдал|отдала} мне закром покойного', 0.4]], say: '{hero} {you?отдаёт|отдаёте} найденное зерно {poor.dat}' },
     { id: 'c', label: 'Забрать себе и молчать', then: 'Своё станет больше. Узнают — скажут, что вы обобрали мёртвого.',
       do: [['find', 'hero', '=v']],
-      roll: { p: 0.65, win: [], winSay: 'Закром {=deadWho} {=deadGen} тихо перекочевал в закрома {hero.gen}',
-        lose: [['store', 'hero', '=v'], ['rep', 'hero', -0.06], ['trust', 'head', 'hero', -0.12], ['bond', 'head', 'hero', 'rival', '{hero?обобрал|обобрала} покойного', 0.4]],
-        loseSay: 'Соседи видели, как {hero} носил{hero?|а} мешки из избы {=deadWho}. {head} велит вернуть всё в общий амбар' } },
-    { id: 'd', label: 'Сказать {head.dat} и пусть решает', then: '{head} решит сам. Зерно уйдёт в общий амбар.', do: [['find', 'hero', '=v'], ['store', 'hero', '=v'], ['trust', 'head', 'hero', 0.03]],
-      say: '{hero} рассказывает {head.dat} о закроме {=deadWho}, и зерно уходит в общий амбар' }
+      roll: { p: 0.65, win: [], winSay: 'Закром {=deadWho} {=deadGen} тихо перекочевал в {you?закрома|ваши закрома} {hero.gen|}',
+        lose: [['store', 'hero', '=v'], ['rep', 'hero', -0.06], ['trust', 'head', 'hero', -0.12], ['bond', 'head', 'hero', 'rival', '{hero?обобрал|обобрала|обобрали} покойного', 0.4]],
+        loseSay: 'Соседи видели, как {hero} носил{hero?|а|и} мешки из избы {=deadWho}. {head} велит вернуть всё в общий амбар' } },
+    { id: 'd', label: 'Сказать {head.dat} и пусть решает', then: '{head} решит {head?сам|сама}. Зерно уйдёт в общий амбар.', do: [['find', 'hero', '=v'], ['store', 'hero', '=v'], ['trust', 'head', 'hero', 0.03]],
+      say: '{hero} {you?рассказывает|рассказываете} {head.dat} о закроме {=deadWho}, и зерно уходит в общий амбар' }
   ],
   def: 'd', days: 3
 });

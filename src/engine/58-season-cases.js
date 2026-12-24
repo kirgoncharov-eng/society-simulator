@@ -275,8 +275,9 @@ const CASES = {
   } },
   errand: { on: ['serve'], make(S, a, g, T) {
     const o = neighbourVillage(S, g, 500), L = S._a.get(g.leader); if (!o || !L || L === a) return null;
-    return { g2: o.id, who: L.id, title: `${headWord(a, L)} посылает вас в соседнюю деревню «${o.name}»`, def: 'a', why: ['нужно передать весть и узнать, хватает ли у них хлеба и воды', `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
-      opts: [['a', 'Сходить', `Новые знакомые в чужой деревне${homeWord(a, L) ? '. И дома вами довольны' : ', староста доволен'}.`], ['b', 'Послать другого', homeWord(a, L) ? `${L.name} поморщится. Вечером, дома.` : 'Староста поморщится.']] };
+    const own = ownAmong(S, a, o.members, 1)[0]; // his own people live there: it is not a strange village
+    return { g2: o.id, who: L.id, title: `${headWord(a, L)} посылает вас в соседнюю деревню «${o.name}»`, def: 'a', why: ['нужно передать весть и узнать, хватает ли у них хлеба и воды', ...(own ? [`там живёт ${own.p.name}, ${own.w}`] : []), `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
+      opts: [['a', 'Сходить', `${own ? `Повидаетесь с ${nameCase(own.p, 'instrumental')}` : 'Новые знакомые в чужой деревне'}${homeWord(a, L) ? '. И дома вами довольны' : ', староста доволен'}.`], ['b', 'Послать другого', homeWord(a, L) ? `${L.name} поморщится. Вечером, дома.` : 'Староста поморщится.']] };
   }, run(S, a, g, T, x, opt) {
     const o = S._g.get(x.g2), L = S._a.get(x.who);
     if (opt === 'b' || !o) { if (L) bump(L, a, -0.05); return 'вы не пошли в соседнюю деревню'; }
@@ -284,6 +285,7 @@ const CASES = {
     const ms = o.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16);
     for (const m of ms) if (rnd(S) < 0.4) { bump(m, a, 0.06); bump(a, m, 0.04); }
     const L2 = S._a.get(o.leader); if (L2) bump(L2, a, 0.1);
+    const own = ownAmong(S, a, o.members, 1)[0]; if (own) { bump(own.p, a, 0.08); bump(a, own.p, 0.05); return `вы побывали в деревне «${o.name}» и повидались с ${nameCase(own.p, 'instrumental')}`; }
     return `вы побывали в деревне «${o.name}» и завели там знакомых`;
   } },
   /* ---- the hero's place (m84): a chief, a retainer, a master ---- */
