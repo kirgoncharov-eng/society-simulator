@@ -22287,12 +22287,12 @@ function storyWhy(S, ev, a, fam, lin) {
 function storyOf(S, id, limit = 80) {
   const a = personOf(S, id); if (!a) return [];
   const fam = familyOf(S, a), lin = a.lin || a.linId || null, out = [], seen = new Set();
-  const take = ev => { if (seen.has(ev.id)) return; seen.add(ev.id); const why = storyWhy(S, ev, a, fam, lin); if (why) out.push({ ev, why, rel: why === 'family' ? relOf(ev, fam) : undefined }); };
+  const take = (ev, own) => { if (seen.has(ev.id)) return; seen.add(ev.id); const why = storyWhy(S, ev, a, fam, lin) || own; if (why) out.push({ ev, why, rel: why === 'family' ? relOf(ev, fam) || (ev.rel && ev.who ? [ev.rel, ev.who[0]] : undefined) : undefined }); };
   for (const ev of S.events) take(ev);
   for (const k in S.evArch || {}) take(S.evArch[k]);
   // ИВ1: the hero's family pages (a child born or dead, a husband or a wife dead) live in his memory, not the archive
   const H = S.hero;
-  if (H && H.mem && H.id === id) for (const k in H.mem) if (+k < 0) take(Object.assign({ id: +k }, H.mem[k]));
+  if (H && H.mem && H.id === id) for (const k in H.mem) if (+k < 0) take(Object.assign({ id: +k }, H.mem[k]), 'family'); // always his: a wife is no longer in the family's list once she is dead, nor in his village once he has left it
   out.sort((x, y) => (y.ev.t - x.ev.t) || (y.ev.id - x.ev.id));
   return out.slice(0, limit);
 }
