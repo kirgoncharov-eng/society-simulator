@@ -5,9 +5,9 @@
 // Only the show. The question, the choices and every word are the engine's; the card is 49-scene's; the walk, the light, the
 // camera and the portraits are lent from the winter's board (49-winter-town), one of the two at a time.
 // Without 3D, on a phone, on a voyage or where the thing happens far from the village the card opens as it always did.
-const STG = { on: false, ask: 0, x: null, g: 0, phase: '', key: '', set: null, was: null, end: null, sentAt: 0, from: null, live: false, run: 0 };
-const STG_LOW = { x: 0, y: 0.5, z: 0.86 }, STG_AFAR = /^(swan\.(whale|hoard)|stones\.(told|night|judge|last))$/, STG_YARD = /^(yard\.|stray|confidence)/, STG_LIFE = /^(marriage|birth|kid|death|case|coup)$/, STG_CROWD = /^(life\.(marriage|death|case|coup)|feast\.|ties\.(wedding|store)|echo\.(honor|broken))/;
-const stageCast = x => { if (x.k === 'life') return x.cast.filter(id => S._a.has(id)); const sc = x.k === 'scene' && sceneForAsk(x), ids = sc ? sc.cast.map(c => c.id) : [x.who, x.w2, x.A, x.B]; return [...new Set([x.who, ...ids])].filter(id => id != null && id !== S.hero.id && S._a.has(id)).slice(0, 5); };
+const STG = { on: false, ask: 0, x: null, g: 0, phase: '', key: '', set: null, was: null, end: null, sentAt: 0, from: null, live: false, run: 0, film: null };
+const STG_LOW = { x: 0, y: 0.5, z: 0.86 }, STG_AFAR = /^(swan\.(whale|hoard)|stones\.(told|night|judge|last))$/, STG_YARD = /^(yard\.|stray|confidence)/, STG_LIFE = /^(marriage|birth|kid|death|case|coup|battle|ransom)$/, STG_WAR = /^(war|threat)$/, STG_CROWD = /^(life\.(marriage|death|case|coup)|feast\.|ties\.(wedding|store)|echo\.(honor|broken))/;
+const stageCast = x => { if (x.k === 'life') return x.cast.filter(id => S._a.has(id)); if (STG_WAR.test(x.k)) return warCast(x); const sc = x.k === 'scene' && sceneForAsk(x), ids = sc ? sc.cast.map(c => c.id) : [x.who, x.w2, x.A, x.B]; return [...new Set([x.who, ...ids])].filter(id => id != null && id !== S.hero.id && S._a.has(id)).slice(0, 5); };
 // may this question be played? the hero is at home, it is about people, and it happens in his village
 function stageFor() {
   if (STG.phase === 'sent' || STG.phase === 'end') return STG.x;
@@ -16,13 +16,14 @@ function stageFor() {
   if (!S || !S.hero || !heroOn() || WIN.on || WOO.on || !V3.on || !V3.ready || V3.ctxLost || innerWidth <= 820 || !V3.houseById) return null;
   if (document.body.classList.contains('title-screen') || roofRun || !life && !box.querySelector('.sc-modal')) return null;
   if (STG.on && STG.ask === (life ? `life${life.id}` : CHOICE.open)) return STG.x;
-  const x = life ? stageMoment(life) : choiceAsks().find(y => y.id === CHOICE.open), a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); if (!x || !g || !g.home || g.dead) return null;
+  const x = life ? stageMoment(life) : choiceAsks().find(y => y.id === CHOICE.open), a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); if (!x || !g || !g.home || g.dead) return null; if (x.war) return x;
   const sc = x.k === 'scene' ? sceneForAsk(x) : null; if (sc && (STG_AFAR.test(sc.key) || sc.g != null && sc.g !== g.id)) return null;
   return stageCast(x).length || sc && STG_YARD.test(sc.key) || x.k === 'life' && x.type === 'death' ? x : null; // his own yard: it happens even when nobody has come
 }
 // a moment of the hero's own family (49-life) is no question, but it is seen the same way: a wedding by the fire with the
 // whole village round it, a birth at the door by night, a farewell, a dispute before the people
 function stageMoment(e) {
+  if (e.type === 'battle' || e.type === 'ransom') return warMoment(e); // 49-stage-war
   const me = S._a.get(S.hero.id), born = e.type === 'birth' || e.type === 'kid', here = o => o && o.id !== me.id && o.group === me.group && o.age >= 6; if (!me) return null;
   const kin = [me.spouse, me.mother, me.father].map(id => S._a.get(id)).concat(S.agents.filter(o => o.mother === me.id || o.father === me.id)), friends = Object.entries(me.bonds || {}).filter(([, b]) => ['friend', 'sworn', 'love'].includes(b[0])).map(([id]) => S._a.get(+id));
   // the mother is in bed: at the door wait the kin and the friends
@@ -31,6 +32,7 @@ function stageMoment(e) {
 }
 /* --- the hour, the place and who stands where --- */
 function stageSet(x) {
+  if (x.war || STG_WAR.test(x.k)) return warSet(x);
   const sc = x.k === 'scene' ? sceneForAsk(x) : null, key = sc ? sc.key : x.k === 'life' ? `life.${x.type}` : x.k, me = S.hero.id, g = S._g.get(S._a.get(me).group), T = x.title.toLowerCase(), light = SIM.daylightHours(S.tick), cast = stageCast(x);
   const crowd = STG_CROWD.test(key) || /пир|свадьб|чаш|сход в/.test(T);
   const h = /life\.(birth|kid)|yard\.orphan/.test(key) || /ноч|метел/.test(T) && !/ночью (на холме|пустили)/.test(T) ? 21.5 : /рассвет|утр/.test(T) ? light.sunrise + 0.4 : crowd || /вечер/.test(T) ? light.sunset - 0.05 : [light.sunrise + 1.4, 11.5, 13.5, light.sunset - 0.9][(x.id | 0) % 4];
@@ -67,15 +69,15 @@ function stageBlock(g, c, yaw, low = STG_LOW, wide = 4) {
 /* --- it opens and closes --- */
 function stageOpen(x) {
   if (STG.on) stageClose(true);
-  const base = D; winTownCam(true); winTownReset(); STG.from = base; STG.on = true; STG.x = x; STG.ask = x.id; STG.phase = 'ask'; STG.end = null; STG.live = false; STG.run++;
-  const a = S._a.get(S.hero.id); STG.g = a.group; const s = STG.set = stageSet(x); townCut(s); STG.was = stageLook(); document.body.classList.add('stage-on'); winSound(s.h > 20 ? 'owl' : s.crowd ? 'gather' : 'day'); stageDraw();
+  const base = D; winTownCam(true); winTownReset(); STG.from = base; STG.on = true; STG.x = x; STG.ask = x.id; STG.phase = 'ask'; STG.end = null; STG.live = false; STG.run++; STG.film = null;
+  const a = S._a.get(S.hero.id); STG.g = x.place || a.group; const s = STG.set = stageSet(x); townCut(s); document.body.classList.toggle('stage-film', !!s.beats); STG.was = stageLook(); document.body.classList.add('stage-on'); if (!s.beats) winSound(s.h > 20 ? 'owl' : s.crowd ? 'gather' : 'day'); stageDraw();
 }
 // the 3D village walks its people from where they stood; here it is a cut, and back again a cut
 function stageActors() { if (V3.actors && STG.set) for (const id of STG.set.goals.keys()) V3.actors.delete(id); }
 function stageClose(keep) {
   if (!STG.on) return;
   stageActors();
-  STG.on = false; STG.phase = ''; STG.x = null; STG.ask = 0; STG.run++; document.body.classList.remove('stage-on', 'stage-dark'); const el = $('stage'); if (el) { el.hidden = true; el.innerHTML = ''; }
+  STG.on = false; STG.phase = ''; STG.x = null; STG.ask = 0; STG.run++; STG.film = null; document.body.classList.remove('stage-on', 'stage-dark', 'stage-film'); const el = $('stage'); if (el) { el.hidden = true; el.innerHTML = ''; }
   const box = $('focus'); if (!keep && box.querySelector('.sg-end')) { box.hidden = true; box.classList.remove('cm-wide'); }
   const fly = V3.fly; winTownCam(false); if (fly) V3.fly = fly; // a click that leaves the stage for a place on the map goes there
   winTownReset(); routineWorld = null;
@@ -109,10 +111,10 @@ function stageDraw() {
   const hits = new Map((STG.end ? STG.end.moves : []).map(m => [m.id, m.d])), words = stageWords(STG.end ? STG.end.text : x.title), lead = STG.set.cast[0];
   const tok = (p, rel, cls) => `<div class="wn-tok ${cls} ${rel.tone === 'good' || rel.tone === 'gold' ? 'yes' : rel.tone === 'bad' ? 'no' : ''}" data-tok="${p.id}">${p.id === lead && words ? `<q class="sg-say">${esc(words)}</q>` : ''}<span class="wn-por">${winPort(p.id, 's')}</span>${hits.get(p.id) ? `<span class="wn-hit ${hits.get(p.id) > 0 ? 'yes' : 'no'}">${hits.get(p.id) > 0 ? '▲' : '▼'}</span>` : ''}<strong>${esc(cls === 'wn-me' ? 'Вы' : p.name)}</strong>${rel.label ? `<small>${esc(rel.label.toLowerCase())}</small>` : ''}</div>`;
   el.hidden = false; el.className = `wn town${STG.set.h > 20 ? ' night' : ''}`;
-  el.innerHTML = `<div class="wn-town"><svg class="wn-lines" aria-hidden="true"></svg>${STG.set.cast.filter(id => S._a.has(id)).map(id => { const p = S._a.get(id); return tok(p, stageRel(p), id === lead ? 'sg-lead' : ''); }).join('')}${tok(me, { label: '', tone: '' }, 'wn-me')}</div>`;
+  el.innerHTML = `<div class="wn-town"><svg class="wn-lines" aria-hidden="true"></svg>${STG.set.cast.filter(id => S._a.has(id)).map(id => { const p = S._a.get(id); return tok(p, x && x.label ? { label: x.war && x.war.led && x.war.led.includes(id) && !(STG.film && STG.film.done) ? '' : x.label.get(id) || '', tone: x.war && x.war.led && x.war.led.includes(id) ? 'bad' : '' } : stageRel(p), id === lead ? 'sg-lead' : ''); }).join('')}${STG.set.goals.has(me.id) ? tok(me, { label: '', tone: '' }, 'wn-me') : ''}${(STG.set.tags || []).filter(q => STG.set.goals.has(q[0])).map(([id, text]) => `<div class="wn-tok sg-tag" data-tok="${id}"><strong>${esc(text)}</strong></div>`).join('')}</div>${STG.set.beats && !(STG.film && STG.film.done) ? '<div class="sg-cap"><b></b><button type="button" data-stage-skip>Пропустить</button></div>' : ''}`;
   STG.live = false;
 }
-function stageFree() { const b = $('focus').getBoundingClientRect(), wide = b.width && b.left > innerWidth * 0.4; return { l: 14, r: (wide ? b.left : innerWidth) - 14, t: 14, b: innerHeight - 14 }; }
+function stageFree() { const b = $('focus').getBoundingClientRect(), film = document.body.classList.contains('stage-film'), wide = !film && b.width && b.left > innerWidth * 0.4; return { l: 14, r: (wide ? b.left : innerWidth) - 14, t: 14, b: innerHeight - (film ? 92 : 14) }; }
 // a frame of the stage; false: nothing is played, the campaign draws its own
 function stageFrame(now) {
   // never left standing: the card of the end was closed by something else, or the night did not come back
@@ -120,8 +122,8 @@ function stageFrame(now) {
   if (STG.phase === 'sent' && now - STG.sentAt > 20000) { stageClose(); resumeTime(); }
   const x = stageFor(); if (!x) { if (STG.on) stageClose(); return false; }
   if (!STG.on || STG.ask !== x.id) { STG.phase = ''; stageOpen(x); }
-  if (window.__winterFast && STG.live && now - WTN.at < Math.max(300, WTN.cost * 4)) return true;
-  const el = $('stage'); townShow(now, { ...STG.set, cast: [S.hero.id, ...STG.set.cast] }, stageFree(), el && !el.hidden ? el : null, STG.run);
+  if (window.__winterFast && STG.live && winIdle(now)) return true;
+  stageBeats(now); const el = $('stage'), s = STG.set; townShow(now, { ...s, cast: [S.hero.id, ...s.cast].filter(id => s.goals.has(id)) }, stageFree(), el && !el.hidden ? el : null, `${STG.run}.${STG.film ? STG.film.i : ''}`);
   STG.live = true; return true;
 }
 /* --- what came of it --- */
@@ -142,7 +144,7 @@ function stageOutcome(x, label) {
     STG.phase = 'end'; STG.end = { text, moves, label };
     const chips = [Math.abs(grain) >= 0.8 ? `<li class="${grain > 0 ? 'yes' : 'no'}"><span>${grain > 0 ? 'Прибыло' : 'Ушло'}: <b>${esc(measW(Math.abs(grain)))} зерна</b></span></li>` : '', now && was && now.status - was.status >= 0.4 ? '<li class="yes"><span>К вашему слову <b>прислушиваются больше</b></span></li>' : '', ...moves.map(m => `<li class="${m.d > 0 ? 'yes' : m.d < 0 ? 'no' : ''}"><span class="wn-por">${winPort(m.id, 'e')}</span><span><b>${esc(m.name)}</b> ${esc(m.text)}</span></li>`)].join('');
     const box = $('focus'); box.innerHTML = `<div class="cm-modal cm-dialogue sc-modal sg-end" role="status"><span class="cm-kicker">Вы решили: ${esc(label.replace(/ \([^()]*\)$/, '').replace(/^«([^«»]*)»$/, '$1'))}</span><p class="sg-out">${esc(text)}</p>${chips ? `<ul class="sg-chips">${chips}</ul>` : ''}<button type="button" class="sg-next" data-stage-next style="--sg:${Math.round(3800 + text.length * 45 + moves.length * 700)}ms"><b>Дальше</b></button></div>`;
-    box.hidden = false; box.classList.add('cm-wide'); box.scrollTop = 0; document.body.classList.remove('stage-dark'); STG.set.cast = STG.set.cast.filter(id => S._a.has(id));
+    box.hidden = false; box.classList.add('cm-wide'); box.scrollTop = 0; document.body.classList.remove('stage-dark'); STG.set.cast = STG.set.cast.filter(id => S._a.has(id)); if (STG.set.after) STG.set.after();
     winSound(moves.some(m => m.d < 0) && !moves.some(m => m.d > 0) ? 'no' : 'yes'); stageDraw();
     box.querySelector('.sg-next').addEventListener('animationend', stageDone, { once: true });
   });
@@ -153,4 +155,4 @@ function stageDone() {
   dayAdvanced(true); if (!stopForChoice()) resumeTime(); heroGuideRender(true);
 }
 document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('[data-stage-next]')) stageDone(); });
-window.__labStage = () => ({ on: STG.on, phase: STG.phase, ask: STG.ask, key: STG.set && STG.set.key, cast: STG.set ? STG.set.cast : [], live: STG.live });
+window.__labStage = () => ({ on: STG.on, phase: STG.phase, ask: STG.ask, key: STG.set && STG.set.key, cast: STG.set ? STG.set.cast.filter(id => STG.set.goals.has(id)) : [], live: STG.live, film: STG.film ? { t: STG.film.t, i: STG.film.i, done: !!STG.film.done } : null, war: STG.x && STG.x.war || null, extra: STG.set && STG.set.extra ? STG.set.extra.size : 0 });
