@@ -14,6 +14,8 @@ const shots = process.argv[2], browser = await chromium.launch(), T0 = Date.now(
 const DEV = { mac: { opt: { viewport: { width: 1440, height: 900 } }, place: 1, id: 90, play: 'timid', seed: 5 }, ipad: { opt: { viewport: { width: 1024, height: 768 }, hasTouch: true }, place: 2, id: 46, play: 'liar', seed: 5 } };
 // the page may have a day of its own on the way: then the asked days are asked again
 const days = (page, n) => page.evaluate(async n => { const to = window.__lab().tick + n; for (let i = 0; i < 20 && window.__lab().tick < to; i++) try { await window.__labAdvance(to - window.__lab().tick); } catch (e) { await new Promise(r => setTimeout(r, 100)); } window.__labPause(); }, n);
+// the page of the winter waits while a card is open, and on a slow page «Кто вы» may open after it was closed: closed again, as the player does
+const plan = async (page, name) => { for (let i = 0; i < 120; i++) { if (await page.evaluate(() => { if (window.__labWinter.stage() === 'plan') return true; document.getElementById('focus').hidden = true; return false; })) return; await page.waitForTimeout(250); } assert.fail(`${name}: страница зимы не пришла`); };
 async function run(name, { opt, place, id, play, seed }) {
   const page = await (await browser.newContext(opt)).newPage(), errs = [], whim = die(seed); page.on('pageerror', e => errs.push(e.message)); page.setDefaultTimeout(60000);
   await page.addInitScript(f => { window.__winterFast = f; }, shots ? 'full' : 'rough');
@@ -28,7 +30,7 @@ async function run(name, { opt, place, id, play, seed }) {
   // he takes his life into his own hands at the next dawn
   await page.waitForTimeout(400); await page.evaluate(() => { document.getElementById('focus').hidden = true; }); await days(page, 1);
   // the page comes by itself, once in a life, whatever the hero's own aim is (one here thinks of the chief's place, the other of a house)
-  await page.waitForFunction(() => window.__labWinter.stage() === 'plan', null, { timeout: 20000 }); await wide(); await shot('plan');
+  await plan(page, name); await wide(); await shot('plan');
   const c = await page.evaluate(() => window.__labWinter.camp().can), text = await page.evaluate(() => document.getElementById('winterTable').innerText);
   assert.ok(c.ok && text.includes(`${c.need} из ${c.of}`) && text.includes(c.lose) && text.includes(c.win), `${name}: ставка не названа`);
   // not yet: the world stands as it was, and «Моё дело» keeps the way in
@@ -75,7 +77,7 @@ async function quit(name, { opt, place, id }) {
   await page.evaluate(i => window.__labWinter.start(i), place); await page.waitForFunction(() => window.__labWinter.stage() === 'who', null, { timeout: 90000 });
   await page.evaluate(async i => { window.__labWinter.leave(); document.body.classList.add('drawer-closed'); document.body.classList.remove('camp-setup'); window.__labHero(i); window.__labPause(); }, id);
   await page.waitForTimeout(400); await page.evaluate(() => { document.getElementById('focus').hidden = true; }); await days(page, 1);
-  await page.waitForFunction(() => window.__labWinter.stage() === 'plan'); await click('[data-wn=later]'); await page.waitForFunction(() => !document.body.classList.contains('winter-on'));
+  await plan(page, name); await click('[data-wn=later]'); await page.waitForFunction(() => !document.body.classList.contains('winter-on'));
   const L = await page.evaluate(() => { window.__labPause(); const S = window.__lab(), g = S._g.get(S._a.get(S.hero.id).group); window.__labSelect(g.leader); return g.leader; }); await page.waitForSelector('#card [data-winter-open]:not(:disabled)'); if (shots) await page.screenshot({ path: `${shots}/${name}-card.png` });
   await click('#card [data-winter-open]'); await click('[data-wn=begin]'); await page.waitForFunction(() => window.__labWinter.stage() === 'play');
   const m = await page.evaluate(() => window.__labWinter.view()).then(v => move(v, die(1), 'honest')); await click(`[data-wn="pick:${m.to}"]`); await click(`.wn-side [data-wn="act:${m.op}:${m.to}"]`);

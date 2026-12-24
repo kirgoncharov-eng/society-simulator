@@ -34,6 +34,8 @@ try {
   await p.evaluate(() => window.__labTempo.dayMs(60));
   const dock = await p.evaluate(() => ({ btns: [...document.querySelectorAll('#campTimeDock button')].map(b => b.innerText.trim()), disc: !!document.querySelector('#campTimeDock .ctd-disc') }));
   assert.deepEqual(dock, { btns: ['Пауза', 'Идти', 'До следующей сцены'], disc: false }, 'ИВ3: на панели времени три кнопки, без круга и «Прожить день»');
+  // a question answered in the village shows its outcome there (49-stage) with the panels away: «Дальше», as the player does
+  const stageOver = async () => { for (let i = 0; i < 60; i++) { if (await p.evaluate(() => { document.querySelector('[data-stage-next]')?.click(); return !window.__labStage().on; })) return; await p.waitForTimeout(250); } assert.fail('сцена в деревне не кончилась'); };
   const dockBtn = label => p.evaluate(l => [...document.querySelectorAll('#campTimeDock button')].find(b => b.innerText.trim().startsWith(l)).click(), label);
   const st = () => p.evaluate(() => window.__labTempo.state());
   const held = [];
@@ -106,6 +108,7 @@ try {
         await p.evaluate(() => window.__labTempo.play());
         continue;
       }
+      if (await p.evaluate(() => !!document.querySelector('#focus [data-stage-next]'))) { await stageOver(); idle = 0; continue; } // what came of the answer: the same stop, it leaves by itself
       if (v.life) {
         stops.push(['семья', v.tick, v.card]);
         await p.evaluate(() => { (document.querySelector('#focus #go') || document.querySelector('#focus #cmEvX'))?.click(); window.__labTempo.play(); });
@@ -156,7 +159,7 @@ try {
     ffRuns.push(`${s0.tick}→${v.tick}: ${v.card.slice(0, 60)}${v.note ? ` | письмо: ${v.note.slice(0, 50)}` : ''}`);
     if (Math.floor(v.tick / 360) > Math.floor(s0.tick / 360)) assert.match(v.note, /позади/, 'годы прошли, а письма нет');
     await p.evaluate(() => { const b = document.querySelector('#focus [data-ask-opt], #focus [data-work-pick]'); if (b) b.click(); else document.getElementById('focus').hidden = true; });
-    await p.waitForTimeout(1200);
+    await p.waitForTimeout(1200); await stageOver();
     await p.evaluate(() => { document.getElementById('focus').hidden = true; window.__labTempo.play(); });
   }
   for (const r of ffRuns) console.log(`  до следующей сцены: ${r}`);

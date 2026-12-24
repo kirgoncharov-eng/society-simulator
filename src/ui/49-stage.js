@@ -129,6 +129,12 @@ function stageFrame(now) {
 /* --- what came of it --- */
 // the answer is on its way (49-choice): the stage waits though the question is no longer open; ok = false: it was not written down
 function stageSent(id, ok = true) { if (STG.on && STG.ask === id && STG.phase !== 'end') { STG.phase = ok ? 'sent' : 'ask'; STG.sentAt = performance.now(); } }
+// he has said yes: the morning is the wedding itself, by the fire with the whole village round it — one moment, not two cards
+// (the chronicle's card does not tell it again: 49-life looks at STG.wed)
+function stageWed(x) {
+  const me = S._a.get(S.hero.id); if (x.k !== 'wed' || me.spouse !== x.who) return null;
+  const e = SIM.eventById(S, me.marryEv), m = e && S.tick - e.t < 3 && stageMoment(e), g = m && S._g.get(S._a.get(S.hero.id).group); if (!m || !g || !g.home || g.dead) return null; STG.wed = `${S.seed}:${e.id}`; return m;
+}
 // the answer is written down (49-choice): the stage takes the night upon itself and shows the morning. false: it was not on the stage
 function stageOutcome(x, label) {
   if (!STG.on || STG.ask !== x.id || STG.phase !== 'sent') return false;
@@ -141,6 +147,7 @@ function stageOutcome(x, label) {
     const last = ok && S.hero && SIM.heroAsks(S).last; routineWorld = null; projection = null;
     if (!last || last.title !== x.title || S.tick - last.t > 2 || !S._a.has(S.hero.id)) { stageDone(); return; }
     CHOICE.saidT = last.t; const now = stageLook(), text = choiceSaid(last), grain = now && was ? now.wealth - was.wealth : 0, moves = stageMoves(was, now);
+    const feast = stageWed(x); if (feast) { stageActors(); STG.x = feast; STG.ask = feast.id; STG.g = S._a.get(S.hero.id).group; townCut(STG.set = stageSet(feast)); STG.run++; }
     STG.phase = 'end'; STG.end = { text, moves, label };
     const chips = [Math.abs(grain) >= 0.8 ? `<li class="${grain > 0 ? 'yes' : 'no'}"><span>${grain > 0 ? 'Прибыло' : 'Ушло'}: <b>${esc(measW(Math.abs(grain)))} зерна</b></span></li>` : '', now && was && now.status - was.status >= 0.4 ? '<li class="yes"><span>К вашему слову <b>прислушиваются больше</b></span></li>' : '', ...moves.map(m => `<li class="${m.d > 0 ? 'yes' : m.d < 0 ? 'no' : ''}"><span class="wn-por">${winPort(m.id, 'e')}</span><span><b>${esc(m.name)}</b> ${esc(m.text)}</span></li>`)].join('');
     const box = $('focus'); box.innerHTML = `<div class="cm-modal cm-dialogue sc-modal sg-end" role="status"><span class="cm-kicker">Вы решили: ${esc(label.replace(/ \([^()]*\)$/, '').replace(/^«([^«»]*)»$/, '$1'))}</span><p class="sg-out">${esc(text)}</p>${chips ? `<ul class="sg-chips">${chips}</ul>` : ''}<button type="button" class="sg-next" data-stage-next style="--sg:${Math.round(3800 + text.length * 45 + moves.length * 700)}ms"><b>Дальше</b></button></div>`;
