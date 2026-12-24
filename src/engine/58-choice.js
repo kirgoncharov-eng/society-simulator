@@ -89,7 +89,7 @@ function askRetainer(S, c, L, g) {
   if (!deciding(S, c)) return false;
   if (askRefused(S, 'retainer', L.id) || askOpen(S, 'retainer')) return true;
   ask(S, 'retainer', {
-    title: `Вождь ${L.name} зовёт вас в дружину`,
+    title: `${homeHead(c, L, 'вождь')} зовёт вас в дружину`,
     why: [`вождь богат и держит при себе людей с оружием`, trustLine(c, L), `в «${g.name}» ${g.members.length} ${pl(g.members.length, 'человек', 'человека', 'человек')}`].filter(Boolean),
     who: L.id, L: L.id, g: g.id, def: 'yes',
     opts: [['yes', 'Пойти в дружину', 'Вождь кормит: около 7 мер в год. Зато в сечу идёте по его слову, а враги вождя — ваши враги.'],
@@ -296,9 +296,13 @@ function askResolve(S, a, x, opt, late) {
 }
 // helpers for the reasons, in words
 function yrsOld(o) { const n = Math.floor(o.age); return `${n} ${pl(n, 'год', 'года', 'лет')}`; }
+// one of the hero's own house is named so: «ваша жена», never as a stranger who «вам по душе»
+const homeWord = (a, o) => (a.spouse === o.id ? fem(o, 'ваш муж', 'ваша жена') : a.mother === o.id || a.father === o.id ? fem(o, 'ваш отец', 'ваша мать') : o.mother === a.id || o.father === a.id ? fem(o, 'ваш сын', 'ваша дочь') : '');
+const homeHead = (a, L, post) => { const w = homeWord(a, L); return w ? `${w[0].toUpperCase()}${w.slice(1)}, ${post} ${L.name},` : `${post[0].toUpperCase()}${post.slice(1)} ${L.name}`; };
 function trustLine(a, o) {
   const b = (a.bonds && a.bonds[o.id]) || (o.bonds && o.bonds[a.id]); // ИВ0: a rival or an enemy is never «по душе» on the same card
   if (b && (b[0] === 'rival' || b[0] === 'enemy')) return `${o.name} — ${b[0] === 'enemy' ? 'ваш враг' : fem(o, 'ваш соперник', 'ваша соперница')}`;
+  if (homeWord(a, o)) return `${o.name} — ${homeWord(a, o)}`;
   const t = (a.trust && a.trust[o.id]) || 0; return t > 0.3 ? `${o.name} вам по душе` : t > 0.1 ? `вы с ${nameCase(o, 'instrumental')} ладите` : t < -0.2 ? `${o.name} вам не по душе` : t < -0.05 ? `вы с ${nameCase(o, 'instrumental')} не ладите` : o.bonds && o.bonds[a.id] && o.bonds[a.id][0] === 'debt' ? `${o.name} вам ${fem(o, 'обязан', 'обязана')}` : a.bonds && a.bonds[o.id] && a.bonds[o.id][0] === 'debt' ? `вы в долгу перед ${nameCase(o, 'instrumental')}` : ((o.trust && o.trust[a.id]) || 0) > 0.2 ? `${o.name} вам доверяет` : `вы почти не знаете ${nameCase(o, 'accusative')}`; }
 function bondLine(S, a, o) { const b = bondOf(a, o); return b ? `${BOND_RU[b[0]] || b[0]}` : ''; }
 // for the page: the open questions, the last answer

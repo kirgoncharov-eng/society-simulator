@@ -293,7 +293,7 @@ const CAMP_MODALS = (() => {
 
     if (!inCouncil) {
       // Compact Style V parchment letter in floating #campAsks — show price chips & context directly (no hover-only info!)
-      const extraWhy = (x.why || []).slice(1, 3).filter(Boolean);
+      const extraWhy = (x.why || []).filter((w, i) => i && w && !/^ваш запас — /.test(w)).slice(0, 2); // his grain stands at the head of the council, as it is today
       const firstThen = x.opts && x.opts[0] && x.opts[0][2] ? String(x.opts[0][2]) : '';
       return `<div class="ca-row cm-aside-letter" data-ask-row="${x.id}">
         <div class="ca-letter-top">
@@ -312,7 +312,7 @@ const CAMP_MODALS = (() => {
 
     // Rich illustrated petition card inside the Seasonal Council scroll
     const whyMain = x.why && x.why[0] ? x.why[0] : '';
-    const whyTags = (x.why || []).slice(1, 3);
+    const whyTags = (x.why || []).filter((w, i) => i && !/^ваш запас — /.test(w)).slice(0, 2);
     return `<div class="ca-row cm-pet-card" data-ask-row="${x.id}">
       <div class="cm-pet-body">
         ${port

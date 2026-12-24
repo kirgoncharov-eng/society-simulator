@@ -341,11 +341,13 @@ sceneAdd({
     const g = yardGroup(S, a), h = g && houseOf(g, a.house); if (!h || h.ruined || (h.owner !== a.id && h.owner !== a.spouse)) return null;
     const got = (a.bio || []).filter(b => b[1] === 'house' && / свой дом /.test(b[2]));
     if (got.length !== 1 || got[0][0] <= (S.hero.since || 0) || S.tick - got[0][0] > 30) return null;
-    const M = mirAdults(S, g, a).filter(m => m.id !== a.spouse && m.id !== g.leader).sort((x, y) => (y.trust[a.id] || 0) - (x.trust[a.id] || 0) || x.id - y.id);
+    const M = mirAdults(S, g, a).filter(m => m.id !== a.spouse && m.id !== g.leader && m.house !== a.house).sort((x, y) => (y.trust[a.id] || 0) - (x.trust[a.id] || 0) || x.id - y.id);
     if (M.length < 3) return null;
-    const far = M[M.length - 1], fr = M[0], head = g.leader !== a.id && S._a.has(g.leader) && (S._a.get(g.leader).trust[a.id] || 0) > -0.6 ? g.leader : null;
+    const foe = m => [bondOf(m, a), bondOf(a, m)].some(b => b && (b[0] === 'rival' || b[0] === 'enemy')), fr = M.find(m => !foe(m)); if (!fr) return null;
+    // a wife or a husband who rules the village lives in this very house: no guest
+    const far = M.slice().reverse().find(m => m !== fr && foe(m)) || M.slice().reverse().find(m => m !== fr), head = g.leader !== a.id && g.leader !== a.spouse && S._a.has(g.leader) && (S._a.get(g.leader).trust[a.id] || 0) > -0.6 ? g.leader : null;
     const v = yardNum(Math.min(2, 0.5 + M.length * 0.1)), sp = yardSpouse(S, a);
-    return { fr: fr.id, far: far.id, head, house: h.id, x: h.x, y: h.y, v, vt: fmtM(v), cold: (far.trust[a.id] || 0) < 0 ? 1 : 0, sp: sp ? 1 : 0, all: M.map(m => m.id) };
+    return { fr: fr.id, far: far.id, head, house: h.id, x: h.x, y: h.y, v, vt: fmtM(v), cold: foe(far) ? 2 : (far.trust[a.id] || 0) < 0 ? 1 : 0, sp: sp ? 1 : 0, all: M.map(m => m.id) };
   },
   roles: { hero: 'hero', fr: (S, c) => c.fr, far: (S, c) => c.far },
   at: (S, c) => ({ x: c.x, y: c.y }),
@@ -364,7 +366,7 @@ sceneAdd({
       need: (S, c) => !!c.head && S._a.has(c.head) && S._a.get(c.head).group === S._a.get(S.hero.id).group,
       do: (S, c, sc) => [['trust', 'head', 'hero', 0.15], ...['s1', 's2'].filter(r => sc.cast[r]).map(r => ['trust', r, 'hero', -0.08])],
       say: '{head} входит, стучит по стене кулаком и объявляет: «Стоит». В деревне это считается похвалой' },
-    { id: 'c', label: (S, c) => (c.cold ? 'Позвать {far.acc}, с кем вы не ладите' : 'Позвать {far.acc}, с кем вы почти не говорили'), then: 'Войдёт — считайте, что поладили. Откажется — это увидят все.',
+    { id: 'c', label: (S, c) => (c.cold ? `Позвать {far.acc}, с кем вы ${c.cold > 1 ? 'в ссоре' : 'не ладите'}` : 'Позвать {far.acc}, с кем вы почти не говорили'), then: 'Войдёт — считайте, что поладили. Откажется — это увидят все.',
       roll: { p: (S, c, sc, a) => clamp(0.55 + trustOf(S, S._a.get(sc.cast.far), a) * 0.5 + (a.rep || 0) * 0.4, 0.2, 0.85),
         win: [['trust', 'far', 'hero', 0.25], ['rep', 'hero', 0.02]], winSay: '{far} долго вытирает ноги о порог, которого вчера ещё не было. Потом входит и сидит до темноты',
         lose: [['trust', 'far', 'hero', -0.05], ['rep', 'hero', -0.02]], loseSay: '{far} хвалит дверь, хвалит крышу и уходит домой. Порога {far?он|она} так и не {far?переступил|переступила}, и это видели все' } },
