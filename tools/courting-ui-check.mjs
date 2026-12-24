@@ -15,7 +15,7 @@ async function run(name, { opt, play, place, a, b, fork }) {
   await page.addInitScript(() => { window.__winterFast = true; });
   const url = 'file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url)); await page.goto(url);
   let n = 0; const shot = async k => { if (shots) { await page.waitForTimeout(750); await page.screenshot({ path: `${shots}/${name}-${String(n++).padStart(2, '0')}-${k}.png` }); } };
-  const click = async sel => { const b = page.locator(sel).first(); await b.scrollIntoViewIfNeeded(); await b.click({ timeout: 20000 }); };
+  const click = sel => page.locator(sel).first().click({ timeout: 20000 }); // scrolls to it and tries again if the page has just been drawn anew
   const wide = async at => { const over = await page.evaluate(() => [...document.querySelectorAll('#wooTable button,#wooTable .wn-card,#wooTable h1,#wooTable h2,#wooTable p')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1); }).map(e => e.innerText.slice(0, 40))); assert.deepEqual(over, [], `${name}, ${at}: вылезает за экран`); const t = await page.evaluate(() => document.getElementById('wooTable').innerText); assert.ok(!/undefined|NaN|\[object|[<{\[][а-яё]*\|/.test(t), `${name}, ${at}: сломанная строка`); };
   // a known village in its third winter; the hero is a single one of it: on a Mac a man, on an iPad a woman
   await page.waitForSelector('[data-ts=winter]', { state: 'visible', timeout: 90000 });
