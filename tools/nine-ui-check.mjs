@@ -39,6 +39,6 @@ async function run(name, { opt, play, place, a, kind, twist }) {
   }
   const e = await page.evaluate(() => window.__labNine.view().end); assert.ok(e && e.name && e.hid.length, `${name}: конец не рассказал, что было скрыто`); const text = await page.evaluate(() => document.getElementById('nineTable').innerText); for (const t of [e.name, ...e.hid, ...e.after]) assert.ok(text.includes(t), `${name}: на экране нет «${t}»`);
   await click('[data-nd=live]'); await page.waitForFunction(() => !window.__labNine.state().on); const t0 = await page.evaluate(() => window.__lab().tick); assert.ok(t0 > was.tick + 3, `${name}: дни не шли`); await page.evaluate(() => window.__labAdvance(2)); assert.ok(await page.evaluate(() => window.__lab().tick) > t0, `${name}: мир встал`); await page.waitForTimeout(900); assert.ok(!await page.evaluate(() => window.__labNine.state().on), `${name}: страница открылась снова`); await shot('life');
-  assert.deepEqual(errs, [], name); console.log(`${name}: «${e.name}» (${e.key})`);
+  assert.deepEqual(errs, [], name); console.log(`${name}: «${e.name}» (${e.key})`); await page.context().close(); // it would go on drawing and slow the next one down
 }
 try { for (const k of Object.keys(DEV)) if (!process.argv[3] || process.argv[3] === k) await run(k, DEV[k]); console.log('nine-ui-check: ok'); } finally { await browser.close(); }
