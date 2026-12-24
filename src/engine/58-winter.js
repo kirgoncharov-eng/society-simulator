@@ -246,7 +246,7 @@ function wnPlan(S, W) {
   if (W.fool) { W.chief.push({ k: W.fool === 'grief' ? 'grief' : 'fooled' }); W.fool = 0; return; }
   // a beloved chief fears nothing until there is something to be found out
   // he works as hard as he is afraid: one move while you are weak, more when the seat is slipping from him
-  const lead = wnFor(S, W) - wnNeed(S, W), n = clamp(1 + (W.week > 2 && lead >= -2 ? 1 : 0) + (W.week > 3 && lead >= 0 ? 1 : 0) + (W.sus >= WN_WARY ? 1 : 0) + (W.week >= W.last - 1 ? 1 : 0) - (W.kind === 'sick' || W.kind === 'loved' && !Object.values(P).some(p => p.clue) ? 1 : 0), W.kind === 'fist' ? (W.week > 2 ? 3 : 2) : 1, 3), can = x => !((WN_KIND_NO[W.kind] || '').includes(x));
+  const lead = wnFor(S, W) - wnNeed(S, W), n = clamp(1 + (W.week > 2 && lead >= -2 ? 1 : 0) + (W.week > 3 && lead >= 0 ? 1 : 0) + (W.sus >= WN_WARY ? 1 : 0) + (W.week >= W.last - 1 ? 1 : 0) - (W.kind === 'loved' && !Object.values(P).some(p => p.clue) ? 1 : 0), W.kind === 'fist' ? (W.week > 2 ? 3 : 2) : 1, 3), can = x => !((WN_KIND_NO[W.kind] || '').includes(x));
   let rest = vs.length > 5 && W.kind !== 'fist' ? W.hitLast || [] : [];
   for (let i = 0; i < n; i++) {
     const has = x => W.chief.some(c => c.k === x), taken = [...W.chief.map(c => c.to), ...rest];

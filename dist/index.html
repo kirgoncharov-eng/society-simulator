@@ -30720,7 +30720,7 @@ const WN_KIND = {
   snow: { name: 'снежная зима', line: 'Замело по крыши. Дойти можно только до двоих соседей, до тех, кто за вас, и до тех, с кем они видятся каждый день. Каждый новый сторонник открывает новые двери, а вождь велит заваливать тропы. Ночью вас никто не поймает, но пира и раннего схода не собрать.' },
   fist: { name: 'злая зима', line: 'Вождь ничего не дарит, только пугает: сразу двоих, потом троих за неделю. Придите к человеку раньше него, и тот перестанет так бояться до самой весны. Успеете только к одному. К кому?' },
   loved: { name: 'зима доброго вождя', line: 'Вождя любят, и слухам о нём никто не верит. До схода твёрдо за вас встанет только тот, кому вы сами показали, что знаете о вожде. Но если показать доносчику, доказательства сожгут. Следить за вождём проще: удара он не ждёт.' },
-  sick: { name: 'зима больного вождя', line: 'Вождь болен и делает меньше. Но сход могут собрать внезапно, и с каждой неделей это вероятнее. Большинство нужно не к весне, а уже к пятой неделе.' }
+  sick: { name: 'зима больного вождя', line: 'Вождь болен, и его дела делает за него дружина. Сход могут собрать внезапно: с четвёртой недели это всё вероятнее. Большинство нужно не к весне, а уже к пятой неделе.' }
 };
 const WN_KINDS = Object.keys(WN_KIND);
 
@@ -31162,7 +31162,7 @@ function wnPlan(S, W) {
   if (W.fool) { W.chief.push({ k: W.fool === 'grief' ? 'grief' : 'fooled' }); W.fool = 0; return; }
   // a beloved chief fears nothing until there is something to be found out
   // he works as hard as he is afraid: one move while you are weak, more when the seat is slipping from him
-  const lead = wnFor(S, W) - wnNeed(S, W), n = clamp(1 + (W.week > 2 && lead >= -2 ? 1 : 0) + (W.week > 3 && lead >= 0 ? 1 : 0) + (W.sus >= WN_WARY ? 1 : 0) + (W.week >= W.last - 1 ? 1 : 0) - (W.kind === 'sick' || W.kind === 'loved' && !Object.values(P).some(p => p.clue) ? 1 : 0), W.kind === 'fist' ? (W.week > 2 ? 3 : 2) : 1, 3), can = x => !((WN_KIND_NO[W.kind] || '').includes(x));
+  const lead = wnFor(S, W) - wnNeed(S, W), n = clamp(1 + (W.week > 2 && lead >= -2 ? 1 : 0) + (W.week > 3 && lead >= 0 ? 1 : 0) + (W.sus >= WN_WARY ? 1 : 0) + (W.week >= W.last - 1 ? 1 : 0) - (W.kind === 'loved' && !Object.values(P).some(p => p.clue) ? 1 : 0), W.kind === 'fist' ? (W.week > 2 ? 3 : 2) : 1, 3), can = x => !((WN_KIND_NO[W.kind] || '').includes(x));
   let rest = vs.length > 5 && W.kind !== 'fist' ? W.hitLast || [] : [];
   for (let i = 0; i < n; i++) {
     const has = x => W.chief.some(c => c.k === x), taken = [...W.chief.map(c => c.to), ...rest];
