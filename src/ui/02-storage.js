@@ -59,7 +59,7 @@ const WORLD_STORE = (() => {
   async function buildRecord(slotId = 'slot-1', opts = {}) {
     // Always read the confirmed state from the single authoritative executor (worker or fallback)!
     // (a winter against the chief is played on the page's own world: the executor does not know its moves, 49-winter)
-    const w = S && S.hero && winOpen(S.hero.winter) ? SIM.serialize(S) : await mainRunner.snapshot(S ? S.minute : 0);
+    const w = S && S.hero && (winOpen(S.hero.winter) || wooOpen(S.hero.woo)) ? SIM.serialize(S) : await mainRunner.snapshot(S ? S.minute : 0);
     if (!w) throw new Error('Мир ещё не готов к сохранению');
     const year = Math.floor((S.tick || 0) / 360);
     const heroId = S.hero?.id ?? null;

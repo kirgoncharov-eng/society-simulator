@@ -144,7 +144,7 @@ function applyDayIntents(S) {
 function advanceDay(S, plans) {
   step(S, plans);
   if (S.dayIntents) applyDayIntents(S);
-  if (S.hero) { if (wnOn(S)) S.hero.asks = []; askExpire(S); } // «Одна зима»: while the scheme runs, no other question comes
+  if (S.hero) { wooLapse(S); if (tableOn(S)) S.hero.asks = []; askExpire(S); } // «Одна зима»: while the scheme runs, no other question comes
   if (S.hero?.daylife) daylifeClose(S);
 }
 
@@ -158,7 +158,7 @@ function commitPreparedDay(S, end) {
     end.dayIntents = S.dayIntents;
     applyDayIntents(end);
   } else if (end.dayIntents) delete end.dayIntents;
-  if (end.hero) { if (wnOn(end)) end.hero.asks = []; askExpire(end); }
+  if (end.hero) { if (tableOn(end)) end.hero.asks = []; askExpire(end); }
   if (end.hero?.daylife) daylifeClose(end);
   return end;
 }

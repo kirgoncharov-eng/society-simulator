@@ -6,7 +6,7 @@ const CLOCK_RUN = { frames: 0, ms: 0 };
 function frame(now) {
   const raw = Math.max(0, now - last), dt = Math.min(100, raw); last = now;
   CLOCK_RUN.frames++; CLOCK_RUN.ms += raw;
-  if (ATL.on || WIN.on) { requestAnimationFrame(frame); return; } // «Одна зима»: the world under the table stands
+  if (ATL.on || WIN.on || WOO.on) { requestAnimationFrame(frame); return; } // «Одна зима»: the world under the table stands
   if (EX.on) {
     if (EX.playing && EX.A) {
       EX.acc = Math.min(60, EX.acc + dt * 12 * EX.speed / 1000);
