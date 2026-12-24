@@ -25,7 +25,7 @@ function stepPlayback(world, days, watch, committed, deadline = Infinity) {
   const opening = watch ? SIM.serialize(world) : null;
   const flashes = [];
   for (let day = 0; day < days; day++) {
-    const tick = world.tick, askId = world.hero?.askId || 0;
+    const tick = world.tick, askId = world.hero?.askId || 0, evId = world.evId || 0, lifeId = world.hero?.lifeId || 0;
     if (day === 0 && committed) world = committed;
     else SIM.step(world);
     if (watch) {
@@ -45,7 +45,11 @@ function stepPlayback(world, days, watch, committed, deadline = Infinity) {
     // A proposal may appear and expire in the same fast batch. Return its opening
     // dawn before advancing again; previously seen/postponed questions do not stop time.
     const ask = world.hero?.asks?.find(x => x.id > askId);
-    if (ask) return { world, flashes, ask: ask.id };
+    // The hero's own wedding, trial or stand against the chief, a birth or a death in his house: the same, its card
+    // belongs to its day, not to the end of the batch (49-life).
+    let life = !!world.hero && (world.hero.lifeId || 0) !== lifeId;
+    for (let i = evId + 1; !life && world.hero && i <= (world.evId || 0); i++) { const e = SIM.eventById(world, i); life = !!e && !e.secret && (['marriage', 'case', 'coup', 'exile', 'battle', 'ransom'].includes(e.type) && !!e.who?.includes(world.hero.id) || ['battle', 'ransom'].includes(e.type) && !!e.gs?.includes(world._a.get(world.hero.id)?.group)); }
+    if (ask || life) return { world, flashes, ask: ask?.id, life };
     if (performance.now() >= deadline) break;
   }
   flashes.sort((a, b) => SIM.eventTime(a) - SIM.eventTime(b) || a.id - b.id);
@@ -193,7 +197,7 @@ function backgroundWorlds(read, display) {
         }
         prepared = null;
         postMessage({ revision: data.revision, snapshots: worlds.map(SIM.serialize),
-          event: playback?.event, flashes: playback?.flashes, ask: playback?.ask });
+          event: playback?.event, flashes: playback?.flashes, ask: playback?.ask, life: playback?.life });
       };
     `;
     const url = URL.createObjectURL(new Blob([engineSource(), code], { type: 'text/javascript' }));

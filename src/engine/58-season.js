@@ -71,15 +71,19 @@ function courtPicks(S, a) {
 }
 
 /* --- the question when a season turns --- */
+const roofReady = (S, g) => (S.hero.logs || 0) >= roofCost(g);
 function seasonOptions(S, a, g, personalOnly = false) {
   const [, ms] = heroFamily(S, g, a), s = seasonOf(S.tick, S.climate), L = S._a.get(g.leader), opts = [];
   // Personal offers need no chief sites. Probing those sites counts lots in townStats.
   const R = personalOnly ? { chief: L === a, opts: [], data: {} } : roleOptions(S, a, g);
   if (!R.chief) opts.push(['serve', 'Работать на общину', `${L ? `Староста ${L.name} пошлёт, куда нужно.` : 'Община пошлёт, куда нужно.'} Соседи станут больше вас уважать, но своё зерно не прибавится.`]);
   opts.push(...R.opts);
-  if (!hasOwnRoof(S, g, ms)) {
+  // where there is nothing to fell, a season of felling is no offer (the card «Своя изба» says so and shows the way out)
+  // …nor where the timber lies ready and waits for its turn: that season would go for nothing
+  const mine = g.site && g.site.kind === 'house' && g.site.forH === heroFamily(S, g, a)[0];
+  if (!hasOwnRoof(S, g, ms) && (mine || g.woodCell != null && !roofReady(S, g))) {
     const H = S.hero, logs = (H.logs || 0), need = roofCost(g);
-    opts.push(['roof', 'Ставить свою избу', logs >= need ? 'Брёвна уже есть: деревня поставит вашу избу следующей. Зимой не строят.'
+    opts.push(['roof', 'Ставить свою избу', mine ? 'Сруб уже стоит. Работаете на нём сами, и крыша будет раньше.'
       : `Рубить лес на свою избу: нужно ${need} ${pl(need, 'воз', 'воза', 'возов')} брёвен, у вас ${String(Math.round(logs * 10) / 10).replace('.', ',')}. Навозите лес — и деревня поставит вам избу. В шалаше зимой болеют.`]);
   }
   if (s !== 0 && g.fields.some(f => f.owner === a.id && (g.land === 'private' || f.assart) && !f.pledge && !f.share))
@@ -108,8 +112,10 @@ function askSeason(S, a, g, O = seasonOptions(S, a, g)) {
   const last = H.seasons && H.seasons[H.seasons.length - 1];
   const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0]}`, ...last.lines.slice(1)] : [];
   if (H.daylife && H.habitWhy) data.reconsider = true; // Ш6: a broken habit explicitly calls the player back
-  if (H.habitWhy) { why.unshift(`вас позвали: ${H.habitWhy}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
+  if (H.habitWhy) { if (!why.length || !why[0].includes(H.habitWhy)) why.unshift(`что нового: ${H.habitWhy}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
+  if (why.length > 1 && why[0].includes('брёвен на избу хватает')) why.splice(1, why.length, ...why.slice(1).map(w => w.replace(/: брёвен на избу хватает.*$/, ': леса на избу вы навозили'))); // not the same twice
   why.push(`ваш запас — ${fmtM(a.wealth)}; ${SEASON_FLAVOR[s]}`);
+  if (roofReady(S, g) && !hasOwnRoof(S, g, heroFamily(S, g, a)[1]) && !opts.some(p => p[0] === 'roof') && !why.some(w => w.includes('брёвен на избу хватает'))) why.unshift(`брёвен на избу хватает: деревня поставит её ${s === 0 ? 'после морозов' : 'в свой черёд'}`);
   roofChoices(S, a, g, opts, why, data);
   if (chief) H.council = { t: S.tick, ids: (data.priced || []).slice() }; // what the council weighed: not asked again within the year
   // ИВ0: the default is the work he is already doing (if it is still open to him), not the village's call
@@ -177,12 +183,26 @@ function seasonPick(S, a, x, opt, said) {
   return said('');
 }
 
+// The water and the watch are nobody's to skip, but they are not the hero's for life either: the month's duty goes by skill,
+// so one who carried water once carried it every month, and the work he had chosen for the season never began (51 days of
+// «ставить свою избу» without a log). While he has a work of his own, the best of those free for it stands in for him.
+const OWN_WORK = new Set(['roof', 'hunt', 'field', 'learn', 'help']);
+function dutySub(S, g, a) {
+  const job = a.job; if (job !== 'guard' && job !== 'water') return null;
+  return g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 14 && m.age <= 62 && !m.car && !m.war && !m.sick && ['gather', 'wood', 'farm', 'build', 'hay', 'stone', 'craft'].includes(m.job))
+    .sort((p, q) => (p.job !== 'gather') - (q.job !== 'gather') || (q.xp?.[job] || 0) - (p.xp?.[job] || 0) || p.id - q.id)[0] || null;
+}
 /* --- where the hero works (called at the end of jobs and when he chooses) --- */
 function heroTaskJob(S, g) {
   const H = S.hero, T = H && H.task; if (!T || !H.decide || H.dead) return;
   const a = S._a.get(H.id); if (!a || a.group !== g.id || !g.home || a.car || a.war) return;
-  if (a.job === 'guard' || a.job === 'water') return; // a watch or the water is a duty nobody skips
   const job0 = a.job;
+  if (a.job === 'guard' || a.job === 'water') {
+    const m = OWN_WORK.has(T.k) && dutySub(S, g, a); if (!m) return; // nobody to stand in: the duty comes first
+    const { job, slot, firewood, haySlot, herdSlot } = m;
+    m.job = a.job; Object.assign(a, { job, slot, firewood, haySlot, herdSlot });
+    if (m.load > 0 && m.lk) { addStock(g, m.lk, m.load); m.load = 0; m.haul = false; m.lk = null; }
+  }
   if (T.k === 'roof') {
     const [k] = heroFamily(S, g, a), mine = g.site && g.site.kind === 'house' && g.site.forH === k;
     if (mine) a.job = 'build';
@@ -234,6 +254,14 @@ function heroRoofNext(S, g, fam) {
   }
 }
 
+// he married while his house was being raised: the family has another head now, and the house is still theirs
+function heroHouseKeep(S, g, a) {
+  const st = g.site && g.site.kind === 'house' ? g.site : null, mine = [a.id, a.spouse], hs = g.houses.filter(h => h.forH && !h.owner && mine.includes(h.forH));
+  if (!(st && mine.includes(st.forH)) && !hs.length) return;
+  const [k, ms] = heroFamily(S, g, a), fix = x => { if (x.forH !== k && ms.some(m => m.id === x.forH)) x.forH = k; };
+  if (st) fix(st); hs.forEach(fix);
+}
+
 /* --- every day --- */
 function seasonDay(S) {
   wordDay(S); // «Слово героя»: the word goes on after him too (58-word)
@@ -241,6 +269,7 @@ function seasonDay(S) {
   if (!a) return;
   if (H.task && H.task.hid !== undefined && H.task.hid !== a.id) { H.task = null; } // a new hero (the heir) chooses afresh
   const g = a.group && S._g.get(a.group), k = seasonKey(S), T = H.task;
+  if (a.spouse && g && g.home) heroHouseKeep(S, g, a);
   if (H.logs && g && g.home && S.tick % 30 === 0 && hasOwnRoof(S, g, heroFamily(S, g, a)[1]) && !(T && T.k === 'roof')) H.logs = 0; // the timber went into his house
   // КМ10.5: a chief's work ends with the chief's place; after the fall the season's question comes at once
   const fell = T && !askOpen(S, 'fall') && ((CHIEF_K.includes(T.k) && g && g.leader !== a.id) || (H.fall && S.tick - H.fall.t < 60 && g && T.g != null && g.id !== T.g));
@@ -339,7 +368,7 @@ function seasonEnd(S, a, g, T) {
     else lines.push('помогать стало некому');
   }
   if (T.cutter) lines.push(timberAccount(S, T));
-  for (const n of T.notes || []) lines.push(n);
+  for (const n of T.notes || []) if (!(T.k === 'court' && a.spouse && n.startsWith('вы выбрали'))) lines.push(n); // the wedding has said it
   if (Math.abs(gain) >= 0.5) lines.push(`запас ${gain > 0 ? 'вырос' : 'убыл'} на ${fmtM(Math.abs(gain))}`);
   const rec = { key: T.key, s: T.s, k: T.k, lines, ...(T.habit && { habit: 1 }), ...(T.quiet && { quiet: 1 }) };
   (H.seasons || (H.seasons = [])).push(rec); if (H.seasons.length > 8) H.seasons.shift();
@@ -363,10 +392,10 @@ function heroRoof(S) {
   } else if (h) live = 'kin';
   else if (a.shel || a.shelter) live = 'shelter';
   if (live === 'own' || hasOwnRoof(S, g, ms.filter(m => m.id === a.id || m.id === a.spouse))) return { live: 'own', build: null };
-  const site = g.site && g.site.kind === 'house' && g.site.forH === k ? g.site : null;
+  const his = id => id === k || ms.some(m => m.id === id), site = g.site && g.site.kind === 'house' && his(g.site.forH) ? g.site : null;
   const T = H.task, roofWork = !!(T && T.k === 'roof');
   let build = null;
-  const ready = livingHouses(g).find(x => x.forH === k && !x.owner); // raised, the family moves in at the month's turn
+  const ready = livingHouses(g).find(x => his(x.forH) && !x.owner); // raised, the family moves in at the month's turn
   if (ready) build = { stage: 'ready', x: ready.x, y: ready.y, logs, need };
   else if (site) build = { stage: 'frame', pct: Math.max(1, Math.min(99, Math.round(100 * (site.prog || 0) / Math.max(1, site.need || 1)))), x: site.x, y: site.y, logs, need };
   else if (heroHomeOrdered(S, g)) build = { stage: 'ordered', wood: Math.floor(g.wood || 0), need, logs, next: !!(g.yardNext && g.yardNext.head === k) }; // the chief's order (58-chief)

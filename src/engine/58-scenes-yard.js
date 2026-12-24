@@ -239,7 +239,7 @@ sceneAdd({
 
 /* 9. A small camp or a poor village: one pot for all? */
 sceneAdd({
-  key: 'camp.pot', ambient: true, who: 'cook', near: ['cook'], cool: 900, p: 0.7, pKey: c => c.sk,
+  key: 'camp.pot', road: true, ambient: true, who: 'cook', near: ['cook'], cool: 900, p: 0.7, pKey: c => c.sk,
   when(S, a) {
     if (!yardDay(S, 'camp.pot') || a.wealth < 3) return null;
     const g = yardGroup(S, a); if (!g || g.members.length < 2 || (g.home && g.members.length > 9)) return null;
@@ -289,7 +289,7 @@ sceneAdd({
 sceneAdd({
   key: 'yard.orphan', ambient: true, who: 'young', near: ['young'], cool: 720, p: 0.6, pKey: c => c.sk,
   when(S, a) {
-    if (!yardDay(S, 'yard.orphan') || a.age < 24) return null;
+    if (!yardDay(S, 'yard.orphan') || a.age < 24 || !a.house || a.lodger) return null; // a place by the fire is asked of one who has a fire
     const g = yardGroup(S, a); if (!g) return null;
     const y = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 14 && m.age <= 21 && !m.spouse && !unfree(m) && !mirBusy(S, m.id) && !kin(m, a) && m.wealth < 8 && !(m.mother && S._a.has(m.mother)) && !(m.father && S._a.has(m.father)) && !echoMem(S, `orphan:${m.id}`)).sort((p, q) => p.wealth - q.wealth || p.id - q.id)[0];
     return y ? { young: y.id, sk: yardSk(S, y.id), years: `${Math.floor(y.age)} ${pl(Math.floor(y.age), 'год', 'года', 'лет')}`, ...yardCost(a), lone: y.mother || y.father ? 1 : 0 } : null;

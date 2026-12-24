@@ -15,6 +15,7 @@ const CHIEF_UNREST = 0.25;       // доля недовольных, при ко
 const CHIEF_FOE = 0.3;           // вражда с соседом, которую пора гасить
 // стройки в порядке важности для деревни (не в случайном, как на совете), и чего без них не хватает
 const CHIEF_GEN = { field: 'нового поля', granary: 'амбара', palisade: 'частокола', tower: 'вышки', fboat: 'лодки', workshop: 'мастерской', bath: 'бани', shrine: 'святилища' };
+const HER_BUILD = new Set(['tower', 'workshop', 'bath', 'fboat']); // «на неё»
 const CHIEF_BUILD_ORDER = ['field', 'granary', 'palisade', 'tower', 'fboat', 'workshop', 'bath', 'shrine'];
 function chiefBuildNeed(S, g, k) {
   const n = g.members.length, se = seasonOf(S.tick, S.climate), th = g.threat || 0;
@@ -131,12 +132,12 @@ function chiefPrice(S, a, g, k) {
       const left = wood - need, fam = heroFamily(S, g, a)[0], nx = g.yardNext && g.yardNext.head !== fam ? S._a.get(g.yardNext.head) : null;
       if (nx && nx.group === g.id) {
         const hw = yardNextWood(g);
-        if (now) out.push(left < hw ? `избу семье ${nameCase(nx, 'genitive')} отложат: на неё останется ${left} ${pl(left, 'бревно', 'бревна', 'брёвен')}, а нужно ${hw}` : `избу семье ${nameCase(nx, 'genitive')} начнут только после`);
+        if (now) out.push(left < hw ? `избу семье ${nameCase(nx, 'genitive')} отложат: на неё останется ${left} ${pl(left, 'воз', 'воза', 'возов')}, а нужно ${hw}` : `избу семье ${nameCase(nx, 'genitive')} начнут только после`);
         // not now: which goes first is the season's to say (a family under no roof may begin first), but the timber is one
-        else if (left < hw) out.push(`на него и на избу семье ${nameCase(nx, 'genitive')} брёвен вместе не хватит: нужно ${need} и ${hw}, в общине ${wood}`);
+        else if (left < hw) out.push(`на ${HER_BUILD.has(k) ? 'неё' : 'него'} и на избу семье ${nameCase(nx, 'genitive')} брёвен вместе не хватит: нужно ${need} и ${hw}, в общине ${wood}`);
       }
-      if (heroHomeOrdered(S, g) && left < roofCost(g)) out.push(now ? `вашу избу отложат: на неё останется ${left} ${pl(left, 'бревно', 'бревна', 'брёвен')}, а нужно ${roofCost(g)}`
-        : `на него и на вашу избу брёвен вместе не хватит: нужно ${need} и ${roofCost(g)}, в общине ${wood}`);
+      if (heroHomeOrdered(S, g) && left < roofCost(g)) out.push(now ? `вашу избу отложат: на неё останется ${left} ${pl(left, 'воз', 'воза', 'возов')}, а нужно ${roofCost(g)}`
+        : `на ${HER_BUILD.has(k) ? 'неё' : 'него'} и на вашу избу брёвен вместе не хватит: нужно ${need} и ${roofCost(g)}, в общине ${wood}`);
       const B = H && H.build && H.build.g === g.id ? H.build.k : null;
       const o = CHIEF_BUILD_ORDER.find(x => x !== k && x !== 'field' && x !== B && buildNeed(g, x) && buildNeed(g, x) <= wood && buildNeed(g, x) > left && chiefBuildNeed(S, g, x));
       if (o) out.push(`на ${BUILD_ACC[o]} брёвен уже не хватит`);

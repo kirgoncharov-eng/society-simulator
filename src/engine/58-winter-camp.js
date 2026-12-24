@@ -44,6 +44,7 @@ function winterCan(S) {
   if (free.length < WNC_FREE) { x.fit = false; x.why = `Почти вся деревня — родня или дружина ${nameCase(L, 'genitive')}. Склонять на свою сторону некого.`; return x; }
   const P = heroPower(S), sup = new Set((P && P.sup) || []), T = S.hero.winters || [], last = T[T.length - 1];
   x.friends = vs.filter(m => sup.has(m.id)).length; x.warm = clamp(x.friends, ...WNC_FRIENDS); x.warmMax = WNC_FRIENDS[1];
+  const own = vs.find(m => m.spouse === a.id); x.own = own ? own.sex : ''; x.start = Math.min(x.warm, free.length) + (own ? 1 : 0); // the wife or the husband stands with him whatever happens
   x.grain = clamp(Math.floor(a.wealth / 2), 0, WNC_GRAIN);
   const K = wncKinds(S, g, L), k = K.find(q => !last || q[0] !== last.kind) || K[0];
   x.kind = { key: k[0], ...WN_KIND[k[0]] }; x.because = k[1];
@@ -63,19 +64,39 @@ function winterCan(S) {
     const at = x.wait >= 45 ? `${Math.round(x.wait / 30)} ${pl(Math.round(x.wait / 30), 'месяц', 'месяца', 'месяцев')}` : `${x.wait} ${pl(x.wait, 'день', 'дня', 'дней')}`, left = wncLeft(S);
     x.why = !left ? `Вождя меняют на большом сходе, а бороться за место начинают зимой. До зимы ${at}.` : left < WNC_DAYS ? `В эту зиму уже не успеть: до схода нужно восемь недель. Следующая через ${at}.` : `До весны ещё далеко. Начать можно через ${at}.`;
   }
-  else if ((S.hero.asks || []).length) x.why = 'Сначала ответьте на то, что уже ждёт вашего слова.';
+  else if ((S.hero.asks || []).some(q => !q.side)) x.why = 'Сначала ответьте на то, что уже ждёт вашего слова.'; // what can wait aside waits till the end (wncHold)
   else x.ok = true;
   return x;
 }
 function winterBegin(S) {
   const c = winterCan(S); if (!c || !c.ok) return { ok: false, why: (c && c.why) || 'сейчас это не начать' };
   const T = S.hero.winters || (S.hero.winters = []), a = wnA(S, S.hero.id), deal = (hash32(`зима|${S.seed}|${c.g}`) >>> 0) % 600 + T.length;
+  const H = S.hero, held = { t: S.tick, key: H.task ? H.task.key : null, asks: (H.asks || []).slice() };
   const r = winterStart(S, { camp: 1, g: c.g, hero: a.id, deal, kind: c.kind.key, warm: c.warm, grain: c.grain, why: c.wkey, sus: c.again ? 2 : 0 });
   if (!r.ok) return r;
+  if (held.asks.length) H.held = held; H.asks = [];
   T.push({ t: S.tick, L: c.L, kind: c.kind.key, why: c.wkey, how: '' });
   // his other words wait for the spring: he has no hands for them, and nobody presses a neighbour in the deep snow
   for (const o of S.oaths || []) if (o.st === 'open' && o.by === a.id && o.due != null && o.due < S.tick + WNC_DAYS + 20) o.due = S.tick + WNC_DAYS + 20;
   return r;
+}
+// the questions that waited aside when the winter began come back when it is over, with the days they had left: a neighbour's
+// request must not be lost, nor answered by the rule behind the player's back. What was about the season's work or about
+// the old chief goes with them
+function wncBack(S, how) {
+  const H = S.hero, K = H && H.held; if (!H) return;
+  if (K) {
+    delete H.held;
+    const dt = S.tick - K.t, turn = seasonTurn(S, S.tick), work = new Set(['case', 'court', 'hands', 'boss']), same = (how === 'loss' || how === 'quit') && H.task && H.task.key === K.key;
+    for (const x of K.asks) {
+      if (work.has(x.k) && !same) continue;
+      if (x.k === 'retainer' && (S._g.get(x.g) || {}).leader !== x.L) continue;
+      x.until = work.has(x.k) ? Math.min(x.until + dt, turn) : x.until + dt;
+      if (x.council != null) { x.council = Math.max(x.council, turn); x.until = Math.max(x.until, x.council + ASK_DAYS.season); }
+      if (x.until > S.tick) (H.asks || (H.asks = [])).push(x);
+    }
+  }
+  if (!H.task && !askOpen(S, 'season')) delete H.seasonAsked; // a season that turned meanwhile asks its question now
 }
 // he thinks better of it: those he opened up to remember, and a chief who has guessed remembers too
 function winterQuit(S) {
@@ -96,7 +117,7 @@ function wncEnd(S, W, how, yes, after, ev) {
     after.push(n ? `Вы говорите своим, что ничего не будет. Они кивают. ${n === 1 ? 'Больше к вам не зайдут' : 'Во второй раз поверить будет труднее'}.` : 'Никто ничего не заметил. Может, и хорошо.');
     if (L && W.sus >= WN_WARY) { bond(S, L, a, 'rival', `${fem(a, 'собирал', 'собирала')} против меня людей`, 0.5); bump(L, a, -0.25); after.push(`${L.name} всё ${fem(L, 'понял', 'поняла')} и теперь здоровается первым. От этого не по себе.`.replace('первым', fem(L, 'первым', 'первой'))); }
   } else if (how === 'loss' && L) {
-    powerLost(S, a, g, L, ev);
+    powerLost(S, a, g, L, ev, `Место вождя «${g.name}» осталось за ${nameCase(L, 'instrumental')}, но надежда на власть не ушла`);
     const go = yes.filter(m => m.group === g.id);
     if (go.length >= wncSplit(W.tally.need) && g.members.length >= 8) { x.split = go.map(m => m.id); x.names = go.map(m => m.name); }
     else if (go.length < 3 && L.coop < 0.5 && !W.saved) { powerExile(S, a, g, L, ev); x.exiled = 1; after.push(`Утром у вашей двери стоят люди вождя. ${L.name} даёт вам время до полудня: собрать вещи и уйти из деревни.`); }

@@ -121,7 +121,9 @@ function scenesDay(S) {
   if (Z && Z.open.length) return;
   if (chronOn(S) && taleYear(S) >= CHRON_TOP) return; // eight questions a year are a life; more are a queue
   const pace = chronPace(S, a); // Ш6: the village's requests wait after a heavy turn and come readier after a long silence
+  const onRoad = !(S._g.get(a.group) || {}).home; // people on the road have no well to talk at and no yard: only what a camp has (def.road)
   for (const key of sceneOrder()) {
+    if (onRoad && !SCENES[key].road) continue;
     const def = SCENES[key], thirst = def.ambient && pace.thirst;
     if (Z && S.tick - Z.last < (def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue;
     if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool * (thirst && def.cool < 720 ? 0.5 : 1)) continue;
