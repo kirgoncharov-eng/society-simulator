@@ -2275,7 +2275,7 @@ function rebuildStatic(W0, now) {
   V3.objKey = objSig;
   V3.objBuilds = (V3.objBuilds || 0) + 1;
   const forges = [];
-  const bonfires = [];
+  const bonfires = []; V3.flameAt = [];
   V3.villagePoles.length = 0;
 
   // Package 0: rebuild all buildings, yards, B0 structures, sites and palisades via MODEL_REGISTRY + shared instanced pools
@@ -2344,7 +2344,7 @@ function rebuildStatic(W0, now) {
           kit.pools.stoneBox.add(u, gh(u,v) + 0.15, v, 0.53, 0.4 + (i%3)*0.08, 0.62, -a, i%2 ? P.stone : P.chimney);
         }
         for (const sign of [-1,1]) kit.pools.woodBox.add(fx, fy + 0.31, fz, 1.85, 0.32, 0.32, sign * 0.72, P.darkTimber);
-        kit.pools.glowBox.add(fx, fy + 0.51, fz, 0.85, 0.42, 0.82, 0.6);
+        fireAt3D(fx, fy + 0.42, fz, 0.85);
         kit.smokes.push([fx, fy + 1.8, fz, 0.68]);
         bonfires.push([fx, fy + 1.1, fz, 0.72]);
       }
@@ -2427,11 +2427,12 @@ function rebuildStatic(W0, now) {
     if (ry < WATER_Y + 0.5) continue;
     if (r.kind === 'funeral') {
       kit.pools.stoneBox.add(fx, ry + 0.3, fz, 2.2, 0.6, 2.2, 0.2, P.stone);
-      kit.pools.glowBox.add(fx, ry + 0.85, fz, 0.85, 0.75, 0.85, 0.4);
+      fireAt3D(fx, ry + 0.6, fz, 0.9);
     } else {
       // Feast / wedding / harvest ceremonial bonfire + 4 perimeter torches
-      kit.pools.stoneBox.add(fx, ry + 0.35, fz, 3.4, 0.7, 3.4, 0.3, P.stone);
-      kit.pools.glowBox.add(fx, ry + 1.35, fz, 1.9, 1.75, 1.9, 0.7);
+      for (let i = 0; i < 11; i++) { const a = i * 2 * Math.PI / 11, u = fx + Math.cos(a) * 1.9, v = fz + Math.sin(a) * 1.9; kit.pools.stoneBox.add(u, gh(u, v) + 0.2, v, 0.7, 0.55 + (i % 3) * 0.12, 0.85, -a, i % 2 ? P.stone : P.chimney); }
+      for (let i = 0; i < 3; i++) kit.pools.woodCyl.add(fx, ry + 0.4 + i * 0.16, fz, 0.42, 3.1, 0.42, i * 1.05 + 0.3, P.darkTimber, 0, Math.PI / 2);
+      fireAt3D(fx, ry + 0.55, fz, 1.9);
       const tRad = r.kind === 'feast' ? 14 : 9.5;
       for (let ti = 0; ti < 4; ti++) {
         const ang = ti * Math.PI * 0.5 + 0.4;
@@ -2439,7 +2440,7 @@ function rebuildStatic(W0, now) {
         if (ty < WATER_Y + 0.5) continue;
         if (typeof isPointInsideBuilding3D === 'function' && isPointInsideBuilding3D(tx, tz, 1.0)) continue;
         kit.pools.woodCyl.add(tx, ty + 2.6, tz, 0.36, 5.2, 0.36, 0, P.palisade);
-        kit.pools.glowBox.add(tx, ty + 5.5, tz, 0.85, 0.95, 0.85, ang);
+        fireAt3D(tx, ty + 5.1, tz, 0.72);
       }
     }
   }
@@ -2832,7 +2833,7 @@ function render3D(now) {
     if (typeof syncNatureG6Lod3D === 'function') syncNatureG6Lod3D(lod);
   }
   const curSeason3D = SIM.seasonOf(W0.tick, W0.climate);
-  rebuildStatic(W0, now);
+  rebuildStatic(W0, now); flames3D(now);
   updateVillageYards3D(W0, curSeason3D);
   if (typeof updateNatureG6Weather3D === 'function') updateNatureG6Weather3D(W0, curSeason3D);
   updateAtmosphere3D(W0, now);
@@ -3284,6 +3285,7 @@ function render3D(now) {
     let em = 0;
     const tEm = reduce ? 0.32 : now / 1150;
     const wx = V3.air.x * 4.5, wz = V3.air.z * 4.5;
+    const near = Math.max(0.16, Math.min(1, camDist / 190)); // sized for a village seen from afar; from a few steps away a spark is a spark, not a lamp
     const emitSparks = (cx, cy, cz, spread, rise, sz, count, salt) => {
       for (let i = 0; i < count && em < es.max; i++) {
         const p = (tEm * (0.85 + (i % 3) * 0.18) + i / count + salt) % 1;
@@ -3292,7 +3294,7 @@ function render3D(now) {
         pos[em * 3] = cx + Math.cos(ang) * rad + wx * p * Math.min(0.55, rise * 0.05);
         pos[em * 3 + 1] = cy + p * rise;
         pos[em * 3 + 2] = cz + Math.sin(ang) * rad + wz * p * Math.min(0.55, rise * 0.05);
-        sizes[em] = sz * (1.15 - p * 0.72);
+        sizes[em] = sz * (1.15 - p * 0.72) * near;
         alphas[em] = Math.sin(p * Math.PI) * 0.92;
         heat[em] = Math.max(0, 1 - p * 1.15);
         em++;

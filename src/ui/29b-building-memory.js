@@ -116,7 +116,7 @@ function buildLandingShore3D(kit, W0, season, P, lod, nightGlow, bonfires) {
       safeAdd(lx + ux * 7.5 + px * 4.2, lz + uz * 7.5 + pz * 4.2, y => {
         stoneCyl.add(lx + ux * 7.5 + px * 4.2, y + 0.24, lz + uz * 7.5 + pz * 4.2, 2.3, 0.48, 2.3, 0.3, stoneC);
         if (nightGlow || winter) {
-          glowBox.add(lx + ux * 7.5 + px * 4.2, y + 0.85, lz + uz * 7.5 + pz * 4.2, 1.15, 0.95, 1.15, 0.5);
+          fireAt3D(lx + ux * 7.5 + px * 4.2, y + 0.45, lz + uz * 7.5 + pz * 4.2, 0.95);
           kit.smokes.push([lx + ux * 7.5 + px * 4.2, y + 1.5, lz + uz * 7.5 + pz * 4.2, 0.52]);
           if (bonfires) bonfires.push([lx + ux * 7.5 + px * 4.2, y + 0.95, lz + uz * 7.5 + pz * 4.2, 0.55]);
         }
@@ -172,7 +172,7 @@ function buildLandingShore3D(kit, W0, season, P, lod, nightGlow, bonfires) {
             const ltx = lx + ux * 5.5 - px * 3.4, ltz = lz + uz * 5.5 - pz * 3.4, lty = gh(ltx, ltz);
             if (lty >= WATER_Y + 0.35) {
               woodCyl.add(ltx, lty + 2.4, ltz, 0.28, 4.8, 0.28, 0, agedWood);
-              glowBox.add(ltx, lty + 4.9, ltz, 0.78, 0.86, 0.78, 0.3);
+              fireAt3D(ltx, lty + 4.7, ltz, 0.62);
             }
           }
         });
@@ -233,7 +233,7 @@ function buildLandingShore3D(kit, W0, season, P, lod, nightGlow, bonfires) {
           if (nightGlow) {
             const bx = ax + px * 2.4, bz = az + pz * 2.4;
             woodCyl.add(bx, ay + 2.4, bz, 0.28, 4.6, 0.28, 0, agedWood);
-            glowBox.add(bx, ay + 4.85, bz, 0.72, 0.82, 0.72, 0.2);
+            fireAt3D(bx, ay + 4.6, bz, 0.6);
           }
         }
       }

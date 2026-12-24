@@ -277,7 +277,7 @@ const CASES = {
     const ms = o.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16);
     for (const m of ms) if (rnd(S) < 0.4) { bump(m, a, 0.06); bump(a, m, 0.04); }
     const L2 = S._a.get(o.leader); if (L2) bump(L2, a, 0.1);
-    return `вы побывали в «${o.name}» и завели там знакомых`;
+    return `вы побывали в деревне «${o.name}» и завели там знакомых`;
   } },
   /* ---- the hero's place (m84): a chief, a retainer, a master ---- */
   hungryVillage: { on: ['rule', 'build', 'peace', 'retinue', 'raid'], make(S, a, g, T) {
