@@ -9,7 +9,7 @@ const WTN = { at: 0, cost: 0, clock: 0, fig: new Map(), tok: new Map(), off: new
 const WTN_PACE = 15, WTN_TILT = { x: 0.03, y: 0.7, z: 0.71 };
 const WTN_HOUR = { day: 11.5, night: 22, event: 9.5 };
 const winTownOn = () => WIN.on && !WIN.flat && WIN.stage !== 'fail' && !!(S && V3.on && V3.ready && !V3.ctxLost) && innerWidth > 820;
-function winTownReset() { WTN.fig.clear(); WTN.tok.clear(); WTN.off.clear(); WTN.goals = new Map(); WTN.cam = WTN.to = null; WTN.fit = ''; WTN.seed = -1; WTN.clock = 0; WTN.spot = null; WTN.up = 0; townGrow(); D = new Map(); dailyRoutes = new Map(); }
+function winTownReset() { if (WTN.extra && V3.actors) for (const id of WTN.extra.keys()) V3.actors.delete(id); WTN.extra = null; WTN.fig.clear(); WTN.tok.clear(); WTN.off.clear(); WTN.goals = new Map(); WTN.cam = WTN.to = null; WTN.fit = ''; WTN.seed = -1; WTN.clock = 0; WTN.spot = null; WTN.up = 0; townGrow(); D = new Map(); dailyRoutes = new Map(); }
 
 /* --- where everyone is --- */
 const winGroup = () => { const id = !S ? 0 : WOO.on && WOT.g ? WOT.g : STG.on ? STG.g : WIN.stage === 'plan' ? WIN.can && WIN.can.g : S.hero && S.hero.winter ? S.hero.winter.g : WIN.where && WIN.where.g; return id && S._g.get(id); };
@@ -127,22 +127,26 @@ function winFit(goals, R, houses, o = {}) {
 
 /* --- a frame --- */
 // everybody goes to his place; D is what the 3D village draws
+// a check does not draw every frame (four pages on one processor); one heavy frame must not put it to sleep for long
+function winIdle(now) { return now - WTN.at < Math.min(1500, Math.max(300, WTN.cost * 4)); }
 function townWalk(dt) {
   for (const [id, to] of WTN.goals) {
-    const a = S._a.get(id); if (!a || !to) continue;
+    const a = S._a.get(id) || (WTN.extra && WTN.extra.get(id)); if (!a || !to) continue;
     let f = WTN.fig.get(id); if (!f) WTN.fig.set(id, f = { x: to.x, y: to.y });
     const dx = to.x - f.x, dy = to.y - f.y, d = Math.hypot(dx, dy), step = Math.min(d, (to.pace || Math.max(WTN_PACE, d * 0.8)) * dt); f.walk = d > 0.6;
     if (reduce || window.__winterFast) { f.x = to.x; f.y = to.y; f.walk = false; } else if (d > 0.01) { f.x += dx / d * step; f.y += dy / d * step; }
     f.in = !!to.in && !f.walk || !!to.gone;
-    D.set(id, { x: f.x, y: f.y, stop: { x: f.x, y: f.y, pose: f.in ? 'inside' : !f.walk && to.pose || 'stand', doing: f.in ? 'sleep' : 'walk' } });
+    D.set(id, { x: f.x, y: f.y, stop: { x: f.x, y: f.y, pose: f.in ? 'inside' : !f.walk && to.pose || 'stand', doing: f.in ? 'sleep' : 'walk', arm: to.arm, load: to.load } });
     const act = V3.actors && V3.actors.get(id); if (act && !f.walk && to.look) act.yaw = lerpAngle3D(act.yaw, Math.atan2(to.look.x - act.x, to.look.y - act.z), 1 - Math.exp(-dt * 5));
   }
   for (const id of [...D.keys()]) if (!WTN.goals.has(id)) { D.delete(id); WTN.fig.delete(id); }
 }
 // one frame of the village at an hour of its own: the hour, the sky, the fire and the clock's switches are lent and given back
 function townLend(now, { g, h, light, sky, fire, glow, who }) {
-  const keep = [S.minute, S.weather, S.rites, dayWatch, dailyNight, effectiveMode, playing, sel, follow, F], near = V3.cam.near, heat = g && g.heat, rings = V3.riteRings, scene = DAY_SCENE.render3D;
+  const all = S.agents, keep = [S.minute, S.weather, S.rites, S.wars, dayWatch, dailyNight, effectiveMode, playing, sel, follow, F], near = V3.cam.near, heat = g && g.heat, rings = V3.riteRings, scene = DAY_SCENE.render3D;
   try {
+    if (WTN.extra) S.agents = all.concat([...WTN.extra.values()]); // figures without a name (49-stage-war) are drawn, never lived
+    S.wars = []; // the great standard of a march is a sign for the map, not for a street
     if (g) g.heat = Math.max(g.heat || 0, 0.5); // somebody is at home: a rushlight burns in the window even where the wood has run out
     if (fire) S.rites = [{ kind: fire.kind || 'feast', x: fire.x, y: fire.y, t: S.tick, until: S.tick + 1 }];
     V3.riteRings = null; if (rings) rings.visible = false;
@@ -158,10 +162,10 @@ function townLend(now, { g, h, light, sky, fire, glow, who }) {
       const near1 = Math.min(...(who || []).map(q => (q.x - p.x) * v.x + (y - p.y) * v.y + (q.y - p.z) * v.z)) - 7; V3.cam.near = Math.max(near, WTN.cam.d * 0.42, Math.min(near1, foot * 0.92)); V3.cam.updateProjectionMatrix(); townThin(who || []);
     }
     render3D(now);
-  } finally { [S.minute, S.weather, S.rites, dayWatch, dailyNight, effectiveMode, playing, sel, follow, F] = keep; if (V3.cam.near !== near) { V3.cam.near = near; V3.cam.updateProjectionMatrix(); } if (g) g.heat = heat; V3.riteRings = rings; DAY_SCENE.render3D = scene; for (const m of WTN.glow || []) m.visible = false; }
+  } finally { S.agents = all; [S.minute, S.weather, S.rites, S.wars, dayWatch, dailyNight, effectiveMode, playing, sel, follow, F] = keep; if (V3.cam.near !== near) { V3.cam.near = near; V3.cam.updateProjectionMatrix(); } if (g) g.heat = heat; V3.riteRings = rings; DAY_SCENE.render3D = scene; for (const m of WTN.glow || []) m.visible = false; }
 }
 // a scene is set: { goals, start, h, … } — another place is a cut: nobody walks across the village to it
-function townCut(s) { winTownReset(); WTN.seed = S.seed; WTN.goals = s.goals; WTN.clock = s.h; if (V3.actors) for (const id of s.goals.keys()) V3.actors.delete(id); for (const [id, p] of s.start || []) if (s.goals.has(id)) WTN.fig.set(id, { ...p }); }
+function townCut(s) { winTownReset(); WTN.seed = S.seed; WTN.goals = s.goals; WTN.extra = s.extra || null; WTN.clock = s.h; if (V3.actors) for (const id of s.goals.keys()) V3.actors.delete(id); for (const [id, p] of s.start || []) if (s.goals.has(id)) WTN.fig.set(id, { ...p }); }
 // nobody stands in a fire: the village's own pit is by the banner (60-view3d)
 function townClear(g, x, y) {
   for (const p of [{ x: g.home.x - 4.2, y: g.home.y + 3.6 }, ...(V3.bonfires || []).map(b => ({ x: b[0], y: b[2] }))]) { const d = Math.hypot(x - p.x, y - p.y); if (d < 3.4) { const k = d < 0.1 ? 0 : 3.4 / d; return k ? [p.x + (x - p.x) * k, p.y + (y - p.y) * k] : [x + 3.4, y]; } }
@@ -195,19 +199,19 @@ function townShow(now, s, R, el, key) {
   { const left = ((s.h - WTN.clock) % 24 + 24) % 24; if (left > 0.02 && left < 23.9) WTN.clock += fast ? left : Math.min(left, Math.max(0.6, left * 1.9) * dt); } // the sun goes only forward
   townWalk(dt); const fit = [key, innerWidth, innerHeight, Math.round(R.t / 24), Math.round(R.b / 24), Math.round(R.r)].join();
   if (fit !== WTN.fit) {
-    WTN.fit = fit; const at = new Map(ids.map(id => [id, s.goals.get(id)])); (s.pts || []).forEach((p, i) => at.set(`p${i}`, p));
+    WTN.fit = fit; const at = new Map(s.frame ? [] : ids.map(id => [id, s.goals.get(id)])); (s.frame || s.pts || []).forEach((p, i) => at.set(`p${i}`, p));
     WTN.to = winFit(at, R, s.houses, s.low ? { yaw: s.yaw, low: s.low, near: s.near || 40, px: 96, up: 190 } : { near: 74 }) || WTN.to; if (WTN.cam && (WTN.cam.yaw !== WTN.to.yaw || !WTN.cam.low !== !WTN.to.low)) WTN.cam = null;
   }
   if (!WTN.cam) WTN.cam = { ...WTN.to, d: WTN.to.d * (s.low ? 1.5 : 1.25) };
   { const k = fast ? 1 : 1 - Math.exp(-dt * 1.7); for (const q of ['x', 'z', 'd']) WTN.cam[q] += (WTN.to[q] - WTN.cam[q]) * k; }
-  townLend(now, { g: S._g.get(s.g.id || s.g), h: WTN.clock % 24, light: s.light, sky: s.sky || '', fire: s.fire, glow: s.glow, who: ids.map(id => s.goals.get(id)).filter(Boolean) }); WTN.cost = performance.now() - t0;
+  townLend(now, { g: S._g.get(s.g.id || s.g), h: WTN.clock % 24, light: s.light, sky: s.sky || '', fire: s.fire, glow: s.glow, who: s.frame || ids.map(id => s.goals.get(id)).concat(s.pts || []).filter(Boolean) }); WTN.cost = performance.now() - t0;
   if (el) el.querySelector('.wn-lines').innerHTML = townFaces(el, R, dt).join('');
 }
 function winTownFrame(now) {
   const on = winTownOn(); if (on !== WTN.on) { WTN.on = on; winDraw(); }
   if (!on) return;
   // a check in a slow browser needs the buttons more than the frames
-  if (window.__winterFast && WTN.live && now - WTN.at < Math.max(300, WTN.cost * 4)) return;
+  if (window.__winterFast && WTN.live && winIdle(now)) return;
   const dt = Math.min(0.1, Math.max(0.004, (now - WTN.at) / 1000)), v = WIN.view; WTN.at = now;
   // the sun goes only forward: a night is lived through to the morning
   const hour = winHour(v); if (!WTN.clock) WTN.clock = hour;
@@ -263,7 +267,7 @@ function winPath(a, b) { // a trail on the snow from one place to another
 // the portraits find their places over the heads; gives back the stems from a portrait to its person
 function townFaces(el, R, dt) {
   const L = [];
-  for (const n of el.querySelectorAll('[data-tok]')) { const id = +n.dataset.tok, a = winAt(id), w = n.offsetWidth, h = n.offsetHeight, gone = !a || WTN.goals.get(id)?.gone, o = WTN.off.get(id); n.style.visibility = gone ? 'hidden' : ''; if (!gone) L.push({ id, n, a, w, h, o, x: 0, y: 0 }); }
+  for (const n of el.querySelectorAll('[data-tok]')) { const id = +n.dataset.tok, a = winAt(id), w = n.offsetWidth, h = n.offsetHeight, goal = WTN.goals.get(id), gone = !a || goal?.gone || goal?.away && (WTN.fig.get(id)?.in || a.x < R.l || a.x > R.r || a.y > R.b), o = WTN.off.get(id); n.style.visibility = gone ? 'hidden' : ''; if (!gone) L.push({ id, n, a, w, h, o, x: 0, y: 0 }); }
   L.sort((p, q) => p.id - q.id);
   // portraits that have parted stand still: they go back to their people only as far as nobody is in the way
   const from = k => { for (const p of L) { p.x = p.a.x + (p.o ? p.o.x * k : 0); p.y = p.a.y - p.h / 2 - 12 + (p.o ? p.o.y * k : 0); } };
@@ -307,4 +311,6 @@ function winSound(k) {
   else if (k === 'gather') for (let i = 0; i < 3; i++) vsKnock(0, 0.3, t + i * 0.8, 62, 260);
   else if (k === 'yes') vsKnock(0.5, 0.26, t, 130, 700); else if (k === 'no') vsKnock(-0.5, 0.26, t, 70, 320);
   else if (k === 'owl') vsOwl(-0.4);
+  else if (k === 'march') for (let i = 0; i < 10; i++) vsKnock((i % 3) * 0.25 - 0.25, 0.1, t + i * 0.34, 74, 420); // many feet
+  else if (k === 'clash') for (let i = 0; i < 7; i++) vsKnock((i % 4) * 0.4 - 0.6, 0.2 - i * 0.012, t + i * 0.19 + (i % 3) * 0.05, i % 2 ? 210 : 330, i % 2 ? 1500 : 2900); // wood on wood, iron on wood
 }

@@ -2883,10 +2883,14 @@ function render3D(now) {
   if (typeof separateVillagerActors3D === 'function') separateVillagerActors3D(stepped, dt);
 
   // Pass 2: Emit instanced villager meshes, tools (axe/hoe), wood chips & carried loads
+  V3.dummy.rotation.order = 'YXZ'; // a lean and a swing go where the person looks, not always to one side of the world
   for (let i = 0; i < stepped.length && vi < maxB; i++) {
     const { a, g, plan, life, aboard, act } = stepped[i];
     const s = (a.role === 'leader' ? 1.14 : 1) * figureScale;
-    const px3 = act.x, pz3 = act.z;
+    // a set scene of war (49-stage-war): a thrust of the spear, raised arms, one who has fallen
+    const war = !!(a.war || life.arm), fight = life.pose === 'fight', cheer = life.pose === 'cheer';
+    const hit = !fight ? 0 : reduce ? 0.35 : Math.max(0, Math.sin(now * 0.0056 + a.id * 2.4)) ** 3;
+    const px3 = act.x + Math.sin(act.yaw) * hit * 1.5 * s, pz3 = act.z + Math.cos(act.yaw) * hit * 1.5 * s;
     const y = aboard ? WATER_Y + 0.65 : gh(px3, pz3);
 
     if (act.hidden) {
@@ -2902,6 +2906,12 @@ function render3D(now) {
     if (useFrustum && a.id !== sel && !V3.frustum.containsPoint(V3.pt.set(px3, y + 3, pz3))) continue;
 
     V3.personFade = life.alpha ?? 1;
+    if (life.pose === 'fallen') { // lies where he fell, face down
+      const w = act.yaw, sx = Math.sin(w), sz = Math.cos(w), q = 1.46, g3 = g ? g.hue : 0, c3 = new THREE.Color([0xb27b4b, 0x7c6044, 0xc49c62, 0x5c744c, 0x9c5644, 0x6a7c8c, 0xd0be9c][Math.abs(a.id) % 7]).lerp(new THREE.Color().setHSL(((g3 % 360) + 360) % 360 / 360, 0.4, 0.34), 0.5), at = (up, side) => [act.x + sx * up * s + sz * side * s, y + 0.85 * s, act.z + sz * up * s - sx * side * s];
+      setInst3(V3.bodies, vi, ...at(0, 0), s, s, s, w, q, 0); setInst3(V3.heads, vi, ...at(6.1, 0.3), s, s, s, w + 0.5, q, 0); V3.bodies.setColorAt(vi, c3); V3.heads.setColorAt(vi, new THREE.Color(0xe6b890)); V3.ids[vi] = a.id; vi++;
+      if (V3.arms && V3.legs) { for (const [d, k] of [[-1, 2.6], [1, 0.4]]) { setInst3(V3.arms, ar, ...at(4.6, 1.24 * d), s, s, s, w, q - k, 0.5 * d); V3.arms.setColorAt(ar++, c3); setInst3(V3.legs, lg++, ...at(2.15, 0.6 * d), s, s, s, w, q, 0.16 * d); } }
+      continue;
+    }
     const seated = !aboard && life.pose === 'sit';
     const chopping = !seated && !aboard && !!act.chopping;
     const digging = !seated && !aboard && !chopping && !!act.digging;
@@ -2910,7 +2920,7 @@ function render3D(now) {
     const wMix = reduce || seated || chopping || digging ? 0 : (act.walkMix || 0);
     const bob = wMix > 0.02 ? Math.abs(Math.sin(act.phase)) * 0.18 * s * wMix : 0;
     const sway = wMix > 0.02 ? Math.sin(act.phase) * 0.042 * wMix : 0;
-    const bodyPitch = chop ? chop.bodyPitch : (dig ? dig.bodyPitch : 0);
+    const bodyPitch = chop ? chop.bodyPitch : dig ? dig.bodyPitch : fight ? 0.08 + hit * 0.3 : 0;
     const yaw = act.yaw;
     // A short glance, an answer, then stillness. Keep the head and hat
     // together. The presentation clock never advances a paused visit.
@@ -2936,11 +2946,11 @@ function render3D(now) {
       : a.captive
         ? new THREE.Color(0x746254)
         : g
-          ? new THREE.Color(woolHex).lerp(new THREE.Color().setHSL(((gHue % 360) + 360) % 360 / 360, a.war ? 0.48 : 0.34, a.war ? 0.38 : 0.46), a.war ? 0.58 : 0.26)
+          ? new THREE.Color(woolHex).lerp(new THREE.Color().setHSL(((gHue % 360) + 360) % 360 / 360, war ? 0.48 : 0.34, war ? 0.38 : 0.46), war ? 0.58 : 0.26)
           : new THREE.Color(woolHex);
     V3.bodies.setColorAt(vi, col);
     // Warm skin tone (contrasts naturally with baked chestnut hair cap in villager.glb!)
-    V3.heads.setColorAt(vi, a.war ? new THREE.Color(0xb84638) : new THREE.Color(0xe6b890).lerp(col, 0.04));
+    V3.heads.setColorAt(vi, a.war && !life.arm ? new THREE.Color(0xb84638) : new THREE.Color(0xe6b890).lerp(col, 0.04)); // from afar a war band is seen by its red heads; close by they are people
     if (a.id === sel) {
       selFound = true;
       V3.selRing.visible = true;
@@ -2952,13 +2962,13 @@ function render3D(now) {
     vi++;
     const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
     // Stage C2: Distinct role silhouettes (warriors/guards with round shield & spear, leader/priest/merchant cloaks, helmets & winter fur caps!)
-    const isWar = !!(a.war || a.job === 'guard');
+    const isWar = war || a.job === 'guard';
     const isLeader = a.role === 'leader';
     const isPriest = a.job === 'pray';
     const isMerchant = !!(a.car || a.job === 'trade');
-    if (lod >= 1 && !seated && !aboard) {
+    if (lod >= 1 && !seated && !aboard && !(life.load && !war)) {
       if (isWar && V3.wGear && wg < 400) {
-        setInst3(V3.wGear, wg++, px3, y + bob, pz3, s, s, s, yaw, 0, sway);
+        setInst3(V3.wGear, wg++, px3, y + bob + (cheer ? 1.1 * s : 0), pz3, s, s, s, yaw, fight ? 0.12 + hit * 0.42 : 0, sway);
       }
       if ((isLeader || isPriest || isMerchant) && V3.cloaks && cl < 260) {
         setInst3(V3.cloaks, cl, px3, y + bob, pz3, s, s, s, yaw, 0, sway * 0.8);
@@ -3020,7 +3030,7 @@ function render3D(now) {
     if (lod >= 1 && !seated && !chopping && !digging && !act.fishing) {
       const delivering = typeof isDeliveringWood === 'function' && isDeliveringWood(plan, S.minute);
       const carryingFish = typeof isCarryingFish === 'function' && isCarryingFish(plan, S.minute);
-      cargo = delivering ? 'wood' : carryingFish ? 'food' : (a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null);
+      cargo = life.load !== undefined ? life.load : delivering ? 'wood' : carryingFish ? 'food' : (a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null);
       if (cargo === 'wood' && cw < 600) {
         if (V3.propsGLB) setInst3(V3.cargoW, cw++, px3 + rx * 1.05 * s, y + 4.45 * s + bob, pz3 + rz * 1.05 * s, 0.92 * s, 0.92 * s, 0.92 * s, yaw + 1.48, 0, 0.14);
         else setInst3(V3.cargoW, cw++, px3 + rx * 0.95 * s, y + 4.3 * s + bob, pz3 + rz * 0.95 * s, 0.55 * s, 0.48 * s, 0.48 * s, yaw + 1.45, 0, 0.16);
@@ -3068,6 +3078,10 @@ function render3D(now) {
         lArmR = 0.24; rArmR = -0.24;
       } else if (carryBucket) {
         rArmP = -0.22; rArmR = 0.24;
+      } else if (cheer) {
+        const up = reduce ? 0 : Math.sin(now * 0.008 + a.id) * 0.16; lArmP = -2.7 + up; rArmP = -2.8 - up;
+      } else if (fight) {
+        lArmP = -1.05; rArmP = -0.8 - hit * 0.7; lArmR = 0.2;
       } else if (domestic) {
         const rest = seated ? -0.62 : -0.10;
         lArmP = rest - gesture.left;
@@ -3125,6 +3139,7 @@ function render3D(now) {
       vi++;
     }
   }
+  V3.dummy.rotation.order = 'XYZ';
   V3.personFade = 1;
   for (const attr of V3.fadePools) attr.needsUpdate = true;
   if (!selFound) {

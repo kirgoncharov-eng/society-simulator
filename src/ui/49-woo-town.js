@@ -166,7 +166,7 @@ function wooRoads(v) {
 function wooTownFrame(now) {
   const on = wooTownOn(); if (on !== WOT.on) { wooDraw(); if (!on) return; }
   const s = WOT.set; if (!on || !s) return;
-  if (window.__winterFast && WOT.live && now - WTN.at < Math.max(300, WTN.cost * 4)) return;
+  if (window.__winterFast && WOT.live && winIdle(now)) return;
   const el = wooRoot(), t = el.querySelector('.wn-town'), flames = V3.flameAt; if (WOT.mesh) WOT.mesh.visible = false;
   let mine = 0; if (s.table) { mine = V3.flameAt = [...(flames || []), ...wooTableMesh(s.table)]; V3.lamps = [[s.table.x, gh(s.table.x, s.table.y) + 2.2, s.table.y, 0.9]]; } // and the light of its candles
   try { townShow(now, s, winFree(el), t, `${s.key},${s.cast.length}`); } finally { if (V3.flameAt === mine) V3.flameAt = flames; V3.lamps = null; } // fires built anew in this very frame stay
