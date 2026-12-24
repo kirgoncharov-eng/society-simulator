@@ -204,6 +204,7 @@ function oathKeepCmd(S, o) {
     if (a.wealth < v) return { ok: false, why: `у вас ${fmtM(Math.max(0, a.wealth))}, а обещано ${fmtM(v)}` };
     return { ok: !!oathVowPay(S, x), v };
   }
+  if (x.k === 'spring') return springKeep(S, x, a, b); // what was promised in winter (58-winter-camp)
   if (x.k === 'vow') return { ok: false, why: 'этот обет держат делом, а не зерном' };
   return { ok: false, why: 'такое слово держат иначе' };
 }
@@ -268,6 +269,7 @@ function oathView(S, o) {
   return { src: 'oath', id: o.id, k: o.k, kindWord: K.word, group: K.group, by: o.by, byName: nameOf(S, o.by), to: o.to, toName: nameOf(S, o.to),
     text: oathText(S, o), t: o.t, due: o.due, dueIn: o.due == null ? null : o.due - S.tick, st: o.st, stWord: OATH_ST[o.st],
     wit: o.wit.map(id => ({ id, name: nameOf(S, id) })), inh: o.inh, inhWord: OATH_INH[o.inh], was: (o.was || []).map(([side, id, t]) => ({ side, id, name: nameOf(S, id), t })),
+    ...(o.k === 'spring' && { act: SPRING[o.what.w].act || '', tip: springTip(S, o) }),
     ...(o.k === 'silence' && { secret: o.what.secret }), why: o.why || '', ev: o.ev || null, endEv: o.endEv || null };
 }
 const DEAL_ST = { offer: 'open', open: 'open', paying: 'open', kept: 'kept', refused: 'void', void: 'void', lost: 'kept' };

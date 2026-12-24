@@ -12,7 +12,13 @@ const winTownOn = () => WIN.on && !WIN.flat && WIN.stage !== 'fail' && !!(S && V
 function winTownReset() { WTN.fig.clear(); WTN.tok.clear(); WTN.off.clear(); WTN.goals = new Map(); WTN.cam = WTN.to = null; WTN.fit = ''; WTN.seed = -1; WTN.clock = 0; WTN.spot = null; D = new Map(); dailyRoutes = new Map(); }
 
 /* --- where everyone is --- */
-const winGroup = () => S && WIN.where && S._g.get(WIN.where.g);
+const winGroup = () => { const id = !S ? 0 : WIN.stage === 'plan' ? WIN.can && WIN.can.g : S.hero && S.hero.winter ? S.hero.winter.g : WIN.where && WIN.where.g; return id && S._g.get(id); };
+// the camera of the campaign is lent too, and goes back where the player had left it
+function winTownCam(on) {
+  if (!V3.cam || !V3.ctl) return;
+  if (on) { if (!WTN.eye) WTN.eye = { p: V3.cam.position.clone(), t: V3.ctl.target.clone(), fly: V3.fly, framed: HW.iso ? '' : HW.framed, seed: S && S.seed }; }
+  else if (WTN.eye) { if (S && WTN.eye.seed === S.seed) { V3.cam.position.copy(WTN.eye.p); V3.ctl.target.copy(WTN.eye.t); V3.cam.lookAt(WTN.eye.t); V3.fly = WTN.eye.fly; HW.framed = WTN.eye.framed; HW.iso = 0; } WTN.eye = null; }
+}
 // the fire of the gathering: the nearest open ground to the middle of the village, clear of houses, the well and water
 function winFire(g) {
   if (WTN.spot && WTN.spot.g === g.id && WTN.spot.seed === S.seed) return WTN.spot;
@@ -47,6 +53,13 @@ function winRing(v, sideOf) {
 // the whole circle at once: the frame does not move when a person crosses to the other side
 const winRound = g => { const f = winFire(g); return new Map(Array.from({ length: 12 }, (_, i) => [i, { x: f.x + Math.cos(i * Math.PI / 6) * 21, y: f.y + Math.sin(i * Math.PI / 6) * 14 }])); };
 function winTownGoals(v) {
+  const out = winTownPlaces(v), g = winGroup(); if (!g || !g.home || !v || !v.people) return out;
+  // in a big village not everyone has a voice: the rest are at their doors, and at the gathering they stand behind the others
+  const rest = g.members.filter(id => !out.has(id) && S._a.get(id)?.age >= 16), f = winStageKey(v) === 'ring' && winFire(g), night = v.ph === 'night' || v.ph === 'over';
+  rest.forEach((id, i) => { const a = (200 + 140 * (i + 0.5) / rest.length) * Math.PI / 180, d = f ? { x: f.x + Math.cos(a) * 29, y: f.y + Math.sin(a) * 21, look: f } : winDoor(id); if (d) out.set(id, { ...d, in: night && !f }); });
+  return out;
+}
+function winTownPlaces(v) {
   const g = winGroup(), out = new Map(); if (!g || !g.home) return out;
   if (!v || !v.people) { for (const id of g.members) if (S._a.get(id)?.age >= 16) out.set(id, winDoor(id)); return out; }
   const r = WIN.res, votes = WIN.stage === 'vote' || WIN.stage === 'end' ? v.votes || [] : null;
@@ -69,9 +82,12 @@ function winTownGoals(v) {
   else if (r.op === 'watch') { const b = winDoor(v.L, 1); if (b) out.set(v.me, { x: b.x + 7, y: b.y + 5, look: b }); }
   return out;
 }
+// those the winter is about, and each at his own door
+const winCast = v => v && v.people ? [v.L, v.me, ...v.people.map(p => p.id)] : winGroup().members.filter(id => S._a.get(id)?.age >= 16);
+const winHome = v => new Map(winCast(v).map(id => [id, winDoor(id)]));
 function winHour(v) {
   const sunset = SIM.daylightHours(S.tick).sunset;
-  if (WIN.stage === 'who') return WTN_HOUR.day; if (WIN.stage === 'story') return sunset - 0.05;
+  if (WIN.stage === 'who' || WIN.stage === 'plan') return WTN_HOUR.day; if (WIN.stage === 'story') return sunset - 0.05;
   if (WIN.stage === 'week') return 8.9; if (!v || !v.ph) return WTN_HOUR.day;
   if (['gather', 'vote', 'end'].includes(v.ph) || WIN.stage === 'vote' || WIN.stage === 'end') return sunset - 0.05;
   if (v.ph === 'event') return ['ice'].includes(v.event.k) ? WTN_HOUR.event : v.event.k === 'offer' ? sunset - 0.2 : 21;
@@ -110,7 +126,7 @@ function winTownFrame(now) {
   if (!on) return;
   // a check in a slow browser needs the buttons more than the frames
   if (window.__winterFast && WTN.live && now - WTN.at < Math.max(300, WTN.cost * 4)) return;
-  const dt = Math.min(0.1, Math.max(0.004, (now - WTN.at) / 1000)), v = S.hero && S.hero.winter && WIN.stage !== 'load' ? WIN.view : null; WTN.at = now;
+  const dt = Math.min(0.1, Math.max(0.004, (now - WTN.at) / 1000)), v = WIN.view; WTN.at = now;
   // the sun goes only forward: a night is lived through to the morning
   const hour = winHour(v); if (!WTN.clock) WTN.clock = hour;
   { const left = ((hour - WTN.clock) % 24 + 24) % 24; if (left > 0.02 && left < 23.9) WTN.clock += reduce || window.__winterFast ? left : Math.min(left, Math.max(0.6, left * 1.9) * dt); }
@@ -127,9 +143,9 @@ function winTownFrame(now) {
     }
     for (const id of [...D.keys()]) if (!WTN.goals.has(id)) { D.delete(id); WTN.fig.delete(id); }
     const R = winFree(), key = [WIN.stage, winStageKey(v), innerWidth, innerHeight, Math.round(R.t / 24), Math.round(R.b / 24), Math.round(R.r)].join();
-    if (key !== WTN.fit) { WTN.fit = key; WTN.to = (winStageKey(v) === 'ring' ? winFit(winRound(g), R) : winFit(winTownGoals(null), R, g.houses.filter(h => !h.ruined && g.members.some(id => S._a.get(id)?.house === h.id)))) || WTN.to; }
+    if (key !== WTN.fit) { WTN.fit = key; WTN.to = (winStageKey(v) === 'ring' ? winFit(winRound(g), R) : winFit(winHome(v), R, g.houses.filter(h => !h.ruined && winCast(v).some(id => S._a.get(id)?.house === h.id)))) || WTN.to; }
   }
-  const P = WINTER_PLACES[WIN.place]; if (!WTN.to) WTN.to = { x: P.x, z: P.y, d: 210 }; if (!WTN.cam) WTN.cam = { ...WTN.to, d: WTN.to.d * 1.25 };
+  const P = WINTER_PLACES[WIN.place]; if (!WTN.to) WTN.to = g && g.home ? { x: g.home.x, z: g.home.y, d: 210 } : { x: P.x, z: P.y, d: 210 }; if (!WTN.cam) WTN.cam = { ...WTN.to, d: WTN.to.d * 1.25 };
   { const k = reduce || window.__winterFast ? 1 : 1 - Math.exp(-dt * 2.2); for (const q of ['x', 'z', 'd']) WTN.cam[q] += (WTN.to[q] - WTN.cam[q]) * k; }
   // lent to this one frame: the hour, the snow and the clock's switches
   const keep = [S.minute, S.weather, S.rites, dayWatch, dailyNight, effectiveMode, playing, sel, follow, F], heat = g && g.heat, rings = V3.riteRings, scene = DAY_SCENE.render3D, t0 = performance.now();
@@ -138,7 +154,7 @@ function winTownFrame(now) {
     if (g && g.home && WTN.seed === S.seed && winStageKey(v) === 'ring') { const f = winFire(g); S.rites = [{ kind: 'feast', x: f.x, y: f.y, t: S.tick, until: S.tick + 1 }]; }
     V3.riteRings = null; if (rings) rings.visible = false;
     DAY_SCENE.render3D = (W0, t) => { dayWatch = false; scene(W0, t); dayWatch = true; }; // the marks of the campaign's live day stay away
-    if (typeof HW !== 'undefined' && S.hero) { HW.framed = `${S.seed}:${S.hero.id}`; HW.iso = 0; }
+    if (S.hero) { HW.framed = `${S.seed}:${S.hero.id}`; HW.iso = 0; }
     sel = null; follow = false; F = []; dayWatch = true; effectiveMode = 'scene'; playing = true; V3.fly = null;
     S.minute = h * 60; if (S.hero && S.hero.winter) S.weather = { ...S.weather, kind: WIN.stage !== 'end' && (h > 17 || h < 10 || (v && v.kind && v.kind.key === 'snow')) ? 'frost' : 'clear' };
     dailyNight = Math.max(0, Math.min(1, Math.max(light.sunrise - h, h - light.sunset) + 0.5));

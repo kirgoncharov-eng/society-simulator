@@ -1,0 +1,67 @@
+// «Зима против вождя» (58-winter-camp, docs/ONE_WINTER.md): the scheme of «Одна зима» in the lives of the campaign.
+// Random neighbours of random chiefs in several worlds and years play it by different manners. Checked: a refusal says why;
+// asking changes nothing in the world; what the page promises is what the winter begins with; it can be won and lost in
+// every kind of winter; the kinds change; the end is real: the winner is the chief and his promises are words with a term
+// that can be kept, the loser with friends founds a village that stands, a hopeless loser is driven out, a quitter is not.
+// Usage: node tools/winter-camp-check.mjs [seeds]   (about a minute)
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { winterPlayers, die } from './winter-players.mjs';
+const SIM = createRequire(import.meta.url)(fileURLToPath(new URL('../dist/sim.cjs', import.meta.url)));
+const SEEDS = process.argv.length > 2 ? process.argv.slice(2).map(Number) : [6, 27, 12910, 555, 1234, 4999, 77, 31, 900], NAMES = ['clever', 'honest', 'tongue', 'liar'];
+let bad = 0; const fail = s => { if (bad++ < 12) console.log('  ОШИБКА', s); };
+const { play } = winterPlayers(SIM, fail), broken = t => /undefined|NaN|\{[а-яA-Z]|\[[а-яА-Я]+\||<[а-я]+\|/.test(t);
+const run = (S, n) => { for (let i = 0; i < n; i++) SIM.step(S); }, spring = (S, st) => (S.oaths || []).filter(o => o.k === 'spring' && (!st || o.st === st));
+const rate = {}, kinds = {}, no = {}, end = {}, add = (m, k, win) => { const x = m[k] || (m[k] = [0, 0]); x[0]++; x[1] += win; };
+let kept = 0, homes = 0, splits = 0, wins = 0, words = 0;
+for (const seed of SEEDS) {
+  const S = SIM.newWorld(seed, {});
+  while (S.tick < 360 * 9) {
+    SIM.step(S); if (S.tick % 360 !== (S.climate === 'north' ? 22 : 3) || S.tick < 360) continue;
+    const y = Math.floor(S.tick / 360), str = SIM.serialize(S);
+    for (const g of S.groups) {
+      if (!g.home || g.dead) continue;
+      const can = g.members.map(i => S._a.get(i)).filter(m => m && m.id !== g.leader && m.age >= 16 && m.age < 55); if (!can.length || (g.id + y) % 3 === 0) continue;
+      const a = can[(seed + g.id + y) % can.length], T = SIM.restore(str), name = NAMES[(g.id + y) % 4], at = `${seed}/${g.id}/${a.id}, год ${y}`;
+      SIM.setHero(T, a.id); T.hero.decide = true;
+      const was = SIM.serialize(T), c = SIM.winterCan(T); if (!c) { fail(`${at}: о зиме нечего сказать`); continue; }
+      if (SIM.serialize(T) !== was) fail(`${at}: вопрос «можно ли?» изменил мир`);
+      if (broken(JSON.stringify(c))) fail(`${at}: сломанная строка на странице: ${JSON.stringify(c).slice(0, 300)}`);
+      if (!c.ok) { if (!c.why) fail(`${at}: отказ без причины`); if (SIM.winterBegin(T).ok) fail(`${at}: зима началась, хотя нельзя`); const k = c.why.replace(/[А-ЯЁ][а-яё]+/g, 'Х').replace(/\d+/g, 'N'); no[k] = (no[k] || 0) + 1; continue; }
+      // another word of his with a near term must not be broken by a winter he cannot leave
+      if ((g.id + y) % 5 === 0) { const b = can.find(m => m !== a); if (b) { T.oaths = [{ id: 1, k: 'grain', by: a.id, to: b.id, what: { v: 1 }, wit: [], t: T.tick, due: T.tick + 12, st: 'open', inh: 'heir' }]; T.oathId = 1; } }
+      const P = SIM.restore(SIM.serialize(T)); SIM.winterBegin(P); const v0 = SIM.winterView(P);
+      if (v0.need !== c.need || v0.of !== c.of || v0.grain !== c.grain || v0.kind.key !== c.kind.key) fail(`${at}: на странице одно, а зима другая`);
+      const v = play(T, { camp: 1 }, name, die(seed * 31 + g.id * 7 + y), true); if (!v) continue;
+      const e = v.end, me = T._a.get(a.id), G = me && T._g.get(me.group), win = e.how === 'win'; add(rate, name, win); add(kinds, c.kind.key, win); end[e.split ? 'loss, увести' : e.exiled ? 'loss, изгнан' : e.how] = (end[e.split ? 'loss, увести' : e.exiled ? 'loss, изгнан' : e.how] || 0) + 1;
+      if ((T.oaths || []).some(o => o.k === 'grain' && o.id === 1 && o.st === 'broken')) fail(`${at}: за зиму нарушилось другое слово героя`);
+      if (T.hero.winters.at(-1).how !== e.how) fail(`${at}: зима не записана в жизни героя`);
+      if (e.how === 'dead' || e.how === 'gone') continue;
+      if (win) {
+        wins++; if (!G || G.leader !== a.id) fail(`${at}: победил, а вождь другой`);
+        const w = spring(T, 'open'); words += w.length; if (w.length !== e.promised.length) fail(`${at}: обещано ${e.promised.length}, а слов ${w.length}`);
+        for (const o of w) { if (broken(SIM.heroOaths(T).given ? JSON.stringify(SIM.heroOaths(T)) : '')) fail(`${at}: сломанное слово`); if (!['seat', 'land'].includes(o.what.w)) continue; SIM.queueDayIntent(T, { id: `k${o.id}`, day: T.tick, revision: 1, kind: 'oathkeep', args: { by: a.id, to: o.to, id: o.id } }); SIM.step(T); if (o.st === 'kept') kept++; else if (!/занято/.test(JSON.stringify(T.intentResults[`k${o.id}`]))) fail(`${at}: обещание ${o.what.w} не исполняется: ${JSON.stringify(T.intentResults[`k${o.id}`])}`); }
+        // what is not kept by the term is broken, and peace is kept by itself
+        if (w.length) { run(T, 95); for (const o of w) if (o.st === 'open') fail(`${at}: срок обещания прошёл, а оно висит`); }
+      } else if (e.how === 'loss') {
+        if (G && G.leader === a.id) fail(`${at}: проиграл, а вождь`);
+        if (e.split) { splits++; const q = SIM.winterSplit(T); if (!q.ok) { fail(`${at}: увести своих не вышло: ${q.why}`); continue; } if (SIM.winterSplit(T).ok) fail(`${at}: увёл дважды`); if (splits % 3 === 0) { run(T, 75); const o = T._g.get(q.g); homes += !!(o && o.home); } else homes++; }
+        else if (e.exiled && G) fail(`${at}: изгнан, а живёт в деревне`);
+      }
+    }
+  }
+}
+// thinking better of it
+{ const S = SIM.newWorld(6, {}); run(S, 1111); const T = S; SIM.setHero(T, 37); T.hero.decide = true; const q = SIM.winterBegin(T); if (!q.ok) fail(`зима не началась: ${q.why}`); const L = SIM.winterView(T).L, r = SIM.winterQuit(T), g = T._g.get(T._a.get(37).group);
+  if (!r.ok || SIM.winterView(T).end.how !== 'quit' || g.leader !== L) fail('отступиться не вышло'); if (SIM.winterQuit(T).ok) fail('отступился дважды');
+  if (SIM.winterView(T).end.hid.length) fail('отступился — и узнал чужие тайны'); if (SIM.winterBegin(T).ok || !/уже пробовали/.test(SIM.winterCan(T).why)) fail('две зимы за одну зиму');
+  run(T, 330); const c = SIM.winterCan(T); if (c && c.kind && c.kind.key === T.hero.winters[0].kind) fail('две одинаковые зимы подряд'); }
+const show = m => Object.entries(m).map(([k, [n, w]]) => `${k} ${Math.round(100 * w / n)}% (${n})`).join(', '), N = Object.values(rate).reduce((s, x) => s + x[0], 0), W = Object.values(rate).reduce((s, x) => s + x[1], 0);
+console.log(`зим ${N}, побед ${Math.round(100 * W / N)}%: ${show(rate)}`); console.log(`по видам: ${show(kinds)}`);
+console.log(`концы: ${Object.entries(end).map(([k, n]) => `${k} ${n}`).join(', ')}; обещаний у ${wins} победителей ${words}, исполнено ${kept}; увели своих ${splits}, осели ${homes}`);
+console.log('отказы: ' + Object.entries(no).sort((p, q) => q[1] - p[1]).slice(0, 6).map(([k, n]) => `${k} ${n}`).join(' | '));
+if (N < 100) fail('зим слишком мало для вывода'); if (W / N < 0.35 || W / N > 0.75) fail('думающий игрок побеждает слишком редко или слишком часто');
+for (const [k, [n, w]] of Object.entries(kinds)) if (n >= 25 && (w / n < 0.2 || w / n > 0.88)) fail(`${k}: побед ${Math.round(100 * w / n)}%`);
+if (Object.keys(kinds).length < 5) fail('видов зим меньше пяти'); if (homes < splits) fail(`своя деревня не встала: ${splits - homes} из ${splits}`);
+if (bad) { console.log(`winter-camp-check: ошибок ${bad}`); process.exit(1); }
+console.log('winter-camp-check: ok');

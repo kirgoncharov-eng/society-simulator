@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { winterBoard } from './winter-board.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv[2], browser = await chromium.launch(), T0 = Date.now();
 // the winters go round: the Mac plays the first, plain one, the iPad the third, where the snow shuts the roads
@@ -24,18 +25,7 @@ async function run(name, opt) {
   assert.equal(await page.evaluate(() => { const k = window.__labWinter.view().kind; return !k.line || document.querySelector('.wn-kind').textContent.includes(k.line); }), true, `${name}: о правиле этой зимы не сказано`);
   await click('[data-wn=go]'); let flat = false;
   const wide = async () => { const over = await page.evaluate(() => [...document.querySelectorAll('#winterTable button,#winterTable .wn-card,#winterTable h2')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1 || e.scrollWidth > e.clientWidth + 2); }).map(e => e.textContent.slice(0, 60))); assert.deepEqual(over, [], `${name}: вылезло за край`); };
-  // the village is the board: a portrait for everyone, none on top of another, none under a panel
-  const board = async k => {
-    await page.waitForFunction(() => window.__labWinter.shown());
-    const bad = await page.evaluate(() => {
-      const box = e => e.getBoundingClientRect(), all = [...document.querySelectorAll('.wn-town .wn-tok')].filter(e => e.style.visibility !== 'hidden'), R = all.map(box), out = [], v = window.__labWinter.view();
-      if (document.querySelectorAll('.wn-town .wn-tok').length !== v.people.length + 2) out.push('людей не столько, сколько в деревне');
-      const walls = ['.wn-side', '.wn-head', '.wn-top', '.wn-say'].map(s => document.querySelector(s)).filter(Boolean).map(box), on = (a, b, gap) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > gap && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > gap;
-      R.forEach((r, i) => { const n = all[i].querySelector('strong').textContent; if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) out.push(n + ' за краем'); if (walls.some(w => on(r, w, 4))) out.push(n + ' под панелью'); R.forEach((q, j) => { if (j > i && on(r, q, 8)) out.push(n + ' и ' + all[j].querySelector('strong').textContent + ' друг на друге'); }); });
-      return out;
-    });
-    assert.deepEqual(bad, [], `${name}, ${k}: люди на поле`);
-  };
+  const board = k => winterBoard(page, `${name}, ${k}`);
   const seen = new Set();
   for (let i = 0; i < 90; i++) {
     const st = await page.evaluate(() => ({ s: window.__labWinter.stage(), v: window.__labWinter.view(), over: !!document.querySelector('.wn-res') }));

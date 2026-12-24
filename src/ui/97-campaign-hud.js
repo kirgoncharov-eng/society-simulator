@@ -374,7 +374,7 @@ const CAMP_HUD = (() => {
       }
     }
     if (!g) return a && a.guide ? { text: 'Водит путников', tip: `Стан проводника у ${a.guide.where}` } : { text: 'Без общины', tip: 'Ищет деревню, которая примет' };
-    if (!g.home) return { text: 'Ищут берег', tip: 'Община ищет место для поселения' };
+    if (!g.home) return g.led ? { text: 'Ищете место', tip: 'Вы увели своих и ищете, где поставить деревню' } : { text: 'Ищут берег', tip: 'Община ищет место для поселения' };
     // ИВ0: the season's work is chosen and starts at dawn — say so, not «waiting for work»
     const asks = (S.hero && S.hero.asks) || [];
     const d = (S.dayIntents || []).find(x => x.status === 'draft' && x.kind === 'answer' && asks.some(q => q.id === x.args.ask && q.k === 'season'));

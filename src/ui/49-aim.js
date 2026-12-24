@@ -24,6 +24,8 @@ function aimActHtml(x, main) {
   if (x.k === 'form') return `<button type="button" class="${cls}" data-hero-form="${x.form}">${l}</button>`;
   if (x.k === 'share') return `<button type="button" class="${cls}" data-hero-share="${x.lvl}">${l}</button>`;
   if (x.k === 'pick') return `<button type="button" class="${cls}" data-aim-pick="${x.pick}">${l}</button>`;
+  if (x.k === 'winter') return `<button type="button" class="${cls}" data-winter-open>${l}</button>`; // «Зима против вождя» (49-winter)
+  if (x.k === 'oath') return `<button type="button" class="${cls}" data-oath-keep="${x.id}"${x.tip ? ` title="${esc(x.tip)}"` : ''}>${l}</button>`;
   if (x.k === 'forest') return `<button type="button" class="${cls}" data-camp="pickforest">${l}</button>`;
   if (x.k === 'sure') return heroTwoStep(x.cmd, x.label, x.tip || '').replace('<button type="button"', `<button type="button" class="${cls}"`).replace('class="main"', '');
   return `<button type="button" class="${cls}" data-hero-open>${l}</button>`;
@@ -50,12 +52,15 @@ function aimRender() {
   el.classList.toggle('is-min', AIM.min);
   const tabs = A.open && A.open.length > 1 ? `<div class="aim-tabs" role="tablist">${A.open.map(o => `<button type="button" role="tab" class="aim-tab${o.key === A.key ? ' on' : ''}" aria-selected="${o.key === A.key}" data-aim-key="${o.key}">${esc(o.title)}</button>`).join('')}</div>` : '';
   const rest = A.acts.length - 1, acts = A.acts.length ? `<div class="ca-opts aim-acts">${A.acts.slice(0, AIM.more ? 9 : 1).map((x, i) => aimActHtml(x, i === 0)).join('')}${rest > 0 ? `<button type="button" class="aim-more" data-aim-more aria-expanded="${AIM.more}">${AIM.more ? 'Свернуть' : `Другие шаги · ${rest}`}</button>` : ''}</div>` : '';
-  const threats = (A.threats || []).map(t => `<div class="aim-threat"><span class="aim-warn">${esc(t.text)}</span>${aimActHtml(t.act, false)}</div>`).join('');
+  const threat = t => `<div class="aim-threat"><span class="aim-warn">${esc(t.text)}</span>${t.act ? aimActHtml(t.act, false) + (t.act.k === 'oath' && t.act.tip ? `<small class="aim-tip">${esc(t.act.tip)}</small>` : '') : ''}</div>`;
+  // a promise with a term and a button of its own is said before the deeds of the season: it is what people came for
+  const due = (A.threats || []).filter(t => t.act && t.act.k === 'oath').map(threat).join(''), threats = (A.threats || []).filter(t => !(t.act && t.act.k === 'oath')).map(threat).join('');
   // разбор 2: the card was rebuilt every day even when nothing in it changed, so a press that spanned the dawn was lost
   // (the button under the mouse was a new one by the time it was let go): the same text keeps the same buttons
   const html = `<header class="aim-head"><em title="К чему вы идёте, что мешает и что с этим сделать. Другую цель можно выбрать внизу">Моё дело <small>к чему идёте</small></em><button type="button" class="aim-min" data-aim-min title="${AIM.min ? 'Развернуть' : 'Свернуть'}" aria-label="${AIM.min ? 'Развернуть' : 'Свернуть'}">${AIM.min ? '+' : '−'}</button></header>
     <strong class="aim-title">${esc(A.title)}</strong>
     <div class="aim-body">${A.goal && A.goal !== A.title ? `<p class="aim-goal">${esc(A.goal)}</p>` : ''}
+    ${due ? `<div class="aim-threats aim-due">${due}</div>` : ''}
     ${A.block ? `<p class="aim-block">${/^Сейчас: /.test(A.block) ? '' : '<b>Мешает:</b> '}${aimText(A.block, A.who)}</p>` : ''}
     ${A.note ? `<p class="aim-note">${esc(A.note)}</p>` : ''}
     ${acts}${threats ? `<div class="aim-threats">${threats}</div>` : ''}${tabs}</div>`;
@@ -67,7 +72,7 @@ document.addEventListener('click', ev => {
   const ds = t.dataset, a = heroA(), g = a && a.group && S._g.get(a.group);
   if (ds.aimMore !== undefined) { AIM.more = !AIM.more; aimRender(); return; }
   if (ds.aimMin !== undefined) { AIM.min = !AIM.min; aimRender(); return; }
-  if (ds.aimKey) { S.hero.aim = AIM.pick = ds.aimKey; AIM.of = S.hero.id; aimRender(); return; }
+  if (ds.aimKey) { S.hero.aim = AIM.pick = ds.aimKey; AIM.of = S.hero.id; if (ds.aimKey === 'power' && typeof winCampPicked === 'function') winCampPicked(); aimRender(); return; }
   if (ds.aimPick) {
     if (playing) { playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay(); }
     HERO_UI.pick = ds.aimPick; HERO_UI.form = null; HERO_UI.pickList = g ? pickList(ds.aimPick, a, g) : ''; openHeroPane(); return;

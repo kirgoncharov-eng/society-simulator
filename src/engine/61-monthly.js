@@ -280,8 +280,8 @@ function groupMonth(S, g) {
   // a later boat first asks to stay in a village; a band of loners raises its own village only from eight people (six after
   // two years): a smaller one goes to a village instead (46-hamlets)
   if (!g.home && boatJoin(S, g)) return;
-  // Б7: a skete settles with the few who came
-  const loners = !g.origin, need = g.monastery ? 3 : loners ? (S.tick - g.founded > 720 ? 6 : 8) : (S.tick - g.founded > 720 ? 5 : 6);
+  // Б7: a skete settles with the few who came; so do those the hero has led away (58-choice, splitOff)
+  const loners = !g.origin, need = g.monastery || g.led ? 3 : loners ? (S.tick - g.founded > 720 ? 6 : 8) : (S.tick - g.founded > 720 ? 5 : 6);
   if (!g.home && n >= need && (!g.camp || g.chosen || S.tick - g.camp.t > 60)) settle(S, g);
   jobs(S, g);
   beerMonth(S, g, mem); // Б3а: brewers sell beer
