@@ -54053,7 +54053,7 @@ function lifeClaims(e) {
   const W = S.hero.winter; if (W && W.camp && e.t >= W.t0 && e.t <= W.t0 + 90 && (e.type === 'coup' || e.type === 'exile')) return false; // the end of the winter's page has told it
   if (e.type === 'coup') return (e.who || [])[0] === a.id; // he stood against the chief
   if (e.type === 'exile') return ids.includes(a.id);      // what came of it
-  if (e.type === 'ransom' && S.hero.decide && ids.includes(a.id)) return false; // the chief has answered it himself and has seen them go
+  if (e.type === 'ransom') { const q = SIM.heroAsks(S).last; if (q && /^(war|threat)$/.test(q.k) && !q.late && e.t >= q.t && e.t - q.t < 3) return false; } // the chief has answered it himself and has seen them go
   if (e.type === 'battle' || e.type === 'ransom') return ids.includes(a.id) || !!a.group && (e.gs || []).slice(0, 2).includes(a.group) && !e.causes; // his village's war: how it ended (the plundered garden and the captives are its follow-ups)
   if (e.type === 'rite') return ids.includes(a.id) && LIFE_WARD.test(e.text || '');
   return false;
@@ -56297,21 +56297,30 @@ function townFaces(el, R, dt) {
   const L = [];
   for (const n of el.querySelectorAll('[data-tok]')) { const id = +n.dataset.tok, a = winAt(id), w = n.offsetWidth, h = n.offsetHeight, goal = WTN.goals.get(id), gone = !a || goal?.gone || goal?.away && (WTN.fig.get(id)?.in || a.x < R.l || a.x > R.r || a.y > R.b), o = WTN.off.get(id); n.style.visibility = gone ? 'hidden' : ''; if (!gone) L.push({ id, n, a, w, h, o, x: 0, y: 0 }); }
   L.sort((p, q) => p.id - q.id);
-  // portraits that have parted stand still: they go back to their people only as far as nobody is in the way
-  const from = k => { for (const p of L) { p.x = p.a.x + (p.o ? p.o.x * k : 0); p.y = p.a.y - p.h / 2 - 12 + (p.o ? p.o.y * k : 0); } };
-  const free = () => L.every((p, i) => p.x - p.w / 2 >= R.l - 0.5 && p.x + p.w / 2 <= R.r + 0.5 && p.y - p.h / 2 >= R.t - 0.5 && p.y + p.h / 2 <= R.b + 0.5 && L.every((q, j) => j <= i || (p.w + q.w) / 2 + 4 <= Math.abs(p.x - q.x) || (p.h + q.h) / 2 + 4 <= Math.abs(p.y - q.y)));
-  from(0.85); if (!free()) from(1);
+  const at = p => [p.a.x, p.a.y - p.h / 2 - 12], far = p => Math.hypot(p.x - at(p)[0], p.y - at(p)[1]), sum = () => L.reduce((n, p) => n + far(p), 0);
+  const put = (p, x, y) => { p.x = Math.max(R.l + p.w / 2, Math.min(R.r - p.w / 2, x)); p.y = Math.max(R.t + p.h / 2, Math.min(R.b - p.h / 2, y)); };
+  const free = (p, gap = 4) => L.every(q => q === p || (p.w + q.w) / 2 + gap <= Math.abs(p.x - q.x) || (p.h + q.h) / 2 + gap <= Math.abs(p.y - q.y)), clean = () => L.every(p => free(p));
   // portraits push each other apart and stay inside the free part of the screen
-  for (let k = 0; k < 300; k++) { // a column that has run out of height spreads sideways: from the 40th turn the push goes both ways
-    let hit = false;
-    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-      const p = L[i], q = L[j], ox = (p.w + q.w) / 2 + 5 - Math.abs(p.x - q.x), oy = (p.h + q.h) / 2 + 5 - Math.abs(p.y - q.y); if (ox <= 0 || oy <= 0) continue;
-      hit = true; if (k > 40 && k % 3 === 0 ? ox >= oy : ox < oy) { const s = (p.x < q.x || (p.x === q.x && p.id < q.id) ? -1 : 1) * ox * 0.52; p.x += s; q.x -= s; } else { const s = (p.y < q.y || (p.y === q.y && p.id < q.id) ? -1 : 1) * oy * 0.52; p.y += s; q.y -= s; }
+  const push = () => {
+    for (let k = 0; k < 300; k++) { // a column that has run out of height spreads sideways: from the 40th turn the push goes both ways
+      let hit = false;
+      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+        const p = L[i], q = L[j], ox = (p.w + q.w) / 2 + 5 - Math.abs(p.x - q.x), oy = (p.h + q.h) / 2 + 5 - Math.abs(p.y - q.y); if (ox <= 0 || oy <= 0) continue;
+        hit = true; if (k > 40 && k % 3 === 0 ? ox >= oy : ox < oy) { const s = (p.x < q.x || (p.x === q.x && p.id < q.id) ? -1 : 1) * ox * 0.52; p.x += s; q.x -= s; } else { const s = (p.y < q.y || (p.y === q.y && p.id < q.id) ? -1 : 1) * oy * 0.52; p.y += s; q.y -= s; }
+      }
+      for (const p of L) put(p, p.x, p.y);
+      if (!hit) break;
     }
-    for (const p of L) { p.x = Math.max(R.l + p.w / 2, Math.min(R.r - p.w / 2, p.x)); p.y = Math.max(R.t + p.h / 2, Math.min(R.b - p.h / 2, p.y)); }
-    if (!hit) break;
-  }
-  for (const p of L) WTN.off.set(p.id, { x: p.x - p.a.x, y: p.y - (p.a.y - p.h / 2 - 12) }); // the next frame begins from here, so nobody jumps from side to side
+    // still no room in the crowd: one after another takes the nearest free place
+    if (!clean()) for (const p of L) if (!free(p)) { const [x, y] = at(p), was = [p.x, p.y]; let ok = false; for (let r = 0; r < 900 && !ok; r += 16) for (let k = 0; k < 16 && !ok; k++) { put(p, x + Math.cos(k * 0.3927) * r, y + Math.sin(k * 0.3927) * r); ok = free(p, 5); } if (!ok) [p.x, p.y] = was; }
+  };
+  // as they stand now; each goes back towards his own person as far as nobody is in his way, so nobody trembles
+  for (const p of L) { const [x, y] = at(p); put(p, x + (p.o ? p.o.x : 0), y + (p.o ? p.o.y : 0)); }
+  if (!clean()) push();
+  for (const p of L) if (far(p) > 0.5) { const [x, y] = at(p), dx = p.x - x, dy = p.y - y, was = [p.x, p.y]; let ok = false; for (const k of [0, 0.3, 0.6, 0.85, 0.96]) { put(p, x + dx * k, y + dy * k); if (ok = free(p, 5)) break; } if (!ok) [p.x, p.y] = was; }
+  // people have walked away from under their portraits: everyone takes his place anew
+  { const now1 = L.map(p => [p.x, p.y]), ok = clean(), n = sum(); if (!ok || n > L.length * 12) { for (const p of L) put(p, ...at(p)); push(); if (ok && (!clean() || sum() > n * 0.8)) L.forEach((p, i) => { [p.x, p.y] = now1[i]; }); } }
+  WTN.off.clear(); for (const p of L) WTN.off.set(p.id, { x: p.x - p.a.x, y: p.y - (p.a.y - p.h / 2 - 12) }); // the next frame begins from here, so nobody jumps from side to side
   const ease = !dt || reduce || window.__winterFast ? 1 : 1 - Math.exp(-dt * 9), stem = [];
   for (const p of L) {
     const was = WTN.tok.get(p.id), o = was ? { x: was.x + (p.x - was.x) * ease, y: was.y + (p.y - was.y) * ease } : { x: p.x, y: p.y }; WTN.tok.set(p.id, o);
@@ -56320,6 +56329,7 @@ function townFaces(el, R, dt) {
   }
   return stem;
 }
+window.__labFaces = () => [...WTN.off.values()].map(o => Math.round(Math.hypot(o.x, o.y))); // how far each portrait stands from its person
 function winTownPlace(dt = 0) {
   const el = winRoot().querySelector('.wn-town'); if (!el || WTN.seed !== S.seed) return;
   const stem = townFaces(el, winFree(), dt);

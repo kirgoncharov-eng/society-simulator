@@ -28,7 +28,7 @@ function lifeClaims(e) {
   const W = S.hero.winter; if (W && W.camp && e.t >= W.t0 && e.t <= W.t0 + 90 && (e.type === 'coup' || e.type === 'exile')) return false; // the end of the winter's page has told it
   if (e.type === 'coup') return (e.who || [])[0] === a.id; // he stood against the chief
   if (e.type === 'exile') return ids.includes(a.id);      // what came of it
-  if (e.type === 'ransom' && S.hero.decide && ids.includes(a.id)) return false; // the chief has answered it himself and has seen them go
+  if (e.type === 'ransom') { const q = SIM.heroAsks(S).last; if (q && /^(war|threat)$/.test(q.k) && !q.late && e.t >= q.t && e.t - q.t < 3) return false; } // the chief has answered it himself and has seen them go
   if (e.type === 'battle' || e.type === 'ransom') return ids.includes(a.id) || !!a.group && (e.gs || []).slice(0, 2).includes(a.group) && !e.causes; // his village's war: how it ended (the plundered garden and the captives are its follow-ups)
   if (e.type === 'rite') return ids.includes(a.id) && LIFE_WARD.test(e.text || '');
   return false;
