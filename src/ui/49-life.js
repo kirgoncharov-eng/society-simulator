@@ -5,7 +5,7 @@
 // has. Where the engine has an answer, the card offers it (1–3 buttons); otherwise one button. Births and deaths the
 // chronicle does not keep come from the hero's own memory (SIM: heroLife pages, negative ids).
 // Show only: neither S nor S.rng is touched; the answers go through the same commands as the hero's sheet.
-const LIFE = { key: null, S: null, t: 0, ev: 0, page: 0, told: new Set(), q: [], shown: [] };
+const LIFE = { key: null, S: null, t: 0, ev: 0, page: 0, told: new Set(), q: [], shown: [], open: null };
 const LIFE_WAIT = 60; // days an event may wait to reach the hero (news from another village) before it is dropped
 // the hero, a husband or a wife, the grown children (the small ones are not people of the world yet)
 function lifeFamily(a) {
@@ -94,6 +94,7 @@ function lifeCard(e) {
   LIFE.shown.push({ id: e.id, t: S.tick, type: e.type, text: e.text });
   if (LIFE.shown.length > 40) LIFE.shown.shift();
   const box = $('focus'), you = lifeYou(e, a);
+  LIFE.open = e; if (box.firstElementChild) box.firstElementChild.classList.add('life-moment'); // the stage plays it (49-stage)
   const meta = box.querySelector('.cm-ev-meta, em');
   if (you && meta) meta.insertAdjacentHTML('afterend', `<p class="life-you">${esc(you)}</p>`);
   const acts = box.querySelector('.cm-ev-acts, .acts'), opts = lifeOpts(e, a);

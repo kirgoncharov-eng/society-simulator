@@ -61,7 +61,7 @@ function buildTracesAndMonuments3D(kit, W0, season, P, lod, nightGlow, bonfires)
       accentBox.add(px + 0.85, py + 5.9, pz + 0.25, 1.45, 0.62, 0.18, -0.35, fCol);
     }
     if (nightGlow && lod >= 1) {
-      glowBox.add(cx, topY + 0.65, cz, 1.05, 0.95, 1.05, 0.5);
+      fireAt3D(cx, topY + 0.3, cz, 0.85);
       if (bonfires) bonfires.push([cx, topY + 0.8, cz, 0.55]);
       kit.smokes.push([cx, topY + 1.4, cz, 0.52]);
     }

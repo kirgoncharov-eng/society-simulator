@@ -163,6 +163,7 @@ function sceneGivesHtml(g) {
   return `${now}<span class="sc-odds"><span class="sc-odds-top">Риск: ${esc(g.odds)}</span>${side('Получится', g.win && g.win.length ? g.win : g.lose && g.lose.length ? [['увидите сами', '']] : [])}${side('Не получится', g.lose)}</span>`;
 }
 function sceneModalHtml(x, h, rel, o) {
+  SCENE_UI.rel = rel; // the stage asks the same (49-stage)
   const sc = sceneForAsk(x), g = sceneVillageOf(sc || {}), all = sc && Array.isArray(sc.cast) ? sc.cast : [...new Set([x.who, x.w2, x.A, x.B])].filter(id => id != null).map(id => ({ id })), cast = all.filter(c => !h || c.id !== h.id);
   const face = c => {
     const p = S._a && S._a.get(c.id); if (!p) return '';
