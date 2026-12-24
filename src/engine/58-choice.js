@@ -299,6 +299,7 @@ function yrsOld(o) { const n = Math.floor(o.age); return `${n} ${pl(n, 'год',
 // one of the hero's own house is named so: «ваша жена», never as a stranger who «вам по душе»
 const homeWord = (a, o) => (a.spouse === o.id ? fem(o, 'ваш муж', 'ваша жена') : a.mother === o.id || a.father === o.id ? fem(o, 'ваш отец', 'ваша мать') : o.mother === a.id || o.father === a.id ? fem(o, 'ваш сын', 'ваша дочь') : '');
 const homeHead = (a, L, post) => { const w = homeWord(a, L); return w ? `${w[0].toUpperCase()}${w.slice(1)}, ${post} ${L.name},` : `${post[0].toUpperCase()}${post.slice(1)} ${L.name}`; };
+const headWord = (a, L) => (L && homeWord(a, L) ? homeHead(a, L, 'староста') : 'Староста'); // where the post alone was named
 function trustLine(a, o) {
   const b = (a.bonds && a.bonds[o.id]) || (o.bonds && o.bonds[a.id]); // ИВ0: a rival or an enemy is never «по душе» on the same card
   if (b && (b[0] === 'rival' || b[0] === 'enemy')) return `${o.name} — ${b[0] === 'enemy' ? 'ваш враг' : fem(o, 'ваш соперник', 'ваша соперница')}`;

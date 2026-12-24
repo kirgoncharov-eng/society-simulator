@@ -14339,6 +14339,7 @@ function yrsOld(o) { const n = Math.floor(o.age); return `${n} ${pl(n, 'год',
 // one of the hero's own house is named so: «ваша жена», never as a stranger who «вам по душе»
 const homeWord = (a, o) => (a.spouse === o.id ? fem(o, 'ваш муж', 'ваша жена') : a.mother === o.id || a.father === o.id ? fem(o, 'ваш отец', 'ваша мать') : o.mother === a.id || o.father === a.id ? fem(o, 'ваш сын', 'ваша дочь') : '');
 const homeHead = (a, L, post) => { const w = homeWord(a, L); return w ? `${w[0].toUpperCase()}${w.slice(1)}, ${post} ${L.name},` : `${post[0].toUpperCase()}${post.slice(1)} ${L.name}`; };
+const headWord = (a, L) => (L && homeWord(a, L) ? homeHead(a, L, 'староста') : 'Староста'); // where the post alone was named
 function trustLine(a, o) {
   const b = (a.bonds && a.bonds[o.id]) || (o.bonds && o.bonds[a.id]); // ИВ0: a rival or an enemy is never «по душе» on the same card
   if (b && (b[0] === 'rival' || b[0] === 'enemy')) return `${o.name} — ${b[0] === 'enemy' ? 'ваш враг' : fem(o, 'ваш соперник', 'ваша соперница')}`;
@@ -23857,7 +23858,7 @@ const CASES = {
     const [p, q] = best, Q = quarrelsNow(S, g), what = Q[Math.floor(rnd(S) * Q.length)], judgeW = g.leader === a.id || T.k === 'elder';
     const home = [p, q].find(m => homeWord(a, m)), then = (w, l) => (home === w ? `Дома будет мир. А ${l.name} скажет всем, что своих вы не судите.` : home === l ? `Деревня такое помнит долго. ${l.name} тоже.` : `${w.name} станет вам другом, ${l.name} обидится.`);
     return { who: p.id, w2: q.id, quarrel: what.t, title: `${p.name} и ${q.name} спорят ${what.t}`, def: 'c',
-      why: [g.leader === a.id ? 'спорщики пришли к вам на суд' : T.k === 'elder' ? 'спорщики пришли к старейшинам' : 'староста велит вам рассудить', ...what.say(p, q), trustLine(a, p), trustLine(a, q)],
+      why: [g.leader === a.id ? 'спорщики пришли к вам на суд' : T.k === 'elder' ? 'спорщики пришли к старейшинам' : (w => w[0].toLowerCase() + w.slice(1))(headWord(a, S._a.get(g.leader))) + ' велит вам рассудить', ...what.say(p, q), trustLine(a, p), trustLine(a, q)],
       opts: [['a', judgeW ? `Рассудить в пользу ${gnC(p)}` : `Встать за ${acc(p)}`, then(p, q)], ['b', judgeW ? `Рассудить в пользу ${gnC(q)}` : `Встать за ${acc(q)}`, then(q, p)],
         ['c', 'Помирить', `${ucFirst(plainOdds(Math.min(0.85, 0.35 + 0.3 * (a.rep || 0) + 0.03 * a.status)))}. Если помирите, вас зауважает вся деревня. Если нет, оба будут недовольны.`]] };
   }, run(S, a, g, T, x, opt) {
@@ -23871,7 +23872,7 @@ const CASES = {
   } },
   foreman: { on: ['serve'], make(S, a, g, T) {
     const L = S._a.get(g.leader), w = siteWordOf(g); if (!L || L === a || !w || g.site.kind === 'field' || g.site.kind === 'clear') return null;
-    return { who: L.id, title: `${homeWord(a, L) ? homeHead(a, L, 'староста') : 'Староста'} ставит вас старшим: ${w}`, def: 'a', why: [homeWord(a, L) ? 'в деревне скажут: своих проталкивает. Докажите, что не зря' : `${L.name} доверяет вам дело`, energyWord(a)],
+    return { who: L.id, title: `${headWord(a, L)} ставит вас старшим: ${w}`, def: 'a', why: [homeWord(a, L) ? 'в деревне скажут: своих проталкивает. Докажите, что не зря' : `${L.name} доверяет вам дело`, energyWord(a)],
       opts: [['a', 'Взяться', 'Вес в деревне вырастет, но спрос с вас — за всех.'], ['b', 'Отказаться', homeWord(a, L) ? 'Меньше хлопот. А дома придётся объяснять почему.' : 'Меньше хлопот, староста будет недоволен.']] };
   }, run(S, a, g, T, x, opt) {
     const L = S._a.get(x.who);
@@ -23880,8 +23881,8 @@ const CASES = {
   } },
   errand: { on: ['serve'], make(S, a, g, T) {
     const o = neighbourVillage(S, g, 500), L = S._a.get(g.leader); if (!o || !L || L === a) return null;
-    return { g2: o.id, who: L.id, title: `Староста посылает вас в соседнюю деревню «${o.name}»`, def: 'a', why: ['нужно передать весть и узнать, хватает ли у них хлеба и воды', `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
-      opts: [['a', 'Сходить', 'Новые знакомые в чужой деревне, староста доволен.'], ['b', 'Послать другого', 'Староста поморщится.']] };
+    return { g2: o.id, who: L.id, title: `${headWord(a, L)} посылает вас в соседнюю деревню «${o.name}»`, def: 'a', why: ['нужно передать весть и узнать, хватает ли у них хлеба и воды', `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
+      opts: [['a', 'Сходить', `Новые знакомые в чужой деревне${homeWord(a, L) ? '. И дома вами довольны' : ', староста доволен'}.`], ['b', 'Послать другого', homeWord(a, L) ? `${L.name} поморщится. Вечером, дома.` : 'Староста поморщится.']] };
   }, run(S, a, g, T, x, opt) {
     const o = S._g.get(x.g2), L = S._a.get(x.who);
     if (opt === 'b' || !o) { if (L) bump(L, a, -0.05); return 'вы не пошли в соседнюю деревню'; }
@@ -23938,7 +23939,7 @@ const CASES = {
   collect: { on: ['guard'], make(S, a, g, T) {
     const L = S._a.get(g.leader); if (!L || L === a) return null;
     const o = caseAdults(S, g, a).filter(m => m !== L && m.wealth > 3 && (m.trust[L.id] || 0) < 0 && !kin(m, a)).sort((p, q) => q.wealth - p.wealth)[0]; if (!o) return null;
-    return { who: o.id, w2: L.id, title: `${L.name} велит взыскать долг с ${gnC(o)}`, def: 'a', why: [`${o.name} не отдаёт общине полторы меры`, trustLine(a, o)],
+    return { who: o.id, w2: L.id, title: `${homeWord(a, L) ? homeHead(a, L, 'вождь') : L.name} велит взыскать долг с ${gnC(o)}`, def: 'a', why: [`${o.name} не отдаёт общине полторы меры`, trustLine(a, o)],
       opts: [['a', 'Взыскать силой', `Вождь будет доволен. ${o.name} станет вам врагом.`], ['b', 'Уговорить миром', 'Может, отдаст половину. Может, ничего.'], ['c', 'Отказаться', 'Вождь запомнит.']] };
   }, run(S, a, g, T, x, opt) {
     const o = S._a.get(x.who), L = S._a.get(x.w2); if (!o || !L) return '';
