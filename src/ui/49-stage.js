@@ -6,7 +6,7 @@
 // camera and the portraits are lent from the winter's board (49-winter-town), one of the two at a time.
 // Without 3D, on a phone, on a voyage or where the thing happens far from the village the card opens as it always did.
 const STG = { on: false, ask: 0, x: null, g: 0, phase: '', key: '', set: null, was: null, end: null, sentAt: 0, from: null, live: false, run: 0, film: null };
-const STG_LOW = { x: 0, y: 0.5, z: 0.86 }, STG_AFAR = /^(swan\.(whale|hoard)|stones\.(told|night|judge|last))$/, STG_YARD = /^(yard\.|stray|confidence)/, STG_LIFE = /^(marriage|birth|kid|death|case|coup|battle|ransom)$/, STG_WAR = /^(war|threat)$/, STG_CROWD = /^(life\.(marriage|death|case|coup)|feast\.|ties\.(wedding|store)|echo\.(honor|broken))/;
+const STG_LOW = { x: 0, y: 0.5, z: 0.86 }, STG_AFAR = /^(swan\.(whale|hoard)|stones\.(told|night|judge|last))$/, STG_YARD = /^(yard\.|stray|confidence)/, STG_LIFE = /^(marriage|birth|kid|death|case|coup|battle|ransom)$/, STG_WAR = /^(war|threat)$/, STG_CROWD = /^(life\.(marriage|death|case|coup)|feast\.|ties\.(wedding|store)|echo\.(honor|broken)|will\.(rise|cast|crown|brawl|faith))/;
 const stageCast = x => { if (x.k === 'life') return x.cast.filter(id => S._a.has(id)); if (STG_WAR.test(x.k)) return warCast(x); const sc = x.k === 'scene' && sceneForAsk(x), ids = sc ? sc.cast.map(c => c.id) : [x.who, x.w2, x.A, x.B]; return [...new Set([x.who, ...ids])].filter(id => id != null && id !== S.hero.id && S._a.has(id)).slice(0, 5); };
 // may this question be played? the hero is at home, it is about people, and it happens in his village
 function stageFor() {
@@ -16,7 +16,7 @@ function stageFor() {
   if (!S || !S.hero || !heroOn() || WIN.on || WOO.on || NINE.on || !V3.on || !V3.ready || V3.ctxLost || innerWidth <= 820 || !V3.houseById) return null;
   if (document.body.classList.contains('title-screen') || roofRun || !life && !box.querySelector('.sc-modal')) return null;
   if (STG.on && STG.ask === (life ? `life${life.id}` : CHOICE.open)) return STG.x;
-  const x = life ? stageMoment(life) : choiceAsks().find(y => y.id === CHOICE.open), a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); if (!x || !g || !g.home || g.dead || x.k === 'brink') return null; if (x.war) return x; // the river, the sea and the field of battle are not at his door (58-danger)
+  const x = life ? stageMoment(life) : choiceAsks().find(y => y.id === CHOICE.open), a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); if (!x || !g || !g.home || g.dead || x.k === 'brink' || x.k === 'will' && x.what === 'affair') return null; if (x.war) return x; // the river, the sea and the field of battle are not at his door (58-danger)
   const sc = x.k === 'scene' ? sceneForAsk(x) : null; if (sc && (STG_AFAR.test(sc.key) || sc.g != null && sc.g !== g.id)) return null;
   return stageCast(x).length || sc && STG_YARD.test(sc.key) || x.k === 'life' && x.type === 'death' ? x : null; // his own yard: it happens even when nobody has come
 }
@@ -33,7 +33,7 @@ function stageMoment(e) {
 /* --- the hour, the place and who stands where --- */
 function stageSet(x) {
   if (x.war || STG_WAR.test(x.k)) return warSet(x);
-  const sc = x.k === 'scene' ? sceneForAsk(x) : null, key = sc ? sc.key : x.k === 'life' ? `life.${x.type}` : x.k, me = S.hero.id, g = S._g.get(S._a.get(me).group), T = x.title.toLowerCase(), light = SIM.daylightHours(S.tick), cast = stageCast(x);
+  const sc = x.k === 'scene' ? sceneForAsk(x) : null, key = sc ? sc.key : x.k === 'life' ? `life.${x.type}` : x.k === 'will' ? `will.${x.what}` : x.k, me = S.hero.id, g = S._g.get(S._a.get(me).group), T = x.title.toLowerCase(), light = SIM.daylightHours(S.tick), cast = stageCast(x);
   const crowd = STG_CROWD.test(key) || /пир|свадьб|чаш|сход в/.test(T);
   const h = /life\.(birth|kid)|yard\.orphan/.test(key) || /ноч|метел/.test(T) && !/ночью (на холме|пустили)/.test(T) ? 21.5 : /рассвет|утр/.test(T) ? light.sunrise + 0.4 : crowd || /вечер/.test(T) ? light.sunset - 0.05 : [light.sunrise + 1.4, 11.5, 13.5, light.sunset - 0.9][(x.id | 0) % 4];
   const goals = new Map(), put = (id, x0, y0, look) => { const [x, y] = townClear(g, x0, y0); goals.set(id, { x, y, look }); }, rest = g.members.filter(id => id !== me && !cast.includes(id) && S._a.get(id)?.age >= 14);

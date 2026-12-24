@@ -80,7 +80,7 @@ function conflict(S, A, B) {
   for (const m of Lg.members.map(id => S._a.get(id))) {
     if (!m) continue;
     m.energy = Math.max(0.05, m.energy - 0.12);
-    if (m.id !== Lg.leader) { bump(m, LL, -0.08); if ((m.trust[LL.id] || 0) < 0.05 && rnd(S) < 0.25) { join(S, m, W, W.leader); def++; } }
+    if (m.id !== Lg.leader) { bump(m, LL, -0.08); if ((m.trust[LL.id] || 0) < 0.05 && rnd(S) < 0.25 && !willHero(S, m)) { join(S, m, W, W.leader); def++; } }
   }
   S.stats.conflicts++;
   pickTarget(S, Lg.dead ? W : Lg);

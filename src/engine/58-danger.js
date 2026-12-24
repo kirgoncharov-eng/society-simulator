@@ -59,7 +59,7 @@ function brinkSick(S, a, why) {
   const sp = a.spouse && S._a.get(a.spouse), near = sp && sp.group === a.group ? sp : null, plague = why === 'plague', odds = k => brinkOdds(brinkQ(a, k, plague));
   const opts = [];
   if (heal && a.wealth >= BRINK_HEAL) opts.push(['heal', `Позвать знахарку: ${homeWord(a, heal) ? `это ${homeWord(a, heal)} ${heal.name}` : heal.name}`, `${fmtM(BRINK_HEAL)} из вашего запаса. С ней ${odds('heal')}.`]);
-  opts.push(['lie', 'Лежать дома, пока не отпустит', `${BRINK_LIE_DAYS} дней без работы. ${near ? `${near.name} будет рядом. ` : ''}Так ${odds('lie')}.`]);
+  opts.push(['lie', 'Лежать дома, пока не отпустит', `${BRINK_LIE_DAYS} дней без работы. ${near ? `${homeWord(a, near).replace(/^в/, 'В')} ${near.name} будет рядом. ` : ''}Так ${odds('lie')}.`]);
   opts.push(['work', 'Перемочься и выйти на работу', `Ни дня не потеряете. Так ${odds('work')}.`]);
   const why2 = [plague ? 'в деревне мор, и ночью жар начался у вас' : 'третий день жар, ноги не держат', winter ? (a.shel ? 'зима, в избе сыро' : 'зима, а вы без крыши') : '', g && (g.dirty || 0) > 0.3 ? 'вода в деревне грязная' : '', a.wealth < 0 ? 'вы давно недоедаете' : '',
     a.age >= BRINK_OLD ? `вам ${yrsOld(a)}: в эти годы хворь опаснее` : '', !heal ? 'знахарки в деревне нет' : a.wealth < BRINK_HEAL ? `на знахарку нужно ${fmtM(BRINK_HEAL)}, у вас ${fmtM(Math.max(0, a.wealth))}` : ''].filter(Boolean);

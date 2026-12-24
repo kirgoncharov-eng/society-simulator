@@ -47,6 +47,7 @@ function millSite(S, g) {
   else if (L && L.wealth >= 20 && L.ambition > 0.65 && ((g.take || 0) > 0.22 || (g.dynasty && (g.take || 0) > 0.15))) owner = { type: 'chief', id: L.id };
   else if (g.land === 'private' && rich && rich.wealth >= 18) owner = { type: 'family', id: rich.id };
   const site = placeBy(S, g, 'mill'); if (!site) return null;
+  if (S.hero && owner.type !== 'community' && willShop(S, g, S._a.get(owner.id), 'mill')) return null; // 58-will
   return { ...site, owner };
 }
 function tavernSite(S, g) {
@@ -56,6 +57,7 @@ function tavernSite(S, g) {
   if (!onRoad) return null;
   const f = S.faiths && g.faith && S.faiths[g.faith]; if (f && f.zeal === 'fanatic') return null;
   const site = placeBy(S, g, 'tavern'); if (!site) return null;
+  if (S.hero && willShop(S, g, brewer, 'tavern')) return null; // 58-will
   return { ...site, owner: { type: 'family', id: brewer.id } };
 }
 /* ---------- a work is done (from finishSite) ---------- */

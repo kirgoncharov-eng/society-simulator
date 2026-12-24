@@ -82,6 +82,7 @@ function startWar(S, A, best, LA, hungry) {
   w.why = sent(reasons);
   log(S, 'war', `«${A.name}» идёт войной на «${B.name}»: ${fighters.length} ${pl(fighters.length, 'воин', 'воина', 'воинов')}`, A.home.x, A.home.y, A.hue, { why: w.why, who: [LA.id, ...w.fighters], gs: [A.id, B.id], causes: [gm && gm.ev, best.hw && best.hw.ev].filter(Boolean) });
   return w;
+  if (S.hero) willMarch(S, w, A, B, LA); // 58-will: the chief calls, the hero answers
 }
 // talks before a war: the weaker side usually buys peace with a ransom instead of fighting
 function parley(S, A, B, LA, best, av) {

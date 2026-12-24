@@ -1,7 +1,7 @@
 // КМ10.5 «После потери власти»: свергнутого героя спрашивают, что дальше; карточка показывает, что стало с его делами.
 // Сначала npm run build. Запуск: node tools/fall-check.mjs [--old=путь/к/старому/sim.cjs]
 // Герой — глава самой большой деревни на сиде SEED (по умолчанию 305973: там мир сам свергает героя-главу на 1255-й
-// день, ничего не подстраиваем, и есть все четыре ответа). Любая правка вопросов меняет жизнь героя, и сид, бывает, надо
+// день, жрец; герой выходит спорить и проигрывает, и есть все четыре ответа). Любая правка вопросов меняет жизнь героя, и сид, бывает, надо
 // искать заново: на прежнем 305925 переворот ушёл на 8039-й день, а новый глава уже доверял герою на 1,0 — теплеть некуда. Проверяем:
 // — после переворота мир не бросает кости за героя (не уводит верных сам), а спрашивает «что дальше»; вопрос
 //   останавливает время;
@@ -25,14 +25,19 @@ let qn = 0;
 const q = (S, kind, a) => assert.ok(M.queueDayIntent(S, { id: 'f' + ++qn, day: S.tick, revision: 1, kind, args: a }));
 const answerAll = (S, seen, skip) => { for (const x of M.heroAsks(S).asks) if (!seen.has(x.id) && !(skip && skip(x))) { seen.add(x.id); q(S, 'answer', x.k === 'season' ? { ask: x.id, opt: x.def, keep: true } : { ask: x.id, opt: x.def }); } };
 
-const S = M.newWorld(SEED, {});
+let S = M.newWorld(SEED, {});
 const g0 = S.groups.filter(g => g.members.length >= 8).sort((a, b) => b.members.length - a.members.length || a.id - b.id)[0];
 S.noTales = true; // the coup of this seed is the world's own: a tale (Ш8) would turn it another way
 const hid = g0.leader; M.setHero(S, hid); q(S, 'decide', { on: true });
 const seen = new Set();
 // a real coup by the rule of the world (no forcing): on this seed the hero chief is deposed in the 4th year (with the chronicler, Ш6)
 let fall = null;
-while (S.tick < 30 * 360 && !fall && S._a.has(hid)) { answerAll(S, seen, x => x.k === 'fall'); M.step(S); fall = M.heroAsks(S).asks.find(x => x.k === 'fall'); }
+// Герою дают выстоять («Без вас — не вы», 58-will): он выходит говорить, и жребий бывает разный. Берём тот, при котором его не послушали.
+const lost = x => { const snap = M.serialize(S); for (let n = 0; n < 80; n++) { const W = M.restore(snap); W.hero.chN = n; q(W, 'answer', { ask: x.id, opt: 'stand' }); M.step(W); const f = M.heroAsks(W).asks.find(y => y.k === 'fall'); if (f) return [W, f]; } return null; };
+while (S.tick < 30 * 360 && !fall && S._a.has(hid)) {
+  const x = M.heroAsks(S).asks.find(y => y.k === 'will' && ['rise', 'priest'].includes(y.what) && !seen.has(y.id)), r = x && lost(x); if (r) { seen.add(x.id); [S, fall] = r; break; }
+  answerAll(S, seen, x => x.k === 'fall'); M.step(S); fall = M.heroAsks(S).asks.find(x => x.k === 'fall');
+}
 assert.ok(fall, 'переворот случился и герой спрошен');
 const a0 = S._a.get(hid), g = S._g.get(fall.g2);
 assert.equal(a0.group, g.id, 'мир не увёл героя сам');

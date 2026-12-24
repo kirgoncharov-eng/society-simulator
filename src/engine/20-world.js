@@ -251,6 +251,7 @@ function succession(S, g, why, old) {
   powerEvent(S, g, sev.id);
   linSuccession(S, g, W, old, sev.id);
   if (R && R !== W) powerLost(S, R, g, W, sev.id);
+  if (S.hero) willCrown(S, g, W, R, share, old, sev.id); // 58-will
 }
 
 function restructure(S, g) {

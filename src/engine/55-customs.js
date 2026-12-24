@@ -139,17 +139,21 @@ function customsYear(S) {
       if ((g.customs || {})[kind]) continue;
       const im = imitP(S, g, o => !!(o.customs || {})[kind]);
       if (!im.from || rnd(S) > im.p * 6) continue;
-      const o = im.from, outcome = o.customs[kind];
-      const text = kind === 'blood' ? `«${g.name}» перенимает у «${o.name}» ${outcome === 'wergild' ? 'обычай виры: за кровь платят' : 'обычай мести: кровь за кровь'}` : kind === 'ryad' || COURT_KINDS[kind] ? `«${g.name}» перенимает у «${o.name}» обычай: ${CASE_LABEL[kind][outcome]}` : `«${g.name}» перенимает у «${o.name}» обычай наследства: ${CASE_LABEL.inherit[outcome]}`;
-      g.customs = g.customs || {}; g.customs[kind] = outcome; S.stats.customs = (S.stats.customs || 0) + 1; S.stats.customsCopied = (S.stats.customsCopied || 0) + 1;
-      const L = S._a.get(g.leader);
-      const A = L || topBy(adultsOf(S, g), m => m.age, 1)[0]; if (!A) continue;
-      const src = (o.customEv || {})[kind] ? [o.customEv[kind]] : undefined;
-      const old = topBy(adultsOf(S, g).filter(m => m !== A), m => m.age, 1);
-      const ev = enact(S, g, { kind: 'custom', author: A, against: old, cause: src && src[0] ? src[0] : null, text, propose: 'чужой обычай вводит', extra: { gs: [g.id, o.id] },
-        why: [`у «${o.name}» так заведено, и соседи видят, что это работает`, `связи между деревнями: торговля, союз или браки`], authorLine: `Вводит в «${g.name}» обычай, перенятый у «${o.name}»`, lostLine: p => `Старики «${g.name}» не хотят чужого обычая, но их не слушают`, grudge: 'ввёл чужой обычай' });
-      g.customEv = g.customEv || {}; g.customEv[kind] = cite(S, ev.id);
-      g.customBy = g.customBy || {}; g.customBy[kind] = A.id;
+      const A0 = S._a.get(g.leader); if (S.hero && A0 && willLaw(S, g, A0, 'custom', { kind, g: im.from.id, from: im.from.name, outcome: im.from.customs[kind], old: (topBy(adultsOf(S, g).filter(m => m !== A0), m => m.age, 1)[0] || {}).name })) continue; // 58-will
+      customTake(S, g, im.from, kind);
     }
   }
+}
+function customTake(S, g, o, kind) {
+  const outcome = o.customs[kind];
+  const text = kind === 'blood' ? `«${g.name}» перенимает у «${o.name}» ${outcome === 'wergild' ? 'обычай виры: за кровь платят' : 'обычай мести: кровь за кровь'}` : kind === 'ryad' || COURT_KINDS[kind] ? `«${g.name}» перенимает у «${o.name}» обычай: ${CASE_LABEL[kind][outcome]}` : `«${g.name}» перенимает у «${o.name}» обычай наследства: ${CASE_LABEL.inherit[outcome]}`;
+  g.customs = g.customs || {}; g.customs[kind] = outcome; S.stats.customs = (S.stats.customs || 0) + 1; S.stats.customsCopied = (S.stats.customsCopied || 0) + 1;
+  const L = S._a.get(g.leader);
+  const A = L || topBy(adultsOf(S, g), m => m.age, 1)[0]; if (!A) return;
+  const src = (o.customEv || {})[kind] ? [o.customEv[kind]] : undefined;
+  const old = topBy(adultsOf(S, g).filter(m => m !== A), m => m.age, 1);
+  const ev = enact(S, g, { kind: 'custom', author: A, against: old, cause: src && src[0] ? src[0] : null, text, propose: 'чужой обычай вводит', extra: { gs: [g.id, o.id] },
+    why: [`у «${o.name}» так заведено, и соседи видят, что это работает`, `связи между деревнями: торговля, союз или браки`], authorLine: `Вводит в «${g.name}» обычай, перенятый у «${o.name}»`, lostLine: p => `Старики «${g.name}» не хотят чужого обычая, но их не слушают`, grudge: 'ввёл чужой обычай' });
+  g.customEv = g.customEv || {}; g.customEv[kind] = cite(S, ev.id);
+  g.customBy = g.customBy || {}; g.customBy[kind] = A.id;
 }
