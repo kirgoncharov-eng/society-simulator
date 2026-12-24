@@ -26,7 +26,7 @@ const wnSay = (S, f, m, x) => wnT(S, typeof f === 'function' ? f(m, x) : f, m);
 
 /* --- where it may be played, and by whom --- */
 const WN_EDGE = {
-  shade: { w: 'Тихий шаг', tip: 'Ночью попадается реже' }, purse: { w: 'Полный амбар', tip: 'На шесть мер зерна больше' }, kin: { w: 'Свои люди', tip: 'Двое соседей заранее на вашей стороне' }
+  shade: { w: 'Тихий шаг', tip: 'Ночью попадается реже' }, purse: { w: 'Полный амбар', tip: 'На девять мер зерна больше' }, kin: { w: 'Свои люди', tip: 'Трое соседей заранее на вашей стороне' }
 };
 const wnGrown = m => m && m.age >= 16;
 function winterHeroes(S, g) {
@@ -66,7 +66,7 @@ function winterStart(S, o) {
   const deal = o.deal | 0, kind = WN_KIND[o.kind] ? o.kind : winterKind(deal).key, edge = WN_EDGE[o.edge] ? o.edge : 'kin', key = `d${deal}`;
   const ms = g.members.map(id => wnA(S, id)).filter(m => m !== me && m !== L && wnGrown(m)).sort((p, q) => p.id - q.id);
   const W = S.hero.winter = { v: 1, g: g.id, gname: g.name, L: L.id, Lname: L.name, Lsex: L.sex, me: me.id, name: me.name, sex: me.sex, deal, kind, edge, t0: S.tick, week: 0, last: WN_WEEKS, ph: 'intro',
-    grain: WN_GRAIN - (kind === 'hungry' ? 3 : 0) + (edge === 'purse' ? 6 : 0), sus: 0, clue: 0, seen: 0, P: {}, chief: [], log: [], acts: [], used: {}, leaks: [], st: {}, prom: [] };
+    grain: WN_GRAIN - (kind === 'hungry' ? 3 : 0) + (edge === 'purse' ? 9 : 0), sus: 0, clue: 0, seen: 0, P: {}, chief: [], log: [], acts: [], used: {}, leaks: [], st: {}, prom: [] };
   // the purse is grain put by for this winter: what the store lacks he has saved with his neighbours' help
   me.wealth = Math.max(me.wealth, W.grain + 4);
   const T = wnTempers(S, ms), D = (k, list) => wnPick(S, `${key}:${k}`, list), R = k => wnRoll(S, `${key}:${k}`);
@@ -78,8 +78,8 @@ function winterStart(S, o) {
     W.P[m.id].near = ms.filter(x => x !== m).sort((p, q) => (kin(m, q) - kin(m, p)) || (m.trust[q.id] || 0) + (q.trust[m.id] || 0) - (m.trust[p.id] || 0) - (p.trust[m.id] || 0) || p.id - q.id).slice(0, 2).map(x => x.id);
   }
   const free = ms.filter(m => !W.P[m.id].lock), P = W.P;
-  // an even start whatever the village: two lean to the hero, three waver, the rest are the chief's
-  const byV = free.filter(m => !P[m.id].guard).sort((p, q) => leanOf(S, L, me, q) - leanOf(S, L, me, p) || p.id - q.id), warm = edge === 'kin' ? 2 : 1;
+  // an even start whatever the village: two lean to the hero (three if he has many friends), three waver, the rest are the chief's
+  const byV = free.filter(m => !P[m.id].guard).sort((p, q) => leanOf(S, L, me, q) - leanOf(S, L, me, p) || p.id - q.id), warm = edge === 'kin' ? 3 : 2;
   byV.forEach((m, i) => { P[m.id].v = i < warm ? 1 : i < warm + 3 ? 0 : i < warm + 5 ? -1 : -2; });
   // wants
   const wants = ['bread', 'debt', 'seat', 'land', 'peace', 'raid', 'just', 'bread', 'seat', 'land', 'debt'];
@@ -113,7 +113,10 @@ function winterStart(S, o) {
 }
 
 /* --- sides --- */
-const wnVoters = (S, W) => Object.keys(W.P).map(Number).filter(id => { const m = wnA(S, id); return m && m.group === W.g; });
+// who has made up his mind to move to another village packs, but stays for the gathering: a friend won by the player's
+// own work must not vanish by a roll of the world's die. The dead, the captives and the exiled are gone
+const wnHere = (S, W, id) => { const m = wnA(S, id); return !!m && (m.group === W.g || !!m.group && !m.captive && !m.thrall && S._g.has(m.group)); };
+const wnVoters = (S, W) => Object.keys(W.P).map(Number).filter(id => wnHere(S, W, id));
 const wnNeed = (S, W) => Math.floor(wnVoters(S, W).length / 2) + 1;
 // the informer looks the friend he plays until he is found out; then he is the chief's man (wnUnmask) — unless he is turned
 const wnSide = (W, id) => W.P[id].v;
@@ -206,7 +209,7 @@ function wnActs(S, W, id) {
     if (W.clue && !p.clue) add('clue', 'Показать, что знаете о вожде', { note: p.t === 'coward' ? 'испугается и слушать не станет' : p.t === 'talker' ? 'разнесёт по дворам, дойдёт и до вождя' : '' });
     if (W.kind === 'hungry' && p.w !== 'bread' && p.v >= 1 && !p.lent) add('lend', 'Занять зерна', { note: `+${WN_LEND} меры вам. ${m.name} даст, но без радости` });
     if (him) add('sit', 'Побыть рядом весь день', { gain: 0, note: `вождь к ${fem(m, 'нему', 'ней')} не подступится` });
-    if (W.leaks.length && !p.kS && !p.clean && p.v >= 0) add('test', 'Проверить: рассказать выдумку', { gain: 0, note: 'если вождь поверит, доносит этот человек' });
+    if (W.leaks.length && !W.P[W.ear].kS && !p.kS && !p.clean && p.v >= 0) add('test', 'Проверить: рассказать выдумку', { gain: 0, note: 'если вождь поверит, доносит этот человек' });
     if (id === W.ear && p.kS && p.v <= 0 && (W.used.fool || 0) < 2) add('fool', 'Скормить вождю выдумку', { gain: 0, note: `через ${wnAcc(m)}: вождь потеряет неделю` });
   } else if (W.ph === 'night') {
     if (!p.kS && !p.empty) add('trail', 'Проследить: что скрывает?', { gain: 0, risk: wnRisk(W, 'trail'), note: 'узнаете тайну или что её нет' });
@@ -219,7 +222,7 @@ function wnActs(S, W, id) {
   }
   return out;
 }
-const wnHears = (S, W, id) => [id, ...(W.kind === 'snow' ? [] : W.P[id].near)].filter((q, i, l) => l.indexOf(q) === i && W.P[q] && !W.P[q].lock && !W.P[q].rum && wnA(S, q) && wnA(S, q).group === W.g);
+const wnHears = (S, W, id) => [id, ...(W.kind === 'snow' ? [] : W.P[id].near)].filter((q, i, l) => l.indexOf(q) === i && W.P[q] && !W.P[q].lock && !W.P[q].rum && wnHere(S, W, q));
 function wnFree(S, W) {
   const L = wnA(S, W.L);
   // an empty barn and nobody to go to must not stop the winter: there is always wood to be cut
@@ -243,7 +246,7 @@ function wnPlan(S, W) {
   if (W.fool) { W.chief.push({ k: W.fool === 'grief' ? 'grief' : 'fooled' }); W.fool = 0; return; }
   // a beloved chief fears nothing until there is something to be found out
   // he works as hard as he is afraid: one move while you are weak, more when the seat is slipping from him
-  const lead = wnFor(S, W) - wnNeed(S, W), n = clamp(1 + (W.week > 2 && lead >= -2 ? 1 : 0) + (W.week > 2 && lead >= 0 ? 1 : 0) + (W.sus >= WN_WARY ? 1 : 0) + (W.week >= W.last - 2 ? 1 : 0) - (W.kind === 'sick' || W.kind === 'loved' && !Object.values(P).some(p => p.clue) ? 1 : 0), W.kind === 'fist' ? (W.week > 2 ? 3 : 2) : 1, 3), can = x => !((WN_KIND_NO[W.kind] || '').includes(x));
+  const lead = wnFor(S, W) - wnNeed(S, W), n = clamp(1 + (W.week > 2 && lead >= -2 ? 1 : 0) + (W.week > 3 && lead >= 0 ? 1 : 0) + (W.sus >= WN_WARY ? 1 : 0) + (W.week >= W.last - 1 ? 1 : 0) - (W.kind === 'sick' || W.kind === 'loved' && !Object.values(P).some(p => p.clue) ? 1 : 0), W.kind === 'fist' ? (W.week > 2 ? 3 : 2) : 1, 3), can = x => !((WN_KIND_NO[W.kind] || '').includes(x));
   let rest = vs.length > 5 && W.kind !== 'fist' ? W.hitLast || [] : [];
   for (let i = 0; i < n; i++) {
     const has = x => W.chief.some(c => c.k === x), taken = [...W.chief.map(c => c.to), ...rest];
@@ -274,13 +277,13 @@ function wnPlan(S, W) {
   W.hitLast = W.chief.map(c => c.to).filter(Boolean);
 }
 const wnHit = (p, k, W) => { if (W.kind === 'fist' && k === 'threat' && p.t !== 'proud') return p.wall ? -1 : wnHit0(p, k) - 1; return wnHit0(p, k); };
-const wnHit0 = (p, k) => { const d = k === 'gift' ? (p.t === 'greedy' ? -3 : p.t === 'loyal' && p.v >= 2 ? 0 : -2) : k === 'threat' ? wnBy(p.t, { coward: -3, proud: 1 }, -2) : 0; return d < 0 && !p.fear && (p.done || p.sUsed === 'keep') ? d + 1 : d; };
+const wnHit0 = (p, k) => { const d = k === 'gift' ? (p.t === 'greedy' ? -2 : p.t === 'loyal' && p.v >= 2 ? 0 : -1) : k === 'threat' ? wnBy(p.t, { coward: -3, proud: 1 }, -2) : 0; return d < 0 && !p.fear && (p.done || p.sUsed === 'keep') ? d + 1 : d; };
 // his move is made at dusk, after the player's day
 function wnChiefMoves(S, W, act) {
   const L = wnA(S, W.L), out = [];
   for (const c of W.chief) {
     const d = WN_CHIEF[c.k], m = c.to && wnA(S, c.to), fx = [], p = c.to && W.P[c.to];
-    if (c.to && (!m || m.group !== W.g)) continue;
+    if (c.to && !wnHere(S, W, c.to)) continue;
     let beat = false;
     if (c.to && act && act.to === c.to && act.good) beat = true;
     if (c.k === 'feast' && act && act.op === 'feast') beat = true;
@@ -288,7 +291,7 @@ function wnChiefMoves(S, W, act) {
     else if (c.k === 'gift') wnMove(S, W, c.to, wnHit(p, 'gift', W), 'gift', fx);
     else if (c.k === 'threat') { wnMove(S, W, c.to, wnHit(p, 'threat', W), 'threat', fx, false); if (p.t === 'proud') p.bold = 1; } // he will not try that one again
     else if (c.k === 'block') p.shut = W.week + 2;
-    else if (c.k === 'rumor') { const list = wnVoters(S, W).filter(id => !W.P[id].lock && !W.P[id].talk && Math.abs(W.P[id].v) <= 1 && !['loyal'].includes(W.P[id].t)).slice(0, 4); for (const id of list) wnMove(S, W, id, -1, 'rumor', fx, false); }
+    else if (c.k === 'rumor') { const list = wnVoters(S, W).filter(id => !W.P[id].lock && !W.P[id].talk && !W.P[id].done && Math.abs(W.P[id].v) <= 1 && !['loyal'].includes(W.P[id].t)).slice(0, 4); for (const id of list) wnMove(S, W, id, -1, 'rumor', fx, false); }
     else if (c.k === 'feast') for (const id of wnVoters(S, W)) if (!W.P[id].lock && W.P[id].v === 0) wnMove(S, W, id, -1, 'gift', fx, false);
     out.push({ k: c.k, beat, text: wnT(S, (!beat && c.k === 'threat' && p.t === 'proud' ? d.proud : wnVar(W, c.k + (beat ? '+' : ''), beat ? d.beat : d.did))(L, m), m), fx });
   }
@@ -382,7 +385,7 @@ function winterAct(S, o) {
     for (const [id, g] of hear) { W.P[id].rum = 1; wnMove(S, W, id, g, g < 0 ? 'slander' : 'rumor', fx, false); }
     if (caught) { text += ` Но кто-то спрашивает: «А кто первый сказал?» И все вспоминают вас.`; W.seen++; wnSus(W, 2, fx); wnMove(S, W, o.to, -1, 'slander', fx, false); }
   } else if (o.op === 'watch') {
-    title = 'У двора вождя'; text = wnT(S, WN_SIN[W.sin].clue[W.clue](L), L); W.clue++; fx.push({ clue: W.clue });
+    title = 'У двора вождя'; { const z = WN_SIN[W.sin], empty = wnPlanNow(W, 'away') || wnPlanNow(W, 'fooled'); text = wnT(S, (empty && z.empty && z.empty[W.clue] || z.clue[W.clue])(L), L); } W.clue++; fx.push({ clue: W.clue });
     if (caught) { W.seen++; text += ` Скрипит дверь. ${L.name} стоит на крыльце и смотрит прямо туда, где вы. Долго.`; wnSus(W, 2, fx); }
   } else if (o.op === 'sleep') { title = 'Ночь дома'; text = 'Вы засыпаете до полуночи, впервые за много дней. Те, кто следил за вашим двором, замёрзли и ушли.'; wnSus(W, -2, fx); }
   const res = { ok: true, op: o.op, to: o.to || 0, title, text, fx, chief: [], ph: W.ph };
@@ -427,8 +430,9 @@ function winterWeek(S) {
   const me = wnA(S, W.me), L = wnA(S, W.L), g = S._g.get(W.g), morning = [];
   if (!me || me.group !== W.g) return wnEnd(S, W, { how: 'dead' });
   if (!L || !g || g.dead || g.leader !== W.L) return wnEnd(S, W, { how: 'gone' });
-  for (const id of Object.keys(W.P).map(Number)) { const m = wnA(S, id); if ((!m || m.group !== W.g) && !W.P[id].out) { W.P[id].out = 1; const q = W.P[id], f = q.sex === 'f'; morning.push(m ? `${q.nm} ${f ? 'ушла' : 'ушёл'} из деревни, не дождавшись схода. Дверь подпёрта поленом, следы ведут к чужому берегу.` : `${q.nm} не ${f ? 'дожила' : 'дожил'} до весны. ${q.hurt ? 'Вы так и не помирились.' : q.done || q.talk || q.gift ? 'Ещё недавно вы сидели у одного огня.' : 'На похороны пришли все: и вождь, и вы.'} На сходе будет одним голосом меньше.`); } }
-  if (W.now.leak) { W.leaks.push({ w: W.week, could: W.now.could }); morning.push(wnT(S, wnAt(W, WN_LEAK, W.leaks.length)(L), L)); const fx = []; wnSus(W, 1, fx); for (const id of W.now.could) W.P[id].hot = (W.P[id].hot || 0) + 1; }
+  for (const id of Object.keys(W.P).map(Number)) { const m = wnA(S, id), q = W.P[id]; if (m && m.group !== W.g && wnHere(S, W, id) && !q.moves) { q.moves = 1; morning.push(`${q.nm} укладывает скарб: весной ${q.sex === 'f' ? 'она' : 'он'} перебирается в «${S._g.get(m.group).name}». Но до схода ${q.sex === 'f' ? 'осталась' : 'остался'} и слово своё скажет.`); } }
+  for (const id of Object.keys(W.P).map(Number)) { const m = wnA(S, id); if (!wnHere(S, W, id) && !W.P[id].out) { W.P[id].out = 1; const q = W.P[id], f = q.sex === 'f'; morning.push(m ? `${q.nm} ${f ? 'ушла' : 'ушёл'} из деревни, не дождавшись схода. Дверь подпёрта поленом, следы ведут к чужому берегу.` : `${q.nm} не ${f ? 'дожила' : 'дожил'} до весны. ${q.hurt ? 'Вы так и не помирились.' : q.done || q.talk || q.gift ? 'Ещё недавно вы сидели у одного огня.' : 'На похороны пришли все: и вождь, и вы.'} На сходе будет одним голосом меньше.`); } }
+  if (W.now.leak) { W.leaks.push({ w: W.week, could: W.now.could }); { const e = W.P[W.ear], m = e.kS && wnA(S, W.ear); morning.push(m ? wnT(S, wnAt(W, WN_LEAK_KNOWN, W.leaks.length)(L, m), m) : wnT(S, wnAt(W, WN_LEAK, W.leaks.length)(L), L)); } const fx = []; wnSus(W, 1, fx); for (const id of W.now.could) W.P[id].hot = (W.P[id].hot || 0) + 1; }
   if (W.now.sold) { if (W.kind === 'loved') W.clue = 0; else if (W.clue > 1) W.clue--; wnSus(W, 1, []); morning.push(`Ночью у ${wnGen(L)} что-то жгли и перепрятывали. Кому вы вчера показывали, что знаете?${W.kind === 'loved' ? ' Доказательств больше нет, ищите новые.' : ''}`); W.P[W.ear].hot = (W.P[W.ear].hot || 0) + 1; }
   if (W.sus >= WN_HASTE && !W.haste && W.kind !== 'snow' && W.week + 1 < W.last) { W.haste = 1; W.last = W.week + 1; morning.push(`${L.name} не хочет ждать весны. Сход уже в конце этой недели. У вас остались один день и одна ночь.`); }
   if (wnSudden(W) && wnRoll(S, `d${W.deal}:sick`) * 6 < wnSudden(W)) { W.last = W.week; W.quick = 0; morning.push(`${L.name} ночью упал${fem(L, '', 'а')} у порога и до утра не ${fem(L, 'мог', 'могла')} встать. Старики больше ждать не хотят: сход сегодня.`); }
@@ -463,7 +467,7 @@ function wnEventView(S, W) {
     opts: [{ op: 'no', label: 'Встать и уйти', note: 'об этом узнают: гордые и совестливые оценят' }, { op: 'cheat', label: 'Взять зерно и продолжать своё', note: '+5 мер зерна, вождь успокоится. На сходе он об этом напомнит' }, { op: 'sell', label: 'Согласиться', note: 'зима кончится здесь', bad: true }] };
   if (e.k === 'ice') return { k: e.k, face: L.id, title: 'Треск на реке', text: wnAt(W, [`Утро, лёд. ${e.sex === 'f' ? 'Дочь' : 'Сын'} ${wnGen(L)} ${e.sex === 'f' ? 'ушла' : 'ушёл'} под воду по плечи и уже не кричит. Рядом никого. До проруби двадцать шагов.`, `На льду лежит детская шапка. Дальше, в чёрной воде, ${e.sex === 'f' ? 'дочь' : 'сын'} ${wnGen(L)} держится за край и смотрит на вас. Не зовёт. Просто смотрит.`, `Вы слышите треск раньше, чем понимаете. ${e.sex === 'f' ? 'Дочь' : 'Сын'} ${wnGen(L)} по грудь в воде, лёд ломается под локтями. На берегу только вы.`]),
     opts: [{ op: 'save', label: 'Ползти по льду и тащить', note: 'сляжете с жаром: на этой неделе дневного дела не будет, а ходы вождя сбудутся. Зато на сходе его слова ударят слабее' }, { op: 'call', label: 'Бежать за людьми', note: `${L.name} неделю просидит у постели: ходов не будет` }, { op: 'pass', label: 'Никого не звать', risk: 3, note: `${L.name} две недели не сможет думать о деревне. Но если вас видели, этого не простят`, bad: true }] };
-  if (e.k === 'knock') return { k: e.k, face: m.id, title: `Стучится ${m.name}`, text: `Ночь, метель. На пороге ${m.name}. ${P[m.id].hurt === 'just' ? `«Вы меня при всех опозорили. Я помню. Но дома пусто, а ${L.name} и дверь не ${fem(L, 'открыл', 'открыла')}. Две меры, до весны».` : P[m.id].hurt === 'press' ? wnAt(W, ['«Вы меня в кулаке держите. Так держите и живым человеком: дома есть нечего. Две меры, до весны».', `«Думали, не приду? Я и ${fem(m, 'сам так думал', 'сама так думала')}, до самой двери. Но дома пусто. Две меры. А потом можете дальше меня пугать».`]) : wnAt(W, ['«Я знаю, что мы не друзья. Мне больше не к кому. Две меры, до весны».', '«Вы, наверное, не ждали». Снег на плечах, пустой мешок в руках. «Две меры. Весной верну. Если доживём».', '«У вас свет горел. У остальных не горит. Две меры, до весны. Больше просить не буду».'])}`,
+  if (e.k === 'knock') return { k: e.k, face: m.id, title: `Стучится ${m.name}`, text: `Ночь, метель. На пороге ${m.name}. ${!P[m.id].hurt && P[m.id].kS && P[m.id].sec.k === 'hoard' ? `«Дома пусто. Совсем. Две меры, до весны». Пустой мешок в руках. Вы своими глазами видели, что у ${m.sex === 'f' ? 'неё' : 'него'} под полом. А ${m.sex === 'f' ? 'она' : 'он'} не знает, что вы видели.` : P[m.id].hurt === 'just' ? `«Вы меня при всех опозорили. Я помню. Но дома пусто, а ${L.name} и дверь не ${fem(L, 'открыл', 'открыла')}. Две меры, до весны».` : P[m.id].hurt === 'press' ? wnAt(W, ['«Вы меня в кулаке держите. Так держите и живым человеком: дома есть нечего. Две меры, до весны».', `«Думали, не приду? Я и ${fem(m, 'сам так думал', 'сама так думала')}, до самой двери. Но дома пусто. Две меры. А потом можете дальше меня пугать».`]) : wnAt(W, ['«Я знаю, что мы не друзья. Мне больше не к кому. Две меры, до весны».', '«Вы, наверное, не ждали». Снег на плечах, пустой мешок в руках. «Две меры. Весной верну. Если доживём».', '«У вас свет горел. У остальных не горит. Две меры, до весны. Больше просить не буду».'])}`,
     opts: [{ op: 'give', label: 'Дать и никому не говорить', cost: 2, off: W.grain < 2 ? 'не хватает зерна' : '', note: `знать будете только вы и ${wnHe(m)}` }, { op: 'show', label: 'Дать утром, при людях', cost: 2, off: W.grain < 2 ? 'не хватает зерна' : '', note: `увидит вся деревня. ${m.name} — тоже` }, { op: 'no', label: 'Не открывать', note: 'самим бы дотянуть' }] };
   if (e.k === 'black') return { k: e.k, face: m.id, title: `${m.name} вас ${fem(m, 'видел', 'видела')}`, text: `«Интересные у вас прогулки, — говорит ${m.name}. — Ночью, у чужих дворов. Вождю было бы интересно. Но я могу и забыть. За три меры».`,
     opts: [{ op: 'pay', label: 'Заплатить', cost: 3, off: W.grain < 3 ? 'не хватает зерна' : '', note: 'будет молчать' }, { op: 'dare', label: '«Идите. Рассказывайте»', note: 'вождь насторожится' }, ...(P[m.id].kS && !P[m.id].sUsed ? [{ op: 'back', label: 'Напомнить о своей тайне', note: 'вы ведь тоже кое-что знаете' }] : [])] };
@@ -528,8 +532,9 @@ function wnArgFx(S, W, k) {
     let d = T[p.t] || 0;
     if (k === 'double' && W.prom.some(x => x.id === id && !x.out && wnClash(W, x.w, id).length)) d = -3;
     if (k === 'bread' && p.w === 'bread' && !p.done) d = -1;
-    // one who leans to you by a hair and is tied by nothing sways at any word
-    if (p.v === 1 && d <= 0 && !wnTies(S, W, id).length) d -= 1;
+    // what was done for him in winter holds him now; one who leans to you by a hair and is tied by nothing sways at any word
+    const held = wnTies(S, W, id).length;
+    if (d < 0 && held && p.v > 0) d += 1; else if (p.v === 1 && d <= 0 && !held) d -= 1;
     if (d) out.push([id, d]);
   }
   return out;
@@ -547,7 +552,12 @@ function wnReplies(S, W) {
   if (W.clue && !used('truth')) add('truth', WN_REPLY.truth.label, vs.map(id => [id, (P[id].guard ? -1 : 0) + wnBy(P[id].t, W.clue === 3 ? { fair: 3, loyal: 3, proud: 2, talker: 2 } : W.clue === 2 ? { fair: 2, loyal: 2 } : {}, 1)]), W.clue === 1 ? { risk: 3, note: 'доказательств мало: могут не поверить, и выйдет клевета' } : { note: W.clue === 3 ? 'у вас есть доказательство' : 'доказательство неполное, но поверят многие' });
   const wit = vs.filter(id => wnSide(W, id) === 3 && !P[id].fear && id !== W.ear).sort((p, q) => P[q].near.filter(x => P[x] && P[x].v <= 0).length - P[p].near.filter(x => P[x] && P[x].v <= 0).length || p - q)[0];
   if (wit && !used('witness')) { const m = wnA(S, wit), hear = new Set([...P[wit].near, ...vs.filter(id => P[id].t === 'loyal'), ...vs.filter(id => P[id].near.includes(wit))]); add('witness', WN_REPLY.witness.label(m), vs.filter(id => id !== wit && hear.has(id)).map(id => [id, P[wit].near.includes(id) ? 2 : 1]), { who: wit, note: `${fem(m, 'его', 'её')} послушают близкие` }); }
-  if (W.grain >= WN_OPEN && !used('grain')) add('grain', WN_REPLY.grain.label, vs.map(id => [id, P[id].t === 'greedy' || (P[id].w === 'bread' && !P[id].done) ? 3 : P[id].t === 'coward' ? 2 : P[id].v === 0 && P[id].t !== 'proud' ? 1 : 0]), { cost: W.grain, note: 'отдадите всё, что осталось' });
+  // grain kept till spring feeds as many yards as there are sacks; who asked for it in winter and got nothing remembers that
+  if (W.grain >= WN_OPEN && !used('grain')) {
+    const need = id => { const p = P[id]; return p.v >= 3 ? 0 : p.w === 'bread' && !p.done ? (p.kW ? 1 : 3) : p.t === 'greedy' ? 3 : p.t === 'coward' || p.v === 0 && p.t !== 'proud' ? 1 : 0; };
+    const n = Math.min(3, Math.floor(W.grain / 3)), l = vs.map(id => [id, need(id)]).filter(x => x[1]).sort((p, q) => q[1] - p[1] || Math.abs(P[p[0]].v) - Math.abs(P[q[0]].v) || p[0] - q[0]).slice(0, n);
+    add('grain', WN_REPLY.grain.label, l, { cost: W.grain, note: `отдадите всё, хватит на ${n} ${n === 1 ? 'двор' : n < 5 ? 'двора' : 'дворов'}`, late: (l.find(([id]) => P[id].kW && P[id].w === 'bread' && !P[id].done) || [0])[0] });
+  }
   if (P[W.ear].kS && !wnTurned(W) && !used('ear') && wnA(S, W.ear)) add('ear', `${WN_REPLY.ear.label}: ${wnA(S, W.ear).name}`, vs.filter(id => id !== W.ear).map(id => [id, wnBy(P[id].t, { proud: 1, fair: 2, loyal: 1 }, P[id].v === 0 ? 1 : 0)]), { note: 'никто не любит, когда за ним следят' });
   if (!used('dare')) add('dare', WN_REPLY.dare.label, vs.map(id => [id, wnBy(P[id].t, { proud: 1, talker: 1, coward: -1 }, 0)]), {});
   if (!used('word')) add('word', WN_REPLY.word.label, vs.filter(id => P[id].v === 0).sort((p, q) => p - q).slice(0, 3).map(id => [id, 1]), { note: 'дойдёт до тех, кто ещё решает' });
@@ -568,7 +578,7 @@ function wnReply(S, W, o) {
   } else {
     if (o.op === 'grain') { wnGrain(S, W, W.grain, 0, fx); }
     const x = o.op === 'witness' ? wnA(S, A.who) : o.op === 'ear' ? wnA(S, W.ear) : L;
-    text = wnAt(W, WN_REPLY[o.op].say)(x);
+    text = wnAt(W, WN_REPLY[o.op].say)(x); if (A.late) { const m = wnA(S, A.late); if (m) text += ` «А зимой, когда ${fem(m, 'я просил', 'я просила')}, где был этот мешок?» — спрашивает ${m.name}. Но берёт.`; }
     for (const [id, d] of A.fx) wnMove(S, W, id, d, 'speech', fx, false);
   }
   const res = { ok: true, op: o.op, title: A.label, text: wnT(S, text, null), fx, arg: k, blocked: !!A.block, chief: called && o.op !== 'answer' ? [{ k: 'word', text: `${called.name} ${W.P[G.who].v > 0 ? `долго молчит. Но остаётся, где ${fem(called, 'стоял', 'стояла')}` : fem(called, 'ждал, что вы заступитесь. Не дождался', 'ждала, что вы заступитесь. Не дождалась')}.`, fx: cfx }] : cfx.length ? [{ k: 'word', text: 'Слова вождя задели тех, кому вы не ответили.', fx: cfx }] : [], ph: 'gather' };
@@ -659,12 +669,12 @@ function wnEnd(S, W, o) {
 /* --- what the page may see --- */
 function winterView(S) {
   const W = wnW(S); if (!W) return null;
-  const L = wnA(S, W.L), me = wnA(S, W.me), vs = wnVoters(S, W);
+  const L = wnA(S, W.L), me = wnA(S, W.me), vs = wnVoters(S, W), roads = W.kind === 'snow' && ['day', 'night', 'over', 'event'].includes(W.ph); // at the gathering everyone is there
   const people = vs.map(id => {
     const p = W.P[id], m = wnA(S, id), T = WN_TEMPER[p.t], x = p.sec && p.sec.x && wnA(S, p.sec.x);
     return { id, name: m.name, sex: m.sex, age: Math.floor(m.age), side: wnSide(W, id), stand: WN_STAND[wnSide(W, id)], lock: p.lock, tie: p.lock > 0 ? 'ваша семья' : p.lock < 0 ? 'семья вождя' : p.guard ? 'дружинник вождя' : '',
-      temper: fem(m, ...T.w), tkey: p.t, tip: T.tip, want: p.kW && !p.lock ? wnWant(S, p) : '', wantDone: !!p.done, secret: p.kS ? wnT(S, WN_SECRET[p.sec.k].short(m, x || m), m) : '', skey: p.kS ? p.sec.k : '', sUsed: p.sUsed || '', far: !p.lock && !wnReach(W, id), shut: W.kind === 'snow' ? wnShut(W, id) : 0, unshown: W.kind === 'loved' && !p.lock && !p.clue && p.v >= 1, wall: !!p.wall, clean: !!(p.clean || p.empty), empty: !!p.empty, fear: !!p.fear, turned: id === W.ear && wnTurned(W),
-      hot: p.kS || p.clean ? 0 : (p.hot || 0) + (p.hint ? 1 : 0), cold: !!p.cold && !p.hot, ties: wnTies(S, W, id), pull: wnPull(S, W, id), near: p.near.map(q => wnA(S, q)).filter(Boolean).map(q => q.name), nearIds: p.near, acts: W.ph === 'day' || W.ph === 'night' ? wnActs(S, W, id) : [] };
+      temper: fem(m, ...T.w), tkey: p.t, tip: T.tip, want: p.kW && !p.lock ? wnWant(S, p) : '', wantDone: !!p.done, secret: p.kS ? wnT(S, WN_SECRET[p.sec.k].short(m, x || m), m) : '', skey: p.kS ? p.sec.k : '', sUsed: p.sUsed || '', far: roads && !p.lock && !wnReach(W, id), shut: roads ? wnShut(W, id) : 0, unshown: W.kind === 'loved' && !p.lock && !p.clue && p.v >= 1, wall: !!p.wall, clean: !!(p.clean || p.empty), empty: !!p.empty, fear: !!p.fear, turned: id === W.ear && wnTurned(W),
+      hot: p.kS || p.clean || W.P[W.ear].kS ? 0 : (p.hot || 0) + (p.hint ? 1 : 0), cold: !!p.cold && !p.hot, ties: wnTies(S, W, id), pull: wnPull(S, W, id), near: p.near.map(q => wnA(S, q)).filter(Boolean).map(q => q.name), nearIds: p.near, acts: W.ph === 'day' || W.ph === 'night' ? wnActs(S, W, id) : [] };
   });
   const v = { ph: W.ph, week: W.week, last: W.last, left: Math.max(0, W.last - W.week), g: W.g, gname: W.gname, L: W.L, Lname: W.Lname, Lsex: W.Lsex, me: W.me, name: W.name && W.ph === 'end' ? W.name : '', hero: me ? me.name : '', edge: W.edge, grain: W.grain, sus: W.sus, wary: W.sus >= WN_WARY, clue: W.clue, seen: W.seen, haste: !!W.haste, leaks: W.leaks.length,
     people, for: wnFor(S, W), firm: wnFirm(S, W), need: wnNeed(S, W), of: vs.length, morning: W.morning || [], log: W.log.slice(-6), free: wnFree(S, W), deal: W.deal, kind: { key: W.kind || 'plain', ...WN_KIND[W.kind || 'plain'] }, sudden: wnSudden(W),

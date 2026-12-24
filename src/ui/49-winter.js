@@ -216,9 +216,10 @@ function winFxHtml(l) {
       : f.sus ? `<li class="${f.sus > 0 ? 'no' : 'yes'}">${winSvg('eye', 22)}<span>${f.sus > 0 ? 'Вождь насторожился' : 'Вождь успокоился'}</span></li>` : f.grain ? `<li>${winSvg('sack', 22)}<span>${f.grain > 0 ? '+' : '−'}${esc(winGrain(Math.abs(f.grain)))}</span></li>` : '').join('');
 }
 function winResHtml() {
-  const r = WIN.res, fx = winFxHtml(r.fx);
+  // at the gathering the chief's word and yours fall at once: show each person once, from where he stood to where he stands
+  const r = WIN.res, word = r.chief.filter(c => c.k === 'word'), fx = winFxHtml([...word.flatMap(c => c.fx), ...r.fx]);
   return `<div class="wn-over"><article class="wn-card" role="dialog" aria-label="${esc(r.title)}"><h2>${esc(r.title)}</h2><p class="wn-text">${esc(r.text)}</p>${fx ? `<ul class="wn-fx">${fx}</ul>` : ''}
-    ${r.chief.map(c => { const f = winFxHtml(c.fx); return `<section class="wn-chief"><h4>${c.k === 'lie' ? 'Обман раскрылся' : c.k === 'word' ? 'Слова вождя' : c.beat ? 'Вы опередили вождя' : 'А в это время вождь'}</h4><p class="wn-text">${esc(c.text)}</p>${f ? `<ul class="wn-fx">${f}</ul>` : ''}</section>`; }).join('')}
+    ${r.chief.map(c => { const f = c.k === 'word' ? '' : winFxHtml(c.fx); return `<section class="wn-chief"><h4>${c.k === 'lie' ? 'Обман раскрылся' : c.k === 'word' ? 'Слова вождя' : c.beat ? 'Вы опередили вождя' : 'А в это время вождь'}</h4><p class="wn-text">${esc(c.text)}</p>${f ? `<ul class="wn-fx">${f}</ul>` : ''}</section>`; }).join('')}
     <button type="button" class="wn-go" data-wn="next" data-main>${r.was === 'day' ? 'Наступает ночь' : r.was === 'night' ? 'Дальше, к новой неделе' : 'Дальше'}</button></article></div>`;
 }
 function winVoteHtml(v) {
