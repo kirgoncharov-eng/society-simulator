@@ -36,7 +36,7 @@ function wncKinds(S, g, L) {
 // may the hero begin the winter against the chief? null: it is not his matter at all
 function winterCan(S) {
   const a = heroDeciding(S), g = a && a.group && S._g.get(a.group), L = g && g.home && !g.dead && wnA(S, g.leader);
-  if (!L || L === a || wnOn(S)) return null;
+  if (!L || L === a || tableOn(S)) return null;
   const vs = wnVoices(S, g, a, L), n = vs.length, big = g.members.map(id => wnA(S, id)).filter(m => m && m !== a && m !== L && wnGrown(m)).length;
   const x = { ok: false, fit: n >= WNC_VOICES[0], g: g.id, gname: g.name, L: L.id, Lname: L.name, Lsex: L.sex, of: n, need: Math.floor(n / 2) + 1, big: big > n ? big : 0, wait: wncWait(S), why: '' };
   if (!x.fit) { x.why = `В деревне слишком мало голосов: ${n}. Большой сход собирают там, где их хотя бы ${WNC_VOICES[0]}.`; return x; }
@@ -54,6 +54,8 @@ function winterCan(S) {
   x.again = last && last.L === L.id && last.how !== 'win' ? 1 : 0; // he has tried it before: the chief is on his guard from the first day
   x.win = 'Вы станете вождём. Кому что обещали, тем придётся отдать до лета.';
   x.lose = `${L.name} вам этого не забудет. Если за вас встанут хотя бы ${WNC_NUM[wncSplit(x.need)] || wncSplit(x.need)}, вы сможете увести их и поставить свою деревню. Если меньше троих, вас могут выгнать.`;
+  const vow = (S.oaths || []).find(o => o.st === 'open' && o.k === 'bride' && o.by === a.id && o.what.w === 'quiet'), sp = vow && S._a.get(vow.to);
+  x.vow = sp ? `Вы обещали ${nameCase(sp, 'dative')} не бороться за место вождя. Начнёте — нарушите слово.` : '';
   const cool = Math.max(0, (g.coupCool || 0) - S.tick - WNC_COOL); // a coup by numbers alone waits five years; a winter's work may be begun a year after one
   if (a.age < 18) x.why = 'Вам ещё нет восемнадцати: на сходе вас не станут слушать.';
   else if (L.spouse === a.id) x.why = `${L.name} — ${fem(L, 'ваш муж', 'ваша жена')}. Против своей семьи деревню не поднимают.`;

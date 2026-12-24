@@ -24,7 +24,7 @@ const FAST = [
   'node tools/orders-check.mjs 2 3', 'node tools/past-check.mjs 3', 'node tools/word-check.mjs', 'node tools/oath-check.mjs', 'node tools/scene-check.mjs', 'node tools/plain-check.mjs', 'node tools/feast-check.mjs', 'node tools/confidence-check.mjs', 'node tools/daylife-check.mjs', 'node tools/chance-check.mjs', 'node tools/business-check.mjs',
   'node tools/alone-check.mjs --seeds=3', 'node tools/rival-check.mjs 2 5', 'node tools/choice-check.mjs',
   'node tools/day-intents-check.mjs', 'node tools/fall-check.mjs', 'node tools/built-check.mjs 4',
-  'node tools/council-check.mjs 2 3', 'node tools/stops-check.mjs 5', 'node tools/winter-check.mjs 24', 'node tools/winter-words-check.mjs', 'node tools/clock-check.mjs', 'node tools/river-fishing-check.mjs',
+  'node tools/council-check.mjs 2 3', 'node tools/stops-check.mjs 5', 'node tools/winter-check.mjs 24', 'node tools/winter-words-check.mjs', 'node tools/courting-check.mjs 6 27', 'node tools/clock-check.mjs', 'node tools/river-fishing-check.mjs',
   'node tools/sea-fishing-check.mjs', 'node tools/campaign-clock-check.mjs', 'node tools/meet-check.mjs 2 3',
   'node tools/playtest-check.mjs', 'node tools/tale-check.mjs 1 4 2 --only=beast,lights', 'node tools/mark-check.mjs 1 4 1',
 ];

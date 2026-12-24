@@ -72,7 +72,7 @@ function winLive() { // the winter is over, the life goes on in the ordinary cam
 /* --- the campaign: the hero's own winter --- */
 // the page before it: what is at stake, how many stand with him, what kind of winter it is; nothing has begun yet
 function winCampOpen() {
-  if (WIN.on || WIN.busy || typeof SIM.winterCan !== 'function') return;
+  if (WIN.on || WIN.busy || WOO.on || typeof SIM.winterCan !== 'function') return;
   const c = SIM.winterCan(S); if (!c || !c.ok) return;
   WIN.can = c; WIN.camp = true; WIN.stage = 'plan'; WIN.sel = 0; WIN.res = null; WIN.note = ''; WIN.ask = WIN.help = false; WIN.at.clear(); WIN.back = playing;
   if (mainRunner.busy) mainRunner.reset();
@@ -109,7 +109,7 @@ function winCampSoon() {
   return c.wait > 0 ? c.wait : 3;
 }
 function winCampCall() {
-  if (WIN.on || WIN.busy || !S || !S.hero || S.hero.dead || S.hero.winter && S.hero.winter.ph !== 'end' || typeof heroOn !== 'function' || !heroOn() || typeof SIM.winterCan !== 'function') return;
+  if (WIN.on || WIN.busy || WOO.on || !S || !S.hero || S.hero.dead || S.hero.winter && S.hero.winter.ph !== 'end' || typeof heroOn !== 'function' || !heroOn() || typeof SIM.winterCan !== 'function') return;
   if (document.body.classList.contains('title-screen') || document.querySelector('#focus:not([hidden])')) return;
   const look = `${S.seed}:${S.hero.id}:${S.tick}:${(S.hero.asks || []).length}:${S.hero.aim || ''}`; if (WIN.look === look) return; WIN.look = look;
   const own = S.hero.aim === 'power', key = winCampKey(own ? winCampYear() : 'раз'); if (winCalled(key) || !own && S.tick < WIN_FIRST) return;
@@ -322,7 +322,7 @@ function winPlanHtml(c) {
     ${c.kind.line ? `<p class="wn-news wn-kind"><b>${esc(winUp(c.kind.name))}.</b> ${esc(c.because ? c.because + ' ' : '')}${esc(c.kind.line)}</p>` : ''}
     <p class="wn-text">До большого схода восемь недель. За вас должны встать <b>${c.need} из ${c.of}</b>${c.big ? `: в большой деревне за всех говорят ${c.of} самых уважаемых` : ''}. Начнут зиму на вашей стороне ${c.start}${c.own ? `, считая ${c.own === 'f' ? 'жену' : 'мужа'}` : ''}, и на всё у вас ${esc(winGrain(c.grain))}: остальное съест семья. Один из тех, кто вам улыбается, доносит вождю.${c.again ? ` В прошлый раз вы проиграли, и ${esc(c.Lname)} теперь настороже.` : ''}</p>
     <div class="wn-stake"><p class="yes"><b>Победите.</b> ${esc(c.win)}</p><p class="no"><b>Проиграете.</b> ${esc(c.lose)}</p></div>
-    ${WIN.note ? `<p class="wn-news">${esc(WIN.note)}</p>` : ''}
+    ${c.vow ? `<p class="wn-news"><b>${esc(c.vow)}</b></p>` : ''}${WIN.note ? `<p class="wn-news">${esc(WIN.note)}</p>` : ''}
     <div class="wn-row"><button type="button" class="wn-go" data-wn="begin" data-main>Начать</button><button type="button" class="wn-mini" data-wn="later">Ещё не время</button></div>
     <p class="wn-later">Решите позже — эта страница открывается из «Моего дела», вкладка «Место вождя», пока до весны хватает недель.</p></div>`;
 }

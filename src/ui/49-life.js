@@ -23,6 +23,7 @@ function lifeClaims(e) {
   const a = heroA(), ids = lifeIds(e);
   if (e.secret) { const k = S.hero.ev[e.id]; return !!(k && k[1] === 'told'); }
   if (e.type === 'case' && e.court && /(^|\. )Вы решаете /.test(e.text || '')) return false; // he judged it himself: the question was his moment
+  const Q = S.hero.woo; if (e.type === 'marriage' && Q && Q.a === a.id && ids.includes(a.id) && e.t >= Q.t0 && e.t <= Q.at) return false; // the end of the five evenings has told it
   if (e.type === 'marriage' || e.type === 'case') { const fam = lifeFamily(a); return ids.some(id => fam.has(id)); }
   const W = S.hero.winter; if (W && W.camp && e.t >= W.t0 && e.t <= W.t0 + 90 && (e.type === 'coup' || e.type === 'exile')) return false; // the end of the winter's page has told it
   if (e.type === 'coup') return (e.who || [])[0] === a.id; // he stood against the chief
