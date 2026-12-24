@@ -3338,6 +3338,7 @@ body:is(.winter-on,.woo-town) .plate{position:fixed!important;inset:0;width:100v
 body.stage-on .top,body.stage-on .panes,body.stage-on #campHud,body.stage-on .hud-chrome,body.stage-on .cardbox,body.stage-on .plate>:not(canvas):not(.focus){visibility:hidden!important;pointer-events:none!important}
 #stage{z-index:85;pointer-events:none}#stage[hidden]{display:none}#stage::after{content:"";position:absolute;inset:0;background:#0a0d14;opacity:0;transition:opacity .5s}body.stage-dark #stage::after{opacity:1}
 body.stage-on #focus.focus{position:fixed;left:auto!important;right:16px!important;top:16px!important;bottom:auto!important;transform:none!important;width:min(430px,43vw)!important;max-width:none!important;max-height:calc(100svh - 32px)!important;overflow:auto;z-index:90;animation:sgIn .5s ease-out}@keyframes sgIn{from{opacity:0;translate:26px 0}}body.stage-dark #focus{opacity:.25;transition:opacity .4s}
+body.stage-film #focus.focus{visibility:hidden!important;pointer-events:none!important}#stage>.sg-cap{position:absolute;left:50%;bottom:24px;translate:-50% 0;display:flex;align-items:center;gap:16px;max-width:calc(100% - 32px);padding:10px 12px 10px 22px;border-radius:14px;background:var(--p2);color:var(--ink,#2c241b);font:600 20px/1.3 "Source Serif 4",Georgia,serif;box-shadow:0 8px 28px rgba(10,8,4,.4)}.wn .wn-tok.sg-tag{width:auto}.sg-cap.in b{animation:sgSay .4s cubic-bezier(.2,1.4,.4,1)}.sg-cap button{pointer-events:auto;min-height:44px;padding:0 16px;border:1px solid rgba(120,96,56,.45);border-radius:9px;background:transparent;color:inherit;font:500 15px Inter,system-ui,sans-serif;cursor:pointer}
 body.stage-on .cm-event .cm-scene-wrap,body.stage-on .cm-event [data-cm-ev-map],body.stage-on .sc-modal .sc-faces,body.stage-on .sc-modal [data-scene-village]{display:none}
 .wn .wn-tok.sg-lead:has(.sg-say){width:250px}.sg-say{display:block;position:relative;max-width:250px;margin-bottom:13px;padding:9px 14px;border-radius:14px;background:#fffdf6;color:#2c2116;font:600 16.5px/1.32 "Source Serif 4",Georgia,serif;text-align:center;quotes:none;box-shadow:0 6px 22px rgba(10,8,4,.35);animation:sgSay .45s .35s cubic-bezier(.2,1.4,.4,1) backwards}.sg-say::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top-color:#fffdf6}@keyframes sgSay{from{opacity:0;transform:scale(.6) translateY(16px)}}
 .sg-end .sg-out{margin:4px 0 8px;font:500 19px/1.42 "Source Serif 4",Georgia,serif;color:#2c241b}.sg-chips{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:7px}.sg-chips li{display:flex;align-items:center;gap:10px;padding:7px 11px;border-radius:10px;background:rgba(255,255,255,.55);border-left:4px solid #a08a62;font-size:14.5px;line-height:1.3}.sg-chips li.yes{border-color:#3f7f55}.sg-chips li.no{border-color:#a8452f}.sg-chips .wn-por{display:block;width:40px;height:40px;border-radius:50%;overflow:hidden;flex:none}
@@ -35586,7 +35587,7 @@ function backgroundWorlds(read, display) {
 
 const mainRunner = backgroundWorlds(() => [S], ([world]) => { S = world; if (typeof aimKeep === 'function') aimKeep(S); });
 // tools/worker-check.mjs: is the worker counting the next day, and an order from the hero given at that moment
-window.__labWorker = { busy: () => mainRunner.busy, hasWorker: () => mainRunner.hasWorker,
+window.__labWorker = { busy: () => mainRunner.busy, reset: () => mainRunner.reset(), hasWorker: () => mainRunner.hasWorker,
   look: () => { const a = heroOn() && heroA(); return a ? heroOrder('look', { by: a.id, x: Math.round(a.x), y: Math.round(a.y) }, 'посмотреть двор') : null; },
   // Разбор 6: an order, and at once a pause in the same world (a card opens while the worker counts): is it kept?
   lookPaused: () => { const a = heroOn() && heroA(); if (!a) return null; const r = heroOrder('look', { by: a.id, x: Math.round(a.x), y: Math.round(a.y) }, 'посмотреть двор'); mainRunner.reset(); return r; } };
@@ -54627,6 +54628,7 @@ function lifeClaims(e) {
   const W = S.hero.winter; if (W && W.camp && e.t >= W.t0 && e.t <= W.t0 + 90 && (e.type === 'coup' || e.type === 'exile')) return false; // the end of the winter's page has told it
   if (e.type === 'coup') return (e.who || [])[0] === a.id; // he stood against the chief
   if (e.type === 'exile') return ids.includes(a.id);      // what came of it
+  if (e.type === 'ransom') { const q = SIM.heroAsks(S).last; if (q && /^(war|threat)$/.test(q.k) && !q.late && e.t >= q.t && e.t - q.t < 3) return false; } // the chief has answered it himself and has seen them go
   if (e.type === 'battle' || e.type === 'ransom') return ids.includes(a.id) || !!a.group && (e.gs || []).slice(0, 2).includes(a.group) && !e.causes; // his village's war: how it ended (the plundered garden and the captives are its follow-ups)
   if (e.type === 'rite') return ids.includes(a.id) && LIFE_WARD.test(e.text || '');
   return false;
@@ -54696,7 +54698,7 @@ function lifeCard(e) {
   const box = $('focus'), you = lifeYou(e, a);
   LIFE.open = e; if (box.firstElementChild) box.firstElementChild.classList.add('life-moment'); // the stage plays it (49-stage)
   const meta = box.querySelector('.cm-ev-meta, em');
-  if (you && meta) meta.insertAdjacentHTML('afterend', `<p class="life-you">${esc(you)}</p>`);
+  const lost = warLosses(e); if (you && meta) meta.insertAdjacentHTML('afterend', `<p class="life-you">${esc(you)}${lost ? `. ${esc(lost)}` : ''}</p>`);
   const acts = box.querySelector('.cm-ev-acts, .acts'), opts = lifeOpts(e, a);
   if (acts && opts.length) {
     acts.insertAdjacentHTML('afterbegin', opts.map(([label, attr], i) => `<button type="button" class="cm-btn-sec life-opt" data-life-opt="${i}" ${attr}>${esc(label)}</button>`).join(''));
@@ -56407,6 +56409,151 @@ function workCard() {
 document.addEventListener('click', ev => {
   if (ev.target.closest?.('[data-change-work]') && heroOn()) workCard();
 });
+/* ---------- Битвы и набеги на глазах: the war of the hero's village is seen on the ground (docs/HERO.md) ---------- */
+// A battle or a ransom the chronicle tells (49-life gives the moment) is played where it happened: the band comes to the
+// houses, the two sides meet, somebody falls, one side runs; only then the card with the words opens. The chief's own
+// questions («идти на соседей?», «на вас собирают войско») are asked before armed people too.
+// Only the show. Who came, who defended, who fell and who was led away are read from the world; nobody is named who was
+// not there. The fallen are no longer people of the world: figures without a name stand in for them, and for messengers.
+const WAR_ROW = 5, WAR_MAX = 10;
+const warDead = (e, G) => Object.values(S.shades || {}).filter(q => q.why === 'war' && q.died === e.t && q.group === G.name);
+const warDid = (o, e, re) => (o.bio || []).some(b => b[0] === e.t && re.test(b[1]));
+const warAble = (g, no = []) => g.members.map(id => S._a.get(id)).filter(o => o && o.id !== S.hero.id && !no.includes(o.id) && o.age >= 16 && o.age < 62 && !o.captive && !o.thrall && !o.car);
+// what the event shows; null: the card opens as it always did
+function warMoment(e) {
+  const [A, B] = (e.gs || []).map(id => S._g.get(id)), me = S._a.get(S.hero.id), who = e.who || []; if (!A || !B || !me || e.causes || A.dead || B.dead || !A.home || !B.home) return null;
+  const near = id => id !== me.id && (id === me.spouse || [me.mother, me.father].includes(id) || S._a.get(id)?.mother === me.id || S._a.get(id)?.father === me.id || !!(me.bonds || {})[id]), x = { id: `life${e.id}`, k: 'life', type: e.type, title: e.text || '', label: new Map() };
+  if (e.type === 'ransom') {
+    const home = me.group === A.id ? A : B, L = home === A ? who[0] : who[1]; x.place = home.id; x.war = { A: A.id, B: B.id, pay: 1 }; x.cast = [L].filter(id => id !== me.id && S._a.has(id)); if (x.cast.length) x.label.set(L, home.leader === L ? 'вождь' : ''); return x;
+  }
+  // the last name is the chief of the defenders; he may have fallen, or be the only one who is not of the band
+  const last = who[who.length - 1], lost = S.shades && S.shades[last], LB = who.length > 1 && (S._a.has(last) ? S._a.get(last).group !== A.id : lost && lost.group === B.name) ? last : 0, band = who.filter(id => id !== LB && S._a.has(id));
+  const def = B.members.map(id => S._a.get(id)).filter(o => o && !band.includes(o.id) && warDid(o, e, /^battle[LW]$/)).map(o => o.id), T = e.text || '';
+  const W = x.war = { A: A.id, B: B.id, win: /берёт верх|наголову разбивает/.test(T), rout: /наголову разбивает|обращают в бегство/.test(T), food: /уносит/.test(T), burnt: /дом сожжён/.test(T) ? (S.ruins || []).find(r => r.cause === 'burnt' && r.t === e.t && r.name === B.name) || null : null, band, def, LB: S._a.has(LB) ? LB : 0, LA: band.includes(A.leader) ? A.leader : band[0], fellA: warDead(e, A).length, fellB: warDead(e, B).length, led: S.agents.filter(o => o.captive && o.captive.t === e.t && o.captive.from === B.id).map(o => o.id) };
+  x.place = B.id; x.cast = [...new Set([W.LA, W.LB, ...W.led.slice(0, 2), ...band.concat(def).filter(near).slice(0, 2)])].filter(id => id && id !== me.id && S._a.has(id)).slice(0, 5);
+  for (const id of x.cast) x.label.set(id, W.led.includes(id) ? `в плену` : id === W.LA ? 'ведёт войско' : id === W.LB && B.leader === id ? 'вождь' : warDid(S._a.get(id), e, /^wounded$/) ? sexW(S._a.get(id), 'ранен', 'ранена') : '');
+  return x;
+}
+// for the card, on a phone too: who of his own village did not come back
+function warLosses(e) {
+  const g = e.type === 'battle' && !e.causes && S._g.get(heroA().group); if (!g) return '';
+  const say = (L, one) => !L.length ? '' : L.length === 1 ? `${sexW(L[0], one[0], one[1])} ${L[0].name}` : `${one[2]}: ${L.map(q => q.name).join(', ')}`;
+  return [say(warDead(e, g), ['Погиб', 'Погибла', 'Погибли']), say(g.members.map(id => S._a.get(id)).filter(o => o && o.id !== S.hero.id && warDid(o, e, /^wounded$/)), ['ранен', 'ранена', 'ранены'])].filter(Boolean).join('; ').replace(/^./, c => c.toUpperCase());
+}
+// who stands before the chief when he is asked about a war
+function warCast(x) {
+  const g = S._g.get(S._a.get(S.hero.id).group); if (!g) return [];
+  if (x.k === 'war') return warAble(g).sort((p, q) => (q.job === 'guard') - (p.job === 'guard') || Math.abs(p.age - 22) - Math.abs(q.age - 22)).slice(0, 3).map(o => o.id);
+  return warAble(g).sort((p, q) => (q.status || 0) - (p.status || 0)).slice(0, 2).map(o => o.id);
+}
+/* --- the ground --- */
+const warWay = (g, o) => { const dx = o && o.home ? o.home.x - g.home.x : 0, dy = o && o.home ? o.home.y - g.home.y : 1, d = Math.hypot(dx, dy) || 1; return { x: dx / d, y: dy / d }; };
+// where the houses stand close together: the banner may be far from them
+function warHeart(g) {
+  const L = g.houses.filter(o => !o.ruined); if (!L.length) return g.home; const d = (p, q) => Math.hypot(p.x - q.x, p.y - q.y), m = L.map(o => [L.reduce((w, q) => w + Math.min(60, d(o, q)), 0) + d(o, g.home) * 0.3, o]).sort((p, q) => p[0] - q[0])[0][1], K = L.filter(o => d(o, m) < 34);
+  return { x: K.reduce((w, o) => w + o.x, 0) / K.length, y: K.reduce((w, o) => w + o.y, 0) / K.length };
+}
+// open ground on the side the enemy comes from; u may turn a little to the side where there is room to come
+function warField(g, u, burnt) {
+  let best = null, bw = 1e9; const H = warHeart(g);
+  const hs = g.houses.filter(o => !o.ruined), pole = { x: g.home.x + 5.5, y: g.home.y + 4.5 }, hard = [...hs, ...(g.site && g.site.x != null ? [g.site] : []), ...(S.ruins || []).flatMap(r => Math.hypot(r.x - H.x, r.y - H.y) < 90 ? r.houses || [] : [])];
+  for (const t of [0, -0.5, 0.5, -1, 1, -1.5, 1.5]) for (let r = 12; r <= 62; r += 5) {
+    const v = { x: u.x * Math.cos(t) - u.y * Math.sin(t), y: u.x * Math.sin(t) + u.y * Math.cos(t) }, c = { x: H.x + v.x * r, y: H.y + v.y * r }; let w = Math.abs(t) * 7; const h0 = gh(c.x, c.y);
+    for (let a = -14; a <= 32; a += 4.6) for (const b of [-8, 0, 8]) { const x = c.x + v.x * a - v.y * b, y = c.y + v.y * a + v.x * b, h = gh(x, y), k = a > 14 ? 0.4 : 1; w += h < WATER_Y + 0.8 ? 26 * k : Math.max(0, Math.abs(h - h0) - 1.2) * 1.6 * k; if (isPointInsideBuilding3D(x, y, 0.8)) w += 9 * k; }
+    // the houses are right behind the defenders, and nothing is underfoot
+    for (const o of hard) for (const a of [-7, 1, 9]) w += Math.max(0, 13 - Math.hypot(o.x - c.x - v.x * a, o.y - c.y - v.y * a)) * 3; if (burnt) w += Math.abs(Math.hypot(burnt.x - c.x, burnt.y - c.y) - 24) * 0.6; w += Math.abs(Math.min(60, ...hs.map(o => Math.hypot(o.x - c.x, o.y - c.y))) - 18) * 0.8;
+    for (const o of [...(g.builds || []), pole]) for (const a of [-6, 2, 10]) w += Math.max(0, 9 - Math.hypot(o.x - c.x - v.x * a, o.y - c.y - v.y * a)) * 3;
+    if (w < bw) { bw = w; best = { ...c, u: v }; }
+  }
+  return best;
+}
+// a figure without a name: a messenger, or one who did not come back
+function warExtra(s, g, o = {}) {
+  const L = s.extra || (s.extra = new Map()), like = S.agents.find(a => a.group === g.id && a.age > 18) || S.agents[0], id = -7001 - L.size; L.set(id, { ...like, id, name: '', role: '', job: '', war: null, car: 0, load: 0, captive: null, thrall: null, house: null, shelter: null, siteTrip: null, wc: 0, spouse: null, ...o }); return id;
+}
+/* --- the scenes --- */
+function warSet(x) {
+  const me = S.hero.id, light = SIM.daylightHours(S.tick), g = S._g.get(x.place || S._a.get(me).group), s = { key: `war.${x.k === 'life' ? x.type : x.k}`, g, h: 12, light, goals: new Map(), start: new Map(), fire: null, yaw: 0, low: STG_LOW, cast: stageCast(x), crowd: true, near: 34 };
+  return x.k !== 'life' ? warAsk(x, s) : x.type === 'ransom' ? warRansom(x, s) : warBattle(x, s);
+}
+// from the side, and from where the enemy came: both lines are seen, and the houses behind the defenders
+function warEye(s, c, u) { const base = Math.atan2(u.x, u.y); s.yaw = [58, -58, 72, -72, 45, -45, 90, -90].map(q => base + q * Math.PI / 180).map((q, i) => [q, stageBlock(s.g, c, q, s.low, 9) + i * 0.25 + (Math.cos(q) < -0.2 ? 1.2 : 0)]).sort((p, q) => p[1] - q[1])[0][0]; }
+function warBattle(x, s) {
+  const W = x.war, A = S._g.get(W.A), g = s.g, me = S.hero.id, mine = S._a.get(me).group, c = warField(g, warWay(g, A), W.burnt), u = c.u, P = (a, b, o) => ({ x: c.x + u.x * a - u.y * b, y: c.y + u.y * a + u.x * b, ...o }), east = P(60, 0), west = P(-60, 0);
+  s.h = s.light.sunrise + 0.7; warEye(s, c, u); // raiders come at dawn
+  // the lines: those who are named stand in the first row, in the middle
+  const line = (L, dead, G) => { const all = [...L].sort((p, q) => (x.cast.includes(q) || q === me) - (x.cast.includes(p) || p === me)).slice(0, WAR_MAX - Math.min(3, dead)); for (let i = 0; i < Math.min(3, dead); i++) all.splice(1 + i * 2, 0, warExtra(s, G, { fell: 1 })); return all; };
+  const at = (i, n) => { const row = (i / WAR_ROW) | 0, m = Math.min(WAR_ROW, n - row * WAR_ROW), k = i % WAR_ROW; return [row, ((k % 2 ? 1 : -1) * Math.ceil(k / 2) + (m % 2 ? 0 : 0.5)) * 3.5 + row * 1.2]; };
+  const def = W.def.length ? W.def.slice() : warAble(g).slice(0, 4).map(o => o.id); if (W.LB && !def.includes(W.LB)) def.unshift(W.LB);
+  const LA = line(W.band, W.fellA, A), LB = line(def, W.fellB, g), all = [[LA, 1, west], [LB, -1, east]], put = (id, p) => s.goals.set(id, { arm: true, load: 0, ...p });
+  for (const [L, d, look] of all) L.forEach((id, i) => { const [row, b] = at(i, L.length); s.start.set(id, P(d > 0 ? 34 + row * 3.4 + i % 3 : -17 - row * 3, b * 0.8)); put(id, P(d * (7 + row * 3.4), b, { look, pace: d > 0 ? 7.6 : 4 })); });
+  // those who do not fight run home; the hero, if he is not in the line, looks on from the houses
+  const rest = g.members.filter(id => !s.goals.has(id) && id !== me && S._a.has(id) && !W.led.includes(id)).slice(0, 8); rest.forEach((id, i) => { const d = winDoor(id); if (!d) return; const t = Math.min(1, 15 / (Math.hypot(d.x - c.x, d.y - c.y) || 1)); s.start.set(id, { x: c.x + (d.x - c.x) * t + i % 3 * 2, y: c.y + (d.y - c.y) * t + (i % 4) * 2 }); s.goals.set(id, { ...d, in: true, pace: 9 }); });
+  if (!s.goals.has(me) && mine === g.id) s.goals.set(me, P(-15, 8.5, { look: P(0, 0) }));
+  W.led.forEach((id, i) => { s.start.set(id, P(-13, -5 - i * 2)); s.goals.set(id, P(-12.6, -5 - i * 2, { look: east })); });
+  const us = mine === A.id, nm = G => `«${G.name}»`, box = (a, b) => [P(a, -7), P(a, 7), P(b, -7), P(b, 7)], alive = id => !s.extra || !s.extra.has(id);
+  const clash = () => { for (const [L, d, look] of all) L.forEach((id, i) => { const [row, b] = at(i, L.length); put(id, P(d * (1.9 + row * 3.1), b + (d < 0 ? 0.5 : 0), { look, pace: 8, pose: 'fight' })); }); };
+  const fall = k => { for (const [L, d] of all) L.filter(id => !alive(id)).forEach((id, i) => { if (i % 2 === k) { const p = s.goals.get(id); s.goals.set(id, { x: p.x, y: p.y, pose: 'fallen', pace: 9 }); } }); };
+  const end = () => {
+    fall(0); fall(1); const won = W.win ? LA : LB, lost = W.win ? LB : LA, d = W.win ? 1 : -1;
+    lost.filter(alive).forEach((id, i) => { const [, b] = at(i, lost.length); if (W.win && (id === W.LB || id === me)) put(id, P(-12.5 - (i % 2) * 2, id === me ? 5 : -1.5, { look: P(4, 0), pace: 7, arm: false })); else if (W.win) s.goals.set(id, { ...(winDoor(id) || P(-40, b)), in: true, away: true, load: 0, pace: W.rout ? 12 : 9.5, arm: true }); else put(id, P(id === W.LA || id === me ? 21 + i : 52 + i * 2, b, { pace: W.rout ? 12 : 9, look: P(90, b), away: true })); });
+    won.filter(alive).forEach((id, i) => { const [row, b] = at(i, won.length), haul = W.win && W.food && i > 0 && i < 6 && id !== me; put(id, P(haul ? 9 + i * 2.6 : d * -0.6 - d * row * 2.6 * -1, haul ? b * 0.6 : b, haul ? { load: 'food', pace: 3, look: P(70, b) } : { pose: 'cheer', look: d > 0 ? west : east, pace: 6 })); });
+    W.led.forEach((id, i) => s.goals.set(id, P(11 + i * 2.4, -3.4, { look: P(70, 0), pace: 3.4 })));
+  };
+  const ours = us === W.win; // whose day it was
+  s.beats = [
+    { t: 0, cap: us ? `Ваши подходят к деревне ${nm(g)}` : `Войско ${nm(A)} идёт к вашим домам`, frame: box(-15, 27), sound: 'march' },
+    { t: 4.4, cap: us ? 'Навстречу выходят защитники' : 'Сошлись у крайних домов', frame: box(-9, 9), run: clash, sound: 'clash' },
+    { t: 6.4, run: () => fall(0), sound: 'clash' }, { t: 7.9, run: () => fall(1), sound: 'clash' },
+    { t: 9, cap: W.win ? (us ? 'Ваши взяли верх' : 'Строй сломан: защитники бегут') : us ? 'Не вышло: ваши отступают' : 'Отбились!', frame: box(-16, 18), run: end, sound: ours ? 'yes' : 'no' },
+    { t: 12.2, last: 1 }
+  ];
+  return s;
+}
+// they pay and are left in peace: the sacks go from hand to hand by the fire
+function warRansom(x, s) {
+  const W = x.war, A = S._g.get(W.A), B = S._g.get(W.B), g = s.g, we = g === B, u = warWay(g, we ? A : B), c = warField(g, u), v = c.u, P = (a, b, o) => ({ x: c.x + v.x * a - v.y * b, y: c.y + v.y * a + v.x * b, ...o }), me = S.hero.id, L = x.cast[0]; s.h = 13; warEye(s, c, v);
+  const men = [0, 1, 2].map(() => warExtra(s, A)), own = warAble(g, x.cast), carry = own.slice(0, 3).map(o => o.id), rest = own.slice(3, 11).map(o => o.id), side = [0, -3.4, 3.4];
+  if (L) s.goals.set(L, P(-4, -1.6, { look: P(8, 0) })); s.goals.set(me, P(-4, L ? 2 : 0, { look: P(8, 0) })); rest.forEach((id, i) => s.goals.set(id, P(-10 - (i % 2) * 2.4, (i - (rest.length - 1) / 2) * 2.6, { look: P(4, 0) })));
+  const box = (a, b) => [P(a, -7), P(a, 7), P(b, -7), P(b, 7)];
+  if (we) {
+    s.tags = [[men[0], `Гонцы «${A.name}»`]];
+    men.forEach((id, i) => { s.start.set(id, P(30 + i, side[i])); s.goals.set(id, P(6.4 + (i ? 1.4 : 0), side[i], { arm: true, look: P(-20, 0), pace: 6 })); }); carry.forEach((id, i) => { s.start.set(id, P(-19 - i, side[i])); s.goals.set(id, P(-7.4, side[i] * 1.5, { look: P(8, 0), load: 'food', pace: 3 })); });
+    s.beats = [{ t: 0, cap: `Гонцы «${A.name}» ждут ответа`, frame: box(-11, 14), sound: 'march' },
+      { t: 4, cap: 'Мешки выносят из общего амбара', run: () => carry.forEach((id, i) => s.goals.set(id, P(3.4, side[i], { look: P(20, 0), load: 'food', pace: 4 }))), sound: 'day' },
+      { t: 7.6, cap: 'Уходят. Войны не будет', run: () => { carry.forEach((id, i) => s.goals.set(id, P(1.5, side[i], { look: P(20, 0) }))); men.forEach((id, i) => s.goals.set(id, P(19 + i * 2, side[i] * 0.7, { arm: true, load: 'food', look: P(60, 0), pace: 3.4 }))); }, sound: 'day' }, { t: 10.6, last: 1 }];
+  } else {
+    carry.forEach((id, i) => { s.start.set(id, P(32 + i * 2, side[i])); s.goals.set(id, P(4 + i, side[i], { arm: true, load: 'food', look: P(-20, 0), pace: 5.4 })); }); men.forEach(id => s.extra.delete(id));
+    s.beats = [{ t: 0, cap: 'Ваши идут домой с чужим зерном', frame: box(-11, 16), sound: 'march' }, { t: 5.6, cap: 'Взяли без боя', run: () => { carry.forEach((id, i) => s.goals.set(id, P(4 + i, side[i], { arm: true, pose: 'cheer', look: P(-20, 0) }))); }, sound: 'yes' }, { t: 8.4, last: 1 }];
+  }
+  return s;
+}
+// the chief is asked: his own young ones by the fire, or armed messengers in the middle of the village
+function warAsk(x, s) {
+  const g = s.g, O = S._g.get(x.g2), me = S.hero.id, own = warAble(g, s.cast), look = {};
+  if (x.k === 'war') {
+    const f = s.fire = winFire(g), men = [...s.cast, ...own.filter(o => o.age < 45).slice(0, 4).map(o => o.id)]; s.h = s.light.sunset - 0.05; s.goals.set(me, { x: f.x + 7.5, y: f.y + 4, look: f }); look.x = f.x + 7.5; look.y = f.y + 4;
+    men.forEach((id, i) => s.goals.set(id, { x: f.x - 6 - (i % 3) * 2.2, y: f.y + 5.5 - i * 2.7, look, arm: true })); own.filter(o => !men.includes(o.id)).slice(0, 8).forEach((o, i, L) => { const a = (232 + 96 * (i + 0.5) / L.length) * Math.PI / 180; s.goals.set(o.id, { x: f.x + Math.cos(a) * 19, y: f.y + Math.sin(a) * 14, look: f }); });
+    s.after = () => { const w = S.wars.find(w => w.att === g.id && w.def === x.g2); if (!w) { for (const id of men) if (s.goals.has(id)) s.goals.set(id, { ...s.goals.get(id), arm: false }); return; } const u = warWay(g, O), c = { x: f.x + u.x * 34, y: f.y + u.y * 34 }; men.concat(w.fighters.includes(me) ? [me] : []).filter(id => id === me || w.fighters.includes(id)).forEach((id, i) => { const lead = id === me || s.cast.includes(id); s.goals.set(id, { x: f.x + u.x * (lead ? 15 + i * 2 : 40) - u.y * (i % 3 - 1) * 3, y: f.y + u.y * (lead ? 15 + i * 2 : 40) + u.x * (i % 3 - 1) * 3, look: c, arm: true, pace: 5 }); }); };
+    return s;
+  }
+  const c = warField(g, warWay(g, O)), u = c.u, P = (a, b, o) => ({ x: c.x + u.x * a - u.y * b, y: c.y + u.y * a + u.x * b, ...o }); s.h = 11; warEye(s, c, u);
+  const men = [0, 1, 2, 3].map(() => warExtra(s, O)); s.goals.set(me, P(-3.4, 0, { look: P(10, 0) })); s.cast.forEach((id, i) => s.goals.set(id, P(-6, i ? 4 : -4, { look: P(10, 0) })));
+  men.forEach((id, i) => { s.start.set(id, P(22 + i, (i - 1.5) * 3)); s.goals.set(id, P(i ? 7 : 4.6, [0, -3.4, 3.4, 0.6][i], { look: P(-20, 0), arm: true, pace: 6 })); }); own.slice(0, 8).forEach((o, i, L) => s.goals.set(o.id, P(-10.5 - (i % 2) * 2.2, (i - (L.length - 1) / 2) * 2.7, { look: P(10, 0) }))); s.pts = [P(9, -4), P(9, 4), P(-12, 0)]; s.tags = [[men[0], `Гонцы «${O.name}»`]];
+  s.after = () => { const paid = !S.wars.some(w => w.att === x.g2 && w.def === g.id); men.forEach((id, i) => s.goals.set(id, P(17 + i * 2.2, (i - 1.5) * 1.8, { away: true, look: P(70, 0), arm: true, load: paid && i ? 'food' : null, pace: paid ? 3.4 : 6 }))); };
+  return s;
+}
+/* --- the film: the beats follow each other, then the card opens --- */
+function stageBeats(now) {
+  const s = STG.set; if (!s || !s.beats) return; const F = STG.film || (STG.film = { t: 0, i: 0, at: now }); if (F.done) return;
+  F.t += Math.min(window.__winterFast ? 0.6 : 0.12, Math.max(0, (now - F.at) / 1000)); F.at = now; const all = F.skip || reduce || (window.__winterFast && window.__winterFast !== 'film');
+  while (F.i < s.beats.length && (all || s.beats[F.i].t <= F.t)) {
+    const b = s.beats[F.i++]; if (b.run) b.run(); if (b.frame) s.frame = b.frame; if (b.sound && (!all || F.i === s.beats.length - 1)) winSound(b.sound);
+    if (b.cap) { const el = document.querySelector('#stage .sg-cap b'); if (el) { el.textContent = b.cap; el.parentElement.classList.remove('in'); void el.parentElement.offsetWidth; el.parentElement.classList.add('in'); } }
+    if (b.last) { F.done = true; document.body.classList.remove('stage-film'); stageDraw(); }
+  }
+}
+document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('[data-stage-skip]') && STG.film) STG.film.skip = true; });
 /* ---------- Сцена на глазах: a question of the campaign is played in the village, not in a form (docs/HERO.md) ---------- */
 // When the card of a question about people opens over the 3D village, the camera goes to them: the one who has come stands
 // at the hero's door, his words over his head, the choices aside. After the answer the night passes and the same people show
@@ -56414,9 +56561,9 @@ document.addEventListener('click', ev => {
 // Only the show. The question, the choices and every word are the engine's; the card is 49-scene's; the walk, the light, the
 // camera and the portraits are lent from the winter's board (49-winter-town), one of the two at a time.
 // Without 3D, on a phone, on a voyage or where the thing happens far from the village the card opens as it always did.
-const STG = { on: false, ask: 0, x: null, g: 0, phase: '', key: '', set: null, was: null, end: null, sentAt: 0, from: null, live: false, run: 0 };
-const STG_LOW = { x: 0, y: 0.5, z: 0.86 }, STG_AFAR = /^(swan\.(whale|hoard)|stones\.(told|night|judge|last))$/, STG_YARD = /^(yard\.|stray|confidence)/, STG_LIFE = /^(marriage|birth|kid|death|case|coup)$/, STG_CROWD = /^(life\.(marriage|death|case|coup)|feast\.|ties\.(wedding|store)|echo\.(honor|broken))/;
-const stageCast = x => { if (x.k === 'life') return x.cast.filter(id => S._a.has(id)); const sc = x.k === 'scene' && sceneForAsk(x), ids = sc ? sc.cast.map(c => c.id) : [x.who, x.w2, x.A, x.B]; return [...new Set([x.who, ...ids])].filter(id => id != null && id !== S.hero.id && S._a.has(id)).slice(0, 5); };
+const STG = { on: false, ask: 0, x: null, g: 0, phase: '', key: '', set: null, was: null, end: null, sentAt: 0, from: null, live: false, run: 0, film: null };
+const STG_LOW = { x: 0, y: 0.5, z: 0.86 }, STG_AFAR = /^(swan\.(whale|hoard)|stones\.(told|night|judge|last))$/, STG_YARD = /^(yard\.|stray|confidence)/, STG_LIFE = /^(marriage|birth|kid|death|case|coup|battle|ransom)$/, STG_WAR = /^(war|threat)$/, STG_CROWD = /^(life\.(marriage|death|case|coup)|feast\.|ties\.(wedding|store)|echo\.(honor|broken))/;
+const stageCast = x => { if (x.k === 'life') return x.cast.filter(id => S._a.has(id)); if (STG_WAR.test(x.k)) return warCast(x); const sc = x.k === 'scene' && sceneForAsk(x), ids = sc ? sc.cast.map(c => c.id) : [x.who, x.w2, x.A, x.B]; return [...new Set([x.who, ...ids])].filter(id => id != null && id !== S.hero.id && S._a.has(id)).slice(0, 5); };
 // may this question be played? the hero is at home, it is about people, and it happens in his village
 function stageFor() {
   if (STG.phase === 'sent' || STG.phase === 'end') return STG.x;
@@ -56425,13 +56572,14 @@ function stageFor() {
   if (!S || !S.hero || !heroOn() || WIN.on || WOO.on || NINE.on || !V3.on || !V3.ready || V3.ctxLost || innerWidth <= 820 || !V3.houseById) return null;
   if (document.body.classList.contains('title-screen') || roofRun || !life && !box.querySelector('.sc-modal')) return null;
   if (STG.on && STG.ask === (life ? `life${life.id}` : CHOICE.open)) return STG.x;
-  const x = life ? stageMoment(life) : choiceAsks().find(y => y.id === CHOICE.open), a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); if (!x || !g || !g.home || g.dead) return null;
+  const x = life ? stageMoment(life) : choiceAsks().find(y => y.id === CHOICE.open), a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); if (!x || !g || !g.home || g.dead) return null; if (x.war) return x;
   const sc = x.k === 'scene' ? sceneForAsk(x) : null; if (sc && (STG_AFAR.test(sc.key) || sc.g != null && sc.g !== g.id)) return null;
   return stageCast(x).length || sc && STG_YARD.test(sc.key) || x.k === 'life' && x.type === 'death' ? x : null; // his own yard: it happens even when nobody has come
 }
 // a moment of the hero's own family (49-life) is no question, but it is seen the same way: a wedding by the fire with the
 // whole village round it, a birth at the door by night, a farewell, a dispute before the people
 function stageMoment(e) {
+  if (e.type === 'battle' || e.type === 'ransom') return warMoment(e); // 49-stage-war
   const me = S._a.get(S.hero.id), born = e.type === 'birth' || e.type === 'kid', here = o => o && o.id !== me.id && o.group === me.group && o.age >= 6; if (!me) return null;
   const kin = [me.spouse, me.mother, me.father].map(id => S._a.get(id)).concat(S.agents.filter(o => o.mother === me.id || o.father === me.id)), friends = Object.entries(me.bonds || {}).filter(([, b]) => ['friend', 'sworn', 'love'].includes(b[0])).map(([id]) => S._a.get(+id));
   // the mother is in bed: at the door wait the kin and the friends
@@ -56440,6 +56588,7 @@ function stageMoment(e) {
 }
 /* --- the hour, the place and who stands where --- */
 function stageSet(x) {
+  if (x.war || STG_WAR.test(x.k)) return warSet(x);
   const sc = x.k === 'scene' ? sceneForAsk(x) : null, key = sc ? sc.key : x.k === 'life' ? `life.${x.type}` : x.k, me = S.hero.id, g = S._g.get(S._a.get(me).group), T = x.title.toLowerCase(), light = SIM.daylightHours(S.tick), cast = stageCast(x);
   const crowd = STG_CROWD.test(key) || /пир|свадьб|чаш|сход в/.test(T);
   const h = /life\.(birth|kid)|yard\.orphan/.test(key) || /ноч|метел/.test(T) && !/ночью (на холме|пустили)/.test(T) ? 21.5 : /рассвет|утр/.test(T) ? light.sunrise + 0.4 : crowd || /вечер/.test(T) ? light.sunset - 0.05 : [light.sunrise + 1.4, 11.5, 13.5, light.sunset - 0.9][(x.id | 0) % 4];
@@ -56476,15 +56625,15 @@ function stageBlock(g, c, yaw, low = STG_LOW, wide = 4) {
 /* --- it opens and closes --- */
 function stageOpen(x) {
   if (STG.on) stageClose(true);
-  const base = D; winTownCam(true); winTownReset(); STG.from = base; STG.on = true; STG.x = x; STG.ask = x.id; STG.phase = 'ask'; STG.end = null; STG.live = false; STG.run++;
-  const a = S._a.get(S.hero.id); STG.g = a.group; const s = STG.set = stageSet(x); townCut(s); STG.was = stageLook(); document.body.classList.add('stage-on'); winSound(s.h > 20 ? 'owl' : s.crowd ? 'gather' : 'day'); stageDraw();
+  const base = D; winTownCam(true); winTownReset(); STG.from = base; STG.on = true; STG.x = x; STG.ask = x.id; STG.phase = 'ask'; STG.end = null; STG.live = false; STG.run++; STG.film = null;
+  const a = S._a.get(S.hero.id); STG.g = x.place || a.group; const s = STG.set = stageSet(x); townCut(s); document.body.classList.toggle('stage-film', !!s.beats); STG.was = stageLook(); document.body.classList.add('stage-on'); if (!s.beats) winSound(s.h > 20 ? 'owl' : s.crowd ? 'gather' : 'day'); stageDraw();
 }
 // the 3D village walks its people from where they stood; here it is a cut, and back again a cut
 function stageActors() { if (V3.actors && STG.set) for (const id of STG.set.goals.keys()) V3.actors.delete(id); }
 function stageClose(keep) {
   if (!STG.on) return;
   stageActors();
-  STG.on = false; STG.phase = ''; STG.x = null; STG.ask = 0; STG.run++; document.body.classList.remove('stage-on', 'stage-dark'); const el = $('stage'); if (el) { el.hidden = true; el.innerHTML = ''; }
+  STG.on = false; STG.phase = ''; STG.x = null; STG.ask = 0; STG.run++; STG.film = null; document.body.classList.remove('stage-on', 'stage-dark', 'stage-film'); const el = $('stage'); if (el) { el.hidden = true; el.innerHTML = ''; }
   const box = $('focus'); if (!keep && box.querySelector('.sg-end')) { box.hidden = true; box.classList.remove('cm-wide'); }
   const fly = V3.fly; winTownCam(false); if (fly) V3.fly = fly; // a click that leaves the stage for a place on the map goes there
   winTownReset(); routineWorld = null;
@@ -56518,10 +56667,10 @@ function stageDraw() {
   const hits = new Map((STG.end ? STG.end.moves : []).map(m => [m.id, m.d])), words = stageWords(STG.end ? STG.end.text : x.title), lead = STG.set.cast[0];
   const tok = (p, rel, cls) => `<div class="wn-tok ${cls} ${rel.tone === 'good' || rel.tone === 'gold' ? 'yes' : rel.tone === 'bad' ? 'no' : ''}" data-tok="${p.id}">${p.id === lead && words ? `<q class="sg-say">${esc(words)}</q>` : ''}<span class="wn-por">${winPort(p.id, 's')}</span>${hits.get(p.id) ? `<span class="wn-hit ${hits.get(p.id) > 0 ? 'yes' : 'no'}">${hits.get(p.id) > 0 ? '▲' : '▼'}</span>` : ''}<strong>${esc(cls === 'wn-me' ? 'Вы' : p.name)}</strong>${rel.label ? `<small>${esc(rel.label.toLowerCase())}</small>` : ''}</div>`;
   el.hidden = false; el.className = `wn town${STG.set.h > 20 ? ' night' : ''}`;
-  el.innerHTML = `<div class="wn-town"><svg class="wn-lines" aria-hidden="true"></svg>${STG.set.cast.filter(id => S._a.has(id)).map(id => { const p = S._a.get(id); return tok(p, stageRel(p), id === lead ? 'sg-lead' : ''); }).join('')}${tok(me, { label: '', tone: '' }, 'wn-me')}</div>`;
+  el.innerHTML = `<div class="wn-town"><svg class="wn-lines" aria-hidden="true"></svg>${STG.set.cast.filter(id => S._a.has(id)).map(id => { const p = S._a.get(id); return tok(p, x && x.label ? { label: x.war && x.war.led && x.war.led.includes(id) && !(STG.film && STG.film.done) ? '' : x.label.get(id) || '', tone: x.war && x.war.led && x.war.led.includes(id) ? 'bad' : '' } : stageRel(p), id === lead ? 'sg-lead' : ''); }).join('')}${STG.set.goals.has(me.id) ? tok(me, { label: '', tone: '' }, 'wn-me') : ''}${(STG.set.tags || []).filter(q => STG.set.goals.has(q[0])).map(([id, text]) => `<div class="wn-tok sg-tag" data-tok="${id}"><strong>${esc(text)}</strong></div>`).join('')}</div>${STG.set.beats && !(STG.film && STG.film.done) ? '<div class="sg-cap"><b></b><button type="button" data-stage-skip>Пропустить</button></div>' : ''}`;
   STG.live = false;
 }
-function stageFree() { const b = $('focus').getBoundingClientRect(), wide = b.width && b.left > innerWidth * 0.4; return { l: 14, r: (wide ? b.left : innerWidth) - 14, t: 14, b: innerHeight - 14 }; }
+function stageFree() { const b = $('focus').getBoundingClientRect(), film = document.body.classList.contains('stage-film'), wide = !film && b.width && b.left > innerWidth * 0.4; return { l: 14, r: (wide ? b.left : innerWidth) - 14, t: 14, b: innerHeight - (film ? 92 : 14) }; }
 // a frame of the stage; false: nothing is played, the campaign draws its own
 function stageFrame(now) {
   // never left standing: the card of the end was closed by something else, or the night did not come back
@@ -56529,8 +56678,8 @@ function stageFrame(now) {
   if (STG.phase === 'sent' && now - STG.sentAt > 20000) { stageClose(); resumeTime(); }
   const x = stageFor(); if (!x) { if (STG.on) stageClose(); return false; }
   if (!STG.on || STG.ask !== x.id) { STG.phase = ''; stageOpen(x); }
-  if (window.__winterFast && STG.live && now - WTN.at < Math.max(300, WTN.cost * 4)) return true;
-  const el = $('stage'); townShow(now, { ...STG.set, cast: [S.hero.id, ...STG.set.cast] }, stageFree(), el && !el.hidden ? el : null, STG.run);
+  if (window.__winterFast && STG.live && winIdle(now)) return true;
+  stageBeats(now); const el = $('stage'), s = STG.set; townShow(now, { ...s, cast: [S.hero.id, ...s.cast].filter(id => s.goals.has(id)) }, stageFree(), el && !el.hidden ? el : null, `${STG.run}.${STG.film ? STG.film.i : ''}`);
   STG.live = true; return true;
 }
 /* --- what came of it --- */
@@ -56551,7 +56700,7 @@ function stageOutcome(x, label) {
     STG.phase = 'end'; STG.end = { text, moves, label };
     const chips = [Math.abs(grain) >= 0.8 ? `<li class="${grain > 0 ? 'yes' : 'no'}"><span>${grain > 0 ? 'Прибыло' : 'Ушло'}: <b>${esc(measW(Math.abs(grain)))} зерна</b></span></li>` : '', now && was && now.status - was.status >= 0.4 ? '<li class="yes"><span>К вашему слову <b>прислушиваются больше</b></span></li>' : '', ...moves.map(m => `<li class="${m.d > 0 ? 'yes' : m.d < 0 ? 'no' : ''}"><span class="wn-por">${winPort(m.id, 'e')}</span><span><b>${esc(m.name)}</b> ${esc(m.text)}</span></li>`)].join('');
     const box = $('focus'); box.innerHTML = `<div class="cm-modal cm-dialogue sc-modal sg-end" role="status"><span class="cm-kicker">Вы решили: ${esc(label.replace(/ \([^()]*\)$/, '').replace(/^«([^«»]*)»$/, '$1'))}</span><p class="sg-out">${esc(text)}</p>${chips ? `<ul class="sg-chips">${chips}</ul>` : ''}<button type="button" class="sg-next" data-stage-next style="--sg:${Math.round(3800 + text.length * 45 + moves.length * 700)}ms"><b>Дальше</b></button></div>`;
-    box.hidden = false; box.classList.add('cm-wide'); box.scrollTop = 0; document.body.classList.remove('stage-dark'); STG.set.cast = STG.set.cast.filter(id => S._a.has(id));
+    box.hidden = false; box.classList.add('cm-wide'); box.scrollTop = 0; document.body.classList.remove('stage-dark'); STG.set.cast = STG.set.cast.filter(id => S._a.has(id)); if (STG.set.after) STG.set.after();
     winSound(moves.some(m => m.d < 0) && !moves.some(m => m.d > 0) ? 'no' : 'yes'); stageDraw();
     box.querySelector('.sg-next').addEventListener('animationend', stageDone, { once: true });
   });
@@ -56562,7 +56711,7 @@ function stageDone() {
   dayAdvanced(true); if (!stopForChoice()) resumeTime(); heroGuideRender(true);
 }
 document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('[data-stage-next]')) stageDone(); });
-window.__labStage = () => ({ on: STG.on, phase: STG.phase, ask: STG.ask, key: STG.set && STG.set.key, cast: STG.set ? STG.set.cast : [], live: STG.live });
+window.__labStage = () => ({ on: STG.on, phase: STG.phase, ask: STG.ask, key: STG.set && STG.set.key, cast: STG.set ? STG.set.cast.filter(id => STG.set.goals.has(id)) : [], live: STG.live, film: STG.film ? { t: STG.film.t, i: STG.film.i, done: !!STG.film.done } : null, war: STG.x && STG.x.war || null, extra: STG.set && STG.set.extra ? STG.set.extra.size : 0 });
 /* ---------- Положение героя: что даёт его место в деревне (движок — src/engine/58-roles.js, m84) ---------- */
 // The hero tab names the hero's places (head of the village, retainer, master, elder) and what each opens. A chief also
 // sees his village as a chief: the unhappy, his retinue, his allies and his enemy, the building he ordered, and the share
@@ -56659,7 +56808,7 @@ const WTN = { at: 0, cost: 0, clock: 0, fig: new Map(), tok: new Map(), off: new
 const WTN_PACE = 15, WTN_TILT = { x: 0.03, y: 0.7, z: 0.71 };
 const WTN_HOUR = { day: 11.5, night: 22, event: 9.5 };
 const winTownOn = () => WIN.on && !WIN.flat && WIN.stage !== 'fail' && !!(S && V3.on && V3.ready && !V3.ctxLost) && innerWidth > 820;
-function winTownReset() { WTN.fig.clear(); WTN.tok.clear(); WTN.off.clear(); WTN.goals = new Map(); WTN.cam = WTN.to = null; WTN.fit = ''; WTN.seed = -1; WTN.clock = 0; WTN.spot = null; WTN.up = 0; townGrow(); D = new Map(); dailyRoutes = new Map(); }
+function winTownReset() { if (WTN.extra && V3.actors) for (const id of WTN.extra.keys()) V3.actors.delete(id); WTN.extra = null; WTN.fig.clear(); WTN.tok.clear(); WTN.off.clear(); WTN.goals = new Map(); WTN.cam = WTN.to = null; WTN.fit = ''; WTN.seed = -1; WTN.clock = 0; WTN.spot = null; WTN.up = 0; townGrow(); D = new Map(); dailyRoutes = new Map(); }
 
 /* --- where everyone is --- */
 const winGroup = () => { const id = !S ? 0 : WOO.on && WOT.g ? WOT.g : STG.on ? STG.g : WIN.stage === 'plan' ? WIN.can && WIN.can.g : S.hero && S.hero.winter ? S.hero.winter.g : WIN.where && WIN.where.g; return id && S._g.get(id); };
@@ -56777,22 +56926,26 @@ function winFit(goals, R, houses, o = {}) {
 
 /* --- a frame --- */
 // everybody goes to his place; D is what the 3D village draws
+// a check does not draw every frame (four pages on one processor); one heavy frame must not put it to sleep for long
+function winIdle(now) { return now - WTN.at < Math.min(1500, Math.max(300, WTN.cost * 4)); }
 function townWalk(dt) {
   for (const [id, to] of WTN.goals) {
-    const a = S._a.get(id); if (!a || !to) continue;
-    let f = WTN.fig.get(id); if (!f) WTN.fig.set(id, f = { x: to.x, y: to.y });
+    const a = S._a.get(id) || (WTN.extra && WTN.extra.get(id)); if (!a || !to) continue;
+    let f = WTN.fig.get(id); if (!f) { WTN.fig.set(id, f = { x: to.x, y: to.y }); if (V3.actors) V3.actors.delete(id); } // he is seen there at once, he does not come running from his work
     const dx = to.x - f.x, dy = to.y - f.y, d = Math.hypot(dx, dy), step = Math.min(d, (to.pace || Math.max(WTN_PACE, d * 0.8)) * dt); f.walk = d > 0.6;
-    if (reduce || window.__winterFast) { f.x = to.x; f.y = to.y; f.walk = false; } else if (d > 0.01) { f.x += dx / d * step; f.y += dy / d * step; }
+    if (reduce || window.__winterFast) { f.x = to.x; f.y = to.y; f.walk = false; const act = V3.actors && V3.actors.get(id); if (act && d > 0.5) { act.x = f.x; act.z = f.y; } } else if (d > 0.01) { f.x += dx / d * step; f.y += dy / d * step; }
     f.in = !!to.in && !f.walk || !!to.gone;
-    D.set(id, { x: f.x, y: f.y, stop: { x: f.x, y: f.y, pose: f.in ? 'inside' : !f.walk && to.pose || 'stand', doing: f.in ? 'sleep' : 'walk' } });
+    D.set(id, { x: f.x, y: f.y, stop: { x: f.x, y: f.y, pose: f.in ? 'inside' : !f.walk && to.pose || 'stand', doing: f.in ? 'sleep' : 'walk', arm: to.arm, load: to.load } });
     const act = V3.actors && V3.actors.get(id); if (act && !f.walk && to.look) act.yaw = lerpAngle3D(act.yaw, Math.atan2(to.look.x - act.x, to.look.y - act.z), 1 - Math.exp(-dt * 5));
   }
   for (const id of [...D.keys()]) if (!WTN.goals.has(id)) { D.delete(id); WTN.fig.delete(id); }
 }
 // one frame of the village at an hour of its own: the hour, the sky, the fire and the clock's switches are lent and given back
 function townLend(now, { g, h, light, sky, fire, glow, who }) {
-  const keep = [S.minute, S.weather, S.rites, dayWatch, dailyNight, effectiveMode, playing, sel, follow, F], near = V3.cam.near, heat = g && g.heat, rings = V3.riteRings, scene = DAY_SCENE.render3D;
+  const all = S.agents, keep = [S.minute, S.weather, S.rites, S.wars, dayWatch, dailyNight, effectiveMode, playing, sel, follow, F], near = V3.cam.near, heat = g && g.heat, rings = V3.riteRings, scene = DAY_SCENE.render3D;
   try {
+    if (WTN.extra) S.agents = all.concat([...WTN.extra.values()]); // figures without a name (49-stage-war) are drawn, never lived
+    S.wars = []; // the great standard of a march is a sign for the map, not for a street
     if (g) g.heat = Math.max(g.heat || 0, 0.5); // somebody is at home: a rushlight burns in the window even where the wood has run out
     if (fire) S.rites = [{ kind: fire.kind || 'feast', x: fire.x, y: fire.y, t: S.tick, until: S.tick + 1 }];
     V3.riteRings = null; if (rings) rings.visible = false;
@@ -56808,10 +56961,10 @@ function townLend(now, { g, h, light, sky, fire, glow, who }) {
       const near1 = Math.min(...(who || []).map(q => (q.x - p.x) * v.x + (y - p.y) * v.y + (q.y - p.z) * v.z)) - 7; V3.cam.near = Math.max(near, WTN.cam.d * 0.42, Math.min(near1, foot * 0.92)); V3.cam.updateProjectionMatrix(); townThin(who || []);
     }
     render3D(now);
-  } finally { [S.minute, S.weather, S.rites, dayWatch, dailyNight, effectiveMode, playing, sel, follow, F] = keep; if (V3.cam.near !== near) { V3.cam.near = near; V3.cam.updateProjectionMatrix(); } if (g) g.heat = heat; V3.riteRings = rings; DAY_SCENE.render3D = scene; for (const m of WTN.glow || []) m.visible = false; }
+  } finally { S.agents = all; [S.minute, S.weather, S.rites, S.wars, dayWatch, dailyNight, effectiveMode, playing, sel, follow, F] = keep; if (V3.cam.near !== near) { V3.cam.near = near; V3.cam.updateProjectionMatrix(); } if (g) g.heat = heat; V3.riteRings = rings; DAY_SCENE.render3D = scene; for (const m of WTN.glow || []) m.visible = false; }
 }
 // a scene is set: { goals, start, h, … } — another place is a cut: nobody walks across the village to it
-function townCut(s) { winTownReset(); WTN.seed = S.seed; WTN.goals = s.goals; WTN.clock = s.h; if (V3.actors) for (const id of s.goals.keys()) V3.actors.delete(id); for (const [id, p] of s.start || []) if (s.goals.has(id)) WTN.fig.set(id, { ...p }); }
+function townCut(s) { winTownReset(); WTN.seed = S.seed; WTN.goals = s.goals; WTN.extra = s.extra || null; WTN.clock = s.h; if (V3.actors) for (const id of s.goals.keys()) V3.actors.delete(id); for (const [id, p] of s.start || []) if (s.goals.has(id)) WTN.fig.set(id, { ...p }); }
 // nobody stands in a fire: the village's own pit is by the banner (60-view3d)
 function townClear(g, x, y) {
   for (const p of [{ x: g.home.x - 4.2, y: g.home.y + 3.6 }, ...(V3.bonfires || []).map(b => ({ x: b[0], y: b[2] }))]) { const d = Math.hypot(x - p.x, y - p.y); if (d < 3.4) { const k = d < 0.1 ? 0 : 3.4 / d; return k ? [p.x + (x - p.x) * k, p.y + (y - p.y) * k] : [x + 3.4, y]; } }
@@ -56845,19 +56998,19 @@ function townShow(now, s, R, el, key) {
   { const left = ((s.h - WTN.clock) % 24 + 24) % 24; if (left > 0.02 && left < 23.9) WTN.clock += fast ? left : Math.min(left, Math.max(0.6, left * 1.9) * dt); } // the sun goes only forward
   townWalk(dt); const fit = [key, innerWidth, innerHeight, Math.round(R.t / 24), Math.round(R.b / 24), Math.round(R.r)].join();
   if (fit !== WTN.fit) {
-    WTN.fit = fit; const at = new Map(ids.map(id => [id, s.goals.get(id)])); (s.pts || []).forEach((p, i) => at.set(`p${i}`, p));
+    WTN.fit = fit; const at = new Map(s.frame ? [] : ids.map(id => [id, s.goals.get(id)])); (s.frame || s.pts || []).forEach((p, i) => at.set(`p${i}`, p));
     WTN.to = winFit(at, R, s.houses, s.low ? { yaw: s.yaw, low: s.low, near: s.near || 40, px: 96, up: 190 } : { near: 74 }) || WTN.to; if (WTN.cam && (WTN.cam.yaw !== WTN.to.yaw || !WTN.cam.low !== !WTN.to.low)) WTN.cam = null;
   }
   if (!WTN.cam) WTN.cam = { ...WTN.to, d: WTN.to.d * (s.low ? 1.5 : 1.25) };
   { const k = fast ? 1 : 1 - Math.exp(-dt * 1.7); for (const q of ['x', 'z', 'd']) WTN.cam[q] += (WTN.to[q] - WTN.cam[q]) * k; }
-  townLend(now, { g: S._g.get(s.g.id || s.g), h: WTN.clock % 24, light: s.light, sky: s.sky || '', fire: s.fire, glow: s.glow, who: ids.map(id => s.goals.get(id)).filter(Boolean) }); WTN.cost = performance.now() - t0;
+  townLend(now, { g: S._g.get(s.g.id || s.g), h: WTN.clock % 24, light: s.light, sky: s.sky || '', fire: s.fire, glow: s.glow, who: s.frame || ids.map(id => s.goals.get(id)).concat(s.pts || []).filter(Boolean) }); WTN.cost = performance.now() - t0;
   if (el) el.querySelector('.wn-lines').innerHTML = townFaces(el, R, dt).join('');
 }
 function winTownFrame(now) {
   const on = winTownOn(); if (on !== WTN.on) { WTN.on = on; winDraw(); }
   if (!on) return;
   // a check in a slow browser needs the buttons more than the frames
-  if (window.__winterFast && WTN.live && now - WTN.at < Math.max(300, WTN.cost * 4)) return;
+  if (window.__winterFast && WTN.live && winIdle(now)) return;
   const dt = Math.min(0.1, Math.max(0.004, (now - WTN.at) / 1000)), v = WIN.view; WTN.at = now;
   // the sun goes only forward: a night is lived through to the morning
   const hour = winHour(v); if (!WTN.clock) WTN.clock = hour;
@@ -56913,23 +57066,32 @@ function winPath(a, b) { // a trail on the snow from one place to another
 // the portraits find their places over the heads; gives back the stems from a portrait to its person
 function townFaces(el, R, dt) {
   const L = [];
-  for (const n of el.querySelectorAll('[data-tok]')) { const id = +n.dataset.tok, a = winAt(id), w = n.offsetWidth, h = n.offsetHeight, gone = !a || WTN.goals.get(id)?.gone, o = WTN.off.get(id); n.style.visibility = gone ? 'hidden' : ''; if (!gone) L.push({ id, n, a, w, h, o, x: 0, y: 0 }); }
+  for (const n of el.querySelectorAll('[data-tok]')) { const id = +n.dataset.tok, a = winAt(id), w = n.offsetWidth, h = n.offsetHeight, goal = WTN.goals.get(id), gone = !a || goal?.gone || goal?.away && (WTN.fig.get(id)?.in || a.x < R.l || a.x > R.r || a.y > R.b), o = WTN.off.get(id); n.style.visibility = gone ? 'hidden' : ''; if (!gone) L.push({ id, n, a, w, h, o, x: 0, y: 0 }); }
   L.sort((p, q) => p.id - q.id);
-  // portraits that have parted stand still: they go back to their people only as far as nobody is in the way
-  const from = k => { for (const p of L) { p.x = p.a.x + (p.o ? p.o.x * k : 0); p.y = p.a.y - p.h / 2 - 12 + (p.o ? p.o.y * k : 0); } };
-  const free = () => L.every((p, i) => p.x - p.w / 2 >= R.l - 0.5 && p.x + p.w / 2 <= R.r + 0.5 && p.y - p.h / 2 >= R.t - 0.5 && p.y + p.h / 2 <= R.b + 0.5 && L.every((q, j) => j <= i || (p.w + q.w) / 2 + 4 <= Math.abs(p.x - q.x) || (p.h + q.h) / 2 + 4 <= Math.abs(p.y - q.y)));
-  from(0.85); if (!free()) from(1);
+  const at = p => [p.a.x, p.a.y - p.h / 2 - 12], far = p => Math.hypot(p.x - at(p)[0], p.y - at(p)[1]), sum = () => L.reduce((n, p) => n + far(p), 0);
+  const put = (p, x, y) => { p.x = Math.max(R.l + p.w / 2, Math.min(R.r - p.w / 2, x)); p.y = Math.max(R.t + p.h / 2, Math.min(R.b - p.h / 2, y)); };
+  const free = (p, gap = 4) => L.every(q => q === p || (p.w + q.w) / 2 + gap <= Math.abs(p.x - q.x) || (p.h + q.h) / 2 + gap <= Math.abs(p.y - q.y)), clean = () => L.every(p => free(p));
   // portraits push each other apart and stay inside the free part of the screen
-  for (let k = 0; k < 300; k++) { // a column that has run out of height spreads sideways: from the 40th turn the push goes both ways
-    let hit = false;
-    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
-      const p = L[i], q = L[j], ox = (p.w + q.w) / 2 + 5 - Math.abs(p.x - q.x), oy = (p.h + q.h) / 2 + 5 - Math.abs(p.y - q.y); if (ox <= 0 || oy <= 0) continue;
-      hit = true; if (k > 40 && k % 3 === 0 ? ox >= oy : ox < oy) { const s = (p.x < q.x || (p.x === q.x && p.id < q.id) ? -1 : 1) * ox * 0.52; p.x += s; q.x -= s; } else { const s = (p.y < q.y || (p.y === q.y && p.id < q.id) ? -1 : 1) * oy * 0.52; p.y += s; q.y -= s; }
+  const push = () => {
+    for (let k = 0; k < 300; k++) { // a column that has run out of height spreads sideways: from the 40th turn the push goes both ways
+      let hit = false;
+      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+        const p = L[i], q = L[j], ox = (p.w + q.w) / 2 + 5 - Math.abs(p.x - q.x), oy = (p.h + q.h) / 2 + 5 - Math.abs(p.y - q.y); if (ox <= 0 || oy <= 0) continue;
+        hit = true; if (k > 40 && k % 3 === 0 ? ox >= oy : ox < oy) { const s = (p.x < q.x || (p.x === q.x && p.id < q.id) ? -1 : 1) * ox * 0.52; p.x += s; q.x -= s; } else { const s = (p.y < q.y || (p.y === q.y && p.id < q.id) ? -1 : 1) * oy * 0.52; p.y += s; q.y -= s; }
+      }
+      for (const p of L) put(p, p.x, p.y);
+      if (!hit) break;
     }
-    for (const p of L) { p.x = Math.max(R.l + p.w / 2, Math.min(R.r - p.w / 2, p.x)); p.y = Math.max(R.t + p.h / 2, Math.min(R.b - p.h / 2, p.y)); }
-    if (!hit) break;
-  }
-  for (const p of L) WTN.off.set(p.id, { x: p.x - p.a.x, y: p.y - (p.a.y - p.h / 2 - 12) }); // the next frame begins from here, so nobody jumps from side to side
+    // still no room in the crowd: one after another takes the nearest free place
+    if (!clean()) for (const p of L) if (!free(p)) { const [x, y] = at(p), was = [p.x, p.y]; let ok = false; for (let r = 0; r < 900 && !ok; r += 16) for (let k = 0; k < 16 && !ok; k++) { put(p, x + Math.cos(k * 0.3927) * r, y + Math.sin(k * 0.3927) * r); ok = free(p, 5); } if (!ok) [p.x, p.y] = was; }
+  };
+  // as they stand now; each goes back towards his own person as far as nobody is in his way, so nobody trembles
+  for (const p of L) { const [x, y] = at(p); put(p, x + (p.o ? p.o.x : 0), y + (p.o ? p.o.y : 0)); }
+  if (!clean()) push();
+  for (const p of L) if (far(p) > 0.5) { const [x, y] = at(p), dx = p.x - x, dy = p.y - y, was = [p.x, p.y]; let ok = false; for (const k of [0, 0.3, 0.6, 0.85, 0.96]) { put(p, x + dx * k, y + dy * k); if (ok = free(p, 5)) break; } if (!ok) [p.x, p.y] = was; }
+  // people have walked away from under their portraits: everyone takes his place anew
+  { const now1 = L.map(p => [p.x, p.y]), ok = clean(), n = sum(); if (!ok || n > L.length * 12) { for (const p of L) put(p, ...at(p)); push(); if (ok && (!clean() || sum() > n * 0.8)) L.forEach((p, i) => { [p.x, p.y] = now1[i]; }); } }
+  WTN.off.clear(); for (const p of L) WTN.off.set(p.id, { x: p.x - p.a.x, y: p.y - (p.a.y - p.h / 2 - 12) }); // the next frame begins from here, so nobody jumps from side to side
   const ease = !dt || reduce || window.__winterFast ? 1 : 1 - Math.exp(-dt * 9), stem = [];
   for (const p of L) {
     const was = WTN.tok.get(p.id), o = was ? { x: was.x + (p.x - was.x) * ease, y: was.y + (p.y - was.y) * ease } : { x: p.x, y: p.y }; WTN.tok.set(p.id, o);
@@ -56938,6 +57100,7 @@ function townFaces(el, R, dt) {
   }
   return stem;
 }
+window.__labFaces = () => [...WTN.off.values()].map(o => Math.round(Math.hypot(o.x, o.y))); // how far each portrait stands from its person
 function winTownPlace(dt = 0) {
   const el = winRoot().querySelector('.wn-town'); if (!el || WTN.seed !== S.seed) return;
   const stem = townFaces(el, winFree(), dt);
@@ -56957,6 +57120,8 @@ function winSound(k) {
   else if (k === 'gather') for (let i = 0; i < 3; i++) vsKnock(0, 0.3, t + i * 0.8, 62, 260);
   else if (k === 'yes') vsKnock(0.5, 0.26, t, 130, 700); else if (k === 'no') vsKnock(-0.5, 0.26, t, 70, 320);
   else if (k === 'owl') vsOwl(-0.4);
+  else if (k === 'march') for (let i = 0; i < 10; i++) vsKnock((i % 3) * 0.25 - 0.25, 0.1, t + i * 0.34, 74, 420); // many feet
+  else if (k === 'clash') for (let i = 0; i < 7; i++) vsKnock((i % 4) * 0.4 - 0.6, 0.2 - i * 0.012, t + i * 0.19 + (i % 3) * 0.05, i % 2 ? 210 : 330, i % 2 ? 1500 : 2900); // wood on wood, iron on wood
 }
 /* ---------- «Одна зима»: the table of the short game (docs/ONE_WINTER.md) ---------- */
 // One screen: on the left the village itself in 3D (49-winter-town) or, by the player's choice and where there is no 3D,
@@ -57499,7 +57664,7 @@ function wooRoads(v) {
 function wooTownFrame(now) {
   const on = wooTownOn(); if (on !== WOT.on) { wooDraw(); if (!on) return; }
   const s = WOT.set; if (!on || !s) return;
-  if (window.__winterFast && WOT.live && now - WTN.at < Math.max(300, WTN.cost * 4)) return;
+  if (window.__winterFast && WOT.live && winIdle(now)) return;
   const el = wooRoot(), t = el.querySelector('.wn-town'), flames = V3.flameAt; if (WOT.mesh) WOT.mesh.visible = false;
   let mine = 0; if (s.table) { mine = V3.flameAt = [...(flames || []), ...wooTableMesh(s.table)]; V3.lamps = [[s.table.x, gh(s.table.x, s.table.y) + 2.2, s.table.y, 0.9]]; } // and the light of its candles
   try { townShow(now, s, winFree(el), t, `${s.key},${s.cast.length}`); } finally { if (V3.flameAt === mine) V3.flameAt = flames; V3.lamps = null; } // fires built anew in this very frame stay
@@ -60866,10 +61031,14 @@ function render3D(now) {
   if (typeof separateVillagerActors3D === 'function') separateVillagerActors3D(stepped, dt);
 
   // Pass 2: Emit instanced villager meshes, tools (axe/hoe), wood chips & carried loads
+  V3.dummy.rotation.order = 'YXZ'; // a lean and a swing go where the person looks, not always to one side of the world
   for (let i = 0; i < stepped.length && vi < maxB; i++) {
     const { a, g, plan, life, aboard, act } = stepped[i];
     const s = (a.role === 'leader' ? 1.14 : 1) * figureScale;
-    const px3 = act.x, pz3 = act.z;
+    // a set scene of war (49-stage-war): a thrust of the spear, raised arms, one who has fallen
+    const war = !!(a.war || life.arm), fight = life.pose === 'fight', cheer = life.pose === 'cheer';
+    const hit = !fight ? 0 : reduce ? 0.35 : Math.max(0, Math.sin(now * 0.0056 + a.id * 2.4)) ** 3;
+    const px3 = act.x + Math.sin(act.yaw) * hit * 1.5 * s, pz3 = act.z + Math.cos(act.yaw) * hit * 1.5 * s;
     const y = aboard ? WATER_Y + 0.65 : gh(px3, pz3);
 
     if (act.hidden) {
@@ -60885,6 +61054,12 @@ function render3D(now) {
     if (useFrustum && a.id !== sel && !V3.frustum.containsPoint(V3.pt.set(px3, y + 3, pz3))) continue;
 
     V3.personFade = life.alpha ?? 1;
+    if (life.pose === 'fallen') { // lies where he fell, face down
+      const w = act.yaw, sx = Math.sin(w), sz = Math.cos(w), q = 1.46, g3 = g ? g.hue : 0, c3 = new THREE.Color([0xb27b4b, 0x7c6044, 0xc49c62, 0x5c744c, 0x9c5644, 0x6a7c8c, 0xd0be9c][Math.abs(a.id) % 7]).lerp(new THREE.Color().setHSL(((g3 % 360) + 360) % 360 / 360, 0.4, 0.34), 0.5), at = (up, side) => [act.x + sx * up * s + sz * side * s, y + 0.85 * s, act.z + sz * up * s - sx * side * s];
+      setInst3(V3.bodies, vi, ...at(0, 0), s, s, s, w, q, 0); setInst3(V3.heads, vi, ...at(6.1, 0.3), s, s, s, w + 0.5, q, 0); V3.bodies.setColorAt(vi, c3); V3.heads.setColorAt(vi, new THREE.Color(0xe6b890)); V3.ids[vi] = a.id; vi++;
+      if (V3.arms && V3.legs) { for (const [d, k] of [[-1, 2.6], [1, 0.4]]) { setInst3(V3.arms, ar, ...at(4.6, 1.24 * d), s, s, s, w, q - k, 0.5 * d); V3.arms.setColorAt(ar++, c3); setInst3(V3.legs, lg++, ...at(2.15, 0.6 * d), s, s, s, w, q, 0.16 * d); } }
+      continue;
+    }
     const seated = !aboard && life.pose === 'sit';
     const chopping = !seated && !aboard && !!act.chopping;
     const digging = !seated && !aboard && !chopping && !!act.digging;
@@ -60893,7 +61068,7 @@ function render3D(now) {
     const wMix = reduce || seated || chopping || digging ? 0 : (act.walkMix || 0);
     const bob = wMix > 0.02 ? Math.abs(Math.sin(act.phase)) * 0.18 * s * wMix : 0;
     const sway = wMix > 0.02 ? Math.sin(act.phase) * 0.042 * wMix : 0;
-    const bodyPitch = chop ? chop.bodyPitch : (dig ? dig.bodyPitch : 0);
+    const bodyPitch = chop ? chop.bodyPitch : dig ? dig.bodyPitch : fight ? 0.08 + hit * 0.3 : 0;
     const yaw = act.yaw;
     // A short glance, an answer, then stillness. Keep the head and hat
     // together. The presentation clock never advances a paused visit.
@@ -60919,11 +61094,11 @@ function render3D(now) {
       : a.captive
         ? new THREE.Color(0x746254)
         : g
-          ? new THREE.Color(woolHex).lerp(new THREE.Color().setHSL(((gHue % 360) + 360) % 360 / 360, a.war ? 0.48 : 0.34, a.war ? 0.38 : 0.46), a.war ? 0.58 : 0.26)
+          ? new THREE.Color(woolHex).lerp(new THREE.Color().setHSL(((gHue % 360) + 360) % 360 / 360, war ? 0.48 : 0.34, war ? 0.38 : 0.46), war ? 0.58 : 0.26)
           : new THREE.Color(woolHex);
     V3.bodies.setColorAt(vi, col);
     // Warm skin tone (contrasts naturally with baked chestnut hair cap in villager.glb!)
-    V3.heads.setColorAt(vi, a.war ? new THREE.Color(0xb84638) : new THREE.Color(0xe6b890).lerp(col, 0.04));
+    V3.heads.setColorAt(vi, a.war && !life.arm ? new THREE.Color(0xb84638) : new THREE.Color(0xe6b890).lerp(col, 0.04)); // from afar a war band is seen by its red heads; close by they are people
     if (a.id === sel) {
       selFound = true;
       V3.selRing.visible = true;
@@ -60935,13 +61110,13 @@ function render3D(now) {
     vi++;
     const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
     // Stage C2: Distinct role silhouettes (warriors/guards with round shield & spear, leader/priest/merchant cloaks, helmets & winter fur caps!)
-    const isWar = !!(a.war || a.job === 'guard');
+    const isWar = war || a.job === 'guard';
     const isLeader = a.role === 'leader';
     const isPriest = a.job === 'pray';
     const isMerchant = !!(a.car || a.job === 'trade');
-    if (lod >= 1 && !seated && !aboard) {
+    if (lod >= 1 && !seated && !aboard && !(life.load && !war)) {
       if (isWar && V3.wGear && wg < 400) {
-        setInst3(V3.wGear, wg++, px3, y + bob, pz3, s, s, s, yaw, 0, sway);
+        setInst3(V3.wGear, wg++, px3, y + bob + (cheer ? 1.1 * s : 0), pz3, s, s, s, yaw, fight ? 0.12 + hit * 0.42 : 0, sway);
       }
       if ((isLeader || isPriest || isMerchant) && V3.cloaks && cl < 260) {
         setInst3(V3.cloaks, cl, px3, y + bob, pz3, s, s, s, yaw, 0, sway * 0.8);
@@ -61003,7 +61178,7 @@ function render3D(now) {
     if (lod >= 1 && !seated && !chopping && !digging && !act.fishing) {
       const delivering = typeof isDeliveringWood === 'function' && isDeliveringWood(plan, S.minute);
       const carryingFish = typeof isCarryingFish === 'function' && isCarryingFish(plan, S.minute);
-      cargo = delivering ? 'wood' : carryingFish ? 'food' : (a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null);
+      cargo = life.load !== undefined ? life.load : delivering ? 'wood' : carryingFish ? 'food' : (a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null);
       if (cargo === 'wood' && cw < 600) {
         if (V3.propsGLB) setInst3(V3.cargoW, cw++, px3 + rx * 1.05 * s, y + 4.45 * s + bob, pz3 + rz * 1.05 * s, 0.92 * s, 0.92 * s, 0.92 * s, yaw + 1.48, 0, 0.14);
         else setInst3(V3.cargoW, cw++, px3 + rx * 0.95 * s, y + 4.3 * s + bob, pz3 + rz * 0.95 * s, 0.55 * s, 0.48 * s, 0.48 * s, yaw + 1.45, 0, 0.16);
@@ -61051,6 +61226,10 @@ function render3D(now) {
         lArmR = 0.24; rArmR = -0.24;
       } else if (carryBucket) {
         rArmP = -0.22; rArmR = 0.24;
+      } else if (cheer) {
+        const up = reduce ? 0 : Math.sin(now * 0.008 + a.id) * 0.16; lArmP = -2.7 + up; rArmP = -2.8 - up;
+      } else if (fight) {
+        lArmP = -1.05; rArmP = -0.8 - hit * 0.7; lArmR = 0.2;
       } else if (domestic) {
         const rest = seated ? -0.62 : -0.10;
         lArmP = rest - gesture.left;
@@ -61108,6 +61287,7 @@ function render3D(now) {
       vi++;
     }
   }
+  V3.dummy.rotation.order = 'XYZ';
   V3.personFade = 1;
   for (const attr of V3.fadePools) attr.needsUpdate = true;
   if (!selFound) {

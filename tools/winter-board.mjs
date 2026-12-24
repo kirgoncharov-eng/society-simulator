@@ -20,6 +20,8 @@ export async function boardClean(page, where, need, panels) {
       if (walls.some(w => on(r, w, 4))) out.push(name(all[i]) + ' под панелью');
       R.forEach((q, j) => { if (j > i && on(r, q, 8)) out.push(`${name(all[i])} и ${name(all[j])} друг на друге`); });
     });
+    // a portrait stands over its own person: in a crowd a little aside, never half a screen away
+    const far = window.__labFaces(), mean = far.reduce((n, d) => n + d, 0) / Math.max(1, far.length); if (mean > 110) out.push(`портреты далеко от людей: в среднем ${Math.round(mean)}, дальше всех ${Math.max(...far)}`);
     return out;
   }, [need, panels]);
   assert.deepEqual(bad, [], `${where}: люди на поле`);
