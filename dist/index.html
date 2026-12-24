@@ -31448,9 +31448,8 @@ function wnArgFx(S, W, k) {
     let d = T[p.t] || 0;
     if (k === 'double' && W.prom.some(x => x.id === id && !x.out && wnClash(W, x.w, id).length)) d = -3;
     if (k === 'bread' && p.w === 'bread' && !p.done) d = -1;
-    // what was done for him in winter holds him now; one who leans to you by a hair and is tied by nothing sways at any word
-    const held = wnTies(S, W, id).length;
-    if (d < 0 && held && p.v > 0) d += 1; else if (p.v === 1 && d <= 0 && !held) d -= 1;
+    // one who leans to you by a hair and is tied by nothing sways at any word
+    if (p.v === 1 && d <= 0 && !wnTies(S, W, id).length) d -= 1;
     if (d) out.push([id, d]);
   }
   return out;
@@ -31471,7 +31470,7 @@ function wnReplies(S, W) {
   // grain kept till spring feeds as many yards as there are sacks; who asked for it in winter and got nothing remembers that
   if (W.grain >= WN_OPEN && !used('grain')) {
     const need = id => { const p = P[id]; return p.v >= 3 ? 0 : p.w === 'bread' && !p.done ? (p.kW ? 1 : 3) : p.t === 'greedy' ? 3 : p.t === 'coward' || p.v === 0 && p.t !== 'proud' ? 1 : 0; };
-    const n = Math.min(3, Math.floor(W.grain / 3)), l = vs.map(id => [id, need(id)]).filter(x => x[1]).sort((p, q) => q[1] - p[1] || Math.abs(P[p[0]].v) - Math.abs(P[q[0]].v) || p[0] - q[0]).slice(0, n);
+    const n = Math.floor(W.grain / 3), l = vs.map(id => [id, need(id)]).filter(x => x[1]).sort((p, q) => q[1] - p[1] || Math.abs(P[p[0]].v) - Math.abs(P[q[0]].v) || p[0] - q[0]).slice(0, n);
     add('grain', WN_REPLY.grain.label, l, { cost: W.grain, note: `отдадите всё, хватит на ${n} ${n === 1 ? 'двор' : n < 5 ? 'двора' : 'дворов'}`, late: (l.find(([id]) => P[id].kW && P[id].w === 'bread' && !P[id].done) || [0])[0] });
   }
   if (P[W.ear].kS && !wnTurned(W) && !used('ear') && wnA(S, W.ear)) add('ear', `${WN_REPLY.ear.label}: ${wnA(S, W.ear).name}`, vs.filter(id => id !== W.ear).map(id => [id, wnBy(P[id].t, { proud: 1, fair: 2, loyal: 1 }, P[id].v === 0 ? 1 : 0)]), { note: 'никто не любит, когда за ним следят' });
