@@ -76,7 +76,8 @@ function check(S, a, seed, tot) {
     if (D.want && D.want.k === 'waver') assert.ok(G && G.list.some(y => y.id === id && y.side === 'waver'), `${at} ${m.name}: wavers, but not at the gathering`);
     // 3. every deed that can be done is taken
     for (const x of D.acts) {
-      tot.kinds[x.cmd || x.deal] = (tot.kinds[x.cmd || x.deal] || 0) + 1;
+      tot.kinds[x.cmd || x.deal || x.k] = (tot.kinds[x.cmd || x.deal || x.k] || 0) + 1;
+      if (x.k === 'winter') { const W = SIM.restore(SIM.serialize(S)), q = SIM.winterBegin(W); assert.ok(!x.ok || q.ok, `${at} ${m.name}: «${x.label}», but the winter does not begin: ${q.why}`); continue; } // 58-winter-camp: no order, its own table
       const o = x.ok && orderOf(x, a);
       if (!o) continue;
       const r = tryOrder(S, o);

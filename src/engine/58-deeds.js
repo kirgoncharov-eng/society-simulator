@@ -58,6 +58,7 @@ function deedActs(S, c, m) {
     sub: `За ${fem(m, 'ним', 'ней')} пойдут колеблющиеся`, why: G.vouchLeft > 0 ? '' : 'за вас уже ручаются двое' });
   // the gathering: stand against the leader, on the leader's own card
   if (P && P.L === m.id && G && g.members.length >= 4) {
+    const C = winterCan(S); if (C && C.fit) add({ k: 'winter', label: 'Собрать деревню против вождя', ok: C.ok, sub: `Восемь недель до схода. Нужны ${C.need} из ${C.of}`, why: C.why });
     add({ k: 'sure', cmd: 'challenge', label: 'Выйти против вождя', ok: !P.cool, risky: !G.win,
       sub: `За вас ${G.n} из ${G.of}, нужно ${G.needN}${G.win ? ': власть ваша' : ': сейчас проиграете'}`, why: P.cool ? `после переворота деревня не пойдёт за новым ещё ${Math.ceil(P.cool)} ${pl(Math.ceil(P.cool), 'день', 'дня', 'дней')}` : '' });
   }

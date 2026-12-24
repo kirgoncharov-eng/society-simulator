@@ -37,6 +37,7 @@ function orderOf(S, x, a) {
   if (x.k === 'cmd') { const args = { by: a.id }; if (x.arg === 'stop') args.stop = true; else if (x.cmd === 'promise' || x.cmd === 'chief') args.k = x.arg; else if (x.cmd === 'give') args.v = x.arg; else if (x.arg != null) args.to = x.arg; return { kind: x.cmd, args }; }
   if (x.k === 'share') return { kind: 'share', args: { by: a.id, lvl: x.lvl } };
   if (x.k === 'sure') return { kind: x.cmd, args: { by: a.id } };
+  if (x.k === 'oath') return { kind: 'oathkeep', args: { by: a.id, id: x.id, to: (S.oaths || []).find(o => o.id === x.id).to } }; // a promise of the winter
   return null; // a form, the forest on the map, the hero's sheet
 }
 function tryOrder(S, o) {
@@ -74,7 +75,7 @@ function check(S, a, seed, tot) {
   const H = S.hero, g = a.group && S._g.get(a.group), at = `${seed} д${S.tick}`;
   for (const A of cards) {
     tot.cards++; tot.keys[A.key] = (tot.keys[A.key] || 0) + 1;
-    const all = [A.title, A.goal, A.block, A.note, ...A.acts.map(x => x.label), ...(A.threats || []).flatMap(t => [t.text, t.act.label])].filter(x => x != null).join(' · ');
+    const all = [A.title, A.goal, A.block, A.note, ...A.acts.map(x => x.label), ...(A.threats || []).flatMap(t => [t.text, t.act && t.act.label])].filter(x => x != null).join(' · ');
     // 1. the card is whole
     assert.ok(A.title, `${at}: a card without a title`);
     assert.ok(!BAD.test(all), `${at} ${A.key}: «${all}»`);
@@ -85,7 +86,13 @@ function check(S, a, seed, tot) {
     if (A.key !== 'road' && A.key !== 'free') assert.ok(A.open.some(o => o.key === A.key), `${at}: «${A.key}» is not among the open aims`);
     // 2. the numbers are the engine's
     if (A.key === 'power' && !/переворота/.test(A.block)) {
-      const G = SIM.heroGathering(S);
+      const G = SIM.heroGathering(S), C = SIM.winterCan(S);
+      // «Зима против вождя»: where the place is won in winter the card speaks of it — with the very numbers its page will show
+      if (C && C.fit) {
+        if (C.ok) assert.ok(A.block.includes(`встать ${C.need} из ${C.of}`) && A.acts[0].k === 'winter', `${at}: the winter may be begun, but «${A.block}» / ${A.acts.map(x => x.label)}`);
+        else assert.ok(A.block.includes(C.why) && A.note.includes(`На вашей стороне ${C.friends} из ${C.of}`) && !A.acts.some(x => x.k === 'winter'), `${at}: «${A.block}» / «${A.note}» vs winter ${JSON.stringify(C)}`);
+        tot.winter = (tot.winter || 0) + 1;
+      } else
       // Разбор 1: enough votes is no obstacle — the aim says so in a note
       if (G.win) assert.ok(!A.block && A.note.includes(`нужно ${G.needN} из ${G.of}, за вас ${G.n}`), `${at}: enough votes, but «${A.block}» / «${A.note}»`);
       else assert.ok(A.block.includes(`Нужно ${G.needN} `) && A.block.includes(`из ${G.of}, у вас ${G.n}.`), `${at}: «${A.block}» vs gathering ${G.n}/${G.needN} of ${G.of}`);
@@ -109,7 +116,8 @@ function check(S, a, seed, tot) {
     }
     if (A.key === 'spouse' && /Вождь не уходит/.test(A.block)) assert.equal(S._g.get(a.group).leader, a.id, `${at}: «${A.block}» for one who is no chief`);
     // 3. every deed is an order the engine takes
-    for (const x of [...A.acts, ...(A.threats || []).map(t => t.act)]) {
+    for (const x of [...A.acts, ...(A.threats || []).map(t => t.act).filter(Boolean)]) {
+      if (x.k === 'winter') { const W = SIM.restore(SIM.serialize(S)), q = SIM.winterBegin(W); assert.ok(q.ok, `${at}: «${x.label}», but the winter does not begin: ${q.why}`); continue; } // 58-winter-camp: no order, its own table
       const o = orderOf(S, x, a);
       if (!o) { assert.ok(['form', 'pick', 'forest', 'open'].includes(x.k), `${at}: a deed of no kind ${x.k}`); continue; }
       const r = tryOrder(S, o);
