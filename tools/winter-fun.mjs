@@ -1,6 +1,6 @@
 // Косвенные признаки интереса в «Одной зиме» (docs/ONE_WINTER.md): на каждом решении партии пробуем каждый ход и много раз
 // доигрываем до схода. Видно, какие ходы очевидны, какие ничего не меняют, когда партия решена и живёт ли развязка.
-// Это прибор, а не приговор: порогов нет, числа шумят на 3–5 пунктов. В npm test не входит.
+// Это прибор, а не приговор: порогов нет, числа шумят на 5 пунктов и больше. В npm test не входит.
 // node tools/winter-fun.mjs [партий на деревню=12] [доигрываний на ход=8]   (около минуты на четырёх ядрах)
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { createRequire } from 'node:module';
@@ -78,6 +78,7 @@ console.log('лучший ход днём:',mean('day'));console.log('лучши
 const call=dn.filter(d=>d.ph==='day'&&d.top.some(t=>t[1]==='call'));console.log('созвать сход при большинстве: шанс победы',pct(avg(call.map(d=>d.top.find(t=>t[1]==='call')[2]))),'случаев',call.length,'первая неделя, когда можно',avg(G.map(g=>(g.dec.find(d=>d.ph==='day'&&d.wk>=3&&d.firm>=d.need)||{wk:9}).wk)).toFixed(1));
 let dead=[],sw=[];for(const g of G){const t=g.dec.map(d=>[d.wk,d.took??d.mean]);let k=t.length;while(k>0&&(g.won?t[k-1][1]>=.9:t[k-1][1]<=.1))k--;dead.push(k<t.length?t[k][0]:9);let s=0;for(let i=1;i<t.length;i++)if(Math.abs(t[i][1]-t[i-1][1])>=.2)s++;sw.push(s);}
 console.log('исход ясен с недели (9 = до самого голосования):',avg(dead).toFixed(1),' решено к 5-й неделе:',pct(dead.filter(x=>x<=5).length/G.length),' открыто до схода:',pct(dead.filter(x=>x>=8).length/G.length));
+{const t=G.map(g=>{const l=g.dec.filter(d=>d.ph!=='event');let k=l.length;while(k>0&&(best(l[k-1])<.1||l[k-1].low>.9||l[k-1].mean>.93))k--;return l.length-k;});console.log('пустых решений подряд в конце партии:',avg(t).toFixed(1),' партий, где их больше четырёх:',pct(t.filter(x=>x>4).length/G.length));}
 console.log('крутых поворотов (шанс меняется на 20+) за партию:',avg(sw).toFixed(1));
 for(let w=1;w<=8;w++){const l=dn.filter(d=>d.wk===w);if(l.length)console.log(' неделя',w,'мёртвых',pct(l.filter(d=>!live.includes(d)).length/l.length),'важность',pct(avg(l.map(d=>best(d)-d.mean))),'вариантов',avg(l.map(d=>d.n)).toFixed(0));}
 const ev=G.flatMap(g=>g.dec.filter(d=>d.ph==='event'));const eo={};for(const d of ev){const k=d.op;for(const t of d.top){(eo[t[1]]=eo[t[1]]||[]).push(t[2]-d.top[0][2]);}}console.log('события, отставание ответа от лучшего:',Object.entries(eo).map(([k,l])=>k+' '+pct(avg(l))+'('+l.length+')').join(', '));
