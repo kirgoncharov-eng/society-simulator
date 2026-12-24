@@ -38,7 +38,7 @@ async function run(name, { opt, place, id, play, seed }) {
   // leaves the three columns from the start
   let town = name === 'ipad'; if (town) { await page.evaluate(() => document.getElementById('v3d').click()); await page.waitForTimeout(1500); }
   await click('#campAim [data-winter-open]'); await click('[data-wn=begin]'); await page.waitForFunction(() => window.__labWinter.stage() === 'play'); await shot('day');
-  let v0 = await page.evaluate(() => window.__labWinter.view()); assert.ok(v0.camp && v0.need === c.need && v0.for >= c.warm && v0.grain === c.grain, `${name}: зима началась не с тем, что обещано на странице`);
+  let v0 = await page.evaluate(() => window.__labWinter.view()); assert.ok(v0.camp && v0.need === c.need && v0.for === c.start && v0.grain === c.grain, `${name}: зима началась не с тем, что обещано на странице`);
   for (let i = 0; i < 110; i++) {
     const q = await page.evaluate(() => ({ s: window.__labWinter.stage(), busy: window.__labWinter.busy(), v: window.__labWinter.view(), over: !!document.querySelector('.wn-res') })), v = q.v;
     if (q.busy) { await page.waitForTimeout(150); continue; } if (q.s === 'end') break;
@@ -80,7 +80,7 @@ async function quit(name, { opt, place, id }) {
   await click('#card [data-winter-open]'); await click('[data-wn=begin]'); await page.waitForFunction(() => window.__labWinter.stage() === 'play');
   const m = await page.evaluate(() => window.__labWinter.view()).then(v => move(v, die(1), 'honest')); await click(`[data-wn="pick:${m.to}"]`); await click(`.wn-side [data-wn="act:${m.op}:${m.to}"]`);
   const was = await page.evaluate(async () => { await window.__labStore().saveSlot('winter-check'); const v = window.__labWinter.view(); return [v.week, v.ph, v.for, v.grain]; });
-  await page.goto(url); await page.waitForSelector('[data-ts=continue]', { state: 'visible', timeout: 90000 }); await click('[data-ts=continue]'); await click('[data-ts-load="winter-check"]'); await page.waitForFunction(() => window.__labWinter.stage() === 'play', null, { timeout: 20000 });
+  await page.goto(url); await page.waitForSelector('[data-ts=continue]', { state: 'visible', timeout: 90000 }); await click('#tsMore'); await click('[data-ts-load="winter-check"]'); await page.waitForFunction(() => window.__labWinter.stage() === 'play', null, { timeout: 20000 });
   assert.deepEqual(await page.evaluate(() => { const v = window.__labWinter.view(); return [v.week, v.ph, v.for, v.grain]; }), was, `${name}: после загрузки зима другая`);
   await click('.wn-top [data-wn=exit], [data-wn=exit]'); if (shots) await page.screenshot({ path: `${shots}/${name}-ask.png` }); await click('.wn-over [data-wn=quit]'); await page.waitForFunction(() => window.__labWinter.stage() === 'end'); if (shots) await page.screenshot({ path: `${shots}/${name}-end.png` });
   await click('[data-wn=live]'); await page.waitForFunction(() => !document.body.classList.contains('winter-on')); await page.waitForTimeout(1800);

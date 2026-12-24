@@ -80,11 +80,11 @@ const CAMP_MODALS = (() => {
   function extractCostBadge(text) {
     const s = String(text || '');
     const mLogs = s.match(/(\d+(?:[.,]\d+)?)\s*(?:воз[а-я]*\s+)?бр[её]в[а-я]*/i);
-    if (mLogs) return { text: `${mLogs[1]} ${ruPl(mLogs[1], 'бревно', 'бревна', 'брёвен')}`, tone: 'wood' };
+    if (mLogs) return { text: `${mLogs[1]} ${ruPl(mLogs[1], 'воз', 'воза', 'возов')} леса`, tone: 'wood' };
     const mGrain = s.match(/(?:по\s+|за\s+|нужно\s+|отдать\s+)?(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i);
     if (mGrain) return { text: `${mGrain[1]} ${ruPl(mGrain[1], 'мера', 'меры', 'мер')}`, tone: 'grain' };
     const mDis = s.match(/недовольн[а-я]*\s+(\d+\s*из\s*\d+)/i);
-    if (mDis) return { text: `недов. ${mDis[1]}`, tone: 'neutral' };
+    if (mDis) return /^0/.test(mDis[1]) ? null : { text: `недовольны ${mDis[1]}`, tone: 'neutral' };
     if (/зимой не строят/i.test(s)) return { text: 'с весны', tone: 'cold' };
     if (/бесплат|без потерь|миром/i.test(s)) return { text: 'миром', tone: 'good' };
     return null;
@@ -168,7 +168,7 @@ const CAMP_MODALS = (() => {
       if (b[0] === 'rival') return { label: who.sex === 'f' ? 'Ваша соперница' : 'Ваш соперник', tone: 'bad', mood: 'foe', note: bondNote(b) };
       if (b[0] === 'friend' || b[0] === 'sworn') return { label: b[0] === 'sworn' ? (who.sex === 'f' ? 'Названая сестра' : 'Названый брат') : who.sex === 'f' ? 'Ваша подруга' : 'Ваш друг', tone: 'good', mood: 'friend', note: bondNote(b) };
       if (b[0] === 'love') return { label: 'Возлюбленные', tone: 'gold', mood: 'friend', note: bondNote(b) };
-      if (b[0] === 'debt') return { label: 'Связан долгом', tone: 'warn', mood: 'neutral', note: bondNote(b) };
+      if (b[0] === 'debt') return { label: !(who.bonds && who.bonds[h.id]) ? 'Вы в долгу' : who.sex === 'f' ? 'Обязана вам' : 'Обязан вам', tone: 'warn', mood: 'neutral', note: bondNote(b) };
     }
     const t = (who.trust && who.trust[h.id]) || 0;
     if (t <= -0.15) return { label: who.sex === 'f' ? 'Недоверчива к вам' : 'Недоверчив к вам', tone: 'bad', mood: 'foe' };
@@ -193,10 +193,11 @@ const CAMP_MODALS = (() => {
 
   function seasonChoiceOptionsHtml(x, isPlace) {
     const useGrid = !isPlace && x.opts.length >= 3;
-    const h = heroA();
-    const optsHtml = x.opts.map(([k, label, then], idx) => {
+    const h = heroA(), first = seasonFirst(x, h);
+    const cards = x.opts.map(([k, label, then], idx) => {
       let badge = extractCostBadge(then);
-      if (x.k === 'season' && k === 'roof' && !badge) { // ИВ0: the stage of his own house, as on the HUD
+      if (x.k === 'season' && k === 'raid') { const w = String(then).match(/(перевес за вами|силы скорее за вами|силы почти равны|они сильнее)/); badge = w ? { text: w[1], tone: 'neutral' } : null; } // the grain named there is theirs, not a price
+      if (x.k === 'season' && k === 'roof') { // ИВ0: the stage of his own house, as on the HUD
         const rr = heroRoofWords().r, b = rr && rr.live !== 'own' ? rr.build : null;
         if (b) badge = { text: b.stage === 'ready' ? 'изба готова' : b.stage === 'frame' ? `сруб ${b.pct}\u00A0%` : b.stage === 'enough' ? 'леса хватает' : `${b.logs.toFixed(1).replace('.', ',')}/${b.need} возов`, tone: 'wood' };
         else if (rr && rr.live !== 'own') badge = { text: 'первая крыша', tone: 'wood' };
@@ -210,8 +211,19 @@ const CAMP_MODALS = (() => {
         </div>
         ${then ? `<span class="cm-co-sub">${esc(then)}</span>` : ''}
       </button>`;
-    }).join('');
-    return { useGrid, optsHtml };
+    });
+    if (!first) return { useGrid, optsHtml: cards.join('') };
+    // a wall of ten cards is no choice: the four that matter now, the rest one press away
+    const rest = cards.filter((c, i) => !first.has(x.opts[i][0]));
+    return { useGrid, optsHtml: cards.filter((c, i) => first.has(x.opts[i][0])).join(''), moreHtml: `<details class="cm-more"><summary>Ещё ${rest.length} ${ruPl(rest.length, 'дело', 'дела', 'дел')} на выбор</summary><div class="cm-grid">${rest.join('')}</div></details>` };
+  }
+
+  // the season's works that matter to this hero now; null when there are few enough to show them all
+  function seasonFirst(x, h) {
+    if (x.k !== 'season' || x.opts.length < 7) return null;
+    const has = k => x.opts.some(o => o[0] === k), low = h && h.wealth < 3;
+    const order = [x.def, 'hostWork', low && 'hunt', has('pairRoof') ? 'pairRoof' : 'roof', 'peace', 'raid', 'canvass', 'court', 'field', 'build', 'trade', 'learn', 'guard', 'hunt', 'elder', 'help'];
+    return new Set(order.filter(k => k && has(k)).filter((k, i, l) => l.indexOf(k) === i).slice(0, 4));
   }
 
   function heroEnergyWords(a) {
@@ -449,7 +461,7 @@ const CAMP_MODALS = (() => {
       const keepHtml = x.k === 'season'
         ? `<label class="cm-keep"><input type="checkbox" id="askKeep"${CHOICE.keep ? ' checked' : ''}><span><b>Не спрашивать каждый сезон</b> — продолжать это дело, пока не случится беда или не кончится зерно</span></label>`
         : '';
-      const { useGrid, optsHtml } = seasonChoiceOptionsHtml(x, isPlace);
+      const { useGrid, optsHtml, moreHtml } = seasonChoiceOptionsHtml(x, isPlace);
       const sceneBanner = !isPlace && typeof CHRONICLE_ART !== 'undefined'
         ? `<div class="cm-scene-wrap cm-scene-compact">${CHRONICLE_ART.sceneForChoice(x, S)}<span class="cm-wax-seal" aria-hidden="true">${ASK_ICON[x.k] || '❖'}</span></div>`
         : '';
@@ -474,7 +486,7 @@ const CAMP_MODALS = (() => {
         ${scPlaceBar}
         ${scCastStrip}
         ${whyList.length ? `<div class="cm-ctx">${whyList.map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}
-        <div class="${useGrid ? 'cm-grid' : 'cm-opt-stack'}">${optsHtml}</div>
+        <div class="${useGrid ? 'cm-grid' : 'cm-opt-stack'}">${optsHtml}</div>${moreHtml || ''}
         ${keepHtml}
         <div class="cm-foot">
           <span>${footDead}</span>
@@ -514,15 +526,15 @@ const CAMP_MODALS = (() => {
 
       let workSecHtml = '';
       if (x) {
-        const whyList = (x.why || []).filter(Boolean);
-        const { useGrid, optsHtml } = seasonChoiceOptionsHtml(x, false);
+        const whyList = (x.why || []).filter(Boolean).map(w => w.replace(/^ваш запас — [^;]+; /, '')); // his grain stands in the strip above
+        const { useGrid, optsHtml, moreHtml } = seasonChoiceOptionsHtml(x, false);
         const keepHtml = x.k === 'season'
           ? `<label class="cm-keep"><input type="checkbox" id="askKeep"${CHOICE.keep ? ' checked' : ''}><span><b>Не спрашивать каждый сезон</b> — продолжать это дело, пока не случится беда или не кончится зерно</span></label>`
           : '';
         workSecHtml = `<div class="cm-sec cm-council-work">
           <span class="cm-kicker">${esc(x.title || 'Дело на сезон')}</span>
           ${whyList.length ? `<div class="cm-ctx">${whyList.map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}
-          <div class="${useGrid ? 'cm-grid' : 'cm-opt-stack'}">${optsHtml}</div>
+          <div class="${useGrid ? 'cm-grid' : 'cm-opt-stack'}">${optsHtml}</div>${moreHtml || ''}
           ${keepHtml}
         </div>`;
       }

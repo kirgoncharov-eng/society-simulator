@@ -648,7 +648,7 @@ function wnEnd(S, W, o) {
   } else if (o.how === 'loss' && a && L && g) {
     const ev = log(S, 'coup', `${a.name} ${fem(a, 'выходит', 'выходит')} против вождя ${wnGen(L)} на ${W.camp ? 'большом' : 'весеннем'} сходе — и проигрывает`, a.x, a.y, g.hue, { who: [a.id, L.id, ...yes.map(m => m.id)], gs: [g.id], why: sent([`за ${fem(a, 'него', 'неё')} встали ${W.tally.yes} из ${W.tally.yes + W.tally.no}`]) }).id; lev = ev;
     bond(S, L, a, W.saved ? 'rival' : 'enemy', `${fem(a, 'вышел', 'вышла')} против меня на сходе`, 0.7, false, ev); bump(L, a, -0.4); a.rep = clamp((a.rep || 0) - 0.08, -1, 1);
-    bio(S, a, 'coup', `Выходит против вождя ${wnGen(L)} и проигрывает`, ev);
+    bio(S, a, 'lawLost', `Выходит против вождя ${wnGen(L)} и проигрывает`, ev);
     after.push(W.saved ? `${L.name} ждёт, пока все выйдут. «За ребёнка — спасибо. За это — уходите с моих глаз до лета».` : `${L.name} не кричит. Обходит стол, наклоняется к вам: «Теперь моя очередь».`);
     if (yes.length) after.push(`${yes.slice(0, 3).map(m => m.name).join(', ')} ${yes.length === 1 ? 'идёт' : 'идут'} домой рядом с вами. Это ${yes.length === 1 ? 'тоже чего-то стоит' : 'уже немало'}.`);
   } else if (o.how === 'sold') { if (a && L) { a.wealth += 5; bump(L, a, 0.2); bump(a, L, 0.1); } after.push('Весной вы сидите у самого огня. Тепло. Никто не просит вас встать. Никто с вами и не разговаривает.'); }
@@ -666,8 +666,8 @@ function wnEnd(S, W, o) {
   W.name = winterName(W);
   const nm = WN_NAME[W.name];
   W.end = { how: o.how, key: W.name, all: Object.keys(WN_NAME).length - 1, name: nm[0], line: nm[1], after, promised: o.how === 'win' ? promised : [], hid, week: W.week, ...(camp && { camp: 1, ...camp }) };
-  if (camp && a) bio(S, a, 'arc', `${nm[0]}: ${nm[1]}`.replace(/[.]$/, ''), lev || undefined);
-  S.hero.asks = []; if (g && o.how !== 'win') g.coupCool = 0;
+  if (camp && a) bio(S, a, 'arc', `${nm[0]}. ${nm[1]}`.replace(/[.]$/, ''), lev || undefined);
+  S.hero.asks = []; if (W.camp) wncBack(S, o.how); if (g && o.how !== 'win') g.coupCool = 0;
   return { ok: true, end: true };
 }
 

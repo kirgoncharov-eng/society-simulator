@@ -1018,6 +1018,8 @@ body.camp-setup #cardbox{display:none!important}
   box-shadow:0 10px 26px rgba(36,26,12,.18);
 }
 .ts-slots[hidden]{display:none}
+.ts-more{align-self:center;min-height:32px;margin:-4px 0 2px;padding:2px 12px;border:0;background:none;color:#5c4830;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.ts-more[hidden]{display:none}
 .ts-slots-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font:600 13.5px "Source Serif 4",Georgia,serif;color:#3c2d1b}
 .ts-slots-hd button{min-height:24px;padding:0 8px;font-size:12px;background:transparent;border:1px solid rgba(154,114,54,.4);color:#5c4830;border-radius:6px}
 .ts-slot-row{display:flex;gap:6px;margin-bottom:6px}
@@ -2049,6 +2051,14 @@ body.camp-setup .focus.cm-wide .cm-modal{position:relative;display:flex;flex-dir
 }
 .cm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .cm-opt-stack{display:flex;flex-direction:column;gap:8px}
+.cm-more{margin-top:9px}
+.cm-more>summary{
+  list-style:none;cursor:pointer;text-align:center;padding:11px 12px;border-radius:9px;
+  border:1px dashed rgba(154,114,54,.55);font:600 13px Inter,system-ui,sans-serif;color:#6a4715;
+}
+.cm-more>summary::-webkit-details-marker{display:none}
+.cm-more>summary:hover{background:rgba(154,114,54,.10)}
+.cm-more[open]>summary{margin-bottom:9px}
 .cm-card-opt,.cm-opt-row{
   display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;
   padding:10px 12px;border-radius:9px;cursor:pointer;min-height:0;white-space:normal;
@@ -3736,6 +3746,7 @@ body.winter-on .plate{position:fixed!important;inset:0;width:100vw!important;hei
         <span>Продолжить род</span>
         <small id="tsContinueSub">Загрузить сохранение из файла</small>
       </button>
+      <button type="button" class="ts-more" id="tsMore" data-ts="slots" hidden>Другие сохранения</button>
       <div class="ts-slots" id="tsSlotsPanel" hidden>
         <div class="ts-slots-hd">
           <span>Сохранённые миры</span>
@@ -16329,7 +16340,7 @@ function woodlandView(S, g) {
 // - 2–3 deeds that move it, each an order the hero already has (a work, a command, a form).
 // Threats of the village come with a deed against them (take the family to water), or not at all. Read-only: the
 // world is never touched, and nothing here draws a random number.
-const AIM_TITLE = { water: 'Вода для семьи', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', hold: 'Удержать власть', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей' };
+const AIM_TITLE = { water: 'Вода рядом', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', hold: 'Удержать власть', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей' };
 // разбор 2: below this the season council calls the hero (58-habit); a family on so little needs bread before anything else
 const AIM_LOW = 3;
 const measN = v => { const r = Math.round(v * 10) / 10, n = Math.round(r); return `${String(r).replace('.', ',')} ${r === n ? pl(n, 'мера', 'меры', 'мер') : 'меры'}`; };
@@ -16364,13 +16375,14 @@ function aimOf(S, key, a, g) {
   const push = x => { if (x && out.acts.length < 3) out.acts.push(x); };
   if (key === 'water') {
     const sp = a.spouse && S._a.get(a.spouse);
-    out.goal = `Семье нужна вода: в «${g.name}» ${g.thirst ? 'жажда' : 'нет своего источника'}`;
+    const home = !!sp || kidsOf(S, a) > 0; // one who is alone has no family to lead away
+    out.goal = `${home ? 'Семье' : 'Вам'} нужна вода: в «${g.name}» ${g.thirst ? 'жажда' : 'нет своего источника'}`;
     if (g.leader === a.id) { out.block = 'Вы глава: глава не уходит от своих. Деревне нужен колодец или новый берег.'; return out; }
     const R = aimRefuge(S, a, g, x => !x.thirst && !!x.wsrc), yes = R.find(r => !r.why.length), near = R[0];
     if (!R.length) { out.block = 'Уходить пока некуда: деревни с водой, которая вас примет, на острове нет. Если своя деревня найдёт воду, эта забота уйдёт сама.'; return out; }
-    else if (yes === near) out.block = `Ближе всех с водой — «${yes.g.name}»: ${yes.g.members.length} человек, хлеба хватает, вашу семью${sp ? ` с ${nameCase(sp, 'instrumental')}` : ''} примут.`;
+    else if (yes === near) out.block = `Ближе всех с водой — «${yes.g.name}»: ${yes.g.members.length} человек, хлеба хватает, ${home ? `вашу семью${sp ? ` с ${nameCase(sp, 'instrumental')}` : ''}` : 'вас'} примут.`;
     else out.block = `Ближе всех с водой — «${near.g.name}», но ${near.why[0]}.${yes ? ` Примет «${yes.g.name}».` : ' Других, кто примет, нет.'}`;
-    if (yes) push({ k: 'cmd', cmd: 'move', arg: yes.g.id, label: `Увести семью в «${yes.g.name}»` });
+    if (yes) push({ k: 'cmd', cmd: 'move', arg: yes.g.id, label: home ? `Увести семью в «${yes.g.name}»` : `Уйти в «${yes.g.name}»` });
     push({ k: 'form', form: 'move', label: 'Выбрать другую деревню' });
     return out;
   }
@@ -16481,7 +16493,7 @@ function aimOf(S, key, a, g) {
     if (camp) {
       out.who = [P.L];
       if (camp.ok) {
-        out.block = `Сейчас: зима, до большого схода восемь недель. На нём за вас должны встать ${camp.need} из ${camp.of}. Начнут зиму на вашей стороне ${camp.warm}.`; out.note = null;
+        out.block = `Сейчас: зима, до большого схода восемь недель. На нём за вас должны встать ${camp.need} из ${camp.of}. Начнут зиму на вашей стороне ${camp.start}.`; out.note = null;
         push({ k: 'winter', label: 'Собрать деревню против вождя' });
       } else {
         out.block = /^(Вождя|В эту|До весны)/.test(camp.why) ? `Сейчас: собирайте своих. ${camp.why}` : camp.why;
@@ -17231,6 +17243,7 @@ const CHIEF_UNREST = 0.25;       // доля недовольных, при ко
 const CHIEF_FOE = 0.3;           // вражда с соседом, которую пора гасить
 // стройки в порядке важности для деревни (не в случайном, как на совете), и чего без них не хватает
 const CHIEF_GEN = { field: 'нового поля', granary: 'амбара', palisade: 'частокола', tower: 'вышки', fboat: 'лодки', workshop: 'мастерской', bath: 'бани', shrine: 'святилища' };
+const HER_BUILD = new Set(['tower', 'workshop', 'bath', 'fboat']); // «на неё»
 const CHIEF_BUILD_ORDER = ['field', 'granary', 'palisade', 'tower', 'fboat', 'workshop', 'bath', 'shrine'];
 function chiefBuildNeed(S, g, k) {
   const n = g.members.length, se = seasonOf(S.tick, S.climate), th = g.threat || 0;
@@ -17347,12 +17360,12 @@ function chiefPrice(S, a, g, k) {
       const left = wood - need, fam = heroFamily(S, g, a)[0], nx = g.yardNext && g.yardNext.head !== fam ? S._a.get(g.yardNext.head) : null;
       if (nx && nx.group === g.id) {
         const hw = yardNextWood(g);
-        if (now) out.push(left < hw ? `избу семье ${nameCase(nx, 'genitive')} отложат: на неё останется ${left} ${pl(left, 'бревно', 'бревна', 'брёвен')}, а нужно ${hw}` : `избу семье ${nameCase(nx, 'genitive')} начнут только после`);
+        if (now) out.push(left < hw ? `избу семье ${nameCase(nx, 'genitive')} отложат: на неё останется ${left} ${pl(left, 'воз', 'воза', 'возов')}, а нужно ${hw}` : `избу семье ${nameCase(nx, 'genitive')} начнут только после`);
         // not now: which goes first is the season's to say (a family under no roof may begin first), but the timber is one
-        else if (left < hw) out.push(`на него и на избу семье ${nameCase(nx, 'genitive')} брёвен вместе не хватит: нужно ${need} и ${hw}, в общине ${wood}`);
+        else if (left < hw) out.push(`на ${HER_BUILD.has(k) ? 'неё' : 'него'} и на избу семье ${nameCase(nx, 'genitive')} брёвен вместе не хватит: нужно ${need} и ${hw}, в общине ${wood}`);
       }
-      if (heroHomeOrdered(S, g) && left < roofCost(g)) out.push(now ? `вашу избу отложат: на неё останется ${left} ${pl(left, 'бревно', 'бревна', 'брёвен')}, а нужно ${roofCost(g)}`
-        : `на него и на вашу избу брёвен вместе не хватит: нужно ${need} и ${roofCost(g)}, в общине ${wood}`);
+      if (heroHomeOrdered(S, g) && left < roofCost(g)) out.push(now ? `вашу избу отложат: на неё останется ${left} ${pl(left, 'воз', 'воза', 'возов')}, а нужно ${roofCost(g)}`
+        : `на ${HER_BUILD.has(k) ? 'неё' : 'него'} и на вашу избу брёвен вместе не хватит: нужно ${need} и ${roofCost(g)}, в общине ${wood}`);
       const B = H && H.build && H.build.g === g.id ? H.build.k : null;
       const o = CHIEF_BUILD_ORDER.find(x => x !== k && x !== 'field' && x !== B && buildNeed(g, x) && buildNeed(g, x) <= wood && buildNeed(g, x) > left && chiefBuildNeed(S, g, x));
       if (o) out.push(`на ${BUILD_ACC[o]} брёвен уже не хватит`);
@@ -17910,7 +17923,7 @@ function askWed(S, f, m) {
     title: a === f ? `${o.name} сватается к вам` : `${o.name} хочет пойти за вас`,
     why, who: o.id, f: f.id, m: m.id, def: 'yes',
     opts: [['yes', a === f ? 'Пойти за него' : 'Жениться', 'Свадьба, общий двор, дети — род продолжится.'],
-      ['no', 'Отказать', `${o.name} обидится. Ждать другого — время уходит, а без ${a === f ? 'мужа' : 'жены'} нет наследника.`]]
+      ['no', 'Отказать', `${o.name} обидится. Ждать ${a === f ? 'другого' : 'другую'} — время уходит, а без ${a === f ? 'мужа' : 'жены'} нет наследника.`]]
   });
   return true;
 }
@@ -18128,7 +18141,7 @@ function yrsOld(o) { const n = Math.floor(o.age); return `${n} ${pl(n, 'год',
 function trustLine(a, o) {
   const b = (a.bonds && a.bonds[o.id]) || (o.bonds && o.bonds[a.id]); // ИВ0: a rival or an enemy is never «по душе» on the same card
   if (b && (b[0] === 'rival' || b[0] === 'enemy')) return `${o.name} — ${b[0] === 'enemy' ? 'ваш враг' : fem(o, 'ваш соперник', 'ваша соперница')}`;
-  const t = (a.trust && a.trust[o.id]) || 0; return t > 0.3 ? `${o.name} вам по душе` : t > 0.1 ? `вы с ${nameCase(o, 'instrumental')} ладите` : t < -0.2 ? `${o.name} вам не по душе` : t < -0.05 ? `вы с ${nameCase(o, 'instrumental')} не ладите` : `вы почти не знаете ${nameCase(o, 'accusative')}`; }
+  const t = (a.trust && a.trust[o.id]) || 0; return t > 0.3 ? `${o.name} вам по душе` : t > 0.1 ? `вы с ${nameCase(o, 'instrumental')} ладите` : t < -0.2 ? `${o.name} вам не по душе` : t < -0.05 ? `вы с ${nameCase(o, 'instrumental')} не ладите` : o.bonds && o.bonds[a.id] && o.bonds[a.id][0] === 'debt' ? `${o.name} вам ${fem(o, 'обязан', 'обязана')}` : a.bonds && a.bonds[o.id] && a.bonds[o.id][0] === 'debt' ? `вы в долгу перед ${nameCase(o, 'instrumental')}` : ((o.trust && o.trust[a.id]) || 0) > 0.2 ? `${o.name} вам доверяет` : `вы почти не знаете ${nameCase(o, 'accusative')}`; }
 function bondLine(S, a, o) { const b = bondOf(a, o); return b ? `${BOND_RU[b[0]] || b[0]}` : ''; }
 // for the page: the open questions, the last answer
 function heroAsks(S) { const H = S.hero; if (!H) return { asks: [], last: null }; const a = S._a.get(H.id); return { asks: (H.asks || []).filter(x => !(x.k === 'lodge' && a && a.house)).map(x => ({ ...x, left: Math.max(0, x.until - S.tick) })), last: H.last1 || null, decide: !!H.decide }; }
@@ -18189,8 +18202,8 @@ function challengeCmd(S, o) {
     why: sent([`за ${fem(a, 'него', 'неё')} встали ${sup.length} из ${P.of}${fol.length ? `, из них ${fol.length} — за поручителями` : ''}`, `чтобы взять власть, нужно больше ${Math.round(P.need * P.of)}`, P.rets ? `у вождя ${P.rets} ${pl(P.rets, 'дружинник', 'дружинника', 'дружинников')}` : '']) }).id;
   bond(S, L, a, 'enemy', `${fem(a, 'вышел', 'вышла')} против меня на сходе`, 0.7, false, ev); bump(L, a, -0.4);
   a.rep = clamp((a.rep || 0) - 0.08, -1, 1);
-  bio(S, a, 'coup', `Выходит против вождя ${nameCase(L, 'genitive')} и проигрывает`, ev);
-  powerLost(S, a, g, L, ev);
+  bio(S, a, 'lawLost', `Выходит против вождя ${nameCase(L, 'genitive')} и проигрывает`, ev);
+  powerLost(S, a, g, L, ev, `Место вождя «${g.name}» осталось за ${nameCase(L, 'instrumental')}, но надежда на власть не ушла`);
   // a hard leader drives the loser out
   if (rnd(S) < 0.6 * (1 - L.coop)) { powerExile(S, a, g, L, ev); return { ok: true, won: false, exiled: true }; }
   return { ok: true, won: false };
@@ -20138,9 +20151,9 @@ const isLeaderKin = (S, m) => { if (!m) return null; if (m.role === 'leader') re
 
 /* --- openings called from where the story turns --- */
 // lost an election and did not accept it
-function powerLost(S, R, g, W, ev) {
+function powerLost(S, R, g, W, ev, text) { // text: the hero has lost no election but a day at the gathering
   if (!R || R.ambition < 0.5 || R.age < 20 || R.age > 52) return;
-  goalOpen(S, R, 'power', `Проигрывает ${nameCase(W, 'dative')} выборы вождя «${g.name}», но не оставляет надежды на власть`, ev, { g: g.id }, true);
+  goalOpen(S, R, 'power', text || `Проигрывает ${nameCase(W, 'dative')} выборы вождя «${g.name}», но не оставляет надежды на власть`, ev, { g: g.id }, true);
 }
 // a rival who openly aims at the leader's place
 function powerAim(S, ch, L, g) {
@@ -20353,7 +20366,8 @@ function habitChange(S, a, g, Hb, opts) {
   if (S.events.some(e => e.type === 'famine' && S.tick - e.t < 90 && (e.gs || []).includes(g.id))) return ['trouble', `в «${g.name}» голод`];
   if (Hb.low > 0 && a.wealth < Hb.low) return ['low', `ваш запас меньше ${lessM(Hb.low)}`];
   if (k === 'hunt' && Hb.till && a.wealth >= Hb.till) return ['till', `вы накопили ${fmtM(Hb.till)}, как хотели`];
-  if (k === 'roof' && !has('roof')) return ['done', 'изба готова — вы живёте в своём доме'];
+  if (k === 'roof' && !has('roof') && roofReady(S, g) && !hasOwnRoof(S, g, heroFamily(S, g, a)[1])) return ['done', 'брёвен на избу хватает. Её поставят в свой черёд, а вы пока вольны заняться другим'];
+  if (k === 'roof' && !has('roof')) return ['done', hasOwnRoof(S, g, heroFamily(S, g, a)[1]) ? 'изба готова — вы живёте в своём доме' : 'рядом с деревней не осталось леса: рубить на избу негде'];
   if (k === 'court' && !has('court')) return ['done', a.spouse ? `вы ${fem(a, 'женаты', 'замужем')}` : 'на посиделки ходить больше не к кому'];
   if (k === 'learn') {
     const M = S._a.get(Hb.who), L = opts.find(p => p[0] === 'learn');
@@ -23136,7 +23150,7 @@ function roleOptions(S, a, g) {
     const rp = retinuePicks(S, g, a), cur = g.members.filter(id => { const m = S._a.get(id); return m && m.patron === a.id; }).length;
     if (n >= 5 && rp.length && a.wealth >= RET_GIFT * rp.length) {
       data.ret = rp.map(m => m.id);
-      opts.push(['retinue', 'Собрать дружину', `Взять в дружину ${rp.map(m => m.name).join(' и ')}: по ${fmtM(RET_GIFT)} из вашего запаса на обзаведение. Дружина держит вашу сторону, когда зреет смута, и первой идёт в бой. Сейчас в дружине ${cur}.`]);
+      opts.push(['retinue', 'Собрать дружину', `Взять в дружину ${rp.map(m => nameCase(m, 'accusative')).join(' и ')}: по ${fmtM(RET_GIFT)} из вашего запаса на обзаведение. Дружина держит вашу сторону, когда зреет смута, и первой идёт в бой. Сейчас в дружине ${cur}.`]);
     }
   }
   if (R.includes('retainer')) {
@@ -24485,7 +24499,9 @@ function scenesDay(S) {
   if (Z && Z.open.length) return;
   if (chronOn(S) && taleYear(S) >= CHRON_TOP) return; // eight questions a year are a life; more are a queue
   const pace = chronPace(S, a); // Ш6: the village's requests wait after a heavy turn and come readier after a long silence
+  const onRoad = !(S._g.get(a.group) || {}).home; // people on the road have no well to talk at and no yard: only what a camp has (def.road)
   for (const key of sceneOrder()) {
+    if (onRoad && !SCENES[key].road) continue;
     const def = SCENES[key], thirst = def.ambient && pace.thirst;
     if (Z && S.tick - Z.last < (def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue;
     if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool * (thirst && def.cool < 720 ? 0.5 : 1)) continue;
@@ -26761,7 +26777,7 @@ sceneAdd({
 
 /* 9. A small camp or a poor village: one pot for all? */
 sceneAdd({
-  key: 'camp.pot', ambient: true, who: 'cook', near: ['cook'], cool: 900, p: 0.7, pKey: c => c.sk,
+  key: 'camp.pot', road: true, ambient: true, who: 'cook', near: ['cook'], cool: 900, p: 0.7, pKey: c => c.sk,
   when(S, a) {
     if (!yardDay(S, 'camp.pot') || a.wealth < 3) return null;
     const g = yardGroup(S, a); if (!g || g.members.length < 2 || (g.home && g.members.length > 9)) return null;
@@ -26811,7 +26827,7 @@ sceneAdd({
 sceneAdd({
   key: 'yard.orphan', ambient: true, who: 'young', near: ['young'], cool: 720, p: 0.6, pKey: c => c.sk,
   when(S, a) {
-    if (!yardDay(S, 'yard.orphan') || a.age < 24) return null;
+    if (!yardDay(S, 'yard.orphan') || a.age < 24 || !a.house || a.lodger) return null; // a place by the fire is asked of one who has a fire
     const g = yardGroup(S, a); if (!g) return null;
     const y = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 14 && m.age <= 21 && !m.spouse && !unfree(m) && !mirBusy(S, m.id) && !kin(m, a) && m.wealth < 8 && !(m.mother && S._a.has(m.mother)) && !(m.father && S._a.has(m.father)) && !echoMem(S, `orphan:${m.id}`)).sort((p, q) => p.wealth - q.wealth || p.id - q.id)[0];
     return y ? { young: y.id, sk: yardSk(S, y.id), years: `${Math.floor(y.age)} ${pl(Math.floor(y.age), 'год', 'года', 'лет')}`, ...yardCost(a), lone: y.mother || y.father ? 1 : 0 } : null;
@@ -27324,15 +27340,19 @@ function courtPicks(S, a) {
 }
 
 /* --- the question when a season turns --- */
+const roofReady = (S, g) => (S.hero.logs || 0) >= roofCost(g);
 function seasonOptions(S, a, g, personalOnly = false) {
   const [, ms] = heroFamily(S, g, a), s = seasonOf(S.tick, S.climate), L = S._a.get(g.leader), opts = [];
   // Personal offers need no chief sites. Probing those sites counts lots in townStats.
   const R = personalOnly ? { chief: L === a, opts: [], data: {} } : roleOptions(S, a, g);
   if (!R.chief) opts.push(['serve', 'Работать на общину', `${L ? `Староста ${L.name} пошлёт, куда нужно.` : 'Община пошлёт, куда нужно.'} Соседи станут больше вас уважать, но своё зерно не прибавится.`]);
   opts.push(...R.opts);
-  if (!hasOwnRoof(S, g, ms)) {
+  // where there is nothing to fell, a season of felling is no offer (the card «Своя изба» says so and shows the way out)
+  // …nor where the timber lies ready and waits for its turn: that season would go for nothing
+  const mine = g.site && g.site.kind === 'house' && g.site.forH === heroFamily(S, g, a)[0];
+  if (!hasOwnRoof(S, g, ms) && (mine || g.woodCell != null && !roofReady(S, g))) {
     const H = S.hero, logs = (H.logs || 0), need = roofCost(g);
-    opts.push(['roof', 'Ставить свою избу', logs >= need ? 'Брёвна уже есть: деревня поставит вашу избу следующей. Зимой не строят.'
+    opts.push(['roof', 'Ставить свою избу', mine ? 'Сруб уже стоит. Работаете на нём сами, и крыша будет раньше.'
       : `Рубить лес на свою избу: нужно ${need} ${pl(need, 'воз', 'воза', 'возов')} брёвен, у вас ${String(Math.round(logs * 10) / 10).replace('.', ',')}. Навозите лес — и деревня поставит вам избу. В шалаше зимой болеют.`]);
   }
   if (s !== 0 && g.fields.some(f => f.owner === a.id && (g.land === 'private' || f.assart) && !f.pledge && !f.share))
@@ -27361,8 +27381,10 @@ function askSeason(S, a, g, O = seasonOptions(S, a, g)) {
   const last = H.seasons && H.seasons[H.seasons.length - 1];
   const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0]}`, ...last.lines.slice(1)] : [];
   if (H.daylife && H.habitWhy) data.reconsider = true; // Ш6: a broken habit explicitly calls the player back
-  if (H.habitWhy) { why.unshift(`вас позвали: ${H.habitWhy}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
+  if (H.habitWhy) { if (!why.length || !why[0].includes(H.habitWhy)) why.unshift(`что нового: ${H.habitWhy}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
+  if (why.length > 1 && why[0].includes('брёвен на избу хватает')) why.splice(1, why.length, ...why.slice(1).map(w => w.replace(/: брёвен на избу хватает.*$/, ': леса на избу вы навозили'))); // not the same twice
   why.push(`ваш запас — ${fmtM(a.wealth)}; ${SEASON_FLAVOR[s]}`);
+  if (roofReady(S, g) && !hasOwnRoof(S, g, heroFamily(S, g, a)[1]) && !opts.some(p => p[0] === 'roof') && !why.some(w => w.includes('брёвен на избу хватает'))) why.unshift(`брёвен на избу хватает: деревня поставит её ${s === 0 ? 'после морозов' : 'в свой черёд'}`);
   roofChoices(S, a, g, opts, why, data);
   if (chief) H.council = { t: S.tick, ids: (data.priced || []).slice() }; // what the council weighed: not asked again within the year
   // ИВ0: the default is the work he is already doing (if it is still open to him), not the village's call
@@ -27430,12 +27452,26 @@ function seasonPick(S, a, x, opt, said) {
   return said('');
 }
 
+// The water and the watch are nobody's to skip, but they are not the hero's for life either: the month's duty goes by skill,
+// so one who carried water once carried it every month, and the work he had chosen for the season never began (51 days of
+// «ставить свою избу» without a log). While he has a work of his own, the best of those free for it stands in for him.
+const OWN_WORK = new Set(['roof', 'hunt', 'field', 'learn', 'help']);
+function dutySub(S, g, a) {
+  const job = a.job; if (job !== 'guard' && job !== 'water') return null;
+  return g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 14 && m.age <= 62 && !m.car && !m.war && !m.sick && ['gather', 'wood', 'farm', 'build', 'hay', 'stone', 'craft'].includes(m.job))
+    .sort((p, q) => (p.job !== 'gather') - (q.job !== 'gather') || (q.xp?.[job] || 0) - (p.xp?.[job] || 0) || p.id - q.id)[0] || null;
+}
 /* --- where the hero works (called at the end of jobs and when he chooses) --- */
 function heroTaskJob(S, g) {
   const H = S.hero, T = H && H.task; if (!T || !H.decide || H.dead) return;
   const a = S._a.get(H.id); if (!a || a.group !== g.id || !g.home || a.car || a.war) return;
-  if (a.job === 'guard' || a.job === 'water') return; // a watch or the water is a duty nobody skips
   const job0 = a.job;
+  if (a.job === 'guard' || a.job === 'water') {
+    const m = OWN_WORK.has(T.k) && dutySub(S, g, a); if (!m) return; // nobody to stand in: the duty comes first
+    const { job, slot, firewood, haySlot, herdSlot } = m;
+    m.job = a.job; Object.assign(a, { job, slot, firewood, haySlot, herdSlot });
+    if (m.load > 0 && m.lk) { addStock(g, m.lk, m.load); m.load = 0; m.haul = false; m.lk = null; }
+  }
   if (T.k === 'roof') {
     const [k] = heroFamily(S, g, a), mine = g.site && g.site.kind === 'house' && g.site.forH === k;
     if (mine) a.job = 'build';
@@ -27487,6 +27523,14 @@ function heroRoofNext(S, g, fam) {
   }
 }
 
+// he married while his house was being raised: the family has another head now, and the house is still theirs
+function heroHouseKeep(S, g, a) {
+  const st = g.site && g.site.kind === 'house' ? g.site : null, mine = [a.id, a.spouse], hs = g.houses.filter(h => h.forH && !h.owner && mine.includes(h.forH));
+  if (!(st && mine.includes(st.forH)) && !hs.length) return;
+  const [k, ms] = heroFamily(S, g, a), fix = x => { if (x.forH !== k && ms.some(m => m.id === x.forH)) x.forH = k; };
+  if (st) fix(st); hs.forEach(fix);
+}
+
 /* --- every day --- */
 function seasonDay(S) {
   wordDay(S); // «Слово героя»: the word goes on after him too (58-word)
@@ -27494,6 +27538,7 @@ function seasonDay(S) {
   if (!a) return;
   if (H.task && H.task.hid !== undefined && H.task.hid !== a.id) { H.task = null; } // a new hero (the heir) chooses afresh
   const g = a.group && S._g.get(a.group), k = seasonKey(S), T = H.task;
+  if (a.spouse && g && g.home) heroHouseKeep(S, g, a);
   if (H.logs && g && g.home && S.tick % 30 === 0 && hasOwnRoof(S, g, heroFamily(S, g, a)[1]) && !(T && T.k === 'roof')) H.logs = 0; // the timber went into his house
   // КМ10.5: a chief's work ends with the chief's place; after the fall the season's question comes at once
   const fell = T && !askOpen(S, 'fall') && ((CHIEF_K.includes(T.k) && g && g.leader !== a.id) || (H.fall && S.tick - H.fall.t < 60 && g && T.g != null && g.id !== T.g));
@@ -27592,7 +27637,7 @@ function seasonEnd(S, a, g, T) {
     else lines.push('помогать стало некому');
   }
   if (T.cutter) lines.push(timberAccount(S, T));
-  for (const n of T.notes || []) lines.push(n);
+  for (const n of T.notes || []) if (!(T.k === 'court' && a.spouse && n.startsWith('вы выбрали'))) lines.push(n); // the wedding has said it
   if (Math.abs(gain) >= 0.5) lines.push(`запас ${gain > 0 ? 'вырос' : 'убыл'} на ${fmtM(Math.abs(gain))}`);
   const rec = { key: T.key, s: T.s, k: T.k, lines, ...(T.habit && { habit: 1 }), ...(T.quiet && { quiet: 1 }) };
   (H.seasons || (H.seasons = [])).push(rec); if (H.seasons.length > 8) H.seasons.shift();
@@ -27616,10 +27661,10 @@ function heroRoof(S) {
   } else if (h) live = 'kin';
   else if (a.shel || a.shelter) live = 'shelter';
   if (live === 'own' || hasOwnRoof(S, g, ms.filter(m => m.id === a.id || m.id === a.spouse))) return { live: 'own', build: null };
-  const site = g.site && g.site.kind === 'house' && g.site.forH === k ? g.site : null;
+  const his = id => id === k || ms.some(m => m.id === id), site = g.site && g.site.kind === 'house' && his(g.site.forH) ? g.site : null;
   const T = H.task, roofWork = !!(T && T.k === 'roof');
   let build = null;
-  const ready = livingHouses(g).find(x => x.forH === k && !x.owner); // raised, the family moves in at the month's turn
+  const ready = livingHouses(g).find(x => his(x.forH) && !x.owner); // raised, the family moves in at the month's turn
   if (ready) build = { stage: 'ready', x: ready.x, y: ready.y, logs, need };
   else if (site) build = { stage: 'frame', pct: Math.max(1, Math.min(99, Math.round(100 * (site.prog || 0) / Math.max(1, site.need || 1)))), x: site.x, y: site.y, logs, need };
   else if (heroHomeOrdered(S, g)) build = { stage: 'ordered', wood: Math.floor(g.wood || 0), need, logs, next: !!(g.yardNext && g.yardNext.head === k) }; // the chief's order (58-chief)
@@ -30696,6 +30741,7 @@ function winterCan(S) {
   if (free.length < WNC_FREE) { x.fit = false; x.why = `Почти вся деревня — родня или дружина ${nameCase(L, 'genitive')}. Склонять на свою сторону некого.`; return x; }
   const P = heroPower(S), sup = new Set((P && P.sup) || []), T = S.hero.winters || [], last = T[T.length - 1];
   x.friends = vs.filter(m => sup.has(m.id)).length; x.warm = clamp(x.friends, ...WNC_FRIENDS); x.warmMax = WNC_FRIENDS[1];
+  const own = vs.find(m => m.spouse === a.id); x.own = own ? own.sex : ''; x.start = Math.min(x.warm, free.length) + (own ? 1 : 0); // the wife or the husband stands with him whatever happens
   x.grain = clamp(Math.floor(a.wealth / 2), 0, WNC_GRAIN);
   const K = wncKinds(S, g, L), k = K.find(q => !last || q[0] !== last.kind) || K[0];
   x.kind = { key: k[0], ...WN_KIND[k[0]] }; x.because = k[1];
@@ -30715,19 +30761,39 @@ function winterCan(S) {
     const at = x.wait >= 45 ? `${Math.round(x.wait / 30)} ${pl(Math.round(x.wait / 30), 'месяц', 'месяца', 'месяцев')}` : `${x.wait} ${pl(x.wait, 'день', 'дня', 'дней')}`, left = wncLeft(S);
     x.why = !left ? `Вождя меняют на большом сходе, а бороться за место начинают зимой. До зимы ${at}.` : left < WNC_DAYS ? `В эту зиму уже не успеть: до схода нужно восемь недель. Следующая через ${at}.` : `До весны ещё далеко. Начать можно через ${at}.`;
   }
-  else if ((S.hero.asks || []).length) x.why = 'Сначала ответьте на то, что уже ждёт вашего слова.';
+  else if ((S.hero.asks || []).some(q => !q.side)) x.why = 'Сначала ответьте на то, что уже ждёт вашего слова.'; // what can wait aside waits till the end (wncHold)
   else x.ok = true;
   return x;
 }
 function winterBegin(S) {
   const c = winterCan(S); if (!c || !c.ok) return { ok: false, why: (c && c.why) || 'сейчас это не начать' };
   const T = S.hero.winters || (S.hero.winters = []), a = wnA(S, S.hero.id), deal = (hash32(`зима|${S.seed}|${c.g}`) >>> 0) % 600 + T.length;
+  const H = S.hero, held = { t: S.tick, key: H.task ? H.task.key : null, asks: (H.asks || []).slice() };
   const r = winterStart(S, { camp: 1, g: c.g, hero: a.id, deal, kind: c.kind.key, warm: c.warm, grain: c.grain, why: c.wkey, sus: c.again ? 2 : 0 });
   if (!r.ok) return r;
+  if (held.asks.length) H.held = held; H.asks = [];
   T.push({ t: S.tick, L: c.L, kind: c.kind.key, why: c.wkey, how: '' });
   // his other words wait for the spring: he has no hands for them, and nobody presses a neighbour in the deep snow
   for (const o of S.oaths || []) if (o.st === 'open' && o.by === a.id && o.due != null && o.due < S.tick + WNC_DAYS + 20) o.due = S.tick + WNC_DAYS + 20;
   return r;
+}
+// the questions that waited aside when the winter began come back when it is over, with the days they had left: a neighbour's
+// request must not be lost, nor answered by the rule behind the player's back. What was about the season's work or about
+// the old chief goes with them
+function wncBack(S, how) {
+  const H = S.hero, K = H && H.held; if (!H) return;
+  if (K) {
+    delete H.held;
+    const dt = S.tick - K.t, turn = seasonTurn(S, S.tick), work = new Set(['case', 'court', 'hands', 'boss']), same = (how === 'loss' || how === 'quit') && H.task && H.task.key === K.key;
+    for (const x of K.asks) {
+      if (work.has(x.k) && !same) continue;
+      if (x.k === 'retainer' && (S._g.get(x.g) || {}).leader !== x.L) continue;
+      x.until = work.has(x.k) ? Math.min(x.until + dt, turn) : x.until + dt;
+      if (x.council != null) { x.council = Math.max(x.council, turn); x.until = Math.max(x.until, x.council + ASK_DAYS.season); }
+      if (x.until > S.tick) (H.asks || (H.asks = [])).push(x);
+    }
+  }
+  if (!H.task && !askOpen(S, 'season')) delete H.seasonAsked; // a season that turned meanwhile asks its question now
 }
 // he thinks better of it: those he opened up to remember, and a chief who has guessed remembers too
 function winterQuit(S) {
@@ -30748,7 +30814,7 @@ function wncEnd(S, W, how, yes, after, ev) {
     after.push(n ? `Вы говорите своим, что ничего не будет. Они кивают. ${n === 1 ? 'Больше к вам не зайдут' : 'Во второй раз поверить будет труднее'}.` : 'Никто ничего не заметил. Может, и хорошо.');
     if (L && W.sus >= WN_WARY) { bond(S, L, a, 'rival', `${fem(a, 'собирал', 'собирала')} против меня людей`, 0.5); bump(L, a, -0.25); after.push(`${L.name} всё ${fem(L, 'понял', 'поняла')} и теперь здоровается первым. От этого не по себе.`.replace('первым', fem(L, 'первым', 'первой'))); }
   } else if (how === 'loss' && L) {
-    powerLost(S, a, g, L, ev);
+    powerLost(S, a, g, L, ev, `Место вождя «${g.name}» осталось за ${nameCase(L, 'instrumental')}, но надежда на власть не ушла`);
     const go = yes.filter(m => m.group === g.id);
     if (go.length >= wncSplit(W.tally.need) && g.members.length >= 8) { x.split = go.map(m => m.id); x.names = go.map(m => m.name); }
     else if (go.length < 3 && L.coop < 0.5 && !W.saved) { powerExile(S, a, g, L, ev); x.exiled = 1; after.push(`Утром у вашей двери стоят люди вождя. ${L.name} даёт вам время до полудня: собрать вещи и уйти из деревни.`); }
@@ -31773,7 +31839,7 @@ function wnEnd(S, W, o) {
   } else if (o.how === 'loss' && a && L && g) {
     const ev = log(S, 'coup', `${a.name} ${fem(a, 'выходит', 'выходит')} против вождя ${wnGen(L)} на ${W.camp ? 'большом' : 'весеннем'} сходе — и проигрывает`, a.x, a.y, g.hue, { who: [a.id, L.id, ...yes.map(m => m.id)], gs: [g.id], why: sent([`за ${fem(a, 'него', 'неё')} встали ${W.tally.yes} из ${W.tally.yes + W.tally.no}`]) }).id; lev = ev;
     bond(S, L, a, W.saved ? 'rival' : 'enemy', `${fem(a, 'вышел', 'вышла')} против меня на сходе`, 0.7, false, ev); bump(L, a, -0.4); a.rep = clamp((a.rep || 0) - 0.08, -1, 1);
-    bio(S, a, 'coup', `Выходит против вождя ${wnGen(L)} и проигрывает`, ev);
+    bio(S, a, 'lawLost', `Выходит против вождя ${wnGen(L)} и проигрывает`, ev);
     after.push(W.saved ? `${L.name} ждёт, пока все выйдут. «За ребёнка — спасибо. За это — уходите с моих глаз до лета».` : `${L.name} не кричит. Обходит стол, наклоняется к вам: «Теперь моя очередь».`);
     if (yes.length) after.push(`${yes.slice(0, 3).map(m => m.name).join(', ')} ${yes.length === 1 ? 'идёт' : 'идут'} домой рядом с вами. Это ${yes.length === 1 ? 'тоже чего-то стоит' : 'уже немало'}.`);
   } else if (o.how === 'sold') { if (a && L) { a.wealth += 5; bump(L, a, 0.2); bump(a, L, 0.1); } after.push('Весной вы сидите у самого огня. Тепло. Никто не просит вас встать. Никто с вами и не разговаривает.'); }
@@ -31791,8 +31857,8 @@ function wnEnd(S, W, o) {
   W.name = winterName(W);
   const nm = WN_NAME[W.name];
   W.end = { how: o.how, key: W.name, all: Object.keys(WN_NAME).length - 1, name: nm[0], line: nm[1], after, promised: o.how === 'win' ? promised : [], hid, week: W.week, ...(camp && { camp: 1, ...camp }) };
-  if (camp && a) bio(S, a, 'arc', `${nm[0]}: ${nm[1]}`.replace(/[.]$/, ''), lev || undefined);
-  S.hero.asks = []; if (g && o.how !== 'win') g.coupCool = 0;
+  if (camp && a) bio(S, a, 'arc', `${nm[0]}. ${nm[1]}`.replace(/[.]$/, ''), lev || undefined);
+  S.hero.asks = []; if (W.camp) wncBack(S, o.how); if (g && o.how !== 'win') g.coupCool = 0;
   return { ok: true, end: true };
 }
 
@@ -32022,7 +32088,7 @@ function heroWork(S, applying = false, personalOnly = false) {
   if (T.favor) return blocked('Вы обещали помочь двору. Сначала надо исполнить обещание.');
   if (!CHANGE_WORK.includes(T.k)) return blocked('Это дело связано с вашей должностью. Закончите его до смены занятия.');
   if (a.war || a.car || unfree(a)) return blocked('Сейчас вы не вольны выбирать работу в деревне.');
-  if (a.job === 'guard' || a.job === 'water') return blocked(a.job === 'guard' ? 'Сначала дождитесь смены на страже.' : 'Сегодня ваша очередь носить воду.');
+  if ((a.job === 'guard' || a.job === 'water') && !dutySub(S, g, a)) return blocked(a.job === 'guard' ? 'Сначала дождитесь смены на страже.' : 'Сегодня ваша очередь носить воду.');
   if (askOpen(S, 'case') || askOpen(S, 'season')) return blocked('Сначала ответьте на открытый вопрос о вашем деле.');
   if (!applying && seasonKey({ tick: S.tick + 1, climate: S.climate }) !== T.key)
     return blocked('Завтра новый сезон. Тогда можно выбрать дело заново.');
@@ -33942,7 +34008,7 @@ function stepPlayback(world, days, watch, committed, deadline = Infinity) {
   const opening = watch ? SIM.serialize(world) : null;
   const flashes = [];
   for (let day = 0; day < days; day++) {
-    const tick = world.tick, askId = world.hero?.askId || 0;
+    const tick = world.tick, askId = world.hero?.askId || 0, evId = world.evId || 0, lifeId = world.hero?.lifeId || 0;
     if (day === 0 && committed) world = committed;
     else SIM.step(world);
     if (watch) {
@@ -33962,7 +34028,11 @@ function stepPlayback(world, days, watch, committed, deadline = Infinity) {
     // A proposal may appear and expire in the same fast batch. Return its opening
     // dawn before advancing again; previously seen/postponed questions do not stop time.
     const ask = world.hero?.asks?.find(x => x.id > askId);
-    if (ask) return { world, flashes, ask: ask.id };
+    // The hero's own wedding, trial or stand against the chief, a birth or a death in his house: the same, its card
+    // belongs to its day, not to the end of the batch (49-life).
+    let life = !!world.hero && (world.hero.lifeId || 0) !== lifeId;
+    for (let i = evId + 1; !life && world.hero && i <= (world.evId || 0); i++) { const e = SIM.eventById(world, i); life = !!e && !e.secret && (['marriage', 'case', 'coup', 'exile', 'battle', 'ransom'].includes(e.type) && !!e.who?.includes(world.hero.id) || ['battle', 'ransom'].includes(e.type) && !!e.gs?.includes(world._a.get(world.hero.id)?.group)); }
+    if (ask || life) return { world, flashes, ask: ask?.id, life };
     if (performance.now() >= deadline) break;
   }
   flashes.sort((a, b) => SIM.eventTime(a) - SIM.eventTime(b) || a.id - b.id);
@@ -34110,7 +34180,7 @@ function backgroundWorlds(read, display) {
         }
         prepared = null;
         postMessage({ revision: data.revision, snapshots: worlds.map(SIM.serialize),
-          event: playback?.event, flashes: playback?.flashes, ask: playback?.ask });
+          event: playback?.event, flashes: playback?.flashes, ask: playback?.ask, life: playback?.life });
       };
     `;
     const url = URL.createObjectURL(new Blob([engineSource(), code], { type: 'text/javascript' }));
@@ -34352,6 +34422,7 @@ const WORLD_STORE = (() => {
       mode: rec.mode || 'observer',
       heroId: rec.heroId ?? null,
       heroName: rec.heroName || '',
+      auto: !!rec.auto,
       bytes: rec.bytes || (rec.w ? rec.w.length : 0)
     };
   }
@@ -34374,6 +34445,7 @@ const WORLD_STORE = (() => {
       id: slotId,
       title: opts.title || defaultTitle,
       savedAt: Date.now(),
+      auto: opts.auto ? 1 : 0, // written by itself (49-autosave)
       seed: S.seed,
       tick: S.tick,
       year,
@@ -34514,7 +34586,7 @@ const WORLD_STORE = (() => {
       listEl.innerHTML = slots.map(s => {
         const dt = s.savedAt ? new Date(s.savedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
         return `<div class="save-slot">
-          <div class="save-slot-meta"><b>${esc(s.title)}</b><small>${fmtSize(s.bytes)}${dt ? ` · ${dt}` : ''}</small></div>
+          <div class="save-slot-meta"><b>${esc(s.title)}</b><small>${s.auto ? 'сохранилось само · ' : ''}${fmtSize(s.bytes)}${dt ? ` · ${dt}` : ''}</small></div>
           <div class="save-slot-acts">
             <button type="button" data-load-slot="${esc(s.id)}">Загрузить</button>
             <button type="button" data-del-slot="${esc(s.id)}" title="Удалить">×</button>
@@ -34600,7 +34672,7 @@ const WORLD_STORE = (() => {
 
   return {
     FORMAT, supported, buildRecord, saveSlot, loadSlot, listSlots, deleteSlot,
-    exportFile, parseFileText, restoreRecord, refreshPanel, bindPanel
+    exportFile, parseFileText, restoreRecord, refreshPanel, bindPanel, setStatus
   };
 })();
 /* ---------- Package 0: unified outline SVG icons for chronicle, focus, and cards ---------- */
@@ -40430,7 +40502,8 @@ function advanceViewClock(dt) {
   }
 
   // Keep the stop-frame checkpoints while fast modes calculate in batches.
-  const days = Math.min(targetDay - S.tick, 30 - S.tick % 30);
+  let days = Math.min(targetDay - S.tick, 30 - S.tick % 30);
+  if (typeof choiceDeadline === 'function') days = Math.min(days, choiceDeadline()); // a batch does not run over the last day of a question
   const startDay = S.tick, minute = S.minute;
   mainRunner.advance(days, (completed, result) => {
     if (!completed) return;
@@ -40441,7 +40514,11 @@ function advanceViewClock(dt) {
     considerDirection(result?.event);
     addFlashes(result?.flashes || [], performance.now());
     // Pause in the worker reply, not on the next (slower) panel refresh.
-    if (result?.ask != null && typeof stopForChoice === 'function') stopForChoice(result.ask);
+    if (!(result?.ask != null && typeof stopForChoice === 'function' && stopForChoice(result.ask))) {
+      // the next batch may start before the panels are drawn again: what has come due is looked at here
+      if (typeof choiceTick === 'function' && (result?.life || CHOICE.ff)) choiceTick();
+      if (typeof winCampCall === 'function') winCampCall();
+    }
     if (S.tick !== startDay) {
       dayAdvanced(true);
       if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onDayChanged) DAY_SCENE.onDayChanged(startDay, S.tick);
@@ -50706,6 +50783,31 @@ document.addEventListener('click', ev => {
   }
 });
 window.__labAim = () => { const el = $('campAim'); return { aim: S && heroOn() ? SIM.heroAim(S, S.hero.aim || null) : null, shown: !!el && !el.hidden && getComputedStyle(el).display !== 'none', html: el ? el.innerText : '' }; };
+/* ---------- Автосохранение: a life is not lost with the tab ---------- */
+// The game wrote a save only when the player asked for one, so a closed tab took everything since. Now the life of the hero
+// is written by itself into one slot of its world: at every new season, at every week of a winter against the chief, when
+// the tab goes out of sight, and at least every two minutes of play. «Продолжить род» on the title opens the latest one.
+// A manual save is never touched; of the lives written by themselves the three latest are kept.
+const AUTO = { key: '', tick: -1, at: 0, busy: false, fails: 0 }, AUTO_KEEP = 3, AUTO_MS = 120000, AUTO_ID = 'auto-';
+// only a life of the campaign: not the title, not the short winter from it, not the lesson of the first roof
+function autoOn() {
+  if (AUTO.busy || AUTO.fails > 2 || typeof WORLD_STORE === 'undefined' || !WORLD_STORE.supported() || !heroOn() || !S.hero.decide) return false;
+  if (roofRun) return false; const b = document.body.classList; if (b.contains('title-screen') || b.contains('camp-setup')) return false;
+  return !(S.hero.winter && winOpen(S.hero.winter) && !S.hero.winter.camp);
+}
+const autoKey = () => { const W = S.hero.winter; return `${S.seed}:${S.hero.id}:${Math.floor(S.tick / 90)}:${W && winOpen(W) ? `${W.week}${W.ph === 'end' ? 'e' : ''}` : ''}`; };
+async function autoSave() {
+  AUTO.busy = true; const key = autoKey(), tick = S.tick, id = AUTO_ID + S.seed;
+  try {
+    await WORLD_STORE.saveSlot(id, { auto: 1 }); AUTO.key = key; AUTO.tick = tick; AUTO.at = performance.now(); AUTO.fails = 0;
+    const old = (await WORLD_STORE.listSlots()).filter(s => s.id.startsWith(AUTO_ID) && s.id !== id).slice(AUTO_KEEP - 1); for (const s of old) await WORLD_STORE.deleteSlot(s.id);
+    WORLD_STORE.refreshPanel();
+  } catch (e) { AUTO.fails++; AUTO.at = performance.now(); if (AUTO.fails > 2) WORLD_STORE.setStatus('Браузер не даёт сохранять игру. Сохраняйте в файл.'); }
+  AUTO.busy = false;
+}
+setInterval(() => { if (autoOn() && (autoKey() !== AUTO.key || S.tick !== AUTO.tick && performance.now() - AUTO.at > AUTO_MS)) autoSave(); }, 3000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && autoOn() && (S.tick !== AUTO.tick || autoKey() !== AUTO.key || winOpen(S.hero.winter))) autoSave(); });
+window.__labAuto = () => ({ ...AUTO, on: autoOn() });
 /* ---------- КМ11.4 Узнать построенное: на странице ---------- */
 // A building's card says who it is to the hero («Ваш амбар: поставлен по вашему слову в 12-м году»); a village's card
 // lays out how the hero saw it, year by year, and what of it is his.
@@ -51643,7 +51745,7 @@ document.addEventListener('click', async e => {
 // up as a lodger, pledge his land, or bring a neighbour to his door, the engine asks (SIM.heroAsks). The page stops time
 // on every new question and shows it as a card: why it comes, what each answer costs. The answer goes through the
 // day-boundary queue (order «answer»). What came of it is greeted in the goal bar.
-const CHOICE = { shown: new Set(), sent: new Set(), said: new Map(), saidT: null, open: null, keep: true }; // keep: КМ8, the player's last word on «keep to it»
+const CHOICE = { shown: new Set(), lastCall: new Set(), sent: new Set(), said: new Map(), saidT: null, open: null, keep: true }; // keep: КМ8, the player's last word on «keep to it»
 // Разбор 6: an answer can be lost — the world in the worker is put back to the page's snapshot (mainRunner.reset, when a
 // card opens while a step is under way) and the queue of orders goes with it. The question then comes back with the
 // same id, and «sent» swallowed every later click: a boundary dispute came back a hundred times in four years. So an
@@ -51667,7 +51769,7 @@ const ASK_ICON = { kid: '☙', wed: '❦', retainer: '⚔', faith: '✶', lodge:
 
 function choiceAsks() { return heroOn() && typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S).asks : []; }
 function resetChoiceUi() {
-  CHOICE.shown.clear(); CHOICE.sent.clear(); CHOICE.said.clear();
+  CHOICE.shown.clear(); CHOICE.lastCall.clear(); CHOICE.sent.clear(); CHOICE.said.clear();
   CHOICE.open = CHOICE.saidT = CHOICE.snap = null; CHOICE.ff = false;
   if (typeof resetDaylifeUi === 'function') resetDaylifeUi();
   if (typeof resetChancesUi === 'function') resetChancesUi();
@@ -51721,12 +51823,21 @@ function stopForChoice(id) {
   if (!x && id == null && CHOICE.ff) {
     x = w.find(y => y.side && !CHOICE.shown.has(y.id) && (y.k === 'scene' || y.council == null && y.left <= 1));
   }
+  // a question put off comes back once, on its last day: a wedding or a call to war is not settled behind the player's back
+  if (!x && id == null) { x = w.find(y => !y.side && y.left <= 1 && CHOICE.shown.has(y.id) && !CHOICE.lastCall.has(y.id)); if (x) CHOICE.lastCall.add(x.id); }
   if (!x && !councilDue(w)) return false;
   focusEv = null;
   if (x && x.k !== 'season') choiceCard(x);
   else councilCard(x || null);
   ffTick(); heroGuideRender(true);
   return true;
+}
+// how many days may pass at once: up to the last day of the nearest question that still has a stop to make
+function choiceDeadline() {
+  let d = CHOICE.ff && heroOn() && typeof winCampSoon === 'function' ? Math.min(30, winCampSoon()) : 30;
+  if (CHOICE.ff && typeof LIFE !== 'undefined' && LIFE.q.some(([, t]) => S.tick - t < 2)) return 1; // his own wedding was at noon: its card opens tomorrow, not in a month
+  for (const x of heroOn() ? choiceWaiting() : []) if (x.left > 1 && (x.side ? CHOICE.ff && x.council == null && !CHOICE.shown.has(x.id) : !CHOICE.lastCall.has(x.id))) d = Math.min(d, Math.ceil(x.left) - 1);
+  return Math.max(1, d);
 }
 /* ----- СХ.3 «Совет сезона» ----- */
 const sideAsks = (w = choiceWaiting()) => w.filter(x => x.side);
@@ -53272,8 +53383,10 @@ function lifeClaims(e) {
   if (e.secret) { const k = S.hero.ev[e.id]; return !!(k && k[1] === 'told'); }
   if (e.type === 'case' && e.court && /(^|\. )Вы решаете /.test(e.text || '')) return false; // he judged it himself: the question was his moment
   if (e.type === 'marriage' || e.type === 'case') { const fam = lifeFamily(a); return ids.some(id => fam.has(id)); }
+  const W = S.hero.winter; if (W && W.camp && e.t >= W.t0 && e.t <= W.t0 + 90 && (e.type === 'coup' || e.type === 'exile')) return false; // the end of the winter's page has told it
   if (e.type === 'coup') return (e.who || [])[0] === a.id; // he stood against the chief
   if (e.type === 'exile') return ids.includes(a.id);      // what came of it
+  if (e.type === 'battle' || e.type === 'ransom') return ids.includes(a.id) || !!a.group && (e.gs || []).slice(0, 2).includes(a.group) && !e.causes; // his village's war: how it ended (the plundered garden and the captives are its follow-ups)
   if (e.type === 'rite') return ids.includes(a.id) && LIFE_WARD.test(e.text || '');
   return false;
 }
@@ -53321,6 +53434,7 @@ function lifeYou(e, a) {
   if (e.id < 0 && e.type === 'death') return e.rel === 'spouse' ? sexW(a, 'Ваша жена', 'Ваш муж') : 'Ваш ребёнок';
   const fam = lifeFamily(a), ids = lifeIds(e);
   if (ids.includes(a.id)) return 'Вы — участник';
+  if (e.type === 'battle' || e.type === 'ransom') return 'Война вашей деревни';
   const id = ids.find(x => fam.has(x)), o = id != null && S._a.get(id); if (!o) return '';
   return fam.get(id) === 'spouse' ? `${sexW(o, 'Ваш муж', 'Ваша жена')} ${o.name}` : `${sexW(o, 'Ваш сын', 'Ваша дочь')} ${o.name}`;
 }
@@ -54450,7 +54564,7 @@ function sceneModalHtml(x, h, rel, o) {
     const r = rel(p), port = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(p, { tag: `sm_${x.id}_${c.id}`, mood: r.mood }) : '';
     return `<button type="button" class="sc-face" data-person="${p.id}" title="Открыть карточку: ${esc(p.name)}"><span class="sc-face-port">${port}</span><span class="sc-face-txt"><b>${esc(p.name)}</b><small>${esc(o.role(p))}</small><i class="ci-rel tone-${r.tone}">${esc(r.label)}</i></span></button>`;
   };
-  const why = (x.why || []).filter(Boolean), opts = x.opts.map(([k, label, then, gives]) => `<button type="button" class="cm-opt-row sc-opt${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">
+  const have = o.have && /зерн|мер[аыу]?(?![а-яё])/.test(JSON.stringify(x.opts)), why = (x.why || []).filter(w => w && !(have && /^ваш запас — [\d,]+ мер[аы]?$/.test(w))), opts = x.opts.map(([k, label, then, gives]) => `<button type="button" class="cm-opt-row sc-opt${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">
       <span class="cm-opt-top"><b>${esc(label)}</b></span>${then ? `<span class="cm-opt-sub">${esc(then)}</span>` : ''}${sceneGivesHtml(gives)}</button>`).join('');
   const cause = x.ev && sceneCanKnowEv(x.ev) ? visibleEvent(x.ev) : null;
   return `<div class="cm-modal cm-dialogue cm-ornate ${sc ? 'cm-is-scene ' : ''}sc-modal${x.urgent ? ' cm-is-urgent' : ''}" data-scene-id="${sc ? sc.id : ''}"${sc && sc.g != null ? ` data-scene-g="${sc.g}"` : ''}>
@@ -54460,7 +54574,7 @@ function sceneModalHtml(x, h, rel, o) {
     ${x.about ? `<p class="sc-about">${esc(x.about)}</p>` : ''}
     ${cast.length ? `<div class="sc-faces">${cast.map(face).join('')}</div>` : ''}
     ${why.length ? `<ul class="sc-notes">${why.map(w => `<li>${esc(w.charAt(0).toUpperCase() + w.slice(1))}</li>`).join('')}</ul>` : ''}
-    ${o.have && /зерн|мер[аыу]?(?![а-яё])/.test(JSON.stringify(x.opts)) ? `<p class="sc-have"><b>У вас:</b> ${esc(o.have)}</p>` : ''}
+    ${have ? `<p class="sc-have"><b>У вас:</b> ${esc(o.have)}</p>` : ''}
     <div class="cm-ans"><span class="cm-kicker">Что вы сделаете?</span><div class="cm-opt-stack">${opts}</div></div>
     <div class="cm-foot"><span>${o.foot}</span><span class="sc-foot-acts">${g && g.home ? `<button type="button" class="cm-link" data-scene-village="${g.id}">Где это: «${esc(g.name)}»</button>` : ''}${cause ? `<button type="button" class="cm-link" data-ev="${cause.id}" title="${esc(cause.text)}">С чего началось</button>` : ''}<button type="button" class="cm-link" data-cm-close>Решить позже</button></span></div>
   </div>`;
@@ -55217,7 +55331,7 @@ function winRoot() {
 function winShow(on) {
   if (on !== WIN.on) winTownCam(on);
   WIN.on = on; document.body.classList.toggle('winter-on', on); winRoot().hidden = !on;
-  if (on) { playing = false; clockCredit = 0; introOpen = false; if ($('focus')) $('focus').hidden = true; syncPlay(); }
+  if (on) { if (typeof ffEnd === 'function') ffEnd(); playing = false; clockCredit = 0; introOpen = false; if ($('focus')) $('focus').hidden = true; syncPlay(); }
 }
 async function startWinter(place) {
   if (WIN.busy) return;
@@ -55282,6 +55396,14 @@ const winCallNote = k => { winCalled(k); WIN.called.add(k); try { localStorage.s
 const winCampKey = who => `${S.seed}:${S.hero.id}:${who}`, winCampYear = () => Math.floor((S.tick + 30) / 360);
 // the player has just picked this aim: the button is before their eyes, the page need not jump out this winter
 function winCampPicked() { if (S && S.hero) winCallNote(winCampKey(winCampYear())); }
+// the fast run steps a month at a time and the winter's work can be begun for little more than one: it goes no further than
+// the first day the call may come, and then a few days at a time till it does (choiceDeadline in 49-choice)
+function winCampSoon() {
+  if (WIN.on || !S || !S.hero || S.hero.dead || typeof SIM.winterCan !== 'function' || S.hero.winter && S.hero.winter.ph !== 'end') return Infinity;
+  const own = S.hero.aim === 'power'; if (winCalled(winCampKey(own ? winCampYear() : 'раз')) || !own && S.tick < WIN_FIRST - 30) return Infinity;
+  const c = SIM.winterCan(S); if (!c || !c.fit) return Infinity;
+  return c.wait > 0 ? c.wait : 3;
+}
 function winCampCall() {
   if (WIN.on || WIN.busy || !S || !S.hero || S.hero.dead || S.hero.winter && S.hero.winter.ph !== 'end' || typeof heroOn !== 'function' || !heroOn() || typeof SIM.winterCan !== 'function') return;
   if (document.body.classList.contains('title-screen') || document.querySelector('#focus:not([hidden])')) return;
@@ -55494,7 +55616,7 @@ function winCampEndHtml(v) {
 function winPlanHtml(c) {
   return `<div class="wn-mid wn-camp"><span class="wn-por hero">${winPort(c.L, 'i')}</span><small>Вождь ${esc(c.Lname)}</small><h1>Место вождя</h1><p class="wn-text big">${esc(c.told)}</p>
     ${c.kind.line ? `<p class="wn-news wn-kind"><b>${esc(winUp(c.kind.name))}.</b> ${esc(c.because ? c.because + ' ' : '')}${esc(c.kind.line)}</p>` : ''}
-    <p class="wn-text">До большого схода восемь недель. За вас должны встать <b>${c.need} из ${c.of}</b>${c.big ? `: в большой деревне за всех говорят ${c.of} самых уважаемых` : ''}. Начнут зиму на вашей стороне ${c.warm}, и на всё у вас ${esc(winGrain(c.grain))}: остальное съест семья. Один из тех, кто вам улыбается, доносит вождю.${c.again ? ` В прошлый раз вы проиграли, и ${esc(c.Lname)} теперь настороже.` : ''}</p>
+    <p class="wn-text">До большого схода восемь недель. За вас должны встать <b>${c.need} из ${c.of}</b>${c.big ? `: в большой деревне за всех говорят ${c.of} самых уважаемых` : ''}. Начнут зиму на вашей стороне ${c.start}${c.own ? `, считая ${c.own === 'f' ? 'жену' : 'мужа'}` : ''}, и на всё у вас ${esc(winGrain(c.grain))}: остальное съест семья. Один из тех, кто вам улыбается, доносит вождю.${c.again ? ` В прошлый раз вы проиграли, и ${esc(c.Lname)} теперь настороже.` : ''}</p>
     <div class="wn-stake"><p class="yes"><b>Победите.</b> ${esc(c.win)}</p><p class="no"><b>Проиграете.</b> ${esc(c.lose)}</p></div>
     ${WIN.note ? `<p class="wn-news">${esc(WIN.note)}</p>` : ''}
     <div class="wn-row"><button type="button" class="wn-go" data-wn="begin" data-main>Начать</button><button type="button" class="wn-mini" data-wn="later">Ещё не время</button></div>
@@ -66308,6 +66430,12 @@ const CAMP_HUD = (() => {
 
   function renderTitleSlotsButton() {
     const btn = $('tsContinue');
+    const more = $('tsMore');
+    if (more) more.hidden = !titleSlots.length;
+    // one who has a life to go on with sees it as the main button; a newcomer sees the new saga
+    const on = heroOn() || titleSlots.length > 0;
+    btn?.classList.toggle('ts-primary', on);
+    document.querySelector('#titleScreen [data-ts="new"]')?.classList.toggle('ts-primary', !on);
     const sub = $('tsContinueSub');
     if (!btn) return;
     if (heroOn()) {
@@ -66353,6 +66481,20 @@ const CAMP_HUD = (() => {
     if (typeof sizeCanvas === 'function') requestAnimationFrame(sizeCanvas);
   }
 
+  async function loadTitleSlot(id) {
+    const say = t => { const sub = $('tsContinueSub'); if (sub) sub.textContent = t; };
+    say('Открываю…');
+    let rec = null, res = null;
+    try { rec = await WORLD_STORE.loadSlot(id); res = rec && WORLD_STORE.restoreRecord(rec); } catch (e) { res = null; }
+    if (!res || !res.ok) { say((res && res.error) || 'Это сохранение не открылось. Попробуйте другое.'); return; }
+    closeTitleScreen(false);
+    if (heroOn()) {
+      document.body.classList.add('drawer-closed');
+      if (typeof focusHeroYard === 'function') focusHeroYard({ force: true });
+    }
+    updateCampaignHud(true);
+  }
+
   function renderTitleSlotsList() {
     const list = $('tsSlotsList');
     if (!list) return;
@@ -66365,7 +66507,7 @@ const CAMP_HUD = (() => {
       return `<div class="ts-slot-row">
         <button type="button" class="ts-slot-load" data-ts-load="${esc(s.id)}">
           <b>${esc(s.title)}</b>
-          <small>${dt}</small>
+          <small>${s.auto ? 'сохранилось само · ' : ''}${dt}</small>
         </button>
         <button type="button" class="ts-slot-del" data-ts-del="${esc(s.id)}" title="Удалить">×</button>
       </div>`;
@@ -66815,15 +66957,19 @@ const CAMP_HUD = (() => {
             return;
           }
           if (tsBtn.dataset.mode === 'slots' && titleSlots.length) {
-            const panel = $('tsSlotsPanel');
-            if (panel) {
-              slotsModalOpen = !slotsModalOpen;
-              panel.hidden = !slotsModalOpen;
-              if (slotsModalOpen) renderTitleSlotsList();
-            }
+            await loadTitleSlot(titleSlots[0].id); // «Продолжить» goes on with the latest life at once
           } else {
             const inp = $('loadFileInput');
             if (inp) { inp.value = ''; inp.click(); }
+          }
+          return;
+        }
+        if (act === 'slots') {
+          const panel = $('tsSlotsPanel');
+          if (panel) {
+            slotsModalOpen = !slotsModalOpen;
+            panel.hidden = !slotsModalOpen;
+            if (slotsModalOpen) renderTitleSlotsList();
           }
           return;
         }
@@ -66866,18 +67012,7 @@ const CAMP_HUD = (() => {
       // Slot load / delete inside title screen
       const loadId = ev.target.closest && ev.target.closest('[data-ts-load]')?.dataset.tsLoad;
       if (loadId && typeof WORLD_STORE !== 'undefined') {
-        const rec = await WORLD_STORE.loadSlot(loadId);
-        if (rec) {
-          const res = WORLD_STORE.restoreRecord(rec);
-          if (res && res.ok) {
-            closeTitleScreen(false);
-            if (heroOn()) {
-              document.body.classList.add('drawer-closed');
-              if (typeof focusHeroYard === 'function') focusHeroYard({ force: true });
-            }
-            updateCampaignHud(true);
-          }
-        }
+        await loadTitleSlot(loadId);
         return;
       }
       const delId = ev.target.closest && ev.target.closest('[data-ts-del]')?.dataset.tsDel;
@@ -68654,11 +68789,11 @@ const CAMP_MODALS = (() => {
   function extractCostBadge(text) {
     const s = String(text || '');
     const mLogs = s.match(/(\d+(?:[.,]\d+)?)\s*(?:воз[а-я]*\s+)?бр[её]в[а-я]*/i);
-    if (mLogs) return { text: `${mLogs[1]} ${ruPl(mLogs[1], 'бревно', 'бревна', 'брёвен')}`, tone: 'wood' };
+    if (mLogs) return { text: `${mLogs[1]} ${ruPl(mLogs[1], 'воз', 'воза', 'возов')} леса`, tone: 'wood' };
     const mGrain = s.match(/(?:по\s+|за\s+|нужно\s+|отдать\s+)?(\d+(?:[.,]\d+)?)\s*мер[а-я]*/i);
     if (mGrain) return { text: `${mGrain[1]} ${ruPl(mGrain[1], 'мера', 'меры', 'мер')}`, tone: 'grain' };
     const mDis = s.match(/недовольн[а-я]*\s+(\d+\s*из\s*\d+)/i);
-    if (mDis) return { text: `недов. ${mDis[1]}`, tone: 'neutral' };
+    if (mDis) return /^0/.test(mDis[1]) ? null : { text: `недовольны ${mDis[1]}`, tone: 'neutral' };
     if (/зимой не строят/i.test(s)) return { text: 'с весны', tone: 'cold' };
     if (/бесплат|без потерь|миром/i.test(s)) return { text: 'миром', tone: 'good' };
     return null;
@@ -68742,7 +68877,7 @@ const CAMP_MODALS = (() => {
       if (b[0] === 'rival') return { label: who.sex === 'f' ? 'Ваша соперница' : 'Ваш соперник', tone: 'bad', mood: 'foe', note: bondNote(b) };
       if (b[0] === 'friend' || b[0] === 'sworn') return { label: b[0] === 'sworn' ? (who.sex === 'f' ? 'Названая сестра' : 'Названый брат') : who.sex === 'f' ? 'Ваша подруга' : 'Ваш друг', tone: 'good', mood: 'friend', note: bondNote(b) };
       if (b[0] === 'love') return { label: 'Возлюбленные', tone: 'gold', mood: 'friend', note: bondNote(b) };
-      if (b[0] === 'debt') return { label: 'Связан долгом', tone: 'warn', mood: 'neutral', note: bondNote(b) };
+      if (b[0] === 'debt') return { label: !(who.bonds && who.bonds[h.id]) ? 'Вы в долгу' : who.sex === 'f' ? 'Обязана вам' : 'Обязан вам', tone: 'warn', mood: 'neutral', note: bondNote(b) };
     }
     const t = (who.trust && who.trust[h.id]) || 0;
     if (t <= -0.15) return { label: who.sex === 'f' ? 'Недоверчива к вам' : 'Недоверчив к вам', tone: 'bad', mood: 'foe' };
@@ -68767,10 +68902,11 @@ const CAMP_MODALS = (() => {
 
   function seasonChoiceOptionsHtml(x, isPlace) {
     const useGrid = !isPlace && x.opts.length >= 3;
-    const h = heroA();
-    const optsHtml = x.opts.map(([k, label, then], idx) => {
+    const h = heroA(), first = seasonFirst(x, h);
+    const cards = x.opts.map(([k, label, then], idx) => {
       let badge = extractCostBadge(then);
-      if (x.k === 'season' && k === 'roof' && !badge) { // ИВ0: the stage of his own house, as on the HUD
+      if (x.k === 'season' && k === 'raid') { const w = String(then).match(/(перевес за вами|силы скорее за вами|силы почти равны|они сильнее)/); badge = w ? { text: w[1], tone: 'neutral' } : null; } // the grain named there is theirs, not a price
+      if (x.k === 'season' && k === 'roof') { // ИВ0: the stage of his own house, as on the HUD
         const rr = heroRoofWords().r, b = rr && rr.live !== 'own' ? rr.build : null;
         if (b) badge = { text: b.stage === 'ready' ? 'изба готова' : b.stage === 'frame' ? `сруб ${b.pct}\u00A0%` : b.stage === 'enough' ? 'леса хватает' : `${b.logs.toFixed(1).replace('.', ',')}/${b.need} возов`, tone: 'wood' };
         else if (rr && rr.live !== 'own') badge = { text: 'первая крыша', tone: 'wood' };
@@ -68784,8 +68920,19 @@ const CAMP_MODALS = (() => {
         </div>
         ${then ? `<span class="cm-co-sub">${esc(then)}</span>` : ''}
       </button>`;
-    }).join('');
-    return { useGrid, optsHtml };
+    });
+    if (!first) return { useGrid, optsHtml: cards.join('') };
+    // a wall of ten cards is no choice: the four that matter now, the rest one press away
+    const rest = cards.filter((c, i) => !first.has(x.opts[i][0]));
+    return { useGrid, optsHtml: cards.filter((c, i) => first.has(x.opts[i][0])).join(''), moreHtml: `<details class="cm-more"><summary>Ещё ${rest.length} ${ruPl(rest.length, 'дело', 'дела', 'дел')} на выбор</summary><div class="cm-grid">${rest.join('')}</div></details>` };
+  }
+
+  // the season's works that matter to this hero now; null when there are few enough to show them all
+  function seasonFirst(x, h) {
+    if (x.k !== 'season' || x.opts.length < 7) return null;
+    const has = k => x.opts.some(o => o[0] === k), low = h && h.wealth < 3;
+    const order = [x.def, 'hostWork', low && 'hunt', has('pairRoof') ? 'pairRoof' : 'roof', 'peace', 'raid', 'canvass', 'court', 'field', 'build', 'trade', 'learn', 'guard', 'hunt', 'elder', 'help'];
+    return new Set(order.filter(k => k && has(k)).filter((k, i, l) => l.indexOf(k) === i).slice(0, 4));
   }
 
   function heroEnergyWords(a) {
@@ -69023,7 +69170,7 @@ const CAMP_MODALS = (() => {
       const keepHtml = x.k === 'season'
         ? `<label class="cm-keep"><input type="checkbox" id="askKeep"${CHOICE.keep ? ' checked' : ''}><span><b>Не спрашивать каждый сезон</b> — продолжать это дело, пока не случится беда или не кончится зерно</span></label>`
         : '';
-      const { useGrid, optsHtml } = seasonChoiceOptionsHtml(x, isPlace);
+      const { useGrid, optsHtml, moreHtml } = seasonChoiceOptionsHtml(x, isPlace);
       const sceneBanner = !isPlace && typeof CHRONICLE_ART !== 'undefined'
         ? `<div class="cm-scene-wrap cm-scene-compact">${CHRONICLE_ART.sceneForChoice(x, S)}<span class="cm-wax-seal" aria-hidden="true">${ASK_ICON[x.k] || '❖'}</span></div>`
         : '';
@@ -69048,7 +69195,7 @@ const CAMP_MODALS = (() => {
         ${scPlaceBar}
         ${scCastStrip}
         ${whyList.length ? `<div class="cm-ctx">${whyList.map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}
-        <div class="${useGrid ? 'cm-grid' : 'cm-opt-stack'}">${optsHtml}</div>
+        <div class="${useGrid ? 'cm-grid' : 'cm-opt-stack'}">${optsHtml}</div>${moreHtml || ''}
         ${keepHtml}
         <div class="cm-foot">
           <span>${footDead}</span>
@@ -69088,15 +69235,15 @@ const CAMP_MODALS = (() => {
 
       let workSecHtml = '';
       if (x) {
-        const whyList = (x.why || []).filter(Boolean);
-        const { useGrid, optsHtml } = seasonChoiceOptionsHtml(x, false);
+        const whyList = (x.why || []).filter(Boolean).map(w => w.replace(/^ваш запас — [^;]+; /, '')); // his grain stands in the strip above
+        const { useGrid, optsHtml, moreHtml } = seasonChoiceOptionsHtml(x, false);
         const keepHtml = x.k === 'season'
           ? `<label class="cm-keep"><input type="checkbox" id="askKeep"${CHOICE.keep ? ' checked' : ''}><span><b>Не спрашивать каждый сезон</b> — продолжать это дело, пока не случится беда или не кончится зерно</span></label>`
           : '';
         workSecHtml = `<div class="cm-sec cm-council-work">
           <span class="cm-kicker">${esc(x.title || 'Дело на сезон')}</span>
           ${whyList.length ? `<div class="cm-ctx">${whyList.map(w => `<span>${esc(w)}</span>`).join('')}</div>` : ''}
-          <div class="${useGrid ? 'cm-grid' : 'cm-opt-stack'}">${optsHtml}</div>
+          <div class="${useGrid ? 'cm-grid' : 'cm-opt-stack'}">${optsHtml}</div>${moreHtml || ''}
           ${keepHtml}
         </div>`;
       }

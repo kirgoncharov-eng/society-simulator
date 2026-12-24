@@ -35,7 +35,7 @@ function winRoot() {
 function winShow(on) {
   if (on !== WIN.on) winTownCam(on);
   WIN.on = on; document.body.classList.toggle('winter-on', on); winRoot().hidden = !on;
-  if (on) { playing = false; clockCredit = 0; introOpen = false; if ($('focus')) $('focus').hidden = true; syncPlay(); }
+  if (on) { if (typeof ffEnd === 'function') ffEnd(); playing = false; clockCredit = 0; introOpen = false; if ($('focus')) $('focus').hidden = true; syncPlay(); }
 }
 async function startWinter(place) {
   if (WIN.busy) return;
@@ -100,6 +100,14 @@ const winCallNote = k => { winCalled(k); WIN.called.add(k); try { localStorage.s
 const winCampKey = who => `${S.seed}:${S.hero.id}:${who}`, winCampYear = () => Math.floor((S.tick + 30) / 360);
 // the player has just picked this aim: the button is before their eyes, the page need not jump out this winter
 function winCampPicked() { if (S && S.hero) winCallNote(winCampKey(winCampYear())); }
+// the fast run steps a month at a time and the winter's work can be begun for little more than one: it goes no further than
+// the first day the call may come, and then a few days at a time till it does (choiceDeadline in 49-choice)
+function winCampSoon() {
+  if (WIN.on || !S || !S.hero || S.hero.dead || typeof SIM.winterCan !== 'function' || S.hero.winter && S.hero.winter.ph !== 'end') return Infinity;
+  const own = S.hero.aim === 'power'; if (winCalled(winCampKey(own ? winCampYear() : 'раз')) || !own && S.tick < WIN_FIRST - 30) return Infinity;
+  const c = SIM.winterCan(S); if (!c || !c.fit) return Infinity;
+  return c.wait > 0 ? c.wait : 3;
+}
 function winCampCall() {
   if (WIN.on || WIN.busy || !S || !S.hero || S.hero.dead || S.hero.winter && S.hero.winter.ph !== 'end' || typeof heroOn !== 'function' || !heroOn() || typeof SIM.winterCan !== 'function') return;
   if (document.body.classList.contains('title-screen') || document.querySelector('#focus:not([hidden])')) return;
@@ -312,7 +320,7 @@ function winCampEndHtml(v) {
 function winPlanHtml(c) {
   return `<div class="wn-mid wn-camp"><span class="wn-por hero">${winPort(c.L, 'i')}</span><small>Вождь ${esc(c.Lname)}</small><h1>Место вождя</h1><p class="wn-text big">${esc(c.told)}</p>
     ${c.kind.line ? `<p class="wn-news wn-kind"><b>${esc(winUp(c.kind.name))}.</b> ${esc(c.because ? c.because + ' ' : '')}${esc(c.kind.line)}</p>` : ''}
-    <p class="wn-text">До большого схода восемь недель. За вас должны встать <b>${c.need} из ${c.of}</b>${c.big ? `: в большой деревне за всех говорят ${c.of} самых уважаемых` : ''}. Начнут зиму на вашей стороне ${c.warm}, и на всё у вас ${esc(winGrain(c.grain))}: остальное съест семья. Один из тех, кто вам улыбается, доносит вождю.${c.again ? ` В прошлый раз вы проиграли, и ${esc(c.Lname)} теперь настороже.` : ''}</p>
+    <p class="wn-text">До большого схода восемь недель. За вас должны встать <b>${c.need} из ${c.of}</b>${c.big ? `: в большой деревне за всех говорят ${c.of} самых уважаемых` : ''}. Начнут зиму на вашей стороне ${c.start}${c.own ? `, считая ${c.own === 'f' ? 'жену' : 'мужа'}` : ''}, и на всё у вас ${esc(winGrain(c.grain))}: остальное съест семья. Один из тех, кто вам улыбается, доносит вождю.${c.again ? ` В прошлый раз вы проиграли, и ${esc(c.Lname)} теперь настороже.` : ''}</p>
     <div class="wn-stake"><p class="yes"><b>Победите.</b> ${esc(c.win)}</p><p class="no"><b>Проиграете.</b> ${esc(c.lose)}</p></div>
     ${WIN.note ? `<p class="wn-news">${esc(WIN.note)}</p>` : ''}
     <div class="wn-row"><button type="button" class="wn-go" data-wn="begin" data-main>Начать</button><button type="button" class="wn-mini" data-wn="later">Ещё не время</button></div>

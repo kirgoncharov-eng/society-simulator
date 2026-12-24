@@ -993,6 +993,8 @@ body.camp-setup #cardbox{display:none!important}
   box-shadow:0 10px 26px rgba(36,26,12,.18);
 }
 .ts-slots[hidden]{display:none}
+.ts-more{align-self:center;min-height:32px;margin:-4px 0 2px;padding:2px 12px;border:0;background:none;color:#5c4830;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.ts-more[hidden]{display:none}
 .ts-slots-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font:600 13.5px "Source Serif 4",Georgia,serif;color:#3c2d1b}
 .ts-slots-hd button{min-height:24px;padding:0 8px;font-size:12px;background:transparent;border:1px solid rgba(154,114,54,.4);color:#5c4830;border-radius:6px}
 .ts-slot-row{display:flex;gap:6px;margin-bottom:6px}
@@ -2024,6 +2026,14 @@ body.camp-setup .focus.cm-wide .cm-modal{position:relative;display:flex;flex-dir
 }
 .cm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .cm-opt-stack{display:flex;flex-direction:column;gap:8px}
+.cm-more{margin-top:9px}
+.cm-more>summary{
+  list-style:none;cursor:pointer;text-align:center;padding:11px 12px;border-radius:9px;
+  border:1px dashed rgba(154,114,54,.55);font:600 13px Inter,system-ui,sans-serif;color:#6a4715;
+}
+.cm-more>summary::-webkit-details-marker{display:none}
+.cm-more>summary:hover{background:rgba(154,114,54,.10)}
+.cm-more[open]>summary{margin-bottom:9px}
 .cm-card-opt,.cm-opt-row{
   display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;
   padding:10px 12px;border-radius:9px;cursor:pointer;min-height:0;white-space:normal;
@@ -3711,6 +3721,7 @@ body.winter-on .plate{position:fixed!important;inset:0;width:100vw!important;hei
         <span>Продолжить род</span>
         <small id="tsContinueSub">Загрузить сохранение из файла</small>
       </button>
+      <button type="button" class="ts-more" id="tsMore" data-ts="slots" hidden>Другие сохранения</button>
       <div class="ts-slots" id="tsSlotsPanel" hidden>
         <div class="ts-slots-hd">
           <span>Сохранённые миры</span>

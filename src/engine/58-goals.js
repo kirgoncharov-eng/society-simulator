@@ -60,9 +60,9 @@ const isLeaderKin = (S, m) => { if (!m) return null; if (m.role === 'leader') re
 
 /* --- openings called from where the story turns --- */
 // lost an election and did not accept it
-function powerLost(S, R, g, W, ev) {
+function powerLost(S, R, g, W, ev, text) { // text: the hero has lost no election but a day at the gathering
   if (!R || R.ambition < 0.5 || R.age < 20 || R.age > 52) return;
-  goalOpen(S, R, 'power', `Проигрывает ${nameCase(W, 'dative')} выборы вождя «${g.name}», но не оставляет надежды на власть`, ev, { g: g.id }, true);
+  goalOpen(S, R, 'power', text || `Проигрывает ${nameCase(W, 'dative')} выборы вождя «${g.name}», но не оставляет надежды на власть`, ev, { g: g.id }, true);
 }
 // a rival who openly aims at the leader's place
 function powerAim(S, ch, L, g) {

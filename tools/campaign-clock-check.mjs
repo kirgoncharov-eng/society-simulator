@@ -109,14 +109,23 @@ for (let day = 216; day <= 230; day++) {
   }
 }
 assert.ok(together < alone);
-playTo(pair, 270);
-assert.equal(pair.hero.task.k, 'roof');
+// The timber is ready, the house waits for its turn: another season of felling would go for nothing. So the habit does not
+// answer for him: he is asked anew, told why, and felling is not on the list; the deal with the cutter is over.
+while (pair.tick < 300 && first(pair)?.k !== 'season') playTo(pair, pair.tick + 1);
+const anew = first(pair);
+assert.equal(anew?.k, 'season', 'a new season was chosen for him without a question');
+assert.ok(anew.why.some(w => w.includes('брёвен на избу хватает')), 'he is not told why the work is over');
+assert.ok(!anew.opts.some(([k]) => k === 'roof' || k === 'pairRoof'), 'felling is offered though the timber is ready');
+playTo(pair, pair.tick + 1);
+assert.equal(pair.hero.task.k, anew.def);
 assert.equal(pair.hero.task.cutter, undefined);
+playTo(pair, 450);
+assert.ok(pair._a.get(64).house && !pair._a.get(64).lodger, 'the timber was ready, but the house was never raised');
 console.log('Первая крыша, зимовка и отказ проверены. Лес собран вдвоём и одному, дни', together, alone);
 
 // Change today's plan without losing the yard queue or rerolling the hunt.
 const turn = opening('roof');
-playTo(turn, 230);
+playTo(turn, 222); // some of the timber is felled, not all: he may leave the felling and come back to it
 const snapshot = SIM.serialize(turn);
 assert.ok(SIM.heroWork(turn).opts.some(p => p.opt === 'hunt'));
 assert.equal(SIM.serialize(turn), snapshot, 'viewing the menu must not change the world');
@@ -124,14 +133,14 @@ const change = (w, opt) => send(w, 'work', { by: 64, since: w.hero.task.t, opt }
 change(turn, 'hunt');
 assert.equal(turn._a.get(64).job, 'wood');
 const saved = copy(turn), cancelled = copy(turn);
-SIM.cancelDayIntent(cancelled, { id: 'work230', day: 230, revision: 2 });
+SIM.cancelDayIntent(cancelled, { id: 'work222', day: 222, revision: 2 });
 for (const w of [turn, saved, cancelled]) SIM.step(w);
 assert.equal(cancelled._a.get(64).job, 'wood');
 assert.equal(turn._a.get(64).job, 'gather');
 assert.equal(turn.hero.habit, undefined);
 assert.equal(turn.hero.logs, cancelled.hero.logs);
-const timber = turn.hero.logs, luck = turn.hero.task.luck;
-assert.ok(timber >= 6);
+const timber = turn.hero.logs;
+assert.ok(timber >= 2 && timber < SIM.heroSeason(cancelled).now.need, `timber ${timber}`);
 playTo(turn, 240); playTo(saved, 240);
 assert.equal(turn.hero.logs, timber);
 assert.ok(turn.hero.task.got > 0);
@@ -143,10 +152,16 @@ assert.equal(invalid.intentResults.work240.status, 'rejected');
 assert.equal(invalid.hero.task.k, 'hunt');
 const duty = copy(turn);
 duty._a.get(64).job = 'water';
+assert.ok(SIM.heroWork(duty).opts.length, 'somebody free can carry the water for him, and still he may not choose his work');
+for (const m of duty.agents) if (m.group === duty._a.get(64).group && m.id !== 64) m.job = 'guard'; // nobody is free: the duty comes first
 assert.match(SIM.heroWork(duty).why, /воду/);
+assert.equal(SIM.heroWork(duty).opts.length, 0);
 const pending = copy(turn);
 (pending.hero.asks ||= []).push({ k: 'case' });
 assert.equal(SIM.heroWork(pending).opts.length, 0);
+const ready = copy(turn); // with all the timber at home there is nothing to come back to: the menu does not offer it
+ready.hero.logs = 40; assert.ok(SIM.heroWork(turn).opts.some(p => p.opt === 'roof') && !SIM.heroWork(ready).opts.some(p => p.opt === 'roof'));
+const luck = turn.hero.task.luck; // as he leaves the hunt: a case of the hunt itself may have changed it before
 change(turn, 'roof'); SIM.step(turn);
 assert.equal(turn._a.get(64).job, 'wood');
 assert.equal(turn.hero.logs, timber);

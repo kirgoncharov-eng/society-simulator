@@ -58,7 +58,8 @@ function habitChange(S, a, g, Hb, opts) {
   if (S.events.some(e => e.type === 'famine' && S.tick - e.t < 90 && (e.gs || []).includes(g.id))) return ['trouble', `в «${g.name}» голод`];
   if (Hb.low > 0 && a.wealth < Hb.low) return ['low', `ваш запас меньше ${lessM(Hb.low)}`];
   if (k === 'hunt' && Hb.till && a.wealth >= Hb.till) return ['till', `вы накопили ${fmtM(Hb.till)}, как хотели`];
-  if (k === 'roof' && !has('roof')) return ['done', 'изба готова — вы живёте в своём доме'];
+  if (k === 'roof' && !has('roof') && roofReady(S, g) && !hasOwnRoof(S, g, heroFamily(S, g, a)[1])) return ['done', 'брёвен на избу хватает. Её поставят в свой черёд, а вы пока вольны заняться другим'];
+  if (k === 'roof' && !has('roof')) return ['done', hasOwnRoof(S, g, heroFamily(S, g, a)[1]) ? 'изба готова — вы живёте в своём доме' : 'рядом с деревней не осталось леса: рубить на избу негде'];
   if (k === 'court' && !has('court')) return ['done', a.spouse ? `вы ${fem(a, 'женаты', 'замужем')}` : 'на посиделки ходить больше не к кому'];
   if (k === 'learn') {
     const M = S._a.get(Hb.who), L = opts.find(p => p[0] === 'learn');

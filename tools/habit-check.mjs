@@ -30,8 +30,8 @@ function live(seed, pick, keep, years, cut) {
       answered.add(x.id);
       if (x.k === 'season') {
         r.season++;
-        const call = (x.why || []).find(w => w.startsWith('вас позвали: '));
-        if (call) r.why.push(call.slice(13));
+        const call = (x.why || []).find(w => w.startsWith('что нового: '));
+        if (call) r.why.push(call.slice(12));
         const opt = pick.find(k => x.opts.some(o => o[0] === k)) || x.def;
         order(S, 'answer', keep ? { ask: x.id, opt, keep: true } : { ask: x.id, opt });
       } else { if (x.k === 'case') r.cases++; if (x.k === 'wed') r.wed++; order(S, 'answer', { ask: x.id, opt: x.k === 'wed' ? 'yes' : x.def }); }

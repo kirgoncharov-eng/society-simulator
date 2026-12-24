@@ -169,7 +169,7 @@ function sceneModalHtml(x, h, rel, o) {
     const r = rel(p), port = typeof CAMP_HUD !== 'undefined' ? CAMP_HUD.portraitSvg(p, { tag: `sm_${x.id}_${c.id}`, mood: r.mood }) : '';
     return `<button type="button" class="sc-face" data-person="${p.id}" title="Открыть карточку: ${esc(p.name)}"><span class="sc-face-port">${port}</span><span class="sc-face-txt"><b>${esc(p.name)}</b><small>${esc(o.role(p))}</small><i class="ci-rel tone-${r.tone}">${esc(r.label)}</i></span></button>`;
   };
-  const why = (x.why || []).filter(Boolean), opts = x.opts.map(([k, label, then, gives]) => `<button type="button" class="cm-opt-row sc-opt${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">
+  const have = o.have && /зерн|мер[аыу]?(?![а-яё])/.test(JSON.stringify(x.opts)), why = (x.why || []).filter(w => w && !(have && /^ваш запас — [\d,]+ мер[аы]?$/.test(w))), opts = x.opts.map(([k, label, then, gives]) => `<button type="button" class="cm-opt-row sc-opt${k === x.def ? ' is-def' : ''}" data-ask-opt="${x.id}:${k}">
       <span class="cm-opt-top"><b>${esc(label)}</b></span>${then ? `<span class="cm-opt-sub">${esc(then)}</span>` : ''}${sceneGivesHtml(gives)}</button>`).join('');
   const cause = x.ev && sceneCanKnowEv(x.ev) ? visibleEvent(x.ev) : null;
   return `<div class="cm-modal cm-dialogue cm-ornate ${sc ? 'cm-is-scene ' : ''}sc-modal${x.urgent ? ' cm-is-urgent' : ''}" data-scene-id="${sc ? sc.id : ''}"${sc && sc.g != null ? ` data-scene-g="${sc.g}"` : ''}>
@@ -179,7 +179,7 @@ function sceneModalHtml(x, h, rel, o) {
     ${x.about ? `<p class="sc-about">${esc(x.about)}</p>` : ''}
     ${cast.length ? `<div class="sc-faces">${cast.map(face).join('')}</div>` : ''}
     ${why.length ? `<ul class="sc-notes">${why.map(w => `<li>${esc(w.charAt(0).toUpperCase() + w.slice(1))}</li>`).join('')}</ul>` : ''}
-    ${o.have && /зерн|мер[аыу]?(?![а-яё])/.test(JSON.stringify(x.opts)) ? `<p class="sc-have"><b>У вас:</b> ${esc(o.have)}</p>` : ''}
+    ${have ? `<p class="sc-have"><b>У вас:</b> ${esc(o.have)}</p>` : ''}
     <div class="cm-ans"><span class="cm-kicker">Что вы сделаете?</span><div class="cm-opt-stack">${opts}</div></div>
     <div class="cm-foot"><span>${o.foot}</span><span class="sc-foot-acts">${g && g.home ? `<button type="button" class="cm-link" data-scene-village="${g.id}">Где это: «${esc(g.name)}»</button>` : ''}${cause ? `<button type="button" class="cm-link" data-ev="${cause.id}" title="${esc(cause.text)}">С чего началось</button>` : ''}<button type="button" class="cm-link" data-cm-close>Решить позже</button></span></div>
   </div>`;
