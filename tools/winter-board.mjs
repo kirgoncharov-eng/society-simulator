@@ -7,7 +7,9 @@ export async function winterBoard(page, where) {
 }
 // the same for the scenes of the campaign (stage-check): need portraits, clear of the panels named
 export async function boardClean(page, where, need, panels) {
-  const bad = await page.evaluate(([need, panels]) => {
+  // after the page's own next frame: a page drawn anew this very moment has its portraits in the corner until that frame
+  const bad = await page.evaluate(async ([need, panels]) => {
+    await new Promise(requestAnimationFrame);
     const box = e => e.getBoundingClientRect(), every = [...document.querySelectorAll('.wn-town .wn-tok')], all = every.filter(e => e.style.visibility !== 'hidden'), R = all.map(box), out = [];
     const name = e => e.querySelector('strong').textContent, on = (a, b, gap) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > gap && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > gap;
     if (every.length !== need) out.push(`портретов ${every.length}, а людей ${need}`);
