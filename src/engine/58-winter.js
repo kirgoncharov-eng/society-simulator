@@ -19,7 +19,9 @@ function wnT(S, s, m) {
   return s.replace(/\{([^|{}]*)\|([^{}]*)\}/g, (_, x, y) => m && m.sex === 'f' ? y : x).replace(/\[([^|\[\]]*)\|([^\[\]]*)\]/g, (_, x, y) => a.sex === 'f' ? y : x).replace(/<([^|<>]*)\|([^<>]*)>/g, (_, x, y) => L.sex === 'f' ? y : x);
 }
 // a line in several wordings goes round, so the same thing is not said twice in the same words
-function wnVar(W, k, l) { if (!Array.isArray(l)) return l; const n = W.said || (W.said = {}), i = n[k] = (n[k] ?? W.deal - 1) + 1; return l[i % l.length]; }
+function wnVar(W, k, l) { if (!Array.isArray(l)) return l; const n = W.said || (W.said = {}), i = n[k] = (n[k] ?? (l.length < 4 ? W.deal : W.deal * (l.length >> 1) + (W.deal >> 1)) - 1) + 1; return l[i % l.length]; }
+// the wording of this game: the next game in the same village takes the next one
+const wnAt = (W, l, n = 0) => Array.isArray(l) ? l[(W.deal + n) % l.length] : l;
 const wnSay = (S, f, m, x) => wnT(S, typeof f === 'function' ? f(m, x) : f, m);
 
 /* --- where it may be played, and by whom --- */
@@ -284,7 +286,7 @@ function winterAct(S, o) {
   const caught = A.risk ? wnRoll(S, `d${W.deal}:risk`) * 6 < A.risk : false;
   if (o.op === 'talk') {
     title = `Разговор: ${m.name}`; p.talk = 1; const known = p.kW; p.kW = 1; act.good = true;
-    text = known ? `Вы сидите у ${wnGen(m)} до темноты и говорите не о деле. Иногда это и есть дело.` : wnSay(S, p.w === 'just' ? q => WN_JUST.say(q, wnA(S, p.wx) || L) : q => WN_WANT[p.w].say(q, L), m);
+    text = known ? wnVar(W, 'sit', [`Вы сидите у ${wnGen(m)} до темноты и говорите не о деле. Иногда это и есть дело.`, `${m.name} рассказывает про своего деда. Долго. Вы слушаете. Кажется, до вас его никто не дослушивал.`, `Вы чините у ${wnGen(m)} лавку и болтаете. Лавка выходит кривая, разговор хороший.`]) : wnSay(S, p.w === 'just' ? q => wnAt(W, WN_JUST.say, o.to)(q, wnA(S, p.wx) || L) : q => wnAt(W, WN_WANT[p.w].say, o.to)(q, L), m);
     wnMove(S, W, o.to, A.gain, 'talk', fx);
     if (p.t === 'talker') { const q = wnVoters(S, W).filter(id => id !== o.to && !W.P[id].lock && !W.P[id].kW).slice(0, 2); if (q.length) text += ` Заодно ${fem(m, 'выболтал', 'выболтала')}: ${q.map(id => { W.P[id].kW = 1; return `${wnA(S, id).name} хочет${wnWanted(wnWant(S, W.P[id]))}`; }).join('; ')}.`; }
   } else if (o.op === 'sit') {
@@ -292,13 +294,13 @@ function winterAct(S, o) {
   } else if (o.op === 'give' || o.op === 'promise' || o.op === 'just') {
     title = p.w === 'just' ? 'Сказано при всех' : o.op === 'give' ? 'Дело вместо слов' : 'Слово дано'; p.done = 1; act.good = true;
     const x = p.w === 'just' && wnA(S, p.wx);
-    text = wnSay(S, x ? q => WN_JUST.done(q, x) : q => WN_WANT[p.w].done(q, L), m);
+    text = wnSay(S, x ? q => wnAt(W, WN_JUST.done, o.to)(q, x) : q => wnAt(W, WN_WANT[p.w].done, o.to)(q, L), m);
     if (o.op === 'promise') { const c = wnClash(W, p.w, o.to); W.prom.push({ id: o.to, w: p.w }); if (c.length) W.st.two = 1; }
     wnMove(S, W, o.to, A.gain, o.op === 'give' ? 'give' : 'promise', fx);
     if (x) { wnMove(S, W, x.id, -2, 'just', fx); W.P[x.id].hurt = 'just'; W.st.just = 1; if (wnProof(W, x.id)) { W.P[x.id].sUsed = 'told'; text += ` «И не только это, — говорите вы. — ${x.name} ${wnT(S, WN_SECRET[W.P[x.id].sec.k].short(x, L), x)}». Становится так тихо, что слышно реку.`; for (const id of wnVoters(S, W)) if (id !== x.id && id !== o.to && ['fair', 'loyal'].includes(W.P[id].t)) wnMove(S, W, id, 1, 'truth', fx, false); } }
   } else if (o.op === 'gift') {
     title = 'Мешок у порога'; p.gift = 1; act.good = A.gain > 0;
-    text = p.t === 'proud' ? `${m.name} смотрит на мешок, потом на вас. «Я ${fem(m, 'просил', 'просила')}?» Мешок остаётся на снегу.` : p.t === 'greedy' ? `${m.name} взвешивает мешок на руке и улыбается так, будто вы знакомы сто лет.` : p.t === 'loyal' ? `«Спасибо», — говорит ${m.name}. И только. ${fem(m, 'Его', 'Её')} зерном не возьмёшь.` : `${m.name} не ${fem(m, 'ждал', 'ждала')}. Мнётся, благодарит, зовёт к огню.`;
+    text = p.t === 'proud' ? `${m.name} смотрит на мешок, потом на вас. «Я ${fem(m, 'просил', 'просила')}?» Мешок остаётся на снегу.` : p.t === 'greedy' ? wnVar(W, 'gift$', [`${m.name} взвешивает мешок на руке и улыбается так, будто вы знакомы сто лет.`, `${m.name} развязывает мешок, пробует зерно на зуб и кивает. «Вот это разговор».`]) : p.t === 'loyal' ? `«Спасибо», — говорит ${m.name}. И только. ${fem(m, 'Его', 'Её')} зерном не возьмёшь.` : wnVar(W, 'gift+', [`${m.name} не ${fem(m, 'ждал', 'ждала')}. Мнётся, благодарит, зовёт к огню.`, `«Это за что?» — спрашивает ${m.name}. «Ни за что». ${m.name} несёт мешок в дом и оглядывается, не передумали ли вы.`, `${m.name} долго отказывается. Вы долго настаиваете. Оба знаете, чем кончится: зерно остаётся.`]);
     wnMove(S, W, o.to, A.gain, A.gain < 0 ? 'offer' : 'give', fx);
   } else if (o.op === 'clue') {
     title = 'Только между нами'; p.clue = 1; act.good = A.gain > 0;
@@ -325,18 +327,18 @@ function winterAct(S, o) {
     wnSus(W, caught ? 2 : 1, fx); if (!caught) W.chief = [{ k: 'shame' }];
   } else if (o.op === 'trail') {
     title = `По следу: ${m.name}`; const s = p.sec;
-    if (s) { if (s.k === 'ear') wnUnmask(S, W, fx); p.kS = 1; const x = s.x && wnA(S, s.x); if (s.x && W.P[s.x]) W.P[s.x].kS = 1; text = wnT(S, s.k === 'ear' ? WN_SECRET.ear.see(m, null, L) : WN_SECRET[s.k].see(m, x || L), m); fx.push({ know: o.to, what: wnT(S, WN_SECRET[s.k].short(m, x || L), m) }); }
+    if (s) { if (s.k === 'ear') wnUnmask(S, W, fx); p.kS = 1; const x = s.x && wnA(S, s.x); if (s.x && W.P[s.x]) W.P[s.x].kS = 1; text = wnT(S, wnAt(W, WN_SECRET[s.k].see)(m, s.k === 'ear' ? null : x || L, L), m); fx.push({ know: o.to, what: wnT(S, WN_SECRET[s.k].short(m, x || L), m) }); }
     else { p.empty = p.clean = 1; text = wnPick(S, 'clean', WN_CLEAN)(m); fx.push({ clean: o.to }); }
     if (caught) { W.seen++; text += ` На обратном пути под ногой хрустит лёд. В окне ${wnGen(m)} шевелится занавеска.`; wnMove(S, W, o.to, -1, 'seen', fx, false); wnSus(W, 1, fx); }
   } else if (o.op === 'press' || o.op === 'keep') {
     p.sUsed = o.op; const ear = p.sec.k === 'ear', x = p.sec.x && wnA(S, p.sec.x), what = wnT(S, WN_SECRET[p.sec.k].short(m, x || L), m);
     if (o.op === 'press') {
       title = 'Прижали'; W.st.press = (W.st.press || 0) + 1;
-      text = A.gain < 0 ? `Вы говорите ${wnDat(m)}, что знаете. И чего хотите взамен. ${m.name} слушает до конца, встаёт и идёт к вождю. Сразу. Не одевшись.` : `Вы говорите ${wnDat(m)}: «Я знаю. И если на сходе вы встанете не там, узнают все». ${m.name} садится, где ${fem(m, 'стоял', 'стояла')}. Кивает. На вас больше не смотрит.`;
+      text = A.gain < 0 ? `Вы говорите ${wnDat(m)}, что знаете. И чего хотите взамен. ${m.name} слушает до конца, встаёт и идёт к вождю. Сразу. Не одевшись.` : wnVar(W, 'press', [`Вы говорите ${wnDat(m)}: «Я знаю. И если на сходе вы встанете не там, узнают все». ${m.name} садится, где ${fem(m, 'стоял', 'стояла')}. Кивает. На вас больше не смотрит.`, `Вы пересказываете ${wnDat(m)} то, что видели. Спокойно, как погоду. «Чего вы хотите?» — «Чтобы весной вы встали за меня». Ответа вы не ждёте. Он и так понятен.`, `«Красивая ночь была, — говорите вы ${wnDat(m)}. — Всё видно». ${m.name} бледнеет. Объяснять ничего не приходится. Домой вы идёте быстро и не оборачиваетесь.`, `«Вы же никому не скажете?» — спрашивает ${m.name}. «Это зависит от вас». Вам не нравится, как прозвучал ваш голос. Но сработало.`]);
       p.fear = A.gain > 0 ? 1 : 0; p.hurt = 'press'; if (A.gain < 0) wnSus(W, 2, fx);
     } else {
       title = 'Знаете и молчите'; W.st.keep = (W.st.keep || 0) + 1;
-      text = `Вы говорите: «Я ${W.sex === 'f' ? 'видела' : 'видел'}. Никто не узнает. Ничего за это не хочу». ${m.name} долго ищет подвох. Не находит.`;
+      text = wnVar(W, 'keep', [`Вы говорите: «Я ${W.sex === 'f' ? 'видела' : 'видел'}. Никто не узнает. Ничего за это не хочу». ${m.name} долго ищет подвох. Не находит.`, `«Я про ту ночь, — говорите вы ${wnDat(m)}. — Забудьте, что я знаю. Я уже ${W.sex === 'f' ? 'забыла' : 'забыл'}». ${m.name} садится на лавку: ноги не держат.`, `Вы рассказываете ${wnDat(m)}, что видели, и встаёте уходить. «И всё?» — «И всё». Вас догоняют уже на улице и молча жмут руку.`]);
     }
     wnMove(S, W, o.to, A.gain, o.op, fx);
     if (ear && p.v > 0) { W.st.turned = 1; text += ` Теперь ${wnHe(m)} носит ${wnDat(L)} то, что скажете вы.`; }
@@ -389,7 +391,7 @@ function winterWeek(S) {
   if (!me || me.group !== W.g) return wnEnd(S, W, { how: 'dead' });
   if (!L || !g || g.dead || g.leader !== W.L) return wnEnd(S, W, { how: 'gone' });
   for (const id of Object.keys(W.P).map(Number)) { const m = wnA(S, id); if ((!m || m.group !== W.g) && !W.P[id].out) { W.P[id].out = 1; const q = W.P[id], f = q.sex === 'f'; morning.push(m ? `${q.nm} ${f ? 'ушла' : 'ушёл'} из деревни, не дождавшись схода. Дверь подпёрта поленом, следы ведут к чужому берегу.` : `${q.nm} не ${f ? 'дожила' : 'дожил'} до весны. ${q.hurt ? 'Вы так и не помирились.' : q.done || q.talk || q.gift ? 'Ещё недавно вы сидели у одного огня.' : 'На похороны пришли все: и вождь, и вы.'} На сходе будет одним голосом меньше.`); } }
-  if (W.now.leak) { W.leaks.push({ w: W.week, could: W.now.could }); morning.push(wnT(S, WN_LEAK[Math.min(W.leaks.length, WN_LEAK.length) - 1](L), L)); const fx = []; wnSus(W, 1, fx); for (const id of W.now.could) W.P[id].hot = (W.P[id].hot || 0) + 1; }
+  if (W.now.leak) { W.leaks.push({ w: W.week, could: W.now.could }); morning.push(wnT(S, wnAt(W, WN_LEAK, W.leaks.length)(L), L)); const fx = []; wnSus(W, 1, fx); for (const id of W.now.could) W.P[id].hot = (W.P[id].hot || 0) + 1; }
   if (W.now.sold) { if (W.clue > 1) W.clue--; wnSus(W, 1, []); morning.push(`Ночью у ${wnGen(L)} что-то жгли и перепрятывали. Кому вы вчера показывали, что знаете?`); W.P[W.ear].hot = (W.P[W.ear].hot || 0) + 1; }
   if (W.sus >= WN_HASTE && !W.haste && W.week < W.last) { W.haste = 1; W.last = Math.min(W.last, W.week + 1); morning.push(`${L.name} не хочет ждать весны. Сход будет на следующей неделе. Дольше собирать людей вам не дадут.`); }
   if (W.week >= W.last) { W.ph = 'gather'; W.morning = morning; wnGather(S, W); return { ok: true, gather: true }; }
@@ -419,11 +421,11 @@ function wnEvent(S, W) {
 }
 function wnEventView(S, W) {
   const e = W.ev, L = wnA(S, W.L), m = e.who && wnA(S, e.who), P = W.P, g = (id, d) => ({ id, d });
-  if (e.k === 'offer') return { k: e.k, face: L.id, title: 'Вождь зовёт вас к себе', text: `${L.name} сам${fem(L, '', 'а')} наливает вам пива. «Я не слеп${fem(L, 'ой', 'ая')}. Давайте без схода. Полоса ваша, место у огня ваше, пять мешков сверху. А весной вы скажете, что пошутили».`,
+  if (e.k === 'offer') return { k: e.k, face: L.id, title: 'Вождь зовёт вас к себе', text: wnAt(W, [`${L.name} сам${fem(L, '', 'а')} наливает вам пива. «Я не слеп${fem(L, 'ой', 'ая')}. Давайте без схода. Полоса ваша, место у огня ваше, пять мешков сверху. А весной вы скажете, что пошутили».`, `У ${wnGen(L)} тепло и пахнет мясом. «Вы мне нравитесь, — говорит ${wnHe(L)}. — Поэтому скажу прямо: сколько? Пять мешков, полоса и место у огня. И никакого схода».`, `${L.name} говорит с вами не как вождь, а как ${fem(L, 'уставший человек', 'уставшая женщина')}. «Зачем вам это? Вставать ночью, мирить, хоронить. Возьмите пять мешков и полосу. Живите спокойно».`]),
     opts: [{ op: 'no', label: 'Встать и уйти', note: 'об этом узнают: гордые и совестливые оценят' }, { op: 'cheat', label: 'Взять зерно и продолжать своё', note: '+5 мер зерна, вождь успокоится. На сходе он об этом напомнит' }, { op: 'sell', label: 'Согласиться', note: 'зима кончится здесь', bad: true }] };
-  if (e.k === 'ice') return { k: e.k, face: L.id, title: 'Треск на реке', text: `Утро, лёд. ${e.sex === 'f' ? 'Дочь' : 'Сын'} ${wnGen(L)} ${e.sex === 'f' ? 'ушла' : 'ушёл'} под воду по плечи и уже не кричит. Рядом никого. До проруби двадцать шагов.`,
+  if (e.k === 'ice') return { k: e.k, face: L.id, title: 'Треск на реке', text: wnAt(W, [`Утро, лёд. ${e.sex === 'f' ? 'Дочь' : 'Сын'} ${wnGen(L)} ${e.sex === 'f' ? 'ушла' : 'ушёл'} под воду по плечи и уже не кричит. Рядом никого. До проруби двадцать шагов.`, `На льду лежит детская шапка. Дальше, в чёрной воде, ${e.sex === 'f' ? 'дочь' : 'сын'} ${wnGen(L)} держится за край и смотрит на вас. Не зовёт. Просто смотрит.`, `Вы слышите треск раньше, чем понимаете. ${e.sex === 'f' ? 'Дочь' : 'Сын'} ${wnGen(L)} по грудь в воде, лёд ломается под локтями. На берегу только вы.`]),
     opts: [{ op: 'save', label: 'Ползти по льду и тащить', note: 'сляжете с жаром: на этой неделе дневного дела не будет, а ходы вождя сбудутся. Зато на сходе его слова ударят слабее' }, { op: 'call', label: 'Бежать за людьми', note: `${L.name} неделю просидит у постели: ходов не будет` }, { op: 'pass', label: 'Никого не звать', risk: 3, note: `${L.name} две недели не сможет думать о деревне. Но если вас видели, этого не простят`, bad: true }] };
-  if (e.k === 'knock') return { k: e.k, face: m.id, title: `Стучится ${m.name}`, text: `Ночь, метель. На пороге ${m.name}. ${P[m.id].hurt === 'just' ? `«Вы меня при всех опозорили. Я помню. Но дома пусто, а ${L.name} и дверь не ${fem(L, 'открыл', 'открыла')}. Две меры, до весны».` : P[m.id].hurt === 'press' ? '«Вы меня в кулаке держите. Так держите и живым человеком: дома есть нечего. Две меры, до весны».' : '«Я знаю, что мы не друзья. Мне больше не к кому. Две меры, до весны».'}`,
+  if (e.k === 'knock') return { k: e.k, face: m.id, title: `Стучится ${m.name}`, text: `Ночь, метель. На пороге ${m.name}. ${P[m.id].hurt === 'just' ? `«Вы меня при всех опозорили. Я помню. Но дома пусто, а ${L.name} и дверь не ${fem(L, 'открыл', 'открыла')}. Две меры, до весны».` : P[m.id].hurt === 'press' ? wnAt(W, ['«Вы меня в кулаке держите. Так держите и живым человеком: дома есть нечего. Две меры, до весны».', `«Думали, не приду? Я и ${fem(m, 'сам так думал', 'сама так думала')}, до самой двери. Но дома пусто. Две меры. А потом можете дальше меня пугать».`]) : wnAt(W, ['«Я знаю, что мы не друзья. Мне больше не к кому. Две меры, до весны».', '«Вы, наверное, не ждали». Снег на плечах, пустой мешок в руках. «Две меры. Весной верну. Если доживём».', '«У вас свет горел. У остальных не горит. Две меры, до весны. Больше просить не буду».'])}`,
     opts: [{ op: 'give', label: 'Дать и никому не говорить', cost: 2, off: W.grain < 2 ? 'не хватает зерна' : '', note: `знать будете только вы и ${wnHe(m)}` }, { op: 'show', label: 'Дать утром, при людях', cost: 2, off: W.grain < 2 ? 'не хватает зерна' : '', note: `увидит вся деревня. ${m.name} — тоже` }, { op: 'no', label: 'Не открывать', note: 'самим бы дотянуть' }] };
   if (e.k === 'black') return { k: e.k, face: m.id, title: `${m.name} вас ${fem(m, 'видел', 'видела')}`, text: `«Интересные у вас прогулки, — говорит ${m.name}. — Ночью, у чужих дворов. Вождю было бы интересно. Но я могу и забыть. За три меры».`,
     opts: [{ op: 'pay', label: 'Заплатить', cost: 3, off: W.grain < 3 ? 'не хватает зерна' : '', note: 'будет молчать' }, { op: 'dare', label: '«Идите. Рассказывайте»', note: 'вождь насторожится' }, ...(P[m.id].kS && !P[m.id].sUsed ? [{ op: 'back', label: 'Напомнить о своей тайне', note: 'вы ведь тоже кое-что знаете' }] : [])] };
@@ -438,7 +440,7 @@ function wnEventDo(S, W, o) {
   if (e.k === 'offer') {
     if (o.op === 'sell') return wnEnd(S, W, { how: 'sold' });
     if (o.op === 'no') { text = `Вы ставите кружку на стол. Полную. К вечеру это обсуждают в каждом дворе: «Не ${W.sex === 'f' ? 'взяла' : 'взял'}».`; for (const id of all(p => p.t === 'proud' || p.t === 'fair')) wnMove(S, W, id, 1, 'speech', fx, false); wnSus(W, 1, fx); }
-    else { text = `Вы жмёте руку и улыбаетесь. Мешки привозят ночью. ${L.name} спит спокойно. Пока.`; W.grain += 5; const a = wnA(S, W.me); a.wealth += 5; fx.push({ grain: 5, to: W.grain }); W.bought = 1; wnSus(W, -4, fx); }
+    else { text = wnAt(W, [`Вы жмёте руку и улыбаетесь. Мешки привозят ночью. ${L.name} спит спокойно. Пока.`, `«По рукам», — говорите вы и сами себе почти верите. Зерно приходит до света. ${L.name} в эту неделю первый раз не спрашивает, где вы были.`]); W.grain += 5; const a = wnA(S, W.me); a.wealth += 5; fx.push({ grain: 5, to: W.grain }); W.bought = 1; wnSus(W, -4, fx); }
   } else if (e.k === 'ice') {
     if (o.op === 'save') { text = `Вы не помните, как доползли. Помните пальцы, которые не разжать. ${L.name} стоит на берегу на коленях и первый раз в жизни не знает, что сказать. Потом три дня жара.`; W.saved = 1; W.ph = 'night'; wnSus(W, -2, fx); }
     else if (o.op === 'call') { text = 'Вы бежите и кричите. Люди с жердями успевают в последний миг. Кто поднял тревогу, никто потом не спросил.'; W.chief = [{ k: 'grief' }]; }
@@ -447,13 +449,13 @@ function wnEventDo(S, W, o) {
   } else if (e.k === 'knock') {
     if (A.cost) wnGrain(S, W, A.cost, e.who, fx);
     if (o.op === 'give') { text = `${m.name} уходит в метель, прижимая мешок к груди. Никто ничего не узнает. Кроме ${fem(m, 'него', 'неё')}.`; wnMove(S, W, e.who, W.P[e.who].hurt ? 3 : 2, 'give', fx); if (W.P[e.who].hurt) { W.P[e.who].hurt = ''; W.P[e.who].fear = 0; W.P[e.who].done = 1; } }
-    else if (o.op === 'show') { text = `Утром вы несёте мешок через всю деревню. Люди выходят смотреть. ${m.name} берёт и не поднимает глаз.`; wnMove(S, W, e.who, W.P[e.who].t === 'proud' ? -1 : 1, W.P[e.who].t === 'proud' ? 'offer' : 'give', fx, false); for (const id of all((p, id) => p.v === 0 && id !== e.who).slice(0, 2)) wnMove(S, W, id, 1, 'speech', fx, false); }
+    else if (o.op === 'show') { text = wnAt(W, [`Утром вы несёте мешок через всю деревню. Люди выходят смотреть. ${m.name} берёт и не поднимает глаз.`, `Вы ставите мешок у двери, когда мимо идут к колодцу. Громко здороваетесь. ${m.name} благодарит тихо, но слышали все.`]); wnMove(S, W, e.who, W.P[e.who].t === 'proud' ? -1 : 1, W.P[e.who].t === 'proud' ? 'offer' : 'give', fx, false); for (const id of all((p, id) => p.v === 0 && id !== e.who).slice(0, 2)) wnMove(S, W, id, 1, 'speech', fx, false); }
     else { text = 'Вы сидите тихо и слушаете, как стучат. Потом перестают.'; wnMove(S, W, e.who, -1, 'offer', fx, false); }
   } else if (e.k === 'black') {
     if (o.op === 'pay') { wnGrain(S, W, 3, e.who, fx); text = `${m.name} пересчитывает зерно прямо при вас. «Приятно иметь дело».`; if (W.P[e.who].t === 'greedy') wnMove(S, W, e.who, 1, 'give', fx, false); W.seen = 0; }
     else if (o.op === 'dare') { text = `${m.name} пожимает плечами и идёт. Вечером у вашего двора появляется человек вождя и делает вид, что чинит забор.`; wnSus(W, 2, fx); for (const id of all(p => p.t === 'proud').slice(0, 1)) wnMove(S, W, id, 1, 'speech', fx, false); }
     else { text = `«А я вот тоже гуляю и смотрю, — отвечаете вы. — Рассказать, что ${W.sex === 'f' ? 'видела' : 'видел'} у вас?» ${m.name} больше ничего не хочет.`; W.P[e.who].sUsed = 'press'; W.st.press = (W.st.press || 0) + 1; wnMove(S, W, e.who, 1, 'press', fx, false); W.seen = 0; }
-  } else { text = 'Теперь за двоими стоит присмотреть.'; for (const id of e.two) W.P[id].hint = 1; }
+  } else { text = wnAt(W, ['Теперь за двоими стоит присмотреть.', 'Два имени. Одно из них лишнее. Осталось понять какое.', 'Вы вспоминаете, что говорили при каждом из двоих. Получается много.']); for (const id of e.two) W.P[id].hint = 1; }
   W.ev = null;
   const res = { ok: true, op: o.op, title: v.title, text, fx, chief: [], ph: 'event' };
   W.log.push({ w: W.week, n: 2, title: v.title, text }); W.res = res;
@@ -521,14 +523,14 @@ function wnReply(S, W, o) {
   for (const [id, d] of A.hits) wnMove(S, W, id, d, id === G.who ? 'called' : k === 'double' ? 'lie' : k === 'night' ? 'seen' : k === 'fear' ? 'threat' : 'speech', cfx, false);
   if (A.block && k === 'double') W.prom.forEach(x => { x.said = 1; });
   let text = '';
-  if (o.op === 'answer') text = WN_REPLY.answer.say[k] + (called ? ` ${called.name} выдыхает и остаётся рядом с вами.` : '');
+  if (o.op === 'answer') text = wnAt(W, WN_REPLY.answer.say[k], G.round) + (called ? ` ${called.name} выдыхает и остаётся рядом с вами.` : '');
   else if (o.op === 'truth') {
     if (A.risk && wnRoll(S, `d${W.deal}:risk`) * 6 < A.risk) { text = `Вы говорите, что видели. «И чем докажешь?» — спрашивает ${L.name}. Доказать нечем. В избе становится холодно.`; for (const id of wnVoters(S, W)) if (['fair', 'proud', 'loyal'].includes(W.P[id].t)) wnMove(S, W, id, -1, 'slander', fx, false); }
     else { text = W.clue === 3 ? wnT(S, WN_SIN[W.sin].proof(L), L) : `Вы говорите то, что видели сами: ${WN_SIN[W.sin].name}. ${L.name} смеётся. <Один|Одна>. Больше никто не смеётся.`; for (const [id, d] of A.fx) wnMove(S, W, id, d, 'truth', fx, false); W.st.truth = W.clue; }
   } else {
     if (o.op === 'grain') { wnGrain(S, W, W.grain, 0, fx); }
     const x = o.op === 'witness' ? wnA(S, A.who) : o.op === 'ear' ? wnA(S, W.ear) : L;
-    text = WN_REPLY[o.op].say(x);
+    text = wnAt(W, WN_REPLY[o.op].say)(x);
     for (const [id, d] of A.fx) wnMove(S, W, id, d, 'speech', fx, false);
   }
   const res = { ok: true, op: o.op, title: A.label, text: wnT(S, text, null), fx, arg: k, blocked: !!A.block, chief: called && o.op !== 'answer' ? [{ k: 'word', text: `${called.name} ${W.P[G.who].v > 0 ? `долго молчит. Но остаётся, где ${fem(called, 'стоял', 'стояла')}` : fem(called, 'ждал, что вы заступитесь. Не дождался', 'ждала, что вы заступитесь. Не дождалась')}.`, fx: cfx }] : cfx.length ? [{ k: 'word', text: 'Слова вождя задели тех, кому вы не ответили.', fx: cfx }] : [], ph: 'gather' };
@@ -631,7 +633,7 @@ function winterView(S) {
     why: L ? wnT(S, WN_WHY[W.why](L, W.rival && wnA(S, W.rival)), L) : '',
     chief: L ? W.chief.map(c => { const d = WN_CHIEF[c.k], m = c.to && wnA(S, c.to); return { k: c.k, to: c.to || 0, beat: !!c.beat, icon: d.icon, text: `${L.name} ${wnT(S, d.plan(L, m), m)}`, hint: c.k === 'grief' && L.sex === 'f' ? d.hint.replace('ему', 'ей') : d.hint, hit: m ? wnHit(W.P[c.to], c.k) : 0 }; }) : [] };
   if (W.ph === 'event') v.event = wnEventView(S, W);
-  if (W.ph === 'gather') { const k = W.gat.args[W.gat.round]; v.gather = { round: W.gat.round, k, name: WN_ARG_NAME[k], text: wnT(S, WN_ARG[k](L), null), who: W.gat.who, call: W.gat.who ? wnT(S, WN_CALLED[W.P[W.gat.who].fear ? 'fear' : W.P[W.gat.who].t](wnA(S, W.gat.who)), wnA(S, W.gat.who)) : '', hits: wnBlows(S, W, ''), replies: wnReplies(S, W) }; }
+  if (W.ph === 'gather') { const k = W.gat.args[W.gat.round]; v.gather = { round: W.gat.round, k, name: WN_ARG_NAME[k], text: wnT(S, wnAt(W, WN_ARG[k], W.gat.round)(L), null), who: W.gat.who, call: W.gat.who ? wnT(S, wnAt(W, WN_CALLED[W.P[W.gat.who].fear ? 'fear' : W.P[W.gat.who].t], W.gat.round)(wnA(S, W.gat.who)), wnA(S, W.gat.who)) : '', hits: wnBlows(S, W, ''), replies: wnReplies(S, W) }; }
   if (W.ph === 'vote' || W.ph === 'end') { v.votes = W.votes || []; v.tally = W.tally || null; }
   if (W.ph === 'end') v.end = W.end;
   return v;
