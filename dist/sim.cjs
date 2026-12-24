@@ -28352,7 +28352,8 @@ function wooBegin(S, id, asked) {
   const H = S.hero, a = S._a.get(H.id), b = S._a.get(id), g = S._g.get(a.group), T = wooCast(S, a, b), { k, r, f } = T, gb = S._g.get(b.group), L = S._a.get(gb.leader), n = (H.woos || []).length;
   const past = (H.woos || []).filter(q => q.b === id).pop(), R = q => dramaRoll(S, `woo:${id}:${n}:${q}`), D = (q, l) => l[Math.floor(R(q) * l.length)];
   const far = b.group !== a.group, own = hasOwnRoof(S, g, heroFamily(S, g, a)[1]), lead = g.leader === a.id, sore = (k.trust[a.id] || 0) < -0.15 || bondW(k, a) < 0;
-  const chiefOk = L && L !== a && L !== b && L !== k, pairs = [['free', 'price'], ['bread', 'price'], ['house', 'hands']];
+  const chiefOk = L && L !== a && L !== b && L !== k, pairs = [['house', 'hands']]; // nobody is asked for what he cannot have at all
+  if (a.wealth >= 7) pairs.unshift(['free', 'price']); if (a.wealth >= 10) pairs.push(['bread', 'price']);
   if (!lead) { if (!far) pairs.push(['road', 'stay']); pairs.push(['rise', 'hands']); if (chiefOk) pairs.push(['quiet', 'name']); }
   const [dream, w0] = D('pair', pairs), want = sore ? 'peace' : w0;
   const away = S.groups.filter(o => o.home && !o.dead && o !== gb && o !== g && (S.hostility[key(o.id, gb.id)] || 0) < 0.5).sort((p, q) => Math.hypot(p.cx - gb.cx, p.cy - gb.cy) - Math.hypot(q.cx - gb.cx, q.cy - gb.cy) || p.id - q.id)[0];
@@ -28420,7 +28421,7 @@ function wooActs(S, W, who) {
   if (W.ph !== 'eve') return [];
   const x = wooX(S, W), out = [], T = s => wooT(typeof s === 'function' ? s(x) : s, x, x.k), cl = wooClash(W), cap = side => { const v = side === 'b' ? W.h : W.kv; return v >= wooTop(W, side); };
   const add = o => out.push({ to: who, ...o, label: T(o.label), note: o.note ? T(o.note) : '', off: o.off ? T(o.off) : '' });
-  const hurt = !W.open && cl && cl.hurt && W.kD && W.kW ? 'за спиной у <него|неё> это обидит: сначала скажите <ему|ей>' : '';
+  const hurt = !W.open && !W.used.give && cl && cl.hurt && W.kD && W.kW ? 'за спиной у <него|неё> это обидит: сначала скажите <ему|ей>' : '';
   if (who === W.b) {
     add({ op: 'walk', label: W.used.walk ? 'Побыть вдвоём' : 'Проводить до дома', gain: cap('b') ? 0 : 1, note: !W.used.walk ? 'узнаете, чего <он|она> хочет' : cap('b') ? (W.dd ? 'ближе уже некуда' : 'дальше одних прогулок мало') : '' });
     if (W.kD && !W.dd) { const V = WOO_VOW[W.dream], poor = W.dream === 'bread' && x.a.wealth < WOO_FULL; add({ op: 'vow', label: V.l(x), gain: 2, top: W.kT && wooHeld(W, 'b') ? 1 : 3, note: V.n(x), off: poor ? `в амбаре ${fmtM(x.a.wealth)}, этим не успокоить: нужно ${WOO_FULL}` : '' }); }
@@ -28431,7 +28432,8 @@ function wooActs(S, W, who) {
     if (!W.kW) add({ op: 'ask', label: `Поговорить с ${wI(x.k)}`, gain: cap('k') ? 0 : 1, note: 'узнаете, чего здесь ждут от жениха|узнаете, чего здесь ждут от невестки'.split('|')[x.a.sex === 'f' ? 1 : 0] });
     else if (!W.wd || (W.want === 'hands' && W.kv < 3)) {
       const G = WOO_GIVE[W.want], price = W.want === 'price', bribe = W.want === 'name' && W.lt < 0, cost = price ? W.val : bribe ? 3 : 0;
-      add({ op: 'give', label: G.l(x), gain: 2, top: W.kT && wooHeld(W, 'k') ? 1 : 3, cost, off: cost > x.a.wealth ? 'не хватает зерна' : '', bad: !!hurt, note: hurt || (W.want === 'stay' ? W.prom.some(p => p.w === 'road') && !W.open ? `а ${wD(x.b)} вы обещали увезти` : 'обещание со сроком' : bribe ? 'вождь за так о вас хорошо не скажет' : '') });
+      const wall = W.wd && wooHeld(W, 'k'); // he has already seen that it goes no further
+      add({ op: 'give', label: G.l(x), gain: wall && W.kv >= 1 ? 0 : 2, top: wooHeld(W, 'k') && (W.kT || W.wd) ? 1 : 3, cost, off: cost > x.a.wealth ? 'не хватает зерна' : '', bad: !!hurt, note: hurt || (wall ? 'дальше что-то не пускает, и работой этого не сдвинуть' : W.want === 'stay' ? W.prom.some(p => p.w === 'road') && !W.open ? `а ${wD(x.b)} вы обещали увезти` : 'обещание со сроком' : bribe ? 'вождь за так о вас хорошо не скажет' : '') });
     }
     if (W.kW && !cap('k') && W.wd) add({ op: 'sit', label: 'Посидеть вечер за столом', gain: 1 });
     if (W.kT && W.twist === 'owed' && !W.shut) add({ op: 'redeem', label: `Отдать за ${wA(x.k)} долг`, gain: 3, cost: W.d, off: W.d > x.a.wealth ? 'не хватает зерна' : '', note: `${x.r.name} потеряет здесь силу` });
@@ -28679,7 +28681,10 @@ const wooSpend = (a, v) => { a.wealth = Math.max(0, a.wealth - v); };
 
 /* --- what was promised on the way: a word with a term --- */
 OATH_KINDS.bride = { word: 'обещание до свадьбы', group: 'word', ready: true, cmd: false, inh: 'none',
-  text: (S, o) => `${{ house: 'поставить свою избу', quiet: 'не бороться за место вождя', rise: 'добиться, чтобы на сходе слушали', road: 'перебраться в другую деревню', stay: 'не уезжать из деревни' }[o.what.w]} до ${dateTo(o.due, S.climate).replace(/года (\d+)/, '$1-го года')}`,
+  text: (S, o) => {
+    const t = `до ${dateTo(o.due, S.climate).replace(/года (\d+)/, '$1-го года')}`, w = o.what.w;
+    return w === 'quiet' ? `не бороться за место вождя ${t}` : w === 'stay' ? `не уезжать из деревни ${t}` : `${t} ${{ house: 'поставить свою избу', rise: 'добиться, чтобы вас слушали на сходе', road: 'перебраться в другую деревню' }[w]}`;
+  },
   done(S, o) {
     const a = S._a.get(o.by), w = o.what.w, g = a && a.group && S._g.get(a.group), end = S.tick >= o.due; if (!a) return '';
     if (a.spouse !== o.what.m) { oathEnd(S, o, 'void', 'вместе больше не живут'); return ''; }
