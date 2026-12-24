@@ -220,7 +220,8 @@ function advanceViewClock(dt) {
   }
 
   // Keep the stop-frame checkpoints while fast modes calculate in batches.
-  const days = Math.min(targetDay - S.tick, 30 - S.tick % 30);
+  let days = Math.min(targetDay - S.tick, 30 - S.tick % 30);
+  if (typeof choiceDeadline === 'function') days = Math.min(days, choiceDeadline()); // a batch does not run over the last day of a question
   const startDay = S.tick, minute = S.minute;
   mainRunner.advance(days, (completed, result) => {
     if (!completed) return;
@@ -231,7 +232,11 @@ function advanceViewClock(dt) {
     considerDirection(result?.event);
     addFlashes(result?.flashes || [], performance.now());
     // Pause in the worker reply, not on the next (slower) panel refresh.
-    if (result?.ask != null && typeof stopForChoice === 'function') stopForChoice(result.ask);
+    if (!(result?.ask != null && typeof stopForChoice === 'function' && stopForChoice(result.ask))) {
+      // the next batch may start before the panels are drawn again: what has come due is looked at here
+      if (typeof choiceTick === 'function' && (result?.life || CHOICE.ff)) choiceTick();
+      if (typeof winCampCall === 'function') winCampCall();
+    }
     if (S.tick !== startDay) {
       dayAdvanced(true);
       if (typeof DAY_SCENE !== 'undefined' && DAY_SCENE.onDayChanged) DAY_SCENE.onDayChanged(startDay, S.tick);

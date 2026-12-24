@@ -93,6 +93,8 @@ try {
       };
     });
     if (v.tick >= end) break;
+    // the page of the winter against the chief comes by itself once in a life: «Ещё не время»
+    if (await p.evaluate(() => { const b = document.body.classList.contains('winter-on') && document.querySelector('[data-wn=later]'); if (b) { b.click(); window.__labTempo.play(); } return !!b; })) { stops.push(['вопрос', v.tick, 'зима против вождя']); idle = 0; continue; }
     assert.ok(Date.now() - t0 < 8 * 60000 * years, `год не прошёл за ${8 * years} минут (день ${v.tick})`);
     if (!v.ff) modes.set(v.mode, (modes.get(v.mode) || 0) + 1);
     if (v.note && !notes.has(v.note)) { notes.add(v.note); if (shot && /позади/i.test(v.note)) await p.screenshot({ path: shot }); }

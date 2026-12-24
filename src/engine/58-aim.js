@@ -7,7 +7,7 @@
 // - 2–3 deeds that move it, each an order the hero already has (a work, a command, a form).
 // Threats of the village come with a deed against them (take the family to water), or not at all. Read-only: the
 // world is never touched, and nothing here draws a random number.
-const AIM_TITLE = { water: 'Вода для семьи', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', hold: 'Удержать власть', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей' };
+const AIM_TITLE = { water: 'Вода рядом', roof: 'Своя изба', spouse: ['Жена', 'Муж'], power: 'Место вождя', hold: 'Удержать власть', bread: 'Хлеб семье', chief: 'Дело вождя', heir: 'Вырастить детей' };
 // разбор 2: below this the season council calls the hero (58-habit); a family on so little needs bread before anything else
 const AIM_LOW = 3;
 const measN = v => { const r = Math.round(v * 10) / 10, n = Math.round(r); return `${String(r).replace('.', ',')} ${r === n ? pl(n, 'мера', 'меры', 'мер') : 'меры'}`; };
@@ -42,13 +42,14 @@ function aimOf(S, key, a, g) {
   const push = x => { if (x && out.acts.length < 3) out.acts.push(x); };
   if (key === 'water') {
     const sp = a.spouse && S._a.get(a.spouse);
-    out.goal = `Семье нужна вода: в «${g.name}» ${g.thirst ? 'жажда' : 'нет своего источника'}`;
+    const home = !!sp || kidsOf(S, a) > 0; // one who is alone has no family to lead away
+    out.goal = `${home ? 'Семье' : 'Вам'} нужна вода: в «${g.name}» ${g.thirst ? 'жажда' : 'нет своего источника'}`;
     if (g.leader === a.id) { out.block = 'Вы глава: глава не уходит от своих. Деревне нужен колодец или новый берег.'; return out; }
     const R = aimRefuge(S, a, g, x => !x.thirst && !!x.wsrc), yes = R.find(r => !r.why.length), near = R[0];
     if (!R.length) { out.block = 'Уходить пока некуда: деревни с водой, которая вас примет, на острове нет. Если своя деревня найдёт воду, эта забота уйдёт сама.'; return out; }
-    else if (yes === near) out.block = `Ближе всех с водой — «${yes.g.name}»: ${yes.g.members.length} человек, хлеба хватает, вашу семью${sp ? ` с ${nameCase(sp, 'instrumental')}` : ''} примут.`;
+    else if (yes === near) out.block = `Ближе всех с водой — «${yes.g.name}»: ${yes.g.members.length} человек, хлеба хватает, ${home ? `вашу семью${sp ? ` с ${nameCase(sp, 'instrumental')}` : ''}` : 'вас'} примут.`;
     else out.block = `Ближе всех с водой — «${near.g.name}», но ${near.why[0]}.${yes ? ` Примет «${yes.g.name}».` : ' Других, кто примет, нет.'}`;
-    if (yes) push({ k: 'cmd', cmd: 'move', arg: yes.g.id, label: `Увести семью в «${yes.g.name}»` });
+    if (yes) push({ k: 'cmd', cmd: 'move', arg: yes.g.id, label: home ? `Увести семью в «${yes.g.name}»` : `Уйти в «${yes.g.name}»` });
     push({ k: 'form', form: 'move', label: 'Выбрать другую деревню' });
     return out;
   }
@@ -159,7 +160,7 @@ function aimOf(S, key, a, g) {
     if (camp) {
       out.who = [P.L];
       if (camp.ok) {
-        out.block = `Сейчас: зима, до большого схода восемь недель. На нём за вас должны встать ${camp.need} из ${camp.of}. Начнут зиму на вашей стороне ${camp.warm}.`; out.note = null;
+        out.block = `Сейчас: зима, до большого схода восемь недель. На нём за вас должны встать ${camp.need} из ${camp.of}. Начнут зиму на вашей стороне ${camp.start}.`; out.note = null;
         push({ k: 'winter', label: 'Собрать деревню против вождя' });
       } else {
         out.block = /^(Вождя|В эту|До весны)/.test(camp.why) ? `Сейчас: собирайте своих. ${camp.why}` : camp.why;

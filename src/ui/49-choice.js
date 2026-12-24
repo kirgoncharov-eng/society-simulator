@@ -3,7 +3,7 @@
 // up as a lodger, pledge his land, or bring a neighbour to his door, the engine asks (SIM.heroAsks). The page stops time
 // on every new question and shows it as a card: why it comes, what each answer costs. The answer goes through the
 // day-boundary queue (order «answer»). What came of it is greeted in the goal bar.
-const CHOICE = { shown: new Set(), sent: new Set(), said: new Map(), saidT: null, open: null, keep: true }; // keep: КМ8, the player's last word on «keep to it»
+const CHOICE = { shown: new Set(), lastCall: new Set(), sent: new Set(), said: new Map(), saidT: null, open: null, keep: true }; // keep: КМ8, the player's last word on «keep to it»
 // Разбор 6: an answer can be lost — the world in the worker is put back to the page's snapshot (mainRunner.reset, when a
 // card opens while a step is under way) and the queue of orders goes with it. The question then comes back with the
 // same id, and «sent» swallowed every later click: a boundary dispute came back a hundred times in four years. So an
@@ -27,7 +27,7 @@ const ASK_ICON = { kid: '☙', wed: '❦', retainer: '⚔', faith: '✶', lodge:
 
 function choiceAsks() { return heroOn() && typeof SIM.heroAsks === 'function' ? SIM.heroAsks(S).asks : []; }
 function resetChoiceUi() {
-  CHOICE.shown.clear(); CHOICE.sent.clear(); CHOICE.said.clear();
+  CHOICE.shown.clear(); CHOICE.lastCall.clear(); CHOICE.sent.clear(); CHOICE.said.clear();
   CHOICE.open = CHOICE.saidT = CHOICE.snap = null; CHOICE.ff = false;
   if (typeof resetDaylifeUi === 'function') resetDaylifeUi();
   if (typeof resetChancesUi === 'function') resetChancesUi();
@@ -81,12 +81,21 @@ function stopForChoice(id) {
   if (!x && id == null && CHOICE.ff) {
     x = w.find(y => y.side && !CHOICE.shown.has(y.id) && (y.k === 'scene' || y.council == null && y.left <= 1));
   }
+  // a question put off comes back once, on its last day: a wedding or a call to war is not settled behind the player's back
+  if (!x && id == null) { x = w.find(y => !y.side && y.left <= 1 && CHOICE.shown.has(y.id) && !CHOICE.lastCall.has(y.id)); if (x) CHOICE.lastCall.add(x.id); }
   if (!x && !councilDue(w)) return false;
   focusEv = null;
   if (x && x.k !== 'season') choiceCard(x);
   else councilCard(x || null);
   ffTick(); heroGuideRender(true);
   return true;
+}
+// how many days may pass at once: up to the last day of the nearest question that still has a stop to make
+function choiceDeadline() {
+  let d = CHOICE.ff && heroOn() && typeof winCampSoon === 'function' ? Math.min(30, winCampSoon()) : 30;
+  if (CHOICE.ff && typeof LIFE !== 'undefined' && LIFE.q.some(([, t]) => S.tick - t < 2)) return 1; // his own wedding was at noon: its card opens tomorrow, not in a month
+  for (const x of heroOn() ? choiceWaiting() : []) if (x.left > 1 && (x.side ? CHOICE.ff && x.council == null && !CHOICE.shown.has(x.id) : !CHOICE.lastCall.has(x.id))) d = Math.min(d, Math.ceil(x.left) - 1);
+  return Math.max(1, d);
 }
 /* ----- СХ.3 «Совет сезона» ----- */
 const sideAsks = (w = choiceWaiting()) => w.filter(x => x.side);

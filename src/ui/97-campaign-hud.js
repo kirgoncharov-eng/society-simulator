@@ -235,6 +235,12 @@ const CAMP_HUD = (() => {
 
   function renderTitleSlotsButton() {
     const btn = $('tsContinue');
+    const more = $('tsMore');
+    if (more) more.hidden = !titleSlots.length;
+    // one who has a life to go on with sees it as the main button; a newcomer sees the new saga
+    const on = heroOn() || titleSlots.length > 0;
+    btn?.classList.toggle('ts-primary', on);
+    document.querySelector('#titleScreen [data-ts="new"]')?.classList.toggle('ts-primary', !on);
     const sub = $('tsContinueSub');
     if (!btn) return;
     if (heroOn()) {
@@ -280,6 +286,20 @@ const CAMP_HUD = (() => {
     if (typeof sizeCanvas === 'function') requestAnimationFrame(sizeCanvas);
   }
 
+  async function loadTitleSlot(id) {
+    const say = t => { const sub = $('tsContinueSub'); if (sub) sub.textContent = t; };
+    say('Открываю…');
+    let rec = null, res = null;
+    try { rec = await WORLD_STORE.loadSlot(id); res = rec && WORLD_STORE.restoreRecord(rec); } catch (e) { res = null; }
+    if (!res || !res.ok) { say((res && res.error) || 'Это сохранение не открылось. Попробуйте другое.'); return; }
+    closeTitleScreen(false);
+    if (heroOn()) {
+      document.body.classList.add('drawer-closed');
+      if (typeof focusHeroYard === 'function') focusHeroYard({ force: true });
+    }
+    updateCampaignHud(true);
+  }
+
   function renderTitleSlotsList() {
     const list = $('tsSlotsList');
     if (!list) return;
@@ -292,7 +312,7 @@ const CAMP_HUD = (() => {
       return `<div class="ts-slot-row">
         <button type="button" class="ts-slot-load" data-ts-load="${esc(s.id)}">
           <b>${esc(s.title)}</b>
-          <small>${dt}</small>
+          <small>${s.auto ? 'сохранилось само · ' : ''}${dt}</small>
         </button>
         <button type="button" class="ts-slot-del" data-ts-del="${esc(s.id)}" title="Удалить">×</button>
       </div>`;
@@ -742,15 +762,19 @@ const CAMP_HUD = (() => {
             return;
           }
           if (tsBtn.dataset.mode === 'slots' && titleSlots.length) {
-            const panel = $('tsSlotsPanel');
-            if (panel) {
-              slotsModalOpen = !slotsModalOpen;
-              panel.hidden = !slotsModalOpen;
-              if (slotsModalOpen) renderTitleSlotsList();
-            }
+            await loadTitleSlot(titleSlots[0].id); // «Продолжить» goes on with the latest life at once
           } else {
             const inp = $('loadFileInput');
             if (inp) { inp.value = ''; inp.click(); }
+          }
+          return;
+        }
+        if (act === 'slots') {
+          const panel = $('tsSlotsPanel');
+          if (panel) {
+            slotsModalOpen = !slotsModalOpen;
+            panel.hidden = !slotsModalOpen;
+            if (slotsModalOpen) renderTitleSlotsList();
           }
           return;
         }
@@ -793,18 +817,7 @@ const CAMP_HUD = (() => {
       // Slot load / delete inside title screen
       const loadId = ev.target.closest && ev.target.closest('[data-ts-load]')?.dataset.tsLoad;
       if (loadId && typeof WORLD_STORE !== 'undefined') {
-        const rec = await WORLD_STORE.loadSlot(loadId);
-        if (rec) {
-          const res = WORLD_STORE.restoreRecord(rec);
-          if (res && res.ok) {
-            closeTitleScreen(false);
-            if (heroOn()) {
-              document.body.classList.add('drawer-closed');
-              if (typeof focusHeroYard === 'function') focusHeroYard({ force: true });
-            }
-            updateCampaignHud(true);
-          }
-        }
+        await loadTitleSlot(loadId);
         return;
       }
       const delId = ev.target.closest && ev.target.closest('[data-ts-del]')?.dataset.tsDel;

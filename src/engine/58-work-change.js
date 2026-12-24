@@ -9,7 +9,7 @@ function heroWork(S, applying = false, personalOnly = false) {
   if (T.favor) return blocked('Вы обещали помочь двору. Сначала надо исполнить обещание.');
   if (!CHANGE_WORK.includes(T.k)) return blocked('Это дело связано с вашей должностью. Закончите его до смены занятия.');
   if (a.war || a.car || unfree(a)) return blocked('Сейчас вы не вольны выбирать работу в деревне.');
-  if (a.job === 'guard' || a.job === 'water') return blocked(a.job === 'guard' ? 'Сначала дождитесь смены на страже.' : 'Сегодня ваша очередь носить воду.');
+  if ((a.job === 'guard' || a.job === 'water') && !dutySub(S, g, a)) return blocked(a.job === 'guard' ? 'Сначала дождитесь смены на страже.' : 'Сегодня ваша очередь носить воду.');
   if (askOpen(S, 'case') || askOpen(S, 'season')) return blocked('Сначала ответьте на открытый вопрос о вашем деле.');
   if (!applying && seasonKey({ tick: S.tick + 1, climate: S.climate }) !== T.key)
     return blocked('Завтра новый сезон. Тогда можно выбрать дело заново.');

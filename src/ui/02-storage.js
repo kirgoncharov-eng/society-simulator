@@ -51,6 +51,7 @@ const WORLD_STORE = (() => {
       mode: rec.mode || 'observer',
       heroId: rec.heroId ?? null,
       heroName: rec.heroName || '',
+      auto: !!rec.auto,
       bytes: rec.bytes || (rec.w ? rec.w.length : 0)
     };
   }
@@ -73,6 +74,7 @@ const WORLD_STORE = (() => {
       id: slotId,
       title: opts.title || defaultTitle,
       savedAt: Date.now(),
+      auto: opts.auto ? 1 : 0, // written by itself (49-autosave)
       seed: S.seed,
       tick: S.tick,
       year,
@@ -213,7 +215,7 @@ const WORLD_STORE = (() => {
       listEl.innerHTML = slots.map(s => {
         const dt = s.savedAt ? new Date(s.savedAt).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '';
         return `<div class="save-slot">
-          <div class="save-slot-meta"><b>${esc(s.title)}</b><small>${fmtSize(s.bytes)}${dt ? ` · ${dt}` : ''}</small></div>
+          <div class="save-slot-meta"><b>${esc(s.title)}</b><small>${s.auto ? 'сохранилось само · ' : ''}${fmtSize(s.bytes)}${dt ? ` · ${dt}` : ''}</small></div>
           <div class="save-slot-acts">
             <button type="button" data-load-slot="${esc(s.id)}">Загрузить</button>
             <button type="button" data-del-slot="${esc(s.id)}" title="Удалить">×</button>
@@ -299,6 +301,6 @@ const WORLD_STORE = (() => {
 
   return {
     FORMAT, supported, buildRecord, saveSlot, loadSlot, listSlots, deleteSlot,
-    exportFile, parseFileText, restoreRecord, refreshPanel, bindPanel
+    exportFile, parseFileText, restoreRecord, refreshPanel, bindPanel, setStatus
   };
 })();

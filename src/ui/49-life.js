@@ -24,8 +24,10 @@ function lifeClaims(e) {
   if (e.secret) { const k = S.hero.ev[e.id]; return !!(k && k[1] === 'told'); }
   if (e.type === 'case' && e.court && /(^|\. )Вы решаете /.test(e.text || '')) return false; // he judged it himself: the question was his moment
   if (e.type === 'marriage' || e.type === 'case') { const fam = lifeFamily(a); return ids.some(id => fam.has(id)); }
+  const W = S.hero.winter; if (W && W.camp && e.t >= W.t0 && e.t <= W.t0 + 90 && (e.type === 'coup' || e.type === 'exile')) return false; // the end of the winter's page has told it
   if (e.type === 'coup') return (e.who || [])[0] === a.id; // he stood against the chief
   if (e.type === 'exile') return ids.includes(a.id);      // what came of it
+  if (e.type === 'battle' || e.type === 'ransom') return ids.includes(a.id) || !!a.group && (e.gs || []).slice(0, 2).includes(a.group) && !e.causes; // his village's war: how it ended (the plundered garden and the captives are its follow-ups)
   if (e.type === 'rite') return ids.includes(a.id) && LIFE_WARD.test(e.text || '');
   return false;
 }
@@ -73,6 +75,7 @@ function lifeYou(e, a) {
   if (e.id < 0 && e.type === 'death') return e.rel === 'spouse' ? sexW(a, 'Ваша жена', 'Ваш муж') : 'Ваш ребёнок';
   const fam = lifeFamily(a), ids = lifeIds(e);
   if (ids.includes(a.id)) return 'Вы — участник';
+  if (e.type === 'battle' || e.type === 'ransom') return 'Война вашей деревни';
   const id = ids.find(x => fam.has(x)), o = id != null && S._a.get(id); if (!o) return '';
   return fam.get(id) === 'spouse' ? `${sexW(o, 'Ваш муж', 'Ваша жена')} ${o.name}` : `${sexW(o, 'Ваш сын', 'Ваша дочь')} ${o.name}`;
 }

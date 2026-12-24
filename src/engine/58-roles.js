@@ -154,7 +154,7 @@ function roleOptions(S, a, g) {
     const rp = retinuePicks(S, g, a), cur = g.members.filter(id => { const m = S._a.get(id); return m && m.patron === a.id; }).length;
     if (n >= 5 && rp.length && a.wealth >= RET_GIFT * rp.length) {
       data.ret = rp.map(m => m.id);
-      opts.push(['retinue', 'Собрать дружину', `Взять в дружину ${rp.map(m => m.name).join(' и ')}: по ${fmtM(RET_GIFT)} из вашего запаса на обзаведение. Дружина держит вашу сторону, когда зреет смута, и первой идёт в бой. Сейчас в дружине ${cur}.`]);
+      opts.push(['retinue', 'Собрать дружину', `Взять в дружину ${rp.map(m => nameCase(m, 'accusative')).join(' и ')}: по ${fmtM(RET_GIFT)} из вашего запаса на обзаведение. Дружина держит вашу сторону, когда зреет смута, и первой идёт в бой. Сейчас в дружине ${cur}.`]);
     }
   }
   if (R.includes('retainer')) {
