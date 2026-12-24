@@ -1,0 +1,81 @@
+// A question of the campaign is played in the village (src/ui/49-stage.js, docs/HERO.md): a neighbour comes to the hero's
+// door, says his words, the card stands aside; the answer passes the night and the same people show what came of it; then
+// the time goes on by itself. Checked on a Mac and an iPad in 3D: everyone is seen and stands near, nothing covers anybody,
+// the camera and the panels come back; «Решить позже» takes the stage away and loses nothing; on a phone the card opens as
+// before. A moment of the family (a wedding) is played the same way.
+// node tools/stage-check.mjs [папка для снимков]   (около минуты; нужен playwright)
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { boardClean } from './winter-board.mjs';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const shots = process.argv[2], browser = await chromium.launch(), T0 = Date.now();
+// a village that has lived three winters, a hero, and his neighbours' quarrel two or three days on (place and hero are those of scene.mjs)
+const DEV = {
+  mac: { opt: { viewport: { width: 1440, height: 900 } }, place: 0, id: 55, stage: true },
+  ipad: { opt: { viewport: { width: 1180, height: 820 }, hasTouch: true }, place: 1, id: 40, stage: true },
+  phone: { opt: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, place: 0, id: 55, stage: false },
+};
+async function run(name, { opt, place, id, stage }) {
+  const page = await (await browser.newContext(opt)).newPage(), errs = []; page.on('pageerror', e => errs.push(e.stack.slice(0, 300))); page.setDefaultTimeout(45000);
+  await page.addInitScript(f => { window.__winterFast = f; localStorage.setItem('sto-zim.called', '["x"]'); }, shots ? 'full' : 'rough');
+  await page.goto('file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url)));
+  let n = 0; const shot = async k => { if (shots) { await page.waitForTimeout(900); await page.screenshot({ path: `${shots}/${name}-${n++}-${k}.png` }); } };
+  await page.waitForSelector('[data-ts=winter]', { state: 'visible' }); if (stage) await page.waitForFunction(() => window.__v3().ready);
+  await page.evaluate(i => window.__labWinter.start(i), place); await page.waitForFunction(() => window.__labWinter.stage() === 'who');
+  await page.evaluate(i => { window.__labWinter.leave(); document.body.classList.add('drawer-closed'); document.body.classList.remove('camp-setup'); window.__labHero(i); }, id); await page.waitForTimeout(300);
+  const st = () => page.evaluate(() => window.__labStage()), cam = () => page.evaluate(() => { const V = window.__v3(); return V.cam ? [...V.cam.position.toArray(), ...V.ctl.target.toArray()].map(v => Math.round(v)) : []; });
+  const ask = () => page.evaluate(() => (window.__lab().hero.asks || []).filter(x => x.k === 'scene').map(x => ({ id: x.id, title: x.title, who: x.who }))[0]);
+  // the winter against the chief may call meanwhile: not now
+  const calm = async () => { for (let i = 0; i < 6; i++) { await page.evaluate(() => { if (document.body.classList.contains('winter-on')) document.querySelector('[data-wn=later]')?.click(); document.getElementById('focus').hidden = true; }); await page.waitForTimeout(150); } };
+  // the days pass until somebody comes
+  let x; for (let i = 0; i < 40 && !(x = await ask()); i++) await page.evaluate(async () => { document.getElementById('focus').hidden = true; try { await window.__labAdvance(1); } catch (e) { /* a day of its own */ } });
+  assert.ok(x, `${name}: за сорок дней никто не пришёл`);
+  const open = () => page.evaluate(id => { const e = document.createElement('button'); e.dataset.askOpen = id; document.body.appendChild(e); e.click(); e.remove(); }, x.id);
+  await calm(); const before = await cam(), day = await page.evaluate(() => window.__lab().tick);
+  await open(); await page.waitForSelector('#focus .sc-modal', { state: 'visible' });
+  if (!stage) {
+    await page.waitForTimeout(700); assert.equal((await st()).on, false, `${name}: на телефоне сцена не разыгрывается`); assert.ok(await page.locator('#focus .sc-face').count(), `${name}: на карточке нет лиц`); await shot('card');
+    await page.locator('#focus [data-ask-opt]').first().click(); await page.waitForFunction(() => document.getElementById('focus').hidden || !document.querySelector('#focus .sc-modal'));
+    assert.deepEqual(errs, [], name); console.log(`${name}: карточка как прежде; ${Math.round((Date.now() - T0) / 1000)} с`); return;
+  }
+  // the people themselves, from head to foot, not only their portraits
+  const seen = async where => assert.deepEqual(await page.evaluate(() => {
+    const S = window.__lab(), V = window.__v3(), f = document.getElementById('focus').getBoundingClientRect(), out = [];
+    for (const id of [S.hero.id, ...window.__labStage().cast]) { const a = V.actors.get(id); if (!a) { out.push(id + ' нет'); continue; } for (const up of [0.2, 3.6]) { const p = V.cam.position.clone().set(a.x, Math.max(-0.5, window.__labCam().gh(a.x, a.z)) + up, a.z).project(V.cam), x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight; if (x < 0 || x > innerWidth || y < 0 || y > innerHeight || x > f.left && x < f.right && y > f.top && y < f.bottom) out.push(`${S._a.get(id).name}: ${Math.round(x)},${Math.round(y)}`); } }
+    return out;
+  }), [], `${where}: человек за краем или под карточкой`);
+  const live = ph => page.waitForFunction(ph => { const s = window.__labStage(); return s.on && s.live && s.phase === ph; }, ph);
+  await live('ask'); await page.waitForFunction(() => !document.getElementById('focus').getAnimations().length); await shot('ask');
+  const s = await page.evaluate(() => { const S = window.__lab(), V = window.__v3(), me = V.actors.get(S.hero.id), f = document.getElementById('focus').getBoundingClientRect(), q = document.querySelector('.sg-say'); return { cast: window.__labStage().cast, far: window.__labStage().cast.map(id => { const a = V.actors.get(id); return a ? Math.round(Math.hypot(a.x - me.x, a.z - me.z)) : 999; }), card: [f.left, f.right, f.top, f.bottom], w: innerWidth, h: innerHeight, say: q && q.textContent, hud: getComputedStyle(document.getElementById('campHud')).visibility }; });
+  assert.ok(s.cast.includes(x.who) && s.far.every(d => d >= 3 && d <= 16), `${name}: собеседники стоят в ${s.far} шагах`);
+  assert.ok(s.card[0] > s.w * 0.5 && s.card[1] <= s.w && s.card[2] >= 0 && s.card[3] <= s.h, `${name}: карточка не сбоку: ${s.card}`); assert.equal(s.hud, 'hidden', `${name}: панели поверх сцены`);
+  const quote = (x.title.match(/«([^«»]{6,}[?!. ][^«»]*)»/) || [])[1]; if (quote) assert.equal(s.say, quote, `${name}: слова не над головой`);
+  await boardClean(page, name, s.cast.length + 1, ['#focus']);
+  await seen(`${name}, вопрос`);
+  // «Решить позже»: everything as it was, the question waits
+  await page.locator('#focus [data-cm-close]').first().click(); await page.waitForFunction(() => !window.__labStage().on && !document.body.classList.contains('stage-on'));
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('campHud')).visibility), 'visible', `${name}: панели не вернулись`); assert.ok(await ask(), `${name}: отложенный вопрос пропал`);
+  // (the map itself may move over to the village of the question, as it does for any card: 49-scene)
+  const back = await cam(), far = c => Math.hypot(c[0] - c[3], c[1] - c[4], c[2] - c[5]); assert.ok(Math.abs(far(back) / far(before) - 1) < 0.25 && Math.hypot(back[3] - before[3], back[5] - before[5]) < 200, `${name}: камера не вернулась: ${before} → ${back}`);
+  // the answer: the night passes, and the same people show what came of it
+  await open(); await live('ask'); await page.locator('#focus [data-ask-opt]').first().click(); await live('end'); await shot('end');
+  const e = await page.evaluate(() => ({ day: window.__lab().tick, text: document.querySelector('.sg-out').textContent, toks: document.querySelectorAll('#stage .wn-tok').length }));
+  assert.equal(e.day, day + 1, `${name}: прошло не одну ночь`); assert.ok(e.text.length > 12, `${name}: нечего сказать об итоге`); await boardClean(page, `${name}, итог`, e.toks, ['#focus']); await seen(`${name}, итог`);
+  // and the time goes on by itself, or by «Дальше»
+  if (name === 'ipad') await page.locator('[data-stage-next]').click(); else await page.waitForFunction(() => !window.__labStage().on, null, { timeout: 30000 });
+  await page.waitForFunction(d => !window.__labStage().on && window.__lab().tick >= d, day + 1); assert.equal(await page.evaluate(() => !!document.querySelector('#focus .sg-end') && !document.getElementById('focus').hidden), false, `${name}: итог не ушёл`);
+  // the clock runs again without a click, unless the next question has already come
+  await page.waitForFunction(d => window.__lab().tick > d || !document.getElementById('focus').hidden || document.body.classList.contains('winter-on'), day + 1);
+  await shot('after');
+  // a wedding of his own is seen the same way: by the fire, with the village round it (49-life gives the moment, the stage plays it)
+  if (name === 'mac') {
+    await page.evaluate(() => { window.__labPause(); const S = window.__lab(), H = S.hero, me = S._a.get(H.id), o = S._g.get(me.group).members.map(i => S._a.get(i)).find(a => a.id !== me.id && a.age > 16); H.asks = []; window.__labChoice.open = null; document.getElementById('focus').hidden = true; H.mem = H.mem || {}; H.lifeId = (H.lifeId || 0) - 1; H.mem[H.lifeId] = { id: H.lifeId, t: S.tick, type: 'marriage', text: `${me.name} и ${o.name} сыграли свадьбу`, who: [me.id, o.id], gs: [me.group] }; });
+    await page.waitForFunction(() => { const s = window.__labStage(); return s.on && s.live && s.key === 'life.marriage'; }); await page.waitForFunction(() => !document.getElementById('focus').getAnimations().length); await shot('wedding');
+    await boardClean(page, 'mac, свадьба', 2, ['#focus']); await page.locator('#focus #go').click(); await page.waitForFunction(() => !window.__labStage().on && !document.body.classList.contains('stage-on'));
+  }
+  assert.deepEqual(errs, [], name);
+  console.log(`${name}: «${x.title}» — ${e.text} ${Math.round((Date.now() - T0) / 1000)} с`);
+}
+await Promise.all(Object.entries(DEV).map(([k, v]) => run(k, v)));
+await browser.close(); console.log('stage-check: ok');

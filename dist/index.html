@@ -3334,6 +3334,14 @@ body.winter-on .plate{position:fixed!important;inset:0;width:100vw!important;hei
 .wn.town.st-who .wn-por,.wn.town.st-story .wn-por{width:84px;height:84px}
 .wn.town .wn-tally{position:absolute;left:0;right:0;top:72px;max-width:none;flex-direction:row;justify-content:space-between;padding:0 26px;pointer-events:none}.wn-tally .wn-count{padding:8px 20px 9px;border-radius:16px;background:var(--p2);box-shadow:0 5px 18px rgba(20,14,6,.25)}
 .wn.town .wn-say{position:absolute;left:50%;bottom:24px;translate:-50% 0;width:min(780px,94vw);display:flex;align-items:center;gap:18px;padding:14px 20px;border-radius:18px;background:var(--p2);border-bottom:6px solid var(--m);box-shadow:0 14px 44px rgba(10,8,4,.4)}.wn-say.yes{border-bottom-color:var(--y)!important}.wn-say.no{border-bottom-color:var(--n)!important}.wn-say .wn-por{width:92px;height:92px}.wn-say>div{flex:1}.wn-say p{font:500 19px/1.4 "Source Serif 4",Georgia,serif;margin:4px 0 0;min-height:53px}.wn-say button{flex:none}
+/* a question of the campaign played in the village (49-stage): the card stands aside, the words are over the head */
+body.stage-on .top,body.stage-on .panes,body.stage-on #campHud,body.stage-on .hud-chrome,body.stage-on .cardbox,body.stage-on .plate>:not(canvas):not(.focus){visibility:hidden!important;pointer-events:none!important}
+#stage{z-index:85;pointer-events:none}#stage[hidden]{display:none}#stage::after{content:"";position:absolute;inset:0;background:#0a0d14;opacity:0;transition:opacity .5s}body.stage-dark #stage::after{opacity:1}
+body.stage-on #focus.focus{position:fixed;left:auto!important;right:16px!important;top:16px!important;bottom:auto!important;transform:none!important;width:min(430px,43vw)!important;max-width:none!important;max-height:calc(100svh - 32px)!important;overflow:auto;z-index:90;animation:sgIn .5s ease-out}@keyframes sgIn{from{opacity:0;translate:26px 0}}body.stage-dark #focus{opacity:.25;transition:opacity .4s}
+body.stage-on .cm-event .cm-scene-wrap,body.stage-on .cm-event [data-cm-ev-map],body.stage-on .sc-modal .sc-faces,body.stage-on .sc-modal [data-scene-village]{display:none}
+.wn .wn-tok.sg-lead:has(.sg-say){width:250px}.sg-say{display:block;position:relative;max-width:250px;margin-bottom:13px;padding:9px 14px;border-radius:14px;background:#fffdf6;color:#2c2116;font:600 16.5px/1.32 "Source Serif 4",Georgia,serif;text-align:center;quotes:none;box-shadow:0 6px 22px rgba(10,8,4,.35);animation:sgSay .45s .35s cubic-bezier(.2,1.4,.4,1) backwards}.sg-say::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top-color:#fffdf6}@keyframes sgSay{from{opacity:0;transform:scale(.6) translateY(16px)}}
+.sg-end .sg-out{margin:4px 0 8px;font:500 19px/1.42 "Source Serif 4",Georgia,serif;color:#2c241b}.sg-chips{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:7px}.sg-chips li{display:flex;align-items:center;gap:10px;padding:7px 11px;border-radius:10px;background:rgba(255,255,255,.55);border-left:4px solid #a08a62;font-size:14.5px;line-height:1.3}.sg-chips li.yes{border-color:#3f7f55}.sg-chips li.no{border-color:#a8452f}.sg-chips .wn-por{display:block;width:40px;height:40px;border-radius:50%;overflow:hidden;flex:none}
+.sg-next{position:relative;overflow:hidden;width:100%;min-height:46px;border:1px solid #966820;border-radius:9px;background:#d7ab54;color:#25190a;font:600 17px "Source Serif 4",Georgia,serif;cursor:pointer;animation:sgWait var(--sg,6s) linear both}.sg-next b{position:relative}.sg-end:hover .sg-next,.sg-next:focus-visible{animation-play-state:paused}@keyframes sgWait{from{box-shadow:inset 0 0 0 999px rgba(255,240,200,.55)}to{box-shadow:inset 0 0 0 999px rgba(255,240,200,0)}}
 @media (max-width:1180px){.wn .wn-tok{width:86px}.wn .wn-tok .wn-por{width:48px;height:48px}.wn .wn-tok .wn-hit{top:28px}.wn-head .wn-mini{padding:8px 9px;font-size:13px}.wn-head .wn-bar i{width:7px}.wn-head .wn-dots i{width:7px;height:7px}}
 .wo-track{border:1px solid var(--l);border-radius:14px;background:var(--p2);padding:14px 18px 12px;flex:1 1 210px;max-height:310px;display:flex;flex-direction:column;justify-content:space-between}.wo-track header{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.wo-track header strong{font:700 19px "Source Serif 4",Georgia,serif}.wo-track header .wn-st{margin-left:auto;font-size:16px}
 .wo{--tok:clamp(88px,15vh,132px)}.wo-road{display:grid;grid-template-columns:74px minmax(0,1fr) 74px;gap:12px;align-items:center;margin:4px 0}.wo-end{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}.wo-end .wn-por{width:54px;height:54px;opacity:.85}.wo-end.no .wn-por{box-shadow:0 0 0 3px var(--n)}.wo-end.yes .wn-por{box-shadow:0 0 0 3px var(--y)}
@@ -3343,7 +3351,7 @@ body.winter-on .plate{position:fixed!important;inset:0;width:100vw!important;hei
 .wo-want{margin:2px 0 0!important;font:500 16px/1.4 "Source Serif 4",Georgia,serif}.wo-want.dim{color:var(--m)}.wo-want .stuck{color:var(--n)}.wo-log{list-style:none;margin:auto 0 0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.wo-log li{align-content:start;overflow-wrap:anywhere;padding:6px 0 6px 10px;border-left:3px solid var(--l);display:grid;gap:1px;font-size:14px;line-height:1.35}.wo-log small{color:var(--m);font-size:12px}.wo-log span{font:600 15px/1.3 "Source Serif 4",Georgia,serif}.wo-log em{font-style:normal;color:var(--m)}.wo-log em.no{color:var(--n)}.wo-log em.yes{color:var(--y)}.wo-truth .wn-ico{color:#c98f2c}.wo-who{display:grid;gap:8px;margin-top:10px}.wo-who .wn-act{justify-content:flex-start;align-items:center;gap:12px}.wo-who .wn-por{width:50px;height:50px}.wo-who small{display:block}.wo-ico{width:84px;height:84px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--l)}
 .wo-sum{margin:auto;display:grid;grid-template-columns:1fr 1fr;gap:22px;width:min(900px,94vw)}.wo-sum .wn-speak{grid-column:auto;grid-row:auto;align-self:stretch;min-height:300px}.wo-sum .wn-row{grid-column:1/3}.wo-fork{text-align:left;margin-top:16px}
 @media (max-width:820px){.wo-road{grid-template-columns:54px minmax(0,1fr) 54px;gap:6px}.wo-end .wn-por{width:42px;height:42px}.wo-line{height:78px}.wo{--tok:66px}.wo-track{flex:none}.wo-sum{grid-template-columns:1fr}.wo-sum .wn-row{grid-column:auto}.wo-sum .wn-speak{min-height:0}}
-@media (prefers-reduced-motion:reduce){.wn *{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){.wn *,.sg-next,body.stage-on #focus{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -27156,7 +27164,7 @@ const CASES = {
     const ms = o.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16);
     for (const m of ms) if (rnd(S) < 0.4) { bump(m, a, 0.06); bump(a, m, 0.04); }
     const L2 = S._a.get(o.leader); if (L2) bump(L2, a, 0.1);
-    return `вы побывали в «${o.name}» и завели там знакомых`;
+    return `вы побывали в деревне «${o.name}» и завели там знакомых`;
   } },
   /* ---- the hero's place (m84): a chief, a retainer, a master ---- */
   hungryVillage: { on: ['rule', 'build', 'peace', 'retinue', 'raid'], make(S, a, g, T) {
@@ -47880,7 +47888,7 @@ function buildLandingShore3D(kit, W0, season, P, lod, nightGlow, bonfires) {
       safeAdd(lx + ux * 7.5 + px * 4.2, lz + uz * 7.5 + pz * 4.2, y => {
         stoneCyl.add(lx + ux * 7.5 + px * 4.2, y + 0.24, lz + uz * 7.5 + pz * 4.2, 2.3, 0.48, 2.3, 0.3, stoneC);
         if (nightGlow || winter) {
-          glowBox.add(lx + ux * 7.5 + px * 4.2, y + 0.85, lz + uz * 7.5 + pz * 4.2, 1.15, 0.95, 1.15, 0.5);
+          fireAt3D(lx + ux * 7.5 + px * 4.2, y + 0.45, lz + uz * 7.5 + pz * 4.2, 0.95);
           kit.smokes.push([lx + ux * 7.5 + px * 4.2, y + 1.5, lz + uz * 7.5 + pz * 4.2, 0.52]);
           if (bonfires) bonfires.push([lx + ux * 7.5 + px * 4.2, y + 0.95, lz + uz * 7.5 + pz * 4.2, 0.55]);
         }
@@ -47936,7 +47944,7 @@ function buildLandingShore3D(kit, W0, season, P, lod, nightGlow, bonfires) {
             const ltx = lx + ux * 5.5 - px * 3.4, ltz = lz + uz * 5.5 - pz * 3.4, lty = gh(ltx, ltz);
             if (lty >= WATER_Y + 0.35) {
               woodCyl.add(ltx, lty + 2.4, ltz, 0.28, 4.8, 0.28, 0, agedWood);
-              glowBox.add(ltx, lty + 4.9, ltz, 0.78, 0.86, 0.78, 0.3);
+              fireAt3D(ltx, lty + 4.7, ltz, 0.62);
             }
           }
         });
@@ -47997,7 +48005,7 @@ function buildLandingShore3D(kit, W0, season, P, lod, nightGlow, bonfires) {
           if (nightGlow) {
             const bx = ax + px * 2.4, bz = az + pz * 2.4;
             woodCyl.add(bx, ay + 2.4, bz, 0.28, 4.6, 0.28, 0, agedWood);
-            glowBox.add(bx, ay + 4.85, bz, 0.72, 0.82, 0.72, 0.2);
+            fireAt3D(bx, ay + 4.6, bz, 0.6);
           }
         }
       }
@@ -48526,7 +48534,7 @@ function buildTracesAndMonuments3D(kit, W0, season, P, lod, nightGlow, bonfires)
       accentBox.add(px + 0.85, py + 5.9, pz + 0.25, 1.45, 0.62, 0.18, -0.35, fCol);
     }
     if (nightGlow && lod >= 1) {
-      glowBox.add(cx, topY + 0.65, cz, 1.05, 0.95, 1.05, 0.5);
+      fireAt3D(cx, topY + 0.3, cz, 0.85);
       if (bonfires) bonfires.push([cx, topY + 0.8, cz, 0.55]);
       kit.smokes.push([cx, topY + 1.4, cz, 0.52]);
     }
@@ -52651,7 +52659,7 @@ document.addEventListener('click', async ev => {
   const aside = !!t.closest('#campAsks'), council = !aside && !!$('focus').querySelector('.cm-council');
   const kb = x.k === 'season' && $('askKeep'), keep = kb ? kb.checked : undefined;
   if (kb) CHOICE.keep = keep;
-  CHOICE.sent.add(x.id); CHOICE.open = null;
+  CHOICE.sent.add(x.id); CHOICE.open = null; if (!aside && !council) stageSent(x.id);
   if (aside) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
   else if (council && x.side) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
   else for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
@@ -52659,13 +52667,14 @@ document.addEventListener('click', async ev => {
   const queued = await heroOrder('answer', args, said);
   if (queued) CHOICE.said.set(x.id, { t: S.tick, args, label: said, k: x.k, title: x.title });
   if (!queued) {
-    CHOICE.sent.delete(x.id);
+    CHOICE.sent.delete(x.id); stageSent(x.id, false);
     choiceCard(x);
     const note = document.createElement('p'); note.className = 'who';
     note.textContent = 'Ответ не записался. Попробуйте ещё раз.';
     $('focus').append(note);
     return;
   }
+  if (!aside && !council && stageOutcome(x, label)) return; // it was played in the village: there it also ends (49-stage)
   if (typeof GUIDE !== 'undefined') {
     const paused = typeof heldByPlayer !== 'undefined' && heldByPlayer;
     GUIDE.toast = paused
@@ -54014,7 +54023,7 @@ function foodFor(v) {
 // has. Where the engine has an answer, the card offers it (1–3 buttons); otherwise one button. Births and deaths the
 // chronicle does not keep come from the hero's own memory (SIM: heroLife pages, negative ids).
 // Show only: neither S nor S.rng is touched; the answers go through the same commands as the hero's sheet.
-const LIFE = { key: null, S: null, t: 0, ev: 0, page: 0, told: new Set(), q: [], shown: [] };
+const LIFE = { key: null, S: null, t: 0, ev: 0, page: 0, told: new Set(), q: [], shown: [], open: null };
 const LIFE_WAIT = 60; // days an event may wait to reach the hero (news from another village) before it is dropped
 // the hero, a husband or a wife, the grown children (the small ones are not people of the world yet)
 function lifeFamily(a) {
@@ -54104,6 +54113,7 @@ function lifeCard(e) {
   LIFE.shown.push({ id: e.id, t: S.tick, type: e.type, text: e.text });
   if (LIFE.shown.length > 40) LIFE.shown.shift();
   const box = $('focus'), you = lifeYou(e, a);
+  LIFE.open = e; if (box.firstElementChild) box.firstElementChild.classList.add('life-moment'); // the stage plays it (49-stage)
   const meta = box.querySelector('.cm-ev-meta, em');
   if (you && meta) meta.insertAdjacentHTML('afterend', `<p class="life-you">${esc(you)}</p>`);
   const acts = box.querySelector('.cm-ev-acts, .acts'), opts = lifeOpts(e, a);
@@ -55209,6 +55219,7 @@ function sceneGivesHtml(g) {
   return `${now}<span class="sc-odds"><span class="sc-odds-top">Риск: ${esc(g.odds)}</span>${side('Получится', g.win && g.win.length ? g.win : g.lose && g.lose.length ? [['увидите сами', '']] : [])}${side('Не получится', g.lose)}</span>`;
 }
 function sceneModalHtml(x, h, rel, o) {
+  SCENE_UI.rel = rel; // the stage asks the same (49-stage)
   const sc = sceneForAsk(x), g = sceneVillageOf(sc || {}), all = sc && Array.isArray(sc.cast) ? sc.cast : [...new Set([x.who, x.w2, x.A, x.B])].filter(id => id != null).map(id => ({ id })), cast = all.filter(c => !h || c.id !== h.id);
   const face = c => {
     const p = S._a && S._a.get(c.id); if (!p) return '';
@@ -55619,6 +55630,172 @@ function workCard() {
 document.addEventListener('click', ev => {
   if (ev.target.closest?.('[data-change-work]') && heroOn()) workCard();
 });
+/* ---------- Сцена на глазах: a question of the campaign is played in the village, not in a form (docs/HERO.md) ---------- */
+// When the card of a question about people opens over the 3D village, the camera goes to them: the one who has come stands
+// at the hero's door, his words over his head, the choices aside. After the answer the night passes and the same people show
+// what came of it: who is closer to the hero now, who is further, what it cost; then the time goes on by itself.
+// Only the show. The question, the choices and every word are the engine's; the card is 49-scene's; the walk, the light, the
+// camera and the portraits are lent from the winter's board (49-winter-town), one of the two at a time.
+// Without 3D, on a phone, on a voyage or where the thing happens far from the village the card opens as it always did.
+const STG = { on: false, ask: 0, x: null, g: 0, phase: '', key: '', set: null, was: null, end: null, sentAt: 0, from: null, live: false, run: 0 };
+const STG_LOW = { x: 0, y: 0.5, z: 0.86 }, STG_AFAR = /^(swan\.(whale|hoard)|stones\.(told|night|judge|last))$/, STG_YARD = /^(yard\.|stray|confidence)/, STG_LIFE = /^(marriage|birth|kid|death|case|coup)$/, STG_CROWD = /^(life\.(marriage|death|case|coup)|feast\.|ties\.(wedding|store)|echo\.(honor|broken))/;
+const stageCast = x => { if (x.k === 'life') return x.cast.filter(id => S._a.has(id)); const sc = x.k === 'scene' && sceneForAsk(x), ids = sc ? sc.cast.map(c => c.id) : [x.who, x.w2, x.A, x.B]; return [...new Set([x.who, ...ids])].filter(id => id != null && id !== S.hero.id && S._a.has(id)).slice(0, 5); };
+// may this question be played? the hero is at home, it is about people, and it happens in his village
+function stageFor() {
+  if (STG.phase === 'sent' || STG.phase === 'end') return STG.x;
+  const box = $('focus'); if (!box || box.hidden) return null;
+  const life = CHOICE.open == null && LIFE.open && STG_LIFE.test(LIFE.open.type) && !LIFE.open.secret && box.querySelector('.life-moment') ? LIFE.open : null; if (CHOICE.open == null && !life) return null;
+  if (!S || !S.hero || !heroOn() || WIN.on || WOO.on || !V3.on || !V3.ready || V3.ctxLost || innerWidth <= 820 || !V3.houseById) return null;
+  if (document.body.classList.contains('title-screen') || roofRun || !life && !box.querySelector('.sc-modal')) return null;
+  if (STG.on && STG.ask === (life ? `life${life.id}` : CHOICE.open)) return STG.x;
+  const x = life ? stageMoment(life) : choiceAsks().find(y => y.id === CHOICE.open), a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); if (!x || !g || !g.home || g.dead) return null;
+  const sc = x.k === 'scene' ? sceneForAsk(x) : null; if (sc && (STG_AFAR.test(sc.key) || sc.g != null && sc.g !== g.id)) return null;
+  return stageCast(x).length || sc && STG_YARD.test(sc.key) || x.k === 'life' && x.type === 'death' ? x : null; // his own yard: it happens even when nobody has come
+}
+// a moment of the hero's own family (49-life) is no question, but it is seen the same way: a wedding by the fire with the
+// whole village round it, a birth at the door by night, a farewell, a dispute before the people
+function stageMoment(e) {
+  const me = S._a.get(S.hero.id), born = e.type === 'birth' || e.type === 'kid', here = o => o && o.id !== me.id && o.group === me.group && o.age >= 6; if (!me) return null;
+  const kin = [me.spouse, me.mother, me.father].map(id => S._a.get(id)).concat(S.agents.filter(o => o.mother === me.id || o.father === me.id)), friends = Object.entries(me.bonds || {}).filter(([, b]) => ['friend', 'sworn', 'love'].includes(b[0])).map(([id]) => S._a.get(+id));
+  // the mother is in bed: at the door wait the kin and the friends
+  const near = born || e.type === 'death' ? kin.concat(friends).filter(here).filter(o => !(born && o.id === me.spouse && o.sex === 'f')) : [], some = near.length || !born ? near : S.agents.filter(o => here(o) && o.id !== me.spouse && o.age >= 16);
+  return { id: `life${e.id}`, k: 'life', type: e.type, title: e.text || '', cast: [...new Set([...lifeIds(e).filter(id => id !== me.id && !(born && id === me.spouse)), ...some.map(o => o.id)])].filter(id => S._a.has(id)).slice(0, born ? 3 : 4) };
+}
+/* --- the hour, the place and who stands where --- */
+function stageSet(x) {
+  const sc = x.k === 'scene' ? sceneForAsk(x) : null, key = sc ? sc.key : x.k === 'life' ? `life.${x.type}` : x.k, me = S.hero.id, g = S._g.get(S._a.get(me).group), T = x.title.toLowerCase(), light = SIM.daylightHours(S.tick), cast = stageCast(x);
+  const crowd = STG_CROWD.test(key) || /пир|свадьб|чаш|сход в/.test(T);
+  const h = /life\.(birth|kid)|yard\.orphan/.test(key) || /ноч|метел/.test(T) && !/ночью (на холме|пустили)/.test(T) ? 21.5 : /рассвет|утр/.test(T) ? light.sunrise + 0.4 : crowd || /вечер/.test(T) ? light.sunset - 0.05 : [light.sunrise + 1.4, 11.5, 13.5, light.sunset - 0.9][(x.id | 0) % 4];
+  // nobody stands in a fire: the village's own pit is by the banner (60-view3d)
+  const pits = [{ x: g.home.x - 4.2, y: g.home.y + 3.6 }, ...(V3.bonfires || []).map(b => ({ x: b[0], y: b[2] }))], clear = (x, y) => { for (const p of pits) { const d = Math.hypot(x - p.x, y - p.y); if (d < 3.4) { const k = d < 0.1 ? 0 : 3.4 / d; return k ? [p.x + (x - p.x) * k, p.y + (y - p.y) * k] : [x + 3.4, y]; } } return [x, y]; };
+  const goals = new Map(), put = (id, x0, y0, look) => { const [x, y] = clear(x0, y0); goals.set(id, { x, y, look }); }, rest = g.members.filter(id => id !== me && !cast.includes(id) && S._a.get(id)?.age >= 14);
+  let yaw = 0, fire = null, from;
+  if (crowd) {
+    fire = winFire(g); const f = fire, two = key === 'life.marriage' ? (cast.length > 1 ? cast.slice(0, 2) : [cast[0], me]) : [], out = { x: f.x, y: f.y + 60 }; if (key === 'life.death') fire = { ...f, kind: 'funeral' };
+    put(me, f.x + 7, f.y + 3, f); cast.forEach((id, i) => put(id, f.x - 6 - (i % 2) * 5, f.y + 2 - i * 4.4, f)); two.forEach((id, i) => put(id, f.x + (i ? 2 : -2), f.y + 7, out)); // the young ones stand before the fire, side by side
+    rest.slice(0, 10).forEach((id, i, L) => { const a = (205 + 130 * (i + 0.5) / L.length) * Math.PI / 180; put(id, f.x + Math.cos(a) * 19, f.y + Math.sin(a) * 14, f); }); from = f;
+  } else {
+    // at the hero's own door: he on the doorstep, they before him; the camera looks along the wall, from the side where it is clearer
+    const d = winDoor(me), o = winDoor(me, 1); let nx = o.x - d.x, ny = o.y - d.y, n = Math.hypot(nx, ny); if (n < 0.5) { nx = 0; ny = 1; n = 1; } nx /= n; ny /= n;
+    const at = (out, side) => [d.x + nx * out - ny * side, d.y + ny * out + nx * side], hero = { x: at(1.5, 0)[0], y: at(1.5, 0)[1] };
+    // two who have fallen out stand apart, the hero between them; two who came together stand together
+    const pair = cast.length === 2 ? (/feud|wronged|court|heart\.choose/.test(key) ? 5 : 2.6) : 0;
+    const who = cast.map((id, i) => [id, ...(pair ? at(pair > 4 ? 5 : 7.4, i ? -pair : pair) : at(7.6 + (i >> 1) * 2.4, i ? (i % 2 ? -4.4 : 4.4) : 0))]); put(me, ...at(1.5, 0), pair || !who.length ? { x: at(7, 0)[0], y: at(7, 0)[1] } : { x: who[0][1], y: who[0][2] }); for (const [id, px, py] of who) put(id, px, py, hero);
+    const near = p => Math.min(...who.map(q => Math.hypot(q[1] - p.x, q[2] - p.y)), Math.hypot(hero.x - p.x, hero.y - p.y));
+    if (h > light.sunrise && h < light.sunset) for (const id of rest) { const p = STG.from && STG.from.get(id); if (p && p.stop?.pose !== 'inside' && near(p) > 11) put(id, p.x, p.y); }
+    const mid = { x: at(4.5, 0)[0], y: at(4.5, 0)[1] }, base = Math.atan2(nx, ny);
+    yaw = [62, -62, 40, -40, 85, -85].map(q => base + q * Math.PI / 180).map((q, i) => [q, stageBlock(g, mid, q) + i * 0.3 + (Math.cos(q) < -0.2 ? 1.5 : 0)]).sort((p, q) => p[1] - q[1])[0][0];
+    from = { nx, ny };
+  }
+  return { key, g, h, light, goals, fire, yaw, cast, crowd, from };
+}
+// what stands between the camera and the people: houses, and ground that rises
+function stageBlock(g, c, yaw) {
+  let w = 0; const y0 = Math.max(0, gh(c.x, c.y)), sx = Math.sin(yaw), sz = Math.cos(yaw);
+  for (let r = 6; r <= 56; r += 5) { const x = c.x + sx * r * STG_LOW.z, z = c.y + sz * r * STG_LOW.z, y = y0 + 3 + r * STG_LOW.y; if (gh(x, z) > y - 2) w += 2; for (const h of g.houses) if (!h.ruined && Math.hypot(h.x - x, h.y - z) < 9 && gh(h.x, h.y) + 11 > y) w += 1; }
+  // and a bare slope for a backdrop is dull: a village behind them is better
+  for (let r = 14; r <= 62; r += 12) if (gh(c.x - sx * r, c.y - sz * r) > y0 + r * 0.3) w += 0.8;
+  return w;
+}
+/* --- it opens and closes --- */
+function stageOpen(x) {
+  if (STG.on) stageClose(true);
+  const base = D; winTownCam(true); winTownReset(); STG.from = base; STG.on = true; STG.x = x; STG.ask = x.id; STG.phase = 'ask'; STG.end = null; STG.live = false; STG.run++;
+  const a = S._a.get(S.hero.id); STG.g = a.group; STG.set = stageSet(x); WTN.seed = S.seed; WTN.goals = STG.set.goals; WTN.clock = STG.set.h;
+  // those who come, come walking
+  const s = STG.set; for (const id of s.cast) { const p = WTN.goals.get(id); if (p && !s.crowd) WTN.fig.set(id, { x: p.x + s.from.nx * 15, y: p.y + s.from.ny * 15 }); }
+  stageActors(); STG.was = stageLook(); document.body.classList.add('stage-on'); winSound(s.h > 20 ? 'owl' : s.crowd ? 'gather' : 'day'); stageDraw();
+}
+// the 3D village walks its people from where they stood; here it is a cut, and back again a cut
+function stageActors() { if (V3.actors && STG.set) for (const id of STG.set.goals.keys()) V3.actors.delete(id); }
+function stageClose(keep) {
+  if (!STG.on) return;
+  stageActors();
+  STG.on = false; STG.phase = ''; STG.x = null; STG.ask = 0; STG.run++; document.body.classList.remove('stage-on', 'stage-dark'); const el = $('stage'); if (el) { el.hidden = true; el.innerHTML = ''; }
+  const box = $('focus'); if (!keep && box.querySelector('.sg-end')) { box.hidden = true; box.classList.remove('cm-wide'); }
+  const fly = V3.fly; winTownCam(false); if (fly) V3.fly = fly; // a click that leaves the stage for a place on the map goes there
+  winTownReset(); routineWorld = null;
+}
+/* --- how people stand to the hero, before and after --- */
+const stageRel = p => { const r = SCENE_UI.rel ? SCENE_UI.rel(p) : null; return r ? { label: r.label, tone: r.tone } : { label: '', tone: 'neutral' }; };
+function stageLook() {
+  const me = S._a.get(S.hero.id); if (!me) return null; const P = new Map();
+  for (const id of STG.set.cast) { const p = S._a.get(id); if (p) P.set(id, { name: p.name, trust: (p.trust && p.trust[me.id]) || 0, ...stageRel(p) }); }
+  return { P, wealth: me.wealth, status: me.status, rep: me.rep || 0 };
+}
+const STG_FOE = /враг|соперни|недоверчив/i;
+function stageMoves(was, now) {
+  const out = []; if (!was || !now) return out;
+  for (const [id, p] of was.P) {
+    const q = now.P.get(id); if (!q) { out.push({ id, name: p.name, d: 0, text: 'больше не здесь' }); continue; }
+    const d = q.trust - p.trust, turn = q.label !== p.label; if (Math.abs(d) < 0.03 && !turn) continue;
+    const up = turn && STG_FOE.test(q.label) !== STG_FOE.test(p.label) ? !STG_FOE.test(q.label) : d >= 0;
+    out.push({ id, name: q.name, d: up ? 1 : -1, text: turn ? `теперь ${q.label[0].toLowerCase()}${q.label.slice(1)}` : d > 0 ? 'доверяет вам больше' : 'доверяет вам меньше' });
+  }
+  return out;
+}
+/* --- drawing: portraits, the words over the head --- */
+// a quotation is said aloud; the name of a village stands in the same marks and is not
+function stageWords(text) {
+  const names = new Set([...S._g.values()].map(g => g.name)); for (const m of String(text || '').matchAll(/«([^«»]{6,120})»/g)) if (!names.has(m[1]) && /[\s?!]/.test(m[1])) return m[1]; return '';
+}
+function stageRoot() { let el = $('stage'); if (!el) { el = document.createElement('section'); el.id = 'stage'; el.className = 'wn town'; el.setAttribute('aria-hidden', 'true'); document.body.appendChild(el); } return el; }
+function stageDraw() {
+  const el = stageRoot(), x = STG.x, me = S.hero && S._a.get(S.hero.id); if (!me) return;
+  const hits = new Map((STG.end ? STG.end.moves : []).map(m => [m.id, m.d])), words = stageWords(STG.end ? STG.end.text : x.title), lead = STG.set.cast[0];
+  const tok = (p, rel, cls) => `<div class="wn-tok ${cls} ${rel.tone === 'good' || rel.tone === 'gold' ? 'yes' : rel.tone === 'bad' ? 'no' : ''}" data-tok="${p.id}">${p.id === lead && words ? `<q class="sg-say">${esc(words)}</q>` : ''}<span class="wn-por">${winPort(p.id, 's')}</span>${hits.get(p.id) ? `<span class="wn-hit ${hits.get(p.id) > 0 ? 'yes' : 'no'}">${hits.get(p.id) > 0 ? '▲' : '▼'}</span>` : ''}<strong>${esc(cls === 'wn-me' ? 'Вы' : p.name)}</strong>${rel.label ? `<small>${esc(rel.label.toLowerCase())}</small>` : ''}</div>`;
+  el.hidden = false; el.className = `wn town${STG.set.h > 20 ? ' night' : ''}`;
+  el.innerHTML = `<div class="wn-town"><svg class="wn-lines" aria-hidden="true"></svg>${STG.set.cast.filter(id => S._a.has(id)).map(id => { const p = S._a.get(id); return tok(p, stageRel(p), id === lead ? 'sg-lead' : ''); }).join('')}${tok(me, { label: '', tone: '' }, 'wn-me')}</div>`;
+  STG.live = false;
+}
+function stageFree() { const b = $('focus').getBoundingClientRect(), wide = b.width && b.left > innerWidth * 0.4; return { l: 14, r: (wide ? b.left : innerWidth) - 14, t: 14, b: innerHeight - 14 }; }
+// a frame of the stage; false: nothing is played, the campaign draws its own
+function stageFrame(now) {
+  // never left standing: the card of the end was closed by something else, or the night did not come back
+  if (STG.phase === 'end' && ($('focus').hidden || !$('focus').querySelector('.sg-end'))) stageDone();
+  if (STG.phase === 'sent' && now - STG.sentAt > 20000) { stageClose(); resumeTime(); }
+  const x = stageFor(); if (!x) { if (STG.on) stageClose(); return false; }
+  if (!STG.on || STG.ask !== x.id) { STG.phase = ''; stageOpen(x); }
+  if (window.__winterFast && STG.live && now - WTN.at < Math.max(300, WTN.cost * 4)) return true;
+  const dt = Math.min(0.1, Math.max(0.004, (now - WTN.at) / 1000)), t0 = performance.now(), s = STG.set, R = stageFree(), key = [STG.run, innerWidth, innerHeight, Math.round(R.r)].join(); WTN.at = now;
+  townWalk(dt);
+  if (key !== WTN.fit) { WTN.fit = key; WTN.to = winFit(new Map([S.hero.id, ...s.cast].map(id => [id, s.goals.get(id)])), R, null, { yaw: s.yaw, low: STG_LOW, near: 40, px: 96, up: 190 }) || WTN.to; if (WTN.cam && WTN.cam.yaw !== WTN.to.yaw) WTN.cam = null; }
+  if (!WTN.cam) WTN.cam = { ...WTN.to, d: WTN.to.d * 1.5 };
+  { const k = reduce || window.__winterFast ? 1 : 1 - Math.exp(-dt * 1.7); for (const q of ['x', 'z', 'd']) WTN.cam[q] += (WTN.to[q] - WTN.cam[q]) * k; }
+  const g = S._g.get(STG.g); townLend(now, { g, h: s.h, light: s.light, sky: '', fire: s.fire }); WTN.cost = performance.now() - t0;
+  const el = $('stage'); if (el && !el.hidden) el.querySelector('.wn-lines').innerHTML = townFaces(el, R, dt).join('');
+  STG.live = true; return true;
+}
+/* --- what came of it --- */
+// the answer is on its way (49-choice): the stage waits though the question is no longer open; ok = false: it was not written down
+function stageSent(id, ok = true) { if (STG.on && STG.ask === id && STG.phase !== 'end') { STG.phase = ok ? 'sent' : 'ask'; STG.sentAt = performance.now(); } }
+// the answer is written down (49-choice): the stage takes the night upon itself and shows the morning. false: it was not on the stage
+function stageOutcome(x, label) {
+  if (!STG.on || STG.ask !== x.id || STG.phase !== 'sent') return false;
+  if (heldByPlayer || CHOICE.back) { stageClose(); return false; } // the player holds the time himself, or goes back to the council
+  const run = STG.run, was = STG.was; document.body.classList.add('stage-dark'); CHOICE.open = null;
+  if (mainRunner.busy) mainRunner.reset();
+  const step = new Promise(done => mainRunner.advance(1, done));
+  Promise.all([step, new Promise(done => setTimeout(done, window.__winterFast ? 20 : 650))]).then(([ok]) => {
+    if (run !== STG.run) return;
+    const last = ok && S.hero && SIM.heroAsks(S).last; routineWorld = null; projection = null;
+    if (!last || last.title !== x.title || S.tick - last.t > 2 || !S._a.has(S.hero.id)) { stageDone(); return; }
+    CHOICE.saidT = last.t; const now = stageLook(), text = choiceSaid(last), grain = now && was ? now.wealth - was.wealth : 0, moves = stageMoves(was, now);
+    STG.phase = 'end'; STG.end = { text, moves, label };
+    const chips = [Math.abs(grain) >= 0.8 ? `<li class="${grain > 0 ? 'yes' : 'no'}"><span>${grain > 0 ? 'Прибыло' : 'Ушло'}: <b>${esc(measW(Math.abs(grain)))} зерна</b></span></li>` : '', now && was && now.status - was.status >= 0.4 ? '<li class="yes"><span>К вашему слову <b>прислушиваются больше</b></span></li>' : '', ...moves.map(m => `<li class="${m.d > 0 ? 'yes' : m.d < 0 ? 'no' : ''}"><span class="wn-por">${winPort(m.id, 'e')}</span><span><b>${esc(m.name)}</b> ${esc(m.text)}</span></li>`)].join('');
+    const box = $('focus'); box.innerHTML = `<div class="cm-modal cm-dialogue sc-modal sg-end" role="status"><span class="cm-kicker">Вы решили: ${esc(label.replace(/ \([^()]*\)$/, '').replace(/^«([^«»]*)»$/, '$1'))}</span><p class="sg-out">${esc(text)}</p>${chips ? `<ul class="sg-chips">${chips}</ul>` : ''}<button type="button" class="sg-next" data-stage-next style="--sg:${Math.round(3800 + text.length * 45 + moves.length * 700)}ms"><b>Дальше</b></button></div>`;
+    box.hidden = false; box.classList.add('cm-wide'); box.scrollTop = 0; document.body.classList.remove('stage-dark'); STG.set.cast = STG.set.cast.filter(id => S._a.has(id));
+    winSound(moves.some(m => m.d < 0) && !moves.some(m => m.d > 0) ? 'no' : 'yes'); stageDraw();
+    box.querySelector('.sg-next').addEventListener('animationend', stageDone, { once: true });
+  });
+  return true;
+}
+function stageDone() {
+  if (!STG.on) return; stageClose(); const box = $('focus'); box.hidden = true; box.classList.remove('cm-wide'); CHOICE.open = null;
+  dayAdvanced(true); if (!stopForChoice()) resumeTime(); heroGuideRender(true);
+}
+document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('[data-stage-next]')) stageDone(); });
+window.__labStage = () => ({ on: STG.on, phase: STG.phase, ask: STG.ask, key: STG.set && STG.set.key, cast: STG.set ? STG.set.cast : [], live: STG.live });
 /* ---------- Положение героя: что даёт его место в деревне (движок — src/engine/58-roles.js, m84) ---------- */
 // The hero tab names the hero's places (head of the village, retainer, master, elder) and what each opens. A chief also
 // sees his village as a chief: the unhappy, his retinue, his allies and his enemy, the building he ordered, and the share
@@ -55718,7 +55895,7 @@ const winTownOn = () => WIN.on && !WIN.flat && WIN.stage !== 'fail' && !!(S && V
 function winTownReset() { WTN.fig.clear(); WTN.tok.clear(); WTN.off.clear(); WTN.goals = new Map(); WTN.cam = WTN.to = null; WTN.fit = ''; WTN.seed = -1; WTN.clock = 0; WTN.spot = null; D = new Map(); dailyRoutes = new Map(); }
 
 /* --- where everyone is --- */
-const winGroup = () => { const id = !S ? 0 : WIN.stage === 'plan' ? WIN.can && WIN.can.g : S.hero && S.hero.winter ? S.hero.winter.g : WIN.where && WIN.where.g; return id && S._g.get(id); };
+const winGroup = () => { const id = !S ? 0 : STG.on ? STG.g : WIN.stage === 'plan' ? WIN.can && WIN.can.g : S.hero && S.hero.winter ? S.hero.winter.g : WIN.where && WIN.where.g; return id && S._g.get(id); };
 // the camera of the campaign is lent too, and goes back where the player had left it
 function winTownCam(on) {
   if (!V3.cam || !V3.ctl) return;
@@ -55801,32 +55978,66 @@ function winHour(v) {
 }
 
 /* --- the camera: everybody in the free part of the screen, whatever the village --- */
-const winEye = (c, cam) => { const y = Math.max(0, gh(c.x, c.z)); cam.position.set(c.x + c.d * WTN_TILT.x, Math.max(y + c.d * WTN_TILT.y, gh(c.x, c.z + c.d * WTN_TILT.z) + 14), c.z + c.d * WTN_TILT.z); cam.lookAt(c.x, y, c.z); return y; };
+// c: what is looked at, from how far; for the scenes of the campaign (49-stage) also from which side and how low
+const winEye = (c, cam) => {
+  const y = Math.max(0, gh(c.x, c.z)), t = c.low || WTN_TILT, s = Math.sin(c.yaw || 0), k = Math.cos(c.yaw || 0), x = c.x + c.d * (t.x * k + t.z * s), z = c.z + c.d * (t.z * k - t.x * s);
+  cam.position.set(x, Math.max(y + c.d * t.y, gh(x, z) + (c.low ? 5 : 14)), z); cam.lookAt(c.x, y + (c.low ? 3 : 0), c.z); return y + (c.low ? 3 : 0);
+};
 function winFree() { // the part of the screen that no panel covers
   const el = winRoot(), box = s => el.querySelector(s)?.getBoundingClientRect(), side = box('.wn-side'), top = box('.wn-top'), head = box('.wn-head'), low = box('.wn-say');
   return { l: 10, r: (side ? side.left : innerWidth) - 10, t: (top && top.height ? top.bottom : head ? head.bottom : 0) + 8, b: (low ? low.top : innerHeight) - 10 };
 }
-function winFit(goals, R, houses) {
+function winFit(goals, R, houses, o = {}) {
   const pts = [...goals.values()].filter(Boolean).map(p => new THREE.Vector3(p.x, Math.max(0, gh(p.x, p.y)) + 5, p.y)), heads = pts.length;
   for (const h of houses || []) pts.push(new THREE.Vector3(h.x, Math.max(0, gh(h.x, h.y)) + 3, h.y)); if (!pts.length) return null;
-  const cam = WTN.probe || (WTN.probe = V3.cam.clone()), v = new THREE.Vector3(), c = { x: 0, z: 0, d: 0 };
+  const cam = WTN.probe || (WTN.probe = V3.cam.clone()), v = new THREE.Vector3(), c = { x: 0, z: 0, d: 0, yaw: o.yaw || 0, low: o.low }, tilt = (o.low || WTN_TILT).y, sn = Math.sin(c.yaw), cs = Math.cos(c.yaw);
   cam.fov = V3.cam.fov; cam.aspect = V3.cam.aspect; cam.updateProjectionMatrix();
   for (const p of pts) { c.x += p.x / pts.length; c.z += p.z / pts.length; }
-  const px = 48, up = 104, low = 14; // room for a portrait over every head
-  for (c.d = 62; c.d < 330; c.d *= 1.07) {
+  const px = o.px || 48, up = o.up || 104, low = 14; // room for a portrait over every head
+  for (c.d = o.near || 62; c.d < 330; c.d *= 1.07) {
     let b;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < (o.low ? 9 : 4); i++) {
       winEye(c, cam); cam.updateMatrixWorld(); b = [1e9, -1e9, 1e9, -1e9];
       pts.forEach((p, i) => { v.copy(p).project(cam); const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight, head = i < heads; b = [Math.min(b[0], x - px), Math.max(b[1], x + px), Math.min(b[2], y - (head ? up : 30)), Math.max(b[3], y + (head ? low : 46))]; });
       const unit = 2 * c.d * Math.tan(cam.fov * Math.PI / 360) / innerHeight;
-      c.x += ((b[0] + b[1]) / 2 - (R.l + R.r) / 2) * unit; c.z += ((b[2] + b[3]) / 2 - (R.t + R.b) / 2) * unit / WTN_TILT.y;
+      const mx = ((b[0] + b[1]) / 2 - (R.l + R.r) / 2) * unit, mz = ((b[2] + b[3]) / 2 - (R.t + R.b) / 2) * unit / tilt; c.x += mx * cs + mz * sn; c.z += mz * cs - mx * sn;
     }
-    if (b[1] - b[0] <= R.r - R.l && b[3] - b[2] <= R.b - R.t) break;
+    if (b[1] - b[0] <= R.r - R.l && b[3] - b[2] <= R.b - R.t && (!o.low || b[0] > R.l - 12 && b[1] < R.r + 12 && b[2] > R.t - 12 && b[3] < R.b + 12)) break;
   }
   return c;
 }
 
 /* --- a frame --- */
+// everybody goes to his place; D is what the 3D village draws
+function townWalk(dt) {
+  for (const [id, to] of WTN.goals) {
+    const a = S._a.get(id); if (!a || !to) continue;
+    let f = WTN.fig.get(id); if (!f) WTN.fig.set(id, f = { x: to.x, y: to.y });
+    const dx = to.x - f.x, dy = to.y - f.y, d = Math.hypot(dx, dy), step = Math.min(d, Math.max(WTN_PACE, d * 0.8) * dt); f.walk = d > 0.6;
+    if (reduce || window.__winterFast) { f.x = to.x; f.y = to.y; f.walk = false; } else if (d > 0.01) { f.x += dx / d * step; f.y += dy / d * step; }
+    f.in = !!to.in && !f.walk || !!to.gone;
+    D.set(id, { x: f.x, y: f.y, stop: { x: f.x, y: f.y, pose: f.in ? 'inside' : 'stand', doing: f.in ? 'sleep' : 'walk' } });
+    const act = V3.actors && V3.actors.get(id); if (act && !f.walk && to.look) act.yaw = lerpAngle3D(act.yaw, Math.atan2(to.look.x - act.x, to.look.y - act.z), 1 - Math.exp(-dt * 5));
+  }
+  for (const id of [...D.keys()]) if (!WTN.goals.has(id)) { D.delete(id); WTN.fig.delete(id); }
+}
+// one frame of the village at an hour of its own: the hour, the sky, the fire and the clock's switches are lent and given back
+function townLend(now, { g, h, light, sky, fire }) {
+  const keep = [S.minute, S.weather, S.rites, dayWatch, dailyNight, effectiveMode, playing, sel, follow, F], heat = g && g.heat, rings = V3.riteRings, scene = DAY_SCENE.render3D;
+  try {
+    if (g) g.heat = Math.max(g.heat || 0, 0.5); // somebody is at home: a rushlight burns in the window even where the wood has run out
+    if (fire) S.rites = [{ kind: fire.kind || 'feast', x: fire.x, y: fire.y, t: S.tick, until: S.tick + 1 }];
+    V3.riteRings = null; if (rings) rings.visible = false;
+    DAY_SCENE.render3D = (W0, t) => { dayWatch = false; scene(W0, t); dayWatch = true; }; // the marks of the campaign's live day stay away
+    if (S.hero) { HW.framed = `${S.seed}:${S.hero.id}`; HW.iso = 0; }
+    sel = null; follow = false; F = []; dayWatch = true; effectiveMode = 'scene'; playing = true; V3.fly = null;
+    S.minute = h * 60; if (sky) S.weather = { ...S.weather, kind: sky };
+    dailyNight = Math.max(0, Math.min(1, Math.max(light.sunrise - h, h - light.sunset) + 0.5));
+    const y = winEye(WTN.cam, V3.cam); V3.ctl.target.set(WTN.cam.x, y, WTN.cam.z);
+    winGlow(g, dailyNight, now, fire);
+    render3D(now);
+  } finally { [S.minute, S.weather, S.rites, dayWatch, dailyNight, effectiveMode, playing, sel, follow, F] = keep; if (g) g.heat = heat; V3.riteRings = rings; DAY_SCENE.render3D = scene; for (const m of WTN.glow || []) m.visible = false; }
+}
 function winTownFrame(now) {
   const on = winTownOn(); if (on !== WTN.on) { WTN.on = on; winDraw(); }
   if (!on) return;
@@ -55836,44 +56047,22 @@ function winTownFrame(now) {
   // the sun goes only forward: a night is lived through to the morning
   const hour = winHour(v); if (!WTN.clock) WTN.clock = hour;
   { const left = ((hour - WTN.clock) % 24 + 24) % 24; if (left > 0.02 && left < 23.9) WTN.clock += reduce || window.__winterFast ? left : Math.min(left, Math.max(0.6, left * 1.9) * dt); }
-  const h = WTN.clock % 24, light = SIM.daylightHours(S.tick), g = winGroup();
+  const t0 = performance.now(), h = WTN.clock % 24, light = SIM.daylightHours(S.tick), g = winGroup();
   if (WTN.seed === S.seed && g && g.home) {
-    for (const [id, to] of WTN.goals) {
-      const a = S._a.get(id); if (!a || !to) continue;
-      let f = WTN.fig.get(id); if (!f) WTN.fig.set(id, f = { x: to.x, y: to.y });
-      const dx = to.x - f.x, dy = to.y - f.y, d = Math.hypot(dx, dy), step = Math.min(d, Math.max(WTN_PACE, d * 0.8) * dt); f.walk = d > 0.6;
-      if (reduce || window.__winterFast) { f.x = to.x; f.y = to.y; f.walk = false; } else if (d > 0.01) { f.x += dx / d * step; f.y += dy / d * step; }
-      f.in = !!to.in && !f.walk || !!to.gone;
-      D.set(id, { x: f.x, y: f.y, stop: { x: f.x, y: f.y, pose: f.in ? 'inside' : 'stand', doing: f.in ? 'sleep' : 'walk' } });
-      const act = V3.actors && V3.actors.get(id); if (act && !f.walk && to.look) act.yaw = lerpAngle3D(act.yaw, Math.atan2(to.look.x - act.x, to.look.y - act.z), 1 - Math.exp(-dt * 5));
-    }
-    for (const id of [...D.keys()]) if (!WTN.goals.has(id)) { D.delete(id); WTN.fig.delete(id); }
+    townWalk(dt);
     const R = winFree(), key = [WIN.stage, winStageKey(v), innerWidth, innerHeight, Math.round(R.t / 24), Math.round(R.b / 24), Math.round(R.r)].join();
     if (key !== WTN.fit) { WTN.fit = key; WTN.to = (winStageKey(v) === 'ring' ? winFit(winRound(g), R) : winFit(winHome(v), R, g.houses.filter(h => !h.ruined && winCast(v).some(id => S._a.get(id)?.house === h.id)))) || WTN.to; }
   }
   const P = WINTER_PLACES[WIN.place]; if (!WTN.to) WTN.to = g && g.home ? { x: g.home.x, z: g.home.y, d: 210 } : { x: P.x, z: P.y, d: 210 }; if (!WTN.cam) WTN.cam = { ...WTN.to, d: WTN.to.d * 1.25 };
   { const k = reduce || window.__winterFast ? 1 : 1 - Math.exp(-dt * 2.2); for (const q of ['x', 'z', 'd']) WTN.cam[q] += (WTN.to[q] - WTN.cam[q]) * k; }
-  // lent to this one frame: the hour, the snow and the clock's switches
-  const keep = [S.minute, S.weather, S.rites, dayWatch, dailyNight, effectiveMode, playing, sel, follow, F], heat = g && g.heat, rings = V3.riteRings, scene = DAY_SCENE.render3D, t0 = performance.now();
-  try {
-    if (g) g.heat = Math.max(g.heat || 0, 0.5); // somebody is at home: a rushlight burns in the window even where the wood has run out
-    if (g && g.home && WTN.seed === S.seed && winStageKey(v) === 'ring') { const f = winFire(g); S.rites = [{ kind: 'feast', x: f.x, y: f.y, t: S.tick, until: S.tick + 1 }]; }
-    V3.riteRings = null; if (rings) rings.visible = false;
-    DAY_SCENE.render3D = (W0, t) => { dayWatch = false; scene(W0, t); dayWatch = true; }; // the marks of the campaign's live day stay away
-    if (S.hero) { HW.framed = `${S.seed}:${S.hero.id}`; HW.iso = 0; }
-    sel = null; follow = false; F = []; dayWatch = true; effectiveMode = 'scene'; playing = true; V3.fly = null;
-    S.minute = h * 60; if (S.hero && S.hero.winter) S.weather = { ...S.weather, kind: WIN.stage !== 'end' && (h > 17 || h < 10 || (v && v.kind && v.kind.key === 'snow')) ? 'frost' : 'clear' };
-    dailyNight = Math.max(0, Math.min(1, Math.max(light.sunrise - h, h - light.sunset) + 0.5));
-    const y = winEye(WTN.cam, V3.cam); V3.ctl.target.set(WTN.cam.x, y, WTN.cam.z);
-    winGlow(g, dailyNight, now);
-    render3D(now);
-  } finally { [S.minute, S.weather, S.rites, dayWatch, dailyNight, effectiveMode, playing, sel, follow, F] = keep; if (g) g.heat = heat; V3.riteRings = rings; DAY_SCENE.render3D = scene; for (const m of WTN.glow || []) m.visible = false; }
+  const snow = S.hero && S.hero.winter && WIN.stage !== 'end' && (h > 17 || h < 10 || (v && v.kind && v.kind.key === 'snow'));
+  townLend(now, { g, h, light, sky: S.hero && S.hero.winter ? (snow ? 'frost' : 'clear') : '', fire: g && g.home && WTN.seed === S.seed && winStageKey(v) === 'ring' ? winFire(g) : null });
   WTN.cost = performance.now() - t0;
   if (WTN.seed !== S.seed && V3.houseById) { WTN.seed = S.seed; WTN.goals = winTownGoals(v); }
   winTownPlace(dt); WTN.live = WTN.seed === S.seed;
 }
 // warm light on the snow: at every door where somebody lives, and round the fire
-function winGlow(g, night, now) {
+function winGlow(g, night, now, fire) {
   if (!WTN.glow) {
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), q = x.createRadialGradient(64, 64, 2, 64, 64, 64);
     q.addColorStop(0, 'rgba(255,196,110,1)'); q.addColorStop(0.35, 'rgba(255,150,60,.42)'); q.addColorStop(1, 'rgba(255,120,30,0)'); x.fillStyle = q; x.fillRect(0, 0, 128, 128);
@@ -55881,7 +56070,7 @@ function winGlow(g, night, now) {
     WTN.glow = Array.from({ length: 12 }, () => { const m = new THREE.Mesh(geo(), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); m.visible = m.frustumCulled = false; V3.scene.add(m); return m; });
   }
   if (!g || !g.home || WTN.seed !== S.seed || night < 0.03) return;
-  const at = []; if (S.rites && S.rites.length === 1 && S.rites[0].until === S.tick + 1) at.push([S.rites[0].x, S.rites[0].y, 58, 0.5]);
+  const at = []; if (fire) at.push([fire.x, fire.y, 58, 0.5]);
   const seen = new Set(); for (const id of g.members) { const a = S._a.get(id); if (!a || !a.house || seen.has(a.house)) continue; seen.add(a.house); const front = V3.kit?.flues?.get(a.house)?.front, d = front ? { x: front.x, y: front.z } : winDoor(id); if (d) at.push([d.x, d.y, 24, 0.75]); }
   at.slice(0, WTN.glow.length).forEach(([x, z, size, k], i) => { const m = WTN.glow[i], fl = reduce ? 1 : 0.93 + 0.07 * Math.sin(now * 0.006 + i * 2.1); m.visible = true; m.position.set(x, 0, z); m.scale.set(size, 1, size);
     const key = `${x},${z},${size}`; if (m.userData.key !== key) { m.userData.key = key; const p = m.geometry.attributes.position; for (let k = 0; k < p.count; k++) p.setY(k, Math.max(-0.5, gh(x + p.getX(k) * size, z + p.getZ(k) * size)) + 0.45); p.needsUpdate = true; } // it lies on the ground, not on the roofs
@@ -55900,15 +56089,15 @@ function winScore(v) {
   const n = f => v.people.filter(f).length, no = n(p => p.side < 0), yes = v.for;
   return `<div class="wn-score" role="img" aria-label="За вождя ${no}, за вас ${yes}, нужно ${v.need}"><b class="no">За вождя ${no}</b><span>${v.people.slice().sort((p, q) => p.side - q.side || p.id - q.id).map(p => `<i class="${WIN_SIDE(p.side)} s${Math.abs(p.side)}"></i>`).join('')}</span><b class="yes">За вас ${yes} <em>из ${v.need} нужных</em></b></div>`;
 }
-const winAt = (id, up = 5.4) => { const f = WTN.fig.get(id); if (!f) return null; const act = V3.actors && V3.actors.get(id), x = act && !f.in ? act.x : f.x, z = act && !f.in ? act.z : f.y; return winPx(x, Math.max(-0.5, gh(x, z)) + up, z); };
+const winAt = (id, up = STG.on ? 4.2 : 5.4) => { const f = WTN.fig.get(id); if (!f) return null; const act = V3.actors && V3.actors.get(id), x = act && !f.in ? act.x : f.x, z = act && !f.in ? act.z : f.y; return winPx(x, Math.max(-0.5, gh(x, z)) + up, z); };
 const winPx = (x, y, z) => { const v = (WTN.v || (WTN.v = new THREE.Vector3())).set(x, y, z).project(V3.cam); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; };
 function winPath(a, b) { // a trail on the snow from one place to another
   const out = []; for (let i = 0; i <= 14; i++) { const k = i / 14, x = a.x + (b.x - a.x) * k + Math.sin(k * Math.PI) * (b.y - a.y) * 0.12, z = a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * (b.x - a.x) * 0.12, p = winPx(x, Math.max(-0.5, gh(x, z)) + 0.8, z); out.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`); }
   return out.join(' ');
 }
-function winTownPlace(dt = 0) {
-  const el = winRoot().querySelector('.wn-town'); if (!el || WTN.seed !== S.seed) return;
-  const R = winFree(), L = [];
+// the portraits find their places over the heads; gives back the stems from a portrait to its person
+function townFaces(el, R, dt) {
+  const L = [];
   for (const n of el.querySelectorAll('[data-tok]')) { const id = +n.dataset.tok, a = winAt(id), w = n.offsetWidth, h = n.offsetHeight, gone = !a || WTN.goals.get(id)?.gone, o = WTN.off.get(id); n.style.visibility = gone ? 'hidden' : ''; if (!gone) L.push({ id, n, a, w, h, x: a.x + (o ? o.x * 0.85 : 0), y: a.y - h / 2 - 12 + (o ? o.y * 0.85 : 0) }); }
   L.sort((p, q) => p.id - q.id);
   // portraits push each other apart and stay inside the free part of the screen
@@ -55928,6 +56117,11 @@ function winTownPlace(dt = 0) {
     p.n.style.transform = `translate(${(o.x - p.w / 2).toFixed(1)}px,${(o.y - p.h / 2).toFixed(1)}px)`;
     const foot = o.y + p.h / 2; if (Math.hypot(p.a.x - o.x, p.a.y - foot) > 16) stem.push(`<line x1="${o.x.toFixed(1)}" y1="${(p.a.y > foot ? foot - 2 : o.y).toFixed(1)}" x2="${p.a.x.toFixed(1)}" y2="${p.a.y.toFixed(1)}"/><circle cx="${p.a.x.toFixed(1)}" cy="${p.a.y.toFixed(1)}" r="2.6"/>`);
   }
+  return stem;
+}
+function winTownPlace(dt = 0) {
+  const el = winRoot().querySelector('.wn-town'); if (!el || WTN.seed !== S.seed) return;
+  const stem = townFaces(el, winFree(), dt);
   const v = WIN.view, svg = el.querySelector('.wn-lines'), way = [];
   if (v && v.people && WIN.stage === 'play') {
     if (v.ph === 'day' && !WIN.res) for (const c of v.chief) if (c.to) { const a = winDoor(v.L), b = winDoor(c.to, 1); if (a && b) way.push(`<polyline class="wn-way" points="${winPath(a, b)}"/>`); }
@@ -59024,7 +59218,7 @@ function rebuildStatic(W0, now) {
   V3.objKey = objSig;
   V3.objBuilds = (V3.objBuilds || 0) + 1;
   const forges = [];
-  const bonfires = [];
+  const bonfires = []; V3.flameAt = [];
   V3.villagePoles.length = 0;
 
   // Package 0: rebuild all buildings, yards, B0 structures, sites and palisades via MODEL_REGISTRY + shared instanced pools
@@ -59093,7 +59287,7 @@ function rebuildStatic(W0, now) {
           kit.pools.stoneBox.add(u, gh(u,v) + 0.15, v, 0.53, 0.4 + (i%3)*0.08, 0.62, -a, i%2 ? P.stone : P.chimney);
         }
         for (const sign of [-1,1]) kit.pools.woodBox.add(fx, fy + 0.31, fz, 1.85, 0.32, 0.32, sign * 0.72, P.darkTimber);
-        kit.pools.glowBox.add(fx, fy + 0.51, fz, 0.85, 0.42, 0.82, 0.6);
+        fireAt3D(fx, fy + 0.42, fz, 0.85);
         kit.smokes.push([fx, fy + 1.8, fz, 0.68]);
         bonfires.push([fx, fy + 1.1, fz, 0.72]);
       }
@@ -59176,11 +59370,12 @@ function rebuildStatic(W0, now) {
     if (ry < WATER_Y + 0.5) continue;
     if (r.kind === 'funeral') {
       kit.pools.stoneBox.add(fx, ry + 0.3, fz, 2.2, 0.6, 2.2, 0.2, P.stone);
-      kit.pools.glowBox.add(fx, ry + 0.85, fz, 0.85, 0.75, 0.85, 0.4);
+      fireAt3D(fx, ry + 0.6, fz, 0.9);
     } else {
       // Feast / wedding / harvest ceremonial bonfire + 4 perimeter torches
-      kit.pools.stoneBox.add(fx, ry + 0.35, fz, 3.4, 0.7, 3.4, 0.3, P.stone);
-      kit.pools.glowBox.add(fx, ry + 1.35, fz, 1.9, 1.75, 1.9, 0.7);
+      for (let i = 0; i < 11; i++) { const a = i * 2 * Math.PI / 11, u = fx + Math.cos(a) * 1.9, v = fz + Math.sin(a) * 1.9; kit.pools.stoneBox.add(u, gh(u, v) + 0.2, v, 0.7, 0.55 + (i % 3) * 0.12, 0.85, -a, i % 2 ? P.stone : P.chimney); }
+      for (let i = 0; i < 3; i++) kit.pools.woodCyl.add(fx, ry + 0.4 + i * 0.16, fz, 0.42, 3.1, 0.42, i * 1.05 + 0.3, P.darkTimber, 0, Math.PI / 2);
+      fireAt3D(fx, ry + 0.55, fz, 1.9);
       const tRad = r.kind === 'feast' ? 14 : 9.5;
       for (let ti = 0; ti < 4; ti++) {
         const ang = ti * Math.PI * 0.5 + 0.4;
@@ -59188,7 +59383,7 @@ function rebuildStatic(W0, now) {
         if (ty < WATER_Y + 0.5) continue;
         if (typeof isPointInsideBuilding3D === 'function' && isPointInsideBuilding3D(tx, tz, 1.0)) continue;
         kit.pools.woodCyl.add(tx, ty + 2.6, tz, 0.36, 5.2, 0.36, 0, P.palisade);
-        kit.pools.glowBox.add(tx, ty + 5.5, tz, 0.85, 0.95, 0.85, ang);
+        fireAt3D(tx, ty + 5.1, tz, 0.72);
       }
     }
   }
@@ -59581,7 +59776,7 @@ function render3D(now) {
     if (typeof syncNatureG6Lod3D === 'function') syncNatureG6Lod3D(lod);
   }
   const curSeason3D = SIM.seasonOf(W0.tick, W0.climate);
-  rebuildStatic(W0, now);
+  rebuildStatic(W0, now); flames3D(now);
   updateVillageYards3D(W0, curSeason3D);
   if (typeof updateNatureG6Weather3D === 'function') updateNatureG6Weather3D(W0, curSeason3D);
   updateAtmosphere3D(W0, now);
@@ -60033,6 +60228,7 @@ function render3D(now) {
     let em = 0;
     const tEm = reduce ? 0.32 : now / 1150;
     const wx = V3.air.x * 4.5, wz = V3.air.z * 4.5;
+    const near = Math.max(0.16, Math.min(1, camDist / 190)); // sized for a village seen from afar; from a few steps away a spark is a spark, not a lamp
     const emitSparks = (cx, cy, cz, spread, rise, sz, count, salt) => {
       for (let i = 0; i < count && em < es.max; i++) {
         const p = (tEm * (0.85 + (i % 3) * 0.18) + i / count + salt) % 1;
@@ -60041,7 +60237,7 @@ function render3D(now) {
         pos[em * 3] = cx + Math.cos(ang) * rad + wx * p * Math.min(0.55, rise * 0.05);
         pos[em * 3 + 1] = cy + p * rise;
         pos[em * 3 + 2] = cz + Math.sin(ang) * rad + wz * p * Math.min(0.55, rise * 0.05);
-        sizes[em] = sz * (1.15 - p * 0.72);
+        sizes[em] = sz * (1.15 - p * 0.72) * near;
         alphas[em] = Math.sin(p * Math.PI) * 0.92;
         heat[em] = Math.max(0, 1 - p * 1.15);
         em++;
@@ -60117,7 +60313,7 @@ function render3D(now) {
     V3.birds.count = biB; V3.birds.visible = biB > 0;
     if (biB > 0) { V3.birds.instanceMatrix.needsUpdate = true; V3.birds.instanceColor.needsUpdate = true; }
   }
-  { let si2 = 0; for (const sp of W0.springs || []) if (!sp.dry && si2 < 20) setInst(V3.springM, si2++, sp.x, gh(sp.x, sp.y) + 0.6, sp.y, sp.big ? 1.25 : 1); if (lod >= 1 && typeof appendRiverRipples3D === 'function') si2 = appendRiverRipples3D(W0, now, si2); V3.springM.count = si2; V3.springM.visible = si2 > 0; if (si2 > 0) V3.springM.instanceMatrix.needsUpdate = true; }
+  { V3.springM.material.color.setHex(W0.frozen ? 0xb4c8d4 : 0x529dc8); let si2 = 0; for (const sp of W0.springs || []) if (!sp.dry && si2 < 20) setInst(V3.springM, si2++, sp.x, gh(sp.x, sp.y) + 0.6, sp.y, sp.big ? 1.25 : 1); if (lod >= 1 && typeof appendRiverRipples3D === 'function') si2 = appendRiverRipples3D(W0, now, si2); V3.springM.count = si2; V3.springM.visible = si2 > 0; if (si2 > 0) V3.springM.instanceMatrix.needsUpdate = true; }
   let bodyCount = vi;
   if (effectiveMode !== 'centuries' && typeof appendCastleCorvee3D === 'function') {
     [bodyCount, cs] = appendCastleCorvee3D(W0, now, bodyCount, cs);
@@ -61517,6 +61713,32 @@ function pruneActors3D(now) {
     if (!map) continue;
     for (const [k, v] of map) if (v.lastSeen < cutoff) map.delete(k);
   }
+}
+/* ---------- Living fire (3D) ---------- */
+// Every open fire of the village: the pit by the banner, a camp of the first years, the bonfire of a feast, torches on
+// poles. Tongues of flame that sway, two draw calls for all of them; without fires nothing is drawn.
+// V3.flameAt is filled when the static things are built (60-view3d, 29b, 31): [x, the foot of the flame, z, size].
+const FLAME_MAX = 48, FLAME_LICKS = [[0, 0, 1, 1], [0.34, 0.12, 0.62, 0.74], [-0.3, 0.22, 0.58, 0.8], [0.02, -0.34, 0.6, 0.66]];
+function fireAt3D(x, y, z, s) { (V3.flameAt || (V3.flameAt = [])).push([x, y, z, s]); }
+function flames3D(now) {
+  const at = V3.flameAt || [], F = V3.flames;
+  if (!at.length) { if (F) F.outer.visible = F.inner.visible = false; return; }
+  if (!F) {
+    const T = THREE, geo = new T.ConeGeometry(0.5, 1, 7, 3), p = geo.attributes.position;
+    // a tongue: narrow at the foot, full a third of the way up, a thin tip bent aside
+    for (let i = 0; i < p.count; i++) { const h = p.getY(i) + 0.5, r = h < 0.02 ? 0.62 : h < 0.5 ? 1.18 : 1; p.setXYZ(i, p.getX(i) * r + h * h * 0.16, h, p.getZ(i) * r); }
+    const mk = (color, opacity, order) => { const m = new T.InstancedMesh(geo, new T.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, fog: false, toneMapped: false }), FLAME_MAX * FLAME_LICKS.length); m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.renderOrder = order; V3.scene.add(m); return m; };
+    V3.flames = { outer: mk(new T.Color(0.86, 0.2, 0.03), 0.78, 6), inner: mk(new T.Color(1, 0.55, 0.1), 0.92, 7), d: new T.Object3D() };
+    return flames3D(now);
+  }
+  let n = 0; const t = reduce ? 0 : now * 0.001;
+  for (const [x, y, z, s] of at.slice(0, FLAME_MAX)) FLAME_LICKS.forEach(([ox, oz, w, h], i) => {
+    const q = x * 1.7 + z * 0.9 + i * 2.1, k = 1 + 0.16 * Math.sin(t * 7.3 + q) + 0.1 * Math.sin(t * 12.7 + q * 1.9), lean = 0.1 * Math.sin(t * 3.1 + q), d = F.d;
+    d.position.set(x + ox * s, y, z + oz * s); d.rotation.set(lean, q + 0.5 * Math.sin(t * 1.7 + q), lean * 0.7);
+    d.scale.set(s * w * 1.15, s * h * 2.1 * k, s * w * 1.15); d.updateMatrix(); F.outer.setMatrixAt(n, d.matrix);
+    d.position.y = y + 0.02; d.scale.set(s * w * 0.62, s * h * 1.25 * (2 - k), s * w * 0.62); d.updateMatrix(); F.inner.setMatrixAt(n, d.matrix); n++;
+  });
+  for (const m of [F.outer, F.inner]) { m.count = n; m.visible = true; m.instanceMatrix.needsUpdate = true; }
 }
 /* ---------- Style V ("Живая летописная миниатюра") 3D Painterly Post-Process Pass ---------- */
 // Single-pass WebGL2 post-process (+1 draw call total):
@@ -66058,6 +66280,7 @@ function frame(now) {
     if (now - EX.lastUi > 400) { exUi(); EX.lastUi = now; }
     requestAnimationFrame(frame); return;
   }
+  if (stageFrame(now)) { if (now - lastUi > 350) { choiceStale(); lastUi = now; } requestAnimationFrame(frame); return; } // a question is played in the village (49-stage)
   advanceViewClock(Math.min(1000, raw));
   if (effectiveMode !== 'centuries' || now - lastPaint >= 32) {
     updateDailyView(now);

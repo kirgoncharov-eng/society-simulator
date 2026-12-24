@@ -259,7 +259,7 @@ document.addEventListener('click', async ev => {
   const aside = !!t.closest('#campAsks'), council = !aside && !!$('focus').querySelector('.cm-council');
   const kb = x.k === 'season' && $('askKeep'), keep = kb ? kb.checked : undefined;
   if (kb) CHOICE.keep = keep;
-  CHOICE.sent.add(x.id); CHOICE.open = null;
+  CHOICE.sent.add(x.id); CHOICE.open = null; if (!aside && !council) stageSent(x.id);
   if (aside) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
   else if (council && x.side) { for (const b of t.closest('.ca-row').querySelectorAll('button')) b.disabled = true; }
   else for (const b of $('focus').querySelectorAll('button')) b.disabled = true;
@@ -267,13 +267,14 @@ document.addEventListener('click', async ev => {
   const queued = await heroOrder('answer', args, said);
   if (queued) CHOICE.said.set(x.id, { t: S.tick, args, label: said, k: x.k, title: x.title });
   if (!queued) {
-    CHOICE.sent.delete(x.id);
+    CHOICE.sent.delete(x.id); stageSent(x.id, false);
     choiceCard(x);
     const note = document.createElement('p'); note.className = 'who';
     note.textContent = 'Ответ не записался. Попробуйте ещё раз.';
     $('focus').append(note);
     return;
   }
+  if (!aside && !council && stageOutcome(x, label)) return; // it was played in the village: there it also ends (49-stage)
   if (typeof GUIDE !== 'undefined') {
     const paused = typeof heldByPlayer !== 'undefined' && heldByPlayer;
     GUIDE.toast = paused
