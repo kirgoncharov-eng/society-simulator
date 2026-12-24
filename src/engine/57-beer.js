@@ -61,8 +61,8 @@ function beerAt(S, g, guests, kind, payer, ev, keep) {
   // over the cups one quarrel may be forgiven
   if (quarrels.length && rnd(S) < 0.12) {
     const [a, b, x] = quarrels[Math.floor(rnd(S) * quarrels.length)];
-    if (S.hero && willPeace(S, g, a, b, kind, ev)) { /* 58-will: his own peace he makes himself */ }
-    else if (x[2] < 0.5) { x[2] *= 0.5; bump(a, b, 0.1); bump(b, a, 0.1); B.reconcile++; bio(S, a, 'reconcile', `На пиру (${BEER_KIND[kind]}) мирится с ${nameCase(b, 'instrumental')} за чаркой`, ev); }
+    if (x[2] < 0.5 && !(S.hero && willPeace(S, g, a, b, kind, ev))) { // 58-will: his own peace he makes himself
+      x[2] *= 0.5; bump(a, b, 0.1); bump(b, a, 0.1); B.reconcile++; bio(S, a, 'reconcile', `На пиру (${BEER_KIND[kind]}) мирится с ${nameCase(b, 'instrumental')} за чаркой`, ev); }
   }
   // a drunk fight: the more old quarrels and hot heads at the table, the likelier
   const hot = gs.filter(a => !(keep && keep.includes(a)) && a.sex === 'm' && a.age < 45 && a.ambition > 0.6 && (a.coop === undefined || a.coop < 0.45));

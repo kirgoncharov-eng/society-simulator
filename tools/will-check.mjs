@@ -26,7 +26,7 @@ for (let seed = 7000; heroes < N && seed < 7400; seed += 13) {
     const hsnap = SIM.serialize(H);
     for (const [what, sub] of SCENES) {
       if ((ONLY[sub] || ONLY[what] || who) !== who) continue;
-      const S = SIM.restore(hsnap), g = S._g.get(S._a.get(pick.id).group); if (sub === 'dissolve') g.gov = 'assembly'; if (sub === 'code') g.code = null; if (sub === 'land') g.land = 'common';
+      const S = SIM.restore(hsnap), g = S._g.get(S._a.get(pick.id).group); if (sub === 'dissolve') g.gov = 'assembly'; if (sub === 'code') g.code = null; if (sub === 'reform') g.members.map(id => S._a.get(id)).filter(m => m.id !== pick.id && m.id !== S._a.get(pick.id).spouse).slice(0, 2).forEach(m => { m.trust[pick.id] = -0.3; }); if (sub === 'land') g.land = 'common';
       const x = SIM.willStage(S, what, sub), w = `${seed}/${who}/${what}${sub ? '.' + sub : ''}`; if (!x) continue; count(T, sub ? `${what}.${sub}` : what); card(x, w);
       const snap = SIM.serialize(S), a0 = S._a.get(pick.id);
       for (const [opt] of x.opts) for (let r = 0; r < 3; r++) {

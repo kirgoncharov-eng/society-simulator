@@ -9341,8 +9341,8 @@ function beerAt(S, g, guests, kind, payer, ev, keep) {
   // over the cups one quarrel may be forgiven
   if (quarrels.length && rnd(S) < 0.12) {
     const [a, b, x] = quarrels[Math.floor(rnd(S) * quarrels.length)];
-    if (S.hero && willPeace(S, g, a, b, kind, ev)) { /* 58-will: his own peace he makes himself */ }
-    else if (x[2] < 0.5) { x[2] *= 0.5; bump(a, b, 0.1); bump(b, a, 0.1); B.reconcile++; bio(S, a, 'reconcile', `На пиру (${BEER_KIND[kind]}) мирится с ${nameCase(b, 'instrumental')} за чаркой`, ev); }
+    if (x[2] < 0.5 && !(S.hero && willPeace(S, g, a, b, kind, ev))) { // 58-will: his own peace he makes himself
+      x[2] *= 0.5; bump(a, b, 0.1); bump(b, a, 0.1); B.reconcile++; bio(S, a, 'reconcile', `На пиру (${BEER_KIND[kind]}) мирится с ${nameCase(b, 'instrumental')} за чаркой`, ev); }
   }
   // a drunk fight: the more old quarrels and hot heads at the table, the likelier
   const hot = gs.filter(a => !(keep && keep.includes(a)) && a.sex === 'm' && a.age < 45 && a.ambition > 0.6 && (a.coop === undefined || a.coop < 0.45));
@@ -27819,7 +27819,7 @@ function willSpouse(S, g, L, m) {
   const a = m.spouse && S._a.get(m.spouse); if (!willHero(S, a) || a.group !== g.id) return false;
   const p = clamp(0.4 + 0.5 * (m.trust[a.id] || 0), 0.15, 0.9), he = fem(m, 'он', 'она');
   willAsk(S, 'spouse', { who: m.id, g1: g.id, p, def: 'talk', title: `${m.name} собирает вещи: ${he} уходит из «${g.name}»`,
-    why: [`${fem(m, 'ваш муж', 'ваша жена')} не ладит с вождём ${nameCase(L, 'instrumental')}`, (m.trust[a.id] || 0) > 0.3 ? 'вам верит' : (m.trust[a.id] || 0) < 0 ? 'и вам верит мало' : ''].filter(Boolean),
+    why: [L === a ? `${fem(m, 'вашему мужу', 'вашей жене')} не по душе, как вы правите` : `${fem(m, 'ваш муж', 'ваша жена')} не ладит с вождём ${nameCase(L, 'instrumental')}`, (m.trust[a.id] || 0) > 0.3 ? 'вам верит' : (m.trust[a.id] || 0) < 0 ? 'и вам верит мало' : ''].filter(Boolean),
     opts: [['talk', `Просить ${fem(m, 'его', 'её')} остаться`, `Послушает ${willTimes(p)}. Нет — уйдёт ${fem(m, 'один', 'одна')}.`],
       ...(g.leader === a.id ? [] : [['go', 'Уйти вместе', 'Ни общего амбара, ни соседей. Зато вдвоём.']]),
       ['walk', `Отпустить ${fem(m, 'его', 'её')}`, `${willCap(he)} уйдёт ${fem(m, 'один', 'одна')} и запомнит, что вы не остановили.`]] });
@@ -27867,7 +27867,7 @@ const willLaid = (S, a) => { a.rite = { x: a.x, y: a.y, until: S.tick + 7 }; }; 
 const willWin = (a, o) => clamp(0.5 + 0.3 * ((a.energy || 0.5) - (o.energy || 0.5)) + (a.job === 'guard' ? 0.1 : 0) - (o.job === 'guard' ? 0.1 : 0) - Math.max(0, a.age - 40) * 0.01, 0.25, 0.75);
 function willBrawl(S, g, p, q, x, kind, ev) {
   const a = willHero(S, p) ? p : willHero(S, q) ? q : null; if (!a) return false;
-  const o = a === p ? q : p; if (askOpen(S, 'will', y => y.what === 'brawl')) return true;
+  const o = a === p ? q : p; if (askOpen(S, 'will', y => y.what === 'brawl' || y.what === 'peace')) return true; // one such minute at a feast
   const win = willWin(a, o), jest = clamp(0.45 + 0.4 * (a.rep || 0) + 0.02 * Math.min(10, a.status || 0) + 0.3 * (o.trust[a.id] || 0), 0.2, 0.85);
   const old = x && x[3] ? (a === p ? `старая ссора: ${o.name} ${x[3]}` : `${o.name} помнит старую ссору`) : 'повода нет: слово за слово';
   willAsk(S, 'brawl', { who: o.id, g1: g.id, win, jest, old: old, kd: kind, ev, def: 'walk', title: a === p ? `${o.name} при всех смеётся над вами` : `${o.name} под хмелем лезет на вас с кулаками`,
@@ -27933,9 +27933,9 @@ function willThief(S, ev, a, teller, th, vg) {
 }
 /* --- an old quarrel at the feast: the cup is held out --- */
 function willPeace(S, g, p, q, kind, ev) {
-  const a = willHero(S, p) ? p : willHero(S, q) ? q : null; if (!a) return false; const o = a === p ? q : p, b = (a.bonds || {})[o.id] || (o.bonds || {})[a.id];
+  const a = willHero(S, p) ? p : willHero(S, q) ? q : null; if (!a) return false; const o = a === p ? q : p, foe = b => (b && (b[0] === 'rival' || b[0] === 'enemy') ? b : null), mine = foe((a.bonds || {})[o.id]), theirs = foe((o.bonds || {})[a.id]); if (askOpen(S, 'will')) return true;
   willAsk(S, 'peace', { who: o.id, g1: g.id, kd: kind, ev, def: 'go', title: `${o.name} придвигает вам чарку: «Хватит нам»`,
-    why: ['вы с давних пор в ссоре', b && b[3] ? `вспоминают старое: ${b[3]}` : '', 'идёт пир, и все смотрят на вас двоих'].filter(Boolean),
+    why: ['вы с давних пор в ссоре', mine && mine[3] ? `вы помните: «${mine[3]}»` : theirs && theirs[3] ? `${o.name} помнит: «${theirs[3]}»` : '', 'идёт пир, и все смотрят на вас двоих'].filter(Boolean),
     opts: [['go', 'Выпить мировую', 'Ссоре конец. Дружбы это не обещает.'], ['keep', 'Отодвинуть чарку', `${o.name} второй раз не предложит, и ссора станет враждой.`]] });
   return true;
 }
@@ -27975,8 +27975,9 @@ function willLaw(S, g, A, sub, d = {}) {
   const L = S._a.get(g.leader), you = L === A, names = l => l.slice(0, 3).map(m => m.name).join(', ');
   const no = ['no', 'Оставить как есть', 'Ничего не изменится. Через год-другой об этом заговорят снова.'];
   let o = null;
-  if (sub === 'reform') { const out = g.members.map(id => S._a.get(id)).filter(m => m && m !== A && (m.trust[A.id] || 0) < 0); o = { title: 'Помощников стало больше, чем дела', why: [`в деревне ${word('entropy', Math.min(1, g.entropy / 1.6), null, true)}`, 'пока ваше слово дойдёт до последнего дома, его переврут трижды'],
-    opts: [['yes', 'Снять лишних и взяться самому'.replace('самому', fem(A, 'самому', 'самой')), `Порядка станет больше. ${out.length ? `Обиженные могут уйти: вам и так не верят ${names(out)}${out.length > 3 ? ' и другие' : ''}.` : 'Уходить некому: вам верят.'}`], ['no', 'Пусть остаётся как есть', 'Никто не обидится. Путаница тоже никуда не денется.']] }; }
+  if (sub === 'reform') { const out = g.members.map(id => S._a.get(id)).filter(m => m && m !== A && (m.trust[A.id] || 0) < 0); if (!out.length) return false; // nobody to lose: the chief's everyday work, no question
+    o = { title: 'Помощников стало больше, чем дела', why: [`в деревне ${word('entropy', Math.min(1, g.entropy / 1.6), null, true)}`, 'пока ваше слово дойдёт до последнего дома, его переврут трижды'],
+    opts: [['yes', 'Снять лишних и взяться самому'.replace('самому', fem(A, 'самому', 'самой')), `Порядка станет больше. Обиженные могут уйти: вам и так не ${out.length > 1 ? 'верят' : 'верит'} ${names(out)}${out.length > 3 ? ' и другие' : ''}.`], ['no', 'Пусть остаётся как есть', 'Никто не обидится. Путаница тоже никуда не денется.']] }; }
   if (sub === 'code') { const rich = topBy(adultsOf(S, g).filter(m => m !== A), m => m.wealth, 2), just = topBy(adultsOf(S, g).filter(m => m !== A && m.norm > 0.6), m => m.status, 2); o = { title: 'О каждом дележе спорят до ночи: записать правило?', why: [`в деревне ${g.members.length} человек`, 'записанное правило кончит споры', 'переписать его потом будет трудно'],
     opts: [['egal', 'Записать: всем равные доли', `Спокойнее станет бедным. Против будут ${names(rich)}.`], ...(you ? [['rank', 'Записать: по заслугам', `Больше тем, кто больше значит, и вам тоже.${just.length ? ` Против будут ${names(just)}.` : ' Бедные этого не забудут.'}`]] : []), no] }; }
   if (sub === 'land') o = { title: 'Поделить общие поля между хозяевами?', why: [`в деревне ${g.members.length} человек и ${g.fields.length} ${pl(g.fields.length, 'поле', 'поля', 'полей')}`, 'сильные семьи хотят своё, а не общее', 'вы в числе тех, кому достанется'],
