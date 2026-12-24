@@ -34,9 +34,7 @@ function stageSet(x) {
   const sc = x.k === 'scene' ? sceneForAsk(x) : null, key = sc ? sc.key : x.k === 'life' ? `life.${x.type}` : x.k, me = S.hero.id, g = S._g.get(S._a.get(me).group), T = x.title.toLowerCase(), light = SIM.daylightHours(S.tick), cast = stageCast(x);
   const crowd = STG_CROWD.test(key) || /пир|свадьб|чаш|сход в/.test(T);
   const h = /life\.(birth|kid)|yard\.orphan/.test(key) || /ноч|метел/.test(T) && !/ночью (на холме|пустили)/.test(T) ? 21.5 : /рассвет|утр/.test(T) ? light.sunrise + 0.4 : crowd || /вечер/.test(T) ? light.sunset - 0.05 : [light.sunrise + 1.4, 11.5, 13.5, light.sunset - 0.9][(x.id | 0) % 4];
-  // nobody stands in a fire: the village's own pit is by the banner (60-view3d)
-  const pits = [{ x: g.home.x - 4.2, y: g.home.y + 3.6 }, ...(V3.bonfires || []).map(b => ({ x: b[0], y: b[2] }))], clear = (x, y) => { for (const p of pits) { const d = Math.hypot(x - p.x, y - p.y); if (d < 3.4) { const k = d < 0.1 ? 0 : 3.4 / d; return k ? [p.x + (x - p.x) * k, p.y + (y - p.y) * k] : [x + 3.4, y]; } } return [x, y]; };
-  const goals = new Map(), put = (id, x0, y0, look) => { const [x, y] = clear(x0, y0); goals.set(id, { x, y, look }); }, rest = g.members.filter(id => id !== me && !cast.includes(id) && S._a.get(id)?.age >= 14);
+  const goals = new Map(), put = (id, x0, y0, look) => { const [x, y] = townClear(g, x0, y0); goals.set(id, { x, y, look }); }, rest = g.members.filter(id => id !== me && !cast.includes(id) && S._a.get(id)?.age >= 14);
   let yaw = 0, fire = null, from;
   if (crowd) {
     fire = winFire(g); const f = fire, two = key === 'life.marriage' ? (cast.length > 1 ? cast.slice(0, 2) : [cast[0], me]) : [], out = { x: f.x, y: f.y + 60 }; if (key === 'life.death') fire = { ...f, kind: 'funeral' };
@@ -55,12 +53,13 @@ function stageSet(x) {
     yaw = [62, -62, 40, -40, 85, -85].map(q => base + q * Math.PI / 180).map((q, i) => [q, stageBlock(g, mid, q) + i * 0.3 + (Math.cos(q) < -0.2 ? 1.5 : 0)]).sort((p, q) => p[1] - q[1])[0][0];
     from = { nx, ny };
   }
-  return { key, g, h, light, goals, fire, yaw, cast, crowd, from };
+  const start = new Map(); if (!crowd) for (const id of cast) { const p = goals.get(id); if (p) start.set(id, { x: p.x + from.nx * 15, y: p.y + from.ny * 15 }); } // those who come, come walking
+  return { key, g, h, light, goals, start, fire, yaw, low: STG_LOW, cast, crowd };
 }
 // what stands between the camera and the people: houses, and ground that rises
-function stageBlock(g, c, yaw) {
-  let w = 0; const y0 = Math.max(0, gh(c.x, c.y)), sx = Math.sin(yaw), sz = Math.cos(yaw);
-  for (let r = 6; r <= 56; r += 5) { const x = c.x + sx * r * STG_LOW.z, z = c.y + sz * r * STG_LOW.z, y = y0 + 3 + r * STG_LOW.y; if (gh(x, z) > y - 2) w += 2; for (const h of g.houses) if (!h.ruined && Math.hypot(h.x - x, h.y - z) < 9 && gh(h.x, h.y) + 11 > y) w += 1; }
+function stageBlock(g, c, yaw, low = STG_LOW, wide = 4) {
+  let w = 0; for (const k of [0, -wide, wide]) if (townHidden(c.x + Math.cos(yaw) * k, c.y - Math.sin(yaw) * k, yaw, low)) w += 1.4; const y0 = Math.max(0, gh(c.x, c.y)), sx = Math.sin(yaw), sz = Math.cos(yaw);
+  for (let r = 6; r <= 56; r += 5) { const x = c.x + sx * r * STG_LOW.z, z = c.y + sz * r * STG_LOW.z, y = y0 + 3 + r * STG_LOW.y; if (gh(x, z) > y - 2) w += 2; if (r < 24 && isPointInsideBuilding3D(x, z, 1)) w += 1; for (const h of g.houses) if (!h.ruined && Math.hypot(h.x - x, h.y - z) < 9 && gh(h.x, h.y) + 11 > y) w += 1; for (const b of g.builds || []) if (Math.hypot(b.x - x, b.y - z) < 7 && gh(b.x, b.y) + 9 > y) w += 1; }
   // and a bare slope for a backdrop is dull: a village behind them is better
   for (let r = 14; r <= 62; r += 12) if (gh(c.x - sx * r, c.y - sz * r) > y0 + r * 0.3) w += 0.8;
   return w;
@@ -69,10 +68,7 @@ function stageBlock(g, c, yaw) {
 function stageOpen(x) {
   if (STG.on) stageClose(true);
   const base = D; winTownCam(true); winTownReset(); STG.from = base; STG.on = true; STG.x = x; STG.ask = x.id; STG.phase = 'ask'; STG.end = null; STG.live = false; STG.run++;
-  const a = S._a.get(S.hero.id); STG.g = a.group; STG.set = stageSet(x); WTN.seed = S.seed; WTN.goals = STG.set.goals; WTN.clock = STG.set.h;
-  // those who come, come walking
-  const s = STG.set; for (const id of s.cast) { const p = WTN.goals.get(id); if (p && !s.crowd) WTN.fig.set(id, { x: p.x + s.from.nx * 15, y: p.y + s.from.ny * 15 }); }
-  stageActors(); STG.was = stageLook(); document.body.classList.add('stage-on'); winSound(s.h > 20 ? 'owl' : s.crowd ? 'gather' : 'day'); stageDraw();
+  const a = S._a.get(S.hero.id); STG.g = a.group; const s = STG.set = stageSet(x); townCut(s); STG.was = stageLook(); document.body.classList.add('stage-on'); winSound(s.h > 20 ? 'owl' : s.crowd ? 'gather' : 'day'); stageDraw();
 }
 // the 3D village walks its people from where they stood; here it is a cut, and back again a cut
 function stageActors() { if (V3.actors && STG.set) for (const id of STG.set.goals.keys()) V3.actors.delete(id); }
@@ -125,13 +121,7 @@ function stageFrame(now) {
   const x = stageFor(); if (!x) { if (STG.on) stageClose(); return false; }
   if (!STG.on || STG.ask !== x.id) { STG.phase = ''; stageOpen(x); }
   if (window.__winterFast && STG.live && now - WTN.at < Math.max(300, WTN.cost * 4)) return true;
-  const dt = Math.min(0.1, Math.max(0.004, (now - WTN.at) / 1000)), t0 = performance.now(), s = STG.set, R = stageFree(), key = [STG.run, innerWidth, innerHeight, Math.round(R.r)].join(); WTN.at = now;
-  townWalk(dt);
-  if (key !== WTN.fit) { WTN.fit = key; WTN.to = winFit(new Map([S.hero.id, ...s.cast].map(id => [id, s.goals.get(id)])), R, null, { yaw: s.yaw, low: STG_LOW, near: 40, px: 96, up: 190 }) || WTN.to; if (WTN.cam && WTN.cam.yaw !== WTN.to.yaw) WTN.cam = null; }
-  if (!WTN.cam) WTN.cam = { ...WTN.to, d: WTN.to.d * 1.5 };
-  { const k = reduce || window.__winterFast ? 1 : 1 - Math.exp(-dt * 1.7); for (const q of ['x', 'z', 'd']) WTN.cam[q] += (WTN.to[q] - WTN.cam[q]) * k; }
-  const g = S._g.get(STG.g); townLend(now, { g, h: s.h, light: s.light, sky: '', fire: s.fire }); WTN.cost = performance.now() - t0;
-  const el = $('stage'); if (el && !el.hidden) el.querySelector('.wn-lines').innerHTML = townFaces(el, R, dt).join('');
+  const el = $('stage'); townShow(now, { ...STG.set, cast: [S.hero.id, ...STG.set.cast] }, stageFree(), el && !el.hidden ? el : null, STG.run);
   STG.live = true; return true;
 }
 /* --- what came of it --- */

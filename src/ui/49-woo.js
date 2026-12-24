@@ -3,7 +3,7 @@
 // and you, and walks before your eyes. On the right are the person you have picked and what you may do this evening.
 // The rules and every word are the engine's (58-woo): the page shows wooView and sends wooAct. While the page is open the
 // world under it stands; five days pass between two evenings. Looks and small helpers are those of «Одна зима» (49-winter).
-const WOO = { on: false, stage: '', can: null, sel: 0, res: null, note: '', ask: false, help: false, busy: false, back: false, run: 0, beat: 0, timer: 0, at: new Map() };
+const WOO = { on: false, stage: '', can: null, sel: 0, res: null, note: '', ask: false, help: false, busy: false, back: false, run: 0, beat: 0, timer: 0, flat: false, at: new Map() };
 const wooOpen = W => !!W && (W.ph !== 'end' || !W.seen);
 function wooRoot() {
   let el = $('wooTable');
@@ -11,7 +11,9 @@ function wooRoot() {
   return el;
 }
 function wooShow(on) {
-  WOO.on = on; document.body.classList.toggle('woo-on', on); wooRoot().hidden = !on;
+  if (on && STG.on) stageClose(true); // the question he came from was on the village's stage: one at a time
+  if (!on && WOT.on) { WOT.on = false; document.body.classList.remove('woo-town'); wooTownOff(); winTownCam(false); }
+  WOO.on = on; WOO.flat = !!winBook().flat; document.body.classList.toggle('woo-on', on); wooRoot().hidden = !on;
   if (on) { if (typeof ffEnd === 'function') ffEnd(); playing = false; clockCredit = 0; if ($('focus')) $('focus').hidden = true; syncPlay(); }
 }
 // the page before it: who decides, who else comes here, what is at stake
@@ -38,11 +40,11 @@ function wooLive() {
 }
 function wooSend(o) {
   if (WOO.busy) return;
-  const was = SIM.wooView(S), r = SIM.wooAct(S, o);
+  const was = SIM.wooView(S), r = SIM.wooAct(S, o); WOT.step = 0;
   if (!r.ok) { WOO.note = r.why; wooDraw(); return; }
   WOO.note = ''; WOO.sel = 0; WOO.res = null;
   if (r.end) { mainRunner.reset(); WOO.stage = 'end'; wooDraw(); return; }
-  if (!r.table) WOO.res = { ...r, ph: was.ph };
+  if (!r.table) { WOO.res = { ...r, ph: was.ph, to: o.to, plan: was.plan }; winSound(wooTone(r.fx)); }
   wooDraw();
 }
 async function wooGo() {
@@ -67,8 +69,10 @@ function wooClick(ev) {
   const [k, x, y] = b.dataset.wo.split(':');
   if (k === 'pick') { if (WOO.res || WOO.busy || WOO.stage !== 'play') return; WOO.sel = WOO.sel === +x ? 0 : +x; wooDraw(); return; }
   if (k === 'act') { wooSend({ op: x, to: +y || 0 }); return; }
-  if (k === 'next') { wooGo(); return; }
+  if (k === 'next') { if (WOT.on && WOO.res && WOO.res.other && !WOT.step) { WOT.step = 1; wooDraw(); winSound(WOO.res.other.beat ? 'yes' : 'no'); } else wooGo(); return; }
   if (k === 'sum') { if (WOO.beat < 2) { clearTimeout(WOO.timer); WOO.beat++; wooDraw(); wooBeat(); } else wooSum(); return; }
+  if (k === 'sound') { const c = $('villageSound'), on = !VS.on; vsToggle(on); if (c) c.checked = on; wooDraw(); return; }
+  if (k === 'flat') { WOO.flat = !WOO.flat; winKeep({ ...winBook(), flat: WOO.flat ? 1 : 0 }); wooDraw(); return; }
   if (k === 'help') WOO.help = !WOO.help; else if (k === 'exit') WOO.ask = !WOO.ask; else if (k === 'begin') { wooStart(); return; } else if (k === 'later') { wooLater(); return; } else if (k === 'live') { wooLive(); return; }
   else if (k === 'quit') { WOO.ask = false; SIM.wooQuit(S); mainRunner.reset(); WOO.stage = 'end'; WOO.res = null; }
   wooDraw();
@@ -106,10 +110,10 @@ function wooTrack(v, k, hit) {
 function wooHead(v) {
   const dots = Array.from({ length: 5 }, (_, i) => `<i class="${i + 1 < v.even ? 'was' : i + 1 === v.even && v.ph !== 'talk' ? 'now' : ''}${i + 1 > v.last ? ' cut' : ''}"></i>`).join('');
   return `<header class="wn-head"><div class="wn-name"><strong>Пять вечеров</strong><small>${esc(v.hero)} и ${esc(v.bname)}</small></div>
-    <div class="wn-weeks" title="После пятого вечера обе семьи садятся за стол">${winSvg('moon')}<span>${v.ph === 'talk' ? 'Последний вечер, за столом' : `Вечер ${v.even} из ${v.last}`}</span><span class="wn-dots">${dots}</span></div>
+    <div class="wn-weeks" title="После пятого вечера обе семьи садятся за стол">${winSvg('moon')}<span>${['talk', 'sum', 'choice'].includes(v.ph) ? 'Последний вечер' : `Вечер ${v.even} из ${v.last}`}</span><span class="wn-dots">${dots}</span></div>
     <div class="wn-num" title="На шести деления терпение кончится, и решать станут раньше. После четвёртого родня недовольна"><small>${v.loud ? 'О вас говорят слишком много' : v.buzz ? 'О вас говорят' : 'О вас пока молчат'}</small><span class="wn-bar">${Array.from({ length: 6 }, (_, i) => `<i class="${i < v.buzz ? (i >= 3 ? 'hi' : i >= 2 ? 'md' : 'lo') : ''}"></i>`).join('')}</span></div>
     <div class="wn-num"><small>У вас</small><b>${esc(winGrain(v.wealth))}</b></div>
-    <button type="button" class="wn-mini" data-wo="help">Как играть</button><button type="button" class="wn-mini" data-wo="exit">Отступиться</button></header>`;
+    ${winTools(WOT.on, WOO.flat).replace(/data-wn=/g, 'data-wo=')}<button type="button" class="wn-mini" data-wo="help">Как играть</button><button type="button" class="wn-mini" data-wo="exit">Отступиться</button></header>`;
 }
 const wooChip = (v, k, d, top) => { const p = wooPerson(v, k), to = winClamp(p.side + d, -3, d > 0 ? Math.max(p.side, top || p.top) : 3); return !d || to === p.side ? '' : `<span class="wn-gain ${WIN_SIDE(d)}">${d > 0 ? '▲' : '▼'} ${esc(p.name)}: ${esc(v.stands[k][to + 3])}</span>`; };
 const wooBtn = (v, a, k) => `<button type="button" class="wn-act${a.bad ? ' bad' : ''}" data-wo="act:${a.op}:${a.to || 0}"${a.off ? ' disabled' : ''}><span class="wn-l">${esc(a.label)}</span><span class="wn-r">${a.cost ? `<span class="wn-cost">${esc(measW(a.cost))}</span>` : ''}${a.gain ? wooChip(v, k, a.gain, a.top) : ''}${a.gainK ? wooChip(v, 'k', a.gainK) : ''}${winRiskW(a.risk, a.miss)}</span>${a.off || a.note ? `<small>${esc(a.off || a.note)}</small>` : ''}</button>`;
@@ -185,10 +189,11 @@ const wooHelp = () => `<div class="wn-over"><article class="wn-card"><h2>Как 
 function wooDraw() {
   const el = wooRoot(); if (!WOO.on) return;
   for (const f of el.querySelectorAll('.wo-tok')) { const r = f.getBoundingClientRect(); WOO.at.set(f.dataset.id, r.left); }
-  const v = WOO.stage === 'plan' ? null : SIM.wooView(S); let html = '';
-  if (WOO.stage === 'plan') html = wooPlanHtml(WOO.can);
+  const v = WOO.stage === 'plan' ? null : SIM.wooView(S); let html = ''; if (WOO.stage !== 'plan' && !v) { wooLeave(); return; }
+  const town = wooTownDraw(v), dark = town ? wooDark() : v && WOO.stage === 'play' && v.ph !== 'talk' || WOO.stage === 'days';
+  if (town) html = wooTownPage(v);
+  else if (WOO.stage === 'plan') html = wooPlanHtml(WOO.can);
   else if (WOO.stage === 'days') html = '<div class="wn-mid"><h1 class="wn-pass">Проходит пять дней</h1></div>';
-  else if (!v) { wooLeave(); return; }
   else if (WOO.stage === 'end' || v.ph === 'end') html = wooEndHtml(v);
   else if (WOO.stage === 'sum') html = wooSumHtml(v);
   else if (WOO.stage === 'fork') html = wooForkHtml(v);
@@ -203,7 +208,7 @@ function wooDraw() {
   }
   if (WOO.help) html += wooHelp();
   if (WOO.ask) html += `<div class="wn-over"><article class="wn-card"><h2>Отступиться?</h2><p class="wn-text">Вы перестанете приходить. Обещания, данные по дороге, пропадут, а с ними и доверие.</p><div class="wn-row"><button type="button" class="wn-go" data-wo="exit" data-main>Остаться</button><button type="button" class="wn-mini" data-wo="quit">Отступиться</button></div></article></div>`;
-  el.className = `wn wo ${v && WOO.stage === 'play' && v.ph !== 'talk' || WOO.stage === 'days' ? 'night' : ''} st-${WOO.stage}`; el.innerHTML = html;
+  el.className = `wn wo ${dark ? 'night' : ''} st-${WOO.stage}${town ? ' town' : ''}`; el.innerHTML = html;
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (const f of el.querySelectorAll('.wo-tok')) { const was = WOO.at.get(f.dataset.id); if (was === undefined) continue; const dx = was - f.getBoundingClientRect().left; if (Math.abs(dx) > 2 && f.animate) f.animate([{ translate: `${dx}px 0` }, { translate: '0 0' }], { duration: 650, easing: 'cubic-bezier(.3,.7,.2,1)' }); }
 }
 // a save made on one of the evenings opens at the same table again
@@ -212,4 +217,4 @@ setInterval(() => {
   if (S.hero.woo.ph !== 'end' && !SIM.wooOn(S)) return;
   WOO.stage = { sum: 'sum', choice: 'fork', end: 'end' }[S.hero.woo.ph] || 'play'; WOO.beat = 2; WOO.res = null; WOO.note = ''; WOO.ask = WOO.help = false; WOO.sel = 0; wooShow(true); wooDraw(); if (S.hero.woo.ph === 'over') wooGo();
 }, 700);
-window.__labWoo = { view: () => S && S.hero ? SIM.wooView(S) : null, open: id => wooPlanOpen(id), state: () => ({ on: WOO.on, stage: WOO.stage, busy: WOO.busy, res: !!WOO.res }), can: id => SIM.wooCan(S, id) };
+window.__labWoo = { view: () => S && S.hero ? SIM.wooView(S) : null, open: id => wooPlanOpen(id), state: () => ({ on: WOO.on, stage: WOO.stage, busy: WOO.busy, res: !!WOO.res, town: WOT.on, live: WOT.live, key: WOT.set && WOT.set.key, cast: WOT.set ? WOT.set.cast : [], say: WOT.set && WOT.set.say }), can: id => SIM.wooCan(S, id) };

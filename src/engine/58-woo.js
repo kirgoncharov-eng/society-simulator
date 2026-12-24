@@ -382,7 +382,7 @@ function wooEnd(S, W, how) {
     else after.push(T(`${k.name} закрывает за вами дверь аккуратно, чтобы не хлопнула. От этого только хуже.`));
   } else if (how === 'quit') { if (ok(b)) bump(b, a, -0.12); if (ok(k)) bump(k, a, -0.08); after.push(W.h > 0 ? T(`${b.name} ещё два вечера не закрывал<|а> ставень. Потом закрыл<|а>.`) : 'Этого почти никто не заметил.'); }
   else after.push(`Свадебный разговор откладывают. Вы уносите свои подарки обратно.`);
-  if (r && ok(r) && !W.pal && !W.foe && !W.truth && (wed || how === 'run') && W.twist !== 'forced') { bond(S, r, a, 'rival', `${wA(b)} отдали не за меня`.replace('отдали не за меня', a.sex === 'f' ? 'увели у меня' : 'отдали не за меня'), 0.4); after.push(`${r.name} на вашей свадьбе не ${fem(r, 'ел', 'ела')} и не ${fem(r, 'пил', 'пила')}. Это заметили все.`); }
+  if (r && ok(r) && !W.pal && !W.foe && !W.truth && (wed || how === 'run') && W.twist !== 'forced') { bond(S, r, a, 'rival', `${wA(b)} отдали не за меня`.replace('отдали не за меня', a.sex === 'f' ? 'увели у меня' : 'отдали не за меня'), 0.4); after.push(how === 'run' ? `${r.name} приходит утром с подарком. Отдавать его уже некому.` : `${r.name} на вашей свадьбе не ${fem(r, 'ел', 'ела')} и не ${fem(r, 'пил', 'пила')}. Это заметили все.`); }
   if (W.foe && wed) after.push(`${r.name} проходит мимо вашего двора каждый вечер и считает шаги.`);
   const E = WOO_END[key0], hid = []; if (!W.kT) hid.push(T(WOO_TWIST[W.twist].sh(x)) + '.'); if (!W.kD) hid.push(wooWhat(S, W, 'dream') + '.'); if (!W.kW) hid.push(wooWhat(S, W, 'want') + '.');
   W.ph = 'end'; W.end = { how, key: key0, name: wooT(E[0], x, x.r), line: wooT(E[1], x, x.r), after, prom, hid, ok: wed || how === 'run' ? 1 : 0 }; W.plan = null;

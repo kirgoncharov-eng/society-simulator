@@ -2702,7 +2702,7 @@ function updateAtmosphere3D(W0, now) {
     // below the eaves so the roof remains in the cool skylight.
     const hearthK = dayWatch ? Math.max(night, eveningK * 0.62) : 0;
     if (hearthK > 0.01) {
-      for (const [x,y,z,k] of V3.bonfires) {
+      for (const [x,y,z,k] of [...V3.bonfires, ...(V3.lamps || [])]) { // lamps: the candles of a table (49-woo-town)
         hotSpots.push({ x, z, yOff: y - gh(x,z) + 1.6, pwr: hearthK * 88 * k * flick, prio: 1 });
       }
       if (dist < 280) for (const id of V3.hearths) {
