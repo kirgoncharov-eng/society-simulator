@@ -92,7 +92,7 @@ sceneAdd({
     const g = S._g.get(c.g);
     c.vn = clamp(Math.round(a.wealth * 0.3), 2, 12); c.gn = clamp(Math.round(a.wealth * 0.12), 1, 5); c.vnT = fmtM(c.vn); c.gnT = fmtM(c.gn); c.have = fmtM(a.wealth);
     c.wit = g.members.map(id => S._a.get(id)).filter(m => m && m.age >= 20 && m.id !== a.id && m.id !== g.leader).sort((x, y) => (y.status || 0) - (x.status || 0) || x.id - y.id).slice(0, 6).map(m => m.id);
-    c.rich = a.wealth >= c.vn * 3 ? 1 : 0;
+    c.rich = a.wealth >= 10 ? 1 : 0; // enough till the next harvest (the vow is a rounded share of the same store: measured by it, 11.2 was rich and 11.9 poor)
   },
   title: 'Сход в «{=gname}»: общий амбар тощ, а зима впереди',
   why: (S, c) => [`в общем амбаре ${c.store} на ${c.n} едоков${c.was ? `, а год назад было ${c.was}` : ''}`, '{head} просит каждый двор дать, что может, до весны', `у вас ${c.have}`],
@@ -103,7 +103,7 @@ sceneAdd({
     { id: 'b', label: 'Отсыпать {=gnT} сразу', then: 'Меньше, зато без слова и сразу в амбар.',
       do: [['store', 'hero', '=gn'], ['trust', 'head', 'hero', 0.04], ['trustAll', '=wit', 'hero', 0.02], ['rep', 'hero', 0.01]],
       say: '{hero} сразу отсыпает в общий амбар {=gnT} зерна' },
-    { id: 'c', label: 'Сказать, что своим детям нужнее', then: (S, c) => c.rich ? 'Люди знают ваши закрома: так говорить — нажить пересуды.' : 'Правда: у вас и самих негусто.',
+    { id: 'c', label: 'Сказать, что своим детям нужнее', then: (S, c) => c.rich ? 'Люди знают ваши закрома: так говорить — нажить пересуды.' : 'Правда: до новой жатвы вам самим едва хватит.',
       do: (S, c) => c.rich ? [['trust', 'head', 'hero', -0.05], ['trustAll', '=wit', 'hero', -0.02], ['rep', 'hero', -0.02]] : [],
       say: (S, c) => c.rich ? '{hero} на сходе не даёт ничего, и по деревне идут пересуды о полных закромах' : '{hero} на сходе говорит, что своим детям хлеба едва хватает' }
   ],

@@ -166,7 +166,7 @@ sceneAdd({
     const foe = ms.filter(m => m.id !== a.spouse && bad(m) >= 0.2 && !echoMem(S, `well:${m.id}`)).sort((x, y) => bad(y) - bad(x) || x.id - y.id)[0]; if (!foe) return null;
     const fr = ms.filter(m => m !== foe && trustOf(S, m, a) >= 0.05 && !kin(m, foe)).sort((x, y) => trustOf(S, y, a) - trustOf(S, x, a) || x.id - y.id)[0]; if (!fr) return null;
     const b = bondOf(foe, a);
-    return { foe: foe.id, friend: fr.id, sk: yardSk(S, foe.id), cause: b && BOND_W[b[0]] < 0 && b[3] ? b[3] : '', adults: yardIds(S, a, [foe.id, fr.id]) };
+    return { foe: foe.id, friend: fr.id, home: fr.id === a.spouse ? 1 : 0, sk: yardSk(S, foe.id), cause: b && BOND_W[b[0]] < 0 && b[3] ? b[3] : '', adults: yardIds(S, a, [foe.id, fr.id]) };
   },
   roles: { hero: 'hero', friend: (S, c) => c.friend, foe: (S, c) => c.foe },
   prep(S, c) { S.scenes.mem[`well:${c.foe}`] = 1; },

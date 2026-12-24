@@ -45,7 +45,7 @@ function kidRoll(S, k, g, carer, hungry, r, pd) {
   const heal = kidHealer(S, k, g), sitter = mo && mo.group === a.group ? mo : null;
   const opts = [];
   if (heal && a.wealth >= KID_HEAL_PRICE) opts.push(['heal', `Позвать знахарку ${nameCase(heal, 'accusative')}: ${fmtM(KID_HEAL_PRICE)} из вашего запаса`, `Со знахаркой выживают семеро детей из десяти.`]);
-  if (sitter) opts.push(['sit', `${sitter.id === a.id ? 'Сидеть' : `Жене ${nameCase(sitter, 'dative')} сидеть`} с ребёнком ${KID_SIT_DAYS} дней, не выходя на работу`, `Когда мать рядом, выживают шестеро из десяти. ${KID_SIT_DAYS} дней ${sitter.id === a.id ? 'вы не работаете' : `${sitter.name} не работает`}.`]);
+  if (sitter) opts.push(['sit', `${sitter.id === a.id ? 'Сидеть' : `${fem(sitter, 'Мужу', 'Жене')} ${nameCase(sitter, 'dative')} сидеть`} с ребёнком ${KID_SIT_DAYS} дней, не выходя на работу`, `Когда ${fem(sitter, 'отец', 'мать')} рядом, выживают шестеро из десяти. ${KID_SIT_DAYS} дней ${sitter.id === a.id ? 'вы не работаете' : `${sitter.name} не работает`}.`]);
   opts.push(['fate', 'Положиться на судьбу', 'Без помощи выживает один ребёнок из двух.']);
   ask(S, 'kid', { title: `Хворает ваш${k.sex === 'f' ? 'а' : ''} ${word}, ${kidAgeWord(S, k)}`, ill: n, def: 'fate', healer: heal ? heal.id : undefined, sitter: sitter ? sitter.id : undefined,
     why: [...why.slice(0, 3), heal && a.wealth < KID_HEAL_PRICE ? `на знахарку нужно ${fmtM(KID_HEAL_PRICE)}, у вас ${fmtM(Math.max(0, a.wealth))}` : !heal ? 'знахарки в деревне нет' : ''].filter(Boolean), opts });
@@ -81,7 +81,7 @@ function kidIllDay(S) {
     S.stats.kidIll = S.stats.kidIll || { ill: 0, died: 0, heal: 0, sit: 0, fate: 0 };
     S.stats.kidIll.ill++; S.stats.kidIll[I.opt]++; if (dies) S.stats.kidIll.died++;
     const mo = S._a.get(k.mo), fa = S._a.get(k.fa), g = S._g.get(k.g), H = S.hero, me = H && [mo, fa].find(p => p && p.id === H.id);
-    const by = I.by && S._a.get(I.by), help = I.opt === 'heal' ? `знахарка ${by ? by.name : ''} не отходила от больного`.replace('  ', ' ') : I.opt === 'sit' ? `${by && me && by.id === me.id ? 'вы сидели' : `мать${by ? ` ${by.name}` : ''} сидела`} с ребёнком` : 'помощи не звали';
+    const by = I.by && S._a.get(I.by), help = I.opt === 'heal' ? `знахарка ${by ? by.name : ''} не отходила от больного`.replace('  ', ' ') : I.opt === 'sit' ? `${by && me && by.id === me.id ? 'вы сидели' : `${by ? fem(by, 'отец', 'мать') : 'мать'}${by ? ` ${by.name}` : ''} ${by ? fem(by, 'сидел', 'сидела') : 'сидела'}`} с ребёнком` : 'помощи не звали';
     if (dies) { S.kids.splice(S.kids.indexOf(k), 1); kidDeath(S, k, mo, fa, kidAge(S, k), g, !!I.hungry, help); continue; }
     delete k.ill;
     if (me) heroLife(S, 'kid', `${kidWord(S, k)[0].toUpperCase()}${kidWord(S, k).slice(1)} ${nameCase(me, 'genitive')} поправляется`, { who: [mo && mo.id, fa && fa.id].filter(Boolean), gs: g ? [g.id] : undefined, x: k.x, y: k.y, why: sent([help, `хворь была: ${I.why.slice(0, 2).join(', ')}`]), kid: k.sex });
