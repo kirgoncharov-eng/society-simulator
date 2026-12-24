@@ -23,7 +23,7 @@ function val(v,x){const{a,p}=x;let s=0;
  else if(a.op==='trail')s+=p.side>=2?0:0.75-0.1*(a.risk||0)+0.3*p.hot;
  else if(a.op==='sleep')s+=v.sus>=6?1.2:v.sus>=4?0.7:v.sus?0.15:0;
  else if(a.op==='rumor')s+=a.hears.reduce((t,[id,g])=>t+worth(v.people.find(q=>q.id===id).side,g),0)*0.8-0.15*(a.risk||0);
- else if(a.op==='test')s+=p.hot?0.5+0.2*p.hot:-1;else if(a.op==='fool')s+=0.8;else if(a.op==='sit')s+=p.side>0?0.2-worth(p.side,-2)*0.7:0;
+ else if(a.op==='test')s+=p.hot?0.5+0.2*p.hot:-1;else if(a.op==='fool')s+=0.8;else if(a.op==='home')s-=1;else if(a.op==='lend')s+=v.grain<3&&p.side>1?1:v.grain<3?.2:-1;else if(a.op==='sit')s+=p.side>0?0.2-worth(p.side,-2)*0.7:0;
  else s+=worth(p.side,a.gain||0)-(a.cost||0)*0.04-(a.bad&&a.op==='promise'?0.5:0);
  if(p&&v.ph==='day'&&v.chief.some(c=>c.to===p.id)&&a.gain>=0)s+=0.6;return s;}
 const pick=(v,r,n)=>{let t=null,b=-99;for(const x of flat(v)){const s=val(v,x)+r()*n;if(s>b){b=s;t=x;}}return t;};
@@ -31,17 +31,17 @@ const pick=(v,r,n)=>{let t=null,b=-99;for(const x of flat(v)){const s=val(v,x)+r
 const glance=v=>{const l=flat(v).filter(x=>x.a.op!=='call');const s=x=>(x.a.gain||0)*(x.p&&x.p.side<=1&&x.p.side>-3?1:0.3)+(x.p&&v.chief.some(c=>c.to===x.p.id)?1:0);return l.sort((p,q)=>s(q)-s(p))[0];};
 const evop=(v,r)=>{const l=v.event.opts.filter(o=>!o.off&&o.op!=='sell');return l[Math.floor(r()*l.length)];};
 function reply(v,r){const by=new Map(v.people.map(p=>[p.id,p]));let t=null,b=-99;for(const a of v.gather.replies){const d=new Map(a.fx);for(const[i,x]of a.hits)d.set(i,(d.get(i)||0)+x);let s=r()*.05;for(const[i,x]of d)s+=worth(by.get(i).side,x);if(a.risk)s*=.4;if(s>b){b=s;t=a;}}return t;}
-function options(v){if(v.ph==='event')return v.event.opts.filter(o=>!o.off&&o.op!=='sell').map(o=>({o:{op:o.op},n:o.label,op:'ev'+o.op}));if(v.ph==='gather')return v.gather.replies.map(a=>({o:{op:a.op},n:a.label,op:a.op}));return flat(v).filter(x=>x.a.op!=='call'||v.firm>=v.need).map(x=>({o:{op:x.a.op,to:x.p?x.p.id:0},n:(x.p?x.p.name+': ':'')+x.a.label,op:x.a.op}));}
+function options(v){if(v.ph==='event')return v.event.opts.filter(o=>!o.off&&o.op!=='sell').map(o=>({o:{op:o.op},n:o.label,op:'ev'+o.op}));if(v.ph==='gather')return v.gather.replies.map(a=>({o:{op:a.op},n:a.label,op:a.op}));return flat(v).filter(x=>x.a.op!=='call'||v.firm>=v.need).map(x=>({o:{op:x.a.op,to:x.p?x.p.id:0},n:(x.p?x.p.name+': ':'')+x.a.label,op:x.p&&v.ph==='day'&&v.kind.key==='fist'&&v.chief.some(c=>c.to===x.p.id)?'заслонить':x.a.op}));}
 function step(S,v,r,n){if(v.ph==='event')return SIM.winterAct(S,{op:evop(v,r).op});if(v.ph==='gather')return SIM.winterAct(S,{op:reply(v,r).op});if(v.ph==='over')return SIM.winterWeek(S);const x=pick(v,r,n);return SIM.winterAct(S,{op:x.a.op,to:x.p?x.p.id:0});}
 const S=SIM.newWorld(W0[0],{});while(S.tick<1110)SIM.step(S);const str=SIM.serialize(S),wh=SIM.winterWhere(S).find(x=>x.g===W0[1]);
-const rows=[];let salt=1;
+const rows=[];let salt=1;const KINDS=[0,1,2,3,4,5].map(i=>SIM.winterKind(i).key);
 for(let d=0;d<games;d++){
- const S=SIM.restore(str),h=wh.heroes[d%3],r=die(d*77+wi*1009+5);SIM.winterStart(S,{g:W0[1],hero:h.id,edge:h.edge,deal:d+100});
+ const S=SIM.restore(str),h=wh.heroes[d%3],r=die(d*77+wi*1009+5);SIM.winterStart(S,{g:W0[1],hero:h.id,edge:h.edge,deal:d+100,kind:KINDS[(d+Math.floor(d/6))%6]});
  const me=S._a.get(h.id);
  const save=()=>[JSON.stringify(S.hero.winter),JSON.stringify(S.drama),me.wealth],load=([w,q,m])=>{S.hero.winter=JSON.parse(w);S.drama=JSON.parse(q);me.wealth=m;};
- const shake=()=>{const n=S.drama.n;salt=(salt*48271)%2147483647;for(const k of [`winter:d${d+100}:risk`,`winter:d${d+100}:chief`,`winter:d${d+100}:ev`,'winter:ev'])n[k]=(n[k]||0)+1000+salt%900000;};
+ const shake=()=>{const n=S.drama.n;salt=(salt*48271)%2147483647;for(const k of [`winter:d${d+100}:risk`,`winter:d${d+100}:chief`,`winter:d${d+100}:ev`,`winter:d${d+100}:sick`,'winter:ev'])n[k]=(n[k]||0)+1000+salt%900000;};
  const out=o=>{const s=save();let q=o?SIM.winterAct(S,o):{ok:1};if(!q.ok){load(s);return null;}shake();let v=SIM.winterView(S),n=0;while(v.ph!=='vote'&&v.ph!=='end'&&n++<70){step(S,v,r,.35);v=SIM.winterView(S);}const t=S.hero.winter.tally;const win=t?t.won:0;load(s);return win?1:0;};
- let v=SIM.winterView(S);const G={w:wi,d,edge:h.edge,dec:[]};let guard=0;
+ let v=SIM.winterView(S);const G={w:wi,d,kind:v.kind.key,edge:h.edge,dec:[]};let guard=0;
  while(v.ph!=='vote'&&v.ph!=='end'&&guard++<80){
   if(v.ph==='over'){SIM.winterWeek(S);v=SIM.winterView(S);continue;}
   const O=options(v),g=(v.ph==='day'||v.ph==='night')?glance(v):null;
@@ -83,5 +83,9 @@ console.log('крутых поворотов (шанс меняется на 20+
 for(let w=1;w<=8;w++){const l=dn.filter(d=>d.wk===w);if(l.length)console.log(' неделя',w,'мёртвых',pct(l.filter(d=>!live.includes(d)).length/l.length),'важность',pct(avg(l.map(d=>best(d)-d.mean))),'вариантов',avg(l.map(d=>d.n)).toFixed(0));}
 const ev=G.flatMap(g=>g.dec.filter(d=>d.ph==='event'));const eo={};for(const d of ev){const k=d.op;for(const t of d.top){(eo[t[1]]=eo[t[1]]||[]).push(t[2]-d.top[0][2]);}}console.log('события, отставание ответа от лучшего:',Object.entries(eo).map(([k,l])=>k+' '+pct(avg(l))+'('+l.length+')').join(', '));
 const gt=G.flatMap(g=>g.dec.filter(d=>d.ph==='gather'));console.log('сход: мёртвых реплик',pct(gt.filter(d=>best(d)<.1||d.low>.9).length/gt.length),'разница лучший-худший',pct(avg(gt.map(d=>best(d)-d.low))));
+// чем одна зима не похожа на другую: доля дел, которые там лучшие, против обычной зимы (0 — та же игра, 100 — совсем другая)
+{const by={};for(const g of G)(by[g.kind]=by[g.kind]||[]).push(g);
+const mix=l=>{const o={};let n=0;for(const g of l)for(const d of g.dec)if((d.ph==='day'||d.ph==='night')&&live.some(x=>x.names===d.names)){const b=best(d),t=d.top.filter(t=>b-t[2]<=.04);for(const x of t){o[x[1]]=(o[x[1]]||0)+1/t.length;}n++;}for(const k in o)o[k]/=n;return o;};
+const M0=mix(by.plain||[]);const far=(m,q)=>{const keys=new Set([...Object.keys(m),...Object.keys(q)]);return[...keys].reduce((s,x)=>s+Math.abs((m[x]||0)-(q[x]||0)),0)/2;};console.log('шум: одна половина обычных зим против другой',pct(far(mix(by.plain.filter((_,i)=>i%2)),mix(by.plain.filter((_,i)=>!(i%2))))));for(const[k,l]of Object.entries(by)){const m=mix(l);const dn1=dn.filter(d=>d.g.kind===k);console.log(k.padEnd(7),'побед',pct(avg(l.map(g=>+g.won))),'пустых',pct(dn1.filter(d=>!live.includes(d)).length/dn1.length),'непохожа на обычную',pct(far(m,M0)),' лучшие дела:',Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([x,v])=>x+' '+pct(v)).join(', '));}}
 console.log('побед',pct(avg(G.map(g=>+g.won))));
 }
