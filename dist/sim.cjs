@@ -21449,7 +21449,9 @@ function sceneOrder() {
 // other words for a scene that comes often (58-scenes-voices): key -> [{ if?, title, why, label: {opt}, then: {opt}, say: {opt | 'opt+' | 'opt-'} }]
 const SCENE_VOICES = {};
 function sceneVoices(key, list) { SCENE_VOICES[key] = (SCENE_VOICES[key] || []).concat(list); }
-// the voice heard least of those that fit (0 is the scene's own words); equal ones go in an order of this world. No die is thrown
+// the voice heard longest ago of those that fit, one never heard first (0 is the scene's own words); new ones go in an order
+// of this world. No die is thrown. Counting how often each was heard is not enough: a neighbour and a wife tell the same
+// gossip in different words, and the words they share came back too soon
 function sceneVoice(S, sc) {
   const V = SCENE_VOICES[sc.key]; if (!V) return 0;
   const n = (S.scenes.voice || (S.scenes.voice = {}))[sc.key] || (S.scenes.voice[sc.key] = []);
@@ -21459,7 +21461,7 @@ function sceneVoice(S, sc) {
     const w = (n[i] || 0) + randomAt(hash32(`${S.seed}|voice|${sc.key}|${i}`)) * 0.9;
     if (w < bw) { best = i; bw = w; }
   }
-  for (let i = 0; i <= V.length; i++) n[i] = (n[i] || 0) + (i === best ? 1 : 0);
+  const now = 1 + Math.max(0, ...n.map(x => x || 0)); for (let i = 0; i <= V.length; i++) n[i] = i === best ? now : n[i] || 0;
   return best;
 }
 // a text of the scene in its voice: part 'title' | 'why' | 'label' | 'then' | 'say', o the answer's id (or 'a+' / 'a-' for a roll)
@@ -23432,7 +23434,15 @@ sceneVoices('well.talk', [
   { if: (S, c) => c.home, title: '{friend} гасит огонь и говорит в темноте: {foe} опять о вас', // the wife or the husband tells it at home
     why: (S, c) => ['у колодца рассказывают, что вы считаете чужое зерно лучше своего', c.cause ? `началось вот с чего: ${sceneQuote(c.cause)}` : 'с чего началось, дома тоже не знают', '{friend} злится за двоих: ругают вас, а за водой ходить {friend?ему|ей}'],
     then: { a: 'При вас или повторит, или нет. {friend} пойдёт с вами и встанет рядом.', d: 'Слова как вода: утекут. Дома, правда, ещё поговорят.' },
-    say: { 'a+': '{foe} видит {hero.acc} и {friend.acc} вдвоём и вспоминает, что {foe?его|её} ждут дома', 'a-': '{foe} повторяет всё слово в слово. {friend} отвечает раньше, чем {hero}, и слышно это у реки' } }
+    say: { 'a+': '{foe} видит {hero.acc} и {friend.acc} вдвоём и вспоминает, что {foe?его|её} ждут дома', 'a-': '{foe} повторяет всё слово в слово. {friend} отвечает раньше, чем {hero}, и слышно это у реки' } },
+  { if: (S, c) => c.home, title: '{friend} приходит от колодца с пустыми вёдрами: {foe} говорит о вас',
+    why: (S, c) => ['{friend} {friend?ушёл|ушла}, не дослушав: говорят, что имя у вас громче дел', c.cause ? `вспоминали и старое: ${sceneQuote(c.cause)}` : 'за что {foe?он|она} вас так, {friend} спросить не {friend?успел|успела}', 'воды в доме нет, зато новостей полные вёдра'],
+    then: { a: 'Заодно и воды наберёте. {friend} пойдёт с вами.', d: 'За водой всё равно идти. Там сегодня людно.' },
+    say: { 'a+': '{foe} при двоих повторять не берётся. Вёдра возвращаются домой полными', 'a-': '{foe} повторяет при всех. Домой несут полные вёдра и всю дорогу молчат' } },
+  { if: (S, c) => c.home, title: 'Ужин остывает: {friend} рассказывает, что {foe} говорит у колодца',
+    why: (S, c) => ['будто берёте вы больше, чем отдаёте', c.cause ? `и есть за что: ${sceneQuote(c.cause)}` : 'почему именно вы, {friend} не знает', 'другие смеялись. {friend} — нет'],
+    then: { a: 'Повторит — будет ссора. Не повторит — дома это запомнят.', c: 'Вечером за ужином будет о чём рассказать.' },
+    say: { 'a+': '{foe} отводит глаза и хвалит погоду. Дома этот рассказ просят повторить дважды', 'b+': '{foe} признаёт, что {foe?наговорил|наговорила} лишнего. Дома ужин больше не стынет', 'b-': '{foe} допивает кувшин и остаётся при своём. Дома вздыхают: кувшин был хороший' } }
 ]);
 
 /* two neighbours at odds */

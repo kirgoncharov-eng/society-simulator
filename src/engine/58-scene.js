@@ -52,7 +52,9 @@ function sceneOrder() {
 // other words for a scene that comes often (58-scenes-voices): key -> [{ if?, title, why, label: {opt}, then: {opt}, say: {opt | 'opt+' | 'opt-'} }]
 const SCENE_VOICES = {};
 function sceneVoices(key, list) { SCENE_VOICES[key] = (SCENE_VOICES[key] || []).concat(list); }
-// the voice heard least of those that fit (0 is the scene's own words); equal ones go in an order of this world. No die is thrown
+// the voice heard longest ago of those that fit, one never heard first (0 is the scene's own words); new ones go in an order
+// of this world. No die is thrown. Counting how often each was heard is not enough: a neighbour and a wife tell the same
+// gossip in different words, and the words they share came back too soon
 function sceneVoice(S, sc) {
   const V = SCENE_VOICES[sc.key]; if (!V) return 0;
   const n = (S.scenes.voice || (S.scenes.voice = {}))[sc.key] || (S.scenes.voice[sc.key] = []);
@@ -62,7 +64,7 @@ function sceneVoice(S, sc) {
     const w = (n[i] || 0) + randomAt(hash32(`${S.seed}|voice|${sc.key}|${i}`)) * 0.9;
     if (w < bw) { best = i; bw = w; }
   }
-  for (let i = 0; i <= V.length; i++) n[i] = (n[i] || 0) + (i === best ? 1 : 0);
+  const now = 1 + Math.max(0, ...n.map(x => x || 0)); for (let i = 0; i <= V.length; i++) n[i] = i === best ? now : n[i] || 0;
   return best;
 }
 // a text of the scene in its voice: part 'title' | 'why' | 'label' | 'then' | 'say', o the answer's id (or 'a+' / 'a-' for a roll)
