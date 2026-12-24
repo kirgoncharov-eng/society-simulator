@@ -3,7 +3,7 @@
 // morning sun and ends in blue dusk with lit windows — the hour when the player sits down to decide.
 // The clock of the live day (dayWatch) keeps its own true hour. Only light: people and the world know nothing of it.
 
-const SKY3 = { hour: null, tick: -1, seed: null, part: 0.5, at: 0 };
+const SKY3 = { hour: null, tick: -1, seed: null, part: 0.5, at: 0, day: 0, world: null };
 
 function seasonPart3D(W0) { // how much of the season has gone, 0…1
   if (SKY3.tick === W0.tick && SKY3.seed === W0.seed) return SKY3.part;
@@ -25,6 +25,8 @@ function skyHour3D(W0, now) {
     const p = seasonPart3D(W0);
     want = p < 0.10 ? rise + 0.7 + p / 0.10 * 2.0 : p < 0.66 ? rise + 2.7 + (p - 0.10) / 0.56 * (set - 2.9 - rise - 2.7) : p < 0.90 ? set - 2.9 + (p - 0.66) / 0.24 * 2.5 : set - 0.4 + Math.min(1, (p - 0.90) / 0.07) * 0.5;
   }
+  if (SKY3.world !== W0.seed || Math.abs(W0.tick - SKY3.day) > 40) SKY3.hour = null; // another world or a save has been opened: its own hour at once
+  SKY3.world = W0.seed; SKY3.day = W0.tick;
   if (SKY3.hour == null || V3.hourHold != null) SKY3.hour = want;
   // From dusk to the next morning the hour goes on through the night, it never runs back.
   const ahead = SKY3.hour - want > 5 ? want + 24 : want, d = ahead - SKY3.hour;

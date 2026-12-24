@@ -121,7 +121,8 @@ function drawLightPasses3D() {
 
 /* ---------- The picture steps down by itself when frames come late ---------- */
 // 2: everything. 1: no mirrored banks, a coarser grain of the screen. 0: no contact shadows and no near grass either.
-// If a step brought nothing (a tablet saving its battery shows thirty frames whatever is drawn), it is taken back for good.
+// If all the steps together brought nothing (a tablet saving its battery shows thirty frames whatever is drawn), the full
+// picture comes back for good.
 const PICTURE = { at: 0, from: 0, n: 0, slow: 0, wait: 2, was: null, done: false };
 function setPicture3D(level, ratio) { V3.picture = level; if (Math.abs(V3.ren.getPixelRatio() - ratio) > 0.01) { V3.ren.setPixelRatio(ratio); size3D(); } }
 function watchPicture3D(now) {
@@ -133,8 +134,8 @@ function watchPicture3D(now) {
   const span = now - P.from; if (span < 4000 || P.n < 6) return;
   const mean = span / P.n, late = P.slow > P.n * 0.7; P.from = now; P.n = P.slow = 0;
   if (P.wait > 0) { P.wait--; return; } // the world is still being built
-  if (P.was) { const w = P.was; P.was = null; if (mean > w.mean * 0.86) { setPicture3D(w.level, w.ratio); P.done = true; return; } }
-  if (!late || !V3.picture) return;
-  const ratio = V3.ren.getPixelRatio(); P.was = { mean, level: V3.picture, ratio }; P.wait = 1;
+  if (!late) return;
+  if (!V3.picture) { if (P.was && mean > P.was.mean * 0.86) setPicture3D(P.was.level, P.was.ratio); P.done = true; return; }
+  const ratio = V3.ren.getPixelRatio(); P.was ||= { mean, level: V3.picture, ratio }; P.wait = 1;
   setPicture3D(V3.picture - 1, Math.min(ratio, V3.picture === 2 ? 1.5 : 1.2));
 }
