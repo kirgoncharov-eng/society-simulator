@@ -264,7 +264,7 @@ function willRise(S, g, L, ch, sup, cur, need, gripe) {
   if (you || own) opts.push(['cede', you ? `Уступить место ${nameCase(ch, 'dative')}` : `Уговорить ${nameCase(L, 'accusative')} уступить`, `Ни драки, ни мести. ${ch.name} будет у ${you ? 'вас' : 'вашей семьи'} в долгу.`]);
   if (!you && !dear) opts.push(['join', `Встать за ${nameCase(ch, 'accusative')}`, `${fem(ch, 'Он', 'Она')} победит и будет вам ${fem(ch, 'обязан', 'обязана')}. ${L.name} станет вам врагом.`]);
   if (!you) opts.push(['hush', 'Молчать', dear ? `${L.name} потеряет место и запомнит, что вы молчали.` : `${ch.name} победит. С вас никто не спросит.`]);
-  willAsk(S, 'rise', { who: ch.id, w2: you ? undefined : L.id, g1: g.id, L: L.id, p, turn, cost, need, dear: dear || you ? 1 : 0, gripe, def: you ? 'stand' : 'hush', title: `${ch.name} поднимает деревню против ${us}`,
+  willAsk(S, 'rise', { who: ch.id, w2: you ? undefined : L.id, A: R[0] && R[0].m.id, B: R[1] && R[1].m.id, g1: g.id, L: L.id, p, turn, cost, need, dear: dear || you ? 1 : 0, gripe, def: you ? 'stand' : 'hush', title: `${ch.name} поднимает деревню против ${us}`,
     why: [`за ${fem(ch, 'него', 'неё')} уже ${sup.length} из ${of}: ${sup.slice(0, 4).map(m => m.name).join(', ')}${sup.length > 4 ? ' и другие' : ''}`, willGripe(gripe, [L, ch]), you ? '' : own ? `глава деревни — ${own}` : `глава деревни — ${L.name}`].filter(Boolean), opts });
   return true;
 }
@@ -403,6 +403,8 @@ function willCede(S, g, L, ch, a, ruled) {
   bond(S, ch, L, 'debt', `${fem(L, 'уступил', 'уступила')} мне место без драки`, 0.8, false, ev); if (a !== L) bond(S, ch, a, 'debt', `${fem(a, 'уговорил', 'уговорила')} уступить мне место без драки`, 0.6, false, ev); bump(ch, L, 0.3);
   return ev;
 }
+const namesAnd = l => l.map(m => m.name).join(', ').replace(/, ([^,]*)$/, ' и $1');
+const turnClose = (R, n) => R.length > n; // others stayed where they were: it was a near thing
 function willRiseDone(S, a, x, opt, g, ch, said, gone) {
   const L = S._a.get(x.L); if (!g || !L || !ch || g.leader !== L.id || ch.group !== g.id || a.group !== g.id) return gone;
   const you = a === L, cur = g.members.map(id => S._a.get(id)).filter(m => m && m !== L), sup = supportOf(S, L, ch, cur); if (!sup.length) return said(`Люди постояли и разошлись: за ${nameCase(ch, 'accusative')} никто не вышел`);
@@ -413,10 +415,14 @@ function willRiseDone(S, a, x, opt, g, ch, said, gone) {
     if (n >= x.turn) {
       for (const m of won) { m.res *= 0.5; bump(m, L, 0.2); } a.status += 1.5; const ev = hold(720, `Передумали ${won.slice(0, 3).map(m => m.name).join(', ')}.`); bond(S, ch, a, 'rival', you ? `${fem(a, 'удержал', 'удержала')} место против меня` : `${fem(a, 'встал', 'встала')} за ${nameCase(L, 'accusative')} против меня`, 0.6, false, ev);
       if (!you) { bump(L, a, 0.4); if (!homeWord(a, L)) bond(S, L, a, 'debt', `не ${fem(a, 'дал', 'дала')} меня свергнуть`, 0.8, false, ev); }
-      return said(`Вы говорили недолго. ${won[0].name} ${fem(won[0], 'опустил', 'опустила')} глаза, за ${fem(won[0], 'ним', 'ней')} отошли другие. ${ch.name} ${fem(ch, 'остался', 'осталась')} посреди круга ${fem(ch, 'один', 'одна')}`);
+      const w = won[0], left = R.length - n;
+      return said(`${w.name} ${fem(w, 'опустил', 'опустила')} глаза и ${fem(w, 'отошёл', 'отошла')} к вам${n > 1 ? `, за ${fem(w, 'ним', 'ней')} — ${namesAnd(won.slice(1, 4))}` : ''}. ${n === x.turn && turnClose(R, n) ? 'Ровно столько, сколько было нужно' : 'Этого хватило'}. ${ch.name} ${fem(ch, 'посмотрел', 'посмотрела')} вокруг: рядом ${left ? `${left} из ${Math.max(1, cur.length - 1)}. Мало` : 'никого'}`);
     }
     if (!you) { bump(L, a, 0.35); bump(ch, a, -0.3); bond(S, ch, a, 'rival', `${fem(a, 'встал', 'встала')} против меня на сходе`, 0.5); }
-    coup(S, g, L, ch, sup, cur, x.gripe || ''); return said(`Вас слушали, пока ${ch.name} не ${fem(ch, 'поднял', 'подняла')} руку. ${you ? 'Место больше не ваше' : `${L.name} теперь никто. Но ${fem(L, 'он', 'она')} ${fem(L, 'видел', 'видела')}, кто стоял рядом`}`);
+    const lost = R.map(r => r.m).filter(m => !won.includes(m)), last = lost[0], miss = x.turn - n; // the nearest of those who did not come over
+    for (const m of won) { bump(m, a, 0.15); m.res *= 0.7; }
+    const how = !n ? `Вы говорили, и никто не двинулся с места. ${last.name} ${fem(last, 'смотрел', 'смотрела')} в огонь` : `К вам ${n > 1 ? 'отошли' : fem(won[0], 'отошёл', 'отошла')} ${namesAnd(won.slice(0, 3))}. ${miss === 1 ? `Нужен был ещё один. Все смотрели на ${nameCase(last, 'accusative')}, и ${last.name} ${fem(last, 'остался', 'осталась')} с ${nameCase(ch, 'instrumental')}` : 'Этого мало'}`;
+    coup(S, g, L, ch, sup.filter(m => !won.includes(m)), cur, x.gripe || ''); return said(`${how}. ${you ? 'Место больше не ваше' : `${L.name} больше не глава, но ${fem(L, 'он видел', 'она видела')}, кто стоял рядом`}`);
   }
   if (opt === 'feed') {
     const L0 = R.slice(0, x.turn).map(r => r.m), v = Math.min(x.cost, Math.max(0, a.wealth)); if (v < x.cost - 0.01) return said('Зерна не хватило, а обещанное дороже отданного', false);

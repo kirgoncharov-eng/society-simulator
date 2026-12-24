@@ -150,12 +150,18 @@ function springOwner(S, o) {
   return g.members.map(id => wnA(S, id)).filter(m => m && m !== a && m !== b && wnGrown(m) && !kin(m, a) && !kin(m, b)).sort((p, q) => q.wealth - p.wealth || p.id - q.id)[0] || null;
 }
 const springTip = (S, o) => { const x = o.what.w === 'land' && springOwner(S, o); return x ? `Полосу придётся забрать у ${nameCase(x, 'genitive')}, и вам этого не простят` : SPRING[o.what.w].tip; };
-function springKeep(S, o, a, b) {
+// why the word can not be kept now, or '' (the question at the term offers only what can be done)
+function springBar(S, o, a) {
   const g = S._g.get(o.what.g);
-  if (!g || g.dead || g.leader !== a.id) return { ok: false, why: 'вы больше не вождь, и отдать это не в вашей власти' };
+  if (!g || g.dead || g.leader !== a.id) return 'вы больше не вождь, и отдать это не в вашей власти';
+  if (o.what.w !== 'seat') return '';
+  const x = (S.oaths || []).find(q => q !== o && q.k === 'spring' && q.what.w === 'seat' && q.by === a.id && q.what.g === g.id && q.st === 'kept'), m = x && wnA(S, x.to);
+  return m && m.group === g.id ? `это место уже занято: рядом с вами ${m.name}` : '';
+}
+function springKeep(S, o, a, b) {
+  const g = S._g.get(o.what.g), bar = springBar(S, o, a);
+  if (bar) return { ok: false, why: bar };
   if (o.what.w === 'seat') {
-    const x = (S.oaths || []).find(q => q !== o && q.k === 'spring' && q.what.w === 'seat' && q.by === a.id && q.what.g === g.id && q.st === 'kept'), m = x && wnA(S, x.to);
-    if (m && m.group === g.id) return { ok: false, why: `это место уже занято: рядом с вами ${m.name}` };
     b.patron = a.id; b.lastPatron = a.id; b.retG = g.id; b.status += 1; bump(b, a, 0.1);
     bio(S, b, 'retainer', `Садится по правую руку ${nameCase(a, 'genitive')}, нового вождя «${g.name}»`);
     oathEnd(S, o, 'kept', `${b.name} теперь правая рука вождя`); return { ok: true };

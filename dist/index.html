@@ -22193,7 +22193,7 @@ function oathAsk(S, o) {
   const a = heroDeciding(S); if (!a || o.by !== a.id || o.due == null || o.due - S.tick > OATH_ASK || o.due < S.tick || o.asked === o.due) return;
   const what = o.k === 'vow' ? o.what.do : o.k === 'grain' ? 'word' : o.k === 'spring' && SPRING[o.what.w].act ? 'spring' : '';
   if (!what || askOpen(S, 'oath', x => x.oath === o.id)) return;
-  const b = S._a.get(o.to), v = o.what.v || 0, has = Math.max(0, a.wealth), grain = what === 'grain' || what === 'word', enough = !grain || has >= v;
+  const b = S._a.get(o.to), v = o.what.v || 0, has = Math.max(0, a.wealth), grain = what === 'grain' || what === 'word', bar = what === 'spring' ? springBar(S, o, a) : '', enough = !bar && (!grain || has >= v);
   if (!b || (what === 'word' && !enough && S.scenes && S.scenes.mem[`oath.short:${o.id}`])) return; // he has already chosen to say nothing
   o.asked = o.due;
   const own = homeWord(a, b), W = o.wit.map(id => S._a.get(id)).filter(m => m && m !== b), ear = W.slice(0, 3).map(m => m.name).join(', ');
@@ -22206,21 +22206,24 @@ function oathAsk(S, o) {
   const at = Math.max(1, S.tick - o.t);
   ask(S, 'oath', { oath: o.id, who: b.id, def: opts.some(p => p[0] === 'keep') ? 'keep' : opts.some(p => p[0] === 'delay') ? 'delay' : 'break', title: 'Подходит срок вашего слова', about: `Вы обещали ${oathText(S, o)}.`,
     why: [W.length ? `это слышали ${ear}${W.length > 3 ? ' и другие' : ''}` : 'слово дано с глазу на глаз', `слово дано ${nameCase(b, 'dative')} ${at < 45 ? `${at} ${pl(at, 'день', 'дня', 'дней')} назад` : `${Math.round(at / 30)} ${pl(Math.round(at / 30), 'месяц', 'месяца', 'месяцев')} назад`}`,
-      grain && !enough ? `обещано ${fmtM(v)}, а у вас ${fmtM(has)}` : what === 'house' ? 'своей избы у вас пока нет' : '', o.late ? 'один раз вам уже дали отсрочку' : ''].filter(Boolean), opts });
+      grain && !enough ? `обещано ${fmtM(v)}, а у вас ${fmtM(has)}` : what === 'house' ? 'своей избы у вас пока нет' : bar, o.late ? 'один раз вам уже дали отсрочку' : ''].filter(Boolean), opts });
 }
 function oathAskResolve(S, a, x, opt, late, said) {
   const o = oathById(S, x.oath), b = o && S._a.get(o.to);
   if (!o || o.st !== 'open' || o.by !== a.id || !b) return said('Поздно: это слово уже кончилось', false);
   const own = homeWord(a, b);
+  let not = ''; // he meant to keep it and could not: said first, so that a click never quietly turns into another answer
   if (opt === 'keep') {
     const r = oathKeepCmd(S, { by: a.id, id: o.id, to: o.to });
     if (r.ok) return said(o.k === 'spring' ? `Слово сдержано: ${o.why}` : o.k === 'vow' ? `${fmtM(o.what.v)} в общем амбаре. Обещали при всех — и сделали при всех` : `${b.name} ${fem(b, 'пересчитал', 'пересчитала')} мешки и ${fem(b, 'кивнул', 'кивнула')}. Слово сдержано`);
-    opt = o.late ? 'break' : 'delay';
+    const g = S._g.get(o.what.g);
+    if (o.k !== 'grain' && (!g || g.dead)) { oathEnd(S, o, 'void', 'деревни, которой дано слово, больше нет'); return said('Деревни, которой вы дали слово, больше нет. Вы никого не подвели: слово потеряло силу'); }
+    not = `Сдержать не вышло: ${r.why}. `; opt = o.late ? 'break' : 'delay';
   }
   if (opt === 'part') { const v = oathPay(S, o, Infinity); oathDelay(S, o, 30); bump(b, a, 0.04); return said(`${b.name} ${fem(b, 'взял', 'взяла')} ${fmtM(v)}. Осталось отдать ${fmtM(o.what.v)} за месяц`); }
-  if (opt === 'delay') { oathDelay(S, o, o.k === 'vow' && o.what.do === 'house' ? 90 : 30); if (!own) bump(b, a, -0.04); return said(`${own ? `${b.name} ${fem(b, 'вздохнул', 'вздохнула')} и ${fem(b, 'согласился', 'согласилась')}` : `${b.name} ${fem(b, 'поморщился', 'поморщилась')}, но ${fem(b, 'согласился', 'согласилась')}`}: у вас ещё ${o.k === 'vow' && o.what.do === 'house' ? 'три месяца' : 'месяц'}`); }
-  oathEnd(S, o, 'broken', late ? 'срок вышел, а слово не сдержано' : `${fem(a, 'отказался', 'отказалась')} от своего слова`);
-  return said(`Слово нарушено. ${own ? `${b.name} молчит третий день` : `${b.name} отвернулся при встрече`.replace('отвернулся', fem(b, 'отвернулся', 'отвернулась'))}${o.wit.length ? ', а соседи пересказывают, как вы обещали' : ''}`);
+  if (opt === 'delay') { oathDelay(S, o, o.k === 'vow' && o.what.do === 'house' ? 90 : 30); if (!own) bump(b, a, -0.04); return said(`${not}${own ? `${b.name} ${fem(b, 'вздохнул', 'вздохнула')} и ${fem(b, 'согласился', 'согласилась')}` : `${b.name} ${fem(b, 'поморщился', 'поморщилась')}, но ${fem(b, 'согласился', 'согласилась')}`}: у вас ещё ${o.k === 'vow' && o.what.do === 'house' ? 'три месяца' : 'месяц'}`); }
+  oathEnd(S, o, 'broken', late || not ? 'срок вышел, а слово не сдержано' : `${fem(a, 'отказался', 'отказалась')} от своего слова`);
+  return said(`${not}Слово нарушено. ${own ? `${b.name} молчит третий день` : `${b.name} отвернулся при встрече`.replace('отвернулся', fem(b, 'отвернулся', 'отвернулась'))}${o.wit.length ? ', а соседи пересказывают, как вы обещали' : ''}`);
 }
 /* ---------- Ш1 «Слова»: one register for every word a person gives (кампания v2, docs/ARCHITECTURE_V2.md) ---------- */
 // In campaign v2 a person's word is one of the five capitals: what he promised, to whom, before whom and by when.
@@ -22263,12 +22266,14 @@ const OATH_KINDS = {
   // declared, built by later steps (docs/ARCHITECTURE_V2.md, «Реестр слов»)
   // Ш4: a vow said at a feast before everyone at the table (58-scenes-feast); given only there, never by a command
   vow: { word: 'обет при людях', group: 'vow', ready: true, cmd: false, inh: 'none',
-    text: (S, o) => { const g = S._g.get(o.what.g), at = dateTo(o.due, S.climate);
-      return o.what.do === 'house' ? `поставить свою избу до ${at}` : `внести ${fmtM(o.what.v)} зерна в общий амбар${g ? ` «${g.name}»` : ''} до ${at}`; },
+    text: (S, o) => { const g = S._g.get(o.what.g), at = dateTo(o.due, S.climate), name = g ? g.name : o.what.gn;
+      return o.what.do === 'house' ? `поставить свою избу до ${at}` : `внести ${fmtM(o.what.v)} зерна в общий амбар${name ? ` «${name}»` : ''} до ${at}`; },
     // a vow is kept by the deed itself: an own house raised; a villager pays his grain vow on its day if he can
     done(S, o) {
       const a = S._a.get(o.by); if (!a) return '';
       if (o.what.do === 'house') { const g = S._g.get(a.group), h = g && houseOf(g, a.house); return h && h.owner === a.id && !h.ruined ? `${fem(a, 'поставил', 'поставила')} свою избу` : ''; }
+      // the village it was promised to is no more: there is no barn to carry the grain to, and nobody broke anything
+      if (o.what.do === 'grain') { const g = S._g.get(o.what.g); if (!g || g.dead) { oathEnd(S, o, 'void', `деревни${o.what.gn ? ` «${o.what.gn}»` : ''}, которой обещано зерно, больше нет`); return ''; } }
       if (o.what.do === 'grain' && !(S.hero && S.hero.id === a.id) && S.tick >= o.due && a.wealth >= o.what.v + 2) {
         const g = S._g.get(o.what.g); if (!g || g.dead) return '';
         a.wealth -= o.what.v; g.treasury += o.what.v;
@@ -22310,6 +22315,7 @@ function oathGive(S, spec) {
   const o = { id: S.oathId, k: spec.k, by: a.id, to: b.id, what: spec.what || {}, wit: (spec.wit || []).slice(), t: S.tick,
     due: spec.due == null ? null : spec.due, st: 'open', inh: spec.inh || K.inh || 'none' };
   if (o.k === 'silence') { o.inh = 'none'; o.wit = []; }
+  if (o.k === 'vow' && S._g.has(o.what.g)) o.what.gn = S._g.get(o.what.g).name;
   O.push(o);
   bump(b, a, 0.05); // a word given is a hope given
   const g = a.group && S._g.get(a.group), W = o.wit.map(id => S._a.get(id)).filter(Boolean);
@@ -22450,6 +22456,7 @@ function oathsDay(S) {
     if (!S._a.has(o.by)) { if (!(S.hero && S.hero.id === o.by)) oathEnd(S, o, 'void', 'дал слово тот, кого уже нет'); continue; } // the dead hero's words wait for his heir (heroInherit)
     const K = OATH_KINDS[o.k], done = K.done && K.done(S, o);
     if (done) { oathEnd(S, o, 'kept', done); continue; }
+    if (o.st !== 'open') continue; // it has ended by itself
     if (o.k === 'silence') {
       if (!S._a.has(o.to)) oathEnd(S, o, 'void', 'собеседника больше нет');
       else if (S.tick > o.due) oathEnd(S, o, 'kept', 'срок прошёл, тайну так и не выдали');
@@ -31884,7 +31891,7 @@ function willRise(S, g, L, ch, sup, cur, need, gripe) {
   if (you || own) opts.push(['cede', you ? `Уступить место ${nameCase(ch, 'dative')}` : `Уговорить ${nameCase(L, 'accusative')} уступить`, `Ни драки, ни мести. ${ch.name} будет у ${you ? 'вас' : 'вашей семьи'} в долгу.`]);
   if (!you && !dear) opts.push(['join', `Встать за ${nameCase(ch, 'accusative')}`, `${fem(ch, 'Он', 'Она')} победит и будет вам ${fem(ch, 'обязан', 'обязана')}. ${L.name} станет вам врагом.`]);
   if (!you) opts.push(['hush', 'Молчать', dear ? `${L.name} потеряет место и запомнит, что вы молчали.` : `${ch.name} победит. С вас никто не спросит.`]);
-  willAsk(S, 'rise', { who: ch.id, w2: you ? undefined : L.id, g1: g.id, L: L.id, p, turn, cost, need, dear: dear || you ? 1 : 0, gripe, def: you ? 'stand' : 'hush', title: `${ch.name} поднимает деревню против ${us}`,
+  willAsk(S, 'rise', { who: ch.id, w2: you ? undefined : L.id, A: R[0] && R[0].m.id, B: R[1] && R[1].m.id, g1: g.id, L: L.id, p, turn, cost, need, dear: dear || you ? 1 : 0, gripe, def: you ? 'stand' : 'hush', title: `${ch.name} поднимает деревню против ${us}`,
     why: [`за ${fem(ch, 'него', 'неё')} уже ${sup.length} из ${of}: ${sup.slice(0, 4).map(m => m.name).join(', ')}${sup.length > 4 ? ' и другие' : ''}`, willGripe(gripe, [L, ch]), you ? '' : own ? `глава деревни — ${own}` : `глава деревни — ${L.name}`].filter(Boolean), opts });
   return true;
 }
@@ -32023,6 +32030,8 @@ function willCede(S, g, L, ch, a, ruled) {
   bond(S, ch, L, 'debt', `${fem(L, 'уступил', 'уступила')} мне место без драки`, 0.8, false, ev); if (a !== L) bond(S, ch, a, 'debt', `${fem(a, 'уговорил', 'уговорила')} уступить мне место без драки`, 0.6, false, ev); bump(ch, L, 0.3);
   return ev;
 }
+const namesAnd = l => l.map(m => m.name).join(', ').replace(/, ([^,]*)$/, ' и $1');
+const turnClose = (R, n) => R.length > n; // others stayed where they were: it was a near thing
 function willRiseDone(S, a, x, opt, g, ch, said, gone) {
   const L = S._a.get(x.L); if (!g || !L || !ch || g.leader !== L.id || ch.group !== g.id || a.group !== g.id) return gone;
   const you = a === L, cur = g.members.map(id => S._a.get(id)).filter(m => m && m !== L), sup = supportOf(S, L, ch, cur); if (!sup.length) return said(`Люди постояли и разошлись: за ${nameCase(ch, 'accusative')} никто не вышел`);
@@ -32033,10 +32042,14 @@ function willRiseDone(S, a, x, opt, g, ch, said, gone) {
     if (n >= x.turn) {
       for (const m of won) { m.res *= 0.5; bump(m, L, 0.2); } a.status += 1.5; const ev = hold(720, `Передумали ${won.slice(0, 3).map(m => m.name).join(', ')}.`); bond(S, ch, a, 'rival', you ? `${fem(a, 'удержал', 'удержала')} место против меня` : `${fem(a, 'встал', 'встала')} за ${nameCase(L, 'accusative')} против меня`, 0.6, false, ev);
       if (!you) { bump(L, a, 0.4); if (!homeWord(a, L)) bond(S, L, a, 'debt', `не ${fem(a, 'дал', 'дала')} меня свергнуть`, 0.8, false, ev); }
-      return said(`Вы говорили недолго. ${won[0].name} ${fem(won[0], 'опустил', 'опустила')} глаза, за ${fem(won[0], 'ним', 'ней')} отошли другие. ${ch.name} ${fem(ch, 'остался', 'осталась')} посреди круга ${fem(ch, 'один', 'одна')}`);
+      const w = won[0], left = R.length - n;
+      return said(`${w.name} ${fem(w, 'опустил', 'опустила')} глаза и ${fem(w, 'отошёл', 'отошла')} к вам${n > 1 ? `, за ${fem(w, 'ним', 'ней')} — ${namesAnd(won.slice(1, 4))}` : ''}. ${n === x.turn && turnClose(R, n) ? 'Ровно столько, сколько было нужно' : 'Этого хватило'}. ${ch.name} ${fem(ch, 'посмотрел', 'посмотрела')} вокруг: рядом ${left ? `${left} из ${Math.max(1, cur.length - 1)}. Мало` : 'никого'}`);
     }
     if (!you) { bump(L, a, 0.35); bump(ch, a, -0.3); bond(S, ch, a, 'rival', `${fem(a, 'встал', 'встала')} против меня на сходе`, 0.5); }
-    coup(S, g, L, ch, sup, cur, x.gripe || ''); return said(`Вас слушали, пока ${ch.name} не ${fem(ch, 'поднял', 'подняла')} руку. ${you ? 'Место больше не ваше' : `${L.name} теперь никто. Но ${fem(L, 'он', 'она')} ${fem(L, 'видел', 'видела')}, кто стоял рядом`}`);
+    const lost = R.map(r => r.m).filter(m => !won.includes(m)), last = lost[0], miss = x.turn - n; // the nearest of those who did not come over
+    for (const m of won) { bump(m, a, 0.15); m.res *= 0.7; }
+    const how = !n ? `Вы говорили, и никто не двинулся с места. ${last.name} ${fem(last, 'смотрел', 'смотрела')} в огонь` : `К вам ${n > 1 ? 'отошли' : fem(won[0], 'отошёл', 'отошла')} ${namesAnd(won.slice(0, 3))}. ${miss === 1 ? `Нужен был ещё один. Все смотрели на ${nameCase(last, 'accusative')}, и ${last.name} ${fem(last, 'остался', 'осталась')} с ${nameCase(ch, 'instrumental')}` : 'Этого мало'}`;
+    coup(S, g, L, ch, sup.filter(m => !won.includes(m)), cur, x.gripe || ''); return said(`${how}. ${you ? 'Место больше не ваше' : `${L.name} больше не глава, но ${fem(L, 'он видел', 'она видела')}, кто стоял рядом`}`);
   }
   if (opt === 'feed') {
     const L0 = R.slice(0, x.turn).map(r => r.m), v = Math.min(x.cost, Math.max(0, a.wealth)); if (v < x.cost - 0.01) return said('Зерна не хватило, а обещанное дороже отданного', false);
@@ -32237,12 +32250,18 @@ function springOwner(S, o) {
   return g.members.map(id => wnA(S, id)).filter(m => m && m !== a && m !== b && wnGrown(m) && !kin(m, a) && !kin(m, b)).sort((p, q) => q.wealth - p.wealth || p.id - q.id)[0] || null;
 }
 const springTip = (S, o) => { const x = o.what.w === 'land' && springOwner(S, o); return x ? `Полосу придётся забрать у ${nameCase(x, 'genitive')}, и вам этого не простят` : SPRING[o.what.w].tip; };
-function springKeep(S, o, a, b) {
+// why the word can not be kept now, or '' (the question at the term offers only what can be done)
+function springBar(S, o, a) {
   const g = S._g.get(o.what.g);
-  if (!g || g.dead || g.leader !== a.id) return { ok: false, why: 'вы больше не вождь, и отдать это не в вашей власти' };
+  if (!g || g.dead || g.leader !== a.id) return 'вы больше не вождь, и отдать это не в вашей власти';
+  if (o.what.w !== 'seat') return '';
+  const x = (S.oaths || []).find(q => q !== o && q.k === 'spring' && q.what.w === 'seat' && q.by === a.id && q.what.g === g.id && q.st === 'kept'), m = x && wnA(S, x.to);
+  return m && m.group === g.id ? `это место уже занято: рядом с вами ${m.name}` : '';
+}
+function springKeep(S, o, a, b) {
+  const g = S._g.get(o.what.g), bar = springBar(S, o, a);
+  if (bar) return { ok: false, why: bar };
   if (o.what.w === 'seat') {
-    const x = (S.oaths || []).find(q => q !== o && q.k === 'spring' && q.what.w === 'seat' && q.by === a.id && q.what.g === g.id && q.st === 'kept'), m = x && wnA(S, x.to);
-    if (m && m.group === g.id) return { ok: false, why: `это место уже занято: рядом с вами ${m.name}` };
     b.patron = a.id; b.lastPatron = a.id; b.retG = g.id; b.status += 1; bump(b, a, 0.1);
     bio(S, b, 'retainer', `Садится по правую руку ${nameCase(a, 'genitive')}, нового вождя «${g.name}»`);
     oathEnd(S, o, 'kept', `${b.name} теперь правая рука вождя`); return { ok: true };
