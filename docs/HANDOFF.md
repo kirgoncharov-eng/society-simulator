@@ -27,6 +27,7 @@
 | Герой, кампания | `docs/HERO.md`, раздел «Кампания» и «Игрок видит мир» в `docs/ROADMAP.md` |
 | Разборы агентов | `docs/playtest/review-1.md` … `review-7.md` (итоговый), `review-8.md` (понятно ли новичку), `ipad-1.md` |
 | Журнал | `docs/CHANGELOG.md`, новые записи сверху |
+| Как рисуются постройки | лист и инструменты — `src/ui/18-yard-forms.js`, формы деревни — `18-village-forms.js`, двор героя — `18-hero-yard.js`. Готовых моделей домов больше нет |
 | Очередь графики | `docs/GEMINI_QUEUE.md`, эталонные кадры в `docs/assets/concept-v2/` |
 | Вера, культ | `docs/FAITH.md`, «Слово героя» в конце `docs/ROADMAP.md` |
 | Игра онлайн | https://kirgoncharov-eng.github.io/society-simulator/ (публикуется с `main` сама) |

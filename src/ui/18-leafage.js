@@ -62,7 +62,7 @@ function leafyCrown3D(T, lobes, { leaves = 300, size = 0.8, core = 0.84, droop =
   let lo = 1e9, hi = -1e9, area = 0; const mid = new T.Vector3();
   for (const l of lobes) { lo = Math.min(lo, l[1] - l[4]); hi = Math.max(hi, l[1] + l[4]); mid.add(new T.Vector3(l[0], l[1], l[2])); area += l[3] * l[4] + l[4] * l[5]; }
   mid.multiplyScalar(1 / lobes.length);
-  for (const [x, y, z, rx, ry, rz, hex] of lobes) m.solid(heart, x, y, z, rx * core, ry * core, rz * core, hex, ny => (card ? 0.52 : 0.50) + 0.14 * ny);
+  for (const [x, y, z, rx, ry, rz, hex] of lobes) m.solid(heart, x, y, z, rx * core, ry * core, rz * core, hex, ny => (card ? 0.60 : 0.50) + 0.16 * ny);
   if (card) m.solidUv(0.25, 0.5);
   heart.dispose();
   const up = new T.Vector3(0, 1, 0);
@@ -76,7 +76,7 @@ function leafyCrown3D(T, lobes, { leaves = 300, size = 0.8, core = 0.84, droop =
       const nn = d.clone().multiplyScalar(0.8).add(p.clone().sub(mid).normalize().multiplyScalar(0.55)).addScaledVector(up, 0.18).normalize();
       const long = new T.Vector3(r() - 0.5, r() - 0.5 - droop, r() - 0.5).normalize(); long.addScaledVector(d, 0.30 - long.dot(d) * 0.75).normalize();
       const wide = new T.Vector3().crossVectors(d, long).normalize(), len = size * (0.66 + r() * 0.62), w = len * (card ? 0.46 + r() * 0.08 : 0.30 + r() * 0.10), U = card ? [[0.01, 0.01], [0.49, 0.01], [0.49, 0.99], [0.01, 0.99]] : null, uv = i => U ? U[i] : [0.5, 0.5];
-      const tall = (p.y - lo) / Math.max(0.01, hi - lo), k = (0.70 + tall * 0.24 + (r() - 0.5) * 0.26 + Math.max(0, d.y) * 0.08) * (card ? 1.2 : 1);
+      const tall = (p.y - lo) / Math.max(0.01, hi - lo), k = (0.70 + tall * 0.24 + (r() - 0.5) * 0.26 + Math.max(0, d.y) * 0.08) * (card ? 1.32 : 1);
       col.set(hex); if (r() < 0.3) { col.r = Math.min(1, col.r * 1.07); col.b *= 0.84; }
       const A = m.vert(p.clone().addScaledVector(long, -len * 0.5), nn, col, k * 0.80, ...uv(0)), B = m.vert(p.clone().addScaledVector(wide, w).addScaledVector(d, len * 0.07), nn, col, k, ...uv(1)),
         C2 = m.vert(p.clone().addScaledVector(long, len * 0.55), nn, col, k * 1.12, ...uv(2)), D2 = m.vert(p.clone().addScaledVector(wide, -w).addScaledVector(d, len * 0.07), nn, col, k * 0.96, ...uv(3));
@@ -91,7 +91,7 @@ function leafyBush3D(T) {
   return leafyCrown3D(T, [
     [0, 0.17, 0, 0.30, 0.27, 0.30, 0xffffff], [0.25, 0.03, 0.12, 0.23, 0.21, 0.23, 0xf4efe0], [-0.24, 0.05, -0.12, 0.24, 0.22, 0.23, 0xf1ebda],
     [-0.08, 0.00, 0.25, 0.22, 0.20, 0.21, 0xede6d2], [0.07, -0.01, -0.26, 0.21, 0.20, 0.21, 0xe9e2cd], [0.03, 0.32, 0.02, 0.19, 0.16, 0.19, 0xffffff]
-  ], { leaves: 250, size: 0.155, droop: 0.2, seed: 31 });
+  ], { leaves: 170, size: 0.225, droop: 0.2, seed: 31, card: true, core: 0.72 });
 }
 
 // A spruce of drooping boughs: each bough is a folded blade, dark at the trunk and light at the tip.
@@ -118,80 +118,6 @@ function needleSpruce3D(T) {
   const top = m.vert(new T.Vector3(0, 17.0, 0), up, col, 1.1, 0.75, 0.42);
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, b = (i + 1) / 5 * Math.PI * 2, p = x => new T.Vector3(Math.cos(x) * 0.72, 14.2, Math.sin(x) * 0.72), d = new T.Vector3(Math.cos((a + b) / 2), 0.3, Math.sin((a + b) / 2)); m.face(m.vert(p(a), d, col, 0.8, 0.75, 0.42), m.vert(p(b), d, col, 0.8, 0.75, 0.42), top, d); }
   return m.done(T);
-}
-
-// Straw over a ready roof: sheaves lie in rows with their ends sticking out, the eaves hang ragged.
-// In the house space of house.glb; the grain is taken from the same reed picture.
-function strawRoof3D(T, roof) {
-  const g0 = roof.index ? roof.toNonIndexed() : roof, top = slopeUnder3D(g0);
-  roof.computeBoundingBox();
-  const { min, max } = roof.boundingBox, r = leafRandom3D(57), m = leafMesh3D(T), col = new T.Color(), ex = max.x, ez = max.z;
-  const straw = (x, z0, z1, w, lift, k, hang = 0) => {
-    const s = Math.sign(z0) || 1, y0 = top(Math.max(-ex + 0.01, Math.min(ex - 0.01, x)), z0), zi = Math.min(Math.abs(z1), ez - 0.012) * s, y1 = top(Math.max(-ex + 0.01, Math.min(ex - 0.01, x)), zi);
-    if (y0 < 0 || y1 < 0) return;
-    const over = Math.abs(z1) - Math.abs(zi), lean = (r() - 0.5) * w * 1.6, n = new T.Vector3(0, 0.55, 0.85 * s).normalize();
-    col.setRGB(1, 0.97 + r() * 0.03, 0.88 + r() * 0.12);
-    const uv = (X, Z) => [X * 0.77 + 0.5, 1 - Math.abs(Z) * 1.6];
-    const a = m.vert(new T.Vector3(x - w / 2, y0 + 0.004, z0), n, col, k * 0.66, ...uv(x - w / 2, z0)), b = m.vert(new T.Vector3(x + w / 2, y0 + 0.004, z0), n, col, k * 0.66, ...uv(x + w / 2, z0));
-    const Y = y1 + lift - over * 1.5 - hang, c = m.vert(new T.Vector3(x + lean + w * 0.30, Y, z1), n, col, k * 1.1, ...uv(x + w * 0.3, z1)), d = m.vert(new T.Vector3(x + lean - w * 0.30, Y - r() * 0.02, z1), n, col, k, ...uv(x - w * 0.3, z1));
-    m.face(a, b, c, n); m.face(a, c, d, n);
-  };
-  for (const s of [-1, 1]) {
-    for (let row = 0; row < 8; row++) {
-      const from = 0.012 + row * ez * 0.118;
-      for (let i = 0; i < 40; i++) { const x = -ex + (i + r()) / 40 * ex * 2, z0 = from + (r() - 0.5) * ez * 0.09; straw(x, s * Math.max(0.01, z0), s * Math.min(ez + 0.01, z0 + ez * (0.13 + r() * 0.17)), 0.016 + r() * 0.026, 0.010 + r() * 0.030, 0.74 + r() * 0.40); }
-    }
-    for (let i = 0; i < 46; i++) { const x = -ex + (i + r()) / 46 * ex * 2; straw(x, s * ez * 0.80, s * (ez + 0.006 + r() * 0.036), 0.024 + r() * 0.022, 0.004, 0.60 + r() * 0.42, r() * 0.055); }
-    // the ends of the reeds at the gables
-    for (const e of [-1, 1]) for (let i = 0; i < 15; i++) {
-      const z = s * (0.02 + (i + r()) / 15 * (ez - 0.05)), x = e * (ex - 0.03), y = top(x, z); if (y < 0) continue;
-      const n = new T.Vector3(e * 0.6, 0.6, 0.45 * s).normalize(), k = 0.62 + r() * 0.44, w = 0.026 + r() * 0.02, L = 0.05 + r() * 0.05; col.setRGB(1, 0.98, 0.92);
-      const a = m.vert(new T.Vector3(x, y + 0.012, z - w), n, col, k * 0.8, 0.2, 1 - Math.abs(z) * 1.6), b = m.vert(new T.Vector3(x, y - 0.012, z + w), n, col, k * 0.8, 0.24, 1 - Math.abs(z) * 1.6), c = m.vert(new T.Vector3(x + e * L, y - 0.03 - r() * 0.03, z + (r() - 0.5) * 0.04), n, col, k * 1.1, 0.22, 0.9 - Math.abs(z) * 1.6);
-      m.both(a, b, c);
-    }
-  }
-  return withStraw3D(T, g0, m.done(T));
-}
-
-function slopeUnder3D(g) { // the height of the slope under a point
-  const P = g.attributes.position, tri = [];
-  for (let i = 0; i < P.count; i += 3) tri.push([0, 1, 2].map(k => [P.getX(i + k), P.getY(i + k), P.getZ(i + k)]));
-  return (x, z, at) => {
-    let y = -1e9;
-    tri.forEach(([a, b, c], i) => { const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(d) < 1e-7) return;
-      const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d;
-      if (u > -0.001 && v > -0.001 && u + v < 1.001) { const h = u * a[1] + v * b[1] + (1 - u - v) * c[1]; if (h > y) { y = h; if (at) at.i = i * 3; } } });
-    return y;
-  };
-}
-
-// The round cap of a granary: the same sheaves, laid from the top knot down in rings.
-function strawCap3D(T, body) {
-  const g0 = body.index ? body.toNonIndexed() : body, top = slopeUnder3D(g0), r = leafRandom3D(73), m = leafMesh3D(T), col = new T.Color(), C0 = g0.attributes.color, U = g0.attributes.uv, at = { i: 0 };
-  const edge = a => { let R = 1; for (; R < 12; R += 0.1) if (top(Math.cos(a) * R, Math.sin(a) * R) < 4) break; return R - 0.12; };
-  const eaves = Array.from({ length: 24 }, (_, i) => edge(i / 24 * Math.PI * 2)), rows = 7;
-  for (let row = 0; row < rows; row++) { const n = 14 + row * 11;
-    for (let i = 0; i < n; i++) {
-      const a = (i + r()) / n * Math.PI * 2, R = eaves[Math.floor(a / Math.PI / 2 * 24) % 24], last = row === rows - 1, r0 = R * (0.10 + row / rows * 0.90), r1 = last ? R + 0.10 + r() * 0.26 : Math.min(R, r0 + R * (0.15 + r() * 0.13));
-      const c = Math.cos(a), s = Math.sin(a), y0 = top(c * r0, s * r0, at), y1 = top(c * Math.min(r1, R), s * Math.min(r1, R)); if (y0 < 4 || y1 < 4) continue;
-      col.setRGB(C0.getX(at.i), C0.getY(at.i), C0.getZ(at.i));
-      const w = 0.18 + r() * 0.16 + r0 * 0.012, n3 = new T.Vector3(c * 0.75, 0.66, s * 0.75).normalize(), k = 0.70 + r() * 0.42, Y = y1 + 0.10 + r() * 0.12 - (last ? 0.20 + r() * 0.40 : 0), u = U.getX(at.i), v = U.getY(at.i), sl = (r() - 0.5) * 0.3;
-      const p = (rad, side, y) => new T.Vector3(c * rad - s * side, y, s * rad + c * side);
-      const A = m.vert(p(r0, -w, y0 + 0.03), n3, col, k * 0.62, u, v), B = m.vert(p(r0, w, y0 + 0.03), n3, col, k * 0.62, u + 0.02, v), C = m.vert(p(r1, w * 0.6 + sl, Y), n3, col, k * 1.12, u + 0.02, v + 0.03), D2 = m.vert(p(r1, -w * 0.6 + sl, Y - r() * 0.1), n3, col, k, u, v + 0.03);
-      m.face(A, B, C, n3); m.face(A, C, D2, n3);
-    } }
-  return withStraw3D(T, g0, m.done(T));
-}
-
-function withStraw3D(T, src, add) {
-  const out = new T.BufferGeometry();
-  for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) {
-    const A = add.attributes[k], I = add.index, B = src.attributes[k], arr = new Float32Array(B.count * n + I.count * n);
-    for (let i = 0; i < B.count; i++) { arr[i * n] = B.getX(i); arr[i * n + 1] = B.getY(i); if (n > 2) arr[i * n + 2] = B.getZ(i); }
-    for (let i = 0; i < I.count; i++) for (let j = 0; j < n; j++) arr[(B.count + i) * n + j] = A.array[I.getX(i) * n + j];
-    out.setAttribute(k, new T.BufferAttribute(arr, n));
-  }
-  add.dispose(); return out;
 }
 
 // A panel of a wattle fence in a unit box: switches go round the stakes, the stakes stick out above them.

@@ -98,41 +98,10 @@ registerBuildingKind('tower', {
       return;
     }
     const worn = state === 'worn', hs = worn ? 0.88 : 1;
-    if (B.kit.pools.tower) {
-      const tint = worn ? new B.kit.T.Color(0xa29686) : null;
-      B.put('tower', 0, 0, 0, 1, hs, 1, tint, 0, worn ? 0.04 : 0, worn ? -0.06 : 0);
-      if (!worn && bannerCol) {
-        B.put('woodCyl', 0, 23.4, 0, 0.35, 3.6, 0.35, P.palisade);
-        B.put('accentBox', 1.1, 24.4, 0, 2.2, 1.3, 0.2, bannerCol);
-      }
-      return;
-    }
-    const wCol = worn ? P.rot : P.logWall;
-    const rCol = worn ? P.rot : P.tesDark;
-    const h = 14.5 * hs;
-    const postPool = worn ? 'wornBox' : 'woodCyl';
-    for (const dx of [-1.9, 1.9]) for (const dz of [-1.9, 1.9]) {
-      B.put(postPool, dx, h * 0.5, dz, 1.05, h, 1.05, wCol, 0, worn ? 0.05 : 0, worn ? -0.05 : 0);
-    }
-    // Cross-bracing mid-level
-    B.put(worn ? 'wornBox' : 'woodBox', 0, h * 0.48, 0, 4.2, 0.7, 4.2, P.darkWood || P.longWall);
-    // Watch platform + parapet rails
-    B.put(worn ? 'wornBox' : 'woodBox', 0, h, 0, 6.4, 1.0, 6.4, wCol);
-    B.put(worn ? 'wornBox' : 'woodBox', 0, h + 1.5, -2.9, 6.4, 1.6, 0.65, wCol);
-    B.put(worn ? 'wornBox' : 'woodBox', 0, h + 1.5, 2.9, 6.4, 1.6, 0.65, wCol);
-    B.put(worn ? 'wornBox' : 'woodBox', -2.9, h + 1.5, 0, 0.65, 1.6, 5.6, wCol);
-    B.put(worn ? 'wornBox' : 'woodBox', 2.9, h + 1.5, 0, 0.65, 1.6, 5.6, wCol);
-    // Roof shelter posts & cap
-    for (const dx of [-2.3, 2.3]) for (const dz of [-2.3, 2.3]) {
-      B.put('woodCyl', dx, h + 2.8, dz, 0.55, 3.8, 0.55, wCol);
-    }
-    if (worn) B.put('wornRoof', 0, h + 4.4, 0, 7.2, 3.2, 7.2, rCol, 0, 0.06, 0.14);
-    else {
-      B.put('roofCone', 0, h + 6.2, 0, 8.8, 4.2, 8.8, rCol, Math.PI / 4);
-      if (bannerCol) {
-        B.put('woodCyl', 0, h + 9.6, 0, 0.35, 3.8, 0.35, P.palisade);
-        B.put('accentBox', 1.1, h + 10.6, 0, 2.2, 1.3, 0.2, bannerCol);
-      }
+    putForm3D(B, 'tower', p => VILLAGE_FORMS.tower(p), { s: 1.18, sy: 1.18 * hs, worn });
+    if (!worn && bannerCol) {
+      B.put('woodCyl', 0, 20.4, 0, 0.30, 3.6, 0.30, P.palisade);
+      B.put('accentBox', 1.1, 21.3, 0, 2.2, 1.3, 0.12, bannerCol);
     }
   },
   site3D(B, st, { P }) {
@@ -359,7 +328,7 @@ registerBuildingKind('castle', {
 
     // 1. Motte mound (tall steep circular cone)
     const motteH = burned ? 9.4 : worn ? 10.6 : 11.8;
-    const motteCol = burned ? P.burnt : P.earth;
+    const motteCol = burned ? P.burnt : P.hutRoof.clone().lerp(P.earth, 0.25);
     B.put('earthCone', mx, motteH * 0.5, mz, 18.5, motteH, 18.5, motteCol);
 
     // Ditch ring around motte base
@@ -404,27 +373,16 @@ registerBuildingKind('castle', {
     }
 
     // 3. Keep / Donjon tower atop the motte (sculpted castle.glb keep + lord's pennant)
-    const kh = ruined ? 2.6 : worn ? 8.6 : 10.8;
-    const kCol = ruined ? P.rubble : worn ? P.rot : P.stone;
+    const kh = 2.6;
     const rCol = worn ? P.rot : P.tesDark;
-    if (!ruined && B.kit.pools.castle) {
-      const sy = worn ? 0.88 : 1.0;
-      const tint = worn ? new B.kit.T.Color(0xa69b8a) : null;
-      B.put('castle', mx, motteH - 0.4, mz, 1, sy, 1, tint, 0, 0, worn ? 0.05 : 0);
+    if (!ruined) {
+      putForm3D(B, 'keep', p => VILLAGE_FORMS.keep(p), { x: mx, y: motteH - 0.4, z: mz, s: 1.02, sy: worn ? 0.88 : 1, worn });
       if (!worn) {
-        B.put('woodCyl', mx, motteH + 20.4, mz, 0.52, 5.2, 0.52, P.palisade);
-        B.put('accentCone', mx + 1.4, motteH + 21.8, mz, 3.6, 5.8, 1.2, lordCol, 0, 0, -Math.PI / 2);
+        B.put('woodCyl', mx, motteH + 19.4, mz, 0.36, 5.2, 0.36, P.palisade);
+        B.put('accentCone', mx + 1.4, motteH + 20.8, mz, 3.0, 5.0, 0.3, lordCol, 0, 0, -Math.PI / 2);
       }
     } else {
-      B.put(worn || ruined ? 'wornBox' : 'stoneBox', mx, motteH + kh * 0.48, mz, 7.6, kh, 7.6, kCol);
-      if (!ruined) {
-        B.put(worn ? 'wornBox' : 'woodBox', mx, motteH + kh + 0.9, mz, 9.0, 2.3, 9.0, worn ? P.rot : P.hallWall);
-        B.put(worn ? 'wornRoof' : 'shingleX', mx, motteH + kh + 2.0, mz, 9.4, 5.2, 9.4, rCol, 0, worn ? 0.05 : 0, worn ? 0.12 : 0);
-        if (!worn) {
-          B.put('woodCyl', mx, motteH + kh + 9.2, mz, 0.55, 5.5, 0.55, P.palisade);
-          B.put('accentCone', mx + 1.4, motteH + kh + 10.8, mz, 3.6, 5.8, 1.2, lordCol, 0, 0, -Math.PI / 2);
-        }
-      }
+      B.put('wornBox', mx, motteH + kh * 0.48, mz, 7.6, kh, 7.6, P.rubble);
     }
 
     // 4. Sloped wooden ramp bridge from bailey up to motte crest
@@ -595,14 +553,13 @@ function appendCastleCorvee3D(W0, now, startBodyIdx, startCargoIdx) {
       const wx = st.x + lx * ca - lz * sa, wz = st.y + lx * sa + lz * ca;
       const wy = gh(wx, wz) + climb * mh * 0.85;
       const col = vg ? hsl3(vg.hue, 0) : new THREE.Color(0x9a8870);
-      const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
       const sc = 0.64;
       if (PEOPLE3.data && (V3.lod ?? 2) >= 2 && PEOPLE3.n < PEOPLE3.rows) {
         const who = { id: 9001 + i * 7 + st.corvee[i % st.corvee.length] * 13, age: 24 + i * 3 % 20, sex: 'm', job: 'build' };
         drawVillager3D(who, vg, { yaw: -ang + (p < 0.5 ? -Math.PI / 2 : Math.PI / 2), phase: t * 40 + i }, { x: wx, y: wy, z: wz, s: sc * 0.8, cargo: p < 0.5 ? 'stone' : null, walk: 0.8, season: SIM.seasonOf(W0.tick, W0.climate), now: performance.now() }, 1); continue;
       }
-      setInst3(V3.bodies, bi, wx, wy + (glbVil ? 0 : 2.7 * sc), wz, sc, sc, sc, -ang);
-      setInst3(V3.heads, bi, wx, wy + (glbVil ? 6.15 : 6.4) * sc, wz, sc, sc, sc, -ang);
+      setInst3(V3.bodies, bi, wx, wy, wz, sc, sc, sc, -ang);
+      setInst3(V3.heads, bi, wx, wy + 6.15 * sc, wz, sc, sc, sc, -ang);
       V3.bodies.setColorAt(bi, col);
       V3.heads.setColorAt(bi, new THREE.Color(0xe6b890));
       bi++;

@@ -31,6 +31,14 @@ function buildPlantings3D(kit, W0, season, P, lod = 2) {
   const winter = season === 0, spring = season === 1, autumn = season === 3;
   const { woodBox, woodCyl, foliage } = kit.pools;
   if (!foliage) return;
+  const fruitPool = () => kit.pools[formPool3D(kit, 'fruit', p => VILLAGE_FORMS.fruit(p), 1600)];
+  // a real tree with boughs under a crown of several heaps of leaves
+  const tree = (kind, x, y, z, s, yaw, col, heaps) => {
+    kit.pools[formPool3D(kit, kind === 'oak' ? 'old tree' : 'apple tree', p => VILLAGE_FORMS[kind === 'oak' ? 'oldOak' : 'apple'](p), 900)].add(x, y, z, s, s, s, yaw);
+    if (!winter && lod < 1) foliage.add(x, y + heaps[1][2] * s, z, heaps[0][3] * 1.5 * s, heaps[0][3] * 1.05 * s, heaps[0][3] * 1.5 * s, yaw, col); // one heap is enough from afar
+    else if (!winter) for (const [a, r, h, w] of heaps) foliage.add(x + Math.cos(a + yaw) * r * s, y + h * s, z + Math.sin(a + yaw) * r * s, w * s, w * 0.84 * s, w * s, a, col);
+  };
+  const APPLE = [[0, 0, 4.5, 3.9], [0.4, 1.5, 3.7, 3.0], [2.5, 1.5, 3.9, 3.1], [4.5, 1.4, 3.6, 2.9]], OAK = [[0, 0, 6.4, 5.4], [0.3, 1.9, 5.3, 4.3], [1.6, 1.8, 5.6, 4.0], [2.9, 1.9, 5.2, 4.2], [4.3, 1.8, 5.5, 4.1], [5.4, 1.7, 5.1, 3.8]];
 
   // Rich painterly olive-forest foliage palette (harmonized to concept-3d-village.jpg, no cartoon neon green!)
   const barkCol = new T.Color(C.dark ? 0x664b30 : 0x765838);
@@ -132,13 +140,14 @@ function buildPlantings3D(kit, W0, season, P, lod = 2) {
       }
       // Subtle low orchard corner markers
       for (const sx of [-8.4, 8.4]) for (const sz of [-8.4, 8.4]) {
-        woodCyl.add(cx + sx, gh(cx + sx, cz + sz) + 0.85, cz + sz, 0.65, 1.7, 0.65, 0, P.fence);
+        if (!isPointInsideOtherBuilding3D(cx + sx, cz + sz, null, 0.5)) woodCyl.add(cx + sx, gh(cx + sx, cz + sz) + 0.6, cz + sz, 0.26, 1.4, 0.26, 0, P.fence, 0.05, 0.04);
       }
       for (let r = 0; r < 2; r++) for (let c0 = 0; c0 < 3; c0++) {
         const hSeed = Math.abs(Math.round(cx * 11 + cz * 17 + r * 31 + c0 * 53));
         const jx = (((hSeed % 11) / 10) - 0.5) * 2.1;
         const jz = ((((hSeed >> 4) % 11) / 10) - 0.5) * 2.3;
         const tx = cx + (c0 - 1) * 5.7 + jx, tz = cz + (r - 0.5) * 7.6 + jz, ty = gh(tx, tz);
+        if (isPointInsideOtherBuilding3D(tx, tz, null, 1.2)) continue; // a house has been built there since
         const yaw = ((hSeed % 628) / 100);
         const sc = 0.86 + ((hSeed >> 8) % 7) * 0.055;
         if (!o.bears) {
@@ -147,25 +156,10 @@ function buildPlantings3D(kit, W0, season, P, lod = 2) {
           if (!winter) foliage.add(tx, ty + 2.5 * sc, tz, 2.7 * sc, 2.1 * sc, 2.6 * sc, yaw, youngLeafCol);
         } else {
           // Mature bearing fruit tree: gnarled forked trunk + lush asymmetrical 13-lobe canopy (no lollipop uniformity!)
-          const trPool = kit.pools.treeTrunk;
-          if (trPool) trPool.add(tx, ty, tz, 5.4 * sc, 5.6 * sc, 5.4 * sc, yaw, barkCol, (((hSeed >> 2) % 5) - 2) * 0.03, (((hSeed >> 6) % 5) - 2) * 0.03);
-          else woodCyl.add(tx, ty + 2.3 * sc, tz, 0.9, 4.6 * sc, 0.9, yaw, barkCol);
-          if (winter) {
-            if (!trPool) {
-              woodCyl.add(tx - 0.9, ty + 5.1, tz, 0.42, 2.8, 0.42, 0, barkCol, 0.15, 0.55);
-              woodCyl.add(tx + 0.9, ty + 5.1, tz + 0.3, 0.42, 2.6, 0.42, 0, barkCol, -0.2, -0.52);
-            }
-          } else {
-            const cVar = orchardCrownCol.clone();
-            cVar.offsetHSL((((hSeed % 5) - 2) * 0.012), (((hSeed >> 3) % 5) - 2) * 0.02, (((hSeed >> 5) % 5) - 2) * 0.025);
-            foliage.add(tx, ty + 5.3 * sc, tz, 6.2 * sc, 4.8 * sc, 5.8 * sc, yaw, cVar);
-            if (autumn) {
-              // Visible autumn apples/pears studded on the crown
-              foliage.add(tx + 1.4 * sc, ty + 5.5 * sc, tz + 1.2 * sc, 0.95, 0.95, 0.95, 0, fruitCol);
-              foliage.add(tx - 1.3 * sc, ty + 5.9 * sc, tz - 1.0 * sc, 0.90, 0.90, 0.90, 0, fruitGoldCol);
-              foliage.add(tx + 0.3 * sc, ty + 6.5 * sc, tz - 1.4 * sc, 0.85, 0.85, 0.85, 0, fruitCol);
-            }
-          }
+          const cVar = orchardCrownCol.clone();
+          cVar.offsetHSL((((hSeed % 5) - 2) * 0.012), (((hSeed >> 3) % 5) - 2) * 0.02, (((hSeed >> 5) % 5) - 2) * 0.025);
+          tree('apple', tx, ty, tz, 1.22 * sc, yaw, cVar, APPLE);
+          if (autumn) for (let i = 0; i < 9; i++) { const a = i * 2.4 + yaw, up = (i % 4) * 0.62; fruitPool().add(tx + Math.cos(a) * (2.75 - up * 0.5) * sc, ty + (3.5 + up) * 1.22 * sc, tz + Math.sin(a) * (2.75 - up * 0.5) * sc, 0.42, 0.42, 0.42, a, i % 3 ? fruitCol : fruitGoldCol); }
         }
       }
     }
@@ -245,17 +239,7 @@ function buildPlantings3D(kit, W0, season, P, lod = 2) {
     const age = Math.max(1, (W0.tick - (tr.t || 0)) / 360);
     const sc = 0.58 + 1.02 * Math.min(1, age / 45);
     const tx = tr.x, tz = tr.y, ty = gh(tx, tz);
-    const trunkH = 6.8 * sc;
-    woodCyl.add(tx, ty + trunkH * 0.5, tz, 1.25 * sc, trunkH, 1.25 * sc, 0, barkCol);
-    if (winter) {
-      woodCyl.add(tx - 1.3 * sc, ty + trunkH * 0.95, tz, 0.52 * sc, 3.6 * sc, 0.52 * sc, 0, barkCol, 0.2, 0.55);
-      woodCyl.add(tx + 1.3 * sc, ty + trunkH * 0.95, tz + 0.5 * sc, 0.52 * sc, 3.4 * sc, 0.52 * sc, 0, barkCol, -0.2, -0.5);
-      foliage.add(tx, ty + trunkH + 2.4 * sc, tz, 5.2 * sc, 3.8 * sc, 5.2 * sc, tr.x * 0.1, memCol);
-    } else {
-      foliage.add(tx, ty + trunkH + 2.8 * sc, tz, 6.8 * sc, 5.4 * sc, 6.8 * sc, tr.x * 0.1, memCol);
-      foliage.add(tx + 2.2 * sc, ty + trunkH + 1.8 * sc, tz - 1.4 * sc, 4.4 * sc, 3.8 * sc, 4.4 * sc, tr.y * 0.1, memCol);
-      foliage.add(tx - 2.0 * sc, ty + trunkH + 2.0 * sc, tz + 1.5 * sc, 4.2 * sc, 3.6 * sc, 4.2 * sc, tr.t * 0.01, memCol);
-    }
+    tree('oak', tx, ty, tz, 1.45 * sc, tr.x * 0.1, memCol, OAK);
   }
 }
 

@@ -201,13 +201,13 @@ function appendRiverFishing3D(W0, now, bodyCount, cargoWCount) {
         const cx = cpos.x + px, cz = cpos.y + pz;
         const cy = gh(cx, cz);
         const bob = (!atBank && !reduce) ? Math.abs(Math.sin(now / 150 + a.id)) * 0.55 : 0;
-        const s = 0.62, glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
+        const s = 0.62;
         const sc = s * 0.68;
         if (sewn && PEOPLE3.n < PEOPLE3.rows) {
           drawKid3D({ kid: { born: a.id * 3, mother: a.id, age: 9 }, g, pose: 'stand' }, 0, { yaw: Math.atan2(dir.x, dir.y), phase: now / 150 }, { x: cx, y: cy, z: cz, s: 0.62 * 0.45, rod: atBank, walk: atBank ? 0 : 0.8, near: true, season: SIM.seasonOf(W0.tick, W0.climate), still: reduce, now }, 1); continue;
         }
-        setInst3(V3.bodies, bodyCount, cx, cy + (glbVil ? 0 : 2.9 * sc) + bob, cz, sc, sc, sc, rodYaw, 0, 0);
-        setInst3(V3.heads, bodyCount, cx, cy + (glbVil ? 6.15 : 6.9) * sc + bob, cz, sc, sc, sc, rodYaw, 0, 0);
+        setInst3(V3.bodies, bodyCount, cx, cy + bob, cz, sc, sc, sc, rodYaw, 0, 0);
+        setInst3(V3.heads, bodyCount, cx, cy + 6.15 * sc + bob, cz, sc, sc, sc, rodYaw, 0, 0);
         V3.bodies.setColorAt(bodyCount, col.clone().lerp(new THREE.Color(0xfff0d4), 0.16));
         V3.heads.setColorAt(bodyCount, new THREE.Color(0xebbf98));
         bodyCount++;
