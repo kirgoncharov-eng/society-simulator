@@ -27990,7 +27990,7 @@ const CROWN_CAMP = {
 const plainOdds = (p, or) => { const [y, n] = or || ['получится', 'не получится']; return p >= 0.9 ? `почти наверняка ${y}` : p >= 0.62 ? `скорее ${y}` : p >= 0.42 ? 'пятьдесят на пятьдесят' : p >= 0.2 ? `скорее ${n}` : `почти наверняка ${n}`; };
 function plainEffects(S, sc, eff) {
   const out = [], folk = {}, bonds = {}, hero = S.hero.id, id = r => (typeof r === 'string' ? sceneId(S, sc, r) : null);
-  let grain = 0, crowd = 0, tire = 0;
+  let grain = 0, crowd = 0, tire = 0, food = 'зерна';
   const add = (t, tone) => { if (!out.some(x => x[0] === t)) out.push([t, tone || '']); };
   for (const e of eff) {
     const k = e[0], A = id(e[1]), B = id(e[2]), num = v => +sceneVal(sc, v) || 0, has = Math.max(0, S._a.get(hero).wealth + grain); // what he has by now: a loan taken a line above pays the vow below
@@ -28001,7 +28001,7 @@ function plainEffects(S, sc, eff) {
     else if (k === 'woods') woodsGives(S, sc, e, add);
     else if (k === 'barn') { const c = sc.c, m = e[1]; if (m === 'share') grain += c.each; else if (m === 'take') grain += c.take; else add(`из общего запаса −${fmtM(m === 'gift' ? c.bn : c.v)}`, 'pay'); }
     else if (k === 'hostile' && (sc.key === 'crown.far' || sc.key === 'store.full' || sc.key.startsWith('elder.') || sc.key.startsWith('woods.'))) e[3] < 0 && sc.c.qw === 'lean' && !((S.hostility[key(num(e[1]), num(e[2]))] || 0) > 0.1) ? add('соседи запомнят, кто помог', 'good') : add(e[3] < 0 ? 'вражда между деревнями утихнет' : 'деревни станут враждебнее', e[3] < 0 ? 'good' : 'bad');
-    else if (k === 'find') { if (A === hero) grain += num(e[2]); }
+    else if (k === 'find') { if (A === hero) { grain += num(e[2]); if (/^(tale\.beast|swan\.whale)/.test(sc.key)) food = 'мяса'; } }
     else if (k === 'herd') { const n = num(e[3]); if (n) add(`${A === hero ? '−' : '+'}${n} ${pl(n, 'голова скота', 'головы скота', 'голов скота')}`, A === hero ? 'pay' : 'gain'); }
     else if (k === 'trust') { if (B === hero && A !== hero && A != null) folk[A] = (folk[A] || 0) + num(e[3]); }
     else if (k === 'trustAll') { // one or two are named; the village speaks only when there are more; nobody — nothing to say
@@ -28021,7 +28021,7 @@ function plainEffects(S, sc, eff) {
     else if (k === 'tire') { if (A === hero) tire += e[2]; }
     else if (k === 'movein') { if (A != null && S._a.has(A)) add(`${S._a.get(A).name} будет жить в деревне`, ''); }
   }
-  if (Math.abs(grain) >= 0.05) out.unshift([`${grain < 0 ? '−' : '+'}${fmtM(Math.round(Math.abs(grain) * 10) / 10)} зерна`, grain < 0 ? 'pay' : 'gain']);
+  if (Math.abs(grain) >= 0.05) out.unshift([`${grain < 0 ? '−' : '+'}${fmtM(Math.round(Math.abs(grain) * 10) / 10)} ${food}`, grain < 0 ? 'pay' : 'gain']);
   if (tire >= 0.05) add(tire >= 0.15 ? 'отнимет много сил' : 'отнимет силы', 'pay');
   for (const i of Object.keys({ ...folk, ...bonds }).map(Number)) {
     const p = S._a.get(i); if (!p) continue;
@@ -29817,6 +29817,7 @@ const CASES = {
   leaderGrumble: { on: ['help', 'hunt'], make(S, a, g, T) {
     const L = S._a.get(g.leader), H = S.hero; if (!L || L === a || T.days < 30 || (L.trust[a.id] || 0) > 0.05) return null;
     const n = H.grumble && H.grumble.L === L.id ? H.grumble.n : 0; if (n && H.grumble.deal && S.tick - H.grumble.t < CASE_SAME) return null; // he pays his part: nothing to grumble at
+    if (T.k === 'hunt' && woodsProud(S, a)) return null; // the village still eats the beast he has taken
     const v = T.k === 'hunt' ? Math.round(clamp(T.got / 3, 0.5, 3) * 10) / 10 : 0;
     return { who: L.id, v, title: n ? `${homeHead(a, L, 'староста')} снова ${fem(L, 'недоволен', 'недовольна')} вами, и теперь при людях` : `${homeHead(a, L, 'староста')} ${fem(L, 'недоволен', 'недовольна')} вами`, def: 'b',
       why: [T.k === 'hunt' ? 'вы промышляете для себя, а не на общину' : 'вы работаете на чужой двор, а не на общину', n ? 'в прошлый раз вы остались при своём' : '', trustLine(a, L)].filter(Boolean),
@@ -33533,9 +33534,9 @@ function willExit(S, g, m, L) {
 
 /* --- there is nothing to burn, the family is going to where the forest is (57-woodland) --- */
 function willWood(S, g, dest, ms, H) {
-  const a = ms.find(m => willHero(S, m)); if (!a) return false;
+  const a = ms.find(m => willHero(S, m)); if (!a) return false; const sp = ms.find(m => m.id === a.spouse);
   willAsk(S, 'wood', { who: ms.find(m => m !== a && m.age >= 15)?.id ?? g.leader, g1: g.id, g2: dest.id, fam: ms.map(m => m.id), head: H.id, def: 'keep', title: `Топить нечем. Перебраться в «${dest.name}»?`,
-    why: [`${g.coldRun} ${pl(g.coldRun, 'месяц', 'месяца', 'месяцев')} подряд в «${g.name}» не хватает дров`, `возле «${dest.name}» ещё стоит лес`],
+    why: [`${g.coldRun} ${pl(g.coldRun, 'месяц', 'месяца', 'месяцев')} подряд в «${g.name}» не хватает дров`, `возле «${dest.name}» ещё стоит лес`, ...(sp ? [`${fem(sp, 'ваш муж', 'ваша жена')} ${sp.name} уйдёт с вами`] : [])],
     opts: [['go', `Перебраться в «${dest.name}»`, 'Там будет чем топить. Дом и соседи останутся здесь.'], ['keep', 'Остаться и мёрзнуть', 'Дом, соседи и начатые дела при вас. Холод тоже.']] });
   return true;
 }
@@ -35880,6 +35881,13 @@ function woodsWork(S, a, g, key) {
   return !!sc;
 }
 
+// he has taken a big beast these days (here or in the tale of the beast at the fence): nobody says he hunts for himself alone
+const WOODS_PROUD = 120;
+function woodsProud(S, a) {
+  const W = woodsPeek(S);
+  return !!(W && W.done && W.done.how === 'kill' && W.done.by === a.id && S.tick - W.done.t < WOODS_PROUD) || !!(S.tales && S.tales.done.some(T => T.k === 'beast' && T.hid === a.id && ['slain', 'buried', 'cubs'].includes(T.end) && S.tick - T.endT < WOODS_PROUD));
+}
+
 /* --- the door: ['woods', mode, x] --- */
 function woodsDo(S, sc, mode, x, y) {
   const a = S._a.get(S.hero.id), g = S._g.get(sc.g), c = sc.c, T = S.hero.task, W = woodsMem(S), hunt = T && T.k === 'hunt'; if (!a) return;
@@ -35892,7 +35900,7 @@ function woodsDo(S, sc, mode, x, y) {
     a.rep = Math.min(1, (a.rep || 0) + (c.beast ? 0.07 : 0.04)); a.status += c.beast ? 2 : 1;
     const by = W.b && W.b.by !== a.id && personOf(S, W.b.by);
     bio(S, a, 'hunt', c.beast ? `Берёт ${c.nickA}: ${c.plain}, ${by ? `за которым ${by.sex === 'f' ? 'ходила' : 'ходил'} ещё ${by.name}` : `который уходил ${c.meet} ${pl(c.meet, 'раз', 'раза', 'раз')}`}` : `Берёт ${c.acc} — мяса хватит на всю зиму`);
-    if (c.beast) W.done = { id: c.bid, how: 'kill', by: a.id, t: S.tick, nick: c.nick };
+    W.done = { id: c.bid || 0, how: 'kill', by: a.id, t: S.tick, ...(c.beast && { nick: c.nick }) };
     if (W.b && W.b.id === c.bid) W.b = null;
     say(`вы взяли ${c.beast ? c.nickA : c.acc}`);
   } else if (mode === 'miss' || mode === 'pass') { // x: who is hurt, 'hero' | 'mate' | ''

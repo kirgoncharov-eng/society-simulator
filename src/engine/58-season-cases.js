@@ -193,6 +193,7 @@ const CASES = {
   leaderGrumble: { on: ['help', 'hunt'], make(S, a, g, T) {
     const L = S._a.get(g.leader), H = S.hero; if (!L || L === a || T.days < 30 || (L.trust[a.id] || 0) > 0.05) return null;
     const n = H.grumble && H.grumble.L === L.id ? H.grumble.n : 0; if (n && H.grumble.deal && S.tick - H.grumble.t < CASE_SAME) return null; // he pays his part: nothing to grumble at
+    if (T.k === 'hunt' && woodsProud(S, a)) return null; // the village still eats the beast he has taken
     const v = T.k === 'hunt' ? Math.round(clamp(T.got / 3, 0.5, 3) * 10) / 10 : 0;
     return { who: L.id, v, title: n ? `${homeHead(a, L, 'староста')} снова ${fem(L, 'недоволен', 'недовольна')} вами, и теперь при людях` : `${homeHead(a, L, 'староста')} ${fem(L, 'недоволен', 'недовольна')} вами`, def: 'b',
       why: [T.k === 'hunt' ? 'вы промышляете для себя, а не на общину' : 'вы работаете на чужой двор, а не на общину', n ? 'в прошлый раз вы остались при своём' : '', trustLine(a, L)].filter(Boolean),

@@ -72,6 +72,13 @@ function woodsWork(S, a, g, key) {
   return !!sc;
 }
 
+// he has taken a big beast these days (here or in the tale of the beast at the fence): nobody says he hunts for himself alone
+const WOODS_PROUD = 120;
+function woodsProud(S, a) {
+  const W = woodsPeek(S);
+  return !!(W && W.done && W.done.how === 'kill' && W.done.by === a.id && S.tick - W.done.t < WOODS_PROUD) || !!(S.tales && S.tales.done.some(T => T.k === 'beast' && T.hid === a.id && ['slain', 'buried', 'cubs'].includes(T.end) && S.tick - T.endT < WOODS_PROUD));
+}
+
 /* --- the door: ['woods', mode, x] --- */
 function woodsDo(S, sc, mode, x, y) {
   const a = S._a.get(S.hero.id), g = S._g.get(sc.g), c = sc.c, T = S.hero.task, W = woodsMem(S), hunt = T && T.k === 'hunt'; if (!a) return;
@@ -84,7 +91,7 @@ function woodsDo(S, sc, mode, x, y) {
     a.rep = Math.min(1, (a.rep || 0) + (c.beast ? 0.07 : 0.04)); a.status += c.beast ? 2 : 1;
     const by = W.b && W.b.by !== a.id && personOf(S, W.b.by);
     bio(S, a, 'hunt', c.beast ? `Берёт ${c.nickA}: ${c.plain}, ${by ? `за которым ${by.sex === 'f' ? 'ходила' : 'ходил'} ещё ${by.name}` : `который уходил ${c.meet} ${pl(c.meet, 'раз', 'раза', 'раз')}`}` : `Берёт ${c.acc} — мяса хватит на всю зиму`);
-    if (c.beast) W.done = { id: c.bid, how: 'kill', by: a.id, t: S.tick, nick: c.nick };
+    W.done = { id: c.bid || 0, how: 'kill', by: a.id, t: S.tick, ...(c.beast && { nick: c.nick }) };
     if (W.b && W.b.id === c.bid) W.b = null;
     say(`вы взяли ${c.beast ? c.nickA : c.acc}`);
   } else if (mode === 'miss' || mode === 'pass') { // x: who is hurt, 'hero' | 'mate' | ''

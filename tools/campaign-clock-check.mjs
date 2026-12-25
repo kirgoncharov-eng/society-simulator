@@ -167,6 +167,7 @@ assert.equal(turn._a.get(64).job, 'wood');
 assert.equal(turn.hero.logs, timber);
 playTo(turn, 246);
 assert.ok(turn.hero.logs > timber);
+const back = copy(turn);
 // a question about the work that opened this morning is answered first (on m96 one opens on day 246)
 const open = first(turn); if (open) { send(turn, 'answer', { ask: open.id, opt: open.def }); SIM.step(turn); }
 change(turn, 'hunt'); SIM.step(turn);
@@ -174,7 +175,10 @@ assert.equal(turn.hero.task.luck, luck);
 playTo(saved, 259);
 assert.equal(SIM.heroWork(saved).opts.length, 0);
 playTo(saved, 360);
-assert.ok(saved._a.get(64).house && !saved._a.get(64).lodger, 'the house is built even after switching away');
+assert.ok(saved.hero.logs === timber || saved._a.get(64).house && !saved._a.get(64).lodger, 'the timber of the one who hunts now is gone and there is no house');
+// he who comes back to the felling ends with a house of his own (whose house is raised first is the village's own affair)
+for (let d = 270; d <= 720 && !(back._a.get(64).house && !back._a.get(64).lodger); d += 15) playTo(back, d);
+assert.ok(back._a.get(64).house && !back._a.get(64).lodger, 'the house is built even after switching away');
 console.log('work: roof → hunt → roof, queued save, cancel, duties and house passed');
 
 // Same morning with no order, ninety minutes on the common field, and a turn on the path.

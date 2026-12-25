@@ -65,9 +65,9 @@ function willExit(S, g, m, L) {
 
 /* --- there is nothing to burn, the family is going to where the forest is (57-woodland) --- */
 function willWood(S, g, dest, ms, H) {
-  const a = ms.find(m => willHero(S, m)); if (!a) return false;
+  const a = ms.find(m => willHero(S, m)); if (!a) return false; const sp = ms.find(m => m.id === a.spouse);
   willAsk(S, 'wood', { who: ms.find(m => m !== a && m.age >= 15)?.id ?? g.leader, g1: g.id, g2: dest.id, fam: ms.map(m => m.id), head: H.id, def: 'keep', title: `Топить нечем. Перебраться в «${dest.name}»?`,
-    why: [`${g.coldRun} ${pl(g.coldRun, 'месяц', 'месяца', 'месяцев')} подряд в «${g.name}» не хватает дров`, `возле «${dest.name}» ещё стоит лес`],
+    why: [`${g.coldRun} ${pl(g.coldRun, 'месяц', 'месяца', 'месяцев')} подряд в «${g.name}» не хватает дров`, `возле «${dest.name}» ещё стоит лес`, ...(sp ? [`${fem(sp, 'ваш муж', 'ваша жена')} ${sp.name} уйдёт с вами`] : [])],
     opts: [['go', `Перебраться в «${dest.name}»`, 'Там будет чем топить. Дом и соседи останутся здесь.'], ['keep', 'Остаться и мёрзнуть', 'Дом, соседи и начатые дела при вас. Холод тоже.']] });
   return true;
 }

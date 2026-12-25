@@ -44,7 +44,8 @@ for (let i = 0; i < N; i++) {
         }
         // the answer by itself, on a copy: the same day with it and without it
         const P = SIM.restore(SIM.serialize(S)), Q = SIM.restore(SIM.serialize(S)), id = send('answer', { ask: x.id, opt }, Q), store = w => w._g.get(a.group).treasury; SIM.step(P); SIM.step(Q);
-        const r = Q.intentResults[id].result; assert.ok(r.ok, `${seed}: ${key}:${opt}: ${r.why || r.said}`);
+        const r = Q.intentResults[id].result; if (!r.ok && !SIM.heroAsks(P).asks.some(y => y.id === x.id)) continue; // the day itself has taken the question away
+        assert.ok(r.ok, `${seed}: ${key}:${opt}: ${r.why || r.said}`);
         const done = Q.scenes.done.find(s => s.id === sc.id), win = done.roll && done.roll.win, dA = Q._a.get(a.id).wealth - P._a.get(a.id).wealth, dG = store(Q) - store(P), W2 = Q.scenes.mem.woods;
         if (/track|again|yard/.test(key) && win && !(key === 'woods.yard' && opt === 'b')) {
           const meat = [5, 3, 3, 4][c.k], f = done.c.pit || 1, half = opt === 'b' ? 0.5 : 1; near(dA, meat * 0.6 * half * f, `${key}:${opt}: мясо героя`); near(dG, meat * 0.4 * f, `${key}:${opt}: мясо в общий амбар`);
