@@ -186,7 +186,8 @@ function appendRiverFishing3D(W0, now, bodyCount, cargoWCount) {
     const gentleDip = reduce ? 0 : Math.sin(now * 0.0024 + a.id * 1.3) * 0.06;
 
     // Fishing rod for adult sitting/standing on the bank (both regular & hero map-ordered fishing!)
-    if (atBank && cargoWCount < maxW) {
+    const sewn = !!PEOPLE3.data && (V3.lod ?? 2) >= 2; // near, the rod is in his own hands (61-people3d)
+    if (atBank && !sewn && cargoWCount < maxW) {
       const ay = gh(ad.x, ad.y);
       const rx = ad.x + dir.x * 4.8, rz = ad.y + dir.y * 4.8;
       setInst3(V3.cargoW, cargoWCount++, rx, ay + 4.4, rz, 1.48, 0.16, 0.16, rodYaw, 0, 0.22 + gentleDip);
@@ -202,6 +203,9 @@ function appendRiverFishing3D(W0, now, bodyCount, cargoWCount) {
         const bob = (!atBank && !reduce) ? Math.abs(Math.sin(now / 150 + a.id)) * 0.55 : 0;
         const s = 0.62, glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
         const sc = s * 0.68;
+        if (sewn && PEOPLE3.n < PEOPLE3.rows) {
+          drawKid3D({ kid: { born: a.id * 3, mother: a.id, age: 9 }, g, pose: 'stand' }, 0, { yaw: Math.atan2(dir.x, dir.y), phase: now / 150 }, { x: cx, y: cy, z: cz, s: 0.62 * 0.45, rod: atBank, walk: atBank ? 0 : 0.8, near: true, season: SIM.seasonOf(W0.tick, W0.climate), still: reduce, now }, 1); continue;
+        }
         setInst3(V3.bodies, bodyCount, cx, cy + (glbVil ? 0 : 2.9 * sc) + bob, cz, sc, sc, sc, rodYaw, 0, 0);
         setInst3(V3.heads, bodyCount, cx, cy + (glbVil ? 6.15 : 6.9) * sc + bob, cz, sc, sc, sc, rodYaw, 0, 0);
         V3.bodies.setColorAt(bodyCount, col.clone().lerp(new THREE.Color(0xfff0d4), 0.16));

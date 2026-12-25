@@ -25,6 +25,7 @@ function leafMesh3D(T) {
         idx.push(base + i);
       }
     },
+    solidUv(u, v) { for (let i = 0; i < uv.length; i += 2) { uv[i] = u; uv[i + 1] = v; } }, // what is not a sprig takes one full point of the sheet
     done(T) {
       const g = new T.BufferGeometry();
       for (const [k, a, n] of [['position', pos, 3], ['normal', norm, 3], ['uv', uv, 2], ['color', rgb, 3]]) g.setAttribute(k, new T.Float32BufferAttribute(a, n));
@@ -33,14 +34,36 @@ function leafMesh3D(T) {
   };
 }
 
+// Two painted cut-outs: on the left a sprig of leaves, on the right a bough of a spruce (its root below, its tip above).
+// White paint: the tint comes from the tree itself. The middle of each is solid, there the dark hearts take their colour.
+let LEAF_SHEET = null;
+function leafSheet3D(T) {
+  if (LEAF_SHEET) return LEAF_SHEET;
+  const N = 512, cv = document.createElement('canvas'), g = cv.getContext('2d'), r = leafRandom3D(4242); cv.width = N * 2; cv.height = N; g.lineCap = g.lineJoin = 'round';
+  const leaf = (x, y, a, l, w, tone) => { g.save(); g.translate(x, y); g.rotate(a); const p = () => { g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(l * 0.22, -w, l * 0.70, -w * 0.86, l, 0); g.bezierCurveTo(l * 0.70, w * 0.86, l * 0.22, w, 0, 0); }; const G = g.createLinearGradient(0, -w, 0, w); G.addColorStop(0, `rgb(${tone + 12},${tone + 10},${tone})`); G.addColorStop(1, `rgb(${tone - 22},${tone - 24},${tone - 32})`); g.fillStyle = G; p(); g.fill(); g.strokeStyle = 'rgba(62,46,30,.50)'; g.lineWidth = 2.8; p(); g.stroke(); g.lineWidth = 2.2; g.strokeStyle = 'rgba(70,56,38,.45)'; g.beginPath(); g.moveTo(l * 0.05, 0); g.lineTo(l * 0.9, 0); g.stroke(); g.restore(); };
+  // the sprig: leaves go out from the middle, the nearer lie over the farther
+  for (let ring = 2; ring >= 0; ring--) { const n = [6, 11, 17][ring]; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + r() * 0.5 + ring, d = [4, 82, 152][ring] * (0.86 + r() * 0.24), l = 92 + r() * 34; leaf(N / 2 + Math.cos(a) * d, N / 2 + Math.sin(a) * d, a + (r() - 0.5) * 0.9, l, l * 0.29, 222 + r() * 32 - ring * 7); } }
+  g.fillStyle = '#e8e6da'; g.beginPath(); g.arc(N / 2, N / 2, 12, 0, 7); g.fill();
+  // the bough: a stalk, and on both sides twigs with needles that hang towards the tip
+  g.save(); g.translate(N, 0); g.beginPath(); g.rect(0, 0, N, N); g.clip();
+  for (let i = 0; i < 26; i++) { const t = i / 25, y = N - 14 - t * (N - 46), half = (t < 0.58 ? 0.16 + t * 1.34 : 0.94 * (1 - (t - 0.58) / 0.42) + 0.06) * N * 0.49;
+    for (const s of [-1, 1]) { const x1 = N / 2 + s * half * (0.90 + r() * 0.16), y1 = y - half * 0.42 - r() * 12, tone = 196 + r() * 54; g.strokeStyle = `rgb(${tone - 30},${tone - 26},${tone - 36})`; g.lineWidth = 15; g.beginPath(); g.moveTo(N / 2, y); g.quadraticCurveTo(N / 2 + s * half * 0.5, y - half * 0.10, x1, y1); g.stroke();
+      const m = Math.max(5, Math.round(half / 8)); for (let k = 1; k <= m; k++) { const u = k / m, px = N / 2 + s * half * u * 0.98, py = y - half * 0.42 * u * u - half * 0.05 * u; for (const q of [-1, 1]) { g.strokeStyle = r() < 0.24 ? 'rgba(48,46,36,.62)' : `rgb(${tone + 8},${tone + 10},${tone - 4})`; g.lineWidth = 3.4 + r() * 2.6; g.beginPath(); g.moveTo(px, py); g.lineTo(px + s * (8 + r() * 12), py + q * (13 + r() * 10) - 7); g.stroke(); } } } }
+  g.fillStyle = '#dcdcd0'; g.fillRect(N / 2 - 14, N * 0.42, 28, N * 0.26); g.strokeStyle = 'rgba(66,52,36,.7)'; g.lineWidth = 5; g.beginPath(); g.moveTo(N / 2, N - 4); g.lineTo(N / 2, 40); g.stroke(); g.restore();
+  // the colour of the paint goes on under the edge, so no dark rim appears from afar
+  const D = g.getImageData(0, 0, N * 2, N), d = D.data; for (let i = 0; i < d.length; i += 4) if (d[i + 3] < 8) { d[i] = d[i + 1] = 190; d[i + 2] = 178; d[i + 3] = 0; } g.putImageData(D, 0, 0);
+  const t = LEAF_SHEET = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
 // A crown: dark hearts of a few lobes and hundreds of dabs over them. Every dab is lit as a part of the round
 // crown, not as a flat chip, so light lies softly and only the outline is ragged.
-function leafyCrown3D(T, lobes, { leaves = 300, size = 0.8, core = 0.84, droop = 0.25, seed = 7 } = {}) {
+function leafyCrown3D(T, lobes, { leaves = 300, size = 0.8, core = 0.84, droop = 0.25, seed = 7, card = false } = {}) { // card: every dab is a sprig of painted leaves (leafSheet3D)
   const r = leafRandom3D(seed), m = leafMesh3D(T), heart = new T.IcosahedronGeometry(1, 0), col = new T.Color();
   let lo = 1e9, hi = -1e9, area = 0; const mid = new T.Vector3();
   for (const l of lobes) { lo = Math.min(lo, l[1] - l[4]); hi = Math.max(hi, l[1] + l[4]); mid.add(new T.Vector3(l[0], l[1], l[2])); area += l[3] * l[4] + l[4] * l[5]; }
   mid.multiplyScalar(1 / lobes.length);
-  for (const [x, y, z, rx, ry, rz, hex] of lobes) m.solid(heart, x, y, z, rx * core, ry * core, rz * core, hex, ny => 0.50 + 0.16 * ny);
+  for (const [x, y, z, rx, ry, rz, hex] of lobes) m.solid(heart, x, y, z, rx * core, ry * core, rz * core, hex, ny => (card ? 0.52 : 0.50) + 0.14 * ny);
+  if (card) m.solidUv(0.25, 0.5);
   heart.dispose();
   const up = new T.Vector3(0, 1, 0);
   for (const lobe of lobes) {
@@ -52,11 +75,11 @@ function leafyCrown3D(T, lobes, { leaves = 300, size = 0.8, core = 0.84, droop =
       if (d.y < -0.72 && r() < 0.6) continue; // nobody looks from below
       const nn = d.clone().multiplyScalar(0.8).add(p.clone().sub(mid).normalize().multiplyScalar(0.55)).addScaledVector(up, 0.18).normalize();
       const long = new T.Vector3(r() - 0.5, r() - 0.5 - droop, r() - 0.5).normalize(); long.addScaledVector(d, 0.30 - long.dot(d) * 0.75).normalize();
-      const wide = new T.Vector3().crossVectors(d, long).normalize(), len = size * (0.66 + r() * 0.62), w = len * (0.30 + r() * 0.10);
-      const tall = (p.y - lo) / Math.max(0.01, hi - lo), k = 0.70 + tall * 0.24 + (r() - 0.5) * 0.26 + Math.max(0, d.y) * 0.08;
+      const wide = new T.Vector3().crossVectors(d, long).normalize(), len = size * (0.66 + r() * 0.62), w = len * (card ? 0.46 + r() * 0.08 : 0.30 + r() * 0.10), U = card ? [[0.01, 0.01], [0.49, 0.01], [0.49, 0.99], [0.01, 0.99]] : null, uv = i => U ? U[i] : [0.5, 0.5];
+      const tall = (p.y - lo) / Math.max(0.01, hi - lo), k = (0.70 + tall * 0.24 + (r() - 0.5) * 0.26 + Math.max(0, d.y) * 0.08) * (card ? 1.2 : 1);
       col.set(hex); if (r() < 0.3) { col.r = Math.min(1, col.r * 1.07); col.b *= 0.84; }
-      const A = m.vert(p.clone().addScaledVector(long, -len * 0.5), nn, col, k * 0.80), B = m.vert(p.clone().addScaledVector(wide, w).addScaledVector(d, len * 0.07), nn, col, k),
-        C2 = m.vert(p.clone().addScaledVector(long, len * 0.55), nn, col, k * 1.12), D2 = m.vert(p.clone().addScaledVector(wide, -w).addScaledVector(d, len * 0.07), nn, col, k * 0.96);
+      const A = m.vert(p.clone().addScaledVector(long, -len * 0.5), nn, col, k * 0.80, ...uv(0)), B = m.vert(p.clone().addScaledVector(wide, w).addScaledVector(d, len * 0.07), nn, col, k, ...uv(1)),
+        C2 = m.vert(p.clone().addScaledVector(long, len * 0.55), nn, col, k * 1.12, ...uv(2)), D2 = m.vert(p.clone().addScaledVector(wide, -w).addScaledVector(d, len * 0.07), nn, col, k * 0.96, ...uv(3));
       m.face(A, B, C2, d); m.face(A, C2, D2, d);
     }
   }
@@ -78,22 +101,22 @@ function needleSpruce3D(T) {
   { const p = heart.attributes.position, c = new T.Color(0xffffff);
     const ids = []; for (let i = 0; i < p.count; i++) { const v = new T.Vector3(p.getX(i) * 2.5, p.getY(i) * 13.6 + 8.2, p.getZ(i) * 2.5); ids.push(m.vert(v, new T.Vector3(p.getX(i), 0.35, p.getZ(i)).normalize(), c, 0.46)); }
     for (let i = 0; i < ids.length; i += 3) m.face(ids[i], ids[i + 1], ids[i + 2], new T.Vector3(p.getX(i) + p.getX(i + 1), 0.2, p.getZ(i) + p.getZ(i + 1))); }
-  heart.dispose();
+  heart.dispose(); m.solidUv(0.75, 0.42);
   for (let t = 0; t < tiers; t++) {
     const f = t / (tiers - 1), y = 2.6 + f * 11.6, reach = 4.55 * (1 - f * 0.80), n = Math.round(13 - f * 6);
     for (let i = 0; i < n; i++) {
       const a = (i + (t % 2) * 0.5) / n * Math.PI * 2 + (r() - 0.5) * 0.26, len = reach * (0.84 + r() * 0.30), dir = new T.Vector3(Math.cos(a), 0, Math.sin(a)), side = new T.Vector3(-dir.z, 0, dir.x);
-      const w = len * 0.27 + 0.16, drop = len * (0.36 + r() * 0.14), nn = dir.clone().multiplyScalar(0.95).addScaledVector(up, 0.62).normalize(), k = 0.86 + (r() - 0.5) * 0.22 + f * 0.10;
-      const root = m.vert(dir.clone().multiplyScalar(0.12).setY(y + 0.75), new T.Vector3(dir.x, 0.22, dir.z).normalize(), col, k * 0.55);
-      const ridge = m.vert(dir.clone().multiplyScalar(len * 0.56).setY(y + 0.36 - drop * 0.36), nn, col, k * 0.94);
-      const l = m.vert(dir.clone().multiplyScalar(len * 0.60).addScaledVector(side, w).setY(y - 0.10 - drop * 0.62), new T.Vector3(dir.x + side.x * 0.7, 0.22, dir.z + side.z * 0.7).normalize(), col, k * 0.80);
-      const q = m.vert(dir.clone().multiplyScalar(len * 0.60).addScaledVector(side, -w).setY(y - 0.10 - drop * 0.62), new T.Vector3(dir.x - side.x * 0.7, 0.22, dir.z - side.z * 0.7).normalize(), col, k * 0.76);
-      const tip = m.vert(dir.clone().multiplyScalar(len).setY(y - drop), new T.Vector3(dir.x, 0.42, dir.z).normalize(), col, k * 1.16);
+      const w = len * 0.34 + 0.22, drop = len * (0.36 + r() * 0.14), nn = dir.clone().multiplyScalar(0.95).addScaledVector(up, 0.62).normalize(), k = 0.86 + (r() - 0.5) * 0.22 + f * 0.10;
+      const root = m.vert(dir.clone().multiplyScalar(0.12).setY(y + 0.75), new T.Vector3(dir.x, 0.22, dir.z).normalize(), col, k * 0.55, 0.75, 0.01);
+      const ridge = m.vert(dir.clone().multiplyScalar(len * 0.56).setY(y + 0.36 - drop * 0.36), nn, col, k * 0.94, 0.75, 0.56);
+      const l = m.vert(dir.clone().multiplyScalar(len * 0.60).addScaledVector(side, w).setY(y - 0.10 - drop * 0.62), new T.Vector3(dir.x + side.x * 0.7, 0.22, dir.z + side.z * 0.7).normalize(), col, k * 0.80, 0.51, 0.60);
+      const q = m.vert(dir.clone().multiplyScalar(len * 0.60).addScaledVector(side, -w).setY(y - 0.10 - drop * 0.62), new T.Vector3(dir.x - side.x * 0.7, 0.22, dir.z - side.z * 0.7).normalize(), col, k * 0.76, 0.99, 0.60);
+      const tip = m.vert(dir.clone().multiplyScalar(len).setY(y - drop), new T.Vector3(dir.x, 0.42, dir.z).normalize(), col, k * 1.16, 0.75, 0.99);
       m.face(root, l, ridge, up); m.face(root, ridge, q, up); m.face(ridge, l, tip, up); m.face(ridge, tip, q, up);
     }
   }
-  const top = m.vert(new T.Vector3(0, 17.0, 0), up, col, 1.1);
-  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, b = (i + 1) / 5 * Math.PI * 2, p = x => new T.Vector3(Math.cos(x) * 0.72, 14.2, Math.sin(x) * 0.72), d = new T.Vector3(Math.cos((a + b) / 2), 0.3, Math.sin((a + b) / 2)); m.face(m.vert(p(a), d, col, 0.8), m.vert(p(b), d, col, 0.8), top, d); }
+  const top = m.vert(new T.Vector3(0, 17.0, 0), up, col, 1.1, 0.75, 0.42);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, b = (i + 1) / 5 * Math.PI * 2, p = x => new T.Vector3(Math.cos(x) * 0.72, 14.2, Math.sin(x) * 0.72), d = new T.Vector3(Math.cos((a + b) / 2), 0.3, Math.sin((a + b) / 2)); m.face(m.vert(p(a), d, col, 0.8, 0.75, 0.42), m.vert(p(b), d, col, 0.8, 0.75, 0.42), top, d); }
   return m.done(T);
 }
 

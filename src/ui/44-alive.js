@@ -93,7 +93,7 @@ function placeSayBubble() {
   let sx, sy;
   if (V3.on && V3.cam) {
     const p3 = V3.actors && V3.actors.get(a.id), d = p3 ? { x: p3.x, y: p3.z } : D.get(a.id) || a;
-    const v = new THREE.Vector3(d.x, Math.max(0, gh(d.x, d.y)) + 7.5, d.y).project(V3.cam);
+    const v = new THREE.Vector3(d.x, Math.max(0, gh(d.x, d.y)) + headLift3D(7.5), d.y).project(V3.cam);
     if (v.z > 1) { el.style.visibility = 'hidden'; return; }
     sx = (v.x + 1) / 2 * plate.clientWidth; sy = (1 - v.y) / 2 * plate.clientHeight;
   } else {

@@ -175,7 +175,7 @@ function townClear(g, x, y) {
 function townHidden(x, z, yaw, low, h = 3) {
   const now = performance.now(); if (!WTN.solid || now - WTN.solidAt > 400) {
     const people = new Set([V3.bodies, V3.heads, V3.legs, V3.arms, V3.hats, V3.cloaks, V3.wGear, V3.axe]); WTN.solid = []; WTN.solidAt = now;
-    V3.scene.traverseVisible(m => { if (!m.isMesh || people.has(m) || m.isInstancedMesh && !m.count || m.material.transparent || m.material.isShaderMaterial || !m.geometry.attributes.position || m.geometry.attributes.position.count > 15000) return; if (m.isInstancedMesh) m.boundingSphere = null; WTN.solid.push(m); });
+    V3.scene.traverseVisible(m => { if (!m.isMesh || people.has(m) || m.name.startsWith('people-') || m.isInstancedMesh && !m.count || m.material.transparent || m.material.isShaderMaterial || !m.geometry.attributes.position || m.geometry.attributes.position.count > 15000) return; if (m.isInstancedMesh) m.boundingSphere = null; WTN.solid.push(m); });
   }
   const r = WTN.ray || (WTN.ray = new THREE.Raycaster()); r.far = 72; r.ray.origin.set(x, Math.max(0, gh(x, z)) + h, z); r.ray.direction.set(Math.sin(yaw) * low.z, low.y, Math.cos(yaw) * low.z).normalize();
   return r.intersectObjects(WTN.solid, false).length > 0;

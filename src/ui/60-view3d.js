@@ -862,7 +862,7 @@ function init3D() {
   plate.insertBefore(V3.ren.domElement, $('v3lab'));
   V3.ctl = new T.OrbitControls(V3.cam, V3.ren.domElement);
   V3.ctl.target.set(500, 0, 520); V3.ctl.enableDamping = true; V3.ctl.dampingFactor = 0.08;
-  V3.ctl.maxPolarAngle = 1.34; V3.ctl.minDistance = 36; V3.ctl.maxDistance = 3200; V3.ctl.update();
+  V3.ctl.maxPolarAngle = 1.34; V3.ctl.minDistance = 22; V3.ctl.maxDistance = 3200; V3.ctl.update();
   V3.ctl.addEventListener('start', () => {
     if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
     if (V3.dragging) { follow = false; V3.fly = null; }
@@ -893,7 +893,7 @@ function init3D() {
   V3.scene.add(V3.sun);
   V3.scene.add(V3.sun.target);
   V3.fillLight = new T.DirectionalLight(0x8cb8e4, 0.52);
-  V3.fillLight.position.set(850, 320, 120);
+  V3.fillHome = [850, 320, 120]; V3.fillLight.position.set(...V3.fillHome);
   V3.scene.add(V3.fillLight);
 
   // Atmospheric gradient sky dome (+1 draw call, melts horizon seamlessly into sea fog)
@@ -1043,18 +1043,18 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   const hasGLB = typeof GLB3D !== 'undefined';
   const pineGeoG = needleSpruce3D(T);
   const trunkGeoG = (hasGLB && GLB3D.pine?.trunk) || new T.CylinderGeometry(0.95, 1.4, 4.6, 5);
-  V3.trees = mk(pineGeoG, lam(0xffffff, { vertexColors: hasVC(pineGeoG) }, 0.91), 3000, true, true);
+  V3.trees = mk(pineGeoG, lam(0xffffff, { vertexColors: hasVC(pineGeoG), map: leafSheet3D(T), alphaTest: 0.30 }, 0.91), 3000, true, true);
   V3.trunks = mk(trunkGeoG, lam(0xffffff, { vertexColors: hasVC(trunkGeoG) }, 0.94), 3200, true, false);
   const bushGeo = typeof makeBroadleafCrownGeo3D === 'function' ? makeBroadleafCrownGeo3D(T) : ((hasGLB && GLB3D.bush?.foliage) || (() => {
     const g0 = typeof makeLeafClusterGeo === 'function' ? makeLeafClusterGeo(T) : new T.DodecahedronGeometry(0.5, 0);
     g0.scale(7.8, 7.6, 7.8); return g0;
   })());
-  V3.bushes = mk(bushGeo, lam(0xffffff, { vertexColors: hasVC(bushGeo) }, 0.92), 2800, true, true);
+  V3.bushes = mk(bushGeo, lam(0xffffff, { vertexColors: hasVC(bushGeo), ...(typeof makeBroadleafCrownGeo3D === 'function' ? { map: leafSheet3D(T), alphaTest: 0.30 } : {}) }, 0.92), 2800, true, true);
   V3.stumps = mk(cutStump3D(T), lam(0xffffff, {vertexColors:true}, 0.94), 2600, false, true);
   const rockGeoG = (hasGLB && GLB3D.shoreRock?.rock) || new T.DodecahedronGeometry(4.4, 0);
   V3.hills = mk(rockGeoG, lam(0xffffff, { vertexColors: hasVC(rockGeoG) }, 0.84), 1400, true, true);
   // Stage C1b: Meadow wildflowers/ferns (flora.glb), riverbank reeds/cattails (reeds.glb) & soaring birds (bird.glb)
-  if (hasGLB && GLB3D.flora?.tuft) V3.flora = mk(GLB3D.flora.tuft, lam(0xffffff, { vertexColors: true }, 0.94), 2600, false, true);
+  if (hasGLB && GLB3D.flora?.tuft) V3.flora = mk(makeWildflowerTuftGeo3D(T).scale(1.3, 1.25, 1.3), lam(0xffffff, { vertexColors: true }, 0.94), 2600, false, true);
   if (hasGLB && GLB3D.reeds?.reeds) V3.reeds = mk(GLB3D.reeds.reeds, lam(0xffffff, { vertexColors: true }, 0.92), 950, false, true);
   if (hasGLB && GLB3D.bird?.bird) V3.birds = mk(GLB3D.bird.bird, lam(0xffffff, { vertexColors: true }, 0.86), 32, false, false);
 
@@ -1141,9 +1141,10 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   if (hasGLB && GLB3D.props?.headgear) V3.hats = mk(GLB3D.props.headgear, lam(0xffffff, { vertexColors: true }, 0.84), 900, true, false);
   V3.frustum = new T.Frustum(); V3.projMat = new T.Matrix4(); V3.pt = new T.Vector3(); V3.lod = 1;
   V3.selRing = new T.Mesh(
-    new T.RingGeometry(2.3, 3.4, 28).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({ color: 0xf6d56c, transparent: true, opacity: 0.92, side: T.DoubleSide, depthWrite: false })
+    new T.RingGeometry(1.7, 4.0, 48, 8).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({ color: 0xffd766, vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false })
   );
+  { const q = V3.selRing.geometry.attributes.position, c = []; for (let i = 0; i < q.count; i++) { const d = Math.abs(Math.hypot(q.getX(i), q.getZ(i)) - 2.85) / 1.15; c.push(1, 1, 1 - d * 0.5, Math.max(0, 1 - d) ** 1.5); } V3.selRing.geometry.setAttribute('color', new T.Float32BufferAttribute(c, 4)); }
   V3.selRing.visible = false; V3.scene.add(V3.selRing);
   // Glowing 3D relationship arcs above the selected villager (teal = kin/friend, crimson = enemy/rival; 0 draw calls when unselected!)
   V3.bondArcs = new T.Group();
@@ -1304,6 +1305,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
     if (m) m.instanceColor = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3).fill(1), 3);
   }
   setupVillageFade3D(T);
+  initPeople3D(T, V3.scene, isMob3);
   V3.atmoKey = '';
   V3.ray = new T.Raycaster(); V3.ptr = new T.Vector2();
   let down = null;
@@ -2641,6 +2643,13 @@ function updateAtmosphere3D(W0, now) {
   const ox = live ? -Math.sin(sunArc) * 560 - 50 : -410;
   const oy = live ? (62 + Math.cos(sunArc) * (dayWatch ? 265 : 205)) : 230;
   const oz = live ? (245 + Math.cos(sunArc) * 105) : 300;
+  { // Close to a yard the picture is a page of gouache: the shade is thin, and a soft light comes from behind the painter's shoulder
+    const page = (1 - Math.max(0, Math.min(1, (dist - 40) / 110))) * (1 - night) * (1 - eveningK * 0.6);
+    (V3.pageUniform ||= { value: 0 }).value = page; if (V3.ground) V3.ground.material.color.setRGB(1 - 0.13 * page * (winter ? 0 : 1), 1 - 0.12 * page * (winter ? 0 : 1), 1 - 0.27 * page * (winter ? 0 : 1));
+    V3.sun.shadow.intensity = 1 - 0.42 * page; V3.hemi.intensity *= 1 + 0.30 * page;
+    V3.fillLight.color.lerp(new THREE.Color(0xffedd2), page); V3.fillLight.intensity += 1.05 * page * (1 - rain * 0.4);
+    const cp = V3.cam.position; if (page > 0.01) V3.fillLight.position.set(cp.x - tg.x + (cp.z - tg.z) * 0.5, (cp.y - tg.y) * 0.45 + dist * 0.1, cp.z - tg.z - (cp.x - tg.x) * 0.5); else V3.fillLight.position.set(...V3.fillHome);
+  }
   V3.sun.target.position.set(sx, 0, sz);
   V3.sun.position.set(sx + ox, oy, sz + oz);
   V3.sun.target.updateMatrixWorld();
@@ -2858,14 +2867,16 @@ function render3D(now) {
 
   const maxB = V3.bodies ? V3.bodies.instanceMatrix.count : 1600;
   const n = effectiveMode === 'centuries' ? 0 : Math.min(maxB, W0.agents.length); V3.ids = [];
+  peopleBegin3D(); const sewn = !!PEOPLE3.data && lod >= 2 && camDist < (V3.sewnOn ? 250 : 235); V3.sewnOn = sewn; let rough = 0; // near: people of 61-people3d; from afar the old simple figures
   let vi = 0, c = 0, f = 0, cw = 0, cs = 0, cf = 0, bk = 0, wg = 0, cl = 0, ht = 0, ax = 0, ho = 0, chp = 0, ar = 0, lg = 0, selFound = false;
   const useFrustum = lod >= 1;
   // At an entrance a standing adult fits under the lintel. Keep the larger
   // silhouettes at village scale, with a continuous transition on zoom.
   const figureScale = 0.41 + 0.27*Math.max(0,Math.min(1,(camDist-48)/128));
+  const ringSize = 0.36 + 0.79 * Math.max(0, Math.min(1, (camDist - 40) / 90)); // close by it is a thin ring of light round his feet
   const glbVil = typeof GLB3D !== 'undefined' && !!GLB3D.villager?.body;
   const useDaily3 = (dayWatch || effectiveMode === 'days') && hasDailyView();
-  const winterNow = SIM.seasonOf(W0.tick, W0.climate) === 0;
+  const seasonNow = SIM.seasonOf(W0.tick, W0.climate), winterNow = seasonNow === 0;
   const colSteelHelm = new THREE.Color(0xa6b0bc);
   const colLeaderCloak = new THREE.Color(0x9e322e);
   const colLeaderHat = new THREE.Color(0x7c3e2c);
@@ -2910,13 +2921,19 @@ function render3D(now) {
         V3.selRing.visible = true;
         V3.selRing.position.set(px3, y + 0.45, pz3);
         const pulse = reduce ? 1 : 1 + Math.sin(now / 260) * 0.08;
-        V3.selRing.scale.set(pulse * 1.15, 1, pulse * 1.15);
+        V3.selRing.scale.set(pulse * ringSize, 1, pulse * ringSize);
       }
       continue;
     }
     if (useFrustum && a.id !== sel && !V3.frustum.containsPoint(V3.pt.set(px3, y + 3, pz3))) continue;
 
-    V3.personFade = life.alpha ?? 1;
+    const fade = life.alpha ?? 1, neat = sewn && PEOPLE3.n < PEOPLE3.rows; // the simple body stays under a sewn one, unseen, for the pointer to find
+    V3.personFade = neat ? 0 : fade; if (!neat) rough++;
+    const eyeGap = neat ? Math.hypot(V3.cam.position.x - px3, V3.cam.position.y - y, V3.cam.position.z - pz3) : 0, near = eyeGap < 85 || a.id === sel && eyeGap < 140;
+    if (neat && life.pose === 'fallen') {
+      const q = 1.46, sx = Math.sin(act.yaw), sz = Math.cos(act.yaw); setInst3(V3.bodies, vi, act.x, y + 0.85 * s, act.z, s, s, s, act.yaw, q, 0); setInst3(V3.heads, vi, act.x + sx * 6.1 * s, y + 0.85 * s, act.z + sz * 6.1 * s, s, s, s, act.yaw, q, 0); V3.ids[vi++] = a.id;
+      drawVillager3D(a, g, act, { x: act.x, y, z: act.z, s, war: !!(a.war || life.arm), fallen: true, near, season: seasonNow, still: true, now }, fade); continue;
+    }
     if (life.pose === 'fallen') { // lies where he fell, face down
       const w = act.yaw, sx = Math.sin(w), sz = Math.cos(w), q = 1.46, g3 = g ? g.hue : 0, c3 = new THREE.Color([0xb27b4b, 0x7c6044, 0xc49c62, 0x5c744c, 0x9c5644, 0x6a7c8c, 0xd0be9c][Math.abs(a.id) % 7]).lerp(new THREE.Color().setHSL(((g3 % 360) + 360) % 360 / 360, 0.4, 0.34), 0.5), at = (up, side) => [act.x + sx * up * s + sz * side * s, y + 0.85 * s, act.z + sz * up * s - sx * side * s];
       setInst3(V3.bodies, vi, ...at(0, 0), s, s, s, w, q, 0); setInst3(V3.heads, vi, ...at(6.1, 0.3), s, s, s, w + 0.5, q, 0); V3.bodies.setColorAt(vi, c3); V3.heads.setColorAt(vi, new THREE.Color(0xe6b890)); V3.ids[vi] = a.id; vi++;
@@ -2967,7 +2984,7 @@ function render3D(now) {
       V3.selRing.visible = true;
       V3.selRing.position.set(px3, y + 0.45, pz3);
       const pulse = reduce ? 1 : 1 + Math.sin(now / 260) * 0.08;
-      V3.selRing.scale.set(pulse * 1.15, 1, pulse * 1.15);
+      V3.selRing.scale.set(pulse * ringSize, 1, pulse * ringSize);
     }
     V3.ids[vi] = a.id;
     vi++;
@@ -2977,7 +2994,7 @@ function render3D(now) {
     const isLeader = a.role === 'leader';
     const isPriest = a.job === 'pray';
     const isMerchant = !!(a.car || a.job === 'trade');
-    if (lod >= 1 && !seated && !aboard && !(life.load && !war)) {
+    if (!neat && lod >= 1 && !seated && !aboard && !(life.load && !war)) {
       if (isWar && V3.wGear && wg < 400) {
         setInst3(V3.wGear, wg++, px3, y + bob + (cheer ? 1.1 * s : 0), pz3, s, s, s, yaw, fight ? 0.12 + hit * 0.42 : 0, sway);
       }
@@ -2987,7 +3004,7 @@ function render3D(now) {
         V3.cloaks.setColorAt(cl++, clCol);
       }
     }
-    if (lod >= 1 && V3.hats && ht < 900 && (isWar || isLeader || isPriest || winterNow)) {
+    if (!neat && lod >= 1 && V3.hats && ht < 900 && (isWar || isLeader || isPriest || winterNow)) {
       const headY = seated ? y + (glbVil ? 4.30 : 4.85) * s : y + (glbVil ? 6.15 : 6.9) * s + bob * 1.04 - Math.abs(bodyPitch) * 0.45 * s;
       const headFwd = seated ? 0 : bodyPitch * 2.2 * s;
       setInst3(V3.hats, ht, px3 + fx * headFwd, headY, pz3 + fz * headFwd, s, s, s, headYaw, (seated ? 0.04 : bodyPitch * 0.7) + nod, seated ? 0 : sway * 0.5);
@@ -2998,13 +3015,14 @@ function render3D(now) {
       const axX = px3 + rx * 1.45 * s + fx * (0.95 + bodyPitch * 1.55) * s;
       const axZ = pz3 + rz * 1.45 * s + fz * (0.95 + bodyPitch * 1.55) * s;
       const axY = y + (3.45 + (chop.lift || 0) * 1.55 - Math.max(0, bodyPitch) * 0.75) * s;
-      setInst3(V3.axe, ax++, axX, axY, axZ, s * 1.15, s * 1.15, s * 1.15, yaw, chop.axePitch, -0.22);
+      if (!neat) setInst3(V3.axe, ax++, axX, axY, axZ, s * 1.15, s * 1.15, s * 1.15, yaw, chop.axePitch, -0.22);
       if (lod >= 1 && chop.chipBurst > 0.02 && V3.chips) {
         const ct = act.chopTarget;
         const hitX = ct ? (ct.x - fx * (ct.r || 1.2)) : (px3 + fx * 3.2 * s);
         const hitZ = ct ? (ct.z - fz * (ct.r || 1.2)) : (pz3 + fz * 3.2 * s);
         const hitY = (ct ? gh(ct.x, ct.z) : y) + 2.2 * s;
         const tB = 1 - chop.chipBurst;
+        V3.personFade = fade;
         for (let ci2 = 0; ci2 < 6 && chp < 160; ci2++) {
           const side = ci2 % 2 === 0 ? 1 : -1;
           const ang = yaw + Math.PI + side * (0.55 + Math.floor(ci2 / 2) * 0.38);
@@ -3015,7 +3033,7 @@ function render3D(now) {
         }
       }
     }
-    if (digging && dig) {
+    if (!neat && digging && dig) {
       const hoX = px3 + rx * 1.25 * s + fx * (1.0 + bodyPitch * 1.4) * s;
       const hoZ = pz3 + rz * 1.25 * s + fz * (1.0 + bodyPitch * 1.4) * s;
       const hoY = y + (3.0 + (dig.lift || 0) * 1.25 - Math.max(0, bodyPitch) * 0.65) * s;
@@ -3034,7 +3052,7 @@ function render3D(now) {
       }
     }
     const carryBucket = lod >= 1 && ((a.job === 'water' && a.wc) || life.doing === 'water');
-    if (carryBucket && bk < 200) {
+    if (!neat && carryBucket && bk < 200) {
       setInst(V3.bucket, bk++, px3 + rx * 1.35 * s, y + 2.1 * s + bob, pz3 + rz * 1.35 * s, s * 1.05);
     }
     let cargo = null;
@@ -3042,7 +3060,8 @@ function render3D(now) {
       const delivering = typeof isDeliveringWood === 'function' && isDeliveringWood(plan, S.minute);
       const carryingFish = typeof isCarryingFish === 'function' && isCarryingFish(plan, S.minute);
       cargo = life.load !== undefined ? life.load : delivering ? 'wood' : carryingFish ? 'food' : (a.load > 0.3 ? a.lk : a.job === 'build' && a.siteTrip?.id === g?.site?.id ? a.siteTrip?.kind : null);
-      if (cargo === 'wood' && cw < 600) {
+      if (neat); // he holds it himself
+      else if (cargo === 'wood' && cw < 600) {
         if (V3.propsGLB) setInst3(V3.cargoW, cw++, px3 + rx * 1.05 * s, y + 4.45 * s + bob, pz3 + rz * 1.05 * s, 0.92 * s, 0.92 * s, 0.92 * s, yaw + 1.48, 0, 0.14);
         else setInst3(V3.cargoW, cw++, px3 + rx * 0.95 * s, y + 4.3 * s + bob, pz3 + rz * 0.95 * s, 0.55 * s, 0.48 * s, 0.48 * s, yaw + 1.45, 0, 0.16);
       } else if (cargo === 'stone' && cs < 600) {
@@ -3052,6 +3071,9 @@ function render3D(now) {
         if (V3.propsGLB) setInst3(V3.cargoF, cf++, px3 - fx * 1.15 * s, y + 4.15 * s + bob, pz3 - fz * 1.15 * s, 1.05 * s, 1.08 * s, 1.02 * s, yaw, 0.18, 0);
         else setInst3(V3.cargoF, cf++, px3 - fx * 1.15 * s, y + 4.1 * s + bob, pz3 - fz * 1.15 * s, 1.05 * s, 1.38 * s, 0.88 * s, yaw, 0.18, 0);
       }
+    }
+    if (neat) {
+      drawVillager3D(a, g, act, { x: px3, y, z: pz3, s, war, fight, cheer, hit, seated, aboard, chopping, digging, cargo, bucket: carryBucket, gesture: domestic || gesture.turn || gesture.nod ? gesture : null, walk: wMix, near, season: seasonNow, still: reduce, now }, fade); continue;
     }
     // Р3: Articulated left & right arms (shoulder-pivoted) and legs (hip-pivoted) for natural stride, tool grip & carry!
     if (lod >= 1 && !aboard && V3.arms && V3.legs && ar + 2 <= 3200 && lg + 2 <= 3200) {
@@ -3121,7 +3143,7 @@ function render3D(now) {
     const kids = collectDailyKids(W0, now);
     for (let i = 0; i < kids.length && vi < maxB; i++) {
       const kd = kids[i], age = kd.kid.age || 0;
-      V3.personFade = kd.alpha ?? 1;
+      const fade = kd.alpha ?? 1, neat = sewn && PEOPLE3.n < PEOPLE3.rows; V3.personFade = neat ? 0 : fade; if (!neat) rough++;
       const s = (age < 6 ? 0.52 : age < 12 ? 0.64 : 0.78) * figureScale;
       const kAct = typeof stepKidActor3D === 'function'
         ? stepKidActor3D(W0, kd, i, dt, now)
@@ -3132,6 +3154,7 @@ function render3D(now) {
       const tilt = wMix > 0.02 ? Math.sin(kAct.phase) * (kd.pose === 'play' ? 0.10 : 0.08) * wMix : 0;
       const ky = gh(kx, kz);
       if (useFrustum && !V3.frustum.containsPoint(V3.pt.set(kx, ky + 2.5, kz))) continue;
+      if (neat) drawKid3D(kd, i, kAct, { x: kx, y: ky + hop * 0.5, z: kz, s: s * 1.04, walk: wMix, near: Math.hypot(V3.cam.position.x - kx, V3.cam.position.y - ky, V3.cam.position.z - kz) < 80, season: seasonNow, still: reduce, now }, fade);
       if (kd.pose === 'sit') {
         setInst3(V3.bodies, vi, kx, ky + (glbVil ? -0.15 : 1.85) * s, kz, s * 1.06, s * 0.68, s * 1.1, yaw, 0.07, 0);
         setInst3(V3.heads, vi, kx, ky + (glbVil ? 4.30 : 4.85) * s, kz, s, s, s, yaw, 0.04, 0);
@@ -3171,7 +3194,7 @@ function render3D(now) {
     const selA = sel != null ? W0._a.get(sel) : null;
     const selAct = selA && V3.actors ? V3.actors.get(selA.id) : null;
     const selD = selAct ? { x: selAct.x, y: selAct.z } : (selA ? D.get(selA.id) : null);
-    if (!selA || !selD || effectiveMode === 'centuries') {
+    if (!selA || !selD || effectiveMode === 'centuries' || camDist < 85) { // in the yard the bonds are seen in the people, not in ribbons over their heads
       V3.bondArcs.visible = false;
       V3.bondArcKey = '';
     } else {
@@ -3397,7 +3420,7 @@ function render3D(now) {
     if (biB > 0) { V3.birds.instanceMatrix.needsUpdate = true; V3.birds.instanceColor.needsUpdate = true; }
   }
   { V3.springM.material.color.setHex(W0.frozen ? 0xb4c8d4 : 0x529dc8); let si2 = 0; for (const sp of W0.springs || []) if (!sp.dry && si2 < 20) setInst(V3.springM, si2++, sp.x, gh(sp.x, sp.y) + 0.6, sp.y, sp.big ? 1.25 : 1); if (lod >= 1 && typeof appendRiverRipples3D === 'function') si2 = appendRiverRipples3D(W0, now, si2); V3.springM.count = si2; V3.springM.visible = si2 > 0; if (si2 > 0) V3.springM.instanceMatrix.needsUpdate = true; }
-  let bodyCount = vi;
+  let bodyCount = vi; const simple = vi;
   if (effectiveMode !== 'centuries' && typeof appendCastleCorvee3D === 'function') {
     [bodyCount, cs] = appendCastleCorvee3D(W0, now, bodyCount, cs);
   }
@@ -3470,13 +3493,15 @@ function render3D(now) {
     f++;
   }
   for (const [m, k] of [[V3.bodies, bodyCount], [V3.heads, bodyCount], [V3.carts, c], [V3.flags, f], [V3.poles, f]]) {
-    m.count = k; m.visible = k > 0;
+    m.count = k; m.visible = k > 0 && !(rough + bodyCount - simple === 0 && (m === V3.bodies || m === V3.heads)); // the pointer finds them unseen as well
     if (k > 0) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
+  yardLife3D(now, V3.skyNight, reduce);
+  peopleEnd3D();
   V3.ctl.update();
   // Terrain collision floor: camera can NEVER clip underneath a hillside/mountain and expose the seabed!
   if (V3.heights) {
-    const camFloor = Math.max(WATER_Y + 8, gh(V3.cam.position.x, V3.cam.position.z) + 14);
+    const camFloor = Math.max(WATER_Y + 8, gh(V3.cam.position.x, V3.cam.position.z) + Math.max(6, Math.min(14, V3.cam.position.distanceTo(V3.ctl.target) * 0.24))); // close to a yard the eye may come down
     if (V3.cam.position.y < camFloor) {
       V3.cam.position.y = camFloor;
       V3.cam.lookAt(V3.ctl.target);
