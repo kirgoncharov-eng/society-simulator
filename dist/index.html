@@ -54580,9 +54580,9 @@ function autoOn() {
 }
 const autoKey = () => { const W = S.hero.winter; return `${S.seed}:${S.hero.id}:${Math.floor(S.tick / 90)}:${W && winOpen(W) ? `${W.week}${W.ph === 'end' ? 'e' : ''}` : ''}${S.hero.woo && wooOpen(S.hero.woo) ? `w${S.hero.woo.even}${S.hero.woo.ph}` : ''}${S.hero.nine && nineOpen(S.hero.nine) ? `n${S.hero.nine.day}${S.hero.nine.ph}` : ''}`; };
 async function autoSave() {
-  AUTO.busy = true; const key = autoKey(), tick = S.tick, id = AUTO_ID + S.seed;
+  AUTO.busy = true; const key = autoKey(), id = AUTO_ID + S.seed;
   try {
-    await WORLD_STORE.saveSlot(id, { auto: 1 }); AUTO.key = key; AUTO.tick = tick; AUTO.at = performance.now(); AUTO.fails = 0;
+    const rec = await WORLD_STORE.saveSlot(id, { auto: 1 }); AUTO.key = key; AUTO.tick = rec.tick; /* the day that is written: the world may have gone on while it was being written */ AUTO.at = performance.now(); AUTO.fails = 0;
     const old = (await WORLD_STORE.listSlots()).filter(s => s.id.startsWith(AUTO_ID) && s.id !== id).slice(AUTO_KEEP - 1); for (const s of old) await WORLD_STORE.deleteSlot(s.id);
     WORLD_STORE.refreshPanel();
   } catch (e) { AUTO.fails++; AUTO.at = performance.now(); if (AUTO.fails > 2) WORLD_STORE.setStatus('Браузер не даёт сохранять игру. Сохраняйте в файл.'); }

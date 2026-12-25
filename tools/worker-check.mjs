@@ -24,7 +24,12 @@ try {
   await p.getByText('Начать жить').click(); await p.waitForTimeout(1000);
   assert.ok(await p.evaluate(() => window.__labWorker.hasWorker()), 'no worker: the check needs the real one');
   await p.evaluate(() => window.__labTempo.dayMs(40));
-  const go = () => p.evaluate(() => { const b = document.querySelector('#focus [data-ask-opt]'); if (b) b.click(); else if (!document.getElementById('focus').hidden) document.getElementById('cmEvX')?.click() ?? (document.getElementById('focus').hidden = true); window.__labTempo.play(); });
+  // what a player does to let the time go on: answers the question, closes the card, presses «Идти». «Зима против вождя»,
+  // «Пять вечеров» and «Девять дней» take the whole screen, and the world waits for them: he puts them off or leaves them
+  await p.evaluate(() => { window.__go = () => {
+    const away = ['[data-wn=later]', '[data-wo=later]', '[data-nd=live]', '[data-nd=quit]', '[data-nd=exit]'].map(q => document.querySelector(q)).find(Boolean); if (away) { away.click(); return; }
+    const f = document.getElementById('focus'), b = f.querySelector('[data-ask-opt]:not(:disabled), #go, .cm-council-go, #cmEvX'); if (f.hidden) ; else if (b) b.click(); else f.hidden = true; window.__labTempo.play(); }; });
+  const go = () => p.evaluate(() => window.__go());
   if (process.argv[2] === 'pause') {
     let given = 0, lost = 0, applied = 0;
     for (let k = 0; k < 12; k++) {
@@ -32,8 +37,9 @@ try {
       const r = await p.evaluate(async () => { const before = Object.keys(window.__lab().intentResults || {}).length; const ok = await window.__labWorker.lookPaused(); return { ok, before }; });
       if (r.ok === null) continue;
       given++; if (!r.ok) lost++;
-      await go(); await p.waitForTimeout(600);
-      if (await p.evaluate(n => Object.values(window.__lab().intentResults || {}).filter(x => x.result && x.result.ok !== undefined).length > n, r.before)) applied++;
+      await go(); // a slow machine needs more than a blink for the next day; a lost order would never come, however long one waits
+      if (await p.waitForFunction(n => { const N = window.__lab(), d = performance.now(); if (N.tick === window.__goT && d - window.__goAt > 1000) { window.__go(); window.__goAt = d; } else if (N.tick !== window.__goT) { window.__goT = N.tick; window.__goAt = d; }
+        return Object.values(N.intentResults || {}).filter(x => x.result && x.result.ok !== undefined).length > n; }, r.before, { timeout: 15000, polling: 200 }).then(() => true, () => false)) applied++;
     }
     console.log(`worker pause: приказов с паузой ${given}, потеряно ${lost}, применено ${applied}`);
     assert.ok(given >= 6, `too few orders (${given})`); assert.equal(lost, 0, 'an order given as the world paused was lost');
@@ -42,7 +48,8 @@ try {
   }
   const t0 = await p.evaluate(() => window.__lab().tick), res0 = await p.evaluate(() => window.__labLife.resets());
   let busyOrders = 0, refused = 0, last = t0;
-  for (let k = 0; k < 4000 && last - t0 < DAYS; k++) {
+  // on a slow machine many days go by between two looks: then it watches longer, till there are orders enough to judge
+  for (let k = 0; k < 4000 && (last - t0 < DAYS || busyOrders < 2 && last - t0 < DAYS * 12); k++) {
     // an order at the moment the worker is a day ahead
     const r = await p.evaluate(async () => {
       for (let t = performance.now(); performance.now() - t < 3000;) { if (window.__labWorker.busy()) return window.__labWorker.look(); await new Promise(r => setTimeout(r, 1)); }
@@ -50,7 +57,7 @@ try {
     });
     if (r !== null) { busyOrders++; if (!r) refused++; }
     last = await p.evaluate(() => window.__lab().tick);
-    if (!(await p.evaluate(() => window.__labTempo.state().playing))) await go();
+    if (r === null || !(await p.evaluate(() => window.__labTempo.state().playing))) await go();
     await p.waitForTimeout(30);
   }
   const resets = await p.evaluate(() => window.__labLife.resets()) - res0;
