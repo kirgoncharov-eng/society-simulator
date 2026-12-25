@@ -1537,7 +1537,7 @@ const DAY_SCENE = (() => {
           .replace(/^Ходите по дворам.*/i, 'Собирает своих');
       }
     }
-    return g && g.home ? 'Ваш герой' : g ? (g.led ? 'Ищет место' : 'Ищут берег') : h && h.guide ? 'Водит путников' : 'Без общины';
+    return g && g.home ? '' : g ? (g.led ? 'Ищет место' : 'Ищут берег') : h && h.guide ? 'Водит путников' : 'Без общины';
   }
 
   // СХ.4: gather up to 3 notable neighbors around the hero with what they do, KМ10 favor needs, and gathering stance
@@ -1709,7 +1709,7 @@ const DAY_SCENE = (() => {
         if (hx != null) {
           shownIds.add(h.id);
           parts.push(`<button type="button" class="ds-pin is-hero" data-ds-hero-pin style="left:${hx.toFixed(0)}px;top:${hsp.y.toFixed(0)}px" title="Центрировать камеру на вашем герое">
-            <i class="ds-pin-dot"></i><b>Вы · ${esc(h.name)}</b><span>${esc(heroSub)}</span>
+            <i class="ds-pin-dot"></i><b>Вы · ${esc(h.name)}</b>${heroSub ? `<span>${esc(heroSub)}</span>` : ''}
           </button>`);
         }
       }
@@ -1801,7 +1801,9 @@ const DAY_SCENE = (() => {
       const hh = (g.houses || []).find(x => x && x.id === h.house && !x.ruined);
       if (hh) {
         const ysp = projectWorld(hh.x, hh.y, 13.8);
-        if (ysp && ysp.y >= topSafe && ysp.y <= hPin - botSafe) {
+        const me = shownIds.has(h.id) && placedPins[0]; // the hero is at home: his own pin says it
+        const home = me && Math.abs(ysp?.x - (me.x1 + me.x2) / 2) < 95 && ysp.y > me.y1 - 24 && ysp.y < me.y2 + 40;
+        if (ysp && !home && ysp.y >= topSafe && ysp.y <= hPin - botSafe) {
           const yx = clampX(ysp.x, 118);
           let yy = ysp.y;
           const hitY = y => placedPins.some(r => yx + 62 > r.x1 && yx - 62 < r.x2 && y - 28 < r.y2 + 4 && y > r.y1 - 4);

@@ -92,6 +92,9 @@ function watchTarget() {
 }
 
 function followedPlace() {
+  if (V3.on && HV.hand) return null; // the player is moving the view himself
+  const yard = typeof heroViewPlace === 'function' && heroViewPlace();
+  if (yard) return yard;
   if (!follow) return null;
   if (followVillage != null) return S._g.get(followVillage)?.home || null;
   if (typeof heroOn === 'function' && heroOn() && sel === S.hero.id && !dayWatch && typeof heroYardTarget === 'function') {
