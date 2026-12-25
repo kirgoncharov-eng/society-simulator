@@ -205,7 +205,7 @@ function sceneOpen(S, def, c, a) {
 // A face on the card is a person the card speaks of. One it never names (the one who took the grain and is not suspected
 // yet, two hunters where «кроме вас, здесь никого») puzzles the player or gives the secret away: he is not shown until he
 // is named. def.faces — the unnamed are there to be seen (strangers in the surf)
-const sceneNames = (S, id, text) => { const p = personOf(S, id); return !!p && text.includes(p.name.slice(0, -1)); };
+const sceneNames = (S, id, text) => { const p = personOf(S, id); return !!p && text.includes(p.name.split(' ')[0].slice(0, -1)); };
 function sceneHide(S, sc, def, x) {
   if (def.faces) return;
   const text = [x.title, x.about, ...x.why, ...x.opts.flatMap(o => [o[1], o[2]])].join(' '), hid = Object.keys(sc.cast).filter(r => !sceneNames(S, sc.cast[r], text));

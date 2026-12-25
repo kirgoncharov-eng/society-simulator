@@ -18,11 +18,13 @@ const say = (S, q, opt) => { const id = `k${++n}`; assert.ok(SIM.queueDayIntent(
 const wait = (S, days) => { for (let d = 0; d < days; d++) { const q = crown(S); if (q) return q; for (const x of SIM.heroAsks(S).asks) SIM.queueDayIntent(S, { id: `k${++n}`, day: S.tick, revision: 1, kind: 'answer', args: { ask: x.id, opt: x.def } }); SIM.step(S); if (S.hero.dead) return null; } return null; };
 const grain = S => S.agents.reduce((s, a) => s + a.wealth, 0) + S.groups.reduce((s, g) => s + (g.dead ? 0 : g.treasury), 0);
 const me = S => S._a.get(S.hero.id), vil = S => S._g.get(me(S).group), num = t => +t.replace(',', '.');
+// the hero himself: «Лейол», but not «Лейол Младший», who is another man (58-nick), and not «Лейола»
+const named = (S, t) => new RegExp(`(^|[^А-ЯЁа-яё])${me(S).name}(?![а-яё]| (Пришл|Младш|Старш|Тих|Горд|Упрям|Добр|Умел|Богат|Дальн|Друг)[а-я])`).test(t);
 function look(S, q, at) {
   const w = SIM.serialize(S); SIM.heroAsks(S); SIM.heroScenes(S); assert.equal(SIM.serialize(S), w, `${at}: чтение вопроса изменило мир`);
   const all = [q.title, q.about, ...q.why, ...q.opts.flatMap(o => [o[1], o[2], ...(o[3] ? [...o[3].now, ...o[3].win, ...o[3].lose].map(x => x[0]) : [])])];
   for (const t of all) assert.ok(t && !BAD.test(t), `${at}: «${t}»`);
-  assert.ok(q.about && q.why.length >= 3 && q.opts.length >= 2, `${at}: мало сказано`); assert.ok(!q.why.some(t => t.includes(me(S).name)), `${at}: о герое по имени`);
+  assert.ok(q.about && q.why.length >= 3 && q.opts.length >= 2, `${at}: мало сказано`); assert.ok(!q.why.some(t => named(S, t)), `${at}: о герое по имени`);
 }
 // one answer in a copy of the world: what was said on the button is what came
 function answer(S0, q, opt, at) {

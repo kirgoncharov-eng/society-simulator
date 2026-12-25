@@ -71,6 +71,12 @@ function petrovichApplyMod(name, mod) {
   return name;
 }
 
+// the by-name of a person in a case: «Младшего, Младшему…», «Тихая — Тихой, Тихую»
+function byNameCase(w, sex, i) {
+  const stem = w.slice(0, -2), soft = /[шщжч]$/.test(stem) || /(ний|няя)$/.test(w), k = /[гкх]$/.test(stem);
+  if (sex === 'f') return stem + (soft ? ['ей', 'ей', /няя$/.test(w) ? 'юю' : 'ую', 'ей', 'ей'] : ['ой', 'ой', 'ую', 'ой', 'ой'])[i];
+  return stem + (soft ? ['его', 'ему', 'его', 'им', 'ем'] : ['ого', 'ому', 'ого', k ? 'им' : 'ым', 'ом'])[i];
+}
 function nameCase(a, padezh) {
   const name = a.name;
   const index = NAME_CASES.indexOf(padezh);
@@ -80,6 +86,8 @@ function nameCase(a, padezh) {
   const cached = nameForms.get(cacheKey);
   if (cached !== undefined) return cached;
 
+  const by = name.indexOf(' '); // «Таар Младший»: the by-name is an adjective (58-nick)
+  if (by > 0) { const form = `${nameCase({ name: name.slice(0, by), sex: a.sex }, padezh)} ${byNameCase(name.slice(by + 1), a.sex, index)}`; nameForms.set(cacheKey, form); return form; }
   const gender = a.sex === 'm' ? 'male' : 'female';
   const { exceptions, suffixes } = PETROVICH_FIRST_NAME;
   const form = name.split('-').map(part => {

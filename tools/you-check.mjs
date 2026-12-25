@@ -26,7 +26,7 @@ for (let i = 0; i < N; i++) {
   const go = (W, kind, args, k = '') => SIM.queueDayIntent(W, { id: `${kind}${W.tick}${args.ask || ''}${k}`, day: W.tick, revision: 1, kind, args });
   SIM.setHero(S, h.id); go(S, 'decide', { on: true }); SIM.step(S); const seen = new Set();
   // the hero by name, in any case, outside somebody's quoted words
-  const mine = new RegExp(`(^|[^А-ЯЁа-яё])(${['', 'genitive', 'dative', 'accusative', 'instrumental', 'prepositional'].map(c => (c ? SIM.nameCase(h, c) : h.name)).join('|')})(?![а-яё])`);
+  const mine = new RegExp(`(^|[^А-ЯЁа-яё])(${['', 'genitive', 'dative', 'accusative', 'instrumental', 'prepositional'].map(c => (c ? SIM.nameCase(h, c) : h.name)).join('|')})(?![а-яё]| (?:Пришл|Младш|Старш|Тих|Горд|Упрям|Добр|Умел|Богат|Дальн|Друг)[а-я])`); // «Лейол Младший» is another man (58-nick)
   const spoken = (t, w) => { for (let p = ''; p !== t;) { p = t; t = t.replace(/«[^«»]*»/g, '…'); } assert.ok(!mine.test(t), `${w}: игроку говорят о нём по имени: «${t}»`); };
   for (const end = S.tick + YEARS * 360; S.tick < end && !S.hero.dead && S._a.has(S.hero.id);) {
     for (const x of SIM.heroAsks(S).asks) {
@@ -42,7 +42,7 @@ for (let i = 0; i < N; i++) {
           if (gives) { const say = l => (l || []).some(z => /^вы дадите обещание|^вернуть потом/.test(z[0])), got = words(W) > w0; if (say(gives.now)) { T.vows++; assert.ok(got, `${w}: обещание названо, а слова нет`); } else if (got) assert.ok(say(gives.win) || say(gives.lose), `${w}: слово дано, а игроку об этом не сказали`); }
           samples.push(`${sc.key}/${opt}: ${t}`);
           assert.ok(t && !/undefined|NaN|null|[{}|]|  /.test(t), `${w}: «${t}»`);
-          if (![...names].some(n => n.startsWith(h.name.slice(0, 4)))) assert.ok(!new RegExp(`(^|[^А-ЯЁа-яё])${h.name}(?![а-яё])`).test(t), `${w}: герой назван по имени: «${t}»`);
+          if (![...names].some(n => n.startsWith(h.name.slice(0, 4)))) assert.ok(!new RegExp(`(^|[^А-ЯЁа-яё])${h.name}(?![а-яё]| (?:Пришл|Младш|Старш|Тих|Горд|Упрям|Добр|Умел|Богат|Дальн|Друг)[а-я])`).test(t), `${w}: герой назван по имени: «${t}»`);
           const bad = t.match(new RegExp(`(?:^|[^А-ЯЁа-яё])[Вв]ы ${V3}`)); assert.ok(!bad || NOUN.test(bad[1]), `${w}: не согласовано: «${t}»`);
           assert.ok(!/[.!?] +вы /.test(t), `${w}: с маленькой буквы: «${t}»`);
         }

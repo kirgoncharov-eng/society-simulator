@@ -59,6 +59,7 @@ function step(S, plans) {
   if (S.hero) { heroDay(S); seasonDay(S); kidNamesDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); }
   if (S.hero) aloneDay(S); // 58-alone: a life without a village
   if (S.hero) byeDay(S); // 58-farewell: who has come back, who is no longer here
+  if (S.hero) nickDay(S); // no two of one name at the hero's well (58-nick), before anybody speaks
   if (S.hero) nearDay(S); // «Соседи» (58-neighbours): where the hero may come, whom he helps now
   if (S.hero && !tableOn(S)) scenesDay(S); // (no scene comes while the winter against the chief goes on) Ш2: a scene may begin; an open one no longer true to the world falls away
   if (S.oaths) oathsDay(S); // Ш1: the terms of given words (the register exists only once a word is given) // КМ1.3: what the hero came to know today
