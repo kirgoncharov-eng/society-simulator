@@ -1060,8 +1060,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
 
   // Package 0 + Stage B2/B3/C2: Unified Building Model Kit (shared PBR bump materials + snow shader + embedded CC0 GLB pools)
   const roofXGeo = gableRoofGeo(T, false, 0.08, 0.12);
-  const roofZGeo = gableRoofGeo(T, true, 0.12, 0.06);
-  V3.kit = createBuildKit3D(T, V3.scene, V3.wallTex, V3.roofTex, roofXGeo, roofZGeo, isMob3);
+  V3.kit = createBuildKit3D(T, V3.scene, V3.wallTex, V3.roofTex, roofXGeo, isMob3);
   V3.g6 = typeof initNatureG6Pools3D === 'function' ? initNatureG6Pools3D(T, V3.scene, V3.kit, isMob3) : null;
   initMeadow3D(T);
   initGlowPools3D(T);
@@ -1073,6 +1072,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
     V3.kit.applySnowShader(V3.bushes.material, 0.62, 0.10, -0.4, 1.4, 0.95, true);
     if (V3.kit.pools?.foliage?.mesh?.material) {
       V3.kit.applySnowShader(V3.kit.pools.foliage.mesh.material, 0.60, 0.08, -0.3, 1.3, 0.9, true);
+      V3.kit.pools.foliage.mesh.receiveShadow = false; // leaves do not blacken the leaves behind them
     }
   }
   if (V3.kit.applyWindShader) {

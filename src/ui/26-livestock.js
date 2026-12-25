@@ -42,19 +42,7 @@ registerBuildingKind('haybarn', {
     const { width: w, depth: d } = buildFootprint(bd);
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
     const worn = state === 'worn', hs = worn ? 0.88 : 1;
-    const hayCol = new B.kit.T.Color(C.dark ? 0xc2a24a : 0xdcc062);
-    // Four open timber corner posts supporting a sheltered hay roof
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      B.put('woodCyl', sx * (w * 0.44), 2.3 * hs, sz * (d * 0.42), 0.72, 4.6 * hs, 0.72, worn ? P.rot : P.palisade);
-    }
-    // Stacked hay bale mass underneath the roof
-    B.put('earthBox', 0, 1.5 * hs, 0, w * 0.78, 2.6 * hs, d * 0.74, worn ? P.rot : hayCol);
-    // Layered golden thatch gable roof (reuses houseRoofThatch GLB -> 0 extra draw calls)
-    if (B.kit.pools.houseRoofThatch) {
-      B.put('houseRoofThatch', 0, 0.3 * hs, 0, w + 0.6, 4.5 * hs, d + 0.6, worn ? P.rot : P.thatch, 0, 0, worn ? 0.08 : 0);
-    } else {
-      B.put(worn ? 'wornRoof' : 'roofX', 0, 4.4 * hs, 0, w + 0.8, 3.4 * hs, d + 0.8, worn ? P.rot : P.thatch, 0, 0, worn ? 0.09 : 0);
-    }
+    putForm3D(B, 'hay roofed', p => VILLAGE_FORMS.haybarn(p), { sx: w / 7, sz: d / 6, sy: hs, worn });
   },
   draw2D(c, bd, state, { px }) {
     const { width: w, depth: d } = buildFootprint(bd);
@@ -129,9 +117,7 @@ function buildLivestock3D(kit, W0, season, P, lod = 2) {
       if (ok) {
         const y = gh(x, z);
         const k = Math.min(0.96, 0.56 + Math.sqrt(lv.stack.amount) * 0.08);
-        woodBox.add(x, y + 0.35, z, 4.4 * k, 0.7, 4.4 * k, 0.3, P.palisade);
-        earthCone.add(x, y + 0.55 + 1.85 * k, z, 4.5 * k, 3.7 * k, 4.5 * k, 0, stackCol);
-        woodCyl.add(x, y + 2.5 * k, z, 0.30, 5.0 * k, 0.30, 0, P.palisade);
+        kit.pools[formPool3D(kit, 'hay heap', p => VILLAGE_FORMS.heap(p), 400)].add(x, y + 0.3, z, 1.12 * k, 1.12 * k, 1.12 * k, g.id, stackCol);
       }
     }
     // Mowed drying hay windrows on meadows in summer / autumn (village & close-up LOD)

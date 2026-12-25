@@ -63,31 +63,6 @@ function makeTimber3D(T, plank) {
   });
 }
 
-function makeReedRoof3D(T) {
-  return gouacheTile3D(T, 283, '#f7f0de', (g, r, brush, w, h) => {
-    // Overlapping sheaves, grouped into unequal bundles. The dark undersides
-    // are broken by individual ends catching the light.
-    for (let row = 3; row >= 0; row--) {
-      const y = row * h / 4;
-      for (let x = -10; x < w - 10;) {
-        const width = 16 + r()*32, drop = r()*13, lean = r()*9 - 4;
-        const hue = r() < 0.5 ? '#c5a777' : '#ead6ae';
-        for (let j = 0; j < width; j += 2) {
-          const end = y + 54 + drop + r()*8 + Math.sin(j/width*Math.PI)*8;
-          brush(x+j, end+5, lean, -61, 7, '#9a724e', 0.52);
-          brush(x+j, end, lean, -72, 8, hue, 0.94);
-        }
-        for (let j = 0; j < width*1.4; j++) {
-          const end = y + 54 + drop + r()*14;
-          brush(x+r()*width, end, lean + r()*5-2, -13-r()*54, 0.7+r()*3.4,
-            r() < 0.69 ? '#fffef0' : '#93633a', 0.16+r()*0.39);
-        }
-        x += width;
-      }
-    }
-  }, 256);
-}
-
 function makeWattle3D(T) {
   return gouacheTile3D(T, 415, '#584134', (g, r, brush, w, h) => {
     const pitch = h/8;
@@ -121,73 +96,6 @@ function makeEarthBrush3D(T, turf) {
       if (!large && turf) brush(x,y,r()*6-3,-len,2.5,pigment,0.7);
     }
   }, 512);
-}
-
-// The GLB repeats UVs on every beam and each of the six roof slabs. Project
-// the grain in house space so a log reads as one log and reeds run downhill.
-function cabinSurface3D(source, part) {
-  const geo = source.clone();
-  const {position: p, normal, uv} = geo.attributes;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    if (part === 'wall') {
-      const side = Math.abs(normal.getX(i)) > 0.5;
-      const c = geo.attributes.color;
-      // Shade the sill and recessed beams below the eaves.
-      const shade = y < 0.10 ? 0.62 : y > (side ? 1.46 : 0.88) ? 0.67 : 1;
-      if (c) c.setXYZ(i, c.getX(i)*shade, c.getY(i)*shade, c.getZ(i)*shade);
-      uv.setXY(i, (side ? z : x) + 0.5, y - 0.06);
-      continue;
-    }
-    // Shorten the overhang along its slope. The matching crossed gable boards
-    // end just inside the straw. Leave the stoop, door and shutters in place.
-    const endBoard = part === 'trim' && Math.abs(x) > 0.56 && y > 0.7;
-    if (part === 'roof' || endBoard) {
-      const cut = Math.max(0, Math.abs(z) - 0.38) * 0.42;
-      p.setXYZ(i, x, y + cut * 1.77, z - Math.sign(z) * cut);
-    }
-    if (part === 'roof') {
-      const side = Math.abs(normal.getX(i)) > 0.5;
-      const c = geo.attributes.color;
-      if (side && c) c.setXYZ(i, 0.48, 0.42, 0.36);
-      uv.setXY(i, (side ? z : x) * 0.77 + 0.5, 1 - Math.abs(p.getZ(i)) * 1.6);
-    } else {
-      // Keep the shutter recess and smoke opening dark, the door in vertical boards.
-      const door = y > 0 && y < 0.82 && Math.abs(x) < 0.17 && z > 0.45;
-      uv.setXY(i, door ? y : uv.getX(i)*0.5, door ? 2*x + 0.5 : uv.getY(i)*0.16 + 0.016);
-      const c = geo.attributes.color;
-      const windowBand = (y > 0.41 && y < 0.70 && !door) || (y > 1.29 && y < 1.47);
-      if (c && windowBand) c.setXYZ(i, c.getX(i)*0.33, c.getY(i)*0.31, c.getZ(i)*0.32);
-    }
-  }
-  if (part !== 'wall') geo.computeVertexNormals();
-  return geo;
-}
-
-// Pairs of short poles pin the thatch on both sides of the ridge. One mesh
-// per kit, shared by every thatched cabin, in the same coordinates as house.glb.
-function ridgePoles3D(T) {
-  const positions = [], normals = [];
-  const rod = new T.CylinderGeometry(0.013, 0.017, 1, 6).toNonIndexed();
-  for (const x of [-0.435, -0.232, -0.035, 0.088, 0.302, 0.46]) {
-    for (const side of [-1, 1]) {
-      const start = new T.Vector3(x, 2.225, -side * 0.056);
-      const end = new T.Vector3(x + 0.014 * Math.sin(x * 20), 1.545, side * 0.35);
-      const dir = end.clone().sub(start);
-      const pole = rod.clone();
-      pole.scale(1, dir.length(), 1);
-      pole.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0), dir.normalize()));
-      pole.translate(...start.lerp(end, 0.5).toArray());
-      positions.push(...pole.attributes.position.array);
-      normals.push(...pole.attributes.normal.array);
-      pole.dispose();
-    }
-  }
-  rod.dispose();
-  const geo = new T.BufferGeometry();
-  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
-  return geo;
 }
 
 // Contact wash goes on the existing terrain canvas. Keep it local to each

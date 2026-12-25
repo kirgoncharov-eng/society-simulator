@@ -7,9 +7,9 @@ import SIM from '../dist/sim.cjs';
 
 const code = ['18-model-registry','18-village-yards','61-actors3d']
   .map(name=>readFileSync(new URL('../src/ui/'+name+'.js',import.meta.url),'utf8')).join('\n');
-// Extents of houseRoofThatch after cabinSurface3D. No browser or GPU in CI.
-const boundingBox = { min:{x:-0.6425,z:-0.614}, max:{x:0.6425,z:0.614} };
-const V3 = {kit:{pools:{houseRoofThatch:{mesh:{geometry:{boundingBox}}}}}};
+// The widest eaves of the painted houses (18-village-forms), as a part of the wall. No browser or GPU in CI.
+const boundingBox = { max:{x:0.6425} };
+const V3 = {kit:{pools:{}}};
 const {fit,plots} = runInNewContext(code+'\n;({fit:computeHouseVisualFit3D,plots:fitYardFences3D})',{SIM,V3});
 function house(id,kind,x,y,width,depth,fx,fy,out,angle=0.11632) {
   return {id,kind,x,y,angle,footprint:{width,depth},frontage:{x:fx,y:fy},out};
