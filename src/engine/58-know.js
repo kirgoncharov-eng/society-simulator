@@ -65,7 +65,7 @@ function heroDay(S) {
 // looks must not change the world). «text» is about him, «you» is for him: the card the player reads the same day says «ваш
 // сын», the page an heir turns over years later says whose. The ids are negative, so they never meet the world's event ids; the page reads
 // them through the same memory as the events he took part in. Every hook is behind S.hero and draws no random number.
-const LIFE_DIED = { sick: 'болезнь', death: 'старость', burnout: 'истощение и голод', war: 'бой', plague: 'мор', drown: 'река: утонул при переправе', lostAtSea: 'море: ушёл на лодке и не вернулся', killed: 'убийство', beast: 'зверь' };
+const LIFE_DIED = { sick: 'болезнь', death: 'старость', burnout: 'истощение и голод', war: 'бой', plague: 'мор', drown: 'река: утонул при переправе', lostAtSea: 'море: ушёл на лодке и не вернулся', killed: 'убийство', beast: 'зверь', frost: 'мороз: не вышел из метели' };
 function heroLife(S, type, text, o) {
   const H = S.hero; if (!H || H.dead) return;
   const id = H.lifeId = (H.lifeId || 0) - 1;

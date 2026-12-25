@@ -25,7 +25,7 @@ function ask(S, k, o) {
   H.askId = (H.askId || 0) + 1;
   const x = Object.assign({ id: H.askId, k, t: S.tick, until: S.tick + (ASK_DAYS[k] || 15) }, o);
   askSide(S, x);
-  if (!x.side) H.stopT = S.tick;
+  if (!x.side) { H.stopT = S.tick; if (x.k !== 'season') H.stopW = S.tick; } // stopW: without the season's council, which comes in its own time
   if (o.ev && eventById(S, o.ev)) x.ev = cite(S, o.ev); else delete x.ev;
   (H.asks || (H.asks = [])).push(x);
   const St = S.stats.asks || (S.stats.asks = {}); St[k] = (St[k] || 0) + 1;
@@ -42,7 +42,7 @@ function ask(S, k, o) {
 const ASK_SIDE = new Set(['case', 'ryadIn', 'lodge', 'retainer', 'faith', 'court', 'hands', 'boss']);
 const RETAINER_CALM = 360; // the chief looks at a man for a year before he calls him to his retinue: in the first months the player does not yet know what a chief is
 const ASK_WAIT = { case: 20, court: 20, hands: 15, boss: 15 }; // days aside; the rest wait for the council of the season
-const STOP_GAP = 90;             // days after a stop without a chance stop of the season's work (a fresh track, a blizzard)
+const STOP_GAP = 90;             // days after a stop (the season's council aside) without a chance stop of the season's work (a fresh track, a blizzard)
 function seasonTurn(S, t) { const s = seasonOf(t, S.climate); for (let d = t + 1; d < t + 200; d++) if (seasonOf(d, S.climate) !== s) return d; return t + 90; }
 function askSide(S, x) {
   // Immediate on-the-spot cases (blizzard in the woods, fresh beast track, tonight's meeting, caught thief)

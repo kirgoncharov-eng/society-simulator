@@ -2,6 +2,7 @@
 // Слово героя не нарушается молча: за два дня до срока игра останавливает время и спрашивает. Проверяем слово отдать
 // зерно (при людях и с глазу на глаз, соседу и своей жене или мужу) и обеты при всех (зерно в общий амбар, своя изба),
 // когда зерна хватает и когда нет: вопрос приходит, каждый ответ делает обещанное, отсрочка одна, свои не становятся врагами.
+// Пока открыт отдельный экран («Девять дней»), вопрос прийти не может, поэтому срок ждёт его конца.
 // А если деревни, которой обещано зерно, больше нет, слово теряет силу: ни вопроса, ни обиды, ни худой славы.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -42,5 +43,18 @@ for (const when of ['until', 'atask']) {
   while (o.st === 'open' && S.tick <= o.due + 1) { const x = ask(); if (x) { assert.equal(when, 'atask', 'спросили о слове деревне, которой нет'); o.what.g = 987654; go('answer', { ask: x.id, opt: 'keep' }); } for (const y of SIM.heroAsks(S).asks) if (y !== x && y.k !== 'oath') go('answer', { ask: y.id, opt: y.def }); a.wealth = 20; SIM.step(S); }
   assert.equal(o.st, 'void', `${when}: слово исчезнувшей деревне: ${o.st}, ${o.why}`); assert.ok(!(b.bonds && b.bonds[a.id] && b.bonds[a.id][0] === 'rival'), `${when}: обида ни за что`); assert.ok((a.rep || 0) > rep - 0.05, `${when}: худая слава ни за что`); assert.ok(!a.oathsBroken, when);
 }
+// while a table of his is open (here «Девять дней») no question can reach him: the term waits, and the word is asked about when it closes
+let waited = 0;
+for (const seed of [5000, 12919, 28757]) for (const end of ['quit', 'lapse']) {
+  const S = SIM.newWorld(seed, {}); for (let d = 0; d < 300; d++) SIM.step(S); const w = `${seed} за столом ${end}`;
+  const a = S.agents.filter(a => a.age > 20 && a.age < 45 && a.group && S._g.get(a.group).home).sort((p, q) => p.id - q.id).find(a => { const Z = SIM.restore(SIM.serialize(S)); SIM.setHero(Z, a.id); Z.hero.decide = 1; Z._a.get(a.id).wealth = 20; return SIM.nineCan(Z); }); if (!a) continue;
+  SIM.setHero(S, a.id); S.hero.decide = 1; a.wealth = 30; const b = S.agents.find(m => m.group === a.group && m !== a && m.age > 20 && m.id !== a.spouse && m.mother !== a.id && m.father !== a.id); if (!b) continue;
+  SIM.queueDayIntent(S, { id: 'w', day: S.tick, revision: 1, kind: 'oath', args: { by: a.id, to: b.id, k: 'grain', v: 3, days: 9, open: true } }); SIM.step(S);
+  const o = S.oaths.find(o => o.by === a.id); assert.ok(o, `${w}: слово не дано`); assert.ok(SIM.nineBegin(S, { kind: 'barn' }).ok, `${w}: поиск не начался`);
+  for (let d = 0; d < 15; d++) SIM.step(S); assert.ok(SIM.nineOn(S), `${w}: стол закрылся сам`); assert.equal(o.st, 'open', `${w}: слово кончилось, пока вопрос не мог прийти: ${o.why}`);
+  if (end === 'quit') SIM.nineQuit(S); let x = null; for (let d = 0; d < 25 && !x && o.st === 'open'; d++) { SIM.step(S); x = SIM.heroAsks(S).asks.find(x => x.k === 'oath'); }
+  if (!x && (S._a.get(a.id) === undefined || o.st === 'void')) continue; assert.ok(x, `${w}: после стола о слове не спросили (${o.st}, ${o.why})`); waited++;
+}
+assert.ok(waited >= 4, `слово ждало конца стола ${waited} раз`);
 for (const [k, n] of Object.entries(T)) assert.ok(n > 3, `${k}: ${n}`);
 console.log(`word-due: вопросов ${T.asked}; сдержано ${T.keep}, отсрочено ${T.delay}, по частям ${T.part}, нарушено ${T.break}, без ответа ${T.late}`); console.log('word-due-check: ok');

@@ -111,7 +111,7 @@ function wordDay(S) {
 // a death that fits the word, in a village where it is held, of one who did not hold it: its proof
 function wordDeath(S, a, why) {
   const W = S.hero && S.hero.word; if (!W || W.hold[a.id] || a.id === S.hero.id) return;
-  const f = a.sex === 'f', how = { beast: f ? 'погибла на охоте' : 'погиб на охоте', drown: f ? 'утонула' : 'утонул', lostAtSea: f ? 'не вернулась с моря' : 'не вернулся с моря', sick: f ? 'умерла от хвори' : 'умер от хвори', plague: f ? 'умерла от мора' : 'умер от мора',
+  const f = a.sex === 'f', how = { beast: f ? 'погибла на охоте' : 'погиб на охоте', frost: f ? 'замёрзла в метель' : 'замёрз в метель', drown: f ? 'утонула' : 'утонул', lostAtSea: f ? 'не вернулась с моря' : 'не вернулся с моря', sick: f ? 'умерла от хвори' : 'умер от хвори', plague: f ? 'умерла от мора' : 'умер от мора',
     burnout: f ? 'умерла от голода' : 'умер от голода', war: f ? 'погибла в бою' : 'погиб в бою', killed: f ? 'убита' : 'убит', death: f ? 'умерла' : 'умер' }[why] || (f ? 'умерла' : 'умер');
   wordProof(S, a.group && S._g.get(a.group), why, [a], `${a.name} ${how}, потому что не ${f ? 'держалась' : 'держался'}`, a, { dead: a.id });
 }

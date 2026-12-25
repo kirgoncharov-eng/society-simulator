@@ -135,8 +135,8 @@ function live(i, YEARS) {
 if (process.send) process.on('message', ([k, i, y]) => { try { process.send({ r: k === 'walk' ? walks(i, y) : live(i, y) }); } catch (e) { process.send({ err: `${k} ${i}: ${e.stack}` }); } });
 else {
   const NUM = process.argv.slice(2).filter(x => /^\d+$/.test(x)), LIVES = +(NUM[0] || 6), YEARS = +(NUM[1] || 10), WALKS = +(NUM[2] || 9), only = arg('only') ? arg('only').split(',') : null, t = Date.now();
-  // (two worlds more for the widow: her rarest end needs a village without a groom, and nine worlds may have none)
-  const more1 = !only && WALKS >= 9 ? [3, 7].map(i => ['walk', i, ['widow']]) : [];
+  // (three worlds more for the widow: her rarest end needs a village without a groom, her rarest answer a rich hero at the harvest, and nine worlds may have neither)
+  const more1 = !only && WALKS >= 9 ? [3, 7, 10].map(i => ['walk', i, ['widow']]) : [];
   const jobs = [...Array(WALKS).keys()].map(i => ['walk', i, only]).concat(more1, [...Array(LIVES).keys()].map(i => ['live', i, YEARS])), R = [], kids = []; let next = 0;
   await new Promise((end, bad) => { for (let w = 0; w < Math.max(2, availableParallelism()); w++) {
     const p = fork(fileURLToPath(import.meta.url)); let cur; kids.push(p); p.on('error', () => {}); const more = () => (next < jobs.length ? p.send(cur = jobs[next++]) : p.kill());

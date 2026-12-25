@@ -42,11 +42,12 @@ const OATH_KINDS = {
   // Ш4: a vow said at a feast before everyone at the table (58-scenes-feast); given only there, never by a command
   vow: { word: 'обет при людях', group: 'vow', ready: true, cmd: false, inh: 'none',
     text: (S, o) => { const g = S._g.get(o.what.g), at = dateTo(o.due, S.climate), name = g ? g.name : o.what.gn;
-      return o.what.do === 'house' ? `поставить свою избу до ${at}` : `внести ${fmtM(o.what.v)} зерна в общий амбар${name ? ` «${name}»` : ''} до ${at}`; },
+      return o.what.do === 'house' ? `поставить свою избу до ${at}` : o.what.do === 'beast' ? `взять ${o.what.acc} по кличке ${o.what.nick} до ${at}` : `внести ${fmtM(o.what.v)} зерна в общий амбар${name ? ` «${name}»` : ''} до ${at}`; },
     // a vow is kept by the deed itself: an own house raised; a villager pays his grain vow on its day if he can
     done(S, o) {
       const a = S._a.get(o.by); if (!a) return '';
       if (o.what.do === 'house') { return ownRoof(S, a) ? `${fem(a, 'поставил', 'поставила')} свою избу` : ''; }
+      if (o.what.do === 'beast') return woodsVow(S, o); // 58-woods
       // the village it was promised to is no more: there is no barn to carry the grain to, and nobody broke anything
       if (o.what.do === 'grain') { const g = S._g.get(o.what.g); if (!g || g.dead) { oathEnd(S, o, 'void', `деревни${o.what.gn ? ` «${o.what.gn}»` : ''}, которой обещано зерно, больше нет`); return ''; } }
       if (o.what.do === 'grain' && !(S.hero && S.hero.id === a.id) && S.tick >= o.due && a.wealth >= o.what.v + 2) {
@@ -240,7 +241,11 @@ function oathsDay(S) {
       else if (S.tick > o.due) oathEnd(S, o, 'kept', 'срок прошёл, тайну так и не выдали');
       continue;
     }
-    if (S.hero && o.by === S.hero.id) oathAsk(S, o); // «Срок слова» (58-oaths-due): it is never broken in silence
+    if (S.hero && o.by === S.hero.id) {
+      // his table is open (the winter, the evenings, the nine days): no question can reach him, so the term waits with him
+      if (S.hero.decide && tableOn(S) && o.due != null && o.due - S.tick <= OATH_ASK) o.due = S.tick + OATH_ASK + 1;
+      else oathAsk(S, o); // «Срок слова» (58-oaths-due): it is never broken in silence
+    }
     if (o.due != null && S.tick > o.due) oathEnd(S, o, K.lapse ? K.lapse[0] : 'broken', K.lapse ? K.lapse[1] : `срок был до ${dateTo(o.due, S.climate)}, а слово не сдержано`);
     if (o.st !== 'open') oathToHero(S, o);
   }
