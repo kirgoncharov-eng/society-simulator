@@ -101,6 +101,7 @@
         focusHeroYard({ force: true });
       }
     }
+    else if (e.code === 'KeyM' && !e.metaKey && !e.ctrlKey && !e.altKey) toggleHeroView();
     else if (e.key >= '1' && e.key <= '5' && !e.metaKey && !e.ctrlKey && !e.altKey) setLens(LENS_KEYS[+e.key - 1]);
     else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') toggleClean();
     else if ((e.key === 'p' || e.key === 'P' || e.key === 'з' || e.key === 'З') && !e.metaKey && !e.ctrlKey && !e.altKey) {

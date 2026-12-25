@@ -461,6 +461,7 @@ const CAMP_HUD = (() => {
     const clk = $('dayClock') && !$('dayClock').hidden ? $('dayClock').textContent : '';
     const is3d = typeof V3 !== 'undefined' && !!V3.on;
     const sndOn = !!$('villageSound')?.checked;
+    const atYard = typeof heroViewHome === 'function' && heroViewHome();
     const drawerClosed = document.body.classList.contains('drawer-closed');
     const activeTab = document.querySelector('.ptabs [data-p].on')?.dataset.p || 'hero';
     const isRoofTask = a.htask === 'roof' || S.hero.task === 'roof' || S.hero.task?.k === 'roof';
@@ -494,7 +495,7 @@ const CAMP_HUD = (() => {
       fallAlert ? `${fallAlert.by}:${fallAlert.now || ''}` : '',
       oathOpen, oathUrg ? `${oathUrg.id}:${oathUrg.dueIn}` : '',
       work.text, work.tip, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
-      drawerClosed, activeTab, menuOpen
+      drawerClosed, activeTab, menuOpen, atYard
     ].join('|');
 
     if (!force && key === campKey) return;
@@ -570,6 +571,10 @@ const CAMP_HUD = (() => {
           <span class="ctr-txt"><b>Год ${yr}</b> · ${esc(sName)}${clk ? ` <small>${esc(clk)}</small>` : ''}</span>
         </div>
         <div class="ctr-tools">
+          <button type="button" class="ctr-btn ctr-eye" data-camp="eye" title="${atYard ? 'Показать весь остров (клавиша M)' : 'Вернуться к своему двору (клавиша C)'}">
+            <svg viewBox="0 0 24 24" aria-hidden="true">${atYard ? '<path d="M3 17c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0"/><path d="M5 13l4-6 3 4 2-2 4 4"/>' : '<path d="M4 11l8-6 8 6M6 10v9h12v-9M10 19v-5h4v5"/>'}</svg>
+            <span>${atYard ? 'Остров' : 'Двор'}</span>
+          </button>
           <button type="button" class="ctr-btn" data-camp="toggle3d" title="Переключить вид 2D / 3D">${is3d ? '3D' : '2D'}</button>
           <button type="button" class="ctr-btn${sndOn ? ' on' : ''}" data-camp="sound" title="Звуки деревни и природы">
             <svg viewBox="0 0 24 24" aria-hidden="true">${sndOn
@@ -944,6 +949,7 @@ const CAMP_HUD = (() => {
           openDrawerTab(act.slice(5), false);
           return;
         }
+        if (act === 'eye') { toggleHeroView(); updateCampaignHud(true); return; }
         if (act === 'toggle3d') {
           if (typeof V3 !== 'undefined' && V3.on) $('v2d')?.click();
           else $('v3d')?.click();

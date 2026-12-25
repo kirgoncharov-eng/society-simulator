@@ -134,8 +134,7 @@ function stepVillageOrbit2D(now) {
   return true;
 }
 
-// ИВ4 «Камера у героя»: масштаб «Первой крыши» (деревня, люди и избы в одном кадре)
-const HERO_CAM_DIST = 420;
+// ИВ4 «Камера у героя»: в 3D камеру ставит 29-hero-view.js, здесь масштаб плоской карты
 const HERO_CAM_2D_Z = 2.5;
 
 // Pure read of S (never mutates world or rng): hero's yard (own house, lodger house, shelter, village home, or roaming band)
@@ -191,7 +190,7 @@ function focusHeroYard(opts = {}) {
   vt = { x: at.x, y: at.y, z: HERO_CAM_2D_Z };
   if (now || reduce) view = { ...vt };
   if (V3.on && V3.ready && V3.ctl) {
-    fly3D(at.x, at.y, now, HERO_CAM_DIST, false, true);
+    heroViewFly(at, now);
   } else if ($('camZoom')) {
     $('camZoom').value = Math.round(100 * Math.log(vt.z) / Math.log(5));
   }

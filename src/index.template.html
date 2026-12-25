@@ -1466,6 +1466,7 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
   font:600 12px Inter,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
 }
 .ctr-btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ctr-eye{gap:5px}
 .ctr-btn:hover{background:rgba(164,122,58,.14);color:#241a10}
 .ctr-btn.on{background:linear-gradient(180deg,#ecd086,#d5a852);border-color:#966820;color:#241809}
 .ctr-menu{
@@ -1759,6 +1760,7 @@ body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen
   .camp-top-right{top:8px;left:8px;right:8px;justify-content:space-between}
   .ctr-date{padding:3px 9px;font-size:12px;min-height:32px}
   .ctr-date b{font-size:13px}
+  .ctr-eye span{display:none}
   .camp-top{top:46px;left:8px;right:8px;transform:none;align-items:flex-start;max-width:none}
   .cr-banner{padding:3px 12px;font-size:13.5px;min-height:28px;max-width:calc(100vw - 20px)}
   .cr-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65vw}
@@ -2492,6 +2494,21 @@ button.ft-node:hover{transform:translateY(-1px);border-color:#966820!important;b
 .hr-thin{display:inline-block;padding:0 5px;border-radius:4px;background:rgba(196,144,44,.2);color:#6e490d;font-size:10.5px;font-weight:600}
 .ds-pins{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:18}
 .ds-pins[hidden]{display:none}
+.vm-box{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:19}
+.vm-box[hidden],.vm-tag[hidden]{display:none}
+.vm-tag{
+  position:absolute;left:0;top:0;pointer-events:auto;display:inline-flex;align-items:center;gap:7px;padding:5px 12px 5px 9px;border-radius:8px;
+  background:linear-gradient(180deg,#fdf6e3,#efdfb8);border:1.5px solid #8b6424;color:#2a1d0e;box-shadow:0 5px 16px rgba(28,18,6,.36),inset 0 1px 0 rgba(255,253,246,.9);
+  font:600 13px/1.2 "Source Serif 4",Georgia,serif;white-space:nowrap;animation:vm-in .45s ease-out both;transition:opacity .45s ease;
+}
+button.vm-tag{cursor:pointer}
+.vm-tag svg{width:16px;height:16px;flex-shrink:0;stroke:#8b5d19;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.vm-tag.is-death{background:linear-gradient(180deg,#efece4,#d9d3c4);border-color:#5f5a50}
+.vm-tag.is-death svg{stroke:#4c473e}
+.vm-tag.is-wedding,.vm-tag.is-birth{border-color:#a5721c}
+.vm-tag.is-out{opacity:0}
+@keyframes vm-in{from{opacity:0;margin-top:10px}to{opacity:1;margin-top:0}}
+@media (prefers-reduced-motion:reduce){.vm-tag{animation:none;transition:none}}
 .ds-pin{
   position:absolute;transform:translate(-50%,-115%);pointer-events:auto;cursor:pointer;
   display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:999px;
