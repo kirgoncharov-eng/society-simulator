@@ -1491,6 +1491,7 @@ body.campaign.talk .camp-hero-card{visibility:hidden}
   font:600 12px Inter,system-ui,sans-serif;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
 }
 .ctr-btn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ctr-eye{gap:5px}
 .ctr-btn:hover{background:rgba(164,122,58,.14);color:#241a10}
 .ctr-btn.on{background:linear-gradient(180deg,#ecd086,#d5a852);border-color:#966820;color:#241809}
 .ctr-menu{
@@ -1784,6 +1785,7 @@ body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen
   .camp-top-right{top:8px;left:8px;right:8px;justify-content:space-between}
   .ctr-date{padding:3px 9px;font-size:12px;min-height:32px}
   .ctr-date b{font-size:13px}
+  .ctr-eye span{display:none}
   .camp-top{top:46px;left:8px;right:8px;transform:none;align-items:flex-start;max-width:none}
   .cr-banner{padding:3px 12px;font-size:13.5px;min-height:28px;max-width:calc(100vw - 20px)}
   .cr-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:65vw}
@@ -2517,6 +2519,21 @@ button.ft-node:hover{transform:translateY(-1px);border-color:#966820!important;b
 .hr-thin{display:inline-block;padding:0 5px;border-radius:4px;background:rgba(196,144,44,.2);color:#6e490d;font-size:10.5px;font-weight:600}
 .ds-pins{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:18}
 .ds-pins[hidden]{display:none}
+.vm-box{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:19}
+.vm-box[hidden],.vm-tag[hidden]{display:none}
+.vm-tag{
+  position:absolute;left:0;top:0;display:inline-flex;align-items:center;gap:7px;padding:5px 12px 5px 9px;border-radius:8px;
+  background:linear-gradient(180deg,#fdf6e3,#efdfb8);border:1.5px solid #8b6424;color:#2a1d0e;box-shadow:0 5px 16px rgba(28,18,6,.36),inset 0 1px 0 rgba(255,253,246,.9);
+  font:600 13px/1.2 "Source Serif 4",Georgia,serif;white-space:nowrap;animation:vm-in .45s ease-out both;transition:opacity .45s ease;
+}
+button.vm-tag{cursor:pointer;pointer-events:auto}
+.vm-tag svg{width:16px;height:16px;flex-shrink:0;stroke:#8b5d19;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.vm-tag.is-death{background:linear-gradient(180deg,#efece4,#d9d3c4);border-color:#5f5a50}
+.vm-tag.is-death svg{stroke:#4c473e}
+.vm-tag.is-wedding,.vm-tag.is-birth{border-color:#a5721c}
+.vm-tag.is-out{opacity:0}
+@keyframes vm-in{from{opacity:0;margin-top:10px}to{opacity:1;margin-top:0}}
+@media (prefers-reduced-motion:reduce){.vm-tag{animation:none;transition:none}}
 .ds-pin{
   position:absolute;transform:translate(-50%,-115%);pointer-events:auto;cursor:pointer;
   display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border-radius:999px;
@@ -3366,7 +3383,7 @@ body:is(.winter-on,.woo-town) .plate{position:fixed!important;inset:0;width:100v
 body.stage-on .top,body.stage-on .panes,body.stage-on #campHud,body.stage-on .hud-chrome,body.stage-on .cardbox,body.stage-on .plate>:not(canvas):not(.focus){visibility:hidden!important;pointer-events:none!important}
 #stage{z-index:85;pointer-events:none}#stage[hidden]{display:none}#stage::after{content:"";position:absolute;inset:0;background:#0a0d14;opacity:0;transition:opacity .5s}body.stage-dark #stage::after{opacity:1}
 body.stage-on #focus.focus{position:fixed;left:auto!important;right:16px!important;top:16px!important;bottom:auto!important;transform:none!important;width:min(430px,43vw)!important;max-width:none!important;max-height:calc(100svh - 32px)!important;overflow:auto;z-index:90;animation:sgIn .5s ease-out}@keyframes sgIn{from{opacity:0;translate:26px 0}}body.stage-dark #focus{opacity:.25;transition:opacity .4s}
-body.stage-film #focus.focus{visibility:hidden!important;pointer-events:none!important}#stage>.sg-cap{position:absolute;left:50%;bottom:24px;translate:-50% 0;display:flex;align-items:center;gap:16px;max-width:calc(100% - 32px);padding:10px 12px 10px 22px;border-radius:14px;background:var(--p2);color:var(--ink,#2c241b);font:600 20px/1.3 "Source Serif 4",Georgia,serif;box-shadow:0 8px 28px rgba(10,8,4,.4)}.wn .wn-tok.sg-tag{width:auto}.sg-cap.in b{animation:sgSay .4s cubic-bezier(.2,1.4,.4,1)}.sg-cap button{pointer-events:auto;min-height:44px;padding:0 16px;border:1px solid rgba(120,96,56,.45);border-radius:9px;background:transparent;color:inherit;font:500 15px Inter,system-ui,sans-serif;cursor:pointer}
+body.stage-film #focus.focus{visibility:hidden!important;pointer-events:none!important}#stage>.sg-cap{position:absolute;left:50%;bottom:24px;translate:-50% 0;display:flex;align-items:center;justify-content:space-between;gap:16px;width:min(660px,calc(100% - 32px));box-sizing:border-box;padding:10px 12px 10px 22px;border-radius:14px;background:var(--p2);color:var(--ink,#2c241b);font:600 20px/1.3 "Source Serif 4",Georgia,serif;box-shadow:0 8px 28px rgba(10,8,4,.4)}.wn .wn-tok.sg-tag{width:auto}.sg-cap.in b{animation:sgSay .4s cubic-bezier(.2,1.4,.4,1)}.sg-cap button{pointer-events:auto;min-height:44px;padding:0 16px;border:1px solid rgba(120,96,56,.45);border-radius:9px;background:transparent;color:inherit;font:500 15px Inter,system-ui,sans-serif;cursor:pointer}
 body.stage-on .cm-event .cm-scene-wrap,body.stage-on .cm-event [data-cm-ev-map],body.stage-on .sc-modal .sc-faces,body.stage-on .sc-modal [data-scene-village]{display:none}
 .wn .wn-tok.sg-lead:has(.sg-say){width:250px}.sg-say{display:block;position:relative;max-width:250px;margin-bottom:13px;padding:9px 14px;border-radius:14px;background:#fffdf6;color:#2c2116;font:600 16.5px/1.32 "Source Serif 4",Georgia,serif;text-align:center;quotes:none;box-shadow:0 6px 22px rgba(10,8,4,.35);animation:sgSay .45s .35s cubic-bezier(.2,1.4,.4,1) backwards}.sg-say::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top-color:#fffdf6}@keyframes sgSay{from{opacity:0;transform:scale(.6) translateY(16px)}}
 .sg-end .sg-out{margin:4px 0 8px;font:500 19px/1.42 "Source Serif 4",Georgia,serif;color:#2c241b}.sg-chips{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:7px}.sg-chips li{display:flex;align-items:center;gap:10px;padding:7px 11px;border-radius:10px;background:rgba(255,255,255,.55);border-left:4px solid #a08a62;font-size:14.5px;line-height:1.3}.sg-chips li.yes{border-color:#3f7f55}.sg-chips li.no{border-color:#a8452f}.life-names{display:grid;gap:8px;margin:12px 0 4px}.life-names p{margin:0;font-size:15.5px;line-height:1.45}.life-names button{display:grid;gap:2px;text-align:left;padding:9px 14px;min-height:44px}.life-names button small{font-weight:400;opacity:.8;font-size:13px;line-height:1.35}.sg-chips li.turn{font-size:16.5px;padding:10px 12px;background:rgba(255,255,255,.8);border-left-width:6px}.sg-chips li.turn .wn-por{width:52px;height:52px}.sg-chips .wn-por{display:block;width:40px;height:40px;border-radius:50%;overflow:hidden;flex:none}
@@ -42961,14 +42978,14 @@ function makeShrubGeo3D(T) {
 }
 
 // Lush meadow grass & wildflower cluster (трава и полевые цветы)
-function makeWildflowerTuftGeo3D(T) {
+function makeWildflowerTuftGeo3D(T, dry = false) { // dry: under the snow only the stems are left
   const m = leafMesh3D(T), r = leafRandom3D(29), up = new T.Vector3(0, 1, 0), g = new T.Color(), f = new T.Color();
   for (let i = 0; i < 11; i++) { // thin stems that bend outward; five of them carry a small flower
     const a = i / 11 * 6.283 + r() * 0.5, d = new T.Vector3(Math.cos(a), 0, Math.sin(a)), s = new T.Vector3(-d.z, 0, d.x), flower = i % 2 === 0, h = flower ? 0.78 + r() * 0.42 : 0.42 + r() * 0.34, lean = 0.16 + r() * 0.26, w = flower ? 0.022 : 0.05;
     const p0 = d.clone().multiplyScalar(0.10 + r() * 0.16).setY(-0.06), p1 = p0.clone().addScaledVector(d, lean * 0.4).setY(h * 0.55), p2 = p0.clone().addScaledVector(d, lean).setY(h); g.set(i % 3 ? 0x93a860 : 0x7a9150);
     const A = m.vert(p0.clone().addScaledVector(s, w), up, g, 0.72), B = m.vert(p0.clone().addScaledVector(s, -w), up, g, 0.72), C = m.vert(p1.clone().addScaledVector(s, w * 0.9), up, g, 0.95), D = m.vert(p1.clone().addScaledVector(s, -w * 0.9), up, g, 0.95), E = m.vert(p2, up, g, 1.15);
     m.both(A, B, C); m.both(B, D, C); m.both(C, D, E);
-    if (!flower) continue;
+    if (!flower || dry) continue;
     f.set([0xfff8e4, 0xf6ce4c, 0xf4eee0, 0xf8dc86, 0xc9d3ea, 0xfff3d0][i / 2 | 0]); const q = 0.085 + r() * 0.035, heart = m.vert(p2.clone().setY(h + 0.03), up, g.set(0xc98f2c), 1), P = Array.from({ length: 7 }, (_, k) => { const b = k / 7 * 6.283; return m.vert(p2.clone().add(new T.Vector3(Math.cos(b) * q, 0.012 + Math.cos(b - a) * q * -0.35, Math.sin(b) * q)), up, f, 0.96 + 0.08 * (k % 2)); });
     for (let k = 0; k < 7; k++) m.both(heart, P[k], P[(k + 1) % 7]);
   }
@@ -45191,6 +45208,9 @@ function watchTarget() {
 }
 
 function followedPlace() {
+  if (V3.on && HV.hand) return null; // the player is moving the view himself
+  const yard = typeof heroViewPlace === 'function' && heroViewPlace();
+  if (yard) return yard;
   if (!follow) return null;
   if (followVillage != null) return S._g.get(followVillage)?.home || null;
   if (typeof heroOn === 'function' && heroOn() && sel === S.hero.id && !dayWatch && typeof heroYardTarget === 'function') {
@@ -51383,8 +51403,7 @@ function stepVillageOrbit2D(now) {
   return true;
 }
 
-// ИВ4 «Камера у героя»: масштаб «Первой крыши» (деревня, люди и избы в одном кадре)
-const HERO_CAM_DIST = 420;
+// ИВ4 «Камера у героя»: в 3D камеру ставит 29-hero-view.js, здесь масштаб плоской карты
 const HERO_CAM_2D_Z = 2.5;
 
 // Pure read of S (never mutates world or rng): hero's yard (own house, lodger house, shelter, village home, or roaming band)
@@ -51440,7 +51459,7 @@ function focusHeroYard(opts = {}) {
   vt = { x: at.x, y: at.y, z: HERO_CAM_2D_Z };
   if (now || reduce) view = { ...vt };
   if (V3.on && V3.ready && V3.ctl) {
-    fly3D(at.x, at.y, now, HERO_CAM_DIST, false, true);
+    heroViewFly(at, now);
   } else if ($('camZoom')) {
     $('camZoom').value = Math.round(100 * Math.log(vt.z) / Math.log(5));
   }
@@ -51605,6 +51624,272 @@ function appendPersonLabels3D(W0, w, h, placed3D, out, hit3D) {
     out.push(`<span class="l3person" style="left:${sx.toFixed(0)}px;top:${sy.toFixed(0)}px">${esc(a.name)}</span>`);
     shown++;
   }
+}
+/* ---------- Камера живёт у двора ---------- */
+// С высоты, где видна вся округа, деревня — пятнышко, а люди — точки. Поэтому в кампании камера стоит низко у двора
+// героя, лицом к деревне: двор ближе к зрителю, за ним соседние избы, поля и дорога. Весь остров — по кнопке.
+// Только показ: S и S.rng здесь не меняются.
+const HV_NEAR = 122;                 // двор и соседи в кадре, люди — фигуры, а не точки
+const HV_BAND = 152;                 // ватага без деревни: виден берег, по которому она идёт
+const HV_EL = 0.60;                  // высота взгляда над землёй, радианы (около 34°)
+const HV_TURN = [0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6, 0.8, -0.8, 1, -1]; // север остаётся вверху: поворот не больше 57°
+const HV = { key: '', world: null, kept: false, hand: null, turned: false, x: 0, y: 0, dx: 0, dy: 0, yaw: 0, dist: HV_NEAR };
+
+// a narrow window needs a step back to hold the same yard and its neighbours
+function heroViewDist(kind) {
+  const wide = V3.cam ? V3.cam.aspect : 1.6;
+  return (kind === 'band' ? HV_BAND : HV_NEAR) * Math.min(1.6, Math.max(1, Math.sqrt(1.5 / wide)));
+}
+// what of the village stands behind the yard when we look from this side, and what stands before it
+function heroViewSide(at, spots, trees, yaw, dist) {
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), half = Math.tan(V3.cam.fov * Math.PI / 360) * V3.cam.aspect * 0.8;
+  let seen = 0, ahead = 0, side = 0;
+  for (const p of spots) {
+    const dx = p.x - at.x, dz = p.y - at.y, f = dx * fx + dz * fz, s = dx * fz - dz * fx;
+    if (f < -30 || f > 170 || Math.abs(s) > (dist * 0.85 + f) * half) continue;
+    const w = 1 - Math.max(0, f) / 230; seen += w; ahead += w * f; side += w * s;
+  }
+  let shut = 0;
+  const y0 = Math.max(0, gh(at.x, at.y)), rise = Math.tan(HV_EL);
+  for (let r = 10; r < dist * 0.85; r += 8) if (gh(at.x - fx * r, at.y - fz * r) > y0 + r * rise - 2) shut += 1;
+  for (const t of trees) {
+    const dx = t.x - at.x, dz = t.z - at.y, r = -(dx * fx + dz * fz);
+    if (r > 5 && r < 30 && Math.abs(dx * fz - dz * fx) < 7) shut += 0.35;
+  }
+  return { yaw, seen, ahead: seen ? ahead / seen : 0, side: seen ? side / seen : 0,
+    score: (spots.length ? 5 * seen / spots.length : 0) - Math.min(4, shut) - Math.abs(yaw) * 1.1 };
+}
+// where the camera looks and from which side; counted once for a yard, again when the village has grown
+function heroView(at) {
+  const g = at.gid != null && S._g ? S._g.get(at.gid) : null, band = at.kind === 'band' || !g;
+  const houses = band ? [] : (g.houses || []).filter(h => !h.ruined), wide = V3.cam.aspect.toFixed(1);
+  const key = band ? `band/${S.hero.id}/${wide}` : [g.id, at.kind, at.hid ?? at.sid ?? '', Math.ceil(houses.length / 3), wide].join('/');
+  if (HV.world !== S.seed || HV.key !== key) {
+    const dist = heroViewDist(at.kind);
+    HV.world = S.seed; HV.key = key; HV.dist = dist; HV.dx = HV.dy = HV.yaw = 0;
+    if (!band && V3.heights) {
+      const near = p => Math.hypot(p.x - at.x, p.y - at.y) < 190;
+      const spots = houses.filter(h => h.id !== at.hid && near(h)).concat((g.builds || []).filter(b => b.state !== 'ruin' && near(b)));
+      const trees = (V3.treeSpots || []).filter(t => !t.isStump && Math.hypot(t.x - at.x, t.z - at.y) < 32);
+      let best = null;
+      for (const yaw of HV_TURN) { const v = heroViewSide(at, spots, trees, yaw, dist); if (!best || v.score > best.score + 0.05) best = v; }
+      const cut = (v, a, b) => Math.max(a, Math.min(b, v));
+      const f = cut(best.ahead * 0.5, 8, dist * 0.2), s = cut(best.side * 0.35, -dist * 0.1, dist * 0.1);
+      const fx = -Math.sin(best.yaw), fz = -Math.cos(best.yaw);
+      HV.yaw = best.yaw; HV.dx = fx * f + fz * s; HV.dy = fz * f - fx * s;
+    }
+  }
+  HV.x = at.x + HV.dx; HV.y = at.y + HV.dy;
+  return HV;
+}
+// the camera's place for a flight of 60-view3d: a unit vector from the target to the eye
+function heroViewEye(v = HV) {
+  return { x: Math.sin(v.yaw) * Math.cos(HV_EL), y: Math.sin(HV_EL), z: Math.cos(v.yaw) * Math.cos(HV_EL) };
+}
+function heroViewFly(at, now) {
+  const v = heroView(at);
+  fly3D(v.x, v.y, now, v.dist, false, heroViewEye(v));
+  HV.kept = true; HV.turned = false;
+}
+// The player's hand on the view: turning and coming nearer are done round the yard and keep it; the map moved aside
+// lets the yard go, and the view stays where it was put.
+const HV_PAN = [2, 4, 5]; // OrbitControls: pan, touch pan, two fingers
+function heroViewHand(down) {
+  const t = V3.ctl.target;
+  if (down) { if (!HV.hand) HV.hand = { x: t.x, z: t.z }; if (!HV_PAN.includes(V3.ctl.state)) HV.turned = true; return; }
+  const was = HV.hand; HV.hand = null;
+  const glide = V3.ctl._panOffset || { x: 0, z: 0 }; // with damping the rest of the way is still to come
+  if (was && Math.hypot(t.x + glide.x - was.x, t.z + glide.z - was.z) > V3.cam.position.distanceTo(t) * 0.05) { follow = false; HV.kept = false; }
+}
+// The camera stays at the yard until the player looks elsewhere himself. A new house, or a village that has grown,
+// moves it; the player's own zoom is left as it is.
+function heroViewPlace() {
+  if (!HV.kept || !V3.on || !V3.ready || dayWatch || typeof heroOn !== 'function' || !heroOn() || followVillage != null) return null;
+  if (follow && sel != null && sel !== S.hero.id) return null;
+  const at = heroYardTarget(S);
+  if (!at) return null;
+  const was = HV.key, far = V3.cam.position.distanceTo(V3.ctl.target), own = HV.turned || Math.abs(far - HV.dist) > HV.dist * 0.15;
+  const v = heroView(at);
+  if (v.key !== was && !own) heroViewFly(at);
+  return { x: v.x, y: v.y };
+}
+// «Остров» ⇄ «Двор»: one button and the key M
+function heroViewHome() {
+  return V3.on ? HV.kept : follow && !!S && !!S.hero && sel === S.hero.id;
+}
+function toggleHeroView() {
+  if (typeof heroOn !== 'function' || !heroOn()) return;
+  if (heroViewHome()) islandCamera(); else focusHeroYard({ force: true });
+}
+/* --- the trees between the eye and the yard bend out of the way --- */
+// While the camera stands at home, a tree that would hide the yard (or the band in the wood) sinks into the ground and
+// rises again when the view has left. The wood itself is untouched: only the instances drawn this moment.
+const HVT = { cut: new Map(), at: 0, last: 0 };
+function heroViewTrees(now) {
+  if (!V3.ready || !S || typeof townWoods !== 'function' || WTN.on || (typeof STG !== 'undefined' && STG.on)) return;
+  const home = HV.kept && !dayWatch && typeof heroOn === 'function' && heroOn();
+  if (!home && !HVT.cut.size) return;
+  const dt = Math.min(0.2, Math.max(0, (now - HVT.last) / 1000)); HVT.last = now;
+  if (now - HVT.at > 250) {
+    HVT.at = now;
+    for (const c of HVT.cut.values()) c.to = 1;
+    const at = home && heroYardTarget(S), p = V3.cam.position, d = at ? Math.hypot(p.x - at.x, p.z - at.y) : 0;
+    if (d > 20 && d < 260) {
+      const ux = (p.x - at.x) / d, uy = (p.z - at.y) / d, band = at.kind === 'band' || at.kind === 'village';
+      const rise = Math.max(0.2, (p.y - Math.max(0, gh(at.x, at.y))) / d), reach = Math.min(40, 14 / rise + 3), back = band ? -5 : 4, half = band ? 11 : 8;
+      for (const [mi, m] of townWoods().entries()) {
+        const A = m.instanceMatrix.array;
+        for (let i = 0; i < m.count; i++) {
+          const k = i * 16, x = A[k + 12] - at.x, y = A[k + 14] - at.y, a = x * ux + y * uy;
+          if (a < back || a > reach || Math.abs(y * ux - x * uy) > half) continue;
+          const id = mi * 1e6 + i, c = HVT.cut.get(id);
+          if (c) c.to = 0.02; else if (A[k + 5]) HVT.cut.set(id, { m, k, was: A.slice(k, k + 12), y: A[k + 5], s: 1, to: 0.02 });
+        }
+      }
+    }
+  }
+  const wet = new Set(), step = reduce ? 1 : dt * 3;
+  for (const [id, c] of HVT.cut) {
+    const A = c.m.instanceMatrix.array;
+    if (Math.abs(A[c.k + 5] - c.y) > 1e-4) { HVT.cut.delete(id); continue; } // the wood was drawn anew: this is another tree
+    if (c.s === c.to) continue;
+    c.s = c.to < c.s ? Math.max(c.to, c.s - step) : Math.min(c.to, c.s + step);
+    for (let q = 0; q < 12; q++) A[c.k + q] = c.was[q] * c.s;
+    c.y = A[c.k + 5]; wet.add(c.m);
+    if (c.s === 1 && c.to === 1) HVT.cut.delete(id);
+  }
+  for (const m of wet) m.instanceMatrix.needsUpdate = true;
+}
+/* ---------- Что случилось в деревне — на месте, где случилось ---------- */
+// Камера кампании живёт у двора (29-hero-view.js), а жизнь соседей шла молча: дни летят, и игрок не замечает, что за
+// плетнём родился ребёнок или умер старик. Над избой на несколько секунд встаёт короткая надпись. Всё берётся из
+// самого мира: сравниваются вчерашняя и сегодняшняя деревня героя. Только показ: S и S.rng здесь не меняются.
+const VM_LIFE = 5200, VM_MAX = 3;
+const VM = { world: null, tick: -1, was: null, list: [], el: null, n: 0 };
+const VM_ICON = {
+  birth: '<path d="M2.5 8.5h11M4 8.5c0 3 1.8 4.6 4 4.6s4-1.6 4-4.6M3 13.6h10"/><circle cx="8" cy="5.2" r="2"/>',
+  death: '<path d="M8 2.2c1.6 2 1.9 3 0 4.4-1.9-1.4-1.6-2.4 0-4.4zM6.3 7.6h3.4v6H6.3zM4.4 13.6h7.2"/>',
+  wedding: '<circle cx="6" cy="9" r="3.4"/><circle cx="10" cy="9" r="3.4"/>',
+  home: '<path d="M2 8l6-5 6 5M3.8 7v6.4h8.4V7M6.8 13.4V9.6h2.4v3.8"/>',
+  feast: '<path d="M8 14V5M8 5c-2-.2-2.8-1.4-2.6-3C7 2.2 8 3 8 5zM8 5c2-.2 2.8-1.4 2.6-3C9 2.2 8 3 8 5zM8 9c-2-.2-3-1.4-2.8-3M8 9c2-.2 3-1.4 2.8-3M8 12.4c-2-.2-3-1.4-2.8-3M8 12.4c2-.2 3-1.4 2.8-3"/>',
+  court: '<path d="M8 2.5v11M4.5 13.5h7M3 4.6h10M3 4.6L1.6 9h2.8zM13 4.6L11.6 9h2.8z"/>',
+  come: '<path d="M2 8h8M7 4.8L10.2 8 7 11.2M13 3v10"/>',
+  leave: '<path d="M3 3v10M6 8h8M11 4.8L14 8l-3 3.2"/>'
+};
+const VM_RANK = { death: 0, wedding: 1, birth: 2, leave: 3, come: 4, home: 5, court: 6, feast: 7 };
+const VM_HOUSE = { hut: 'Новая землянка', house: 'Новая изба', long: 'Новый длинный дом', hall: 'Новые хоромы' };
+const VM_BUILD = { granary: 'Готов амбар', well: 'Готов колодец', workshop: 'Готова мастерская', smithy: 'Готова кузня', shrine: 'Готово святилище', bridge: 'Готов мост',
+  palisade: 'Готов частокол', pier: 'Готова пристань', kiln: 'Готова гончарная печь', saltern: 'Готова солеварня', bloomery: 'Готов горн', haybarn: 'Готов сенник', mill: 'Готова мельница', bath: 'Готова баня' };
+
+// he, she: what the village says of those who did not die at home
+const VM_LOST = { emigr: ['уплыл за море', 'уплыла за море'], lostAtSea: ['не вернулся с моря', 'не вернулась с моря'], drown: ['утонул', 'утонула'], war: ['погиб в бою', 'погибла в бою'], killed: ['убит', 'убита'] };
+const vmCase = (p, padezh) => SIM.nameCase({ name: p.name, sex: p.sex }, padezh);
+const vmYears = n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'год' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? 'года' : 'лет'}`;
+// yesterday's village: who lived in it, where, what stood
+function vmLook(W0, g) {
+  const homes = new Map((g.houses || []).filter(h => !h.ruined).map(h => [h.id, h])), people = new Map();
+  for (const id of g.members) {
+    const a = W0._a.get(id); if (!a) continue;
+    const h = homes.get(a.house) || g.home;
+    people.set(id, { id, name: a.name, sex: a.sex, age: a.age, spouse: a.spouse, x: h.x, y: h.y });
+  }
+  const kids = new Map(); for (const k of W0.kids || []) if (k.g === g.id) kids.set(`${k.t}/${k.mo}`, k);
+  const up = b => { const k = normalizeBuildState(b); return k === 'standing' || k === 'worn'; };
+  return { g: g.id, people, kids, homes: new Map([...homes].filter(e => up(e[1]))), builds: new Map((g.builds || []).filter(up).map(b => [b.id ?? `${b.kind}/${Math.round(b.x)}/${Math.round(b.y)}`, b])),
+    ev: W0.evId || 0, tick: W0.tick };
+}
+// what has changed since then, in the words of a neighbour
+function vmChanges(W0, was, now, me) {
+  const out = [], add = (k, text, at, id, low = 0) => out.push({ k, text, x: at.x, y: at.y, id: id || null, low });
+  const wed = new Set();
+  for (const [id, p] of now.people) {
+    const q = was.people.get(id), s = p.spouse && W0._a.get(p.spouse);
+    if (!q || !s || q.spouse === p.spouse || wed.has(s.id)) continue;
+    wed.add(id); wed.add(s.id);
+    const o = id === me ? s : s.id === me ? p : null;
+    add('wedding', o ? `Ваша свадьба: ${o.name}` : `Свадьба: ${p.name} и ${s.name}`, p, id);
+  }
+  for (const [id, p] of was.people) {
+    if (now.people.has(id)) continue;
+    const a = W0._a.get(id);
+    if (a) {
+      const g = a.group && W0._g.get(a.group);
+      if (!wed.has(id)) add('leave', `${p.name} ${p.sex === 'f' ? 'ушла' : 'ушёл'}${g && g.home ? ` в «${g.name}»` : ' из деревни'}`, p, id);
+    } else {
+      const why = W0.shades && W0.shades[id] && W0.shades[id].why, how = VM_LOST[why], f = p.sex === 'f' ? 1 : 0;
+      add(why === 'emigr' ? 'leave' : 'death', how ? `${p.name} ${how[f]}` : `${f ? 'Умерла' : 'Умер'} ${p.name}, ${vmYears(Math.floor(p.age))}`, p, null);
+    }
+  }
+  for (const [key, k] of was.kids) { // a child that is gone and has not grown up; the hero's own has a scene of its own
+    if (now.kids.has(key) || (now.tick - k.t) / 360 >= 14.9 || k.mo === me || k.fa === me || (W0.kids || []).some(o => o.t === k.t && o.mo === k.mo)) continue;
+    const mo = now.people.get(k.mo) || now.people.get(k.fa);
+    if (mo) { add('death', `У ${vmCase(mo, 'genitive')} ${k.sex === 'f' ? 'умерла дочь' : 'умер сын'}`, mo, mo.id); out[out.length - 1].kid = true; }
+  }
+  for (const [key, k] of now.kids) {
+    if (was.kids.has(key) || k.t <= was.tick - 1) continue;
+    const mo = now.people.get(k.mo) || now.people.get(k.fa); if (!mo) continue;
+    add('birth', `${k.mo === me || k.fa === me ? 'У вас' : `У ${vmCase(mo, 'genitive')}`} ${k.sex === 'f' ? 'родилась дочь' : 'родился сын'}`, mo, mo.id);
+  }
+  const strangers = [...now.people.values()].filter(p => !was.people.has(p.id) && !wed.has(p.id) && p.age >= 16);
+  if (strangers.length > 2) add('come', `Пришли переселенцы, ${strangers.length} ${strangers.length < 5 ? 'человека' : 'человек'}`, strangers[0]);
+  for (const [id, p] of now.people) {
+    if (was.people.has(id) || wed.has(id) || (strangers.length > 2 && p.age >= 16)) continue;
+    if (p.age < 16) add('come', `${p.name} ${p.sex === 'f' ? 'выросла' : 'вырос'}: теперь за ${p.sex === 'f' ? 'взрослую' : 'взрослого'}`, p, id);
+    else add('come', `В деревне ${p.sex === 'f' ? 'новая соседка' : 'новый сосед'}: ${p.name}`, p, id);
+  }
+  for (const [id, h] of now.homes) if (!was.homes.has(id) && VM_HOUSE[h.kind]) {
+    const o = now.people.get(h.owner) || now.people.get(h.forH);
+    add('home', o ? (o.id === me ? 'Ваша изба готова' : `${VM_HOUSE[h.kind]}: ${o.name}`) : VM_HOUSE[h.kind], h, o && o.id);
+  }
+  for (const [id, b] of now.builds) if (!was.builds.has(id) && VM_BUILD[b.kind]) add('home', VM_BUILD[b.kind], b);
+  for (const e of W0.events || []) {
+    if (e.id <= was.ev || e.x == null || !(e.gs || []).includes(now.g)) continue;
+    if (e.type === 'case' && (e.who || []).length > 1) {
+      const [p, q] = e.who.map(i => now.people.get(i)); if (p && q) add('court', `Судятся ${p.name} и ${q.name}`, e, p.id);
+    } else if (e.rite === 'feast') add('feast', 'Праздник урожая', e);
+  }
+  return out;
+}
+function vmStep(W0, now) {
+  const a = W0.hero && !W0.hero.dead && W0._a.get(W0.hero.id), g = a && a.group && W0._g.get(a.group);
+  if (!g || !g.home) { VM.was = null; VM.tick = W0.tick; VM.world = W0.seed; return; }
+  const look = vmLook(W0, g), was = VM.was, same = was && VM.world === W0.seed && was.g === g.id && W0.tick >= was.tick && W0.tick - was.tick <= 12;
+  VM.world = W0.seed; VM.tick = W0.tick; VM.was = look;
+  if (!same) { VM.list = []; return; }
+  const fresh = vmChanges(W0, was, look, a.id).sort((p, q) => VM_RANK[p.k] - VM_RANK[q.k]).slice(0, VM_MAX);
+  for (const m of fresh) VM.list.push({ ...m, key: ++VM.n, born: now });
+  while (VM.list.length > VM_MAX) VM.list.shift();
+}
+// each frame of the 3D village: the notices stand over their places
+function villageMoments(W0, now) {
+  let el = VM.el;
+  const on = typeof heroOn === 'function' && heroOn() && !dayWatch && !(typeof STG !== 'undefined' && STG.on) && !WTN.on && effectiveMode === 'days';
+  if (!on) { if (el && !el.hidden) { el.hidden = true; el.textContent = ''; } VM.was = null; VM.list = []; return; }
+  if (VM.tick !== W0.tick || VM.world !== W0.seed) vmStep(W0, now);
+  if (!VM.list.length) { if (el && el.firstChild) el.textContent = ''; return; }
+  if (!el) { el = VM.el = document.createElement('div'); el.className = 'vm-box'; el.setAttribute('aria-hidden', 'true'); $('dayScenePins').before(el); }
+  el.hidden = false;
+  const w = plate.clientWidth, h = plate.clientHeight, v = VM.v || (VM.v = new THREE.Vector3()), taken = [];
+  VM.list = VM.list.filter(m => now - m.born < VM_LIFE || (!playing && now - m.born < VM_LIFE * 3));
+  for (const m of VM.list) {
+    let n = m.node;
+    if (!n) {
+      n = m.node = document.createElement(m.id && W0._a.has(m.id) ? 'button' : 'span'); n.className = `vm-tag is-${m.k}`;
+      if (n.type !== undefined) { n.type = 'button'; n.dataset.dsVillager = m.id; n.tabIndex = -1; }
+      n.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${VM_ICON[m.k]}</svg><span>${esc(m.text)}</span>`; el.appendChild(n);
+      m.w = n.offsetWidth;
+      m.dodge = [...document.querySelectorAll('#dayScenePins:not([hidden])>*')].map(p => p.getBoundingClientRect());
+    }
+    v.set(m.x, Math.max(0, gh(m.x, m.y)) + 15, m.y).project(V3.cam);
+    const off = v.z > 1 || Math.abs(v.x) > 1.12 || v.y < -1.1 || v.y > 1.25;
+    n.hidden = off; if (off) continue;
+    const half = m.w / 2 + 10, x = Math.max(half, Math.min(w - half, (v.x + 1) / 2 * w)); let y = Math.max(104, (1 - v.y) / 2 * h);
+    for (let t = 0; t < 5; t++) { const r = [...(m.dodge || []), ...taken].find(r => x - half < r.right && x + half > r.left && y - 32 < r.bottom && y > r.top); if (!r) break; y = r.top - 6 > 104 ? r.top - 6 : r.bottom + 36; }
+    taken.push({ left: x - half, right: x + half, top: y - 32, bottom: y });
+    n.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
+    n.classList.toggle('is-out', now - m.born > VM_LIFE - 500);
+  }
+  for (const n of [...el.children]) if (!VM.list.some(m => m.node === n)) n.remove();
 }
 /* ---------- КМ11.4 Память построек, берег в разные годы и 3D-подсказки ---------- */
 // Pure view/rendering layer — reads S without mutating state.
@@ -62153,9 +62438,9 @@ function init3D() {
   V3.ctl.maxPolarAngle = 1.34; V3.ctl.minDistance = 22; V3.ctl.maxDistance = 3200; V3.ctl.update();
   V3.ctl.addEventListener('start', () => {
     if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
-    if (V3.dragging) { follow = false; V3.fly = null; }
+    V3.fly = null; heroViewHand(true);
   });
-  V3.ctl.addEventListener('end', syncCameraZoom);
+  V3.ctl.addEventListener('end', () => { heroViewHand(false); syncCameraZoom(); });
 
   // Subtle neutral IBL bounce on desktop so shadows under eaves & streets stay rich, never muddy black
   if (!isMob3 && T.PMREMGenerator && T.RoomEnvironment) {
@@ -62342,6 +62627,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   V3.hills = mk(boulders3D(T), lam(0xffffff, { vertexColors: true, map: yardSheet3D(T), side: T.DoubleSide }, 0.94), 1400, true, true);
   // Meadow flowers; the reeds of the banks stand in 18-nature-g6
   V3.flora = mk(makeWildflowerTuftGeo3D(T).scale(1.3, 1.25, 1.3), lam(0xffffff, { vertexColors: true }, 0.94), 2600, false, true);
+  V3.floraForms = [V3.flora.geometry, makeWildflowerTuftGeo3D(T, true).scale(1.3, 1.25, 1.3)];
 
   // Package 0 + Stage B2/B3/C2: Unified Building Model Kit (painted pools + snow shader)
   V3.kit = createBuildKit3D(T, V3.scene, isMob3);
@@ -62623,15 +62909,16 @@ function syncCameraZoom() {
   const distance = V3.cam.position.distanceTo(V3.ctl.target);
   range.value = Math.round(Math.max(0, Math.min(100, 100 * Math.log(max / distance) / Math.log(max / V3.ctl.minDistance))));
 }
+const FLY_EYE = { x: 0.07, y: 0.73, z: 0.68 }; // from the south, as the island lies on the map
 function fly3D(x, z, now, distance = 420, overview = false, reframe = false) {
   if (!V3.ctl) return;
-  V3.fly = { x, z, distance, overview, reframe };
+  V3.fly = { x, z, distance, overview, reframe }; HV.kept = false; // heroViewFly takes it back
   if (now || reduce) {
     const ty = overview ? 0 : Math.max(0, V3.heights ? gh(x, z) : 0);
-    const cx = x + distance * 0.07, cz = z + distance * 0.68;
+    const eye = reframe && reframe.y ? reframe : FLY_EYE, cx = x + distance * eye.x, cz = z + distance * eye.z;
     const floorY = V3.heights ? Math.max(WATER_Y + 8, gh(cx, cz) + 14) : 14;
     V3.ctl.target.set(x, ty, z);
-    V3.cam.position.set(cx, Math.max(ty + distance * 0.73, floorY), cz);
+    V3.cam.position.set(cx, Math.max(ty + distance * eye.y, floorY), cz);
     V3.ctl.update(); V3.fly = null; syncCameraZoom();
   }
 }
@@ -63393,7 +63680,7 @@ function rebuildStatic(W0, now) {
 
     // 3. Meadow wildflowers, grass tufts & woodland ferns (V3.flora, one draw call)
     if (V3.flora) {
-      let fi = 0;
+      let fi = 0; V3.flora.geometry = V3.floraForms[winter ? 1 : 0];
       const flCol = new THREE.Color();
       const meadowPal = winter
         ? [0x9aa4a2, 0x8b9694]
@@ -64051,7 +64338,8 @@ function render3D(now) {
   V3.projMat.multiplyMatrices(V3.cam.projectionMatrix, V3.cam.matrixWorldInverse);
   V3.frustum.setFromProjectionMatrix(V3.projMat);
 
-  const dt = Math.min(0.1, Math.max(0.004, (now - (V3.lastRender || now)) / 1000));
+  V3.frameMs = Math.max(4, now - (V3.lastRender || now));
+  const dt = Math.min(0.1, V3.frameMs / 1000);
   V3.lastRender = now;
 
   const maxB = V3.bodies ? V3.bodies.instanceMatrix.count : 1600;
@@ -64376,7 +64664,7 @@ function render3D(now) {
     const selA = sel != null ? W0._a.get(sel) : null;
     const selAct = selA && V3.actors ? V3.actors.get(selA.id) : null;
     const selD = selAct ? { x: selAct.x, y: selAct.z } : (selA ? D.get(selA.id) : null);
-    if (!selA || !selD || effectiveMode === 'centuries' || camDist < 85) { // in the yard the bonds are seen in the people, not in ribbons over their heads
+    if (!selA || !selD || effectiveMode === 'centuries' || camDist < 85 || (HV.kept && S.hero && selA.id === S.hero.id)) { // at his own yard the bonds are seen in the people, not in ribbons over their heads
       V3.bondArcs.visible = false;
       V3.bondArcKey = '';
     } else {
@@ -64626,13 +64914,15 @@ function render3D(now) {
   if (!orbiting && V3.fly) {
     const { x, z, distance, overview, reframe } = V3.fly, tg = V3.ctl.target, pos = V3.cam.position;
     const targetY = overview ? 0 : Math.max(0, gh(x, z));
-    const dx = x - tg.x, dz = z - tg.z, dy = targetY - tg.y, f0 = reduce ? 1 : 0.10;
+    const dx = x - tg.x, dz = z - tg.z, dy = targetY - tg.y, step = V3.frameMs;
+    // as fast on a slow machine and on a 120 Hz screen as at 60 frames a second
+    const f0 = reduce ? 1 : 1 - 0.9 ** Math.min(12, step * 0.06);
     const current = pos.distanceTo(tg), range = distance ?? current;
     tg.x += dx * f0; tg.y += dy * f0; tg.z += dz * f0;
     let error;
     if (overview || reframe) {
-      const gx = x + range * 0.07, gz = z + range * 0.68;
-      const baseY = overview ? range * 0.73 : targetY + range * 0.73;
+      const eye = reframe && reframe.y ? reframe : FLY_EYE, gx = x + range * eye.x, gz = z + range * eye.z;
+      const baseY = overview ? range * eye.y : targetY + range * eye.y;
       const floorY = !overview && V3.heights ? Math.max(WATER_Y + 8, gh(gx, gz) + 14) : 0;
       const gy = Math.max(baseY, floorY);
       pos.x += (gx - pos.x) * f0;
@@ -64646,6 +64936,7 @@ function render3D(now) {
     }
     if (Math.hypot(dx, dy, dz) < 2 && error < 3) { V3.fly = null; syncCameraZoom(); }
   }
+  heroViewTrees(now); villageMoments(W0, now);
   const windYaw = -V3.air.angle;
   const cloth = V3.villageCloth;
   cloth.count = Math.min(V3.villagePoles.length, cloth.instanceMatrix.count);
@@ -69035,7 +69326,7 @@ const DAY_SCENE = (() => {
           .replace(/^Ходите по дворам.*/i, 'Собирает своих');
       }
     }
-    return g && g.home ? 'Ваш герой' : g ? (g.led ? 'Ищет место' : 'Ищут берег') : h && h.guide ? 'Водит путников' : 'Без общины';
+    return g && g.home ? '' : g ? (g.led ? 'Ищет место' : 'Ищут берег') : h && h.guide ? 'Водит путников' : 'Без общины';
   }
 
   // СХ.4: gather up to 3 notable neighbors around the hero with what they do, KМ10 favor needs, and gathering stance
@@ -69207,7 +69498,7 @@ const DAY_SCENE = (() => {
         if (hx != null) {
           shownIds.add(h.id);
           parts.push(`<button type="button" class="ds-pin is-hero" data-ds-hero-pin style="left:${hx.toFixed(0)}px;top:${hsp.y.toFixed(0)}px" title="Центрировать камеру на вашем герое">
-            <i class="ds-pin-dot"></i><b>Вы · ${esc(h.name)}</b><span>${esc(heroSub)}</span>
+            <i class="ds-pin-dot"></i><b>Вы · ${esc(h.name)}</b>${heroSub ? `<span>${esc(heroSub)}</span>` : ''}
           </button>`);
         }
       }
@@ -69299,7 +69590,9 @@ const DAY_SCENE = (() => {
       const hh = (g.houses || []).find(x => x && x.id === h.house && !x.ruined);
       if (hh) {
         const ysp = projectWorld(hh.x, hh.y, 13.8);
-        if (ysp && ysp.y >= topSafe && ysp.y <= hPin - botSafe) {
+        const me = shownIds.has(h.id) && placedPins[0]; // the hero is at home: his own pin says it
+        const home = me && Math.abs(ysp?.x - (me.x1 + me.x2) / 2) < 95 && ysp.y > me.y1 - 24 && ysp.y < me.y2 + 40;
+        if (ysp && !home && ysp.y >= topSafe && ysp.y <= hPin - botSafe) {
           const yx = clampX(ysp.x, 118);
           let yy = ysp.y;
           const hitY = y => placedPins.some(r => yx + 62 > r.x1 && yx - 62 < r.x2 && y - 28 < r.y2 + 4 && y > r.y1 - 4);
@@ -71497,6 +71790,7 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
         focusHeroYard({ force: true });
       }
     }
+    else if (e.code === 'KeyM' && !e.metaKey && !e.ctrlKey && !e.altKey) toggleHeroView();
     else if (e.key >= '1' && e.key <= '5' && !e.metaKey && !e.ctrlKey && !e.altKey) setLens(LENS_KEYS[+e.key - 1]);
     else if (e.key === 'h' || e.key === 'H' || e.key === 'р' || e.key === 'Р') toggleClean();
     else if ((e.key === 'p' || e.key === 'P' || e.key === 'з' || e.key === 'З') && !e.metaKey && !e.ctrlKey && !e.altKey) {
@@ -72584,6 +72878,7 @@ const CAMP_HUD = (() => {
     const clk = $('dayClock') && !$('dayClock').hidden ? $('dayClock').textContent : '';
     const is3d = typeof V3 !== 'undefined' && !!V3.on;
     const sndOn = !!$('villageSound')?.checked;
+    const atYard = typeof heroViewHome === 'function' && heroViewHome();
     const drawerClosed = document.body.classList.contains('drawer-closed');
     const activeTab = document.querySelector('.ptabs [data-p].on')?.dataset.p || 'hero';
     const isRoofTask = a.htask === 'roof' || S.hero.task === 'roof' || S.hero.task?.k === 'roof';
@@ -72617,7 +72912,7 @@ const CAMP_HUD = (() => {
       fallAlert ? `${fallAlert.by}:${fallAlert.now || ''}` : '',
       oathOpen, oathUrg ? `${oathUrg.id}:${oathUrg.dueIn}` : '',
       work.text, work.tip, roof.text, famCount, toast, playing, ffOn, spKey, wKey, yr, sIdx, clk, is3d, sndOn,
-      drawerClosed, activeTab, menuOpen
+      drawerClosed, activeTab, menuOpen, atYard
     ].join('|');
 
     if (!force && key === campKey) return;
@@ -72693,6 +72988,10 @@ const CAMP_HUD = (() => {
           <span class="ctr-txt"><b>Год ${yr}</b> · ${esc(sName)}${clk ? ` <small>${esc(clk)}</small>` : ''}</span>
         </div>
         <div class="ctr-tools">
+          <button type="button" class="ctr-btn ctr-eye" data-camp="eye" title="${atYard ? 'Показать весь остров (клавиша M)' : 'Вернуться к своему двору (клавиша C)'}">
+            <svg viewBox="0 0 24 24" aria-hidden="true">${atYard ? '<path d="M3 17c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0"/><path d="M5 13l4-6 3 4 2-2 4 4"/>' : '<path d="M4 11l8-6 8 6M6 10v9h12v-9M10 19v-5h4v5"/>'}</svg>
+            <span>${atYard ? 'Остров' : 'Двор'}</span>
+          </button>
           <button type="button" class="ctr-btn" data-camp="toggle3d" title="Переключить вид 2D / 3D">${is3d ? '3D' : '2D'}</button>
           <button type="button" class="ctr-btn${sndOn ? ' on' : ''}" data-camp="sound" title="Звуки деревни и природы">
             <svg viewBox="0 0 24 24" aria-hidden="true">${sndOn
@@ -73067,6 +73366,7 @@ const CAMP_HUD = (() => {
           openDrawerTab(act.slice(5), false);
           return;
         }
+        if (act === 'eye') { toggleHeroView(); updateCampaignHud(true); return; }
         if (act === 'toggle3d') {
           if (typeof V3 !== 'undefined' && V3.on) $('v2d')?.click();
           else $('v3d')?.click();

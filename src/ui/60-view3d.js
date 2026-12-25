@@ -556,9 +556,9 @@ function init3D() {
   V3.ctl.maxPolarAngle = 1.34; V3.ctl.minDistance = 22; V3.ctl.maxDistance = 3200; V3.ctl.update();
   V3.ctl.addEventListener('start', () => {
     if (typeof stopVillageOrbit === 'function') stopVillageOrbit();
-    if (V3.dragging) { follow = false; V3.fly = null; }
+    V3.fly = null; heroViewHand(true);
   });
-  V3.ctl.addEventListener('end', syncCameraZoom);
+  V3.ctl.addEventListener('end', () => { heroViewHand(false); syncCameraZoom(); });
 
   // Subtle neutral IBL bounce on desktop so shadows under eaves & streets stay rich, never muddy black
   if (!isMob3 && T.PMREMGenerator && T.RoomEnvironment) {
@@ -745,6 +745,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   V3.hills = mk(boulders3D(T), lam(0xffffff, { vertexColors: true, map: yardSheet3D(T), side: T.DoubleSide }, 0.94), 1400, true, true);
   // Meadow flowers; the reeds of the banks stand in 18-nature-g6
   V3.flora = mk(makeWildflowerTuftGeo3D(T).scale(1.3, 1.25, 1.3), lam(0xffffff, { vertexColors: true }, 0.94), 2600, false, true);
+  V3.floraForms = [V3.flora.geometry, makeWildflowerTuftGeo3D(T, true).scale(1.3, 1.25, 1.3)];
 
   // Package 0 + Stage B2/B3/C2: Unified Building Model Kit (painted pools + snow shader)
   V3.kit = createBuildKit3D(T, V3.scene, isMob3);
@@ -1026,15 +1027,16 @@ function syncCameraZoom() {
   const distance = V3.cam.position.distanceTo(V3.ctl.target);
   range.value = Math.round(Math.max(0, Math.min(100, 100 * Math.log(max / distance) / Math.log(max / V3.ctl.minDistance))));
 }
+const FLY_EYE = { x: 0.07, y: 0.73, z: 0.68 }; // from the south, as the island lies on the map
 function fly3D(x, z, now, distance = 420, overview = false, reframe = false) {
   if (!V3.ctl) return;
-  V3.fly = { x, z, distance, overview, reframe };
+  V3.fly = { x, z, distance, overview, reframe }; HV.kept = false; // heroViewFly takes it back
   if (now || reduce) {
     const ty = overview ? 0 : Math.max(0, V3.heights ? gh(x, z) : 0);
-    const cx = x + distance * 0.07, cz = z + distance * 0.68;
+    const eye = reframe && reframe.y ? reframe : FLY_EYE, cx = x + distance * eye.x, cz = z + distance * eye.z;
     const floorY = V3.heights ? Math.max(WATER_Y + 8, gh(cx, cz) + 14) : 14;
     V3.ctl.target.set(x, ty, z);
-    V3.cam.position.set(cx, Math.max(ty + distance * 0.73, floorY), cz);
+    V3.cam.position.set(cx, Math.max(ty + distance * eye.y, floorY), cz);
     V3.ctl.update(); V3.fly = null; syncCameraZoom();
   }
 }
@@ -1796,7 +1798,7 @@ function rebuildStatic(W0, now) {
 
     // 3. Meadow wildflowers, grass tufts & woodland ferns (V3.flora, one draw call)
     if (V3.flora) {
-      let fi = 0;
+      let fi = 0; V3.flora.geometry = V3.floraForms[winter ? 1 : 0];
       const flCol = new THREE.Color();
       const meadowPal = winter
         ? [0x9aa4a2, 0x8b9694]
@@ -2454,7 +2456,8 @@ function render3D(now) {
   V3.projMat.multiplyMatrices(V3.cam.projectionMatrix, V3.cam.matrixWorldInverse);
   V3.frustum.setFromProjectionMatrix(V3.projMat);
 
-  const dt = Math.min(0.1, Math.max(0.004, (now - (V3.lastRender || now)) / 1000));
+  V3.frameMs = Math.max(4, now - (V3.lastRender || now));
+  const dt = Math.min(0.1, V3.frameMs / 1000);
   V3.lastRender = now;
 
   const maxB = V3.bodies ? V3.bodies.instanceMatrix.count : 1600;
@@ -2779,7 +2782,7 @@ function render3D(now) {
     const selA = sel != null ? W0._a.get(sel) : null;
     const selAct = selA && V3.actors ? V3.actors.get(selA.id) : null;
     const selD = selAct ? { x: selAct.x, y: selAct.z } : (selA ? D.get(selA.id) : null);
-    if (!selA || !selD || effectiveMode === 'centuries' || camDist < 85) { // in the yard the bonds are seen in the people, not in ribbons over their heads
+    if (!selA || !selD || effectiveMode === 'centuries' || camDist < 85 || (HV.kept && S.hero && selA.id === S.hero.id)) { // at his own yard the bonds are seen in the people, not in ribbons over their heads
       V3.bondArcs.visible = false;
       V3.bondArcKey = '';
     } else {
@@ -3029,13 +3032,15 @@ function render3D(now) {
   if (!orbiting && V3.fly) {
     const { x, z, distance, overview, reframe } = V3.fly, tg = V3.ctl.target, pos = V3.cam.position;
     const targetY = overview ? 0 : Math.max(0, gh(x, z));
-    const dx = x - tg.x, dz = z - tg.z, dy = targetY - tg.y, f0 = reduce ? 1 : 0.10;
+    const dx = x - tg.x, dz = z - tg.z, dy = targetY - tg.y, step = V3.frameMs;
+    // as fast on a slow machine and on a 120 Hz screen as at 60 frames a second
+    const f0 = reduce ? 1 : 1 - 0.9 ** Math.min(12, step * 0.06);
     const current = pos.distanceTo(tg), range = distance ?? current;
     tg.x += dx * f0; tg.y += dy * f0; tg.z += dz * f0;
     let error;
     if (overview || reframe) {
-      const gx = x + range * 0.07, gz = z + range * 0.68;
-      const baseY = overview ? range * 0.73 : targetY + range * 0.73;
+      const eye = reframe && reframe.y ? reframe : FLY_EYE, gx = x + range * eye.x, gz = z + range * eye.z;
+      const baseY = overview ? range * eye.y : targetY + range * eye.y;
       const floorY = !overview && V3.heights ? Math.max(WATER_Y + 8, gh(gx, gz) + 14) : 0;
       const gy = Math.max(baseY, floorY);
       pos.x += (gx - pos.x) * f0;
@@ -3049,6 +3054,7 @@ function render3D(now) {
     }
     if (Math.hypot(dx, dy, dz) < 2 && error < 3) { V3.fly = null; syncCameraZoom(); }
   }
+  heroViewTrees(now); villageMoments(W0, now);
   const windYaw = -V3.air.angle;
   const cloth = V3.villageCloth;
   cloth.count = Math.min(V3.villagePoles.length, cloth.instanceMatrix.count);

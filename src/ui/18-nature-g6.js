@@ -194,14 +194,14 @@ function makeShrubGeo3D(T) {
 }
 
 // Lush meadow grass & wildflower cluster (трава и полевые цветы)
-function makeWildflowerTuftGeo3D(T) {
+function makeWildflowerTuftGeo3D(T, dry = false) { // dry: under the snow only the stems are left
   const m = leafMesh3D(T), r = leafRandom3D(29), up = new T.Vector3(0, 1, 0), g = new T.Color(), f = new T.Color();
   for (let i = 0; i < 11; i++) { // thin stems that bend outward; five of them carry a small flower
     const a = i / 11 * 6.283 + r() * 0.5, d = new T.Vector3(Math.cos(a), 0, Math.sin(a)), s = new T.Vector3(-d.z, 0, d.x), flower = i % 2 === 0, h = flower ? 0.78 + r() * 0.42 : 0.42 + r() * 0.34, lean = 0.16 + r() * 0.26, w = flower ? 0.022 : 0.05;
     const p0 = d.clone().multiplyScalar(0.10 + r() * 0.16).setY(-0.06), p1 = p0.clone().addScaledVector(d, lean * 0.4).setY(h * 0.55), p2 = p0.clone().addScaledVector(d, lean).setY(h); g.set(i % 3 ? 0x93a860 : 0x7a9150);
     const A = m.vert(p0.clone().addScaledVector(s, w), up, g, 0.72), B = m.vert(p0.clone().addScaledVector(s, -w), up, g, 0.72), C = m.vert(p1.clone().addScaledVector(s, w * 0.9), up, g, 0.95), D = m.vert(p1.clone().addScaledVector(s, -w * 0.9), up, g, 0.95), E = m.vert(p2, up, g, 1.15);
     m.both(A, B, C); m.both(B, D, C); m.both(C, D, E);
-    if (!flower) continue;
+    if (!flower || dry) continue;
     f.set([0xfff8e4, 0xf6ce4c, 0xf4eee0, 0xf8dc86, 0xc9d3ea, 0xfff3d0][i / 2 | 0]); const q = 0.085 + r() * 0.035, heart = m.vert(p2.clone().setY(h + 0.03), up, g.set(0xc98f2c), 1), P = Array.from({ length: 7 }, (_, k) => { const b = k / 7 * 6.283; return m.vert(p2.clone().add(new T.Vector3(Math.cos(b) * q, 0.012 + Math.cos(b - a) * q * -0.35, Math.sin(b) * q)), up, f, 0.96 + 0.08 * (k % 2)); });
     for (let k = 0; k < 7; k++) m.both(heart, P[k], P[(k + 1) % 7]);
   }

@@ -1,6 +1,6 @@
 // ИВ4 «Камера у героя»: проверка камеры по умолчанию, кнопки «К герою», клавиши C (включая русскую раскладку),
 // выхода из дневной сцены, 2D-карты и всех видов жилья (своя изба, постой, шалаш, ватага без деревни) на 3 сидах.
-// Сначала node tools/build.mjs. Запуск: node tools/hero-camera-check.mjs
+// Сначала node tools/build.mjs. Запуск: node tools/hero-camera-check.mjs [5000|12919|20838|scene] (одна часть; без слова — всё)
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
@@ -9,9 +9,12 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const pageUrl = 'file://' + fileURLToPath(new URL('../dist/index.html', import.meta.url));
-const SEEDS = [5000, 12919, 20838];
-const MAX_TARGET_ERR = 18;   // допустимый зазор цели камеры от двора героя (ед. карты)
-const DIST_TOL = 0.20;       // ±20 % от расстояния в «Первой крыше»
+const ONLY = process.argv[2] || '';
+const SEEDS = [5000, 12919, 20838].filter(s => !ONLY || ONLY === String(s));
+// Камера живёт у двора (src/ui/29-hero-view.js): стоит низко и чуть впереди двора, лицом к деревне. Двор обязан быть
+// в свободной середине экрана: не под нижними карточками и не под верхней полосой.
+const MAX_TARGET_ERR = 40;   // цель камеры стоит между двором и деревней (ед. карты)
+const DIST = [100, 200];     // дальше люди рисуются простыми фигурами, ближе не видно соседей
 
 async function waitFor3D(page) {
   await page.waitForFunction(() => {
@@ -52,9 +55,12 @@ async function measure3D(page) {
     const elevRatio = (pos.y - tg.y) / Math.max(1, dist);
     const tState = window.__labTempo.state();
     return {
+      sewn: V3.sewnOn,
+      button: document.querySelector('[data-camp="eye"]')?.innerText.trim() || '',
       tick: S.tick,
       hero: S.hero?.id ?? null,
       yard,
+      target: { x: tg.x, z: tg.z },
       dist: +dist.toFixed(1),
       dxYard: +dxYard.toFixed(1),
       elevRatio: +elevRatio.toFixed(3),
@@ -70,10 +76,11 @@ async function measure3D(page) {
 function assertCameraFrame(m, refDist, label) {
   assert.ok(m.yard, `${label}: не определена точка двора героя`);
   assert.ok(m.dxYard <= MAX_TARGET_ERR, `${label}: цель камеры слишком далеко от двора (${m.dxYard} > ${MAX_TARGET_ERR})`);
-  const lo = refDist * (1 - DIST_TOL), hi = refDist * (1 + DIST_TOL);
-  assert.ok(m.dist >= lo && m.dist <= hi, `${label}: расстояние ${m.dist} вне коридора [${lo.toFixed(1)}, ${hi.toFixed(1)}] (эталон ${refDist})`);
-  assert.ok(m.proj && m.proj.nz <= 1 && Math.abs(m.proj.nx) <= 0.92 && Math.abs(m.proj.ny) <= 0.92,
-    `${label}: двор героя не в кадре (${JSON.stringify(m.proj)})`);
+  assert.ok(m.dist >= DIST[0] && m.dist <= DIST[1], `${label}: расстояние ${m.dist} вне коридора [${DIST}] (у «Первой крыши» ${refDist})`);
+  assert.ok(m.proj && m.proj.nz <= 1 && Math.abs(m.proj.nx) <= 0.35 && m.proj.ny <= 0.3 && m.proj.ny >= -0.6,
+    `${label}: двор героя не в свободной середине экрана (${JSON.stringify(m.proj)})`);
+  assert.ok(m.sewn, `${label}: люди нарисованы простыми фигурами, как издалека`);
+  assert.equal(m.button, 'Остров', `${label}: кнопка вида не предлагает остров`);
   assert.ok(m.elevRatio >= 0.45, `${label}: камера смотрит слишком полого (elevRatio=${m.elevRatio})`);
 }
 
@@ -100,10 +107,10 @@ const browser = await launchBrowser();
 
 try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true });
-  await ctx.addInitScript('window.Worker = undefined');
+  await ctx.addInitScript('window.Worker = undefined; window.__winterFast = "rough";'); // the picture is drawn small: the check looks at the place of the camera
 
   // 0. Эталон: «Первая крыша» (seed 5000, день 210)
-  let refDist = 420;
+  let refDist = 0;
   {
     const { page, errors } = await openSeedPage(ctx, 5000);
     await page.evaluate(() => window.__labTempo.title());
@@ -116,7 +123,6 @@ try {
     await waitFlySettled(page, 2600);
     const m = await measure3D(page);
     refDist = m.dist;
-    assert.ok(refDist >= 350 && refDist <= 490, `Первая крыша: неожиданное расстояние ${refDist}`);
     assertCameraFrame(m, refDist, 'Первая крыша');
     assert.deepEqual(errors, [], `Первая крыша: ошибки JS: ${errors.join('; ')}`);
     console.log(`REF Первая крыша (seed 5000, d${m.tick}): dist=${m.dist}, dxYard=${m.dxYard}, kind=${m.yard.kind}, proj=${JSON.stringify(m.proj)}`);
@@ -148,6 +154,7 @@ try {
     await waitFlySettled(page, 1800);
     const mIsl = await measure3D(page);
     assert.ok(mIsl.dist > 900, `seed ${seed}: «Весь остров» не отдалил камеру (dist=${mIsl.dist})`);
+    assert.equal(mIsl.button, 'Двор', `seed ${seed}: с острова кнопка не зовёт домой`);
     await page.locator('button.chc-port[data-camp="follow"]').click();
     await waitFlySettled(page);
     const mFollow0 = await measure3D(page);
@@ -215,7 +222,27 @@ try {
       assert.equal(mKey.playing, false, `seed ${seed} ${cand.tag}: клавиша C нарушила паузу`);
     }
 
-    // 1d. Проверка 2D-карты на том же герое (кнопка 3D/2D в HUD кампании)
+    // 1d. Кнопка «Остров» ⇄ «Двор» и клавиша M; повернул — двор остаётся в кадре, отвёл карту — камера не возвращается без спроса
+    await page.locator('[data-camp="eye"]').click();
+    await waitFlySettled(page, 1800);
+    assert.ok((await measure3D(page)).dist > 900, `seed ${seed}: кнопка «Остров» не показала остров`);
+    await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ь', code: 'KeyM', bubbles: true, cancelable: true })));
+    await waitFlySettled(page);
+    assertCameraFrame(await measure3D(page), refDist, `seed ${seed} клавиша M вернула к двору`);
+    const drag = async button => { await page.mouse.move(640, 330); await page.mouse.down({ button }); await page.mouse.move(720, 390, { steps: 4 }); await page.mouse.up({ button }); await page.waitForTimeout(500); };
+    await drag('left');
+    const turned = await measure3D(page);
+    assert.ok(turned.dxYard <= MAX_TARGET_ERR && turned.button === 'Остров', `seed ${seed}: поворот вида увёл камеру от двора (${turned.dxYard}, «${turned.button}»)`);
+    await drag('right');
+    await page.waitForTimeout(500);
+    const away = await page.evaluate(() => ({ x: window.__v3().ctl.target.x, z: window.__v3().ctl.target.z }));
+    assert.ok(Math.hypot(away.x - turned.target.x, away.z - turned.target.z) > 5, `seed ${seed}: карта не сдвинулась`);
+    await page.evaluate(() => window.__labAdvance(3)); await page.waitForTimeout(700);
+    const still = await page.evaluate(() => ({ x: window.__v3().ctl.target.x, z: window.__v3().ctl.target.z }));
+    assert.ok(Math.hypot(still.x - away.x, still.z - away.z) < 6, `seed ${seed}: камера сама ушла от места, куда её поставил игрок`);
+    assert.equal((await measure3D(page)).button, 'Двор', `seed ${seed}: игрок отвёл камеру, а кнопка не зовёт к двору`);
+
+    // 1e. Проверка 2D-карты на том же герое (кнопка 3D/2D в HUD кампании)
     await page.locator('button[data-camp="toggle3d"]').click();
     await page.waitForTimeout(200);
     await page.evaluate(() => document.getElementById('camIsland').click());
@@ -250,12 +277,12 @@ try {
     await page.close();
   }
 
-  for (const need of ['band', 'shelter', 'lodge', 'house']) {
+  if (!ONLY) for (const need of ['band', 'shelter', 'lodge', 'house']) {
     assert.ok(seenKinds.has(need), `не проверен тип жилья: ${need} (проверены: ${[...seenKinds].join(', ')})`);
   }
 
   // 2. Выход из дневной сцены («Утро Рохи», seed 5000): камера возвращается на двор, не остаётся в лесу
-  {
+  if (!ONLY || ONLY === 'scene') {
     const { page, errors } = await openSeedPage(ctx, 5000);
     await page.evaluate(() => window.__labDayScene({ paused: true }));
     await page.waitForFunction(() => !!document.querySelector('[data-ds-exit-day]'), { timeout: 25000 });
