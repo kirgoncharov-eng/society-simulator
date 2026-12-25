@@ -27089,7 +27089,7 @@ const callLuggage = r => (r.k ? 'узлы, дети, горшок в сетке'
 
 /* 1. Who is ready to come */
 sceneAdd({
-  key: 'call.come', follow: true, now: true, days: 8, who: 'A', far: ['A', 'B'],
+  key: 'call.come', over: true, follow: true, now: true, days: 8, who: 'A', far: ['A', 'B'],
   when(S, a) {
     const C = callOf(S); if (!C || !C.due || S.tick < C.due) return null; const g = S._g.get(C.g);
     if (!g || g.dead || g.leader !== a.id || a.group !== g.id || S.tick > C.due + 60) { C.due = 0; return null; }
