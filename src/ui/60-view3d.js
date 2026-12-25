@@ -745,6 +745,7 @@ if (uRainWet > 0.01 && vGndWPos.y > -3.2) {
   V3.hills = mk(boulders3D(T), lam(0xffffff, { vertexColors: true, map: yardSheet3D(T), side: T.DoubleSide }, 0.94), 1400, true, true);
   // Meadow flowers; the reeds of the banks stand in 18-nature-g6
   V3.flora = mk(makeWildflowerTuftGeo3D(T).scale(1.3, 1.25, 1.3), lam(0xffffff, { vertexColors: true }, 0.94), 2600, false, true);
+  V3.floraForms = [V3.flora.geometry, makeWildflowerTuftGeo3D(T, true).scale(1.3, 1.25, 1.3)];
 
   // Package 0 + Stage B2/B3/C2: Unified Building Model Kit (painted pools + snow shader)
   V3.kit = createBuildKit3D(T, V3.scene, isMob3);
@@ -1797,7 +1798,7 @@ function rebuildStatic(W0, now) {
 
     // 3. Meadow wildflowers, grass tufts & woodland ferns (V3.flora, one draw call)
     if (V3.flora) {
-      let fi = 0;
+      let fi = 0; V3.flora.geometry = V3.floraForms[winter ? 1 : 0];
       const flCol = new THREE.Color();
       const meadowPal = winter
         ? [0x9aa4a2, 0x8b9694]

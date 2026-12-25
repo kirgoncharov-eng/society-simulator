@@ -45,7 +45,9 @@ async function run(name, { opt, place, id, war, flat }) {
     await page.evaluate(id => { const e = document.createElement('button'); e.dataset.askOpen = id; document.body.appendChild(e); e.click(); e.remove(); }, sides.ask);
     const live = ph => page.waitForFunction(ph => { const s = window.__labStage(); return s.on && s.live && s.phase === ph; }, ph); await live('ask'); const s = await st(); await shot('ask');
     assert.equal(s.key, 'war.threat'); assert.ok(s.extra >= 3, `${name}: гонцов не видно`); assert.ok((await page.locator('#stage .sg-tag').textContent()).includes(sides.they), `${name}: не сказано, чьи гонцы`); await boardClean(page, `${name}, вопрос`, s.cast.length + 2, ['#focus']);
-    await page.locator('#focus [data-ask-opt$=":a"]').click(); await live('end'); await shot('end'); const text = await page.locator('.sg-out').textContent(); assert.ok(/откупил|вече/i.test(text), `${name}: ${text}`);
+    await page.locator('#focus [data-ask-opt$=":a"]').click(); await live('end');
+    await page.evaluate(() => document.querySelector('.sg-next').getAnimations({ subtree: true }).forEach(a => a.pause())); // the card goes by itself; its clock stands while the check looks at it
+    await shot('end'); const text = await page.locator('.sg-out').textContent(); assert.ok(/откупил|вече/i.test(text), `${name}: ${text}`);
     await page.locator('[data-stage-next]').click(); await page.waitForFunction(() => !window.__labStage().on);
     for (let i = 0; i < 6; i++) { await calm(); await page.waitForTimeout(250); assert.ok(!(await page.evaluate(() => window.__labLife.shown())).some(e => e.type === 'ransom'), `${name}: об откупе сказано дважды`); }
     assert.deepEqual(errs, [], name); console.log(`${name}: ${text} ${Math.round((Date.now() - T0) / 1000)} с`); return;
@@ -65,10 +67,15 @@ async function run(name, { opt, place, id, war, flat }) {
     assert.ok((await page.locator('.sg-cap b').textContent()).length > 8, `${name}: не сказано, что происходит`); await shot('come');
     const world = await page.evaluate(() => { const S = window.__lab(); return [S.agents.filter(a => a.id < 0).length, S.wars.length, S.tick]; }); assert.deepEqual([world[0], world[1], world[2]], [0, 1, e.t], `${name}: сцена тронула мир`);
     // the lines meet, and after that the player has seen enough
-    await page.waitForFunction(() => window.__labStage().film.i >= 3, null, { timeout: 25000 }).catch(async () => { throw new Error(`${name}: строи не сошлись: ${await page.evaluate(() => JSON.stringify({ stage: window.__labStage(), body: document.body.className, cap: document.querySelector('.sg-cap')?.innerText, card: document.getElementById('focus').hidden ? '' : document.getElementById('focus').innerText.slice(0, 120), ask: window.__labChoice.open, winter: window.__labWinter.stage(), hidden: document.hidden }))}`); }); await shot('clash');
-    const lines = await page.evaluate(() => { const V = window.__v3(), W = window.__labStage().war, mid = L => { const P = L.map(i => V.actors.get(i)).filter(Boolean); return [P.reduce((s, a) => s + a.x, 0) / P.length, P.reduce((s, a) => s + a.z, 0) / P.length]; }, a = mid(W.band), b = mid(W.def); return Math.hypot(a[0] - b[0], a[1] - b[1]); });
-    assert.ok(lines > 1.5 && lines < 16, `${name}: строи разошлись на ${lines}`);
-    await page.locator('[data-stage-skip]').click(); await page.waitForFunction(() => window.__labStage().film.done && !document.body.classList.contains('stage-film') && !document.getElementById('focus').getAnimations().length);
+    // (looked at and pressed in one frame: the film has its own clock and may end while the check is on its way to the button)
+    const met = await page.waitForFunction(() => {
+      const V = window.__v3(), F = window.__labStage(), W = F.war; if (!F.film || F.film.i < 3) return null;
+      const mid = L => { const P = L.map(i => V.actors.get(i)).filter(Boolean); return [P.reduce((s, a) => s + a.x, 0) / P.length, P.reduce((s, a) => s + a.z, 0) / P.length]; }, a = mid(W.band), b = mid(W.def);
+      const q = document.querySelector('[data-stage-skip]'), r = q && q.getBoundingClientRect(), hit = !!q && q.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); if (q) q.click();
+      return { lines: Math.hypot(a[0] - b[0], a[1] - b[1]), hit, done: F.film.done, i: F.film.i };
+    }, null, { timeout: 25000 }).then(h => h.jsonValue()).catch(async () => { throw new Error(`${name}: строи не сошлись: ${await page.evaluate(() => JSON.stringify({ stage: window.__labStage(), body: document.body.className, cap: document.querySelector('.sg-cap')?.innerText, card: document.getElementById('focus').hidden ? '' : document.getElementById('focus').innerText.slice(0, 120), ask: window.__labChoice.open, winter: window.__labWinter.stage(), hidden: document.hidden }))}`); }); await shot('clash');
+    assert.ok(met.lines > 1.5 && met.lines < 16, `${name}: строи разошлись на ${met.lines}`); assert.ok(met.hit && !met.done, `${name}: «Пропустить» не под пальцем: ${JSON.stringify(met)}`);
+    await page.waitForFunction(() => window.__labStage().film.done && !document.body.classList.contains('stage-film') && !document.getElementById('focus').getAnimations().length);
     await page.waitForTimeout(shots ? 2500 : 1500); await shot('end'); const card = await page.locator('#focus').innerText(); assert.ok(card.includes(e.text.slice(0, 30)), `${name}: на карточке другое: ${card.slice(0, 120)}`); for (const q of own) assert.ok(card.toUpperCase().includes(q.toUpperCase()), `${name}: ${q} не назван среди павших`);
     // who has run into a house has no portrait any more; the chiefs stay in sight
     const hid = await page.evaluate(() => { const W = window.__labStage().war, out = []; for (const e of document.querySelectorAll('#stage .wn-tok')) if (e.style.visibility === 'hidden') { out.push(+e.dataset.tok); e.remove(); } return out.filter(i => [W.LA, W.LB, window.__lab().hero.id].includes(i)); }); assert.deepEqual(hid, [], `${name}: вождей не видно`);
