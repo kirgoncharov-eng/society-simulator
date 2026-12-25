@@ -84,6 +84,9 @@ function heroBuildSite(S, g) {
   B.handsAsk = 1; // КМ9.3: how many hands, and who leads — asked once jobs() has set the village to work
   return true;
 }
+// a workshop is of stone too: what is short is said on the card, and it is carried in for the ordered one as the timber is
+const stoneShort = (g, k) => { const K = BUILD_KINDS[k], need = K && k !== 'field' ? K.stone || 0 : 0; return (g.stone || 0) < need ? `${Math.floor(g.stone || 0)} из ${need}` : ''; };
+function heroBuildStone(S, g) { const B = S.hero.build; return !B.begun && B.g === g.id && !!stoneShort(g, B.k); }
 function heroBuildWood(S, g) { const B = S.hero.build; return !B.begun && B.g === g.id && g.wood < buildNeed(g, B.k) + 1; }
 
 /* --- whom a chief could raid, or make peace with --- */
@@ -139,7 +142,7 @@ function roleOptions(S, a, g) {
     bs.forEach((k, i) => {
       const need = buildNeed(g, k);
       if (pend && pend.bk !== k) priced.push('b:' + k); // the word he gave before is dropped: that is a price too
-      opts.push([i ? 'build2' : 'build', `Затеять ${BUILD_ACC[k]}`, `${BUILD_WHY[k]} ${k === 'field' ? 'Работают все свободные руки.' : g.wood >= need ? `Брёвен хватает: нужно ${need}, в общине ${Math.floor(g.wood)}.` : `Нужно ${need} ${pl(need, 'воз', 'воза', 'возов')} брёвен, в общине ${Math.floor(g.wood)}: сперва навозят.`}${seasonOf(S.tick, S.climate) === 0 && k !== 'field' ? ' Зимой не строят: начнут, как сойдёт мороз.' : ''}${pend ? pend.bk === k ? ` Это ваше прежнее слово: ${pend.why}.` : ` Прежнее ваше слово — ${pend.what} (${pend.why}) — будет снято.` : ''}${say('b:' + k, chiefPrice(S, a, g, k))}`]);
+      opts.push([i ? 'build2' : 'build', `Затеять ${BUILD_ACC[k]}`, `${BUILD_WHY[k]} ${k === 'field' ? 'Работают все свободные руки.' : g.wood >= need ? `Брёвен хватает: нужно ${need}, в общине ${Math.floor(g.wood)}.` : `Нужно ${need} ${pl(need, 'воз', 'воза', 'возов')} брёвен, в общине ${Math.floor(g.wood)}: сперва навозят.`}${stoneShort(g, k) ? ` Камня ${stoneShort(g, k)}: сначала наносят.` : ''}${seasonOf(S.tick, S.climate) === 0 && k !== 'field' ? ' Зимой не строят: начнут, как сойдёт мороз.' : ''}${pend ? pend.bk === k ? ` Это ваше прежнее слово: ${pend.why}.` : ` Прежнее ваше слово — ${pend.what} (${pend.why}) — будет снято.` : ''}${say('b:' + k, chiefPrice(S, a, g, k))}`]);
     });
     const B = raidTarget(S, g);
     if (B && n >= 5) {

@@ -3474,14 +3474,14 @@ function labels3D(W0) {
     `<i style="color:${typeColor(item.type, 1, item.hue)}">●</i>`, 'l3', 18, 18, true);
   if (!sceneFocus) for (const c of V3.sc) put(c.x, gh(c.x, c.y) + 30, c.y, esc(c.st.name), 'l3s', Math.max(80, c.st.name.length * 10), 26);
   const stHue3 = new Map((W0.states || []).map(st => [st.id, st.hue]));
-  for (const g of W0.groups.filter(g => g.home && (g.members.length >= 4 || g.sick > 0) && (!sceneFocus || g.id === focusGroup)).sort((a, b) => (b.sick > 0) - (a.sick > 0) || b.members.length - a.members.length).slice(0, 9)) {
+  for (const g of W0.groups.filter(g => g.home && (g.members.length >= 4 || g.sick > 0 || elderMark(W0, g)) && (!sceneFocus || g.id === focusGroup)).sort((a, b) => (b.sick > 0) - (a.sick > 0) || b.members.length - a.members.length).slice(0, 9)) {
     // Р5: At intimate yard close-up in campaign mode, hide village plaques right behind the hero's yard (#campRibbon already shows the village!)
     if (campOn && (camDistLbl < 155 || (heroNow && g.id === heroNow.group && camDistLbl < 220))) continue;
     const r = RC.get(g.id);
     const ghue = g.state && stHue3.has(g.state) ? stHue3.get(g.state) : g.hue;
     const shCol = hueC(ghue, 1, C.dark ? 4 : -6);
     const pop = g.members.length;
-    const sub = g.sick > 0 ? '<small class="sick">мор</small>' : r && pop >= 5 ? `<small>${esc(SHORT[r.type] || '')}</small>` : '';
+    const mark = elderMark(W0, g), sub = mark ? `<small class="el is-${mark.tone}">${esc(mark.label)}</small>` : g.sick > 0 ? '<small class="sick">мор</small>' : r && pop >= 5 ? `<small>${esc(SHORT[r.type] || '')}</small>` : '';
     const html = `<span class="l3plaque" data-vcard="${g.id}" title="О деревне"><i class="l3sh" style="background:${shCol}"></i><b>${esc(g.name)}</b><em class="l3pop">${pop}</em></span>${sub}`;
     put(g.home.x, gh(g.home.x, g.home.y) + 27, g.home.y, html, 'l3', Math.max(88, g.name.length * 8 + 34), 32);
   }

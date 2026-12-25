@@ -98,10 +98,13 @@ function nowSit(el, n) {
     const aim = $('campAim'), ab = aim && aim.getClientRects().length ? aim.getBoundingClientRect().bottom : $('campTop').getBoundingClientRect().bottom, m = `${Math.round(ab) + 8}px`;
     if (st.getPropertyValue('--aim-b') !== m) st.setProperty('--aim-b', m);
   }
-  // the card grows and shrinks with the hero's day: the buttons move in the same frame
   const l = `${Math.round(Math.max(r ? r.right : 0, 396)) + 12}px`;
   if (st.getPropertyValue('--now-l') !== l) st.setProperty('--now-l', l);
-  if (card && NOW.sized !== card && typeof ResizeObserver !== 'undefined') { NOW.sized = card; new ResizeObserver(() => { nowSit(NOW.bar, NOW.bar.hidden ? 0 : 1); }).observe(card); }
+  // the card grows and shrinks with the hero's day, the clock's buttons and «Моё дело» change their words: whoever stands
+  // above or below them moves in the same frame, not at the next look a quarter of a second later
+  if (typeof ResizeObserver === 'undefined') return;
+  NOW.sizes ??= new ResizeObserver(() => { nowSit(NOW.bar, NOW.bar.hidden ? 0 : 1); }); NOW.sized ??= new WeakSet();
+  for (const e of [card, el, $('campTimeDock'), $('campTop'), $('campAim')]) if (e && !NOW.sized.has(e)) { NOW.sized.add(e); NOW.sizes.observe(e); }
 }
 // a letter and the chronicler's line go by themselves once they have been on screen; under the mouse they wait
 setInterval(() => {
@@ -121,4 +124,4 @@ document.addEventListener('click', ev => {
   if (!document.body.classList.contains('drawer-closed')) { document.body.classList.add('drawer-closed'); if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true); nowPick(t.dataset.now); return; }
   nowPick(t.dataset.nowFold !== undefined || NOW.open === t.dataset.now ? '-' : t.dataset.now);
 });
-window.__labNow = () => ({ open: NOW.open, pick: NOW.pick, notes: NOTES.length, letters: NOTES.map(n => n.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)) });
+window.__labNow = () => ({ waits: S && heroOn() ? sideAsks().filter(x => !CHOICE.sent.has(x.id)).map(x => ({ id: x.id, title: x.title })) : [], open: NOW.open, pick: NOW.pick, notes: NOTES.length, letters: NOTES.map(n => n.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)) });

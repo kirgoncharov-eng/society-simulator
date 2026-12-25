@@ -137,6 +137,7 @@ function scenesDay(S) {
     if (onRoad && !SCENES[key].road) continue;
     const def = SCENES[key], thirst = def.ambient && pace.thirst;
     if (busy && !def.over) continue;
+    if ((a.visit || elderOn(S)) && !key.startsWith('elder.') && (a.visit || def.ambient)) continue; // he is at another chief's table, or busy with the voices: the well can wait
     if (Z && S.tick - Z.last < (def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue;
     if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool * (thirst && def.cool < 720 ? 0.5 : 1)) continue;
     if (def.ambient && (S.tick - (H.since || 0) < SCENE_CALM || pace.hold)) continue;
@@ -313,6 +314,8 @@ function sceneDo(S, sc, eff) {
     else if (k === 'tale') taleDoor(S, sc, e[1], e[2]); // ['tale', to, set]: the tale goes on from here (Ш8, 58-tale)
     else if (k === 'stones') stonesDo(S, sc, e[1], e[2]); // ['stones', mode, x?]: the thread of the stones (Ш7, 58-stones)
     else if (k === 'crown') crownDo(S, sc, e[1]); // ['crown', mode]: what becomes of the one who was chief before the hero (58-scenes-crown)
+    else if (k === 'lean') { const C = elderOf(S), id = sceneId(S, sc, e[1]); if (C) elderLean(S, C, C.V.find(v => v.id === id), sceneVal(sc, e[2]), e[3]); } // ['lean', role, d, why]: how a chief stands on the choice of the elder (58-scenes-elder)
+    else if (k === 'elder') elderDo(S, sc, e[1], e[2]);
     else if (k === 'barn') barnDo(S, sc, e[1]); // ['barn', mode]: the grain of the common store goes where the chief said (58-scenes-store)
     else if (k === 'swan') swanEnd(S, sc, e[1]); // ['swan', mode]: the black swan ends the way the hero chose (Ш6, 58-chronicler)
     else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
@@ -339,7 +342,7 @@ function sceneVoiceTexts(S) {
 /* --- the view: the scenes of the hero for the page and the checks --- */
 function heroScenes(S) {
   const Z = S.scenes; if (!S.hero) return null;
-  const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, ambient: !!(SCENES[sc.key] || {}).ambient, tale: sc.c.tale ? taleTag(S, sc.c.tale) : sc.c.mark && taleTag(S, sc.c.mark) ? { ...taleTag(S, sc.c.mark), echo: 1 } : null, cast: sceneSeen(S, sc).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
+  const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, ambient: !!(SCENES[sc.key] || {}).ambient, tale: sc.c.tale ? taleTag(S, sc.c.tale) : sc.c.mark && taleTag(S, sc.c.mark) ? { ...taleTag(S, sc.c.mark), echo: 1 } : null, cast: sceneSeen(S, sc).map(([role, id]) => ({ role, id, ...(((SCENES[sc.key] || {}).far || []).includes(role) && { far: 1 }), name: (personOf(S, id) || {}).name || null })),
     opt: sc.opt || null, roll: sc.roll || null, voice: sc.v || 0, why: sc.why || '', ask: sc.ask, ev: sc.ev || null });
   const visible = sc => sc.privateTo == null || sc.privateTo === S.hero.id;
   return { open: Z ? Z.open.filter(visible).map(row) : [], done: Z ? Z.done.filter(visible).map(row) : [], gap: SCENE_GAP, follow: Object.keys(SCENES).filter(k => SCENES[k].follow), next: Z ? Math.max(0, Z.last + SCENE_GAP - S.tick) : 0 };

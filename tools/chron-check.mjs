@@ -3,7 +3,7 @@
 // 1. The rhythm. The same heroes live ten years with the chronicler and without it (S.noChronicler): with it, no request
 //    of the village (an ambient scene) comes in the quiet after a heavy turn or when two scenes came within 60 days; the
 //    black swans come into the silences (most after 120 days and more without a scene); never more than 8 scenes a year with it, and
-//    fewer in the fullest year than without it.
+//    fewer in the fullest year than without it. The roads of the election he has called himself are one event (ROAD).
 //    The years without any scene are counted with and without it (the chronicler measures, it does not make scenes:
 //    a year with nothing in it is a matter of the scenes' own number, Ш5).
 // 2. The voice. One line a season, every line filled (no '?', 'undefined', '{'), never the same line twice running,
@@ -23,6 +23,10 @@ const NUM = process.argv.slice(2).filter(x => /^\d+$/.test(x)), WORLDS = +(NUM[0
 const repArg = process.argv.find(x => x.startsWith('--report='));
 const BAD = /undefined|NaN|\{|\}|(^|[\s«(—])\?|null/;
 const hashPick = (s, n) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % n; };
+// «Старший на острове»: the hero has called the chiefs himself, and every road of these sixty days is his own move, as in the
+// winter against the chief. The whole circle is one event of the year, with a measure of its own; what falls on him after it
+// (a debt, a raid, a quarrel to judge, a rival who defies him) is counted as any other scene.
+const ROAD = /^elder\.(go|both|bread|feud|fear|pride|doubt|drink|roof|again|meet|turn|tie|won|lost)$/, CIRCLE_TOP = 18;
 const WARM = new Map();
 function warm(seed, years) {
   const k = `${seed}:${years}`;
@@ -39,7 +43,7 @@ function live(seed, years, off) {
   let n = 0;
   const q = (kind, args) => { const id = 'c' + ++n; SIM.queueDayIntent(S, { id, day: S.tick, revision: 1, kind, args }); return id; };
   q('decide', { on: true }); SIM.step(S);
-  const t0 = S.tick, seen = new Set(), byYear = new Array(YEARS).fill(0), opened = [], bad = [];
+  const t0 = S.tick, seen = new Set(), byYear = new Array(YEARS).fill(0), opened = [], bad = [], circles = [];
   let pace = SIM.heroChronicle(S);
   while (S.tick < t0 + YEARS * 360) {
     if (S.hero.dead || !S._a.get(S.hero.id)) {
@@ -53,7 +57,8 @@ function live(seed, years, off) {
       seen.add(xk);
       const sc = x.k === 'scene' && SIM.heroScenes(S).open.find(s => s.ask === x.id);
       if (sc) {
-        byYear[Math.min(YEARS - 1, Math.floor((S.tick - t0) / 360))]++;
+        const O = ROAD.test(sc.key) && circles[circles.length - 1], own = O && S.tick - O.t < 200;
+        if (own) O.n++; else { if (ROAD.test(sc.key)) circles.push({ t: S.tick, n: 1 }); byYear[Math.min(YEARS - 1, Math.floor((S.tick - t0) / 360))]++; }
         // the rhythm: what the chronicler said the evening before
         if (!off && sc.ambient) {
           if (pace.quietUntil != null && pace.quietUntil > sc.t + 1) bad.push(`${seed}: ${sc.key} в тишине после «${pace.quietWhy}» (день ${sc.t}, тишина до ${pace.quietUntil})`);
@@ -70,7 +75,7 @@ function live(seed, years, off) {
   }
   const C = SIM.heroChronicle(S), gaps = opened.map((o, i) => (i ? o.t - opened[i - 1].t : o.t - t0)).concat(opened.length ? [S.tick - opened[opened.length - 1].t] : [S.tick - t0]);
   // a line that ended (no grown heir) is counted for the years it lived
-  return { seed, years, off, S, C, byYear: byYear.slice(0, Math.max(1, Math.ceil((S.tick - t0) / 360 - 0.05))), opened, bad, gap: Math.max(...gaps), yrs: (S.tick - t0) / 360 };
+  return { seed, years, off, S, C, byYear: byYear.slice(0, Math.max(1, Math.ceil((S.tick - t0) / 360 - 0.05))), opened, bad, circles, gap: Math.max(...gaps), yrs: (S.tick - t0) / 360 };
 }
 const seedOf = i => 9000 + i * 1471, warmOf = i => (i % 2 ? 22 : 3);
 const swanArg = process.argv.find(x => x.startsWith('--swans'));
@@ -190,6 +195,7 @@ assert.ok(quiet.length && quiet[0] >= 90, `чёрный лебедь не при
 // the game always has the chronicler: the limit is for it; without it (the control) the same lives have fuller years
 const top = rs => Math.max(...rs.map(r => Math.max(...r.byYear)));
 for (const r of ON) assert.ok(Math.max(...r.byYear) <= 8, `${r.seed}: не цирк (${Math.max(...r.byYear)} сцен за год)`);
+for (const r of ON) for (const c of r.circles) assert.ok(c.n <= CIRCLE_TOP, `${r.seed}: сход вождей с дня ${c.t}: ${c.n} вопросов`);
 assert.ok(top(ON) < top(OFF), `летописец держит меру: самый полный год с ним ${top(ON)}, без него ${top(OFF)}`);
 // 4
 const W0 = SIM.newWorld(4242, {}); for (let d = 0; d < 400; d++) SIM.step(W0); assert.equal(W0.chron, undefined, 'мир без героя: летописца нет');

@@ -98,7 +98,7 @@ function planRiverFishing(S, light, directedFisher) {
     for (const id of g.members) {
       const a = S._agentsById[id];
       if (a.age < 15 || a.energy < 0.35 || a.captive || a.role === 'leader' || a.haul || a.car || a.war ||
-          a.relocation || a.escape || a.pilgrim || a.scout || (a.rite && S.tick < a.rite.until) ||
+          a.relocation || a.escape || a.pilgrim || a.visit || a.scout || (a.rite && S.tick < a.rite.until) ||
           (a.job !== 'gather' && a.job !== 'home' && a.job !== 'fish')) continue;
       // Sea fishers keep their own schedule.
       if (a.job === 'fish' && g.fboats) continue;
