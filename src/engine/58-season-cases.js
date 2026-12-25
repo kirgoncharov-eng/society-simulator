@@ -12,6 +12,8 @@
 const logsW = v => { const n = Math.round(v * 10) / 10; return `${String(n).replace('.', ',')} ${n % 1 ? 'воза' : pl(n, 'воз', 'воза', 'возов')}`; };
 const CASE_GAP = 18;        // days between cases (and from the season's start)
 const CASE_P = 0.07;        // the daily chance once the gap has passed
+const CASE_DRY = 36;        // so long without a case, and the next comes soon
+const CASE_LAST = 8;        // and none in the last days: there would be no time to answer
 const CASE_MAX = 2;         // cases in one season
 const CASE_COOL = 360;      // the same case does not come again within a year (a big beast: half a year)
 const CASE_SAME = 360 * 3;  // КМ8: the same request from the same person (or village) — not again for three years
@@ -127,7 +129,7 @@ const CASES = {
     const fav = (T.who || []).map(id => S._a.get(id)).filter(o => o && !o.spouse).sort((p, q) => (q.trust[a.id] || 0) - (p.trust[a.id] || 0))[0];
     if (!fav) return null;
     const fg = S._g.get(fav.group); if (!fg) return null;
-    const z = fg.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.sex === a.sex && !m.spouse && m.age >= 16 && Math.abs(m.age - fav.age) < 14 && !kin(m, fav)).sort((p, q) => (fav.trust[q.id] || 0) - (fav.trust[p.id] || 0))[0];
+    const z = fg.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.sex === a.sex && !m.spouse && m.age >= 18 && Math.abs(m.age - fav.age) < 14 && !kin(m, fav)).sort((p, q) => (fav.trust[q.id] || 0) - (fav.trust[p.id] || 0))[0];
     if (!z) return null;
     return { who: z.id, fav: fav.id, title: `${z.name} тоже ходит к ${dat(fav)}`, def: 'a',
       why: [`${fav.name} ${(fav.trust[z.id] || 0) > (fav.trust[a.id] || 0) ? `пока больше смотрит на ${acc(z)}` : 'пока больше смотрит на вас'}`, `${z.name}, ${yrsOld(z)}`, energyWord(a)],
@@ -175,7 +177,7 @@ const CASES = {
   /* ---- helping a neighbour ---- */
   thanks: { on: ['help'], make(S, a, g, T) {
     const o = S._a.get(T.who); if (!o || T.days < 25 || (o.trust[a.id] || 0) < 0.2) return null;
-    const child = g.members.map(id => S._a.get(id)).find(c => c && (c.father === o.id || c.mother === o.id) && !c.spouse && c.sex !== a.sex && c.age >= 16 && Math.abs(c.age - a.age) <= 14 && !kin(c, a));
+    const child = g.members.map(id => S._a.get(id)).find(c => c && (c.father === o.id || c.mother === o.id) && !c.spouse && c.sex !== a.sex && c.age >= 18 && a.age >= 18 && Math.abs(c.age - a.age) <= 14 && !kin(c, a));
     const opts = [['a', 'Взять зерном', 'Полторы меры в запас.'], ['b', 'Ничего не нужно', 'Добрая слава дороже зерна.']];
     if (child && !a.spouse) opts.push(['c', `Просить руки ${gnC(child)}`, `${child.name}, ${yrsOld(child)}. Решит ${sexW0(child, 'он сам', 'она сама')}.`]);
     return { who: o.id, kid: child && !a.spouse ? child.id : undefined, title: `${o.name} хочет отблагодарить вас`, def: 'b', why: [`вы помогали ${dat(o)} ${T.days} ${pl(T.days, 'день', 'дня', 'дней')}`], opts };
@@ -383,12 +385,15 @@ const sexW0 = (a, m, f) => (a.sex === 'f' ? f : m);
 // a case during the season: drawn from what can happen to this hero now
 function seasonCase(S, a, g, T) {
   if (tableOn(S)) return; // while the winter against the chief (or the evenings, or the nine days) goes on no question is put to him: it would be lost unheard (59-day-intents)
-  if (askOpen(S, 'case') || askOpen(S, 'season') || (T.cases || 0) >= CASE_MAX || S.tick - (T.caseT ?? T.t) < CASE_GAP || rnd(S) > CASE_P) return;
+  if (askOpen(S, 'case') || askOpen(S, 'season') || (T.cases || 0) >= CASE_MAX || S.tick - (T.caseT ?? T.t) < CASE_GAP) return;
+  const dry = !T.cases && S.tick - T.t >= CASE_DRY; // half a season and nothing told: it does not wait for luck any more
+  if (rnd(S) > (dry ? 0.35 : CASE_P) || seasonTurn(S, S.tick) - S.tick < CASE_LAST) return;
   const can = [];
   const seen = S.hero.caseT || (S.hero.caseT = {});
   for (const [c, C] of Object.entries(CASES)) if ((C.on === 'any' || C.on.includes(T.k)) && !(seen[c] !== undefined && S.tick - seen[c] < (C.cool || CASE_COOL))) can.push(c);
   // try them in a random order; the first that fits the village as it is now
   for (let i = can.length - 1; i > 0; i--) { const j = Math.floor(rnd(S) * (i + 1)); [can[i], can[j]] = [can[j], can[i]]; }
+  can.sort((p, q) => (seen[p] === undefined ? 0 : 1) - (seen[q] === undefined ? 0 : 1)); // what this life has not seen yet comes first
   for (const c of can) {
     if (CASES[c].open) { if (!CASES[c].open(S, a, g, T)) continue; T.cases = (T.cases || 0) + 1; T.caseT = S.tick; seen[c] = S.tick; return; } // told as a scene
     const q = CASES[c].make(S, a, g, T); if (!q) continue;
@@ -401,13 +406,14 @@ function seasonCase(S, a, g, T) {
     ask(S, 'case', Object.assign(q, { c }));
     return;
   }
-  T.caseT = S.tick; // nothing fits: wait another gap
+  T.caseT = S.tick - (dry ? CASE_GAP - 6 : 0); // nothing fits: wait another gap
 }
 function caseResolve(S, a, x, opt, said) {
   if (x.c === 'winterStay') return answerWinter(S, a, x, opt, said);
-  const T = S.hero.task, g = a.group && S._g.get(a.group), C = CASES[x.c];
-  if (!T || !g || !C) return said('Поздно: сезон уже другой', false);
-  const line = C.run(S, a, g, T, x, opt);
-  if (line) caseNote(T, line);
+  // the season may turn while he thinks: his answer still stands (it used to be lost with «Поздно: сезон уже другой»)
+  const T = S.hero.task || { k: '', days: 0, got: 0 }, g = a.group && S._g.get(a.group), C = CASES[x.c];
+  if (!g || !C) return said('Поздно: вы больше не живёте в этой деревне', false);
+  const r = C.run(S, a, g, T, x, opt), [line, short] = Array.isArray(r) ? r : [r, r]; // [what is told now, what stays in the season's account]
+  if (short) caseNote(T, short);
   return said(line ? line[0].toUpperCase() + line.slice(1) : '');
 }

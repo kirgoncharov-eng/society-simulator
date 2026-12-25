@@ -217,6 +217,11 @@ function askExpire(S) {
   for (const x of H.asks.slice()) if (S.tick >= x.until) { H.asks.splice(H.asks.indexOf(x), 1); askResolve(S, a, x, x.def, true); }
 }
 function askResolve(S, a, x, opt, late) {
+  const was = x.k === 'season' ? null : goalCount(S, a), r = askAnswer(S, a, x, opt, late), H = S.hero; // the season's own work counts itself
+  const step = was && H && !H.dead && S._a.has(a.id) && goalStep(was, goalCount(S, a)); if (step && H.last1) H.last1.goal = step;
+  return r;
+}
+function askAnswer(S, a, x, opt, late) {
   const H = S.hero, o = x.who != null ? S._a.get(x.who) : null, St = S.stats.asks || (S.stats.asks = {});
   St[x.k + '_' + opt + (late ? '_late' : '')] = (St[x.k + '_' + opt + (late ? '_late' : '')] || 0) + 1;
   H.last1 = { k: x.k, opt, t: S.tick, title: x.title, label: (x.opts.find(p => p[0] === opt) || [])[1] || '', late: late ? 1 : 0 };

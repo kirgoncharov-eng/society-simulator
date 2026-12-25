@@ -137,7 +137,7 @@ function stageOutcome(x, label) {
     CHOICE.saidT = last.t; const now = stageLook(), text = choiceSaid(last), moves = cameMoves(was, now);
     const feast = stageWed(x); if (feast) { stageActors(); STG.x = feast; STG.ask = feast.id; STG.g = S._a.get(S.hero.id).group; townCut(STG.set = stageSet(feast)); STG.run++; }
     STG.phase = 'end'; STG.end = { text, moves, label };
-    const box = $('focus'); box.innerHTML = cameHtml(label, text, was, now, moves).replace('data-came-next', 'data-stage-next');
+    const box = $('focus'); box.innerHTML = cameHtml(label, text, was, now, moves, last.goal).replace('data-came-next', 'data-stage-next');
     box.hidden = false; box.classList.add('cm-wide'); box.scrollTop = 0; document.body.classList.remove('stage-dark'); STG.set.cast = STG.set.cast.filter(id => S._a.has(id)); if (STG.set.after) STG.set.after();
     winSound(moves.some(m => m.d < 0) && !moves.some(m => m.d > 0) ? 'no' : 'yes'); stageDraw();
     box.querySelector('.sg-next').addEventListener('animationend', stageDone, { once: true });

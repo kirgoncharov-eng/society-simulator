@@ -166,12 +166,12 @@ sceneAdd({
     const foe = ms.filter(m => m.id !== a.spouse && bad(m) >= 0.2 && !echoMem(S, `well:${m.id}`)).sort((x, y) => bad(y) - bad(x) || x.id - y.id)[0]; if (!foe) return null;
     const fr = ms.filter(m => m !== foe && trustOf(S, m, a) >= 0.05 && !kin(m, foe)).sort((x, y) => trustOf(S, y, a) - trustOf(S, x, a) || x.id - y.id)[0]; if (!fr) return null;
     const b = bondOf(foe, a);
-    return { foe: foe.id, friend: fr.id, home: fr.id === a.spouse ? 1 : 0, sk: yardSk(S, foe.id), cause: b && BOND_W[b[0]] < 0 && b[3] ? b[3] : '', adults: yardIds(S, a, [foe.id, fr.id]) };
+    return { foe: foe.id, friend: fr.id, home: fr.id === a.spouse ? 1 : 0, sk: yardSk(S, foe.id), cause: b && BOND_W[b[0]] < 0 && b[3] ? b[3] : '', seat: S.hero.task && S.hero.task.k === 'canvass' && g.leader === foe.id ? 1 : 0, adults: yardIds(S, a, [foe.id, fr.id]) };
   },
   roles: { hero: 'hero', friend: (S, c) => c.friend, foe: (S, c) => c.foe },
   prep(S, c) { S.scenes.mem[`well:${c.foe}`] = 1; },
   title: '{friend} шёпотом: {foe} говорит о вас у колодца',
-  why: (S, c) => ['что вы берёте больше, чем даёте, и что имя у вас громче дел', c.cause ? `старая обида: ${sceneQuote(c.cause)}` : 'за что {foe?он|она} вас невзлюбил{foe?|а}, никто толком не знает', 'слушали человек пять, двое кивали'],
+  why: (S, c) => ['что вы берёте больше, чем даёте, и что имя у вас громче дел', c.seat ? 'вы ходите по дворам и собираете людей против {foe?него|неё}: этого {foe?он|она} вам не простит' : c.cause ? `старая обида: ${sceneQuote(c.cause)}` : 'за что {foe?он|она} вас невзлюбил{foe?|а}, никто толком не знает', 'слушали человек пять, двое кивали'],
   opts: [
     { id: 'a', label: 'Подойти к колодцу и попросить повторить при вас', then: 'Повторит — будет ссора. Не повторит — будет тишина, и все её услышат.',
       roll: { p: (S, c, sc, a) => clamp(0.5 + ((a.rep || 0) - (S._a.get(sc.cast.foe).rep || 0)) * 0.7, 0.2, 0.85), win: [['rep', 'hero', 0.03], ['rep', 'foe', -0.04]], winSay: '{foe} вдруг вспоминает, что {foe?его|её} ждут дома. У колодца ещё долго улыбаются',

@@ -60,7 +60,7 @@ function helpTargets(S, g, a, ms) {
 function courtPicks(S, a) {
   const g = a.group && S._g.get(a.group), out = [];
   for (const o of S.agents) {
-    if (o.sex === a.sex || o.spouse || o.age < 16 || o.age > 45 || Math.abs(o.age - a.age) > 14 || kin(a, o) || !o.group || o.captive || o.thrall) continue;
+    if (o.sex === a.sex || o.spouse || o.age < 18 || o.age > 45 || Math.abs(o.age - a.age) > 14 || kin(a, o) || !o.group || o.captive || o.thrall) continue;
     const og = S._g.get(o.group); if (!og || !og.home) continue;
     const d = Math.hypot(a.x - o.x, a.y - o.y); if (o.group !== a.group && d > 320) continue;
     if (g && og !== g && (S.hostility[key(g.id, og.id)] || 0) > 0.55) continue;
@@ -95,7 +95,7 @@ function seasonOptions(S, a, g, personalOnly = false) {
     const P = heroPower(S);
     if (P && P.L) opts.push(['canvass', 'Ходить по дворам, собирать своих', `Просить людей поддержать вас вместо старосты ${nameCase(L, 'genitive')}${a.spouse === L.id ? `, ${fem(L, 'вашего мужа', 'вашей жены')}` : ''}. Сейчас за вас ${P.n} из ${P.of}. Старосте это не понравится.`]);
   }
-  if (!a.spouse && a.age >= 16 && S.tick - (a.widowT || -1e9) >= 360) {
+  if (!a.spouse && a.age >= 18 && S.tick - (a.widowT || -1e9) >= 360) {
     const picks = courtPicks(S, a);
     if (picks.length) opts.push(['court', 'Ходить на посиделки', `Вечерами — к молодым: ${picks.map(id => S._a.get(id).name).join(', ')}. Подарки стоят немного зерна. Кому приглянетесь — ${a.sex === 'f' ? 'посватается' : 'сама захочет пойти за вас'}.`]);
   }
@@ -283,7 +283,7 @@ function seasonDay(S) {
   if (g && g.home) promisesDay(S, a, g); // КМ10.3
   if (H.home) chiefHomeDay(S, a, g); // изба вождю (58-chief)
   if (g && g.home && g.leader === a.id) chiefFadeDay(S, a, g); // гибнущая деревня (58-chief)
-  if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season')) { H.seasonAsked = k; if (!habitSeason(S, a, g)) { const O = quietSeason(S, a, g); if (O !== true) askSeason(S, a, g, O); } } // КМ8: a kept habit goes on without the question
+  if (!H.task && g && g.home && H.seasonAsked !== k && !askOpen(S, 'season') && !tableOn(S)) { H.seasonAsked = k; if (!habitSeason(S, a, g)) { const O = quietSeason(S, a, g); if (O !== true) askSeason(S, a, g, O); } } // КМ8: a kept habit goes on without the question; while a table is open the council waits for its end (asked then, it was wiped unheard)
 }
 function seasonWork(S, a, g, T) {
   T.hid = a.id; T.g = g.id; T.days++;
@@ -348,7 +348,7 @@ function seasonEnd(S, a, g, T) {
     const who = (T.who || []).map(id => S._a.get(id)).filter(Boolean), liked = who.filter(o => (o.trust[a.id] || 0) > 0.2);
     if (a.spouse) lines.push(fem(a, `вы женились на ${nameCase(S._a.get(a.spouse) || { name: '?' }, 'prepositional')}`, `вы вышли замуж за ${nameCase(S._a.get(a.spouse) || { name: '?' }, 'accusative')}`));
     else if (liked.length) lines.push(`вы ${fem(a, 'приглянулись', 'приглянулись')}: ${liked.map(o => o.name).join(', ')}`);
-    else lines.push('на посиделках вас пока не замечают');
+    else { const o = who.filter(m => !m.spouse && (m.trust[a.id] || 0) > 0.05).sort((p, q) => (q.trust[a.id] || 0) - (p.trust[a.id] || 0) || p.id - q.id)[0]; lines.push(o ? `на посиделках ближе всех к вам ${o.name}, но до сватов ещё далеко` : 'на посиделках вас пока не замечают'); }
     const o = !a.spouse && T.asked && S._a.get(T.asked);
     if (o) lines.push(a.sex === 'f' ? `${o.name} сватался к вам` : `${o.name} ${fem(o, 'хотел', 'хотела')} пойти за вас`);
   } else if (T.k === 'learn') {

@@ -26,7 +26,7 @@ function wooCast(S, a, b) {
     else { k = own.filter(m => m.age >= 28).sort((p, q) => (b.trust[q.id] || 0) - (b.trust[p.id] || 0) || p.id - q.id)[0] || null; role = 'elder'; }
   }
   if (!k) return null;
-  const by = m => !!m && m !== a && m.age >= 17 && !m.captive && m.group && (m.group === b.group || Math.hypot(m.x - b.x, m.y - b.y) < 520); // a suitor comes from farther than a neighbour
+  const by = m => !!m && m !== a && m.age >= 18 && !m.captive && m.group && (m.group === b.group || Math.hypot(m.x - b.x, m.y - b.y) < 520); // a suitor comes from farther than a neighbour
   const suits = S.agents.filter(m => by(m) && m !== k && m.sex === a.sex && wooFree(S, m) && m.age < 55 && Math.abs(m.age - b.age) <= 18 && !kin(m, b) && !kin(m, a))
     .sort((p, q) => ((b.trust[q.id] || 0) + (q.trust[b.id] || 0) + (q.group === b.group ? 0.5 : 0)) - ((b.trust[p.id] || 0) + (p.trust[b.id] || 0) + (p.group === b.group ? 0.5 : 0)) || p.id - q.id);
   const r = suits[0] || null, f = own.filter(m => m !== k && m !== r && m !== suits[1]).sort((p, q) => (b.trust[q.id] || 0) - (b.trust[p.id] || 0) || p.id - q.id)[0] || null;
@@ -40,7 +40,7 @@ function wooSides(S, a, b, k, asked) {
 // may he go courting to this one? null: it cannot be at all
 function wooCan(S, id) {
   const a = heroDeciding(S), b = S._a.get(id), g = a && a.group && S._g.get(a.group);
-  if (!a || !b || !g || a.spouse || a.age < 17 || tableOn(S) || elderOn(S)) return null; // one big thing at a time
+  if (!a || !b || !g || a.spouse || a.age < 18 || b.age < 18 || tableOn(S) || elderOn(S)) return null; // one big thing at a time
   const x = { ok: false, id, name: b.name, sex: b.sex, age: Math.floor(b.age), why: '' }, C = b.group && courtChoices(S, a.id, 99).find(c => c.id === id);
   if (!C) return null;
   const T = wooCast(S, a, b), gb = S._g.get(b.group), hh = gb && gb !== g ? S.hostility[key(gb.id, g.id)] || 0 : 0; if (!T || !T.f) return null;

@@ -32,6 +32,27 @@ function nineCan(S) {
 }
 const nineDear = (S, a) => { const g = S._g.get(a.group), l = g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 14 && m.id !== g.leader); return l.filter(m => m.id === a.spouse || kin(m, a) || (a.trust[m.id] || 0) > 0.35).sort((p, q) => (q.id === a.spouse) - (p.id === a.spouse) || (a.trust[q.id] || 0) - (a.trust[p.id] || 0) || p.id - q.id)[0] || null; };
 
+// what the world really has between them, the strongest first; a suspect takes the first one nobody else has taken
+const NINE_TIMES = ['', '', 'два раза', 'три раза', 'четыре раза', 'пять раз'];
+function nineFacts(S, a, m) {
+  const l = [], g = S._g.get(a.group), L = S._a.get(g.leader), H = S.hero, b = bondOf(m, a), push = (k, o) => l.push({ k, ...o }), kids = id => (S.kids || []).some(k => k.mo === id || k.fa === id), year = 360, T = m.trust[a.id] || 0;
+  if (b && ['enemy', 'rival'].includes(b[0]) && typeof b[3] === 'string' && b[3]) push('old', { w: b[3] });
+  if ((S.oaths || []).some(o => o.by === a.id && o.to === m.id && o.st === 'broken')) push('word');
+  if ((S.oaths || []).some(o => o.by === m.id && o.to === a.id && o.k === 'grain' && o.st === 'open')) push('owe');
+  if (H.task && H.task.k === 'canvass' && L) { if (goalOf(m, 'power')) push('seat'); else if (m.patron === L.id || kin(m, L) || (m.trust[L.id] || 0) > 0.5 && (m.trust[L.id] || 0) > T) push('side', { w: nameCase(L, 'genitive'), p: fem(L, 'него', 'неё') }); }
+  if ((m.bio || []).some(q => q[1] === 'childDied' && S.tick - q[0] < 3 * year) && kids(a.id)) push('child');
+  const w = a.spouse && S._a.get(a.spouse); if (w && w.sex !== m.sex && !m.spouse && m.age >= 18 && !kin(m, w) && (m.trust[w.id] || 0) > 0.35) push('love', { w: nameCase(w, 'accusative') });
+  if (b && b[0] === 'debt') push('debt');
+  if (T < -0.08) push('cold');
+  const n = Math.min(5, Math.floor(a.wealth / Math.max(1, m.wealth))); if (a.wealth >= 8 && n >= 2) push('rich', { n: NINE_TIMES[n] });
+  else if (a.wealth >= 4 && m.wealth < 1) push('empty');
+  if (m.lodger && hasOwnRoof(S, g, heroFamily(S, g, a)[1])) push('roof');
+  if (a.faith && m.faith && a.faith !== m.faith) push('god');
+  if ((a.status || 0) > 4 && (a.status || 0) > 1.6 * (m.status || 0) && (m.ambition || 0) > 0.45) push('heard');
+  if (m.age - a.age >= 12 && (a.status || 0) > (m.status || 0)) push('young');
+  return l;
+}
+
 /* --- the deal --- */
 function nineBegin(S, o = {}) {
   if (!nineCan(S)) return { ok: false, why: 'сейчас это не может начаться' };
@@ -45,8 +66,8 @@ function nineBegin(S, o = {}) {
   const signs = [D('s0', ['foot', 'hand']), D('s1', ['dog', 'limp']), D('s2', ['tall', 'coat'])], mask = signs.map((_, i) => R(`m${i}`) < 0.5 ? 1 : 0), code = {}, codes = mix(NINE_CODES, 'code');
   sus.forEach((m, i) => { code[m.id] = codes[i].map((b, k) => b ^ mask[k]); });
   const fake = twist === 'plant' ? (R('fake') < 0.5 ? 0 : 1) : twist === 'shield' ? 2 : -1, temper = wnTempers(S, sus), red = D('red', sus.filter(m => m !== c)), why = {}, pool = mix(Object.keys(NINE_WHY).filter(k => !['forgot', 'shade'].includes(k)), 'why');
-  for (const m of sus) { const b = bondOf(m, a), real = b && ['enemy', 'rival'].includes(b[0]) && typeof b[3] === 'string' ? b[3] : ''; why[m.id] = m === T.pal ? { k: D('pal', ['forgot', 'shade']), hid: 1 } : real ? { t: real } : { k: pool.pop() }; }
-  { const l = mix(sus.filter(m => m !== T.pal && !why[m.id].t), 'hid'); if (l.length) why[l[0].id].hid = 1; }
+  { const said = new Set(); for (const m of [...foes, T.pal]) { const l = nineFacts(S, a, m), y = l.find(q => !said.has(q.k)) || (m === T.pal ? null : l.find(q => q.k === 'old')); if (y) said.add(y.k); why[m.id] = { ...(y || { k: m === T.pal ? D('pal', ['forgot', 'shade']) : pool.pop() }), ...(m === T.pal ? { hid: 1 } : {}) }; } }
+  { const l = mix(sus.filter(m => m !== T.pal && why[m.id].k !== 'old'), 'hid'); if (l.length) why[l[0].id].hid = 1; }
   const lost = kind === 'barn' ? Math.round(a.wealth * 0.45 * 10) / 10 : 0; if (lost) a.wealth -= lost;
   const con = {}, homes = T.rest.concat(w); for (const m of sus) con[m.id] = homes.slice().sort((p, q) => Math.hypot(p.x - m.x, p.y - m.y) - Math.hypot(q.x - m.x, q.y - m.y) || p.id - q.id)[sus.indexOf(m) % Math.min(3, homes.length)].id;
   const N = {}; for (const m of [a, v, w, ...sus, ...Object.values(con).map(id => S._a.get(id))]) if (m) N[m.id] = { name: m.name, sex: m.sex }; if (o.dead) N[o.dead.id] = { name: o.dead.name, sex: o.dead.sex };
@@ -82,7 +103,7 @@ function nineX(S, W, qid, more) {
   const x = { a, v, q, w, c: q && W.con[q.id] ? p(W.con[q.id]) : null, lost: W.lost, how: W.how, cold: W.cold, ...more }, T = s => nineT(s, x, q || w);
   x.at = T(C.at); x.whom = T(C.whom); x.thing = T(C.thing); x.found = T(C.found); x.lie = T(C.lie); x.lieT = T(C.lieT); x.self = T(C.self); x.did = q ? fem(q, ...C.did) : ''; if (q && W.why[q.id]) x.why = nineWhy(W, x); return x;
 }
-const nineWhy = (W, x) => { const y = W.why[x.q.id]; return y.t || nineT(NINE_WHY[y.k], x, x.q); };
+const nineWhy = (W, x) => { const y = W.why[x.q.id]; return y.t || nineT(NINE_TRUE[y.k] ? NINE_TRUE[y.k](y) : NINE_WHY[y.k], x, x.q); };
 const nineSay = (S, W, f, qid, m, more) => { const x = nineX(S, W, qid, more); return nineT(f, x, m || x.q || x.w); };
 const nineTrue = (W, i) => W.code[W.c][i], nineSeen = (W, i) => W.chk[i] ? nineTrue(W, i) : nineTrue(W, i) ^ (W.fake === i ? 1 : 0); // the face the player sees now
 const nineFace = (W, i, bit, m) => { const v = NINE_SIGN[W.signs[i]].v[bit]; return Array.isArray(v) ? fem(m, ...v) : v; };
