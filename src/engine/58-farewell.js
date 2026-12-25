@@ -36,7 +36,8 @@ function byeShelter(S, a, m) { const f = friendVillage(S, a), ok = q => willTake
 const byeOdds = (S, a, m, base) => clamp(base + 0.5 * (m.trust[a.id] || 0) + (kin(a, m) ? 0.12 : 0) + Math.max(0, bondW(m, a)) * 0.2 - (byeK(S)[m.id] ? 0.3 : 0), 0.08, 0.85);
 // the question; true: he does not go today (he waits for the answer, or for the evening when it can be asked)
 function byeAsk(S, g, L, m, how, x = {}) {
-  const a = byeMe(S, g); if (!a) return false; const H = S.hero, tie = byeTie(S, a, m); if (!tie) return false;
+  const a = byeMe(S, g); if (!a) return false; const H = S.hero; if (H.byeK && H.byeK[m.id] > S.tick && how !== 'cast' && how !== 'sea') return true; // stopped on the road in the night (58-scenes-secret), dear to the hero or not
+  const tie = byeTie(S, a, m); if (!tie) return false;
   if (byeK(S)[m.id] > S.tick) return true; // he has stayed for the hero's sake: he keeps to it for the better part of a year
   if (askOpen(S, 'will', q => q.what === 'bye' && q.who === m.id)) return true; if (tableOn(S)) return how !== 'cast';
   if (S.tick - (H.byeT ?? -1e9) < BYE_GAP || askOpen(S, 'will', q => q.what === 'bye')) { byeNote(S, a, g, m, how, L); return false; }

@@ -29,6 +29,13 @@ const SCENE_PLAIN = {
   'tempt.hoard': 'Хозяин этого дома умер, наследников нет, а вы нашли спрятанное зерно. Никто об этом не знает, и решать вам: отдать или оставить себе.',
 
   /* the one who was chief before you */
+  'secret.leave': 'Зимой {m} тайком {m?готовился|готовилась} уйти. Это случится сегодня, и знаете об этом только вы. До утра можно остановить, помочь или не вмешиваться.',
+  'secret.ear': (S, c) => (c.lead ? 'Зимой {m} {m?доносил|доносила} прежнему вождю о том, что вы делаете. Теперь вождь вы, и {m?он|она} предлагает доносить вам: кто что говорит и кто недоволен.' : '{m} доносит вождю о том, что говорят в деревне. Вы об этом знаете, а {m?он|она} не догадывается. Этим можно воспользоваться.'),
+  'secret.word': '{m} теперь приносит новости вам и сегодня обвиняет соседа. Это может быть правдой, а может быть старой обидой. Посмотрите на приметы и решите, верить ли.',
+  'secret.theft': 'Из общего хлеба кто-то снова взял часть. Деревня подозревает невиновного, а вы знаете, кто берёт на самом деле. Молчание тоже будет решением.',
+  'secret.fire': 'За старый пожар хотят наказать человека, который не виноват. Правду знают двое: вы и {m}.',
+  'secret.hoard': 'Одному человеку нечего есть, а у другого спрятан полный запас, и он молчит. Об этом запасе знаете только вы.',
+  'secret.affair': (S, c) => (c.s ? '{m} тайно встречается с {x.ins}, и {s} начинает догадываться. Вас спрашивают, потому что вы знаете. От ответа зависит, что станет с этой семьёй.' : '{m} и {x} тайно встречаются, хотя могли бы жить вместе открыто. Вы знаете об этом и можете помочь или не вмешиваться.'),
   'crown.what': 'Вы стали главой вместо {L.gen}. {L} по-прежнему живёт в деревне, и часть людей слушает {L?его|её}, а не вас. От вашего ответа зависит, кем {L?он|она} станет: помощником, врагом или соседом.',
   'crown.count': 'Из общего хлеба кто-то взял часть. Ключ у {L.gen}: вы сами доверили {L?ему|ей} считать. {L?Он|Она} {L?виноват|виновата} или нет, вы не знаете. Посмотрите на приметы и решите, как спросить.',
   'crown.strike': 'Вы заставили {L.acc} вернуть деревне хлеб. {L?Его|Её} сторонники считают это несправедливым и пришли договариваться. Если не договоритесь, часть деревни может уйти.',
@@ -90,7 +97,7 @@ const SCENE_PLAIN = {
   'ties.borrow': (S, c) => c.fed ? 'У {borrower.gen} дома почти пусто, и семья ест из общего {=barnG}. {borrower} хочет завести свой запас: просит в долг и обещает вернуть после урожая. Залога нет, только слово.' : 'У {borrower.gen} кончается еда. {borrower} просит в долг и обещает вернуть после урожая. Залога нет, только слово.',
 
   /* the yard */
-  'yard.kinword': '{kin} живёт в другой деревне, и там плохой год. Прямо о помощи не просит, но намекает. Помочь или нет — решать вам.',
+  'yard.kinword': (S, c) => (c.poor ? '{kin} живёт в другой деревне, и там плохой год. Прямо о помощи не просит, но намекает. Помочь или нет — решать вам.' : '{kin} живёт в другой деревне. С голоду там не умирают, но зерна у вас гораздо больше, и {kin} намекает, что родня могла бы и поделиться. Делиться или нет — решать вам.'),
   'yard.mischief': 'Ваш ребёнок нашкодил у соседей, и {nb} хочет, чтобы вы с этим разобрались. От ответа зависит и мир с соседями, и то, чему научится ребёнок.',
   'yard.threshold': 'Вы построили свой дом: больше не нужно жить в шалаше или у чужих. Сегодня вся деревня увидит, кого вы первым позовёте в гости, — по этому и поймут, с кем вы.',
   'yard.parent': '{old} стареет и уже не справляется {old?один|одна}. Гордость не даёт попросить помощи, но она нужна.',
@@ -230,7 +237,7 @@ const scenePlain = (S, sc) => sceneText(S, sc, SCENE_PLAIN[sc.key]);
 // It is drawn from the same list of effects that will be carried out, so it cannot promise what will not be. What the
 // hero cannot know is not said: an effect written as a function may hang on a hidden truth and is read only where it is
 // known not to; the odds that hang on one are veiled; the stones keep their own counsel.
-const PLAIN_READ = new Set(['elder.go', 'elder.feud', 'elder.won', 'yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender']);
+const PLAIN_READ = new Set(['elder.go', 'elder.feud', 'elder.won', 'yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender', 'secret.ear', 'secret.affair']);
 const PLAIN_VEIL = new Set(['rival.harm:a', 'mark.seer:b', 'tale.feud.parley:a', 'tale.feud.parley:b', 'mark.given:a', 'mark.given:b', 'mark.given:c']);
 const PLAIN_BOND = { friend: ['{} станет вам {друг}', 'good'], sworn: ['с {ins} вы станете как родные', 'good'], debt: ['{} будет у вас в долгу', 'good'], rival: ['{} затаит обиду', 'bad'], enemy: ['{} станет врагом', 'bad'] };
 // «Прежний вождь»: the village is in two camps, and an answer pleases one of them: «люди одобрят» would say nothing
@@ -274,7 +281,8 @@ function plainEffects(S, sc, eff) {
     else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])), P = o && S._a.get(o.by); if (o && P) { const v = Math.min(e[2] === 'all' ? Infinity : num(e[2]), o.what.v || 0, o.by === hero ? has : P.wealth); if (o.by === hero) grain -= v; else if (o.to === hero) grain += v; } }
     else if (k === 'mend') add('ссора закончится', 'good');
     else if (k === 'tire') { if (A === hero) tire += e[2]; }
-    else if (k === 'movein') { if (A != null && S._a.has(A)) add(`${S._a.get(A).name} будет жить в деревне`, ''); }
+    else if (k === 'movein') { if (A != null && S._a.has(A)) S._a.get(A).group === S._a.get(hero).group ? add(`${S._a.get(A).name} уйдёт из деревни`, 'pay') : add(`${S._a.get(A).name} будет жить в деревне`, ''); }
+    else if (k === 'secret') { if (e[1] === 'again') add(`из общего запаса −${sc.c.vt}`, 'pay'); else if (e[1] === 'go') add(`${sc.c.two} ${sc.c.will} из деревни`, 'pay'); }
   }
   if (Math.abs(grain) >= 0.05) out.unshift([`${grain < 0 ? '−' : '+'}${fmtM(Math.round(Math.abs(grain) * 10) / 10)} ${food}`, grain < 0 ? 'pay' : 'gain']);
   if (tire >= 0.05) add(tire >= 0.15 ? 'отнимет много сил' : 'отнимет силы', 'pay');

@@ -91,7 +91,7 @@ function courtCase(S, g, kind, A, B) {
   // a man does not lightly take the chief to law; a custom on his side gives him the heart to
   if (party && !veche && rnd(S) > (cu && cu !== (party === A ? K.a : K.b) ? 0.8 : 0.3)) { St.feared = (St.feared || 0) + 1; delete B.lent; return; }
   // the hero as chief judges by a question
-  if (S.hero && L && L.id === S.hero.id && !veche && deciding(S, L)) { if (!askOpen(S, 'court')) return askCourt(S, L, g, kind, A, B, cu); }
+  if (S.hero && L && L.id === S.hero.id && !veche && deciding(S, L)) { if (!askOpen(S, 'court')) return courtHero(S, L, g, kind, A, B, cu); }
   let out;
   if (party && !veche) out = cu ? (cu === (party === A ? K.a : K.b) || rnd(S) < keepOwn(S, g, L, kind) ? cu : (party === A ? K.a : K.b)) : rnd(S) < 0.8 ? (party === A ? K.a : K.b) : (party === A ? K.b : K.a);
   else if (cu && rnd(S) < (veche ? 0.9 : 0.85)) out = cu;
@@ -159,7 +159,29 @@ function customBroken(S, g, kind, L, evId) {
 }
 
 /* ----- the hero as chief: «как рассудить?» ----- */
-function askCourt(S, a, g, kind, A, B, cu) {
+// Played by hand (2026-12-25): three times in one year the same two came with the same strip, and the third time the custom
+// he had made himself had long said who was right. So now: what the hero's own custom settles, and nobody dear or hostile to
+// him stands in it, is settled by it, in his name; two who come again are met as such — it is said who won then, and
+// there is a third way out, to end it for good (S.hero.courts: [A, B, kind, tick, winner, peace]).
+const COURT_AGAIN = 720, COURT_PEACE = 1800, COURT_TIES = new Set(['friend', 'sworn', 'love', 'debt', 'rival', 'enemy', 'mentor', 'pupil']);
+const COURT_MEND = {
+  mezha: ['Вкопать при всех межевой камень посередине', 'Полосу поделят поровну. Каждый решит, что ему досталось меньше, но спорить с камнем трудно.', 'Камень вкапывают втроём. {A} и {B} меряют шагами каждый свою половину, и у обоих выходит меньше. Но больше с этим к вам не придут'],
+  potrava: ['Пусть вдвоём поставят изгородь', 'Платить никто не будет, работать будут оба. Больше с этим не придут.', '{A} держит колья, {B} забивает. К вечеру изгородь стоит, кривая, но общая. Козы смотрят на неё с уважением'],
+  dolg: ['Отдать долг за {Bg}: {v}', 'Зерно ваше, зато счёт между ними закрыт.', '{A} пересчитывает зерно и кивает. {B} стоит рядом и не знает, кому теперь говорить спасибо']
+};
+const courtMended = S => { const St = S.stats.court || (S.stats.court = {}); St.mended = (St.mended || 0) + 1; };
+// for the checks: these two come to the hero with this dispute today
+const courtStage = (S, kind, idA, idB) => { const a = S._a.get(S.hero.id), g = S._g.get(a.group), A = S._a.get(idA), B = S._a.get(idB); if (kind === 'dolg') B.lent = { by: A.id, grain: 2.5 }; return courtHero(S, a, g, kind, A, B, courtCustom(S, g, kind)); };
+const courtPair = (S, kind, A, B) => (S.hero.courts || []).filter(c => c[2] === kind && (c[0] === A.id && c[1] === B.id || c[0] === B.id && c[1] === A.id)).pop();
+function courtHero(S, a, g, kind, A, B, cu) {
+  const St = S.stats.court || (S.stats.court = {}), old = courtPair(S, kind, A, B);
+  if (old && old[5] && S.tick - old[3] < COURT_PEACE) { St.skipped = (St.skipped || 0) + 1; delete B.lent; return; } // he has ended it for good
+  const again = old && S.tick - old[3] < COURT_AGAIN ? old : null, close = m => m === a || m.id === a.spouse || kin(m, a) || m.patron === a.id || [bondOf(m, a), bondOf(a, m)].some(b => b && COURT_TIES.has(b[0]));
+  if (cu && (g.customBy || {})[kind] === a.id && !again && !close(A) && !close(B)) { St.byWord = (St.byWord || 0) + 1; return courtRule(S, g, kind, A, B, cu, a, true); }
+  return askCourt(S, a, g, kind, A, B, cu, again);
+}
+function courtMark(S, kind, A, B, w, peace) { const l = S.hero.courts || (S.hero.courts = []); l.push([A.id, B.id, kind, S.tick, w ? w.id : 0, peace ? 1 : 0]); if (l.length > 24) l.shift(); }
+function askCourt(S, a, g, kind, A, B, cu, again) {
   const K = COURT_KINDS[kind], party = a === A || a === B, lean = courtLean(S, g, kind, a, A, B);
   const def = cu || (lean >= 0.5 ? K.a : K.b);
   const side = (m, o) => m === a ? 'в свою пользу' : `в пользу ${nameCase(m, 'genitive')}`;
@@ -168,21 +190,30 @@ function askCourt(S, a, g, kind, A, B, cu) {
   const cost = o => { const w = o === K.a ? A : B, l = o === K.a ? B : A; return kind === 'mezha' || (kind === 'potrava' && o === 'herder') ? `${gives(l)} ${to(w)} ${qty(K.cost, 'food')}, если у ${l === a ? 'вас' : fem(l, 'него', 'неё')} есть.` : kind === 'dolg' ? (o === 'repay' ? `${gives(B)} ${to(A)} что есть, до 4 мер.` : A === a ? 'Вы подождёте до урожая.' : `${A.name} подождёт до урожая.`) : `Следующая свободная изба — ${w === a ? 'ваша' : nameCase(w, 'dative')}.`; };
   const cw = o => cu ? (cu === o ? ' Так велит обычай.' : ` Против обычая: ${party ? 'деревня увидит, что вы ломаете его себе в пользу; нарушенный дважды обычай забудут' : 'проигравший обидится на вас, а не на обычай'}.`) : '';
   const opt = o => { const w = o === K.a ? A : B; return [o === K.a ? 'a' : 'b', `${ucFirst(side(w))}: ${K.win[o]}`, `${cost(o)}${tie(w)}${cw(o)}`]; };
+  const M = again && a !== A && a !== B && COURT_MEND[kind], due = Math.min(3, B.lent && B.lent.grain || 3), won = again && again[4] && personOf(S, again[4]), ago = again ? S.tick - again[3] : 0, mend = M && (kind !== 'dolg' || a.wealth >= due + 1);
   ask(S, 'court', {
     g2: g.id, kind, A: A.id, B: B.id, cu, def: def === K.a ? 'a' : 'b',
-    title: party ? `Спор ${K.word}: вы и ${(a === A ? B : A).name}` : `Спор ${K.word}: ${A.name} и ${B.name}`,
-    why: [party ? 'вы сами — сторона в споре, а судить больше некому' : 'спорщики пришли к вам на суд',
+    title: party ? `Спор ${K.word}: вы и ${(a === A ? B : A).name}` : again ? `Опять ${A.name} и ${B.name}, и опять спор ${K.word}` : `Спор ${K.word}: ${A.name} и ${B.name}`,
+    why: [party ? 'вы сами — сторона в споре, а судить больше некому' : won ? `${ago < 60 ? 'недавно' : ago < 330 ? `${Math.round(ago / 30)} ${pl(Math.round(ago / 30), 'месяц', 'месяца', 'месяцев')} назад` : 'в прошлый раз'} вы решили ${won.id === a.id ? 'в свою пользу' : `в пользу ${nameCase(won, 'genitive')}`}, и это не помогло` : 'спорщики пришли к вам на суд',
       cu ? `в «${g.name}» обычай: ${K.labels[cu]}${(g.customBy || {})[kind] === a.id ? ' — его объявили вы' : ''}` : `обычая нет: как решите, так и запомнят; решат так ещё раз — станет обычаем`],
-    opts: [opt(K.a), opt(K.b)]
+    ...(mend && kind === 'dolg' ? { due } : {}), opts: [opt(K.a), opt(K.b), ...(mend ? [['c', courtSay(M[0], A, B, due), M[1]]] : [])]
   });
 }
+const courtSay = (t, A, B, v) => t.replace('{A}', A.name).replace('{B}', B.name).replace('{Bg}', nameCase(B, 'accusative')).replace('{v}', fmtM(v));
 function courtResolve(S, a, x, opt, late, said) {
   const g = S._g.get(x.g2), A = S._a.get(x.A), B = S._a.get(x.B), K = COURT_KINDS[x.kind];
   if (!g || !A || !B || A.group !== g.id || B.group !== g.id) return said('Спор кончился сам: одного из спорщиков уже нет в деревне', false);
   if (g.leader !== a.id) return said('Судить уже не вам', false);
+  if (opt === 'c' && COURT_MEND[x.kind]) { // neither has won, and it is over
+    if (x.due) { const v = Math.min(x.due, a.wealth); a.wealth -= v; A.wealth += v; bond(S, B, a, 'debt', `${fem(a, 'отдал', 'отдала')} за меня долг`, 0.6); }
+    const t = courtSay(COURT_MEND[x.kind][2], A, B, x.due || 0); delete B.lent; courtMark(S, x.kind, A, B, null, true); courtMended(S);
+    log(S, 'case', `Спор ${K.word} в «${g.name}»: ${A.name} и ${B.name}. ${a.name} ${fem(a, 'мирит', 'мирит')} их, и никто не выиграл`, g.home.x, g.home.y, g.hue, { why: 'приговор в прошлый раз не помог', who: [A.id, B.id, a.id], gs: [g.id], court: x.kind });
+    for (const [p, q] of [[A, B], [B, A]]) { const b = bondOf(p, q); if (b && b[0] === 'rival') delete p.bonds[q.id]; bump(p, q, 0.05); }
+    return said(t);
+  }
   const out = opt === 'b' ? K.b : K.a, cu = courtCustom(S, g, x.kind);
   if (cu && cu !== out) S.hero.brokeCustom = { t: S.tick, g: g.id, what: K.labels ? K.labels[cu] || x.kind : x.kind }; // КМ10.3: a promise to judge by custom
-  courtRule(S, g, x.kind, A, B, out, a, true);
+  courtRule(S, g, x.kind, A, B, out, a, true); courtMark(S, x.kind, A, B, out === K.a ? A : B);
   return said(`${late ? 'Решили без вас, как велят старшие: ' : 'Вы рассудили: '}${(out === K.a ? A : B) === a ? 'правда ваша' : (out === K.a ? A : B).name} — ${K.win[out]}`);
 }
 

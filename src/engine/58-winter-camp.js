@@ -141,6 +141,7 @@ function wncEnd(S, W, how, yes, after, ev) {
   if (!a || !g) return x;
   // what was borrowed in the hungry weeks is a word like any other, whoever is the chief in spring
   x.loans = []; for (const id of wnVoters(S, W)) if (W.P[id].lent === 1) { W.P[id].lent = 2; if (oathGive(S, { k: 'grain', by: a.id, to: id, what: { v: WN_LEND }, due: S.tick + WNC_LENT })) x.loans.push(`${wnA(S, id).name}: вернуть ${fmtM(WN_LEND)} зерна до урожая`); }
+  secretKeep(S, W, a); // «Тайны зимы»: what he has found out comes back in the year after (58-scenes-secret)
   if (a.patron === W.L) a.patron = null; // nobody stays in the retinue of the one he stood against
   if (how === 'win') {
     for (const p of W.prom) if (!p.out && !p.kept && wnA(S, p.id)) { p.kept = 1; oathGive(S, { k: 'spring', by: a.id, to: p.id, what: { w: p.w, g: g.id }, due: S.tick + WNC_DUE }); }

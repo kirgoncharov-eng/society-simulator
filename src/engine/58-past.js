@@ -87,8 +87,13 @@ function pastOf(S, a, m) {
     known.push([+id, ev]);
   }
   known.sort((x, y) => y[1].t - x[1].t || y[0] - x[0]);
-  for (const [id, ev] of known.slice(0, 2))
-    if (!out.some(o => o.ev === id)) out.push({ t: ev.t, k: 'ev', tone: 'plain', ev: id, fact: ev.text, said: `Помню, ${seasonAgo(S, ev.t)}: ${lowerFirst(ev.text)}.` });
+  for (const [id, ev] of known.slice(0, 2)) {
+    if (out.some(o => o.ev === id)) continue;
+    // a word between the two of them: he speaks of it to the hero, not of the hero («туин даёт слово Венэлу»)
+    const w = (S.oaths || []).find(o => o.ev === id && (o.by === a.id && o.to === m.id || o.by === m.id && o.to === a.id)), mine = w && w.by === a.id, f = mine ? fa : fm, end = !w ? '' : w.st === 'kept' ? ` и ${f('сдержал', 'сдержала')} его` : w.st === 'broken' ? `, но не ${f('сдержал', 'сдержала')}` : '';
+    const said = w ? `${mine ? `Ты ${f('дал', 'дала')} мне` : `Я ${f('дал', 'дала')} тебе`} слово ${seasonAgo(S, w.t)}${end}.` : `Помню, ${seasonAgo(S, ev.t)}: ${ev.who.some(q => { const y = personOf(S, q); return y && ev.text.startsWith(y.name.slice(0, -1)); }) ? ev.text : lowerFirst(ev.text)}.`;
+    out.push({ t: ev.t, k: 'ev', tone: 'plain', ev: id, fact: ev.text, said });
+  }
   const rank = { cold: 0, due: 1, warm: 2, plain: 3 }, kr = { coup: 0, promise: 1, ryad: 2, help: 3, favor: 4, vouch: 5, met: 6, ev: 7 };
   out.sort((x, y) => rank[x.tone] - rank[y.tone] || kr[x.k] - kr[y.k] || y.t - x.t);
   return out.slice(0, PAST_N);

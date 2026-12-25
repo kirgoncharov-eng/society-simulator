@@ -82,4 +82,26 @@ console.log(`court: глава-герой — вопросов о суде ${H.a
 for (const l of H.lines.slice(0, 6)) console.log(`  ${l}`);
 assert.ok(H.asks >= 1, 'the hero as chief was never asked to judge');
 assert.ok(H.ruled >= 1, 'the hero\'s answer did not rule');
+// 3. the same two again: it is said who won then, there is a way to end it, and ended it does not come back. What the
+//    hero's own custom settles is settled without him, unless one of the two is dear or hostile to him
+{ const S = SIM.newWorld(5000, {}); for (let d = 0; d < 760; d++) SIM.step(S);
+  const g = S.groups.filter(x => x.home && !x.dead && x.gov !== 'assembly' && x.members.length > 6).sort((p, q) => q.members.length - p.members.length)[0], L = S._a.get(g.leader); SIM.setHero(S, L.id); S.hero.decide = true;
+  const free = g.members.map(i => S._a.get(i)).filter(m => m && m !== L && m.age >= 18 && m.id !== L.spouse && !(m.mother && m.mother === L.mother) && m.mother !== L.id && m.father !== L.id && L.mother !== m.id && L.father !== m.id && m.patron !== L.id), A = free[0], B = free.find(m => m !== A && m.id !== A.spouse);
+  for (const m of [A, B]) { delete (m.bonds || {})[L.id]; delete (L.bonds || {})[m.id]; m.wealth = Math.max(m.wealth, 6); } L.wealth = Math.max(L.wealth, 9); g.customs = {}; g.cases = []; g.customBy = {};
+  const get = () => SIM.heroAsks(S).asks.find(x => x.k === 'court'), clear = () => { for (const x of SIM.heroAsks(S).asks) order(S, 'answer', { ask: x.id, opt: x.def }); SIM.step(S); };
+  const base = SIM.serialize(S);
+  for (const kind of ['mezha', 'potrava', 'dolg']) {
+    let T = SIM.restore(base); const go = (T, q, opt) => { const id = `d${++n}`; SIM.queueDayIntent(T, { id, day: T.tick, revision: 1, kind: 'answer', args: { ask: q.id, opt } }); SIM.step(T); const r = T.intentResults[id].result; assert.ok(r.ok !== false, r.why); return T.hero.last1 && T.hero.last1.txt; }, q = T => SIM.heroAsks(T).asks.find(x => x.k === 'court');
+    SIM.courtStage(T, kind, A.id, B.id); const x1 = q(T); assert.ok(x1 && x1.opts.length === 2 && !/Опять/.test(x1.title), `${kind}: первый раз`); go(T, x1, 'a');
+    SIM.courtStage(T, kind, A.id, B.id); const x2 = q(T); assert.ok(x2 && /^Опять/.test(x2.title) && x2.opts.length === 3 && new RegExp('не помогло').test(x2.why[0]), `${kind}: второй раз — ${JSON.stringify(x2 && [x2.title, x2.why, x2.opts.length])}`);
+    for (const t of [x2.title, ...x2.why, ...x2.opts.flat()]) assert.ok(!/undefined|\{|\}|NaN/.test(t), t);
+    const w0 = T._a.get(L.id).wealth, said = go(T, x2, 'c'); assert.ok(said && !/undefined|\{|\}/.test(said), said); if (kind === 'dolg') assert.ok(T._a.get(L.id).wealth < w0 - 1.5, 'долг за другого не уплачен');
+    SIM.courtStage(T, kind, A.id, B.id); assert.ok(!q(T), `${kind}: замирённые пришли снова`);
+    console.log(`  ${x2.title}; ${x2.why[0]} → ${said}`);
+    // the custom he has made
+    T = SIM.restore(base); const G = T._g.get(g.id), key = { mezha: 'old', potrava: 'herder', dolg: 'repay' }[kind]; G.customs = { [kind]: key }; G.customBy = { [kind]: L.id }; const e0 = T.evId;
+    const ev = SIM.courtStage(T, kind, A.id, B.id); assert.ok(!q(T) && ev && /обычаю/.test(ev.text) && T.evId > e0, `${kind}: обычай героя не решил сам`);
+    const M = SIM.restore(base), GM = M._g.get(g.id); GM.customs = { [kind]: key }; GM.customBy = { [kind]: L.id }; (M._a.get(B.id).bonds ||= {})[L.id] = ['friend', M.tick, 0.6, 'проверка']; SIM.courtStage(M, kind, A.id, B.id); assert.ok(q(M), `${kind}: судят друга героя, а его не спросили`);
+  }
+}
 console.log('court-check: ok');

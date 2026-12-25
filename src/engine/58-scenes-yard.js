@@ -21,19 +21,20 @@ sceneAdd({
   key: 'yard.kinword', ambient: true, who: 'kin', near: [], cool: 720, p: 0.6, pKey: c => c.sk,
   when(S, a) {
     if (!yardDay(S, 'yard.kinword') || a.wealth < 6) return null;
-    const k = S.agents.filter(m => m !== a && m.age >= 18 && m.group && m.group !== a.group && m.id !== a.spouse && !unfree(m) && m.wealth < 16 && m.wealth < a.wealth / 2.5 && kin(m, a) && !echoMem(S, `kinword:${m.id}`) && S._g.has(m.group))
+    const k = S.agents.filter(m => m !== a && m.age >= 18 && m.group && m.group !== a.group && m.id !== a.spouse && !unfree(m) && m.wealth < a.wealth / 2.5 && kin(m, a) && !echoMem(S, `kinword:${m.id}`) && S._g.has(m.group))
       .sort((x, y) => x.wealth - y.wealth || x.id - y.id)[0];
     if (!k) return null;
     const v = yardNum(Math.min(8, a.wealth * 0.2));
-    return { kin: k.id, sk: yardSk(S, k.id), v, vt: fmtM(v), have: fmtM(Math.max(0, k.wealth)), where: S._g.get(k.group).name, rel: k.id === a.mother ? 'мать' : k.id === a.father ? 'отец' : k.mother === a.id || k.father === a.id ? fem(k, 'сын', 'дочь') : fem(k, 'брат', 'сестра') };
+    return { kin: k.id, poor: k.wealth < 10 ? 1 : 0, mine: fmtM(yardNum(a.wealth)), sk: yardSk(S, k.id), v, // on an old island hardly anybody is hungry: then he writes because he has heard of your full bins
+      vt: fmtM(v), have: fmtM(Math.max(0, k.wealth)), where: S._g.get(k.group).name, rel: k.id === a.mother ? 'мать' : k.id === a.father ? 'отец' : k.mother === a.id || k.father === a.id ? fem(k, 'сын', 'дочь') : fem(k, 'брат', 'сестра') };
   },
   roles: { hero: 'hero', kin: (S, c) => c.kin },
   need: (S, c, sc) => ((S._a.get(sc.cast.kin) || {}).group === S._a.get(S.hero.id).group ? 'родня уже рядом' : ''),
   prep(S, c) { S.scenes.mem[`kinword:${c.kin}`] = 1; },
-  title: '{kin} из «{=where}» присылает весть: год тяжёлый',
-  why: ['{kin} — {=rel} {hero.dat}; запаса там {=have}', 'просит не прямо: «как вы там, у нас-то по-всякому»', 'в своей деревне {kin.dat} просить стыдно'],
+  title: (S, c) => (c.poor ? '{kin} из «{=where}» присылает весть: год тяжёлый' : '{kin} из «{=where}» присылает весть: слышно, у вас полные лари'),
+  why: [(S, c) => (c.poor ? '{kin} — {=rel} {hero.dat}; запаса там {=have}' : '{kin} — {=rel} {hero.dat}; у {kin?него|неё} {=have}, у вас {=mine}'), 'просит не прямо: «как вы там, у нас-то по-всякому»', (S, c) => (c.poor ? 'в своей деревне {kin.dat} просить стыдно' : 'не голод: {kin?ему|ей} обидно, что родня живёт богаче')],
   opts: [
-    { id: 'a', label: 'Отправить {=vt} зерна и ничего не просить', then: 'Родня накормлена и помнит. Ваш запас меньше.',
+    { id: 'a', label: 'Отправить {=vt} зерна и ничего не просить', then: (S, c) => (c.poor ? 'Родня накормлена и помнит. Ваш запас меньше.' : 'Родня запомнит, что вы не зажались. Ваш запас меньше.'),
       need: (S, c, sc, a) => a.wealth >= c.v, do: [['grain', 'hero', 'kin', '=v'], ['trust', 'kin', 'hero', 0.15], ['bond', 'kin', 'hero', 'debt', '{hero?прислал|прислала|прислали} зерна, не дожидаясь просьбы', 0.5]],
       say: '{hero} {you?отправляет|отправляете} {kin.dat} в «{=where}» зерна и ничего не {you?просит|просите} взамен' },
     { id: 'b', label: 'Отправить {=vt} в долг, при слове', then: 'Вернёт до следующего года — или будет должен родне, а это хуже чужого долга.',
