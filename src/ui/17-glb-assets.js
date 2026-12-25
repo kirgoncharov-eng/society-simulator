@@ -31,36 +31,15 @@ async function loadEmbeddedModels3D(T) {
   if (GLB3D.ready || !T || !T.GLTFLoader) return GLB3D;
   const loader = new T.GLTFLoader();
   const manifest = [
-    ['house', 'house.glb'],
-    ['hut', 'hut.glb'],
-    ['smithy', 'smithy.glb'],
-    ['well', 'well.glb'],
-    ['pier', 'pier.glb'],
     ['boat', 'boat.glb'],
     ['pine', 'pine.glb'],
-    ['broadleaf', 'broadleaf.glb'],
     ['bush', 'bush.glb'],
-    ['villager', 'villager.glb'],
-    ['livestock', 'livestock.glb'],
-    ['shoreRock', 'shore-rock.glb'],
     ['wheat', 'wheat.glb'],
-    ['granary', 'granary.glb'],
-    ['mill', 'mill.glb'],
-    ['tavern', 'tavern.glb'],
-    ['temple', 'temple.glb'],
-    ['castle', 'castle.glb'],
-    ['tower', 'tower.glb'],
-    ['furnace', 'furnace.glb'],
     ['flora', 'flora.glb'],
     ['reeds', 'reeds.glb'],
-    ['deer', 'deer.glb'],
-    ['cow', 'cow.glb'],
-    ['sheep', 'sheep.glb'],
-    ['bird', 'bird.glb'],
     ['bridge', 'bridge.glb'],
     ['cart', 'cart.glb'],
-    ['props', 'props.glb'],
-    ['shelter', 'shelter.glb']
+    ['props', 'props.glb']
   ];
 
   const parseOne = async (key, file) => {

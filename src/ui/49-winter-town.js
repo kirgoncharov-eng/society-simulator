@@ -289,10 +289,24 @@ function townFaces(el, R, dt) {
   };
   // as they stand now; each goes back towards his own person as far as nobody is in his way, so nobody trembles
   for (const p of L) { const [x, y] = at(p); put(p, x + (p.o ? p.o.x : 0), y + (p.o ? p.o.y : 0)); }
+  // pushed apart they may have got each other's places: two change over when both together come nearer to their people; then each goes home as far as he can
+  const settle = () => {
+    for (let k = 0, more = true; k < 6 && more; k++) {
+      more = false;
+      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const p = L[i], q = L[j], n = far(p) + far(q); if (n < 24) continue; const P = [p.x, p.y], Q = [q.x, q.y]; put(p, ...Q); put(q, ...P); if (far(p) + far(q) < n - 6 && free(p) && free(q)) more = true; else { [p.x, p.y] = P; [q.x, q.y] = Q; } }
+      for (const p of L) if (far(p) > 0.5) { const [x, y] = at(p), dx = p.x - x, dy = p.y - y, was = [p.x, p.y]; let ok = false; for (const k of [0, 0.3, 0.6, 0.85, 0.96]) { put(p, x + dx * k, y + dy * k); if (ok = free(p, 5)) break; } if (!ok) [p.x, p.y] = was; else if (Math.hypot(p.x - was[0], p.y - was[1]) > 6) more = true; }
+    }
+  };
   if (!clean()) push();
-  for (const p of L) if (far(p) > 0.5) { const [x, y] = at(p), dx = p.x - x, dy = p.y - y, was = [p.x, p.y]; let ok = false; for (const k of [0, 0.3, 0.6, 0.85, 0.96]) { put(p, x + dx * k, y + dy * k); if (ok = free(p, 5)) break; } if (!ok) [p.x, p.y] = was; }
-  // people have walked away from under their portraits: everyone takes his place anew
-  { const now1 = L.map(p => [p.x, p.y]), ok = clean(), n = sum(); if (!ok || n > L.length * 12) { for (const p of L) put(p, ...at(p)); push(); if (ok && (!clean() || sum() > n * 0.94)) L.forEach((p, i) => { [p.x, p.y] = now1[i]; }); } }
+  settle();
+  // people have walked away from under their portraits, or there is a crowd: everyone takes his place anew, tried in two ways (all push at once;
+  // one after another, the hardest pressed first, takes the nearest free place), and the closest places win
+  { const ok = clean(), n = sum(); if (!ok || n > L.length * 12) {
+    const keep = () => ({ ok: clean(), n: sum(), at: L.map(p => [p.x, p.y]) }), was = keep(), tries = [];
+    for (const p of L) put(p, ...at(p)); push(); settle(); tries.push(keep());
+    { const mid = L.reduce((c, p) => [c[0] + p.a.x / L.length, c[1] + p.a.y / L.length], [0, 0]), done = []; for (const p of [...L].sort((p, q) => Math.hypot(p.a.x - mid[0], p.a.y - mid[1]) - Math.hypot(q.a.x - mid[0], q.a.y - mid[1]) || p.id - q.id)) { let best = null, bf = 1e9; const [x, y] = at(p); for (let r = 0; r < 700 && r < bf + 14; r += 14) for (let k = 0; k < (r ? 20 : 1); k++) { put(p, x + Math.cos(k * 0.31416) * r, y + Math.sin(k * 0.31416) * r); const f = far(p); if (f < bf && done.every(q => (p.w + q.w) / 2 + 5 <= Math.abs(p.x - q.x) || (p.h + q.h) / 2 + 5 <= Math.abs(p.y - q.y))) { bf = f; best = [p.x, p.y]; } } if (best) [p.x, p.y] = best; done.push(p); } settle(); tries.push(keep()); }
+    const b = tries.sort((p, q) => q.ok - p.ok || p.n - q.n)[0], to = was.ok && (!b.ok || b.n > was.n * 0.94) ? was : b; L.forEach((p, i) => { [p.x, p.y] = to.at[i]; });
+  } }
   WTN.off.clear(); for (const p of L) WTN.off.set(p.id, { x: p.x - p.a.x, y: p.y - (p.a.y - p.h / 2 - 12) }); // the next frame begins from here, so nobody jumps from side to side
   const ease = !dt || reduce || window.__winterFast ? 1 : 1 - Math.exp(-dt * 9), stem = [];
   for (const p of L) {

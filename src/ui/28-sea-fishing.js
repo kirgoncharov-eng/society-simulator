@@ -20,25 +20,7 @@ registerBuildingKind('pier', {
   build3D(B, bd, state, { P }) {
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, 6, 12, state, P); return; }
     const worn = state === 'worn';
-    const deckCol = worn ? P.rot : P.logWall;
-    const postCol = worn ? P.rot : P.palisade;
-    if (B.kit.pools.pierWood) {
-      B.put('pierWood', 0, 0, 0, 1, 1, 1, deckCol);
-      B.put('pierTrim', 0, 0, 0, 1, 1, 1, postCol);
-    } else {
-      // Wooden walkway extending from beach (z=-4) out over water (z=+11)
-      B.put(worn ? 'wornBox' : 'woodBox', 0, 1.35, 3.2, 4.6, 0.75, 15.0, deckCol);
-      B.put('woodBox', -2.1, 1.85, 3.2, 0.45, 0.4, 14.8, postCol);
-      B.put('woodBox', 2.1, 1.85, 3.2, 0.45, 0.4, 14.8, postCol);
-      for (const lz of [-2.5, 2.0, 6.2, 10.0]) {
-        for (const lx of [-2.0, 2.0]) {
-          B.put('woodCyl', lx, -0.4, lz, 0.72, 5.2, 0.72, postCol);
-        }
-      }
-      B.put('woodCyl', -2.0, 2.5, 10.2, 0.85, 1.5, 0.85, postCol);
-      B.put('woodCyl', 2.0, 2.5, 10.2, 0.85, 1.5, 0.85, postCol);
-      B.put('woodBox', -1.2, 2.2, -2.8, 1.8, 1.2, 1.6, P.barrel);
-    }
+    putForm3D(B, 'pier', p => VILLAGE_FORMS.pier(p), { worn });
   },
   site3D(B, st, { P }) {
     const p = Math.max(0.08, Math.min(1, (st.prog || 0) / Math.max(1, st.need || 1)));

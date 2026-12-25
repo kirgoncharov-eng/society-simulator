@@ -855,21 +855,19 @@ function pickDryAnimalTarget3D(cx, cz, rad, st) {
   return [cx, cz];
 }
 
+let HERD_COATS3D = null;
+const HERD_KINDS = ['cow', 'sheep', 'goat', 'pig'], HERD_LIE = { cow: 1.25, sheep: 0.62, goat: 1.05, pig: 0.66 };
 function updateHerdsActors3D(W0, now, dt, season) {
-  if (!V3.goat) return;
+  if (!BEASTS3.set.size) return;
   ensureActorStores3D(W0);
   const T = THREE;
   const winter = season === 0, autumn = season === 3;
   const nightRest = typeof dayWatch !== 'undefined' && dayWatch && typeof dailyNight !== 'undefined' && dailyNight > 0.35;
 
-  const colCow = [new T.Color(0xf6eee4), new T.Color(0xdcc2a8), new T.Color(0xc4a288), new T.Color(0xe8d8c4)];
-  const colSheep = [new T.Color(0xfbf8f0), new T.Color(0xefe9dc), new T.Color(0xe2dad0), new T.Color(0xf4efe2)];
-  const colPig = new T.Color(C.dark ? 0xc28a74 : 0xd99e86);
-  const colGoat = new T.Color(C.dark ? 0xc8c0ae : 0xded7c6);
-
-  const hasCow = !!V3.cow, hasSheep = !!V3.sheep;
-  const glbAnim = typeof GLB3D !== 'undefined' && !!GLB3D.livestock?.animal;
-  let ci = 0, si = 0, gi = 0;
+  // the painted coat is the common one; the tint makes one animal paler or darker than the next
+  const coats = HERD_COATS3D || (HERD_COATS3D = { cow: [0xffffff, 0xd8ccc0, 0x9c9088, 0xf4ece0], sheep: [0xffffff, 0xf2ece2, 0xa89c92, 0xfaf6ee], goat: [0xffffff, 0xd4c8ba, 0x9c9086, 0xf0eae0], pig: [0xffffff, 0xccbeb4, 0xecdcd0, 0x9c8e86] });
+  for (const k of HERD_KINDS) if (typeof coats[k][0] === 'number') coats[k] = coats[k].map(c => new T.Color(c));
+  beastsBegin3D(HERD_KINDS);
 
   for (const g of W0.groups) {
     if (!g.home) continue;
@@ -982,48 +980,26 @@ function updateHerdsActors3D(W0, now, dt, season) {
         const ax = stall ? stall[0] : act.x, az = stall ? stall[1] : act.z;
         const gy = Math.max(WATER_Y + 0.65, gh(ax, az));
         const moving = !stall && !reduce && act.state === 'walk';
-        const yOff = (moving ? Math.abs(Math.sin(act.stride)) * 0.13 : 0) - act.restMix * 0.17;
-        const roll = moving ? Math.sin(act.stride) * 0.045 : 0;
-        const syMult = 1 - act.restMix * 0.30;
-        const szVar = 0.92 + (sid % 5) * 0.04;
-        const s = sp.sc * szVar;
-
-        if (sp.kind === 'cow' && hasCow && ci < 240) {
-          setInst3(V3.cow, ci, ax, gy + yOff, az, s, s * syMult, s, act.yaw, act.pitch, roll);
-          V3.cow.setColorAt(ci++, colCow[sid % colCow.length]);
-        } else if (sp.kind === 'sheep' && hasSheep && si < 300) {
-          setInst3(V3.sheep, si, ax, gy + yOff, az, s, s * syMult, s, act.yaw, act.pitch, roll);
-          V3.sheep.setColorAt(si++, colSheep[sid % colSheep.length]);
-        } else if (gi < 400) {
-          const sx = sp.kind === 'cow' ? 1.45 : sp.kind === 'pig' ? 0.90 : 0.92;
-          const sy = (sp.kind === 'cow' ? 1.35 : sp.kind === 'pig' ? 0.72 : 0.92) * syMult;
-          const sz = sp.kind === 'cow' ? 1.52 : sp.kind === 'pig' ? 1.06 : 0.92;
-          const col = sp.kind === 'cow' ? colCow[0] : sp.kind === 'sheep' ? colSheep[0] : sp.kind === 'pig' ? colPig : colGoat;
-          setInst3(V3.goat, gi, ax, gy + (glbAnim ? yOff : 1.4 * sy), az, sx * szVar, sy * szVar, sz * szVar, act.yaw, act.pitch, roll);
-          V3.goat.setColorAt(gi++, col);
-        }
+        const yOff = moving ? Math.abs(Math.sin(act.stride)) * 0.06 : 0;
+        const roll = moving ? Math.sin(act.stride) * 0.022 : 0;
+        const s = sp.sc * (0.92 + (sid % 5) * 0.04), step = moving ? 0.42 : 0;
+        act.step = (act.step || 0) + (step - (act.step || 0)) * (1 - Math.exp(-Math.max(dt, 0) * 6));
+        putBeast3D(sp.kind, ax, gy + yOff, az, s, act.yaw, coats[sp.kind][sid % 4], act.stride, act.step, act.pitch / 0.27, act.restMix * HERD_LIE[sp.kind], 0, roll);
       }
     }
   }
-  if (hasCow) {
-    V3.cow.count = ci; V3.cow.visible = ci > 0;
-    if (ci > 0) { V3.cow.instanceMatrix.needsUpdate = true; if (V3.cow.instanceColor) V3.cow.instanceColor.needsUpdate = true; }
-  }
-  if (hasSheep) {
-    V3.sheep.count = si; V3.sheep.visible = si > 0;
-    if (si > 0) { V3.sheep.instanceMatrix.needsUpdate = true; if (V3.sheep.instanceColor) V3.sheep.instanceColor.needsUpdate = true; }
-  }
-  V3.goat.count = gi; V3.goat.visible = gi > 0;
-  if (gi > 0) { V3.goat.instanceMatrix.needsUpdate = true; if (V3.goat.instanceColor) V3.goat.instanceColor.needsUpdate = true; }
+  beastsEnd3D(HERD_KINDS);
 }
 
 /* ---------- 4. Stateful Wild Forest Deer (smooth fleeing into forest cover, ZERO oscillation!) ---------- */
+let DEER_COATS3D = null;
 function updateDeerActors3D(W0, now, dt, lod) {
   ensureActorStores3D(W0);
   let dr = 0;
-  if (lod < 1) return 0;
+  const kinds = ['deer', 'doe']; beastsBegin3D(kinds);
+  if (lod < 1) { beastsEnd3D(kinds); return 0; }
 
-  const deerCol = [new THREE.Color(0xf6eee4), new THREE.Color(0xdcc6ae), new THREE.Color(0xe8d6c0)];
+  const deerCol = DEER_COATS3D || (DEER_COATS3D = [0xffffff, 0xe6d2bc, 0xf6e4d0].map(c => new THREE.Color(c)));
   for (const nd of W0.nodes || []) {
     if (nd.kind === 'fish') continue;
     const nn = nd.amt / nd.cap > 0.65 ? 3 : nd.amt / nd.cap > 0.3 ? 2 : 1;
@@ -1130,20 +1106,16 @@ function updateDeerActors3D(W0, now, dt, lod) {
       const y = Math.max(WATER_Y + 0.75, gh(act.x, act.z));
       const fleeing = !reduce && act.state === 'flee';
       const moving = fleeing || (!reduce && act.state === 'walk');
-      const yOff = moving ? Math.abs(Math.sin(act.stride)) * (fleeing ? 0.42 : 0.17) : 0;
-      const roll = moving ? Math.sin(act.stride) * (fleeing ? 0.08 : 0.05) : 0;
-      const sc = (i === 0 ? 1.05 : 0.86) + (sid % 4) * 0.04;
-
-      if (V3.deerGLB) {
-        setInst3(V3.deer, dr, act.x, y + yOff, act.z, sc, sc, sc, act.yaw, act.pitch, roll);
-        if (V3.deer.instanceColor) V3.deer.setColorAt(dr, deerCol[sid % deerCol.length]);
-      } else {
-        setInst(V3.deer, dr, act.x, y + 3.2, act.z, 1, act.yaw);
-        if (V3.deerH) setInst(V3.deerH, dr, act.x + Math.sin(act.yaw) * 3.8, y + 5.7, act.z + Math.cos(act.yaw) * 3.8, 1, act.yaw);
-      }
+      const yOff = moving ? Math.abs(Math.sin(act.stride)) * (fleeing ? 0.42 : 0.07) : 0;
+      const roll = moving ? Math.sin(act.stride) * 0.02 : 0, rock = fleeing ? Math.sin(act.stride + 0.8) * 0.13 : 0;
+      const sc = (i === 0 ? 0.96 : 0.88) + (sid % 4) * 0.03, step = fleeing ? 0.85 : moving ? 0.46 : 0;
+      act.step = (act.step || 0) + (step - (act.step || 0)) * (1 - Math.exp(-Math.max(dt, 0) * 6));
+      // the first of a herd is a stag; a frightened one holds its head high
+      putBeast3D(i === 0 ? 'deer' : 'doe', act.x, y + yOff, act.z, sc, act.yaw, deerCol[sid % 3], act.stride, act.step, fleeing ? -0.10 : act.pitch / 0.30, 0, rock, roll);
       dr++;
     }
   }
+  beastsEnd3D(kinds);
   return dr;
 }
 

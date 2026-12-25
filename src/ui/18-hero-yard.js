@@ -8,7 +8,7 @@ function heroHome3D(world) {
 }
 
 function heroYardKey3D(world, season, lod) {
-  const home = lod === 2 && V3.kit.pools.houseWall && heroHome3D(world);
+  const home = lod === 2 && heroHome3D(world);
   const old = V3.yardDetail, h = home?.h;
   if (!h || h.kind !== 'house' || h.earth || normalizeBuildState(h) !== 'standing' ||
       Math.hypot(V3.ctl.target.x - h.x, V3.ctl.target.z - h.y) > (old ? 145 : 125)) {
@@ -37,131 +37,6 @@ function heroYardKey3D(world, season, lod) {
   V3.yardDetail = { ...home, stamp, key, season, wet, dry, logs, pots, axe, cart, fish, stock,
     mesh: old?.mesh, wash: old?.wash, built: old?.built, stalls: old?.stalls, drawn: old?.drawn, gateAt: old?.gateAt, hensAt: old?.hensAt };
   return key;
-}
-
-// Bake the small parts once into a single indexed, vertex-coloured draw.
-function yardBatch3D(T, segments = 9) {
-  const pos = [], norm = [], rgb = [], uv = [], indices = [];
-  const cube = new T.BoxGeometry(), pole = new T.CylinderGeometry(1, 1, 1, segments);
-  const twig = new T.CylinderGeometry(1, 1, 1, 5);
-  const pebble = new T.IcosahedronGeometry(1), ring = new T.TorusGeometry(1, 0.12, 5, 12);
-  const v = new T.Vector3(), up = new T.Vector3(0, 1, 0), q = new T.Quaternion(), c = new T.Color();
-  function add(geo, x,y,z, w,h,d, color, rot) {
-    const start = pos.length / 3, p = geo.attributes.position, n = geo.attributes.normal;
-    c.set(color);
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).set(v.x*w, v.y*h, v.z*d);
-      if (rot) v.applyQuaternion(rot);
-      pos.push(x + v.x, y + v.y, z + v.z);
-      // Run the dry brush along each beam, using a different row of the Г3 tile per log.
-      if (geo === pole && h > 1.3) {
-        uv.push(p.getY(i)*h*0.11 + x*0.2 + z*0.18, (start%5 + 0.51 + (rot ? v.y*1.27 : p.getX(i)*0.36))*0.2);
-      } else if (geo === cube && h > 1.2) {
-        uv.push(p.getY(i)*h*0.18, 0.11 + 0.14*p.getX(i));
-      } else uv.push(0.31,0.092);
-      v.fromBufferAttribute(n, i).set(v.x/w, v.y/h, v.z/d).normalize();
-      if (rot) v.applyQuaternion(rot);
-      norm.push(v.x,v.y,v.z);
-      rgb.push(c.r,c.g,c.b);
-    }
-    if (geo.index) for (const i of geo.index.array) indices.push(start + i);
-    else for (let i = 0; i < p.count; i++) indices.push(start + i);
-  }
-  function beam(x,y,z, X,Y,Z, width,color, depth) {
-    const len = v.set(X-x,Y-y,Z-z).length();
-    if (len < 0.001) return;
-    q.setFromUnitVectors(up, v.normalize());
-    add(depth ? cube : width<0.12 ? twig : pole, (x+X)/2,(y+Y)/2,(z+Z)/2, width,len,depth || width,color,q);
-  }
-  function finish() {
-    const geo = new T.BufferGeometry();
-    geo.setAttribute('position', new T.Float32BufferAttribute(pos,3));
-    geo.setAttribute('normal', new T.Float32BufferAttribute(norm,3));
-    geo.setAttribute('uv', new T.Float32BufferAttribute(uv,2));
-    geo.setAttribute('color', new T.Float32BufferAttribute(rgb,3));
-    geo.setIndex(indices);
-    return geo;
-  }
-  return {
-    scaleShell(k) { for (let i=0; i<pos.length; i++) pos[i]*=k; },
-    box: (...args) => add(cube, ...args), stone: (...args) => add(pebble, ...args),
-    hoop: (x,y,z,r,col) => add(ring,x,y,z,r,r,r,col),
-    cyl: (x,y,z,r,h,col) => add(pole,x,y,z,r,h,r,col), beam, finish
-  };
-}
-
-// The same joinery is baked into a shared shell per size for ordinary houses.
-// Only the hero's roof has individually cut straw and terrain-fitted steps.
-function cabinJoinery3D(T,batch,w,d,H,wall,roof,ground,roll) {
-  const {box,beam,cyl,hoop}=batch, A=w/2, F=d/2;
-  const pick=arr=>arr[Math.floor(roll()*arr.length)];
-  const timber = [0xa26b43,0x97633d,0xba8454,0xaf7a4a], sawn = [0xedc184,0xd9a068,0xf7ce90];
-  const shadow = 0x39251e, dark = 0x593722, bark = 0x724427, iron = 0x48413b;
-  // Alternate through-logs and show the lighter cut, bark and heartwood at their ends.
-  const step = H/9, R = step*0.55;
-  const logColor = i => wall.clone().lerp(new T.Color(pick(timber)),0.61).multiplyScalar(i<1 || i>7 ? 0.83 : 1.36);
-  box(0,H/2-0.12,0,w-0.12,H+0.32,d-0.12,shadow);
-  for (let i=0;i<10;i++) {
-    const y = (i+0.22)*step, ex = A+0.56+roll()*0.16, ez = F+0.57+roll()*0.14;
-    for (const s of [-1,1]) {
-      if (i<9) beam(-ex,y,s*F,ex,y,s*F,R,logColor(i));
-      beam(s*A,y+step/2,-ez,s*A,y+step/2,ez,R,logColor(i));
-      for (const t of [-1,1]) {
-        if (i<9) beam(t*ex,y,s*F,t*(ex+0.03),y,s*F,R*0.83,pick(sawn));
-        beam(s*A,y+step/2,t*ez,s*A,y+step/2,t*(ez+0.03),R*0.83,pick(sawn));
-      }
-    }
-  }
-  for (const s of [-1,1]) {
-    for (let i=0; i<8; i++) {
-      const y = H+(i+0.64)*step, half = F*(1.05-i*0.127);
-      beam(s*A,y,-half,s*A,y,half,R,logColor(10));
-    }
-    box(s*(A+0.32),H+1.91,0,0.14,0.89,2.06,0x241913);
-    for (const t of [-1,1]) {
-      box(s*(A+0.43),H+1.91,t*0.94,0.2,1.17,0.18,bark);
-      box(s*(A+0.43),H+1.91+t*0.53,0,0.21,0.16,2.4,pick(timber));
-      const x = s*(w*0.635);
-      beam(x,H*0.94,t*d*0.62,x,H*2.19,-t*d*0.084,0.18,dark);
-    }
-    if (roof === 'thatch') for (let i=0;i<73;i++) {
-      const x = (roll()-0.5)*w*1.24;
-      beam(x,H*1.06,s*d*0.58,x+roll()*0.09,H*0.99-roll()*0.073,s*d*0.616,0.026+roll()*0.027,pick([0x7c461d,0x97652d,0xb07a3a]));
-    }
-  }
-  box(w*0.18,1.88*H,-d*0.22,0.89,0.56*H,0.9,dark);
-  box(w*0.18,2.16*H,-d*0.22,1.03,0.18,1.04,bark);
-  box(w*0.18,2.18*H,-d*0.22,0.75,0.05,0.74,shadow);
-
-  // Sliding shutters, iron latch and wooden stoop.
-  const door = F+0.4;
-  box(0,2.33,door,2.48,4.14,0.21,shadow);
-  for (let i=-2;i<=2;i++) box(i*0.41,2.34,door+0.14,0.39,3.76,0.19,pick(timber));
-  for (const s of [-1,1]) {
-    box(s*1.21,2.32,door+0.17,0.31,4.16,0.36,dark);
-    box(0,2.32+s*1.37,door+0.27,2.02,0.2,0.14,bark);
-    for (const x of [-0.85,0.85]) cyl(x,2.32+s*1.37,door+0.35,0.052,0.1,iron);
-    const x = s*A*0.62;
-    box(x,3.18,door-0.1,2.13,0.9,0.19,0x281d16);
-    for (const t of [-1,1]) box(x,3.18+t*0.48,door+0.1,2.44,0.19,0.3,pick(timber));
-    for (let j=0;j<3;j++) box(x+s*(0.18+j*0.32),3.18,door+0.11,0.3,0.81,0.16,pick(timber));
-    box(x+s*0.16,3.18,door+0.23,0.09,0.79,0.11,dark);
-  }
-  box(0,4.4,door+0.22,3.12,0.32,0.46,0xbc8858);
-  box(0.72,2.2,door+0.27,0.24,0.54,0.09,iron);
-  hoop(0.72,2.06,door+0.38,0.2,iron);
-  for (let i=0;i<3;i++) {
-    const z = door+0.45+i*0.39, top = 0.56-i*0.15, base = Math.min(top-0.15,ground(0,z)-0.14);
-    box(0,(base+top)/2,z,2.87-i*0.15,top-base,0.38,pick(timber));
-  }
-}
-
-function sharedCabin3D(T, depth) {
-  const batch=yardBatch3D(T,6);
-  let seed=depth*137;
-  const roll=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-  cabinJoinery3D(T,batch,10,depth,5.6,new T.Color(0xb18e66),null,()=>0,roll);
-  return batch.finish();
 }
 
 function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night, scale=1, roofCol=null, tick=0) {
@@ -197,9 +72,9 @@ function buildHeroYard3D(B, yaw, w, d, H, wall, roof, night, scale=1, roofCol=nu
   const seat = (x,z,r=0.5) => Math.min(ground(x,z),ground(x+r,z),ground(x-r,z),ground(x,z+r),ground(x,z-r));
 
   // the house itself; the straw grows old and thin with the years since the roof was laid
-  const rc = roofCol || new T.Color(0xcfa552), age = Math.max(0,(tick-(Y.h.roofT ?? Y.h.built ?? tick))/360);
-  const timber = wall.clone().lerp(new T.Color(W.log),0.72);
-  const house = paintCabin3D(p,{ w, d, H, k: scale, wall: timber, roof, roofCol: rc, door: true, windows: true, windowY: 3.18*scale, torn: roof==='thatch' && Y.season!==0 ? (age>9)+(age>16) : 0 });
+  const fate = (Math.abs(Math.round(Y.h.x*7+Y.h.y*3))%11)/10, rc = new T.Color(FORM_BASE[roof]).multiply(formAge3D(T,roof,roofYears3D(Y.h,tick),26,1-fate));
+  const timber = wall.clone().lerp(new T.Color(W.log),0.72).multiply(formAge3D(T,'wall',(tick-(Y.h.built||0))/360,60,fate));
+  const house = paintCabin3D(p,{ w, d, H, k: scale, wall: timber, roof, roofCol: rc, door: true, windows: true, windowY: 3.18*scale, torn: roof==='thatch' ? roofTorn3D(Y.h,tick,Y.season===0) : 0 });
   const front = house.front;
   for (const [x,z] of [[-A,F],[A,F],[-A,-F],[A,-F]]) p.ball(x,ground(x,z)-0.05,z,0.62,0.42,0.6,'stone',vary(0x958f85,0.1));
   floor.spots.push([0,front+1.6,3.4,0.8],[-A*0.7,front+0.9,2.4,0.55],[A*0.7,front+0.9,2.4,0.55]);
