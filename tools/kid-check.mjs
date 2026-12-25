@@ -58,6 +58,7 @@ function play(seed, pol) {
     SIM.step(S);
     if (pol === 'none') for (const e of Object.values(S.hero.mem || {})) if (e.type === 'death' && !e.rel && e.t === S.tick) R.died++;
     if (S.tick % 30 === 0) R.ky += S.kids.filter(k => k.mo === hid || k.fa === hid).length / 12;
+    if (S.hero.dead) break; // the hero has died this very day: his story is closed, and the child's end belongs to it no more
     for (const [ill, o] of open) {
       const k = S.kids.find(c => c.ill && c.ill.n === ill);
       if (k) { assert.ok(S.tick - o.t <= 3 + 7 + 2, `${seed}: an illness lasts past its days`); continue; }
