@@ -648,6 +648,7 @@ function wnEnd(S, W, o) {
     // lets a fallen chief lead away all who trust him more: the winner's own voters must not leave with the loser
     for (const m of yes) { bump(m, a, 0.3); bump(m, L, -0.3); const d = (m.trust[L.id] || 0) - (m.trust[a.id] || 0); if (d >= 0) bump(m, L, -d - 0.05); }
     coup(S, g, L, a, yes, cur, `${a.name} ${fem(a, 'выходит', 'выходит')} против вождя на ${W.camp ? 'большом' : 'весеннем'} сходе: за ${fem(a, 'него', 'неё')} ${W.tally.yes} из ${W.tally.yes + W.tally.no}`);
+    if (S.hero.crown && W.camp) { if (W.clue >= 3) S.hero.crown.sin = W.sin; if (W.saved) S.hero.crown.saved = 1; } // what is known of him decides what may be done with him
     after.push(wnT(S, `${L.name} снимает с шеи знак вождя и кладёт на стол. Не вам в руки, а на стол. «Посмотрим, как вы запоёте к осени».`, L));
     const gone = n0 - g.members.length;
     if (L.group !== g.id && gone > 1) after.push(`Наутро ${wnHe(L)} уходит из деревни и уводит тех, кто остался ${fem(L, 'ему', 'ей')} верен. Без них у огня ${pl(gone, 'пустует', 'пустуют', 'пустуют')} ${gone} ${pl(gone, 'место', 'места', 'мест')}.`);

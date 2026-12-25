@@ -481,6 +481,7 @@ function coup(S, g, L, ch, sup, cur, why) {
   askFall(S, L, g, ch, 'coup', id); // КМ10.5
   for (const o of S.agents) if ((o.mother === L.id || o.father === L.id) && o.age >= 15) { refBond(S, o, ch, id); refLast(S, o, 'feud', id); if (o.feud && o.feud.L === ch.id && !o.feud.ev) o.feud.ev = cite(S, id); }
   for (const m of sup) refBond(S, L, m, id);
+  crownTaken(S, g, L, ch); // «Прежний вождь» (58-scenes-crown): only where the hero himself has taken the place
 }
 
 function grievances(S, g, L, ch, sup, n) {

@@ -101,7 +101,7 @@ taleAdd({
       wait: [2, 6], hot: 1,
       begin(S, T) { if (!T.c.tried.length) return null; const n = Math.max(2, Math.round(T.c.v * 0.2)); return { do: [['loss', n]], set: { tot: T.c.tot + n, totT: fmtM(T.c.tot + n), totN: fmtN(T.c.tot + n) } }; },
       scene: {
-        cast: ['keeper', 's1', 's2'], who: 'keeper', follow: true, days: 4,
+        cast: ['keeper', 's1', 's2'], faces: 1, who: 'keeper', follow: true, days: 4,
         prep(S, c, sc) { c.clue = thiefClue(S, c, sc, c.how); c.tried = c.tried.concat(c.how); c.notes = c.notes.filter(x => x !== c.clue).concat(c.clue).slice(-3); },
         title: (S, c) => ({ night: 'Ночь у амбара кончилась', talk: 'Два разговора позади', look: 'Амбар осмотрен до последней доски' }[c.how]),
         why: (S, c) => [c.clue, c.tried.length > 1 ? 'недостача за это время выросла: уже {=totN}' : '', c.tried.length < 2 ? 'у вас есть время ещё на одну попытку, потом {keeper} созовёт сход' : 'завтра сход, и {keeper} ждёт имени'],
@@ -119,7 +119,7 @@ taleAdd({
     judge: {
       wait: [2, 5], hot: 1,
       scene: {
-        cast: ['keeper', 's1', 's2'], who: 'keeper', follow: true, days: 4,
+        cast: ['keeper', 's1', 's2'], faces: 1, who: 'keeper', follow: true, days: 4,
         title: 'Сход ждёт: вы искали, вам и говорить',
         why: (S, c) => [...c.notes, c.out === 'floor' ? 'пол уже вскрывали: под ним сухо' : c.out ? `{${c.out}} уже ни при чём, это теперь знают все` : 'назовёте не того — виноваты будете оба'],
         opts: [

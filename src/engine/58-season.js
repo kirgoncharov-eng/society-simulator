@@ -88,7 +88,7 @@ function seasonOptions(S, a, g, personalOnly = false) {
   }
   if (s !== 0 && g.fields.some(f => f.owner === a.id && (g.land === 'private' || f.assart) && !f.pledge && !f.share))
     opts.push(['field', 'Пахать своё поле', 'Половина урожая — ваша, половина — в общий амбар. Зерно будет осенью, после жатвы.']);
-  opts.push(['hunt', 'Промысел: охота и сбор', `${HUNT_SEASON[s]} Четверть добычи — ваша; сколько будет — как повезёт.${R.chief ? '' : ' Староста ворчит: на общину вы не работали.'}`]);
+  opts.push(['hunt', 'Промысел: охота и сбор', `${HUNT_SEASON[s]} Четверть добычи — ваша, остальное идёт в общий запас${R.chief && g.treasury < g.members.length * 1.5 ? `: там сейчас ${measN(g.treasury)} на ${g.members.length} ${eatersW(g.members.length)}` : ''}. Сколько будет — как повезёт.${R.chief ? '' : ' Староста ворчит: на общину вы не работали.'}`]);
   const M = teacherFor(S, g, a);
   if (M) { const x = (a.xp && a.xp[M.master]) || 0; opts.push(['learn', `Учиться у ${nameCase(M, 'genitive')}`, `${M.name} — ${TITLE[M.master]}. Рядом с мастером учатся втрое быстрее, чем сами. Ваше умение ${CRAFT_WORD[M.master]}: ${SKILL_WORD(x)}.`]); }
   if (L && L !== a && g.members.length >= 5 && a.age >= 20) {
@@ -110,7 +110,7 @@ function seasonOptions(S, a, g, personalOnly = false) {
 function askSeason(S, a, g, O = seasonOptions(S, a, g)) {
   const H = S.hero, s = seasonOf(S.tick, S.climate), { opts, help, data, chief } = O;
   const last = H.seasons && H.seasons[H.seasons.length - 1];
-  const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0]}`, ...last.lines.slice(1)] : [];
+  const why = last && last.key === H.seasonAsked - 1 ? [`${SEASON_NOM[last.s]} позади: ${last.lines[0].replace(/^([^:]{2,30}): /, '$1 — ')}`, ...last.lines.slice(1)] : [];
   if (H.daylife && H.habitWhy) data.reconsider = true; // Ш6: a broken habit explicitly calls the player back
   if (H.habitWhy) { if (!why.length || !why[0].includes(H.habitWhy)) why.unshift(`что нового: ${H.habitWhy.replace('ваш запас меньше', 'ваш запас опускался ниже')}`); delete H.habitWhy; } // КМ8: what changed since the habit was set
   if (why.length > 1 && why[0].includes('брёвен на избу хватает')) why.splice(1, why.length, ...why.slice(1).map(w => w.replace(/: брёвен на избу хватает.*$/, ': леса на избу вы навозили'))); // not the same twice

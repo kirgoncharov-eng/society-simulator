@@ -24,7 +24,7 @@ function lifeClaims(e) {
   if (e.secret) { const k = S.hero.ev[e.id]; return !!(k && k[1] === 'told'); }
   if (e.type === 'case' && e.court && /(^|\. )Вы решаете /.test(e.text || '')) return false; // he judged it himself: the question was his moment
   const Q = S.hero.woo; if (e.type === 'marriage' && Q && Q.a === a.id && ids.includes(a.id) && e.t >= Q.t0 && e.t <= Q.at) return false; // the end of the five evenings has told it
-  if (e.type === 'marriage' && STG.wed === `${S.seed}:${e.id}`) return false; // he has said yes and the stage has shown him the wedding (49-stage)
+  if (e.type === 'marriage' && STG.wed === `${S.seed}:${e.id}`) return false; // he has said yes and has been shown the wedding on the stage (49-stage) or on the card of the outcome (49-came)
   const N9 = S.hero.nine; if (N9 && (e.type === 'case' || e.type === 'exile') && e.t >= N9.t0 && e.t <= N9.at) return false; // the nine days have told it on their own page
   if (e.type === 'marriage' || e.type === 'case') { const fam = lifeFamily(a); return ids.some(id => fam.has(id)); }
   const W = S.hero.winter; if (W && W.camp && e.t >= W.t0 && e.t <= W.t0 + 90 && (e.type === 'coup' || e.type === 'exile')) return false; // the end of the winter's page has told it
@@ -87,7 +87,7 @@ function lifeYou(e, a) {
 function lifeOpts(e, a) {
   const out = [];
   if (e.id < 0 && e.type === 'death' && e.rel === 'spouse' && !a.spouse && a.age >= 16) out.push([sexW(a, 'Искать новую жену', 'Искать нового мужа'), 'data-hero-form="court"', true]);
-  if (e.id < 0 && e.type === 'death' && e.hungry && !a.feedKids && heroKids(a).small.length) out.push([SIM.feedLabel(S, a), 'data-hero-cmd="feed"', false]);
+  if (e.id < 0 && e.type === 'death' && e.hungry && SIM.feedHelps(S, a)) out.push([SIM.feedLabel(S, a), 'data-hero-cmd="feed"', false]);
   if (e.id < 0 && e.type === 'birth' && lifeNames(e).length < 2 && !(S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined)) out.push(['Назвать опекуна для детей', 'data-hero-form="guardian"', true]);
   return out.slice(0, 2);
 }

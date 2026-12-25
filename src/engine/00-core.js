@@ -32,6 +32,8 @@ function mkName(S) {
 const one = n => n % 10 === 1 && n % 100 !== 11;
 const cells = d => { const n = Math.max(1, Math.round(d / 20)); return `${n} ${one(n) ? 'клетке' : 'клетках'}`; };
 const pl = (n, a, b, c) => one(n) ? a : (n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14)) ? b : c;
+// «на 21 едока, на 24 едока, на 26 едоков» (but «на 3 едоков»: only a compound number keeps the short form)
+const fewOf = n => one(n) || (n > 20 && n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14)), eatersW = n => (fewOf(n) ? 'едока' : 'едоков');
 const yrs = n => `${n} ${one(n) ? 'год' : (n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14)) ? 'года' : 'лет'}`;
 const P0 = v => Math.round(v * 100) + '%';
 const avg = (arr, f) => arr.length ? arr.reduce((s, m) => s + f(m), 0) / arr.length : 0;

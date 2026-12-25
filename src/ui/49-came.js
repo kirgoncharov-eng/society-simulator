@@ -46,7 +46,7 @@ function cameHtml(label, text, was, now, moves) {
   return `<div class="cm-modal cm-dialogue sc-modal sg-end" role="status"><span class="cm-kicker">Вы решили: ${esc(label.replace(/ \([^()]*\)$/, '').replace(/^«([^«»]*)»$/, '$1'))}</span><p class="sg-out">${esc(text)}</p>${chips ? `<ul class="sg-chips">${chips}</ul>` : ''}<button type="button" class="sg-next" data-came-next style="--sg:${Math.round(3800 + text.length * 45 + moves.length * 700)}ms"><b>Дальше</b></button></div>`;
 }
 // the answer goes to the world: remember how things stood
-function cameAsk(x, label, aside) { CAME.wait = CAME_PLAIN.test(x.k) ? null : { title: x.title, label, aside, t: S.tick, ids: stageCast(x), was: cameLook(stageCast(x)) }; }
+function cameAsk(x, label, aside) { CAME.wait = CAME_PLAIN.test(x.k) ? null : { k: x.k, title: x.title, label, aside, t: S.tick, ids: stageCast(x), was: cameLook(stageCast(x)) }; }
 // answered on an open card, the time running: the night passes at once, as on the stage, and the same card says what came of
 // it. false: he holds the time himself or goes back to the council — then the line in the bar tells it when the day comes
 function cameNow() {
@@ -64,6 +64,7 @@ function cameTick() {
   if (!last || last.t === CHOICE.saidT || last.title !== w.title || last.t < w.t) { if (S.tick - w.t > 5) CAME.wait = null; return false; }
   if (w.aside || !CAME.step && !$('focus').hidden || focusEv || heldByPlayer) return false; // the line in the bar tells it (cameLine)
   CAME.wait = null; CHOICE.saidT = last.t; CAME.open = true;
+  if (w.k === 'wed') { const e = SIM.eventById(S, S._a.get(S.hero.id).marryEv); if (e && S.tick - e.t < 3) STG.wed = `${S.seed}:${e.id}`; } // this card has told him of his wedding: no second one (49-life)
   playing = false; clockCredit = 0; if (mainRunner.busy) mainRunner.reset(); syncPlay();
   const now = cameLook(w.ids), moves = cameMoves(w.was, now), box = $('focus');
   box.style.setProperty('--c', C.slate); box.classList.remove('dock-side'); box.classList.add('cm-wide'); box.innerHTML = cameHtml(w.label, choiceSaid(last), w.was, now, moves); box.hidden = false; box.scrollTop = 0;

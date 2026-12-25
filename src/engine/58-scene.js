@@ -127,13 +127,16 @@ function scenesDay(S) {
     if (why) { sceneDrop(S, sc, why); continue; }
     if (!(H.asks || []).some(x => x.id === sc.ask)) sceneDrop(S, sc, 'вопрос снят'); // answered elsewhere or lost
   }
-  if (Z && Z.open.length) return;
-  if (chronOn(S) && taleYear(S) >= CHRON_TOP) return; // eight questions a year are a life; more are a queue
+  // eight questions a year are a life; more are a queue. What follows from his own great deed (def.over: the chief he has put
+  // down) waits neither for the year nor for a neighbour's quiet request that lies unanswered on the page's list
+  const busy = Z && Z.open.length > 0 || chronOn(S) && taleYear(S) >= CHRON_TOP;
+  if (busy && Z && Z.open.some(sc => (SCENES[sc.key] || {}).over)) return;
   const pace = chronPace(S, a); // Ш6: the village's requests wait after a heavy turn and come readier after a long silence
   const onRoad = !(S._g.get(a.group) || {}).home; // people on the road have no well to talk at and no yard: only what a camp has (def.road)
   for (const key of sceneOrder()) {
     if (onRoad && !SCENES[key].road) continue;
     const def = SCENES[key], thirst = def.ambient && pace.thirst;
+    if (busy && !def.over) continue;
     if (Z && S.tick - Z.last < (def.follow ? SCENE_FOLLOW : SCENE_GAP)) continue;
     if (def.cool && Z && Z.cool && S.tick - (Z.cool[key] ?? -1e9) < def.cool * (thirst && def.cool < 720 ? 0.5 : 1)) continue;
     if (def.ambient && (S.tick - (H.since || 0) < SCENE_CALM || pace.hold)) continue;
@@ -187,11 +190,23 @@ function sceneOpen(S, def, c, a) {
   const x = ask(S, 'scene', { title: sceneText(S, sc, sceneSay(sc, 'title', def.title)), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean), about: scenePlain(S, sc), opts, def: dflt, scene: sc.id, who,
     ...(now ? { until: S.tick + (def.days || ASK_DAYS.scene) } : { until: S.tick + SCENE_WAIT, side: 1 }), ev: c.ev, ...(def.tale ? { tale: taleTag(S, c.tale) } : c.mark && taleTag(S, c.mark) ? { tale: { ...taleTag(S, c.mark), echo: 1 } } : {}) });
   sc.ask = x.id;
+  sceneHide(S, sc, def, x);
   Z.open.push(sc);
   if (def.tale) taleAsked(S, sc);
   const St = S.stats.scenes || (S.stats.scenes = {}); St.open = (St.open || 0) + 1;
   return sc;
 }
+// A face on the card is a person the card speaks of. One it never names (the one who took the grain and is not suspected
+// yet, two hunters where «кроме вас, здесь никого») puzzles the player or gives the secret away: he is not shown until he
+// is named. def.faces — the unnamed are there to be seen (strangers in the surf)
+const sceneNames = (S, id, text) => { const p = personOf(S, id); return !!p && text.includes(p.name.slice(0, -1)); };
+function sceneHide(S, sc, def, x) {
+  if (def.faces) return;
+  const text = [x.title, x.about, ...x.why, ...x.opts.flatMap(o => [o[1], o[2]])].join(' '), hid = Object.keys(sc.cast).filter(r => !sceneNames(S, sc.cast[r], text));
+  if (hid.length) sc.hid = hid;
+  if (hid.some(r => sc.cast[r] === x.who)) { const r = Object.keys(sc.cast).find(q => !hid.includes(q)); if (r) x.who = sc.cast[r]; else delete x.who; }
+}
+const sceneSeen = (S, sc, text) => Object.entries(sc.cast).filter(([r, id]) => !(sc.hid || []).includes(r) || text && sceneNames(S, id, text));
 function sceneDrop(S, sc, why) {
   const Z = S.scenes, H = S.hero;
   Z.open.splice(Z.open.indexOf(sc), 1);
@@ -223,7 +238,7 @@ function sceneResolve(S, a, x, opt, late, said) {
   if (sc.roll && !sc.roll.win) chronHeavy(S, 'не вышло задуманное'); // Ш6: a hard fork, then a quiet season
   const words = sceneText(S, sc, text) || sceneText(S, sc, (def.opts.find(p => p.id === opt) || {}).label);
   const g = S._g.get(sc.g), P = (def.at && def.at(S, sc.c, sc)) || (g && g.home ? g.home : a);
-  sc.ev = (def.loud ? log : note)(S, 'arc', words, P.x, P.y, g ? g.hue : 0, { who: [a.id, ...Object.values(sc.cast)], gs: g ? [g.id] : [], ...(def.private && { secret: 'confidence', know: [a.id] }), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean).join('; ') || undefined, causes: [sc.c.ev, sc.c.disclosure, sc.c.silence && oathById(S, sc.c.silence)?.ev].filter(Boolean) }).id;
+  sc.ev = (def.loud ? log : note)(S, 'arc', words, P.x, P.y, g ? g.hue : 0, { who: [a.id, ...sceneSeen(S, sc, words).map(x => x[1])], gs: g ? [g.id] : [], ...(def.private && { secret: 'confidence', know: [a.id] }), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean).join('; ') || undefined, causes: [sc.c.ev, sc.c.disclosure, sc.c.silence && oathById(S, sc.c.silence)?.ev].filter(Boolean) }).id;
   sceneKeep(S, sc);
   const you = sceneText(S, sc, text, true) || words; // the same to the player himself
   if (def.tale) taleSaid(S, sc, words, you); // Ш8: the tale walks on from his answer
@@ -297,6 +312,7 @@ function sceneDo(S, sc, eff) {
     else if (k === 'quit') { const A = P(e[1]), B = P(e[2]), b = A && B && bondOf(A, B); if (b && b[0] === 'debt') delete A.bonds[B.id]; } // ['quit', A, B]: A no longer owes B a kindness (Ш5, «двор»)
     else if (k === 'tale') taleDoor(S, sc, e[1], e[2]); // ['tale', to, set]: the tale goes on from here (Ш8, 58-tale)
     else if (k === 'stones') stonesDo(S, sc, e[1], e[2]); // ['stones', mode, x?]: the thread of the stones (Ш7, 58-stones)
+    else if (k === 'crown') crownDo(S, sc, e[1]); // ['crown', mode]: what becomes of the one who was chief before the hero (58-scenes-crown)
     else if (k === 'swan') swanEnd(S, sc, e[1]); // ['swan', mode]: the black swan ends the way the hero chose (Ш6, 58-chronicler)
     else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }
     else if (k === 'oathPay') { const o = oathById(S, sceneVal(sc, e[1])); if (o) sc.c.given = oathPay(S, o, e[2] === 'all' ? Infinity : sceneVal(sc, e[2])); }
@@ -322,7 +338,7 @@ function sceneVoiceTexts(S) {
 /* --- the view: the scenes of the hero for the page and the checks --- */
 function heroScenes(S) {
   const Z = S.scenes; if (!S.hero) return null;
-  const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, ambient: !!(SCENES[sc.key] || {}).ambient, tale: sc.c.tale ? taleTag(S, sc.c.tale) : sc.c.mark && taleTag(S, sc.c.mark) ? { ...taleTag(S, sc.c.mark), echo: 1 } : null, cast: Object.entries(sc.cast).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
+  const row = sc => ({ id: sc.id, key: sc.key, t: sc.t, st: sc.st, g: sc.g, ambient: !!(SCENES[sc.key] || {}).ambient, tale: sc.c.tale ? taleTag(S, sc.c.tale) : sc.c.mark && taleTag(S, sc.c.mark) ? { ...taleTag(S, sc.c.mark), echo: 1 } : null, cast: sceneSeen(S, sc).map(([role, id]) => ({ role, id, name: (personOf(S, id) || {}).name || null })),
     opt: sc.opt || null, roll: sc.roll || null, voice: sc.v || 0, why: sc.why || '', ask: sc.ask, ev: sc.ev || null });
   const visible = sc => sc.privateTo == null || sc.privateTo === S.hero.id;
   return { open: Z ? Z.open.filter(visible).map(row) : [], done: Z ? Z.done.filter(visible).map(row) : [], gap: SCENE_GAP, follow: Object.keys(SCENES).filter(k => SCENES[k].follow), next: Z ? Math.max(0, Z.last + SCENE_GAP - S.tick) : 0 };

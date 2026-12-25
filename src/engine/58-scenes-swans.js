@@ -43,7 +43,7 @@ sceneAdd({
 
 /* 2. A whale on the shore: the hero is the first on the beach */
 sceneAdd({
-  key: 'swan.whale', who: 'nb', near: ['nb'], follow: true,
+  key: 'swan.whale', faces: 1, who: 'nb', near: ['nb'], follow: true,
   when(S, a) {
     const w = swanOf(S, 'whale'); if (!swanHere(S, a, w) || !S._a.has(w.nb)) return null;
     const g = S._g.get(a.group), v = w.v;
