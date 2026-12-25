@@ -12,6 +12,7 @@ const ORD_KEEP = 24;             // closed orders the journal keeps
 const ORD_HIST = 8;              // turns an order's history keeps
 const ORD_ST = { wait: 'не начато', work: 'в работе', done: 'исполнено', off: 'не исполнено' };
 const BUILD_DONE = { field: 'поле готово', granary: 'амбар готов', palisade: 'частокол готов', tower: 'вышка готова', workshop: 'мастерская готова', bath: 'баня готова', shrine: 'святилище готово', fboat: 'лодка спущена на воду' };
+const BUILD_GOOD = { field: 'С новой жатвы хлеба будет больше', granary: 'Хлеб теперь лежит дольше', palisade: 'Набегу труднее взять деревню', tower: 'Врасплох вас теперь не застанут', workshop: 'Орудия будут лучше, а с ними и урожай', bath: 'Хворых станет меньше', shrine: 'Деревня крепче держится вместе', fboat: 'Рыбаки привезут больше' };
 const HANDS_WORD = { water: 'носят воду', fish: 'рыбачат', herd: 'пасут скот', farm: 'в поле', wood: 'в лесу', guard: 'в дозоре', gather: 'на промысле', hay: 'косят', craft: 'мастерят', stone: 'ломают камень', pray: 'при святилище' };
 const ordYear = t => `${Math.floor(t / 360)}-м году`;
 const ucFirst = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -120,6 +121,14 @@ function builtNow(S, g, O) {
   if (O.bk === 'fboat') return (g.fboats || 0) > (O.fb0 || 0);
   return (g.builds || []).some(b => b.kind === O.bk && b.built >= O.begun);
 }
+// what he ordered stands, or was left half-built: the order leaves his hands (else the card says «начали» for years, and
+// a second boat is never asked for), and he hears of it — a line, never a stop (49-life)
+function orderBuilt(S, a, g, O, ok) {
+  const H = S.hero; if (H.build && H.build.o === O.n) H.build = null;
+  if (!a || !H.decide || a.group !== g.id) return;
+  const w = ok ? `${ucFirst(BUILD_DONE[O.bk] || 'всё готово')} — по вашему слову` : `${ucFirst(BUILD_ACC[O.bk] || 'стройку')} бросили недостроенн${{ palisade: 'ым', granary: 'ым', field: 'ым', shrine: 'ым' }[O.bk] || 'ой'}`;
+  heroLife(S, 'built', `${w.replace(' — по вашему слову', '')} в «${g.name}»`, { who: [a.id], gs: [g.id], x: g.home && g.home.x, y: g.home && g.home.y, why: ok ? `велено в ${ordYear(O.t)}` : '', you: ok ? `${w}. ${BUILD_GOOD[O.bk] || ''}` : w });
+}
 function orderBuildDay(S, a, g, O) {
   const og = S._g.get(O.g);
   if (!og || !og.home || og.dead) return orderSet(S, O, 'off', goneWhy(S, a, O), 'gone');
@@ -132,8 +141,9 @@ function orderBuildDay(S, a, g, O) {
       const [why, rk] = idleWhy(S, og, st);
       return orderSet(S, O, 'work', `${head}; ${why}`, rk);
     }
-    if (builtNow(S, og, O)) return orderSet(S, O, 'done', `${BUILD_DONE[O.bk] || 'готово'} в ${ordYear(S.tick)}`, 'done');
-    return orderSet(S, O, 'off', 'стройку бросили недостроенной', 'left');
+    const ok = builtNow(S, og, O);
+    orderBuilt(S, a, og, O, ok);
+    return ok ? orderSet(S, O, 'done', `${BUILD_DONE[O.bk] || 'готово'} в ${ordYear(S.tick)}`, 'done') : orderSet(S, O, 'off', 'стройку бросили недостроенной', 'left');
   }
   const B = S.hero.build;
   if (!a) return orderSet(S, O, 'off', 'вас не стало: распоряжение никто не исполнил', 'dead');
@@ -246,6 +256,7 @@ function ordersDay(S) {
   const H = S.hero; if (!H || !H.orders) return;
   const a = H.dead ? null : S._a.get(H.id) || null;
   for (const O of H.orders) if (O.end == null) orderDay1(S, a, O);
+  if (H.build && H.build.o && !orderOpen(S, O => O.n === H.build.o)) H.build = null; // an order that is over holds nothing (a game saved before orderBuilt)
 }
 
 /* --- for the page --- */

@@ -35,7 +35,7 @@ for (let i = 0; i < N; i++) {
       const sc = x.k === 'scene' && SIM.heroScenes(S).open.find(s => s.ask === x.id);
       if (sc) {
         T.scenes++; T.keys.add(sc.key); const snap = SIM.serialize(S), names = new Set(sc.cast.map(c => c.name));
-        const words = X => (X.oaths || []).filter(o => o.by === h.id && !o.end).length, w0 = words(S);
+        const words = X => Math.max(0, ...(X.oaths || []).filter(o => o.by === h.id).map(o => o.id)), w0 = words(S); // the last word he has given: a loan taken to keep a vow ends one word and gives another the same day
         for (const [opt, , , gives] of x.opts) {
           const W = SIM.restore(snap); go(W, 'answer', { ask: x.id, opt }); SIM.step(W); const l = W.hero.last1; if (!l || l.k !== 'scene' || l.title !== x.title) continue;
           const w = `${seed} ${sc.key}/${opt}`, t = l.txt; T.answers++;

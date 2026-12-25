@@ -111,8 +111,8 @@ function chiefCan(S, a, g, applying = false) {
   }
   const P = peaceTarget(S, g);
   if (P && T.k !== 'peace') { const h = S.hostility[key(g.id, P.id)] || 0; out.push({ k: 'peace', label: h > 0.1 ? `Мириться с «${P.name}»` : `Звать «${P.name}» в союз`, sub: [`дары из общего амбара — до ${measN(chiefGift(g))}`, ...chiefPrice(S, a, g, 'peace')].join('; ') }); }
-  const R = raidTarget(S, g);
-  if (R && n >= 5 && T.k !== 'raid') out.push({ k: 'raid', label: `Готовить набег на «${R.name}»`, sub: [`у них в амбаре ${measN(R.treasury)}; ${oddsWord(raidOdds(S, g, R))}`, ...chiefPrice(S, a, g, 'raid')].join('; ') });
+  const R = raidTarget(S, g, applying ? 0.85 : 1);
+  if (R && n >= 5 && T.k !== 'raid') out.push({ k: 'raid', label: `Готовить набег на «${R.name}»`, sub: [`у них в амбаре ${measN(Math.round(R.treasury))}; ${oddsWord(raidOdds(S, g, R))}`, ...chiefPrice(S, a, g, 'raid')].join('; ') });
   const rp = retinuePicks(S, g, a);
   if (n >= 5 && rp.length && a.wealth >= RET_GIFT * rp.length && T.k !== 'retinue') out.push({ k: 'retinue', label: 'Собрать дружину', sub: [`${rp.map(m => m.name).join(' и ')}: по ${measN(RET_GIFT)} из вашего запаса`, ...chiefPrice(S, a, g, 'retinue')].join('; ') });
   if (T.k !== 'rule') out.push({ k: 'rule', label: 'Править: держать порядок', sub: `недовольных ${unhappy(S, g)} из ${n - 1}` });
@@ -183,7 +183,7 @@ function chiefCmd(S, o) {
   const old = H.task, build = !!BUILD_NOM[o.k];
   const x = { s: old.s };
   if (build) x.build = [o.k];
-  if (o.k === 'raid') x.raid = raidTarget(S, g)?.id;
+  if (o.k === 'raid') x.raid = raidTarget(S, g, 0.85)?.id;
   if (o.k === 'peace') { const P = peaceTarget(S, g); x.peace = P && P.id; x.gift = chiefGift(g); }
   if (o.k === 'retinue') x.ret = retinuePicks(S, g, a).map(m => m.id);
   const r = seasonPick(S, a, x, build ? 'build' : o.k, (why, ok) => ({ ok: ok !== false, why }));
