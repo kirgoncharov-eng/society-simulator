@@ -92,7 +92,7 @@ registerBuildingKind('shrine', {
     }
 
     if (form === 'temple') {
-      // Grand temple: sculpted early-medieval stone-and-timber sanctuary (temple.glb) + faith-colored spire & gold cross
+      // Grand temple: sculpted early-medieval stone-and-timber sanctuary + faith-colored spire & gold cross
       if (ruined) {
         B.put('stoneBox', 0, 1.3, 0, 12.2, 2.6, 12.2, P.stone);
         buildGenericRuin3D(B, 10, 10, state, P);
@@ -107,7 +107,7 @@ registerBuildingKind('shrine', {
       return;
     }
 
-    // Default 'hall': timber shrine-hall on notched-log house.glb with steep тёс roof & faith-dyed gable finials
+    // Default 'hall': timber shrine-hall on a notched-log house with steep тёс roof & faith-dyed gable finials
     if (ruined) { buildGenericRuin3D(B, 10, 11, state, P); return; }
     const hs = worn ? 0.86 : 1;
     const wCol = worn ? P.rot : P.hallWall;
@@ -295,13 +295,13 @@ registerBuildingKind('cloister', {
       return;
     }
 
-    // 2. Monk cells lining left & right cloister walls (notched-log house.glb wings, 0 extra draw calls)
+    // 2. Monk cells lining left & right cloister walls (notched-log wings, 0 extra draw calls)
     const rCol = worn ? P.rot : P.tesDark;
     for (const side of [-1, 1]) {
       putLogBuilding3D(B, side * (half - 3.2), 0, 1.2, 18.0, 4.2, 4.4, worn ? P.rot : P.daubWall, rCol, 'shingle', Math.PI / 2, worn, false, P);
     }
 
-    // 3. Monastery church (sculpted temple.glb sanctuary + restrained faith-dyed spire + gold cross)
+    // 3. Monastery church (the temple form + restrained faith-dyed spire + gold cross)
     const hs = worn ? 0.88 : 1;
     putForm3D(B, 'temple', p => VILLAGE_FORMS.temple(p), { z: -4.2, s: 0.88, sy: hs, sz: 1.0, worn });
     B.put('accentCone', 0, 19.6 * hs, -4.2, 3.7, 5.0 * hs, 3.7, worn ? P.rot : fCol, Math.PI / 4);

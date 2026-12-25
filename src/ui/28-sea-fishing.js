@@ -124,8 +124,8 @@ function collectFishingBoats(W0, now) {
         if (launch.pier) {
           if (idx < 4) {
             const row = Math.floor(idx / 2);
-            bx = launch.x + dir.x * (5.2 + row * 5.6) + px * side * (4.4 + (idx % 2) * 0.4);
-            by = launch.y + dir.y * (5.2 + row * 5.6) + py * side * (4.4 + (idx % 2) * 0.4);
+            bx = launch.x + dir.x * (6.4 + row * 1.6) + px * side * (4.4 + row * 3.3);
+            by = launch.y + dir.y * (6.4 + row * 1.6) + py * side * (4.4 + row * 3.3);
             ang = seaAng + jitter;
             mooredAtPier = true;
           } else {
@@ -192,15 +192,14 @@ function renderSeaVessels3D(W0, now) {
   let hb = 0, sl = 0;
   const maxH = V3.hull.instanceMatrix.count, maxS = V3.sail.instanceMatrix.count;
   const T = THREE;
-  const colSettlerHull = new T.Color(0x6b4a2e);
-  const colSettlerSail = new T.Color(0xf2ece0);
-  const colFishHull = new T.Color(0x966b3e);
-  const colShipHull = new T.Color(0x4a2f1b);
-  const colShipSail = new T.Color(0xf4d28c);
+  const colSettlerHull = new T.Color(0xc4b5a2);
+  const colSettlerSail = new T.Color(0xfffaf0);
+  const colFishHull = new T.Color(0xd6c9b6);
+  const colShipHull = new T.Color(0xb89a80);
+  const colShipSail = new T.Color(0xffe6b4);
 
   // 1. Settler / emigrant boats (curved clinker hull + wind-billowed cream square sail, weather-reactive wave heave & pitch)
   const wy = typeof WATER_Y === 'number' ? WATER_Y : -3.6;
-  const glbBoat = typeof GLB3D !== 'undefined' && !!GLB3D.boat?.hull;
   const wk = W0.weather?.kind || 'clear';
   const seaSwell = W0.frozen || reduce ? 0 : wk === 'storm' ? 1.95 : wk === 'rain' ? 1.38 : 1.0;
   // Snap a resting/beached boat to actual shoreline water edge so no vessel sits stranded on dry snow/hills
@@ -230,7 +229,7 @@ function renderSeaVessels3D(W0, now) {
     const bob = p.beached ? 0 : Math.sin(ph) * 0.45 * seaSwell;
     const pitch = p.beached ? 0 : Math.cos(ph * 0.85) * 0.045 * seaSwell;
     const roll = p.beached ? 0 : Math.sin(ph * 1.15 + 1.1) * 0.065 * seaSwell;
-    const afloat = wy + (glbBoat ? -0.25 : 0.5) + bob;
+    const afloat = wy + 0.1 + bob;
     let hullY = afloat;
     if (p.beached) {
       const snapped = snapBoatToShore(bx, by, -Math.cos(p.a), -Math.sin(p.a));
@@ -238,11 +237,11 @@ function renderSeaVessels3D(W0, now) {
       bx = snapped.x; by = snapped.y; hullY = snapped.yPos;
     }
     const sc = p.fade * 0.92;
-    setInst3(V3.hull, hb, bx, hullY + (glbBoat ? 0 : 1.4), by, sc, sc * 0.95, sc * 0.95, -p.a, pitch, roll);
+    setInst3(V3.hull, hb, bx, hullY, by, sc, sc, sc, -p.a, roll, pitch);
     V3.hull.setColorAt(hb++, colSettlerHull);
     if (!p.beached && sl < maxS) {
       const billow = 1 + Math.sin(ph * 1.3) * 0.05 * seaSwell;
-      setInst3(V3.sail, sl, bx, afloat + 10.8, by, sc, sc, sc * billow, -p.a, pitch * 0.65, roll * 0.85);
+      setInst3(V3.sail, sl, bx, afloat, by, sc * billow, sc, sc, -p.a, roll, pitch);
       V3.sail.setColorAt(sl++, colSettlerSail);
     }
   }
@@ -258,15 +257,15 @@ function renderSeaVessels3D(W0, now) {
     const pitch = rockK > 0 ? Math.sin(phase * 0.65 + 0.7) * 0.045 * rockK : 0;
     let hullY;
     if (b.atSea) {
-      hullY = wy + (glbBoat ? -0.18 : 0.05) + bob;
+      hullY = wy + 0.05 + bob;
     } else if (b.pier) {
-      hullY = wy + (glbBoat ? -0.12 : 0.25) + bob;
+      hullY = wy + 0.08 + bob;
     } else {
       const snapped = snapBoatToShore(bx, by, Math.cos(b.a), Math.sin(b.a));
       if (!snapped) continue;
       bx = snapped.x; by = snapped.y; hullY = snapped.yPos;
     }
-    setInst3(V3.hull, hb, bx, hullY + (glbBoat ? 0 : 0.45), by, 0.56, 0.58, 0.60, -b.a, pitch, roll);
+    setInst3(V3.hull, hb, bx, hullY, by, 0.56, 0.62, 0.62, -b.a, roll, pitch);
     V3.hull.setColorAt(hb++, colFishHull);
   }
 
@@ -289,13 +288,13 @@ function renderSeaVessels3D(W0, now) {
       const phase = now / 620 + bx * 0.08 + by * 0.06;
       const bob = afloat && !reduce ? Math.sin(phase) * 0.14 * seaSwell : 0;
       const roll = afloat && !reduce ? Math.cos(phase * 0.85) * 0.03 * seaSwell : 0;
-      let hullY = wy + (glbBoat ? -0.14 : 0.22) + bob;
+      let hullY = wy + 0.05 + bob;
       if (!afloat) {
         const sn = snapBoatToShore(bx, by, rm.dx, rm.dy);
         if (!sn) continue;
         bx = sn.x; by = sn.y; hullY = sn.yPos;
       }
-      setInst3(V3.hull, hb, bx, hullY + (glbBoat ? 0 : 0.42), by, 0.50, 0.52, 0.54, -(baseAng + jitter), 0, roll);
+      setInst3(V3.hull, hb, bx, hullY, by, 0.50, 0.56, 0.56, -(baseAng + jitter), roll, 0);
       V3.hull.setColorAt(hb++, colFishHull);
     }
   }
@@ -308,11 +307,11 @@ function renderSeaVessels3D(W0, now) {
     const pitch = Math.cos(ph * 0.75) * 0.038 * seaSwell;
     const roll = Math.sin(ph * 0.95 + 0.9) * 0.055 * seaSwell;
     const sc = sh.fade;
-    setInst3(V3.hull, hb, sh.x, wy + (glbBoat ? -0.45 : 3.0) + bob, sh.y, sc * 1.48, sc * 1.38, sc * 1.52, -sh.a, pitch, roll);
+    setInst3(V3.hull, hb, sh.x, wy + 0.1 + bob, sh.y, sc * 1.48, sc * 1.5, sc * 1.7, -sh.a, roll, pitch);
     V3.hull.setColorAt(hb++, colShipHull);
     if (sl < maxS) {
       const billow = 1 + Math.sin(ph * 1.2) * 0.045 * seaSwell;
-      setInst3(V3.sail, sl, sh.x, wy + bob + 16.0, sh.y, sc * 1.35, sc * 1.48, sc * 1.48 * billow, -sh.a, pitch * 0.6, roll * 0.8);
+      setInst3(V3.sail, sl, sh.x, wy + 0.1 + bob, sh.y, sc * 1.48 * billow, sc * 1.5, sc * 1.55, -sh.a, roll, pitch);
       V3.sail.setColorAt(sl++, colShipSail);
     }
   }

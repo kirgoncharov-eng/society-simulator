@@ -53,7 +53,7 @@ registerBuildingKind('inn', {
     const worn = state === 'worn', closed = !!bd.closed, hs = worn ? 0.86 : 1;
     const wCol = worn || closed ? P.rot : P.hallWall;
     const rCol = worn || closed ? P.rot : P.shingleWarm;
-    // Main long timber inn house shifted back to leave front wagon courtyard (tavern.glb)
+    // Main long timber inn house shifted back to leave front wagon courtyard
     putForm3D(B, 'roofed inn', p => VILLAGE_FORMS.gallery(p, 12.6, 5, 'thatch', 'inn'), { z: -0.7, sx: w / 14, sz: d / 9 * 0.94, sy: hs, worn: worn || closed });
     if (!closed && !worn) {
       B.smoke(3.4 * w / 14, 8.4 * hs, -2.4, 0.85);

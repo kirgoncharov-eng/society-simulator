@@ -67,6 +67,8 @@ async function run(name, { opt, place, id, stage }) {
     for (const id of [S.hero.id, ...window.__labStage().cast]) { const a = V.actors.get(id); if (!a) { out.push(id + ' нет'); continue; } for (const up of [0.2, 3.6]) { const p = V.cam.position.clone().set(a.x, Math.max(-0.5, window.__labCam().gh(a.x, a.z)) + up, a.z).project(V.cam), x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight; if (x < 0 || x > innerWidth || y < 0 || y > innerHeight || x > f.left && x < f.right && y > f.top && y < f.bottom) out.push(`${S._a.get(id).name}: ${Math.round(x)},${Math.round(y)}`); } }
     return out;
   }), [], `${where}: человек за краем или под карточкой`);
+  // the card of the end goes by itself after a few seconds; where «Дальше» is to be pressed, its clock stands while the check looks at it
+  const hold = () => page.evaluate(() => document.querySelector('.sg-next').getAnimations({ subtree: true }).forEach(a => a.pause()));
   const live = ph => page.waitForFunction(ph => { const s = window.__labStage(); return s.on && s.live && s.phase === ph; }, ph);
   await live('ask'); await page.waitForFunction(() => !document.getElementById('focus').getAnimations().length); await shot('ask');
   const s = await page.evaluate(() => { const S = window.__lab(), V = window.__v3(), me = V.actors.get(S.hero.id), f = document.getElementById('focus').getBoundingClientRect(), q = document.querySelector('.sg-say'); return { cast: window.__labStage().cast, far: window.__labStage().cast.map(id => { const a = V.actors.get(id); return a ? Math.round(Math.hypot(a.x - me.x, a.z - me.z)) : 999; }), card: [f.left, f.right, f.top, f.bottom], w: innerWidth, h: innerHeight, say: q && q.textContent, hud: getComputedStyle(document.getElementById('campHud')).visibility }; });
@@ -81,7 +83,7 @@ async function run(name, { opt, place, id, stage }) {
   // (the map itself may move over to the village of the question, as it does for any card: 49-scene)
   const back = await still(), far = c => Math.hypot(c[0] - c[3], c[1] - c[4], c[2] - c[5]); assert.ok(Math.abs(far(back) / far(before) - 1) < 0.25 && Math.hypot(back[3] - before[3], back[5] - before[5]) < 200, `${name}: камера не вернулась: ${before} → ${back}`);
   // the answer: the night passes, and the same people show what came of it
-  await open(); await live('ask'); await page.locator('#focus [data-ask-opt]').first().click(); await live('end'); await shot('end');
+  await open(); await live('ask'); await page.locator('#focus [data-ask-opt]').first().click(); await live('end'); if (name === 'ipad') await hold(); await shot('end');
   const e = await page.evaluate(() => ({ day: window.__lab().tick, text: document.querySelector('.sg-out').textContent, toks: document.querySelectorAll('#stage .wn-tok').length }));
   assert.equal(e.day, day + 1, `${name}: прошло не одну ночь`); assert.ok(e.text.length > 12, `${name}: нечего сказать об итоге`); await boardClean(page, `${name}, итог`, e.toks, ['#focus']); await seen(`${name}, итог`);
   // and the time goes on by itself, or by «Дальше»
@@ -100,7 +102,7 @@ async function run(name, { opt, place, id, stage }) {
   if (name === 'ipad') {
     await calm(); const w = await proposal(page);
     await page.evaluate(id => { const e = document.createElement('button'); e.dataset.askOpen = id; document.body.appendChild(e); e.click(); e.remove(); }, w.id); await live('ask'); await shot('proposal');
-    await page.locator(`#focus [data-ask-opt="${w.id}:yes"]`).click(); await live('end'); await shot('yes'); const q = await st();
+    await page.locator(`#focus [data-ask-opt="${w.id}:yes"]`).click(); await live('end'); await hold(); await shot('yes'); const q = await st();
     assert.equal(q.key, 'life.marriage', 'после «да» — свадьба у костра'); assert.ok(q.cast.includes(w.who), 'на своей свадьбе нет пары'); assert.match(await page.locator('.sg-out').textContent(), /свадьбу/); await boardClean(page, 'ipad, свадьба после «да»', await page.locator('#stage .wn-tok').count(), ['#focus']);
     await page.locator('[data-stage-next]').click(); await page.waitForFunction(() => !window.__labStage().on || window.__labStage().phase !== 'end'); for (let i = 0; i < 8; i++) { await page.waitForTimeout(200); assert.ok(!(await page.evaluate(n => window.__labLife.shown().slice(n), w.shown)).some(e => e.type === 'marriage'), 'о свадьбе сказано дважды'); }
   }

@@ -62,7 +62,7 @@ registerBuildingKind('shepherdHut', {
     const { width: w, depth: d } = buildFootprint(bd);
     if (state === 'ruin' || state === 'burned') { buildGenericRuin3D(B, w, d, state, P); return; }
     const worn = state === 'worn';
-    // Compact notched-log shepherd shelter (house.glb) + small wattle fold beside it
+    // Compact notched-log shepherd shelter (the house form) + small wattle fold beside it
     putLogBuilding3D(B, 0, 0, 0, w * 0.96, 3.0, d * 0.9, worn ? P.rot : P.logWall, worn ? P.rot : P.thatch, 'thatch', 0, worn, false, P);
     // Attached small wooden pen rails
     B.put('woodBox', w * 0.85, 0.75, 0, 0.45, 1.5, d * 1.15, P.fence);
