@@ -53,6 +53,8 @@ function heroRival(S) {
   if (goalOf(ch, 'power')) motive.push(`${fem(ch, 'задумал', 'задумала')} взять власть`);
   const out = { you, L: L.id, Lname: L.name, ch: ch.id, name: ch.name, level, n: sup.length, of, needN, frac, need: Math.min(1, need),
     rets, guard: guard > 0, bread, split, motive, yards, grievances: grievances(S, g, L, ch, sup, n), cool: Math.max(0, (g.coupCool || 0) - S.tick) };
+  // after a coup or a great gathering the village rises for nobody for some years: whoever has the backers can only wait, or lead them away
+  out.wait = out.cool ? yrs(Math.ceil(out.cool / 360)) : '';
   if (!you) { out.lean = Math.round(leanOf(S, L, ch, a) * 100) / 100; return out; }
   // what the hero who is chief may still do, each from a term the world counts
   const can = [];
@@ -62,7 +64,7 @@ function heroRival(S) {
   if (cold) can.push({ k: 'roof', text: `${cold} ${one(cold) ? 'живёт' : 'живут'} без крыши: изба для них — и обида уходит` });
   const thin = yards.filter(y => y.thin);
   if (thin.length) can.push({ k: 'win', ids: thin.map(y => y.id), text: `${thin.map(y => y.name).join(', ')} — ${one(thin.length) ? 'склоняется' : 'склоняются'} к ${nameCase(ch, 'dative')} едва-едва: доброе дело, пир или честный суд вернут ${one(thin.length) ? 'его' : 'их'}` });
-  if (level !== 'far') can.push({ k: 'guard', text: rets ? `в вашей дружине ${rets}: каждый в ней — за вас и поднимает порог` : 'дружины у вас нет: каждый, кто служит вам, поднимает порог переворота' });
+  if (level !== 'far' && !out.cool) can.push({ k: 'guard', text: rets ? `в вашей дружине ${rets}: каждый в ней — за вас и поднимает порог` : 'дружины у вас нет: каждый, кто служит вам, поднимает порог переворота' });
   out.can = can;
   return out;
 }

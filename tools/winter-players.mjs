@@ -51,7 +51,7 @@ function best(v, r, taste) {
   return top;
 }
 const EVENT = { random: (v, r) => v.event.opts.filter(o => !o.off && o.op !== 'sell')[0], any: (v, r, name) => {
-  const l = v.event.opts.filter(o => !o.off && o.op !== 'sell'), want = name === 'honest' || name === 'timid' ? ['no', 'save', 'give', 'pay', 'ok', 'dare'] : name === 'fear' ? ['back', 'cheat', 'call', 'show', 'dare', 'ok'] : ['save', 'give', 'back', 'no', 'pay', 'dare', 'ok'];
+  const l = v.event.opts.filter(o => !o.off && o.op !== 'sell'), want = name === 'honest' || name === 'timid' ? ['no', 'save', 'give', 'warm', 'pay', 'ok', 'dare'] : name === 'fear' ? ['back', 'cheat', 'call', 'show', 'dare', 'ok'] : ['save', 'give', 'know', 'warm', 'truth', 'back', 'no', 'pay', 'dare', 'ok'];
   return l.find(o => want.includes(o.op) && want.indexOf(o.op) === Math.min(...l.map(q => want.indexOf(q.op)).filter(i => i >= 0))) || l[0]; } };
 function reply(v, r, name) {
   const l = v.gather.replies; if (name === 'hoard' && l.some(a => a.op === 'grain')) return l.find(a => a.op === 'grain'); if (name === 'random') return l[Math.floor(r() * l.length)];
@@ -86,6 +86,8 @@ export function winterPlayers(SIM, fail) {
       if (v.ph === 'day' && v.week !== week) { week = v.week; if (name !== 'random' && name !== 'timid') rivalWeek(S.hero.winter); }
       leakCheck(S, v);
       let q;
+      // a knock at the door is a choice: never one live answer among the grey ones (a warning alone is only read)
+      if (v.ph === 'event' && v.event.k !== 'hint' && v.event.opts.filter(o => !o.off).length < 2) fail(`${S.seed}/${o.deal}: «${v.event.title}»: выбирать не из чего`);
       if (v.ph === 'event') q = SIM.winterAct(S, move(v, r, name));
       else if (v.ph === 'day' || v.ph === 'night') {
         const { x, ...m } = move(v, r, name), was = x.p && x.p.side; q = SIM.winterAct(S, m);

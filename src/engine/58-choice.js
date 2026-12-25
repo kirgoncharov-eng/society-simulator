@@ -63,16 +63,31 @@ function askSide(S, x) {
 
 /* --- where the world would choose for the hero --- */
 // a wedding: the woman chooses the man (families) or answers his courting (courtMonth); one of them is the hero
+// the hero's own people among these: parents and children first, then the sworn, then friends
+function ownAmong(S, a, ids, n) {
+  return ids.map(id => S._a.get(id)).filter(p => p && p !== a && p.id !== a.spouse && p.age >= 15).map(p => {
+    const b = (a.bonds && a.bonds[p.id] || [])[0], w = p.id === a.mother ? 'ваша мать' : p.id === a.father ? 'ваш отец' : p.mother === a.id || p.father === a.id ? fem(p, 'ваш сын', 'ваша дочь') : b === 'sworn' ? fem(p, 'ваш названый брат', 'ваша названая сестра') : b === 'friend' ? fem(p, 'ваш друг', 'ваша подруга') : '';
+    return w && { p, w, k: /мать|отец|сын|дочь/.test(w) ? 0 : b === 'sworn' ? 1 : 2 };
+  }).filter(Boolean).sort((x, y) => x.k - y.k || x.p.id - y.p.id).slice(0, n);
+}
+// what the move costs the hero: whom he leaves here and how they live there
+function wedLeaves(S, a, og) {
+  const g = a.group && S._g.get(a.group); if (!g || !og) return [];
+  const near = ownAmong(S, a, g.members, 2).map(x => `${x.p.name}, ${x.w}`);
+  return [near.length ? `здесь ${near.length > 1 ? 'останутся' : 'останется'} ${near.join(', и ')}` : '',
+    og.thirst ? `в «${og.name}» плохо с водой` : og.sick ? `в «${og.name}» сейчас мор` : og.treasury < og.members.length * 0.7 ? `амбар в «${og.name}» почти пуст` : ''].filter(Boolean);
+}
 function askWed(S, f, m) {
   const a = deciding(S, f) ? f : deciding(S, m) ? m : null;
   if (!a) return false;
   const o = a === f ? m : f;
   if (askRefused(S, 'wed', o.id) || askOpen(S, 'wed')) return true;
-  const og = o.group && S._g.get(o.group), away = o.group && o.group !== a.group;
+  const og = o.group && S._g.get(o.group), mover = wedMover(S, f, m);
   const why = [
     `${yrsOld(o)}, ${og ? `из «${og.name}»` : 'без общины'}`,
     trustLine(a, o),
-    away && a === f ? `жить придётся в «${og.name}», у мужа` : '',
+    mover === a ? `жить придётся в «${og.name}», у ${a === f ? 'мужа' : 'жены'}` : mover === o ? `${o.name} переедет к вам` : '',
+    ...(mover === a ? wedLeaves(S, a, og) : []),
     bondLine(S, a, o)
   ].filter(Boolean);
   ask(S, 'wed', {
@@ -215,6 +230,9 @@ function askResolve(S, a, x, opt, late) {
   if (x.k === 'boss') return bossResolve(S, a, x, opt, late, said);
   if (x.k === 'court') return courtResolve(S, a, x, opt, late, said); // КМ9.5
   if (x.k === 'fall') return fallResolve(S, a, x, opt, said); // КМ10.5
+  if (x.k === 'oath') return oathAskResolve(S, a, x, opt, late, said); // «Срок слова» (58-oaths-due)
+  if (x.k === 'brink') return brinkResolve(S, a, x, opt, late, said); // «На краю» (58-danger)
+  if (x.k === 'will') return willResolve(S, a, x, opt, late, said); // «Без вас — не вы» (58-will)
   if (x.k === 'kid') return kidResolve(S, a, x, opt, late, said); // шаг 3 к «можно играть» (58-sickkid)
   if (x.k === 'war' || x.k === 'threat' || x.k === 'exile' || x.k === 'hered' || x.k === 'band') { const r = roleResolve(S, a, x, opt, said); orderAsk(S, a, x, opt, r, late); return r; } // m84, КМ9.1
   if (x.k === 'wed') {
@@ -223,7 +241,7 @@ function askResolve(S, a, x, opt, late) {
     if (opt === 'yes') {
       if (!f || !m || f.spouse || m.spouse || kin(f, m)) return said('Поздно: свадьбе не бывать', false);
       marry(S, f, m);
-      return said(`Свадьба: ${f.name} и ${m.name}`);
+      const mate = f === a ? m : m === a ? f : null; return said(mate ? `Вы сыграли свадьбу. ${mate.name} теперь ${fem(mate, 'ваш муж', 'ваша жена')}` : `Свадьба: ${f.name} и ${m.name}`);
     }
     askNo(S, 'wed', x.who);
     if (o) { bump(o, a, -0.15); const ev = note(S, 'marriage', `${a.name} ${fem(a, 'отказывает', 'отказывает')} ${nameCase(o, 'dative')}`, a.x, a.y, g ? g.hue : 0, { who: [a.id, o.id], gs: [a.group, o.group].filter(Boolean) }).id; bio(S, a, 'love', `Отказывает ${nameCase(o, 'dative')}`, ev); }
@@ -299,6 +317,7 @@ function yrsOld(o) { const n = Math.floor(o.age); return `${n} ${pl(n, 'год',
 // one of the hero's own house is named so: «ваша жена», never as a stranger who «вам по душе»
 const homeWord = (a, o) => (a.spouse === o.id ? fem(o, 'ваш муж', 'ваша жена') : a.mother === o.id || a.father === o.id ? fem(o, 'ваш отец', 'ваша мать') : o.mother === a.id || o.father === a.id ? fem(o, 'ваш сын', 'ваша дочь') : '');
 const homeHead = (a, L, post) => { const w = homeWord(a, L); return w ? `${w[0].toUpperCase()}${w.slice(1)}, ${post} ${L.name},` : `${post[0].toUpperCase()}${post.slice(1)} ${L.name}`; };
+const headWord = (a, L) => (L && homeWord(a, L) ? homeHead(a, L, 'староста') : 'Староста'); // where the post alone was named
 function trustLine(a, o) {
   const b = (a.bonds && a.bonds[o.id]) || (o.bonds && o.bonds[a.id]); // ИВ0: a rival or an enemy is never «по душе» on the same card
   if (b && (b[0] === 'rival' || b[0] === 'enemy')) return `${o.name} — ${b[0] === 'enemy' ? 'ваш враг' : fem(o, 'ваш соперник', 'ваша соперница')}`;

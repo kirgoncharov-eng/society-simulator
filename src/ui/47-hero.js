@@ -278,7 +278,7 @@ function heroFamily(a, g) {
   // rules the world will use (SIM.lineAhead)
   const LA = (k.small.length || k.grown.length) && typeof SIM.lineAhead === 'function' ? SIM.lineAhead(S) : null;
   if (LA && (LA.raise.length || LA.gets.length)) {
-    const rows = LA.raise.map(x => `<li><b>${x.sex === 'f' ? 'Дочь' : 'Сын'}, ${(S.tick - x.t) < 360 ? 'младенец' : esc(yearsW((S.tick - x.t) / 360))}:</b> ${x.who != null ? esc(x.text).replace(esc(S._a.get(x.who).name), personBtn(x.who)) : esc(x.text)}${x.ev ? evLink(x.ev) : ''}</li>`)
+    const rows = LA.raise.map(x => `<li><b>${x.name ? esc(x.name) : x.sex === 'f' ? 'Дочь' : 'Сын'}, ${(S.tick - x.t) < 360 ? 'младенец' : esc(yearsW((S.tick - x.t) / 360))}:</b> ${x.who != null ? esc(x.text).replace(esc(S._a.get(x.who).name), personBtn(x.who)) : esc(x.text)}${x.ev ? evLink(x.ev) : ''}</li>`)
       .concat(LA.gets.map(x => `<li>${esc(x.text)}${x.ev ? evLink(x.ev) : ''}</li>`));
     lines.push(`<div class="rel hero-ahead"><b>Если вы умрёте</b><ul>${rows.join('')}</ul>${LA.raise.some(x => x.how !== 'parent' && x.how !== 'named') ? '<p class="note">Назовите опекуна, пока живы: иначе детей возьмёт родня или деревня.</p>' : ''}</div>`);
   }
@@ -599,7 +599,7 @@ async function heroWait(t, sex) {
 }
 function heroWaitHtml() {
   const W = HERO_UI.waiting, k = (S.kids || []).find(x => x.t === W.t && x.sex === W.sex && x.heir === S.hero.id);
-  return `<p class="rel">${k ? `Род ждёт, пока подрастёт ${W.sex === 'f' ? 'дочь' : 'сын'}: ${esc(smallFuture(k))}.` : 'Ждём рассвета.'}</p><p class="note">Годы идут быстро. Когда наследник вырастет, вы продолжите за него.</p>`;
+  return `<p class="rel">${k ? `Род ждёт, пока подрастёт ${W.sex === 'f' ? 'дочь' : 'сын'}${k.name ? ` ${esc(k.name)}` : ''}: ${esc(smallFuture(k))}.` : 'Ждём рассвета.'}</p><p class="note">Годы идут быстро. Когда наследник вырастет, вы продолжите за него.</p>`;
 }
 
 /* ----- the person card and places: a deal opens from a person or a place ----- */

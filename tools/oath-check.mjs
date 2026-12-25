@@ -80,7 +80,8 @@ const neighbour = (S, h, skip = []) => S.agents.filter(a => a.group === h.group 
   assert.ok(ok(r2), `a second word: ${JSON.stringify(r2)}`);
   const o2 = S.oaths.find(x => x.id === r2.result.id), ct0 = S._a.get(c.id).trust[h.id] || 0;
   const wt0 = o2.wit.map(id => (S._a.get(id) && S._a.get(id).trust[h.id]) || 0);
-  for (let d = 0; d < 10 && o2.st === 'open'; d++) W.day();
+  // the hero is asked before the term runs out (58-oaths-due, word-due-check); here the player lets the word break
+  for (let d = 0; d < 10 && o2.st === 'open'; d++) { const due = SIM.heroAsks(S).asks.find(x => x.k === 'oath'); if (due) SIM.queueDayIntent(S, { id: `due${due.id}`, day: S.tick, revision: 1, kind: 'answer', args: { ask: due.id, opt: 'break' } }); W.day(); }
   assert.equal(o2.st, 'broken', 'the term ran out: the word is broken');
   assert.ok((S._a.get(c.id).trust[h.id] || 0) < ct0, 'the one it was given to trusts less');
   o2.wit.forEach((id, i) => { const m = S._a.get(id); if (m) assert.ok((m.trust[h.id] || 0) < wt0[i] + 1e-9, 'a witness trusts less'); });

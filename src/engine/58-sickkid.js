@@ -14,6 +14,7 @@ ASK_OPT.push('heal', 'sit', 'fate');
 ASK_DAYS.kid = 3;
 // a full mix (murmur's finaliser): one illness's fate must not lean on the next one's
 const kidHash = n => { n |= 0; n ^= n >>> 16; n = Math.imul(n, 0x7feb352d); n ^= n >>> 15; n = Math.imul(n, 0x846ca68b); n ^= n >>> 16; return (n >>> 0) / 4294967296; };
+const KID_NOHELP = 'помощи не звали';
 const KID_Q = { heal: KID_HEAL_Q, sit: KID_SIT_Q, fate: KID_FATE };
 const kidOfHero = (S, k) => !!(S.hero && S.hero.decide && !S.hero.dead && (k.mo === S.hero.id || k.fa === S.hero.id));
 const kidAge = (S, k) => (S.tick - k.t) / 360;
@@ -45,9 +46,9 @@ function kidRoll(S, k, g, carer, hungry, r, pd) {
   const heal = kidHealer(S, k, g), sitter = mo && mo.group === a.group ? mo : null;
   const opts = [];
   if (heal && a.wealth >= KID_HEAL_PRICE) opts.push(['heal', `Позвать знахарку ${nameCase(heal, 'accusative')}: ${fmtM(KID_HEAL_PRICE)} из вашего запаса`, `Со знахаркой выживают семеро детей из десяти.`]);
-  if (sitter) opts.push(['sit', `${sitter.id === a.id ? 'Сидеть' : `Жене ${nameCase(sitter, 'dative')} сидеть`} с ребёнком ${KID_SIT_DAYS} дней, не выходя на работу`, `Когда мать рядом, выживают шестеро из десяти. ${KID_SIT_DAYS} дней ${sitter.id === a.id ? 'вы не работаете' : `${sitter.name} не работает`}.`]);
+  if (sitter) opts.push(['sit', `${sitter.id === a.id ? 'Сидеть' : `${fem(sitter, 'Мужу', 'Жене')} ${nameCase(sitter, 'dative')} сидеть`} с ребёнком ${KID_SIT_DAYS} дней, не выходя на работу`, `Когда ${fem(sitter, 'отец', 'мать')} рядом, выживают шестеро из десяти. ${KID_SIT_DAYS} дней ${sitter.id === a.id ? 'вы не работаете' : `${sitter.name} не работает`}.`]);
   opts.push(['fate', 'Положиться на судьбу', 'Без помощи выживает один ребёнок из двух.']);
-  ask(S, 'kid', { title: `Хворает ваш${k.sex === 'f' ? 'а' : ''} ${word}, ${kidAgeWord(S, k)}`, ill: n, def: 'fate', healer: heal ? heal.id : undefined, sitter: sitter ? sitter.id : undefined,
+  ask(S, 'kid', { title: `Хворает ваш${k.sex === 'f' ? 'а' : ''} ${word}${kidNm(k)}, ${kidAgeWord(S, k)}`, ill: n, def: 'fate', healer: heal ? heal.id : undefined, sitter: sitter ? sitter.id : undefined,
     why: [...why.slice(0, 3), heal && a.wealth < KID_HEAL_PRICE ? `на знахарку нужно ${fmtM(KID_HEAL_PRICE)}, у вас ${fmtM(Math.max(0, a.wealth))}` : !heal ? 'знахарки в деревне нет' : ''].filter(Boolean), opts });
   return false;
 }
@@ -81,16 +82,16 @@ function kidIllDay(S) {
     S.stats.kidIll = S.stats.kidIll || { ill: 0, died: 0, heal: 0, sit: 0, fate: 0 };
     S.stats.kidIll.ill++; S.stats.kidIll[I.opt]++; if (dies) S.stats.kidIll.died++;
     const mo = S._a.get(k.mo), fa = S._a.get(k.fa), g = S._g.get(k.g), H = S.hero, me = H && [mo, fa].find(p => p && p.id === H.id);
-    const by = I.by && S._a.get(I.by), help = I.opt === 'heal' ? `знахарка ${by ? by.name : ''} не отходила от больного`.replace('  ', ' ') : I.opt === 'sit' ? `${by && me && by.id === me.id ? 'вы сидели' : `мать${by ? ` ${by.name}` : ''} сидела`} с ребёнком` : 'помощи не звали';
+    const by = I.by && S._a.get(I.by), help = I.opt === 'heal' ? `знахарка ${by ? by.name : ''} не отходила от больного`.replace('  ', ' ') : I.opt === 'sit' ? `${by && me && by.id === me.id ? 'вы сидели' : `${by ? fem(by, 'отец', 'мать') : 'мать'}${by ? ` ${by.name}` : ''} ${by ? fem(by, 'сидел', 'сидела') : 'сидела'}`} с ребёнком` : KID_NOHELP;
     if (dies) { S.kids.splice(S.kids.indexOf(k), 1); kidDeath(S, k, mo, fa, kidAge(S, k), g, !!I.hungry, help); continue; }
     delete k.ill;
-    if (me) heroLife(S, 'kid', `${kidWord(S, k)[0].toUpperCase()}${kidWord(S, k).slice(1)} ${nameCase(me, 'genitive')} поправляется`, { who: [mo && mo.id, fa && fa.id].filter(Boolean), gs: g ? [g.id] : undefined, x: k.x, y: k.y, why: sent([help, `хворь была: ${I.why.slice(0, 2).join(', ')}`]), kid: k.sex });
+    if (me) heroLife(S, 'kid', `${kidWord(S, k)[0].toUpperCase()}${kidWord(S, k).slice(1)} ${nameCase(me, 'genitive')}${kidNm(k)} поправляется`, { who: [mo && mo.id, fa && fa.id].filter(Boolean), gs: g ? [g.id] : undefined, x: k.x, y: k.y, why: sent([help, `отчего ${k.sex === 'f' ? 'болела' : 'болел'}: ${I.why.slice(0, 2).join(', ')}`]), kid: k.sex, you: `${k.sex === 'f' ? 'Ваша' : 'Ваш'} ${kidWord(S, k)}${kidNm(k)} поправляется` });
   }
 }
 // a child dies (families' roll, or the end of an illness): the same marks the world always left
 function kidDeath(S, k, mo, fa, age, g, hungry, help) {
   S.stats.childDeaths = (S.stats.childDeaths || 0) + 1;
-  const tx = `Умирает ${k.sex === 'f' ? 'дочь' : 'сын'}${age < 1 ? ' во младенчестве' : `, ${Math.floor(age)} ${pl(Math.floor(age), 'год', 'года', 'лет')}`}${g && g.sick ? ', от мора' : hungry ? ', от голода' : ''}`;
+  const tx = `Умирает ${k.sex === 'f' ? 'дочь' : 'сын'}${kidNm(k)}${age < 1 ? ' во младенчестве' : `, ${Math.floor(age)} ${pl(Math.floor(age), 'год', 'года', 'лет')}`}${g && g.sick ? ', от мора' : hungry ? ', от голода' : ''}`;
   if (mo) bio(S, mo, 'childDied', tx); if (fa) bio(S, fa, 'childDied', tx);
   if (S.hero) { heroLifeKid(S, k, mo, fa, age, g, hungry, help); wordKid(S, k, mo, fa, g, hungry); }
 }

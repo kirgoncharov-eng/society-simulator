@@ -56,7 +56,7 @@ function step(S, plans) {
   resolveBeerDeaths(S);
   if (S.deals) dealsEvening(S); // КМ1.1: a day of the mill's work, deadlines
   if (S.rumors && S.tick % 30 === 0) rumorMonth(S);
-  if (S.hero) { heroDay(S); seasonDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); }
+  if (S.hero) { heroDay(S); seasonDay(S); kidNamesDay(S); askDay(S); kidIllDay(S); ordersDay(S); bossDay(S); helpBackEvening(S); }
   if (S.hero && !tableOn(S)) scenesDay(S); // (no scene comes while the winter against the chief goes on) Ш2: a scene may begin; an open one no longer true to the world falls away
   if (S.oaths) oathsDay(S); // Ш1: the terms of given words (the register exists only once a word is given) // КМ1.3: what the hero came to know today
   return work;
@@ -287,14 +287,14 @@ function interact(S, a, b) {
     const s = ga ? b : a, m = ga ? a : b, g = S._groupsById[m.group], L = S._agentsById[g.leader];
     bump(s, m, 0.035 * s.coop + 0.008); bump(m, s, 0.02 * m.coop);
     const open = 0.18 + 0.5 * L.coop - 0.004 * g.members.length;
-    if (!s.guide && (s.trust[m.id] || 0) > (s.wealth < 1 ? 0.12 : 0.22) && rnd(S) < open * (s.wealth < 1 ? 0.9 : 0.5)) { join(S, s, g, m.id); s.trust[g.leader] = Math.max(s.trust[g.leader] || 0, 0.1); }
+    if (!s.guide && (s.trust[m.id] || 0) > (s.wealth < 1 ? 0.12 : 0.22) && rnd(S) < open * (s.wealth < 1 ? 0.9 : 0.5) && !(S.hero && willCall(S, s, g, m, 'lone'))) { join(S, s, g, m.id); s.trust[g.leader] = Math.max(s.trust[g.leader] || 0, 0.1); }
   } else {
     const h = S.hostility[key(ga, gb)] || 0, al = allied(S, ga, gb);
     const d = al ? 0.02 : h > 0.4 ? -0.03 * h : 0.012 * (a.coop + b.coop) / 2 - 0.004;
     bump(a, b, d); bump(b, a, d);
     const gA = S._groupsById[ga], gB = S._groupsById[gb];
     for (const [x, y, gx, gy] of [[a, b, gA, gB], [b, a, gB, gA]]) {
-      if (x.res > 0.45 && x.id !== gx.leader && (x.trust[y.id] || 0) > 0.25 && gy.pay > gx.pay * 1.2 && rnd(S) < 0.1) { join(S, x, gy, y.id); gy.poached = (gy.poached || 0) + 1; break; }
+      if (x.res > 0.45 && x.id !== gx.leader && (x.trust[y.id] || 0) > 0.25 && gy.pay > gx.pay * 1.2 && rnd(S) < 0.1 && !(S.hero && willCall(S, x, gy, y, 'pay'))) { join(S, x, gy, y.id); gy.poached = (gy.poached || 0) + 1; break; }
     }
   }
 }
@@ -464,7 +464,7 @@ function produce(S, fishing, light, season, work, helpBack) {
 }
 
 function lifecycle(S, season) {
-  const dead = [], winter = season === 0, agents = S.agents, groupsById = S._groupsById;
+  const dead = [], winter = season === 0, agents = S.agents, groupsById = S._groupsById, brink = brinkHero(S);
   let state = S.rng;
   for (let i = 0; i < agents.length; i++) {
     const a = agents[i];
@@ -481,7 +481,7 @@ function lifecycle(S, season) {
     else if (a.energy < 0.03) dead.push([a, 'burnout']);
     else {
       state = (state + RNG_STEP) | 0;
-      const roll = randomAt(state), dirty = gq?.dirty || 0;
+      const roll = a.id === brink ? randomAt(state) / BRINK_X : randomAt(state), dirty = gq?.dirty || 0; // the hero falls ill oftener and is asked (58-danger)
       // At age 80 or less and dirt at most 1.5, the maximum daily risk is below 0.004.
       if ((roll < 0.004 || a.age > 80 || dirty > 1.5) &&
           roll < (0.004 + 0.0013 * Math.exp((a.age - 25) / 11)) / 360 *
@@ -492,7 +492,7 @@ function lifecycle(S, season) {
     }
   }
   S.rng = state;
-  for (const [a, why] of dead) removeAgent(S, a, why);
+  for (const [a, why] of dead) if (a.id !== brink || !brinkSick(S, a, why)) removeAgent(S, a, why);
 }
 
 function removeAgent(S, a, why, departure) {

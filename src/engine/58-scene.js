@@ -52,7 +52,9 @@ function sceneOrder() {
 // other words for a scene that comes often (58-scenes-voices): key -> [{ if?, title, why, label: {opt}, then: {opt}, say: {opt | 'opt+' | 'opt-'} }]
 const SCENE_VOICES = {};
 function sceneVoices(key, list) { SCENE_VOICES[key] = (SCENE_VOICES[key] || []).concat(list); }
-// the voice heard least of those that fit (0 is the scene's own words); equal ones go in an order of this world. No die is thrown
+// the voice heard longest ago of those that fit, one never heard first (0 is the scene's own words); new ones go in an order
+// of this world. No die is thrown. Counting how often each was heard is not enough: a neighbour and a wife tell the same
+// gossip in different words, and the words they share came back too soon
 function sceneVoice(S, sc) {
   const V = SCENE_VOICES[sc.key]; if (!V) return 0;
   const n = (S.scenes.voice || (S.scenes.voice = {}))[sc.key] || (S.scenes.voice[sc.key] = []);
@@ -62,7 +64,7 @@ function sceneVoice(S, sc) {
     const w = (n[i] || 0) + randomAt(hash32(`${S.seed}|voice|${sc.key}|${i}`)) * 0.9;
     if (w < bw) { best = i; bw = w; }
   }
-  for (let i = 0; i <= V.length; i++) n[i] = (n[i] || 0) + (i === best ? 1 : 0);
+  const now = 1 + Math.max(0, ...n.map(x => x || 0)); for (let i = 0; i <= V.length; i++) n[i] = i === best ? now : n[i] || 0;
   return best;
 }
 // a text of the scene in its voice: part 'title' | 'why' | 'label' | 'then' | 'say', o the answer's id (or 'a+' / 'a-' for a roll)
@@ -77,18 +79,25 @@ const sceneState = S => S.scenes || (S.scenes = { id: 0, last: -1e9, open: [], d
 const sceneId = (S, sc, role) => role === 'hero' ? S.hero.id : sc.cast[role] ?? (sc.c && sc.c.tale ? ((taleById(S, sc.c.tale) || {}).cast || {})[role] : undefined);
 const scenePerson = (S, sc, role) => S._a.get(sceneId(S, sc, role));
 const SCENE_CASE = { gen: 'genitive', dat: 'dative', acc: 'accusative', ins: 'instrumental', pre: 'prepositional' };
-function sceneText(S, sc, t) {
+// One text, two voices: the chronicle writes «Вимир платит», the player hears «Вы платите» (you). In a template of what
+// came of an answer: {you?платит|платите} — the word that changes; {hero?взял|взяла|взяли} — the third form is for «вы»;
+// {hero}, {hero.dat} turn into «вы», «вам» by themselves; {hero.gen|} — left out for the player: {you?Дитя|Ваше дитя} {hero.gen|}
+const SCENE_YOU = { gen: 'вас', dat: 'вам', acc: 'вас', ins: 'вами', pre: 'вас' };
+function sceneText(S, sc, t, you) {
   if (typeof t === 'function') t = t(S, sc.c, sc); // a text drawn from the world now, then filled like any template
-  if (Array.isArray(t)) return t.map(x => sceneText(S, sc, x));
+  if (Array.isArray(t)) return t.map(x => sceneText(S, sc, x, you));
   if (typeof t !== 'string') return '';
-  return t.replace(/\{([=a-zA-Z0-9_]+)(?:\.([a-z]+))?(?:\?([^|}]*)\|([^}]*))?\}/g, (m, role, cs, he, she) => {
+  const text = t.replace(/\{([=a-zA-Z0-9_]+)(?:\.([a-z]+))?(?:\|([^{}]*))?(?:\?([^|}]*)\|([^|}]*)(?:\|([^}]*))?)?\}/g, (m, role, cs, alt, he, she, they) => {
     if (role[0] === '=') { const v = sc.c[role.slice(1)]; return v == null ? '' : String(v); }
+    if (role === 'you') return you ? she : he;
+    if (you && role === 'hero' && (they !== undefined || he === undefined)) return they !== undefined ? they : alt !== undefined ? alt : cs ? SCENE_YOU[cs] || 'вас' : 'вы';
     const p = scenePerson(S, sc, role) || personOf(S, sceneId(S, sc, role));
     if (!p) return '?';
     if (he !== undefined) return p.sex === 'f' ? she : he;
     if (role === 'hero' && !cs) return p.name;
     return cs ? nameCase(p, SCENE_CASE[cs] || cs) : p.name;
   }).replace(/(^|[ «(])([Оо]) (?=«?[АИОУЭ])/g, '$1$2б '); // «об Исзоре», not «о Исзоре»
+  return you ? text.replace(/ {2,}/g, ' ').replace(/ ([,.!?:;»])/g, '$1').replace(/^«?[а-яё]/, c => c.toUpperCase()).replace(/([.!?]»? +)в(ы|ас|ам|ами)(?![а-яё])/g, '$1В$2').trim() : text;
 }
 // is the scene still true to the world: '' if so, else why it falls away
 function sceneCheck(S, sc) {
@@ -216,9 +225,10 @@ function sceneResolve(S, a, x, opt, late, said) {
   const g = S._g.get(sc.g), P = (def.at && def.at(S, sc.c, sc)) || (g && g.home ? g.home : a);
   sc.ev = (def.loud ? log : note)(S, 'arc', words, P.x, P.y, g ? g.hue : 0, { who: [a.id, ...Object.values(sc.cast)], gs: g ? [g.id] : [], ...(def.private && { secret: 'confidence', know: [a.id] }), why: [].concat(sceneText(S, sc, sceneSay(sc, 'why', def.why)) || []).filter(Boolean).join('; ') || undefined, causes: [sc.c.ev, sc.c.disclosure, sc.c.silence && oathById(S, sc.c.silence)?.ev].filter(Boolean) }).id;
   sceneKeep(S, sc);
-  if (def.tale) taleSaid(S, sc, words); // Ш8: the tale walks on from his answer
+  const you = sceneText(S, sc, text, true) || words; // the same to the player himself
+  if (def.tale) taleSaid(S, sc, words, you); // Ш8: the tale walks on from his answer
   const St = S.stats.scenes || (S.stats.scenes = {}); St.done = (St.done || 0) + 1;
-  return said(words);
+  return said(you);
 }
 
 /* --- the doors: what a scene may do to the world --- */
@@ -346,9 +356,9 @@ sceneAdd({
     { id: 'b', label: 'Отдать всё, что есть: {=have}', then: 'Долг станет меньше, и {to} увидит, что вы держитесь слова.',
       need: (S, c, sc, a) => a.wealth >= 0.5,
       do: [['mem', 'oath.short:{=oath}', 1], ['oathPay', '=oath', 'all'], ['trust', 'to', 'hero', 0.04]],
-      say: (S, c, sc) => `${S._a.get(S.hero.id).name} отдаёт ${nameCase(S._a.get(sc.cast.to), 'dative')} в счёт слова ${fmtM(c.given || 0)} зерна` },
+      say: (S, c) => `{hero} {you?отдаёт|отдаёте} {to.dat} в счёт слова ${fmtM(c.given || 0)} зерна` },
     { id: 'c', label: 'Ничего не говорить', then: 'Срок выйдет сам. Не найдётся зерна — слово будет нарушено.',
-      do: [['mem', 'oath.short:{=oath}', 1]], say: '{hero} молчит о слове, данном {to.dat}' }
+      do: [['mem', 'oath.short:{=oath}', 1]], say: '{hero} {you?молчит|молчите} о слове, данном {to.dat}' }
   ],
   def: 'c', days: 3, now: 1
 });

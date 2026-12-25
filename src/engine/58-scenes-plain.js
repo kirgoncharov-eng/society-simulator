@@ -167,7 +167,7 @@ const scenePlain = (S, sc) => sceneText(S, sc, SCENE_PLAIN[sc.key]);
 // known not to; the odds that hang on one are veiled; the stones keep their own counsel.
 const PLAIN_READ = new Set(['yard.threshold', 'court.loser', 'ryad.wronged', 'ties.wedding', 'ties.store', 'ties.heir', 'echo.lender']);
 const PLAIN_VEIL = new Set(['rival.harm:a', 'mark.seer:b', 'tale.feud.parley:a', 'tale.feud.parley:b', 'mark.given:a', 'mark.given:b', 'mark.given:c']);
-const PLAIN_BOND = { friend: ['{} станет другом', 'good'], sworn: ['с {ins} вы станете как родные', 'good'], debt: ['{} будет у вас в долгу', 'good'], rival: ['{} затаит обиду', 'bad'], enemy: ['{} станет врагом', 'bad'] };
+const PLAIN_BOND = { friend: ['{} станет вам {друг}', 'good'], sworn: ['с {ins} вы станете как родные', 'good'], debt: ['{} будет у вас в долгу', 'good'], rival: ['{} затаит обиду', 'bad'], enemy: ['{} станет врагом', 'bad'] };
 const plainOdds = p => (p >= 0.9 ? 'почти наверняка получится' : p >= 0.62 ? 'скорее получится' : p >= 0.42 ? 'пятьдесят на пятьдесят' : p >= 0.2 ? 'скорее не получится' : 'почти наверняка не получится');
 function plainEffects(S, sc, eff) {
   const out = [], folk = {}, bonds = {}, hero = S.hero.id, id = r => (typeof r === 'string' ? sceneId(S, sc, r) : null);
@@ -180,10 +180,12 @@ function plainEffects(S, sc, eff) {
     else if (k === 'find') { if (A === hero) grain += num(e[2]); }
     else if (k === 'herd') { const n = num(e[3]); if (n) add(`${A === hero ? '−' : '+'}${n} ${pl(n, 'голова скота', 'головы скота', 'голов скота')}`, A === hero ? 'pay' : 'gain'); }
     else if (k === 'trust') { if (B === hero && A !== hero && A != null) folk[A] = (folk[A] || 0) + num(e[3]); }
-    else if (k === 'trustAll') { if (B === hero) crowd += num(e[3]); }
+    else if (k === 'trustAll') { // one or two are named; the village speaks only when there are more; nobody — nothing to say
+      const w = (sceneVal(sc, e[1]) || []).filter(i => i !== hero && S._a.has(i)); if (B !== hero) continue; if (w.length > 2) crowd += num(e[3]); else for (const i of w) folk[i] = (folk[i] || 0) + num(e[3]); }
     else if (k === 'rep') { if (A === hero) crowd += num(e[2]); }
     else if (k === 'bond') { if (B === hero && A != null && PLAIN_BOND[e[3]]) bonds[A] = e[3]; else if (A === hero && e[3] === 'debt' && B != null && S._a.has(B)) add(`вы будете в долгу у ${nameCase(S._a.get(B), 'genitive')}`, 'word'); }
-    else if (k === 'vow' || k === 'word' && id(e[2]) === hero) add('вы дадите обещание', 'word');
+    else if (k === 'vow') { if (A !== hero) { if (S._a.has(A)) add(`обещание даст ${S._a.get(A).name}`, ''); } else { add('вы дадите обещание', 'word'); const v = num(e[3].v); if (v) add(`обещано ${fmtM(v)}, сейчас у вас ${fmtM(has)}`, v > has ? 'bad' : 'word'); } }
+    else if (k === 'word' && id(e[2]) === hero) add('вы дадите обещание', 'word');
     else if (k === 'oathGrain') { const v = num(e[3]); if (A === hero) add(`вернуть потом ${fmtM(v)}`, 'word'); else if (B === hero) add(`вернут потом ${fmtM(v)}`, 'word'); }
     else if (k === 'silence') add('вы обещаете молчать', 'word');
     else if (k === 'reveal') add('тайна выйдет наружу', 'word');
@@ -199,7 +201,10 @@ function plainEffects(S, sc, eff) {
   for (const i of Object.keys({ ...folk, ...bonds }).map(Number)) {
     const p = S._a.get(i); if (!p) continue;
     const b = bonds[i] && PLAIN_BOND[bonds[i]], d = folk[i] || 0;
-    if (b) add(b[0].replace('{ins}', nameCase(p, 'instrumental')).replace('{}', p.name), b[1]);
+    // what is already so is not promised again: a friend may only become a closer one
+    const now = b && ((p.bonds && p.bonds[hero]) || [])[0], ins = nameCase(p, 'instrumental');
+    if (b && (now === bonds[i] || (bonds[i] === 'friend' && now === 'sworn'))) { if (bonds[i] === 'friend' || bonds[i] === 'sworn') add(`дружба с ${ins} станет крепче`, 'good'); else if (bonds[i] === 'debt') add(`${p.name} будет должен вам ещё больше`.replace('должен', fem(p, 'должен', 'должна')), 'good'); else add(`ссора с ${ins} станет злее`, 'bad'); }
+    else if (b) add(b[0].replace('{друг}', fem(p, 'другом', 'подругой')).replace('{ins}', nameCase(p, 'instrumental')).replace('{}', p.name), b[1]);
     else if (d >= 0.03) add(`${p.name} станет доверять вам больше`, 'good');
     else if (d <= -0.03) add(`${p.name} станет доверять вам меньше`, 'bad');
   }

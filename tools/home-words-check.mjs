@@ -16,10 +16,12 @@ for (let i = 0; i < ISL; i++) {
     for (const x of M.heroAsks(S).asks) {
       if (seen.has(x.id)) continue; seen.add(x.id); T.asks++;
       const text = [x.title, x.about || '', ...(x.why || []), ...x.opts.flatMap(o => [o[1], o[2]])].join(' | ');
+      // she sends, asks or is cross with him herself: it is said who she is, also where only her post was named
+      const head = S._a.get(a.spouse), rules = head && head.group === a.group && S._g.get(a.group).leader === head.id;
+      if (rules && x.k !== 'scene' && (x.who === head.id || /[Сс]тароста (велит|посылает|поручает|просит|недовол)/.test(text))) { T.chief++; assert.match(text, /[Вв]аш(а жена|ей жены| муж|его мужа)/, `${seed}, день ${S.tick}: не сказано, что это жена или муж: ${text}`); }
       for (const o of [a.spouse, a.mother, a.father].map(id => id && S._a.get(id)).filter(Boolean)) {
         if (!text.includes(o.name)) continue; T.home++;
         for (const w of [`${o.name} вам по душе`, `${o.name} вам не по душе`, `${o.name} станет вам другом`, `вы почти не знаете ${o.name}`, `Староста ${o.name}`, `Вождь ${o.name}`, `пусть ${o.name} войдёт`]) assert.ok(!text.includes(w), `${seed}, день ${S.tick}: свой человек назван чужим: «${w}» — ${x.title}`);
-        if (o.id === a.spouse && S._g.get(a.group).leader === o.id && x.who === o.id && x.k !== 'scene') { T.chief++; assert.match(text, /[Вв]аш(а жена|ей жены| муж|его мужа)/, `${seed}, день ${S.tick}: не сказано, что это жена или муж: ${text}`); }
       }
       q('answer', { ask: x.id, opt: x.k === 'season' ? 'roof' : x.def });
     }

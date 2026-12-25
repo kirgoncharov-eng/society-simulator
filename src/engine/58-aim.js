@@ -182,7 +182,7 @@ function aimOf(S, key, a, g) {
   if (key === 'hold') {
     const R = heroRival(S);
     out.goal = `Удержать власть в «${g.name}»`;
-    out.block = `${R.name} копает под вас: за ${fem(S._a.get(R.ch) || a, 'ним', 'ней')} ${R.n} из ${R.of}, для переворота нужно ${R.needN}.${R.rets ? ` В вашей дружине ${R.rets}.` : ''}${R.grievances ? ` Ропщут: ${String(R.grievances).replace(/[.\s]+$/, '').split('; ').slice(0, 2).join('; ')}.` : ''}`;
+    out.block = `${R.name} копает под вас: за ${fem(S._a.get(R.ch) || a, 'ним', 'ней')} ${R.n} из ${R.of}, для переворота нужно ${R.needN}.${R.cool ? ` Но деревня недавно выбирала, и ещё ${R.wait} нового вождя искать не станет.${R.split ? ' Увести своих можно и раньше.' : ''}` : ''}${R.rets ? ` В вашей дружине ${R.rets}.` : ''}${R.grievances ? ` Ропщут: ${String(R.grievances).replace(/[.\s]+$/, '').split('; ').slice(0, 2).join('; ')}.` : ''}`;
     out.who = [R.ch];
     if ((R.can || []).some(c => c.k === 'share') && a.wealth >= AIM_LOW) push({ k: 'share', lvl: 'low', label: `Убавить свою долю урожая (сейчас ${Math.round(g.take * 100)} %): ваш запас будет расти медленнее` });
     const fc = Math.max(0, (H.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g);
@@ -210,7 +210,7 @@ function aimOf(S, key, a, g) {
     const old = small.reduce((m, k) => Math.max(m, (S.tick - k.t) / 360), 0), ward = (S.rights || []).some(r => r.what === 'ward' && r.of === a.id && r.end === undefined);
     out.goal = 'Вырастить детей: взрослый ребёнок продолжит род';
     const wf = ward && wardFoe(S, a);
-    out.block = `Детей ${small.length}, ${old < 1 ? (small.length > 1 ? 'старший ещё младенец' : 'ещё младенец') : `старшему ${yrs(Math.floor(old))}`}: до 16 ещё ${yrs(Math.max(1, Math.ceil(16 - old)))}.${wf ? ` Опекуном вы назвали ${nameCase(wf, 'accusative')}, а ${fem(wf, 'он', 'она')} теперь против вас: если вы умрёте, детей ${fem(wf, 'возьмёт он', 'возьмёт она')}.` : ward ? '' : ' Опекун не назван: если вы умрёте, детей возьмёт кто придётся.'}${g.treasury < g.members.length * 1.5 && !a.feedKids ? ` В амбаре «${g.name}» мало хлеба: детей кормят из общего.` : ''}`;
+    out.block = `Детей ${small.length}${small.every(k => k.name) && small.length < 5 ? ` (${small.map(k => k.name).join(', ')})` : ''}, ${old < 1 ? (small.length > 1 ? 'старший ещё младенец' : 'ещё младенец') : `старшему ${yrs(Math.floor(old))}`}: до 16 ещё ${yrs(Math.max(1, Math.ceil(16 - old)))}.${wf ? ` Опекуном вы назвали ${nameCase(wf, 'accusative')}, а ${fem(wf, 'он', 'она')} теперь против вас: если вы умрёте, детей ${fem(wf, 'возьмёт он', 'возьмёт она')}.` : ward ? '' : ' Опекун не назван: если вы умрёте, детей возьмёт кто придётся.'}${g.treasury < g.members.length * 1.5 && !a.feedKids ? ` В амбаре «${g.name}» мало хлеба: детей кормят из общего.` : ''}`;
     if (!ward || wf) push({ k: 'form', form: 'guardian', label: wf ? 'Назвать другого опекуна' : 'Назвать опекуна' });
     if (wf) out.who = [wf.id];
     if (!a.feedKids) push({ k: 'cmd', cmd: 'feed', label: feedLabel(S, a) });
@@ -232,7 +232,7 @@ function aimThreats(S, a, g, key) {
     if (yes) out.push({ k: 'plague', text: `В «${g.name}» мор`, act: { k: 'cmd', cmd: 'move', arg: yes.g.id, label: `Увести семью от мора: «${yes.g.name}»` } });
   }
   if (g.treasury < g.members.length * 1.5 && kidsOf(S, a) && !a.feedKids && key !== 'heir')
-    out.push({ k: 'famine', text: `В амбаре «${g.name}» ${Math.round(g.treasury)} мер на ${g.members.length} едоков`, act: { k: 'cmd', cmd: 'feed', label: feedLabel(S, a) } });
+    out.push({ k: 'famine', text: `В общем ${g.granary ? 'амбаре' : 'запасе'} «${g.name}» ${measN(Math.round(g.treasury))} на ${g.members.length} ${pl(g.members.length, 'едока', 'едоков', 'едоков')}`, act: { k: 'cmd', cmd: 'feed', label: feedLabel(S, a) } });
   if (g.leader === a.id && key !== 'hold') {
     const mem = g.members.map(id => S._a.get(id)).filter(Boolean), angry = mem.filter(m => m.id !== a.id && (m.res || 0) > 0.55).length;
     const fc = Math.max(0, (S.hero.feastT || -1e9) + FEAST_COOL - S.tick), cost = feastCost(g);
@@ -285,7 +285,7 @@ function heroAim(S, pick) {
   if (!a.spouse && a.age >= 16 && !wedFirst) open.push('spouse');
   const power = P && P.L && a.age >= 18 && g.members.length >= 4, mate = power && P.L === a.spouse;
   if (power && !mate) open.push('power');
-  if (R && !R.quiet && R.you && (R.level !== 'far' || R.split)) open.push('hold');
+  if (R && !R.quiet && R.you && (R.level !== 'far' && !R.cool || R.split)) open.push('hold');
   if (a.wealth < AIM_LOW && (a.spouse || kidsOf(S, a))) open.push('bread');
   if ((S.kids || []).some(k => k.mo === a.id || k.fa === a.id)) open.push('heir');
   if (dry && !wayOut) open.push('water');

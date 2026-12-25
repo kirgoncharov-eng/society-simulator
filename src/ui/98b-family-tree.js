@@ -51,6 +51,7 @@ const FAMILY_TREE = (() => {
         _small: true,
         _alive: true,
         sex: k.sex || 'm',
+        name: k.name,
         age: Math.max(0, (S.tick - (k.t || 0)) / 360),
         t: k.t || 0
       }));
@@ -72,7 +73,7 @@ const FAMILY_TREE = (() => {
     const port = !isSmall && typeof CAMP_HUD !== 'undefined' && CAMP_HUD.portraitSvg
       ? CAMP_HUD.portraitSvg(m, { tag: `ft_${opts.slot || ''}_${m.id ?? 'k'}` })
       : `<svg viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" fill="#ece0c4"/><circle cx="48" cy="40" r="16" fill="#dfb995" stroke="#2c241b" stroke-width="2"/><path d="M26,82 C28,62 68,62 70,82 Z" fill="${m.sex === 'f' ? '#a56d5b' : '#6c8058'}" stroke="#2c241b" stroke-width="2"/></svg>`;
-    const name = isSmall ? (m.sex === 'f' ? 'Дочь' : 'Сын') : (m.name || 'Безымянный');
+    const name = isSmall && !m.name ? (m.sex === 'f' ? 'Дочь' : 'Сын') : (m.name || 'Безымянный');
     const ageTxt = typeof yearsW === 'function' ? yearsW(m.age || 0) : `${Math.floor(m.age || 0)} л.`;
     const diedYr = !alive && Number.isFinite(m.died) ? `уш. г. ${Math.floor(m.died / 360)}` : (!alive ? 'в памяти' : ageTxt);
     const gk = opts.showGrandkids && !isSmall && m.id != null ? grandkidsCount(m.id) : 0;
@@ -119,7 +120,7 @@ const FAMILY_TREE = (() => {
       <span class="ft-gen-lbl">Дети и продолжение рода (${grown.length + small.length})</span>
       <div class="ft-row ft-kids-row">${kids.map((c, i) => miniNodeHtml(c, {
         slot: 'k' + i,
-        roleTag: c._small ? 'Малое дитя' : (c.sex === 'f' ? 'Дочь' : 'Сын'),
+        roleTag: c._small ? (c.name ? (c.sex === 'f' ? 'Дочь' : 'Сын') : 'Малое дитя') : (c.sex === 'f' ? 'Дочь' : 'Сын'),
         showVillage: true,
         showGrandkids: true
       })).join('')}</div>

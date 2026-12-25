@@ -66,6 +66,7 @@ function monthly(S) {
     const sponsor = helper && helper !== L && !exiledBy(S, a, best.id) && helper.coop >= 0.35 && (L.trust[helper.id] || 0) >= 0.1;
     const roll = rnd(S);
     if (roll >= chance + welcome + (sponsor ? 0.18 : 0)) continue;
+    if (S.hero && willCall(S, a, best, helper || L, 'hire')) continue; // 58-will
     const sp = a.spouse && S._a.get(a.spouse);
     join(S, a, best, best.leader);
     if (memory && (best !== usual || roll >= chance)) {
@@ -268,11 +269,7 @@ function groupMonth(S, g) {
     let best = null, bv = -1e9;
     for (const o of S.groups) { if (o === g || !o.home || o.dead) continue; const d = Math.hypot(o.home.x - g.home.x, o.home.y - g.home.y), h = S.hostility[key(o.id, g.id)] || 0; if (d > 450 || h > 0.6 || (dry0 && o.thirst) || !reach(S, g.home.x, g.home.y, o.home.x, o.home.y)) continue; const v = o.members.length * 0.3 + o.treasury / Math.max(1, o.members.length) - d / 40 - h * 10 + ((S.kinTies || {})[key(o.id, g.id)] ? 4 : 0); if (v > bv) { bv = v; best = o; } }
     if (best) {
-      const all = g.members.map(id => S._a.get(id)).filter(Boolean), nm = g.name;
-      if (g.scoutErr > 8) S.stats.scoutAbandon = (S.stats.scoutAbandon || 0) + 1;
-      log(S, 'abandon', `Жители «${nm}» бросают ${dry0 ? 'деревню без воды' : 'голодную деревню'} и уходят в «${best.name}»`, g.home.x, g.home.y, g.hue, { why: (g.scoutErr > 8 && g.scoutBy ? `Когда-то разведчик ${g.scoutBy} хвалил это место больше, чем оно того стоило. ` : '') + sent(dry0 ? [`в «${nm}» ${g.thirst} ${pl(g.thirst, 'месяц', 'месяца', 'месяцев')} нет воды поблизости`, 'носить воду издалека больше нет сил', `у «${best.name}» вода есть, туда и уходят`] : [`в «${nm}» осталось ${all.length} ${pl(all.length, 'человек', 'человека', 'человек')}, запасов нет`, 'маленькой деревне не прокормиться: некому одновременно пахать, строить и рубить лес', `«${best.name}» рядом, ${best.members.length} ${pl(best.members.length, 'человек', 'человека', 'человек')} и есть еда`]), gs: [g.id, best.id] });
-      for (const m of all) join(S, m, best, best.leader);
-      if (!g.dead) dissolve(S, g, true);
+      if (!(S.hero && willLast(S, g, best, dry0))) abandonDo(S, g, best, dry0);
       return;
     }
   }
@@ -303,11 +300,7 @@ function groupMonth(S, g) {
   shareFelt(S, g, L);
   // reform
   if (g.entropy > 0.9 && g.cool <= S.tick && L.energy > 0.4 && n >= 6 && rnd(S) < 0.08 + 0.25 * L.ambition * L.skill) {
-    const why = sent([`в деревне ${word('entropy', Math.min(1, g.entropy / 1.6), null, true)}`, stepsWord(g.depth), `путаница в делах копилась ${yrs(Math.max(1, Math.round((S.tick - g.founded) / 360)))}`, 'вождь убирает лишних старших и сам берётся за дела, но те, кто ему не доверяет, уходят']);
-    g.bureau *= 0.3; g.cool = S.tick + 720; L.energy -= 0.25; S.stats.reforms++; g.reforms++;
-    let gone = 0;
-    for (const m of mem) if ((m.trust[L.id] || 0) < 0 && rnd(S) < 0.4) { leave(S, m, 'move'); gone++; }
-    (gone >= Math.max(5, 0.2 * n) ? log : note)(S, 'reform', `${L.name} наводит порядок в «${g.name}»: лишние старшие сняты${gone ? (one(gone) ? `, ${gone} несогласный уходит` : `, ${gone} несогласных уходят`) : ''}`, L.x, L.y, g.hue, { why, who: [L.id], gs: [g.id] });
+    if (!(S.hero && willLaw(S, g, L, 'reform'))) reformDo(S, g, L);
     if (g.dead) return;
   }
   // coups and schisms
@@ -318,7 +311,7 @@ function groupMonth(S, g) {
       if (ch.ambition > 0.6 && !bondOf(L, ch) && rnd(S) < 0.08) { const why = `${fem(ch, 'метит', 'метит')} на место вождя «${g.name}»`; bond(S, L, ch, 'rival', why, 0.5); bond(S, ch, L, 'rival', `${fem(L, 'держится', 'держится')} за власть в «${g.name}»`, 0.5); powerAim(S, ch, L, g); }
       const sup = supportOf(S, L, ch, cur);
       const frac = sup.length / Math.max(1, cur.length - 1), { rets, guard, bread, need } = coupNeed(S, g, L, ch, cur);
-      if (frac > need && n >= 4 && S.tick > (g.coupCool || 0) && rnd(S) < (0.14 * ch.ambition + 0.03) * (g.gov === 'assembly' ? 0.5 : 1) * (g.thingAlive ? 0.8 : 1) * (1 - 0.5 * guard) * (bread ? 2 : 1) / (1 + Math.min(2, (S.tick - (g.since || 0)) / 3600))) { coup(S, g, L, ch, sup, cur, grievances(S, g, L, ch, sup, n) + ` За ${fem(ch, 'него', 'неё')} ${P0(frac)} деревни.`); return; }
+      if (frac > need && n >= 4 && S.tick > (g.coupCool || 0) && rnd(S) < (0.14 * ch.ambition + 0.03) * (g.gov === 'assembly' ? 0.5 : 1) * (g.thingAlive ? 0.8 : 1) * (1 - 0.5 * guard) * (bread ? 2 : 1) / (1 + Math.min(2, (S.tick - (g.since || 0)) / 3600))) { const gripe = grievances(S, g, L, ch, sup, n) + ` За ${fem(ch, 'него', 'неё')} ${P0(frac)} деревни.`; if (S.hero && willRise(S, g, L, ch, sup, cur, need, gripe)) return; coup(S, g, L, ch, sup, cur, gripe); return; }
       if (frac > 0.2 && sup.length >= 3 && sup.reduce((s, m) => s + m.res, 0) / sup.length > 0.32 && n >= 8 && rnd(S) < (0.1 * ch.ambition + 0.02) * (0.3 + 0.7 * room) * fissionP(S, g)) {
         const why = grievances(S, g, L, ch, sup, n) + ` Для переворота поддержки мало (${P0(frac)}), поэтому недовольные уходят сами.`;
         if (sup.length < 5 && g.home) {
@@ -329,6 +322,7 @@ function groupMonth(S, g) {
             for (const m of who) join(S, m, dest, dest.leader);
             bump(ch, L, -0.4); S.stats.emigr = (S.stats.emigr || 0) + 1;
             log(S, 'exodus', `${ch.name} и ${sup.length} ${pl(sup.length, 'недовольный', 'недовольных', 'недовольных')} уходят из «${g.name}» в «${dest.name}»`, g.home.x, g.home.y, g.hue, { why: why + ` Своей деревни им не поднять: их слишком мало, поэтому они просятся к соседям.`, who: who.map(m => m.id), gs: [g.id, dest.id] });
+            if (S.hero) willSplit(S, g, L, ch, dest);
             return;
           }
         }
@@ -338,6 +332,7 @@ function groupMonth(S, g) {
         const sev = log(S, 'schism', `Раскол в «${g.name}»: ${ch.name} уводит ${sup.length} ${one(sup.length) ? 'человека' : 'человек'} и основывает «${ng.name}»`, ch.x, ch.y, ng.hue, { why: why2, sides: 1, who: [ch.id, L.id, ...sup.map(m => m.id)], gs: [g.id, ng.id] }); if (!ng.powerEv) powerEvent(S, ng, S.events[0].id);
         memFounding(S, ng, ch, sev, 'schism');
         refBond(S, L, ch, sev.id); refLast(S, ch, 'schism', sev.id);
+        if (S.hero) willSplit(S, g, L, ch, ng);
         return;
       }
     }
@@ -347,13 +342,14 @@ function groupMonth(S, g) {
   for (const m of g.members.map(id => S._a.get(id))) {
     if (m.id === g.leader) continue;
     if (m.res > 0.7 && (m.trust[g.leader] || 0) < -0.15 && rnd(S) < 0.25 * (0.25 + 0.75 * room) * exitCost(S, m, g) * faithExit(S, m, g)) {
+      if (S.hero && (willLeave(S, g, L, m) || willSpouse(S, g, L, m))) continue; // 58-will
       if (!g.faith || m.faith === g.faith) { const fz = faithOf(S, g.faith); const k = 'quitZ_' + ((fz && fz.zeal) || 'none'); S.stats[k] = (S.stats[k] || 0) + 1; } // В1: exits of believers by the zeal of their faith
       const qev = note(S, 'quit', `${m.name} уходит из «${g.name}»: не ладит с вождём ${nameCase(L, 'instrumental')}`, m.x, m.y, g.hue, { who: [m.id, L.id], gs: [g.id] }).id;
       bio(S, m, 'quit', `Уходит из «${g.name}»: не ладит с вождём ${nameCase(L, 'instrumental')}`, qev); bond(S, m, L, 'rival', `не поладили в «${g.name}»`, 0.4, false, qev); (m.quit = m.quit || {})[g.id] = S.tick;
       if (kinLeftIn(S, m, g)) returnGoal(S, m, g, L, qev, 'quit');
       gone.push(m.id); leave(S, m, 'move'); exits++; if (g.dead) return;
       const sp = m.spouse && S._a.get(m.spouse); if (sp && sp.group === g.id && sp.id !== g.leader && rnd(S) < 0.75) { bio(S, sp, 'quit', `Уходит из «${g.name}» вслед за ${fem(m, 'мужем', 'женой')} ${nameCase(m, 'instrumental')}`, qev); (sp.quit = sp.quit || {})[g.id] = S.tick; leave(S, sp, 'move'); exits++; if (g.dead) return; }
-    } else if ((m.rep || 0) < -0.45 && (L.coop > 0.35 || deciding(S, L)) && S.tick - (m.joined || 0) > 360 && bondW(L, m) < 0.2 && rnd(S) < 0.15) { if (deciding(S, L)) { askExile(S, g, L, m); continue; } exileBad(S, g, L, m); if (g.dead) return; }
+    } else if ((m.rep || 0) < -0.45 && (L.coop > 0.35 || deciding(S, L)) && S.tick - (m.joined || 0) > 360 && bondW(L, m) < 0.2 && rnd(S) < 0.15) { if (deciding(S, L)) { askExile(S, g, L, m); continue; } if (S.hero && willCast(S, g, L, m)) continue; exileBad(S, g, L, m); if (g.dead) return; }
   }
   if (exits >= 3) log(S, 'exodus', `Из «${g.name}» разом уходят ${exits} недовольных`, g.cx, g.cy, g.hue, { why: `Все они кипят от обиды и не верят вождю ${nameCase(L, 'dative')}, но вожака среди них нет, поэтому они расходятся поодиночке. ${L.name} забирает себе ${P0(g.take)} общего урожая.`, who: gone, gs: [g.id] });
   if (g.shrine) g.treasury *= 0.99;
@@ -370,16 +366,38 @@ function groupMonth(S, g) {
   }
   let imK;
   if (L2 && !g.code && g.home && g.members.length >= 12 && g.entropy > 0.75 && (g.reforms >= 1 || S.tick - g.founded > 360 * 15) && (imK = imitP(S, g, o => !!o.code), rnd(S) < 0.015 + imK.p)) {
-    g.code = g.norm > 0.5 ? 'egal' : 'rank';
-    const adults = adultsOf(S, g), egal = g.code === 'egal';
-    const A = egal ? (L2.norm > 0.5 ? L2 : topBy(lineHeads(S, g).filter(h => h.norm > 0.5), h => h.status, 1)[0] || L2) : L2;
-    enact(S, g, { kind: 'code', author: A, backers: topBy(adults.filter(m => egal ? m.norm > 0.55 : m.norm < 0.45), m => m.status, 10), against: egal ? topBy(adults, m => m.wealth, 2) : topBy(adults.filter(m => m.norm > 0.6), m => m.status, 2),
-      text: `«${g.name}» записывает свод правил: ${egal ? 'всем равные доли' : 'доли по статусу'}`, why: [`в деревне ${g.members.length} человек, ${stepsWord(g.depth)}`, 'спорить о каждом дележе стало слишком тяжело', 'записанное правило избавляет от бесконечных споров', g.code === 'egal' ? 'кто хочет делить по заслугам, будет недоволен' : 'кто ждёт равенства, будет недоволен'],
-      authorLine: `Записывает свод правил «${g.name}»: ${egal ? 'всем равные доли' : 'доли по статусу'}`, lostLine: p => egal ? `Свод правил «${g.name}» уравнивает доли: богатым это не по душе` : `Свод правил «${g.name}» делит по статусу: ${fem(p, 'ему', 'ей')} это несправедливо`, grudge: egal ? 'уравнял доли за мой счёт' : 'записал доли по статусу' });
+    const how = g.norm > 0.5 ? 'egal' : 'rank';
+    if (!(S.hero && willLaw(S, g, codeBy(S, g, L2, how), 'code'))) codeDo(S, g, L2, how);
   }
   if ((S.tick - monthDay(g)) % 90 === 0 || !g.target) pickTarget(S, g);
 }
 
+/* ----- the changes themselves, taken out so that the hero's word can bring them too (58-will) ----- */
+function reformDo(S, g, L) {
+  const mem = g.members.map(id => S._a.get(id)).filter(Boolean), n = mem.length;
+  const why = sent([`в деревне ${word('entropy', Math.min(1, g.entropy / 1.6), null, true)}`, stepsWord(g.depth), `путаница в делах копилась ${yrs(Math.max(1, Math.round((S.tick - g.founded) / 360)))}`, 'вождь убирает лишних старших и сам берётся за дела, но те, кто ему не доверяет, уходят']);
+  g.bureau *= 0.3; g.cool = S.tick + 720; L.energy -= 0.25; S.stats.reforms++; g.reforms++;
+  let gone = 0;
+  for (const m of mem) if ((m.trust[L.id] || 0) < 0 && rnd(S) < 0.4) { leave(S, m, 'move'); gone++; }
+  (gone >= Math.max(5, 0.2 * n) ? log : note)(S, 'reform', `${L.name} наводит порядок в «${g.name}»: лишние старшие сняты${gone ? (one(gone) ? `, ${gone} несогласный уходит` : `, ${gone} несогласных уходят`) : ''}`, L.x, L.y, g.hue, { why, who: [L.id], gs: [g.id] });
+}
+function abandonDo(S, g, best, dry0) {
+  const n = g.members.length;
+  const all = g.members.map(id => S._a.get(id)).filter(Boolean), nm = g.name;
+  if (g.scoutErr > 8) S.stats.scoutAbandon = (S.stats.scoutAbandon || 0) + 1;
+  log(S, 'abandon', `Жители «${nm}» бросают ${dry0 ? 'деревню без воды' : 'голодную деревню'} и уходят в «${best.name}»`, g.home.x, g.home.y, g.hue, { why: (g.scoutErr > 8 && g.scoutBy ? `Когда-то разведчик ${g.scoutBy} хвалил это место больше, чем оно того стоило. ` : '') + sent(dry0 ? [`в «${nm}» ${g.thirst} ${pl(g.thirst, 'месяц', 'месяца', 'месяцев')} нет воды поблизости`, 'носить воду издалека больше нет сил', `у «${best.name}» вода есть, туда и уходят`] : [`в «${nm}» осталось ${all.length} ${pl(all.length, 'человек', 'человека', 'человек')}, запасов нет`, 'маленькой деревне не прокормиться: некому одновременно пахать, строить и рубить лес', `«${best.name}» рядом, ${best.members.length} ${pl(best.members.length, 'человек', 'человека', 'человек')} и есть еда`]), gs: [g.id, best.id] });
+  for (const m of all) join(S, m, best, best.leader);
+  if (!g.dead) dissolve(S, g, true);
+}
+const codeBy = (S, g, L2, how) => (how === 'egal' ? (L2.norm > 0.5 ? L2 : topBy(lineHeads(S, g).filter(h => h.norm > 0.5), h => h.status, 1)[0] || L2) : L2);
+function codeDo(S, g, L2, how, by) {
+  g.code = how;
+  const adults = adultsOf(S, g), egal = g.code === 'egal';
+  const A = by || codeBy(S, g, L2, how);
+  enact(S, g, { kind: 'code', author: A, backers: topBy(adults.filter(m => egal ? m.norm > 0.55 : m.norm < 0.45), m => m.status, 10), against: egal ? topBy(adults, m => m.wealth, 2) : topBy(adults.filter(m => m.norm > 0.6), m => m.status, 2),
+    text: `«${g.name}» записывает свод правил: ${egal ? 'всем равные доли' : 'доли по статусу'}`, why: [`в деревне ${g.members.length} человек, ${stepsWord(g.depth)}`, 'спорить о каждом дележе стало слишком тяжело', 'записанное правило избавляет от бесконечных споров', g.code === 'egal' ? 'кто хочет делить по заслугам, будет недоволен' : 'кто ждёт равенства, будет недоволен'],
+    authorLine: `Записывает свод правил «${g.name}»: ${egal ? 'всем равные доли' : 'доли по статусу'}`, lostLine: p => egal ? `Свод правил «${g.name}» уравнивает доли: богатым это не по душе` : `Свод правил «${g.name}» делит по статусу: ${fem(p, 'ему', 'ей')} это несправедливо`, grudge: egal ? 'уравнял доли за мой счёт' : 'записал доли по статусу' });
+}
 // a leader drives out one of ill fame (the rule's own exile, and the hero chief's answer, m84)
 function exileBad(S, g, L, m, why = 'дурная слава') {
   const xev = note(S, 'exile', `${L.name} изгоняет ${nameCase(m, 'accusative')} из «${g.name}»: ${why}`, m.x, m.y, g.hue, { who: [L.id, m.id], gs: [g.id] }).id;
@@ -407,7 +425,8 @@ function pretenderOf(S, cur) {
 }
 // who would stand with ch against the leader L (the coups and schisms of the world, and the hero's challenge, m81)
 function supportOf(S, L, ch, cur) {
-  return cur.filter(m => m !== ch && m.patron !== L.id && leanOf(S, L, ch, m) > 0);
+  return cur.filter(m => m !== ch && !willHero(S, m) && // 58-will: where the hero stands he says himself
+    m.patron !== L.id && leanOf(S, L, ch, m) > 0);
 }
 // how far m leans to ch against L: above zero he stands with ch (КМ10.1 shows the hero who is close and why)
 function leanOf(S, L, ch, m) {
@@ -446,9 +465,9 @@ function coup(S, g, L, ch, sup, cur, why) {
   bump(L, ch, -0.7); bump(ch, L, -0.3);
   ch.rep = clamp((ch.rep || 0) + ((L.rep || 0) < -0.25 ? 0.15 : -0.12), -1, 1);
   for (const m of sup) { m.res *= 0.4; bump(m, ch, 0.2); }
-  const loyal = cur.filter(m => m !== ch && (m.trust[L.id] || 0) > (m.trust[ch.id] || 0));
+  const loyal = cur.filter(m => m !== ch && !willHero(S, m) && (m.trust[L.id] || 0) > (m.trust[ch.id] || 0));
   for (const m of loyal) bump(m, ch, -0.2);
-  if (!deciding(S, L) && L.ambition > 0.55 && loyal.length >= 4 && rnd(S) < 0.6 * Math.min(1, 0.3 + fissionP(S, g))) { // КМ10.5: the hero is asked instead
+  if (!deciding(S, L) && !(L.spouse && willHero(S, S._a.get(L.spouse))) && L.ambition > 0.55 && loyal.length >= 4 && rnd(S) < 0.6 * Math.min(1, 0.3 + fissionP(S, g))) { // КМ10.5: the hero is asked instead
     const ng = createGroup(S, L, loyal, g.id);
     S.hostility[key(g.id, ng.id)] = 0.9;
     cev = log(S, 'coup', `Переворот в «${g.name}»: ${ch.name} свергает ${nameCase(L, 'accusative')}. Свергнутый уводит ${loyal.length} ${one(loyal.length) ? 'верного' : 'верных'} и основывает «${ng.name}»`, ch.x, ch.y, g.hue, { why, sides: 1, who: [ch.id, L.id, ...sup.map(m => m.id)], gs: [g.id, ng.id], causes: causes0.length ? causes0 : undefined });
@@ -458,7 +477,7 @@ function coup(S, g, L, ch, sup, cur, why) {
   memPower(S, g, { ev: id, tone: 'grief', w: 0.7, what: `переворот, когда ${ch.name} ${fem(ch, 'сверг', 'свергла')} ${nameCase(L, 'accusative')}`, hero: L.id, lin: L.lin });
   mythRewrite(S, g, L, ch, id);
   refBond(S, L, ch, id); refLast(S, ch, 'coup', id); refLast(S, L, 'deposed', id); refLast(S, ch, 'leader', id);
-  if (L.group === g.id) powerDeposed(S, L, g, id);
+  if (L.group === g.id) powerDeposed(S, L, g, id); else if (S.hero) willSplit(S, g, ch, L, S._g.get(L.group));
   askFall(S, L, g, ch, 'coup', id); // КМ10.5
   for (const o of S.agents) if ((o.mother === L.id || o.father === L.id) && o.age >= 15) { refBond(S, o, ch, id); refLast(S, o, 'feud', id); if (o.feud && o.feud.L === ch.id && !o.feud.ev) o.feud.ev = cite(S, id); }
   for (const m of sup) refBond(S, L, m, id);

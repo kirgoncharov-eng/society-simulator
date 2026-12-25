@@ -82,6 +82,7 @@ function startWar(S, A, best, LA, hungry) {
   w.why = sent(reasons);
   log(S, 'war', `«${A.name}» идёт войной на «${B.name}»: ${fighters.length} ${pl(fighters.length, 'воин', 'воина', 'воинов')}`, A.home.x, A.home.y, A.hue, { why: w.why, who: [LA.id, ...w.fighters], gs: [A.id, B.id], causes: [gm && gm.ev, best.hw && best.hw.ev].filter(Boolean) });
   return w;
+  if (S.hero) willMarch(S, w, A, B, LA); // 58-will: the chief calls, the hero answers
 }
 // talks before a war: the weaker side usually buys peace with a ransom instead of fighting
 function parley(S, A, B, LA, best, av) {
@@ -148,6 +149,7 @@ function battle(S, w, A, B, band) {
   const WL = 1.4, lossA = WL * (win ? (rout ? 0.06 : 0.045) : (rout ? 0.28 : 0.16)), lossB = WL * (win ? (rout ? 0.26 : 0.14) : (rout ? 0.06 : 0.045)) * (refuge ? 0.5 : 1);
   const deadA = band.filter(() => rnd(S) < lossA), deadB = defenders.filter(m => m.role !== 'leader' || rnd(S) < 0.5).filter(() => rnd(S) < lossB);
   const hurt = band.concat(defenders).filter(m => !deadA.includes(m) && !deadB.includes(m) && rnd(S) < (rout ? 0.15 : 0.08));
+  const brink = S.hero ? brinkWar(S, [deadA, deadB], [band, defenders]) : null; // «На краю» (58-danger): the hero is asked before he falls
   for (const m of hurt) { m.energy = Math.max(0.1, m.energy - 0.25); if (rnd(S) < 0.5) bio(S, m, 'wounded', `${m.sex === 'f' ? 'Ранена' : 'Ранен'} в битве у «${B.name}»`); }
   S.stats.battles++;
   const k = key(A.id, B.id);
@@ -198,6 +200,7 @@ function battle(S, w, A, B, band) {
   const killedL = deadB.find(m => m.id === B.leader) || deadA.find(m => m.id === A.leader);
   if (killedL) for (const o of S.agents) if (o.feud && !o.feud.done && o.feud.L === killedL.id && band.concat(defenders).includes(o)) revengeDone(S, o, `В битве гибнет ${killedL.name}, тот, кто вёл врагов`);
   for (const m of deadA.concat(deadB)) removeAgent(S, m, 'war');
+  if (brink) brinkWarAsk(S, brink, brink.side ? A : B, B, bev.id);
   if (win && !A.dead && !B.dead) takeCaptives(S, A, B, rout, bev.id); // Б6: the raiders lead captives away
   if (conquer && !A.dead && !B.dead) {
     B.lord = A.id; B.tribRate = 0.02; S.stats.conquests++; // about a fifth of the store a year, not the store itself

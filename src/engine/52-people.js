@@ -28,7 +28,7 @@ function families(S) {
     }
     if (!best || bv < -0.4) continue;
     const gf0 = S._g.get(f.group), gm0 = S._g.get(best.group), hh = gf0 && gm0 && gf0 !== gm0 ? (S.hostility[key(gf0.id, gm0.id)] || 0) : 0;
-    if (hh > 0.55) { if (f.trust[best.id] !== undefined && (f.trust[best.id] || 0) > -0.1 && f.age < 32 && best.age < 36 && f.role !== 'leader' && best.role !== 'leader' && rnd(S) < 0.35) elope(S, f, best); continue; }
+    if (hh > 0.55) { if (f.trust[best.id] !== undefined && (f.trust[best.id] || 0) > -0.1 && f.age < 32 && best.age < 36 && f.role !== 'leader' && best.role !== 'leader' && rnd(S) < 0.35 && !(S.hero && willElope(S, f, best))) elope(S, f, best); continue; }
     if (askWed(S, f, best)) continue; // the hero chooses for himself (58-choice.js)
     marry(S, f, best);
   }
@@ -126,13 +126,15 @@ function growUp(S, k, mo, fa, g) {
   { const pf = (mo && mo.faith) || (fa && fa.faith); if (pf) { a.faith = pf; a.piety = clamp(((mo && mo.piety) || 0.5) * 0.5 + ((fa && fa.piety) || 0.5) * 0.5 + gauss(S) * 0.15, 0, 1); } }
   // К1: named after someone the village remembers
   const nm = memoryName(S, a, g); if (nm) { a.name = nm.name; a.namedFor = nm.hero; S.stats.namedFor = (S.stats.namedFor || 0) + 1; }
+  if (S.hero) kidGrownName(S, k, a); // 58-kidname: the hero's child keeps the name he was given
   if (k.mo0 !== undefined) { a.mother = k.mo0 || null; a.father = k.fa0 || null; a.raisedBy = p && p.id; } // КМ4: the true parents, not the guardian
   { const tm = k.mo0 !== undefined ? k.mo0 : k.mo, tf = k.fa0 !== undefined ? k.fa0 : k.fa; if ((tm && a.mother !== tm) || (tf && a.father !== tf)) a.parents = [tm || null, tf || null]; } // КМ4: a parent who died before he grew up
   if (k.heir) heirGrown(S, k, a); // КМ4: the hero's minor heir has grown up
   const par = (k.mo0 !== undefined ? [S._a.get(k.mo0), S._a.get(k.fa0)] : [S._a.get(k.mo), S._a.get(k.fa)]).filter(Boolean);
   a.bio = [[k.t, 'born', `Рождается${g ? ` в «${g.name}»` : ' в пути'}${mo || fa ? `, ${a.sex === 'f' ? 'дочь' : 'сын'} ${[mo, fa].filter(Boolean).map(x => nameCase(x, 'genitive')).join(' и ')}` : ''}`]]; a.drama = 1;
+  if (S.hero) { kidGrownWhy(S, k, a); heroLifeGrown(S, a); }
   if (k.tale) cradleGrown(S, k, a); // Ш8: a foundling grows up under the name he was given (58-tales-cradle)
-  if (nm && a.name === nm.name) bio(S, a, 'named', `${fem(a, 'Назван', 'Названа')} ${nm.why}`, nm.ev);
+  if (nm && a.name === nm.name && !k.name) bio(S, a, 'named', `${fem(a, 'Назван', 'Названа')} ${nm.why}`, nm.ev);
   if (!mo && !fa) bio(S, a, 'orphan', 'Растёт сиротой: родителей уже нет в живых');
   if (k.plagueOrphan) bio(S, a, 'orphan', 'Родители умерли в мор');
   for (const o of S.agents) if (o !== a && ((a.mother && o.mother === a.mother) || (a.father && o.father === a.father))) { a.trust[o.id] = 0.4; o.trust[a.id] = 0.4; }
@@ -144,8 +146,8 @@ function plagueMonth(S) {
   if (!sick.length) return;
   for (const g of sick) {
     let dead = 0;
-    for (const id of g.members.slice()) { const m = S._a.get(id); if (!m) continue; if (rnd(S) < 0.04 * (m.age > 50 ? 1.8 : 1) * (m.energy < 0.4 ? 1.4 : 1)) { removeAgent(S, m, 'plague'); dead++; } }
-    for (const n of S.agents) if (!n.group && Math.hypot(n.x - g.cx, n.y - g.cy) < 160 && rnd(S) < 0.03) { removeAgent(S, n, 'plague'); dead++; }
+    for (const id of g.members.slice()) { const m = S._a.get(id); if (!m) continue; if (rnd(S) < 0.04 * (m.age > 50 ? 1.8 : 1) * (m.energy < 0.4 ? 1.4 : 1)) { if (S.hero && brinkSick(S, m, 'plague')) continue; removeAgent(S, m, 'plague'); dead++; } } // 58-danger
+    for (const n of S.agents) if (!n.group && Math.hypot(n.x - g.cx, n.y - g.cy) < 160 && rnd(S) < 0.03) { if (S.hero && brinkSick(S, n, 'plague')) continue; removeAgent(S, n, 'plague'); dead++; }
     g.plDead = (g.plDead || 0) + dead; S.plague.dead += dead;
     g.sick--;
     if (g.dead) continue;

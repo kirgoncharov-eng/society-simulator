@@ -34,7 +34,7 @@ function joinFaith(S, a, fid, how, ev) {
 }
 // a whole village turns to a faith: most follow, the devout of the old faith may stay as they are
 function villageConvert(S, g, fid, ev) {
-  for (const id of g.members) { const a = S._a.get(id); if (!a) continue; if (!a.faith || hash01(a.id * 13 + S.tick) > 0.3 + 0.6 * (a.piety || 0)) joinFaith(S, a, fid, 'village', ev); }
+  for (const id of g.members) { const a = S._a.get(id); if (!a) continue; if (S.hero && willFaith(S, g, a, fid, ev)) continue; if (!a.faith || hash01(a.id * 13 + S.tick) > 0.3 + 0.6 * (a.piety || 0)) joinFaith(S, a, fid, 'village', ev); }
   g.faith = fid;
 }
 // the yearly round of faith in a village: newcomers without faith take the village's; unbelievers are pressed, by the zeal
@@ -85,13 +85,18 @@ function priestMonth(S, g, L) {
     const ev = log(S, 'faith', `Жрец ${P.name} осуждает вождя ${nameCase(L, 'accusative')}: ${cruel ? 'он брал хлеб у голодных' : L.faith !== g.faith ? 'он держится чужой веры' : 'он забыл богов'}`, g.home.x, g.home.y, f.hue, { why: sent([`${f.name} — вера ${FAITH_CHAR.zeal.words[f.zeal]}`, 'слово жреца весит много: вождю верят меньше']), who: [P.id, L.id], gs: [g.id], causes: cruel ? [g.tyr.ev] : undefined });
     bond(S, L, P, 'rival', 'осудил меня перед людьми', 0.4, false, ev.id); S.stats.priestCondemn = (S.stats.priestCondemn || 0) + 1;
   } else if (f.zeal === 'fanatic' && P.status > L.status * 0.4 && hash01(S.tick + g.id * 7) < (cruel || godless ? 0.08 : 0.025)) {
-    g.priestCool = S.tick + 360 * 5;
-    const ev = log(S, 'coup', `Жрец ${P.name} низлагает вождя ${nameCase(L, 'accusative')} и сам правит «${g.name}»`, g.home.x, g.home.y, f.hue, { why: sent([`${f.name} — вера фанатичная: слово жреца выше слова вождя`, cruel ? 'вождь брал хлеб у голодных' : L.faith !== g.faith ? 'вождь держится чужой веры' : godless ? 'вождь забыл богов' : 'вождь правил без совета с жрецом']), who: [P.id, L.id], gs: [g.id], causes: cruel ? [g.tyr.ev] : undefined });
-    setLeader(S, g, P); P.wasPriest = true; g.priestRule = true; g.legit = clamp(0.5 + 0.4 * (P.piety || 0.5), 0.3, 0.95);
-    powerEvent(S, g, ev.id); bio(S, P, 'coup', `Низлагает вождя ${nameCase(L, 'accusative')} именем веры`, ev.id); bio(S, L, 'deposed', `Низложен${fem(L, '', 'а')} жрецом ${nameCase(P, 'instrumental')}`, ev.id);
-    S.stats.priestTakes = (S.stats.priestTakes || 0) + 1;
-    askFall(S, L, g, P, 'priest', ev.id); // КМ10.5
+    if (S.hero && willPriest(S, g, L, P, f, cruel, godless)) return; // 58-will
+    priestTakes(S, g, L, P, f, cruel, godless);
   }
+}
+// the priest puts his word above the leader's
+function priestTakes(S, g, L, P, f, cruel, godless) {
+  g.priestCool = S.tick + 360 * 5;
+  const ev = log(S, 'coup', `Жрец ${P.name} низлагает вождя ${nameCase(L, 'accusative')} и сам правит «${g.name}»`, g.home.x, g.home.y, f.hue, { why: sent([`${f.name} — вера фанатичная: слово жреца выше слова вождя`, cruel ? 'вождь брал хлеб у голодных' : L.faith !== g.faith ? 'вождь держится чужой веры' : godless ? 'вождь забыл богов' : 'вождь правил без совета с жрецом']), who: [P.id, L.id], gs: [g.id], causes: cruel ? [g.tyr.ev] : undefined });
+  setLeader(S, g, P); P.wasPriest = true; g.priestRule = true; g.legit = clamp(0.5 + 0.4 * (P.piety || 0.5), 0.3, 0.95);
+  powerEvent(S, g, ev.id); bio(S, P, 'coup', `Низлагает вождя ${nameCase(L, 'accusative')} именем веры`, ev.id); bio(S, L, 'deposed', `Низложен${fem(L, '', 'а')} жрецом ${nameCase(P, 'instrumental')}`, ev.id);
+  S.stats.priestTakes = (S.stats.priestTakes || 0) + 1;
+  askFall(S, L, g, P, 'priest', ev.id); // КМ10.5
 }
 // a strict faith keeps its people; an unbeliever leaves more readily
 function faithExit(S, m, g) { const f = faithOf(S, g.faith); if (!f || !f.zeal) return 1; if (m.faith !== g.faith) return 1.3; return f.zeal === 'fanatic' ? 0.6 : f.zeal === 'zealous' ? 0.8 : 1; }

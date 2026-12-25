@@ -35,8 +35,9 @@ try {
   const dock = await p.evaluate(() => ({ btns: [...document.querySelectorAll('#campTimeDock button')].map(b => b.innerText.trim()), disc: !!document.querySelector('#campTimeDock .ctd-disc') }));
   assert.deepEqual(dock, { btns: ['Пауза', 'Идти', 'До следующей сцены'], disc: false }, 'ИВ3: на панели времени три кнопки, без круга и «Прожить день»');
   // a question answered in the village shows its outcome there (49-stage) with the panels away: «Дальше», as the player does
-  const stageOver = async () => { for (let i = 0; i < 60; i++) { if (await p.evaluate(() => { document.querySelector('[data-stage-next]')?.click(); return !window.__labStage().on; })) return; await p.waitForTimeout(250); } assert.fail('сцена в деревне не кончилась'); };
-  const dockBtn = label => p.evaluate(l => [...document.querySelectorAll('#campTimeDock button')].find(b => b.innerText.trim().startsWith(l)).click(), label);
+  const stageOver = async () => { for (let i = 0; i < 60; i++) { if (await p.evaluate(() => { document.querySelector('[data-stage-next],#focus [data-came-next]')?.click(); return !window.__labStage().on && !window.__labCame.open(); })) return; await p.waitForTimeout(250); } assert.fail('сцена в деревне не кончилась'); };
+  // the dock is redrawn with the next refresh: on a slow page the button may come a few frames later
+  const dockBtn = label => p.waitForFunction(l => { const b = [...document.querySelectorAll('#campTimeDock button')].find(b => b.innerText.trim().startsWith(l)); if (b) b.click(); return !!b; }, label, { timeout: 15000 });
   const st = () => p.evaluate(() => window.__labTempo.state());
   const held = [];
   // 1. a pause by the player's hand holds through the answer to a question
@@ -89,9 +90,10 @@ try {
         ...window.__labTempo.state(),
         ask: !box.hidden && !!box.querySelector('[data-ask-opt]'),
         // ИВ1: an event of the hero's own family stops the clock too, with its card «Почему + участники»
-        life: !box.hidden && window.__labLife.shown().length > 0 && box.innerText.includes(window.__labLife.shown().slice(-1)[0].text.slice(0, 40)),
+        life: !box.hidden && window.__labLife.shown().length > 0 && (e => box.innerText.includes((e.you || e.text).slice(0, 40)))(window.__labLife.shown().slice(-1)[0]), // of his own family it says «у вас»
         card: box.hidden ? '' : box.innerText.replace(/\s+/g, ' ').slice(0, 120),
-        note: note && !note.hidden ? note.innerText.replace(/\s+/g, ' ').slice(0, 80) : ''
+        note: note && !note.hidden ? note.innerText.replace(/\s+/g, ' ').slice(0, 80) : '',
+        letters: window.__labNow().letters
       };
     });
     if (v.tick >= end) break;
@@ -99,6 +101,7 @@ try {
     if (await p.evaluate(() => { const b = document.body.classList.contains('winter-on') && document.querySelector('[data-wn=later]'); if (b) { b.click(); window.__labTempo.play(); } return !!b; })) { stops.push(['вопрос', v.tick, 'зима против вождя']); idle = 0; continue; }
     assert.ok(Date.now() - t0 < 8 * 60000 * years, `год не прошёл за ${8 * years} минут (день ${v.tick})`);
     if (!v.ff) modes.set(v.mode, (modes.get(v.mode) || 0) + 1);
+    for (const n of v.letters) notes.add(n); // one that waits its turn behind another has come too
     if (v.note && !notes.has(v.note)) { notes.add(v.note); if (shot && /позади/i.test(v.note)) await p.screenshot({ path: shot }); }
     if (!v.playing) {
       if (v.ask) {
@@ -108,7 +111,7 @@ try {
         await p.evaluate(() => window.__labTempo.play());
         continue;
       }
-      if (await p.evaluate(() => !!document.querySelector('#focus [data-stage-next]'))) { await stageOver(); idle = 0; continue; } // what came of the answer: the same stop, it leaves by itself
+      if (await p.evaluate(() => !!document.querySelector('#focus [data-stage-next],#focus [data-came-next]'))) { await stageOver(); idle = 0; continue; } // what came of the answer: the same stop, it leaves by itself
       if (v.life) {
         stops.push(['семья', v.tick, v.card]);
         await p.evaluate(() => { (document.querySelector('#focus #go') || document.querySelector('#focus #cmEvX'))?.click(); window.__labTempo.play(); });
@@ -134,7 +137,7 @@ try {
   for (let k = 0; k < 40; k++) { await p.waitForTimeout(250); day = await p.evaluate(() => ({ mode: window.__labTempo.state().mode, bar: !document.getElementById('daySceneBar').hidden })); if (day.bar) break; }
   assert.deepEqual(day, { mode: 'scene', bar: true }, '«Прожить день» открывает живой день с полоской дня');
   assert.ok(await p.evaluate(() => window.__labTempo.forest()), 'щелчок по лесу принят');
-  await p.waitForTimeout(1500);
+  await p.getByText('Рубить здесь').first().waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
   assert.ok(await p.getByText('Рубить здесь').first().isVisible(), 'лесосека с карты: есть «Рубить здесь»');
   await p.evaluate(() => document.querySelector('[data-ds-exit-day]').click());
   await p.waitForTimeout(1500);

@@ -20,7 +20,7 @@ const CHIEF_BUILD_ORDER = ['field', 'granary', 'palisade', 'tower', 'fboat', 'wo
 function chiefBuildNeed(S, g, k) {
   const n = g.members.length, se = seasonOf(S.tick, S.climate), th = g.threat || 0;
   if (k === 'field') return g.fields.length < Math.ceil(n / 2.2) + 1 && se !== 0 ? `полей ${g.fields.length} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}` : '';
-  if (k === 'granary') return !g.granary && n >= 4 ? 'амбара нет: хлеб до весны не долёживает' : '';
+  if (k === 'granary') return !g.granary && n >= 4 ? 'амбара нет, и хлеб портится до весны' : '';
   if (k === 'palisade') return !g.walls && g.houses.length >= 3 && th > 0.2 ? 'деревне грозят, а стен нет' : '';
   if (k === 'tower') return !fortOf(g, 'tower') && th > 0.3 ? 'врасплох застанут: дозорной вышки нет' : '';
   if (k === 'fboat') { const b = g.fboats || 0; return (g.landing || g.shoreAt) && b < Math.ceil(n / 6) ? `лодок ${b} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}` : ''; }
@@ -57,7 +57,7 @@ function chiefSiteSee(S, g, k) {
 // what the village waits for from its chief, the most pressing first: { k, text, act? }
 function chiefNeeds(S, a, g) {
   const out = [], n = g.members.length, H = S.hero, T = H && H.task;
-  if (g.treasury < n * 1.5) out.push({ k: 'bread', text: `в общем амбаре ${measN(g.treasury)} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}` });
+  if (g.treasury < n * 1.5) out.push({ k: 'bread', text: `в общем ${g.granary ? 'амбаре' : 'запасе'} ${measN(g.treasury)} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}` });
   const F = chiefFade(S, a, g); if (F) out.push({ k: 'fade', text: fadeText(S, g, F) });
   const un = unhappy(S, g);
   if (n >= 4 && un / Math.max(1, n - 1) >= CHIEF_UNREST) out.push({ k: 'unrest', text: `недовольных ${un} из ${n - 1}` });
@@ -150,7 +150,7 @@ function chiefPrice(S, a, g, k) {
     const f = faithOf(S, g.faith);
     if (f && f.zeal === 'zealous' && ((a.piety || 0) < 0.35 || a.faith !== g.faith)) out.push(`вера здесь ревностная, а вы ${a.faith !== g.faith ? 'чужой веры' : 'богов забыли'}: жрец сможет осудить вас перед людьми`);
   }
-  if (k === 'peace') { const left = g.treasury - chiefGift(g); if (left < n * 2.5) out.push(`в общем амбаре останется ${measN(Math.max(0, left))} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}${left < n * 1.5 ? ' — это мало' : ''}`); }
+  if (k === 'peace') { const left = g.treasury - chiefGift(g); if (left < n * 2.5) out.push(`в общем ${g.granary ? 'амбаре' : 'запасе'} останется ${measN(Math.max(0, left))} на ${n} ${pl(n, 'едока', 'едоков', 'едоков')}${left < n * 1.5 ? ' — это мало' : ''}`); }
   if (k === 'raid') {
     const R = raidTarget(S, g), nb = warband(S, g).length, h = R ? S.hostility[key(g.id, R.id)] || 0 : 0;
     if (R) out.push(`уйдут ${nb} ${pl(nb, 'воин', 'воина', 'воинов')}, кто-то может не вернуться; ${h >= 0.12 ? `вражда с «${R.name}» станет злее` : `«${R.name}» станет врагом надолго`}`);
@@ -232,7 +232,8 @@ function chiefAim(S, a, g, out, push) {
   // when they grumble, why: the first thing they grumble about is said even with a rival on the card (review 3: for 13
   // years a chief feasted 4 of 9 unhappy people, and the card never said that they grumbled at his share)
   const sore = need.some(x => x.k === 'unrest') || (ruling && unhappy(S, g) >= Math.max(2, (n - 1) * CHIEF_UNREST));
-  const rv = R && !R.quiet && R.you && R.n > 0 ? ` ${R.name} метит на ваше место: за ${fem(S._a.get(R.ch) || a, 'ним', 'ней')} ${R.n} из ${R.of}.` : '';
+  const rp = R && !R.quiet && S._a.get(R.ch) || a, rv = R && !R.quiet && R.you && R.n > 0 ? R.cool ? (R.level === 'far' && !R.split ? '' : ` ${R.name} не ${fem(rp, 'смирился', 'смирилась')}: за ${fem(rp, 'ним', 'ней')} ${R.n} из ${R.of}. Деревня недавно выбирала, и ещё ${R.wait} нового вождя искать не станет: время переубедить людей есть.${R.split ? ` Но ${fem(rp, 'он', 'она')} может увести своих.` : ''}`)
+    : ` ${R.name} метит на ваше место: за ${fem(rp, 'ним', 'ней')} ${R.n} из ${R.of}.` : '';
   out.block = `Сейчас: ${now}.${wait.length ? ` Деревня ждёт: ${wait.slice(0, 2).map(x => x.text).join('; ')}.` : ' Деревня ничего не просит.'}`
     + `${gw && (sore || !rv) ? ` Ропщет ${grumble.name}: ${gw[0]}.` : ''}`
     + `${sore && H.share === 'low' && g.take > SHARE_LVL.low + 0.03 ? ` Свою долю вы уже убавили: она снижается от месяца к месяцу.` : ''}${rv}`;

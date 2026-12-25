@@ -412,11 +412,13 @@ function scenePinsFrame() {
     }
     el.dataset.askOpen = String(sc.ask);
     el.dataset.sceneVillagePin = String(g.id);
-    const lbl = `✦ Сцена · «${g.name}»`;
+    // the mark names the person who waits, as the card at the left does, not the village the player already sees
+    const askRow = (S.hero.asks || []).find(x => x.id === sc.ask), waits = askRow && askRow.who != null && askRow.who !== S.hero.id && S._a.get(askRow.who);
+    const lbl = waits ? `Ждёт решения · ${waits.name}` : 'Ждёт решения';
     if (el.dataset.lbl !== lbl) {
       el.dataset.lbl = lbl;
-      el.innerHTML = `<span class="scene-pin-halo" aria-hidden="true"></span><span class="scene-pin-pill"><b>✦</b><span>Сцена · «${esc(g.name)}»</span></span>`;
-      el.title = `Здесь идёт сцена («${g.name}») — открыть`;
+      el.innerHTML = `<span class="scene-pin-halo" aria-hidden="true"></span><span class="scene-pin-pill"><b>✦</b><span>${esc(lbl)}</span></span>`;
+      el.title = `${lbl}: «${g.name}» — открыть`;
     }
     let sx, sy;
     if (typeof V3 !== 'undefined' && V3.on && V3.cam) {
@@ -438,8 +440,17 @@ function scenePinsFrame() {
     }
     el.style.visibility = '';
     el.style.left = `${Math.round(sx)}px`;
-    el.style.top = `${Math.round(sy)}px`;
+    el.style.top = `${Math.round(sy - scenePinLift(el, sx, sy))}px`;
   }
+}
+// the mark stands above the hero's own name and yard, never on them; the page is measured a few times a second, not at every frame
+function scenePinLift(el, sx, sy) {
+  const now = performance.now(); if (el._liftT && now - el._liftT < 180) return el._lift || 0;
+  el._liftT = now; const w = el.offsetWidth / 2 + 4, h = el.offsetHeight; if (!h) return el._lift || 0;
+  const P = plate.getBoundingClientRect(), own = [...plate.querySelectorAll('.ds-pin.is-hero,.ds-yard-tag')].map(p => p.getBoundingClientRect()).filter(r => r.width && r.right - P.left > sx - w && r.left - P.left < sx + w).sort((p, q) => q.bottom - p.bottom);
+  let y = sy; for (const r of own) if (r.bottom - P.top > y - h - 4 && r.top - P.top < y + 4) y = r.top - P.top - 6;
+  if (!own.length) y = sy - 26; // from afar the hero's name is drawn on the map itself
+  return (el._lift = Math.max(0, Math.min(sy - y, sy - h - 60)));
 }
 requestAnimationFrame(scenePinsFrame);
 

@@ -113,6 +113,8 @@ async function play(browser, seed, start) {
       idle = 0; last = v.tick;
       continue;
     }
+    // what came of his answer (49-stage, 49-came): the same stop, read and gone
+    if (!v.playing && await p.evaluate(() => { const b = document.querySelector('#focus:not([hidden]) :is([data-stage-next],[data-came-next])'); if (b) b.click(); return !!b; })) { idle = 0; last = v.tick; await p.waitForTimeout(250); continue; }
     if (!v.playing && v.tick === last && ++idle > 8) {
       r.stops.push({ day: day(), k: 'карточка', title: v.card || '(пауза без карточки)' });
       await p.evaluate(() => { document.getElementById('focus').hidden = true; window.__labTempo.play(); });

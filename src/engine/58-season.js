@@ -186,11 +186,13 @@ function seasonPick(S, a, x, opt, said) {
 // The water and the watch are nobody's to skip, but they are not the hero's for life either: the month's duty goes by skill,
 // so one who carried water once carried it every month, and the work he had chosen for the season never began (51 days of
 // «ставить свою избу» without a log). While he has a work of his own, the best of those free for it stands in for him.
+// In a small village by the sea everybody left may be in the boats or with the herd: then one of them comes ashore.
 const OWN_WORK = new Set(['roof', 'hunt', 'field', 'learn', 'help']);
+const DUTY_FREE = ['gather', 'wood', 'farm', 'build', 'hay', 'stone', 'craft', 'fish', 'herd'], DUTY_RANK = m => (m.job === 'gather' ? 0 : m.job === 'fish' || m.job === 'herd' ? 2 : 1);
 function dutySub(S, g, a) {
   const job = a.job; if (job !== 'guard' && job !== 'water') return null;
-  return g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 14 && m.age <= 62 && !m.car && !m.war && !m.sick && ['gather', 'wood', 'farm', 'build', 'hay', 'stone', 'craft'].includes(m.job))
-    .sort((p, q) => (p.job !== 'gather') - (q.job !== 'gather') || (q.xp?.[job] || 0) - (p.xp?.[job] || 0) || p.id - q.id)[0] || null;
+  return g.members.map(id => S._a.get(id)).filter(m => m && m !== a && m.age >= 14 && m.age <= 62 && !m.car && !m.war && !m.sick && DUTY_FREE.includes(m.job))
+    .sort((p, q) => DUTY_RANK(p) - DUTY_RANK(q) || (q.xp?.[job] || 0) - (p.xp?.[job] || 0) || p.id - q.id)[0] || null;
 }
 /* --- where the hero works (called at the end of jobs and when he chooses) --- */
 function heroTaskJob(S, g) {
@@ -200,7 +202,7 @@ function heroTaskJob(S, g) {
   if (a.job === 'guard' || a.job === 'water') {
     const m = OWN_WORK.has(T.k) && dutySub(S, g, a); if (!m) return; // nobody to stand in: the duty comes first
     const { job, slot, firewood, haySlot, herdSlot } = m;
-    m.job = a.job; Object.assign(a, { job, slot, firewood, haySlot, herdSlot });
+    m.job = a.job; Object.assign(a, DUTY_RANK({ job }) === 2 ? { job: 'gather' } : { job, slot, firewood, haySlot, herdSlot });
     if (m.load > 0 && m.lk) { addStock(g, m.lk, m.load); m.load = 0; m.haul = false; m.lk = null; }
   }
   if (T.k === 'roof') {

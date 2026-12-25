@@ -6,7 +6,7 @@
 // camera and the portraits are lent from the winter's board (49-winter-town), one of the two at a time.
 // Without 3D, on a phone, on a voyage or where the thing happens far from the village the card opens as it always did.
 const STG = { on: false, ask: 0, x: null, g: 0, phase: '', key: '', set: null, was: null, end: null, sentAt: 0, from: null, live: false, run: 0, film: null };
-const STG_LOW = { x: 0, y: 0.5, z: 0.86 }, STG_AFAR = /^(swan\.(whale|hoard)|stones\.(told|night|judge|last))$/, STG_YARD = /^(yard\.|stray|confidence)/, STG_LIFE = /^(marriage|birth|kid|death|case|coup|battle|ransom)$/, STG_WAR = /^(war|threat)$/, STG_CROWD = /^(life\.(marriage|death|case|coup)|feast\.|ties\.(wedding|store)|echo\.(honor|broken))/;
+const STG_LOW = { x: 0, y: 0.5, z: 0.86 }, STG_AFAR = /^(swan\.(whale|hoard)|stones\.(told|night|judge|last))$/, STG_YARD = /^(yard\.|stray|confidence)/, STG_LIFE = /^(marriage|birth|kid|death|case|coup|battle|ransom)$/, STG_WAR = /^(war|threat)$/, STG_CROWD = /^(life\.(marriage|death|case|coup)|feast\.|ties\.(wedding|store)|echo\.(honor|broken)|will\.(rise|cast|crown|brawl|faith))/;
 const stageCast = x => { if (x.k === 'life') return x.cast.filter(id => S._a.has(id)); if (STG_WAR.test(x.k)) return warCast(x); const sc = x.k === 'scene' && sceneForAsk(x), ids = sc ? sc.cast.map(c => c.id) : [x.who, x.w2, x.A, x.B]; return [...new Set([x.who, ...ids])].filter(id => id != null && id !== S.hero.id && S._a.has(id)).slice(0, 5); };
 // may this question be played? the hero is at home, it is about people, and it happens in his village
 function stageFor() {
@@ -16,7 +16,7 @@ function stageFor() {
   if (!S || !S.hero || !heroOn() || WIN.on || WOO.on || NINE.on || !V3.on || !V3.ready || V3.ctxLost || innerWidth <= 820 || !V3.houseById) return null;
   if (document.body.classList.contains('title-screen') || roofRun || !life && !box.querySelector('.sc-modal')) return null;
   if (STG.on && STG.ask === (life ? `life${life.id}` : CHOICE.open)) return STG.x;
-  const x = life ? stageMoment(life) : choiceAsks().find(y => y.id === CHOICE.open), a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); if (!x || !g || !g.home || g.dead) return null; if (x.war) return x;
+  const x = life ? stageMoment(life) : choiceAsks().find(y => y.id === CHOICE.open), a = S._a.get(S.hero.id), g = a && a.group && S._g.get(a.group); if (!x || !g || !g.home || g.dead || x.k === 'brink' || x.k === 'will' && x.what === 'affair') return null; if (x.war) return x; // the river, the sea and the field of battle are not at his door (58-danger)
   const sc = x.k === 'scene' ? sceneForAsk(x) : null; if (sc && (STG_AFAR.test(sc.key) || sc.g != null && sc.g !== g.id)) return null;
   return stageCast(x).length || sc && STG_YARD.test(sc.key) || x.k === 'life' && x.type === 'death' ? x : null; // his own yard: it happens even when nobody has come
 }
@@ -33,7 +33,7 @@ function stageMoment(e) {
 /* --- the hour, the place and who stands where --- */
 function stageSet(x) {
   if (x.war || STG_WAR.test(x.k)) return warSet(x);
-  const sc = x.k === 'scene' ? sceneForAsk(x) : null, key = sc ? sc.key : x.k === 'life' ? `life.${x.type}` : x.k, me = S.hero.id, g = S._g.get(S._a.get(me).group), T = x.title.toLowerCase(), light = SIM.daylightHours(S.tick), cast = stageCast(x);
+  const sc = x.k === 'scene' ? sceneForAsk(x) : null, key = sc ? sc.key : x.k === 'life' ? `life.${x.type}` : x.k === 'will' ? `will.${x.what}` : x.k, me = S.hero.id, g = S._g.get(S._a.get(me).group), T = x.title.toLowerCase(), light = SIM.daylightHours(S.tick), cast = stageCast(x);
   const crowd = STG_CROWD.test(key) || /пир|свадьб|чаш|сход в/.test(T);
   const h = /life\.(birth|kid)|yard\.orphan/.test(key) || /ноч|метел/.test(T) && !/ночью (на холме|пустили)/.test(T) ? 21.5 : /рассвет|утр/.test(T) ? light.sunrise + 0.4 : crowd || /вечер/.test(T) ? light.sunset - 0.05 : [light.sunrise + 1.4, 11.5, 13.5, light.sunset - 0.9][(x.id | 0) % 4];
   const goals = new Map(), put = (id, x0, y0, look) => { const [x, y] = townClear(g, x0, y0); goals.set(id, { x, y, look }); }, rest = g.members.filter(id => id !== me && !cast.includes(id) && S._a.get(id)?.age >= 14);
@@ -84,22 +84,7 @@ function stageClose(keep) {
 }
 /* --- how people stand to the hero, before and after --- */
 const stageRel = p => { const r = SCENE_UI.rel ? SCENE_UI.rel(p) : null; return r ? { label: r.label, tone: r.tone } : { label: '', tone: 'neutral' }; };
-function stageLook() {
-  const me = S._a.get(S.hero.id); if (!me) return null; const P = new Map();
-  for (const id of STG.set.cast) { const p = S._a.get(id); if (p) P.set(id, { name: p.name, trust: (p.trust && p.trust[me.id]) || 0, ...stageRel(p) }); }
-  return { P, wealth: me.wealth, status: me.status, rep: me.rep || 0 };
-}
-const STG_FOE = /враг|соперни|недоверчив/i;
-function stageMoves(was, now) {
-  const out = []; if (!was || !now) return out;
-  for (const [id, p] of was.P) {
-    const q = now.P.get(id); if (!q) { out.push({ id, name: p.name, d: 0, text: 'больше не здесь' }); continue; }
-    const d = q.trust - p.trust, turn = q.label !== p.label; if (Math.abs(d) < 0.03 && !turn) continue;
-    const up = turn && STG_FOE.test(q.label) !== STG_FOE.test(p.label) ? !STG_FOE.test(q.label) : d >= 0;
-    out.push({ id, name: q.name, d: up ? 1 : -1, text: turn ? `теперь ${q.label[0].toLowerCase()}${q.label.slice(1)}` : d > 0 ? 'доверяет вам больше' : 'доверяет вам меньше' });
-  }
-  return out;
-}
+const stageLook = () => cameLook(STG.set.cast); // the counting and the card of the outcome are 49-came's: they serve where there is no stage too
 /* --- drawing: portraits, the words over the head --- */
 // a quotation is said aloud; the name of a village stands in the same marks and is not
 function stageWords(text) {
@@ -146,11 +131,10 @@ function stageOutcome(x, label) {
     if (run !== STG.run) return;
     const last = ok && S.hero && SIM.heroAsks(S).last; routineWorld = null; projection = null;
     if (!last || last.title !== x.title || S.tick - last.t > 2 || !S._a.has(S.hero.id)) { stageDone(); return; }
-    CHOICE.saidT = last.t; const now = stageLook(), text = choiceSaid(last), grain = now && was ? now.wealth - was.wealth : 0, moves = stageMoves(was, now);
+    CHOICE.saidT = last.t; const now = stageLook(), text = choiceSaid(last), moves = cameMoves(was, now);
     const feast = stageWed(x); if (feast) { stageActors(); STG.x = feast; STG.ask = feast.id; STG.g = S._a.get(S.hero.id).group; townCut(STG.set = stageSet(feast)); STG.run++; }
     STG.phase = 'end'; STG.end = { text, moves, label };
-    const chips = [Math.abs(grain) >= 0.8 ? `<li class="${grain > 0 ? 'yes' : 'no'}"><span>${grain > 0 ? 'Прибыло' : 'Ушло'}: <b>${esc(measW(Math.abs(grain)))} зерна</b></span></li>` : '', now && was && now.status - was.status >= 0.4 ? '<li class="yes"><span>К вашему слову <b>прислушиваются больше</b></span></li>' : '', ...moves.map(m => `<li class="${m.d > 0 ? 'yes' : m.d < 0 ? 'no' : ''}"><span class="wn-por">${winPort(m.id, 'e')}</span><span><b>${esc(m.name)}</b> ${esc(m.text)}</span></li>`)].join('');
-    const box = $('focus'); box.innerHTML = `<div class="cm-modal cm-dialogue sc-modal sg-end" role="status"><span class="cm-kicker">Вы решили: ${esc(label.replace(/ \([^()]*\)$/, '').replace(/^«([^«»]*)»$/, '$1'))}</span><p class="sg-out">${esc(text)}</p>${chips ? `<ul class="sg-chips">${chips}</ul>` : ''}<button type="button" class="sg-next" data-stage-next style="--sg:${Math.round(3800 + text.length * 45 + moves.length * 700)}ms"><b>Дальше</b></button></div>`;
+    const box = $('focus'); box.innerHTML = cameHtml(label, text, was, now, moves).replace('data-came-next', 'data-stage-next');
     box.hidden = false; box.classList.add('cm-wide'); box.scrollTop = 0; document.body.classList.remove('stage-dark'); STG.set.cast = STG.set.cast.filter(id => S._a.has(id)); if (STG.set.after) STG.set.after();
     winSound(moves.some(m => m.d < 0) && !moves.some(m => m.d > 0) ? 'no' : 'yes'); stageDraw();
     box.querySelector('.sg-next').addEventListener('animationend', stageDone, { once: true });

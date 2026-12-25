@@ -115,7 +115,7 @@ function followRoute(S, a, route, distance, reverse, wear, fordRisk, loaded, pur
     if (f >= distance) break;
     const g = S._groupsById[a.group];
     if (g) g.cross = (g.cross || 0) + 1;
-    if (rnd(S) >= fordRisk * (loaded ? 3 : 1) * (a.age > 55 ? 1.5 : 1)) continue;
+    if (rnd(S) >= fordRisk * (loaded ? 3 : 1) * (a.age > 55 ? 1.5 : 1) * (S.hero && a.id === brinkHero(S) ? BRINK_X : 1)) continue; // 58-danger
     traveled = f;
     positionOnRoute(route, reverse ? route.length - traveled : traveled, a);
     const minute = depart + Math.ceil(f / speed);

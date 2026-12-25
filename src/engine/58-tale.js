@@ -13,7 +13,7 @@
 // - S.noTales: no tale begins by itself (for the checks of other modules: the same life as before Ш8).
 // S.tales = { id, open: [T], done: [T], marks: [M], used: {key: {t, n}}, turns: {key: [used]}, last, farT }
 // T = { id, k, v: turn, g, hid: whose life it began in, st, t0, t, due, n: stages entered, asked, cast: {role: id}, c: {data},
-//   log: [{ t, text, ev, me }], ev, end, endT, far }
+//   log: [{ t, text, you?, ev, me }] (you: the same words to the player), ev, end, endT, far }
 const TALES = {};                   // key -> definition
 const TALE_FIRST = 60;              // days of a hero's life before the first tale may begin (an heir: half of it)
 const TALE_GAP = 330;               // days between the beginnings of two tales around the hero
@@ -60,7 +60,7 @@ function taleAdd(def) {
       place: (S, c) => taleById(S, c.tale).g,
       why: (S, c, x) => {
         const T = taleById(S, c.tale), w = typeof sc.why === 'function' ? sc.why(S, c, x) : sc.why, H0 = T.hid !== S.hero.id && T.log.length ? personOf(S, T.hid) : null;
-        const L = T.log[T.log.length - 1], ago = L && S.tick - L.t >= 25 ? `раньше: ${L.text}` : ''; // weeks have passed: what it was about
+        const L = T.log[T.log.length - 1], ago = L && S.tick - L.t >= 25 ? `раньше: ${taleLine(S, T, L)}` : ''; // weeks have passed: what it was about
         return (H0 ? [`началось это ещё при ${nameCase(H0, 'prepositional')}`] : []).concat(ago, w);
       } });
   }
@@ -146,11 +146,12 @@ function taleDoor(S, sc, to, set) {
 }
 function taleAsked(S, sc) { const T = taleById(S, sc.c.tale); if (T) { T.asked = 1; taleKeepC(T, sc); taleMeet(S, T, '', Object.keys(sc.cast)); } }
 function taleKeepC(T, sc) { for (const k in sc.c) if (k !== 'tale' && k !== 'ev') T.c[k] = sc.c[k]; for (const r in sc.cast) T.cast[r] = sc.cast[r]; }
-function taleSaid(S, sc, words) {
+const taleLine = (S, T, l) => (l.you && S.hero && T.hid === S.hero.id ? l.you : l.text); // an heir reads of his parent by name
+function taleSaid(S, sc, words, you) {
   const T = taleById(S, sc.c.tale); if (!T || T.end) return;
   const n = T.next; delete T.next;
   taleKeepC(T, sc); taleMeet(S, T, words);
-  T.ev = cite(S, sc.ev); T.log.push({ t: S.tick, text: words, ev: T.ev, me: 1, st: T.st, opt: sc.opt });
+  T.ev = cite(S, sc.ev); T.log.push({ t: S.tick, text: words, ev: T.ev, me: 1, st: T.st, opt: sc.opt, ...(you && you !== words && { you }) });
   if (n && n.set) Object.assign(T.c, n.set);
   if (n) taleGo(S, T, n.to); else taleRun(S, T, TALES[T.k].stages[T.st].alone(S, T, S._a.get(S.hero.id)));
 }
@@ -247,7 +248,7 @@ function heroTales(S) {
   const row = T => { const g = S._g.get(T.g), def = TALES[T.k] || {}, shown = new Set(T.met || []);
     return { id: T.id, k: T.k, name: def.name, part: T.n, t0: T.t0, g: T.g, gname: g ? g.name : '', x: g && g.home ? g.home.x : null, y: g && g.home ? g.home.y : null,
       people: Object.entries(T.cast).filter(([r, id]) => shown.has(r) && personOf(S, id)).map(([role, id]) => ({ role, id, name: personOf(S, id).name, alive: S._a.has(id) })),
-      log: T.log.map(l => ({ t: l.t, text: l.text, ev: l.ev, me: !!l.me })), end: T.end, endT: T.endT || null, word: T.end ? (def.ends[T.end] || TALE_LOST).word : null, heir: T.hid !== S.hero.id }; };
+      log: T.log.map(l => ({ t: l.t, text: taleLine(S, T, l), ev: l.ev, me: !!l.me })), end: T.end, endT: T.endT || null, word: T.end ? (def.ends[T.end] || TALE_LOST).word : null, heir: T.hid !== S.hero.id }; };
   return { open: Z.open.filter(T => !T.far && T.log.length).map(row), done: Z.done.filter(T => !T.far).map(row), past: Z.done.filter(T => T.far && T.ev && knowsEv(S, T.ev)).map(row) };
 }
 const taleTag = (S, id) => { const T = taleById(S, id); return T ? { id: T.id, k: T.k, name: TALES[T.k].name, part: T.n } : null; };

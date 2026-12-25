@@ -35,7 +35,7 @@ function meetSite(S, g) {
       const tv = (g.builds || []).find(b => b.kind === 'tavern' && b.state !== 'ruin'), tk = tv && tv.owner && S._a.get(tv.owner.id);
       const host = tk && tk.group === g.id ? tk : g.members.map(id => S._a.get(id)).filter(m => m && m.age >= 20 && m.id !== g.leader && m.wealth >= 10).sort((a, b) => b.wealth - a.wealth)[0];
       const site = host && (placeBy(S, g, 'inn') || placeBy(S, g, 'tavern'));
-      if (site) return { ...site, kind: 'inn', need: BUILD_KINDS.inn.need, owner: { type: 'family', id: host.id } };
+      if (site && !(S.hero && willShop(S, g, host, 'inn'))) return { ...site, kind: 'inn', need: BUILD_KINDS.inn.need, owner: { type: 'family', id: host.id } };
     }
   }
   return null;

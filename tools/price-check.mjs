@@ -60,7 +60,7 @@ for (const seed of [5000, 12919, 20838, 28757]) {
       if (x.cmd !== 'chief') continue;
       const at = `${seed} д${S.tick} «${x.label}»`, wood = Math.floor(g.wood || 0), tre = g.treasury, oldK = S.hero.task && S.hero.task.k;
       const fam = x.label.match(/избу семье (\S+) (отложат|начнут только после)/), left = x.label.match(/на неё останется (\d+) \S+, а нужно (\d+)/);
-      const peace = x.label.match(/в общем амбаре останется ([\d,]+) \S+ на (\d+)/), own = /своё дело сезона — .* — бросите/.test(x.label);
+      const peace = x.label.match(/в общем (?:амбаре|запасе) останется ([\d,]+) \S+ на (\d+)/), own = /своё дело сезона — .* — бросите/.test(x.label);
       if (!fam && !peace && !own && !/брёвен вместе не хватит/.test(x.label)) continue;
       T.priced++; if (lines.length < 6) lines.push(at);
       const r = order(S, 'chief', { by: a.id, k: x.arg }); assert.ok(r.ok, `${at}: refused: ${r.why}`);

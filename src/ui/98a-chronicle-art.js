@@ -416,6 +416,9 @@ const CHRONICLE_ART = (() => {
     const txt = `${x.title || ''} ${(x.why || []).join(' ')}`.toLowerCase();
     if (k === 'season') return SCENES[seasonKey(w || S)]();
     if (k === 'war' || k === 'threat' || k === 'feud' || k === 'retainer') return SCENES.fire_raid();
+    if (k === 'oath') return SCENES.council_law();
+    if (k === 'brink') return x.what === 'sick' ? SCENES.plague() : /лёд/i.test(x.title) ? SCENES.blizzard() : SCENES.flood(); // 58-danger
+    if (k === 'will') return SCENES[{ brawl: 'wedding_feast', wood: 'forest_wood', rise: 'council_law', cast: 'council_law', crown: 'council_law', law: 'council_law', march: 'fire_raid', faith: 'omen_ancient' }[x.what] || seasonKey(w || S)](); // 58-will
     if (k === 'wed') return SCENES.wedding_feast();
     if (k === 'faith') return SCENES.omen_ancient();
     if (k === 'court' || k === 'pledge' || k === 'ryadIn') return SCENES.court_trade();

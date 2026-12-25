@@ -74,7 +74,7 @@ function births(S) {
     S.kids.push({ t: S.tick, mo: a.id, fa: p.fa, lin: p.lin, g: a.group, sex: sx, x: a.x, y: a.y }); a.lastBirth = S.tick;
     S.stats.births = (S.stats.births || 0) + 1; durNote(S, 'preg', S.tick - p.t);
     const tx = sx === 'f' ? 'Рождается дочь' : 'Рождается сын'; bio(S, a, 'child', tx); if (h) bio(S, h, 'child', tx);
-    if (S.hero) heroLifeBirth(S, a, h, sx); // ИВ1
+    if (S.hero) heroLifeBirth(S, a, h, sx, S.kids[S.kids.length - 1]); // ИВ1
   }
   queue.length = pending;
 }

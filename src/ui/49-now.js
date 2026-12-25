@@ -82,14 +82,17 @@ function nowBar(has, n, open) {
 }
 // above the hero's card, whatever its height
 function nowSit(el, n) {
-  const card = $('campHeroCard'), r = card && card.getBoundingClientRect(), h = r && r.height ? Math.round(innerHeight - r.top) : 16;
+  const card = $('campHeroCard'), r = card && card.getBoundingClientRect(), h0 = r && r.height ? Math.round(innerHeight - r.top) : 16;
+  // on a narrow screen the clock's buttons lie on the hero's card too: first they, then the windows
+  const dock = innerWidth <= 900 && $('campTimeDock'), h = h0 + (dock && dock.offsetHeight ? dock.offsetHeight + 8 : 0), d = `${h0 + 8}px`;
   const a = `${h + 8}px`, b = `${h + 8 + (n ? el.offsetHeight + 8 : 0)}px`, st = document.body.style;
   if (st.getPropertyValue('--now-a') !== a) st.setProperty('--now-a', a);
   if (st.getPropertyValue('--now-b') !== b) st.setProperty('--now-b', b);
+  if (st.getPropertyValue('--dock-a') !== d) st.setProperty('--dock-a', d);
   // the card grows and shrinks with the hero's day: the buttons move in the same frame
   const l = `${Math.round(Math.max(r ? r.right : 0, 396)) + 12}px`;
   if (st.getPropertyValue('--now-l') !== l) st.setProperty('--now-l', l);
-  if (card && NOW.sized !== card && typeof ResizeObserver !== 'undefined') { NOW.sized = card; new ResizeObserver(() => { if (!NOW.bar.hidden) nowSit(NOW.bar, 1); }).observe(card); }
+  if (card && NOW.sized !== card && typeof ResizeObserver !== 'undefined') { NOW.sized = card; new ResizeObserver(() => { nowSit(NOW.bar, NOW.bar.hidden ? 0 : 1); }).observe(card); }
 }
 // a letter and the chronicler's line go by themselves once they have been on screen; under the mouse they wait
 setInterval(() => {
@@ -109,4 +112,4 @@ document.addEventListener('click', ev => {
   if (!document.body.classList.contains('drawer-closed')) { document.body.classList.add('drawer-closed'); if (typeof CAMP_HUD !== 'undefined' && CAMP_HUD.update) CAMP_HUD.update(true); nowPick(t.dataset.now); return; }
   nowPick(t.dataset.nowFold !== undefined || NOW.open === t.dataset.now ? '-' : t.dataset.now);
 });
-window.__labNow = () => ({ open: NOW.open, pick: NOW.pick, notes: NOTES.length });
+window.__labNow = () => ({ open: NOW.open, pick: NOW.pick, notes: NOTES.length, letters: NOTES.map(n => n.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)) });

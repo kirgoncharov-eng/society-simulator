@@ -2,7 +2,7 @@
 // The hero tab names the hero's places (head of the village, retainer, master, elder) and what each opens. A chief also
 // sees his village as a chief: the unhappy, his retinue, his allies and his enemy, the building he ordered, and the share
 // of the common grain he takes — that share is his order (order «share»).
-Object.assign(ASK_ICON, { war: '⚔', threat: '⚔', exile: '⚖', hered: '♛', band: '⌂' });
+Object.assign(ASK_ICON, { brink: '⚠', will: '✋', oath: '✋', war: '⚔', threat: '⚔', exile: '⚖', hered: '♛', band: '⌂' });
 Object.assign(SEASON_WORK, { rule: 'Правите: держите порядок', build: 'Затеяли стройку', raid: 'Готовите набег', peace: 'Мир с соседями', retinue: 'Собираете дружину', guard: 'Служите в дружине', trade: 'Работаете на заказ', teach: 'Учите ученика', elder: 'Сидите со старейшинами' });
 const SHARE_LABEL = { low: 'Малая доля', mid: 'Как заведено', high: 'Львиная доля' };
 const SHARE_TIP = { low: 'Деревня довольна, ваш запас растёт медленно', mid: 'Сколько брал бы на вашем месте любой вождь вашего нрава', high: 'Ваш запас растёт быстро, но недовольные копят обиду — до переворота недалеко' };

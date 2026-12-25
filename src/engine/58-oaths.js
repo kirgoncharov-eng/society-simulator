@@ -20,6 +20,8 @@ const OATH_DAYS = [7, 720];            // a term: from a week to two years
 const OATH_GRAIN = [0.5, 60];          // how much grain a word may promise
 const OATH_ST = { open: 'в силе', kept: 'сдержано', broken: 'нарушено', void: 'потеряло силу', freed: 'снято' };
 const OATH_INH = { none: 'кончается со смертью', heir: 'переходит к наследнику', line: 'связывает семьи' };
+// a house of his own over his head: a husband's house is his wife's too
+function ownRoof(S, a) { const g = S._g.get(a.group), h = g && houseOf(g, a.house); return !!h && !h.ruined && (h.owner === a.id || (!!a.spouse && h.owner === a.spouse)); }
 const OATH_KINDS = {
   // native, built in Ш1
   grain: { word: 'слово отдать зерно', group: 'word', ready: true, inh: 'heir',
@@ -39,12 +41,14 @@ const OATH_KINDS = {
   // declared, built by later steps (docs/ARCHITECTURE_V2.md, «Реестр слов»)
   // Ш4: a vow said at a feast before everyone at the table (58-scenes-feast); given only there, never by a command
   vow: { word: 'обет при людях', group: 'vow', ready: true, cmd: false, inh: 'none',
-    text: (S, o) => { const g = S._g.get(o.what.g), at = dateTo(o.due, S.climate);
-      return o.what.do === 'house' ? `поставить свою избу до ${at}` : `внести ${fmtM(o.what.v)} зерна в общий амбар${g ? ` «${g.name}»` : ''} до ${at}`; },
+    text: (S, o) => { const g = S._g.get(o.what.g), at = dateTo(o.due, S.climate), name = g ? g.name : o.what.gn;
+      return o.what.do === 'house' ? `поставить свою избу до ${at}` : `внести ${fmtM(o.what.v)} зерна в общий амбар${name ? ` «${name}»` : ''} до ${at}`; },
     // a vow is kept by the deed itself: an own house raised; a villager pays his grain vow on its day if he can
     done(S, o) {
       const a = S._a.get(o.by); if (!a) return '';
-      if (o.what.do === 'house') { const g = S._g.get(a.group), h = g && houseOf(g, a.house); return h && h.owner === a.id && !h.ruined ? `${fem(a, 'поставил', 'поставила')} свою избу` : ''; }
+      if (o.what.do === 'house') { return ownRoof(S, a) ? `${fem(a, 'поставил', 'поставила')} свою избу` : ''; }
+      // the village it was promised to is no more: there is no barn to carry the grain to, and nobody broke anything
+      if (o.what.do === 'grain') { const g = S._g.get(o.what.g); if (!g || g.dead) { oathEnd(S, o, 'void', `деревни${o.what.gn ? ` «${o.what.gn}»` : ''}, которой обещано зерно, больше нет`); return ''; } }
       if (o.what.do === 'grain' && !(S.hero && S.hero.id === a.id) && S.tick >= o.due && a.wealth >= o.what.v + 2) {
         const g = S._g.get(o.what.g); if (!g || g.dead) return '';
         a.wealth -= o.what.v; g.treasury += o.what.v;
@@ -86,6 +90,7 @@ function oathGive(S, spec) {
   const o = { id: S.oathId, k: spec.k, by: a.id, to: b.id, what: spec.what || {}, wit: (spec.wit || []).slice(), t: S.tick,
     due: spec.due == null ? null : spec.due, st: 'open', inh: spec.inh || K.inh || 'none' };
   if (o.k === 'silence') { o.inh = 'none'; o.wit = []; }
+  if (o.k === 'vow' && S._g.has(o.what.g)) o.what.gn = S._g.get(o.what.g).name;
   O.push(o);
   bump(b, a, 0.05); // a word given is a hope given
   const g = a.group && S._g.get(a.group), W = o.wit.map(id => S._a.get(id)).filter(Boolean);
@@ -116,7 +121,8 @@ function oathEnd(S, o, st, why) {
   } else if (st === 'broken' && a) {
     o.endEv = log(S, 'gov', `${a.name} ${fem(a, 'нарушает', 'нарушает')} слово, данное ${b ? nameCase(b, 'dative') : '?'}: ${what}`, a.x, a.y, hue,
       { who: [a.id, ...(b ? [b.id] : []), ...o.wit], gs: g ? [g.id] : [], why: sent([why, W.length ? `свидетели ${W.map(w => w.name).join(' и ')} помнят, что было обещано` : 'свидетелей не было: слово против слова']), causes: [o.ev, o.disclosure].filter(Boolean) }).id;
-    if (b) { bump(b, a, -0.25); bond(S, b, a, 'rival', `${fem(a, 'не сдержал', 'не сдержала')} слова: ${what}`, 0.45, false, o.endEv); }
+    if (b && S.hero && homeWord(a, b)) bump(b, a, -0.15); // one of his own house is hurt, not a rival
+    else if (b) { bump(b, a, -0.25); bond(S, b, a, 'rival', `${fem(a, 'не сдержал', 'не сдержала')} слова: ${what}`, 0.45, false, o.endEv); }
     for (const w of W) bump(w, a, -0.12);
     a.rep = clamp((a.rep || 0) - 0.06, -1, 1);
     a.oathsBroken = (a.oathsBroken || 0) + 1;
@@ -225,11 +231,13 @@ function oathsDay(S) {
     if (!S._a.has(o.by)) { if (!(S.hero && S.hero.id === o.by)) oathEnd(S, o, 'void', 'дал слово тот, кого уже нет'); continue; } // the dead hero's words wait for his heir (heroInherit)
     const K = OATH_KINDS[o.k], done = K.done && K.done(S, o);
     if (done) { oathEnd(S, o, 'kept', done); continue; }
+    if (o.st !== 'open') continue; // it has ended by itself
     if (o.k === 'silence') {
       if (!S._a.has(o.to)) oathEnd(S, o, 'void', 'собеседника больше нет');
       else if (S.tick > o.due) oathEnd(S, o, 'kept', 'срок прошёл, тайну так и не выдали');
       continue;
     }
+    if (S.hero && o.by === S.hero.id) oathAsk(S, o); // «Срок слова» (58-oaths-due): it is never broken in silence
     if (o.due != null && S.tick > o.due) oathEnd(S, o, K.lapse ? K.lapse[0] : 'broken', K.lapse ? K.lapse[1] : `срок был до ${dateTo(o.due, S.climate)}, а слово не сдержано`);
   }
 }

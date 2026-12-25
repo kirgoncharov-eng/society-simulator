@@ -78,6 +78,7 @@ const HERO_CMD = {
   court: { args: { by: 'id', to: 'id' }, run: (S, o) => courtCmd(S, o) },
   guardian: { args: { by: 'id', to: 'id' }, run: (S, o) => guardianCmd(S, o) },
   feed: { args: { by: 'id', stop: 'bool' }, run: (S, o) => feedCmd(S, o) },
+  name: { args: { by: 'id', t: 'num', mo: 'id', nm: 'text' }, run: (S, o) => kidNameCmd(S, o) }, // 58-kidname: what to call the newborn
   move: { args: { by: 'id', to: 'id' }, run: (S, o) => moveCmd(S, o) },
   heir: { args: { t: 'num', sex: ['m', 'f'] }, run: (S, o) => heirCmd(S, o) },
   // ИВ8: the saga ends by the player's word (or the line is broken) — kept in the world, not in the page's copy of it

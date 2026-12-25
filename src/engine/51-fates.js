@@ -158,7 +158,7 @@ function fatesMonth(S) {
       if (T !== g && !allied(S, g.id, T.id)) S.hostility[k] = Math.min(2, (S.hostility[k] || 0) + w);
       // killer's leader lives in this very village: blood for blood
       const KL = S._a.get(m.feud.L);
-      if (KL && KL.group === g.id && KL !== m && m.ambition > 0.4 && m.age > 17 && rnd(S) < (m.feud.personal ? 0.02 : 0.012)) {
+      if (KL && KL.group === g.id && KL !== m && m.ambition > 0.4 && m.age > 17 && !willHero(S, m) && rnd(S) < (m.feud.personal ? 0.02 : 0.012)) {
         // the elders may still turn blood into blood money
         if (bloodOrWergild(S, g, m, KL)) break;
         const wasL = KL === L;

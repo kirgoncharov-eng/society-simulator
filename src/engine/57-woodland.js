@@ -147,12 +147,16 @@ function woodlandMonth(S, g) {
       const v = matureNear(S, o, 170) - d / 100; if (v > dv) { dv = v; dest = o; }
     }
     if (H && dest && dv > 2) {
-      W.leftForWood++;
       const ms = fam.get(H.id) || [H];
-      const ev = log(S, 'quit', `Семья ${nameCase(H, 'genitive')} уходит из «${g.name}» в «${dest.name}»: там ещё есть лес`, g.home.x, g.home.y, g.hue, { why: sent([`${g.coldRun} ${pl(g.coldRun, 'месяц', 'месяца', 'месяцев')} подряд в «${g.name}» не хватает дров`, 'топят соломой и кизяком, в домах дым и холод']), who: ms.map(m => m.id).slice(0, 6), gs: [g.id, dest.id] }).id;
-      for (const m of ms) { if (!S._a.has(m.id)) continue; join(S, m, dest, H.id); bio(S, m, 'move', `Уходит в «${dest.name}», где есть лес: дома нечем топить`, ev); }
+      if (!(S.hero && willWood(S, g, dest, ms, H))) woodMove(S, g, dest, ms, H); // 58-will: the hero's family is asked
     }
   }
+}
+// the family goes to where there is something to burn
+function woodMove(S, g, dest, ms, H) {
+  woodStats(S).leftForWood++;
+  const ev = log(S, 'quit', `Семья ${nameCase(H, 'genitive')} уходит из «${g.name}» в «${dest.name}»: там ещё есть лес`, g.home.x, g.home.y, g.hue, { why: sent([`${g.coldRun} ${pl(g.coldRun, 'месяц', 'месяца', 'месяцев')} подряд в «${g.name}» не хватает дров`, 'топят соломой и кизяком, в домах дым и холод']), who: ms.map(m => m.id).slice(0, 6), gs: [g.id, dest.id] }).id;
+  for (const m of ms) { if (!S._a.has(m.id)) continue; join(S, m, dest, H.id); bio(S, m, 'move', `Уходит в «${dest.name}», где есть лес: дома нечем топить`, ev); }
 }
 /* ---------- Л2: clearing a field out of the forest ---------- */
 // a forest cell to clear for a field, when the village needs fields and no open land is left

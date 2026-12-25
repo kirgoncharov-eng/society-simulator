@@ -206,8 +206,9 @@ function blocked(S, x0, y0, x1, y1) {
   for (let i = 1; i <= n; i++) { const c = cellAt(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n), t = S.ter[c]; if (t === 'h' || t === 's' || (t === 'w' && !S.bridge[c])) return true; }
   return false;
 }
-function drown(S, { a, crossing, loaded, atNight, activity, minute }) {
+function drown(S, { a, crossing, loaded, atNight, activity, minute, sure }) {
   if (!S._a.has(a.id)) return;
+  if (!sure && S.hero && brinkRiver(S, { a, crossing, loaded, atNight, activity, minute })) return; // «На краю» (58-danger): the hero is asked
   const g = a.group && S._g.get(a.group);
   if (g) g.drowned = (g.drowned || 0) + 1;
   S.stats.drowned = (S.stats.drowned || 0) + 1;

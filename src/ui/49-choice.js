@@ -225,6 +225,7 @@ function choiceAside() {
 function choiceTick() {
   if (!heroOn()) { yearTick(); return; }
   choiceStale();
+  if (cameTick()) return; // what came of the last answer, before the next question (49-came)
   if ($('focus').hidden && !focusEv && stopForChoice()) return;
   if ($('focus').hidden && !focusEv && CHOICE.open == null && typeof lifeStop === 'function' && lifeStop()) return; // ИВ1
   yearTick();
@@ -237,7 +238,7 @@ function choiceTick() {
     CHOICE.saidT = last.t;
     if (S.tick - last.t < 3) {
       const goneSc = last.k === 'scene' && typeof sceneHeroView === 'function' && (sceneHeroView()?.done || []).find(sc => sc.st === 'gone' && sc.ask === last.id);
-      GUIDE.toast = goneSc ? `не случилось: ${goneSc.why}` : choiceSaid(last);
+      GUIDE.toast = goneSc ? `не случилось: ${goneSc.why}` : choiceSaid(last) + cameLine(last);
       GUIDE.toastAt = S.tick; heroGuideRender(true);
     }
   }
@@ -249,12 +250,22 @@ function choiceBar() {
 }
 const HERO_REP = ['о вас дурная слава', 'о вас шепчутся', 'слава обычная', 'о вас добрая слава'];
 const HERO_ST = ['вас не замечают', 'вес как у всех', 'к вашему слову прислушиваются', 'вы из первых людей'];
+// who is his friend and who his foe: a tie is felt from either side (he may not know it himself yet, but the card has just
+// told the player «Реор теперь ваша подруга»), and a foe on one side is no friend
+const TIE_GOOD = ['friend', 'sworn', 'love', 'debt', 'mentor', 'pupil'], TIE_BAD = ['enemy', 'rival'];
+function heroTies(a) {
+  const f = [], e = [];
+  for (const m of S.agents) if (m !== a) {
+    const k = [a.bonds && a.bonds[m.id], m.bonds && m.bonds[a.id]].filter(Boolean).map(b => b[0]);
+    if (k.some(q => TIE_BAD.includes(q))) e.push(m); else if (k.some(q => TIE_GOOD.includes(q))) f.push(m);
+  }
+  return { friends: f, foes: e };
+}
 // what people think of the hero: the counts a player can move with his answers
 function heroStanding(a) {
-  const B = a.bonds || {}, friends = Object.entries(B).filter(([id, b]) => S._a.has(+id) && ['friend', 'sworn', 'love', 'debt', 'mentor', 'pupil'].includes(b[0])).length;
-  const foes = Object.entries(B).filter(([id, b]) => S._a.has(+id) && ['enemy', 'rival'].includes(b[0])).length;
+  const T = heroTies(a), names = L => (L.length ? `: ${L.slice(0, 8).map(m => m.name).join(', ')}` : '');
   const rep = HERO_REP[Math.min(3, Math.floor(((a.rep || 0) + 1) / 2 * 4))], st = HERO_ST[Math.min(3, Math.floor(a.status / (a.status + 10) * 4))];
-  return `<p class="hero-stand"><span title="Что о вас говорят соседи: голоса на выборах, женихи и невесты, изгнание">${esc(rep)}</span> · <span title="Вес в деревне: растёт делом, щедростью и должностью">${esc(st)}</span> · <span title="Друзья, побратимы, любимые">друзей ${friends}</span> · <span title="Враги и соперники">врагов ${foes}</span></p>`;
+  return `<p class="hero-stand"><span title="Что о вас говорят соседи: голоса на выборах, женихи и невесты, изгнание">${esc(rep)}</span> · <span title="Вес в деревне: растёт делом, щедростью и должностью">${esc(st)}</span> · <span title="Друзья, побратимы, любимые${esc(names(T.friends))}">друзей ${T.friends.length}</span> · <span title="Враги и соперники${esc(names(T.foes))}">врагов ${T.foes.length}</span></p>`;
 }
 document.addEventListener('click', async ev => {
   const t = ev.target.closest && ev.target.closest('[data-ask-opt],[data-ask-open]');
@@ -288,6 +299,8 @@ document.addEventListener('click', async ev => {
     return;
   }
   if (!aside && !council && stageOutcome(x, label)) return; // it was played in the village: there it also ends (49-stage)
+  cameAsk(x, label, aside || council); // elsewhere the card of the outcome opens by itself (49-came)
+  if (cameNow()) return;
   if (typeof GUIDE !== 'undefined') {
     const paused = typeof heldByPlayer !== 'undefined' && heldByPlayer;
     GUIDE.toast = paused
@@ -358,11 +371,11 @@ function heroRivalHtml(a) {
   const shown = R.yards.slice(0, 8), more = R.yards.length - shown.length;
   const can = (R.can || []).map(c => `<li class="hr-act">${esc(c.text.charAt(0).toUpperCase() + c.text.slice(1))}${c.k === 'share' ? `<div class="fbtn"><button type="button" data-hero-share="low">Малая доля</button><button type="button" data-hero-share="mid">Как заведено</button></div>` : ''}</li>`).join('');
   const head = R.you ? `Под вас копает ${personBtn(R.ch)}` : `${personBtn(R.ch)} метит на место ${esc(R.Lname)}`;
-  return `<details class="hero-rival hr-panel rival-${R.level}" ${R.level !== 'far' ? 'open' : ''}><summary><b>Претендент: ${esc(R.name)}</b> <span class="hr-badge is-${R.level}">${R.n}/${R.needN} · ${RIVAL_LVL[R.level]}</span></summary>
+  return `<details class="hero-rival hr-panel rival-${R.level}" ${R.level !== 'far' ? 'open' : ''}><summary><b>Претендент: ${esc(R.name)}</b> <span class="hr-badge is-${R.level}">${R.n}/${R.needN} · ${R.cool ? 'ждёт' : RIVAL_LVL[R.level]}</span></summary>
     <div class="hf-body">
       <p class="hr-head">${head}.${R.motive.length ? ` <span class="note">${esc(R.motive.join('; ').replace(/^./, c => c.toUpperCase()))}.</span>` : ''}</p>
       <div class="hp-meter rival-meter" title="Сколько людей уже за претендента — против того, сколько нужно для переворота"><i style="width:${pct}%"></i></div>
-      <p class="note">${R.level === 'ready' ? 'Людей у него уже хватает: переворот может случиться в любой месяц.' : R.level === 'near' ? `До переворота ему не хватает ${Math.max(1, R.needN - R.n)}.` : `Пока далеко: не хватает ${Math.max(1, R.needN - R.n)}.`}${R.rets ? ` В дружине ${R.you ? 'у вас' : `у ${esc(R.Lname)}`} ${R.rets} — они ${R.you ? 'за вас' : 'за главу'}.` : ''}${R.guard ? ' Обычай наследования бережёт власть рода.' : ''}${R.split ? ' Даже без переворота недовольные могут уйти с ним и поставить свою деревню.' : ''}${R.cool ? ` После недавнего переворота деревня ждёт ещё ${esc(dayWord(R.cool))}.` : ''}</p>
+      <p class="note">${R.cool ? `Деревня недавно выбирала вождя: ещё ${R.wait} нового искать не станет.${R.split ? ' Но увести своих претендент может и раньше.' : ''}` : R.level === 'ready' ? 'Людей у него уже хватает: переворот может случиться в любой месяц.' : R.level === 'near' ? `До переворота ему не хватает ${Math.max(1, R.needN - R.n)}.` : `Пока далеко: не хватает ${Math.max(1, R.needN - R.n)}.`}${R.rets ? ` В дружине ${R.you ? 'у вас' : `у ${esc(R.Lname)}`} ${R.rets} — они ${R.you ? 'за вас' : 'за главу'}.` : ''}${R.guard ? ' Обычай наследования бережёт власть рода.' : ''}${R.split ? ' Даже без переворота недовольные могут уйти с ним и поставить свою деревню.' : ''}${R.cool ? ` После недавнего переворота деревня ждёт ещё ${esc(dayWord(R.cool))}.` : ''}</p>
       ${R.yards.length ? `<div class="hf-subhead">Обходит дворы</div><ul class="hr-yards">${shown.map(yard).join('')}</ul>${more > 0 ? `<p class="note">и ещё ${more}</p>` : ''}` : '<p class="note">Пока никто не готов встать за него.</p>'}
       <p class="hr-griev"><b>На что ропщут:</b> ${esc(R.grievances)}</p>
       ${R.you ? (can ? `<div class="hf-subhead">Что ещё можно сделать</div><ul class="hr-acts">${can}</ul>` : '') : `<p class="note">${R.lean > 0 ? 'Вы и сами склоняетесь к нему.' : 'Вы — не с ним.'}</p>`}
@@ -372,7 +385,7 @@ function heroRivalHtml(a) {
 // a letter when the pretender comes closer (the level rises): time does not stop
 function rivalTick() {
   const R = heroOn() && typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
-  const lvl = R && !R.quiet ? R.level : null, key = R && !R.quiet ? `${R.ch}:${lvl}` : '';
+  const lvl = R && !R.quiet && !R.cool ? R.level : null, key = lvl ? `${R.ch}:${lvl}` : '';
   const rank = { far: 0, near: 1, ready: 2 };
   if (key !== CHOICE.rival) {
     const old = CHOICE.rival ? CHOICE.rival.split(':') : null;
@@ -431,8 +444,8 @@ function heroFavorsHtml(a) {
 
 /* ----- the rhythm of a life: a page of the year, and «live on to the next turn» ----- */
 function heroSnap(a) {
-  const B = a.bonds || {}, cnt = ks => Object.entries(B).filter(([id, b]) => S._a.has(+id) && ks.includes(b[0])).length;
-  return { y: Math.floor(S.tick / 360), w: a.wealth, rep: a.rep || 0, st: a.status, f: cnt(['friend', 'sworn', 'love', 'debt', 'mentor', 'pupil']), e: cnt(['enemy', 'rival']), bio: (a.bio || []).length, id: a.id };
+  const T = heroTies(a);
+  return { y: Math.floor(S.tick / 360), w: a.wealth, rep: a.rep || 0, st: a.status, f: T.friends.length, e: T.foes.length, bio: (a.bio || []).length, id: a.id };
 }
 function yearCard(a, s0) {
   const s1 = heroSnap(a), lines = (a.bio || []).filter(b => b[0] >= s0.y * 360 && b[0] < s1.y * 360).slice(-8);

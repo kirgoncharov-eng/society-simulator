@@ -17,7 +17,7 @@ function feastSeen(S, g, guests, kind, ev, pair) {
   H.feast = { g: g.id, kind, t: S.tick, guests: guests.filter(m => m && m.age >= 16).map(m => m.id).slice(0, 24), ev: ev && typeof ev === 'object' ? ev.id : ev || undefined };
   if (kind === 'wedding' && pair) H.feast.pair = pair.filter(Boolean).map(m => m.id); // Ш5: the gift to the young (58-scenes-ties)
 }
-const feastOwnHouse = (S, a) => { const g = S._g.get(a.group), h = g && houseOf(g, a.house); return !!(h && h.owner === a.id && !h.ruined); };
+const feastOwnHouse = (S, a) => ownRoof(S, a); // a husband's house is the wife's too: there is nothing left to vow
 sceneAdd({
   key: 'feast.boast', who: 'boaster', near: ['boaster'], cool: 60, p: 0.6, pKey: c => `${c.g}:${c.t}`, // not at every feast: a year has its quiet harvest
   when(S, a) {
@@ -56,21 +56,21 @@ sceneAdd({
   opts: [
     { id: 'a', label: 'Поднять чашу и пообещать внести {=v} зерна в общий амбар до {=dueG}', then: 'Это обет при всех. Сдержите — запомнят, нарушите — запомнят тоже.',
       do: [['vow', 'hero', 'host', { do: 'grain', v: '=vn' }, FEAST_VOW_DAYS], ['trustAll', '=wit', 'hero', 0.03]],
-      say: '{hero} поднимает чашу на пиру и при всех обещает {=vowText}' },
+      say: '{hero} {you?поднимает|поднимаете} чашу на пиру и при всех {you?обещает|обещаете} {=vowText}' },
     { id: 'b', label: 'Поклясться поставить свою избу до {=dueH}', then: 'Обет при всех. Изба встанет — обет сдержан сам.',
       need: (S, c, sc, a) => !feastOwnHouse(S, a),
       do: [['vow', 'hero', 'host', { do: 'house' }, FEAST_HOUSE_DAYS], ['trustAll', '=wit', 'hero', 0.03]],
-      say: '{hero} клянётся на пиру в «{=gname}» при всех {=vowText}' },
+      say: '{hero} {you?клянётся|клянётесь} на пиру в «{=gname}» при всех {=vowText}' },
     { id: 'c', label: 'Выпить ещё и сказать от души', then: 'Хмель может выручить, а может сказать за вас больше, чем вы хотели бы обещать.',
       roll: { p: 0.5,
-        win: [['trustAll', '=wit', 'hero', 0.05]], winSay: '{hero} говорит на пиру складно и смешно: за столом смеются и пьют за {hero.acc}',
-        lose: [['vow', 'hero', 'host', { do: 'grain', v: '=v2n' }, FEAST_VOW_DAYS]], loseSay: 'Хмель говорит за {hero.acc}: на пиру {hero?он|она} при всех обещает {=vowText}' } },
+        win: [['trustAll', '=wit', 'hero', 0.05]], winSay: '{hero} {you?говорит|говорите} на пиру складно и смешно: за столом смеются и пьют за {hero.acc}',
+        lose: [['vow', 'hero', 'host', { do: 'grain', v: '=v2n' }, FEAST_VOW_DAYS]], loseSay: 'Хмель говорит за {hero.acc}: на пиру {hero?он|она|вы} при всех {you?обещает|обещаете} {=vowText}' } },
     { id: 'd', label: 'Осадить {boaster.acc}: пусть сначала сделает, потом хвастает', then: 'Поддержит стол — хвастун потеряет лицо. Не поддержит — посмеются над вами.',
       roll: { p: (S, c, sc, a) => clamp(0.4 + ((a.rep || 0) - (S._a.get(sc.cast.boaster).rep || 0)) * 0.6, 0.15, 0.8),
-        win: [['rep', 'boaster', -0.03], ['rep', 'hero', 0.02], ['bond', 'boaster', 'hero', 'rival', '{hero?осадил|осадила} на пиру при всех', 0.35]],
-        winSay: '{hero} осаживает {boaster.acc} на пиру: стол смеётся над хвастуном',
+        win: [['rep', 'boaster', -0.03], ['rep', 'hero', 0.02], ['bond', 'boaster', 'hero', 'rival', '{hero?осадил|осадила|осадили} на пиру при всех', 0.35]],
+        winSay: '{hero} {you?осаживает|осаживаете} {boaster.acc} на пиру: стол смеётся над хвастуном',
         lose: [['rep', 'hero', -0.02], ['trust', 'boaster', 'hero', -0.05]],
-        loseSay: '{hero} пытается осадить {boaster.acc} на пиру, но смеются над {hero.ins}' } },
+        loseSay: '{hero} {you?пытается|пытаетесь} осадить {boaster.acc} на пиру, но смеются над {hero.ins}' } },
     { id: 'e', label: 'Слушать, как хвастают другие', then: '{boaster} даст обет при всех. Сдержит или нет — увидите.',
       do: [['vow', 'boaster', 'host', { do: 'grain', v: '=bvn' }, FEAST_VOW_DAYS, '=witH']],
       say: '{boaster} на пиру при всех {boaster?обещает|обещает} {=vowText}' }

@@ -57,6 +57,7 @@ function monasteryFor(S, g) {
 }
 // a devout person free to take vows: unmarried or widowed, with no small children at home, not the village's ruler
 function vowFree(S, g, a, mem) {
+  if (S.hero && willHero(S, a)) return false; // 58-will: he does not leave the world by a roll of the dice
   return a.age >= 18 && a.age < 58 && !a.spouse && a.id !== g.leader && !a.war && !a.pilgrim && a.faith === g.faith && (a.piety || 0) >= 0.75 && !mem.some(c => c.age < 14 && (c.father === a.id || c.mother === a.id));
 }
 /* ---------- starting the works (from jobs) ---------- */

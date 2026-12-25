@@ -9,6 +9,8 @@
 //   a loss by a voice may be turned into a village of his own; with fewer than three voices a hard chief drives him out.
 // Nothing here runs without the player's own beginning, so every other world stays byte for byte as it was.
 const WNC_VOICES = [6, 11], WNC_DAYS = 57, WNC_EARLY = 100, WNC_FRIENDS = [2, 4], WNC_GRAIN = 21, WNC_DUE = 90, WNC_FREE = 4, WNC_COOL = 1440, WNC_ONCE = 200, WNC_NUM = { 3: 'трое', 4: 'четверо', 5: 'пятеро', 6: 'шестеро' };
+const WNC_LENT = 180; // what was borrowed in winter is given back by the harvest
+const WNC_RIVER = 2880; // for eight years the night by the river is not forgotten
 // days of winter left (0 when it is not winter); days until the next one begins
 function wncLeft(S) { let d = 0; while (d < 200 && seasonOf(S.tick + d, S.climate) === 0) d++; return d; }
 function wncWait(S) { const ok = t => { let d = 0; while (d <= WNC_EARLY && seasonOf(t + d, S.climate) === 0) d++; return d >= WNC_DAYS && d <= WNC_EARLY; }; let n = 0; while (n < 400 && !ok(S.tick + n)) n++; return n; }
@@ -33,6 +35,13 @@ function wncKinds(S, g, L) {
   if (out.length === 1) out.push(['snow', 'Снег лёг рано и сразу по пояс.']);
   return out;
 }
+// what there is between them already: the first that is true
+function wncOwn(S, a, L) {
+  const R = S.hero.river, mine = (a.bonds && a.bonds[L.id] || [])[0], his = (L.bonds && L.bonds[a.id] || [])[0];
+  if (R && R.by === a.id && R.id === L.id && S.tick - R.t < WNC_RIVER) return 'river';
+  if ([mine, his].some(b => b === 'enemy' || b === 'rival')) return 'foe';
+  return mine === 'debt' ? 'owe' : his === 'debt' ? 'debt' : [mine, his].some(b => b === 'friend' || b === 'sworn') ? 'friend' : '';
+}
 // may the hero begin the winter against the chief? null: it is not his matter at all
 function winterCan(S) {
   const a = heroDeciding(S), g = a && a.group && S._g.get(a.group), L = g && g.home && !g.dead && wnA(S, g.leader);
@@ -48,9 +57,9 @@ function winterCan(S) {
   x.grain = clamp(Math.floor(a.wealth / 2), 0, WNC_GRAIN);
   const K = wncKinds(S, g, L), k = K.find(q => !last || q[0] !== last.kind) || K[0];
   x.kind = { key: k[0], ...WN_KIND[k[0]] }; x.because = k[1];
-  const whys = Object.keys(WN_WHY).filter(w => !last || w !== last.why); x.wkey = whys[(hash32(`повод|${S.seed}|${a.id}|${T.length}`) >>> 0) % whys.length];
+  const whys = Object.keys(WN_WHY).filter(w => !last || w !== last.why), own0 = wncOwn(S, a, L); x.wkey = own0 && !T.some(w => w.L === L.id && w.why === own0) ? own0 : whys[(hash32(`повод|${S.seed}|${a.id}|${T.length}`) >>> 0) % whys.length];
   const ret = vs.find(m => m.patron === L.id), W0 = { me: a.id, L: L.id, sex: a.sex, Lsex: L.sex };
-  x.told = wnT(S, WN_WHY[x.wkey](L, ret), L, W0);
+  x.told = wnT(S, wnWhy(x.wkey)(L, ret), L, W0);
   x.again = last && last.L === L.id && last.how !== 'win' ? 1 : 0; // he has tried it before: the chief is on his guard from the first day
   x.win = 'Вы станете вождём. Кому что обещали, тем придётся отдать до лета.';
   x.lose = `${L.name} вам этого не забудет. Если за вас встанут хотя бы ${WNC_NUM[wncSplit(x.need)] || wncSplit(x.need)}, вы сможете увести их и поставить свою деревню. Если меньше троих, вас могут выгнать.`;
@@ -112,6 +121,8 @@ const wncSplit = need => Math.max(3, need - 1);
 function wncEnd(S, W, how, yes, after, ev) {
   const a = wnA(S, W.me), L = wnA(S, W.L), g = S._g.get(W.g), T = S.hero && S.hero.winters, x = {}; if (T && T.length) T[T.length - 1].how = how;
   if (!a || !g) return x;
+  // what was borrowed in the hungry weeks is a word like any other, whoever is the chief in spring
+  x.loans = []; for (const id of wnVoters(S, W)) if (W.P[id].lent === 1) { W.P[id].lent = 2; if (oathGive(S, { k: 'grain', by: a.id, to: id, what: { v: WN_LEND }, due: S.tick + WNC_LENT })) x.loans.push(`${wnA(S, id).name}: вернуть ${fmtM(WN_LEND)} зерна до урожая`); }
   if (a.patron === W.L) a.patron = null; // nobody stays in the retinue of the one he stood against
   if (how === 'win') {
     for (const p of W.prom) if (!p.out && !p.kept && wnA(S, p.id)) { p.kept = 1; oathGive(S, { k: 'spring', by: a.id, to: p.id, what: { w: p.w, g: g.id }, due: S.tick + WNC_DUE }); }
@@ -150,12 +161,18 @@ function springOwner(S, o) {
   return g.members.map(id => wnA(S, id)).filter(m => m && m !== a && m !== b && wnGrown(m) && !kin(m, a) && !kin(m, b)).sort((p, q) => q.wealth - p.wealth || p.id - q.id)[0] || null;
 }
 const springTip = (S, o) => { const x = o.what.w === 'land' && springOwner(S, o); return x ? `Полосу придётся забрать у ${nameCase(x, 'genitive')}, и вам этого не простят` : SPRING[o.what.w].tip; };
-function springKeep(S, o, a, b) {
+// why the word can not be kept now, or '' (the question at the term offers only what can be done)
+function springBar(S, o, a) {
   const g = S._g.get(o.what.g);
-  if (!g || g.dead || g.leader !== a.id) return { ok: false, why: 'вы больше не вождь, и отдать это не в вашей власти' };
+  if (!g || g.dead || g.leader !== a.id) return 'вы больше не вождь, и отдать это не в вашей власти';
+  if (o.what.w !== 'seat') return '';
+  const x = (S.oaths || []).find(q => q !== o && q.k === 'spring' && q.what.w === 'seat' && q.by === a.id && q.what.g === g.id && q.st === 'kept'), m = x && wnA(S, x.to);
+  return m && m.group === g.id ? `это место уже занято: рядом с вами ${m.name}` : '';
+}
+function springKeep(S, o, a, b) {
+  const g = S._g.get(o.what.g), bar = springBar(S, o, a);
+  if (bar) return { ok: false, why: bar };
   if (o.what.w === 'seat') {
-    const x = (S.oaths || []).find(q => q !== o && q.k === 'spring' && q.what.w === 'seat' && q.by === a.id && q.what.g === g.id && q.st === 'kept'), m = x && wnA(S, x.to);
-    if (m && m.group === g.id) return { ok: false, why: `это место уже занято: рядом с вами ${m.name}` };
     b.patron = a.id; b.lastPatron = a.id; b.retG = g.id; b.status += 1; bump(b, a, 0.1);
     bio(S, b, 'retainer', `Садится по правую руку ${nameCase(a, 'genitive')}, нового вождя «${g.name}»`);
     oathEnd(S, o, 'kept', `${b.name} теперь правая рука вождя`); return { ok: true };

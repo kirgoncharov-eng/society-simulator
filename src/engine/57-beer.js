@@ -61,7 +61,8 @@ function beerAt(S, g, guests, kind, payer, ev, keep) {
   // over the cups one quarrel may be forgiven
   if (quarrels.length && rnd(S) < 0.12) {
     const [a, b, x] = quarrels[Math.floor(rnd(S) * quarrels.length)];
-    if (x[2] < 0.5) { x[2] *= 0.5; bump(a, b, 0.1); bump(b, a, 0.1); B.reconcile++; bio(S, a, 'reconcile', `На пиру (${BEER_KIND[kind]}) мирится с ${nameCase(b, 'instrumental')} за чаркой`, ev); }
+    if (x[2] < 0.5 && !(S.hero && willPeace(S, g, a, b, kind, ev))) { // 58-will: his own peace he makes himself
+      x[2] *= 0.5; bump(a, b, 0.1); bump(b, a, 0.1); B.reconcile++; bio(S, a, 'reconcile', `На пиру (${BEER_KIND[kind]}) мирится с ${nameCase(b, 'instrumental')} за чаркой`, ev); }
   }
   // a drunk fight: the more old quarrels and hot heads at the table, the likelier
   const hot = gs.filter(a => !(keep && keep.includes(a)) && a.sex === 'm' && a.age < 45 && a.ambition > 0.6 && (a.coop === undefined || a.coop < 0.45));
@@ -75,10 +76,12 @@ function beerAt(S, g, guests, kind, payer, ev, keep) {
   return ok;
 }
 function brawl(S, g, a, b, x, kind, ev) {
-  const B = beerStats(S); B.brawls++;
+  if (S.hero && willBrawl(S, g, a, b, x, kind, ev)) return; // «Без вас — не вы» (58-will): the hero is asked before the fists
   const kill = a.ambition > 0.6 && rnd(S) < 0.07;
-  const old = x && x[3] ? `старая ссора: ${b.name} ${x[3]}` : 'слово за слово';
-  const cause = x && x[5] && eventById(S, x[5]) ? [x[5]] : ev ? [ev] : undefined;
+  brawlDone(S, g, a, b, x && x[3] ? `старая ссора: ${b.name} ${x[3]}` : 'слово за слово', x && x[5] && eventById(S, x[5]) ? [x[5]] : ev ? [ev] : undefined, kind, kill);
+}
+function brawlDone(S, g, a, b, old, cause, kind, kill) {
+  const B = beerStats(S); B.brawls++;
   const what = kill ? `в хмельной драке убивает ${nameCase(b, 'accusative')}` : `затевает хмельную драку с ${nameCase(b, 'instrumental')}`;
   // a fight is a quiet record in the lives of the two; a killing goes to the chronicle
   const e = (kill ? log : note)(S, 'brawl', `${kind === 'tavern' ? `В корчме «${g.name}»` : `На пиру в «${g.name}» (${BEER_KIND[kind]})`} ${a.name} ${what}`, a.x, a.y, g.hue, {

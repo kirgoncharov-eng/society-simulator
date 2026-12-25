@@ -465,7 +465,7 @@ const CAMP_HUD = (() => {
       && typeof DAY_SCENE !== 'undefined' && typeof DAY_SCENE.forestHintAvailable === 'function'
       && DAY_SCENE.forestHintAvailable();
     const rival = typeof SIM.heroRival === 'function' ? SIM.heroRival(S) : null;
-    const rivalAlert = rival && !rival.quiet && rival.you && (rival.level === 'ready' || rival.level === 'near' || rival.split) ? rival : null;
+    const rivalAlert = rival && !rival.quiet && rival.you && (((rival.level === 'ready' || rival.level === 'near') && !rival.cool) || rival.split) ? rival : null;
     const fallInfo = typeof SIM.heroFall === 'function' ? SIM.heroFall(S) : null;
     const fallAlert = fallInfo && !fallInfo.gone && !fallInfo.nowYou ? fallInfo : null;
     const oathV = typeof oathHeroView === 'function' ? oathHeroView() : null;
@@ -525,7 +525,8 @@ const CAMP_HUD = (() => {
         </button>`);
       }
       if (rivalAlert) {
-        const rTxt = rivalAlert.level === 'ready'
+        const rTxt = rivalAlert.cool ? `${rivalAlert.name} может увести людей: ${rivalAlert.n}`
+          : rivalAlert.level === 'ready'
           ? `Переворот назрел: ${rivalAlert.name}`
           : `Претендент: ${rivalAlert.name} (${rivalAlert.n}/${rivalAlert.needN})`;
         pills.push(`<button type="button" class="ca-pill ca-rival" data-camp="rival:${rivalAlert.ch}" title="Показать претендента на карте и открыть его карточку">
