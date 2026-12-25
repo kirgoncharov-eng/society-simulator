@@ -6,6 +6,7 @@
 const GLOSS = [
   ['мера', 'мер(?:а|ы|у)?', 'Мера зерна', 'кормит одного взрослого месяц. Зерном здесь и едят, и платят.'],
   ['сход', 'сход(?:а|е|у|ом)?', 'Сход', 'общее собрание деревни: там судят, решают и выбирают старосту.'],
+  ['сходвождей', 'сход(?:а|е|у|ом)?', 'Сход вождей', 'собираются главы всех деревень острова. У каждой деревни один голос.'],
   ['вече', 'вече', 'Вече', 'собрание всех взрослых: в этой деревне решает оно, а не вождь.'],
   ['обет', 'обет(?:а|е|у|ом|ы|ов)?', 'Обет', 'обещание при всех. Сдержите — станут уважать, нарушите — запомнят надолго.'],
   ['вира', 'вир(?:а|у|ы|е|ой)', 'Вира', 'плата роду убитого, чтобы он не мстил.'],
@@ -58,7 +59,8 @@ function glossRender(box) {
   if (!modal || modal.dataset.gloss || !S || typeof heroOn !== 'function' || !heroOn()) return;
   modal.dataset.gloss = '1';
   askAboutRender(modal);
-  const text = modal.innerText || '', hit = GLOSS.filter(w => (glossSeen.get(w.id) || 0) < GLOSS_SHOW && w.re.test(text)).slice(0, 3);
+  const q = typeof CHOICE !== 'undefined' && CHOICE.open != null && (S.hero.asks || []).find(x => x.id === CHOICE.open), z = q && q.scene != null && S.scenes && S.scenes.open.find(s => s.id === q.scene), elder = !!z && z.key.startsWith('elder.'); // the chiefs' gathering is not the village's
+  const text = modal.innerText || '', hit = GLOSS.filter(w => w.id !== (elder ? 'сход' : 'сходвождей') && (glossSeen.get(w.id) || 0) < GLOSS_SHOW && w.re.test(text)).slice(0, 3);
   if (!hit.length) return;
   for (const w of hit) glossSeen.set(w.id, (glossSeen.get(w.id) || 0) + 1);
   const el = document.createElement('div');

@@ -55,6 +55,7 @@ sceneAdd({
       `сказанное за столом слышат ${Ho ? `${Ho.name} и ` : ''}ещё ${c.n} ${pl(c.n, 'человек', 'человека', 'человек')} — потом спросят`]; },
   opts: [
     { id: 'a', label: 'Поднять чашу и пообещать внести {=v} зерна в общий амбар до {=dueG}', then: 'Это обет при всех. Сдержите — запомнят, нарушите — запомнят тоже.',
+      need: (S, c) => !barnRich(S._g.get(c.g)), // nobody is thankful for a sack in a barn that is full to the roof
       do: [['vow', 'hero', 'host', { do: 'grain', v: '=vn' }, FEAST_VOW_DAYS], ['trustAll', '=wit', 'hero', 0.03]],
       say: '{hero} {you?поднимает|поднимаете} чашу на пиру и при всех {you?обещает|обещаете} {=vowText}' },
     { id: 'b', label: 'Поклясться поставить свою избу до {=dueH}', then: 'Обет при всех. Изба встанет — обет сдержан сам.',

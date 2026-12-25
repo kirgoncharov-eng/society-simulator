@@ -17,6 +17,9 @@ const CHIEF_FOE = 0.3;           // вражда с соседом, котору
 const CHIEF_GEN = { field: 'нового поля', granary: 'амбара', palisade: 'частокола', tower: 'вышки', fboat: 'лодки', workshop: 'мастерской', bath: 'бани', shrine: 'святилища' };
 const HER_BUILD = new Set(['tower', 'workshop', 'bath', 'fboat']); // «на неё»
 const CHIEF_BUILD_ORDER = ['field', 'granary', 'palisade', 'tower', 'fboat', 'workshop', 'bath', 'shrine'];
+// the barn is far from its bottom: such a village waits for no more fields or boats, and grain given to it is of no use
+const BARN_RICH = 0.6;
+const barnRich = g => g.treasury > g.members.length * 5 && g.treasury > BARN_RICH * storeCap(g);
 function chiefBuildNeed(S, g, k) {
   const n = g.members.length, se = seasonOf(S.tick, S.climate), th = g.threat || 0;
   if (k === 'field') return g.fields.length < Math.ceil(n / 2.2) + 1 && se !== 0 ? `полей ${g.fields.length} на ${n} ${eatersW(n)}` : '';
@@ -60,7 +63,7 @@ const leanStore = (g, season) => ((g.members.length <= 6 && g.treasury < g.membe
 function chiefNeeds(S, a, g) {
   const out = [], n = g.members.length, H = S.hero, T = H && H.task;
   // a low common store is no hunger by itself (it is shared out every month, and people eat at home): said is what it does
-  const lean = leanStore(g, seasonOf(S.tick, S.climate));
+  const lean = leanStore(g, seasonOf(S.tick, S.climate)), rich = barnRich(g);
   if (g.treasury < n * 1.5) {
     const bare = g.members.filter(id => { const m = S._a.get(id); return m && m.id !== a.id && m.wealth < 1; }).length;
     if (bare || lean) out.push({ k: 'bread', text: `в общем ${g.granary ? 'амбаре' : 'запасе'} ${measN(g.treasury)} на ${n} ${eatersW(n)}${bare ? `, а дома пусто у ${bare} ${pl(bare, 'человека', 'человек', 'человек')}` : ''}${lean ? `${bare ? '; ' : ': '}пока он так мал, стройки стоят` : ''}` });
@@ -77,7 +80,7 @@ function chiefNeeds(S, a, g) {
   if (foe) out.push({ k: 'peace', g: foe.id, text: `с «${foe.name}» ${hostWord(fh)}` });
   const B = H && H.build && H.build.g === g.id ? H.build : null; // what he has already ordered is not waited for
   for (const k of CHIEF_BUILD_ORDER) {
-    if (B && B.k === k) continue;
+    if (B && B.k === k || rich && (k === 'field' || k === 'fboat')) continue; // a full barn asks for no more fields
     const why = chiefBuildNeed(S, g, k);
     if (why && chiefSiteSee(S, g, k)) out.push({ k, build: true, text: why });
   }
@@ -169,7 +172,7 @@ const chiefGift = g => Math.round(Math.min(4, Math.max(1, g.treasury * 0.08)) * 
 // how much he would give to the common granary now, 0 if he cannot
 function chiefGive(S, a, g) {
   const H = S.hero;
-  if (!a || !g || g.leader !== a.id || a.wealth < CHIEF_GIVE_MIN || S.tick - (H.giveT ?? -1e9) < CHIEF_GIVE_COOL) return 0;
+  if (!a || !g || g.leader !== a.id || a.wealth < CHIEF_GIVE_MIN || barnRich(g) || S.tick - (H.giveT ?? -1e9) < CHIEF_GIVE_COOL) return 0;
   return Math.round(Math.min(a.wealth - 2, Math.max(3, g.members.length * 0.5)) * 10) / 10;
 }
 
@@ -203,7 +206,7 @@ function giveCmd(S, o) {
   if (!g || !g.home || g.leader !== a.id) return { ok: false, why: 'в общий амбар от себя даёт глава' };
   // as much as the card said, if he still has it: the village may have grown by a mouth since morning
   const can = chiefGive(S, a, g), v = can && o.v > 0 ? Math.min(o.v, Math.round((a.wealth - 2) * 10) / 10) : can;
-  if (!(v > 0)) return { ok: false, why: a.wealth < CHIEF_GIVE_MIN ? `у вас меньше ${CHIEF_GIVE_MIN} мер` : 'вы уже давали в этом месяце' };
+  if (!(v > 0)) return { ok: false, why: a.wealth < CHIEF_GIVE_MIN ? `у вас меньше ${CHIEF_GIVE_MIN} мер` : barnRich(g) ? 'общий амбар и так полон: лишнее в нём только портится' : 'вы уже давали в этом месяце' };
   a.wealth -= v; g.treasury += v; g.grain = (g.grain || 0) + v; H.giveT = S.tick;
   const n = g.members.length, hungry = g.treasury - v < n * 1.5;
   for (const id of g.members) {
@@ -241,7 +244,7 @@ function chiefAim(S, a, g, out, push) {
   const sore = need.some(x => x.k === 'unrest') || (ruling && unhappy(S, g) >= Math.max(2, (n - 1) * CHIEF_UNREST));
   const rp = R && !R.quiet && S._a.get(R.ch) || a, rv = R && !R.quiet && R.you && R.n > 0 ? R.cool ? (R.level === 'far' && !R.split ? '' : ` ${R.name} не ${fem(rp, 'смирился', 'смирилась')}: за ${fem(rp, 'ним', 'ней')} ${R.n} из ${R.of}. Деревня недавно выбирала, и ещё ${R.wait} нового вождя искать не станет: время переубедить людей есть.${R.split ? ` Но ${fem(rp, 'он', 'она')} может увести своих.` : ''}`)
     : ` ${R.name} метит на ваше место: за ${fem(rp, 'ним', 'ней')} ${R.n} из ${R.of}.` : '';
-  out.block = `Сейчас: ${now}.${wait.length ? ` Деревня ждёт: ${wait.slice(0, 2).map(x => x.text).join('; ')}.` : ' Деревня ничего не просит.'}`
+  out.block = `Сейчас: ${now}.${wait.length ? ` Деревня ждёт: ${wait.slice(0, 2).map(x => x.text).join('; ')}.` : barnRich(g) ? ` Деревня сыта: в ${g.granary ? 'амбаре' : 'запасе'} ${measN(Math.round(g.treasury))} на ${n} ${eatersW(n)}.` : ' Деревня ничего не просит.'}`
     + `${gw && (sore || !rv) ? ` Ропщет ${grumble.name}: ${gw[0]}.` : ''}`
     + `${sore && H.share === 'low' && g.take > SHARE_LVL.low + 0.03 ? ` Свою долю вы уже убавили: она снижается от месяца к месяцу.` : ''}${rv}`;
   // who is against him (разбор 3): the avenger first, and whether he would take blood money

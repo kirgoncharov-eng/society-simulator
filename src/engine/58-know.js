@@ -57,6 +57,7 @@ function heroDay(S) {
   }
   findDay(S); // КМ11.3: a place is known once the hero has been there
   builtDay(S); // КМ11.4: what he ruled, and the villages as he saw them this year
+  elderDay(S); // «Старший на острове» (58-elder): walks to other chiefs, the rival's moves, the gathering
   unionDay(S); // КМ12.1: the treaty's shares, the store, who leaves
 }
 // ИВ1 «Вы в летописи»: the family moments the chronicle does not keep — a child born, a child dead, a husband, a wife

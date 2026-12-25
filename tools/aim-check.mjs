@@ -81,7 +81,8 @@ function check(S, a, seed, tot) {
     assert.ok(!BAD.test(all), `${at} ${A.key}: «${all}»`);
     assert.ok(A.acts.length <= 3, `${at} ${A.key}: ${A.acts.length} deeds`);
     assert.ok(A.block || A.note || A.key === 'free', `${at} ${A.key}: nothing stands in the way and no reason`);
-    if (!A.acts.length) tot.none++; else if (A.acts.length >= 2) tot.two++;
+    if (A.key === 'elder') tot.one = (tot.one || 0) + 1; // one deed by design: to call the chiefs; the road to each of them is asked by a question (elder-check)
+    else if (!A.acts.length) tot.none++; else if (A.acts.length >= 2) tot.two++;
     for (const id of A.who || []) assert.ok(S._a.has(id), `${at} ${A.key}: names the dead ${id}`);
     if (A.key !== 'road' && A.key !== 'free') assert.ok(A.open.some(o => o.key === A.key), `${at}: «${A.key}» is not among the open aims`);
     // 2. the numbers are the engine's
@@ -169,11 +170,11 @@ for (let i = 0; i < ISL; i++) {
   console.log(`  разбор 2: «${H.title}»: ${H.block}`);
 }
 const keys = Object.entries(tot.keys).map(([k, n]) => `${k} ${n}`).join(', ');
-console.log(`aim: ${tot.heroes} героев; карточек ${tot.cards} (${keys}); с 2–3 делами ${Math.round(100 * tot.two / tot.cards)} %, без дел ${tot.none}; дел отдано на пробу ${tot.orders} (ушло за ночь ${tot.drift}), угроз с делом ${tot.threats}; числа сверены: сход ${tot.power}, брёвна ${tot.roof}, сватовство ${tot.spouse}, хлеб ${tot.bread || 0}${OLD ? '; мир побайтно как в старой сборке' : ''}`);
+console.log(`aim: ${tot.heroes} героев; карточек ${tot.cards} (${keys}); с 2–3 делами ${Math.round(100 * tot.two / (tot.cards - (tot.one || 0)))} %, без дел ${tot.none}; дел отдано на пробу ${tot.orders} (ушло за ночь ${tot.drift}), угроз с делом ${tot.threats}; числа сверены: сход ${tot.power}, брёвна ${tot.roof}, сватовство ${tot.spouse}, хлеб ${tot.bread || 0}${OLD ? '; мир побайтно как в старой сборке' : ''}`);
 for (const l of tot.lines) console.log(`  ${l}`);
 assert.ok(tot.keys.roof && tot.keys.power && tot.keys.spouse, 'too few aims to check');
 assert.ok(tot.drift <= tot.orders * 0.05, `${tot.drift} deeds of ${tot.orders} were gone by the dawn`);
-assert.ok(tot.two / tot.cards >= 0.5, `only ${Math.round(100 * tot.two / tot.cards)} % of the cards have two deeds or more`);
+assert.ok(tot.two / (tot.cards - (tot.one || 0)) >= 0.5, `only ${Math.round(100 * tot.two / (tot.cards - (tot.one || 0)))} % of the cards have two deeds or more`);
 
 if (process.argv.includes('--page')) {
   const { chromium } = require('playwright');

@@ -70,6 +70,9 @@ const OATH_KINDS = {
   // giver's death by the split of his store (60-step, testamentShares); taken back openly, it is broken
   testament: { word: 'завещание', group: 'testament', ready: true, cmd: false, inh: 'none',
     text: (S, o) => `оставить ${nameCase(personOf(S, o.to) || { name: '?' }, 'dative')} большую часть своего добра` },
+  // «Старший на острове» (58-elder): what a chief promised another village out of his own; given and ended only by the scenes
+  barn: { word: 'слово вождя', group: 'power', ready: true, cmd: false, inh: 'none',
+    text: (S, o) => `прислать в «${(S._g.get(o.what.g) || {}).name || o.what.gn}» ${fmtM(o.what.v)} зерна до ${dateTo(o.due, S.climate)}` },
   ban: { word: 'запрет', group: 'ban', ready: false, step: 'обычаи' },
   // Ш3. A confidence belongs to the speaker, not to their heir.
   silence: { word: 'слово молчать', group: 'secret', ready: true, inh: 'none',

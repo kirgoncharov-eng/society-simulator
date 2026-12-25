@@ -160,6 +160,8 @@ body.flat #cv:active{cursor:grabbing}
 .v3lab .l3 small{margin-top:2px;font:500 10px/1.1 Inter,system-ui,sans-serif;color:rgba(240,232,216,.88)}
 :root[data-theme=light] .v3lab .l3 small{color:rgba(36,30,22,.85)}
 .v3lab .l3 small.sick{color:#98c47a;font-weight:600}
+.v3lab .l3 small.el{display:table;margin:2px auto 0;padding:1px 8px;border-radius:999px;background:rgba(252,247,234,.94);color:#5b4a33;font-weight:700;text-shadow:none}
+.v3lab .l3 small.el.is-good{background:#e2edd4;color:#2f5a1f}.v3lab .l3 small.el.is-bad{background:#f3dad1;color:#8a2f1a}
 .v3lab .l3way{display:inline-flex;align-items:center;gap:4px;font:400 11px/1.15 Inter,system-ui,sans-serif;color:rgba(245,238,226,.9);letter-spacing:.01em;transform-origin:center center}
 :root[data-theme=light] .v3lab .l3way{color:rgba(29,33,31,.9)}
 .v3lab .l3way-tribute{color:rgba(158,176,196,.72);font-size:10.5px}
@@ -1690,6 +1692,13 @@ body.clean-hud .camp-aim,body.exp .camp-aim,body.atl .camp-aim,body.title-screen
 .aim-block b{color:#7a4b12}
 .aim-block .evlink{display:inline;min-height:0;padding:0;margin:0;border:0;background:none;box-shadow:none;font:inherit;font-weight:600;color:#6b3f0c;text-decoration:underline;text-decoration-color:rgba(107,63,12,.4);text-underline-offset:2px;cursor:pointer}
 .aim-block .evlink:hover{color:#3d2306;text-decoration-color:currentColor}
+.aim-rows{list-style:none;margin:6px 0;padding:0;display:grid;gap:5px}
+.aim-row{padding:5px 8px;border-left:3px solid rgba(154,114,54,.45);border-radius:0 8px 8px 0;background:rgba(154,114,54,.07);font-size:12.5px;line-height:1.35}
+.aim-row p{margin:0}.aim-row small{display:block;font-size:12px;color:#6a5638}
+.aim-row.is-good{border-left-color:#4f7d3a}.aim-row.is-good b{color:#3b6428}
+.aim-row.is-bad{border-left-color:#b04a2c}.aim-row.is-bad b{color:#8a2f1a}
+.aim-row .evlink{display:inline;min-height:0;padding:0;margin:0;border:0;background:none;box-shadow:none;font:inherit;font-weight:600;color:#6b3f0c;text-decoration:underline;text-decoration-color:rgba(107,63,12,.4)}
+.aim-row .ca-opt{margin-top:4px;min-height:26px;padding:3px 9px;font-size:12px}
 .aim-note{margin:5px 0;font-size:12px;color:#6a5638;font-style:italic}
 .aim-acts{margin-top:7px}
 .aim-threats{margin-top:8px;padding-top:6px;border-top:1px solid rgba(154,114,54,.26)}
