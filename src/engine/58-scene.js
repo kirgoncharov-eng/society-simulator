@@ -282,7 +282,7 @@ function sceneDo(S, sc, eff) {
     else if (k === 'vow') {
       // ['vow', by, to, {do, v?}, days, '=witnesses' (c.wit by default)]: a vow before the scene's witnesses into the register of words
       const A = P(e[1]), B = P(e[2]); if (!A || !B) continue;
-      const w = e[3], what = { do: w.do, g: sc.g }; if (w.v !== undefined) what.v = sceneVal(sc, w.v); if (w.at) what.at = w.at; // at: where it was vowed (feast by default)
+      const w = e[3], what = { do: w.do, g: sc.g }; if (w.v !== undefined) what.v = sceneVal(sc, w.v); if (w.at) what.at = w.at; for (const f of ['b', 'nick', 'nickA', 'acc']) if (w[f] !== undefined) what[f] = sceneVal(sc, w[f]); // b…: a beast (58-woods); at: where it was vowed (feast by default)
       const o = oathGive(S, { k: 'vow', by: A.id, to: B.id, what, due: S.tick + sceneVal(sc, e[4]), wit: (sceneVal(sc, e[5] || '=wit') || []).filter(id => id !== A.id && id !== B.id && S._a.has(id)) });
       if (o) { sc.c.vow = o.id; sc.c.vowText = oathText(S, o); }
     } else if (k === 'store') { // ['store', A, v]: A gives v grain to the common store of the scene's village
@@ -316,6 +316,7 @@ function sceneDo(S, sc, eff) {
     else if (k === 'crown') crownDo(S, sc, e[1]); // ['crown', mode]: what becomes of the one who was chief before the hero (58-scenes-crown)
     else if (k === 'lean') { const C = elderOf(S), id = sceneId(S, sc, e[1]); if (C) elderLean(S, C, C.V.find(v => v.id === id), sceneVal(sc, e[2]), e[3]); } // ['lean', role, d, why]: how a chief stands on the choice of the elder (58-scenes-elder)
     else if (k === 'elder') elderDo(S, sc, e[1], e[2]);
+    else if (k === 'woods') woodsDo(S, sc, e[1], e[2], e[3]); // ['woods', mode, x]: the forest and what it remembers (58-woods)
     else if (k === 'barn') barnDo(S, sc, e[1]); // ['barn', mode]: the grain of the common store goes where the chief said (58-scenes-store)
     else if (k === 'swan') swanEnd(S, sc, e[1]); // ['swan', mode]: the black swan ends the way the hero chose (Ш6, 58-chronicler)
     else if (k === 'oathDue') { const o = oathById(S, sceneVal(sc, e[1])); if (o) oathDelay(S, o, sceneVal(sc, e[2])); }

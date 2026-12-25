@@ -28,7 +28,7 @@ function echoKin(S, a) {
 // the context every vow scene shares
 function echoVow(S, a, o) {
   const g = S._g.get(o.what.g);
-  return { vow: o.id, vowText: oathText(S, o), grain: o.what.do === 'grain' ? 1 : 0, vn: o.what.v || 0, v: o.what.v ? fmtM(o.what.v) : '',
+  return { vow: o.id, vowText: oathText(S, o), grain: o.what.do === 'grain' ? 1 : 0, lack: vowLack(o), vn: o.what.v || 0, v: o.what.v ? fmtM(o.what.v) : '',
     have: fmtM(Math.max(0, a.wealth)), shortN: o.what.do === 'grain' ? echoShort(a, o) : 0, gname: g ? g.name : '', due: dateTo(o.due, S.climate), ev: o.ev,
     witNames: o.wit.map(id => S._a.get(id)).filter(Boolean).map(m => m.name).slice(0, 4).join(', ') };
 }
@@ -46,7 +46,7 @@ sceneAdd({
   need: echoOpen,
   prep(S, c) { S.scenes.mem[`morning:${c.vow}`] = 1; },
   title: '{kin} не {kin?спал|спала}: ждал{kin?|а} вас с пира',
-  why: (S, c) => [`вчера при всех вы обещали ${c.vowText}`, c.grain ? `у вас ${c.have}${c.shortN ? `, до обещанного не хватает ${fmtM(c.shortN)}` : ', зерна хватает'}` : 'своей избы у вас пока нет',
+  why: (S, c) => [`вчера при всех вы обещали ${c.vowText}`, c.grain ? `у вас ${c.have}${c.shortN ? `, до обещанного не хватает ${fmtM(c.shortN)}` : ', зерна хватает'}` : c.lack,
     'обет слышали свидетели: забрать его назад — опозориться'],
   opts: [
     { id: 'a', label: 'Признаться: {hero?обещал|обещала|обещали} сгоряча', then: 'Честность дома ценят. Обет остаётся обетом.',
@@ -80,7 +80,7 @@ sceneAdd({
   need: echoOpen,
   prep(S, c) { S.scenes.mem[`doubt:${c.vow}`] = 1; },
   title: '{wit} при людях спрашивает, помните ли вы свой обет',
-  why: (S, c) => [`на пиру вы обещали ${c.vowText}`, c.grain ? `у вас ${c.have}` : 'своей избы у вас пока нет', 'на пиру {wit} сидел{wit?|а} за тем же столом'],
+  why: (S, c) => [`на пиру вы обещали ${c.vowText}`, c.grain ? `у вас ${c.have}` : c.lack, 'на пиру {wit} сидел{wit?|а} за тем же столом'],
   opts: [
     { id: 'a', label: 'Внести обещанное сейчас, при всех', then: 'Обет будет сдержан раньше срока.',
       need: (S, c, sc, a) => c.grain && a.wealth >= c.vn,

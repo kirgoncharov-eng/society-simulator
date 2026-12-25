@@ -44,7 +44,7 @@ function chronPace(S, a) {
   if (t - C.heavy < CHRON_QUIET) return { hold: 'quiet', thirst: false };
   if (Z && Z.done.filter(sc => t - sc.t < CHRON_DENSE).length + Z.open.length >= 2) return { hold: 'dense', thirst: false };
   // a tale around the hero needs room for its steps (Ш8): the village asks less while it goes
-  if (Z && Z.done.filter(sc => t - sc.t < 360).length + Z.open.length >= CHRON_YEAR - taleRoom(S)) return { hold: 'full', thirst: false };
+  if (Z && Z.done.filter(sc => t - sc.t < 360 && !sc.work).length + Z.open.length >= CHRON_YEAR - taleRoom(S)) return { hold: 'full', thirst: false };
   const last = Z && Z.last > -1e8 ? Z.last : S.hero.since || 0;
   return { hold: '', thirst: t - last >= CHRON_THIRST };
 }

@@ -331,6 +331,7 @@ function willResolve(S, a, x, opt, late, said) {
   }
   if (x.what === 'faith') {
     if (!g || g.faith !== x.fid) return gone; if (opt === 'go') { joinFaith(S, a, x.fid, 'village', x.ev && eventById(S, x.ev) ? x.ev : undefined); return said('Вы стояли со всеми и повторяли новые слова. К третьему разу запомнили'); }
+    sceneState(S).mem.faithAlone = { by: a.id, g: g.id, f: a.faith, t: S.tick }; // the village may come back to it (58-scenes-woods, faith.back)
     a.piety = Math.min(1, (a.piety || 0.4) + 0.2); return said('Вы остались при своём. Никто ничего не сказал, и это было слышно');
   }
   if (x.what === 'cast') {
@@ -458,7 +459,7 @@ function willStage(S, what, sub) {
   else if (what === 'affair') { const o = mate.find(m => m.group === g.id) || mate[0]; willAffair(S, o, a, [a.spouse, o.spouse].filter(Boolean)); }
   else if (what === 'law') willLaw(S, g, a, sub, { kind: 'mezha', outcome: Object.keys(CASE_LABEL.mezha || {})[0], g: far.id, from: far.name, old: other[0] && other[0].name, out: 3, n: 2, creds: other[0] && other[0].name, keep: other[0] && other[0].name });
   else if (what === 'crown') willCrown(S, g, a, other[0], 0.6, { name: 'Старый глава' }, null);
-  else if (what === 'march') { const w = { id: S.warId++, att: g.id, def: far.id, phase: 'march', t: S.tick, fighters: [a, ...other.slice(0, 3)].map(m => m.id), pa: 1, pd: 1, oddsE: 0.5, oddsR: 0.5 }; S.wars.push(w); for (const id of w.fighters) S._a.get(id).war = w.id; willMarch(S, w, g, far, L); }
+  else if (what === 'march') startWar(S, g, { B: far, fighters: [a, ...other.slice(0, 3)], pa: 1, pd: 1, odds: 0.5, oddsR: 0.5 }, L, false); // the world's own door: the question must come from it
   else if (what === 'betrayed' && sp) { const o = other.find(m => m.sex === a.sex && !kin(m, a)) || mate[0]; if (o && o.sex === a.sex) { const ev = openSecret(S, 'affair', `${sp.name} встречается с ${nameCase(o, 'instrumental')}`, a.x, a.y, g.hue, [sp, o], [sp, o], { gs: [g.id], betrayed: [a.id] }), tl = other.find(m => m !== o) || L; willBetrayed(S, ev, a, tl, sp, o); } }
   else if (what === 'thief' && L === a) { const th = S.agents.find(m => m.group !== g.id && m.age >= 16 && m.group), ev = openSecret(S, 'theft', `${th.name} крадёт зерно`, a.x, a.y, g.hue, [th], [th], { gs: [g.id], victimG: g.id, amount: 3 }); willThief(S, ev, a, other[0], th, g); }
   else if (what === 'peace') { const o = other[0]; bond(S, a, o, 'rival', 'старая межа', 0.4); bond(S, o, a, 'rival', 'старая межа', 0.4); willPeace(S, g, a, o, 'feast', null); }

@@ -15,7 +15,6 @@ const CASE_P = 0.07;        // the daily chance once the gap has passed
 const CASE_MAX = 2;         // cases in one season
 const CASE_COOL = 360;      // the same case does not come again within a year (a big beast: half a year)
 const CASE_SAME = 360 * 3;  // КМ8: the same request from the same person (or village) — not again for three years
-const BEAST = [['медведь-шатун', 'медведя', 5, 0.25], ['кабан', 'кабана', 3, 0.4], ['кабан', 'кабана', 3, 0.4], ['лось', 'лося', 4, 0.35]];
 // a quarrel is heard from both sides: without that the choice was a coin («о меже» and two names). crop — only with fields
 const QUARREL = [
   { crop: 1, t: 'о меже: где кончается чужое поле', say: (p, q) => [`${p.name}: «Межа была у берёзы»`, `${q.name}: «Берёзу ${fem(p, 'он сам', 'она сама')} и пересадил${fem(p, '', 'а')}»`] },
@@ -119,52 +118,10 @@ const CASES = {
     S.hero.logs = (S.hero.logs || 0) + 1.5; return `вы тайком навозили полтора воза из леса «${o.name}»`;
   } },
   /* ---- the hunt ---- */
-  bigGame: { on: ['hunt'], cool: 180, make(S, a, g, T) {
-    const b = BEAST[seasonOf(S.tick, S.climate)];
-    return { urgent: 1, days: 2, beast: seasonOf(S.tick, S.climate), title: `Свежий след: ${b[0]}`, def: 'b',
-      why: [`${b[0]} — мяса на всю зиму`, 'одному брать опасно', energyWord(a)],
-      opts: [['a', `Идти по следу`, `${plainOdds(clamp(b[3] + 0.4 * a.skill * a.energy, 0, 1)).replace(/^./, c => c.toUpperCase())}. Повезёт — вам ${fmtM(b[2] * 0.6)} мяса, ещё ${fmtM(b[2] * 0.4)} в общий амбар, и слава хорошего охотника. Не повезёт — вас ранят.`], ['b', 'Не связываться', 'Останетесь целы и без добычи.']] };
-  }, run(S, a, g, T, x, opt) {
-    const b = BEAST[x.beast] || BEAST[1];
-    if (opt === 'b') return `вы не пошли по следу: ${b[0]} ушёл`;
-    if (rnd(S) < b[3] + 0.4 * a.skill * a.energy) {
-      a.wealth += b[2] * 0.6; addStock(g, 'food', b[2] * 0.4); T.got += b[2] * 0.6; a.rep = Math.min(1, (a.rep || 0) + 0.04); a.status += 1;
-      bio(S, a, 'hunt', `Берёт ${b[1]} — мяса хватит на всю зиму`);
-      return `вы взяли ${b[1]}`;
-    }
-    a.energy = Math.max(0.1, a.energy - 0.3); bio(S, a, 'hurt', `Ранен${fem(a, '', 'а')} на охоте: ${b[0]} ушёл`);
-    return `${b[0]} ушёл, а вы ранены`;
-  } },
-  poachers: { on: ['hunt'], make(S, a, g, T) {
-    const o = neighbourVillage(S, g, 420); if (!o) return null;
-    const z = pickOne(S, o.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16 && m.sex === 'm')); if (!z) return null;
-    return { who: z.id, g2: o.id, title: `На ваших угодьях охотники из «${o.name}»`, def: 'c',
-      why: [`${z.name} с товарищами ставит силки там, где ходите вы`, `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
-      opts: [['a', 'Поделиться угодьями', `Добычи будет меньше, зато ${z.name} — друг, а с «${o.name}» мир.`],
-        ['b', 'Прогнать', `Своя земля — своя. ${z.name} станет недругом, в «${g.name}» вас похвалят.`],
-        ['c', 'Сделать вид, что не заметили', 'Без ссоры, но зверя станет меньше.']] };
-  }, run(S, a, g, T, x, opt) {
-    const z = S._a.get(x.who), o = S._g.get(x.g2);
-    if (opt === 'a') { T.luck = (T.luck || 1) * 0.85; if (z) bond(S, z, a, 'friend', `${a.name} поделил${fem(a, 'ся', 'ась')} угодьями`, 0.5); if (o) hostAdd(S, g, o, -0.05); return `вы поделились угодьями с ${z ? ins(z) : 'чужими'}`; }
-    if (opt === 'b') { if (z) bond(S, z, a, 'rival', `${a.name} прогнал${fem(a, '', 'а')} с угодий`, 0.5); if (o) hostAdd(S, g, o, 0.06); for (const m of caseAdults(S, g, a)) if (rnd(S) < 0.4) bump(m, a, 0.04); return `вы прогнали охотников «${o ? o.name : ''}»`; }
-    T.luck = (T.luck || 1) * 0.75; return 'чужие охотники выбили вашего зверя';
-  } },
-  blizzard: { on: ['hunt', 'roof'], make(S, a, g, T) {
-    if (seasonOf(S.tick, S.climate) !== 0 && S.weather?.kind !== 'storm') return null;
-    const risk = Math.min(1, (T.got || 0) * 0.3);
-    const loadLine = risk >= 0.05
-      ? (T.k === 'hunt'
-        ? `риск потерять ношу: до ${fmtM(risk)} добычи`
-        : `риск бросить в лесу до ${String(Math.round(risk * 10) / 10).replace('.', ',')} воза брёвен`)
-      : 'ноша пока невелика';
-    return { urgent: 1, days: 1, title: seasonOf(S.tick, S.climate) === 0 ? 'Метель застала вас в лесу' : 'Буря застала вас в лесу', def: 'b',
-      why: [energyWord(a), 'до деревни полдня пути', loadLine],
-      opts: [['a', 'Переждать у костра', 'Добыча и брёвна при вас, но ночь в лесу отнимет силы.'], ['b', 'Бросить всё и идти домой', 'Будете целы, но день пропадёт, а ношу придётся бросить в лесу.']] };
-  }, run(S, a, g, T, x, opt) {
-    if (opt === 'a') { a.energy = Math.max(0.1, a.energy - 0.12); return 'вы пересидели непогоду в лесу'; }
-    const lost = Math.min(1, T.got * 0.3); T.got -= lost; if (T.k === 'hunt') a.wealth -= lost; else S.hero.logs = Math.max(0, (S.hero.logs || 0) - lost);
-    return 'вы вернулись домой, а ношу бросили в лесу';
-  } },
+  // «Лес помнит» (58-woods): a big beast, hunters from another village, a voice in the blizzard are scenes: they remember
+  bigGame: { on: ['hunt'], cool: 200, open: (S, a, g) => woodsWork(S, a, g, (woodsBeast(S, g) || {}).seen ? 'woods.again' : 'woods.track') },
+  poachers: { on: ['hunt'], open: (S, a, g) => woodsWork(S, a, g, 'woods.guests') },
+  blizzard: { on: ['hunt', 'roof'], open: (S, a, g) => woodsWork(S, a, g, 'woods.storm') },
   /* ---- the gatherings ---- */
   rivalSuitor: { on: ['court'], make(S, a, g, T) {
     const fav = (T.who || []).map(id => S._a.get(id)).filter(o => o && !o.spouse).sort((p, q) => (q.trust[a.id] || 0) - (p.trust[a.id] || 0))[0];
@@ -234,14 +191,20 @@ const CASES = {
     a.rep = Math.min(1, (a.rep || 0) + 0.05); bump(o, a, 0.1); return `вы ничего не взяли с ${gnC(o)}, о вас добрая молва`;
   } },
   leaderGrumble: { on: ['help', 'hunt'], make(S, a, g, T) {
-    const L = S._a.get(g.leader); if (!L || L === a || T.days < 30 || (L.trust[a.id] || 0) > 0.05) return null;
-    return { who: L.id, title: `${homeHead(a, L, 'староста')} ${fem(L, 'недоволен', 'недовольна')} вами`, def: 'b',
-      why: [T.k === 'hunt' ? 'вы промышляете для себя, а не на общину' : 'вы работаете на чужой двор, а не на общину', trustLine(a, L)],
-      opts: [['a', 'Вернуться на общину', 'Староста смягчится. Ваше дело на этот сезон кончено.'], ['b', 'Стоять на своём', 'Сезон ваш, но староста запомнит.']] };
+    const L = S._a.get(g.leader), H = S.hero; if (!L || L === a || T.days < 30 || (L.trust[a.id] || 0) > 0.05) return null;
+    const n = H.grumble && H.grumble.L === L.id ? H.grumble.n : 0; if (n && H.grumble.deal && S.tick - H.grumble.t < CASE_SAME) return null; // he pays his part: nothing to grumble at
+    const v = T.k === 'hunt' ? Math.round(clamp(T.got / 3, 0.5, 3) * 10) / 10 : 0;
+    return { who: L.id, v, title: n ? `${homeHead(a, L, 'староста')} снова ${fem(L, 'недоволен', 'недовольна')} вами, и теперь при людях` : `${homeHead(a, L, 'староста')} ${fem(L, 'недоволен', 'недовольна')} вами`, def: 'b',
+      why: [T.k === 'hunt' ? 'вы промышляете для себя, а не на общину' : 'вы работаете на чужой двор, а не на общину', n ? 'в прошлый раз вы остались при своём' : '', trustLine(a, L)].filter(Boolean),
+      opts: [['a', 'Вернуться на общину', 'Ваше дело на этот сезон кончено.', { now: [[`${L.name} станет доверять вам больше`, 'good']], odds: '', win: [], lose: [] }],
+        ...(v && a.wealth >= v ? [['c', `Договориться: треть добычи — в общий амбар, ${fmtM(v)}`, `Охотитесь дальше. ${L.name} три года об этом не заговорит.`, { now: [[`−${fmtM(v)} мяса`, 'pay'], [`${L.name} станет доверять вам больше`, 'good']], odds: '', win: [], lose: [] }]] : []),
+        ['b', 'Стоять на своём', n ? 'Сезон ваш. Но слушали этот разговор многие.' : 'Сезон ваш, но староста запомнит.', { now: [[`${L.name} станет доверять вам меньше`, 'bad'], ...(n ? [['люди осудят', 'bad']] : [])], odds: '', win: [], lose: [] }]] };
   }, run(S, a, g, T, x, opt) {
-    const L = S._a.get(x.who); if (!L) return '';
+    const L = S._a.get(x.who), H = S.hero; if (!L) return '';
+    const n = H.grumble && H.grumble.L === L.id ? H.grumble.n : 0; H.grumble = { L: L.id, n: opt === 'b' ? n + 1 : n, t: S.tick, ...(opt === 'c' && { deal: 1 }) };
     if (opt === 'a') { bump(L, a, 0.08); T.k = 'serve'; a.htask = 'serve'; heroTaskJob(S, g); return `по слову ${gnC(L)} вы вернулись на общую работу`; }
-    bump(L, a, -0.1); return `вы не послушали старосту ${acc(L)}`;
+    if (opt === 'c' && a.wealth >= x.v) { a.wealth -= x.v; T.got = Math.max(0, T.got - x.v); addStock(g, 'food', x.v); bump(L, a, 0.12); return `вы отнесли треть добычи в общий амбар, и ${L.name} ${fem(L, 'успокоился', 'успокоилась')}`; }
+    bump(L, a, -0.1); if (n) a.rep = Math.max(-1, (a.rep || 0) - 0.03); return `вы не послушали старосту ${acc(L)}`;
   } },
   /* ---- working for the village ---- */
   dispute: { on: ['serve', 'canvass', 'rule', 'elder'], cool: 720, make(S, a, g, T) {
@@ -266,27 +229,65 @@ const CASES = {
   } },
   foreman: { on: ['serve'], make(S, a, g, T) {
     const L = S._a.get(g.leader), w = siteWordOf(g); if (!L || L === a || !w || g.site.kind === 'field' || g.site.kind === 'clear') return null;
-    return { who: L.id, title: `${headWord(a, L)} поручает вам стройку: ${w}`, def: 'a', why: [homeWord(a, L) ? 'в деревне скажут: своих проталкивает. Докажите, что не зря' : `${L.name} доверяет вам дело`, energyWord(a)],
-      opts: [['a', 'Взяться', 'Вес в деревне вырастет, но спрос с вас — за всех.'], ['b', 'Отказаться', homeWord(a, L) ? 'Меньше хлопот. А дома придётся объяснять почему.' : 'Меньше хлопот, староста будет недоволен.']] };
+    const lt = `${L.name} станет доверять вам`, G = (...now) => ({ now, odds: '', win: [], lose: [] });
+    return { who: L.id, title: `${headWord(a, L)} поручает вам стройку: ${w}`, def: 'a', why: [homeWord(a, L) ? 'в деревне скажут: своих проталкивает. Докажите, что не зря' : `${L.name} доверяет вам дело`, `готово ${Math.round(100 * clamp((g.site.prog || 0) / Math.max(1, g.site.need || 1), 0, 1))} из ста, а строят без охоты`, energyWord(a)],
+      opts: [['a', 'Взяться и таскать брёвна вместе со всеми', 'Медленно, зато никто не скажет, что вы только командуете.', G(['отнимет силы', 'pay'], ['люди одобрят', 'good'], [`${lt} больше`, 'good'])],
+        ['c', 'Взяться и подгонять', 'Работа пойдёт быстро. Любить вас за это не будут.', G(['стройка ускорится', 'gain'], [`${lt} намного больше`, 'good'], ['люди осудят', 'bad'])],
+        ['b', 'Отказаться', homeWord(a, L) ? 'Меньше хлопот. А дома придётся объяснять почему.' : 'Меньше хлопот, но староста будет недоволен.', G([`${lt} меньше`, 'bad'])]] };
   }, run(S, a, g, T, x, opt) {
     const L = S._a.get(x.who);
-    if (opt === 'a') { a.status += 2; if (L) bump(L, a, 0.1); a.energy = Math.max(0.1, a.energy - 0.05); a.job = 'build'; return 'вы были старшим на стройке'; }
+    if (opt === 'a' || opt === 'c') {
+      a.status += 2; if (L) bump(L, a, opt === 'c' ? 0.16 : 0.1); a.job = 'build';
+      if (opt === 'a') { a.energy = Math.max(0.1, a.energy - 0.08); for (const m of caseAdults(S, g, a)) bump(m, a, 0.03); return 'вы были старшим на стройке и таскали брёвна вместе со всеми'; }
+      if (g.site && siteWordOf(g)) g.site.prog = Math.min(g.site.need * 0.98, (g.site.prog || 0) + g.site.need * 0.15);
+      for (const m of caseAdults(S, g, a)) if (m !== L) bump(m, a, -0.035); return 'вы были старшим на стройке, и стройка пошла быстрее. Спасибо вам не сказали';
+    }
     if (L) bump(L, a, -0.05); return 'вы отказались быть старшим';
   } },
+  // the word he is sent with depends on how the two villages live now: a threat, a plea for grain, or a look round
   errand: { on: ['serve'], make(S, a, g, T) {
     const o = neighbourVillage(S, g, 500), L = S._a.get(g.leader); if (!o || !L || L === a) return null;
-    const own = ownAmong(S, a, o.members, 1)[0]; // his own people live there: it is not a strange village
-    return { g2: o.id, who: L.id, title: `${headWord(a, L)} посылает вас в соседнюю деревню «${o.name}»`, def: 'a', why: ['нужно передать весть и узнать, хватает ли у них хлеба и воды', ...(own ? [`там живёт ${own.p.name}, ${own.w}`] : []), `между деревнями ${hostOf(S, g, o) > 0.2 ? hostWord(hostOf(S, g, o)) : 'мир'}`],
-      opts: [['a', 'Сходить', `${own ? `Повидаетесь с ${nameCase(own.p, 'instrumental')}` : 'Новые знакомые в чужой деревне'}${homeWord(a, L) ? '. И дома вами довольны' : ', староста доволен'}.`], ['b', 'Послать другого', homeWord(a, L) ? `${L.name} поморщится. Вечером, дома.` : 'Староста поморщится.']] };
+    const own = ownAmong(S, a, o.members, 1)[0], h = hostOf(S, g, o), L2 = S._a.get(o.leader), per = q => q.treasury / Math.max(1, q.members.length); // his own people live there: it is not a strange village
+    const msg = h > 0.2 ? 'threat' : per(g) < 3 && per(o) > 6 ? 'beg' : S.hero.errand === 'look' ? 'gift' : 'look', G = (now, odds, win, lose, yes, no) => ({ now, odds: odds || '', win: win || [], lose: lose || [], ...(yes && { yes, no }) });
+    const v = Math.min(20, Math.round(o.treasury * 0.12)), pb = clamp(0.4 + 0.6 * (L2 ? L2.trust[a.id] || 0 : 0) + (own ? 0.12 : 0) + 0.2 * (a.rep || 0), 0.15, 0.85), more = [`${L.name} станет доверять вам больше`, 'good'], less = [`${L.name} станет доверять вам меньше`, 'bad'];
+    const opts = msg === 'threat' ? [['a', 'Передать слово в слово', 'Вы только вестник. Встретят вас всё равно как хозяина этих слов.', G([more, ['деревни станут враждебнее', 'bad']])],
+      ['c', 'Передать то же самое, но по-людски', `Может выйти мир. А может выйти разговор с ${ins(L)}.`, G([], plainOdds(0.6, ['обойдётся', 'раскроется']), [['вражда между деревнями утихнет', 'good'], more], [less, ['вражда немного утихнет', 'good']], 'обойдётся', 'раскроется')]]
+      : msg === 'beg' ? [['a', 'Попросить честно', 'Сказать как есть: зерна мало, а зима длинная.', G([more], plainOdds(pb, ['дадут', 'не дадут']), [[`в общий амбар +${fmtM(v)}`, 'gain'], ['люди одобрят', 'good']], [['вернётесь с пустыми руками', '']], 'дадут', 'не дадут')],
+        ['c', 'Сказать, что голодают дети, и попросить вдвое', 'Дети не голодают. Пока.', G([], plainOdds(clamp(pb - 0.12, 0.1, 0.8), ['поверят', 'не поверят']), [[`в общий амбар +${fmtM(v * 2)}`, 'gain'], more, ['люди одобрят', 'good']], [['деревни станут враждебнее', 'bad'], less], 'поверят', 'не поверят')]]
+        : msg === 'gift' ? [['a', 'Донести как есть', 'Тяжело, зато встретят вас хорошо.', G([more, ['соседи станут доверять вам больше', 'good'], ...(h > 0.05 ? [['деревни станут дружнее', 'good']] : [])])],
+          ['c', 'Отпить по дороге и долить водой', 'Дорога длинная, а бочонок полный.', G([], plainOdds(0.5, ['не заметят', 'заметят']), [['прибавится сил', 'good'], more], [less, ['соседи станут доверять вам меньше', 'bad'], ['люди осудят', 'bad']], 'не заметят', 'заметят')]]
+        : [['a', 'Сходить и спросить прямо', own ? `Заодно повидаетесь с ${ins(own.p)}.` : 'Расскажут, что захотят. Зато заведёте знакомых.', G([more, ['соседи станут доверять вам больше', 'good']])],
+          ['c', 'Посчитать самому, пока угощают', 'Амбар у них за углом, а угощают долго.', G([], plainOdds(0.6, ['не заметят', 'заметят']), [['узнаете точно', 'good'], [`${L.name} станет доверять вам намного больше`, 'good']], [['деревни станут враждебнее', 'bad'], ['соседи станут доверять вам меньше', 'bad']], 'не заметят', 'заметят')]];
+    return { g2: o.id, who: L.id, msg, v, pb, def: 'a', title: msg === 'threat' ? `${headWord(a, L)} посылает вас с угрозой в «${o.name}»` : msg === 'beg' ? `${headWord(a, L)} посылает вас просить зерна у «${o.name}»` : msg === 'gift' ? `${headWord(a, L)} посылает с вами бочонок мёда в «${o.name}»` : `${headWord(a, L)} хочет знать, сколько зерна и людей в «${o.name}»`,
+      why: [msg === 'threat' ? 'велено передать: «Ещё раз увидим ваших у нашей реки — обратно пойдут пешком и без сапог»' : msg === 'beg' ? 'в вашем амбаре видно дно, а у них хватает' : msg === 'gift' ? 'повода нет, поэтому подарок запомнят' : `${fem(L, 'сам', 'сама')} спросить не может: обидятся. Вы можете`, ...(own ? [`там живёт ${own.p.name}, ${own.w}`] : []), `между деревнями ${h > 0.2 ? hostWord(h) : 'мир'}`],
+      opts: [...opts, ['b', 'Пусть идёт кто-нибудь другой', homeWord(a, L) ? `${L.name} поморщится. Вечером, дома.` : 'Ноги целы, староста недоволен.', G([less])]] };
   }, run(S, a, g, T, x, opt) {
     const o = S._g.get(x.g2), L = S._a.get(x.who);
-    if (opt === 'b' || !o) { if (L) bump(L, a, -0.05); return 'вы не пошли в соседнюю деревню'; }
-    if (L) bump(L, a, 0.08); a.status += 0.5;
-    const ms = o.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16);
-    for (const m of ms) if (rnd(S) < 0.4) { bump(m, a, 0.06); bump(a, m, 0.04); }
-    const L2 = S._a.get(o.leader); if (L2) bump(L2, a, 0.1);
-    const own = ownAmong(S, a, o.members, 1)[0]; if (own) { bump(own.p, a, 0.08); bump(a, own.p, 0.05); return `вы побывали в деревне «${o.name}» и повидались с ${nameCase(own.p, 'instrumental')}`; }
-    return `вы побывали в деревне «${o.name}» и завели там знакомых`;
+    if (opt === 'b' || !o || o.dead) { if (L) bump(L, a, -0.05); return 'вы не пошли в соседнюю деревню'; }
+    const L2 = S._a.get(o.leader), own = ownAmong(S, a, o.members, 1)[0], met = own ? ` и повидались с ${ins(own.p)}` : '', win = p => dramaRoll(S, `errand:${x.msg}:${S.tick}`) < p;
+    a.status += 0.5; S.hero.errand = x.msg;
+    if (own) { bump(own.p, a, 0.08); bump(a, own.p, 0.05); }
+    const know = d => { for (const id of o.members) { const m = S._a.get(id); if (m && m.age >= 16 && dramaRoll(S, `errand:met:${m.id}`) < 0.4) { bump(m, a, d); if (d > 0) bump(a, m, 0.04); } } if (L2) bump(L2, a, d * 1.6); };
+    if (x.msg === 'threat') {
+      if (opt === 'a') { if (L) bump(L, a, 0.1); hostAdd(S, g, o, 0.12); if (L2) bump(L2, a, -0.08); return `вы передали угрозу в «${o.name}» слово в слово. Обратно вас провожали молча`; }
+      if (win(0.6)) { hostAdd(S, g, o, -0.2); know(0.06); if (L) bump(L, a, 0.05); return `вы передали слова ${gnC(L || a)} так, что в «${o.name}» посмеялись и налили вам на дорогу`; }
+      hostAdd(S, g, o, -0.06); if (L) bump(L, a, -0.16); return `в «${o.name}» вас выслушали хорошо, а дома ${L ? L.name : 'староста'} уже знает, что вы сказали на самом деле`;
+    }
+    if (x.msg === 'beg') {
+      const big = opt === 'c', v = Math.min(x.v * (big ? 2 : 1), Math.max(0, o.treasury - o.members.length * 3));
+      if (win(big ? clamp(x.pb - 0.12, 0.1, 0.8) : x.pb) && v >= 1) { o.treasury -= v; o.grain = Math.max(0, (o.grain || 0) - v); g.treasury += v; g.grain = (g.grain || 0) + v; if (L) bump(L, a, 0.12); for (const m of caseAdults(S, g, a)) bump(m, a, 0.04); know(0.02); return `«${o.name}» даёт ${fmtM(v)} зерна${big ? ' и две куклы для детей, которые не голодают' : ', и вы везёте его домой'}`; }
+      if (big) { hostAdd(S, g, o, 0.08); if (L) bump(L, a, -0.08); return `в «${o.name}» спросили, как зовут голодных детей. Вы назвали двух, и оба оказались взрослыми`; }
+      if (L) bump(L, a, 0.03); return `в «${o.name}» посочувствовали, накормили вас обедом и зерна не дали`;
+    }
+    if (x.msg === 'gift') {
+      if (opt === 'a') { if (L) bump(L, a, 0.07); hostAdd(S, g, o, -0.08); know(0.05); return `${L2 ? L2.name : 'староста'} открывает бочонок при вас, и обратно вы идёте вдвое дольше, чем туда`; }
+      if (win(0.5)) { a.energy = Math.min(1, a.energy + 0.12); if (L) bump(L, a, 0.05); know(0.03); return `в «${o.name}» хвалят мёд: лёгкий, говорят, не то что наш. Вы киваете`; }
+      if (L) bump(L, a, -0.1); know(-0.04); a.rep = Math.max(-1, (a.rep || 0) - 0.02); return `в «${o.name}» смотрят в бочонок, потом на вас. Дома об этом узнают раньше, чем вы возвращаетесь`;
+    }
+    if (opt === 'a') { if (L) bump(L, a, 0.08); know(0.06); return `вы побывали в «${o.name}»${met}. Сказали вам, что живут не хуже других`; }
+    const men = o.members.map(id => S._a.get(id)).filter(m => m && m.age >= 16 && m.age < 60).length;
+    if (win(0.6)) { a.status += 1; if (L) bump(L, a, 0.16); return `вы сосчитали сами: в «${o.name}» ${fmtM(Math.round(Math.max(0, o.treasury)))} зерна и ${men} ${pl(men, 'взрослый', 'взрослых', 'взрослых')}${met}`; }
+    hostAdd(S, g, o, 0.08); know(-0.06); return `в «${o.name}» вас застали в чужом амбаре. Вы сказали, что искали выход`;
   } },
   /* ---- the hero's place (m84): a chief, a retainer, a master ---- */
   hungryVillage: { on: ['rule', 'build', 'peace', 'retinue', 'raid'], make(S, a, g, T) {
@@ -380,6 +381,7 @@ const sexW0 = (a, m, f) => (a.sex === 'f' ? f : m);
 
 // a case during the season: drawn from what can happen to this hero now
 function seasonCase(S, a, g, T) {
+  if (tableOn(S)) return; // while the winter against the chief (or the evenings, or the nine days) goes on no question is put to him: it would be lost unheard (59-day-intents)
   if (askOpen(S, 'case') || askOpen(S, 'season') || (T.cases || 0) >= CASE_MAX || S.tick - (T.caseT ?? T.t) < CASE_GAP || rnd(S) > CASE_P) return;
   const can = [];
   const seen = S.hero.caseT || (S.hero.caseT = {});
@@ -387,8 +389,9 @@ function seasonCase(S, a, g, T) {
   // try them in a random order; the first that fits the village as it is now
   for (let i = can.length - 1; i > 0; i--) { const j = Math.floor(rnd(S) * (i + 1)); [can[i], can[j]] = [can[j], can[i]]; }
   for (const c of can) {
+    if (CASES[c].open) { if (!CASES[c].open(S, a, g, T)) continue; T.cases = (T.cases || 0) + 1; T.caseT = S.tick; seen[c] = S.tick; return; } // told as a scene
     const q = CASES[c].make(S, a, g, T); if (!q) continue;
-    if (q.urgent && S.tick - (S.hero.stopT ?? -1e9) < STOP_GAP) continue; // time has just stopped for him: chance does not stop it again so soon
+    if (q.urgent && S.tick - (S.hero.stopW ?? -1e9) < STOP_GAP) continue; // time has just stopped for him: chance does not stop it again so soon
     // КМ8: the same neighbour with the same request is no news: let someone else, or something else, come
     const whoK = q.who != null ? c + ':' + q.who : q.g2 != null ? c + ':g' + q.g2 : null, same = S.hero.caseWho || (S.hero.caseWho = {});
     if (whoK && same[whoK] !== undefined && S.tick - same[whoK] < CASE_SAME) continue;
