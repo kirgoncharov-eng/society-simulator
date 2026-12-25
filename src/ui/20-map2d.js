@@ -626,10 +626,10 @@ function drawBoats(c, W0) {
     c.restore();
   }
 }
-function drawWater(c, W0) {
+function drawWater(c, W0, ground = false) { // ground: the picture that lies under the 3D village, where wells and springs stand as things
   if (!W0.ter) return;
-  for (const sp of W0.springs || []) { c.beginPath(); c.arc(sp.x, sp.y, sp.big ? 8 : 6, 0, 7); c.fillStyle = sp.dry ? 'rgba(150,126,90,.65)' : 'rgba(84,186,214,.92)'; c.fill(); c.lineWidth = 1.4; c.strokeStyle = 'rgba(232,250,255,.82)'; c.stroke(); }
-  for (const g of W0.groups) if (g.well) { c.beginPath(); c.arc(g.well.x, g.well.y, 4.8, 0, 7); c.fillStyle = g.well.dry ? '#a08060' : '#4fa6cf'; c.fill(); c.lineWidth = 2.0; c.strokeStyle = '#7c766c'; c.stroke(); }
+  for (const sp of W0.springs || []) { c.beginPath(); c.arc(sp.x, sp.y, sp.big ? 8 : 6, 0, 7); c.fillStyle = sp.dry || ground ? 'rgba(150,126,90,.65)' : 'rgba(84,186,214,.92)'; c.fill(); if (ground) continue; c.lineWidth = 1.4; c.strokeStyle = 'rgba(232,250,255,.82)'; c.stroke(); }
+  for (const g of W0.groups) if (g.well) { c.beginPath(); c.arc(g.well.x, g.well.y, 4.8, 0, 7); c.fillStyle = g.well.dry || ground ? '#a08060' : '#4fa6cf'; c.fill(); if (ground) continue; c.lineWidth = 2.0; c.strokeStyle = '#7c766c'; c.stroke(); }
   c.fillStyle = 'rgba(145,140,128,.78)';
   for (const k in W0.ford || {}) { const cc = +k, x = (cc % 50) * 20, y = ((cc / 50) | 0) * 20; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(x + 3 + i * 5, y + 10 + (i % 2 ? 3 : -3), 2.1, 0, 7); c.fill(); } }
 }

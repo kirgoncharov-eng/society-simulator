@@ -1319,7 +1319,7 @@ const DAY_SCENE = (() => {
     ];
     const ca = Math.cos(pos.angle), sa = Math.sin(pos.angle);
     const baseY = typeof gh === 'function' ? gh(pos.x, pos.y) : 0;
-    const sc = V3.propsGLB ? 1.55 : 1.05;
+    const sc = 1.55;
     const maxCap = V3.cargoW.instanceMatrix ? V3.cargoW.instanceMatrix.count : 600;
     for (let i = 0; i < nBundles && cw < maxCap; i++) {
       const [lx, ly, lz] = slots[i];

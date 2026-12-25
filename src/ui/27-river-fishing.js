@@ -140,10 +140,10 @@ function buildRiverFishing3D(kit, W0, season, P, lod = 2) {
   }
 }
 
-/* ---------- 2. 3D Ripples, Rods & Fishing Children (reuses V3.springM, V3.bodies/heads, V3.cargoW, +0 draw calls) ---------- */
+/* ---------- 2. 3D Ripples, Rods & Fishing Children (V3.ripples, V3.bodies/heads, V3.cargoW, +0 draw calls) ---------- */
 function appendRiverRipples3D(W0, now, si2) {
-  if (!W0 || W0.frozen || !V3.springM || typeof SIM.riverFishingView !== 'function') return si2;
-  const maxRipples = V3.springM.instanceMatrix.count;
+  if (!W0 || W0.frozen || !V3.ripples || typeof SIM.riverFishingView !== 'function') return si2;
+  const maxRipples = V3.ripples.instanceMatrix.count;
   const spots = SIM.riverFishingView(W0) || [];
   for (const s of spots) {
     if (si2 >= maxRipples) break;
@@ -153,7 +153,7 @@ function appendRiverRipples3D(W0, now, si2) {
     const rx = s.x + dir.x * 9.5, rz = s.y + dir.y * 9.5;
     const phase = reduce ? 0.55 : ((now / (2200 - ratio * 700) + s.id * 0.37) % 1);
     const sc = (0.12 + phase * (0.18 + ratio * 0.16));
-    setInst3(V3.springM, si2++, rx, -1.75, rz, sc, 0.2, sc, 0, 0, 0);
+    setInst3(V3.ripples, si2++, rx, WATER_Y + 0.12, rz, sc * 1.6, 1, sc * 1.6, 0, 0, 0);
   }
   return si2;
 }

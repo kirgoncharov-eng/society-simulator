@@ -102,7 +102,7 @@ function rebuildObstacles3D(W0) {
       const fit = fitMap.get(`${g.id}:${h.id}`);
       const fx = fit ? fit.x : h.x, fz = fit ? fit.y : h.y, fsc = fit ? fit.scale : 1;
       const ang = typeof houseAngle2D === 'function' ? houseAngle2D(h, g) : (h.angle || 0);
-      // Match rendered house.glb log walls + roof eaves so nobody clips into front wall or porch
+      // Match the drawn log walls + roof eaves so nobody clips into front wall or porch
       const hw = fp.width * fsc * 0.56;
       const hd = fp.depth * fsc * 0.56;
       const obs = {
@@ -143,7 +143,7 @@ function rebuildObstacles3D(W0) {
       const ang = sh.angle || 0;
       const hw = 2.65, hd = 2.45;
       const ca = Math.cos(ang), sa = Math.sin(ang);
-      // Open front entrance of shelter.glb faces +Z in local frame -> world (-sin(ang), cos(ang))
+      // Open front entrance of the shelter faces +Z in local frame -> world (-sin(ang), cos(ang))
       const obs = {
         key: `sh:${g.id}:${sh.id}`,
         kind: 'shelter',
@@ -323,7 +323,7 @@ function houseDoorPoint3D(obs, salt, out) {
     if (d > 0.3) { ux = dx / d; uz = dz / d; }
   }
   if (ux === undefined) {
-    // Front facade is -Z in local house frame (matches yardBackDir + house.glb doorway)
+    // Front facade is -Z in local house frame (matches yardBackDir + the drawn doorway)
     ux = obs.sa;
     uz = -obs.ca;
   }

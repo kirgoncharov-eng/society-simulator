@@ -13,7 +13,7 @@ for (const [f, text] of files) {
   for (const m of text.matchAll(/\bmats\??\.(\w+)/g)) if (!mats.has(m[1]) && !new RegExp(`mats\\.${m[1]} = `).test(kit)) bad.push(`${at(m.index)} нет краски ${m[1]}`);
   for (const m of text.matchAll(/\bB\.put\('(\w+)'/g)) if (!pools.has(m[1])) bad.push(`${at(m.index)} нет набора ${m[1]}`);
   if (f === '18-village-yards.js') for (const m of text.matchAll(/\b(?:put|flank)\('(\w+)'|kind = [^;]*?'(\w+)' : '(\w+)'/g)) for (const n of m.slice(1)) if (n && !pools.has(n)) bad.push(`${at(m.index)} нет вещи ${n}`);
-  if (/^18-(yard|village|beast)-forms|^18-village-yards|^18-hero-yard/.test(f)) for (const m of text.matchAll(/\b(?:p|line)\.(?:quad|loft|rod|box|ball|leaf)\(.*?\);/g)) for (const q of m[0].matchAll(/, '([a-z]+\d?)', (?=0x|p\.vary|\[|w\b|c\b|tone|coat|wool|white|i % )/g)) if (!tiles.has(q[1])) bad.push(`${at(m.index)} нет картинки ${q[1]}`);
+  if (/^18-(yard|village|beast|land)-forms|^18-village-yards|^18-hero-yard/.test(f)) for (const m of text.matchAll(/\b(?:p|line)\.(?:quad|loft|rod|box|ball|leaf)\(.*?\);/g)) for (const q of m[0].matchAll(/, '([a-z]+\d?)', (?=0x|p\.vary|\[|w\b|c\b|tone|coat|wool|white|i % )/g)) if (!tiles.has(q[1])) bad.push(`${at(m.index)} нет картинки ${q[1]}`);
 }
 for (const b of bad) console.log('✗', b);
 console.log(bad.length ? `paint-check: ${bad.length} ошибок` : `paint-check: ok (красок ${mats.size}, наборов ${pools.size}, картинок ${tiles.size})`);
