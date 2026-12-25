@@ -392,6 +392,7 @@ const CAMP_HUD = (() => {
   function heroRoofState() { return heroRoofWords(); } // ИВ0: one truth with the hero sheet and the council
 
   function heroCurrentWorkShort(a, g) {
+    const near = nearHere(); if (near) return near;
     if (typeof seasonParts === 'function') {
       const w = seasonParts(a);
       if (w && w.label) {

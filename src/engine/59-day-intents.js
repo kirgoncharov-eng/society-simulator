@@ -123,6 +123,7 @@ const HERO_CMD = {
   kinbread: { args: { by: 'id', to: 'id' }, run: (S, o) => spendCmd(S, o, 'kinbread') },
   wed: { args: { by: 'id', to: 'id' }, run: (S, o) => spendCmd(S, o, 'wed') },
   dole: { args: { by: 'id', v: 'num' }, run: (S, o) => spendCmd(S, o, 'dole') },
+  near: { args: { by: 'id', id: 'id' }, run: (S, o) => nearCmd(S, o) }, // «Соседи»: he goes where something has happened (58-neighbours)
   elder: { args: { by: 'id' }, run: (S, o) => elderCmd(S, o) }, // «Старший на острове» (58-elder)
   visit: { args: { by: 'id', to: 'id' }, run: (S, o) => visitCmd(S, o) },
   haul: { args: { by: 'id' }, run: (S, o) => haulCmd(S, o) },
