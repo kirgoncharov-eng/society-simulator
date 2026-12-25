@@ -19080,7 +19080,11 @@ function oathsDay(S) {
       else if (S.tick > o.due) oathEnd(S, o, 'kept', 'срок прошёл, тайну так и не выдали');
       continue;
     }
-    if (S.hero && o.by === S.hero.id) oathAsk(S, o); // «Срок слова» (58-oaths-due): it is never broken in silence
+    if (S.hero && o.by === S.hero.id) {
+      // his table is open (the winter, the evenings, the nine days): no question can reach him, so the term waits with him
+      if (S.hero.decide && tableOn(S) && o.due != null && o.due - S.tick <= OATH_ASK) o.due = S.tick + OATH_ASK + 1;
+      else oathAsk(S, o); // «Срок слова» (58-oaths-due): it is never broken in silence
+    }
     if (o.due != null && S.tick > o.due) oathEnd(S, o, K.lapse ? K.lapse[0] : 'broken', K.lapse ? K.lapse[1] : `срок был до ${dateTo(o.due, S.climate)}, а слово не сдержано`);
     if (o.st !== 'open') oathToHero(S, o);
   }
@@ -30124,7 +30128,7 @@ function winterCan(S) {
   const a = heroDeciding(S), g = a && a.group && S._g.get(a.group), L = g && g.home && !g.dead && wnA(S, g.leader);
   if (!L || L === a || tableOn(S)) return null;
   const vs = wnVoices(S, g, a, L), n = vs.length, big = g.members.map(id => wnA(S, id)).filter(m => m && m !== a && m !== L && wnGrown(m)).length;
-  const x = { ok: false, fit: n >= WNC_VOICES[0], g: g.id, gname: g.name, L: L.id, Lname: L.name, Lsex: L.sex, of: n, need: Math.floor(n / 2) + 1, big: big > n ? big : 0, wait: wncWait(S), why: '' };
+  const x = { ok: false, fit: n >= WNC_VOICES[0], g: g.id, gname: g.name, L: L.id, Lname: L.name, Lsex: L.sex, of: n, need: Math.floor(n / 2) + 1, big: big > n ? big : 0, wait: wncWait(S), gap: Math.max(0, (S.hero.stopW ?? -1e9) + STOP_GAP - S.tick), why: '' }; // gap: days till the page may come unasked
   if (!x.fit) { x.why = `В деревне слишком мало голосов: ${n}. Большой сход собирают там, где их хотя бы ${WNC_VOICES[0]}.`; return x; }
   const free = vs.filter(m => m.spouse !== a.id && m.spouse !== L.id && !kin(m, L) && m.patron !== L.id);
   if (free.length < WNC_FREE) { x.fit = false; x.why = `Почти вся деревня — родня или дружина ${nameCase(L, 'genitive')}. Склонять на свою сторону некого.`; return x; }

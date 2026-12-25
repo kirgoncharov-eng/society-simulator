@@ -106,14 +106,14 @@ function winCampSoon() {
   if (WIN.on || !S || !S.hero || S.hero.dead || typeof SIM.winterCan !== 'function' || S.hero.winter && S.hero.winter.ph !== 'end') return Infinity;
   const own = S.hero.aim === 'power'; if (winCalled(winCampKey(own ? winCampYear() : 'раз')) || !own && S.tick < WIN_FIRST - 30) return Infinity;
   const c = SIM.winterCan(S); if (!c || !c.fit) return Infinity;
-  return c.wait > 0 ? c.wait : 3;
+  return Math.max(c.wait, own ? 0 : c.gap) || 3;
 }
 function winCampCall() {
   if (WIN.on || WIN.busy || WOO.on || NINE.on || !S || !S.hero || S.hero.dead || S.hero.winter && S.hero.winter.ph !== 'end' || typeof heroOn !== 'function' || !heroOn() || typeof SIM.winterCan !== 'function') return;
   if (document.body.classList.contains('title-screen') || document.querySelector('#focus:not([hidden])')) return;
   const look = `${S.seed}:${S.hero.id}:${S.tick}:${(S.hero.asks || []).length}:${S.hero.aim || ''}`; if (WIN.look === look) return; WIN.look = look;
   const own = S.hero.aim === 'power', key = winCampKey(own ? winCampYear() : 'раз'); if (winCalled(key) || !own && S.tick < WIN_FIRST) return;
-  const c = SIM.winterCan(S); if (!c || !c.ok) return;
+  const c = SIM.winterCan(S); if (!c || !c.ok || !own && c.gap) return; // unasked, it never comes on the heels of another decision: a wedding, an illness
   winCallNote(key); winCampPicked(); winCampOpen();
 }
 

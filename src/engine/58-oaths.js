@@ -241,7 +241,11 @@ function oathsDay(S) {
       else if (S.tick > o.due) oathEnd(S, o, 'kept', 'срок прошёл, тайну так и не выдали');
       continue;
     }
-    if (S.hero && o.by === S.hero.id) oathAsk(S, o); // «Срок слова» (58-oaths-due): it is never broken in silence
+    if (S.hero && o.by === S.hero.id) {
+      // his table is open (the winter, the evenings, the nine days): no question can reach him, so the term waits with him
+      if (S.hero.decide && tableOn(S) && o.due != null && o.due - S.tick <= OATH_ASK) o.due = S.tick + OATH_ASK + 1;
+      else oathAsk(S, o); // «Срок слова» (58-oaths-due): it is never broken in silence
+    }
     if (o.due != null && S.tick > o.due) oathEnd(S, o, K.lapse ? K.lapse[0] : 'broken', K.lapse ? K.lapse[1] : `срок был до ${dateTo(o.due, S.climate)}, а слово не сдержано`);
     if (o.st !== 'open') oathToHero(S, o);
   }
